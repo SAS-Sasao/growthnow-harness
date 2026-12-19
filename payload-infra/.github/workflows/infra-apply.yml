@@ -1,0 +1,65 @@
+name: infra-apply
+# main へのマージで反映する。反映はこの workflow だけが行う（AI と人の手元は plan まで）。
+# poc: environment `poc`（承認なし）。aws: environment `production`（GitHub の設定で必須の承認者を入れる）
+# vars が無い環境の job は動かない（設定してから動く）
+on:
+  push:
+    branches: [main]
+    paths: ["envs/**", "modules/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: infra-apply
+  cancel-in-progress: false
+jobs:
+  poc:
+    if: vars.TF_BACKEND_POC != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: poc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8   # 仮
+      - name: apply
+        working-directory: envs/poc
+        env:
+          VERCEL_API_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          set -euo pipefail
+          terraform init -input=false ${{ vars.TF_BACKEND_POC }}
+          terraform apply -input=false -auto-approve
+          terraform output -json > outputs.json
+      - name: 疎通
+        working-directory: envs/poc
+        run: |
+          set -euo pipefail
+          url=$(python3 -c "import json;print(json.load(open('outputs.json')).get('app_url',{}).get('value',''))")
+          if [ -z "$url" ]; then echo "app_url の出力が無い（疎通は未確認）" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "$url")
+          echo "PoC: $url → $code" >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -lt 500 ]
+  aws:
+    if: vars.AWS_APPLY_ROLE_ARN != '' && vars.TF_STATE_BUCKET != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8   # 仮
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-northeast-1' }}
+      - name: apply
+        working-directory: envs/aws
+        run: |
+          set -euo pipefail
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="key=aws/terraform.tfstate"
+          terraform apply -input=false -auto-approve

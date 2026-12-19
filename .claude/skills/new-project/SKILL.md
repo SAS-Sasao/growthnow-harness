@@ -20,7 +20,7 @@ AskUserQuestion で聞く。1 回で 4 問まで。**要件の中身は聞かな
 | 1 | Q3 案件の型 | standard（新規・フルスクラッチ）/ migration（既存システムの置き換え） |
 | 1 | Q4 インフラのリポジトリ | 後で作る（推す。PoC までは要らない）/ 同時に作る（`{名前}-infra`） |
 | 2 | Q5 案件の名前 | 自由入力（日本語可） |
-| 2 | Q6 顧客の呼び方 | 記号（例: 顧客A）を推す。公開なら実名は不可 |
+| 2 | Q6 発注元の呼び方 | 記号（例: 顧客A）を推す。公開なら実名は不可 |
 | 2 | Q7 clone 先 | `~/`（推す）/ 自由入力 |
 
 答えを表にして**復唱**してから次へ進む。
@@ -29,7 +29,7 @@ AskUserQuestion で聞く。1 回で 4 問まで。**要件の中身は聞かな
 
 ```bash
 uv run python bin/new_project.py --payload app --repo {owner}/{name} --visibility {public|private} \
-  --dest {clone 先} --var PROJECT_NAME={案件の名前} --var CUSTOMER={顧客の呼び方} \
+  --dest {clone 先} --var PROJECT_NAME={案件の名前} --var CUSTOMER={発注元の呼び方} \
   --var PROJECT_TYPE={standard|migration} --var INFRA_REPO={owner/name-infra か空} --dry-run
 ```
 

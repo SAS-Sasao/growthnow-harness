@@ -24,6 +24,8 @@ color: red
 - 観点と JSON の形は `.claude/skills/review/references/viewpoints.md`
 
 ## しないこと
+- **常に在る ID**: `BR-000` は「全体に掛かる要件」として、どのファイルにも書かれていなくても在る ID として扱う（非機能要件の根拠に使う）。`BR-000` を「存在しない ID」と指摘しない
+- 問合せの候補（`C-XX-NN`）は採番前の下書き。`shared/candidates/` にあるものは指摘の対象外
 - ファイルを書かない
 
 ## 終わりの条件

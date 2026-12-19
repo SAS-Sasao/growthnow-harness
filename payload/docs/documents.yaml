@@ -1,0 +1,112 @@
+# 人が読む文書の目録（汎用版が持つ。案件の側で変えたいときは汎用版に戻す）。
+#
+# - layout: 原本の YAML の置き場所。ファイル名 → ディレクトリ。違う場所に置くと spec-check が警告する（M3）
+# - documents: 文書ごとの名前・形式・様式・章。原本の YAML は meta.renders_to で {doc, part} を指す（M1・M2）
+#   - expects: その章の元になると想定している YAML。meta が無い YAML を流し込むときと、目次の「元が無い章」を出すときに使う
+#   - 様式（template）に「仮」と書いたものは、出典の様式と照合していない。照合したら書き換える
+# - tools/render.py がこの目録の章の順に文書を作り、逆向きの目次（文書 → 章 → 元の YAML）を出す
+
+layout:
+  docs/00-project:
+    .: [decisions.yaml]
+  docs/01-requirements:
+    00-input: [rfp-items.yaml, intake.yaml]
+    01-requests: [requests.yaml, scope.yaml]
+    02-business: [stakeholders.yaml, business-requirements.yaml]
+    03-system: [functional-requirements.yaml, nonfunctional-requirements.yaml, architecture.yaml, tech-stack.yaml]
+    04-plan: [plan.yaml, risks.yaml, estimate.yaml]
+    shared: [inquiries.yaml, glossary.yaml]
+  docs/02-design:
+    00-architecture: [architecture.yaml, tech-stack.yaml]
+    01-functions: [functions.yaml, batches.yaml]
+    02-screens: [screens.yaml, reports.yaml]
+    03-interfaces: [interfaces.yaml]
+    04-data: [crud.yaml]
+    05-modules: [modules.yaml]
+
+documents:
+  - id: DOC-REQ-BIZ
+    name: 業務要件定義書
+    stage: 要件定義
+    formats: [html, docx]
+    template: 仮の様式（IPA の要件定義の資料の章立てを参考にする予定。原典とは未照合）
+    parts:
+      - {part: "1", name: 目的と範囲, expects: [docs/01-requirements/01-requests/scope.yaml]}
+      - {part: "2", name: ステークホルダーと会議体, expects: [docs/01-requirements/02-business/stakeholders.yaml]}
+      - {part: "3", name: 業務要件と業務フロー, expects: [docs/01-requirements/02-business/business-requirements.yaml]}
+      - {part: "4", name: 要望との対応, expects: [docs/01-requirements/01-requests/requests.yaml]}
+      - {part: "5", name: 用語, expects: [docs/01-requirements/shared/glossary.yaml]}
+      - {part: "6", name: 未決と問合せ, expects: [docs/01-requirements/shared/inquiries.yaml]}
+      - {part: "7", name: 決定の記録, expects: [docs/00-project/decisions.yaml]}
+
+  - id: DOC-REQ-SYS
+    name: システム要件定義書
+    stage: 要件定義
+    formats: [html, docx]
+    template: 仮の様式（IPA の要件定義の資料・非機能要求グレードの区分を参考にする予定。原典とは未照合）
+    parts:
+      - {part: "1", name: システム化の範囲, expects: [docs/01-requirements/01-requests/scope.yaml]}
+      - {part: "2", name: 機能要件, expects: [docs/01-requirements/03-system/functional-requirements.yaml]}
+      - {part: "3", name: 非機能要件, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml]}
+      - {part: "4", name: アーキテクチャ全体図, expects: [docs/01-requirements/03-system/architecture.yaml]}
+      - {part: "5", name: 技術スタックの案, expects: [docs/01-requirements/03-system/tech-stack.yaml]}
+      - {part: "6", name: 用語, expects: [docs/01-requirements/shared/glossary.yaml]}
+      - {part: "7", name: 未決と問合せ, expects: [docs/01-requirements/shared/inquiries.yaml]}
+
+  - id: DOC-TRACE
+    name: RFP 対応表
+    stage: 要件定義
+    formats: [html]
+    template: 仮の様式（RFP の項目ごとに行き先を並べる）
+    parts:
+      - {part: "1", name: RFP の項目と行き先, expects: [docs/01-requirements/00-input/rfp-items.yaml]}
+      - {part: "2", name: 入力の整理, expects: [docs/01-requirements/00-input/intake.yaml]}
+      - {part: "3", name: 要望, expects: [docs/01-requirements/01-requests/requests.yaml]}
+
+  - id: DOC-INQ
+    name: 問合せ一覧
+    stage: 要件定義
+    formats: [xlsx, html]
+    template: 仮の様式（発注元に渡す Excel。指定があればその様式に合わせる）
+    parts:
+      - {part: "1", name: 問合せ, expects: [docs/01-requirements/shared/inquiries.yaml]}
+
+  - id: DOC-GLOSSARY
+    name: 用語集
+    stage: 要件定義
+    formats: [html]
+    template: 仮の様式
+    parts:
+      - {part: "1", name: 用語, expects: [docs/01-requirements/shared/glossary.yaml]}
+
+  - id: DOC-PLAN
+    name: PJ 計画書
+    stage: 要件定義
+    formats: [html, docx]
+    template: 仮の様式
+    parts:
+      - {part: "1", name: 計画と WBS, expects: [docs/01-requirements/04-plan/plan.yaml]}
+      - {part: "2", name: 課題とリスク, expects: [docs/01-requirements/04-plan/risks.yaml]}
+      - {part: "3", name: 見積もり, expects: [docs/01-requirements/04-plan/estimate.yaml]}
+
+  - id: DOC-DEC
+    name: 決定の記録
+    stage: 共通
+    formats: [html]
+    template: 仮の様式
+    parts:
+      - {part: "1", name: 決定, expects: [docs/00-project/decisions.yaml]}
+
+  - id: DOC-BD
+    name: 基本設計書
+    stage: 設計
+    formats: [html, docx]
+    template: 仮の様式（IPA の基本設計の資料の章立てを参考にする予定。原典とは未照合）
+    parts:
+      - {part: "1", name: 方式, expects: [docs/02-design/00-architecture/architecture.yaml]}
+      - {part: "2", name: 技術スタック（確定）, expects: [docs/02-design/00-architecture/tech-stack.yaml]}
+      - {part: "3", name: 機能, expects: [docs/02-design/01-functions/functions.yaml, docs/02-design/01-functions/batches.yaml]}
+      - {part: "4", name: 画面と帳票, expects: [docs/02-design/02-screens/screens.yaml, docs/02-design/02-screens/reports.yaml]}
+      - {part: "5", name: 外部 IF, expects: [docs/02-design/03-interfaces/interfaces.yaml]}
+      - {part: "6", name: データ, expects: [docs/02-design/04-data/crud.yaml]}
+      - {part: "7", name: モジュール, expects: [docs/02-design/05-modules/modules.yaml]}

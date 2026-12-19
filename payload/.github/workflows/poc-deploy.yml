@@ -1,0 +1,53 @@
+name: poc-deploy
+# PoC（poc/）を Vercel（アプリ）と Neon（PostgreSQL）に出す。手で起動する（/poc の最後に人が起動する）。
+# 鍵は secret にだけ置き、AI には渡さない。secret と vars の名前は仮（harness-design §8。確かめていない）:
+#   secrets: VERCEL_TOKEN, NEON_API_KEY
+#   vars:    VERCEL_ORG_ID, VERCEL_PROJECT_ID, NEON_PROJECT_ID
+on:
+  workflow_dispatch:
+    inputs:
+      branch_name:
+        description: "Neon のブランチ名（PoC ごと。例: poc-20261219）"
+        required: true
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: poc
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Neon のブランチを作る（あれば使う）
+        id: neon
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          BRANCH: ${{ inputs.branch_name }}
+        run: |
+          set -euo pipefail
+          [[ "$BRANCH" =~ ^poc-[a-z0-9-]+$ ]] || { echo "ブランチ名は poc- で始める"; exit 1; }
+          npx --yes neonctl@2 branches get "$BRANCH" --project-id "$NEON_PROJECT_ID" >/dev/null 2>&1 \
+            || npx --yes neonctl@2 branches create --name "$BRANCH" --project-id "$NEON_PROJECT_ID"
+          url=$(npx --yes neonctl@2 connection-string "$BRANCH" --project-id "$NEON_PROJECT_ID")
+          echo "::add-mask::$url"
+          echo "database_url=$url" >> "$GITHUB_OUTPUT"
+      - name: Vercel に出す（プレビュー）
+        working-directory: poc
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DATABASE_URL: ${{ steps.neon.outputs.database_url }}
+        run: |
+          set -euo pipefail
+          npx --yes vercel@latest pull --yes --environment=preview --token "$VERCEL_TOKEN"
+          npx --yes vercel@latest build --token "$VERCEL_TOKEN"
+          url=$(npx --yes vercel@latest deploy --prebuilt --env DATABASE_URL="$DATABASE_URL" --token "$VERCEL_TOKEN")
+          echo "PoC の URL: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 疎通
+        run: echo "疎通の確認は poc/README.md の筋書きで人が行う（自動の確認は未実装）" >> "$GITHUB_STEP_SUMMARY"

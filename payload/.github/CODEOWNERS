@@ -1,18 +1,24 @@
-# 関門の承認（cc-sier 08 §9.4）。試しのリポジトリでは全て同じ人。本番の案件では役割ごとの人・チームを入れる
+# 関門の承認（cc-sier 08 §9.4）。作ったときは全て作った人。案件では役割ごとの人・チームに書き換える
 # 要件定義書 → PM。用語集 → PM と業務の担当
-/docs/01-requirements/             @SAS-Sasao
-/docs/01-requirements/glossary.yaml @SAS-Sasao
-# 設計書 → 設計の担当
-/docs/02-design/                   @SAS-Sasao
+/docs/01-requirements/                    @SAS-Sasao
+/docs/01-requirements/shared/glossary.yaml @SAS-Sasao
+# 決定の記録 → PM
+/docs/00-project/decisions.yaml           @SAS-Sasao
+# 設計書・技術スタックの確定 → 設計の担当
+/docs/02-design/                          @SAS-Sasao
 # 受け入れの条件とその細部 → PM と業務の担当
-/specs/features/                   @SAS-Sasao
-/specs/design/                     @SAS-Sasao
+/specs/features/                          @SAS-Sasao
+/specs/design/                            @SAS-Sasao
 # 単体テスト仕様（期待値）→ 設計の担当と業務の担当
-/specs/unit/                       @SAS-Sasao
+/specs/unit/                              @SAS-Sasao
 # データ → データスチュワード
-/specs/design/*/entities/          @SAS-Sasao
-/db/                               @SAS-Sasao
-# ハーネス（hooks・権限・検査）
-/.claude/                          @SAS-Sasao
-/tools/                            @SAS-Sasao
-/.github/                          @SAS-Sasao
+/specs/design/*/entities/                 @SAS-Sasao
+/db/                                      @SAS-Sasao
+# 環境 → 設計の担当
+/compose.yaml                             @SAS-Sasao
+/Dockerfile                               @SAS-Sasao
+/docker/                                  @SAS-Sasao
+# ハーネス（hooks・権限・検査。汎用版が持つ）
+/.claude/                                 @SAS-Sasao
+/tools/                                   @SAS-Sasao
+/.github/                                 @SAS-Sasao

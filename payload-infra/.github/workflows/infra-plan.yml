@@ -1,0 +1,78 @@
+name: infra-plan
+# PR ごとに fmt・validate・plan を回し、結果を PR にコメントする。反映はしない。
+# 要るもの（名前は仮。harness-design §8）:
+#   poc: secrets VERCEL_API_TOKEN・NEON_API_KEY、vars TF_BACKEND_POC（backend の設定。未決）
+#   aws: vars AWS_ROLE_ARN（OIDC で引き受ける読み取りのロール）・TF_STATE_BUCKET・AWS_REGION
+# vars が無い環境は、validate までにして plan を飛ばす（飛ばしたことを PR に書く）
+on:
+  pull_request:
+    paths: ["envs/**", "modules/**", "infra.yaml", ".github/workflows/infra-*.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [poc, aws]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8   # 仮（確かめていない）
+      - name: 検査
+        run: python3 tools/infra_check.py
+      - name: fmt と validate
+        working-directory: envs/${{ matrix.env }}
+        run: |
+          set -euo pipefail
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: AWS の資格（OIDC・読み取り）
+        if: matrix.env == 'aws' && vars.AWS_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-northeast-1' }}
+      - name: plan
+        id: plan
+        working-directory: envs/${{ matrix.env }}
+        env:
+          VERCEL_API_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          BACKEND_POC: ${{ vars.TF_BACKEND_POC }}
+          STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          ROLE: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.env }}" = aws ]; then
+            [ -n "$ROLE" ] && [ -n "$STATE_BUCKET" ] || { echo "skipped=AWS_ROLE_ARN か TF_STATE_BUCKET が無い" >> "$GITHUB_OUTPUT"; exit 0; }
+            terraform init -input=false -reconfigure -backend-config="bucket=$STATE_BUCKET" -backend-config="key=aws/terraform.tfstate"
+          else
+            [ -n "$BACKEND_POC" ] && [ -n "$VERCEL_API_TOKEN" ] && [ -n "$NEON_API_KEY" ] || { echo "skipped=TF_BACKEND_POC か PoC の secret が無い" >> "$GITHUB_OUTPUT"; exit 0; }
+            terraform init -input=false -reconfigure $BACKEND_POC
+          fi
+          terraform plan -input=false -no-color -out=tfplan > plan.txt
+          terraform show -no-color tfplan | grep -E '^Plan:|No changes' > summary.txt || echo "要約を取れなかった" > summary.txt
+          if grep -qE '(must be replaced|will be destroyed)' plan.txt; then echo "destructive=true" >> "$GITHUB_OUTPUT"; fi
+      - name: PR にコメント
+        if: github.event_name == 'pull_request'
+        working-directory: envs/${{ matrix.env }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### infra-plan（${{ matrix.env }}）"
+            if [ -n "${{ steps.plan.outputs.skipped }}" ]; then echo "plan を飛ばした: ${{ steps.plan.outputs.skipped }}（validate までは通った）";
+            else cat summary.txt; fi
+            [ "${{ steps.plan.outputs.destructive }}" = true ] && echo "**壊す変更（destroy・replace）がある。人が確かめる（db:destructive）**"
+            true
+          } > comment.md
+          gh pr comment ${{ github.event.pull_request.number }} --body-file comment.md

@@ -13,7 +13,7 @@ placeholders:
   PROJECT_NAME: 案件の名前（日本語可）
   REPO: リポジトリ名（owner/name）
   REPO_NAME: リポジトリ名（name だけ）
-  CUSTOMER: 顧客の呼び方（記号可）
+  CUSTOMER: 発注元の呼び方（記号可）
   PROJECT_TYPE: standard | migration
   CREATED: 作った日（YYYY-MM-DD）
   INFRA_REPO: インフラのリポジトリ（owner/name。作らないときは空）

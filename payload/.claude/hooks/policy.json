@@ -1,43 +1,147 @@
 {
-  "_doc": "担当（Subagent の name = hooks の agent_type）ごとに書いてよいパス。fnmatch の形（* は / をまたぐ）。08 §8.5・§8.6 の H3・H12",
-  "generated": ["db/schema.sql", "db/migrations/*"],
+  "_doc": "担当（Subagent の name = hooks の agent_type）ごとに書いてよいパス。fnmatch の形（* は / をまたぐ）。08 §8.5・§8.6 の H3・H12。docs/00-project/ は決定の記録と実行の記録（harness-design §6）",
+  "generated": [
+    "db/schema.sql",
+    "db/migrations/*"
+  ],
   "protected": {
-    "paths": ["specs/*", "tests/golden/*"],
-    "agents": ["implementer", "review-spec", "review-security", "review-quality", "release-engineer", "evidence-reporter"]
+    "paths": [
+      "specs/*",
+      "tests/golden/*"
+    ],
+    "agents": [
+      "env-engineer",
+      "evidence-reporter",
+      "implementer",
+      "poc-builder",
+      "release-engineer",
+      "review-quality",
+      "review-security",
+      "review-spec"
+    ]
   },
   "locked_tests": {
     "state_file": ".claude/state/tests-locked",
-    "paths": ["tests/steps/*", "tests/unit/*"],
-    "except": ["tests/unit/internal/*"]
+    "paths": [
+      "tests/steps/*",
+      "tests/unit/*"
+    ],
+    "except": [
+      "tests/unit/internal/*"
+    ]
   },
-  "loop_main": [".claude/state/*"],
+  "loop_main": [
+    ".claude/state/*",
+    "docs/00-project/runs/*"
+  ],
   "agents": {
-    "req-elicitor": ["docs/01-requirements/*"],
-    "stakeholder-analyst": ["docs/01-requirements/*"],
-    "scope-analyst": ["docs/01-requirements/*"],
-    "biz-analyst": ["docs/01-requirements/*"],
-    "fr-analyst": ["docs/01-requirements/*"],
-    "nfr-analyst": ["docs/01-requirements/*"],
-    "pm-planner": ["docs/01-requirements/*"],
-    "risk-manager": ["docs/01-requirements/*"],
-    "estimator": ["docs/01-requirements/*"],
-    "system-architect": ["docs/01-requirements/*", "docs/02-design/*"],
-    "data-architect": ["docs/02-design/*", "specs/design/*/entities/*"],
-    "function-designer": ["docs/02-design/*", "specs/design/*"],
-    "ux-designer": ["docs/02-design/*", "specs/design/*"],
-    "interface-designer": ["docs/02-design/*", "specs/design/*"],
-    "module-designer": ["docs/02-design/*"],
-    "spec-writer": ["specs/features/*", "specs/design/*"],
-    "test-designer": ["specs/unit/*"],
-    "test-writer": ["tests/*"],
-    "implementer": ["src/*", "tests/unit/internal/*"],
-    "release-engineer": [".github/workflows/*"],
+    "req-elicitor": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "stakeholder-analyst": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "scope-analyst": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "biz-analyst": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "fr-analyst": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "nfr-analyst": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "pm-planner": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "risk-manager": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "estimator": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "system-architect": [
+      "docs/01-requirements/*",
+      "docs/02-design/*",
+      "docs/00-project/*"
+    ],
+    "data-architect": [
+      "docs/02-design/*",
+      "specs/design/*/entities/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "function-designer": [
+      "docs/02-design/*",
+      "specs/design/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "ux-designer": [
+      "docs/02-design/*",
+      "specs/design/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "interface-designer": [
+      "docs/02-design/*",
+      "specs/design/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "module-designer": [
+      "docs/02-design/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "spec-writer": [
+      "specs/features/*",
+      "specs/design/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "test-designer": [
+      "specs/unit/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "test-writer": [
+      "tests/*"
+    ],
+    "implementer": [
+      "src/*",
+      "tests/unit/internal/*"
+    ],
+    "release-engineer": [
+      ".github/workflows/*"
+    ],
     "spec-challenger": [],
     "req-reviewer": [],
     "design-reviewer": [],
     "review-spec": [],
     "review-security": [],
     "review-quality": [],
-    "evidence-reporter": []
+    "evidence-reporter": [],
+    "env-engineer": [
+      "Dockerfile",
+      "docker/*",
+      ".dockerignore",
+      "compose.yaml",
+      ".devcontainer/*"
+    ],
+    "poc-builder": [
+      "poc/*"
+    ]
   }
 }

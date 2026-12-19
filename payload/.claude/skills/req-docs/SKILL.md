@@ -5,7 +5,8 @@ description: 要件定義書一式（RFP 項目一覧・要望一覧・業務要
 
 # 要件定義書一式の書き方
 
-形は [references/schemas.md](references/schemas.md)。書いたら `uv run python tools/spec_check.py` を回す。
+形は [references/schemas.md](references/schemas.md)。置き場所は `docs/01-requirements/` の下の工程ごとのディレクトリ（`00-input`・`01-requests`・`02-business`・`03-system`・`04-plan`・`shared`）。
+どの YAML も先頭に `meta`（どの文書のどの章の元か）を置く。書いたら `uv run python tools/spec_check.py` を回す。
 
 ## 業務要件とシステム要件を分ける
 
@@ -26,3 +27,10 @@ description: 要件定義書一式（RFP 項目一覧・要望一覧・業務要
 | R5 | 機能・非機能に根拠の業務要件が無い |
 | A1・A2（警告） | 設計に要る項目の欠け・曖昧な言葉。**問合せの候補**にする |
 | T1・T2 | 使わない言い方・候補のままの用語 |
+| M1・M2・M3 | `meta` が無い・目録に無い文書や章を指す・置き場所が違う（警告。要件のタグを打つときは M1・M2 がエラー） |
+| C1・C2 | 回答済みの問合せに決定（`DC`）が無い・決定の記録の必須項目が無い |
+
+## 改訂のとき
+
+問合せの回答・議事録で要件を直すときは、決定の記録に `DC` を起こし、直した行に `decided_by` を付ける。
+`uv run python tools/impact.py` で、最新の承認の版から何が変わり、どこに響くかを確かめる。

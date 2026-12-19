@@ -73,7 +73,7 @@
 | 公開範囲 | 非公開 / 公開。公開なら、顧客名と実際の案件の情報は入れない |
 | 案件の型 | standard（新規・フルスクラッチ）/ migration（既存システムの置き換え） |
 | インフラのリポジトリ | 後で作る / 同時に作る（`{名前}-infra`） |
-| 案件の名前・顧客の呼び方・clone 先 | 自由入力（顧客は記号を推す） |
+| 案件の名前・発注元の呼び方・clone 先 | 自由入力（顧客は記号を推す） |
 
 答えを復唱したあと、まず dry-run で、作る場所・配るファイルの件数・置き換える値を見せる。よければ実行する。
 
@@ -86,7 +86,7 @@
 
 ```bash
 uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibility private \
-  --dest ~/ --var PROJECT_NAME={案件の名前} --var CUSTOMER={顧客の呼び方} \
+  --dest ~/ --var PROJECT_NAME={案件の名前} --var CUSTOMER={発注元の呼び方} \
   --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run
 ```
 

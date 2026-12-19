@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""inquiries — 問合せ一覧の採番と、問合せ・未決とそれを指す行の対応をそろえる（リードが段の終わりに回す）。
+
+  python tools/inquiries.py merge   # 担当の候補（shared/candidates/*.yaml の C-XX-NN）に INQ-NNN を振って問合せ一覧に足す
+  python tools/inquiries.py link    # 問合せ・未決の blocks と、行の inquiry・question を両方向にそろえる（足すだけ。消さない）
+  python tools/inquiries.py merge --dry-run
+
+merge でしていること:
+  1. docs/01-requirements/shared/candidates/*.yaml の items（id は C-{担当の略}-NN）を、ファイル名・id の順に読む
+  2. 問合せ一覧の最大の番号の次から INQ-NNN を振り、shared/inquiries.yaml の末尾に足す（状態は下書き）
+  3. docs/・specs/ の YAML と Gherkin の中の C-XX-NN を、振った INQ-NNN に置き換える
+  4. 取り込んだ候補のファイルを消す
+link は、原本の書き方（1 行の {…} か、複数行か）を崩さないよう、行単位で足す。
+"""
+from __future__ import annotations
+
+import argparse
+import pathlib
+import re
+import sys
+
+import yaml
+
+import spec_check
+
+INQ_FILE = "docs/01-requirements/shared/inquiries.yaml"
+CAND_DIR = "docs/01-requirements/shared/candidates"
+CAND_RE = re.compile(r"\bC-[A-Z]{2,3}-\d{2,3}\b")
+INQ_META = """meta:
+  title: 問合せ一覧
+  renders_to:
+    - {doc: DOC-INQ, part: "1"}
+  used_by: [PM, 発注元]
+items:
+"""
+
+
+# ---------------------------------------------------------------- merge
+def merge(root: pathlib.Path, dry: bool) -> int:
+    cands = sorted((root / CAND_DIR).glob("*.yaml"))
+    new: list[dict] = []
+    for p in cands:
+        doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        rows = spec_check.items_of(doc) if isinstance(doc, dict) else (doc or [])
+        for it in rows:
+            if isinstance(it, dict) and CAND_RE.fullmatch(str(it.get("id", ""))):
+                new.append(it)
+            else:
+                print(f"飛ばした: {p.relative_to(root)} の {it.get('id') if isinstance(it, dict) else it}（id が C-XX-NN でない）")
+    if not new:
+        print("merge: 候補は 0 件")
+        return 0
+    inq = root / INQ_FILE
+    text = inq.read_text(encoding="utf-8") if inq.exists() else INQ_META
+    nxt = max((int(n) for n in re.findall(r"\bINQ-(\d{3})\b", text)), default=0) + 1
+    mapping: dict[str, str] = {}
+    lines = []
+    for it in new:
+        if it["id"] in mapping:
+            print(f"重複: {it['id']}（2 つめ以降は飛ばす）")
+            continue
+        mapping[it["id"]] = f"INQ-{nxt:03d}"
+        nxt += 1
+        row = {"id": mapping[it["id"]]} | {k: v for k, v in it.items() if k != "id"}
+        row.setdefault("status", "下書き")
+        row["from_candidate"] = it["id"]
+        dumped = yaml.safe_dump([row], allow_unicode=True, sort_keys=False, width=1000)
+        lines.append(re.sub(r"^", "  ", dumped, flags=re.M).rstrip(" ").rstrip("\n") + "\n")
+    out = text if text.endswith("\n") else text + "\n"
+    out = re.sub(r"^items:\s*\[\]\s*$", "items:", out, flags=re.M)
+    if not re.search(r"^items:\s*$", out, re.M):
+        out += "items:\n"
+    out += "".join(lines)
+    print("| 候補 | 振った番号 |\n|---|---|")
+    for c, n in mapping.items():
+        print(f"| {c} | {n} |")
+    if dry:
+        print(f"merge（dry-run）: {len(mapping)} 件。書いていない")
+        return 0
+    yaml.safe_load(out)  # 壊していないか
+    inq.parent.mkdir(parents=True, exist_ok=True)
+    inq.write_text(out, encoding="utf-8")
+    replaced = 0
+    files = list((root / "docs").rglob("*.yaml")) + list((root / "specs").rglob("*.yaml")) + list((root / "specs").rglob("*.feature"))
+    for p in files:
+        if CAND_DIR in str(p.relative_to(root)) or p == inq:
+            continue   # 問合せ一覧の from_candidate（元の候補の番号）は残す
+        s = p.read_text(encoding="utf-8")
+        t = CAND_RE.sub(lambda m: mapping.get(m.group(0), m.group(0)), s)
+        if t != s:
+            p.write_text(t, encoding="utf-8")
+            replaced += 1
+    for p in cands:
+        p.unlink()
+    left = sorted({m.group(0) for p in (root / "docs").rglob("*.yaml") if p != inq for m in CAND_RE.finditer(p.read_text(encoding="utf-8"))})
+    print(f"merge: {len(mapping)} 件を足し、{replaced} ファイルの参照を置き換え、候補のファイル {len(cands)} 本を消した")
+    if left:
+        print(f"置き換えられなかった候補の参照: {', '.join(left)}（どの候補ファイルにも無い）")
+        return 1
+    return 0
+
+
+# ---------------------------------------------------------------- link（行単位で足す）
+def _flow_add(line: str, key: str, value: str) -> str:
+    """1 行の {…} の項目に key: [value] を足す。"""
+    m = re.search(rf"(\b{key}:\s*)(\[[^\]]*\]|[^,}}]+)", line)
+    if m:
+        cur = m.group(2).strip()
+        vals = [x.strip() for x in cur.strip("[]").split(",") if x.strip()] if cur.startswith("[") else ([cur] if cur else [])
+        if value in vals:
+            return line
+        return line[: m.start(2)] + "[" + ", ".join(vals + [value]) + "]" + line[m.end(2):]
+    i = line.rfind("}")
+    return line[:i].rstrip() + f", {key}: [{value}]" + line[i:]
+
+
+def add_ref(path: pathlib.Path, item_id: str, key: str, value: str) -> bool:
+    """path の中の id が item_id の項目の key（リスト）に value を足す。足したら True。"""
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    pat = re.compile(rf"^(\s*)-\s*(\{{)?\s*id:\s*[\"']?{re.escape(item_id)}[\"']?\s*(,|}}|$)")
+    for i, ln in enumerate(lines):
+        m = pat.match(ln)
+        if not m:
+            continue
+        if m.group(2):   # 1 行の {…}
+            if not ln.rstrip().endswith("}"):
+                raise ValueError(f"{path.name}: {item_id} は複数行にまたがる {{…}} で、足せない")
+            new_ln = _flow_add(ln.rstrip("\n"), key, value) + "\n"
+            if new_ln == ln:
+                return False
+            lines[i] = new_ln
+        else:            # 複数行
+            ind = len(m.group(1)) + 2
+            j, found = i + 1, None
+            while j < len(lines) and (not lines[j].strip() or len(lines[j]) - len(lines[j].lstrip()) >= ind):
+                if re.match(rf"^\s{{{ind}}}{key}:", lines[j]):
+                    found = j
+                j += 1
+            if found is None:
+                lines.insert(i + 1, " " * ind + f"{key}: [{value}]\n")
+            else:
+                rest = lines[found].split(":", 1)[1].split(" #")[0].strip()
+                if rest.startswith("["):
+                    vals = [x.strip() for x in rest.strip("[]").split(",") if x.strip()]
+                    if value in vals:
+                        return False
+                    lines[found] = " " * ind + f"{key}: [{', '.join(vals + [value])}]\n"
+                elif rest:
+                    if rest == value:
+                        return False
+                    lines[found] = " " * ind + f"{key}: [{rest}, {value}]\n"
+                else:    # 次の行からのリスト
+                    k = found + 1
+                    while k < len(lines) and re.match(rf"^\s{{{ind},}}-\s", lines[k]):
+                        if lines[k].split("-", 1)[1].strip() == value:
+                            return False
+                        k += 1
+                    lines.insert(k, " " * (ind + 2) + f"- {value}\n")
+        new = "".join(lines)
+        yaml.safe_load(new)  # 壊していないか
+        path.write_text(new, encoding="utf-8")
+        return True
+    raise ValueError(f"{path.name}: {item_id} の行が見つからない")
+
+
+def link(root: pathlib.Path, dry: bool) -> int:
+    rep = spec_check.Report()
+    repo = spec_check.Repo(root, rep)
+    rows, targets = spec_check.inquiry_links(repo)
+    todo: list[tuple[str, str, str, str]] = []   # (ファイル, 項目, key, 値)
+    for tid, (_where, blocks) in targets.items():
+        for b in sorted(blocks):
+            if b in rows and tid in rows[b][1]:
+                continue
+            w = rows[b][0] if b in rows else repo.ids.get(b)
+            if w and w.startswith(("docs/01-requirements", "docs/02-design")):
+                todo.append((w, b, "inquiry" if tid.startswith("INQ") else "question", tid))
+    for rid, (_where, refs) in rows.items():
+        for t in sorted(refs):
+            if t in targets and rid not in targets[t][1]:
+                todo.append((targets[t][0], t, "blocks", rid))
+    print("| ファイル | 項目 | 足す | 値 |\n|---|---|---|---|")
+    for w, i, k, v in todo:
+        print(f"| {w} | {i} | {k} | {v} |")
+    if dry:
+        print(f"link（dry-run）: {len(todo)} 件。書いていない")
+        return 0
+    done, failed = 0, []
+    for w, i, k, v in todo:
+        try:
+            done += add_ref(root / w, i, k, v)
+        except ValueError as e:
+            failed.append(str(e))
+    for f in failed:
+        print(f"足せなかった: {f}")
+    print(f"link: {done} 件を足した（足せなかったもの {len(failed)} 件）")
+    return 1 if failed else 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["merge", "link"])
+    ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args()
+    root = pathlib.Path(a.root)
+    return merge(root, a.dry_run) if a.cmd == "merge" else link(root, a.dry_run)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

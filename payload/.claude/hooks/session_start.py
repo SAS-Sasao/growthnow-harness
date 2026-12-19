@@ -16,22 +16,38 @@ def git(*a):
         return ""
 
 
-def count(path, pattern):
-    p = base / path
-    return len(re.findall(pattern, p.read_text(encoding="utf-8"), flags=re.M)) if p.exists() else 0
+def items(name, area="docs/01-requirements"):
+    """原本の YAML（サブディレクトリのどこにあってもよい）の items。yaml が無い環境では None。"""
+    found = sorted((base / area).rglob(name)) if (base / area).exists() else []
+    if not found:
+        return []
+    try:
+        import yaml
+        doc = yaml.safe_load(found[0].read_text(encoding="utf-8")) or {}
+        return [i for i in (doc.get("items") or []) if isinstance(i, dict)] if isinstance(doc, dict) else []
+    except ImportError:
+        return None
+    except Exception:
+        return []
+
+
+def n_ids(rows, prefix):
+    return "不明" if rows is None else sum(1 for r in rows if str(r.get("id", "")).startswith(prefix))
 
 
 req_tag = git("tag", "--list", "req/v*", "--sort=-v:refname").split("\n")[0] or "（無し）"
 spec_tag = git("tag", "--list", "spec/v*", "--sort=-v:refname").split("\n")[0] or "（無し）"
-inq_all = count("docs/01-requirements/inquiries.yaml", r"^\s*-\s*id:\s*INQ-")
-inq_done = count("docs/01-requirements/inquiries.yaml", r"^\s*status:\s*(回答済み|反映済み|仮置き)")
-q = count("docs/01-requirements/scope.yaml", r"^\s*-\s*id:\s*Q-")
-ptype = re.search(r"project_type:\s*(\w+)", (base / "project.yaml").read_text(encoding="utf-8")) if (base / "project.yaml").exists() else None
+inqs = items("inquiries.yaml")
+inq_all = n_ids(inqs, "INQ-")
+inq_open = "不明" if inqs is None else sum(1 for r in inqs if r.get("status") not in ("回答済み", "反映済み", "仮置き"))
+q = n_ids(items("scope.yaml"), "Q-")
+dc = n_ids(items("decisions.yaml", "docs/00-project"), "DC-")
+ptype = re.search(r"project_type:\s*[\"']?(\w+)", (base / "project.yaml").read_text(encoding="utf-8")) if (base / "project.yaml").exists() else None
 context("SessionStart", "\n".join([
     "## 案件の状態（hooks H1）",
     f"- ブランチ: {git('branch', '--show-current') or '不明'}",
     f"- 案件の型: {ptype.group(1) if ptype else '不明'}",
     f"- 要件の承認（最新のタグ）: {req_tag} / 設計の凍結: {spec_tag}",
-    f"- 問合せ: {inq_all} 件（未回答 {inq_all - inq_done} 件） / 未決（Q）: {q} 件",
+    f"- 問合せ: {inq_all} 件（未回答 {inq_open} 件） / 未決（Q）: {q} 件 / 決定（DC）: {dc} 件",
     "- 設計チームは承認した要件の版（req/vN）だけ、実装チームは凍結した仕様（spec/vN）だけを読む",
 ]))

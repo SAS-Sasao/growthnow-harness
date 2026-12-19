@@ -1,0 +1,17 @@
+# 決定の記録（DC-NNN）。決めたことは消さない。置き換えるときは新しい決定を起こし supersedes で前の決定を指す。
+# 書く担当: 要件定義・設計のリード（人が決めたことを書き写す）。名前は書かず役割で書く。
+meta:
+  title: 決定の記録
+  renders_to:
+    - {doc: DOC-DEC, part: "1"}
+    - {doc: DOC-REQ-BIZ, part: "7"}
+  used_by: [要件定義チーム, 設計チーム, tools/impact.py]
+items: []
+# 例:
+#  - id: DC-001
+#    decision: 与信の限度を超えた受注は保留にし、与信の担当が承認したら確定する
+#    decided_on: 2026-12-19
+#    decided_by: PM（発注元の営業部長の回答を受けて）
+#    basis: [INQ-001]
+#    affects: [BR-003, FN-002]
+#    supersedes: []

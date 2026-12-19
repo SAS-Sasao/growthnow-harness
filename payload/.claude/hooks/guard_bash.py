@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""H4（PreToolUse: Bash）— force push・関門のタグ・秘密情報の読み出し・守るパスへの Bash での書き込みを止める。
+"""H4（PreToolUse: Bash）— force push・main への push・関門のタグ・秘密情報の読み出し・クラウドへの反映と削除・守るパスへの Bash での書き込みを止める。
 コマンドの文字列で見分けるため漏れは残る。最後は CODEOWNERS と spec-check がマージの段で止める。"""
 import re
 
-from _common import deny, policy, read_input, rel, root, who
+from _common import deny, match, policy, read_input, rel, root, who
 
 inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -17,6 +17,14 @@ if re.search(r"(^|[\s;|&])(cat|less|head|tail|source|\.)\s+[^\s]*\.env\b", cmd):
     deny(".env などの秘密情報は読まない")
 if re.search(r"\baws\s+\S+\s+(create|delete|put|update|terminate|run|deploy|start|stop)", cmd):
     deny("AWS への書き込みのコマンドは止めている（反映は Actions だけ）")
+if re.search(r"git\s+push\b[^;&|]*\s(\S+:)?main(?![\w/.-])", cmd):
+    deny("main へ直接 push しない。ブランチに push して PR を出す（マージは人）")
+if re.search(r"\bterraform\s+(-chdir=\S+\s+)?(apply|destroy)\b", cmd) or re.search(r"\bterraform\s+(-chdir=\S+\s+)?state\s+(rm|push)\b", cmd):
+    deny("terraform の apply・destroy・state の書き換えは手元で打たない。反映はインフラのリポジトリの Actions（infra-apply）だけ。手元は plan まで")
+if re.search(r"\bvercel\b[^;&|]*(--prod\b|\bremove\b|\brm\b)", cmd):
+    deny("Vercel の本番への反映と削除は手元で打たない。反映は Actions（poc-deploy・infra-apply）だけ")
+if re.search(r"\bneonctl\b[^;&|]*\b(delete|reset)\b", cmd):
+    deny("Neon のプロジェクト・ブランチの削除と初期化は手元で打たない")
 
 pol = policy()
 
@@ -54,3 +62,9 @@ if guarded and any(re.match(r"(specs|tests/golden)/", t) for t in targets):
     deny(f"{agent} は仕様書・golden master を Bash でも書き換えられない")
 if agent == "implementer" and any(re.match(r"tests/(steps|unit)/", t) and not t.startswith("tests/unit/internal/") for t in targets):
     deny("implementer はテストを書き換えられない")
+# 担当は Bash でも、書いてよい場所（policy.json）と一時のファイルの置き場所（.claude/state/tmp/）にしか書かない
+if agent in pol["agents"] and targets:
+    allowed = list(pol["agents"][agent]) + [".claude/state/tmp/*"]
+    outside = [t for t in targets if not match(t, allowed)]
+    if outside:
+        deny(f"{agent} は Bash でも書いてよい場所の外（{', '.join(outside)}）に書けない。一時のファイルは .claude/state/tmp/ に置く")

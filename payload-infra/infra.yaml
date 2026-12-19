@@ -1,0 +1,21 @@
+# 環境の設計（infra-architect が書く）。値には出典（アプリのリポジトリの NF・技術スタックの ID）を付ける
+meta:
+  title: 環境の設計
+  app_repo: "{{REPO}}"
+  app_spec_version: null       # 読んだアプリの版（spec/vN）
+environments:
+  poc:
+    platform: vercel+neon
+    approval: none             # PoC は承認なしで反映してよい
+    app: {framework: null, region: null}
+    database: {engine: postgresql, version: null, branch_per_pr: true}
+    source: []                 # 例: [NF-03, TS-02]
+  aws:
+    platform: aws
+    approval: production       # GitHub の environment。人の承認
+    region: ap-northeast-1     # 仮
+    account_role_var: AWS_ROLE_ARN   # OIDC のロール ARN を入れる vars の名前
+    compute: null
+    database: {engine: postgresql, service: null, size: null, backup_days: null}
+    source: []
+open_questions: []             # 決まらないこと（アプリのリポジトリの INQ・Q に回したもの）

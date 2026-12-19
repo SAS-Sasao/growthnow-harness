@@ -68,6 +68,7 @@ uv run python tools/gen_ddl.py --check          # DDL が YAML と合ってい�
 uv run python tools/render.py                   # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する。--office-fit off で Office を使わない）
 uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか。スライドは無い・古い・網羅の残りもエラー（spec-check の workflow でも見る）
 uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check）
+uv run python tools/doc_import.py               # 人が手で直した文書（deliverables/_incoming/）の直しを原本に戻す案。--apply で書き戻して作り直す（Skill doc-import）
 uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と影響する範囲
 ```
 
@@ -80,6 +81,7 @@ uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と�
 
 - **成果物一覧**: `deliverables/DOC-X01_成果物一覧.xlsx` と `deliverables/index.html` の先頭。目録は `docs/documents.yaml`（成果物 ID の付け方は同じファイルの `legend`。凡例のシートにも出る）
 - **置き場所**: 人が読む成果物は `deliverables/`（生成物・Git で管理・Pages の公開元）。工程ごとのフォルダ（`00-common`・`10-pm`・`20-requirements`・`30-design`・`40-test`・`50-build`・`60-infra`）は成果物 ID の工程の文字で決まる。共通の見た目は `deliverables/assets/`。`docs/` は原本の YAML・目録・様式と選択肢の設定で、人が直接読むものではない
+- **人が手で直した文書**: 生成物を直接直しても次の作り直しで消える。`deliverables/_incoming/` に生成したときの名前で置き、`/doc-import` で直しを原本の YAML に戻してから作り直す（取り込んだ文書と案は `_incoming/done/{日時}/`。名前が `_` のフォルダは Pages に出ず、render.py・visual_check は生成物として扱わない）
 - **HTML の文書**: 章ごとに図（見せる層。目録の `figures`）→ 表（詳細の層）。表と図の中の ID は定義の行へのリンク（文書をまたいでも飛ぶ）。章に図も `no_figure`（要らない理由）も無いと spec_check が F1 で警告する
 - ファイルの名前: `{成果物 ID}_{名前}.{拡張子}`。**版はファイル名に入れない**（承認のたびに名前が変わると Git の履歴と Pages のリンクが切れる）。版（承認のタグ `vN`、変えた後は `v{N+1}案`）は表紙と成果物一覧に出す
 - 生成した HTML は GitHub Pages で読む（workflow `docs-pages`。main がトップ、開いている PR は `pr/{番号}/` のプレビュー）。PR の画面では HTML は描画されない

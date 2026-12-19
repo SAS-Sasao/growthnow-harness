@@ -739,7 +739,9 @@ def targets(root: pathlib.Path, files: list[str] | None) -> list[pathlib.Path]:
         p = pathlib.Path(f)
         p = p if p.is_absolute() else root / p
         if p.is_dir():
-            out += sorted(x for x in p.rglob("*") if x.suffix.lower() in KINDS and not x.name.startswith("~$"))
+            # 名前が _ で始まるフォルダ（人が直した文書の置き場所 _incoming/ など）は生成物ではないので見ない
+            out += sorted(x for x in p.rglob("*") if x.suffix.lower() in KINDS and not x.name.startswith("~$")
+                          and not any(s.startswith("_") for s in x.relative_to(p).parts[:-1]))
         elif p.exists() and p.suffix.lower() in KINDS:
             out.append(p)
     return out

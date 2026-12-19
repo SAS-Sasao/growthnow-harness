@@ -38,6 +38,7 @@ import sys
 import yaml
 
 import diagrams
+import estimate
 import people
 import doc_layout as DL
 import doc_style as ST
@@ -1059,6 +1060,9 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
             continue
         if key == "screens" and isinstance(val, list):
             out.append(screens_html(val, (part or {}).get("tag")))
+            continue
+        if key in estimate.HTML_KEYS and pathlib.PurePosixPath(rel).name == "estimate.yaml":
+            out.append(estimate.section_html(key, val, doc, esc, table))   # 見積の前提・単金・作業日数・算出（tools/estimate.py）
             continue
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):

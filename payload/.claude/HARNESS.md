@@ -69,6 +69,7 @@ uv run python tools/render.py                   # 人が読む形（deliverables
 uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか。スライドは無い・古い・網羅の残りもエラー（spec-check の workflow でも見る）
 uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check）
 uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と影響する範囲
+uv run python tools/estimate.py calc           # 見積の算出（規模 × 単位あたりの日数 × 単金）。diff で前回・WBS の積み上げとの差
 ```
 
 ## 終わり方と完了の言い方
@@ -83,6 +84,7 @@ uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と�
 - **HTML の文書**: 章ごとに図（見せる層。目録の `figures`）→ 表（詳細の層）。表と図の中の ID は定義の行へのリンク（文書をまたいでも飛ぶ）。章に図も `no_figure`（要らない理由）も無いと spec_check が F1 で警告する
 - ファイルの名前: `{成果物 ID}_{名前}.{拡張子}`。**版はファイル名に入れない**（承認のたびに名前が変わると Git の履歴と Pages のリンクが切れる）。版（承認のタグ `vN`、変えた後は `v{N+1}案`）は表紙と成果物一覧に出す
 - 生成した HTML は GitHub Pages で読む（workflow `docs-pages`。main がトップ、開いている PR は `pr/{番号}/` のプレビュー）。PR の画面では HTML は描画されない
+- **見積の単金・作業日数**: Skill `/estimate`（モード: 単金の設定・作業日数の設定・算出）。原本は `estimate.yaml` の `rates`・`work_days`・`scope_basis`（何画面・何機能分の見積か）。計算は `tools/estimate.py`。既定値（`templates/estimate/defaults.yaml`）は架空の目安なので、案件の値に直してから金額として出す
 - **選択肢**（状態・種類・高中低・レベル）: `docs/lists.yaml`。Excel ではプルダウンになり、spec_check の L1 が原本の値を照合する。案件で足してよい
 
 ## 詳細

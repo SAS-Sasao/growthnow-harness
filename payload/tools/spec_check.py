@@ -21,7 +21,9 @@
   S  図の短い名前（label）: 20 字を超える・40 字を超える文に label が無い（図の箱が大きくなる）。業務フローの手順は 20 字を超えて label が無いとエラー
   V  想定の画面（functional-requirements の screens）: V1 画面が原本に無い機能・人・業務を指す / V2 人が画面で使う機能がどの画面にも無い・screens が無い（--release req ではエラー）
   J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
-  K  費用（estimate の costs）: 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のまま関門
+  K  費用（estimate の costs）: K1 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のまま関門 /
+     見積の算出（tools/estimate.py の節）: K2 単金の無い役割 / K3 作業日数の無い作業の種類・WBS の L1・L5 と突き合わない /
+     K4 見積の前提の規模（画面数・機能数など）が画面一覧・機能要件の件数と食い違う・承認の後に増えたときの扱いの文が無い
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
@@ -995,6 +997,94 @@ def check_costs(repo: "Repo", rep: Report, release: str | None):
                  "承認の前に確定するか、仮のままでよいことを決定の記録に残す")
 
 
+def check_estimate_basis(repo: "Repo", rep: Report, release: str | None):
+    """K2 単金の無い役割 / K3 作業日数の無い作業の種類 / K4 見積の前提の規模と原本の件数の食い違い。
+    estimate.yaml に rates・work_days・scope_basis（tools/estimate.py の節）があるときだけ見る。"""
+    import estimate   # tools/estimate.py（算出と同じ数え方で見る）
+    where = repo.rp("estimate.yaml")
+    doc = repo.r("estimate.yaml")
+    if not isinstance(doc, dict) or not any(k in doc for k in ("rates", "work_days", "scope_basis")):
+        return
+    types = estimate.types_of(doc)
+    rates = estimate.rate_per_day(doc)
+    sizes = estimate.size_of(doc)
+    # K2 単金
+    if types and "rates" not in doc:
+        rep.err("K2", where, "作業日数（work_days）はあるが単金（rates）が無い。estimate.py rates set で役割ごとの単金を入れる")
+    elif types:
+        missing: dict[str, list[str]] = {}
+        for t in types:
+            share = estimate.role_share(t)
+            if not share:
+                rep.err("K2", where, f"作業の種類 {_s(t.get('key'))} に役割（role / roles）が無い（単金を当てられない）")
+            for role in share:
+                if role not in rates:
+                    missing.setdefault(role, []).append(_s(t.get("key")))
+        for role, keys in missing.items():
+            rep.err("K2", where, f"役割「{role}」の単金が無い（{', '.join(keys[:5])}{' ほか' if len(keys) > 5 else ''} が使う）")
+    # K3 作業日数
+    steps = [str(s) for s in ((doc.get("work_days") or {}).get("steps") or estimate.STEPS)] if isinstance(doc.get("work_days"), dict) else estimate.STEPS
+    used_units = set()
+    keys_seen: set[str] = set()
+    for t in types:
+        key = _s(t.get("key")) or "?"
+        if key in keys_seen:
+            rep.err("K3", where, f"作業の種類 {key} が 2 つある")
+        keys_seen.add(key)
+        if estimate.num(t.get("ratio")) is not None:
+            continue
+        unit_days, st = estimate.per_unit(t)
+        if unit_days is None:
+            rep.err("K3", where, f"作業の種類 {key} に作業日数（per_unit）が無い")
+        for s in st:
+            if s not in steps:
+                rep.warn("K3", where, f"作業の種類 {key} の内訳「{s}」が WBS の L5 の名前（{'・'.join(steps)}）に無い")
+        size = _s(t.get("size")) or estimate.FIXED
+        if size != estimate.FIXED:
+            used_units.add(size)
+            if size not in sizes:
+                rep.err("K3", where, f"作業の種類 {key} の規模の単位「{size}」の数が見積の前提（scope_basis）に無い")
+    if types:
+        for r in estimate.size_rows(doc):
+            u = _s(r.get("unit"))
+            if u and u not in used_units:
+                rep.warn("K3", where, f"見積の前提の規模「{u}」を使う作業の種類が無い（作業日数が無いので費用に入らない）")
+    plan = repo.r("plan.yaml")
+    sched = [r for r in (plan.get("schedule") or []) if isinstance(r, dict)] if isinstance(plan, dict) else []
+    l1 = [_s(r.get("task")) for r in sched if "." not in _s(r.get("wbs")) and _s(r.get("wbs"))]
+    l5 = {_s(r.get(k)) for r in sched for k in ("l5", "step") if _s(r.get(k))}
+    phases = {_s(t.get("phase")) for t in types if _s(t.get("phase"))}
+    if l1:
+        for ph in sorted(phases):
+            if not any(name == ph or name.startswith(ph) for name in l1):
+                rep.warn("K3", where, f"作業の種類のフェーズ「{ph}」が WBS の L1（{'・'.join(n[:12] for n in l1[:8])}）に無い（WBS と突き合わせられない）")
+        for name in l1:
+            if phases and not any(name == ph or name.startswith(ph) for ph in phases) and not re.search(r"提案|契約", name):
+                rep.warn("K3", where, f"WBS の L1「{name[:20]}」に当たる作業の種類が無い（作業日数が無いので算出に入らない）")
+    for s in sorted(l5 - set(steps)):
+        rep.warn("K3", where, f"WBS の L5「{s}」に当たる作業日数の内訳が無い（work_days.steps に無い）")
+    # K4 前提の規模と原本の件数
+    counted = estimate.count_sizes(repo.r("functional-requirements.yaml"))
+    sb = doc.get("scope_basis")
+    if types and not isinstance(sb, dict):
+        rep.warn("K4", where, "見積の前提（何画面・何機能分の見積か。scope_basis）が無い。estimate.py sizes --update で数える")
+        return
+    if not isinstance(sb, dict):
+        return
+    if empty(sb.get("change_note")):
+        rep.warn("K4", where, "見積の前提に、承認の後に増える画面・機能の扱い（会議体で認識を合わせ、変更管理台帳で管理し、追加の費用になる場合がある旨。change_note）が無い")
+    for r in estimate.size_rows(doc):
+        u = _s(r.get("unit"))
+        held = estimate.num(r.get("count"))
+        if u in counted and held is not None and held != counted[u][0]:
+            (rep.err if release == "req" else rep.warn)(
+                "K4", where, f"見積の前提の{u}の数 {held:g} が、{counted[u][1]}の件数 {counted[u][0]} と食い違う（estimate.py sizes --update で数え直す）")
+        if r.get("override") is not None and empty(r.get("reason")):
+            rep.warn("K4", where, f"見積の前提の{u}の数を手で上書きしている（{r.get('override')}）が、理由（reason）が無い")
+        if held is None and r.get("override") is None:
+            rep.warn("K4", where, f"見積の前提の{u}の数が決まっていない（estimate.py sizes set で決める）")
+
+
 MONTH_RE = re.compile(r"^(\d{4})-(\d{1,2})")
 
 
@@ -1170,6 +1260,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_states(repo, rep)
     check_labels(repo, rep)
     check_costs(repo, rep, release)
+    check_estimate_basis(repo, rep, release)
     check_master_schedule(repo, rep)
     check_screens(repo, rep, release)
     check_lists(repo, rep, release)

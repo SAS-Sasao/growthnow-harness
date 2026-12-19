@@ -30,6 +30,7 @@ import yaml
 
 import doc_layout as DL
 import doc_style as ST
+import estimate
 import people
 
 FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
@@ -476,10 +477,25 @@ def _note(doc, text: str, italic: bool = False):
     return _detach(p._p)
 
 
+def _estimate_content(doc, key: str, val, src: dict, h) -> list:
+    els = []
+    for part in estimate.section_parts(key, val, src, compact=True):
+        if part[0] == "h":
+            els.append(_note(doc, part[1], True))
+        elif part[0] in ("p", "note"):
+            els.append(_note(doc, part[1]))
+        elif part[2]:
+            els += _rows_table(doc, [dict(zip(part[1], r)) for r in part[2]], h)
+    return els
+
+
 def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> list:
     els = []
     for rel, src in rels:
         for key, val in pick(src, part):
+            if key in estimate.HTML_KEYS and pathlib.PurePosixPath(rel).name == "estimate.yaml":
+                els += _estimate_content(doc, key, val, src, h)   # 見積の前提・単金・作業日数・算出（tools/estimate.py）
+                continue
             els.append(_note(doc, str(h['labels'].get(key, key)), True))   # 原本の YAML の場所は書かない
             if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
                 els += _rows_table(doc, val, h)

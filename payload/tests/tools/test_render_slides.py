@@ -674,3 +674,37 @@ def test_総額の棒の札は文字の幅で測り_枠からあふれない():
     for i in labs:
         assert all(rs.label_w(ln, 10) <= i["w"] for ln in str(i["text"]).split("\n"))
         assert i["x"] + i["w"] <= rs.W - rs.MARGIN
+
+
+def test_システムのレーンは_2_行目を出さない():
+    assert rs._sub_line({"type": "新しいシステム", "role": "新しい販売管理のシステム", "org": "全体"}) == ""
+    assert rs._sub_line({"type": "外部のシステム", "role": "会計", "org": "連携"}) == ""
+
+
+def test_作った文に原本の項目名が見えたら崩れ_表の升は警告(tmp_path):
+    from pptx import Presentation
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    rs.textbox(s, rs.MARGIN, rs.BODY_TOP, rs.Inches(6), rs.Inches(0.5), "原本に side が無く、部署から推した", pt=12)
+    rs.table(s, rs.MARGIN, rs.Inches(3), rs.Inches(8), ["問い"], [["volume の when が TBD"]])
+    f = tmp_path / "k.pptx"
+    prs.save(f)
+    bad = [x for x in rs.check_pptx(f) if x["kind"] == "原本の項目名が見える"]
+    assert [x["text"] for x in bad] == ["side"]
+    assert any(w["kind"] == "表の升に原本の項目名（警告）" for w in rs.pptx_warnings(f))
+    assert not rs.KEY_RE.search("sidebar・labels・Flow・ID・spec/v1")   # 語の一部や大文字は数えない
+
+
+def test_大日程の矢羽根は入らなければ短い名前か先頭の語():
+    plan = {"master_schedule": {"phases": [
+        {"id": "PH-1", "name": "実装（単体のテストを含む）", "start": "2027-01", "end": "2027-02"},
+        {"id": "PH-2", "name": "結合テスト", "start": "2027-03", "end": "2027-04"},
+        {"id": "PH-3", "name": "稼働の後の支えと引き継ぎの全部", "label": "支え", "start": "2027-05", "end": "2027-06"}]}}
+    model = rs.schedule_model(plan)
+    model["to"] = model["from"] + 11
+    s = _blank_slide()
+    rs.draw_schedule(s, model, rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, rs.BODY_BOTTOM - rs.BODY_TOP)
+    got = {sh.name.split(":")[1]: sh.text_frame.text for sh in s.shapes if sh.name.startswith("矢羽根")}
+    assert got["PH-1"] in ("実装（単体のテストを含む）", "実装") and got["PH-2"] in ("結合テスト", "結合") and got["PH-3"] in ("稼働の後の支えと引き継ぎの全部", "支え")
+    assert all(got.values())

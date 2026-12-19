@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GOALS = {
     "policy": "契約で約束した納期・範囲・品質・費用を守ることを目標にする",
     "items": [
-        {"aspect": "納期", "goal": "2028-01-11 に稼働する", "criteria": "関門を予定の日に通す", "measure": "予定と実績の差", "when": "各関門"},
+        {"aspect": "納期", "goal": "2028-01-11 に稼働する", "criteria": "フェーズゲートを予定の日に通す", "measure": "予定と実績の差", "when": "各フェーズゲート"},
         {"aspect": "範囲", "goal": "承認した範囲を作る", "criteria": "受入で全件を確かめる", "measure": "要件と受入テストの対応", "when": "受入"},
         {"aspect": "品質", "goal": "受入テストに合格する", "criteria": "重大な不具合 0 件", "measure": "不具合の件数", "when": "受入"},
         {"aspect": "費用", "goal": "見積の内で作る", "criteria": "実績が見積の内", "measure": "予実の工数", "when": "毎月"},
@@ -30,7 +30,7 @@ MANAGEMENT = {
                  "severity": [{"level": "重大", "definition": "業務が止まる", "report": "30 分以内", "to": ["SH-02"], "target": "当日"}]},
     "escalation": {"policy": "抱えずに上げる",
                    "levels": [{"from": "開発側の担当", "to": ["SH-03"], "when": "1 日遅れる", "within": "2 時間"},
-                              {"from": ["SH-03"], "to": ["SH-02"], "when": "関門に響く", "within": "1 営業日"},
+                              {"from": ["SH-03"], "to": ["SH-02"], "when": "フェーズゲートに響く", "within": "1 営業日"},
                               {"from": ["SH-02"], "to": ["SH-01"], "when": "予算に響く", "within": "次の会議"}]},
     "operations": {"policy": "稼働の後は保守の体制に移す",
                    "team": [{"role": "保守の担当", "who": ["SH-03"], "duty": "障害の対応", "period": "5 年"}],
@@ -68,7 +68,7 @@ def test_全部書いた計画は_O1_O2_が出ない():
     assert pm.check(_plan(), "req", _cl()) == []
 
 
-def test_PJ_の目標が無いとエラー_行の欠けもエラー_観点の欠けは警告で関門ではエラー():
+def test_PJ_の目標が無いとエラー_行の欠けもエラー_観点の欠けは警告でフェーズゲートではエラー():
     res = pm.check(_plan(project_goals=None), None, _cl())
     assert ("error", "O1") in _codes(res)
     g = copy.deepcopy(GOALS)
@@ -84,7 +84,7 @@ def test_PJ_の目標が無いとエラー_行の欠けもエラー_観点の欠
     assert _codes(res, "error") == [] and any("なぜこの目標か" in m for _, _, m in res)
 
 
-def test_運営の記載事項の空きは警告で関門ではエラー_知らない節はエラー():
+def test_運営の記載事項の空きは警告でフェーズゲートではエラー_知らない節はエラー():
     m = copy.deepcopy(MANAGEMENT)
     m["escalation"]["levels"][0].pop("within")
     res = pm.check(_plan(management=m), None, _cl())

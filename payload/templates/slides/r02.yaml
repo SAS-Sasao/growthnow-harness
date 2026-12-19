@@ -135,7 +135,7 @@ slides:
       - {key: name, label: 外部 IF, width: 3.4}
       - {key: inputs, label: 受けるもの, width: 3.0}
       - {key: outputs, label: 渡すもの, width: 3.0}
-      - {key: inquiry, label: 問合せ, width: 1.7}
+      - {key: inquiry, label: 問合せ, width: 1.7, ref: true}   # 問合せ一覧の番号（No.）で出す
     detail: DOC-R02 第 2 部（機能要件）・DOC-D01 第 5 部（外部 IF）
     source_label: functional-requirements.yaml（kind 外部IF）
     covers: ["GUIDE:DD.8.4", "GUIDE:DD.8.4-*"]
@@ -185,7 +185,7 @@ slides:
       - {key: id, label: ID, width: 0.9}
       - {key: requirement, label: 要件, width: 5.0}
       - {key: target, label: 目標, width: 4.4}
-      - {key: inquiry, label: 問合せ, width: 1.7}
+      - {key: inquiry, label: 問合せ, width: 1.7, ref: true}   # 問合せ一覧の番号（No.）で出す
     detail: DOC-R02 第 3 部（非機能要件）・DOC-P01 の WBS 6（移行）
     source_label: nonfunctional-requirements.yaml（移行性）
     covers: ["GUIDE:DD.13.2", "GUIDE:DD.13.2-*"]

@@ -677,7 +677,7 @@ def cell(v) -> str:
             return cell(vals[0])
         return '<ul class="vals">' + "".join(f"<li>{cell(x)}</li>" for x in vals) + "</ul>"
     if isinstance(v, dict):
-        return ('<dl class="kv">' + "".join(f"<dt>{esc(LABELS.get(str(k), k))}</dt><dd>{cell(x)}</dd>"
+        return ('<dl class="kv">' + "".join(f"<dt>{esc(LABELS.get(str(k), k))}</dt><dd>{ref_cell(k, x)}</dd>"
                                           for k, x in v.items() if not is_empty(x)) + "</dl>")
     return linkify(str(v))
 
@@ -819,7 +819,7 @@ def table(rows: list[dict], *, nested: bool = False) -> str:
                           f'{table(v, nested=True)}</td></tr>')
             elif nests(v):
                 flat = {k: say(x) for k, x in v.items() if not is_rows(x) and not is_empty(x)}
-                inner = ('<dl class="kv">' + "".join(f"<div><dt>{esc(LABELS.get(str(k), k))}</dt><dd>{cell(x)}</dd></div>"
+                inner = ('<dl class="kv">' + "".join(f"<div><dt>{esc(LABELS.get(str(k), k))}</dt><dd>{ref_cell(k, x)}</dd></div>"
                                                      for k, x in flat.items()) + "</dl>") if flat else ""
                 inner += "".join(f'<p class="sub-title">{esc(LABELS.get(str(k), k))}</p>{table(x, nested=True)}'
                                  for k, x in v.items() if is_rows(x))
@@ -918,6 +918,8 @@ def aux_html(c: str, v) -> str:
     refs = split_refs(v)
     if refs and c in REFS.REF_KEYS and all(REF.is_ref(x) for x in refs):   # 根拠は文書の名前と節（オーナー 2026-12-20）
         return f'<span class="pnote">根拠: {REF.html(refs, esc)}</span>'
+    if refs and all(REF.in_list(x) for x in refs):   # 決定・問合せは「決定: 決定の記録 No.20・No.21」（ID を並べない）
+        return f'<span class="pnote">{esc(LABELS.get(c, c))}: {REF.html(refs, esc)}</span>'
     if refs:
         return " ".join(f'<a class="pref" href="#id-{esc(x)}">{esc(PEOPLE.name(x) if PEOPLE.is_person(x) else x)}</a>' for x in refs)   # 空白で区切る（区切りが無いと折り返せず、モバイルで横にはみ出す）
     if isinstance(v, dict) and "file" in v:   # 出典の場所: RFP の節だけ（原本の YAML の場所は出さない）
@@ -1112,7 +1114,7 @@ def screens_html(rows: list[dict], tag: str | None = None) -> str:
                f'<td class="c-short" data-label="端末">{esc("・".join(map(str, r.get("device") or [])) if isinstance(r.get("device"), list) else (r.get("device") or "")) or NIL}</td>',
                f'<td class="c-long" data-label="載る機能">{_named((r.get("functions") or []) + ([r["fn"]] if r.get("fn") else []))}</td>',
                f'<td class="c-mid" data-label="業務">{_named(r.get("bp"))}</td>',
-               f'<td class="c-refs" data-label="問合せ・未決">{" ".join(ref_tag(x) for x in refs) or NIL}</td>']
+               f'<td class="c-refs" data-label="問合せ・未決">{ref_cell("inquiry", refs) if refs else NIL}</td>']   # 問合せ一覧 No.27 の形
         body.append('<tbody class="rec"><tr>' + "".join(tds) + "</tr></tbody>")
     return (head + screens_summary(rows) + '<div class="table-wrap"><table class="rt"><thead><tr>' + th + "</tr></thead>"
             + "".join(body) + "</table></div>")
@@ -1162,7 +1164,7 @@ def fr_table_html(doc: dict) -> str:
                   and not is_empty(v)]
         more = ""
         if extra:
-            dl = "".join(f'<div class="{"wide" if len(plain(v)) > 120 else ""}"><dt>{esc(LABELS.get(str(c), c))}</dt><dd>{cell(v)}</dd></div>'
+            dl = "".join(f'<div class="{"wide" if len(plain(v)) > 120 else ""}"><dt>{esc(LABELS.get(str(c), c))}</dt><dd>{ref_cell(c, v)}</dd></div>'
                          for c, v in extra)
             more = f'<tr class="more-row"><td class="more" colspan="{len(cols)}"><dl class="kv">{dl}</dl></td></tr>'
         cont = " cont" if first and first == prev else ""
@@ -1603,10 +1605,12 @@ def revisions_html(revs: list[dict]) -> str:
 
 def ref_cell(c, v) -> str:
     """表の升。根拠の欄（source・basis 等）の ID は文書の名前と節・章にする（オーナー 2026-12-20）。それ以外は cell。"""
-    if str(c) in REFS.REF_KEYS:
-        ids = split_refs(v)
+    ids = split_refs(v)
+    if str(c) in REFS.REF_KEYS or str(c) in REFS.REF_LABELS:
         if ids and all(REF.is_ref(x) for x in ids):
             return REF.html(ids, esc)
+    elif ids and all(REF.in_list(x) for x in ids):   # 決定・問合せの番号だけの列も「決定の記録 No.1」の形に（ID を並べない）
+        return REF.html(ids, esc)
     return cell(v)
 
 
@@ -2060,7 +2064,9 @@ def decisions_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
     for i, it in enumerate(rows, 2):
         for j, (key, _, _) in enumerate(DECISION_COLS, 1):
             v = by.get(str(it.get("id"))) if key == "_replaced_by" else it.get(key)
-            v = render_forms.flat(v)
+            ids = (split_refs(v) or []) if key == "basis" else []
+            # 根拠は文書の名前と節・番号（「RFP §2.1・問合せ一覧 No.27」。オーナー 2026-12-20）
+            v = REF.slide_text(ids) if ids and all(REF.is_ref(x) for x in ids) else render_forms.flat(v)
             if key in ("decision", "decided_by") and v:
                 v = PROSE.prose(v)
             ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")

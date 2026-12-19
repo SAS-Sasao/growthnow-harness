@@ -394,6 +394,16 @@ def tag(slide, x, y, text, dash=True):
     return box(slide, x, y, w, Inches(0.26), text, pt=SIZES["note"], fill=PAPER, line=INK, dash=dash, bold=True, line_w=0.75, name=f"印:{text}")
 
 
+def draft_tag(slide, y):
+    """「仮（数字は案）」の札を右に置く。冒頭の文の枠と高さが重なるときは、文の枠の幅を札の手前までに詰める
+    （詰めて行が増え、文が枠からあふれるなら崩れの検査で拾う）。返す: 札。"""
+    x = W - MARGIN - Inches(1.6)
+    lead = next((x_ for x_ in slide.shapes if x_.name == "冒頭の文"), None)
+    if lead is not None and y < lead.top + lead.height and y + Inches(0.26) > lead.top:
+        lead.width = int(x - Inches(0.1) - lead.left)
+    return tag(slide, x, y, "仮（数字は案）", dash=False)
+
+
 # ---------------------------------------------------------------- 図形の一覧 → 描く
 SHAPE_OF = {"rect": MSO_SHAPE.RECTANGLE, "diamond": MSO_SHAPE.DIAMOND, "document": MSO_SHAPE.FLOWCHART_DOCUMENT,
             "multidocument": MSO_SHAPE.FLOWCHART_MULTIDOCUMENT, "external": MSO_SHAPE.FLOWCHART_PREDEFINED_PROCESS,
@@ -983,11 +993,16 @@ class with_lead:
         return False
 
 
-def body_text(slide, lines, pt=SIZES["body"]):
-    ph = slide.placeholders[1]
-    if ph.top is not None and ph.top < BODY_TOP:   # 冒頭の文がある枚: 本文の枠を文の下から
+def below_lead(ph):
+    """冒頭の文がある枚: 様式の枠（本文・2 段の左右）を文の下（BODY_TOP）から始める。下端は様式のまま。"""
+    if ph.top is not None and ph.top < BODY_TOP:
         l_, w_, b_ = ph.left, ph.width, ph.top + ph.height
         ph.left, ph.top, ph.width, ph.height = l_, BODY_TOP, w_, max(int(b_ - BODY_TOP), Inches(1))
+
+
+def body_text(slide, lines, pt=SIZES["body"]):
+    ph = slide.placeholders[1]
+    below_lead(ph)
     tf = ph.text_frame
     tf.clear()
     for i, ln in enumerate(lines):
@@ -3047,27 +3062,49 @@ def front_pages(deck, root, cat, doc_id, revs):
             _font(r, SIZES["body"])
     m = doc_map.model(cat, REFS.load_inputs(root))
     if doc_id in m["docs"]:
-        lay_h = Pt(doc_map.layout(m, band=m["docs"][doc_id]["phase"] == doc_map.CROSS)["h"])
-        text = "".join(doc_map.position_text(m, doc_id))   # 引き継ぐものまで書く。図が入らなければ文書の名前だけにする
-        if lead_box(text) + LEAD_GAP + lay_h > BODY_BOTTOM - BODY_TOP:
-            text = "".join(doc_map.position_text(m, doc_id, what=False))
+        # 冒頭の文は引き継ぐものまで書く。図が入らなければ文書の名前だけにし、それでも入らなければ図を詰める（doc_map_layouts の順）。
+        # 図の下端は表と同じ限り（TABLE_ROOM: 下の帯との間を 0.1in 以上空ける）
+        texts = ["".join(doc_map.position_text(m, doc_id, what=w_)) for w_ in (True, False)]
+        pick = None
+        for lay in doc_map_layouts(m, doc_id, W - 2 * MARGIN):
+            pick = (lay, texts[-1])
+            text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_) + LEAD_GAP + Pt(lay["h"]) <= TABLE_ROOM), None)
+            if text is not None:
+                pick = (lay, text)
+                break
+        lay, text = pick
         with with_lead(deck, text):
             s = deck.add("図・表", "この文書の位置づけ")
-            draw_doc_map(s, m, doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
+            draw_doc_map(s, m, lay, doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
     with with_lead(deck, REV.lead(revs)):
         paged_table(deck, "改版履歴", [c[1] for c in REV.COLUMNS],
                     revs or [["—", "—", "まだ版が無い", "—"]], [1.0, 1.3, 7.6, 2.4], ["c", "c", "l", "l"])
 
 
-def draw_doc_map(slide, m, focus, x0, y0, w, h):
-    """成果物の関連の図を枠の中に描く（pt で配置して EMU に。字は縮めない: 入らなければ列の幅を詰めて折り返す）。
-    箱は「文書:ID」、線は「線:元→先」の名前（業務フローと同じ検査で、線が箱の文字を横切らないかを見る）。"""
+DOC_MAP_GAPS = (doc_map.V_GAP, 6.0, 3.0)   # 関連の図の列の中の箱の間（pt）。縦に入らなければ順に詰める
+DOC_MAP_SPLITS = (2, 3)                     # それでも入らなければ、一番箱の多い列をこの数の列に分ける（順に試す）
+
+
+def doc_map_layouts(m, focus, w):
+    """関連の図の配置の候補を、詰め方の軽い順に返す: 箱の間を詰める → 一番箱の多い列を 2 列・3 列に分けて、また間を詰める。
+    幅は w（EMU）に入るように列の幅を詰める（字は縮めず、折り返す）。呼ぶ側が高さの入る最初の候補を採る（どれも入らなければ最後の候補）。"""
     band = m["docs"].get(focus, {}).get("phase") == doc_map.CROSS
-    lay = doc_map.layout(m, band=band)
     avail = w / Pt(1)
-    if lay["w"] > avail:
-        n = len(lay["heads"])
-        lay = doc_map.layout(m, col_w=(avail - (n - 1) * doc_map.GAP) / n, band=band)
+    for k in (1,) + DOC_MAP_SPLITS:
+        mm = m if k == 1 else doc_map.split_column(m, k)
+        if mm is None:
+            return
+        for gap in DOC_MAP_GAPS:
+            lay = doc_map.layout(mm, band=band, v_gap=gap)
+            if lay["w"] > avail:
+                n = lay["ncol"]
+                lay = doc_map.layout(mm, col_w=(avail - (n - 1) * doc_map.GAP) / n, band=band, v_gap=gap)
+            yield lay
+
+
+def draw_doc_map(slide, m, lay, focus, x0, y0, w):
+    """成果物の関連の図（doc_map_layouts の配置）を描く（pt で配置して EMU に。字は縮めない）。
+    箱は「文書:ID」、線は「線:元→先」の名前（業務フローと同じ検査で、線が箱の文字を横切らないかを見る）。"""
     ox = x0 + max(0, int((w - Pt(lay["w"])) / 2))
     oy = y0
 
@@ -3505,6 +3542,8 @@ def schedule_model(plan, today=None):
     return {"from": f_, "to": to_, "phases": phases, "milestones": mils, "from_wbs": from_wbs, "today": tm, "today_day": t.day}
 
 
+SCHED_ROW_FLOORS = (Inches(0.38), Inches(0.33))   # 大日程のフェーズの行の高さの下限（矢羽根が入る高さ）。入らなければ次の値に下げる
+PP_WIDTH = 1 / 1.12   # PowerPoint の字は LibreOffice の見積もりより 1 割ほど広い（label_w と同じ倍率）。行の折り返しはこの幅で見積もる
 MIL_LANES = 2   # 里程標の名前を◆の下に並べる段の数の上限。入らない分は表の下の「里程標の一覧」へ
 
 
@@ -3598,33 +3637,41 @@ def draw_schedule(slide, model, x, y, w, h, pt=10):
         half = (len(r_) + 1) // 2
         return [r_[i] + (r_[i + half] if i + half < len(r_) else ["", ""]) for i in range(half)]
 
-    def fit(name_w, gate_w, lanes_):
+    # 行の高さは字の見積もり（row_height）に初めの倍率（ROW_SCALE_BASE）を掛けてファイルに書く。行は 1〜2 行の字で、PowerPoint の
+    # 字の高さはこれより低いので伸びない。PowerPoint の測りで他の表のために上げた倍率（ROW_SCALE）は使わない（上げると大日程が入らなくなる）。
+    # 折り返しは PowerPoint の字の幅（LibreOffice より広い）を見込み、列の幅を狭めて見積もる
+    def fit(name_w, gate_w, lanes_, floor=SCHED_ROW_FLOORS[0]):
         mw = (w - name_w - gate_w) / n
-        mil_h = mil_lanes(ml, mw, f_, w - name_w - gate_w, pt, lanes_)[1] if ml else 0
-        need = [max(Inches(0.38), int(row_height([labels[p["id"]], p["gate"] or "—"], [int(name_w), int(gate_w)], tp) * ROW_SCALE)) for p in ph]
+        # 里程標の行は「里程標」の字が入る高さより低くしない（低いと PowerPoint が行を伸ばし、表が下の帯に届く）
+        mil_h = max(mil_lanes(ml, mw, f_, w - name_w - gate_w, pt, lanes_)[1], int(row_height(["里程標"], [int(name_w * PP_WIDTH)], tp) * ROW_SCALE_BASE)) if ml else 0
+        need = [max(floor, int(row_height([labels[p["id"]], p["gate"] or "—"], [int(name_w * PP_WIDTH), int(gate_w * PP_WIDTH)], tp) * ROW_SCALE_BASE)) for p in ph]
         return mw, mil_h, need, head_h + mil_h + sum(need)
 
-    # フェーズの名前と関門の列を広げて行の高さを抑える（月の列は 0.42in 以上を残す）。入る最初の幅を採る
+    # フェーズの名前と関門の列を広げて行の高さを抑える（月の列は 0.42in 以上を残す）。入る最初の幅を採る。
+    # 入らなければ里程標の名前の段を減らし、それでも入らなければ行の下限を下げる（冒頭の文・見出しで本文が低い枚）
     cands = [(Inches(a_), Inches(b_)) for a_, b_ in ((2.3, 1.5), (2.8, 1.8), (3.3, 2.0))]
     cands = [c for c in cands if (w - c[0] - c[1]) / n >= Inches(0.42)] or cands[:1]
     h0, choice = h, None
-    for lanes_ in ((MIL_LANES, 1, 0) if ml else (MIL_LANES,)):
-        for here in (True, False):
-            for c in cands:
-                ov_ = mil_lanes(ml, (w - c[0] - c[1]) / n, f_, w - c[0] - c[1], pt, lanes_)[2] if ml else []
-                lh_ = (table_height(lst_rows(ov_), lst_w, w, SIZES["note"]) * ROW_SCALE + Inches(0.12)) if (ov_ and here) else 0
-                if fit(*c, lanes_)[3] <= h0 - lh_:
-                    choice = (c, lanes_, here, lh_)
+    for floor in SCHED_ROW_FLOORS:
+        for lanes_ in ((MIL_LANES, 1, 0) if ml else (MIL_LANES,)):
+            for here in (True, False):
+                for c in cands:
+                    ov_ = mil_lanes(ml, (w - c[0] - c[1]) / n, f_, w - c[0] - c[1], pt, lanes_)[2] if ml else []
+                    lh_ = (table_height(lst_rows(ov_), lst_w, w, SIZES["note"]) * ROW_SCALE + Inches(0.12)) if (ov_ and here) else 0
+                    if fit(*c, lanes_, floor)[3] <= h0 - lh_:
+                        choice = (c, lanes_, here, lh_, floor)
+                        break
+                if choice:
                     break
             if choice:
                 break
         if choice:
             break
-    if choice is None:
-        choice = (cands[-1], 0, False, 0)
-    (name_w, gate_w), mlanes, list_here, lst_h = choice
+    if choice is None:   # どれでも入らない: 一番詰めた形で描く（崩れの検査で拾う）
+        choice = (cands[-1], 0, False, 0, SCHED_ROW_FLOORS[-1])
+    (name_w, gate_w), mlanes, list_here, lst_h, floor = choice
     h = h0 - lst_h
-    mw, mil_h, need, _ = fit(name_w, gate_w, mlanes)
+    mw, mil_h, need, _ = fit(name_w, gate_w, mlanes, floor)
     room = h - head_h - mil_h
     extra = max(0, room - sum(need)) / max(1, len(ph))
     rows_h = [int(min(nd + extra, max(nd, Inches(0.75)))) for nd in need]
@@ -3994,7 +4041,7 @@ def r_money(deck, root, sec):
     gap = Inches(0.3) if BODY_TOP + Inches(0.3) + need <= TABLE_ROOM else 0
     table(s, MARGIN, BODY_TOP + gap, W - 2 * MARGIN, MONEY_COLS, data, MONEY_W, MONEY_A, emph=emph, strong_rows=strong)
     if meth.get("status"):
-        tag(s, W - MARGIN - Inches(1.6), (BODY_TOP + Inches(0.02)) if gap else TITLE_TOP + TITLE_H + Inches(0.14), "仮（数字は案）", dash=False)
+        draft_tag(s, (BODY_TOP + Inches(0.02)) if gap else TITLE_TOP + TITLE_H + Inches(0.14))
     big = max(rows, key=lambda r: r[1]) if rows else ("—", 0, 0)
     s2 = deck.add("図・表", _msg({}, f"工程ごとの工数: 最も多いのは「{big[0]}」の {fmt_cell(big[1])} 人日（TBD の行は含まない）"),
                   detail=sec.get("detail"), source=f"{sec.get('source_label')}（単位: {unit}）")
@@ -4007,6 +4054,7 @@ def r_money(deck, root, sec):
     s3 = deck.add("2 段", f"見積の前提 {len(inc)} 件と、含めないもの {len(exc)} 件", detail=sec.get("detail"), source=sec.get("source_label"))
     phs = [p for p in s3.placeholders if p.placeholder_format.idx != 0]
     for ph, head, items in ((phs[0], "前提", inc), (phs[1], "含めないもの（除外）", exc)):
+        below_lead(ph)
         tf = ph.text_frame
         tf.clear()
         p0 = tf.paragraphs[0]
@@ -4195,7 +4243,7 @@ def draw_costs(deck, costs, assumptions, detail=None, source=None, dev_total=Non
         table(s, MARGIN, BODY_TOP + Inches(0.3), W - 2 * MARGIN, COST_COLS, sub, COST_W, COST_A,
               strong_rows=[idx.index(i) for i in strong if i in idx], emph={(idx.index(r), c) for r, c in emph if r in idx})
         if str(assumptions.get("status", "")) == "仮" or any(str(c.get("status")) == "仮" for c in costs):
-            tag(s, W - MARGIN - Inches(1.6), TITLE_TOP + TITLE_H + Inches(0.06), "仮（数字は案）", dash=False)
+            draft_tag(s, BODY_TOP + Inches(0.02))   # 表の上の隙間（0.3in）に置く。冒頭の文と重ねない
         made.append(s)
     paged_table(deck, "費用の根拠（注）: 料金表の URL・取得日・前提の利用量", ["注", "ID", "項目", "根拠"], notes, [0.6, 1.0, 2.6, 8.1], ["c", "l", "l", "l"],
                 detail=detail, source=source)
@@ -4206,7 +4254,7 @@ def draw_costs(deck, costs, assumptions, detail=None, source=None, dev_total=Non
                  covers=covers, detail=detail, note=fx_note, source=source)
     gs = table(s, MARGIN, BODY_TOP + Inches(0.3), W - 2 * MARGIN, cols, trows, [2.6] + [1.3] * years + [1.7], ["l"] + ["r"] * (years + 1),
                strong_rows=tstrong, emph=temph)
-    tag(s, W - MARGIN - Inches(1.6), TITLE_TOP + TITLE_H + Inches(0.06), "仮（数字は案）", dash=False)
+    draft_tag(s, BODY_TOP + Inches(0.02))
     y0 = BODY_TOP + Inches(0.3) + int(sum(r.height for r in gs.table.rows) * ROW_SCALE) + Inches(0.2)
     draw_layout(s, layout_stack(series, MARGIN, y0, W - 2 * MARGIN, BODY_BOTTOM - y0))
     return made
@@ -4451,15 +4499,17 @@ def r_gates(deck, root, sec):
     for d in list(pl.get("milestones") or []) + list(pl.get("dates") or []):
         if not isinstance(d, dict):
             continue
-        ref = fmt_cell([*(d.get("source") or []), *([d["inquiry"]] if d.get("inquiry") else []), *([d["question"]] if d.get("question") else [])])
+        raw = [*(d.get("source") or []), *([d["inquiry"]] if d.get("inquiry") else []), *([d["question"]] if d.get("question") else [])]
+        ref = ref_text(deck, raw) or fmt_cell(raw)   # 根拠は文書の名前と節・番号
         rows.append(["里程標", fmt_cell(d.get("date")), str(d.get("name") or d.get("what") or ""), "—", ref])
     for r in pl.get("schedule") or []:
         if r.get("gate"):
             g = GATE_RE.search(str(r.get("task", "")))
             name = g[1].strip() if g else re.sub(r"（.*", "", str(r.get("task", "")))
             when = fmt_cell(r.get("end")) if r.get("end") else "—"
+            raw = [*(r.get("inquiry") or []), *(r.get("question") or [])]
             rows.append(["関門", when, f"WBS {r['wbs']} {name}", f"{r['gate']}・{_gate_meeting(pl, r['wbs'])}",
-                         fmt_cell([*(r.get("inquiry") or []), *(r.get("question") or [])])])
+                         ref_text(deck, raw) or fmt_cell(raw)])
     n_ms = sum(1 for r in rows if r[0] == "里程標")
     known = sum(1 for r in rows if _ym(r[1]) is not None)
     title = _msg(sec, f"里程標 {n_ms}・関門 {len(rows) - n_ms}。月が決まっているのは {known}、残り {len(rows) - known} は TBD")
@@ -5131,8 +5181,9 @@ def r_manage(deck, root, sec):
             texts += ["・" + human(str(x)) for x in p[1] if x]
         elif p[0] == "h":
             cur_h = p[1]
-        elif p[0] == "table" and p[2]:
-            rows = [[fmt_cell(named(c)) for c in r] for r in p[2]]
+        elif p[0] == "table" and p[2]:   # 根拠の列は文書の名前と節・番号（「決定の記録 No.1」。オーナー 2026-12-20）
+            rows = [[(ref_text(deck, c) if str(p[1][j]) in REFS.REF_LABELS else None) or fmt_cell(named(c)) for j, c in enumerate(r)]
+                    for r in p[2]]
             tables.append((cur_h, p[1], rows))
             cur_h = None
     n_first = len(tables[0][2]) if tables else 0
@@ -5915,9 +5966,13 @@ def check_pptx(path: pathlib.Path, toc: bool = True) -> list[dict]:
     out = toc_mismatches(prs) if toc else []
     for n, s in enumerate(prs.slides, 1):
         out += [dict(x, slide=n) for x in line_crossings(s)]
+        band = next((x.top for x in s.shapes if x.name == "詳細と注記"), NOTE_TOP) - Pt(2)   # PowerPoint で測る検査と同じ限り
         for shp in s.shapes:
             if shp.width is None:
                 continue
+            if ":" in shp.name and not shp.has_table and shp.top < band < shp.top + shp.height:
+                out.append({"slide": n, "kind": "図が下の帯に重なる", "shape": shp.name,
+                            "over_pt": round((shp.top + shp.height - band) / 12700, 1)})
             if shp.left < 0 or shp.top < 0 or shp.left + shp.width > sw + 1 or shp.top + shp.height > sh + 1:
                 out.append({"slide": n, "kind": "スライドの外", "shape": shp.name})
             if shp.has_text_frame:
@@ -5954,8 +6009,9 @@ def check_pptx(path: pathlib.Path, toc: bool = True) -> list[dict]:
                         out.append(sum(cw[j:j + c.span_width]) if c.is_merge_origin else cw[j])
                     return out
                 need = sum(max(row_height([c.text for c in r.cells], span_ws(r), SIZES["table"]), r.height) for r in t.rows)
-                if shp.top + need > BODY_BOTTOM + Inches(0.12):
-                    out.append({"slide": n, "kind": "表が下へはみ出す見込み", "shape": shp.name})
+                if shp.top + need > min(BODY_BOTTOM + Inches(0.12), band):
+                    out.append({"slide": n, "kind": "表が下へはみ出す見込み", "shape": shp.name,
+                                "over_pt": round((shp.top + need - band) / 12700, 1)})
                 for r in t.rows:
                     for c in r.cells:
                         if any(e in c.text for e in ELLIPSIS):

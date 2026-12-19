@@ -878,9 +878,11 @@ def fill_xlsx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, c
 def source_sheet(wb, note: str, ctx: dict):
     """末尾の「出典と生成」のシート（A4 縦の幅に収める）。様式に無いので足すシートなので、自前の様式の体裁（style.yaml）。"""
     ws = wb.create_sheet("出典と生成")
-    ws.column_dimensions["A"].width = 88
+    width = 88
+    ws.column_dimensions["A"].width = width
     for i, t in enumerate(["出典と生成", human(note), f"生成: {GENERATOR}。更新日: {ctx['date']}。"], 1):
-        c = ws.cell(row=i, column=1, value=t or None)
+        # 行は先に切っておく（字体の無い環境の LibreOffice で折り返しが紙の外へ出るため）。字の幅の違いに 2 割の余裕を見る
+        c = ws.cell(row=i, column=1, value=DL.hard_wrap(t, width * 0.8) if t and i > 1 else (t or None))
         if i == 1:
             ST.excel_title(c)
         else:

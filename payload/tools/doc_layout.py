@@ -35,6 +35,39 @@ def dwidth(s: str) -> float:
     return sum(2 if unicodedata.east_asian_width(ch) in "WFA" else 0.9 for ch in str(s))
 
 
+NO_LINE_START = set("、。，．,.）)」』】〕・ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ")
+NO_LINE_END = set("（(「『【〔")
+URL_TOKEN = re.compile(r"https?://[^\s）)、。]+")
+
+
+def hard_wrap(text: str, width_chars: float) -> str:
+    """改行を自分で入れて、1 行を width_chars（Excel の列幅の単位）以内にする。URL は割らない。
+
+    LibreOffice は、セルの字体が無い環境（CI の Ubuntu）で、測った幅と描いた幅がずれて折り返しが紙の外へ出ることがある。
+    描き手の折り返しに頼らず、行を先に切っておく。"""
+    out = []
+    for para in str(text).split("\n"):
+        toks, i = [], 0
+        for m in URL_TOKEN.finditer(para):
+            toks += list(para[i:m.start()]) + [m.group(0)]
+            i = m.end()
+        toks += list(para[i:])
+        line, w = "", 0.0
+        for t in toks:
+            tw = dwidth(t)
+            # 句読点・閉じ括弧は行頭に置かない（余裕の内で前の行に付ける）。空白では切らない（次の字で切り、行末の空白は落とす）
+            if line and w + tw > width_chars and t not in NO_LINE_START and t != " ":
+                carry = ""
+                while line and line[-1] in NO_LINE_END:   # 開き括弧は行末に置かない（次の行へ送る）
+                    carry, line = line[-1] + carry, line[:-1]
+                out.append(line.rstrip())
+                line, w = carry, dwidth(carry)
+            line += t
+            w += tw
+        out.append(line.rstrip())
+    return "\n".join(out)
+
+
 def lines_needed(text: str, width_chars: float, font_scale: float = 1.0) -> int:
     """幅 width_chars（Excel の列幅の単位）に折り返して入れたときの行数。"""
     width_chars = max(width_chars, 1.0)

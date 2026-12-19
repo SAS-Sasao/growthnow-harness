@@ -23,6 +23,7 @@ disable-model-invocation: true
 | 2 データと構造 | data-architect・module-designer・interface-designer | エンティティ定義・CRUD・モジュール構成・外部 IF・API |
 | 3 機能と画面 | function-designer・ux-designer | 機能設計書・決定表・画面・帳票・バッチ（画面は Skill `frontend-design` に従う。`.claude/rules/ui.md`） |
 | 4 仕様 | spec-writer・test-designer → spec-challenger | Gherkin・単体テスト仕様。challenger が攻める |
+| 5 図解（見せる層） | doc-visualizer | 目録の章ごとの図（構成図・データの図・画面遷移・処理の流れ）とキャプション、生成した文書 | 全章に図か「要らない理由」がある。図と定義の表が食い違わない（PNG を見て確かめる） |
 
 チームメイトは段ごとに 3〜5 人まで。Agent Teams が使えないときは同じ名前の Subagent を呼ぶ。YAML の形は `.claude/skills/design-docs/references/schemas.md` をパスで渡す。
 
@@ -45,12 +46,13 @@ disable-model-invocation: true
 
 ## 4. レビュー
 
-`design-reviewer` を観点（データ・セキュリティ・テストのしやすさ・技術スタックと非機能要件の合致）ごとに呼ぶ。0.85 未満は 1 回だけ直す。
+段 5 の後に `design-reviewer` を観点（データ・セキュリティ・テストのしやすさ・図と詳細・技術スタックと非機能要件の合致）ごとに呼ぶ。「図と詳細」の観点には、生成した文書と `visual_check` の PNG のパスを渡す。0.85 未満は 1 回だけ直す。
 
 ## 5. 終わり方（必ず PR まで出す）
 
-1. `uv run python tools/spec_check.py`・`uv run python tools/gen_ddl.py --check`・`uv run python tools/render.py`（人が読む形は `docs/rendered/`。Git で管理する）
-2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project docs/rendered` → commit → `git push origin <ブランチ>`
+1. `uv run python tools/spec_check.py`・`uv run python tools/gen_ddl.py --check`・`uv run python tools/render.py`（人が読む形は `deliverables/`。Git で管理する）
+   - 続けて Skill `visual-check`。崩れは原本・`layout:` で直して作り直す（1 回まで）。残りは PR に書く
+2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project deliverables` → commit → `git push origin <ブランチ>`
 3. `gh pr create --draft`。本文: 読んだ要件の版・入口・書いた/直したファイルと件数・spec-check の結果・レビューの点・確定した技術スタック・起こした決定・問合せに回したもの・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する
 

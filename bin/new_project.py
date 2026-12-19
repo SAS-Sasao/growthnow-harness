@@ -97,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--var", action="append", default=[], help="KEY=VALUE（{{KEY}} の置き換え）")
     ap.add_argument("--harness", default=str(hl.ROOT), help="汎用版のリポジトリ（既定はこのリポジトリ）")
     ap.add_argument("--local", action="store_true", help="GitHub を使わずローカルに git init だけ")
+    ap.add_argument("--pages", choices=["on", "off"], default="off",
+                    help="生成した文書を GitHub Pages に出す（非公開のリポジトリでもサイトは公開になることがある）")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
 
@@ -116,7 +118,9 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {k:8} {rel}")
             print("置き換え: " + ", ".join(f"{k}={v}" for k, v in p["vars"].items()))
             if not a.local:
-                print(f"GitHub: gh repo create {a.repo} --{a.visibility} → push → トピック {', '.join(topics) or '（なし）'} → ラベル {len(LABELS[a.payload])} 件")
+                print(f"GitHub: gh repo create {a.repo} --{a.visibility} → push → トピック {', '.join(topics) or '（なし）'} → ラベル {len(LABELS[a.payload])} 件 → Pages {a.pages}")
+                if a.pages == "on" and a.visibility == "private":
+                    print("注意: 非公開のリポジトリでも、Pages のサイトは公開になることがある（GitHub のプランによる）。顧客の情報を出してよいかを確かめる")
             return 0
 
         if dest.exists() and any(dest.iterdir()):
@@ -154,8 +158,14 @@ def main(argv: list[str] | None = None) -> int:
             for name, color, desc in LABELS[a.payload]:
                 hl.run(["gh", "label", "create", name, "--color", color, "--description", desc,
                         "-R", a.repo, "--force"], step=f"ラベル {name}")
+            if a.pages == "on":
+                hl.run(["gh", "api", "-X", "POST", f"repos/{a.repo}/pages", "-f", "build_type=workflow"],
+                       step="Pages を有効にする")
 
         print(f"作った: {a.repo} → {dest}")
+        if a.pages == "on" and not a.local:
+            owner, _, name = a.repo.partition("/")
+            print(f"Pages: https://{owner.lower()}.github.io/{name}/（文書を main に入れるか、PR を開くと出る）")
         print(f"配った: sync {len(hashes)} 件 / template {len(p['files']['template'])} 件（汎用版 {version} {hl.short(p['commit'])}）")
         if missing:
             print("置き換えられなかった {{KEY}}（案件の側で書く）: " + ", ".join(sorted(missing)))

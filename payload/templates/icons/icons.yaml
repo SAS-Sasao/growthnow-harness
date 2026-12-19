@@ -1,0 +1,433 @@
+meta:
+  title: 技術のアイコンの対応表
+  note: 技術の名前（別名つき）→ アイコンのファイル。tools/diagrams.py が architecture.yaml・tech-stack.yaml の文の中から名前を探して図に描く。足すときは NOTICE.md の条件を確かめる
+  fetched: '2026-12-19'
+groups:
+  aws_cloud: aws-group/AWS-Cloud-logo_32.svg
+  aws_cloud_dark: aws-group/AWS-Cloud-logo_32_Dark.svg
+  region: aws-group/Region_32.svg
+  vpc: aws-group/Virtual-private-cloud-VPC_32.svg
+  private_subnet: aws-group/Private-subnet_32.svg
+  public_subnet: aws-group/Public-subnet_32.svg
+icons:
+- name: AWS
+  aliases:
+  - Amazon Web Services
+  file: aws-group/AWS-Cloud-logo_32.svg
+  source: aws
+  category: Group
+- name: Amazon EC2
+  aliases:
+  - EC2
+  file: aws/Amazon-EC2.svg
+  source: aws
+  category: Compute
+- name: Amazon ECS
+  aliases:
+  - ECS
+  - Elastic Container Service
+  file: aws/Amazon-Elastic-Container-Service.svg
+  source: aws
+  category: Containers
+- name: AWS Fargate
+  aliases:
+  - Fargate
+  file: aws/AWS-Fargate.svg
+  source: aws
+  category: Containers
+- name: AWS Lambda
+  aliases:
+  - Lambda
+  file: aws/AWS-Lambda.svg
+  source: aws
+  category: Compute
+- name: Amazon RDS
+  aliases:
+  - RDS
+  file: aws/Amazon-RDS.svg
+  source: aws
+  category: Databases
+- name: Amazon Aurora
+  aliases:
+  - Aurora
+  file: aws/Amazon-Aurora.svg
+  source: aws
+  category: Databases
+- name: Amazon DynamoDB
+  aliases:
+  - DynamoDB
+  file: aws/Amazon-DynamoDB.svg
+  source: aws
+  category: Databases
+- name: Amazon S3
+  aliases:
+  - S3
+  - Simple Storage Service
+  file: aws/Amazon-Simple-Storage-Service.svg
+  source: aws
+  category: Storage
+- name: Amazon CloudFront
+  aliases:
+  - CloudFront
+  file: aws/Amazon-CloudFront.svg
+  source: aws
+  category: Networking-Content-Delivery
+- name: Elastic Load Balancing
+  aliases:
+  - ELB
+  - ALB
+  - Application Load Balancer
+  file: aws/Elastic-Load-Balancing.svg
+  source: aws
+  category: Networking-Content-Delivery
+- name: Amazon API Gateway
+  aliases:
+  - API Gateway
+  file: aws/Amazon-API-Gateway.svg
+  source: aws
+  category: Networking-Content-Delivery
+- name: Amazon Cognito
+  aliases:
+  - Cognito
+  file: aws/Amazon-Cognito.svg
+  source: aws
+  category: Security-Identity
+- name: Amazon CloudWatch
+  aliases:
+  - CloudWatch
+  file: aws/Amazon-CloudWatch.svg
+  source: aws
+  category: Management-Tools
+- name: Amazon EventBridge
+  aliases:
+  - EventBridge
+  - EventBridge Scheduler
+  file: aws/Amazon-EventBridge.svg
+  source: aws
+  category: Application-Integration
+- name: Amazon SQS
+  aliases:
+  - SQS
+  file: aws/Amazon-Simple-Queue-Service.svg
+  source: aws
+  category: Application-Integration
+- name: Amazon SNS
+  aliases:
+  - SNS
+  file: aws/Amazon-Simple-Notification-Service.svg
+  source: aws
+  category: Application-Integration
+- name: AWS Step Functions
+  aliases:
+  - Step Functions
+  file: aws/AWS-Step-Functions.svg
+  source: aws
+  category: Application-Integration
+- name: AWS Secrets Manager
+  aliases:
+  - Secrets Manager
+  file: aws/AWS-Secrets-Manager.svg
+  source: aws
+  category: Security-Identity
+- name: AWS KMS
+  aliases:
+  - KMS
+  file: aws/AWS-Key-Management-Service.svg
+  source: aws
+  category: Security-Identity
+- name: AWS WAF
+  aliases:
+  - WAF
+  file: aws/AWS-WAF.svg
+  source: aws
+  category: Security-Identity
+- name: Amazon Route 53
+  aliases:
+  - Route 53
+  - Route53
+  file: aws/Amazon-Route-53.svg
+  source: aws
+  category: Networking-Content-Delivery
+- name: AWS IAM
+  aliases:
+  - IAM
+  file: aws/AWS-Identity-and-Access-Management.svg
+  source: aws
+  category: Security-Identity
+- name: AWS Backup
+  aliases: []
+  file: aws/AWS-Backup.svg
+  source: aws
+  category: Storage
+- name: AWS CloudTrail
+  aliases:
+  - CloudTrail
+  file: aws/AWS-CloudTrail.svg
+  source: aws
+  category: Management-Tools
+- name: Amazon ECR
+  aliases:
+  - ECR
+  file: aws/Amazon-Elastic-Container-Registry.svg
+  source: aws
+  category: Containers
+- name: AWS App Runner
+  aliases:
+  - App Runner
+  file: aws/AWS-App-Runner.svg
+  source: aws
+  category: Compute
+- name: AWS Amplify
+  aliases:
+  - Amplify
+  file: aws/AWS-Amplify.svg
+  source: aws
+  category: Front-End-Web-Mobile
+- name: AWS Glue
+  aliases:
+  - Glue
+  file: aws/AWS-Glue.svg
+  source: aws
+  category: Analytics
+- name: Amazon Athena
+  aliases:
+  - Athena
+  file: aws/Amazon-Athena.svg
+  source: aws
+  category: Analytics
+- name: AWS Transfer Family
+  aliases:
+  - Transfer Family
+  - AWS Transfer
+  file: aws/AWS-Transfer-Family.svg
+  source: aws
+  category: Migration-Modernization
+- name: Amazon SES
+  aliases:
+  - SES
+  file: aws/Amazon-Simple-Email-Service.svg
+  source: aws
+  category: Business-Applications
+- name: Amazon VPC
+  aliases:
+  - VPC
+  file: aws/Amazon-Virtual-Private-Cloud.svg
+  source: aws
+  category: Networking-Content-Delivery
+- name: AWS Systems Manager
+  aliases:
+  - Systems Manager
+  - SSM
+  file: aws/AWS-Systems-Manager.svg
+  source: aws
+  category: Management-Tools
+- name: Amazon ElastiCache
+  aliases:
+  - ElastiCache
+  file: aws/Amazon-ElastiCache.svg
+  source: aws
+  category: Databases
+- name: AWS Certificate Manager
+  aliases:
+  - ACM
+  - Certificate Manager
+  file: aws/AWS-Certificate-Manager.svg
+  source: aws
+  category: Security-Identity
+- name: Amazon Bedrock
+  aliases:
+  - Bedrock
+  file: aws/Amazon-Bedrock.svg
+  source: aws
+  category: Artificial-Intelligence
+- name: AWS Shield
+  aliases: []
+  file: aws/AWS-Shield.svg
+  source: aws
+  category: Security-Identity
+- name: AWS CloudFormation
+  aliases:
+  - CloudFormation
+  file: aws/AWS-CloudFormation.svg
+  source: aws
+  category: Management-Tools
+- name: AWS Direct Connect
+  aliases:
+  - Direct Connect
+  file: aws/AWS-Direct-Connect.svg
+  source: aws
+  category: Networking-Content-Delivery
+- name: AWS Site-to-Site VPN
+  aliases:
+  - Site-to-Site VPN
+  file: aws/AWS-Site-to-Site-VPN.svg
+  source: aws
+  category: Networking-Content-Delivery
+- name: AWS Organizations
+  aliases: []
+  file: aws/AWS-Organizations.svg
+  source: aws
+  category: Management-Tools
+- name: Amazon GuardDuty
+  aliases:
+  - GuardDuty
+  file: aws/Amazon-GuardDuty.svg
+  source: aws
+  category: Security-Identity
+- name: AWS Config
+  aliases: []
+  file: aws/AWS-Config.svg
+  source: aws
+  category: Management-Tools
+- name: Python
+  aliases: []
+  file: simple/python.svg
+  source: simple-icons
+  color: '#3776AB'
+  guidelines: https://www.python.org/community/logos/
+- name: FastAPI
+  aliases: []
+  file: simple/fastapi.svg
+  source: simple-icons
+  color: '#009688'
+- name: PostgreSQL
+  aliases:
+  - Postgres
+  - PostgreSQL
+  file: simple/postgresql.svg
+  source: simple-icons
+  color: '#4169E1'
+  guidelines: https://www.postgresql.org/about/policies/trademarks/
+- name: Docker
+  aliases:
+  - Docker Compose
+  - コンテナ（Docker）
+  file: simple/docker.svg
+  source: simple-icons
+  color: '#6172FF'
+  guidelines: https://www.docker.com/company/newsroom/media-resources/
+- name: Next.js
+  aliases:
+  - NextJS
+  file: simple/nextdotjs.svg
+  source: simple-icons
+  color: '#000000'
+  guidelines: https://vercel.com/design/brands#next-js
+- name: Vercel
+  aliases: []
+  file: simple/vercel.svg
+  source: simple-icons
+  color: '#000000'
+  guidelines: https://vercel.com/geist/brands
+- name: Neon
+  aliases:
+  - Neon Postgres
+  file: simple/neon.svg
+  source: simple-icons
+  color: '#34D59A'
+  guidelines: https://neon.com/brand
+- name: GitHub
+  aliases: []
+  file: simple/github.svg
+  source: simple-icons
+  color: '#181717'
+  guidelines: https://github.com/logos
+- name: GitHub Actions
+  aliases: []
+  file: simple/githubactions.svg
+  source: simple-icons
+  color: '#2088FF'
+- name: React
+  aliases: []
+  file: simple/react.svg
+  source: simple-icons
+  color: '#61DAFB'
+- name: TypeScript
+  aliases: []
+  file: simple/typescript.svg
+  source: simple-icons
+  color: '#3178C6'
+  guidelines: https://www.typescriptlang.org/branding
+- name: Node.js
+  aliases: []
+  file: simple/nodedotjs.svg
+  source: simple-icons
+  color: '#5FA04E'
+  guidelines: https://nodejs.org/en/about/branding
+- name: Terraform
+  aliases: []
+  file: simple/terraform.svg
+  source: simple-icons
+  color: '#844FBA'
+  guidelines: https://www.hashicorp.com/brand
+- name: Redis
+  aliases: []
+  file: simple/redis.svg
+  source: simple-icons
+  color: '#FF4438'
+  guidelines: https://redis.io/brand-guidelines
+- name: NGINX
+  aliases:
+  - nginx
+  file: simple/nginx.svg
+  source: simple-icons
+  color: '#009639'
+  guidelines: https://www.nginx.com/press/
+- name: Ubuntu
+  aliases: []
+  file: simple/ubuntu.svg
+  source: simple-icons
+  color: '#E95420'
+  guidelines: https://design.ubuntu.com/brand
+- name: Linux
+  aliases: []
+  file: simple/linux.svg
+  source: simple-icons
+  color: '#FCC624'
+- name: OpenID Connect
+  aliases:
+  - OpenID
+  - OIDC
+  file: simple/openid.svg
+  source: simple-icons
+  color: '#F78C40'
+- name: Claude
+  aliases:
+  - Claude Code
+  file: simple/claude.svg
+  source: simple-icons
+  color: '#D97757'
+- name: pytest
+  aliases: []
+  file: simple/pytest.svg
+  source: simple-icons
+  color: '#0A9EDC'
+- name: uv
+  aliases: []
+  file: simple/uv.svg
+  source: simple-icons
+  color: '#DE5FE9'
+- name: SQLite
+  aliases: []
+  file: simple/sqlite.svg
+  source: simple-icons
+  color: '#003B57'
+- name: MySQL
+  aliases: []
+  file: simple/mysql.svg
+  source: simple-icons
+  color: '#4479A1'
+  guidelines: https://www.mysql.com/about/legal/logos.html
+- name: Auth0
+  aliases: []
+  file: simple/auth0.svg
+  source: simple-icons
+  color: '#EB5424'
+- name: Google Cloud
+  aliases:
+  - GCP
+  - Google Cloud Platform
+  file: simple/googlecloud.svg
+  source: simple-icons
+  color: '#4285F4'
+  guidelines: https://cloud.google.com/terms/brand

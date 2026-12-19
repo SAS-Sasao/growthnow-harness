@@ -19,16 +19,17 @@ AskUserQuestion で聞く。1 回で 4 問まで。**要件の中身は聞かな
 | 1 | Q2 公開範囲 | 非公開（推す）/ 公開。**公開を選んだら、顧客名・実案件の情報を入れないことを一言添える** |
 | 1 | Q3 案件の型 | standard（新規・フルスクラッチ）/ migration（既存システムの置き換え） |
 | 1 | Q4 インフラのリポジトリ | 後で作る（推す。PoC までは要らない）/ 同時に作る（`{名前}-infra`） |
-| 2 | Q5 案件の名前 | 自由入力（日本語可） |
-| 2 | Q6 発注元の呼び方 | 記号（例: 顧客A）を推す。公開なら実名は不可 |
-| 2 | Q7 clone 先 | `~/`（推す）/ 自由入力 |
+| 2 | Q5 文書を Pages に出すか | 出す（公開のリポジトリなら推す）/ 出さない（非公開なら推す）。**非公開のリポジトリでも、Pages のサイトは公開になることがある**（GitHub のプランによる）。顧客の情報を出してよいかを一言確かめる。答えは `--pages on|off` |
+| 2 | Q6 案件の名前 | 自由入力（日本語可） |
+| 2 | Q7 発注元の呼び方 | 記号（例: 顧客A）を推す。公開なら実名は不可 |
+| 2 | Q8 clone 先 | `~/`（推す）/ 自由入力 |
 
 答えを表にして**復唱**してから次へ進む。
 
 ## 2. dry-run → 実行
 
 ```bash
-uv run python bin/new_project.py --payload app --repo {owner}/{name} --visibility {public|private} \
+uv run python bin/new_project.py --payload app --repo {owner}/{name} --visibility {public|private} --pages {on|off} \
   --dest {clone 先} --var PROJECT_NAME={案件の名前} --var CUSTOMER={発注元の呼び方} \
   --var PROJECT_TYPE={standard|migration} --var INFRA_REPO={owner/name-infra か空} --dry-run
 ```

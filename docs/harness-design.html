@@ -141,8 +141,8 @@ main{min-width:0}
 <tr>
 <td>Q1</td>
 <td>入口</td>
-<td>初回 / 改訂 / PoC</td>
-<td>関門のタグと原本の YAML が無ければ初回、あれば改訂</td>
+<td>初回 / 改訂 / PoC / 続き / 壁打ち</td>
+<td>関門のタグと原本の YAML が無ければ初回、あれば改訂。前回が中断なら続き。選択肢は 5 つで一度に 4 つまでしか出せないため、既定の調べで当てはまらないものを 1 つ外す</td>
 </tr>
 <tr>
 <td>Q2</td>
@@ -194,6 +194,16 @@ main{min-width:0}
 <td>要件定義の途中で画面の動きを見せたい</td>
 <td>凍結していない仕様で、一部の機能だけを <code>poc/</code> に作り、Vercel + Neon に出す。顧客の反応は要望と決定として要件に戻す。<code>poc/</code> のコードを本体へ持ち上げるかは人が決める</td>
 </tr>
+<tr>
+<td>続き</td>
+<td>前回が上限で中断した</td>
+<td>実行の記録の最後の段の次から</td>
+</tr>
+<tr>
+<td>壁打ち</td>
+<td>人が成果物を見て直したい</td>
+<td>Skill <code>doc-talk</code>。チームを編成せず、人と 1 件ずつ話して原本・目録の体裁・図の元を直し、作り直した画像で合意を取る。生成器・様式の不具合は案件で直さず、汎用版への要望（<code>docs/00-project/harness-feedback.yaml</code>、HF）に残す。汎用版は <code>bin/collect_feedback.py</code> で集める</td>
+</tr>
 </tbody>
 </table>
 <h2 id="s-4-原本の-YAML-の置き場所-工程の順">4. 原本の YAML の置き場所（工程の順）</h2>
@@ -222,15 +232,212 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <p>置き場所が違うファイルは spec-check が警告する。</p>
 <h2 id="s-5-どの文書の元か-meta">5. どの文書の元か（<code>meta</code>）</h2>
 <p>どの原本の YAML にも、先頭に <code>meta</code> を置く。1 つの YAML が複数の文書の元になってよい。</p>
-<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="meta:">meta:</span><span class="ln" data-text="  title: 非機能要件">  title: 非機能要件</span><span class="ln" data-text="  renders_to:                      # どの文書のどの章になるか（docs/documents.yaml の id と章）">  renders_to:                      # どの文書のどの章になるか（docs/documents.yaml の id と章）</span><span class="ln" data-text="    - {doc: DOC-REQ-SYS, part: &quot;3&quot;}">    - {doc: DOC-REQ-SYS, part: &quot;3&quot;}</span><span class="ln" data-text="    - {doc: DOC-NFR-GRADE, part: &quot;1&quot;}">    - {doc: DOC-NFR-GRADE, part: &quot;1&quot;}</span><span class="ln" data-text="  used_by: [system-architect, 設計チーム]">  used_by: [system-architect, 設計チーム]</span><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - ...">  - ...</span></code></pre></figure>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="meta:">meta:</span><span class="ln" data-text="  title: 非機能要件">  title: 非機能要件</span><span class="ln" data-text="  renders_to:                      # どの文書のどの章になるか（docs/documents.yaml の id と章）">  renders_to:                      # どの文書のどの章になるか（docs/documents.yaml の id と章）</span><span class="ln" data-text="    - {doc: DOC-R02, part: &quot;3&quot;}">    - {doc: DOC-R02, part: &quot;3&quot;}</span><span class="ln" data-text="    - {doc: DOC-R11-IPA, part: &quot;1&quot;}">    - {doc: DOC-R11-IPA, part: &quot;1&quot;}</span><span class="ln" data-text="  used_by: [system-architect, 設計チーム]">  used_by: [system-architect, 設計チーム]</span><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - ...">  - ...</span></code></pre></figure>
 
 <ul>
 <li><code>docs/documents.yaml</code> が文書の目録。文書ごとに名前・形式（html・docx・xlsx）・様式（章立て）を持つ</li>
 <li><code>tools/render.py</code> は目録の章の順に、その章を指す YAML を集めて文書にする。逆向きの目次（文書 → 章 → 元の YAML）も出す</li>
 <li>spec-check: <code>meta</code> が無い・<code>renders_to</code> が空・目録に無い文書や章を指す → 警告（承認のタグを打つときはエラー）</li>
-<li>生成した文書（HTML・Word・Excel）は <code>docs/rendered/</code> に出し、<strong>Git で管理する</strong>（オーナー指示 2026-12-19）。<code>render.py --check</code> で HTML が原本と合っているかを見る</li>
+<li>生成した文書（HTML・Word・Excel・PowerPoint）は、原本の <code>docs/</code> とは分けて <strong><code>deliverables/</code></strong> に出し、<strong>Git で管理する</strong>（オーナー指示 2026-12-19）。<code>render.py --check</code> で HTML が原本と合っているかを見る。Pages の公開元もここ</li>
+</ul>
+<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物）">deliverables/             人が読む成果物（生成物）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-common/              工程 X（用語集・RFP 対応表）">  00-common/              工程 X（用語集・RFP 対応表）</span><span class="ln" data-text="  10-pm/                  工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-pm/                  工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-requirements/        工程 R（業務要件・システム要件・デジタル庁様式・IPA 活用シート）">  20-requirements/        工程 R（業務要件・システム要件・デジタル庁様式・IPA 活用シート）</span><span class="ln" data-text="  30-design/              工程 D">  30-design/              工程 D</span><span class="ln" data-text="  40-test/                工程 T">  40-test/                工程 T</span><span class="ln" data-text="  50-build/               工程 B（受入のエビデンス）">  50-build/               工程 B（受入のエビデンス）</span><span class="ln" data-text="  60-infra/               工程 I">  60-infra/               工程 I</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
+
+<ul>
+<li>置き場所は成果物 ID の工程の文字で決まる。同じ文書の HTML・Word・Excel は同じフォルダに並ぶ</li>
 <li>Word・Excel は公的な様式にも流し込む: デジタル庁 DS-120（要件定義書標準テンプレート・PJ 計画書・WBS・課題管理）と IPA 非機能要求グレード 2018 の活用シート。様式のファイルは今回は例外で <code>templates/public/</code> にコミットし、出典・使用条件・加工した旨を <code>NOTICE.md</code> に書く</li>
 <li>案件の <code>docs/templates/</code> に様式のファイルと対応表 <code>templates.yaml</code> を置けば、その様式に流し込む（同じ文書なら公的な様式より優先。様式にしか無い文書も足せる）。対応表の見出し・シート・列が様式に無ければ、生成と検査（X1）で警告する</li>
+</ul>
+<h3 id="s-5-1-成果物-ID-の付け方-素案-2026-12-19">5.1 成果物 ID の付け方（素案 2026-12-19）</h3>
+<p>文書（成果物）には <code>DOC-</code> で始まる ID を付ける。文書の中の行の ID（<code>FN-012</code> 等）とは先頭で区別する。</p>
+<p><strong>形</strong>: <code>DOC-{工程}{NN}</code>。様式が自前でないときだけ、末尾に <code>-{様式}</code> を付ける。</p>
+<table>
+<thead>
+<tr>
+<th>部分</th>
+<th>値</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>工程</td>
+<td><code>X</code></td>
+<td>横断（成果物一覧・用語集・RFP 対応表）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>P</code></td>
+<td>PJ 管理（計画・WBS・問合せ・課題・リスク・決定）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>R</code></td>
+<td>要件定義</td>
+</tr>
+<tr>
+<td></td>
+<td><code>D</code></td>
+<td>設計</td>
+</tr>
+<tr>
+<td></td>
+<td><code>T</code></td>
+<td>テスト</td>
+</tr>
+<tr>
+<td></td>
+<td><code>B</code></td>
+<td>実装</td>
+</tr>
+<tr>
+<td></td>
+<td><code>I</code></td>
+<td>インフラ</td>
+</tr>
+<tr>
+<td>NN</td>
+<td><code>00</code></td>
+<td>その工程の文書をまとめた 1 冊</td>
+</tr>
+<tr>
+<td></td>
+<td><code>01</code>〜<code>09</code></td>
+<td>主な文書</td>
+</tr>
+<tr>
+<td></td>
+<td><code>10</code>〜<code>19</code></td>
+<td>一覧・台帳</td>
+</tr>
+<tr>
+<td></td>
+<td><code>90</code>〜<code>99</code></td>
+<td>補助</td>
+</tr>
+<tr>
+<td>様式</td>
+<td>なし</td>
+<td>自前の様式（HTML・Word）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>-DS</code></td>
+<td>デジタル庁 DS-120 の様式</td>
+</tr>
+<tr>
+<td></td>
+<td><code>-IPA</code></td>
+<td>IPA の様式</td>
+</tr>
+<tr>
+<td></td>
+<td><code>-C1</code>・<code>-C2</code>…</td>
+<td>案件の <code>docs/templates/</code> に置いた顧客の様式</td>
+</tr>
+</tbody>
+</table>
+<p><strong>決まり</strong></p>
+<ul>
+<li>同じ中身を別の様式で出すときは番号を共有し、様式の記号だけ変える（例 <code>DOC-P01</code> と <code>DOC-P01-DS</code>）。中身の組み立てが違えば番号を分ける</li>
+<li>ID は使い回さない。やめた文書は成果物一覧に「廃止」で残す</li>
+<li>版は ID に入れない。承認のタグ（<code>req/vN</code>・<code>spec/vN</code>）を成果物一覧の列に出す</li>
+<li>外部の成果物番号（例 GrowthNow の成果物一覧の <code>B-1</code>・<code>C-1</code>）は、目録の <code>refs</code> に書けば成果物一覧に出る</li>
+<li>ファイル名は <code>{ID}_{短い名前}.{拡張子}</code>（例 <code>DOC-R00-DS_要件定義書_デジタル庁様式.docx</code>）</li>
+</ul>
+<p><strong>今の文書</strong></p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>名前</th>
+<th>形式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DOC-X01</code></td>
+<td>成果物一覧</td>
+<td>HTML・Excel</td>
+</tr>
+<tr>
+<td><code>DOC-X02</code></td>
+<td>用語集</td>
+<td>HTML</td>
+</tr>
+<tr>
+<td><code>DOC-X03</code></td>
+<td>RFP 対応表</td>
+<td>HTML</td>
+</tr>
+<tr>
+<td><code>DOC-P01</code> / <code>DOC-P01-DS</code></td>
+<td>PJ 計画書 / 同（デジタル庁様式）</td>
+<td>HTML・Word / Word</td>
+</tr>
+<tr>
+<td><code>DOC-P02-DS</code></td>
+<td>WBS（デジタル庁様式）</td>
+<td>Excel</td>
+</tr>
+<tr>
+<td><code>DOC-P11</code></td>
+<td>問合せ一覧</td>
+<td>HTML・Excel</td>
+</tr>
+<tr>
+<td><code>DOC-P12-DS</code></td>
+<td>課題管理簿（デジタル庁様式）</td>
+<td>Excel</td>
+</tr>
+<tr>
+<td><code>DOC-P13-DS</code></td>
+<td>リスク管理簿（デジタル庁様式）</td>
+<td>Excel</td>
+</tr>
+<tr>
+<td><code>DOC-P14</code></td>
+<td>決定の記録</td>
+<td>HTML</td>
+</tr>
+<tr>
+<td><code>DOC-R00-DS</code></td>
+<td>要件定義書（デジタル庁 標準テンプレート。業務・システム・非機能を 1 冊）</td>
+<td>Word</td>
+</tr>
+<tr>
+<td><code>DOC-R01</code></td>
+<td>業務要件定義書</td>
+<td>HTML・Word</td>
+</tr>
+<tr>
+<td><code>DOC-R02</code></td>
+<td>システム要件定義書</td>
+<td>HTML・Word</td>
+</tr>
+<tr>
+<td><code>DOC-R11-IPA</code></td>
+<td>非機能要求グレード 活用シート</td>
+<td>Excel</td>
+</tr>
+<tr>
+<td><code>DOC-D01</code></td>
+<td>基本設計書</td>
+<td>HTML・Word</td>
+</tr>
+</tbody>
+</table>
+<h3 id="s-5-2-成果物一覧と文書の体裁">5.2 成果物一覧と文書の体裁</h3>
+<ul>
+<li><strong>文書は 2 層で作る</strong>（オーナーの方針 2026-12-19）: HTML・PowerPoint にするのは、図で見やすくして全体を掴ませ、詳細は文書と表で決めて認識をずらさないため。章ごとに図と詳細の表を対にし、同じ YAML から出し、図の要素は ID で詳細の行（<code>#id-{ID}</code>）にリンクする。図解の担当 <code>doc-visualizer</code> が要件定義・設計のチームの最後の段で、図の元が揃っているかと、図と詳細の食い違いを画像で確かめる。レビューにも「図と詳細」の観点がある</li>
+<li>図は原本の YAML から自動で描く（<code>tools/diagrams.py</code>）: 業務フロー（スイムレーン ＋ 手順の詳細の表）・ステークホルダーの関係図と影響度 × 関心度・体制図・スコープ図・アーキテクチャ全体図と外部 IF の図（使う技術のアイコン。アイコンは <code>templates/icons/</code>、出典と使用条件は同じ場所の <code>NOTICE.md</code>）・ガントチャート・見積の内訳・リスクの地図・RFP の網羅</li>
+<li>
+<p>生成した HTML は GitHub Pages で読む（workflow <code>docs-pages</code>。main がトップ、開いている PR は <code>pr/{番号}/</code> のプレビュー）。<code>/new-project</code> で Pages を有効にするかを聞く</p>
+</li>
+<li>
+<p>成果物一覧 <code>DOC-X01</code> は目録から生成する（<code>deliverables/</code> の Excel と <code>deliverables/index.html</code>）。列は ID・名前・工程・形式・様式・元の YAML・状態・承認した版・最終の生成日・外部の番号・ファイル。まだ出ていない文書も「未着手」で行を出す。凡例は同じブックの「凡例」シートと <code>index.html</code> に出す</p>
+</li>
+<li>Excel の選択肢（状態・優先度・リスクの度合いなど）は <code>docs/lists.yaml</code> の 1 か所で管理し、該当の列に入力規則（プルダウン）を付ける。原本の YAML の値がリストに無ければ検査で警告する</li>
+<li>文書を生成したら、どのチームも<strong>見た目の確認</strong>（Skill <code>visual-check</code>）を通してからコミットする。HTML は Playwright で撮り、Word・Excel・PowerPoint は、手元に Windows の Office があれば本物の Office（<code>tools/office_export.py</code>）、無ければ LibreOffice で PDF にしてページを画像にする（LibreOffice では出ない崩れがあるため、Office を優先する）。HTML の図には拡大・縮小（右上のボタン・図を押すと全画面）が付く。機械で崩れ（はみ出し・横に割れるシート・列幅に収まらない文字など）を見たうえで、担当が画像を見て判断し、直して作り直す（直しは 1 回まで）。案件の側では、同期で上書きされる <code>tools/</code> を直さず、目録の体裁の設定（<code>layout</code>）か原本の YAML で直す</li>
 </ul>
 <h2 id="s-6-決定の記録と実行の記録">6. 決定の記録と実行の記録</h2>
 <p><strong>決定の記録</strong>（<code>docs/00-project/decisions.yaml</code>、<code>DC-NNN</code>）</p>
@@ -351,6 +558,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で <code>claude plugin install</code> を別に要するか（公式ドキュメントでは要る。手元では未実行）</li>
 <li>Terraform の Neon のプロバイダの扱い（公式のものがあるかは未確認）</li>
 <li><code>/sync-projects</code> の 3 方向の判定を、実際の案件のリポジトリで回したこと</li>
+<li><code>/doc-talk</code>（壁打ち）を人と実際に回したこと。<code>bin/collect_feedback.py</code> は要望 0 件の試しのリポジトリでだけ動かした</li>
 </ul>
 </main>
 </div>

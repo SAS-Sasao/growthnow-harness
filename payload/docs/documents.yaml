@@ -4,12 +4,69 @@
 # - documents: 文書ごとの名前・形式・様式・章。原本の YAML は meta.renders_to で {doc, part} を指す（M1・M2）
 #   - expects: その章の元になると想定している YAML。meta が無い YAML を流し込むときと、目次の「元が無い章」を出すときに使う
 #   - 様式（template）に「仮」と書いたものは、出典の様式と照合していない。照合したら書き換える
-# - tools/render.py がこの目録の章の順に文書を作り、逆向きの目次（文書 → 章 → 元の YAML）を出す（出力は docs/rendered/。Git で管理する）
+# - tools/render.py がこの目録の章の順に文書を作り、逆向きの目次（文書 → 章 → 元の YAML）を出す
+#   （出力は deliverables/{工程のフォルダ}/。工程のフォルダは成果物 ID の工程の文字で決まる。Git で管理し、Pages で公開する）
+# - figures: HTML の章に載せる図（図で全体を掴ませる層。詳細は同じ章の表で押さえる）。tools/diagrams.py の render_figure に渡す
+#   - {kind: 図の種類, of: 対象の ID（省略可）, purpose: この図で分かること, detail: 省いたものの行き先, table: flow}
+#   - kind: swimlane・process_map・states・architecture・org・stakeholders・influence・scope・interfaces・phases・gantt・estimate・risks・rfp
+#   - swimlane で of を省くと業務ごとに全部描く。table: flow で図の直後に手順の表（図の箱の番号 = 表の No）を出す
+#   - 図が要らない章は figures: [] と no_figure: 理由。HTML の文書の章にどちらも無いと spec_check が警告する（F1）
 # - form: 様式のファイル（Word・Excel）に流し込む文書。公的な様式は templates/public/（出典と使用条件は templates/public/NOTICE.md）
 #   - 案件の様式（発注元・社内）は docs/templates/ に置き、docs/templates/templates.yaml に同じ形で書く。同じ id なら案件の様式が勝つ
 #   - Word: parts の name（か heading）で様式の見出しを探して原本を入れる。key・where・cols で原本の値を絞る。原本の無い節は「未記入」
 #   - Excel: sheets（シート・見出しの行・列 → 項目）か writer（wbs・nfr_grade）
 #   - form のある文書は、原本の meta.renders_to ではなく expects で章に入れる（同じ原本の別の見せ方のため）
+# - file_name: 生成するファイルの短い名前。ファイルは {id}_{file_name}.{拡張子}（例 DOC-R00-DS_要件定義書_デジタル庁様式.docx）
+# - refs: 外部の成果物番号（任意。例 発注元の成果物一覧の B-1）。成果物一覧の列に出す
+# - lists: Excel の列 → 選択肢の名前（docs/lists.yaml）。その列にプルダウン（入力規則）を付ける。sheets[] の中にも書ける
+# - layout: 体裁（tools/doc_layout.py の先頭のとおり）。案件で変えるときは docs/templates/templates.yaml に同じ id で layout を書く
+# - status: 成果物一覧の状態を手で決めるとき（レビュー中・廃止）。書かなければ自動（未着手・作成中・承認済）
+# - formerly: 前の ID。原本の meta.renders_to が前の ID を指していても、この文書として読む（spec_check の M4 が書き換えを促す）
+# - legend: 成果物 ID の付け方と成果物一覧の凡例。成果物一覧（Excel の「凡例」シートと index.html）はここから出す
+
+legend:
+  id_form: "DOC-{工程}{番号}。様式が自前でないときだけ -{様式} を付ける（例 DOC-R00-DS）"
+  stages:
+    X: 横断（工程をまたぐ文書）
+    P: PJ 管理
+    R: 要件定義
+    D: 設計
+    T: テスト
+    B: 実装
+    I: インフラ
+  numbers:
+    "00": その工程の文書をまとめた 1 冊
+    01-09: 主な文書
+    10-19: 一覧・台帳
+    90-99: 補助
+  forms:
+    なし: 自前の様式（HTML・Word）
+    -DS: デジタル庁 DS-120 の様式
+    -IPA: IPA の様式
+    -C1・-C2 …: 案件の docs/templates/ に置いた発注元・社内の様式
+  rules:
+    - 同じ中身を別の様式で出すときは番号を共有し、様式だけ変える（DOC-P01 と DOC-P01-DS）。中身の組み立てが違えば番号を分ける
+    - ID は使い回さない。やめた文書は目録に残し、status を「廃止」にする
+    - 版は ID に入れない。承認のタグ（req/vN・spec/vN）を成果物一覧の「承認した版」に出す
+    - 文書の中の行の ID（FN-012 など）とは、先頭の DOC- で区別する
+  status:
+    未着手: 目録にあるが、まだ生成していない（元の YAML が無い）
+    作成中: 生成した。まだ承認していないか、承認の後に元の YAML を変えた
+    レビュー中: 人の読み合わせ・発注元の確認に出している（目録か案件の対応表の status で手で決める）
+    承認済: 元の YAML が最新の承認のタグのままで変わっていない
+    廃止: やめた文書（ID は使い回さない）
+  columns:
+    ID: 成果物 ID（上の付け方）
+    名前: 文書の名前
+    工程: ID の工程の文字から
+    形式: 生成するファイルの形式
+    様式: どの様式に合わせたか
+    元の YAML: 文書の元になる原本（docs/ の下）
+    状態: 上の状態（プルダウン）
+    承認した版: その工程の最新の承認のタグ
+    最終の生成日: 元の YAML の最終の変更日（コミット前は今日）
+    外部の番号: refs（発注元の成果物一覧の番号など）
+    ファイル: deliverables/ の下のファイル（工程のフォルダ 00-common・10-pm・20-requirements・30-design・40-test・50-build・60-infra）
 
 layout:
   docs/00-project:
@@ -30,95 +87,219 @@ layout:
     05-modules: [modules.yaml]
 
 documents:
-  - id: DOC-REQ-BIZ
+  - id: DOC-X01
+    name: 成果物一覧
+    file_name: 成果物一覧
+    stage: 共通
+    formats: [xlsx]
+    template: 自前の様式（この目録から作る。index.html の先頭にも同じ表と凡例を出す）
+    builtin: deliverables
+    lists: {状態: deliverable_status}
+
+  - id: DOC-R01
+    formerly: [DOC-REQ-BIZ]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 業務要件定義書
+    file_name: 業務要件定義書
     stage: 要件定義
     formats: [html, docx]
     template: 仮の様式（IPA の要件定義の資料の章立てを参考にする予定。原典とは未照合）
     parts:
-      - {part: "1", name: 目的と範囲, expects: [docs/01-requirements/01-requests/scope.yaml]}
-      - {part: "2", name: ステークホルダーと会議体, expects: [docs/01-requirements/02-business/stakeholders.yaml]}
-      - {part: "3", name: 業務要件と業務フロー, expects: [docs/01-requirements/02-business/business-requirements.yaml]}
-      - {part: "4", name: 要望との対応, expects: [docs/01-requirements/01-requests/requests.yaml]}
-      - {part: "5", name: 用語, expects: [docs/01-requirements/shared/glossary.yaml]}
-      - {part: "6", name: 未決と問合せ, expects: [docs/01-requirements/shared/inquiries.yaml]}
-      - {part: "7", name: 決定の記録, expects: [docs/00-project/decisions.yaml]}
+      - part: "1"
+        name: 目的と範囲
+        expects: [docs/01-requirements/01-requests/scope.yaml]
+        figures:
+          - {kind: scope, purpose: "何をシステムでやり、何をやらないか。未決（橙の破線）は問合せの返事で決まる", detail: "下の範囲の表"}
+      - part: "2"
+        name: ステークホルダーと会議体
+        expects: [docs/01-requirements/02-business/stakeholders.yaml]
+        figures:
+          - {kind: stakeholders, purpose: "誰と誰が、どの会議・やり取りでつながっているか", detail: "下のステークホルダーの表と会議体の表"}
+          - {kind: org, purpose: "発注元と開発側の体制。誰が何を決めるか", detail: "下のステークホルダーの表（決めること の列）"}
+          - {kind: influence, purpose: "影響力と関心の高さで、関わり方を分ける"}
+      - part: "3"
+        name: 業務要件と業務フロー
+        expects: [docs/01-requirements/02-business/business-requirements.yaml]
+        figures:
+          - {kind: process_map, purpose: "見積から請求まで、どの業務がどの順に並び、誰が関わるか（業務を押すとその業務フローへ）", detail: "下の業務ごとのフロー図と手順の表"}
+          - {kind: swimlane, purpose: "この業務で誰が何をし、どこからシステムが受け持つか", detail: "直後の手順の表", table: flow}
+          - {kind: states, purpose: "業務の中で、ものの状態がどう移るか", detail: "下の業務要件の表"}
+      - part: "4"
+        name: 要望との対応
+        expects: [docs/01-requirements/01-requests/requests.yaml]
+        figures: []
+        no_figure: "要望 → 要件の対応は 1 対多の一覧で、表の方が引きやすい（RFP の網羅の図は RFP 対応表 DOC-X03 にある）"
+      - part: "5"
+        name: 用語
+        expects: [docs/01-requirements/shared/glossary.yaml]
+        figures: []
+        no_figure: "用語の定義の一覧。図にする関係が無い"
+      - part: "6"
+        name: 未決と問合せ
+        expects: [docs/01-requirements/shared/inquiries.yaml]
+        figures: []
+        no_figure: "問合せの一覧。何が止まっているかは各図の橙の破線と札で示す"
+      - part: "7"
+        name: 決定の記録
+        expects: [docs/00-project/decisions.yaml]
+        figures: []
+        no_figure: "決定の時系列の記録。表で引く"
 
-  - id: DOC-REQ-SYS
+  - id: DOC-R03
+    name: 要件定義 説明資料（スライド）
+    file_name: 要件定義_説明資料
+    stage: 要件定義
+    formats: [pptx]
+    builtin: slides     # render.py ではなく tools/render_slides.py が作る（様式 templates/slides/growthnow-slides.pptx、記載事項は templates/slides/slides.yaml）
+    template: 自前の様式（templates/slides/。IPA 非機能要求グレードと要件定義ガイド第 2 版の記載事項を網羅の対象にする）
+    note: "図で見せる層。詳細は DOC-R01・DOC-R02・DOC-P01 の表（各スライドの下に「詳細: DOC-…」）。ID は 2026-12-19 にオーナーが確定"
+
+  - id: DOC-R02
+    formerly: [DOC-REQ-SYS]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: システム要件定義書
+    file_name: システム要件定義書
     stage: 要件定義
     formats: [html, docx]
     template: 仮の様式（IPA の要件定義の資料・非機能要求グレードの区分を参考にする予定。原典とは未照合）
     parts:
-      - {part: "1", name: システム化の範囲, expects: [docs/01-requirements/01-requests/scope.yaml]}
-      - {part: "2", name: 機能要件, expects: [docs/01-requirements/03-system/functional-requirements.yaml]}
-      - {part: "3", name: 非機能要件, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml]}
-      - {part: "4", name: アーキテクチャ全体図, expects: [docs/01-requirements/03-system/architecture.yaml]}
-      - {part: "5", name: 技術スタックの案, expects: [docs/01-requirements/03-system/tech-stack.yaml]}
-      - {part: "6", name: 用語, expects: [docs/01-requirements/shared/glossary.yaml]}
-      - {part: "7", name: 未決と問合せ, expects: [docs/01-requirements/shared/inquiries.yaml]}
+      - part: "1"
+        name: システム化の範囲
+        expects: [docs/01-requirements/01-requests/scope.yaml]
+        figures:
+          - {kind: scope, purpose: "システム化する範囲としない範囲", detail: "下の範囲の表"}
+      - part: "2"
+        name: 機能要件
+        expects: [docs/01-requirements/03-system/functional-requirements.yaml]
+        figures:
+          - {kind: interfaces, purpose: "外部のシステム・取引先と、何をどちら向きにやり取りするか", detail: "下の機能要件の表（種類 = 外部IF）"}
+      - part: "3"
+        name: 非機能要件
+        expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml]
+        figures: []
+        no_figure: "非機能要求グレードの区分ごとの値の一覧。図にすると値が読めなくなる"
+      - part: "4"
+        name: アーキテクチャ全体図
+        expects: [docs/01-requirements/03-system/architecture.yaml]
+        figures:
+          - {kind: architecture, purpose: "利用者からデータまでの層と、各層で使う技術（アイコン）。未決は橙の破線と札", detail: "下の構成の表"}
+      - part: "5"
+        name: 技術スタックの案
+        expects: [docs/01-requirements/03-system/tech-stack.yaml]
+        figures: []
+        no_figure: "技術の候補と選ぶ理由の比較。全体での位置は 4 章の図にある"
+      - part: "6"
+        name: 用語
+        expects: [docs/01-requirements/shared/glossary.yaml]
+        figures: []
+        no_figure: "用語の定義の一覧。図にする関係が無い"
+      - part: "7"
+        name: 未決と問合せ
+        expects: [docs/01-requirements/shared/inquiries.yaml]
+        figures:
+          - {kind: rfp, purpose: "RFP の項目が、要件・問合せ・対象外のどれに行ったか（漏れが無いか）", detail: "RFP 対応表 DOC-X03"}
 
-  - id: DOC-TRACE
+  - id: DOC-X03
+    formerly: [DOC-TRACE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: RFP 対応表
+    file_name: RFP対応表
     stage: 要件定義
     formats: [html]
     template: 仮の様式（RFP の項目ごとに行き先を並べる）
     parts:
-      - {part: "1", name: RFP の項目と行き先, expects: [docs/01-requirements/00-input/rfp-items.yaml]}
-      - {part: "2", name: 入力の整理, expects: [docs/01-requirements/00-input/intake.yaml]}
-      - {part: "3", name: 要望, expects: [docs/01-requirements/01-requests/requests.yaml]}
+      - part: "1"
+        name: RFP の項目と行き先
+        expects: [docs/01-requirements/00-input/rfp-items.yaml]
+        figures:
+          - {kind: rfp, purpose: "RFP の項目が、要件・問合せ・対象外のどれに行ったか（漏れが無いか）", detail: "下の RFP の項目の表"}
+      - {part: "2", name: 入力の整理, expects: [docs/01-requirements/00-input/intake.yaml], figures: [], no_figure: "受け取った資料の一覧"}
+      - {part: "3", name: 要望, expects: [docs/01-requirements/01-requests/requests.yaml], figures: [], no_figure: "要望の一覧。行き先は 1 章の図"}
 
-  - id: DOC-INQ
+  - id: DOC-P11
+    formerly: [DOC-INQ]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 問合せ一覧
+    file_name: 問合せ一覧
     stage: 要件定義
     formats: [xlsx, html]
     template: 仮の様式（発注元に渡す Excel。指定があればその様式に合わせる）
+    lists: {種類: inquiry_kind, 段: inquiry_stage, 状態: inquiry_status}
     parts:
-      - {part: "1", name: 問合せ, expects: [docs/01-requirements/shared/inquiries.yaml]}
+      - {part: "1", name: 問合せ, expects: [docs/01-requirements/shared/inquiries.yaml], figures: [], no_figure: "発注元に渡す問合せの一覧（Excel と同じ表）"}
 
-  - id: DOC-GLOSSARY
+  - id: DOC-X02
+    formerly: [DOC-GLOSSARY]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 用語集
+    file_name: 用語集
     stage: 要件定義
     formats: [html]
     template: 仮の様式
     parts:
-      - {part: "1", name: 用語, expects: [docs/01-requirements/shared/glossary.yaml]}
+      - {part: "1", name: 用語, expects: [docs/01-requirements/shared/glossary.yaml], figures: [], no_figure: "用語の定義の一覧"}
 
-  - id: DOC-PLAN
+  - id: DOC-P01
+    formerly: [DOC-PLAN]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: PJ 計画書
+    file_name: PJ計画書
     stage: 要件定義
-    formats: [html, docx]
+    formats: [html, docx, xlsx]   # xlsx は大日程のシート（plan.yaml の master_schedule。無ければ WBS の一番上の階層）
     template: 仮の様式
     parts:
-      - {part: "1", name: 計画と WBS, expects: [docs/01-requirements/04-plan/plan.yaml]}
-      - {part: "2", name: 課題とリスク, expects: [docs/01-requirements/04-plan/risks.yaml]}
-      - {part: "3", name: 見積もり, expects: [docs/01-requirements/04-plan/estimate.yaml]}
+      - part: "1"
+        name: 計画と WBS
+        expects: [docs/01-requirements/04-plan/plan.yaml]
+        figures:
+          - {kind: master_schedule, purpose: "フェーズごとの大日程（月単位）。いつ何が終わり、どこで承認するか", detail: "下の WBS の表"}
+          - {kind: phases, purpose: "工程の流れと、各工程の終わりに何を決めるか", detail: "下の WBS の表"}
+          - {kind: gantt, purpose: "作業の期間と重なり。いつ何が終わるか", detail: "下の WBS の表"}
+          - {kind: org, purpose: "PJ の体制。誰が何を決めるか", detail: "業務要件定義書 DOC-R01 の 2 章（ステークホルダー）"}
+      - part: "2"
+        name: 課題とリスク
+        expects: [docs/01-requirements/04-plan/risks.yaml]
+        figures:
+          - {kind: risks, purpose: "影響 × 起こりやすさで、先に手を打つリスクを見る", detail: "下の課題とリスクの表"}
+      - part: "3"
+        name: 見積もり
+        expects: [docs/01-requirements/04-plan/estimate.yaml]
+        figures:
+          - {kind: estimate, purpose: "見積の内訳。どの作業に工数がかかるか", detail: "下の見積もりの表"}
 
-  - id: DOC-DEC
+  - id: DOC-P14
+    formerly: [DOC-DEC]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 決定の記録
+    file_name: 決定の記録
     stage: 共通
     formats: [html]
     template: 仮の様式
     parts:
-      - {part: "1", name: 決定, expects: [docs/00-project/decisions.yaml]}
+      - {part: "1", name: 決定, expects: [docs/00-project/decisions.yaml], figures: [], no_figure: "決定の時系列の記録"}
 
-  - id: DOC-BD
+  - id: DOC-D01
+    formerly: [DOC-BD]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 基本設計書
+    file_name: 基本設計書
     stage: 設計
     formats: [html, docx]
     template: 仮の様式（IPA の基本設計の資料の章立てを参考にする予定。原典とは未照合）
     parts:
-      - {part: "1", name: 方式, expects: [docs/02-design/00-architecture/architecture.yaml]}
-      - {part: "2", name: 技術スタック（確定）, expects: [docs/02-design/00-architecture/tech-stack.yaml]}
-      - {part: "3", name: 機能, expects: [docs/02-design/01-functions/functions.yaml, docs/02-design/01-functions/batches.yaml]}
-      - {part: "4", name: 画面と帳票, expects: [docs/02-design/02-screens/screens.yaml, docs/02-design/02-screens/reports.yaml]}
-      - {part: "5", name: 外部 IF, expects: [docs/02-design/03-interfaces/interfaces.yaml]}
-      - {part: "6", name: データ, expects: [docs/02-design/04-data/crud.yaml]}
-      - {part: "7", name: モジュール, expects: [docs/02-design/05-modules/modules.yaml]}
+      - part: "1"
+        name: 方式
+        expects: [docs/02-design/00-architecture/architecture.yaml]
+        figures:
+          - {kind: architecture, purpose: "確定した方式の全体（層と技術）。要件定義の図からの変わり目は橙の札", detail: "下の構成の表"}
+      - {part: "2", name: 技術スタック（確定）, expects: [docs/02-design/00-architecture/tech-stack.yaml], figures: [], no_figure: "確定した技術と版の一覧。全体での位置は 1 章の図"}
+      - {part: "3", name: 機能, expects: [docs/02-design/01-functions/functions.yaml, docs/02-design/01-functions/batches.yaml], figures: [], no_figure: "機能の一覧。業務の流れは業務要件定義書 DOC-R01 の図"}
+      - {part: "4", name: 画面と帳票, expects: [docs/02-design/02-screens/screens.yaml, docs/02-design/02-screens/reports.yaml], figures: [], no_figure: "画面と帳票の一覧（画面の見本は実装のチームが撮る）"}
+      - part: "5"
+        name: 外部 IF
+        expects: [docs/02-design/03-interfaces/interfaces.yaml]
+        figures:
+          - {kind: interfaces, purpose: "外部のシステムと、何をどちら向きにやり取りするか", detail: "下の外部 IF の表"}
+      - {part: "6", name: データ, expects: [docs/02-design/04-data/crud.yaml], figures: [], no_figure: "CRUD の表（機能 × データ）。表の形が図の代わり"}
+      - {part: "7", name: モジュール, expects: [docs/02-design/05-modules/modules.yaml], figures: [], no_figure: "モジュールの一覧"}
 
   # ---------------------------------------------------------------- 公的な様式に流し込む文書（templates/public/）
-  - id: DOC-REQ-STD
+  - id: DOC-R00-DS
+    formerly: [DOC-REQ-STD]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 要件定義書（デジタル庁 要件定義書標準テンプレートの様式）
+    file_name: 要件定義書_デジタル庁様式
     stage: 要件定義
     formats: [docx]
     template: 公的な様式（デジタル庁 DS-120 の「要件定義書標準テンプレート」。行政機関向けの節は未記入にする）
@@ -161,14 +342,17 @@ documents:
       - {part: "3.14", name: 移行に関する事項, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml], key: items, where: {category: 移行性}}
       - {part: "3.17", name: 運用に関する事項, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml], key: items, where: {category: 運用・保守性}}
 
-  - id: DOC-PJP
+  - id: DOC-P01-DS
+    formerly: [DOC-PJP]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: PJ 計画書（デジタル庁 プロジェクト計画書テンプレート例の様式）
+    file_name: PJ計画書_デジタル庁様式
     stage: 要件定義
     formats: [docx]
     template: 公的な様式（デジタル庁 DS-120 の「プロジェクト計画書テンプレート例」。行政機関向けの節は未記入にする）
     form:
       file: templates/public/ds120-project-plan.docx
       kind: docx
+      cut_before: プロジェクト計画書   # 1 ページ目の「本資料の見方」（様式の記入の説明）を消す。表紙の題名の段落から残す
       top: 2          # この様式は見出し 2 が章（第 1 章）
       depth: 3
       replace:
@@ -176,7 +360,6 @@ documents:
         - {match: 第 n.n版, text: "{version}"}
         - {match: ○○省○○局, text: "{customer}"}
         - {match: ○○課, text: ""}
-        - {match: 【本資料の見方】, text: ""}
         - {match: 添付資料①, text: プロジェクト計画書}
         - {find: （サンプル）, text: ""}               # find: 段落の一部を置き換える（ヘッダ・フッタ）
         - {find: プロジェクト名, text: "{name}　"}
@@ -203,8 +386,10 @@ documents:
       - {part: "9.1", name: 全体体制図, expects: [docs/01-requirements/02-business/stakeholders.yaml], key: [items, meetings], cols: [id, role, dept, decides, name, purpose, frequency, attendees]}
       - {part: "9.2", name: ＰＪＭＯの体制, expects: [docs/01-requirements/04-plan/plan.yaml], key: [team, meetings]}
 
-  - id: DOC-WBS
+  - id: DOC-P02-DS
+    formerly: [DOC-WBS]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: WBS（デジタル庁 WBS例の様式）
+    file_name: WBS_デジタル庁様式
     stage: 要件定義
     formats: [xlsx]
     template: 公的な様式（デジタル庁 DS-120 の「WBS例」。ステークホルダーの列は担当と日程の列に置き換える）
@@ -212,12 +397,15 @@ documents:
       file: templates/public/ds120-wbs.xlsx
       kind: xlsx
       writer: wbs
+      lists: {状態: wbs_status}
       source_note: "本表は、デジタル庁 DS-120 実践ガイドブックの「WBS例」（https://www.digital.go.jp/resources/standard_guidelines 、PDL1.0）を加工して作成した。加工: 例の行を消し、ステークホルダーの列を担当と日程の列に置き換え、本案件の計画を入れた。"
     parts:
       - {part: "1", name: 計画, expects: [docs/01-requirements/04-plan/plan.yaml]}
 
-  - id: DOC-ISSUE
+  - id: DOC-P12-DS
+    formerly: [DOC-ISSUE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 課題管理簿（デジタル庁 課題管理の書式例の様式）
+    file_name: 課題管理簿_デジタル庁様式
     stage: 要件定義
     formats: [xlsx]
     template: 公的な様式（デジタル庁 DS-120 の「プロジェクト管理要領 別紙2-A02 課題管理の書式例」）
@@ -232,18 +420,22 @@ documents:
           key: items
           columns: {課題分類: kind, ＩＤ: id, 登録者: owner, 課題内容: text, 発生確率: likelihood, 影響度: impact}
           map: {kind: {課題: 1. 問題, リスク: 2. リスク}}
+          lists: {課題分類: issue_class, 発生確率: level3, 影響度: level3}
         - sheet: 課題対応状況一覧表
           part: "1"
           header_row: 6
           start_row: 9
           key: items
-          columns: {ＩＤ: id, 課題内容: text, 対策: response, 対策完了予定日: due, 対応状況: inquiry}
-      source_note: "本表は、デジタル庁 DS-120 実践ガイドブックの「プロジェクト管理要領 別紙2-A02 課題管理の書式例」（https://www.digital.go.jp/resources/standard_guidelines 、PDL1.0）を加工して作成した。加工: 本案件の課題とリスクを入れた。「対応状況」の列には関わる問合せの ID を入れた。"
+          columns: {ＩＤ: id, 課題内容: text, 対策: response, 対策完了予定日: due, 対応状況: status}
+          lists: {対応状況: risk_status}
+      source_note: "本表は、デジタル庁 DS-120 実践ガイドブックの「プロジェクト管理要領 別紙2-A02 課題管理の書式例」（https://www.digital.go.jp/resources/standard_guidelines 、PDL1.0）を加工して作成した。加工: 本案件の課題とリスクを入れ、選択肢の列にプルダウン（入力規則）を付けた。"
     parts:
       - {part: "1", name: 課題とリスク, expects: [docs/01-requirements/04-plan/risks.yaml]}
 
-  - id: DOC-RISK
+  - id: DOC-P13-DS
+    formerly: [DOC-RISK]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: リスク管理簿（デジタル庁 リスク分析の検討事項の様式）
+    file_name: リスク管理簿_デジタル庁様式
     stage: 要件定義
     formats: [xlsx]
     template: 公的な様式（デジタル庁 DS-120 の「プロジェクト管理要領 別紙2-A01 リスク分析の検討事項」）
@@ -259,12 +451,15 @@ documents:
           key: items
           where: {kind: リスク}
           columns: {No.: id, リスクの概要: text, 評価者: owner, 発生確率: likelihood, 影響度: impact, 対応策: response, 担当: owner}
+          lists: {発生確率: level3, 影響度: level3}
       source_note: "本表は、デジタル庁 DS-120 実践ガイドブックの「プロジェクト管理要領 別紙2-A01 リスク分析の検討事項」（https://www.digital.go.jp/resources/standard_guidelines 、PDL1.0）を加工して作成した。加工: 「リスク管理簿の例」のシートに本案件のリスクを入れ、シートの名前を変えた。"
     parts:
       - {part: "1", name: リスク, expects: [docs/01-requirements/04-plan/risks.yaml]}
 
-  - id: DOC-NFR-GRADE
+  - id: DOC-R11-IPA
+    formerly: [DOC-NFR-GRADE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 非機能要求グレード 活用シート（IPA 非機能要求グレード 2018 の様式）
+    file_name: 非機能要求グレード活用シート_IPA様式
     stage: 要件定義
     formats: [xlsx]
     template: 公的な様式（IPA 非機能要求グレード 2018 の活用シート。NF の grade（項番とレベル）で行を選ぶ）
@@ -272,6 +467,7 @@ documents:
       file: templates/public/ipa-nfr-grade-2018-katsuyo-sheet.xlsx
       kind: xlsx
       writer: nfr_grade
+      lists: {選択レベル: nf_grade_level, 分類: nf_category}
       source_note: "本表は、独立行政法人情報処理推進機構（IPA）「非機能要求グレード 2018 活用シート」（https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/hikinou/ent03-b.html ）を改変したものである。改変: xls を xlsx に変換し、本案件の選択レベルの列と、グレードに対応していない NF のシートを足した。使用条件は「表紙・使用条件」のシートのとおり（原本の使用条件を添付している）。本表についての問い合わせは IPA ではなく、本リポジトリの管理者へ。"
     parts:
       - {part: "1", name: 非機能要件, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml]}

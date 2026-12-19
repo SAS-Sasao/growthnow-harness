@@ -1,6 +1,6 @@
 ---
 name: req-reviewer
-description: 要件定義書一式を新しい文脈で 4 観点（網羅・整合・発注元の言葉との対応・設計できる粒度）のどれか 1 つで採点する。読むだけ。
+description: 要件定義書一式を新しい文脈で 観点（網羅・整合・発注元の言葉との対応・設計できる粒度・図と詳細・決定の跡）のどれか 1 つで採点する。読むだけ。
 tools: Read, Grep, Glob, Bash
 model: opus
 color: red

@@ -186,7 +186,7 @@ def test_単体テストと仕様の対応(tmp_path):
     assert "U3" in c                                # UT-002 のテストが無い・番号の無いテスト
 
 
-META = "meta:\n  title: x\n  renders_to:\n    - {doc: DOC-REQ-BIZ, part: '2'}\n"
+META = "meta:\n  title: x\n  renders_to:\n    - {doc: DOC-R01, part: '2'}\n"
 
 
 def test_meta_が無いと警告_承認のときはエラー_M1(tmp_path):
@@ -249,3 +249,136 @@ def test_実行の記録は_meta_と置き場所の検査の対象外(tmp_path):
 def test_業務の名前の既定は_main(tmp_path):
     (tmp_path / "project.yaml").write_text("project: {}\n", encoding="utf-8")
     assert spec_check.Repo(tmp_path, spec_check.Report()).biz == "main"
+
+
+def test_HTML_の章に図も図が要らない理由も無いと_F1_知らない図は_F2(tmp_path):
+    import diagrams
+    assert set(spec_check.FIG_KINDS) == set(diagrams.KINDS)            # 図の種類の一覧は diagrams と同じ
+    root = make(tmp_path, OK_REQ)
+    assert "F1" not in codes(root, level="warn") and "F2" not in codes(root, level="warn")
+    cat = (root / "docs/documents.yaml").read_text(encoding="utf-8")
+    cat = cat.replace('no_figure: "用語の定義の一覧"', "x_note: 消した", 1).replace("{kind: risks,", "{kind: radar,", 1)
+    (root / "docs/documents.yaml").write_text(cat, encoding="utf-8")
+    rep = spec_check.run(root, None, False)
+    f = [(i["code"], i["where"]) for i in rep.items if i["code"] in ("F1", "F2")]
+    assert ("F1", "docs/documents.yaml DOC-X02 の章 1") in f
+    assert any(c == "F2" and "DOC-P01" in w for c, w in f)
+
+
+# ── 図の元: 業務の流れ（P）・短い名前（S）・費用（K） ──
+def _with_flow(flow: str, head: str = "trigger: 医療機関から注文が届く\n    outcomes: [{id: OC-1, result: 受注が確定する}, {id: OC-2, result: 受注を断る}]\n    phases: [{id: PH-01, name: 受注}]") -> dict:
+    files = dict(OK_REQ)
+    files[R("business-requirements.yaml")] = f"""
+processes:
+  - id: BP-01
+    name: 受注
+    {head}
+    flow:
+{textwrap.indent(textwrap.dedent(flow).strip(), '      ')}
+items:
+  - id: BR-001
+    target_roles: [SH-01]
+    process: BP-01
+    requests: [RQ-001]
+    system_scope: [{{step: 登録, by: システム}}]
+"""
+    return files
+
+
+GOOD_FLOW = """
+- {id: BP-01-S01, kind: start, actor: SH-01, phase: PH-01}
+- {id: BP-01-S02, kind: task, actor: SH-01, means: screen, fn: FN-001, step: 注文を受注として登録する}
+- id: BP-01-S03
+  kind: decision
+  actor: SH-01
+  step: 受けられるか
+  branch: [{when: 受けられる, to: OC-1}, {when: 受けられない, to: S04}, {when: 直す, to: S02}]
+- {id: BP-01-S04, kind: end, outcome: OC-2}
+"""
+
+
+def test_業務の流れが正しければ_P_は出ない(tmp_path):
+    root = make(tmp_path, _with_flow(GOOD_FLOW))
+    assert not {"P1", "P2"} & set(codes(root) + codes(root, level="warn"))
+
+
+def test_分かれ目の出口が1本だと_P1(tmp_path):
+    flow = GOOD_FLOW.replace("branch: [{when: 受けられる, to: OC-1}, {when: 受けられない, to: S04}, {when: 直す, to: S02}]",
+                             "branch: [{when: 受けられる, to: OC-1}]")
+    assert "P1" in codes(make(tmp_path, _with_flow(flow)))
+
+
+def test_行き先が無い_画面に機能が無い_終わりに着かないと_P1(tmp_path):
+    rep = spec_check.run(make(tmp_path, _with_flow("""
+        - {id: BP-01-S01, kind: start, actor: SH-01, next: S09}
+        - {id: BP-01-S02, kind: task, actor: SH-01, means: screen, step: 登録}
+        - {id: BP-01-S03, kind: task, actor: SH-01, step: 確かめる, next: S02}
+    """)), None, False)
+    msgs = " ".join(i["msg"] for i in rep.items if i["code"] == "P1")
+    assert "S09" in msgs                     # 行き先が無い
+    assert "fn" in msgs                      # 画面の手順に機能が無い
+    assert "辿れない" in msgs                # S01 から S02・S03 へ行けない
+    assert "終了へ辿り着けない" in msgs      # S02 ⇄ S03 の輪
+
+
+def test_誰が_きっかけ_終わりが無いと_P2(tmp_path):
+    root = make(tmp_path, _with_flow("""
+        - {id: BP-01-S01, kind: task, step: 登録}
+        - {id: BP-01-S02, kind: task, actor: 謎のシステム, step: 送る, next: OC-1}
+    """, head="outcomes: []"))
+    msgs = " ".join(i["msg"] for i in spec_check.run(root, None, False).items if i["code"] == "P2")
+    assert "trigger" in msgs and "outcomes" in msgs and "actor" in msgs and "謎のシステム" in msgs
+
+
+def test_短い名前が長い_長い文に短い名前が無いと_S1(tmp_path):
+    files = dict(OK_REQ)
+    files[R("stakeholders.yaml")] = ("items:\n  - {id: SH-01, role: 営業事務, label: とても長い短い名前とても長い短い名前とても長い}\n"
+                                     "  - {id: SH-02, role: " + "あ" * 41 + "}\n")
+    msgs = [i["msg"] for i in spec_check.run(make(tmp_path, files), None, False).items if i["code"] == "S1"]
+    assert any("SH-01" in m and "20 字まで" in m for m in msgs)
+    assert any("SH-02" in m and "label" in m for m in msgs)
+
+
+def test_費用の金額が合わない_根拠が無い_仮のまま関門は_K1(tmp_path):
+    files = dict(OK_REQ)
+    files[R("estimate.yaml")] = """
+        items: []
+        costs:
+          - {id: CT-01, category: クラウド利用料, item: AWS RDS, env: 本番, kind: 月額, unit_price: 1000, quantity: 3, amount: 2000, status: 仮}
+          - {id: CT-02, category: クラウド利用料, item: AWS S3, env: 本番, kind: 月額, unit_price: 10, quantity: 5, amount: 50,
+             basis: "料金表 USD 0.025/GB（2026-12-19 取得）", status: 確定}
+    """
+    root = make(tmp_path, files)
+    errs = [i["msg"] for i in spec_check.run(root, None, False).items if i["code"] == "K1" and i["level"] == "error"]
+    warns = [i["msg"] for i in spec_check.run(root, "req", False).items if i["code"] == "K1" and i["level"] == "warn"]
+    assert any("CT-01" in m and "合わない" in m for m in errs)
+    assert not any("CT-02" in m for m in errs)
+    assert any("CT-01" in m and "根拠" in m for m in warns)
+    assert any("為替" in m for m in warns)
+    assert any("仮のまま" in m for m in warns)
+
+
+def test_業務の区分が無いと_P2_手順の区分が知らないと_P1(tmp_path):
+    root = make(tmp_path, _with_flow(GOOD_FLOW.replace("means: screen, fn: FN-001,", "means: screen, fn: FN-001, phase: PH-09,")))
+    assert any("PH-09" in i["msg"] for i in spec_check.run(root, None, False).items if i["code"] == "P1")
+    (tmp_path / "b").mkdir()
+    root = make(tmp_path / "b", _with_flow(GOOD_FLOW, head="trigger: 注文\n    outcomes: [{id: OC-1, result: 確定}, {id: OC-2, result: 断る}]"))
+    assert any("phases" in i["msg"] for i in spec_check.run(root, None, False).items if i["code"] == "P2")
+
+
+def test_大日程の期間が逆_WBS_に無いと_J1_TBD_に問合せが無いと_J2(tmp_path):
+    files = dict(OK_REQ)
+    files[R("plan.yaml")] = """
+        schedule: [{wbs: "1", task: 要件定義, start: TBD, end: TBD}]
+        master_schedule:
+          from: "2027-03"
+          to: "2027-12"
+          phases:
+            - {id: PH-1, name: 要件定義, start: "2027-05", end: "2027-03", wbs: ["1"]}
+            - {id: PH-2, name: 設計, start: "2027-06", end: TBD, wbs: ["9"]}
+    """
+    rep = spec_check.run(make(tmp_path, files), None, False)
+    j1 = " ".join(i["msg"] for i in rep.items if i["code"] == "J1")
+    j2 = " ".join(i["msg"] for i in rep.items if i["code"] == "J2")
+    assert "PH-1" in j1 and "「9」" in j1
+    assert "PH-2" in j2 and "問合せ" in j2

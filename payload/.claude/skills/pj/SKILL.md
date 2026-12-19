@@ -1,7 +1,7 @@
 ---
 name: pj
-description: 案件の作業の入口。Q&A で入口（初回・改訂・PoC・続き）・どのチームまで進めるか・環境・実行時間の上限・入力のパスを決め、選ばれた範囲のチームの Skill を順に呼ぶ。「始める」「続きをやる」「回答が来たので反映する」「PoC を作る」と言われたときに使う。
-argument-hint: "[--mode 初回|改訂|PoC|続き] [--until req|design|build|infra] [--env poc|aws|none] [--input パス] [--limit 分]"
+description: 案件の作業の入口。Q&A で入口（初回・改訂・PoC・続き・壁打ち）・どのチームまで進めるか・環境・実行時間の上限・入力のパスを決め、選ばれた範囲のチームの Skill を順に呼ぶ。「始める」「続きをやる」「回答が来たので反映する」「PoC を作る」「文書を壁打ちで直したい」と言われたときに使う。
+argument-hint: "[--mode 初回|改訂|PoC|続き|壁打ち] [--until req|design|build|infra] [--env poc|aws|none] [--input パス] [--limit 分]"
 disable-model-invocation: true
 ---
 
@@ -23,9 +23,11 @@ disable-model-invocation: true
 | 改訂 | `tools/impact.py` で変わった範囲を出す → 範囲に当たるチームだけを同じ順に呼ぶ（要件 → 設計 → テスト → 実装 → インフラ） |
 | PoC | `/poc`（凍結していない仕様で一部の機能を `poc/` に作り、Vercel + Neon に出す） |
 | 続き | 前回の記録の `stages` の最後の次の段から、同じチームの Skill を呼ぶ |
+| 壁打ち | `/doc-talk`（人が成果物を見ながら指摘し、AI が原本・目録の体裁・図の指定を直して見せる。チームは編成しない。Q2〜Q3 は聞かず、Q4 は対象の文書、Q5 の既定は 60 分） |
 
 - 各チームの Skill には、決めた答え（入口・上限の残り・入力のパス・実行の記録のパス）を引数で渡す。チームの Skill はもう一度聞かない
 - **人の関門は越えない。** 関門の前まで進めたら、承認の手順（`gh workflow run req-release -f version=N` など）を案内して止める。次に起動されたとき、タグがあれば先へ進む
+- 各チームは PR の前に Skill `visual-check` で人が読む形と画面の見かけを確かめる（崩れを直すのは 1 回まで。残りは PR に書く）。終わりの報告にも残った崩れを書く
 - インフラはインフラのリポジトリ（`project.yaml` の `infra_repo`）の作業。アプリのリポジトリからは案内だけする
 
 ## 3. 上限

@@ -7,7 +7,7 @@ __pycache__/
 # ループの途中の状態・実行の記録（PR とログに残す）
 .claude/state/
 .claude/run-log/
-# render --out で手元に出した試しの生成物（人が読む形の本体は docs/rendered/。Git で管理する）
+# render --out で手元に出した試しの生成物（人が読む形の本体は deliverables/。Git で管理する）
 out/
 .env
 .env.*

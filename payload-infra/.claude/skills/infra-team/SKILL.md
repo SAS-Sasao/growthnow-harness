@@ -33,6 +33,7 @@ AskUserQuestion で 1 回に聞く。既定を先頭に置く。
 | 4 反映 | — | PoC: PR のマージで `infra-apply` が反映する（承認なし）。AWS: `production` の承認待ちで止める | 反映は Actions だけ |
 | 5 疎通 | deploy-engineer | `docs/runs/` の反映の記録 | 疎通が通る（PoC の URL・ヘルスチェック） |
 
+- 構成図・設計書を人が読む形（HTML・Word・Excel）にしたときは、アプリのリポジトリの Skill `visual-check` と同じ手順で見かけを確かめる（`tools/visual_check.py --root <このリポジトリ> --files <ファイル>`。崩れは元の YAML か `layout:` で直す。1 回まで）
 - 段の終わりごとに上限の残りを確かめる。残り 20 分を切ったら次の段に入らず、PR を出して `中断（上限）` で終える
 - 待つために `sleep` で時間を使わない。Actions の結果は `gh run view` で見る
 

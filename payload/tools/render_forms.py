@@ -14,6 +14,8 @@ Excel（form.kind: xlsx）
   - `sheets`: シート・見出しの行・列（見出しの文字列か列の記号）→ 項目。行を足していく
   - `writer`: 決まった書き方（wbs・nfr_grade。公的な様式の WBS 例と非機能要求グレードの活用シート用）
 見つからない見出し・シート・列は飛ばさず、warnings に入れる（render の出力と spec_check の X1 に出る）。
+体裁（列幅・折り返し・行の高さ・印刷・表の列幅）は tools/doc_layout.py の既定で整え、文書の layout で上書きできる。
+選択肢の列には、docs/lists.yaml の一覧からプルダウン（入力規則）を付ける（文書・シートの lists）。
 生成物は毎回同じ中身にする（日付は原本の最終コミット日。zip の時刻も固定する）。
 """
 from __future__ import annotations
@@ -26,7 +28,11 @@ import zipfile
 
 import yaml
 
+import doc_layout as DL
+import doc_style as ST
+
 FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+LIST_SPARE = 200    # プルダウンを付ける行: 表の最終行 + この行数（後から行を足しても選べるように）
 GENERATOR = "GrowthNow ハーネス（tools/render.py）"
 CATALOG = "docs/documents.yaml"
 LOCAL_CATALOG = "docs/templates/templates.yaml"
@@ -364,20 +370,32 @@ def _detach(el):
     return el
 
 
+def _left(t) -> None:
+    """様式の本文が両端揃えだと、表の中の短い文字の字間が開いて読みにくいので、表の中は左揃えにする。"""
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    for row in t.rows:
+        for cell in row.cells:
+            for p in cell.paragraphs:
+                p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+
+
 def _rows_table(doc, rows: list[dict], h) -> list:
     cols = h["columns"](rows)
+    lay = h.get("layout") or {}
     els = []
-    if len(cols) <= 6:
+    if len(cols) <= int(lay.get("max_table_cols", 6)):
         t = doc.add_table(rows=1, cols=len(cols))
-        t.style = "Table Grid" if "Table Grid" in [s.name for s in doc.styles] else None
+        labels = [h["labels"].get(c, c) for c in cols]
         for j, c in enumerate(cols):
-            t.rows[0].cells[j].text = h["labels"].get(c, c)
+            t.rows[0].cells[j].text = labels[j]
             for r in t.rows[0].cells[j].paragraphs[0].runs:
                 r.bold = True
         for r in rows:
             cells = t.add_row().cells
             for j, c in enumerate(cols):
                 cells[j].text = h["text_of"](r.get(c))
+        DL.fit_table(doc, t, layout=lay, labels=labels, total=h.get("width"))
+        _left(t)
         els.append(_detach(t._tbl))
     else:   # 列が多いと読めないので、1 件ずつ「項目 | 値」の表にする
         for r in rows:
@@ -385,11 +403,13 @@ def _rows_table(doc, rows: list[dict], h) -> list:
             p.add_run(str(r.get("id", ""))).bold = True
             els.append(_detach(p._p))
             t = doc.add_table(rows=0, cols=2)
-            t.style = "Table Grid" if "Table Grid" in [s.name for s in doc.styles] else None
             for c in cols:
                 if c != "id" and r.get(c) not in (None, "", []):
                     cells = t.add_row().cells
                     cells[0].text, cells[1].text = h["labels"].get(c, c), h["text_of"](r.get(c))
+            if t.rows:
+                DL.fit_table(doc, t, layout=lay, total=h.get("width"), header=False)
+                _left(t)
             els.append(_detach(t._tbl))
     return els
 
@@ -417,10 +437,25 @@ def fill_docx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, n
     from docx import Document
     from docx.oxml.ns import qn
     doc = Document(str(tpl))
+    lay = d.get("layout") or {}
+    if lay.get("orientation") == "landscape":
+        DL.set_landscape(doc)
+    h = {**h, "layout": lay, "width": min(DL.text_width_twips(s) for s in doc.sections)}
     body = doc.element.body
     top, depth = int(form.get("top", 1)), int(form.get("depth", 3))
     warnings: list[str] = []
     _drop_comments(doc)
+    if form.get("cut_before"):   # 表紙より前にある様式の説明のページ（「本資料の見方」等）を、節の区切りごと消す
+        want = _norm(form["cut_before"])
+        kids = list(body.iterchildren())
+        hit = next((i for i, el in enumerate(kids) if el.tag == qn("w:p") and
+                    _norm("".join(t.text or "" for t in el.iter(qn("w:t")))) == want), None)
+        if hit is None:
+            warnings.append(f"cut_before: 「{form['cut_before']}」の段落が無い（表紙より前を消さなかった）")
+        else:
+            for el in kids[:hit]:
+                if el.tag != qn("w:sectPr"):
+                    body.remove(el)
     _toc_field(doc, f"{top}-{top + depth - 1}")
     heads = headings(doc, form)
     if not heads:
@@ -611,9 +646,30 @@ def _sheet_rows(wb, spec: dict, d: dict, parts: dict, srcs: dict, ctx: dict) -> 
             _put(ws, r, c, v)
     for ref, text in (spec.get("cells") or {}).items():
         ws[ref] = fill_text(str(text), ctx)
+    last = sr + max(len(rows), 1) - 1
+    lay = DL.merged_layout(d.get("layout"), spec.get("rename") or spec.get("sheet"))
+    DL.fit_rows(ws, sr, last, sorted(cols), lay)   # 見本の行の高さを写したままだと文字が切れる
+    warnings += DL.apply_col_widths(ws, lay, (hr, max(hr, sr - 1)))
+    DL.print_setup(ws, (hr, max(hr, sr - 1)), lay, freeze=f"A{sr}")
+    warnings += apply_lists(wb, ws, spec.get("lists"), (hr, max(hr, sr - 1)), sr, last, ctx)
     if spec.get("rename"):
         ws.title = str(spec["rename"])
     return len(rows), warnings
+
+
+def apply_lists(wb, ws, mapping, header_rows: tuple[int, int], first: int, last: int, ctx: dict) -> list[str]:
+    """lists（列の見出しか記号 → 一覧の名前）の列に、プルダウンを最終行 + 余裕の行まで付ける。"""
+    out = []
+    lists = ctx.get("lists") or {}
+    for ref, name in (mapping or {}).items():
+        c = find_column(ws, ref, header_rows)
+        if c is None:
+            out.append(f"lists: 列「{ref}」がシート「{ws.title}」の見出しの行 {header_rows[0]}〜{header_rows[1]} に無い")
+            continue
+        w = DL.add_dropdown(wb, ws, c, first, last + LIST_SPARE, str(name), lists)
+        if w:
+            out.append(w)
+    return out
 
 
 def _wbs(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
@@ -632,8 +688,16 @@ def _wbs(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
             ws.cell(row=r, column=c).value = None
     ws["A1"] = "デジタル庁 DS-120「WBS例」の様式に本案件の計画（原本の YAML）を入れた。ステークホルダーの列は、担当と日程の列に置き換えた"
     ws["I3"] = "担当と日程（本案件）"
-    for col, label in zip(range(9, 16), ("担当", "開始", "終了", "先に終える作業", "関門", "問合せ", "確認事項")):
-        ws.cell(row=6, column=col, value=label)
+    from openpyxl.styles import Alignment
+    from openpyxl.utils import get_column_letter
+    for col, label, width in zip(range(9, 17), ("担当", "開始", "終了", "先に終える作業", "関門", "問合せ", "確認事項", "状態"),
+                                 (10, 11, 11, 12, 9, 11, 11, 9)):
+        c = ws.cell(row=6, column=col, value=label)
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        ws.column_dimensions[get_column_letter(col)].width = width
+    for col in range(17, 26):   # 使わないステークホルダーの列は隠す（空の枠が残って崩れて見えるため）
+        ws.column_dimensions[get_column_letter(col)].hidden = True
+    ws.cell(row=6, column=16)._style = copy.copy(ws.cell(row=6, column=15)._style)
     ws["Z3"], ws["AA3"], ws["AB3"] = "主なアウトプット", "補足説明", "原本の出典"
     rows = []
     for _, src in sources_of(srcs, parts, d, "1"):
@@ -649,30 +713,35 @@ def _wbs(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
         lv = min(max(wid.count(".") + 1, 1), 4)
         _put(ws, r, 2 * lv - 1, wid)
         _put(ws, r, 2 * lv, x.get("task"))
-        for col, key in zip(range(9, 16), ("by", "start", "end", "after", "gate", "inquiry", "question")):
+        for col, key in zip(range(9, 17), ("by", "start", "end", "after", "gate", "inquiry", "question", "status")):
             _put(ws, r, col, x.get(key))
         _put(ws, r, 26, "\n".join(outs))
         _put(ws, r, 27, x.get("note"))
         _put(ws, r, 28, x.get("source"))
     if not rows:
         _put(ws, first, 2, "未記入（原本の計画の YAML がまだ無い）")
-    return {"rows": len(rows)}, []
+    last = first + max(len(rows), 1) - 1
+    lay = DL.merged_layout(d.get("layout"), ws.title)
+    DL.fit_rows(ws, 6, 6, list(range(9, 17)), lay, grow_only=True)
+    DL.fit_rows(ws, first, last, list(range(1, 29)), lay)
+    DL.print_setup(ws, (2, 6), lay, freeze="A7")
+    warns = apply_lists(wb, ws, form.get("lists"), (2, 6), first, last, ctx)
+    return {"rows": len(rows)}, warns
 
 
 def _nfr_grade(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
     """IPA 非機能要求グレード 2018 活用シート: NF の grade.id（項番）の行に、本案件の選択レベルを入れる。"""
-    from openpyxl.styles import Alignment, Font, PatternFill
     name = "非機能要求グレード活用シート"
     if name not in wb.sheetnames:
         return {"rows": 0}, [f"シート「{name}」が様式に無い"]
     ws = wb[name]
-    fill = PatternFill("solid", fgColor="E8ECE6")
-    ws.cell(row=1, column=26, value="本案件").font = Font(bold=True)
+    # 様式に無い列を右に足す。見出しだけ自前の様式の体裁（style.yaml）にし、様式の列とは見分けがつくようにする
+    ws.cell(row=1, column=26, value="本案件")
     ws.merge_cells(start_row=1, end_row=1, start_column=26, end_column=28)
+    ST.excel_header(ws.cell(row=1, column=26))
     for col, label, width in ((26, "選択レベル", 10), (27, "条件・根拠（原本の NF）", 48), (28, "原本の NF", 14)):
         c = ws.cell(row=2, column=col, value=label)
-        c.font, c.fill = Font(bold=True), fill
-        c.alignment = Alignment(wrap_text=True, vertical="top")
+        ST.excel_header(c)
         ws.column_dimensions[c.column_letter].width = width
     rows = {str(ws.cell(row=r, column=1).value).strip(): r for r in range(3, ws.max_row + 1) if ws.cell(row=r, column=1).value}
     nfs = [x for _, s in sources_of(srcs, parts, d, "1") for x in s.get("items") or [] if isinstance(x, dict)]
@@ -690,18 +759,29 @@ def _nfr_grade(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
         _put(ws, r, 26, " / ".join(str(x["grade"].get("level", "")) for x in xs))
         _put(ws, r, 27, "\n".join(f'{x.get("id")}: {x.get("requirement", "")}（目標: {flat(x.get("target")) or ""}）' for x in xs))
         _put(ws, r, 28, [x.get("id") for x in xs])
+    lay = DL.merged_layout(d.get("layout"), name)
+    last = max(rows.values()) if rows else 3
+    for r in hit:
+        DL.fit_rows(ws, r, r, [26, 27, 28], lay, grow_only=True)
+    DL.print_setup(ws, (1, 2), lay, freeze=ws.freeze_panes or "B3")
+    warns0 = apply_lists(wb, ws, {k: v for k, v in (form.get("lists") or {}).items() if k == "選択レベル"}, (1, 2), 3, last, ctx)
     ws2 = wb.create_sheet("グレードに対応していない NF")
     cols = [("id", "ID", 10), ("category", "分類", 18), ("requirement", "要件", 50), ("target", "目標", 30),
             ("measure", "測り方", 30), ("grade.id", "grade の項番（活用シートに無い）", 18)]
     for j, (_, label, width) in enumerate(cols, 1):
         c = ws2.cell(row=1, column=j, value=label)
-        c.font, c.fill = Font(bold=True), fill
         ws2.column_dimensions[c.column_letter].width = width
     for i, x in enumerate(unknown + rest, 2):
         for j, (key, _, _) in enumerate(cols, 1):
             _put(ws2, i, j, field(x, key))
-    ws2.freeze_panes = "B2"
-    warns = [f"NF {x.get('id')}: grade の項番 {x['grade'].get('id')} が活用シートに無い" for x in unknown]
+    lay2 = DL.merged_layout(d.get("layout"), ws2.title)
+    last2 = len(unknown + rest) + 1
+    ST.excel_table(ws2, 1, 1, last2, len(cols), id_col=1)   # 様式に無いので足したシート: 自前の様式の体裁
+    DL.fit_rows(ws2, 1, max(last2, 2), None, lay2)
+    DL.print_setup(ws2, (1, 1), lay2, freeze="B2")
+    warns = warns0 + apply_lists(wb, ws2, {k: v for k, v in (form.get("lists") or {}).items() if k != "選択レベル"},
+                                 (1, 1), 2, max(last2, 2), ctx)
+    warns += [f"NF {x.get('id')}: grade の項番 {x['grade'].get('id')} が活用シートに無い" for x in unknown]
     return {"rows": sum(len(v) for v in hit.values()), "no_grade": len(rest), "unknown_grade": len(unknown)}, warns
 
 
@@ -725,13 +805,9 @@ def fill_xlsx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, c
         counts[spec.get("rename") or spec.get("sheet")] = n
         counts["rows"] += n
         warnings += w
-    ws = wb.create_sheet("出典と生成")
-    ws.column_dimensions["A"].width = 110
     note = fill_text(form.get("source_note", ""), ctx)
-    for i, t in enumerate(["出典と生成", note, f"生成: {GENERATOR}。原本の日付: {ctx['date']}。直すときは原本の YAML を直して作り直す。"], 1):
-        c = ws.cell(row=i, column=1, value=t or None)
-        c.alignment = Alignment(wrap_text=True, vertical="top")
-        c.font = Font(bold=i == 1)
+    source_sheet(wb, note, ctx)
+    finish_book(wb, d.get("layout") or {})
     when = stamp(ctx["date"])
     pr = wb.properties
     pr.title, pr.creator, pr.lastModifiedBy, pr.description = d["name"], GENERATOR, GENERATOR, note
@@ -740,6 +816,37 @@ def fill_xlsx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, c
     wb.save(str(path))
     fix_zip(path, when)
     return {**counts, "warnings": warnings}
+
+
+def source_sheet(wb, note: str, ctx: dict):
+    """末尾の「出典と生成」のシート（A4 縦の幅に収める）。様式に無いので足すシートなので、自前の様式の体裁（style.yaml）。"""
+    ws = wb.create_sheet("出典と生成")
+    ws.column_dimensions["A"].width = 88
+    for i, t in enumerate(["出典と生成", note, f"生成: {GENERATOR}。原本の日付: {ctx['date']}。直すときは原本の YAML を直して作り直す。"], 1):
+        c = ws.cell(row=i, column=1, value=t or None)
+        if i == 1:
+            ST.excel_title(c)
+        else:
+            ST.excel_note(c)
+    DL.fit_rows(ws, 1, 3, [1])
+    DL.print_setup(ws, None, {"orientation": "portrait"})
+    return ws
+
+
+def finish_book(wb, lay: dict) -> None:
+    """流し込まなかった様式のシートも印刷が横に割れないようにし、選択肢のシートを最後に隠して置く。"""
+    for other in wb.worksheets:
+        pr = other.sheet_properties.pageSetUpPr
+        if other.sheet_state != "visible" or other.title == DL.LIST_SHEET:
+            continue
+        DL.grow_wrapped_rows(other)   # 様式の行の高さが足りず、折り返した文字が切れるのを防ぐ
+        if not (pr and pr.fitToPage):
+            DL.print_setup(other, None, DL.merged_layout(lay, other.title))
+    if DL.LIST_SHEET in wb.sheetnames:
+        ls = wb[DL.LIST_SHEET]
+        wb.move_sheet(ls, offset=len(wb.sheetnames) - 1 - wb.sheetnames.index(DL.LIST_SHEET))
+        ls.sheet_state = "hidden"
+    wb.active = next(i for i, w in enumerate(wb.worksheets) if w.sheet_state == "visible")
 
 
 def fill(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, no_meta: set,

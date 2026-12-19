@@ -104,6 +104,7 @@ claude
 | 公開範囲 | 非公開 / 公開。公開なら、顧客名と実際の案件の情報は入れない |
 | 案件の型 | standard（新規・フルスクラッチ）/ migration（既存システムの置き換え） |
 | インフラのリポジトリ | 後で作る / 同時に作る（`{名前}-infra`） |
+| 文書を Pages に出すか | 出さない（非公開なら推す）/ 出す（公開なら推す）。非公開でも Pages のサイトは公開になることがある |
 | 案件の名前・発注元の呼び方・clone 先 | 自由入力（顧客は記号を推す） |
 
 答えを復唱したあと、まず dry-run で、作る場所・配るファイルの件数・置き換える値を見せる。よければ実行する。
@@ -116,7 +117,7 @@ claude
 コマンドで直接作るときの形:
 
 ```bash 汎用版のリポジトリ
-uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibility private \
+uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibility private --pages off \
   --dest ~/ --var PROJECT_NAME={案件の名前} --var CUSTOMER={発注元の呼び方} \
   --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run
 ```
@@ -139,7 +140,7 @@ claude
 
 | 問い | 選択肢（先頭が既定） | 既定の出し方 |
 |---|---|---|
-| 入口 | 初回 / 改訂 / PoC / 続き | 関門のタグと原本の YAML が無ければ初回 |
+| 入口 | 初回 / 改訂 / PoC / 続き / 壁打ち | 関門のタグと原本の YAML が無ければ初回。選択肢は一度に 4 つまでなので、当てはまらないものを 1 つ外して出る（外れたものも「その他」に書けば選べる） |
 | どこまで進めるか | 要件定義まで / 設計まで / 実装まで / インフラまで | 前回の実行で止まったところの次 |
 | 環境 | PoC は Vercel + Neon / AWS まで作る / 作らない | 「インフラまで」のときだけ聞かれる |
 | 入力と上限 | 前回と同じ / パスを指定する | RFP・問合せの回答（Excel）・議事録のパス。実行時間の上限は**既定 180 分** |
@@ -162,24 +163,73 @@ claude
 
 最後に検査（`spec_check`）→ 人が読む形の生成（`render.py`）→ ドラフトの PR まで進んで止まる。PR には、検査の結果・レビューの点・問合せと未決・確かめていないことが書かれる。
 
-### 4.3 人が読む形
+### 4.3 人が読む成果物（`deliverables/`）
 
-```bash 案件のリポジトリ
-uv run python tools/render.py            # docs/rendered/ に書く
-uv run python tools/render.py --check    # HTML が原本の YAML と合っているかだけ見る
+人が読む成果物は、原本の YAML（`docs/`）とは分けて `deliverables/` に出る。Git で管理し、GitHub Pages でブラウザから読む。
+
+```text
+deliverables/             人が読む成果物（生成物。手で直さない）
+  index.html              成果物一覧（入口）
+  DOC-X01_成果物一覧.xlsx
+  00-common/              横断（用語集・RFP 対応表）
+  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）
+  20-requirements/        要件定義（業務要件・システム要件・デジタル庁様式・IPA 活用シート）
+  30-design/              設計
+  40-test/                テスト
+  50-build/               実装（受入のエビデンス）
+  60-infra/               インフラ
+  assets/                 共通の CSS・JS・アイコン
+docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）
 ```
 
-`docs/rendered/` に、`docs/documents.yaml` の様式どおりの文書が出る（HTML と Word。問合せ一覧は Excel）。生成した文書も Git で管理し、チームは原本の YAML と一緒にコミットする。`docs/rendered/index.html` には、文書から元の YAML を引く逆向きの目次と、どの文書にも入っていない YAML の一覧が出る。
+- フォルダは成果物 ID の工程の文字で決まる（`DOC-R…` は `20-requirements/`）。同じ文書の HTML・Word・Excel は同じフォルダに並ぶ
+- ファイル名は `{成果物 ID}_{名前}.{拡張子}`。版はファイル名に入れず、表紙と成果物一覧に出す
+- **文書は「図で見せる層」と「詳細で決める層」の 2 層で作る**。章ごとに図（業務フロー・体制図・ステークホルダーの関係図・アーキテクチャ全体図〈技術のアイコンつき〉・ガントチャート・見積の内訳など）と詳細の表が対になり、図の要素は ID で詳細の行にリンクする。図と表は同じ YAML から出るので食い違わない
+- **Pages で読む**: `https://{owner}.github.io/{リポジトリ}/`。main の文書がトップ、開いている PR の文書は `pr/{番号}/` にプレビューとして出る（「まだ承認していない」の帯つき）。PR の画面では HTML は描画されない
+- **非公開のリポジトリでも、Pages のサイトは公開になることがある**（GitHub のプランによる）。顧客の情報を出してよいかを先に決める（`/new-project` の Q5）
+
+
+```bash 案件のリポジトリ
+uv run python tools/render.py            # deliverables/ に書く
+uv run python tools/render.py --check    # deliverables/ の HTML が原本の YAML と合っているかだけ見る
+```
+
+`deliverables/` に、工程ごとのフォルダ（`10-pm/`・`20-requirements/` など）に分けて `docs/documents.yaml` の様式どおりの文書が出る（HTML と Word。問合せ一覧は Excel）。生成した文書も Git で管理し、チームは原本の YAML と一緒にコミットする。`deliverables/index.html` には、文書から元の YAML を引く逆向きの目次と、どの文書にも入っていない YAML の一覧が出る。
 
 Word・Excel は、公的な様式（デジタル庁 DS-120 の要件定義書標準テンプレート・PJ 計画書・WBS・課題管理、IPA 非機能要求グレードの活用シート）にも流し込む。様式は汎用版の `templates/public/`（出典と使用条件は同じ場所の `NOTICE.md`）。
 
 顧客の指定の様式があるときは、案件のリポジトリの `docs/templates/` に様式のファイルと対応表 `templates.yaml` を置く。置いた文書は公的な様式の代わりにそれを使い、様式にしか無い文書も足せる。書き方は `docs/templates/README.md`。
 
+文書の一覧は成果物一覧（`DOC-X01_成果物一覧.xlsx` と `index.html` の先頭）で見る。ID の付け方は凡例（同じブックの「凡例」シート、詳しくは設計書 §5.1）にある。Excel のステータスなどはプルダウンで選ぶ（選択肢は `docs/lists.yaml`）。
+
+生成した文書は、コミットの前に見た目を確かめる。チームの最後には自動で入るが、手元で回すときは次のとおり。
+
+```bash 案件のリポジトリ
+uv run python tools/visual_check.py             # deliverables/ を撮って崩れを見る（画像は .claude/state/visual/）
+```
+
+**手元の Windows に Office（PowerPoint・Word・Excel）があれば、本物の Office で画像にする**（WSL から PowerShell の COM で動かす。`uv run python tools/office_export.py --check` で使えるかが分かる）。LibreOffice では出ない崩れ（PowerPoint の線のずれ・表の行の高さ）があるため、Office があればそちらが既定になる（`--engine auto|office|libreoffice`）。CI と Office の無い手元では LibreOffice で描く。
+
+LibreOffice は sudo が使えれば `sudo apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress`。使えなければ、公式の deb をホームの下に展開して `soffice` を PATH に通す。
+
+```bash 手元（sudo なし）
+curl -LO https://download.documentfoundation.org/libreoffice/stable/{版}/deb/x86_64/LibreOffice_{版}_Linux_x86-64_deb.tar.gz
+tar xzf LibreOffice_{版}_Linux_x86-64_deb.tar.gz
+mkdir -p ~/.local/opt/libreoffice ~/.local/bin
+for f in LibreOffice_*_deb/DEBS/*.deb; do dpkg -x "$f" ~/.local/opt/libreoffice; done
+ln -sf ~/.local/opt/libreoffice/opt/libreoffice*/program/soffice ~/.local/bin/soffice
+soffice --headless --version
+```
+
 どの YAML がどの文書の何章になるかは、各 YAML の先頭の `meta.renders_to` に書いてある。1 つの YAML が複数の文書の元になってよい。
+
+**体裁（字体・色・表）は `templates/style.yaml` の 1 か所で決める**。自前の様式（PJ 計画書・業務要件定義書・成果物一覧など、公的な様式の無い文書）は、HTML・Word・Excel・PowerPoint とも同じ字体（BIZ UDPゴシック）・同じ 5 色・同じ表の作り（見出しの行だけ薄い藍の網、縦罫なし、行の区切りは細い横線、数は右寄せ、空欄は「—」、TBD は太字と下線）になる。公的な様式と発注元の様式は、その様式の体裁を守る（様式に無い所に足す表・シートだけ合わせる）。体裁を変えたいときは `style.yaml` を直し、生成器のコードは直さない。
+
+**PJ 計画書の先頭には大日程（フェーズ単位・1 か月 1 列・矢羽根）が出る**。原本は `plan.yaml` の `master_schedule`（フェーズごとの始めと終わりの月・WBS・関門・仮か）。無ければ WBS の一番上の階層から作り、その旨を注記する。月が決まっていない端は破線と「未決」の札。HTML の図・Word と Excel の表（シート「大日程」）・説明資料のスライドの 3 つで同じものが出る。
 
 ### 4.4 要件の承認
 
-1. PM がドラフトの PR を読む。問合せ一覧（`docs/rendered/` の Excel）を顧客に出し、用語の候補を確定する
+1. PM がドラフトの PR を読む。問合せ一覧（`deliverables/10-pm/` の Excel）を顧客に出し、用語の候補を確定する
 2. 問合せがすべて回答済みか仮置きになり、検査が通ったら PR をマージする
 3. Actions の `req-release` を、版の番号を入れて実行する。検査が通ればタグ `req/v1` が打たれる
 
@@ -270,6 +320,31 @@ uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から�
 - 顧客の反応は、要望と決定として要件に戻す
 - `poc/` のコードを本体へ持ち上げるかは人が決める。そのまま本体には混ぜない
 
+## 6.5 文書の壁打ち（`/doc-talk`）
+
+成果物（`deliverables/` の HTML・Word・Excel・PowerPoint）を見ながら「ここをこう直したい」と話して直すときは、`/pj` の入口で「壁打ち」を選ぶか、`/doc-talk` を直接起動する。チームは編成しない（既定の上限は 60 分）。
+
+```claude 案件のリポジトリ
+/doc-talk DOC-R01
+```
+
+| 指摘の種類 | AI が直す場所 |
+|---|---|
+| 中身（何が正しいか） | 原本の YAML。人が決めたことは決定の記録（DC）に残す。迷っていること・発注元に聞くことは問合せの候補にする |
+| 見せ方（図・表の体裁） | 目録 `docs/documents.yaml` の `figures`・`layout`、`docs/templates/templates.yaml`、`docs/lists.yaml` |
+| 図の元が足りない（分岐が無い・箱の文字が長い） | 原本の YAML（業務の流れ `flow`・短い名前 `label`・AR の `kind`） |
+| 生成器・様式の不具合（線が崩れる等） | **案件では直さない**（同期で消える）。`docs/00-project/harness-feedback.yaml` に汎用版への要望（HF）として残す |
+
+- 1 件ごとに作り直し、前と後の画像を見せて OK をもらう。同じ箇所で 3 回往復したら、案を 2〜3 個の画像で並べて選ぶ
+- 区切りでコミットし、ドラフトの PR に積む。PR の本文に直した指摘・決定・問合せの候補・汎用版への要望・Pages のプレビューの URL が載る
+
+汎用版の担当は、案件から要望を集めて汎用版を直し、`/sync-projects` で戻す。
+
+```bash 汎用版のリポジトリ
+uv run python bin/collect_feedback.py           # 未対応の要望を案件ごとに並べる
+uv run python bin/collect_feedback.py --all --json
+```
+
 ## 7. 汎用版を直したとき（`/sync-projects`）
 
 汎用版のリポジトリで `/sync-projects` を実行する。トピック `growthnow-project` の付いたリポジトリが、版と遅れの表で並ぶ。当てるものを選ぶと、まず dry-run の結果が出て、よければ選んだリポジトリごとに同期の PR が出る。マージは人が行う。
@@ -290,10 +365,62 @@ uv run python bin/sync_projects.py --list
 uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run
 ```
 
+### 7.1 依存が増えたとき（`pyproject.toml` は同期しない）
+
+`pyproject.toml` は作るときに 1 度だけコピーするので、汎用版で依存が増えても同期では入らない。同期の PR を入れた後、案件のリポジトリで次を打つ。版は汎用版の `payload/pyproject.toml` と同じにする。
+
+```bash 案件のリポジトリ
+uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2
+uv run playwright install chromium
+```
+
+同じく 1 度だけコピーする `docs/` のうち、新しく増えた設定（`docs/lists.yaml`・`docs/00-project/harness-feedback.yaml`）が案件に無ければ、汎用版の `payload/docs/` から写す。`docs/documents.yaml` は同期の対象なので写さなくてよい。
+
+## 7.5 Skill の一覧
+
+人が起動するのは「人が起動」の欄に ○ が付いたもの。それ以外は、チームのリードや担当が中で使う手順で、人が直接呼ぶことはふだん無い（呼んでも動く）。
+
+**汎用版のリポジトリ**
+
+| Skill | 人が起動 | 何をするか | 手順書の章 |
+|---|---|---|---|
+| `/new-project` | ○ | 汎用版から案件のリポジトリ（アプリ・インフラ）を作る。リポジトリ名・公開範囲・Pages などを Q&A で聞く | §3 |
+| `/sync-projects` | ○ | 汎用版の更新を、選んだ案件のリポジトリへ PR で同期する | §7 |
+
+**案件のリポジトリ（アプリ）**
+
+| Skill | 人が起動 | 何をするか | 手順書の章 |
+|---|---|---|---|
+| `/pj` | ○ | 作業の入口。入口（初回・改訂・PoC・続き・壁打ち）・どこまで・環境・上限を Q&A で決め、チームの Skill を順に呼ぶ | §4 |
+| `/doc-talk` | ○ | 文書の壁打ち。成果物を見ながら人と話して、原本・体裁・図の元を直す。生成器の不具合は汎用版への要望に残す | §6.5 |
+| `/status` | ○ | 案件の状態（関門・問合せ・未決・検査・ループ）を答える | — |
+| `/req-team` | ○（ふだんは `/pj` から） | 要件定義チームを編成し、要件定義書一式を作る・直す | §4.2 |
+| `/design-team` | ○（同上） | 設計チームを編成し、技術スタックの確定・基本設計書・AI 用の設計書・単体テスト仕様を作る | §4.5 |
+| `/env-setup` | ○（同上） | 確定した技術スタックから開発の環境（Docker・compose・devcontainer）を用意する | §4.6 |
+| `/build-loop` | ○（同上） | 凍結した仕様の 1 つの feature について、テスト → 実装 → レビュー → エビデンスのループを回す | §4.6 |
+| `/poc` | ○（同上） | 一部の機能だけ先に作り、Vercel + Neon に出して画面の動きを見せる | §6 |
+| `doc-render` | — | 原本の YAML を目録と様式に流し込み、`deliverables/` に HTML・Word・Excel を作る | §4.3 |
+| `visual-check` | — | 人が読む形と画面を実際に描いて、見かけの崩れを確かめて直す（各チームが PR の前に使う） | §4.3 |
+| `req-extract` | — | RFP・議事録などを読み、RFP 項目一覧と入力の整理表にする（req-elicitor） | — |
+| `req-docs` | — | 要件定義書一式の YAML の形と書き方（要件定義チームの担当） | — |
+| `design-docs` | — | 基本設計書と詳細の YAML の形と書き方（設計チームの担当） | — |
+| `spec-gen` | — | AI 用の設計書（Gherkin）の書き方（spec-writer） | — |
+| `test-plan` | — | 単体テスト仕様の書き方と網羅の条件（test-designer） | — |
+| `review` | — | 観点を分けた AI のレビューの採点の形（各レビュアー） | — |
+
+**案件のリポジトリ（インフラ）**
+
+| Skill | 人が起動 | 何をするか | 手順書の章 |
+|---|---|---|---|
+| `/infra-team` | ○ | インフラのチームを編成し、IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで | §4.7 |
+
 ## 8. 困ったとき
 
 | 症状 | 対処 |
 |---|---|
+| 文書の表が見づらい・Word や Excel の見た目が崩れている | `uv run python tools/visual_check.py` の PNG（`.claude/state/visual/`）を見る。原本の YAML か、目録の `layout:`（列幅・向き・折り返し）で直して作り直す。生成器そのものの不具合は汎用版に PR を出す |
+| 図が出ない・図が箱を並べただけになる | 図の元の項目（業務の手順の順序と担当・連携の向き・期間など）が YAML に足りない。`doc-visualizer` の指摘を見て、書いた担当に直させる |
+| Pages に文書が出ない | workflow `docs-pages` の実行を見る（`gh run list --workflow docs-pages.yml`）。workflow が main に入っているか、リポジトリの設定で Pages が「GitHub Actions」になっているかを確かめる |
 | 時間切れで止まった | 実行の記録に段が残る。`/pj` の入口で「続き」を選ぶ。ヘッドレスで回していたなら、下の「時間切れからの再開」 |
 | `settings.json の許可を無視する` と出る | フォルダを信頼していない。対話の `claude` を 1 回起動して信頼する（§2.1） |
 | hooks に止められた | 止めた理由がメッセージに出る。担当ごとに書いてよい場所は `.claude/hooks/policy.json` |
@@ -315,5 +442,8 @@ timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で�
 - Agent Teams でチームメイトとして動かしたとき、hooks の入力に `agent_type` が入るか
 - Actions の `build-loop`・`poc-deploy`・`infra-plan`・`infra-apply` は一度も動かしていない
 - Terraform は手元に無く、`fmt`・`validate` を回していない。プロバイダの版と、Neon の公式プロバイダがあるかも確かめていない
-- Word の文書を実際の Word で開いたときの見た目
+- Mac の手元で Office を使った画像化（`tools/office_export.py` は Windows の Office を WSL から動かす形だけ。Mac では LibreOffice で描く）
+- 本物の Word・Excel の画像化は、試しの Word 1 つ・Excel 1 つでだけ確かめた
+- workflow `visual-check`（LibreOffice を apt で入れて画像を残す）を GitHub の上で動かすこと
+- 技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、配る形（汎用版から案件へ写す）に当てはめてよいか
 - 文書の様式（`docs/documents.yaml`）と IPA などの原典との照合

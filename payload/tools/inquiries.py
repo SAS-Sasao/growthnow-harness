@@ -29,7 +29,7 @@ CAND_RE = re.compile(r"\bC-[A-Z]{2,3}-\d{2,3}\b")
 INQ_META = """meta:
   title: 問合せ一覧
   renders_to:
-    - {doc: DOC-INQ, part: "1"}
+    - {doc: DOC-P11, part: "1"}
   used_by: [PM, 発注元]
 items:
 """

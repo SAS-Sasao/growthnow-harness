@@ -3,8 +3,8 @@
 meta:
   title: 決定の記録
   renders_to:
-    - {doc: DOC-DEC, part: "1"}
-    - {doc: DOC-REQ-BIZ, part: "7"}
+    - {doc: DOC-P14, part: "1"}
+    - {doc: DOC-R01, part: "7"}
   used_by: [要件定義チーム, 設計チーム, tools/impact.py]
 items: []
 # 例:

@@ -3,5 +3,6 @@
 # - ここに書いた文書は、docs/documents.yaml の同じ id の文書より勝つ（書いたキーだけ上書きする）。新しい id は文書として足す
 # - 様式のファイルはこのディレクトリに置く。見出し・シート・列が見つからないと、render の出力と spec_check の X1 に警告が出る
 # - 公的な様式（templates/public/）で足りるなら、ここは空のままでよい
+# - 文書ごとに file_name・refs・status・lists・layout も書ける（README.md の「文書ごとの共通のキー」）
 
 documents: []

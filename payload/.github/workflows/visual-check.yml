@@ -1,0 +1,63 @@
+name: visual-check
+# PR ごと: 人が読む形（deliverables/ の Excel・Word・PowerPoint・HTML）を実際に描いて、見かけの崩れを見る。
+# HTML はデスクトップ・タブレット・スマホとダークで撮り、行の一番多い表（__rows）・列の一番多い表（__cols）も撮る。
+# PNG は artifact に置く（PR の画面の「Artifacts」から見る）。致命があれば落ちる。
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "deliverables/**"
+      - "templates/**"
+      - "tools/render*.py"
+      - "tools/diagrams.py"
+      - "tools/doc_layout.py"
+      - "tools/visual_check.py"
+      - ".github/workflows/visual-check.yml"
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  visual-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: LibreOffice と日本語のフォント
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libreoffice-writer libreoffice-calc libreoffice-impress fonts-noto-cjk
+      - run: uv sync --frozen || uv sync
+      - name: Chromium（Playwright）
+        run: uv run playwright install --with-deps chromium
+      - name: 見かけの検査
+        id: check
+        run: |
+          set -o pipefail
+          uv run python tools/visual_check.py --out .claude/state/visual/ci | tee visual.txt
+      - name: PNG を残す
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-check
+          path: .claude/state/visual/ci/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: 結果を PR に書く
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### visual-check"
+            echo
+            echo '```'
+            tail -n 60 visual.txt
+            echo '```'
+            echo
+            echo "PNG は このジョブの Artifacts の \`visual-check\`（HTML の表は \`__rows\`・\`__cols\` の名前のもの）。"
+          } > body.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file body.md

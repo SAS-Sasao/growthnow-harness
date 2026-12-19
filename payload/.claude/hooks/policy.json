@@ -142,6 +142,13 @@
     ],
     "poc-builder": [
       "poc/*"
+    ],
+    "doc-visualizer": [
+      "docs/documents.yaml",
+      "docs/templates/*",
+      "docs/01-requirements/shared/candidates/*",
+      "deliverables/*",
+      "docs/00-project/runs/*"
     ]
   }
 }

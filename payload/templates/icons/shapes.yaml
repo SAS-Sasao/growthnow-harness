@@ -1,0 +1,49 @@
+meta:
+  title: 図の要素の種類と形（語彙）
+  note: >-
+    HTML の図（tools/diagrams.py の shape_svg・glyph）とスライドの図は、この名前と形にそろえる。
+    architecture.yaml の AR の kind・業務フローの手順の kind・means はこの語彙で書く。
+    形の描き方を変えるときは、HTML とスライドの両方を直す
+  updated: '2026-12-19'
+
+# 要素の種類（kind）。shape は形の説明、mark は形の中に添える小さな印、pptx はスライドで使う既定の図形の目安
+shapes:
+  user:      {name: 人（社内）, shape: 人のアイコン, mark: null, pptx: 人のアイコン}
+  user_ext:  {name: 人（社外）, shape: 人のアイコン＋「外」の札, mark: null, pptx: 人のアイコン＋外の札}
+  screen:    {name: 画面, shape: 窓の枠（上に帯と 3 つの点）, mark: null, pptx: 上に帯のある四角}
+  app:       {name: アプリ, shape: 四角, mark: null, pptx: 四角}
+  api:       {name: API, shape: 四角＋左右の端子, mark: null, pptx: 四角＋左右の小さな四角}
+  batch:     {name: バッチ, shape: 縁が二重の四角, mark: gear, pptx: 二重枠の四角＋歯車}
+  db:        {name: DB, shape: 円柱, mark: null, pptx: 円柱}
+  storage:   {name: 保管（ファイル・オブジェクト）, shape: フォルダ, mark: null, pptx: フォルダ（上にタブのある四角）}
+  queue:     {name: キュー, shape: 横向きの円柱, mark: null, pptx: 横向きの円柱}
+  document:  {name: 文書・帳票, shape: 下辺が波（複数は重ね）, mark: null, pptx: 書類（フローチャートの文書）}
+  external:  {name: 外部のシステム, shape: 両端に二重の縦線, mark: null, pptx: 定義済み処理（両端に縦線）}
+  auth:      {name: 認証, shape: 四角, mark: key, pptx: 四角＋鍵}
+  monitor:   {name: 監視・ログ, shape: 四角, mark: gauge, pptx: 四角＋目盛り}
+  network:   {name: ネットワーク, shape: 四角, mark: net, pptx: 四角＋網}
+  # 業務フローだけで使う形
+  start:     {name: 開始, shape: 角丸の端子, mark: null, pptx: 端子}
+  end:       {name: 終了, shape: 角丸の端子（太線）, mark: null, pptx: 端子（太線）}
+  decision:  {name: 判断（分岐）, shape: ひし形, mark: null, pptx: ひし形}
+  task:      {name: 人の作業, shape: 角丸の四角, mark: null, pptx: 角丸の四角}
+  system:    {name: 新しいシステムの処理, shape: 四角（app と同じ）, mark: null, pptx: 四角}
+
+# 業務フローの手順の対応の手段（means）。glyph は diagrams.py の glyph() の印の名前
+means:
+  manual:   {name: 手作業, glyph: hand}
+  screen:   {name: 画面, glyph: screen, needs_fn: true}
+  auto:     {name: 自動（バッチ・連携）, glyph: gear, needs_fn: true}
+  external: {name: 外部のシステム, glyph: external}
+  paper:    {name: 紙, glyph: paper}
+  phone:    {name: 電話, glyph: phone}
+  fax:      {name: FAX, glyph: fax}
+  email:    {name: メール, glyph: email}
+
+# 業務フローのレーンの種類（上から この順に並べる。社外と社内の境は太い線）
+lanes:
+  user_ext: {name: 社外, glyph: user_ext}
+  user:     {name: 社内, glyph: user}
+  system:   {name: 新しいシステム, glyph: app}
+  external: {name: 外部のシステム, glyph: external}
+  tbd:      {name: 未定, glyph: unknown}

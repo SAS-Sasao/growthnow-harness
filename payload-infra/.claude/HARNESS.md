@@ -17,6 +17,8 @@
 
 書き込みの範囲は `.claude/hooks/policy.json`。決まりは `.claude/rules/infra.md`。
 
+この repo の `docs/` は設計の説明の原本。人が読む形のインフラの文書（成果物 ID が `DOC-I…`）は、アプリのリポジトリの `tools/render.py` が `deliverables/60-infra/` に出す（この repo には生成物を置かない）。
+
 ## 関門
 
 - **本番の反映**: GitHub の environment `production` の承認（人）。PoC の環境 `poc` は承認なし

@@ -14,6 +14,9 @@ dev = [
   "gherkin-official==43.1.1",
   "python-docx==1.2.0",
   "xlrd==2.0.2",
+  "playwright==1.66.1",
+  "pymupdf==2.3",
+  "python-pptx==1.0.2",
 ]
 
 [tool.pytest.ini_options]

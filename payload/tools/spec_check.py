@@ -12,6 +12,15 @@
   C  決定の記録（docs/00-project/decisions.yaml）
   B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
   X  様式（templates/public/・docs/templates/）と対応表（documents.yaml・docs/templates/templates.yaml）の食い違い
+  L  選択肢（docs/lists.yaml）: 原本の YAML の値が一覧に無い（Excel のプルダウンで選べない値になる）
+  N  成果物 ID（目録の id）: 形が DOC-{工程}{番号}[-{様式}] でない・重複する（目録の legend）
+  F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
+     （図で見せる層 ＋ 表で押さえる詳細の層。tools/diagrams.py の KINDS）
+  P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
+     画面や自動の手順に機能（fn）が無い・手順の業務の区分（phase）が phases に無い / P2 誰が（actor）・きっかけ（trigger）・終わり（outcomes）・業務の区分（phases）が分からない
+  S  図の短い名前（label）: 20 字を超える・40 字を超える文に label が無い（図の箱が大きくなる）
+  J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
+  K  費用（estimate の costs）: 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のまま関門
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
@@ -633,6 +642,7 @@ def check_meta(repo: Repo, rep: Report, release: str | None):
         rep.warn("M2", CATALOG, "文書の目録が無い（meta.renders_to を確かめられない）")
         return
     docs = {d.get("id"): {str(p.get("part")) for p in d.get("parts") or []} for d in repo.catalog.get("documents") or []}
+    alias = {str(o): d.get("id") for d in repo.catalog.get("documents") or [] for o in d.get("formerly") or []}
     bases = {"req": REQ_DIR, "design": DESIGN_DIR, "project": "docs/00-project"}
     for area, name, rel, doc in files:
         strict = (release == "req" and area in ("req", "project")) or (release == "spec" and area in ("design", "project"))
@@ -650,6 +660,9 @@ def check_meta(repo: Repo, rep: Report, release: str | None):
         if not targets:
             add("M2", rel, "meta.renders_to が空")
         for t in targets:
+            if isinstance(t, dict) and t.get("doc") in alias:
+                rep.warn("M4", rel, f"前の成果物 ID {t['doc']} を指している（{alias[t['doc']]} に書き換える）")
+                t = {**t, "doc": alias[t["doc"]]}
             if not isinstance(t, dict) or t.get("doc") not in docs:
                 add("M2", rel, f"目録に無い文書を指している: {t}")
             elif str(t.get("part")) not in docs[t["doc"]]:
@@ -671,6 +684,370 @@ def check_decisions(repo: Repo, rep: Report):
             rep.warn("C2", DECISIONS, f"{d.get('id')} に影響を受ける ID（affects）が無い")
 
 
+DOC_ID_RE = re.compile(r"DOC-[XPRDTBI]\d{2}(-(DS|IPA|C\d+))?")
+
+
+def check_doc_ids(repo: Repo, rep: Report):
+    """N1 成果物 ID の形 / N2 重複。前の ID（formerly）が今の ID とぶつかるのも重複として見る。
+    重ね合わせる前の各ファイルで見る（templates.yaml が documents.yaml と同じ ID を書くのは上書きで、重複ではない）。"""
+    for rel in (CATALOG, "docs/templates/templates.yaml"):
+        p = repo.root / rel
+        try:
+            raw = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
+        except yaml.YAMLError:
+            continue
+        ids = [str(d.get("id")) for d in (raw or {}).get("documents") or [] if isinstance(d, dict)]
+        for x in sorted({i for i in ids if ids.count(i) > 1}):
+            rep.err("N2", rel, f"成果物 ID {x} が {ids.count(x)} 回ある（ID は使い回さない。廃止した文書は status: 廃止 で残す）")
+    seen: dict[str, str] = {}
+    for d in (repo.catalog or {}).get("documents") or []:
+        did = str(d.get("id", ""))
+        if not DOC_ID_RE.fullmatch(did):
+            rep.err("N1", CATALOG, f"成果物 ID {did} の形が DOC-{{工程 X・P・R・D・T・B・I}}{{2 桁}}[-DS・-IPA・-C1…] でない")
+        for x in [did, *map(str, d.get("formerly") or [])]:
+            if x in seen and seen[x] != did:
+                rep.err("N2", CATALOG, f"成果物 ID {x} が {seen[x]} と重複する")
+            seen.setdefault(x, did)
+
+
+FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
+             "phases", "master_schedule", "gantt", "estimate", "risks", "rfp")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+
+
+def check_figures(repo: Repo, rep: Report):
+    """F1 HTML の文書の章に図も、図が要らない理由も無い / F2 知らない図の種類・figures の形が違う。"""
+    for d in (repo.catalog or {}).get("documents") or []:
+        if not isinstance(d, dict) or d.get("builtin") or d.get("status") == "廃止":
+            continue
+        if "html" not in (d.get("formats") or ["html"]):
+            continue
+        for p in d.get("parts") or []:
+            if not isinstance(p, dict):
+                continue
+            where = f"{CATALOG} {d.get('id')} の章 {p.get('part')}"
+            figs = p.get("figures")
+            if not figs and not str(p.get("no_figure") or "").strip():
+                rep.warn("F1", where, "図（figures）も、図が要らない理由（figures: [] と no_figure）も無い。"
+                         "図で全体を見せ、詳細は表で押さえる（どちらか書く）")
+            for f in figs or []:
+                if not isinstance(f, dict) or str(f.get("kind")) not in FIG_KINDS:
+                    rep.warn("F2", where, f"知らない図: {f}（kind は {'・'.join(FIG_KINDS)}）")
+
+
+# ── 図の元（業務の流れ・短い名前・費用）。形は req-docs の schemas.md ──
+FLOW_KINDS = {"start", "task", "decision", "system", "document", "external", "end",
+              "開始", "作業", "判断", "システム", "帳票", "文書", "外部", "連携", "終了"}
+FLOW_MEANS = {"manual", "screen", "auto", "external", "paper", "phone", "fax", "email"}
+LABEL_MAX, LONG_TEXT = 20, 40
+LABEL_FIELDS = {   # ファイル → (行の置き場所, 全文の項目)
+    "business-requirements.yaml": [("processes.flow", ("step",))],
+    "architecture.yaml": [("items", ("name", "choice"))],
+    "stakeholders.yaml": [("items", ("role",)), ("meetings", ("name",)), ("communication", ("what",))],
+    "risks.yaml": [("items", ("text",))],
+    "plan.yaml": [("schedule", ("task",))],
+    "rfp-items.yaml": [("items", ("text",))],
+    "scope.yaml": [("in_scope", ("item",)), ("out_of_scope", ("item",)), ("questions", ("question",))],
+}
+
+
+def _s(v) -> str:
+    return re.sub(r"\s+", " ", str(v if v is not None else "")).strip()
+
+
+def external_names(repo: "Repo") -> set[str]:
+    """外部のシステムの名前（業務の流れの actor に ID でなく名前で書かれたときに照らす）。"""
+    names: set[str] = set()
+    for fn in items_of(repo.r("functional-requirements.yaml")):
+        if str(fn.get("kind")) != "外部IF":
+            continue
+        nm = _s(fn.get("counterpart")) or _s(re.split(r"からの|への|との", _s(fn.get("name")))[0])
+        if nm:
+            names.add(nm)
+    for name in ("architecture.yaml",):
+        for doc in (repo.r(name), repo.d(name)):
+            for ar in items_of(doc):
+                if ar.get("name"):
+                    names.add(_s(ar["name"]))
+    return names
+
+
+def check_flows(repo: "Repo", rep: Report):
+    """P1 業務の流れ（flow）の形が壊れている（エラー）/ P2 誰が・きっかけ・終わりが分からない（警告）。
+
+    図（tools/diagrams.py の flow_model）と同じ読み方: 行き先は branch と next、どちらも無ければ並びの次。
+    行き先は S08・BP-01-S08・8・outcomes の ID で書ける。start が無ければ最初の手順から始まる。
+    """
+    where = repo.rp("business-requirements.yaml")
+    doc = repo.r("business-requirements.yaml")
+    procs = [b for b in (doc.get("processes") or [] if isinstance(doc, dict) else []) if isinstance(b, dict)]
+    exts = external_names(repo)
+    for bp in procs:
+        flow = [s for s in (bp.get("flow") or []) if isinstance(s, dict)] if isinstance(bp.get("flow"), list) else []
+        if not flow:
+            continue
+        bid = _s(bp.get("id"))
+        outcomes = {_s(o.get("id")) for o in (bp.get("outcomes") or []) if isinstance(o, dict) and o.get("id")}
+        if not _s(bp.get("trigger")):
+            rep.warn("P2", where, f"{bid} に flow があるが、開始のきっかけ（trigger）が無い")
+        if not outcomes:
+            rep.warn("P2", where, f"{bid} に flow があるが、終了の一覧（outcomes）が無い")
+        phases = [p for p in (bp.get("phases") or []) if isinstance(p, dict)] if isinstance(bp.get("phases"), list) else []
+        ph_keys = {_s(p.get("id")) for p in phases} | {_s(p.get("name")) for p in phases}
+        if not phases:
+            rep.warn("P2", where, f"{bid} に業務の区分（phases: 見積・受注・出荷 など）が無い（図の上の横軸が業務の名前だけになる）")
+        ph_ids = [_s(p.get("id")) for p in phases if p.get("id")]
+        for dup in sorted({x for x in ph_ids if ph_ids.count(x) > 1}):
+            rep.err("P1", where, f"{bid} の業務の区分 {dup} が 2 つある")
+        if phases and not _s(flow[0].get("phase")):
+            rep.warn("P2", where, f"{bid} の最初の手順に業務の区分（phase）が無い（後の手順は直前の区分を受け継ぐので、最初は書く）")
+        for st in flow:
+            ph = _s(st.get("phase"))
+            if ph and phases and ph not in ph_keys:
+                rep.err("P1", where, f"{_s(st.get('id'))} の phase「{ph}」が {bid} の phases に無い")
+        for nx in (bp.get("next_process") or []) if isinstance(bp.get("next_process"), list) else [bp.get("next_process")] if bp.get("next_process") else []:
+            if not any(_s(x.get("id")) == _s(nx) for x in procs):
+                rep.err("P1", where, f"{bid} の next_process「{nx}」が業務（processes）に無い")
+        no_of: dict[int, str] = {}
+        keys: list[str] = []
+        for i, st in enumerate(flow, 1):
+            m = re.search(r"S(\d+)$", _s(st.get("id")))
+            no = int(m.group(1)) if m else i
+            key = _s(st.get("id")) or f"{bid} の {i} 番目"
+            if no in no_of:
+                rep.err("P1", where, f"{bid} の手順の番号 S{no:02d} が 2 つある（{no_of[no]}・{key}）")
+            no_of[no] = key
+            keys.append(key)
+
+        def resolve(ref):
+            r = _s(ref)
+            if r in outcomes:
+                return "OUT:" + r
+            m = re.search(r"S(\d+)$", r)
+            if m:
+                return no_of.get(int(m.group(1)))
+            if r.isdigit():
+                return no_of.get(int(r))
+            return None
+
+        out: dict[str, list[str]] = {}
+        ends: set[str] = set()
+        for i, st in enumerate(flow):
+            key = keys[i]
+            kind = _s(st.get("kind")).lower()
+            if kind and kind not in FLOW_KINDS:
+                rep.err("P1", where, f"{key} の kind「{st.get('kind')}」を知らない（{' / '.join(sorted(k for k in FLOW_KINDS if k.isascii()))}）")
+            means = _s(st.get("means")).lower()
+            if means and means not in FLOW_MEANS:
+                rep.err("P1", where, f"{key} の means「{st.get('means')}」を知らない（{' / '.join(sorted(FLOW_MEANS))}）")
+            if means in ("screen", "auto") and empty(st.get("fn")):
+                rep.err("P1", where, f"{key} は means が {means} だが、どの機能か（fn）が無い")
+            branches = [b for b in (st.get("branch") or []) if isinstance(b, dict)] if isinstance(st.get("branch"), list) else []
+            if kind in ("decision", "判断") and len(branches) < 2:
+                rep.err("P1", where, f"{key} は分かれ目（decision）だが、出口（branch の when・to）が {len(branches)} 本しか無い（2 本以上）")
+            for b in branches:
+                if not _s(b.get("when")):
+                    rep.err("P1", where, f"{key} の分かれ目の出口（to: {b.get('to')}）に条件（when）が無い")
+            targets = [b.get("to") for b in branches] + list(st.get("next") if isinstance(st.get("next"), list) else [st.get("next")] if st.get("next") else [])
+            nxt = []
+            for t in targets:
+                r = resolve(t)
+                if r is None:
+                    rep.err("P1", where, f"{key} の行き先「{t}」が、この業務の手順にも outcomes にも無い")
+                elif r.startswith("OUT:"):
+                    ends.add(key)
+                else:
+                    nxt.append(r)
+            if kind in ("end", "終了"):
+                ends.add(key)
+                oc = _s(st.get("outcome"))
+                if oc and oc not in outcomes:
+                    rep.err("P1", where, f"{key} の outcome「{oc}」が {bid} の outcomes に無い")
+            elif not targets and i + 1 < len(flow):
+                nxt.append(keys[i + 1])
+            elif not targets:
+                rep.err("P1", where, f"{key} は最後の手順だが、終了（kind: end か outcomes への next）につながっていない")
+            out[key] = nxt
+            actor = _s(st.get("actor") or st.get("by"))
+            if actor:
+                if re.fullmatch(r"(SH|AR)-\d+", actor):
+                    if not repo.exists(actor):
+                        rep.warn("P2", where, f"{key} の actor {actor} が、ステークホルダー一覧・全体図に無い")
+                elif not any(actor in n or n in actor for n in exts):
+                    rep.warn("P2", where, f"{key} の actor「{actor}」が SH・AR の ID でも、外部のシステムの名前（外部IF の相手・AR の名前）でもない")
+            elif kind not in ("start", "開始", "end", "終了"):
+                rep.warn("P2", where, f"{key} に誰がやるか（actor）が無い（図では「未定」のレーンに置く）")
+        starts = [k for k, st in zip(keys, flow) if _s(st.get("kind")).lower() in ("start", "開始")] or keys[:1]
+        seen, stack = set(starts), list(starts)
+        while stack:
+            for n in out.get(stack.pop(), []):
+                if n not in seen:
+                    seen.add(n)
+                    stack.append(n)
+        lost = [k for k in keys if k not in seen]
+        if lost:
+            rep.err("P1", where, f"{bid} の開始から辿れない手順: {', '.join(lost)}")
+        back: dict[str, set[str]] = {}
+        for a, bs in out.items():
+            for b in bs:
+                back.setdefault(b, set()).add(a)
+        good, stack = set(ends), list(ends)
+        while stack:
+            for a in back.get(stack.pop(), ()):
+                if a not in good:
+                    good.add(a)
+                    stack.append(a)
+        stuck = [k for k in keys if k not in good]
+        if stuck:
+            rep.err("P1", where, f"{bid} の終了へ辿り着けない手順: {', '.join(stuck)}（輪になっているか、終了が無い）")
+
+
+def check_labels(repo: "Repo", rep: Report):
+    """S1 図に出す短い名前（label）が長い / 長い文に label が無い（図の箱が大きくなる）。"""
+    for name, places in LABEL_FIELDS.items():
+        docs = [(repo.rp(name), repo.r(name))] + ([(repo.dp(name), repo.d(name))] if repo.d(name) else [])
+        for where, doc in docs:
+            if not isinstance(doc, dict):
+                continue
+            long_ids: list[str] = []
+            for place, fields in places:
+                rows: list = []
+                if place == "processes.flow":
+                    for bp in doc.get("processes") or []:
+                        if isinstance(bp, dict) and isinstance(bp.get("flow"), list):
+                            rows += bp["flow"]
+                else:
+                    rows = doc.get(place) or [] if isinstance(doc.get(place), list) else []
+                for row in rows:
+                    if not isinstance(row, dict):
+                        continue
+                    rid = _s(row.get("id") or row.get("wbs") or row.get(fields[0]))[:24]
+                    lab = _s(row.get("label"))
+                    if lab and len(lab) > LABEL_MAX:
+                        rep.warn("S1", where, f"{rid} の label が {len(lab)} 字（{LABEL_MAX} 字まで）: {lab}")
+                    if not lab and any(len(_s(row.get(f))) > LONG_TEXT for f in fields):
+                        long_ids.append(rid)
+            if long_ids:
+                rep.warn("S1", where, f"{LONG_TEXT} 字を超える文に図の短い名前（label）が無い行が {len(long_ids)} 件"
+                         f"（{', '.join(long_ids[:8])}{' ほか' if len(long_ids) > 8 else ''}）。図の箱が大きくなる")
+
+
+def check_costs(repo: "Repo", rep: Report, release: str | None):
+    """K1 費用の行（costs）の金額が合わない・根拠が無い・為替の前提が無い・仮のまま関門。"""
+    where = repo.rp("estimate.yaml")
+    doc = repo.r("estimate.yaml")
+    if not isinstance(doc, dict):
+        return
+    basis_conf = doc.get("cost_basis") if isinstance(doc.get("cost_basis"), dict) else {}
+    tentative: list[str] = []
+    usd = False
+    for ct in doc.get("costs") or []:
+        if not isinstance(ct, dict):
+            continue
+        cid = _s(ct.get("id")) or "?"
+        up, q, amt = ct.get("unit_price"), ct.get("quantity"), ct.get("amount")
+        if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (up, q, amt)) and abs(up * q - amt) > 0.5:
+            rep.err("K1", where, f"{cid} の金額 {amt:,} が 単価 {up:,} × 数量 {q:,} = {up * q:,.0f} と合わない")
+        if _s(ct.get("kind")) in ("月額", "年額") and empty(ct.get("basis")):
+            rep.warn("K1", where, f"{cid}（{_s(ct.get('item'))}・{_s(ct.get('kind'))}）に試算の根拠（basis: 料金表か料金計算の URL・取得日・前提の利用量）が無い")
+        if _s(ct.get("status")) == "仮":
+            tentative.append(cid)
+        if re.search(r"USD|ドル|\$", _s(ct.get("basis"))):
+            usd = True
+    fx = basis_conf.get("fx")
+    if usd and (not isinstance(fx, dict) or empty(fx.get("usd_jpy")) or empty(fx.get("as_of"))):
+        rep.warn("K1", where, "ドル建ての根拠があるが、為替の前提（cost_basis.fx の usd_jpy・as_of）が無い")
+    if release and tentative:
+        rep.warn("K1", where, f"費用が仮のまま関門に進む行が {len(tentative)} 件（{', '.join(tentative[:8])}）。"
+                 "承認の前に確定するか、仮のままでよいことを決定の記録に残す")
+
+
+MONTH_RE = re.compile(r"^(\d{4})-(\d{1,2})")
+
+
+def _month(v):
+    m = MONTH_RE.match(_s(v))
+    return int(m.group(1)) * 12 + int(m.group(2)) - 1 if m else None
+
+
+def check_master_schedule(repo: "Repo", rep: Report):
+    """J1 大日程（plan.yaml の master_schedule）の期間が逆・WBS に無い / J2 範囲の外・TBD に問合せが無い。"""
+    where = repo.rp("plan.yaml")
+    doc = repo.r("plan.yaml")
+    ms = doc.get("master_schedule") if isinstance(doc, dict) else None
+    if not isinstance(ms, dict):
+        return
+    wbs = {_s(r.get("wbs")) for r in (doc.get("schedule") or []) if isinstance(r, dict)}
+    lo, hi = _month(ms.get("from")), _month(ms.get("to"))
+    for ph in ms.get("phases") or []:
+        if not isinstance(ph, dict):
+            continue
+        pid = _s(ph.get("id") or ph.get("name")) or "?"
+        a, b = _month(ph.get("start")), _month(ph.get("end"))
+        if a is not None and b is not None and a > b:
+            rep.err("J1", where, f"大日程の {pid} の始め {ph.get('start')} が終わり {ph.get('end')} より後")
+        for w in ph.get("wbs") or []:
+            if wbs and _s(w) not in wbs:
+                rep.err("J1", where, f"大日程の {pid} の wbs「{w}」が schedule に無い")
+        if (lo is not None and a is not None and a < lo) or (hi is not None and b is not None and b > hi):
+            rep.warn("J2", where, f"大日程の {pid}（{ph.get('start')}〜{ph.get('end')}）が表の範囲 {ms.get('from')}〜{ms.get('to')} の外にはみ出す")
+        if (a is None or b is None) and empty(ph.get("inquiry")) and empty(ph.get("question")):
+            rep.warn("J2", where, f"大日程の {pid} の月が TBD だが、止めている問合せ（inquiry）・未決（question）が無い")
+
+
+def field_of(row: dict, path: str):
+    cur = row
+    for k in path.split("."):
+        if not isinstance(cur, dict):
+            return None
+        cur = cur.get(k)
+    return cur
+
+
+def check_lists(repo: Repo, rep: Report, release: str | None):
+    """L1 原本の YAML の値が、docs/lists.yaml の一覧に無い。"""
+    p = repo.root / "docs/lists.yaml"
+    if not p.exists():
+        return
+    try:
+        conf = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as e:
+        rep.err("L1", "docs/lists.yaml", f"読めない: {e}")
+        return
+    lists = {}
+    for name, v in (conf.get("lists") or {}).items():
+        vals = v.get("values") if isinstance(v, dict) else v
+        lists[str(name)] = {str(x) for x in vals or []}
+    files: dict[str, list[pathlib.Path]] = {}
+    for base in (REQ_DIR, DESIGN_DIR, "docs/00-project"):
+        for f in (repo.root / base).rglob("*.yaml") if (repo.root / base).exists() else []:
+            files.setdefault(f.name, []).append(f)
+    for c in conf.get("checks") or []:
+        if not isinstance(c, dict) or c.get("list") not in lists:
+            rep.warn("L1", "docs/lists.yaml", f"checks の一覧の名前が lists に無い: {c}")
+            continue
+        for f in files.get(str(c.get("file")), []):
+            rel = str(f.relative_to(repo.root))
+            try:
+                doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+            except yaml.YAMLError:
+                continue
+            rows = doc.get(c.get("key", "items")) if isinstance(doc, dict) else None
+            bad: dict[str, list[str]] = {}
+            for row in rows or []:
+                if not isinstance(row, dict):
+                    continue
+                v = field_of(row, str(c.get("field")))
+                if v in (None, "") or isinstance(v, (list, dict)):
+                    continue
+                if str(v) not in lists[c["list"]]:
+                    bad.setdefault(str(v), []).append(str(row.get("id") or row.get("wbs") or "?"))
+            strict = release == "req" and rel.startswith(REQ_DIR) or release == "spec" and rel.startswith(DESIGN_DIR)
+            for v, ids in bad.items():
+                (rep.err if strict else rep.warn)(
+                    "L1", rel, f"{c.get('field')} の値「{v}」が一覧 {c['list']} に無い（{', '.join(ids[:5])}"
+                               f"{' ほか' if len(ids) > 5 else ''}）。docs/lists.yaml に足すか、値を直す")
+
+
 def check_forms(repo: Repo, rep: Report):
     """X1 様式のファイル・見出し・シート・列が対応表と合わない（流し込めない章がある）。"""
     for where, msg in render_forms.validate(repo.root, pathlib.Path(__file__).resolve().parent.parent):
@@ -688,6 +1065,13 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_decisions(repo, rep)
     check_backrefs(repo, rep)
     check_forms(repo, rep)
+    check_doc_ids(repo, rep)
+    check_figures(repo, rep)
+    check_flows(repo, rep)
+    check_labels(repo, rep)
+    check_costs(repo, rep, release)
+    check_master_schedule(repo, rep)
+    check_lists(repo, rep, release)
     if release == "req":
         check_release_req(repo, rep)
     if release == "spec":

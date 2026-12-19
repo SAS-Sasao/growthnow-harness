@@ -1,10 +1,10 @@
 # 案件の様式（docs/templates/）
 
-発注元や社内の決まった様式（Word・Excel）で文書を出したいときは、**このディレクトリに様式のファイルを置き、`templates.yaml` に対応表を書く**。`uv run python tools/render.py` が原本の YAML を流し込み、`docs/rendered/{文書の id}.docx`（か `.xlsx`）を作る。
+発注元や社内の決まった様式（Word・Excel）で文書を出したいときは、**このディレクトリに様式のファイルを置き、`templates.yaml` に対応表を書く**。`uv run python tools/render.py` が原本の YAML を流し込み、`deliverables/{工程のフォルダ}/{成果物 ID}_{file_name}.docx`（か `.xlsx`）を作る（工程のフォルダは成果物 ID の工程の文字で決まる。例 DOC-R00-DS → `20-requirements/`）。
 
 - 選び方: 文書の id ごとに、`templates.yaml` にあればそれを使う。無ければ `docs/documents.yaml`（公的な様式 `templates/public/` を含む）を使う
 - 同じ id を書くと、`docs/documents.yaml` のその文書を**書いたキーだけ**上書きする（`parts` を書かなければ目録の章をそのまま使う）。新しい id を書けば文書が増える
-- 見出し・シート・列が様式に見つからないときは、飛ばさずに警告する（`render.py` の出力・`docs/rendered/index.html`・`spec_check.py` の **X1**）
+- 見出し・シート・列が様式に見つからないときは、飛ばさずに警告する（`render.py` の出力・`deliverables/index.html`・`spec_check.py` の **X1**）
 - 様式のファイルは受け取ったまま置く。手で直さない（直すと、どこが発注元の様式かが分からなくなる）
 - 公開のリポジトリでは、発注元の名前やロゴの入った様式を置かない
 
@@ -51,14 +51,14 @@ documents:
 
 ```yaml
 documents:
-  - id: DOC-ISSUE                     # 既にある文書（課題管理簿）を発注元の様式に差し替える
+  - id: DOC-P12-DS                     # 既にある文書（課題管理簿）を発注元の様式に差し替える
     name: 課題一覧（発注元の様式）
     form:
       file: docs/templates/customer-issues.xlsx
       kind: xlsx
       sheets:
         - sheet: 課題一覧              # シートの名前
-          part: "1"                    # どの章の原本を入れるか（documents.yaml の DOC-ISSUE の章 1 = risks.yaml）
+          part: "1"                    # どの章の原本を入れるか（documents.yaml の DOC-P12-DS の章 1 = risks.yaml）
           header_row: 3                # 見出しの行
           start_row: 4                 # 任意。最初のデータの行（省略で見出しの次の行）。見出しが 2 段なら 2 段目の次
           key: items                   # 任意（既定 items）
@@ -74,6 +74,7 @@ documents:
           rename: 課題一覧（本案件）      # 任意。シートの名前を変える
           cells: {A1: "{name} 課題一覧"}  # 任意。決まったセルに書く
           clear: true                  # 既定 true。データの行の見本の値を消す（書式は 1 行目のデータの行を写す）
+          lists: {重要度: level3}       # 任意。列 → docs/lists.yaml の一覧の名前。プルダウンになる（様式にもとからある入力規則は残す）
       source_note: 発注元の様式（2027-01 受領）に流し込んだ
 ```
 
@@ -81,11 +82,26 @@ documents:
 - 書式は最初のデータの行のものを、足した行に写す
 - 末尾に「出典と生成」のシートを足す
 
+## 文書ごとの共通のキー（documents.yaml と同じ。どちらに書いてもよい）
+
+```yaml
+  - id: DOC-P12-C1                     # 発注元の様式は -C1・-C2…（成果物 ID の付け方は documents.yaml の legend）
+    name: 課題一覧（発注元の様式）
+    file_name: 課題一覧_発注元様式       # ファイルの名前の日本語の部分（{ID}_{file_name}_{版}.xlsx）
+    refs: [B-1]                        # 任意。発注元の文書番号など。成果物一覧の「外部の番号」に出る
+    status: レビュー中                  # 任意。成果物一覧の状態を上書きする（docs/lists.yaml の deliverable_status）
+    layout:                            # 任意。見かけ（既定で足りなければ）。全部のキーは Skill visual-check
+      orientation: landscape
+      paper: A3
+      col_widths: {内容: 50}
+      sheets: {課題一覧: {font_size: 9}}
+```
+
 ## 確かめ方
 
 ```bash
-uv run python tools/render.py          # 警告（様式との食い違い）を見る。docs/rendered/index.html の末尾にも出る
+uv run python tools/render.py          # 警告（様式との食い違い）を見る。deliverables/index.html の末尾にも出る
 uv run python tools/spec_check.py      # X1 が 0 件か
 ```
 
-Word・Excel で開いて見た目を確かめるのは人が行う（AI は開いて見られない）。
+見かけは `uv run python tools/visual_check.py` で確かめる（LibreOffice で PDF にし、PNG に描く。Skill `visual-check`）。崩れたら様式は直さず、`layout:` か原本を直す。最後に Word・Excel で開いて見るのは人。

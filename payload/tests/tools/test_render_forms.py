@@ -11,6 +11,13 @@ from openpyxl import Workbook, load_workbook
 
 CATALOG = pathlib.Path(__file__).resolve().parents[2] / "docs/documents.yaml"
 
+
+def one(out: pathlib.Path, doc_id: str, ext: str) -> pathlib.Path:
+    """{工程のフォルダ}/{成果物 ID}_{名前}.{拡張子} の 1 つ。"""
+    hits = sorted(out.rglob(f"{doc_id}_*.{ext}"))
+    assert len(hits) == 1, (doc_id, ext, sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()))
+    return hits[0]
+
 FILES = {
     "docs/01-requirements/03-system/nonfunctional-requirements.yaml": """
         items:
@@ -41,6 +48,7 @@ def make(tmp: pathlib.Path, files: dict[str, str] = FILES, catalog: str | None =
     (tmp / "project.yaml").write_text("project: {name: 試しの案件, customer: 発注元 A, business: main}\n", encoding="utf-8")
     (tmp / "docs").mkdir(parents=True, exist_ok=True)
     (tmp / "docs/documents.yaml").write_text(catalog or CATALOG.read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp / "docs/lists.yaml").write_text((CATALOG.parent / "lists.yaml").read_text(encoding="utf-8"), encoding="utf-8")
     for rel, body in files.items():
         p = tmp / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -57,13 +65,13 @@ def test_公的な様式に流し込み_原本の無い節は未記入と出典�
     root = make(tmp_path)
     res = render.render(root, root / "out", today="2026-12-19")
     assert res["warnings"] == []
-    t = texts(root / "out/DOC-REQ-STD.docx")
+    t = texts(one(root / "out", "DOC-R00-DS", "docx"))
     assert "FN-001" in t and "受注の登録" in t                          # 2.1.1 機能一覧（kind: 機能）
     assert "未記入（本案件の原本に対応する項目が無い）" in t
     assert "未記入（行政機関向けの節。民間の案件のため対象外の見込み・未確認）" in t
     assert "デジタル庁" in t and "加工" in t                             # 出典と加工した旨（PDL1.0）
     assert "XXXシステムの更改に係る" not in t and "試しの案件" in t        # 表紙を差し替えた
-    doc = Document(str(root / "out/DOC-REQ-STD.docx"))
+    doc = Document(str(one(root / "out", "DOC-R00-DS", "docx")))
     assert doc.core_properties.author == render_forms.GENERATOR
     assert not [p for p in doc.part.package.iter_parts() if "comments" in str(p.partname)]   # 様式の説明のコメントは消した
 
@@ -71,8 +79,8 @@ def test_公的な様式に流し込み_原本の無い節は未記入と出典�
 def test_非機能要求グレードの活用シートは_grade_の項番の行に入れ_無いものは別のシート(tmp_path):
     root = make(tmp_path)
     res = render.render(root, root / "out", today="2026-12-19")
-    assert res["forms"]["DOC-NFR-GRADE"]["rows"] == 1 and res["forms"]["DOC-NFR-GRADE"]["no_grade"] == 1
-    wb = load_workbook(root / "out/DOC-NFR-GRADE.xlsx")
+    assert res["forms"]["DOC-R11-IPA"]["rows"] == 1 and res["forms"]["DOC-R11-IPA"]["no_grade"] == 1
+    wb = load_workbook(one(root / "out", "DOC-R11-IPA", "xlsx"))
     ws = wb["非機能要求グレード活用シート"]
     row = next(r for r in range(3, ws.max_row + 1) if ws.cell(row=r, column=1).value == "A.1.1.1")
     assert ws.cell(row=row, column=26).value == "2" and "NF-01" in ws.cell(row=row, column=28).value
@@ -84,30 +92,31 @@ def test_非機能要求グレードの活用シートは_grade_の項番の行�
 def test_課題管理簿とリスク管理簿とWBSは様式の見出しの列に入れる(tmp_path):
     root = make(tmp_path)
     render.render(root, root / "out", today="2026-12-19")
-    ws = load_workbook(root / "out/DOC-ISSUE.xlsx")["課題管理簿①"]
+    ws = load_workbook(one(root / "out", "DOC-P12-DS", "xlsx"))["課題管理簿①"]
     assert [ws.cell(row=10, column=c).value for c in (1, 2, 5)] == ["2. リスク", "RK-01", "与信の扱いが決まらない"]
     assert ws.cell(row=11, column=1).value == "1. 問題"
-    ws = load_workbook(root / "out/DOC-ISSUE.xlsx")["課題対応状況一覧表"]
+    ws = load_workbook(one(root / "out", "DOC-P12-DS", "xlsx"))["課題対応状況一覧表"]
     assert ws["D9"].value == "先に確かめる"                                 # 「対策/ID」ではなく「対策」の列
-    ws = load_workbook(root / "out/DOC-RISK.xlsx")["リスク管理簿"]
+    ws = load_workbook(one(root / "out", "DOC-P13-DS", "xlsx"))["リスク管理簿"]
     assert ws["A9"].value == "RK-01" and ws["A10"].value is None           # リスクだけ
-    ws = load_workbook(root / "out/DOC-WBS.xlsx")["WBS"]
+    ws = load_workbook(one(root / "out", "DOC-P02-DS", "xlsx"))["WBS"]
     assert (ws["A7"].value, ws["B7"].value, ws["C8"].value, ws["D8"].value, ws["I8"].value) == ("1", "要件定義", "1.1", "業務フローの確認", "SH-01")
     assert ws["Z7"].value == "要件定義書"
 
 
 def test_毎回同じバイト列になり_check_は原本の変化を見つける(tmp_path):
     root = make(tmp_path)
-    out = root / "docs/rendered"
+    out = root / "deliverables"
     render.render(root, out)
-    first = {p.name: p.read_bytes() for p in out.iterdir()}
+    first = {p.relative_to(out).as_posix(): p.read_bytes() for p in out.rglob("*") if p.is_file()}
     render.render(root, out)
-    assert {p.name: p.read_bytes() for p in out.iterdir()} == first
+    assert {p.relative_to(out).as_posix(): p.read_bytes() for p in out.rglob("*") if p.is_file()} == first
     assert render.check(root, out) == []
     p = root / "docs/01-requirements/04-plan/risks.yaml"
     p.write_text(p.read_text(encoding="utf-8").replace("与信の扱いが決まらない", "与信の限度が決まらない"), encoding="utf-8")
     diffs = render.check(root, out)
-    assert "中身が違う: DOC-ISSUE.xlsx" in diffs and "中身が違う: DOC-RISK.xlsx" in diffs
+    assert any(x.startswith("中身が違う: 10-pm/DOC-P12-DS_課題管理簿") for x in diffs)
+    assert any(x.startswith("中身が違う: 10-pm/DOC-P13-DS_リスク管理簿") for x in diffs)
 
 
 # ---------------------------------------------------------------- 案件の様式（docs/templates/）
@@ -137,7 +146,7 @@ def custom_forms(root: pathlib.Path) -> None:
     wb.save(str(d / "customer-issues.xlsx"))
     (d / "templates.yaml").write_text(textwrap.dedent("""
         documents:
-          - id: DOC-CUST-SPEC
+          - id: DOC-R03-C1
             name: 機能仕様書（発注元の様式）
             stage: 要件定義
             formats: [docx]
@@ -152,7 +161,7 @@ def custom_forms(root: pathlib.Path) -> None:
               - {part: "2.1", name: 機能の一覧, heading: 機能/機能の一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 機能}}
               - {part: "3.1", name: 画面の一覧, heading: 画面/機能の一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 画面}}
               - {part: "9", name: 無い章, heading: 運用, expects: [docs/01-requirements/03-system/functional-requirements.yaml]}
-          - id: DOC-ISSUE
+          - id: DOC-P12-DS
             name: 課題一覧（発注元の様式）
             form:
               file: docs/templates/customer-issues.xlsx
@@ -167,19 +176,19 @@ def test_docs_templates_に置いた任意の様式に流し込める(tmp_path):
     root = make(tmp_path)
     custom_forms(root)
     res = render.render(root, root / "out", today="2026-12-19")
-    t = texts(root / "out/DOC-CUST-SPEC.docx")
+    t = texts(one(root / "out", "DOC-R03-C1", "docx"))
     assert "発注元 A 様" in t and "〇〇株式会社" not in t
-    assert Document(str(root / "out/DOC-CUST-SPEC.docx")).sections[0].header.paragraphs[0].text.startswith("機能仕様書（作業中")
+    assert Document(str(one(root / "out", "DOC-R03-C1", "docx"))).sections[0].header.paragraphs[0].text.startswith("機能仕様書（作業中")
     assert "（例: 受注を登録する）" not in t                                # 様式の例文は消す
     i1, i2 = t.index("FN-001"), t.index("FN-002")
     assert t.index("機能の一覧") < i1 < i2                                    # 機能/機能の一覧 → FN-001、画面/機能の一覧 → FN-002
     assert "未記入（本案件の原本に対応する項目が無い）" in t                    # 概要
-    ws = load_workbook(root / "out/DOC-ISSUE.xlsx")["課題一覧"]                # 同じ id は案件の様式が勝つ
+    ws = load_workbook(one(root / "out", "DOC-P12-DS", "xlsx"))["課題一覧"]                # 同じ id は案件の様式が勝つ
     assert [ws.cell(row=4, column=c).value for c in range(1, 5)] == ["RK-01", "与信の扱いが決まらない", "SH-01", "先に確かめる"]
     assert ws["A6"].value is None
     # 見つからない見出し・シート・列は飛ばさず警告にする
     w = "\n".join(res["warnings"])
-    assert "DOC-CUST-SPEC: 章 9（無い章）: 見出し「運用」が様式に無い" in w
+    assert "DOC-R03-C1: 章 9（無い章）: 見出し「運用」が様式に無い" in w
     assert "シート「無いシート」が様式に無い" in w and "列「期限」" in w
 
 
@@ -191,7 +200,7 @@ def test_spec_check_の_X1_は様式と対応表の食い違いを警告する(t
     assert x1 and all(i["level"] == "warn" and i["where"] == "docs/templates/templates.yaml" for i in x1)
     msgs = "\n".join(i["msg"] for i in x1)
     assert "見出し「運用」が様式に無い" in msgs and "シート「無いシート」" in msgs and "列「期限」" in msgs
-    assert "DOC-REQ-STD" not in msgs                                          # 公的な様式は対応表と合っている
+    assert "DOC-R00-DS" not in msgs                                          # 公的な様式は対応表と合っている
 
 
 def test_目録の重ね合わせ_同じ_id_は上書き_新しい_id_は足す(tmp_path):
@@ -199,8 +208,8 @@ def test_目録の重ね合わせ_同じ_id_は上書き_新しい_id_は足す(
     custom_forms(root)
     cat, notes = render_forms.load_catalog(root)
     ids = [d["id"] for d in cat["documents"]]
-    assert notes == [] and ids.count("DOC-ISSUE") == 1 and "DOC-CUST-SPEC" in ids
-    issue = next(d for d in cat["documents"] if d["id"] == "DOC-ISSUE")
+    assert notes == [] and ids.count("DOC-P12-DS") == 1 and "DOC-R03-C1" in ids
+    issue = next(d for d in cat["documents"] if d["id"] == "DOC-P12-DS")
     assert issue["form"]["file"] == "docs/templates/customer-issues.xlsx" and issue["stage"] == "要件定義"
     base = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
     assert len(cat["documents"]) == len(base["documents"]) + 1

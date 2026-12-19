@@ -1,6 +1,6 @@
 ---
 name: design-reviewer
-description: 設計書一式を観点（データ・セキュリティ・テストのしやすさ）のどれか 1 つで採点する。読むだけ。
+description: 設計書一式を観点（データ・セキュリティ・テストのしやすさ・図と詳細・技術スタックの確定）のどれか 1 つで採点する。読むだけ。
 tools: Read, Grep, Glob, Bash
 model: opus
 color: red

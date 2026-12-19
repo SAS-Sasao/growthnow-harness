@@ -1,0 +1,65 @@
+# 業務フローの型の見本に使う、小さな架空の業務（分岐 2・差し戻し 1・終了 2）
+# processes[].flow の書き方の例でもある（形は schemas.md の processes の flow にそろえる。図の担当が定義する）
+# - trigger: きっかけ（開始の端子） / outcomes: 結果（終了の端子。複数可）
+# - steps[].kind: task・decision・system・document・external（開始・終了は trigger・outcomes から作る）
+# - steps[].actor: SH の ID・AR の ID・外部のシステムの名前・システム・TBD（レーンになる）
+# - steps[].means: manual・screen・auto・external・paper・phone・fax・email / fn: 受け持つ機能
+# - steps[].next: 次の手順（省略すると次の行） / branch: [{when: 条件, to: 行き先}]（前の手順へ戻れば差し戻し）
+# - phases: 業務の区分（図の上の帯。並びの順 = 左から） / steps[].phase: 区分の ID か名前（無ければ直前の手順の区分）
+# - steps[].label: 箱に出す短い名前（無くて文が 20 字を超えると、箱には ID だけを出し、全文は手順の表に出す）
+# - next_process: 次の業務（業務の全体の流れの矢印。無ければ並びの順の薄い矢印）
+stakeholders:
+  - {id: SH-08, role: 医療機関の担当者, dept: 医療機関, side: 発注元の取引先}
+  - {id: SH-02, role: 営業事務, dept: 営業部, side: 発注元}
+  - {id: SH-19, role: 与信の承認者, dept: 経理部, side: 発注元}
+processes:
+  - id: BP-S0
+    name: 見積（見本）
+    next_process: [BP-S1]
+    phases: [{id: PH-1, name: 見積}]
+    flow:
+      trigger: 医療機関から見積の依頼が届く
+      outcomes: [{id: E1, text: 見積書を送る}]
+      steps:
+        - {id: S1, kind: task, actor: SH-02, means: screen, fn: [FN-020], step: 見積を画面で作る, phase: PH-1}
+        - {id: S2, kind: document, actor: システム, means: auto, fn: [FN-021], step: 見積書（PDF）を作る}
+  - id: BP-S1
+    name: 受注の登録（見本）
+    next_process: [BP-S2]
+    phases:
+      - {id: PH-1, name: 受注の受付}
+      - {id: PH-2, name: 確認と承認}
+      - {id: PH-3, name: 受注の確定}
+      - {id: PH-4, name: 出荷の指示}
+    flow:
+      trigger: FAX で注文が届く
+      outcomes:
+        - {id: E1, text: 出荷の指示へ進む}
+        - {id: E2, text: 受注を断る}
+      steps:
+        - {id: S1, kind: task, actor: SH-08, means: fax, step: 注文書を FAX で送る, label: 注文を送る, phase: PH-1}
+        - {id: S2, kind: task, actor: SH-02, means: screen, fn: [FN-001], step: 注文を受注の画面に入れる, label: 受注を入れる}
+        - id: S3
+          kind: decision
+          phase: PH-2
+          actor: システム
+          step: 医療機関と商品がマスタにあるか
+          label: マスタにあるか
+          branch: [{when: はい, to: S4}, {when: いいえ, to: S2}]
+        - id: S4
+          kind: decision
+          actor: SH-19
+          step: 限度を超えた受注を承認するか
+          label: 承認するか
+          branch: [{when: 承認する, to: S5}, {when: 承認しない, to: E2}]
+        - {id: S5, kind: system, actor: システム, means: auto, fn: [FN-010], step: 受注を確定し、受注番号を付ける, label: 受注を確定, phase: PH-3}
+        - {id: S6, kind: document, actor: システム, means: auto, fn: [FN-012], step: 受注の確認書（PDF）を作る, label: 確認書を作る}
+        - {id: S7, kind: external, actor: 倉庫管理のシステム, means: external, step: 出荷の指示のデータを受け取る, label: 出荷の指示を受ける, next: E1, phase: PH-4}
+  - id: BP-S2
+    name: 出荷（見本）
+    phases: [{id: PH-1, name: 出荷}]
+    flow:
+      trigger: 出荷の指示が届く
+      outcomes: [{id: E1, text: 医療機関に届く}]
+      steps:
+        - {id: S1, kind: external, actor: 倉庫管理のシステム, means: external, step: ピッキングと出荷をする, phase: PH-1}

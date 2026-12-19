@@ -746,9 +746,9 @@ project_goals:
   items:                             # 観点ごとに 1 行。納期・範囲・品質・費用は必須の観点（案件で「体制」「安全」などを足してよい）
     - aspect: 納期                   # 観点
       goal: 2028-01-11 に全機能・全拠点で稼働する       # 目標
-      criteria: 稼働の日が動かない。関門を予定の日に通す  # 達成の基準（何を満たせば達成か）
+      criteria: 稼働の日が動かない。フェーズゲートを予定の日に通す  # 達成の基準（何を満たせば達成か）
       measure: マイルストーンの予定と実績の差           # 測り方
-      when: 各関門の日と稼働の日                       # 測る時
+      when: 各フェーズゲートの日と稼働の日             # 測る時
       basis: [DC-001]                # 任意。根拠（決定・問合せ・RFP の ID）
 management:
   quality:                           # 品質管理
@@ -765,7 +765,7 @@ management:
     policy: ""
     levels:                          # 下の段から順。前の段の to と次の段の from が同じなら図で 1 つの箱にまとまる
       - {from: 開発側の担当, to: [SH-03], when: 作業が 1 日以上遅れる見込み, within: 気づいてから 2 時間}
-      - {from: [SH-03], to: [SH-06], when: 関門の日に影響する, within: 1 営業日}
+      - {from: [SH-03], to: [SH-06], when: フェーズゲートの日に影響する, within: 1 営業日}
   operations:                        # 運用保守
     policy: ""
     team: [{role: 保守の担当, who: [SH-03], duty: 障害の対応, period: 稼働から 5 年}]
@@ -783,7 +783,7 @@ management:
     channels: [{what: 週次の進み具合, means: メール, to: [SH-06], when: 毎週金曜}]
   configuration:                     # 構成管理
     policy: ""
-    versioning: 関門の版は req/vN のタグ             # 版の付け方（文）
+    versioning: フェーズゲートの版は req/vN のタグ   # 版の付け方（文）
     items: [{target: 原本の YAML, where: リポジトリ, how: PR で変える, who: [SH-03]}]
   documents:                         # 文書管理（図。レビューの流れ）
     policy: ""

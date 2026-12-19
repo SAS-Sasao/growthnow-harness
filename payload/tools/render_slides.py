@@ -554,10 +554,10 @@ def legend_items(entries, x, y, w, pt=10, compact=False):
         if cx + sw + lw > x + w:
             cx, cy = x, cy + rowh
         if how == "elem" and kind in ("user", "user_ext"):  # 人は形でなくアイコンで示す
-            items += icon_items(kind, cx + Inches(0.03), cy + Inches(0.01), min(sw, Inches(0.22)), f"凡例:{kind}")
+            items += icon_items(kind, cx + Inches(0.03), cy + Inches(0.02), min(sw, rowh - Inches(0.04)), f"凡例:{kind}")   # アイコンも行の中に
         elif how == "elem":
             items += [dict(it, id=f"凡例:{kind}:{it['id']}", role="凡例") for it in
-                      elem_items(kind, f"凡例:{kind}", cx, cy + Inches(0.04), sw, Inches(0.22), "", role="凡例", icons=())
+                      elem_items(kind, f"凡例:{kind}", cx, cy + Inches(0.03), sw, rowh - Inches(0.06), "", role="凡例", icons=())   # 形は行の中に収める
                       if it["type"] == "node"]
         elif how == "icon":
             items += icon_items(kind, cx, cy + Inches(0.02), min(sw, rowh - Inches(0.04)), f"凡例:{kind}")
@@ -1086,6 +1086,7 @@ HEAD_H = Inches(0.36)
 ROW_SCALE = 1.12
 ROW_SCALE_BASE = ROW_SCALE
 TABLE_ROOM = BODY_BOTTOM - Inches(0.1)  # 表の下端の限り（下の帯「詳細・出典・未確認」との間を空ける）
+FIG_BOTTOM = TABLE_ROOM               # 図の下端の限り（表と同じ）。本物の PowerPoint は字が 1 割ほど広く、図の中の字の枠が伸びるので、下の帯との間を 0.16in 空ける
 
 
 def table(slide, x, y, w, cols, rows, widths=None, align=None, pt=SIZES["table"], strong_rows=(), emph=None):
@@ -1252,8 +1253,9 @@ def layout_arch(users, zones, externals, links, x, y, w, h, legend=True, cross_e
     items = []
     leg_h = 0
     if legend:
+        # 凡例は行を低くした形（業務フローの凡例と同じ）。図の下端を帯から離した分（FIG_BOTTOM）を凡例で取り戻し、区画の高さを保つ
         leg, leg_h = legend_items([(k, v, "elem") for k, v in ELEM_KINDS.items()] + [(("rect", "tbd"), "破線 = 未決（TBD）", "shape")],
-                                  x, 0, w)
+                                  x, 0, w, compact=True)
         leg_y = y + h - leg_h
         for it in leg:
             it["y"] += leg_y
@@ -1316,7 +1318,7 @@ CROSS_MAX = 6  # 横断の要素がこれより多ければ、全体図とは別
 def layout_cross(members, x, y, w, h):
     """横断の要素だけの図: 一つの区画に 3 列で並べ、区画の名前（原本の layer）は文の頭に（ ）で付ける。凡例つき。"""
     leg, leg_h = legend_items([(k, v, "elem") for k, v in ELEM_KINDS.items() if k in {m["kind"] for m in members}]
-                              + [(("rect", "tbd"), "破線 = 未決（TBD）", "shape")], x, 0, w)
+                              + [(("rect", "tbd"), "破線 = 未決（TBD）", "shape")], x, 0, w, compact=True)
     for it in leg:
         it["y"] += y + h - leg_h
     ms = [dict(m, full=f"（{m['layer']}）{m['full']}", label=(f"（{m['layer']}）{m['label']}" if m.get("label") else None)) for m in members]
@@ -2646,7 +2648,7 @@ def overview_pages(procs, x, y, w, h):
 
 def draw_overview(deck, processes, shs, ars, title, detail, lane_rules=None, rfp=None, covers=None, source=None):
     procs, derived = overview_procs(processes, shs, lane_rules, rfp, ars)
-    pages = overview_pages(procs, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
+    pages = overview_pages(procs, MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP)
     given = any(t in [p["id"] for p in procs] for p in procs for t in p["next"])
     note = ("帯は原本の業務の並び順（左から）。隣の業務へのつながりは帯の矢じり、離れた業務へは帯の「→ 名前」" if given else
             "業務の間のつながり（next_process）が原本に無い。帯は並び順で、つながりを表さない（仮）")
@@ -2666,13 +2668,13 @@ def draw_overview(deck, processes, shs, ars, title, detail, lane_rules=None, rfp
 def draw_flow(deck, bp, shs, ars, title, detail, lane_rules=None, covers=None, source=None, extra_note=None, rfp=None):
     """1 つの業務を、全文が入る枚数に分けて描く。返す: 描いた枚数。"""
     lanes, nodes, edges, notes = parse_flow(bp, shs, ars, lane_rules, rfp)
-    pages = flow_pages(lanes, nodes, edges, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
+    pages = flow_pages(lanes, nodes, edges, MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP)
     short = [n for n in nodes if n.get("box_short") and n["box_short"] != n.get("box")]
     if len(pages) > 1 and short:  # 全文では 1 枚に入らない: 長い文で label の無い箱を ID にして試す
         keep = {n["id"]: n["box"] for n in short}
         for n in short:
             n["box"] = n["box_short"]
-        p2 = flow_pages(lanes, nodes, edges, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
+        p2 = flow_pages(lanes, nodes, edges, MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP)
         if len(p2) < len(pages):
             pages = p2
             notes = notes + [ID_NOTE]
@@ -2708,7 +2710,7 @@ def _pattern_slides(prs):
     sm = schedule_model(yaml.safe_load(SAMPLE_SCHEDULE.read_text(encoding="utf-8")))
     s = d.add("図・表", "大日程の型: 月ごとの列にフェーズの矢羽根、右に関門、下に里程標", detail="DOC-P01 第 1 部・PH-N",
               note="・".join(schedule_notes(sm)))
-    draw_schedule(s, sm, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
+    draw_schedule(s, sm, MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP)
     s = d.add("図・表", "体制図の型: 発注者と受注者を左右に、上から決裁・窓口・実務", detail="DOC-P01 §体制・SH-NN")
     items = layout_org({"発注者": [[("o1", "決裁者\nSH-NN", True)], [("o2", "発注の窓口\nSH-NN", False)], [("o3", "業務の担当\nSH-NN", False), ("o4", "業務の担当\nSH-NN", False)]],
                         "受注者": [[], [("v2", "開発側の PM\nSH-NN", False)], [("v3", "要件定義チーム\nSH-NN", False), ("v4", "設計・実装チーム\nSH-NN", False)]]},
@@ -2727,7 +2729,7 @@ def _pattern_slides(prs):
                                 "バックアップ": [m("AR-08", "請求書の PDF", "バックアップ", "document")],
                                 "外部IF": [m("AR-09", "連携の置き場", "外部IF", "queue", True)],
                                 "横断": [m("AR-10", "認証", "認証", "auth", True), m("AR-11", "監視", "ログ・監視", "monitor"), m("AR-12", "通信", "ネットワーク", "network")]},
-                               [("e1", "外部のシステム", "AR-09")], [("u1", "AR-01"), ("u2", "AR-02")], MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP))
+                               [("e1", "外部のシステム", "AR-09")], [("u1", "AR-01"), ("u2", "AR-02")], MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP))
     s = d.add("図・表", "形の一覧: 要素の種類・レーンの種類・対応の手段（オーナーと形を決めるための一覧）", detail="templates/slides/README.md")
     y0 = BODY_TOP
     for head, entries in (("全体図の要素の種類", [(k, f"{k}: {v}", "elem") for k, v in ELEM_KINDS.items()]),
@@ -3466,7 +3468,7 @@ def r_arch(deck, root, sec):
         for m in cross:
             layers.setdefault(m["layer"], []).append(m["id"])
         sep = f"要素 {len(cross)} は次の枚に描く"
-    items = layout_arch(users, zones, ext, links, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP, cross_elsewhere=sep)
+    items = layout_arch(users, zones, ext, links, MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP, cross_elsewhere=sep)
     n_short = sum(1 for it in items if it.get("short"))
     notes = [sec.get("note")] if sec.get("note") else []
     if n_short:
@@ -3479,7 +3481,7 @@ def r_arch(deck, root, sec):
     if sep:
         s2 = deck.add("図・表", f"全体図（続き）: 全体にかかる要素 {len(cross)} のうち {sum(m['tbd'] for m in cross)} が未決",
                       covers=sec.get("covers"), detail=sec.get("detail"), note="・".join(x for x in notes if "最初の 1 文" not in x) or None, source=sec.get("source_label"))
-        draw_layout(s2, layout_cross(cross, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP))
+        draw_layout(s2, layout_cross(cross, MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP))
     if sec.get("appendix", True):
         deck.appendix.append(("全体図の各要素の案", ["ID", "区画", "形", "案（TBD は未決）"],
                               [[it["id"], it.get("layer", ""), ELEM_KINDS.get(it.get("kind") or infer_kind(it.get("layer", ""), it.get("choice", ""))),
@@ -4256,7 +4258,7 @@ def draw_costs(deck, costs, assumptions, detail=None, source=None, dev_total=Non
                strong_rows=tstrong, emph=temph)
     draft_tag(s, BODY_TOP + Inches(0.02))
     y0 = BODY_TOP + Inches(0.3) + int(sum(r.height for r in gs.table.rows) * ROW_SCALE) + Inches(0.2)
-    draw_layout(s, layout_stack(series, MARGIN, y0, W - 2 * MARGIN, BODY_BOTTOM - y0))
+    draw_layout(s, layout_stack(series, MARGIN, y0, W - 2 * MARGIN, FIG_BOTTOM - y0))
     return made
 
 
@@ -4835,13 +4837,13 @@ def r_screens(deck, root, sec):
         mine = [sc for sc in scs if u in sc["users"]]
         cur = []
         for sc in mine:
-            if cur and not layout_screen_map(u, cur + [sc], MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)[2]:
+            if cur and not layout_screen_map(u, cur + [sc], MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP)[2]:
                 blocks.append((u, cur))
                 cur = []
             cur.append(sc)
         if cur:
             blocks.append((u, cur))
-    room = BODY_BOTTOM - BODY_TOP
+    room = FIG_BOTTOM - BODY_TOP
     gap = Inches(0.22)
     pages, cur, used = [], [], 0
     for u, scl in blocks:
@@ -4994,7 +4996,7 @@ def r_states(deck, root, sec):
             note += ("" if note.endswith("。") else "。") + str(sec["note"])
         det = f"{sec['detail']}・{bp['id']}" if sec.get("detail") else bp["id"]
         rows = state_rows(order, trs, MARGIN, W - 2 * MARGIN)
-        room = BODY_BOTTOM - BODY_TOP
+        room = FIG_BOTTOM - BODY_TOP
         gap = Inches(0.14)
         pages, cur, used = [], [], 0
         for rh, mk in rows:
@@ -5219,7 +5221,7 @@ def r_manage(deck, root, sec):
     else:
         fh = 0
     if fh:
-        if y + Inches(0.1) + fh > BODY_BOTTOM and busy():
+        if y + Inches(0.1) + fh > FIG_BOTTOM and busy():
             y = new_page()
         pages[-1].append((y + Inches(0.1), "fig"))
         y += Inches(0.1) + fh + Inches(0.2)
@@ -5353,7 +5355,7 @@ def r_screen_flow(deck, root, sec):
     READ.add(sec["source"])
     edges = RM.screen_edges(scs)
     n_inf = sum(1 for e in edges if e["inferred"])
-    room_w, room_h = W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP
+    room_w, room_h = W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP
     plan = screen_flow_plan(scs, edges, room_w, room_h)
     n_back = sum(1 for _, _, rs, _, _ in plan for r in rs if r["back"])
     note = ("実線は記載した遷移先、破線は遷移先の記載が無く画面の種類から推した遷移（推定）。藍の塗りはログイン・メニュー"

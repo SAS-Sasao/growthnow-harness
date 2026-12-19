@@ -67,6 +67,7 @@ def test_様式にレイアウトがそろい崩れが無い(tmp_path):
     assert prs.slide_width == rs.W and prs.slide_height == rs.H  # 16:9
     assert len(prs.slides) >= 10  # 型の見本（体制図・全体図・表・マトリクス・比較・フロー・金額）
     assert rs.check_pptx(p, toc=False) == []   # 型の見本は目次と本編を持たない（目次と見出しの突き合わせは作った文書で見る）
+    assert _thin_band(p) == []                  # 見本の図も下の帯との間を 0.1in 以上空ける
     assert any(x["kind"] == "見出しが目次に無い" for x in rs.check_pptx(p))
 
 
@@ -79,11 +80,37 @@ def _deck_text(path):
     return titles, names, texts, cells
 
 
+TEXT_FRAMES = ("詳細と注記", "フッタ", "ページ", "見出し", "この文書について", "箇条書き", "冒頭の文", "目次の項目", "目次の頁")
+BAND_SLACK = rs.Inches(0.1)
+
+
+def _thin_band(path, slack=BAND_SLACK):
+    """図・表の下端と下の帯（詳細と注記）の上端の間が slack より狭い図形（本物の PowerPoint は字が 1 割ほど広く、ここが伸びる）。
+    表は字の見積もりの高さと行の高さの大きい方、ほかは図形の枠で測る。文の枠（本文・目次など、字が枠より短いもの）は見ない。"""
+    out = []
+    for n, s in enumerate(Presentation(str(path)).slides, 1):
+        note = next((x.top for x in s.shapes if x.name == "詳細と注記"), rs.NOTE_TOP)
+        for x in s.shapes:
+            if x.width is None or x.name in TEXT_FRAMES or x.is_placeholder or x.top >= note:
+                continue
+            bot = x.top + x.height
+            if x.has_table:
+                cw = [c.width for c in x.table.columns]
+                bot = x.top
+                for r in x.table.rows:
+                    ws = [sum(cw[j:j + c.span_width]) if c.is_merge_origin else cw[j] for j, c in enumerate(r.cells)]
+                    bot += max(rs.row_height([c.text for c in r.cells], ws, rs.SIZES["table"]), r.height)
+            if note - bot < slack:
+                out.append((n, x.name, round((note - bot) / 914400, 3)))
+    return out
+
+
 def test_見本を作れて記載事項の必須の一覧を受け持つ(tmp_path, case):
     tpl = rs.build_template(tmp_path / "t.pptx")
     outs = {k: rs.render(case, tmp_path / "out", MAPS[k], tpl) for k in ("r01", "r02", "p01")}
     for r_ in outs.values():
         assert rs.check_pptx(Path(r_["path"])) == []
+        assert _thin_band(r_["path"]) == []   # 図・表は下の帯との間を 0.1in 以上空ける（LibreOffice の測り）
     t1, n1, x1, c1 = _deck_text(outs["r01"]["path"])
     assert any(t.startswith("体制") for t in t1) and any(t.startswith("受注:") for t in t1)
     t2, n2, x2, c2 = _deck_text(outs["r02"]["path"])

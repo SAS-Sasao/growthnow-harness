@@ -4396,15 +4396,17 @@ def r_gates(deck, root, sec):
     for d in list(pl.get("milestones") or []) + list(pl.get("dates") or []):
         if not isinstance(d, dict):
             continue
-        ref = fmt_cell([*(d.get("source") or []), *([d["inquiry"]] if d.get("inquiry") else []), *([d["question"]] if d.get("question") else [])])
+        raw = [*(d.get("source") or []), *([d["inquiry"]] if d.get("inquiry") else []), *([d["question"]] if d.get("question") else [])]
+        ref = ref_text(deck, raw) or fmt_cell(raw)   # 根拠は文書の名前と節・番号
         rows.append(["里程標", fmt_cell(d.get("date")), str(d.get("name") or d.get("what") or ""), "—", ref])
     for r in pl.get("schedule") or []:
         if r.get("gate"):
             g = GATE_RE.search(str(r.get("task", "")))
             name = g[1].strip() if g else re.sub(r"（.*", "", str(r.get("task", "")))
             when = fmt_cell(r.get("end")) if r.get("end") else "—"
+            raw = [*(r.get("inquiry") or []), *(r.get("question") or [])]
             rows.append(["関門", when, f"WBS {r['wbs']} {name}", f"{r['gate']}・{_gate_meeting(pl, r['wbs'])}",
-                         fmt_cell([*(r.get("inquiry") or []), *(r.get("question") or [])])])
+                         ref_text(deck, raw) or fmt_cell(raw)])
     n_ms = sum(1 for r in rows if r[0] == "里程標")
     known = sum(1 for r in rows if _ym(r[1]) is not None)
     title = _msg(sec, f"里程標 {n_ms}・関門 {len(rows) - n_ms}。月が決まっているのは {known}、残り {len(rows) - known} は TBD")
@@ -5076,8 +5078,9 @@ def r_manage(deck, root, sec):
             texts += ["・" + human(str(x)) for x in p[1] if x]
         elif p[0] == "h":
             cur_h = p[1]
-        elif p[0] == "table" and p[2]:
-            rows = [[fmt_cell(named(c)) for c in r] for r in p[2]]
+        elif p[0] == "table" and p[2]:   # 根拠の列は文書の名前と節・番号（「決定の記録 No.1」。オーナー 2026-12-20）
+            rows = [[(ref_text(deck, c) if str(p[1][j]) in REFS.REF_LABELS else None) or fmt_cell(named(c)) for j, c in enumerate(r)]
+                    for r in p[2]]
             tables.append((cur_h, p[1], rows))
             cur_h = None
     n_first = len(tables[0][2]) if tables else 0

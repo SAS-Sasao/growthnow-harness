@@ -178,7 +178,8 @@ def about_sentences(d: dict, inputs=()) -> list[tuple[str, str]]:
         out.append(("読む人", "".join(f"{r['who']}は、{str(r.get('why') or '内容を確かめる').rstrip('。')}ために読む。" for r in rd)))
     ins = [x for x in inputs if isinstance(x, dict) and x.get("name")]
     if ins:
-        out.append(("根拠の表し方", "根拠は文書の名前と節・頁で示す。" + "".join(f"「{x['label']}」は「{x['name']}」を指す。" for x in ins)))
+        out.append(("根拠の表し方", "根拠は文書の名前と節・頁で示す。決定の記録・問合せ一覧などの一覧は「No.」（その一覧の ID の番号）で示す。"
+                    + "".join(f"「{x['label']}」は「{x['name']}」を指す。" for x in ins)))
     return out
 
 

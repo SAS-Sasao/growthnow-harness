@@ -21,6 +21,7 @@ SEC_RE = re.compile(r"(§\s*\d+(?:\.\d+)*)")
 PAGE_OPEN, PAGE_CLOSE = "⟦", "⟧"   # スライドの頁の番号の入れ物（作った後に render_slides が番号にする）
 PAGE_TOKEN = re.compile(PAGE_OPEN + r"([^" + PAGE_CLOSE + r"]+)" + PAGE_CLOSE)
 REF_KEYS = ("source", "sources", "basis", "rfp", "evidence")   # 根拠の欄（表の列・文の後ろの札）
+REF_LABELS = ("根拠",)   # 生成器が見出しを日本語にして渡す表（PJ の目標など）の根拠の列
 
 
 def _walk(x, fn):
@@ -95,21 +96,30 @@ class Refs:
         sec = m.group(1).replace(" ", "") if m else (loc.split()[0] if loc else "")
         return self.inputs[head]["label"], sec
 
+    def in_list(self, rid: str) -> bool:
+        """入力の文書の項目か、一覧の文書（決定の記録・問合せ一覧など）に定義がある ID か。番号だけの列でも名前と番号で出せるもの。"""
+        return bool(self.section(rid)) or self.home.get(str(rid), ("",))[0] in self.lists
+
     def is_ref(self, rid: str) -> bool:
         return bool(ID_RE.match(str(rid))) and (str(rid).split("-")[0] in self.inputs or str(rid) in self.home)
+
+    def place(self, rid: str) -> tuple[str, str]:
+        """(文書の名前, 節・章・番号)。一覧の文書（決定の記録・問合せ一覧など章が 1 つの文書）は「No.27」（ID の番号）で示す。"""
+        s = self.section(rid)
+        if s:
+            return s
+        if rid in self.home:
+            doc, part = self.home[rid]
+            if doc in self.lists:
+                return self.doc_names.get(doc, doc), f"No.{list_no(rid)}"
+            return self.doc_names.get(doc, doc), (f"{_part(part)} 章" if part else "")
+        return rid, ""
 
     def groups(self, ids) -> list[tuple[str, list[str], list[str]]]:
         """[(見出し, [節や頁], [元の ID])]。同じ文書の同じ節は 1 つにまとめる（並びは最初に出た順）。"""
         out: dict[str, tuple[list[str], list[str]]] = {}
         for rid in _ids(ids):
-            s = self.section(rid)
-            if s:
-                key, sec = s
-            elif rid in self.home:
-                doc, part = self.home[rid]
-                key, sec = self.doc_names.get(doc, doc), (f"{_part(part)} 章" if part else "")
-            else:
-                key, sec = rid, ""
+            key, sec = self.place(rid)
             secs, raw = out.setdefault(key, ([], []))
             if sec and sec not in secs:
                 secs.append(sec)
@@ -135,9 +145,7 @@ class Refs:
         for key, secs, raw in self.groups(ids):
             first = {}
             for rid in raw:
-                s = self.section(rid)
-                sec = s[1] if s else (f"{_part(self.home[rid][1])} 章" if rid in self.home and self.home[rid][1] else "")
-                first.setdefault(sec, rid)
+                first.setdefault(self.place(rid)[1], rid)
             title = self.inputs.get(raw[0].split("-")[0], {}).get("name") if self.section(raw[0]) else ""
             links = [f'<a class="ref" href="#id-{esc(first[s])}" title="{esc("・".join(r for r in raw))}">{esc(s)}</a>'
                      for s in secs] or [f'<a class="ref" href="#id-{esc(raw[0])}" title="{esc("・".join(raw))}">{esc(key)}</a>']
@@ -163,6 +171,13 @@ def _ids(v) -> list[str]:
     if isinstance(v, dict):
         v = [v.get("id")] if v.get("id") else []
     return list(dict.fromkeys(str(x) for x in v if isinstance(x, str) and ID_RE.match(x.strip())))
+
+
+def list_no(rid: str) -> str:
+    """一覧の文書の番号: ID の番号の部分（DC-001 → 1、INQ-027 → 27、Q-04 → 4。数字だけでなければそのまま）。"""
+    m = ID_RE.match(str(rid))
+    num = m.group("num") if m else str(rid)
+    return str(int(num)) if num.isdigit() else num
 
 
 def _part(p: str) -> str:

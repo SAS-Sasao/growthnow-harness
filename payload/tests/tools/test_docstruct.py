@@ -237,3 +237,28 @@ def test_決定の記録の_Excel_にも改版履歴のシート(tmp_path):
         render_forms.REVISIONS = None
     wb = openpyxl.load_workbook(tmp_path / "d.xlsx")
     assert "改版履歴" in wb.sheetnames and wb["改版履歴"].cell(4, 3).value == "初版"
+
+
+def test_決定と問合せの根拠は一覧の名前と_No_で出し_ID_を並べない(tmp_path):
+    (tmp_path / "docs/00-project").mkdir(parents=True)
+    (tmp_path / "docs/00-project/decisions.yaml").write_text(
+        "meta: {renders_to: [{doc: DOC-P14, part: '1'}, {doc: DOC-R01, part: '7'}]}\nitems:\n"
+        "  - {id: DC-001, decision: 稼働日を決めた}\n  - {id: DC-004, decision: 体制を決めた}\n", encoding="utf-8")
+    cat = {"documents": [{"id": "DOC-P14", "name": "決定の記録", "formats": ["html", "xlsx"], "parts": [{"part": "1"}]},
+                         {"id": "DOC-R01", "name": "業務要件定義書", "formats": ["html"], "parts": [{"part": "1"}, {"part": "7"}]}]}
+    R = REFS.Refs(tmp_path, cat, INPUTS)
+    assert R.place("DC-004") == ("決定の記録", "No.4") and REFS.list_no("INQ-027") == "27"
+    assert R.slide_text(["DC-001", "DC-004"]) == "決定の記録 No.1・No.4"
+    assert R.in_list("DC-001") and not R.in_list("FN-001")
+    old = render.REF
+    render.REF = R
+    try:
+        h = render.ref_cell("basis", ["DC-001", "DC-004"])          # 根拠の列
+        assert ">No.1<" in h and ">DC-001<" not in h
+        h2 = render.ref_cell("decision", ["DC-001"])               # 決定の番号だけの列も同じ形
+        assert "決定の記録" in h2 and ">DC-001<" not in h2
+        assert "FN-001" in render.ref_cell("functions", ["FN-001"])   # 機能などは今までどおり
+        assert "決定の記録" in render.aux_html("decision", ["DC-001"])
+        assert render.ref_cell("根拠", "DC-004").count("No.4") == 1   # 生成器が見出しを日本語にした表の「根拠」の列
+    finally:
+        render.REF = old

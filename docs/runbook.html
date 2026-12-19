@@ -560,7 +560,7 @@ main{min-width:0}
 <ul>
 <li><strong>成果物の関連の図</strong>は成果物一覧（<code>index.html</code> と <code>DOC-X01_成果物一覧.xlsx</code> のシート「関連図」）にも出る。横軸がフェーズ、矢印が「内容を引き継ぐ」。関連は目録の各文書の <code>feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書き、図に出さない文書は <code>map: false</code></li>
 <li><strong>改版履歴</strong>は全部の成果物に出る（PowerPoint は目次の前の 1 枚、HTML は末尾、Excel はシート「改版履歴」、公的な様式は様式の改訂の欄、欄が無ければ末尾）。版と日付は承認のタグ（<code>req/vN</code>・<code>spec/vN</code>）から作り、変更の概要と承認者は <code>docs/00-project/revisions.yaml</code> に書く。タグを打つ前は「v(N+1)案」の行になる。<code>render.py --check</code> は版と日付を比べないので、タグを打っても作り直しを求めない</li>
-<li><strong>根拠の ID は文書の名前と場所で出す</strong>。RFP は「RFP §1.3」、他の成果物は「業務要件定義書 4 章」、同じ文書の中は PowerPoint なら「本書 p.12」、HTML なら節の番号とリンク。短い名前（「RFP」）が何を指すかは「この文書について」に書く</li>
+<li><strong>根拠の ID は文書の名前と場所で出す</strong>。RFP は「RFP §1.3」、決定の記録・問合せ一覧などの一覧は「決定の記録 No.4」「問合せ一覧 No.27」（ID の番号。根拠の列のほか、決定・問合せの番号だけの列と文の後ろの札も同じ形）、他の成果物は「業務要件定義書 4 章」、同じ文書の中は PowerPoint なら「本書 p.12」、HTML なら節の番号とリンク。短い名前（「RFP」）が何を指すかは「この文書について」に書く</li>
 <li><strong>表だけ・図だけの枚を作らない</strong>。スライドの対応表（<code>templates/slides/*.yaml</code>）の各節に <code>lead</code>（2〜4 文。この枚で何を言うか・どう読むか）、目録の各章に <code>lead</code>（1〜3 文）を書く。冒頭の文の無い表だけ・図だけの枚は <code>render_slides</code> の検査が警告し、目録に <code>purpose</code>・<code>readers</code>・<code>lead</code> が無いと spec_check が警告する（E1・E2。<code>feeds</code> の行き先が目録に無いと E3）</li>
 <li>本文の枚の見出しが目次の項目と合わない・章の扉の題が目次と違う・目次の頁がずれている、は <code>render_slides</code> の検査で崩れ（致命）になる</li>
 <li>業務要件定義書の第 7 部（決定の記録）も、PJ 計画書と同じく要約（分野ごとの件数と影響の広い決定）だけを出す。全件は決定の記録（DOC-P14）の Excel</li>

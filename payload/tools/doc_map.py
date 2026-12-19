@@ -4,6 +4,7 @@
 
 - 関連は目録（docs/documents.yaml）の各文書の `feeds` に持つ: `feeds: [DOC-R02]` か `feeds: [{to: DOC-R02, what: 業務要件から機能要件を起こす}]`
 - フェーズは文書の `phase`。無ければ成果物 ID の工程の文字から（目録の legend.phases の `letters`）。
+  分けた版（`split_of` を持つ文書。サブシステム別の版）は、もとのフェーズの右隣に `split_label`（「サブシステム別」）の列を立てて並べる
   `phase: 横断` の文書（用語集・問合せ一覧・決定の記録など）は列に置かず、図の下の帯に並べる（矢印は引かない）
 - 案件の入力の文書（RFP など）は project.yaml の `inputs`（`{id, label, name, file, feeds}`）。あれば左端に「入力」の列を足す
 - 配置（`layout`）は座標の一覧を返し、HTML（`svg`。拡大縮小する SVG）・Excel（`png`）・PowerPoint（render_slides の
@@ -117,6 +118,7 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
     廃止の文書と、map: false の文書（成果物一覧そのもの）は入れない。"""
     phs = phases(catalog)
     docs, order = {}, []
+    after: dict[str, str] = {}   # 分けた版の列 → 右隣に置くもとのフェーズ
     for x in inputs or []:
         if isinstance(x, dict) and x.get("id"):
             i = str(x["id"])
@@ -128,14 +130,20 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
         if not isinstance(d, dict) or not d.get("id") or d.get("status") == "廃止" or d.get("map") is False:
             continue
         i = str(d["id"])
-        docs[i] = {"id": i, "name": str(d.get("name", i)), "short": short_name(d), "sub": i, "phase": phase_of(d, phs),
+        base = ph = phase_of(d, phs)
+        if d.get("split_of") and ph != CROSS:   # 分けた版（サブシステム別の版。tools/subsystems.py）は、もとのフェーズの右隣の列に並べる
+            ph = str(d.get("split_label") or "分けた版")
+            after[ph] = base
+        docs[i] = {"id": i, "name": str(d.get("name", i)), "short": short_name(d), "sub": i, "phase": ph, "base_phase": base,
                    "feeds": _feeds(d.get("feeds")), "input": False}
         order.append(i)
     edges = [{"from": a, "to": f["to"], "what": f["what"]} for a in order for f in docs[a]["feeds"]
              if f["to"] in docs and docs[a]["phase"] != CROSS and docs[f["to"]]["phase"] != CROSS]
     names = [p["name"] for p in phs]
     used = {docs[i]["phase"] for i in order}
-    cols = ([INPUT] if INPUT in used else []) + [n for n in names if n in used] + sorted(used - set(names) - {INPUT, CROSS})
+    split_cols = {n: sorted(c for c, b in after.items() if b == n and c in used) for n in names}
+    cols = ([INPUT] if INPUT in used else []) + [c for n in names for c in ([n] if n in used else []) + split_cols[n]]
+    cols += sorted(used - set(cols) - {INPUT, CROSS})
     return {"phases": cols, "docs": docs, "order": order, "edges": edges,
             "cross": [i for i in order if docs[i]["phase"] == CROSS]}
 
@@ -157,7 +165,7 @@ def position_text(m: dict, doc_id: str, what: bool = True) -> list[str]:
     def say(xs, verb):
         parts = [f"{x['name']}" + (f"（{x['what']}）" if x["what"] and what else "") for x in xs]
         return "、".join(parts) + verb
-    out = [f"この文書は{d['phase']}のフェーズの成果物である。" if d["phase"] not in (CROSS, INPUT)
+    out = [f"この文書は{d.get('base_phase') or d['phase']}のフェーズの成果物である。" if d["phase"] not in (CROSS, INPUT)
            else "この文書はフェーズをまたいで使う成果物である。"]
     out.append(("この文書は、" + say(prev, "を受けて作る。")) if prev else "この文書は、案件の最初に作る（前の成果物を受けない）。")
     out.append(("内容は、" + say(nxt, "へ引き継ぐ。")) if nxt else "この文書の内容を受ける次の成果物は、目録にまだ無い。")

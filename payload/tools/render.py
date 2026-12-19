@@ -22,6 +22,8 @@
 - 成果物一覧（DOC-X01。Excel と index.html の先頭の表）を目録から作る。凡例は目録の legend
 - 体裁（表の列幅・Excel の折り返し・行の高さ・印刷・見出しの固定）は tools/doc_layout.py の既定。文書の layout で上書きする
 - Excel の選択肢の列には docs/lists.yaml の一覧からプルダウンを付ける（目録の lists）
+- 目録で split を持つ文書（システム要件定義書）は、原本にサブシステムの定義があれば全体の版とサブシステム別の版
+  （{ID}-SS01 …）に分けて作る（tools/subsystems.py）。定義が無ければ 1 冊
 """
 from __future__ import annotations
 
@@ -44,6 +46,7 @@ import people
 import pj_manage
 import refs as REFS
 import revisions as REV
+import subsystems as SUBSYS
 import doc_layout as DL
 import doc_style as ST
 import render_forms
@@ -71,6 +74,7 @@ TITLES = {
 render_forms.YAML_TITLES.update(TITLES)   # 文の中の「…yaml」を文書の中の名前に置き換える（人が読む面に YAML を出さない）
 # 項目名の日本語の見出し（無いものはキーのまま出す）
 LABELS = {
+    "subsystem": "サブシステム",   # tools/subsystems.py（分けた版では名前で出す）
     "id": "ID", "name": "名前", "title": "題名", "text": "本文", "kind": "種類", "source": "出典", "route": "行き先",
     "handling": "扱い", "reason": "理由", "requests": "要望", "target_roles": "対象", "process": "業務フロー",
     "problem": "課題", "change": "変えること", "as_is": "今", "to_be": "これから", "system_scope": "システムの範囲",
@@ -1218,6 +1222,11 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
     for key, val in items:
         if key in ("meta", "diagram") or (only and key not in only) or key in skip:
             continue
+        if key in ("subsystems", "subsystems_common"):   # サブシステムの定義は全体の版の構成の章にだけ出す（tools/subsystems.py）
+            if key == "subsystems" and (part or {}).get("subsystem_overview"):
+                out.append(SUBSYS.overview_html(SPLIT.get("srcs") or {rel: doc}, SPLIT.get("docs") or {}, esc,
+                                                lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x)))
+            continue
         if is_plan and key in pj_manage.HTML_KEYS:   # PJ の目標と達成基準・PJ の運営（文＋表＋図。tools/pj_manage.py）
             out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat))
             continue
@@ -1246,6 +1255,7 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
 
 _FIG_DATA: dict = {}
 _FIG_DOC = ""
+SPLIT: dict = {}   # サブシステムごとに分けたとき: {srcs: 全部の原本, docs: {SS-01: (文書の名前, HTML のファイル名)}}（render が入れる）
 
 
 def _figure(kind: str) -> str:
@@ -1361,8 +1371,12 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
         head = f"{no}." if lv == 1 else no
         out.append(f'<h2 id="p{esc(p["part"])}"><span class="no">{esc(head)}</span>{esc(p["name"])}</h2>')
         toc.append((lv, head, str(p["name"]), f'p{p["part"]}'))
-        if p.get("lead"):   # 章の冒頭の 1〜3 文（何を言う章か・どう読むか。オーナー 2026-12-20「表だけ・絵だけにしない」）
+        if p.get("lead") and not p.get("see_only"):   # 章の冒頭の 1〜3 文（何を言う章か・どう読むか。オーナー 2026-12-20「表だけ・絵だけにしない」）
             out.append(f'<p class="sec-lead">{linkify(say(str(p["lead"])))}</p>')
+        if p.get("split_note"):   # サブシステムごとに分けた版の注記（どの行を載せたか・全体の版の参照。tools/subsystems.py）
+            out.append(p["split_note"])
+        if p.get("see_only"):     # 全サブシステムに共通の章: 注記（冒頭の文の代わり）だけ
+            continue
         rels = parts.get((d["id"], str(p["part"])), [])
         fb = p.get("fallback") if isinstance(p.get("fallback"), dict) else None
         if not rels and fb:
@@ -1401,7 +1415,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
                 next_sec[no] = k
             sub = f"{no}-{k}"
             anchor = f'p{p["part"]}-{k}'
-            name = title_of(rel, srcs[rel])
+            name = str(p.get("section_name") or title_of(rel, srcs[rel]))   # 節の名前（目録の section_name。無ければ原本の題）
             out.append(f'<h3 id="{esc(anchor)}"><span class="no">{esc(sub)}</span>{esc(name)}</h3>')   # 原本の場所は社内の _trace.html にだけ出す
             toc.append((lv + 1, sub, name, anchor))
             if rel.endswith("inquiries.yaml") and d["id"] != INQ_DOC:   # 問合せの全量は問合せ一覧（オーナー 2026-12-20）
@@ -2323,6 +2337,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     lists, list_notes = DL.load_lists(root)
     srcs = sources(root)
     parts, no_meta = assign(catalog, srcs)
+    catalog, parts, views = SUBSYS.expand(catalog, parts, srcs)   # サブシステムごとに分ける（定義が無ければ 1 冊のまま）
+    SPLIT.clear()
+    if views:
+        SPLIT.update({"srcs": srcs, "docs": {str(x["subsystem"]): (x["name"], SUBSYS.html_name(x))
+                                             for x in catalog.get("documents") or [] if x.get("subsystem")}})
     global PEOPLE   # 人の呼び名（HTML・Excel・Word・様式の全部で、人は ID で見せない）
     PEOPLE = render_forms.PEOPLE = people.People(next((x.get("items") for r, x in srcs.items()
                                                        if r.endswith("stakeholders.yaml") and isinstance(x, dict)), None))
@@ -2375,13 +2394,16 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         revs = REV.rows(root, d["id"], tag_prefix(d), rels, (ver, status_), today, PEOPLE.name)   # 改版履歴（全部の形式に同じ行）
         render_forms.REVISIONS = REV.table_rows(revs)
         fmts = d.get("formats") or ["html"]
+        vs = views.get(d["id"], srcs)   # サブシステムごとに分けた版は、その版の行に絞った原本で作る
         form = d.get("form") if isinstance(d.get("form"), dict) else None
         (out / stem).parent.mkdir(parents=True, exist_ok=True)
         if "html" in fmts:
             name = f"{stem}.html"
-            data = {**base_data, **{pathlib.PurePosixPath(r).stem: srcs[r] for r in rels
-                                    if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}}   # この文書の原本が勝つ
-            pages[name] = document_html(d, parts, srcs, no_meta, project, version(root, d.get("stage", "")), today,
+            data = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels
+                                    if isinstance(vs[r], dict) and not vs[r].get("_broken")}}   # この文書の原本が勝つ
+            if d["id"] in views:
+                data["_subsystems_srcs"] = srcs   # サブシステムの構成の図は全部の原本で数える
+            pages[name] = document_html(d, parts, vs, no_meta, project, version(root, d.get("stage", "")), today,
                                         root, name, data, revs)
             figs[d["id"]] = pages[name].count('<figure class="fig"')
             files.append(name)
@@ -2417,8 +2439,10 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         elif "xlsx" in fmts and not form and d.get("xlsx") == "req":   # システム要件定義書: 機能要件（業務単位）・画面一覧・遷移・状態（tools/req_sheet.py）
             import req_sheet
             name = f"{stem}.xlsx"
-            rdata = {**base_data, **{pathlib.PurePosixPath(r).stem: srcs[r] for r in rels
-                                     if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}}
+            rdata = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels
+                                     if isinstance(vs[r], dict) and not vs[r].get("_broken")}}
+            if d["id"] in views:   # サブシステムごとに分けた版: 全体の版はサブシステムの一覧のシート、別の版は状態をその業務に絞る
+                rdata["_split"] = {"srcs": srcs, "subsystem": d.get("subsystem"), "docs": catalog.get("documents") or []}
             w = req_sheet.build(rdata, out / name, today, d.get("layout"), lists)
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
@@ -2455,23 +2479,26 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                     break
         if "pptx" in fmts:   # スライド（tools/render_slides.py。templates/slides/ の対応表の document.id で文書と結ぶ）
             name = f"{stem}.pptx"
-            mp = slide_maps.get(d["id"])
+            mp = slide_maps.get(d["id"]) or slide_maps.get(d.get("split_of"))   # サブシステム別の版は、もとの文書の対応表で作る
             if mp is None:
                 errors.append(f"{d['id']}: formats に pptx があるが、templates/slides/ に document.id が {d['id']} の対応表が無い")
             elif slides == "plan":
-                slide_plan.append((d["id"], name, mp))
+                slide_plan.append((d["id"], name, mp, SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else None))
                 slide_revs[d["id"]] = render_forms.REVISIONS
                 files.append(name)
             else:
                 lib = slides_lib()
-                lib.FRONT[d["id"]] = {"revisions": render_forms.REVISIONS}   # 改版履歴の枚（HTML・Excel と同じ行）
+                lib.FRONT[d["id"]] = {"revisions": render_forms.REVISIONS,   # 改版履歴の枚（HTML・Excel と同じ行）
+                                      "catalog": catalog}   # この文書について・位置づけは、サブシステムごとに分けた版を含む目録で作る
                 old_p = out / name
-                if old_p.exists() and not lib.stale_reasons(root, old_p, mp, revisions=render_forms.REVISIONS, strict=True):
+                variant = SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else None   # サブシステムごとに分けた版
+                if old_p.exists() and not lib.stale_reasons(root, old_p, mp, revisions=render_forms.REVISIONS, strict=True, variant=variant,
+                                                            catalog=catalog):
                     files.append(name)   # 原本・生成器が作った時のまま。作り直さない（バイナリの差分を出さない）
                     slide_res[d["id"]] = {"kept": True}
                 else:
                     try:
-                        r_ = lib.build(root, out / name, mp, office_fit)
+                        r_ = lib.build(root, out / name, mp, office_fit, variant=variant)
                     except Exception as ex:   # 握り潰さない: 失敗として数え、終了コード 1 にする
                         errors.append(f"{d['id']}: スライドを作れなかった（{type(ex).__name__}: {ex}）")
                     else:
@@ -2558,7 +2585,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             elif rels_of.get(c["owner"]) and not made.get(c["owner"]):   # 原本はあるのに作れていない（元の YAML がまだ無い「未着手」は対象外）
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が作られていない")
     return {"documents": [(d["id"], fs) for d, fs in written], "no_meta": sorted(no_meta), "orphans": orphans,
-            "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs,
+            "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "catalog": catalog,
             "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links}
 
 
@@ -2600,12 +2627,13 @@ def check(root: pathlib.Path, out: pathlib.Path) -> list[str]:
                 [f"原本に無い（古い）: {n}" for n in sorted(set(have) - set(want))]
         diffs += [f"作れない: {e}" for e in res["errors"]]
         # スライドはバイトで比べられないので、作った時の原本の指紋（pptx の文書のプロパティ）を今の原本と比べる
-        want_pptx = {name for _, name, _ in res["slides"]}
-        for did, name, mp in res["slides"]:
+        want_pptx = {x[1] for x in res["slides"]}
+        for did, name, mp, variant in res["slides"]:
             if not (out / name).exists():
                 diffs.append(f"無い: {name}")
                 continue
-            for why in slides_lib().stale_reasons(root, out / name, mp, revisions=res["slide_revisions"].get(did)):
+            for why in slides_lib().stale_reasons(root, out / name, mp, revisions=res["slide_revisions"].get(did), variant=variant,
+                                                  catalog=res["catalog"]):
                 diffs.append(f"古い: {name}（{why}）")
         for p in generated_files(out):
             n = p.relative_to(out).as_posix()

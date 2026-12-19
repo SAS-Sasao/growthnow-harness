@@ -923,8 +923,9 @@ class Deck:
         if parts:
             textbox(s, MARGIN, NOTE_TOP, W - 2 * MARGIN, Inches(0.46), "　｜　".join(parts), pt=SIZES["note"], color=MUTED, name="詳細と注記")
 
-    def chapter_slide(self, title, lead=""):
-        self.chapter += 1
+    def chapter_slide(self, title, lead="", no=None):
+        """no: 章の番号を指定する（サブシステムごとに分けた版が前に足す章は 0。後ろの章の番号を分けない版とそろえる）。"""
+        self.chapter = int(no) if no is not None else self.chapter + 1
         e = {"lv": 1, "no": f"{self.chapter}.", "name": title, "slide": len(self.prs.slides)}
         self.toc.append(e)
         self.path = [e, None, None]
@@ -2861,15 +2862,20 @@ def load_doc_names(root: pathlib.Path) -> None:
                     DOC_NAMES[str(d["id"])] = str(d["name"])
 
 
+VIEW = None   # 分けた版（サブシステムごと）を作るとき、読んだ原本を絞る関数 (相対パス, 中身) -> 中身。render が variant で入れる
+
+
 def load_yaml(root: pathlib.Path, rel: str):
     p = find_source(root, rel)
     if p is None:
         return None
     try:
-        READ.add(p.resolve().relative_to(pathlib.Path(root).resolve()).as_posix())
+        key = p.resolve().relative_to(pathlib.Path(root).resolve()).as_posix()
     except ValueError:
-        READ.add(str(p))
-    return yaml.safe_load(p.read_text(encoding="utf-8"))
+        key = str(p)
+    READ.add(key)
+    data = yaml.safe_load(p.read_text(encoding="utf-8"))
+    return VIEW(key, data) if VIEW else data
 
 
 def load_checklist(name):
@@ -2887,15 +2893,64 @@ def checklist_ids(cl) -> list[str]:
 
 
 # ---------------------------------------------------------------- 見本を作る（対応表に従う）
+def variant_slides(root: pathlib.Path, m: dict, variant: dict) -> dict:
+    """分けた版（tools/subsystems.py の slide_variant）の対応表: 文書の ID と題を替え、全体の版を参照する章の枚を除き、
+    行の無い表・集計の枚を除き（絞った原本で 0 件）、中身の無くなった章の扉を除き、構成・範囲・参照の枚を足す。
+    詳細の帯の成果物 ID も、この版の ID にする。"""
+    m = dict(m)
+    old_id = m["document"]["id"]
+    m["document"] = {**m["document"], **{k: v for k, v in variant["doc"].items() if v}}
+    skip = set(variant.get("skip") or [])
+    new_id = m["document"]["id"]
+    out = []
+    for sec in m["slides"]:
+        sec = dict(sec)
+        names = [pathlib.PurePosixPath(x).name for x in sec_sources(sec)]
+        if sec["type"] != "chapter" and names and skip and all(n in skip for n in names):
+            continue
+        if sec["type"] in ("table", "tally", "screens", "screen_flow") and isinstance(sec.get("source"), str) \
+                and source_exists(root, sec["source"]) and not select_items(root, sec):
+            continue
+        if new_id != old_id and isinstance(sec.get("detail"), str):
+            sec["detail"] = re.sub(rf"{re.escape(old_id)}(?![-A-Z0-9])", new_id, sec["detail"])
+        out.append(sec)
+    keep = []
+    for i, sec in enumerate(out):   # 次が章の扉か付録か終わりなら、中身の無い章
+        nxt = out[i + 1] if i + 1 < len(out) else None
+        if sec["type"] == "chapter" and (nxt is None or nxt["type"] in ("chapter", "appendix")):
+            continue
+        keep.append(sec)
+    at = next((i for i, x in enumerate(keep) if x["type"] == "appendix"), len(keep))
+    m["slides"] = list(variant.get("prepend") or []) + keep[:at] + list(variant.get("append") or []) + keep[at:]
+    return m
+
+
 def render(root: pathlib.Path, out: pathlib.Path, mapping_path: pathlib.Path = MAPPING, template: pathlib.Path = TEMPLATE,
-           file_name: str | None = None) -> dict:
-    """対応表 1 つから pptx を 1 つ作る。file_name: 出力のファイル名（省略すると {文書 ID}_{file_name}.pptx）。"""
+           file_name: str | None = None, variant: dict | None = None) -> dict:
+    """対応表 1 つから pptx を 1 つ作る。file_name: 出力のファイル名（省略すると {文書 ID}_{file_name}.pptx）。
+    variant: 分けた版（tools/subsystems.py の slide_variant）。原本を絞って読み、枚を足し引きする。"""
+    global VIEW
     m = yaml.safe_load(mapping_path.read_text(encoding="utf-8"))
     READ.clear()
+    VIEW = variant.get("view") if variant else None
+    try:
+        return _render(root, out, m, mapping_path, template, file_name, variant)
+    finally:
+        VIEW = None
+
+
+def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     global PEOPLE
     PEOPLE = PPL.load_names(root) if hasattr(PPL, "load_names") else PPL.load(root)   # 人の呼び名と、人以外の ID の名前（文の言い換え）
     index_names(root)
     load_doc_names(root)
+    if variant:
+        for rel in mapping_sources(mapping_path) + list(variant.get("reads") or []):   # 除いた枚の原本も、作った元として指紋に残す
+            if source_exists(root, rel):
+                load_yaml(root, rel)
+        m = variant_slides(root, m, variant)
+        DOC_NAMES.update({str(k): str(v) for k, v in (variant.get("doc_names") or {}).items()})
+        DOC_NAMES[m["document"]["id"]] = str(variant["doc"].get("title") or DOC_NAMES.get(m["document"]["id"], ""))
     if not template.exists():
         build_template(template)
     prs = Presentation(str(template))
@@ -2913,7 +2968,7 @@ def render(root: pathlib.Path, out: pathlib.Path, mapping_path: pathlib.Path = M
     s.placeholders[1].text = "\n".join([str(pj.get("name") or doc.get("project", "案件の名前")),
                                         "版: 作業中（未承認）", f"文書 ID: {doc['id']}"])
     global REF
-    cat = load_yaml(root, "docs/documents.yaml") or {}
+    cat = (FRONT.get(doc["id"]) or {}).get("catalog") or load_yaml(root, "docs/documents.yaml") or {}   # render.py は分けた版を含む目録を渡す
     REF = REFS.Refs(root, cat, REFS.load_inputs(root))
     revs = (FRONT.get(doc["id"]) or {}).get("revisions")
     if revs is None:   # render.py を通さずに作るとき: 承認のタグと改版の記録から（承認前の行は出さない）
@@ -2923,7 +2978,7 @@ def render(root: pathlib.Path, out: pathlib.Path, mapping_path: pathlib.Path = M
     deck.front = False
     for sec in m["slides"]:
         if sec["type"] == "chapter":
-            deck.chapter_slide(sec["title"], sec.get("lead", ""))
+            deck.chapter_slide(sec["title"], sec.get("lead", ""), sec.get("no"))
             continue
         if sec["type"] != "appendix" and not sec.get("appendix"):   # 付録は自分で章を立て、表ごとに節にする
             deck.section(sec_name(sec))
@@ -2942,13 +2997,13 @@ def render(root: pathlib.Path, out: pathlib.Path, mapping_path: pathlib.Path = M
     path = out / (file_name or f"{doc['id']}_{doc.get('file_name', 'slides')}.pptx")
     prs.save(path)
     covers = sorted({c for x in deck.slides for c in x["covers"]})
-    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs}
+    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs, "catalog": cat}
 
 
 # ---------------------------------------------------------------- 文書の作り（オーナー 2026-12-20）
 # 表紙 → この文書について → この文書の位置づけ → 改版履歴 → 目次 → 本編。本編の枚は題の上に目次の項目と同じ見出し。
 REF = REFS.Refs()   # 根拠の ID → 文書の名前と節・頁（render が案件で入れ替える）
-FRONT: dict = {}    # 文書 ID → {"revisions": [[版, 日付, 変更の概要, 承認者]]}。render.py が承認の状態から入れる
+FRONT: dict = {}    # 文書 ID → {"revisions": [[版, 日付, 変更の概要, 承認者]], "catalog": 目録}。render.py が承認の状態と、分けた版を含む目録を入れる
 
 
 def sec_name(sec) -> str:
@@ -5287,6 +5342,147 @@ RENDERERS = {"master_schedule": r_master_schedule, "tally": r_tally, "gates": r_
 RENDERERS["screen_flow"] = r_screen_flow
 TYPE_LABEL["screen_flow"] = "画面の遷移図"
 
+
+# ---------------------------------------------------------------- サブシステムごとに分けた版（tools/subsystems.py の slide_variant が足す枚）
+def _owner(v) -> str:
+    vals = v if isinstance(v, list) else ([v] if v not in (None, "") else [])
+    return "・".join(PEOPLE.name(x) if PEOPLE.is_person(x) else str(x) for x in vals) or "—"
+
+
+def _count_text(c: dict) -> str:
+    import subsystems as SS
+    return SS.count_text(c or {})
+
+
+def lead_table(deck, title, lead, cols, rows, widths, align=None, detail=None, covers=None):
+    """上に「何を言いたいか・どう読むか」の文、下に表の枚。入らない行は次の枚へ（続き。文は繰り返す）。"""
+    width = W - 2 * MARGIN
+    pt = SIZES["body"] - 2
+    lead = human(lead)
+    lh = text_h(lead, width, pt, pad=Inches(0.06))
+    top = BODY_TOP + lh + Inches(0.12)
+    tot = sum(widths)
+    ws = [int(width * k / tot) for k in widths]
+    avail = (TABLE_ROOM - top - HEAD_H) / ROW_SCALE
+    pages, cur, used = [], [], 0
+    for r in [[human(c) if isinstance(c, str) else c for c in r] for r in rows]:
+        h = row_height(r, ws, SIZES["table"])
+        if cur and used + h > avail:
+            pages.append(cur)
+            cur, used = [], 0
+        cur.append(r)
+        used += h
+    pages.append(cur)
+    made = []
+    for k, chunk in enumerate(pages):
+        t = title if len(pages) == 1 else (f"{title}（{k + 1}/{len(pages)}）" if k == 0 else f"{title}（続き {k + 1}/{len(pages)}）")
+        sl = deck.add("図・表", t, covers=covers or [], detail=detail)
+        textbox(sl, MARGIN, BODY_TOP, width, lh, lead, pt=pt, color=AI, name="この頁で言うこと")
+        table(sl, MARGIN, top, width, cols, chunk, widths, align)
+        made.append(sl)
+    return made
+
+
+def r_subsystems(deck, root, sec):
+    """全体の版: サブシステムの一覧（文＋表）と、構成の図（文＋絵。やり取りの番号つきの矢印と共通の部分の帯）。"""
+    rows = sec.get("rows") or []
+    nm = sec.get("names") or {}
+    n = sum(1 for r in rows if r["id"] in nm)
+    multi = sec.get("multi") or []
+    lead = (f"システム要件を {n} 個のサブシステムに分けて書く。各版にはそのサブシステムの行だけを載せ、"
+            "ログイン・メニューの画面や非機能要件・アーキテクチャなど全サブシステムに共通の行はこの全体の版に載せる。"
+            f"複数のサブシステムに属する行（{len(multi)} 件）は、属する全部の版に載せた。")
+    trows = [[r["name"], r.get("scope") or "—", _owner(r.get("owner")), _count_text(r.get("counts")),
+              (r["doc"]["name"] if r.get("doc") else ("この全体の版" if r["id"] == "共通" else "—"))] for r in rows]
+    lead_table(deck, f"サブシステム {n} 個と共通の部分", lead, ["サブシステム", "受け持つ範囲", "持ち主", "行の数", "版"], trows,
+               [2.0, 4.2, 1.8, 2.2, 2.2], detail=sec.get("detail"))
+    # 構成の図
+    defs = [r for r in rows if r["id"] in nm]
+    lns = [x for x in sec.get("links") or [] if x["from"] in nm and x["to"] in nm and x["from"] != x["to"]]
+    sl = deck.add("図・表", "サブシステムの構成とやり取り", detail=sec.get("detail"))
+    width = W - 2 * MARGIN
+    pt = SIZES["body"] - 2
+    lead2 = human("箱がサブシステム（版を分ける単位）、上を回る矢印がサブシステムの間のやり取り（番号は下の表）、"
+                  "下の帯が全サブシステムに共通の部分である。共通の部分は全体の版に載せる。")
+    lh = text_h(lead2, width, pt, pad=Inches(0.06))
+    textbox(sl, MARGIN, BODY_TOP, width, lh, lead2, pt=pt, color=AI, name="この頁で言うこと")
+    gap = Inches(0.35)
+    k = len(defs)
+    bw = min(Inches(2.6), int((width - (k - 1) * gap) / max(k, 1)))
+    x0 = MARGIN + int((width - (k * bw + (k - 1) * gap)) / 2)
+    lv = Inches(0.26)
+    y_lines = BODY_TOP + lh + Inches(0.2)
+    top = y_lines + len(lns) * lv + (Inches(0.12) if lns else 0)
+    bpt = SIZES["box"]
+    texts = {r["id"]: [{"t": r["name"], "bold": True}, {"t": _count_text(r.get("counts")), "pt": max(MIN_PT, bpt - 2), "muted": True}] for r in defs}
+    bh = max(text_h(r["name"], bw - Inches(0.1), bpt) + text_h(_count_text(r.get("counts")), bw - Inches(0.1), max(MIN_PT, bpt - 2)) for r in defs) if defs else Inches(0.6)
+    shapes, xs = {}, {}
+    for i, r in enumerate(defs):
+        xs[r["id"]] = x0 + i * (bw + gap)
+        shapes[r["id"]] = box(sl, xs[r["id"]], top, bw, bh, texts[r["id"]], pt=bpt, fill=AI_TINT, line=AI, name=f"サブシステム:{r['name']}")
+    import subsystems as SS
+    for e in SS.link_layout([r["id"] for r in defs], lns):   # 長い線ほど上の段・外側の口（HTML の図と同じ置き方）
+        x = e["link"]
+        (ka, na), (kb, nb) = e["from_port"], e["to_port"]
+        xa = xs[x["from"]] + int(bw * (ka + 1) / (na + 1))
+        xb = xs[x["to"]] + int(bw * (kb + 1) / (nb + 1))
+        ly = y_lines + e["level"] * lv + Inches(0.12)
+        _seg(sl, (xa, top), (xa, ly), name="やり取り")
+        _seg(sl, (xa, ly), (xb, ly), name="やり取り")
+        _seg(sl, (xb, ly), (xb, top), arrow=True, name="やり取り")
+        textbox(sl, min(xa, xb) + abs(xb - xa) // 2 - Inches(0.2), ly - Inches(0.25), Inches(0.4), Inches(0.24), circled(e["no"]),
+                pt=MIN_PT, bold=True, color=AI, align=PP_ALIGN.CENTER, name="やり取りの番号")
+    cy = top + bh + Inches(0.35)
+    com = next((r for r in rows if r["id"] == "共通"), {})
+    ctext = [{"t": "共通の部分（全体の版）", "bold": True},
+             {"t": f"{com.get('scope') or ''}（{_count_text(com.get('counts'))}）", "pt": max(MIN_PT, bpt - 2), "muted": True}]
+    ch = text_h(ctext[0]["t"], width - Inches(0.2), bpt) + text_h(ctext[1]["t"], width - Inches(0.2), max(MIN_PT, bpt - 2))
+    for r in defs:
+        cx = xs[r["id"]] + bw // 2
+        _seg(sl, (cx, top + bh), (cx, cy), dash=True, arrow=True, color=MUTED, name="共通の部分を使う")
+    box(sl, MARGIN, cy, width, ch, ctext, pt=bpt, fill=PAPER, line=MUTED, dash=True, name="共通の部分")
+    ty = cy + ch + Inches(0.15)
+    lrows = [[circled(i), nm.get(x["from"], x["from"]), nm.get(x["to"], x["to"]), x.get("what") or "—"] for i, x in enumerate(lns, 1)]
+    if lrows:
+        lw = [0.6, 2.2, 2.2, 7.0]
+        if ty + (table_height(lrows, lw, width) * ROW_SCALE) <= TABLE_ROOM:
+            table(sl, MARGIN, ty, width, ["番号", "から", "へ", "やり取りするもの"], lrows, lw, ["c", "l", "l", "l"])
+        else:   # 図の下に入らなければ、次の枚に文と表で出す
+            lead_table(deck, "サブシステムの間のやり取り", "前の枚の図の矢印の番号ごとに、どのサブシステムからどのサブシステムへ何を渡すかを並べた。",
+                       ["番号", "から", "へ", "やり取りするもの"], lrows, lw, ["c", "l", "l", "l"], detail=sec.get("detail"))
+
+
+def r_subsystem_card(deck, root, sec):
+    """サブシステム別の版の冒頭: このサブシステムが受け持つ範囲・業務・持ち主・行の数・やり取り（文＋表）。"""
+    nm = sec.get("names") or {}
+    me = sec.get("ss")
+    lead = (f"この版は「{sec.get('name')}」に属する機能・画面などの行だけを載せる。ほかのサブシステムにも属する行は、属する全部の版に載せた。"
+            f"全サブシステムに共通の部分（ログイン・メニュー・非機能要件・アーキテクチャ・技術スタック・用語・範囲）は{sec.get('whole')}を見る。")
+    lns = sec.get("links") or []
+    rows = [["受け持つ範囲", sec.get("scope") or "—"],
+            ["業務", "、".join(str(named(x)) for x in sec.get("processes") or []) or "—"],
+            ["持ち主", _owner(sec.get("owner"))],
+            ["行の数", _count_text(sec.get("counts"))]]
+    for x in lns:
+        other = x["to"] if x["from"] == me else x["from"]
+        way = "へ渡す" if x["from"] == me else "から受ける"
+        rows.append([f"{nm.get(other, other)}{way}", x.get("what") or "—"])
+    rows.append(["共通の部分", f"{sec.get('whole')}（{sec.get('whole_id')}）"])
+    lead_table(deck, f"{sec.get('name')}の範囲", lead, ["項目", "中身"], rows, [2.6, 9.4], detail=sec.get("detail"))
+
+
+def r_subsystem_refs(deck, root, sec):
+    """サブシステム別の版の終わり: 全体の版を参照する章の一覧（文＋表）。"""
+    lead = (f"次の章は全サブシステムに共通なので、この版には載せていない。{sec.get('whole')}の同じ章を見る。"
+            f"「{sec.get('name')}」に固有の値があれば、原本の行にこのサブシステムを割り当てるとこの版に載る。")
+    rows = [[f"第 {p} 部", n, f"{sec.get('whole')} 第 {p} 部"] for p, n in sec.get("parts") or []]
+    lead_table(deck, "共通の部分は全体の版を見る", lead, ["章", "中身", "見る所"], rows or [["—", "—", "—"]], [1.4, 4.6, 6.0],
+               detail=sec.get("detail"))
+
+
+RENDERERS.update({"subsystems": r_subsystems, "subsystem_card": r_subsystem_card, "subsystem_refs": r_subsystem_refs})
+TYPE_LABEL.update({"subsystems": "サブシステムの構成", "subsystem_card": "サブシステムの範囲", "subsystem_refs": "共通の部分の参照"})
+
 # ---------------------------------------------------------------- 人が読む成果物の置き場（オーナーの指示 2026-12-19）
 STAGE_DIRS = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test", "B": "50-build", "I": "60-infra"}
 
@@ -5338,14 +5534,19 @@ def _sha(path: pathlib.Path) -> str:
     return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()[:16]
 
 
-def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLATE) -> str:
-    """生成器の版: この生成器・様式の決め事・様式の pptx・対応表・記載事項の一覧の中身の指紋。どれかが変われば作り直しが要る。"""
+def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLATE, variant: dict | None = None) -> str:
+    """生成器の版: この生成器・様式の決め事・様式の pptx・対応表・記載事項の一覧の中身の指紋。どれかが変われば作り直しが要る。
+    分けた版（variant）は、分け方の生成器（tools/subsystems.py）と版の名前も入れる。"""
     m = yaml.safe_load(pathlib.Path(mapping_path).read_text(encoding="utf-8"))
     files = [pathlib.Path(__file__).resolve(), pathlib.Path(DS.__file__).resolve(), DS.STYLE, pathlib.Path(template), pathlib.Path(mapping_path),
              pathlib.Path(doc_map.__file__).resolve(), pathlib.Path(REFS.__file__).resolve(), pathlib.Path(REV.__file__).resolve()]
     files += [CHECKLISTS / c["file"] for c in m.get("checklists", [])]
     files += [pathlib.Path(RM.__file__).resolve(), RM.COMMON_SCREENS]   # 機能要件の業務単位・画面の遷移の組み立て
+    if variant:
+        files.append(pathlib.Path(__file__).resolve().parent / "subsystems.py")
     h = hashlib.sha256()
+    if variant:
+        h.update(str(variant.get("key", "")).encode() + b"\0")
     for f in files:
         h.update(f.name.encode() + b"\0" + (f.read_bytes() if f.exists() else b"(none)") + b"\0")
     return h.hexdigest()[:16]
@@ -5380,18 +5581,28 @@ def revisions_digest(rows, strict: bool = False) -> str:
     return hashlib.sha256(t.encode()).hexdigest()[:16]
 
 
+def map_digest(root: pathlib.Path, cat: dict) -> str:
+    """成果物の関連の図（位置づけの枚）の中身の指紋。目録に文書が増える（サブシステムごとに分けた版など）と変わる。"""
+    m = doc_map.model(cat or {}, REFS.load_inputs(root))
+    t = json.dumps({"phases": m["phases"], "docs": m["docs"], "edges": m["edges"]}, ensure_ascii=False, sort_keys=True, default=str)
+    return hashlib.sha256(t.encode()).hexdigest()[:16]
+
+
 def stale_reasons(root: pathlib.Path, path: pathlib.Path, mapping_path: pathlib.Path, template: pathlib.Path = TEMPLATE,
-                  revisions=None, strict: bool = False) -> list:
+                  revisions=None, strict: bool = False, variant: dict | None = None, catalog: dict | None = None) -> list:
     """pptx が今の原本・生成器で作ったものか。違えば理由の一覧（空なら新しい）。網羅の残りもここで拾う。
-    revisions: いまの改版履歴の行（render.py が渡す）。strict は revisions_digest を参照。"""
+    revisions: いまの改版履歴の行（render.py が渡す）。strict は revisions_digest を参照。
+    variant: 分けた版（tools/subsystems.py の slide_variant）。catalog: 位置づけの図に使う目録（render.py は分けた版を含む目録を渡す）。"""
     st = read_stamp(path)
     if not st:
         return ["作った元の記録（文書のプロパティ）が無い。render.py で作り直す"]
     out = []
     if revisions is not None and st.get("revisions_strict" if strict else "revisions") != revisions_digest(revisions, strict):
         out.append("改版履歴（承認のタグ・改版の記録）が、作った後に変わった")
-    if st.get("generator") != generator_digest(mapping_path, template):
+    if st.get("generator") != generator_digest(mapping_path, template, variant):
         out.append("生成器・様式・対応表・記載事項の一覧のどれかが、作った後に変わった")
+    if catalog is not None and st.get("map") != map_digest(root, catalog):
+        out.append("成果物の関連（位置づけの図）が、作った後に変わった")
     for rel, h in sorted((st.get("sources") or {}).items()):
         f = pathlib.Path(root) / rel
         if not f.exists():
@@ -5406,25 +5617,27 @@ def stale_reasons(root: pathlib.Path, path: pathlib.Path, mapping_path: pathlib.
     return out
 
 
-def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path, office_fit: str = "auto", template: pathlib.Path = TEMPLATE) -> dict:
+def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path, office_fit: str = "auto", template: pathlib.Path = TEMPLATE,
+          variant: dict | None = None) -> dict:
     """対応表 1 つから pptx を作り、Office で測って直し（auto で Office があるときだけ）、網羅と崩れを検査し、作った元を記録する。
     返す: {path, slides, coverage, missing（必須の一覧の残りの数）, issues（崩れ）, fit}。"""
     global ROW_SCALE
     ROW_SCALE = ROW_SCALE_BASE   # 前の対応表で上げた倍率を持ち越さない
     out_file = pathlib.Path(out_file)
     out_file.parent.mkdir(parents=True, exist_ok=True)
-    res = render(root, out_file.parent, pathlib.Path(mapping_path), template, file_name=out_file.name)
+    res = render(root, out_file.parent, pathlib.Path(mapping_path), template, file_name=out_file.name, variant=variant)
     fit = {"office": False, "issues": []}
     if office_fit == "auto":
         def again():
-            res.update(render(root, out_file.parent, pathlib.Path(mapping_path), template, file_name=out_file.name))
+            res.update(render(root, out_file.parent, pathlib.Path(mapping_path), template, file_name=out_file.name, variant=variant))
         fit = fit_with_office(again, out_file)
     read = sorted(READ)
     cov = coverage(pathlib.Path(mapping_path), res["covers"])
     missing = sum(len(v["missing"]) for v in cov.values() if v["required"])
     issues = check_pptx(out_file) + fit["issues"]
-    write_stamp(out_file, {"generator": generator_digest(mapping_path, template), "missing": missing,
+    write_stamp(out_file, {"generator": generator_digest(mapping_path, template, variant), "missing": missing,
                            "revisions": revisions_digest(res.get("revisions")), "revisions_strict": revisions_digest(res.get("revisions"), True),
+                           "map": map_digest(root, res.get("catalog") or {}),
                            "sources": {r: _sha(pathlib.Path(root) / r) for r in read if (pathlib.Path(root) / r).exists()}})
     return {"path": str(out_file), "slides": res["slides"], "coverage": cov, "missing": missing, "issues": issues, "fit": fit,
             "warnings": pptx_warnings(out_file)}

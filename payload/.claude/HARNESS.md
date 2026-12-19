@@ -71,6 +71,7 @@ uv run python tools/visual_check.py             # 人が読む形の見かけ（
 uv run python tools/doc_import.py               # 人が手で直した文書（deliverables/_incoming/）の直しを原本に戻す案。--apply で書き戻して作り直す（Skill doc-import）
 uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と影響する範囲
 uv run python tools/estimate.py calc           # 見積の算出（規模 × 単位あたりの日数 × 単金）。diff で前回・WBS の積み上げとの差
+uv run python tools/subsystems.py status        # サブシステムごとの件数（大規模でシステム要件定義書を分けるとき。survey・suggest・apply は /req-team --mode 分割）
 ```
 
 ## 終わり方と完了の言い方
@@ -91,6 +92,7 @@ uv run python tools/estimate.py calc           # 見積の算出（規模 × 単
 - **PJ の目標と運営**: PJ 計画書の最初の頁は開発側の PJ の目標と達成基準（`plan.yaml` の `project_goals`。発注元の業務の目的 `purpose` とは別。無いと spec_check O1 のエラー）。第 4 部は PJ の運営（`management`。品質管理・障害管理・エスカレーション・運用保守・課題管理と変更管理・コミュニケーション・構成管理・文書管理）。形は req-docs の `schemas.md`「PJ の目標と運営」、記載事項は `templates/checklists/pj-management.yaml`（O2）。決定の記録は PJ 計画書には要約だけで、全件は DOC-P14（HTML・Excel）
 - **WBS**: PJ 計画書は大日程まで。詳細な WBS（L2〜L5・予実・担当）は `plan.yaml` の `wbs` に書き、Excel（`DOC-P02_WBS.xlsx`。フェーズごとのシート・線表・集計）に出る。形は req-docs の `schemas.md`「詳細な WBS」、検査は spec_check の W
 - **画面と機能要件**（2026-12-20）: 画面は機能要件の種類に入れず `screens`（画面一覧）に一本化する。業務の機能から画面を起こした後、`templates/checklists/common-screens.yaml` の点検表で共通の画面を足し、要らないものは `screens_excluded` に理由を書く（spec_check V3）。遷移先は `to`（無ければ種類から推して「推定」）。機能要件の表は業務単位（業務 → 機能 → 処理概要）。システム要件定義書の Excel（`tools/req_sheet.py`）に 機能要件・画面一覧・画面の遷移・状態のシート。組み立ては `tools/req_model.py`（HTML・スライド・Excel・検査で共通）
+- **サブシステムごとの版**（2026-12-20）: `architecture.yaml` に `subsystems` を書くと、システム要件定義書を全体の版（DOC-R02）とサブシステム別の版（DOC-R02-SS01 …）に分けて作る。機能要件・画面は `subsystem` で属する先を書く（無いと spec_check H1。`--release req` ではエラー）。形は req-docs の `schemas.md`「サブシステム」、手順は `/req-team --mode 分割`
 - **選択肢**（状態・種類・高中低・レベル）: `docs/lists.yaml`。Excel ではプルダウンになり、spec_check の L1 が原本の値を照合する。案件で足してよい
 
 ## 詳細

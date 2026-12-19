@@ -17,7 +17,7 @@ ID は他の文書から外部キーとして引かれるので、**一度付け
 | `02-business/` | `business-requirements.yaml` | 業務要件・業務フロー | `BR-NNN`・`BP-NN` | biz-analyst | DOC-R01 3 |
 | `03-system/` | `functional-requirements.yaml` | 機能要件・想定の画面 | `FN-NNN`・`SC-NN` | fr-analyst | DOC-R02 2・3 |
 | `03-system/` | `nonfunctional-requirements.yaml` | 非機能要件 | `NF-NN` | nfr-analyst | DOC-R02 3 |
-| `03-system/` | `architecture.yaml` | アーキテクチャ全体図・構成の案 | `AR-NN` | system-architect | DOC-R02 4 |
+| `03-system/` | `architecture.yaml` | アーキテクチャ全体図・構成の案・サブシステムの定義（任意） | `AR-NN`・`SS-NN` | system-architect | DOC-R02 4（サブシステムは DOC-R02 0） |
 | `03-system/` | `tech-stack.yaml` | 技術スタックの**案** | `TS-NN` | system-architect | DOC-R02 5 |
 | `04-plan/` | `plan.yaml` | PJ 計画書・WBS（大日程は `schedule`、詳細は `wbs`） | WBS 番号 | pm-planner（scope-analyst は読むだけ） | DOC-P01 1・DOC-P02 1（`wbs`） |
 | `04-plan/` | `risks.yaml` | 課題・リスク管理表 | `IS-NN`・`RK-NN` | risk-manager | DOC-P01 2 |
@@ -366,6 +366,43 @@ diagram:
 items:
   - {id: AR-01, layer: アプリ, choice: "案: 1 つの Web のアプリ", reason: "", rejected: [], nf: [NF-01], source: [RFP-067]}
 ```
+
+### サブシステム（`subsystems`。大規模で分けるとき。2026-12-20 追記）
+
+システム要件定義書をサブシステムごとに分けて作るときだけ書く。**書かなければ今までどおり 1 冊**で作る。手順は `.claude/skills/req-team/references/subsystems.md`（`/req-team --mode 分割`）。
+
+```yaml
+subsystems:                           # 定義は architecture.yaml に置く（system-architect が持つ）
+  - id: SS-01                         # SS-NN（2 桁）。一度付けたら変えない。版の ID は DOC-R02-SS01 になる
+    name: 受注と出荷                   # 版の題「システム要件定義書（受注と出荷）」とファイル名になる
+    label: 受注と出荷                  # 図の箱の短い名前（20 字以内。無ければ name）
+    scope: 医療機関の注文の受け付けから出荷の実績まで
+    owner: 開発側の受注と出荷のチーム   # 役割か記号（SH-NN）。名前は書かない
+    processes: [BP-01, BP-02]          # 受け持つ業務。割り当ての案（subsystems.py suggest）の元になる
+    links: [{to: SS-02, what: 出荷の実績（請求の元になる売上）}]   # 渡すもの。図の矢印と表になる
+  - {id: SS-02, name: 請求と入金, scope: 締めと請求書の発行・入金の消し込み, owner: 開発側の請求と入金のチーム, processes: [BP-05]}
+subsystems_common:                    # 共通の部分（任意）
+  owner: 開発側の要件定義チーム（アーキテクト）
+  scope: ログインとメニュー・非機能要件・アーキテクチャ・技術スタック・用語
+```
+
+システム要件の行には、属する先を `subsystem` で書く。
+
+| 書き方 | 意味 | 載る版 |
+|---|---|---|
+| `subsystem: SS-01` | 1 つのサブシステムに属する | その版 |
+| `subsystem: [SS-01, SS-03]` | 複数に属する（どちらの業務にも要る） | 属する全部の版。全体の版に「複数に属する行」の表が出る |
+| `subsystem: 共通` | 全サブシステムに共通（ログイン・メニュー・全体をつなぐ機能） | 全体の版 |
+| 書かない | 機能要件（`items`）・想定の画面（`screens`）は**割り当て漏れ**（H1）。非機能要件・アーキテクチャ・技術スタックは共通 | 全体の版 |
+
+- 割り当てが要るのは機能要件と想定の画面。非機能要件・`architecture.yaml` の `items`・技術スタックは書かなければ共通（サブシステムに固有の非機能要件だけ `subsystem` を書く）
+- 問合せ・用語・範囲は割り当てを書かない。サブシステム別の版の問合せは、その版の行が指す・その版の行を止めているものに自動で絞る
+- `共通` と `SS-NN` を同時に書かない（H2）
+- 検査（spec-check の H。ふだんは警告、`--release req` ではエラー。ID の形と重複は常にエラー）:
+  - H1: 割り当ての無い機能要件・画面
+  - H2: 定義に無いサブシステムを指す・定義が無いのに `subsystem` がある・共通と両方を指す
+  - H3: 定義の形（ID の形・重複・名前・範囲・持ち主・知らない業務・つながりの先。label が 20 字を超えると警告）
+- 人が読む面では、`subsystem` はサブシステムの名前で出る（ID や項目名は出ない）
 
 ## tech-stack.yaml（技術スタックの案）
 

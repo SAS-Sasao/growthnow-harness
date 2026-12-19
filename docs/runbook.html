@@ -304,7 +304,7 @@ main{min-width:0}
 <td>後で作る / 同時に作る（<code>{名前}-infra</code>）</td>
 </tr>
 <tr>
-<td>案件の名前・顧客の呼び方・clone 先</td>
+<td>案件の名前・発注元の呼び方・clone 先</td>
 <td>自由入力（顧客は記号を推す）</td>
 </tr>
 </tbody>
@@ -316,7 +316,7 @@ main{min-width:0}
 - <code>.harness/lock.yaml</code>（どの版の汎用版から作ったかと、配ったファイルの記録。手で直さない）</p>
 <p>コマンドで直接作るときの形:</p>
 <pre><code class="language-bash">uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibility private \
-  --dest ~/ --var PROJECT_NAME={案件の名前} --var CUSTOMER={顧客の呼び方} \
+  --dest ~/ --var PROJECT_NAME={案件の名前} --var CUSTOMER={発注元の呼び方} \
   --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run
 </code></pre>
 <h2 id="s-4-案件を回す-pj">4. 案件を回す（<code>/pj</code>）</h2>

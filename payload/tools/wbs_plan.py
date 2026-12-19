@@ -143,14 +143,17 @@ def kind_steps(plan: dict, kind: str) -> tuple[list[str], dict]:
 
 
 def team_of(plan: dict, kind: str) -> tuple[str, str]:
-    """PJ の体制（plan.yaml の team）から、その工程を受け持つチームと代表の人。引けなければ空。"""
+    """PJ の体制（plan.yaml の team）から、その工程を受け持つチーム（by: 体制の行の who。SH の ID）と担当者（person: その行の person。
+    個人名。無ければ空）。工程の言葉（設計・実装・テスト）と「チーム」を含む役割の行を引く。引けなければ両方空。"""
     rows = [r for r in plan.get("team") or [] if isinstance(r, dict)]
     for w in TEAM_WORDS[kind]:
         for r in rows:
             role = s(r.get("role"))
             if w in role and "チーム" in role:
                 who = r.get("who")
-                return role, s(who[0] if isinstance(who, list) and who else who)
+                ids = [s(x) for x in who if s(x)] if isinstance(who, list) else [s(who)]
+                by = ids[0] if len(ids) == 1 else ids   # 2 つ以上ならそのまま並び（wbs_sheet が「・」でつなぐ）
+                return by, s(r.get("person"))
     return "", ""
 
 
@@ -285,7 +288,7 @@ def unit_label(u: dict) -> str:
 
 
 def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple[list[dict], dict, dict[str, int]]:
-    """行の案 [{key, from, phase, area, scope, task, deliverable, team, by, start, end, steps?}]、使う L5 の比、規模。"""
+    """行の案 [{key, from, phase, area, scope, task, deliverable, by, person?, start, end, steps?}]、使う L5 の比、規模。"""
     src = Source(root, catalog, mode)
     pk = phase_kinds(plan)
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
@@ -303,9 +306,9 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
             return
         ph = pk[kind]
         steps, split = kind_steps(plan, kind)
-        team, by = team_of(plan, kind)
+        by, person = team_of(plan, kind)
         r = {"key": f"{PREFIX[kind]}:{key}", "from": origin, "phase": ph["phase"], "area": area, "scope": scope or "共通",
-             "task": task + draft, "deliverable": deliverable, "team": team, "by": by, "start": ph["start"], "end": ph["end"]}
+             "task": task + draft, "deliverable": deliverable, "by": by, "person": person, "start": ph["start"], "end": ph["end"]}
         if steps != default_steps:
             r["steps"] = steps
         for st in steps:
@@ -503,7 +506,7 @@ def table(rows: list[dict]) -> list[str]:
     out = ["| 工程 | L2 作業範囲 | L3 タスク | L4 成果物 | チーム |", "|---|---|---|---|---|"]
     rev = {v: k for k, v in PREFIX.items()}
     for r in rows:
-        out.append(f"| {rev.get(r['key'].split(':')[0], '')} | {r.get('scope', '')} | {r.get('task', '')} | {r.get('deliverable', '')} | {r.get('team', '')} |")
+        out.append(f"| {rev.get(r['key'].split(':')[0], '')} | {r.get('scope', '')} | {r.get('task', '')} | {r.get('deliverable', '')} | {r.get('by', '')} |")
     return out
 
 

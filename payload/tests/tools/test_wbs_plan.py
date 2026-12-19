@@ -16,7 +16,7 @@ meta: {title: PJ 計画, renders_to: [{doc: DOC-P01, part: "1"}]}
 team:
   - {role: 開発側の PM, who: SH-01}
   - {role: 開発側の設計チーム, who: SH-01}
-  - {role: 開発側の実装チーム, who: [SH-02]}
+  - {role: 開発側の実装チーム, who: [SH-02], person: 山田}
 schedule:
   - {wbs: "1", label: 要件定義, start: 2027-03-01, end: 2027-05-31}
   - {wbs: "2", label: 設計, start: 2027-06-01, end: 2027-07-31}
@@ -34,6 +34,10 @@ def _case(tmp_path, design=True):
     files = dict(DESIGN) if design else {k: v for k, v in DESIGN.items() if not k.startswith(("docs/02-design", "specs/"))}
     files["docs/01-requirements/04-plan/plan.yaml"] = PLAN
     return make(tmp_path, files)
+
+
+def by_key(rows, key):
+    return next(r for r in rows if r["key"] == key)
 
 
 def _plan(root):
@@ -61,7 +65,8 @@ def test_実装は_L3_が画面_L4_が機能名で_基本設計と詳細設計�
     by = {r["key"]: r for r in rows}
     impl = by["impl:FN-001"]
     assert impl["task"] == "受注の登録（画面）" and impl["deliverable"] == "受注の登録" and impl["phase"] == "3"
-    assert impl["steps"] == W.KIND_STEPS["実装"]["steps"] and impl["team"] == "開発側の実装チーム" and impl["by"] == "SH-02"
+    assert impl["steps"] == W.KIND_STEPS["実装"]["steps"] and impl["by"] == "SH-02" and impl["person"] == "山田"   # チーム = by・担当者 = person
+    assert "team" not in impl and by_key(rows, "bd:FN-001")["by"] == "SH-01" and "person" not in by_key(rows, "bd:FN-001")
     assert by["impl:FN-003"]["task"] == "倉庫との連携（バッチ）"            # 画面の無い処理はバッチ
     assert by["impl:SC-03"]["deliverable"] == "画面の表示と入力"
     assert by["bd:FN-001"]["task"] == impl["task"] and by["bd:FN-001"]["deliverable"].startswith("機能設計書")

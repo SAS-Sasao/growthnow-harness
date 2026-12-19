@@ -9,6 +9,8 @@
 
 この手順書は、汎用版から案件のリポジトリを作り、AI のチーム（要件定義・設計・実装・インフラ）を動かすまでの手順をまとめたものである。各コマンドで何を聞かれ、何が出来るかを順に書く。
 
+打つ場所は枠の見出しで分ける。**ターミナル**は Ubuntu（WSL 可）のシェルで打つもの（行頭の `$` は打たない）。**Claude Code** は、ターミナルで `claude` を起動した後の入力欄で打つもの（行頭の `>` は打たない）。枠の右上の「コピー」で、打つ文字だけを写せる。
+
 ## 1. 全体の流れ
 
 | # | どこで | 誰が | 何をする | コマンド |
@@ -39,13 +41,30 @@
 | Docker | `docker compose version` | 実装の前に `env-engineer` が環境を作る |
 | Plugin `frontend-design` | `claude plugin install frontend-design@claude-plugins-official --scope project` | 案件のリポジトリを clone するたびに 1 回。設定で有効にしてあっても、手元に入れないと使えない |
 
+道具が揃っているかは、まとめて次で確かめられる。
+
+```bash 手元（どこでも）
+uname -a
+gh auth status
+uv --version
+claude --version
+docker compose version
+```
+
 案件のリポジトリを初めて開くときは、対話の `claude` を 1 回起動し、フォルダを信頼するかの確認で「信頼する」を選ぶ。信頼していないフォルダでは、ヘッドレス（`claude -p`）のとき `.claude/settings.json` の許可が無視される。
+
+```bash 案件のリポジトリ（clone した直後に 1 回）
+cd ~/{name}
+uv sync
+claude plugin install frontend-design@claude-plugins-official --scope project
+claude                                  # 起動したら「信頼する」を選び、/exit で抜ける
+```
 
 ### 2.2 Agent Teams（使うときだけ）
 
 手元だけの設定 `.claude/settings.local.json`（Git に入れない）に書く。
 
-```json
+```json .claude/settings.local.json
 { "env": { "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1" } }
 ```
 
@@ -67,6 +86,18 @@
 
 汎用版のリポジトリで `claude` を起動し、`/new-project` を実行する。聞かれるのはメタ情報だけで、要件の中身は聞かれない（それは案件のリポジトリの `/pj` で聞かれる）。
 
+```bash 汎用版のリポジトリ
+git clone https://github.com/SAS-Sasao/growthnow-harness.git ~/growthnow-harness   # 初回だけ
+cd ~/growthnow-harness
+git pull
+uv sync
+claude
+```
+
+```claude 汎用版のリポジトリ
+/new-project
+```
+
 | 問い | 選択肢（先頭が既定） |
 |---|---|
 | リポジトリ名 | `{案件}-app` の形（owner は既定 `SAS-Sasao`） |
@@ -84,7 +115,7 @@
 
 コマンドで直接作るときの形:
 
-```bash
+```bash 汎用版のリポジトリ
 uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibility private \
   --dest ~/ --var PROJECT_NAME={案件の名前} --var CUSTOMER={発注元の呼び方} \
   --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run
@@ -93,6 +124,16 @@ uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibil
 ## 4. 案件を回す（`/pj`）
 
 案件のリポジトリで `claude` を起動し、`/pj` を実行する。ここからの作業は、すべて案件のリポジトリのチームで行う。
+
+```bash 案件のリポジトリ
+cd ~/{name}
+git pull
+claude
+```
+
+```claude 案件のリポジトリ
+/pj
+```
 
 ### 4.1 聞かれること
 
@@ -105,7 +146,7 @@ uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibil
 
 答えは `docs/00-project/runs/` に実行の記録として残り、次に起動したときの既定になる。引数で渡せば聞かれない。
 
-```bash
+```claude 案件のリポジトリ
 /pj --mode 初回 --until req --input samples/rfp/xxx.md --limit 180
 ```
 
@@ -123,27 +164,38 @@ uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibil
 
 ### 4.3 人が読む形
 
-```bash
-uv run python tools/render.py
+```bash 案件のリポジトリ
+uv run python tools/render.py            # docs/rendered/ に書く
+uv run python tools/render.py --check    # HTML が原本の YAML と合っているかだけ見る
 ```
 
-`out/` に、`docs/documents.yaml` の様式どおりの文書が出る（HTML と Word。問合せ一覧は Excel）。`out/index.html` には、文書から元の YAML を引く逆向きの目次と、どの文書にも入っていない YAML の一覧が出る。
+`docs/rendered/` に、`docs/documents.yaml` の様式どおりの文書が出る（HTML と Word。問合せ一覧は Excel）。生成した文書も Git で管理し、チームは原本の YAML と一緒にコミットする。`docs/rendered/index.html` には、文書から元の YAML を引く逆向きの目次と、どの文書にも入っていない YAML の一覧が出る。
+
+Word・Excel は、公的な様式（デジタル庁 DS-120 の要件定義書標準テンプレート・PJ 計画書・WBS・課題管理、IPA 非機能要求グレードの活用シート）にも流し込む。様式は汎用版の `templates/public/`（出典と使用条件は同じ場所の `NOTICE.md`）。
+
+顧客の指定の様式があるときは、案件のリポジトリの `docs/templates/` に様式のファイルと対応表 `templates.yaml` を置く。置いた文書は公的な様式の代わりにそれを使い、様式にしか無い文書も足せる。書き方は `docs/templates/README.md`。
 
 どの YAML がどの文書の何章になるかは、各 YAML の先頭の `meta.renders_to` に書いてある。1 つの YAML が複数の文書の元になってよい。
 
 ### 4.4 要件の承認
 
-1. PM がドラフトの PR を読む。問合せ一覧（`out/DOC-INQ.xlsx`）を顧客に出し、用語の候補を確定する
+1. PM がドラフトの PR を読む。問合せ一覧（`docs/rendered/` の Excel）を顧客に出し、用語の候補を確定する
 2. 問合せがすべて回答済みか仮置きになり、検査が通ったら PR をマージする
-3. Actions の `req-release` を、版の番号を入れて実行する（`gh workflow run req-release -f version=1`）。検査が通ればタグ `req/v1` が打たれる
+3. Actions の `req-release` を、版の番号を入れて実行する。検査が通ればタグ `req/v1` が打たれる
 
-```bash
+```bash 案件のリポジトリ
 uv run python tools/spec_check.py --release req   # タグを打てるかを手元で見る
+gh workflow run req-release -f version=1          # 承認（タグは workflow だけが打つ）
+gh run list --workflow req-release --limit 1      # 結果を見る
 ```
 
 ### 4.5 設計
 
 `/pj` を起動し、範囲を「設計まで」にする。設計チームは承認した版（`req/vN`）しか読まない。
+
+```claude 案件のリポジトリ
+/pj --until design
+```
 
 | 出すもの | 場所 |
 |---|---|
@@ -154,15 +206,33 @@ uv run python tools/spec_check.py --release req   # タグを打てるかを手�
 
 承認は `spec-release`（タグ `spec/vN`）。これで仕様書が凍結される。
 
+```bash 案件のリポジトリ
+gh workflow run spec-release -f version=1
+```
+
 ### 4.6 実装
 
 Issue をひな形「実装のループ」で作り、ラベル `loop:run` を付ける。Actions が環境の用意（`env-engineer`：Dockerfile・`compose.yaml`）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる。
 
 手元で回すときは `/pj`（範囲: 実装まで）か `/build-loop {Issue 番号}`。
 
+```bash 案件のリポジトリ
+gh issue create --template build-loop.md --title "実装: {feature の名前}"
+gh issue edit {Issue 番号} --add-label loop:run    # Actions のループが動き出す
+```
+
 ### 4.7 インフラ（インフラのリポジトリ）
 
 インフラのリポジトリで `/infra-team` を実行する。環境（PoC は Vercel + Neon / AWS）と上限を聞かれる。
+
+```bash インフラのリポジトリ
+cd ~/{name}-infra
+claude
+```
+
+```claude インフラのリポジトリ
+/infra-team
+```
 
 | 環境 | AI が進めるところ | 人がやること |
 |---|---|---|
@@ -179,7 +249,13 @@ Issue をひな形「実装のループ」で作り、ラベル `loop:run` を�
 2. `tools/impact.py` で、変わった ID と影響する範囲を出す
 3. 影響する範囲のチームだけを、要件 → 設計 → テスト → 実装 → インフラの順に回す
 
-```bash
+```claude 案件のリポジトリ
+/pj --mode 改訂 --input {問合せの回答のファイル}.xlsx
+```
+
+影響の範囲は、手元でも出せる。
+
+```bash 案件のリポジトリ
 uv run python tools/impact.py --from req/v1           # 承認した版から何が変わり、どこに響くか
 uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から下流をたどる
 ```
@@ -205,7 +281,11 @@ uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から�
 | 汎用版で消えた（案件で変えていない） | 消す |
 | 作るときに 1 度だけコピーしたもの（`CLAUDE.md`・`project.yaml`・`docs/`・`src/` など） | 触らない |
 
-```bash
+```claude 汎用版のリポジトリ
+/sync-projects
+```
+
+```bash 汎用版のリポジトリ
 uv run python bin/sync_projects.py --list
 uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run
 ```
@@ -214,11 +294,20 @@ uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run
 
 | 症状 | 対処 |
 |---|---|
-| 時間切れで止まった | 実行の記録に段が残る。`/pj` の入口で「続き」を選ぶ。ヘッドレスで回していたなら `claude -p --resume {セッション ID} "続きから"` |
+| 時間切れで止まった | 実行の記録に段が残る。`/pj` の入口で「続き」を選ぶ。ヘッドレスで回していたなら、下の「時間切れからの再開」 |
 | `settings.json の許可を無視する` と出る | フォルダを信頼していない。対話の `claude` を 1 回起動して信頼する（§2.1） |
 | hooks に止められた | 止めた理由がメッセージに出る。担当ごとに書いてよい場所は `.claude/hooks/policy.json` |
 | 検査（spec-check）のエラー | 表の「検査」の記号を見る。R = 要件のつながり、M = meta と置き場所、C = 決定の記録、T = 用語、G = Gherkin、U = 単体テスト仕様 |
 | ループが `loop:blocked` で止まった | Issue のコメントの理由を読み、仕様の誤りなら設計に戻す（仕様は実装の側で直さない） |
+
+### 時間切れからの再開（ヘッドレス）
+
+セッション ID は、実行の記録（`docs/00-project/runs/`）か、`~/.claude/projects/` の下のファイル名で分かる。
+
+```bash 案件のリポジトリ
+timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で止まった。続きから再開する" \
+  --permission-mode acceptEdits --max-turns 400
+```
 
 ## 9. 確かめていないこと
 

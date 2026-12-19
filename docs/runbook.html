@@ -38,6 +38,34 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 main{min-width:0}
 @media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}nav{position:static}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
+.term-kind{font-weight:700;letter-spacing:.02em}
+.term-shell .term-kind{color:#8fb8de}
+.term-claude .term-kind{color:#e3b866}
+.term-where{color:#8b96a3}
+.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy:hover{border-color:#8b96a3;color:#fff}
+.term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
+.term-copy.done{color:#9fd3a6;border-color:#5d8f66}
+.term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
+.term code{background:none;padding:0;color:inherit;font-size:inherit}
+.term .ln{display:block;white-space:pre}
+.term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
+.term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
+.term .cont{padding-left:1.15em}
+.term .cm{color:#7d8794}
+.term .ph{color:#f0c987}
+.file{margin:1.25rem 0 1.5rem;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.file-bar{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--muted);background:var(--code)}
+.file-bar .term-copy{color:var(--muted);border-color:var(--rule)}
+.file pre{margin:0;border-radius:0}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:var(--muted);margin:-.5rem 0 1.5rem}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.legend .k-shell::before{background:#8fb8de}
+.legend .k-claude::before{background:#e3b866}
+@media print{.term-copy{display:none}}
 </style>
 </head>
 <body>
@@ -88,6 +116,7 @@ main{min-width:0}
 </tbody>
 </table>
 <p>この手順書は、汎用版から案件のリポジトリを作り、AI のチーム（要件定義・設計・実装・インフラ）を動かすまでの手順をまとめたものである。各コマンドで何を聞かれ、何が出来るかを順に書く。</p>
+<p>打つ場所は枠の見出しで分ける。<strong>ターミナル</strong>は Ubuntu（WSL 可）のシェルで打つもの（行頭の <code>$</code> は打たない）。<strong>Claude Code</strong> は、ターミナルで <code>claude</code> を起動した後の入力欄で打つもの（行頭の <code>&gt;</code> は打たない）。枠の右上の「コピー」で、打つ文字だけを写せる。</p>
 <h2 id="s-1-全体の流れ">1. 全体の流れ</h2>
 <table>
 <thead>
@@ -216,11 +245,16 @@ main{min-width:0}
 </tr>
 </tbody>
 </table>
+<p>道具が揃っているかは、まとめて次で確かめられる。</p>
+<figure class="term term-shell" aria-label="ターミナル（手元（どこでも））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">手元（どこでも）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uname -a">uname -a</span><span class="ln cmd" data-text="gh auth status">gh auth status</span><span class="ln cmd" data-text="uv --version">uv --version</span><span class="ln cmd" data-text="claude --version">claude --version</span><span class="ln cmd" data-text="docker compose version">docker compose version</span></code></pre></figure>
+
 <p>案件のリポジトリを初めて開くときは、対話の <code>claude</code> を 1 回起動し、フォルダを信頼するかの確認で「信頼する」を選ぶ。信頼していないフォルダでは、ヘッドレス（<code>claude -p</code>）のとき <code>.claude/settings.json</code> の許可が無視される。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（clone した直後に 1 回））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（clone した直後に 1 回）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="cd ~/{name}">cd ~/<span class="ph">{name}</span></span><span class="ln cmd" data-text="uv sync">uv sync</span><span class="ln cmd" data-text="claude plugin install frontend-design@claude-plugins-official --scope project">claude plugin install frontend-design@claude-plugins-official --scope project</span><span class="ln cmd" data-text="claude">claude                                 <span class="cm"> # 起動したら「信頼する」を選び、/exit で抜ける</span></span></code></pre></figure>
+
 <h3 id="s-2-2-Agent-Teams-使うときだけ">2.2 Agent Teams（使うときだけ）</h3>
 <p>手元だけの設定 <code>.claude/settings.local.json</code>（Git に入れない）に書く。</p>
-<pre><code class="language-json">{ &quot;env&quot;: { &quot;CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS&quot;: &quot;1&quot; } }
-</code></pre>
+<figure class="file"><div class="file-bar"><span>.claude/settings.local.json</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="{ &quot;env&quot;: { &quot;CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS&quot;: &quot;1&quot; } }">{ &quot;env&quot;: { &quot;CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS&quot;: &quot;1&quot; } }</span></code></pre></figure>
+
 <p>使わないときは、チームの Skill が同じ名前の Subagent を順に呼んで動く。</p>
 <h3 id="s-2-3-GitHub-の-secret-と変数">2.3 GitHub の secret と変数</h3>
 <table>
@@ -279,6 +313,10 @@ main{min-width:0}
 </table>
 <h2 id="s-3-案件のリポジトリを作る-new-project">3. 案件のリポジトリを作る（<code>/new-project</code>）</h2>
 <p>汎用版のリポジトリで <code>claude</code> を起動し、<code>/new-project</code> を実行する。聞かれるのはメタ情報だけで、要件の中身は聞かれない（それは案件のリポジトリの <code>/pj</code> で聞かれる）。</p>
+<figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="git clone https://github.com/SAS-Sasao/growthnow-harness.git ~/growthnow-harness">git clone https://github.com/SAS-Sasao/growthnow-harness.git ~/growthnow-harness  <span class="cm"> # 初回だけ</span></span><span class="ln cmd" data-text="cd ~/growthnow-harness">cd ~/growthnow-harness</span><span class="ln cmd" data-text="git pull">git pull</span><span class="ln cmd" data-text="uv sync">uv sync</span><span class="ln cmd" data-text="claude">claude</span></code></pre></figure>
+
+<figure class="term term-claude" aria-label="Claude Code（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/new-project">/new-project</span></code></pre></figure>
+
 <table>
 <thead>
 <tr>
@@ -315,12 +353,14 @@ main{min-width:0}
 - 担当・Skill・hooks・検査・Actions 一式と、案件の情報を入れた <code>CLAUDE.md</code>・<code>project.yaml</code>
 - <code>.harness/lock.yaml</code>（どの版の汎用版から作ったかと、配ったファイルの記録。手で直さない）</p>
 <p>コマンドで直接作るときの形:</p>
-<pre><code class="language-bash">uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibility private \
-  --dest ~/ --var PROJECT_NAME={案件の名前} --var CUSTOMER={発注元の呼び方} \
-  --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run
-</code></pre>
+<figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibility private \">uv run python bin/new_project.py --payload app --repo SAS-Sasao/<span class="ph">{name}</span> --visibility private \</span><span class="ln cont" data-text="  --dest ~/ --var PROJECT_NAME={案件の名前} --var CUSTOMER={発注元の呼び方} \">  --dest ~/ --var PROJECT_NAME=<span class="ph">{案件の名前}</span> --var CUSTOMER=<span class="ph">{発注元の呼び方}</span> \</span><span class="ln cont" data-text="  --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run">  --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run</span></code></pre></figure>
+
 <h2 id="s-4-案件を回す-pj">4. 案件を回す（<code>/pj</code>）</h2>
 <p>案件のリポジトリで <code>claude</code> を起動し、<code>/pj</code> を実行する。ここからの作業は、すべて案件のリポジトリのチームで行う。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="cd ~/{name}">cd ~/<span class="ph">{name}</span></span><span class="ln cmd" data-text="git pull">git pull</span><span class="ln cmd" data-text="claude">claude</span></code></pre></figure>
+
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj">/pj</span></code></pre></figure>
+
 <h3 id="s-4-1-聞かれること">4.1 聞かれること</h3>
 <table>
 <thead>
@@ -354,8 +394,8 @@ main{min-width:0}
 </tbody>
 </table>
 <p>答えは <code>docs/00-project/runs/</code> に実行の記録として残り、次に起動したときの既定になる。引数で渡せば聞かれない。</p>
-<pre><code class="language-bash">/pj --mode 初回 --until req --input samples/rfp/xxx.md --limit 180
-</code></pre>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --mode 初回 --until req --input samples/rfp/xxx.md --limit 180">/pj --mode 初回 --until req --input samples/rfp/xxx.md --limit 180</span></code></pre></figure>
+
 <h3 id="s-4-2-要件定義-初回">4.2 要件定義（初回）</h3>
 <table>
 <thead>
@@ -395,20 +435,24 @@ main{min-width:0}
 </table>
 <p>最後に検査（<code>spec_check</code>）→ 人が読む形の生成（<code>render.py</code>）→ ドラフトの PR まで進んで止まる。PR には、検査の結果・レビューの点・問合せと未決・確かめていないことが書かれる。</p>
 <h3 id="s-4-3-人が読む形">4.3 人が読む形</h3>
-<pre><code class="language-bash">uv run python tools/render.py
-</code></pre>
-<p><code>out/</code> に、<code>docs/documents.yaml</code> の様式どおりの文書が出る（HTML と Word。問合せ一覧は Excel）。<code>out/index.html</code> には、文書から元の YAML を引く逆向きの目次と、どの文書にも入っていない YAML の一覧が出る。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/render.py">uv run python tools/render.py           <span class="cm"> # docs/rendered/ に書く</span></span><span class="ln cmd" data-text="uv run python tools/render.py --check">uv run python tools/render.py --check   <span class="cm"> # HTML が原本の YAML と合っているかだけ見る</span></span></code></pre></figure>
+
+<p><code>docs/rendered/</code> に、<code>docs/documents.yaml</code> の様式どおりの文書が出る（HTML と Word。問合せ一覧は Excel）。生成した文書も Git で管理し、チームは原本の YAML と一緒にコミットする。<code>docs/rendered/index.html</code> には、文書から元の YAML を引く逆向きの目次と、どの文書にも入っていない YAML の一覧が出る。</p>
+<p>Word・Excel は、公的な様式（デジタル庁 DS-120 の要件定義書標準テンプレート・PJ 計画書・WBS・課題管理、IPA 非機能要求グレードの活用シート）にも流し込む。様式は汎用版の <code>templates/public/</code>（出典と使用条件は同じ場所の <code>NOTICE.md</code>）。</p>
+<p>顧客の指定の様式があるときは、案件のリポジトリの <code>docs/templates/</code> に様式のファイルと対応表 <code>templates.yaml</code> を置く。置いた文書は公的な様式の代わりにそれを使い、様式にしか無い文書も足せる。書き方は <code>docs/templates/README.md</code>。</p>
 <p>どの YAML がどの文書の何章になるかは、各 YAML の先頭の <code>meta.renders_to</code> に書いてある。1 つの YAML が複数の文書の元になってよい。</p>
 <h3 id="s-4-4-要件の承認">4.4 要件の承認</h3>
 <ol>
-<li>PM がドラフトの PR を読む。問合せ一覧（<code>out/DOC-INQ.xlsx</code>）を顧客に出し、用語の候補を確定する</li>
+<li>PM がドラフトの PR を読む。問合せ一覧（<code>docs/rendered/</code> の Excel）を顧客に出し、用語の候補を確定する</li>
 <li>問合せがすべて回答済みか仮置きになり、検査が通ったら PR をマージする</li>
-<li>Actions の <code>req-release</code> を、版の番号を入れて実行する（<code>gh workflow run req-release -f version=1</code>）。検査が通ればタグ <code>req/v1</code> が打たれる</li>
+<li>Actions の <code>req-release</code> を、版の番号を入れて実行する。検査が通ればタグ <code>req/v1</code> が打たれる</li>
 </ol>
-<pre><code class="language-bash">uv run python tools/spec_check.py --release req   # タグを打てるかを手元で見る
-</code></pre>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release req">uv run python tools/spec_check.py --release req  <span class="cm"> # タグを打てるかを手元で見る</span></span><span class="ln cmd" data-text="gh workflow run req-release -f version=1">gh workflow run req-release -f version=1         <span class="cm"> # 承認（タグは workflow だけが打つ）</span></span><span class="ln cmd" data-text="gh run list --workflow req-release --limit 1">gh run list --workflow req-release --limit 1     <span class="cm"> # 結果を見る</span></span></code></pre></figure>
+
 <h3 id="s-4-5-設計">4.5 設計</h3>
 <p><code>/pj</code> を起動し、範囲を「設計まで」にする。設計チームは承認した版（<code>req/vN</code>）しか読まない。</p>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --until design">/pj --until design</span></code></pre></figure>
+
 <table>
 <thead>
 <tr>
@@ -436,11 +480,19 @@ main{min-width:0}
 </tbody>
 </table>
 <p>承認は <code>spec-release</code>（タグ <code>spec/vN</code>）。これで仕様書が凍結される。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span></code></pre></figure>
+
 <h3 id="s-4-6-実装">4.6 実装</h3>
 <p>Issue をひな形「実装のループ」で作り、ラベル <code>loop:run</code> を付ける。Actions が環境の用意（<code>env-engineer</code>：Dockerfile・<code>compose.yaml</code>）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。止まったときはラベル <code>loop:blocked</code> が付き、Issue に理由が書かれる。</p>
 <p>手元で回すときは <code>/pj</code>（範囲: 実装まで）か <code>/build-loop {Issue 番号}</code>。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh issue create --template build-loop.md --title &quot;実装: {feature の名前}&quot;">gh issue create --template build-loop.md --title &quot;実装: {feature の名前}&quot;</span><span class="ln cmd" data-text="gh issue edit {Issue 番号} --add-label loop:run">gh issue edit {Issue 番号} --add-label loop:run   <span class="cm"> # Actions のループが動き出す</span></span></code></pre></figure>
+
 <h3 id="s-4-7-インフラ-インフラのリポジトリ">4.7 インフラ（インフラのリポジトリ）</h3>
 <p>インフラのリポジトリで <code>/infra-team</code> を実行する。環境（PoC は Vercel + Neon / AWS）と上限を聞かれる。</p>
+<figure class="term term-shell" aria-label="ターミナル（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="cd ~/{name}-infra">cd ~/<span class="ph">{name}</span>-infra</span><span class="ln cmd" data-text="claude">claude</span></code></pre></figure>
+
+<figure class="term term-claude" aria-label="Claude Code（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/infra-team">/infra-team</span></code></pre></figure>
+
 <table>
 <thead>
 <tr>
@@ -470,9 +522,11 @@ main{min-width:0}
 <li><code>tools/impact.py</code> で、変わった ID と影響する範囲を出す</li>
 <li>影響する範囲のチームだけを、要件 → 設計 → テスト → 実装 → インフラの順に回す</li>
 </ol>
-<pre><code class="language-bash">uv run python tools/impact.py --from req/v1           # 承認した版から何が変わり、どこに響くか
-uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から下流をたどる
-</code></pre>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --mode 改訂 --input {問合せの回答のファイル}.xlsx">/pj --mode 改訂 --input <span class="ph">{問合せの回答のファイル}</span>.xlsx</span></code></pre></figure>
+
+<p>影響の範囲は、手元でも出せる。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/impact.py --from req/v1">uv run python tools/impact.py --from req/v1          <span class="cm"> # 承認した版から何が変わり、どこに響くか</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --ids FN-012 --json">uv run python tools/impact.py --ids FN-012 --json    <span class="cm"> # 指定した ID から下流をたどる</span></span></code></pre></figure>
+
 <p>「FN-012 の扱いはいつ誰が何を根拠に決めたか」は、FN-012 の <code>decided_by</code> → DC → DC の <code>basis</code>（問合せの回答）の順にたどれる。</p>
 <h2 id="s-6-PoC">6. PoC</h2>
 <p>要件定義の途中で画面の動きを見せたいときは、<code>/pj</code> の入口で「PoC」を選ぶ。<code>poc-builder</code> が、凍結していない仕様で一部の機能だけを <code>poc/</code> に作り、Vercel + Neon に出す（workflow <code>poc-deploy</code>）。</p>
@@ -509,9 +563,10 @@ uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から�
 </tr>
 </tbody>
 </table>
-<pre><code class="language-bash">uv run python bin/sync_projects.py --list
-uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run
-</code></pre>
+<figure class="term term-claude" aria-label="Claude Code（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/sync-projects">/sync-projects</span></code></pre></figure>
+
+<figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python bin/sync_projects.py --list">uv run python bin/sync_projects.py --list</span><span class="ln cmd" data-text="uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run">uv run python bin/sync_projects.py --repo SAS-Sasao/<span class="ph">{name}</span> --dry-run</span></code></pre></figure>
+
 <h2 id="s-8-困ったとき">8. 困ったとき</h2>
 <table>
 <thead>
@@ -523,7 +578,7 @@ uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run
 <tbody>
 <tr>
 <td>時間切れで止まった</td>
-<td>実行の記録に段が残る。<code>/pj</code> の入口で「続き」を選ぶ。ヘッドレスで回していたなら <code>claude -p --resume {セッション ID} "続きから"</code></td>
+<td>実行の記録に段が残る。<code>/pj</code> の入口で「続き」を選ぶ。ヘッドレスで回していたなら、下の「時間切れからの再開」</td>
 </tr>
 <tr>
 <td><code>settings.json の許可を無視する</code> と出る</td>
@@ -543,6 +598,10 @@ uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run
 </tr>
 </tbody>
 </table>
+<h3 id="s-時間切れからの再開-ヘッドレス">時間切れからの再開（ヘッドレス）</h3>
+<p>セッション ID は、実行の記録（<code>docs/00-project/runs/</code>）か、<code>~/.claude/projects/</code> の下のファイル名で分かる。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \">timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \</span><span class="ln cont" data-text="  --permission-mode acceptEdits --max-turns 400">  --permission-mode acceptEdits --max-turns 400</span></code></pre></figure>
+
 <h2 id="s-9-確かめていないこと">9. 確かめていないこと</h2>
 <ul>
 <li>GitHub を実際に使う経路（<code>/new-project</code> でリポジトリを作る・<code>/sync-projects</code> で PR を出す）は、手元の偽のリポジトリでしか試していない</li>
@@ -554,5 +613,19 @@ uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run
 </ul>
 </main>
 </div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.closest('.term, .file');
+    var lines = Array.prototype.map.call(box.querySelectorAll('.ln'), function (l) { return l.getAttribute('data-text'); });
+    var text = lines.filter(function (t) { return t !== null; }).join('\n');
+    var done = function () { b.textContent = 'コピーした'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('done'); }, 1600); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove(); done(); }
+  });
+});
+</script>
 </body>
 </html>

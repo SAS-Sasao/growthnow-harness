@@ -1,0 +1,51 @@
+# 移行計画の記載事項（移行計画書 DOC-P03 に書くこと）
+# 作り方: オーナーの指示（2026-12-20。移行の方針・対象・データ移行・切り替えの手順と日程・切り戻し・体制と連絡・リスクと対策・
+#   移行の後の確かめ・移行の全体像と切り替えのタイムラインの図）を見出しにし、非機能要求グレード 2018 の大項目「移行性」（D）の
+#   メトリクスと突き合わせて足した（nfr の列。突き合わせは汎用版が持つ抽出 templates/checklists/ipa-nfr-grade-2018.yaml で行った）
+# 移行性のメトリクスのうち、ここに置かないもの:
+#   D.3.1.1 設備・機器の移行内容 → 移行の対象の「システム」の行に書く（機器の一覧は方式設計）
+#   D.4.2.1・D.4.2.2 移行媒体の量・種類 → 移行の設計で決める（要件定義では移行元と件数まで）
+#   D.5.2.2 リハーサル環境 → 全体テスト計画の環境に書く（移行リハーサルの段）
+#   D.5.2.4 外部連携リハーサルの有無 → 移行リハーサルの範囲（scope）に書く
+# 使い方:
+# - templates/slides/p03.yaml の checklists に prefix「MG:」で載せ、スライドの covers で網羅を見る（tools/render_slides.py。残り 0）
+# - key（keys）は原本 migration-plan.yaml の書く所。spec_check の Q3 が空の項目を警告する（--release req ではエラー）
+meta:
+  title: 移行計画の記載事項
+  source: オーナーの指示（2026-12-20）と IPA「非機能要求グレード 2018」の大項目 移行性（D.1〜D.5）
+  status: 採用
+  status_note: '移行計画書のスライド（templates/slides/p03.yaml、DOC-P03）の網羅の対象（required: true）'
+items:
+  - {id: G.1, number: "1", level: 1, chapter: 移行の方針, name: 移行の方針}
+  - {id: G.1.1, number: "1.1", level: 2, chapter: 移行の方針, name: 方式（一括か段階か）, key: policy.approach, nfr: [D.2.1.1, D.2.1.2]}
+  - {id: G.1.2, number: "1.2", level: 2, chapter: 移行の方針, name: 並行稼働の有無, key: policy.parallel_run, nfr: [D.1.1.3]}
+  - {id: G.1.3, number: "1.3", level: 2, chapter: 移行の方針, name: 移行の期間, key: policy.period, nfr: [D.1.1.1]}
+  - {id: G.1.4, number: "1.4", level: 2, chapter: 移行の方針, name: 止めてよい時間, key: policy.downtime, nfr: [D.1.1.2]}
+  - {id: G.1.5, number: "1.5", level: 2, chapter: 移行の方針, name: 方針の文と理由, key: policy.text}
+  - {id: G.2, number: "2", level: 1, chapter: 移行の対象, name: 移行の対象}
+  - {id: G.2.1, number: "2.1", level: 2, chapter: 移行の対象, name: 対象（データ・業務・システム・利用者）と移し方, key: targets, field: how, field_label: 移し方, nfr: [D.3.1.1]}
+  - {id: G.3, number: "3", level: 1, chapter: データ移行, name: データ移行}
+  - {id: G.3.1, number: "3.1", level: 2, chapter: データ移行, name: 移行元, key: data, field: source, field_label: 移行元}
+  - {id: G.3.2, number: "3.2", level: 2, chapter: データ移行, name: 件数（量）, key: data, field: count, field_label: 件数, nfr: [D.4.1.1, D.4.1.2]}
+  - {id: G.3.3, number: "3.3", level: 2, chapter: データ移行, name: 変換, key: data, field: transform, field_label: 変換, nfr: [D.4.3.1, D.4.3.2]}
+  - {id: G.3.4, number: "3.4", level: 2, chapter: データ移行, name: クレンジング, key: data, field: cleansing, field_label: クレンジング}
+  - {id: G.3.5, number: "3.5", level: 2, chapter: データ移行, name: 検証の方法, key: data, field: verify, field_label: 検証の方法}
+  - {id: G.3.6, number: "3.6", level: 2, chapter: データ移行, name: いつ移すか, key: data, field: when, field_label: いつ移す}
+  - {id: G.4, number: "4", level: 1, chapter: 移行リハーサル, name: 移行リハーサル}
+  - {id: G.4.1, number: "4.1", level: 2, chapter: 移行リハーサル, name: 回数と日, key: rehearsals, field: date, field_label: 日, nfr: [D.5.2.3]}
+  - {id: G.4.2, number: "4.2", level: 2, chapter: 移行リハーサル, name: 範囲, key: rehearsals, field: scope, field_label: 範囲, nfr: [D.5.2.1, D.5.2.4]}
+  - {id: G.4.3, number: "4.3", level: 2, chapter: 移行リハーサル, name: 合格の基準, key: rehearsals, field: criteria, field_label: 合格の基準}
+  - {id: G.5, number: "5", level: 1, chapter: 切り替え, name: 切り替えの手順と日程}
+  - {id: G.5.1, number: "5.1", level: 2, chapter: 切り替え, name: 当日のタイムライン（時刻・すること・誰が）, key: cutover.steps, field: at, field_label: 時刻}
+  - {id: G.5.2, number: "5.2", level: 2, chapter: 切り替え, name: 判断の時刻と判断の基準, key: cutover.steps}
+  - {id: G.6, number: "6", level: 1, chapter: 切り戻し, name: 切り戻し}
+  - {id: G.6.1, number: "6.1", level: 2, chapter: 切り戻し, name: 戻す条件, key: fallback.conditions, nfr: [D.5.3.1]}
+  - {id: G.6.2, number: "6.2", level: 2, chapter: 切り戻し, name: 戻す判断の期限, key: fallback.deadline}
+  - {id: G.6.3, number: "6.3", level: 2, chapter: 切り戻し, name: 戻す手順, key: fallback.steps}
+  - {id: G.7, number: "7", level: 1, chapter: 体制と連絡, name: 体制と連絡}
+  - {id: G.7.1, number: "7.1", level: 2, chapter: 体制と連絡, name: 役割と分担（発注元と開発側）, key: team.roles, nfr: [D.5.1.1]}
+  - {id: G.7.2, number: "7.2", level: 2, chapter: 体制と連絡, name: 連絡（何を・誰へ・手段・いつ）, key: team.contacts}
+  - {id: G.8, number: "8", level: 1, chapter: リスクと対策, name: リスクと対策}
+  - {id: G.8.1, number: "8.1", level: 2, chapter: リスクと対策, name: 移行のリスクと対策, key: risks}
+  - {id: G.9, number: "9", level: 1, chapter: 移行の後, name: 移行の後の確かめ}
+  - {id: G.9.1, number: "9.1", level: 2, chapter: 移行の後, name: 確かめること・確かめ方・誰が・いつ, key: after}

@@ -71,6 +71,14 @@
       "docs/01-requirements/*",
       "docs/00-project/*"
     ],
+    "test-planner": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "migration-planner": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
     "system-architect": [
       "docs/01-requirements/*",
       "docs/02-design/*",

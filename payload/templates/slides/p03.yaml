@@ -1,0 +1,138 @@
+# 移行計画書（DOC-P03）のスライドの対応表（オーナー 2026-12-20）
+#
+# tools/render_slides.py がこの表に従って、原本 migration-plan.yaml から移行計画書の pptx を作る（HTML と同じ文書 ID を共有）。
+# 節の中身（文と表）は tools/plan_docs.py の節（module: plan_docs、kind: migration、part は節の名前）で、HTML と同じ組み立てを使う。
+# - covers: このスライドが受け持つ記載事項の ID（MG: は templates/checklists/migration-plan.yaml）
+document:
+  id: DOC-P03
+  title: 移行計画書（スライド）
+  file_name: 移行計画書
+
+checklists:
+  - file: migration-plan.yaml
+    prefix: "MG:"
+    required: true
+    excluded: []
+
+slides:
+  - type: chapter
+    title: 移行の方針と対象
+
+  - type: manage
+    module: plan_docs
+    kind: migration
+    part: policy
+    title: 移行の方針：方式・並行稼働・止めてよい時間
+    lead: 一度に切り替えるか段階に分けるか、並行して動かすかと、その理由を示す。表は方式と、止めてよい時間の前提である。
+    source: docs/01-requirements/04-plan/migration-plan.yaml
+    detail: DOC-P03 第 1 部
+    source_label: migration-plan.yaml の policy
+    covers: ["MG:G.1", "MG:G.1.*"]
+
+  - type: manage
+    module: plan_docs
+    kind: migration
+    part: targets
+    title: "移行の対象: {n} 区分と移行の全体像"
+    lead: 図でいまのシステムから新しいシステムへの流れをつかみ、表で対象（データ・業務・システム・利用者）ごとの移し方を確かめる。
+    figure: migration
+    source: docs/01-requirements/04-plan/migration-plan.yaml
+    detail: DOC-P03 第 1 部
+    source_label: migration-plan.yaml の targets
+    covers: ["MG:G.2", "MG:G.2.*"]
+
+  - type: chapter
+    title: データ移行
+
+  - type: manage
+    module: plan_docs
+    kind: migration
+    part: data
+    title: "データ移行: {n} 種のデータ"
+    lead: 上の表で移すデータの量と移す時期をつかみ、下の表で変換・クレンジング・検証の方法を確かめる。
+    source: docs/01-requirements/04-plan/migration-plan.yaml
+    detail: DOC-P03 第 2 部
+    source_label: migration-plan.yaml の data
+    covers: ["MG:G.3", "MG:G.3.*"]
+
+  - type: chapter
+    title: リハーサル・切り替え・切り戻し
+
+  - type: manage
+    module: plan_docs
+    kind: migration
+    part: rehearsals
+    title: "移行リハーサル: {n} 回"
+    lead: 本番の前に移行を何回通し、それぞれで何を確かめるかを示す。合格の基準に届かなければ次の回で直す。
+    source: docs/01-requirements/04-plan/migration-plan.yaml
+    detail: DOC-P03 第 3 部
+    source_label: migration-plan.yaml の rehearsals
+    covers: ["MG:G.4", "MG:G.4.*"]
+
+  - type: manage
+    module: plan_docs
+    kind: migration
+    part: cutover
+    title: "切り替えのタイムライン: {n} 段と判断の時刻"
+    lead: 図で切り替えの時刻の順と、続けるか戻すかを判断する時刻（ひし形）をつかみ、表で段ごとの担当と判断の基準を確かめる。
+    figure: cutover
+    source: docs/01-requirements/04-plan/migration-plan.yaml
+    detail: DOC-P03 第 3 部
+    source_label: migration-plan.yaml の cutover
+    covers: ["MG:G.5", "MG:G.5.*"]
+
+  - type: manage
+    module: plan_docs
+    kind: migration
+    part: fallback
+    title: "切り戻し: 戻す条件と {n} 段の手順"
+    lead: 切り替えがうまく行かないとき、どの条件で、いつまでに、どの手順でいまのシステムに戻すかを示す。
+    source: docs/01-requirements/04-plan/migration-plan.yaml
+    detail: DOC-P03 第 3 部
+    source_label: migration-plan.yaml の fallback
+    covers: ["MG:G.6", "MG:G.6.*"]
+
+  - type: chapter
+    title: 体制・リスク・移行の後
+
+  - type: manage
+    module: plan_docs
+    kind: migration
+    part: team
+    title: "体制と連絡: 役割 {n} つ"
+    lead: 移行の当日とリハーサルで誰が何を受け持つかと、何を誰へどの手段で知らせるかを示す。
+    source: docs/01-requirements/04-plan/migration-plan.yaml
+    detail: DOC-P03 第 4 部
+    source_label: migration-plan.yaml の team
+    covers: ["MG:G.7", "MG:G.7.*"]
+
+  - type: manage
+    module: plan_docs
+    kind: migration
+    part: risks
+    title: "リスクと対策: {n} 件"
+    lead: 移行で起こりうることと、その影響と対策を示す。影響の大きいものから読む。
+    source: docs/01-requirements/04-plan/migration-plan.yaml
+    detail: DOC-P03 第 4 部
+    source_label: migration-plan.yaml の risks
+    covers: ["MG:G.8", "MG:G.8.*"]
+
+  - type: manage
+    module: plan_docs
+    kind: migration
+    part: after
+    title: "移行の後の確かめ: {n} 項目"
+    lead: 切り替えた後に何をどう確かめて、移行を終えたとするかを示す。
+    source: docs/01-requirements/04-plan/migration-plan.yaml
+    detail: DOC-P03 第 5 部
+    source_label: migration-plan.yaml の after
+    covers: ["MG:G.9", "MG:G.9.*"]
+
+  - type: checklist_map
+    title: 移行計画の記載事項と置き場所
+    checklist: migration-plan.yaml
+    prefix: "MG:"
+
+  - type: appendix
+    lead: 記載事項の一覧の各項目が、この資料のどの枚にあるかを示す。様式の項目を漏らしていないかを確かめるための表である。
+    title: 付録 記載事項と置き場所

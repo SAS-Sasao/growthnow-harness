@@ -2953,6 +2953,9 @@ FRONT: dict = {}    # 文書 ID → {"revisions": [[版, 日付, 変更の概要
 
 def sec_name(sec) -> str:
     """目次の 2 段目の名前: 対応表の toc（無ければ label、無ければ種類の名前）。題の {n} などの差し込みは使わない（件数で目次が揺れないため）。"""
+    if sec["type"] == "manage" and sec.get("module") == "plan_docs" and not (sec.get("toc") or sec.get("label")):
+        import plan_docs as PD   # 全体テスト計画・移行計画の節は節の名前（テストの段と V 字など）
+        return PD.TITLES[sec["kind"]].get(sec.get("part"), TYPE_LABEL["manage"])
     if sec["type"] == "manage" and not (sec.get("toc") or sec.get("label")):   # PJ の目標・運営の節は節の名前（品質管理など）
         import pj_manage as PM
         return {"project_goals": "PJ の目標と達成基準"}.get(sec.get("part"), PM.TITLES.get(sec.get("part"), TYPE_LABEL["manage"]))
@@ -5054,13 +5057,176 @@ def draw_doc_review(slide, plan, x, y, w, pt):
     return by + len(back) * Inches(0.45) - y
 
 
+# ---------------------------------------------------------------- 全体テスト計画・移行計画の図（tools/plan_docs.py。オーナー 2026-12-20）
+def vmodel_need(m, w, pt):
+    """V 字に要る高さ（EMU）と、段ごとの高さ・箱の幅・ずらし・矢印の上の札の幅。"""
+    rows = m["rows"]
+    bw, step = Inches(2.6), Inches(0.45)
+    lab_w = max(Inches(1.6), w - 2 * bw - 2 * step * (len(rows) - 1) - Inches(0.3))
+    hs = [max(Inches(0.5), text_h(r["left"], bw - Inches(0.1), pt), text_h("・".join(r["right"]), bw - Inches(0.1), pt),
+              text_h(r["spec"], lab_w, pt - 2, pad=Inches(0.04)) * 2 + Inches(0.1) if r["spec"] else 0) for r in rows]
+    gap, bh = Inches(0.22), Inches(0.42)
+    return sum(hs) + gap * len(rows) + bh, hs, bw, step, lab_w, gap, bh
+
+
+def draw_vmodel(slide, m, x, y, w, pt):
+    """V 字: 左に工程（上から下へ）、下に実装、右にテストの段（下から上へ）。同じ高さの左と右を破線の矢印で結び、上に仕様書を書く。"""
+    total, hs, bw, step, lab_w, gap, bh = vmodel_need(m, w, pt)
+    rows = m["rows"]
+    tops, cy = [], y
+    for h in hs:
+        tops.append(cy)
+        cy += h + gap
+    L, R = [], []
+    for i, r in enumerate(rows):
+        lx, rx = x + i * step, x + w - bw - i * step
+        L.append(box(slide, lx, tops[i], bw, hs[i], r["left"], pt=pt, fill=PAPER, line=INK, name=f"V 字の工程:{r['left']}"))
+        R.append(box(slide, rx, tops[i], bw, hs[i], "・".join(r["right"]), pt=pt, fill=AI_TINT, line=AI, bold=True,
+                     name=f"V 字のテストの段:{'・'.join(r['right'])}"))
+        _seg(slide, _site(L[i], "right"), _site(R[i], "left"), begin=(L[i], "right"), end=(R[i], "left"), arrow=True, dash=True,
+             name="V 字の確かめる向き")
+        if r["spec"]:
+            sx0, sx1 = lx + bw + Inches(0.08), rx - Inches(0.08)
+            th = text_h(r["spec"], sx1 - sx0, max(MIN_PT, pt - 2), pad=Inches(0.04))
+            textbox(slide, sx0, tops[i] + hs[i] // 2 - th - Inches(0.04), sx1 - sx0, th, r["spec"], pt=max(MIN_PT, pt - 2),
+                    align=PP_ALIGN.CENTER, name="V 字の仕様書")
+    bx = x + w // 2 - bw // 2
+    bottom = box(slide, bx, cy, bw, bh, m["bottom"], pt=pt, fill=PAPER, line=INK, name="V 字の実装")
+    seq_l, seq_r = L + [bottom], [bottom] + list(reversed(R))
+    for a, b in zip(seq_l, seq_l[1:]):
+        _seg(slide, _site(a, "bottom"), _site(b, "top") if b is not bottom else _site(b, "left"), begin=(a, "bottom"),
+             end=(b, "top") if b is not bottom else (b, "left"), arrow=True, color=INK, name="V 字の作る向き")
+    for a, b in zip(seq_r, seq_r[1:]):
+        _seg(slide, _site(a, "right") if a is bottom else _site(a, "top"), _site(b, "bottom"),
+             begin=(a, "right") if a is bottom else (a, "top"), end=(b, "bottom"), arrow=True, name="V 字の確かめる順")
+    return total
+
+
+def migration_need(m, w, pt):
+    cw, sw = int(w * 0.27), int(w * 0.24)
+    dpt = max(MIN_PT, pt - 1)
+    dh = [max(Inches(0.3), text_h(d, cw - Inches(0.35), dpt, pad=Inches(0.08))) for d in m["data"]]
+    col = Inches(0.4) + sum(dh) + Inches(0.06) * len(dh) + Inches(0.08)
+    sh = [max(Inches(0.42), text_h(f"① {s_}", sw - Inches(0.1), pt)) for s_ in m["steps"]]
+    mid = sum(sh) + Inches(0.25) * (len(sh) - 1)
+    body = max(col, mid + Inches(0.3))
+    oh = 0
+    if m["others"]:
+        n = len(m["others"])
+        ow = (w - Inches(0.15) * (n - 1)) // n
+        oh = Inches(0.32) + max(text_h(k_, ow - Inches(0.2), dpt) + text_h(w_, ow - Inches(0.2), dpt) for k_, w_ in m["others"])
+    return body + (oh + Inches(0.12) if oh else 0), dict(cw=cw, sw=sw, dh=dh, sh=sh, body=body, mid=mid, oh=oh, dpt=dpt)
+
+
+def draw_migration(slide, m, x, y, w, pt):
+    """移行の全体像: 左にいまのシステムと移すデータ、中に移す手順、右に新しいシステム。下にデータ以外に移すもの。"""
+    total, g = migration_need(m, w, pt)
+    cw, sw, body = g["cw"], g["sw"], g["body"]
+    box(slide, x, y, cw, body, "", fill=PAPER, line=INK, name="移行元の枠")
+    box(slide, x + w - cw, y, cw, body, "", fill=AI_TINT, line=AI, name="移行先の枠")
+    for bx_, title in ((x, m["from"]), (x + w - cw, m["to"])):
+        textbox(slide, bx_ + Inches(0.08), y + Inches(0.04), cw - Inches(0.16), Inches(0.32), title, pt=pt, bold=True,
+                align=PP_ALIGN.CENTER, name="移行の枠の名前")
+    yy = y + Inches(0.4)
+    for d, h in zip(m["data"], g["dh"]):
+        box(slide, x + Inches(0.15), yy, cw - Inches(0.3), h, d, pt=g["dpt"], fill=PAPER, line=MUTED, name="移すデータ")
+        box(slide, x + w - cw + Inches(0.15), yy, cw - Inches(0.3), h, d, pt=g["dpt"], fill=PAPER, line=AI, name="移したデータ")
+        yy += h + Inches(0.06)
+    sx = x + w // 2 - sw // 2
+    sy = y + (body - g["mid"]) // 2
+    shapes = []
+    for k, (s_, h) in enumerate(zip(m["steps"], g["sh"])):
+        shapes.append(box(slide, sx, sy, sw, h, f"{circled(k + 1)} {s_}", pt=pt, fill=PAPER, line=AI, name="移す手順"))
+        if k:
+            _seg(slide, _site(shapes[k - 1], "bottom"), _site(shapes[k], "top"), begin=(shapes[k - 1], "bottom"), end=(shapes[k], "top"),
+                 arrow=True, name="移す順")
+        sy += h + Inches(0.25)
+    a0 = _site(shapes[0], "left")
+    _seg(slide, (x + cw, a0[1]), a0, end=(shapes[0], "left"), arrow=True, name="移す順")
+    a1 = _site(shapes[-1], "right")
+    _seg(slide, a1, (x + w - cw, a1[1]), begin=(shapes[-1], "right"), arrow=True, name="移す順")
+    if m["others"]:
+        oy = y + body + Inches(0.12)
+        textbox(slide, x, oy, w, Inches(0.28), "データのほかに移すもの", pt=pt - 1, bold=True, color=AI, name="ほかに移すもの")
+        n = len(m["others"])
+        ow = (w - Inches(0.15) * (n - 1)) // n
+        oh = g["oh"] - Inches(0.32)
+        for i, (k_, w_) in enumerate(m["others"]):
+            box(slide, x + i * (ow + Inches(0.15)), oy + Inches(0.3), ow, oh, [{"t": k_, "bold": True, "pt": g["dpt"]}, {"t": w_, "pt": g["dpt"]}],
+                pt=g["dpt"], fill=PAPER, line=MUTED, name="ほかに移すもの")
+    return total
+
+
+CUT_PER = 5   # 切り替えのタイムラインの 1 段に並べる数
+
+
+def cutover_need(steps, w, pt):
+    cw = w // CUT_PER
+    tpt = max(MIN_PT, pt - 1)
+    rows = []
+    for r0 in range(0, len(steps), CUT_PER):
+        seg = steps[r0:r0 + CUT_PER]
+        th = max(text_h(s_["time"] + ("（判断）" if s_["judge"] else ""), cw - Inches(0.1), tpt, pad=0)
+                 + text_h(s_["what"], cw - Inches(0.1), tpt, pad=0) + Inches(0.12) for s_ in seg)
+        rows.append(Inches(0.3) + Inches(0.42) + th)
+    return sum(rows) + Inches(0.12) * (len(rows) - 1), rows, cw, tpt
+
+
+def draw_cutover(slide, steps, x, y, w, pt):
+    """切り替えのタイムライン: 日付の帯 → 時刻の線（丸は作業・ひし形は判断）→ 時刻・すること。1 段に 5 つ。誰がは下の表。"""
+    total, rows, cw, tpt = cutover_need(steps, w, pt)
+    yy = y
+    for ri, r0 in enumerate(range(0, len(steps), CUT_PER)):
+        seg = steps[r0:r0 + CUT_PER]
+        k = 0
+        while k < len(seg):
+            j = k
+            while j + 1 < len(seg) and seg[j + 1]["day"] == seg[k]["day"]:
+                j += 1
+            box(slide, x + k * cw + Inches(0.03), yy, (j - k + 1) * cw - Inches(0.06), Inches(0.26), seg[k]["day"] or "日付なし",
+                pt=tpt, fill=AI_TINT, line=None, bold=True, name="切り替えの日")
+            k = j + 1
+        ly = yy + Inches(0.3) + Inches(0.18)
+        _seg(slide, (x, ly), (x + len(seg) * cw - Inches(0.05), ly), arrow=True, color=MUTED, name="時刻の向き")
+        for i, s_ in enumerate(seg):
+            cx = x + i * cw + cw // 2
+            d = Inches(0.24) if s_["judge"] else Inches(0.14)
+            box(slide, cx - d // 2, ly - d // 2, d, d, "", fill=AI if s_["judge"] else PAPER, line=AI if s_["judge"] else INK,
+                shape=MSO_SHAPE.DIAMOND if s_["judge"] else MSO_SHAPE.OVAL, name="判断の時刻" if s_["judge"] else "作業の時刻")
+            ty = ly + Inches(0.22)
+            lines = [{"t": s_["time"] + ("（判断）" if s_["judge"] else ""), "bold": True, "pt": tpt},
+                     {"t": s_["what"], "pt": tpt}]   # 誰がは下の表（枚の高さに収めるため図には出さない）
+            th = rows[ri] - Inches(0.3) - Inches(0.42)
+            box(slide, x + i * cw + Inches(0.04), ty, cw - Inches(0.08), th, lines, pt=tpt, fill=None, line=None,
+                anchor=MSO_ANCHOR.TOP, name="切り替えの段")
+        yy += rows[ri] + Inches(0.12)
+    return total
+
+
+PLAN_FIGS = {   # 対応表の figure → (要る高さ, 描く)。tools/plan_docs.py のモデル
+    "v_model": (lambda PD, src, w, pt: vmodel_need(PD.v_model(src), w, pt)[0] if PD.v_model(src)["rows"] else 0,
+                lambda PD, s, src, x, y, w, pt: draw_vmodel(s, PD.v_model(src), x, y, w, pt)),
+    "migration": (lambda PD, src, w, pt: migration_need(PD.migration_model(src), w, pt)[0] if PD.migration_model(src)["data"] else 0,
+                  lambda PD, s, src, x, y, w, pt: draw_migration(s, PD.migration_model(src), x, y, w, pt)),
+    "cutover": (lambda PD, src, w, pt: cutover_need(PD.cutover_model(src), w, pt)[0] if PD.cutover_model(src) else 0,
+                lambda PD, s, src, x, y, w, pt: draw_cutover(s, PD.cutover_model(src), x, y, w, pt)),
+}
+
+
 def r_manage(deck, root, sec):
     """PJ の目標と達成基準・PJ の運営の 1 つの節・決定の記録の要約を、文＋表（＋図）の枚にする。
     各枚の上に「何を言いたいか・どう読むか」の文（節の lead）を置く。入らない表は次の枚へ（続き）。"""
     import pj_manage as PM
     part = sec["part"]
     src = load_yaml(root, sec["source"]) or {}
-    if part == "project_goals":
+    PD = None
+    if sec.get("module") == "plan_docs":   # 全体テスト計画・移行計画（tools/plan_docs.py。kind は test か migration）
+        import plan_docs as PD
+        READ.add(sec["source"])
+        reqs = {k: load_yaml(root, f"docs/01-requirements/{d}/{k}.yaml") for d, k in
+                (("02-business", "business-requirements"), ("03-system", "nonfunctional-requirements"))}
+        parts = PD.section_parts(sec["kind"], part, src, data=reqs)
+    elif part == "project_goals":
         parts = PM.goal_parts(src)
     elif part == "decisions":
         parts = PM.decision_summary_parts(src)
@@ -5082,7 +5248,7 @@ def r_manage(deck, root, sec):
             cur_h = None
     n_first = len(tables[0][2]) if tables else 0
     total = PM.decision_summary(src)["total"] if part == "decisions" else n_first
-    title = _fill_title(sec.get("title") or PM.TITLES.get(part, part), [[]] * n_first, total)
+    title = _fill_title(sec.get("title") or (PD.TITLES[sec["kind"]].get(part, part) if PD else PM.TITLES.get(part, part)), [[]] * n_first, total)
     width = W - 2 * MARGIN
     pt, tpt = SIZES["body"] - 2, SIZES["table"]
     room_bottom = TABLE_ROOM
@@ -5110,6 +5276,8 @@ def r_manage(deck, root, sec):
         fh = esc_need(nodes, width, SIZES["box"])[0] if nodes else 0
     elif fig == "doc_review":
         fh = doc_need(width, SIZES["box"]) if PM.has_management(src) else 0
+    elif fig in PLAN_FIGS and PD:
+        fh = PLAN_FIGS[fig][0](PD, src, width, SIZES["box"])
     else:
         fh = 0
     if fh:
@@ -5150,6 +5318,8 @@ def r_manage(deck, root, sec):
                     draw_escalation(s, nodes, MARGIN, yy, width, SIZES["box"])
                 elif fig == "doc_review":
                     draw_doc_review(s, src, MARGIN, yy, width, SIZES["box"])
+                elif fig in PLAN_FIGS and PD:
+                    PLAN_FIGS[fig][1](PD, s, src, MARGIN, yy, width, SIZES["box"])
             elif el[1] == "table":
                 _, _, head, cols, chunk, widths, hh = el
                 if head:

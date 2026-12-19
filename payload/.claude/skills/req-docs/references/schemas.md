@@ -22,6 +22,8 @@ ID は他の文書から外部キーとして引かれるので、**一度付け
 | `04-plan/` | `plan.yaml` | PJ 計画書・WBS（大日程は `schedule`、詳細は `wbs`） | WBS 番号 | pm-planner（scope-analyst は読むだけ） | DOC-P01 1・DOC-P02 1（`wbs`） |
 | `04-plan/` | `risks.yaml` | 課題・リスク管理表 | `IS-NN`・`RK-NN` | risk-manager | DOC-P01 2 |
 | `04-plan/` | `estimate.yaml` | 見積もり | `ES-NN` | estimator | DOC-P01 3 |
+| `04-plan/` | `test-plan.yaml` | 全体テスト計画・総合テスト計画（要件ごとの観点） | 段の名前・観点は要件の ID でつなぐ | test-planner | DOC-T01 1〜5・DOC-T11 1 |
+| `04-plan/` | `migration-plan.yaml` | 移行計画 | 時刻・データの名前 | migration-planner | DOC-P03 1〜5 |
 | `shared/` | `inquiries.yaml` | 問合せ一覧 | `INQ-NNN` | リード（候補は全員） | DOC-P11 1・DOC-R01 6・DOC-R02 7 |
 | `shared/` | `glossary.yaml` | 用語集 | `TM-NNN` | 人が確定（候補は req-elicitor） | DOC-X02 1・DOC-R01 5・DOC-R02 6 |
 | `docs/00-project/` | `decisions.yaml` | 決定の記録 | `DC-NNN` | リード（人が決めたことを写す） | DOC-P14 1・DOC-R01 7 |
@@ -877,4 +879,99 @@ management:
   - O1（エラー）: `project_goals` が無い・行に目標・達成の基準・測り方が無い。（警告。`--release req` ではエラー）: 測る時が無い・必須の観点（納期・範囲・品質・費用）の欠け・TBD。なぜこの目標かの文が無い（警告）
   - O2（警告。`--release req` ではエラー）: `management` が無い・PJ 運営の記載事項の空き。（エラー）: 知らない節の名前・エスカレーションの段の誰から・誰へが無い・文書管理の流れの置く先が `requesting`・`addressed`・`done` でない
 - 見本: 試しの案件に入れる案は持たない（汎用版の `templates/` には置かない）。`tests/tools/test_pj_manage.py` の `MANAGEMENT` が最小の例
+
+## 全体テスト計画と移行計画（`test-plan.yaml`・`migration-plan.yaml`。2026-12-20 追記）
+
+要件定義チームが書く 2 つの原本（置き場所は `04-plan/`）。テストは V 字で上流から作る: 要件定義で全体テスト計画と総合テスト計画（要件ごとの観点）、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書（設計チーム）。人が読む形は `tools/plan_docs.py` が組む（各節は「何を決めるか・どう読むか」の文＋方針の文＋表。人が読む面に項目名は出さない）。
+
+| 文書 | ID | 形式 | 原本 | 図 |
+|---|---|---|---|---|
+| 全体テスト計画書 | DOC-T01 | HTML・PowerPoint（`templates/slides/t01.yaml`） | `test-plan.yaml` の全部 | V 字（`v_model`） |
+| 総合テストの観点表 | DOC-T11 | Excel（`tools/test_sheet.py`）・HTML | `test-plan.yaml` の `system_test.viewpoints` と、業務要件・非機能要件 | 無し（要件 × 観点の表） |
+| 移行計画書 | DOC-P03 | HTML・PowerPoint（`templates/slides/p03.yaml`） | `migration-plan.yaml` の全部 | 移行の全体像（`migration`）・切り替えのタイムライン（`cutover`） |
+
+- 承認は要件の承認（`req/vN`）で行う（目録の `stage: 要件定義`）。関連の図の列は、確かめる工程の「テスト」「移行」に置く
+- 総合テスト計画は 2 つに分けて置く: **方針と要件ごとの観点の数**は全体テスト計画書の最後の章、**観点の全件**は総合テストの観点表（1 行 = 1 つの観点。要件の名前を主に、ID は右の列）
+- 記載事項の一覧: `templates/checklists/test-plan.yaml`（`TP:`）・`templates/checklists/migration-plan.yaml`（`MG:`。非機能要求グレード 2018 の移行性 D.* と突き合わせた）。スライドの網羅と spec_check の Q1・Q3 が使う
+
+```yaml
+# test-plan.yaml
+meta: {title: 全体テスト計画, renders_to: [{doc: DOC-T01, part: "1"}, …, {doc: DOC-T01, part: "5"}, {doc: DOC-T11, part: "1"}]}
+policy:
+  text: 下の段で見つけられる不具合は下の段で見つける            # テストの全体方針（文）
+  principles: [要件の ID で観点をつなぐ]                          # 守ること
+levels:                              # テストの段。単体・結合・総合・受入は必須（Q1）。要るときに運用テスト・移行リハーサルを足す
+  - name: 単体テスト
+    purpose: 部品が詳細設計のとおりに動くか                     # 目的
+    scope: 全部品                                                 # 範囲
+    pairs_with: 詳細設計             # V 字で対になる工程（要件定義・基本設計・詳細設計）
+    owner: 開発側の実装チーム        # 担当（SH の ID でもよい）
+    approver: 開発側のテストの責任者 # 任意。結果を承認する人
+    entry: 部品を作り終えた          # 入る条件
+    exit: 単体テストの合格率 100%    # 出る条件（確かめられる形で）
+    gate: ""                         # 出る条件を確かめるフェーズゲート（受入テストは必須）
+    period: 2027-06〜08              # 期間（大日程のフェーズ）
+    wbs: "4"                         # WBS の作業の番号
+    v: true                          # 任意。false で V 字に入れない（移行リハーサルなど）
+environments: [{name: 試しの環境, used_by: 結合テスト・総合テスト, setup: 本番と同じ構成を小さく, owner: 開発側の基盤の担当}]
+test_data: [{what: 取引, used_by: 総合テスト, how: 本番の写しを伏せて使う, privacy: 担当者の名前と連絡先を伏せる}]
+automation:
+  policy: 単体と API は変更ごとに回す
+  layers: [{layer: 単体, level: 単体テスト, tools: pytest, scope: 全部品, run: 変更ごと}]   # BDD のループの単体・API・E2E の層
+defects:
+  policy: ""
+  tool: 課題の台帳                   # 起票の場所
+  flow: [{step: 起票, who: 見つけた人, what: 台帳に起こす, within: すぐ}]
+  severity: [{level: 重大, definition: 業務が止まる, fix_by: 当日, gate_rule: 残っていればフェーズゲートを通さない}]
+quality:
+  policy: 仮の値は結合テストの途中で実績と比べて見直す
+  targets: [{level: 結合テスト, metric: 不具合の密度, target: 1 KLOC あたり 3〜6 件, basis: "", status: 仮}]   # 数値は basis（出典）か status: 仮（Q1）
+deliverables: [{level: 結合テスト, doc: 結合テスト仕様書, made_in: 基本設計, author: 開発側の設計チーム, approver: ""}]
+system_test:                         # 総合テスト計画
+  policy: システムでやる要件ごとに観点を置く
+  approach: [業務の通しで確かめる]   # 進め方
+  viewpoints:                        # 観点（1 行 = 1 つの観点。総合テストの観点表の行）
+    - {req: [BR-001], viewpoint: 受注を登録できるか, method: 注文を入れる, criteria: 受注の一覧に出る, level: 総合テスト, data: ""}
+  not_tested: [{req: NF-44, reason: 目標が未決。決まったら観点を置く}]   # 総合テストで確かめない要件と理由
+```
+
+```yaml
+# migration-plan.yaml
+meta: {title: 移行計画, renders_to: [{doc: DOC-P03, part: "1"}, …, {doc: DOC-P03, part: "5"}]}
+policy:
+  from: いまの販売管理のパッケージ   # 図の左の枠
+  to: 新しい販売管理システム         # 図の右の枠
+  approach: 一括                     # 一括 か 段階（Q3）
+  parallel_run: なし                 # 並行稼働の有無と期間
+  period: 2027-12-25〜2028-01-10     # 移行の期間
+  downtime: 2028-01-08 17 時〜01-11 8 時   # 止めてよい時間
+  steps: ""                          # 段階のとき、段階の分け方
+  text: 年始の休みに一度に切り替える # 方針の文
+  reasons: [二重入力を避ける]        # この方式にする理由
+targets: [{kind: データ, what: マスタと取引, how: 取り出して変換し取り込む, note: ""}]   # kind はデータ・業務・システム・利用者
+data_policy: 件数と金額で突き合わせる
+data:                                # 移すデータ（図の左右の箱）
+  - {name: 商品のマスタ, source: いまのパッケージ, count: "45,000", when: 先に移す, owner: [SH-15],
+     transform: 分類の欄を足す, cleansing: 販売をやめた商品は移さない, verify: 件数の突き合わせ}   # クレンジングしないときは「しない」と理由
+rehearsals: [{name: 1 回目, date: 2027-11-13〜14, scope: 全データ, purpose: 手順が通るか, criteria: 件数の差の理由が分かる}]
+cutover:
+  policy: 判断の時刻を 3 つ置く
+  steps:                             # 時刻の順（Q3: 前後が逆ならエラー）。図は 1 段に 5 つ
+    - {at: "2028-01-08 17:00", what: 受注を止める, who: [SH-06]}
+    - {at: "2028-01-08 21:00", what: 取り出しの判断, who: [SH-16], judge: true, criteria: 取り出しが終わった}   # judge は図のひし形
+fallback: {policy: "", deadline: "2028-01-10 15:00", conditions: [差が解けない], steps: [{step: "1", who: 開発側, what: いまのパッケージを戻す, within: 4 時間}]}
+team:
+  roles: [{role: 移行の責任者, who: [SH-06], duty: 続けるか戻すかを判断する}]
+  contacts: [{what: 判断の結果, to: 全利用者, means: メール, when: 判断の後 30 分以内}]
+risks: [{risk: 取り出しが遅れる, impact: 稼働が遅れる, response: リハーサルで時間を測る, owner: [SH-16]}]
+after: [{what: 1 週間の受注と請求, how: 件数を比べる, who: 経理, when: 稼働の 1 週間後}]
+```
+
+- 人の列（`owner`・`approver`・`who`・`author`・`to`）は SH の ID でも文字でもよい（ID は呼び名で出す）
+- spec_check（Q。PJ 計画 `plan.yaml` がある案件だけ見る）:
+  - Q1（警告。`--release req` ではエラー）: 全体テスト計画が無い・記載事項の空き・単体・結合・総合・受入の段の欠け。（エラー）: 知らない項目・段の名前の無い行。（警告）: 品質の目標に根拠も「仮」も無い
+  - Q2（エラー）: 観点が要件の原本に無い ID を指す・確かめない要件が原本に無い。（警告。`--release req` ではエラー）: 観点の無いシステムの要件（システムでやる業務要件と非機能要件の全件を数える）・観点の要件・観点・合否の基準の欠け・確かめない理由が無い
+  - Q3（警告。`--release req` ではエラー）: 移行計画が無い・記載事項の空き・判断の段が無い・判断の基準の欠け。（エラー）: 知らない項目・切り替えの時刻の前後が逆。（警告）: 方式が一括でも段階でもない
+- 手で見るとき: `uv run python tools/plan_docs.py --check [test|migration]`（検査）・`uv run python tools/plan_docs.py test`（節を Markdown で出す）
+- 見本: 最小の例は `tests/tools/test_plan_docs.py` の `TEST`・`MIG`
 

@@ -34,6 +34,7 @@ payloads:
       - .github/workflows/**
       - .github/ISSUE_TEMPLATE/**
       - docs/documents.yaml
+      - templates/**                # 公的な様式（IPA・デジタル庁）。出典と使用条件は templates/public/NOTICE.md
     template:
       - CLAUDE.md
       - README.md

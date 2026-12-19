@@ -52,7 +52,8 @@ uv run python tools/spec_check.py               # ID のつながり・用語・
 uv run python tools/spec_check.py --release req # 要件のタグを打てるか
 uv run pytest -q                                # テスト
 uv run python tools/gen_ddl.py --check          # DDL が YAML と合っているか
-uv run python tools/render.py                   # 人が読む形（out/ に文書の HTML・Word・Excel）
+uv run python tools/render.py                   # 人が読む形（docs/rendered/ に文書の HTML・Word・Excel。Git で管理する）
+uv run python tools/render.py --check           # docs/rendered/ が原本の YAML と合っているか（spec-check の workflow でも見る）
 uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と影響する範囲
 ```
 

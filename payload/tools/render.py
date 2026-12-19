@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """render — 原本の YAML を、文書の目録（docs/documents.yaml）の様式に流し込んで人が読む形を作る。
 
-  python tools/render.py                  # out/ に 文書ごとの HTML・Word（docx）・問合せ一覧の Excel・目次を書く
+  python tools/render.py                  # docs/rendered/ に 文書ごとの HTML・Word（docx）・Excel・目次を書く（Git で管理する）
+  python tools/render.py --check          # docs/rendered/ が原本の YAML と合っているか（合わなければ終了コード 1）
   python tools/render.py --root R --out O # テスト用
+
+- 様式のファイル（Word・Excel）に流し込む文書は tools/render_forms.py が作る。公的な様式は templates/public/、
+  案件の様式は docs/templates/（対応表は docs/templates/templates.yaml。同じ文書の id なら案件の様式が勝つ）
+- 生成物は毎回同じ中身にする。「原本の日付」は原本の YAML の最終コミット日（コミット前は「未コミット」）
 
 - どの YAML がどの文書のどの章になるかは、各 YAML の meta.renders_to が決める（harness-design §5）
 - meta の無い YAML は、目録の expects（想定）で章に入れ、目次に「meta なし」と出す
@@ -21,9 +26,12 @@ import sys
 
 import yaml
 
+import render_forms
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE_DIRS = ("docs/00-project", "docs/01-requirements", "docs/02-design")
 CATALOG = "docs/documents.yaml"
+OUT = "docs/rendered"
 
 TITLES = {
     "rfp-items.yaml": "RFP 項目一覧", "intake.yaml": "入力の整理表", "requests.yaml": "要望一覧",
@@ -108,25 +116,59 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
 
 
 def assign(catalog: dict, srcs: dict[str, dict]) -> tuple[dict, set[str]]:
-    """{(doc, part): [rel]} と、meta が無く目録の想定で入れた YAML の集合。"""
+    """{(doc, part): [rel]} と、meta が無く目録の想定で入れた YAML の集合。
+
+    様式のファイルに流し込む文書（form のある文書）は、いつも目録の想定（expects）で章に入れる（同じ原本の別の見せ方のため）。
+    想定のパスに無いときは、同じファイル名の原本を使う（古い置き方の原本でも流し込めるように。置き場所は spec_check の M3 が見る）。
+    """
     parts: dict[tuple[str, str], list[str]] = {}
     no_meta: set[str] = set()
     expects: dict[str, list[tuple[str, str]]] = {}
+    by_name: dict[str, list[str]] = {}
+    for rel in srcs:
+        by_name.setdefault(pathlib.PurePosixPath(rel).name, []).append(rel)
+
+    def real(e: str) -> str | None:
+        if e in srcs:
+            return e
+        stage = pathlib.PurePosixPath(e).parts[:2]   # 同じ段（docs/01-requirements など）の中だけで探す
+        same = [r for r in by_name.get(pathlib.PurePosixPath(e).name, []) if pathlib.PurePosixPath(r).parts[:2] == stage]
+        return same[0] if len(same) == 1 else None
     for d in catalog.get("documents") or []:
         for p in d.get("parts") or []:
             for e in p.get("expects") or []:
-                expects.setdefault(e, []).append((d["id"], str(p["part"])))
+                if d.get("form"):
+                    rel = real(e)
+                    if rel:
+                        parts.setdefault((d["id"], str(p["part"])), []).append(rel)
+                else:
+                    expects.setdefault(e, []).append((d["id"], str(p["part"])))
     for rel, doc in srcs.items():
         meta = doc.get("meta") if isinstance(doc, dict) else None
         if isinstance(meta, dict) and meta.get("renders_to"):
             targets = [(t.get("doc"), str(t.get("part"))) for t in meta["renders_to"] if isinstance(t, dict)]
         else:
-            targets = expects.get(rel, [])
+            targets = [t for e, ts in expects.items() if real(e) == rel for t in ts]
             if targets:
                 no_meta.add(rel)
         for t in targets:
             parts.setdefault(t, []).append(rel)
     return parts, no_meta
+
+
+def source_date(root: pathlib.Path) -> str:
+    """生成物に書く「原本の日付」。原本にコミットしていない変更があれば今日、無ければ原本の最終コミット日。
+
+    今日の日付をいつも使うと、原本を変えていないのに作り直すたびに差分が出る。--check は日付と版を比べない。
+    """
+    paths = ["--", *SOURCE_DIRS, CATALOG, "docs/templates", "project.yaml"]
+    st = subprocess.run(["git", "-C", str(root), "status", "--porcelain", *paths], capture_output=True, text=True)
+    if st.returncode != 0:
+        return "未コミット"
+    if st.stdout.strip():
+        return dt.date.today().isoformat()
+    r = subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%cs", *paths], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else "未コミット"
 
 
 def version(root: pathlib.Path, stage: str) -> str:
@@ -292,7 +334,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
     out = [f'<h1>{esc(d["name"])}</h1>',
            '<section class="cover"><dl>'
            f'<dt>案件</dt><dd>{esc(project.get("name", ""))}</dd>'
-           f'<dt>版</dt><dd>{esc(ver)}</dd><dt>作った日</dt><dd>{today}</dd>'
+           f'<dt>版</dt><dd>{esc(ver)}</dd><dt>原本の日付</dt><dd>{today}</dd>'
            f'<dt>様式</dt><dd>{esc(d.get("template", ""))}</dd>'
            '<dt>注意</dt><dd>生成物。直すときは原本の YAML を直す</dd></dl></section>',
            f'<nav class="toc"><h2>目次</h2><ol>{toc}</ol></nav>']
@@ -324,7 +366,7 @@ def document_docx(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
     from docx import Document
     doc = Document()
     doc.add_heading(d["name"], level=0)
-    for k, v in (("案件", project.get("name", "")), ("版", ver), ("作った日", today), ("様式", d.get("template", "")),
+    for k, v in (("案件", project.get("name", "")), ("版", ver), ("原本の日付", today), ("様式", d.get("template", "")),
                  ("注意", "生成物。直すときは原本の YAML を直す")):
         doc.add_paragraph(f"{k}: {v}")
     doc.add_heading("目次", level=1)
@@ -371,11 +413,16 @@ def document_docx(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
                                     cells[0].text, cells[1].text = LABELS.get(c, c), text_of(r.get(c))
                 else:
                     doc.add_paragraph(text_of(val))
+    cp = doc.core_properties
+    cp.title, cp.author, cp.last_modified_by = d["name"], render_forms.GENERATOR, render_forms.GENERATOR
+    cp.created = cp.modified = cp.last_printed = render_forms.stamp(today)
+    cp.revision = 1
     doc.save(path)
+    render_forms.fix_zip(path, render_forms.stamp(today))
 
 
 # ---------------------------------------------------------------- Excel（問合せ一覧）
-def inquiries_xlsx(doc: dict, out: pathlib.Path) -> None:
+def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "") -> None:
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     cols = [("id", "ID", 10), ("kind", "種類", 12), ("question", "問い", 48), ("proposal", "推す案", 36),
@@ -398,19 +445,23 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path) -> None:
                 v = v.get("text", "")
             ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")
     ws.freeze_panes = "B2"
+    wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
+    wb.properties.created = wb.properties.modified = render_forms.stamp(today)
     wb.save(out)
+    render_forms.fix_zip(out, render_forms.stamp(today))
 
 
 # ---------------------------------------------------------------- 全体
 def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None) -> dict:
-    today = today or dt.date.today().isoformat()
-    catalog = load(root / CATALOG) if (root / CATALOG).exists() else {}
+    today = today or source_date(root)
+    catalog, notes = render_forms.load_catalog(root)
     proj = load(root / "project.yaml") if (root / "project.yaml").exists() else {}
     project = proj.get("project", {}) if isinstance(proj, dict) else {}
     srcs = sources(root)
     parts, no_meta = assign(catalog, srcs)
     out.mkdir(parents=True, exist_ok=True)
-    written, rows = [], []
+    written, rows, warnings, forms = [], [], [f"目録: {n}" for n in notes], {}
+    helpers = {"text_of": text_of, "columns": columns, "labels": LABELS}
     for d in catalog.get("documents") or []:
         used = any(parts.get((d["id"], str(p["part"]))) for p in d.get("parts") or [])
         if not used:
@@ -418,19 +469,33 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None) -> d
         ver = version(root, d.get("stage", ""))
         files = []
         fmts = d.get("formats") or ["html"]
+        form = d.get("form") if isinstance(d.get("form"), dict) else None
         if "html" in fmts:
             name = f"{d['id']}.html"
             (out / name).write_text(document_html(d, parts, srcs, no_meta, project, ver, today), encoding="utf-8")
             files.append(name)
-        if "docx" in fmts:
+        if form:
+            tpl = render_forms.form_path(root, ROOT, str(form.get("file", "")))
+            name = f"{d['id']}.{form.get('kind', 'docx')}"
+            if tpl is None:
+                warnings.append(f"{d['id']}: 様式のファイル {form.get('file')} が無い（作らなかった）")
+            else:
+                ctx = {"name": project.get("name", ""), "customer": project.get("customer", ""), "date": today,
+                       "date_ja": jdate(today), "version": ver, "template": form.get("file", "")}
+                res = render_forms.fill(form, tpl, d, parts, srcs, no_meta, ctx, out / name, helpers)
+                warnings += [f"{d['id']}: {w}" for w in res.pop("warnings", [])]
+                if not res.pop("skipped", False):
+                    files.append(name)
+                    forms[d["id"]] = res
+        elif "docx" in fmts:
             name = f"{d['id']}.docx"
             document_docx(d, parts, srcs, no_meta, project, ver, today, out / name)
             files.append(name)
-        if "xlsx" in fmts:
+        if "xlsx" in fmts and not form:
             for rel in [r for p in d.get("parts") or [] for r in parts.get((d["id"], str(p["part"])), [])]:
                 if rel.endswith("inquiries.yaml") and isinstance(srcs[rel], dict) and not srcs[rel].get("_broken"):
                     name = f"{d['id']}.xlsx"
-                    inquiries_xlsx(srcs[rel], out / name)
+                    inquiries_xlsx(srcs[rel], out / name, today)
                     files.append(name)
         written.append((d, files))
         for p in d.get("parts") or []:
@@ -438,32 +503,87 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None) -> d
             rows.append((d["name"], f'{p["part"]}. {p["name"]}', rels))
     orphans = sorted(set(srcs) - {r for rs in parts.values() for r in rs})
     docs_list = "".join(
-        f'<li>{esc(d["name"])}（{esc(d["id"])}）: ' + "・".join(f'<a href="{esc(f)}">{esc(f.rsplit(".", 1)[1])}</a>' for f in fs) + "</li>"
+        f'<li>{esc(d["name"])}（{esc(d["id"])}）: ' + "・".join(f'<a href="{esc(f)}">{esc(f.rsplit(".", 1)[1])}</a>' for f in fs)
+        + (f'<span class="meta">　様式: {esc(d["form"].get("file", ""))}</span>' if isinstance(d.get("form"), dict) else "") + "</li>"
         for d, fs in written) or "<li>まだ無い</li>"
     rev = "".join(
         f"<tr><td>{esc(a)}</td><td>{esc(b)}</td><td>" + ("<br>".join(esc(r) + ("（meta なし）" if r in no_meta else "") for r in rels)
                                                            or '<span class="empty">元が無い</span>') + "</td></tr>"
         for a, b, rels in rows)
-    idx = (f'<h1>文書の一覧</h1><p class="meta">案件: {esc(project.get("name", ""))}・作った日: {today}・目録: {CATALOG}</p>'
+    idx = (f'<h1>文書の一覧</h1><p class="meta">案件: {esc(project.get("name", ""))}・原本の日付: {today}・目録: {CATALOG}'
+           f'（案件の様式: {render_forms.LOCAL_CATALOG}）</p>'
            f"<h2>文書</h2><ul>{docs_list}</ul>"
+           '<p class="meta">生成物。直すときは原本の YAML を直して <code>uv run python tools/render.py</code> で作り直す。'
+           "様式のファイルに流し込んだ文書の出典と加工した旨は、各ファイルの末尾（Excel は「出典と生成」のシート）にある。</p>"
            '<h2>逆向きの目次（文書 → 章 → 元の YAML）</h2><div class="table-wrap"><table><thead><tr><th>文書</th><th>章</th><th>元の YAML</th></tr></thead>'
            f"<tbody>{rev}</tbody></table></div>"
            "<h2>どの文書にも入っていない YAML</h2>"
-           + ("<ul>" + "".join(f"<li>{esc(o)}</li>" for o in orphans) + "</ul>" if orphans else "<p>無い</p>"))
+           + ("<ul>" + "".join(f"<li>{esc(o)}</li>" for o in orphans) + "</ul>" if orphans else "<p>無い</p>")
+           + "<h2>様式との食い違い（警告）</h2>"
+           + ("<ul>" + "".join(f"<li>{esc(w)}</li>" for w in warnings) + "</ul>" if warnings else "<p>無い</p>"))
     (out / "index.html").write_text(page("文書の一覧", idx), encoding="utf-8")
-    return {"documents": [(d["id"], fs) for d, fs in written], "no_meta": sorted(no_meta), "orphans": orphans}
+    made = {"index.html", *(f for _, fs in written for f in fs)}
+    for old in out.iterdir():   # 目録から消えた文書の古い生成物を消す（Git で管理するため）
+        if old.is_file() and old.suffix in (".html", ".docx", ".xlsx") and old.name not in made:
+            old.unlink()
+    return {"documents": [(d["id"], fs) for d, fs in written], "no_meta": sorted(no_meta), "orphans": orphans,
+            "warnings": warnings, "forms": forms}
+
+
+def jdate(date: str) -> str:
+    try:
+        d = dt.datetime.strptime(date, "%Y-%m-%d")
+        return f"{d.year}年{d.month}月{d.day}日"
+    except ValueError:
+        return date
+
+
+def check(root: pathlib.Path, out: pathlib.Path) -> list[str]:
+    """out の生成物が、いま作り直したものと同じか。版（タグで変わる）と原本の日付は比べない。違うものの一覧。"""
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        fresh = pathlib.Path(tmp)
+        render(root, fresh)
+        want = {p.name for p in fresh.iterdir()}
+        have = {p.name for p in out.iterdir()} if out.exists() else set()
+        if not out.exists():   # まだ 1 度も作っていない（作ったばかりの案件）。チームの最後の段で作ってコミットする
+            return []
+        diffs = [f"無い: {n}" for n in sorted(want - have)] + [f"原本に無い（古い）: {n}" for n in sorted(have - want)]
+        for n in sorted(want & have):
+            if render_forms.text_of_file(fresh / n) != render_forms.text_of_file(out / n):
+                diffs.append(f"中身が違う: {n}")
+    return diffs
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--out", default=None)
+    ap.add_argument("--check", action="store_true", help="作り直さず、docs/rendered/ が原本と合っているかだけ見る")
     a = ap.parse_args()
     root = pathlib.Path(a.root)
-    res = render(root, pathlib.Path(a.out) if a.out else root / "out")
+    out = pathlib.Path(a.out) if a.out else root / OUT
+    if a.check:
+        if not out.exists():
+            print(f"render --check: {OUT}/ がまだ無い（各チームの最後の段で render.py を回してコミットする）。照合しない")
+            return 0
+        diffs = check(root, out)
+        if diffs:
+            print(f"render --check: {out.relative_to(root) if out.is_relative_to(root) else out} が原本と合わない（{len(diffs)} 件）。"
+                  "`uv run python tools/render.py` で作り直してコミットする")
+            for x in diffs:
+                print(f"  - {x}")
+            return 1
+        print("render --check: 生成物は原本と合っている")
+        return 0
+    res = render(root, out)
     n = sum(len(fs) for _, fs in res["documents"])
-    print(f"render: out/ に {len(res['documents'])} 文書（{n} ファイル）と目次を書いた"
-          f"・meta なし {len(res['no_meta'])} 件・どの文書にも入らない YAML {len(res['orphans'])} 件")
+    print(f"render: {out.relative_to(root) if out.is_relative_to(root) else out}/ に {len(res['documents'])} 文書（{n} ファイル）と目次を書いた"
+          f"・meta なし {len(res['no_meta'])} 件・どの文書にも入らない YAML {len(res['orphans'])} 件・様式との食い違い {len(res['warnings'])} 件")
+    for k, v in res["forms"].items():
+        print(f"  {k}: " + "・".join(f"{a} {b}" for a, b in v.items()))
+    for w in res["warnings"]:
+        print(f"  警告: {w}")
     return 0
 
 

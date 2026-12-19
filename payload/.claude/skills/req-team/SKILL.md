@@ -55,19 +55,19 @@ disable-model-invocation: true
 
 ## 5. 終わり方（必ず PR まで出す）
 
-1. `uv run python tools/spec_check.py` と `uv run python tools/render.py`（人が読む形は `out/`。Git には入れない）
-2. ブランチ `req/{YYYY-MM-DD}-{要旨}` でなければ切る。`git add docs/01-requirements docs/00-project` → `git commit`（日本語の Conventional Commits）→ `git push origin <ブランチ>`
+1. `uv run python tools/spec_check.py` と `uv run python tools/render.py`（人が読む形は `docs/rendered/` に出る。**Git で管理する**。様式との食い違いの警告（X1）が出たら PR に書く）
+2. ブランチ `req/{YYYY-MM-DD}-{要旨}` でなければ切る。`git add docs/01-requirements docs/00-project docs/rendered` → `git commit`（日本語の Conventional Commits）→ `git push origin <ブランチ>`
 3. `gh pr create --draft`。本文: 入口ときっかけ・書いた/直したファイルと件数・spec-check の結果・レビューの点・問合せと未決（ID と問い）・起こした決定・**確かめていないこと**・PM に決めてもらうこと
 4. 実行の記録を `result: 完了`（上限なら `中断（上限）`）と PR の番号で閉じ、同じ PR に push する
 
 ## 6. 関門（要件の承認）
 
-1. PM が `out/` の文書と問合せ一覧（`out/` の Excel）を見る。送るのは PM（AI はメールを送らない）
+1. PM が `docs/rendered/` の文書（HTML・Word・Excel。公的な様式・発注元の様式のものを含む）と問合せ一覧の Excel を見る。送るのは PM（AI はメールを送らない）
 2. PM が承認したら、Actions の `req-release` を起動してもらう（`gh workflow run req-release -f version=N`）。**タグは手で打たない**
 3. 設計できない粒度の問合せが未回答のまま（仮置きを除く）なら、`spec_check.py --release req` が落ちてタグは打たれない
 
 ## しないこと
 
 - 待つために `sleep` で時間を使わない（Subagent の完了を待って結果を受け取る）
-- 一時のファイル・スクリプトは `.claude/state/tmp/` に置く（Git に入らない）。`/tmp`・`out/` に置かない。問合せの逆引きのような作業は一時のスクリプトを書かず、`tools/inquiries.py` を使う
+- 一時のファイル・スクリプトは `.claude/state/tmp/` に置く（Git に入らない）。`/tmp`・`out/`・`docs/rendered/` に置かない。問合せの逆引きのような作業は一時のスクリプトを書かず、`tools/inquiries.py` を使う
 - 発注元に直接聞かない・メールを送らない

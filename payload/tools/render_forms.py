@@ -1,0 +1,824 @@
+"""render_forms — 様式（Word・Excel のファイル）に原本の YAML を流し込む。tools/render.py と tools/spec_check.py から使う。
+
+様式は 2 か所から来る。どちらも同じ書き方（文書の `form` と `parts`）で、同じ処理で流し込む。
+
+- 公的な様式: `templates/public/`（汎用版が配る）。対応表は `docs/documents.yaml`
+- 案件の様式: `docs/templates/`（発注元・社内の様式を置く）。対応表は `docs/templates/templates.yaml`
+  同じ文書の id があれば案件の様式が勝つ。新しい id を書けば文書が増える（load_catalog）
+
+Word（form.kind: docx）
+  - 様式の見出しを残し、見出しの下の例文・例の表・コメントを消して、章（parts）の原本を入れる
+  - 章は `heading`（見出しの文字列。同じ文字列が 2 つあるときは「親/子」か番号）で見出しを探す。省略すると `name`
+  - 原本の無い節は「未記入（…）」と書く。表紙とヘッダは `replace` で差し替える。末尾に出典と加工した旨を書く
+Excel（form.kind: xlsx）
+  - `sheets`: シート・見出しの行・列（見出しの文字列か列の記号）→ 項目。行を足していく
+  - `writer`: 決まった書き方（wbs・nfr_grade。公的な様式の WBS 例と非機能要求グレードの活用シート用）
+見つからない見出し・シート・列は飛ばさず、warnings に入れる（render の出力と spec_check の X1 に出る）。
+生成物は毎回同じ中身にする（日付は原本の最終コミット日。zip の時刻も固定する）。
+"""
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import pathlib
+import re
+import zipfile
+
+import yaml
+
+FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+GENERATOR = "GrowthNow ハーネス（tools/render.py）"
+CATALOG = "docs/documents.yaml"
+LOCAL_CATALOG = "docs/templates/templates.yaml"
+NUM_RE = re.compile(r"\d+(\.\d+)*")
+VERSION_RE = re.compile(r"(?:req|spec)/v[\w.]+（承認済み）|作業中（[^）]*）")
+DATE_RES = (re.compile(r"(原本の日付(?:</dt><dd>|: |：)?)(?:\d{4}-\d{2}-\d{2}|未コミット)"),
+            re.compile(r"(?:\d{4}年\d{1,2}月\d{1,2}日|未コミット)(?=（\{版\}）)"))
+
+
+# ---------------------------------------------------------------- 目録
+def _load(path: pathlib.Path):
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+
+
+def load_catalog(root: pathlib.Path) -> tuple[dict, list[str]]:
+    """documents.yaml に docs/templates/templates.yaml を重ねた目録。同じ id は案件の様式の値で上書きする。"""
+    base = _load(root / CATALOG) if (root / CATALOG).exists() else {}
+    base = base if isinstance(base, dict) else {}
+    docs = [dict(d) for d in base.get("documents") or [] if isinstance(d, dict)]
+    notes = []
+    local = root / LOCAL_CATALOG
+    if local.exists():
+        extra = _load(local)
+        if not isinstance(extra, dict):
+            notes.append(f"{LOCAL_CATALOG}: 読めない")
+            extra = {}
+        idx = {d.get("id"): i for i, d in enumerate(docs)}
+        for d in extra.get("documents") or []:
+            if not isinstance(d, dict) or not d.get("id"):
+                notes.append(f"{LOCAL_CATALOG}: id の無い文書がある")
+                continue
+            d = dict(d, origin=LOCAL_CATALOG)
+            if d["id"] in idx:
+                docs[idx[d["id"]]] = {**docs[idx[d["id"]]], **d}
+            else:
+                docs.append({"stage": "共通", "formats": [d.get("form", {}).get("kind", "docx")], **d})
+    return {**base, "documents": docs}, notes
+
+
+def form_path(root: pathlib.Path, tool_root: pathlib.Path, rel: str) -> pathlib.Path | None:
+    """様式のファイル。案件のリポジトリに無ければ、ツールのあるリポジトリのものを使う（テスト用）。"""
+    for base in (root, tool_root):
+        p = base / rel
+        if p.exists():
+            return p
+    return None
+
+
+# ---------------------------------------------------------------- 共通
+def stamp(date: str) -> dt.datetime:
+    try:
+        return dt.datetime.strptime(date, "%Y-%m-%d")
+    except ValueError:
+        return dt.datetime(2000, 1, 1)
+
+
+def fix_zip(path: pathlib.Path, when: dt.datetime | None = None) -> None:
+    """zip の中の時刻と、文書のプロパティの作成・更新の日時を固定し、同じ中身なら同じバイト列にする（Git の差分を出さない）。"""
+    with zipfile.ZipFile(path) as z:
+        items = [(i.filename, z.read(i.filename)) for i in z.infolist()]
+    if when is not None:
+        iso = when.strftime("%Y-%m-%dT%H:%M:%SZ").encode()
+        items = [(n, re.sub(rb"(<dcterms:(?:created|modified)[^>]*>)[^<]*(</dcterms:)", rb"\g<1>" + iso + rb"\g<2>", b)
+                  if n == "docProps/core.xml" else b) for n, b in items]
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in items:
+            info = zipfile.ZipInfo(name, date_time=FIXED_ZIP_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, data)
+
+
+def fill_text(text: str, ctx: dict) -> str:
+    for k, v in ctx.items():
+        text = text.replace("{" + k + "}", str(v))
+    return text
+
+
+def field(row: dict, path: str):
+    v = row
+    for k in str(path).split("."):
+        v = v.get(k) if isinstance(v, dict) else None
+    return v
+
+
+def flat(v) -> str | None:
+    if v in (None, "", [], {}):
+        return None
+    if isinstance(v, list):
+        return ", ".join(flat(x) or "" for x in v)
+    if isinstance(v, dict):
+        if "text" in v:
+            return str(v["text"])
+        return "; ".join(f"{k}: {flat(x)}" for k, x in v.items())
+    return str(v)
+
+
+def match_where(row: dict, where: dict) -> bool:
+    for k, want in (where or {}).items():
+        got = field(row, k)
+        if isinstance(want, list):
+            if got not in want:
+                return False
+        elif got != want:
+            return False
+    return True
+
+
+def pick(src: dict, part: dict) -> list[tuple[str, object]]:
+    """章の定義（key・where・cols）で、原本の YAML から入れる値を選ぶ。[(key, 値)]"""
+    keys = part.get("key")
+    keys = [keys] if isinstance(keys, str) else (keys or [k for k in src if k not in ("meta", "diagram")])
+    where, cols = part.get("where") or {}, part.get("cols")
+    out = []
+    for k in keys:
+        v = src.get(k)
+        if v in (None, "", [], {}):
+            continue
+        if isinstance(v, list) and v and all(isinstance(x, dict) for x in v):
+            rows = [r for r in v if match_where(r, where)]
+            if cols:
+                rows = [{c: r.get(c) for c in cols if c in r} for r in rows]
+            if rows:
+                out.append((k, rows))
+        elif not where:
+            out.append((k, v))
+    return out
+
+
+def sources_of(srcs: dict, parts: dict, d: dict, num: str) -> list[tuple[str, dict]]:
+    return [(r, srcs[r]) for r in parts.get((d["id"], str(num)), [])
+            if isinstance(srcs.get(r), dict) and not srcs[r].get("_broken")]
+
+
+# ---------------------------------------------------------------- Word: 見出し
+def headings(doc, form: dict) -> list[dict]:
+    """様式の見出し（top から depth 段まで）。番号は様式の自動番号と同じ数え方。"""
+    from docx.oxml.ns import qn
+    from docx.text.paragraph import Paragraph
+    top, depth = int(form.get("top", 1)), int(form.get("depth", 3))
+    pat = re.compile(form.get("heading_style") or r"^Heading (\d+)$")
+    heads, cnt, stack = [], [0] * 12, []
+    for el in doc.element.body.iterchildren():
+        if el.tag != qn("w:p"):
+            continue
+        p = Paragraph(el, doc._body)
+        m = pat.match(p.style.name if p.style is not None else "")
+        if not m or not p.text.strip():
+            continue
+        lv = int(m.group(1)) - top + 1
+        h = {"lv": lv, "text": p.text.strip(), "el": el, "keep": 1 <= lv <= depth}
+        if h["keep"]:
+            cnt[lv - 1] += 1
+            cnt[lv:] = [0] * (12 - lv)
+            h["num"] = ".".join(map(str, cnt[:lv]))
+            stack = [a for a in stack if a["lv"] < lv]
+            h["anc"] = list(stack)
+            stack.append(h)
+        heads.append(h)
+    return heads
+
+
+def find_heading(heads: list[dict], ref, hint: str | None = None) -> tuple[dict | None, str | None]:
+    """見出しを探す。ref は番号（1.2.3）・文字列・「親/子」。見つからない・2 つあるときは理由を返す。"""
+    ref = str(ref).strip()
+    kept = [h for h in heads if h["keep"]]
+    if NUM_RE.fullmatch(ref):
+        c = [h for h in kept if h["num"] == ref]
+    else:
+        path = [s.strip() for s in ref.split("/")]
+
+        def ok(h: dict) -> bool:
+            if h["text"] != path[-1]:
+                return False
+            return len(path) == 1 or [a["text"] for a in h["anc"]][-(len(path) - 1):] == path[:-1]
+        c = [h for h in kept if ok(h)]
+        if len(c) > 1 and hint:
+            c = [h for h in c if h["num"] == str(hint)] or c
+    if not c:
+        return None, f"見出し「{ref}」が様式に無い"
+    if len(c) > 1:
+        return None, f"見出し「{ref}」が {len(c)} つある（heading に「親/子」か番号を書く）"
+    return c[0], None
+
+
+# ---------------------------------------------------------------- Word: 流し込み
+def _drop_comments(doc) -> None:
+    from docx.oxml.ns import qn
+    body = doc.element.body
+    for tag in ("w:commentRangeStart", "w:commentRangeEnd"):
+        for el in list(body.iter(qn(tag))):
+            el.getparent().remove(el)
+    for el in list(body.iter(qn("w:commentReference"))):
+        run = el.getparent()
+        run.remove(el)
+        if run.tag == qn("w:r") and not [c for c in run if c.tag != qn("w:rPr")]:
+            run.getparent().remove(run)
+    for rid, rel in list(doc.part.rels.items()):
+        if "comments" in rel.reltype.rsplit("/", 1)[-1].lower():
+            del doc.part.rels[rid]
+
+
+MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent"
+WP_ANCHOR = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}anchor"
+
+
+def _strip_drawings(el, anchored_only: bool) -> int:
+    """段落から図を消す。anchored_only なら、浮いている図（注記の吹き出し・説明の枠）だけを消し、行内の図（ロゴなど）は残す。"""
+    from docx.oxml.ns import qn
+    n = 0
+    for alt in list(el.iter(MC)):
+        if not anchored_only or alt.find(".//" + WP_ANCHOR) is not None:
+            alt.getparent().remove(alt)
+            n += 1
+    for tag in ("w:drawing", "w:pict"):
+        for x in list(el.iter(qn(tag))):
+            if tag == "w:pict" or not anchored_only or x.find(WP_ANCHOR) is not None:
+                x.getparent().remove(x)
+                n += 1
+    return n
+
+
+def _clear_table(tbl) -> None:
+    """様式の表の見本の行を消す（見出しの行と、空にした 1 行を残す）。"""
+    from docx.oxml.ns import qn
+    rows = tbl.findall(qn("w:tr"))
+    for tr in rows[2:]:
+        tbl.remove(tr)
+    if len(rows) > 1:
+        for t in rows[1].iter(qn("w:t")):
+            t.text = ""
+
+
+def _drop_unused_media(doc) -> None:
+    from docx.opc.constants import RELATIONSHIP_TYPE as RT
+    xml = doc.element.xml
+    for rid, rel in list(doc.part.rels.items()):
+        if rel.reltype == RT.IMAGE and f'"{rid}"' not in xml:
+            del doc.part.rels[rid]
+
+
+def _toc_field(doc, levels: str) -> None:
+    """様式の目次（古いページ番号の入った欄）を、Word が開いたときに作り直す目次の欄に置き換える。"""
+    from docx.oxml import parse_xml
+    from docx.oxml.ns import nsdecls, qn
+    body = doc.element.body
+    kids = list(body.iterchildren())
+    start = next((i for i, el in enumerate(kids)
+                  if "TOC" in "".join(t.text or "" for t in el.iter(qn("w:instrText")))), None)
+    if start is None:
+        return
+    depth, end = 0, start
+    for i in range(start, len(kids)):
+        for fc in kids[i].iter(qn("w:fldChar")):
+            t = fc.get(qn("w:fldCharType"))
+            depth += 1 if t == "begin" else -1 if t == "end" else 0
+        if depth <= 0:
+            end = i
+            break
+    p = parse_xml(
+        f'<w:p {nsdecls("w")}><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r>'
+        f'<w:r><w:instrText xml:space="preserve"> TOC \\o "{levels}" \\h \\z \\u </w:instrText></w:r>'
+        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+        '<w:r><w:t>（目次は Word で開いたときに作り直す。作り直されないときは、ここを右クリックして「フィールド更新」）</w:t></w:r>'
+        '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>')
+    kids[start].addprevious(p)
+    for el in kids[start:end + 1]:
+        body.remove(el)
+    settings = doc.settings.element
+    if settings.find(qn("w:updateFields")) is None:
+        settings.append(parse_xml(f'<w:updateFields {nsdecls("w")} w:val="true"/>'))
+
+
+def _set_text(p, text: str) -> None:
+    from docx.oxml.ns import qn
+    for br in list(p._p.iter(qn("w:br"))):
+        br.getparent().remove(br)
+    runs = p.runs
+    if not runs:
+        p.add_run(text)
+        return
+    runs[0].text = text
+    for r in runs[1:]:
+        r.text = ""
+
+
+def _replace_in_runs(p, find: str, repl: str) -> bool:
+    """段落の中の find を repl にする。文字の書式は、find の始まる run のものを使う。"""
+    runs, hit, start = p.runs, False, 0
+    while True:
+        texts = [r.text for r in runs]
+        full = "".join(texts)
+        at = full.find(find, start)
+        if at < 0 or not find:
+            return hit
+        pos, first = 0, None
+        for k, t in enumerate(texts):
+            a, b = pos, pos + len(t)
+            if first is None and a <= at < b:
+                first = k
+                runs[k].text = t[:at - a] + repl + (t[at - a + len(find):] if at + len(find) <= b else "")
+            elif first is not None and a < at + len(find):
+                runs[k].text = t[max(0, at + len(find) - a):]
+            pos = b
+        hit, start = True, at + len(repl)   # 置き換えた文字の中は探さない（repl に find が入っていても止まる）
+
+
+def _replace(doc, rules: list[dict], ctx: dict, before: set) -> list[str]:
+    from docx.oxml.ns import qn
+    from docx.text.paragraph import Paragraph
+    paras = [p for p in doc.paragraphs if p._p in before]
+    for rel in doc.part.rels.values():   # ヘッダ・フッタ（文字の枠の中の段落も含む）
+        if rel.reltype.rsplit("/", 1)[-1] in ("header", "footer") and not rel.is_external:
+            part = rel.target_part
+            paras += [Paragraph(el, part) for el in part.element.iter(qn("w:p"))]
+    used = set()
+    for p in paras:
+        t = p.text.strip()
+        for i, rule in enumerate(rules):
+            if "find" in rule:   # 段落の一部を置き換える（run をまたいでいてもよい）
+                if _replace_in_runs(p, str(rule["find"]), fill_text(str(rule.get("text", "")), ctx)):
+                    used.add(i)
+            elif t and t.startswith(str(rule["match"])):
+                _set_text(p, fill_text(str(rule.get("text", "")), ctx))
+                used.add(i)
+                break
+    return [f"表紙・ヘッダに「{r.get('match', r.get('find'))}」の段落が無い" for i, r in enumerate(rules) if i not in used]
+
+
+def _detach(el):
+    el.getparent().remove(el)
+    return el
+
+
+def _rows_table(doc, rows: list[dict], h) -> list:
+    cols = h["columns"](rows)
+    els = []
+    if len(cols) <= 6:
+        t = doc.add_table(rows=1, cols=len(cols))
+        t.style = "Table Grid" if "Table Grid" in [s.name for s in doc.styles] else None
+        for j, c in enumerate(cols):
+            t.rows[0].cells[j].text = h["labels"].get(c, c)
+            for r in t.rows[0].cells[j].paragraphs[0].runs:
+                r.bold = True
+        for r in rows:
+            cells = t.add_row().cells
+            for j, c in enumerate(cols):
+                cells[j].text = h["text_of"](r.get(c))
+        els.append(_detach(t._tbl))
+    else:   # 列が多いと読めないので、1 件ずつ「項目 | 値」の表にする
+        for r in rows:
+            p = doc.add_paragraph()
+            p.add_run(str(r.get("id", ""))).bold = True
+            els.append(_detach(p._p))
+            t = doc.add_table(rows=0, cols=2)
+            t.style = "Table Grid" if "Table Grid" in [s.name for s in doc.styles] else None
+            for c in cols:
+                if c != "id" and r.get(c) not in (None, "", []):
+                    cells = t.add_row().cells
+                    cells[0].text, cells[1].text = h["labels"].get(c, c), h["text_of"](r.get(c))
+            els.append(_detach(t._tbl))
+    return els
+
+
+def _note(doc, text: str, italic: bool = False):
+    p = doc.add_paragraph()
+    p.add_run(text).italic = italic
+    return _detach(p._p)
+
+
+def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> list:
+    els = []
+    for rel, src in rels:
+        for key, val in pick(src, part):
+            els.append(_note(doc, f"原本: {rel}（{h['labels'].get(key, key)}）" + ("・meta なし" if rel in no_meta else ""), True))
+            if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
+                els += _rows_table(doc, val, h)
+            else:
+                els.append(_note(doc, h["text_of"](val)))
+    return els
+
+
+def fill_docx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, no_meta: set,
+              ctx: dict, path: pathlib.Path, h: dict) -> dict:
+    from docx import Document
+    from docx.oxml.ns import qn
+    doc = Document(str(tpl))
+    body = doc.element.body
+    top, depth = int(form.get("top", 1)), int(form.get("depth", 3))
+    warnings: list[str] = []
+    _drop_comments(doc)
+    _toc_field(doc, f"{top}-{top + depth - 1}")
+    heads = headings(doc, form)
+    if not heads:
+        return {"warnings": [f"{tpl.name}: 見出しが無い（form.heading_style を確かめる）"], "skipped": True}
+    first = heads[0]["el"]
+
+    before = set()
+    for el in body.iterchildren():
+        if el is first:
+            break
+        before.add(el)
+    warnings += _replace(doc, form.get("replace") or [], ctx, before)
+    for el in before:   # 表紙の前にある様式の説明（浮いている図）と、見本の行の入った表
+        _strip_drawings(el, anchored_only=True)
+        if el.tag == qn("w:tbl") and form.get("clear_cover_tables"):
+            _clear_table(el)
+
+    def resolve_all(refs, what):
+        out = []
+        for ref in refs or []:
+            x, why = find_heading(heads, ref)
+            if x:
+                out.append(x)
+            else:
+                warnings.append(f"{what}: {why}")
+        return out
+
+    dropped = resolve_all(form.get("drop"), "drop")
+    drop_ids = {id(x) for x in dropped}
+    keep = [x for x in heads if x["keep"] and id(x) not in drop_ids and not any(id(a) in drop_ids for a in x["anc"])]
+    keep_els = {x["el"] for x in keep}
+    started = False
+    for el in list(body.iterchildren()):
+        started = started or el is first
+        if not started or el.tag == qn("w:sectPr") or el in keep_els:
+            continue
+        if el.find(qn("w:pPr") + "/" + qn("w:sectPr")) is not None:   # 節の区切りは残す（中身だけ消す）
+            for c in [c for c in el if c.tag != qn("w:pPr")]:
+                el.remove(c)
+            continue
+        body.remove(el)
+    for el in keep_els:   # 見出しに付いた説明の枠（記載例・解説書の参照）
+        _strip_drawings(el, anchored_only=False)
+    _drop_unused_media(doc)
+
+    filled, mapped = set(), set()
+    for part in d.get("parts") or []:
+        num = str(part["part"])
+        x, why = find_heading(keep, part.get("heading") or part["name"], hint=num)
+        if x is None:
+            warnings.append(f"章 {num}（{part['name']}）: {why}")
+            continue
+        mapped.add(id(x))
+        rels = sources_of(srcs, parts, d, num)
+        els = _content(doc, part, rels, no_meta, h)
+        if els:
+            filled.add(id(x))
+        else:
+            names = [r for r, _ in rels]
+            els = [_note(doc, "未記入（原本 " + "・".join(names) + " に該当する項目が無い）" if names else
+                         "未記入（原本の YAML がまだ無い。想定: " + ("・".join(part.get("expects") or []) or "なし") + "）")]
+        cur = x["el"]
+        for el in els:
+            cur.addnext(el)
+            cur = el
+
+    public = {id(x) for x in resolve_all(form.get("public_sector"), "public_sector")}
+    counts = {"headings": len(keep), "filled": len(filled), "empty": 0, "public": 0, "covered": 0}
+    for i, x in enumerate(keep):
+        has_child = i + 1 < len(keep) and keep[i + 1]["lv"] > x["lv"]
+        if id(x) in mapped or has_child:
+            continue
+        anc = next((a for a in reversed(x["anc"]) if id(a) in filled), None)
+        if id(x) in public or any(id(a) in public for a in x["anc"]):
+            text, k = "未記入（行政機関向けの節。民間の案件のため対象外の見込み・未確認）", "public"
+        elif anc:
+            text, k = f"未記入（上位の節 {anc['num']} {anc['text']} にまとめて記載）", "covered"
+        else:
+            text, k = "未記入（本案件の原本に対応する項目が無い）", "empty"
+        counts[k] += 1
+        x["el"].addnext(_note(doc, text))
+
+    note = fill_text(form.get("source_note", ""), ctx)
+    p = doc.add_paragraph()
+    p.add_run("出典と生成").bold = True
+    if note:
+        doc.add_paragraph(note)
+    doc.add_paragraph(f"生成: {GENERATOR}。原本の日付: {ctx['date']}。直すときは原本の YAML を直して作り直す。")
+
+    cp = doc.core_properties
+    when = stamp(ctx["date"])
+    cp.title, cp.author, cp.last_modified_by = d["name"], GENERATOR, GENERATOR
+    cp.created = cp.modified = cp.last_printed = when
+    cp.revision = 1
+    cp.comments = note
+    cp.subject = cp.keywords = cp.category = ""
+    doc.save(str(path))
+    fix_zip(path, when)
+    return {**counts, "warnings": warnings}
+
+
+# ---------------------------------------------------------------- Excel
+def _norm(s) -> str:
+    return re.sub(r"\s+", "", str(s or ""))
+
+
+def _put(ws, row: int, col: int, value) -> None:
+    from openpyxl.styles import Alignment
+    c = ws.cell(row=row, column=col, value=flat(value))
+    al = c.alignment
+    c.alignment = Alignment(horizontal=al.horizontal, vertical="top", wrap_text=True)
+
+
+def _style_row(ws, src_row: int, dst_row: int, max_col: int) -> None:
+    if src_row == dst_row:
+        return
+    for c in range(1, max_col + 1):
+        s = ws.cell(row=src_row, column=c)
+        if s.has_style:
+            ws.cell(row=dst_row, column=c)._style = copy.copy(s._style)
+    if ws.row_dimensions[src_row].height:
+        ws.row_dimensions[dst_row].height = ws.row_dimensions[src_row].height
+
+
+def _unmerge(ws, rows: tuple[int, int], cols: tuple[int, int]) -> None:
+    for m in list(ws.merged_cells.ranges):
+        if m.min_row <= rows[1] and m.max_row >= rows[0] and m.min_col <= cols[1] and m.max_col >= cols[0]:
+            ws.unmerge_cells(str(m))
+
+
+def find_column(ws, ref, header_rows: tuple[int, int]) -> int | None:
+    """列の記号（E）か見出しの文字列（前方一致・空白を無視）で列を探す。"""
+    from openpyxl.utils import column_index_from_string
+    ref = str(ref)
+    if re.fullmatch(r"[A-Z]{1,3}", ref):
+        return column_index_from_string(ref)
+    want = _norm(ref)
+    cells = [(c, _norm(ws.cell(row=r, column=c).value)) for r in range(header_rows[0], header_rows[1] + 1)
+             for c in range(1, ws.max_column + 1)]
+    for exact in (True, False):   # 同じ文字列の見出しを先に、無ければ前方一致
+        for c, v in cells:
+            if v and (v == want if exact else v.startswith(want)):
+                return c
+    return None
+
+
+def check_sheet(wb, spec: dict) -> list[str]:
+    name = spec.get("sheet")
+    if name not in wb.sheetnames:
+        return [f"シート「{name}」が様式に無い（ある: {', '.join(wb.sheetnames)}）"]
+    ws = wb[name]
+    hr = int(spec.get("header_row", 1))
+    sr = int(spec.get("start_row", hr + 1))
+    return [f"シート「{name}」: 列「{ref}」が見出しの行 {hr}〜{sr - 1} に無い"
+            for ref in (spec.get("columns") or {}) if find_column(ws, ref, (hr, max(hr, sr - 1))) is None]
+
+
+def _sheet_rows(wb, spec: dict, d: dict, parts: dict, srcs: dict, ctx: dict) -> tuple[int, list[str]]:
+    """sheets の 1 つ: 見出しの行の下に、原本の行を 1 件 1 行で入れる。"""
+    warnings = check_sheet(wb, spec)
+    if spec.get("sheet") not in wb.sheetnames:
+        return 0, warnings
+    ws = wb[spec["sheet"]]
+    hr = int(spec.get("header_row", 1))
+    sr = int(spec.get("start_row", hr + 1))
+    cols = {}
+    for ref, fld in (spec.get("columns") or {}).items():
+        c = find_column(ws, ref, (hr, max(hr, sr - 1)))
+        if c:
+            cols[c] = fld
+    maxc = max([ws.max_column, *cols]) if cols else ws.max_column
+    if spec.get("clear", True) and ws.max_row >= sr:
+        _unmerge(ws, (sr, ws.max_row), (1, maxc))
+        for r in range(sr, ws.max_row + 1):
+            for c in cols:
+                ws.cell(row=r, column=c).value = None
+    part = {"key": spec.get("key", "items"), "where": spec.get("where")}
+    rows = [r for _, s in sources_of(srcs, parts, d, str(spec.get("part", "1")))
+            for _, v in pick(s, part) if isinstance(v, list) for r in v]
+    conv = spec.get("map") or {}
+    for i, row in enumerate(rows):
+        r = sr + i
+        _style_row(ws, sr, r, maxc)
+        for c, fld in cols.items():
+            v = field(row, fld)
+            if fld in conv and flat(v) in conv[fld]:
+                v = conv[fld][flat(v)]
+            _put(ws, r, c, v)
+    for ref, text in (spec.get("cells") or {}).items():
+        ws[ref] = fill_text(str(text), ctx)
+    if spec.get("rename"):
+        ws.title = str(spec["rename"])
+    return len(rows), warnings
+
+
+def _wbs(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
+    """DS-120「WBS例」: WBS の番号の深さで、レベル 1〜4 の No.・名称の列に入れる。ステークホルダーの列は担当と日程にする。"""
+    ws = wb.worksheets[0]
+    ws.title = "WBS"
+    first = 7
+    if ws.max_row > first:
+        ws.delete_rows(first + 1, ws.max_row - first)
+    _unmerge(ws, (2, ws.max_row), (9, 25))
+    _unmerge(ws, (first, first), (1, 28))
+    for c in range(1, 29):
+        ws.cell(row=first, column=c).value = None
+    for r in range(2, 7):
+        for c in range(9, 26):
+            ws.cell(row=r, column=c).value = None
+    ws["A1"] = "デジタル庁 DS-120「WBS例」の様式に本案件の計画（原本の YAML）を入れた。ステークホルダーの列は、担当と日程の列に置き換えた"
+    ws["I3"] = "担当と日程（本案件）"
+    for col, label in zip(range(9, 16), ("担当", "開始", "終了", "先に終える作業", "関門", "問合せ", "確認事項")):
+        ws.cell(row=6, column=col, value=label)
+    ws["Z3"], ws["AA3"], ws["AB3"] = "主なアウトプット", "補足説明", "原本の出典"
+    rows = []
+    for _, src in sources_of(srcs, parts, d, "1"):
+        outs: dict[str, list[str]] = {}
+        for x in src.get("deliverables") or []:
+            if isinstance(x, dict) and x.get("wbs") is not None:
+                outs.setdefault(str(x["wbs"]), []).append(str(x.get("what", "")))
+        rows += [(x, outs.get(str(x.get("wbs")), [])) for x in src.get("schedule") or [] if isinstance(x, dict)]
+    for i, (x, outs) in enumerate(rows):
+        r = first + i
+        _style_row(ws, first, r, 28)
+        wid = str(x.get("wbs", ""))
+        lv = min(max(wid.count(".") + 1, 1), 4)
+        _put(ws, r, 2 * lv - 1, wid)
+        _put(ws, r, 2 * lv, x.get("task"))
+        for col, key in zip(range(9, 16), ("by", "start", "end", "after", "gate", "inquiry", "question")):
+            _put(ws, r, col, x.get(key))
+        _put(ws, r, 26, "\n".join(outs))
+        _put(ws, r, 27, x.get("note"))
+        _put(ws, r, 28, x.get("source"))
+    if not rows:
+        _put(ws, first, 2, "未記入（原本の計画の YAML がまだ無い）")
+    return {"rows": len(rows)}, []
+
+
+def _nfr_grade(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
+    """IPA 非機能要求グレード 2018 活用シート: NF の grade.id（項番）の行に、本案件の選択レベルを入れる。"""
+    from openpyxl.styles import Alignment, Font, PatternFill
+    name = "非機能要求グレード活用シート"
+    if name not in wb.sheetnames:
+        return {"rows": 0}, [f"シート「{name}」が様式に無い"]
+    ws = wb[name]
+    fill = PatternFill("solid", fgColor="E8ECE6")
+    ws.cell(row=1, column=26, value="本案件").font = Font(bold=True)
+    ws.merge_cells(start_row=1, end_row=1, start_column=26, end_column=28)
+    for col, label, width in ((26, "選択レベル", 10), (27, "条件・根拠（原本の NF）", 48), (28, "原本の NF", 14)):
+        c = ws.cell(row=2, column=col, value=label)
+        c.font, c.fill = Font(bold=True), fill
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.column_dimensions[c.column_letter].width = width
+    rows = {str(ws.cell(row=r, column=1).value).strip(): r for r in range(3, ws.max_row + 1) if ws.cell(row=r, column=1).value}
+    nfs = [x for _, s in sources_of(srcs, parts, d, "1") for x in s.get("items") or [] if isinstance(x, dict)]
+    hit: dict[int, list[dict]] = {}
+    rest, unknown = [], []
+    for x in nfs:
+        g = x.get("grade") if isinstance(x.get("grade"), dict) else None
+        if not g or not g.get("id"):
+            rest.append(x)
+        elif str(g["id"]) not in rows:
+            unknown.append(x)
+        else:
+            hit.setdefault(rows[str(g["id"])], []).append(x)
+    for r, xs in hit.items():
+        _put(ws, r, 26, " / ".join(str(x["grade"].get("level", "")) for x in xs))
+        _put(ws, r, 27, "\n".join(f'{x.get("id")}: {x.get("requirement", "")}（目標: {flat(x.get("target")) or ""}）' for x in xs))
+        _put(ws, r, 28, [x.get("id") for x in xs])
+    ws2 = wb.create_sheet("グレードに対応していない NF")
+    cols = [("id", "ID", 10), ("category", "分類", 18), ("requirement", "要件", 50), ("target", "目標", 30),
+            ("measure", "測り方", 30), ("grade.id", "grade の項番（活用シートに無い）", 18)]
+    for j, (_, label, width) in enumerate(cols, 1):
+        c = ws2.cell(row=1, column=j, value=label)
+        c.font, c.fill = Font(bold=True), fill
+        ws2.column_dimensions[c.column_letter].width = width
+    for i, x in enumerate(unknown + rest, 2):
+        for j, (key, _, _) in enumerate(cols, 1):
+            _put(ws2, i, j, field(x, key))
+    ws2.freeze_panes = "B2"
+    warns = [f"NF {x.get('id')}: grade の項番 {x['grade'].get('id')} が活用シートに無い" for x in unknown]
+    return {"rows": sum(len(v) for v in hit.values()), "no_grade": len(rest), "unknown_grade": len(unknown)}, warns
+
+
+WRITERS = {"wbs": _wbs, "nfr_grade": _nfr_grade}
+
+
+def fill_xlsx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, ctx: dict, path: pathlib.Path) -> dict:
+    from openpyxl import load_workbook
+    from openpyxl.styles import Alignment, Font
+    wb = load_workbook(str(tpl))
+    counts, warnings = {"rows": 0}, []
+    if form.get("writer"):
+        if form["writer"] not in WRITERS:
+            warnings.append(f"writer「{form['writer']}」は無い（ある: {', '.join(WRITERS)}）")
+        else:
+            c, w = WRITERS[form["writer"]](wb, form, d, parts, srcs, ctx)
+            counts.update(c)
+            warnings += w
+    for spec in form.get("sheets") or []:
+        n, w = _sheet_rows(wb, spec, d, parts, srcs, ctx)
+        counts[spec.get("rename") or spec.get("sheet")] = n
+        counts["rows"] += n
+        warnings += w
+    ws = wb.create_sheet("出典と生成")
+    ws.column_dimensions["A"].width = 110
+    note = fill_text(form.get("source_note", ""), ctx)
+    for i, t in enumerate(["出典と生成", note, f"生成: {GENERATOR}。原本の日付: {ctx['date']}。直すときは原本の YAML を直して作り直す。"], 1):
+        c = ws.cell(row=i, column=1, value=t or None)
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        c.font = Font(bold=i == 1)
+    when = stamp(ctx["date"])
+    pr = wb.properties
+    pr.title, pr.creator, pr.lastModifiedBy, pr.description = d["name"], GENERATOR, GENERATOR, note
+    pr.created = pr.modified = when
+    pr.lastPrinted = None
+    wb.save(str(path))
+    fix_zip(path, when)
+    return {**counts, "warnings": warnings}
+
+
+def fill(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, no_meta: set,
+         ctx: dict, path: pathlib.Path, h: dict) -> dict:
+    if form.get("kind") == "docx":
+        return fill_docx(form, tpl, d, parts, srcs, no_meta, ctx, path, h)
+    if form.get("kind") == "xlsx":
+        return fill_xlsx(form, tpl, d, parts, srcs, ctx, path)
+    return {"warnings": [f"form.kind「{form.get('kind')}」は無い（docx・xlsx）"], "skipped": True}
+
+
+# ---------------------------------------------------------------- 様式と対応表の照合（spec_check の X1）
+def validate(root: pathlib.Path, tool_root: pathlib.Path) -> list[tuple[str, str]]:
+    """目録の form ごとに、様式のファイル・見出し・シート・列が対応表と合うかを確かめる。[(対応表のファイル, 何が合わないか)]"""
+    catalog, notes = load_catalog(root)
+    out = [(LOCAL_CATALOG, n) for n in notes]
+    for d in catalog.get("documents") or []:
+        form = d.get("form")
+        if not isinstance(form, dict):
+            continue
+        where = d.get("origin", CATALOG)
+        start = len(out)
+        tpl = form_path(root, tool_root, str(form.get("file", "")))
+        if tpl is None:
+            out.append((d["id"], f"様式のファイル {form.get('file')} が無い"))
+            continue
+        try:
+            if form.get("kind") == "docx":
+                from docx import Document
+                heads = headings(Document(str(tpl)), form)
+                if not heads:
+                    out.append((d["id"], f"{tpl.name}: 見出しが無い（form.heading_style を確かめる）"))
+                    continue
+                for part in d.get("parts") or []:
+                    _, why = find_heading(heads, part.get("heading") or part["name"], hint=str(part["part"]))
+                    if why:
+                        out.append((d["id"], f"章 {part['part']}（{part['name']}）: {why}"))
+                for key in ("drop", "public_sector"):
+                    for ref in form.get(key) or []:
+                        _, why = find_heading(heads, ref)
+                        if why:
+                            out.append((d["id"], f"{key}: {why}"))
+            elif form.get("kind") == "xlsx":
+                from openpyxl import load_workbook
+                wb = load_workbook(str(tpl), read_only=False)
+                for spec in form.get("sheets") or []:
+                    out += [(d["id"], w) for w in check_sheet(wb, spec)]
+                if form.get("writer") and form["writer"] not in WRITERS:
+                    out.append((d["id"], f"writer「{form['writer']}」は無い"))
+            else:
+                out.append((d["id"], f"form.kind「{form.get('kind')}」は無い（docx・xlsx）"))
+        except Exception as e:   # 壊れた様式でも検査は止めない
+            out.append((d["id"], f"{tpl.name} が読めない: {e.__class__.__name__}: {e}"))
+        out[start:] = [(where, f"{i}: {m}") for i, m in out[start:]]
+    return out
+
+
+# ---------------------------------------------------------------- 比べる（render --check）
+def text_of_file(path: pathlib.Path) -> str:
+    """生成物を比べるための文字列。版（タグで変わる）と原本の日付（コミットの前後で変わる）は除く。"""
+    suf = path.suffix
+    if suf == ".docx":
+        from docx import Document
+        doc = Document(str(path))
+        out = [p.text for p in doc.paragraphs]
+        for tb in doc.tables:
+            out += [" | ".join(c.text for c in row.cells) for row in tb.rows]
+        t = "\n".join(out)
+    elif suf == ".xlsx":
+        from openpyxl import load_workbook
+        wb = load_workbook(str(path), read_only=True)
+        out = []
+        for ws in wb.worksheets:
+            out.append("## " + ws.title)
+            out += [" | ".join("" if v is None else str(v) for v in row)
+                    for row in ws.iter_rows(values_only=True) if any(v is not None for v in row)]
+        t = "\n".join(out)
+    else:
+        t = path.read_bytes().decode("utf-8", errors="replace")
+    t = VERSION_RE.sub("{版}", t)
+    t = DATE_RES[0].sub(r"\g<1>{日付}", t)
+    return DATE_RES[1].sub("{日付}", t)

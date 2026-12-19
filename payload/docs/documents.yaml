@@ -4,7 +4,12 @@
 # - documents: 文書ごとの名前・形式・様式・章。原本の YAML は meta.renders_to で {doc, part} を指す（M1・M2）
 #   - expects: その章の元になると想定している YAML。meta が無い YAML を流し込むときと、目次の「元が無い章」を出すときに使う
 #   - 様式（template）に「仮」と書いたものは、出典の様式と照合していない。照合したら書き換える
-# - tools/render.py がこの目録の章の順に文書を作り、逆向きの目次（文書 → 章 → 元の YAML）を出す
+# - tools/render.py がこの目録の章の順に文書を作り、逆向きの目次（文書 → 章 → 元の YAML）を出す（出力は docs/rendered/。Git で管理する）
+# - form: 様式のファイル（Word・Excel）に流し込む文書。公的な様式は templates/public/（出典と使用条件は templates/public/NOTICE.md）
+#   - 案件の様式（発注元・社内）は docs/templates/ に置き、docs/templates/templates.yaml に同じ形で書く。同じ id なら案件の様式が勝つ
+#   - Word: parts の name（か heading）で様式の見出しを探して原本を入れる。key・where・cols で原本の値を絞る。原本の無い節は「未記入」
+#   - Excel: sheets（シート・見出しの行・列 → 項目）か writer（wbs・nfr_grade）
+#   - form のある文書は、原本の meta.renders_to ではなく expects で章に入れる（同じ原本の別の見せ方のため）
 
 layout:
   docs/00-project:
@@ -110,3 +115,163 @@ documents:
       - {part: "5", name: 外部 IF, expects: [docs/02-design/03-interfaces/interfaces.yaml]}
       - {part: "6", name: データ, expects: [docs/02-design/04-data/crud.yaml]}
       - {part: "7", name: モジュール, expects: [docs/02-design/05-modules/modules.yaml]}
+
+  # ---------------------------------------------------------------- 公的な様式に流し込む文書（templates/public/）
+  - id: DOC-REQ-STD
+    name: 要件定義書（デジタル庁 要件定義書標準テンプレートの様式）
+    stage: 要件定義
+    formats: [docx]
+    template: 公的な様式（デジタル庁 DS-120 の「要件定義書標準テンプレート」。行政機関向けの節は未記入にする）
+    form:
+      file: templates/public/ds120-requirements-definition.docx
+      kind: docx
+      top: 1          # 見出し 1 を第 1 階層として数える
+      depth: 3        # 第 3 階層までの見出しを残す。それより下（例文の箇条）は消す
+      replace:        # 表紙: 段落の先頭が match なら、段落の文字を text にする（{name}・{customer}・{date_ja}・{version} を置き換える）
+        - {match: 令和XX年度, text: ""}
+        - {match: XXXシステムの更改に係る, text: "{name}"}
+        - {match: 別紙1, text: 要件定義書}
+        - {match: 令和XX年XX月, text: "{date_ja}（{version}）"}
+        - {match: ○○省, text: "{customer}"}
+      public_sector: [クラウドサービスの選定、利用に関する要件, 前任事業者からの引継作業]
+      source_note: "本書は、デジタル庁「デジタル社会推進実践ガイドブック DS-120 デジタル・ガバメント推進標準ガイドライン 実践ガイドブック」の「要件定義書標準テンプレート」（https://www.digital.go.jp/resources/standard_guidelines 、公共データ利用規約 第1.0版 PDL1.0）を加工して作成した。加工: 見出し以外の例文・例の表・コメントを消し、本案件の原本の YAML を流し込んだ。デジタル庁が本書の内容を保証するものではない。"
+    parts:
+      - {part: "1.1.1", name: 業務範囲, expects: [docs/01-requirements/01-requests/scope.yaml], key: [in_scope, out_of_scope]}
+      - {part: "1.1.2", name: 業務フロー, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: processes}
+      - {part: "1.1.3", name: 業務の実施に必要な体制, expects: [docs/01-requirements/02-business/stakeholders.yaml], key: items, cols: [id, role, dept, decides]}
+      - {part: "1.1.4", name: 入出力情報項目及び取扱量, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, cols: [id, name, inputs, outputs, volume]}
+      - {part: "1.2.1", name: サービスの利用者数及び情報システムの利用者数, expects: [docs/01-requirements/02-business/stakeholders.yaml], key: items, cols: [id, role, location, count]}
+      - {part: "1.2.2", name: 処理件数, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: items, cols: [id, title, volume]}
+      - {part: "1.5", name: 業務観点で管理すべき指標, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: items, cols: [id, title, kpi]}
+      - {part: "1.6.1", name: 情報システム化の範囲, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: items, cols: [id, title, system_scope]}
+      - {part: "1.7.1", name: システム停止時を想定した業務, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: items, cols: [id, title, continuity]}
+      - {part: "2.1.1", name: 機能一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 機能}}
+      - {part: "2.2.1", name: 画面一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 画面}}
+      - {part: "2.3.1", name: 帳票一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 帳票}}
+      - {part: "2.4.2", name: データ一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: データ}}
+      - {part: "2.5.1", name: 外部インタフェース一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 外部IF}}
+      - {part: "3.1.1", name: 本システムの利用者の種類、特性, expects: [docs/01-requirements/02-business/stakeholders.yaml], key: items, cols: [id, role, interests]}
+      - {part: "3.2.1", name: システム方式についての全体方針, expects: [docs/01-requirements/03-system/architecture.yaml], key: [overview, items]}
+      - {part: "3.2.3", name: 開発方式, expects: [docs/01-requirements/03-system/tech-stack.yaml]}
+      - {part: "3.3.1", name: 規模に関する前提条件, expects: [docs/01-requirements/03-system/architecture.yaml], key: sizing}
+      - {part: "3.4", name: 性能に関する事項, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml], key: items, where: {category: 性能・拡張性}}
+      - {part: "3.5", name: 信頼性に関する事項, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml], key: items, where: {category: 可用性}}
+      - {part: "3.10", name: 情報セキュリティに関する事項, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml], key: items, where: {category: セキュリティ}}
+      - {part: "3.11", name: 情報システム稼働環境に関する事項, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml], key: items, where: {category: システム環境・エコロジー}}
+      - {part: "3.14", name: 移行に関する事項, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml], key: items, where: {category: 移行性}}
+      - {part: "3.17", name: 運用に関する事項, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml], key: items, where: {category: 運用・保守性}}
+
+  - id: DOC-PJP
+    name: PJ 計画書（デジタル庁 プロジェクト計画書テンプレート例の様式）
+    stage: 要件定義
+    formats: [docx]
+    template: 公的な様式（デジタル庁 DS-120 の「プロジェクト計画書テンプレート例」。行政機関向けの節は未記入にする）
+    form:
+      file: templates/public/ds120-project-plan.docx
+      kind: docx
+      top: 2          # この様式は見出し 2 が章（第 1 章）
+      depth: 3
+      replace:
+        - {match: "[プロジェクト名]", text: "{name}"}
+        - {match: 第 n.n版, text: "{version}"}
+        - {match: ○○省○○局, text: "{customer}"}
+        - {match: ○○課, text: ""}
+        - {match: 【本資料の見方】, text: ""}
+        - {match: 添付資料①, text: プロジェクト計画書}
+        - {find: （サンプル）, text: ""}               # find: 段落の一部を置き換える（ヘッダ・フッタ）
+        - {find: プロジェクト名, text: "{name}　"}
+        - {find: ［1.0版］, text: "［{version}］"}
+      clear_cover_tables: true   # 表紙の改訂履歴・変更履歴の表の見本の行を消す
+      drop: [予算/○○システム, 予算/△△サブシステム]
+      public_sector: [政策の目的/プロジェクトの位置付け, 調達計画の概要, 有識者が関わる会議, データ利活用の効果に関するKPIと達成状況]
+      source_note: "本書は、デジタル庁「デジタル社会推進実践ガイドブック DS-120 デジタル・ガバメント推進標準ガイドライン 実践ガイドブック」の「プロジェクト計画書テンプレート例」（https://www.digital.go.jp/resources/standard_guidelines 、PDL1.0）を加工して作成した。加工: 見出し以外の例文・例の表を消し、本案件の原本の YAML を流し込んだ。デジタル庁が本書の内容を保証するものではない。"
+    parts:
+      - {part: "2.1", name: 背景, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: items, cols: [id, title, problem]}
+      - {part: "2.2", name: 目的, expects: [docs/01-requirements/04-plan/plan.yaml], key: purpose}
+      - {part: "3.1", name: 対象とする主要業務, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: processes, cols: [id, name]}
+      - {part: "3.2", name: サービス・業務企画の方向性, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: items, cols: [id, title, change]}
+      - {part: "3.4", name: プロジェクトの推進にかかわる課題, expects: [docs/01-requirements/04-plan/risks.yaml], key: items, where: {kind: 課題}}
+      - {part: "4.1.1", name: 対象とする情報システムの一覧, expects: [docs/01-requirements/03-system/architecture.yaml], key: items, cols: [id, layer, choice]}
+      - {part: "4.1.2", name: 対象とする情報システムの主要機能, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, cols: [id, name, kind]}
+      - {part: "4.2", name: 成果物, expects: [docs/01-requirements/04-plan/plan.yaml], key: deliverables}
+      - {part: "5.1", name: 業務効果に関するKPIと達成状況, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: items, cols: [id, title, kpi]}
+      - {part: "6.1", name: 前提条件, expects: [docs/01-requirements/01-requests/scope.yaml], key: assumptions}
+      - {part: "6.2", name: 制約条件, expects: [docs/01-requirements/01-requests/scope.yaml], key: constraints}
+      - {part: "6.3", name: リスク, expects: [docs/01-requirements/04-plan/risks.yaml], key: items, where: {kind: リスク}}
+      - {part: "7.1", name: 作業内容及びスケジュール, expects: [docs/01-requirements/04-plan/plan.yaml], key: [dates, schedule]}
+      - {part: "8", name: 予算, expects: [docs/01-requirements/04-plan/estimate.yaml]}
+      - {part: "9.1", name: 全体体制図, expects: [docs/01-requirements/02-business/stakeholders.yaml], key: [items, meetings], cols: [id, role, dept, decides, name, purpose, frequency, attendees]}
+      - {part: "9.2", name: ＰＪＭＯの体制, expects: [docs/01-requirements/04-plan/plan.yaml], key: [team, meetings]}
+
+  - id: DOC-WBS
+    name: WBS（デジタル庁 WBS例の様式）
+    stage: 要件定義
+    formats: [xlsx]
+    template: 公的な様式（デジタル庁 DS-120 の「WBS例」。ステークホルダーの列は担当と日程の列に置き換える）
+    form:
+      file: templates/public/ds120-wbs.xlsx
+      kind: xlsx
+      writer: wbs
+      source_note: "本表は、デジタル庁 DS-120 実践ガイドブックの「WBS例」（https://www.digital.go.jp/resources/standard_guidelines 、PDL1.0）を加工して作成した。加工: 例の行を消し、ステークホルダーの列を担当と日程の列に置き換え、本案件の計画を入れた。"
+    parts:
+      - {part: "1", name: 計画, expects: [docs/01-requirements/04-plan/plan.yaml]}
+
+  - id: DOC-ISSUE
+    name: 課題管理簿（デジタル庁 課題管理の書式例の様式）
+    stage: 要件定義
+    formats: [xlsx]
+    template: 公的な様式（デジタル庁 DS-120 の「プロジェクト管理要領 別紙2-A02 課題管理の書式例」）
+    form:
+      file: templates/public/ds120-issue-management.xlsx
+      kind: xlsx
+      sheets:
+        - sheet: 課題管理簿①
+          part: "1"
+          header_row: 6
+          start_row: 10
+          key: items
+          columns: {課題分類: kind, ＩＤ: id, 登録者: owner, 課題内容: text, 発生確率: likelihood, 影響度: impact}
+          map: {kind: {課題: 1. 問題, リスク: 2. リスク}}
+        - sheet: 課題対応状況一覧表
+          part: "1"
+          header_row: 6
+          start_row: 9
+          key: items
+          columns: {ＩＤ: id, 課題内容: text, 対策: response, 対策完了予定日: due, 対応状況: inquiry}
+      source_note: "本表は、デジタル庁 DS-120 実践ガイドブックの「プロジェクト管理要領 別紙2-A02 課題管理の書式例」（https://www.digital.go.jp/resources/standard_guidelines 、PDL1.0）を加工して作成した。加工: 本案件の課題とリスクを入れた。「対応状況」の列には関わる問合せの ID を入れた。"
+    parts:
+      - {part: "1", name: 課題とリスク, expects: [docs/01-requirements/04-plan/risks.yaml]}
+
+  - id: DOC-RISK
+    name: リスク管理簿（デジタル庁 リスク分析の検討事項の様式）
+    stage: 要件定義
+    formats: [xlsx]
+    template: 公的な様式（デジタル庁 DS-120 の「プロジェクト管理要領 別紙2-A01 リスク分析の検討事項」）
+    form:
+      file: templates/public/ds120-risk-analysis.xlsx
+      kind: xlsx
+      sheets:
+        - sheet: リスク管理簿の例
+          rename: リスク管理簿
+          part: "1"
+          header_row: 6
+          start_row: 9
+          key: items
+          where: {kind: リスク}
+          columns: {No.: id, リスクの概要: text, 評価者: owner, 発生確率: likelihood, 影響度: impact, 対応策: response, 担当: owner}
+      source_note: "本表は、デジタル庁 DS-120 実践ガイドブックの「プロジェクト管理要領 別紙2-A01 リスク分析の検討事項」（https://www.digital.go.jp/resources/standard_guidelines 、PDL1.0）を加工して作成した。加工: 「リスク管理簿の例」のシートに本案件のリスクを入れ、シートの名前を変えた。"
+    parts:
+      - {part: "1", name: リスク, expects: [docs/01-requirements/04-plan/risks.yaml]}
+
+  - id: DOC-NFR-GRADE
+    name: 非機能要求グレード 活用シート（IPA 非機能要求グレード 2018 の様式）
+    stage: 要件定義
+    formats: [xlsx]
+    template: 公的な様式（IPA 非機能要求グレード 2018 の活用シート。NF の grade（項番とレベル）で行を選ぶ）
+    form:
+      file: templates/public/ipa-nfr-grade-2018-katsuyo-sheet.xlsx
+      kind: xlsx
+      writer: nfr_grade
+      source_note: "本表は、独立行政法人情報処理推進機構（IPA）「非機能要求グレード 2018 活用シート」（https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/hikinou/ent03-b.html ）を改変したものである。改変: xls を xlsx に変換し、本案件の選択レベルの列と、グレードに対応していない NF のシートを足した。使用条件は「表紙・使用条件」のシートのとおり（原本の使用条件を添付している）。本表についての問い合わせは IPA ではなく、本リポジトリの管理者へ。"
+    parts:
+      - {part: "1", name: 非機能要件, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml]}

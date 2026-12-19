@@ -26,6 +26,8 @@ ID は他の文書から外部キーとして引かれるので、**一度付け
 | `shared/` | `glossary.yaml` | 用語集 | `TM-NNN` | 人が確定（候補は req-elicitor） | DOC-GLOSSARY 1・DOC-REQ-BIZ 5・DOC-REQ-SYS 6 |
 | `docs/00-project/` | `decisions.yaml` | 決定の記録 | `DC-NNN` | リード（人が決めたことを写す） | DOC-DEC 1・DOC-REQ-BIZ 7 |
 
+公的な様式（`templates/public/`）や発注元の様式（`docs/templates/`）に流し込む文書（`form` のある文書。要件定義書の標準テンプレート・PJ 計画書・WBS・課題管理簿・リスク管理簿・非機能要求グレード）は、`meta.renders_to` ではなく目録の `expects` で原本を選ぶ。原本の側で何かを書き足す必要は無い（非機能要件の `grade` だけは任意で書く）。
+
 ## meta（どの文書の元か）
 
 ```yaml
@@ -248,6 +250,7 @@ items:
     target: "2 秒以内"
     measure: 登録のボタンから結果の表示まで。同時 30 人のとき
     br: [BR-001]                     # 全体に効くものは BR-000 か RFP-NNN
+    grade: {id: B.2.1.1, level: 3}   # 任意。IPA 非機能要求グレード 2018 の活用シートの項番と選ぶレベル（DOC-NFR-GRADE に入る）
 ```
 
 ## architecture.yaml（アーキテクチャ全体図と構成の案）

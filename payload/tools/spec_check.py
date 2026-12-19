@@ -11,6 +11,7 @@
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
   C  決定の記録（docs/00-project/decisions.yaml）
   B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
+  X  様式（templates/public/・docs/templates/）と対応表（documents.yaml・docs/templates/templates.yaml）の食い違い
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
@@ -28,6 +29,9 @@ import re
 import sys
 
 import yaml
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import render_forms  # noqa: E402
 
 ID_RE = re.compile(
     r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
@@ -134,8 +138,11 @@ class Repo:
         self.units: list[tuple[str, dict]] = []
         self.features: list[pathlib.Path] = []
         sd = root / "specs/design" / self.biz
-        cat = load_yaml(root / CATALOG, rep) if (root / CATALOG).exists() else {}
-        self.catalog = cat if isinstance(cat, dict) else {}
+        if (root / CATALOG).exists():
+            load_yaml(root / CATALOG, rep)   # 読めないときは構文エラーとして出す
+        self.catalog, _ = render_forms.load_catalog(root)   # 案件の様式（docs/templates/templates.yaml）を重ねる
+        if not (root / CATALOG).exists() and not self.catalog.get("documents"):
+            self.catalog = {}
         self.path: dict[tuple[str, str], str] = {}   # (req|design, ファイル名) → 相対パス
         self.req = self._load(REQ_DIR, "req")
         self.design = self._load(DESIGN_DIR, "design")
@@ -664,6 +671,12 @@ def check_decisions(repo: Repo, rep: Report):
             rep.warn("C2", DECISIONS, f"{d.get('id')} に影響を受ける ID（affects）が無い")
 
 
+def check_forms(repo: Repo, rep: Report):
+    """X1 様式のファイル・見出し・シート・列が対応表と合わない（流し込めない章がある）。"""
+    for where, msg in render_forms.validate(repo.root, pathlib.Path(__file__).resolve().parent.parent):
+        rep.warn("X1", where, msg)
+
+
 def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     rep = Report()
     repo = Repo(root, rep)
@@ -674,6 +687,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_meta(repo, rep, release)
     check_decisions(repo, rep)
     check_backrefs(repo, rep)
+    check_forms(repo, rep)
     if release == "req":
         check_release_req(repo, rep)
     if release == "spec":

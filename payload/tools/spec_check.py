@@ -21,6 +21,8 @@
   S  図の短い名前（label）: 20 字を超える・40 字を超える文に label が無い（図の箱が大きくなる）。業務フローの手順は 20 字を超えて label が無いとエラー
   V  想定の画面（functional-requirements の screens）: V1 画面が原本に無い機能・人・業務を指す / V2 人が画面で使う機能がどの画面にも無い・screens が無い（--release req ではエラー）
   J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
+  W  詳細な WBS（plan の wbs）: W1 フェーズ・タスクが無い・schedule に無いフェーズ・日付の前後が逆 /
+     W2 担当・成果物・予定の日付が無い・状況と実績が合わない・schedule の下の段と二重・フェーズの期間の外
   K  費用（estimate の costs）: K1 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のまま関門 /
      見積の算出（tools/estimate.py の節）: K2 単金の無い役割 / K3 作業日数の無い作業の種類・WBS の L1・L5 と突き合わない /
      K4 見積の前提の規模（画面数・機能数など）が画面一覧・機能要件の件数と食い違う・承認の後に増えたときの扱いの文が無い
@@ -1127,6 +1129,28 @@ def check_master_schedule(repo: "Repo", rep: Report):
             rep.warn("J2", where, f"大日程の {pid} の月が TBD だが、止めている問合せ（inquiry）・未決（question）が無い")
 
 
+def check_wbs(repo: "Repo", rep: Report):
+    """W1 詳細な WBS（plan.yaml の wbs）を作れない（フェーズ・タスクが無い・日付の前後が逆）/
+    W2 抜けと食い違い（担当・成果物・予定の日付が無い・状況と実績が合わない・schedule と二重・フェーズの期間の外）。
+    L5 を既定で展開した後の作業ごとに見る（tools/wbs_sheet.py の check。Excel と同じ展開）。"""
+    import wbs_sheet
+    doc = repo.r("plan.yaml")
+    if not isinstance(doc, dict) or "wbs" not in doc:
+        return
+    statuses = None
+    lp = repo.root / "docs/lists.yaml"
+    if lp.exists():
+        try:
+            conf = yaml.safe_load(lp.read_text(encoding="utf-8")) or {}
+            v = ((conf.get("lists") or {}).get("wbs_status") or {})
+            statuses = [str(x) for x in (v.get("values") if isinstance(v, dict) else v) or []] or None
+        except yaml.YAMLError:
+            statuses = None
+    where = repo.rp("plan.yaml")
+    for level, code, msg in wbs_sheet.check(doc, statuses):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+
+
 SCREEN_TYPES = ("一覧", "登録・更新", "照会", "承認", "帳票の出力", "ダッシュボード", "設定", "ログイン・認証", "取り込み")
 SCREEN_DEVICES = ("PC", "スマートフォン", "タブレット")
 
@@ -1229,7 +1253,8 @@ def check_lists(repo: Repo, rep: Report, release: str | None):
                 doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
             except yaml.YAMLError:
                 continue
-            rows = doc.get(c.get("key", "items")) if isinstance(doc, dict) else None
+            rows = field_of(doc, str(c.get("key", "items"))) if isinstance(doc, dict) else None   # wbs.items のように . でたどる
+            rows = rows if isinstance(rows, list) else None
             bad: dict[str, list[str]] = {}
             for row in rows or []:
                 if not isinstance(row, dict):
@@ -1238,7 +1263,7 @@ def check_lists(repo: Repo, rep: Report, release: str | None):
                 if v in (None, "") or isinstance(v, (list, dict)):
                     continue
                 if str(v) not in lists[c["list"]]:
-                    bad.setdefault(str(v), []).append(str(row.get("id") or row.get("wbs") or "?"))
+                    bad.setdefault(str(v), []).append(str(row.get("id") or row.get("wbs") or row.get("task") or "?"))
             strict = release == "req" and rel.startswith(REQ_DIR) or release == "spec" and rel.startswith(DESIGN_DIR)
             for v, ids in bad.items():
                 (rep.err if strict else rep.warn)(
@@ -1271,6 +1296,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_costs(repo, rep, release)
     check_estimate_basis(repo, rep, release)
     check_master_schedule(repo, rep)
+    check_wbs(repo, rep)
     check_screens(repo, rep, release)
     check_lists(repo, rep, release)
     if release == "req":

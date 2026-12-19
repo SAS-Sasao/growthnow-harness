@@ -87,6 +87,7 @@ uv run python tools/estimate.py calc           # 見積の算出（規模 × 単
 - ファイルの名前: `{成果物 ID}_{名前}.{拡張子}`。**版はファイル名に入れない**（承認のたびに名前が変わると Git の履歴と Pages のリンクが切れる）。版（承認のタグ `vN`、変えた後は `v{N+1}案`）は表紙と成果物一覧に出す
 - 生成した HTML は GitHub Pages で読む（workflow `docs-pages`。main がトップ、開いている PR は `pr/{番号}/` のプレビュー）。PR の画面では HTML は描画されない
 - **見積の単金・作業日数**: Skill `/estimate`（モード: 単金の設定・作業日数の設定・算出）。原本は `estimate.yaml` の `rates`・`work_days`・`scope_basis`（何画面・何機能分の見積か）。計算は `tools/estimate.py`。既定値（`templates/estimate/defaults.yaml`）は架空の目安なので、案件の値に直してから金額として出す
+- **WBS**: PJ 計画書は大日程まで。詳細な WBS（L2〜L5・予実・担当）は `plan.yaml` の `wbs` に書き、Excel（`DOC-P02_WBS.xlsx`。フェーズごとのシート・線表・集計）に出る。形は req-docs の `schemas.md`「詳細な WBS」、検査は spec_check の W
 - **選択肢**（状態・種類・高中低・レベル）: `docs/lists.yaml`。Excel ではプルダウンになり、spec_check の L1 が原本の値を照合する。案件で足してよい
 
 ## 詳細

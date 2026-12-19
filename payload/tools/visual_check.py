@@ -232,6 +232,8 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                     continue
                 if r in hidden_rows or c in hidden_cols or not isinstance(v, str):
                     continue
+                if cell.data_type == "f":   # 数式: 見えるのは計算の結果で、式の文字（=IF(…)）ではないので、文字の長さでは測らない
+                    continue
                 samples(rep, f"{sh} {cell.coordinate}", v)
                 al = cell.alignment
                 sz = L.font_size(cell)

@@ -15,6 +15,7 @@
 #   - 案件の様式（発注元・社内）は docs/templates/ に置き、docs/templates/templates.yaml に同じ形で書く。同じ id なら案件の様式が勝つ
 #   - Word: parts の name（か heading）で様式の見出しを探して原本を入れる。key・where・cols で原本の値を絞る。原本の無い節は「未記入」
 #   - Excel: sheets（シート・見出しの行・列 → 項目）か writer（wbs・nfr_grade）
+# - xlsx: 自前の様式の Excel の作り方（form の無い文書）。wbs は plan.yaml の wbs から WBS の Excel を作る（tools/wbs_sheet.py）
 #   - form のある文書は、原本の meta.renders_to ではなく expects で章に入れる（同じ原本の別の見せ方のため）
 # - formats の pptx: tools/render.py が tools/render_slides.py を呼んで作る。対応表は templates/slides/ の YAML（document.id が文書の ID）。
 #   pptx の文書のプロパティに元にした原本の指紋と生成器の版を書き、render.py --check が今の原本と比べる（無い・古い・網羅の残り → エラー）
@@ -263,6 +264,7 @@ documents:
       - part: "1"
         name: 計画と WBS
         expects: [docs/01-requirements/04-plan/plan.yaml]
+        skip_keys: [wbs]   # 詳細な WBS（L2〜L5 と予実）は WBS の Excel（DOC-P02）だけに出す。PJ 計画書は大日程まで
         figures:
           - {kind: master_schedule, purpose: "フェーズごとの大日程（月単位）。いつ何が終わり、どこで承認するか", detail: "下の WBS の表"}
           - {kind: phases, purpose: "工程の流れと、各工程の終わりに何を決めるか", detail: "下の WBS の表"}
@@ -412,6 +414,17 @@ documents:
       - {part: "8", name: 予算, expects: [docs/01-requirements/04-plan/estimate.yaml]}
       - {part: "9.1", name: 全体体制図, expects: [docs/01-requirements/02-business/stakeholders.yaml], key: [items, meetings], cols: [id, role, dept, decides, name, purpose, frequency, attendees]}
       - {part: "9.2", name: ＰＪＭＯの体制, expects: [docs/01-requirements/04-plan/plan.yaml], key: [team, meetings]}
+
+  - id: DOC-P02
+    name: WBS
+    summary: "作業の分解と予定・実績。フェーズごとのシートに、成果物ごとの作業（作成・レビュー・指摘の修正）・担当・状況・遅延と日単位の線表。別紙に状況・フェーズ・領域・担当別の集計とグラフ"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    file_name: WBS
+    stage: 要件定義
+    formats: [xlsx]
+    xlsx: wbs   # tools/wbs_sheet.py。plan.yaml に wbs.items が無ければ作らない（成果物一覧では未着手）
+    template: 自前の様式（L1 フェーズ・領域・L2 作業範囲・L3 タスク・L4 成果物・L5 作業の段、予実の 4 列と遅延、日単位の線表、集計と休日の別紙）
+    parts:
+      - {part: "1", name: WBS, expects: [docs/01-requirements/04-plan/plan.yaml], keys: [wbs]}
 
   - id: DOC-P02-DS
     formerly: [DOC-WBS]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）

@@ -227,6 +227,8 @@ def grow_wrapped_rows(ws) -> int:
         for cell in row:
             if cell.value is None or not isinstance(cell.value, str) or (cell.row, cell.column) in inner:
                 continue
+            if cell.data_type == "f":   # 数式: 見えるのは計算の結果で、式の文字ではない
+                continue
             if not cell.alignment.wrap_text:
                 continue
             m = anchors.get((cell.row, cell.column))

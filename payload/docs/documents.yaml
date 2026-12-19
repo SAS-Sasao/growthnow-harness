@@ -26,6 +26,8 @@
 # - layout: 体裁（tools/doc_layout.py の先頭のとおり）。案件で変えるときは docs/templates/templates.yaml に同じ id で layout を書く
 # - status: 成果物一覧の状態を手で決めるとき（レビュー中・廃止）。書かなければ自動（未着手・作成中・承認済）
 # - formerly: 前の ID。原本の meta.renders_to が前の ID を指していても、この文書として読む（spec_check の M4 が書き換えを促す）
+# - split: サブシステムごとに分けて作る（tools/subsystems.py）。overview（全体の版の 0 章の名前）・rows（サブシステム別の版で行を絞る章）・
+#   whole_figures（サブシステム別の版では出さない図の章）。原本に subsystems が無ければ 1 冊のまま
 # - legend: 成果物 ID の付け方と成果物一覧の凡例。成果物一覧（Excel の「凡例」シートと index.html）はここから出す
 
 legend:
@@ -53,6 +55,7 @@ legend:
     - ID は使い回さない。やめた文書は目録に残し、status を「廃止」にする
     - 版は ID に入れない。承認のタグ（req/vN・spec/vN）を成果物一覧の「承認した版」に出す
     - 文書の中の行の ID（FN-012 など）とは、先頭の DOC- で区別する
+    - サブシステムごとに分けて作る文書（目録の split）は、全体の版がもとの ID、サブシステム別の版がもとの ID に -SS{番号} を付けた ID（例 DOC-R02-SS01）。目録には書かず、原本のサブシステムの定義から作る
   status:
     未着手: 目録にあるが、まだ生成していない（元の YAML が無い）
     作成中: 生成した。まだ承認していないか、承認の後に元の YAML を変えた
@@ -170,6 +173,12 @@ documents:
     formats: [html, pptx, xlsx]   # pptx は templates/slides/r02.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は機能要件（業務単位）・画面一覧・画面の遷移・状態のシート（tools/req_sheet.py。2026-12-20）
     xlsx: req   # tools/req_sheet.py
     template: 仮の様式（IPA の要件定義の資料・非機能要求グレードの区分を参考にする予定。原典とは未照合）。スライドの非機能要件は扉の 1 枚だけで、全件は DOC-R11-IPA（活用シート）と HTML
+    # サブシステムごとに分けて作る（オーナー回答 2026-12-20「大規模になるほどサブシステムごと」。tools/subsystems.py）。
+    # 要件の architecture.yaml に subsystems があれば、全体の版（この ID）とサブシステム別の版（DOC-R02-SS01 …）に分ける。無ければ 1 冊
+    split:
+      overview: サブシステムの構成   # 全体の版の先頭の章（0 章）: 一覧・関係の図・各版への参照
+      rows: ["2", "2.1", "3", "7"]   # サブシステム別の版で、そのサブシステムの行だけを出す章。他の章は全体の版を参照する
+      whole_figures: ["7"]           # 全体でしか意味の無い図（RFP の網羅）。サブシステム別の版では出さない
     parts:
       - part: "1"
         name: システム化の範囲

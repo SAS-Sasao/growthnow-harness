@@ -4275,6 +4275,63 @@ def circled(no: Any) -> str:
     return chr(0x2460 + n - 1) if 1 <= n <= 20 else str(n)
 
 
+# ════════════════════════════════════════════════════════════
+# サブシステムの構成（システム要件定義書の全体の版。tools/subsystems.py）
+# ════════════════════════════════════════════════════════════
+def fig_subsystems(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """サブシステムを横に並べ、やり取り（定義の links）を上を回る矢印で、共通の部分を下の帯で描く。
+    矢印の番号は下の表（やり取り）の番号。行の数は全部の原本で数える（render が _subsystems_srcs に入れる）。"""
+    import subsystems as SS
+    full = data.get("_subsystems_srcs") or data
+    defs = SS.definitions(full)
+    if not defs:
+        return missing("サブシステムの構成", "architecture.yaml に subsystems が無い")
+    cnt = SS.counts(full)
+    lay = SS.link_layout([SS._s(s["id"]) for s in defs], SS.links_of(full))
+    f = Fig("subsys", doc_id)
+    W = 980
+    n = len(defs)
+    GAP = 36
+    BW = min(240.0, (W - (n - 1) * GAP) / n)
+    x0 = (W - (n * BW + (n - 1) * GAP)) / 2
+    xs = {SS._s(s["id"]): x0 + i * (BW + GAP) for i, s in enumerate(defs)}
+    f.text(0, 4, f"サブシステムの構成（{n} 個と共通の部分）", size=14, weight=700)
+    LV = 26
+    top = 40 + len(lay) * LV + (14 if lay else 0)
+    subs = {SS._s(s["id"]): SS.count_text(cnt.get(SS._s(s["id"]), {})) for s in defs}
+    bh = max(box_need(SS.label(s), BW, size=12.5, sub=subs[SS._s(s["id"])]) for s in defs) + 6
+    for s in defs:
+        sid = SS._s(s["id"])
+        f.box(xs[sid], top, BW, bh, SS.label(s), sub=subs[sid], size=12.5, fill=SYSF, stroke=AC, title=SS._s(s.get("scope")))
+    # やり取り: 箱の上の口から出て、段の高さを通り、相手の箱の上の口へ入る（長い線ほど上の段・外側の口。SS.link_layout）
+    for e in lay:
+        x = e["link"]
+        (ka, na), (kb, nb) = e["from_port"], e["to_port"]
+        xa = xs[x["from"]] + BW * (ka + 1) / (na + 1)
+        xb = xs[x["to"]] + BW * (kb + 1) / (nb + 1)
+        ly = 40 + e["level"] * LV
+        f.arrow([(xa, top), (xa, ly), (xb, ly), (xb, top - 2)], color=AC, marker="aA", sw=1.5)
+        f.text((xa + xb) / 2, ly - 15, circled(e["no"]), size=11, anchor="middle", weight=700, fill=AC)
+    # 共通の部分（全体の版）
+    cy = top + bh + 44
+    ci = SS.common_info(full)
+    csub = SS.count_text(cnt.get(SS.COMMON, {}))
+    scope = SS._s(ci.get("scope")) or "ログイン・メニュー・非機能要件・アーキテクチャ・技術スタック・用語など"
+    ch = box_need("共通の部分（全体の版）", W - 40, size=12, sub=f"{scope}（{csub}）") + 6
+    for s in defs:
+        cx = xs[SS._s(s["id"])] + BW / 2
+        f.arrow([(cx, top + bh), (cx, cy)], color=BD2, dash=True, sw=1.2)
+    f.box(20, cy, W - 40, ch, "共通の部分（全体の版）", sub=f"{scope}（{csub}）", size=12, fill=BG2, stroke=BD2, dash=True, shadow=False)
+    H = cy + ch + 16
+    if cnt.get("未割り当て"):
+        f.text(0, H, f"割り当ての無い行（{SS.count_text(cnt['未割り当て'])}）は全体の版に仮に載せている", size=10.5, fill=WARN)
+        H += 22
+    H += f.legend(0, H, [("sys", "サブシステム（版を分ける単位）"), ("line", "やり取り（番号は下の表）"),
+                         ("dashline", "共通の部分を使う")], width=W)
+    return f.wrap(W, H + 8, f"サブシステムの構成。サブシステム {n} 個、やり取り {len(lay)} 本、下に共通の部分。",
+                  purpose=purpose, detail=detail, fig_id="fig-subsystems")
+
+
 KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "swimlane": ("業務フロー（スイムレーン）", fig_swimlane, ("business-requirements",)),
     "process_map": ("業務の全体の流れ", fig_process_map, ("business-requirements",)),
@@ -4295,6 +4352,7 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "rfp": ("RFP の対応の網羅", fig_rfp, ("rfp-items",)),
     "escalation": ("エスカレーションの流れ", fig_escalation, ("plan",)),
     "doc_review": ("文書のレビューの流れ", fig_doc_review, ("plan",)),
+    "subsystems": ("サブシステムの構成", fig_subsystems, ("architecture",)),
 }
 
 

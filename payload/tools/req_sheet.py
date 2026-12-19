@@ -10,6 +10,9 @@
 - 状態: 1 行 = 業務の対象の状態の 1 遷移。業務・対象・遷移元・遷移先・きっかけ・判断・条件・誰が・関わる機能。
   業務と対象にプルダウン（この表の値）。関わる機能は遷移の fn、無ければ業務と対象の名前から推したもの（「推定」）
 
+- サブシステム（分けた版のときだけ。tools/subsystems.py）: 全体の版はサブシステムの一覧のシートを先頭に置く。
+  サブシステム別の版は、機能要件・画面がその版の行だけになり、状態はそのサブシステムの業務の分だけにする
+
 体裁は templates/style.yaml（doc_style）。各シートは見出しの行を固定し、絞り込み（オートフィルタ）を付ける。
 
 使い方（render.py から呼ぶ）:
@@ -31,6 +34,8 @@ FN_COLS = [("業務", 16, "text"), ("機能", 26, "text"), ("種類", 8, "text")
 SC_COLS = [("画面", 24, "text"), ("種類", 12, "text"), ("使う人", 22, "text"), ("端末", 14, "text"), ("目的", 50, "text"),
            ("載る機能", 36, "text"), ("業務", 18, "text"), ("行き先の画面", 30, "text"), ("ID", 8, "id")]
 FL_COLS = [("画面", 26, "text"), ("行き先の画面", 26, "text"), ("遷移の出どころ", 14, "text"), ("元の ID", 9, "id"), ("行き先の ID", 9, "id")]
+SS_COLS = [("サブシステム", 22, "text"), ("受け持つ範囲", 50, "text"), ("持ち主", 22, "text"), ("業務", 30, "text"),
+           ("行の数", 30, "text"), ("版", 34, "text"), ("ID", 9, "id")]
 ST_COLS = [("業務", 16, "text"), ("対象", 14, "text"), ("遷移元", 16, "text"), ("遷移先", 16, "text"), ("きっかけ", 40, "text"),
            ("判断", 30, "text"), ("条件", 30, "text"), ("誰が", 22, "text"), ("関わる機能", 36, "text"), ("機能の出どころ", 12, "text")]
 FALLBACK_LISTS = {"screen_type": {"label": "画面の種類", "values": list(RM.SCREEN_TYPES)},
@@ -105,6 +110,20 @@ def build(data: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
     wb = Workbook()
     ST.excel_workbook(wb)
     warns: list[str] = []
+    split = data.get("_split") if isinstance(data.get("_split"), dict) else None
+    first = None
+    if split and not split.get("subsystem"):   # 分けた版の全体: サブシステムの一覧（tools/subsystems.py）
+        import subsystems as SS
+        rows_ = SS.overview_rows(split["srcs"], split.get("docs"))
+        first = wb.active
+        first.title = "サブシステム"
+        n = sum(1 for r in rows_ if SS.SS_ID.match(r["id"]))
+        warns += _sheet(first, SS_COLS, [[r["name"], r["scope"], _txt([DG.reader(x) for x in RM.as_list(r["owner"])]),
+                                          _names(r["processes"], procs), SS.count_text(r["counts"]),
+                                          (f"{r['doc']['name']}（{r['doc']['id']}）" if r.get("doc") else ("この全体の版" if r["id"] == SS.COMMON else "—")),
+                                          r["id"] if SS.SS_ID.match(r["id"]) else ""] for r in rows_],
+                        note=f"システム要件をサブシステム {n} 個に分けた。各版にはそのサブシステムの行だけを載せ、全サブシステムに共通の行は"
+                             "この全体の版に載せる。複数のサブシステムに属する行は属する全部の版に載せた。行の数は機能要件の種類と画面の件数。")
 
     # 機能要件（業務単位）
     pairs = RM.fn_by_process(fr, br)
@@ -116,7 +135,7 @@ def build(data: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
                      _txt(it.get("description")), _txt(it.get("roles")), _txt(it.get("inputs")), _txt(it.get("outputs")),
                      _txt(it.get("rules")), _txt(it.get("volume")), _txt(it.get("exceptions")), RM.norm(it.get("id"))]
                     + ["●" if b in ps else "" for b in used])
-    ws = wb.active
+    ws = wb.create_sheet("機能要件") if first is not None else wb.active
     ws.title = "機能要件"
     n_multi = sum(1 for _, ps in pairs if len(ps) > 1)
     warns += _sheet(ws, cols, rows, wb=wb, lists=lists, lists_cols={"種類": "fn_kind"}, freeze="C2",
@@ -145,6 +164,11 @@ def build(data: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
 
     # 状態
     st = RM.state_rows(br, fr)
+    if split and split.get("subsystem"):   # サブシステム別の版: そのサブシステムの業務の状態だけ（業務が無ければ版の機能の業務）
+        import subsystems as SS
+        sdef = next((x for x in SS.definitions(split["srcs"]) if SS._s(x.get("id")) == split["subsystem"]), {})
+        mine = {RM.norm(x) for x in RM.as_list(sdef.get("processes"))} or {b for _, ps in pairs for b in ps}
+        st = [r for r in st if r["process"] in mine]
     trows = [[r["process_name"], r["of"], r["from"], r["to"], r["trigger"], r["decision"], r["when"], _txt(r["by"]),
               _names(r["fns"], fn_name), r["fn_from"]] for r in st]
     sws = wb.create_sheet("状態")

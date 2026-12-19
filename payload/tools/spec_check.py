@@ -27,6 +27,9 @@
   K  費用（estimate の costs）: K1 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のまま関門 /
      見積の算出（tools/estimate.py の節）: K2 単金の無い役割 / K3 作業日数の無い作業の種類・WBS の L1・L5 と突き合わない /
      K4 見積の前提の規模（画面数・機能数など）が画面一覧・機能要件の件数と食い違う・承認の後に増えたときの扱いの文が無い
+  H  サブシステム（要件の architecture.yaml の subsystems。tools/subsystems.py）: H1 定義があるのに割り当て（subsystem）の無い機能要件・画面 /
+     H2 定義に無いサブシステムを指す行・定義が無いのに subsystem を持つ行・「共通」とサブシステムの両方を指す行（どれも警告。フェーズゲートの要件の承認 --release req ではエラー）/
+     H3 定義の形（ID の形・重複・空はエラー。名前・範囲・持ち主の欠け・知らない業務・つながりの先は警告。--release req ではエラー）
   O  PJ の目標と運営（plan の project_goals・management。tools/pj_manage.py）: O1 PJ の目標と達成基準が無い・目標・達成の基準・測り方の無い行（エラー）、
      測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告。--release req ではエラー）/
      O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告。--release req ではエラー）・知らない節の名前（エラー）
@@ -51,6 +54,7 @@ import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import render_forms  # noqa: E402
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
+import subsystems  # noqa: E402  （サブシステムごとに分けて作るときの割り当て。文書と同じ判定）
 
 ID_RE = re.compile(
     r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
@@ -721,7 +725,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 
 
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
-             "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "subsystems")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -1310,6 +1314,20 @@ def check_forms(repo: Repo, rep: Report):
         rep.warn("X1", where, msg)
 
 
+def check_subsystems(repo: "Repo", rep: Report, release: str | None):
+    """H1・H2・H3（tools/subsystems.py の check）。"gate" はフェーズゲートの要件の承認（--release req）でエラー。"""
+    names = [*subsystems.ROW_KEYS]
+    req = {n: repo.r(n) for n in names}
+    paths = {n: repo.rp(n) for n in names}
+    br = repo.r("business-requirements.yaml")
+    bps = {_s(b.get("id")) for b in (br.get("processes") or [] if isinstance(br, dict) else []) if isinstance(b, dict)}
+    for level, code, where, msg in subsystems.check(req, paths, bps):
+        if level == "error" or (level == "gate" and release == "req"):
+            rep.err(code, where, msg)
+        else:
+            rep.warn(code, where, msg)
+
+
 def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     rep = Report()
     repo = Repo(root, rep)
@@ -1332,6 +1350,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_pj_manage(repo, rep, release)
     check_wbs(repo, rep)
     check_screens(repo, rep, release)
+    check_subsystems(repo, rep, release)
     check_lists(repo, rep, release)
     if release == "req":
         check_release_req(repo, rep)

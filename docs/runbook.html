@@ -442,6 +442,38 @@ main{min-width:0}
 </tbody>
 </table>
 <p>最後に検査（<code>spec_check</code>）→ 人が読む形の生成（<code>render.py</code>）→ ドラフトの PR まで進んで止まる。PR には、検査の結果・レビューの点・問合せと未決・確かめていないことが書かれる。</p>
+<h4 id="s-大規模-システム要件定義書をサブシステムごとに分ける-req-team-mode-分割">大規模: システム要件定義書をサブシステムごとに分ける（<code>/req-team --mode 分割</code>）</h4>
+<p>機能要件が 60 件・画面が 30 枚を超える、開発側のチームが 2 つ以上ある、といった大規模の案件では、システム要件定義書を「全体の版」と「サブシステム別の版」に分ける。分けなければ今までどおり 1 冊で作る。</p>
+<table>
+<thead>
+<tr>
+<th>決めること</th>
+<th>目安</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>何本に分けるか</td>
+<td>2〜6 個。業務のまとまりで切り、1 つの業務を 2 つに割らない。<code>uv run python tools/subsystems.py survey</code> で業務ごとの機能・画面の数と使う人を見て決める</td>
+</tr>
+<tr>
+<td>各サブシステムの名前・範囲・持ち主</td>
+<td>名前は版の題になる（「システム要件定義書（受注と出荷）」）。持ち主は開発側のチームの呼び名</td>
+</tr>
+<tr>
+<td>共通の部分の持ち主</td>
+<td>ログイン・メニュー・非機能要件・アーキテクチャ・技術スタック・用語は共通の部分。全体の版に載り、アーキテクトが持つ</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>リードが PM と分け方を決め、<code>system-architect</code> が <code>architecture.yaml</code> に <code>subsystems</code> を書く（形は req-docs の <code>schemas.md</code>「サブシステム」）</li>
+<li><code>uv run python tools/subsystems.py suggest</code> が、機能要件の業務・画面の業務と載る機能から割り当ての案を出す。PM と直してから <code>apply</code> で原本に書く</li>
+<li>段 3 以降は、サブシステムごとに <code>fr-analyst</code> を立てて並べて回せる。共通の行は <code>system-architect</code>・<code>nfr-analyst</code> が持ち、サブシステムの担当は直さない</li>
+<li>検査の H（割り当て漏れ H1・知らないサブシステム H2・定義の形 H3）を 0 にする。ふだんは警告、要件の承認（<code>--release req</code>）ではエラー</li>
+<li><code>render.py</code> が全体の版（DOC-R02。0 章にサブシステムの構成の図・一覧・やり取り）とサブシステム別の版（DOC-R02-SS01 …）を HTML・PowerPoint・Excel で作り、成果物一覧にも並べる。全体の版とサブシステム別の版の両方を visual-check で見る</li>
+</ol>
+<p>詳しい手順は <code>/req-team</code> の <code>references/subsystems.md</code>。</p>
 <h3 id="s-4-3-人が読む成果物-deliverables">4.3 人が読む成果物（<code>deliverables/</code>）</h3>
 <p>人が読む成果物は、原本の YAML（<code>docs/</code>）とは分けて <code>deliverables/</code> に出る。Git で管理し、GitHub Pages でブラウザから読む。</p>
 <figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物。手で直さない）">deliverables/             人が読む成果物（生成物。手で直さない）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-common/              横断（用語集・RFP 対応表）">  00-common/              横断（用語集・RFP 対応表）</span><span class="ln" data-text="  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-requirements/        要件定義（業務要件・システム要件・デジタル庁様式・IPA 活用シート）">  20-requirements/        要件定義（業務要件・システム要件・デジタル庁様式・IPA 活用シート）</span><span class="ln" data-text="  30-design/              設計">  30-design/              設計</span><span class="ln" data-text="  40-test/                テスト">  40-test/                テスト</span><span class="ln" data-text="  50-build/               実装（受入のエビデンス）">  50-build/               実装（受入のエビデンス）</span><span class="ln" data-text="  60-infra/               インフラ">  60-infra/               インフラ</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
@@ -857,7 +889,7 @@ main{min-width:0}
 <tr>
 <td><code>/req-team</code></td>
 <td>○（ふだんは <code>/pj</code> から）</td>
-<td>要件定義チームを編成し、要件定義書一式を作る・直す</td>
+<td>要件定義チームを編成し、要件定義書一式を作る・直す。大規模ではシステム要件定義書をサブシステムごとに分ける（<code>--mode 分割</code>）</td>
 <td>§4.2</td>
 </tr>
 <tr>

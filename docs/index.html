@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文書の一覧 — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+nav{position:sticky;top:1.5rem;align-self:start;font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:.35rem 0}
+nav a{text-decoration:none;color:var(--text)}
+nav a:hover{color:var(--accent)}
+main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
+main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
+p,li{max-width:40em}
+table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
+code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+.docs{list-style:none;padding:0}
+.docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
+.docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
+.docs p{margin:.25rem 0 0;color:var(--muted)}
+main{min-width:0}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}nav{position:static}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+
+</nav>
+<main>
+<h1>GrowthNow ハーネス</h1>
+<p class="meta">AI チーム（要件定義・設計・実装・インフラ）を案件のリポジトリに配る汎用版。原本は <a href="https://github.com/SAS-Sasao/growthnow-harness">リポジトリ</a> の docs/*.md。</p>
+<ul class="docs">
+<li><a href="./runbook.html">実行手順書</a><p>この手順書は、汎用版から案件のリポジトリを作り、AI のチーム（要件定義・設計・実装・インフラ）を動かすまでの手順をまとめたものである。各コマンドで何を聞かれ、何が出来るかを順に書く。</p></li>
+<li><a href="./harness-design.html">汎用版ハーネスの設計（v0.2）</a><p>汎用版が何を配り、案件のリポジトリでチームがどう動くかの設計である。手順は実行手順書に書く。</p></li>
+</ul>
+</main>
+</div>
+</body>
+</html>

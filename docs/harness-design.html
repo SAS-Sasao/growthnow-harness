@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>汎用版ハーネスの設計（v0.2） — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+nav{position:sticky;top:1.5rem;align-self:start;font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:.35rem 0}
+nav a{text-decoration:none;color:var(--text)}
+nav a:hover{color:var(--accent)}
+main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
+main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
+p,li{max-width:40em}
+table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
+code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+.docs{list-style:none;padding:0}
+.docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
+.docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
+.docs p{margin:.25rem 0 0;color:var(--muted)}
+main{min-width:0}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}nav{position:static}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+<div class="toc">
+<ul>
+<li><a href="#s-1-汎用版と案件のリポジトリ">1. 汎用版と案件のリポジトリ</a></li>
+<li><a href="#s-2-入口は-1-つ-pj-実行のモードは-Q-A-で人が選ぶ">2. 入口は 1 つ（/pj）、実行のモードは Q&amp;A で人が選ぶ</a></li>
+<li><a href="#s-3-入口ごとの動き">3. 入口ごとの動き</a></li>
+<li><a href="#s-4-原本の-YAML-の置き場所-工程の順">4. 原本の YAML の置き場所（工程の順）</a></li>
+<li><a href="#s-5-どの文書の元か-meta">5. どの文書の元か（meta）</a></li>
+<li><a href="#s-6-決定の記録と実行の記録">6. 決定の記録と実行の記録</a></li>
+<li><a href="#s-7-技術選定の段">7. 技術選定の段</a></li>
+<li><a href="#s-8-インフラのチーム-インフラのリポジトリ">8. インフラのチーム（インフラのリポジトリ）</a></li>
+<li><a href="#s-9-画面-UI-UX">9. 画面（UI/UX）</a></li>
+<li><a href="#s-10-チームの終わり方">10. チームの終わり方</a></li>
+<li><a href="#s-11-確かめていないこと">11. 確かめていないこと</a></li>
+</ul>
+</div>
+
+</nav>
+<main>
+<h1 id="s-汎用版ハーネスの設計-v0-2">汎用版ハーネスの設計（v0.2）</h1>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>作成日</td>
+<td>2026-12-19</td>
+</tr>
+<tr>
+<td>種別</td>
+<td>設計（案。オーナーの指示を反映したもの）</td>
+</tr>
+<tr>
+<td>原本</td>
+<td>cc-sier インプリメント設計 08「エージェントチームとハーネス」・09「BDD のループ」</td>
+</tr>
+<tr>
+<td>試した案件</td>
+<td>growthnow-trial-app（架空の医療機器の卸の販売管理）</td>
+</tr>
+</tbody>
+</table>
+<p>汎用版が何を配り、案件のリポジトリでチームがどう動くかの設計である。手順は<a href="./runbook.html">実行手順書</a>に書く。</p>
+<h2 id="s-1-汎用版と案件のリポジトリ">1. 汎用版と案件のリポジトリ</h2>
+<ul>
+<li>汎用版（このリポジトリ）で <code>/new-project</code> を実行し、案件のリポジトリを作る。リポジトリ名・公開か非公開か・インフラのリポジトリを作るかは、実行時に聞く</li>
+<li>案件の作業は、案件のリポジトリのチームで行う</li>
+<li>汎用版を直したら <code>/sync-projects</code> で同期する。当てるリポジトリは選ぶ。同期は PR で出し、マージは人</li>
+<li>何を配るか（同期で上書きするもの・作るときに 1 度だけコピーするもの）は <code>harness.yaml</code></li>
+<li>案件のリポジトリはアプリ（<code>payload/</code>）とインフラ（<code>payload-infra/</code>）の 2 つ（08 §9.1）</li>
+</ul>
+<h2 id="s-2-入口は-1-つ-pj-実行のモードは-Q-A-で人が選ぶ">2. 入口は 1 つ（<code>/pj</code>）、実行のモードは Q&amp;A で人が選ぶ</h2>
+<p><code>/pj</code> を起動したら、メタ情報だけを AskUserQuestion で聞く（1 回 4 問まで。推す案を先頭に置く）。</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>問い</th>
+<th>選択肢（先頭が既定）</th>
+<th>既定の出し方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q1</td>
+<td>入口</td>
+<td>初回 / 改訂 / PoC</td>
+<td>関門のタグと原本の YAML が無ければ初回、あれば改訂</td>
+</tr>
+<tr>
+<td>Q2</td>
+<td>どのチームまで進めるか</td>
+<td>要件定義まで / 設計まで / 実装まで / インフラ（環境・デプロイ）まで</td>
+<td>前回の実行の記録で止まったところの次</td>
+</tr>
+<tr>
+<td>Q3</td>
+<td>環境</td>
+<td>PoC は Vercel + Neon / AWS まで作る / 環境は作らない</td>
+<td>Q2 がインフラまでのときだけ聞く</td>
+</tr>
+<tr>
+<td>Q4</td>
+<td>入力と上限</td>
+<td>前回と同じ / 入力のパスを指定する</td>
+<td>RFP・問合せの回答（Excel）・議事録のパス。改訂ならどの回答か。実行時間の上限（<strong>既定 180 分</strong>）もここで聞く</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>答えは実行の記録（§6）に残し、次の起動の既定にする</li>
+<li>Actions など人がいないときは、Issue のひな形の項目か <code>/pj</code> の引数で受け取る。足りなければ聞かずに止め、<code>loop:blocked</code> を付ける</li>
+<li>チームの Skill（<code>/req-team</code> など）を直接起動したときも、同じ Q&amp;A を出す</li>
+</ul>
+<h2 id="s-3-入口ごとの動き">3. 入口ごとの動き</h2>
+<table>
+<thead>
+<tr>
+<th>入口</th>
+<th>起点</th>
+<th>動き</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>初回</td>
+<td>RFP・入力</td>
+<td>全部を作る</td>
+</tr>
+<tr>
+<td>改訂</td>
+<td>問合せの回答・議事録・上流の版の更新</td>
+<td><code>tools/impact.py</code> で変わった ID と影響する範囲を出し、そこだけ直す。要件 → 設計 → テスト（シナリオ・パターン・単体テスト仕様）→ 実装 → インフラの順に伝える</td>
+</tr>
+<tr>
+<td>PoC</td>
+<td>要件定義の途中で画面の動きを見せたい</td>
+<td>凍結していない仕様で、一部の機能だけを <code>poc/</code> に作り、Vercel + Neon に出す。顧客の反応は要望と決定として要件に戻す。<code>poc/</code> のコードを本体へ持ち上げるかは人が決める</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s-4-原本の-YAML-の置き場所-工程の順">4. 原本の YAML の置き場所（工程の順）</h2>
+<pre><code>docs/
+├── documents.yaml            人が読む文書の目録（汎用版が持つ）
+├── 00-project/
+│   ├── decisions.yaml        決定の記録（DC-NNN）
+│   └── runs/                 実行の記録（YYYYMMDD-HHMM-{チーム}.yaml）
+├── 01-requirements/
+│   ├── 00-input/             rfp-items.yaml・intake.yaml
+│   ├── 01-requests/          requests.yaml・scope.yaml
+│   ├── 02-business/          stakeholders.yaml・business-requirements.yaml
+│   ├── 03-system/            functional-requirements.yaml・nonfunctional-requirements.yaml・architecture.yaml・tech-stack.yaml
+│   ├── 04-plan/              plan.yaml・risks.yaml・estimate.yaml
+│   └── shared/               inquiries.yaml・glossary.yaml
+└── 02-design/
+    ├── 00-architecture/      architecture.yaml・tech-stack.yaml（確定）
+    ├── 01-functions/         functions.yaml・batches.yaml
+    ├── 02-screens/           screens.yaml・reports.yaml
+    ├── 03-interfaces/        interfaces.yaml
+    ├── 04-data/              crud.yaml
+    └── 05-modules/           modules.yaml
+specs/                        AI が読む設計書（変えない: features/・design/{業務}/・unit/）
+poc/                          PoC のコード（凍結した仕様を通らない）
+</code></pre>
+<p>置き場所が違うファイルは spec-check が警告する。</p>
+<h2 id="s-5-どの文書の元か-meta">5. どの文書の元か（<code>meta</code>）</h2>
+<p>どの原本の YAML にも、先頭に <code>meta</code> を置く。1 つの YAML が複数の文書の元になってよい。</p>
+<pre><code class="language-yaml">meta:
+  title: 非機能要件
+  renders_to:                      # どの文書のどの章になるか（docs/documents.yaml の id と章）
+    - {doc: DOC-REQ-SYS, part: &quot;3&quot;}
+    - {doc: DOC-NFR-GRADE, part: &quot;1&quot;}
+  used_by: [system-architect, 設計チーム]
+items:
+  - ...
+</code></pre>
+<ul>
+<li><code>docs/documents.yaml</code> が文書の目録。文書ごとに名前・形式（html・docx・xlsx）・様式（章立て）を持つ</li>
+<li><code>tools/render.py</code> は目録の章の順に、その章を指す YAML を集めて文書にする。逆向きの目次（文書 → 章 → 元の YAML）も出す</li>
+<li>spec-check: <code>meta</code> が無い・<code>renders_to</code> が空・目録に無い文書や章を指す → 警告（承認のタグを打つときはエラー）</li>
+</ul>
+<h2 id="s-6-決定の記録と実行の記録">6. 決定の記録と実行の記録</h2>
+<p><strong>決定の記録</strong>（<code>docs/00-project/decisions.yaml</code>、<code>DC-NNN</code>）</p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>decision</code></td>
+<td>決めたこと</td>
+</tr>
+<tr>
+<td><code>decided_on</code></td>
+<td>決めた日</td>
+</tr>
+<tr>
+<td><code>decided_by</code></td>
+<td>決めた人の役割（名前は書かない）</td>
+</tr>
+<tr>
+<td><code>basis</code></td>
+<td>根拠の ID（INQ・RFP・議事録の場所）</td>
+</tr>
+<tr>
+<td><code>affects</code></td>
+<td>影響を受ける ID（BR・FN・NF・EN・RL など）</td>
+</tr>
+<tr>
+<td><code>supersedes</code></td>
+<td>置き換えた前の決定</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>要件・設計の行は <code>decided_by: [DC-NNN]</code> で決定を指す</li>
+<li>問合せが「回答済み」になったら決定を 1 件起こし、問合せの <code>reflected_to</code> に DC を書く</li>
+<li>spec-check: DC の参照と <code>affects</code> の ID が実在するか。回答済みの問合せに決定が無ければ警告</li>
+</ul>
+<p><strong>実行の記録</strong>（<code>docs/00-project/runs/</code>、Git に残す）: チーム・入口・Q&amp;A の答え・きっかけ・読んだ版（タグ）・直した ID・結果（検査とレビューの点）・PR。hooks の <code>.claude/run-log/</code> は手元だけの記録で、こちらとは別。</p>
+<h2 id="s-7-技術選定の段">7. 技術選定の段</h2>
+<table>
+<thead>
+<tr>
+<th>チーム</th>
+<th>担当</th>
+<th>やること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>要件定義</td>
+<td><code>system-architect</code></td>
+<td>アーキテクチャ全体図（<code>03-system/architecture.yaml</code>。層・部品・流れ）と、技術スタックの<strong>案</strong>（<code>03-system/tech-stack.yaml</code>。候補・選んだ理由・捨てた案・つながる要件の ID）</td>
+</tr>
+<tr>
+<td>設計</td>
+<td><code>system-architect</code></td>
+<td>設計に合わせて技術スタックを<strong>確定</strong>する（<code>02-design/00-architecture/tech-stack.yaml</code>）。決めたことは決定の記録へ</td>
+</tr>
+<tr>
+<td>実装</td>
+<td><code>env-engineer</code></td>
+<td>開発を始める前に環境を用意する（Dockerfile・<code>compose.yaml</code>・<code>.devcontainer/</code>・起動の手順）。確定した技術スタックだけを読む</td>
+</tr>
+</tbody>
+</table>
+<p>既定（理由が無い限り変えない。変えるときは理由を決定の記録に書く）:
+- 開発の環境は Ubuntu（Linux）と Docker
+- RDB は PostgreSQL
+- それ以外は要件に合わせて選び、選んだ理由を BR・NF の ID につなぐ</p>
+<h2 id="s-8-インフラのチーム-インフラのリポジトリ">8. インフラのチーム（インフラのリポジトリ）</h2>
+<table>
+<thead>
+<tr>
+<th>担当</th>
+<th>やること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>infra-architect</code></td>
+<td>確定した技術スタックと非機能要件から、環境の設計（<code>infra.yaml</code>）を書く。PoC は Vercel + Neon、本番は AWS</td>
+</tr>
+<tr>
+<td><code>iac-engineer</code></td>
+<td>IaC を書く（<code>envs/</code>・<code>modules/</code>）。何で書くかは cc-sier の N41 で未決のため、Terraform を仮置きにする</td>
+</tr>
+<tr>
+<td><code>infra-reviewer</code></td>
+<td>plan の差分を、セキュリティ・コスト・壊す変更の観点で見る（読むだけ）</td>
+</tr>
+<tr>
+<td><code>deploy-engineer</code></td>
+<td>workflow を書き、反映の結果を確かめる（疎通・ヘルスチェック）</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）</li>
+<li>PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す</li>
+<li>手元で <code>terraform apply</code>・<code>terraform destroy</code>・<code>vercel --prod</code> は hooks が止める</li>
+</ul>
+<h2 id="s-9-画面-UI-UX">9. 画面（UI/UX）</h2>
+<ul>
+<li><code>ux-designer</code> と、画面を実装するときの担当は、Skill <code>frontend-design</code>（Plugin <code>frontend-design@claude-plugins-official</code>）に従う。決まりきった見た目（同じ角丸のカードの並び・飾りのグラデーション・全て大文字のラベルなど）を避ける</li>
+<li>画面の項目と動きの原本は設計の YAML（<code>specs/design/{業務}/screens/</code>）。<code>frontend-design</code> は見た目の選び方の指針</li>
+<li><code>.claude/settings.json</code> の <code>enabledPlugins</code> で有効にし、Actions は claude-code-action の <code>plugins</code> で入れる</li>
+</ul>
+<h2 id="s-10-チームの終わり方">10. チームの終わり方</h2>
+<p>各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（<code>tools/render.py</code>）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージと関門のタグは人。</p>
+<h2 id="s-11-確かめていないこと">11. 確かめていないこと</h2>
+<ul>
+<li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code>agent_type</code> が入るか</li>
+<li>Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で <code>claude plugin install</code> を別に要するか（公式ドキュメントでは要る。手元では未実行）</li>
+<li>Terraform の Neon のプロバイダの扱い（公式のものがあるかは未確認）</li>
+<li><code>/sync-projects</code> の 3 方向の判定を、実際の案件のリポジトリで回したこと</li>
+</ul>
+</main>
+</div>
+</body>
+</html>

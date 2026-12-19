@@ -465,7 +465,7 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>自前の様式の文書（PJ 計画書・業務要件定義書・システム要件定義書・基本設計書）</td>
+<td>自前の様式の文書（PJ 計画書・業務要件定義書・システム要件定義書・方式設計書）</td>
 <td>HTML と <strong>PowerPoint</strong>（対応表は <code>templates/slides/p01・r01・r02・d01.yaml</code>）。Word は作らない（案件で <code>formats</code> に <code>docx</code> を足せば出る）</td>
 </tr>
 <tr>
@@ -475,6 +475,14 @@ main{min-width:0}
 <tr>
 <td>一覧・台帳（成果物一覧・問合せ一覧・WBS・課題・リスク）</td>
 <td>Excel（と HTML）</td>
+</tr>
+<tr>
+<td>基本設計の一覧（機能・バッチ・画面・帳票・外部 IF・API・エンティティ・CRUD）と結合テスト仕様書</td>
+<td>HTML と Excel（表紙・目次・章ごとのシート。一覧の行から個別の設計書へリンク）</td>
+</tr>
+<tr>
+<td>個別の設計書（機能設計書・バッチ設計書・画面設計書・帳票設計書・IF 設計書・エンティティ定義書）と単体テスト仕様書</td>
+<td>Excel（1 件 1 ファイル。<code>deliverables/30-design/機能設計書/FN-001_受注の登録.xlsx</code> の形。成果物一覧には「機能設計書（N 件）」の 1 行）</td>
 </tr>
 <tr>
 <td>WBS（自前の様式。DOC-P02）</td>
@@ -914,7 +922,7 @@ main{min-width:0}
 <tr>
 <td><code>/design-team</code></td>
 <td>○（同上）</td>
-<td>設計チームを編成し、技術スタックの確定・基本設計書・AI 用の設計書・単体テスト仕様を作る</td>
+<td>設計チームを編成し、技術スタックの確定・基本設計の一覧と個別の設計書・結合テストのシナリオ・AI 用の設計書・単体テスト仕様を作る</td>
 <td>§4.5</td>
 </tr>
 <tr>
@@ -962,7 +970,7 @@ main{min-width:0}
 <tr>
 <td><code>design-docs</code></td>
 <td>—</td>
-<td>基本設計書と詳細の YAML の形と書き方（設計チームの担当）</td>
+<td>基本設計の原本（一覧と個別の設計書・結合テストの元）と詳細の YAML の形と書き方（設計チームの担当）</td>
 <td>—</td>
 </tr>
 <tr>

@@ -338,6 +338,9 @@ def test_試しの原本で全部の図が描ける():
         if k in ("escalation", "doc_review") and not (data.get("plan") or {}).get("management"):
             assert "fig-missing" in html      # 試しの原本に PJ の運営がまだ無い（入れたら描けることを見る）
             continue
+        if k in ("design_screen_flow", "er", "data_flow") and data.get("_design") is None:
+            assert "fig-missing" in html      # 設計の図は render が設計の原本（_design）を入れたときだけ（test_design_books で描く）
+            continue
         assert "fig-missing" not in html, (k, html[:200])
         assert "…" not in html, k                # 図の中の文字は切らない
         _check_fig(html)

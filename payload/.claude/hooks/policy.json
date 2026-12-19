@@ -113,6 +113,7 @@
     ],
     "test-designer": [
       "specs/unit/*",
+      "docs/02-design/06-tests/*",
       "docs/00-project/*",
       "docs/01-requirements/shared/candidates/*"
     ],

@@ -2418,7 +2418,7 @@ def _ar_fill(kind: str) -> tuple[str, str]:
 
 
 def fig_architecture(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
-    ars = _items(data.get("architecture"))
+    ars = [a for a in _items(data.get("architecture")) if not str(a.get("id", "")).startswith("ADR-")]   # 設計の原本は方式の決定（ADR）も items に持つ
     if not ars:
         return missing("アーキテクチャ全体図", "architecture.yaml に items（AR）が無い")
     f = Fig("arch", doc_id)
@@ -3235,7 +3235,7 @@ def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
     H += f.legend(0, H, lg, width=W)
     notes = ["［ ］は画面の種類と端末（登録 = 登録・更新、帳票 = 帳票の出力、認証 = ログイン・認証、スマホ = スマートフォン、タブ = タブレット）。"
              "機能は最初に載る画面の横に置き、2 つ目からの画面からは線だけ引く。"
-             "画面は要件定義の段の想定で、設計（DOC-D01）で SC の ID を引き継いで確定する"]
+             "画面は要件定義の段の想定で、設計の画面一覧（DOC-D13）で SC の ID を引き継いで確定する"]
     if every:
         notes.append("ログイン・認証の画面は全員が使うため、人からの線を引いていない（使う人は表を見る）")
     return f.wrap(W, H, f"想定の画面の地図。使う人 {len(users)}、画面 {len(scs)}、載る機能 {len(fids)}。"
@@ -4296,6 +4296,9 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "escalation": ("エスカレーションの流れ", fig_escalation, ("plan",)),
     "doc_review": ("文書のレビューの流れ", fig_doc_review, ("plan",)),
 }
+# 基本設計の一覧の図（画面遷移図・ER 図・データフロー。tools/design_figs.py。オーナー 2026-12-20）
+from design_figs import KINDS as _DESIGN_KINDS  # noqa: E402
+KINDS.update(_DESIGN_KINDS)
 
 
 def render_figure(kind: str, data: dict, *, doc_id: str = "", of: str | None = None,

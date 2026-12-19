@@ -182,7 +182,7 @@ deliverables/             人が読む成果物（生成物。手で直さない
 docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）
 ```
 
-- フォルダは成果物 ID の工程の文字で決まる（`DOC-R…` は `20-requirements/`）。同じ文書の HTML・Word・Excel は同じフォルダに並ぶ
+- フォルダは成果物 ID の工程の文字で決まる（`DOC-R…` は `20-requirements/`）。同じ文書の HTML・PowerPoint・Excel は同じフォルダに並ぶ
 - ファイル名は `{成果物 ID}_{名前}.{拡張子}`。版はファイル名に入れず、表紙と成果物一覧に出す
 - **文書は「図で見せる層」と「詳細で決める層」の 2 層で作る**。章ごとに図（業務フロー・体制図・ステークホルダーの関係図・アーキテクチャ全体図〈技術のアイコンつき〉・ガントチャート・見積の内訳など）と詳細の表が対になり、図の要素は ID で詳細の行にリンクする。図と表は同じ YAML から出るので食い違わない
 - **Pages で読む**: `https://{owner}.github.io/{リポジトリ}/`。main の文書がトップ、開いている PR の文書は `pr/{番号}/` にプレビューとして出る（「まだ承認していない」の帯つき）。PR の画面では HTML は描画されない
@@ -190,11 +190,28 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 
 
 ```bash 案件のリポジトリ
-uv run python tools/render.py            # deliverables/ に書く
-uv run python tools/render.py --check    # deliverables/ の HTML が原本の YAML と合っているかだけ見る
+uv run python tools/render.py            # deliverables/ に書く（HTML・PowerPoint・Excel・公的な様式。入口はこの 1 本）
+uv run python tools/render.py --check    # 生成物が無い・古い・記載事項の網羅に残りがある、ならエラー
 ```
 
-`deliverables/` に、工程ごとのフォルダ（`10-pm/`・`20-requirements/` など）に分けて `docs/documents.yaml` の様式どおりの文書が出る（HTML と Word。問合せ一覧は Excel）。生成した文書も Git で管理し、チームは原本の YAML と一緒にコミットする。`deliverables/index.html` には、文書から元の YAML を引く逆向きの目次と、どの文書にも入っていない YAML の一覧が出る。
+`deliverables/` に、工程ごとのフォルダ（`10-pm/`・`20-requirements/` など）に分けて `docs/documents.yaml` の様式どおりの文書が出る。生成した文書も Git で管理し、チームは原本の YAML と一緒にコミットする。
+
+| 文書の種類 | 形式 |
+|---|---|
+| 自前の様式の文書（PJ 計画書・業務要件定義書・システム要件定義書・基本設計書） | HTML と **PowerPoint**（対応表は `templates/slides/p01・r01・r02・d01.yaml`）。Word は作らない（案件で `formats` に `docx` を足せば出る） |
+| 業務要件定義書の補足 | Excel（業務一覧〈A3 横〉と、縦の全体業務フロー〈A3 縦。人とシステムは 8 列以内にまとめる〉） |
+| 一覧・台帳（成果物一覧・問合せ一覧・WBS・課題・リスク） | Excel（と HTML） |
+| 公的な様式（デジタル庁 DS-120・IPA 非機能要求グレード） | 様式どおりの Word・Excel |
+
+`render.py --check` は、目録の `formats` に書いた形式のファイルが無い・原本や生成器・様式・対応表が作った後に変わった・要件定義ガイドの記載事項に受け持ちの無いものがある、のどれかでエラーにする（「パワポが作られていない」をここで止める）。
+
+**人が読む面の書き方（オーナー方針 2026-12-19）**:
+- 名前が主・ID は従。図の箱・表のセル・スライドに ID や番号だけを置かない（「受注（BP-01）」の形）
+- 人は ID でなく呼び名（「SH-16」ではなく「開発側の PM」）。生成器は `tools/people.py` を通す
+- 説明・規則・例外の文に ID を並べない。他の機能・業務は名前で書き、問合せ・RFP の出所は専用の列とリンクで出す
+- YAML のファイル名・項目名を出典・参照として書かない（文書どうしの参照と RFP の箇所は書く）。どの文書がどの YAML から作られたかは社内向けの `deliverables/_trace.html` にあり、Pages には出さない
+- 前提・制約・目的・背景など文で読む項目は箇条書きの文、ID と複数の属性で比べる項目だけ表。表は横に長くてよく、文の列を広く取る
+- 崩れの検査（`visual_check`）は、人の ID・YAML の名が見える、線が箱や札を横切る、を致命にする
 
 Word・Excel は、公的な様式（デジタル庁 DS-120 の要件定義書標準テンプレート・PJ 計画書・WBS・課題管理、IPA 非機能要求グレードの活用シート）にも流し込む。様式は汎用版の `templates/public/`（出典と使用条件は同じ場所の `NOTICE.md`）。
 
@@ -225,7 +242,11 @@ soffice --headless --version
 
 **体裁（字体・色・表）は `templates/style.yaml` の 1 か所で決める**。自前の様式（PJ 計画書・業務要件定義書・成果物一覧など、公的な様式の無い文書）は、HTML・Word・Excel・PowerPoint とも同じ字体（BIZ UDPゴシック）・同じ 5 色・同じ表の作り（見出しの行だけ薄い藍の網、縦罫なし、行の区切りは細い横線、数は右寄せ、空欄は「—」、TBD は太字と下線）になる。公的な様式と発注元の様式は、その様式の体裁を守る（様式に無い所に足す表・シートだけ合わせる）。体裁を変えたいときは `style.yaml` を直し、生成器のコードは直さない。
 
-**PJ 計画書の先頭には大日程（フェーズ単位・1 か月 1 列・矢羽根）が出る**。原本は `plan.yaml` の `master_schedule`（フェーズごとの始めと終わりの月・WBS・関門・仮か）。無ければ WBS の一番上の階層から作り、その旨を注記する。月が決まっていない端は破線と「未決」の札。HTML の図・Word と Excel の表（シート「大日程」）・説明資料のスライドの 3 つで同じものが出る。
+**PJ 計画書の先頭には大日程（フェーズ単位・1 か月 1 列・矢羽根）が出る**。原本は `plan.yaml` の `master_schedule`（フェーズごとの始めと終わりの月・WBS・関門・仮か）。無ければ WBS の一番上の階層から作り、その旨を注記する。月が決まっていない端は破線と「未決」の札。HTML の図・Excel の表（シート「大日程」）・PJ 計画書のスライドで同じものが出る。里程標が多いときは月の列に◆と短い名前を 2 段まで置き、入らない分は「里程標の一覧」に出す。
+
+**システム要件定義書には想定の画面一覧が出る**（章「画面（想定）」）。原本は機能要件の `screens`（`SC-NN`・使う人・種類・端末・載る機能・状態は想定）。画面数（使う人ごと・端末ごと）の要約・図「使う人 → 画面 → 機能」・表が出る。設計の担当は SC の ID を引き継いで確定する。人が画面で使う機能がどの画面にも無ければ検査が警告する（V2）。
+
+**状態遷移図は条件分岐を描く**。遷移に `when`（条件）と `decision`（判断の問い）を書くと、判断のひし形と出口の条件が出る。開始は黒丸、終了は二重丸、戻りは破線。
 
 ### 4.4 要件の承認
 
@@ -255,6 +276,13 @@ gh run list --workflow req-release --limit 1      # 結果を見る
 | シナリオ（Gherkin）と単体テスト仕様 | `specs/features/`・`specs/unit/` |
 
 承認は `spec-release`（タグ `spec/vN`）。これで仕様書が凍結される。
+
+**設計と実装を重ねる日程では、feature ごとに先に凍結してよい（部分の凍結）**。`spec-release` の入力 `features` に、レビューを済ませた feature を空白区切りで書く（空なら全部）。版は積み上げで、タグの本文の `features:` 行に凍結済みの feature が残る。実装のループは自分の feature が凍結済みの版しか読まず、無ければ止まる。
+
+```bash 案件のリポジトリ
+gh workflow run spec-release -f version=1 -f features="order shipment"   # 受注と出荷だけ先に凍結
+gh workflow run spec-release -f version=2                                  # 残りを含めて全部を凍結
+```
 
 ```bash 案件のリポジトリ
 gh workflow run spec-release -f version=1
@@ -399,7 +427,7 @@ uv run playwright install chromium
 | `/env-setup` | ○（同上） | 確定した技術スタックから開発の環境（Docker・compose・devcontainer）を用意する | §4.6 |
 | `/build-loop` | ○（同上） | 凍結した仕様の 1 つの feature について、テスト → 実装 → レビュー → エビデンスのループを回す | §4.6 |
 | `/poc` | ○（同上） | 一部の機能だけ先に作り、Vercel + Neon に出して画面の動きを見せる | §6 |
-| `doc-render` | — | 原本の YAML を目録と様式に流し込み、`deliverables/` に HTML・Word・Excel を作る | §4.3 |
+| `doc-render` | — | 原本の YAML を目録と様式に流し込み、`deliverables/` に HTML・PowerPoint・Excel（公的な様式は Word・Excel）を作る | §4.3 |
 | `visual-check` | — | 人が読む形と画面を実際に描いて、見かけの崩れを確かめて直す（各チームが PR の前に使う） | §4.3 |
 | `req-extract` | — | RFP・議事録などを読み、RFP 項目一覧と入力の整理表にする（req-elicitor） | — |
 | `req-docs` | — | 要件定義書一式の YAML の形と書き方（要件定義チームの担当） | — |
@@ -447,3 +475,5 @@ timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で�
 - workflow `visual-check`（LibreOffice を apt で入れて画像を残す）を GitHub の上で動かすこと
 - 技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、配る形（汎用版から案件へ写す）に当てはめてよいか
 - 文書の様式（`docs/documents.yaml`）と IPA などの原典との照合
+- `spec-release` の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに `--release spec` が凍結しない feature の分で落ちないか
+- 状態遷移の判断のひし形・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない

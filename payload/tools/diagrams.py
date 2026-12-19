@@ -4067,6 +4067,145 @@ def fig_rfp(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
 # ════════════════════════════════════════════════════════════
 # 組み込み口
 # ════════════════════════════════════════════════════════════
+# ════════════════════════════════════════════════════════════
+# 10. PJ の運営: エスカレーションの流れ・文書のレビューの流れ（plan.yaml の management。tools/pj_manage.py）
+# ════════════════════════════════════════════════════════════
+def _who(v: Any) -> str:
+    return reader("・".join(norm(x) for x in v) if isinstance(v, list) else norm(v))
+
+
+def fig_escalation(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    import pj_manage as PM
+    nodes = PM.escalation_model(data.get("plan") or {}, name=_who)
+    if not nodes:
+        return missing("エスカレーションの流れ", "PJ の運営のエスカレーションに、誰から・誰への段が無い")
+    f = Fig("esc", doc_id)
+    W, BX, BW, LX = 980, 20, 300, 380
+    LW = W - LX - 10
+    f.text(0, 4, "エスカレーションの流れ（下から上へ上げる）", size=14, weight=700)
+    # 上から描くので、下が先の並びを逆にして高さを先に決める
+    seq = list(reversed(nodes))
+    hs = [max(46, box_need(n["who"], BW, size=12)) for n in seq]
+    gaps = []
+    for k in range(len(seq) - 1):
+        lower = seq[k + 1]
+        up = lower.get("up")
+        if up and not lower.get("break"):
+            lab_h = text_h(f"判断の基準: {up['when'] or '未定'}", LW, 11) + text_h(f"上げるまでの時間: {up['within'] or '未定'}", LW, 11) + 6
+            gaps.append(max(64, lab_h + 18))
+        else:
+            gaps.append(36)
+    y = 34
+    tops = []
+    for k, n in enumerate(seq):
+        tops.append(y)
+        y += hs[k] + (gaps[k] if k < len(gaps) else 0)
+    for k, n in enumerate(seq):
+        top = k == 0
+        f.box(BX, tops[k], BW, hs[k], n["who"], size=12, fill=SYSF if top else BG2, stroke=AC if top else BD)
+    for k in range(len(seq) - 1):
+        lower = seq[k + 1]
+        up = lower.get("up")
+        if not up or lower.get("break"):
+            continue
+        x = BX + BW / 2
+        y0, y1 = tops[k + 1], tops[k] + hs[k]
+        f.arrow([(x, y0), (x, y1 + 2)], color=AC, marker="aA", sw=1.8)
+        ly = y1 + (y0 - y1) / 2 - (text_h(f"判断の基準: {up['when']}", LW, 11) + 14) / 2
+        f.add(f'<line x1="{x + 8:.1f}" y1="{(y0 + y1) / 2:.1f}" x2="{LX - 6:.1f}" y2="{(y0 + y1) / 2:.1f}" stroke="{BD}" '
+              f'stroke-width="1" stroke-dasharray="2 3"/>')
+        h1 = f.text(LX, ly, f"判断の基準: {up['when'] or '未定'}", size=11, width=LW)
+        f.text(LX, ly + h1 + 4, f"上げるまでの時間: {up['within'] or '未定'}", size=11, weight=700, width=LW,
+               fill=WARN if is_tbd(up["within"]) or not up["within"] else T)
+    H = y + 12
+    H += f.legend(0, H, [("sys", "最後に決める人（一番上）"), ("box", "上げる元の人"), ("line", "上げる向き")], width=W)
+    return f.wrap(W, H, f"エスカレーションの流れ。{len([n for n in nodes if n.get('up')])} 段。下の人から上の人へ、"
+                  "判断の基準に当たったら決めた時間のうちに上げる。", purpose=purpose, detail=detail, fig_id="fig-escalation")
+
+
+def fig_doc_review(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    import pj_manage as PM
+    plan = data.get("plan") or {}
+    m = plan.get("management") if isinstance(plan, dict) else None
+    dconf = (m or {}).get("documents") if isinstance(m, dict) else None
+    if not isinstance(dconf, dict):
+        return missing("文書のレビューの流れ", "PJ の運営に文書管理（レビューの依頼の場所）が無い")
+    folders = PM.folders(dconf)
+    steps = PM.doc_flow(plan)
+    place = dconf.get("place") if isinstance(dconf.get("place"), dict) else {"name": dconf.get("place")}
+    pname = norm(place.get("name")) or "レビューの依頼の場所"
+    f = Fig("docrev", doc_id)
+    W = 980
+    AW, GAP = 120, 96
+    FW = (W - AW - 20 - GAP * 3) / 3
+    xs = {k: AW + 20 + GAP + i * (FW + GAP) for i, k in enumerate(PM.DEFAULT_FOLDERS)}
+    f.text(0, 4, f"文書のレビューの流れ（{pname}の文書ごとのフォルダ）", size=14, weight=700)
+    top = 64
+    # 同じフォルダに留まる段は、フォルダの箱の下に書く
+    notes: dict[str, list[str]] = {k: [] for k in PM.DEFAULT_FOLDERS}
+    moves: list[tuple[str, str, dict]] = []   # (元, 先, 段)
+    prev = "_author"
+    for s in steps:
+        k = s.get("_key") if s.get("_key") in folders else None
+        if k is None:
+            continue
+        if k == prev:
+            notes[k].append(f"{circled(s['_no'])} {_who(s['_who'])}: {norm(s['_text'])}")
+        else:
+            moves.append((prev, k, s))
+        prev = k
+    fh = max(box_need(folders[k], FW, size=12.5, sub=PM.FOLDER_MEANING[k]) for k in folders) + 8
+    NW = FW * 0.66   # 留まる段の文は箱の下の左に置き、右は戻りの線を通す
+    nh = max([sum(text_h(t_, NW - 8, 10.5) + 2 for t_ in v) + 8 for v in notes.values() if v] or [0])
+    # 置き場所の枠
+    f.add(rect(AW + 20 + GAP - 24, top - 30, W - (AW + 20 + GAP - 24), fh + nh + 52, fill=BG, stroke=INFO, dash=True))
+    f.text(AW + 20 + GAP - 14, top - 24, f"{pname}" + (f"（{norm(place.get('where'))}）" if norm(place.get("where")) else ""),
+           size=10.5, fill=INFO, weight=700, width=W - AW - GAP - 20)
+    # 作成者
+    ah = max(fh, 52)
+    f.box(0, top, AW, ah, PM.roles(dconf)["author"], size=12, fill=BG2, stroke=T)
+    for k in folders:
+        f.box(xs[k], top, FW, fh, folders[k], sub=PM.FOLDER_MEANING[k], size=12.5,
+              fill=SYSF if k == "done" else BG2, stroke=AC if k == "done" else BD)
+        if notes[k]:
+            yy = top + fh + 6
+            for t_ in notes[k]:
+                yy += f.text(xs[k] + 4, yy, t_, size=10.5, fill=M, width=NW - 8) + 2
+    cy = top + fh / 2
+    order = list(PM.DEFAULT_FOLDERS)
+    back_y = top + fh + nh + 40
+    nb = 0
+    for a, b, s in moves:
+        lab = f"{circled(s['_no'])} {_who(s['_who'])}"
+        if a == "_author":
+            x0, x1 = AW, xs[b]
+            f.arrow([(x0, cy), (x1 - 2, cy)], color=AC, marker="aA", sw=1.6)
+            f.text((x0 + x1) / 2, cy - 22, lab, size=10.5, anchor="middle", weight=700)
+        elif order.index(b) > order.index(a):
+            x0, x1 = xs[a] + FW, xs[b]
+            f.arrow([(x0, cy), (x1 - 2, cy)], color=AC, marker="aA", sw=1.6)
+            f.text((x0 + x1) / 2, cy - 22, lab, size=10.5, anchor="middle", weight=700)
+        else:   # 前のフォルダへ戻る（完了の後の改版・差し戻し）: 枠の下を回る破線
+            yb = back_y + nb * 34
+            x0, x1 = xs[a] + FW * 0.84, xs[b] + FW * 0.84
+            f.arrow([(x0, top + fh), (x0, yb), (x1, yb), (x1, top + fh + 2)], color=WARN, marker="aW", dash=True, sw=1.5)
+            f.text((x0 + x1) / 2, yb + 4, f"{lab}: {norm(s['_text'])}", size=10.5, anchor="middle", fill=T, width=x0 - x1 - 20)
+            nb += 1
+    H = back_y + nb * 34 + 20
+    H += f.legend(0, H, [("box", "フォルダ（文書がいまある段）"), ("sys", "レビューが済んだ版"), ("line", "文書を移す（番号は下の表の順）"),
+                         ("dashline", "完了の後に変えるとき（版数を上げる）")], width=W)
+    return f.wrap(W, H, f"文書のレビューの流れ。{pname}の 3 つのフォルダ（{'・'.join(folders.values())}）を、"
+                  "作成者とレビューアが番号の順に文書を移して回す。", purpose=purpose, detail=detail, fig_id="fig-doc-review")
+
+
+def circled(no: Any) -> str:
+    try:
+        n = int(str(no))
+    except ValueError:
+        return str(no)
+    return chr(0x2460 + n - 1) if 1 <= n <= 20 else str(n)
+
+
 KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "swimlane": ("業務フロー（スイムレーン）", fig_swimlane, ("business-requirements",)),
     "process_map": ("業務の全体の流れ", fig_process_map, ("business-requirements",)),
@@ -4084,6 +4223,8 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "estimate": ("見積の内訳", fig_estimate, ("estimate",)),
     "risks": ("リスクの地図", fig_risks, ("risks",)),
     "rfp": ("RFP の対応の網羅", fig_rfp, ("rfp-items",)),
+    "escalation": ("エスカレーションの流れ", fig_escalation, ("plan",)),
+    "doc_review": ("文書のレビューの流れ", fig_doc_review, ("plan",)),
 }
 
 

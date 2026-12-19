@@ -40,6 +40,7 @@ import yaml
 import diagrams
 import estimate
 import people
+import pj_manage
 import doc_layout as DL
 import doc_style as ST
 import render_forms
@@ -1055,9 +1056,19 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
         out.append(svg_diagram(doc, TITLES["architecture.yaml"]))
     only = set((part or {}).get("keys") or [])
     skip = set((part or {}).get("skip_keys") or [])
-    for key, val in doc.items():
+    levels = (part or {}).get("levels") or {}      # {項目: 何段目まで}。例: PJ 計画書の WBS は一番上の段だけ（詳細は WBS の Excel）
+    notes = (part or {}).get("key_notes") or {}    # {項目: 表の前に置く 1 文}
+    is_plan = pathlib.PurePosixPath(rel).name == "plan.yaml"
+    items = sorted(doc.items(), key=lambda kv: kv[0] != "project_goals") if is_plan else doc.items()   # PJ の目標を最初に（業務の目的より前）
+    for key, val in items:
         if key in ("meta", "diagram") or (only and key not in only) or key in skip:
             continue
+        if is_plan and key in pj_manage.HTML_KEYS:   # PJ の目標と達成基準・PJ の運営（文＋表＋図。tools/pj_manage.py）
+            out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat))
+            continue
+        if key in levels and isinstance(val, list):
+            n = int(levels[key])
+            val = [r for r in val if not isinstance(r, dict) or str(r.get("wbs", "")).count(".") < n]
         if key == "screens" and isinstance(val, list):
             out.append(screens_html(val, (part or {}).get("tag")))
             continue
@@ -1065,11 +1076,22 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
             out.append(estimate.section_html(key, val, doc, esc, table))   # 見積の前提・単金・作業日数・算出（tools/estimate.py）
             continue
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
+        if notes.get(key):
+            label += f'<p class="fig-note">{esc(notes[key])}</p>'
         if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
             out.append(label + (prose(val) if prose_mode(key, val, part, doc) else table(val)))
         else:
             out.append(label + f'<div class="val">{cell(val)}</div>')
     return "".join(out)
+
+
+_FIG_DATA: dict = {}
+_FIG_DOC = ""
+
+
+def _figure(kind: str) -> str:
+    """節の中に置く図（PJ の運営のエスカレーション・文書管理）。document_html が入れた原本で描く。"""
+    return diagrams.render_figure(kind, _FIG_DATA, doc_id=_FIG_DOC)
 
 
 def page(title: str, body: str, nav: str = "", at: str = "index.html") -> str:
@@ -1119,7 +1141,7 @@ def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
     table: flow なら図の直後に手順の表。返すのは (HTML, 描けた図の数)。"""
     out, n = [], 0
     for f in p.get("figures") or []:
-        if not isinstance(f, dict) or not f.get("kind"):
+        if not isinstance(f, dict) or not f.get("kind") or f.get("inline"):   # inline: 節の中で描く（PJ の運営の図）
             continue
         kind = str(f["kind"])
         targets = [f.get("of")]
@@ -1161,6 +1183,8 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
         [x for d in srcs.values() if isinstance(d, dict) for k in ("items", "processes", "screens")
          for x in (d.get(k) or []) if isinstance(x, dict)], sh_rows)
     render_forms.PEOPLE = PEOPLE   # 文の中の人の ID も呼び名に（render_forms.human）
+    global _FIG_DATA, _FIG_DOC
+    _FIG_DATA, _FIG_DOC = (data or {}), d["id"]
     for p in d.get("parts") or []:
         out.append(f'<h2 id="p{esc(p["part"])}"><span class="no">{esc(p["part"])}</span>{esc(p["name"])}</h2>')
         rels = parts.get((d["id"], str(p["part"])), [])
@@ -1175,12 +1199,23 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
         if not rels:
             out.append('<p class="empty">この章はまだ書いていない</p>')   # 原本の YAML の場所は書かない（オーナー 2026-12-19）
         has_figs = "figures" in p
+        first = list(p.get("first_keys") or [])   # 章の図より前に出す項目（PJ 計画書の PJ の目標と業務の目的。オーナー 2026-12-20）
+        if first:
+            for rel in rels:
+                if isinstance(srcs[rel], dict) and any(srcs[rel].get(k) for k in first):
+                    out.append(body_html(rel, srcs[rel], old_figure=False, part={**p, "keys": first, "skip_keys": []}))
+            p = {**p, "skip_keys": list(p.get("skip_keys") or []) + first}
         if rels and p.get("figures") and data is not None:
             figs, _ = figures_html(p, data, d["id"])
             out.append(f'<div class="figs">{figs}</div>')
         for rel in rels:
             out.append(f'<h3>{esc(title_of(rel, srcs[rel]))}</h3>')   # 原本の場所は社内の _trace.html にだけ出す
+            if rel.endswith("inquiries.yaml") and d["id"] != INQ_DOC:   # 問合せの全量は問合せ一覧（オーナー 2026-12-20）
+                out.append(f'<p class="fig-note">全量は問合せ一覧（{INQ_DOC}。発注元に渡す Excel）を参照。ここは同じ原本から作った写し</p>')
             out.append(body_html(rel, srcs[rel], old_figure=not has_figs, part=p))
+        if "decisions" in (p.get("summaries") or []):   # 決定の記録は要約だけ。詳細は決定の記録（DOC-P14）の Excel
+            dec = next((v for r, v in srcs.items() if r.endswith("decisions.yaml") and isinstance(v, dict)), None)
+            out.append(decisions_summary_html(dec))
     return page(f'{d["id"]} {d["name"]}', "".join(out), nav, at)
 
 
@@ -1591,6 +1626,68 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
     return warns
 
 
+# ---------------------------------------------------------------- 決定の記録（DOC-P14）: 要約（他の文書）と Excel（全件）
+INQ_DOC = "DOC-P11"   # 問合せ一覧（全量はここ）
+
+
+def decisions_summary_html(dec: dict | None) -> str:
+    """決定の記録の要約（件数・分野ごと・影響の広いもの数件）。詳細は決定の記録の Excel（オーナー 2026-12-20）。"""
+    out = ['<h3 id="decisions-summary">決定の記録（要約）</h3>']
+    for p in pj_manage.decision_summary_parts(dec):
+        if p[0] == "lead":
+            out.append(f'<p class="lead-sum">{esc(p[1])}</p>')
+        elif p[0] in ("note", "empty"):
+            out.append(f'<p class="fig-note">{esc(p[1])}</p>')
+        elif p[0] == "table" and p[2]:
+            out.append(table([dict(zip(p[1], r)) for r in p[2]]))
+    return "".join(out)
+
+
+DECISION_COLS = [("id", "ID", 10), ("decision", "決めたこと", 70), ("_area", "分野", 12), ("decided_on", "決めた日", 12),
+                 ("decided_by", "決めた人", 30), ("basis", "根拠", 24), ("affects", "影響する ID", 30), ("supersedes", "置き換えた決定", 12),
+                 ("_replaced_by", "置き換えられた先", 12)]
+
+
+def decisions_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None = None, lists: dict | None = None) -> list[str]:
+    """決定の記録の Excel（全件の一覧。分野はプルダウン、見出しで絞り込み）。PJ 計画書などには要約だけを出す。"""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment
+    rows = pj_manage.decision_rows(doc)
+    by = {}
+    for r in rows:
+        for x in r.get("supersedes") or []:
+            by.setdefault(str(x), []).append(str(r.get("id")))
+    wb = Workbook()
+    ST.excel_workbook(wb)
+    ws = wb.active
+    ws.title = "決定の記録"
+    for j, (_, label, width) in enumerate(DECISION_COLS, 1):
+        c = ws.cell(row=1, column=j, value=label)
+        ws.column_dimensions[c.column_letter].width = width
+    for i, it in enumerate(rows, 2):
+        for j, (key, _, _) in enumerate(DECISION_COLS, 1):
+            v = by.get(str(it.get("id"))) if key == "_replaced_by" else it.get(key)
+            v = render_forms.flat(v)
+            if key in ("decision", "decided_by") and v:
+                v = PROSE.prose(v)
+            ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")
+    d = d or {}
+    lay = DL.merged_layout(d.get("layout"), ws.title)
+    last = max(ws.max_row, 2)
+    ST.excel_table(ws, 1, 1, ws.max_row, len(DECISION_COLS), id_col=1)
+    ws.auto_filter.ref = f"A1:{ws.cell(row=1, column=len(DECISION_COLS)).column_letter}{last}"   # 見出しで絞り込む
+    DL.fit_rows(ws, 1, last, None, lay)
+    warns = DL.apply_col_widths(ws, lay, (1, 1))
+    DL.print_setup(ws, (1, 1), ST.excel_page(lay), freeze="C2")
+    warns += render_forms.apply_lists(wb, ws, d.get("lists"), (1, 1), 2, last, {"lists": lists or {}})
+    render_forms.finish_book(wb, lay)
+    wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
+    wb.properties.created = wb.properties.modified = render_forms.stamp(today)
+    wb.save(out)
+    render_forms.fix_zip(out, render_forms.stamp(today))
+    return warns
+
+
 # ---------------------------------------------------------------- 成果物一覧（DOC-X01）
 STAGE_ORDER = "XPRDTBI"
 LIST_COLS = [("id", "ID", 14), ("name", "名前", 30), ("summary", "記載概要", 56), ("stage", "工程", 9), ("formats", "形式", 10), ("template", "様式", 34),
@@ -1948,6 +2045,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                 if rel.endswith("inquiries.yaml") and isinstance(srcs[rel], dict) and not srcs[rel].get("_broken"):
                     name = f"{stem}.xlsx"
                     warnings += [f"{d['id']}: {w}" for w in inquiries_xlsx(srcs[rel], out / name, today, d, lists)]
+                    files.append(name)
+                    break
+                if rel.endswith("decisions.yaml") and isinstance(srcs[rel], dict) and not srcs[rel].get("_broken"):
+                    name = f"{stem}.xlsx"   # 決定の記録: 全件の一覧（他の文書は要約だけを出し、ここを参照させる）
+                    warnings += [f"{d['id']}: {w}" for w in decisions_xlsx(srcs[rel], out / name, today, d, lists)]
                     files.append(name)
                     break
         if "pptx" in fmts:   # スライド（tools/render_slides.py。templates/slides/ の対応表の document.id で文書と結ぶ）

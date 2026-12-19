@@ -1,0 +1,190 @@
+"""PJ の目標と達成基準・PJ の運営（tools/pj_manage.py）と、その図・HTML・スライド・検査。"""
+import copy
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+import diagrams as dg
+import pj_manage as pm
+
+ROOT = Path(__file__).resolve().parents[2]
+
+GOALS = {
+    "policy": "契約で約束した納期・範囲・品質・費用を守ることを目標にする",
+    "items": [
+        {"aspect": "納期", "goal": "2028-01-11 に稼働する", "criteria": "関門を予定の日に通す", "measure": "予定と実績の差", "when": "各関門"},
+        {"aspect": "範囲", "goal": "承認した範囲を作る", "criteria": "受入で全件を確かめる", "measure": "要件と受入テストの対応", "when": "受入"},
+        {"aspect": "品質", "goal": "受入テストに合格する", "criteria": "重大な不具合 0 件", "measure": "不具合の件数", "when": "受入"},
+        {"aspect": "費用", "goal": "見積の内で作る", "criteria": "実績が見積の内", "measure": "予実の工数", "when": "毎月"},
+    ],
+}
+MANAGEMENT = {
+    "quality": {"policy": "内部レビューの後に客先レビューに出す",
+                "goals": [{"item": "指摘の残り", "target": "0 件", "measure": "レビューの記録", "judge": "0 件で完了", "when": "文書ごと"}],
+                "reviews": [{"target": "設計書", "how": "内部 → 客先", "who": ["SH-03"], "when": "文書ごと"}],
+                "standards": [{"target": "文書", "standard": "自前の様式", "where": "様式"}]},
+    "incident": {"policy": "見つけた人が起票する",
+                 "flow": [{"step": "起票", "who": "見つけた人", "what": "書く", "within": "すぐ"}, {"step": "完了", "who": ["SH-03"], "what": "閉じる"}],
+                 "severity": [{"level": "重大", "definition": "業務が止まる", "report": "30 分以内", "to": ["SH-02"], "target": "当日"}]},
+    "escalation": {"policy": "抱えずに上げる",
+                   "levels": [{"from": "開発側の担当", "to": ["SH-03"], "when": "1 日遅れる", "within": "2 時間"},
+                              {"from": ["SH-03"], "to": ["SH-02"], "when": "関門に響く", "within": "1 営業日"},
+                              {"from": ["SH-02"], "to": ["SH-01"], "when": "予算に響く", "within": "次の会議"}]},
+    "operations": {"policy": "稼働の後は保守の体制に移す",
+                   "team": [{"role": "保守の担当", "who": ["SH-03"], "duty": "障害の対応", "period": "5 年"}],
+                   "contact": [{"name": "窓口", "who": ["SH-02"], "hours": "平日", "means": "メール"}],
+                   "in_scope": ["障害の対応"], "out_of_scope": ["機能の追加"],
+                   "handover": [{"what": "引き継ぎの資料", "from": "設計チーム", "to": "保守", "when": "稼働の前"}]},
+    "issue_change": {"policy": "変更は台帳に残す", "issues": "課題は課題・リスク管理表で追う",
+                     "flow": [{"step": "依頼", "who": "依頼する人", "what": "台帳に起こす"}],
+                     "ledger": {"name": "変更管理台帳", "where": "SharePoint", "columns": ["番号", "内容", "判断"]}},
+    "communication": {"policy": "会議の外の連絡", "channels": [{"what": "週次の報告", "means": "メール", "to": ["SH-02"], "when": "金曜"}]},
+    "configuration": {"policy": "正は 1 か所", "versioning": "req/vN のタグ",
+                      "items": [{"target": "原本", "where": "リポジトリ", "how": "PR", "who": ["SH-03"]}]},
+    "documents": {"policy": "SharePoint で回す", "place": {"name": "SharePoint", "where": "PJ のサイト"}},
+}
+
+
+def _plan(**over):
+    p = {"meta": {"title": "PJ 計画"}, "project_goals": copy.deepcopy(GOALS), "management": copy.deepcopy(MANAGEMENT),
+         "meetings": [{"name": "定例", "frequency": "週 1 回"}], "change_control": ["承認の後の変更は会議で決める"],
+         "schedule": [{"wbs": "1", "task": "要件定義"}, {"wbs": "1.1", "task": "業務要件"}, {"wbs": "2", "task": "設計"}]}
+    p.update(over)
+    return p
+
+
+def _cl():
+    return pm.load_checklist(ROOT)
+
+
+def _codes(res, level=None):
+    return [(lv, c) for lv, c, _ in res if level is None or lv == level]
+
+
+def test_全部書いた計画は_O1_O2_が出ない():
+    assert pm.check(_plan(), None, _cl()) == []
+    assert pm.check(_plan(), "req", _cl()) == []
+
+
+def test_PJ_の目標が無いとエラー_行の欠けもエラー_観点の欠けは警告で関門ではエラー():
+    res = pm.check(_plan(project_goals=None), None, _cl())
+    assert ("error", "O1") in _codes(res)
+    g = copy.deepcopy(GOALS)
+    g["items"][0].pop("criteria")
+    res = pm.check(_plan(project_goals=g), None, _cl())
+    assert any(lv == "error" and "達成の基準" in m for lv, c, m in res)
+    g = copy.deepcopy(GOALS)
+    g["items"] = g["items"][:3]   # 費用が無い
+    assert any(lv == "warn" and "費用" in m for lv, c, m in pm.check(_plan(project_goals=g), None, _cl()))
+    assert any(lv == "error" and "費用" in m for lv, c, m in pm.check(_plan(project_goals=g), "req", _cl()))
+    # 行の並びだけでもよい（文が無いのは警告）
+    res = pm.check(_plan(project_goals=GOALS["items"]), None, _cl())
+    assert _codes(res, "error") == [] and any("なぜこの目標か" in m for _, _, m in res)
+
+
+def test_運営の記載事項の空きは警告で関門ではエラー_知らない節はエラー():
+    m = copy.deepcopy(MANAGEMENT)
+    m["escalation"]["levels"][0].pop("within")
+    res = pm.check(_plan(management=m), None, _cl())
+    assert any(lv == "warn" and c == "O2" and "上げるまでの時間" in msg for lv, c, msg in res)
+    assert any(lv == "error" and c == "O2" for lv, c, _ in pm.check(_plan(management=m), "req", _cl()))
+    m = copy.deepcopy(MANAGEMENT)
+    m["quality_x"] = {}
+    assert any(lv == "error" and "quality_x" in msg for lv, c, msg in pm.check(_plan(management=m), None, _cl()))
+    m = copy.deepcopy(MANAGEMENT)
+    m["documents"]["flow"] = [{"who": "作成者", "what": "置く", "folder": "requesting"}, {"who": "作成者", "what": "移す", "folder": "archive"}]
+    assert any(lv == "error" and "archive" in msg for lv, c, msg in pm.check(_plan(management=m), None, _cl()))
+    res = pm.check(_plan(management=None), None, _cl())
+    assert [(lv, c) for lv, c, _ in res] == [("warn", "O2")]
+
+
+def test_文書管理は既定のフォルダと流れを持ち_名前は設定で変えられる():
+    p = _plan()
+    rows = pm.section_rows("documents", "_folders", p)
+    assert [r["_name"] for r in rows] == ["01.レビュー依頼中", "02.レビュー指摘対応済み", "03.レビュー完了"]
+    p["management"]["documents"]["folders"] = {"requesting": "A_依頼", "done": "C_完了"}
+    assert [r["_name"] for r in pm.section_rows("documents", "_folders", p)] == ["A_依頼", "02.レビュー指摘対応済み", "C_完了"]
+    flow = pm.doc_flow(p)
+    assert [f["_key"] for f in flow] == ["requesting", "requesting", "addressed", "done", "requesting"]
+    assert "SharePoint" in flow[0]["_text"]
+    text = " ".join(x[1] for x in pm.section_parts("documents", p) if x[0] in ("p", "note"))
+    assert "版数を上げて改版履歴" in text and "A_依頼" in text and "内部レビュー・客先レビュー" in text
+
+
+def test_決定の記録の要約は件数と分野と影響の広いもの():
+    dec = {"items": [{"id": "DC-001", "decision": "日程を決める。詳細は次", "schedule": [{"phase": "設計"}], "affects": ["ES-01"]},
+                     {"id": "DC-002", "decision": "機能を決める", "affects": ["FN-001", "FN-002", "BR-001"]},
+                     {"id": "DC-003", "decision": "置き換える", "area": "業務", "affects": ["BR-001"], "supersedes": ["DC-002"]}]}
+    s = pm.decision_summary(dec)
+    assert s["total"] == 3 and dict(s["areas"]) == {"日程": 1, "機能": 1, "業務": 1}
+    assert [r["id"] for r in s["top"]] == ["DC-001", "DC-003"]   # 置き換えられた DC-002 は主なものから外す
+    parts = pm.decision_summary_parts(dec)
+    assert "DOC-P14" in parts[0][1] and parts[2][2][0][0] == "日程を決める。"   # 最初の文だけ
+    assert pm.decision_summary_parts({"items": []})[0][0] == "empty"
+
+
+def test_エスカレーションと文書管理の図は切らずに描け_計画が無ければ描けないと言う():
+    data = {"plan": _plan(), "stakeholders": {"items": [{"id": "SH-01", "role": "決裁者"}, {"id": "SH-02", "role": "窓口"},
+                                                         {"id": "SH-03", "role": "開発側の PM"}]}}
+    for k in ("escalation", "doc_review"):
+        html = dg.render_figure(k, data, doc_id="T")
+        assert "fig-missing" not in html and "…" not in html, html[:300]
+        assert re.search(r"^<svg viewBox", html, re.M)
+    esc = dg.render_figure("escalation", data, doc_id="T")
+    assert "決裁者" in esc and "SH-01" not in re.sub(r"<title>.*?</title>", "", esc)   # 人は呼び名
+    assert "fig-missing" in dg.render_figure("escalation", {"plan": {"schedule": []}}, doc_id="T")
+    nodes = pm.escalation_model(_plan())
+    assert [n["who"] for n in nodes] == ["開発側の担当", "SH-03", "SH-02", "SH-01"] and nodes[-1]["up"] is None
+
+
+def test_HTML_は目標を最初に出し_項目名を出さない():
+    import render
+    html = render.body_html("docs/01-requirements/04-plan/plan.yaml", _plan(purpose=[{"text": "業務の目的"}]))
+    assert html.index("PJ の目標と達成基準") < html.index("業務の目的")
+    part4 = render.body_html("docs/01-requirements/04-plan/plan.yaml", _plan(), part={"keys": ["management"]})
+    for t in ("品質管理", "障害管理", "エスカレーション", "運用保守", "課題管理と変更管理", "コミュニケーション", "構成管理", "文書管理",
+              "変更の決め事", "02.レビュー指摘対応済み"):
+        assert t in part4, t
+    visible = re.sub(r"<[^>]+>", " ", part4)
+    for key in ("in_scope", "out_of_scope", "issue_change", "versioning", "_scope", "policy"):
+        assert key not in visible, key
+
+
+def test_PJ_計画書の_WBS_は一番上の段だけで_詳細は_WBS_の_Excel():
+    import render
+    cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    p1 = next(p for d in cat["documents"] if d["id"] == "DOC-P01" for p in d["parts"] if p["part"] == "1")
+    html = render.body_html("docs/01-requirements/04-plan/plan.yaml", _plan(), part=p1)
+    assert "設計" in html and "業務要件" not in html and "DOC-P02" in html
+    assert "品質管理" not in html   # 運営は 4 章
+
+
+def test_スライドは目標を最初に置き_運営の記載事項を残り_0_で受け持つ(tmp_path):
+    pytest.importorskip("pptx")
+    import render_slides as rs
+    from pptx import Presentation
+    root = tmp_path / "case"
+    for rel, data in (("project.yaml", {"project": {"name": "T"}}),
+                      ("docs/01-requirements/04-plan/plan.yaml", _plan()),
+                      ("docs/01-requirements/02-business/stakeholders.yaml",
+                       {"items": [{"id": "SH-01", "role": "決裁者"}, {"id": "SH-02", "role": "窓口"}, {"id": "SH-03", "role": "開発側の PM"}]}),
+                      ("docs/00-project/decisions.yaml", {"items": [{"id": "DC-001", "decision": "決めた", "affects": ["FN-001"]}]})):
+        f = root / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    res = rs.build(root, tmp_path / "out" / "p01.pptx", rs.SLIDES_DIR / "p01.yaml", office_fit="off")
+    assert res["issues"] == [], res["issues"][:3]
+    assert res["coverage"]["pj-management.yaml"]["missing"] == []
+    prs = Presentation(res["path"])
+    titles = [s.shapes.title.text for s in prs.slides if s.shapes.title is not None]
+    body = [t for t in titles if t not in ("目次",) and not t.startswith("PJ 計画書")]
+    assert body[1].startswith("PJ の目標と達成基準")   # 章扉の次
+    for t in ("品質管理", "エスカレーション", "文書管理", "決定の記録（要約）"):
+        assert any(x.startswith(t) for x in titles), t
+    names = {sh.name for s in prs.slides for sh in s.shapes}
+    assert {"上げる向き", "文書を移す", "改版の戻り"} <= names   # 図は図形（矢印のコネクタ）
+    texts = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)
+    assert "…" not in texts and "SH-0" not in texts
+    assert not any(re.match(r"WBS のガント", t) for t in titles)   # 詳細の WBS（下の段のガント）は出さない

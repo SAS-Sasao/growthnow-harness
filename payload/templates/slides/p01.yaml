@@ -25,10 +25,23 @@ checklists:
     required: true
     group: requirements     # R01・R02・P01 を合わせて網羅を見る（置き場所の表は R01 の付録）
     excluded: []
+  - file: pj-management.yaml   # PJ 運営の記載事項（PJ の目標と達成基準・品質・障害・エスカレーション・運用保守・課題と変更・連絡・構成・文書の管理）
+    prefix: "PM:"
+    required: true
+    excluded: []
 
 slides:
   - type: chapter
-    title: 目的と範囲
+    title: 目標・目的と範囲
+
+  # 開発側（受託側）の PJ の目標と達成基準。最初の頁（オーナー 2026-12-20）。発注元の業務の目的（purpose。RFP の写し）は次の枚に分けて置く
+  - type: manage
+    part: project_goals
+    title: "PJ の目標と達成基準（開発側）: {n} つの観点"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 1 部（計画と WBS）
+    source_label: plan.yaml の project_goals
+    covers: ["PM:M.1", "PM:M.1.*"]
 
   - type: points          # 文で読む項目は箇条書き（オーナー指摘 2026-12-19）
     title: "目的: RFP の目的 {n} つ。測り方は {tbd} つが未決"
@@ -102,10 +115,11 @@ slides:
     source_label: plan.yaml の dates・schedule の gate・meetings の decides_here
     covers: ["DS:PP.7.6"]
 
-  - type: wbs
+  - type: wbs               # 大日程の上位の作業（一番上の段）だけ。下の段の作業・予定と実績は WBS の Excel（オーナー 2026-12-20）
+    gantt: false
     source:
       plan: docs/01-requirements/04-plan/plan.yaml
-    detail: DOC-P01 第 1 部（計画と WBS）・Excel の大日程のシート
+    detail: 下の段の作業・担当・予定と実績は WBS DOC-P02
     source_label: plan.yaml の schedule
     covers: ["DS:PP.7.4", "DS:PP.7.4.2"]
 
@@ -225,16 +239,6 @@ slides:
     source_label: risks.yaml（kind が 課題）
     covers: ["DS:PP.3.4"]
 
-  - type: bullets
-    title: "変更の管理: 決め事 {n} 件"
-    label: 変更の管理
-    source: docs/01-requirements/04-plan/plan.yaml
-    path: change_control
-    pt: 13
-    detail: DOC-P01 第 1 部（計画と WBS）
-    source_label: plan.yaml の change_control
-    note: 品質の管理・コミュニケーションの管理の決め事は PJ 計画にまだ無い（会議体は前の章の枚）
-
   - type: tally
     title: "問合せ {total} 件: 状態は {dist:status}。回答の期限が TBD の問合せ {count:due=TBD} 件"
     label: 問合せの状況
@@ -252,8 +256,86 @@ slides:
         - {key: question, label: 問合せ, width: 8.4}
         - {key: blocks, label: 止めている数, width: 1.4, by: len, align: c}
         - {key: due, label: 期限, width: 1.0}
-    detail: DOC-R01 第 4 部（要望との対応）・問合せの一覧（Excel）
+    detail: 全量は問合せ一覧 DOC-P11・DOC-R01 第 4 部（要望との対応）
     source_label: inquiries.yaml
+
+  - type: chapter
+    title: PJ の運営
+
+  - type: manage
+    part: quality
+    title: "品質管理: 品質の目標 {n} 件と判定の基準・レビューの仕方"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 4 部（PJ の運営）
+    source_label: plan.yaml の management
+    covers: ["PM:M.2", "PM:M.2.*", "DS:PP.7.4.3", "DS:PP.7.5.2"]
+
+  - type: manage
+    part: incident
+    title: "障害管理: 起票から完了まで {n} 段と、重要度ごとの報告の期限"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 4 部（PJ の運営）
+    source_label: plan.yaml の management
+    covers: ["PM:M.3", "PM:M.3.*"]
+
+  - type: manage
+    part: escalation
+    title: "エスカレーション: {n} 段。誰から誰へ・判断の基準・上げるまでの時間"
+    source: docs/01-requirements/04-plan/plan.yaml
+    figure: escalation
+    detail: DOC-P01 第 4 部（PJ の運営）
+    source_label: plan.yaml の management
+    covers: ["PM:M.4", "PM:M.4.*"]
+
+  - type: manage
+    part: operations
+    title: "運用保守: 稼働後の体制・問い合わせの窓口・保守の範囲と対象外・引き継ぎ"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 4 部（PJ の運営）
+    source_label: plan.yaml の management
+    covers: ["PM:M.5", "PM:M.5.*", "DS:PP.7.5", "DS:PP.7.5.1"]
+
+  - type: manage
+    part: issue_change
+    title: "課題管理と変更管理: 変更の依頼は {n} 段で判断し、変更管理台帳に残す"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 4 部（PJ の運営）
+    source_label: plan.yaml の management
+    covers: ["PM:M.6", "PM:M.6.*"]
+
+  - type: manage
+    part: communication
+    title: "コミュニケーション: 連絡と報告 {n} 種（決める場は会議体）"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 4 部（PJ の運営）
+    source_label: plan.yaml の management
+    covers: ["PM:M.7", "PM:M.7.*"]
+
+  - type: manage
+    part: configuration
+    title: "構成管理: 管理する対象 {n} つと置き場所・版の付け方"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 4 部（PJ の運営）
+    source_label: plan.yaml の management
+    covers: ["PM:M.8", "PM:M.8.*"]
+
+  - type: manage
+    part: documents
+    title: "文書管理: レビューの依頼の場所・フォルダ・流れ・完了の後の改版"
+    source: docs/01-requirements/04-plan/plan.yaml
+    figure: doc_review
+    detail: DOC-P01 第 4 部（PJ の運営）
+    source_label: plan.yaml の management
+    covers: ["PM:M.9", "PM:M.9.*"]
+
+  # 決定の記録は要約だけ（件数・分野ごと・影響の広いもの）。全件は決定の記録の Excel（オーナー 2026-12-20）
+  - type: manage
+    part: decisions
+    title: "決定の記録（要約）: {total} 件。全件は決定の記録の Excel"
+    label: 決定の記録の要約
+    source: docs/00-project/decisions.yaml
+    detail: 全件は決定の記録 DOC-P14
+    source_label: decisions.yaml
 
   - type: table
     title: "未決の問い {n} 件（発注元と開発側で決めること）"
@@ -299,12 +381,14 @@ slides:
       PP.4.1.1: {place: DOC-R02 第 4 部（アーキテクチャ全体図）の AR}
       PP.4.1.2: {place: DOC-R02 第 2 部（機能要件）}
       PP.5.2: {place: この資料の「目的」の枚の測り方（データ利活用の効果の指標は原本に無い）, part: false}
-      PP.7.4.3: {place: DOC-P01 第 1 部（計画と WBS。開発の標準化の決め事は plan.yaml に欄が無い）, part: false}
-      PP.7.5: {place: DOC-R02 第 3 部（非機能要件の運用・保守性）・WBS 8（稼働後の支え）}
-      PP.7.5.1: {place: DOC-R02 第 3 部（非機能要件の運用・保守性）}
-      PP.7.5.2: {place: DOC-P01 第 1 部（計画と WBS。運用・保守の標準化の決め事は plan.yaml に欄が無い）, part: false}
       PP.8.1: {place: この資料の「見積」の枚（システムごと・年度ごとの内訳は原本に無い）, part: false}
       PP.8.2: {place: この資料の「見積」の枚（同上）, part: false}
+
+  # PJ 運営の記載事項（templates/checklists/pj-management.yaml）を、どの枚に書くかの表（付録）
+  - type: checklist_map
+    title: PJ 運営の記載事項と置き場所
+    checklist: pj-management.yaml
+    prefix: "PM:"
 
   - type: appendix
     title: 付録 詳細の表

@@ -255,7 +255,7 @@ documents:
   - id: DOC-P01
     formerly: [DOC-PLAN]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: PJ 計画書
-    summary: "プロジェクトの進め方。目的とスコープ、大日程、体制と会議体、WBS、課題とリスク、見積もり（開発・ランニング・総額）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    summary: "プロジェクトの進め方。PJ の目標と達成基準、目的とスコープ、大日程と上位の作業、体制と会議体、課題とリスク、見積もり（開発・ランニング・総額）、PJ の運営（品質・障害・エスカレーション・運用保守・課題と変更・連絡・構成・文書の管理）"   # 記載概要（成果物一覧の列。発注元にも見せる）
     file_name: PJ計画書
     stage: 要件定義
     formats: [html, pptx, xlsx]   # pptx は templates/slides/p01.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は大日程のシート（plan.yaml の master_schedule。無ければ WBS の一番上の階層）
@@ -264,11 +264,13 @@ documents:
       - part: "1"
         name: 計画と WBS
         expects: [docs/01-requirements/04-plan/plan.yaml]
-        skip_keys: [wbs]   # 詳細な WBS（L2〜L5 と予実）は WBS の Excel（DOC-P02）だけに出す。PJ 計画書は大日程まで
+        first_keys: [project_goals, purpose]   # 章の最初（図より前）に、開発側の PJ の目標と達成基準、続けて発注元の業務の目的（分けて並べる）
+        skip_keys: [wbs, management, change_control]   # 詳細な WBS（L2〜L5 と予実）は WBS の Excel（DOC-P02）だけ。運営と変更の決め事は 4 章
+        levels: {schedule: 1}   # PJ 計画書の WBS は大日程の上位の作業（一番上の段）だけ（オーナー 2026-12-20）
+        key_notes: {schedule: "大日程の上位の作業だけを載せる。下の段の作業・担当・予定と実績は WBS（DOC-P02 の Excel）を参照"}
         figures:
-          - {kind: master_schedule, purpose: "フェーズごとの大日程（月単位）。いつ何が終わり、どこで承認するか", detail: "下の WBS の表"}
-          - {kind: phases, purpose: "工程の流れと、各工程の終わりに何を決めるか", detail: "下の WBS の表"}
-          - {kind: gantt, purpose: "作業の期間と重なり。いつ何が終わるか", detail: "下の WBS の表"}
+          - {kind: master_schedule, purpose: "フェーズごとの大日程（月単位）。いつ何が終わり、どこで承認するか", detail: "下の WBS の表（上位の作業）"}
+          - {kind: phases, purpose: "工程の流れと、各工程の終わりに何を決めるか", detail: "下の WBS の表（上位の作業）"}
           - {kind: org, purpose: "PJ の体制。誰が何を決めるか", detail: "業務要件定義書の 2 章 ステークホルダー（DOC-R01）"}
       - part: "2"
         name: 課題とリスク
@@ -280,6 +282,14 @@ documents:
         expects: [docs/01-requirements/04-plan/estimate.yaml]
         figures:
           - {kind: estimate, purpose: "見積の内訳。どの作業に工数がかかるか", detail: "下の見積もりの表"}
+      - part: "4"
+        name: PJ の運営
+        expects: [docs/01-requirements/04-plan/plan.yaml]
+        keys: [management]   # 品質管理・障害管理・エスカレーション・運用保守・課題管理と変更管理・コミュニケーション・構成管理・文書管理（tools/pj_manage.py）
+        summaries: [decisions]   # 決定の記録は要約だけ（件数・分野ごと・主なもの）。全件は決定の記録（DOC-P14）の Excel
+        figures:   # inline: 節の中（エスカレーション・文書管理の節）に描く
+          - {kind: escalation, inline: true, purpose: "誰から誰へ、どの基準で、どれだけの時間のうちに上げるか", detail: "エスカレーションの上げる段の表"}
+          - {kind: doc_review, inline: true, purpose: "文書がどのフォルダを通ってレビューを終えるか", detail: "文書管理のレビューの流れの表"}
 
   - id: DOC-P14
     formerly: [DOC-DEC]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
@@ -287,8 +297,9 @@ documents:
     summary: "決まったことの記録。何を・いつ・誰が・何を根拠に決め、どの要件に効くか"   # 記載概要（成果物一覧の列。発注元にも見せる）
     file_name: 決定の記録
     stage: 共通
-    formats: [html]
+    formats: [html, xlsx]   # xlsx は全件の一覧（分野のプルダウン・見出しで絞り込み）。PJ 計画書などには要約だけを出し、ここを参照させる（オーナー 2026-12-20）
     template: 仮の様式
+    lists: {分野: decision_area}
     parts:
       - {part: "1", name: 決定, expects: [docs/00-project/decisions.yaml], figures: [], no_figure: "決定の時系列の記録"}
 

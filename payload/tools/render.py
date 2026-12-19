@@ -44,6 +44,7 @@ import doc_map
 import estimate
 import people
 import pj_manage
+import plan_docs
 import refs as REFS
 import revisions as REV
 import subsystems as SUBSYS
@@ -512,6 +513,8 @@ def git_lines(root: pathlib.Path, *a) -> list[str] | None:
 def tag_prefix(d: dict) -> str:
     """承認のタグの頭。設計・テスト・実装の文書は spec、ほかは req。"""
     letter = str(d.get("id", ""))[4:5]
+    if d.get("stage") == "要件定義":   # 要件定義で作るテストの文書（全体テスト計画書 DOC-T01 など）は要件の承認で承認する
+        return "req"
     return "spec" if letter in ("D", "T", "B") or d.get("stage") == "設計" else "req"
 
 
@@ -1216,6 +1219,9 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
     out = []
     if old_figure and pathlib.PurePosixPath(rel).name == "architecture.yaml":
         out.append(svg_diagram(doc, TITLES["architecture.yaml"]))
+    if plan_docs.kind_of(rel):   # 全体テスト計画・移行計画（文＋表＋図の節。tools/plan_docs.py）
+        return plan_docs.section_html(plan_docs.kind_of(rel), doc, esc, table, figure=_figure, name=render_forms.flat, part=part,
+                                      data=_FIG_DATA)
     only = set((part or {}).get("keys") or [])
     skip = set((part or {}).get("skip_keys") or [])
     levels = (part or {}).get("levels") or {}      # {項目: 何段目まで}。例: PJ 計画書の WBS は一番上の段だけ（詳細は WBS の Excel）
@@ -2468,6 +2474,15 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             if d["id"] in views:   # サブシステムごとに分けた版: 全体の版はサブシステムの一覧のシート、別の版は状態をその業務に絞る
                 rdata["_split"] = {"srcs": srcs, "subsystem": d.get("subsystem"), "docs": catalog.get("documents") or []}
             w = req_sheet.build(rdata, out / name, today, d.get("layout"), lists)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "test_viewpoints":   # 総合テストの観点表（tools/test_sheet.py）
+            import test_sheet
+            name = f"{stem}.xlsx"
+            tdata = {**base_data, **{pathlib.PurePosixPath(r).stem: srcs[r] for r in rels
+                                     if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}}
+            w = test_sheet.build(tdata, out / name, today, d.get("layout"), lists)
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)

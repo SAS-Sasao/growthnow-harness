@@ -98,7 +98,7 @@ layout:
     01-requests: [requests.yaml, scope.yaml]
     02-business: [stakeholders.yaml, business-requirements.yaml]
     03-system: [functional-requirements.yaml, nonfunctional-requirements.yaml, architecture.yaml, tech-stack.yaml]
-    04-plan: [plan.yaml, risks.yaml, estimate.yaml]
+    04-plan: [plan.yaml, risks.yaml, estimate.yaml, test-plan.yaml, migration-plan.yaml]
     shared: [inquiries.yaml, glossary.yaml]
   docs/02-design:
     00-architecture: [architecture.yaml, tech-stack.yaml]
@@ -440,6 +440,134 @@ documents:
           - {kind: interfaces, purpose: "外部のシステムと、何をどちら向きにやり取りするか", detail: "下の外部 IF の表"}
       - {part: "6", name: データ, lead: "機能がどのデータを作る・読む・変える・消すかを表で示す。", expects: [docs/02-design/04-data/crud.yaml], figures: [], no_figure: "CRUD の表（機能 × データ）。表の形が図の代わり"}
       - {part: "7", name: モジュール, lead: "プログラムの部品の分け方を示す。", expects: [docs/02-design/05-modules/modules.yaml], figures: [], no_figure: "モジュールの一覧"}
+
+  # ---------------------------------------------------------------- 要件定義チームが作るテストと移行の計画（オーナー 2026-12-20。tools/plan_docs.py）
+  # テストの文書は V 字で上流から作る: 要件定義で全体テスト計画と総合テスト計画（観点表）、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書
+  - id: DOC-T01
+    name: 全体テスト計画書
+    summary: "テストの全体方針、テストの段（単体・結合・総合・受入）と V 字、各段の入る条件と出る条件、環境とテストのデータ、道具と自動化、不具合の管理、品質の目標、日程、成果物、総合テスト計画"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "どのテストを、どの順に、誰が、どの環境で行い、何をもって終えるかを、発注元と開発側で合意するための計画書である。テストの段ごとの細かいパターンと期待値は、結合テスト仕様書と単体テスト仕様書に任せる。"
+    readers:
+      - {who: 発注元の PM と情報システムの担当, why: テストの段・出る条件・受入テストの進め方を確かめ、承認する}
+      - {who: 開発側の PM とテストの担当, why: 段ごとの範囲・環境・日程・成果物を知り、計画どおりに進める}
+      - {who: 開発側の設計の担当, why: 基本設計と詳細設計で作るテストの仕様書と、品質の目標を知る}
+    phase: テスト   # 関連の図の列。作るのは要件定義（stage）だが、図では確かめる工程の列に置く（要件定義の列に入りきらないため。decisions.md）
+    feeds:
+      - {to: DOC-T02, what: 総合テスト計画の観点を要件ごとに並べる}
+    file_name: 全体テスト計画書
+    stage: 要件定義   # 要件の承認（req/vN）で承認する（成果物 ID の工程の文字は T だが、作るのは要件定義）
+    formats: [html, pptx]   # pptx は templates/slides/t01.yaml
+    template: 自前の様式（templates/slides/t01.yaml。記載事項は templates/checklists/test-plan.yaml。共通フレーム 2013 のテストの工程とは未照合）
+    parts:
+      - part: "1"
+        name: 全体の方針とテストの段
+        lead: "テストの考え方と、テストの段（単体・結合・総合・受入）を示す。図の V 字で、左の工程で作った文書を右のどの段で確かめるかをつかみ、表で段ごとの目的・範囲・担当と、入る条件・出る条件を確かめる。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        sections: [policy, levels, criteria]   # tools/plan_docs.py の節
+        figures:
+          - {kind: v_model, inline: true, purpose: "左の工程（要件定義・基本設計・詳細設計）と、それを確かめる右のテストの段の対", detail: "下のテストの段の表"}
+      - part: "2"
+        name: 環境・データ・道具
+        lead: "どの段をどの環境で行い、テストのデータをどう作り、どこまでを自動で回すかを表で示す。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        sections: [environments, automation]
+        figures: []
+        no_figure: "環境・データ・道具は段ごとの対応の一覧。段の並びは 1 章の V 字の図にある"
+      - part: "3"
+        name: 不具合の管理と品質の目標
+        lead: "見つけた不具合をどう起票して閉じるかと、各段を終えてよいかを判定する品質の目標を示す。数値の目安は根拠の列で出典を確かめる。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        sections: [defects, quality]
+        figures: []
+        no_figure: "不具合の流れは段の少ない一覧で、表で読む方が早い。障害の流れの全体は PJ 計画書の PJ の運営にある"
+      - part: "4"
+        name: 日程と成果物
+        lead: "各段をいつ行うかを大日程と WBS の作業につなげて示し、どの段のどの文書をどの工程で作るかを表で示す。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        sections: [schedule, deliverables]
+        figures: []
+        no_figure: "日程の図は PJ 計画書の大日程。ここは段ごとの期間と WBS の番号の対応"
+      - part: "5"
+        name: 総合テスト計画
+        lead: "総合テストで、業務要件と非機能要件をどの観点で確かめ、何をもって合格とするかの方針を示す。観点の全件は総合テストの観点表にある。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        sections: [system_test]
+        figures: []
+        no_figure: "要件ごとの観点の数の表。観点の全件は総合テストの観点表（DOC-T02）"
+
+  - id: DOC-T02
+    name: 総合テストの観点表
+    summary: "総合テストで確かめる観点の一覧。要件（業務要件・非機能要件）ごとの確かめる観点・確かめ方・合否の基準"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "システムでやる業務要件と非機能要件の全件に、総合テストで確かめる観点と合否の基準があることを、要件の ID でつないで確かめるための表である。"
+    readers:
+      - {who: 発注元の業務の担当と情報システムの担当, why: 要件ごとの合否の基準が業務の目で見て正しいかを確かめ、承認する}
+      - {who: 開発側のテストの担当, why: 総合テストの仕様と受入テストの手順書の元にする}
+    phase: テスト
+    file_name: 総合テスト観点表
+    stage: 要件定義
+    formats: [xlsx, html]
+    xlsx: test_viewpoints   # tools/test_sheet.py
+    template: 自前の様式（1 行 = 1 つの観点。要件の ID とつなぐ）
+    parts:
+      - part: "1"
+        name: 総合テストの観点
+        lead: "要件ごとに、総合テストで何を確かめ、何をもって合格とするかを示す。1 行が 1 つの観点で、右の列が元の要件の ID である。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        plan_view: viewpoints
+        figures: []
+        no_figure: "要件 × 観点の一覧（Excel と同じ表）。要件ごとの観点の数は全体テスト計画書の総合テスト計画の節"
+
+  - id: DOC-P03
+    name: 移行計画書
+    summary: "いまのシステムから新しいシステムへの移り方。移行の方針（一括か段階か・並行稼働）、移行の対象、データ移行（移行元・件数・変換・クレンジング・検証）、移行リハーサル、切り替えの手順と判断の時刻、切り戻し、体制と連絡、リスクと対策、移行の後の確かめ"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "いまのシステムから新しいシステムへ、何を・いつ・どの順に・誰が移し、うまく行かないときにどう戻すかを、発注元と開発側で合意するための計画書である。移すデータの細かい対応（項目の対応表）は移行の設計で決める。"
+    readers:
+      - {who: 発注元の PM と情報システムの担当, why: 移行の方式・日程・止める時間・戻す条件を確かめ、承認する}
+      - {who: 発注元の業務の担当と経理, why: 移したデータの確かめ方と、自分が承認するものを知る}
+      - {who: 開発側の PM と移行の担当, why: 移行リハーサルと切り替えの当日の手順を知り、計画どおりに進める}
+    phase: 移行   # 関連の図の列。作るのは要件定義（stage）だが、図では確かめる工程の列に置く（要件定義の列に入りきらないため。decisions.md）
+    feeds:
+      - {to: DOC-T01, what: 移行リハーサルをテストの段の 1 つとして日程と環境に入れる}
+    file_name: 移行計画書
+    stage: 要件定義
+    formats: [html, pptx]   # pptx は templates/slides/p03.yaml
+    template: 自前の様式（templates/slides/p03.yaml。記載事項は templates/checklists/migration-plan.yaml。非機能要求グレード 2018 の移行性の項目と突き合わせた）
+    parts:
+      - part: "1"
+        name: 移行の方針と対象
+        lead: "一度に切り替えるか段階に分けるかと、並行して動かすかを示し、移すものをデータ・業務・システム・利用者に分けて示す。図でいまのシステムから新しいシステムへの流れをつかみ、表で対象ごとの移し方を確かめる。"
+        expects: [docs/01-requirements/04-plan/migration-plan.yaml]
+        sections: [policy, targets]
+        figures:
+          - {kind: migration, inline: true, purpose: "いまのシステムから新しいシステムへ、どのデータをどの順に移し、何で確かめるか", detail: "下の移行の対象の表と 2 章のデータ移行の表"}
+      - part: "2"
+        name: データ移行
+        lead: "移すデータごとに、移行元・件数・いつ移すかと、変換・クレンジング・検証の方法を示す。"
+        expects: [docs/01-requirements/04-plan/migration-plan.yaml]
+        sections: [data]
+        figures: []
+        no_figure: "データごとの量と確かめ方の一覧。流れの全体は 1 章の図にある"
+      - part: "3"
+        name: リハーサル・切り替え・切り戻し
+        lead: "本番の前の移行リハーサルと、切り替えの当日のタイムラインと判断の時刻、うまく行かないときに戻す条件と手順を示す。図で時刻の順と判断の時刻をつかみ、表で段ごとの担当と基準を確かめる。"
+        expects: [docs/01-requirements/04-plan/migration-plan.yaml]
+        sections: [rehearsals, cutover, fallback]
+        figures:
+          - {kind: cutover, inline: true, purpose: "切り替えの当日に、いつ何をし、どの時刻に続けるか戻すかを判断するか", detail: "下の切り替えのタイムラインの表"}
+      - part: "4"
+        name: 体制とリスク
+        lead: "移行で誰が何を受け持ち、何を誰に知らせるかと、移行で起こりうることとその対策を示す。"
+        expects: [docs/01-requirements/04-plan/migration-plan.yaml]
+        sections: [team, risks]
+        figures: []
+        no_figure: "役割と連絡の一覧。PJ 全体の体制図は PJ 計画書にある"
+      - part: "5"
+        name: 移行の後の確かめ
+        lead: "切り替えた後に何を確かめて移行を終えたとするかを示す。"
+        expects: [docs/01-requirements/04-plan/migration-plan.yaml]
+        sections: [after]
+        figures: []
+        no_figure: "確かめることの一覧"
 
   # ---------------------------------------------------------------- 公的な様式に流し込む文書（templates/public/）
   - id: DOC-R00-DS

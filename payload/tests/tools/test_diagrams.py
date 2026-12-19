@@ -341,6 +341,9 @@ def test_試しの原本で全部の図が描ける():
         if k == "subsystems" and not (data.get("architecture") or {}).get("subsystems"):
             assert "fig-missing" in html      # サブシステムに分けていない案件（描けることは test_subsystems で見る）
             continue
+        if k in ("v_model", "migration", "cutover") and not data.get(dg.KINDS[k][2][0]):
+            assert "fig-missing" in html      # 試しの原本に全体テスト計画・移行計画がまだ無い（描けることは test_plan_docs.py で見る）
+            continue
         assert "fig-missing" not in html, (k, html[:200])
         assert "…" not in html, k                # 図の中の文字は切らない
         _check_fig(html)

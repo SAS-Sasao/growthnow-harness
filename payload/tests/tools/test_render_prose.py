@@ -65,3 +65,8 @@ def test_Word_でも同じ判断で箇条書きの文():
     ps = [p for p in d.paragraphs if p.text]
     assert len(ps) == 2 and ps[0].style.name == "List Bullet" and ps[0].text.startswith("倉庫管理")
     assert "RFP-028 RFP-037" in ps[0].text and "Q-04" in ps[0].text
+
+
+def test_文の後ろの_ID_は空白で区切る_区切りが無いとモバイルで折り返せず横にはみ出す():
+    h = render.prose(ASSUME)
+    assert '</a> <a class="pref"' in h and '</a><a class="pref"' not in h

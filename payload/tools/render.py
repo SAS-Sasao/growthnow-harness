@@ -96,6 +96,15 @@ LABELS = {
     "deliverables": "成果物", "milestones": "マイルストーン", "quality": "品質", "subject": "状態を持つ単位",
     "deliverable": "成果物", "cadence": "頻度", "members": "出る人", "minutes": "議事録", "reviews": "レビュー",
     "from_candidate": "元の候補", "yes": "当てはまる例", "no": "当てはまらない例",
+    # 2026-12-20 試しの作り直しで見出しに項目名が出ていた分（人が読む面に YAML の項目名を出さない）
+    "label": "短い名前", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
+    "cost_basis": "費用の根拠", "costs": "費用", "currency": "通貨", "day_rate": "1 人日の単価", "days_per_month": "1 か月の日数",
+    "device": "端末", "env": "環境", "environments": "環境", "flow": "手順の流れ", "functions": "載る機能", "grade": "グレード",
+    "level": "レベル", "means": "手段", "next_process": "次の業務", "outcome": "結果", "outcomes": "結果", "per_month": "月額",
+    "phases": "業務の区分", "premises": "前提", "quantity": "数量", "result": "結果", "summary": "記載概要", "type": "種類",
+    "unit_price": "単価", "unit_price_yen_per_month": "月の単価（円）", "users": "使う人", "years": "年数",
+    "master_schedule": "大日程", "detail": "詳細", "people": "人", "numbers": "数", "values": "値", "list": "一覧",
+    "map": "対応", "documents": "文書", "doc": "文書", "part": "章", "parts": "章", "key": "鍵", "keys": "鍵",
 }
 # 色と字体は templates/style.yaml（自前の様式の体裁。Word・Excel・PowerPoint と同じ）から作る。下の @@…@@ を差し替える
 CSS = """:root{@@LIGHT@@}
@@ -864,7 +873,7 @@ def prose_docx(doc, rows: list[dict]) -> None:
 def aux_html(c: str, v) -> str:
     refs = split_refs(v)
     if refs:
-        return "".join(f'<a class="pref" href="#id-{esc(x)}">{esc(PEOPLE.name(x) if PEOPLE.is_person(x) else x)}</a>' for x in refs)
+        return " ".join(f'<a class="pref" href="#id-{esc(x)}">{esc(PEOPLE.name(x) if PEOPLE.is_person(x) else x)}</a>' for x in refs)   # 空白で区切る（区切りが無いと折り返せず、モバイルで横にはみ出す）
     if isinstance(v, dict) and "file" in v:   # 出典の場所: RFP の節だけ（原本の YAML の場所は出さない）
         t = render_forms.source_text(v)
         return f'<span class="pnote">{esc(LABELS.get(c, c))}: {esc(t)}</span>' if t else ""
@@ -878,7 +887,7 @@ def prose(rows: list[dict]) -> str:
         rid = row_id(r)
         text = linkify(say(head)) if head else NIL   # 文の中の ID は日本語に（ID は後ろに小さく添える）
         body = text + "".join(f'<span class="pextra">{esc(LABELS.get(c, c))}: {cell(say(v))}</span>' for c, v in extra)   # 補足の文は次の行に
-        tags = "".join(aux_html(c, v) for c, v in aux)
+        tags = " ".join(t for t in (aux_html(c, v) for c, v in aux) if t)
         tail = f'<span class="paux">{tags}</span>' if tags else ""
         items.append(f'<li{LINKS.anchor(rid)}>{body}{tail}</li>')
     return f'<ul class="prose">{"".join(items)}</ul>'
@@ -1757,6 +1766,8 @@ def deliverables_html(rows: list[dict], catalog: dict) -> str:
             elif k == "sources":
                 tds.append(f'<td class="c-mid"{lab}>' + ("<br>".join(f"<code>{esc(x)}</code>" for x in v.split("\n") if x)
                                                      if v and not v.startswith("（") else esc(v) or NIL) + "</td>")
+            elif k in ("summary", "template", "refs"):   # 文の中の文書の ID は一覧の行へのリンクに
+                tds.append(f'<td class="c-{kinds.get(k, "text")}"{lab}>{linkify(v) if v else NIL}</td>')
             else:
                 tds.append(f'<td class="c-{kinds.get(k, "text")}"{lab}>{esc(v) if v else NIL}</td>')
         body.append('<tbody class="rec"><tr>' + "".join(tds) + "</tr></tbody>")

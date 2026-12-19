@@ -581,3 +581,11 @@ def test_図の文字と注記に_YAML_と人の_ID_を出さない(root, tmp_pa
         for n in re.findall(r'<p class="fig-note">(.*?)</p>|<title>(.*?)</title>', html, flags=re.S):
             body = re.sub(r"<[^>]+>", "", n[0] or n[1])
             assert not re.search(r"(?<![（(・\w-])(?:FN|BR)-\d{3}(?![）)])", body), (kind, body[:120])
+
+
+def test_大日程の行の見出しは名前だけ_フェーズの_ID_を_2_行目に出さない():
+    html = dg.render_figure("master_schedule", _ms_sample(), doc_id="T")
+    t = _texts(_check_fig(html)[0])
+    assert not re.search(r"PH-\d", t)                                   # ID の行が無い
+    assert t.count("要件定義") <= 2                                     # 行の見出しと矢羽根の中だけ（言い換えの二重が無い）
+    assert "PH-1" not in "".join(re.findall(r"<title>([^<]*)</title>", svg_str(html)))

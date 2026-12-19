@@ -1508,7 +1508,7 @@ def document_docx(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
             if p.get("figures") or (pathlib.PurePosixPath(rel).name == "architecture.yaml" and diagram_model(src)):
                 doc.add_paragraph("この章の図は HTML 版にある（Word には入れていない）")
             for key, val in src.items():
-                if key in ("meta", "diagram", "master_schedule"):   # 大日程は部の先頭の表に出した
+                if key in ("meta", "diagram", "master_schedule") or key in (p.get("skip_keys") or []):   # 大日程は部の先頭の表に出した
                     continue
                 if key != "items":
                     doc.add_heading(LABELS.get(key, key), level=3)
@@ -1904,7 +1904,18 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             name = f"{stem}.docx"
             document_docx(d, parts, srcs, no_meta, project, version(root, d.get("stage", "")), today, out / name)
             files.append(name)
-        if "xlsx" in fmts and not form and plan_source(rels, srcs) is not None:   # PJ 計画書: 大日程のシート
+        if "xlsx" in fmts and not form and d.get("xlsx") == "wbs":   # WBS（自前の様式）: plan.yaml の wbs から（tools/wbs_sheet.py）
+            import wbs_sheet
+            wplan = next((srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")
+                          and isinstance(srcs[r].get("wbs"), dict)), None)
+            name = f"{stem}.xlsx"
+            names = {str(x.get("id")): str(x.get("name")) for x in catalog.get("documents") or [] if x.get("id")}
+            w = wbs_sheet.build(wplan or {}, out / name, today, d.get("layout"), lists, names,
+                                who=render_forms.flat, say=render_forms.say)
+            warnings += [f"{d['id']}: {x}" for x in w if not x.startswith("WBS: plan.yaml に")]
+            if (out / name).exists() and not any(x.startswith("WBS: plan.yaml に") for x in w):
+                files.append(name)
+        elif "xlsx" in fmts and not form and plan_source(rels, srcs) is not None:   # PJ 計画書: 大日程のシート
             name = f"{stem}.xlsx"
             w = plan_xlsx(plan_source(rels, srcs), d, out / name, today)
             warnings += [f"{d['id']}: {x}" for x in w]

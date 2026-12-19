@@ -19,7 +19,7 @@ ID は他の文書から外部キーとして引かれるので、**一度付け
 | `03-system/` | `nonfunctional-requirements.yaml` | 非機能要件 | `NF-NN` | nfr-analyst | DOC-R02 3 |
 | `03-system/` | `architecture.yaml` | アーキテクチャ全体図・構成の案 | `AR-NN` | system-architect | DOC-R02 4 |
 | `03-system/` | `tech-stack.yaml` | 技術スタックの**案** | `TS-NN` | system-architect | DOC-R02 5 |
-| `04-plan/` | `plan.yaml` | PJ 計画書・WBS | WBS 番号 | pm-planner（scope-analyst は読むだけ） | DOC-P01 1 |
+| `04-plan/` | `plan.yaml` | PJ 計画書・WBS（大日程は `schedule`、詳細は `wbs`） | WBS 番号 | pm-planner（scope-analyst は読むだけ） | DOC-P01 1・DOC-P02 1（`wbs`） |
 | `04-plan/` | `risks.yaml` | 課題・リスク管理表 | `IS-NN`・`RK-NN` | risk-manager | DOC-P01 2 |
 | `04-plan/` | `estimate.yaml` | 見積もり | `ES-NN` | estimator | DOC-P01 3 |
 | `shared/` | `inquiries.yaml` | 問合せ一覧 | `INQ-NNN` | リード（候補は全員） | DOC-P11 1・DOC-R01 6・DOC-R02 7 |
@@ -369,6 +369,7 @@ meta: {title: PJ 計画, renders_to: [{doc: DOC-P01, part: "1"}]}
 purpose: ""
 team: [{role: PM, who: SH-03}]
 schedule: [{wbs: "1.1", task: 要件定義, start: TBD, end: TBD, depends_on: [], deliverable: "", owner: PM, status: 未着手}]   # status は任意（一覧 wbs_status）
+wbs: {items: []}                     # 詳細な WBS（L2〜L5 と予実。WBS の Excel DOC-P02）。下の「詳細な WBS」の節
 milestones: [{name: 要件の承認, date: TBD, gate: req/v1}]
 master_schedule:                     # 大日程（フェーズ単位。月ごとの列に矢羽根で描く。PJ 計画書 DOC-P01 の 1 部の先頭）
   from: "2027-03"                    # 表の最初の月（YYYY-MM）。無ければフェーズの最初の月
@@ -609,3 +610,67 @@ PJ 計画書の 1 部の先頭に置く、フェーズ単位の日程。列は 1
 - 関門（`gate`）は矢羽根の右端に札で出す（例 `req/v1 要件の承認`）。`milestones` は月の列に◆と名前
 - 今月の列には縦の線（作った日の月）
 - spec_check で見る条件: `start` が `end` より後 → エラー。フェーズの `wbs` が `schedule` に無い → エラー。`from`〜`to` の外にはみ出すフェーズ → 警告。`TBD` のフェーズに問合せ・未決が無い → 警告
+
+### 詳細な WBS（`wbs`。2026-12-20 追記）
+
+WBS の Excel（DOC-P02。自前の様式。`tools/wbs_sheet.py`）の原本。PJ 計画書（DOC-P01）は大日程（`schedule` の上の段と `master_schedule`）までを出し、`wbs` は出さない（目録の `skip_keys`）。`wbs.items` が無ければ DOC-P02 は作らない（成果物一覧では未着手）。
+
+`schedule` との分担（二重に持たない）:
+
+- `schedule` は大日程。**一番上の段**（`wbs: "1"` `"2"` …）が WBS の **L1 フェーズ**になり、Excel のシートはこの段ごとに分かれる
+- 細かい作業（L2〜L5）は `wbs.items` にだけ書く。同じフェーズの作業を `schedule` の下の段（`"2.1"` など）にも書くと spec_check が W2 で警告する（PJ 計画書の WBS は大日程だけにする。2026-12-20 オーナー指摘）
+- 公的な様式の WBS（DOC-P02-DS）は今までどおり `schedule` から作る
+- `estimate.yaml` の `wbs` は `schedule` の番号を指す（変えない）
+
+```yaml
+# plan.yaml
+wbs:
+  steps: [作成, 内部レビュー, 内部指摘の修正, 客先レビュー, 客先指摘の修正]   # 任意。L5 の既定の並び（省略時もこの 5 つ）
+  split: {作成: 5, 内部レビュー: 1, 内部指摘の修正: 1, 客先レビュー: 2, 客先指摘の修正: 1}   # 任意。L5 に割り振る期間の比
+  reviewer: SH-17                    # 任意。内部レビューの担当の既定（行の reviewer が勝つ）
+  approver: SH-06                    # 任意。客先レビューの担当の既定（行の approver が勝つ）
+  delay_days: 暦日                   # 任意。遅延の数え方（暦日・営業日。既定は暦日）。Excel の「休日」のシートでも切り替えられる
+  holidays: [{date: 2027-04-29, name: 昭和の日}]   # 任意。営業日で数えるときに除く休日と、線表の網（土日は常に除く）
+  from: 2027-03-01                   # 任意。線表の最初の日（無ければ日付の最小の月の初め）
+  to: 2028-04-30                     # 任意。線表の最後の日（無ければ日付の最大の月の終わり）
+  items:                             # 1 行 = 1 つの成果物（L4）
+    - phase: "2"                     # L1: schedule の一番上の段の番号（か名前）
+      area: 共通                     # 領域: アプリ・インフラ・共通（一覧 wbs_area）
+      scope: 共通                    # L2 作業範囲: 機能の単位（受注・出荷…）。要件定義では「共通」が多い
+      task: システム要件定義書の作成 # L3 タスク
+      deliverable: DOC-R02           # L4 成果物: 名前か成果物 ID（ID なら目録の名前で出す）
+      by: SH-17                      # 担当（作成と指摘の修正）。人は SH の ID（Excel では呼び名）
+      reviewer: SH-19                # 任意（無ければ wbs.reviewer）
+      start: 2027-04-05              # 予定（L5 を自動で割り振る範囲）
+      end: 2027-05-21
+      # steps を書かなければ、wbs.steps の 5 つを start〜end に split の比で前から割り振る
+    - {phase: "2", area: 共通, scope: 共通, task: 会議体の運営, deliverable: 議事録, by: SH-16, start: 2027-03-08, end: 2027-05-28,
+       steps: [], actual_start: 2027-03-08}   # steps: [] は L5 に分けない（Excel では L5 が「一括」の 1 行。この行で予実を持つ）
+    - phase: "2"
+      area: アプリ
+      scope: 受注
+      task: 受注の業務要件の作成
+      deliverable: 業務要件定義書（受注の章）
+      by: SH-17
+      start: 2027-03-15
+      end: 2027-05-21
+      steps:                         # 書けばこの並び。文字だけの行は既定の担当と割り振り。辞書で日付・実績・担当を上書き
+        - {step: 作成, actual_start: 2027-03-15, actual_end: 2027-04-23}
+        - 内部レビュー
+        - 内部指摘の修正
+        - 客先レビュー
+        - 客先指摘の修正
+        - 客先レビュー（2 回目）       # 2 回目のレビューは行を足す（名前の頭が同じなら同じ比・同じ担当の役）
+        - 客先指摘の修正（2 回目）
+```
+
+- 担当の役: 名前に「レビュー」を含む作業は `reviewer`、「客先」と「レビュー」を含む作業は `approver`、それ以外は `by`。作業の辞書に `by` を書けばそれが勝つ
+- 状況（`status`。一覧 `wbs_status`: 未着手・作業中・レビュー中・完了・保留）: 書かなければ実績から決める（実績の終了 → 完了・実績の開始 → 作業中・どちらも無い → 未着手）。Excel では状況は手で選ぶ（実績の終了を入れても自動では完了にしない。食い違いは色で知らせる）
+- 実績: `actual_start`・`actual_end`（日付）。作業の辞書か、`steps: []` の行に書く
+- Excel の L1〜L4 の行（予定・実績の開始・終了、状況、遅延）は L5 の行のまとめの数式。原本には書かない
+
+spec_check（W）:
+- W1（エラー）: `phase`・`task` が無い・`phase` が `schedule` の一番上の段に無い・予定か実績の開始が終了より後・`steps` が並びでない
+- W2（警告）: 領域・作業範囲・成果物・担当・予定の日付が無い・状況が一覧に無い・完了なのに実績の終了が無い・実績の終了があるのに完了でない・
+  フェーズの期間の外にはみ出す・同じフェーズの作業が `schedule` の下の段と `wbs` の両方にある
+- 見本: `templates/sheets/sample-wbs.yaml`（`uv run python tools/wbs_sheet.py --sample out.xlsx` で Excel を作れる）

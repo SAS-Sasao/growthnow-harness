@@ -3472,13 +3472,12 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
         gl = (f"{p['gate']} {p['gate_name']}" if p["gate_name"] and p["gate_name"] != p["gate"] else p["gate"]) if p["gate"] else ""
         gw = text_w(gl, 9.5) + 12 if gl else 0
         below = bool(gl) and x2 + 6 + gw > W - 2
-        lab_h = text_h(p["name"], LW - 12, 10.5) + text_h(p["id"], LW - 12, 9) + 12
+        lab_h = text_h(p["name"], LW - 12, 10.5) + 12   # 行の見出しは名前だけ（フェーズの ID は読み手に要らない。ID を出すと名前に言い換えられて二重になる）
         rh = max(RH, lab_h) + (18 if below else 0)
         f.add(rect(0, y, W, rh, fill=BG if i % 2 == 0 else BG2, stroke=BD, sw=0.6, rx=0))
         # 左の列: フェーズの ID と名前（押すと詳細の行へ）
         f.add(f'<a href="#id-{esc(p["id"])}">')
-        hnm = f.text(6, y + 5, p["name"], size=10.5, weight=700, width=LW - 12, link=False)   # 名前が主
-        f.text(6, y + 6 + hnm, keep_ids(p["id"]), size=9, fill=M, width=LW - 12, link=False)   # ID は従（名前に言い換えない）
+        f.text(6, y + 5, p["name"], size=10.5, weight=700, width=LW - 12, link=False)
         f.add("</a>")
         cy = y + max(RH, lab_h) / 2
         d = min(10, (x2 - x1) / 3)
@@ -3488,7 +3487,7 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
         fill = f"color-mix(in srgb,{WARN} 8%,{BG})" if tbd else f"color-mix(in srgb,{AC} {30 if i % 2 == 0 else 20}%,{BG})"
         stroke = WARN if tbd else AC
         dash = ' stroke-dasharray="5 4"' if tbd else ""
-        tl = (f"{p['id']} {p['name']}: {_ym(int(s)) if not p['s_tbd'] else 'TBD'} 〜 "
+        tl = (f"{p['name']}: {_ym(int(s)) if not p['s_tbd'] else 'TBD'} 〜 "
               f"{_ym(int(e) - 1) if not p['e_tbd'] else 'TBD'}" + (f"（未決: {'・'.join(p['why'])}）" if p["why"] else ""))
         f.add(f'<a href="#id-{esc(p["id"])}"><g><title>{esc(tl)}</title><path d="{pts}" fill="{fill}" stroke="{stroke}" '
               f'stroke-width="1.4"{dash}/></g></a>')

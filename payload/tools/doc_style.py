@@ -94,7 +94,7 @@ def css_vars() -> tuple[str, str]:
         "--border": hex("rule"), "--rule": hex("rule"), "--accent": hex("indigo"),
         "--chip": mix("indigo_light", "white", 0.3), "--chip-t": hex("indigo"), "--nil": hex("gray"),
         "--mark": "#FFF0B3", "--border2": mix("rule", "gray", 0.4), "--head": hex("indigo"),
-        "--warn": hex("warn"), "--ng": hex("ng"), "--ok": "#3B7D56", "--info": mix("indigo", "white", 0.25),
+        "--warn": mix("warn", "ink", 0.22), "--ng": hex("ng"), "--ok": "#3B7D56", "--info": mix("indigo", "white", 0.25),
     }
     dark = {
         "--bg": mix("ink", "#000000", 0.35), "--bg2": mix("indigo", "ink", 0.55), "--bg3": mix("indigo", "ink", 0.35),

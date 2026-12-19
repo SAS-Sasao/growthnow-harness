@@ -356,3 +356,17 @@ def test_HTML_の細すぎる列_固定されない見出し_薄い文字を見�
     rep = V.run(root, None, tmp_path / "shots2", pdf=False)
     fatal = [(f["file"], i["code"], i["msg"]) for f in rep["files"] for i in f["issues"] if i["level"] == "fatal"]
     assert fatal == []
+
+
+@pytest.mark.skipif(not _chromium(), reason="Playwright の Chromium が無い")
+def test_HTML_の見出しやカードの項目名に_YAML_の項目名が出ると_T6_自分の行の_ID_は_T5_にしない(tmp_path):
+    bad = tmp_path / "bad.html"
+    bad.write_text('<html><body><main><table><thead><tr><th>ID</th><th>answered_on</th></tr></thead><tbody>'
+                   '<tr><td id="id-SC-01">画面 <small>SC-01</small></td><td data-label="label">x</td></tr></tbody></table>'
+                   '<dl><dt>本文</dt><dd>y</dd></dl></main></body></html>', encoding="utf-8")
+    rep = V.run(tmp_path, [str(bad)], tmp_path / "shots", pdf=False)
+    iss = [i for f in rep["files"] for i in f["issues"]]
+    t6 = [i["msg"] for i in iss if i["code"] == "T6"]
+    assert len(t6) == 2 and all(i["level"] == "fatal" for i in iss if i["code"] == "T6")
+    assert any("answered_on" in m for m in t6) and any("label" in m for m in t6)
+    assert not [i for i in iss if i["code"] == "T5"]

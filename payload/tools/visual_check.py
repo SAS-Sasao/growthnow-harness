@@ -16,7 +16,7 @@ CI（Linux）には Office が無いので LibreOffice になる。どちらで�
          H3 文字と背景が同じ色 / H4 表が画面の外に出る / H5 文字と背景の対比が 3:1 未満（4.5:1 未満は警告）
 - HTML の表の読みやすさ: T1 列が細すぎる（1 行 4 文字未満で折り返す）/ T2 1 つのセルが画面の高さを超える（警告）/
          T3 件数の多い表で見出しの行が固定されていない（警告）/ T4 リンク先のファイルかアンカー（id="id-{ID}"）が無い /
-         T5 定義のある ID がリンクになっていない（警告）
+         T5 定義のある ID がリンクになっていない（警告）/ T6 表・カード・項目の見出しに YAML の項目名（英小文字の語）が出る
          「行の一番多い表」「列の一番多い表」は必ず撮る（__rows・__cols）
 - Word: W1 表の幅が本文の幅を超える / W2 画像が本文の幅を超える / W3 見出しだけで中身が空（警告）/ W4 罫線の無い表（警告）
 - Excel: E1 列幅に収まらない文字が隣のセルに隠れる（隣が空なら警告）/ E2 折り返しの行の高さが固定で足りない /
@@ -596,8 +596,19 @@ HTML_JS = r"""
     const n = walker.currentNode, p = n.parentElement;
     if (!p || p.closest('a, svg, figure, caption, .sub-title, td.c-id, code, script, style, h1, h2, h3, .tbar, nav')) continue;
     for (const m of n.textContent.matchAll(re)) {
+      if (p.closest(`[id="id-${m[1]}"]`)) continue;   // 定義の行の中で自分の ID を添えたもの（リンク先が自分）
       if (anchors.has(m[1]) && !useen.has(m[1]) && out.unlinked.length < 5) { useen.add(m[1]); out.unlinked.push(m[1]); }
     }
+  }
+  // 表の見出し・カードの見出し（data-label）・項目の見出し（dt）に YAML の項目名（英小文字の語）が出ている
+  out.keyhead = [];
+  const kre = /(?<![A-Za-z])[a-z][a-z_]{2,}(?![A-Za-z])/;
+  const kseen = new Set();
+  const heads = [...document.querySelectorAll('main th, main dt')].map(e => e.textContent.trim())
+    .concat([...document.querySelectorAll('main [data-label]')].map(e => e.getAttribute('data-label').trim()));
+  for (const h of heads) {
+    const m = h.match(kre);
+    if (m && !kseen.has(h) && out.keyhead.length < 8) { kseen.add(h); out.keyhead.push(`「${h.slice(0, 20)}」`); }
   }
   let widest = 0;
   document.querySelectorAll('table').forEach((t, i) => {
@@ -698,6 +709,8 @@ def html_stage(paths: list[tuple[pathlib.Path, Rep]], shots: pathlib.Path) -> st
                         for t in res["nosticky"]:
                             rep.warn("T3", view, f"件数の多い表で見出しの行が固定されていない: {t}")
                     if view == "desktop-light":
+                        for k in res.get("keyhead", []):
+                            rep.fatal("T6", view, f"見出しに YAML の項目名が出ている（人が読む面に出さない）: {k}")
                         for rid in res["unlinked"]:
                             rep.warn("T5", view, f"定義のある ID {rid} が、リンクになっていない箇所がある")
                     png = shots / f"{base}__{view}__fold.png"

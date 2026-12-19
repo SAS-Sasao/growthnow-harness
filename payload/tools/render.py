@@ -70,7 +70,7 @@ render_forms.YAML_TITLES.update(TITLES)   # 文の中の「…yaml」を文書�
 LABELS = {
     "id": "ID", "name": "名前", "title": "題名", "text": "本文", "kind": "種類", "source": "出典", "route": "行き先",
     "handling": "扱い", "reason": "理由", "requests": "要望", "target_roles": "対象", "process": "業務フロー",
-    "problem": "問題", "change": "変えること", "as_is": "今", "to_be": "これから", "system_scope": "システムの範囲",
+    "problem": "課題", "change": "変えること", "as_is": "今", "to_be": "これから", "system_scope": "システムの範囲",
     "br": "業務要件", "fn": "機能要件", "nf": "非機能要件", "inputs": "入力", "outputs": "出力", "rules": "決まり",
     "volume": "量", "roles": "使う人", "exceptions": "例外", "category": "区分", "requirement": "要件",
     "target": "目標値", "measure": "測り方", "layer": "層", "choice": "選んだもの", "rejected": "捨てた案",
@@ -108,6 +108,8 @@ LABELS = {
     "master_schedule": "大日程", "detail": "詳細", "people": "人", "numbers": "数", "values": "値", "list": "一覧",
     "map": "対応", "documents": "文書", "doc": "文書", "part": "章", "parts": "章", "key": "鍵", "keys": "鍵",
 }
+# 2026-12-20 画面の遷移・共通の画面の点検（オーナー指摘）
+LABELS.update({"screens_excluded": "要らないとした共通の画面", "fn_from": "機能の出どころ", "replaced_by": "置き換え先"})
 # 色と字体は templates/style.yaml（自前の様式の体裁。Word・Excel・PowerPoint と同じ）から作る。下の @@…@@ を差し替える
 CSS = """:root{@@LIGHT@@}
 @media (prefers-color-scheme:dark){:root{@@DARK@@}}
@@ -248,6 +250,10 @@ thead{display:table-header-group}thead th,tbody.rec>tr>td.c-id{position:static}
 tbody.rec,tr{break-inside:avoid}h2,h3{break-after:avoid}a{color:#000;text-decoration:none}
 }
 """
+CSS += """
+.fr-biz td.c-biz{white-space:normal;min-width:7em}.fr-biz td.c-biz .biz{display:block}.fr-biz tbody.rec.cont td.c-biz{color:var(--muted)}
+.tbar select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:.3rem .4rem}
+"""
 _LIGHT, _DARK = ST.css_vars()
 CSS = (CSS.replace("@@LIGHT@@", _LIGHT).replace("@@DARK@@", _DARK).replace("@@FONT@@", ST.font_css())
        .replace("@@MONO@@", ST.mono_css()).replace("@@INDIGO@@", ST.hex("indigo")))
@@ -353,6 +359,26 @@ JS = """document.querySelectorAll('[data-filter]').forEach(function (inp) {
     else if (e.key === '0') { z = 100; apply(); }
   });
 })();
+"""
+JS += """
+// 機能要件の表（業務単位）: 業務を選ぶと、その業務に入る機能を全部出す（複数の業務にまたがる機能は、どの業務を選んでも出る）
+document.querySelectorAll('[data-pfilter]').forEach(function (bar) {
+  var id = bar.getAttribute('data-pfilter');
+  var t = document.getElementById(id), out = document.getElementById(id + '-n');
+  var sel = bar.querySelector('select'), inp = bar.querySelector('input');
+  var recs = t.querySelectorAll(':scope > tbody.rec'), total = recs.length;
+  function run() {
+    var p = sel ? sel.value : '', q = inp ? inp.value.trim().toLowerCase() : '', n = 0;
+    recs.forEach(function (r) {
+      var hit = (!p || (' ' + (r.getAttribute('data-proc') || '') + ' ').indexOf(' ' + p + ' ') >= 0) &&
+                (!q || r.textContent.toLowerCase().indexOf(q) >= 0);
+      r.hidden = !hit; if (hit) n++;
+    });
+    out.textContent = (p || q) ? (total + ' 件中 ' + n + ' 件') : (total + ' 件');
+  }
+  if (sel) sel.addEventListener('change', run);
+  if (inp) inp.addEventListener('input', run);
+});
 """
 
 
@@ -1047,6 +1073,94 @@ def screens_html(rows: list[dict], tag: str | None = None) -> str:
             + "".join(body) + "</table></div>")
 
 
+# ---------------------------------------------------------------- 機能要件を業務単位に（オーナー指摘 2026-12-20）
+ALL_SRCS: dict = {}   # document_html が入れる（全部の原本。業務要件を引く）
+FR_MAIN = [("description", "処理概要"), ("roles", "使う人"), ("rules", "決まり"), ("exceptions", "例外")]   # 文の列は横に並べる（行の下に回さない）
+FR_MORE = ["inputs", "outputs", "volume", "br", "inquiry", "question", "decided_by", "source"]
+
+
+def _br_doc() -> dict:
+    return next((d for r, d in ALL_SRCS.items() if str(r).endswith("business-requirements.yaml") and isinstance(d, dict)), {})
+
+
+def fr_table_html(doc: dict) -> str:
+    """機能要件の表: 業務 → 機能 → 種類 → 処理概要 → 使う人 → ID。業務は 機能要件 → 業務要件（br）→ 業務（process）でたどる。
+    複数の業務にまたがる機能は業務の欄に全部書き、業務の絞り込みではどの業務を選んでも出る（オーナー決定 2026-12-20）。
+    並びは最初の業務の順。入力・出力・決まり・量・例外・根拠などは行の下に並べる。"""
+    import req_model as RM
+    br = _br_doc()
+    pairs = RM.fn_by_process(doc, br)
+    names = RM.process_names(br)
+    if not pairs:
+        return '<p class="empty">機能要件が原本に無い</p>'
+    rows_ = [it for it, _ in pairs]
+    kinds = {k: col_kind(k, rows_) for k, _ in FR_MAIN}
+    cls = {k: f"c-{kinds[k]}{width_class(k, kinds[k])}" for k, _ in FR_MAIN}
+    cols = ["業務", "機能", "種類"] + [lb for _, lb in FR_MAIN] + ["ID"]
+    head = ('<th class="c-biz" scope="col">業務</th><th class="c-mid" scope="col">機能</th><th class="c-short" scope="col">種類</th>'
+            + "".join(f'<th class="{cls[k]}" scope="col">{esc(lb)}</th>' for k, lb in FR_MAIN)
+            + '<th class="c-short" scope="col">ID</th>')
+    body, prev = [], None
+    for it, ps in pairs:
+        fid = str(it.get("id") or "")
+        first = ps[0] if ps else ""
+        biz = "".join(f'<span class="biz">{esc(names.get(b, b))}</span>' for b in ps) or '<span class="nil">（業務が引けない）</span>'
+        tds = [f'<td class="c-biz" data-label="業務">{biz}</td>',
+               f'<td class="c-mid" data-label="機能"><b>{esc(it.get("name") or it.get("label") or fid)}</b></td>',
+               f'<td class="c-short" data-label="種類">{esc(it.get("kind") or "機能")}</td>']
+        for k, lb in FR_MAIN:
+            v = say(it.get(k)) if kinds[k] in SAY_KINDS else it.get(k)
+            tds.append(f'<td class="{cls[k]}" data-label="{esc(lb)}">{cell(v)}</td>')
+        tds.append(f'<td class="c-short meta" data-label="ID"{LINKS.anchor(fid)}>{esc(fid) or NIL}</td>')   # ID は右端の従（名前が主）
+        extra = [(c, say(it.get(c)) if c not in AUX_KEYS else it.get(c)) for c in FR_MORE if not is_empty(it.get(c))]
+        extra += [(c, say(v)) for c, v in it.items() if c not in FR_MORE and c not in ("id", "name", "label", "kind", "description", "roles")
+                  and not is_empty(v)]
+        more = ""
+        if extra:
+            dl = "".join(f'<div class="{"wide" if len(plain(v)) > 120 else ""}"><dt>{esc(LABELS.get(str(c), c))}</dt><dd>{cell(v)}</dd></div>'
+                         for c, v in extra)
+            more = f'<tr class="more-row"><td class="more" colspan="{len(cols)}"><dl class="kv">{dl}</dl></td></tr>'
+        cont = " cont" if first and first == prev else ""
+        prev = first
+        body.append(f'<tbody class="rec{cont}" data-proc="{esc(" ".join(ps))}"><tr>' + "".join(tds) + "</tr>" + more + "</tbody>")
+    _Seq.n += 1
+    tid = f"t{_Seq.n}"
+    opts = "".join(f'<option value="{esc(b)}">{esc(n)}</option>' for b, n in names.items()
+                   if any(b in ps for _, ps in pairs))
+    n_multi = sum(1 for _, ps in pairs if len(ps) > 1)
+    lead = (f'<p class="lead-sum">機能要件 <b>{len(pairs)}</b> 件を業務ごとに並べた（業務 → 機能 → 処理概要）。'
+            f'業務は、機能の根拠の業務要件が属する業務からたどる。複数の業務にまたがる機能 {n_multi} 件は、業務の欄に全部の業務を書き、'
+            '最初の業務の所に置いた。業務を選んで絞り込むと、その業務に入る機能が全部出る。画面は「画面（想定）」の画面一覧にある。</p>')
+    bar = (f'<div class="tbar" data-pfilter="{tid}"><label>業務で絞り込む <select><option value="">全部の業務</option>{opts}</select></label>'
+           f'<label>言葉で絞り込む <input type="search" placeholder="機能の名前や言葉"></label>'
+           f'<span class="count" id="{tid}-n" aria-live="polite">{len(pairs)} 件</span></div>')
+    return (lead + bar + f'<div class="table-wrap tall fr-biz" tabindex="0" role="region" aria-label="機能要件（業務単位。{len(pairs)} 件）">'
+            f'<table class="rt" id="{tid}"><thead><tr>{head}</tr></thead>{"".join(body)}</table></div>')
+
+
+def screen_flow_note(screens: list) -> str:
+    """画面一覧の下に、遷移の一覧（画面 → 行き先の画面。推したものは「推定」）。"""
+    import req_model as RM
+    scs = RM.live([s for s in screens if isinstance(s, dict)])
+    es = RM.screen_edges(scs)
+    if not es:
+        return ""
+    nm = {str(s.get("id")): str(s.get("label") or s.get("name") or s.get("id")) for s in scs}
+    by: dict[str, list[dict]] = {}
+    for e in es:
+        by.setdefault(e["from"], []).append(e)
+    rows_ = "".join(
+        f'<tbody class="rec"><tr><td class="c-mid"><b>{esc(nm.get(a, a))}</b> <small class="meta"><a class="idl" href="#id-{esc(a)}">{esc(a)}</a></small></td>'
+        f'<td class="c-long">{"、".join(f'<a class="idl" href="#id-{esc(e["to"])}">' + esc(nm.get(e["to"], e["to"])) + "</a>" + (" <small class=meta>（推定）</small>" if e["inferred"] else "") for e in ls)}</td></tr></tbody>'
+        for a, ls in by.items())
+    n_inf = sum(1 for e in es if e["inferred"])
+    return (f'<h4>画面の遷移（想定）</h4><p class="lead-sum">遷移 {len(es)} 本'
+            + (f'（うち遷移先の記載が無く、画面の種類から推した遷移 {n_inf} 本。「推定」と書いた）' if n_inf else "")
+            + '。図は上の「画面の遷移図」。画面の項目と細かな遷移は設計で決める。</p>'
+            f'<div class="table-wrap"><table class="rt"><thead><tr><th class="c-mid" scope="col">画面</th>'
+            f'<th class="c-long" scope="col">行き先の画面</th></tr></thead>{rows_}</table></div>')
+
+
 def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = None) -> str:
     """原本の YAML の中身（詳細の層: 表と値）。old_figure は、章に figures が無いときの前の全体図（層ごとの箱）。"""
     if not isinstance(doc, dict) or doc.get("_broken"):
@@ -1071,6 +1185,10 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
             val = [r for r in val if not isinstance(r, dict) or str(r.get("wbs", "")).count(".") < n]
         if key == "screens" and isinstance(val, list):
             out.append(screens_html(val, (part or {}).get("tag")))
+            out.append(screen_flow_note(val))
+            continue
+        if key == "items" and pathlib.PurePosixPath(rel).name == "functional-requirements.yaml" and isinstance(val, list):
+            out.append(fr_table_html(doc))   # 業務 → 機能 → 処理概要（オーナー指摘 2026-12-20）
             continue
         if key in estimate.HTML_KEYS and pathlib.PurePosixPath(rel).name == "estimate.yaml":
             out.append(estimate.section_html(key, val, doc, esc, table))   # 見積の前提・単金・作業日数・算出（tools/estimate.py）
@@ -1176,6 +1294,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
            '<div class="note"><dd>表の中の ID（札の形）は、定義のある行へのリンク。</dd></div></dl>']
     NAMES.clear()
     NAMES.update(build_names(srcs))
+    ALL_SRCS.clear(); ALL_SRCS.update(srcs)   # 機能要件を業務単位に並べるとき業務要件を引く（fr_table_html）
     global PEOPLE, PROSE
     sh_rows = next((d.get("items") for r, d in srcs.items() if r.endswith("stakeholders.yaml") and isinstance(d, dict)), None)
     PEOPLE = people.People(sh_rows)
@@ -2021,6 +2140,15 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                 who=render_forms.flat, say=render_forms.say)
             warnings += [f"{d['id']}: {x}" for x in w if not x.startswith("WBS: plan.yaml に")]
             if (out / name).exists() and not any(x.startswith("WBS: plan.yaml に") for x in w):
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "req":   # システム要件定義書: 機能要件（業務単位）・画面一覧・遷移・状態（tools/req_sheet.py）
+            import req_sheet
+            name = f"{stem}.xlsx"
+            rdata = {**base_data, **{pathlib.PurePosixPath(r).stem: srcs[r] for r in rels
+                                     if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}}
+            w = req_sheet.build(rdata, out / name, today, d.get("layout"), lists)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
                 files.append(name)
         elif "xlsx" in fmts and not form and plan_source(rels, srcs) is not None:   # PJ 計画書: 大日程のシート
             name = f"{stem}.xlsx"

@@ -3115,7 +3115,8 @@ def fig_interfaces(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
 # 想定の画面の地図（functional-requirements の screens。DOC-R02 2.1 章）
 # ════════════════════════════════════════════════════════════
 SCREEN_TYPE_MARK = {"一覧": "一覧", "登録・更新": "登録", "照会": "照会", "承認": "承認", "帳票の出力": "帳票",
-                    "ダッシュボード": "集計", "設定": "設定", "ログイン・認証": "認証", "取り込み": "取込"}
+                    "ダッシュボード": "集計", "設定": "設定", "ログイン・認証": "認証", "取り込み": "取込",
+                    "メニュー": "メニュー", "検索と一覧": "一覧", "マスタの保守": "マスタ", "利用者と権限": "権限", "通知": "通知"}
 DEVICE_MARK = {"PC": "PC", "スマートフォン": "スマホ", "タブレット": "タブ"}
 
 
@@ -3240,6 +3241,74 @@ def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
     return f.wrap(W, H, f"想定の画面の地図。使う人 {len(users)}、画面 {len(scs)}、載る機能 {len(fids)}。"
                   "使う人から画面へ、画面から載る機能へ線を引く。", purpose=purpose, detail=detail, notes=notes,
                   fig_id="fig-screen-map")
+
+
+def fig_screen_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """想定の画面の遷移図（オーナー指摘 2026-12-20）。左から ログイン → メニュー → 検索と一覧 → 照会 → 登録・更新 の順に列を作り、
+    画面の to（遷移先）を矢印で結ぶ。to の無い画面は種類から推した遷移を破線で描き「推定」とする（tools/req_model.py の screen_edges）。
+    メニューが 2 つ以上あれば、メニューごとの段に分けて上から並べる（ログインは段ごとに描く。スライドの枚の分け方と同じ）。
+    線は列の間・段の間の通り道だけを通し、箱を横切らない。戻る遷移（左へ戻る線）は描かず、図の下に数を書く。"""
+    import req_model as RM
+    scs = [s for s in RM.live(_items(data.get("functional-requirements"), "screens")) if norm(s.get("id"))]
+    if not scs:
+        return missing("想定の画面の遷移図", "機能要件に想定の画面一覧が無い")
+    edges = RM.screen_edges(scs)
+    by = {norm(s["id"]): s for s in scs}
+    ids = list(by)
+    layer = RM.screen_layers(scs, edges)
+    blocks = RM.flow_pages(ids, {i: RM.stype(by[i]) for i in ids}, edges, layer, max_rows=10 ** 6)
+    BW, BH, GX, GY = 170.0, 54.0, 64.0, 26.0
+    f = Fig("sflow", doc_id)
+    f.text(0, 4, f"想定の画面の遷移図（画面 {len(scs)}・遷移 {len(edges)}）", size=14, weight=700)
+    y, W, n_back = 28.0, 640.0, 0
+    for k, pg in enumerate(blocks):
+        sel = set(pg)
+        es = [e for e in edges if e["from"] in sel and e["to"] in sel]
+        grid = RM.flow_grid(pg, es, RM.screen_layers([by[i] for i in pg], es))
+        if len(blocks) > 1:
+            menus = [by[i] for i in pg if RM.stype(by[i]) == "メニュー"]
+            head = "・".join(norm(m.get("label") or m.get("name")) for m in menus) or "その他の画面"
+            f.text(0, y + 12, f"{k + 1}. {head}から", size=12, weight=700)
+            y += 18
+        box, routes = RM.flow_routes(grid, es, bw=BW, bh=BH, gx=GX, gy=GY, x0=0, y0=y)
+        for r in routes:   # 線を先に（箱が上に来る）
+            if r["back"] or not r["pts"]:
+                n_back += r["back"]
+                continue
+            f.arrow(r["pts"], color=M if r["inferred"] else AC, dash=r["inferred"], sw=1.2)
+        for i, (x, yy) in box.items():
+            sc = by[i]
+            ty = RM.stype(sc)
+            name = norm(sc.get("label")) or norm(sc.get("name")) or i
+            f.box(x, yy, BW, BH, name, sub="［" + (SCREEN_TYPE_MARK.get(ty, ty) or "種類 未定") + "］", size=11,
+                  fill=SYSF if ty in RM.HUB_TYPES else BG2, stroke=AC, tbd=screen_open(sc), href=f"#id-{i}", ref=i,
+                  sw=1.6 if ty in RM.HUB_TYPES else 1.3)
+        ncol = max(c for c, _ in grid.values()) + 1
+        nrow = max(r_ for _, r_ in grid.values()) + 1
+        W = max(W, ncol * (BW + GX) - GX)
+        y += GY + nrow * (BH + GY) + 10
+    H = y + 4
+    lg = [("box", "画面（想定）"), ("sys", "ログイン・メニュー"), ("line", "遷移（記載した遷移先）"), ("dashline", "遷移（種類から推定）"),
+          ("tbd", "有無・分け方・使う人が未決")]
+    H += f.legend(0, H, lg, width=W)
+    n_inf = sum(1 for e in edges if e["inferred"])
+    notes = ["列は左から遷移の順（ログイン → メニュー → 検索と一覧 → 照会 → 登録・更新 など）。［ ］は画面の種類"]
+    if len(blocks) > 1:
+        notes.append("メニューごとに段を分けた（ログインは段ごとに描く）")
+        nm = {i: norm(by[i].get("label") or by[i].get("name")) or i for i in ids}
+        outs = list(dict.fromkeys(f"{nm[e['from']]} → {nm[e['to']]}" for pg in blocks for e in edges
+                                  if e["from"] in pg and e["to"] not in pg and RM.stype(by[e["from"]]) not in RM.HUB_TYPES))
+        if outs:
+            notes.append("段をまたぐ遷移（図に線を描いていない）: " + "、".join(outs))
+    if n_inf:
+        f.guessed.append(f"遷移 {n_inf} 本は、遷移先の記載が無いため画面の種類から推した（破線）。"
+                         "推定は 検索と一覧 → 同じ業務で使う人が重なる照会（無ければ登録・更新）・照会 → 登録・更新・ログイン → メニュー・"
+                         "メニュー → 他の画面から入らない画面")
+    if n_back:
+        notes.append(f"戻る遷移 {n_back} 本は図に描いていない（画面一覧の下の遷移の表にある）")
+    return f.wrap(W, H, f"想定の画面の遷移図。画面 {len(scs)}、遷移 {len(edges)}（うち推定 {n_inf}）。"
+                  "左のログインとメニューから、検索と一覧・照会・登録の画面へ進む順に並べる。",
+                  purpose=purpose, detail=detail, notes=notes, fig_id="fig-screen-flow")
 
 
 # ════════════════════════════════════════════════════════════
@@ -4217,6 +4286,7 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "scope": ("スコープ図", fig_scope, ("scope",)),
     "interfaces": ("外部 IF の関係図", fig_interfaces, ("functional-requirements",)),
     "screen_map": ("想定の画面の地図", fig_screen_map, ("functional-requirements",)),
+    "screen_flow": ("想定の画面の遷移図", fig_screen_flow, ("functional-requirements",)),
     "phases": ("工程の流れ", fig_phases, ("plan",)),
     "master_schedule": ("大日程", fig_master_schedule, ("plan",)),
     "gantt": ("線表", fig_gantt, ("plan",)),

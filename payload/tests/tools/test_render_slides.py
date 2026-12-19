@@ -473,7 +473,7 @@ def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は�
     assert "画面（想定）: 2 画面に機能 3。使う人 2・端末 2" in titles
     assert any(t.startswith("使う人 → 画面 → 機能: 窓口・開発側の PM") for t in titles)
     assert "単価の当てはめ" in texts and "FN-002" not in texts and "SC-01・登録・更新・PC" in texts   # 機能は名前だけ
-    assert "画面の一覧 2（画面ごとの機能）" in titles and "受注の登録、単価の当てはめ" in cells
+    assert "画面の一覧 2（画面ごとの機能と行き先）" in titles and "受注の登録、単価の当てはめ" in cells
 
 
 def test_人の_ID_と_YAML_の名前は人が読む面に出さない_出たら崩れの検査が拾う(tmp_path):

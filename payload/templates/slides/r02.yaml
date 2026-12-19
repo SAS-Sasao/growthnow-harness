@@ -45,30 +45,38 @@ slides:
   - type: chapter
     title: 機能要件
 
+  # 画面は機能要件の種類に入れず、想定の画面一覧（screens）に一本化した（2026-12-20 オーナー指摘）。{len:screens} は画面一覧の数
   - type: tally
-    title: "機能要件 {total} 件: {dist:kind}"
+    title: "機能要件 {total} 件: {dist:kind}。画面は想定 {len:screens}（画面一覧）"
     label: 機能要件の内訳
+    lead: 機能要件を種類（機能・帳票・データ・外部 IF）ごとに数え、未決を含むものを分けた。画面は機能要件に数えず、想定の画面一覧で別に数える。
     source: docs/01-requirements/03-system/functional-requirements.yaml
+    where: {status: "^(?!削除$)"}   # 消した行（ID を使い回さないため残す行）は数えない
     rows: kind
     cols: _tbd
-    row_order: [機能, 画面, 帳票, データ, 外部IF]
+    row_order: [機能, 帳票, データ, 外部IF]
     corner: 種類 ＼ 未決
     detail: DOC-R02 第 2 部（機能要件）
     source_label: functional-requirements.yaml
     covers: ["GUIDE:DD.9.1", "GUIDE:DD.9.1-*"]
 
+  # 業務単位（2026-12-20 オーナー指摘）: 業務 → 機能 → 処理概要 の順。業務は 機能 → 根拠の業務要件 → 業務 でたどる。
+  # 複数の業務にまたがる機能は業務の欄に全部の業務を書き、最初の業務の所に置く
   - type: table
-    title: "機能 {n} 件"
-    label: 機能
+    title: "機能 {n} 件（業務ごと）"
+    label: 機能（業務ごと）
+    lead: 機能を業務の順に並べた。業務の欄は、機能の根拠の業務要件が属する業務である。複数の業務で使う機能は業務を全部書き、最初の業務の所に置いた。
     source: docs/01-requirements/03-system/functional-requirements.yaml
-    where: {kind: "^機能$"}
+    where: {kind: "^機能$", status: "^(?!削除$)"}
+    by_process: docs/01-requirements/02-business/business-requirements.yaml
     columns:   # 説明を主に広く、ID は狭く右端（オーナー指摘 2026-12-19「説明に ID が目立つ・枠が縦長」）。量は付録
-      - {key: name, label: 機能, width: 2.7}
-      - {key: description, label: 説明, width: 6.4}
-      - {key: roles, label: 使う人, width: 2.4}
-      - {key: id, label: ID, width: 0.9}
-    detail: DOC-R02 第 2 部（機能要件）
-    source_label: functional-requirements.yaml（kind 機能）
+      - {key: _process, label: 業務, width: 1.8}
+      - {key: name, label: 機能, width: 2.5}
+      - {key: description, label: 処理概要, width: 5.3}
+      - {key: roles, label: 使う人, width: 2.0}
+      - {key: id, label: ID, width: 0.8}
+    detail: DOC-R02 第 2 部（機能要件）・システム要件定義書（Excel）の機能要件のシート（業務で絞り込める）
+    source_label: functional-requirements.yaml（kind 機能）と business-requirements.yaml の業務
 
   - type: screens         # 画面（想定）: 画面数の内訳（使う人 × 端末）・使う人 → 画面 → 機能・画面ごとの機能の一覧（オーナー指摘 2026-12-19）
     label: 画面（想定）
@@ -78,11 +86,20 @@ slides:
     source_label: functional-requirements.yaml の screens（SC-NN）
     covers: ["GUIDE:DD.8.2", "GUIDE:DD.8.2-*"]
 
+  # 画面の遷移図（2026-12-20 オーナー指摘）: メニュー → 各画面、検索と一覧 → 照会 → 登録・更新。遷移先（to）が無い画面は種類から推す（破線・推定）
+  - type: screen_flow
+    label: 画面の遷移（想定）
+    lead: 想定の画面がどの順に移るかを、左のログインとメニューから右へ並べた。実線は記載した遷移先、破線は画面の種類から推した遷移である。項目と細かな遷移は設計で決める。
+    source: docs/01-requirements/03-system/functional-requirements.yaml
+    path: screens
+    detail: DOC-R02 第 2 部（機能要件）・システム要件定義書（Excel）の画面の遷移のシート
+    source_label: functional-requirements.yaml の screens の to（無ければ種類から推定）
+
   - type: table
     appendix: true
     title: "機能の根拠と量 {n} 件"
     source: docs/01-requirements/03-system/functional-requirements.yaml
-    where: {kind: "^機能$"}
+    where: {kind: "^機能$", status: "^(?!削除$)"}
     columns:   # 業務要件（根拠）の列は名前が長く本編の枠を縦長にするので付録へ
       - {key: name, label: 機能, width: 2.6}
       - {key: br, label: 根拠の業務要件, width: 3.6}

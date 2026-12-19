@@ -84,7 +84,8 @@ def test_章立てで流し込み_全体図と_Word_と_Excel_と逆向きの目
     assert sys_html.index('<figure class="fig"') < sys_html.index("<h3>アーキテクチャ全体図</h3>")
     assert "fig-missing" in sys_html                                   # RFP の網羅（rfp-items.yaml が無い）
     # 項目名は日本語の見出し
-    assert ">名前</th>" in sys_html and ">業務要件</th>" in sys_html
+    # 機能要件は業務単位の表（業務 → 機能 → 処理概要。2026-12-20）。根拠の業務要件などは行の下の項目
+    assert ">業務</th>" in sys_html and ">機能</th>" in sys_html and ">業務要件</dt>" in sys_html
     # meta なしは目録の想定で入る。人が読む面には原本の YAML を書かない（オーナー 2026-12-19）。社内向けの _trace.html にだけ出す
     assert ".yaml" not in re.sub(r"<[^>]+>", " ", sys_html)
     assert res["no_meta"] == ["docs/01-requirements/03-system/functional-requirements.yaml"]

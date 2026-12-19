@@ -1,0 +1,64 @@
+# 自前の様式の体裁（字体・色・表）の決まり。1 か所にまとめ、全部の生成器がここを読む。
+#
+# 読むもの: tools/render.py（Word・Excel・HTML）・tools/render_slides.py（PowerPoint）・tools/diagrams.py（図の字体）
+# 当てる範囲: 自前の様式（DOC-P01 PJ 計画書・DOC-R01 業務要件定義書・DOC-X01 成果物一覧 など、公的な様式の無い文書）
+# 当てない範囲: 公的な様式（templates/public/ の IPA・デジタル庁）と発注元の様式（docs/templates/）。様式の体裁をそのまま守る
+#
+# 決めた日: 2026-12-19（オーナーの指示「パワポのデザインや文字フォントは統一。テンプレの無い文書も、表や字体はそろえる」）
+# 元にしたもの: templates/slides/README.md の決まり（PowerPoint の様式で先に決めた字体・5 色・表の作り）
+
+version: 1
+
+font:
+  family: BIZ UDPゴシック             # 和文・欧文とも。Windows に標準で入る UD 書体。数字と記号が読み分けやすい
+  family_en: BIZ UDPGothic            # 英語名（HTML・CSS・Office のテーマの欧文名）
+  fallback: [BIZ UDゴシック, Noto Sans JP, Hiragino Sans, Yu Gothic, sans-serif]   # HTML と、字体の無い環境の代わり
+  mono: [BIZ UDゴシック, Consolas, monospace]                                    # ID・コードの等幅（HTML のコードだけ）
+
+size:                                 # pt（Word・Excel・PowerPoint）。HTML は px に読み替える（本文 15px）
+  min: 10                             # これより小さい字は使わない（検査でも見る）
+  body: { word: 10.5, excel: 10, slide: 14 }
+  table: { word: 10, excel: 10, slide: 11 }
+  table_head: { word: 10, excel: 10, slide: 11 }
+  h1: { word: 18, slide: 22 }         # 文書の題・スライドの題（スライドは 1 行に入らなければ 18pt の 2 行まで）
+  h2: { word: 14 }
+  h3: { word: 12 }
+  note: { word: 10, excel: 10, slide: 10 }   # 注記・出典・下の帯
+  box: { slide: 11 }                  # 図の箱の字（業務フロー・全体図の箱は中身に合わせて 10pt まで下げる）
+  foot: { slide: 10 }                 # スライドのフッタ（文書 ID と n / N）
+  chapter: { slide: 96 }              # 章扉の大きい章番号
+
+color:                                # この 5 色と、意味の色 2 つだけを使う
+  ink: "#1B2733"                      # 墨: 本文・罫の強い線
+  indigo: "#234E70"                   # 藍: 見出しの線・強調・リンク・スライドの題の下線
+  indigo_light: "#E4EBF1"             # 薄い藍: 表の見出しの行の網・帯
+  rule: "#B9C4CE"                     # 罫: 表の行の区切り・枠
+  gray: "#5E666E"                     # 灰: 注記・出典・補足
+  white: "#FFFFFF"
+  warn: "#B9671A"                     # 未決（橙）: 破線の枠と「未決」の札。白黒でも破線で分かる
+  ng: "#A33A3A"                       # 期限切れ・致命（赤）: 使う所を絞る
+
+table:                                # Word・Excel・PowerPoint・HTML で同じ表に見せる
+  head_fill: indigo_light             # 見出しの行だけ網を掛ける
+  head_bold: true
+  head_rule: { color: indigo, width_pt: 1.5 }   # 見出しの行の下の線
+  row_rule: { color: rule, width_pt: 0.5 }      # 行の区切りは細い横の線
+  vertical_rules: false               # 縦の罫線は引かない（数字の列が読みやすく、紙でも重くならない）
+  outer_frame: false                  # 外枠も引かない（上下の線だけ）
+  zebra: false                        # 縞を付けない（PowerPoint の既定の青い縞は外す）
+  num_align: right                    # 数は右寄せ・桁区切り
+  id_bold: true                       # ID の列は太字・折り返さない
+  empty: "—"                          # 空欄は横棒
+  tbd: { bold: true, underline: true }   # TBD は太字と下線（色に頼らない）
+  repeat_head: true                   # 頁・枚をまたぐ表は見出しの行を繰り返す
+  cell_pad_pt: { x: 4, y: 2 }
+
+marks:                                # 状態の示し方（どの形式でも同じ）
+  undecided: { frame: dashed, color: warn, tag: 未決 }   # 決まっていない
+  tentative: { frame: solid, color: gray, tag: 仮 }      # 仮の値
+  estimated: { tag: 推定 }                               # 原本に無く、文から推したもの
+
+page:
+  word: { size: A4, orientation: portrait, margin_mm: 20 }
+  excel: { print_size: A4, orientation: landscape, fit_width: 1, freeze_head: true }
+  slide: { size: "16:9", width_in: 13.333, height_in: 7.5 }

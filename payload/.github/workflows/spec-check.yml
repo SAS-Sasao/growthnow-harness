@@ -21,6 +21,10 @@ jobs:
           uv run python tools/spec_check.py | tee report.md
       - name: DDL が YAML と合っているか
         run: uv run python tools/gen_ddl.py --check
+      - name: 人が読む形（deliverables/）が原本の YAML と合っているか
+        run: |
+          set -o pipefail
+          uv run python tools/render.py --check | tee -a report.md
       - name: 凍結した版から仕様が変わったか
         if: always()
         env:

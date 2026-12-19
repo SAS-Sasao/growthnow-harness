@@ -1,0 +1,179 @@
+"""汎用版の管理コマンド（new_project・sync_projects）のテスト。gh は呼ばない（--local・--path）。"""
+from __future__ import annotations
+
+import pathlib
+import subprocess
+import textwrap
+
+import pytest
+import yaml
+
+import harness_lib as hl
+import new_project
+import sync_projects
+
+MANIFEST = textwrap.dedent("""\
+    version: 0.1.0
+    topic: test-project
+    payloads:
+      app:
+        dir: payload
+        sync:
+          - .claude/agents/**
+          - tools/**
+        template:
+          - CLAUDE.md
+          - docs/**
+          - uv.lock
+""")
+
+
+@pytest.fixture(autouse=True)
+def git_identity(monkeypatch):
+    for k, v in {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                 "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}.items():
+        monkeypatch.setenv(k, v)
+
+
+def write(base: pathlib.Path, rel: str, text: str) -> None:
+    p = base / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+@pytest.fixture
+def harness(tmp_path):
+    h = tmp_path / "harness"
+    write(h, "harness.yaml", MANIFEST)
+    write(h, "payload/.claude/agents/a.md", "agent a v1\n")
+    write(h, "payload/.claude/agents/b.md", "agent b v1\n")
+    write(h, "payload/tools/check.py", "print('v1')\n")
+    write(h, "payload/tools/old.py", "old\n")
+    write(h, "payload/CLAUDE.md", "# {{PROJECT_NAME}}\nrepo: {{REPO}}\n{{UNKNOWN}}\n")
+    write(h, "payload/docs/README.md", "{{REPO_NAME}} の文書\n")
+    write(h, "payload/uv.lock", "keep {{PROJECT_NAME}}\n")
+    write(h, "payload/notes.txt", "配らない\n")
+    return h
+
+
+def create(harness: pathlib.Path, tmp_path: pathlib.Path) -> pathlib.Path:
+    rc = new_project.main(["--harness", str(harness), "--repo", "me/foo-app", "--dest", str(tmp_path / "work"),
+                           "--var", "PROJECT_NAME=試しの案件", "--local"])
+    assert rc == 0
+    return tmp_path / "work" / "foo-app"
+
+
+def git(project: pathlib.Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=project, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_分類はsyncが勝ち対象外は配らない(harness):
+    m = hl.load_manifest(harness)
+    files = hl.classify(harness / "payload", m["payloads"]["app"])
+    assert ".claude/agents/a.md" in files["sync"]
+    assert "CLAUDE.md" in files["template"] and "docs/README.md" in files["template"]
+    assert files["ignored"] == ["notes.txt"]
+    assert hl.match_any("a/b/c.md", ["a/**"]) and not hl.match_any("ab/c.md", ["a/**"])
+    assert hl.match_any("x.md", ["**/*.md"]) and hl.match_any("d/x.md", ["**/*.md"])
+
+
+def test_作るとtemplateは置き換えlockはsyncだけ(harness, tmp_path, capsys):
+    p = create(harness, tmp_path)
+    assert (p / "CLAUDE.md").read_text(encoding="utf-8") == "# 試しの案件\nrepo: me/foo-app\n{{UNKNOWN}}\n"
+    assert (p / "docs/README.md").read_text(encoding="utf-8") == "foo-app の文書\n"
+    assert (p / "uv.lock").read_text(encoding="utf-8") == "keep {{PROJECT_NAME}}\n"
+    assert not (p / "notes.txt").exists()
+    lock = hl.read_lock(p)
+    assert lock["harness_version"] == "0.1.0" and lock["payload"] == "app"
+    assert lock["harness_commit"] == "unknown"
+    assert set(lock["files"]) == {".claude/agents/a.md", ".claude/agents/b.md", "tools/check.py", "tools/old.py"}
+    assert lock["files"]["tools/check.py"] == hl.sha256(p / "tools/check.py")
+    assert "chore: 汎用版 0.1.0（unknown）から作る" in git(p, "log", "-1", "--format=%B")
+    assert git(p, "status", "--porcelain") == ""
+    assert "UNKNOWN" in capsys.readouterr().out
+
+
+def test_dry_runは何も作らない(harness, tmp_path, capsys):
+    rc = new_project.main(["--harness", str(harness), "--repo", "me/foo-app", "--dest", str(tmp_path / "work"),
+                           "--local", "--dry-run"])
+    assert rc == 0
+    assert not (tmp_path / "work").exists()
+    assert "配らない" in capsys.readouterr().out
+
+
+def test_置き場所が空でなければ止まる(harness, tmp_path):
+    write(tmp_path, "work/foo-app/x.txt", "x")
+    rc = new_project.main(["--harness", str(harness), "--repo", "me/foo-app", "--dest", str(tmp_path / "work"), "--local"])
+    assert rc == 1
+
+
+def test_同期は上書き追加削除衝突をわけtemplateに触らない(harness, tmp_path):
+    p = create(harness, tmp_path)
+    # 案件の側: b を変え、CLAUDE.md（template）も変える
+    write(p, ".claude/agents/b.md", "agent b 案件で直した\n")
+    write(p, "CLAUDE.md", "# 案件で書いた\n")
+    git(p, "add", "-A")
+    git(p, "commit", "-q", "-m", "案件の変更")
+    # 汎用版の側: a・b を更新、old を消す、new を足す、CLAUDE.md の雛形も変える
+    write(harness, "payload/.claude/agents/a.md", "agent a v2\n")
+    write(harness, "payload/.claude/agents/b.md", "agent b v2\n")
+    (harness / "payload/tools/old.py").unlink()
+    write(harness, "payload/tools/new.py", "new\n")
+    write(harness, "payload/CLAUDE.md", "# 雛形 v2\n")
+    write(harness, "harness.yaml", MANIFEST.replace("0.1.0", "0.2.0"))
+
+    plan = sync_projects.compute(harness, p)
+    a = plan["actions"]
+    assert a["update"] == [".claude/agents/a.md"]
+    assert a["add"] == ["tools/new.py"]
+    assert a["delete"] == ["tools/old.py"]
+    assert a["conflict"] == [(".claude/agents/b.md", "案件で変えた")]
+    assert a["same"] == ["tools/check.py"]
+
+    rc = sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"])
+    assert rc == 0
+    assert git(p, "branch", "--show-current") == "chore/harness-sync-0.2.0-unknown"
+    assert (p / ".claude/agents/a.md").read_text(encoding="utf-8") == "agent a v2\n"
+    assert (p / ".claude/agents/b.md").read_text(encoding="utf-8") == "agent b 案件で直した\n"
+    assert (p / ".harness/conflicts/.claude/agents/b.md").read_text(encoding="utf-8") == "agent b v2\n"
+    assert (p / "tools/new.py").exists() and not (p / "tools/old.py").exists()
+    assert (p / "CLAUDE.md").read_text(encoding="utf-8") == "# 案件で書いた\n"
+    lock = hl.read_lock(p)
+    assert lock["harness_version"] == "0.2.0"
+    assert lock["files"][".claude/agents/a.md"] == hl.sha256(harness / "payload/.claude/agents/a.md")
+    # 衝突したファイルは base を据え置く（汎用版 v1 の sha のまま）
+    assert lock["files"][".claude/agents/b.md"] != hl.sha256(harness / "payload/.claude/agents/b.md")
+    assert "tools/old.py" not in lock["files"] and "tools/new.py" in lock["files"]
+    assert git(p, "status", "--porcelain") == ""
+    assert "汎用版 0.1.0 → 0.2.0 に同期" in git(p, "log", "-1", "--format=%B")
+
+
+def test_衝突を手で解いたら次の同期は上書きできる(harness, tmp_path):
+    p = create(harness, tmp_path)
+    write(p, ".claude/agents/b.md", "案件で直した\n")
+    write(harness, "payload/.claude/agents/b.md", "agent b v2\n")
+    sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"])
+    # 人が汎用版の版を取り込み、conflicts を消した
+    write(p, ".claude/agents/b.md", "agent b v2\n")
+    import shutil
+    shutil.rmtree(p / ".harness/conflicts")
+    plan = sync_projects.compute(harness, p)
+    assert plan["actions"]["conflict"] == []
+    assert ".claude/agents/b.md" in plan["actions"]["same"]
+
+
+def test_変わっていなければブランチを作らない(harness, tmp_path):
+    p = create(harness, tmp_path)
+    rc = sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"])
+    assert rc == 0
+    assert git(p, "branch", "--show-current") == "main"
+
+
+def test_dry_runは書かない(harness, tmp_path, capsys):
+    p = create(harness, tmp_path)
+    write(harness, "payload/.claude/agents/a.md", "agent a v2\n")
+    rc = sync_projects.main(["--harness", str(harness), "--path", str(p), "--dry-run"])
+    assert rc == 0
+    assert (p / ".claude/agents/a.md").read_text(encoding="utf-8") == "agent a v1\n"
+    assert "上書き 1" in capsys.readouterr().out
+    assert yaml.safe_load((p / hl.LOCK).read_text(encoding="utf-8"))["harness_version"] == "0.1.0"

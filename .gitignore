@@ -9,3 +9,4 @@ payload/out/
 payload/.venv/
 .env
 .env.*
+payload/uv.lock

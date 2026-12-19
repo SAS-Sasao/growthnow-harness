@@ -36,7 +36,7 @@ def sql_type(t: str) -> tuple[str, str | None]:
 
 def load(root: pathlib.Path) -> list[dict]:
     proj = yaml.safe_load((root / "project.yaml").read_text(encoding="utf-8"))
-    biz = proj["project"]["business"]
+    biz = ((proj or {}).get("project") or {}).get("business", "main")
     ents = []
     for p in sorted((root / "specs/design" / biz / "entities").glob("*.yaml")):
         ents.append(yaml.safe_load(p.read_text(encoding="utf-8")))

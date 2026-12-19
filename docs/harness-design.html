@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>汎用版ハーネスの設計（v0.2） — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+nav{position:sticky;top:1.5rem;align-self:start;font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:.35rem 0}
+nav a{text-decoration:none;color:var(--text)}
+nav a:hover{color:var(--accent)}
+main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
+main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
+p,li{max-width:40em}
+table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
+code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+.docs{list-style:none;padding:0}
+.docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
+.docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
+.docs p{margin:.25rem 0 0;color:var(--muted)}
+main{min-width:0}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}nav{position:static}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
+.term-kind{font-weight:700;letter-spacing:.02em}
+.term-shell .term-kind{color:#8fb8de}
+.term-claude .term-kind{color:#e3b866}
+.term-where{color:#8b96a3}
+.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy:hover{border-color:#8b96a3;color:#fff}
+.term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
+.term-copy.done{color:#9fd3a6;border-color:#5d8f66}
+.term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
+.term code{background:none;padding:0;color:inherit;font-size:inherit}
+.term .ln{display:block;white-space:pre}
+.term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
+.term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
+.term .cont{padding-left:1.15em}
+.term .cm{color:#7d8794}
+.term .ph{color:#f0c987}
+.file{margin:1.25rem 0 1.5rem;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.file-bar{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--muted);background:var(--code)}
+.file-bar .term-copy{color:var(--muted);border-color:var(--rule)}
+.file pre{margin:0;border-radius:0}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:var(--muted);margin:-.5rem 0 1.5rem}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.legend .k-shell::before{background:#8fb8de}
+.legend .k-claude::before{background:#e3b866}
+@media print{.term-copy{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+<div class="toc">
+<ul>
+<li><a href="#s-1-汎用版と案件のリポジトリ">1. 汎用版と案件のリポジトリ</a></li>
+<li><a href="#s-2-入口は-1-つ-pj-実行のモードは-Q-A-で人が選ぶ">2. 入口は 1 つ（/pj）、実行のモードは Q&amp;A で人が選ぶ</a></li>
+<li><a href="#s-3-入口ごとの動き">3. 入口ごとの動き</a></li>
+<li><a href="#s-4-原本の-YAML-の置き場所-工程の順">4. 原本の YAML の置き場所（工程の順）</a></li>
+<li><a href="#s-5-どの文書の元か-meta">5. どの文書の元か（meta）</a></li>
+<li><a href="#s-6-決定の記録と実行の記録">6. 決定の記録と実行の記録</a></li>
+<li><a href="#s-7-技術選定の段">7. 技術選定の段</a></li>
+<li><a href="#s-8-インフラのチーム-インフラのリポジトリ">8. インフラのチーム（インフラのリポジトリ）</a></li>
+<li><a href="#s-9-画面-UI-UX">9. 画面（UI/UX）</a></li>
+<li><a href="#s-10-チームの終わり方">10. チームの終わり方</a></li>
+<li><a href="#s-11-確かめていないこと">11. 確かめていないこと</a></li>
+</ul>
+</div>
+
+</nav>
+<main>
+<h1 id="s-汎用版ハーネスの設計-v0-2">汎用版ハーネスの設計（v0.2）</h1>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>作成日</td>
+<td>2026-12-19</td>
+</tr>
+<tr>
+<td>種別</td>
+<td>設計（案。オーナーの指示を反映したもの）</td>
+</tr>
+<tr>
+<td>原本</td>
+<td>cc-sier インプリメント設計 08「エージェントチームとハーネス」・09「BDD のループ」</td>
+</tr>
+<tr>
+<td>試した案件</td>
+<td>growthnow-trial-app（架空の医療機器の卸の販売管理）</td>
+</tr>
+</tbody>
+</table>
+<p>汎用版が何を配り、案件のリポジトリでチームがどう動くかの設計である。手順は<a href="./runbook.html">実行手順書</a>に書く。</p>
+<h2 id="s-1-汎用版と案件のリポジトリ">1. 汎用版と案件のリポジトリ</h2>
+<ul>
+<li>汎用版（このリポジトリ）で <code>/new-project</code> を実行し、案件のリポジトリを作る。リポジトリ名・公開か非公開か・インフラのリポジトリを作るかは、実行時に聞く</li>
+<li>案件の作業は、案件のリポジトリのチームで行う</li>
+<li>汎用版を直したら <code>/sync-projects</code> で同期する。当てるリポジトリは選ぶ。同期は PR で出し、マージは人</li>
+<li>何を配るか（同期で上書きするもの・作るときに 1 度だけコピーするもの）は <code>harness.yaml</code></li>
+<li>案件のリポジトリはアプリ（<code>payload/</code>）とインフラ（<code>payload-infra/</code>）の 2 つ（08 §9.1）</li>
+</ul>
+<h2 id="s-2-入口は-1-つ-pj-実行のモードは-Q-A-で人が選ぶ">2. 入口は 1 つ（<code>/pj</code>）、実行のモードは Q&amp;A で人が選ぶ</h2>
+<p><code>/pj</code> を起動したら、メタ情報だけを AskUserQuestion で聞く（1 回 4 問まで。推す案を先頭に置く）。</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>問い</th>
+<th>選択肢（先頭が既定）</th>
+<th>既定の出し方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q1</td>
+<td>入口</td>
+<td>初回 / 改訂 / PoC / 続き / 壁打ち</td>
+<td>関門のタグと原本の YAML が無ければ初回、あれば改訂。前回が中断なら続き。選択肢は 5 つで一度に 4 つまでしか出せないため、既定の調べで当てはまらないものを 1 つ外す</td>
+</tr>
+<tr>
+<td>Q2</td>
+<td>どのチームまで進めるか</td>
+<td>要件定義まで / 設計まで / 実装まで / インフラ（環境・デプロイ）まで</td>
+<td>前回の実行の記録で止まったところの次</td>
+</tr>
+<tr>
+<td>Q3</td>
+<td>環境</td>
+<td>PoC は Vercel + Neon / AWS まで作る / 環境は作らない</td>
+<td>Q2 がインフラまでのときだけ聞く</td>
+</tr>
+<tr>
+<td>Q4</td>
+<td>入力と上限</td>
+<td>前回と同じ / 入力のパスを指定する</td>
+<td>RFP・問合せの回答（Excel）・議事録のパス。改訂ならどの回答か。実行時間の上限（<strong>既定 180 分</strong>）もここで聞く</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>答えは実行の記録（§6）に残し、次の起動の既定にする</li>
+<li>Actions など人がいないときは、Issue のひな形の項目か <code>/pj</code> の引数で受け取る。足りなければ聞かずに止め、<code>loop:blocked</code> を付ける</li>
+<li>チームの Skill（<code>/req-team</code> など）を直接起動したときも、同じ Q&amp;A を出す</li>
+</ul>
+<h2 id="s-3-入口ごとの動き">3. 入口ごとの動き</h2>
+<table>
+<thead>
+<tr>
+<th>入口</th>
+<th>起点</th>
+<th>動き</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>初回</td>
+<td>RFP・入力</td>
+<td>全部を作る</td>
+</tr>
+<tr>
+<td>改訂</td>
+<td>問合せの回答・議事録・上流の版の更新</td>
+<td><code>tools/impact.py</code> で変わった ID と影響する範囲を出し、そこだけ直す。要件 → 設計 → テスト（シナリオ・パターン・単体テスト仕様）→ 実装 → インフラの順に伝える</td>
+</tr>
+<tr>
+<td>PoC</td>
+<td>要件定義の途中で画面の動きを見せたい</td>
+<td>凍結していない仕様で、一部の機能だけを <code>poc/</code> に作り、Vercel + Neon に出す。顧客の反応は要望と決定として要件に戻す。<code>poc/</code> のコードを本体へ持ち上げるかは人が決める</td>
+</tr>
+<tr>
+<td>続き</td>
+<td>前回が上限で中断した</td>
+<td>実行の記録の最後の段の次から</td>
+</tr>
+<tr>
+<td>壁打ち</td>
+<td>人が成果物を見て直したい</td>
+<td>Skill <code>doc-talk</code>。チームを編成せず、人と 1 件ずつ話して原本・目録の体裁・図の元を直し、作り直した画像で合意を取る。生成器・様式の不具合は案件で直さず、汎用版への要望（<code>docs/00-project/harness-feedback.yaml</code>、HF）に残す。汎用版は <code>bin/collect_feedback.py</code> で集める</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s-4-原本の-YAML-の置き場所-工程の順">4. 原本の YAML の置き場所（工程の順）</h2>
+<pre><code>docs/
+├── documents.yaml            人が読む文書の目録（汎用版が持つ）
+├── 00-project/
+│   ├── decisions.yaml        決定の記録（DC-NNN）
+│   └── runs/                 実行の記録（YYYYMMDD-HHMM-{チーム}.yaml）
+├── 01-requirements/
+│   ├── 00-input/             rfp-items.yaml・intake.yaml
+│   ├── 01-requests/          requests.yaml・scope.yaml
+│   ├── 02-business/          stakeholders.yaml・business-requirements.yaml
+│   ├── 03-system/            functional-requirements.yaml・nonfunctional-requirements.yaml・architecture.yaml・tech-stack.yaml
+│   ├── 04-plan/              plan.yaml・risks.yaml・estimate.yaml
+│   └── shared/               inquiries.yaml・glossary.yaml
+└── 02-design/
+    ├── 00-architecture/      architecture.yaml・tech-stack.yaml（確定）
+    ├── 01-functions/         functions.yaml・batches.yaml
+    ├── 02-screens/           screens.yaml・reports.yaml
+    ├── 03-interfaces/        interfaces.yaml
+    ├── 04-data/              crud.yaml
+    └── 05-modules/           modules.yaml
+specs/                        AI が読む設計書（変えない: features/・design/{業務}/・unit/）
+poc/                          PoC のコード（凍結した仕様を通らない）
+</code></pre>
+<p>置き場所が違うファイルは spec-check が警告する。</p>
+<h2 id="s-5-どの文書の元か-meta">5. どの文書の元か（<code>meta</code>）</h2>
+<p>どの原本の YAML にも、先頭に <code>meta</code> を置く。1 つの YAML が複数の文書の元になってよい。</p>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="meta:">meta:</span><span class="ln" data-text="  title: 非機能要件">  title: 非機能要件</span><span class="ln" data-text="  renders_to:                      # どの文書のどの章になるか（docs/documents.yaml の id と章）">  renders_to:                      # どの文書のどの章になるか（docs/documents.yaml の id と章）</span><span class="ln" data-text="    - {doc: DOC-R02, part: &quot;3&quot;}">    - {doc: DOC-R02, part: &quot;3&quot;}</span><span class="ln" data-text="    - {doc: DOC-R11-IPA, part: &quot;1&quot;}">    - {doc: DOC-R11-IPA, part: &quot;1&quot;}</span><span class="ln" data-text="  used_by: [system-architect, 設計チーム]">  used_by: [system-architect, 設計チーム]</span><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - ...">  - ...</span></code></pre></figure>
+
+<ul>
+<li><code>docs/documents.yaml</code> が文書の目録。文書ごとに名前・形式（html・docx・xlsx）・様式（章立て）を持つ</li>
+<li><code>tools/render.py</code> は目録の章の順に、その章を指す YAML を集めて文書にする。逆向きの目次（文書 → 章 → 元の YAML）も出す</li>
+<li>spec-check: <code>meta</code> が無い・<code>renders_to</code> が空・目録に無い文書や章を指す → 警告（承認のタグを打つときはエラー）</li>
+<li>生成した文書（HTML・Word・Excel・PowerPoint）は、原本の <code>docs/</code> とは分けて <strong><code>deliverables/</code></strong> に出し、<strong>Git で管理する</strong>（オーナー指示 2026-12-19）。<code>render.py --check</code> で HTML が原本と合っているかを見る。Pages の公開元もここ</li>
+</ul>
+<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物）">deliverables/             人が読む成果物（生成物）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-common/              工程 X（用語集・RFP 対応表）">  00-common/              工程 X（用語集・RFP 対応表）</span><span class="ln" data-text="  10-pm/                  工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-pm/                  工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-requirements/        工程 R（業務要件・システム要件・デジタル庁様式・IPA 活用シート）">  20-requirements/        工程 R（業務要件・システム要件・デジタル庁様式・IPA 活用シート）</span><span class="ln" data-text="  30-design/              工程 D">  30-design/              工程 D</span><span class="ln" data-text="  40-test/                工程 T">  40-test/                工程 T</span><span class="ln" data-text="  50-build/               工程 B（受入のエビデンス）">  50-build/               工程 B（受入のエビデンス）</span><span class="ln" data-text="  60-infra/               工程 I">  60-infra/               工程 I</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
+
+<ul>
+<li>置き場所は成果物 ID の工程の文字で決まる。同じ文書の HTML・Word・Excel は同じフォルダに並ぶ</li>
+<li>Word・Excel は公的な様式にも流し込む: デジタル庁 DS-120（要件定義書標準テンプレート・PJ 計画書・WBS・課題管理）と IPA 非機能要求グレード 2018 の活用シート。様式のファイルは今回は例外で <code>templates/public/</code> にコミットし、出典・使用条件・加工した旨を <code>NOTICE.md</code> に書く</li>
+<li>案件の <code>docs/templates/</code> に様式のファイルと対応表 <code>templates.yaml</code> を置けば、その様式に流し込む（同じ文書なら公的な様式より優先。様式にしか無い文書も足せる）。対応表の見出し・シート・列が様式に無ければ、生成と検査（X1）で警告する</li>
+</ul>
+<h3 id="s-5-1-成果物-ID-の付け方-素案-2026-12-19">5.1 成果物 ID の付け方（素案 2026-12-19）</h3>
+<p>文書（成果物）には <code>DOC-</code> で始まる ID を付ける。文書の中の行の ID（<code>FN-012</code> 等）とは先頭で区別する。</p>
+<p><strong>形</strong>: <code>DOC-{工程}{NN}</code>。様式が自前でないときだけ、末尾に <code>-{様式}</code> を付ける。</p>
+<table>
+<thead>
+<tr>
+<th>部分</th>
+<th>値</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>工程</td>
+<td><code>X</code></td>
+<td>横断（成果物一覧・用語集・RFP 対応表）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>P</code></td>
+<td>PJ 管理（計画・WBS・問合せ・課題・リスク・決定）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>R</code></td>
+<td>要件定義</td>
+</tr>
+<tr>
+<td></td>
+<td><code>D</code></td>
+<td>設計</td>
+</tr>
+<tr>
+<td></td>
+<td><code>T</code></td>
+<td>テスト</td>
+</tr>
+<tr>
+<td></td>
+<td><code>B</code></td>
+<td>実装</td>
+</tr>
+<tr>
+<td></td>
+<td><code>I</code></td>
+<td>インフラ</td>
+</tr>
+<tr>
+<td>NN</td>
+<td><code>00</code></td>
+<td>その工程の文書をまとめた 1 冊</td>
+</tr>
+<tr>
+<td></td>
+<td><code>01</code>〜<code>09</code></td>
+<td>主な文書</td>
+</tr>
+<tr>
+<td></td>
+<td><code>10</code>〜<code>19</code></td>
+<td>一覧・台帳</td>
+</tr>
+<tr>
+<td></td>
+<td><code>90</code>〜<code>99</code></td>
+<td>補助</td>
+</tr>
+<tr>
+<td>様式</td>
+<td>なし</td>
+<td>自前の様式（HTML・Word）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>-DS</code></td>
+<td>デジタル庁 DS-120 の様式</td>
+</tr>
+<tr>
+<td></td>
+<td><code>-IPA</code></td>
+<td>IPA の様式</td>
+</tr>
+<tr>
+<td></td>
+<td><code>-C1</code>・<code>-C2</code>…</td>
+<td>案件の <code>docs/templates/</code> に置いた顧客の様式</td>
+</tr>
+</tbody>
+</table>
+<p><strong>決まり</strong></p>
+<ul>
+<li>同じ中身を別の様式で出すときは番号を共有し、様式の記号だけ変える（例 <code>DOC-P01</code> と <code>DOC-P01-DS</code>）。中身の組み立てが違えば番号を分ける</li>
+<li>ID は使い回さない。やめた文書は成果物一覧に「廃止」で残す</li>
+<li>版は ID に入れない。承認のタグ（<code>req/vN</code>・<code>spec/vN</code>）を成果物一覧の列に出す</li>
+<li>外部の成果物番号（例 GrowthNow の成果物一覧の <code>B-1</code>・<code>C-1</code>）は、目録の <code>refs</code> に書けば成果物一覧に出る</li>
+<li>ファイル名は <code>{ID}_{短い名前}.{拡張子}</code>（例 <code>DOC-R00-DS_要件定義書_デジタル庁様式.docx</code>）</li>
+</ul>
+<p><strong>今の文書</strong></p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>名前</th>
+<th>形式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DOC-X01</code></td>
+<td>成果物一覧</td>
+<td>HTML・Excel</td>
+</tr>
+<tr>
+<td><code>DOC-X02</code></td>
+<td>用語集</td>
+<td>HTML</td>
+</tr>
+<tr>
+<td><code>DOC-X03</code></td>
+<td>RFP 対応表</td>
+<td>HTML</td>
+</tr>
+<tr>
+<td><code>DOC-P01</code> / <code>DOC-P01-DS</code></td>
+<td>PJ 計画書 / 同（デジタル庁様式）</td>
+<td>HTML・Word / Word</td>
+</tr>
+<tr>
+<td><code>DOC-P02-DS</code></td>
+<td>WBS（デジタル庁様式）</td>
+<td>Excel</td>
+</tr>
+<tr>
+<td><code>DOC-P11</code></td>
+<td>問合せ一覧</td>
+<td>HTML・Excel</td>
+</tr>
+<tr>
+<td><code>DOC-P12-DS</code></td>
+<td>課題管理簿（デジタル庁様式）</td>
+<td>Excel</td>
+</tr>
+<tr>
+<td><code>DOC-P13-DS</code></td>
+<td>リスク管理簿（デジタル庁様式）</td>
+<td>Excel</td>
+</tr>
+<tr>
+<td><code>DOC-P14</code></td>
+<td>決定の記録</td>
+<td>HTML</td>
+</tr>
+<tr>
+<td><code>DOC-R00-DS</code></td>
+<td>要件定義書（デジタル庁 標準テンプレート。業務・システム・非機能を 1 冊）</td>
+<td>Word</td>
+</tr>
+<tr>
+<td><code>DOC-R01</code></td>
+<td>業務要件定義書</td>
+<td>HTML・Word</td>
+</tr>
+<tr>
+<td><code>DOC-R02</code></td>
+<td>システム要件定義書</td>
+<td>HTML・Word</td>
+</tr>
+<tr>
+<td><code>DOC-R11-IPA</code></td>
+<td>非機能要求グレード 活用シート</td>
+<td>Excel</td>
+</tr>
+<tr>
+<td><code>DOC-D01</code></td>
+<td>基本設計書</td>
+<td>HTML・Word</td>
+</tr>
+</tbody>
+</table>
+<h3 id="s-5-2-成果物一覧と文書の体裁">5.2 成果物一覧と文書の体裁</h3>
+<ul>
+<li><strong>文書は 2 層で作る</strong>（オーナーの方針 2026-12-19）: HTML・PowerPoint にするのは、図で見やすくして全体を掴ませ、詳細は文書と表で決めて認識をずらさないため。章ごとに図と詳細の表を対にし、同じ YAML から出し、図の要素は ID で詳細の行（<code>#id-{ID}</code>）にリンクする。図解の担当 <code>doc-visualizer</code> が要件定義・設計のチームの最後の段で、図の元が揃っているかと、図と詳細の食い違いを画像で確かめる。レビューにも「図と詳細」の観点がある</li>
+<li>図は原本の YAML から自動で描く（<code>tools/diagrams.py</code>）: 業務フロー（スイムレーン ＋ 手順の詳細の表）・ステークホルダーの関係図と影響度 × 関心度・体制図・スコープ図・アーキテクチャ全体図と外部 IF の図（使う技術のアイコン。アイコンは <code>templates/icons/</code>、出典と使用条件は同じ場所の <code>NOTICE.md</code>）・ガントチャート・見積の内訳・リスクの地図・RFP の網羅</li>
+<li>
+<p>生成した HTML は GitHub Pages で読む（workflow <code>docs-pages</code>。main がトップ、開いている PR は <code>pr/{番号}/</code> のプレビュー）。<code>/new-project</code> で Pages を有効にするかを聞く</p>
+</li>
+<li>
+<p>成果物一覧 <code>DOC-X01</code> は目録から生成する（<code>deliverables/</code> の Excel と <code>deliverables/index.html</code>）。列は ID・名前・工程・形式・様式・元の YAML・状態・承認した版・最終の生成日・外部の番号・ファイル。まだ出ていない文書も「未着手」で行を出す。凡例は同じブックの「凡例」シートと <code>index.html</code> に出す</p>
+</li>
+<li>Excel の選択肢（状態・優先度・リスクの度合いなど）は <code>docs/lists.yaml</code> の 1 か所で管理し、該当の列に入力規則（プルダウン）を付ける。原本の YAML の値がリストに無ければ検査で警告する</li>
+<li>文書を生成したら、どのチームも<strong>見た目の確認</strong>（Skill <code>visual-check</code>）を通してからコミットする。HTML は Playwright で撮り、Word・Excel・PowerPoint は、手元に Windows の Office があれば本物の Office（<code>tools/office_export.py</code>）、無ければ LibreOffice で PDF にしてページを画像にする（LibreOffice では出ない崩れがあるため、Office を優先する）。HTML の図には拡大・縮小（右上のボタン・図を押すと全画面）が付く。機械で崩れ（はみ出し・横に割れるシート・列幅に収まらない文字など）を見たうえで、担当が画像を見て判断し、直して作り直す（直しは 1 回まで）。案件の側では、同期で上書きされる <code>tools/</code> を直さず、目録の体裁の設定（<code>layout</code>）か原本の YAML で直す</li>
+</ul>
+<h2 id="s-6-決定の記録と実行の記録">6. 決定の記録と実行の記録</h2>
+<p><strong>決定の記録</strong>（<code>docs/00-project/decisions.yaml</code>、<code>DC-NNN</code>）</p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>decision</code></td>
+<td>決めたこと</td>
+</tr>
+<tr>
+<td><code>decided_on</code></td>
+<td>決めた日</td>
+</tr>
+<tr>
+<td><code>decided_by</code></td>
+<td>決めた人の役割（名前は書かない）</td>
+</tr>
+<tr>
+<td><code>basis</code></td>
+<td>根拠の ID（INQ・RFP・議事録の場所）</td>
+</tr>
+<tr>
+<td><code>affects</code></td>
+<td>影響を受ける ID（BR・FN・NF・EN・RL など）</td>
+</tr>
+<tr>
+<td><code>supersedes</code></td>
+<td>置き換えた前の決定</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>要件・設計の行は <code>decided_by: [DC-NNN]</code> で決定を指す</li>
+<li>問合せが「回答済み」になったら決定を 1 件起こし、問合せの <code>reflected_to</code> に DC を書く</li>
+<li>spec-check: DC の参照と <code>affects</code> の ID が実在するか。回答済みの問合せに決定が無ければ警告</li>
+</ul>
+<p><strong>実行の記録</strong>（<code>docs/00-project/runs/</code>、Git に残す）: チーム・入口・Q&amp;A の答え・きっかけ・読んだ版（タグ）・直した ID・結果（検査とレビューの点）・PR。hooks の <code>.claude/run-log/</code> は手元だけの記録で、こちらとは別。</p>
+<h2 id="s-7-技術選定の段">7. 技術選定の段</h2>
+<table>
+<thead>
+<tr>
+<th>チーム</th>
+<th>担当</th>
+<th>やること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>要件定義</td>
+<td><code>system-architect</code></td>
+<td>アーキテクチャ全体図（<code>03-system/architecture.yaml</code>。層・部品・流れ）と、技術スタックの<strong>案</strong>（<code>03-system/tech-stack.yaml</code>。候補・選んだ理由・捨てた案・つながる要件の ID）</td>
+</tr>
+<tr>
+<td>設計</td>
+<td><code>system-architect</code></td>
+<td>設計に合わせて技術スタックを<strong>確定</strong>する（<code>02-design/00-architecture/tech-stack.yaml</code>）。決めたことは決定の記録へ</td>
+</tr>
+<tr>
+<td>実装</td>
+<td><code>env-engineer</code></td>
+<td>開発を始める前に環境を用意する（Dockerfile・<code>compose.yaml</code>・<code>.devcontainer/</code>・起動の手順）。確定した技術スタックだけを読む</td>
+</tr>
+</tbody>
+</table>
+<p>既定（理由が無い限り変えない。変えるときは理由を決定の記録に書く）:
+- 開発の環境は Ubuntu（Linux）と Docker
+- RDB は PostgreSQL
+- それ以外は要件に合わせて選び、選んだ理由を BR・NF の ID につなぐ</p>
+<h2 id="s-8-インフラのチーム-インフラのリポジトリ">8. インフラのチーム（インフラのリポジトリ）</h2>
+<table>
+<thead>
+<tr>
+<th>担当</th>
+<th>やること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>infra-architect</code></td>
+<td>確定した技術スタックと非機能要件から、環境の設計（<code>infra.yaml</code>）を書く。PoC は Vercel + Neon、本番は AWS</td>
+</tr>
+<tr>
+<td><code>iac-engineer</code></td>
+<td>IaC を書く（<code>envs/</code>・<code>modules/</code>）。何で書くかは cc-sier の N41 で未決のため、Terraform を仮置きにする</td>
+</tr>
+<tr>
+<td><code>infra-reviewer</code></td>
+<td>plan の差分を、セキュリティ・コスト・壊す変更の観点で見る（読むだけ）</td>
+</tr>
+<tr>
+<td><code>deploy-engineer</code></td>
+<td>workflow を書き、反映の結果を確かめる（疎通・ヘルスチェック）</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）</li>
+<li>PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す</li>
+<li>手元で <code>terraform apply</code>・<code>terraform destroy</code>・<code>vercel --prod</code> は hooks が止める</li>
+</ul>
+<h2 id="s-9-画面-UI-UX">9. 画面（UI/UX）</h2>
+<ul>
+<li><code>ux-designer</code> と、画面を実装するときの担当は、Skill <code>frontend-design</code>（Plugin <code>frontend-design@claude-plugins-official</code>）に従う。決まりきった見た目（同じ角丸のカードの並び・飾りのグラデーション・全て大文字のラベルなど）を避ける</li>
+<li>画面の項目と動きの原本は設計の YAML（<code>specs/design/{業務}/screens/</code>）。<code>frontend-design</code> は見た目の選び方の指針</li>
+<li><code>.claude/settings.json</code> の <code>enabledPlugins</code> で有効にし、Actions は claude-code-action の <code>plugins</code> で入れる</li>
+</ul>
+<h2 id="s-10-チームの終わり方">10. チームの終わり方</h2>
+<p>各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（<code>tools/render.py</code>）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージと関門のタグは人。</p>
+<h2 id="s-11-確かめていないこと">11. 確かめていないこと</h2>
+<ul>
+<li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code>agent_type</code> が入るか</li>
+<li>Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で <code>claude plugin install</code> を別に要するか（公式ドキュメントでは要る。手元では未実行）</li>
+<li>Terraform の Neon のプロバイダの扱い（公式のものがあるかは未確認）</li>
+<li><code>/sync-projects</code> の 3 方向の判定を、実際の案件のリポジトリで回したこと</li>
+<li><code>/doc-talk</code>（壁打ち）を人と実際に回したこと。<code>bin/collect_feedback.py</code> は要望 0 件の試しのリポジトリでだけ動かした</li>
+</ul>
+</main>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.closest('.term, .file');
+    var lines = Array.prototype.map.call(box.querySelectorAll('.ln'), function (l) { return l.getAttribute('data-text'); });
+    var text = lines.filter(function (t) { return t !== null; }).join('\n');
+    var done = function () { b.textContent = 'コピーした'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('done'); }, 1600); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove(); done(); }
+  });
+});
+</script>
+</body>
+</html>

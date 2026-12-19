@@ -1,0 +1,336 @@
+"""見かけの検査（visual_check）と、生成の見かけの既定・上書き（doc_layout）、選択肢のプルダウン、成果物一覧。"""
+import pathlib
+import shutil
+import textwrap
+
+import doc_layout as DL
+import pytest
+import render
+import spec_check
+import visual_check as V
+from docx import Document
+from docx.shared import Cm
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+CATALOG = REPO / "docs/documents.yaml"
+LISTS = REPO / "docs/lists.yaml"
+
+
+def codes(rep: V.Rep, level: str | None = None) -> set[str]:
+    return {i["code"] for i in rep.issues if level is None or i["level"] == level}
+
+
+def rep_for(p: pathlib.Path) -> V.Rep:
+    return V.Rep(p, p.parent)
+
+
+# ---------------------------------------------------------------- ファイルの中身の検査
+def test_Excel_はみ出し_行の高さ不足_印刷の幅_結合の誤り_見本の印を見つける(tmp_path):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "一覧"
+    ws.column_dimensions["A"].width = 6
+    ws["A1"] = "とても長い文字列がこの狭い列からはみ出して隣のセルに重なる"
+    ws["B1"] = "隣"                                                   # E1 致命（隣が空でない）
+    ws["A2"] = "折り返すが行の高さが足りないので切れてしまう長い長い文字列です"
+    ws["A2"].alignment = Alignment(wrap_text=True)
+    ws.row_dimensions[2].height = 14                                   # E2 致命
+    for c in range(1, 30):
+        ws.cell(row=3, column=c, value="列" * 8)                       # 広いのに幅に合わせていない → E3
+    ws.merge_cells("A5:B5")
+    ws.merge_cells("B5:C5")                                            # E4 結合が重なる
+    ws["A6"] = "○○株式会社"                                            # S1
+    p = tmp_path / "a.xlsx"
+    wb.save(p)
+    r = rep_for(p)
+    V.check_xlsx(p, r)
+    assert {"E1", "E2", "E3", "S1"} <= codes(r, "fatal")
+    assert "E4" in codes(r)
+
+
+def test_Excel_生成の既定で整えれば致命は出ない(tmp_path):
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["ID", "内容", "状態"])
+    for i in range(40):
+        ws.append([f"X-{i:02d}", "折り返して読める長さの説明の文章です。" * 3, "未着手"])
+    DL.fit_columns(ws, [1, 2, 3], (1, 1), 2, ws.max_row, {})
+    DL.fit_rows(ws, 2, ws.max_row)
+    DL.print_setup(ws, (1, 1), {}, freeze="A2")
+    p = tmp_path / "b.xlsx"
+    wb.save(p)
+    r = rep_for(p)
+    V.check_xlsx(p, r)
+    assert codes(r, "fatal") == set()
+    ws2 = load_workbook(p).active
+    assert ws2.page_setup.fitToWidth == 1 and ws2.sheet_properties.pageSetUpPr.fitToPage
+    assert ws2.print_title_rows and ws2.freeze_panes == "A2"
+    assert ws2.row_dimensions[2].height > 15                         # 中身から行の高さを決めた
+
+
+def test_Word_本文より広い表と空の見出しを見つけ_fit_table_で収まる(tmp_path):
+    doc = Document()
+    doc.add_heading("中身の無い節", level=1)                             # W3（次も同じ段の見出し）
+    doc.add_heading("次の節", level=1)
+    t = doc.add_table(rows=2, cols=3)
+    for col in t.columns:
+        col.width = Cm(12)                                             # 36cm > A4 の本文の幅 → W1
+    p = tmp_path / "a.docx"
+    doc.save(p)
+    r = rep_for(p)
+    V.check_docx(p, r)
+    assert "W1" in codes(r, "fatal") and "W3" in codes(r)
+    DL.fit_table(doc, t, doc.sections[0])
+    doc.save(p)
+    r = rep_for(p)
+    V.check_docx(p, r)
+    assert "W1" not in codes(r) and "W4" not in codes(r)               # 幅に収まり、罫線もある
+
+
+def test_PowerPoint_枠からはみ出す文字とスライドの外の図形を見つける(tmp_path):
+    from pptx import Presentation
+    from pptx.util import Emu, Pt
+    prs = Presentation()
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    tb = s.shapes.add_textbox(Emu(0), Emu(0), Emu(914400), Emu(300000))
+    from pptx.enum.text import MSO_AUTO_SIZE
+    tb.text_frame.word_wrap = True
+    tb.text_frame.auto_size = MSO_AUTO_SIZE.NONE                       # 枠が伸びない
+    tb.text_frame.text = "とても長い文章がこの小さな枠に入りきらずに下にはみ出してしまう" * 3
+    tb.text_frame.paragraphs[0].runs[0].font.size = Pt(18)
+    s.shapes.add_textbox(prs.slide_width - Emu(100000), Emu(0), Emu(914400), Emu(300000)).text_frame.text = "外"
+    p = tmp_path / "a.pptx"
+    prs.save(p)
+    r = rep_for(p)
+    V.check_pptx(p, r)
+    assert {"P1", "P2"} <= codes(r)
+
+
+# ---------------------------------------------------------------- 見かけの既定と上書き（layout）
+def test_layout_の上書き_シートごと_向き_用紙_列幅():
+    lay = {"orientation": "landscape", "paper": "A3", "sheets": {"一覧": {"font_size": 8, "col_widths": {"内容": 40}}}}
+    m = DL.merged_layout(lay, "一覧")
+    assert m["orientation"] == "landscape" and m["font_size"] == 8 and m["col_widths"] == {"内容": 40}
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["ID", "内容"])
+    ws.append(["A", "x"])
+    warns = DL.apply_col_widths(ws, m, (1, 1))
+    assert ws.column_dimensions["B"].width == 40 and not warns
+    DL.print_setup(ws, (1, 1), m, freeze="A2")
+    assert ws.page_setup.orientation == "landscape" and str(ws.page_setup.paperSize) == str(ws.PAPERSIZE_A3)
+
+
+# ---------------------------------------------------------------- 選択肢のプルダウン
+def test_プルダウンは隠しシートのリストを名前で指す():
+    lists, notes = DL.load_lists(REPO)
+    assert notes == [] and "未着手" in lists["deliverable_status"]["values"]
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["ID", "状態"])
+    DL.add_dropdown(wb, ws, 2, 2, 50, "risk_status", lists)
+    lst = wb[DL.LIST_SHEET]
+    dv = ws.data_validations.dataValidation[0]
+    assert dv.type == "list" and dv.formula1 == "L_risk_status" and "B2:B50" in str(dv.sqref)
+    assert dv.showErrorMessage and "docs/lists.yaml" in dv.error
+    ref = wb.defined_names["L_risk_status"].attr_text
+    assert ref.startswith("'リスト'!$") and [c.value for c in next(lst.iter_cols(min_col=1, max_col=1))][1:5] == \
+        lists["risk_status"]["values"][:4]
+
+
+def test_lists_yaml_の既定は原本の形の選択肢と合う():
+    import yaml
+    conf = yaml.safe_load(LISTS.read_text(encoding="utf-8"))
+    assert conf["lists"]["inquiry_status"]["values"] == ["下書き", "送付済み", "回答済み", "反映済み", "仮置き"]
+    schemas = (REPO / ".claude/skills/req-docs/references/schemas.md").read_text(encoding="utf-8")
+    for v in conf["lists"]["inquiry_status"]["values"]:
+        assert v in schemas
+
+
+# ---------------------------------------------------------------- 成果物一覧・ファイルの名前・前の ID
+def make(tmp: pathlib.Path) -> pathlib.Path:
+    (tmp / "project.yaml").write_text("project: {name: 試しの案件, business: main}\n", encoding="utf-8")
+    (tmp / "docs").mkdir(parents=True, exist_ok=True)
+    shutil.copy(CATALOG, tmp / "docs/documents.yaml")
+    shutil.copy(LISTS, tmp / "docs/lists.yaml")
+    p = tmp / "docs/01-requirements/shared/inquiries.yaml"
+    p.parent.mkdir(parents=True)
+    p.write_text(textwrap.dedent("""
+        meta:
+          title: 問合せ一覧
+          renders_to: [{doc: DOC-INQ, part: "1"}]          # 前の ID（formerly）でも入る
+        items:
+          - {id: INQ-001, question: 締めは月末ですか？, status: 下書き, kind: 不明確, stage: 要件}
+          - {id: INQ-002, question: 与信は？, status: 送り済み, kind: 抜け, stage: 要件}
+    """), encoding="utf-8")
+    return tmp
+
+
+def test_成果物一覧とファイルの名前と前の_ID(tmp_path):
+    root = make(tmp_path)
+    out = root / "deliverables"
+    res = render.render(root, out, today="2026-12-19")
+    names = sorted(p.name for p in out.rglob("*") if p.is_file())
+    assert "DOC-P11_問合せ一覧.xlsx" in names and "DOC-P11_問合せ一覧.html" in names
+    x01 = out / "DOC-X01_成果物一覧.xlsx"
+    wb = load_workbook(x01)
+    assert {"成果物一覧", "凡例"} <= set(wb.sheetnames) and wb[DL.LIST_SHEET].sheet_state == "hidden"
+    ws = wb["成果物一覧"]
+    head = [c.value for c in ws[1]]
+    assert head[:7] == ["ID", "名前", "工程", "形式", "様式", "元の YAML", "状態"]
+    rows = {r[0]: r for r in ws.iter_rows(min_row=2, values_only=True)}
+    st = head.index("状態")
+    assert rows["DOC-P11"][st] == "作成中" and rows["DOC-R01"][st] == "未着手"     # 元の YAML が無い文書も並ぶ
+    assert any(dv.formula1 == "L_deliverable_status" for dv in ws.data_validations.dataValidation)
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    assert idx.index("成果物一覧") < idx.index("凡例") < idx.index("DOC-P11_問合せ一覧.xlsx")
+    # 問合せ一覧の Excel の状態の列はプルダウン
+    q = load_workbook(out / "10-pm/DOC-P11_問合せ一覧.xlsx").active
+    assert any(dv.formula1 == "L_inquiry_status" for dv in q.data_validations.dataValidation)
+    assert res["deliverables"]
+
+
+def test_ファイル名に版を入れない(tmp_path):
+    root = make(tmp_path)
+    out = root / "deliverables"
+    render.render(root, out)
+    assert not any("_v" in p.stem for p in out.rglob("*") if p.is_file())
+    assert render.check(root, out) == []
+
+
+def test_spec_check_成果物_ID_の形と重複_前の_ID_と選択肢(tmp_path):
+    root = make(tmp_path)
+    rep = spec_check.run(root, None, False)
+    got = {(i["code"], i["level"]) for i in rep.items}
+    assert ("M4", "warn") in got                                       # 前の ID（INQ）を指している
+    assert ("L1", "warn") in got                                       # 「送り済み」は一覧に無い
+    assert not any(i["code"] in ("N1", "N2") for i in rep.items)
+    cat = (root / "docs/documents.yaml").read_text(encoding="utf-8")
+    (root / "docs/documents.yaml").write_text(cat.replace("id: DOC-P14", "id: DOC-P11").replace("id: DOC-X03", "id: DOC-Z03"),
+                                              encoding="utf-8")
+    rep = spec_check.run(root, None, False)
+    errs = {i["code"] for i in rep.items if i["level"] == "error"}
+    assert {"N1", "N2"} <= errs
+
+
+# ---------------------------------------------------------------- LibreOffice で描く（無ければ飛ばす）
+@pytest.mark.skipif(V.soffice() is None or V.jp_fonts() == 0, reason="LibreOffice か日本語のフォントが無い")
+def test_LibreOffice_で_PDF_にして撮り_ページ数を見る(tmp_path):
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["ID", "内容"])
+    for i in range(30):
+        ws.append([f"X-{i:02d}", "説明の文章です。" * 4])
+    DL.fit_rows(ws, 2, ws.max_row)
+    DL.print_setup(ws, (1, 1), {}, freeze="A2")
+    p = tmp_path / "a.xlsx"
+    wb.save(p)
+    rep = V.run(tmp_path, [str(p)], tmp_path / "shots", html=False, engine="libreoffice")
+    assert rep["summary"]["fatal"] == 0 and rep["summary"]["shots"] >= 1
+    assert all((tmp_path / "shots" / s).exists() for f in rep["files"] for s in f["shots"])
+    assert rep["files"][0]["engine"] == "libreoffice"
+
+
+# ---------------------------------------------------------------- 本物の Office で描く（Windows の Office が無ければ飛ばす。CI は飛ぶ）
+def _office(kind):
+    try:
+        return V.office_ready(kind)[0]
+    except Exception:
+        return False
+
+
+def test_Office_が無ければ_auto_は_LibreOffice_を選ぶ(monkeypatch):
+    monkeypatch.setattr(V, "office_ready", lambda kind: (False, "無い"))
+    assert V.engine_for("docx", "auto", "/usr/bin/soffice") == "libreoffice"
+    assert V.engine_for("docx", "office", "/usr/bin/soffice") is None
+    assert V.engine_for("xlsx", "auto", None) is None
+    monkeypatch.setattr(V, "office_ready", lambda kind: (True, "Word 16.0"))
+    assert V.engine_for("docx", "auto", None) == "office"
+    assert V.engine_for("docx", "libreoffice", "/usr/bin/soffice") == "libreoffice"
+
+
+@pytest.mark.skipif(not (_office("docx") and _office("xlsx")) or V.jp_fonts() == 0, reason="Windows の Word・Excel か日本語のフォントが無い")
+def test_Office_で_Word_と_Excel_を_PDF_にして撮る(tmp_path):
+    d = Document()
+    d.add_heading("見出し", 1)
+    d.add_paragraph("本文の文章です。" * 10)
+    pd = tmp_path / "a.docx"
+    d.save(pd)
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["ID", "内容"])
+    for i in range(10):
+        ws.append([f"X-{i:02d}", "説明"])
+    DL.print_setup(ws, (1, 1), {}, freeze="A2")
+    px = tmp_path / "b.xlsx"
+    wb.save(px)
+    rep = V.run(tmp_path, [str(pd), str(px)], tmp_path / "shots", html=False, engine="office")
+    assert {f["engine"] for f in rep["files"]} == {"office"}
+    assert rep["summary"]["shots"] >= 2 and rep["summary"]["fatal"] == 0
+
+
+@pytest.mark.skipif(not _office("pptx"), reason="Windows の PowerPoint が無い")
+def test_Office_の_PowerPoint_で測って下の帯に重なる表を_P3(tmp_path):
+    from pptx import Presentation
+    from pptx.util import Inches
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    band = s.shapes.add_textbox(Inches(0.5), Inches(6.56), Inches(12), Inches(0.4))
+    band.name = "詳細と注記"
+    band.text_frame.text = "詳細: 見本"
+    # 行の高さを小さく書いても、PowerPoint は字に合わせて伸ばす → 帯に重なる
+    t = s.shapes.add_table(12, 2, Inches(0.5), Inches(4.0), Inches(12), Inches(2.4)).table
+    for r in range(12):
+        t.rows[r].height = Inches(0.2)
+        t.cell(r, 0).text = "長い文章の行です。" * 2
+    p = tmp_path / "c.pptx"
+    prs.save(p)
+    rep = V.Rep(p, tmp_path)
+    V.check_pptx_office(p, rep)
+    assert any(i["code"] == "P3" and i["level"] == "fatal" for i in rep.issues)
+
+
+# ---------------------------------------------------------------- HTML の表の読みやすさ
+def test_HTML_のリンク先のファイルとアンカーが無いと_T4(tmp_path):
+    (tmp_path / "b.html").write_text('<html><body><main><p id="id-FN-001">x</p></main></body></html>', encoding="utf-8")
+    a = tmp_path / "a.html"
+    a.write_text('<html><body><main><a href="b.html#id-FN-001">ok</a><a href="b.html#id-FN-002">no</a>'
+                 '<a href="c.html#id-X-1">no file</a><a href="#id-Q-01">no</a><a href="https://example.com/">ext</a>'
+                 '</main></body></html>', encoding="utf-8")
+    rep = V.run(tmp_path, [str(a)], tmp_path / "shots", pdf=False, html=False)
+    msgs = [i["msg"] for f in rep["files"] for i in f["issues"] if i["code"] == "T4"]
+    assert len(msgs) == 3 and any("id-FN-002" in m for m in msgs) and any("c.html" in m for m in msgs)
+
+
+def _chromium() -> bool:
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            p.chromium.launch().close()
+        return True
+    except Exception:
+        return False
+
+
+@pytest.mark.skipif(not _chromium(), reason="Playwright の Chromium が無い")
+def test_HTML_の細すぎる列_固定されない見出し_薄い文字を見つけ_render_の出力は致命が出ない(tmp_path):
+    rows = "".join(f"<tr><td>ID-{i}</td><td>{'長い説明の文章です。' * 3}</td>" + "<td>x</td>" * 14 + "</tr>" for i in range(20))
+    bad = tmp_path / "bad.html"
+    bad.write_text("<html><body><main><p style='color:#bbb'>うすい文字の段落</p>"
+                   f"<table style='width:600px;table-layout:fixed'><thead><tr>{'<th>h</th>' * 16}</tr></thead>"
+                   f"<tbody>{rows}</tbody></table></main></body></html>", encoding="utf-8")
+    rep = V.run(tmp_path, [str(bad)], tmp_path / "shots", pdf=False)
+    got = {(i["code"], i["level"]) for f in rep["files"] for i in f["issues"]}
+    assert ("T1", "fatal") in got and ("T3", "warn") in got and ("H5", "fatal") in got
+    shots = [s for f in rep["files"] for s in f["shots"]]
+    assert any(s.endswith("__desktop-light__rows.png") for s in shots)
+    # render の出力（図・表・成果物一覧）は致命が 0
+    (tmp_path / "proj").mkdir()
+    root = make(tmp_path / "proj")
+    render.render(root, root / "deliverables", today="2026-12-19")
+    rep = V.run(root, None, tmp_path / "shots2", pdf=False)
+    fatal = [(f["file"], i["code"], i["msg"]) for f in rep["files"] for i in f["issues"] if i["level"] == "fatal"]
+    assert fatal == []

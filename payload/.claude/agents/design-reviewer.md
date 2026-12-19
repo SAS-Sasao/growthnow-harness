@@ -1,6 +1,6 @@
 ---
 name: design-reviewer
-description: 設計書一式を観点（データ・セキュリティ・テストのしやすさ）のどれか 1 つで採点する。読むだけ。
+description: 設計書一式を観点（データ・セキュリティ・テストのしやすさ・図と詳細・技術スタックの確定）のどれか 1 つで採点する。読むだけ。
 tools: Read, Grep, Glob, Bash
 model: opus
 color: red
@@ -24,6 +24,8 @@ color: red
 - 観点と JSON の形は `.claude/skills/review/references/viewpoints.md`
 
 ## しないこと
+- **常に在る ID**: `BR-000` は「全体に掛かる要件」として、どのファイルにも書かれていなくても在る ID として扱う（非機能要件の根拠に使う）。`BR-000` を「存在しない ID」と指摘しない
+- 問合せの候補（`C-XX-NN`）は採番前の下書き。`shared/candidates/` にあるものは指摘の対象外
 - ファイルを書かない
 
 ## 終わりの条件

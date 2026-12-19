@@ -1,7 +1,7 @@
 [project]
-name = "growthnow-trial-app"
+name = "growthnow-app"   # uv が {{...}} を名前として受け付けないため、ひな形では置き換えない
 version = "0.1.0"
-description = "GrowthNow の AI チームを試す架空の案件（医療機器の卸の販売管理。BtoB・フルスクラッチ）"
+description = "{{PROJECT_NAME}}"
 requires-python = ">=3.12"
 dependencies = []
 
@@ -12,6 +12,11 @@ dev = [
   "pyyaml==6.0.5",
   "openpyxl==3.1.5",
   "gherkin-official==43.1.1",
+  "python-docx==1.2.0",
+  "xlrd==2.0.2",
+  "playwright==1.66.1",
+  "pymupdf==2.3",
+  "python-pptx==1.0.2",
 ]
 
 [tool.pytest.ini_options]

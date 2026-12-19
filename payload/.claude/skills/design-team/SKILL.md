@@ -1,36 +1,69 @@
 ---
 name: design-team
-description: 設計チームを編成し、承認した要件の版から基本設計書・AI 用の設計書（Gherkin と詳細の YAML）・単体テスト仕様を作る。設計の担当が手元で起動する。「設計を始める」「設計チーム」と言われたときに使う。
-argument-hint: "[要件のタグ（例: req/v1）]"
+description: 設計チームを編成し、承認した要件の版から、技術スタックの確定・基本設計書・AI 用の設計書（Gherkin と詳細の YAML）・単体テスト仕様を作る、または直す。設計の担当が手元で起動する。「設計を始める」「設計チーム」「要件の改訂を設計に反映する」と言われたときに使う。
+argument-hint: "[要件のタグ（例: req/v1）] [--mode 初回|改訂|続き] [--limit 分] [--run 実行の記録のパス]"
 disable-model-invocation: true
 ---
 
 # 設計チーム（リード）
 
-あなたは設計チームの**リード**。要件の版 `$ARGUMENTS` を固定して読む（`git show $ARGUMENTS:docs/01-requirements/...`）。**承認していない版は読まない。** タグが無ければ止めて、要件の承認を待つよう伝える。
+あなたは設計チームの**リード**。要件は承認した版（タグ `req/vN`）を固定して読む（`git show req/vN:docs/01-requirements/...`）。**承認していない版は読まない。** タグが無ければ止めて、要件の承認を待つよう伝える。
 
-## 進め方
+引数: `$ARGUMENTS`
+
+## 0. 実行のモード
+
+`/pj` から渡された答えがあれば使う。無ければ `.claude/skills/pj/references/qa.md` の Q&A を出す（Q2 は「設計まで」で固定）。実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-design.yaml` に `read_versions.req` を書く。
+
+## 1. 初回
 
 | 順 | 立てる担当 | 出すもの |
 |---|---|---|
-| 1 | system-architect | C4 のコンテナ・横断的な概念・ADR・諸元（ほかの担当の前提） |
+| 1 方式と技術の確定 | system-architect | `docs/02-design/00-architecture/`: C4 のコンテナ・横断的な概念・諸元と、**技術スタックの確定（tech-stack.yaml）**。要件の案（`03-system/tech-stack.yaml`）から変えたもの・決めたものは決定の記録（`DC-NNN`）に起こす |
 | 2 データと構造 | data-architect・module-designer・interface-designer | エンティティ定義・CRUD・モジュール構成・外部 IF・API |
-| 3 機能と画面 | function-designer・ux-designer | 機能設計書・決定表・画面・帳票・バッチ |
+| 3 機能と画面 | function-designer・ux-designer | 機能設計書・決定表・画面・帳票・バッチ（画面は Skill `frontend-design` に従う。`.claude/rules/ui.md`） |
 | 4 仕様 | spec-writer・test-designer → spec-challenger | Gherkin・単体テスト仕様。challenger が攻める |
+| 5 図解（見せる層） | doc-visualizer | 目録の章ごとの図（構成図・データの図・画面遷移・処理の流れ）とキャプション、生成した文書 | 全章に図か「要らない理由」がある。図と定義の表が食い違わない（PNG を見て確かめる） |
 
-チームメイトは段ごとに 3〜5 人まで。Agent Teams が使えないときは同じ名前の Subagent を順に呼ぶ。YAML の形は `.claude/skills/design-docs/references/schemas.md` をパスで渡す。
+チームメイトは段ごとに 3〜5 人まで。Agent Teams が使えないときは同じ名前の Subagent を呼ぶ。YAML の形は `.claude/skills/design-docs/references/schemas.md` をパスで渡す。
 
 各段の後に:
 1. `uv run python tools/spec_check.py` を回す（D・G・U）
 2. data-architect が書いたら `uv run python tools/gen_ddl.py` で DDL を作る
 3. 設計できない粒度の要件は、推測で埋めずに問合せの候補として要件定義のリード（PM）に回す
+4. 実行の記録に段の結果を足し、上限の残りを確かめる（`qa.md` §6）
 
-## レビューと凍結
+## 2. 改訂（要件の版が上がった・設計への指摘が来た）
 
-1. `design-reviewer` を観点（データ・セキュリティ・テストのしやすさ）ごとに呼ぶ。0.85 未満は 1 回だけ直す
-2. `spec_check.py --release spec` が通ることを確かめる
-3. 人（設計の担当・PM・業務の担当）が承認したら、Actions の `spec-release` を起動してもらう（`gh workflow run spec-release -f version=N`）。**タグは手で打たない**
+1. `uv run python tools/impact.py --from <前の req/vN> --to <新しい req/vN>` で、変わった要件の ID と、それを指す設計書（画面・API・エンティティ・決定表・シナリオ・UT）を出す
+2. 出てきたファイルの担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる
+3. spec-writer・test-designer は、Skill `spec-gen`・`test-plan` の「改訂のとき」に従う。期待値を変えたものは PR の本文に「前 → 後」の表を置く
+4. 前の凍結の版との差を確かめる: `uv run python tools/impact.py --from <前の spec/vN>`。実装のループに渡す feature の一覧を PR の本文に書く
 
-## 終わりの報告
+## 3. 続き
 
-書いたファイルと件数、spec-check の結果、レビューの点、問合せに回したもの、確かめていないこと。
+前回の実行の記録の `stages` を読み、終わった段は飛ばす。
+
+## 4. レビュー
+
+段 5 の後に `design-reviewer` を観点（データ・セキュリティ・テストのしやすさ・図と詳細・技術スタックと非機能要件の合致）ごとに呼ぶ。「図と詳細」の観点には、生成した文書と `visual_check` の PNG のパスを渡す。0.85 未満は 1 回だけ直す。
+
+## 5. 終わり方（必ず PR まで出す）
+
+1. `uv run python tools/spec_check.py`・`uv run python tools/gen_ddl.py --check`・`uv run python tools/render.py`（人が読む形は `deliverables/`。Git で管理する）
+   - 続けて Skill `visual-check`。崩れは原本・`layout:` で直して作り直す（1 回まで）。残りは PR に書く
+2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project deliverables` → commit → `git push origin <ブランチ>`
+3. `gh pr create --draft`。本文: 読んだ要件の版・入口・書いた/直したファイルと件数・spec-check の結果・レビューの点・確定した技術スタック・起こした決定・問合せに回したもの・**確かめていないこと**
+4. 実行の記録を閉じて同じ PR に push する
+
+## 6. 凍結
+
+1. `spec_check.py --release spec` が通ることを確かめる
+2. 人（設計の担当・PM・業務の担当）が承認したら、Actions の `spec-release` を起動してもらう（`gh workflow run spec-release -f version=N`）。**タグは手で打たない**
+
+## しないこと
+
+- 待つために `sleep` で時間を使わない
+- 一時のファイル・スクリプトは `.claude/state/tmp/` に置く（Git に入らない）。`/tmp`・`out/` に置かない
+- 設計で見つけた問合せの候補は、担当が `docs/01-requirements/shared/candidates/{担当}.yaml` に `C-{略}-NN` で書く（stage は「設計」）。段の終わりにリードが `uv run python tools/inquiries.py merge` → `link` を回す
+- 確定していない技術を設計に持ち込まない（要るなら決定の記録の候補にして人に回す）

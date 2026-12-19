@@ -1,0 +1,93 @@
+# ハーネスの共通の決まり（汎用版 growthnow-harness が配る。案件の側で直さない）
+
+このファイルは汎用版の `/sync-projects` で上書きされる。案件に固有のことは `CLAUDE.md` に書く。直したいときは汎用版に PR を出す。
+
+## 始め方
+
+`claude` を起動して **`/pj`**。Q&A で入口（初回・改訂・PoC・続き・壁打ち）・どのチームまで進めるか・環境・実行時間の上限（既定 180 分）・入力のパスを決め、チームの Skill を順に呼ぶ。
+
+## チームと触ってよい場所
+
+| チーム | 起動 | 書いてよい場所 |
+|---|---|---|
+| 要件定義 | `/req-team`（人の手元。PM） | `docs/01-requirements/`・`docs/00-project/` |
+| 設計 | `/design-team`（人の手元。設計の担当） | `docs/02-design/`・`specs/`・`docs/00-project/` |
+| 実装 | `/env-setup`（環境）→ `/build-loop`（Issue のラベル `loop:run` で Actions。手元でも試せる） | `src/`・`tests/`・`Dockerfile`・`compose.yaml`・`.devcontainer/` |
+| PoC | `/poc` | `poc/` |
+| インフラ | インフラのリポジトリの `/infra-team` | インフラのリポジトリ |
+
+担当ごとの書き込みの範囲は `.claude/hooks/policy.json` が決め、hooks が止める。原本の YAML の置き場所と、どの文書の元か（`meta.renders_to`）は `docs/documents.yaml` と各 Skill の YAML の形に従う。
+
+## 文書の考え方: 図で見せる層 ＋ 詳細で決める層
+
+HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ、詳細は文書と表で決めて認識をずらさない**ため（オーナーの方針）。どのチームもこの 2 層で作る。
+
+| 決まり | 中身 |
+|---|---|
+| 章ごとに対にする | 各章は「図（全体・流れ・関係を見せる）」と「詳細の表（1 行 1 件で決めたことを書く）」を対にする。図が要らない章は目録に理由を書く |
+| 同じ原本から出す | 図と表は同じ YAML から生成する。**図にしか無い情報・表と食い違う図を作らない**（手で描いた図を貼らない） |
+| ID でつなぐ | 図の要素・スライドの表の行は原本の ID を持ち、詳細の行（`#id-{ID}`）へリンクする |
+| 省いたものを示す | 図で省いた分（「他 N 件」・折り返しで落とした文字）は「詳細は表 X」と示す |
+| スライド | 1 枚 1 メッセージ（題 = 結論の一文）。細部は文書・付録の表を「詳細: DOC-… §…」で指す |
+| 図の元を書く担当 | 図に要る項目（業務の手順の順序・担当、連携の向き、期間など）は、YAML を書く担当が書く。足りなければ図解の担当（`doc-visualizer`）が書いた担当に返す |
+
+## 人の関門
+
+1. **要件の承認** — タグ `req/vN`。打つのは workflow `req-release` だけ。設計チームは承認した版しか読まない
+2. **設計の承認（仕様書の凍結）** — タグ `spec/vN`。打つのは workflow `spec-release` だけ。実装は凍結した版しか読まない
+3. **受入** — 人が E2E のエビデンスを見て PR を承認する
+4. **本番の反映** — インフラのリポジトリで、環境ごとの承認（GitHub の environment）を通す
+
+関門を越えずに次のチームへ進まない。
+
+## 記録
+
+- **決定の記録**（`docs/00-project/decisions.yaml`、`DC-NNN`）: 決めたこと・日・決めた人の役割・根拠・影響を受ける ID。要件・設計の行は `decided_by` で指す
+- **実行の記録**（`docs/00-project/runs/`）: 入口・Q&A の答え・きっかけ・読んだ版・直した ID・結果・PR。Git に残す
+- 改訂では `uv run python tools/impact.py` で、変わった ID と影響する範囲を出してから直す
+
+## やってはいけないこと
+
+- 仕様書（`specs/`）とテストの期待値を実装で直す。検査やテストを弱める・消す・飛ばす
+- `db/schema.sql`・`db/migrations/` を手で書く（`tools/gen_ddl.py` が作る）
+- タグ `req/*`・`spec/*` を手で打つ。force push。main へ直接 push する
+- クラウドへの反映・削除を手元で打つ（`terraform apply`・`vercel --prod` など。反映は Actions だけ）
+- 発注元名・個人の名前・メールアドレスを要件や仕様に書く（記号か役割で書く）
+- 決まっていないことを推測で埋める。**問合せ一覧（`INQ-NNN`）か未決（`Q-NN`）にする**
+- 確定していない技術を持ち込む（`.claude/rules/tech-stack.md`）
+- 待つために `sleep` で時間を使う。一時のファイル・スクリプトを `/tmp`・`out/`・リポジトリの管理下に置く（**一時のファイルは `.claude/state/tmp/` に置く。Git に入らない**）
+
+## 検査
+
+```bash
+uv sync                                         # 初回
+uv run python tools/spec_check.py               # ID のつながり・用語・タグ・網羅・置き場所と meta
+uv run python tools/spec_check.py --release req # 要件のタグを打てるか
+uv run pytest -q                                # テスト
+uv run python tools/gen_ddl.py --check          # DDL が YAML と合っているか
+uv run python tools/render.py                   # 人が読む形（deliverables/ に文書の HTML・Word・Excel。Git で管理する）
+uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか（spec-check の workflow でも見る）
+uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check）
+uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と影響する範囲
+```
+
+## 終わり方と完了の言い方
+
+- 各チームは最後に、検査 → 人が読む形の生成 → **見かけの検査（Skill `visual-check`。崩れは原本か `layout:` で直す。1 回まで）** → コミット → push → **ドラフトの PR** まで出す。マージと関門のタグは人
+- 主張ではなく証拠を書く（実行したコマンドと出力、ファイルの場所）。確かめていないことは「未確認」と書く
+
+## 成果物と選択肢
+
+- **成果物一覧**: `deliverables/DOC-X01_成果物一覧.xlsx` と `deliverables/index.html` の先頭。目録は `docs/documents.yaml`（成果物 ID の付け方は同じファイルの `legend`。凡例のシートにも出る）
+- **置き場所**: 人が読む成果物は `deliverables/`（生成物・Git で管理・Pages の公開元）。工程ごとのフォルダ（`00-common`・`10-pm`・`20-requirements`・`30-design`・`40-test`・`50-build`・`60-infra`）は成果物 ID の工程の文字で決まる。共通の見た目は `deliverables/assets/`。`docs/` は原本の YAML・目録・様式と選択肢の設定で、人が直接読むものではない
+- **HTML の文書**: 章ごとに図（見せる層。目録の `figures`）→ 表（詳細の層）。表と図の中の ID は定義の行へのリンク（文書をまたいでも飛ぶ）。章に図も `no_figure`（要らない理由）も無いと spec_check が F1 で警告する
+- ファイルの名前: `{成果物 ID}_{名前}.{拡張子}`。**版はファイル名に入れない**（承認のたびに名前が変わると Git の履歴と Pages のリンクが切れる）。版（承認のタグ `vN`、変えた後は `v{N+1}案`）は表紙と成果物一覧に出す
+- 生成した HTML は GitHub Pages で読む（workflow `docs-pages`。main がトップ、開いている PR は `pr/{番号}/` のプレビュー）。PR の画面では HTML は描画されない
+- **選択肢**（状態・種類・高中低・レベル）: `docs/lists.yaml`。Excel ではプルダウンになり、spec_check の L1 が原本の値を照合する。案件で足してよい
+
+## 詳細
+
+- 書き方の決まり: `.claude/rules/`（対象のパスを触ると読み込まれる）
+- YAML の形: `.claude/skills/req-docs/references/schemas.md`・`.claude/skills/design-docs/references/schemas.md`
+- Q&A と実行の記録の形: `.claude/skills/pj/references/qa.md`
+- 担当（Subagent）: `.claude/agents/`

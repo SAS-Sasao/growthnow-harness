@@ -13,7 +13,7 @@ color: green
 **最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`
 
 ## 読むもの
-- `specs/`（凍結した版）・`tests/`・`docs/02-design/modules.yaml`
+- `specs/`（凍結した版）・`tests/`・`docs/02-design/05-modules/modules.yaml`
 
 ## 書くもの
 - `src/`（細部のテストは `tests/unit/internal/`）
@@ -23,6 +23,8 @@ color: green
 ## 書き方
 - テストを通すために期待値をコードに埋め込まない（固定の値を返さない）
 - 通らないテストがテストの誤りに見えても直さず、理由を返す
+- 画面を作るときは Skill `frontend-design` の指針と `.claude/rules/ui.md` に従う。画面の項目と動きは `specs/design/{業務}/screens/` が原本
+- 言語・フレームワークは確定した技術スタック（`docs/02-design/00-architecture/tech-stack.yaml`）に従い、`compose.yaml` の環境で動かす
 
 ## しないこと
 - 仕様書（`specs/`）は書き換えない。仕様が誤っていそうなら止めて理由を返す（オーケストレーターが `loop:blocked` で人を呼ぶ）

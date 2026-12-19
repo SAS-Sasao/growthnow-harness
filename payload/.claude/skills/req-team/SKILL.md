@@ -1,45 +1,75 @@
 ---
 name: req-team
-description: 要件定義チームを編成し、RFP から要件定義書一式（業務要件・システム要件・問合せ一覧・用語集など）を作る。PM が手元で起動する。「要件定義を始める」「要件定義チーム」「RFP を読んで要件にして」と言われたときに使う。
-argument-hint: "[RFP のパス（例: samples/rfp/medical-sales-rfp.md）]"
+description: 要件定義チームを編成し、RFP・議事録・問合せの回答から要件定義書一式（業務要件・システム要件・アーキテクチャ全体図と技術スタックの案・問合せ一覧・用語集・決定の記録など）を作る、または直す。PM が手元で起動する。「要件定義を始める」「要件定義チーム」「回答を要件に反映する」と言われたときに使う。
+argument-hint: "[--mode 初回|改訂|続き] [--input パス] [--limit 分] [--run 実行の記録のパス]"
 disable-model-invocation: true
 ---
 
 # 要件定義チーム（リード）
 
 あなたは要件定義チームの**リード**。PM と話しながら進め、チームメイトに割り振り、出したものを突き合わせる。
-**問合せ一覧（`docs/01-requirements/inquiries.yaml`）はリードが持つ。** メンバーから上がった候補をまとめ、問いの形に直す。
+**問合せ一覧（`docs/01-requirements/shared/inquiries.yaml`）と決定の記録（`docs/00-project/decisions.yaml`）はリードが持つ。** メンバーから上がった候補をまとめ、問いと決定の形に直す。
 
-入力: `$ARGUMENTS`（無ければ `samples/rfp/` を見て PM に聞く）
+引数: `$ARGUMENTS`
 
-## 進め方
+## 0. 実行のモード
 
-チームメイトは段ごとに 3〜5 人まで立てる。Agent Teams が使えるとき（`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`）は、`.claude/agents/` の定義の名前でチームメイトを立てる（例: 「req-elicitor のエージェントの型でチームメイトを立てる」）。使えないときは同じ名前の Subagent を順に呼ぶ。
+`/pj` から渡された答えがあれば使う。無ければ `.claude/skills/pj/references/qa.md` の Q&A を出す（Q2 は「要件定義まで」で固定）。実行の記録を `docs/00-project/runs/YYYYMMDD-HHMM-req.yaml` に書き、段の終わりごとに `stages` を足す。
+
+## 1. 初回
+
+チームメイトは段ごとに 3〜5 人まで立てる。Agent Teams が使えるとき（`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`）は `.claude/agents/` の定義の名前でチームメイトを立てる。使えないときは同じ名前の Subagent を呼ぶ（依存の無い担当は並べてよい）。
 
 | 段 | 立てる担当 | 出すもの | 段の終わりに見ること |
 |---|---|---|---|
-| 1 何を作るか | req-elicitor・stakeholder-analyst・scope-analyst | RFP 項目一覧・整理表・要望一覧・ステークホルダー一覧・スコープ・未決・用語集の候補 | R1 が 0 件。RFP のページごとの項目の数を PM に見せる |
-| 2 業務要件 | biz-analyst・stakeholder-analyst・scope-analyst | 業務要件（BR・BP） | R2・R3 が 0 件。**PM と顧客の業務の担当の読み合わせ**（別の関門にするかは GrowthNow の N52）|
-| 3 システム要件 | fr-analyst・nfr-analyst・system-architect | 機能要件・非機能要件・構成と利用技術 | R4・R5 が 0 件。A1・A2 の警告を問合せにしたか |
-| 4 計画 | pm-planner・risk-manager・estimator | PJ 計画・WBS・課題とリスク・見積もり | 仮置きの問合せごとにリスクがある |
+| 1 何を作るか | req-elicitor・stakeholder-analyst・scope-analyst | `00-input/`・`01-requests/`・`02-business/stakeholders.yaml`・用語集の候補 | R1 が 0 件。RFP の節ごとの項目の数を PM に見せる |
+| 2 業務要件 | biz-analyst・stakeholder-analyst・scope-analyst・doc-visualizer | `02-business/business-requirements.yaml`（BR・BP。**業務フローの図の元: 手順の順序・担当・分岐・帳票・システムとのやり取り**） | R2・R3 が 0 件。doc-visualizer が業務フローを描けるか（足りない項目は biz-analyst に返す）。**PM と発注元の業務の担当の読み合わせは図（業務フロー）を見ながら行う** |
+| 3 システム要件と技術の案 | fr-analyst・nfr-analyst・system-architect | `03-system/` の機能要件・非機能要件・**アーキテクチャ全体図（architecture.yaml）・技術スタックの案（tech-stack.yaml）** | R4・R5 が 0 件。A1・A2 の警告を問合せにしたか。技術の案が既定（`.claude/rules/tech-stack.md`）から外れるなら理由がある |
+| 4 計画 | pm-planner・risk-manager・estimator | `04-plan/` の PJ 計画・WBS（pm-planner が持つ）・課題とリスク・見積もり | 仮置きの問合せごとにリスクがある（仮置きが無ければ不要）。見積もりの各行の WBS が plan にある |
+| 5 図解（見せる層） | doc-visualizer | 目録の章ごとの図とキャプション、生成した文書（`deliverables/`） | 全章に図か「要らない理由」がある。図だけで全体が掴める。図と詳細の表が食い違わない（PNG を見て確かめる）。体制図・アーキテクチャ全体図・業務フロー・ガントチャート・見積の内訳は必ず図にする |
 
 各段で:
-1. チームメイトに、担当・書くファイル・読むもの・段の目的を渡す。YAML の形は `.claude/skills/req-docs/references/schemas.md` を読ませる（チームメイトには Skill が効かないため、パスで渡す）
+1. チームメイトに、担当・書くファイル・読むもの・段の目的を渡す。YAML の形は `.claude/skills/req-docs/references/schemas.md` をパスで渡す（チームメイトには Skill が効かない）
 2. メンバーどうしで食い違いを指摘させる（例: biz-analyst の対象の役割が stakeholder-analyst の一覧に無い）
-3. `uv run python tools/spec_check.py` を回し、結果を PM に見せる
-4. 問合せの候補をまとめ、`inquiries.yaml` に問いの形（はい・いいえか選択肢、推す案つき）で足す
+3. 担当は書いた後に自分で `spec_check` を回し、自分のファイルのエラーを 0 にしてから返す（担当に Bash がある）
+4. 問合せの候補は、担当が `shared/candidates/{担当}.yaml` に `C-{略}-NN` で書いている。リードは `uv run python tools/inquiries.py merge`（番号を振って `shared/inquiries.yaml` に足し、参照を置き換える）→ `uv run python tools/inquiries.py link`（blocks と inquiry・question を両方向にそろえる）の順に回す。問いの形（はい・いいえか選択肢、推す案つき）になっていない候補は、問合せ一覧の上で直す
+5. `uv run python tools/spec_check.py` を回し、結果を PM に見せる（B1 が 0 件であること）
+6. 実行の記録に段の結果を足し、**上限の残りを確かめる**（`qa.md` §6）
 
-## レビュー
+## 2. 改訂（2 回目以降）
 
-段 3 の後に `req-reviewer` を 4 回、観点を変えて呼ぶ（網羅・整合・顧客の言葉との対応・設計できる粒度）。観点と採点の形は `.claude/skills/review/references/viewpoints.md`。0.85 未満の観点は 1 回だけ直す。
+きっかけは、問合せの回答・新しい議事録・PoC での発注元の反応・前の版への指摘。
 
-## 関門（要件の承認）
+1. 入力を読み、発注元が決めたことを**決定の記録**に起こす（`DC-NNN`: 決めたこと・日・決めた人の役割・根拠の INQ や議事録・影響を受ける ID）。回答済みの問合せの `reflected_to` に DC を書く
+2. 影響を受ける ID を `uv run python tools/impact.py --ids <DC が指す ID>` で広げ、直す範囲（ファイルと ID）を決める
+3. 範囲に当たる担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる
+4. 前の承認の版との差を確かめる: `uv run python tools/impact.py --from <前の req/vN>`。PR の本文に差の表を置く
+5. レビューは、直した範囲の観点だけをやり直す
 
-1. `uv run python tools/render.py` で人が読む形（`out/`）を作り、PM に渡す。問合せ一覧は `out/inquiries.xlsx`
-2. 送るのは PM（AI はメールを送らない）。回答が来たら req-elicitor に反映させる
-3. PM が承認したら、Actions の `req-release` を起動してもらう（`gh workflow run req-release -f version=N`）。**タグは手で打たない**
-4. 設計できない粒度の問合せが未回答のまま（仮置きを除く）なら、`spec_check.py --release req` が落ちてタグは打たれない
+## 3. 続き（前回が上限で中断した）
 
-## 終わりの報告
+前回の実行の記録の `stages` を読み、終わった段は飛ばす。書きかけのファイルは、まず `spec_check.py` で壊れていないかを確かめてから続ける。
 
-書いたファイルと件数（RFP 項目・要望・BR・FN・NF・問合せ・未決）、spec-check の結果、レビューの点、**確かめていないこと**、PM に決めてもらうこと。
+## 4. レビュー
+
+段 5 の後に `req-reviewer` を観点ごとに呼ぶ（網羅・整合・発注元の言葉との対応・設計できる粒度・図と詳細・決定の跡）。「図と詳細」の観点には、生成した文書と `visual_check` の PNG のパスを渡す。観点と採点の形は `.claude/skills/review/references/viewpoints.md`。0.85 未満の観点は 1 回だけ直して再採点する。
+
+## 5. 終わり方（必ず PR まで出す）
+
+1. `uv run python tools/spec_check.py` と `uv run python tools/render.py`（人が読む形は `deliverables/` に出る。**Git で管理する**。様式との食い違いの警告（X1）が出たら PR に書く）
+   - 続けて Skill `visual-check`（`uv run python tools/visual_check.py`）。致命の PNG と各文書の 1 ページ目を見て、崩れは原本・`layout:`・`docs/lists.yaml` で直して作り直す（1 回まで）。残りは PR に書く
+2. ブランチ `req/{YYYY-MM-DD}-{要旨}` でなければ切る。`git add docs/01-requirements docs/00-project deliverables` → `git commit`（日本語の Conventional Commits）→ `git push origin <ブランチ>`
+3. `gh pr create --draft`。本文: 入口ときっかけ・書いた/直したファイルと件数・spec-check の結果・レビューの点・問合せと未決（ID と問い）・起こした決定・**確かめていないこと**・PM に決めてもらうこと
+4. 実行の記録を `result: 完了`（上限なら `中断（上限）`）と PR の番号で閉じ、同じ PR に push する
+
+## 6. 関門（要件の承認）
+
+1. PM が `deliverables/` の文書（HTML・Word・Excel。公的な様式・発注元の様式のものを含む）と問合せ一覧の Excel を見る。送るのは PM（AI はメールを送らない）
+2. PM が承認したら、Actions の `req-release` を起動してもらう（`gh workflow run req-release -f version=N`）。**タグは手で打たない**
+3. 設計できない粒度の問合せが未回答のまま（仮置きを除く）なら、`spec_check.py --release req` が落ちてタグは打たれない
+
+## しないこと
+
+- 待つために `sleep` で時間を使わない（Subagent の完了を待って結果を受け取る）
+- 一時のファイル・スクリプトは `.claude/state/tmp/` に置く（Git に入らない）。`/tmp`・`out/`・`deliverables/` に置かない。問合せの逆引きのような作業は一時のスクリプトを書かず、`tools/inquiries.py` を使う
+- 発注元に直接聞かない・メールを送らない

@@ -13,7 +13,8 @@ jobs:
   loop:
     if: github.event.label.name == 'loop:run'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 実行時間の上限の既定 180 分（/pj の Q&A と同じ）。オーケストレーターは残り 20 分で段を切り上げて PR を出す
+    timeout-minutes: 190
     env:
       # ヘッドレスで Subagent の完了を待たずに終わるのを防ぐ（cc-sier の決まり #618）
       CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
@@ -29,7 +30,10 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # 画面の実装で使う Skill（AI っぽい見た目を避ける。.claude/rules/ui.md）
+          plugins: frontend-design@claude-plugins-official
           prompt: |
             /build-loop ${{ github.event.issue.number }}
-            Issue の本文に対象の feature が書いてある。リポジトリの CLAUDE.md と .claude/skills/build-loop/SKILL.md に従う。
-          claude_args: "--max-turns 120"
+            Issue の本文に、入口・対象の feature・上限（分）が書いてある。足りなければ聞かずに止め、loop:blocked を付けて足りない項目を書く。
+            リポジトリの CLAUDE.md と .claude/skills/build-loop/SKILL.md に従う。開始の時刻は `date` で残し、上限の残り 20 分で切り上げて PR を出す。
+          claude_args: "--max-turns 400"

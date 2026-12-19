@@ -2,19 +2,21 @@
 
 例は架空の販売管理（受注・与信）のもの。形を示すだけで、この案件の設計ではない。
 
-基本設計（人が読む設計書の原本）は `docs/02-design/`、詳細（AI 用の設計書）は `specs/design/{業務}/`。
-業務の名前は `project.yaml` の `business`（いまは `sales`）。一覧の設計書は 1 行を ID で特定し、ほかの設計書はその ID を外部キーで持つ（特許庁の設計書関連図の考え方）。
+基本設計（人が読む設計書の原本）は `docs/02-design/` の下の工程ごとのディレクトリ、詳細（AI 用の設計書）は `specs/design/{業務}/`。
+業務の名前は `project.yaml` の `business`。一覧の設計書は 1 行を ID で特定し、ほかの設計書はその ID を外部キーで持つ（特許庁の設計書関連図の考え方）。
+`docs/02-design/` の YAML は先頭に `meta`（どの文書のどの章の元か。形は要件と同じ、`req-docs` の schemas.md）を置く。置き場所の原本は `docs/documents.yaml` の `layout`。
 
-| ファイル | 設計書 | ID | 書く担当 |
-|---|---|---|---|
-| `docs/02-design/functions.yaml` | 機能一覧・機能設計書 | `FN-NNN`（要件から引き継ぐ） | function-designer |
-| `docs/02-design/batches.yaml` | バッチ一覧 | `BT-NN` | function-designer |
-| `docs/02-design/screens.yaml` | 画面一覧・画面遷移 | `SC-NNN` | ux-designer |
-| `docs/02-design/reports.yaml` | 帳票一覧 | `RP-NN` | ux-designer |
-| `docs/02-design/interfaces.yaml` | 外部 IF 一覧・データフロー | `IF-NN` | interface-designer |
-| `docs/02-design/crud.yaml` | CRUD マトリックス | — | data-architect |
-| `docs/02-design/architecture.yaml` | C4 のコンテナ・横断的な概念・ADR・諸元 | `ADR-NNN` | system-architect |
-| `docs/02-design/modules.yaml` | モジュール構成・主要なクラス | `MD-NN` | module-designer |
+| ファイル | 設計書 | ID | 書く担当 | meta.renders_to の既定 |
+|---|---|---|---|---|
+| `docs/02-design/00-architecture/architecture.yaml` | 方式（C4 のコンテナ・横断的な概念・諸元・全体図） | `AR-NN`・`ADR-NNN` | system-architect | DOC-D01 1 |
+| `docs/02-design/00-architecture/tech-stack.yaml` | 技術スタック（**確定**） | `TS-NN`（要件の案を引き継ぐ） | system-architect | DOC-D01 2 |
+| `docs/02-design/01-functions/functions.yaml` | 機能一覧・機能設計書 | `FN-NNN`（要件から引き継ぐ） | function-designer | DOC-D01 3 |
+| `docs/02-design/01-functions/batches.yaml` | バッチ一覧 | `BT-NN` | function-designer | DOC-D01 3 |
+| `docs/02-design/02-screens/screens.yaml` | 画面一覧・画面遷移 | `SC-NNN` | ux-designer | DOC-D01 4 |
+| `docs/02-design/02-screens/reports.yaml` | 帳票一覧 | `RP-NN` | ux-designer | DOC-D01 4 |
+| `docs/02-design/03-interfaces/interfaces.yaml` | 外部 IF 一覧・データフロー | `IF-NN` | interface-designer | DOC-D01 5 |
+| `docs/02-design/04-data/crud.yaml` | CRUD マトリックス | — | data-architect | DOC-D01 6 |
+| `docs/02-design/05-modules/modules.yaml` | モジュール構成・主要なクラス | `MD-NN` | module-designer | DOC-D01 7 |
 | `specs/design/{業務}/entities/*.yaml` | エンティティ定義（1 ファイル 1 エンティティ） | `EN-NNN` | data-architect |
 | `specs/design/{業務}/openapi.yaml` | API 定義（OpenAPI 3.1） | `API-NNN`（`x-id`） | interface-designer |
 | `specs/design/{業務}/screens/*.yaml` | 画面の詳細（項目・入力チェック） | `SC-NNN` | ux-designer |
@@ -75,7 +77,11 @@ items:
 ## architecture.yaml / modules.yaml
 
 ```yaml
-# architecture.yaml
+# architecture.yaml（全体図の diagram は要件の architecture.yaml と同じ形。設計に合わせて描き直す）
+meta: {title: 方式, renders_to: [{doc: DOC-D01, part: "1"}]}
+diagram:
+  layers: [{id: L1, name: アプリ, components: [{id: api, name: 業務の API, tech: TS-02}]}]
+  flows: []
 containers:
   - {name: api, tech: FastAPI, responsibility: 受注の API}
 crosscutting: [{topic: 認証, decision: ""}, {topic: ログ, decision: ""}]
@@ -89,6 +95,19 @@ items:
     layer: domain                   # domain / application / adapter
     depends_on: []                  # 依存の向き（domain は何にも依存しない）
     classes: [{name: Order, kind: 集約, term: TM-001}]
+```
+
+## tech-stack.yaml（技術スタックの確定）
+
+要件定義の案（`docs/01-requirements/03-system/tech-stack.yaml`）の `TS` の ID を引き継ぎ、`status: 確定` にする。
+案から変えたもの・新しく決めたものは決定の記録（`DC`）を起こし、`decided_by` で指す。既定（Ubuntu + Docker・PostgreSQL）から外すときは理由を必ず書く。
+実装チームの `env-engineer` は、この確定したファイルだけを読んで環境を用意する。
+
+```yaml
+meta: {title: 技術スタック（確定）, renders_to: [{doc: DOC-D01, part: "2"}]}
+items:
+  - {id: TS-03, layer: RDB, choice: PostgreSQL 17, status: 確定, version: "17", decided_by: [DC-004], nf: [NF-13]}
+  - {id: TS-07, layer: 帳票, choice: TBD, status: 確定, inquiry: [INQ-031]}   # 新しく決めたもの（新しい ID）
 ```
 
 ## entities/*.yaml（エンティティ定義。DDL はここから生成する）

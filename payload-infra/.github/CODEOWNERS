@@ -1,0 +1,4 @@
+# インフラは、インフラの担当だけが承認する（cc-sier 08 §9.1）。作ったときは全て作った人
+*                       @SAS-Sasao
+/.github/workflows/     @SAS-Sasao
+/envs/aws/              @SAS-Sasao

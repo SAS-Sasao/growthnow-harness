@@ -1,0 +1,79 @@
+# 生成した文書（deliverables/）を GitHub Pages に出す。
+# - main の文書をサイトの直下、開いている PR の文書を pr/{番号}/ にプレビューとして置く
+# - PR の更新では、main の上でこの workflow を呼び直す（github-pages の環境は main からしか出せないため）
+# - 非公開のリポジトリでも、Pages のサイトは公開になることがある（GitHub のプランによる）。顧客の情報を出してよいかを先に決める
+name: docs-pages
+on:
+  push:
+    branches: [main]
+    paths: ["deliverables/**"]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ["deliverables/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  request:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: main の上で出し直しを頼む
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs-pages.yml --ref "${{ github.event.repository.default_branch }}" -R "$GITHUB_REPOSITORY"
+
+  build:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: docs-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: main
+      - name: 開いている PR の文書を集める
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          args=()
+          gh pr list -R "$GITHUB_REPOSITORY" --state open --limit 50 \
+            --json number,headRefName,isCrossRepository,title \
+            --jq '.[] | select(.isCrossRepository | not) | [.number, .headRefName, .title] | @tsv' > prs.tsv
+          while IFS=$'\t' read -r num ref title; do
+            [ -n "$num" ] || continue
+            dir="pr-$num"
+            git -C main fetch --depth 1 origin "$ref"
+            mkdir -p "$dir"
+            if git -C main archive FETCH_HEAD deliverables > "$dir.tar" 2>/dev/null; then
+              tar -xf "$dir.tar" -C "$dir"
+              args+=(--preview "$num=$dir/deliverables:$title")
+            fi
+          done < prs.tsv
+          python3 main/tools/build_pages.py --main main/deliverables "${args[@]}" --out _site
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

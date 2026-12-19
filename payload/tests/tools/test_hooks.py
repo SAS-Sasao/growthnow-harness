@@ -30,15 +30,16 @@ def bash(agent, cmd):
 
 
 def test_担当は書いてよい場所だけ書ける():
-    assert write("req-elicitor", "docs/01-requirements/rfp-items.yaml") == "allow"
-    assert write("req-elicitor", "specs/features/sales/a.feature") == "deny"
-    assert write("spec-writer", "specs/features/sales/a.feature") == "allow"
+    assert write("req-elicitor", "docs/01-requirements/00-input/rfp-items.yaml") == "allow"
+    assert write("biz-analyst", "docs/00-project/decisions.yaml") == "allow"
+    assert write("req-elicitor", "specs/features/main/a.feature") == "deny"
+    assert write("spec-writer", "specs/features/main/a.feature") == "allow"
     assert write("req-reviewer", "docs/01-requirements/x.yaml") == "deny"
 
 
 def test_実装は仕様とテストを書き換えられない():
-    assert write("implementer", "src/growthnow_trial/order.py") == "allow"
-    assert write("implementer", "specs/design/sales/rules/rl-01.yaml") == "deny"
+    assert write("implementer", "src/app/order.py") == "allow"
+    assert write("implementer", "specs/design/main/rules/rl-01.yaml") == "deny"
     assert write("implementer", "tests/unit/test_x.py") == "deny"
     assert write("implementer", "tests/unit/internal/test_y.py") == "allow"
 
@@ -49,9 +50,10 @@ def test_生成物は誰も書けない():
 
 
 def test_人のセッションは絞らないがループのオーケストレーターは書けない():
-    assert write("", "src/growthnow_trial/order.py") == "allow"
-    assert write("", "src/growthnow_trial/order.py", {"GROWTHNOW_LOOP": "1"}) == "deny"
+    assert write("", "src/app/order.py") == "allow"
+    assert write("", "src/app/order.py", {"GROWTHNOW_LOOP": "1"}) == "deny"
     assert write("", ".claude/state/note.md", {"GROWTHNOW_LOOP": "1"}) == "allow"
+    assert write("", "docs/00-project/runs/20261219-1830-build.yaml", {"GROWTHNOW_LOOP": "1"}) == "allow"
 
 
 def test_確定したテストは_test_writer_も書けない(tmp_path):
@@ -71,11 +73,41 @@ def test_Bash_の守り():
     assert bash("", "git push --force origin main") == "deny"
     assert bash("", "git tag req/v1") == "deny"
     assert bash("", "cat .env") == "deny"
-    assert bash("implementer", "sed -i 's/a/b/' specs/features/sales/a.feature") == "deny"
+    assert bash("implementer", "sed -i 's/a/b/' specs/features/main/a.feature") == "deny"
     assert bash("implementer", "echo x > tests/unit/test_x.py") == "deny"
     assert bash("implementer", "uv run pytest -q tests/unit 2>&1 | tail -5") == "allow"
-    assert bash("spec-writer", "uv run python tools/spec_check.py > /tmp/r.txt") == "allow"
+    # 担当は Bash でも書いてよい場所と .claude/state/tmp/ にしか書かない（/tmp や out/ に置かない）
+    assert bash("spec-writer", "uv run python tools/spec_check.py > /tmp/r.txt") == "deny"
+    assert bash("spec-writer", "uv run python tools/spec_check.py > .claude/state/tmp/r.txt") == "allow"
+    assert bash("biz-analyst", "echo x > src/app/x.py") == "deny"
+    assert bash("biz-analyst", "uv run python tools/spec_check.py 2>&1 | tail -3") == "allow"
     assert bash("", "echo x > db/schema.sql") == "deny"
+
+
+def test_技術選定と環境と_PoC_の書き込みの範囲():
+    assert write("system-architect", "docs/01-requirements/03-system/tech-stack.yaml") == "allow"
+    assert write("system-architect", "docs/02-design/00-architecture/tech-stack.yaml") == "allow"
+    assert write("env-engineer", "compose.yaml") == "allow"
+    assert write("env-engineer", ".devcontainer/devcontainer.json") == "allow"
+    assert write("env-engineer", "docker/app/Dockerfile") == "allow"
+    assert write("env-engineer", "src/app/main.py") == "deny"
+    assert write("poc-builder", "poc/app/page.tsx") == "allow"
+    assert write("poc-builder", "src/app/main.py") == "deny"
+    assert write("poc-builder", "specs/features/main/a.feature") == "deny"
+    assert write("implementer", "poc/app/page.tsx") == "deny"
+
+
+def test_クラウドへの反映と_main_への_push_は手元で止める():
+    assert bash("", "git push origin main") == "deny"
+    assert bash("", "git push origin HEAD:main") == "deny"
+    assert bash("", "git push origin req/2026-12-19-main-flow") == "allow"
+    assert bash("", "git push -u origin design/2026-12-19-x") == "allow"
+    assert bash("", "terraform apply -auto-approve") == "deny"
+    assert bash("", "terraform -chdir=envs/poc destroy") == "deny"
+    assert bash("", "terraform plan -out tfplan") == "allow"
+    assert bash("", "npx vercel deploy --prod") == "deny"
+    assert bash("", "npx vercel deploy") == "allow"
+    assert bash("", "neonctl branches delete poc-1") == "deny"
 
 
 def test_伏せ字():

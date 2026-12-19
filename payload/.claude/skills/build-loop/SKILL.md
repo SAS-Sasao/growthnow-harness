@@ -19,7 +19,7 @@ disable-model-invocation: true
 
 ## 1. 読む
 
-1. 最新の凍結の版を確かめる: `git tag --list 'spec/v*' --sort=-v:refname | head -1`。**無ければ止める**（設計の凍結を待つ）
+1. 最新の凍結の版を確かめる: `git tag --list 'spec/v*' --sort=-v:refname | head -1`。**無ければ止める**（設計の凍結を待つ）。部分の凍結のとき、版の本文の feature の一覧を見る: `git tag -l --format='%(contents)' <タグ> | sed -n 's/^features: //p'`。`all` でなく、この feature が一覧に無ければ**止める**（その feature の設計のレビューと凍結を待つ。loop:blocked）
 2. 凍結した版と作業のブランチで `specs/` に差が無いことを確かめる: `git diff <タグ> -- specs/`。差があれば止める
 3. 改訂のとき: `uv run python tools/impact.py --from <前の spec/vN>` で、この feature で変わったシナリオと UT を出す。直すのはそこだけ
 4. 作業の計画（対象のシナリオ・単体テスト仕様の UT）を PR の本文の表に書く

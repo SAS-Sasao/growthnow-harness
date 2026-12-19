@@ -286,7 +286,12 @@ def check_pptx(path: pathlib.Path, rep: Rep) -> None:
     from pptx.util import Emu
     prs = Presentation(str(path))
     W, H = prs.slide_width, prs.slide_height
+    from render_slides import line_crossings, line_cross_warnings   # 業務フローの線（同じ tools/ の検査を使う）
     for i, slide in enumerate(prs.slides, 1):
+        for c in line_crossings(slide):   # 箱の文字・条件の札を横切る: 致命
+            rep.fatal("P4", f"スライド {i}「{c['shape']}」", f"{c['kind']}: {c['text']}")
+        for c in line_cross_warnings(slide):   # 線どうしの交わり: 警告
+            rep.warn("P5", f"スライド {i}「{c['shape']}」", f"線どうしが交わる: {c['text']}")
         for sh in slide.shapes:
             where = f"スライド {i}「{sh.name}」"
             x, y, w, h = sh.left, sh.top, sh.width, sh.height

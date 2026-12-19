@@ -18,7 +18,8 @@
      （図で見せる層 ＋ 表で押さえる詳細の層。tools/diagrams.py の KINDS）
   P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
      画面や自動の手順に機能（fn）が無い・手順の業務の区分（phase）が phases に無い / P2 誰が（actor）・きっかけ（trigger）・終わり（outcomes）・業務の区分（phases）が分からない
-  S  図の短い名前（label）: 20 字を超える・40 字を超える文に label が無い（図の箱が大きくなる）
+  S  図の短い名前（label）: 20 字を超える・40 字を超える文に label が無い（図の箱が大きくなる）。業務フローの手順は 20 字を超えて label が無いとエラー
+  V  想定の画面（functional-requirements の screens）: V1 画面が原本に無い機能・人・業務を指す / V2 人が画面で使う機能がどの画面にも無い・screens が無い（--release req ではエラー）
   J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
   K  費用（estimate の costs）: 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のまま関門
 
@@ -711,7 +712,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 
 
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
-             "phases", "master_schedule", "gantt", "estimate", "risks", "rfp")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "phases", "master_schedule", "gantt", "screen_map", "estimate", "risks", "rfp")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -783,9 +784,11 @@ def check_flows(repo: "Repo", rep: Report):
     exts = external_names(repo)
     for bp in procs:
         flow = [s for s in (bp.get("flow") or []) if isinstance(s, dict)] if isinstance(bp.get("flow"), list) else []
-        if not flow:
-            continue
         bid = _s(bp.get("id"))
+        if not flow:
+            # 図は to_be の文から推して作るしかなく、開始・終了・担当・手段が「不明」、箱は文が入らず番号と ID になる
+            rep.warn("P2", where, f"{bid} に手順の流れ（flow）が無い（図が文から推した形になり、箱が番号と ID だけになる）")
+            continue
         outcomes = {_s(o.get("id")) for o in (bp.get("outcomes") or []) if isinstance(o, dict) and o.get("id")}
         if not _s(bp.get("trigger")):
             rep.warn("P2", where, f"{bid} に flow があるが、開始のきっかけ（trigger）が無い")
@@ -901,14 +904,39 @@ def check_flows(repo: "Repo", rep: Report):
             rep.err("P1", where, f"{bid} の終了へ辿り着けない手順: {', '.join(stuck)}（輪になっているか、終了が無い）")
 
 
+def check_states(repo: "Repo", rep: Report):
+    """P2 状態の遷移の判断（decision）の書き方（警告）。同じ from・同じ decision の行が 1 つのひし形になり、
+    各行の when が出口の条件になる（tools/diagrams.py の states_model と同じ読み方）。"""
+    where = repo.rp("business-requirements.yaml")
+    doc = repo.r("business-requirements.yaml")
+    for bp in (doc.get("processes") or [] if isinstance(doc, dict) else []):
+        st = bp.get("states") if isinstance(bp, dict) else None
+        if not isinstance(st, dict):
+            continue
+        bid = _s(bp.get("id"))
+        groups: dict[tuple[str, str], list[dict]] = {}
+        for t in st.get("transitions") or []:
+            if not isinstance(t, dict) or not _s(t.get("decision")):
+                continue
+            groups.setdefault((_s(t.get("from")), _s(t.get("decision"))), []).append(t)
+            if not _s(t.get("when")):
+                rep.warn("P2", where, f"{bid} の状態の遷移 {_s(t.get('from'))} → {_s(t.get('to'))} に判断（decision）があるが、"
+                                      "条件（when）が無い（ひし形の出口に条件が出ない）")
+        for (a, q), rows in groups.items():
+            if len({_s(t.get("to")) for t in rows}) < 2:
+                rep.warn("P2", where, f"{bid} の状態の遷移 {a} の判断「{q}」の出口が 1 つしか無い"
+                                      "（行き先が 1 つなら判断にしない。ほかの行き先の行に同じ decision を書く）")
+
+
 def check_labels(repo: "Repo", rep: Report):
-    """S1 図に出す短い名前（label）が長い / 長い文に label が無い（図の箱が大きくなる）。"""
+    """S1 図に出す短い名前（label）が長い / 長い文に label が無い（図の箱が大きくなる）。業務フローの手順はエラー（箱が番号と ID だけになる）。"""
     for name, places in LABEL_FIELDS.items():
         docs = [(repo.rp(name), repo.r(name))] + ([(repo.dp(name), repo.d(name))] if repo.d(name) else [])
         for where, doc in docs:
             if not isinstance(doc, dict):
                 continue
             long_ids: list[str] = []
+            flow_ids: list[str] = []
             for place, fields in places:
                 rows: list = []
                 if place == "processes.flow":
@@ -924,8 +952,14 @@ def check_labels(repo: "Repo", rep: Report):
                     lab = _s(row.get("label"))
                     if lab and len(lab) > LABEL_MAX:
                         rep.warn("S1", where, f"{rid} の label が {len(lab)} 字（{LABEL_MAX} 字まで）: {lab}")
-                    if not lab and any(len(_s(row.get(f))) > LONG_TEXT for f in fields):
+                    if place == "processes.flow" and not lab and any(len(_s(row.get(f))) > LABEL_MAX for f in fields):
+                        # 業務フローの箱・業務の全体の流れのセルは label が無いと番号と ID だけになる（オーナー指摘 2026-12-19）
+                        flow_ids.append(rid)
+                    elif not lab and any(len(_s(row.get(f))) > LONG_TEXT for f in fields):
                         long_ids.append(rid)
+            if flow_ids:
+                rep.err("S1", where, f"業務フローの手順で {LABEL_MAX} 字を超える文に図の短い名前（label）が無い行が {len(flow_ids)} 件"
+                        f"（{', '.join(flow_ids[:8])}{' ほか' if len(flow_ids) > 8 else ''}）。図の箱が番号と ID だけになる")
             if long_ids:
                 rep.warn("S1", where, f"{LONG_TEXT} 字を超える文に図の短い名前（label）が無い行が {len(long_ids)} 件"
                          f"（{', '.join(long_ids[:8])}{' ほか' if len(long_ids) > 8 else ''}）。図の箱が大きくなる")
@@ -992,6 +1026,71 @@ def check_master_schedule(repo: "Repo", rep: Report):
             rep.warn("J2", where, f"大日程の {pid}（{ph.get('start')}〜{ph.get('end')}）が表の範囲 {ms.get('from')}〜{ms.get('to')} の外にはみ出す")
         if (a is None or b is None) and empty(ph.get("inquiry")) and empty(ph.get("question")):
             rep.warn("J2", where, f"大日程の {pid} の月が TBD だが、止めている問合せ（inquiry）・未決（question）が無い")
+
+
+SCREEN_TYPES = ("一覧", "登録・更新", "照会", "承認", "帳票の出力", "ダッシュボード", "設定", "ログイン・認証", "取り込み")
+SCREEN_DEVICES = ("PC", "スマートフォン", "タブレット")
+
+
+def check_screens(repo: "Repo", rep: Report, release: str | None):
+    """V1 想定の画面（functional-requirements の screens）が原本に無い機能・人・業務を指す（エラー）/
+    V2 人が画面で使う機能がどの画面にも無い・screens が無い（警告。--release req では screens が無いとエラー）。"""
+    where = repo.rp("functional-requirements.yaml")
+    doc = repo.r("functional-requirements.yaml")
+    if not isinstance(doc, dict) or not items_of(doc):
+        return
+    fns = {_s(i.get("id")): i for i in items_of(doc)}
+    sh = {_s(i.get("id")) for i in items_of(repo.r("stakeholders.yaml"))}
+    br_doc = repo.r("business-requirements.yaml")
+    procs = [b for b in ((br_doc or {}).get("processes") or [] if isinstance(br_doc, dict) else []) if isinstance(b, dict)]
+    bps = {_s(b.get("id")) for b in procs}
+    screens = [x for x in (doc.get("screens") or []) if isinstance(x, dict)] if isinstance(doc.get("screens"), list) else []
+    if not screens:
+        msg = "想定の画面一覧（screens）が無い（システム要件で何がどう作られるかが見えない）"
+        (rep.err if release == "req" else rep.warn)("V2", where, msg)
+        return
+    on_screen: set[str] = set()
+    seen: set[str] = set()
+    for sc in screens:
+        sid = _s(sc.get("id")) or "?"
+        if sid in seen:
+            rep.err("V1", where, f"画面 {sid} が 2 つある")
+        seen.add(sid)
+        if not _s(sc.get("name")):
+            rep.err("V1", where, f"画面 {sid} に名前（name）が無い")
+        for f in as_list(sc.get("functions")) + as_list(sc.get("fn")):
+            f = _s(f)
+            if not f or f == "TBD":
+                continue
+            on_screen.add(f)
+            if f not in fns:
+                rep.err("V1", where, f"画面 {sid} の機能 {f} が機能要件に無い")
+        for u in as_list(sc.get("users")):
+            u = _s(u)
+            if u and u != "TBD" and sh and u not in sh:
+                rep.err("V1", where, f"画面 {sid} の使う人 {u} がステークホルダー一覧に無い")
+        for b in as_list(sc.get("bp")):
+            b = _s(b)
+            if b and b != "TBD" and bps and b not in bps:
+                rep.err("V1", where, f"画面 {sid} の業務 {b} が業務要件に無い")
+        if _s(sc.get("type")) and _s(sc.get("type")) not in SCREEN_TYPES:
+            rep.warn("V2", where, f"画面 {sid} の種類「{sc.get('type')}」が決まった語（{'・'.join(SCREEN_TYPES)}）に無い")
+        for dv in as_list(sc.get("device")):
+            if _s(dv) and _s(dv) not in SCREEN_DEVICES and _s(dv) != "TBD":
+                rep.warn("V2", where, f"画面 {sid} の端末「{dv}」が決まった語（{'・'.join(SCREEN_DEVICES)}）に無い")
+    need: dict[str, str] = {}
+    for bp in procs:
+        for st in bp.get("flow") or [] if isinstance(bp.get("flow"), list) else []:
+            if isinstance(st, dict) and _s(st.get("means")) == "screen":
+                for f in as_list(st.get("fn")):
+                    if _s(f):
+                        need.setdefault(_s(f), f"{_s(st.get('id'))} の画面の手順")
+    for fid, it in fns.items():
+        if _s(it.get("kind")) == "画面":
+            need.setdefault(fid, "機能要件の kind が画面")
+    missing = [f"{f}（{why}）" for f, why in need.items() if f not in on_screen]
+    if missing:
+        rep.warn("V2", where, f"人が画面で使う機能がどの画面にも載っていない: {len(missing)} 件（{', '.join(missing[:6])}{' ほか' if len(missing) > 6 else ''}）")
 
 
 def field_of(row: dict, path: str):
@@ -1068,9 +1167,11 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_doc_ids(repo, rep)
     check_figures(repo, rep)
     check_flows(repo, rep)
+    check_states(repo, rep)
     check_labels(repo, rep)
     check_costs(repo, rep, release)
     check_master_schedule(repo, rep)
+    check_screens(repo, rep, release)
     check_lists(repo, rep, release)
     if release == "req":
         check_release_req(repo, rep)

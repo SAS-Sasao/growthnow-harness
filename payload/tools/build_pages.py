@@ -44,19 +44,23 @@ def index_bar(previews: list[tuple[str, str]]) -> str:
     return f'<div role="note" style="{STYLE}">レビュー中の文書（プレビュー）: {items}</div>'
 
 
+# 社内向けの頁（_trace.html など、名前が _ で始まるもの）は Pages に出さない。Pages は誰でも開けるため
+INTERNAL = shutil.ignore_patterns("_*")
+
+
 def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path) -> int:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
     (out / ".nojekyll").write_text("", encoding="utf-8")
     if main and main.is_dir():
-        shutil.copytree(main, out, dirs_exist_ok=True)
+        shutil.copytree(main, out, dirs_exist_ok=True, ignore=INTERNAL)
     listed: list[tuple[str, str]] = []
     for number, src, title in previews:
         if not src.is_dir():
             continue
         dst = out / "pr" / number
-        shutil.copytree(src, dst)
+        shutil.copytree(src, dst, ignore=INTERNAL)
         for page in dst.rglob("*.html"):
             depth = len(page.relative_to(dst).parts) - 1
             _inject(page, preview_bar(number, title, "../" * (depth + 2)))

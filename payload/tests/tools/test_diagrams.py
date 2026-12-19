@@ -3,10 +3,12 @@ import re
 import xml.etree.ElementTree as ET
 
 import pytest
+import yaml
 
 import diagrams as dg
 
 TRIAL = pathlib.Path("/home/toyoki05/growthnow-trial-app")
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _svgs(html: str) -> list[ET.Element]:
@@ -67,14 +69,14 @@ def test_業務フローは横幅に収まる限り1段で描き超えるとき�
     hrefs = _links(svg)
     for k in range(1, n + 1):
         assert f"#id-BP-01-S{k:02d}" in hrefs   # 箱の番号 = 表の番号
-    assert "#id-BR-001" in hrefs
+    assert "BR-001" not in _texts(svg)          # 説明の文に ID を出さない（名前に言い換える）
     assert f"{blocks} 段に分けて" in svg.get("aria-label")   # 横に 1300 まで広げ、それでも超えるときだけ段に分ける
     w = float(svg.get("viewBox").split()[2])
     assert w <= 1300 and (n > 3 or w == 980)
     # flow が無いときは、開始・終了を「不明」で置き、分岐は推さない
     t = re.sub(r"\s", "", _texts(svg))
     assert "開始（きっかけ不明）" in t and "終了（結果不明）" in t
-    assert "開始・終了・分岐は原本に無い" in html
+    assert "開始・終了・分岐は記載が無い" in html
 
 
 def test_業務フローの表の番号と図の箱が一致する():
@@ -105,7 +107,7 @@ def test_業務フローに_flow_があれば手順ごとの値を使う():
     assert rows[0]["fn"] == ["FN-001"] and rows[1]["branch"] == ["超えたら承認へ"]
     html = dg.render_figure("swimlane", data, doc_id="T", of="BP-01")
     _check_fig(html)
-    assert "BP-01</a> の flow から" in html
+    assert 'は受注（<a href="#id-BP-01">BP-01</a>）の手順の流れのとおり' in html   # 名前が主、ID は従
 
 
 def test_手順の無い業務は1行の理由を出す():
@@ -133,7 +135,7 @@ def test_箱の文字は切らずに全文を出し長い文は注記する():
     svg = _check_fig(html)[0]
     assert "…" not in html
     assert long in re.sub(r"\s", "", _texts(svg))           # 全文が折り返して入っている
-    assert "短い名前（label）が無い長い文" in html and "SH-01" in html
+    assert "短い名前の無い長い文" in html and "SH-01" in html
 
 
 def test_短い名前_label_があれば図はそれを出し全文は_title_に置く():
@@ -144,7 +146,7 @@ def test_短い名前_label_があれば図はそれを出し全文は_title_に
     svg = _check_fig(html)[0]
     assert "営業事務" in _texts(svg) and long not in re.sub(r"\s", "", _texts(svg))
     assert f"<title>{long}</title>" in html
-    assert "短い名前（label）が無い長い文" not in html
+    assert "短い名前の無い長い文" not in html
 
 
 def test_図で省いたものは詳細の表を示す():
@@ -193,8 +195,8 @@ def test_flow_の開始_終了_分岐_差し戻しを描く():
     svg = _check_fig(html)[0]
     t = _texts(svg)
     for s_ in ("開始: FAX で注文が届く", "受注が確定する", "受注を断る", "超えない", "超える", "承認する", "差し戻す", "断る"):
-        assert s_ in t, s_
-    assert "開始・終了・分岐は原本に無い" not in html
+        assert re.sub(r"\s", "", s_) in re.sub(r"\s", "", t), s_
+    assert "開始・終了・分岐は記載が無い" not in html
     rows = dg.flow_table(data, "BP-90")
     assert "差し戻す → 2" in rows[3]["branch"] and "超える → 4" in rows[2]["branch"]
 
@@ -208,13 +210,13 @@ def test_レーンは社外_社内_システム_外部の順で手段と_FN_を�
     t = _texts(_check_fig(html)[0])
     order = [t.index(x) for x in ("医療機関の担当者", "営業事務", "システムの処理", "倉庫管理のシステム")]
     assert order == sorted(order)
-    assert "画面 FN-001" in t
+    assert "FN-001" not in t and "画面" in t   # 手段の機能は ID でなく名前
     rows = dg.flow_table(data, "BP-90")
     assert rows[1]["who"].startswith("営業部・営業事務") and rows[1]["how"] == "画面 FN-001"
     # actor の無い手順は「未定」のレーンに置き、数を注記する
     data["business-requirements"]["processes"][0]["flow"][1].pop("actor")
     html = dg.render_figure("swimlane", data, doc_id="T", of="BP-90")
-    assert "担当（actor）の無い手順 1 件" in html
+    assert "担当の記載が無い手順 1 件" in html
 
 
 def test_形の語彙を_shapes_yaml_から読み全部描ける():
@@ -233,7 +235,7 @@ def test_AR_の形は_kind_か推定で決め推したことを注記する():
     assert dg.ar_kind(data["architecture"]["items"][1]) == ("db", True)
     html = dg.render_figure("architecture", data, doc_id="T")
     _check_fig(html)
-    assert "形（kind）は推定" in html and "AR-02" in html
+    assert "「推定」の札の箱" in html and "推定" in _texts(_check_fig(html)[0])
 
 
 def test_見積に費用_costs_があれば初期と月額と総額を出す():
@@ -253,7 +255,7 @@ def test_見積に費用_costs_があれば初期と月額と総額を出す():
     assert "CT-04" in html                           # 金額の無い行は足さずに注記
     data["estimate"].pop("costs")
     html = dg.render_figure("estimate", data, doc_id="T")
-    assert "クラウド利用料などの費用が原本に無い" in html
+    assert "クラウド利用料などの費用の記載が無い" in html
 
 
 @pytest.mark.parametrize("n", [1, 22, 60])
@@ -269,11 +271,12 @@ def test_関係図は人数が増えても描ける(n):
 def test_影響力と関心が無ければ足す項目を示す():
     data = {"stakeholders": {"items": [{"id": "SH-01", "role": "営業"}]}}
     html = dg.render_figure("influence", data, doc_id="T")
-    assert "fig-missing" in html and "influence・interest" in html
+    assert "fig-missing" in html and "影響力と関心" in html
     data["stakeholders"]["items"].append({"id": "SH-02", "role": "経営", "influence": "高", "interest": "中"})
     html = dg.render_figure("influence", data, doc_id="T")
     svg = _check_fig(html)[0]
-    assert "#id-SH-02" in _links(svg) and "SH-01" in html
+    assert "#id-SH-02" in _links(svg) and "地図に置かない人" in html and "営業" in _texts(svg)
+    assert not re.search(r"SH-\d", _texts(svg))           # 人は呼び名だけ（ID は文字に出さない）
 
 
 def test_技術の名前からアイコンを探す():
@@ -296,7 +299,7 @@ def test_アーキテクチャ図に技術のアイコンを出し対応の無�
     html = dg.render_figure("architecture", data, doc_id="T")
     _check_fig(html)
     assert html.count('<g opacity="0.42">') >= 1          # 案のままの AR のアイコンは薄く
-    assert "Microsoft Azure" in html and "icons.yaml" in html
+    assert "Microsoft Azure" in html and "アイコンの対応表" in html
 
 
 @pytest.mark.parametrize("kind,data", [
@@ -377,9 +380,9 @@ def test_phases_が無いときは帯に業務の名前を出し注記する():
     data = _flow_sample()
     html = dg.render_figure("swimlane", data, doc_id="T", of="BP-90")
     svg = _check_fig(html)[0]
-    assert "BP-90与信を確かめて受注する" in re.sub(r"\s", "", _texts(svg))
-    assert "業務の区分（phases）は原本に無い" in html
-    assert all(r["phase"] == "BP-90 与信を確かめて受注する" for r in dg.flow_table(data, "BP-90"))
+    assert "与信を確かめて受注する（BP-90）" in re.sub(r"\s", "", _texts(svg))   # 名前が主、ID は従
+    assert "業務の区分の記載が無い" in html
+    assert all(dg.reader(r["phase"]) == "与信を確かめて受注する（BP-90）" for r in dg.flow_table(data, "BP-90"))
 
 
 def test_業務の全体の流れは業務を並べ_つながりが無ければ注記する():
@@ -391,8 +394,8 @@ def test_業務の全体の流れは業務を並べ_つながりが無ければ�
     assert {"#id-BP-01", "#id-BP-02", "#id-BP-03"} <= set(hrefs)
     t = _texts(svg)
     assert t.index("BP-03") < t.index("BP-01") < t.index("BP-02")   # order があればその順
-    assert "つながり（next_process）は原本に無い" in html
-    assert "BP-02" in re.sub(r"<[^>]+>", "", html).split("手順の無い業務:")[1]
+    assert "業務どうしのつながりの記載が無い" in html
+    assert "手順なし" in re.sub(r"<[^>]+>", "", html).split("手順の無い業務:")[1]   # 注記の中は ID でなく名前
     assert re.sub(r"pmap\d+", "", dg.render_figure("swimlane", data, doc_id="T", of="all")) == re.sub(r"pmap\d+", "", html)   # swimlane の of: all でも同じ
 
 
@@ -404,8 +407,8 @@ def test_業務の全体の流れは_next_process_を実線でつなぐ():
     html = dg.render_figure("process_map", data, doc_id="T")
     svg = _check_fig(html)[0]
     plain = re.sub(r"<[^>]+>", "", html)
-    assert "実線の矢印は原本の next_process" in plain and "BP-02）は並び順の次へ点線" in plain
-    assert "つながり（next_process）は原本に無い" not in html
+    assert "実線の矢印は業務のつながり（次の業務）" in plain and "手順なし" in plain.split("つながりの記載が無い業務")[1].split("並び順の次へ点線")[0]
+    assert "業務どうしのつながりの記載が無い" not in html
 
 
 def test_試しの原本で業務の全体の流れを描ける():
@@ -416,7 +419,7 @@ def test_試しの原本で業務の全体の流れを描ける():
     html = dg.render_figure("process_map", data, doc_id="DOC-R01")
     svg = _check_fig(html)[0]
     assert all(f"#id-BP-{i:02d}" in _links(svg) for i in range(1, 10))
-    assert "つながり（next_process）は原本に無い" in html and "…" not in html
+    assert ("業務どうしのつながりの記載が無い" in html or "実線の矢印は業務のつながり（次の業務）" in html) and "…" not in html
 
 
 def _ms_sample() -> dict:
@@ -450,7 +453,7 @@ def test_大日程は月の列に矢羽根で描き_未決と関門と里程標�
     assert "INQ-027" in re.sub(r"<[^>]+>", "", html)
     assert "日付が TBD の里程標（図に出していない）: 設計の承認" in html
     assert 'stroke-dasharray="5 4"' in svg_str(html)           # 未決の端は破線
-    assert "大日程は WBS から作った" not in html
+    assert "大日程は WBS の一番上の作業から作った" not in html
 
 
 def svg_str(html: str) -> str:
@@ -465,7 +468,7 @@ def test_大日程は_master_schedule_が無ければ_WBS_の一番上の階層�
         {"wbs": "2", "task": "設計", "start": "TBD", "end": "TBD"}]}}
     html = dg.render_figure("master_schedule", data, doc_id="T")
     svg = _check_fig(html)[0]
-    assert "大日程は WBS から作った" in html
+    assert "大日程は WBS の一番上の作業から作った" in html
     assert "期間は未決。矢羽根は並びの順に等幅で置いた" in html
     assert {"#id-WBS-1", "#id-WBS-2"} <= set(_links(svg))
     assert "req/v1 要件の承認" in _texts(svg)
@@ -481,4 +484,100 @@ def test_試しの原本で大日程を描ける():
     svg = _check_fig(html)[0]
     t = _texts(svg)
     assert "稼働（2028-01）" in t and "2027 年" in t and "2028 年" in t
-    assert "大日程は WBS から作った" in html and "…" not in html
+    assert "…" not in html   # 試しの原本に大日程が書かれていれば WBS から作った旨の注記は出ない（どちらでもよい）
+
+
+def _states(trs: list, order: list) -> dict:
+    return {"business-requirements": {"processes": [{"id": "BP-91", "name": "受注", "states": {
+        "order": order, "transitions": trs}}]},
+        "stakeholders": {"items": [{"id": "SH-02", "role": "営業事務"}]}}
+
+
+def test_状態の遷移は判断のひし形と条件と破線の戻りを描く():
+    data = _states([
+        {"from": "（始まり）", "to": "登録", "trigger": "受注を登録する", "by": "SH-02"},
+        {"from": "登録", "to": "確定", "trigger": "登録の時", "decision": "与信は通るか", "when": "通る", "by": "システム"},
+        {"from": "登録", "to": "保留", "trigger": "登録の時", "decision": "与信は通るか", "when": "許可が無い", "by": "システム"},
+        {"from": "登録", "to": "保留", "trigger": "登録の時", "decision": "与信は通るか", "when": "限度を超える", "by": "システム"},
+        {"from": "保留", "to": "確定", "trigger": "承認した", "by": "SH-02"},
+        {"from": "確定", "to": "請求した", "trigger": "締め", "by": "システム"},
+        {"from": "請求した", "to": "確定", "trigger": "請求を取り消した", "by": "TBD"},
+    ], ["登録", "保留", "確定", "請求した"])
+    html = dg.render_figure("states", data, doc_id="T", of="BP-91")
+    tx = _texts(_check_fig(html)[0])
+    assert "与信は通るか" in tx and "通る" in tx and "許可が無い／限度を超える" in tx   # 同じ行き先の出口はまとめる
+    assert "受注を登録する" in tx and "担当: 営業事務" in tx and "SH-02" not in tx   # 人は呼び名だけ
+    assert 'stroke-dasharray="5 4" marker-end' in html   # 戻る遷移（請求した → 確定）は破線
+    assert html.count("<circle") >= 3                # 開始（●）と終了（◎ は 2 つの円）
+    m = dg.states_model(data["business-requirements"]["processes"][0], {})
+    assert sum(1 for n in m["nodes"].values() if n["kind"] == "dec") == 1
+    assert [e["back"] for e in m["edges"] if e["a"] == "請求した"] == [True]
+
+
+def test_状態の遷移で条件が_when_に無いと注記に出す():
+    data = _states([
+        {"from": "登録", "to": "確定", "trigger": "受注の確定", "by": "SH-02"},
+        {"from": "登録", "to": "保留", "trigger": "与信の限度を超えたとき", "by": "システム"},
+    ], ["登録", "保留", "確定"])
+    html = dg.render_figure("states", data, doc_id="T", of="BP-91")
+    assert "行き先が分かれる所に条件の記載が無い" in html and "ひし形は推さず" in html
+    data["business-requirements"]["processes"][0]["states"]["transitions"][1]["when"] = "与信の限度を超えた"
+    html = dg.render_figure("states", data, doc_id="T", of="BP-91")
+    assert "行き先が分かれる所に条件の記載が無い" not in html and "条件: 与信の限度を超えた" in _texts(_check_fig(html)[0])
+
+
+def test_想定の画面の地図は_人を呼び名で出し_人の_ID_と_YAML_の名前を出さない():
+    data = {
+        "stakeholders": {"items": [{"id": "SH-02", "role": "営業事務", "dept": "営業部"},
+                                   {"id": "SH-08", "role": "医療機関の担当者", "dept": "医療機関", "side": "発注元の取引先"}]},
+        "functional-requirements": {
+            "items": [{"id": "FN-001", "name": "受注の登録", "kind": "機能"}, {"id": "FN-002", "name": "受注の画面", "kind": "画面"},
+                      {"id": "FN-003", "name": "Web の注文", "kind": "機能"}],
+            "screens": [
+                {"id": "SC-01", "name": "受注の登録", "users": ["SH-02"], "type": "登録・更新", "device": ["PC"],
+                 "functions": ["FN-001"], "fn": "FN-002", "purpose": "SH-02 が注文を入れる"},
+                {"id": "SC-02", "name": "医療機関の注文（有無は未決）", "users": ["SH-08", "TBD"], "type": "登録・更新",
+                 "device": ["スマートフォン"], "functions": ["FN-003", "FN-001"]},
+                {"id": "SC-03", "name": "ログイン", "users": ["SH-02", "SH-08"], "type": "ログイン・認証", "functions": []},
+            ]}}
+    html = dg.render_figure("screen_map", data, doc_id="DOC-R02")
+    svg = _check_fig(html)[0]
+    text = " ".join(svg.itertext()) + " " + html
+    plain = re.sub(r"<[^>]+>", " ", html)
+    assert "画面 3・載る機能 2" in plain                      # 題に画面の数と機能の数
+    assert "営業事務" in plain and "医療機関の担当者" in plain and "未定（問合せ中）" in plain
+    assert not re.search(r"SH-\d", plain)                      # 人は ID で見せない
+    assert ".yaml" not in text
+    assert "#id-SC-01" in _links(svg) and "#id-FN-001" in _links(svg)
+    assert "TBD" in plain                                      # 未決の画面に札
+    assert dg.render_figure("screen_map", {"functional-requirements": {"items": [{"id": "FN-001"}]}},
+                            doc_id="DOC-R02").startswith('<p class="fig-missing">')
+
+
+def _visible(html: str) -> str:
+    """読み手に見える文字（タグと属性を除く。リンク先の #id-SH-02 などは見えないので数えない）。"""
+    import html as H
+    return H.unescape(re.sub(r"<[^>]+>", " ", html))
+
+
+@pytest.mark.parametrize("root", [TRIAL, ROOT / "templates/slides"], ids=["trial", "sample"])
+def test_図の文字と注記に_YAML_と人の_ID_を出さない(root, tmp_path):
+    if root == TRIAL and not TRIAL.exists():
+        pytest.skip("試しの原本が無い")
+    if root != TRIAL:   # 見本（sample-flow.yaml）を原本の形に置く
+        y = yaml.safe_load((root / "sample-flow.yaml").read_text(encoding="utf-8"))
+        data = {"business-requirements": {"processes": y["processes"]}, "stakeholders": {"items": y["stakeholders"]}}
+    else:
+        data = dg.load_data(root)
+    for kind in dg.KINDS:
+        html = dg.render_figure(kind, data, doc_id="T")
+        tx = _visible(html)
+        assert ".yaml" not in tx, (kind, re.findall(r".{20}\.yaml", tx)[:3])
+        assert not re.search(r"SH-\d", tx), (kind, re.findall(r".{20}SH-\d+", tx)[:3])
+        for w in ("next_process", "master_schedule", "flow（原本）", "actor", "label を", "reports_to", "schemas.md"):
+            assert w not in tx, (kind, w)
+        assert "\ue000" not in html and "\ue004" not in html, kind   # 内部の印が漏れていない
+        # 説明の文（注記・ツールチップ）に FN-001 などの ID を出さない（見出しの「名前（ID）」と参照の一覧は別）
+        for n in re.findall(r'<p class="fig-note">(.*?)</p>|<title>(.*?)</title>', html, flags=re.S):
+            body = re.sub(r"<[^>]+>", "", n[0] or n[1])
+            assert not re.search(r"(?<![（(・\w-])(?:FN|BR)-\d{3}(?![）)])", body), (kind, body[:120])

@@ -17,10 +17,18 @@ def one(out: pathlib.Path, doc_id: str, ext: str) -> pathlib.Path:
     return hits[0]
 
 
-def make(tmp: pathlib.Path, files: dict[str, str]) -> pathlib.Path:
+def word_catalog(text: str) -> str:
+    """目録の自前の様式の文書を、スライド（pptx）の代わりに Word（docx）で出す形にする。
+    既定の目録は pptx（2026-12-19 オーナー決定）。Word の体裁と中身のテストは、案件が formats に docx を書いた目録で回す。"""
+    return text.replace("formats: [html, pptx]", "formats: [html, docx]").replace("formats: [html, pptx, xlsx]", "formats: [html, docx, xlsx]")
+
+
+def make(tmp: pathlib.Path, files: dict[str, str], word: bool = True) -> pathlib.Path:
+    """word: True は自前の様式の文書を Word で出す目録（スライドを作らないので速い）。False は既定の目録（pptx）のまま。"""
     (tmp / "project.yaml").write_text("project: {name: 試しの案件, business: main}\n", encoding="utf-8")
     (tmp / "docs").mkdir(parents=True, exist_ok=True)
-    (tmp / "docs/documents.yaml").write_text(CATALOG.read_text(encoding="utf-8"), encoding="utf-8")
+    cat = CATALOG.read_text(encoding="utf-8")
+    (tmp / "docs/documents.yaml").write_text(word_catalog(cat) if word else cat, encoding="utf-8")
     (tmp / "docs/lists.yaml").write_text((CATALOG.parent / "lists.yaml").read_text(encoding="utf-8"), encoding="utf-8")
     for rel, body in files.items():
         p = tmp / rel
@@ -77,11 +85,11 @@ def test_章立てで流し込み_全体図と_Word_と_Excel_と逆向きの目
     assert "fig-missing" in sys_html                                   # RFP の網羅（rfp-items.yaml が無い）
     # 項目名は日本語の見出し
     assert ">名前</th>" in sys_html and ">業務要件</th>" in sys_html
-    # meta なしは目録の想定で入り、その旨を出す
-    assert "functional-requirements.yaml</code>（meta が無いため" in sys_html
+    # meta なしは目録の想定で入る。人が読む面には原本の YAML を書かない（オーナー 2026-12-19）。社内向けの _trace.html にだけ出す
+    assert ".yaml" not in re.sub(r"<[^>]+>", " ", sys_html)
     assert res["no_meta"] == ["docs/01-requirements/03-system/functional-requirements.yaml"]
     # 元が無い章
-    assert "元になる YAML がまだ無い" in sys_html
+    assert "この章はまだ書いていない" in sys_html
     # 問合せは 2 つの文書に入る
     assert "締めは月末ですか" in sys_html and one(out, "DOC-P11", "xlsx").exists()
     # Word
@@ -89,9 +97,13 @@ def test_章立てで流し込み_全体図と_Word_と_Excel_と逆向きの目
     d = Document(one(out, "DOC-R02", "docx"))
     texts = [p.text for p in d.paragraphs]
     assert "4. アーキテクチャ全体図" in texts and "7. 未決と問合せ" in texts
-    # 逆向きの目次
+    # 逆向きの目次は入口から外し、社内向けの _trace.html に移す（成果物一覧から張らない）
     idx = (out / "index.html").read_text(encoding="utf-8")
-    assert "逆向きの目次" in idx and "docs/01-requirements/shared/inquiries.yaml" in idx
+    assert "逆向きの目次" not in idx and ".yaml" not in re.sub(r"<[^>]+>", " ", idx) and "_trace.html" not in idx
+    assert ">元の YAML<" not in idx
+    trace = (out / "_trace.html").read_text(encoding="utf-8")
+    assert "逆向きの目次" in trace and "docs/01-requirements/shared/inquiries.yaml" in trace
+    assert "functional-requirements.yaml</a>（meta なし）" in trace or "functional-requirements.yaml</code>（meta なし）" in trace
     assert res["orphans"] == []
 
 
@@ -129,7 +141,7 @@ def test_入れ子の表は行の下に小さな表で出す(tmp_path):
     })
     render.render(root, root / "out", today="2026-12-19")
     html = next((root / "out").rglob("DOC-R01*.html")).read_text(encoding="utf-8")
-    assert 'class="sub"' in html and "BP-05 の状態の遷移" in html
+    assert 'class="sub"' in html and "請求の状態の遷移" in html   # 入れ子の表の見出しは ID でなく名前（オーナー 2026-12-19）
     assert ">元</th>" in html and ">行き先</th>" in html
 
 
@@ -243,3 +255,128 @@ def test_図は拡大縮小できる_図の中のリンクは拡大を開かな�
     assert ".fig-zoom" in css and "#figOverlay" in css
     printing = css[css.index("@media print"):]
     assert ".fig-zoom" in printing and "#figBar" in printing
+
+
+# ---------------------------------------------------------------- スライド（formats に pptx を持つ文書）も render.py が作る
+SLIDE_FILES = {
+    **FILES,
+    "docs/01-requirements/02-business/stakeholders.yaml": """
+        items: [{id: SH-01, role: 開発側の PM, dept: GrowthNow}]
+    """,
+    "docs/01-requirements/01-requests/scope.yaml": """
+        in_scope: [{item: 受注, source: [RFP-001]}]
+        out_of_scope: [{item: 会計, reason: 別の案件}]
+        assumptions: [{text: BtoB}]
+        constraints: [{text: クラウド}]
+        items: [{id: Q-01, question: メールは対象か？}]
+    """,
+    "docs/01-requirements/04-plan/plan.yaml": """
+        purpose: [{rfp: RFP-001, text: 受注から請求をつなぐ, measure: TBD}]
+        team: [{role: 開発側の PM, who: SH-01, duty: 計画}]
+        schedule:
+          - {wbs: "1", task: 要件定義, start: 2027-01, end: 2027-03}
+          - {wbs: "1.1", task: "関門 1: 要件の承認（タグ req/v1）", start: TBD, end: TBD, gate: req/v1}
+          - {wbs: "2", task: 設計, start: TBD, end: TBD}
+    """,
+    "docs/01-requirements/03-system/nonfunctional-requirements.yaml": """
+        items:
+          - {id: NF-01, category: 可用性, requirement: 止めない, target: TBD}
+    """,
+}
+
+
+def test_pptx_を_formats_に持つ文書は_render_py_だけでスライドが出て_作った元を記録する(tmp_path):
+    import render_slides as rs
+    root = make(tmp_path, SLIDE_FILES, word=False)
+    out = root / "deliverables"
+    res = render.render(root, out, office_fit="off")
+    assert res["errors"] == [], res["errors"]
+    for did in ("DOC-R01", "DOC-R02", "DOC-P01"):
+        p = one(out, did, "pptx")
+        assert rs.read_stamp(p)["sources"] and rs.stale_reasons(root, p, rs.mappings()[did]) == []
+    assert not list(out.rglob("DOC-R03_*")) and not list(out.rglob("DOC-D01_*"))   # R03 は廃止・D01 は設計の原本が無い（未着手）
+    assert not list(out.rglob("DOC-R0[12]_*.docx"))   # 自前の様式の Word はやめた（目録が docx を書いたときだけ）
+    assert render.check(root, out) == []
+    # 作り直しても原本が同じならスライドは作り直さない（バイナリの差分を出さない）
+    t0 = one(out, "DOC-P01", "pptx").stat().st_mtime_ns
+    res2 = render.render(root, out, office_fit="off")
+    assert res2["slide_results"]["DOC-P01"] == {"kept": True} and one(out, "DOC-P01", "pptx").stat().st_mtime_ns == t0
+
+
+def test_スライドが無い_古い_網羅の残りがあれば_check_がエラーにする(tmp_path, monkeypatch):
+    import render_slides as rs
+    root = make(tmp_path, SLIDE_FILES, word=False)
+    out = root / "deliverables"
+    render.render(root, out, office_fit="off")
+    # 消すと「無い」
+    one(out, "DOC-R02", "pptx").unlink()
+    assert any(d.startswith("無い: 20-requirements/DOC-R02_") and d.endswith(".pptx") for d in render.check(root, out))
+    render.render(root, out, office_fit="off")
+    assert render.check(root, out) == []
+    # 原本を変えると「古い」
+    p = root / "docs/01-requirements/04-plan/plan.yaml"
+    p.write_text(p.read_text(encoding="utf-8") + "dates: [{what: 稼働, date: 2028-01}]\n", encoding="utf-8")
+    diffs = render.check(root, out)
+    assert any(d.startswith("古い: 10-pm/DOC-P01_") and "plan.yaml" in d for d in diffs), diffs
+    assert any("DOC-R01" in d for d in diffs)   # R01 も plan.yaml（目的）を読む
+    # 必須の記載事項の一覧に残りがあれば、render.py はエラー（終了コード 1）・--check もエラー
+    solo = tmp_path / "maps"
+    solo.mkdir()
+    m = yaml.safe_load(rs.mappings()["DOC-R01"].read_text(encoding="utf-8"))
+    m["slides"] = [x for x in m["slides"] if x["type"] != "guide_map"]
+    (solo / "r01.yaml").write_text(yaml.safe_dump(m, allow_unicode=True), encoding="utf-8")
+    for k in ("r02", "p01", "d01"):
+        (solo / f"{k}.yaml").write_text((rs.SLIDES_DIR / f"{k}.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(rs, "SLIDES_DIR", solo)
+    monkeypatch.setattr(rs, "mappings", lambda folder=solo: rs.__dict__["_mappings_orig"](folder))
+    res = render.render(root, out, office_fit="off")
+    assert any("必須の記載事項の一覧の残り" in e for e in res["errors"]), res["errors"]
+    assert any("網羅" in d or "残り" in d for d in render.check(root, out))
+    assert render.main(["--root", str(root), "--out", str(out), "--office-fit", "off"]) == 1
+
+
+def test_formats_に_pptx_があり対応表が無ければエラー(tmp_path):
+    files = {**SLIDE_FILES, "docs/01-requirements/00-input/rfp-items.yaml": "items: [{id: RFP-001, text: 受注をつなぐ}]\n"}
+    root = make(tmp_path, files, word=False)
+    cat = root / "docs/documents.yaml"
+    t = cat.read_text(encoding="utf-8")
+    old = "    file_name: RFP対応表\n    stage: 要件定義\n    formats: [html]\n"
+    assert old in t
+    cat.write_text(t.replace(old, old.replace("[html]", "[html, pptx]")), encoding="utf-8")
+    res = render.render(root, root / "deliverables", today="2026-12-19", office_fit="off")
+    assert any(e.startswith("DOC-X03:") and "対応表が無い" in e for e in res["errors"]), res["errors"]
+
+
+def test_想定の画面の表は_画面数の内訳を文で出し_人の_ID_と_YAML_の名前を出さない():
+    import people
+    render.PEOPLE = people.People([{"id": "SH-02", "role": "営業事務"}, {"id": "SH-08", "role": "医療機関の担当者"}])
+    render.NAMES.clear()
+    render.NAMES.update({"FN-001": "受注の登録", "BP-01": "受注"})
+    render.PROSE = people.Names([{"id": "FN-001", "name": "受注の登録"}, {"id": "BP-01", "name": "受注"}],
+                                [{"id": "SH-02", "role": "営業事務"}, {"id": "SH-08", "role": "医療機関の担当者"}])
+    rows = [{"id": "SC-01", "name": "受注の登録", "users": ["SH-02", "SH-08"], "type": "登録・更新", "device": ["PC", "スマートフォン"],
+             "functions": ["FN-001"], "bp": ["BP-01"], "status": "想定", "purpose": "SH-02 が FN-001 で注文を入れる（INQ-001）", "inquiry": ["INQ-001"]},
+            {"id": "SC-02", "name": "承認（有無は未決）", "users": ["TBD"], "type": "承認", "device": ["PC"], "functions": [], "status": "想定"}]
+    render.LINKS.start("x.html")
+    out = render.screens_html(rows)
+    plain = re.sub(r"<[^>]+>", " ", out)
+    assert re.search(r"画面数\s+2", plain) and "PC 2" in plain and "スマートフォン 1" in plain and "営業事務 1" in plain
+    assert "受注の登録" in plain and "未定" in plain and "想定・未決" in plain
+    assert not re.search(r"SH-\d", plain) and ".yaml" not in plain
+    assert 'id="id-SC-01"' in out and 'href="#id-FN-001"' in out
+    purpose = re.sub(r"<[^>]+>", "", re.search(r'data-label="目的">(.*?)</td>', out).group(1))
+    assert "営業事務" in purpose and not re.search(r"(FN|SH|INQ)-\d", purpose)   # 説明の文に ID を出さない
+
+
+def test_基本設計書の画面の章は_設計の画面一覧が無ければ要件の想定を札つきで出す():
+    d = {"id": "DOC-D01", "name": "基本設計書", "parts": [
+        {"part": "4", "name": "画面と帳票", "expects": ["docs/02-design/02-screens/screens.yaml"], "figures": [], "no_figure": "一覧",
+         "fallback": {"expects": ["docs/01-requirements/03-system/functional-requirements.yaml"], "keys": ["screens"]}}]}
+    srcs = {"docs/01-requirements/03-system/functional-requirements.yaml": {
+        "items": [{"id": "FN-001", "name": "受注の登録"}],
+        "screens": [{"id": "SC-01", "name": "受注の登録", "users": ["SH-02"], "functions": ["FN-001"], "status": "想定"}]},
+        "docs/01-requirements/02-business/stakeholders.yaml": {"items": [{"id": "SH-02", "role": "営業事務"}]}}
+    out = render.document_html(d, {}, srcs, set(), {"name": "x"}, "v", "t")
+    plain = re.sub(r"<[^>]+>", " ", out)
+    assert "想定の画面一覧" in plain and "営業事務" in plain and "元になる YAML がまだ無い" not in plain
+    assert not re.search(r"SH-\d", plain) and ".yaml" not in plain

@@ -198,10 +198,13 @@ def test_成果物一覧とファイルの名前と前の_ID(tmp_path):
     assert {"成果物一覧", "凡例"} <= set(wb.sheetnames) and wb[DL.LIST_SHEET].sheet_state == "hidden"
     ws = wb["成果物一覧"]
     head = [c.value for c in ws[1]]
-    assert head[:7] == ["ID", "名前", "工程", "形式", "様式", "元の YAML", "状態"]
+    assert head[:7] == ["ID", "名前", "記載概要", "工程", "形式", "様式", "状態"] and "元の YAML" not in head   # 発注元に渡すので原本の場所は出さない
     rows = {r[0]: r for r in ws.iter_rows(min_row=2, values_only=True)}
     st = head.index("状態")
     assert rows["DOC-P11"][st] == "作成中" and rows["DOC-R01"][st] == "未着手"     # 元の YAML が無い文書も並ぶ
+    assert not any("元の YAML" == str(c.value) for c in wb["凡例"]["A"])          # 凡例にも出さない
+    sm = head.index("記載概要")
+    assert rows["DOC-P11"][sm] and rows["DOC-R01"][sm]                             # 目録の summary（無ければ章の名前）
     assert any(dv.formula1 == "L_deliverable_status" for dv in ws.data_validations.dataValidation)
     idx = (out / "index.html").read_text(encoding="utf-8")
     assert idx.index("成果物一覧") < idx.index("凡例") < idx.index("DOC-P11_問合せ一覧.xlsx")

@@ -15,7 +15,7 @@ ID は他の文書から外部キーとして引かれるので、**一度付け
 | `01-requests/` | `scope.yaml` | スコープ定義・未決の一覧 | `Q-NN` | scope-analyst | DOC-R01 1・DOC-R02 1 |
 | `02-business/` | `stakeholders.yaml` | ステークホルダー一覧・会議体 | `SH-NN` | stakeholder-analyst | DOC-R01 2 |
 | `02-business/` | `business-requirements.yaml` | 業務要件・業務フロー | `BR-NNN`・`BP-NN` | biz-analyst | DOC-R01 3 |
-| `03-system/` | `functional-requirements.yaml` | 機能要件 | `FN-NNN` | fr-analyst | DOC-R02 2 |
+| `03-system/` | `functional-requirements.yaml` | 機能要件・想定の画面 | `FN-NNN`・`SC-NN` | fr-analyst | DOC-R02 2・3 |
 | `03-system/` | `nonfunctional-requirements.yaml` | 非機能要件 | `NF-NN` | nfr-analyst | DOC-R02 3 |
 | `03-system/` | `architecture.yaml` | アーキテクチャ全体図・構成の案 | `AR-NN` | system-architect | DOC-R02 4 |
 | `03-system/` | `tech-stack.yaml` | 技術スタックの**案** | `TS-NN` | system-architect | DOC-R02 5 |
@@ -224,6 +224,32 @@ processes:
     inquiry: []                      # 遷移が決まっていなければ問合せを指す
 ```
 
+**判断（条件の分岐）を図に出す書き方（2026-12-19 追記）**。状態の遷移の図（`states`）は、`states:` を辞書（`order` と `transitions`）で書いた業務に描く。`transitions` の行に次を書ける。
+
+| 項目 | 意味 | 図での出方 |
+|---|---|---|
+| `trigger` | きっかけ（出来事。「出荷の実績を受け取った」） | 矢印の札の 2 行目 |
+| `by` | 誰が（SH の ID・「システム」・TBD） | 札の 3 行目。名前が主で ID は従（「営業事務（SH-02）」） |
+| `when` | 条件（「通る」「限度を超える」「出荷の指示と同じ数量」） | 札の 1 行目（太字）。判断の出口では出口の言葉 |
+| `decision` | 判断の問い（「販売の許可と与信は通るか」） | 同じ `from`・同じ `decision` の行を 1 つのひし形にまとめ、各行の `when` を出口に付ける。同じ行き先の出口は条件を「／」でつなぐ |
+
+```yaml
+    states:
+      of: 受注
+      order: [登録, 保留, 確定]
+      transitions:
+        - {from: （始まり）, to: 登録, trigger: 受注を登録する, by: SH-02}
+        - {from: 登録, to: 確定, trigger: 登録の時に確かめる, decision: 販売の許可と与信は通るか, when: 通る, by: システム}
+        - {from: 登録, to: 保留, trigger: 登録の時に確かめる, decision: 販売の許可と与信は通るか, when: 限度を超える, by: システム}
+        - {from: 保留, to: 確定, trigger: 超過を承認した, by: SH-19}
+```
+
+- 条件は `trigger` に混ぜず `when` に書く。上の例の `when: 締めの処理` は古い書き方で、きっかけ（`trigger`）にあたる
+- `decision` は原本で問いの形が決まっているときだけ書く（推さない）。無ければ図は矢印のまま、札に `when` を出す
+- 同じ `from` から行き先が分かれ、`when` が無く `trigger` に条件らしい言葉（「〜とき」「超えた」「無い」）がある業務は、図の注記に「条件の分岐は原本に when が無い」と出る
+- 戻る遷移（`order` で前の状態へ。「請求した → 出荷した」）は破線。開始は黒丸、終わりの状態（出ていく遷移が無い）の後に二重丸の終了を描く
+- spec_check（P2・警告）: `decision` があるのに `when` が無い行、同じ判断の出口（行き先）が 1 つしか無い判断
+
 ## functional-requirements.yaml（機能要件）
 
 ```yaml
@@ -240,7 +266,33 @@ items:
     volume: "1 日 300 件"
     roles: [営業]
     exceptions: [得意先が取引停止なら登録できない]
+
+screens:                             # 想定の画面一覧（要件定義の段。2026-12-19 追記）
+  - id: SC-01
+    name: 受注の登録
+    label: 受注の登録                 # 任意。20 字以内（図の箱に出す）
+    users: [SH-02]                   # 使う人（SH の ID。社外の人も）
+    purpose: 電話・FAX で受けた注文を受注として入れる   # 文に ID（FN・SH・INQ）を書かない。つながりは下の項目で持つ
+    type: 登録・更新                  # 一覧 / 登録・更新 / 照会 / 承認 / 帳票の出力 / ダッシュボード / 設定 / ログイン・認証 / 取り込み
+    device: [PC]                     # PC / スマートフォン / タブレット（複数可）
+    functions: [FN-001, FN-007]      # この画面で使う機能（kind 機能の FN）
+    fn: FN-002                       # kind 画面の FN があればその ID（任意）
+    bp: [BP-01]                      # 使われる業務
+    status: 想定                     # 要件定義の段は「想定」。設計で確定する
+    source: [RFP-013]
+    inquiry: []                      # 画面の有無・分け方が決まらないときの問合せ・未決（question も可）
 ```
+
+### 想定の画面一覧（`screens`。2026-12-19 追記）
+
+システム要件に「何がどう作られるか」を見せるため、要件定義の段で画面の一覧と、各画面に載る機能を書く（オーナー指摘 2026-12-19）。
+
+- 書くのは fr-analyst。人が画面で操作する機能（業務フローの `means: screen` の `fn`、`roles` が人の FN）は必ずどれかの画面に載せる
+- 文（`purpose`）に ID を書かない。人は `users`、機能は `functions`、問合せは `inquiry` で持ち、文書では呼び名・名前で出る（人を ID で見せない。オーナー 2026-12-19）
+- 画面の数は推して増やさない。RFP と業務フローから言えるものだけ書き、分け方が決まらないものは 1 つの画面にまとめて `inquiry`・`question` を添える
+- 画面の項目・入力チェック・遷移は書かない（設計）。設計の ux-designer は `docs/02-design/02-screens/screens.yaml` で **SC の ID を引き継いで** 確定する（分ける・まとめるときは `from: [SC-01]` で元を書く）
+- 文書: DOC-R02 の「画面（想定）」の章に、画面数の内訳（使う人ごと・端末ごと）と表、図 `screen_map`（使う人 → 画面 → 機能）が出る。DOC-D01 の画面の章は、設計の screens.yaml が無ければこの一覧を「想定」の札つきで出す
+- 検査（spec_check の V）: V1 画面の `functions`・`fn`・`users`・`bp` が原本に無い（エラー） / V2 人が画面で使う FN がどの画面にも無い・screens が無い（警告。`--release req` では screens が無いとエラー）
 
 ## nonfunctional-requirements.yaml（非機能要件）
 
@@ -553,6 +605,7 @@ PJ 計画書の 1 部の先頭に置く、フェーズ単位の日程。列は 1
 
 - `start`・`end` は月（YYYY-MM）。日まで決まっていても月で書く（大日程は月の粒度）。決まっていなければ `TBD` と、止めている問合せ・未決
 - `master_schedule` が無いときは、WBS（`schedule`）の一番上の階層（`wbs` が `"1"` `"2"` のような 1 段の行）をフェーズとみなし、その下の行の `start`・`end` の最小と最大の月で描く（図の下に「大日程は WBS から作った」と出す）
+- 設計と実装を重ねるときは、部分の凍結（feature ごとの `spec/vN`。HARNESS の人の関門 2）を WBS とマイルストーンに置く。
 - 関門（`gate`）は矢羽根の右端に札で出す（例 `req/v1 要件の承認`）。`milestones` は月の列に◆と名前
 - 今月の列には縦の線（作った日の月）
 - spec_check で見る条件: `start` が `end` より後 → エラー。フェーズの `wbs` が `schedule` に無い → エラー。`from`〜`to` の外にはみ出すフェーズ → 警告。`TBD` のフェーズに問合せ・未決が無い → 警告

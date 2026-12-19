@@ -1,0 +1,310 @@
+# PJ 計画書（DOC-P01）のスライドの対応表
+#
+# tools/render_slides.py がこの表に従って、原本の YAML から PJ 計画書の pptx を作る（tools/render.py が目録の formats の pptx を見て呼ぶ）。
+# 同じ中身（plan.yaml・scope.yaml・risks.yaml・estimate.yaml・inquiries.yaml）を別の様式で出すので、文書 ID は DOC-P01 を共有する
+# （docs/documents.yaml の id_rules「同じ中身を別の様式で出すときは番号を共有」。HTML・Word・Excel と同じ番号で、形式だけ違う）。
+# 書き方は slides.yaml（DOC-R03）と同じ。様式（growthnow-slides.pptx）と見た目の決め事（../style.yaml）も共有する。
+# - covers: このスライドが受け持つ記載事項の ID（fnmatch。DS: はデジタル庁 DS-120 プロジェクト計画書テンプレート例の見出し）
+# - 題の {n}・{total}・{tbd}・{dist:欄}・{count:欄=値} は原本の件数で埋める（render_slides.py の _fill_title）
+document:
+  id: DOC-P01
+  title: PJ 計画書（スライド）
+  file_name: PJ計画書
+
+checklists:
+  - file: ds120-project-plan.yaml
+    prefix: "DS:"
+    required: true
+    # 対象外は、行政機関が事業者を選ぶための節だけ（受注側の PJ 計画書には主体が無い）。他の行政機関向けの節は places の part: false
+    excluded:
+      - {id: "DS:PP.7.2", reason: "調達計画の概要。行政機関が事業者を調達する計画で、受注側の PJ 計画書には調達の主体が無い（発注者の提案と契約の日程は WBS 1 に書く）"}
+      - {id: "DS:PP.7.2.1", reason: "調達案件。同上（行政機関の調達の案件の一覧）"}
+      - {id: "DS:PP.7.2.2", reason: "調達案件以外。同上（行政機関が調達せずに行う作業の一覧）"}
+  - file: ipa-requirements-guide-2.yaml
+    prefix: "GUIDE:"
+    required: true
+    group: requirements     # R01・R02・P01 を合わせて網羅を見る（置き場所の表は R01 の付録）
+    excluded: []
+
+slides:
+  - type: chapter
+    title: 目的と範囲
+
+  - type: points          # 文で読む項目は箇条書き（オーナー指摘 2026-12-19）
+    title: "目的: RFP の目的 {n} つ。測り方は {tbd} つが未決"
+    label: 目的
+    source: docs/01-requirements/04-plan/plan.yaml
+    path: purpose
+    text: text
+    extra:
+      - {key: measure, label: 測り方}
+    ids: [rfp, inquiry, question]
+    detail: DOC-P01 第 1 部（計画と WBS）
+    source_label: plan.yaml の purpose
+    covers: ["DS:PP.2", "DS:PP.2.2", "DS:PP.3.3", "DS:PP.5", "DS:PP.5.1", "DS:PP.5.3"]
+
+  - type: points
+    title: "背景: RFP の §1.1・§1.2 の {n} 項目（写し）"
+    label: 背景
+    source: docs/01-requirements/00-input/rfp-items.yaml
+    where: {source.loc: "^§1\\.[12]"}
+    text: text
+    ids: [id, source.loc]
+    detail: DOC-R01 第 1 部（目的と範囲）
+    source_label: rfp-items.yaml（RFP §1.1・§1.2）
+    covers: ["DS:PP.2.1"]
+
+  - type: table
+    title: "範囲: 対象 {count:_tag=^対象$} 項目・対象外 {count:_tag=^対象外$} 項目"
+    label: 範囲
+    source: docs/01-requirements/01-requests/scope.yaml
+    parts:
+      - {path: in_scope, tag: 対象}
+      - {path: out_of_scope, tag: 対象外}
+    columns:
+      - {key: _tag, label: 区分, width: 0.9, align: c}
+      - {key: item, label: 項目, width: 6.0}
+      - {key: reason, label: 対象外の理由, width: 3.4}
+      - {key: source, label: 根拠, width: 1.7}
+    detail: DOC-R02 第 1 部（システム化の範囲）
+    source_label: scope.yaml の in_scope・out_of_scope
+    covers: ["DS:PP.3", "DS:PP.3.1"]
+
+  - type: points
+    title: "前提 {count:_tag=^前提$} 件と制約 {count:_tag=^制約$} 件"
+    label: 前提と制約
+    source: docs/01-requirements/01-requests/scope.yaml
+    parts:
+      - {path: assumptions, tag: 前提}
+      - {path: constraints, tag: 制約}
+    group: _tag
+    group_order: [前提, 制約]
+    text: text
+    ids: [source, question]
+    detail: DOC-R02 第 1 部（システム化の範囲）
+    source_label: scope.yaml の assumptions・constraints
+    covers: ["DS:PP.6", "DS:PP.6.1", "DS:PP.6.2", "DS:PP.6.4", "DS:PP.7.4.1"]
+
+  - type: chapter
+    title: 日程と WBS
+
+  - type: master_schedule
+    source:
+      plan: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 1 部（大日程）
+    source_label: plan.yaml の master_schedule・dates（無ければ schedule）
+    covers: ["DS:PP.7", "DS:PP.7.1"]
+
+  - type: gates
+    source:
+      plan: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 1 部（計画と WBS）
+    source_label: plan.yaml の dates・schedule の gate・meetings の decides_here
+    covers: ["DS:PP.7.6"]
+
+  - type: wbs
+    source:
+      plan: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 1 部（計画と WBS）・Excel の大日程のシート
+    source_label: plan.yaml の schedule
+    covers: ["DS:PP.7.4", "DS:PP.7.4.2"]
+
+  - type: table
+    title: "成果物 {n} つと、承認する関門"
+    label: 成果物
+    source: docs/01-requirements/04-plan/plan.yaml
+    path: deliverables
+    columns:
+      - {key: what, label: 成果物, width: 7.4}
+      - {key: wbs, label: WBS, width: 0.9, align: c}
+      - {key: gate, label: 関門（承認のタグ）, width: 2.0}
+      - {key: note, label: 注, width: 1.7}
+    detail: DOC-P01 第 1 部（計画と WBS）・成果物一覧（DOC-X01）
+    source_label: plan.yaml の deliverables
+    covers: ["DS:PP.4.2"]
+
+  - type: chapter
+    title: 体制と会議体
+
+  - type: org
+    source:
+      stakeholders: docs/01-requirements/02-business/stakeholders.yaml
+      plan: docs/01-requirements/04-plan/plan.yaml
+    levels: {決裁: "決裁|経営", 窓口・PM: "PM|窓口", 実務: "."}
+    sides:
+      発注者: {dept: "^(?!GrowthNow)"}
+      受注者: {dept: "GrowthNow"}
+    detail: DOC-P01 第 1 部（計画と WBS）・DOC-R01 第 2 部（ステークホルダーと会議体）
+    source_label: plan.yaml の team・stakeholders.yaml
+    covers: ["DS:PP.9", "DS:PP.9.1", "DS:PP.9.3"]
+
+  - type: table
+    title: "役割と責任: 役割 {n} つ"
+    label: 役割と責任
+    source: docs/01-requirements/04-plan/plan.yaml
+    path: team
+    columns:
+      - {key: role, label: 役割, width: 3.0}
+      - {key: who, label: 担当（SH）, width: 1.6}
+      - {key: duty, label: 責任（受け持つこと）, width: 7.4}
+    detail: DOC-P01 第 1 部（計画と WBS）
+    source_label: plan.yaml の team
+    covers: ["DS:PP.9.2"]
+
+  - type: table
+    title: "会議体 {n} つと、そこで決めること"
+    label: 会議体
+    source: docs/01-requirements/04-plan/plan.yaml
+    path: meetings
+    columns:
+      - {key: name, label: 会議体, width: 2.6}
+      - {key: frequency, label: 頻度, width: 1.5}
+      - {key: phase, label: 時期, width: 2.6}
+      - {key: decides_here, label: ここで決めること, width: 5.3}
+    detail: DOC-P01 第 1 部（計画と WBS）・DOC-R01 第 2 部（ステークホルダーと会議体）
+    source_label: plan.yaml の meetings
+    covers: ["DS:PP.7.3"]
+
+  - type: matrix
+    source: docs/01-requirements/02-business/stakeholders.yaml
+    detail: DOC-R01 第 2 部（ステークホルダーと会議体）
+    source_label: stakeholders.yaml の meetings
+
+  - type: chapter
+    title: 見積
+
+  - type: money
+    source:
+      estimate: docs/01-requirements/04-plan/estimate.yaml
+      plan: docs/01-requirements/04-plan/plan.yaml
+    unit_price: null        # 単価が決まったら数を入れる（円／人日）。null の間は金額を出さない
+    detail: DOC-P01 第 3 部（見積もり）・ES-01〜59
+    source_label: estimate.yaml・plan.yaml の schedule
+    covers: ["DS:PP.8"]
+
+  - type: chapter
+    title: リスク・管理・未決
+
+  - type: tally
+    title: "リスク {count:kind=リスク} 件の影響 × 起こりやすさ（件数）。影響が高いものが {count:impact=^高$} 件"
+    label: リスクの影響 × 起こりやすさ
+    source: docs/01-requirements/04-plan/risks.yaml
+    where: {kind: リスク}
+    rows: impact
+    cols: likelihood
+    row_order: [高, 中, 低]
+    col_order: [高, 中, 低]
+    corner: 影響 ＼ 起こりやすさ
+    then:
+      title: "先に手を打つリスク（影響 高・起こりやすさ 高 から {n} 件）"
+      where: {kind: リスク}
+      sort:
+        - {key: impact, order: [高, 中, 低]}
+        - {key: likelihood, order: [高, 中, 低]}
+      columns:
+        - {key: id, label: ID, width: 0.8}
+        - {key: text, label: リスク, width: 6.4}
+        - {key: response, label: 手当て, width: 3.6}
+        - {key: owner, label: 持ち主, width: 1.2}
+    detail: DOC-P01 第 2 部（課題とリスク）
+    source_label: risks.yaml
+    covers: ["DS:PP.6.3"]
+
+  - type: table
+    title: "課題 {n} 件（いま起きていて、手を打つもの）"
+    label: 課題
+    source: docs/01-requirements/04-plan/risks.yaml
+    where: {kind: 課題}
+    columns:
+      - {key: id, label: ID, width: 0.8}
+      - {key: text, label: 課題, width: 6.4}
+      - {key: response, label: 手当て, width: 3.4}
+      - {key: due, label: 期限, width: 0.8}
+      - {key: owner, label: 持ち主, width: 1.0}
+    detail: DOC-P01 第 2 部（課題とリスク）
+    source_label: risks.yaml（kind が 課題）
+    covers: ["DS:PP.3.4"]
+
+  - type: bullets
+    title: "変更の管理: 決め事 {n} 件"
+    label: 変更の管理
+    source: docs/01-requirements/04-plan/plan.yaml
+    path: change_control
+    pt: 13
+    detail: DOC-P01 第 1 部（計画と WBS）
+    source_label: plan.yaml の change_control
+    note: 品質の管理・コミュニケーションの管理の決め事は PJ 計画にまだ無い（会議体は前の章の枚）
+
+  - type: tally
+    title: "問合せ {total} 件: 状態は {dist:status}。回答の期限が TBD の問合せ {count:due=TBD} 件"
+    label: 問合せの状況
+    source: docs/01-requirements/shared/inquiries.yaml
+    rows: stage
+    cols: kind
+    corner: 工程 ＼ 種類
+    then:
+      title: "多くの要件を止めている問合せ（上位 {n} 件）"
+      sort:
+        - {key: blocks, by: len, desc: true}
+      limit: 5
+      columns:
+        - {key: id, label: ID, width: 1.0}
+        - {key: question, label: 問合せ, width: 8.4}
+        - {key: blocks, label: 止めている数, width: 1.4, by: len, align: c}
+        - {key: due, label: 期限, width: 1.0}
+    detail: DOC-R01 第 4 部（要望との対応）・問合せの一覧（Excel）
+    source_label: inquiries.yaml
+
+  - type: table
+    title: "未決の問い {n} 件（発注元と開発側で決めること）"
+    label: 未決の問い
+    source: docs/01-requirements/01-requests/scope.yaml
+    path: items
+    columns:
+      - {key: id, label: ID, width: 0.7}
+      - {key: question, label: 問い, width: 5.6}
+      - {key: proposal, label: 推す案, width: 3.9}
+      - {key: owner, label: 決める人, width: 1.8}
+    detail: DOC-R02 第 1 部（システム化の範囲）
+    source_label: scope.yaml の items
+    appendix: true
+
+  - type: table
+    title: "リスクと課題の一覧（{n} 件）"
+    label: リスクと課題の一覧
+    source: docs/01-requirements/04-plan/risks.yaml
+    columns:
+      - {key: id, label: ID, width: 0.7}
+      - {key: kind, label: 種類, width: 0.7, align: c}
+      - {key: text, label: 内容, width: 5.4}
+      - {key: impact, label: 影響, width: 0.6, align: c}
+      - {key: likelihood, label: 起こりやすさ, width: 1.0, align: c}
+      - {key: response, label: 手当て, width: 3.6}
+    detail: DOC-P01 第 2 部（課題とリスク）
+    source_label: risks.yaml
+    appendix: true
+
+  # DS-120 プロジェクト計画書テンプレート例の見出しを、どこに書くかの表（付録）。枚の covers は自動で「この資料の…の枚」になる。
+  # part: false は、今の文書に専用の部・欄が無い（行政機関向けの節か、原本に欄が無いもの）
+  - type: checklist_map
+    title: デジタル庁 プロジェクト計画書テンプレート例の見出しと置き場所
+    checklist: ds120-project-plan.yaml
+    prefix: "DS:"
+    places:
+      PP.1: {place: この資料の表紙と目次}
+      PP.2.3: {place: この資料の「目的」の枚（行政機関の政策の中での位置付けは無い）, part: false}
+      PP.3.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）の to_be, part: false}
+      PP.4: {place: DOC-R02 第 1 部（システム化の範囲）・第 4 部（アーキテクチャ全体図）}
+      PP.4.1: {place: DOC-R02 第 4 部（アーキテクチャ全体図）}
+      PP.4.1.1: {place: DOC-R02 第 4 部（アーキテクチャ全体図）の AR}
+      PP.4.1.2: {place: DOC-R02 第 2 部（機能要件）}
+      PP.5.2: {place: この資料の「目的」の枚の測り方（データ利活用の効果の指標は原本に無い）, part: false}
+      PP.7.4.3: {place: DOC-P01 第 1 部（計画と WBS。開発の標準化の決め事は plan.yaml に欄が無い）, part: false}
+      PP.7.5: {place: DOC-R02 第 3 部（非機能要件の運用・保守性）・WBS 8（稼働後の支え）}
+      PP.7.5.1: {place: DOC-R02 第 3 部（非機能要件の運用・保守性）}
+      PP.7.5.2: {place: DOC-P01 第 1 部（計画と WBS。運用・保守の標準化の決め事は plan.yaml に欄が無い）, part: false}
+      PP.8.1: {place: この資料の「見積」の枚（システムごと・年度ごとの内訳は原本に無い）, part: false}
+      PP.8.2: {place: この資料の「見積」の枚（同上）, part: false}
+
+  - type: appendix
+    title: 付録 詳細の表

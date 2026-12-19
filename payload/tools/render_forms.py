@@ -30,6 +30,7 @@ import yaml
 
 import doc_layout as DL
 import doc_style as ST
+import people
 
 FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 LIST_SPARE = 200    # プルダウンを付ける行: 表の最終行 + この行数（後から行を足しても選べるように）
@@ -38,7 +39,7 @@ CATALOG = "docs/documents.yaml"
 LOCAL_CATALOG = "docs/templates/templates.yaml"
 NUM_RE = re.compile(r"\d+(\.\d+)*")
 VERSION_RE = re.compile(r"(?:req|spec)/v[\w.]+（承認済み）|作業中（[^）]*）")
-DATE_RES = (re.compile(r"(原本の日付(?:</dt><dd>|: |：)?)(?:\d{4}-\d{2}-\d{2}|未コミット)"),
+DATE_RES = (re.compile(r"((?:原本の日付|更新日)(?:</dt><dd>|: |：)?)(?:\d{4}-\d{2}-\d{2}|未コミット)"),
             re.compile(r"(?:\d{4}年\d{1,2}月\d{1,2}日|未コミット)(?=（\{版\}）)"))
 
 
@@ -121,16 +122,71 @@ def field(row: dict, path: str):
     return v
 
 
+# ---------------------------------------------------------------- 人が読む面の言葉（オーナー指示 2026-12-19）
+# 1. YAML を参照・出典として書かない（社内の原本の場所は読み手に要らない）。ファイル名は文書の名前に置き換え、場所の注記は消す
+# 2. 人は ID で見せない（「SH-16」ではなく「開発側の PM」。tools/people.py）
+
+PEOPLE = people.People()          # fill / render が原本の stakeholders.yaml から読み込む
+NAMES = people.Names()            # 文の列の ID を日本語に（render が people.load_names で入れる）
+SAY_FIELDS = {"description", "purpose", "problem", "change", "as_is", "to_be", "detail", "summary", "text", "task",
+              "requirement", "proposal", "answer", "reason", "effect", "action", "mitigation", "note", "notes",
+              "rules", "rule", "exceptions", "exception", "conditions", "risk", "issue", "title", "what"}
+
+
+def say(v) -> str | None:
+    """文の列の値: 人は呼び名、YAML は出さず、名前の ID は名前に・参照だけの ID は消す（people.Names.prose）。"""
+    t = flat(v)
+    return NAMES.prose(t) if t else t
+YAML_TITLES: dict[str, str] = {}  # ファイル名 → 文書の中の名前（render.TITLES を render が入れる）
+YAML_PATH = re.compile(r"(?:[\w.\-]+/)*([\w.\-]+\.ya?ml)\b(\s*(?:を参照|を見る|参照))?")
+YAML_PHRASES = (("本案件の原本の YAML を流し込んだ", "本案件の内容を入れた"), ("原本の YAML", "本案件の内容"))
+
+
+def human(text) -> str:
+    """人が読む面に出す文字: 人の ID を呼び名に、YAML のファイル名を文書の中の名前に（知らないファイルは消す）。"""
+    if text is None:
+        return ""
+    s = PEOPLE.humanize(str(text))
+    for a, b in YAML_PHRASES:
+        s = s.replace(a, b)
+    hit = ".yaml" in s or ".yml" in s or "templates/" in s
+    if ".yaml" in s or ".yml" in s:
+        s = YAML_PATH.sub(lambda m: f"「{YAML_TITLES[m.group(1)]}」{m.group(2) or ''}" if m.group(1) in YAML_TITLES else "", s)
+        s = re.sub(r"\s{2,}", " ", s)
+    if hit:
+        s = re.sub(r"(?<![:/\w.])[\w\-]+(?:/[\w\-]+)*/(?=[（(）)\s]|$)", "", s)   # 原本の置き場所（templates/slides/ 等）
+        s = re.sub(r"([（(])\s*[。、・]\s*", r"\1", s)
+        s = re.sub(r"[（(]\s*[）)]|参照:\s*(?=$|[、。・\s])", "", s).strip()
+        s = re.sub(r"\s+（", "（", s)
+        s = re.sub(r"」\s+(?=[ぁ-んァ-ヶ一-龠（(])", "」", s)
+        s = re.sub(r"(?<=[ぁ-んァ-ヶ一-龠])\s+「", "「", s)
+    return s
+
+
+def source_text(v) -> str:
+    """出典の dict（file・at）: RFP などの文書の場所だけを出す（原本の YAML の場所は出さない）。"""
+    f = str(v.get("file") or "")
+    at = flat(v.get("at") or v.get("where") or v.get("section"))
+    if f.endswith((".yaml", ".yml")):   # 原本の中の場所は読み手に意味が無い
+        return ""
+    name = "RFP" if "rfp" in f.lower() else (f.rsplit("/", 1)[-1] if f else "")
+    return " ".join(x for x in (name, at) if x)
+
+
 def flat(v) -> str | None:
     if v in (None, "", [], {}):
         return None
     if isinstance(v, list):
+        if all(isinstance(x, str) and people.SH_ID.fullmatch(x.strip()) for x in v):
+            return "・".join(PEOPLE.names(v))
         return ", ".join(flat(x) or "" for x in v)
     if isinstance(v, dict):
         if "text" in v:
-            return str(v["text"])
+            return human(v["text"])
+        if "file" in v:
+            return source_text(v) or None
         return "; ".join(f"{k}: {flat(x)}" for k, x in v.items())
-    return str(v)
+    return human(v)
 
 
 def match_where(row: dict, where: dict) -> bool:
@@ -424,7 +480,7 @@ def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> 
     els = []
     for rel, src in rels:
         for key, val in pick(src, part):
-            els.append(_note(doc, f"原本: {rel}（{h['labels'].get(key, key)}）" + ("・meta なし" if rel in no_meta else ""), True))
+            els.append(_note(doc, str(h['labels'].get(key, key)), True))   # 原本の YAML の場所は書かない
             if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
                 els += _rows_table(doc, val, h)
             else:
@@ -515,8 +571,7 @@ def fill_docx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, n
             filled.add(id(x))
         else:
             names = [r for r, _ in rels]
-            els = [_note(doc, "未記入（原本 " + "・".join(names) + " に該当する項目が無い）" if names else
-                         "未記入（原本の YAML がまだ無い。想定: " + ("・".join(part.get("expects") or []) or "なし") + "）")]
+            els = [_note(doc, "未記入（本案件に該当する項目が無い）" if names else "未記入（本案件の内容がまだ無い）")]
         cur = x["el"]
         for el in els:
             cur.addnext(el)
@@ -534,16 +589,16 @@ def fill_docx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, n
         elif anc:
             text, k = f"未記入（上位の節 {anc['num']} {anc['text']} にまとめて記載）", "covered"
         else:
-            text, k = "未記入（本案件の原本に対応する項目が無い）", "empty"
+            text, k = "未記入（本案件に対応する項目が無い）", "empty"
         counts[k] += 1
         x["el"].addnext(_note(doc, text))
 
-    note = fill_text(form.get("source_note", ""), ctx)
+    note = human(fill_text(form.get("source_note", ""), ctx))
     p = doc.add_paragraph()
     p.add_run("出典と生成").bold = True
     if note:
         doc.add_paragraph(note)
-    doc.add_paragraph(f"生成: {GENERATOR}。原本の日付: {ctx['date']}。直すときは原本の YAML を直して作り直す。")
+    doc.add_paragraph(f"生成: {GENERATOR}。更新日: {ctx['date']}。")
 
     cp = doc.core_properties
     when = stamp(ctx["date"])
@@ -643,6 +698,8 @@ def _sheet_rows(wb, spec: dict, d: dict, parts: dict, srcs: dict, ctx: dict) -> 
             v = field(row, fld)
             if fld in conv and flat(v) in conv[fld]:
                 v = conv[fld][flat(v)]
+            elif isinstance(fld, str) and fld.rsplit(".", 1)[-1] in SAY_FIELDS:
+                v = say(v)
             _put(ws, r, c, v)
     for ref, text in (spec.get("cells") or {}).items():
         ws[ref] = fill_text(str(text), ctx)
@@ -686,7 +743,7 @@ def _wbs(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
     for r in range(2, 7):
         for c in range(9, 26):
             ws.cell(row=r, column=c).value = None
-    ws["A1"] = "デジタル庁 DS-120「WBS例」の様式に本案件の計画（原本の YAML）を入れた。ステークホルダーの列は、担当と日程の列に置き換えた"
+    ws["A1"] = "デジタル庁 DS-120「WBS例」の様式に本案件の計画を入れた。ステークホルダーの列は、担当と日程の列に置き換えた"
     ws["I3"] = "担当と日程（本案件）"
     from openpyxl.styles import Alignment
     from openpyxl.utils import get_column_letter
@@ -698,7 +755,7 @@ def _wbs(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
     for col in range(17, 26):   # 使わないステークホルダーの列は隠す（空の枠が残って崩れて見えるため）
         ws.column_dimensions[get_column_letter(col)].hidden = True
     ws.cell(row=6, column=16)._style = copy.copy(ws.cell(row=6, column=15)._style)
-    ws["Z3"], ws["AA3"], ws["AB3"] = "主なアウトプット", "補足説明", "原本の出典"
+    ws["Z3"], ws["AA3"], ws["AB3"] = "主なアウトプット", "補足説明", "出典"
     rows = []
     for _, src in sources_of(srcs, parts, d, "1"):
         outs: dict[str, list[str]] = {}
@@ -712,14 +769,14 @@ def _wbs(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
         wid = str(x.get("wbs", ""))
         lv = min(max(wid.count(".") + 1, 1), 4)
         _put(ws, r, 2 * lv - 1, wid)
-        _put(ws, r, 2 * lv, x.get("task"))
+        _put(ws, r, 2 * lv, say(x.get("task")))
         for col, key in zip(range(9, 17), ("by", "start", "end", "after", "gate", "inquiry", "question", "status")):
             _put(ws, r, col, x.get(key))
-        _put(ws, r, 26, "\n".join(outs))
-        _put(ws, r, 27, x.get("note"))
+        _put(ws, r, 26, say("\n".join(outs)))
+        _put(ws, r, 27, say(x.get("note")))
         _put(ws, r, 28, x.get("source"))
     if not rows:
-        _put(ws, first, 2, "未記入（原本の計画の YAML がまだ無い）")
+        _put(ws, first, 2, "未記入（本案件の計画がまだ無い）")
     last = first + max(len(rows), 1) - 1
     lay = DL.merged_layout(d.get("layout"), ws.title)
     DL.fit_rows(ws, 6, 6, list(range(9, 17)), lay, grow_only=True)
@@ -739,7 +796,7 @@ def _nfr_grade(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
     ws.cell(row=1, column=26, value="本案件")
     ws.merge_cells(start_row=1, end_row=1, start_column=26, end_column=28)
     ST.excel_header(ws.cell(row=1, column=26))
-    for col, label, width in ((26, "選択レベル", 10), (27, "条件・根拠（原本の NF）", 48), (28, "原本の NF", 14)):
+    for col, label, width in ((26, "選択レベル", 10), (27, "条件・根拠（本案件の非機能要件）", 48), (28, "非機能要件の ID", 14)):
         c = ws.cell(row=2, column=col, value=label)
         ST.excel_header(c)
         ws.column_dimensions[c.column_letter].width = width
@@ -822,7 +879,7 @@ def source_sheet(wb, note: str, ctx: dict):
     """末尾の「出典と生成」のシート（A4 縦の幅に収める）。様式に無いので足すシートなので、自前の様式の体裁（style.yaml）。"""
     ws = wb.create_sheet("出典と生成")
     ws.column_dimensions["A"].width = 88
-    for i, t in enumerate(["出典と生成", note, f"生成: {GENERATOR}。原本の日付: {ctx['date']}。直すときは原本の YAML を直して作り直す。"], 1):
+    for i, t in enumerate(["出典と生成", human(note), f"生成: {GENERATOR}。更新日: {ctx['date']}。"], 1):
         c = ws.cell(row=i, column=1, value=t or None)
         if i == 1:
             ST.excel_title(c)
@@ -851,6 +908,9 @@ def finish_book(wb, lay: dict) -> None:
 
 def fill(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, no_meta: set,
          ctx: dict, path: pathlib.Path, h: dict) -> dict:
+    global PEOPLE
+    PEOPLE = people.People(next((x.get("items") for r, x in srcs.items()
+                                 if str(r).endswith("stakeholders.yaml") and isinstance(x, dict)), None))
     if form.get("kind") == "docx":
         return fill_docx(form, tpl, d, parts, srcs, no_meta, ctx, path, h)
     if form.get("kind") == "xlsx":

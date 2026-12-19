@@ -339,6 +339,20 @@ def test_短い名前が長い_長い文に短い名前が無いと_S1(tmp_path)
     assert any("SH-02" in m and "label" in m for m in msgs)
 
 
+def test_業務フローの手順の長い文に短い名前が無いとエラー_flow_が無い業務は警告(tmp_path):
+    root = make(tmp_path, _with_flow("""
+        - {id: BP-01-S01, kind: task, actor: SH-01, phase: PH-01, step: 営業事務が電話とFAXで受けた注文を受注として画面から登録する}
+        - {id: BP-01-S02, kind: end, outcome: OC-1, step: 終わり}
+    """))
+    errs = [i for i in spec_check.run(root, None, False).items if i["code"] == "S1" and i["level"] == "error"]
+    assert errs and "BP-01-S01" in errs[0]["msg"] and "番号と ID" in errs[0]["msg"]
+    files = dict(OK_REQ)
+    files[R("business-requirements.yaml")] = "processes:\n  - {id: BP-01, name: 受注, to_be: [営業事務が注文を登録する]}\n"
+    (tmp_path / "b").mkdir()
+    p2 = " ".join(i["msg"] for i in spec_check.run(make(tmp_path / "b", files), None, False).items if i["code"] == "P2")
+    assert "BP-01" in p2 and "flow" in p2
+
+
 def test_費用の金額が合わない_根拠が無い_仮のまま関門は_K1(tmp_path):
     files = dict(OK_REQ)
     files[R("estimate.yaml")] = """
@@ -382,3 +396,43 @@ def test_大日程の期間が逆_WBS_に無いと_J1_TBD_に問合せが無い�
     j2 = " ".join(i["msg"] for i in rep.items if i["code"] == "J2")
     assert "PH-1" in j1 and "「9」" in j1
     assert "PH-2" in j2 and "問合せ" in j2
+
+
+def test_想定の画面が原本に無い機能や人を指すと_V1_画面に載らない機能と画面が無いと_V2(tmp_path):
+    files = dict(OK_REQ)
+    files[R("functional-requirements.yaml")] = """
+        items:
+          - {id: FN-001, name: 受注の登録, kind: 機能, br: [BR-001]}
+          - {id: FN-002, name: 受注の登録の画面, kind: 画面, br: [BR-001]}
+        screens:
+          - {id: SC-01, name: 受注の登録, users: [SH-01, SH-99], type: 登録・更新, device: [PC], functions: [FN-001, FN-404], bp: [BP-77], status: 想定}
+    """
+    rep = spec_check.run(make(tmp_path, files), None, False)
+    v1 = " ".join(i["msg"] for i in rep.items if i["code"] == "V1")
+    v2 = " ".join(i["msg"] for i in rep.items if i["code"] == "V2")
+    assert "FN-404" in v1 and "SH-99" in v1 and "BP-77" in v1
+    assert "FN-002" in v2                                   # kind 画面の機能がどの画面にも載っていない
+    (tmp_path / "b").mkdir()
+    no = spec_check.run(make(tmp_path / "b", dict(OK_REQ)), "req", False)
+    assert any(i["code"] == "V2" and i["level"] == "error" and "screens" in i["msg"] for i in no.items)
+    assert any(i["code"] == "V2" and i["level"] == "warn" for i in spec_check.run(tmp_path / "b", None, False).items)
+
+
+def test_状態の遷移の判断に条件が無い_出口が_1_つだと_P2(tmp_path):
+    files = dict(OK_REQ)
+    files[R("business-requirements.yaml")] = """
+        processes:
+          - id: BP-01
+            name: 受注
+            states:
+              order: [登録, 保留, 確定]
+              transitions:
+                - {from: 登録, to: 確定, decision: 与信は通るか, when: 通る}
+                - {from: 登録, to: 保留, decision: 与信は通るか}
+                - {from: 保留, to: 確定, decision: 承認するか, when: 承認する}
+    """
+    msgs = [i["msg"] for i in spec_check.run(make(tmp_path, files), None, False).items
+            if i["code"] == "P2" and "状態の遷移" in i["msg"]]
+    assert any("登録 → 保留" in m and "when" in m for m in msgs)
+    assert any("承認するか" in m and "1 つしか無い" in m for m in msgs)
+    assert not any("与信は通るか" in m and "1 つしか無い" in m for m in msgs)

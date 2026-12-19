@@ -81,6 +81,7 @@ main{min-width:0}
 <li><a href="#s-5-2-回目以降-改訂">5. 2 回目以降（改訂）</a></li>
 <li><a href="#s-6-PoC">6. PoC</a></li>
 <li><a href="#s-6-5-文書の壁打ち-doc-talk">6.5 文書の壁打ち（/doc-talk）</a></li>
+<li><a href="#s-6-6-手で直した文書の取り込み-doc-import">6.6 手で直した文書の取り込み（/doc-import）</a></li>
 <li><a href="#s-7-汎用版を直したとき-sync-projects">7. 汎用版を直したとき（/sync-projects）</a></li>
 <li><a href="#s-7-5-Skill-の一覧">7.5 Skill の一覧</a></li>
 <li><a href="#s-8-困ったとき">8. 困ったとき</a></li>
@@ -637,6 +638,41 @@ main{min-width:0}
 <p>汎用版の担当は、案件から要望を集めて汎用版を直し、<code>/sync-projects</code> で戻す。</p>
 <figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python bin/collect_feedback.py">uv run python bin/collect_feedback.py          <span class="cm"> # 未対応の要望を案件ごとに並べる</span></span><span class="ln cmd" data-text="uv run python bin/collect_feedback.py --all --json">uv run python bin/collect_feedback.py --all --json</span></code></pre></figure>
 
+<h2 id="s-6-6-手で直した文書の取り込み-doc-import">6.6 手で直した文書の取り込み（<code>/doc-import</code>）</h2>
+<p>人が PowerPoint・Excel（HTML・Word も）で直接直した文書は、そのままでは次の作り直しで消える（生成物は原本の YAML から毎回作り直すため）。直した文書を決まった置き場所に置き、<code>/doc-import</code> で直しを原本の YAML に戻してから全文書を作り直す。同じ項目を使う他の文書（HTML・Excel・別の文書のスライド）にも直しが出る。</p>
+<figure class="file"><div class="file-bar"><span>流れ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="人が直した文書を deliverables/_incoming/ に置く（生成したときの名前のまま。例 DOC-R02_システム要件定義書.pptx）">人が直した文書を deliverables/_incoming/ に置く（生成したときの名前のまま。例 DOC-R02_システム要件定義書.pptx）</span><span class="ln" data-text="  → /doc-import: 取り込みの案（文書の場所 → 原本の項目 → 前と後）を見せる">  → /doc-import: 取り込みの案（文書の場所 → 原本の項目 → 前と後）を見せる</span><span class="ln" data-text="  → 人が承認（候補が複数の差は人が選ぶ。取り込めない差は原本か /doc-talk で直す）">  → 人が承認（候補が複数の差は人が選ぶ。取り込めない差は原本か /doc-talk で直す）</span><span class="ln" data-text="  → 原本の YAML に書き戻す → render.py で全文書を作り直す → spec_check・render --check・visual_check">  → 原本の YAML に書き戻す → render.py で全文書を作り直す → spec_check・render --check・visual_check</span><span class="ln" data-text="  → 置いた文書と案を deliverables/_incoming/done/{日時}/ に移す → コミット → ドラフトの PR">  → 置いた文書と案を deliverables/_incoming/done/{日時}/ に移す → コミット → ドラフトの PR</span></code></pre></figure>
+
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/doc-import">/doc-import</span></code></pre></figure>
+
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（Skill の中で回すもの））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（Skill の中で回すもの）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/doc_import.py --init">uv run python tools/doc_import.py --init       <span class="cm"> # 置き場所と説明（README）を作る</span></span><span class="ln cmd" data-text="uv run python tools/doc_import.py">uv run python tools/doc_import.py              <span class="cm"> # 取り込みの案を out/doc-import/plan.md・plan.json に出す（原本は変えない）</span></span><span class="ln cmd" data-text="uv run python tools/doc_import.py --apply">uv run python tools/doc_import.py --apply      <span class="cm"> # 取り込める差を書き戻し、作り直し、done/ に移す</span></span><span class="ln cmd" data-text="uv run python tools/doc_import.py --apply --plan out/doc-import/plan.json">uv run python tools/doc_import.py --apply --plan out/doc-import/plan.json  <span class="cm"> # 候補を choose で選んだ案で書き戻す</span></span></code></pre></figure>
+
+<table>
+<thead>
+<tr>
+<th>差の種類</th>
+<th>扱い</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>取り込める差</td>
+<td>直した文字を持つ原本の項目が 1 つに決まった。<code>--apply</code> で書き戻す</td>
+</tr>
+<tr>
+<td>候補が複数・食い違い</td>
+<td>同じ文字の項目が複数ある（名前と短い名前が同じ等）・同じ項目を 2 か所で違う値に直した。人が選ぶ</td>
+</tr>
+<tr>
+<td>取り込めない差</td>
+<td>行・図形・枚を足した・消した、生成器が数えた数、複数の項目にまたがる直し、図の中の文字。原本の YAML を直すか <code>/doc-talk</code> で直す</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>どの項目に戻すかは、文字の一致に、同じ行・図形の ID と名前・表の列の見出し・その文書の元の YAML かを重ねて決める（生成器は「どの項目から作ったか」を記録していない）。人の呼び名・文の中の名前は、元の項目（役割・短い名前）に戻す。ID は書き換えない</li>
+<li>書き戻しは値の文字の範囲だけを置き換える（コメント・並び・書き方は残る）。誰が直したかは原本には書かず、<code>done/{日時}/plan.md</code>（文書のプロパティの最終更新者か <code>--by</code>）と PR の本文に残す</li>
+<li><code>_incoming/</code> は名前が <code>_</code> で始まるので Pages に出ない。render.py・visual_check も生成物として扱わない</li>
+</ul>
 <h2 id="s-7-汎用版を直したとき-sync-projects">7. 汎用版を直したとき（<code>/sync-projects</code>）</h2>
 <p>汎用版のリポジトリで <code>/sync-projects</code> を実行する。トピック <code>growthnow-project</code> の付いたリポジトリが、版と遅れの表で並ぶ。当てるものを選ぶと、まず dry-run の結果が出て、よければ選んだリポジトリごとに同期の PR が出る。マージは人が行う。</p>
 <table>
@@ -723,6 +759,12 @@ main{min-width:0}
 <td>○</td>
 <td>文書の壁打ち。成果物を見ながら人と話して、原本・体裁・図の元を直す。生成器の不具合は汎用版への要望に残す</td>
 <td>§6.5</td>
+</tr>
+<tr>
+<td><code>/doc-import</code></td>
+<td>○</td>
+<td>人が手で直した文書（<code>deliverables/_incoming/</code> に置く）の直しを原本の YAML に取り込み、全文書を作り直して PR に積む</td>
+<td>§6.6</td>
 </tr>
 <tr>
 <td><code>/status</code></td>

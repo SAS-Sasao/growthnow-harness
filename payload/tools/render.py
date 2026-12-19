@@ -1794,8 +1794,14 @@ def place(d: dict) -> str:
     return STAGE_DIRS.get(m.group(1), "90-other") if m else "90-other"
 
 
+def internal_dir(out: pathlib.Path, p: pathlib.Path) -> bool:
+    """名前が _ で始まるフォルダの下（_incoming/ など）か。生成物ではない（人が置いた文書）ので、消さず・比べない。Pages にも出ない。"""
+    return any(x.startswith("_") for x in p.relative_to(out).parts[:-1])
+
+
 def generated_files(out: pathlib.Path) -> list[pathlib.Path]:
-    return sorted(p for p in out.rglob("*") if p.is_file() and p.suffix in GENERATED and not p.name.startswith("~$"))
+    return sorted(p for p in out.rglob("*") if p.is_file() and p.suffix in GENERATED and not p.name.startswith("~$")
+                  and not internal_dir(out, p))
 
 
 def clear_old(root: pathlib.Path, out: pathlib.Path) -> list[str]:
@@ -2007,7 +2013,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     for old in generated_files(out):   # 目録から消えた文書・置き場所の変わった古い生成物を消す（Git で管理するため）
         if old.relative_to(out).as_posix() not in keep:
             old.unlink()
-    for sub in sorted((x for x in out.rglob("*") if x.is_dir()), key=lambda x: len(x.parts), reverse=True):
+    for sub in sorted((x for x in out.rglob("*") if x.is_dir() and not internal_dir(out, x / "_")), key=lambda x: len(x.parts), reverse=True):
         if not any(sub.iterdir()):
             sub.rmdir()
     moved = clear_old(root, out)

@@ -373,6 +373,39 @@ uv run python bin/collect_feedback.py           # 未対応の要望を案件ご
 uv run python bin/collect_feedback.py --all --json
 ```
 
+## 6.6 手で直した文書の取り込み（`/doc-import`）
+
+人が PowerPoint・Excel（HTML・Word も）で直接直した文書は、そのままでは次の作り直しで消える（生成物は原本の YAML から毎回作り直すため）。直した文書を決まった置き場所に置き、`/doc-import` で直しを原本の YAML に戻してから全文書を作り直す。同じ項目を使う他の文書（HTML・Excel・別の文書のスライド）にも直しが出る。
+
+```text 流れ
+人が直した文書を deliverables/_incoming/ に置く（生成したときの名前のまま。例 DOC-R02_システム要件定義書.pptx）
+  → /doc-import: 取り込みの案（文書の場所 → 原本の項目 → 前と後）を見せる
+  → 人が承認（候補が複数の差は人が選ぶ。取り込めない差は原本か /doc-talk で直す）
+  → 原本の YAML に書き戻す → render.py で全文書を作り直す → spec_check・render --check・visual_check
+  → 置いた文書と案を deliverables/_incoming/done/{日時}/ に移す → コミット → ドラフトの PR
+```
+
+```claude 案件のリポジトリ
+/doc-import
+```
+
+```bash 案件のリポジトリ（Skill の中で回すもの）
+uv run python tools/doc_import.py --init        # 置き場所と説明（README）を作る
+uv run python tools/doc_import.py               # 取り込みの案を out/doc-import/plan.md・plan.json に出す（原本は変えない）
+uv run python tools/doc_import.py --apply       # 取り込める差を書き戻し、作り直し、done/ に移す
+uv run python tools/doc_import.py --apply --plan out/doc-import/plan.json   # 候補を choose で選んだ案で書き戻す
+```
+
+| 差の種類 | 扱い |
+|---|---|
+| 取り込める差 | 直した文字を持つ原本の項目が 1 つに決まった。`--apply` で書き戻す |
+| 候補が複数・食い違い | 同じ文字の項目が複数ある（名前と短い名前が同じ等）・同じ項目を 2 か所で違う値に直した。人が選ぶ |
+| 取り込めない差 | 行・図形・枚を足した・消した、生成器が数えた数、複数の項目にまたがる直し、図の中の文字。原本の YAML を直すか `/doc-talk` で直す |
+
+- どの項目に戻すかは、文字の一致に、同じ行・図形の ID と名前・表の列の見出し・その文書の元の YAML かを重ねて決める（生成器は「どの項目から作ったか」を記録していない）。人の呼び名・文の中の名前は、元の項目（役割・短い名前）に戻す。ID は書き換えない
+- 書き戻しは値の文字の範囲だけを置き換える（コメント・並び・書き方は残る）。誰が直したかは原本には書かず、`done/{日時}/plan.md`（文書のプロパティの最終更新者か `--by`）と PR の本文に残す
+- `_incoming/` は名前が `_` で始まるので Pages に出ない。render.py・visual_check も生成物として扱わない
+
 ## 7. 汎用版を直したとき（`/sync-projects`）
 
 汎用版のリポジトリで `/sync-projects` を実行する。トピック `growthnow-project` の付いたリポジトリが、版と遅れの表で並ぶ。当てるものを選ぶと、まず dry-run の結果が出て、よければ選んだリポジトリごとに同期の PR が出る。マージは人が行う。
@@ -421,6 +454,7 @@ uv run playwright install chromium
 |---|---|---|---|
 | `/pj` | ○ | 作業の入口。入口（初回・改訂・PoC・続き・壁打ち）・どこまで・環境・上限を Q&A で決め、チームの Skill を順に呼ぶ | §4 |
 | `/doc-talk` | ○ | 文書の壁打ち。成果物を見ながら人と話して、原本・体裁・図の元を直す。生成器の不具合は汎用版への要望に残す | §6.5 |
+| `/doc-import` | ○ | 人が手で直した文書（`deliverables/_incoming/` に置く）の直しを原本の YAML に取り込み、全文書を作り直して PR に積む | §6.6 |
 | `/status` | ○ | 案件の状態（関門・問合せ・未決・検査・ループ）を答える | — |
 | `/req-team` | ○（ふだんは `/pj` から） | 要件定義チームを編成し、要件定義書一式を作る・直す | §4.2 |
 | `/design-team` | ○（同上） | 設計チームを編成し、技術スタックの確定・基本設計書・AI 用の設計書・単体テスト仕様を作る | §4.5 |

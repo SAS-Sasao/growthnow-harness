@@ -1,0 +1,274 @@
+"""doc_import が、人が手で直した文書（PowerPoint・Excel・HTML）の直しを原本の YAML の項目に対応づけ、
+--apply で原本に書き戻して全文書を作り直し、対応づけられない差を一覧に出すこと。"""
+import json
+import pathlib
+import shutil
+import textwrap
+
+import pytest
+import yaml
+
+import doc_import as di
+import render
+
+CATALOG = pathlib.Path(__file__).resolve().parents[2] / "docs/documents.yaml"
+
+FR = """\
+# 機能要件（コメントは書き戻しで消えない）
+meta: {title: 機能要件, renders_to: [{doc: DOC-R02, part: "2"}]}
+items:
+- id: FN-001
+  name: 営業事務による受注の登録
+  label: 受注の登録
+  kind: 機能
+  description: 営業事務が電話で受けた注文を登録する。単価は契約の単価を当てる
+  roles: [営業事務]
+- id: FN-002
+  name: 契約の単価の当てはめ
+  label: 単価の当てはめ
+  kind: 機能
+  description: "受注の日に合う契約の単価を当てる"   # 引用符の書き方も残す
+  roles: [営業事務]
+"""
+
+INQ = """\
+meta:
+  title: 問合せ一覧
+  renders_to: [{doc: DOC-P11, part: "1"}, {doc: DOC-R02, part: "7"}]
+items:
+  - {id: INQ-001, question: 締めは月末ですか？, status: 下書き, blocks: [FN-001]}
+  - {id: INQ-002, question: 返品は受けますか？, status: 下書き, blocks: [FN-002]}
+"""
+
+
+def make(tmp: pathlib.Path) -> pathlib.Path:
+    root = tmp / "case"
+    (root / "docs").mkdir(parents=True)
+    (root / "project.yaml").write_text("project: {name: 試しの案件, business: main}\n", encoding="utf-8")
+    shutil.copy(CATALOG, root / "docs/documents.yaml")
+    shutil.copy(CATALOG.parent / "lists.yaml", root / "docs/lists.yaml")
+    for rel, body in {"docs/01-requirements/03-system/functional-requirements.yaml": FR,
+                      "docs/01-requirements/shared/inquiries.yaml": INQ}.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(body, encoding="utf-8")
+    return root
+
+
+def one(out: pathlib.Path, doc_id: str, ext: str) -> pathlib.Path:
+    hits = sorted(p for p in out.rglob(f"{doc_id}_*.{ext}") if "_incoming" not in p.parts)
+    assert len(hits) == 1, hits
+    return hits[0]
+
+
+def _shapes(shapes):
+    for sh in shapes:
+        if sh.shape_type == 6:
+            yield from _shapes(sh.shapes)
+        else:
+            yield sh
+
+
+def edit_pptx(src: pathlib.Path, dst: pathlib.Path, old: str, new: str, who: str = "") -> int:
+    """スライドの表のセル・図形の文字の old を new に書き換える（人が PowerPoint で直したのと同じ）。書き換えた数。"""
+    from pptx import Presentation
+    prs = Presentation(str(src))
+    n = 0
+    for slide in prs.slides:
+        for sh in _shapes(slide.shapes):
+            frames = []
+            if getattr(sh, "has_table", False) and sh.has_table:
+                frames = [c.text_frame for r in sh.table.rows for c in r.cells]
+            elif sh.has_text_frame:
+                frames = [sh.text_frame]
+            for tf in frames:
+                for p in tf.paragraphs:
+                    for r in p.runs:
+                        if old in r.text:
+                            r.text = r.text.replace(old, new)
+                            n += 1
+    if who:
+        prs.core_properties.last_modified_by = who
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    prs.save(str(dst))
+    return n
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    """原本から 1 度だけ作った文書（pptx の生成が重いので、テストの間で使い回す）。"""
+    root = make(tmp_path_factory.mktemp("built"))
+    out = root / "deliverables"
+    res = render.render(root, out, office_fit="off")
+    assert res["errors"] == [], res["errors"]
+    return root
+
+
+def fresh_copy(built: pathlib.Path, tmp: pathlib.Path) -> pathlib.Path:
+    root = tmp / "case"
+    shutil.copytree(built, root)
+    return root
+
+
+def test_スライドの短い名前と_Excel_のセルの直しが正しい項目を指し_apply_で原本と全文書に反映される(built, tmp_path):
+    root = fresh_copy(built, tmp_path)
+    out = root / "deliverables"
+    inc = root / di.INCOMING
+    pptx = one(out, "DOC-R02", "pptx")
+    assert edit_pptx(pptx, inc / pptx.name, "営業事務による受注の登録", "営業事務による電話の受注の登録", who="山田 花子") >= 1
+    import openpyxl
+    xl = one(out, "DOC-P11", "xlsx")
+    wb = openpyxl.load_workbook(xl)
+    hit = [c for ws in wb.worksheets for row in ws.iter_rows() for c in row if c.value == "返品は受けますか？"]
+    assert hit
+    hit[0].value = "返品と交換は受けますか？"
+    wb.save(inc / xl.name)
+
+    plan = di.plan_files(root, di.incoming_files(root), out)
+    by = {pathlib.Path(e["file"]).suffix: e for e in plan["files"]}
+    assert by[".pptx"]["by"] == "山田 花子" and by[".pptx"]["doc"] == "DOC-R02"
+    ok = [c for e in plan["files"] for c in e["changes"] if c["status"] == "ok"]
+    got = {(c["candidates"][0]["path_text"], c["candidates"][0]["new"]) for c in ok}
+    assert ("items[FN-001].name", "営業事務による電話の受注の登録") in got
+    assert ("items[INQ-002].question", "返品と交換は受けますか？") in got
+    assert all(c["status"] in ("ok", "duplicate") for e in plan["files"] for c in e["changes"]), di.plan_md(plan)
+    md = di.plan_md(plan)
+    assert "取り込める差" in md and "山田 花子" in md
+
+    assert di.main(["--root", str(root), "--apply"]) == 0
+    fr = (root / "docs/01-requirements/03-system/functional-requirements.yaml").read_text(encoding="utf-8")
+    assert "name: 営業事務による電話の受注の登録" in fr
+    assert fr.startswith("# 機能要件（コメントは書き戻しで消えない）")              # コメント・並び・書き方は残る
+    assert '"受注の日に合う契約の単価を当てる"   # 引用符の書き方も残す' in fr
+    assert "返品と交換は受けますか？" in (root / "docs/01-requirements/shared/inquiries.yaml").read_text(encoding="utf-8")
+    # 作り直した文書（HTML・Excel・スライド）の全部に出る
+    import render_forms
+    assert "営業事務による電話の受注の登録" in one(out, "DOC-R02", "html").read_text(encoding="utf-8")
+    assert "返品と交換は受けますか？" in render_forms.text_of_file(one(out, "DOC-P11", "xlsx"))
+    assert "返品と交換は受けますか？" in one(out, "DOC-P11", "html").read_text(encoding="utf-8")
+    assert any("営業事務による電話の受注の登録" in u.text for u in di.pptx_units(one(out, "DOC-R02", "pptx")))
+    # 置いた文書は done/{日時}/ に案と一緒に移り、生成物とは扱われない（--check も通る）
+    done = list((inc / di.DONE).iterdir())
+    assert len(done) == 1 and {p.name for p in done[0].iterdir()} >= {pptx.name, xl.name, "plan.md", "plan.json"}
+    assert not di.incoming_files(root)
+    assert render.check(root, out) == []
+
+
+def test_対応づけられない差は一覧に出て_apply_しても原本を変えない(built, tmp_path):
+    root = fresh_copy(built, tmp_path)
+    out = root / "deliverables"
+    pptx = one(out, "DOC-R02", "pptx")
+    src = root / "docs/01-requirements/03-system/functional-requirements.yaml"
+    before = src.read_text(encoding="utf-8")
+    # 題の「機能 2 件」の数は生成器が数えたもの。原本の項目は無い
+    assert edit_pptx(pptx, root / di.INCOMING / pptx.name, "機能 2 件", "機能 3 件") >= 1
+    plan = di.plan_files(root, di.incoming_files(root), out)
+    ch = [c for e in plan["files"] for c in e["changes"]]
+    assert ch and all(c["status"] == "unmapped" for c in ch), di.plan_md(plan)
+    assert "取り込めない差" in di.plan_md(plan)
+    assert di.apply_plan(root, plan) == []
+    assert src.read_text(encoding="utf-8") == before
+
+
+def test_同じ文字の項目が並べば候補が複数になり_choose_で選んで書き戻す_列の見出しがあれば見出しで決まる(built, tmp_path):
+    root = fresh_copy(built, tmp_path)
+    out = root / "deliverables"
+    fr = root / "docs/01-requirements/03-system/functional-requirements.yaml"
+    # 名前と短い名前が同じ文字（試しの案件にもある形）。見出しの無い所では、どちらを直したのかは文字だけでは決まらない
+    fr.write_text(fr.read_text(encoding="utf-8").replace("label: 受注の登録", "label: 営業事務による受注の登録"), encoding="utf-8")
+    mp = di.Mapper(root)
+    u = di.Unit("g", ("x", 1), "営業事務による受注の登録", "スライド 3 の図形", ctx=["機能:FN-001"], row="機能:FN-001")
+    chs = mp.map_unit(u, "営業事務の受注の登録", "DOC-R02")
+    assert chs[0].status == "ambiguous"
+    paths = [c["path_text"] for c in chs[0].candidates]
+    assert set(paths) == {"items[FN-001].name", "items[FN-001].label"}
+    ent = dataclasses_dict(chs[0])
+    plan = {"made": "-", "files": [{"file": "x.pptx", "doc": "DOC-R02", "base": "", "by": "", "notes": [], "changes": [ent]}]}
+    assert "候補 0:" in di.plan_md(plan)
+    assert di.apply_plan(root, plan) == []          # 選ぶまでは書かない
+    ent["choose"] = paths.index("items[FN-001].label")
+    p = tmp_path / "plan.json"
+    p.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    assert di.main(["--root", str(root), "--apply", "--plan", str(p), "--no-render", "--keep"]) == 0
+    d = yaml.safe_load(fr.read_text(encoding="utf-8"))["items"][0]
+    assert d["label"] == "営業事務の受注の登録" and d["name"] == "営業事務による受注の登録"
+    # HTML の表の「名前」の列を直したなら、列の見出しで name に決まる
+    sub = tmp_path / "fresh"
+    fr.write_text(fr.read_text(encoding="utf-8").replace("label: 営業事務の受注の登録", "label: 営業事務による受注の登録"), encoding="utf-8")
+    render.render(root, sub, office_fit="off")
+    html = one(sub, "DOC-R02", "html")
+    inc = root / di.INCOMING
+    inc.mkdir(parents=True, exist_ok=True)
+    (inc / html.name).write_text(html.read_text(encoding="utf-8").replace(">営業事務による受注の登録<", ">営業事務の受注の登録<", 1),
+                                 encoding="utf-8")
+    plan = di.plan_files(root, [inc / html.name], sub)
+    ok = [c for e in plan["files"] for c in e["changes"] if c["status"] == "ok"]
+    assert [c["candidates"][0]["path_text"] for c in ok] == ["items[FN-001].name"], di.plan_md(plan)
+
+
+def dataclasses_dict(ch):
+    import dataclasses
+    d = dataclasses.asdict(ch)
+    d.pop("source", None)
+    return d
+
+
+def test_人の呼び名と文の中の名前は_ID_に戻せるときだけ候補にする(tmp_path):
+    """呼び名（SH-NN → 役割）・名前（FN-NNN → 短い名前）で見せた値は、ID のままの原本に直しを戻せないので候補にしない。
+    名前の元の項目（label）が候補になる。"""
+    root = make(tmp_path)
+    p = root / "docs/01-requirements/02-business/stakeholders.yaml"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("items:\n- {id: SH-01, role: 営業事務, dept: 業務課}\n", encoding="utf-8")
+    mp = di.Mapper(root)
+    u = di.Unit("g", ("x", 1), "受注の登録\n単価の当てはめ", "図形", ctx=["機能:SC-01"], row="機能:SC-01")
+    chs = mp.map_unit(u, "受注の登録\n単価の適用", "DOC-R02")
+    assert [c["path_text"] for c in chs[0].candidates] == ["items[FN-002].label"] and chs[0].status == "ok"
+    u2 = di.Unit("g", ("t", 1, "FN-001", 2), "営業事務", "表", ctx=["FN-001", "営業事務"], header="使う人", row="FN-001")
+    chs = mp.map_unit(u2, "営業事務・物流", "DOC-R02")
+    assert chs[0].status == "ok" and chs[0].candidates[0]["path_text"] == "items[FN-001].roles[0]"
+
+
+def test_YAML_の書き戻しはその値の範囲だけを変え_コメントと並びと書き方を残す():
+    text = textwrap.dedent("""\
+        # 頭のコメント
+        items:
+          - {id: A-01, name: 受注, note: "引用, あり"}   # 行のコメント
+          - id: A-02
+            name: 出荷
+            text: |
+              1 行目
+              2 行目
+            count: 1200
+        """)
+    out = di.set_values(text, [(["items", 0, "name"], "受注, 変更"), (["items", 1, "text"], "1 行目\n直した 2 行目\n"),
+                               (["items", 1, "count"], 1500), (["items", 0, "note"], "引用")])
+    assert out.startswith("# 頭のコメント") and "# 行のコメント" in out
+    d = yaml.safe_load(out)
+    assert d["items"][0] == {"id": "A-01", "name": "受注, 変更", "note": "引用"}
+    assert d["items"][1]["text"] == "1 行目\n直した 2 行目\n" and d["items"][1]["count"] == 1500
+    assert "text: |\n      1 行目\n      直した 2 行目\n" in out
+    assert out.count("\n") == text.count("\n")      # 行は増えも減りもしない
+
+
+def test_置き場所は生成物として消さず比べず_崩れの検査も見ない(built, tmp_path):
+    root = fresh_copy(built, tmp_path)
+    out = root / "deliverables"
+    inc = root / di.INCOMING
+    (inc / "done/20261220-000000").mkdir(parents=True)
+    keep = [inc / "DOC-R02_システム要件定義書.pptx", inc / "done/20261220-000000/DOC-P11_問合せ一覧.xlsx"]
+    for k in keep:
+        k.write_bytes(b"x")
+    assert render.check(root, out) == []
+    render.render(root, out, office_fit="off")
+    assert all(k.exists() for k in keep)
+    import visual_check
+    assert not [t for t in visual_check.targets(root, None) if "_incoming" in t.parts]
+
+
+def test_init_は置き場所と説明を作り_置いた文書が無ければ何もしない(tmp_path):
+    root = make(tmp_path)
+    assert di.main(["--root", str(root), "--init"]) == 0
+    assert (root / di.INCOMING / "README.md").exists()
+    assert di.main(["--root", str(root)]) == 0
+    assert not (root / di.PLAN_DIR).exists()

@@ -206,6 +206,7 @@ main{min-width:0}
 </tr>
 </tbody>
 </table>
+<p>手で直した文書の取り込みは <code>/pj</code> の入口とは別に、Skill <code>doc-import</code> を直接起動する。直した文書を <code>deliverables/_incoming/</code> に置くと、<code>tools/doc_import.py</code> がいまの原本から作り直した同じ文書と文字を比べ、直しを原本の YAML の項目に戻す案を出す。人が承認したら書き戻して全文書を作り直し、PR に積む。対応づけられない差（行の追加・生成器が数えた数・図の中の文字）は一覧にして人に返す。</p>
 <h2 id="s-4-原本の-YAML-の置き場所-工程の順">4. 原本の YAML の置き場所（工程の順）</h2>
 <pre><code>docs/
 ├── documents.yaml            人が読む文書の目録（汎用版が持つ）
@@ -559,6 +560,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>Terraform の Neon のプロバイダの扱い（公式のものがあるかは未確認）</li>
 <li><code>/sync-projects</code> の 3 方向の判定を、実際の案件のリポジトリで回したこと</li>
 <li><code>/doc-talk</code>（壁打ち）を人と実際に回したこと。<code>bin/collect_feedback.py</code> は要望 0 件の試しのリポジトリでだけ動かした</li>
+<li><code>/doc-import</code>（取り込み）で、人が本物の PowerPoint・Excel で直して保存した文書を取り込んだこと（試しは python-pptx・openpyxl で文字を書き換えた文書で回した。Office で保存すると図形の ID や段落の分かれ方が変わる可能性がある）</li>
 </ul>
 </main>
 </div>

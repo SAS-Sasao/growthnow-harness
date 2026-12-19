@@ -214,6 +214,7 @@ table.rt>tbody.rec>tr>td{border:0;padding:.2rem .8rem;min-width:0;max-width:none
 table.rt>tbody.rec>tr>td[data-label]::before{content:attr(data-label);display:block;font-size:11.5px;color:var(--muted)}
 table.rt>tbody.rec>tr>td.c-id{font-size:1.05em}
 table.rt>tbody.rec>tr>td.c-num{text-align:left}
+a.idl,a.pref,.ref{white-space:normal;overflow-wrap:anywhere}   /* 狭い画面では ID・参照・札も折り返す。字の幅はフォントで変わり、CI（Noto）でだけはみ出すことがある */
 td.more{padding-top:.1rem}td.more>dl.kv{grid-template-columns:minmax(0,1fr)}
 tr.sub>td{padding-left:.8rem}
 }
@@ -2042,7 +2043,9 @@ def norm(text: str) -> str:
     text = VER_RE.sub("", text)
     text = _re.sub(r"(?:req|spec)/v[\w.]+", "", text)
     text = _re.sub(r"承認済|作成中", "", text)
-    text = _re.sub(r"(https://github\.com/[^/\s\"']+/[^/\s\"']+/blob/)[^/\s\"']+/", r"\1{ref}/", text)   # 原本へのリンクのブランチ
+    # 原本へのリンクは比べない。ブランチ名は「req/2026-12-19-…」のように / を含み、CI は切り離した HEAD で作り、
+    # remote の無い写しではリンク自体が付かない。リンクの文字（原本のパス）だけ比べる
+    text = _re.sub(r'<a href="https://github\.com/[^"]*/blob/[^"]*">(.*?)</a>', r"\1", text)
     return _re.sub(r"\d{4}-\d{2}-\d{2}", "", text)
 
 

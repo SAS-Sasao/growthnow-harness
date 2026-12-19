@@ -108,6 +108,25 @@ def test_PowerPoint_枠からはみ出す文字とスライドの外の図形を
     assert {"P1", "P2"} <= codes(r)
 
 
+def test_PowerPoint_余白_0_の小さな印の字は_はみ出しにしない(tmp_path):
+    from pptx import Presentation
+    from pptx.enum.text import MSO_AUTO_SIZE
+    from pptx.util import Emu, Pt
+    prs = Presentation()
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    tb = s.shapes.add_textbox(Emu(0), Emu(0), Emu(Pt(14)), Emu(Pt(14)))     # 「手段 未定」の（?）の印と同じ大きさ
+    tf = tb.text_frame
+    tf.auto_size = MSO_AUTO_SIZE.NONE
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    tf.text = "?"
+    tf.paragraphs[0].runs[0].font.size = Pt(10)
+    p = tmp_path / "a.pptx"
+    prs.save(p)
+    r = rep_for(p)
+    V.check_pptx(p, r)
+    assert "P1" not in codes(r)
+
+
 # ---------------------------------------------------------------- 見かけの既定と上書き（layout）
 def test_layout_の上書き_シートごと_向き_用紙_列幅():
     lay = {"orientation": "landscape", "paper": "A3", "sheets": {"一覧": {"font_size": 8, "col_widths": {"内容": 40}}}}

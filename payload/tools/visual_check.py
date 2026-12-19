@@ -301,8 +301,10 @@ def check_pptx(path: pathlib.Path, rep: Rep) -> None:
             body = tf._txBody.find("{http://schemas.openxmlformats.org/drawingml/2006/main}bodyPr")
             if body is not None and any(c.tag.endswith(("normAutofit", "spAutoFit")) for c in body):
                 continue
-            ins_lr = (tf.margin_left or 91440) + (tf.margin_right or 91440)
-            ins_tb = (tf.margin_top or 45720) + (tf.margin_bottom or 45720)
+            def _m(v, d):                            # 余白 0 は「指定なし」ではない（印の字は余白 0 で描く）
+                return d if v is None else v
+            ins_lr = _m(tf.margin_left, 91440) + _m(tf.margin_right, 91440)
+            ins_tb = _m(tf.margin_top, 45720) + _m(tf.margin_bottom, 45720)
             usable_w = max((w - ins_lr) / 12700, 1)   # pt
             need = 0.0
             for p in tf.paragraphs:

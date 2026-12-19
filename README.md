@@ -1,0 +1,102 @@
+# GrowthNow ハーネス（汎用版）
+
+GrowthNow の AI チームの**汎用版**である。ここから案件のリポジトリを作り（`/new-project`）、汎用版を直したら案件へ配る（`/sync-projects`）。
+
+案件のリポジトリでは、AI のチームが RFP から要件定義・設計・実装・インフラまでを回す。チームは要件定義・設計・実装・インフラの 4 つある。成果物は、人が読む文書として出す。種類は HTML・Word・Excel・PowerPoint で、公的な様式（IPA・デジタル庁）にも流し込む。
+
+| 読むもの | 中身 |
+|---|---|
+| [実行手順書](https://sas-sasao.github.io/growthnow-harness/runbook.html)（[MD](docs/runbook.md)） | 案件を作ってから回すまでの手順。打つコマンド・聞かれること・Skill の一覧 |
+| [汎用版の設計](https://sas-sasao.github.io/growthnow-harness/harness-design.html)（[MD](docs/harness-design.md)） | チームの組み方・成果物 ID・置き場所・同期の仕組み・確かめていないこと |
+
+版: 0.2.0（`harness.yaml`）
+
+---
+
+## 1. 何ができるか
+
+| 場面 | Skill | 中身 |
+|---|---|---|
+| 案件を作る | `/new-project` | Q&A（リポジトリ名・公開範囲・案件の型・インフラのリポジトリ・Pages に出すか など）で、`payload/` から案件のリポジトリを作る |
+| 案件を回す | `/pj` | 入口（初回・改訂・PoC・続き・壁打ち）と範囲を選び、チームを動かす。実行時間の上限は既定 180 分 |
+| 文書を直す | `/doc-talk` | 文書を開いて話しながら直す（壁打ち）。直す前と後の画像を見せ、汎用版への要望は `harness-feedback.yaml` に残す |
+| 汎用版を配る | `/sync-projects` | トピック `growthnow-project` の付いた案件を一覧にし、選んだものに同期の PR を出す。案件で書き換えたファイルは上書きせず衝突として出す |
+
+案件のリポジトリの Skill は 16 個、インフラのリポジトリは `/infra-team` の 1 個、汎用版は上の 2 個（`/new-project`・`/sync-projects`）。一覧は手順書の §7.5。
+
+## 2. 人が読む成果物
+
+案件のリポジトリの `deliverables/` に、工程ごとのフォルダで出る。GitHub Pages で読む（main がトップ、PR は `pr/{番号}/` にプレビュー）。
+
+- **図と詳細の 2 層**: 章ごとに、図（HTML・PowerPoint）と詳細の表が対になる。図は業務フロー・業務の全体の流れ・体制図・ステークホルダーの関係図・アーキテクチャ全体図（技術のアイコンつき）・大日程・ガント・見積と費用など。図の要素は ID で表の行へリンクする。図と表は同じ原本の YAML から出るので食い違わない
+- **成果物 ID**: `DOC-{工程の文字}{番号}`（例 `DOC-R01` 業務要件定義書）。一覧と凡例は成果物一覧 `DOC-X01`
+- **体裁は 1 か所**: 自前の様式は、字体（BIZ UDPゴシック）・色・表の作りを `payload/templates/style.yaml` でそろえる。公的な様式・発注元の様式（案件の `docs/templates/`）は、その様式の体裁を守る
+- **見た目の検査**: 生成した文書は撮影して崩れを機械で見る（`tools/visual_check.py`）。手元に Windows の Office があれば本物の PowerPoint・Word・Excel で、無ければ LibreOffice で描く
+
+## 3. このリポジトリの中身
+
+```text
+harness.yaml       何を配るか（sync: 同期で上書きする / template: 作るときに 1 度だけ写す）
+bin/               管理コマンド（new_project.py・sync_projects.py・collect_feedback.py・build_docs.py）
+.claude/skills/    汎用版の Skill（new-project・sync-projects）
+payload/           案件（アプリ）のリポジトリに配るもの。チーム・Skill・生成器・検査・様式
+payload-infra/     インフラのリポジトリに配るもの（IaC は Terraform を仮置き）
+docs/              設計と手順書（MD が原本。HTML は bin/build_docs.py で作る）
+samples/rfp/       試しの RFP
+tests/harness/     管理コマンドのテスト
+```
+
+`payload/` の中の主なもの:
+
+| 場所 | 中身 |
+|---|---|
+| `.claude/agents/` | チームの担当 30（業務分析・ステークホルダー・非機能・アーキテクト・見積・PM・図の担当・設計・実装・テスト・レビュー など） |
+| `.claude/skills/` | `/pj`・`/doc-talk`・各チームと工程の Skill |
+| `tools/` | 検査 `spec_check.py`・文書の生成 `render.py`・図 `diagrams.py`・スライド `render_slides.py`・見た目の検査 `visual_check.py` など |
+| `templates/` | 公的な様式 `public/`・スライドの様式 `slides/`・記載事項の一覧 `checklists/`・アイコン `icons/`・体裁 `style.yaml` |
+| `docs/documents.yaml` | 文書の目録（どの文書をどの様式で、どの章に何の図と表を出すか） |
+
+## 4. 使い始める
+
+準備（手元の道具・GitHub の secret）は手順書の §2 にある。
+
+```bash
+git clone https://github.com/SAS-Sasao/growthnow-harness.git
+cd growthnow-harness
+uv sync
+claude            # 起動したら /new-project
+```
+
+### 既存の案件に新しい版を当てるとき
+
+汎用版で `/sync-projects` を実行し、出た同期の PR を案件でマージする。`pyproject.toml` は同期しないので、依存が増えた版では案件のリポジトリで次も打つ（手順書の §7.1）。
+
+```bash
+uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2
+uv run playwright install chromium
+```
+
+`docs/lists.yaml`・`docs/00-project/harness-feedback.yaml` が案件に無ければ、`payload/docs/` から写す。
+
+## 5. 汎用版を直すとき
+
+```bash
+uv run pytest -q                              # 管理コマンドのテスト
+cd payload && uv sync && uv run pytest -q tests   # 案件に配る道具のテスト
+uv run python tools/spec_check.py             # 配る原本の検査（エラー 0 であること）
+cd .. && uv run python bin/build_docs.py      # 手順書・設計の HTML を作り直す
+```
+
+- 案件から上がった要望は `uv run python bin/collect_feedback.py --all` で集める
+- 直したら `harness.yaml` の `version` を上げ、`/sync-projects` で配る
+
+## 6. 様式とアイコンの出典
+
+- 公的な様式（デジタル庁 DS-120 の要件定義書標準テンプレート ほか、IPA 非機能要求グレード 2018）: `payload/templates/public/NOTICE.md`
+- アイコン（AWS・Simple Icons）: `payload/templates/icons/NOTICE.md`
+
+## 7. 確かめていないこと
+
+- GitHub を実際に使う経路（`/new-project` でリポジトリを作る・`/sync-projects` で PR を出す）は、手元の偽のリポジトリでしか試していない
+- Mac の Office、Windows のブラウザ（BIZ UDPゴシック入り）での見た目
+- ほかは手順書の §9 と設計の §11

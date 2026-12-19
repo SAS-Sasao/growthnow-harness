@@ -52,7 +52,10 @@ disable-model-invocation: true
 
 1. `uv run python tools/spec_check.py`・`uv run python tools/gen_ddl.py --check`・`uv run python tools/render.py`（人が読む形は `deliverables/`。Git で管理する）
    - 続けて Skill `visual-check`。崩れは原本・`layout:` で直して作り直す（1 回まで）。残りは PR に書く
-2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project deliverables` → commit → `git push origin <ブランチ>`
+   - **WBS の設計以降の行を設計の原本に合わせる**（リードが行う）: `uv run python tools/wbs_plan.py from-design` で差を見せ、`--write` で `plan.yaml` の `wbs` に書く。
+     実装は L3 = 画面（画面の無い処理はバッチ・外部 IF など）・L4 = 機能名。要件の段で作った仮の行は置き換わり、人が書いた行は直さない。
+     「原本に無くなった行」と「同じフェーズの人の行」は消さずに PR に書き、PM に消すかを決めてもらう。書いたら `render.py` をもう一度
+2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project docs/01-requirements/04-plan/plan.yaml deliverables` → commit → `git push origin <ブランチ>`
 3. `gh pr create --draft`。本文: 読んだ要件の版・入口・書いた/直したファイルと件数・spec-check の結果・レビューの点・確定した技術スタック・起こした決定・問合せに回したもの・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する
 

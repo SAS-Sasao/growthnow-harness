@@ -37,6 +37,7 @@ disable-model-invocation: true
 ## 3. 算出
 
 1. 見積の前提（何画面・何機能分の見積か）を数え直す: `uv run python tools/estimate.py sizes --update`。画面一覧と機能要件から数えられない単位（移行データ等）は人に聞いて `sizes set {単位} {数} --reason "…"`。数えた数と違う数で見積もるときも `sizes set` で上書きし、理由を必ず書く
+   - 規模を WBS の行で見る（任意）: `uv run python tools/wbs_plan.py from-requirements` で、同じ数え方の画面・機能から設計以降の仮の行の案（実装は L3 = 画面・L4 = 機能名）を出す。書くのは要件の承認の後（`/pj`）
 2. 前提の文（`scope_basis.change_note`）を確かめる: 承認の後に増える画面・機能は会議体で認識を合わせたうえで変更管理台帳で管理し、追加の費用になる場合がある旨。言い回しを案件に合わせるときは会議体の名前（例: ステアリング会議）を入れてよい
 3. 算出: `uv run python tools/estimate.py calc` で内訳の表（作業の種類・フェーズ・役割・L5 ごと）を見せる。「算出できなかったもの」があれば先に直す
 4. 差を見せる: `uv run python tools/estimate.py diff`。前回の算出との差と、いまの WBS ごとの工数の積み上げ（`items` の ES の合計 × 1 人日の単価）との差を出し、差の大きいフェーズの理由を人と確かめる（規模に依らない作業・期間で決まる管理の作業・規模の数え漏れ が多い）

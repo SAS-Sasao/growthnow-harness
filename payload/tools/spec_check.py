@@ -34,7 +34,10 @@
      測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告。--release req ではエラー）/
      O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告。--release req ではエラー）・知らない節の名前（エラー）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
-     E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い
+     E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
+     E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
+  Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
+     Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
@@ -57,6 +60,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import render_forms  # noqa: E402
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
 import subsystems  # noqa: E402  （サブシステムごとに分けて作るときの割り当て。文書と同じ判定）
+import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 
 ID_RE = re.compile(
     r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
@@ -193,6 +197,7 @@ class Repo:
 
         # ID の登録簿（定義する場所は 1 つ。functions.yaml と詳細の画面は既存の ID を広げるだけ）
         self.ids: dict[str, str] = {}
+        self.deleted: dict[str, str] = {}   # 削除にした行（status: 削除。ID は使い回さないので行は残す）の ID → 置き換え先（replaced_by）
         defs = [(self.rp(n), d, False) for n, d in self.req.items()]
         defs += [(self.dp(n), d, n in EXTENDS) for n, d in self.design.items()]
         defs += [(DECISIONS, self.decisions, False)] if self.decisions else []
@@ -201,6 +206,9 @@ class Repo:
                 if extends and it.get("id") in self.ids:
                     continue
                 self.define(it.get("id"), where)
+                if it.get("id") and str(it.get("status") or "").strip() == "削除":
+                    rb = it.get("replaced_by")
+                    self.deleted[str(it["id"])] = "・".join(map(str, rb)) if isinstance(rb, list) else str(rb or "").strip()
         for eid, e in self.entities.items():
             self.define(eid, e["_file"])
         for rid, r in self.rules.items():
@@ -274,6 +282,36 @@ def check_refs(repo: Repo, rep: Report):
             for i in ID_RE.findall(val):
                 if not repo.exists(i):
                     rep.err("Y3", where, f"{key} の {i} が見つからない")
+    check_deleted_refs(repo, rep)
+
+
+# 削除にした行を指していてよい項目（履歴・置き換えの跡）
+# blocks は問合せ・未決の側の逆向きのつながり（tools/inquiries.py link がそろえる。回答の後は跡になる）
+HISTORY_KEYS = {"replaced_by", "supersedes", "affects", "decided_by", "reflected_to", "inquiry", "question", "basis", "source", "context",
+                "blocks"}
+
+
+def check_deleted_refs(repo: Repo, rep: Report):
+    """Y4（警告）: 生きている行が、削除にした行（status: 削除）を指している（例: アーキテクチャの fn が削除した機能要件を指す）。
+    決定の記録と、履歴・置き換えの跡の項目（HISTORY_KEYS）は見ない。"""
+    if not repo.deleted:
+        return
+    sources = [(repo.rp(n), d) for n, d in repo.req.items()] + [(repo.dp(n), d) for n, d in repo.design.items()]
+    for where, doc in sources:
+        rows = items_of(doc) + ([i for i in doc.get("screens", []) if isinstance(i, dict)] if isinstance(doc, dict) else [])
+        for row in rows:
+            if str(row.get("status") or "").strip() == "削除":
+                continue
+            seen = set()
+            for key, val in walk(row):
+                if key not in REF_KEYS or key in HISTORY_KEYS:
+                    continue
+                for i in ID_RE.findall(val):
+                    if i in repo.deleted and i != row.get("id") and (key, i) not in seen:
+                        seen.add((key, i))
+                        to = repo.deleted[i]
+                        rep.warn("Y4", where, f"{row.get('id') or '行'} の {key} が、削除にした {i} を指している"
+                                              + (f"（置き換え先は {to}。指す先を直すか、外す）" if to else "（指す先を直すか、外す）"))
 
 
 def check_requirements(repo: Repo, rep: Report):
@@ -788,7 +826,10 @@ def external_names(repo: "Repo") -> set[str]:
 
 
 def check_doc_structure(repo: Repo, rep: Report):
-    """E1 目的・読む人が無い / E2 HTML の章に冒頭の文が無い / E3 feeds の行き先が目録に無い（オーナー 2026-12-20）。"""
+    """E1 目的・読む人が無い / E2 HTML の章に冒頭の文が無い / E3 feeds の行き先が目録に無い（オーナー 2026-12-20）/
+    E4 改版の記録が読めない・形が違う（エラー）。"""
+    for msg in revisions.problems(repo.root):
+        rep.err("E4", revisions.FILE, f"改版の記録の問題: {msg}。このままでは全文書の改版履歴に変更の概要と承認者が出ない")
     docs = [d for d in (repo.catalog or {}).get("documents") or [] if isinstance(d, dict)]
     ids = {str(d.get("id")) for d in docs}
     for d in docs:

@@ -179,6 +179,14 @@ def source_text(v) -> str:
     return " ".join(x for x in (name, at) if x)
 
 
+def flat_short(v) -> str | None:
+    """人の ID（とその並び）を短い呼び名（label）に。人の ID でなければ flat と同じ。表の狭い列（WBS のチーム）に使う。"""
+    vals = v if isinstance(v, list) else [v]
+    if v not in (None, "", []) and all(isinstance(x, str) and people.SH_ID.fullmatch(x.strip()) for x in vals):
+        return "・".join(PEOPLE.names(vals, short=True))
+    return flat(v)
+
+
 def flat(v) -> str | None:
     if v in (None, "", [], {}):
         return None

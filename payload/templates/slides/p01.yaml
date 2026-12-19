@@ -5,7 +5,7 @@
 # （docs/documents.yaml の id_rules「同じ中身を別の様式で出すときは番号を共有」。HTML・Word・Excel と同じ番号で、形式だけ違う）。
 # 書き方は slides.yaml（DOC-R03）と同じ。様式（growthnow-slides.pptx）と見た目の決め事（../style.yaml）も共有する。
 # - covers: このスライドが受け持つ記載事項の ID（fnmatch。DS: はデジタル庁 DS-120 プロジェクト計画書テンプレート例の見出し）
-# - 題の {n}・{total}・{tbd}・{dist:欄}・{count:欄=値} は原本の件数で埋める（render_slides.py の _fill_title）
+# - 題の {n}・{total}・{tbd}・{tbd?ある時|0 の時}・{dist:欄}・{count:欄=値} は原本の件数で埋める（render_slides.py の _fill_title）
 document:
   id: DOC-P01
   title: PJ 計画書（スライド）
@@ -46,7 +46,7 @@ slides:
   - type: points          # 文で読む項目は箇条書き（オーナー指摘 2026-12-19）
     style: prose
     lead: RFP が掲げる目的と、その達成を測る数値を文章で示す。目的の文は RFP の写しで、測り方は目的ごとに後ろに続けた。括弧の中は根拠の文書と節である。
-    title: "目的: RFP の目的 {n} つ。測り方は {tbd} つが未決"
+    title: "目的: RFP の目的 {n} つ。{tbd?測り方は # つが未決|測り方に未決は無い}"
     label: 目的
     source: docs/01-requirements/04-plan/plan.yaml
     path: purpose

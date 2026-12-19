@@ -39,17 +39,45 @@ def _git(root: pathlib.Path, *a) -> list[str] | None:
     return [x for x in r.stdout.split("\n") if x.strip()] if r.returncode == 0 else None
 
 
-def load(root: pathlib.Path) -> list[dict]:
-    """案件が書く改版の記録。無い・壊れていれば空。"""
+class Broken(ValueError):
+    """改版の記録（FILE）が読めない・形が違う。黙って空にしない（render はエラー、spec_check は E4）。"""
+
+
+def problems(root: pathlib.Path) -> list[str]:
+    """改版の記録の問題（読めない・形が違う・版の無い行）。無ければ空。"""
     p = pathlib.Path(root) / FILE
     if not p.exists():
         return []
     try:
         d = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
-    except yaml.YAMLError:
+    except yaml.YAMLError as e:
+        mark = getattr(e, "problem_mark", None)
+        return [f"YAML として読めない（{mark.line + 1} 行目）" if mark else "YAML として読めない"]
+    rows_ = d.get("revisions") if isinstance(d, dict) else d
+    if rows_ is None:
         return []
-    rows = d.get("revisions") if isinstance(d, dict) else d
-    return [r for r in rows or [] if isinstance(r, dict) and r.get("version")]
+    if not isinstance(rows_, list):
+        return ["revisions が行の並び（リスト）になっていない"]
+    out = []
+    for i, r in enumerate(rows_, 1):
+        if not isinstance(r, dict):
+            out.append(f"{i} 行目が「version: …」の形になっていない")
+        elif not r.get("version"):
+            out.append(f"{i} 行目に version（承認のタグ）が無い")
+    return out
+
+
+def load(root: pathlib.Path) -> list[dict]:
+    """案件が書く改版の記録。無ければ空。読めない・形が違えば Broken（黙って空にしない）。"""
+    bad = problems(root)
+    if bad:
+        raise Broken(f"{FILE}: " + "・".join(bad))
+    p = pathlib.Path(root) / FILE
+    if not p.exists():
+        return []
+    d = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    rows_ = d.get("revisions") if isinstance(d, dict) else d
+    return [r for r in rows_ or [] if isinstance(r, dict) and r.get("version")]
 
 
 def _num(tag: str) -> int | None:
@@ -88,14 +116,14 @@ def _date(entries: list[dict], fallback: str) -> str:
 
 
 def rows(root: pathlib.Path, doc_id: str, prefix: str, rels: list[str], working: tuple[str, str] | None,
-         today: str, name_of=None) -> list[dict]:
+         today: str, name_of=None, recs: list[dict] | None = None) -> list[dict]:
     """改版履歴の行（古い順）。{version, date, summary, approver, approved: bool}。
 
     prefix: 承認のタグの頭（req・spec）。rels: この文書の原本（root からの相対パス）。
     working: (版, 状態) = render.doc_version の結果。状態が「作成中」なら承認前の行を足す。
-    name_of: 人の ID → 呼び名（people.People.name）。"""
+    name_of: 人の ID → 呼び名（people.People.name）。recs: 読んだ改版の記録（省くと load。壊れていれば Broken）。"""
     root = pathlib.Path(root)
-    recs = load(root)
+    recs = load(root) if recs is None else recs
     tags = sorted((t for t in (_git(root, "tag", "-l", f"{prefix}/v*") or []) if _num(t) is not None), key=_num)
     out, prev = [], None
     for t in tags:

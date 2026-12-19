@@ -219,3 +219,28 @@ def test_検査_遷移先が無い画面は_V1_種類_画面と共通の画面�
     assert "FN-002" in msgs and "SC-01" in msgs                       # 種類 画面 → 画面一覧へ移す案
     assert "メニュー" in msgs and "ログイン" in msgs                   # 共通の画面の抜け
     assert "理由" in msgs                                              # 理由の無い除外
+
+
+def test_同じ画面へ入る線は入る高さを分け_重ならない_飛ぶ線の通り道は交わりの少ない段():
+    # メニュー → 照会 → 登録 と、メニュー → 登録（列を飛ぶ）。同じ高さで入ると最後の横の線が重なって 1 本に見えた（試しの指摘 9d）
+    ids = ["M", "Q", "S", "R"]
+    edges = [{"from": "M", "to": "Q", "inferred": False}, {"from": "Q", "to": "S", "inferred": False},
+             {"from": "S", "to": "R", "inferred": False}, {"from": "M", "to": "R", "inferred": False},
+             {"from": "Q", "to": "R", "inferred": False}]
+    grid = {"M": (0, 0), "Q": (1, 0), "S": (2, 0), "R": (3, 0)}
+    bw, bh = 170.0, 54.0
+    box, routes = RM.flow_routes(grid, edges, bw=bw, bh=bh, gx=64.0, gy=26.0)
+    into = [r for r in routes if r["to"] == "R" and r["pts"]]
+    ys = sorted(r["pts"][-1][1] for r in into)
+    assert len(into) == 3 and len(set(ys)) == 3 and box["R"][1] < ys[0] and ys[-1] < box["R"][1] + bh
+    for r in routes:   # 縦か横の線だけ・箱を横切らない
+        for a, b in zip(r["pts"], r["pts"][1:]):
+            assert a[0] == b[0] or a[1] == b[1]
+            for i, bx in box.items():
+                assert not _seg_hits_box(a, b, bx, bw, bh), (r["from"], r["to"], i)
+    # 入る線どうしは交わらない
+    segs = {(r["from"], r["to"]): list(zip(r["pts"], r["pts"][1:])) for r in routes if r["pts"]}
+    for (f1, t1), s1 in segs.items():
+        for (f2, t2), s2 in segs.items():
+            if (f1, t1) < (f2, t2) and f1 != f2:
+                assert not any(RM._orth_cross(a, b, c, d) for a, b in s1 for c, d in s2), ((f1, t1), (f2, t2))

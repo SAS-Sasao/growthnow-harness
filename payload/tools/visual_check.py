@@ -194,6 +194,34 @@ def check_docx(path: pathlib.Path, rep: Rep) -> None:
 
 
 # ---------------------------------------------------------------- Excel
+def white_cells(ws) -> set[tuple[int, int]]:
+    """条件付き書式で字が白になるセル（WBS の「上の行と同じ値なら隠す」）。式の「$X{n}=$X{n-1}」の比べ（と「<>""」）を
+    行ごとに確かめ、全部が成り立つセルだけを返す（式を確かめられない書式は数えない = 見えるものとして検査する）。"""
+    import re as _re
+    from openpyxl.utils import column_index_from_string
+    out: set[tuple[int, int]] = set()
+    for cf in ws.conditional_formatting:
+        for rule in cf.rules:
+            f = rule.dxf.font if rule.dxf is not None else None
+            if f is None or f.color is None or str(f.color.rgb).upper() != "FFFFFFFF" or not rule.formula:
+                continue
+            body = rule.formula[0]
+            pairs = _re.findall(r"\$([A-Z]+)(\d+)=\$([A-Z]+)(\d+)", body)
+            nonempty = _re.findall(r"\$([A-Z]+)(\d+)<>\"\"", body)
+            rest = _re.sub(r"\$[A-Z]+\d+=\$[A-Z]+\d+|\$[A-Z]+\d+<>\"\"|SUBTOTAL\(103,[^)]*\)=1|AND\(|[,)]", "", body)
+            if not pairs or rest.strip():   # 知らない形の式
+                continue
+            for rg in cf.sqref.ranges:
+                base = rg.min_row
+                for r in range(rg.min_row, min(rg.max_row, ws.max_row) + 1):
+                    d = r - base
+                    val = lambda col, row: ws.cell(row=int(row) + d, column=column_index_from_string(col)).value  # noqa: E731
+                    if all(val(a, ra) == val(b, rb) for a, ra, b, rb in pairs) and all(val(c_, r_) not in (None, "") for c_, r_ in nonempty):
+                        for c in range(rg.min_col, rg.max_col + 1):
+                            out.add((r, c))
+    return out
+
+
 def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
     import warnings
 
@@ -218,6 +246,7 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                     cells_seen[(r, c)] = str(m)
         hidden_rows = {r for r, d in ws.row_dimensions.items() if d.hidden}
         hidden_cols = {c for c, w in widths.items() if c and w == 0}
+        whited = white_cells(ws)
         last_used = 0
         e1 = e2 = e5 = 0
         for row in ws.iter_rows():
@@ -256,7 +285,7 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                     if e5 <= 10:
                         rep.warn("E5", f"{sh} {cell.coordinate}", f"改行を含むのに折り返しが無い（1 行に詰まって見える）: {v[:24]}…")
                 need = max(L.dwidth(x) for x in v.split("\n")) * sz / 11
-                if need > avail * 1.05 + 1:
+                if need > avail * 1.05 + 1 and (r, c) not in whited:   # 字を白にして隠した値は見えないので、隣に隠れても読めない所は無い
                     m = anchors.get((r, c))
                     nxt = (m.max_col if m else c) + 1
                     neighbor = ws.cell(row=r, column=nxt).value

@@ -2446,16 +2446,21 @@ def layout_bars(rows, x, y, w, h, unit="人日"):
     mx = max([d for _, d, _ in rows] + [1])
     lab_w, num_w = Inches(2.6), Inches(2.9)   # 右に数の札を置く分を空ける
     bar_w = w - lab_w - num_w
+    hs = [text_h(n, lab_w - Inches(0.1), SIZES["box"]) for n, _, _ in rows]
     rh = min(Inches(0.46), h // max(len(rows), 1))
+    while rh > Inches(0.3) and sum(max(rh, x_) for x_ in hs) > h:   # 名前が折り返す行の分を詰める
+        rh -= Inches(0.02)
+    yy = y
     for i, (n, d, tbd) in enumerate(rows):
-        yy = y + i * rh
-        rhi = max(rh, text_h(n, lab_w - Inches(0.1), SIZES["box"]))
+        rhi = max(rh, hs[i])   # 名前が折り返す行は高くし、次の行を下げる（名前が次の行の名前に重なった。2026-12-20 試しの写し）
         items.append({"type": "text", "x": x, "y": yy, "w": lab_w, "h": rhi, "text": n, "pt": SIZES["box"], "color": "ink", "valign": "middle"})
         bw_ = int(bar_w * d / mx) if d else 0
+        by_ = yy + (rhi - rh) // 2
         if bw_:
-            items.append({"type": "node", "id": f"bar{i}", "role": "棒", "x": x + lab_w, "y": yy + Inches(0.09), "w": bw_, "h": rh - Inches(0.18), "text": "", "style": "bar"})
+            items.append({"type": "node", "id": f"bar{i}", "role": "棒", "x": x + lab_w, "y": by_ + Inches(0.09), "w": bw_, "h": rh - Inches(0.18), "text": "", "style": "bar"})
         lab = (f"{fmt_cell(d)} {unit}" + (f"（未計上 {tbd} 行）" if tbd else "")) if (d or not tbd) else f"—（全 {tbd} 行が TBD）"
-        items.append({"type": "text", "x": x + lab_w + bw_ + Inches(0.06), "y": yy, "w": num_w - Inches(0.1), "h": rh, "text": lab, "pt": SIZES["box"], "color": "ink", "valign": "middle"})
+        items.append({"type": "text", "x": x + lab_w + bw_ + Inches(0.06), "y": by_, "w": num_w - Inches(0.1), "h": rh, "text": lab, "pt": SIZES["box"], "color": "ink", "valign": "middle"})
+        yy += rhi
     return items
 
 
@@ -3910,9 +3915,11 @@ def select_items(root, sec):
 
 
 def _fill_title(text, rows, total, items=None):
-    """題の差し込み: {n} 出した行の数・{total} 全部の数・{tbd} TBD を含む行の数・{dist:key} 値ごとの数・{count:key=値} その値の数。"""
+    """題の差し込み: {n} 出した行の数・{total} 全部の数・{tbd} TBD を含む行の数・{dist:key} 値ごとの数・{count:key=値} その値の数・
+    {tbd?ある時の文|0 の時の文}（ある時の文の # は TBD の数。「0 つが未決」のような言い回しにしない）。"""
     tbd = sum(1 for r in rows if any(isinstance(v, str) and "TBD" in v for v in r))
     items = items or []
+    text = re.sub(r"\{tbd\?([^|}]*)\|([^}]*)\}", lambda m_: m_[1].replace("#", str(tbd)) if tbd else m_[2], str(text))
 
     def dist(key):
         c = {}
@@ -4014,6 +4021,19 @@ def r_flow(deck, root, sec):
                               [0.5, 2.2, 1.2, 8.1], ["r", "l", "l", "l"]))
 
 
+def day_rate_of(e: dict):
+    """見積の原本の 1 人日の単価（円）。method.day_rate、無ければ単金（rates）が 1 つの単価にそろうときだけその日割り。決まらなければ None。"""
+    v = (e.get("method") or {}).get("day_rate")
+    if _num(v) and v > 0:
+        return v
+    r = e.get("rates") or {}
+    vals = {x.get("rate") for x in r.get("roles") or [] if isinstance(x, dict) and _num(x.get("rate"))}
+    if len(vals) == 1:
+        per = 20 if not _num(r.get("days_per_month")) else r["days_per_month"]
+        return round(vals.pop() / per) if str(r.get("unit", "人月")).startswith("人月") else vals.pop()
+    return None
+
+
 def r_money(deck, root, sec):
     e = load_yaml(root, sec["source"]["estimate"]) or {}
     pl = load_yaml(root, sec["source"]["plan"]) or {}
@@ -4028,13 +4048,14 @@ def r_money(deck, root, sec):
         else:
             a[2] += 1
     rows = [tuple(agg[k]) for k in sorted(agg, key=lambda x: int(x) if x.isdigit() else 99)]
-    price = sec.get("unit_price")
     meth = e.get("method") or {}
+    price = sec.get("unit_price") or day_rate_of(e)   # 対応表の単価 → 見積の原本の 1 人日の単価（単金から決めたもの）
     unit = meth.get("unit", "人日")
     tot = sum(r[1] for r in rows)
     tbd = sum(r[2] for r in rows)
     title = _msg(sec, f"見積: 数字を置いた行の工数は {fmt_cell(tot)} 人日（仮）。{tbd} 行は TBD で、単価が未定のため金額はまだ出せない" if not price else
-                 f"見積: 工数 {fmt_cell(tot)} 人日 × 単価 {fmt_cell(price, 'money')} 円")
+                 f"見積: 工数 {fmt_cell(tot)} 人日 × 1 人日の単価 {fmt_cell(price, 'money')} 円 = {fmt_cell(tot * price, 'money')} 円（税抜）"
+                 + (f"。TBD の {tbd} 行は含まない" if tbd else ""))
     s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
     data, emph, strong = money_rows(rows, price)
     tot_w = sum(MONEY_W)
@@ -4051,8 +4072,9 @@ def r_money(deck, root, sec):
     pre = meth.get("common_assumptions", []) or []
     inc = [x for x in pre if not re.search(r"含めない|含まない", str(x))]
     exc = [x for x in pre if re.search(r"含めない|含まない", str(x))]
-    if (meth.get("assumed_total") or {}).get("note"):
-        exc.append(str(meth["assumed_total"]["note"]))
+    at = meth.get("assumed_total") or {}
+    if at.get("note") or at.get("days"):   # 見積の合計の注記は「前提」の側（含めないものではない）
+        inc.append("見積の合計" + (f"は {fmt_cell(at['days'])} 人日" if _num(at.get("days")) else "") + (f"（{str(at['note']).rstrip('。')}）" if at.get("note") else "") + "。")
     s3 = deck.add("2 段", f"見積の前提 {len(inc)} 件と、含めないもの {len(exc)} 件", detail=sec.get("detail"), source=sec.get("source_label"))
     phs = [p for p in s3.placeholders if p.placeholder_format.idx != 0]
     for ph, head, items in ((phs[0], "前提", inc), (phs[1], "含めないもの（除外）", exc)):
@@ -5226,10 +5248,19 @@ def r_manage(deck, root, sec):
         pages[-1].append((y + Inches(0.1), "fig"))
         y += Inches(0.1) + fh + Inches(0.2)
     for head, cols, rows in tables:
-        widths = _auto_widths(cols, rows, width, tpt)
+        tpt_ = tpt
+        widths = _auto_widths(cols, rows, width, tpt_)
         hh = text_h(head, width, pt, pad=Inches(0.04)) if head else 0
-        need = lambda rs: hh + int(table_height(rs, widths, width, tpt) * ROW_SCALE)  # noqa: E731
+        need = lambda rs, w_=None, p_=None: hh + int(table_height(rs, w_ or widths, width, p_ or tpt_) * ROW_SCALE)  # noqa: E731
         rest = list(rows)
+        only_text = busy() and all(el[1] == "text" for el in pages[-1])
+        if only_text and y + need(rest) > room_bottom and fresh + need(rest) <= room_bottom:
+            # 文だけの枚の後ろに、1 枚に入る表を送ると前の枚がほぼ空になる（試しの指摘 9a）。字を 1 段ずつ下げて同じ枚に収める
+            for p_ in range(tpt - 1, MIN_PT - 1, -1):
+                w_ = _auto_widths(cols, rows, width, p_)
+                if y + need(rest, w_, p_) <= room_bottom:
+                    tpt_, widths = p_, w_
+                    break
         while rest:
             whole_next = fresh + need(rest) <= room_bottom   # 次の枚なら割らずに入る表は、割らずに送る
             if busy() and (y + need(rest[:1]) > room_bottom or (y + need(rest) > room_bottom and whole_next)):
@@ -5238,7 +5269,7 @@ def r_manage(deck, root, sec):
             while k > 1 and y + need(rest[:k]) > room_bottom:
                 k -= 1
             chunk, rest = rest[:k], rest[k:]
-            pages[-1].append((y, "table", head, cols, chunk, widths, hh))
+            pages[-1].append((y, "table", head, cols, chunk, widths, hh, tpt_))
             y += need(chunk) + Inches(0.12)
             if rest:
                 head = (head or "") + "（続き）"
@@ -5259,12 +5290,12 @@ def r_manage(deck, root, sec):
                 elif fig == "doc_review":
                     draw_doc_review(s, src, MARGIN, yy, width, SIZES["box"])
             elif el[1] == "table":
-                _, _, head, cols, chunk, widths, hh = el
+                _, _, head, cols, chunk, widths, hh, tpt_ = el
                 if head:
                     textbox(s, MARGIN, yy, width, hh, head, pt=pt, bold=True, color=AI, name="表の見出し")
                     yy += hh
                 emph = {(ri, cj) for ri, r in enumerate(chunk) for cj, v in enumerate(r) if isinstance(v, str) and v.startswith("TBD")}
-                table(s, MARGIN, yy, width, cols, chunk, widths, pt=tpt, emph=emph)
+                table(s, MARGIN, yy, width, cols, chunk, widths, pt=tpt_, emph=emph)
 
 
 # ---------------------------------------------------------------- 機能要件を業務単位に・画面の遷移図（オーナー指摘 2026-12-20）
@@ -5384,8 +5415,11 @@ def r_screen_flow(deck, root, sec):
                 continue
             pts = [(x0 + px, y0 + py) for px, py in r["pts"]]
             n = len(pts) - 1
+            # 箱へ入る高さを分けた線（同じ箱へ 2 本以上）は、辺の中央へ貼ると端が中央へ動いて斜めになるので貼らない
+            mid = abs(r["pts"][-1][1] - (boxes[r["to"]][1] + bh / 2)) < 1
             for j in range(n):
-                _seg(s, pts[j], pts[j + 1], (shapes[r["from"]], "right") if j == 0 else None, (shapes[r["to"]], "left") if j == n - 1 else None,
+                _seg(s, pts[j], pts[j + 1], (shapes[r["from"]], "right") if j == 0 else None,
+                     (shapes[r["to"]], "left") if j == n - 1 and mid else None,
                      arrow=j == n - 1, dash=r["inferred"], name=f"線:{r['from']}→{r['to']}（{j + 1}/{n}）")
 
 

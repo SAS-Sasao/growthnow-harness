@@ -32,3 +32,14 @@ def test_main_に文書が無くても出す(tmp_path):
     build(None, [("5", pr, "設計")], out)
     top = (out / "index.html").read_text(encoding="utf-8")
     assert "まだ承認した文書が無い" in top and 'href="pr/5/"' in top
+
+
+def test_社内向けの頁は_Pages_に出さない(tmp_path):
+    main = _site(tmp_path, "main", "承認済み")
+    pr = _site(tmp_path, "pr", "レビュー中")
+    for d in (main, pr):
+        (d / "_trace.html").write_text("<html><body>trace</body></html>", encoding="utf-8")
+    out = tmp_path / "_site"
+    build(main, [("2", pr, "要件定義")], out)
+    assert not (out / "_trace.html").exists() and not (out / "pr/2/_trace.html").exists()
+    assert (out / "pr/2/DOC-R01.html").exists()

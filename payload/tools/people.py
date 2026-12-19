@@ -1,0 +1,199 @@
+"""people — 人の ID（SH-NN）を、人が読む面では呼び名に置き換える。
+
+オーナーの方針（2026-12-19）: 「誰」を ID で見せない。「SH-16」ではなく「開発側の PM」と書く（視認性が悪くなるため）。
+原本の YAML は ID を持ったまま（つなぐため）。HTML・PowerPoint・Excel・図の生成器は、人を出す所で必ずこの部品を通す。
+
+    import people
+    pp = people.load(root)            # stakeholders.yaml を読む（無ければ空。そのときは ID をそのまま返す）
+    pp.name("SH-16")                  # -> "開発側の PM"
+    pp.humanize("SH-02・SH-08 が登録する")   # -> "営業事務・医療機関の担当者 が登録する"
+    pp.names(["SH-01", "SH-02"])      # -> ["営業", "営業事務"]
+
+呼び名は stakeholders.yaml の行の label → role → name の順（label は図に入る短い名前）。
+"""
+from __future__ import annotations
+
+import pathlib
+import re
+
+import yaml
+
+PEOPLE_FILE = "docs/01-requirements/02-business/stakeholders.yaml"
+SH_ID = re.compile(r"\bSH-\d{2,3}\b")
+# ID の後ろに付く読み手に不要な札（「SH-08・推定」の「推定」は呼び名の後ろの小さな札で出すので、ここでは消さない）
+
+
+class People:
+    def __init__(self, rows: list[dict] | None = None):
+        self.by_id: dict[str, dict] = {}
+        for r in rows or []:
+            if isinstance(r, dict) and r.get("id"):
+                self.by_id[str(r["id"]).strip()] = r
+
+    def name(self, pid, short: bool = False) -> str:
+        """ID を呼び名に。知らない ID はそのまま返す（検査が別に拾う）。short=True なら図の短い名前（label）を先に。"""
+        key = str(pid or "").strip()
+        r = self.by_id.get(key)
+        if not r:
+            return key
+        order = ("label", "role", "name") if short else ("role", "label", "name")
+        for k in order:
+            v = r.get(k)
+            if v and str(v).strip():
+                return str(v).strip()
+        return key
+
+    def names(self, ids, short: bool = False) -> list[str]:
+        if ids is None:
+            return []
+        if isinstance(ids, (str, int)):
+            ids = [ids]
+        return [self.name(i, short) for i in ids]
+
+    def humanize(self, text, short: bool = False) -> str:
+        """文の中の SH-NN を呼び名に置き換える。「営業事務（SH-02）」のように呼び名と ID が並んでいれば ID の括弧ごと消す。"""
+        if text is None:
+            return ""
+        s = str(text)
+        if not SH_ID.search(s):
+            return s
+        # 「呼び名（SH-02）」「呼び名(SH-02)」→「呼び名」
+        s = re.sub(r"\s*[（(]\s*SH-\d{2,3}(?:\s*[・、,]\s*SH-\d{2,3})*\s*[）)]", "", s)
+        # 「開発側の PM SH-16」「経営層 SH-07」のように呼び名（の頭）の後ろに ID が並ぶ形は、呼び名を二重にしない
+        out, last = [], 0
+        for m in SH_ID.finditer(s):
+            name = self.name(m.group(0), short)
+            pre = s[last:m.start()]
+            body = pre.rstrip()
+            if name != m.group(0) and body.endswith(name):
+                out.append(body)
+            else:
+                k = next((k for k in range(len(name) - 1, 1, -1) if body.endswith(name[:k])), 0)
+                out.append(body[: len(body) - k] + name if k else pre + name)
+            last = m.end()
+        out.append(s[last:])
+        return "".join(out)
+
+    def is_person(self, pid) -> bool:
+        return str(pid or "").strip() in self.by_id
+
+
+def load(root: pathlib.Path | str | None) -> People:
+    if root is None:
+        return People()
+    p = pathlib.Path(root) / PEOPLE_FILE
+    if not p.exists():
+        return People()
+    try:
+        doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return People()
+    return People(doc.get("items") if isinstance(doc, dict) else [])
+
+
+# ---- 人以外の ID も名前に（オーナーの方針 2026-12-19: 説明の文に ID を並べない。日本語で書く） ----
+#
+#    names = people.load_names(root)
+#    names.prose("当たった単価（FN-007）を表示する。扱いは TBD（INQ-071）")
+#      -> "当たった単価を表示する。扱いは TBD"
+#    names.prose("FN-007・FN-008 を通す")  -> "契約の単価の当てはめ・販売の許可の確認 を通す"
+#
+# 名前で言い換える ID（業務・機能・画面・人・用語・業務ルール など）は名前に置き換える。
+# 参照だけの ID（問合せ・未決・RFP・決定・要望・リスク・見積の行）は、文の中では消す
+# （それぞれ表の「問合せ」「出典」の列や、文の後ろの小さなリンクで出す）。
+# 名前の後ろの括弧の ID（「受注の画面（FN-004）」）は括弧ごと消す。
+
+ANY_ID = re.compile(r"\b(?:[A-Z]{1,4}-[A-Z]{0,3}\d{1,3}(?:-[A-Z0-9]{1,4})*)\b")
+REF_ONLY = ("INQ", "Q", "RFP", "DC", "RQ", "RK", "IS", "ES", "IN", "C")   # 文から消す参照
+REF_WORD = {"INQ": "問合せ", "Q": "未決の論点", "RFP": "RFP", "DC": "決定", "RQ": "要望", "RK": "リスク", "IS": "課題"}
+PARTICLES = set("でにをのがはへとも")
+NAME_KEYS = ("label", "name", "title", "term", "role", "item", "decision", "task", "choice", "requirement")
+_SEP = r"\s*[・、,／/]\s*"
+_IDLIST = ANY_ID.pattern + r"(?:" + _SEP + ANY_ID.pattern + r")*"
+
+
+class Names(People):
+    def __init__(self, rows=None, people_rows=None):
+        super().__init__(people_rows)
+        self.label: dict[str, str] = {}
+        for r in rows or []:
+            i = str(r.get("id", "")).strip()
+            if not i or i in self.label:
+                continue
+            for k in NAME_KEYS:
+                v = r.get(k)
+                if isinstance(v, str) and v.strip():
+                    self.label[i] = v.strip()
+                    break
+
+    @staticmethod
+    def prefix(i: str) -> str:
+        return i.split("-", 1)[0]
+
+    def is_ref(self, i: str) -> bool:
+        return self.prefix(i) in REF_ONLY
+
+    def name(self, pid, short: bool = False) -> str:
+        key = str(pid or "").strip()
+        if key in self.by_id:
+            return super().name(key, short)
+        return self.label.get(key, key)
+
+    def prose(self, text, short: bool = False) -> str:
+        """説明の文の ID を日本語に。参照だけの ID は消し、名前の ID は名前に置き換える。"""
+        if text is None:
+            return ""
+        s = str(text)
+        if not ANY_ID.search(s):
+            return s
+
+        def paren(m):                      # （ID・ID）/（案。INQ-025 で確かめる）は中の ID の種類で決める
+            inner = m.group(1)
+            ids = ANY_ID.findall(inner)
+            rest = ANY_ID.sub("", inner)
+            rest = re.sub(_SEP.replace(r"\s*", "") + r"|で確かめる|を参照|参照|：|:", "", rest).strip(" 。・、,")
+            if ids and all(self.is_ref(i) for i in ids) and not rest:
+                return ""                  # 参照だけの括弧は消す
+            if ids and not rest:           # 名前の ID だけの括弧: 直前に名前が書いてあるので消す
+                return ""
+            inner2 = self._swap(inner).strip(" 　・、,。")
+            return "（" + inner2 + "）" if inner2 else ""
+
+        s = re.sub(r"\s*[（(]([^（）()]*" + ANY_ID.pattern + r"[^（）()]*)[）)]", paren, s)
+        s = self._swap(s)
+        s = re.sub(r"\s{2,}", " ", s).replace(" 。", "。").replace("（）", "")
+        return s.strip()
+
+    def _swap(self, s: str) -> str:
+        def one(m):
+            i = m.group(0)
+            if self.is_ref(i):             # 助詞が続く（「INQ-025 で確かめる」）なら種類の言葉に、そうでなければ消す
+                after = s[m.end():m.end() + 3].lstrip()
+                return REF_WORD.get(self.prefix(i), "") if after[:1] in PARTICLES else ""
+            return self.name(i)
+        s = ANY_ID.sub(one, s)
+        s = re.sub(r"(?:" + _SEP + r")+(?=[。、）)\s]|$)", "", s)      # 消した後に残った区切り
+        s = re.sub(r"(?<=[（(])(?:" + _SEP + r")+", "", s)
+        s = re.sub(r"[・、]\s*(?=[・、])", "", s)
+        return s
+
+
+def load_names(root) -> Names:
+    rows: list[dict] = []
+    root = pathlib.Path(root) if root else None
+    if root and (root / "docs").is_dir():
+        for p in sorted((root / "docs").rglob("*.yaml")):
+            try:
+                doc = yaml.safe_load(p.read_text(encoding="utf-8"))
+            except (yaml.YAMLError, UnicodeDecodeError):
+                continue
+            stack = [doc]
+            while stack:
+                x = stack.pop()
+                if isinstance(x, dict):
+                    if isinstance(x.get("id"), str):
+                        rows.append(x)
+                    stack.extend(x.values())
+                elif isinstance(x, list):
+                    stack.extend(x)
+    return Names(rows, load(root).by_id.values() if root else None)

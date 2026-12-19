@@ -1,0 +1,273 @@
+# 業務要件定義書（DOC-R01）のスライドの対応表
+#
+# tools/render_slides.py がこの表に従って原本の YAML から pptx を作る（tools/render.py が目録の formats の pptx を見て呼ぶ）。
+# 章立ては目録（docs/documents.yaml）の DOC-R01 の parts に合わせる: 1 目的と範囲・2 ステークホルダーと会議体・3 業務要件と業務フロー・
+# 4 要望との対応・5 用語・6 未決と問合せ・7 決定の記録。HTML（全件の表）と同じ番号で、形式だけ違う。
+# - スライドは 1 枚 1 メッセージ。題は結論の一文（原本の件数から組み立てる）。図と要点の表で見せ、長い一覧は付録に回す
+# - スライドにしか無い情報は作らない。原本が無い枚は「原本がまだ無い」と出す（空の表を出さない）
+# - covers: この枚が受け持つ記載事項の ID（fnmatch）。GUIDE: は IPA 要件定義ガイド第 2 版 7 章の項目
+# - 題の {n}・{total}・{tbd}・{dist:欄}・{count:欄=正規表現} は原本の件数で埋める
+document:
+  id: DOC-R01
+  title: 業務要件定義書（スライド）
+  file_name: 業務要件定義書
+
+# 記載事項の一覧。group が同じものは R01・R02・P01 の対応表を合わせて網羅を見る（文書をまたいで残り 0）
+checklists:
+  - file: ipa-requirements-guide-2.yaml
+    prefix: "GUIDE:"
+    required: true
+    group: requirements
+    excluded: []
+
+slides:
+  - type: chapter
+    title: 目的と範囲
+
+  - type: points          # 文で読む項目は箇条書き（オーナー判断 2026-12-19）。ID は後ろに小さく
+    title: "目的: RFP の目的 {n} つ。測り方は {tbd} つが未決"
+    label: 目的
+    source: docs/01-requirements/04-plan/plan.yaml
+    path: purpose
+    text: text
+    extra:
+      - {key: measure, label: 測り方}
+    ids: [rfp, inquiry, question]
+    detail: DOC-P01 第 1 部（計画と WBS）
+    source_label: plan.yaml の purpose
+    covers: ["GUIDE:DD.1.1"]
+
+  - type: points
+    title: "背景: RFP の §1.1・§1.2 の {n} 項目（写し）"
+    label: 背景
+    source: docs/01-requirements/00-input/rfp-items.yaml
+    where: {source.loc: "^§1\\.[12]"}
+    text: text
+    ids: [id, source.loc]
+    detail: DOC-R01 第 1 部（目的と範囲）
+    source_label: rfp-items.yaml（RFP §1.1・§1.2）
+
+  - type: table
+    title: "業務の範囲: 対象 {count:_tag=^対象$} 項目・対象外 {count:_tag=^対象外$} 項目"
+    label: 業務の範囲
+    source: docs/01-requirements/01-requests/scope.yaml
+    parts:
+      - {path: in_scope, tag: 対象}
+      - {path: out_of_scope, tag: 対象外}
+    columns:
+      - {key: _tag, label: 区分, width: 0.9, align: c}
+      - {key: item, label: 項目, width: 6.0}
+      - {key: reason, label: 対象外の理由, width: 3.4}
+      - {key: source, label: 根拠, width: 1.7}
+    detail: DOC-R01 第 1 部（目的と範囲）
+    source_label: scope.yaml の in_scope・out_of_scope
+
+  - type: chapter
+    title: ステークホルダーと会議体
+
+  - type: org
+    source:
+      stakeholders: docs/01-requirements/02-business/stakeholders.yaml
+      plan: docs/01-requirements/04-plan/plan.yaml
+    levels: {決裁: "決裁|経営", 窓口・PM: "PM|窓口", 実務: "."}
+    sides:
+      発注者: {dept: "^(?!GrowthNow)"}
+      受注者: {dept: "GrowthNow"}
+    detail: DOC-R01 第 2 部（ステークホルダーと会議体）
+    source_label: plan.yaml の team・stakeholders.yaml
+    covers: ["GUIDE:DD.2.1", "GUIDE:DD.2.1-*"]
+
+  - type: tally
+    title: "影響度 × 関心度: ステークホルダー {total} の件数"
+    label: 影響度 × 関心度
+    source: docs/01-requirements/02-business/stakeholders.yaml
+    rows: influence
+    cols: interest
+    row_label: 影響度
+    col_label: 関心度
+    row_order: [高, 中, 低]
+    col_order: [高, 中, 低]
+    corner: 影響度 ＼ 関心度
+    detail: DOC-R01 第 2 部（ステークホルダーと会議体）
+    source_label: stakeholders.yaml の influence・interest
+
+  - type: matrix
+    source: docs/01-requirements/02-business/stakeholders.yaml
+    detail: DOC-R01 第 2 部（ステークホルダーと会議体）
+    source_label: stakeholders.yaml の meetings
+
+  - type: table
+    appendix: true
+    title: ステークホルダーの一覧
+    source: docs/01-requirements/02-business/stakeholders.yaml
+    columns:   # 人は呼び名で見せる（ID の列を置かない。オーナー方針 2026-12-19）
+      - {key: role, label: 役割, width: 3.6}
+      - {key: dept, label: 部署, width: 2.8}
+      - {key: decides, label: 決めること, width: 5.2}
+    covers: ["GUIDE:DD.2.2", "GUIDE:DD.2.2-*"]
+
+  - type: chapter
+    title: 業務要件と業務フロー
+    lead: 業務の手順を、書かれている順に担当ごとのレーンへ並べた
+
+  - type: flow
+    source:
+      business: docs/01-requirements/02-business/business-requirements.yaml
+    field: to_be
+    per_slide: 7
+    lanes:
+      # actor: レーンにする SH の ID（またはシステム）。type: 原本の stakeholders に side が無いときのレーンの種類
+      #   （社外の人・社内の人・新しいシステム・外部のシステム・未定）。原本に side があればそちらが勝つ
+      - {name: 医療機関, match: [医療機関の担当者, 医療機関, 病院], actor: SH-08, type: 社外の人}
+      - {name: 営業事務, match: [営業事務], actor: SH-02, type: 社内の人}
+      - {name: 回収の責任者, match: [回収の対象を決める役割], actor: SH-05, type: 社内の人}
+      - {name: 物流センター, match: [物流センター], actor: SH-03, type: 社内の人}
+      - {name: 倉庫管理のシステム, match: [倉庫管理のシステム], actor: 倉庫管理のシステム}
+      - {name: システム, match: [システム], actor: システム}
+    detail: DOC-R01 第 3 部（業務要件と業務フロー）
+    covers: ["GUIDE:DD.5.1", "GUIDE:DD.5.1-*", "GUIDE:DD.5.3", "GUIDE:DD.5.3-*", "GUIDE:DD.5.4", "GUIDE:DD.5.4-*"]
+
+  - type: table
+    title: "業務要件 {n} 件: いまの困りごとと、どう変えるか"
+    label: 業務要件
+    source: docs/01-requirements/02-business/business-requirements.yaml
+    columns:
+      - {key: id, label: ID, width: 0.9}
+      - {key: process, label: 業務, width: 0.8, align: c}
+      - {key: title, label: 要件, width: 3.6}
+      - {key: problem, label: いまの困りごと, width: 3.4}
+      - {key: purpose, label: ねらい, width: 3.3}
+    detail: DOC-R01 第 3 部（業務要件と業務フロー）・BR の全欄
+    source_label: business-requirements.yaml の items
+    covers: ["GUIDE:DD.3.1", "GUIDE:DD.3.1-*", "GUIDE:DD.5.5", "GUIDE:DD.5.5-*"]
+
+  - type: states          # 業務の対象の状態の遷移（判断のひし形と出口の条件。transitions の decision・when）
+    source: docs/01-requirements/02-business/business-requirements.yaml
+    detail: DOC-R01 第 3 部（業務要件と業務フロー）
+    source_label: business-requirements.yaml の processes の states
+
+  - type: chapter
+    title: 要望との対応
+
+  - type: tally
+    title: "要望 {total} 件の扱い: {dist:handling}"
+    label: 要望の扱い
+    source: docs/01-requirements/01-requests/requests.yaml
+    rows: handling
+    cols: _tbd
+    corner: 扱い ＼ 未決
+    then:
+      title: "要件にしなかった要望（{n} 件）"
+      where: {handling: "^(?!要件にした)"}
+      columns:
+        - {key: id, label: ID, width: 0.9}
+        - {key: text, label: 要望, width: 6.0}
+        - {key: handling, label: 扱い, width: 1.6}
+        - {key: reason, label: 理由, width: 3.5}
+    detail: DOC-R01 第 4 部（要望との対応）
+    source_label: requests.yaml
+    covers: ["GUIDE:DD.3.4", "GUIDE:DD.3.4-*"]
+
+  - type: table
+    appendix: true
+    title: 要望の一覧
+    source: docs/01-requirements/01-requests/requests.yaml
+    columns:
+      - {key: id, label: ID, width: 0.9}
+      - {key: text, label: 要望, width: 6.2}
+      - {key: handling, label: 扱い, width: 1.4}
+      - {key: reason, label: 理由, width: 3.5}
+
+  - type: chapter
+    title: 用語・未決・決定
+
+  - type: tally
+    title: "用語 {total} 件: 状態は {dist:status}"
+    label: 用語
+    source: docs/01-requirements/shared/glossary.yaml
+    rows: status
+    cols: _tbd
+    corner: 状態 ＼ 未決
+    then:
+      title: "用語（先頭から {n} 件。全件は付録）"
+      columns:
+        - {key: id, label: ID, width: 0.9}
+        - {key: term, label: 用語, width: 2.0}
+        - {key: definition, label: 定義, width: 9.1}
+    detail: DOC-R01 第 5 部（用語）・用語集 DOC-X02
+    source_label: glossary.yaml
+    covers: ["GUIDE:DD.7.1", "GUIDE:DD.7.1-*"]
+
+  - type: table
+    appendix: true
+    title: 用語の一覧
+    source: docs/01-requirements/shared/glossary.yaml
+    columns:
+      - {key: id, label: ID, width: 0.9}
+      - {key: term, label: 用語, width: 1.8}
+      - {key: definition, label: 定義, width: 7.3}
+      - {key: status, label: 状態, width: 0.8, align: c}
+      - {key: avoid, label: 使わない言葉, width: 1.2}
+
+  - type: tally
+    title: "問合せ {total} 件: 状態は {dist:status}。回答の期限が TBD の問合せ {count:due=TBD} 件"
+    label: 問合せの状況
+    source: docs/01-requirements/shared/inquiries.yaml
+    rows: stage
+    cols: kind
+    corner: 工程 ＼ 種類
+    then:
+      title: "多くの要件を止めている問合せ（上位 {n} 件）"
+      sort:
+        - {key: blocks, by: len, desc: true}
+      limit: 5
+      columns:
+        - {key: id, label: ID, width: 1.0}
+        - {key: question, label: 問合せ, width: 8.4}
+        - {key: blocks, label: 止めている数, width: 1.4, by: len, align: c}
+        - {key: due, label: 期限, width: 1.0}
+    detail: DOC-R01 第 6 部（未決と問合せ）・問合せの一覧（Excel）
+    source_label: inquiries.yaml
+
+  - type: table
+    title: "決定の記録 {n} 件"
+    label: 決定の記録
+    source: docs/00-project/decisions.yaml
+    columns:   # 決めたことを主に広く。影響する ID の並び（多いと 20 件）は枠を縦長にするので出さない（HTML の決定の記録にある）
+      - {key: decision, label: 決めたこと, width: 6.6}
+      - {key: decided_on, label: 日付, width: 1.2}
+      - {key: decided_by, label: 決めた人, width: 2.9}
+      - {key: basis, label: 根拠, width: 0.8}
+      - {key: id, label: ID, width: 0.9}
+    detail: DOC-R01 第 7 部（決定の記録）・DOC-P14
+    source_label: decisions.yaml
+
+  # 要件定義ガイド 第 2 版 7 章の 36 文書の主な記載項目を、どこに書くかの表（付録）。
+  # R01・R02・P01 のスライドの枚が受け持つもの（各対応表の covers）は自動で「… の枚」になる。残りを places に書く。
+  # part: false は今の文書に専用の部が無い（部を足すか書き方を決める）
+  - type: guide_map
+    title: 要件定義ガイドの記載項目と置き場所
+    checklist: ipa-requirements-guide-2.yaml
+    prefix: "GUIDE:"
+    places:
+      DD.2.3: {place: DOC-R01 第 2 部（ステークホルダーと会議体）, part: false}
+      DD.3.2: {place: DOC-R01 第 4 部（要望との対応）, part: false}
+      DD.3.3: {place: DOC-R01 第 4 部（要望との対応）, part: false}
+      DD.4.1: {place: DOC-D01 第 6 部（データ）, part: false}
+      DD.4.2: {place: DOC-D01 第 6 部（データ）}
+      DD.5.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）}
+      DD.6.1: {place: DOC-R02 第 2 部（機能要件）, part: false}
+      DD.7.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）, part: false}
+      DD.9.2: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）, part: false}
+      DD.9.3: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
+      DD.9.4: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
+      DD.9.5: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
+      DD.10.1: {place: DOC-D01 第 6 部（データ）}
+      DD.10.2: {place: DOC-D01 第 6 部（データ）, part: false}
+      DD.10.3: {place: DOC-D01 第 6 部（データ）, part: false}
+      DD.11.1: {place: DOC-D01 第 6 部（データ）, part: false}
+      DD.13.1: {place: DOC-R11-IPA（非機能要求グレード 活用シートの運用・保守性）・DOC-R02 第 3 部}
+      DD.13.3: {place: DOC-P01 第 1 部（計画と WBS の WBS 5 テスト）, part: false}
+
+  - type: appendix
+    title: 付録 詳細の表

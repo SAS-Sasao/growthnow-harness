@@ -64,7 +64,7 @@ disable-model-invocation: true
 
 ## 6. 関門（要件の承認）
 
-1. PM が `deliverables/` の文書（HTML・Word・Excel。公的な様式・発注元の様式のものを含む）と問合せ一覧の Excel を見る。送るのは PM（AI はメールを送らない）
+1. PM が `deliverables/` の文書（HTML・Word・Excel・PowerPoint。公的な様式・発注元の様式のものを含む）と問合せ一覧の Excel を見る。送るのは PM（AI はメールを送らない）
 2. PM が承認したら、Actions の `req-release` を起動してもらう（`gh workflow run req-release -f version=N`）。**タグは手で打たない**
 3. 設計できない粒度の問合せが未回答のまま（仮置きを除く）なら、`spec_check.py --release req` が落ちてタグは打たれない
 

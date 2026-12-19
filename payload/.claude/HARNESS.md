@@ -34,7 +34,7 @@ HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ
 ## 人の関門
 
 1. **要件の承認** — タグ `req/vN`。打つのは workflow `req-release` だけ。設計チームは承認した版しか読まない
-2. **設計の承認（仕様書の凍結）** — タグ `spec/vN`。打つのは workflow `spec-release` だけ。実装は凍結した版しか読まない
+2. **設計の承認（仕様書の凍結）** — タグ `spec/vN`。打つのは workflow `spec-release` だけ。実装は凍結した版しか読まない。**部分の凍結**（2026-12-19 オーナー決定）: 設計と実装を重ねる日程では、レビューを済ませた feature だけを先に凍結してよい（`spec-release` の入力 `features`。版は積み上げで、タグの本文の `features:` 行に凍結済みの feature が残る。`all` は全部）。実装は自分の feature が凍結済みの版しか読まない。後の版で凍結済みの feature の仕様が変わったら、改訂として `impact.py` で直す
 3. **受入** — 人が E2E のエビデンスを見て PR を承認する
 4. **本番の反映** — インフラのリポジトリで、環境ごとの承認（GitHub の environment）を通す
 
@@ -65,8 +65,8 @@ uv run python tools/spec_check.py               # ID のつながり・用語・
 uv run python tools/spec_check.py --release req # 要件のタグを打てるか
 uv run pytest -q                                # テスト
 uv run python tools/gen_ddl.py --check          # DDL が YAML と合っているか
-uv run python tools/render.py                   # 人が読む形（deliverables/ に文書の HTML・Word・Excel。Git で管理する）
-uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか（spec-check の workflow でも見る）
+uv run python tools/render.py                   # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する。--office-fit off で Office を使わない）
+uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか。スライドは無い・古い・網羅の残りもエラー（spec-check の workflow でも見る）
 uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check）
 uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と影響する範囲
 ```

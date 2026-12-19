@@ -1,0 +1,50 @@
+import pathlib
+
+import people
+
+
+def _root(tmp_path: pathlib.Path) -> pathlib.Path:
+    p = tmp_path / people.PEOPLE_FILE
+    p.parent.mkdir(parents=True)
+    p.write_text("items:\n  - {id: SH-02, role: 営業事務}\n  - {id: SH-16, role: 開発側の PM, label: 開発 PM}\n", encoding="utf-8")
+    return tmp_path
+
+
+def test_人の_ID_を呼び名にする_知らない_ID_はそのまま(tmp_path):
+    pp = people.load(_root(tmp_path))
+    assert pp.name("SH-16") == "開発側の PM" and pp.name("SH-16", short=True) == "開発 PM"
+    assert pp.names(["SH-02", "SH-99"]) == ["営業事務", "SH-99"]
+
+
+def test_文の中の_ID_を置き換え_呼び名と並んだ括弧の_ID_は消す(tmp_path):
+    pp = people.load(_root(tmp_path))
+    assert pp.humanize("SH-02 が登録し、開発側の PM（SH-16）が確かめる") == "営業事務 が登録し、開発側の PMが確かめる"
+    assert pp.humanize("担当: 営業事務（SH-02・SH-16）") == "担当: 営業事務"
+    assert pp.humanize(None) == "" and pp.humanize("ID なし") == "ID なし"
+
+
+def test_原本が無ければ_ID_をそのまま返す(tmp_path):
+    assert people.load(tmp_path).name("SH-02") == "SH-02"
+
+
+def test_説明の文の_ID_を名前に_参照だけの_ID_は消す(tmp_path):
+    root = _root(tmp_path)
+    (root / "docs/x.yaml").write_text("items:\n  - {id: FN-007, name: 契約の単価の当てはめ}\n  - {id: BP-02, name: 出荷}\n", encoding="utf-8")
+    n = people.load_names(root)
+    assert n.prose("当たった単価（FN-007）を表示する。扱いは TBD（INQ-071）") == "当たった単価を表示する。扱いは TBD"
+    assert n.prose("FN-007 を通し BP-02 へ") == "契約の単価の当てはめ を通し 出荷 へ"
+    assert n.prose("自分の医療機関の注文だけ（案。INQ-025 で確かめる）") == "自分の医療機関の注文だけ（案。問合せ で確かめる）"
+    assert n.prose("扱いは未決（INQ-003・INQ-005）") == "扱いは未決"
+    assert n.prose("SH-02 が登録する") == "営業事務 が登録する"
+
+
+def test_括弧の中の_ID_を消した跡に空白や区切りを残さない(tmp_path):
+    n = people.load_names(_root(tmp_path))
+    assert n.prose("扱い（どれかは INQ-003）") == "扱い（どれかは）"
+    assert n.prose("扱い（INQ-003・ ）") == "扱い"
+
+
+def test_呼び名の後ろに並んだ_ID_で呼び名を二重にしない(tmp_path):
+    pp = people.load(_root(tmp_path))
+    assert pp.humanize("記録は開発側の PM SH-16 がする") == "記録は開発側の PM がする"
+    assert pp.humanize("決裁は開発側 SH-16。") == "決裁は開発側の PM。"

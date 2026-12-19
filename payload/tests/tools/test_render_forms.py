@@ -67,7 +67,7 @@ def test_公的な様式に流し込み_原本の無い節は未記入と出典�
     assert res["warnings"] == []
     t = texts(one(root / "out", "DOC-R00-DS", "docx"))
     assert "FN-001" in t and "受注の登録" in t                          # 2.1.1 機能一覧（kind: 機能）
-    assert "未記入（本案件の原本に対応する項目が無い）" in t
+    assert "未記入（本案件に対応する項目が無い）" in t
     assert "未記入（行政機関向けの節。民間の案件のため対象外の見込み・未確認）" in t
     assert "デジタル庁" in t and "加工" in t                             # 出典と加工した旨（PDL1.0）
     assert "XXXシステムの更改に係る" not in t and "試しの案件" in t        # 表紙を差し替えた
@@ -182,7 +182,7 @@ def test_docs_templates_に置いた任意の様式に流し込める(tmp_path):
     assert "（例: 受注を登録する）" not in t                                # 様式の例文は消す
     i1, i2 = t.index("FN-001"), t.index("FN-002")
     assert t.index("機能の一覧") < i1 < i2                                    # 機能/機能の一覧 → FN-001、画面/機能の一覧 → FN-002
-    assert "未記入（本案件の原本に対応する項目が無い）" in t                    # 概要
+    assert "未記入（本案件に対応する項目が無い）" in t                    # 概要
     ws = load_workbook(one(root / "out", "DOC-P12-DS", "xlsx"))["課題一覧"]                # 同じ id は案件の様式が勝つ
     assert [ws.cell(row=4, column=c).value for c in range(1, 5)] == ["RK-01", "与信の扱いが決まらない", "SH-01", "先に確かめる"]
     assert ws["A6"].value is None

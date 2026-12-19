@@ -1,11 +1,18 @@
 name: spec-release
 # 設計の承認（仕様書の凍結）: 検査を通したときだけタグ spec/vN を打つ。タグはこの workflow だけが打つ（人と AI は打たない）
+# 部分の凍結（2026-12-19 オーナー決定）: 設計と実装を重ねる日程では、レビューを済ませたまとまり（feature）だけを先に凍結してよい。
+#   features に凍結する feature を空白区切りで書く（空なら全部）。版は積み上げで、前の版で凍結した feature は次の版にも含める。
+#   一覧はタグの本文の「features:」の行に残り、実装のループはそれを読んで、自分の feature が凍結済みかを確かめる
 on:
   workflow_dispatch:
     inputs:
       version:
         description: "版の番号（spec/v に続く数字）"
         required: true
+      features:
+        description: "部分の凍結にするときの feature（specs/features の名前。空白区切り。空なら全部を凍結）"
+        required: false
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -22,6 +29,7 @@ jobs:
       - name: タグを打つ
         env:
           VERSION: ${{ inputs.version }}
+          FEATURES: ${{ inputs.features }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+$ ]] || { echo "版は数字で指定する"; exit 1; }
@@ -29,5 +37,17 @@ jobs:
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo "$tag は既にある"; exit 1; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$tag" -m "設計の承認（仕様書の凍結） $tag"
+          prev=$(git tag --list 'spec/v*' --sort=-v:refname | head -1 || true)
+          prev_features=""
+          if [ -n "$prev" ]; then prev_features=$(git tag -l --format='%(contents)' "$prev" | sed -n 's/^features: //p'); fi
+          for f in $FEATURES; do
+            [ -e "specs/features/$f" ] || [ -e "specs/features/$f.feature" ] || { echo "specs/features に $f が無い"; exit 1; }
+          done
+          if [ -z "$FEATURES" ] || [ "$prev_features" = "all" ]; then
+            list="all"
+          else
+            list=$(printf '%s\n' $prev_features $FEATURES | sort -u | tr '\n' ' ' | sed 's/ $//')
+          fi
+          git tag -a "$tag" -m "設計の承認（仕様書の凍結） $tag" -m "features: $list"
+          echo "凍結した feature: $list"
           git push origin "$tag"

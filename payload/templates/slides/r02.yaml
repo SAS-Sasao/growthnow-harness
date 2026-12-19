@@ -1,0 +1,216 @@
+# システム要件定義書（DOC-R02）のスライドの対応表
+#
+# 章立ては目録の DOC-R02 の parts に合わせる: 1 システム化の範囲・2 機能要件・3 非機能要件・4 アーキテクチャ全体図・
+# 5 技術スタックの案・6 用語・7 未決と問合せ。書き方は r01.yaml と同じ。
+# 非機能要件はスライドでは扉の 1 枚だけにする（2026-12-19 オーナー決定: グレードを全部並べると枚が増える）。
+# 全件は DOC-R11-IPA（非機能要求グレード 活用シート、Excel）と HTML の DOC-R02 第 3 部を見る。
+document:
+  id: DOC-R02
+  title: システム要件定義書（スライド）
+  file_name: システム要件定義書
+
+checklists:
+  - file: ipa-requirements-guide-2.yaml
+    prefix: "GUIDE:"
+    required: true
+    group: requirements     # R01・R02・P01 を合わせて網羅を見る
+    excluded: []
+  # 非機能要求グレードの 238 項目はスライドで受け持たない。受け持ちは DOC-R11-IPA（活用シート）。
+  # その文書が作られていないと render.py --check がエラーにする（逃がしても漏れない）
+  - file: ipa-nfr-grade-2018.yaml
+    prefix: "NFR:"
+    required: true
+    owner: DOC-R11-IPA
+
+slides:
+  - type: chapter
+    title: システム化の範囲
+
+  - type: table
+    title: "システム化の範囲: 対象 {count:_tag=^対象$} 項目・対象外 {count:_tag=^対象外$} 項目"
+    label: システム化の範囲
+    source: docs/01-requirements/01-requests/scope.yaml
+    parts:
+      - {path: in_scope, tag: 対象}
+      - {path: out_of_scope, tag: 対象外}
+    columns:
+      - {key: _tag, label: 区分, width: 0.9, align: c}
+      - {key: item, label: 項目, width: 6.0}
+      - {key: reason, label: 対象外の理由, width: 3.4}
+      - {key: source, label: 根拠, width: 1.7}
+    detail: DOC-R02 第 1 部（システム化の範囲）
+    source_label: scope.yaml の in_scope・out_of_scope
+    covers: ["GUIDE:DD.8.1", "GUIDE:DD.8.1-*"]
+
+  - type: chapter
+    title: 機能要件
+
+  - type: tally
+    title: "機能要件 {total} 件: {dist:kind}"
+    label: 機能要件の内訳
+    source: docs/01-requirements/03-system/functional-requirements.yaml
+    rows: kind
+    cols: _tbd
+    row_order: [機能, 画面, 帳票, データ, 外部IF]
+    corner: 種類 ＼ 未決
+    detail: DOC-R02 第 2 部（機能要件）
+    source_label: functional-requirements.yaml
+    covers: ["GUIDE:DD.9.1", "GUIDE:DD.9.1-*"]
+
+  - type: table
+    title: "機能 {n} 件"
+    label: 機能
+    source: docs/01-requirements/03-system/functional-requirements.yaml
+    where: {kind: "^機能$"}
+    columns:   # 説明を主に広く、ID は狭く右端（オーナー指摘 2026-12-19「説明に ID が目立つ・枠が縦長」）。量は付録
+      - {key: name, label: 機能, width: 2.7}
+      - {key: description, label: 説明, width: 6.4}
+      - {key: roles, label: 使う人, width: 2.4}
+      - {key: id, label: ID, width: 0.9}
+    detail: DOC-R02 第 2 部（機能要件）
+    source_label: functional-requirements.yaml（kind 機能）
+
+  - type: screens         # 画面（想定）: 画面数の内訳（使う人 × 端末）・使う人 → 画面 → 機能・画面ごとの機能の一覧（オーナー指摘 2026-12-19）
+    label: 画面（想定）
+    source: docs/01-requirements/03-system/functional-requirements.yaml
+    path: screens
+    detail: DOC-R02 第 2 部（機能要件）
+    source_label: functional-requirements.yaml の screens（SC-NN）
+    covers: ["GUIDE:DD.8.2", "GUIDE:DD.8.2-*"]
+
+  - type: table
+    appendix: true
+    title: "機能の根拠と量 {n} 件"
+    source: docs/01-requirements/03-system/functional-requirements.yaml
+    where: {kind: "^機能$"}
+    columns:   # 業務要件（根拠）の列は名前が長く本編の枠を縦長にするので付録へ
+      - {key: name, label: 機能, width: 2.6}
+      - {key: br, label: 根拠の業務要件, width: 3.6}
+      - {key: volume, label: 量（件数・頻度・時間帯）, width: 5.3}
+      - {key: id, label: ID, width: 0.9}
+
+  - type: table
+    title: "帳票 {n} 件"
+    label: 帳票
+    source: docs/01-requirements/03-system/functional-requirements.yaml
+    where: {kind: "^帳票$"}
+    columns:
+      - {key: name, label: 名前, width: 3.6}
+      - {key: roles, label: 使う人, width: 2.4}
+      - {key: outputs, label: 出すもの, width: 5.0}
+      - {key: id, label: ID, width: 0.9}
+    detail: DOC-R02 第 2 部（機能要件）
+    source_label: functional-requirements.yaml（kind 帳票）
+    covers: ["GUIDE:DD.8.3", "GUIDE:DD.8.3-*"]
+
+  - type: table
+    title: "外部 IF {n} 件: 何をどの相手とやり取りするか"
+    label: 外部 IF
+    source: docs/01-requirements/03-system/functional-requirements.yaml
+    where: {kind: "^外部IF$"}
+    columns:
+      - {key: id, label: ID, width: 0.9}
+      - {key: name, label: 外部 IF, width: 3.4}
+      - {key: inputs, label: 受けるもの, width: 3.0}
+      - {key: outputs, label: 渡すもの, width: 3.0}
+      - {key: inquiry, label: 問合せ, width: 1.7}
+    detail: DOC-R02 第 2 部（機能要件）・DOC-D01 第 5 部（外部 IF）
+    source_label: functional-requirements.yaml（kind 外部IF）
+    covers: ["GUIDE:DD.8.4", "GUIDE:DD.8.4-*"]
+
+  - type: table
+    title: "データ {n} 件"
+    label: データ
+    source: docs/01-requirements/03-system/functional-requirements.yaml
+    where: {kind: "^データ$"}
+    columns:
+      - {key: id, label: ID, width: 0.9}
+      - {key: name, label: データ, width: 3.2}
+      - {key: description, label: 中身, width: 5.2}
+      - {key: volume, label: 量, width: 2.7}
+    detail: DOC-R02 第 2 部（機能要件）・DOC-D01 第 6 部（データ）
+    source_label: functional-requirements.yaml（kind データ）
+    covers: ["GUIDE:DD.8.5", "GUIDE:DD.8.5-*"]
+
+  - type: chapter
+    title: 非機能要件
+
+  # 扉の 1 枚だけ（区分ごとの件数と、TBD を含む件数）。全件は DOC-R11-IPA と HTML の DOC-R02 第 3 部
+  - type: tally
+    title: "非機能要件 {total} 件は DOC-R11-IPA（非機能要求グレード 活用シート）を見る。TBD を含むものは {count:_tbd=^TBD を含む$} 件"
+    label: 非機能要件（扉）
+    source: docs/01-requirements/03-system/nonfunctional-requirements.yaml
+    rows: category
+    cols: _tbd
+    row_order: [可用性, 性能・拡張性, 運用・保守性, 移行性, セキュリティ, システム環境・エコロジー]
+    col_order: [TBD なし, TBD を含む]
+    corner: 大項目 ＼ 未決
+    detail: DOC-R11-IPA（非機能要求グレード 活用シート）・DOC-R02 第 3 部（HTML は全件）
+    source_label: nonfunctional-requirements.yaml
+    note: スライドでは非機能要件の全件と、グレードの項目ごとの値を並べない（Excel と HTML にある）
+    covers: ["GUIDE:DD.12.1", "GUIDE:DD.13.1", "GUIDE:DD.13.1-*"]
+
+  - type: table
+    title: "移行: 移行性の要件 {n} 件"
+    label: 移行
+    source: docs/01-requirements/03-system/nonfunctional-requirements.yaml
+    where: {category: "^移行性$"}
+    columns:
+      - {key: id, label: ID, width: 0.9}
+      - {key: requirement, label: 要件, width: 5.0}
+      - {key: target, label: 目標, width: 4.4}
+      - {key: inquiry, label: 問合せ, width: 1.7}
+    detail: DOC-R02 第 3 部（非機能要件）・DOC-P01 の WBS 6（移行）
+    source_label: nonfunctional-requirements.yaml（移行性）
+    covers: ["GUIDE:DD.13.2", "GUIDE:DD.13.2-*"]
+
+  - type: chapter
+    title: アーキテクチャと技術
+
+  - type: arch
+    source: docs/01-requirements/03-system/architecture.yaml
+    users:   # kind: user（社内の人）・user_ext（社外の人）
+      - {name: "社内の利用者（SH-01〜05）", kind: user, to: [AR-02]}
+      - {name: "医療機関の担当者（SH-08）", kind: user_ext, to: [AR-03]}
+      - {name: "病院の消費の入力（SH-09）", kind: user_ext, to: [AR-04]}
+    externals:
+      - {name: "倉庫管理のシステム（SH-12）", via: AR-09}
+      - {name: "医療機関の EDI（SH-11）", via: AR-10}
+      - {name: "会計のシステム（SH-13）", via: AR-11}
+    detail: DOC-R02 第 4 部（アーキテクチャ全体図）・AR-01〜25
+    source_label: architecture.yaml
+    labels: {}
+
+  - type: compare
+    source: docs/01-requirements/03-system/architecture.yaml
+    ids: [AR-05, AR-07]
+    detail: DOC-R02 第 4 部・第 5 部（技術スタックの案）
+
+  - type: table
+    title: "技術スタックの案 {n} 件"
+    label: 技術スタックの案
+    source: docs/01-requirements/03-system/tech-stack.yaml
+    columns:
+      - {key: id, label: ID, width: 0.8}
+      - {key: layer, label: 層, width: 1.6}
+      - {key: choice, label: 案, width: 3.4}
+      - {key: status, label: 状態, width: 0.8, align: c}
+      - {key: reason, label: 理由, width: 5.4}
+    detail: DOC-R02 第 5 部（技術スタックの案）
+    source_label: tech-stack.yaml
+
+  - type: chapter
+    title: 未決と問合せ
+
+  - type: tally
+    title: "問合せ {total} 件: 状態は {dist:status}。回答の期限が TBD の問合せ {count:due=TBD} 件"
+    label: 問合せの状況
+    source: docs/01-requirements/shared/inquiries.yaml
+    rows: stage
+    cols: kind
+    corner: 工程 ＼ 種類
+    detail: DOC-R02 第 7 部（未決と問合せ）・問合せの一覧（Excel）
+    source_label: inquiries.yaml
+
+  - type: appendix
+    title: 付録 詳細の表

@@ -22,6 +22,7 @@ color: green
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
 ## 書き方
+- 画面一覧は要件定義の想定（`docs/01-requirements/03-system/functional-requirements.yaml` の `screens`、`SC-NN`）から始め、**SC の ID を引き継いで確定する**。分ける・まとめるときは `from: [SC-01]` で元の想定を書き、想定から外した画面は理由を残す
 - 画面の項目は `maps_to` でエンティティの属性につなぐ
 - 範囲のある項目は `min`・`max` を書く（境界値のテストの出どころ）
 - 見た目の方針（配色・文字・配置）は Skill `frontend-design` に従って決め、画面一覧の `style` に残す。決まりきった見た目（同じ角丸のカードの並び・飾りのグラデーション・全て大文字のラベル）を避ける。決まりは `.claude/rules/ui.md`

@@ -370,3 +370,29 @@ def test_HTML_の見出しやカードの項目名に_YAML_の項目名が出る
     assert len(t6) == 2 and all(i["level"] == "fatal" for i in iss if i["code"] == "T6")
     assert any("answered_on" in m for m in t6) and any("label" in m for m in t6)
     assert not [i for i in iss if i["code"] == "T5"]
+
+
+def test_条件付き書式で字を白にして隠した値は_隣に隠れても崩れと見ない(tmp_path):
+    from openpyxl import Workbook
+    from openpyxl.formatting.rule import Rule
+    from openpyxl.styles import Font
+    from openpyxl.styles.differential import DifferentialStyle
+    wb = Workbook()
+    ws = wb.active
+    for r in (1, 2, 3):
+        ws.cell(row=r, column=1, value="とても長い文字で列の幅に入らない値")
+        ws.cell(row=r, column=2, value="隣")
+    ws.column_dimensions["A"].width = 6
+    white = DifferentialStyle(font=Font(color="FFFFFFFF"))
+    ws.conditional_formatting.add("A2:A10", Rule(type="expression", formula=['AND($A2<>"",$A2=$A1,SUBTOTAL(103,$A1)=1)'], dxf=white))
+    p = tmp_path / "w.xlsx"
+    wb.save(p)
+    r = V.Rep(p, tmp_path)
+    V.check_xlsx(p, r)
+    e1 = [i for i in r.issues if i["code"] == "E1" and i["level"] == "fatal"]
+    assert [i["where"] for i in e1] == ["シート「Sheet」 A1"]   # 1 行目は見える（上の行が無い）。2・3 行目は白で隠れる
+    ws["A3"] = "別の長い値で列の幅に入らない値です"   # 上の行と違えば見える
+    wb.save(p)
+    r = V.Rep(p, tmp_path)
+    V.check_xlsx(p, r)
+    assert {i["where"] for i in r.issues if i["code"] == "E1" and i["level"] == "fatal"} == {"シート「Sheet」 A1", "シート「Sheet」 A3"}

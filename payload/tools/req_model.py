@@ -393,6 +393,34 @@ def flow_grid(ids: list[str], edges: list[dict], layer: dict[str, int]) -> dict[
     return {i: (k, r) for k, seq in cols.items() for r, i in enumerate(seq)}
 
 
+def _orth_cross(a1, b1, a2, b2) -> bool:
+    """縦と横の線分が、両方の内側で交わるか（端で触れるだけ・平行は数えない）。"""
+    h1, h2 = a1[1] == b1[1], a2[1] == b2[1]
+    if h1 == h2:
+        return False
+    (ha, hb), (va, vb) = ((a1, b1), (a2, b2)) if h1 else ((a2, b2), (a1, b1))
+    x, y = va[0], ha[1]
+    return min(ha[0], hb[0]) < x < max(ha[0], hb[0]) and min(va[1], vb[1]) < y < max(va[1], vb[1])
+
+
+def _spread_entries(routes: list[dict], box: dict, bh: float) -> None:
+    """同じ箱へ入る線が 2 本以上あるとき、入る高さを箱の高さの中で分ける（同じ高さだと最後の横の線が重なって 1 本に見える）。
+    上から来る線ほど上に入れる（最後の縦の線の始まりの高さの順）ので、入る線どうしは交わらない。"""
+    into: dict[str, list[dict]] = {}
+    for r in routes:
+        if not r["back"] and len(r["pts"]) >= 4:
+            into.setdefault(r["to"], []).append(r)
+    for t, rs in into.items():
+        if len(rs) < 2:
+            continue
+        rs.sort(key=lambda r: (r["pts"][-3][1], -r["pts"][-2][0]))
+        top = box[t][1]
+        for j, r in enumerate(rs):
+            y = top + bh * (j + 1) / (len(rs) + 1)
+            r["pts"][-2] = (r["pts"][-2][0], y)
+            r["pts"][-1] = (r["pts"][-1][0], y)
+
+
 def flow_routes(grid: dict[str, tuple[int, int]], edges: list[dict], *, bw: float, bh: float, gx: float, gy: float,
                 x0: float = 0, y0: float = 0) -> tuple[dict[str, tuple[float, float]], list[dict]]:
     """箱の左上と線の折れ点。箱は (列, 段) の格子に置く（列の幅 bw + 間 gx、段の高さ bh + 間 gy。上に gy の余白）。
@@ -418,9 +446,12 @@ def flow_routes(grid: dict[str, tuple[int, int]], edges: list[dict], *, bw: floa
         n = len(ls)
         i = ls.index(key) if key in ls else 0
         return x0 + g * (bw + gx) + bw + gx * (i + 1) / (n + 1)
-    # 段の間の通り道（行き先の段の上の間）: 飛ぶ線ごとに少しずつずらす
+    # 段の間の通り道（既定は行き先の段の上の間）: 飛ぶ線ごとに少しずつずらす
+    nrow = max((r for _, r in grid.values()), default=0) + 1
+    chan_y = lambda c: y0 + gy + c * (bh + gy) - gy / 2   # noqa: E731  段 c の上の間（c = nrow は最後の段の下）
     chan: dict[int, list[int]] = {}
     out = []
+    skip: dict[int, tuple] = {}
     for n_, e in enumerate(fwd):
         (ka, ra), (kb, rb) = grid[e["from"]], grid[e["to"]]
         ax, ay = box[e["from"]][0] + bw, box[e["from"]][1] + bh / 2
@@ -429,12 +460,25 @@ def flow_routes(grid: dict[str, tuple[int, int]], edges: list[dict], *, bw: floa
         if kb - ka == 1:
             pts = [(ax, ay), (lx, ay), (lx, by), (bx, by)]
         else:
-            ch = chan.setdefault(rb, [])
-            ch.append(n_)
-            cy = box[e["to"]][1] - gy / 2
             tx = lane_x(kb - 1, ("t", e["to"]))
+            skip[n_] = (ax, ay, lx, tx, by, bx, rb)
+            cy = chan_y(rb)
             pts = [(ax, ay), (lx, ay), (lx, cy), (tx, cy), (tx, by), (bx, by)]
         out.append({**e, "pts": pts, "back": False})
+    # 飛ぶ線の通り道の段は、ほかの線と交わる数が最も少ない段にする（同じなら行き先の段の上。2026-12-20 試しの指摘 9d）
+    for n_, (ax, ay, lx, tx, by, bx, rb) in skip.items():
+        e = out[n_]
+        def cost(c):
+            cy = chan_y(c)
+            pts = [(ax, ay), (lx, ay), (lx, cy), (tx, cy), (tx, by), (bx, by)]
+            n = sum(1 for o in out if o is not e and o["from"] != e["from"] and o["to"] != e["to"]
+                    for a1, b1 in zip(pts, pts[1:]) for a2, b2 in zip(o["pts"], o["pts"][1:]) if _orth_cross(a1, b1, a2, b2))
+            return (n, c != rb, abs(c - rb))
+        c = min(range(nrow + 1), key=cost)
+        cy = chan_y(c)
+        e["pts"] = [(ax, ay), (lx, ay), (lx, cy), (tx, cy), (tx, by), (bx, by)]
+        chan.setdefault(c, []).append(n_)
+    _spread_entries(out, box, bh)
     for rb, ns in chan.items():   # 同じ段の間を通る飛ぶ線を上下に分ける
         if len(ns) > 1:
             step = gy * 0.6 / (len(ns) - 1)

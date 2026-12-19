@@ -365,3 +365,93 @@ def test_見積の前提の_2_段は冒頭の文の下から始め_仮の札は�
             assert not (x.top < lb and x.top + x.height > lead.top and x.left < lr and x.left + x.width > lead.left), (d["title"], x.name)
     assert any(d["title"].startswith("見積の前提") for d in deck.slides)
     assert any(x.name == "印:仮（数字は案）" for d in deck.slides for x in d["slide"].shapes)
+
+
+# ---------------------------------------------------------------- 試しの案件の指摘（2026-12-20 夜）
+def test_見積の単価は原本の_1_人日の単価か単金の日割りで_合計の注記は前提の側(deck, tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/plan.yaml").write_text("schedule: [{wbs: '1', task: 要件定義}]\n", encoding="utf-8")
+    (tmp_path / "docs/estimate.yaml").write_text(
+        "method: {day_rate: 50000, assumed_total: {days: 10, note: 提案と契約を除く}, common_assumptions: [保守は含めない]}\n"
+        "items: [{wbs: '1.1', effort_days: 10}]\n", encoding="utf-8")
+    deck.front = False
+    rs.r_money(deck, tmp_path, {"source": {"estimate": "docs/estimate.yaml", "plan": "docs/plan.yaml"}})
+    titles = [d["title"] for d in deck.slides]
+    assert any("1 人日の単価 50,000 円 = 500,000 円" in t for t in titles), titles
+    assert not any("未定" in t for t in titles)
+    pre = next(d["slide"] for d in deck.slides if d["title"].startswith("見積の前提"))
+    inc, exc = [p.text_frame.text for p in pre.placeholders if p.placeholder_format.idx != 0][:2]
+    assert "見積の合計は 10 人日（提案と契約を除く）" in inc and "見積の合計" not in exc and "保守は含めない" in exc
+    assert rs.day_rate_of({"rates": {"roles": [{"rate": 1_000_000}, {"rate": 1_000_000}]}}) == 50000   # 人月 ÷ 20 日
+    assert rs.day_rate_of({"rates": {"roles": [{"rate": 1_000_000}, {"rate": 800_000}]}}) is None    # 単金が分かれると決めない
+
+
+def test_題の未決の数が_0_のときは言い回しを変える():
+    t = "目的: {n} つ。{tbd?測り方は # つが未決|測り方に未決は無い}"
+    assert rs._fill_title(t, [["a"], ["b"]], 2) == "目的: 2 つ。測り方に未決は無い"
+    assert rs._fill_title(t, [["TBD"], ["b"]], 2) == "目的: 2 つ。測り方は 1 つが未決"
+
+
+def test_PJ_の目標は文と表を_1_枚に収める_前の枚を文だけにしない(deck, tmp_path):
+    (tmp_path / "docs").mkdir()
+    rows = [{"aspect": a, "goal": "目標の文。" * 6, "criteria": "達成の基準の文。" * 9, "measure": "測り方の文。" * 6, "when": "受入の承認の時",
+             "basis": "決定の記録 No.1"} for a in ("納期", "範囲", "品質", "費用")]
+    import yaml as _y
+    (tmp_path / "docs/plan.yaml").write_text(_y.safe_dump({"project_goals": {"policy": "なぜこの目標かの文。" * 12, "items": rows}},
+                                                           allow_unicode=True), encoding="utf-8")
+    deck.front = False
+    n0 = len(deck.slides)
+    rs.r_manage(deck, tmp_path, {"part": "project_goals", "source": "docs/plan.yaml", "title": "PJ の目標と達成基準"})
+    made = deck.slides[n0:]
+    assert len(made) == 1, [d["title"] for d in made]
+    tb = next(x for x in made[0]["slide"].shapes if x.has_table)
+    sizes = {r.font.size.pt for row in tb.table.rows for c in row.cells for p in c.text_frame.paragraphs for r in p.runs if r.font.size}
+    assert sizes and rs.MIN_PT <= min(sizes) < rs.SIZES["table"]   # 1 枚に入れるため字を下げた（下限は守る）
+
+
+def test_成果物一覧の関連図は図だけのシートと_見出しを固定した関連の一覧のシートに分ける():
+    from openpyxl import Workbook
+    render.MAP = doc_map.model(CAT, INPUTS)
+    wb = Workbook()
+    render.map_sheet(wb, "2026-12-20")
+    assert {"関連図", "関連の一覧"} <= set(wb.sheetnames)
+    ws, wt = wb["関連図"], wb["関連の一覧"]
+    assert "関連の一覧" in str(ws["A2"].value) and ws.max_row <= 3   # 図のシートに表を置かない（図と見出しが重なった）
+    assert wt.freeze_panes == "A5" and wt.cell(row=4, column=1).value   # 4 行目が見出しで、固定する
+    assert wt.max_row >= 5
+
+
+def test_絞り込みの欄は画面の幅を超えない():
+    for sel in (".tbar select{", ".tbar label{"):   # スマホで横に流れないように（試しの指摘 7）
+        assert "max-width:100%" in render.CSS.split(sel, 1)[1].split("}", 1)[0] and "min-width:0" in render.CSS.split(sel, 1)[1].split("}", 1)[0]
+
+
+def test_改版の記録が壊れていれば_render_はエラーにし_黙って空にしない(tmp_path):
+    (tmp_path / "docs/00-project").mkdir(parents=True)
+    (tmp_path / REV.FILE).write_text("revisions:\n  - {version: req/v1, summary: [壊れ\n", encoding="utf-8")
+    assert REV.problems(tmp_path) and "読めない" in REV.problems(tmp_path)[0]
+    with pytest.raises(REV.Broken):
+        REV.load(tmp_path)
+    (tmp_path / REV.FILE).write_text("revisions:\n  - {version: req/v1, summary: 初版, approver: 発注元}\n", encoding="utf-8")
+    assert REV.problems(tmp_path) == [] and REV.load(tmp_path)[0]["summary"] == "初版"
+
+
+def test_チームの列は人の短い呼び名():
+    keep = render_forms.PEOPLE
+    try:
+        import people
+        render_forms.PEOPLE = people.People([{"id": "SH-05", "label": "品質保証・薬事の部署", "role": "品質保証・薬事の部署（回収と販売の許可の確認の責任者）"}])
+        assert render_forms.flat_short("SH-05") == "品質保証・薬事の部署"
+        assert render_forms.flat("SH-05") == "品質保証・薬事の部署（回収と販売の許可の確認の責任者）"
+        assert render_forms.flat_short("開発側の PM") == "開発側の PM"
+    finally:
+        render_forms.PEOPLE = keep
+
+
+def test_工程ごとの工数の名前が折り返しても次の行の名前に重ならない():
+    rows = [("プロジェクト管理（会議体の運営・問合せと未決の管理・変更の管理・課題とリスクの管理）", 456, 0), ("WBS 保守（5 年。2028-04〜2033-03。WBS の外）", 0, 0),
+            ("要件定義", 290, 0)]
+    items = rs.layout_bars(rows, 0, 0, rs.W - 2 * rs.MARGIN, rs.BODY_BOTTOM - rs.BODY_TOP)
+    names = [x for x in items if x["type"] == "text" and x["x"] == 0]
+    for a, b in zip(names, names[1:]):
+        assert a["y"] + a["h"] <= b["y"]

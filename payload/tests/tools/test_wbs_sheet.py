@@ -41,10 +41,15 @@ def test_行は_L1_から_L5_の段で_L1_の値は全部の行に入り_シー�
     rows = m["sheets"][0]["rows"]
     assert rows[0]["level"] == 1 and all(r["L1"] == "要件定義" for r in rows)
     assert [r["level"] for r in rows[:9]] == [1, 2, 3, 4, 5, 5, 5, 5, 5]
-    one = next(r for r in rows if r.get("L5") == W.ONE_ROW)   # L5 に分けない成果物は L4 の行を作らず「一括」の 1 行
-    assert one["L4"] == "会議体の一覧と議事録の様式" and one["level"] == 5
+    k = next(i for i, r in enumerate(rows) if r.get("L5") == W.ONE_ROW)   # L5 に分けない成果物は L4 の行の下に「一括」の 1 行
+    assert rows[k]["L4"] == "会議体の一覧と議事録の様式" and rows[k]["level"] == 5
+    assert rows[k - 1]["level"] == 4 and rows[k - 1]["L4"] == rows[k]["L4"] and not rows[k - 1].get("by")   # チームは L5 の行だけ
     assert m["first"] == D(2026, 10, 1) and m["last"] == D(2028, 1, 31)   # 月の初めから月の終わりまで
     assert set(m["areas"]) == {"アプリ", "インフラ", "共通"} and "発注元の情報システム部" in m["owners"]
+    # 担当者（person）は作成と指摘の修正の作業に入り、レビューの作業には入らない（チームと担当者の 2 列。オーナー指摘 8f）
+    jutyu = [r for r in rows if r.get("L4") == "業務要件定義書（受注の章）" and r["level"] == 5]
+    assert {r["L5"]: r.get("person") for r in jutyu}["作成"] == "見本 太郎"
+    assert all(not r.get("person") for r in jutyu if "レビュー" in r["L5"])
     review2 = [r["L5"] for r in m["sheets"][1]["rows"] if r.get("L4") == "基本設計書（請求の章）" and r["level"] == 5]
     assert review2[-2:] == ["客先レビュー（2 回目）", "客先指摘の修正（2 回目）"]
 
@@ -58,13 +63,16 @@ def test_Excel_は段を隠す書式_まとめの数式_遅延の数式_線表_�
     ws = wb["要件定義"]
     head = [ws.cell(row=W.HEAD, column=j).value for j in range(1, len(W.COLS) + 1)]
     assert head[2:8] == ["L1 フェーズ", "領域", "L2 作業範囲", "L3 タスク", "L4 成果物", "L5 作業"]
-    assert head[9:15] == ["状況", "予定の開始", "予定の終了", "実績の開始", "実績の終了", "遅延（日）"]
+    assert head[8:16] == ["チーム", "担当者", "状況", "予定の開始", "予定の終了", "実績の開始", "実績の終了", "遅延（日）"]
     c = W.C
     f = W.FIRST
-    # L1 の行: 開始 = 最小・終了 = 最大・状況 = まとめ・遅延 = 最大（下の行の範囲）
-    assert ws.cell(row=f, column=c["ps"]).value.startswith('=IF(COUNT(K') and "MIN(K" in ws.cell(row=f, column=c["ps"]).value
-    assert "MAX(L" in ws.cell(row=f, column=c["pe"]).value and "COUNTIF(J" in ws.cell(row=f, column=c["status"]).value
-    assert "MAX(O" in ws.cell(row=f, column=c["delay"]).value
+    L = W.L
+    # L1 の行: 開始 = 最小・終了 = 最大・状況 = まとめ
+    assert ws.cell(row=f, column=c["ps"]).value.startswith(f'=IF(COUNT({L("ps")}') and f"MIN({L('ps')}" in ws.cell(row=f, column=c["ps"]).value
+    assert f"MAX({L('pe')}" in ws.cell(row=f, column=c["pe"]).value and f"COUNTIF({L('status')}" in ws.cell(row=f, column=c["status"]).value
+    # 遅延は L5 の遅延の最大でなく、自分の予定の終了と実績の終了（無ければ L5 の最後の実績と今日）の差（試しの指摘 8b）
+    sd = ws.cell(row=f, column=c["delay"]).value
+    assert f"MAX({L('delay')}" not in sd and f"{L('pe')}{f}" in sd and f"{L('ae')}{f}" in sd and "TODAY()" in sd and W.NAME_MODE in sd
     # L5 の行: 値を持ち、遅延は数式（暦日・営業日の切り替え・今日）
     leaf = next(r for r in range(f, ws.max_row + 1) if ws.cell(row=r, column=c["level"]).value == 5)
     assert ws.cell(row=leaf, column=c["status"]).value in W.STATUSES
@@ -79,9 +87,22 @@ def test_Excel_は段を隠す書式_まとめの数式_遅延の数式_線表_�
     grads = [r for _, r in rules if r.dxf and r.dxf.fill is not None and r.dxf.fill.tagname == "gradientFill"]
     assert len(grads) == 6 and all(r.stopIfTrue for r in grads)
     assert any("WEEKDAY(" in r.formula[0] for _, r in rules) and any("=TODAY()" in r.formula[0] for _, r in rules)
-    days = [ws.cell(row=W.HEAD, column=j).value for j in range(W.G0, ws.max_column + 1)]
-    assert days[0].date() == D(2026, 10, 1) and days[-1].date() == D(2028, 1, 31) and len(days) == 488
-    assert ws.freeze_panes == f"P{W.FIRST}" and ws.auto_filter.ref.startswith(f"A{W.HEAD}:O")
+    # 線表の日付はこのフェーズの期間だけ（全シート共通にしない。試しの指摘 8a）: 始めは月曜、終わりは最後の日付の 2 週間後の日曜
+    days = [ws.cell(row=W.HEAD, column=j).value.date() for j in range(W.G0, ws.max_column + 1)]
+    sh = W.model(SAMPLE)["sheets"][0]
+    ds = [r[k] for r in sh["rows"] if r["level"] == 5 for k in ("ps", "pe", "as", "ae") if r.get(k)] + [sh["start"], sh["end"]]
+    assert days[0] == min(ds) - dt.timedelta(days=min(ds).weekday()) and days[0].weekday() == 0
+    assert days[-1].weekday() == 6 and max(ds) + dt.timedelta(days=W.SHEET_MARGIN) <= days[-1] < max(ds) + dt.timedelta(days=W.SHEET_MARGIN + 7)
+    assert len(days) < 488   # 全期間（2026-10-01〜2028-01-31）より短い
+    from openpyxl.utils import get_column_letter
+    assert ws.freeze_panes == f"{get_column_letter(W.G0)}{W.FIRST}" and ws.auto_filter.ref.startswith(f"A{W.HEAD}:{L('delay')}")
+    # 文の列は折り返さず 1 行。L1〜L4 は狭い幅（線表を広く見せる。オーナー指摘 8d）
+    for k in ("L1", "L2", "L3", "L4", "L5", "by", "person"):
+        assert not ws.cell(row=f + 1, column=c[k]).alignment.wrap_text
+    assert all(ws.column_dimensions[L(k)].width <= 9 for k in ("L1", "L2", "L3", "L4"))
+    # 色の凡例（見出しの上の行。オーナー指摘 8e）
+    lg = str(ws.cell(row=W.HEAD - 1, column=1).value)
+    assert all(x in lg for x in ("予定", "実績", "予定の終了を過ぎた実績", "土日・休日", "今日"))
     # プルダウン（状況・領域）
     dvs = {dv.formula1 for dv in ws.data_validations.dataValidation}
     assert {"L_wbs_status", "L_wbs_area"} <= dvs
@@ -199,3 +220,18 @@ def test_数式のセルは式の文字の長さで崩れと見ない(tmp_path):
 def test_見本の原本は書き方の説明を持つ():
     text = (ROOT / "templates/sheets/sample-wbs.yaml").read_text(encoding="utf-8")
     assert "実在の案件の計画ではない" in text and textwrap.dedent(text).count("phase:") >= 20
+
+
+def test_線表がフェーズの期間だけなので_端の短い月の札は短くし_隣に隠れない(tmp_path):
+    plan = {"schedule": [{"wbs": "1", "task": "設計", "start": "2027-05-31", "end": "2027-06-30"}],
+            "wbs": {"items": [{"phase": "1", "area": "共通", "scope": "共通", "task": "設計書の作成", "deliverable": "基本設計書",
+                               "by": "設計チーム", "start": "2027-05-31", "end": "2027-06-30"}]}}
+    p = tmp_path / "wbs.xlsx"
+    assert W.build(plan, p, "2026-12-20") == []
+    ws = load_workbook(p)["設計"]
+    first = ws.cell(row=W.HEAD, column=W.G0).value.date()
+    assert first == D(2027, 5, 31)                                    # 始まりの週の月曜から
+    assert ws.cell(row=W.HEAD - 2, column=W.G0).value in ("5月", None)   # 1 日しかない 5 月は「2027年5月」が入らない
+    r = V.Rep(p, tmp_path)
+    V.check_xlsx(p, r)
+    assert [i for i in r.issues if i["level"] == "fatal"] == []

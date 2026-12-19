@@ -259,7 +259,8 @@ tbody.rec,tr{break-inside:avoid}h2,h3{break-after:avoid}a{color:#000;text-decora
 """
 CSS += """
 .fr-biz td.c-biz{white-space:normal;min-width:7em}.fr-biz td.c-biz .biz{display:block}.fr-biz tbody.rec.cont td.c-biz{color:var(--muted)}
-.tbar select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:.3rem .4rem}
+.tbar select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:.3rem .4rem;max-width:100%;min-width:0}
+.tbar label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.3rem;max-width:100%;min-width:0}
 """
 # 文書の作り（目次の段・章の冒頭の文・この文書について・改版履歴・根拠）。オーナー 2026-12-20
 CSS += """nav.toc ol ol{border-left:0;margin-left:.9rem}nav.toc li.lv2 a,nav.toc li.lv3 a{padding:.15rem .75rem;font-size:12.5px}
@@ -1551,44 +1552,56 @@ def map_section_html() -> str:
     return f'<h2 id="map">成果物の関連</h2><p class="sec-lead">{esc(MAP_LEAD)}</p>{map_figure_html("index.html")}{table_}'
 
 
+MAP_TABLE_LEAD = ("前のシート「関連図」の矢印を 1 本 1 行の表にしたもの。前の文書の内容が、どの次の文書に何として引き継がれるかを示す。"
+                  "フェーズの列は、前の文書と次の文書のフェーズである。")
+
+
 def map_sheet(wb, today: str) -> None:
-    """成果物一覧（Excel）の「関連図」のシート: 文章・図（PNG）・関連の表。"""
+    """成果物一覧（Excel）の「関連図」のシート（文章・図）と「関連の一覧」のシート（文章・表。見出しの行を固定）。
+    図と表を 1 枚に重ねると、図の高さの見込みが Excel の行の高さとずれて表の見出しに図が重なるため、シートを分けた（2026-12-20）。"""
     from openpyxl.drawing.image import Image as XLImage
     from openpyxl.styles import Alignment
     if not MAP or not MAP.get("order"):
         return
+
+    def head(ws, title: str, lead: str, width: int) -> None:
+        ST.excel_title(ws.cell(row=1, column=1, value=title))
+        c = ws.cell(row=2, column=1, value=DL.hard_wrap(lead, width))
+        ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=4)
+        c.alignment = Alignment(vertical="top", wrap_text=True)
+        ST.excel_note(c)
+        ws.row_dimensions[2].height = 15 * (c.value.count("\n") + 1) + 4
     ws = wb.create_sheet("関連図")
-    ws.column_dimensions["A"].width = 30
-    ws.column_dimensions["B"].width = 30
-    ws.column_dimensions["C"].width = 50
-    ws.column_dimensions["D"].width = 18
-    ST.excel_title(ws.cell(row=1, column=1, value="成果物の関連"))
-    c = ws.cell(row=2, column=1, value=DL.hard_wrap(MAP_LEAD, 100))
-    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=4)
-    c.alignment = Alignment(vertical="top", wrap_text=True)
-    ST.excel_note(c)
-    ws.row_dimensions[2].height = 15 * (c.value.count("\n") + 1) + 4
+    for col, w in zip("ABCD", (30, 30, 50, 18)):
+        ws.column_dimensions[col].width = w
+    lead = MAP_LEAD.replace("図の下の表にある", "次のシート「関連の一覧」の表にある")
+    head(ws, "成果物の関連", lead, 100)
     lay = doc_map.layout(MAP)
     colors = {k: ST.color(k) for k in ("white", "ink", "gray", "rule", "indigo", "indigo_light")}
     import io
-    top = 4
     data = doc_map.png(lay, MAP, colors, family=str((ST.load().get("font") or {}).get("family_en") or "BIZ UDPGothic"), scale=1.6)
     if data:
         img = XLImage(io.BytesIO(data))
         scale = min(1.0, 980 / img.width)   # 印刷の幅（A4 横）に収まる大きさ
         img.width, img.height = int(img.width * scale), int(img.height * scale)
         ws.add_image(img, "A4")
-        top = 4 + int(img.height / 20) + 2   # 行の高さ 15pt ≒ 20px
+    DL.print_setup(ws, None, {"orientation": "landscape"})
     rows = map_rows()
+    if not rows:
+        return
+    wt = wb.create_sheet("関連の一覧")
+    for col, w in zip("ABCD", (30, 30, 50, 18)):
+        wt.column_dimensions[col].width = w
+    head(wt, "成果物の関連（一覧）", MAP_TABLE_LEAD, 100)
+    top = 4
     for j, h in enumerate(["前の文書", "次の文書", "引き継ぐもの", "フェーズ"], 1):
-        ws.cell(row=top, column=j, value=h)
+        wt.cell(row=top, column=j, value=h)
     for i, r in enumerate(rows, top + 1):
         for j, k in enumerate(["from", "to", "what", "phase"], 1):
-            ws.cell(row=i, column=j, value=r[k]).alignment = Alignment(vertical="top", wrap_text=True)
-    if rows:
-        ST.excel_table(ws, top, 1, top + len(rows), 4)
-        DL.fit_rows(ws, top + 1, top + len(rows), [1, 2, 3, 4])
-    DL.print_setup(ws, None, {"orientation": "landscape"})
+            wt.cell(row=i, column=j, value=r[k]).alignment = Alignment(vertical="top", wrap_text=True)
+    ST.excel_table(wt, top, 1, top + len(rows), 4)
+    DL.fit_rows(wt, top + 1, top + len(rows), [1, 2, 3, 4])
+    DL.print_setup(wt, (top, top), {"orientation": "landscape"}, freeze=f"A{top + 1}")
 
 
 def revisions_html(revs: list[dict]) -> str:
@@ -2394,10 +2407,15 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     REF = render_forms.REF = REFS.Refs(root, catalog, inputs)
     DOC_HTML.clear()
     DOC_HTML.update({d["id"]: f"{stem}.html" for d, _, _, stem in plan if "html" in (d.get("formats") or ["html"])})
+    try:   # 改版の記録が壊れていたらエラー（黙って空にしない）。文書は記録の無い行で作る
+        rev_recs = REV.load(root)
+    except REV.Broken as e:
+        errors.append(f"改版の記録が読めない: {e}")
+        rev_recs = []
     for d, rels, ver, stem in plan:
         files = []
         _, status_, _ = doc_version(root, d, rels)
-        revs = REV.rows(root, d["id"], tag_prefix(d), rels, (ver, status_), today, PEOPLE.name)   # 改版履歴（全部の形式に同じ行）
+        revs = REV.rows(root, d["id"], tag_prefix(d), rels, (ver, status_), today, PEOPLE.name, rev_recs)   # 改版履歴（全部の形式に同じ行）
         render_forms.REVISIONS = REV.table_rows(revs)
         fmts = d.get("formats") or ["html"]
         vs = views.get(d["id"], srcs)   # サブシステムごとに分けた版は、その版の行に絞った原本で作る
@@ -2438,7 +2456,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             name = f"{stem}.xlsx"
             names = {str(x.get("id")): str(x.get("name")) for x in catalog.get("documents") or [] if x.get("id")}
             w = wbs_sheet.build(wplan or {}, out / name, today, d.get("layout"), lists, names,
-                                who=render_forms.flat, say=render_forms.say)
+                                who=render_forms.flat, say=render_forms.say, team=render_forms.flat_short)
             warnings += [f"{d['id']}: {x}" for x in w if not x.startswith("WBS: plan.yaml に")]
             if (out / name).exists() and not any(x.startswith("WBS: plan.yaml に") for x in w):
                 files.append(name)
@@ -2528,7 +2546,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         made[builtin["id"]] = [name]
         dl_rows = deliverable_rows(root, catalog, made, rels_of, today)
         _, st_x, _ = doc_version(root, builtin, all_rels)
-        x_revs = REV.rows(root, builtin["id"], tag_prefix(builtin), all_rels, (ver, st_x), today, PEOPLE.name)
+        x_revs = REV.rows(root, builtin["id"], tag_prefix(builtin), all_rels, (ver, st_x), today, PEOPLE.name, rev_recs)
         render_forms.REVISIONS = REV.table_rows(x_revs)
         warnings += [f"{builtin['id']}: {w}" for w in deliverables_xlsx(dl_rows, catalog, builtin, out / name, today, lists)]
         render_forms.REVISIONS = None

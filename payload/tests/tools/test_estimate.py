@@ -192,9 +192,10 @@ def test_K3_作業日数の無い作業の種類_前提に無い単位_WBS_と�
           - {wbs: "3.1", task: 画面の設計}
         wbs:
           items:
-            - {phase: "3", task: 画面の設計書の作成, steps: [作成, 内部レビュー, 読み合わせ, {step: 客先レビュー（2 回目）}]}
+            - {phase: "3", task: 画面の設計書の作成, steps: [作成, 内部レビュー, 読み合わせ, {step: 客先レビュー（2 回目）}, 内部指摘の修正(2 回目)]}
+            - {phase: "3", task: 会議体の運営, steps: []}
     """})
-    types = WORK["types"] + [{"key": "帳票", "phase": "設計", "size": "帳票", "role": "SE"},
+    types = WORK["types"] + [{"key": "帳票", "phase": "3", "size": "帳票", "role": "SE"},   # L1 は番号でも受ける
                              {"key": "移行", "phase": "移行", "size": "移行データ", "role": "SE", "per_unit": 1}]
     write_est(root, rates=RATES, work_days={"steps": estimate.STEPS, "types": types},
               scope_basis={"sizes": [{"unit": "画面", "count": 3}, {"unit": "機能", "count": 2}, {"unit": "外部IF", "count": 1}],
@@ -207,7 +208,7 @@ def test_K3_作業日数の無い作業の種類_前提に無い単位_WBS_と�
     assert any("フェーズ「移行」が WBS の L1" in m for m in warns)
     assert any("WBS の L1「要件定義」に当たる作業の種類が無い" in m for m in warns)
     assert any("WBS の L5「読み合わせ」" in m for m in warns)
-    assert not any("2 回目" in m for m in warns)   # 名前の頭が同じ行は同じ作業
+    assert not any("2 回目" in m or "一括" in m for m in warns)   # 括弧書きは外す。一括（L5 に分けない行）は見ない
 
 
 def test_K4_前提の画面数と画面一覧の件数の食い違い_関門ではエラー(tmp_path):

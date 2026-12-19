@@ -1053,7 +1053,9 @@ def check_estimate_basis(repo: "Repo", rep: Report, release: str | None):
                 rep.warn("K3", where, f"見積の前提の規模「{u}」を使う作業の種類が無い（作業日数が無いので費用に入らない）")
     plan = repo.r("plan.yaml")
     sched = [r for r in (plan.get("schedule") or []) if isinstance(r, dict)] if isinstance(plan, dict) else []
-    l1 = [_s(r.get("task")) for r in sched if "." not in _s(r.get("wbs")) and _s(r.get("wbs"))]
+    l1_rows = [r for r in sched if "." not in _s(r.get("wbs")) and _s(r.get("wbs"))]
+    l1 = [_s(r.get("task")) for r in l1_rows]
+    l1_no = {_s(r.get("task")): _s(r.get("wbs")) for r in l1_rows}   # 作業の種類の phase は L1 の名前（前方一致）か番号で受ける
     # WBS の L5 の名前: plan.yaml の wbs.steps と、成果物の行（wbs.items）の steps（文字か {step: …}）
     wbs = plan.get("wbs") if isinstance(plan, dict) and isinstance(plan.get("wbs"), dict) else {}
     l5 = {_s(x) for x in wbs.get("steps") or [] if _s(x)}
@@ -1062,15 +1064,16 @@ def check_estimate_basis(repo: "Repo", rep: Report, release: str | None):
             name = _s(st.get("step")) if isinstance(st, dict) else _s(st)
             if name:
                 l5.add(name)
-    # 2 回目のレビューなど、名前の頭が同じ行（「客先レビュー（2 回目）」）は同じ作業として数える（WBS の割り振りと同じ）
-    l5 = {s for s in l5 if not any(s.startswith(base) for base in steps)} | (l5 & set(steps))
+    # 2 回目のレビューなどの括弧書き（「客先レビュー（2 回目）」）は外して数える（WBS の割り振りの比の引き方と同じ）。
+    # 「一括」は steps: [] の行（L5 に分けない）なので突き合わせない
+    l5 = {re.split(r"[（(]", s, maxsplit=1)[0].strip() for s in l5} - {"一括", ""}
     phases = {_s(t.get("phase")) for t in types if _s(t.get("phase"))}
     if l1:
         for ph in sorted(phases):
-            if not any(name == ph or name.startswith(ph) for name in l1):
+            if not any(name == ph or name.startswith(ph) or l1_no.get(name) == ph for name in l1):
                 rep.warn("K3", where, f"作業の種類のフェーズ「{ph}」が WBS の L1（{'・'.join(n[:12] for n in l1[:8])}）に無い（WBS と突き合わせられない）")
         for name in l1:
-            if phases and not any(name == ph or name.startswith(ph) for ph in phases) and not re.search(r"提案|契約", name):
+            if phases and not any(name == ph or name.startswith(ph) or l1_no.get(name) == ph for ph in phases) and not re.search(r"提案|契約", name):
                 rep.warn("K3", where, f"WBS の L1「{name[:20]}」に当たる作業の種類が無い（作業日数が無いので算出に入らない）")
     for s in sorted(l5 - set(steps)):
         rep.warn("K3", where, f"WBS の L5「{s}」に当たる作業日数の内訳が無い（作業日数の L5 の名前 work_days.steps に無い）")

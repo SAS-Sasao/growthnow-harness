@@ -33,8 +33,10 @@ def test_文は箇条書き_出典と未決は文の後ろに小さなリンク_
     render.LINKS.start("t.html")
     h = render.prose(ASSUME + [{"text": "締めの日は TBD", "inquiry": ["INQ-001"]}])
     assert h.startswith('<ul class="prose">') and h.count("<li") == 3 and "<table" not in h
-    assert '<a class="pref" href="#id-RFP-028">RFP-028</a>' in h and '<a class="pref" href="#id-Q-04">Q-04</a>' in h
-    assert h.index("既存のものを使い続ける") < h.index("RFP-028")      # 名前（文）が主・ID は従
+    # 根拠は ID でなく文書の名前と節（オーナー 2026-12-20）。ID はリンクの title に残す
+    assert '根拠: <span class="refgrp"><a class="ref" href="#id-RFP-028" title="RFP-028・RFP-037">RFP</a>' in h
+    assert '<a class="pref" href="#id-Q-04">Q-04</a>' in h and ">RFP-028<" not in h
+    assert h.index("既存のものを使い続ける") < h.index("根拠")      # 名前（文）が主・根拠は従
     assert '<b class="tbd">TBD</b>' in h
     h2 = render.prose(OUT)
     assert '<span class="pextra">理由: RFP §2.2 で別の案件</span>' in h2
@@ -69,4 +71,4 @@ def test_Word_でも同じ判断で箇条書きの文():
 
 def test_文の後ろの_ID_は空白で区切る_区切りが無いとモバイルで折り返せず横にはみ出す():
     h = render.prose(ASSUME)
-    assert '</a> <a class="pref"' in h and '</a><a class="pref"' not in h
+    assert '</span> <a class="pref"' in h and '</a><a class="pref"' not in h and '</span><a class="pref"' not in h

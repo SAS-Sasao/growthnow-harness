@@ -128,6 +128,9 @@ def field(row: dict, path: str):
 
 PEOPLE = people.People()          # fill / render が原本の stakeholders.yaml から読み込む
 NAMES = people.Names()            # 文の列の ID を日本語に（render が people.load_names で入れる）
+REVISIONS: list[list[str]] | None = None   # いま作っている文書の改版履歴の行（版・日付・変更の概要・承認者）。render が文書ごとに入れる
+REF = None                        # 根拠の ID → 文書の名前と節（refs.Refs。render が入れる）
+REV_HEAD = ["版", "日付", "変更の概要", "承認者"]
 SAY_FIELDS = {"description", "purpose", "problem", "change", "as_is", "to_be", "detail", "summary", "text", "task",
               "requirement", "proposal", "answer", "reason", "effect", "action", "mitigation", "note", "notes",
               "rules", "rule", "exceptions", "exception", "conditions", "risk", "issue", "title", "what"}
@@ -166,10 +169,12 @@ def human(text) -> str:
 def source_text(v) -> str:
     """出典の dict（file・at）: RFP などの文書の場所だけを出す（原本の YAML の場所は出さない）。"""
     f = str(v.get("file") or "")
-    at = flat(v.get("at") or v.get("where") or v.get("section"))
+    at = flat(v.get("at") or v.get("where") or v.get("section") or v.get("loc"))   # 原本の多くは loc（§1.3 第 1 項）
     if f.endswith((".yaml", ".yml")):   # 原本の中の場所は読み手に意味が無い
         return ""
-    name = "RFP" if "rfp" in f.lower() else (f.rsplit("/", 1)[-1] if f else "")
+    # 案件の入力の文書（project.yaml の inputs）なら、その短い名前（RFP など）
+    inp = next((x for x in (REF.inputs.values() if REF is not None else []) if x.get("file") and x["file"] == f), None)
+    name = inp["label"] if inp else "RFP" if "rfp" in f.lower() else (f.rsplit("/", 1)[-1] if f else "")
     return " ".join(x for x in (name, at) if x)
 
 
@@ -593,6 +598,10 @@ def fill_docx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, n
         counts[k] += 1
         x["el"].addnext(_note(doc, text))
 
+    revs = ctx.get("revisions", REVISIONS)
+    if revs is not None:   # 改版履歴: 様式に欄（版数・改訂の表）があればそこ、無ければ末尾（オーナー 2026-12-20）
+        if not _fill_revision_table(doc, revs):
+            _append_revisions(doc, revs, h)
     note = human(fill_text(form.get("source_note", ""), ctx))
     p = doc.add_paragraph()
     p.add_run("出典と生成").bold = True
@@ -875,8 +884,31 @@ def fill_xlsx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, c
     return {**counts, "warnings": warnings}
 
 
+def revision_sheet(wb, rows: list[list[str]]):
+    """「改版履歴」のシート（版・日付・変更の概要・承認者）。全部の Excel の成果物に付ける（オーナー 2026-12-20）。"""
+    from openpyxl.styles import Alignment
+    ws = wb.create_sheet("改版履歴")
+    for j, w in enumerate([10, 12, 64, 20], 1):
+        ws.column_dimensions[chr(64 + j)].width = w
+    ST.excel_title(ws.cell(row=1, column=1, value="改版履歴"))
+    for j, h in enumerate(REV_HEAD, 1):
+        ws.cell(row=3, column=j, value=h)
+    body = rows or [["—", "—", "まだ版が無い（承認のタグを打つか、改版の記録に版を書くと行が出る）", "—"]]
+    for i, r in enumerate(body, 4):
+        for j, v in enumerate(r, 1):
+            ws.cell(row=i, column=j, value=v).alignment = Alignment(vertical="top", wrap_text=True)
+    ST.excel_table(ws, 3, 1, 3 + len(body), 4, id_col=1)
+    DL.fit_rows(ws, 4, 3 + len(body), [1, 2, 3, 4])
+    DL.print_setup(ws, (3, 3), {"orientation": "portrait"})
+    return ws
+
+
 def source_sheet(wb, note: str, ctx: dict):
-    """末尾の「出典と生成」のシート（A4 縦の幅に収める）。様式に無いので足すシートなので、自前の様式の体裁（style.yaml）。"""
+    """末尾の「出典と生成」のシート（A4 縦の幅に収める）。様式に無いので足すシートなので、自前の様式の体裁（style.yaml）。
+    その前に「改版履歴」のシートを足す（ctx の revisions か、render が入れた REVISIONS）。"""
+    revs = ctx.get("revisions", REVISIONS) if isinstance(ctx, dict) else REVISIONS
+    if revs is not None and "改版履歴" not in wb.sheetnames:
+        revision_sheet(wb, revs)
     ws = wb.create_sheet("出典と生成")
     width = 88
     ws.column_dimensions["A"].width = width
@@ -906,6 +938,61 @@ def finish_book(wb, lay: dict) -> None:
         wb.move_sheet(ls, offset=len(wb.sheetnames) - 1 - wb.sheetnames.index(DL.LIST_SHEET))
         ls.sheet_state = "hidden"
     wb.active = next(i for i, w in enumerate(wb.worksheets) if w.sheet_state == "visible")
+
+
+def _fill_revision_table(doc, rows: list[list[str]]) -> bool:
+    """様式の改版履歴の表（見出しの行に「版」と「改訂」か「変更」を含む最初の表）に行を入れる。見つからなければ False。"""
+    import copy
+    for tb in doc.tables:
+        if not tb.rows:
+            continue
+        head = [c.text.strip() for c in tb.rows[0].cells]
+        if not (any("版" in x for x in head) and any(("改訂" in x or "変更" in x or "改版" in x) for x in head)):
+            continue
+        cols = len(head)
+        order = []   # 見出しの列 → 行の値の位置（版・日付・概要・承認者）
+        for x in head:
+            order.append(0 if "版" in x else 1 if "日" in x else 3 if ("者" in x or "承認" in x) else 2)
+        tr0 = tb.rows[1]._tr if len(tb.rows) > 1 else None
+        for r_ in list(tb.rows)[1:]:
+            r_._tr.getparent().remove(r_._tr)
+        for vals in rows or [["—", "—", "まだ版が無い", "—"]]:
+            if tr0 is not None:
+                tr = copy.deepcopy(tr0)
+                tb._tbl.append(tr)
+                row = tb.rows[-1]
+            else:
+                row = tb.add_row()
+            for j in range(cols):
+                cell_ = row.cells[j]
+                for p_ in cell_.paragraphs[1:]:
+                    p_._p.getparent().remove(p_._p)
+                para = cell_.paragraphs[0]
+                for r in para.runs[1:]:
+                    r._r.getparent().remove(r._r)
+                if para.runs:
+                    para.runs[0].text = str(vals[order[j]])
+                else:
+                    para.add_run(str(vals[order[j]]))
+        return True
+    return False
+
+
+def _append_revisions(doc, rows: list[list[str]], h: dict) -> None:
+    """様式に改版履歴の欄が無いときは、末尾（出典と生成の前）に見出しと表を足す。"""
+    p = doc.add_paragraph()
+    p.add_run("改版履歴").bold = True
+    body = rows or [["—", "—", "まだ版が無い", "—"]]
+    tb = doc.add_table(rows=1 + len(body), cols=4)
+    try:
+        tb.style = "Table Grid"
+    except Exception:   # 様式に「表 (格子)」が無い
+        pass
+    for j, x in enumerate(REV_HEAD):
+        tb.rows[0].cells[j].text = x
+    for i, vals in enumerate(body, 1):
+        for j, x in enumerate(vals):
+            tb.rows[i].cells[j].text = str(x)
 
 
 def fill(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, no_meta: set,

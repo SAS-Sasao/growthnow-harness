@@ -22,6 +22,8 @@
   V  想定の画面（functional-requirements の screens）: V1 画面が原本に無い機能・人・業務を指す / V2 人が画面で使う機能がどの画面にも無い・screens が無い（--release req ではエラー）
   J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
   K  費用（estimate の costs）: 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のまま関門
+  O  文書の作り（目録）: O1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
+     O2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ O3 feeds の行き先が目録に無い
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
@@ -772,6 +774,27 @@ def external_names(repo: "Repo") -> set[str]:
     return names
 
 
+def check_doc_structure(repo: Repo, rep: Report):
+    """O1 目的・読む人が無い / O2 HTML の章に冒頭の文が無い / O3 feeds の行き先が目録に無い（オーナー 2026-12-20）。"""
+    docs = [d for d in (repo.catalog or {}).get("documents") or [] if isinstance(d, dict)]
+    ids = {str(d.get("id")) for d in docs}
+    for d in docs:
+        if d.get("builtin") or d.get("status") == "廃止":
+            continue
+        where = f"{CATALOG} {d.get('id')}"
+        lack = [k for k in ("purpose", "readers") if not d.get(k)]
+        if lack:
+            rep.warn("O1", where, f"{'・'.join(lack)} が無い。文書の冒頭の「この文書について」（なぜあるか・誰が読むか）が書けない")
+        if "html" in (d.get("formats") or ["html"]):
+            for p in d.get("parts") or []:
+                if isinstance(p, dict) and not str(p.get("lead") or "").strip():
+                    rep.warn("O2", f"{where} の章 {p.get('part')}", "冒頭の文（lead: この章で何を言うか・どう読むかの 1〜3 文）が無い")
+        for f in d.get("feeds") or []:
+            to = f.get("to") if isinstance(f, dict) else f
+            if str(to) not in ids:
+                rep.warn("O3", where, f"feeds の行き先 {to} が目録に無い（成果物の関連の図に線を引けない）")
+
+
 def check_flows(repo: "Repo", rep: Report):
     """P1 業務の流れ（flow）の形が壊れている（エラー）/ P2 誰が・きっかけ・終わりが分からない（警告）。
 
@@ -1166,6 +1189,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_forms(repo, rep)
     check_doc_ids(repo, rep)
     check_figures(repo, rep)
+    check_doc_structure(repo, rep)
     check_flows(repo, rep)
     check_states(repo, rep)
     check_labels(repo, rep)

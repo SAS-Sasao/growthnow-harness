@@ -56,9 +56,9 @@ tests/harness/     管理コマンドのテスト
 |---|---|
 | `.claude/agents/` | チームの担当 30（業務分析・ステークホルダー・非機能・アーキテクト・見積・PM・図の担当・設計・実装・テスト・レビュー など） |
 | `.claude/skills/` | `/pj`・`/doc-talk`・各チームと工程の Skill |
-| `tools/` | 検査 `spec_check.py`・文書の生成 `render.py`・図 `diagrams.py`・スライド `render_slides.py`・見た目の検査 `visual_check.py` など |
+| `tools/` | 検査 `spec_check.py`・文書の生成 `render.py`・図 `diagrams.py`・スライド `render_slides.py`・成果物の関連の図 `doc_map.py`・根拠の表し方 `refs.py`・改版履歴 `revisions.py`・見た目の検査 `visual_check.py` など |
 | `templates/` | 公的な様式 `public/`・スライドの様式 `slides/`・記載事項の一覧 `checklists/`・アイコン `icons/`・体裁 `style.yaml` |
-| `docs/documents.yaml` | 文書の目録（どの文書をどの様式で、どの章に何の図と表を出すか） |
+| `docs/documents.yaml` | 文書の目録（どの文書をどの様式で、どの章に何の図と表を出すか。各文書の目的・読む人・引き継ぎ先〈成果物の関連の図〉） |
 
 ## 4. 使い始める
 

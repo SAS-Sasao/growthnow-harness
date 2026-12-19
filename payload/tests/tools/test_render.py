@@ -81,7 +81,9 @@ def test_章立てで流し込み_全体図と_Word_と_Excel_と逆向きの目
     assert [sys_html.index(h) for h in heads] == sorted(sys_html.index(h) for h in heads)
     # 章の図（目録の figures。アーキテクチャ全体図・外部 IF）は表の前。元の YAML が無い図は 1 行で理由
     assert sys_html.count('<figure class="fig"') >= 1 and 'role="img"' in sys_html and "aria-label=" in sys_html
-    assert sys_html.index('<figure class="fig"') < sys_html.index("<h3>アーキテクチャ全体図</h3>")
+    # 章の番号つきの h3（「4-1」など。目次と同じ番号。オーナー 2026-12-20）。冒頭の位置づけの図より後ろの、章の図で見る
+    body = sys_html[sys_html.index('<h2 id="p1">'):]
+    assert body.index('<figure class="fig"') < body.index("アーキテクチャ全体図</h3>")
     assert "fig-missing" in sys_html                                   # RFP の網羅（rfp-items.yaml が無い）
     # 項目名は日本語の見出し
     assert ">名前</th>" in sys_html and ">業務要件</th>" in sys_html
@@ -121,6 +123,7 @@ def test_章に_figures_の無い目録では前の全体図を層ごとに並�
     (root / "docs/documents.yaml").write_text(yaml.safe_dump(cat, allow_unicode=True, sort_keys=False), encoding="utf-8")
     render.render(root, tmp_path / "out", today="2026-12-19")
     html = one(tmp_path / "out", "DOC-R02", "html").read_text(encoding="utf-8")
+    html = html[html.index('<h2 id="p1">'):]   # 冒頭の「この文書の位置づけ」の関連の図は除いて、章の図を数える
     assert html.count("<svg") == 1 and "<line " not in html and "流れは描いていない" in html
 
 
@@ -219,7 +222,7 @@ def test_業務フローは図と手順の表を対にし_図の箱は手順の�
     res = render.render(root, out, today="2026-12-19")
     r01 = one(out, "DOC-R01", "html").read_text(encoding="utf-8")
     assert 'id="fig-swim-BP-01"' in r01 and 'class="flow-table"' in r01
-    assert r01.index('id="fig-swim-BP-01"') < r01.index('class="flow-table"') < r01.index("<h3>業務要件</h3>")
+    assert r01.index('id="fig-swim-BP-01"') < r01.index('class="flow-table"') < r01.index("</span>業務要件</h3>")
     assert 'href="#id-BP-01-S01"' in r01 and 'id="id-BP-01-S01"' in r01
     assert res["figures"]["DOC-R01"] >= 1
     from docx import Document

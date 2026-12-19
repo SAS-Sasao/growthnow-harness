@@ -124,7 +124,7 @@ def test_文の列に_ID_が出ない_名前に言い換え参照だけの_ID_�
 def test_文の列は横に広く_列の多い表でも列のまま出す(tmp_path):
     _, out, _ = built(tmp_path)
     r02 = next(out.rglob("DOC-R02_*.html")).read_text(encoding="utf-8")
-    table = r02[r02.index("<h3>機能要件</h3>"):]
+    table = r02[r02.index("</span>機能要件</h3>"):]
     table = table[:table.index("</table>")]
     heads = re.findall(r'<th class="([^"]*)" scope="col">([^<]*)</th>', table)
     classes = {label: cls for cls, label in heads}

@@ -31,6 +31,8 @@ slides:
     title: 目的と範囲
 
   - type: points          # 文で読む項目は箇条書き（オーナー指摘 2026-12-19）
+    style: prose
+    lead: RFP が掲げる目的と、その達成を測る数値を文章で示す。目的の文は RFP の写しで、測り方は目的ごとに後ろに続けた。括弧の中は根拠の文書と節である。
     title: "目的: RFP の目的 {n} つ。測り方は {tbd} つが未決"
     label: 目的
     source: docs/01-requirements/04-plan/plan.yaml
@@ -44,6 +46,8 @@ slides:
     covers: ["DS:PP.2", "DS:PP.2.2", "DS:PP.3.3", "DS:PP.5", "DS:PP.5.1", "DS:PP.5.3"]
 
   - type: points
+    style: prose
+    lead: RFP の §1.1・§1.2 が述べる、システムを作り直す背景を文章で示す。文は RFP の写しで、括弧の中は根拠の節である。
     title: "背景: RFP の §1.1・§1.2 の {n} 項目（写し）"
     label: 背景
     source: docs/01-requirements/00-input/rfp-items.yaml
@@ -55,6 +59,7 @@ slides:
     covers: ["DS:PP.2.1"]
 
   - type: table
+    lead: この案件で扱う範囲（対象）と扱わない範囲（対象外）を 1 行ずつ示す。対象外の行には理由を書いた。根拠の列は、その範囲を決めた元の文書と節・頁である。
     title: "範囲: 対象 {count:_tag=^対象$} 項目・対象外 {count:_tag=^対象外$} 項目"
     label: 範囲
     source: docs/01-requirements/01-requests/scope.yaml
@@ -71,6 +76,7 @@ slides:
     covers: ["DS:PP.3", "DS:PP.3.1"]
 
   - type: points
+    lead: 計画の前提（{count:_tag=^前提$} 件）と、守るべき制約（{count:_tag=^制約$} 件）を文で示す。
     title: "前提 {count:_tag=^前提$} 件と制約 {count:_tag=^制約$} 件"
     label: 前提と制約
     source: docs/01-requirements/01-requests/scope.yaml
@@ -89,6 +95,8 @@ slides:
     title: 日程と WBS
 
   - type: master_schedule
+    toc: 大日程
+    lead: 案件の全期間を、フェーズと里程標で示す。横軸が月で、帯がフェーズの期間である。
     source:
       plan: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 1 部（大日程）
@@ -96,6 +104,8 @@ slides:
     covers: ["DS:PP.7", "DS:PP.7.1"]
 
   - type: gates
+    toc: 里程標と関門
+    lead: 里程標ごとに、通る関門（承認のタグ）と、そこで承認するものを示す。
     source:
       plan: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 1 部（計画と WBS）
@@ -103,6 +113,8 @@ slides:
     covers: ["DS:PP.7.6"]
 
   - type: wbs
+    toc: WBS
+    lead: 作業を WBS の番号で分け、担当と期間を示す。上の段ほど大きなまとまりである。
     source:
       plan: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 1 部（計画と WBS）・Excel の大日程のシート
@@ -110,6 +122,7 @@ slides:
     covers: ["DS:PP.7.4", "DS:PP.7.4.2"]
 
   - type: table
+    lead: 成果物 {n} つを、作る WBS と、承認する関門の組で示す。
     title: "成果物 {n} つと、承認する関門"
     label: 成果物
     source: docs/01-requirements/04-plan/plan.yaml
@@ -127,6 +140,8 @@ slides:
     title: 体制と会議体
 
   - type: org
+    toc: 体制図
+    lead: 発注者と受注者の体制を示す。左が発注者、右が受注者で、上から決裁・窓口と PM・実務の順に並べた。2 つの窓口をつなぐ矢印は、問合せと回答の流れである。
     source:
       stakeholders: docs/01-requirements/02-business/stakeholders.yaml
       plan: docs/01-requirements/04-plan/plan.yaml
@@ -139,6 +154,7 @@ slides:
     covers: ["DS:PP.9", "DS:PP.9.1", "DS:PP.9.3"]
 
   - type: table
+    lead: 役割 {n} つを、担当と、受け持つことの組で示す。
     title: "役割と責任: 役割 {n} つ"
     label: 役割と責任
     source: docs/01-requirements/04-plan/plan.yaml
@@ -152,6 +168,7 @@ slides:
     covers: ["DS:PP.9.2"]
 
   - type: table
+    lead: 会議体 {n} つを、頻度・時期と、そこで決めることの組で示す。
     title: "会議体 {n} つと、そこで決めること"
     label: 会議体
     source: docs/01-requirements/04-plan/plan.yaml
@@ -166,6 +183,7 @@ slides:
     covers: ["DS:PP.7.3"]
 
   - type: matrix
+    lead: どの役割がどの会議体に出るかを示す。行が役割、列が会議体で、○ はその会議体に出る役割である。
     source: docs/01-requirements/02-business/stakeholders.yaml
     detail: DOC-R01 第 2 部（ステークホルダーと会議体）
     source_label: stakeholders.yaml の meetings
@@ -174,6 +192,8 @@ slides:
     title: 見積
 
   - type: money
+    toc: 見積
+    lead: 見積もりの金額を、内訳ごとに示す。
     source:
       estimate: docs/01-requirements/04-plan/estimate.yaml
       plan: docs/01-requirements/04-plan/plan.yaml
@@ -186,6 +206,7 @@ slides:
     title: リスク・管理・未決
 
   - type: tally
+    lead: リスクの数を、影響（行）と起こりやすさ（列）の組み合わせごとに数えた。影響が高いリスクは {count:impact=^高$} 件である。全件は付録の表にある。
     title: "リスク {count:kind=リスク} 件の影響 × 起こりやすさ（件数）。影響が高いものが {count:impact=^高$} 件"
     label: リスクの影響 × 起こりやすさ
     source: docs/01-requirements/04-plan/risks.yaml
@@ -211,6 +232,7 @@ slides:
     covers: ["DS:PP.6.3"]
 
   - type: table
+    lead: いま起きていて手を打つ課題 {n} 件を、手当て・期限・持ち主の組で示す。
     title: "課題 {n} 件（いま起きていて、手を打つもの）"
     label: 課題
     source: docs/01-requirements/04-plan/risks.yaml
@@ -226,6 +248,7 @@ slides:
     covers: ["DS:PP.3.4"]
 
   - type: bullets
+    lead: 範囲や日程を変えるときの決め事 {n} 件を示す。
     title: "変更の管理: 決め事 {n} 件"
     label: 変更の管理
     source: docs/01-requirements/04-plan/plan.yaml
@@ -236,6 +259,7 @@ slides:
     note: 品質の管理・コミュニケーションの管理の決め事は PJ 計画にまだ無い（会議体は前の章の枚）
 
   - type: tally
+    lead: 問合せ {total} 件を、段階と種類の組み合わせごとに数えた。回答の期限が TBD の問合せは {count:due=TBD} 件である。中身は問合せ一覧で読む。
     title: "問合せ {total} 件: 状態は {dist:status}。回答の期限が TBD の問合せ {count:due=TBD} 件"
     label: 問合せの状況
     source: docs/01-requirements/shared/inquiries.yaml
@@ -287,6 +311,8 @@ slides:
   # DS-120 プロジェクト計画書テンプレート例の見出しを、どこに書くかの表（付録）。枚の covers は自動で「この資料の…の枚」になる。
   # part: false は、今の文書に専用の部・欄が無い（行政機関向けの節か、原本に欄が無いもの）
   - type: checklist_map
+    toc: 様式の見出しとの対応
+    lead: デジタル庁のプロジェクト計画書テンプレート例の見出しが、この文書のどの頁にあるかを示す。様式の項目を漏らしていないかを確かめるための表である。
     title: デジタル庁 プロジェクト計画書テンプレート例の見出しと置き場所
     checklist: ds120-project-plan.yaml
     prefix: "DS:"
@@ -307,4 +333,5 @@ slides:
       PP.8.2: {place: この資料の「見積」の枚（同上）, part: false}
 
   - type: appendix
+    lead: 本編の図・表の元になった詳細の表である。本編では件数や要点に絞ったものを、ここでは全件で示す。
     title: 付録 詳細の表

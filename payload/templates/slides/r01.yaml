@@ -226,7 +226,7 @@ slides:
         - {key: question, label: 問合せ, width: 8.4}
         - {key: blocks, label: 止めている数, width: 1.4, by: len, align: c}
         - {key: due, label: 期限, width: 1.0}
-    detail: DOC-R01 第 6 部（未決と問合せ）・問合せの一覧（Excel）
+    detail: 全量は問合せ一覧 DOC-P11・DOC-R01 第 6 部（未決と問合せ）
     source_label: inquiries.yaml
 
   - type: table

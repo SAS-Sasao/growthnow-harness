@@ -209,7 +209,7 @@ slides:
     rows: stage
     cols: kind
     corner: 工程 ＼ 種類
-    detail: DOC-R02 第 7 部（未決と問合せ）・問合せの一覧（Excel）
+    detail: 全量は問合せ一覧 DOC-P11・DOC-R02 第 7 部（未決と問合せ）
     source_label: inquiries.yaml
 
   - type: appendix

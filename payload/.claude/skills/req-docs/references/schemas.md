@@ -365,8 +365,10 @@ items:
 
 ```yaml
 # plan.yaml
-meta: {title: PJ 計画, renders_to: [{doc: DOC-P01, part: "1"}]}
-purpose: ""
+meta: {title: PJ 計画, renders_to: [{doc: DOC-P01, part: "1"}, {doc: DOC-P01, part: "4"}]}
+project_goals: {policy: "", items: []}   # 開発側の PJ の目標と達成基準（下の「PJ の目標と運営」の節。PJ 計画書の最初の頁）
+purpose: ""                          # 発注元の業務の目的（RFP の写し）。project_goals とは別
+management: {}                       # PJ の運営（品質管理〜文書管理の 8 節。PJ 計画書の第 4 部）
 team: [{role: PM, who: SH-03}]
 schedule: [{wbs: "1.1", task: 要件定義, start: TBD, end: TBD, depends_on: [], deliverable: "", owner: PM, status: 未着手}]   # status は任意（一覧 wbs_status）
 wbs: {items: []}                     # 詳細な WBS（L2〜L5 と予実。WBS の Excel DOC-P02）。下の「詳細な WBS」の節
@@ -452,8 +454,10 @@ items:
     basis: [INQ-001]                  # 根拠: 問合せ・RFP・議事録の場所
     affects: [BR-003, FN-002]         # 影響を受ける ID（tools/impact.py の起点になる）
     supersedes: []
+    area: 業務                        # 任意。分野（一覧 decision_area）。無ければ affects の ID の種類から推す（要約の表に「推定」と出す）
 ```
 
+- 全件は決定の記録（DOC-P14）の HTML と Excel（分野のプルダウン・フィルタ・見出しの固定）。PJ 計画書には要約だけ（件数・分野ごとの件数・影響する ID の多い 5 件。置き換えられた決定は除く）を出す（2026-12-20 オーナー指摘）
 - 問合せが「回答済み」になったら決定を 1 件起こし、問合せの `reflected_to` に `DC-NNN` を書く（無いと C1 の警告）
 - `decision`・`decided_on`・`decided_by` が無い → C2（エラー）。`affects` が無い → C2（警告）。`affects`・`basis` の ID が無い → Y3
 
@@ -726,3 +730,78 @@ spec_check（W）:
 - W2（警告）: 領域・作業範囲・成果物・担当・予定の日付が無い・状況が一覧に無い・完了なのに実績の終了が無い・実績の終了があるのに完了でない・
   フェーズの期間の外にはみ出す・同じフェーズの作業が `schedule` の下の段と `wbs` の両方にある
 - 見本: `templates/sheets/sample-wbs.yaml`（`uv run python tools/wbs_sheet.py --sample out.xlsx` で Excel を作れる）
+
+### PJ の目標と運営（`project_goals`・`management`。2026-12-20 追記）
+
+`plan.yaml` の 2 つの節。PJ 計画書（DOC-P01）の HTML と PowerPoint に出す（`tools/pj_manage.py`）。人が読む面に項目名は出さない。各節は「何を決めるか・どう読むか」の文＋方針の文＋表で組む。
+
+- **`project_goals`**: 開発側（受託側）の PJ の目標と達成基準。PJ 計画書の最初の頁（第 1 部の先頭・スライドの最初の章の 1 枚目）。発注元の業務の目的（`purpose`。RFP の写し）とは分けて持つ（業務の目的は発注元が稼働の後に測る。ここは開発側が契約の期間のうちに果たすこと）
+- **`management`**: PJ の運営。PJ 計画書の第 4 部「PJ の運営」とスライドの章「PJ の運営」。品質管理 → 障害管理 → エスカレーション → 運用保守 → 課題管理と変更管理 → コミュニケーション → 構成管理 → 文書管理 の順で出す
+- 記載事項の一覧: `templates/checklists/pj-management.yaml`（PJ 運営の記載事項。M.1〜M.9）。スライドの網羅の検査（`PM:`）と spec_check の O2 が使う
+
+```yaml
+# plan.yaml
+project_goals:
+  policy: 発注元が業務の目的を果たせるように、契約で約束した納期・範囲・品質・費用を守ることを目標にする   # なぜこの目標か（文）
+  items:                             # 観点ごとに 1 行。納期・範囲・品質・費用は必須の観点（案件で「体制」「安全」などを足してよい）
+    - aspect: 納期                   # 観点
+      goal: 2028-01-11 に全機能・全拠点で稼働する       # 目標
+      criteria: 稼働の日が動かない。関門を予定の日に通す  # 達成の基準（何を満たせば達成か）
+      measure: マイルストーンの予定と実績の差           # 測り方
+      when: 各関門の日と稼働の日                       # 測る時
+      basis: [DC-001]                # 任意。根拠（決定・問合せ・RFP の ID）
+management:
+  quality:                           # 品質管理
+    policy: ""
+    goals: [{item: 文書の指摘の残り, target: 0 件, measure: レビューの記録, judge: 0 件で完了, when: 文書ごと}]
+    reviews: [{target: 要件定義書, how: 内部レビュー → 客先レビュー, who: [SH-17], when: 文書ごと, record: レビューの記録}]
+    standards: [{target: 文書, standard: 自前の様式, where: templates/}]
+  incident:                          # 障害管理
+    policy: ""
+    tool: 障害管理表（SharePoint）   # 起票の場所
+    flow: [{step: 起票, who: 見つけた人, what: 障害管理表に起こす, within: 見つけてすぐ}]
+    severity: [{level: 重大, definition: 業務が止まる, report: 30 分以内, to: [SH-06], target: 当日中に回避}]
+  escalation:                        # エスカレーション（図。下から上へ）
+    policy: ""
+    levels:                          # 下の段から順。前の段の to と次の段の from が同じなら図で 1 つの箱にまとまる
+      - {from: 開発側の担当, to: [SH-03], when: 作業が 1 日以上遅れる見込み, within: 気づいてから 2 時間}
+      - {from: [SH-03], to: [SH-06], when: 関門の日に影響する, within: 1 営業日}
+  operations:                        # 運用保守
+    policy: ""
+    team: [{role: 保守の担当, who: [SH-03], duty: 障害の対応, period: 稼働から 5 年}]
+    contact: [{name: 問い合わせの窓口, who: [SH-06], hours: 平日 9〜18 時, means: メール}]
+    in_scope: [障害の対応]           # 保守の範囲
+    out_of_scope: [機能の追加]       # 対象外
+    handover: [{what: 運用の手順書, from: 設計のチーム, to: 保守の担当, when: 稼働の 1 か月前}]
+  issue_change:                      # 課題管理と変更管理（上の change_control の文もこの節に出す）
+    policy: ""
+    issues: 課題は課題・リスク管理表で毎週追う        # 課題の管理（文）
+    flow: [{step: 依頼, who: 依頼する人, what: 変更管理台帳に起こす, within: ""}]
+    ledger: {name: 変更管理台帳, where: SharePoint, owner: [SH-03], columns: [番号, 内容, 影響, 判断], approve: ステアリング会議}   # 文字だけでもよい
+  communication:                     # コミュニケーション（会議体の外の連絡と報告。決める場は meetings）
+    policy: ""
+    channels: [{what: 週次の進み具合, means: メール, to: [SH-06], when: 毎週金曜}]
+  configuration:                     # 構成管理
+    policy: ""
+    versioning: 関門の版は req/vN のタグ             # 版の付け方（文）
+    items: [{target: 原本の YAML, where: リポジトリ, how: PR で変える, who: [SH-03]}]
+  documents:                         # 文書管理（図。レビューの流れ）
+    policy: ""
+    place: {name: SharePoint, where: PJ のサイトの「レビュー」ライブラリ, how: 文書ごとのフォルダに置く, notify: Teams で知らせる}   # 文字だけでもよい
+    folders:                         # 任意。既定は下の 3 つ（キーは固定、名前を変えられる。並びで書いてもよい）
+      requesting: 01.レビュー依頼中
+      addressed: 02.レビュー指摘対応済み
+      done: 03.レビュー完了
+    roles: {author: 作成者, reviewer: レビューア}   # 任意。流れの「誰が」の既定
+    versioning: ""                   # 任意。完了の後の改版の文（既定: 版数を上げて改版履歴に書き、依頼中に置いて再びレビュー）
+    flow: [{who: 作成者, what: 文書を置き依頼する, folder: requesting}]   # 任意。書かなければ既定の 5 段（依頼 → 指摘 → 直して移す → 確かめて完了 → 改版）
+```
+
+- 人の列（`who`・`from`・`to`）は SH の ID でも文字でもよい（ID は呼び名で出す）
+- 文書管理の節には、WBS の L5 のうちレビューの作業（`wbs.steps` の「〜レビュー」）がこの流れに当たる旨を出す
+- コミュニケーションの節には、決める場は会議体（`meetings`）だと出す。課題管理と変更管理の節には `change_control` の文を出す
+- spec_check（O）:
+  - O1（エラー）: `project_goals` が無い・行に目標・達成の基準・測り方が無い。（警告。`--release req` ではエラー）: 測る時が無い・必須の観点（納期・範囲・品質・費用）の欠け・TBD。なぜこの目標かの文が無い（警告）
+  - O2（警告。`--release req` ではエラー）: `management` が無い・PJ 運営の記載事項の空き。（エラー）: 知らない節の名前・エスカレーションの段の誰から・誰へが無い・文書管理の流れの置く先が `requesting`・`addressed`・`done` でない
+- 見本: 試しの案件に入れる案は持たない（汎用版の `templates/` には置かない）。`tests/tools/test_pj_manage.py` の `MANAGEMENT` が最小の例
+

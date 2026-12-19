@@ -26,6 +26,9 @@
   K  費用（estimate の costs）: K1 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のまま関門 /
      見積の算出（tools/estimate.py の節）: K2 単金の無い役割 / K3 作業日数の無い作業の種類・WBS の L1・L5 と突き合わない /
      K4 見積の前提の規模（画面数・機能数など）が画面一覧・機能要件の件数と食い違う・承認の後に増えたときの扱いの文が無い
+  O  PJ の目標と運営（plan の project_goals・management。tools/pj_manage.py）: O1 PJ の目標と達成基準が無い・目標・達成の基準・測り方の無い行（エラー）、
+     測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告。--release req ではエラー）/
+     O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告。--release req ではエラー）・知らない節の名前（エラー）
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
@@ -716,7 +719,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 
 
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
-             "phases", "master_schedule", "gantt", "screen_map", "estimate", "risks", "rfp")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "phases", "master_schedule", "gantt", "screen_map", "estimate", "risks", "rfp", "escalation", "doc_review")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -1129,6 +1132,17 @@ def check_master_schedule(repo: "Repo", rep: Report):
             rep.warn("J2", where, f"大日程の {pid} の月が TBD だが、止めている問合せ（inquiry）・未決（question）が無い")
 
 
+def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
+    """O1 PJ の目標と達成基準 / O2 PJ の運営（tools/pj_manage.py の check。記載事項の一覧の key で空きを見る）。plan.yaml が無ければ見ない。"""
+    import pj_manage
+    doc = repo.r("plan.yaml")
+    if not isinstance(doc, dict) or not doc:
+        return
+    where = repo.rp("plan.yaml")
+    for level, code, msg in pj_manage.check(doc, release, pj_manage.load_checklist(repo.root)):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+
+
 def check_wbs(repo: "Repo", rep: Report):
     """W1 詳細な WBS（plan.yaml の wbs）を作れない（フェーズ・タスクが無い・日付の前後が逆）/
     W2 抜けと食い違い（担当・成果物・予定の日付が無い・状況と実績が合わない・schedule と二重・フェーズの期間の外）。
@@ -1296,6 +1310,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_costs(repo, rep, release)
     check_estimate_basis(repo, rep, release)
     check_master_schedule(repo, rep)
+    check_pj_manage(repo, rep, release)
     check_wbs(repo, rep)
     check_screens(repo, rep, release)
     check_lists(repo, rep, release)

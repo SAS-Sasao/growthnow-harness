@@ -3862,7 +3862,7 @@ def r_appendix(deck, root, sec):
 
 TYPE_LABEL = {"org": "体制図", "arch": "アーキテクチャ全体図", "table": "表", "matrix": "会議体の表", "compare": "比較表", "flow": "業務フロー",
               "money": "見積・費用", "nfr_grade": "非機能要求グレード", "bullets": "本文", "master_schedule": "大日程", "tally": "件数の表",
-              "gates": "里程標と関門", "wbs": "WBS", "points": "要点", "screens": "画面の図と表", "states": "状態の遷移"}
+              "gates": "里程標と関門", "wbs": "WBS", "points": "要点", "screens": "画面の図と表", "states": "状態の遷移", "manage": "PJ の運営"}
 
 
 def group_mappings(mapping_path, file: str, group) -> list:
@@ -4501,9 +4501,253 @@ def r_states(deck, root, sec):
         body_text(s, ["業務（processes）に states と transitions が無い"])
 
 
+# ---------------------------------------------------------------- PJ の目標と運営（文＋表、文＋絵。tools/pj_manage.py）
+def _auto_widths(cols, rows, width=None, pt=None):
+    """列の幅の比。短い列（中身が 8 字まで）は 1 行で収まる幅、残りを長い文の列に長さの平方根の比で分ける。"""
+    width = width or (W - 2 * MARGIN)
+    pt = pt or SIZES["table"]
+    ems = [max([text_width_em(str(h))] + [text_width_em(str(r[j])) for r in rows]) for j, h in enumerate(cols)]
+    pad = Inches(0.3)   # 升の左右の余白（0.07in × 2）と字の幅のぶれ
+    short = {j: int(Pt(pt) * e * 1.12) + pad for j, e in enumerate(ems) if e <= 8}
+    rest = width - sum(short.values())
+    longs = {j: max(e, 8) ** 0.5 for j, e in enumerate(ems) if j not in short}
+    tot = sum(longs.values()) or 1
+    return [short[j] if j in short else max(int(rest * longs[j] / tot), Inches(1.0)) for j in range(len(cols))]
+
+
+def esc_need(nodes, w, pt):
+    """エスカレーションの図に要る高さ（EMU）と、箱・間の高さ。"""
+    bw = int(w * 0.3)
+    lw = w - bw - Inches(0.9)
+    hs = [max(Inches(0.42), text_h(n["who"], bw - Inches(0.1), pt)) for n in nodes]
+    gaps = []
+    for n in nodes[:-1]:
+        up = n.get("up")
+        if up:
+            t = f"判断の基準: {up['when'] or '未定'}\n上げるまでの時間: {up['within'] or '未定'}"
+            gaps.append(max(Inches(0.5), text_h(t, lw, pt - 1) + Inches(0.12)))
+        else:
+            gaps.append(Inches(0.25))
+    return sum(hs) + sum(gaps), hs, gaps
+
+
+def draw_escalation(slide, nodes, x, y, w, pt):
+    """下から上へ上げる箱の列（左）と、各段の判断の基準・上げるまでの時間（右）。nodes は下が先。"""
+    _, hs, gaps = esc_need(nodes, w, pt)
+    bw = int(w * 0.3)
+    lx = x + bw + Inches(0.9)
+    lw = w - bw - Inches(0.9)
+    # 上から描く: 並びを逆に
+    seq = list(reversed(nodes))
+    hs_r, gaps_r = list(reversed(hs)), list(reversed(gaps))
+    tops, cy = [], y
+    for k in range(len(seq)):
+        tops.append(cy)
+        cy += hs_r[k] + (gaps_r[k] if k < len(gaps_r) else 0)
+    shapes = []
+    for k, n in enumerate(seq):
+        top = k == 0
+        shapes.append(box(slide, x, tops[k], bw, hs_r[k], n["who"], pt=pt, fill=AI_TINT if top else PAPER, line=AI,
+                          bold=top, line_w=1.5 if top else 1.0, name=f"エスカレーション:{n['who']}"))
+    for k in range(len(seq) - 1):
+        lower = seq[k + 1]
+        up = lower.get("up")
+        if not up:
+            continue
+        a, b = shapes[k + 1], shapes[k]
+        _seg(slide, _site(a, "top"), _site(b, "bottom"), begin=(a, "top"), end=(b, "bottom"), arrow=True, name="上げる向き")
+        g_top = tops[k] + hs_r[k]
+        t1 = f"判断の基準: {up['when'] or '未定'}"
+        t2 = f"上げるまでの時間: {up['within'] or '未定'}"
+        th = text_h(t1, lw, pt - 1, pad=0) + text_h(t2, lw, pt - 1, pad=0) + Inches(0.06)
+        ty = g_top + (gaps_r[k] - th) // 2
+        tb = slide.shapes.add_textbox(int(lx), int(ty), int(lw), int(th))
+        tb.name = "上げる基準"
+        tf = tb.text_frame
+        tf.word_wrap = True
+        tf.margin_left = tf.margin_right = Inches(0.04)
+        tf.margin_top = tf.margin_bottom = 0
+        for i, (t, bold) in enumerate(((t1, False), (t2, True))):
+            para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+            r = para.add_run()
+            r.text = human(t)
+            _font(r, pt - 1, bold)
+    return cy - y
+
+
+def doc_need(w, pt):
+    return Inches(3.0)
+
+
+def draw_doc_review(slide, plan, x, y, w, pt):
+    """文書のレビューの流れ: 作成者 → 3 つのフォルダ（置き場所の破線の枠）を番号の順に移す。完了の後の改版は下を回る破線。"""
+    import pj_manage as PM
+    d = ((plan.get("management") or {}).get("documents") or {}) if isinstance(plan, dict) else {}
+    fold = PM.folders(d)
+    steps = PM.doc_flow(plan)
+    place = d.get("place") if isinstance(d.get("place"), dict) else {"name": d.get("place")}
+    pname = str(place.get("name") or "レビューの依頼の場所")
+    aw, gap = Inches(1.3), Inches(1.15)
+    fw = int((w - aw - gap * 3) / 3)
+    fh = Inches(0.8)
+    keys = list(PM.DEFAULT_FOLDERS)
+    xs = {k: x + aw + gap + i * (fw + gap) for i, k in enumerate(keys)}
+    top = y + Inches(0.75)   # 枠の上に置き場所の名前、その下に移す人の札、その下にフォルダ
+    fx = xs[keys[0]] - Inches(0.12)   # 置き場所の枠の左端（作成者の箱と最初の矢印の札は枠の外）
+    fr = box(slide, fx, y, w - (fx - x), Inches(2.25), "", fill=None, line=AI, dash=True,
+             name="置き場所の枠")
+    fr.text_frame.text = ""
+    where = f"{pname}（{place.get('where')}）" if place.get("where") else pname
+    textbox(slide, fx + Inches(0.08), y + Inches(0.04), w - (fx - x) - Inches(0.16), Inches(0.3), where, pt=pt - 1, bold=True, color=AI,
+            name="置き場所")
+    author = box(slide, x, top, aw, fh, PM.roles(d)["author"], pt=pt, fill=PAPER, line=INK, name="作成者")
+    shp = {"_author": author}
+    for k in keys:
+        shp[k] = box(slide, xs[k], top, fw, fh, [{"t": fold[k], "pt": pt, "bold": True}, {"t": PM.FOLDER_MEANING[k], "pt": max(MIN_PT, pt - 2)}],
+                     pt=pt, fill=AI_TINT if k == "done" else PAPER, line=AI, line_w=1.5 if k == "done" else 1.0, name=f"フォルダ:{fold[k]}")
+    notes = {k: [] for k in keys}
+    prev, back = "_author", []
+    for s_ in steps:
+        k = s_.get("_key") if s_.get("_key") in fold else None
+        if k is None:
+            continue
+        lab = f"{circled(s_['_no'])} {fmt_cell(named(s_['_who']))}"
+        if k == prev:
+            notes[k].append(f"{lab}: {s_['_text']}")
+        elif prev == "_author" or keys.index(k) > keys.index(prev):
+            a, b = shp[prev], shp[k]
+            _seg(slide, _site(a, "right"), _site(b, "left"), begin=(a, "right"), end=(b, "left"), arrow=True, name="文書を移す")
+            lx0, lx1 = a.left + a.width, (fx if prev == "_author" else b.left)
+            textbox(slide, lx0, top - Inches(0.3), lx1 - lx0, Inches(0.28), lab, pt=pt - 1, bold=True,
+                    align=PP_ALIGN.CENTER, name="移す人")
+        else:
+            back.append((prev, k, f"{lab}: {s_['_text']}"))
+        prev = k
+    nw = int(fw * 0.64)
+    for k in keys:
+        if notes[k]:
+            t = "\n".join(notes[k])
+            textbox(slide, xs[k], top + fh + Inches(0.05), nw, text_h(t, nw, pt - 2), t, pt=max(MIN_PT, pt - 2), color=INK, name="留まる段")
+    by = y + Inches(2.45)
+    for i, (a, b, t) in enumerate(back):
+        yb = by + i * Inches(0.45)
+        xa = xs[a] + int(fw * 0.84)
+        xb = xs[b] + int(fw * 0.84)
+        sa, sb = shp[a], shp[b]
+        _seg(slide, (xa, sa.top + sa.height), (xa, yb), dash=True, name="改版の戻り")
+        _seg(slide, (xa, yb), (xb, yb), dash=True, name="改版の戻り")
+        _seg(slide, (xb, yb), (xb, sb.top + sb.height), dash=True, arrow=True, name="改版の戻り")
+        textbox(slide, xb + Inches(0.1), yb + Inches(0.03), xa - xb - Inches(0.2), Inches(0.3), t, pt=pt - 1, align=PP_ALIGN.CENTER, name="改版")
+    return by + len(back) * Inches(0.45) - y
+
+
+def r_manage(deck, root, sec):
+    """PJ の目標と達成基準・PJ の運営の 1 つの節・決定の記録の要約を、文＋表（＋図）の枚にする。
+    各枚の上に「何を言いたいか・どう読むか」の文（節の lead）を置く。入らない表は次の枚へ（続き）。"""
+    import pj_manage as PM
+    part = sec["part"]
+    src = load_yaml(root, sec["source"]) or {}
+    if part == "project_goals":
+        parts = PM.goal_parts(src)
+    elif part == "decisions":
+        parts = PM.decision_summary_parts(src)
+    else:
+        parts = PM.section_parts(part, src)
+    lead = next((p[1] for p in parts if p[0] == "lead"), "")
+    texts, tables, cur_h = [], [], None
+    for p in parts:
+        if p[0] in ("p", "note", "empty"):
+            texts.append(("・" if p[0] != "empty" else "") + human(str(p[1])))
+        elif p[0] == "list":
+            texts += ["・" + human(str(x)) for x in p[1] if x]
+        elif p[0] == "h":
+            cur_h = p[1]
+        elif p[0] == "table" and p[2]:
+            rows = [[fmt_cell(named(c)) for c in r] for r in p[2]]
+            tables.append((cur_h, p[1], rows))
+            cur_h = None
+    n_first = len(tables[0][2]) if tables else 0
+    total = PM.decision_summary(src)["total"] if part == "decisions" else n_first
+    title = _fill_title(sec.get("title") or PM.TITLES.get(part, part), [[]] * n_first, total)
+    width = W - 2 * MARGIN
+    pt, tpt = SIZES["body"] - 2, SIZES["table"]
+    room_bottom = TABLE_ROOM
+    pages = []   # 各枚: [(上端の y, "text", 文, pt, 色) | (y, "fig") | (y, "table", 見出し, 列, 行, 列の幅, 見出しの高さ)]。置く所は割り付けで決め、描くときはそのまま使う
+    lead_h = text_h(lead, width, pt, pad=Inches(0.06)) if lead else 0
+    fresh = BODY_TOP + (lead_h + Inches(0.12) if lead else 0)   # 新しい枚で本文を置き始める高さ
+
+    def new_page():
+        pages.append([(BODY_TOP, "text", lead, pt, AI)] if lead else [])
+        return fresh
+
+    def busy():
+        return len(pages[-1]) > (1 if lead else 0)
+    y = new_page()
+    for t in texts:
+        h = text_h(t, width, pt - 1, pad=Inches(0.06))
+        if y + h > room_bottom and busy():
+            y = new_page()
+        pages[-1].append((y, "text", t, pt - 1, INK))
+        y += h
+    fig = sec.get("figure")
+    nodes = None
+    if fig == "escalation":
+        nodes = PM.escalation_model(src, name=lambda v: fmt_cell(named(v)))
+        fh = esc_need(nodes, width, SIZES["box"])[0] if nodes else 0
+    elif fig == "doc_review":
+        fh = doc_need(width, SIZES["box"]) if PM.has_management(src) else 0
+    else:
+        fh = 0
+    if fh:
+        if y + Inches(0.1) + fh > BODY_BOTTOM and busy():
+            y = new_page()
+        pages[-1].append((y + Inches(0.1), "fig"))
+        y += Inches(0.1) + fh + Inches(0.2)
+    for head, cols, rows in tables:
+        widths = _auto_widths(cols, rows, width, tpt)
+        hh = text_h(head, width, pt, pad=Inches(0.04)) if head else 0
+        need = lambda rs: hh + int(table_height(rs, widths, width, tpt) * ROW_SCALE)  # noqa: E731
+        rest = list(rows)
+        while rest:
+            whole_next = fresh + need(rest) <= room_bottom   # 次の枚なら割らずに入る表は、割らずに送る
+            if busy() and (y + need(rest[:1]) > room_bottom or (y + need(rest) > room_bottom and whole_next)):
+                y = new_page()
+            k = len(rest)
+            while k > 1 and y + need(rest[:k]) > room_bottom:
+                k -= 1
+            chunk, rest = rest[:k], rest[k:]
+            pages[-1].append((y, "table", head, cols, chunk, widths, hh))
+            y += need(chunk) + Inches(0.12)
+            if rest:
+                head = (head or "") + "（続き）"
+                y = new_page()
+    for i, pg in enumerate(pages):
+        t = title if len(pages) == 1 else (f"{title}（{i + 1}/{len(pages)}）" if i == 0 else f"{title}（続き {i + 1}/{len(pages)}）")
+        s = deck.add("図・表", t, covers=sec.get("covers") if i == 0 else None, detail=sec.get("detail"), note=sec.get("note"),
+                     source=sec.get("source_label"))
+        for el in pg:
+            yy = el[0]
+            if el[1] == "text":
+                _, _, txt, tpt_, col = el
+                h = text_h(txt, width, tpt_, pad=Inches(0.06))
+                textbox(s, MARGIN, yy, width, h, txt, pt=tpt_, color=col, name="読み方" if col == AI else "本文")
+            elif el[1] == "fig":
+                if fig == "escalation" and nodes:
+                    draw_escalation(s, nodes, MARGIN, yy, width, SIZES["box"])
+                elif fig == "doc_review":
+                    draw_doc_review(s, src, MARGIN, yy, width, SIZES["box"])
+            elif el[1] == "table":
+                _, _, head, cols, chunk, widths, hh = el
+                if head:
+                    textbox(s, MARGIN, yy, width, hh, head, pt=pt, bold=True, color=AI, name="表の見出し")
+                    yy += hh
+                emph = {(ri, cj) for ri, r in enumerate(chunk) for cj, v in enumerate(r) if isinstance(v, str) and v.startswith("TBD")}
+                table(s, MARGIN, yy, width, cols, chunk, widths, pt=tpt, emph=emph)
+
+
 RENDERERS = {"master_schedule": r_master_schedule, "tally": r_tally, "gates": r_gates, "wbs": r_wbs, "checklist_map": r_checklist_map, "org": r_org, "arch": r_arch, "table": r_table, "matrix": r_matrix, "compare": r_compare, "flow": r_flow,
              "money": r_money, "nfr_grade": r_nfr, "bullets": r_bullets, "appendix": r_appendix, "guide_map": r_guide_map,
-             "points": r_points, "screens": r_screens, "states": r_states}
+             "points": r_points, "screens": r_screens, "states": r_states, "manage": r_manage}
 
 # ---------------------------------------------------------------- 人が読む成果物の置き場（オーナーの指示 2026-12-19）
 STAGE_DIRS = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test", "B": "50-build", "I": "60-infra"}

@@ -1,0 +1,53 @@
+# PJ 運営の記載事項（PJ 計画書 DOC-P01 の「PJ の目標と達成基準」と「PJ の運営」の章に書くこと）
+# 作り方: オーナーの指摘（2026-12-20。PJ 目標と達成基準・品質管理・障害管理・エスカレーション・運用保守・課題管理と変更管理・
+#   コミュニケーション・構成管理・文書管理）を見出しにし、DS-120 プロジェクト計画書テンプレート例の運用・保守計画（PP.7.5）・
+#   標準化（PP.7.4.3・PP.7.5.2）と突き合わせて足した。公的な一覧ではない（このハーネスの決め事）
+# 使い方:
+# - templates/slides/p01.yaml の checklists に prefix「PM:」で載せ、スライドの covers で網羅を見る（tools/render_slides.py。残り 0）
+# - key（keys）は原本 plan.yaml の書く所。spec_check の O2 が空の項目を警告する（--release req ではエラー）。
+#   field は「全行にその欄があること」。default: true は書かなくても既定の文・表が出る項目（文書管理のフォルダと流れ）
+meta:
+  title: PJ 運営の記載事項
+  source: オーナーの指摘（2026-12-20）と DS-120 プロジェクト計画書テンプレート例の見出し（PP.5・PP.7.4.3・PP.7.5）
+  status: 採用
+  status_note: 'PJ 計画書のスライド（templates/slides/p01.yaml、DOC-P01）の網羅の対象（required: true）'
+items:
+  - {id: M.1, number: "1", level: 1, chapter: PJ の目標, name: PJ の目標と達成基準}
+  - {id: M.1.1, number: "1.1", level: 2, chapter: PJ の目標, name: 観点ごとの目標（納期・範囲・品質・費用）, key: project_goals.items, field: goal, field_label: 目標}
+  - {id: M.1.2, number: "1.2", level: 2, chapter: PJ の目標, name: 達成の基準, key: project_goals.items, field: criteria, field_label: 達成の基準}
+  - {id: M.1.3, number: "1.3", level: 2, chapter: PJ の目標, name: 測り方と測る時, key: project_goals.items, field: measure, field_label: 測り方}
+  - {id: M.1.4, number: "1.4", level: 2, chapter: PJ の目標, name: なぜこの目標か, key: project_goals.policy}
+  - {id: M.2, number: "2", level: 1, chapter: 品質管理, name: 品質管理}
+  - {id: M.2.1, number: "2.1", level: 2, chapter: 品質管理, name: 品質の目標と指標, key: management.quality.goals}
+  - {id: M.2.2, number: "2.2", level: 2, chapter: 品質管理, name: 判定の基準, key: management.quality.goals, field: judge, field_label: 判定の基準}
+  - {id: M.2.3, number: "2.3", level: 2, chapter: 品質管理, name: レビューの仕方, key: management.quality.reviews}
+  - {id: M.2.4, number: "2.4", level: 2, chapter: 品質管理, name: 開発と運用保守の標準（規約・様式）, key: management.quality.standards}
+  - {id: M.3, number: "3", level: 1, chapter: 障害管理, name: 障害管理}
+  - {id: M.3.1, number: "3.1", level: 2, chapter: 障害管理, name: 起票から完了までの流れ, key: management.incident.flow}
+  - {id: M.3.2, number: "3.2", level: 2, chapter: 障害管理, name: 重要度, key: management.incident.severity}
+  - {id: M.3.3, number: "3.3", level: 2, chapter: 障害管理, name: 報告の期限, key: management.incident.severity, field: report, field_label: 報告の期限}
+  - {id: M.4, number: "4", level: 1, chapter: エスカレーション, name: エスカレーション}
+  - {id: M.4.1, number: "4.1", level: 2, chapter: エスカレーション, name: 誰から誰へ, key: management.escalation.levels}
+  - {id: M.4.2, number: "4.2", level: 2, chapter: エスカレーション, name: 判断の基準, key: management.escalation.levels, field: when, field_label: 判断の基準}
+  - {id: M.4.3, number: "4.3", level: 2, chapter: エスカレーション, name: 上げるまでの時間, key: management.escalation.levels, field: within, field_label: 上げるまでの時間}
+  - {id: M.5, number: "5", level: 1, chapter: 運用保守, name: 運用保守}
+  - {id: M.5.1, number: "5.1", level: 2, chapter: 運用保守, name: 稼働後の体制, key: management.operations.team}
+  - {id: M.5.2, number: "5.2", level: 2, chapter: 運用保守, name: 問い合わせの窓口, key: management.operations.contact}
+  - {id: M.5.3, number: "5.3", level: 2, chapter: 運用保守, name: 保守の範囲と対象外, keys: [management.operations.in_scope, management.operations.out_of_scope]}
+  - {id: M.5.4, number: "5.4", level: 2, chapter: 運用保守, name: 開発からの引き継ぎ, key: management.operations.handover}
+  - {id: M.6, number: "6", level: 1, chapter: 課題管理と変更管理, name: 課題管理と変更管理}
+  - {id: M.6.1, number: "6.1", level: 2, chapter: 課題管理と変更管理, name: 課題の管理, key: management.issue_change.issues}
+  - {id: M.6.2, number: "6.2", level: 2, chapter: 課題管理と変更管理, name: 変更の流れと判断する場, key: management.issue_change.flow}
+  - {id: M.6.3, number: "6.3", level: 2, chapter: 課題管理と変更管理, name: 変更管理台帳, key: management.issue_change.ledger}
+  - {id: M.6.4, number: "6.4", level: 2, chapter: 課題管理と変更管理, name: 変更の決め事, key: change_control}
+  - {id: M.7, number: "7", level: 1, chapter: コミュニケーション, name: コミュニケーション}
+  - {id: M.7.1, number: "7.1", level: 2, chapter: コミュニケーション, name: 会議体, key: meetings}
+  - {id: M.7.2, number: "7.2", level: 2, chapter: コミュニケーション, name: 連絡と報告の手段, key: management.communication.channels}
+  - {id: M.8, number: "8", level: 1, chapter: 構成管理, name: 構成管理}
+  - {id: M.8.1, number: "8.1", level: 2, chapter: 構成管理, name: 管理する対象と置き場所, key: management.configuration.items}
+  - {id: M.8.2, number: "8.2", level: 2, chapter: 構成管理, name: 版の付け方, key: management.configuration.versioning}
+  - {id: M.9, number: "9", level: 1, chapter: 文書管理, name: 文書管理}
+  - {id: M.9.1, number: "9.1", level: 2, chapter: 文書管理, name: レビューの依頼の場所, key: management.documents.place}
+  - {id: M.9.2, number: "9.2", level: 2, chapter: 文書管理, name: 文書ごとのフォルダ（依頼中・指摘対応済み・完了）, key: management.documents.folders, default: true}
+  - {id: M.9.3, number: "9.3", level: 2, chapter: 文書管理, name: レビューの流れ, key: management.documents.flow, default: true}
+  - {id: M.9.4, number: "9.4", level: 2, chapter: 文書管理, name: レビュー完了の後の改版, key: management.documents.versioning, default: true}

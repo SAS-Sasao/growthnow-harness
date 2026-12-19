@@ -23,6 +23,7 @@ lists:
   fn_kind: {label: 機能要件の種類, values: [機能, 画面, 帳票, データ, 外部IF]}
   glossary_status: {label: 用語の状態, values: [候補, 確定]}
   deliverable_status: {label: 成果物の状態, values: [未着手, 作成中, レビュー中, 承認済, 廃止]}
+  decision_area: {label: 決定の分野, values: [日程, 範囲・要望, 業務, 機能, 非機能, 方式, 見積・費用, リスク・課題, 体制・会議体, 移行, その他]}
 
 checks:
   - {file: inquiries.yaml, key: items, field: status, list: inquiry_status}
@@ -39,3 +40,4 @@ checks:
   - {file: nonfunctional-requirements.yaml, key: items, field: grade.level, list: nf_grade_level}
   - {file: functional-requirements.yaml, key: items, field: kind, list: fn_kind}
   - {file: glossary.yaml, key: items, field: status, list: glossary_status}
+  - {file: decisions.yaml, key: items, field: area, list: decision_area}

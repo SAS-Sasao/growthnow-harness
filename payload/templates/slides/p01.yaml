@@ -104,8 +104,8 @@ slides:
     covers: ["DS:PP.7", "DS:PP.7.1"]
 
   - type: gates
-    toc: 里程標と関門
-    lead: 里程標ごとに、通る関門（承認のタグ）と、そこで承認するものを示す。
+    toc: 里程標とフェーズゲート
+    lead: 里程標ごとに、通るフェーズゲート（承認のタグ）と、そこで承認するものを示す。
     source:
       plan: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 1 部（計画と WBS）
@@ -122,7 +122,7 @@ slides:
     covers: ["DS:PP.7.4", "DS:PP.7.4.2"]
 
   - type: table
-    lead: 成果物 {n} つを、作る WBS と、承認する関門の組で示す。
+    lead: 成果物 {n} つを、作る WBS と、承認するフェーズゲートの組で示す。
     title: "成果物 {n} つと、承認する関門"
     label: 成果物
     source: docs/01-requirements/04-plan/plan.yaml

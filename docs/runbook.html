@@ -82,6 +82,7 @@ main{min-width:0}
 <li><a href="#s-6-PoC">6. PoC</a></li>
 <li><a href="#s-6-5-文書の壁打ち-doc-talk">6.5 文書の壁打ち（/doc-talk）</a></li>
 <li><a href="#s-6-6-手で直した文書の取り込み-doc-import">6.6 手で直した文書の取り込み（/doc-import）</a></li>
+<li><a href="#s-6-7-見積の単金-作業日数-算出-estimate">6.7 見積の単金・作業日数・算出（/estimate）</a></li>
 <li><a href="#s-7-汎用版を直したとき-sync-projects">7. 汎用版を直したとき（/sync-projects）</a></li>
 <li><a href="#s-7-5-Skill-の一覧">7.5 Skill の一覧</a></li>
 <li><a href="#s-8-困ったとき">8. 困ったとき</a></li>
@@ -673,6 +674,69 @@ main{min-width:0}
 <li>書き戻しは値の文字の範囲だけを置き換える（コメント・並び・書き方は残る）。誰が直したかは原本には書かず、<code>done/{日時}/plan.md</code>（文書のプロパティの最終更新者か <code>--by</code>）と PR の本文に残す</li>
 <li><code>_incoming/</code> は名前が <code>_</code> で始まるので Pages に出ない。render.py・visual_check も生成物として扱わない</li>
 </ul>
+<h2 id="s-6-7-見積の単金-作業日数-算出-estimate">6.7 見積の単金・作業日数・算出（<code>/estimate</code>）</h2>
+<p>見積の費用を、規模（画面数・機能数・帳票数・外部 IF 数など）× 規模の単位あたりの日数 × 単金 で出し直すときは <code>/estimate</code> を起動する。チームは編成しない（既定の上限は 30 分）。</p>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/estimate --mode 算出">/estimate --mode 算出</span></code></pre></figure>
+
+<table>
+<thead>
+<tr>
+<th>モード</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>単金の設定</td>
+<td>役割ごとの単価（円・税抜）を聞いて入れる。単位は人月（1 人月 = 何人日かも持つ）か人日。人が決めた単価は決定の記録（DC）に残す</td>
+</tr>
+<tr>
+<td>作業日数の設定</td>
+<td>作業の種類（フェーズ × 規模の単位）ごとの、1 単位あたりの日数を聞いて入れる。日数は WBS の L5（作成・内部レビュー・内部指摘の修正・客先レビュー・客先指摘の修正）に分けて持つ</td>
+</tr>
+<tr>
+<td>算出</td>
+<td>画面一覧と機能要件から規模を数え直し、算出して内訳の表（作業の種類・フェーズ・役割・L5 ごと）を出す。前回の算出と、WBS ごとの工数の積み上げとの差を見せる</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>原本は <code>docs/01-requirements/04-plan/estimate.yaml</code> の <code>scope_basis</code>（見積の前提）・<code>rates</code>（単金）・<code>work_days</code>（作業日数）・<code>calculated</code>（算出の結果）。形は <code>req-docs</code> の schemas.md「見積の算出」</li>
+<li><strong>見積の前提</strong>: 何画面・何機能分の見積かを原本に持ち、PJ 計画書の見積の章に出す。「要件の承認の後に増える画面・機能は、会議体で認識を合わせたうえで変更管理台帳で管理する。前提の数を超える分は、追加の費用になる場合がある」の文も前提として持つ</li>
+<li><strong>既定値は架空の目安</strong>: <code>estimate.py init</code> が足す単金と作業日数（<code>templates/estimate/defaults.yaml</code>）は、過去の案件の実績ではない。案件の値に直してから金額として出す</li>
+<li>算出は WBS ごとの工数（estimator の積み上げ）を書き換えない。差が大きいときは、規模に依らない作業（管理・稼働の後の支え）や規模の数え漏れを人と確かめる</li>
+<li>検査: spec_check の K2（単金の無い役割）・K3（作業日数の無い作業の種類、WBS の L1・L5 と突き合わない）・K4（前提の規模と画面一覧・機能要件の件数の食い違い）</li>
+</ul>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/estimate.py rates">uv run python tools/estimate.py rates                <span class="cm"> # 単金の一覧（rates set SE 1300000 --basis DC-011 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py days">uv run python tools/estimate.py days                 <span class="cm"> # 作業日数の一覧（days set 設計-画面 --step 作成=3 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py sizes --update">uv run python tools/estimate.py sizes --update       <span class="cm"> # 見積の前提の規模を数え直す</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py calc">uv run python tools/estimate.py calc                 <span class="cm"> # 算出（--write で結果を原本に残す）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py diff">uv run python tools/estimate.py diff                 <span class="cm"> # 前回の算出・WBS の積み上げとの差</span></span></code></pre></figure>
+
+<h3 id="s-今後-過去の案件の実績から作業日数を引く-構想-未実装-未確認">今後: 過去の案件の実績から作業日数を引く（構想。未実装・未確認）</h3>
+<p>作業日数の標準を、過去の案件の実績で置き換える構想。今日の時点では作っていない。下はすべて素案で、動かして確かめていない。</p>
+<ul>
+<li><strong>実績の取り方</strong>: WBS の L5 の行の予実（予定の開始・終了と実績の開始・終了の日付）から、作業ごとの実績の日数が取れる。L5 の行を見積の作業の種類（フェーズ × 規模の単位）と L5 の名前で突き合わせ、案件の規模（<code>scope_basis</code>）で割ると、1 単位あたりの実績の日数になる。実績の日付は暦の日数なので、人日にするには担当の人数（または工数の記録）が要る（どこから取るかは未決）</li>
+<li><strong>DB の表の形（素案）</strong>:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>表</th>
+<th>主な列</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>案件</td>
+<td>案件の ID・名前・業種・期間・稼働の日</td>
+</tr>
+<tr>
+<td>作業の実績</td>
+<td>案件の ID・作業の種類（フェーズ × 規模の単位）・L5 の名前・規模（単位と数）・予定の日数・実績の日数・役割・単金</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Claude Code からの使い方（素案）</strong>: Skill <code>/estimate</code> の作業日数の設定で、似た案件（業種・規模が近いもの）の 1 単位あたりの実績の日数を SQL で引き、中央値と幅を既定値の横に並べて人に選んでもらう。DB への接続は MCP か読み取り専用の CLI を想定（どちらにするかは未決）</li>
+<li>未確認: 実績の日付から人日への直し方・案件をまたいで作業の種類の名前をそろえる方法・DB をどこに置くか</li>
+</ul>
 <h2 id="s-7-汎用版を直したとき-sync-projects">7. 汎用版を直したとき（<code>/sync-projects</code>）</h2>
 <p>汎用版のリポジトリで <code>/sync-projects</code> を実行する。トピック <code>growthnow-project</code> の付いたリポジトリが、版と遅れの表で並ぶ。当てるものを選ぶと、まず dry-run の結果が出て、よければ選んだリポジトリごとに同期の PR が出る。マージは人が行う。</p>
 <table>
@@ -765,6 +829,12 @@ main{min-width:0}
 <td>○</td>
 <td>人が手で直した文書（<code>deliverables/_incoming/</code> に置く）の直しを原本の YAML に取り込み、全文書を作り直して PR に積む</td>
 <td>§6.6</td>
+</tr>
+<tr>
+<td><code>/estimate</code></td>
+<td>○</td>
+<td>見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（前回との差を見せる）</td>
+<td>§6.7</td>
 </tr>
 <tr>
 <td><code>/status</code></td>
@@ -931,6 +1001,7 @@ main{min-width:0}
 <li>文書の様式（<code>docs/documents.yaml</code>）と IPA などの原典との照合</li>
 <li><code>spec-release</code> の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに <code>--release spec</code> が凍結しない feature の分で落ちないか</li>
 <li>状態遷移の判断のひし形・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない</li>
+<li>見積の算出（<code>/estimate</code>・<code>tools/estimate.py</code>）は試しの案件の写しでだけ回した。Skill を人と対話で回したことは無い。作業日数の既定値は架空の目安で、実績と比べていない。WBS の L5 の行との突き合わせ（K3）は、L5 の行を持つ WBS の原本でまだ確かめていない</li>
 </ul>
 </main>
 </div>

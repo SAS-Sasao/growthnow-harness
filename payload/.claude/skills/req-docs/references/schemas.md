@@ -393,6 +393,48 @@ items:
   - {id: ES-01, wbs: "2.1", effort_days: TBD, basis: "", assumptions: []}
 ```
 
+### 見積の算出（`scope_basis`・`rates`・`work_days`・`calculated`。2026-12-20 追記）
+
+規模 × 規模の単位あたりの日数 × 単金 で費用を出すための節。`tools/estimate.py` が書き、計算する（手で足し算しない）。人と対話して直すのは Skill `/estimate`（モード: 単金の設定・作業日数の設定・算出）。WBS ごとの工数（`items` の ES）は estimator の積み上げで、算出は別の見方として並べる（算出が ES を書き換えることはない）。
+
+```yaml
+# estimate.yaml（meta の直後に置く。estimate.py init が足す）
+scope_basis:                          # 見積の前提: 何画面・何機能分の見積か
+  sizes:
+    - {unit: 画面, count: 13, from: 画面一覧}                       # count は estimate.py sizes --update が画面一覧・機能要件から数える
+    - {unit: 機能, count: 26, from: 機能要件（種類が機能）}           # 帳票・外部IF・データも機能要件の kind で数える
+    - {unit: 移行データ, count: 9, from: 原本から数えられない, reason: "移すデータ 9 種"}   # 数えられない単位は sizes set で決め、理由を書く
+    # 数えた数と違う数で見積もるときは、count を残して override と reason を足す（例: {unit: 画面, count: 13, from: 画面一覧, override: 15, reason: "…"}）
+  change_note: "要件の承認の後に増える画面・機能は、会議体で認識を合わせたうえで変更管理台帳で管理する。前提の数を超える分は、追加の費用になる場合がある"
+rates:                                # 単金（円・税抜）
+  unit: 人月                          # 人月（既定）/ 人日。人月なら days_per_month で割って 1 人日あたりにする
+  days_per_month: 20
+  roles:
+    - {role: SE, rate: 1300000, basis: DC-011}   # 根拠は決定の記録（DC）。既定値（templates/estimate/defaults.yaml）は架空の目安
+work_days:                            # 作業日数の標準（人日）
+  basis: "架空の目安（過去の案件の実績ではない）"   # 出どころ
+  steps: [作成, 内部レビュー, 内部指摘の修正, 客先レビュー, 客先指摘の修正]   # WBS の L5 と同じ名前・同じ並び
+  types:
+    - key: 設計-画面                  # 作業の種類（一意）
+      name: 画面の設計                # 人が読む面に出す名前
+      phase: 設計                     # WBS の L1 の名前（前方一致で突き合わせる）
+      size: 画面                      # 規模の単位（scope_basis の unit）。式 = 規模に依らない
+      per_unit: {作成: 3.0, 内部レビュー: 0.5, 内部指摘の修正: 0.5, 客先レビュー: 0.5, 客先指摘の修正: 0.5}   # 1 単位あたり（L5 ごと）。数 1 つでもよい
+      role: SE                        # 単金を当てる役割。複数なら roles: {プログラマ: 0.8, SE: 0.2}
+      wbs: ["3.1"]                    # 任意。対応する WBS の番号
+    - {key: プロジェクト管理, phase: プロジェクト管理, ratio: 0.12, roles: {PM: 0.6, PMO: 0.4}}   # 他の作業の日数の合計に掛ける（of: [フェーズ] で絞れる）
+calculated:                           # estimate.py calc --write が書く。手で直さない。次の diff の「前回」
+  calculated_on: "2026-12-20"
+  days: 1410.1
+  amount: 87647420
+  by_phase: [{phase: 設計, days: 303.0, amount: 20145000}]
+  by_type: [{key: 設計-画面, days: 65.0, amount: 4225000}]
+  sizes: [{unit: 画面, count: 13}]
+```
+
+- 人が読む面: PJ 計画書の見積の章（HTML・公的な様式の Word）に「見積の前提」（規模の文と表・前提の文）・「規模からの算出」（フェーズごと）・「単金」・「作業日数の標準」が出る。項目名は出さない
+- spec_check: K2 作業の種類が使う役割に単金が無い（エラー）/ K3 作業の種類に作業日数が無い・規模の単位の数が前提に無い（エラー）、前提の単位を使う種類が無い・フェーズが WBS の L1 に無い・WBS の L1 に当たる種類が無い・WBS の L5 の名前（plan.yaml の `wbs.steps` と `wbs.items` の `steps`。「客先レビュー（2 回目）」のように頭が同じ名前は同じ作業）が `steps` に無い（警告）/ K4 前提の数（count）が画面一覧・機能要件の件数と食い違う（警告。`--release req` ではエラー）・上書きに理由が無い・前提の文が無い・数が決まっていない（警告）。`rates`・`work_days`・`scope_basis` のどれも無い原本は見ない
+
 ## decisions.yaml（決定の記録。`docs/00-project/`）
 
 要件定義と設計の両方で使う。決めたことは消さない。置き換えるときは新しい決定を起こし、`supersedes` で前の決定を指す。

@@ -13,6 +13,7 @@ slides:
     title: 方式と技術スタック
 
   - type: table
+    lead: 方式の決定（ADR）{n} 件を、決めることと結果の組で示す。結果の列は、その決定で何が変わるかである。
     title: "方式の決定（ADR）{n} 件"
     label: 方式の決定
     source: docs/02-design/00-architecture/architecture.yaml
@@ -25,6 +26,7 @@ slides:
     source_label: 設計の architecture.yaml の items
 
   - type: table
+    lead: 機能をまたいで守る決め事 {n} 件を示す。
     title: "横断的な決め事 {n} 件"
     label: 横断的な決め事
     source: docs/02-design/00-architecture/architecture.yaml
@@ -36,6 +38,7 @@ slides:
     source_label: 設計の architecture.yaml の crosscutting
 
   - type: table
+    lead: 確定した技術スタック {n} 件を、層・版・状態の組で示す。非機能の列は、その技術で満たす非機能要件である。
     title: "技術スタック（確定）{n} 件。TBD は {tbd} 件"
     label: 技術スタック（確定）
     source: docs/02-design/00-architecture/tech-stack.yaml
@@ -54,6 +57,7 @@ slides:
     title: 機能・画面・帳票
 
   - type: table
+    lead: 機能 {n} 件を、受け持つ画面・API・バッチとモジュールの組で示す。
     title: "機能 {n} 件と、受け持つ画面・API・バッチ"
     label: 機能
     source: docs/02-design/01-functions/functions.yaml
@@ -69,6 +73,7 @@ slides:
     source_label: functions.yaml
 
   - type: table
+    lead: バッチ {n} 件を、起動の条件と入力・出力の組で示す。
     title: "バッチ {n} 件"
     label: バッチ
     source: docs/02-design/01-functions/batches.yaml
@@ -82,6 +87,7 @@ slides:
     source_label: batches.yaml
 
   - type: table
+    lead: 画面 {n} 件を、受け持つ機能と次の画面の組で示す。
     title: "画面 {n} 件と遷移"
     label: 画面
     source: docs/02-design/02-screens/screens.yaml
@@ -95,6 +101,7 @@ slides:
     source_label: screens.yaml
 
   - type: table
+    lead: 帳票 {n} 件を、出し方と項目の組で示す。
     title: "帳票 {n} 件"
     label: 帳票
     source: docs/02-design/02-screens/reports.yaml
@@ -111,6 +118,7 @@ slides:
     title: 外部 IF・データ・モジュール
 
   - type: table
+    lead: 外部 IF {n} 件を、相手・向き・方式・頻度の組で示す。
     title: "外部 IF {n} 件: 相手・向き・方式"
     label: 外部 IF
     source: docs/02-design/03-interfaces/interfaces.yaml
@@ -126,6 +134,7 @@ slides:
     source_label: interfaces.yaml
 
   - type: tally
+    lead: 機能とデータの組 {total} を、データごとに、作る・読む・更新する・消すの数で示す。
     title: "CRUD: 機能 × データ（{total} の組）"
     label: CRUD
     source: docs/02-design/04-data/crud.yaml
@@ -136,6 +145,7 @@ slides:
     source_label: crud.yaml
 
   - type: table
+    lead: モジュール {n} 件を、層と依存する先の組で示す。
     title: "モジュール {n} 件と依存の向き"
     label: モジュール
     source: docs/02-design/05-modules/modules.yaml
@@ -149,4 +159,5 @@ slides:
     source_label: modules.yaml
 
   - type: appendix
+    lead: 本編の図・表の元になった詳細の表である。本編では件数や要点に絞ったものを、ここでは全件で示す。
     title: 付録 詳細の表

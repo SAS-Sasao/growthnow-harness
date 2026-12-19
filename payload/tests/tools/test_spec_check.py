@@ -265,6 +265,21 @@ def test_HTML_の章に図も図が要らない理由も無いと_F1_知らな�
     assert any(c == "F2" and "DOC-P01" in w for c, w in f)
 
 
+
+def test_目録の文書に目的_読む人_章の冒頭の文が無いと_E1_E2_関連の行き先が無いと_E3(tmp_path):
+    root = make(tmp_path, OK_REQ)
+    assert not {"E1", "E2", "E3"} & set(codes(root, level="warn"))     # 雛形の目録はそろっている
+    cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
+    x02 = next(d for d in cat["documents"] if d["id"] == "DOC-X02")
+    x02.pop("readers")
+    x02["parts"][0].pop("lead")
+    x02["feeds"] = ["DOC-Z99"]
+    (root / "docs/documents.yaml").write_text(yaml.safe_dump(cat, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    rep = spec_check.run(root, None, False)
+    got = {(i["code"], i["where"]) for i in rep.items if i["code"].startswith("E")}
+    assert got == {("E1", "docs/documents.yaml DOC-X02"), ("E2", "docs/documents.yaml DOC-X02 の章 1"), ("E3", "docs/documents.yaml DOC-X02")}
+    assert all(i["level"] == "warn" for i in rep.items if i["code"].startswith("E"))
+
 # ── 図の元: 業務の流れ（P）・短い名前（S）・費用（K） ──
 def _with_flow(flow: str, head: str = "trigger: 医療機関から注文が届く\n    outcomes: [{id: OC-1, result: 受注が確定する}, {id: OC-2, result: 受注を断る}]\n    phases: [{id: PH-01, name: 受注}]") -> dict:
     files = dict(OK_REQ)

@@ -179,8 +179,13 @@ def test_スライドは目標を最初に置き_運営の記載事項を残り_
     assert res["coverage"]["pj-management.yaml"]["missing"] == []
     prs = Presentation(res["path"])
     titles = [s.shapes.title.text for s in prs.slides if s.shapes.title is not None]
-    body = [t for t in titles if t not in ("目次",) and not t.startswith("PJ 計画書")]
+    body = [t for t in titles if t not in ("目次", "この文書について", "この文書の位置づけ", "改版履歴") and not t.startswith("PJ 計画書")]
     assert body[1].startswith("PJ の目標と達成基準")   # 章扉の次
+    # 文書の作り（docstruct）: 運営の枚も目次と見出しが合い、読み方の文（冒頭の文）は 1 枚に 1 つ、文の無い枚は無い
+    assert rs.toc_mismatches(prs) == [] and rs.bare_slides(prs) == []
+    heads = {sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.name == "見出し"}
+    assert {h.split(" ", 1)[1] for h in heads} >= {"PJ の目標と達成基準", "品質管理", "エスカレーション", "文書管理"}
+    assert all(sum(sh.name == "冒頭の文" for sh in s.shapes) <= 1 for s in prs.slides)
     for t in ("品質管理", "エスカレーション", "文書管理", "決定の記録（要約）"):
         assert any(x.startswith(t) for x in titles), t
     names = {sh.name for s in prs.slides for sh in s.shapes}
@@ -188,3 +193,35 @@ def test_スライドは目標を最初に置き_運営の記載事項を残り_
     texts = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)
     assert "…" not in texts and "SH-0" not in texts
     assert not any(re.match(r"WBS のガント", t) for t in titles)   # 詳細の WBS（下の段のガント）は出さない
+
+
+def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_があれば読み方の文は_1_つ(tmp_path):
+    pytest.importorskip("pptx")
+    import render_slides as rs
+    from pptx import Presentation
+    root = tmp_path / "case"
+    plan = _plan()
+    plan["management"]["quality"]["goals"] = [dict(plan["management"]["quality"]["goals"][0], item=f"指標 {i}") for i in range(40)]
+    for rel, data in (("project.yaml", {"project": {"name": "T"}}), ("docs/01-requirements/04-plan/plan.yaml", plan),
+                      ("docs/01-requirements/02-business/stakeholders.yaml",
+                       {"items": [{"id": "SH-01", "role": "決裁者"}, {"id": "SH-02", "role": "窓口"}, {"id": "SH-03", "role": "開発側の PM"}]})):
+        f = root / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    tpl = yaml.safe_load((rs.SLIDES_DIR / "p01.yaml").read_text(encoding="utf-8"))
+    for sec in tpl["slides"]:
+        if sec.get("type") == "manage" and sec.get("part") == "quality":
+            sec["lead"] = "品質の目標と判定の基準を示す。"
+    t = tmp_path / "p01.yaml"
+    t.write_text(yaml.safe_dump(tpl, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    res = rs.build(root, tmp_path / "out" / "p01.pptx", t, office_fit="off")
+    assert res["issues"] == [], res["issues"][:3]
+    prs = Presentation(res["path"])
+    q = [s for s in prs.slides if s.shapes.title is not None and s.shapes.title.text.startswith("品質管理")]
+    assert len(q) >= 2 and "続き" in q[-1].shapes.title.text                 # 入らない表は続きの枚へ
+    assert {next(sh.text_frame.text for sh in s.shapes if sh.name == "見出し") for s in q} == {next(
+        sh.text_frame.text for sh in q[0].shapes if sh.name == "見出し")}       # 続きの枚も同じ目次の項目
+    assert rs.toc_mismatches(prs) == []
+    for s in q:   # 対応表の lead が読み方の文になり、生成器の読み方の文と二重にならない
+        leads = [sh.text_frame.text for sh in s.shapes if sh.name == "冒頭の文"]
+        assert leads == ["品質の目標と判定の基準を示す。"]

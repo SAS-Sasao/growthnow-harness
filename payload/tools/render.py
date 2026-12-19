@@ -38,9 +38,12 @@ import sys
 import yaml
 
 import diagrams
+import doc_map
 import estimate
 import people
 import pj_manage
+import refs as REFS
+import revisions as REV
 import doc_layout as DL
 import doc_style as ST
 import render_forms
@@ -254,6 +257,14 @@ CSS += """
 .fr-biz td.c-biz{white-space:normal;min-width:7em}.fr-biz td.c-biz .biz{display:block}.fr-biz tbody.rec.cont td.c-biz{color:var(--muted)}
 .tbar select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:.3rem .4rem}
 """
+# 文書の作り（目次の段・章の冒頭の文・この文書について・改版履歴・根拠）。オーナー 2026-12-20
+CSS += """nav.toc ol ol{border-left:0;margin-left:.9rem}nav.toc li.lv2 a,nav.toc li.lv3 a{padding:.15rem .75rem;font-size:12.5px}
+nav.toc li.lv3 a{font-size:12px}nav.toc li span{margin-right:.35em}
+.sec-lead{margin:.25rem 0 1rem;max-width:62rem;line-height:1.85}.paras p.para{margin:.4rem 0 .8rem;max-width:62rem;line-height:1.9}.paras .paux{margin-left:.4em}p.about{margin:.35rem 0 .75rem;max-width:62rem;line-height:1.85}
+p.about b{display:inline-block;min-width:6.5em;color:var(--accent);margin-right:.5em}h3 .no,h4 .no{color:var(--accent);margin-right:.5em;font-variant-numeric:tabular-nums}
+.refgrp{white-space:normal}.refgrp a.ref{font-size:12.5px}table.rev td.c-text{min-width:18rem}
+@media (max-width:900px){nav.toc ol ol{display:none}}
+"""
 _LIGHT, _DARK = ST.css_vars()
 CSS = (CSS.replace("@@LIGHT@@", _LIGHT).replace("@@DARK@@", _DARK).replace("@@FONT@@", ST.font_css())
        .replace("@@MONO@@", ST.mono_css()).replace("@@INDIGO@@", ST.hex("indigo")))
@@ -397,7 +408,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
         if base.exists():
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
-                if not rel.startswith("docs/00-project/runs/"):   # 実行の記録は文書の元ではない
+                if not rel.startswith("docs/00-project/runs/") and rel != REV.FILE:   # 実行の記録・改版の記録は文書の元ではない（改版履歴は全部の文書に出す）
                     out[rel] = load(p)
     return out
 
@@ -790,11 +801,11 @@ def table(rows: list[dict], *, nested: bool = False) -> str:
                 tr.append(f'<td class="c-id"{LINKS.anchor(rid)}>{esc(r.get(c)) if not is_empty(r.get(c)) else NIL}</td>')
             else:
                 v = say(r.get(c)) if kinds[c] in SAY_KINDS else r.get(c)
-                tr.append(f'<td class="c-{kinds[c]}{width_class(c, kinds[c])}" data-label="{esc(LABELS.get(str(c), c))}">{cell(v)}</td>')
+                tr.append(f'<td class="c-{kinds[c]}{width_class(c, kinds[c])}" data-label="{esc(LABELS.get(str(c), c))}">{ref_cell(c, v)}</td>')
         tr.append("</tr>")
         extra = [(c, say(r.get(c))) for c in more if not is_empty(r.get(c))]
         if extra:
-            dl = "".join(f'<div class="{"wide" if len(plain(v)) > 120 else ""}"><dt>{esc(LABELS.get(str(c), c))}</dt><dd>{cell(v)}</dd></div>'
+            dl = "".join(f'<div class="{"wide" if len(plain(v)) > 120 else ""}"><dt>{esc(LABELS.get(str(c), c))}</dt><dd>{ref_cell(c, v)}</dd></div>'
                          for c, v in extra)
             tr.append(f'<tr class="more-row"><td class="more" colspan="{len(cols)}"><dl class="kv">{dl}</dl></td></tr>')
         for c in sub_cols:
@@ -811,7 +822,7 @@ def table(rows: list[dict], *, nested: bool = False) -> str:
                 tr.append(f'<tr class="sub"><td colspan="{len(cols)}"><p class="sub-title">{esc(PROSE.name(rid))}の{esc(LABELS.get(str(c), c))}</p>'
                           f'{inner}</td></tr>')
             elif not is_empty(v):
-                tr.append(f'<tr class="sub"><td colspan="{len(cols)}">{esc(LABELS.get(str(c), c))}: {cell(v)}</td></tr>')
+                tr.append(f'<tr class="sub"><td colspan="{len(cols)}">{esc(LABELS.get(str(c), c))}: {ref_cell(c, v)}</td></tr>')
         body.append('<tbody class="rec">' + "".join(tr) + "</tbody>")
     n = len(rows)
     tall = n > FILTER_MIN and not nested
@@ -901,12 +912,21 @@ def prose_docx(doc, rows: list[dict]) -> None:
 
 def aux_html(c: str, v) -> str:
     refs = split_refs(v)
+    if refs and c in REFS.REF_KEYS and all(REF.is_ref(x) for x in refs):   # 根拠は文書の名前と節（オーナー 2026-12-20）
+        return f'<span class="pnote">根拠: {REF.html(refs, esc)}</span>'
     if refs:
         return " ".join(f'<a class="pref" href="#id-{esc(x)}">{esc(PEOPLE.name(x) if PEOPLE.is_person(x) else x)}</a>' for x in refs)   # 空白で区切る（区切りが無いと折り返せず、モバイルで横にはみ出す）
     if isinstance(v, dict) and "file" in v:   # 出典の場所: RFP の節だけ（原本の YAML の場所は出さない）
         t = render_forms.source_text(v)
         return f'<span class="pnote">{esc(LABELS.get(c, c))}: {esc(t)}</span>' if t else ""
     return f'<span class="pnote">{esc(LABELS.get(c, c))}: {cell(v)}</span>'
+
+
+def _aux_dedupe(aux):
+    """根拠の ID（rfp など）があれば、同じ所を指す出典の場所（file・loc の dict）は重ねて出さない。"""
+    if any(c in REFS.REF_KEYS and not isinstance(v, dict) for c, v in aux):
+        return [(c, v) for c, v in aux if not (isinstance(v, dict) and "file" in v)]
+    return aux
 
 
 def prose(rows: list[dict]) -> str:
@@ -916,10 +936,31 @@ def prose(rows: list[dict]) -> str:
         rid = row_id(r)
         text = linkify(say(head)) if head else NIL   # 文の中の ID は日本語に（ID は後ろに小さく添える）
         body = text + "".join(f'<span class="pextra">{esc(LABELS.get(c, c))}: {cell(say(v))}</span>' for c, v in extra)   # 補足の文は次の行に
-        tags = " ".join(t for t in (aux_html(c, v) for c, v in aux) if t)
+        tags = " ".join(t for t in (aux_html(c, v) for c, v in _aux_dedupe(aux)) if t)
         tail = f'<span class="paux">{tags}</span>' if tags else ""
         items.append(f'<li{LINKS.anchor(rid)}>{body}{tail}</li>')
     return f'<ul class="prose">{"".join(items)}</ul>'
+
+
+PARA_KEYS = {"purpose", "purposes", "objectives", "goals", "background"}   # 箇条書きでなく文章（段落）で読ませる項目（オーナー 2026-12-20）
+
+
+def paragraphs(rows: list[dict]) -> str:
+    """背景・目的: 箇条書きでなく段落の文章。補足（測り方など）は「測り方は、…。」と文で続け、根拠と問合せは段落の後ろに小さく。
+    同じ根拠が続く文は 1 つの段落にまとめる。"""
+    blocks: list[list] = []
+    for r, (head, extra, aux) in zip(rows, prose_parts(rows)):
+        sent = linkify(say(head)).rstrip("。") + "。" if head else ""
+        for c, v in extra:
+            sent += f"{esc(LABELS.get(c, c))}は、{cell(say(v)).rstrip('。')}。"
+        tags = " ".join(t for t in (aux_html(c, v) for c, v in _aux_dedupe(aux)) if t)
+        sent = f'<span{LINKS.anchor(row_id(r))}>{sent}</span>'   # 行の ID のアンカーは文ごと（段落にまとめてもリンクが届く）
+        if blocks and blocks[-1][1] == tags and tags:
+            blocks[-1][0].append(sent)
+        else:
+            blocks.append([[sent], tags])
+    out = "".join('<p class="para">' + "".join(ss) + (f'<span class="paux">{tg}</span>' if tg else "") + "</p>" for ss, tg in blocks)
+    return f'<div class="paras">{out}</div>'
 
 
 def diagram_model(doc: dict) -> tuple[list[dict], list[dict]] | None:
@@ -1197,7 +1238,7 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
         if notes.get(key):
             label += f'<p class="fig-note">{esc(notes[key])}</p>'
         if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
-            out.append(label + (prose(val) if prose_mode(key, val, part, doc) else table(val)))
+            out.append(label + ((paragraphs(val) if key in PARA_KEYS else prose(val)) if prose_mode(key, val, part, doc) else table(val)))
         else:
             out.append(label + f'<div class="val">{cell(val)}</div>')
     return "".join(out)
@@ -1276,14 +1317,11 @@ def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
 
 
 def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict, ver: str, today: str,
-                  root: pathlib.Path | None = None, at: str = "", data: dict | None = None) -> str:
+                  root: pathlib.Path | None = None, at: str = "", data: dict | None = None, revs: list[dict] | None = None) -> str:
     at = at or f'{d["id"]}.html'
     LINKS.start(at)
     up = "../" * (len(pathlib.PurePosixPath(at).parts) - 1)
-    toc = "".join(f'<li><a href="#p{esc(p["part"])}"><span>{esc(p["part"])}</span>{esc(p["name"])}</a></li>'
-                  for p in d.get("parts") or [])
-    nav = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p><ol>{toc}</ol>'
-           f'<p class="back"><a href="{up}index.html">成果物一覧へ</a></p></nav>')
+    toc: list[tuple[int, str, str, str]] = []   # (段, 番号, 名前, アンカー)。目次は本文と同じ番号（1. → 1-1 → 1-1-1。オーナー 2026-12-20）
     out = [f'<h1>{esc(d["name"])}</h1>',
            f'<p class="lead">{esc(project.get("name", ""))}</p>',
            '<dl class="cover">'
@@ -1304,8 +1342,27 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
     render_forms.PEOPLE = PEOPLE   # 文の中の人の ID も呼び名に（render_forms.human）
     global _FIG_DATA, _FIG_DOC
     _FIG_DATA, _FIG_DOC = (data or {}), d["id"]
+    about = about_html(d)
+    if about:   # 冒頭の記載目的・概要（オーナー 2026-12-20）
+        out.append(about)
+        toc.append((1, "", "この文書について", "about"))
+    pos = position_html(d, at)
+    if pos:     # この文書の位置づけ（成果物の関連の図でこの文書を強調）
+        out.append(pos)
+        toc.append((1, "", "この文書の位置づけ", "position"))
+    next_sec: dict[str, int] = {}   # 章ごとに、次に振る節の番号（章の原本の見出し・「2.1」の部が同じ番号の並びを使う）
     for p in d.get("parts") or []:
-        out.append(f'<h2 id="p{esc(p["part"])}"><span class="no">{esc(p["part"])}</span>{esc(p["name"])}</h2>')
+        no = part_no(p["part"])
+        lv = 2 if "-" in no else 1
+        if lv == 2:   # 目録の「2.1」の部は、章 2 の節の続きの番号（章 2 の原本の見出しと番号がぶつからないように）
+            chap = no.split("-")[0]
+            next_sec[chap] = next_sec.get(chap, 0) + 1
+            no = f"{chap}-{next_sec[chap]}"
+        head = f"{no}." if lv == 1 else no
+        out.append(f'<h2 id="p{esc(p["part"])}"><span class="no">{esc(head)}</span>{esc(p["name"])}</h2>')
+        toc.append((lv, head, str(p["name"]), f'p{p["part"]}'))
+        if p.get("lead"):   # 章の冒頭の 1〜3 文（何を言う章か・どう読むか。オーナー 2026-12-20「表だけ・絵だけにしない」）
+            out.append(f'<p class="sec-lead">{linkify(say(str(p["lead"])))}</p>')
         rels = parts.get((d["id"], str(p["part"])), [])
         fb = p.get("fallback") if isinstance(p.get("fallback"), dict) else None
         if not rels and fb:
@@ -1315,27 +1372,228 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
                 out.append(f'<p class="fig-note">{esc(fb.get("note") or "設計の画面一覧がまだ無いため、要件定義の想定の画面を出す")}</p>')
                 out.append(body_html(frel, srcs[frel], old_figure=False, part={"keys": fb.get("keys"), "tag": "想定"}))
                 continue
-        if not rels:
+        if "decisions" in (p.get("summaries") or []):   # 決定の記録を要約で出す章は、全件の表を出さない（全件は決定の記録 DOC-P14）
+            rels = [r for r in rels if not r.endswith("decisions.yaml")]
+        if not rels and "decisions" not in (p.get("summaries") or []):
             out.append('<p class="empty">この章はまだ書いていない</p>')   # 原本の YAML の場所は書かない（オーナー 2026-12-19）
         has_figs = "figures" in p
         first = list(p.get("first_keys") or [])   # 章の図より前に出す項目（PJ 計画書の PJ の目標と業務の目的。オーナー 2026-12-20）
+        lead_secs = 0   # 章の最初に出した項目（PJ の目標・目的）の数。目次では章の節として先に数える
         if first:
             for rel in rels:
                 if isinstance(srcs[rel], dict) and any(srcs[rel].get(k) for k in first):
-                    out.append(body_html(rel, srcs[rel], old_figure=False, part={**p, "keys": first, "skip_keys": []}))
+                    fb_ = body_html(rel, srcs[rel], old_figure=False, part={**p, "keys": first, "skip_keys": []})
+
+                    def as_sec(m, rel_=rel):   # 項目の見出し（h4）を章の節（h3）にし、目次に載せる
+                        nonlocal lead_secs
+                        lead_secs += 1
+                        sub_, a_ = f"{no}-{lead_secs}", f'p{p["part"]}-f{lead_secs}'
+                        name_ = re.sub(r"^\d+\.\s*", "", m.group(1))
+                        toc.append((lv + 1, sub_, html.unescape(re.sub(r"<[^>]+>", "", name_)), a_))
+                        return f'<h3 id="{esc(a_)}"><span class="no">{esc(sub_)}</span>{name_}</h3>'
+                    out.append(H4_RE.sub(as_sec, fb_) if lv == 1 else fb_)
             p = {**p, "skip_keys": list(p.get("skip_keys") or []) + first}
         if rels and p.get("figures") and data is not None:
             figs, _ = figures_html(p, data, d["id"])
             out.append(f'<div class="figs">{figs}</div>')
-        for rel in rels:
-            out.append(f'<h3>{esc(title_of(rel, srcs[rel]))}</h3>')   # 原本の場所は社内の _trace.html にだけ出す
+        for k, rel in enumerate(rels, 1 + lead_secs):
+            if lv == 1:
+                next_sec[no] = k
+            sub = f"{no}-{k}"
+            anchor = f'p{p["part"]}-{k}'
+            name = title_of(rel, srcs[rel])
+            out.append(f'<h3 id="{esc(anchor)}"><span class="no">{esc(sub)}</span>{esc(name)}</h3>')   # 原本の場所は社内の _trace.html にだけ出す
+            toc.append((lv + 1, sub, name, anchor))
             if rel.endswith("inquiries.yaml") and d["id"] != INQ_DOC:   # 問合せの全量は問合せ一覧（オーナー 2026-12-20）
                 out.append(f'<p class="fig-note">全量は問合せ一覧（{INQ_DOC}。発注元に渡す Excel）を参照。ここは同じ原本から作った写し</p>')
-            out.append(body_html(rel, srcs[rel], old_figure=not has_figs, part=p))
+            body = body_html(rel, srcs[rel], old_figure=not has_figs, part=p)
+            if lv == 1:   # 目次は 3 段まで（「2.1」の部の中の項目の見出しには番号を振らない）
+                body, subs = number_h4(body, sub, anchor)
+                toc += [(lv + 2, n_, t_, a_) for n_, t_, a_ in subs]
+            out.append(body)
         if "decisions" in (p.get("summaries") or []):   # 決定の記録は要約だけ。詳細は決定の記録（DOC-P14）の Excel
             dec = next((v for r, v in srcs.items() if r.endswith("decisions.yaml") and isinstance(v, dict)), None)
-            out.append(decisions_summary_html(dec))
+            k_ = len(rels) + lead_secs + 1   # 目次に節として出す（番号は章の原本の後ろ）
+            if lv == 1:
+                next_sec[no] = k_
+            sub, anchor = f"{no}-{k_}", f'p{p["part"]}-{k_}'
+            out.append(decisions_summary_html(dec).replace(
+                '<h3 id="decisions-summary">決定の記録（要約）</h3>',
+                f'<h3 id="{esc(anchor)}"><span class="no">{esc(sub)}</span>決定の記録（要約）</h3>', 1))
+            toc.append((lv + 1, sub, "決定の記録（要約）", anchor))
+    if revs is not None:   # 改版履歴（末尾。オーナー 2026-12-20）
+        out.append(revisions_html(revs))
+        toc.append((1, "", "改版履歴", "revisions"))
+    nav = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p>{toc_html(toc)}'
+           f'<p class="back"><a href="{up}index.html">成果物一覧へ</a></p></nav>')
     return page(f'{d["id"]} {d["name"]}', "".join(out), nav, at)
+
+
+# ---------------------------------------------------------------- 文書の作り（冒頭の説明・位置づけ・改版履歴・目次の番号。オーナー 2026-12-20）
+DOC_HTML: dict[str, str] = {}   # 文書 ID → deliverables/ からの HTML のパス（関連の図の箱を押すとその文書へ）
+MAP: dict = {}                  # 成果物の関連の図の中身（doc_map.model）。render が目録と project.yaml の inputs から作る
+REF = REFS.Refs()               # 根拠の ID → 文書の名前と節（render が作り直す）
+H4_RE = re.compile(r'<h4(?: id="[^"]*")?>(.*?)</h4>')   # 原本の項目の見出し（PJ の運営の節は id と「1. 」つき）
+
+
+def part_no(part) -> str:
+    """章の番号の見せ方。目録の「2.1」は目次と同じ「2-1」にする（スライドの目次・ヘッダと同じ番号の体系）。"""
+    return str(part).replace(".", "-")
+
+
+def number_h4(body: str, prefix: str, anchor: str) -> tuple[str, list[tuple[str, str, str]]]:
+    """原本の中の項目の見出し（h4）に「1-1-1」の番号とアンカーを付ける。見出しが 2 つ以上あるときだけ（1 つなら h3 と同じ）。"""
+    hs = H4_RE.findall(body)
+    if len(hs) < 2:
+        return body, []
+    subs, n = [], iter(range(1, len(hs) + 1))
+
+    def one(m):
+        k = next(n)
+        a = f"{anchor}-{k}"
+        inner = re.sub(r"^\d+\.\s*", "", m.group(1))   # 生成器が付けた「1. 」は目次の番号に置き換える
+        subs.append((f"{prefix}-{k}", html.unescape(re.sub(r"<[^>]+>", "", inner)), a))
+        return f'<h4 id="{esc(a)}"><span class="no">{prefix}-{k}</span>{inner}</h4>'
+    return H4_RE.sub(one, body), subs
+
+
+def toc_html(toc: list[tuple[int, str, str, str]]) -> str:
+    """入れ子の目次（li の中に ol）。段は 1 つずつしか下げない（飛んだ段は詰める）。"""
+    out, depth = [], 0
+    for lv, no, name, anchor in toc:
+        lv = max(1, min(lv, depth + 1))
+        if lv > depth:
+            out.append("<ol>")
+        else:
+            out.append("</li>" + "</ol></li>" * (depth - lv))
+        depth = lv
+        out.append(f'<li class="lv{lv}"><a href="#{esc(anchor)}"><span>{esc(no)}</span>{esc(name)}</a>')
+    if depth:
+        out.append("</li>" + "</ol></li>" * (depth - 1) + "</ol>")
+    return "".join(out)
+
+
+def about_html(d: dict) -> str:
+    paras = doc_map.about_sentences(d, REF.inputs.values())
+    if not paras:
+        return ""
+    body = "".join(f'<p class="about"><b>{esc(h)}</b>{esc(t)}</p>' for h, t in paras)
+    return f'<h2 id="about">この文書について</h2>{body}'
+
+
+def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
+    """成果物の関連の図（SVG。拡大縮小は他の図と同じ .fig の仕組み）。箱を押すとその文書の HTML へ。"""
+    if not MAP or not MAP.get("order"):
+        return ""
+    lay = doc_map.layout(MAP)
+    here = posixpath.dirname(at) or "."
+
+    def link(i):
+        h = DOC_HTML.get(i)
+        return posixpath.relpath(h, here) if h else None
+    svg = doc_map.svg(lay, MAP, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=uid)
+    svg = svg.replace(f'width="{lay["w"] + 16:.0f}" height="{lay["h"] + 16:.0f}" ',
+                      f'style="width:100%;height:auto;max-width:{(lay["w"] + 16) * 1.35:.0f}px;display:block;margin:6px auto" ', 1)
+    cap = ("この図で分かること: 成果物がどのフェーズで作られ、どの文書の内容がどの文書に引き継がれるか。"
+           + ("太い枠がこの文書。" if focus else "箱を押すとその文書を開く。"))
+    return (f'<figure class="fig"><div class="fig-scroll" style="overflow-x:auto">{svg}</div>'
+            f'<figcaption class="fig-purpose">{esc(cap)}</figcaption></figure>')
+
+
+def position_html(d: dict, at: str) -> str:
+    if not MAP or d["id"] not in MAP.get("docs", {}):
+        return ""
+    text = "".join(doc_map.position_text(MAP, d["id"]))
+    return f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>{map_figure_html(at, d["id"], uid="dp")}'
+
+
+def map_rows() -> list[dict]:
+    """関連の一覧（前の文書・次の文書・引き継ぐもの）。図と同じ中身を表で（Excel の関連図のシートと index.html）。"""
+    if not MAP:
+        return []
+    return [{"from": MAP["docs"][e["from"]]["name"], "to": MAP["docs"][e["to"]]["name"], "what": e["what"] or "—",
+             "phase": f'{MAP["docs"][e["from"]]["phase"]} → {MAP["docs"][e["to"]]["phase"]}'} for e in MAP["edges"]]
+
+
+MAP_LEAD = ("成果物を、作るフェーズ（横軸）ごとに並べ、ある文書の内容がどの文書に引き継がれるかを矢印で示す。"
+            "フェーズをまたいで使う文書（用語集・問合せ・決定の記録など）は下の帯に並べた。"
+            "矢印の意味（何を引き継ぐか）は図の下の表にある。")
+
+
+def map_section_html() -> str:
+    """成果物一覧（index.html）の「成果物の関連」の節: 文章 + 図 + 表（オーナー 2026-12-20）。"""
+    if not MAP or not MAP.get("order"):
+        return ""
+    rows = map_rows()
+    body = "".join(f'<tbody class="rec"><tr><td class="c-mid" data-label="前の文書">{esc(r["from"])}</td><td class="c-mid" data-label="次の文書">{esc(r["to"])}</td>'
+                   f'<td class="c-text" data-label="引き継ぐもの">{esc(r["what"])}</td><td class="c-short" data-label="フェーズ">{esc(r["phase"])}</td></tr></tbody>'
+                   for r in rows)
+    table_ = ('<div class="table-wrap" tabindex="0" role="region" aria-label="成果物の関連"><table class="rt"><thead><tr>'
+              '<th class="c-mid" scope="col">前の文書</th><th class="c-mid" scope="col">次の文書</th>'
+              '<th class="c-text" scope="col">引き継ぐもの</th><th class="c-short" scope="col">フェーズ</th></tr></thead>'
+              f"{body}</table></div>") if rows else ""
+    return f'<h2 id="map">成果物の関連</h2><p class="sec-lead">{esc(MAP_LEAD)}</p>{map_figure_html("index.html")}{table_}'
+
+
+def map_sheet(wb, today: str) -> None:
+    """成果物一覧（Excel）の「関連図」のシート: 文章・図（PNG）・関連の表。"""
+    from openpyxl.drawing.image import Image as XLImage
+    from openpyxl.styles import Alignment
+    if not MAP or not MAP.get("order"):
+        return
+    ws = wb.create_sheet("関連図")
+    ws.column_dimensions["A"].width = 30
+    ws.column_dimensions["B"].width = 30
+    ws.column_dimensions["C"].width = 50
+    ws.column_dimensions["D"].width = 18
+    ST.excel_title(ws.cell(row=1, column=1, value="成果物の関連"))
+    c = ws.cell(row=2, column=1, value=DL.hard_wrap(MAP_LEAD, 100))
+    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=4)
+    c.alignment = Alignment(vertical="top", wrap_text=True)
+    ST.excel_note(c)
+    ws.row_dimensions[2].height = 15 * (c.value.count("\n") + 1) + 4
+    lay = doc_map.layout(MAP)
+    colors = {k: ST.color(k) for k in ("white", "ink", "gray", "rule", "indigo", "indigo_light")}
+    import io
+    top = 4
+    data = doc_map.png(lay, MAP, colors, family=str((ST.load().get("font") or {}).get("family_en") or "BIZ UDPGothic"), scale=1.6)
+    if data:
+        img = XLImage(io.BytesIO(data))
+        scale = min(1.0, 980 / img.width)   # 印刷の幅（A4 横）に収まる大きさ
+        img.width, img.height = int(img.width * scale), int(img.height * scale)
+        ws.add_image(img, "A4")
+        top = 4 + int(img.height / 20) + 2   # 行の高さ 15pt ≒ 20px
+    rows = map_rows()
+    for j, h in enumerate(["前の文書", "次の文書", "引き継ぐもの", "フェーズ"], 1):
+        ws.cell(row=top, column=j, value=h)
+    for i, r in enumerate(rows, top + 1):
+        for j, k in enumerate(["from", "to", "what", "phase"], 1):
+            ws.cell(row=i, column=j, value=r[k]).alignment = Alignment(vertical="top", wrap_text=True)
+    if rows:
+        ST.excel_table(ws, top, 1, top + len(rows), 4)
+        DL.fit_rows(ws, top + 1, top + len(rows), [1, 2, 3, 4])
+    DL.print_setup(ws, None, {"orientation": "landscape"})
+
+
+def revisions_html(revs: list[dict]) -> str:
+    head = "".join(f'<th class="c-{"text" if k == "summary" else "short"}" scope="col">{esc(lab)}</th>' for k, lab, _ in REV.COLUMNS)
+    # 行ごとの tbody.rec（スマホでは行をカードにして縦に並べる。他の表と同じ形）
+    body = "".join('<tbody class="rec"><tr>' + "".join(f'<td class="c-{"text" if k == "summary" else "short"}" data-label="{esc(lab)}">{esc(v)}</td>'
+                                                       for (k, lab, _), v in zip(REV.COLUMNS, row)) + "</tr></tbody>" for row in REV.table_rows(revs))
+    if not body:
+        body = f'<tbody class="rec"><tr><td colspan="{len(REV.COLUMNS)}">{esc(REV.lead(revs))}</td></tr></tbody>'
+    return (f'<h2 id="revisions">改版履歴</h2><p class="sec-lead">{esc(REV.lead(revs))}</p>'
+            f'<div class="table-wrap" tabindex="0" role="region" aria-label="改版履歴"><table class="rt rev"><thead><tr>{head}</tr></thead>'
+            f"{body}</table></div>")
+
+
+def ref_cell(c, v) -> str:
+    """表の升。根拠の欄（source・basis 等）の ID は文書の名前と節・章にする（オーナー 2026-12-20）。それ以外は cell。"""
+    if str(c) in REFS.REF_KEYS:
+        ids = split_refs(v)
+        if ids and all(REF.is_ref(x) for x in ids):
+            return REF.html(ids, esc)
+    return cell(v)
 
 
 # ---------------------------------------------------------------- Word
@@ -1737,6 +1995,8 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
     warns = DL.apply_col_widths(ws, lay, (1, 1))
     DL.print_setup(ws, (1, 1), ST.excel_page(lay), freeze="B2")
     warns += render_forms.apply_lists(wb, ws, d.get("lists"), (1, 1), 2, last, {"lists": lists or {}})
+    if render_forms.REVISIONS is not None:   # 改版履歴のシート（全部の Excel の成果物に。オーナー 2026-12-20）
+        render_forms.revision_sheet(wb, render_forms.REVISIONS)
     render_forms.finish_book(wb, lay)
     wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
     wb.properties.created = wb.properties.modified = render_forms.stamp(today)
@@ -1799,6 +2059,8 @@ def decisions_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
     warns = DL.apply_col_widths(ws, lay, (1, 1))
     DL.print_setup(ws, (1, 1), ST.excel_page(lay), freeze="C2")
     warns += render_forms.apply_lists(wb, ws, d.get("lists"), (1, 1), 2, last, {"lists": lists or {}})
+    if render_forms.REVISIONS is not None:   # 改版履歴のシート（全部の Excel の成果物に。オーナー 2026-12-20）
+        render_forms.revision_sheet(wb, render_forms.REVISIONS)
     render_forms.finish_book(wb, lay)
     wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
     wb.properties.created = wb.properties.modified = render_forms.stamp(today)
@@ -1924,6 +2186,7 @@ def deliverables_xlsx(rows: list[dict], catalog: dict, d: dict, path: pathlib.Pa
         r += 1
     DL.fit_rows(lg, 1, r, [1, 2])
     DL.print_setup(lg, None, {"orientation": "portrait"})
+    map_sheet(wb, today)   # 成果物の関連の図（オーナー 2026-12-20）
     render_forms.source_sheet(wb, "本表は文書の目録と、作った成果物のファイルから作った。状態は自動（未着手・作成中・承認済）。"
                                   "レビュー中・廃止は目録で決める。",
                               {"date": today})
@@ -2072,6 +2335,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     written, rows, warnings, forms = [], [], [f"目録: {n}" for n in notes + list_notes], {}
     errors: list[str] = []
     slide_plan: list = []
+    slide_revs: dict = {}   # 文書 ID → 改版履歴の行（--check がスライドの作った元と比べる）
     slide_res: dict = {}
     helpers = {"text_of": text_of, "columns": columns, "labels": LABELS}
     made: dict[str, list[str]] = {}
@@ -2099,8 +2363,17 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         folder = place(d)
         stem = f"{folder}/{file_stem(d, ver)}" if folder else file_stem(d, ver)
         plan.append((d, rels, ver, stem))
+    global MAP, REF   # 成果物の関連の図と根拠の表し方（目録と project.yaml の inputs から。オーナー 2026-12-20）
+    inputs = REFS.load_inputs(root)
+    MAP = doc_map.model(catalog, inputs)
+    REF = render_forms.REF = REFS.Refs(root, catalog, inputs)
+    DOC_HTML.clear()
+    DOC_HTML.update({d["id"]: f"{stem}.html" for d, _, _, stem in plan if "html" in (d.get("formats") or ["html"])})
     for d, rels, ver, stem in plan:
         files = []
+        _, status_, _ = doc_version(root, d, rels)
+        revs = REV.rows(root, d["id"], tag_prefix(d), rels, (ver, status_), today, PEOPLE.name)   # 改版履歴（全部の形式に同じ行）
+        render_forms.REVISIONS = REV.table_rows(revs)
         fmts = d.get("formats") or ["html"]
         form = d.get("form") if isinstance(d.get("form"), dict) else None
         (out / stem).parent.mkdir(parents=True, exist_ok=True)
@@ -2109,7 +2382,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             data = {**base_data, **{pathlib.PurePosixPath(r).stem: srcs[r] for r in rels
                                     if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}}   # この文書の原本が勝つ
             pages[name] = document_html(d, parts, srcs, no_meta, project, version(root, d.get("stage", "")), today,
-                                        root, name, data)
+                                        root, name, data, revs)
             figs[d["id"]] = pages[name].count('<figure class="fig"')
             files.append(name)
         if form:
@@ -2187,11 +2460,13 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                 errors.append(f"{d['id']}: formats に pptx があるが、templates/slides/ に document.id が {d['id']} の対応表が無い")
             elif slides == "plan":
                 slide_plan.append((d["id"], name, mp))
+                slide_revs[d["id"]] = render_forms.REVISIONS
                 files.append(name)
             else:
                 lib = slides_lib()
+                lib.FRONT[d["id"]] = {"revisions": render_forms.REVISIONS}   # 改版履歴の枚（HTML・Excel と同じ行）
                 old_p = out / name
-                if old_p.exists() and not lib.stale_reasons(root, old_p, mp):
+                if old_p.exists() and not lib.stale_reasons(root, old_p, mp, revisions=render_forms.REVISIONS, strict=True):
                     files.append(name)   # 原本・生成器が作った時のまま。作り直さない（バイナリの差分を出さない）
                     slide_res[d["id"]] = {"kept": True}
                 else:
@@ -2206,6 +2481,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                             errors.append(f"{d['id']}: スライドの崩れ {len(r_['issues'])} 件（例 {r_['issues'][0]}）")
                         if r_["missing"]:
                             errors.append(f"{d['id']}: 必須の記載事項の一覧の残り {r_['missing']} 件")
+        render_forms.REVISIONS = None
         made[d["id"]] = files
         written.append((d, files))
         for p in d.get("parts") or []:
@@ -2218,7 +2494,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         name = f"{file_stem(builtin, ver)}.xlsx"
         made[builtin["id"]] = [name]
         dl_rows = deliverable_rows(root, catalog, made, rels_of, today)
+        _, st_x, _ = doc_version(root, builtin, all_rels)
+        x_revs = REV.rows(root, builtin["id"], tag_prefix(builtin), all_rels, (ver, st_x), today, PEOPLE.name)
+        render_forms.REVISIONS = REV.table_rows(x_revs)
         warnings += [f"{builtin['id']}: {w}" for w in deliverables_xlsx(dl_rows, catalog, builtin, out / name, today, lists)]
+        render_forms.REVISIONS = None
         written.insert(0, (builtin, [name]))
     orphans = sorted(set(srcs) - {r for rs in parts.values() for r in rs})
     LINKS.start("index.html")
@@ -2236,7 +2516,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     idx = (f'<h1>成果物一覧</h1><p class="lead">{esc(project.get("name", ""))}</p>'
            f'<p class="meta">更新日: {today}。ファイル名は {{成果物 ID}}_{{名前}}（版は表紙とこの一覧に出す）。'
            '公的な様式に流し込んだ文書の出典と加工した旨は、各ファイルの末尾（Excel は「出典と生成」のシート）にある。</p>'
-           + (deliverables_html(dl_rows, catalog) if dl_rows else ""))
+           + (deliverables_html(dl_rows, catalog) if dl_rows else "")
+           + (map_section_html() if dl_rows else "")
+           + (revisions_html(x_revs) if builtin is not None else ""))
     pages["index.html"] = page("成果物一覧", idx)
     trace = (f'<h1>原本との対応（社内向け）</h1><p class="lead">{esc(project.get("name", ""))}</p>'
              f'<p class="meta">原本の日付: {today}・目録: <code>{CATALOG}</code>（案件の様式: <code>{render_forms.LOCAL_CATALOG}</code>・'
@@ -2276,7 +2558,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             elif rels_of.get(c["owner"]) and not made.get(c["owner"]):   # 原本はあるのに作れていない（元の YAML がまだ無い「未着手」は対象外）
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が作られていない")
     return {"documents": [(d["id"], fs) for d, fs in written], "no_meta": sorted(no_meta), "orphans": orphans,
-            "errors": errors, "slides": slide_plan, "slide_results": slide_res,
+            "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs,
             "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links}
 
 
@@ -2294,6 +2576,9 @@ def norm(text: str) -> str:
     text = VER_RE.sub("", text)
     text = _re.sub(r"(?:req|spec)/v[\w.]+", "", text)
     text = _re.sub(r"承認済|作成中", "", text)
+    # 改版履歴: 承認前の版「v2案」はタグを打つと「v2」になり、承認した版の行にはコミットの数〔原本の変更 N 件〕が付く（比べない）
+    text = _re.sub(r"(?<![\w.])v(\d+)案", r"v\1", text)
+    text = REV.GIT_NOTE.sub("", text)
     # 原本へのリンクは比べない。ブランチ名は「req/2026-12-19-…」のように / を含み、CI は切り離した HEAD で作り、
     # remote の無い写しではリンク自体が付かない。リンクの文字（原本のパス）だけ比べる
     text = _re.sub(r'<a href="https://github\.com/[^"]*/blob/[^"]*">(.*?)</a>', r"\1", text)
@@ -2320,7 +2605,7 @@ def check(root: pathlib.Path, out: pathlib.Path) -> list[str]:
             if not (out / name).exists():
                 diffs.append(f"無い: {name}")
                 continue
-            for why in slides_lib().stale_reasons(root, out / name, mp):
+            for why in slides_lib().stale_reasons(root, out / name, mp, revisions=res["slide_revisions"].get(did)):
                 diffs.append(f"古い: {name}（{why}）")
         for p in generated_files(out):
             n = p.relative_to(out).as_posix()

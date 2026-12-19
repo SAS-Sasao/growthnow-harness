@@ -1,0 +1,470 @@
+"""doc_map — 成果物どうしの関連の図（横軸 = フェーズ、文書の箱を「内容が次の文書に引き継がれる」矢印でつなぐ）。
+
+オーナー指摘 2026-12-20: 成果物一覧に文書の関連の図（70）。各スライドの文書に「この成果物の位置づけ」の頁（71）。
+
+- 関連は目録（docs/documents.yaml）の各文書の `feeds` に持つ: `feeds: [DOC-R02]` か `feeds: [{to: DOC-R02, what: 業務要件から機能要件を起こす}]`
+- フェーズは文書の `phase`。無ければ成果物 ID の工程の文字から（目録の legend.phases の `letters`）。
+  `phase: 横断` の文書（用語集・問合せ一覧・決定の記録など）は列に置かず、図の下の帯に並べる（矢印は引かない）
+- 案件の入力の文書（RFP など）は project.yaml の `inputs`（`{id, label, name, file, feeds}`）。あれば左端に「入力」の列を足す
+- 配置（`layout`）は座標の一覧を返し、HTML（`svg`。拡大縮小する SVG）・Excel（`png`）・PowerPoint（render_slides の
+  `r_position`・成果物一覧には使わない）が同じ配置を描く。単位は pt
+- 箱の文字は「…」で切らない（折り返して箱を高くする）。名前が主、ID は灰色の 2 行目
+"""
+from __future__ import annotations
+
+import html
+import pathlib
+import re
+import unicodedata
+
+CROSS = "横断"
+INPUT = "入力"
+DEFAULT_PHASES = [
+    {"name": "計画", "letters": ["P"]},
+    {"name": "要件定義", "letters": ["R"]},
+    {"name": "設計", "letters": ["D", "I"]},
+    {"name": "実装", "letters": ["B"]},
+    {"name": "テスト", "letters": ["T"]},
+    {"name": "移行", "letters": []},
+]
+
+# 配置の寸法（pt）。PowerPoint の 10pt の字がそのまま入る大きさ
+COL_W = 168.0      # 箱の幅
+GAP = 72.0         # 列の間（縦の線の通り道）
+SLOT = 7.0         # 通り道の縦の線の間隔
+HEAD_H = 22.0      # フェーズの見出しの行
+CORRIDOR = 14.0    # 見出しの下の横の通り道（列を飛ぶ矢印）
+V_GAP = 10.0       # 箱の間
+PAD = 6.0          # 箱の中の余白
+FONT = 10.0        # 箱の字（pt）
+SUB = 10.0         # 2 行目（ID）の字
+LINE = 1.25        # 行の高さ（字の大きさの倍）
+BAND_H = 30.0      # 横断の帯の箱の高さ
+
+
+def _cw(ch: str) -> float:
+    if unicodedata.east_asian_width(ch) in ("W", "F", "A"):
+        return 1.0
+    if ch.isupper():
+        return 0.72
+    if ch.isdigit():
+        return 0.62
+    return 0.32 if ch == " " else 0.55
+
+
+def text_w(s: str, pt: float) -> float:
+    return sum(_cw(c) for c in str(s)) * pt
+
+
+def wrap(s: str, width: float, pt: float) -> list[str]:
+    """箱の幅で折り返す（切らない）。英数の語の途中では折らない。"""
+    out, cur, w = [], "", 0.0
+    for tok in re.findall(r"[A-Za-z0-9][A-Za-z0-9.\-_/]*|.", str(s)):
+        tw = text_w(tok, pt)
+        if cur and w + tw > width:
+            out.append(cur.rstrip())
+            cur, w = "", 0.0
+            if tok == " ":
+                continue
+        cur += tok
+        w += tw
+    if cur.strip():
+        out.append(cur.rstrip())
+    return out or [""]
+
+
+# ---------------------------------------------------------------- 目録から
+def phases(catalog: dict) -> list[dict]:
+    lg = (catalog or {}).get("legend") or {}
+    ph = lg.get("phases")
+    if isinstance(ph, list) and ph:
+        return [p if isinstance(p, dict) else {"name": str(p), "letters": []} for p in ph]
+    return DEFAULT_PHASES
+
+
+def phase_of(d: dict, phs: list[dict]) -> str:
+    if d.get("phase"):
+        return str(d["phase"])
+    m = re.match(r"DOC-([A-Z])", str(d.get("id", "")))
+    letter = m.group(1) if m else ""
+    for p in phs:
+        if letter in (p.get("letters") or []):
+            return str(p["name"])
+    return CROSS
+
+
+def short_name(d: dict) -> str:
+    """箱に入れる名前。目録の map_name → file_name（_ を空白に）→ name（括弧書きを外す）。"""
+    if d.get("map_name"):
+        return str(d["map_name"])
+    if d.get("file_name"):
+        return str(d["file_name"]).replace("_", " ")
+    return re.sub(r"（.*?）|\(.*?\)", "", str(d.get("name", ""))).strip()
+
+
+def _feeds(v) -> list[dict]:
+    out = []
+    for x in v or []:
+        if isinstance(x, dict) and x.get("to"):
+            out.append({"to": str(x["to"]), "what": str(x.get("what") or "")})
+        elif isinstance(x, str):
+            out.append({"to": x, "what": ""})
+    return out
+
+
+def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
+    """図の中身。{phases: [名前], docs: {ID: {...}}, order: [ID], edges: [{from, to, what}], cross: [ID]}。
+    廃止の文書と、map: false の文書（成果物一覧そのもの）は入れない。"""
+    phs = phases(catalog)
+    docs, order = {}, []
+    for x in inputs or []:
+        if isinstance(x, dict) and x.get("id"):
+            i = str(x["id"])
+            docs[i] = {"id": i, "name": str(x.get("name") or x.get("label") or i), "short": str(x.get("label") or x.get("name") or i),
+                       "sub": str(x.get("name") or "") if x.get("label") else "", "phase": INPUT,
+                       "feeds": _feeds(x.get("feeds")), "input": True}
+            order.append(i)
+    for d in (catalog or {}).get("documents") or []:
+        if not isinstance(d, dict) or not d.get("id") or d.get("status") == "廃止" or d.get("map") is False:
+            continue
+        i = str(d["id"])
+        docs[i] = {"id": i, "name": str(d.get("name", i)), "short": short_name(d), "sub": i, "phase": phase_of(d, phs),
+                   "feeds": _feeds(d.get("feeds")), "input": False}
+        order.append(i)
+    edges = [{"from": a, "to": f["to"], "what": f["what"]} for a in order for f in docs[a]["feeds"]
+             if f["to"] in docs and docs[a]["phase"] != CROSS and docs[f["to"]]["phase"] != CROSS]
+    names = [p["name"] for p in phs]
+    used = {docs[i]["phase"] for i in order}
+    cols = ([INPUT] if INPUT in used else []) + [n for n in names if n in used] + sorted(used - set(names) - {INPUT, CROSS})
+    return {"phases": cols, "docs": docs, "order": order, "edges": edges,
+            "cross": [i for i in order if docs[i]["phase"] == CROSS]}
+
+
+def neighbors(m: dict, doc_id: str) -> tuple[list[dict], list[dict]]:
+    """(この文書が受け取る元, この文書が渡す先)。各 {id, name, what}。"""
+    prev = [{"id": e["from"], "name": m["docs"][e["from"]]["name"], "what": e["what"]} for e in m["edges"] if e["to"] == doc_id]
+    nxt = [{"id": e["to"], "name": m["docs"][e["to"]]["name"], "what": e["what"]} for e in m["edges"] if e["from"] == doc_id]
+    return prev, nxt
+
+
+def position_text(m: dict, doc_id: str, what: bool = True) -> list[str]:
+    """位置づけの頁の文（2〜4 文）。何を受けて何に渡すか。what=False は引き継ぐものを省く（スライドは図の高さを空けるため）。"""
+    d = m["docs"].get(doc_id)
+    if not d:
+        return []
+    prev, nxt = neighbors(m, doc_id)
+
+    def say(xs, verb):
+        parts = [f"{x['name']}" + (f"（{x['what']}）" if x["what"] and what else "") for x in xs]
+        return "、".join(parts) + verb
+    out = [f"この文書は{d['phase']}のフェーズの成果物である。" if d["phase"] not in (CROSS, INPUT)
+           else "この文書はフェーズをまたいで使う成果物である。"]
+    out.append(("この文書は、" + say(prev, "を受けて作る。")) if prev else "この文書は、案件の最初に作る（前の成果物を受けない）。")
+    out.append(("内容は、" + say(nxt, "へ引き継ぐ。")) if nxt else "この文書の内容を受ける次の成果物は、目録にまだ無い。")
+    out.append("図の太い枠がこの文書で、藍の矢印がこの文書に出入りするつながり。")
+    return out
+
+
+def about_sentences(d: dict, inputs=()) -> list[tuple[str, str]]:
+    """冒頭の「この文書について」の段落: [(見出し, 文)]。目録の purpose（目的）・summary（概要）・readers（読む人）と、
+    根拠の表し方（入力の文書の短い名前が何を指すか）。HTML・PowerPoint で同じ文。"""
+    out = []
+    if d.get("purpose"):
+        out.append(("目的", str(d["purpose"]).strip()))
+    if d.get("summary"):
+        out.append(("概要", f"この文書に書いてあるのは、{str(d['summary']).strip().rstrip('。').replace('。', '、')}である。"))
+    rd = [r for r in d.get("readers") or [] if isinstance(r, dict) and r.get("who")]
+    if rd:
+        out.append(("読む人", "".join(f"{r['who']}は、{str(r.get('why') or '内容を確かめる').rstrip('。')}ために読む。" for r in rd)))
+    ins = [x for x in inputs if isinstance(x, dict) and x.get("name")]
+    if ins:
+        out.append(("根拠の表し方", "根拠は文書の名前と節・頁で示す。" + "".join(f"「{x['label']}」は「{x['name']}」を指す。" for x in ins)))
+    return out
+
+
+# ---------------------------------------------------------------- 配置（pt）
+def _box_h(d: dict, w: float) -> tuple[float, list[str]]:
+    lines = wrap(d["short"], w - 2 * PAD, FONT)
+    sub = [d["sub"]] if d["sub"] else []
+    if d.get("input") and d["sub"]:
+        sub = wrap(d["sub"], w - 2 * PAD, SUB)
+    h = 2 * PAD + len(lines) * FONT * LINE + len(sub) * SUB * LINE
+    return h, lines + ["\x00" + s for s in sub]   # \x00 で始まる行は灰色の 2 行目
+
+
+def layout(m: dict, col_w: float = COL_W, band: bool = True) -> dict:
+    """座標の一覧。{w, h, heads: [(x, w, 名前)], boxes: {ID: {x, y, w, h, lines}}, edges: [{from, to, pts}], band: {...}}。"""
+    cols = m["phases"]
+    colx = {p: i * (col_w + GAP) for i, p in enumerate(cols)}
+    top = HEAD_H + CORRIDOR * (1 + sum(1 for e in m["edges"] if _span(m, e) > 1)) + 6
+    boxes, ys = {}, {p: top for p in cols}
+    order = _order(m)
+    for i in order:
+        d = m["docs"][i]
+        if d["phase"] == CROSS:
+            continue
+        h, lines = _box_h(d, col_w)
+        boxes[i] = {"x": colx[d["phase"]], "y": ys[d["phase"]], "w": col_w, "h": h, "lines": lines}
+        ys[d["phase"]] += h + V_GAP
+    width = len(cols) * col_w + (len(cols) - 1) * GAP
+    height = max(ys.values()) if ys else top
+    edges = _route(m, boxes, cols, colx, col_w)
+    out = {"w": width, "h": height, "heads": [(colx[p], col_w, p) for p in cols], "boxes": boxes, "edges": edges, "band": None}
+    if band and m["cross"]:
+        n = len(m["cross"])
+        bw = (width - (n - 1) * V_GAP) / n
+        y = height + 20
+        bb = {}
+        for k, i in enumerate(m["cross"]):
+            d = m["docs"][i]
+            lines = wrap(d["short"], bw - 2 * PAD, FONT)
+            hh = 2 * PAD + len(lines) * FONT * LINE + SUB * LINE
+            bb[i] = {"x": k * (bw + V_GAP), "y": y + 16, "w": bw, "h": hh, "lines": lines + ["\x00" + d["sub"]]}
+        bh = max(b["h"] for b in bb.values())
+        for b in bb.values():
+            b["h"] = bh
+        out["band"] = {"y": y, "label": "フェーズをまたいで使う成果物", "boxes": bb}
+        out["h"] = y + 16 + bh
+    return out
+
+
+def _span(m: dict, e: dict) -> int:
+    ph = m["phases"]
+    return abs(ph.index(m["docs"][e["to"]]["phase"]) - ph.index(m["docs"][e["from"]]["phase"]))
+
+
+def _order(m: dict) -> list[str]:
+    """列の中の並び: 引き継ぎの深さ（元の無い文書を 0 とした最長の段数）の浅い順、同じなら目録の順。
+    元 → 先が上から下に並ぶので、同じ列の中の矢印が下向きにそろう。"""
+    rank = {i: k for k, i in enumerate(m["order"])}
+    depth: dict[str, int] = {}
+
+    def dep(i, seen=()):
+        if i in depth:
+            return depth[i]
+        if i in seen:
+            return 0
+        srcs = [e["from"] for e in m["edges"] if e["to"] == i]
+        depth[i] = 1 + max((dep(x, seen + (i,)) for x in srcs), default=-1)
+        return depth[i]
+    return sorted((i for i in m["order"] if m["docs"][i]["phase"] != CROSS),
+                  key=lambda i: (m["phases"].index(m["docs"][i]["phase"]), dep(i), rank[i]))
+
+
+def _route(m: dict, boxes: dict, cols: list[str], colx: dict, col_w: float) -> list[dict]:
+    """矢印の道（縦横の折れ線）。列の間の通り道に縦の線を 1 本ずつずらして置き、列を飛ぶ矢印は見出しの下の通り道を通る。
+    箱の上は通らない（線が箱の字を横切らない）。"""
+    es = [e for e in m["edges"] if e["from"] in boxes and e["to"] in boxes]
+    ci = {p: i for i, p in enumerate(cols)}
+    # 辺ごとの出入り口（右・左）の数
+    ports: dict[tuple[str, str], list[dict]] = {}
+    for e in es:
+        a, b = m["docs"][e["from"]], m["docs"][e["to"]]
+        fa, fb = ci[a["phase"]], ci[b["phase"]]
+        if fb == fa:   # 同じ列の中: 左の通り道（一番左の列だけ右）。右の通り道は次の列へ行く矢印に空けておく
+            e["_out"] = e["_in"] = "l" if fa > 0 else "r"
+        else:
+            e["_out"] = "r" if fb > fa else "l"
+            e["_in"] = "l" if fb > fa else "r"
+        ports.setdefault((e["from"], e["_out"]), []).append(e)
+        ports.setdefault((e["to"], e["_in"]), []).append(e)
+    for (bid, _side), lst in ports.items():
+        lst.sort(key=lambda e: boxes[e["to"] if e["from"] == bid else e["from"]]["y"])
+    slot: dict[int, int] = {}
+    corridor = 0
+
+    def next_slot(gap: int, right: bool = False) -> float:
+        """列 gap の右の通り道の x。左から詰める（right=True は右の列に寄せて右から詰める。同じ列の中の矢印）。"""
+        key = (gap, right)
+        k = slot.get(key, 0)
+        slot[key] = k + 1
+        base = gap * (col_w + GAP) + col_w      # 列 gap の右端
+        n = int((GAP - 16) // SLOT)
+        return (base + GAP - 8 - (k % n) * SLOT) if right else (base + 8 + (k % n) * SLOT)
+
+    def port_y(bid, side, e):
+        lst = ports[(bid, side)]
+        b = boxes[bid]
+        return b["y"] + b["h"] * (lst.index(e) + 1) / (len(lst) + 1)
+    out = []
+    for e in es:
+        A, B = boxes[e["from"]], boxes[e["to"]]
+        fa, fb = ci[m["docs"][e["from"]]["phase"]], ci[m["docs"][e["to"]]["phase"]]
+        y1, y2 = port_y(e["from"], e["_out"], e), port_y(e["to"], e["_in"], e)
+        if fb == fa + 1:
+            x = next_slot(fa)
+            pts = [(A["x"] + A["w"], y1), (x, y1), (x, y2), (B["x"], y2)]
+        elif fb == fa and e["_out"] == "l":
+            x = next_slot(fa - 1, right=True)
+            pts = [(A["x"], y1), (x, y1), (x, y2), (B["x"], y2)]
+        elif fb == fa:
+            x = next_slot(fa)
+            pts = [(A["x"] + A["w"], y1), (x, y1), (x, y2), (B["x"] + B["w"], y2)]
+        elif fb > fa:
+            corridor += 1
+            cy = HEAD_H + CORRIDOR * corridor
+            x1, x2 = next_slot(fa), next_slot(fb - 1)
+            pts = [(A["x"] + A["w"], y1), (x1, y1), (x1, cy), (x2, cy), (x2, y2), (B["x"], y2)]
+        else:
+            corridor += 1
+            cy = HEAD_H + CORRIDOR * corridor
+            x1, x2 = next_slot(fa - 1), next_slot(fb)
+            pts = [(A["x"], y1), (x1, y1), (x1, cy), (x2, cy), (x2, y2), (B["x"] + B["w"], y2)]
+        out.append({"from": e["from"], "to": e["to"], "what": e["what"], "pts": pts})
+    return out
+
+
+# ---------------------------------------------------------------- SVG（HTML: テーマの変数で描く / Excel の画像: 色を直に）
+PALETTE = {
+    "css": {"bg": "var(--bg2,#f1f2ee)", "ink": "var(--text,#1d2420)", "muted": "var(--muted,#5d6862)", "line": "var(--border,#d5d9d3)",
+            "accent": "var(--accent,#2f6b4f)", "focus": "color-mix(in srgb,var(--accent,#2f6b4f) 16%,var(--bg2,#f1f2ee))", "paper": "var(--bg,#fbfbf8)"},
+}
+
+
+def print_palette(colors: dict) -> dict:
+    """Excel の画像（PNG）用の色。colors は style.yaml の 5 色（doc_style.color）。"""
+    return {"bg": "#" + colors["white"], "ink": "#" + colors["ink"], "muted": "#" + colors["gray"], "line": "#" + colors["rule"],
+            "accent": "#" + colors["indigo"], "focus": "#" + colors["indigo_light"], "paper": "#" + colors["white"]}
+
+
+def _e(s) -> str:
+    return html.escape(str(s), quote=True)
+
+
+def svg(lay: dict, m: dict, focus: str | None = None, pal: dict | None = None, font: str = "", link=None, uid: str = "dm") -> str:
+    """図の SVG（文字列）。focus の文書を太い枠と薄い藍の地で強調し、出入りする矢印を藍にする（ほかは灰）。
+    link: 文書 ID → href（HTML の成果物一覧では、箱を押すとその文書へ）。"""
+    c = pal or PALETTE["css"]
+    pad = 8.0
+    W, H = lay["w"] + 2 * pad, lay["h"] + 2 * pad
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W:.0f} {H:.0f}" width="{W:.0f}" height="{H:.0f}" role="img" '
+         f'aria-label="成果物の関連の図" style="{font}">',
+         f'<defs><marker id="ar{uid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+         f'<path d="M0 0 L10 5 L0 10 z" fill="{c["muted"]}"/></marker>'
+         f'<marker id="af{uid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+         f'<path d="M0 0 L10 5 L0 10 z" fill="{c["accent"]}"/></marker></defs>',
+         f'<g transform="translate({pad},{pad})">']
+    for x, w, name in lay["heads"]:
+        o.append(f'<rect x="{x:.1f}" y="0" width="{w:.1f}" height="{HEAD_H - 4:.1f}" fill="{c["focus"]}" stroke="none"/>')
+        o.append(f'<text x="{x + w / 2:.1f}" y="{HEAD_H - 9:.1f}" font-size="11" font-weight="700" text-anchor="middle" fill="{c["ink"]}">{_e(name)}</text>')
+    for e in lay["edges"]:
+        hot = focus and focus in (e["from"], e["to"])
+        col = c["accent"] if hot else c["muted"]
+        d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in e["pts"])
+        title = f'<title>{_e(m["docs"][e["from"]]["name"])} → {_e(m["docs"][e["to"]]["name"])}{("：" + _e(e["what"])) if e["what"] else ""}</title>'
+        o.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{2.0 if hot else 1.2}" '
+                 f'opacity="{1 if (hot or not focus) else 0.55}" marker-end="url(#{"af" if hot else "ar"}{uid})">{title}</path>')
+    def box(i, b):
+        hot = focus == i
+        near = focus and any(focus in (e["from"], e["to"]) and i in (e["from"], e["to"]) for e in lay["edges"])
+        dim = focus and not hot and not near
+        fill = c["focus"] if hot else c["bg"]
+        sw = 2.6 if hot else 1.1
+        stroke = c["accent"] if (hot or near) else c["line"]
+        g = [f'<rect x="{b["x"]:.1f}" y="{b["y"]:.1f}" width="{b["w"]:.1f}" height="{b["h"]:.1f}" rx="3" fill="{fill}" '
+             f'stroke="{stroke}" stroke-width="{sw}" stroke-dasharray="{"4 3" if m["docs"][i].get("input") else "none"}"/>']
+        y = b["y"] + PAD
+        for ln in b["lines"]:
+            sub = ln.startswith("\x00")
+            t = ln[1:] if sub else ln
+            size = SUB if sub else FONT
+            y += size * LINE
+            g.append(f'<text x="{b["x"] + PAD:.1f}" y="{y - size * 0.3:.1f}" font-size="{size}" '
+                     f'font-weight="{700 if (hot and not sub) else 400}" fill="{c["muted"] if sub else c["ink"]}">{_e(t)}</text>')
+        inner = "".join(g)
+        if link and link(i):
+            inner = f'<a href="{_e(link(i))}">{inner}</a>'
+        return f'<g opacity="{0.55 if dim else 1}"><title>{_e(m["docs"][i]["name"])}</title>{inner}</g>'
+    for i, b in lay["boxes"].items():
+        o.append(box(i, b))
+    if lay.get("band"):
+        bd = lay["band"]
+        o.append(f'<line x1="0" y1="{bd["y"]:.1f}" x2="{lay["w"]:.1f}" y2="{bd["y"]:.1f}" stroke="{c["line"]}" stroke-dasharray="4 3"/>')
+        o.append(f'<text x="0" y="{bd["y"] + 12:.1f}" font-size="10" fill="{c["muted"]}">{_e(bd["label"])}</text>')
+        for i, b in bd["boxes"].items():
+            o.append(box(i, b))
+    o.append("</g></svg>")
+    return "".join(o)
+
+
+def _font_file(family: str) -> tuple[str, int] | None:
+    """字体のファイル（fc-match）。見つからなければ None（そのときは画像を作らない）。"""
+    import shutil
+    import subprocess
+    if not shutil.which("fc-match"):
+        return None
+    for fam in (family, "BIZ UDPGothic", "Noto Sans CJK JP", "IPAexGothic", "sans-serif:lang=ja"):
+        r = subprocess.run(["fc-match", "-f", "%{file}\t%{index}\t%{lang}", f"{fam}:lang=ja"], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            f, idx, lang = (r.stdout.split("\t") + ["", "", ""])[:3]
+            if "ja" in lang and pathlib.Path(f).exists():
+                return f, int(idx or 0)
+    return None
+
+
+def png(lay: dict, m: dict, colors: dict, focus: str | None = None, family: str = "BIZ UDPGothic", scale: float = 2.0) -> bytes | None:
+    """配置を PNG に描く（Excel に貼る画像）。Pillow と日本語の字体（fc-match）が無ければ None。
+    SVG を画像にする道具（pymupdf）は矢じりと長音の字が出なかったので、配置から直に描く。"""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        return None
+    ff = _font_file(family)
+    if ff is None:
+        return None
+    import io
+    c = print_palette(colors)
+    pad = 8.0
+    W, H = int((lay["w"] + 2 * pad) * scale), int((lay["h"] + 2 * pad) * scale)
+    im = Image.new("RGB", (W, H), c["paper"])
+    dr = ImageDraw.Draw(im)
+    fonts: dict = {}
+
+    def font(pt, bold=False):
+        key = (pt, bold)
+        if key not in fonts:
+            fonts[key] = ImageFont.truetype(ff[0], int(pt * scale), index=ff[1])
+        return fonts[key]
+
+    def P(x, y):
+        return ((x + pad) * scale, (y + pad) * scale)
+
+    for x, w, name in lay["heads"]:
+        dr.rectangle([P(x, 0), P(x + w, HEAD_H - 4)], fill=c["focus"])
+        f = font(11)
+        tw = dr.textlength(name, font=f)
+        dr.text((P(x + w / 2, 0)[0] - tw / 2, P(0, 3)[1]), name, font=f, fill=c["ink"])
+    for e in lay["edges"]:
+        hot = focus and focus in (e["from"], e["to"])
+        col = c["accent"] if hot else c["muted"]
+        pts = [P(*q) for q in e["pts"]]
+        dr.line(pts, fill=col, width=max(1, int((2.0 if hot else 1.2) * scale)))
+        (x1, y1), (x2, y2) = pts[-2], pts[-1]
+        d = 1 if x2 >= x1 else -1
+        a = 5 * scale
+        dr.polygon([(x2, y2), (x2 - d * a * 1.4, y2 - a * 0.7), (x2 - d * a * 1.4, y2 + a * 0.7)], fill=col)
+
+    def box(i, b):
+        hot = focus == i
+        near = focus and any(focus in (e["from"], e["to"]) and i in (e["from"], e["to"]) for e in lay["edges"])
+        stroke = c["accent"] if (hot or near) else c["line"]
+        dr.rectangle([P(b["x"], b["y"]), P(b["x"] + b["w"], b["y"] + b["h"])], fill=c["focus"] if hot else c["bg"],
+                     outline=stroke, width=max(1, int((2.6 if hot else 1.1) * scale)))
+        y = b["y"] + PAD
+        for ln in b["lines"]:
+            sub = ln.startswith("\x00")
+            t = ln[1:] if sub else ln
+            size = SUB if sub else FONT
+            dr.text(P(b["x"] + PAD, y + size * 0.1), t, font=font(size), fill=c["muted"] if sub else c["ink"])
+            y += size * LINE
+    for i, b in lay["boxes"].items():
+        box(i, b)
+    if lay.get("band"):
+        bd = lay["band"]
+        dr.line([P(0, bd["y"]), P(lay["w"], bd["y"])], fill=c["line"], width=max(1, int(scale)))
+        dr.text(P(0, bd["y"] + 2), bd["label"], font=font(10), fill=c["muted"])
+        for i, b in bd["boxes"].items():
+            box(i, b)
+    buf = io.BytesIO()
+    im.save(buf, format="PNG", optimize=False)
+    return buf.getvalue()

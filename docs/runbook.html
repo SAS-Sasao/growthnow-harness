@@ -492,7 +492,7 @@ main{min-width:0}
 - 人は ID でなく呼び名（「SH-16」ではなく「開発側の PM」）。生成器は <code>tools/people.py</code> を通す
 - 説明・規則・例外の文に ID を並べない。他の機能・業務は名前で書き、問合せ・RFP の出所は専用の列とリンクで出す
 - YAML のファイル名・項目名を出典・参照として書かない（文書どうしの参照と RFP の箇所は書く）。どの文書がどの YAML から作られたかは社内向けの <code>deliverables/_trace.html</code> にあり、Pages には出さない
-- 前提・制約・目的・背景など文で読む項目は箇条書きの文、ID と複数の属性で比べる項目だけ表。表は横に長くてよく、文の列を広く取る
+- 目的・背景は段落の文章（箇条書きにしない。同じ根拠の文は 1 段落にまとめ、根拠は段落の後ろに小さく出す）。前提・制約など文で読む項目は箇条書きの文、ID と複数の属性で比べる項目だけ表。表は横に長くてよく、文の列を広く取る
 - 崩れの検査（<code>visual_check</code>）は、人の ID・YAML の名が見える、線が箱や札を横切る、を致命にする</p>
 <p>Word・Excel は、公的な様式（デジタル庁 DS-120 の要件定義書標準テンプレート・PJ 計画書・WBS・課題管理、IPA 非機能要求グレードの活用シート）にも流し込む。様式は汎用版の <code>templates/public/</code>（出典と使用条件は同じ場所の <code>NOTICE.md</code>）。</p>
 <p>顧客の指定の様式があるときは、案件のリポジトリの <code>docs/templates/</code> に様式のファイルと対応表 <code>templates.yaml</code> を置く。置いた文書は公的な様式の代わりにそれを使い、様式にしか無い文書も足せる。書き方は <code>docs/templates/README.md</code>。</p>
@@ -515,12 +515,63 @@ main{min-width:0}
 <p><strong>画面の遷移図が出る</strong>（2026-12-20）。画面の <code>to</code>（遷移先）を書くと実線、書かない画面は種類から推した遷移が破線と「推定」で出る。左からログイン → メニュー → 検索と一覧 → 照会 → 登録・更新 の順。HTML は SVG（拡大できる）、スライドは図形（メニューごとに枚を分ける）、Excel は「画面の遷移」のシート。線は箱を横切らない。</p>
 <p><strong>機能要件は業務単位で並ぶ</strong>（2026-12-20）。HTML・スライド・Excel の機能要件の表は 業務 → 機能 → 処理概要 の順。業務は 機能 → 根拠の業務要件 → 業務 でたどる。複数の業務にまたがる機能は業務の欄に全部の業務を書き、HTML の業務の絞り込みと Excel の業務ごとの ● の列のどれで絞っても出る。</p>
 <p><strong>システム要件定義書の Excel</strong>（2026-12-20）。シートは 機能要件（業務単位・業務ごとの ● の列）・画面一覧・画面の遷移・状態（業務・対象・遷移元・遷移先・きっかけ・判断・条件・誰が・関わる機能。業務と対象のプルダウン）・出典と生成。状態の図は業務要件定義書に残し、その注記に「詳細は システム要件定義書（Excel）の状態のシート」と出る。関わる機能は遷移の <code>fn</code>、無ければ推したもの（「推定」）。</p>
+<p><strong>文書の作り（オーナー方針 2026-12-20）</strong>。自前の様式の文書（HTML・PowerPoint）は次の順に並ぶ。</p>
+<table>
+<thead>
+<tr>
+<th>順</th>
+<th>頁</th>
+<th>中身と元</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>表紙</td>
+<td>文書の名前・版</td>
+</tr>
+<tr>
+<td>2</td>
+<td>この文書について</td>
+<td>目的・概要・読む人・根拠の表し方を文で。元は目録（<code>docs/documents.yaml</code>）の各文書の <code>purpose</code>・<code>summary</code>・<code>readers</code> と、<code>project.yaml</code> の <code>inputs</code>（RFP などの入力の文書）</td>
+</tr>
+<tr>
+<td>3</td>
+<td>この文書の位置づけ</td>
+<td>成果物の関連の図でこの文書を太い枠にし、何を受けて作り、何を次へ渡すかを文で。元は目録の <code>phase</code>・<code>feeds</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>改版履歴</td>
+<td>版・日付・変更の概要・承認者。元は <code>docs/00-project/revisions.yaml</code> と承認のタグ</td>
+</tr>
+<tr>
+<td>5</td>
+<td>目次</td>
+<td>章「1.」・節「1-1」・項「1-1-1」の 3 階層と頁（HTML は左の目次が同じ番号）</td>
+</tr>
+<tr>
+<td>6〜</td>
+<td>本文</td>
+<td>各枚の題の上に、その枚が属する目次の一番深い項目（番号と名前）を出す</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>成果物の関連の図</strong>は成果物一覧（<code>index.html</code> と <code>DOC-X01_成果物一覧.xlsx</code> のシート「関連図」）にも出る。横軸がフェーズ、矢印が「内容を引き継ぐ」。関連は目録の各文書の <code>feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書き、図に出さない文書は <code>map: false</code></li>
+<li><strong>改版履歴</strong>は全部の成果物に出る（PowerPoint は目次の前の 1 枚、HTML は末尾、Excel はシート「改版履歴」、公的な様式は様式の改訂の欄、欄が無ければ末尾）。版と日付は承認のタグ（<code>req/vN</code>・<code>spec/vN</code>）から作り、変更の概要と承認者は <code>docs/00-project/revisions.yaml</code> に書く。タグを打つ前は「v(N+1)案」の行になる。<code>render.py --check</code> は版と日付を比べないので、タグを打っても作り直しを求めない</li>
+<li><strong>根拠の ID は文書の名前と場所で出す</strong>。RFP は「RFP §1.3」、他の成果物は「業務要件定義書 4 章」、同じ文書の中は PowerPoint なら「本書 p.12」、HTML なら節の番号とリンク。短い名前（「RFP」）が何を指すかは「この文書について」に書く</li>
+<li><strong>表だけ・図だけの枚を作らない</strong>。スライドの対応表（<code>templates/slides/*.yaml</code>）の各節に <code>lead</code>（2〜4 文。この枚で何を言うか・どう読むか）、目録の各章に <code>lead</code>（1〜3 文）を書く。冒頭の文の無い表だけ・図だけの枚は <code>render_slides</code> の検査が警告し、目録に <code>purpose</code>・<code>readers</code>・<code>lead</code> が無いと spec_check が警告する（E1・E2。<code>feeds</code> の行き先が目録に無いと E3）</li>
+<li>本文の枚の見出しが目次の項目と合わない・章の扉の題が目次と違う・目次の頁がずれている、は <code>render_slides</code> の検査で崩れ（致命）になる</li>
+<li>業務要件定義書の第 7 部（決定の記録）も、PJ 計画書と同じく要約（分野ごとの件数と影響の広い決定）だけを出す。全件は決定の記録（DOC-P14）の Excel</li>
+</ul>
 <p><strong>状態遷移図は条件分岐を描く</strong>。遷移に <code>when</code>（条件）と <code>decision</code>（判断の問い）を書くと、判断のひし形と出口の条件が出る。開始は黒丸、終了は二重丸、戻りは破線。</p>
 <p>業務要件の <code>problem</code> は文書では「課題」と出る（2026-12-20。項目名はそのまま）。</p>
 <h3 id="s-4-4-要件の承認">4.4 要件の承認</h3>
 <ol>
 <li>PM がドラフトの PR を読む。問合せ一覧（<code>deliverables/10-pm/</code> の Excel）を顧客に出し、用語の候補を確定する</li>
 <li>問合せがすべて回答済みか仮置きになり、検査が通ったら PR をマージする</li>
+<li>PM が <code>docs/00-project/revisions.yaml</code> に、その版で何を変えたか（<code>summary</code>）と承認者（<code>approved_by</code>）を書く（全部の成果物の改版履歴になる）</li>
 <li>Actions の <code>req-release</code> を、版の番号を入れて実行する。検査が通ればタグ <code>req/v1</code> が打たれる</li>
 </ol>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release req">uv run python tools/spec_check.py --release req  <span class="cm"> # タグを打てるかを手元で見る</span></span><span class="ln cmd" data-text="gh workflow run req-release -f version=1">gh workflow run req-release -f version=1         <span class="cm"> # 承認（タグは workflow だけが打つ）</span></span><span class="ln cmd" data-text="gh run list --workflow req-release --limit 1">gh run list --workflow req-release --limit 1     <span class="cm"> # 結果を見る</span></span></code></pre></figure>

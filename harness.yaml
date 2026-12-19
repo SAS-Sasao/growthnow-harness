@@ -4,7 +4,7 @@
 # - template: 作るときに 1 度だけコピーするファイル。以降は案件が持つ。/sync-projects は触らない
 # - 置き換え: template のファイルの {{KEY}} を、作るときの答えで置き換える（KEY は下の placeholders）
 #
-# どちらにも当たらないファイルは配らない。sync と template の両方に当たるときは sync が勝つ。
+# どちらにも当たらないファイルは配らない（uv.lock は案件で uv sync したときに作られる。poc/・compose.yaml・Dockerfile・.devcontainer/ は案件の担当が作る）。sync と template の両方に当たるときは sync が勝つ。
 
 version: 0.2.0
 topic: growthnow-project        # 作った案件のリポジトリに付ける GitHub のトピック。/sync-projects の一覧はこれで引く
@@ -39,7 +39,6 @@ payloads:
       - README.md
       - project.yaml
       - pyproject.toml
-      - uv.lock
       - .gitignore
       - .mcp.json
       - .github/CODEOWNERS
@@ -69,3 +68,4 @@ payloads:
       - .github/CODEOWNERS
       - envs/**
       - modules/**
+      - docs/**

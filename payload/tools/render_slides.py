@@ -334,8 +334,12 @@ def route(slide, a, b, a_side, b_side, arrow=True, dash=False, name="線", via=N
         _line_style(c, AI, dash, arrow)
         return [c]
     pts = [p]
-    if a_side in ("bottom", "top") and b_side in ("bottom", "top"):
-        if a_side == b_side:  # 下 → 下・上 → 上（差し戻しの U の字）
+    if a_side == "bottom" and b_side == "left" and q[0] < p[0]:   # 戻る線を行き先の左の辺へ: 下を通って行き先の左の外から入る
+        my = via if via is not None else max(p[1], q[1]) + Inches(0.2)
+        mx = q[0] - BACK_LEFT
+        pts += [(p[0], my), (mx, my), (mx, q[1])]
+    elif a_side in ("bottom", "top") and b_side in ("bottom", "top"):
+        if a_side == b_side:  # 下 → 下・上 → 上（戻る線の U の字）
             my = via if via is not None else ((max(p[1], q[1]) + Inches(0.2)) if a_side == "bottom" else (min(p[1], q[1]) - Inches(0.2)))
         else:
             my = via if via is not None else (p[1] + q[1]) // 2
@@ -566,7 +570,7 @@ def draw_layout(slide, items):
             shapes[it["id"]] = s
         elif k == "text":
             textbox(slide, it["x"], it["y"], it["w"], it["h"], it["text"], pt=it.get("pt", SIZES["note"]), bold=it.get("bold", False),
-                    color={"muted": MUTED, "ai": AI, "ink": INK}[it.get("color", "muted")],
+                    color={"muted": MUTED, "ai": AI, "ink": INK, "paper": PAPER}[it.get("color", "muted")],
                     align={"left": PP_ALIGN.LEFT, "right": PP_ALIGN.RIGHT, "center": PP_ALIGN.CENTER}[it.get("align", "left")],
                     anchor=MSO_ANCHOR.MIDDLE if it.get("valign") == "middle" else MSO_ANCHOR.TOP, name=it.get("name"))
         elif k == "tag":
@@ -1743,7 +1747,11 @@ def route_points(a, b, a_side, b_side, via=None):
         mx = (p[0] + q[0]) / 2
         return [p, (mx, p[1]), (mx, q[1]), q]
     pts = [p]
-    if a_side in ("bottom", "top") and b_side in ("bottom", "top"):
+    if a_side == "bottom" and b_side == "left" and q[0] < p[0]:
+        my = via if via is not None else max(p[1], q[1]) + Inches(0.2)
+        mx = q[0] - BACK_LEFT
+        pts += [(p[0], my), (mx, my), (mx, q[1])]
+    elif a_side in ("bottom", "top") and b_side in ("bottom", "top"):
         if a_side == b_side:
             my = via if via is not None else ((max(p[1], q[1]) + Inches(0.2)) if a_side == "bottom" else (min(p[1], q[1]) - Inches(0.2)))
         else:
@@ -1785,6 +1793,8 @@ def _box_rect_d(it):
 
 
 U_GAP = Inches(0.22)     # 上・下を回る線の通り道
+STACK_GAP = Inches(0.2)
+BACK_LEFT = Inches(0.07)  # 戻る線を行き先の左の辺へ入れるとき、箱の左の外を通る幅  # 箱の上に重ねた入りの印と箱の間（短い縦の線）
 U_LABEL = Inches(0.3)    # 回る線に条件の札があるときの、札の分の通り道
 
 
@@ -1793,6 +1803,7 @@ def flow_sides(nodes, edges, keys):
     前へは右 → 左。同じレーンで間に箱がある・右が使用済みなら上（上が使われていれば下）を回る。差し戻しは下 → 下。
     別のレーンは下・上 → 左（同じ列なら下 → 上の縦の短い線）。入りの印の縦の線を先に決め、その辺を出口に使わない。"""
     pos = {n["id"]: (n["col"], keys.index(n["lane"]["key"])) for n in nodes}
+    pos_y = {n["id"]: (-1 if n.get("_above") else 0) for n in nodes}   # 箱の上に重ねた印は上
     vin = {n["id"] for n in nodes if n.get("kind") == "offpage" and n.get("_in_to")}
 
     def order(e):
@@ -1808,8 +1819,12 @@ def flow_sides(nodes, edges, keys):
             continue
         (c1, l1), (c2, l2) = pos[e["from"]], pos[e["to"]]
         uf, ut = used.setdefault(e["from"], set()), used.setdefault(e["to"], set())
-        if e.get("back"):
+        if e.get("back") and c2 <= c1:   # 手順の順で戻る線でも、図の上で右へ進むなら前へ進む線と同じに引く
             fs, ts = "bottom", "bottom"
+            if "bottom" in outs.get(e["to"], set()) and "left" not in ut and c2 < c1:   # 行き先の下の辺が出口: 左の辺から入れる（入りと出が同じ角に重ならない）
+                ts = "left"
+        elif l1 == l2 and c1 == c2:   # 行き先の箱の上に重ねた入りの印: 短い縦の線
+            fs, ts = ("bottom", "top") if pos_y.get(e["from"], 0) <= pos_y.get(e["to"], 0) else ("top", "bottom")
         elif l1 == l2:
             between = any(p_[1] == l1 and min(c1, c2) < p_[0] < max(c1, c2) for p_ in pos.values())
             if "right" not in uf and not between:
@@ -1893,7 +1908,7 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
     chan, tchan = {}, {}
     uoff, placed = {}, {}   # 同じレーン・同じ側で列の範囲が重なる回る線は、外へ段をずらす（線どうしが重なって行き先が読めなくなる）
     for i_, (e, fs, ts, _) in enumerate(sides):
-        if fs == ts and fs in ("top", "bottom"):
+        if (fs == ts and fs in ("top", "bottom")) or (fs == "bottom" and ts == "left" and e.get("back")):
             lo_, hi_ = sorted((colof[e["from"]], colof[e["to"]]))
             pl = placed.setdefault((lanek[e["from"]], fs), [])
             off = max([o + st for lo2, hi2, o, st in pl if lo2 <= hi_ and lo_ <= hi2] or [0])
@@ -1908,7 +1923,8 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
     lane_hs, centers = [], {}
     for l in lanes:
         ln_ = [n for n in nodes if n["lane"]["key"] == l["key"]]
-        A = max([sizes[n["id"]][1] / 2 + tchan.get(n["id"], 0) for n in ln_] or [0])
+        A = max([sizes[n["id"]][1] / 2 + tchan.get(n["id"], 0) for n in ln_ if not n.get("_above")]
+                + [sizes[n["_above"]][1] / 2 + STACK_GAP + sizes[n["id"]][1] + tchan.get(n["id"], 0) for n in ln_ if n.get("_above")] or [0])
         B = max([sizes[n["id"]][1] / 2 + chan.get(n["id"], 0) for n in ln_] or [0])
         body = bands[l["key"]] + A + B + Inches(0.03)
         lh = max(heads[l["key"]], body)
@@ -1966,6 +1982,8 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
         cw = cws[n["col"]]
         nx = cxs[n["col"]]
         ny = int(lys[li] + centers[n["lane"]["key"]] - nh / 2)
+        if n.get("_above"):   # 行き先の箱の上の隙間
+            ny = int(lys[li] + centers[n["lane"]["key"]] - sizes[n["_above"]][1] / 2 - STACK_GAP - nh)
         style = {"start": "start", "end": "end"}.get(n["kind"], "tbd" if n["tbd"] else "node")
         role = {"start": "開始", "end": "終了", "decision": "分岐", "offpage": "別の枚"}.get(n["kind"], "手順")
         tw_ = {"diamond": int(cw * 0.5) - Inches(0.12), "terminator": int(cw * 0.78) - Inches(0.1), "external": int(cw * 0.75) - Inches(0.12)}.get(shape, cw - Inches(0.1))
@@ -2006,7 +2024,7 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
                 sg = list(zip(pts, pts[1:]))
                 if any(_cross(g, _box_rect_d(bx)) for g in sg for bx in boxes_):
                     return None
-                return sum(1 for ends, g2 in placed_segs if not ({e["from"], e["to"]} & ends) for g in sg if _segs_cross(g, g2))
+                return sum(1 for ends, g2 in placed_segs if ends[0] != e["from"] and ends[1] != e["to"] for g in sg if _segs_cross(g, g2))
             sc = [(score(c), k_, c) for k_, c in enumerate(cands)]
             ok_ = [x_ for x_ in sc if x_[0] is not None]
             if ok_:
@@ -2015,7 +2033,7 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
                     exits_[e["from"]].discard(fs)
                     fs, ts = best[2]
                     exits_[e["from"]].add(fs)
-        if fs == ts and fs in ("top", "bottom") and lanek[e["from"]] == lanek[e["to"]]:   # 回る高さは、間の箱も全部よける。重なる線は段をずらす
+        if ((fs == ts and fs in ("top", "bottom")) or (fs == "bottom" and ts == "left" and e.get("back"))) and lanek[e["from"]] == lanek[e["to"]]:   # 回る高さは、間の箱も全部よける。重なる線は段をずらす
             lo_, hi_ = sorted((colof[e["from"]], colof[e["to"]]))
             span = [nodeit[n["id"]] for n in nodes if n["lane"]["key"] == lanek[e["from"]] and lo_ <= n["col"] <= hi_ and n["id"] in nodeit]
             via = (min(it["y"] for it in span) - Inches(0.2) - uoff.get(i_, 0)) if fs == "top" else (max(it["y"] + it["h"] for it in span) + Inches(0.2) + uoff.get(i_, 0))
@@ -2023,7 +2041,7 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
                       "name": ("戻る線:" if e.get("back") else "線:") + f"{e['from']}→{e['to']}"})
         if a_ is not None and b_ is not None:
             pts_ = route_points(a_, b_, fs, ts, via)
-            placed_segs += [({e["from"], e["to"]}, g) for g in zip(pts_, pts_[1:])]
+            placed_segs += [((e["from"], e["to"]), g) for g in zip(pts_, pts_[1:])]
         if e.get("label"):  # 条件のラベルは出口のすぐ脇に置く
             src = next(it for it in items if it.get("id") == e["from"] and it["type"] == "node")
             lw = label_w(e["label"], 10)
@@ -2042,8 +2060,38 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
                 lx, ly = src["x"] + src["w"] // 2 + Inches(0.05), src["y"] + src["h"] + Inches(0.06)   # レーンの境の線に重ねない
             else:
                 lx, ly = src["x"] + src["w"] // 2 + Inches(0.05), src["y"] - Inches(0.26)
-            items.append({"type": "text", "x": lx, "y": ly, "w": lw, "h": Inches(0.26), "text": e["label"], "pt": 10, "bold": True, "color": "ink", "name": "条件"})
+            px_, py_ = _site_d(src, fs)
+            H_ = Inches(0.26)
+            alts = [(lx, ly),   # 決めた所が線・箱・ほかの札に重なれば、出口のまわりの別の所へ（上下・左右を入れ替える）
+                    (px_ - Inches(0.08), py_ + Inches(0.02)), (px_ - Inches(0.08), py_ - Inches(0.28)),
+                    (px_ + Inches(0.05), py_ - H_ - Inches(0.02)), (px_ - lw - Inches(0.05), py_ - H_ - Inches(0.02)),
+                    (px_ + Inches(0.05), py_ + Inches(0.04)), (px_ - lw - Inches(0.05), py_ + Inches(0.04)),
+                    (px_ + Inches(0.05), py_ - 2 * H_ - Inches(0.04)), (px_ - lw - Inches(0.05), py_ - 2 * H_ - Inches(0.04))]
+            items.append({"type": "text", "x": lx, "y": ly, "w": lw, "h": H_, "text": e["label"], "pt": 10, "bold": True, "color": "ink", "name": "条件",
+                          "_alts": alts, "_own": (e["from"], e["to"])})
+    # 札の置き直し: 線（全部引いた後）・箱の文字の所・先に置いた札に重ならない最初の所
+    boxes_all = list(nodeit.values())
+    fixed_ = []
+    for it in items:
+        if it.get("name") != "条件" or "_alts" not in it:
+            continue
+        m_ = Inches(0.03)
+        for ax, ay in it["_alts"]:
+            r_ = (ax + m_, ay + m_, ax + it["w"] - m_, ay + it["h"] - m_)
+            if any(_cross(g, r_) for _, g in placed_segs):
+                continue
+            if any(_overlap(r_, _box_rect_d(bx)) for bx in boxes_all) or any(_overlap(r_, f_) for f_ in fixed_):
+                continue
+            it["x"], it["y"] = ax, ay
+            break
+        fixed_.append((it["x"], it["y"], it["x"] + it["w"], it["y"] + it["h"]))
+        it.pop("_alts", None)
+        it.pop("_own", None)
     return items, cur - y0_band
+
+
+def _overlap(r1, r2) -> bool:
+    return r1[0] < r2[2] and r2[0] < r1[2] and r1[1] < r2[3] and r2[1] < r1[3]
 
 
 LANE_LEGEND = {"社外の人": "user_ext", "社内の人": "user", "新しいシステム": "newsys", "外部のシステム": "extsys", "未定": "unknown"}
@@ -2135,8 +2183,9 @@ def flow_pages(lanes, nodes, edges, x, y, w, h, pt=10, min_rows=1):
                     if hit is not None:
                         n["lane"], n["col"] = next(l for l in lanes if l["key"] == lkeys[hit]), c_
                         break
-                else:   # 上下に空きが無い: 行き先のすぐ左が空いていればそこ（短い横の線）。それも無ければ行き先の列から右へ空きを探す（レーンの左端にしない）
-                    n["col"] = c_ - 1 if (c_ - 1, t_["lane"]["key"]) not in used else c_
+                else:   # 上下のレーンに空きが無い: 行き先の箱の上の隙間に重ねて置く（同じ列・同じレーン。レーンの左端にしない）
+                    n["lane"], n["col"], n["_above"] = t_["lane"], c_, t_["id"]
+                    continue
             while (n["col"], n["lane"]["key"]) in used:
                 n["col"] += 1
             used.add((n["col"], n["lane"]["key"]))
@@ -3023,7 +3072,7 @@ def schedule_model(plan, today=None):
                            "e_tbd": _ym(top.get("end")) is None, "gate": gate, "status": str(top.get("status") or ""), "inquiry": None})
         from_wbs = True
     # 里程標: milestones（name・date）と dates（what・date）。HTML の大日程と同じ
-    mils = [{"name": str(m.get("name") or m.get("what") or ""), "m": _ym(m.get("date")), "gate": str(m.get("gate") or "")}
+    mils = [{"name": str(m.get("name") or m.get("what") or ""), "m": _ym(m.get("date")), "gate": str(m.get("gate") or ""), "date": str(m.get("date") or "")}
             for m in list(plan.get("milestones") or []) + list(plan.get("dates") or []) if isinstance(m, dict)]
     known = [v for p in phases for v in (p["s"], p["e"]) if v is not None] + [m["m"] for m in mils if m["m"] is not None]
     t = today or datetime.date.today()
@@ -3034,16 +3083,23 @@ def schedule_model(plan, today=None):
     return {"from": f_, "to": to_, "phases": phases, "milestones": mils, "from_wbs": from_wbs, "today": tm, "today_day": t.day}
 
 
-def mil_lanes(ml, mw, f_, grid_w, pt):
-    """里程標の名前を◆の下に置く。隣の月の名前と重なれば下の段へ回す。返す: ([(m, x, y, 幅, 高さ)]（x は格子の左端から）, 行の高さ)。"""
+MIL_LANES = 2   # 里程標の名前を◆の下に並べる段の数の上限。入らない分は表の下の「里程標の一覧」へ
+
+
+def mil_lanes(ml, mw, f_, grid_w, pt, max_lanes=MIL_LANES):
+    """里程標の名前を◆の下に置く。隣の月の名前と重なれば下の段へ回す（max_lanes 段まで）。
+    返す: ([(m, x, y, 幅, 高さ)]（x は格子の左端から）, 行の高さ, 入らなかった里程標)。"""
     pad = Inches(0.08)
-    out, lanes = [], []   # lanes: [(右端, 段の上, 段の高さ)]
+    out, lanes, over = [], [], []   # lanes: [(右端, 段の上, 段の高さ)]
     for m in sorted(ml, key=lambda m_: m_["m"]):
         cx = int(mw * (m["m"] - f_ + 0.5))
         tw = int(min(label_w(m["name"], pt) + pad, max(mw * 3, Inches(1.4)), grid_w))
         th = text_h(m["name"], tw - Inches(0.04), pt, pad=pad)
         lx = max(0, min(cx - tw // 2, int(grid_w) - tw))
         k = next((i for i, ln in enumerate(lanes) if ln[0] + Inches(0.04) <= lx), None)
+        if k is None and len(lanes) >= max_lanes:
+            over.append(m)
+            continue
         if k is None:
             top = (lanes[-1][1] + lanes[-1][2]) if lanes else 0
             lanes.append([0, top, th])
@@ -3057,7 +3113,7 @@ def mil_lanes(ml, mw, f_, grid_w, pt):
         tops.append(cur)
         cur += ln[2]
     fixed = [(m, lx, tops[k], tw, th) for m, lx, k, tw, th in out]
-    return fixed, Inches(0.22) + cur + Inches(0.04)
+    return fixed, Inches(0.22) + cur + Inches(0.04), over
 
 
 def phase_spans(model):
@@ -3108,19 +3164,45 @@ def draw_schedule(slide, model, x, y, w, h, pt=10):
     heads = [("year", hh1)] + ([("q", hh1)] if quarter else []) + [("month", hh1)]
     head_h = sum(hh for _, hh in heads)
     ml = [m for m in model["milestones"] if m["m"] is not None and f_ <= m["m"] <= to_]
-    labels = {p["id"]: f"{p['id']} {p['name']}" for p in ph}
+    # 行の名前: 大日程のフェーズは名前だけ（ID を出すと名前に置き換えられて「提案と契約 提案と契約」になる）。WBS の作業は番号も
+    labels = {p["id"]: (f"{p['id']} {p['name']}" if p["id"].startswith("WBS") else (p["name"] or p["id"])) for p in ph}
+    # 里程標の名前は◆の下に 2 段まで。入らない分は「里程標の一覧」（名前・日付）の小さな表を大日程の表の下に置く。
+    # フェーズが多くて入らなければ名前の段を 1 段・0 段に減らし、それでも一覧が入らなければ一覧は次の枚（model["_ms_over"]、呼ぶ側が足す）
+    lst_cols = ["里程標", "日付"] * 2
+    lst_w = [3, 1.2, 3, 1.2]
 
-    def fit(name_w, gate_w):
+    def lst_rows(ov):
+        r_ = [[m["name"], m["date"] or _ym_text(m["m"])] for m in sorted(ov, key=lambda m_: m_["m"])]
+        half = (len(r_) + 1) // 2
+        return [r_[i] + (r_[i + half] if i + half < len(r_) else ["", ""]) for i in range(half)]
+
+    def fit(name_w, gate_w, lanes_):
         mw = (w - name_w - gate_w) / n
-        mil_h = mil_lanes(ml, mw, f_, w - name_w - gate_w, pt)[1] if ml else 0
+        mil_h = mil_lanes(ml, mw, f_, w - name_w - gate_w, pt, lanes_)[1] if ml else 0
         need = [max(Inches(0.38), int(row_height([labels[p["id"]], p["gate"] or "—"], [int(name_w), int(gate_w)], tp) * ROW_SCALE)) for p in ph]
         return mw, mil_h, need, head_h + mil_h + sum(need)
 
     # フェーズの名前と関門の列を広げて行の高さを抑える（月の列は 0.42in 以上を残す）。入る最初の幅を採る
     cands = [(Inches(a_), Inches(b_)) for a_, b_ in ((2.3, 1.5), (2.8, 1.8), (3.3, 2.0))]
     cands = [c for c in cands if (w - c[0] - c[1]) / n >= Inches(0.42)] or cands[:1]
-    name_w, gate_w = next((c for c in cands if fit(*c)[3] <= h), cands[-1])
-    mw, mil_h, need, _ = fit(name_w, gate_w)
+    h0, choice = h, None
+    for lanes_ in ((MIL_LANES, 1, 0) if ml else (MIL_LANES,)):
+        for here in (True, False):
+            for c in cands:
+                ov_ = mil_lanes(ml, (w - c[0] - c[1]) / n, f_, w - c[0] - c[1], pt, lanes_)[2] if ml else []
+                lh_ = (table_height(lst_rows(ov_), lst_w, w, SIZES["note"]) * ROW_SCALE + Inches(0.12)) if (ov_ and here) else 0
+                if fit(*c, lanes_)[3] <= h0 - lh_:
+                    choice = (c, lanes_, here, lh_)
+                    break
+            if choice:
+                break
+        if choice:
+            break
+    if choice is None:
+        choice = (cands[-1], 0, False, 0)
+    (name_w, gate_w), mlanes, list_here, lst_h = choice
+    h = h0 - lst_h
+    mw, mil_h, need, _ = fit(name_w, gate_w, mlanes)
     room = h - head_h - mil_h
     extra = max(0, room - sum(need)) / max(1, len(ph))
     rows_h = [int(min(nd + extra, max(nd, Inches(0.75)))) for nd in need]
@@ -3262,7 +3344,17 @@ def draw_schedule(slide, model, x, y, w, h, pt=10):
             items.append({"type": "tag", "x": max(tx, xs[0] + Inches(0.03)), "y": ry + (rh - Inches(0.26)) // 2, "text": txt_, "dash": dash})
     if ml:
         my = ys[-1] + rows_h[-1] if ph else y + head_h
-        placed, _ = mil_lanes(ml, mw, f_, w - name_w - gate_w, pt)
+        placed, _, over = mil_lanes(ml, mw, f_, w - name_w - gate_w, pt, mlanes)
+        for k, m in enumerate(over):   # 名前の入らない里程標も◆は月の列に置く（名前と日付は下の一覧）
+            cx = xs[m["m"] - f_] + int(mw / 2)
+            d_ = Inches(0.18)
+            items.append({"type": "node", "id": f"MSo{k}", "role": f"里程標:{m['name']}", "x": cx - d_ // 2, "y": my + Inches(0.04), "w": d_, "h": d_,
+                          "text": "", "style": "milestone", "shape": "diamond"})
+        model["_ms_over"] = [] if list_here else over
+        if over and list_here:
+            ty_ = y + int(sum(hts)) + Inches(0.12)
+            tb_ = table(slide, x, ty_, w, lst_cols, lst_rows(over), widths=lst_w, pt=SIZES["note"])
+            tb_.name = "表:里程標の一覧"
         for k, (m, lx, ly, tw_, th_) in enumerate(placed):
             cx = xs[m["m"] - f_] + int(mw / 2)
             d_ = Inches(0.18)
@@ -3307,6 +3399,10 @@ def r_master_schedule(deck, root, sec):
     note = "・".join(([sec["note"]] if sec.get("note") else []) + schedule_notes(model))
     s = deck.add("図・表", _msg(sec, schedule_title(model)), covers=sec.get("covers"), detail=sec.get("detail"), note=note, source=sec.get("source_label"))
     draw_schedule(s, model, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
+    if model.get("_ms_over"):   # 大日程の表の下に入らなかった里程標の名前と日付
+        ov = sorted(model["_ms_over"], key=lambda m_: m_["m"])
+        paged_table(deck, f"里程標の一覧 {len(ov)} 件（大日程の続き。◆は大日程の月の列にある）", ["里程標", "日付"],
+                    [[m["name"], m["date"] or _ym_text(m["m"])] for m in ov], widths=[4, 1.5], detail=sec.get("detail"), source=sec.get("source_label"))
 
 
 def select_items(root, sec):
@@ -3609,9 +3705,19 @@ def layout_stack(series, x, y, w, h, pt=SIZES["box"]):
             hh = max(int(area * v / mx), Inches(0.04))
             base -= hh
             items.append({"type": "node", "id": f"棒:{k + 1}年目:{name}", "role": "棒", "x": bx, "y": base, "w": bw, "h": hh, "text": "", "style": styles[j]})
-            if hh >= Inches(0.22):
-                items.append({"type": "text", "x": bx + bw + Inches(0.04), "y": base + hh // 2 - Inches(0.13), "w": slot - bw - Inches(0.1), "h": Inches(0.26),
-                              "text": f"{name} {fmt_cell(v / 10000, 'money')} 万", "pt": 10, "color": "muted", "valign": "middle"})
+            # 区分の額の札: 幅は文字から測る。棒の右に 1 行で入ればそこ、入らなければ棒の中に 2 行（区分の名前と額）、それも無理なら出さない（表にある）
+            one = f"{name} {fmt_cell(v / 10000, 'money')} 万"
+            two = [name, f"{fmt_cell(v / 10000, 'money')} 万"]
+            side_w = slot - bw - Inches(0.1)
+            if hh >= Inches(0.26) and label_w(one, 10) + Inches(0.06) <= side_w:
+                items.append({"type": "text", "x": bx + bw + Inches(0.04), "y": base + hh // 2 - Inches(0.13), "w": int(label_w(one, 10) + Inches(0.06)), "h": Inches(0.26),
+                              "text": one, "pt": 10, "color": "muted", "valign": "middle"})
+            elif hh >= Inches(0.5) and max(label_w(t_, 10) for t_ in two) + Inches(0.06) <= side_w:   # 右に 2 行
+                items.append({"type": "text", "x": bx + bw + Inches(0.04), "y": base + hh // 2 - Inches(0.22), "w": int(max(label_w(t_, 10) for t_ in two) + Inches(0.06)),
+                              "h": Inches(0.44), "text": "\n".join(two), "pt": 10, "color": "muted", "valign": "middle"})
+            elif hh >= Inches(0.5) and max(label_w(t_, 10) for t_ in two) + Inches(0.08) <= bw:
+                items.append({"type": "text", "x": bx, "y": base + hh // 2 - Inches(0.22), "w": bw, "h": Inches(0.44), "text": "\n".join(two), "pt": 10,
+                              "color": "paper" if styles[j] == "bar" else "ink", "align": "center", "valign": "middle", "name": "棒の札"})
         items.append({"type": "text", "x": bx - Inches(0.3), "y": base - lab_h, "w": bw + Inches(0.6), "h": lab_h, "text": f"{fmt_cell(tots[k] / 10000, 'money')} 万円",
                       "pt": pt, "bold": True, "align": "center", "valign": "middle"})
         items.append({"type": "text", "x": bx - Inches(0.3), "y": y + leg_h + lab_h + area + Inches(0.02), "w": bw + Inches(0.6), "h": lab_h, "text": f"{k + 1} 年目", "pt": pt, "align": "center"})
@@ -4172,6 +4278,7 @@ def layout_screen_map(user, scs, x, y, w, h, pt=10):
                      "pt": pt + 1, "style": "lane_head"})
     for i in range(len(rows)):
         items.append({"type": "edge", "from": "user", "to": f"scr{i}", "from_side": "right", "to_side": "left"})
+    total = max(Inches(0.6), total)   # 使う人の箱は 0.6in より低くしない。描く高さで積む（画面 1 つの人で帯に 1pt はみ出した）
     return items, total, total <= h
 
 
@@ -4656,13 +4763,34 @@ def line_cross_warnings(slide) -> list[dict]:
     for c in slide.shapes:
         if c.name.startswith(("線:", "戻る線:")) and hasattr(c, "begin_x"):
             nm_ = re.sub(r"（\d+/\d+）$", "", c.name)
+            if nm_.count("→") != 1:   # 業務フローの線（両端の手順が名前にある）だけ
+                continue
             edges_.setdefault(nm_, []).extend(_segments(c))
+    for k_, sg in edges_.items():   # 1 本の線を分けて描いた継ぎ目で交わりを見落とさないよう、同じ向きで続く線分をつなぐ
+        merged = True
+        while merged:
+            merged = False
+            for i in range(len(sg)):
+                for j in range(len(sg)):
+                    if i == j:
+                        continue
+                    (a, b), (c, d) = sg[i], sg[j]
+                    same_x = abs(a[0] - b[0]) < 1 and abs(c[0] - d[0]) < 1 and abs(a[0] - c[0]) < 1
+                    same_y = abs(a[1] - b[1]) < 1 and abs(c[1] - d[1]) < 1 and abs(a[1] - c[1]) < 1
+                    if (same_x or same_y) and (abs(b[0] - c[0]) < 1 and abs(b[1] - c[1]) < 1):
+                        sg[i] = (a, d)
+                        del sg[j]
+                        merged = True
+                        break
+                if merged:
+                    break
     names = list(edges_)
     out = []
     for i, a in enumerate(names):
-        ea = set(a.split(":", 1)[1].split("→"))
+        fa, ta = a.split(":", 1)[1].split("→")
         for b in names[i + 1:]:
-            if ea & set(b.split(":", 1)[1].split("→")):
+            fb, tb = b.split(":", 1)[1].split("→")
+            if fa == fb or ta == tb:   # 同じ所から出る・同じ所へ入る線は途中で合わさるので数えない
                 continue
             if any(_segs_cross(g1, g2) for g1 in edges_[a] for g2 in edges_[b]):
                 out.append({"kind": "線どうしが交わる（警告）", "shape": a, "text": b})

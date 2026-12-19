@@ -604,3 +604,73 @@ def test_試しの業務フローは全ての枚で線が箱の文字も条件�
                 if it.get("role") == "別の枚" and "<" in i_:
                     tgt = byid.get(i_.split("<", 1)[1])
                     assert tgt is None or it["x"] == tgt["x"] or it["x"] + it["w"] <= tgt["x"] + rs.Inches(0.3), (bp["id"], i_)   # 行き先の列（上下）か、すぐ左
+
+
+def test_戻る線に原本に無い差し戻しの札を付けず_部署のある人は社内と推す():
+    shs = {"SH-19": {"id": "SH-19", "role": "経理の課長（与信の承認）", "dept": "経理"},
+           "SH-08": {"id": "SH-08", "role": "医療機関の担当者", "dept": "医療機関（病院）"}}
+    rules = [("医療機関", ["医療機関の担当者", "医療機関"], "SH-08", "社外の人")]
+    assert rs.side_guess(shs["SH-19"], rules) == "社内の人"
+    assert rs.side_guess(shs["SH-08"], rules) == "社外の人"
+    assert rs.side_guess({"role": "だれか"}, rules) is None
+    bp = {"id": "BP-09", "name": "見本", "flow": {"steps": [
+        {"id": "BP-09-S01", "kind": "start", "actor": "SH-19", "step": "始まる"},
+        {"id": "BP-09-S02", "kind": "decision", "actor": "SH-19", "step": "通るか", "branch": [{"when": "通る", "to": "S04"}, {"when": "通らない", "to": "S03"}]},
+        {"id": "BP-09-S03", "kind": "task", "actor": "SH-19", "step": "直す", "next": "S02"},
+        {"id": "BP-09-S04", "kind": "end", "outcome": "OC-1"}]}, "outcomes": [{"id": "OC-1", "result": "終わる"}]}
+    lanes, nodes, edges, notes = rs.parse_flow(bp, shs, {}, rules)
+    assert not any("差し戻し" in (e.get("label") or "") for e in edges)
+    assert any(e.get("back") and not e.get("label") for e in edges)          # 戻る線はあるが札は無い（原本に when が無い）
+    assert {l["type"] for l in lanes} == {"社内の人"}
+
+
+def test_レーンの見出しも禁則():
+    t = rs.role_text({"role": "経理の課長（与信の承認）"})
+    assert not any(ln[-1:] in rs.OPEN_P for ln in t.split("\n")[:-1]) and not any(ln[:1] in rs.CLOSE_P for ln in t.split("\n")[1:]), t
+
+
+def test_線どうしの交わりは警告_同じ出口と同じ入口は数えない():
+    s = _blank_slide()
+    n = lambda i, x, y: {"type": "node", "id": i, "role": "手順", "x": rs.Inches(x), "y": rs.Inches(y), "w": rs.Inches(0.8), "h": rs.Inches(0.4),
+                         "text": i, "shape": "rect", "style": "node", "pt": 10}
+    rs.draw_layout(s, [n("A", 1, 2), n("B", 4, 2), n("C", 2.5, 1), n("D", 2.5, 3),
+                       {"type": "edge", "from": "A", "to": "B", "from_side": "right", "to_side": "left", "name": "線:A→B"},
+                       {"type": "edge", "from": "C", "to": "D", "from_side": "bottom", "to_side": "top", "name": "線:C→D"},
+                       {"type": "edge", "from": "A", "to": "D", "from_side": "bottom", "to_side": "left", "name": "線:A→D"}])
+    w = rs.line_cross_warnings(s)
+    assert [(x["shape"], x["text"]) for x in w] == [("線:A→B", "線:C→D")]
+    assert rs.line_crossings(s) == []   # 箱は横切らない（警告だけ）
+
+
+def test_入りの印は上下に空きが無ければ行き先の箱の上に重ねる():
+    lane = {"key": "L", "role": "L", "type": "社内の人"}
+    nodes = [dict(id="X", kind="step", col=0, lane=lane, tbd=False, text="x", box="x", box_short="x", means=None, fn=[], num=1),
+             dict(id="off", kind="offpage", col=0, lane=lane, tbd=False, text="1 枚目から", _in_to="X", _above="X", num=0)]
+    sides = rs.flow_sides(nodes, [{"from": "off", "to": "X"}], ["L"])
+    assert [(fs, ts) for _, fs, ts, _ in sides] == [("bottom", "top")]
+    its, _ = rs.layout_flow([lane], nodes, [{"from": "off", "to": "X"}], rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN)
+    a, b = (next(i for i in its if i.get("id") == k and i["type"] == "node") for k in ("off", "X"))
+    assert a["x"] == b["x"] and a["y"] + a["h"] < b["y"]   # 同じ列で箱の上
+
+
+def test_大日程は里程標の名前を_2_段まで_フェーズは名前だけ():
+    ms = [{"name": f"里程標の名前 {i}", "date": f"2027-0{1 + i % 3}-1{i}"} for i in range(9)]
+    model = rs.schedule_model({"master_schedule": {"phases": [{"id": "PH-01", "name": "提案と契約", "start": "2027-01", "end": "2027-03"}]}, "milestones": ms})
+    placed, _, over = rs.mil_lanes(model["milestones"], rs.Inches(0.5), model["from"], rs.Inches(8), 10)
+    assert len({y for _, _, y, _, _ in placed}) <= 2 and len(placed) + len(over) == 9 and over
+    s = _blank_slide()
+    rs.draw_schedule(s, model, rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, rs.BODY_BOTTOM - rs.BODY_TOP)
+    cells = [c.text for sh in s.shapes if sh.has_table for r in sh.table.rows for c in r.cells]
+    assert "提案と契約" in cells and not any("PH-01" in c for c in cells)
+    names = {sh.name for sh in s.shapes}
+    assert "表:里程標の一覧" in names or model.get("_ms_over")   # 入らない分は表の下の一覧か、次の枚の一覧
+
+
+def test_総額の棒の札は文字の幅で測り_枠からあふれない():
+    its = rs.layout_stack([("初期費用", [3750000, 0, 0, 0, 0]), ("開発費", [0] * 5), ("ランニング", [39060000] * 5)],
+                          rs.MARGIN, rs.Inches(3.5), rs.W - 2 * rs.MARGIN, rs.Inches(3.4))
+    labs = [i for i in its if i["type"] == "text" and "ランニング" in str(i["text"]) and i["text"] != "ランニング"]
+    assert len(labs) == 5
+    for i in labs:
+        assert all(rs.label_w(ln, 10) <= i["w"] for ln in str(i["text"]).split("\n"))
+        assert i["x"] + i["w"] <= rs.W - rs.MARGIN

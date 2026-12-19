@@ -19,7 +19,8 @@
   P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
      画面や自動の手順に機能（fn）が無い・手順の業務の区分（phase）が phases に無い / P2 誰が（actor）・きっかけ（trigger）・終わり（outcomes）・業務の区分（phases）が分からない
   S  図の短い名前（label）: 20 字を超える・40 字を超える文に label が無い（図の箱が大きくなる）。業務フローの手順は 20 字を超えて label が無いとエラー
-  V  想定の画面（functional-requirements の screens）: V1 画面が原本に無い機能・人・業務を指す / V2 人が画面で使う機能がどの画面にも無い・screens が無い（--release req ではエラー）
+  V  想定の画面（functional-requirements の screens）: V1 画面が原本に無い機能・人・業務・遷移先（to）を指す / V2 人が画面で使う機能がどの画面にも無い・screens が無い（--release req ではエラー）/
+     V3 種類「画面」の機能要件が残っている（画面は画面一覧に一本化。移す案を出す）・共通の画面（templates/checklists/common-screens.yaml）が画面一覧に無い
   J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
   W  詳細な WBS（plan の wbs）: W1 フェーズ・タスクが無い・schedule に無いフェーズ・日付の前後が逆 /
      W2 担当・成果物・予定の日付が無い・状況と実績が合わない・schedule の下の段と二重・フェーズの期間の外
@@ -46,6 +47,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import render_forms  # noqa: E402
+import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
 
 ID_RE = re.compile(
     r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
@@ -716,7 +718,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 
 
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
-             "phases", "master_schedule", "gantt", "screen_map", "estimate", "risks", "rfp")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -1151,13 +1153,14 @@ def check_wbs(repo: "Repo", rep: Report):
         (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 
-SCREEN_TYPES = ("一覧", "登録・更新", "照会", "承認", "帳票の出力", "ダッシュボード", "設定", "ログイン・認証", "取り込み")
+SCREEN_TYPES = req_model.SCREEN_TYPES + tuple(req_model.OLD_TYPES)   # 「一覧」は前の呼び名（検索と一覧として読む）
 SCREEN_DEVICES = ("PC", "スマートフォン", "タブレット")
 
 
 def check_screens(repo: "Repo", rep: Report, release: str | None):
-    """V1 想定の画面（functional-requirements の screens）が原本に無い機能・人・業務を指す（エラー）/
-    V2 人が画面で使う機能がどの画面にも無い・screens が無い（警告。--release req では screens が無いとエラー）。"""
+    """V1 想定の画面（functional-requirements の screens）が原本に無い機能・人・業務・遷移先を指す（エラー）/
+    V2 人が画面で使う機能がどの画面にも無い・screens が無い（警告。--release req では screens が無いとエラー）/
+    V3 種類「画面」の機能要件が残っている・共通の画面の点検表の画面が無い（警告。オーナー指摘 2026-12-20）。"""
     where = repo.rp("functional-requirements.yaml")
     doc = repo.r("functional-requirements.yaml")
     if not isinstance(doc, dict) or not items_of(doc):
@@ -1168,6 +1171,8 @@ def check_screens(repo: "Repo", rep: Report, release: str | None):
     procs = [b for b in ((br_doc or {}).get("processes") or [] if isinstance(br_doc, dict) else []) if isinstance(b, dict)]
     bps = {_s(b.get("id")) for b in procs}
     screens = [x for x in (doc.get("screens") or []) if isinstance(x, dict)] if isinstance(doc.get("screens"), list) else []
+    for mv in req_model.screen_kind_moves(doc):   # 画面は画面一覧に一本化した（機能要件の種類「画面」は廃止）
+        rep.warn("V3", where, f"機能要件 {mv['fn']}「{mv['name']}」の種類が「画面」。画面は画面一覧（screens）に一本化した。案: {mv['proposal']}")
     if not screens:
         msg = "想定の画面一覧（screens）が無い（システム要件で何がどう作られるかが見えない）"
         (rep.err if release == "req" else rep.warn)("V2", where, msg)
@@ -1196,6 +1201,10 @@ def check_screens(repo: "Repo", rep: Report, release: str | None):
             b = _s(b)
             if b and b != "TBD" and bps and b not in bps:
                 rep.err("V1", where, f"画面 {sid} の業務 {b} が業務要件に無い")
+        ids = {_s(x.get("id")) for x in screens}
+        for t in as_list(sc.get("to")):
+            if _s(t) and _s(t) != "TBD" and _s(t) not in ids:
+                rep.err("V1", where, f"画面 {sid} の遷移先 {t} が画面一覧に無い")
         if _s(sc.get("type")) and _s(sc.get("type")) not in SCREEN_TYPES:
             rep.warn("V2", where, f"画面 {sid} の種類「{sc.get('type')}」が決まった語（{'・'.join(SCREEN_TYPES)}）に無い")
         for dv in as_list(sc.get("device")):
@@ -1209,11 +1218,18 @@ def check_screens(repo: "Repo", rep: Report, release: str | None):
                     if _s(f):
                         need.setdefault(_s(f), f"{_s(st.get('id'))} の画面の手順")
     for fid, it in fns.items():
-        if _s(it.get("kind")) == "画面":
+        if _s(it.get("kind")) == "画面" and _s(it.get("status")) != "削除":
             need.setdefault(fid, "機能要件の kind が画面")
     missing = [f"{f}（{why}）" for f, why in need.items() if f not in on_screen]
     if missing:
         rep.warn("V2", where, f"人が画面で使う機能がどの画面にも載っていない: {len(missing)} 件（{', '.join(missing[:6])}{' ほか' if len(missing) > 6 else ''}）")
+    for x in req_model.rows(doc, "screens_excluded"):
+        if not _s(x.get("reason")):
+            rep.warn("V3", where, f"共通の画面の除外 {_s(x.get('id')) or '?'} に理由（reason）が無い（理由が無いと点検する）")
+    for g in req_model.common_screen_gaps(doc, br_doc):
+        at = f"（当てはまる業務: {g['where']}）" if g["where"] else ""
+        rep.warn("V3", where, f"共通の画面 {g['id']}「{g['name']}」が画面一覧に無い{at}。{g['why']}。足し方: {g['hint']}。"
+                              f"要らなければ screens_excluded に id と理由を書く")
 
 
 def field_of(row: dict, path: str):
@@ -1257,8 +1273,8 @@ def check_lists(repo: Repo, rep: Report, release: str | None):
             rows = rows if isinstance(rows, list) else None
             bad: dict[str, list[str]] = {}
             for row in rows or []:
-                if not isinstance(row, dict):
-                    continue
+                if not isinstance(row, dict) or (str(row.get("status") or "") == "削除" and c.get("field") != "status"):
+                    continue   # 消した行（ID を使い回さないために残す行）は、選択肢の値を見ない
                 v = field_of(row, str(c.get("field")))
                 if v in (None, "") or isinstance(v, (list, dict)):
                     continue

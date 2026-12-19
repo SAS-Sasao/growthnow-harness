@@ -15,7 +15,8 @@
 #   - 案件の様式（発注元・社内）は docs/templates/ に置き、docs/templates/templates.yaml に同じ形で書く。同じ id なら案件の様式が勝つ
 #   - Word: parts の name（か heading）で様式の見出しを探して原本を入れる。key・where・cols で原本の値を絞る。原本の無い節は「未記入」
 #   - Excel: sheets（シート・見出しの行・列 → 項目）か writer（wbs・nfr_grade）
-# - xlsx: 自前の様式の Excel の作り方（form の無い文書）。wbs は plan.yaml の wbs から WBS の Excel を作る（tools/wbs_sheet.py）
+# - xlsx: 自前の様式の Excel の作り方（form の無い文書）。wbs は plan.yaml の wbs から WBS の Excel を作る（tools/wbs_sheet.py）。
+#   req は機能要件（業務単位）・画面一覧・画面の遷移・状態のシート（tools/req_sheet.py）
 #   - form のある文書は、原本の meta.renders_to ではなく expects で章に入れる（同じ原本の別の見せ方のため）
 # - formats の pptx: tools/render.py が tools/render_slides.py を呼んで作る。対応表は templates/slides/ の YAML（document.id が文書の ID）。
 #   pptx の文書のプロパティに元にした原本の指紋と生成器の版を書き、render.py --check が今の原本と比べる（無い・古い・網羅の残り → エラー）
@@ -166,7 +167,8 @@ documents:
     summary: "システムで何を実現するか。システム化の範囲、機能要件、想定の画面一覧（画面数と各画面の機能）、非機能要件、アーキテクチャ全体図、技術スタックの案、未決と問合せ"   # 記載概要（成果物一覧の列。発注元にも見せる）
     file_name: システム要件定義書
     stage: 要件定義
-    formats: [html, pptx]   # pptx は templates/slides/r02.yaml（Word はやめた。2026-12-19 オーナー決定）
+    formats: [html, pptx, xlsx]   # pptx は templates/slides/r02.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は機能要件（業務単位）・画面一覧・画面の遷移・状態のシート（tools/req_sheet.py。2026-12-20）
+    xlsx: req   # tools/req_sheet.py
     template: 仮の様式（IPA の要件定義の資料・非機能要求グレードの区分を参考にする予定。原典とは未照合）。スライドの非機能要件は扉の 1 枚だけで、全件は DOC-R11-IPA（活用シート）と HTML
     parts:
       - part: "1"
@@ -177,15 +179,16 @@ documents:
       - part: "2"
         name: 機能要件
         expects: [docs/01-requirements/03-system/functional-requirements.yaml]
-        skip_keys: [screens]   # 想定の画面は次の章（2.1）に出す
+        skip_keys: [screens, screens_excluded]   # 想定の画面は次の章（2.1）に出す
         figures:
           - {kind: interfaces, purpose: "外部のシステム・取引先と、何をどちら向きにやり取りするか", detail: "下の機能要件の表（種類 = 外部IF）"}
       - part: "2.1"
         name: 画面（想定）
         expects: [docs/01-requirements/03-system/functional-requirements.yaml]
-        keys: [screens]        # 機能要件の YAML の screens だけを出す（meta に無くてもこの章に入る）。確定は設計（DOC-D01 4 章）
+        keys: [screens, screens_excluded]   # 機能要件の YAML の screens（と共通の画面の除外）だけを出す（meta に無くてもこの章に入る）。確定は設計（DOC-D01 4 章）
         figures:
           - {kind: screen_map, purpose: "誰がどの画面を使い、各画面にどの機能が載るか（何がどう作られるか）", detail: "下の想定の画面一覧"}
+          - {kind: screen_flow, purpose: "メニューからどの画面へ進み、検索と一覧 → 照会 → 登録・更新 とどう移るか（想定）", detail: "下の画面の遷移の表"}
       - part: "3"
         name: 非機能要件
         expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml]
@@ -355,7 +358,7 @@ documents:
       - {part: "1.6.1", name: 情報システム化の範囲, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: items, cols: [id, title, system_scope]}
       - {part: "1.7.1", name: システム停止時を想定した業務, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: items, cols: [id, title, continuity]}
       - {part: "2.1.1", name: 機能一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 機能}}
-      - {part: "2.2.1", name: 画面一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 画面}}
+      - {part: "2.2.1", name: 画面一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: screens, cols: [id, name, purpose, type, device, users]}   # 画面は画面一覧に一本化（2026-12-20）
       - {part: "2.3.1", name: 帳票一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 帳票}}
       - {part: "2.4.2", name: データ一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: データ}}
       - {part: "2.5.1", name: 外部インタフェース一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 外部IF}}

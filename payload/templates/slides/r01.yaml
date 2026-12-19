@@ -128,21 +128,24 @@ slides:
     covers: ["GUIDE:DD.5.1", "GUIDE:DD.5.1-*", "GUIDE:DD.5.3", "GUIDE:DD.5.3-*", "GUIDE:DD.5.4", "GUIDE:DD.5.4-*"]
 
   - type: table
-    title: "業務要件 {n} 件: いまの困りごとと、どう変えるか"
+    title: "業務要件 {n} 件: 課題と、どう変えるか"
     label: 業務要件
     source: docs/01-requirements/02-business/business-requirements.yaml
     columns:
       - {key: id, label: ID, width: 0.9}
       - {key: process, label: 業務, width: 0.8, align: c}
       - {key: title, label: 要件, width: 3.6}
-      - {key: problem, label: いまの困りごと, width: 3.4}
+      - {key: problem, label: 課題, width: 3.4}
       - {key: purpose, label: ねらい, width: 3.3}
     detail: DOC-R01 第 3 部（業務要件と業務フロー）・BR の全欄
     source_label: business-requirements.yaml の items
     covers: ["GUIDE:DD.3.1", "GUIDE:DD.3.1-*", "GUIDE:DD.5.5", "GUIDE:DD.5.5-*"]
 
-  - type: states          # 業務の対象の状態の遷移（判断のひし形と出口の条件。transitions の decision・when）
+  # 業務の対象の状態の遷移（判断のひし形と出口の条件。transitions の decision・when）。
+  # 図は残す（状態の数と分かれ目を一目で見せる）。遷移ごとの条件・判断・関わる機能の表は Excel に置く（2026-12-20 オーナー指摘）
+  - type: states
     source: docs/01-requirements/02-business/business-requirements.yaml
+    note: 詳細（遷移ごとのきっかけ・判断・条件・関わる機能）は システム要件定義書（Excel）の状態のシート
     detail: DOC-R01 第 3 部（業務要件と業務フロー）
     source_label: business-requirements.yaml の processes の states
 

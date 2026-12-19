@@ -145,7 +145,8 @@ def count_sizes(fr: dict) -> dict[str, tuple[int, str]]:
     if not isinstance(fr, dict):
         return out
     for unit, (key, kind, src) in COUNTERS.items():
-        rows = [r for r in (fr.get(key) or []) if isinstance(r, dict)] if isinstance(fr.get(key), list) else []
+        rows = [r for r in (fr.get(key) or []) if isinstance(r, dict) and str(r.get("status") or "").strip() != "削除"] \
+            if isinstance(fr.get(key), list) else []   # 消した行（ID を使い回さないため残す行）は数えない
         if not rows and key == "screens":
             continue
         n = len(rows) if kind is None else sum(1 for r in rows if str(r.get("kind") or "").strip() == kind)

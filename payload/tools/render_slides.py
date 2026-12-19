@@ -3435,6 +3435,8 @@ def select_items(root, sec):
             items.append(it)
     for key, pat in (sec.get("where") or {}).items():
         items = [it for it in items if re.search(str(pat), fmt_cell(_get(it, key)))]
+    if sec.get("by_process"):   # 業務単位: _process（業務の名前の並び）を足し、最初の業務の順に並べる（tools/req_model.py）
+        items = by_process(root, sec, items)
     for rule in reversed(sec.get("sort") or []):
         order = [str(x) for x in rule.get("order", [])]
         items.sort(key=lambda it: order.index(str(_get(it, rule["key"]))) if str(_get(it, rule["key"])) in order else len(order))
@@ -3983,7 +3985,7 @@ def r_tally(deck, root, sec):
         cnt[k] = cnt.get(k, 0) + 1
     rows = [[r] + [str(cnt.get((r, c), "")) or "" for c in cv] + [str(sum(cnt.get((r, c), 0) for c in cv))] for r in rv]
     rows.append(["計"] + [str(sum(cnt.get((r, c), 0) for r in rv)) for c in cv] + [str(len(items))])
-    title = _fill_title(sec["title"], rows, len(items), items)
+    title = _fill_title(len_fill(root, sec, sec["title"]), rows, len(items), items)
     s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
     widths = [sec.get("corner_width", 2.6)] + [1.3] * len(cv) + [1.0]
     tw = min(W - 2 * MARGIN, int(Inches(sum(widths) * 0.85)))
@@ -4358,9 +4360,12 @@ def r_screens(deck, root, sec):
             its_all += its
             y += hh + gap
         draw_layout(s, its_all)
-    trs = [[sc["name"], "、".join(sc["users"]), sc["kind"], "・".join(sc["devices"]), "、".join(n for n, _ in sc["fns"]) or "—", sc["id"]] for sc in scs]
-    paged_table(deck, f"画面の一覧 {len(scs)}（画面ごとの機能）", ["画面の名前", "使う人", "種類", "端末", "機能の名前", "ID"], trs,
-                [2.6, 2.0, 1.2, 1.4, 4.2, 0.9], detail=sec.get("detail"), source=sec.get("source_label"))
+    goes = screen_goes(root, sec)
+    trs = [[sc["name"], "、".join(sc["users"]), sc["kind"], "・".join(sc["devices"]), "、".join(n for n, _ in sc["fns"]) or "—",
+            goes.get(sc["id"]) or "—", sc["id"]] for sc in scs]
+    paged_table(deck, f"画面の一覧 {len(scs)}（画面ごとの機能と行き先）", ["画面の名前", "使う人", "種類", "端末", "機能の名前", "行き先の画面", "ID"], trs,
+                [2.3, 1.9, 1.1, 1.2, 3.3, 2.0, 0.8], detail=sec.get("detail"), source=sec.get("source_label"),
+                note="行き先の画面の（推定）は、遷移先の記載が無く画面の種類から推したもの")
 
 
 # ---------------------------------------------------------------- 状態の遷移（判断のひし形と出口の条件）
@@ -4474,6 +4479,8 @@ def r_states(deck, root, sec):
         title = f"{of}の状態: {len([o for o in order if not o.startswith('（')])} つ・遷移 {len(trs)}・分かれ目 {n_dec}"
         note = ("終わりの状態: " + "・".join(ends) + "。" if ends else "") + "◇ は分かれ目（出口ごとに条件・きっかけと誰が）。" + \
             ("原本の遷移に判断が無い所は、同じ状態から 2 つ以上に分かれる所を ◇ にした（推定）" if derived else "")
+        if sec.get("note"):   # 例: 遷移ごとの表（機能・条件）は Excel にある、の案内
+            note += ("" if note.endswith("。") else "。") + str(sec["note"])
         det = f"{sec['detail']}・{bp['id']}" if sec.get("detail") else bp["id"]
         rows = state_rows(order, trs, MARGIN, W - 2 * MARGIN)
         room = BODY_BOTTOM - BODY_TOP
@@ -4501,9 +4508,133 @@ def r_states(deck, root, sec):
         body_text(s, ["業務（processes）に states と transitions が無い"])
 
 
+# ---------------------------------------------------------------- 機能要件を業務単位に・画面の遷移図（オーナー指摘 2026-12-20）
+import req_model as RM  # noqa: E402  （HTML・Excel・spec_check と同じ組み立て）
+
+
+def by_process(root, sec, items):
+    """機能要件の行に _process（業務の名前の並び。複数の業務にまたがる機能は全部）を足し、最初の業務の順 → 原本の順に並べる。
+    業務は 機能要件 → 業務要件（br）→ 業務（process）でたどる。sec の by_process は業務要件の YAML。"""
+    br = load_yaml(root, sec["by_process"]) or {}
+    fr = {"items": [it for it in items if isinstance(it, dict)]}
+    fps = RM.fn_processes(fr, br)
+    names = RM.process_names(br)
+    rank = {b: i for i, b in enumerate(names)}
+    pos = {id(it): i for i, it in enumerate(items)}
+    for it in items:
+        ps = fps.get(str(it.get("id")), [])
+        it["_process"] = [names.get(b, b) for b in ps] or ["（業務が引けない）"]
+        it["_process_rank"] = rank.get(ps[0], len(rank)) if ps else len(rank) + 1
+        READ.add(sec["by_process"])
+    return sorted(items, key=lambda it: (it["_process_rank"], pos[id(it)]))
+
+
+def len_fill(root, sec, text):
+    """題の {len:欄}（原本のその欄の行の数。消した行は数えない。例 {len:screens} = 画面一覧の画面の数）。"""
+    if "{len:" not in str(text):
+        return text
+    d = load_yaml(root, sec["source"]) or {}
+    return re.sub(r"\{len:([^}]+)\}", lambda m_: str(len(RM.live(RM.rows(d, m_[1])))), str(text))
+
+
+def screen_goes(root, sec) -> dict:
+    """画面 → 行き先の画面の名前（推したものは「（推定）」）。"""
+    d = load_yaml(root, sec["source"]) or {}
+    scs = RM.live(RM.rows(d, sec.get("path", "screens")))
+    nm = {str(s.get("id")): str(s.get("label") or s.get("name") or s.get("id")) for s in scs}
+    out: dict[str, list[str]] = {}
+    for e in RM.screen_edges(scs):
+        out.setdefault(e["from"], []).append(nm.get(e["to"], e["to"]) + ("（推定）" if e["inferred"] else ""))
+    return {k: "、".join(v) for k, v in out.items()}
+
+
+SF_GX, SF_GY = Inches(0.5), Inches(0.24)   # 画面の遷移図: 列の間（縦の通り道）・段の間（横の通り道）
+
+
+def _sf_box_text(s):
+    ty = RM.stype(s)
+    return [{"t": str(s.get("label") or s.get("name") or s.get("id")), "bold": True},
+            {"t": f"［{ty or '種類 未定'}］ {s.get('id')}", "muted": True}]
+
+
+def screen_flow_plan(scs, edges, room_w, room_h, pt=10):
+    """画面の遷移図を枚に分けて配置する。返す: [(画面の並び, 箱 {id: (x, y)}, 線, 箱の幅, 箱の高さ)]（座標は図の左上から）。
+    1 枚に入る段の数を超えるときは、ログイン・メニューの下の枝ごとに枚を分ける（ログイン・メニューは枚ごとに描く）。"""
+    by = {str(s["id"]): s for s in scs}
+    ids = list(by)
+    layer = RM.screen_layers(scs, edges)
+    ncol = max(layer.values()) + 1 if layer else 1
+    bw = min(Inches(2.3), int((room_w - (ncol - 1) * SF_GX) / max(ncol, 1)))
+    bh = max(Inches(0.5), max(sum(text_h(line_text(l_), bw - Inches(0.12), pt, pad=0) for l_ in _sf_box_text(s)) + Inches(0.1) for s in scs))
+    max_rows = max(1, int((room_h - SF_GY) // (bh + SF_GY)))
+    types = {i: RM.stype(by[i]) for i in ids}
+    pages = RM.flow_pages(ids, types, edges, layer, max_rows)
+    out = []
+    for pg in pages:
+        sel = set(pg)
+        sub = [by[i] for i in pg]
+        es = [e for e in edges if e["from"] in sel and e["to"] in sel]
+        ly = RM.screen_layers(sub, es)
+        grid = RM.flow_grid(pg, es, ly)
+        nc = max(k for k, _ in grid.values()) + 1
+        bw_ = min(Inches(2.6), int((room_w - (nc - 1) * SF_GX) / nc))
+        boxes, routes = RM.flow_routes(grid, es, bw=bw_, bh=bh, gx=SF_GX, gy=SF_GY)
+        out.append((pg, boxes, routes, bw_, bh))
+    return out
+
+
+def r_screen_flow(deck, root, sec):
+    """想定の画面の遷移図: ログイン → メニュー → 検索と一覧 → 照会 → 登録・更新 の順に左から列を作り、遷移を矢印で結ぶ。
+    原本の遷移先（to）は実線、種類から推した遷移は破線（推定）。線は列の間・段の間だけを通り、箱を横切らない。戻る遷移は描かない。"""
+    d = load_yaml(root, sec["source"]) or {}
+    scs = [s for s in RM.live(RM.rows(d, sec.get("path", "screens"))) if s.get("id")]
+    if not scs:
+        s = deck.add("本文", f"{sec.get('label', '画面の遷移（想定）')}: 原本がまだ無い", covers=sec.get("covers"), detail=sec.get("detail"),
+                     source=sec.get("source_label"))
+        body_text(s, ["画面一覧（SC-NN）が無い。画面と遷移先を書くと、画面の遷移図が出る"])
+        return
+    READ.add(sec["source"])
+    edges = RM.screen_edges(scs)
+    n_inf = sum(1 for e in edges if e["inferred"])
+    room_w, room_h = W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP
+    plan = screen_flow_plan(scs, edges, room_w, room_h)
+    n_back = sum(1 for _, _, rs, _, _ in plan for r in rs if r["back"])
+    note = ("実線は記載した遷移先、破線は遷移先の記載が無く画面の種類から推した遷移（推定）。藍の塗りはログイン・メニュー"
+            + (f"。戻る遷移 {n_back} 本は描いていない" if n_back else "") + "。画面の項目と細かな遷移は設計で決める")
+    by = {str(s["id"]): s for s in scs}
+    for k, (pg, boxes, routes, bw, bh) in enumerate(plan):
+        t = f"画面の遷移（想定）: 画面 {len(scs)}・遷移 {len(edges)}" + (f"（うち推定 {n_inf}）" if n_inf else "")
+        if len(plan) > 1:   # メニューごとに枚を分けた。題にどのメニューからかを書く
+            menus = [str(by[i].get("label") or by[i].get("name")) for i in pg if RM.stype(by[i]) == "メニュー"]
+            t = (t + "。" if k == 0 else "画面の遷移（想定・続き）: ") + ("・".join(menus) or "その他の画面") + f"から（{k + 1}/{len(plan)}）"
+        sel = set(pg)
+        outs = [e for e in edges if e["from"] in sel and e["to"] not in sel   # 枚をまたぐ遷移（行き先が別の枚）は注記に名前で書く
+                and RM.stype(by[e["from"]]) not in RM.HUB_TYPES]                # ログイン → 別のメニュー は枚ごとに描くので除く
+        nm = lambda i: str(by[i].get("label") or by[i].get("name") or i)  # noqa: E731
+        pnote = note + ("。別の枚へ続く遷移: " + "、".join(f"{nm(e['from'])} → {nm(e['to'])}" for e in outs) if outs else "")
+        s = deck.add("図・表", t, covers=sec.get("covers") if k == 0 else None, detail=sec.get("detail"), note=pnote, source=sec.get("source_label"))
+        x0, y0 = MARGIN, BODY_TOP
+        shapes = {}
+        for i, (x, y) in boxes.items():
+            sc = by[i]
+            hub = RM.stype(sc) in RM.HUB_TYPES
+            st = dict(STYLE["system" if hub else ("tbd" if "未決" in str(sc.get("name")) else "node")])
+            shapes[i] = box(s, x0 + x, y0 + y, bw, bh, _sf_box_text(sc), pt=10, name=f"画面遷移:{i}", **st)
+        for r in routes:
+            if r["back"] or len(r["pts"]) < 2:
+                continue
+            pts = [(x0 + px, y0 + py) for px, py in r["pts"]]
+            n = len(pts) - 1
+            for j in range(n):
+                _seg(s, pts[j], pts[j + 1], (shapes[r["from"]], "right") if j == 0 else None, (shapes[r["to"]], "left") if j == n - 1 else None,
+                     arrow=j == n - 1, dash=r["inferred"], name=f"線:{r['from']}→{r['to']}（{j + 1}/{n}）")
+
+
 RENDERERS = {"master_schedule": r_master_schedule, "tally": r_tally, "gates": r_gates, "wbs": r_wbs, "checklist_map": r_checklist_map, "org": r_org, "arch": r_arch, "table": r_table, "matrix": r_matrix, "compare": r_compare, "flow": r_flow,
              "money": r_money, "nfr_grade": r_nfr, "bullets": r_bullets, "appendix": r_appendix, "guide_map": r_guide_map,
              "points": r_points, "screens": r_screens, "states": r_states}
+RENDERERS["screen_flow"] = r_screen_flow
+TYPE_LABEL["screen_flow"] = "画面の遷移図"
 
 # ---------------------------------------------------------------- 人が読む成果物の置き場（オーナーの指示 2026-12-19）
 STAGE_DIRS = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test", "B": "50-build", "I": "60-infra"}
@@ -4547,6 +4678,7 @@ def mapping_sources(mapping_path: pathlib.Path) -> list:
     for sec in m.get("slides", []):
         src = sec.get("source")
         vals = [src] if isinstance(src, str) else list(src.values()) if isinstance(src, dict) else []
+        vals += [sec[k] for k in ("by_process", "states_source") if isinstance(sec.get(k), str)]   # 業務単位の表・画面の遷移が引く業務要件
         out += [v for v in vals if isinstance(v, str) and v.endswith((".yaml", ".yml"))]
     return list(dict.fromkeys(out))
 
@@ -4560,6 +4692,7 @@ def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLA
     m = yaml.safe_load(pathlib.Path(mapping_path).read_text(encoding="utf-8"))
     files = [pathlib.Path(__file__).resolve(), pathlib.Path(DS.__file__).resolve(), DS.STYLE, pathlib.Path(template), pathlib.Path(mapping_path)]
     files += [CHECKLISTS / c["file"] for c in m.get("checklists", [])]
+    files += [pathlib.Path(RM.__file__).resolve(), RM.COMMON_SCREENS]   # 機能要件の業務単位・画面の遷移の組み立て
     h = hashlib.sha256()
     for f in files:
         h.update(f.name.encode() + b"\0" + (f.read_bytes() if f.exists() else b"(none)") + b"\0")
@@ -4695,7 +4828,7 @@ def _inner(shp):
     return w, h
 
 
-FLOW_BOX = ("手順:", "分岐:", "開始:", "終了:", "別の枚:")
+FLOW_BOX = ("手順:", "分岐:", "開始:", "終了:", "別の枚:", "画面遷移:")
 
 
 def _segments(shp):

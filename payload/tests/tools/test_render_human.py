@@ -109,7 +109,8 @@ def test_人は呼び名で出す_ID_の列も文の中も(tmp_path):
 def test_文の列に_ID_が出ない_名前に言い換え参照だけの_ID_は消す(tmp_path):
     _, out, _ = built(tmp_path)
     r02 = next(out.rglob("DOC-R02_*.html")).read_text(encoding="utf-8")
-    cells = re.findall(r'<td class="c-(?:text|mid|long)[^"]*" data-label="(?:説明|決まり|例外)">(.*?)</td>', r02, re.S)
+    # 機能要件の表の説明の列は「処理概要」（業務単位の表。2026-12-20 オーナー指摘の言い方）
+    cells = re.findall(r'<td class="c-(?:text|mid|long)[^"]*" data-label="(?:説明|処理概要|決まり|例外)">(.*?)</td>', r02, re.S)
     assert cells, "説明・規則・例外の列が表に無い"
     for c in cells:
         assert not ID_FORM.search(visible(c)), visible(c)
@@ -129,7 +130,7 @@ def test_文の列は横に広く_列の多い表でも列のまま出す(tmp_pa
     heads = re.findall(r'<th class="([^"]*)" scope="col">([^<]*)</th>', table)
     classes = {label: cls for cls, label in heads}
     labels = [label for _, label in heads]
-    for want in ("説明", "決まり", "例外"):   # 行の下に回さず、列として横に並ぶ
+    for want in ("処理概要", "決まり", "例外"):   # 行の下に回さず、列として横に並ぶ（説明の列は業務単位の表で「処理概要」）
         assert want in labels, (want, labels)
     assert any("w-desc" in c for c in classes.values()) and any("w-rule" in c for c in classes.values())
     css = (out / "assets/doc.css").read_text(encoding="utf-8")

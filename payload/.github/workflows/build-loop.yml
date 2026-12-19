@@ -1,0 +1,35 @@
+name: build-loop
+# Issue にラベル loop:run を付けると、凍結した仕様で BDD のループを 1 周回す（Skill build-loop）
+# 要るもの: リポジトリの secret CLAUDE_CODE_OAUTH_TOKEN（`claude setup-token` で作る）
+on:
+  issues:
+    types: [labeled]
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+jobs:
+  loop:
+    if: github.event.label.name == 'loop:run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # ヘッドレスで Subagent の完了を待たずに終わるのを防ぐ（cc-sier の決まり #618）
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+      # hooks がオーケストレーターの書き込みを止め、Stop で速い検査を回す
+      GROWTHNOW_LOOP: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            /build-loop ${{ github.event.issue.number }}
+            Issue の本文に対象の feature が書いてある。リポジトリの CLAUDE.md と .claude/skills/build-loop/SKILL.md に従う。
+          claude_args: "--max-turns 120"

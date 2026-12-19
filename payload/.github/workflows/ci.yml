@@ -1,0 +1,21 @@
+name: ci
+# 単体テスト・ステップ定義・検査のスクリプトのテストと、単体テスト仕様（UT）との対応
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: テスト
+        run: |
+          set -o pipefail
+          uv run pytest -q
+      - name: 単体テストと単体テスト仕様の対応
+        run: uv run python tools/spec_check.py --build

@@ -1,0 +1,71 @@
+# 汎用版が案件のリポジトリへ何を配るかの定義。/new-project と /sync-projects が読む。
+#
+# - sync:     汎用版が持つファイル。/sync-projects が上書きする（案件の側で変えていたら衝突として PR に出す）
+# - template: 作るときに 1 度だけコピーするファイル。以降は案件が持つ。/sync-projects は触らない
+# - 置き換え: template のファイルの {{KEY}} を、作るときの答えで置き換える（KEY は下の placeholders）
+#
+# どちらにも当たらないファイルは配らない。sync と template の両方に当たるときは sync が勝つ。
+
+version: 0.2.0
+topic: growthnow-project        # 作った案件のリポジトリに付ける GitHub のトピック。/sync-projects の一覧はこれで引く
+
+placeholders:
+  PROJECT_NAME: 案件の名前（日本語可）
+  REPO: リポジトリ名（owner/name）
+  REPO_NAME: リポジトリ名（name だけ）
+  CUSTOMER: 顧客の呼び方（記号可）
+  PROJECT_TYPE: standard | migration
+  CREATED: 作った日（YYYY-MM-DD）
+  INFRA_REPO: インフラのリポジトリ（owner/name。作らないときは空）
+
+payloads:
+  app:
+    dir: payload
+    sync:
+      - .claude/HARNESS.md
+      - .claude/agents/**
+      - .claude/skills/**
+      - .claude/hooks/**
+      - .claude/rules/**
+      - .claude/settings.json
+      - tools/**
+      - tests/tools/**
+      - tests/conftest.py
+      - .github/workflows/**
+      - .github/ISSUE_TEMPLATE/**
+      - docs/documents.yaml
+    template:
+      - CLAUDE.md
+      - README.md
+      - project.yaml
+      - pyproject.toml
+      - uv.lock
+      - .gitignore
+      - .mcp.json
+      - .github/CODEOWNERS
+      - docs/**
+      - specs/**
+      - src/**
+      - db/**
+      - tests/steps/**
+      - tests/e2e/**
+      - tests/unit/**
+  infra:
+    dir: payload-infra
+    sync:
+      - .claude/HARNESS.md
+      - .claude/agents/**
+      - .claude/skills/**
+      - .claude/hooks/**
+      - .claude/rules/**
+      - .claude/settings.json
+      - .github/workflows/**
+      - tools/**
+    template:
+      - CLAUDE.md
+      - README.md
+      - infra.yaml
+      - .gitignore
+      - .github/CODEOWNERS
+      - envs/**
+      - modules/**

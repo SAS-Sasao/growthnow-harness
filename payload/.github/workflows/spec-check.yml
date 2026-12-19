@@ -1,0 +1,45 @@
+name: spec-check
+# PR ごと: 要件・設計・仕様の検査（ID のつながり・用語・Gherkin・網羅）と、凍結した版からの仕様の変化
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  spec-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: 検査
+        id: check
+        run: |
+          set -o pipefail
+          uv run python tools/spec_check.py | tee report.md
+      - name: DDL が YAML と合っているか
+        run: uv run python tools/gen_ddl.py --check
+      - name: 凍結した版から仕様が変わったか
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(git tag --list 'spec/v*' --sort=-v:refname | head -1)
+          if [ -n "$tag" ] && [ -n "$(git diff --name-only "$tag" HEAD -- specs/)" ]; then
+            {
+              echo
+              echo "**仕様（specs/）が凍結した版 \`$tag\` から変わっている。** CODEOWNERS（PM と業務の担当）の承認が要る。"
+            } >> report.md
+          fi
+      - name: 結果を PR に書く
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          { echo "### spec-check"; echo; cat report.md; } > body.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file body.md --edit-last \
+            || gh pr comment "${{ github.event.pull_request.number }}" --body-file body.md

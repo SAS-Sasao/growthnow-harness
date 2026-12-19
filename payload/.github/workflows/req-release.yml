@@ -1,0 +1,33 @@
+name: req-release
+# 要件の承認: 検査を通したときだけタグ req/vN を打つ。タグはこの workflow だけが打つ（人と AI は打たない）
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版の番号（req/v に続く数字）"
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: 検査（--release req）
+        run: uv run python tools/spec_check.py --release req
+      - name: タグを打つ
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+$ ]] || { echo "版は数字で指定する"; exit 1; }
+          tag="req/v$VERSION"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo "$tag は既にある"; exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "要件の承認 $tag"
+          git push origin "$tag"

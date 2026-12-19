@@ -1,0 +1,12 @@
+# 案件の定義（08 §7）。AI と検査のスクリプトがここを読む
+project:
+  name: 医療機器の販売管理システム（架空・フルスクラッチ）
+  customer: 架空メディカル     # 架空の顧客（医療機器・消耗品の卸。BtoB）。実在の会社ではない
+  domain: 医療機器の卸の販売管理（受注・出荷・在庫・請求）
+  project_type: standard       # standard / migration（08 §7）
+  business: sales              # specs/{features,design,unit}/{業務}/ の業務の名前
+  language: python             # 試しのリポジトリの言語（本番の案件の言語は GrowthNow の Q-38 で未決）
+# 検査の強さ（未決の論点は台帳の N 番号）
+checks:
+  glossary: warn               # 用語の検査を止めるか警告か（N51）
+  ambiguous_words: [適切に, 柔軟に, 迅速に, 快適に, 必要に応じて, 随時, 容易に, リアルタイム, 別途, など, 等]

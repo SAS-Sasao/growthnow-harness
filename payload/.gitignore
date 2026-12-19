@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# 手元の設定（Agent Teams の有効化など）
+.claude/settings.local.json
+# ループの途中の状態・実行の記録（PR とログに残す）
+.claude/state/
+.claude/run-log/
+# 生成した人が読む形（Actions の成果物で配る）
+out/
+.env
+.env.*

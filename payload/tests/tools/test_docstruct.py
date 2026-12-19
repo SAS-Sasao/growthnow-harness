@@ -262,3 +262,106 @@ def test_決定と問合せの根拠は一覧の名前と_No_で出し_ID_を並
         assert render.ref_cell("根拠", "DC-004").count("No.4") == 1   # 生成器が見出しを日本語にした表の「根拠」の列
     finally:
         render.REF = old
+
+
+# ---------------------------------------------------------------- 見出し・冒頭の文で低くなった本文に、大日程・位置づけ・見積の前提を収める
+SLACK = rs.Inches(0.1)   # 下の帯との間に残す余裕（LibreOffice の測り。PowerPoint の字の幅の差を見込む）
+LONG_LEAD = "この節の冒頭の文。" * 12   # 2〜3 行になる冒頭の文
+
+
+def _band_slack(slide):
+    """図（名前に「:」）・表の下端と、下の帯（詳細と注記）の上端の間（EMU）。表は字の見積もりの高さと行の高さの大きい方で測る。"""
+    note = next((x.top for x in slide.shapes if x.name == "詳細と注記"), rs.NOTE_TOP)
+    worst = None
+    for x in slide.shapes:
+        if x.width is None or x.name == "詳細と注記" or not (x.has_table or ":" in x.name):
+            continue
+        bot = x.top + x.height
+        if x.has_table:
+            cw = [c.width for c in x.table.columns]
+            need = 0
+            for r in x.table.rows:   # 結合した升は、またがる列の幅の合計で測る
+                ws = [sum(cw[j:j + c.span_width]) if c.is_merge_origin else cw[j] for j, c in enumerate(r.cells)]
+                need += max(rs.row_height([c.text for c in r.cells], ws, rs.SIZES["table"]), r.height)
+            bot = x.top + need
+        worst = note - bot if worst is None else min(worst, note - bot)
+    return worst
+
+
+def _plan10():
+    names = ["提案と契約", "要件定義", "設計", "実装（単体のテストを含む）", "結合テスト", "総合テスト", "受入テスト", "移行のリハーサル", "切り替え", "稼働の後の支え"]
+    phases = [{"id": f"PH-{k + 1:02d}", "name": n, "start": f"2027-{k + 1:02d}", "end": f"2027-{k + 2:02d}"} for k, n in enumerate(names)]
+    phases[1]["gate"], phases[2]["gate"] = "req/v1 要件の承認", "spec/v1 設計の承認"
+    ms = [{"name": f"里程標の名前 {k + 1}", "date": f"{2027 + (k + 1) // 12}-{(k + 1) % 12 + 1:02d}-15"} for k in range(14)]
+    return {"master_schedule": {"phases": phases, "from": "2027-01", "to": "2028-04"}, "milestones": ms}
+
+
+@pytest.mark.parametrize("scale", [rs.ROW_SCALE_BASE, rs.ROW_SCALE_BASE + 0.18])   # PowerPoint の測りで倍率を 3 回上げても
+def test_見出しと冒頭の文のある大日程はフェーズ_10_と里程標_14_でも下の帯との間を空ける(deck, tmp_path, scale, monkeypatch):
+    monkeypatch.setattr(rs, "ROW_SCALE", scale)
+    deck.front = False
+    deck.section("大日程")
+    model = rs.schedule_model(_plan10())
+    with rs.with_lead(deck, LONG_LEAD):
+        s = deck.add("図・表", rs.schedule_title(model), note="未確認の注記")
+        gs = rs.draw_schedule(s, model, rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, rs.BODY_BOTTOM - rs.BODY_TOP)
+        top = rs.BODY_TOP
+    assert gs.top >= top
+    assert _band_slack(s) >= SLACK
+    dia = [x for x in s.shapes if x.name.startswith("里程標:")]
+    assert len(dia) == 14 and all(x.top + x.height <= rs.NOTE_TOP - SLACK for x in dia)
+    # 里程標の行は「里程標」の字が入る高さ（低いと PowerPoint が行を伸ばす）
+    last = gs.table.rows[len(gs.table.rows) - 1]
+    assert last.height >= rs.row_height(["里程標"], [gs.table.columns[0].width], rs.SIZES["table"])
+    p = tmp_path / "s.pptx"
+    deck.prs.save(p)
+    assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []
+
+
+def _cat(n_plan):
+    docs = [{"id": f"DOC-P{k + 1:02d}", "name": f"計画の成果物 {k + 1}"} for k in range(n_plan)]
+    docs[0]["feeds"] = [{"to": f"DOC-P{k + 1:02d}", "what": "計画"} for k in range(1, n_plan)] + [{"to": "DOC-R01", "what": "体制"}]
+    docs += [{"id": "DOC-R01", "name": "業務要件定義書", "feeds": [{"to": "DOC-D01", "what": "業務要件"}]}, {"id": "DOC-D01", "name": "基本設計書"}]
+    return {"legend": CAT["legend"], "documents": docs}
+
+
+@pytest.mark.parametrize("n_plan", [6, 14])
+def test_位置づけの図は冒頭の文の下に収め_箱が多い列は間を詰め_それでも入らなければ_2_列に分ける(deck, tmp_path, n_plan):
+    rs.REF = REFS.Refs()
+    cat = _cat(n_plan)
+    rs.front_pages(deck, tmp_path, cat, "DOC-P01", [])
+    s = next(x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ")
+    lead = next(x for x in s.shapes if x.name == "冒頭の文")
+    boxes = [x for x in s.shapes if x.name.startswith("文書:")]
+    assert len(boxes) == n_plan + 2
+    assert min(x.top for x in boxes) >= lead.top + lead.height
+    assert _band_slack(s) >= SLACK
+    heads = [x.text_frame.text for x in s.shapes if x.name == "フェーズ"]
+    assert heads == ["計画", "要件定義", "設計"]          # 列を分けても見出しは 1 つ
+    cols = {x.left for x in boxes}
+    assert (len(cols) > 3) == (n_plan == 14)             # 6 つは箱の間を詰めるだけで入る。14 は計画の列を分ける
+    assert rs.line_crossings(s) == []                    # 分けても線は箱の字を横切らない
+
+
+def test_見積の前提の_2_段は冒頭の文の下から始め_仮の札は文と重ねない(deck, tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/estimate.yaml").write_text(
+        "method: {status: 仮, common_assumptions: [開発側の人数は月ごとに数える, 保守は含めない]}\n"
+        "items: [{wbs: '1.1', effort_days: 10}, {wbs: '2.1', effort_days: 20}]\n", encoding="utf-8")
+    (tmp_path / "docs/plan.yaml").write_text("schedule: [{wbs: '1', task: 要件定義}, {wbs: '2', task: 設計}]\n", encoding="utf-8")
+    deck.front = False
+    deck.section("見積")
+    with rs.with_lead(deck, "見積もりの金額を、内訳ごとに示す。"):
+        rs.r_money(deck, tmp_path, {"source": {"estimate": "docs/estimate.yaml", "plan": "docs/plan.yaml"}})
+    for d in deck.slides:
+        s = d["slide"]
+        lead = next((x for x in s.shapes if x.name == "冒頭の文"), None)
+        if lead is None:
+            continue
+        lb, lr = lead.top + lead.height, lead.left + lead.width
+        for x in s.shapes:
+            if x.name in ("冒頭の文", "見出し", "詳細と注記") or (x.is_placeholder and x.placeholder_format.idx == 0) or x.width is None:
+                continue
+            assert not (x.top < lb and x.top + x.height > lead.top and x.left < lr and x.left + x.width > lead.left), (d["title"], x.name)
+    assert any(d["title"].startswith("見積の前提") for d in deck.slides)
+    assert any(x.name == "印:仮（数字は案）" for d in deck.slides for x in d["slide"].shapes)

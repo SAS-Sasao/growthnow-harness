@@ -193,8 +193,33 @@ def _box_h(d: dict, w: float) -> tuple[float, list[str]]:
     return h, lines + ["\x00" + s for s in sub]   # \x00 で始まる行は灰色の 2 行目
 
 
-def layout(m: dict, col_w: float = COL_W, band: bool = True) -> dict:
-    """座標の一覧。{w, h, heads: [(x, w, 名前)], boxes: {ID: {x, y, w, h, lines}}, edges: [{from, to, pts}], band: {...}}。"""
+SPLIT = "\x01"   # 2 列に分けた列（split_column）の名前の後ろの印。見出しは元の列と 1 つにまとめる
+
+
+def split_column(m: dict, k: int = 2) -> dict | None:
+    """箱の一番多い列を k 列に分けたモデル（スライドで縦に入らないとき）。列の中の並び（_order）を上から k 等分し、左の列から順に置く。
+    分けた列の見出しは layout が元の列とまとめて 1 つにする。箱が k より少なければ None。"""
+    cnt: dict[str, int] = {}
+    for i in m["order"]:
+        p = m["docs"][i]["phase"]
+        if p != CROSS:
+            cnt[p] = cnt.get(p, 0) + 1
+    if not cnt or max(cnt.values()) < k:
+        return None
+    ph = max(m["phases"], key=lambda p: cnt.get(p, 0))
+    ids = [i for i in _order(m) if m["docs"][i]["phase"] == ph]
+    per = -(-len(ids) // k)
+    names = [ph] + [ph + SPLIT * j for j in range(1, k)]
+    docs = {i: dict(v) for i, v in m["docs"].items()}
+    for n_, i in enumerate(ids):
+        docs[i]["phase"] = names[n_ // per]
+    at = m["phases"].index(ph)
+    return dict(m, docs=docs, phases=m["phases"][:at] + names + m["phases"][at + 1:])
+
+
+def layout(m: dict, col_w: float = COL_W, band: bool = True, v_gap: float = V_GAP) -> dict:
+    """座標の一覧。{w, h, ncol, heads: [(x, w, 名前)], boxes: {ID: {x, y, w, h, lines}}, edges: [{from, to, pts}], band: {...}}。
+    v_gap: 列の中の箱の間（スライドで縦に入らないときに詰める）。"""
     cols = m["phases"]
     colx = {p: i * (col_w + GAP) for i, p in enumerate(cols)}
     top = HEAD_H + CORRIDOR * (1 + sum(1 for e in m["edges"] if _span(m, e) > 1)) + 6
@@ -206,11 +231,18 @@ def layout(m: dict, col_w: float = COL_W, band: bool = True) -> dict:
             continue
         h, lines = _box_h(d, col_w)
         boxes[i] = {"x": colx[d["phase"]], "y": ys[d["phase"]], "w": col_w, "h": h, "lines": lines}
-        ys[d["phase"]] += h + V_GAP
+        ys[d["phase"]] += h + v_gap
     width = len(cols) * col_w + (len(cols) - 1) * GAP
     height = max(ys.values()) if ys else top
     edges = _route(m, boxes, cols, colx, col_w)
-    out = {"w": width, "h": height, "heads": [(colx[p], col_w, p) for p in cols], "boxes": boxes, "edges": edges, "band": None}
+    heads: list[tuple[float, float, str]] = []
+    for p in cols:
+        base = p.rstrip(SPLIT)
+        if p != base and heads and heads[-1][2] == base:   # 分けた列: 見出しを元の列から右の列の端まで伸ばす
+            heads[-1] = (heads[-1][0], colx[p] + col_w - heads[-1][0], base)
+        else:
+            heads.append((colx[p], col_w, p))
+    out = {"w": width, "h": height, "ncol": len(cols), "heads": heads, "boxes": boxes, "edges": edges, "band": None}
     if band and m["cross"]:
         n = len(m["cross"])
         bw = (width - (n - 1) * V_GAP) / n

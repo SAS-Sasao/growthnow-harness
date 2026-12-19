@@ -25,7 +25,7 @@ disable-model-invocation: true
 | 1 何を作るか | req-elicitor・stakeholder-analyst・scope-analyst | `00-input/`・`01-requests/`・`02-business/stakeholders.yaml`・用語集の候補 | R1 が 0 件。RFP の節ごとの項目の数を PM に見せる |
 | 2 業務要件 | biz-analyst・stakeholder-analyst・scope-analyst・doc-visualizer | `02-business/business-requirements.yaml`（BR・BP。**業務フローの図の元: 手順の順序・担当・分岐・帳票・システムとのやり取り**） | R2・R3 が 0 件。doc-visualizer が業務フローを描けるか（足りない項目は biz-analyst に返す）。**PM と発注元の業務の担当の読み合わせは図（業務フロー）を見ながら行う** |
 | 3 システム要件と技術の案 | fr-analyst・nfr-analyst・system-architect | `03-system/` の機能要件・非機能要件・**アーキテクチャ全体図（architecture.yaml）・技術スタックの案（tech-stack.yaml）** | R4・R5 が 0 件。A1・A2 の警告を問合せにしたか。技術の案が既定（`.claude/rules/tech-stack.md`）から外れるなら理由がある |
-| 4 計画 | pm-planner・risk-manager・estimator・test-planner・migration-planner | `04-plan/` の PJ 計画・WBS（pm-planner が持つ）・課題とリスク・見積もり・**全体テスト計画と総合テストの観点（test-planner）・移行計画（migration-planner）** | 仮置きの問合せごとにリスクがある（仮置きが無ければ不要）。見積もりの各行の WBS が plan にある。テストの段と移行の日程が WBS と合う。Q1〜Q3 の残りを PM に見せる（要件の承認ではエラー） |
+| 4 計画 | pm-planner・risk-manager・estimator・test-planner・migration-planner | `04-plan/` の PJ 計画・WBS（pm-planner が持つ）・課題とリスク・見積もり・**全体テスト計画と総合テストの観点（test-planner）・移行計画（migration-planner）** | 仮置きの問合せごとにリスクがある（仮置きが無ければ不要）。見積もりの各行の WBS が plan にある。テストの段と移行の日程が WBS と合う。Z1〜Z3 の残りを PM に見せる（要件の承認ではエラー） |
 | 5 図解（見せる層） | doc-visualizer | 目録の章ごとの図とキャプション、生成した文書（`deliverables/`） | 全章に図か「要らない理由」がある。図だけで全体が掴める。図と詳細の表が食い違わない（PNG を見て確かめる）。体制図・アーキテクチャ全体図・業務フロー・ガントチャート・見積の内訳は必ず図にする |
 
 段 4 は 5 人になる。上限の 3〜5 人に収めるため、test-planner と migration-planner は pm-planner の WBS が書けてから立ててよい（テストの段と移行の日程を WBS に合わせるため）。テストは V 字で上流から作る: 要件定義で全体テスト計画と総合テストの観点、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書（設計チーム）。

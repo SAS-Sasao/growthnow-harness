@@ -78,16 +78,16 @@ def _codes(kind, doc, release=None, data=REQS, exists=True, level=None):
     return [(lv, c, m) for lv, c, m in out if level is None or lv == level]
 
 
-# ---------------------------------------------------------------- 検査（Q1・Q2・Q3）
-def test_書けている計画は_Q1_Q2_Q3_の指摘が無い():
+# ---------------------------------------------------------------- 検査（Z1・Z2・Z3）
+def test_書けている計画は_Z1_Z2_Z3_の指摘が無い():
     assert _codes("test", TEST, "req") == []
     assert _codes("migration", MIG, "req") == []
 
 
 def test_原本が無いと警告_要件の承認ではエラー():
-    assert _codes("test", None, exists=False) == [("warn", "Q1", _codes("test", None, exists=False)[0][2])]
-    assert [c[:2] for c in _codes("test", None, "req", exists=False)] == [("error", "Q1")]
-    assert [c[:2] for c in _codes("migration", None, "req", exists=False)] == [("error", "Q3")]
+    assert _codes("test", None, exists=False) == [("warn", "Z1", _codes("test", None, exists=False)[0][2])]
+    assert [c[:2] for c in _codes("test", None, "req", exists=False)] == [("error", "Z1")]
+    assert [c[:2] for c in _codes("migration", None, "req", exists=False)] == [("error", "Z3")]
 
 
 def test_記載事項の空きは警告_要件の承認ではエラー():
@@ -95,8 +95,8 @@ def test_記載事項の空きは警告_要件の承認ではエラー():
     del t["defects"]["severity"]
     t["levels"][1]["exit"] = ""
     w = _codes("test", t)
-    assert any(c == "Q1" and "重要度と直す期限" in m for _, c, m in w) and all(lv == "warn" for lv, _, _ in w)
-    assert any(c == "Q1" and "出る条件" in m for _, c, m in w)
+    assert any(c == "Z1" and "重要度と直す期限" in m for _, c, m in w) and all(lv == "warn" for lv, _, _ in w)
+    assert any(c == "Z1" and "出る条件" in m for _, c, m in w)
     assert {lv for lv, _, _ in _codes("test", t, "req")} == {"error"}
 
 
@@ -116,21 +116,21 @@ def test_品質の目標の数値は根拠か仮が要る():
     assert not any("根拠" in m for _, _, m in _codes("test", TEST))
 
 
-def test_総合テストの観点は要件の_ID_でつなぐ_Q2():
+def test_総合テストの観点は要件の_ID_でつなぐ_Z2():
     t = copy.deepcopy(TEST)
     t["system_test"]["viewpoints"].append({"req": ["BR-999"], "viewpoint": "x", "criteria": "y"})
-    assert any(lv == "error" and c == "Q2" and "BR-999" in m for lv, c, m in _codes("test", t))
+    assert any(lv == "error" and c == "Z2" and "BR-999" in m for lv, c, m in _codes("test", t))
     t = copy.deepcopy(TEST)
     t["system_test"]["viewpoints"] = t["system_test"]["viewpoints"][1:]   # BR-001 の観点を外す
-    assert any(c == "Q2" and "受注を登録する" not in m and "BR-001" in m for _, c, m in _codes("test", t))
+    assert any(c == "Z2" and "受注を登録する" not in m and "BR-001" in m for _, c, m in _codes("test", t))
     t["system_test"]["not_tested"].append({"req": "BR-001"})   # 理由の無い行は数えず、理由が無いことを指摘する
-    msgs = [m for _, c, m in _codes("test", t) if c == "Q2"]
+    msgs = [m for _, c, m in _codes("test", t) if c == "Z2"]
     assert any("BR-001" in m and "理由" in m for m in msgs) and any("観点の無い業務要件" in m for m in msgs)
     # 人がやる業務要件（BR-002）は数えない
     assert not any("BR-002" in m for _, _, m in _codes("test", TEST))
 
 
-def test_移行の切り替えは時刻の順と判断の段が要る_Q3():
+def test_移行の切り替えは時刻の順と判断の段が要る_Z3():
     m = copy.deepcopy(MIG)
     m["cutover"]["steps"][1]["at"] = "2028-01-07 09:00"
     assert any(lv == "error" and "前の段より前" in x for lv, _, x in _codes("migration", m))
@@ -216,13 +216,13 @@ def test_観点表の節は要件の名前を主に_ID_を右に置く():
 def test_目録の文書は要件定義で承認し_図の列はテストと移行():
     cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
     docs = {d["id"]: d for d in cat["documents"]}
-    for i in ("DOC-T01", "DOC-T11", "DOC-P03"):
+    for i in ("DOC-T01", "DOC-T02", "DOC-P03"):
         d = docs[i]
         assert d["stage"] == "要件定義" and d["purpose"] and d["readers"], i
         assert all(p.get("lead") for p in d["parts"]), i
     assert docs["DOC-T01"]["phase"] == "テスト" and docs["DOC-P03"]["phase"] == "移行"
     assert set(docs["DOC-T01"]["formats"]) == {"html", "pptx"} and set(docs["DOC-P03"]["formats"]) == {"html", "pptx"}
-    assert docs["DOC-T11"]["xlsx"] == "test_viewpoints"
+    assert docs["DOC-T02"]["xlsx"] == "test_viewpoints"
     assert {"test-plan.yaml", "migration-plan.yaml"} <= set(cat["layout"]["docs/01-requirements"]["04-plan"])
 
 

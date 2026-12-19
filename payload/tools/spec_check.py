@@ -30,12 +30,12 @@
   O  PJ の目標と運営（plan の project_goals・management。tools/pj_manage.py）: O1 PJ の目標と達成基準が無い・目標・達成の基準・測り方の無い行（エラー）、
      測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告。--release req ではエラー）/
      O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告。--release req ではエラー）・知らない節の名前（エラー）
-  Q  要件定義チームが作るテストと移行の計画（test-plan・migration-plan。tools/plan_docs.py）。PJ 計画（plan.yaml）がある案件だけ見る:
-     Q1 全体テスト計画が無い・記載事項（templates/checklists/test-plan.yaml）の空き・単体・結合・総合・受入の段の欠け（警告。--release req ではエラー）・
+  Z  要件定義チームが作るテストと移行の計画（test-plan・migration-plan。tools/plan_docs.py）。PJ 計画（plan.yaml）がある案件だけ見る:
+     Z1 全体テスト計画が無い・記載事項（templates/checklists/test-plan.yaml）の空き・単体・結合・総合・受入の段の欠け（警告。--release req ではエラー）・
      知らない項目・段の名前の無い行（エラー）・品質の目標の数値に根拠も「仮」も無い（警告）/
-     Q2 総合テストの観点が要件の原本に無い ID を指す（エラー）・観点の無いシステムの要件・観点の要件・観点・合否の基準の欠け・
+     Z2 総合テストの観点が要件の原本に無い ID を指す（エラー）・観点の無いシステムの要件・観点の要件・観点・合否の基準の欠け・
      確かめない理由の無い行（警告。--release req ではエラー）/
-     Q3 移行計画が無い・記載事項（templates/checklists/migration-plan.yaml）の空き・判断の段とその基準の欠け（警告。--release req ではエラー）・
+     Z3 移行計画が無い・記載事項（templates/checklists/migration-plan.yaml）の空き・判断の段とその基準の欠け（警告。--release req ではエラー）・
      切り替えの時刻の前後が逆・知らない項目（エラー）・方式が一括でも段階でもない（警告）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い
@@ -1180,7 +1180,7 @@ def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
 
 
 def check_plan_docs(repo: "Repo", rep: Report, release: str | None):
-    """Q1・Q2 全体テスト計画と総合テストの観点 / Q3 移行計画（tools/plan_docs.py の check）。
+    """Z1・Z2 全体テスト計画と総合テストの観点 / Z3 移行計画（tools/plan_docs.py の check）。
     PJ 計画（plan.yaml）が無い案件（要件定義の前の段）は見ない。原本が無ければ警告（--release req ではエラー）。"""
     import plan_docs
     plan = repo.r("plan.yaml")

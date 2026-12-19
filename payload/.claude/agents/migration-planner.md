@@ -23,10 +23,10 @@ color: yellow
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
 ## 書き方
-- 記載事項は `templates/checklists/migration-plan.yaml`（非機能要求グレード 2018 の移行性の項目と突き合わせてある）。全部を埋める（空きは spec_check の Q3 の警告。要件の承認 `--release req` ではエラー）
+- 記載事項は `templates/checklists/migration-plan.yaml`（非機能要求グレード 2018 の移行性の項目と突き合わせてある）。全部を埋める（空きは spec_check の Z3 の警告。要件の承認 `--release req` ではエラー）
 - 方式（`policy.approach`）は `一括` か `段階`。並行稼働の有無と、止めてよい時間を書く
 - 移すデータごとに、移行元・件数・いつ移す・変換・クレンジング・検証の方法を書く。クレンジングしないデータは「しない」と理由を書く
-- 切り替えの手順（`cutover.steps`）は時刻の順に書き、続けるか戻すかを決める段に `judge: true` と判断の基準（`criteria`）を書く（Q3）
+- 切り替えの手順（`cutover.steps`）は時刻の順に書き、続けるか戻すかを決める段に `judge: true` と判断の基準（`criteria`）を書く（Z3）
 - 切り戻しは、戻す条件・戻す判断の期限・手順を書く。期限は最後の判断の時刻と合わせる
 - 日付と時刻は PJ 計画の WBS と合わせる。決まっていなければ `TBD` にして問合せの候補にする
 
@@ -37,7 +37,7 @@ color: yellow
 
 ## 終わりの条件
 - 書いた後に `uv run python tools/spec_check.py` を自分で回し、**自分が書いたファイルのエラーを 0 件**にしてから返す
-- `uv run python tools/plan_docs.py --check migration` で Q3 の残りを見て、残したものは理由を返答に書く
+- `uv run python tools/plan_docs.py --check migration` で Z3 の残りを見て、残したものは理由を返答に書く
 
 ## 返し方
 - 何をどこに書いたか（ファイルと ID）、実行した検査のコマンドと結果、**確かめていないこと**を分けて返す

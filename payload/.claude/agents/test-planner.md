@@ -19,16 +19,16 @@ color: yellow
 - 移行計画（`04-plan/migration-plan.yaml`。移行リハーサルをテストの段に入れる）
 
 ## 書くもの
-- `docs/01-requirements/04-plan/test-plan.yaml`（全体テスト計画書 DOC-T01 と、総合テストの観点表 DOC-T11 の元）
+- `docs/01-requirements/04-plan/test-plan.yaml`（全体テスト計画書 DOC-T01 と、総合テストの観点表 DOC-T02 の元）
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
 ## 書き方
-- 記載事項は `templates/checklists/test-plan.yaml`。全部を埋める（空きは spec_check の Q1 の警告。要件の承認 `--release req` ではエラー）
+- 記載事項は `templates/checklists/test-plan.yaml`。全部を埋める（空きは spec_check の Z1 の警告。要件の承認 `--release req` ではエラー）
 - テストの段は単体・結合・総合・受入の 4 つを必ず置く。運用テストや移行リハーサルは要るときに足し、V 字に入れない段は `v: false`
 - 各段の出る条件は、確かめられる形で書く（件数・率・承認した人）。受入テストの出る条件を確かめるフェーズゲートを `gate` に書く
-- 品質の目標の数値は、出典を `basis` に書く。出典が無ければ `status: 仮` にし、いつ実績で見直すかを `quality.policy` に書く（Q1 の警告）
-- 総合テストの観点（`system_test.viewpoints`）は、要件の ID（`req`）でつなぐ。システムでやる業務要件と非機能要件の全件に観点を置くか、確かめない理由を `system_test.not_tested` に書く（Q2）
+- 品質の目標の数値は、出典を `basis` に書く。出典が無ければ `status: 仮` にし、いつ実績で見直すかを `quality.policy` に書く（Z1 の警告）
+- 総合テストの観点（`system_test.viewpoints`）は、要件の ID（`req`）でつなぐ。システムでやる業務要件と非機能要件の全件に観点を置くか、確かめない理由を `system_test.not_tested` に書く（Z2）
 - 合否の基準は、業務の担当が読んで分かる言葉にする。非機能は要件の数値の目標をそのまま基準にする
 
 ## しないこと
@@ -39,7 +39,7 @@ color: yellow
 
 ## 終わりの条件
 - 書いた後に `uv run python tools/spec_check.py` を自分で回し、**自分が書いたファイルのエラーを 0 件**にしてから返す
-- `uv run python tools/plan_docs.py --check test` で Q1・Q2 の残りを見て、残したものは理由を返答に書く
+- `uv run python tools/plan_docs.py --check test` で Z1・Z2 の残りを見て、残したものは理由を返答に書く
 
 ## 返し方
 - 何をどこに書いたか（ファイルと ID）、実行した検査のコマンドと結果、**確かめていないこと**を分けて返す

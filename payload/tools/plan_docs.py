@@ -2,7 +2,7 @@
 """plan_docs — 要件定義チームが作る全体テスト計画・総合テスト計画・移行計画を、文と表の並びにする（オーナー 2026-12-20）。
 
 原本（形は req-docs の schemas.md「全体テスト計画と移行計画」）:
-  docs/01-requirements/04-plan/test-plan.yaml       全体テスト計画書（DOC-T01）と総合テストの観点表（DOC-T11）の元
+  docs/01-requirements/04-plan/test-plan.yaml       全体テスト計画書（DOC-T01）と総合テストの観点表（DOC-T02）の元
   docs/01-requirements/04-plan/migration-plan.yaml  移行計画書（DOC-P03）の元
 
 テストの文書は V 字で上流から作る: 要件定義で全体テスト計画と総合テスト計画（観点と合否の基準）、基本設計で結合テスト仕様書、
@@ -12,13 +12,13 @@
 図: V 字（v_model）・移行の全体像（migration）・切り替えのタイムライン（cutover）。HTML は tools/diagrams.py、PowerPoint は図形。
 
 記載事項の網羅は templates/checklists/test-plan.yaml・migration-plan.yaml。各項目の key が原本のどこに書くかを持ち、
-spec_check の Q1（全体テスト計画）・Q3（移行計画）が空の項目を見る（警告。--release req ではエラー）。
-Q2 は総合テストの観点と要件のつながり（観点の無い要件・知らない要件を指す観点）。
+spec_check の Z1（全体テスト計画）・Z3（移行計画）が空の項目を見る（警告。--release req ではエラー）。
+Z2 は総合テストの観点と要件のつながり（観点の無い要件・知らない要件を指す観点）。
 
 使い方（手元で中身を見る）:
   python tools/plan_docs.py --root . test        # 全体テスト計画の節ごとの文と表を Markdown で出す
   python tools/plan_docs.py --root . migration   # 移行計画
-  python tools/plan_docs.py --root . --check     # spec_check の Q1〜Q3 と同じ検査だけ
+  python tools/plan_docs.py --root . --check     # spec_check の Z1〜Z3 と同じ検査だけ
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ PLAN_FILE = "docs/01-requirements/04-plan/plan.yaml"
 # V 字の左側の工程の並び（上から）。levels の pairs_with はこのどれかか、案件の言い方（並びの外は最後に足す）
 V_LEFT = ["要求の定義", "要件定義", "基本設計", "詳細設計"]
 V_BOTTOM = "実装"
-STD_LEVELS = ("単体テスト", "結合テスト", "総合テスト", "受入テスト")   # これが欠けると Q1 の警告（無くてよい理由はその段の行に書く）
+STD_LEVELS = ("単体テスト", "結合テスト", "総合テスト", "受入テスト")   # これが欠けると Z1 の警告（無くてよい理由はその段の行に書く）
 CUTOVER_AT = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?")
 
 # 節: {key, title, read（何を決めるか・どう読むか）, texts: [(パス, 小見出し)], lists: [(パス, 小見出し)],
@@ -140,11 +140,11 @@ MIG_SECTIONS: list[dict] = [
 
 KINDS = {
     "test": {"file": TEST_FILE, "stem": "test-plan", "title": "全体テスト計画", "sections": TEST_SECTIONS,
-             "checklist": "templates/checklists/test-plan.yaml", "code": "Q1",
+             "checklist": "templates/checklists/test-plan.yaml", "code": "Z1",
              "keys": {"meta", "policy", "levels", "environments", "test_data", "automation", "defects", "quality", "deliverables",
                       "system_test"}},
     "migration": {"file": MIG_FILE, "stem": "migration-plan", "title": "移行計画", "sections": MIG_SECTIONS,
-                  "checklist": "templates/checklists/migration-plan.yaml", "code": "Q3",
+                  "checklist": "templates/checklists/migration-plan.yaml", "code": "Z3",
                   "keys": {"meta", "policy", "targets", "data_policy", "data", "rehearsals", "cutover", "fallback", "team", "risks",
                            "after"}},
 }
@@ -187,7 +187,7 @@ def section(kind: str, key: str) -> dict:
     return next(s for s in KINDS[kind]["sections"] if s["key"] == key)
 
 
-# ---------------------------------------------------------------- 総合テストの観点（DOC-T11 の Excel と HTML）
+# ---------------------------------------------------------------- 総合テストの観点（DOC-T02 の Excel と HTML）
 def req_index(data: dict | None) -> dict[str, dict]:
     """要件の ID → {name, kind（業務要件・非機能要件・機能要件）, system（システムでやる業務要件か）}。"""
     out: dict[str, dict] = {}
@@ -212,7 +212,7 @@ def viewpoints(doc: dict | None) -> list[dict]:
 
 
 def not_tested(doc: dict | None) -> list[dict]:
-    """総合テストで確かめない要件（system_test.not_tested: [{req, reason}]）。理由の無い行は数えない（Q2 の警告）。"""
+    """総合テストで確かめない要件（system_test.not_tested: [{req, reason}]）。理由の無い行は数えない（Z2 の警告）。"""
     st = (doc or {}).get("system_test") if isinstance(doc, dict) else None
     return [x for x in _rows((st or {}).get("not_tested")) if _s(x.get("req")) and _s(x.get("reason"))]
 
@@ -387,7 +387,7 @@ def migration_model(doc: dict | None) -> dict:
 # ---------------------------------------------------------------- HTML
 def section_html(kind: str, doc: dict, esc, table, figure=None, name=None, part: dict | None = None, data: dict | None = None) -> str:
     """HTML の節（h4 ごと）。part の sections（目録の章の節の並び）で出す節を絞る（無ければ全部）。table は render.py の表、figure(kind) は図の HTML。
-    part の plan_view: viewpoints は総合テストの観点の全件の表（DOC-T11）。"""
+    part の plan_view: viewpoints は総合テストの観点の全件の表（DOC-T02）。"""
     if (part or {}).get("plan_view") == "viewpoints":
         rows = viewpoint_rows(doc, data)
         if not rows:
@@ -432,7 +432,7 @@ def section_html(kind: str, doc: dict, esc, table, figure=None, name=None, part:
     return "".join(out)
 
 
-# ---------------------------------------------------------------- 検査（spec_check の Q1・Q2・Q3）
+# ---------------------------------------------------------------- 検査（spec_check の Z1・Z2・Z3）
 def load_checklist(root: pathlib.Path, kind: str) -> dict:
     for base in (pathlib.Path(root), pathlib.Path(__file__).resolve().parent.parent):
         p = base / KINDS[kind]["checklist"]
@@ -469,7 +469,7 @@ def _cutover_key(v) -> tuple | None:
 
 def check(kind: str, doc, release: str | None = None, checklist: dict | None = None, data: dict | None = None,
           exists: bool = True) -> list[tuple[str, str, str]]:
-    """[(level, code, msg)]。kind は test（Q1・Q2）か migration（Q3）。exists=False は原本が無い（警告。--release req ではエラー）。"""
+    """[(level, code, msg)]。kind は test（Z1・Z2）か migration（Z3）。exists=False は原本が無い（警告。--release req ではエラー）。"""
     k = KINDS[kind]
     code, title = k["code"], k["title"]
     strict = release == "req"
@@ -502,21 +502,21 @@ def check(kind: str, doc, release: str | None = None, checklist: dict | None = N
                 out.append(("warn", code, f"品質の目標「{_s(t.get('metric')) or '?'}」に根拠（出典）が無い。出典が無ければ status を「仮」にする"))
         cov = coverage(doc, data)
         for n, i in cov["unknown"]:
-            out.append(("error", "Q2", f"総合テストの観点 {n} 件目が、要件の原本に無い {i} を指す"))
+            out.append(("error", "Z2", f"総合テストの観点 {n} 件目が、要件の原本に無い {i} を指す"))
         for x in _rows(at(doc, "system_test.not_tested")):
             if empty(x.get("reason")):
-                out.append((soft, "Q2", f"総合テストで確かめない要件 {_s(x.get('req')) or '?'} に理由（reason）が無い"))
+                out.append((soft, "Z2", f"総合テストで確かめない要件 {_s(x.get('req')) or '?'} に理由（reason）が無い"))
             elif data and req_index(data) and _s(x.get("req")) not in req_index(data):
-                out.append(("error", "Q2", f"総合テストで確かめない要件に、要件の原本に無い {_s(x.get('req'))} がある"))
+                out.append(("error", "Z2", f"総合テストで確かめない要件に、要件の原本に無い {_s(x.get('req'))} がある"))
         for n, v in enumerate(viewpoints(doc), 1):
             lack = [lab for f_, lab in (("req", "要件"), ("viewpoint", "確かめる観点"), ("criteria", "合否の基準")) if empty(v.get(f_))]
             if lack:
-                out.append((soft, "Q2", f"総合テストの観点 {n} 件目に {'・'.join(lack)} が無い"))
+                out.append((soft, "Z2", f"総合テストの観点 {n} 件目に {'・'.join(lack)} が無い"))
         if viewpoints(doc):
             for kk, nreq, _, miss in cov["kinds"]:
                 if miss:
                     head = "・".join(miss[:8]) + (f" ほか {len(miss) - 8} 件" if len(miss) > 8 else "")
-                    out.append((soft, "Q2", f"総合テストの観点の無い{kk}が {len(miss)} 件（{head}）。観点を足すか、確かめない理由を not_tested に書く"))
+                    out.append((soft, "Z2", f"総合テストの観点の無い{kk}が {len(miss)} 件（{head}）。観点を足すか、確かめない理由を not_tested に書く"))
     if kind == "migration":
         steps = _rows(at(doc, "cutover.steps"))
         keys = [_cutover_key(s.get("at")) for s in steps]

@@ -444,7 +444,7 @@ documents:
       - {who: 開発側の設計の担当, why: 基本設計と詳細設計で作るテストの仕様書と、品質の目標を知る}
     phase: テスト   # 関連の図の列。作るのは要件定義（stage）だが、図では確かめる工程の列に置く（要件定義の列に入りきらないため。decisions.md）
     feeds:
-      - {to: DOC-T11, what: 総合テスト計画の観点を要件ごとに並べる}
+      - {to: DOC-T02, what: 総合テスト計画の観点を要件ごとに並べる}
     file_name: 全体テスト計画書
     stage: 要件定義   # 要件の承認（req/vN）で承認する（成果物 ID の工程の文字は T だが、作るのは要件定義）
     formats: [html, pptx]   # pptx は templates/slides/t01.yaml
@@ -484,9 +484,9 @@ documents:
         expects: [docs/01-requirements/04-plan/test-plan.yaml]
         sections: [system_test]
         figures: []
-        no_figure: "要件ごとの観点の数の表。観点の全件は総合テストの観点表（DOC-T11）"
+        no_figure: "要件ごとの観点の数の表。観点の全件は総合テストの観点表（DOC-T02）"
 
-  - id: DOC-T11
+  - id: DOC-T02
     name: 総合テストの観点表
     summary: "総合テストで確かめる観点の一覧。要件（業務要件・非機能要件）ごとの確かめる観点・確かめ方・合否の基準"   # 記載概要（成果物一覧の列。発注元にも見せる）
     purpose: "システムでやる業務要件と非機能要件の全件に、総合テストで確かめる観点と合否の基準があることを、要件の ID でつないで確かめるための表である。"

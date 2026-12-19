@@ -9,7 +9,7 @@
 #   D.5.2.4 外部連携リハーサルの有無 → 移行リハーサルの範囲（scope）に書く
 # 使い方:
 # - templates/slides/p03.yaml の checklists に prefix「MG:」で載せ、スライドの covers で網羅を見る（tools/render_slides.py。残り 0）
-# - key（keys）は原本 migration-plan.yaml の書く所。spec_check の Q3 が空の項目を警告する（--release req ではエラー）
+# - key（keys）は原本 migration-plan.yaml の書く所。spec_check の Z3 が空の項目を警告する（--release req ではエラー）
 meta:
   title: 移行計画の記載事項
   source: オーナーの指示（2026-12-20）と IPA「非機能要求グレード 2018」の大項目 移行性（D.1〜D.5）

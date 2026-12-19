@@ -138,7 +138,7 @@ slides:
     title: 総合テスト計画：方針と要件ごとの観点の数
     lead: 総合テストで業務要件と非機能要件をどう確かめるかの方針と、要件ごとの観点の数を示す。観点の全件は総合テストの観点表（Excel）にある。
     source: docs/01-requirements/04-plan/test-plan.yaml
-    detail: DOC-T01 第 5 部・DOC-T11
+    detail: DOC-T01 第 5 部・DOC-T02
     source_label: test-plan.yaml の system_test
     covers: ["TP:T.10", "TP:T.10.*"]
 

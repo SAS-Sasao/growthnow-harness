@@ -380,3 +380,12 @@ def test_基本設計書の画面の章は_設計の画面一覧が無ければ�
     plain = re.sub(r"<[^>]+>", " ", out)
     assert "想定の画面一覧" in plain and "営業事務" in plain and "元になる YAML がまだ無い" not in plain
     assert not re.search(r"SH-\d", plain) and ".yaml" not in plain
+
+
+def test_check_は原本へのリンクのブランチと有無を比べない():
+    path = "docs/01-requirements/01-requests/scope.yaml"
+    slash = f'<td><a href="https://github.com/o/r/blob/req/2026-12-19-x/{path}"><code>{path}</code></a></td>'
+    detached = f'<td><a href="https://github.com/o/r/blob/HEAD/{path}"><code>{path}</code></a></td>'
+    no_remote = f"<td><code>{path}</code></td>"
+    assert render.norm(slash) == render.norm(detached) == render.norm(no_remote)
+    assert render.norm(slash) != render.norm(no_remote.replace("scope", "other"))

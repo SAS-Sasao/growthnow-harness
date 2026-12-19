@@ -2042,7 +2042,9 @@ def norm(text: str) -> str:
     text = VER_RE.sub("", text)
     text = _re.sub(r"(?:req|spec)/v[\w.]+", "", text)
     text = _re.sub(r"承認済|作成中", "", text)
-    text = _re.sub(r"(https://github\.com/[^/\s\"']+/[^/\s\"']+/blob/)[^/\s\"']+/", r"\1{ref}/", text)   # 原本へのリンクのブランチ
+    # 原本へのリンクは比べない。ブランチ名は「req/2026-12-19-…」のように / を含み、CI は切り離した HEAD で作り、
+    # remote の無い写しではリンク自体が付かない。リンクの文字（原本のパス）だけ比べる
+    text = _re.sub(r'<a href="https://github\.com/[^"]*/blob/[^"]*">(.*?)</a>', r"\1", text)
     return _re.sub(r"\d{4}-\d{2}-\d{2}", "", text)
 
 

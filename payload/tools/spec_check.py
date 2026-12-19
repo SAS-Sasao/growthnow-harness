@@ -1052,7 +1052,16 @@ def check_estimate_basis(repo: "Repo", rep: Report, release: str | None):
     plan = repo.r("plan.yaml")
     sched = [r for r in (plan.get("schedule") or []) if isinstance(r, dict)] if isinstance(plan, dict) else []
     l1 = [_s(r.get("task")) for r in sched if "." not in _s(r.get("wbs")) and _s(r.get("wbs"))]
-    l5 = {_s(r.get(k)) for r in sched for k in ("l5", "step") if _s(r.get(k))}
+    # WBS の L5 の名前: plan.yaml の wbs.steps と、成果物の行（wbs.items）の steps（文字か {step: …}）
+    wbs = plan.get("wbs") if isinstance(plan, dict) and isinstance(plan.get("wbs"), dict) else {}
+    l5 = {_s(x) for x in wbs.get("steps") or [] if _s(x)}
+    for it in wbs.get("items") or []:
+        for st in (it.get("steps") or []) if isinstance(it, dict) and isinstance(it.get("steps"), list) else []:
+            name = _s(st.get("step")) if isinstance(st, dict) else _s(st)
+            if name:
+                l5.add(name)
+    # 2 回目のレビューなど、名前の頭が同じ行（「客先レビュー（2 回目）」）は同じ作業として数える（WBS の割り振りと同じ）
+    l5 = {s for s in l5 if not any(s.startswith(base) for base in steps)} | (l5 & set(steps))
     phases = {_s(t.get("phase")) for t in types if _s(t.get("phase"))}
     if l1:
         for ph in sorted(phases):
@@ -1062,7 +1071,7 @@ def check_estimate_basis(repo: "Repo", rep: Report, release: str | None):
             if phases and not any(name == ph or name.startswith(ph) for ph in phases) and not re.search(r"提案|契約", name):
                 rep.warn("K3", where, f"WBS の L1「{name[:20]}」に当たる作業の種類が無い（作業日数が無いので算出に入らない）")
     for s in sorted(l5 - set(steps)):
-        rep.warn("K3", where, f"WBS の L5「{s}」に当たる作業日数の内訳が無い（work_days.steps に無い）")
+        rep.warn("K3", where, f"WBS の L5「{s}」に当たる作業日数の内訳が無い（作業日数の L5 の名前 work_days.steps に無い）")
     # K4 前提の規模と原本の件数
     counted = estimate.count_sizes(repo.r("functional-requirements.yaml"))
     sb = doc.get("scope_basis")

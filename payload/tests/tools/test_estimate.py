@@ -190,7 +190,9 @@ def test_K3_作業日数の無い作業の種類_前提に無い単位_WBS_と�
           - {wbs: "2", task: 要件定義}
           - {wbs: "3", task: 設計}
           - {wbs: "3.1", task: 画面の設計}
-          - {wbs: "3.1.1", task: 画面の設計書, step: 読み合わせ}
+        wbs:
+          items:
+            - {phase: "3", task: 画面の設計書の作成, steps: [作成, 内部レビュー, 読み合わせ, {step: 客先レビュー（2 回目）}]}
     """})
     types = WORK["types"] + [{"key": "帳票", "phase": "設計", "size": "帳票", "role": "SE"},
                              {"key": "移行", "phase": "移行", "size": "移行データ", "role": "SE", "per_unit": 1}]
@@ -205,6 +207,7 @@ def test_K3_作業日数の無い作業の種類_前提に無い単位_WBS_と�
     assert any("フェーズ「移行」が WBS の L1" in m for m in warns)
     assert any("WBS の L1「要件定義」に当たる作業の種類が無い" in m for m in warns)
     assert any("WBS の L5「読み合わせ」" in m for m in warns)
+    assert not any("2 回目" in m for m in warns)   # 名前の頭が同じ行は同じ作業
 
 
 def test_K4_前提の画面数と画面一覧の件数の食い違い_関門ではエラー(tmp_path):

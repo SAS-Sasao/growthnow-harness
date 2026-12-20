@@ -6,7 +6,8 @@
 # - 1 行 = 1 つの成果物（L4）。L1・領域・L2・L3 が同じ行は Excel で 1 つの段にまとまる
 # - steps を書かなければ、L5 の 5 つ（作成・内部レビュー・内部指摘の修正・客先レビュー・客先指摘の修正）を start〜end に割り振って展開する
 # - steps: [] は L5 に分けない（「一括」の 1 行で予実を持つ）。steps に書けば、その並びで展開する（2 回目のレビューを足すときなど）
-# - by はチーム、person は担当者（個人名。任意）。Excel では「チーム」と「担当者」の 2 列になる
+# - by はチーム、person は担当者（個人名。任意）。Excel では「チーム」と「担当者」の 2 列になる。
+#   by が無く person だけの行は、PJ の体制（team の who）から担当者の所属を引く。引けなければチームは空で、spec_check が W2 で知らせる
 
 schedule:
   - {wbs: "1", task: 要件定義, start: 2026-10-01, end: 2027-01-29}
@@ -14,6 +15,11 @@ schedule:
   - {wbs: "3", task: 実装（開発・単体テスト）, start: 2027-04-01, end: 2027-08-31}
   - {wbs: "4", task: テスト, start: 2027-08-02, end: 2027-11-30}
   - {wbs: "5", task: 移行, start: 2027-10-01, end: 2028-01-07}
+
+team:   # PJ の体制（PJ 計画書の体制の表と同じ）。WBS の行に by（チーム）が無く person（担当者）だけのときは、ここから担当者の所属（role）を引く
+  - {role: 業務の SE 1, who: [見本 太郎]}
+  - {role: 業務の SE 2, who: [見本 花子]}
+  - {role: 開発側の PMO, who: [見本 次郎]}
 
 wbs:
   steps: [作成, 内部レビュー, 内部指摘の修正, 客先レビュー, 客先指摘の修正]   # L5 の既定の並び（省略時もこの 5 つ）
@@ -48,7 +54,7 @@ wbs:
                客先指摘の修正]}
     - {phase: "1", area: 共通, scope: 共通, task: システム要件定義書の作成, deliverable: システム要件定義書, by: 業務の SE 1, start: 2026-11-16, end: 2027-01-22}
     - {phase: "1", area: インフラ, scope: 基盤, task: 非機能要件の作成, deliverable: 非機能要件の一覧, by: アーキテクト, reviewer: 開発側の PM, start: 2026-11-02, end: 2027-01-15}
-    - {phase: "1", area: 共通, scope: 共通, task: 問合せの管理, deliverable: 問合せ一覧, by: 開発側の PMO, start: 2026-10-01, end: 2027-01-29, steps: [],
+    - {phase: "1", area: 共通, scope: 共通, task: 問合せの管理, deliverable: 問合せ一覧, person: 見本 次郎, start: 2026-10-01, end: 2027-01-29, steps: [],
        actual_start: 2026-10-01}
 
     # ---- 2 基本設計 ----

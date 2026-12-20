@@ -372,27 +372,23 @@ def test_HTML_の見出しやカードの項目名に_YAML_の項目名が出る
     assert not [i for i in iss if i["code"] == "T5"]
 
 
-def test_条件付き書式で字を白にして隠した値は_隣に隠れても崩れと見ない(tmp_path):
+def test_左寄せの文字は右の空いたセルへはみ出して入れば崩れと見ず_値のあるセルで止まれば致命(tmp_path):
     from openpyxl import Workbook
-    from openpyxl.formatting.rule import Rule
-    from openpyxl.styles import Font
-    from openpyxl.styles.differential import DifferentialStyle
+    from openpyxl.styles import Alignment
     wb = Workbook()
     ws = wb.active
-    for r in (1, 2, 3):
-        ws.cell(row=r, column=1, value="とても長い文字で列の幅に入らない値")
-        ws.cell(row=r, column=2, value="隣")
-    ws.column_dimensions["A"].width = 6
-    white = DifferentialStyle(font=Font(color="FFFFFFFF"))
-    ws.conditional_formatting.add("A2:A10", Rule(type="expression", formula=['AND($A2<>"",$A2=$A1,SUBTOTAL(103,$A1)=1)'], dxf=white))
+    for col in "ABCDE":
+        ws.column_dimensions[col].width = 6
+    ws["A1"] = "右の空いた列へはみ出す名前"       # B〜D が空: 幅 24 に入る
+    ws["E1"] = "隣"
+    ws["A2"] = "右の空いた列へはみ出す名前"       # C に値: B の分しかはみ出せない
+    ws["C2"] = "値"
+    ws["A3"] = "右寄せは右へはみ出さない名前です"
+    ws["A3"].alignment = Alignment(horizontal="right")
+    ws["B3"] = "値"
     p = tmp_path / "w.xlsx"
     wb.save(p)
     r = V.Rep(p, tmp_path)
     V.check_xlsx(p, r)
-    e1 = [i for i in r.issues if i["code"] == "E1" and i["level"] == "fatal"]
-    assert [i["where"] for i in e1] == ["シート「Sheet」 A1"]   # 1 行目は見える（上の行が無い）。2・3 行目は白で隠れる
-    ws["A3"] = "別の長い値で列の幅に入らない値です"   # 上の行と違えば見える
-    wb.save(p)
-    r = V.Rep(p, tmp_path)
-    V.check_xlsx(p, r)
-    assert {i["where"] for i in r.issues if i["code"] == "E1" and i["level"] == "fatal"} == {"シート「Sheet」 A1", "シート「Sheet」 A3"}
+    e1 = {i["where"]: i["level"] for i in r.issues if i["code"] == "E1"}
+    assert e1 == {"シート「Sheet」 A2": "fatal", "シート「Sheet」 A3": "fatal"}

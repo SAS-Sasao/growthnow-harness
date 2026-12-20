@@ -438,7 +438,7 @@ def test_改版の記録が壊れていれば_render_はエラーにし_黙っ�
     assert REV.problems(tmp_path) == [] and REV.load(tmp_path)[0]["summary"] == "初版"
 
 
-def test_チームの列は人の短い呼び名():
+def test_WBS_の担当者とチームは人の短い呼び名():
     keep = render_forms.PEOPLE
     try:
         import people

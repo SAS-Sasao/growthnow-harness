@@ -2498,7 +2498,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             name = f"{stem}.xlsx"
             names = {str(x.get("id")): str(x.get("name")) for x in catalog.get("documents") or [] if x.get("id")}
             w = wbs_sheet.build(wplan or {}, out / name, today, d.get("layout"), lists, names,
-                                who=render_forms.flat, say=render_forms.say, team=render_forms.flat_short)
+                                who=render_forms.flat_abbr, say=render_forms.say, team=render_forms.flat_abbr, full=render_forms.flat)
             warnings += [f"{d['id']}: {x}" for x in w if not x.startswith("WBS: plan.yaml に")]
             if (out / name).exists() and not any(x.startswith("WBS: plan.yaml に") for x in w):
                 files.append(name)

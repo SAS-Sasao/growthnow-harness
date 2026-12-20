@@ -1839,6 +1839,8 @@ def _rid(l):
     if not r or PEOPLE.is_person(r) or SH_RE.fullmatch(str(r)):
         return ""
     lab = LABELS.get(str(r)) or (NAMES.get(str(r)) or ("",))[0]   # システム（AR）は構成要素の短い名前。無ければ出さない（ID だけの行にしない）
+    if len(lab) > LABEL_MAX:   # 図のレーンの札に入らない長い名前は出さない（「…」で切らない）
+        lab = ""
     return "" if (not lab or lab == l.get("role")) else lab
 
 
@@ -2791,7 +2793,8 @@ def find_source(root, rel):
 
 
 READ: set = set()   # 今の生成で読んだ原本（root からの相対パス）。pptx のプロパティに指紋を残す
-NAMES: dict = {}    # 原本の ID → (名前, 原本の相対パス)。表のセルで ID だけを出さず「名前（ID）」にする
+NAMES: dict = {}    # 原本の ID → (名前, 原本の相対パス)。表のセルで ID だけを出さず「名前（ID）」にする（名前の長さで落とさない）
+LABEL_MAX = 30      # 図の札に NAMES の名前を借りるときの上限の字数（超えれば借りない）
 DOC_NAMES: dict = {}  # 成果物 ID → 名前（目録から）。下の帯の「詳細」を名前が先の形にする
 NAME_KEYS = ("label", "name", "term", "role", "title", "requirement", "layer")   # 短い名前を持つ欄（順に探す）。本文の長い欄（text・question 等）は使わない
 
@@ -2817,7 +2820,7 @@ def index_names(root: pathlib.Path) -> None:
                 i = x.get("id")
                 if isinstance(i, str) and ID_ONLY.match(i):
                     nm = next((str(x[k]) for k in NAME_KEYS if isinstance(x.get(k), (str, int)) and str(x[k]).strip()), None)
-                    if nm and len(nm) <= 30:
+                    if nm:   # 長い名前も名前を主に出す（表のセルでは折り返す。略さない）。図の箱は LABEL_MAX で見る
                         found.setdefault(i, (nm, rel))
                     if isinstance(x.get("label"), str) and x["label"].strip():
                         LABELS.setdefault(i, x["label"].strip())   # 図に入れる短い名前（原本の label だけ）

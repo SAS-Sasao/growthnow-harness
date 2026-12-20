@@ -936,8 +936,8 @@ wbs:
 `plan.yaml` の 2 つの節。PJ 計画書（DOC-P01）の HTML と PowerPoint に出す（`tools/pj_manage.py`）。人が読む面に項目名は出さない。各節は「何を決めるか・どう読むか」の文＋方針の文＋表で組む。
 
 - **`project_goals`**: 開発側（受託側）の PJ の目標と達成基準。PJ 計画書の最初の頁（第 1 部の先頭・スライドの最初の章の 1 枚目）。発注元の業務の目的（`purpose`。RFP の写し）とは分けて持つ（業務の目的は発注元が稼働の後に測る。ここは開発側が契約の期間のうちに果たすこと）
-- **`management`**: PJ の運営。PJ 計画書の第 4 部「PJ の運営」とスライドの章「PJ の運営」。品質管理 → 障害管理 → エスカレーション → 運用保守 → 課題管理と変更管理 → コミュニケーション → 構成管理 → 文書管理 の順で出す
-- 記載事項の一覧: `templates/checklists/pj-management.yaml`（PJ 運営の記載事項。M.1〜M.9）。スライドの網羅の検査（`PM:`）と spec_check の O2 が使う
+- **`management`**: PJ の運営。PJ 計画書の第 4 部「PJ の運営」とスライドの章「PJ の運営」。品質管理 → 障害管理 → エスカレーション → 運用保守 → 変更管理 → コミュニケーション → 構成管理 → 文書管理 の順で出す。課題管理（`issues`）とリスク管理（`risks`）は第 2 部「課題とリスク」とスライドの課題とリスクの枚に出す（オーナー指摘 98。2026-12-20）。個々の課題・リスクの一覧は PJ 計画書に載せず、課題管理簿・リスク管理簿（Excel。DOC-P12-DS・DOC-P13-DS。原本は `risks.yaml`）で管理する
+- 記載事項の一覧: `templates/checklists/pj-management.yaml`（PJ 運営の記載事項。M.1〜M.11。M.10・M.11 は課題管理・リスク管理）。スライドの網羅の検査（`PM:`）と spec_check の O2 が使う
 
 ```yaml
 # plan.yaml
@@ -973,9 +973,8 @@ management:
     in_scope: [障害の対応]           # 保守の範囲
     out_of_scope: [機能の追加]       # 対象外
     handover: [{what: 運用の手順書, from: 設計のチーム, to: 保守の担当, when: 稼働の 1 か月前}]
-  issue_change:                      # 課題管理と変更管理（上の change_control の文もこの節に出す）
+  issue_change:                      # 変更管理（上の change_control の文もこの節に出す。課題の管理は下の issues）
     policy: ""
-    issues: 課題は課題・リスク管理表で毎週追う        # 課題の管理（文）
     flow: [{step: 依頼, who: 依頼する人, what: 変更管理台帳に起こす, within: ""}]
     ledger: {name: 変更管理台帳, where: SharePoint, owner: [SH-03], columns: [番号, 内容, 影響, 判断], approve: ステアリング会議}   # 文字だけでもよい
   communication:                     # コミュニケーション（会議体の外の連絡と報告。決める場は meetings）
@@ -995,11 +994,23 @@ management:
     roles: {author: 作成者, reviewer: レビューア}   # 任意。流れの「誰が」の既定
     versioning: ""                   # 任意。完了の後の改版の文（既定: 版数を上げて改版履歴に書き、依頼中に置いて再びレビュー）
     flow: [{who: 作成者, what: 文書を置き依頼する, folder: requesting}]   # 任意。書かなければ既定の 5 段（依頼 → 指摘 → 直して移す → 確かめて完了 → 改版）
+  issues:                            # 任意。課題管理（第 2 部。図: 起票から完了までの流れ）。書かない項目は既定（tools/pj_manage.py の mgmt_default）
+    policy: ""                       # 既定: 課題管理簿（Excel）で 1 件ずつ管理する、の文
+    ledger: {name: 課題管理簿（Excel）, doc: DOC-P12-DS, where: "", owner: 開発側の PM, customer: "", states: "", columns: []}   # 書いた項目だけ既定を上書き
+    flow: [{step: 起票, who: 見つけた人, what: 課題管理簿に起こす, place: 台帳, within: 見つけた日のうち}]   # place は連携の場（会議体・エスカレーション）
+    done: [{state: 完了, condition: 対応策を実施し、起票した人が確かめた, who: 起票した人}]   # 何をもって完了とするか
+    review: ""                       # 見直しの頻度（文）
+  risks:                             # 任意。リスク管理（第 2 部。図: 識別 → 評価 → 対応の方針 → 監視）。形は issues と同じ＋次の 2 つ
+    assess: ""                       # 評価の仕方（影響度 × 発生確率）
+    responses: [{name: 回避, meaning: 要因を取り除く}]   # 対応の方針（既定: 回避・低減・移転・受容）
 ```
+
+- 課題管理・リスク管理の既定の会議体の名前は `meetings` の名前（「定例」「ステアリング」を含むもの）、台帳の置き場所は文書管理の `place` から取る。台帳の状態は `docs/lists.yaml` の対応状況（未着手・対応中・完了・取り下げ）
+- PJ 計画書（客先向け）の課題・リスクの章には、社内の管理の道具（GitHub の Issues・Projects など）を書かない。発注元とのやり取り（起票の受け付け・状況の共有・完了の確認）は Excel の台帳で行う
 
 - 人の列（`who`・`from`・`to`）は SH の ID でも文字でもよい（ID は呼び名で出す）
 - 文書管理の節には、WBS の L5 のうちレビューの作業（`wbs.steps` の「〜レビュー」）がこの流れに当たる旨を出す
-- コミュニケーションの節には、決める場は会議体（`meetings`）だと出す。課題管理と変更管理の節には `change_control` の文を出す
+- コミュニケーションの節には、決める場は会議体（`meetings`）だと出す。変更管理の節には `change_control` の文を出す
 - spec_check（O）:
   - O1（エラー）: `project_goals` が無い・行に目標・達成の基準・測り方が無い。（警告。`--release req` ではエラー）: 測る時が無い・必須の観点（納期・範囲・品質・費用）の欠け・TBD。なぜこの目標かの文が無い（警告）
   - O2（警告。`--release req` ではエラー）: `management` が無い・PJ 運営の記載事項の空き。（エラー）: 知らない節の名前・エスカレーションの段の誰から・誰へが無い・文書管理の流れの置く先が `requesting`・`addressed`・`done` でない

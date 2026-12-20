@@ -4,8 +4,9 @@
 原本は docs/01-requirements/04-plan/plan.yaml の 2 つの節（形は req-docs の schemas.md「PJ の目標と運営」）:
   project_goals  受託側（開発側）の PJ の目標と達成基準。納期・範囲・品質・費用（＋案件で足す観点）ごとに、
                  目標・達成の基準・測り方・測る時。客先の業務の目的（purpose。RFP の写し）とは別に持つ
-  management     PJ 全体の運営。品質管理・障害管理・エスカレーション・運用保守・課題管理と変更管理・
-                 コミュニケーション・構成管理・文書管理の 8 つ
+  management     PJ 全体の運営。品質管理・障害管理・エスカレーション・運用保守・変更管理・
+                 コミュニケーション・構成管理・文書管理の 8 つ（第 4 部）。課題管理（issues）・リスク管理（risks）は第 2 部
+                 「課題とリスク」に出す（一覧は台帳の Excel。オーナー指摘 98。2026-12-20）
 
 人が読む面（PJ 計画書の HTML・PowerPoint）には項目名（YAML の名前）を出さない。各節は「文（方針）＋表」で組む。
 エスカレーションと文書管理の流れは図（HTML は tools/diagrams.py の escalation・doc_review、PowerPoint は図形）。
@@ -67,9 +68,9 @@ SECTIONS: list[dict] = [
                 ("contact", "問い合わせの窓口", [("name", "窓口"), ("who", "誰"), ("hours", "受付の時間"), ("means", "手段")]),
                 ("_scope", "保守の範囲と対象外", [("_kind", "区分"), ("_text", "内容")]),
                 ("handover", "引き継ぎ", [("what", "何を"), ("from", "誰から"), ("to", "誰へ"), ("when", "いつ")])]},
-    {"key": "issue_change", "title": "課題管理と変更管理",
-     "read": "課題をどこで追うかと、範囲・日程・費用を変える依頼をどう判断して記録するかを決める。変更は全件を変更管理台帳に残す",
-     "texts": [("policy", None), ("issues", "課題の管理")],
+    {"key": "issue_change", "title": "変更管理",   # 課題の管理は第 2 部「課題とリスク」の課題管理へ移した（オーナー指摘 98。2026-12-20）
+     "read": "範囲・日程・費用を変える依頼をどう判断して記録するかを決める。変更は全件を変更管理台帳に残す。課題の管理は「課題とリスク」の章",
+     "texts": [("policy", None)],
      "tables": [("flow", "変更の流れ", [("step", "段"), ("who", "誰が"), ("what", "すること"), ("within", "期限")]),
                 ("_ledger", "変更管理台帳", [("_item", "項目"), ("_text", "内容")])]},
     {"key": "communication", "title": "コミュニケーション",
@@ -88,7 +89,117 @@ SECTIONS: list[dict] = [
                 ("_flow", "レビューの流れ", [("_no", "順"), ("_who", "誰が"), ("_text", "すること"), ("_folder", "置く先")])],
      "figure": "doc_review"},
 ]
+# 第 2 部「課題とリスク」: 個々の課題・リスクは台帳（Excel）で管理し、計画書には管理の仕方だけを書く（オーナー指摘 98。2026-12-20）。
+# 台帳は発注元とのやり取り（起票の受け付け・状況の共有・完了の確認）にも使う。原本 plan.yaml の management.issues・management.risks
+# に書いた項目が既定（ISSUE_DEFAULT・RISK_DEFAULT）を上書きする
+SECTIONS += [
+    {"key": "issues", "title": "課題管理", "group": "issue_risk",
+     "read": "課題（いま起きていて、手を打つこと）を、どの台帳で、誰がいつ起こし、どこで誰に連携し、何をもって完了とするかを決める。"
+             "個々の課題はこの計画書に載せず、台帳で管理する。図は起票から完了までの流れ",
+     "texts": [("policy", None), ("review", "見直し")],
+     "tables": [("_mledger", "台帳", [("_item", "項目"), ("_text", "内容")]),
+                ("flow", "起票から完了まで", [("_no", "順"), ("step", "段"), ("who", "誰が"), ("what", "すること"), ("place", "連携の場"), ("within", "期限")]),
+                ("done", "完了の条件", [("state", "状態"), ("condition", "何をもって"), ("who", "誰が確かめる")])],
+     "figure": "issue_flow"},
+    {"key": "risks", "title": "リスク管理", "group": "issue_risk",
+     "read": "リスク（まだ起きていないが、起きると PJ に影響すること）を、識別 → 評価（影響度 × 発生確率）→ 対応の方針 → 監視 の順に扱う。"
+             "どの台帳で、どこで誰に連携し、何をもって完了（クローズ）とするかを決める。個々のリスクはこの計画書に載せず、台帳で管理する",
+     "texts": [("policy", None), ("assess", "評価の仕方"), ("review", "見直し")],
+     "tables": [("_mledger", "台帳", [("_item", "項目"), ("_text", "内容")]),
+                ("flow", "識別から監視まで", [("_no", "順"), ("step", "段"), ("who", "誰が"), ("what", "すること"), ("place", "連携の場"), ("within", "期限")]),
+                ("responses", "対応の方針", [("name", "方針"), ("meaning", "すること")]),
+                ("done", "完了（クローズ）の条件", [("state", "状態"), ("condition", "何をもって"), ("who", "誰が確かめる")])],
+     "figure": "risk_flow"},
+]
 SECTION_KEYS = [s["key"] for s in SECTIONS]
+GROUPS = {None: [s["key"] for s in SECTIONS if not s.get("group")], "issue_risk": ["issues", "risks"]}
+
+# 台帳の既定。名前と文書は管理簿の Excel（デジタル庁の様式。DOC-P12-DS・DOC-P13-DS）。状態は台帳の対応状況の選択肢（docs/lists.yaml の risk_status）
+LEDGERS = {"issues": ("課題管理簿（Excel）", "DOC-P12-DS"), "risks": ("リスク管理簿（Excel）", "DOC-P13-DS")}
+STATES = ("未着手", "対応中", "完了", "取り下げ")
+
+
+def _meeting(plan: dict, pat: str, default: str) -> str:
+    import re
+    for m in _rows(plan.get("meetings")):
+        if re.search(pat, _s(m.get("name"))):
+            return _s(m.get("name"))
+    return default
+
+
+def mgmt_default(skey: str, plan: dict) -> dict:
+    """課題管理・リスク管理の既定。会議体の名前と置き場所は原本（plan.yaml の meetings・management.documents.place）から取る。"""
+    reg = _meeting(plan, "定例", "定例の会議")
+    steer = _meeting(plan, "ステアリング", "ステアリング会議")
+    docs = ((plan.get("management") or {}).get("documents") or {}) if isinstance(plan, dict) else {}
+    place = docs.get("place") if isinstance(docs, dict) and isinstance(docs.get("place"), dict) else {}
+    where = (f"{_s(place.get('name'))}（文書管理と同じ置き場所）" if _s(place.get("name")) else "共有の置き場所（文書管理と同じ）")
+    name, doc = LEDGERS[skey]
+    ledger = {"name": name, "doc": doc, "where": where, "owner": "開発側の PM",
+              "customer": "発注元からの起票の受け付け・状況の共有・完了の確認は、この台帳で行う",
+              "states": "・".join(STATES)}
+    if skey == "issues":
+        return {
+            "policy": f"課題は{name}で 1 件ずつ管理する。発注元と開発側のどちらが見つけても同じ台帳に起こし、{reg}で状況と完了予定日を見る",
+            "review": f"{reg}で、完了していない課題の対応状況と完了予定日を毎回見る。完了予定日を過ぎた課題はエスカレーションの段に沿って上げる",
+            "ledger": {**ledger, "columns": ["番号", "登録日", "登録者", "課題の内容", "影響（工程と PJ 全体）", "優先順位", "対応策",
+                                             "対応責任者", "完了予定日", "対応状況", "完了日"]},
+            "flow": [
+                {"step": "起票", "who": "見つけた人（発注元・開発側）", "what": f"{name}に起こす（登録日・登録者・課題の内容）", "place": "台帳", "within": "見つけた日のうち"},
+                {"step": "割り当て", "who": "開発側の PM", "what": "優先順位・対応責任者・完了予定日を決める", "place": reg, "within": "起票の後の最初の定例"},
+                {"step": "対応", "who": "対応責任者", "what": "対応策を決めて実施し、対応状況を台帳に書く", "place": reg, "within": "完了予定日まで"},
+                {"step": "上げる", "who": "対応責任者・開発側の PM", "what": "完了予定日に間に合わない・担当の中で決められないときに上げる",
+                 "place": "エスカレーション（PJ の運営の章）", "within": "エスカレーションの段の時間"},
+                {"step": "完了", "who": "起票した人・開発側の PM", "what": "対応策の実施を確かめ、完了日を台帳に書く", "place": reg, "within": "—"},
+            ],
+            "done": [
+                {"state": "完了", "condition": f"対応策を実施し、起票した人が結果を確かめた。範囲・日程・費用が動くものは{steer}で承認した",
+                 "who": "起票した人・開発側の PM"},
+                {"state": "取り下げ", "condition": f"起票した人が対応は要らないと判断し、{reg}で合意した", "who": "起票した人・開発側の PM"},
+            ],
+        }
+    return {
+        "policy": f"リスクは{name}で 1 件ずつ管理する。起きたら課題管理簿に課題として移し、課題の流れで扱う",
+        "assess": "影響度と発生確率をそれぞれ 高・中・低 でつけ、その組で総合評価（優先して手を打つ順）を決める。両方が高いものから手を打つ",
+        "review": f"{reg}で、総合評価が高いリスクの兆候と対応策の進みを毎回見る",
+        "ledger": {**ledger, "columns": ["番号", "リスクの概要（要因と想定リスク）", "評価日", "評価者", "発生確率", "影響度", "総合評価",
+                                         "対応（回避・低減・移転・受容）", "対応策", "担当"]},
+        "flow": [
+            {"step": "識別", "who": "誰でも（発注元・開発側）", "what": f"起こりうることを要因と想定リスクに分けて{name}に起こす", "place": "台帳", "within": "気づいた日のうち"},
+            {"step": "評価", "who": "開発側の PM", "what": "発生確率・影響度・総合評価をつける", "place": reg, "within": "起票の後の最初の定例"},
+            {"step": "対応の方針", "who": "開発側の PM・発注の窓口", "what": f"回避・低減・移転・受容のどれかと、対応策・担当を決める。総合評価が高いものは{steer}に諮る",
+             "place": f"{reg}・{steer}", "within": "評価の後の最初の定例"},
+            {"step": "監視", "who": "担当", "what": "兆候と対応策の進みを見て、台帳に書く", "place": reg, "within": "定例ごと"},
+            {"step": "起きたら", "who": "担当・開発側の PM", "what": "課題管理簿に課題として移す（以後は課題の流れ）", "place": "課題管理", "within": "起きた日のうち"},
+        ],
+        "responses": [
+            {"name": "回避", "meaning": "要因を取り除く（やり方・範囲・日程を変える）"},
+            {"name": "低減", "meaning": "発生確率か影響度を下げる対策を打つ"},
+            {"name": "移転", "meaning": "影響を他者と分け合う（契約・外部への委託・保険）"},
+            {"name": "受容", "meaning": "対策を打たず、起きたときの手当てだけを決めておく"},
+        ],
+        "done": [
+            {"state": "完了", "condition": "対応策を終え、発生確率か影響度が下がって総合評価が低になった", "who": "開発側の PM・発注の窓口"},
+            {"state": "完了", "condition": "起こりうる時期を過ぎた、または要因が無くなった", "who": "開発側の PM・発注の窓口"},
+            {"state": "完了", "condition": f"受容と決め、{steer}で承認した（起きたときの手当てを台帳に書く）", "who": steer},
+            {"state": "完了", "condition": "起きて、課題管理簿に課題として移した（以後は課題の完了の条件で閉じる）", "who": "開発側の PM"},
+            {"state": "取り下げ", "condition": f"起票した人がリスクではなかったと判断し、{reg}で合意した", "who": "起票した人・開発側の PM"},
+        ],
+    }
+
+
+def mgmt_conf(skey: str, plan: dict) -> dict:
+    """節の中身。課題管理・リスク管理は既定に原本（management.issues・risks）を重ねる（書いた項目が勝つ。台帳は項目ごと）。"""
+    m = plan.get("management") if isinstance(plan, dict) else None
+    sec = (m or {}).get(skey) if isinstance(m, dict) else None
+    sec = sec if isinstance(sec, dict) else {}
+    if skey not in LEDGERS:
+        return sec
+    base = mgmt_default(skey, plan)
+    out = {**base, **{k: v for k, v in sec.items() if not empty(v)}}
+    if isinstance(sec.get("ledger"), dict):
+        out["ledger"] = {**base["ledger"], **{k: v for k, v in sec["ledger"].items() if not empty(v)}}
+    return out
 TITLES = {s["key"]: s["title"] for s in SECTIONS}
 
 
@@ -188,7 +299,7 @@ def escalation_model(plan: dict, name=None) -> list[dict]:
 # エスカレーションの図は体制図の配置に重ねる（オーナー 2026-12-20 昼）: 発注元と開発側の 2 つの側に、上から 決める人・窓口と PM・担当 の段。
 # 段の分け方は体制図（diagrams.fig_org）の並べ方と同じ（役割に 経営・決裁 → 一番上、窓口・PM → 2 段目、ほか → 3 段目）
 ESC_SIDES = ("発注元", "開発側")
-ESC_TIERS = ("決める人", "窓口・PM", "担当")
+ESC_TIERS = ("決める人", "窓口と PM", "担当")   # 体制図（スライドの r_org の既定）と同じ語
 
 
 def esc_tier(text: str) -> int:
@@ -264,6 +375,15 @@ def _derived_rows(key: str, sec: dict, plan: dict) -> list[dict]:
             if not empty(v):
                 out.append({"_item": lab, "_text": "・".join(_s(x) for x in v) if isinstance(v, list) else v})
         return out
+    if key == "_mledger":   # 課題管理簿・リスク管理簿
+        lg = sec.get("ledger") if isinstance(sec.get("ledger"), dict) else {}
+        out = []
+        for k, lab, v in (("name", "台帳", None), ("doc", "成果物", None), ("where", "置き場所", None), ("owner", "管理する人", None),
+                          ("columns", "記載する項目", None), ("states", "状態", None), ("customer", "発注元とのやり取り", None)):
+            v = v if v is not None else lg.get(k)
+            if not empty(v):
+                out.append({"_item": lab, "_text": "・".join(_s(x) for x in v) if isinstance(v, list) else v})
+        return out
     if key == "_place":
         p = sec.get("place")
         if isinstance(p, str):
@@ -284,11 +404,13 @@ def _derived_rows(key: str, sec: dict, plan: dict) -> list[dict]:
 
 
 def section_rows(skey: str, tkey: str, plan: dict) -> list[dict]:
-    sec = ((plan.get("management") or {}).get(skey) or {}) if isinstance(plan, dict) else {}
+    sec = mgmt_conf(skey, plan) if isinstance(plan, dict) else {}
     if not isinstance(sec, dict):
         return []
     if tkey.startswith("_"):
         return _derived_rows(tkey, sec, plan)
+    if skey in LEDGERS and tkey == "flow":   # 順の番号（図の箱の番号と同じ）
+        return [{**r, "_no": circled(i)} for i, r in enumerate(_rows(sec.get(tkey)), 1)]
     if skey == "escalation" and tkey == "levels":   # 段の番号（図の矢印の番号と同じ）
         return [{**r, "_no": circled(i)} for i, r in enumerate(_rows(sec.get(tkey)), 1)]
     return _rows(sec.get(tkey))
@@ -327,9 +449,7 @@ PERSON_COLS = {"who", "from", "to", "_who"}   # 人の列（表の升では呼�
 def section_parts(skey: str, plan: dict, *, with_read: bool = True, name=None) -> list[tuple]:
     """運営の 1 つの節を、文と表の並びにする。[("p", 文) | ("h", 小見出し) | ("note", 文) | ("table", 列名, 行)]。"""
     spec = next(s for s in SECTIONS if s["key"] == skey)
-    m = plan.get("management") if isinstance(plan, dict) else None
-    sec = (m or {}).get(skey) if isinstance(m, dict) else None
-    sec = sec if isinstance(sec, dict) else {}
+    sec = mgmt_conf(skey, plan) if isinstance(plan, dict) else {}
     out: list[tuple] = []
     if with_read:
         out.append(("lead", spec["read"]))
@@ -373,9 +493,10 @@ def has_management(plan: dict) -> bool:
 
 
 # ---------------------------------------------------------------- HTML
-def section_html(key: str, plan: dict, esc, table, figure=None, name=None) -> str:
+def section_html(key: str, plan: dict, esc, table, figure=None, name=None, group: str | None = None) -> str:
     """HTML の節。key は project_goals か management。table は render.py の表（値の ID はリンク・人は呼び名）。
-    figure(kind) は図の HTML（tools/diagrams.py の render_figure）。"""
+    figure(kind) は図の HTML（tools/diagrams.py の render_figure）。group は出す節の組（None: PJ の運営、issue_risk: 課題とリスク。
+    documents.yaml の部の sections）。"""
     def emit(parts) -> str:
         o = []
         for p in parts:
@@ -398,7 +519,7 @@ def section_html(key: str, plan: dict, esc, table, figure=None, name=None) -> st
         return '<h4 id="pj-goals">PJ の目標と達成基準（開発側）</h4>' + emit(goal_parts(plan))
     if key == "management":
         out = []
-        for i, s in enumerate(SECTIONS, 1):
+        for i, s in enumerate([s for s in SECTIONS if s.get("group") == group], 1):
             out.append(f'<h4 id="pj-{esc(s["key"])}">{i}. {esc(s["title"])}</h4>')
             parts = section_parts(s["key"], plan, name=name)
             out.append(emit(parts[:1]))
@@ -550,7 +671,7 @@ def check(plan: dict, release: str | None = None, checklist: dict | None = None)
             out.append(("warn", "O1", "PJ の目標に、なぜこの目標か（project_goals.policy）の文が無い（PJ 計画書の最初の頁の文になる）"))
     m = plan.get("management")
     if m is None:
-        out.append((soft, "O2", "PJ の運営（management）が無い。品質管理・障害管理・エスカレーション・運用保守・課題管理と変更管理・"
+        out.append((soft, "O2", "PJ の運営（management）が無い。品質管理・障害管理・エスカレーション・運用保守・変更管理・"
                                 "コミュニケーション・構成管理・文書管理を書く"))
         return out
     if not isinstance(m, dict):

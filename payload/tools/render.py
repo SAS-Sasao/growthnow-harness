@@ -1247,7 +1247,8 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
                                                 lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x)))
             continue
         if is_plan and key in pj_manage.HTML_KEYS:   # PJ の目標と達成基準・PJ の運営（文＋表＋図。tools/pj_manage.py）
-            out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat))
+            out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat,
+                                              group=(part or {}).get("sections")))   # 部ごとに出す節の組（課題とリスク・PJ の運営）
             continue
         if key in levels and isinstance(val, list):
             n = int(levels[key])

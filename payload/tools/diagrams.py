@@ -4265,10 +4265,75 @@ def fig_escalation(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
     H = bottom + 14
     H += f.legend(0, H, [("sys", "上げる道の一番上（決める人の段）"), ("box", "上げる道に出る人"), ("line", "上げる向き（番号は下の表の段）"),
                          ("out", "上げる道に出ない人（体制図を参照）")], width=W)
-    notes = ["段は体制図と同じ分け方（役割に 経営・決裁 → 決める人、窓口・PM → 窓口・PM、ほか → 担当）。"
+    notes = ["段は体制図と同じ分け方（役割に 経営・決裁 → 決める人、窓口・PM → 窓口と PM、ほか → 担当）。"
              "人を関係者の一覧の ID で書けば側と段はそこから決まり、文字で書いた人は「開発側」を含むかで側を決める"]
     return f.wrap(W, H, f"エスカレーションの流れ。{len({e['no'] for e in em['edges']})} 段。体制図の並び（{'・'.join(sides)}）に、"
                   "下の人から上の人へ上げる道を番号の順に重ねる。", purpose=purpose, detail=detail, notes=notes, fig_id="fig-escalation")
+
+
+def _fig_mgmt_flow(skey: str, data: dict, *, doc_id: str, purpose=None, detail=None) -> str:
+    """課題管理・リスク管理の流れ（オーナー指摘 98。2026-12-20）。上に台帳の帯、その下に段の箱を左から右へ並べ、
+    箱の下に連携の場と期限を書く。ほかの節へつなぐ段（エスカレーション・課題管理）は破線の箱。各段は台帳に書く（破線）。"""
+    import pj_manage as PM
+    plan = data.get("plan") or {}
+    rows = PM.section_rows(skey, "flow", plan)
+    title = PM.TITLES[skey]
+    if not rows:
+        return missing(f"{title}の流れ", f"{title}の段が無い")
+    conf = PM.mgmt_conf(skey, plan)
+    lg = conf.get("ledger") if isinstance(conf.get("ledger"), dict) else {}
+    f = Fig("issueflow" if skey == "issues" else "riskflow", doc_id)
+    W, GAP = 980, 30
+    n = len(rows)
+    BW = (W - GAP * (n - 1)) / n
+    f.text(0, 4, f"{title}の流れ（台帳に起こしてから{'完了' if skey == 'issues' else '監視・クローズ'}まで）", size=14, weight=700)
+    y0 = 36
+    band = f"台帳: {norm(lg.get('name'))}" + (f"。置き場所: {norm(lg.get('where'))}" if norm(lg.get("where")) else "")
+    sub = norm(lg.get("customer"))
+    bh = text_h(band, W - 24, 12) + (text_h(sub, W - 24, 10.5) + 2 if sub else 0) + 16
+    f.add(rect(0, y0, W, bh, fill=f"color-mix(in srgb,{INFO} 7%,{BG})", stroke=INFO, rx=8))
+    h1 = f.text(12, y0 + 8, band, size=12, weight=700, fill=INFO, width=W - 24)
+    if sub:
+        f.text(12, y0 + 8 + h1 + 2, sub, size=10.5, fill=M, width=W - 24)
+    top = y0 + bh + 34
+
+    def other(r) -> bool:
+        return bool(re.search(r"エスカレーション|課題管理", norm(r.get("place"))))
+    labs = [(f"{r['_no']} {norm(r.get('step'))}", _who(r.get("who"))) for r in rows]
+    h = max(box_need(a, BW - 8, size=12.5, sub=b) for a, b in labs) + 6
+    xs = [i * (BW + GAP) for i in range(n)]
+    for i, (r, (a, b)) in enumerate(zip(rows, labs)):
+        f.arrow([(xs[i] + BW / 2, top), (xs[i] + BW / 2, y0 + bh + 2)], color=INFO, marker="aA", dash=True, sw=1.1)   # 段 → 台帳に書く
+        oth = other(r)
+        f.box(xs[i], top, BW, h, a, sub=b, size=12.5, fill=BG if oth else BG2, stroke=M if oth else AC, sw=1.6,
+              dash=oth, shadow=False)
+        if i:
+            f.arrow([(xs[i - 1] + BW, top + h / 2), (xs[i] - 2, top + h / 2)], color=AC, marker="aA", sw=1.8)
+    bottom = top + h
+    for i, r in enumerate(rows):
+        yy = top + h + 8
+        yy += f.text(xs[i] + 2, yy, f"場: {norm(r.get('place')) or '未定'}", size=10.5, weight=700,
+                     fill=WARN if not norm(r.get("place")) else T, width=BW - 4) + 2
+        if norm(r.get("within")) and norm(r.get("within")) != "—":
+            yy += f.text(xs[i] + 2, yy, f"期限: {norm(r.get('within'))}", size=10, fill=M, width=BW - 4) + 2
+        bottom = max(bottom, yy)
+    H = bottom + 14
+    st = norm(lg.get("states"))
+    if st:
+        H += f.text(0, H, f"台帳の対応状況: {st}。何をもって完了とするかは下の「完了{'' if skey == 'issues' else '（クローズ）'}の条件」の表",
+                    size=11, fill=M, width=W) + 10
+    H += f.legend(0, H, [("box", "段（番号は下の表の順）"), ("line", "次の段へ"), ("dashline", "台帳に書く"),
+                         ("out", "ほかの節へつなぐ段（エスカレーション・課題管理）")], width=W)
+    return f.wrap(W, H + 6, f"{title}の流れ。{n} 段。各段で{norm(lg.get('name')) or '台帳'}に書き、段ごとの連携の場を箱の下に書く。",
+                  purpose=purpose, detail=detail, fig_id=f"fig-{'issue' if skey == 'issues' else 'risk'}-flow")
+
+
+def fig_issue_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_mgmt_flow("issues", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def fig_risk_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_mgmt_flow("risks", data, doc_id=doc_id, purpose=purpose, detail=detail)
 
 
 def fig_doc_review(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
@@ -4431,6 +4496,8 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "rfp": ("RFP の対応の網羅", fig_rfp, ("rfp-items",)),
     "escalation": ("エスカレーションの流れ", fig_escalation, ("plan",)),
     "doc_review": ("文書のレビューの流れ", fig_doc_review, ("plan",)),
+    "issue_flow": ("課題管理の流れ", fig_issue_flow, ("plan",)),
+    "risk_flow": ("リスク管理の流れ", fig_risk_flow, ("plan",)),
     "subsystems": ("サブシステムの構成", fig_subsystems, ("architecture",)),
 }
 # 基本設計の一覧の図（画面遷移図・ER 図・データフロー。tools/design_figs.py。オーナー 2026-12-20）

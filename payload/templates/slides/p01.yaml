@@ -155,14 +155,14 @@ slides:
 
   - type: org
     toc: 体制図
-    lead: 発注者と受注者の体制を示す。左が発注者、右が受注者で、上から決裁・窓口と PM・実務の順に並べた。2 つの窓口をつなぐ矢印は、問合せと回答の流れである。
+    lead: 発注元と開発側の体制を示す。左が発注元、右が開発側で、上から決める人・窓口と PM・担当の順に並べた。2 つの窓口をつなぐ矢印は、問合せと回答の流れである。
     source:
       stakeholders: docs/01-requirements/02-business/stakeholders.yaml
       plan: docs/01-requirements/04-plan/plan.yaml
-    levels: {決裁: "決裁|経営", 窓口・PM: "PM|窓口", 実務: "."}
+    levels: {決める人: "決裁|経営", 窓口と PM: "PM|窓口", 担当: "."}
     sides:
-      発注者: {dept: "^(?!GrowthNow)"}
-      受注者: {dept: "GrowthNow"}
+      発注元: {dept: "^(?!GrowthNow)"}
+      開発側: {dept: "GrowthNow"}
     detail: DOC-P01 第 1 部（計画と WBS）・DOC-R01 第 2 部（ステークホルダーと会議体）
     source_label: plan.yaml の team・stakeholders.yaml
     covers: ["DS:PP.9", "DS:PP.9.1", "DS:PP.9.3"]
@@ -219,47 +219,25 @@ slides:
   - type: chapter
     title: リスク・管理・未決
 
-  - type: tally
-    lead: リスクの数を、影響（行）と起こりやすさ（列）の組み合わせごとに数えた。影響が高いリスクは {count:impact=^高$} 件である。全件は付録の表にある。
-    title: "リスク {count:kind=リスク} 件の影響 × 起こりやすさ（件数）。影響が高いものが {count:impact=^高$} 件"
-    label: リスクの影響 × 起こりやすさ
-    source: docs/01-requirements/04-plan/risks.yaml
-    where: {kind: リスク}
-    rows: impact
-    cols: likelihood
-    row_order: [高, 中, 低]
-    col_order: [高, 中, 低]
-    corner: 影響 ＼ 起こりやすさ
-    then:
-      title: "先に手を打つリスク（影響 高・起こりやすさ 高 から {n} 件）"
-      where: {kind: リスク}
-      sort:
-        - {key: impact, order: [高, 中, 低]}
-        - {key: likelihood, order: [高, 中, 低]}
-      columns:
-        - {key: id, label: ID, width: 0.8}
-        - {key: text, label: リスク, width: 6.4}
-        - {key: response, label: 手当て, width: 3.6}
-        - {key: owner, label: 持ち主, width: 1.2}
-    detail: DOC-P01 第 2 部（課題とリスク）
-    source_label: risks.yaml
-    covers: ["DS:PP.6.3"]
+  # 課題とリスク: 個々の一覧は載せず、管理の仕方（台帳・起票・連携の場・完了の条件）だけ（オーナー指摘 98。2026-12-20）。
+  # 一覧は課題管理簿・リスク管理簿（Excel。DOC-P12-DS・DOC-P13-DS）で管理し、発注元とのやり取りもその台帳で行う
+  - type: manage
+    part: issues
+    title: "課題管理: 一覧は課題管理簿（Excel）。起票から完了までの流れと完了の条件"
+    source: docs/01-requirements/04-plan/plan.yaml
+    figure: issue_flow
+    detail: DOC-P01 第 2 部（課題とリスク）・課題管理簿 DOC-P12-DS
+    source_label: plan.yaml の management
+    covers: ["DS:PP.3.4", "PM:M.10", "PM:M.10.*"]
 
-  - type: table
-    lead: いま起きていて手を打つ課題 {n} 件を、手当て・期限・持ち主の組で示す。
-    title: "課題 {n} 件（いま起きていて、手を打つもの）"
-    label: 課題
-    source: docs/01-requirements/04-plan/risks.yaml
-    where: {kind: 課題}
-    columns:
-      - {key: id, label: ID, width: 0.8}
-      - {key: text, label: 課題, width: 6.4}
-      - {key: response, label: 手当て, width: 3.4}
-      - {key: due, label: 期限, width: 0.8}
-      - {key: owner, label: 持ち主, width: 1.0}
-    detail: DOC-P01 第 2 部（課題とリスク）
-    source_label: risks.yaml（kind が 課題）
-    covers: ["DS:PP.3.4"]
+  - type: manage
+    part: risks
+    title: "リスク管理: 一覧はリスク管理簿（Excel）。識別 → 評価 → 対応の方針 → 監視と、クローズの条件"
+    source: docs/01-requirements/04-plan/plan.yaml
+    figure: risk_flow
+    detail: DOC-P01 第 2 部（課題とリスク）・リスク管理簿 DOC-P13-DS
+    source_label: plan.yaml の management
+    covers: ["DS:PP.6.3", "PM:M.11", "PM:M.11.*"]
 
   - type: tally
     lead: 問合せ {total} 件を、段階と種類の組み合わせごとに数えた。回答の期限が TBD の問合せは {count:due=TBD} 件である。中身は問合せ一覧で読む。
@@ -320,7 +298,7 @@ slides:
 
   - type: manage
     part: issue_change
-    title: "課題管理と変更管理: 変更の依頼は {n} 段で判断し、変更管理台帳に残す"
+    title: "変更管理: 変更の依頼は {n} 段で判断し、変更管理台帳に残す"
     source: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 4 部（PJ の運営）
     source_label: plan.yaml の management
@@ -372,21 +350,6 @@ slides:
       - {key: owner, label: 決める人, width: 1.8}
     detail: DOC-R02 第 1 部（システム化の範囲）
     source_label: scope.yaml の items
-    appendix: true
-
-  - type: table
-    title: "リスクと課題の一覧（{n} 件）"
-    label: リスクと課題の一覧
-    source: docs/01-requirements/04-plan/risks.yaml
-    columns:
-      - {key: id, label: ID, width: 0.7}
-      - {key: kind, label: 種類, width: 0.7, align: c}
-      - {key: text, label: 内容, width: 5.4}
-      - {key: impact, label: 影響, width: 0.6, align: c}
-      - {key: likelihood, label: 起こりやすさ, width: 1.0, align: c}
-      - {key: response, label: 手当て, width: 3.6}
-    detail: DOC-P01 第 2 部（課題とリスク）
-    source_label: risks.yaml
     appendix: true
 
   # DS-120 プロジェクト計画書テンプレート例の見出しを、どこに書くかの表（付録）。枚の covers は自動で「この資料の…の枚」になる。

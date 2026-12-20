@@ -17,7 +17,7 @@
   python tools/estimate.py rates --unit 人月 --days-per-month 20
   python tools/estimate.py days                          # 作業日数の一覧
   python tools/estimate.py days set 設計-画面 --step 作成=3 --step 客先レビュー=0.5
-  python tools/estimate.py days set 稼働後の支え --phase 稼働後の支え --size 式 --days 120 --role SE
+  python tools/estimate.py days set 運用保守 --phase 運用保守 --size 式 --days 120 --role SE
   python tools/estimate.py sizes                         # 見積の前提の規模（持っている数と、原本から数えた数）
   python tools/estimate.py sizes --update                # 原本から数え直して前提に書く
   python tools/estimate.py sizes set 移行データ 9 --reason "移すデータ 9 種（3.8）"

@@ -19,7 +19,7 @@ CI（Linux）には Office が無いので LibreOffice になる。どちらで�
          T5 定義のある ID がリンクになっていない（警告）/ T6 表・カード・項目の見出しに YAML の項目名（英小文字の語）が出る
          「行の一番多い表」「列の一番多い表」は必ず撮る（__rows・__cols）
 - Word: W1 表の幅が本文の幅を超える / W2 画像が本文の幅を超える / W3 見出しだけで中身が空（警告）/ W4 罫線の無い表（警告）
-- Excel: E1 列幅に収まらない文字が隣のセルに隠れる（隣が空なら警告）/ E2 折り返しの行の高さが固定で足りない /
+- Excel: E1 列幅に収まらない文字が隣のセルに隠れる（隣が空なら警告。字の色が背景と同じ見せない字は見ない）/ E2 折り返しの行の高さが固定で足りない /
          E3 横に広いシートに「横 1 ページに収める」の設定が無い / E4 結合したセルの左上以外に値がある・結合が重なる /
          E5 改行を含むのに折り返しが無い（警告）/ E6 行の多いシートで見出しの行が固定されていない（警告）
 - PowerPoint: P1 文字の量が枠に収まらない / P2 図形がスライドの外に出る /
@@ -194,6 +194,17 @@ def check_docx(path: pathlib.Path, rep: Rep) -> None:
 
 
 # ---------------------------------------------------------------- Excel
+def invisible(cell) -> bool:
+    """字の色がセルの背景の色と同じ（見せないために字を背景の色にしたセル）。塗りの無いセルの背景は白。
+    条件付き書式は見ない（セルに入れた字の色だけで決める）。"""
+    fc = cell.font.color if cell.font is not None else None
+    if fc is None or fc.type != "rgb" or not isinstance(fc.rgb, str):
+        return False
+    fill = cell.fill
+    bg = fill.fgColor.rgb if fill is not None and fill.fill_type == "solid" and fill.fgColor.type == "rgb" else "FFFFFFFF"
+    return isinstance(bg, str) and fc.rgb[-6:].upper() == bg[-6:].upper()
+
+
 def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
     import warnings
 
@@ -252,6 +263,8 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                             if e2 <= 15:
                                 rep.fatal("E2", f"{sh} {cell.coordinate}",
                                           f"行の高さ {have:.0f}pt に折り返した文字（約 {need:.0f}pt）が収まらず切れる: {v[:24]}…")
+                    continue
+                if invisible(cell):   # 字の色が背景と同じ（見せない字。WBS のかたまりの 2 行目からの名前）: 隠れても読めなくならない
                     continue
                 if "\n" in v:
                     e5 += 1

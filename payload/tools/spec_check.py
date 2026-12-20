@@ -27,7 +27,10 @@
   W  詳細な WBS（plan の wbs）: W1 フェーズ・タスクが無い・schedule に無いフェーズ・日付の前後が逆 /
      W2 担当・成果物・予定の日付が無い・状況と実績が合わない・schedule の下の段と二重・フェーズの期間の外
      W3 Excel のチーム・担当者に出す呼び名が 8 字を超える（stakeholders.yaml の abbr に略した呼び名を書く）/
-     W4 L1〜L4 の名前が長く、Excel の L5 の列を広げた（原本に短い名前 label を書く）
+     W4 L1〜L4 の名前が長く、Excel の L5 の列を広げた（原本に短い名前 label を書く）/
+     W5 作業の前後関係（tools/wbs_deps.py。オーナー指摘 110）: 先に終わるはずの行の予定の終了が後の行の予定の開始より後・輪・
+     after の ID が無い・同じ key の行が 2 つ（エラー）/ 後の行が先の行より上にある（警告）。先行は人が書いた after と、
+     設計の CRUD・機能要件のデータの行から導いた実装の行どうしの先行
   K  費用（estimate の costs）: K1 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のままフェーズゲート /
      見積の算出（tools/estimate.py の節）: K2 単金の無い役割 / K3 作業日数の無い作業の種類・WBS の L1・L5 と突き合わない /
      K4 見積の前提の規模（画面数・機能数など）が画面一覧・機能要件の件数と食い違う・承認の後に増えたときの扱いの文が無い
@@ -1392,6 +1395,10 @@ def check_wbs(repo: "Repo", rep: Report):
                                   "短い名前を原本に書く（総合テストの行は観点・要件の label。wbs_plan で行を作り直す）")
     finally:
         render_forms.PEOPLE, render_forms.NAMES = keep, keep_names
+    # W5 作業の前後関係（人が書いた after と、原本から導いた実装の行どうしの先行。tools/wbs_deps.py。オーナー指摘 110）
+    import wbs_deps
+    for level, code, msg in wbs_deps.check(doc, repo.root):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 
 SCREEN_TYPES = req_model.SCREEN_TYPES + tuple(req_model.OLD_TYPES)   # 「一覧」は前の呼び名（検索と一覧として読む）

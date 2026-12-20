@@ -148,6 +148,8 @@ def test_Excel_は_WBS_番号と行のグループ_まとめの数式_遅延の�
              if isinstance(ws.cell(row=r, column=j).value, str)}
     used = {_sig(r.dxf.fill) for _, r in rules if r.dxf and r.dxf.fill is not None} | {_sig(W._fill("l1"))}
     for key, label, sample in W.LEGEND:
+        if key == "deps":   # 前後関係の印は、印の付きうるシートだけに出す（tests/tools/test_wbs_deps.py で見る）
+            continue
         r, j = cells[label]
         sw = ws.cell(row=r, column=j - 1)
         if key in W.FONT_KEYS:

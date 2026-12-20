@@ -67,6 +67,7 @@ def test_様式にレイアウトがそろい崩れが無い(tmp_path):
     assert prs.slide_width == rs.W and prs.slide_height == rs.H  # 16:9
     assert len(prs.slides) >= 10  # 型の見本（体制図・全体図・表・マトリクス・比較・フロー・金額）
     assert rs.check_pptx(p, toc=False) == []   # 型の見本は目次と本編を持たない（目次と見出しの突き合わせは作った文書で見る）
+    assert _thin_band(p) == []                  # 見本の図も下の帯との間を 0.1in 以上空ける
     assert any(x["kind"] == "見出しが目次に無い" for x in rs.check_pptx(p))
 
 
@@ -79,11 +80,37 @@ def _deck_text(path):
     return titles, names, texts, cells
 
 
+TEXT_FRAMES = ("詳細と注記", "フッタ", "ページ", "見出し", "この文書について", "箇条書き", "冒頭の文", "目次の項目", "目次の頁")
+BAND_SLACK = rs.Inches(0.1)
+
+
+def _thin_band(path, slack=BAND_SLACK):
+    """図・表の下端と下の帯（詳細と注記）の上端の間が slack より狭い図形（本物の PowerPoint は字が 1 割ほど広く、ここが伸びる）。
+    表は字の見積もりの高さと行の高さの大きい方、ほかは図形の枠で測る。文の枠（本文・目次など、字が枠より短いもの）は見ない。"""
+    out = []
+    for n, s in enumerate(Presentation(str(path)).slides, 1):
+        note = next((x.top for x in s.shapes if x.name == "詳細と注記"), rs.NOTE_TOP)
+        for x in s.shapes:
+            if x.width is None or x.name in TEXT_FRAMES or x.is_placeholder or x.top >= note:
+                continue
+            bot = x.top + x.height
+            if x.has_table:
+                cw = [c.width for c in x.table.columns]
+                bot = x.top
+                for r in x.table.rows:
+                    ws = [sum(cw[j:j + c.span_width]) if c.is_merge_origin else cw[j] for j, c in enumerate(r.cells)]
+                    bot += max(rs.row_height([c.text for c in r.cells], ws, rs.SIZES["table"]), r.height)
+            if note - bot < slack:
+                out.append((n, x.name, round((note - bot) / 914400, 3)))
+    return out
+
+
 def test_見本を作れて記載事項の必須の一覧を受け持つ(tmp_path, case):
     tpl = rs.build_template(tmp_path / "t.pptx")
     outs = {k: rs.render(case, tmp_path / "out", MAPS[k], tpl) for k in ("r01", "r02", "p01")}
     for r_ in outs.values():
         assert rs.check_pptx(Path(r_["path"])) == []
+        assert _thin_band(r_["path"]) == []   # 図・表は下の帯との間を 0.1in 以上空ける（LibreOffice の測り）
     t1, n1, x1, c1 = _deck_text(outs["r01"]["path"])
     assert any(t.startswith("体制") for t in t1) and any(t.startswith("受注:") for t in t1)
     t2, n2, x2, c2 = _deck_text(outs["r02"]["path"])
@@ -135,7 +162,7 @@ def test_PJ_計画書は_DS120_の見出しを網羅し_対象外は理由つき
 
 def test_対応表は文書ごとに_1_つで_廃止の_R03_は無い():
     ms = rs.mappings()
-    assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-I01", "DOC-I02"}   # I01・I02 はインフラ（2026-12-20）
+    assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02"}   # I01・I02 はインフラ（2026-12-20）
     assert not (rs.SLIDES_DIR / "slides.yaml").exists()
 
 
@@ -368,7 +395,9 @@ def test_原本が無い枚は空の表を出さず_原本がまだ無いと書�
     tpl = rs.build_template(tmp_path / "t.pptx")
     res = rs.render(case, tmp_path / "out", MAPS["d01"], tpl)
     titles, _, texts, _ = _deck_text(res["path"])
-    assert sum(t.endswith("原本がまだ無い") for t in titles) >= 7 and ".yaml" not in texts and "元になる記録がまだ無い" in texts
+    tables = sum(1 for s in yaml.safe_load(MAPS["d01"].read_text(encoding="utf-8"))["slides"] if s.get("type") == "table")
+    assert tables >= 5   # 方式設計書: 構成要素・横断的な決め事・諸元・技術スタック・ADR（設計の原本が無いので全部）
+    assert sum(t.endswith("原本がまだ無い") for t in titles) >= tables and ".yaml" not in texts and "元になる記録がまだ無い" in texts
     # 要件の architecture.yaml（別の工程の同じ名前）を設計の原本として拾わない
     assert not any(t.startswith("方式の決定（ADR）") for t in titles)
     assert rs.check_pptx(Path(res["path"])) == []
@@ -433,6 +462,22 @@ def test_ID_だけの行は灰色の従の行_名前の行が主(tmp_path):
     rs.NAMES.update({"SH-07": ("経営層・決裁者", "docs/x.yaml"), "BP-01": ("受注", "docs/y.yaml")})
     assert rs.named("SH-07") == "経営層・決裁者（SH-07）" and rs.named(["SH-07", "SH-99"]) == "経営層・決裁者、SH-99"
     assert rs.named("RFP-001") == "RFP-001" and rs.named("ふつうの文") == "ふつうの文" and rs.named("SH-07・BP-01") == "経営層・決裁者、受注"
+
+
+def test_30_字を超える名前も_ID_でなく名前を主に出す(tmp_path):
+    """リード指摘 2026-12-20: 名前が 30 字を超える行（非機能要件 NF-42 等）が ID のまま出ていた。図のレーンの札だけは長い名前を借りない。"""
+    long = "外部のシステム（倉庫管理のシステム・会計のシステム・医療機関の EDI）とのつなぎ方"
+    assert len(long) > rs.LABEL_MAX
+    d = tmp_path / "docs/01-requirements/03-system"
+    d.mkdir(parents=True)
+    (d / "nonfunctional-requirements.yaml").write_text(yaml.safe_dump(
+        {"items": [{"id": "NF-42", "requirement": long}, {"id": "AR-09", "name": long}]}, allow_unicode=True), encoding="utf-8")
+    rs.index_names(tmp_path)
+    assert rs.named("NF-42") == f"{long}（NF-42）"
+    assert rs.named(["NF-42", "AR-09"]) == f"{long}、{long}"
+    assert rs.human("NF-42 を満たす") == f"{long} を満たす"
+    assert rs._rid({"rid": "AR-09", "role": "x"}) == ""   # 図の札には入れない（「…」で切らない）
+    rs.NAMES.clear()
 
 
 def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は分かれ目と条件(tmp_path, case):

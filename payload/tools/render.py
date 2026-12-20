@@ -39,12 +39,14 @@ import sys
 
 import yaml
 
+import design_books as DB
 import diagrams
 import doc_map
 import estimate
 import infra_docs
 import people
 import pj_manage
+import plan_docs
 import refs as REFS
 import revisions as REV
 import subsystems as SUBSYS
@@ -267,7 +269,8 @@ tbody.rec,tr{break-inside:avoid}h2,h3{break-after:avoid}a{color:#000;text-decora
 """
 CSS += """
 .fr-biz td.c-biz{white-space:normal;min-width:7em}.fr-biz td.c-biz .biz{display:block}.fr-biz tbody.rec.cont td.c-biz{color:var(--muted)}
-.tbar select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:.3rem .4rem}
+.tbar select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:.3rem .4rem;max-width:100%;min-width:0}
+.tbar label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.3rem;max-width:100%;min-width:0}
 """
 # 文書の作り（目次の段・章の冒頭の文・この文書について・改版履歴・根拠）。オーナー 2026-12-20
 CSS += """nav.toc ol ol{border-left:0;margin-left:.9rem}nav.toc li.lv2 a,nav.toc li.lv3 a{padding:.15rem .75rem;font-size:12.5px}
@@ -519,6 +522,8 @@ def git_lines(root: pathlib.Path, *a) -> list[str] | None:
 def tag_prefix(d: dict) -> str:
     """承認のタグの頭。設計・テスト・実装の文書は spec、ほかは req。"""
     letter = str(d.get("id", ""))[4:5]
+    if d.get("stage") == "要件定義":   # 要件定義で作るテストの文書（全体テスト計画書 DOC-T01 など）は要件の承認で承認する
+        return "req"
     return "spec" if letter in ("D", "T", "B") or d.get("stage") == "設計" else "req"
 
 
@@ -1044,7 +1049,7 @@ def svg_diagram(doc: dict, title: str) -> str:
                                          else 'の全体図') + '</figcaption></figure>')
 
 
-# ---------------------------------------------------------------- 想定の画面（functional-requirements の screens。DOC-R02・DOC-D01）
+# ---------------------------------------------------------------- 想定の画面（functional-requirements の screens。DOC-R02）
 NAMES: dict[str, str] = {}   # ID → 名前（document_html が原本の全部から作る。画面の表で ID の代わりに名前を出す）
 PEOPLE = people.People()     # 人の呼び名（document_html が読み込む）。人は ID で見せない（オーナー 2026-12-19）
 PROSE = people.Names()       # 説明の文の ID を日本語にする（document_html が読み込む。オーナー 2026-12-19）
@@ -1223,6 +1228,9 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
     out = []
     if old_figure and pathlib.PurePosixPath(rel).name == "architecture.yaml":
         out.append(svg_diagram(doc, TITLES["architecture.yaml"]))
+    if plan_docs.kind_of(rel):   # 全体テスト計画・移行計画（文＋表＋図の節。tools/plan_docs.py）
+        return plan_docs.section_html(plan_docs.kind_of(rel), doc, esc, table, figure=_figure, name=render_forms.flat, part=part,
+                                      data=_FIG_DATA)
     only = set((part or {}).get("keys") or [])
     skip = set((part or {}).get("skip_keys") or [])
     levels = (part or {}).get("levels") or {}      # {項目: 何段目まで}。例: PJ 計画書の WBS は一番上の段だけ（詳細は WBS の Excel）
@@ -1385,6 +1393,12 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
             out.append(f'<p class="sec-lead">{linkify(say(str(p["lead"])))}</p>')
         if p.get("split_note"):   # サブシステムごとに分けた版の注記（どの行を載せたか・全体の版の参照。tools/subsystems.py）
             out.append(p["split_note"])
+        if p.get("view"):   # 生成器が組む表（設計の一覧・結合テスト。tools/design_books.py）。図は原本があるときだけ
+            if p.get("figures") and data is not None and DB.view_rows(DESIGN, str(p["view"]))[1]:
+                figs, _ = figures_html(p, data, d["id"])
+                out.append(f'<div class="figs">{figs}</div>')
+            out.append(DB.view_html(DESIGN, str(p["view"]), at))
+            continue
         if p.get("see_only"):     # 全サブシステムに共通の章: 注記（冒頭の文の代わり）だけ
             continue
         rels = parts.get((d["id"], str(p["part"])), [])
@@ -1457,6 +1471,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
 DOC_HTML: dict[str, str] = {}   # 文書 ID → deliverables/ からの HTML のパス（関連の図の箱を押すとその文書へ）
 MAP: dict = {}                  # 成果物の関連の図の中身（doc_map.model）。render が目録と project.yaml の inputs から作る
 REF = REFS.Refs()               # 根拠の ID → 文書の名前と節（render が作り直す）
+DESIGN = DB.Model()             # 設計の原本（一覧の表・個別の設計書。render が作り直す）
 H4_RE = re.compile(r'<h4(?: id="[^"]*")?>(.*?)</h4>')   # 原本の項目の見出し（PJ の運営の節は id と「1. 」つき）
 
 
@@ -1509,15 +1524,17 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
     """成果物の関連の図（SVG。拡大縮小は他の図と同じ .fig の仕組み）。箱を押すとその文書の HTML へ。"""
     if not MAP or not MAP.get("order"):
         return ""
-    lay = doc_map.layout(MAP)
+    mm = doc_map.fold(MAP, focus) if focus else MAP   # 文書の位置づけ: この文書の前後の列だけを開く（スライドと同じ）
+    lay = doc_map.layout(mm)
     here = posixpath.dirname(at) or "."
 
     def link(i):
         h = DOC_HTML.get(i)
         return posixpath.relpath(h, here) if h else None
-    svg = doc_map.svg(lay, MAP, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=uid)
+    svg = doc_map.svg(lay, mm, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=uid)
+    # 幅に合わせて縮めるが、字が読める大きさ（元の 0.8 倍）より小さくはしない（それより狭い画面では横にスクロールする）
     svg = svg.replace(f'width="{lay["w"] + 16:.0f}" height="{lay["h"] + 16:.0f}" ',
-                      f'style="width:100%;height:auto;max-width:{(lay["w"] + 16) * 1.35:.0f}px;display:block;margin:6px auto" ', 1)
+                      f'style="width:100%;min-width:{(lay["w"] + 16) * 0.8:.0f}px;height:auto;max-width:{(lay["w"] + 16) * 1.35:.0f}px;display:block;margin:6px auto" ', 1)
     cap = ("この図で分かること: 成果物がどのフェーズで作られ、どの文書の内容がどの文書に引き継がれるか。"
            + ("太い枠がこの文書。" if focus else "箱を押すとその文書を開く。"))
     return (f'<figure class="fig"><div class="fig-scroll" style="overflow-x:auto">{svg}</div>'
@@ -1525,9 +1542,15 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
 
 
 def position_html(d: dict, at: str) -> str:
+    if MAP and d["id"] not in MAP.get("docs", {}) and DB.partner(d) in MAP.get("docs", {}):   # 図では組の一覧の箱にまとめる文書
+        text = DB.position_of(DESIGN, d, MAP)
+        lid = DB.partner(d)   # 図は組の一覧を中心にする（map_figure_html）。図の読み方の文も一覧を主語にする
+        text += "".join(doc_map.figure_note(MAP["docs"][lid]["name"], folded=bool(doc_map.fold(MAP, lid).get("folded"))))
+        return (f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>'
+                f'{map_figure_html(at, DB.partner(d), uid="dp")}')
     if not MAP or d["id"] not in MAP.get("docs", {}):
         return ""
-    text = "".join(doc_map.position_text(MAP, d["id"]))
+    text = "".join(doc_map.position_text(MAP, d["id"], folded=bool(doc_map.fold(MAP, d["id"]).get("folded"))))
     return f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>{map_figure_html(at, d["id"], uid="dp")}'
 
 
@@ -1559,44 +1582,56 @@ def map_section_html() -> str:
     return f'<h2 id="map">成果物の関連</h2><p class="sec-lead">{esc(MAP_LEAD)}</p>{map_figure_html("index.html")}{table_}'
 
 
+MAP_TABLE_LEAD = ("前のシート「関連図」の矢印を 1 本 1 行の表にしたもの。前の文書の内容が、どの次の文書に何として引き継がれるかを示す。"
+                  "フェーズの列は、前の文書と次の文書のフェーズである。")
+
+
 def map_sheet(wb, today: str) -> None:
-    """成果物一覧（Excel）の「関連図」のシート: 文章・図（PNG）・関連の表。"""
+    """成果物一覧（Excel）の「関連図」のシート（文章・図）と「関連の一覧」のシート（文章・表。見出しの行を固定）。
+    図と表を 1 枚に重ねると、図の高さの見込みが Excel の行の高さとずれて表の見出しに図が重なるため、シートを分けた（2026-12-20）。"""
     from openpyxl.drawing.image import Image as XLImage
     from openpyxl.styles import Alignment
     if not MAP or not MAP.get("order"):
         return
+
+    def head(ws, title: str, lead: str, width: int) -> None:
+        ST.excel_title(ws.cell(row=1, column=1, value=title))
+        c = ws.cell(row=2, column=1, value=DL.hard_wrap(lead, width))
+        ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=4)
+        c.alignment = Alignment(vertical="top", wrap_text=True)
+        ST.excel_note(c)
+        ws.row_dimensions[2].height = 15 * (c.value.count("\n") + 1) + 4
     ws = wb.create_sheet("関連図")
-    ws.column_dimensions["A"].width = 30
-    ws.column_dimensions["B"].width = 30
-    ws.column_dimensions["C"].width = 50
-    ws.column_dimensions["D"].width = 18
-    ST.excel_title(ws.cell(row=1, column=1, value="成果物の関連"))
-    c = ws.cell(row=2, column=1, value=DL.hard_wrap(MAP_LEAD, 100))
-    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=4)
-    c.alignment = Alignment(vertical="top", wrap_text=True)
-    ST.excel_note(c)
-    ws.row_dimensions[2].height = 15 * (c.value.count("\n") + 1) + 4
+    for col, w in zip("ABCD", (30, 30, 50, 18)):
+        ws.column_dimensions[col].width = w
+    lead = MAP_LEAD.replace("図の下の表にある", "次のシート「関連の一覧」の表にある")
+    head(ws, "成果物の関連", lead, 100)
     lay = doc_map.layout(MAP)
     colors = {k: ST.color(k) for k in ("white", "ink", "gray", "rule", "indigo", "indigo_light")}
     import io
-    top = 4
     data = doc_map.png(lay, MAP, colors, family=str((ST.load().get("font") or {}).get("family_en") or "BIZ UDPGothic"), scale=1.6)
     if data:
         img = XLImage(io.BytesIO(data))
         scale = min(1.0, 980 / img.width)   # 印刷の幅（A4 横）に収まる大きさ
         img.width, img.height = int(img.width * scale), int(img.height * scale)
         ws.add_image(img, "A4")
-        top = 4 + int(img.height / 20) + 2   # 行の高さ 15pt ≒ 20px
+    DL.print_setup(ws, None, {"orientation": "landscape"})
     rows = map_rows()
+    if not rows:
+        return
+    wt = wb.create_sheet("関連の一覧")
+    for col, w in zip("ABCD", (30, 30, 50, 18)):
+        wt.column_dimensions[col].width = w
+    head(wt, "成果物の関連（一覧）", MAP_TABLE_LEAD, 100)
+    top = 4
     for j, h in enumerate(["前の文書", "次の文書", "引き継ぐもの", "フェーズ"], 1):
-        ws.cell(row=top, column=j, value=h)
+        wt.cell(row=top, column=j, value=h)
     for i, r in enumerate(rows, top + 1):
         for j, k in enumerate(["from", "to", "what", "phase"], 1):
-            ws.cell(row=i, column=j, value=r[k]).alignment = Alignment(vertical="top", wrap_text=True)
-    if rows:
-        ST.excel_table(ws, top, 1, top + len(rows), 4)
-        DL.fit_rows(ws, top + 1, top + len(rows), [1, 2, 3, 4])
-    DL.print_setup(ws, None, {"orientation": "landscape"})
+            wt.cell(row=i, column=j, value=r[k]).alignment = Alignment(vertical="top", wrap_text=True)
+    ST.excel_table(wt, top, 1, top + len(rows), 4)
+    DL.fit_rows(wt, top + 1, top + len(rows), [1, 2, 3, 4])
+    DL.print_setup(wt, (top, top), {"orientation": "landscape"}, freeze=f"A{top + 1}")
 
 
 def revisions_html(revs: list[dict]) -> str:
@@ -2146,8 +2181,13 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
         else:
             _, status, tag = doc_version(root, d, rels)
             approved = tag if status == "承認済" else ""
+        name = d.get("name", "")
+        if d.get("each") and files:   # 個別の設計書は 1 行にまとめ、一覧へリンクする（ファイルを 1 行ずつ並べない。オーナー 2026-12-20）
+            name = f"{name}（{len(files)} 件）"
+            lst = made.get(str((d.get("each") or {}).get("list") or ""), [])
+            files = [next((f for f in lst if f.endswith(".html")), lst[0] if lst else files[0])]
         rows.append({
-            "id": did, "name": d.get("name", ""), "summary": doc_summary(d), "stage": str(stages.get(letter, d.get("stage", ""))).split("（")[0],
+            "id": did, "name": name, "summary": doc_summary(d), "stage": str(stages.get(letter, d.get("stage", ""))).split("（")[0],
             "formats": "・".join(d.get("formats") or []), "template": render_forms.human(d.get("template", "")),
             "sources": "\n".join(rels) if rels else ("（目録から作る）" if d.get("builtin") else "（元の YAML がまだ無い）"),
             "status": status, "approved": approved, "date": last_change(root, rels, today) if files else "",
@@ -2380,6 +2420,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     plan = []
     pages: dict[str, str] = {}
     base_data = diagrams.load_data(root)
+    global DESIGN   # 設計の一覧と個別の設計書（tools/design_books.py。オーナー 2026-12-20）
+    DESIGN = DB.Model(root, catalog, project, place)
+    base_data["_design"] = DESIGN   # 設計の図（画面遷移図・ER 図・データフロー）が読む
     figs: dict[str, int] = {}
     # 置き場所を決める（ID のリンクは、全部の頁を作った後で resolve_links が張る）
     slide_maps = {}
@@ -2389,6 +2432,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         rels = list(dict.fromkeys(r for p in d.get("parts") or [] for r in parts.get((d["id"], str(p["part"])), [])))
         if not d.get("parts") and "pptx" in (d.get("formats") or []) and d["id"] in slide_maps:   # 部を持たないスライドだけの文書: 対応表の原本で決める（部があれば部の原本で決める。共有の問合せ一覧だけでは作らない）
             rels = [r for r in slides_lib().mapping_sources(slide_maps[d["id"]]) if (root / r).exists()]
+        if d.get("each") or any(isinstance(p, dict) and p.get("view") for p in d.get("parts") or []):
+            rels += [r for r in DESIGN.sources_of(d) if r not in rels]   # 詳細の設計書（specs/）も元に数える
         rels_of[d["id"]] = rels
         if d.get("builtin") == "deliverables":
             builtin = d
@@ -2405,10 +2450,15 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     REF = render_forms.REF = REFS.Refs(root, catalog, inputs)
     DOC_HTML.clear()
     DOC_HTML.update({d["id"]: f"{stem}.html" for d, _, _, stem in plan if "html" in (d.get("formats") or ["html"])})
+    try:   # 改版の記録が壊れていたらエラー（黙って空にしない）。文書は記録の無い行で作る
+        rev_recs = REV.load(root)
+    except REV.Broken as e:
+        errors.append(f"改版の記録が読めない: {e}")
+        rev_recs = []
     for d, rels, ver, stem in plan:
         files = []
         _, status_, _ = doc_version(root, d, rels)
-        revs = REV.rows(root, d["id"], tag_prefix(d), rels, (ver, status_), today, PEOPLE.name)   # 改版履歴（全部の形式に同じ行）
+        revs = REV.rows(root, d["id"], tag_prefix(d), rels, (ver, status_), today, PEOPLE.name, rev_recs)   # 改版履歴（全部の形式に同じ行）
         render_forms.REVISIONS = REV.table_rows(revs)
         fmts = d.get("formats") or ["html"]
         vs = views.get(d["id"], srcs)   # サブシステムごとに分けた版は、その版の行に絞った原本で作る
@@ -2417,7 +2467,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         if "html" in fmts:
             name = f"{stem}.html"
             data = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels
-                                    if isinstance(vs[r], dict) and not vs[r].get("_broken")}}   # この文書の原本が勝つ
+                                    if isinstance(vs.get(r), dict) and not vs[r].get("_broken")}}   # この文書の原本が勝つ（specs/ の詳細は原本の表に無い）
             if d["id"] in views:
                 data["_subsystems_srcs"] = srcs   # サブシステムの構成の図は全部の原本で数える
             pages[name] = document_html(d, parts, vs, no_meta, project, version(root, d.get("stage", "")), today,
@@ -2442,14 +2492,24 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             name = f"{stem}.docx"
             document_docx(d, parts, srcs, no_meta, project, version(root, d.get("stage", "")), today, out / name)
             files.append(name)
-        if "xlsx" in fmts and not form and d.get("xlsx") == "wbs":   # WBS（自前の様式）: plan.yaml の wbs から（tools/wbs_sheet.py）
+        if d.get("each"):   # 個別の設計書（1 件 1 ファイルの Excel。tools/design_books.py）
+            fs, w = DB.build_each(DESIGN, d, out, today, ver, MAP, project.get("name", ""))
+            files += fs
+            warnings += w
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "design":   # 設計の一覧・結合テスト仕様書（表紙と章ごとのシート）
+            name = f"{stem}.xlsx"
+            w = DB.list_book(DESIGN, d, out / name, name, today, ver, MAP, project.get("name", ""))
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists() and not w:
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "wbs":   # WBS（自前の様式）: plan.yaml の wbs から（tools/wbs_sheet.py）
             import wbs_sheet
             wplan = next((srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")
                           and isinstance(srcs[r].get("wbs"), dict)), None)
             name = f"{stem}.xlsx"
             names = {str(x.get("id")): str(x.get("name")) for x in catalog.get("documents") or [] if x.get("id")}
             w = wbs_sheet.build(wplan or {}, out / name, today, d.get("layout"), lists, names,
-                                who=render_forms.flat, say=render_forms.say)
+                                who=render_forms.flat_abbr, say=render_forms.say, team=render_forms.flat_abbr, full=render_forms.flat)
             warnings += [f"{d['id']}: {x}" for x in w if not x.startswith("WBS: plan.yaml に")]
             if (out / name).exists() and not any(x.startswith("WBS: plan.yaml に") for x in w):
                 files.append(name)
@@ -2468,6 +2528,15 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             if d["id"] in views:   # サブシステムごとに分けた版: 全体の版はサブシステムの一覧のシート、別の版は状態をその業務に絞る
                 rdata["_split"] = {"srcs": srcs, "subsystem": d.get("subsystem"), "docs": catalog.get("documents") or []}
             w = req_sheet.build(rdata, out / name, today, d.get("layout"), lists)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "test_viewpoints":   # 総合テストの観点表（tools/test_sheet.py）
+            import test_sheet
+            name = f"{stem}.xlsx"
+            tdata = {**base_data, **{pathlib.PurePosixPath(r).stem: srcs[r] for r in rels
+                                     if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}}
+            w = test_sheet.build(tdata, out / name, today, d.get("layout"), lists)
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)
@@ -2546,7 +2615,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         made[builtin["id"]] = [name]
         dl_rows = deliverable_rows(root, catalog, made, rels_of, today)
         _, st_x, _ = doc_version(root, builtin, all_rels)
-        x_revs = REV.rows(root, builtin["id"], tag_prefix(builtin), all_rels, (ver, st_x), today, PEOPLE.name)
+        x_revs = REV.rows(root, builtin["id"], tag_prefix(builtin), all_rels, (ver, st_x), today, PEOPLE.name, rev_recs)
         render_forms.REVISIONS = REV.table_rows(x_revs)
         warnings += [f"{builtin['id']}: {w}" for w in deliverables_xlsx(dl_rows, catalog, builtin, out / name, today, lists)]
         render_forms.REVISIONS = None

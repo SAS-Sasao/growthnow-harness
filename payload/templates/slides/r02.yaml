@@ -136,7 +136,7 @@ slides:
       - {key: inputs, label: 受けるもの, width: 3.0}
       - {key: outputs, label: 渡すもの, width: 3.0}
       - {key: inquiry, label: 問合せ, width: 1.7, ref: true}   # 問合せ一覧の番号（No.）で出す
-    detail: DOC-R02 第 2 部（機能要件）・DOC-D01 第 5 部（外部 IF）
+    detail: DOC-R02 第 2 部（機能要件）・DOC-D15 第 2 部（外部 IF 一覧）
     source_label: functional-requirements.yaml（kind 外部IF）
     covers: ["GUIDE:DD.8.4", "GUIDE:DD.8.4-*"]
 
@@ -151,7 +151,7 @@ slides:
       - {key: name, label: データ, width: 3.2}
       - {key: description, label: 中身, width: 5.2}
       - {key: volume, label: 量, width: 2.7}
-    detail: DOC-R02 第 2 部（機能要件）・DOC-D01 第 6 部（データ）
+    detail: DOC-R02 第 2 部（機能要件）・DOC-D17 第 2 部（エンティティ一覧）
     source_label: functional-requirements.yaml（kind データ）
     covers: ["GUIDE:DD.8.5", "GUIDE:DD.8.5-*"]
 

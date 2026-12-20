@@ -220,6 +220,8 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
         hidden_cols = {c for c, w in widths.items() if c and w == 0}
         last_used = 0
         e1 = e2 = e5 = 0
+        maxc = ws.max_column   # 右のセルを読むのに ws.cell を使うと、無いセルを作って max_column が延びる
+        vals = {(c.row, c.column): c.value for row in ws.iter_rows() for c in row if c.value is not None}
         for row in ws.iter_rows():
             for cell in row:
                 v = cell.value
@@ -259,7 +261,14 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                 if need > avail * 1.05 + 1:
                     m = anchors.get((r, c))
                     nxt = (m.max_col if m else c) + 1
-                    neighbor = ws.cell(row=r, column=nxt).value
+                    # 左寄せの文字は、右の空いたセルへはみ出して見える（Excel は値のあるセルの手前で止める）。はみ出しで入るなら崩れでない
+                    if (al.horizontal or "general") in ("general", "left") and not al.indent:
+                        while nxt <= maxc and (r, nxt) not in anchors and (r, nxt) not in inner and vals.get((r, nxt)) in (None, ""):
+                            avail += widths.get(nxt, widths.get(0, 8.43))
+                            nxt += 1
+                        if need <= avail * 1.05 + 1:
+                            continue
+                    neighbor = vals.get((r, nxt))
                     e1 += 1
                     if e1 <= 15:
                         if neighbor not in (None, ""):

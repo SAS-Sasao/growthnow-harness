@@ -77,6 +77,14 @@
       "docs/01-requirements/shared/candidates/*",
       "docs/00-project/decisions.yaml"
     ],
+    "test-planner": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "migration-planner": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
     "system-architect": [
       "docs/01-requirements/*",
       "docs/02-design/*",
@@ -119,6 +127,7 @@
     ],
     "test-designer": [
       "specs/unit/*",
+      "docs/02-design/06-tests/*",
       "docs/00-project/*",
       "docs/01-requirements/shared/candidates/*"
     ],

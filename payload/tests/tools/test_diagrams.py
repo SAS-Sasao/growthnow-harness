@@ -341,6 +341,12 @@ def test_試しの原本で全部の図が描ける():
         if k == "subsystems" and not (data.get("architecture") or {}).get("subsystems"):
             assert "fig-missing" in html      # サブシステムに分けていない案件（描けることは test_subsystems で見る）
             continue
+        if k in ("v_model", "migration", "cutover") and not data.get(dg.KINDS[k][2][0]):
+            assert "fig-missing" in html      # 試しの原本に全体テスト計画・移行計画がまだ無い（描けることは test_plan_docs.py で見る）
+            continue
+        if k in ("design_screen_flow", "er", "data_flow") and data.get("_design") is None:
+            assert "fig-missing" in html      # 設計の図は render が設計の原本（_design）を入れたときだけ（test_design_books で描く）
+            continue
         if k == "environments" and not (data.get("infra-policy") or {}).get("environments"):
             assert "fig-missing" in html      # 試しの原本にインフラ方針がまだ無い（描けることは test_infra_docs で見る）
             continue

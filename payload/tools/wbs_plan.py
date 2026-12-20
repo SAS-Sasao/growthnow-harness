@@ -1,0 +1,573 @@
+#!/usr/bin/env python3
+"""wbs_plan — 設計以降の WBS の行（plan.yaml の wbs.items）の案を、設計の原本（なければ要件の想定）から作る（オーナー指摘 2026-12-20）。
+
+「実装の WBS は L3 が画面（もしくはモジュール）、L4 が機能名」を受けて、設計以降の工程の段の意味をそろえる:
+
+| 工程       | L2 作業範囲          | L3 タスク                                     | L4 成果物                                  |
+|------------|----------------------|-----------------------------------------------|--------------------------------------------|
+| 基本設計   | 業務（共通）         | 画面（画面の無い処理は帳票・バッチ・外部 IF・モジュール）。共通は方式・一覧・データ・結合テスト仕様書 | その単位の設計書（画面設計書・機能設計書・帳票設計書・バッチ設計書・IF 設計書・エンティティ定義書）|
+| 詳細設計   | 業務（共通）         | 実装と同じ単位。共通はモジュール設計書         | 単体テスト仕様書（機能ごと）・モジュールの章 |
+| 実装       | 業務（共通）         | 画面（画面の無い処理は帳票・バッチ・外部 IF・モジュール） | 機能名（画面・帳票は「画面の表示と入力」「帳票の出力」も） |
+| 結合テスト | 業務                 | 結合テストのシナリオ                           | パターン                                   |
+| 総合テスト | 業務（非機能）       | 要件                                           | 観点                                       |
+
+L5 は工程ごとの既定の並び（KIND_STEPS。plan.yaml の wbs.kind_steps で変えられる）。WBS の Excel（tools/wbs_sheet.py）は変えずに済むよう、
+既定と違う並びは行の steps に書き、比は wbs.split に足りない名前だけ足す。
+
+行は key（工程の略 + 原本の ID）で突き合わせる。既存の行は消さない:
+- 無い key の行は足す
+- この道具が「要件の想定」から作った仮の行（from: 要件の想定、実績なし、1 行の書き方のまま）は、設計の原本ができたら置き換える
+- 人が書いた行・直した行は直さず、差だけを見せる。原本から無くなった行も見せるだけ（消すかは人が決める）
+
+使い方:
+  uv run python tools/wbs_plan.py from-design          # 設計の原本から。差を見せるだけ
+  uv run python tools/wbs_plan.py from-design --write  # plan.yaml の wbs に書く
+  uv run python tools/wbs_plan.py from-requirements    # 要件の想定の画面・機能要件から仮の行（要件の承認の後）
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import pathlib
+import re
+import sys
+
+import yaml
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import design_books as DB  # noqa: E402
+import estimate  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PLAN = "docs/01-requirements/04-plan/plan.yaml"
+TEST_PLAN = "docs/01-requirements/04-plan/test-plan.yaml"
+CATALOG = "docs/documents.yaml"
+KINDS = ["基本設計", "詳細設計", "実装", "結合テスト", "総合テスト"]
+PREFIX = {"基本設計": "bd", "詳細設計": "dd", "実装": "impl", "結合テスト": "it", "総合テスト": "st"}
+DEFAULT_STEPS = ["作成", "内部レビュー", "内部指摘の修正", "客先レビュー", "客先指摘の修正"]   # wbs_sheet.DEFAULT_STEPS と同じ
+KIND_STEPS = {
+    "基本設計": {"steps": DEFAULT_STEPS, "split": {}},
+    "詳細設計": {"steps": ["作成", "内部レビュー", "内部指摘の修正"], "split": {}},
+    "実装": {"steps": ["実装", "単体テスト作成", "単体テスト実施", "コードレビュー", "指摘の修正"],
+             "split": {"実装": 4, "単体テスト作成": 2, "単体テスト実施": 2, "コードレビュー": 1, "指摘の修正": 1}},
+    "結合テスト": {"steps": ["テストの準備", "テスト実施", "不具合の修正", "再テスト", "結果のレビュー"],
+                   "split": {"テストの準備": 1, "テスト実施": 3, "不具合の修正": 2, "再テスト": 1, "結果のレビュー": 1}},
+    "総合テスト": {"steps": ["テストの準備", "テスト実施", "不具合の修正", "再テスト", "内部レビュー", "客先レビュー"],
+                   "split": {"テストの準備": 1, "テスト実施": 3, "不具合の修正": 2, "再テスト": 1}},
+}
+TEAM_WORDS = {"基本設計": ("設計",), "詳細設計": ("設計", "実装"), "実装": ("実装", "開発", "製造"),
+              "結合テスト": ("テスト", "実装", "開発"), "総合テスト": ("テスト", "実装", "開発")}
+FROM_DESIGN, FROM_REQ = "設計", "要件の想定"
+DRAFT = "（仮）"
+HUB = ("ログイン・認証", "メニュー", "ログイン", "認証")
+LISTS = ["DOC-D11", "DOC-D12", "DOC-D13", "DOC-D14", "DOC-D15", "DOC-D16", "DOC-D17", "DOC-D18"]
+
+
+def s(v) -> str:
+    return DB.s(v)
+
+
+def load(p: pathlib.Path):
+    try:
+        return yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
+    except yaml.YAMLError:
+        return None
+
+
+# ---------------------------------------------------------------- フェーズ → 工程
+def kinds_of_name(name: str) -> list[str]:
+    """フェーズの名前から、設計以降のどの工程を含むかを推す（「設計」だけなら基本設計と詳細設計、「テスト」だけなら結合と総合）。"""
+    out = []
+    if "基本設計" in name or "外部設計" in name:
+        out.append("基本設計")
+    if "詳細設計" in name or "内部設計" in name:
+        out.append("詳細設計")
+    if not out and "設計" in name and "要件" not in name:
+        out += ["基本設計", "詳細設計"]
+    if any(w in name for w in ("実装", "開発", "製造", "プログラミング")):
+        out.append("実装")
+    if "結合テスト" in name or "連結テスト" in name:
+        out.append("結合テスト")
+    if "総合テスト" in name or "システムテスト" in name:
+        out.append("総合テスト")
+    rest = re.sub(r"(単体|受入|受け入れ|運用|移行の?)テスト", "", name)   # 単体テストは実装、受入・運用テストはこの道具の外
+    if not any(k.endswith("テスト") for k in out) and "テスト" in rest:
+        out += ["結合テスト", "総合テスト"]
+    return out
+
+
+def phase_kinds(plan: dict) -> dict[str, dict]:
+    """工程 → {phase: schedule の番号, name, start, end}。wbs.phase_kinds（{番号か名前: 工程か工程の並び}）が勝つ。
+    1 つのフェーズに工程が複数あれば、フェーズの期間を工程の数で前から等分する。"""
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
+    tops = [r for r in plan.get("schedule") or [] if isinstance(r, dict) and re.fullmatch(r"\d+", s(r.get("wbs")))]
+    given = wbs.get("phase_kinds") if isinstance(wbs.get("phase_kinds"), dict) else {}
+    out: dict[str, dict] = {}
+    for r in tops:
+        no, name = s(r.get("wbs")), s(r.get("label") or r.get("task"))
+        v = given.get(no, given.get(name)) if (no in given or name in given) else None
+        ks = [k for k in (v if isinstance(v, list) else [v] if v else kinds_of_name(name)) if k in KINDS]
+        a, b = estimate_date(r.get("start")), estimate_date(r.get("end"))
+        for i, k in enumerate(ks):
+            if k in out:
+                continue
+            st = en = None
+            if a and b:
+                days = (b - a).days + 1
+                st = a + dt.timedelta(days=days * i // len(ks))
+                en = a + dt.timedelta(days=days * (i + 1) // len(ks) - 1)
+            out[k] = {"phase": no, "name": name, "start": st, "end": en}
+    return out
+
+
+def estimate_date(v):
+    if isinstance(v, dt.datetime):
+        return v.date()
+    if isinstance(v, dt.date):
+        return v
+    try:
+        return dt.date.fromisoformat(s(v)[:10])
+    except ValueError:
+        return None
+
+
+def kind_steps(plan: dict, kind: str) -> tuple[list[str], dict]:
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
+    ks = (wbs.get("kind_steps") or {}).get(kind) if isinstance(wbs.get("kind_steps"), dict) else None
+    base = KIND_STEPS[kind]
+    if isinstance(ks, list):
+        return [s(x) for x in ks], dict(base["split"])
+    if isinstance(ks, dict):
+        return [s(x) for x in ks.get("steps") or base["steps"]], {**base["split"], **(ks.get("split") or {})}
+    return list(base["steps"]), dict(base["split"])
+
+
+def team_of(plan: dict, kind: str) -> tuple[str, str]:
+    """PJ の体制（plan.yaml の team）から、その工程を受け持つチーム（by: 体制の行の who。SH の ID）と担当者（person: その行の person。
+    個人名。無ければ空）。工程の言葉（設計・実装・テスト）と「チーム」を含む役割の行を引く。引けなければ両方空。"""
+    rows = [r for r in plan.get("team") or [] if isinstance(r, dict)]
+    for w in TEAM_WORDS[kind]:
+        for r in rows:
+            role = s(r.get("role"))
+            if w in role and "チーム" in role:
+                who = r.get("who")
+                ids = [s(x) for x in who if s(x)] if isinstance(who, list) else [s(who)]
+                by = ids[0] if len(ids) == 1 else ids   # 2 つ以上ならそのまま並び（wbs_sheet が「・」でつなぐ）
+                return by, s(r.get("person"))
+    return "", ""
+
+
+# ---------------------------------------------------------------- 原本 → 行の案
+class Source:
+    """設計の原本（mode=design）か要件の想定（mode=req）から、単位（画面・帳票・バッチ・外部 IF・モジュール）と機能を引く。"""
+
+    def __init__(self, root: pathlib.Path, catalog: dict, mode: str):
+        proj = load(root / "project.yaml")
+        self.m = DB.Model(root, catalog, (proj or {}).get("project") or {} if isinstance(proj, dict) else {})
+        self.mode = mode
+        self.root = root
+        self.catalog = catalog
+
+    # 業務（L2）
+    def business_of_br(self, bids) -> str:
+        for b in DB.as_list(bids):
+            br = self.m.br.get(s(b)) or {}
+            p = self.m.bp.get(s(br.get("process")))
+            if p:
+                return s(p.get("name"))
+        return ""
+
+    def business_of_fn(self, fid: str) -> str:
+        fr = self.m.fr.get(fid) or {}
+        got = self.business_of_br(fr.get("br"))
+        if got:
+            return got
+        for sc in self.m.fr_screens.values():
+            if fid in [s(x) for x in DB.as_list(sc.get("functions"))]:
+                for b in DB.as_list(sc.get("bp")):
+                    if self.m.bp.get(s(b)):
+                        return s(self.m.bp[s(b)].get("name"))
+        return "共通"
+
+    def business_of_screen(self, sid: str, fids: list[str]) -> str:
+        sc = self.m.fr_screens.get(sid) or {}
+        for b in DB.as_list(sc.get("bp")):
+            if self.m.bp.get(s(b)):
+                return s(self.m.bp[s(b)].get("name"))
+        for f in fids:
+            got = self.business_of_fn(f)
+            if got != "共通":
+                return got
+        return "共通"
+
+    # 機能と単位
+    def functions(self) -> list[dict]:
+        if self.mode == "design":
+            return [{"id": s(f.get("id")), "name": s(f.get("name")), "raw": f} for f in self.m.items("functions")]
+        return [{"id": s(f.get("id")), "name": s(f.get("label") or f.get("name")), "raw": f}
+                for f in self.m.fr.values() if s(f.get("kind")) == "機能"]
+
+    def units(self) -> list[dict]:
+        """L3 の単位: [{kind: 画面|帳票|バッチ|外部 IF|モジュール|共通, id, name, fns: [機能の ID], doc: 個別の設計書の種類}]。
+        機能はどれか 1 つの単位にだけ入る（画面 → 帳票 → バッチ → 外部 IF → モジュール → 共通の処理 の順に先に当たったもの）。"""
+        fns = self.functions()
+        out: list[dict] = []
+        home: dict[str, str] = {}
+
+        def add(kind, rid, name, members, doc, hub=False):
+            u = {"kind": kind, "id": rid, "name": name, "fns": [], "doc": doc, "members": list(members), "hub": hub}
+            out.append(u)
+            for f in members:
+                if f in {x["id"] for x in fns} and f not in home:
+                    home[f] = rid
+                    u["fns"].append(f)
+            return u
+
+        if self.mode == "design":
+            scs = self.m.items("screens")
+            first = {s(f["id"]): [s(x) for x in DB.as_list(f["raw"].get("screens"))] for f in fns}
+            for sc in scs:   # 機能の screens の最初の画面を先に
+                sid = s(sc.get("id"))
+                add("画面", sid, s(sc.get("name")), [f for f, v in first.items() if v and v[0] == sid], "screens",
+                    hub=s(sc.get("type")) in HUB or any(h in s(sc.get("name")) for h in ("ログイン", "メニュー")))
+            for u, sc in zip(out, scs):
+                if not u["hub"]:
+                    for f in [s(x) for x in DB.as_list(sc.get("fn"))]:
+                        if f not in home and f in {x["id"] for x in fns}:
+                            home[f] = u["id"]
+                            u["fns"].append(f)
+            for rp in self.m.items("reports"):
+                add("帳票", s(rp.get("id")), s(rp.get("name")), [s(x) for x in DB.as_list(rp.get("fn"))], "reports")
+            for bt in self.m.items("batches"):
+                mem = [s(x) for x in DB.as_list(bt.get("fn"))] + [f["id"] for f in fns if s(bt.get("id")) in DB.as_list(f["raw"].get("batches"))]
+                add("バッチ", s(bt.get("id")), s(bt.get("name")), mem, "batches")
+            for i in self.m.items("interfaces"):
+                add("外部 IF", s(i.get("id")), s(i.get("name")), [s(x) for x in DB.as_list(i.get("fn"))], "interfaces")
+            for md in self.m.items("modules"):
+                mem = [f["id"] for f in fns if s(f["raw"].get("module")) == s(md.get("id"))]
+                if [f for f in mem if f not in home]:
+                    add("モジュール", s(md.get("id")), s(md.get("name")), mem, None)
+        else:
+            for sc in self.m.fr_screens.values():
+                hub = s(sc.get("type")) in HUB
+                add("画面", s(sc.get("id")), s(sc.get("label") or sc.get("name")),
+                    [] if hub else [s(x) for x in DB.as_list(sc.get("functions"))], "screens", hub=hub)
+            for f in self.m.fr.values():
+                k = s(f.get("kind"))
+                if k in ("帳票", "外部IF"):
+                    add("帳票" if k == "帳票" else "外部 IF", s(f.get("id")), s(f.get("label") or f.get("name")), [],
+                        "reports" if k == "帳票" else "interfaces")
+        rest = [f["id"] for f in fns if f["id"] not in home]
+        if rest:
+            add("共通", "", "共通の処理", rest, None)
+        return out
+
+    def entities(self) -> list[tuple[str, str]]:
+        if self.mode == "design":
+            return [(s(e.get("id")), s(e.get("name"))) for e in self.m.entities]
+        return [(s(f.get("id")), s(f.get("label") or f.get("name"))) for f in self.m.fr.values() if s(f.get("kind")) == "データ"]
+
+    def modules(self) -> list[tuple[str, str]]:
+        return [(s(x.get("id")), s(x.get("name"))) for x in self.m.items("modules")] if self.mode == "design" else []
+
+    def scenarios(self) -> list[dict]:
+        return self.m.items("integration-tests") if self.mode == "design" else []
+
+    def sizes(self) -> dict[str, int]:
+        """規模（見積の sizes と同じ数え方: 消した行を除く。要件では機能要件の種類ごと、設計では設計の原本の件数）。"""
+        if self.mode == "req":
+            fr = load(next(iter(sorted(self.root.glob("docs/01-requirements/**/functional-requirements.yaml"))), pathlib.Path("_")))
+            return {k: v[0] for k, v in estimate.count_sizes(fr or {}).items()}
+        return {"画面": len(self.m.items("screens")), "機能": len(self.m.items("functions")), "帳票": len(self.m.items("reports")),
+                "外部IF": len(self.m.items("interfaces")), "データ": len(self.m.entities), "バッチ": len(self.m.items("batches")),
+                "結合テストのシナリオ": len(self.m.items("integration-tests"))}
+
+
+def unit_label(u: dict) -> str:
+    return u["name"] if u["kind"] == "共通" else f"{u['name']}（{u['kind']}）"
+
+
+def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple[list[dict], dict, dict[str, int]]:
+    """行の案 [{key, from, phase, area, scope, task, deliverable, by, person?, start, end, steps?}]、使う L5 の比、規模。"""
+    src = Source(root, catalog, mode)
+    pk = phase_kinds(plan)
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
+    default_steps = [s(x) for x in wbs.get("steps") or DEFAULT_STEPS]
+    origin = FROM_DESIGN if mode == "design" else FROM_REQ
+    draft = "" if mode == "design" else DRAFT
+    docs = {s(d.get("id")): d for d in catalog.get("documents") or [] if isinstance(d, dict) and d.get("status") != "廃止"}
+    rows: list[dict] = []
+    split_need: dict[str, float] = {}
+    units = src.units()
+    fname = {f["id"]: f["name"] for f in src.functions()}
+
+    def row(kind, key, area, scope, task, deliverable, note=None):
+        if kind not in pk:
+            return
+        ph = pk[kind]
+        steps, split = kind_steps(plan, kind)
+        by, person = team_of(plan, kind)
+        r = {"key": f"{PREFIX[kind]}:{key}", "from": origin, "phase": ph["phase"], "area": area, "scope": scope or "共通",
+             "task": task + draft, "deliverable": deliverable, "note": note, "by": by, "person": person,
+             "start": ph["start"], "end": ph["end"]}
+        if steps != default_steps:
+            r["steps"] = steps
+        for st in steps:
+            if st in split:
+                split_need[st] = split[st]
+        rows.append({k: v for k, v in r.items() if v not in (None, "")})
+
+    def scope_of(u):
+        """L2: ログイン・メニューの画面は共通。ほかは画面の業務か、属する機能（無ければ関わる機能）の業務。"""
+        if u.get("hub"):
+            return "共通"
+        if u["kind"] == "画面":
+            return src.business_of_screen(u["id"], u["fns"] or u["members"])
+        return next((src.business_of_fn(f) for f in u["fns"] + u["members"] if src.business_of_fn(f) != "共通"), "共通")
+
+    set_name = {kind: s((docs_by_each(catalog, kind) or {}).get("name")) for kind in
+                ("functions", "screens", "reports", "batches", "interfaces", "entities", "units")}
+    # 基本設計
+    if "DOC-D01" in docs:
+        row("基本設計", "DOC-D01", "共通", "共通", "方式", "DOC-D01")
+    for did in LISTS:
+        if did in docs:
+            row("基本設計", did, "アプリ", "共通", "一覧", did)
+    for eid, en in src.entities():
+        row("基本設計", eid, "アプリ", "共通", "データ", f"{set_name['entities'] or 'エンティティ定義書'}（{en}）")
+    for u in units:
+        sc, task = scope_of(u), unit_label(u)
+        if u["doc"]:
+            row("基本設計", u["id"], "アプリ", sc, task, f"{set_name[u['doc']] or u['kind'] + '設計書'}（{u['name']}）")
+        for f in u["fns"]:
+            row("基本設計", f, "アプリ", sc, task, f"{set_name['functions'] or '機能設計書'}（{fname[f]}）")
+    for it in src.scenarios():
+        row("基本設計", s(it.get("id")), "アプリ", "共通", "結合テスト仕様書", f"結合テスト仕様書（{s(it.get('name'))}）")
+    # 詳細設計
+    for mid, mn in src.modules():
+        row("詳細設計", mid, "アプリ", "共通", "モジュール設計書", f"モジュール設計書（{mn}）")
+    for u in units:
+        for f in u["fns"]:
+            row("詳細設計", f, "アプリ", scope_of(u), unit_label(u), f"{set_name['units'] or '単体テスト仕様書'}（{fname[f]}）")
+    # 実装
+    for u in units:
+        sc, task = scope_of(u), unit_label(u)
+        # 画面・帳票はその単位の作り自体も 1 行。バッチ・外部 IF は属する機能が無いときだけ（どの単位も実装の行を 1 つは持つ）
+        if u["kind"] == "画面":
+            row("実装", u["id"], "アプリ", sc, task, "画面の表示と入力")
+        elif u["kind"] == "帳票":
+            row("実装", u["id"], "アプリ", sc, task, "帳票の出力")
+        elif u["kind"] == "バッチ" and not u["fns"]:
+            row("実装", u["id"], "アプリ", sc, task, "バッチの起動と再実行")
+        elif u["kind"] == "外部 IF" and not u["fns"]:
+            row("実装", u["id"], "アプリ", sc, task, u["name"] if mode == "req" else "連携の送受信")
+        for f in u["fns"]:
+            row("実装", f, "アプリ", sc, task, fname[f])
+    # 結合テスト: L3 = シナリオ・L4 = パターン
+    for it in src.scenarios():
+        fns = [s(x) for x in DB.as_list(it.get("fn"))]
+        sc = next((src.business_of_fn(f) for f in fns if src.business_of_fn(f) != "共通"), "共通")
+        for p in it.get("patterns") or []:
+            if isinstance(p, dict):
+                row("結合テスト", f"{s(it.get('id'))}:{s(p.get('id'))}", "アプリ", sc, s(it.get("name")), s(p.get("name")))
+    # 総合テスト: L3 = 要件・L4 = 観点（全体テスト計画の system_test.viewpoints）
+    # 名前は短い名前（要件・観点の label）が先。観点の label があれば、問いの文は行の note（Excel の L4 のセルのコメント）へ。
+    # 非機能要件は ID のまま書き、Excel が名前（label → requirement）に言い換える
+    # 行の key は観点が指す要件の ID をつないだもの（観点の並びを変えても同じ行に当たる）。同じ要件の観点が 2 つ目からは「#2」…を付ける
+    tp = load(root / TEST_PLAN) or {}
+    seen: dict[str, int] = {}
+    for v in ((tp.get("system_test") or {}).get("viewpoints") or []) if isinstance(tp, dict) else []:
+        if not isinstance(v, dict):
+            continue
+        reqs = [s(x) for x in DB.as_list(v.get("req")) if s(x)]
+        r0 = reqs[0] if reqs else ""
+        k = "+".join(reqs) or "要件なし"
+        seen[k] = seen.get(k, 0) + 1
+        sc = "非機能" if r0.startswith("NF-") else (src.business_of_br(reqs) or "共通")
+        row("総合テスト", k if seen[k] == 1 else f"{k}#{seen[k]}", "アプリ" if not r0.startswith("NF-") else "共通", sc,
+            s((src.m.br.get(r0) or {}).get("label")) or src.m.name(r0) or r0 or "要件", s(v.get("label")) or s(v.get("viewpoint")),
+            s(v.get("viewpoint")) if s(v.get("label")) else None)
+    return rows, split_need, src.sizes()
+
+
+def docs_by_each(catalog: dict, kind: str) -> dict | None:
+    for d in catalog.get("documents") or []:
+        if isinstance(d, dict) and d.get("status") != "廃止" and s((d.get("each") or {}).get("of")) == kind:
+            return d
+    return None
+
+
+# ---------------------------------------------------------------- 突き合わせ
+COMPARE = ("phase", "scope", "task", "deliverable")
+
+
+def is_tool_line(it: dict) -> bool:
+    return s(it.get("from")) in (FROM_DESIGN, FROM_REQ)
+
+
+def replaceable(it: dict) -> bool:
+    """置き換えてよい仮の行: この道具が要件の想定から作り、実績も状況も入っていない。"""
+    if s(it.get("from")) != FROM_REQ:
+        return False
+    if any(it.get(k) for k in ("actual_start", "actual_end", "status")):
+        return False
+    return not any(isinstance(x, dict) and (x.get("actual_start") or x.get("actual_end")) for x in it.get("steps") or [])
+
+
+def diff(plan: dict, rows: list[dict], mode: str) -> dict:
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
+    have = {s(x.get("key")): x for x in wbs.get("items") or [] if isinstance(x, dict) and s(x.get("key"))}
+    new_keys = {r["key"] for r in rows}
+    out = {"add": [], "replace": [], "differ": [], "gone": [], "same": 0}
+    for r in rows:
+        old = have.get(r["key"])
+        if old is None:
+            out["add"].append(r)
+            continue
+        ch = [(k, s(old.get(k)), s(r.get(k))) for k in COMPARE if s(old.get(k)) != s(r.get(k))]
+        if not ch:
+            out["same"] += 1
+        elif mode == "design" and replaceable(old):
+            out["replace"].append((old, r, ch))
+        else:
+            out["differ"].append((old, r, ch))
+    for k, old in have.items():
+        if k not in new_keys and is_tool_line(old) and k.split(":")[0] in PREFIX.values():
+            out["gone"].append(old)
+    # 人が書いた行（key が無い）で、設計以降のフェーズにあるもの: 細かい行と重なっていないかを人が確かめる
+    phases = {r["phase"] for r in rows}
+    out["human"] = [x for x in wbs.get("items") or [] if isinstance(x, dict) and not s(x.get("key")) and s(x.get("phase")) in phases]
+    return out
+
+
+# ---------------------------------------------------------------- 書き込み（他の節とコメントを崩さない）
+TOP_RE = re.compile(r"^([A-Za-z_][\w-]*):")
+
+
+def flow(r: dict) -> str:
+    def norm(v):
+        return v.isoformat() if isinstance(v, dt.date) else v
+    return yaml.safe_dump({k: norm(v) for k, v in r.items()}, allow_unicode=True, default_flow_style=True,
+                          sort_keys=False, width=10 ** 6).strip()
+
+
+def write(path: pathlib.Path, d: dict, split_need: dict) -> tuple[int, int]:
+    """wbs.items の末尾に足し、置き換えてよい仮の行を 1 行ごと差し替え、wbs.split に無い名前の比を足す。(足した数, 置き換えた数)。"""
+    text = path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    tops = [i for i, ln in enumerate(lines) if TOP_RE.match(ln)]
+    at = next((i for i in tops if TOP_RE.match(lines[i]).group(1) == "wbs"), None)
+    if at is None:
+        lines += ["", "wbs:", "  items:"]
+        tops.append(len(lines) - 2)
+        at = len(lines) - 2
+    end = next((i for i in tops if i > at), len(lines))
+    while end - 1 > at and (not lines[end - 1].strip() or lines[end - 1].startswith("#")):
+        end -= 1
+    replaced = 0
+    for old, new, _ in d["replace"]:
+        pat = re.compile(r"^(\s*)- \{.*\bkey: (['\"]?)" + re.escape(old["key"]) + r"\2[,}]")
+        for i in range(at, end):
+            mm = pat.match(lines[i])
+            if mm and lines[i].rstrip().endswith("}"):
+                lines[i] = f"{mm.group(1)}- {flow(new)}"
+                replaced += 1
+                break
+        else:
+            d["differ"].append((old, new, [("書き方", "1 行の形でないため置き換えなかった", "")]))
+    # items の行
+    items_at = next((i for i in range(at + 1, end) if re.match(r"^  items:\s*(\[\])?\s*(#.*)?$", lines[i])), None)
+    if items_at is None:
+        lines[end:end] = ["  items:"]
+        items_at, end = end, end + 1
+    elif re.match(r"^  items:\s*\[\]", lines[items_at]):
+        lines[items_at] = "  items:"
+    indent = next((re.match(r"^(\s*)- ", lines[i]).group(1) for i in range(items_at + 1, end) if re.match(r"^\s*- ", lines[i])), "    ")
+    add = [f"{indent}- {flow(r)}" for r in d["add"]]
+    # items の終わり（items の後の wbs の別の鍵の前）
+    stop = next((i for i in range(items_at + 1, end) if re.match(r"^  [A-Za-z_]", lines[i])), end)
+    while stop - 1 > items_at and (not lines[stop - 1].strip() or lines[stop - 1].lstrip().startswith("#")):
+        stop -= 1
+    lines[stop:stop] = add
+    end += len(add)
+    # split
+    have = ((yaml.safe_load(text) or {}).get("wbs") or {}).get("split") or {}
+    need = {k: v for k, v in split_need.items() if k not in have}
+    if need:
+        sp = next((i for i in range(at + 1, end) if re.match(r"^  split:", lines[i])), None)
+        if sp is None:
+            lines[at + 1:at + 1] = [f"  split: {flow(need)}   # L5 の期間の比（wbs_plan が設計以降の作業の名前を足した）"]
+        elif re.match(r"^  split:\s*\{", lines[sp]):
+            m = re.match(r"^  split:\s*(\{.*\})(\s*#.*)?$", lines[sp])
+            cur = yaml.safe_load(m.group(1)) if m else {}
+            lines[sp] = f"  split: {flow({**cur, **need})}{(m.group(2) or '') if m else ''}"
+        else:
+            lines[sp + 1:sp + 1] = [f"    {k}: {v}" for k, v in need.items()]
+    path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+    after = yaml.safe_load(path.read_text(encoding="utf-8"))   # 壊していないことを確かめる
+    assert isinstance(after, dict) and isinstance((after.get("wbs") or {}).get("items"), list)
+    return len(add), replaced
+
+
+# ---------------------------------------------------------------- 表示
+def table(rows: list[dict]) -> list[str]:
+    out = ["| 工程 | L2 作業範囲 | L3 タスク | L4 成果物 | チーム |", "|---|---|---|---|---|"]
+    rev = {v: k for k, v in PREFIX.items()}
+    for r in rows:
+        out.append(f"| {rev.get(r['key'].split(':')[0], '')} | {r.get('scope', '')} | {r.get('task', '')} | {r.get('deliverable', '')} | {r.get('by', '')} |")
+    return out
+
+
+def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
+    plan_path = root / PLAN
+    plan = load(plan_path)
+    if not isinstance(plan, dict):
+        print(f"wbs_plan: PJ 計画の原本が無い（{PLAN}）", file=sys.stderr)
+        return 1
+    catalog = load(root / CATALOG) or load(ROOT / CATALOG) or {}
+    pk = phase_kinds(plan)
+    if not pk:
+        print("wbs_plan: 大日程（schedule の一番上の段）に設計以降の工程が見つからない。wbs.phase_kinds で番号と工程を対応させる", file=sys.stderr)
+        return 1
+    rows, split_need, sizes = proposals(root, plan, catalog, mode)
+    d = diff(plan, rows, mode)
+    print(f"wbs_plan {'from-design' if mode == 'design' else 'from-requirements'}: 元 = {'設計の原本' if mode == 'design' else '要件の想定（仮の行）'}")
+    print("  工程とフェーズ: " + "・".join(f"{k} → {v['phase']} {v['name']}" for k, v in pk.items()))
+    print("  規模（見積の sizes と同じ数え方）: " + "・".join(f"{k} {v}" for k, v in sizes.items()))
+    by_kind = {}
+    for r in rows:
+        by_kind[r["key"].split(":")[0]] = by_kind.get(r["key"].split(":")[0], 0) + 1
+    rev = {v: k for k, v in PREFIX.items()}
+    print("  行の案: " + "・".join(f"{rev[k]} {n}" for k, n in by_kind.items()) + f"（L4 の数。合計 {len(rows)}）")
+    print(f"  足す {len(d['add'])}・仮の行を置き換える {len(d['replace'])}・同じ {d['same']}・人の行と違う {len(d['differ'])}・原本に無くなった {len(d['gone'])}")
+    for old, new, ch in d["differ"][:30]:
+        print(f"  違う（直さない）: {old.get('key')}: " + "・".join(f"{k} 「{a}」→「{b}」" for k, a, b in ch))
+    if d["human"]:
+        print(f"  人が書いた行が同じフェーズに {len(d['human'])} 行ある（細かい行と重なるなら、人が消すかまとめる）: "
+              + "・".join(f"{s(x.get('task'))} / {s(x.get('deliverable'))}" for x in d["human"][:8]) + (f"（ほか {len(d['human']) - 8} 行）" if len(d["human"]) > 8 else ""))
+    for old in d["gone"][:30]:
+        print(f"  原本に無くなった（消すかは人が決める）: {old.get('key')} {s(old.get('task'))} / {s(old.get('deliverable'))}")
+    if not do_write:
+        print("\n".join(table(d["add"][:40])))
+        if len(d["add"]) > 40:
+            print(f"  ほか {len(d['add']) - 40} 行（--write で書く）")
+        return 0
+    n_differ = len(d["differ"])
+    n_add, n_rep = write(plan_path, d, split_need)
+    for old, new, ch in d["differ"][n_differ:]:
+        print(f"  置き換えなかった: {old.get('key')}: " + "・".join(f"{k} {a}" for k, a, _ in ch))
+    print(f"  書いた: {PLAN} に {n_add} 行を足し、{n_rep} 行を置き換えた。日付はフェーズの期間を仮に入れた（担当と日付を割り振る）")
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["from-design", "from-requirements"])
+    ap.add_argument("--root", default=str(ROOT))
+    ap.add_argument("--write", action="store_true", help="plan.yaml の wbs に書く（無ければ差を見せるだけ）")
+    a = ap.parse_args(argv)
+    return run(pathlib.Path(a.root), "design" if a.cmd == "from-design" else "req", a.write)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

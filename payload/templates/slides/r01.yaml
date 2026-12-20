@@ -6,7 +6,7 @@
 # - スライドは 1 枚 1 メッセージ。題は結論の一文（原本の件数から組み立てる）。図と要点の表で見せ、長い一覧は付録に回す
 # - スライドにしか無い情報は作らない。原本が無い枚は「原本がまだ無い」と出す（空の表を出さない）
 # - covers: この枚が受け持つ記載事項の ID（fnmatch）。GUIDE: は IPA 要件定義ガイド第 2 版 7 章の項目
-# - 題の {n}・{total}・{tbd}・{dist:欄}・{count:欄=正規表現} は原本の件数で埋める
+# - 題の {n}・{total}・{tbd}・{tbd?ある時|0 の時}・{dist:欄}・{count:欄=正規表現} は原本の件数で埋める
 document:
   id: DOC-R01
   title: 業務要件定義書（スライド）
@@ -27,7 +27,7 @@ slides:
   - type: points          # 文で読む項目は箇条書き（オーナー判断 2026-12-19）。ID は後ろに小さく
     style: prose
     lead: RFP が掲げる目的と、その達成を測る数値を文章で示す。目的の文は RFP の写しで、測り方は目的ごとに後ろに続けた。括弧の中は根拠の文書と節である。
-    title: "目的: RFP の目的 {n} つ。測り方は {tbd} つが未決"
+    title: "目的: RFP の目的 {n} つ。{tbd?測り方は # つが未決|測り方に未決は無い}"
     label: 目的
     source: docs/01-requirements/04-plan/plan.yaml
     path: purpose
@@ -142,12 +142,13 @@ slides:
     title: "業務要件 {n} 件: 課題と、どう変えるか"
     label: 業務要件
     source: docs/01-requirements/02-business/business-requirements.yaml
+    # 名前（要件）が主で ID は従: 要件を先頭、ID は最後の細い列（試しの指摘 9b。2026-12-20）
     columns:
-      - {key: id, label: ID, width: 0.9}
-      - {key: process, label: 業務, width: 0.8, align: c}
       - {key: title, label: 要件, width: 3.6}
-      - {key: problem, label: 課題, width: 3.4}
-      - {key: purpose, label: ねらい, width: 3.3}
+      - {key: process, label: 業務, width: 1.0, align: c}
+      - {key: problem, label: 課題, width: 3.3}
+      - {key: purpose, label: ねらい, width: 3.2}
+      - {key: id, label: ID, width: 0.9}
     detail: DOC-R01 第 3 部（業務要件と業務フロー）・BR の全欄
     source_label: business-requirements.yaml の items
     covers: ["GUIDE:DD.3.1", "GUIDE:DD.3.1-*", "GUIDE:DD.5.5", "GUIDE:DD.5.5-*"]
@@ -268,19 +269,19 @@ slides:
       DD.2.3: {place: DOC-R01 第 2 部（ステークホルダーと会議体）, part: false}
       DD.3.2: {place: DOC-R01 第 4 部（要望との対応）, part: false}
       DD.3.3: {place: DOC-R01 第 4 部（要望との対応）, part: false}
-      DD.4.1: {place: DOC-D01 第 6 部（データ）, part: false}
-      DD.4.2: {place: DOC-D01 第 6 部（データ）}
+      DD.4.1: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
+      DD.4.2: {place: DOC-D17 第 2 部（エンティティ一覧）}
       DD.5.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）}
       DD.6.1: {place: DOC-R02 第 2 部（機能要件）, part: false}
       DD.7.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）, part: false}
-      DD.9.2: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）, part: false}
-      DD.9.3: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
-      DD.9.4: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
-      DD.9.5: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
-      DD.10.1: {place: DOC-D01 第 6 部（データ）}
-      DD.10.2: {place: DOC-D01 第 6 部（データ）, part: false}
-      DD.10.3: {place: DOC-D01 第 6 部（データ）, part: false}
-      DD.11.1: {place: DOC-D01 第 6 部（データ）, part: false}
+      DD.9.2: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）, part: false}
+      DD.9.3: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）}
+      DD.9.4: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）}
+      DD.9.5: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）}
+      DD.10.1: {place: DOC-D17 第 2 部（エンティティ一覧）}
+      DD.10.2: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
+      DD.10.3: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
+      DD.11.1: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
       DD.13.1: {place: DOC-R11-IPA（非機能要求グレード 活用シートの運用・保守性）・DOC-R02 第 3 部}
       DD.13.3: {place: DOC-P01 第 1 部（計画と WBS の WBS 5 テスト）, part: false}
 

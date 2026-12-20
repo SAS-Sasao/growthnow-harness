@@ -2418,7 +2418,7 @@ def _ar_fill(kind: str) -> tuple[str, str]:
 
 
 def fig_architecture(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
-    ars = _items(data.get("architecture"))
+    ars = [a for a in _items(data.get("architecture")) if not str(a.get("id", "")).startswith("ADR-")]   # 設計の原本は方式の決定（ADR）も items に持つ
     if not ars:
         return missing("アーキテクチャ全体図", "architecture.yaml に items（AR）が無い")
     f = Fig("arch", doc_id)
@@ -3235,7 +3235,7 @@ def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
     H += f.legend(0, H, lg, width=W)
     notes = ["［ ］は画面の種類と端末（登録 = 登録・更新、帳票 = 帳票の出力、認証 = ログイン・認証、スマホ = スマートフォン、タブ = タブレット）。"
              "機能は最初に載る画面の横に置き、2 つ目からの画面からは線だけ引く。"
-             "画面は要件定義の段の想定で、設計（DOC-D01）で SC の ID を引き継いで確定する"]
+             "画面は要件定義の段の想定で、設計の画面一覧（DOC-D13）で SC の ID を引き継いで確定する"]
     if every:
         notes.append("ログイン・認証の画面は全員が使うため、人からの線を引いていない（使う人は表を見る）")
     return f.wrap(W, H, f"想定の画面の地図。使う人 {len(users)}、画面 {len(scs)}、載る機能 {len(fids)}。"
@@ -4354,7 +4354,177 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "doc_review": ("文書のレビューの流れ", fig_doc_review, ("plan",)),
     "subsystems": ("サブシステムの構成", fig_subsystems, ("architecture",)),
 }
+# 基本設計の一覧の図（画面遷移図・ER 図・データフロー。tools/design_figs.py。オーナー 2026-12-20）
+from design_figs import KINDS as _DESIGN_KINDS  # noqa: E402
+KINDS.update(_DESIGN_KINDS)
 
+
+
+# ---------------------------------------------------------------- 全体テスト計画・移行計画の図（tools/plan_docs.py。オーナー 2026-12-20）
+def fig_v_model(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """V 字: 左に工程（上から要件定義 → 基本設計 → 詳細設計）、下に実装、右に対になるテストの段（下から上へ）。
+    同じ高さの左と右を破線の矢印で結び、矢印の上にその段の仕様書（作る工程）を書く。"""
+    import plan_docs as PD
+    m = PD.v_model(data.get("test-plan") or {})
+    rows = m["rows"]
+    if not rows:
+        return missing("V 字", "全体テスト計画にテストの段（levels）が無い")
+    f = Fig("vmodel", doc_id)
+    W, BW, STEP, X0 = 980, 220, 50, 20
+    f.text(0, 4, "テストの V 字（左の工程で作った文書を、右の段で確かめる）", size=14, weight=700)
+    y = 40
+    gap_w = W - 2 * X0 - 2 * BW - 2 * STEP * (len(rows) - 1)
+    lab_w = max(140, gap_w - 24)
+    tops, hs = [], []
+    for i, r in enumerate(rows):
+        h = max(48, box_need(r["left"], BW, size=12), box_need("・".join(r["right"]), BW, size=12),
+                text_h(r["spec"], lab_w, 10.5) + 22 if r["spec"] else 0)
+        tops.append(y)
+        hs.append(h)
+        y += h + 30
+    for i, r in enumerate(rows):
+        lx, rx = X0 + i * STEP, W - X0 - BW - i * STEP
+        f.box(lx, tops[i], BW, hs[i], r["left"], size=12, fill=BG2, stroke=T)
+        f.box(rx, tops[i], BW, hs[i], "・".join(r["right"]), size=12, fill=SYSF, stroke=AC)
+        cy = tops[i] + hs[i] / 2
+        f.arrow([(lx + BW, cy), (rx - 2, cy)], color=AC, marker="aA", dash=True, sw=1.4)
+        if r["spec"]:
+            f.text((lx + BW + rx) / 2, cy - text_h(r["spec"], lab_w, 10.5) - 4, r["spec"], size=10.5, anchor="middle", width=lab_w)
+        if i + 1 < len(rows):   # 左は下へ・右は上へ
+            nlx, nrx = X0 + (i + 1) * STEP, W - X0 - BW - (i + 1) * STEP
+            f.arrow([(lx + BW / 2, tops[i] + hs[i]), (nlx + BW / 2, tops[i + 1] - 2)], color=T, marker="aT", sw=1.4)
+            f.arrow([(nrx + BW / 2, tops[i + 1]), (rx + BW / 2, tops[i] + hs[i] + 2)], color=AC, marker="aA", sw=1.4)
+    n = len(rows)
+    bx, bw = W / 2 - BW / 2, BW
+    lx_last, rx_last = X0 + (n - 1) * STEP, W - X0 - BW - (n - 1) * STEP
+    bh = 46
+    f.box(bx, y, bw, bh, m["bottom"], size=12, fill=BG2, stroke=T)
+    f.arrow([(lx_last + BW / 2, tops[-1] + hs[-1]), (bx + 10, y + bh / 2 - 2)], color=T, marker="aT", sw=1.4)
+    f.arrow([(bx + bw - 10, y + bh / 2 - 2), (rx_last + BW / 2, tops[-1] + hs[-1] + 2)], color=AC, marker="aA", sw=1.4)
+    H = y + bh + 20
+    H += f.legend(0, H, [("box", "工程（文書を作る）"), ("sys", "テストの段（確かめる）"),
+                         ("dashline", "左の工程で作った仕様で、右の段を確かめる")], width=W)
+    levels = [x for r in rows for x in r["right"]]
+    return f.wrap(W, H, f"テストの V 字。{'・'.join(levels)}の {len(levels)} 段を、対になる工程と結ぶ。",
+                  purpose=purpose, detail=detail, fig_id="fig-v-model")
+
+
+def fig_migration(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """移行の全体像: 左にいまのシステムと移すデータ、中に移す手順（取り出す → 変換 → 取り込む → 突き合わせる）、右に新しいシステム。
+    下の段にデータ以外に移すもの（業務・システム・利用者）。"""
+    import plan_docs as PD
+    m = PD.migration_model(data.get("migration-plan") or {})
+    if not m["data"] and not m["others"]:
+        return missing("移行の全体像", "移行計画に移すデータ（data）も移行の対象（targets）も無い")
+    f = Fig("mig", doc_id)
+    W, CW, SW = 980, 270, 200
+    head = "・".join(x for x in (f"方式: {m['approach']}" if m["approach"] else "", f"並行稼働: {m['parallel']}" if m["parallel"] else "") if x)
+    f.text(0, 4, "移行の全体像（いまのシステム → 新しいシステム）", size=14, weight=700)
+    y0 = 34
+    if head:
+        y0 += f.text(0, y0, head, size=11, fill=M, width=W) + 6
+    # 左: いまのシステムと移すデータ
+    inner = CW - 24
+    dh = [max(30, box_need(d, inner, size=11)) for d in m["data"]]
+    col_h = 34 + sum(dh) + 8 * len(dh) + 6
+    sx = (W - SW) / 2
+    st_h = [max(40, box_need(s_, SW, size=11.5)) for s_ in m["steps"]]
+    mid_h = sum(st_h) + 26 * (len(st_h) - 1)
+    H0 = max(col_h, mid_h + 40, 120)
+    f.add(rect(0, y0, CW, H0, fill=BG, stroke=T, rx=8))
+    f.text(CW / 2, y0 + 8, m["from"], size=12.5, weight=700, anchor="middle", width=CW - 16)
+    yy = y0 + 34
+    for d, h in zip(m["data"], dh):
+        f.box(12, yy, inner, h, d, size=11, fill=BG2, stroke=BD, shadow=False)
+        yy += h + 8
+    # 右: 新しいシステム
+    rx = W - CW
+    f.add(rect(rx, y0, CW, H0, fill=SYSF, stroke=AC, rx=8))
+    f.text(rx + CW / 2, y0 + 8, m["to"], size=12.5, weight=700, anchor="middle", width=CW - 16)
+    yy = y0 + 34
+    for d, h in zip(m["data"], dh):
+        f.box(rx + 12, yy, inner, h, d, size=11, fill=BG, stroke=AC, shadow=False)
+        yy += h + 8
+    # 中: 移す手順
+    sy = y0 + (H0 - mid_h) / 2
+    tops = []
+    for k, (s_, h) in enumerate(zip(m["steps"], st_h)):
+        tops.append(sy)
+        f.box(sx, sy, SW, h, f"{circled(k + 1)} {s_}", size=11.5, fill=BG2, stroke=AC)
+        if k:
+            f.arrow([(sx + SW / 2, tops[k - 1] + st_h[k - 1]), (sx + SW / 2, sy - 2)], color=AC, marker="aA", sw=1.5)
+        sy += h + 26
+    f.arrow([(CW, tops[0] + st_h[0] / 2), (sx - 2, tops[0] + st_h[0] / 2)], color=AC, marker="aA", sw=1.6)
+    f.arrow([(sx + SW, tops[-1] + st_h[-1] / 2), (rx - 2, tops[-1] + st_h[-1] / 2)], color=AC, marker="aA", sw=1.6)
+    H = y0 + H0 + 24
+    if m["others"]:
+        f.text(0, H, "データのほかに移すもの", size=12, weight=700)
+        H += 24
+        n = len(m["others"])
+        gw = 16
+        bw = (W - gw * (n - 1)) / n
+        bh = max(box_need(w_, bw, size=11, sub=k_) for k_, w_ in m["others"])
+        for i, (k_, w_) in enumerate(m["others"]):
+            f.box(i * (bw + gw), H, bw, bh, w_, sub=k_, size=11, fill=BG2, stroke=BD)
+        H += bh + 20
+    H += f.legend(0, H, [("box", "いまのシステムのデータ"), ("sys", "新しいシステム"), ("line", "移す手順の順")], width=W)
+    return f.wrap(W, H, f"移行の全体像。{m['from']}から{m['to']}へ、データ {len(m['data'])} 種を"
+                        f"{'・'.join(m['steps'])}の順に移す。", purpose=purpose, detail=detail, fig_id="fig-migration")
+
+
+def fig_cutover(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """切り替えのタイムライン: 時刻の順に左から右へ。1 段に 5 つまで並べ、多ければ段を下げる。ひし形は判断の時刻。"""
+    import plan_docs as PD
+    steps = PD.cutover_model(data.get("migration-plan") or {})
+    if not steps:
+        return missing("切り替えのタイムライン", "移行計画に切り替えの手順（cutover.steps）が無い")
+    f = Fig("cutover", doc_id)
+    W, PER = 980, 5
+    f.text(0, 4, "切り替えのタイムライン（左から時刻の順。ひし形は続けるか戻すかを判断する時刻）", size=14, weight=700)
+    y = 36
+    for r0 in range(0, len(steps), PER):
+        seg = steps[r0:r0 + PER]
+        cw = W / PER
+        # 日付の帯（同じ日はまとめる）
+        k = 0
+        while k < len(seg):
+            j = k
+            while j + 1 < len(seg) and seg[j + 1]["day"] == seg[k]["day"]:
+                j += 1
+            f.add(rect(k * cw + 2, y, (j - k + 1) * cw - 4, 22, fill=BG2, stroke=BD, rx=4))
+            f.text((k + (j - k + 1) / 2) * cw, y + 4, seg[k]["day"] or "日付なし", size=11, weight=700, anchor="middle")
+            k = j + 1
+        ly = y + 44
+        f.arrow([(4, ly), (len(seg) * cw - 6, ly)], color=M, marker="a", sw=1.4)
+        th = 0
+        for i, s_ in enumerate(seg):
+            cx = i * cw + cw / 2
+            if s_["judge"]:
+                f.add(f'<path d="M{cx},{ly - 11} L{cx + 11},{ly} L{cx},{ly + 11} L{cx - 11},{ly} Z" fill="{AC}"/>')
+            else:
+                f.add(f'<circle cx="{cx:.1f}" cy="{ly:.1f}" r="6" fill="{BG}" stroke="{T}" stroke-width="1.6"/>')
+            ty = ly + 18
+            ty += f.text(cx, ty, s_["time"] + ("（判断）" if s_["judge"] else ""), size=11.5, weight=700, anchor="middle",
+                         fill=AC if s_["judge"] else T, width=cw - 12) + 2
+            ty += f.text(cx, ty, s_["what"], size=11, anchor="middle", width=cw - 14) + 2
+            if s_["who"]:
+                ty += f.text(cx, ty, _who(s_["who"]), size=10, anchor="middle", fill=M, width=cw - 14)
+            th = max(th, ty - ly)
+        y = ly + th + 24
+    H = y
+    H += f.legend(0, H, [("bullet", "作業"), ("diamond", "判断の時刻（続けるか戻すか）")], width=W)
+    nj = sum(1 for s_ in steps if s_["judge"])
+    return f.wrap(W, H, f"切り替えのタイムライン。{len(steps)} 段のうち判断の時刻が {nj} つ。", purpose=purpose, detail=detail,
+                  fig_id="fig-cutover")
+
+
+
+FILE_WORDS.update({"test-plan": "全体テスト計画", "migration-plan": "移行計画"})
+KINDS.update({   # 全体テスト計画・移行計画の図（tools/plan_docs.py）
+    "v_model": ("テストの V 字", fig_v_model, ("test-plan",)),
+    "migration": ("移行の全体像", fig_migration, ("migration-plan",)),
+    "cutover": ("切り替えのタイムライン", fig_cutover, ("migration-plan",)),
+})
 
 def render_figure(kind: str, data: dict, *, doc_id: str = "", of: str | None = None,
                   purpose: str | None = None, detail: str | None = None, **opts: Any) -> str:

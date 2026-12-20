@@ -15,11 +15,13 @@
   D19 要件が設計の部品に落ちていない: 機能要件の帳票・外部 IF・想定の画面に当たる設計が無い / 非機能要件をどの方式・インフラの決めも引いていない
       （機能・画面の種類の機能要件が機能一覧に無いのは D1 が言う）/ 業務ルールのある業務要件が、どの機能の業務ルール（決定表・業務ルールの段）にも落ちていない
       （警告。--release spec ではエラー。非機能要件は警告のまま: 運用・体制の要件は設計の部品にならないことがある）
-  D20 落とし込みが粗い: 要件の入力・出力の項目が設計の機能の入力・出力・画面の項目に無い / 要件の例外の数に比べて設計のエラーと場合分けが少ない /
-      設計の処理が要件の説明を写しただけ / 決定表の規則が 1 つだけ（警告）
+  D20 落とし込みが粗い: 要件の入力・出力の項目が設計の機能の入力・出力・画面の項目に無い / 要件の例外が 1 件ずつ、設計のエラー・決定表の規則・
+      画面のメッセージ・バッチのエラーのどれにも語で当たらない / 設計の処理が要件の説明を写しただけ / 決定表の規則が 1 つだけ（警告）
+      削除にした機能要件（status: 削除）は、置き換え先（replaced_by）が設計にあるかを見る（無ければ D19）
   D21 実装できるかの点検: 入力・出力の型が無い / 入力の検査（検査の段か項目の検査の条件）が無い / 引く決定表の規則に条件と結果が無い /
       データを変える機能にエラーが無い / API の要求（requestBody）・応答（responses）が無い / 画面のある機能の画面に使う人（roles）が無い
-      （警告。--release spec ではエラー）。使うテーブルと更新の順・トランザクションと排他は D18、画面の項目と検索条件は D17 が言う（表には出す）
+      （警告。--release spec ではエラー）/ 機能の入力と API の要求の値が合わない（必須・明細の行数〔minItems・maxItems〕・上限と下限〔maximum・minimum〕・
+      選べる値〔enum〕。機能が x-fn の先頭の API だけ。警告のまま。汎用版 0.4.3。試しの案件の独立レビュー R2-05）。使うテーブルと更新の順・トランザクションと排他は D18、画面の項目と検索条件は D17 が言う（表には出す）
 
 足りないものは、作り手が推して埋めず「設計の未決」として問合せの候補（shared/candidates/）か設計の課題に起こす（.claude/skills/design-team/SKILL.md）。
 
@@ -38,7 +40,8 @@ import sys
 
 ID_IN = re.compile(r"\b(?:NF-\d{2,3})\b")
 WRITE_METHODS = ("post", "put", "patch")
-ERR_WORDS = re.compile(r"保留|拒否|エラー|戻す|差し戻|止め|受け付けない|登録しない|やり直")
+TERM = re.compile(r"[一-龥々ァ-ヶーA-Za-z0-9]{2,}")   # 例外の照合に使う語（漢字・片仮名・英数の 2 文字以上の並び）
+EXC_HIT = 0.5   # 例外の語（出にくい語ほど重い）のうち、設計の側の文にある割合がこれ以上なら当たったと見る
 
 
 def _s(v) -> str:
@@ -128,16 +131,82 @@ def _design_fields(repo, D: dict, f: dict, key: str) -> set[str]:
     return {x for x in out if x}
 
 
+def _exc_candidates(repo, D: dict, f: dict) -> list[tuple[str, str]]:
+    """要件の例外が落ちうる設計の側の文: 機能のエラー・機能の決定表の規則・機能の画面のメッセージ・機能のバッチのエラー（名前, 文）。"""
+    out = [(f"エラー {_s(e.get('code'))}".strip(), _texts([e.get("when"), e.get("message"), e.get("action")]))
+           for e in _list(f.get("errors")) if isinstance(e, dict)]
+    for r in _list(f.get("rules")):
+        out += [(f"{_s(r)} の {_s(c.get('id'))}", _texts([c.get("when"), c.get("then")]))
+                for c in (repo.rules.get(_s(r)) or {}).get("rules") or [] if isinstance(c, dict)]
+    for sid in _list(f.get("screens")):
+        out += [(f"{_s(sid)} の {_s(m.get('id'))}", _texts([m.get("when"), m.get("text")]))
+                for m in (repo.screens.get(_s(sid)) or {}).get("messages") or [] if isinstance(m, dict)]
+    for b in _list(f.get("batches")):
+        out += [(f"{_s(b)} のエラー", _texts([e.get("when"), e.get("action")]))
+                for e in (D["batches"].get(_s(b)) or {}).get("errors") or [] if isinstance(e, dict)]
+    return out
+
+
+def _exc_matcher(repo, D: dict):
+    """例外 1 件 → (当たった割合, 一番近い設計の側の名前)。語の重さは、全部の機能の設計の側の文のうちその語を含む数が少ないほど重い。"""
+    import math
+    pool = [t for f in D["fns"].values() for _, t in _exc_candidates(repo, D, f)]
+    n = len(pool)
+    weight: dict[str, float] = {}
+
+    def w(term: str) -> float:
+        if term not in weight:
+            weight[term] = math.log((n + 1) / (1 + sum(1 for t in pool if term in t)))
+        return weight[term]
+
+    def match(exc: str, cands: list[tuple[str, str]]) -> tuple[float, str]:
+        terms = list(dict.fromkeys(TERM.findall(re.split(r"。", _s(exc))[0])))   # 最初の文（条件と扱い）
+        total = sum(w(t) for t in terms)
+        if not terms or not total:
+            return 1.0, ""
+        best = max(((sum(w(t) for t in terms if t in text) / total, name) for name, text in cands), default=(0.0, ""))
+        return best if best[0] > 0 else (0.0, "")
+    return match
+
+
+def _deleted(repo, D: dict, x: dict, fr: dict[str, dict]) -> tuple[list[str], list[str]]:
+    """削除にした機能要件の置き換え先のうち設計にあるもの・無いもの（機能要件を指せば、その機能要件の設計の機能をたどる）。"""
+    have, miss = [], []
+    for t in [_s(v) for v in _list(x.get("replaced_by")) if _s(v)]:
+        seen, cur = set(), t
+        while cur in fr and cur not in D["fns"] and _s(fr[cur].get("status")) == "削除" and cur not in seen:   # 置き換えの置き換え
+            seen.add(cur)
+            nxt = [_s(v) for v in _list(fr[cur].get("replaced_by")) if _s(v)]
+            if not nxt:
+                break
+            cur = nxt[0]
+        ids = set(D["fns"]) | set(D["screens"]) | set(D["apis"]) | set(D["batches"]) | {_s(r.get("id")) for r in D["reports"] + D["interfaces"]}
+        (have if cur in ids else miss).append(cur if cur == t else f"{t} → {cur}")
+    return have, miss
+
+
 # ---------------------------------------------------------------- 1. 要件 → 設計の部品
 def rows(repo) -> list[dict]:
     """要件ごとの行: {kind, id, name, to: [設計の部品の ID], lack: [落ちていないもの], coarse: [粗いところ], where, quiet}。"""
     D = _design(repo)
     out: list[dict] = []
     frp = repo.dp("functions.yaml")
+    fr = {_s(x.get("id")): x for x in _items(repo.r("functional-requirements.yaml"))}
+    exc_match = _exc_matcher(repo, D)
     for x in _items(repo.r("functional-requirements.yaml")):
         i, kind = _s(x.get("id")), _s(x.get("kind")) or "機能"
         row = {"kind": f"機能要件（{kind}）", "id": i, "name": _s(x.get("label") or x.get("name")), "to": [], "lack": [], "coarse": [],
                "where": repo.rp("functional-requirements.yaml")}
+        if _s(x.get("status")) == "削除" and i not in D["fns"]:
+            # 削除にした行は「設計の機能が無い」と言わない。置き換え先（replaced_by）が設計にあるかを見る（試しの案件の独立レビュー R1-06）
+            have, miss = _deleted(repo, D, x, fr)
+            row["to"] = have
+            row["note"] = "削除" + (f"（置き換え先 {'・'.join(have + miss)}）" if have or miss else "（置き換え先なし）")
+            row["deleted"] = True
+            if miss:
+                row["lack"].append(f"削除の置き換え先 {'・'.join(miss)} が設計に無い")
+            out.append(row)
+            continue
         if kind in ("機能", "画面"):
             f = D["fns"].get(i)
             if not f:
@@ -156,13 +225,17 @@ def rows(repo) -> list[dict]:
             if [r for r in _list(x.get("rules")) if _s(r)] and not (_list(f.get("rules")) or "業務ルール" in kinds):
                 row["lack"].append("要件の業務ルールが決定表（rules）にも業務ルールの段にも無い")
             exc = [e for e in _list(x.get("exceptions")) if _s(e)]
-            errs = [e for e in _list(f.get("errors")) if isinstance(e, dict)]
-            branches = len(errs) + sum(1 for r in _list(f.get("rules")) for c in (repo.rules.get(_s(r)) or {}).get("rules") or []
-                                       if isinstance(c, dict) and ERR_WORDS.search(_s(c.get("then"))))
-            if exc and not errs:
-                row["lack"].append(f"要件の例外 {len(exc)} 件に当たるエラーが設計に無い")
-            elif exc and branches < len(exc):
-                row["coarse"].append(f"要件の例外 {len(exc)} 件に対し、設計のエラーと保留・拒否の場合分けが {branches} 件")
+            cands = _exc_candidates(repo, D, f)
+            if exc and not cands:
+                row["lack"].append(f"要件の例外 {len(exc)} 件に当たるエラー・決定表・画面のメッセージが設計に無い")
+            else:
+                # 例外は数でなく 1 件ずつ、エラー・決定表の規則・画面のメッセージ・バッチのエラーのどれかに語で当たるかを見る（R1-06）
+                for e in exc:
+                    hit, near = exc_match(e, cands)
+                    if hit < EXC_HIT:
+                        first = re.split(r"。", _s(e))[0]
+                        row["coarse"].append(f"要件の例外「{first}」に当たるエラー・決定表の規則・画面のメッセージが無い"
+                                             + (f"（近いもの: {near}）" if near else ""))
             desc = _norm(x.get("description"))
             proc = [_s(p) for p in _list(f.get("process")) if _s(p)]
             if desc and (_norm(f.get("summary")) == desc or (len(proc) <= 1 and _norm("".join(proc)) in ("", desc))):
@@ -244,7 +317,132 @@ def rows(repo) -> list[dict]:
 # ---------------------------------------------------------------- 2. 機能ごとの実装できるかの点検
 IMPL_ITEMS = (("io", "入力と出力の項目と型"), ("check", "入力の検査"), ("rule", "業務ルールの決定表"), ("tables", "使うテーブルと更新の順"),
               ("tx", "トランザクションと排他"), ("error", "エラーと戻し"), ("screen", "画面の項目と検索条件"), ("api", "API の要求と応答"),
-              ("role", "権限（使う人）"))
+              ("api_match", "API と機能の入力の一致"), ("role", "権限（使う人）"))
+ROWS = (re.compile(r"(\d+)\s*[〜~～]\s*(\d+)\s*行"), re.compile(r"(\d+)\s*行か\s*(\d+)\s*行以上"))   # 明細の行数（1〜99 行 / 0 行か 100 行以上）
+MIN_RE = re.compile(r"([\d,]+)\s*以上")
+MAX_RE = re.compile(r"([\d,]+)\s*(?:以下|まで)")
+COND = re.compile(r"とき|場合")   # 機能の入力が一部の操作でだけ要る（「変更・取消のときに読んだ版」「直すときに」）
+RANGE_RE = re.compile(r"([\d,]+)\s*[〜~～]\s*([\d,]+)(?![\d,])(?!\s*行)")
+
+
+def _num(t: str) -> float | None:
+    try:
+        return float(_s(t).replace(",", ""))
+    except ValueError:
+        return None
+
+
+def _bounds(x: dict) -> tuple[float | None, float | None]:
+    """機能の入力の項目の下限と上限（min・max の欄か、文の「1 以上」「9999 以下」「1〜99」）。"""
+    lo, hi = x.get("min"), x.get("max")
+    t = _texts([x.get("type"), x.get("from"), x.get("check"), x.get("note")])
+    if lo is None and (m := MIN_RE.search(t)):
+        lo = m.group(1)
+    if hi is None and (m := MAX_RE.search(t)):
+        hi = m.group(1)
+    if (lo is None or hi is None) and (m := RANGE_RE.search(t)):
+        lo, hi = lo if lo is not None else m.group(1), hi if hi is not None else m.group(2)
+    return (_num(lo) if lo is not None else None), (_num(hi) if hi is not None else None)
+
+
+def _enum(x: dict) -> list[str]:
+    """機能の入力の選べる値（values の欄か、型の「区分（電話・FAX・メール）」）。"""
+    if _list(x.get("values")):
+        return [_s(v) for v in _list(x.get("values"))]
+    m = re.search(r"区分[（(]([^）)]+)[）)]", _s(x.get("type")))
+    vals = [re.sub(r"\s", "", v) for v in re.split(r"[・、,]", m.group(1))] if m else []
+    return vals if len(vals) >= 2 else []
+
+
+def _schema(repo, sch):
+    """$ref（#/components/schemas/…）を開く。"""
+    seen = 0
+    while isinstance(sch, dict) and "$ref" in sch and seen < 10:
+        cur = repo.openapi
+        for k in _s(sch["$ref"]).lstrip("#/").split("/"):
+            cur = cur.get(k) if isinstance(cur, dict) else None
+        sch, seen = cur, seen + 1
+    return sch if isinstance(sch, dict) else {}
+
+
+def _props(repo, sch, path: str = "", parent: str = "", out=None) -> list[dict]:
+    """要求の形の項目: {path, title, prop, required, parent（明細の配列の path）}。配列の中の項目も開く。"""
+    out = [] if out is None else out
+    sch = _schema(repo, sch)
+    req = {_s(r) for r in _list(sch.get("required"))}
+    for name, pr in (sch.get("properties") or {}).items():
+        pr = _schema(repo, pr)
+        here = f"{path}.{name}" if path else name
+        out.append({"path": here, "title": _s(pr.get("title")) or name, "prop": pr, "required": name in req, "parent": parent})
+        if _s(pr.get("type")) == "array":
+            _props(repo, pr.get("items"), here + "[]", here, out)
+        elif _s(pr.get("type")) == "object" or pr.get("properties"):
+            _props(repo, pr, here, parent, out)
+    return out
+
+
+def _api_match(repo, D: dict, f: dict) -> list[str]:
+    """機能の入力と、機能が x-fn の先頭の API の要求の形の値の食い違い（試しの案件の独立レビュー R2-05）。"""
+    fid = _s(f.get("id"))
+    inputs = [x for x in _list(f.get("input")) if isinstance(x, dict) and _s(x.get("name"))]
+    rows_rule = None
+    for t in [_texts(x) for x in inputs] + [_s(e.get("when")) for e in _list(f.get("errors")) if isinstance(e, dict)]:
+        if m := ROWS[0].search(t):
+            rows_rule = (int(m.group(1)), int(m.group(2)))
+        elif m := ROWS[1].search(t):
+            rows_rule = (int(m.group(1)) + 1, int(m.group(2)) - 1)
+        if rows_rule:
+            break
+    out = []
+    for a in [_s(v) for v in _list(f.get("apis"))]:
+        op = D["apis"].get(a) or {}
+        xfn = [_s(v) for v in _list(op.get("x-fn"))]
+        if not op.get("requestBody") or (xfn and xfn[0] != fid):
+            continue
+        content = (_schema(repo, op["requestBody"]).get("content") or {})
+        sch = next((v.get("schema") for v in content.values() if isinstance(v, dict) and v.get("schema")), None)
+        props = _props(repo, sch)
+        method = _s(op.get("_path")).split(" ")[0].lower()
+        arrays_hit = set()
+        for x in inputs:
+            n = _head(x.get("name"))
+            # 名前が同じか、API の項目の名前が機能の入力の名前に含まれる（「緊急受注」⊂「緊急の受注の印」）。逆（「返品」⊂「返品日」）は別の項目と見る
+            hit = [p for p in props if n and (_head(p["title"]) == n or (len(_head(p["title"])) >= 2 and _head(p["title"]) in n))]
+            if not hit:
+                continue
+            p = hit[0]
+            label = f"{a} の {p['title']}（{p['path']}）"
+            if x.get("required") is True and not p["required"]:
+                out.append(f"{label} は必須でない（機能の入力 {_s(x.get('name'))} は必須）")
+            elif x.get("required") is False and p["required"] and method == "post" and not COND.search(_texts([x.get("from"), x.get("note")])):
+                # 変更の API（put・patch）や「変更・取消のとき」だけ要る項目（版など）は、API ごとに必須が違ってよいので言わない
+                out.append(f"{label} は必須（機能の入力 {_s(x.get('name'))} は必須でない）")
+            lo, hi = _bounds(x)
+            amin, amax = _num(p["prop"].get("minimum")) if "minimum" in p["prop"] else None, _num(p["prop"].get("maximum")) if "maximum" in p["prop"] else None
+            if amax is not None and hi is None:
+                out.append(f"{label} の上限 {p['prop'].get('maximum')} が機能の入力に無い（出どころを書くか外す）")
+            elif hi is not None and amax != hi:
+                out.append(f"{label} の上限が {p['prop'].get('maximum', '無い')}（機能の入力は {hi:g}）")
+            if lo is not None and amin is not None and amin != lo:
+                out.append(f"{label} の下限が {p['prop'].get('minimum')}（機能の入力は {lo:g}）")
+            elif lo is not None and amin is None and _s(p["prop"].get("type")) in ("integer", "number"):
+                out.append(f"{label} に下限（minimum）が無い（機能の入力は {lo:g} 以上）")
+            vals, enum = _enum(x), [re.sub(r"\s", "", _s(v)) for v in _list(p["prop"].get("enum"))]
+            if vals and enum and set(vals) != set(enum):
+                extra, lack = [v for v in enum if v not in vals], [v for v in vals if v not in enum]
+                out.append(f"{label} の選べる値（enum）が機能の入力と違う"
+                           + (f"（機能に無い値: {'・'.join(extra)}）" if extra else "") + (f"（API に無い値: {'・'.join(lack)}）" if lack else ""))
+            if p["parent"] and rows_rule and any(t in _texts(x) for t in ("行", "明細")):
+                arrays_hit.add(p["parent"])
+        if rows_rule:
+            arrays = [q for q in props if _s(q["prop"].get("type")) == "array"]
+            target = [q for q in arrays if q["path"] in arrays_hit] or (arrays if len(arrays) == 1 else [])
+            for q in target:
+                mi, ma = q["prop"].get("minItems"), q["prop"].get("maxItems")
+                if mi != rows_rule[0] or ma != rows_rule[1]:
+                    out.append(f"{a} の {q['title']}（{q['path']}）の行数の検査が minItems {mi if mi is not None else '無し'}・maxItems {ma if ma is not None else '無し'}"
+                               f"（機能は {rows_rule[0]}〜{rows_rule[1]} 行）")
+    return out
 
 
 def impl_rows(repo) -> list[dict]:
@@ -289,6 +487,8 @@ def impl_rows(repo) -> list[dict]:
             if not op.get("responses"):
                 lack_api.append(f"{a} の応答（responses）")
         it["api"] = (not lack_api if apis else None, ("無い: " + "・".join(lack_api)) if lack_api else ("・".join(apis) or "API が無い"))
+        mism = _api_match(repo, D, f) if apis and _list(f.get("input")) else []
+        it["api_match"] = (not mism if apis and _list(f.get("input")) else None, "・".join(mism) if mism else ("合っている" if apis else "API が無い"))
         roles = [r for sid in scs for r in _list((D["screens"].get(sid) or {}).get("roles"))]
         it["role"] = (bool(roles) if scs else None, "・".join(dict.fromkeys(_s(r) for r in roles)) or ("画面に使う人（roles）が無い" if scs else "画面が無い"))
         out.append({"id": fid, "name": _s(f.get("name")), "items": it, "where": repo.dp("functions.yaml")})
@@ -315,12 +515,15 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
             ok, why = r["items"][k]
             if ok is False:
                 out.append((gate, "D21", r["where"], f"{r['id']}（{r['name']}）の実装の点検「{names[k]}」: {why}。設計で決めるか、設計の未決（問合せの候補）に起こす"))
+        ok, why = r["items"]["api_match"]
+        if ok is False:   # 名前で突き合わせるので警告のまま（汎用版 0.4.3）
+            out.append(("warn", "D21", r["where"], f"{r['id']}（{r['name']}）の実装の点検「{names['api_match']}」: {why}。API か機能の入力を直す"))
     return out
 
 
 def markdown(rs: list[dict], gaps_only: bool = False) -> str:
     head = "| 区分 | 要件 | 名前 | 設計の部品 | 落ちていないもの | 粗いところ |\n|---|---|---|---|---|---|"
-    body = [f"| {r['kind']} | {r['id']} | {r['name']} | {'・'.join(r['to']) or '—'} | {'・'.join(r['lack']) or '—'} | {'・'.join(r['coarse']) or '—'} |"
+    body = [f"| {r['kind']} | {r['id']} | {r['name']}{'（' + r['note'] + '）' if r.get('deleted') else ''} | {'・'.join(r['to']) or '—'} | {'・'.join(r['lack']) or '—'} | {'・'.join(r['coarse']) or '—'} |"
             for r in rs if not gaps_only or r["lack"] or r["coarse"]]
     return "\n".join([head] + body)
 

@@ -398,7 +398,7 @@ gh run list --workflow req-release --limit 1      # 結果を見る
 | 異常系と境界値がある | 入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの（設計の CRUD・項目の範囲・決定表の大小・バッチと外部 IF の失敗の扱い・方式の横断から導く）と、機能のエラーのコード | パターンとケースの観点の種類（`aspect`）・`error` | TC2 |
 | そのまま実行できる | 前提のデータ・入力の値・期待する結果（画面の表示・データの状態・外への送り）・合否の基準・単体テストの呼ぶ所 | パターン・ケース・観点 | TC3 |
 
-`uv run python tools/test_trace.py` が確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）を出す。`--gaps` で足りない行だけ、`--check` で TC1〜TC3 だけを出す。どれも警告で、設計の承認（`spec_check --release spec`）ではエラーになる。点検表 `templates/checklists/test-design.yaml` のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。
+`uv run python tools/test_trace.py` が確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）を出す。`--gaps` で足りない行だけ、`--check` で TC1〜TC6 だけを、`--pending` で回答待ちのテストの一覧を出す。TC1〜TC3 は警告で、設計の承認（`spec_check --release spec`）ではエラーになる。TC4〜TC6（回答待ちの印・同じ規則の期待値の食い違い・設計に無い動きの期待）は警告のまま。点検表 `templates/checklists/test-design.yaml` のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。
 
 承認は `spec-release`（タグ `spec/vN`）。これで仕様書が凍結される。
 

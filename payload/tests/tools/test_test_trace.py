@@ -200,3 +200,18 @@ def test_点検表は機械で見る項目の検査の記号を持つ():
     assert {"TC1", "TC2", "TC3", "人"} <= checks <= {"TC1", "TC2", "TC3", "人", "D6", "U1", "Z2"}
     aspects = " ".join(i["name"] for i in d["items"])
     assert all(a in aspects for a in TT.ASPECTS if a != "正常")
+
+
+def test_データの保護の決め_DP_を方式の横断として拾い_引く機能に観点を求める(tmp_path):
+    # 設計の側の点検（D16）と同じ置き場: architecture.yaml の data_protection。機能は backend.protection で DP-NN を引く
+    funcs = copy.deepcopy(FUNCS)
+    funcs["items"][1]["backend"] = {"steps": [{"name": "読む", "protection": ["DP-01"]}]}
+    arch = {"data_protection": [{"id": "DP-01", "topic": "排他", "method": "楽観ロック", "decision": "版の番号で比べる"},
+                                {"id": "DP-02", "topic": "二重登録の防止", "method": "画面の二度押しを止める"}]}
+    root = make(tmp_path, **{f"{D}/01-functions/functions.yaml": funcs, f"{D}/00-architecture/architecture.yaml": arch})
+    rows = {r["id"]: r for r in TT.table(repo(root))}
+    assert rows["DP-01"]["kind"] == "方式の横断" and "排他の衝突" in rows["DP-01"]["aspects"]
+    assert "排他の衝突" in rows["FN-002"]["aspects"]
+    msgs = found(root, "TC2")
+    assert any("DP-01" in m for m in msgs) and any("FN-002" in m and "排他の衝突" in m for m in msgs)
+    assert not any("DP-02" in m for m in msgs)   # 二重登録は結合テストの P3 で確かめている

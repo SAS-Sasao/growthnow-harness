@@ -8,7 +8,7 @@
 確かめる対象（行）:
   要件      機能要件（FN）・非機能要件（NF）・業務ルールのある業務要件（BR）・業務の状態の移り（BP の transitions）
   設計の部品 機能（FN）・画面（SC）・API（x-id）・バッチ（BT）・外部 IF（IF）・決定表（RL）・エンティティ（EN）・
-            方式の横断の決め（排他・異常時の戻し。architecture の crosscutting）
+            方式の横断の決め（排他・異常時の戻し。architecture の data_protection〔DP-NN〕と crosscutting）
 テストの段（列）:
   T02 総合テストの観点（test-plan.yaml の system_test.viewpoints。req で要件を指す）
   T03 結合テストのシナリオのパターン（integration-tests.yaml。fn・screens・apis・batches・interfaces で部品を指す）
@@ -123,6 +123,27 @@ def _fr(repo) -> dict[str, dict]:
     return {_s(x.get("id")): x for x in _items(repo.r("functional-requirements.yaml"))}
 
 
+# architecture.yaml の data_protection（DP-NN。設計の側の点検 D16 と同じ置き場）の topic → 確かめる観点の種類
+DP_ASPECT = {"排他": "排他の衝突", "途中で止まったとき": "途中で止まったときの戻し", "トランザクションの境界": "途中で止まったときの戻し",
+             "バッチの再開": "途中で止まったときの戻し", "二重登録の防止": "二重登録"}
+
+
+def _dp(repo) -> dict[str, dict]:
+    arch = repo.d("architecture.yaml") or {}
+    rows = arch.get("data_protection") if isinstance(arch, dict) else None
+    return {_s(x.get("id")): x for x in _list(rows) if isinstance(x, dict) and _s(x.get("id"))}
+
+
+def _fn_protection(fn: dict) -> list[str]:
+    """機能が引く DP-NN（backend.protection と backend.steps[].protection）。"""
+    be = fn.get("backend") if isinstance(fn.get("backend"), dict) else {}
+    refs = list(_list(be.get("protection")))
+    for st in _list(be.get("steps")):
+        if isinstance(st, dict):
+            refs += _list(st.get("protection"))
+    return [_s(x) for x in refs if _s(x)]
+
+
 def needs_of(repo, fn: dict) -> dict[str, str]:
     """機能に要る観点の種類 → 理由（設計から導く）。"""
     fid = _s(fn.get("id"))
@@ -152,6 +173,11 @@ def needs_of(repo, fn: dict) -> dict[str, str]:
                                                       for r in _list(s.get("roles"))}
     if roles and by_person:
         need["権限"] = "画面か API から使い、使ってよい役割が決まっている"
+    dps = _dp(repo)
+    for ref in _fn_protection(fn):
+        a = DP_ASPECT.get(_s((dps.get(ref) or {}).get("topic")))
+        if a and a not in need:
+            need[a] = f"データの保護の決め（{ref}）を引く"
     return need
 
 
@@ -186,6 +212,11 @@ def targets_of(repo) -> list[dict]:
     for eid, e in repo.entities.items():
         rows.append({"kind": "エンティティ", "id": eid, "name": _s(e.get("name")), "need": set(), "aspects": {}, "errors": [], "row": e})
     arch = repo.d("architecture.yaml") or {}
+    for did, dp in _dp(repo).items():
+        a = DP_ASPECT.get(_s(dp.get("topic")))
+        if a:
+            rows.append({"kind": "方式の横断", "id": did, "name": _text([dp.get("topic"), dp.get("method")]) or did, "need": set(),
+                         "aspects": {a: f"データの保護の決め（{_s(dp.get('topic'))}）がある"}, "errors": [], "row": dp, "anywhere": True})
     for c in [x for x in _list(arch.get("crosscutting") if isinstance(arch, dict) else None) if isinstance(x, dict)]:
         t = _text([c.get("topic"), c.get("decision")])
         need = {}

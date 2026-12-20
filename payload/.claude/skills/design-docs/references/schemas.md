@@ -429,7 +429,7 @@ environments:
 | 入力の誤り | 必須の入力（機能の `input` か画面の項目の `required`）か入力の確かめ（画面の項目の `check`）のある機能 |
 | 境界値 | 範囲（`min`・`max`）のある項目か、使う決定表の条件に大小の比べ（`<=`・`以上` など）のある機能 |
 | 二重登録 | 画面か API から使い、CRUD で C のある機能・やり直し（`rerun`）の決めのあるバッチ |
-| 排他の衝突 | CRUD で U か D のある機能・方式の横断（`crosscutting`）に排他の決めがあるとき（どれかのテストに 1 つ） |
+| 排他の衝突 | CRUD で U か D のある機能・データの保護（`architecture.yaml` の `data_protection`）の topic が `排他` の行（どれかのテストに 1 つ。その行を `backend.protection` で引く機能にも要る）・方式の横断（`crosscutting`）に排他の決めがあるとき |
 | 途中で止まったときの戻し | CRUD で 2 つ以上の表に書く機能・バッチか外部 IF を通る機能・失敗の扱い（`errors`）のあるバッチ・エラーか再送の決めのある外部 IF・方式の横断に異常時の戻しの決めがあるとき |
 | 権限 | 画面か API から使い、機能要件の `roles` か画面の `roles` がある機能 |
 
@@ -453,4 +453,6 @@ patterns:
 - 検査（spec_check の TC。`tools/test_trace.py`。設計の原本 functions.yaml がある案件だけ）: TC1 確かめるテストの段の抜け・TC2 異常系と境界値の抜け（機能のエラー・方式の横断を含む）・TC3 実行できる書き方か。どれも警告で、設計の承認（`--release spec`）ではエラー。知らない観点の種類はいつもエラー（TC2）
 - 点検表: `templates/checklists/test-design.yaml`（TD.N.N。`check: 人` の項目は機械で見ない。書いた人とレビューが読む）
 - 表を見る: `uv run python tools/test_trace.py`（部品ごとの表）・`--gaps`（足りない行だけ）・`--check`（TC1〜TC3）
-- 設計の側の点検の表とは、部品の ID（FN・SC・API・BT・IF・EN・RL）でつなぐ
+- データの保護（`data_protection` の DP-NN）の topic と観点の種類: `排他` → 排他の衝突 / `途中で止まったとき`・`トランザクションの境界`・`バッチの再開` → 途中で止まったときの戻し / `二重登録の防止` → 二重登録。機能が `backend.protection`（と `backend.steps[].protection`）で引けば、その機能にも同じ観点が要る
+- 受け持ち: 決めそのものが無いこと（データを変える機能にエラーが無い・排他の決めが無い）は設計の側の点検（D16・D21）が言う。TC2 は「設計に決めはあるのに、確かめるテストが無い」側だけを言う
+- 設計の側の点検の表（`tools/design_trace.py`。要件 1 つにつき 1 行、列「設計の部品」に ID の並び）とは、部品の ID（FN・SC・API・BT・RP・IF・RL・EN・DP）でつなぐ。テストの表は部品 1 つにつき 1 行

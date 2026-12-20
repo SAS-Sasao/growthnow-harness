@@ -290,7 +290,7 @@ def _band_slack(slide):
 
 
 def _plan10():
-    names = ["提案と契約", "要件定義", "設計", "実装（単体のテストを含む）", "結合テスト", "総合テスト", "受入テスト", "移行のリハーサル", "切り替え", "稼働の後の支え"]
+    names = ["提案と契約", "要件定義", "設計", "実装（単体のテストを含む）", "結合テスト", "総合テスト", "受入テスト", "移行のリハーサル", "切り替え", "運用保守"]
     phases = [{"id": f"PH-{k + 1:02d}", "name": n, "start": f"2027-{k + 1:02d}", "end": f"2027-{k + 2:02d}"} for k, n in enumerate(names)]
     phases[1]["gate"], phases[2]["gate"] = "req/v1 要件の承認", "spec/v1 設計の承認"
     ms = [{"name": f"里程標の名前 {k + 1}", "date": f"{2027 + (k + 1) // 12}-{(k + 1) % 12 + 1:02d}-15"} for k in range(14)]
@@ -370,20 +370,26 @@ def test_見積の前提の_2_段は冒頭の文の下から始め_仮の札は�
 
 
 # ---------------------------------------------------------------- 試しの案件の指摘（2026-12-20 夜）
-def test_見積の単価は原本の_1_人日の単価か単金の日割りで_合計の注記は前提の側(deck, tmp_path):
+def test_見積は客先向けなので金額のサマリだけ_人日と単価を出さず_合計の範囲は前提の側(deck, tmp_path):
+    """オーナー指摘 2026-12-20: 単金は内部の管理。人日と金額が並ぶと単金が割り出せるので、PJ 計画書には金額だけを出す（決定 96）。"""
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs/plan.yaml").write_text("schedule: [{wbs: '1', task: 要件定義}]\n", encoding="utf-8")
     (tmp_path / "docs/estimate.yaml").write_text(
         "method: {day_rate: 50000, assumed_total: {days: 10, note: 提案と契約を除く}, common_assumptions: [保守は含めない]}\n"
-        "items: [{wbs: '1.1', effort_days: 10}]\n", encoding="utf-8")
+        "items: [{wbs: '1.1', effort_days: 12}]\n"
+        "costs: [{id: CT-01, category: 保守運用, item: 保守, env: 本番, kind: 月額, unit_price: 1200000, quantity: 2, unit: 人月, amount: 2400000, basis: 保守}]\n",
+        encoding="utf-8")
     deck.front = False
     rs.r_money(deck, tmp_path, {"source": {"estimate": "docs/estimate.yaml", "plan": "docs/plan.yaml"}})
     titles = [d["title"] for d in deck.slides]
-    assert any("1 人日の単価 50,000 円 = 500,000 円" in t for t in titles), titles
-    assert not any("未定" in t for t in titles)
+    assert "見積: 開発の金額は 600,000 円（税抜）" in titles, titles
+    text = " ".join(sh.text_frame.text if sh.has_text_frame else " ".join(c.text for r in sh.table.rows for c in r.cells) if sh.has_table else ""
+                    for d in deck.slides for sh in d["slide"].shapes)
+    assert "人日" not in text and "50,000" not in text and "単価（円／人日）" not in text   # 人日と 1 人日の単価を出さない
+    assert "1,200,000" not in text and "2,400,000" in text                                # 人の作業の費用は単価を消し、金額だけ
     pre = next(d["slide"] for d in deck.slides if d["title"].startswith("見積の前提"))
     inc, exc = [p.text_frame.text for p in pre.placeholders if p.placeholder_format.idx != 0][:2]
-    assert "見積の合計は 10 人日（提案と契約を除く）" in inc and "見積の合計" not in exc and "保守は含めない" in exc
+    assert "見積の合計の範囲: 提案と契約を除く" in inc and "保守は含めない" in exc
     assert rs.day_rate_of({"rates": {"roles": [{"rate": 1_000_000}, {"rate": 1_000_000}]}}) == 50000   # 人月 ÷ 20 日
     assert rs.day_rate_of({"rates": {"roles": [{"rate": 1_000_000}, {"rate": 800_000}]}}) is None    # 単金が分かれると決めない
 

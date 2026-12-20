@@ -438,8 +438,8 @@ main{min-width:0}
 </tr>
 <tr>
 <td>3 システム要件</td>
-<td><code>fr-analyst</code>・<code>nfr-analyst</code>・<code>system-architect</code></td>
-<td><code>03-system/</code>（機能要件・非機能要件・アーキテクチャ全体図・技術スタックの案）</td>
+<td><code>fr-analyst</code>・<code>nfr-analyst</code>・<code>system-architect</code>・<code>data-architect</code></td>
+<td><code>03-system/</code>（機能要件・非機能要件・アーキテクチャ全体図・技術スタックの案・<strong>データモデル（概念）</strong>〈<code>data-model.yaml</code> → DOC-R04。data-architect は機能要件が書けてから〉）</td>
 </tr>
 <tr>
 <td>4 計画</td>
@@ -517,6 +517,10 @@ main{min-width:0}
 <td>Excel（業務一覧〈A3 横〉と、縦の全体業務フロー〈A3 縦。人とシステムは 8 列以内にまとめる〉）</td>
 </tr>
 <tr>
+<td>データモデル（概念）（DOC-R04）</td>
+<td>HTML と Excel（主題領域の関係図・主題領域ごとの図〈Excel は画像のシート〉・主題領域の一覧・関連の一覧・エンティティ一覧・業務 × エンティティ・種類の分け方）。ER・DDL の前の段で、属性は持たない。基本設計のエンティティ一覧（DOC-D17）へ引き継ぐ</td>
+</tr>
+<tr>
 <td>一覧・台帳（成果物一覧・問合せ一覧・WBS・課題・リスク）</td>
 <td>Excel（と HTML）</td>
 </tr>
@@ -525,7 +529,7 @@ main{min-width:0}
 <td>HTML と Excel（表紙・目次・章ごとのシート。一覧の行から個別の設計書へリンク）</td>
 </tr>
 <tr>
-<td>個別の設計書（機能設計書・バッチ設計書・画面設計書・帳票設計書・IF 設計書・エンティティ定義書）と単体テスト仕様書</td>
+<td>個別の設計書（機能設計書・バッチ設計書・画面設計書・帳票設計書・IF 設計書・エンティティ定義書・移行ツール設計書）と単体テスト仕様書</td>
 <td>Excel（1 件 1 ファイル。<code>deliverables/30-design/機能設計書/FN-001_受注の登録.xlsx</code> の形。成果物一覧には「機能設計書（N 件）」の 1 行）</td>
 </tr>
 <tr>
@@ -559,12 +563,48 @@ main{min-width:0}
 <p>どの YAML がどの文書の何章になるかは、各 YAML の先頭の <code>meta.renders_to</code> に書いてある。1 つの YAML が複数の文書の元になってよい。</p>
 <p><strong>体裁（字体・色・表）は <code>templates/style.yaml</code> の 1 か所で決める</strong>。自前の様式（PJ 計画書・業務要件定義書・成果物一覧など、公的な様式の無い文書）は、HTML・Word・Excel・PowerPoint とも同じ字体（BIZ UDPゴシック）・同じ 5 色・同じ表の作り（見出しの行だけ薄い藍の網、縦罫なし、行の区切りは細い横線、数は右寄せ、空欄は「—」、TBD は太字と下線）になる。公的な様式と発注元の様式は、その様式の体裁を守る（様式に無い所に足す表・シートだけ合わせる）。体裁を変えたいときは <code>style.yaml</code> を直し、生成器のコードは直さない。</p>
 <p><strong>PJ 計画書の先頭には大日程（フェーズ単位・1 か月 1 列・矢羽根）が出る</strong>。原本は <code>plan.yaml</code> の <code>master_schedule</code>（フェーズごとの始めと終わりの月・WBS・フェーズゲート・仮か）。無ければ WBS の一番上の階層から作り、その旨を注記する。月が決まっていない端は破線と「未決」の札。HTML の図・Excel の表（シート「大日程」）・PJ 計画書のスライドで同じものが出る。里程標が多いときは月の列に◆と短い名前を 2 段まで置き、入らない分は「里程標の一覧」に出す。</p>
-<p><strong>詳細な WBS は Excel（DOC-P02）で持つ</strong>（2026-12-20）。PJ 計画書の WBS は大日程（<code>schedule</code> の上の段）までで、細かい作業は <code>plan.yaml</code> の <code>wbs</code> に書く（形は <code>schemas.md</code> の「詳細な WBS」）。1 行 = 1 つの成果物（L1 フェーズ・領域〈アプリ・インフラ・共通〉・L2 作業範囲・L3 タスク・L4 成果物）で、L5 の作業（作成・内部レビュー・内部指摘の修正・客先レビュー・客先指摘の修正）は書かなければ自動で展開する。Excel はフェーズごとのシートで、左端に WBS 番号（目次と同じ形の「2」「2-1」「2-1-1」…。会議で行を指す番号）。L1〜L4 と領域は自分の段の行にだけ書き、狭い幅の列から右の空いた列へはみ出して読ませる（文の列は折り返さず 1 行）。段は行のグループ（左の＋／−で下の段を折りたたむ）で持ち、段・L1〜L4 と領域の値・元の順（並べ替えの後に戻すキー）は遅延の右の隠した列（＋で開く）に全部の行の分を持つ（絞り込みと集計はここを使う）。状況と日付の 4 列は開いたままの列のグループで、列の上の − で畳むと線表が左へ寄る（左の表の幅は開いて約 1,000px、畳んで約 700px）。担当は「チーム」（<code>by</code>・<code>reviewer</code>・<code>approver</code>）と「担当者」（<code>person</code>。個人名）の 2 列で、<code>by</code> が無く <code>person</code> だけの行は PJ の体制（<code>team</code> の <code>who</code>）から担当者の所属を引く（引けなければ空で spec_check の W2）。チームと担当者は短い呼び名で出し（SH の ID なら <code>stakeholders.yaml</code> の <code>abbr</code> → <code>label</code> → <code>role</code> の順。<code>abbr</code> は WBS の狭い列だけに使う 8 字までの略した呼び名）、元の呼び名と違えばセルのコメントに元の呼び名を入れる。呼び名が全角 8 字分を超えると spec_check が W3 の警告で <code>abbr</code> を書くよう促す。L1〜L4 の名前は担当者の列まで（状況から右はまとめの数式）しかはみ出せないので、入りきらないシートは L5 作業の列を広げる（略さない）。そのときは spec_check の W4 が原本に短い名前を書くよう促す。総合テストの行は、要件と観点の短い名前（<code>label</code>）を先に使い、観点の問いの文は行の <code>note</code>（L4 のセルのコメント）に回す。日付の 4 列は短い形で見せる（セルの値は日付のまま）: そのシートの作業の日付が 1 つの年に収まれば <code>m/d</code> で見出しに年（「予定の開始（2027）」の形）、年をまたげば <code>yy/m/d</code>。L5 の作業の名前が既定の 5 つより長いときは「（2 回目）」を「 2」に縮め、元の名前はセルのコメントに入れる。見出しの上に色の凡例（本体と同じ塗りの見本のセル＋意味。線表の予定・実績・遅れ・土日と休日・今日、L1 の行の網、食い違いの印、遅延の赤字）、L1〜L4 の行は L5 のまとめの数式（遅延はまとめの予定の終了と実績の終了の差）、遅延（日）が 1 以上は赤字、右にそのフェーズの期間の日単位の線表（上の段 = 予定・下の段 = 実績。日付を直せば伸び縮みし、予定の終了を過ぎた実績は赤）。別紙「集計」は状況・フェーズ・領域別の件数と完了の割合、チーム別と担当者別の件数と遅れ（遅れは赤字）、レビューと指摘の修正の件数、予定と実績の累計の線のグラフ。遅延は既定で暦日、「休日」のシートで営業日に切り替えられる。担当が日付・状況を直して使う台帳で、印刷は A3 横で幅 1 頁（線表は縮む）。見本は <code>templates/sheets/sample-wbs.yaml</code>（<code>uv run python tools/wbs_sheet.py --sample out.xlsx</code>）。</p>
+<p><strong>詳細な WBS は Excel（DOC-P02）で持つ</strong>（2026-12-20）。PJ 計画書の WBS は大日程（<code>schedule</code> の上の段）までで、細かい作業は <code>plan.yaml</code> の <code>wbs</code> に書く（形は <code>schemas.md</code> の「詳細な WBS」）。1 行 = 1 つの成果物（L1 フェーズ・領域〈アプリ・インフラ・共通〉・L2 作業範囲・L3 タスク・L4 成果物）で、L5 の作業（作成・内部レビュー・内部指摘の修正・客先レビュー・客先指摘の修正）は書かなければ自動で展開する。Excel はフェーズごとのシートで、左端は L1 の列。WBS 番号（目次と同じ形の「2」「2-1」「2-1-1」…。会議で行を指す番号）は表に置かず、別紙「WBS 番号の一覧」に 1 行 1 件で出す（フェーズのシートの行とは「シート」と「元の順」でつながる。2026-12-20 オーナー指摘 106）。L1〜L4 と領域は、その段の行と下の全部の行に値を入れ（絞り込みに使える）、同じ値が続くかたまりの最初の行だけ黒字で狭い幅の列から右の空いた列へはみ出して読ませる。2 行目からは字を背景の色にして見せない（条件付き書式。並べ替え・絞り込みの後も最初の見える行が黒になる。オーナー指摘 108）。文の列は折り返さず 1 行。領域は L1 の行の下と領域が変わる所に挟んだ「領域の行」（下の作業のまとめを持つ）から始まる。行と列のグループ（＋／−）は付けない（106）。段と元の順（並べ替えの後に戻すキー）は遅延の右の隠した列に持つ。チームと担当者は別紙「チームと担当者」の一覧から選ぶ（入力規則。増えたら一覧の下に足す。オーナー指摘 109）。左の表の幅は試しの案件で約 760〜870px（1920px の画面の 4 割強。日付の列は畳めない）。担当は「チーム」（<code>by</code>・<code>reviewer</code>・<code>approver</code>）と「担当者」（<code>person</code>。個人名）の 2 列で、<code>by</code> が無く <code>person</code> だけの行は PJ の体制（<code>team</code> の <code>who</code>）から担当者の所属を引く（引けなければ空で spec_check の W2）。チームと担当者は短い呼び名で出し（SH の ID なら <code>stakeholders.yaml</code> の <code>abbr</code> → <code>label</code> → <code>role</code> の順。<code>abbr</code> は WBS の狭い列だけに使う 8 字までの略した呼び名）、元の呼び名と違えばセルのコメントに元の呼び名を入れる。呼び名が全角 8 字分を超えると spec_check が W3 の警告で <code>abbr</code> を書くよう促す。L1〜L4 の名前は担当者の列まで（状況から右はまとめの数式）しかはみ出せないので、入りきらないシートは L5 作業の列を広げる（略さない）。そのときは spec_check の W4 が原本に短い名前を書くよう促す。総合テストの行は、要件と観点の短い名前（<code>label</code>）を先に使い、観点の問いの文は行の <code>note</code>（L4 のセルのコメント）に回す。日付の 4 列は短い形で見せる（セルの値は日付のまま）: そのシートの作業の日付が 1 つの年に収まれば <code>m/d</code> で見出しに年（「予定の開始（2027）」の形）、年をまたげば <code>yy/m/d</code>。L5 の作業の名前が既定の 5 つより長いときは「（2 回目）」を「 2」に縮め、元の名前はセルのコメントに入れる。見出しの上に色の凡例（本体と同じ塗りの見本のセル＋意味。線表の予定・実績・遅れ・土日と休日・今日、L1 の行の網、食い違いの印、遅延の赤字）、L1〜L4 の行は L5 のまとめの数式（遅延はまとめの予定の終了と実績の終了の差）、遅延（日）が 1 以上は赤字、右にそのフェーズの期間の日単位の線表（上の段 = 予定・下の段 = 実績。日付を直せば伸び縮みし、予定の終了を過ぎた実績は赤）。別紙「集計」は状況・フェーズ・領域別の件数と完了の割合、チーム別と担当者別の件数と遅れ（遅れは赤字）、レビューと指摘の修正の件数、予定と実績の累計の線のグラフ。遅延は既定で暦日、「休日」のシートで営業日に切り替えられる。担当が日付・状況を直して使う台帳で、印刷は A3 横で幅 1 頁（線表は縮む）。見本は <code>templates/sheets/sample-wbs.yaml</code>（<code>uv run python tools/wbs_sheet.py --sample out.xlsx</code>）。</p>
 <p><strong>設計以降の WBS は設計の単位で細かくする</strong>（2026-12-20）。実装は L3 = 画面（画面の無い処理は帳票・バッチ・外部 IF・モジュール）・L4 = 機能名・L5 = 実装・単体テスト作成・単体テスト実施・コードレビュー・指摘の修正。基本設計（L4 = 画面設計書・機能設計書など）・詳細設計（L4 = 単体テスト仕様書）も同じ L3 でつながり、結合テストは L3 = シナリオ・L4 = パターン、総合テストは L3 = 要件・L4 = 観点。行は <code>uv run python tools/wbs_plan.py from-requirements</code>（要件の承認の後。想定の画面と機能要件から仮の行）と <code>from-design</code>（設計の終わり。設計の原本から。仮の行は置き換える）で作る。どちらも差を見せるだけで、<code>--write</code> で <code>plan.yaml</code> の <code>wbs</code> に書く。既存の行は消さない。段の意味の表は <code>schemas.md</code> の「詳細な WBS」。</p>
 <p><strong>作業の前後関係を確かめて直す</strong>（2026-12-20 オーナー指摘 110）。先に終わっていないと始められない作業（受注の登録の実装は商品のマスタの実装の後、など）を、人が行に書く先行（<code>after</code>。<code>wbs.items</code> の <code>key</code> か <code>schedule</code> の WBS 番号）と、原本から導いた先行（機能が使うデータを作る機能が 1 つだけなら、その機能の実装の後。設計の CRUD と機能要件のデータの行から）で集める。spec_check の W5 が、先行の予定の終了が後続の予定の開始より後・輪・無い ID をエラーに、後続が Excel で先行より上を警告にする。<code>uv run python tools/wbs_plan.py deps</code> で破れと直す案を見せ、<code>--write</code> で同じ親の中の並べ替えと後続の日付の後ろへのずらし（期間は保つ。前へは動かさない）を書く。大日程（<code>schedule</code>）・実績のある行は直さず知らせる。WBS の Excel には「前後関係」のシートを足し、破れた後続の WBS 番号のセルに印を付ける。</p>
 <p><strong>PJ 計画書の最初の頁は開発側の PJ の目標と達成基準</strong>（2026-12-20）。原本は <code>plan.yaml</code> の <code>project_goals</code>（なぜこの目標かの文と、納期・範囲・品質・費用の観点ごとの目標・達成の基準・測り方・測る時）。発注元の業務の目的（<code>purpose</code>。RFP の写し）とは分けて置く。無いと spec_check が O1 のエラーにする。PJ 計画書の WBS は一番上の段の作業だけを出し、下の段は「WBS（DOC-P02 の Excel）を参照」と書く。</p>
 <p><strong>PJ 計画書の第 4 部は PJ の運営</strong>（2026-12-20）。品質管理・障害管理・エスカレーション（図: 誰から誰へ・判断の基準・上げるまでの時間）・運用保守・課題管理と変更管理（変更の決め事と変更管理台帳）・コミュニケーション（決める場は会議体）・構成管理・文書管理（図: レビューの依頼の場所・<code>01.レビュー依頼中</code>→<code>02.レビュー指摘対応済み</code>→<code>03.レビュー完了</code> のフォルダ・完了の後は版数を上げる）の 8 節。原本は <code>plan.yaml</code> の <code>management</code>（形は <code>schemas.md</code> の「PJ の目標と運営」。依頼の場所とフォルダの名前は案件で変えられる）。記載事項の一覧は <code>templates/checklists/pj-management.yaml</code> で、スライドの網羅（<code>PM:</code>）と spec_check の O2 が使う。同じ部に決定の記録の要約（件数・分野ごと・影響の広い 5 件）が出て、全件は決定の記録（DOC-P14）の HTML と Excel（分野のプルダウン・フィルタ）。問合せを載せる章には「全量は問合せ一覧（DOC-P11）を参照」と出る。</p>
-<p><strong>全体テスト計画書・総合テストの観点表・移行計画書は要件定義チームが作る</strong>（2026-12-20）。テストは V 字で上流から作る: 要件定義で全体テスト計画（DOC-T01。HTML と PowerPoint）と総合テスト計画（方針と要件ごとの観点の数は全体テスト計画書の最後の章、観点の全件は総合テストの観点表 DOC-T02 の Excel と HTML。1 行 = 1 つの観点で、要件の ID でつなぐ）、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書（設計チーム）。全体テスト計画書は、全体方針・テストの段（単体・結合・総合・受入。要るときに運用テスト・移行リハーサル）と V 字の図・入る条件と出る条件（フェーズゲートとの関係）・環境とテストのデータ・道具と自動化（BDD のループの単体・API・E2E の層）・不具合の管理・品質の目標（数値は出典か「仮」）・日程（WBS の作業）・成果物。移行計画書（DOC-P03。HTML と PowerPoint）は、移行の方針（一括か段階か・並行稼働）と対象・移行の全体像の図・データ移行（移行元・件数・変換・クレンジング・検証）・移行リハーサル・切り替えのタイムラインの図（判断の時刻はひし形）・切り戻し・体制と連絡・リスク・移行の後の確かめ。原本は <code>04-plan/test-plan.yaml</code>（test-planner）と <code>04-plan/migration-plan.yaml</code>（migration-planner）、形は <code>schemas.md</code> の「全体テスト計画と移行計画」。記載事項の一覧は <code>templates/checklists/test-plan.yaml</code>（<code>TP:</code>）と <code>templates/checklists/migration-plan.yaml</code>（<code>MG:</code>。非機能要求グレード 2018 の移行性と突き合わせた）。PJ 計画がある案件では spec_check の Z1〜Z3 が、原本が無い・記載事項の空き・観点の無い要件を警告し、要件の承認（<code>--release req</code>）ではエラーにする</p>
+<p><strong>全体テスト計画書・総合テストの観点表・移行計画書は要件定義チームが作る</strong>（2026-12-20）。テストは V 字で上流から作る: 要件定義で全体テスト計画（DOC-T01。HTML と PowerPoint）と総合テスト計画（方針と要件ごとの観点の数は全体テスト計画書の最後の章、観点の全件は総合テストの観点表 DOC-T02 の Excel と HTML。1 行 = 1 つの観点で、要件の ID でつなぐ）、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書（設計チーム）。全体テスト計画書は、全体方針・テストの段（単体・結合・総合・受入。要るときに運用テスト・移行リハーサル）と V 字の図・入る条件と出る条件（フェーズゲートとの関係）・環境とテストのデータ・道具と自動化（BDD のループの単体・API・E2E の層）・不具合の管理・品質の目標（数値は出典か「仮」）・日程（WBS の作業）・成果物。品質の目標は 3 つで決める（オーナー 2026-12-20 昼）: <strong>障害の割合と密度</strong>（障害の件数 ÷ 実行したテストケースの数を結合テスト・総合テストの段ごとに N% 以内、密度は障害の件数 ÷ 機能の数）、<strong>テストの合格率</strong>（目標 100%・最低ライン 95%。最低ライン以上でも業務に影響のある不合格が 1 件でもあれば不合格。業務に影響の無い不合格と見なす重要度を決める。フェーズゲートの判定の表が出る）、<strong>非機能の品質</strong>（画面の応答の時間・バッチの処理の時間・稼働率・計画停止・RTO・RPO。目標は非機能要件の値を引き、総合テストの観点表の行につなぐ。要件に無い指標は「要件に無い」と出る）。PJ 計画書の PJ の目標の表の下には、この要約と全体テスト計画書への参照の 1 文が付く。移行計画書（DOC-P03。HTML と PowerPoint）は、移行の方針（一括か段階か・並行稼働）と対象・移行の全体像の図・データ移行（移行元・件数・変換・クレンジング・検証）・移行リハーサル・切り替えのタイムラインの図（判断の時刻はひし形）・切り戻し・体制と連絡・リスク・移行の後の確かめ。原本は <code>04-plan/test-plan.yaml</code>（test-planner）と <code>04-plan/migration-plan.yaml</code>（migration-planner）、形は <code>schemas.md</code> の「全体テスト計画と移行計画」。記載事項の一覧は <code>templates/checklists/test-plan.yaml</code>（<code>TP:</code>）と <code>templates/checklists/migration-plan.yaml</code>（<code>MG:</code>。非機能要求グレード 2018 の移行性と突き合わせた）。PJ 計画がある案件では spec_check の Z1〜Z3 が、原本が無い・記載事項の空き・観点の無い要件を警告し、要件の承認（<code>--release req</code>）ではエラーにする。Z4 は品質の目標の中身（結合・総合の段の障害の割合の %・合格率の目標と最低ライン・業務に影響の無い重要度と重要度の表の食い違い・非機能の指標と要件のつながり）を見る</p>
+<p><strong>移行の設計は設計チームが作る</strong>（2026-12-20 オーナー指摘「設計の中に移行ツールの設計が入っていないかも」）。移行計画書（要件定義）の下に 3 つの文書を置き、ID でつなぐ。</p>
+<table>
+<thead>
+<tr>
+<th>文書</th>
+<th>工程</th>
+<th>形式</th>
+<th>中身</th>
+<th>移行計画書とのつながり</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>移行設計書（DOC-D04）</td>
+<td>基本設計</td>
+<td>HTML と PowerPoint</td>
+<td>移行の方式・移すまとまりと件数の見込み・入れる先のエンティティ・変換と洗い替えのルール・コードの読み替え・移行ツールの構成の図（抽出・変換・投入・照合）・手順と移行リハーサルの回数・検証（件数と金額の突き合わせ）・切り戻し</td>
+<td>移行計画のデータの行（<code>MP-NN</code>）をまとまり（<code>MS-NN</code>）が受け持つ。方式と移行リハーサルの回数が違えば警告</td>
+</tr>
+<tr>
+<td>データ移行の対応表（DOC-D10）</td>
+<td>基本設計</td>
+<td>Excel と HTML</td>
+<td>いまの表と項目 → 新しいエンティティと属性・変換のルール・既定値・対応しない項目の扱い</td>
+<td>移行設計書のまとまりとエンティティ定義（<code>EN-NNN</code>）につなぐ</td>
+</tr>
+<tr>
+<td>移行ツール設計書（DOC-D27）</td>
+<td>詳細設計</td>
+<td>Excel（1 ツール 1 ファイル。バッチ設計書の形）</td>
+<td>概要・入力・処理・出力・変換のルールと読み替え・エラーとやり直し・照合</td>
+<td>移行設計書の移行ツール（<code>MIG-NN</code>）を広げる</td>
+</tr>
+</tbody>
+</table>
+<p>テストへの置き方: 移行リハーサル（本番と同じ手順を通す）は全体テスト計画書のテストの段の 1 つで、出る条件に件数と金額の差を書く。移行ツールのつなぎ（抽出から照合まで）は結合テスト仕様書の <code>kind: 移行</code> のシナリオにし、どの移行ツールもどれかのシナリオで通す。ツール単体のテストは単体テスト仕様に入れる。WBS は <code>wbs_plan.py from-design</code> で、基本設計に移行設計・データ移行の対応表、詳細設計に移行ツール設計書、実装に移行ツール、移行のフェーズに移行リハーサル（回ごと）の行が出る。spec_check の Z5 が、原本が無い・まとまりの無い移行計画のデータ・ツールの 4 つの役割の欠け・対応表の行き先も理由も無い行・移行ツールを通す結合テストが無い、を警告し、設計の承認（<code>--release spec</code>）ではエラーにする。知らない ID はいつもエラー</p>
 <p><strong>システム要件定義書には想定の画面一覧が出る</strong>（章「画面（想定）」）。原本は機能要件の <code>screens</code>（<code>SC-NN</code>・使う人・種類・端末・載る機能・状態は想定）。画面数（使う人ごと・端末ごと）の要約・図「使う人 → 画面 → 機能」・表が出る。設計の担当は SC の ID を引き継いで確定する。人が画面で使う機能がどの画面にも無ければ検査が警告する（V2）。</p>
 <p><strong>画面は画面一覧に一本化し、共通の画面を点検表で足す</strong>（2026-12-20）。機能要件の種類に「画面」は書かない（残っていれば検査 V3 が移し方を出す。移した行は <code>status: 削除</code> と <code>replaced_by</code> で残す）。機能要件の内訳は「機能要件 N 件: 機能・外部IF・データ・帳票。画面は想定 M（画面一覧）」と出る。画面は、業務の機能から起こした後に <code>templates/checklists/common-screens.yaml</code> の点検表（メニュー・検索と一覧・詳細の照会・マスタの一覧と保守・利用者と権限・通知・ログイン・操作の記録・取り込みの結果）で足す。要らないものは <code>screens_excluded</code> に理由を書く（無い画面と理由の無い除外は V3 の警告）。</p>
 <p><strong>画面の遷移図が出る</strong>（2026-12-20）。画面の <code>to</code>（遷移先）を書くと実線、書かない画面は種類から推した遷移が破線と「推定」で出る。左からログイン → メニュー → 検索と一覧 → 照会 → 登録・更新 の順。HTML は SVG（拡大できる）、スライドは図形（メニューごとに枚を分ける）、Excel は「画面の遷移」のシート。線は箱を横切らない。</p>
@@ -904,9 +944,11 @@ main{min-width:0}
 <ul>
 <li>原本は <code>docs/01-requirements/04-plan/estimate.yaml</code> の <code>scope_basis</code>（見積の前提）・<code>rates</code>（単金）・<code>work_days</code>（作業日数）・<code>calculated</code>（算出の結果）。形は <code>req-docs</code> の schemas.md「見積の算出」</li>
 <li><strong>見積の前提</strong>: 何画面・何機能分の見積かを原本に持ち、PJ 計画書の見積の章に出す。「要件の承認の後に増える画面・機能は、会議体で認識を合わせたうえで変更管理台帳で管理する。前提の数を超える分は、追加の費用になる場合がある」の文も前提として持つ</li>
+<li><strong>単金は社内だけ</strong>（オーナー指摘 2026-12-20・決定 96）: PJ 計画書（客先向け）の見積の章には、開発の金額（工程ごとの金額と合計）と前提だけを出す。人日・単金・作業日数・役割ごとの工数は出さない（人日と金額が並ぶと単金が割り出せる）。内訳と根拠は社内用の見積内訳（DOC-P90。PowerPoint。<code>deliverables/10-pm/_DOC-P90_見積内訳_社内用.pptx</code>）に出る。ファイル名が _ で始まるので Pages と成果物一覧には出ない（社内向けの <code>_trace.html</code> にだけ載る）。単金を書いた前提の文は <code>method.internal_notes</code> に置く</li>
 <li><strong>既定値は架空の目安</strong>: <code>estimate.py init</code> が足す単金と作業日数（<code>templates/estimate/defaults.yaml</code>）は、過去の案件の実績ではない。案件の値に直してから金額として出す</li>
 <li>算出は WBS ごとの工数（estimator の積み上げ）を書き換えない。差が大きいときは、規模に依らない作業（管理・稼働の後の支え）や規模の数え漏れを人と確かめる</li>
-<li>検査: spec_check の K2（単金の無い役割）・K3（作業日数の無い作業の種類、WBS の L1・L5 と突き合わない）・K4（前提の規模と画面一覧・機能要件の件数の食い違い）</li>
+<li>検査: spec_check の K2（単金の無い役割）・K3（作業日数の無い作業の種類、WBS の L1・L5 と突き合わない）・K4（前提の規模と画面一覧・機能要件の件数の食い違い）・K5（客先向けの文書に単金が出ている）</li>
+<li><strong>確かめていないこと</strong>: 客先向けの文の中に人月と金額が並んで書かれている場合（例「3 名・月 2 人月」と月額 2,400,000 円）は、単金の数そのものが無いので K5 では拾えない。原本の文を人が見る</li>
 </ul>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/estimate.py rates">uv run python tools/estimate.py rates                <span class="cm"> # 単金の一覧（rates set SE 1300000 --basis DC-011 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py days">uv run python tools/estimate.py days                 <span class="cm"> # 作業日数の一覧（days set 設計-画面 --step 作成=3 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py sizes --update">uv run python tools/estimate.py sizes --update       <span class="cm"> # 見積の前提の規模を数え直す</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py calc">uv run python tools/estimate.py calc                 <span class="cm"> # 算出（--write で結果を原本に残す）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py diff">uv run python tools/estimate.py diff                 <span class="cm"> # 前回の算出・WBS の積み上げとの差</span></span></code></pre></figure>
 

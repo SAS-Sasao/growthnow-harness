@@ -347,8 +347,14 @@ def test_試しの原本で全部の図が描ける():
         if k in ("design_screen_flow", "er", "data_flow") and data.get("_design") is None:
             assert "fig-missing" in html      # 設計の図は render が設計の原本（_design）を入れたときだけ（test_design_books で描く）
             continue
+        if k == "mig_tools" and not data.get("migration-design"):
+            assert "fig-missing" in html      # 試しの原本に移行設計がまだ無い（描けることは test_mig_design で見る）
+            continue
         if k == "environments" and not (data.get("infra-policy") or {}).get("environments"):
             assert "fig-missing" in html      # 試しの原本にインフラ方針がまだ無い（描けることは test_infra_docs で見る）
+            continue
+        if k in ("data_areas", "data_area") and not data.get("data-model"):
+            assert "fig-missing" in html      # 試しの原本にデータモデル（概念）がまだ無い（描けることは test_data_model で見る）
             continue
         assert "fig-missing" not in html, (k, html[:200])
         assert "…" not in html, k                # 図の中の文字は切らない
@@ -450,7 +456,7 @@ def _ms_sample() -> dict:
             {"id": "PH-3", "name": "実装", "start": "2027-08", "end": "2027-10", "status": "仮"},
             {"id": "PH-4", "name": "テスト", "start": "2027-10", "end": "2027-12", "gate": "受入"},
             {"id": "PH-5", "name": "移行", "start": "2027-11", "end": "2027-12"},
-            {"id": "PH-6", "name": "稼働後の支え", "start": "2027-12", "end": "2027-12"}]}}}
+            {"id": "PH-6", "name": "運用保守", "start": "2027-12", "end": "2027-12"}]}}}
 
 
 def test_大日程は月の列に矢羽根で描き_未決とフェーズゲートと里程標と今月を出す():

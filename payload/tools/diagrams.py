@@ -4130,52 +4130,196 @@ def _who(v: Any) -> str:
 
 
 def fig_escalation(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """エスカレーションを体制図の配置に重ねる（オーナー 2026-12-20 昼）。左に発注元・右に開発側の区画、上から 決める人・窓口と PM・担当 の段。
+    上げる道を番号つきの矢印で引き、矢印の脇に上げるまでの時間と判断の基準を書く。上げる道に出ない人は段ごとに「ほか N」の薄い箱にまとめる。"""
     import pj_manage as PM
-    nodes = PM.escalation_model(data.get("plan") or {}, name=_who)
-    if not nodes:
+    idx = _sh_index(data)
+    em = PM.escalation_org(data.get("plan") or {}, data.get("stakeholders"), side_of=side_of,
+                           name=lambda k: _role_short(idx[k]) if k in idx else _who(k))   # 人は体制図と同じ短い呼び名
+    if not em["edges"]:
         return missing("エスカレーションの流れ", "PJ の運営のエスカレーションに、誰から・誰への段が無い")
     f = Fig("esc", doc_id)
-    W, BX, BW, LX = 980, 20, 300, 380
-    LW = W - LX - 10
-    f.text(0, 4, "エスカレーションの流れ（下から上へ上げる）", size=14, weight=700)
-    # 上から描くので、下が先の並びを逆にして高さを先に決める
-    seq = list(reversed(nodes))
-    hs = [max(46, box_need(n["who"], BW, size=12)) for n in seq]
-    gaps = []
-    for k in range(len(seq) - 1):
-        lower = seq[k + 1]
-        up = lower.get("up")
-        if up and not lower.get("break"):
-            lab_h = text_h(f"判断の基準: {up['when'] or '未定'}", LW, 11) + text_h(f"上げるまでの時間: {up['within'] or '未定'}", LW, 11) + 6
-            gaps.append(max(64, lab_h + 18))
+    sides, tiers = em["sides"], em["tiers"]
+    W, GUT, G = 980, 86, 160
+    PW = (W - GUT - G * (len(sides) - 1)) / len(sides)
+    CW = min(210.0, PW - 16)
+    LW = G - 20   # 区画の間に置く札の幅
+    VW = min(170.0, PW / 2 - 10)   # 区画の中の縦の矢印の脇の札の幅
+    px = {sd: GUT + i * (PW + G) for i, sd in enumerate(sides)}
+    tint = {"開発側": AC, "発注元の取引先": INFO, "関係する外部": M}
+    f.text(0, 4, "エスカレーションの流れ（体制図の並びに、上げる道を重ねる）", size=14, weight=700)
+
+    def lab(e: dict) -> tuple[str, str]:
+        return f"{circled(e['no'])} {e['within'] or '時間が未定'}", f"判断の基準: {e['when'] or '未定'}"
+
+    def lab_h(e: dict, w: float) -> float:
+        a, b = lab(e)
+        return text_h(a, w, 10.5) + text_h(b, w, 10) + 8
+
+    by_cell: dict[tuple[str, int], list[dict]] = {}
+    for n in em["nodes"]:
+        by_cell.setdefault((n["side"], n["tier"]), []).append(n)
+    # 段ごとの高さ
+    rh = {}
+    for tr in tiers:
+        hs = [46.0]
+        for sd in sides:
+            for n in by_cell.get((sd, tr), []):
+                hs.append(box_need(n["label"], CW, size=11.5) + 4)
+            if em["others"].get((sd, tr)):
+                hs.append(box_need(f"ほか {len(em['others'][(sd, tr)])}", PW - CW - 32, size=10.5, sub="体制図を参照") + 4)
+        rh[tr] = max(hs)
+    gap_y = max(64.0, max(lab_h(e, min(LW, VW)) for e in em["edges"]) + 28)
+    y0 = 34
+    top = {}
+    y = y0 + 32
+    for tr in tiers:
+        top[tr] = y
+        y += rh[tr] + gap_y
+    bottom = y - gap_y + 14
+    # 区画と段の名前
+    for sd in sides:
+        f.add(rect(px[sd], y0, PW, bottom - y0, fill=f"color-mix(in srgb,{tint.get(sd, T)} 5%,{BG})", stroke=BD, rx=10))
+        f.text(px[sd] + 10, y0 + 8, sd, size=11.5, weight=700, fill=tint.get(sd, T))
+    for tr in tiers:
+        f.text(0, top[tr] + rh[tr] / 2 - 8, PM.ESC_TIERS[tr], size=10.5, fill=M, weight=700, width=GUT - 8)
+    # 箱: 上げる道の人は区画の間の側に寄せ、ほかの人は外の側に薄く
+    pos: dict[str, tuple[float, float, float, float]] = {}
+    for i, sd in enumerate(sides):
+        inner_right = i == 0 and len(sides) > 1
+        for tr in tiers:
+            ns = by_cell.get((sd, tr), [])
+            for k, n in enumerate(ns):
+                bx = px[sd] + PW - 8 - (k + 1) * CW - k * 8 if inner_right else px[sd] + 8 + k * (CW + 8)
+                h = f.box(bx, top[tr], CW, rh[tr], n["label"], size=11.5, fill=SYSF if tr == 0 else BG2,
+                          stroke=AC, sw=1.6, shadow=False)
+                pos[n["key"]] = (bx, top[tr], CW, h)
+            rest = em["others"].get((sd, tr))
+            used = len(ns) * (CW + 8)
+            ow = PW - 16 - used
+            if rest and ow >= 110:
+                ox = px[sd] + 8 if inner_right else px[sd] + 8 + used
+                f.box(ox, top[tr], ow, rh[tr], f"ほか {len(rest)}", sub="体制図を参照", size=10.5, weight=400,
+                      fill=BG, stroke=BD, dash=True, shadow=False, title="・".join(rest))
+    # 上げる道
+    order = {sd: i for i, sd in enumerate(sides)}
+    side_of_key = {n["key"]: n["side"] for n in em["nodes"]}
+    ncross = 0
+    for e in em["edges"]:
+        ax, ay, aw, ah = pos[e["a"]]
+        bx, by_, bw, bh = pos[e["b"]]
+        sa, sb = side_of_key[e["a"]], side_of_key[e["b"]]
+        a1, b1 = lab(e)
+        if sa == sb:
+            cxa, cxb = ax + aw / 2, bx + bw / 2
+            if ay > by_:      # 下から上へ
+                p0, p1 = (cxa, ay), (cxb, by_ + bh + 2)
+            elif ay < by_:
+                p0, p1 = (cxa, ay + ah), (cxb, by_ - 2)
+            else:
+                p0, p1 = ((ax + aw, ay + ah / 2), (bx - 2, by_ + bh / 2)) if ax < bx else ((ax, ay + ah / 2), (bx + bw + 2, by_ + bh / 2))
+            my = (p0[1] + p1[1]) / 2
+            pts = [p0, p1] if abs(p0[0] - p1[0]) < 1 or ay == by_ else [p0, (p0[0], my), (p1[0], my), p1]
+            f.arrow(pts, color=AC, marker="aA", sw=1.8)
+            left = order[sa] == 0 and len(sides) > 1
+            lx = p0[0] - 10 - VW / 2 if left else p0[0] + 10 + VW / 2
+            lx = min(max(lx, px[sa] + VW / 2 + 4), px[sa] + PW - VW / 2 - 4)
+            hh = lab_h(e, VW)
+            ly, lw = my - hh / 2, VW
         else:
-            gaps.append(36)
-    y = 34
-    tops = []
-    for k, n in enumerate(seq):
-        tops.append(y)
-        y += hs[k] + (gaps[k] if k < len(gaps) else 0)
-    for k, n in enumerate(seq):
-        top = k == 0
-        f.box(BX, tops[k], BW, hs[k], n["who"], size=12, fill=SYSF if top else BG2, stroke=AC if top else BD)
-    for k in range(len(seq) - 1):
-        lower = seq[k + 1]
-        up = lower.get("up")
-        if not up or lower.get("break"):
-            continue
-        x = BX + BW / 2
-        y0, y1 = tops[k + 1], tops[k] + hs[k]
-        f.arrow([(x, y0), (x, y1 + 2)], color=AC, marker="aA", sw=1.8)
-        ly = y1 + (y0 - y1) / 2 - (text_h(f"判断の基準: {up['when']}", LW, 11) + 14) / 2
-        f.add(f'<line x1="{x + 8:.1f}" y1="{(y0 + y1) / 2:.1f}" x2="{LX - 6:.1f}" y2="{(y0 + y1) / 2:.1f}" stroke="{BD}" '
-              f'stroke-width="1" stroke-dasharray="2 3"/>')
-        h1 = f.text(LX, ly, f"判断の基準: {up['when'] or '未定'}", size=11, width=LW)
-        f.text(LX, ly + h1 + 4, f"上げるまでの時間: {up['within'] or '未定'}", size=11, weight=700, width=LW,
-               fill=WARN if is_tbd(up["within"]) or not up["within"] else T)
-    H = y + 12
-    H += f.legend(0, H, [("sys", "最後に決める人（一番上）"), ("box", "上げる元の人"), ("line", "上げる向き")], width=W)
-    return f.wrap(W, H, f"エスカレーションの流れ。{len([n for n in nodes if n.get('up')])} 段。下の人から上の人へ、"
-                  "判断の基準に当たったら決めた時間のうちに上げる。", purpose=purpose, detail=detail, fig_id="fig-escalation")
+            a_left = order[sa] < order[sb]
+            xa = ax + aw if a_left else ax
+            xb = bx - 2 if a_left else bx + bw + 2
+            lo, hi = (sa, sb) if a_left else (sb, sa)
+            gx = (px[lo] + PW + px[hi]) / 2 + (ncross % 3 - 1) * 12
+            ncross += 1
+            ya, yb = ay + ah / 2, by_ + bh / 2
+            if abs(ya - yb) < 1 or ay == by_:
+                yy = min(ya, yb)
+                f.arrow([(xa, yy), (xb, yy)], color=AC, marker="aA", sw=1.8)
+                ly = yy + 8
+            else:
+                f.arrow([(xa, ya), (gx, ya), (gx, yb), (xb, yb)], color=AC, marker="aA", sw=1.8)
+                ly = (ya + yb) / 2 - lab_h(e, LW) / 2
+            lx, lw = (px[lo] + PW + px[hi]) / 2, LW
+            hh = lab_h(e, LW)
+        f.add(rect(lx - lw / 2 - 3, ly - 3, lw + 6, hh + 2, fill=BG, stroke="none", rx=3))
+        h1 = f.text(lx, ly, a1, size=10.5, weight=700, width=lw, anchor="middle",
+                    fill=WARN if not e["within"] or is_tbd(e["within"]) else T)
+        f.text(lx, ly + h1 + 2, b1, size=10, fill=M, width=lw, anchor="middle")
+        bottom = max(bottom, ly + hh + 6)
+    H = bottom + 14
+    H += f.legend(0, H, [("sys", "上げる道の一番上（決める人の段）"), ("box", "上げる道に出る人"), ("line", "上げる向き（番号は下の表の段）"),
+                         ("out", "上げる道に出ない人（体制図を参照）")], width=W)
+    notes = ["段は体制図と同じ分け方（役割に 経営・決裁 → 決める人、窓口・PM → 窓口と PM、ほか → 担当）。"
+             "人を関係者の一覧の ID で書けば側と段はそこから決まり、文字で書いた人は「開発側」を含むかで側を決める"]
+    return f.wrap(W, H, f"エスカレーションの流れ。{len({e['no'] for e in em['edges']})} 段。体制図の並び（{'・'.join(sides)}）に、"
+                  "下の人から上の人へ上げる道を番号の順に重ねる。", purpose=purpose, detail=detail, notes=notes, fig_id="fig-escalation")
+
+
+def _fig_mgmt_flow(skey: str, data: dict, *, doc_id: str, purpose=None, detail=None) -> str:
+    """課題管理・リスク管理の流れ（オーナー指摘 98。2026-12-20）。上に台帳の帯、その下に段の箱を左から右へ並べ、
+    箱の下に連携の場と期限を書く。ほかの節へつなぐ段（エスカレーション・課題管理）は破線の箱。各段は台帳に書く（破線）。"""
+    import pj_manage as PM
+    plan = data.get("plan") or {}
+    rows = PM.section_rows(skey, "flow", plan)
+    title = PM.TITLES[skey]
+    if not rows:
+        return missing(f"{title}の流れ", f"{title}の段が無い")
+    conf = PM.mgmt_conf(skey, plan)
+    lg = conf.get("ledger") if isinstance(conf.get("ledger"), dict) else {}
+    f = Fig("issueflow" if skey == "issues" else "riskflow", doc_id)
+    W, GAP = 980, 30
+    n = len(rows)
+    BW = (W - GAP * (n - 1)) / n
+    f.text(0, 4, f"{title}の流れ（台帳に起こしてから{'完了' if skey == 'issues' else '監視・クローズ'}まで）", size=14, weight=700)
+    y0 = 36
+    band = f"台帳: {norm(lg.get('name'))}" + (f"。置き場所: {norm(lg.get('where'))}" if norm(lg.get("where")) else "")
+    sub = norm(lg.get("customer"))
+    bh = text_h(band, W - 24, 12) + (text_h(sub, W - 24, 10.5) + 2 if sub else 0) + 16
+    f.add(rect(0, y0, W, bh, fill=f"color-mix(in srgb,{INFO} 7%,{BG})", stroke=INFO, rx=8))
+    h1 = f.text(12, y0 + 8, band, size=12, weight=700, fill=INFO, width=W - 24)
+    if sub:
+        f.text(12, y0 + 8 + h1 + 2, sub, size=10.5, fill=M, width=W - 24)
+    top = y0 + bh + 34
+
+    def other(r) -> bool:
+        return bool(re.search(r"エスカレーション|課題管理", norm(r.get("place"))))
+    labs = [(f"{r['_no']} {norm(r.get('step'))}", _who(r.get("who"))) for r in rows]
+    h = max(box_need(a, BW - 8, size=12.5, sub=b) for a, b in labs) + 6
+    xs = [i * (BW + GAP) for i in range(n)]
+    for i, (r, (a, b)) in enumerate(zip(rows, labs)):
+        f.arrow([(xs[i] + BW / 2, top), (xs[i] + BW / 2, y0 + bh + 2)], color=INFO, marker="aA", dash=True, sw=1.1)   # 段 → 台帳に書く
+        oth = other(r)
+        f.box(xs[i], top, BW, h, a, sub=b, size=12.5, fill=BG if oth else BG2, stroke=M if oth else AC, sw=1.6,
+              dash=oth, shadow=False)
+        if i:
+            f.arrow([(xs[i - 1] + BW, top + h / 2), (xs[i] - 2, top + h / 2)], color=AC, marker="aA", sw=1.8)
+    bottom = top + h
+    for i, r in enumerate(rows):
+        yy = top + h + 8
+        yy += f.text(xs[i] + 2, yy, f"場: {norm(r.get('place')) or '未定'}", size=10.5, weight=700,
+                     fill=WARN if not norm(r.get("place")) else T, width=BW - 4) + 2
+        if norm(r.get("within")) and norm(r.get("within")) != "—":
+            yy += f.text(xs[i] + 2, yy, f"期限: {norm(r.get('within'))}", size=10, fill=M, width=BW - 4) + 2
+        bottom = max(bottom, yy)
+    H = bottom + 14
+    st = norm(lg.get("states"))
+    if st:
+        H += f.text(0, H, f"台帳の対応状況: {st}。何をもって完了とするかは下の「完了{'' if skey == 'issues' else '（クローズ）'}の条件」の表",
+                    size=11, fill=M, width=W) + 10
+    H += f.legend(0, H, [("box", "段（番号は下の表の順）"), ("line", "次の段へ"), ("dashline", "台帳に書く"),
+                         ("out", "ほかの節へつなぐ段（エスカレーション・課題管理）")], width=W)
+    return f.wrap(W, H + 6, f"{title}の流れ。{n} 段。各段で{norm(lg.get('name')) or '台帳'}に書き、段ごとの連携の場を箱の下に書く。",
+                  purpose=purpose, detail=detail, fig_id=f"fig-{'issue' if skey == 'issues' else 'risk'}-flow")
+
+
+def fig_issue_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_mgmt_flow("issues", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def fig_risk_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_mgmt_flow("risks", data, doc_id=doc_id, purpose=purpose, detail=detail)
 
 
 def fig_doc_review(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
@@ -4338,6 +4482,8 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "rfp": ("RFP の対応の網羅", fig_rfp, ("rfp-items",)),
     "escalation": ("エスカレーションの流れ", fig_escalation, ("plan",)),
     "doc_review": ("文書のレビューの流れ", fig_doc_review, ("plan",)),
+    "issue_flow": ("課題管理の流れ", fig_issue_flow, ("plan",)),
+    "risk_flow": ("リスク管理の流れ", fig_risk_flow, ("plan",)),
     "subsystems": ("サブシステムの構成", fig_subsystems, ("architecture",)),
 }
 # 基本設計の一覧の図（画面遷移図・ER 図・データフロー。tools/design_figs.py。オーナー 2026-12-20）

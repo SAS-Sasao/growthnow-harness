@@ -1173,7 +1173,7 @@ def paged_table(deck, title, cols, rows, widths=None, align=None, covers_of=None
 
 # ---------------------------------------------------------------- 体制図（配置）
 def layout_org(sides: dict, x, y, w, pt=SIZES["box"]):
-    """sides: {側の名前: [[(id, 文字, 未決か), ...] 段ごと]}。上が決裁、下が実務。
+    """sides: {側の名前: [[(id, 文字, 未決か), ...] 段ごと]}。上が決める人、下が担当。
 
     箱の文字は切らない。段ごとに、全文が入る高さを左右の側をまたいでそろえる。返す: 図形の一覧（tree で親子を結ぶ）。
     """
@@ -2718,9 +2718,9 @@ def _pattern_slides(prs):
     s = d.add("図・表", "大日程の型: 月ごとの列にフェーズの矢羽根、右にフェーズゲート、下に里程標", detail="DOC-P01 第 1 部・PH-N",
               note="・".join(schedule_notes(sm)))
     draw_schedule(s, sm, MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP)
-    s = d.add("図・表", "体制図の型: 発注者と受注者を左右に、上から決裁・窓口・実務", detail="DOC-P01 §体制・SH-NN")
-    items = layout_org({"発注者": [[("o1", "決裁者\nSH-NN", True)], [("o2", "発注の窓口\nSH-NN", False)], [("o3", "業務の担当\nSH-NN", False), ("o4", "業務の担当\nSH-NN", False)]],
-                        "受注者": [[], [("v2", "開発側の PM\nSH-NN", False)], [("v3", "要件定義チーム\nSH-NN", False), ("v4", "設計・実装チーム\nSH-NN", False)]]},
+    s = d.add("図・表", "体制図の型: 発注元と開発側を左右に、上から決める人・窓口と PM・担当", detail="DOC-P01 §体制・SH-NN")
+    items = layout_org({"発注元": [[("o1", "決裁者\nSH-NN", True)], [("o2", "発注の窓口\nSH-NN", False)], [("o3", "業務の担当\nSH-NN", False), ("o4", "業務の担当\nSH-NN", False)]],
+                        "開発側": [[], [("v2", "開発側の PM\nSH-NN", False)], [("v3", "要件定義チーム\nSH-NN", False), ("v4", "設計・実装チーム\nSH-NN", False)]]},
                        MARGIN, BODY_TOP, W - 2 * MARGIN)
     items.append({"type": "edge", "from": "o2", "to": "v2", "from_side": "right", "to_side": "left", "label": "問合せ・回答"})
     draw_layout(s, items)
@@ -3383,8 +3383,8 @@ def r_org(deck, root, sec):
     st = load_yaml(root, sec["source"]["stakeholders"]) or {}
     pl = load_yaml(root, sec["source"]["plan"]) or {}
     shs = {x["id"]: x for x in st.get("items", [])}
-    rules = sec.get("levels", {"決裁": "決裁|経営", "窓口・PM": "PM|窓口", "実務": "."})
-    side_rule = sec.get("sides", {"受注者": {"dept": "GrowthNow"}, "発注者": {"dept": "."}})
+    rules = sec.get("levels", {"決める人": "決裁|経営", "窓口と PM": "PM|窓口", "担当": "."})   # 名前はエスカレーションの図と同じ語（2026-12-20）
+    side_rule = sec.get("sides", {"開発側": {"dept": "GrowthNow"}, "発注元": {"dept": "."}})
     sides = {k: [[] for _ in rules] for k in side_rule}
     unassigned, tbd_n, mids = [], 0, {}
     for i, t in enumerate(pl.get("team", [])):
@@ -3404,7 +3404,7 @@ def r_org(deck, root, sec):
         sides[side][lv].append((nid, f"{t.get('label') or t['role']}" + (f"\n{who_n}" if who_n else ""), tbd))
         if lv == 1:
             mids.setdefault(side, nid)
-    order = [k for k in ("発注者", "受注者") if k in sides] + [k for k in sides if k not in ("発注者", "受注者")]
+    order = [k for k in ("発注元", "開発側") if k in sides] + [k for k in sides if k not in ("発注元", "開発側")]
     sides = {k: sides[k] for k in order}
     items = layout_org(sides, MARGIN, BODY_TOP, W - 2 * MARGIN)
     ms = [mids.get(k) for k in sides]
@@ -3423,18 +3423,25 @@ def r_org(deck, root, sec):
         textbox(s, MARGIN, y, W - 2 * MARGIN, hh, txt, pt=SIZES["note"], color=MUTED)
         y += hh
     y += Inches(0.15)
-    rows = [[x["name"], x.get("frequency", "—"), fmt_cell(named(x.get("attendees", []) or [])), str(x.get("purpose", "—"))] for x in meets]
-    widths = [2.1, 1.2, 4.4, 4.3]
+    # 会議体は名前・目的・頻度の要約だけ。出る人・時期・ここで決めることなどの詳細は会議体一覧の Excel（DOC-R13。オーナー指摘 101。2026-12-20）。
+    # 出る人は「会議体の出席」の枚（役割 × 会議体）でも見られる
+    if sec.get("meetings_note") and meets:
+        hh = text_h(sec["meetings_note"], W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))
+        textbox(s, MARGIN, y, W - 2 * MARGIN, hh, sec["meetings_note"], pt=SIZES["note"], color=MUTED, name="会議体の詳細の置き場所")
+        y += hh
+    heads = ["会議体", "目的", "頻度"]
+    rows = [[x["name"], str(x.get("purpose", "—")), x.get("frequency", "—")] for x in meets]
+    widths = [2.6, 6.2, 3.2]
     fit_rows = []
     for r in rows:
         if y + table_height(fit_rows + [r], widths, W - 2 * MARGIN) * ROW_SCALE > TABLE_ROOM:
             break
         fit_rows.append(r)
     if fit_rows:
-        table(s, MARGIN, y, W - 2 * MARGIN, ["会議体", "頻度", "出席", "目的"], fit_rows, widths)
+        table(s, MARGIN, y, W - 2 * MARGIN, heads, fit_rows, widths)
     rest = rows[len(fit_rows):]
     if rest:
-        paged_table(deck, "体制: 会議体の一覧" + ("の残り" if fit_rows else ""), ["会議体", "頻度", "出席", "目的"], rest, widths, detail=sec.get("detail"))
+        paged_table(deck, "体制: 会議体の一覧" + ("の残り" if fit_rows else ""), heads, rest, widths, detail=sec.get("detail"))
 
 
 def id_span(ids):
@@ -5095,64 +5102,140 @@ def _auto_widths(cols, rows, width=None, pt=None):
     return [short[j] if j in short else max(int(rest * longs[j] / tot), Inches(1.0)) for j in range(len(cols))]
 
 
-def esc_need(nodes, w, pt):
-    """エスカレーションの図に要る高さ（EMU）と、箱・間の高さ。"""
-    bw = int(w * 0.3)
-    lw = w - bw - Inches(0.9)
-    hs = [max(Inches(0.42), text_h(n["who"], bw - Inches(0.1), pt)) for n in nodes]
-    gaps = []
-    for n in nodes[:-1]:
-        up = n.get("up")
-        if up:
-            t = f"判断の基準: {up['when'] or '未定'}\n上げるまでの時間: {up['within'] or '未定'}"
-            gaps.append(max(Inches(0.5), text_h(t, lw, pt - 1) + Inches(0.12)))
+ESC_TINT = {"開発側": AI}
+
+
+def esc_label(e):
+    return f"{circled(e['no'])} {e['within'] or '時間が未定'}", f"判断の基準: {e['when'] or '未定'}"
+
+
+def esc_layout(em, w, pt):
+    """エスカレーションの図の配置（左上を 0 とした EMU）。体制図の並び（左に発注元・右に開発側、上ほど決める人）に、上げる道の矢印を重ねる。
+    HTML（diagrams.fig_escalation）と同じ並び。返り値: {"h", "px", "pw", "cw", "lw", "vw", "top", "rh", "boxes", "others"}"""
+    sides, tiers = em["sides"], em["tiers"]
+    gut, gap = Inches(0.9), Inches(2.4)
+    pw = (w - gut - gap * (len(sides) - 1)) // max(1, len(sides))
+    cw = min(Inches(2.7), pw - Inches(0.2))
+    lw, vw = gap - Inches(0.16), min(Inches(2.3), pw // 2 - Inches(0.1))
+    lpt = max(MIN_PT, pt - 2)
+    by_cell = {}
+    for n in em["nodes"]:
+        by_cell.setdefault((n["side"], n["tier"]), []).append(n)
+    rh = {}
+    for tr in tiers:
+        hs = [Inches(0.45)]
+        for sd in sides:
+            hs += [text_h(n["label"], cw - Inches(0.1), pt) for n in by_cell.get((sd, tr), [])]
+        rh[tr] = max(hs)
+
+    def lab_h(e, ww):
+        a, b = esc_label(e)
+        return text_h(a, ww, lpt, pad=0) + text_h(b, ww, lpt, pad=0) + Inches(0.1)
+    gap_y = max(Inches(0.6), max(lab_h(e, min(lw, vw)) for e in em["edges"]) + Inches(0.2))
+    top, y = {}, Inches(0.32)
+    for tr in tiers:
+        top[tr] = y
+        y += rh[tr] + gap_y
+    px = {sd: gut + i * (pw + gap) for i, sd in enumerate(sides)}
+    boxes, others = {}, []
+    for i, sd in enumerate(sides):
+        inner_right = i == 0 and len(sides) > 1
+        for tr in tiers:
+            ns = by_cell.get((sd, tr), [])
+            g8 = Inches(0.1)
+            for k, n in enumerate(ns):
+                bx = px[sd] + pw - g8 - (k + 1) * cw - k * g8 if inner_right else px[sd] + g8 + k * (cw + g8)
+                boxes[n["key"]] = (bx, top[tr], cw, rh[tr], n, tr)
+            rest = em["others"].get((sd, tr))
+            used = len(ns) * (cw + g8)
+            ow = pw - 2 * g8 - used
+            if rest and ow >= Inches(1.3):
+                others.append((px[sd] + g8 if inner_right else px[sd] + g8 + used, top[tr], ow, rh[tr], rest))
+    h = y - gap_y + Inches(0.15)
+    # 区画の間を通る札は、矢印の真ん中から下へ伸びるので、図の下の端を超えないように測る
+    for e in em["edges"]:
+        a, b = boxes[e["a"]], boxes[e["b"]]
+        if a[4]["side"] != b[4]["side"] and a[5] == b[5]:
+            h = max(h, a[1] + min(a[3], b[3]) // 2 + Inches(0.08) + lab_h(e, lw))
+    return {"h": h, "px": px, "pw": pw, "cw": cw, "lw": lw, "vw": vw, "top": top, "rh": rh, "boxes": boxes, "others": others,
+            "lab_h": lab_h, "gut": gut, "lpt": lpt}
+
+
+def esc_need(em, w, pt):
+    """エスカレーションの図に要る高さ（EMU）。"""
+    return esc_layout(em, w, pt)["h"]
+
+
+def draw_escalation(slide, em, x, y, w, pt):
+    """体制図の並び（左に発注元・右に開発側の区画、上から 決める人・窓口と PM・担当）に、上げる道を番号つきの矢印で重ねる。
+    矢印の脇に上げるまでの時間と判断の基準。上げる道に出ない人は段ごとに「ほか N」の破線の箱（体制図を参照）。"""
+    import pj_manage as PM
+    L = esc_layout(em, w, pt)
+    sides, tiers, pw = em["sides"], em["tiers"], L["pw"]
+    for sd in sides:
+        fr = box(slide, x + L["px"][sd], y, pw, L["h"], "", fill=None, line=RULE, name=f"区画:{sd}")
+        fr.text_frame.text = ""
+        textbox(slide, x + L["px"][sd] + Inches(0.08), y + Inches(0.03), pw - Inches(0.16), Inches(0.3), sd, pt=pt - 1, bold=True,
+                color=ESC_TINT.get(sd, INK), name="区画の名前")
+    for tr in tiers:
+        textbox(slide, x, y + L["top"][tr] + L["rh"][tr] // 2 - Inches(0.15), L["gut"] - Inches(0.08), Inches(0.3), PM.ESC_TIERS[tr],
+                pt=pt - 1, bold=True, color=MUTED, name="段の名前")
+    shp = {}
+    for key, (bx, by, bw, bh, n, tr) in L["boxes"].items():
+        shp[key] = box(slide, x + bx, y + by, bw, bh, n["label"], pt=pt, fill=AI_TINT if tr == 0 else PAPER, line=AI,
+                       bold=tr == 0, line_w=1.5, name=f"エスカレーション:{n['label']}")
+    for ox, oy, ow, oh, rest in L["others"]:
+        box(slide, x + ox, y + oy, ow, oh, [{"t": f"ほか {len(rest)}", "pt": pt - 1}, {"t": "体制図を参照", "pt": L["lpt"], "muted": True}],
+            pt=pt - 1, fill=PAPER, line=RULE, dash=True, name="上げる道に出ない人")
+    side_of_key = {n["key"]: n["side"] for n in em["nodes"]}
+    order = {sd: i for i, sd in enumerate(sides)}
+    for e in em["edges"]:
+        a, b = shp[e["a"]], shp[e["b"]]
+        sa, sb = side_of_key[e["a"]], side_of_key[e["b"]]
+        lw_ = L["vw"]
+        if sa == sb:
+            if a.top > b.top:
+                sides_ = ("top", "bottom")
+            elif a.top < b.top:
+                sides_ = ("bottom", "top")
+            else:
+                sides_ = ("right", "left") if a.left < b.left else ("left", "right")
+            route(slide, a, b, *sides_, name="上げる向き")
+            p, q = _site(a, sides_[0]), _site(b, sides_[1])
+            left = order[sa] == 0 and len(sides) > 1
+            cx = p[0] - Inches(0.1) - lw_ // 2 if left else p[0] + Inches(0.1) + lw_ // 2
+            lo, hi = x + L["px"][sa] + lw_ // 2 + Inches(0.05), x + L["px"][sa] + pw - lw_ // 2 - Inches(0.05)
+            cx = min(max(cx, lo), hi)
+            hh = L["lab_h"](e, lw_)
+            ly = (p[1] + q[1]) // 2 - hh // 2
         else:
-            gaps.append(Inches(0.25))
-    return sum(hs) + sum(gaps), hs, gaps
-
-
-def draw_escalation(slide, nodes, x, y, w, pt):
-    """下から上へ上げる箱の列（左）と、各段の判断の基準・上げるまでの時間（右）。nodes は下が先。"""
-    _, hs, gaps = esc_need(nodes, w, pt)
-    bw = int(w * 0.3)
-    lx = x + bw + Inches(0.9)
-    lw = w - bw - Inches(0.9)
-    # 上から描く: 並びを逆に
-    seq = list(reversed(nodes))
-    hs_r, gaps_r = list(reversed(hs)), list(reversed(gaps))
-    tops, cy = [], y
-    for k in range(len(seq)):
-        tops.append(cy)
-        cy += hs_r[k] + (gaps_r[k] if k < len(gaps_r) else 0)
-    shapes = []
-    for k, n in enumerate(seq):
-        top = k == 0
-        shapes.append(box(slide, x, tops[k], bw, hs_r[k], n["who"], pt=pt, fill=AI_TINT if top else PAPER, line=AI,
-                          bold=top, line_w=1.5 if top else 1.0, name=f"エスカレーション:{n['who']}"))
-    for k in range(len(seq) - 1):
-        lower = seq[k + 1]
-        up = lower.get("up")
-        if not up:
-            continue
-        a, b = shapes[k + 1], shapes[k]
-        _seg(slide, _site(a, "top"), _site(b, "bottom"), begin=(a, "top"), end=(b, "bottom"), arrow=True, name="上げる向き")
-        g_top = tops[k] + hs_r[k]
-        t1 = f"判断の基準: {up['when'] or '未定'}"
-        t2 = f"上げるまでの時間: {up['within'] or '未定'}"
-        th = text_h(t1, lw, pt - 1, pad=0) + text_h(t2, lw, pt - 1, pad=0) + Inches(0.06)
-        ty = g_top + (gaps_r[k] - th) // 2
-        tb = slide.shapes.add_textbox(int(lx), int(ty), int(lw), int(th))
+            a_left = order[sa] < order[sb]
+            lo_, hi_ = (sa, sb) if a_left else (sb, sa)
+            gx = x + (L["px"][lo_] + pw + L["px"][hi_]) // 2
+            if a.top == b.top:
+                route(slide, a, b, *(("right", "left") if a_left else ("left", "right")), name="上げる向き")
+                ly = min(_site(a, "right")[1], _site(b, "left")[1]) + Inches(0.08)
+            else:
+                route(slide, a, b, *(("right", "left") if a_left else ("left", "right")), via=gx, name="上げる向き")
+                ly = (_site(a, "right")[1] + _site(b, "left")[1]) // 2 - L["lab_h"](e, L["lw"]) // 2
+            lw_, cx = L["lw"], gx
+            hh = L["lab_h"](e, lw_)
+        t1, t2 = esc_label(e)
+        tb = slide.shapes.add_textbox(int(cx - lw_ // 2), int(ly), int(lw_), int(hh))
         tb.name = "上げる基準"
+        tb.fill.solid()
+        tb.fill.fore_color.rgb = PAPER
         tf = tb.text_frame
         tf.word_wrap = True
         tf.margin_left = tf.margin_right = Inches(0.04)
-        tf.margin_top = tf.margin_bottom = 0
-        for i, (t, bold) in enumerate(((t1, False), (t2, True))):
+        tf.margin_top = tf.margin_bottom = Inches(0.02)
+        for i, (t_, bold) in enumerate(((t1, True), (t2, False))):
             para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+            para.alignment = PP_ALIGN.CENTER
             r = para.add_run()
-            r.text = human(t)
-            _font(r, pt - 1, bold)
-    return cy - y
+            r.text = human(t_)
+            _font(r, L["lpt"], bold, INK if i == 0 else MUTED)
+    return L["h"]
 
 
 def doc_need(w, pt):
@@ -5219,6 +5302,62 @@ def draw_doc_review(slide, plan, x, y, w, pt):
         _seg(slide, (xb, yb), (xb, sb.top + sb.height), dash=True, arrow=True, name="改版の戻り")
         textbox(slide, xb + Inches(0.1), yb + Inches(0.03), xa - xb - Inches(0.2), Inches(0.3), t, pt=pt - 1, align=PP_ALIGN.CENTER, name="改版")
     return by + len(back) * Inches(0.45) - y
+
+
+def mflow_layout(plan, skey, w, pt):
+    """課題管理・リスク管理の流れ（HTML の diagrams._fig_mgmt_flow と同じ並び）の寸法: 台帳の帯の高さ・箱の幅・箱の高さ・箱の下の文の高さ。"""
+    import pj_manage as PM
+    rows = PM.section_rows(skey, "flow", plan)
+    conf = PM.mgmt_conf(skey, plan)
+    lg = conf.get("ledger") if isinstance(conf.get("ledger"), dict) else {}
+    band = f"台帳: {lg.get('name') or ''}" + (f"。置き場所: {lg['where']}" if lg.get("where") else "")
+    sub = str(lg.get("customer") or "")
+    gap = Inches(0.32)
+    n = max(1, len(rows))
+    bw = int((w - gap * (n - 1)) / n)
+    spt = max(MIN_PT, pt - 2)
+    bh_ = text_h(band, w - Inches(0.2), pt - 1, pad=Inches(0.06)) + (text_h(sub, w - Inches(0.2), spt, pad=Inches(0.06)) if sub else 0) + Inches(0.06)
+    labs = [(f"{r['_no']} {r.get('step') or ''}", fmt_cell(named(r.get("who")))) for r in rows]
+    h = max([text_h(a_, bw - Inches(0.1), pt) + text_h(b_, bw - Inches(0.1), spt) + Inches(0.06) for a_, b_ in labs] or [0])
+    h = max(h, Inches(0.6))
+    under = [f"場: {r.get('place') or '未定'}" + (f"\n期限: {r['within']}" if r.get("within") and str(r["within"]) != "—" else "") for r in rows]
+    uh = max([text_h(u, bw, spt) for u in under] or [0])
+    return {"rows": rows, "lg": lg, "band": band, "sub": sub, "gap": gap, "bw": bw, "bh": bh_, "h": h, "labs": labs, "under": under,
+            "uh": uh, "spt": spt, "drop": Inches(0.32)}
+
+
+def mflow_need(plan, skey, w, pt):
+    m = mflow_layout(plan, skey, w, pt)
+    return (m["bh"] + m["drop"] + m["h"] + Inches(0.06) + m["uh"]) if m["rows"] else 0
+
+
+def draw_mflow(slide, plan, skey, x, y, w, pt):
+    """課題管理・リスク管理の流れ: 上に台帳の帯、下に段の箱を左から右へ。各段から台帳へは破線（台帳に書く）。
+    ほかの節へつなぐ段（エスカレーション・課題管理）は灰の破線の箱。箱の下に連携の場と期限（オーナー指摘 98。2026-12-20）。"""
+    m = mflow_layout(plan, skey, w, pt)
+    if not m["rows"]:
+        return 0
+    band = box(slide, x, y, w, m["bh"], "", fill=AI_TINT, line=AI, name="台帳")
+    band.text_frame.text = ""
+    th = text_h(m["band"], w - Inches(0.2), pt - 1, pad=Inches(0.06))
+    textbox(slide, x + Inches(0.1), y + Inches(0.02), w - Inches(0.2), th, m["band"], pt=pt - 1, bold=True, color=AI, name="台帳の名前")
+    if m["sub"]:
+        textbox(slide, x + Inches(0.1), y + Inches(0.02) + th, w - Inches(0.2), text_h(m["sub"], w - Inches(0.2), m["spt"], pad=Inches(0.06)), m["sub"],
+                pt=m["spt"], color=INK, name="発注元とのやり取り")
+    top = y + m["bh"] + m["drop"]
+    shapes = []
+    for i, (r, (a_, b_)) in enumerate(zip(m["rows"], m["labs"])):
+        bx = x + i * (m["bw"] + m["gap"])
+        oth = bool(re.search(r"エスカレーション|課題管理", str(r.get("place") or "")))
+        s_ = box(slide, bx, top, m["bw"], m["h"], [{"t": a_, "pt": pt, "bold": True}, {"t": b_, "pt": m["spt"]}], pt=pt,
+                 fill=PAPER, line=MUTED if oth else AI, dash=oth, line_w=1.5, name=f"段:{r.get('step')}")
+        shapes.append(s_)
+        cx = bx + m["bw"] // 2
+        _seg(slide, (cx, top), (cx, y + m["bh"]), dash=True, arrow=True, name="台帳に書く")
+        textbox(slide, bx, top + m["h"] + Inches(0.06), m["bw"], m["uh"], m["under"][i], pt=m["spt"], color=INK, name="連携の場")
+    for a_, b_ in zip(shapes, shapes[1:]):
+        _seg(slide, _site(a_, "right"), _site(b_, "left"), begin=(a_, "right"), end=(b_, "left"), arrow=True, name="次の段へ")
+    return top + m["h"] + Inches(0.06) + m["uh"] - y
 
 
 # ---------------------------------------------------------------- 全体テスト計画・移行計画の図（tools/plan_docs.py。オーナー 2026-12-20）
@@ -5499,10 +5638,17 @@ def r_manage(deck, root, sec):
     fig = sec.get("figure")
     nodes = None
     if fig == "escalation":
-        nodes = PM.escalation_model(src, name=lambda v: fmt_cell(named(v)))
-        fh = esc_need(nodes, width, SIZES["box"])[0] if nodes else 0
+        import diagrams as DG
+        st = load_yaml(root, "docs/01-requirements/02-business/stakeholders.yaml") or {}
+        shs_ = {str(x.get("id")): x for x in (st.get("items") or []) if isinstance(x, dict)}
+        nodes = PM.escalation_org(src, st, side_of=DG.side_of,   # 人は体制図と同じ短い呼び名（label か role）
+                                  name=lambda k: str(shs_[k].get("label") or shs_[k].get("role") or k) if k in shs_ else fmt_cell(named(k)))
+        nodes = nodes if nodes["edges"] else None
+        fh = esc_need(nodes, width, SIZES["box"]) if nodes else 0
     elif fig == "doc_review":
         fh = doc_need(width, SIZES["box"]) if PM.has_management(src) else 0
+    elif fig in ("issue_flow", "risk_flow"):   # 課題管理・リスク管理の流れ（オーナー指摘 98）
+        fh = mflow_need(src, part, width, SIZES["box"])
     elif fig in PLAN_FIGS and PD:
         fh = PLAN_FIGS[fig][0](PD, src, width, SIZES["box"])
     else:
@@ -5554,6 +5700,8 @@ def r_manage(deck, root, sec):
                     draw_escalation(s, nodes, MARGIN, yy, width, SIZES["box"])
                 elif fig == "doc_review":
                     draw_doc_review(s, src, MARGIN, yy, width, SIZES["box"])
+                elif fig in ("issue_flow", "risk_flow"):
+                    draw_mflow(s, src, part, MARGIN, yy, width, SIZES["box"])
                 elif fig in PLAN_FIGS and PD:
                     PLAN_FIGS[fig][1](PD, s, src, MARGIN, yy, width, SIZES["box"])
             elif el[1] == "table":

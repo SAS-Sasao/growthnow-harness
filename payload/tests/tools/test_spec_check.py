@@ -257,7 +257,7 @@ def test_HTML_の章に図も図が要らない理由も無いと_F1_知らな�
     root = make(tmp_path, OK_REQ)
     assert "F1" not in codes(root, level="warn") and "F2" not in codes(root, level="warn")
     cat = (root / "docs/documents.yaml").read_text(encoding="utf-8")
-    cat = cat.replace('no_figure: "用語の定義の一覧"', "x_note: 消した", 1).replace("{kind: risks,", "{kind: radar,", 1)
+    cat = cat.replace('no_figure: "用語の定義の一覧"', "x_note: 消した", 1).replace("{kind: issue_flow,", "{kind: radar,", 1)
     (root / "docs/documents.yaml").write_text(cat, encoding="utf-8")
     rep = spec_check.run(root, None, False)
     f = [(i["code"], i["where"]) for i in rep.items if i["code"] in ("F1", "F2")]

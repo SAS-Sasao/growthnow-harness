@@ -115,6 +115,9 @@ def test_見本を作れて記載事項の必須の一覧を受け持つ(tmp_pat
     assert any(t.startswith("体制") for t in t1) and any(t.startswith("受注:") for t in t1)
     t2, n2, x2, c2 = _deck_text(outs["r02"]["path"])
     t3, n3, x3, c3 = _deck_text(outs["p01"]["path"])
+    # 体制図の下の会議体は名前・目的・頻度の要約だけで、詳細は会議体一覧の Excel。関係者の一覧の付録は出さない（オーナー指摘 101）
+    assert "会議体の詳細の置き場所" in n1 and "会議体の詳細の置き場所" in n3
+    assert not any(t.startswith("ステークホルダーの一覧") for t in t1)
     # 図の要素は原本の ID を名前に持つ
     assert {"手順:BP-01-S1", "開始:BP-01-START", "終了:BP-01-END"} <= n1 and {"AR:AR-01", "AR:AR-02"} <= n2
     # 非機能要件は扉の 1 枚だけ（全件は DOC-R11-IPA）。グレードの全メトリクスの付録は出さない
@@ -449,8 +452,8 @@ def test_手順の箱の番号は丸数字の印_題は名前が先_詳細は文
     titles, names, texts, cells = _deck_text(res["path"])
     assert any(t.startswith("受注:") for t in titles) and not any(t.startswith("BP-01") for t in titles)
     assert "詳細: 業務要件定義書 " in texts and "（DOC-R01" in texts and "詳細: DOC-R01" not in texts
-    # 会議体の出席は ID だけでなく名前（ID）
-    assert "窓口、開発側の PM" in cells and "SH-02・SH-03" not in cells
+    # 会議体の出席は ID でなく名前。体制図の下の会議体の表は名前・目的・頻度だけになり（オーナー指摘 101）、出る人は「会議体の出席」の枚（役割 × 会議体）で見る
+    assert "役割 ＼ 会議体 定例 窓口 ○ 開発側の PM ○" in cells and "SH-02" not in cells and "会議体 目的 頻度 定例 問合せ 週 1 回" in cells
 
 
 def test_ID_だけの行は灰色の従の行_名前の行が主(tmp_path):

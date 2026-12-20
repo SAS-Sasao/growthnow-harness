@@ -172,7 +172,7 @@ td.c-id{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
 td.c-id.c-person{white-space:normal;min-width:9rem;max-width:14rem}
 td:target,td:target~td{background:var(--mark)!important}
 td.c-short{white-space:nowrap}td.c-num,th.c-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-td.c-refs{min-width:7.5rem;max-width:16rem}td.c-text{min-width:8rem}td.c-mid{min-width:12rem}td.c-long{min-width:28em;max-width:44em}
+td.c-refs{min-width:7.5rem;max-width:16rem}dl.kv dd{overflow-wrap:anywhere}td.c-refs a.idl,td.c-long a.idl,td.c-id.c-person a.idl,dl.kv dd a.idl,td.c-refs a.pref,td.c-long a.pref,dl.kv dd a.pref,td.c-refs span.idg,td.c-long span.idg,td.c-id.c-person span.idg,dl.kv dd span.idg{display:inline-block;width:max-content;max-width:100%;white-space:normal;vertical-align:top}td span.idg>a.idl,dl.kv dd span.idg>a.idl{display:inline;width:auto}   /* 幅に上限のあるセルと詳細の欄では、人の呼び名と参照もセルの幅で折り返す（折り返さないと隣の列に字が重なる。オーナー指摘 2026-12-20）。幅は max-content にして、列の幅は今までどおり名前の長さ（上限まで）で決める（列を最小まで細らせない） */td.c-text{min-width:8rem}td.c-mid{min-width:12rem}td.c-long{min-width:28em;max-width:44em}
 td.w-desc,th.w-desc{min-width:28em}td.w-rule,th.w-rule{min-width:22em}td.c-short,th.c-short,td.c-id{white-space:nowrap}
 .ref{display:inline-block;white-space:nowrap;margin:0 .25rem .2rem 0;padding:0 .35rem;border-radius:3px;background:var(--chip);color:var(--chip-t);
 font-size:12px;line-height:1.75;text-decoration:none;font-variant-numeric:tabular-nums}
@@ -683,7 +683,8 @@ def cell(v) -> str:
         return NIL
     refs = split_refs(v)
     if refs:   # 人は ID の札でなく呼び名の文字のリンク（オーナー 2026-12-19）
-        return "".join(f'<a class="idl" href="#id-{esc(x)}">{esc(PEOPLE.name(x))}</a>{"・" if i < len(refs) - 1 else ""}'
+        # 区切りの「・」は前の名前と 1 つの塊にする（折り返した行の頭に「・」だけが来ないように）
+        return "".join(f'<span class="idg"><a class="idl" href="#id-{esc(x)}">{esc(PEOPLE.name(x))}</a>{"・" if i < len(refs) - 1 else ""}</span>'
                        if PEOPLE.is_person(x) else ref_tag(x) for i, x in enumerate(refs))
     if isinstance(v, dict) and "file" in v:   # 出典の場所: RFP の節だけ（原本の YAML の場所は出さない）
         return esc(render_forms.source_text(v)) or NIL
@@ -1242,6 +1243,7 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
     skip = set((part or {}).get("skip_keys") or [])
     levels = (part or {}).get("levels") or {}      # {項目: 何段目まで}。例: PJ 計画書の WBS は一番上の段だけ（詳細は WBS の Excel）
     notes = (part or {}).get("key_notes") or {}    # {項目: 表の前に置く 1 文}
+    keep = (part or {}).get("key_cols") or {}      # {項目: [出す列]}。詳細の列は別の文書（Excel）で管理するとき（オーナー指摘 101）
     is_plan = pathlib.PurePosixPath(rel).name == "plan.yaml"
     items = sorted(doc.items(), key=lambda kv: kv[0] != "project_goals") if is_plan else doc.items()   # PJ の目標を最初に（業務の目的より前）
     for key, val in items:
@@ -1253,7 +1255,8 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
                                                 lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x)))
             continue
         if is_plan and key in pj_manage.HTML_KEYS:   # PJ の目標と達成基準・PJ の運営（文＋表＋図。tools/pj_manage.py）
-            out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat))
+            out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat,
+                                              group=(part or {}).get("sections")))   # 部ごとに出す節の組（課題とリスク・PJ の運営）
             if key == "project_goals" and plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA):   # 品質の目標の要約と全体テスト計画書への参照
                 out.append(f'<p class="fig-note">{esc(plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA))}</p>')
             continue
@@ -1277,6 +1280,8 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if notes.get(key):
             label += f'<p class="fig-note">{esc(notes[key])}</p>'
+        if key in keep and isinstance(val, list):
+            val = [{c: x.get(c) for c in keep[key] if c in x} if isinstance(x, dict) else x for x in val]
         if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
             out.append(label + ((paragraphs(val) if key in PARA_KEYS else prose(val)) if prose_mode(key, val, part, doc) else table(val)))
         else:
@@ -2541,6 +2546,14 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                 who=render_forms.flat_abbr, say=render_forms.say, team=render_forms.flat_abbr, full=render_forms.flat)
             warnings += [f"{d['id']}: {x}" for x in w if not x.startswith("WBS: plan.yaml に")]
             if (out / name).exists() and not any(x.startswith("WBS: plan.yaml に") for x in w):
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") in ("stakeholders", "meetings"):
+            # ステークホルダー一覧・会議体一覧（tools/people_sheet.py）。詳細は Excel で管理し、業務要件定義書には要約だけ（オーナー指摘 101）
+            import people_sheet
+            name = f"{stem}.xlsx"
+            w = people_sheet.build(d["xlsx"], base_data, out / name, today, d, lists, side_of=diagrams.side_of)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
                 files.append(name)
         elif "xlsx" in fmts and not form and d.get("xlsx") in ("infra_env", "infra_params"):   # 環境一覧・パラメータシート（tools/infra_docs.py）
             name = f"{stem}.xlsx"

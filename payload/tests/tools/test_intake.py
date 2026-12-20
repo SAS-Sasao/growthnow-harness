@@ -1,0 +1,258 @@
+"""議事録と問合せの回答の取込（オーナー 2026-12-20「議事録や問合せ一覧の回答もマージ後でも取込できる仕組みがほしい」
+「取込際に成果物を横断して確認してほしいものの、何でもかんでも更新すればいいわけではない。あくまでも影響がある個所を更新」）。
+
+tools/intake.py: 置き場所（_incoming/minutes・inquiries）・案（回答・影響の候補・確かめた〈変えない〉・候補・決定・課題・入力の整理）・
+--apply（狙った値の範囲だけを書き、他は変えない）・done/ への移動・作り直しの前後の比べ方を見る。
+"""
+import datetime as dt
+import json
+
+import pytest
+import yaml
+
+import intake as IK
+import test_spec_check as T
+
+INQ = """meta: {title: 問合せ一覧}
+items:
+  # 回答待ちの問合せ（コメントは残る）
+  - id: INQ-001
+    kind: 提案
+    question: パスワードを忘れた人がログインし直す手段がありません。再設定の画面を用意する案でよいですか？
+    blocks: [FN-001]
+    stage: 要件
+    due: TBD
+    status: 下書き
+  - id: INQ-002
+    kind: 提案
+    question: 2 人が同じデータを同時に直したときの扱いがありません。後から保存した人に知らせる案でよいですか？
+    blocks: []
+    stage: 要件
+    due: TBD
+    status: 送付済み
+  - id: INQ-003
+    kind: 抜け
+    question: 締めの日は？
+    status: 回答済み
+    answer:
+      source: 発注元の回答
+      text: "月末。SH-01 が確かめる"
+      answered_on: "2027-01-10"
+"""
+DEC = """meta: {title: 決定の記録}
+items:
+  - id: DC-001
+    decision: "範囲を決める"
+    decided_on: "2027-01-10"
+    decided_by: "ステアリング会議"
+    basis: [INQ-003]
+    affects: [FN-001]
+    supersedes: []
+"""
+RISK = """meta: {title: 課題・リスク}
+items:
+  - id: IS-01
+    kind: 課題
+    text: "問合せがまだ送られていない"
+    due: "2027-01-31"
+    owner: SH-01
+    status: 対応中
+"""
+INTAKE = """meta: {title: 取り込みの記録}
+items:
+  - {id: IN-001, kind: 前提, sort: 内容, text: "医療機器の卸", source: [RFP-001]}
+"""
+PEOPLE = """items:
+  - {id: SH-01, role: 営業事務, label: 営業事務}
+  - {id: SH-06, role: 情報システム部（発注元の窓口）, label: 発注元の情報システム部, abbr: 発注元の情シス, dept: 情報システム部}
+meetings:
+  - {name: 要件定義の定例, purpose: 進み具合と問合せ一覧の確認, attendees: [SH-06, SH-01]}
+"""
+FR = """items:
+  - {id: FN-001, name: ログインと役割の絞り込み, kind: 機能, br: [BR-001], inquiry: [INQ-001]}
+  - {id: FN-002, name: 受注の登録の画面, kind: 機能, br: [BR-001], roles: [営業事務]}
+screens:
+  - {id: SC-01, name: ログイン, type: ログイン・認証, functions: [FN-001], users: [SH-01]}
+"""
+MINUTES = """# 要件定義の定例（第 3 回） 議事録
+
+- 日時: 2027-02-05 15:00〜16:00
+- 出席: 発注元の情報システム部、開発側の PM
+
+## 議題
+
+1. 問合せの回答
+
+## 確認事項
+
+- INQ-002（同時の更新）: 案のとおりでよい。受注の登録の画面も対象にする（発注元の情シス）
+- 「締めの日は」: 月末のまま（発注元の情シス）
+
+## 要望
+
+- 医療機関の担当者がログインしたら、前回ログインした日時を出してほしい（営業事務）
+
+## 決定事項
+
+- FN-001 のログインは社内の認証の仕組みを使う
+
+## 宿題
+
+- 社内の認証の仕組みのロックの決まりを確かめる（担当: 発注元の情シス、期限: 2027-02-12）
+"""
+
+
+def _root(tmp_path):
+    files = dict(T.OK_REQ)
+    files[T.R("functional-requirements.yaml")] = FR
+    files[T.R("stakeholders.yaml")] = PEOPLE
+    files[IK.FILES["inq"]] = INQ
+    files[IK.FILES["dec"]] = DEC
+    files[IK.FILES["risk"]] = RISK
+    files[IK.FILES["intake"]] = INTAKE
+    return T.make(tmp_path, files)
+
+
+def _book(root, answers: dict, extra_col=None, extra_row=None):
+    """いまの問合せ一覧から Excel を作り（render と同じ形）、客先が回答を書いた形にする。"""
+    pytest.importorskip("openpyxl")
+    import openpyxl
+    import people
+    import render
+    import render_forms
+    render_forms.PEOPLE = people.People(yaml.safe_load(PEOPLE)["items"])
+    render.PROSE = render_forms.NAMES = people.load_names(root)
+    d = root / IK.INCOMING / "inquiries"
+    d.mkdir(parents=True, exist_ok=True)
+    out = d / "DOC-P11_問合せ一覧.xlsx"
+    render.inquiries_xlsx(yaml.safe_load((root / IK.FILES["inq"]).read_text(encoding="utf-8")), out)
+    wb = openpyxl.load_workbook(out)
+    ws = wb["問合せ一覧"]
+    head = {c.value: c.column for c in ws[1] if c.value}
+    assert {"回答", "回答日", "回答者"} <= set(head)               # 客先が書く列が Excel にある
+    for r in range(2, ws.max_row + 1):
+        i = ws.cell(row=r, column=head["ID"]).value
+        if i in answers:
+            ws.cell(row=r, column=head["回答"], value=answers[i])
+            ws.cell(row=r, column=head["回答日"], value=dt.datetime(2027, 2, 3))
+            ws.cell(row=r, column=head["回答者"], value="発注元の情シス")
+    if extra_col:
+        ws.cell(row=1, column=ws.max_column + 1, value=extra_col)
+        ws.cell(row=2, column=ws.max_column, value="社内で確認済み")
+    if extra_row:
+        ws.cell(row=ws.max_row + 1, column=head["問い"], value=extra_row)
+    wb.save(out)
+    return out
+
+
+def test_書き方_狙った値だけを置き換え_足し_コメントと他の行は変えない():
+    text = INQ
+    new = IK.set_fields(text, "items", "INQ-001", {"status": "回答済み", "answer": {"source": "x", "text": "案のとおり", "answered_on": "2027-02-03", "by": "SH-06"}})
+    assert "# 回答待ちの問合せ（コメントは残る）" in new
+    got, want = yaml.safe_load(new), yaml.safe_load(text)
+    want["items"][0] |= {"status": "回答済み", "answer": {"source": "x", "text": "案のとおり", "answered_on": "2027-02-03", "by": "SH-06"}}
+    assert got == want
+    assert new.split("\n")[new.split("\n").index("  - id: INQ-002"):] == text.split("\n")[text.split("\n").index("  - id: INQ-002"):]
+    again = IK.set_fields(new, "items", "INQ-003", {"answer": {"source": "y", "text": "月末", "answered_on": "2027-02-05"}})
+    assert yaml.safe_load(again)["items"][2]["answer"]["text"] == "月末" and yaml.safe_load(again)["items"][:2] == got["items"][:2]
+    rows = [{"id": "DC-002", "decision": "決めた", "decided_on": "2027-02-05", "basis": ["IN-002"], "affects": [], "supersedes": []}]
+    added = IK.append_rows(DEC, "items", rows)
+    assert yaml.safe_load(added)["items"][1] == rows[0] and added.startswith(DEC.rstrip("\n"))
+    with pytest.raises(ValueError):                                       # 1 行の書き方の行は書かない（人に返す）
+        IK.set_fields(INTAKE, "items", "IN-001", {"text": "x"})
+
+
+def test_議事録と回答の_Excel_から案を作り_影響は根拠のあるものだけ_書くのは問合せと記録と台帳だけ(tmp_path):
+    root = _root(tmp_path)
+    _book(root, {"INQ-001": "案のとおり。再設定の画面を用意する。解除は営業所にも任せられますか？", "INQ-003": "月末。営業事務 が確かめる"},
+          extra_col="備考（発注元）", extra_row="退職した人のアカウントを止める手段はありますか？")
+    (root / IK.INCOMING / "minutes").mkdir(parents=True)
+    (root / IK.INCOMING / "minutes/2027-02-05_要件定義の定例.md").write_text(MINUTES, encoding="utf-8")
+    fr_before = (root / T.R("functional-requirements.yaml")).read_bytes()
+    assert IK.main(["--root", str(root), "--today", "2027-02-06"]) == 0
+    plan = json.loads((root / IK.PLAN_DIR / "plan.json").read_text(encoding="utf-8"))
+    ans = {a["inq"]: a for a in plan["answers"]}
+    # Excel: INQ-001 の回答。INQ-003 は Excel に出る形（人の ID → 呼び名）が原本と同じなので書かない
+    assert ans["INQ-001"]["status"] == "ok" and ans["INQ-001"]["by"] == "SH-06" and ans["INQ-001"]["answered_on"] == "2027-02-03"
+    assert any("INQ-003" in u for u in plan["unchanged"])
+    # 影響の候補は根拠のあるものだけ（問合せの止まるもの・行の inquiry）。名前が出るだけ・参照しているだけは「確かめた」
+    imp = {e["id"]: e for e in ans["INQ-001"]["impacts"]}
+    assert set(imp) == {"FN-001"} and any("blocks" in w for w in imp["FN-001"]["why"]) and any("inquiry" in w for w in imp["FN-001"]["why"])
+    assert "SC-01" in {e["id"] for e in ans["INQ-001"]["checked"]}       # FN-001 を参照しているだけ
+    # 議事録: INQ-002 は ID で、INQ-003 の「締めの日は」は問いの文で当てる（INQ-003 は前の回答と違うので人が確かめる）
+    assert ans["INQ-002"]["status"] == "ok" and ans["INQ-002"]["text"].startswith("案のとおりでよい") and ans["INQ-002"]["answered_on"] == "2027-02-05"
+    assert {e["id"] for e in ans["INQ-002"]["checked"]} >= {"FN-002"}  # 名前（受注の登録の画面）が出るだけ
+    m3 = [a for a in plan["answers"] if a["inq"] == "INQ-003"]
+    assert m3 and m3[0]["status"] == "confirm"
+    kinds = {c["tag"] for c in plan["candidates"]}
+    assert kinds == {"（回答から）", "（客先が足した行）", "（要望）"}
+    assert any("備考（発注元）" in n for n in plan["notices"]) and any("行を足している" in n for n in plan["notices"])
+    dec = plan["decisions"][0]["row"]
+    assert dec["id"] == "DC-002" and dec["decided_on"] == "2027-02-05" and dec["decided_by"].startswith("要件定義の定例") and dec["affects"] == ["FN-001"]
+    iss = plan["issues"][0]["row"]
+    assert iss["id"] == "IS-02" and iss["owner"] == "SH-06" and iss["due"] == "2027-02-12" and "担当" not in iss["text"]
+    assert [r["row"]["kind"] for r in plan["records"]] == ["回答", "回答", "要望", "決定", "課題"]
+    assert "議題" not in json.dumps(plan["records"], ensure_ascii=False) and plan["unsorted"]
+    md = (root / IK.PLAN_DIR / "plan.md").read_text(encoding="utf-8")
+    assert "影響の候補（根拠あり" in md and "確かめた（変えない）" in md and "…" not in md
+    # --apply（作り直しはしない）
+    assert IK.main(["--root", str(root), "--apply", "--plan", str(root / IK.PLAN_DIR / "plan.json"), "--no-render", "--today", "2027-02-06"]) == 0
+    assert (root / T.R("functional-requirements.yaml")).read_bytes() == fr_before          # 要件の原本は書き換えない
+    inq = {r["id"]: r for r in yaml.safe_load((root / IK.FILES["inq"]).read_text(encoding="utf-8"))["items"]}
+    assert inq["INQ-001"]["status"] == "回答済み" and inq["INQ-001"]["answer"]["by"] == "SH-06"
+    assert inq["INQ-002"]["answer"]["source"].startswith("議事録")
+    assert inq["INQ-003"]["answer"]["text"] == "月末。SH-01 が確かめる"                   # 人が確かめる回答は書かない
+    new = [r for r in inq.values() if r.get("from_candidate", "").startswith("C-TK-")]
+    assert len(new) == 3 and all(r["status"] == "下書き" for r in new)                     # 候補は merge で INQ になった
+    assert "# 回答待ちの問合せ（コメントは残る）" in (root / IK.FILES["inq"]).read_text(encoding="utf-8")
+    recs = yaml.safe_load((root / IK.FILES["intake"]).read_text(encoding="utf-8"))["items"]
+    assert recs[0]["id"] == "IN-001" and len(recs) == 6
+    assert recs[1]["source"][0]["file"].startswith("deliverables/_incoming/done/") and recs[1]["to"] == ["INQ-002"]
+    assert any(r.get("to") and r["to"][0].startswith("INQ-") and r["kind"] == "要望" for r in recs)   # C-TK は INQ に置き換わる
+    assert yaml.safe_load((root / IK.FILES["dec"]).read_text(encoding="utf-8"))["items"][1]["basis"][0].startswith("IN-")
+    assert yaml.safe_load((root / IK.FILES["risk"]).read_text(encoding="utf-8"))["items"][1]["status"] == "未着手"
+    done = list((root / IK.INCOMING / IK.DONE).iterdir())
+    assert len(done) == 1 and (done[0] / "minutes/2027-02-05_要件定義の定例.md").exists() and (done[0] / "inquiries/DOC-P11_問合せ一覧.xlsx").exists()
+    assert (done[0] / "plan.md").exists() and IK.incoming(root) == []
+    assert IK.main(["--root", str(root)]) == 0                                              # 置いたものが無ければ何もしない
+
+
+def test_置いた人が_skip_にした行と当てる問合せを書いた回答(tmp_path):
+    root = _root(tmp_path)
+    (root / IK.INCOMING / "minutes").mkdir(parents=True)
+    (root / IK.INCOMING / "minutes/m.md").write_text("# 定例\n\n- 日時: 2027-02-05\n\n## 確認事項\n\n- 同時の更新は知らせる形でよい\n\n## 宿題\n\n- 締めの日を確かめる\n", encoding="utf-8")
+    assert IK.main(["--root", str(root), "--today", "2027-02-06"]) == 0
+    p = root / IK.PLAN_DIR / "plan.json"
+    plan = json.loads(p.read_text(encoding="utf-8"))
+    a = plan["answers"][0]
+    assert a["status"] == "unmatched" and a["inq"] is None
+    assert any("会議体の一覧" in n for n in plan["notices"])                                # 題が会議体の一覧に当たらない
+    a["inq"], a["status"] = "INQ-002", "ok"                                                 # 人が当てる
+    plan["issues"][0]["status"] = "skip"                                                    # 人が外す
+    rec = next(r for r in plan["records"] if r["row"]["kind"] == "課題")
+    rec["status"] = "skip"
+    p.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    assert IK.main(["--root", str(root), "--apply", "--plan", str(p), "--no-render"]) == 0
+    inq = {r["id"]: r for r in yaml.safe_load((root / IK.FILES["inq"]).read_text(encoding="utf-8"))["items"]}
+    assert inq["INQ-002"]["answer"]["text"] == "同時の更新は知らせる形でよい"
+    assert len(yaml.safe_load((root / IK.FILES["risk"]).read_text(encoding="utf-8"))["items"]) == 1
+    assert all("IS-" not in str(r.get("to")) for r in yaml.safe_load((root / IK.FILES["intake"]).read_text(encoding="utf-8"))["items"])
+
+
+def test_作り直しの前後_変わったのは書いた原本を使う文書だけかを数える():
+    before = {"10-pm/DOC-P11_問合せ一覧.xlsx": "a", "10-pm/DOC-P14_決定の記録.html": "b", "20-requirements/DOC-R04_データモデル.html": "c", "index.html": "d"}
+    after = before | {"10-pm/DOC-P11_問合せ一覧.xlsx": "a2", "index.html": "d2"}
+    src = {"DOC-P11": ["docs/01-requirements/shared/inquiries.yaml"], "DOC-R04": ["docs/01-requirements/03-system/data-model.yaml"]}
+    res = IK.compare(before, after, src, {"docs/01-requirements/shared/inquiries.yaml"})
+    assert res["docs"] == ["DOC-P11"] and res["unreasoned"] == [] and res["changed"] == 2
+    res = IK.compare(before, after | {"20-requirements/DOC-R04_データモデル.html": "c2"}, src, {"docs/01-requirements/shared/inquiries.yaml"})
+    assert res["unreasoned"] == ["20-requirements/DOC-R04_データモデル.html"]               # 書いていない原本の文書が変わった
+
+
+def test_置き場所の説明と_init(tmp_path):
+    root = _root(tmp_path)
+    assert IK.main(["--root", str(root), "--init"]) == 0
+    d = root / IK.INCOMING
+    assert (d / "minutes").is_dir() and (d / "inquiries").is_dir()
+    txt = (d / "README.md").read_text(encoding="utf-8")
+    assert "minutes/" in txt and "inquiries/" in txt and "doc_import.py" in txt

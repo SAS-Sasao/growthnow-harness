@@ -73,6 +73,7 @@ uv run python tools/render.py                   # 人が読む形（deliverables
 uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか（1 件 1 ファイルの個別の設計書も）。スライドは無い・古い・網羅の残りもエラー（spec-check の workflow でも見る）
 uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check）
 uv run python tools/doc_import.py               # 人が手で直した文書（deliverables/_incoming/）の直しを原本に戻す案。--apply で書き戻して作り直す（Skill doc-import）
+uv run python tools/intake.py                   # 議事録（_incoming/minutes/）・回答の入った問合せ一覧の Excel（_incoming/inquiries/）を取り込む案。--apply で書いて作り直す（Skill doc-import）
 uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と影響する範囲
 uv run python tools/estimate.py calc           # 見積の算出（規模 × 単位あたりの日数 × 単金）。diff で前回・WBS の積み上げとの差
 uv run python tools/subsystems.py status        # サブシステムごとの件数（大規模でシステム要件定義書を分けるとき。survey・suggest・apply は /req-team --mode 分割）
@@ -89,6 +90,7 @@ uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの�
 
 - **成果物一覧**: `deliverables/DOC-X01_成果物一覧.xlsx` と `deliverables/index.html` の先頭。目録は `docs/documents.yaml`（成果物 ID の付け方は同じファイルの `legend`。凡例のシートにも出る）
 - **置き場所**: 人が読む成果物は `deliverables/`（生成物・Git で管理・Pages の公開元）。工程ごとのフォルダ（`00-common`・`10-pm`・`20-requirements`・`30-design`・`40-test`・`50-build`・`60-infra`）は成果物 ID の工程の文字で決まる。共通の見た目は `deliverables/assets/`。`docs/` は原本の YAML・目録・様式と選択肢の設定で、人が直接読むものではない
+- **取込**（2026-12-20）: 人が置くものは全部 `deliverables/_incoming/` の下（直下は手で直した文書、`minutes/` は議事録、`inquiries/` は回答の入った問合せ一覧の Excel、`review/` はレビュー指摘表）。入口は `/doc-import` 1 つで、フォルダの種類で振り分ける。要件定義の PR がマージされた後でも取り込める。議事録・問合せの回答は `tools/intake.py`: 回答は問合せ一覧へ、決まったことは決定の記録へ、宿題は課題管理簿（`risks.yaml` の課題）へ、発言は入力の整理へ。**全成果物を横断して確かめるが、書き換えるのは影響の根拠を示せる項目だけ**（要件の項目は「影響の候補」として案に出すだけ。関係しそうなだけのものは「確かめた（変えない）」）。`--apply` は狙った値の範囲だけを書き、作り直しの前後で「理由の無い変化」が 0 件かを確かめる
 - **人が手で直した文書**: 生成物を直接直しても次の作り直しで消える。`deliverables/_incoming/` に生成したときの名前で置き、`/doc-import` で直しを原本の YAML に戻してから作り直す（取り込んだ文書と案は `_incoming/done/{日時}/`。名前が `_` のフォルダは Pages に出ず、render.py・visual_check は生成物として扱わない）
 - **文書の作り**: 表紙 → この文書について（目録の `purpose`・`summary`・`readers`）→ この文書の位置づけ（成果物の関連の図。目録の `phase`・`feeds`）→ 改版履歴（`docs/00-project/revisions.yaml` と承認のタグ）→ 目次（章「1.」・節「1-1」・項「1-1-1」）→ 本文。スライドの各枚の題の上に目次の項目、各節・各章の頭に冒頭の文（`lead`）。根拠は「RFP §1.3」「業務要件定義書 4 章」「本書 p.12」の形。表だけ・図だけの枚は警告、目次と見出しの食い違いは崩れ（致命）
 - **HTML の文書**: 章ごとに図（見せる層。目録の `figures`）→ 表（詳細の層）。表と図の中の ID は定義の行へのリンク（文書をまたいでも飛ぶ）。章に図も `no_figure`（要らない理由）も無いと spec_check が F1 で警告する

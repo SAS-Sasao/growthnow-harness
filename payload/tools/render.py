@@ -2065,7 +2065,9 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
     from openpyxl.styles import Alignment
     cols = [("id", "ID", 10), ("kind", "種類", 12), ("question", "問い", 60), ("proposal", "推す案", 50),
             ("source", "出典", 14), ("blocks", "止まるもの", 14), ("stage", "段", 8), ("due", "回答期限", 12),
-            ("status", "状態", 10), ("answer", "回答", 60), ("reflected_to", "反映先", 14)]
+            ("status", "状態", 10), ("answer", "回答", 60), ("_answered_on", "回答日", 12), ("_answered_by", "回答者", 16),
+            ("reflected_to", "反映先", 14)]
+    # 回答日・回答者は回答（answer）の answered_on・by から。客先がこの Excel に回答を書いて返すと、取込（tools/intake.py）が読み戻す
     rows_ = [x for x in (doc.get("items") or []) if isinstance(x, dict)]
     extra = [c for c in (("alternatives", "代案", 40), ("reason", "当てはまった理由", 40)) if any(r.get(c[0]) for r in rows_)]
     if extra:   # 共通の機能・画面の点検の「提案」（tools/common_check.py）がある問合せ一覧だけ、推す案の右に足す
@@ -2080,7 +2082,9 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
         ws.column_dimensions[c.column_letter].width = width
     for i, it in enumerate([x for x in (doc.get("items") or []) if isinstance(x, dict)], 2):
         for j, (key, _, _) in enumerate(cols, 1):
-            v = render_forms.flat(it.get(key))   # 人は呼び名・YAML の名前は出さない
+            ans = it.get("answer") if isinstance(it.get("answer"), dict) else {}
+            raw = ans.get("answered_on") if key == "_answered_on" else ans.get("by") if key == "_answered_by" else it.get(key)
+            v = render_forms.flat_short(raw) if key == "_answered_by" else render_forms.flat(raw)   # 人は呼び名・YAML の名前は出さない
             if key in says and v:
                 v = PROSE.prose(v)
             ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")
@@ -2735,7 +2739,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が目録に無い")
             elif rels_of.get(c["owner"]) and not made.get(c["owner"]):   # 原本はあるのに作れていない（元の YAML がまだ無い「未着手」は対象外）
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が作られていない")
-    return {"documents": [(d["id"], fs) for d, fs in written], "no_meta": sorted(no_meta), "orphans": orphans,
+    return {"documents": [(d["id"], fs) for d, fs in written], "sources": rels_of, "no_meta": sorted(no_meta), "orphans": orphans,
             "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "catalog": catalog,
             "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links}
 

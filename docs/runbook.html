@@ -81,7 +81,7 @@ main{min-width:0}
 <li><a href="#s-5-2-回目以降-改訂">5. 2 回目以降（改訂）</a></li>
 <li><a href="#s-6-PoC">6. PoC</a></li>
 <li><a href="#s-6-5-文書の壁打ち-doc-talk">6.5 文書の壁打ち（/doc-talk）</a></li>
-<li><a href="#s-6-6-手で直した文書の取り込み-doc-import">6.6 手で直した文書の取り込み（/doc-import）</a></li>
+<li><a href="#s-6-6-手で直した文書-議事録-問合せの回答の取り込み-doc-import">6.6 手で直した文書・議事録・問合せの回答の取り込み（/doc-import）</a></li>
 <li><a href="#s-6-7-見積の単金-作業日数-算出-estimate">6.7 見積の単金・作業日数・算出（/estimate）</a></li>
 <li><a href="#s-7-汎用版を直したとき-sync-projects">7. 汎用版を直したとき（/sync-projects）</a></li>
 <li><a href="#s-7-5-Skill-の一覧">7.5 Skill の一覧</a></li>
@@ -888,7 +888,7 @@ main{min-width:0}
 <p>汎用版の担当は、案件から要望を集めて汎用版を直し、<code>/sync-projects</code> で戻す。</p>
 <figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python bin/collect_feedback.py">uv run python bin/collect_feedback.py          <span class="cm"> # 未対応の要望を案件ごとに並べる</span></span><span class="ln cmd" data-text="uv run python bin/collect_feedback.py --all --json">uv run python bin/collect_feedback.py --all --json</span></code></pre></figure>
 
-<h2 id="s-6-6-手で直した文書の取り込み-doc-import">6.6 手で直した文書の取り込み（<code>/doc-import</code>）</h2>
+<h2 id="s-6-6-手で直した文書-議事録-問合せの回答の取り込み-doc-import">6.6 手で直した文書・議事録・問合せの回答の取り込み（<code>/doc-import</code>）</h2>
 <p>人が PowerPoint・Excel（HTML・Word も）で直接直した文書は、そのままでは次の作り直しで消える（生成物は原本の YAML から毎回作り直すため）。直した文書を決まった置き場所に置き、<code>/doc-import</code> で直しを原本の YAML に戻してから全文書を作り直す。同じ項目を使う他の文書（HTML・Excel・別の文書のスライド）にも直しが出る。</p>
 <figure class="file"><div class="file-bar"><span>流れ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="人が直した文書を deliverables/_incoming/ に置く（生成したときの名前のまま。例 DOC-R02_システム要件定義書.pptx）">人が直した文書を deliverables/_incoming/ に置く（生成したときの名前のまま。例 DOC-R02_システム要件定義書.pptx）</span><span class="ln" data-text="  → /doc-import: 取り込みの案（文書の場所 → 原本の項目 → 前と後）を見せる">  → /doc-import: 取り込みの案（文書の場所 → 原本の項目 → 前と後）を見せる</span><span class="ln" data-text="  → 人が承認（候補が複数の差は人が選ぶ。取り込めない差は原本か /doc-talk で直す）">  → 人が承認（候補が複数の差は人が選ぶ。取り込めない差は原本か /doc-talk で直す）</span><span class="ln" data-text="  → 原本の YAML に書き戻す → render.py で全文書を作り直す → spec_check・render --check・visual_check">  → 原本の YAML に書き戻す → render.py で全文書を作り直す → spec_check・render --check・visual_check</span><span class="ln" data-text="  → 置いた文書と案を deliverables/_incoming/done/{日時}/ に移す → コミット → ドラフトの PR">  → 置いた文書と案を deliverables/_incoming/done/{日時}/ に移す → コミット → ドラフトの PR</span></code></pre></figure>
 
@@ -922,6 +922,16 @@ main{min-width:0}
 <li>どの項目に戻すかは、文字の一致に、同じ行・図形の ID と名前・表の列の見出し・その文書の元の YAML かを重ねて決める（生成器は「どの項目から作ったか」を記録していない）。人の呼び名・文の中の名前は、元の項目（役割・短い名前）に戻す。ID は書き換えない</li>
 <li>書き戻しは値の文字の範囲だけを置き換える（コメント・並び・書き方は残る）。誰が直したかは原本には書かず、<code>done/{日時}/plan.md</code>（文書のプロパティの最終更新者か <code>--by</code>）と PR の本文に残す</li>
 <li><code>_incoming/</code> は名前が <code>_</code> で始まるので Pages に出ない。render.py・visual_check も生成物として扱わない</li>
+</ul>
+<p><strong>議事録と問合せの回答もここから取り込む</strong>（2026-12-20）。人が置くものは全部 <code>deliverables/_incoming/</code> の下に揃え、<code>/doc-import</code> がフォルダの種類で振り分ける（直下は手で直した文書、<code>minutes/</code> は議事録〈.md・.txt・.docx・.pdf〉、<code>inquiries/</code> は客先が回答を書いて返した問合せ一覧の Excel、<code>review/</code> はレビュー指摘表）。要件定義の PR がマージされた後でも、置けば取り込める。</p>
+<figure class="file"><div class="file-bar"><span>流れ（議事録・問合せの回答）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="議事録・回答の入った問合せ一覧の Excel を _incoming/minutes/・inquiries/ に置く">議事録・回答の入った問合せ一覧の Excel を _incoming/minutes/・inquiries/ に置く</span><span class="ln" data-text="  → render.py --check（前の生成物が原本と合っていること）">  → render.py --check（前の生成物が原本と合っていること）</span><span class="ln" data-text="  → tools/intake.py: 案（out/intake/plan.md）">  → tools/intake.py: 案（out/intake/plan.md）</span><span class="ln" data-text="      問合せの回答（INQ 番号で対応づける。回答・回答日・回答者・どこから）">      問合せの回答（INQ 番号で対応づける。回答・回答日・回答者・どこから）</span><span class="ln" data-text="      影響の候補（根拠あり。問合せの止まるもの・問合せを指す行・文が名指しした行。書き換えない）">      影響の候補（根拠あり。問合せの止まるもの・問合せを指す行・文が名指しした行。書き換えない）</span><span class="ln" data-text="      確かめた（変えない）（参照しているだけ・名前が出るだけ）">      確かめた（変えない）（参照しているだけ・名前が出るだけ）</span><span class="ln" data-text="      新しい問合せの候補・決まったこと・宿題・入力の整理・知らせ（客先が足した行と列など）">      新しい問合せの候補・決まったこと・宿題・入力の整理・知らせ（客先が足した行と列など）</span><span class="ln" data-text="  → 人が確かめる（plan.json の status を ok / skip、当てられない回答は inq に INQ 番号）">  → 人が確かめる（plan.json の status を ok / skip、当てられない回答は inq に INQ 番号）</span><span class="ln" data-text="  → tools/intake.py --apply --plan out/intake/plan.json">  → tools/intake.py --apply --plan out/intake/plan.json</span><span class="ln" data-text="      問合せ一覧の回答・決定の記録・課題管理簿・入力の整理・候補（merge で INQ）だけを書く。狙った値以外が変わっていないかを確かめる">      問合せ一覧の回答・決定の記録・課題管理簿・入力の整理・候補（merge で INQ）だけを書く。狙った値以外が変わっていないかを確かめる</span><span class="ln" data-text="      作り直しの前後を比べ、変わった生成物が「書いた原本を使う文書」だけか（理由の無い変化 0 件）を確かめる">      作り直しの前後を比べ、変わった生成物が「書いた原本を使う文書」だけか（理由の無い変化 0 件）を確かめる</span><span class="ln" data-text="  → 置いたものと案を _incoming/done/{日時}/{種類}/ に移す → 新しいブランチと PR（本文に取り込んだ件数・変わった問合せ・案のまま残したもの）">  → 置いたものと案を _incoming/done/{日時}/{種類}/ に移す → 新しいブランチと PR（本文に取り込んだ件数・変わった問合せ・案のまま残したもの）</span></code></pre></figure>
+
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（Skill の中で回すもの））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（Skill の中で回すもの）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/intake.py --init">uv run python tools/intake.py --init           <span class="cm"> # 置き場所（minutes/・inquiries/）と説明（README）を作る</span></span><span class="ln cmd" data-text="uv run python tools/intake.py">uv run python tools/intake.py                  <span class="cm"> # 取り込みの案を out/intake/plan.md・plan.json に出す（原本は変えない）</span></span><span class="ln cmd" data-text="uv run python tools/intake.py --apply --plan out/intake/plan.json">uv run python tools/intake.py --apply --plan out/intake/plan.json  <span class="cm"> # 人が確かめた案で書き、作り直し、done/ に移す</span></span></code></pre></figure>
+
+<ul>
+<li>書き換えるのは影響の根拠を示せる項目だけ（オーナー 2026-12-20「何でもかんでも更新すればいいわけではない。あくまでも影響がある個所を更新」）。問合せの回答を受けて要件をどう直すかは、案の「影響の候補」を見て人・<code>/doc-talk</code>・担当のチームが決める</li>
+<li>問合せ一覧の Excel には回答・回答日・回答者の列がある。客先が列や行を足していたら案の「知らせ」に出る（足した行は問合せの候補になる）</li>
+<li>議事録は「日時: 」の行と「確認事項」「要望」「決定事項」「宿題」の見出しで分ける。見出しの無い発言は、問合せの番号か問いの名前（「…」）があれば回答として扱い、無ければ取り込まない</li>
 </ul>
 <h2 id="s-6-7-見積の単金-作業日数-算出-estimate">6.7 見積の単金・作業日数・算出（<code>/estimate</code>）</h2>
 <p>見積の費用を、規模（画面数・機能数・帳票数・外部 IF 数など）× 規模の単位あたりの日数 × 単金 で出し直すときは <code>/estimate</code> を起動する。チームは編成しない（既定の上限は 30 分）。</p>
@@ -1078,7 +1088,7 @@ main{min-width:0}
 <tr>
 <td><code>/doc-import</code></td>
 <td>○</td>
-<td>人が手で直した文書（<code>deliverables/_incoming/</code> に置く）の直しを原本の YAML に取り込み、全文書を作り直して PR に積む</td>
+<td>取込の入口。<code>deliverables/_incoming/</code> に置いた手で直した文書・議事録・回答の入った問合せ一覧の Excel を原本の YAML に取り込み、全文書を作り直して PR に積む（マージの後でも）</td>
 <td>§6.6</td>
 </tr>
 <tr>

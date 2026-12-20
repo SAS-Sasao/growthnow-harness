@@ -188,7 +188,7 @@ items:
     stage: 設計                      # 要件（要件のタグ req/vN を止める）/ 設計（設計のタグ spec/vN を止める）/ 見積もり
     due: TBD
     status: 下書き                   # 下書き / 送付済み / 回答済み / 反映済み / 仮置き
-    answer: {source: "", text: ""}
+    answer: {source: "", text: "", answered_on: "", by: ""}   # by: 回答者（SH の ID か言葉）。問合せ一覧の Excel の回答日・回答者の列。客先が Excel に書いて返したものは /doc-import（tools/intake.py）が戻す
     reflected_to: []                 # 反映した要件の ID
 ```
 
@@ -951,6 +951,18 @@ PJ 計画書の 1 部の先頭に置く、フェーズ単位の日程。列は 1
 - 同じ行で **`name` と `label` が同じ文字**だと、見出しの無い所（スライドの図形）の直しはどちらの項目か決まらず「候補が複数」になる（表の列の見出しがあれば見出しで決まる）。`label` は図に出す短い名前なので、`name` と同じなら書かなくてよい
 - 取り込めない差（一覧に出る）: 行・図形・枚を足した・消した、生成器が数えた数（「機能 12 件」・手順の数）、複数の項目にまたがる直し、図（SVG）の中の文字、生成器が組み立てた文（「〜を通す」の言い回し）。原本の YAML を直すか `/doc-talk` で直す
 - 書き戻しは値の文字の範囲だけを置き換える（コメント・並び・`{…}` の書き方・引用符・`|` の複数行は残る）。誰が直したかは原本に書かず、`deliverables/_incoming/done/{日時}/plan.md`（文書のプロパティの最終更新者か `--by`）と PR の本文に残す
+
+### 議事録と問合せの回答の取込（`/doc-import` の `minutes/`・`inquiries/`。2026-12-20 追記）
+
+要件定義の PR がマージされた後に届いた議事録・問合せの回答は、`deliverables/_incoming/minutes/`（.md・.txt・.docx・.pdf）と `deliverables/_incoming/inquiries/`（客先が回答を書いて返した問合せ一覧の Excel）に置き、`tools/intake.py` で取り込む。原本に書くのは次だけで、**要件の項目は書き換えない**（回答・発言とのつながりを示せる項目を「影響の候補」として案に出し、直すのは人・/doc-talk・担当のチーム）。
+
+| 入るもの | 原本 | 書き方 |
+|---|---|---|
+| 問合せの回答 | `shared/inquiries.yaml` | 回答した行の `answer`（`source`・`text`・`answered_on`・`by`）と `status: 回答済み`。行は INQ 番号で対応づける（議事録は INQ 番号か「問いの名前」） |
+| 新しい問い | `shared/candidates/intake.yaml`（`C-TK-NN`）→ merge で INQ | 回答の中の問い（「？」）・客先が Excel に足した行・議事録の要望。`source` に入力の整理の行 |
+| 決まったこと | `00-project/decisions.yaml` | `decided_on` は開催日、`decided_by` は会議体の名前（会議体の一覧の `meetings` の名前に当てる）、`basis` に入力の整理の行と問合せ、`affects` は文が ID で名指しした項目だけ |
+| 宿題・課題 | `04-plan/risks.yaml`（`kind: 課題`、課題管理簿に出る） | `owner`（「担当: 」）・`due`（「期限: 」）・`status: 未着手`・`source` に入力の整理の行 |
+| 発言の記録 | `00-input/intake.yaml` | `kind`（回答・要望・決定・課題）・発言の文・`source: [{file: done/ の議事録, loc: "N 行目"}]`・`to`（行き先の INQ・DC・IS） |
 
 ### 詳細な WBS（`wbs`。2026-12-20 追記）
 

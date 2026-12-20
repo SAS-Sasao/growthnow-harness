@@ -25,6 +25,7 @@ L5 は工程ごとの既定の並び（KIND_STEPS。plan.yaml の wbs.kind_steps
   uv run python tools/wbs_plan.py from-requirements    # 要件の想定の画面・機能要件から仮の行（要件の承認の後）
   uv run python tools/wbs_plan.py deps                 # 作業の前後関係の破れを見せる（tools/wbs_deps.py）
   uv run python tools/wbs_plan.py deps --write         # 並べ替えと日付のずらしを plan.yaml に書く
+  （from-design・from-requirements の --write の後にも deps --write を回し、作った行を前後関係の矛盾なく置く）
 """
 from __future__ import annotations
 
@@ -592,7 +593,11 @@ def main(argv=None) -> int:
     if a.cmd == "deps":   # 作業の前後関係を確かめて直す（tools/wbs_deps.py。オーナー指摘 110）
         import wbs_deps
         return wbs_deps.run(pathlib.Path(a.root), a.write, PLAN)
-    return run(pathlib.Path(a.root), "design" if a.cmd == "from-design" else "req", a.write)
+    rc = run(pathlib.Path(a.root), "design" if a.cmd == "from-design" else "req", a.write)
+    if rc == 0 and a.write:   # 作った行を最初から前後関係の矛盾なく並べ、日付を置く（オーナー指摘 110）
+        import wbs_deps
+        wbs_deps.run(pathlib.Path(a.root), True, PLAN)
+    return rc
 
 
 if __name__ == "__main__":

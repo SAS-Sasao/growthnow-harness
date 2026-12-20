@@ -1,29 +1,44 @@
 #!/usr/bin/env python3
 """wbs_deps — WBS の作業の前後関係（先に終わっていないと始められない作業）を確かめ、直す（オーナー指摘 110・2026-12-20）。
 
-前後関係は 2 つから集める:
-1. 人が書いた先行: 行の `after: [先に終わる行の ID…]`
+目的は、出来上がった WBS（plan.yaml と Excel）に前後関係の矛盾が無いこと。前後関係は全部のフェーズの行と、フェーズをまたぐ行どうしに効かせる。
+
+前後関係の集め方:
+1. 人が書いた先行: 行の `after: [先に終わる行の ID…]`。導いた先行が実務に合わないときは `not_after: [ID…]` で外す（並行で始めてよい等）
    - 詳細な WBS（plan.yaml の wbs.items）の行の ID は `key`（wbs_plan が作った行は「impl:FN-001」の形。人の行は任意の名前を書く）
    - 大日程（schedule）の行の ID は WBS 番号（"3.6" など）。wbs.items の行から大日程の行を指してもよい
    - schedule の行は前の書き方の `depends_on` も after として読む
-2. 原本から導いた先行（実装の工程の行だけ）: 機能 F が使う（読む・変える・消す）データ E を作る機能が G だけなら、
-   F の実装の行は G の実装の行の後。データの作り手と使い手は次から引く
-   - 設計の CRUD（crud.yaml の fn・entity・ops。C が作る、R・U・D が使う）
-   - 機能要件のデータの行（kind: データ の inputs = 作る機能の名前、outputs = 使う機能の名前）。
-     CRUD のエンティティとは、名前から「（…）」と末尾の「のマスタ」「マスタ」「のデータ」「データ」を除いて突き合わせる
-   - 作り手は設計の CRUD にあればそれだけ、無ければ機能要件から。作り手が 2 つ以上なら導かない（どれの後かを決められない。after で書く）
-   機能 → 行: wbs_plan が作った行（key が impl:FN-…）と、実装のフェーズの人の行のうち作業範囲（scope）が機能の業務と同じもの
-   （同じ名前が無ければ、片方がもう片方の頭に当たるもの。「マスタ」と「マスタの管理」）。F と G の両方を受け持つ行は、その組では見ない
+2. 文書のつながり: 文書の目録（documents.yaml）の feeds（ある文書を元にする次の文書）で、元の文書の行が終わってから次の文書の行に入る。
+   - 行 → 文書: 行の成果物（deliverable）が文書の ID か、文書の名前か、「文書の名前（…）」（章や対象を括弧で足した形）
+   - 元の文書の行が前のフェーズ（同じフェーズなら wbs_plan の工程の順で前: 基本設計 → 詳細設計 → 実装 → 結合テスト → 総合テスト）のときだけ。
+     同じフェーズの同じ工程の文書どうしは章ごとに並行で進めるのが普通なので、導かない（要るなら after）
+   - 両方の行に作業範囲（scope）があって違う業務なら導かない（受注の要件 → 出荷の設計 は先行にしない。「共通」はどれにも当たる）
+   - 待つのは元の文書の行の最後の作業（客先の承認・指摘の修正）まで
+3. フェーズゲート: 大日程のフェーズ（一番上の段）の after に承認の行（gate を持つ行）があれば、そのフェーズの全部の行はゲートの行の後
+4. データ（実装の行だけ）: 機能 F が使う（読む・変える・消す）データ E を作る機能が G だけなら、F の実装の行は G の実装の行の後。
+   データの作り手と使い手は設計の CRUD（crud.yaml）と、機能要件のデータの行（kind: データ の inputs・outputs）から引く。
+   名前は「（…）」と末尾の「のマスタ」「マスタ」「のデータ」「データ」を除いて突き合わせる。作り手は設計の CRUD にあればそれだけ、
+   無ければ機能要件から。作り手が 2 つ以上なら導かない。機能 → 行は wbs_plan が作った impl:FN-… の行。それが無い機能だけ、
+   実装のフェーズの人の行のうち作業範囲が機能の業務と同じもの（無ければ頭が当たるもの）。両方を受け持つ行と、wbs_plan が作った
+   同じ L3 の行どうしは見ない
+5. 行の中の作業（L5）の順: 作成 → 内部レビュー → 内部指摘の修正 → 客先レビュー → 客先指摘の修正（wbs.steps と、wbs_plan の工程ごとの並び）
 
 確かめ（spec_check の W5）:
-- エラー: 先行の予定の終了 > 後続の予定の開始・前後関係の輪（A → B → A）・after の ID が無い・同じ key の行が 2 つ
-- 警告: 後続の行が先行の行より上にある（WBS の Excel の並び。wbs.items は Excel と同じ組み分けで、schedule は書いた順）
+- エラー: 先行の予定の終了 > 後続の予定の開始（同じ日はよい）・前後関係の輪・after の ID が無い・同じ key の行が 2 つ・
+  L5 の作業の並びが逆・前の作業の予定の終了 > 次の作業の予定の開始（作業ごとに日付を書いた行）
+- 警告: 後続の行が先行の行より上にある（WBS の Excel の並び。wbs.items は Excel と同じ組み分けで同じ領域の中だけ、schedule は書いた順）
 
-直し（wbs_plan.py deps --write）:
+直し（wbs_plan.py deps --write。from-design・from-requirements の --write の後にも自動で回し、作った行を最初から矛盾なく置く）:
 - wbs.items の行だけを直す（大日程 schedule は人が直す。見せるだけ）
-- 並び: 同じ親（フェーズ → 作業範囲 → タスク）の中で、先行を上へ並べ替える。動かすのは組（作業範囲・タスク・成果物の行）ごと
-- 日付: 後続の予定を、先行の予定の終了の次の営業日（土日と wbs.holidays を除く）へ後ろにずらす。期間（営業日の数）は保つ。前へは動かさない
-- 実績のある行・作業ごとに予定の日付を書いた行は動かさず、知らせる。人が書いた行（from の無い行）の日付を動かすときは、その旨を出す
+- 並び: 同じ親（フェーズ → 領域 → 作業範囲 → タスク）の中で、先行を含む組を、それを要る組の最初の行の直前へ動かす
+  （違う領域どうしは並行に進む組なので、並びは見ない）
+- 日付: 破れのある前後のつながり（行どうしの先行でつながる組）の中で、
+  - wbs_plan が仮に置いた行（from: 設計・要件の想定。実績なし）は、開始を先行の後へ遅らせ、終わりは保つ（期間が縮む。仮の日付のため）。
+    それでもフェーズの終わりを越える行が出るつながりだけ、仮の行を「置く日からフェーズの終わりまでの営業日 ÷ そこから後ろへ続く鎖の行の数」
+    まで詰めて置き直す
+  - 人が書いた行は、先行の予定の終了の次の営業日（土日と wbs.holidays を除く）へ後ろにずらす。期間（営業日の数）は保つ。前へは動かさない
+  - 作業ごとに日付を書いた行は、日付を書いた作業を前の作業の後ろへずらす（期間は保つ）。行ごとは動かさない
+  - 実績のある行・作業は動かさず、知らせる。フェーズの終わりを越えたら知らせる
 """
 from __future__ import annotations
 
@@ -205,7 +220,7 @@ def norm_entity(name: str) -> str:
     return t
 
 
-def data_links(root: pathlib.Path, catalog: dict) -> tuple[dict[str, dict], dict[str, str]]:
+def data_links(root: pathlib.Path, catalog: dict) -> tuple[dict[str, dict], dict[str, str], object]:
     """データ（正規化した名前）→ {"name", "make": {機能: 出どころ}, "use": {機能: 出どころ}, "make_from": "設計"|"要件"}、機能 → 名前。"""
     import design_books as DB
     proj = WS_load(root / "project.yaml")
@@ -252,7 +267,23 @@ def data_links(root: pathlib.Path, catalog: dict) -> tuple[dict[str, dict], dict
         make = (a or {}).get("make") or (b or {}).get("make") or {}
         use = {**((b or {}).get("use") or {}), **((a or {}).get("use") or {})}
         out[k] = {"name": (a or b)["name"], "make": make, "use": use}
-    return out, fname
+    return out, fname, m
+
+
+def business_of(m, fid: str) -> str:
+    """機能の業務の名前（機能要件の業務要件の業務 → 画面の業務。無ければ「共通」。wbs_plan の L2 と同じ決め方）。"""
+    import design_books as DB
+    fr = m.fr.get(fid) or {}
+    for b in DB.as_list(fr.get("br")):
+        p = m.bp.get(s((m.br.get(s(b)) or {}).get("process")))
+        if p:
+            return s(p.get("name"))
+    for sc in m.fr_screens.values():
+        if fid in [s(x) for x in DB.as_list(sc.get("functions"))]:
+            for b in DB.as_list(sc.get("bp")):
+                if m.bp.get(s(b)):
+                    return s(m.bp[s(b)].get("name"))
+    return "共通"
 
 
 def WS_load(p: pathlib.Path):
@@ -262,8 +293,106 @@ def WS_load(p: pathlib.Path):
         return None
 
 
-def derived_edges(root: pathlib.Path | None, plan: dict, catalog: dict | None, all_: list[Node]) -> tuple[list[Edge], list[str]]:
-    """原本から導いた実装の行どうしの先行と、導けなかったことの知らせ。"""
+def derived_edges(root: pathlib.Path | None, plan: dict, catalog: dict | None, all_: list[Node],
+                  by_id: dict[str, Node] | None = None) -> tuple[list[Edge], list[str]]:
+    """原本から導いた先行（ゲート → 文書のつながり → データの順。同じ組は先のものの理由）と、導けなかったことの知らせ。"""
+    import wbs_plan as WP
+    if root is not None and not catalog:
+        catalog = WS_load(root / WP.CATALOG) or WS_load(WP.ROOT / WP.CATALOG) or {}
+    edges = gate_edges(plan, all_)
+    de, dn = doc_edges(plan, catalog or {}, all_)
+    da, notes = data_edges(root, plan, catalog or {}, all_)
+    return edges + de + da, dn + notes
+
+
+def phase_rank(plan: dict) -> dict[str, int]:
+    return {no: i for i, (no, *_) in enumerate(WS.phases_of(plan))}
+
+
+def stage_of(n: Node) -> int | None:
+    """wbs_plan が作った行の工程の順（基本設計 0・詳細設計 1・実装 2・結合テスト 3・総合テスト 4・移行 5）。人の行は None。"""
+    import wbs_plan as WP
+    k = s(n.raw.get("key"))
+    vals = list(WP.PREFIX.values())
+    pre = k.split(":")[0] if ":" in k else ""
+    return vals.index(pre) if pre in vals and s(n.raw.get("from")) in TOOL_FROM else None
+
+
+def earlier(p: Node, q: Node, rank: dict[str, int]) -> bool:
+    """p の行が q の行より前の工程か（前のフェーズ。同じフェーズなら wbs_plan の工程の順で前）。"""
+    a, b = rank.get(p.phase), rank.get(q.phase)
+    if a is None or b is None:
+        return False
+    if a != b:
+        return a < b
+    sp, sq = stage_of(p), stage_of(q)
+    return sp is not None and sq is not None and sp < sq
+
+
+def same_scope(p: Node, q: Node) -> bool:
+    a, b = s(p.raw.get("scope")), s(q.raw.get("scope"))
+    return not a or not b or "共通" in (a, b) or a == b or a.startswith(b) or b.startswith(a)
+
+
+def doc_of(it: dict, docs: list[tuple[str, str]]) -> str:
+    """行の成果物 → 文書の ID（ID そのもの・名前・「名前（…）」。長い名前が先）。当たらなければ空。"""
+    d = s(it.get("deliverable"))
+    if not d:
+        return ""
+    best = ("", "")
+    for did, name in docs:
+        if d == did:
+            return did
+        if name and (d == name or d.startswith(name + "（") or d.startswith(name + "(")) and len(name) > len(best[1]):
+            best = (did, name)
+    return best[0]
+
+
+def doc_edges(plan: dict, catalog: dict, all_: list[Node]) -> tuple[list[Edge], list[str]]:
+    """文書の目録の feeds から: 元の文書の行（前の工程）が終わってから、次の文書の行に入る。"""
+    docs_raw = [d for d in (catalog.get("documents") or []) if isinstance(d, dict) and s(d.get("id"))]
+    docs = [(s(d["id"]), s(d.get("name"))) for d in docs_raw]
+    name = dict(docs)
+    rank = phase_rank(plan)
+    rows: dict[str, list[Node]] = {}
+    for n in all_:
+        if n.kind == "item":
+            did = doc_of(n.raw, docs)
+            if did:
+                rows.setdefault(did, []).append(n)
+    edges: dict[tuple[str, str], Edge] = {}
+    for d in docs_raw:
+        a = s(d["id"])
+        for f in as_list(d.get("feeds")):
+            b = s(f.get("to") if isinstance(f, dict) else f)
+            what = s(f.get("what")) if isinstance(f, dict) else ""
+            why = (f"「{name.get(b, b)}」は「{name.get(a, a)}」を元にする" + (f"（{what}）" if what else "")
+                   + "。元の文書は最後の作業（客先の承認と指摘の修正）まで終えてから")
+            for p in rows.get(a, []):
+                for q in rows.get(b, []):
+                    if p is not q and earlier(p, q, rank) and same_scope(p, q):
+                        edges.setdefault((p.id, q.id), Edge(p.id, q.id, why, False))
+    return list(edges.values()), []
+
+
+def gate_edges(plan: dict, all_: list[Node]) -> list[Edge]:
+    """大日程のフェーズの after にフェーズゲート（gate を持つ行）があれば、そのフェーズの全部の行はゲートの後。"""
+    gates = {n.id: n for n in all_ if n.kind == "schedule" and s(n.raw.get("gate"))}
+    tops = {n.id: n for n in all_ if n.kind == "schedule" and "." not in n.id}
+    out = []
+    for n in all_:
+        if n.kind != "item" or n.phase not in tops:
+            continue
+        top = tops[n.phase]
+        for ref in as_list(top.raw.get("after")) + as_list(top.raw.get("depends_on")):
+            g = gates.get(s(ref))
+            if g:
+                out.append(Edge(g.id, n.id, f"フェーズ「{top.name}」は「{g.name}」（承認のタグ {s(g.raw.get('gate'))}）の後に始める", False))
+    return out
+
+
+def data_edges(root: pathlib.Path | None, plan: dict, catalog: dict, all_: list[Node]) -> tuple[list[Edge], list[str]]:
+    """原本のデータの作り手と使い手から導いた、実装の行どうしの先行と、導けなかったことの知らせ。"""
     if root is None:
         return [], []
     import wbs_plan as WP
@@ -271,18 +400,18 @@ def derived_edges(root: pathlib.Path | None, plan: dict, catalog: dict | None, a
     if IMPL not in pk:
         return [], []
     impl = pk[IMPL]["phase"]
-    catalog = catalog or WS_load(root / WP.CATALOG) or WS_load(WP.ROOT / WP.CATALOG) or {}
-    links, fname = data_links(root, catalog)
+    links, fname, model = data_links(root, catalog)
     if not links:
         return [], []
-    src = WP.Source(root, catalog, "design")
     items = [n for n in all_ if n.kind == "item" and n.phase == impl]
     biz: dict[str, str] = {}
 
     def rows_of(fid: str) -> list[Node]:
         out = [n for n in items if s(n.raw.get("key")) == f"impl:{fid}"]
+        if out:   # wbs_plan が作った機能ごとの行があれば、それで見る（同じ業務の人の大まかな行とは重なるので使わない）
+            return out
         if fid not in biz:
-            biz[fid] = src.business_of_fn(fid)
+            biz[fid] = business_of(model, fid)
         b = biz[fid]
         if b and b != "共通":
             hum = [n for n in items if n.human and s(n.raw.get("scope"))]
@@ -333,8 +462,66 @@ def collect(plan: dict, root: pathlib.Path | None = None, catalog: dict | None =
     hum, unknown = human_edges(plan, by_id, all_)
     der, notes = derived_edges(root, plan, catalog, all_)
     seen = {(e.pred, e.succ) for e in hum}
-    edges = hum + [e for e in der if (e.pred, e.succ) not in seen]
-    return {"by_id": by_id, "nodes": all_, "dup": dup, "edges": edges, "unknown": unknown, "notes": notes}
+    off = {(by_id[s(r)].id, n.id) for n in all_ for r in as_list(n.raw.get("not_after")) if s(r) in by_id}
+    for n in all_:
+        for r in as_list(n.raw.get("not_after")):
+            if s(r) and s(r) not in by_id:
+                unknown.append(f"「{n.label()}」の not_after「{s(r)}」が、詳細な WBS の行の key にも大日程の WBS 番号にも無い")
+    edges = list(hum)
+    for e in der:
+        if (e.pred, e.succ) not in seen and (e.pred, e.succ) not in off:
+            seen.add((e.pred, e.succ))
+            edges.append(e)
+    return {"by_id": by_id, "nodes": all_, "dup": dup, "edges": edges, "unknown": unknown, "notes": notes,
+            "steps": step_issues(plan, all_)}
+
+
+# ---------------------------------------------------------------- 行の中の作業（L5）の順
+ROUND = re.compile(r"[（(]\s*(\d+)\s*回目\s*[）)]\s*$")
+
+
+def step_orders(plan: dict) -> list[list[str]]:
+    import wbs_plan as WP
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
+    seqs = [list(wbs.get("steps") or WS.DEFAULT_STEPS)] + [list(v["steps"]) for v in WP.KIND_STEPS.values()]
+    return [q for i, q in enumerate(seqs) if q not in seqs[:i]]
+
+
+def step_key(name: str, order: list[str]) -> tuple[int, int] | None:
+    m = ROUND.search(name)
+    base = ROUND.sub("", name).strip()
+    return (int(m.group(1)) if m else 1, order.index(base)) if base in order else None
+
+
+def step_issues(plan: dict, all_: list[Node]) -> dict:
+    """{"order": [(行, 文)], "dates": [(行, 前の作業の添字, 次の作業の添字, 前の作業, 次の作業)]}。
+    並び: 行の作業の名前を、いちばん多く当たる既定の並び（wbs.steps と wbs_plan の工程ごとの並び）で比べる（「（2 回目）」は 2 周目）。
+    日付: 前の作業の予定の終了 > 次の作業の予定の開始（どちらかに日付を書いたときだけ。割り振りだけなら重ならない）。"""
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
+    orders = step_orders(plan)
+    out = {"order": [], "dates": []}
+    for n in all_:
+        steps = n.raw.get("steps") if n.kind == "item" else None
+        if not isinstance(steps, list) or len(steps) < 2:
+            continue
+        names = [s(x.get("step")) if isinstance(x, dict) else s(x) for x in steps]
+        order = max(orders, key=lambda q: sum(ROUND.sub("", x).strip() in q for x in names))
+        best = None
+        for nm in names:
+            k = step_key(nm, order)
+            if k is None:
+                continue
+            if best and k < best[1]:
+                out["order"].append((n, f"「{n.label()}」の作業の並びで「{nm}」が「{best[0]}」の後に書かれている（{' → '.join(order)} の順）。"
+                                        "作業の並びを人が直す"))
+            elif not best or k >= best[1]:
+                best = (nm, k)
+        ex = WS.expand(n.raw, wbs)
+        for i in range(1, len(ex)):
+            a, b = ex[i - 1], ex[i]
+            if a["end"] and b["start"] and a["end"] > b["start"] and (a["explicit"] or b["explicit"]):
+                out["dates"].append((n, i - 1, i, a, b))
+    return out
 
 
 def cycles(edges: list[Edge]) -> list[list[str]]:
@@ -425,13 +612,18 @@ def check(plan: dict, root: pathlib.Path | None = None, catalog: dict | None = N
         if p.kind == q.kind and above(q, p):
             out.append(("warn", CODE, f"「{q.label()}」が、先に要る「{p.label()}」より上の行にある（{e.why}）。"
                                       + ("wbs_plan.py deps --write で並べ替えられる" if q.kind == "item" else "大日程の行は人が並べ替える")))
+    for n, msg in c["steps"]["order"]:
+        out.append(("error", CODE, msg))
+    for n, i, j, a, b in c["steps"]["dates"]:
+        how = "wbs_plan.py deps --write で後ろへずらせる" if b["explicit"] and not (b["actual_start"] or b["actual_end"]) else "人が直す"
+        out.append(("error", CODE, f"「{n.label()}」の作業「{b['step']}」の予定の開始 {b['start']} が、前の作業「{a['step']}」の予定の終了 {a['end']} より前。{how}"))
     return out
 
 
 def above(q: Node, p: Node) -> bool:
-    """q が p より上（Excel の並び。違うフェーズのシートどうしは比べない）。"""
+    """q が p より上（Excel の並び）。違うフェーズのシートどうしと、違う領域（アプリ・インフラ・共通。並行に進む組）どうしは比べない。"""
     if q.kind == "item":
-        return bool(q.pos and p.pos and q.pos[0] == p.pos[0] and q.pos[1:] < p.pos[1:])
+        return bool(q.pos and p.pos and q.pos[:2] == p.pos[:2] and q.pos[2:] < p.pos[2:])
     return q.pos < p.pos
 
 
@@ -475,19 +667,43 @@ def add_work(a: dt.date, n: int, hol: set) -> dt.date:
 
 
 def plan_fix(plan: dict, root: pathlib.Path | None = None, catalog: dict | None = None) -> dict:
-    """{"moves": [(行, 旧開始, 旧終了, 新開始, 新終了, 理由)], "kept": [(行, 理由)], "order": [items の添字の新しい並び],
-    "reorders": [文], "loops": [...], "schedule": [大日程の破れの文], "notes": [...]}。"""
+    """{"moves": [(行, 旧開始, 旧終了, 新開始, 新終了, 理由)], "steps": [(行, 作業の添字, 作業の名前, 旧開始, 旧終了, 新開始, 新終了)],
+    "kept": [(行, 理由)], "order": [items の添字の新しい並び], "ops", "reorders": [文], "loops", "schedule": [大日程の破れの文], "notes"}。"""
     c = collect(plan, root, catalog)
     by_id, edges = c["by_id"], c["edges"]
     loops = cycles(edges)
     in_loop = {x for lp in loops for x in lp}
     hol = workdays(plan)
+    phases = {p[0]: p for p in WS.phases_of(plan)}
+    live = [e for e in edges if e.pred not in in_loop and e.succ not in in_loop]
     preds: dict[str, list[Edge]] = {}
-    for e in edges:
+    for e in live:
         preds.setdefault(e.succ, []).append(e)
-    # 日付: 輪の外の行を、先行から順に（トポロジカル順）
-    order = topo([n.id for n in c["nodes"] if n.id not in in_loop], [e for e in edges if e.pred not in in_loop and e.succ not in in_loop])
-    new = {n.id: (n.start, n.end) for n in c["nodes"]}
+    # 破れのある前後のつながり（行どうしの先行でつながる組。大日程の行ではつながない）
+    comp = components([n.id for n in c["nodes"] if n.kind == "item"],
+                      [e for e in live if by_id[e.pred].kind == "item" and by_id[e.succ].kind == "item"])
+    broken = {comp[e.succ] for e in live if by_id[e.succ].kind == "item" and by_id[e.pred].end and by_id[e.succ].start
+              and by_id[e.pred].end > by_id[e.succ].start}
+    slot = ahead(c["nodes"], live)
+    order = topo([n.id for n in c["nodes"] if n.id not in in_loop], live)
+    # 1 回目は仮の行の開始だけを遅らせる（終わりは保つ）。フェーズの終わりを越える行が出たつながりだけ、仮の行の期間を詰めてやり直す
+    moves, kept, sched = place(c["nodes"], by_id, order, preds, comp, broken, set(), slot, phases, hol)
+    over = {comp[n.id] for n, _, _, _, ne, _ in moves if n.kind == "item" and ne and phases.get(n.phase) and phases[n.phase][3]
+            and ne > phases[n.phase][3]}
+    if over:
+        moves, kept, sched = place(c["nodes"], by_id, order, preds, comp, broken, over, slot, phases, hol)
+    step_moves, step_kept = fix_steps(plan, c["steps"]["dates"], hol)
+    kept += step_kept
+    items = (plan.get("wbs") or {}).get("items") or []
+    seq, reorders, ops = reorder(items, c["nodes"], edges, in_loop)
+    return {"moves": moves, "steps": step_moves, "kept": kept, "order": seq, "ops": ops, "reorders": reorders, "loops": loops,
+            "schedule": sched, "notes": c["notes"], "edges": edges, "by_id": by_id}
+
+
+def place(nodes, by_id, order, preds, comp, broken, compact, slot, phases, hol):
+    """日付を先行から順に置く。(moves, kept, sched)。compact のつながりの仮の行は、置く日からフェーズの終わりまでの営業日を、
+    そこから後ろへ続く鎖の行の数で割った長さまで詰める。"""
+    new = {n.id: (n.start, n.end) for n in nodes}
     moves, kept, sched = [], [], []
     for nid in order:
         n = by_id[nid]
@@ -499,26 +715,106 @@ def plan_fix(plan: dict, root: pathlib.Path | None = None, catalog: dict | None 
             pe = new[e.pred][1]
             if pe and pe > st and (need is None or next_work(pe, hol) > need):
                 need, why = next_work(pe, hol), (by_id[e.pred], e.why)
+        tool = n.kind == "item" and not n.human and not n.fixed and en
+        if tool and comp.get(nid) in compact:
+            ns = need or st
+            ph = phases.get(n.phase)
+            left = count_work(ns, ph[3], hol) if ph and ph[3] and ph[3] >= ns else 1
+            span = max(1, min(count_work(st, en, hol), left // slot.get(nid, 1)))
+            ne = add_work(ns, span, hol)
+            if (ns, ne) != (st, en):
+                new[nid] = (ns, ne)
+                why_t = f"「{why[0].label()}」の後（{why[1]}）" if need else "前後のつながりをフェーズの中に収めるため、仮の期間を詰めた"
+                moves.append((n, st, en, ns, ne, why_t + overflow(n, ne, phases)))
+            continue
         if need is None:
             continue
         if n.kind == "schedule":
             sched.append(f"大日程「{n.label()}」の開始 {st} が「{why[0].label()}」の終了より前（{why[1]}）。大日程は人が直す")
             continue
         if n.fixed:
-            kept.append((n, "実績があるか作業ごとに予定の日付を書いた行なので動かさない（人が直す）"))
+            kept.append((n, "実績があるか作業ごとに予定の日付を書いた行なので、行ごとは動かさない（人が直す）"))
             continue
-        span = count_work(st, en, hol) if en else 1
-        ns = need
-        ne = add_work(ns, span, hol) if en else None
+        if tool and en >= need:   # 仮の行は終わりを保って開始だけ遅らせる
+            ns, ne = need, en
+        else:
+            span = count_work(st, en, hol) if en else 1
+            ns, ne = need, (add_work(need, span, hol) if en else None)
         new[nid] = (ns, ne)
-        ph = next((p for p in WS.phases_of(plan) if p[0] == n.phase), None)
-        over = f"。フェーズ {ph[0]}「{ph[1]}」の終わり {ph[3]} を越える（期間か担当の割り振りを人が見直す）" if ph and ph[3] and ne and ne > ph[3] else ""
-        moves.append((n, st, en, ns, ne, f"「{why[0].label()}」の後（{why[1]}）{over}"))
-    # 並び
-    items = (plan.get("wbs") or {}).get("items") or []
-    seq, reorders, ops = reorder(items, c["nodes"], edges, in_loop)
-    return {"moves": moves, "kept": kept, "order": seq, "ops": ops, "reorders": reorders, "loops": loops, "schedule": sched,
-            "notes": c["notes"], "edges": edges, "by_id": by_id}
+        moves.append((n, st, en, ns, ne, f"「{why[0].label()}」の後（{why[1]}）{overflow(n, ne, phases)}"))
+    return moves, kept, sched
+
+
+def overflow(n: Node, ne: dt.date | None, phases: dict) -> str:
+    ph = phases.get(n.phase)
+    if ph and ph[3] and ne and ne > ph[3]:
+        return f"。フェーズ {ph[0]}「{ph[1]}」の終わり {ph[3]} を越える（期間か担当の割り振りを人が見直す）"
+    return ""
+
+
+def components(ids: list[str], edges: list[Edge]) -> dict[str, int]:
+    parent = {i: i for i in ids}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for e in edges:
+        if e.pred in parent and e.succ in parent:
+            parent[find(e.pred)] = find(e.succ)
+    roots: dict[str, int] = {}
+    return {i: roots.setdefault(find(i), len(roots)) for i in ids}
+
+
+def ahead(nodes: list[Node], edges: list[Edge]) -> dict[str, int]:
+    """行 → 同じフェーズの中で、その行から後ろへ続くいちばん長い先行の鎖の行の数（自分を含む）。"""
+    by = {n.id: n for n in nodes}
+    nxt: dict[str, list[str]] = {}
+    for e in edges:
+        p, q = by[e.pred], by[e.succ]
+        if p.kind == q.kind == "item" and p.phase == q.phase:
+            nxt.setdefault(p.id, []).append(q.id)
+    depth: dict[str, int] = {}
+
+    def longest(v, seen=()):
+        if v in depth:
+            return depth[v]
+        if v in seen:
+            return 1
+        d = 1 + max((longest(w, seen + (v,)) for w in nxt.get(v, [])), default=0)
+        depth[v] = d
+        return d
+
+    return {n.id: longest(n.id) for n in nodes if n.kind == "item"}
+
+
+def fix_steps(plan: dict, issues: list, hol: set) -> tuple[list, list]:
+    """日付を書いた作業を、前の作業の予定の終了の次の営業日へずらす（期間は保つ。後の作業も順に）。"""
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
+    moves, kept, done = [], [], set()
+    for n, *_ in issues:
+        if n.id in done:
+            continue
+        done.add(n.id)
+        ex = WS.expand(n.raw, wbs)
+        prev_end = None
+        for i, x in enumerate(ex):
+            st, en = x["start"], x["end"]
+            if not (en or st):
+                continue
+            if prev_end and st and prev_end > st:
+                if not x["explicit"] or x["actual_start"] or x["actual_end"]:
+                    kept.append((n, f"作業「{x['step']}」は日付を書いていないか実績があるので動かさない（人が直す）"))
+                    prev_end = max(prev_end, en or st)
+                    continue
+                ns = next_work(prev_end, hol)
+                ne = add_work(ns, count_work(st, en, hol), hol) if en else None
+                moves.append((n, i, x["step"], st, en, ns, ne))
+                st, en = ns, ne
+            prev_end = max(prev_end, en or st) if prev_end else (en or st)
+    return moves, kept
 
 
 def topo(ids: list[str], edges: list[Edge]) -> list[str]:
@@ -561,6 +857,8 @@ def reorder(items: list, nodes: list[Node], edges: list[Edge], in_loop: set) -> 
             continue
         kp, kq = key_of[p.idx], key_of[q.idx]
         lv = next(n for n in range(4) if kp[n] != kq[n])
+        if lv == 0:   # 違う領域どうしは並べ替えない（並行に進む組。Excel の並びは領域ごと）
+            continue
         cons.setdefault((phase_of[p.idx],) + kp[:lv], []).append((kp[lv], kq[lv]))
     names = ("領域", "作業範囲", "タスク", "成果物")
     for parent in sorted(cons, key=len):   # 上の段の親から
@@ -677,6 +975,39 @@ def set_date(text: str, key: str, old: dt.date, new: dt.date, ind: str) -> tuple
     return text, False
 
 
+def set_step_date(text: str, name: str, os_, oe, ns, ne) -> tuple[str, bool]:
+    """行の文字の中の steps の「step: name」の作業（流れの形 {…} かブロックの形）の start・end を替える。"""
+    m = re.search(r"step:\s*(['\"]?)" + re.escape(name) + r"\1\s*(?:[,}\n#]|$)", text)
+    if not m:
+        return text, False
+    o = text.rfind("{", 0, m.start())
+    if o != -1 and "\n" not in text[o:m.start()].replace(" ", "") and text[o:m.start()].strip("{ ") == "":
+        close = text.index("}", m.end() - 1)
+        a, b = o, close
+    else:   # ブロックの形: 「- step: name」の行から、同じか浅い字下げの行まで
+        ls = text.rfind("\n", 0, m.start()) + 1
+        lead = len(text[ls:m.start()]) - len(text[ls:m.start()].lstrip(" "))   # 「-」の位置
+        b = len(text)
+        pos = text.find("\n", m.start())
+        while pos != -1:
+            nxt = text.find("\n", pos + 1)
+            line = text[pos + 1: nxt if nxt != -1 else len(text)]
+            if line.strip() and len(line) - len(line.lstrip(" ")) <= lead:
+                b = pos
+                break
+            pos = nxt
+        a = ls
+    seg = text[a:b]
+    for key, old, new in (("start", os_, ns), ("end", oe, ne)):
+        if old and new and old != new:
+            seg2 = re.sub(r"(?<![\w])" + key + r":\s*" + DATE_RE, lambda mm, old=old, new=new: mm.group(0).replace(old.isoformat(), new.isoformat())
+                          if mm.group(2) == old.isoformat() else mm.group(0), seg, count=1)
+            if seg2 == seg:
+                return text, False
+            seg = seg2
+    return text[:a] + seg + text[b:], True
+
+
 def top_level(text: str, at: int, ind: str, flow: bool) -> bool:
     """at の位置が行の直下の鍵か。流れの形（- {...}）は括弧の深さが 1、ブロックの形は括弧の外で字下げが行の鍵の位置。"""
     d, q = 0, None
@@ -725,6 +1056,14 @@ def write(path: pathlib.Path, fx: dict) -> tuple[int, int, list[str]]:
             moved += 1
         else:
             fail.append(f"「{n.label()}」の日付の書き方が読めず、直さなかった")
+    for n, i, name, os_, oe, ns, ne in fx.get("steps", []):
+        k = item_chunks[n.idx]
+        text = "\n".join(ch[k][1])
+        text, ok = set_step_date(text, name, os_, oe, ns, ne)
+        if ok:
+            ch[k] = ("item", text.split("\n"))
+        else:
+            fail.append(f"「{n.label()}」の作業「{name}」の日付の書き方が読めず、直さなかった")
     # 並び: 「この行たちを、あの行の直前へ」を順に当てる（浅いコメントと空行は動かさない）
     tokens: list = [("fixed", body) if k == "fixed" else ("item", item_chunks.index(n)) for n, (k, body) in enumerate(ch)]
     bodies = {i: ch[k][1] for i, k in enumerate(item_chunks)}
@@ -765,10 +1104,12 @@ def run(root: pathlib.Path, do_write: bool, plan_rel: str) -> int:
         print(f"  ほか {len(warns) - 20} 件")
     for m in fx["notes"]:
         print(f"  導けなかった: {m}")
-    print(f"  直す案: 日付を後ろへずらす行 {len(fx['moves'])}・並べ替え {len(fx['reorders'])} か所")
+    print(f"  直す案: 日付を動かす行 {len(fx['moves'])}・ずらす作業 {len(fx['steps'])}・並べ替え {len(fx['reorders'])} か所")
     for n, os_, oe, ns, ne, why in fx["moves"]:
-        tag = "【人が書いた日付】" if n.human else ""
-        print(f"  ずらす{tag}: 「{n.label()}」 {os_}〜{oe} → {ns}〜{ne}（{why}）")
+        tag = "【人が書いた日付】" if n.human else "【仮の日付】"
+        print(f"  動かす{tag}: 「{n.label()}」 {os_}〜{oe} → {ns}〜{ne}（{why}）")
+    for n, i, name, os_, oe, ns, ne in fx["steps"]:
+        print(f"  作業をずらす: 「{n.label()}」の「{name}」 {os_}〜{oe} → {ns}〜{ne}（前の作業の後）")
     for n, why in fx["kept"]:
         print(f"  動かさない: 「{n.label()}」 {why}")
     for m in fx["reorders"]:
@@ -778,15 +1119,18 @@ def run(root: pathlib.Path, do_write: bool, plan_rel: str) -> int:
     if fx["loops"]:
         print(f"  輪になっている組が {len(fx['loops'])} つあり、その行は直さない（after を直す）")
     if not do_write:
-        if fx["moves"] or fx["reorders"]:
+        if fx["moves"] or fx["reorders"] or fx["steps"]:
             print("  （--write で plan.yaml に書く）")
+        return 1 if errs else 0
+    if not (fx["moves"] or fx["reorders"] or fx["steps"]):
+        print(f"  書いた: {plan_rel} は直すところが無い")
         return 1 if errs else 0
     n_mv, n_ro, fail = write(path, fx)
     for m in fail:
         print(f"  書けなかった: {m}")
     human = [n for n, *_ in fx["moves"] if n.human]
-    print(f"  書いた: {plan_rel} の {n_mv} 行の日付を後ろへずらし、{n_ro} 行を上へ動かした"
-          + (f"。人が書いた日付を {len(human)} 行動かした（確かめる）" if human else ""))
+    print(f"  書いた: {plan_rel} の {n_mv} 行の日付を動かし（wbs_plan が仮に置いた日付 {n_mv - len(human)}・人が書いた日付 {len(human)}）、"
+          f"作業の日付を {len(fx['steps'])} つ後ろへずらし、{n_ro} 行を上へ動かした" + ("。人が書いた日付を動かした行を確かめる" if human else ""))
     rest = [m for lv, _, m in check(WS_load(path), root) if lv == "error"]
     print(f"  直した後の破れ: エラー {len(rest)} 件" + ("（実績のある行・大日程・輪は人が直す）" if rest else ""))
     return 0

@@ -151,10 +151,15 @@ def test_設計の_CRUD_があれば作り手は_CRUD_から_同じ画面の機�
     assert "設計の CRUD（R）" in pairs[("impl:FN-034", "impl:FN-001")] and "「商品」を作るのは「商品のマスタの管理」だけ" in pairs[("impl:FN-034", "impl:FN-001")]
     # 照会は受注を読むが、登録と同じ画面（L3）の行なので導かない
     assert ("impl:FN-001", "impl:FN-009") not in pairs
-    # 機能 → 行: impl の key の行と、作業範囲が業務と同じ（同じ名前が無ければ頭が当たる「マスタ」⊂「マスタの管理」）人の行
+    # 機能 → 行: impl の key の行があればそれだけ（同じ業務の人の大まかな行とは重なるので使わない）
     by = {n.id: n for n in c["nodes"]}
     assert by["#0"].name.startswith("受注の実装") and by["#1"].name.startswith("マスタの実装")
-    assert {("impl:FN-034", "#0"), ("#1", "impl:FN-001"), ("#1", "#0")} <= set(pairs)
+    assert not {("impl:FN-034", "#0"), ("#1", "impl:FN-001"), ("#1", "#0")} & set(pairs)
+    # impl の行が無い機能は、作業範囲が業務と同じ（同じ名前が無ければ頭が当たる「マスタ」⊂「マスタの管理」）人の行で見る
+    plan2 = _plan(root)
+    plan2["wbs"]["items"] = [x for x in plan2["wbs"]["items"] if x.get("key") != "impl:FN-034"]
+    pairs2 = {(e.pred, e.succ) for e in D.collect(plan2, root)["edges"]}
+    assert ("#1", "impl:FN-001") in pairs2
 
 
 def test_直す_並べ替えと後ろへのずらし_コメントと書き方は崩さない(tmp_path):
@@ -205,13 +210,13 @@ def test_wbs_plan_deps_は破れを見せ_write_で直す_spec_check_の_W5(tmp_
     root = _root(tmp_path)
     assert W.main(["deps", "--root", str(root)]) == 1   # 破れ（エラー）があれば 1
     out = capsys.readouterr().out
-    assert "原本から導いた 1" in out and "ずらす【人が書いた日付】" in out and "--write で" in out
+    assert "原本から導いた 1" in out and "動かす【人が書いた日付】" in out and "--write で" in out
     rep = spec_check.run(root, None, False)
     w5 = [x for x in rep.items if x["code"] == "W5"]
     assert any(x["level"] == "error" and "受注の実装" in x["msg"] for x in w5)
     assert W.main(["deps", "--root", str(root), "--write"]) == 0
     out = capsys.readouterr().out
-    assert "人が書いた日付を 1 行動かした" in out and "直した後の破れ: エラー 0 件" in out
+    assert "人が書いた日付 1）" in out and "直した後の破れ: エラー 0 件" in out
     assert W.main(["deps", "--root", str(root)]) == 0
 
 
@@ -232,10 +237,12 @@ wbs:
     excel = [r["wbs"] for sh in wbs_sheet.model(plan)["sheets"] for r in sh["rows"] if r["level"] == 4]
     assert mine == excel == ["4-1-1-1", "4-1-1-2", "4-2-1-1", "4-3-1-1"]
     assert by_id["c"].num == "4-2-1-1" and by_id["b"].num == "4-3-1-1"
-    # 領域をまたぐ先行（受注が基盤の後）は、領域の組ごと上へ動かす
+    # 領域をまたぐ先行（受注が基盤の後）は並びを見ない（並行に進む組）。同じ領域の中（受注がマスタの後）は作業範囲ごと上へ
     plan["wbs"]["items"][0]["after"] = ["b"]
+    assert D.plan_fix(plan)["ops"] == [] and not [m for lv, _, m in D.check(plan) if lv == "warn"]
+    plan["wbs"]["items"][0]["after"] = ["c"]
     fx = D.plan_fix(plan)
-    assert fx["ops"] == [([1], 0)] and "領域「インフラ」を上へ" in fx["reorders"][0]
+    assert fx["ops"] == [([2], 0)] and "作業範囲「マスタ」を上へ" in fx["reorders"][0]
 
 
 def test_導いた先行の理由は毎回同じ_render_の照合が揺れない(tmp_path):
@@ -255,3 +262,129 @@ def test_導いた先行の理由は毎回同じ_render_の照合が揺れない
     outs = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
                            env={**os.environ, "PYTHONHASHSEED": seed}).stdout for seed in ("1", "2", "3")}
     assert len(outs) == 1 and "医療機関" in next(iter(outs))
+
+
+CATALOG = {"documents": [
+    {"id": "DOC-R02", "name": "システム要件定義書", "feeds": [{"to": "DOC-D15", "what": "外部 IF の機能要件を IF の設計にする"}]},
+    {"id": "DOC-R01", "name": "業務要件定義書", "feeds": ["DOC-R02"]},
+    {"id": "DOC-D15", "name": "外部 IF 一覧"},
+]}
+
+GATED = """
+schedule:
+  - {wbs: "1", label: 要件定義, start: 2027-03-01, end: 2027-05-28}
+  - {wbs: "1.9", task: "フェーズゲート 1: 要件の承認", start: 2027-05-28, end: 2027-05-28, gate: req/v1}
+  - {wbs: "2", label: 設計, start: 2027-05-31, end: 2027-07-30, after: ["1.9"]}
+wbs:
+  items:
+    - {key: r01, phase: "1", area: アプリ, scope: 受注, task: 受注の業務要件, deliverable: 業務要件定義書（受注の章）, start: 2027-03-15, end: 2027-04-30}
+    - {key: r02, phase: "1", area: アプリ, scope: 受注, task: 受注の機能要件, deliverable: システム要件定義書（受注の機能）, start: 2027-04-05, end: 2027-05-21}
+    - {key: r02s, phase: "1", area: アプリ, scope: 出荷, task: 出荷の機能要件, deliverable: システム要件定義書（出荷の機能）, start: 2027-04-05, end: 2027-06-04}
+    - {key: d15, phase: "2", area: アプリ, scope: 受注, task: 一覧, deliverable: DOC-D15, start: 2027-05-17, end: 2027-06-25}
+    - {key: d15x, phase: "2", area: アプリ, scope: 受注, task: 調べ, deliverable: 外部 IF 一覧（受注の調べ）, start: 2027-05-17, end: 2027-05-31, not_after: [r02, "1.9"]}
+"""
+
+
+def test_フェーズをまたぐ文書のつながりとゲート_外部_IF_一覧はシステム要件定義書と要件の承認の後(tmp_path):
+    plan = yaml.safe_load(GATED)
+    c = D.collect(plan, None, CATALOG)
+    pairs = {(e.pred, e.succ) for e in c["edges"]}
+    # 文書のつながり: 前のフェーズの元の文書の行 → 次の文書の行。違う業務（出荷 → 受注）と同じフェーズ（業務要件 → システム要件）は導かない
+    assert ("r02", "d15") in pairs and ("r02s", "d15") not in pairs and ("r01", "r02") not in pairs
+    # ゲート: 設計のフェーズの全部の行は要件の承認の後。not_after で外した組は無い
+    assert ("1.9", "d15") in pairs and ("1.9", "d15x") not in pairs and ("r02", "d15x") not in pairs
+    errs = [m for lv, _, m in D.check(plan, None, CATALOG) if lv == "error"]
+    assert any("「外部 IF 一覧」は「システム要件定義書」を元にする" in m and "d15" not in m for m in errs)
+    assert any("フェーズ「設計」は「フェーズゲート 1: 要件の承認」（承認のタグ req/v1）の後に始める" in m for m in errs)
+    assert not any("調べ" in m for m in errs)
+    # 直す: 人が書いた日付を、ゲートの次の営業日へ（期間は保つ）
+    fx = D.plan_fix(plan, None, CATALOG)
+    mv = {n.id: (ns, ne) for n, _, _, ns, ne, _ in fx["moves"]}
+    assert mv == {"d15": (D0(2027, 5, 31), D0(2027, 7, 9))}
+    p = tmp_path / "plan.yaml"
+    p.write_text(GATED, encoding="utf-8")
+    D.write(p, fx)
+    after = yaml.safe_load(p.read_text(encoding="utf-8"))
+    assert not [m for lv, _, m in D.check(after, None, CATALOG) if lv == "error"]
+    assert p.read_text(encoding="utf-8").count("not_after: [r02, \"1.9\"]") == 1
+
+
+STEPS = """
+schedule:
+  - {wbs: "2", label: 設計, start: 2027-06-01, end: 2027-07-30}
+wbs:
+  items:
+    - {key: s1, phase: "2", area: アプリ, scope: 受注, task: 受注の設計, deliverable: 基本設計書,
+       steps: [{step: 作成, start: 2027-06-01, end: 2027-06-15}, {step: 内部レビュー, start: 2027-06-10, end: 2027-06-11}, 内部指摘の修正]}
+    - key: s2
+      phase: "2"
+      area: アプリ
+      scope: 出荷
+      task: 出荷の設計
+      deliverable: 基本設計書
+      steps:
+        - step: 作成
+          start: 2027-06-01
+          end: 2027-06-15
+        - step: 内部レビュー   # レビューの日
+          start: 2027-06-10
+          end: 2027-06-11
+    - {key: s3, phase: "2", area: アプリ, scope: 請求, task: 請求の設計, deliverable: 基本設計書, start: 2027-06-01, end: 2027-06-30,
+       steps: [内部レビュー, 作成]}
+    - {key: s4, phase: "2", area: アプリ, scope: 回収, task: 回収の設計, deliverable: 基本設計書, start: 2027-06-01, end: 2027-06-30,
+       steps: [作成, 内部レビュー, 内部指摘の修正, 客先レビュー, 客先指摘の修正, 客先レビュー（2 回目）, 客先指摘の修正（2 回目）]}
+"""
+
+
+def test_行の中の作業_L5_の並びと日付_日付を書いた作業は前の作業の後ろへずらす(tmp_path):
+    plan = yaml.safe_load(STEPS)
+    errs = [m for lv, _, m in D.check(plan) if lv == "error"]
+    assert any("受注の設計" in m and "作業「内部レビュー」の予定の開始 2027-06-10" in m and "deps --write" in m for m in errs)
+    assert any("出荷の設計" in m and "作業「内部レビュー」" in m for m in errs)
+    assert any("請求の設計" in m and "「作成」が「内部レビュー」の後に書かれている" in m for m in errs)
+    assert not any("回収の設計" in m for m in errs)   # 2 回目のレビューは 1 周目の後でよい。割り振りだけの行は重ならない
+    fx = D.plan_fix(plan)
+    assert [(n.id, name, ns, ne) for n, _, name, _, _, ns, ne in fx["steps"]] == [
+        ("s1", "内部レビュー", D0(2027, 6, 16), D0(2027, 6, 17)), ("s2", "内部レビュー", D0(2027, 6, 16), D0(2027, 6, 17))]
+    p = tmp_path / "plan.yaml"
+    p.write_text(STEPS, encoding="utf-8")
+    D.write(p, fx)
+    text = p.read_text(encoding="utf-8")
+    assert "{step: 内部レビュー, start: 2027-06-16, end: 2027-06-17}" in text and "# レビューの日" in text
+    assert text.count("start: 2027-06-16") == 2 and text.count("start: 2027-06-10") == 0
+    assert text.count("{step: 作成, start: 2027-06-01, end: 2027-06-15}") == 1 and text.count("- step: 作成\n          start: 2027-06-01") == 1   # 作成は替えない
+    left = [m for lv, _, m in D.check(yaml.safe_load(text)) if lv == "error"]
+    assert len(left) == 1 and "請求の設計" in left[0]   # 並びの逆は人が直す
+
+
+TOOLS = """
+schedule:
+  - {wbs: "4", label: 実装, start: 2027-07-05, end: 2027-10-29}
+wbs:
+  items:
+    - {key: "impl:FN-001", from: 設計, phase: "4", area: アプリ, scope: 受注, task: 受注の登録（画面）, deliverable: 受注の登録, start: 2027-07-05, end: 2027-10-29, after: ["impl:FN-034"]}
+    - {key: "impl:FN-034", from: 設計, phase: "4", area: アプリ, scope: マスタ, task: 商品（画面）, deliverable: 商品のマスタの管理, start: 2027-07-05, end: 2027-10-29}
+    - {key: "impl:FN-090", from: 設計, phase: "4", area: アプリ, scope: 回収, task: 回収（画面）, deliverable: 回収の検索, start: 2027-07-05, end: 2027-10-29}
+"""
+
+
+def test_仮の行はつながりの長さでフェーズの期間を割って詰め_フェーズの中に収める():
+    plan = yaml.safe_load(TOOLS)
+    fx = D.plan_fix(plan)
+    mv = {n.id: (ns, ne, n.human) for n, _, _, ns, ne, _ in fx["moves"]}
+    hol = D.workdays(plan)
+    half = D.count_work(D0(2027, 7, 5), D0(2027, 10, 29), hol) // 2
+    assert mv["impl:FN-034"] == (D0(2027, 7, 5), D.add_work(D0(2027, 7, 5), half, hol), False)
+    a, b, _ = mv["impl:FN-001"]
+    assert a == D.next_work(mv["impl:FN-034"][1], hol) and b <= D0(2027, 10, 29)
+    assert "impl:FN-090" not in mv   # 前後関係の無い行は動かさない
+    assert fx["ops"] and "作業範囲「マスタ」を上へ" in fx["reorders"][0]
+
+
+def test_wbs_plan_が行を作って書いた後は前後関係を直す(tmp_path, capsys):
+    from test_wbs_plan import _case
+    root = _case(tmp_path)
+    assert W.main(["from-design", "--root", str(root), "--write"]) == 0
+    assert "wbs_plan deps: 前後関係" in capsys.readouterr().out
+    plan = _plan(root)
+    assert not [m for lv, _, m in D.check(plan, root) if lv == "error" and "予定の開始" in m]

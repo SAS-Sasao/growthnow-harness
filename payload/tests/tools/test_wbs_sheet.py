@@ -367,3 +367,27 @@ def test_チームと担当者は短い呼び名_元の呼び名はコメント_
         assert longs == [("SH-02", "預託在庫の補充を決める営業")]
     finally:
         render_forms.PEOPLE = keep
+
+
+def test_L1_L4_の名前が右の空いた列に入りきらなければ_L5_の列を広げ_W4(tmp_path):
+    """リードの判断 2026-12-20（70-r）: 状況から右はまとめの数式で埋まるので、名前は担当者の列までにしかはみ出せない。"""
+    long = "システムが止まったとき、決めた代わりの手段で受注・出荷の指示・消費の報告・回収の一覧を回せるか"
+    plan = {"schedule": [{"wbs": "1", "task": "テスト"}, {"wbs": "2", "task": "設計"}],
+            "wbs": {"reviewer": "SH-01", "approver": "SH-01", "items": [
+                {"phase": "1", "area": "共通", "scope": "非機能", "task": "代わりの手段", "deliverable": long, "by": "SH-01",
+                 "start": "2027-10-01", "end": "2027-10-31"},
+                {"phase": "2", "area": "共通", "scope": "共通", "task": "方式", "deliverable": "方式設計書", "by": "SH-01",
+                 "start": "2027-06-01", "end": "2027-06-30"}]}}
+    m = W.model(plan)
+    test, design = m["sheets"]
+    plain = W.column_widths(m, test, fit=False)
+    wide = W.column_widths(m, test)
+    assert wide["L5"] > plain["L5"] and W.spill_need(test, wide)[0] <= 0
+    assert W.column_widths(m, design)["L5"] == W.column_widths(m, design, fit=False)["L5"]   # 入るシートは広げない
+    got = W.widened(plan)
+    assert len(got) == 1 and got[0][0] == "テスト" and got[0][1] > 0 and got[0][2] == long
+    p = tmp_path / "wbs.xlsx"
+    W.build(plan, p, "2026-12-20")
+    r = V.Rep(p, tmp_path)
+    V.check_xlsx(p, r)
+    assert not [i for i in r.issues if i["level"] == "fatal"]

@@ -268,7 +268,8 @@ def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=No
                         path = {"L1": name, "area": area, "L2": l2, "L3": l3, "L4": l4}
                         leaves = expand(it, wbs)
                         # L4 の行は「一括」の成果物にも作る（L4 の名前を右の空いた列へはみ出して見せる。チームは L5 の行に出す）
-                        rows.append({"level": 4, **path})
+                        note = say(it.get("note")) if it.get("note") not in (None, "") else None
+                        rows.append({"level": 4, **path, **({"L4_full": note} if note and note != l4 else {})})   # 行の note はセルのコメント
                         for lf in leaves:
                             raw_tm = leaf_team(lf, teams)
                             tm = team(raw_tm) or None
@@ -555,7 +556,7 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
             if v not in (None, ""):
                 c = ws.cell(row=r, column=C[k], value=l5_short(v) if k == "L5" else v)
                 longer = v if c.value != v else row.get(f"{k}_full")
-                if longer:   # 縮めた L5 の名前・短い呼び名のチームと担当者: 元の名前をコメントに
+                if longer:   # 縮めた L5 の名前・短い呼び名のチームと担当者: 元の名前をコメントに（L4 は行の note）
                     c.comment = Comment(longer, "WBS")
         ws.cell(row=r, column=C["level"], value=row["level"])
         for k in PATH_KEYS:
@@ -1016,7 +1017,7 @@ def headers(sh: dict) -> dict[str, str]:
     return out
 
 
-def column_widths(m: dict, sheet: dict | None = None) -> dict[str, float]:
+def column_widths(m: dict, sheet: dict | None = None, fit: bool = True) -> dict[str, float]:
     """左の表の列の幅（2026-12-20 オーナー指摘 8d: 狭い固定の幅にし、線表を広く見せる）。
     L1〜L4 は狭い幅に固定: 名前は自分の段の行にだけ書き、右の空いた列へはみ出して読ませる。
     WBS 番号・領域・L5・チーム・担当者は、同じ行の右の列に値があってはみ出せないので、一番長い値に合わせる（上限 MAX_TEXT_W。
@@ -1035,7 +1036,42 @@ def column_widths(m: dict, sheet: dict | None = None) -> dict[str, float]:
     if sheet is not None:
         for k in DATE_KEYS:
             out[k] = SHORT_DATE[date_style(sheet)[0]]
+        extra, _ = spill_need(sheet, out) if fit else (0, "")
+        if extra > 0:   # 安全網: L1〜L4 の名前が右の空いた列に入りきらない → L5 の列を広げる（略さない。spec_check の W4）
+            out["L5"] = round(out["L5"] + extra + 0.5, 1)
     return out
+
+
+def spill_need(sheet: dict, widths: dict[str, float]) -> tuple[float, str]:
+    """L1〜L4 の行の名前が、右の空いた列（自分の列から担当者まで。状況から右はまとめの数式で埋まる）に入りきらない幅。
+    (足りない幅（Excel の単位。0 なら足りる）, 一番はみ出す名前)。測り方は visual_check の E1 と同じ（字の大きさの比・5% の余り）。"""
+    w = {k: widths.get(k, wd) for k, _, wd in COLS}
+    keys = [k for k, _, _ in COLS]
+    stop = keys.index("person")
+    ratio = ST.pt("table", "excel") / 11
+    worst, text = 0.0, ""
+    for r in sheet["rows"]:
+        for k in OWN.get(r["level"], ()) if r["level"] <= 4 else ():
+            v = r.get(k)
+            if v in (None, "") or k == "area":
+                continue
+            room = sum(w[x] for x in keys[keys.index(k):stop + 1])
+            short = (DL.dwidth(str(v)) * ratio - 1) / 1.05 - room
+            if short > worst:
+                worst, text = short, str(v)
+    return worst, text
+
+
+def widened(plan: dict, who=None, say=None, team=None) -> list[tuple[str, int, str]]:
+    """L5 の列を広げたシート: [(シートの名前, 広げた字数（全角）, 一番はみ出す名前)]。spec_check の W4 が使う。"""
+    m = model(plan, None, who, say, team)
+    out = []
+    for sh in m["sheets"]:
+        need, text = spill_need(sh, column_widths(m, sh, fit=False))
+        if need > 0:
+            out.append((sh["name"], -(-int((need + 0.5) * 10) // 20), text))   # 幅 2 で全角 1 字（切り上げ）
+    return out
+
 
 
 # ---------------------------------------------------------------- 色（線表・左の表の塗りと字の色。凡例も本体もここから作る）

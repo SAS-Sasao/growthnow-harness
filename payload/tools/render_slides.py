@@ -3075,109 +3075,121 @@ def front_pages(deck, root, cat, doc_id, revs):
             _font(r, SIZES["body"])
     m = doc_map.model(cat, REFS.load_inputs(root))
     if doc_id in m["docs"]:
-        # 冒頭の文は引き継ぐものまで書く。図が入らなければ文書の名前だけにし、それでも入らなければ相手の数だけにし、それでも入らなければ
-        # 図を詰める（doc_map_layouts の順）。図はこの文書の前後の列だけを開き、ほかの列は畳む（列が増えても図の幅が足りる）。
-        # それでも入らなければ、この文書と直接つながる箱だけにする（doc_map.fold の near）。
-        # 図の下端は表と同じ限り（TABLE_ROOM: 下の帯との間を 0.1in 以上空ける）
-        pick = None
-        for fm in (doc_map.fold(m, doc_id), doc_map.fold(m, doc_id, near=True)):
-            texts = ["".join(doc_map.position_text(m, doc_id, what=w_, names=n_, folded=bool(fm.get("folded")), near=bool(fm.get("near"))))
-                     for w_, n_ in ((True, True), (False, True), (False, False))]
-            for lay in doc_map_layouts(fm, doc_id, W - 2 * MARGIN):
-                pick = (fm, lay, texts[-1])
-                text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_) + LEAD_GAP + Pt(lay["h"]) <= TABLE_ROOM), None)
-                if text is not None:
-                    pick = (fm, lay, text)
-                    break
-            else:
-                continue
-            break
-        fm, lay, text = pick
+        # 図は全部の文書で同じ 1 枚（まとめた図 doc_map.compact。成果物一覧の図と同じ並び・同じ線）で、違うのは太い枠だけ（オーナー指摘 103）。
+        # 冒頭の文は引き継ぐものまで書き、図が入らなければ文書の名前だけ、相手の数だけ、フェーズの文を省く、の順に短くする。
+        # 図が 1 枚に入らなければ、図の字を DOC_MAP_PTS の順に下げて入れる（2 枚には分けない。オーナーの決定 2026-12-20。下限は
+        # style.yaml の size.doc_map.slide_min）。下限でも入らなければ下げきった図を出し、検査が「図が下の帯に重なる」と出す
+        # （直し方は目録の map_group で箱をまとめる）。図の下端は表と同じ限り（TABLE_ROOM: 下の帯との間を 0.1in 以上空ける）
+        cm = doc_map.compact(m)
+        focus = cm["box_of"].get(doc_id, doc_id)
+        tag = doc_map.tag_lines(cm, focus, doc_id, 0) and doc_id
+        texts = ["".join(doc_map.position_text(m, doc_id, what=w_, names=n_, phase=p_))
+                 for w_, n_, p_ in ((True, True, True), (False, True, True), (False, False, True), (False, False, False))]
+        sc, lay = doc_map_scale(cm, (W - 2 * MARGIN) / Pt(1), doc_map_room(DOC_MAP_LEAD_LINES))   # 字と配置は目録だけで決める（全部の文書で同じ図）
+        text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_) + LEAD_GAP + Pt(lay["h"] * sc) <= TABLE_ROOM), texts[-1])
         with with_lead(deck, text):
             s = deck.add("図・表", "この文書の位置づけ")
-            draw_doc_map(s, fm, lay, doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
+            draw_doc_map(s, cm, lay, focus, tag, MARGIN, BODY_TOP, W - 2 * MARGIN, scale=sc)
     with with_lead(deck, REV.lead(revs)):
         paged_table(deck, "改版履歴", [c[1] for c in REV.COLUMNS],
                     revs or [["—", "—", "まだ版が無い", "—"]], [1.0, 1.3, 7.6, 2.4], ["c", "c", "l", "l"])
 
 
-DOC_MAP_GAPS = (doc_map.V_GAP, 6.0, 3.0)   # 関連の図の列の中の箱の間（pt）。縦に入らなければ順に詰める
-DOC_MAP_SPLITS = (2, 3, 4)                  # それでも入らなければ、一番箱の多い列をこの数の列に分ける（順に試す）
-DOC_MAP_MIN_COL = 96.0                      # 開いた列の幅の下限（pt）。これより狭くなる分け方は採らない（箱の名前が 1 行に数文字になる）
+DOC_MAP_GAPS = (doc_map.V_GAP, 6.0)             # 関連の図の行の間（pt）。縦に入らなければ詰める（真下の矢印の長さが要るので 6pt まで）
+DOC_MAP_LEAD_LINES = 3   # 図の字と配置を決めるときに見込む冒頭の文の行数（一番短い文でも 3 行になる文書がある。2 行の見込みでは下の帯との間が 0.1in を切った）
+DOC_MAP_MIN_PT = float(((_STYLE.get("size") or {}).get("doc_map") or {}).get("slide_min", MIN_PT))   # 位置づけの図の字の下限
+DOC_MAP_PTS = tuple(x / 2 for x in range(int(doc_map.FONT * 2), int(DOC_MAP_MIN_PT * 2) - 1, -1))   # 図の字（pt）。10 → 9.5 → … → 下限
 
 
-def doc_map_layouts(m, focus, w):
-    """関連の図の配置の候補を、詰め方の軽い順に返す: 箱の間を詰める → 一番箱の多い列（同じ数の列が並べば順に）を 2〜4 列に分けて、また間を詰める。
-    幅は w（EMU）に入るように開いた列の幅を詰める（畳んだ列と列の間は変えない。字は縮めず、折り返す）。列の幅が DOC_MAP_MIN_COL より
-    狭くなる分け方は飛ばす。呼ぶ側が高さの入る最初の候補を採る（どれも入らなければ最後の候補）。"""
-    band = m["docs"].get(focus, {}).get("phase") == doc_map.CROSS
-    avail = w / Pt(1)
-    cnt = doc_map.column_counts(m)
-    top = sorted((p for p in m["phases"] if cnt.get(p) and p not in (m.get("folded") or ())), key=lambda p: -cnt[p])
-    tied = [p for p in top if cnt[p] == cnt[top[0]]] if top else []   # 箱の数が同じ列が並ぶときは、どれを分けるかを順に試す
-    last = None
-    for k in (1,) + DOC_MAP_SPLITS:
-        cands = [m] if k == 1 else [doc_map.split_column(m, k, p) for p in tied]
-        cands = [c for c in cands if c is not None]
-        if not cands:
+def doc_map_room(lines: int, extra: str = "") -> float:
+    """冒頭の文が lines 行（と extra の文）のときに、図に使える高さ（pt）。図の配置を目録だけで決めるための見込み。"""
+    per = int((W - 2 * MARGIN - Inches(0.08)) / Pt(LEAD_PT))   # 1 行の字数の見込み
+    return (TABLE_ROOM - BODY_TOP - lead_box("あ" * (per * lines - per // 2) + extra) - LEAD_GAP) / Pt(1)
+DOC_MAP_WIDTHS = tuple(range(240, 79, -8))   # 箱の幅の上限（pt）。幅に入る一番広いものを採る（字は縮めず、折り返す。列が少ない図や字を下げた図では、長い名前も 1 行に入る幅まで広げられる）
+
+
+def doc_map_fit(mm, band, avail, room=None):
+    """関連の図の配置: 幅 avail（pt）に入る一番広い箱の幅で、行の間を順に詰め、高さが room（pt）に入る最初のもの。
+    room が無い・どれも入らなければ一番低いもの。"""
+    best = None
+    for gap in DOC_MAP_GAPS:
+        lay = None
+        for cw in DOC_MAP_WIDTHS:
+            lay = doc_map.layout(mm, col_w=cw, band=band, v_gap=gap, tags=True)
+            if lay["w"] <= avail:
+                break
+        if room is not None and lay["w"] <= avail and lay["h"] <= room:
+            return lay
+        if best is None or lay["h"] < best["h"] - 0.01:
+            best = lay
+    return best
+
+
+def is_doc_map_shape(name: str) -> bool:
+    """位置づけの図（draw_doc_map）の図形の名前か。字の下限を別にする検査で使う。"""
+    return name.startswith(("文書:", "線:")) or name in ("フェーズ", "帯の名前", "帯の線")
+
+
+def doc_map_scale(cm, avail, room):
+    """位置づけの図を 1 枚に入れる字の大きさ: DOC_MAP_PTS を大きい順に試し、幅 avail・高さ room（pt）に入る最初のもの。
+    字を下げると箱の幅あたりの字が増えて折り返しが減るので、図の配置は (avail, room) を倍率で割った広さで作り直す（doc_map_fit）。
+    返り値は (倍率, 配置)。どれでも入らなければ下限の字の配置（検査で崩れとして出る）。"""
+    for pt in DOC_MAP_PTS:
+        sc = pt / doc_map.FONT
+        lay = doc_map_fit(cm, True, avail / sc, room / sc)
+        if lay["w"] <= avail / sc + 0.01 and lay["h"] <= room / sc + 0.01:
             break
-        for mm, gap in ((mm, gap) for gap in DOC_MAP_GAPS for mm in cands):
-            lay = doc_map.layout(mm, band=band, v_gap=gap)
-            if lay["w"] > avail:
-                n_open = max(1, lay["ncol"] - len(lay["folds"]))
-                cw = doc_map.COL_W - (lay["w"] - avail) / n_open
-                lay = doc_map.layout(mm, col_w=cw, band=band, v_gap=gap)
-                if lay["w"] > avail + 0.5:   # 列の幅で列の間（線の本数）が変わることがある: もう 1 回合わせる
-                    lay = doc_map.layout(mm, col_w=cw - (lay["w"] - avail) / n_open, band=band, v_gap=gap)
-                if k > 1 and cw < DOC_MAP_MIN_COL:
-                    last = lay
-                    continue
-            yield lay
-    if last is not None:
-        yield last
+    return sc, lay
 
 
-def draw_doc_map(slide, m, lay, focus, x0, y0, w):
-    """成果物の関連の図（doc_map_layouts の配置）を描く（pt で配置して EMU に。字は縮めない）。
-    箱は「文書:ID」、線は「線:元→先」の名前（業務フローと同じ検査で、線が箱の文字を横切らないかを見る）。"""
-    ox = x0 + max(0, int((w - Pt(lay["w"])) / 2))
+def draw_doc_map(slide, m, lay, focus, tag, x0, y0, w, scale=1.0):
+    """成果物の関連の図（doc_map.layout の配置）を描く（pt で配置して EMU に）。scale: 図全体（位置・大きさ・字）を掛ける倍率
+    （位置づけの枚を 1 枚に入れるために字を下げるとき。doc_map_scale。線の太さは変えない）。
+    箱は書類の形（2 冊以上は重ねた書類の形）で「文書:箱」、線は「線:元→先」の名前（業務フローと同じ検査で、線が箱の文字を横切らないかを見る）。
+    focus: 太い枠にする箱。tag: 箱にまとめた文書が中心のとき、その文書の ID（箱の名前を薄くし、下に文書の名前を太い字で足す）。"""
+    S = scale
+    ox = x0 + max(0, int((w - Pt(lay["w"] * S)) / 2))
     oy = y0
 
     def P(x, y):
-        return ox + Pt(x), oy + Pt(y)
-    for x, cw, name in lay["heads"]:   # 見出しは列の幅で折り返した行（doc_map.head_lines）。段の高さは lay["head_h"]
+        return ox + Pt(x * S), oy + Pt(y * S)
+
+    def Q(v):   # 図の中の長さ（pt）
+        return Pt(v * S)
+    for x, cw, name in lay["heads"]:   # 見出しは列の幅で折り返した行（doc_map.head_lines）。文書の無いフェーズは細い列で、薄い字
         px, py = P(x, 0)
-        box(slide, px, py, Pt(cw), Pt(lay["head_h"] - 4), [{"t": ln, "pt": doc_map.FONT, "bold": True} for ln in doc_map.head_lines(name, cw)],
-            fill=AI_TINT, line=None, name="フェーズ")
-    for x, cw, name in lay["folds"]:   # 畳んだ列: 細い帯に縦書きの名前（箱は出さない）
-        px, py = P(x, 0)
-        box(slide, px, py, Pt(cw), Pt(lay["body_h"]), "", fill=PAPER, line=RULE, dash=True, name="畳んだ列")
-        tb = textbox(slide, px, P(0, lay["top"])[1], Pt(cw), Pt(lay["body_h"] - lay["top"]), name, pt=doc_map.FONT, color=MUTED,
-                     align=PP_ALIGN.CENTER, name="畳んだ列の名前")
-        tb.text_frame._bodyPr.set("vert", "eaVert")
-        tb.text_frame.margin_left = tb.text_frame.margin_right = 0
+        thin = name in lay["narrow"]
+        box(slide, px, py, Q(cw), Q(lay["head_h"] - 4),
+            [{"t": ln, "pt": doc_map.FONT * S, "bold": not thin, "muted": thin} for ln in doc_map.head_lines(name, cw)],
+            fill=AI_TINT, line=None, name="フェーズ", inset=(0, int(Inches(0.02) * S), 0, 0) if thin else None)
     near = {e["from"] for e in lay["edges"] if e["to"] == focus} | {e["to"] for e in lay["edges"] if e["from"] == focus}
 
     def draw_box(i, b):
         hot = i == focus
-        lines = [{"t": ln[1:], "pt": doc_map.SUB, "muted": True} if ln.startswith("\x00") else {"t": ln, "pt": doc_map.FONT, "bold": hot}
+        lines = [{"t": ln[1:], "pt": doc_map.SUB * S, "muted": True} if ln.startswith("\x00") else {"t": ln, "pt": doc_map.FONT * S, "bold": hot}
                  for ln in b["lines"]]
+        extra = doc_map.tag_lines(m, i, tag, b["w"]) if hot and tag else []
+        if extra:
+            lines = [dict(x, muted=True, bold=False) for x in lines] + [{"t": t_, "pt": doc_map.FONT * S, "bold": True} for t_ in extra]
         px, py = P(b["x"], b["y"])
-        pad = Pt(doc_map.PAD)
-        box(slide, px, py, Pt(b["w"]), Pt(b["h"]), lines, fill=AI_TINT if hot else PAPER,
+        pad = Q(doc_map.PAD)
+        multi = b["shape"] == "multi"
+        box(slide, px, py, Q(b["w"]), Q(b["h"]), lines, fill=AI_TINT if hot else PAPER,
+            shape=MSO_SHAPE.FLOWCHART_MULTIDOCUMENT if multi else MSO_SHAPE.FLOWCHART_DOCUMENT,
             line=AI if (hot or i in near) else RULE, line_w=2.25 if hot else 1.0, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP,
-            inset=(pad - Inches(0.02), pad - Inches(0.03), Inches(0.02), Inches(0.01)), name=f"文書:{i}",
+            inset=(pad - int(Inches(0.02) * S), pad - int(Inches(0.03) * S), int(Inches(0.02) * S), int(Inches(0.01) * S)), name=f"文書:{i}",
             dash=bool(m["docs"][i].get("input")))
     for i, b in lay["boxes"].items():
         draw_box(i, b)
     if lay.get("band"):
         bd = lay["band"]
         px, py = P(0, bd["y"])
-        _seg(slide, (px, py), (px + Pt(lay["w"]), py), color=RULE, name="帯の線")
-        textbox(slide, px, py + Pt(1), Pt(lay["w"]), Pt(doc_map.SUB * 1.5), bd["label"], pt=doc_map.SUB, color=MUTED, name="帯の名前")
+        _seg(slide, (px, py), (px + Q(lay["w"]), py), color=RULE, name="帯の線")
+        lh = max(Q(doc_map.SUB * 1.5), Pt(doc_map.SUB * S * 1.25) + Inches(0.04))   # 字を下げても枠の上下の余白（0.02in ずつ）は変わらない
+        textbox(slide, px, py + Q(1), Q(lay["w"]), lh, bd["label"], pt=doc_map.SUB * S, color=MUTED, name="帯の名前")
         for i, b in bd["boxes"].items():
             draw_box(i, b)
-    for e in lay["edges"]:
+    for e in lay["edges"]:   # 前のフェーズ → 後のフェーズ（右の辺 → 左の辺）と、同じフェーズの真下（下の辺 → 上の辺）だけ（104）
         hot = focus in (e["from"], e["to"])
         pts = [P(*q) for q in e["pts"]]
         n = len(pts) - 1
@@ -6216,6 +6228,7 @@ def check_pptx(path: pathlib.Path, toc: bool = True) -> list[dict]:
     for n, s in enumerate(prs.slides, 1):
         out += [dict(x, slide=n) for x in line_crossings(s)]
         band = next((x.top for x in s.shapes if x.name == "詳細と注記"), NOTE_TOP) - Pt(2)   # PowerPoint で測る検査と同じ限り
+        pos = s.shapes.title is not None and s.shapes.title.text_frame.text.startswith("この文書の位置づけ")
         for shp in s.shapes:
             if shp.width is None:
                 continue
@@ -6227,8 +6240,9 @@ def check_pptx(path: pathlib.Path, toc: bool = True) -> list[dict]:
             if shp.has_text_frame:
                 for p in shp.text_frame.paragraphs:
                     for r in p.runs:
-                        if r.font.size is not None and r.font.size.pt < MIN_PT:
-                            out.append({"slide": n, "kind": f"{MIN_PT}pt 未満の字", "shape": shp.name, "pt": r.font.size.pt})
+                        lo = DOC_MAP_MIN_PT if pos and is_doc_map_shape(shp.name) else MIN_PT   # 位置づけの図だけ下限が別（style.yaml の size.doc_map）
+                        if r.font.size is not None and r.font.size.pt < lo - 0.01:
+                            out.append({"slide": n, "kind": f"{lo:g}pt 未満の字", "shape": shp.name, "pt": r.font.size.pt})
                 txt = shp.text_frame.text
                 for kind_, rx in (("人の ID（SH-NN）が見える", SH_RE), ("YAML の名前が見える", YAML_RE), ("原本の項目名が見える", KEY_RE)):
                     if rx.search(txt) and not shp.name.startswith("コード"):

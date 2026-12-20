@@ -213,14 +213,14 @@ def test_観点表の節は要件の名前を主に_ID_を右に置く():
 
 
 # ---------------------------------------------------------------- 目録・スライド・Excel
-def test_目録の文書は要件定義で承認し_図の列はテストと移行():
+def test_目録の文書は要件定義で承認し_図の列も作る工程の要件定義():
     cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
     docs = {d["id"]: d for d in cat["documents"]}
     for i in ("DOC-T01", "DOC-T02", "DOC-P03"):
         d = docs[i]
         assert d["stage"] == "要件定義" and d["purpose"] and d["readers"], i
         assert all(p.get("lead") for p in d["parts"]), i
-    assert docs["DOC-T01"]["phase"] == "テスト" and docs["DOC-P03"]["phase"] == "移行"
+    assert docs["DOC-T01"]["phase"] == docs["DOC-P03"]["phase"] == "要件定義"   # 図の列は作る工程（親の決定 104。前はテスト・移行）
     assert set(docs["DOC-T01"]["formats"]) == {"html", "pptx"} and set(docs["DOC-P03"]["formats"]) == {"html", "pptx"}
     assert docs["DOC-T02"]["xlsx"] == "test_viewpoints"
     assert {"test-plan.yaml", "migration-plan.yaml"} <= set(cat["layout"]["docs/01-requirements"]["04-plan"])

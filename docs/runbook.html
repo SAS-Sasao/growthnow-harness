@@ -308,6 +308,18 @@ main{min-width:0}
 <td>OIDC で AWS に入る。長期の鍵は置かない</td>
 </tr>
 <tr>
+<td><code>AWS_DEPLOY_ROLE_ARN</code></td>
+<td>変数（environment <code>production</code>）</td>
+<td>アプリ</td>
+<td>実装チームのデプロイのモード <code>aws</code>（workflow <code>deploy</code>）が OIDC で引き受けるデプロイのロール（名前は仮。環境の記録の <code>github</code> で変えられる）</td>
+</tr>
+<tr>
+<td>environment <code>poc</code>・<code>production</code></td>
+<td>環境</td>
+<td>アプリ</td>
+<td>workflow <code>deploy</code> の PoC・AWS の job。<code>production</code> は人の承認</td>
+</tr>
+<tr>
 <td>environment <code>production</code></td>
 <td>環境</td>
 <td>インフラ</td>
@@ -431,8 +443,8 @@ main{min-width:0}
 </tr>
 <tr>
 <td>4 計画</td>
-<td><code>pm-planner</code>・<code>risk-manager</code>・<code>estimator</code></td>
-<td><code>04-plan/</code>（PJ 計画・課題とリスク・見積もり）</td>
+<td><code>pm-planner</code>・<code>risk-manager</code>・<code>estimator</code>・<code>infra-planner</code></td>
+<td><code>04-plan/</code>（PJ 計画・課題とリスク・見積もり・<strong>インフラ方針</strong>〈<code>infra-policy.yaml</code> → インフラ方針書 DOC-I01〉）</td>
 </tr>
 <tr>
 <td>レビュー</td>
@@ -636,8 +648,13 @@ main{min-width:0}
 <td>シナリオ（Gherkin）と単体テスト仕様</td>
 <td><code>specs/features/</code>・<code>specs/unit/</code></td>
 </tr>
+<tr>
+<td>インフラ設計（<code>infra-planner</code>。環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積）</td>
+<td><code>docs/02-design/07-infra/infra-design.yaml</code> → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12（<code>deliverables/60-infra/</code>）</td>
+</tr>
 </tbody>
 </table>
+<p>インフラ設計は<strong>インフラの値を決める唯一の原本</strong>。インフラのリポジトリの <code>infra-architect</code> はこれを写して <code>infra.yaml</code> と IaC にする（二重に設計しない）。設計の承認（<code>spec_check --release spec</code>）では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる。</p>
 <p>承認は <code>spec-release</code>（タグ <code>spec/vN</code>）。これで仕様書が凍結される。</p>
 <p><strong>設計と実装を重ねる日程では、feature ごとに先に凍結してよい（部分の凍結）</strong>。<code>spec-release</code> の入力 <code>features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。版は積み上げで、タグの本文の <code>features:</code> 行に凍結済みの feature が残る。実装のループは自分の feature が凍結済みの版しか読まず、無ければ止まる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre></figure>
@@ -647,6 +664,37 @@ main{min-width:0}
 <h3 id="s-4-6-実装">4.6 実装</h3>
 <p>Issue をひな形「実装のループ」で作り、ラベル <code>loop:run</code> を付ける。Actions が環境の用意（<code>env-engineer</code>：Dockerfile・<code>compose.yaml</code>）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。止まったときはラベル <code>loop:blocked</code> が付き、Issue に理由が書かれる。</p>
 <p>手元で回すときは <code>/pj</code>（範囲: 実装まで）か <code>/build-loop {Issue 番号}</code>。</p>
+<p><strong>デプロイのモード</strong>（2026-12-20）: Issue のひな形の「デプロイ先」か <code>/build-loop --deploy</code>、無ければ <code>project.yaml</code> の <code>run.deploy</code>（既定 <code>local</code>）。</p>
+<table>
+<thead>
+<tr>
+<th>モード</th>
+<th>どこまで</th>
+<th>用意が要るもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>local</code>（既定）</td>
+<td>ローカルで実施まで（テストとエビデンス）</td>
+<td>無し</td>
+</tr>
+<tr>
+<td><code>poc</code></td>
+<td>Vercel + Neon の簡易デプロイまで</td>
+<td>インフラのリポジトリの <code>/infra-team --env poc</code> で PoC の環境を作り、環境の記録が「反映済み」</td>
+</tr>
+<tr>
+<td><code>aws</code></td>
+<td>AWS へのデプロイ</td>
+<td>インフラのリポジトリの <code>/infra-team --env aws</code> で AWS の環境を作り、環境の記録が「反映済み」。<code>project.yaml</code> の <code>infra_repo</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>poc</code>・<code>aws</code> は、環境の記録（<code>docs/00-project/environments.yaml</code>。<strong>インフラのチームが反映と疎通の後に PR で書く</strong>）を見るフェーズゲート（<code>tools/deploy_gate.py</code>）が、Skill の頭（ループに入る前）と Actions（<code>build-loop</code> の最初の step・<code>deploy</code> の <code>gate</code> の job と各 job の頭）の両方で止める。止まると、足りないもの（環境の記録が無い・状態が「反映済み」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで <code>/infra-team --env aws</code>」が出る。AI の判断で <code>local</code> に落として進めることはしない。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/deploy_gate.py check --target aws">uv run python tools/deploy_gate.py check --target aws     <span class="cm"> # 用意ができているか（止まれば終了コード 1）</span></span><span class="ln cmd" data-text="gh workflow run deploy -f target=poc">gh workflow run deploy -f target=poc                       <span class="cm"> # ループの後に人が起動する。疎通の後に成果物 deploy-evidence-poc（URL・アプリの版・インフラの版・応答）</span></span><span class="ln cmd" data-text="uv run python tools/deploy_gate.py smoke --target poc --md">uv run python tools/deploy_gate.py smoke --target poc --md <span class="cm"> # 手元で疎通とエビデンス</span></span></code></pre></figure>
+
+<p><code>aws</code> の job は <code>deploy/aws.sh</code>（<code>release-engineer</code> が書く。中身は案件の技術スタックで決まる）を呼ぶ。無ければ止まる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh issue create --template build-loop.md --title &quot;実装: {feature の名前}&quot;">gh issue create --template build-loop.md --title &quot;実装: {feature の名前}&quot;</span><span class="ln cmd" data-text="gh issue edit {Issue 番号} --add-label loop:run">gh issue edit {Issue 番号} --add-label loop:run   <span class="cm"> # Actions のループが動き出す</span></span></code></pre></figure>
 
 <h3 id="s-4-7-インフラ-インフラのリポジトリ">4.7 インフラ（インフラのリポジトリ）</h3>
@@ -666,13 +714,13 @@ main{min-width:0}
 <tbody>
 <tr>
 <td>PoC（Vercel + Neon）</td>
-<td>設計 → IaC → plan → レビュー → 反映 → 疎通の確認</td>
-<td>PR を読んでマージする</td>
+<td>アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 反映 → 疎通の確認 → アプリのリポジトリの環境の記録を直す PR</td>
+<td>PR を読んでマージする（両方のリポジトリ）</td>
 </tr>
 <tr>
 <td>AWS</td>
-<td>設計 → IaC → plan → レビュー → 承認待ちで止める</td>
-<td>environment <code>production</code> で承認する</td>
+<td>アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 承認待ちで止める（承認・反映の後に疎通と環境の記録の PR）</td>
+<td>environment <code>production</code> で承認する。環境の記録の PR をマージする</td>
 </tr>
 </tbody>
 </table>
@@ -958,7 +1006,7 @@ main{min-width:0}
 <tr>
 <td><code>/build-loop</code></td>
 <td>○（同上）</td>
-<td>凍結した仕様の 1 つの feature について、テスト → 実装 → レビュー → エビデンスのループを回す</td>
+<td>凍結した仕様の 1 つの feature について、テスト → 実装 → レビュー → エビデンスのループを回す。デプロイのモード（<code>local</code> 既定・<code>poc</code>・<code>aws</code>）。<code>poc</code>・<code>aws</code> は環境が用意されていなければフェーズゲートで止まる</td>
 <td>§4.6</td>
 </tr>
 <tr>
@@ -1031,7 +1079,7 @@ main{min-width:0}
 <tr>
 <td><code>/infra-team</code></td>
 <td>○</td>
-<td>インフラのチームを編成し、IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで</td>
+<td>インフラのチームを編成し、アプリのリポジトリのインフラ設計を写して IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで。反映と疎通の後にアプリのリポジトリの環境の記録を直す PR</td>
 <td>§4.7</td>
 </tr>
 </tbody>
@@ -1096,6 +1144,8 @@ main{min-width:0}
 <li>文書の様式（<code>docs/documents.yaml</code>）と IPA などの原典との照合</li>
 <li><code>spec-release</code> の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに <code>--release spec</code> が凍結しない feature の分で落ちないか</li>
 <li>状態遷移の判断のひし形・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない</li>
+<li>インフラ方針書・インフラ設計書・環境一覧・パラメータシートは、試しの案件の写しに架空の値を入れて描いただけ（LibreOffice と Chromium で見た。本物の PowerPoint・Excel では見ていない）。インフラのリポジトリがインフラ設計を写す手順と、環境の記録を直す PR を出す手順は動かしていない</li>
+<li>実装チームのデプロイ（workflow <code>deploy</code>・<code>build-loop</code> のフェーズゲートの step）は GitHub の上で動かしていない。Vercel・AWS への実際のデプロイと、<code>deploy/aws.sh</code> の中身は未確認。フェーズゲートはインフラのリポジトリの状態を直接は見ない（環境の記録だけを見る）</li>
 <li>PJ の目標と運営（<code>project_goals</code>・<code>management</code>）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（O1 のエラーになる）。エスカレーションと文書管理の図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）</li>
 <li>見積の算出（<code>/estimate</code>・<code>tools/estimate.py</code>）は試しの案件の写しでだけ回した。Skill を人と対話で回したことは無い。作業日数の既定値は架空の目安で、実績と比べていない。WBS の L5 の行との突き合わせ（K3）は、L5 の行を持つ WBS の原本でまだ確かめていない</li>
 </ul>

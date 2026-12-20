@@ -1,0 +1,197 @@
+"""実装チームのデプロイのモードのフェーズゲート（tools/deploy_gate.py）と、それを使う workflow・Skill。オーナー指示 2026-12-20。"""
+import http.server
+import json
+import threading
+from pathlib import Path
+
+import pytest
+import yaml
+
+import deploy_gate as dg
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def project(tmp: Path, infra_repo: str = "acme/medical-sales-infra") -> None:
+    (tmp / "project.yaml").write_text(yaml.safe_dump({"project": {"name": "試し", "infra_repo": infra_repo}}, allow_unicode=True),
+                                      encoding="utf-8")
+
+
+def record(tmp: Path, rows: list[dict]) -> None:
+    p = tmp / dg.ENV_FILE
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(yaml.safe_dump({"meta": {"title": "環境の記録"}, "environments": rows}, allow_unicode=True), encoding="utf-8")
+
+
+AWS_READY = {"name": "aws", "status": "反映済み", "url": "https://app.example.test", "health": "/health",
+             "applied_on": "2026-12-20", "iac_version": "infra/v1", "infra_run": "docs/runs/20261220-1030-infra.yaml"}
+POC_READY = {"name": "poc", "status": "反映済み", "url": "https://poc.example.test", "applied_on": "2026-12-20",
+             "iac_version": "abc1234", "infra_run": "docs/runs/20261220-0900-infra.yaml"}
+
+
+def test_local_is_default_and_always_passes(tmp_path):
+    assert dg.DEFAULT_MODE == "local"
+    assert dg.mode_from_issue("## 対象\n- feature: x") == "local"
+    res = dg.check(tmp_path, "local", ci=True, environ={})
+    assert res["ok"] and not res["missing"]
+    assert dg.main(["--root", str(tmp_path), "check", "--target", "local"]) == 0
+
+
+def test_aws_without_infra_stops_and_prompts_infra_team(tmp_path, capsys):
+    """インフラのチームが AWS の環境を用意していなければ強制的に止め、先に /infra-team --env aws を促す。"""
+    project(tmp_path)
+    assert dg.main(["--root", str(tmp_path), "check", "--target", "aws"]) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("止めた")
+    assert "/infra-team --env aws" in out and "acme/medical-sales-infra" in out
+    assert "環境の記録" in out and "が無い" in out   # 何が足りないかを具体的に出す
+
+
+def test_aws_lists_each_missing_item(tmp_path):
+    project(tmp_path)
+    record(tmp_path, [{"name": "aws", "status": "構築中", "url": "http://x"}])
+    res = dg.check(tmp_path, "aws")
+    text = "\n".join(res["missing"])
+    assert not res["ok"]
+    assert "「構築中」" in text and "反映日" in text and "IaC の版" in text and "反映の記録" in text and "https://" in text
+
+
+def test_aws_needs_infra_repo(tmp_path):
+    project(tmp_path, infra_repo="")
+    record(tmp_path, [AWS_READY])
+    res = dg.check(tmp_path, "aws")
+    assert not res["ok"] and any("インフラのリポジトリが無い" in m for m in res["missing"])
+    project(tmp_path, infra_repo="{{INFRA_REPO}}")   # 置き換えていないひな形も無いとみなす
+    assert not dg.check(tmp_path, "aws")["ok"]
+
+
+def test_aws_ready_passes_and_ci_checks_vars(tmp_path):
+    project(tmp_path)
+    record(tmp_path, [AWS_READY])
+    assert dg.check(tmp_path, "aws")["ok"]
+    res = dg.check(tmp_path, "aws", ci=True, environ={})
+    assert not res["ok"] and any("AWS_DEPLOY_ROLE_ARN" in m for m in res["missing"])
+    assert dg.check(tmp_path, "aws", ci=True, environ={"AWS_DEPLOY_ROLE_ARN": "arn:aws:iam::123456789012:role/deploy"})["ok"]
+
+
+def test_poc_stops_without_vercel_neon(tmp_path):
+    project(tmp_path)
+    record(tmp_path, [AWS_READY])   # AWS があっても PoC は別
+    res = dg.check(tmp_path, "poc")
+    assert not res["ok"] and "/infra-team --env poc" in dg.message(res)
+    record(tmp_path, [POC_READY])
+    assert dg.check(tmp_path, "poc")["ok"]
+    res = dg.check(tmp_path, "poc", ci=True, environ={"VERCEL_TOKEN": "t", "VERCEL_ORG_ID": "o", "VERCEL_PROJECT_ID": "p",
+                                                       "NEON_PROJECT_ID": "n"})
+    assert not res["ok"] and any("NEON_API_KEY" in m for m in res["missing"])
+
+
+def test_record_github_overrides_defaults(tmp_path):
+    project(tmp_path)
+    record(tmp_path, [{**AWS_READY, "github": {"environment": "production", "vars": ["MY_ROLE"], "secrets": []}}])
+    assert dg.check(tmp_path, "aws", ci=True, environ={"MY_ROLE": "x"})["ok"]
+
+
+def test_issue_body_mode(tmp_path):
+    project(tmp_path)
+    body = tmp_path / "body.md"
+    body.write_text("## 実行のモード\n- 入口: 初回\n- デプロイ先: `aws`\n", encoding="utf-8")
+    assert dg.mode_from_issue(body.read_text(encoding="utf-8")) == "aws"
+    assert dg.main(["--root", str(tmp_path), "check", "--issue-body", str(body)]) == 1
+
+
+def test_broken_record_stops(tmp_path):
+    project(tmp_path)
+    p = tmp_path / dg.ENV_FILE
+    p.parent.mkdir(parents=True)
+    p.write_text("environments: [\n", encoding="utf-8")
+    res = dg.check(tmp_path, "aws")
+    assert not res["ok"] and any("読めない" in m for m in res["missing"])
+
+
+class _H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):  # noqa: N802
+        self.send_response(200 if self.path == "/health" else 503)
+        self.end_headers()
+
+    def log_message(self, *a):
+        pass
+
+
+@pytest.fixture
+def server():
+    s = http.server.HTTPServer(("127.0.0.1", 0), _H)
+    t = threading.Thread(target=s.serve_forever, daemon=True)
+    t.start()
+    yield f"http://127.0.0.1:{s.server_port}"
+    s.shutdown()
+
+
+def test_smoke_records_evidence(tmp_path, server):
+    project(tmp_path)
+    record(tmp_path, [{**AWS_READY, "url": server}])
+    ev = dg.smoke(tmp_path, "aws")
+    assert ev["result"] == "通った" and ev["status"] == 200 and ev["url"].endswith("/health")
+    assert ev["iac_version"] == "infra/v1" and ev["applied_on"] == "2026-12-20"
+    md = dg.evidence_md(ev)
+    assert "| URL |" in md and "インフラの版" in md and "アプリの版" in md
+    out = tmp_path / "ev.json"
+    assert dg.main(["--root", str(tmp_path), "smoke", "--target", "aws", "--out", str(out)]) == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["result"] == "通った"
+    bad = dg.smoke(tmp_path, "aws", url=server + "/down")   # health のパスを足しても 503 → 落ちた
+    assert bad["result"] == "落ちた" and bad["status"] == 503
+
+
+def test_smoke_unreachable_is_failure(tmp_path):
+    ev = dg.smoke(tmp_path, "poc", url="http://127.0.0.1:9")
+    assert ev["result"] == "落ちた" and "届かない" in ev["note"]
+    assert dg.smoke(tmp_path, "local")["result"] == "対象外"
+
+
+# ---------------------------------------------------------------- workflow と Skill（Actions の job でも止まる）
+def _wf(name: str) -> dict:
+    return yaml.safe_load((ROOT / ".github/workflows" / name).read_text(encoding="utf-8"))
+
+
+def test_deploy_workflow_runs_gate_before_deploy():
+    wf = _wf("deploy.yml")
+    on = wf.get("on") or wf.get(True)
+    opts = on["workflow_dispatch"]["inputs"]["target"]["options"]
+    assert set(opts) == {"poc", "aws"}
+    jobs = wf["jobs"]
+    gate = jobs["gate"]
+    assert "environment" not in gate   # 承認を待つ前に止める
+    assert any("deploy_gate.py check" in (s.get("run") or "") and "--ci" in (s.get("run") or "") for s in gate["steps"])
+    for name in ("poc", "aws"):
+        job = jobs[name]
+        assert "gate" in (job["needs"] if isinstance(job["needs"], list) else [job["needs"]])
+        runs = [s.get("run") or "" for s in job["steps"]]
+        first = next(i for i, r in enumerate(runs) if r)
+        assert "deploy_gate.py check" in runs[first], f"{name} の job の最初の実行は門番"   # environment の値でもう一度
+        assert any("deploy_gate.py smoke" in r for r in runs), f"{name} の job に疎通とエビデンスが無い"
+    assert jobs["aws"]["environment"] == "production"
+
+
+def test_build_loop_workflow_gates_issue_mode():
+    steps = _wf("build-loop.yml")["jobs"]["loop"]["steps"]
+    runs = [s.get("run") or "" for s in steps]
+    gi = next(i for i, r in enumerate(runs) if "deploy_gate.py check" in r)
+    ci = next(i for i, s in enumerate(steps) if "claude-code-action" in str(s.get("uses", "")))
+    assert gi < ci and "--issue-body" in runs[gi] and "loop:blocked" in runs[gi]
+
+
+def test_skill_and_template_name_the_modes():
+    skill = (ROOT / ".claude/skills/build-loop/SKILL.md").read_text(encoding="utf-8")
+    assert "--deploy local|poc|aws" in skill and "deploy_gate.py check" in skill
+    assert skill.index("deploy_gate.py check") < skill.index("## 1. 読む")   # 手順の頭で止める
+    tpl = (ROOT / ".github/ISSUE_TEMPLATE/build-loop.md").read_text(encoding="utf-8")
+    assert dg.mode_from_issue(tpl) == "local"   # ひな形の既定
+
+
+def test_project_default_mode(tmp_path):
+    assert dg.default_mode(tmp_path) == "local"
+    (tmp_path / "project.yaml").write_text("project: {infra_repo: a/b}\nrun: {deploy: aws}\n", encoding="utf-8")
+    assert dg.default_mode(tmp_path) == "aws"
+    assert dg.main(["--root", str(tmp_path), "check"]) == 1   # 既定が aws でも、環境が無ければ止める
+    shipped = yaml.safe_load((ROOT / "project.yaml").read_text(encoding="utf-8"))
+    assert shipped["run"]["deploy"] == "local"

@@ -28,3 +28,4 @@ vars が無い環境の plan は validate までで止まり、反映の job は
 - Neon の Terraform のプロバイダに公式のものがあるか
 - PoC の state の置き場所（HCP Terraform・S3・pg の backend のどれにするか）
 - workflow（infra-plan・infra-apply）は一度も動かしていない
+- 反映の後にアプリのリポジトリの環境の記録（`docs/00-project/environments.yaml`）を直す PR を `gh` で出す手順は、一度も動かしていない

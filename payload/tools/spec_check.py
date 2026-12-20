@@ -35,6 +35,11 @@
      O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告。--release req ではエラー）・知らない節の名前（エラー）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い
+  I  インフラ（tools/infra_docs.py。オーナー指示 2026-12-20）: I1 インフラ方針書（要件の infra-policy.yaml）が無い・記載事項
+     （templates/checklists/infra-policy.yaml）の空き・セキュリティの観点（認証・権限・暗号・ネットワーク・ログ）の欠け・環境の欄の欠け
+     （警告。フェーズゲートの要件の承認 --release req ではエラー）、方針の行に項目・方針が無い・知らないデプロイのモード・無い環境を指す（エラー）/
+     I2 インフラ設計書（設計の infra-design.yaml）が無い・節が空・行の欄の欠け（警告。設計の承認 --release spec ではエラー）、
+     無い環境を指す・知らないデプロイのモード（エラー）/ I3 方針と設計の環境の食い違い（警告。--release spec ではエラー）
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
@@ -727,7 +732,8 @@ def check_doc_ids(repo: Repo, rep: Report):
 
 
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
-             "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "subsystems")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "subsystems",
+             "environments")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -1175,6 +1181,24 @@ def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
         (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 
+def check_infra(repo: "Repo", rep: Report, release: str | None):
+    """I1 インフラ方針書（要件の infra-policy.yaml）/ I2 インフラ設計書（設計の infra-design.yaml）/ I3 方針と設計のつながり
+    （tools/infra_docs.py の check_policy・check_design。オーナー指示 2026-12-20）。
+    方針が無いことは PJ 計画（plan.yaml）がある案件か --release req で、設計が無いことは設計の原本がある案件か --release spec で言う。"""
+    import infra_docs
+    pol = repo.r(infra_docs.POLICY)
+    has_plan = bool(repo.r("plan.yaml"))
+    where = repo.rp(infra_docs.POLICY)
+    for level, code, msg in infra_docs.check_policy(pol, repo.r("nonfunctional-requirements.yaml"), release,
+                                                    infra_docs.load_checklist(repo.root), has_plan=has_plan):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+    des = repo.d(infra_docs.DESIGN)
+    has_design = any(n != infra_docs.DESIGN for n in repo.design)
+    where = repo.dp(infra_docs.DESIGN)
+    for level, code, msg in infra_docs.check_design(des, pol if isinstance(pol, dict) else None, release, has_design=has_design):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+
+
 def check_wbs(repo: "Repo", rep: Report):
     """W1 詳細な WBS（plan.yaml の wbs）を作れない（フェーズ・タスクが無い・日付の前後が逆）/
     W2 抜けと食い違い（担当・成果物・予定の日付が無い・状況と実績が合わない・schedule と二重・フェーズの期間の外）。
@@ -1372,6 +1396,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_estimate_basis(repo, rep, release)
     check_master_schedule(repo, rep)
     check_pj_manage(repo, rep, release)
+    check_infra(repo, rep, release)
     check_wbs(repo, rep)
     check_screens(repo, rep, release)
     check_subsystems(repo, rep, release)

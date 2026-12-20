@@ -3062,9 +3062,9 @@ def front_pages(deck, root, cat, doc_id, revs):
             _font(r, SIZES["body"])
     m = doc_map.model(cat, REFS.load_inputs(root))
     if doc_id in m["docs"]:
-        # 冒頭の文は引き継ぐものまで書く。図が入らなければ文書の名前だけにし、それでも入らなければ図を詰める（doc_map_layouts の順）。
+        # 冒頭の文は引き継ぐものまで書く。図が入らなければ文書の名前だけにし、それでも入らなければ相手の数だけにし、それでも入らなければ図を詰める（doc_map_layouts の順）。
         # 図の下端は表と同じ限り（TABLE_ROOM: 下の帯との間を 0.1in 以上空ける）
-        texts = ["".join(doc_map.position_text(m, doc_id, what=w_)) for w_ in (True, False)]
+        texts = ["".join(doc_map.position_text(m, doc_id, what=w_, names=n_)) for w_, n_ in ((True, True), (False, True), (False, False))]
         pick = None
         for lay in doc_map_layouts(m, doc_id, W - 2 * MARGIN):
             pick = (lay, texts[-1])
@@ -3086,15 +3086,19 @@ DOC_MAP_SPLITS = (2, 3)                     # それでも入らなければ、�
 
 
 def doc_map_layouts(m, focus, w):
-    """関連の図の配置の候補を、詰め方の軽い順に返す: 箱の間を詰める → 一番箱の多い列を 2 列・3 列に分けて、また間を詰める。
+    """関連の図の配置の候補を、詰め方の軽い順に返す: 箱の間を詰める → 一番箱の多い列（同じ数の列が並べば順に）を 2 列・3 列に分けて、また間を詰める。
     幅は w（EMU）に入るように列の幅を詰める（字は縮めず、折り返す）。呼ぶ側が高さの入る最初の候補を採る（どれも入らなければ最後の候補）。"""
     band = m["docs"].get(focus, {}).get("phase") == doc_map.CROSS
     avail = w / Pt(1)
+    cnt = doc_map.column_counts(m)
+    top = sorted((p for p in m["phases"] if cnt.get(p)), key=lambda p: -cnt[p])
+    tied = [p for p in top if cnt[p] == cnt[top[0]]] if top else []   # 箱の数が同じ列が並ぶときは、どれを分けるかを順に試す
     for k in (1,) + DOC_MAP_SPLITS:
-        mm = m if k == 1 else doc_map.split_column(m, k)
-        if mm is None:
+        cands = [m] if k == 1 else [doc_map.split_column(m, k, p) for p in tied]
+        cands = [c for c in cands if c is not None]
+        if not cands:
             return
-        for gap in DOC_MAP_GAPS:
+        for mm, gap in ((mm, gap) for gap in DOC_MAP_GAPS for mm in cands):
             lay = doc_map.layout(mm, band=band, v_gap=gap)
             if lay["w"] > avail:
                 n = lay["ncol"]
@@ -3236,6 +3240,14 @@ def fill_pages(deck):
             for r in texts(shp):
                 if REFS.PAGE_OPEN in r.text:
                     r.text = PAGE_RUN.sub(sub, r.text)
+
+
+VALUE_TEXT: dict = {}   # 欄の名前 → 決まった値（英字の記号）を人が読む言葉にする関数（例 deploy_mode の aws → AWS へのデプロイ。tools/infra_docs.py が足す）
+
+
+def value_text(key, v) -> str | None:
+    fn = VALUE_TEXT.get(str(key))
+    return fn(v) if fn and isinstance(v, (str, int)) and not isinstance(v, bool) and str(v).strip() else None
 
 
 def ref_cell(deck, col, v) -> str | None:
@@ -3926,7 +3938,7 @@ def _fill_title(text, rows, total, items=None):
 def r_table(deck, root, sec):
     items = select_items(root, sec)
     cols = sec["columns"]
-    all_rows = [[ref_cell(deck, c, _get(it, c["key"])) or
+    all_rows = [[ref_cell(deck, c, _get(it, c["key"])) or value_text(c["key"], _get(it, c["key"])) or
                  fmt_cell(_get(it, c["key"]) if c["key"] in ("id", ".") or c.get("raw") else named(_get(it, c["key"])), c.get("kind")) for c in cols] for it in items]
     rows = all_rows[: sec["limit"]] if sec.get("limit") else all_rows
     idx = next((i for i, c in enumerate(cols) if c["key"] == "id"), None)
@@ -5595,6 +5607,8 @@ def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLA
     files += [pathlib.Path(RM.__file__).resolve(), RM.COMMON_SCREENS]   # 機能要件の業務単位・画面の遷移の組み立て
     if variant:
         files.append(pathlib.Path(__file__).resolve().parent / "subsystems.py")
+    if any(isinstance(sl, dict) and sl.get("type") == "environments" for sl in m.get("slides") or []):
+        files.append(pathlib.Path(__file__).resolve().parent / "infra_docs.py")   # 環境の全体像の枚（インフラ方針書・インフラ設計書だけ）
     h = hashlib.sha256()
     if variant:
         h.update(str(variant.get("key", "")).encode() + b"\0")
@@ -6217,6 +6231,10 @@ def main(argv=None) -> int:
         return 1 if res.get("issues") or res.get("error") else 0
     return 2
 
+
+# インフラ方針書・インフラ設計書の環境の全体像（tools/infra_docs.py。オーナー指示 2026-12-20）
+import infra_docs as _infra_docs  # noqa: E402
+_infra_docs.register_slides(sys.modules[__name__])
 
 if __name__ == "__main__":
     sys.exit(main())

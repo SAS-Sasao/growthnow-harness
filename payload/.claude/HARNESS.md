@@ -16,6 +16,10 @@
 | PoC | `/poc` | `poc/` |
 | インフラ | インフラのリポジトリの `/infra-team` | インフラのリポジトリ |
 
+**インフラの方針と設計**（2026-12-20）: 要件定義チームの infra-planner が段 4 でインフラ方針（`docs/01-requirements/04-plan/infra-policy.yaml` → インフラ方針書 DOC-I01）を、設計チームの infra-planner がインフラ設計（`docs/02-design/07-infra/infra-design.yaml` → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12）を書く。インフラのリポジトリはインフラ設計を写して infra.yaml と IaC にする（二重に設計しない）。
+
+**実装チームのデプロイのモード**（`/build-loop --deploy`・Issue の「デプロイ先」・`project.yaml` の `run.deploy`）: `local`（既定。ローカルで実施まで）・`poc`（Vercel + Neon の簡易デプロイまで）・`aws`（AWS へのデプロイ）。`poc`・`aws` は、インフラのチームが環境を用意して環境の記録（`docs/00-project/environments.yaml`。インフラのチームが PR で書く）が「反映済み」になるまで、フェーズゲート（`tools/deploy_gate.py`）が Skill の頭と Actions の `deploy` の job の両方で止め、足りないものと「先にインフラのリポジトリで `/infra-team --env poc|aws`」を出す。AI の判断で通さない
+
 担当ごとの書き込みの範囲は `.claude/hooks/policy.json` が決め、hooks が止める。原本の YAML の置き場所と、どの文書の元か（`meta.renders_to`）は `docs/documents.yaml` と各 Skill の YAML の形に従う。
 
 ## 文書の考え方: 図で見せる層 ＋ 詳細で決める層
@@ -72,6 +76,8 @@ uv run python tools/doc_import.py               # 人が手で直した文書（
 uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と影響する範囲
 uv run python tools/estimate.py calc           # 見積の算出（規模 × 単位あたりの日数 × 単金）。diff で前回・WBS の積み上げとの差
 uv run python tools/subsystems.py status        # サブシステムごとの件数（大規模でシステム要件定義書を分けるとき。survey・suggest・apply は /req-team --mode 分割）
+uv run python tools/deploy_gate.py check --target aws   # デプロイのフェーズゲート（poc・aws の環境が用意されているか。止まれば終了コード 1 と足りないもの）
+uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの後の疎通とエビデンス（URL・アプリの版・インフラの版・応答）
 ```
 
 ## 終わり方と完了の言い方

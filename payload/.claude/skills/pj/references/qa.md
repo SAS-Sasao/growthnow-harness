@@ -30,13 +30,16 @@ Q3 を聞かないときは 3 問で出す。
 | # | header | 問い | 選択肢 |
 |---|---|---|---|
 | Q5 | 入力 | 入力はどこにあるか | 前回と同じ（パスを並べて見せる）/ パスを指定する（Other で入力してもらう） |
+| Q6 | デプロイ | 実装チームがどこまで出すか（Q2 が「実装まで」か「インフラまで」のときだけ聞く） | ローカルで実施まで（推奨。既定 `local`）/ Vercel + Neon の簡易デプロイまで（`poc`）/ AWS へのデプロイ（`aws`） |
+
+- Q6 の既定は `project.yaml` の `run.deploy`（無ければ `local`）。`poc`・`aws` を選んだら、答えを復唱する前に `uv run python tools/deploy_gate.py check --target <答え>` を回す。**止まったら（終了コード 1）その答えでは進めない**: 出力の足りないものと「先にインフラのリポジトリで `/infra-team --env <poc|aws>` を回して環境を構築する」を見せ、`local` に選び直すか、ここで終えるかを聞く
 
 - 改訂なら「どの問合せの回答か・どの議事録か」もここで聞く（前回の記録と inquiries.yaml から候補を選択肢にする）
 - 初回で入力が無いときは止める（推測で RFP を作らない）
 
 ## 4. 引数で受け取るとき（人がいないとき・2 回目以降の省略）
 
-`/pj --mode 初回|改訂|PoC|続き --until req|design|build|infra --env poc|aws|none --input <パス>[,<パス>] --limit <分>`
+`/pj --mode 初回|改訂|PoC|続き --until req|design|build|infra --env poc|aws|none --deploy local|poc|aws --input <パス>[,<パス>] --limit <分>`
 
 - 引数が揃っていれば聞かない
 - Actions など人がいないとき（`GROWTHNOW_LOOP=1`、または AskUserQuestion が使えない）に足りない項目があれば、**推測で埋めずに止める**。Issue があれば `loop:blocked` を付け、足りない項目を書く
@@ -52,7 +55,8 @@ team: req                         # pj | req | design | build | poc | env | infr
 answers:
   mode: 初回                       # 初回 | 改訂 | PoC | 続き
   until: req                      # req | design | build | infra
-  env: none                       # poc | aws | none
+  env: none                       # poc | aws | none（インフラのチームの環境）
+  deploy: local                   # local | poc | aws（実装チームのデプロイのモード。既定 local。tools/deploy_gate.py が止める）
   inputs: [samples/rfp/xxx.md]
   limit_minutes: 180
 trigger: 初回                      # 初回 / INQ-012 の回答 / req/v1 → req/v2 / 前回 20261219-1500-req の続き

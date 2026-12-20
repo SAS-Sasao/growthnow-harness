@@ -4445,5 +4445,9 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+# インフラ方針書・インフラ設計書の環境の全体像（tools/infra_docs.py。オーナー指示 2026-12-20）
+import infra_docs as _infra_docs  # noqa: E402
+_infra_docs.register(sys.modules[__name__])
+
 if __name__ == "__main__":
     sys.exit(main())

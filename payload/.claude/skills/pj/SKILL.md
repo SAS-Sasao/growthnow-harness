@@ -1,7 +1,7 @@
 ---
 name: pj
 description: 案件の作業の入口。Q&A で入口（初回・改訂・PoC・続き・壁打ち）・どのチームまで進めるか・環境・実行時間の上限・入力のパスを決め、選ばれた範囲のチームの Skill を順に呼ぶ。「始める」「続きをやる」「回答が来たので反映する」「PoC を作る」「文書を壁打ちで直したい」と言われたときに使う。
-argument-hint: "[--mode 初回|改訂|PoC|続き|壁打ち] [--until req|design|build|infra] [--env poc|aws|none] [--input パス] [--limit 分]"
+argument-hint: "[--mode 初回|改訂|PoC|続き|壁打ち] [--until req|design|build|infra] [--env poc|aws|none] [--deploy local|poc|aws] [--input パス] [--limit 分]"
 disable-model-invocation: true
 ---
 
@@ -29,6 +29,7 @@ disable-model-invocation: true
 - **人の関門は越えない。** 関門の前まで進めたら、承認の手順（`gh workflow run req-release -f version=N` など）を案内して止める。次に起動されたとき、タグがあれば先へ進む
 - 各チームは PR の前に Skill `visual-check` で人が読む形と画面の見かけを確かめる（崩れを直すのは 1 回まで。残りは PR に書く）。終わりの報告にも残った崩れを書く
 - インフラはインフラのリポジトリ（`project.yaml` の `infra_repo`）の作業。アプリのリポジトリからは案内だけする
+- 実装チーム（`/build-loop`）には、デプロイのモード（`--deploy local|poc|aws`。既定 `local`）を渡す。`poc`・`aws` は `tools/deploy_gate.py check` が通らなければ渡さずに止め、インフラのリポジトリの `/infra-team --env <poc|aws>` を先に回すよう案内する（AWS は環境が無いかぎり強制的に止まる）
 
 ## 3. 上限
 

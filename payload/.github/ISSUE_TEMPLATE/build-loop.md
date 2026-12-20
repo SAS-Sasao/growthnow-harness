@@ -8,6 +8,7 @@ labels: team:build
 
 - 入口: 初回 / 改訂 / 続き
 - 上限（分）: 180
+- デプロイ先: local（local = ローカルで実施まで / poc = Vercel + Neon の簡易デプロイまで / aws = AWS へのデプロイ。poc・aws はインフラのチームが環境を用意していないと止まる）
 - きっかけ（改訂のとき）: 例 `spec/v1 → spec/v2`、`DC-012`
 
 ## 対象

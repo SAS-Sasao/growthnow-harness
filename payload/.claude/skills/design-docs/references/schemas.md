@@ -168,3 +168,51 @@ items:
     input: {与信の残り: 300000, 受注の金額: 300000}
     expected: 確定
 ```
+
+
+## infra-design.yaml（インフラ設計。`docs/02-design/07-infra/`。2026-12-20 追記）
+
+インフラ設計書（DOC-I02。HTML と PowerPoint）・環境一覧（DOC-I11。Excel）・パラメータシート（DOC-I12。Excel）の原本。書くのは設計チームの infra-planner。承認したインフラ方針（要件の `04-plan/infra-policy.yaml`）を、環境ごとの値に落とす。
+
+**インフラのリポジトリとの関係**: インフラの値を決める原本はこの 1 つ。インフラのリポジトリ（`/infra-team`）の infra-architect は、この原本を読んで infra.yaml（`source` にこの原本の行の ID）と IaC に写す。インフラのリポジトリで値を変えたくなったら、ここを直す PR を出す（二重に設計しない）。
+
+```yaml
+meta: {title: インフラ設計, renders_to: [{doc: DOC-I02, part: "1"}]}
+environments:                        # 環境一覧。ID は方針と同じ（違うと I3）。必須: id・name・region・url
+  - {id: ENV-05, name: 本番, purpose: 業務で使う, account: "prod（アカウントの番号）", region: ap-northeast-1, url: "https://…", deploy_mode: aws, iac_dir: envs/aws/prod, status: 決定}
+network:  [{id: NW-01, env: ENV-05, name: 本番の VPC, kind: VPC, cidr: 10.50.0.0/16, zone: "1a・1c", routing: "…"}]            # 必須: env・name・cidr
+traffic:  [{id: TR-01, env: ENV-05, from: "…", to: "…", port: "443", protocol: HTTPS, purpose: "…", nf: [NF-35]}]               # 通信の許可。必須: env・from・to・port。表に無い通信は閉じる
+services: [{id: SV-01, env: ENV-05, name: 画面と API, service: ECS on Fargate, size: "1 vCPU・2 GB", units: "2（最大 6）", settings: "…", nf: [NF-02]}]   # 構成。必須: env・name・service・size・units
+iam:      [{id: IM-01, env: ENV-05, name: デプロイのロール, who: "GitHub Actions（OIDC）", allows: "…"}]                     # 権限。必須: env・name・allows
+secrets:  [{id: SK-01, name: DB の接続のパスワード, place: Secrets Manager, who: "…", rotation: "…"}]                         # 秘密情報の置き場所（値は書かない）。必須: name・place
+encryption: [{id: EC-01, of: 通信, method: "TLS 1.2 以上", key: "…"}]                                                         # 必須: of・method
+monitoring: [{id: MN-01, env: ENV-05, item: 死活, threshold: "…", notify: "…", when: "…", nf: [NF-20]}]                      # 必須: env・item・threshold・notify
+backup:   [{id: BK-01, env: ENV-05, of: DB, method: "…", frequency: 毎日, keep: 7 世代, rpo: 直前, rto: 1 時間, restore: "…", nf: [NF-05]}]   # 必須: env・of・frequency・keep
+deploy_flow: [{id: DF-01, step: 開発へ, action: "…", approval: "…", env: ENV-02}]                                             # デプロイの流れ（CI/CD）。必須: step・action。env は ID・ID の並び・「—」
+costs:    [{id: CS-01, env: ENV-05, item: "…", monthly: "約 6 万円", basis: "…", status: 仮}]                                  # コストの見積。必須: env・item
+```
+
+- `env` は環境の ID（一覧に無いとエラー）か「共通」・「—」
+- 検査（spec_check の I2・I3）: 原本が無い（設計の原本がある案件で警告）・節が空・必須の欄の欠けは警告で、設計の承認（`--release spec`）ではエラー。一覧に無い環境を指す・知らないデプロイのモード・poc か aws の出す先が 2 つ以上はいつもエラー（I2）。方針と設計の環境の食い違いは警告で `--release spec` ではエラー、同じ環境のデプロイのモードが違うのはいつもエラー（I3）
+
+## environments.yaml（環境の記録。`docs/00-project/`。2026-12-20 追記）
+
+実装チームのデプロイのフェーズゲート（`tools/deploy_gate.py`）の材料。**書くのはインフラのチーム**（インフラのリポジトリの deploy-engineer が、反映と疎通の後にこのリポジトリへ PR を出す）。アプリのチームと AI は書き換えない。人が読む文書には出さない（render の対象外）。
+
+```yaml
+environments:
+  - name: aws                         # デプロイのモードの名前（poc・aws）。local は記録が要らない
+    label: AWS
+    status: 反映済み                  # 反映済み のときだけフェーズゲートを通す（未構築・構築中・止めた は止まる）
+    env_id: ENV-02                    # インフラ設計の環境の ID（任意）
+    url: "https://dev.example.jp"     # https。疎通は url + health
+    health: /health
+    region: ap-northeast-1
+    applied_on: "2027-09-10"          # 反映した日
+    iac_version: "infra/v3"           # インフラのリポジトリの版（タグかコミット）
+    infra_run: "docs/runs/20270910-1030-aws.yaml"   # インフラのリポジトリの反映の記録
+    github: {environment: production, vars: [AWS_DEPLOY_ROLE_ARN], secrets: []}   # Actions の deploy の job が要る値（中身は deploy_gate --ci が見る）
+```
+
+- 必須（無いとフェーズゲートが止める）: status が「反映済み」・url（https）・applied_on・iac_version・infra_run。aws は project.yaml の `infra_repo` も要る
+

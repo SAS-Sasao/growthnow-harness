@@ -1,7 +1,7 @@
 ---
 name: build-loop
-description: 実装チームのオーケストレーター。凍結した仕様（spec/vN）の 1 つの feature について、環境を確かめ、テストを先に書き、実装し、レビューし、エビデンスをまとめる BDD のループを回す。仕様の改訂で直す feature にも使う。Issue のラベル loop:run で Actions が起動する。手元でも試せる。
-argument-hint: "[Issue 番号] [feature のファイル] [--mode 初回|改訂|続き] [--limit 分]"
+description: 実装チームのオーケストレーター。凍結した仕様（spec/vN）の 1 つの feature について、環境を確かめ、テストを先に書き、実装し、レビューし、エビデンスをまとめる BDD のループを回す。デプロイのモード（local・poc・aws）で、ローカルで実施まで・Vercel + Neon の簡易デプロイまで・AWS へのデプロイまでを決める。仕様の改訂で直す feature にも使う。Issue のラベル loop:run で Actions が起動する。手元でも試せる。
+argument-hint: "[Issue 番号] [feature のファイル] [--mode 初回|改訂|続き] [--deploy local|poc|aws] [--limit 分]"
 disable-model-invocation: true
 ---
 
@@ -15,7 +15,21 @@ disable-model-invocation: true
 
 - 手元: `/pj` から渡された答えか、`.claude/skills/pj/references/qa.md` の Q&A（Q2 は「実装まで」で固定）
 - Actions: Issue の本文の項目（入口・対象・上限）を読む。足りなければ聞かずに止め、`loop:blocked` を付けて足りない項目を書く
-- 実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-build.yaml` に、Issue・feature・`read_versions.spec` を書く
+- 実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-build.yaml` に、Issue・feature・`read_versions.spec`・`answers.deploy` を書く
+
+## 0.5 デプロイのモードとフェーズゲート（最初に。AI の判断で通さない）
+
+デプロイ先は 3 つのモードで決める。引数 `--deploy`、`/pj` の答え、Issue の本文の「デプロイ先」の順に読む。**無ければ `local`**（`project.yaml` の `run.deploy` があればそれ）。
+
+| モード | どこまで進めるか | 用意が要るもの（インフラのチームが作る） |
+|---|---|---|
+| `local`（既定） | ローカルで実施まで。テストとエビデンスを手元で取り、どこにも出さない | 無い |
+| `poc` | Vercel + Neon の簡易デプロイまで（workflow `deploy` の target poc） | Vercel のプロジェクト・Neon・秘密情報。インフラのリポジトリの `/infra-team --env poc` |
+| `aws` | AWS へのデプロイ（workflow `deploy` の target aws。反映は environment `production` の人の承認） | AWS の環境。インフラのリポジトリの `/infra-team --env aws` |
+
+1. `uv run python tools/deploy_gate.py check --target <モード>` を回す（Actions の build-loop も、ループの前に Issue の本文で同じ検査を回す）
+2. **終了コードが 1 なら、その場で止める。** 出力の「足りないもの」と「先にやること」をそのまま人に見せ、Issue があれば `loop:blocked` を付けて同じ文をコメントする。`aws` で止まったときは、**先にインフラのリポジトリで `/infra-team --env aws` を回して AWS の環境を構築する**よう促す。モードを `local` に落として黙って続けない（人が `local` を選び直したときだけ続ける）
+3. 判定の材料は `docs/00-project/environments.yaml`（環境の記録。インフラのチームが反映のたびに書く）と `project.yaml` の `infra_repo`。この 2 つを AI が書き足して通してはいけない（環境の記録はインフラのチームだけが書く）
 
 ## 1. 読む
 
@@ -38,6 +52,8 @@ disable-model-invocation: true
 | 4 | エビデンス | evidence-reporter | 要件 ↔ シナリオ ↔ テストの対応表に全ての要件がある |
 | 5 | 見かけ | （自分で）Skill `visual-check` | 画面のある feature: Playwright の E2E で画面ごとにスクリーンショット（ライト・ダーク・スマホ幅）を撮り、`tools/visual_check.py --files <HTML か URL を保存したもの>` と PNG を Read で見る。見る観点は Skill `frontend-design`（文字の詰まり・揃え・余白・色の対比・はみ出し）。崩れは 2 へ戻す（この段のやり直しは 1 回まで。残りは PR に書く） |
 
+| 6 | デプロイと疎通（`poc`・`aws` のときだけ。全部の周が終わった後に 1 回） | （自分で）workflow `deploy` | 人が `gh workflow run deploy -f target=<モード>` で起動する（AI は起動しない。`aws` は environment `production` の承認がある）。終わったら `gh run view` で結果と、成果物 `deploy-evidence-<モード>` のエビデンス（URL・アプリの版・インフラの版・応答）を読み、PR の本文のエビデンスの表に足す。workflow を待たずに終えるときは「デプロイは未実施」と書く。手元で確かめるときは `uv run python tools/deploy_gate.py smoke --target <モード> --md` |
+
 各周の結果（何周目・残りのシナリオ・失敗の内容）を PR の本文の表とコメントに書き、実行の記録の `stages` に足す（状態はランナーの外に置く）。**周の終わりごとに上限の残りを確かめる**（`qa.md` §6）。
 
 ## 4. 止めて人を呼ぶ（`gh issue edit <N> --add-label loop:blocked` と理由のコメント）
@@ -53,7 +69,7 @@ disable-model-invocation: true
 
 1. `uv run pytest -q`・`uv run python tools/spec_check.py --build`
 2. ブランチ `build/{YYYY-MM-DD}-{feature}` で commit → `git push origin <ブランチ>` → `gh pr create --draft`（マージは人）
-3. 本文: 仕様のタグとコミット・入口・周の数・テストの結果・レビューの点・エビデンスの対応表・見かけの検査の結果（残った崩れ）・**確かめていないこと**
+3. 本文: 仕様のタグとコミット・入口・**デプロイのモード**・周の数・テストの結果・レビューの点・エビデンスの対応表・見かけの検査の結果（残った崩れ）・**デプロイのエビデンス**（`poc`・`aws`: URL・アプリの版・インフラの版・疎通の結果。`local`: 「ローカルで実施まで」と、手元のテストのエビデンスの置き場所）・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する
 
 ## しないこと

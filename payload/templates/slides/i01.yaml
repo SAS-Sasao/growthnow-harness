@@ -1,0 +1,187 @@
+# インフラ方針書（DOC-I01）のスライドの対応表（オーナー指示 2026-12-20）
+#
+# 章立ては目録の DOC-I01 の parts に合わせる。原本は docs/01-requirements/04-plan/infra-policy.yaml（形は req-docs の schemas.md「インフラ方針」）。
+# 環境の全体像の図は type: environments（tools/infra_docs.py）。書き方は r01.yaml と同じ。
+# - covers の INFRA: は templates/checklists/infra-policy.yaml（インフラ方針の記載事項）の項目
+document:
+  id: DOC-I01
+  title: インフラ方針書（スライド）
+  file_name: インフラ方針書
+
+checklists:
+  - file: infra-policy.yaml
+    prefix: "INFRA:"
+    required: true
+    excluded: []
+
+slides:
+  - type: chapter
+    title: 方針の全体と環境
+
+  - type: points
+    style: prose
+    lead: インフラをどの考え方で用意するかを文で示す。括弧の中は根拠の文書と節である。
+    title: "方針の全体: {n} つの考え方"
+    label: 方針の全体
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    path: principles
+    text: text
+    ids: [nf, source]
+    detail: DOC-I01 第 1 部（方針の全体と環境）
+    source_label: infra-policy.yaml の principles
+    covers: ["INFRA:IP.1", "INFRA:IP.1.1"]
+
+  - type: environments
+    lead: 環境ごとの置き場所と、どの環境からどの環境へ上げるか（反映の流れ）を示す。本番は AWS、PoC は Vercel + Neon を既定の案とし、案件で変えられる。
+    title: "環境の全体像: {n} つの環境と反映の流れ"
+    label: 環境の全体像
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    detail: DOC-I01 第 1 部（方針の全体と環境）
+    source_label: infra-policy.yaml の environments
+    covers: ["INFRA:IP.1.2", "INFRA:IP.1.3"]
+
+  - type: table
+    lead: 環境ごとの役割・置き場所・作る時期と、実装チームのデプロイのモード（ローカルで実施まで・PoC の簡易デプロイ・AWS へのデプロイ）との対応を示す。
+    title: "環境の方針 {n} つ"
+    label: 環境の方針
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    path: environments
+    columns:
+      - {key: name, label: 環境, width: 1.4}
+      - {key: role, label: 役割, width: 3.0}
+      - {key: place, label: 置き場所, width: 1.8}
+      - {key: built_when, label: 作る時期, width: 1.8}
+      - {key: promote_from, label: 前の環境, width: 1.3}
+      - {key: deploy_mode, label: デプロイのモード, width: 1.4}
+      - {key: approval, label: 反映の承認, width: 1.6}
+    detail: DOC-I01 第 1 部（方針の全体と環境）
+    source_label: infra-policy.yaml の environments
+    covers: ["INFRA:IP.1.4"]
+
+  - type: chapter
+    title: 選定と守り方
+
+  - type: table
+    lead: 使うクラウドとサービスを、選んだ理由とともに示す。根拠の列は非機能要件である。
+    title: "クラウドとサービスの選定 {n} 件"
+    label: クラウドとサービスの選定
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    path: selection
+    columns: &policy_cols
+      - {key: name, label: 項目, width: 2.0}
+      - {key: policy, label: 方針, width: 4.8}
+      - {key: reason, label: 理由, width: 3.6}
+      - {key: nf, label: 非機能要件, width: 1.9}
+    detail: DOC-I01 第 2 部（クラウドとサービスの選定）
+    source_label: infra-policy.yaml の selection
+    covers: ["INFRA:IP.2", "INFRA:IP.2.*"]
+
+  - type: table
+    lead: 止まらないための冗長の方針を示す。
+    title: "可用性と冗長 {n} 件"
+    label: 可用性と冗長
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    path: availability
+    columns: *policy_cols
+    detail: DOC-I01 第 3 部（可用性・バックアップと DR）
+    source_label: infra-policy.yaml の availability
+    covers: ["INFRA:IP.3", "INFRA:IP.3.*"]
+
+  - type: table
+    lead: 壊れたときに戻すためのバックアップと、地域ごと止まったときの災害対策（DR）の方針を示す。
+    title: "バックアップと DR {n} 件"
+    label: バックアップと DR
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    path: backup
+    columns: *policy_cols
+    detail: DOC-I01 第 3 部（可用性・バックアップと DR）
+    source_label: infra-policy.yaml の backup
+    covers: ["INFRA:IP.4", "INFRA:IP.4.*"]
+
+  - type: table
+    lead: 認証・権限・暗号・ネットワークの分離・ログの方針を示す。
+    title: "セキュリティ {n} 件"
+    label: セキュリティ
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    path: security
+    columns: *policy_cols
+    detail: DOC-I01 第 4 部（セキュリティ）
+    source_label: infra-policy.yaml の security
+    covers: ["INFRA:IP.5", "INFRA:IP.5.*"]
+
+  - type: chapter
+    title: 運用・費用・変更
+
+  - type: table
+    lead: 稼働の後に何を見て、止まったら誰に知らせるかの方針を示す。
+    title: "運用と監視 {n} 件"
+    label: 運用と監視
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    path: operations
+    columns: *policy_cols
+    detail: DOC-I01 第 5 部（運用と監視・コスト）
+    source_label: infra-policy.yaml の operations
+    covers: ["INFRA:IP.6", "INFRA:IP.6.*"]
+
+  - type: table
+    lead: 費用を抑える方針と、見積もり方を示す。金額はインフラ設計書のコストの見積にある。
+    title: "コストの方針 {n} 件"
+    label: コストの方針
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    path: cost
+    columns: *policy_cols
+    detail: DOC-I01 第 5 部（運用と監視・コスト）
+    source_label: infra-policy.yaml の cost
+    covers: ["INFRA:IP.7", "INFRA:IP.7.*"]
+
+  - type: table
+    lead: 環境をコードで作る範囲と、変更を plan のレビューと承認を通して反映する手続きを示す。
+    title: "IaC と変更管理 {n} 件"
+    label: IaC と変更管理
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    path: iac
+    columns: *policy_cols
+    detail: DOC-I01 第 6 部（IaC と変更管理）
+    source_label: infra-policy.yaml の iac
+    covers: ["INFRA:IP.8", "INFRA:IP.8.*"]
+
+  - type: chapter
+    title: 非機能要件と未決
+
+  - type: table
+    lead: インフラで受け止める非機能要件ごとに、どう満たすかを示す。
+    title: "非機能要件とのつながり {n} 件"
+    label: 非機能要件とのつながり
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    path: nonfunctional
+    columns:
+      - {key: nf, label: 非機能要件, width: 3.2}
+      - {key: meets, label: インフラでの受け止め方, width: 6.6}
+      - {key: in_policy, label: 方針の項目, width: 2.5}
+    detail: DOC-I01 第 7 部（非機能要件とのつながり）
+    source_label: infra-policy.yaml の nonfunctional
+    covers: ["INFRA:IP.9", "INFRA:IP.9.*"]
+
+  - type: table
+    lead: まだ決まっていないことと、決まらないと止まるものを示す。
+    title: "未決 {n} 件"
+    label: 未決
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    path: open_questions
+    columns:
+      - {key: question, label: 問い, width: 4.6}
+      - {key: proposal, label: 推す案, width: 3.4}
+      - {key: blocks, label: 止まるもの, width: 2.6}
+      - {key: inquiry, label: 問合せ, width: 1.7}
+    detail: DOC-I01 第 8 部（未決）
+    source_label: infra-policy.yaml の open_questions
+    covers: ["INFRA:IP.10", "INFRA:IP.10.*"]
+
+  - type: checklist_map
+    title: インフラ方針の記載事項と置き場所
+    checklist: infra-policy.yaml
+    prefix: "INFRA:"
+
+  - type: appendix
+    lead: 本編の図・表の元になった詳細の表である。
+    title: 付録 詳細の表

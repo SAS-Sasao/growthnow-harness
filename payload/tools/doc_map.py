@@ -155,20 +155,23 @@ def neighbors(m: dict, doc_id: str) -> tuple[list[dict], list[dict]]:
     return prev, nxt
 
 
-def position_text(m: dict, doc_id: str, what: bool = True) -> list[str]:
-    """位置づけの頁の文（2〜4 文）。何を受けて何に渡すか。what=False は引き継ぐものを省く（スライドは図の高さを空けるため）。"""
+def position_text(m: dict, doc_id: str, what: bool = True, names: bool = True) -> list[str]:
+    """位置づけの頁の文（2〜4 文）。何を受けて何に渡すか。what=False は引き継ぐものを省く（スライドは図の高さを空けるため）。
+    names=False は 3 つ以上の相手を名前で並べず数で言う（名前は図の箱にある。それでも図が入らないスライドのため）。"""
     d = m["docs"].get(doc_id)
     if not d:
         return []
     prev, nxt = neighbors(m, doc_id)
 
-    def say(xs, verb):
+    def say(xs, verb, where=""):
+        if not names and len(xs) > 2:
+            return f"{len(xs)} つの成果物（図の{where}）" + verb
         parts = [f"{x['name']}" + (f"（{x['what']}）" if x["what"] and what else "") for x in xs]
         return "、".join(parts) + verb
     out = [f"この文書は{d.get('base_phase') or d['phase']}のフェーズの成果物である。" if d["phase"] not in (CROSS, INPUT)
            else "この文書はフェーズをまたいで使う成果物である。"]
-    out.append(("この文書は、" + say(prev, "を受けて作る。")) if prev else "この文書は、案件の最初に作る（前の成果物を受けない）。")
-    out.append(("内容は、" + say(nxt, "へ引き継ぐ。")) if nxt else "この文書の内容を受ける次の成果物は、目録にまだ無い。")
+    out.append(("この文書は、" + say(prev, "を受けて作る。", "左から入る矢印の元")) if prev else "この文書は、案件の最初に作る（前の成果物を受けない）。")
+    out.append(("内容は、" + say(nxt, "へ引き継ぐ。", "右へ出る矢印の先")) if nxt else "この文書の内容を受ける次の成果物は、目録にまだ無い。")
     out.append("図の太い枠がこの文書で、藍の矢印がこの文書に出入りするつながり。")
     return out
 
@@ -204,17 +207,23 @@ def _box_h(d: dict, w: float) -> tuple[float, list[str]]:
 SPLIT = "\x01"   # 2 列に分けた列（split_column）の名前の後ろの印。見出しは元の列と 1 つにまとめる
 
 
-def split_column(m: dict, k: int = 2) -> dict | None:
-    """箱の一番多い列を k 列に分けたモデル（スライドで縦に入らないとき）。列の中の並び（_order）を上から k 等分し、左の列から順に置く。
-    分けた列の見出しは layout が元の列とまとめて 1 つにする。箱が k より少なければ None。"""
+def column_counts(m: dict) -> dict[str, int]:
+    """列（フェーズ）ごとの箱の数（横断の帯は数えない）。"""
     cnt: dict[str, int] = {}
     for i in m["order"]:
         p = m["docs"][i]["phase"]
         if p != CROSS:
             cnt[p] = cnt.get(p, 0) + 1
-    if not cnt or max(cnt.values()) < k:
+    return cnt
+
+
+def split_column(m: dict, k: int = 2, phase: str | None = None) -> dict | None:
+    """箱の一番多い列（phase を渡せばその列）を k 列に分けたモデル（スライドで縦に入らないとき）。列の中の並び（_order）を上から k 等分し、左の列から順に置く。
+    分けた列の見出しは layout が元の列とまとめて 1 つにする。箱が k より少なければ None。"""
+    cnt = column_counts(m)
+    if not cnt or max(cnt.values()) < k or (phase is not None and cnt.get(phase, 0) < k):
         return None
-    ph = max(m["phases"], key=lambda p: cnt.get(p, 0))
+    ph = phase if phase is not None else max(m["phases"], key=lambda p: cnt.get(p, 0))
     ids = [i for i in _order(m) if m["docs"][i]["phase"] == ph]
     per = -(-len(ids) // k)
     names = [ph] + [ph + SPLIT * j for j in range(1, k)]

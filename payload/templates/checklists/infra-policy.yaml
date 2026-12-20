@@ -1,0 +1,43 @@
+# インフラ方針の記載事項（インフラ方針書 DOC-I01 に書くこと。オーナー指示 2026-12-20）
+# 作り方: オーナーの指示の見出し（環境の方針・クラウドとサービスの選定・可用性と冗長・バックアップと DR・セキュリティ〈認証・権限・暗号・
+#   ネットワークの分離・ログ〉・運用と監視・コスト・IaC と変更管理・非機能要件とのつながり・未決）を項目にし、各項目が受け止める
+#   非機能要求グレード 2018 の中項目・小項目（nfr。汎用版の抜き出し ipa-nfr-grade-2018.yaml の項番。抜き出しは原典の PDF と照合済み。どの項番を当てるかは作者の判断）を添えた。
+#   公的な一覧ではない（このハーネスの決め事）。クラウドの設計の指針（AWS Well-Architected Framework など）とは未照合
+# 使い方:
+# - templates/slides/i01.yaml の checklists に prefix「INFRA:」で載せ、スライドの covers で網羅を見る（tools/render_slides.py。残り 0）
+# - key は原本 infra-policy.yaml の書く所。where（{欄: 言葉}）があれば、その言葉を含む行があること。
+#   spec_check の I1 が空の項目を警告する（--release req ではエラー）。key の無い項目は検査しない
+meta:
+  title: インフラ方針の記載事項
+  source: オーナーの指示（2026-12-20）の見出しと、非機能要求グレード 2018 の中項目（ipa-nfr-grade-2018.yaml）との突き合わせ
+  status: 採用
+  status_note: 'インフラ方針書のスライド（templates/slides/i01.yaml、DOC-I01）の網羅の対象（required: true）。クラウドの設計の指針とは未照合'
+items:
+  - {id: IP.1, number: "1", level: 1, chapter: 環境の方針, name: 環境の方針}
+  - {id: IP.1.1, number: "1.1", level: 2, chapter: 環境の方針, name: 方針の全体（考え方）, key: principles}
+  - {id: IP.1.2, number: "1.2", level: 2, chapter: 環境の方針, name: 環境ごとの役割と置き場所（本番・検証・開発・PoC）, key: environments, nfr: [C.4.1, C.4.2]}
+  - {id: IP.1.3, number: "1.3", level: 2, chapter: 環境の方針, name: 環境の段階（いつ作り、どの順に反映するか）, key: environments, nfr: [C.4.1, C.4.2]}
+  - {id: IP.1.4, number: "1.4", level: 2, chapter: 環境の方針, name: 実装チームのデプロイのモードとの対応（ローカル・PoC・AWS）, key: environments}
+  - {id: IP.2, number: "2", level: 1, chapter: クラウドとサービスの選定, name: クラウドとサービスの選定}
+  - {id: IP.2.1, number: "2.1", level: 2, chapter: クラウドとサービスの選定, name: 選んだクラウドとサービスと、その理由, key: selection, nfr: [F.1.1, F.1.2]}
+  - {id: IP.3, number: "3", level: 1, chapter: 可用性と冗長, name: 可用性と冗長}
+  - {id: IP.3.1, number: "3.1", level: 2, chapter: 可用性と冗長, name: 冗長の方針（ゾーン・台数）, key: availability, nfr: [A.1, A.2]}
+  - {id: IP.4, number: "4", level: 1, chapter: バックアップと DR, name: バックアップと DR}
+  - {id: IP.4.1, number: "4.1", level: 2, chapter: バックアップと DR, name: バックアップ（頻度・世代・置き場所）, key: backup, nfr: [C.1.2, A.4.1]}
+  - {id: IP.4.2, number: "4.2", level: 2, chapter: バックアップと DR, name: 災害対策（別の地域での再開）, key: backup, where: {name: 災害}, nfr: [A.3]}
+  - {id: IP.5, number: "5", level: 1, chapter: セキュリティ, name: セキュリティ}
+  - {id: IP.5.1, number: "5.1", level: 2, chapter: セキュリティ, name: 認証, key: security, where: {name: 認証}, nfr: [E.5]}
+  - {id: IP.5.2, number: "5.2", level: 2, chapter: セキュリティ, name: 権限, key: security, where: {name: 権限}, nfr: [E.5]}
+  - {id: IP.5.3, number: "5.3", level: 2, chapter: セキュリティ, name: 暗号, key: security, where: {name: 暗号}, nfr: [E.6]}
+  - {id: IP.5.4, number: "5.4", level: 2, chapter: セキュリティ, name: ネットワークの分離, key: security, where: {name: ネットワーク}, nfr: [E.8]}
+  - {id: IP.5.5, number: "5.5", level: 2, chapter: セキュリティ, name: ログ（不正の追跡と監視）, key: security, where: {name: ログ}, nfr: [E.7]}
+  - {id: IP.6, number: "6", level: 1, chapter: 運用と監視, name: 運用と監視}
+  - {id: IP.6.1, number: "6.1", level: 2, chapter: 運用と監視, name: 監視と通知・障害のときの運用, key: operations, nfr: [C.1.3, C.3]}
+  - {id: IP.7, number: "7", level: 1, chapter: コスト, name: コストの方針}
+  - {id: IP.7.1, number: "7.1", level: 2, chapter: コスト, name: 費用を抑える方針と見積もり方, key: cost}
+  - {id: IP.8, number: "8", level: 1, chapter: IaC と変更管理, name: IaC と変更管理}
+  - {id: IP.8.1, number: "8.1", level: 2, chapter: IaC と変更管理, name: IaC で作る範囲と、変更の手続き（plan のレビュー・承認）, key: iac, nfr: [C.6.5, C.6.6, C.6.7]}
+  - {id: IP.9, number: "9", level: 1, chapter: 非機能要件とのつながり, name: 非機能要件とのつながり}
+  - {id: IP.9.1, number: "9.1", level: 2, chapter: 非機能要件とのつながり, name: 非機能要件ごとの受け止め方, key: nonfunctional}
+  - {id: IP.10, number: "10", level: 1, chapter: 未決, name: 未決}
+  - {id: IP.10.1, number: "10.1", level: 2, chapter: 未決, name: まだ決まっていないことと止まるもの}

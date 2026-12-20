@@ -71,6 +71,12 @@
       "docs/01-requirements/*",
       "docs/00-project/*"
     ],
+    "infra-planner": [
+      "docs/01-requirements/04-plan/infra-policy.yaml",
+      "docs/02-design/07-infra/*",
+      "docs/01-requirements/shared/candidates/*",
+      "docs/00-project/decisions.yaml"
+    ],
     "system-architect": [
       "docs/01-requirements/*",
       "docs/02-design/*",
@@ -124,7 +130,8 @@
       "tests/unit/internal/*"
     ],
     "release-engineer": [
-      ".github/workflows/*"
+      ".github/workflows/*",
+      "deploy/*"
     ],
     "spec-challenger": [],
     "req-reviewer": [],

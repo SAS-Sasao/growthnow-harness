@@ -515,6 +515,42 @@ calculated:                           # estimate.py calc --write が書く。手
 - 人が読む面: PJ 計画書の見積の章（HTML・公的な様式の Word）に「見積の前提」（規模の文と表・前提の文）・「規模からの算出」（フェーズごと）・「単金」・「作業日数の標準」が出る。項目名は出さない
 - spec_check: K2 作業の種類が使う役割に単金が無い（エラー）/ K3 作業の種類に作業日数が無い・規模の単位の数が前提に無い（エラー）、前提の単位を使う種類が無い・フェーズが WBS の L1 に無い・WBS の L1 に当たる種類が無い・WBS の L5 の名前（plan.yaml の `wbs.steps` と `wbs.items` の `steps`。「客先レビュー（2 回目）」のように頭が同じ名前は同じ作業）が `steps` に無い（警告）/ K4 前提の数（count）が画面一覧・機能要件の件数と食い違う（警告。`--release req` ではエラー）・上書きに理由が無い・前提の文が無い・数が決まっていない（警告）。`rates`・`work_days`・`scope_basis` のどれも無い原本は見ない
 
+## infra-policy.yaml（インフラ方針。`04-plan/`。2026-12-20 追記）
+
+インフラ方針書（DOC-I01。HTML と PowerPoint）の原本。書くのは要件定義の段 4 の infra-planner。環境・クラウドとサービスの選定・可用性・バックアップと DR・セキュリティ・運用と監視・コスト・IaC と変更管理の**方針**を、非機能要件（NF）を根拠に決める。値と構成の詳細は設計のインフラ設計（`docs/02-design/07-infra/infra-design.yaml`）に書く。記載事項は `templates/checklists/infra-policy.yaml`（スライドの網羅と spec_check の I1 が見る）。
+
+```yaml
+meta: {title: インフラ方針, renders_to: [{doc: DOC-I01, part: "1"}]}
+principles:                          # 方針の全体（文で読む。スライドは文の枚）
+  - {id: IP-01, name: 国内に置く, text: "本番は AWS の東京の地域に置き、…", nf: [NF-37, NF-43], source: [AR-20]}
+environments:                        # 環境の方針（図「環境の全体像」の元）。ID は設計・インフラのリポジトリの infra.yaml でも同じ
+  - id: ENV-01                       # ENV-NN
+    name: PoC                        # 必須。人が読む面は名前（ID は従）
+    role: "要件定義の間に、画面の見え方を発注元と確かめる"   # 必須
+    place: "Vercel ＋ Neon（東京）"   # 必須。既定の案は 本番 = AWS・PoC = Vercel + Neon（案件で変えてよい。変えたら理由を書く）
+    built_when: "要件定義の間"        # 作る時期
+    data: "架空のデータだけ"          # 入れるデータ
+    deploy_mode: poc                 # 実装チームのデプロイのモードの出す先（local・poc・aws）。poc・aws の出す先は 1 つずつ
+    promote_from: ENV-02             # 前の環境（ここで確かめてから上げる。図の実線の矢印）
+    copies_from: ENV-05              # 写す元（待機の環境。図の破線の矢印）
+    approval: "承認なし"              # 反映の承認
+    status: 決定
+    nf: [NF-33]
+selection: [{id: IP-11, name: クラウド, policy: "AWS を使う", reason: "", nf: [NF-37], source: [AR-20], status: 決定}]   # クラウドとサービスの選定
+availability: []                     # 可用性と冗長（行の形は selection と同じ: name・policy は必須、根拠は nf か reason）
+backup: []                           # バックアップと DR（災害の対策の行は name に「災害」を含める。記載事項 IP.4.2）
+security: []                         # セキュリティ。name に 認証・権限・暗号・ネットワーク・ログ の行を必ず置く（I1）
+operations: []                       # 運用と監視
+cost: []                             # コストの方針（金額は設計のコストの見積）
+iac: []                              # IaC と変更管理（IaC で作る範囲・plan のレビューと承認・二重に設計しない）
+nonfunctional:                       # 非機能要件とのつながり。インフラで受けない要件は meets に理由
+  - {nf: NF-02, meets: "アプリと DB を 2 つのゾーンに置く", in_policy: [IP-21]}
+open_questions: [{question: "", proposal: "", blocks: "", inquiry: [INQ-064]}]   # 未決
+```
+
+- 検査（spec_check の I1）: 原本が無い（PJ 計画がある案件で警告）・記載事項の空き・セキュリティの観点の欠け・環境の欄（ID・名前・役割・置き場所）の欠けは警告で、フェーズゲートの要件の承認（`--release req`）ではエラー。方針の行に名前か方針が無い・知らないデプロイのモード・一覧に無い環境を指す・poc か aws の出す先が 2 つ以上はいつもエラー。可用性・セキュリティ・運用・保守性の NF がどこにも出てこないと警告
+- 人が読む面に YAML の項目名を出さない（見出しは「環境の方針」「IaC と変更管理」など。デプロイのモードは「AWS へのデプロイ」などの言葉で出る）
+
 ## decisions.yaml（決定の記録。`docs/00-project/`）
 
 要件定義と設計の両方で使う。決めたことは消さない。置き換えるときは新しい決定を起こし、`supersedes` で前の決定を指す。

@@ -1,0 +1,204 @@
+# インフラ設計書（DOC-I02）のスライドの対応表（オーナー指示 2026-12-20）
+#
+# 章立ては目録の DOC-I02 の parts に合わせる。原本は docs/02-design/07-infra/infra-design.yaml（形は design-docs の schemas.md「インフラ設計」）。
+# 環境の全体像の図は type: environments（tools/infra_docs.py。design を渡すとリージョン・アカウントを箱に足す）。
+# 値の全件は Excel の環境一覧（DOC-I11）とパラメータシート（DOC-I12）にある。スライドは章ごとの表を出す
+document:
+  id: DOC-I02
+  title: インフラ設計書（スライド）
+  file_name: インフラ設計書
+
+slides:
+  - type: chapter
+    title: 環境
+
+  - type: environments
+    lead: 環境ごとのリージョンとアカウント、反映の流れを示す。環境の ID と流れはインフラ方針書と同じである。
+    title: "環境の全体像: {n} つの環境"
+    label: 環境の全体像
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    design: docs/02-design/07-infra/infra-design.yaml
+    detail: DOC-I02 第 1 部（環境一覧）・環境一覧（DOC-I11）
+    source_label: infra-policy.yaml の environments と infra-design.yaml の environments
+
+  - type: table
+    lead: 環境ごとのアカウント・リージョン・URL・用途を示す。
+    title: "環境一覧 {n} つ"
+    label: 環境一覧
+    source: docs/02-design/07-infra/infra-design.yaml
+    path: environments
+    columns:
+      - {key: name, label: 環境, width: 1.4}
+      - {key: purpose, label: 用途, width: 2.8}
+      - {key: account, label: アカウント, width: 2.0}
+      - {key: region, label: リージョン, width: 1.6}
+      - {key: url, label: URL, width: 3.0}
+      - {key: deploy_mode, label: デプロイのモード, width: 1.4}
+    detail: DOC-I02 第 1 部（環境一覧）・環境一覧（DOC-I11）
+    source_label: infra-design.yaml の environments
+
+  - type: chapter
+    title: ネットワークと構成
+
+  - type: table
+    lead: VPC とサブネットのアドレスの範囲・ゾーン・経路を示す。
+    title: "ネットワーク {n} 件"
+    label: ネットワーク
+    source: docs/02-design/07-infra/infra-design.yaml
+    path: network
+    columns:
+      - {key: env, label: 環境, width: 1.3}
+      - {key: name, label: 名前, width: 2.4}
+      - {key: kind, label: 種類, width: 1.4}
+      - {key: cidr, label: アドレスの範囲, width: 1.8}
+      - {key: zone, label: ゾーン, width: 1.8}
+      - {key: routing, label: 経路, width: 3.6}
+    detail: DOC-I02 第 2 部（ネットワーク）・パラメータシート（DOC-I12）
+    source_label: infra-design.yaml の network
+
+  - type: table
+    lead: どこからどこへの通信を許すかを示す。この表にない通信は閉じる。
+    title: "通信の許可 {n} 件"
+    label: 通信の許可
+    source: docs/02-design/07-infra/infra-design.yaml
+    path: traffic
+    columns:
+      - {key: env, label: 環境, width: 1.3}
+      - {key: from, label: 元, width: 2.4}
+      - {key: to, label: 行き先, width: 2.4}
+      - {key: port, label: ポート, width: 1.1}
+      - {key: purpose, label: 目的, width: 3.4}
+      - {key: nf, label: 非機能要件, width: 1.7}
+    detail: DOC-I02 第 2 部（ネットワーク）・パラメータシート（DOC-I12）
+    source_label: infra-design.yaml の traffic
+
+  - type: table
+    lead: サービスごとの大きさ・台数・設定を示す。
+    title: "構成 {n} 件"
+    label: 構成
+    source: docs/02-design/07-infra/infra-design.yaml
+    path: services
+    columns:
+      - {key: env, label: 環境, width: 1.2}
+      - {key: name, label: 役割, width: 2.0}
+      - {key: service, label: サービス, width: 2.0}
+      - {key: size, label: 大きさ, width: 1.8}
+      - {key: units, label: 台数, width: 0.8}
+      - {key: settings, label: 設定, width: 3.2}
+      - {key: nf, label: 非機能要件, width: 1.3}
+    detail: DOC-I02 第 3 部（構成）・パラメータシート（DOC-I12）
+    source_label: infra-design.yaml の services
+
+  - type: chapter
+    title: セキュリティと監視
+
+  - type: table
+    lead: 権限（IAM のロール）ごとに、誰が使い、何を許すかを示す。
+    title: "権限 {n} 件"
+    label: 権限
+    source: docs/02-design/07-infra/infra-design.yaml
+    path: iam
+    columns:
+      - {key: env, label: 環境, width: 1.3}
+      - {key: name, label: ロール, width: 2.6}
+      - {key: who, label: 誰が使う, width: 2.6}
+      - {key: allows, label: 許すこと, width: 5.8}
+    detail: DOC-I02 第 4 部（セキュリティ）・パラメータシート（DOC-I12）
+    source_label: infra-design.yaml の iam
+
+  - type: table
+    lead: 秘密情報の置き場所と入れ替えの方法を示す。秘密情報はリポジトリに置かない。
+    title: "秘密情報の置き場所 {n} 件"
+    label: 秘密情報の置き場所
+    source: docs/02-design/07-infra/infra-design.yaml
+    path: secrets
+    columns:
+      - {key: name, label: 秘密情報, width: 2.8}
+      - {key: place, label: 置き場所, width: 3.0}
+      - {key: who, label: 読む人・仕組み, width: 3.2}
+      - {key: rotation, label: 入れ替え, width: 3.3}
+    detail: DOC-I02 第 4 部（セキュリティ）・パラメータシート（DOC-I12）
+    source_label: infra-design.yaml の secrets
+
+  - type: table
+    lead: 何をどの方法と鍵で暗号にするかを示す。
+    title: "暗号 {n} 件"
+    label: 暗号
+    source: docs/02-design/07-infra/infra-design.yaml
+    path: encryption
+    columns:
+      - {key: of, label: 対象, width: 3.2}
+      - {key: method, label: 方法, width: 5.0}
+      - {key: key, label: 鍵, width: 4.1}
+    detail: DOC-I02 第 4 部（セキュリティ）・パラメータシート（DOC-I12）
+    source_label: infra-design.yaml の encryption
+
+  - type: table
+    lead: 何をどの閾値で見て、誰に知らせるかを示す。
+    title: "監視 {n} 件"
+    label: 監視
+    source: docs/02-design/07-infra/infra-design.yaml
+    path: monitoring
+    columns:
+      - {key: env, label: 環境, width: 1.2}
+      - {key: item, label: 項目, width: 3.0}
+      - {key: threshold, label: 閾値, width: 2.8}
+      - {key: notify, label: 知らせる先, width: 2.6}
+      - {key: when, label: いつ, width: 1.4}
+      - {key: nf, label: 非機能要件, width: 1.3}
+    detail: DOC-I02 第 5 部（監視）・パラメータシート（DOC-I12）
+    source_label: infra-design.yaml の monitoring
+
+  - type: chapter
+    title: 復旧・デプロイ・費用
+
+  - type: table
+    lead: 何をどの頻度で取り、どれだけ残し、どう戻すかを示す。
+    title: "バックアップと復旧 {n} 件"
+    label: バックアップと復旧
+    source: docs/02-design/07-infra/infra-design.yaml
+    path: backup
+    columns:
+      - {key: env, label: 環境, width: 1.1}
+      - {key: of, label: 対象, width: 1.9}
+      - {key: frequency, label: 頻度, width: 1.3}
+      - {key: keep, label: 残す期間, width: 1.8}
+      - {key: rpo, label: RPO, width: 1.1}
+      - {key: rto, label: RTO, width: 1.1}
+      - {key: restore, label: 戻し方, width: 2.8}
+      - {key: nf, label: 非機能要件, width: 1.2}
+    detail: DOC-I02 第 6 部（バックアップと復旧）・パラメータシート（DOC-I12）
+    source_label: infra-design.yaml の backup
+
+  - type: table
+    lead: コードの変更が環境に出るまでの段と、各段の承認を示す。
+    title: "デプロイの流れ {n} 段"
+    label: デプロイの流れ
+    source: docs/02-design/07-infra/infra-design.yaml
+    path: deploy_flow
+    columns:
+      - {key: step, label: 段, width: 2.2}
+      - {key: action, label: やること, width: 5.4}
+      - {key: approval, label: 承認, width: 2.4}
+      - {key: env, label: 環境, width: 2.3}
+    detail: DOC-I02 第 7 部（デプロイの流れ）
+    source_label: infra-design.yaml の deploy_flow
+
+  - type: table
+    lead: 環境ごとの月額の見積を示す。単価を確かめていない行は「仮」である。
+    title: "コストの見積 {n} 件"
+    label: コストの見積
+    source: docs/02-design/07-infra/infra-design.yaml
+    path: costs
+    columns:
+      - {key: env, label: 環境, width: 1.3}
+      - {key: item, label: 費目, width: 3.0}
+      - {key: monthly, label: 月額, width: 1.6}
+      - {key: basis, label: 見積の前提, width: 4.8}
+      - {key: status, label: 状態, width: 1.6}
+    detail: DOC-I02 第 8 部（コストの見積）
+    source_label: infra-design.yaml の costs
+
+  - type: appendix
+    lead: 本編の図・表の元になった詳細の表である。
+    title: 付録 詳細の表

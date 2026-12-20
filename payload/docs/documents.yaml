@@ -98,7 +98,7 @@ layout:
     01-requests: [requests.yaml, scope.yaml]
     02-business: [stakeholders.yaml, business-requirements.yaml]
     03-system: [functional-requirements.yaml, nonfunctional-requirements.yaml, architecture.yaml, tech-stack.yaml]
-    04-plan: [plan.yaml, risks.yaml, estimate.yaml]
+    04-plan: [plan.yaml, risks.yaml, estimate.yaml, infra-policy.yaml]
     shared: [inquiries.yaml, glossary.yaml]
   docs/02-design:
     00-architecture: [architecture.yaml, tech-stack.yaml]
@@ -107,6 +107,7 @@ layout:
     03-interfaces: [interfaces.yaml]
     04-data: [crud.yaml]
     05-modules: [modules.yaml]
+    07-infra: [infra-design.yaml]
 
 documents:
   - id: DOC-X01
@@ -213,6 +214,7 @@ documents:
       - {to: DOC-D01, what: 機能・画面・方式の案を設計で確定する}
       - {to: DOC-R11-IPA, what: 非機能要件の全件を活用シートに出す}
       - {to: DOC-R00-DS, what: 同じ原本を公的な様式で出す}
+      - {to: DOC-I01, what: 非機能要件と方式の案からインフラの方針を起こす}
     file_name: システム要件定義書
     stage: 要件定義
     formats: [html, pptx, xlsx]   # pptx は templates/slides/r02.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は機能要件（業務単位）・画面一覧・画面の遷移・状態のシート（tools/req_sheet.py。2026-12-20）
@@ -440,6 +442,184 @@ documents:
           - {kind: interfaces, purpose: "外部のシステムと、何をどちら向きにやり取りするか", detail: "下の外部 IF の表"}
       - {part: "6", name: データ, lead: "機能がどのデータを作る・読む・変える・消すかを表で示す。", expects: [docs/02-design/04-data/crud.yaml], figures: [], no_figure: "CRUD の表（機能 × データ）。表の形が図の代わり"}
       - {part: "7", name: モジュール, lead: "プログラムの部品の分け方を示す。", expects: [docs/02-design/05-modules/modules.yaml], figures: [], no_figure: "モジュールの一覧"}
+
+  # ---------------------------------------------------------------- インフラ（オーナー指示 2026-12-20。tools/infra_docs.py）
+  # 方針（要件定義チーム）→ 設計（設計チーム）→ インフラのリポジトリの infra.yaml と IaC（インフラのチーム）。設計を二重にしない
+  - id: DOC-I01
+    name: インフラ方針書
+    summary: "環境と基盤をどう用意するか。環境の役割と段階、クラウドとサービスの選定、可用性と冗長、バックアップと DR、セキュリティ、運用と監視、コスト、IaC と変更管理、非機能要件とのつながり、未決"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "システムを動かす環境と基盤を、どの方針で用意するかを決める文書である。本番・検証・開発・PoC の役割と置き場所、選ぶクラウドとサービス、守り方と運用、費用、変更の手続きを、非機能要件を根拠に発注元と開発側でそろえる。値と構成の詳細はインフラ設計書で決める。"
+    readers:
+      - {who: 発注元の情報システムの担当, why: 環境・セキュリティ・運用の方針が社内の決まりと非機能要件に合っているかを確かめ、承認する}
+      - {who: 開発側の PM とインフラの担当, why: 設計と IaC の前提になる方針と、まだ決まっていないことを知る}
+    phase: 要件定義
+    feeds:
+      - {to: DOC-I02, what: 方針から環境・ネットワーク・構成・監視・バックアップの値を設計する}
+    file_name: インフラ方針書
+    stage: 要件定義
+    formats: [html, pptx]   # pptx は templates/slides/i01.yaml。記載事項の点検表は templates/checklists/infra-policy.yaml（spec_check の I1）
+    template: 自前の様式（templates/slides/i01.yaml。記載事項はオーナーの指示の見出しと、非機能要求グレード 2018 の中項目との突き合わせ）
+    parts:
+      - part: "1"
+        name: 方針の全体と環境
+        lead: "インフラをどの考え方で用意するかを文で述べ、環境ごとの役割・置き場所・反映の流れを図と表で示す。図の矢印は、前の環境で確かめてから次の環境へ上げる流れである。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [principles, environments]
+        figures:
+          - {kind: environments, purpose: "どの環境を、どこに置き、どの順に反映していくか", detail: "下の環境の方針の表"}
+      - part: "2"
+        name: クラウドとサービスの選定
+        lead: "使うクラウドとサービスを、選んだ理由と根拠の非機能要件とともに表で示す。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [selection]
+        figures: []
+        no_figure: "選んだものと理由の一覧で、比べて読む表の方が見やすい。置き場所の全体は 1 章の図"
+      - part: "3"
+        name: 可用性・バックアップと DR
+        lead: "止まらないための冗長の方針と、壊れたときに戻すためのバックアップと災害対策（DR）の方針を示す。目標の時間は非機能要件の値を根拠にする。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [availability, backup]
+        figures: []
+        no_figure: "方針の一覧。待機の環境の置き場所は 1 章の環境の全体像の図"
+      - part: "4"
+        name: セキュリティ
+        lead: "認証・権限・暗号・ネットワークの分離・ログの方針を示す。各行の根拠は非機能要件である。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [security]
+        figures: []
+        no_figure: "観点ごとの方針の一覧。通信の許可の詳細はインフラ設計書の表"
+      - part: "5"
+        name: 運用と監視・コスト
+        lead: "稼働の後に誰が何を見て、止まったら誰に知らせるかの方針と、費用をどう抑えて見積もるかの方針を示す。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [operations, cost]
+        figures: []
+        no_figure: "方針の一覧。費用の金額は見積もり（PJ 計画書）とインフラ設計書のコストの見積"
+      - part: "6"
+        name: IaC と変更管理
+        lead: "環境をコードで作り、変更を plan のレビューと承認を通して反映する手続きを示す。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [iac]
+        figures: []
+        no_figure: "手続きの方針の一覧。反映の流れは 1 章の図"
+      - part: "7"
+        name: 非機能要件とのつながり
+        lead: "インフラで受け止める非機能要件ごとに、どの方針で満たすかを表で示す。インフラで受けない要件は理由を書く。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [nonfunctional]
+        figures: []
+        no_figure: "非機能要件と方針の対応の一覧"
+      - part: "8"
+        name: 未決
+        lead: "まだ決まっていないことと、それが決まらないと止まるものを示す。問合せに回したものは問合せ一覧で追う。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [open_questions]
+        figures: []
+        no_figure: "未決の一覧"
+
+  - id: DOC-I02
+    name: インフラ設計書
+    summary: "インフラ方針をどう作るか。環境一覧（アカウント・リージョン・URL・用途）、ネットワークと通信の許可、サービスごとの構成、権限・秘密情報・暗号、監視、バックアップと復旧、デプロイの流れ、コストの見積"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "インフラ方針書の方針を、環境ごとの具体的な値（ネットワーク・構成・権限・監視・バックアップ・デプロイの流れ・費用）に落とし、インフラのチームが IaC に起こせるようにするための設計書である。インフラのリポジトリの環境の設計と IaC は、この文書の原本を写して作る。"
+    readers:
+      - {who: 開発側のインフラの担当, why: 環境の設計と IaC を書く元の値を知る}
+      - {who: 発注元の情報システムの担当, why: ネットワーク・権限・監視・バックアップが方針と社内の決まりに合っているかを確かめ、承認する}
+    phase: 設計
+    feeds:
+      - {to: DOC-I11, what: 環境ごとのアカウント・リージョン・URL を一覧にする}
+      - {to: DOC-I12, what: 設定の値をシートにする}
+    file_name: インフラ設計書
+    stage: 設計
+    formats: [html, pptx]   # pptx は templates/slides/i02.yaml。Excel は環境一覧（DOC-I11）とパラメータシート（DOC-I12）
+    template: 自前の様式（templates/slides/i02.yaml）
+    parts:
+      - part: "1"
+        name: 環境一覧
+        lead: "環境ごとのアカウント・リージョン・URL・用途を示す。図で反映の流れをつかみ、表で値を確かめる。環境の ID はインフラ方針書と同じである。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [environments]
+        figures:
+          - {kind: environments, of: design, purpose: "環境ごとのリージョンとアカウント、反映の流れ", detail: "下の環境一覧の表と、環境一覧（DOC-I11）の Excel"}
+      - part: "2"
+        name: ネットワーク
+        lead: "VPC・サブネット・経路と、どこからどこへの通信を許すかを示す。通信の許可の表にない通信は閉じる。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [network, traffic]
+        figures: []
+        no_figure: "アドレスと許可の値の一覧。値はパラメータシート（DOC-I12）にもある"
+      - part: "3"
+        name: 構成
+        lead: "サービスごとの設定・大きさ・台数を示す。大きさと台数の根拠は非機能要件の性能と可用性である。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [services]
+        figures: []
+        no_figure: "設定の値の一覧。全体の構成は方式設計の図（DOC-D01）"
+      - part: "4"
+        name: セキュリティ
+        lead: "権限（IAM のロール）・秘密情報の置き場所・暗号の方法を示す。鍵と秘密情報はリポジトリに置かない。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [iam, secrets, encryption]
+        figures: []
+        no_figure: "権限と置き場所の一覧"
+      - part: "5"
+        name: 監視
+        lead: "何をどの閾値で見て、誰に知らせるかを示す。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [monitoring]
+        figures: []
+        no_figure: "監視の項目と閾値の一覧"
+      - part: "6"
+        name: バックアップと復旧
+        lead: "何をどの頻度で取り、どれだけ残し、どう戻すかを示す。戻せる時点（RPO）と再開までの時間（RTO）は非機能要件の値である。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [backup]
+        figures: []
+        no_figure: "バックアップの対象と値の一覧"
+      - part: "7"
+        name: デプロイの流れ
+        lead: "コードの変更が環境に出るまでの段（CI/CD）と、各段の承認を示す。実装チームのデプロイのモード（ローカル・PoC・AWS）はこの流れの上で動く。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [deploy_flow]
+        figures: []
+        no_figure: "段の順の一覧。環境の間の流れは 1 章の図"
+      - part: "8"
+        name: コストの見積
+        lead: "環境ごとの月額の見積を示す。単価を確かめていない行は「仮」である。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [costs]
+        figures: []
+        no_figure: "費用の内訳の表"
+
+  - id: DOC-I11
+    name: 環境一覧
+    summary: "環境ごとの用途・置き場所・アカウント・リージョン・URL・実装のデプロイのモード・反映の流れ"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "環境ごとのアカウント・リージョン・URL を 1 つの表で引けるようにするための一覧である。"
+    readers:
+      - {who: 開発側の全員, why: どの環境がどこにあり、何に使うかを引く}
+    phase: 設計
+    file_name: 環境一覧
+    stage: 設計
+    formats: [xlsx]
+    xlsx: infra_env   # tools/infra_docs.py。インフラ設計の environments（無ければ作らない）
+    template: 自前の様式
+    parts:
+      - {part: "1", name: 環境一覧, expects: [docs/02-design/07-infra/infra-design.yaml, docs/01-requirements/04-plan/infra-policy.yaml], keys: [environments]}
+
+  - id: DOC-I12
+    name: パラメータシート
+    summary: "インフラの設定の値。ネットワーク・通信の許可・構成（大きさ・台数）・権限・秘密情報の置き場所・暗号・監視・バックアップ"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "インフラの設定の値をシートごとに並べ、IaC と突き合わせられるようにするための台帳である。"
+    readers:
+      - {who: 開発側のインフラの担当, why: IaC に書く値と、反映した値を突き合わせる}
+      - {who: 発注元の情報システムの担当, why: 設定の値を確かめる}
+    phase: 設計
+    file_name: パラメータシート
+    stage: 設計
+    formats: [xlsx]
+    xlsx: infra_params   # tools/infra_docs.py。インフラ設計の各節をシートに
+    template: 自前の様式
+    parts:
+      - {part: "1", name: パラメータ, expects: [docs/02-design/07-infra/infra-design.yaml], keys: [network, traffic, services, iam, secrets, encryption, monitoring, backup]}
 
   # ---------------------------------------------------------------- 公的な様式に流し込む文書（templates/public/）
   - id: DOC-R00-DS

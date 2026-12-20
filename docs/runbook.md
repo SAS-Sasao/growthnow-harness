@@ -80,6 +80,8 @@ claude                                  # 起動したら「信頼する」を�
 | `NEON_API_KEY` | secret | アプリ・インフラ | PoC の DB（名前は仮） |
 | `NEON_PROJECT_ID` | 変数 | アプリ | PoC の DB（名前は仮） |
 | AWS のロールの ARN | 変数 | インフラ | OIDC で AWS に入る。長期の鍵は置かない |
+| `AWS_DEPLOY_ROLE_ARN` | 変数（environment `production`） | アプリ | 実装チームのデプロイのモード `aws`（workflow `deploy`）が OIDC で引き受けるデプロイのロール（名前は仮。環境の記録の `github` で変えられる） |
+| environment `poc`・`production` | 環境 | アプリ | workflow `deploy` の PoC・AWS の job。`production` は人の承認 |
 | environment `production` | 環境 | インフラ | AWS への反映の前に、人の承認を求める |
 
 ## 3. 案件のリポジトリを作る（`/new-project`）
@@ -158,7 +160,7 @@ claude
 | 1 何を作るか | `req-elicitor`・`stakeholder-analyst`・`scope-analyst` | `00-input/`（RFP 項目・入力の整理）・`01-requests/`（要望・スコープと未決）・`shared/`（用語の候補・問合せ） |
 | 2 業務要件 | `biz-analyst` | `02-business/`（業務要件・業務フロー・ステークホルダー） |
 | 3 システム要件 | `fr-analyst`・`nfr-analyst`・`system-architect` | `03-system/`（機能要件・非機能要件・アーキテクチャ全体図・技術スタックの案） |
-| 4 計画 | `pm-planner`・`risk-manager`・`estimator` | `04-plan/`（PJ 計画・課題とリスク・見積もり） |
+| 4 計画 | `pm-planner`・`risk-manager`・`estimator`・`infra-planner` | `04-plan/`（PJ 計画・課題とリスク・見積もり・**インフラ方針**〈`infra-policy.yaml` → インフラ方針書 DOC-I01〉） |
 | レビュー | `req-reviewer`（観点ごとに採点） | 点と指摘。不合格なら 1 回だけ直して採点し直す |
 
 最後に検査（`spec_check`）→ 人が読む形の生成（`render.py`）→ ドラフトの PR まで進んで止まる。PR には、検査の結果・レビューの点・問合せと未決・確かめていないことが書かれる。
@@ -328,6 +330,9 @@ gh run list --workflow req-release --limit 1      # 結果を見る
 | 機能・バッチ・画面・帳票・外部 IF・CRUD・モジュール | `docs/02-design/01-functions/`〜`05-modules/` |
 | AI が読む設計書（エンティティ・API・画面・決定表） | `specs/design/main/` |
 | シナリオ（Gherkin）と単体テスト仕様 | `specs/features/`・`specs/unit/` |
+| インフラ設計（`infra-planner`。環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積） | `docs/02-design/07-infra/infra-design.yaml` → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12（`deliverables/60-infra/`） |
+
+インフラ設計は**インフラの値を決める唯一の原本**。インフラのリポジトリの `infra-architect` はこれを写して `infra.yaml` と IaC にする（二重に設計しない）。設計の承認（`spec_check --release spec`）では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる。
 
 承認は `spec-release`（タグ `spec/vN`）。これで仕様書が凍結される。
 
@@ -347,6 +352,24 @@ gh workflow run spec-release -f version=1
 Issue をひな形「実装のループ」で作り、ラベル `loop:run` を付ける。Actions が環境の用意（`env-engineer`：Dockerfile・`compose.yaml`）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる。
 
 手元で回すときは `/pj`（範囲: 実装まで）か `/build-loop {Issue 番号}`。
+
+**デプロイのモード**（2026-12-20）: Issue のひな形の「デプロイ先」か `/build-loop --deploy`、無ければ `project.yaml` の `run.deploy`（既定 `local`）。
+
+| モード | どこまで | 用意が要るもの |
+|---|---|---|
+| `local`（既定） | ローカルで実施まで（テストとエビデンス） | 無し |
+| `poc` | Vercel + Neon の簡易デプロイまで | インフラのリポジトリの `/infra-team --env poc` で PoC の環境を作り、環境の記録が「反映済み」 |
+| `aws` | AWS へのデプロイ | インフラのリポジトリの `/infra-team --env aws` で AWS の環境を作り、環境の記録が「反映済み」。`project.yaml` の `infra_repo` |
+
+`poc`・`aws` は、環境の記録（`docs/00-project/environments.yaml`。**インフラのチームが反映と疎通の後に PR で書く**）を見るフェーズゲート（`tools/deploy_gate.py`）が、Skill の頭（ループに入る前）と Actions（`build-loop` の最初の step・`deploy` の `gate` の job と各 job の頭）の両方で止める。止まると、足りないもの（環境の記録が無い・状態が「反映済み」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで `/infra-team --env aws`」が出る。AI の判断で `local` に落として進めることはしない。
+
+```bash 案件のリポジトリ
+uv run python tools/deploy_gate.py check --target aws      # 用意ができているか（止まれば終了コード 1）
+gh workflow run deploy -f target=poc                        # ループの後に人が起動する。疎通の後に成果物 deploy-evidence-poc（URL・アプリの版・インフラの版・応答）
+uv run python tools/deploy_gate.py smoke --target poc --md  # 手元で疎通とエビデンス
+```
+
+`aws` の job は `deploy/aws.sh`（`release-engineer` が書く。中身は案件の技術スタックで決まる）を呼ぶ。無ければ止まる。
 
 ```bash 案件のリポジトリ
 gh issue create --template build-loop.md --title "実装: {feature の名前}"
@@ -368,8 +391,8 @@ claude
 
 | 環境 | AI が進めるところ | 人がやること |
 |---|---|---|
-| PoC（Vercel + Neon） | 設計 → IaC → plan → レビュー → 反映 → 疎通の確認 | PR を読んでマージする |
-| AWS | 設計 → IaC → plan → レビュー → 承認待ちで止める | environment `production` で承認する |
+| PoC（Vercel + Neon） | アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 反映 → 疎通の確認 → アプリのリポジトリの環境の記録を直す PR | PR を読んでマージする（両方のリポジトリ） |
+| AWS | アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 承認待ちで止める（承認・反映の後に疎通と環境の記録の PR） | environment `production` で承認する。環境の記録の PR をマージする |
 
 `terraform apply`・`terraform destroy`・`vercel --prod` は、手元では hooks が止める。反映は Actions だけが行う。IaC を何で書くかは GrowthNow の N41 で未決のため、Terraform を仮置きにしている。
 
@@ -556,7 +579,7 @@ uv run playwright install chromium
 | `/req-team` | ○（ふだんは `/pj` から） | 要件定義チームを編成し、要件定義書一式を作る・直す。大規模ではシステム要件定義書をサブシステムごとに分ける（`--mode 分割`） | §4.2 |
 | `/design-team` | ○（同上） | 設計チームを編成し、技術スタックの確定・基本設計書・AI 用の設計書・単体テスト仕様を作る | §4.5 |
 | `/env-setup` | ○（同上） | 確定した技術スタックから開発の環境（Docker・compose・devcontainer）を用意する | §4.6 |
-| `/build-loop` | ○（同上） | 凍結した仕様の 1 つの feature について、テスト → 実装 → レビュー → エビデンスのループを回す | §4.6 |
+| `/build-loop` | ○（同上） | 凍結した仕様の 1 つの feature について、テスト → 実装 → レビュー → エビデンスのループを回す。デプロイのモード（`local` 既定・`poc`・`aws`）。`poc`・`aws` は環境が用意されていなければフェーズゲートで止まる | §4.6 |
 | `/poc` | ○（同上） | 一部の機能だけ先に作り、Vercel + Neon に出して画面の動きを見せる | §6 |
 | `doc-render` | — | 原本の YAML を目録と様式に流し込み、`deliverables/` に HTML・PowerPoint・Excel（公的な様式は Word・Excel）を作る | §4.3 |
 | `visual-check` | — | 人が読む形と画面を実際に描いて、見かけの崩れを確かめて直す（各チームが PR の前に使う） | §4.3 |
@@ -571,7 +594,7 @@ uv run playwright install chromium
 
 | Skill | 人が起動 | 何をするか | 手順書の章 |
 |---|---|---|---|
-| `/infra-team` | ○ | インフラのチームを編成し、IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで | §4.7 |
+| `/infra-team` | ○ | インフラのチームを編成し、アプリのリポジトリのインフラ設計を写して IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで。反映と疎通の後にアプリのリポジトリの環境の記録を直す PR | §4.7 |
 
 ## 8. 困ったとき
 
@@ -608,5 +631,7 @@ timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で�
 - 文書の様式（`docs/documents.yaml`）と IPA などの原典との照合
 - `spec-release` の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに `--release spec` が凍結しない feature の分で落ちないか
 - 状態遷移の判断のひし形・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない
+- インフラ方針書・インフラ設計書・環境一覧・パラメータシートは、試しの案件の写しに架空の値を入れて描いただけ（LibreOffice と Chromium で見た。本物の PowerPoint・Excel では見ていない）。インフラのリポジトリがインフラ設計を写す手順と、環境の記録を直す PR を出す手順は動かしていない
+- 実装チームのデプロイ（workflow `deploy`・`build-loop` のフェーズゲートの step）は GitHub の上で動かしていない。Vercel・AWS への実際のデプロイと、`deploy/aws.sh` の中身は未確認。フェーズゲートはインフラのリポジトリの状態を直接は見ない（環境の記録だけを見る）
 - PJ の目標と運営（`project_goals`・`management`）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（O1 のエラーになる）。エスカレーションと文書管理の図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）
 - 見積の算出（`/estimate`・`tools/estimate.py`）は試しの案件の写しでだけ回した。Skill を人と対話で回したことは無い。作業日数の既定値は架空の目安で、実績と比べていない。WBS の L5 の行との突き合わせ（K3）は、L5 の行を持つ WBS の原本でまだ確かめていない

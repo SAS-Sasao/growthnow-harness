@@ -10,12 +10,17 @@
 
 | 担当 | 書いてよい場所 | やること |
 |---|---|---|
-| infra-architect | `infra.yaml`・`docs/` | 確定した技術スタックと非機能要件から環境を設計する |
+| infra-architect | `infra.yaml`・`docs/` | アプリのリポジトリのインフラ設計（原本）と確定した技術スタックを、環境の設計に写す（値を新しく決めない） |
 | iac-engineer | `envs/`・`modules/` | IaC を書く（Terraform を仮置き） |
 | infra-reviewer | （読むだけ） | plan の差分をセキュリティ・コスト・壊す変更で見る |
-| deploy-engineer | `.github/workflows/`・`docs/runs/` | 反映の workflow を書き、反映の結果と疎通を確かめる |
+| deploy-engineer | `.github/workflows/`・`docs/runs/` | 反映の workflow を書き、反映の結果と疎通を確かめ、アプリのリポジトリの環境の記録に書く行を作る |
 
 書き込みの範囲は `.claude/hooks/policy.json`。決まりは `.claude/rules/infra.md`。
+
+## アプリのリポジトリとの関係（2026-12-20）
+
+- **インフラの方針と設計の原本はアプリのリポジトリにある**: 要件定義チームのインフラ方針（`docs/01-requirements/04-plan/infra-policy.yaml`。インフラ方針書 DOC-I01）と、設計チームのインフラ設計（`docs/02-design/07-infra/infra-design.yaml`。インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12）。この repo の `infra.yaml` と IaC は、インフラ設計を写したもの（二重に設計しない）。違う値にしたいときはアプリのリポジトリのインフラ設計を直す PR を出す
+- **環境の記録**: 反映と疎通の後、リードがアプリのリポジトリの `docs/00-project/environments.yaml` を直す PR を出す。アプリの実装チームのデプロイのモード（`local`・`poc`・`aws`）のうち `poc`・`aws` は、この記録が「反映済み」になるまでフェーズゲート（アプリの `tools/deploy_gate.py`）で止まり、「先にインフラのリポジトリで `/infra-team --env poc|aws`」と促す
 
 この repo の `docs/` は設計の説明の原本。人が読む形のインフラの文書（成果物 ID が `DOC-I…`）は、アプリのリポジトリの `tools/render.py` が `deliverables/60-infra/` に出す（この repo には生成物を置かない）。
 

@@ -19,7 +19,7 @@ disable-model-invocation: true
 
 | 順 | 立てる担当 | 出すもの |
 |---|---|---|
-| 1 方式と技術の確定 | system-architect | `docs/02-design/00-architecture/`: C4 のコンテナ・横断的な概念・諸元と、**技術スタックの確定（tech-stack.yaml）**。要件の案（`03-system/tech-stack.yaml`）から変えたもの・決めたものは決定の記録（`DC-NNN`）に起こす |
+| 1 方式と技術の確定 | system-architect・infra-planner | `docs/02-design/00-architecture/`: C4 のコンテナ・横断的な概念・諸元と、**技術スタックの確定（tech-stack.yaml）**。要件の案（`03-system/tech-stack.yaml`）から変えたもの・決めたものは決定の記録（`DC-NNN`）に起こす。**インフラ設計（`07-infra/infra-design.yaml`。infra-planner）**: 承認したインフラ方針を、環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積の値に落とす（インフラ設計書・環境一覧・パラメータシートの原本。インフラのリポジトリはこれを写して IaC にする。I2・I3 が 0 件） |
 | 2 データと構造 | data-architect・module-designer・interface-designer | エンティティ定義・CRUD・モジュール構成・外部 IF・API |
 | 3 機能と画面 | function-designer・ux-designer | 機能設計書・決定表・画面・帳票・バッチ（画面は Skill `frontend-design` に従う。`.claude/rules/ui.md`） |
 | 4 仕様 | spec-writer・test-designer → spec-challenger | Gherkin・単体テスト仕様。challenger が攻める |
@@ -51,6 +51,7 @@ disable-model-invocation: true
 ## 5. 終わり方（必ず PR まで出す）
 
 1. `uv run python tools/spec_check.py`・`uv run python tools/gen_ddl.py --check`・`uv run python tools/render.py`（人が読む形は `deliverables/`。Git で管理する）
+   - 設計の承認（`spec_check --release spec`）では、インフラ設計が無い・節が空・行の欄が欠けている（I2）、方針と環境が食い違う（I3）とエラー（ふだんは警告）
    - 続けて Skill `visual-check`。崩れは原本・`layout:` で直して作り直す（1 回まで）。残りは PR に書く
 2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project deliverables` → commit → `git push origin <ブランチ>`
 3. `gh pr create --draft`。本文: 読んだ要件の版・入口・書いた/直したファイルと件数・spec-check の結果・レビューの点・確定した技術スタック・起こした決定・問合せに回したもの・**確かめていないこと**

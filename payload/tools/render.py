@@ -42,6 +42,7 @@ import yaml
 import diagrams
 import doc_map
 import estimate
+import infra_docs
 import people
 import pj_manage
 import refs as REFS
@@ -56,6 +57,7 @@ SOURCE_DIRS = ("docs/00-project", "docs/01-requirements", "docs/02-design")
 CATALOG = "docs/documents.yaml"
 TRACE = "_trace.html"   # 社内向け: 文書 → 章 → 元の YAML（人が読む面には原本の YAML を出さない）
 OUT = "deliverables"
+ENV_RECORD = "docs/00-project/environments.yaml"   # 環境の記録（インフラのチームが書き、tools/deploy_gate.py が読む）
 OLD_OUTS = ("docs/rendered",)   # 前の置き場所。残っていれば render が消す（移した旨を出す）
 STAGE_DIRS = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test",
               "B": "50-build", "I": "60-infra"}
@@ -117,6 +119,12 @@ LABELS = {
 }
 # 2026-12-20 画面の遷移・共通の画面の点検（オーナー指摘）
 LABELS.update({"screens_excluded": "要らないとした共通の画面", "fn_from": "機能の出どころ", "replaced_by": "置き換え先"})
+# 2026-12-20 インフラ方針書・インフラ設計書（tools/infra_docs.py。前からある見出しは変えない）
+for _k, _v in infra_docs.LABELS.items():
+    LABELS.setdefault(_k, _v)
+TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
+render_forms.YAML_TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
+VALUE_TEXT = dict(infra_docs.VALUE_TEXT)   # 決まった値の欄 → 人が読む言葉（ref_cell）
 # 色と字体は templates/style.yaml（自前の様式の体裁。Word・Excel・PowerPoint と同じ）から作る。下の @@…@@ を差し替える
 CSS = """:root{@@LIGHT@@}
 @media (prefers-color-scheme:dark){:root{@@DARK@@}}
@@ -412,7 +420,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
         if base.exists():
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
-                if not rel.startswith("docs/00-project/runs/") and rel != REV.FILE:   # 実行の記録・改版の記録は文書の元ではない（改版履歴は全部の文書に出す）
+                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD):   # 実行の記録・改版の記録・環境の記録は文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む）
                     out[rel] = load(p)
     return out
 
@@ -1604,7 +1612,10 @@ def revisions_html(revs: list[dict]) -> str:
 
 
 def ref_cell(c, v) -> str:
-    """表の升。根拠の欄（source・basis 等）の ID は文書の名前と節・章にする（オーナー 2026-12-20）。それ以外は cell。"""
+    """表の升。根拠の欄（source・basis 等）の ID は文書の名前と節・章にする（オーナー 2026-12-20）。それ以外は cell。
+    決まった値（英字の記号）の欄は人が読む言葉にする（VALUE_TEXT。例 deploy_mode）。"""
+    if str(c) in VALUE_TEXT and isinstance(v, (str, int)) and not isinstance(v, bool) and str(v).strip():
+        return esc(VALUE_TEXT[str(c)](v))
     ids = split_refs(v)
     if str(c) in REFS.REF_KEYS or str(c) in REFS.REF_LABELS:
         if ids and all(REF.is_ref(x) for x in ids):
@@ -2441,6 +2452,13 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                 who=render_forms.flat, say=render_forms.say)
             warnings += [f"{d['id']}: {x}" for x in w if not x.startswith("WBS: plan.yaml に")]
             if (out / name).exists() and not any(x.startswith("WBS: plan.yaml に") for x in w):
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") in ("infra_env", "infra_params"):   # 環境一覧・パラメータシート（tools/infra_docs.py）
+            name = f"{stem}.xlsx"
+            idata = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels if isinstance(vs[r], dict) and not vs[r].get("_broken")}}
+            w = infra_docs.build_xlsx("env" if d["xlsx"] == "infra_env" else "params", idata, out / name, today, d.get("layout"))
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
                 files.append(name)
         elif "xlsx" in fmts and not form and d.get("xlsx") == "req":   # システム要件定義書: 機能要件（業務単位）・画面一覧・遷移・状態（tools/req_sheet.py）
             import req_sheet

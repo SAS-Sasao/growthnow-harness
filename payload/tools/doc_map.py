@@ -45,6 +45,7 @@ HEAD_PT = 11.0     # フェーズの見出しの字（HTML・Excel の画像。�
 MIN_GAP = 30.0     # 列の間の最小（通る線が少ないときは詰める。線の本数 × SLOT ＋ 余白）
 FOLD_W = 22.0      # 畳んだ列の幅（位置づけの図で、この文書とつながらないフェーズ。名前を縦書きで出し、箱は出さない）
 FOLD_GAP = 10.0    # 畳んだ列どうしの間（線が通らない）
+BAND_MIN_W = 120.0  # 横断の帯の箱の幅の下限
 
 
 def _cw(ch: str) -> float:
@@ -159,40 +160,56 @@ def neighbors(m: dict, doc_id: str) -> tuple[list[dict], list[dict]]:
     return prev, nxt
 
 
-def position_text(m: dict, doc_id: str, what: bool = True, folded: bool = False) -> list[str]:
+def position_text(m: dict, doc_id: str, what: bool = True, folded: bool = False, names: bool = True, near: bool = False) -> list[str]:
     """位置づけの頁の文（2〜5 文）。何を受けて何に渡すか。what=False は引き継ぐものを省く（スライドは図の高さを空けるため）。
-    folded: 図の列を畳んだ（fold）ときは、細い列の読み方を足す。"""
+    names=False は 3 つ以上の相手を名前で並べず数で言う（名前は図の箱にある。それでも図が入らないスライドのため）。
+    folded: 図の列を畳んだ（fold）ときは、細い列の読み方を足す。near: 図をこの文書と直接つながる箱だけにした（fold の near）ときは、そう書く。"""
     d = m["docs"].get(doc_id)
     if not d:
         return []
     prev, nxt = neighbors(m, doc_id)
 
-    def say(xs, verb):
+    def say(xs, verb, where=""):
+        if not names and len(xs) > 2:
+            return f"{len(xs)} つの成果物（図の{where}）" + verb
         parts = [f"{x['name']}" + (f"（{x['what']}）" if x["what"] and what else "") for x in xs]
         return "、".join(parts) + verb
     out = [f"この文書は{d.get('base_phase') or d['phase']}のフェーズの成果物である。" if d["phase"] not in (CROSS, INPUT)
            else "この文書はフェーズをまたいで使う成果物である。"]
-    out.append(("この文書は、" + say(prev, "を受けて作る。")) if prev else "この文書は、案件の最初に作る（前の成果物を受けない）。")
-    out.append(("内容は、" + say(nxt, "へ引き継ぐ。")) if nxt else "この文書の内容を受ける次の成果物は、目録にまだ無い。")
+    out.append(("この文書は、" + say(prev, "を受けて作る。", "左から入る矢印の元")) if prev else "この文書は、案件の最初に作る（前の成果物を受けない）。")
+    out.append(("内容は、" + say(nxt, "へ引き継ぐ。", "右へ出る矢印の先")) if nxt else "この文書の内容を受ける次の成果物は、目録にまだ無い。")
     out.append("図の太い枠がこの文書で、藍の矢印がこの文書に出入りするつながり。")
+    if near:
+        out.append("図には、この文書と直接つながる成果物だけを出す（ほかの成果物とつながりは成果物一覧の図にある）。")
     if folded:
-        out.append("縦書きの名前だけの細い列は、この文書と直接つながらないフェーズ（箱は成果物一覧の図にある）。")
+        out.append("縦書きの名前だけの細い列は、この文書と直接つながらないフェーズ" + ("。" if near else "（箱は成果物一覧の図にある）。"))
     return out
 
 
-def fold(m: dict, focus: str) -> dict:
+def fold(m: dict, focus: str, near: bool = False) -> dict:
     """位置づけの図のモデル: この文書の列と、この文書が受け取る元・渡す先の列だけを開き、ほかの列は畳む（folded。箱と線を出さず、
-    列の名前だけを縦書きで出す）。列が増えても、開く列はこの文書の前後だけなので図の幅が足りる。"""
+    列の名前だけを縦書きで出す）。列が増えても、開く列はこの文書の前後だけなので図の幅が足りる。
+    near=True: さらに、箱をこの文書と直接つながるものだけにし、線もこの文書に出入りするものだけにする（near。それでもスライドに入らないとき）。
+    この文書が横断の帯にあるときは、列を全部畳む（横断の文書はフェーズの列の矢印を持たない）。"""
     if focus not in m["docs"]:
         return m
-    keep = {m["docs"][focus]["phase"]} | {m["docs"][x]["phase"] for e in m["edges"] if focus in (e["from"], e["to"]) for x in (e["from"], e["to"])}
+    edges = m["edges"]
+    if near:
+        keep_ids = {focus} | {x for e in edges if focus in (e["from"], e["to"]) for x in (e["from"], e["to"])}
+        edges = [e for e in edges if focus in (e["from"], e["to"])]
+    else:
+        keep_ids = set(m["docs"])
+    keep = {m["docs"][focus]["phase"]} | {m["docs"][x]["phase"] for e in edges if focus in (e["from"], e["to"]) for x in (e["from"], e["to"])}
     folded = [p for p in m["phases"] if p not in keep]
-    if not folded:
+    if not folded and not near:
         return m
-    docs = {i: d for i, d in m["docs"].items() if d["phase"] not in folded}
-    return dict(m, docs=docs, order=[i for i in m["order"] if i in docs],
-                edges=[e for e in m["edges"] if e["from"] in docs and e["to"] in docs],
-                cross=[i for i in m["cross"] if i in docs], folded=folded)
+    docs = {i: d for i, d in m["docs"].items() if (d["phase"] not in folded and i in keep_ids) or d["phase"] == CROSS}
+    out = dict(m, docs=docs, order=[i for i in m["order"] if i in docs],
+               edges=[e for e in edges if e["from"] in docs and e["to"] in docs],
+               cross=[i for i in m["cross"] if i in docs], folded=folded)
+    if near:
+        out["near"] = True
+    return out
 
 
 def about_sentences(d: dict, inputs=()) -> list[tuple[str, str]]:
@@ -226,17 +243,23 @@ def _box_h(d: dict, w: float) -> tuple[float, list[str]]:
 SPLIT = "\x01"   # 2 列に分けた列（split_column）の名前の後ろの印。見出しは元の列と 1 つにまとめる
 
 
-def split_column(m: dict, k: int = 2) -> dict | None:
-    """箱の一番多い列を k 列に分けたモデル（スライドで縦に入らないとき）。列の中の並び（_order）を上から k 等分し、左の列から順に置く。
-    分けた列の見出しは layout が元の列とまとめて 1 つにする。箱が k より少なければ None。"""
+def column_counts(m: dict) -> dict[str, int]:
+    """列（フェーズ）ごとの箱の数（横断の帯は数えない）。"""
     cnt: dict[str, int] = {}
     for i in m["order"]:
         p = m["docs"][i]["phase"]
         if p != CROSS:
             cnt[p] = cnt.get(p, 0) + 1
-    if not cnt or max(cnt.values()) < k:
+    return cnt
+
+
+def split_column(m: dict, k: int = 2, phase: str | None = None) -> dict | None:
+    """箱の一番多い列（phase を渡せばその列）を k 列に分けたモデル（スライドで縦に入らないとき）。列の中の並び（_order）を上から k 等分し、左の列から順に置く。
+    分けた列の見出しは layout が元の列とまとめて 1 つにする。箱が k より少なければ None。"""
+    cnt = column_counts(m)
+    if not cnt or max(cnt.values()) < k or (phase is not None and cnt.get(phase, 0) < k):
         return None
-    ph = max(m["phases"], key=lambda p: cnt.get(p, 0))
+    ph = phase if phase is not None else max(m["phases"], key=lambda p: cnt.get(p, 0))
     ids = [i for i in _order(m) if m["docs"][i]["phase"] == ph]
     per = -(-len(ids) // k)
     names = [ph] + [ph + SPLIT * j for j in range(1, k)]
@@ -309,7 +332,8 @@ def layout(m: dict, col_w: float = COL_W, band: bool = True, v_gap: float = V_GA
            "boxes": boxes, "edges": edges, "band": None}
     if band and m["cross"]:
         n = len(m["cross"])
-        bw = (width - (n - 1) * V_GAP) / n
+        bw = max((width - (n - 1) * V_GAP) / n, BAND_MIN_W)   # 列を畳んで図が細いとき（横断の文書の位置づけ）も箱の幅は保つ
+        out["w"] = max(width, n * bw + (n - 1) * V_GAP)
         y = height + 20
         bb = {}
         for k, i in enumerate(m["cross"]):

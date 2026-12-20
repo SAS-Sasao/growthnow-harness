@@ -3072,18 +3072,24 @@ def front_pages(deck, root, cat, doc_id, revs):
             _font(r, SIZES["body"])
     m = doc_map.model(cat, REFS.load_inputs(root))
     if doc_id in m["docs"]:
-        # 冒頭の文は引き継ぐものまで書く。図が入らなければ文書の名前だけにし、それでも入らなければ図を詰める（doc_map_layouts の順）。
+        # 冒頭の文は引き継ぐものまで書く。図が入らなければ文書の名前だけにし、それでも入らなければ相手の数だけにし、それでも入らなければ
+        # 図を詰める（doc_map_layouts の順）。図はこの文書の前後の列だけを開き、ほかの列は畳む（列が増えても図の幅が足りる）。
+        # それでも入らなければ、この文書と直接つながる箱だけにする（doc_map.fold の near）。
         # 図の下端は表と同じ限り（TABLE_ROOM: 下の帯との間を 0.1in 以上空ける）
-        fm = doc_map.fold(m, doc_id)   # この文書の前後の列だけを開き、ほかの列は畳む（列が増えても図の幅が足りる）
-        texts = ["".join(doc_map.position_text(m, doc_id, what=w_, folded=bool(fm.get("folded")))) for w_ in (True, False)]
         pick = None
-        for lay in doc_map_layouts(fm, doc_id, W - 2 * MARGIN):
-            pick = (lay, texts[-1])
-            text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_) + LEAD_GAP + Pt(lay["h"]) <= TABLE_ROOM), None)
-            if text is not None:
-                pick = (lay, text)
-                break
-        lay, text = pick
+        for fm in (doc_map.fold(m, doc_id), doc_map.fold(m, doc_id, near=True)):
+            texts = ["".join(doc_map.position_text(m, doc_id, what=w_, names=n_, folded=bool(fm.get("folded")), near=bool(fm.get("near"))))
+                     for w_, n_ in ((True, True), (False, True), (False, False))]
+            for lay in doc_map_layouts(fm, doc_id, W - 2 * MARGIN):
+                pick = (fm, lay, texts[-1])
+                text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_) + LEAD_GAP + Pt(lay["h"]) <= TABLE_ROOM), None)
+                if text is not None:
+                    pick = (fm, lay, text)
+                    break
+            else:
+                continue
+            break
+        fm, lay, text = pick
         with with_lead(deck, text):
             s = deck.add("図・表", "この文書の位置づけ")
             draw_doc_map(s, fm, lay, doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
@@ -3098,17 +3104,21 @@ DOC_MAP_MIN_COL = 96.0                      # 開いた列の幅の下限（pt�
 
 
 def doc_map_layouts(m, focus, w):
-    """関連の図の配置の候補を、詰め方の軽い順に返す: 箱の間を詰める → 一番箱の多い列を 2〜4 列に分けて、また間を詰める。
+    """関連の図の配置の候補を、詰め方の軽い順に返す: 箱の間を詰める → 一番箱の多い列（同じ数の列が並べば順に）を 2〜4 列に分けて、また間を詰める。
     幅は w（EMU）に入るように開いた列の幅を詰める（畳んだ列と列の間は変えない。字は縮めず、折り返す）。列の幅が DOC_MAP_MIN_COL より
     狭くなる分け方は飛ばす。呼ぶ側が高さの入る最初の候補を採る（どれも入らなければ最後の候補）。"""
     band = m["docs"].get(focus, {}).get("phase") == doc_map.CROSS
     avail = w / Pt(1)
+    cnt = doc_map.column_counts(m)
+    top = sorted((p for p in m["phases"] if cnt.get(p) and p not in (m.get("folded") or ())), key=lambda p: -cnt[p])
+    tied = [p for p in top if cnt[p] == cnt[top[0]]] if top else []   # 箱の数が同じ列が並ぶときは、どれを分けるかを順に試す
     last = None
     for k in (1,) + DOC_MAP_SPLITS:
-        mm = m if k == 1 else doc_map.split_column(m, k)
-        if mm is None:
+        cands = [m] if k == 1 else [doc_map.split_column(m, k, p) for p in tied]
+        cands = [c for c in cands if c is not None]
+        if not cands:
             break
-        for gap in DOC_MAP_GAPS:
+        for mm, gap in ((mm, gap) for gap in DOC_MAP_GAPS for mm in cands):
             lay = doc_map.layout(mm, band=band, v_gap=gap)
             if lay["w"] > avail:
                 n_open = max(1, lay["ncol"] - len(lay["folds"]))

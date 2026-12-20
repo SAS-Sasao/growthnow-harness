@@ -468,7 +468,7 @@ def _many_phases():
         for j in range(3 if k in (1, 3) else 1):
             docs.append({"id": f"DOC-{chr(ord('A') + k)}{j + 1:02d}", "name": f"{n}の成果物 {j + 1}"})
     ids = [d["id"] for d in docs]
-    for a, b in zip(ids, ids[1:]):
+    for a, b in itertools.pairwise(ids):
         next(d for d in docs if d["id"] == a)["feeds"] = [{"to": b, "what": "内容"}]
     return {"legend": legend, "documents": docs}
 
@@ -500,3 +500,49 @@ def test_フェーズが_9_列でも位置づけの図は前後の列だけ開�
                     assert not (max(x1, x2) > bx1 + 1 and min(x1, x2) < bx2 - 1 and max(y1, y2) > by1 + 1 and min(y1, y2) < by2 - 1)
     svg = doc_map.svg(doc_map.layout(doc_map.fold(m, focus)), doc_map.fold(m, focus), focus=focus)
     assert "writing-mode:vertical-rl" in svg
+
+
+def _crowded():
+    """要件定義の列に箱が 8 つ、この文書（DOC-R01）から次の列の 12 の箱へ矢印が出る目録（畳むだけでは縦に入らない）。"""
+    legend = {"phases": [{"name": n, "letters": [c]} for n, c in (("計画", "P"), ("要件定義", "R"), ("基本設計", "D"), ("テスト", "T"))]}
+    docs = [{"id": "DOC-P01", "name": "PJ計画書", "feeds": [{"to": "DOC-R01", "what": "体制"}]}]
+    docs += [{"id": f"DOC-R{k:02d}", "name": f"要件定義の成果物 {k}"} for k in range(1, 9)]
+    docs[1]["feeds"] = [{"to": f"DOC-D{k:02d}", "what": "要件"} for k in range(1, 13)]
+    docs += [{"id": f"DOC-D{k:02d}", "name": f"基本設計の成果物 {k}"} for k in range(1, 13)]
+    docs += [{"id": "DOC-X02", "name": "用語集", "phase": "横断"}, {"id": "DOC-X03", "name": "RFP対応表", "phase": "横断"},
+             {"id": "DOC-X04", "name": "決定の記録", "phase": "横断"}]
+    return {"legend": legend, "documents": docs}
+
+
+def test_畳んでも入らなければ_直接つながる箱だけにし_冒頭の文でそう言う(deck, tmp_path):
+    rs.REF = REFS.Refs()
+    rs.front_pages(deck, tmp_path, _crowded(), "DOC-R01", [])
+    s = next(x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ")
+    lead = next(x for x in s.shapes if x.name == "冒頭の文").text_frame.text
+    assert "直接つながる成果物だけ" in lead
+    boxes = {x.name.split(":", 1)[1] for x in s.shapes if x.name.startswith("文書:")}
+    assert boxes == {"DOC-P01", "DOC-R01"} | {f"DOC-D{k:02d}" for k in range(1, 13)}   # 同じ列のつながらない箱は出さない
+    assert [x.text_frame.text for x in s.shapes if x.name == "畳んだ列の名前"] == []   # 3 列ともこの文書とつながる
+    p = tmp_path / "m.pptx"
+    deck.prs.save(p)
+    assert rs.check_pptx(p, toc=False) == [] and _band_slack(s) >= SLACK
+    assert rs.line_crossings(s) == []
+
+
+def test_横断の文書の位置づけは列を全部畳み_帯の箱の幅を保つ(deck, tmp_path):
+    rs.REF = REFS.Refs()
+    rs.front_pages(deck, tmp_path, _crowded(), "DOC-X03", [])
+    s = next(x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ")
+    assert [x.text_frame.text for x in s.shapes if x.name == "フェーズ"] == []
+    assert len([x for x in s.shapes if x.name == "畳んだ列の名前"]) == 3   # 箱の無いフェーズ（テスト）は列にならない
+    band = [x for x in s.shapes if x.name.startswith("文書:")]
+    assert len(band) == 3 and min(x.width for x in band) >= rs.Pt(doc_map.BAND_MIN_W) - 2
+    p = tmp_path / "m.pptx"
+    deck.prs.save(p)
+    assert rs.check_pptx(p, toc=False) == []
+
+
+def test_相手が_3_つ以上で文が長すぎるときは数で言う():
+    m = doc_map.model(_crowded())
+    t = "".join(doc_map.position_text(m, "DOC-R01", what=False, names=False))
+    assert "12 つの成果物（図の右へ出る矢印の先）へ引き継ぐ" in t and "PJ計画書を受けて作る" in t   # 2 つ以下は名前のまま

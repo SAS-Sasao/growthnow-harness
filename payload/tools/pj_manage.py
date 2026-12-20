@@ -37,23 +37,8 @@ DEFAULT_FOLDERS = {"requesting": "01.レビュー依頼中", "addressed": "02.�
 FOLDER_MEANING = {"requesting": "作成者が置き、レビューを依頼している", "addressed": "指摘を直した（レビューアの確かめ待ち）",
                   "done": "レビューが済んだ（この版が正）"}
 DEFAULT_ROLES = {"author": "作成者", "reviewer": "レビューア"}
-# 品質管理の節の注記（客先のレビュー指摘表 DOC-P15・tools/review_sheet.py とつなぐ。2026-12-20 オーナー指摘 111。night-pjplan と合わせた文）
-# 台帳は共有の場（SharePoint 等。management.documents.place のレビューの依頼の場所と同じ所）で客先と回し、リポジトリには空の雛形だけを置く
-REVIEW_LEDGER_NOTE = ("客先レビューの指摘は、成果物ごとのレビュー指摘表（Excel の台帳）で管理する。台帳は{place}で客先と回し、"
-                      "リポジトリには空の雛形だけを置く。指摘は対応ステータスを完了か対応しない（客先が合意したもの）にし、"
-                      "客先が完了確認日を入れて閉じる。成果物の客先レビューは、その台帳の残り（閉じていない指摘）が 0 件で完了とする")
-
-
-def review_ledger_note(plan: dict) -> str:
-    """品質管理の節の注記。共有の場は management.documents.place（name・where）から引く（無ければ「共有の場」）。"""
-    d = ((plan.get("management") or {}).get("documents") or {}) if isinstance(plan, dict) else {}
-    pl = d.get("place") if isinstance(d, dict) else None
-    if isinstance(pl, dict):
-        name, where = _s(pl.get("name")), _s(pl.get("where"))
-        place = f"共有の場（{name}・{where}）" if name and where else f"共有の場（{name or where}）" if name or where else "共有の場"
-    else:
-        place = f"共有の場（{_s(pl)}）" if _s(pl) else "共有の場"
-    return REVIEW_LEDGER_NOTE.format(place=place)
+# 品質管理の節の注記。客先のレビュー指摘表（DOC-P15）の扱いは節「客先レビューの指摘」が書くので、ここではその節を指すだけ（2026-12-20 親の決め）
+QUALITY_FINDINGS_NOTE = "客先の指摘の扱いは節「客先レビューの指摘」による"
 DEFAULT_VERSIONING = ("レビュー完了の後に中身を変えるときは、版数を上げて改版履歴（いつ・誰が・何を・なぜ）に書き、"
                       "「{requesting}」に置いて再びレビューを依頼する。誤字だけの直しも版数を上げる")
 
@@ -313,7 +298,7 @@ def section_parts(skey: str, plan: dict, *, with_read: bool = True, name=None) -
         out.append(("table", [c[1] for c in cols_],
                     [[name(r.get(k)) if name and k in PERSON_COLS and not empty(r.get(k)) else r.get(k) for k, _ in cols_] for r in rows]))
     if skey == "quality" and len(out) > (1 if with_read else 0):   # 書いてあるときだけ（空の節の「まだ書いていない」を消さない）
-        out.append(("note", review_ledger_note(plan)))
+        out.append(("note", QUALITY_FINDINGS_NOTE))
     if len(out) == (1 if with_read else 0):
         out.append(("empty", f"{spec['title']}はまだ書いていない"))
     return out

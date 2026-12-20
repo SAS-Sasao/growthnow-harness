@@ -227,13 +227,10 @@ def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_�
         assert leads == ["品質の目標と判定の基準を示す。"]
 
 
-def test_品質管理の節はレビュー指摘表で指摘を閉じることを注記し_空の節には付けない():
+def test_品質管理の節は客先の指摘の扱いを節_客先レビューの指摘_に任せ_空の節には付けない():
     plan = _plan()
-    note = pm.review_ledger_note(plan)
-    assert ("note", note) in pm.section_parts("quality", plan) and "レビュー指摘表" in note and "空の雛形" in note
-    plan["management"]["documents"]["place"] = {"name": "SharePoint", "where": "PJ のサイト"}
-    assert "台帳は共有の場（SharePoint・PJ のサイト）で客先と回し" in pm.review_ledger_note(plan)
-    assert "台帳は共有の場で客先と回し" in pm.review_ledger_note({})
+    notes = [x for x in pm.section_parts("quality", plan) if x[0] == "note"]
+    assert notes == [("note", pm.QUALITY_FINDINGS_NOTE)] and "「客先レビューの指摘」" in pm.QUALITY_FINDINGS_NOTE
     empty = pm.section_parts("quality", {"management": {}})
     assert not [x for x in empty if x[0] == "note"] and empty[-1][0] == "empty"
 

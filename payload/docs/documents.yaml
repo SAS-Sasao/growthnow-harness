@@ -83,8 +83,9 @@ legend:
     ファイル: deliverables/ の下のファイル（工程のフォルダ 00-common・10-pm・20-requirements・30-design・40-test・50-build・60-infra）
   # 成果物の関連の図（成果物一覧と、各スライドの「この成果物の位置づけ」の頁。tools/doc_map.py）の横軸（左から）。
   # letters: 成果物 ID の工程の文字。文書に phase が無いときに使う。phase: 横断 の文書は列に置かず図の下の帯に並べる
-  phases:
-    - {name: 計画, letters: [P]}
+  phases:   # 関連の図の横軸（工程の名前。オーナー 2026-12-20）。案件の入力（RFP）は「提案」の列に置く
+    - {name: 提案, letters: []}   # 見積・提案書。今は目録に無く、RFP だけが入る
+    - {name: プロジェクト計画, letters: [P]}
     - {name: 要件定義, letters: [R]}
     - {name: 基本設計, letters: [D, I]}
     - {name: 詳細設計, letters: []}   # 単体テスト仕様書など、文書の phase で指す
@@ -961,7 +962,7 @@ documents:
     readers:
       - {who: 開発側のインフラの担当, why: 環境の設計と IaC を書く元の値を知る}
       - {who: 発注元の情報システムの担当, why: ネットワーク・権限・監視・バックアップが方針と社内の決まりに合っているかを確かめ、承認する}
-    phase: 設計
+    phase: 基本設計
     feeds:
       - {to: DOC-I11, what: 環境ごとのアカウント・リージョン・URL を一覧にする}
       - {to: DOC-I12, what: 設定の値をシートにする}
@@ -1033,7 +1034,7 @@ documents:
     purpose: "環境ごとのアカウント・リージョン・URL を 1 つの表で引けるようにするための一覧である。"
     readers:
       - {who: 開発側の全員, why: どの環境がどこにあり、何に使うかを引く}
-    phase: 設計
+    phase: 基本設計
     file_name: 環境一覧
     stage: 設計
     formats: [xlsx]
@@ -1049,7 +1050,7 @@ documents:
     readers:
       - {who: 開発側のインフラの担当, why: IaC に書く値と、反映した値を突き合わせる}
       - {who: 発注元の情報システムの担当, why: 設定の値を確かめる}
-    phase: 設計
+    phase: 基本設計
     file_name: パラメータシート
     stage: 設計
     formats: [xlsx]

@@ -56,7 +56,7 @@ def test_行は_L1_から_L5_の段で_WBS_番号を持ち_シートはフェー
     inq = [r for r in rows if r.get("L4") == "問合せ一覧" and r["level"] == 5]
     assert [(r["by"], r["person"]) for r in inq] == [("開発側の PMO", "見本 次郎")]
     assert "見本 太郎" in m["people"]
-    review2 = [r["L5"] for r in m["sheets"][1]["rows"] if r.get("L4") == "基本設計書（請求の章）" and r["level"] == 5]
+    review2 = [r["L5"] for r in m["sheets"][1]["rows"] if r.get("L4") == "請求の機能・画面の設計書" and r["level"] == 5]
     assert review2[-2:] == ["客先レビュー（2 回目）", "客先指摘の修正（2 回目）"]
 
 
@@ -316,7 +316,7 @@ def test_見本の原本は書き方の説明を持つ():
 
 def test_線表がフェーズの期間だけなので_端の短い月の札は短くし_隣に隠れない(tmp_path):
     plan = {"schedule": [{"wbs": "1", "task": "設計", "start": "2027-05-31", "end": "2027-06-30"}],
-            "wbs": {"items": [{"phase": "1", "area": "共通", "scope": "共通", "task": "設計書の作成", "deliverable": "基本設計書",
+            "wbs": {"items": [{"phase": "1", "area": "共通", "scope": "共通", "task": "設計書の作成", "deliverable": "方式設計書",
                                "by": "設計チーム", "start": "2027-05-31", "end": "2027-06-30"}]}}
     p = tmp_path / "wbs.xlsx"
     assert W.build(plan, p, "2026-12-20") == []

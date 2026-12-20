@@ -58,9 +58,9 @@ wbs:
        actual_start: 2026-10-01}
 
     # ---- 2 基本設計 ----
-    - {phase: "2", area: アプリ, scope: 受注, task: 受注の画面と機能の設計, deliverable: 基本設計書（受注の章）, by: 設計の SE 1, start: 2027-02-01, end: 2027-04-09}
-    - {phase: "2", area: アプリ, scope: 出荷, task: 出荷の画面と機能の設計, deliverable: 基本設計書（出荷の章）, by: 設計の SE 2, start: 2027-02-01, end: 2027-04-09}
-    - {phase: "2", area: アプリ, scope: 請求, task: 請求の画面と機能の設計, deliverable: 基本設計書（請求の章）, by: 設計の SE 3, start: 2027-02-15, end: 2027-04-23,
+    - {phase: "2", area: アプリ, scope: 受注, task: 受注の画面と機能の設計, deliverable: 受注の機能・画面の設計書, by: 設計の SE 1, start: 2027-02-01, end: 2027-04-09}
+    - {phase: "2", area: アプリ, scope: 出荷, task: 出荷の画面と機能の設計, deliverable: 出荷の機能・画面の設計書, by: 設計の SE 2, start: 2027-02-01, end: 2027-04-09}
+    - {phase: "2", area: アプリ, scope: 請求, task: 請求の画面と機能の設計, deliverable: 請求の機能・画面の設計書, by: 設計の SE 3, start: 2027-02-15, end: 2027-04-23,
        steps: [作成, 内部レビュー, 内部指摘の修正, 客先レビュー, 客先指摘の修正, 客先レビュー（2 回目）, 客先指摘の修正（2 回目）]}
     - {phase: "2", area: アプリ, scope: 共通, task: 外部 IF の設計, deliverable: 外部 IF の仕様書, by: 設計の SE 4, start: 2027-02-15, end: 2027-04-23}
     - {phase: "2", area: インフラ, scope: 基盤, task: 基盤の設計, deliverable: 基盤の設計書, by: インフラの SE, reviewer: アーキテクト, start: 2027-02-01, end: 2027-04-16}

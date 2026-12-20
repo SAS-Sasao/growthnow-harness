@@ -1404,7 +1404,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
         rels = parts.get((d["id"], str(p["part"])), [])
         fb = p.get("fallback") if isinstance(p.get("fallback"), dict) else None
         if not rels and fb:
-            # 設計の原本がまだ無い章は、要件の想定を「想定」の札つきで出す（例: 基本設計書の画面 ← 要件定義の screens）
+            # 設計の原本がまだ無い章は、要件の想定を「想定」の札つきで出す（例: 画面一覧 ← 要件定義の screens）
             frel = next((r for r in srcs if any(r == e or r.endswith("/" + pathlib.PurePosixPath(e).name) for e in fb.get("expects") or [])), None)
             if frel and isinstance(srcs.get(frel), dict) and any(srcs[frel].get(k) for k in fb.get("keys") or []):
                 out.append(f'<p class="fig-note">{esc(fb.get("note") or "設計の画面一覧がまだ無いため、要件定義の想定の画面を出す")}</p>')
@@ -1559,7 +1559,8 @@ def map_rows() -> list[dict]:
     if not MAP:
         return []
     return [{"from": MAP["docs"][e["from"]]["name"], "to": MAP["docs"][e["to"]]["name"], "what": e["what"] or "—",
-             "phase": f'{MAP["docs"][e["from"]]["phase"]} → {MAP["docs"][e["to"]]["phase"]}'} for e in MAP["edges"]]
+             "phase": f'{doc_map.head_name(MAP["docs"][e["from"]]["phase"])} → {doc_map.head_name(MAP["docs"][e["to"]]["phase"])}'}
+            for e in MAP["edges"]]
 
 
 MAP_LEAD = ("成果物を、作るフェーズ（横軸）ごとに並べ、ある文書の内容がどの文書に引き継がれるかを矢印で示す。"

@@ -17,7 +17,7 @@ CAT = {"legend": {"phases": [{"name": "計画", "letters": ["P"]}, {"name": "要
            {"id": "DOC-P01", "name": "PJ計画書", "feeds": [{"to": "DOC-R01", "what": "体制と日程"}]},
            {"id": "DOC-R01", "name": "業務要件定義書", "feeds": [{"to": "DOC-R02", "what": "業務要件"}, {"to": "DOC-D01", "what": "業務の流れ"}]},
            {"id": "DOC-R02", "name": "システム要件定義書", "feeds": [{"to": "DOC-D01", "what": "機能要件"}]},
-           {"id": "DOC-D01", "name": "基本設計書"},
+           {"id": "DOC-D01", "name": "方式設計書"},
            {"id": "DOC-X02", "name": "用語集", "phase": "横断"},
            {"id": "DOC-X01", "name": "成果物一覧", "map": False}]}
 INPUTS = [{"id": "RFP", "label": "RFP", "name": "販売管理の提案依頼書", "file": "rfp.md", "feeds": [{"to": "DOC-P01", "what": "目的"}]}]
@@ -98,9 +98,65 @@ def test_関連の図はフェーズの列に並べ_線は他の箱の中を通�
                 inside_y = max(y1, y2) > by1 + 1 and min(y1, y2) < by2 - 1
                 assert not (inside_x and inside_y), (e["from"], e["to"], i)
     txt = "".join(doc_map.position_text(m, "DOC-R01"))
-    assert "PJ計画書（体制と日程）を受けて作る" in txt and "システム要件定義書" in txt and "基本設計書" in txt
+    assert "PJ計画書（体制と日程）を受けて作る" in txt and "システム要件定義書" in txt and "方式設計書" in txt
     svg = doc_map.svg(lay, m, focus="DOC-R01", uid="t")
     assert svg.startswith("<svg") and "業務要件定義書" in svg
+
+
+def _segs(e):
+    return list(itertools.pairwise(e["pts"]))
+
+
+def test_関連の図の同じ列の線は箱の左に束ねず_1_つなら下辺から上辺_2_つ以上なら下げた箱へ幹から入れる():
+    """オーナー指摘 2026-12-20「下に向かう線が左から下に全部出ているから矢印がごちゃごちゃしている」。"""
+    cat = {"legend": {"phases": [{"name": "要件定義", "letters": ["R"]}, {"name": "基本設計", "letters": ["D"]}]},
+           "documents": [
+               {"id": "DOC-R01", "name": "業務要件定義書", "feeds": ["DOC-R02"]},
+               {"id": "DOC-R02", "name": "システム要件定義書", "feeds": ["DOC-R11", "DOC-R12", "DOC-R13", "DOC-D01"]},
+               {"id": "DOC-R11", "name": "非機能の表"}, {"id": "DOC-R12", "name": "要件定義書 様式"}, {"id": "DOC-R13", "name": "方針書"},
+               {"id": "DOC-D01", "name": "方式設計書"}]}
+    m = doc_map.model(cat)
+    lay = doc_map.layout(m)
+    bx, ed = lay["boxes"], {(e["from"], e["to"]): e for e in lay["edges"]}
+    a, b = bx["DOC-R01"], bx["DOC-R02"]
+    (p1, p2), = _segs(ed[("DOC-R01", "DOC-R02")])   # 子が 1 つ: 真下に置いて下辺 → 上辺の 1 本
+    assert p1[0] == p2[0] and p1[1] == a["y"] + a["h"] and p2[1] == b["y"] and a["x"] < p1[0] < a["x"] + a["w"]
+    kids = ["DOC-R11", "DOC-R12", "DOC-R13"]
+    assert [k for k in m["order"] if k in kids] == kids and all(bx[k]["x"] == b["x"] + doc_map.INDENT for k in kids)   # 1 段下げる
+    trunk = {e["pts"][0] for k in kids for e in [ed[("DOC-R02", k)]]}
+    assert len(trunk) == 1 and next(iter(trunk))[1] == b["y"] + b["h"]   # 3 本とも元の下辺の同じ点から出る幹
+    for k in kids:
+        pts = ed[("DOC-R02", k)]["pts"]
+        assert pts[-1] == (bx[k]["x"], pts[-1][1]) and bx[k]["y"] < pts[-1][1] < bx[k]["y"] + bx[k]["h"]   # 左辺へ入る
+        assert all(x < b["x"] + doc_map.INDENT for x, _ in pts[:-1])   # 幹は下げた箱の左の空き（列の間の通り道を使わない）
+    d = ed[("DOC-R02", "DOC-D01")]["pts"]
+    assert d[0][0] == b["x"] + b["w"] and d[-1][0] == bx["DOC-D01"]["x"]   # 次の列へは右辺 → 左辺
+    assert not any(x < b["x"] for e in lay["edges"] for x, _ in e["pts"]), "左の通り道に同じ列の線を出さない"
+    # 位置づけの図（線をこの文書のものだけにする）でも、箱の並びは成果物一覧の図と同じ
+    fm = doc_map.fold(m, "DOC-R13")
+    assert [k for k in doc_map.layout(fm)["boxes"] if k.startswith("DOC-R")] == [k for k in lay["boxes"] if k.startswith("DOC-R")]
+
+
+def test_関連の図の横軸は工程の名前で_RFP_は提案の列_分けた版は同じフェーズの見出しの下():
+    cat = {"legend": {"phases": doc_map.DEFAULT_PHASES},
+           "documents": [
+               {"id": "DOC-P01", "name": "PJ計画書", "feeds": ["DOC-R02"]},
+               {"id": "DOC-R02", "name": "システム要件定義書", "feeds": ["DOC-D01"]},
+               {"id": "DOC-R02-SS01", "name": "システム要件定義書 受注", "split_of": "DOC-R02", "split_label": "サブシステム別"},
+               {"id": "DOC-D01", "name": "方式設計書"}]}
+    m = doc_map.model(cat, [{"id": "RFP", "label": "RFP", "name": "提案依頼書", "feeds": ["DOC-P01"]}])
+    names = [p["name"] for p in doc_map.DEFAULT_PHASES]
+    assert names == ["提案", "プロジェクト計画", "要件定義", "基本設計", "詳細設計", "実装", "テスト", "移行"]
+    assert m["docs"]["RFP"]["phase"] == "提案" and m["phases"].count("提案") == 1
+    lay = doc_map.layout(m)
+    assert [h[2] for h in lay["heads"]] == ["提案", "プロジェクト計画", "要件定義", "基本設計"]   # 分けた版の列も見出しは「要件定義」1 つ
+    r, ss = lay["boxes"]["DOC-R02"], lay["boxes"]["DOC-R02-SS01"]
+    head = next(h for h in lay["heads"] if h[2] == "要件定義")
+    assert ss["x"] > r["x"] + r["w"] and ss["x"] + ss["w"] <= head[0] + head[1] + 0.01
+    txt = "".join(doc_map.position_text(m, "DOC-R02-SS01"))
+    assert "要件定義のフェーズの成果物（サブシステム別の版" in txt and "提案のフェーズ" not in "".join(doc_map.position_text(m, "RFP"))
+    fm = doc_map.fold(m, "DOC-P01")   # 分けた版の列は、畳んでも同じ名前の細い列を 2 本並べない
+    assert [f[2] for f in doc_map.layout(fm)["folds"]].count("要件定義") <= 1
 
 
 def test_この文書についての文は目録の目的_概要_読む人から():
@@ -322,7 +378,7 @@ def test_見出しと冒頭の文のある大日程はフェーズ_10_と里程�
 def _cat(n_plan):
     docs = [{"id": f"DOC-P{k + 1:02d}", "name": f"計画の成果物 {k + 1}"} for k in range(n_plan)]
     docs[0]["feeds"] = [{"to": f"DOC-P{k + 1:02d}", "what": "計画"} for k in range(1, n_plan)] + [{"to": "DOC-R01", "what": "体制"}]
-    docs += [{"id": "DOC-R01", "name": "業務要件定義書", "feeds": [{"to": "DOC-D01", "what": "業務要件"}]}, {"id": "DOC-D01", "name": "基本設計書"}]
+    docs += [{"id": "DOC-R01", "name": "業務要件定義書", "feeds": [{"to": "DOC-D01", "what": "業務要件"}]}, {"id": "DOC-D01", "name": "方式設計書"}]
     return {"legend": CAT["legend"], "documents": docs}
 
 
@@ -340,7 +396,7 @@ def test_位置づけの図は冒頭の文の下に収め_箱が多い列は間�
     heads = [x.text_frame.text for x in s.shapes if x.name == "フェーズ"]
     assert heads == ["計画", "要件定義"]                 # 列を分けても見出しは 1 つ
     assert [x.text_frame.text for x in s.shapes if x.name == "畳んだ列の名前"] == ["設計"]
-    cols = {x.left for x in boxes}
+    cols = {x.left + x.width for x in boxes}   # 列の右端（下げた箱も右端はそろう）
     assert (len(cols) > 2) == (n_plan == 14)             # 6 つは箱の間を詰めるだけで入る。14 は計画の列を分ける
     assert rs.line_crossings(s) == []                    # 分けても線は箱の字を横切らない
 

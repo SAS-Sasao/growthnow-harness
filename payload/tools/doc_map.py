@@ -4,9 +4,10 @@
 
 - 関連は目録（docs/documents.yaml）の各文書の `feeds` に持つ: `feeds: [DOC-R02]` か `feeds: [{to: DOC-R02, what: 業務要件から機能要件を起こす}]`
 - フェーズは文書の `phase`。無ければ成果物 ID の工程の文字から（目録の legend.phases の `letters`）。
-  分けた版（`split_of` を持つ文書。サブシステム別の版）は、もとのフェーズの右隣に `split_label`（「サブシステム別」）の列を立てて並べる
+  横軸はフェーズの名前（提案 → プロジェクト計画 → 要件定義 → 基本設計 → 詳細設計 → 実装 → テスト → 移行。オーナー 2026-12-20）。
+  分けた版（`split_of` を持つ文書。サブシステム別の版）は、もとのフェーズの右隣に列を立て、見出しはもとのフェーズと 1 つにまとめる
   `phase: 横断` の文書（用語集・問合せ一覧・決定の記録など）は列に置かず、図の下の帯に並べる（矢印は引かない）
-- 案件の入力の文書（RFP など）は project.yaml の `inputs`（`{id, label, name, file, feeds}`）。あれば左端に「入力」の列を足す
+- 案件の入力の文書（RFP など）は project.yaml の `inputs`（`{id, label, name, file, feeds}`）。「提案」の列に点線の箱で置く
 - 配置（`layout`）は座標の一覧を返し、HTML（`svg`。拡大縮小する SVG）・Excel（`png`）・PowerPoint（render_slides の
   `r_position`・成果物一覧には使わない）が同じ配置を描く。単位は pt
 - 箱の文字は「…」で切らない（折り返して箱を高くする）。名前が主、ID は灰色の 2 行目
@@ -19,11 +20,14 @@ import re
 import unicodedata
 
 CROSS = "横断"
-INPUT = "入力"
+INPUT = "提案"     # 案件の入力（RFP など）を置く列。提案のフェーズの成果物（見積・提案書）と同じ列
+SUB_MARK = "\x02"  # 分けた版の列（もとのフェーズ ＋ この印 ＋ split_label）。見出しはもとのフェーズとまとめる
 DEFAULT_PHASES = [
-    {"name": "計画", "letters": ["P"]},
+    {"name": "提案", "letters": []},
+    {"name": "プロジェクト計画", "letters": ["P"]},
     {"name": "要件定義", "letters": ["R"]},
-    {"name": "設計", "letters": ["D", "I"]},
+    {"name": "基本設計", "letters": ["D", "I"]},
+    {"name": "詳細設計", "letters": []},
     {"name": "実装", "letters": ["B"]},
     {"name": "テスト", "letters": ["T"]},
     {"name": "移行", "letters": []},
@@ -46,6 +50,10 @@ MIN_GAP = 30.0     # 列の間の最小（通る線が少ないときは詰め�
 FOLD_W = 22.0      # 畳んだ列の幅（位置づけの図で、この文書とつながらないフェーズ。名前を縦書きで出し、箱は出さない）
 FOLD_GAP = 10.0    # 畳んだ列どうしの間（線が通らない）
 BAND_MIN_W = 120.0  # 横断の帯の箱の幅の下限
+INDENT = 18.0      # 同じ列の中で 1 つの箱から 2 つ以上へ引き継ぐとき、受ける箱を右へ下げる幅（左の空きに縦の幹を通す。幹から箱までに矢じりが入る長さを残す）
+TRUNK = 5.0        # 幹の x（元の箱の左端から）
+MAX_LEVEL = 2      # 下げる段の上限（それより深いつながりは列の間の通り道で結ぶ）
+CHAIN_GAP = 12.0   # 同じ列の中で真下の 1 つへ引き継ぐ箱の間（下辺 → 上辺の矢印が見える長さ）
 
 
 def _cw(ch: str) -> float:
@@ -137,7 +145,7 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
         i = str(d["id"])
         base = ph = phase_of(d, phs)
         if d.get("split_of") and ph != CROSS:   # 分けた版（サブシステム別の版。tools/subsystems.py）は、もとのフェーズの右隣の列に並べる
-            ph = str(d.get("split_label") or "分けた版")
+            ph = base + SUB_MARK + str(d.get("split_label") or "分けた版")
             after[ph] = base
         docs[i] = {"id": i, "name": str(d.get("name", i)), "short": short_name(d), "sub": i, "phase": ph, "base_phase": base,
                    "feeds": _feeds(d.get("feeds")), "input": False}
@@ -147,7 +155,7 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
     names = [p["name"] for p in phs]
     used = {docs[i]["phase"] for i in order}
     split_cols = {n: sorted(c for c, b in after.items() if b == n and c in used) for n in names}
-    cols = ([INPUT] if INPUT in used else []) + [c for n in names for c in ([n] if n in used else []) + split_cols[n]]
+    cols = ([INPUT] if INPUT in used and INPUT not in names else []) + [c for n in names for c in ([n] if n in used else []) + split_cols[n]]
     cols += sorted(used - set(cols) - {INPUT, CROSS})
     return {"phases": cols, "docs": docs, "order": order, "edges": edges,
             "cross": [i for i in order if docs[i]["phase"] == CROSS]}
@@ -174,8 +182,9 @@ def position_text(m: dict, doc_id: str, what: bool = True, folded: bool = False,
             return f"{len(xs)} つの成果物（図の{where}）" + verb
         parts = [f"{x['name']}" + (f"（{x['what']}）" if x["what"] and what else "") for x in xs]
         return "、".join(parts) + verb
-    out = [f"この文書は{d.get('base_phase') or d['phase']}のフェーズの成果物である。" if d["phase"] not in (CROSS, INPUT)
-           else "この文書はフェーズをまたいで使う成果物である。"]
+    sub = d["phase"].split(SUB_MARK)[1] if SUB_MARK in d["phase"] else ""
+    out = [f"この文書は{d.get('base_phase') or head_name(d['phase'])}のフェーズの成果物" + (f"（{sub}の版。図では同じフェーズの右の列）" if sub else "") + "である。"
+           if d["phase"] != CROSS and not d.get("input") else "この文書はフェーズをまたいで使う成果物である。"]
     out.append(("この文書は、" + say(prev, "を受けて作る。", "左から入る矢印の元")) if prev else "この文書は、案件の最初に作る（前の成果物を受けない）。")
     out.append(("内容は、" + say(nxt, "へ引き継ぐ。", "右へ出る矢印の先")) if nxt else "この文書の内容を受ける次の成果物は、目録にまだ無い。")
     return out + figure_note("この文書", folded=folded, near=near)
@@ -203,11 +212,16 @@ def fold(m: dict, focus: str, near: bool = False) -> dict:
     edges = [e for e in m["edges"] if focus in (e["from"], e["to"])]
     keep_ids = ({focus} | {x for e in edges for x in (e["from"], e["to"])}) if near else set(m["docs"])
     keep = {m["docs"][focus]["phase"]} | {m["docs"][x]["phase"] for e in edges for x in (e["from"], e["to"])}
+    keep |= {head_name(p) for p in keep if SUB_MARK in p}   # 分けた版の列を開くときは、見出しをまとめるもとの列も開く
     folded = [p for p in m["phases"] if p not in keep]
     docs = {i: d for i, d in m["docs"].items() if (d["phase"] not in folded and i in keep_ids) or d["phase"] == CROSS}
-    out = dict(m, docs=docs, order=[i for i in m["order"] if i in docs],
+    # 畳んだ列は、左隣の列と同じフェーズ（分けた版の列）なら出さない（同じ名前の細い列が並ばないよう）
+    phs = [p for k, p in enumerate(m["phases"]) if not (p in folded and k and head_name(m["phases"][k - 1]) == head_name(p))]
+    folded = [p for p in folded if p in phs]
+    out = dict(m, docs=docs, phases=phs, order=[i for i in m["order"] if i in docs],
                edges=[e for e in edges if e["from"] in docs and e["to"] in docs],
-               cross=[i for i in m["cross"] if i in docs], folded=folded)
+               cross=[i for i in m["cross"] if i in docs], folded=folded,
+               all_edges=[e for e in m.get("all_edges", m["edges"]) if e["from"] in docs and e["to"] in docs])   # 列の中の並びは全部の線で決める（成果物一覧の図と同じ並び）
     if near:
         out["near"] = True
     return out
@@ -271,9 +285,14 @@ def split_column(m: dict, k: int = 2, phase: str | None = None) -> dict | None:
     return dict(m, docs=docs, phases=m["phases"][:at] + names + m["phases"][at + 1:])
 
 
+def head_name(p: str) -> str:
+    """列の見出しに出すフェーズの名前（分けた列・分けた版の列は、もとのフェーズの名前）。"""
+    return p.split(SUB_MARK)[0].rstrip(SPLIT)
+
+
 def head_lines(name: str, w: float) -> list[str]:
     """フェーズの見出しの行（列の幅で折り返す。切らない）。"""
-    return wrap(name.rstrip(SPLIT), w - 8, HEAD_PT)
+    return wrap(head_name(name), w - 8, HEAD_PT)
 
 
 def layout(m: dict, col_w: float = COL_W, band: bool = True, v_gap: float = V_GAP) -> dict:
@@ -288,13 +307,22 @@ def layout(m: dict, col_w: float = COL_W, band: bool = True, v_gap: float = V_GA
     head_h = HEAD_H + (nl - 1) * HEAD_PT * LINE
     top = head_h + CORRIDOR * (1 + sum(1 for e in m["edges"] if _span(m, e) > 1)) + 6
     boxes, ys = {}, {p: top for p in cols}
+    tree: dict[tuple[str, str], str] = {}   # 同じ列の中のつながりの引き方（chain: 下辺 → 上辺 / bus: 幹から右へ）
+    per: dict[str, list[str]] = {}
     for i in _order(m):
-        d = m["docs"][i]
-        if d["phase"] == CROSS or d["phase"] in folded:
-            continue
-        h, lines = _box_h(d, col_w)
-        boxes[i] = {"x": 0.0, "y": ys[d["phase"]], "w": col_w, "h": h, "lines": lines}
-        ys[d["phase"]] += h + v_gap
+        p = m["docs"][i]["phase"]
+        if p != CROSS and p not in folded:
+            per.setdefault(p, []).append(i)
+    for p, ids in per.items():
+        order, level, kinds = _tree(m, ids)
+        tree.update(kinds)
+        for k, i in enumerate(order):
+            ind = level[i] * INDENT
+            h, lines = _box_h(m["docs"][i], col_w - ind)
+            if k and any(kinds.get((j, i)) == "chain" for j in ids):
+                ys[p] += max(CHAIN_GAP, v_gap) - v_gap
+            boxes[i] = {"x": 0.0, "ind": ind, "y": ys[p], "w": col_w - ind, "h": h, "lines": lines}
+            ys[p] += h + v_gap
 
     def place(gaps):
         colx, x = {}, 0.0
@@ -302,11 +330,11 @@ def layout(m: dict, col_w: float = COL_W, band: bool = True, v_gap: float = V_GA
             colx[p] = x
             x += cw[p] + (gaps[k] if k < len(gaps) else 0)
         for i, b in boxes.items():
-            b["x"] = colx[m["docs"][i]["phase"]]
+            b["x"] = colx[m["docs"][i]["phase"]] + b["ind"]
         return colx, x
     # 1 回目: 列の間を GAP にして線を引き、列の間ごとの線の本数を数える。2 回目: 本数に合わせて列の間を詰めて引き直す
     colx, _ = place([GAP] * (len(cols) - 1))
-    _, used = _route(m, boxes, cols, colx, cw, [GAP] * (len(cols) - 1), head_h)
+    _, used = _route(m, boxes, cols, colx, cw, [GAP] * (len(cols) - 1), head_h, tree)
     gaps = []
     for k in range(len(cols) - 1):
         n = used.get(k, 0)
@@ -315,14 +343,14 @@ def layout(m: dict, col_w: float = COL_W, band: bool = True, v_gap: float = V_GA
         else:
             gaps.append(min(GAP, max(MIN_GAP, 16 + SLOT * max(n - 1, 0) + 10)))
     colx, width = place(gaps)
-    edges, _ = _route(m, boxes, cols, colx, cw, gaps, head_h)
+    edges, _ = _route(m, boxes, cols, colx, cw, gaps, head_h, tree)
     height = max(ys.values()) if ys else top
     heads: list[tuple[float, float, str]] = []
     folds: list[tuple[float, float, str]] = []
     for p in cols:
-        base = p.rstrip(SPLIT)
+        base = head_name(p)
         if p in folded:
-            folds.append((colx[p], cw[p], p))
+            folds.append((colx[p], cw[p], base))
         elif p != base and heads and heads[-1][2] == base:   # 分けた列: 見出しを元の列から右の列の端まで伸ばす
             heads[-1] = (heads[-1][0], colx[p] + cw[p] - heads[-1][0], base)
         else:
@@ -350,6 +378,55 @@ def layout(m: dict, col_w: float = COL_W, band: bool = True, v_gap: float = V_GA
     return out
 
 
+def _tree(m: dict, ids: list[str]) -> tuple[list[str], dict[str, int], dict[tuple[str, str], str]]:
+    """1 つの列の中の並びと段（下げる数）と、同じ列の中のつながりの引き方。
+    同じ列の引き継ぎ元が全部置けた箱を、最後に置いた元（親）の真下に並べる（深さ優先。複数の元から受ける箱は元を全部置いてから）。
+    子が 1 つなら下げずに真下へ置き、親の下辺 → 子の上辺の矢印（chain）。子が 2 つ以上なら子を 1 段下げ、
+    親の下辺の左寄りから縦の幹を下ろして各子の左辺へ入れる（bus）。下げる段が MAX_LEVEL を超える子と、親でない元からの線は、
+    列の間の通り道で結ぶ（_route）。"""
+    pos = {i: k for k, i in enumerate(ids)}
+    es = m.get("all_edges", m["edges"])   # 位置づけの図（fold）でも並びは全部の線で決める
+    srcs = {i: [e["from"] for e in es if e["to"] == i and e["from"] in pos and e["from"] != i] for i in ids}
+    outs = {i: sorted({e["to"] for e in es if e["from"] == i and e["to"] in pos and e["to"] != i}, key=lambda x: pos[x]) for i in ids}
+    parent: dict[str, str] = {}
+    seen: list[str] = []
+
+    def walk(i):
+        seen.append(i)
+        for k in outs[i]:
+            if k not in seen and all(x in seen for x in srcs[k]):
+                parent[k] = i
+                walk(k)
+    for i in ids:   # 元の無い箱から。循環などで残った箱は目録の順で
+        if i not in seen and not srcs[i]:
+            walk(i)
+    for i in ids:
+        if i not in seen:
+            walk(i)
+    kids = {i: [k for k in seen if parent.get(k) == i] for i in ids}
+    order: list[str] = []
+    level: dict[str, int] = {}
+    kinds: dict[tuple[str, str], str] = {}
+
+    def visit(i, lv):
+        order.append(i)
+        level[i] = lv
+        ks = kids[i]
+        for k in ks:
+            if len(ks) == 1:
+                kinds[(i, k)] = "chain"
+                visit(k, lv)
+            elif lv < MAX_LEVEL:
+                kinds[(i, k)] = "bus"
+                visit(k, lv + 1)
+            else:
+                visit(k, lv)
+    for i in seen:
+        if i not in parent:
+            visit(i, 0)
+    return order, level, kinds
+
+
 def _span(m: dict, e: dict) -> int:
     ph = m["phases"]
     return abs(ph.index(m["docs"][e["to"]]["phase"]) - ph.index(m["docs"][e["from"]]["phase"]))
@@ -366,23 +443,33 @@ def _order(m: dict) -> list[str]:
             return depth[i]
         if i in seen:
             return 0
-        srcs = [e["from"] for e in m["edges"] if e["to"] == i]
+        srcs = [e["from"] for e in m.get("all_edges", m["edges"]) if e["to"] == i]
         depth[i] = 1 + max((dep(x, seen + (i,)) for x in srcs), default=-1)
         return depth[i]
     return sorted((i for i in m["order"] if m["docs"][i]["phase"] != CROSS),
                   key=lambda i: (m["phases"].index(m["docs"][i]["phase"]), dep(i), rank[i]))
 
 
-def _route(m: dict, boxes: dict, cols: list[str], colx: dict, cw: dict, gaps: list[float], head_h: float = HEAD_H) -> tuple[list[dict], dict]:
+def _route(m: dict, boxes: dict, cols: list[str], colx: dict, cw: dict, gaps: list[float], head_h: float = HEAD_H,
+           tree: dict | None = None) -> tuple[list[dict], dict]:
     """矢印の道（縦横の折れ線）。列の間の通り道に縦の線を 1 本ずつずらして置き、列を飛ぶ矢印は見出しの下の通り道を通る。
     箱の上は通らない（線が箱の字を横切らない）。返す: (線の一覧, {列の間の番号: 通る縦の線の本数})。"""
     es = [e for e in m["edges"] if e["from"] in boxes and e["to"] in boxes]
     ci = {p: i for i, p in enumerate(cols)}
     # 辺ごとの出入り口（右・左）の数
     ports: dict[tuple[str, str], list[dict]] = {}
+    tree = tree or {}
     for e in es:
         a, b = m["docs"][e["from"]], m["docs"][e["to"]]
         fa, fb = ci[a["phase"]], ci[b["phase"]]
+        kind = tree.get((e["from"], e["to"]))
+        if kind == "chain":   # 真下の子: 下辺 → 上辺（左右の出入り口を使わない）
+            e["_out"], e["_in"] = "b", "t"
+            continue
+        if kind == "bus":     # 下げた子: 親の下辺から幹を下ろし、子の左辺の一番上の口へ
+            e["_out"], e["_in"] = "b", "l"
+            ports.setdefault((e["to"], "l"), []).append(e)
+            continue
         if fb == fa:   # 同じ列の中: 左の通り道（一番左の列だけ右）。右の通り道は次の列へ行く矢印に空けておく
             e["_out"] = e["_in"] = "l" if fa > 0 else "r"
         else:
@@ -413,6 +500,15 @@ def _route(m: dict, boxes: dict, cols: list[str], colx: dict, cw: dict, gaps: li
     for e in es:
         A, B = boxes[e["from"]], boxes[e["to"]]
         fa, fb = ci[m["docs"][e["from"]]["phase"]], ci[m["docs"][e["to"]]["phase"]]
+        if e["_out"] == "b":
+            if e["_in"] == "t":
+                x = A["x"] + min(A["w"], B["w"]) / 2
+                pts = [(x, A["y"] + A["h"]), (x, B["y"])]
+            else:
+                tx, y2 = A["x"] + TRUNK, port_y(e["to"], "l", e)
+                pts = [(tx, A["y"] + A["h"]), (tx, y2), (B["x"], y2)]
+            out.append({"from": e["from"], "to": e["to"], "what": e["what"], "pts": pts})
+            continue
         y1, y2 = port_y(e["from"], e["_out"], e), port_y(e["to"], e["_in"], e)
         if fb == fa + 1:
             x = next_slot(fa)
@@ -583,9 +679,13 @@ def png(lay: dict, m: dict, colors: dict, focus: str | None = None, family: str 
         pts = [P(*q) for q in e["pts"]]
         dr.line(pts, fill=col, width=max(1, int((2.0 if hot else 1.2) * scale)))
         (x1, y1), (x2, y2) = pts[-2], pts[-1]
-        d = 1 if x2 >= x1 else -1
         a = 5 * scale
-        dr.polygon([(x2, y2), (x2 - d * a * 1.4, y2 - a * 0.7), (x2 - d * a * 1.4, y2 + a * 0.7)], fill=col)
+        if abs(x2 - x1) >= abs(y2 - y1):   # 横向きの矢じり
+            d = 1 if x2 >= x1 else -1
+            dr.polygon([(x2, y2), (x2 - d * a * 1.4, y2 - a * 0.7), (x2 - d * a * 1.4, y2 + a * 0.7)], fill=col)
+        else:                              # 縦向き（同じ列の中の下辺 → 上辺）
+            d = 1 if y2 >= y1 else -1
+            dr.polygon([(x2, y2), (x2 - a * 0.7, y2 - d * a * 1.4), (x2 + a * 0.7, y2 - d * a * 1.4)], fill=col)
 
     def box(i, b):
         hot = focus == i

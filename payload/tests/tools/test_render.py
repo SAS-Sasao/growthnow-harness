@@ -393,3 +393,9 @@ def test_check_は原本へのリンクのブランチと有無を比べない()
     no_remote = f"<td><code>{path}</code></td>"
     assert render.norm(slash) == render.norm(detached) == render.norm(no_remote)
     assert render.norm(slash) != render.norm(no_remote.replace("scope", "other"))
+
+
+def test_関係者の略称の項目名は日本語の見出しになる():
+    # 0.3.0 で足した stakeholders の abbr が、R01 の HTML の見出しに「abbr」のまま出ていた（試しの同期 2026-12-20、visual_check T6）
+    assert render.LABELS["abbr"] == "略称"
+    assert render.LABELS["label"] == "短い名前"

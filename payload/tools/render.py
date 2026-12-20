@@ -110,7 +110,7 @@ LABELS = {
     "deliverable": "成果物", "cadence": "頻度", "members": "出る人", "minutes": "議事録", "reviews": "レビュー",
     "from_candidate": "元の候補", "yes": "当てはまる例", "no": "当てはまらない例",
     # 2026-12-20 試しの作り直しで見出しに項目名が出ていた分（人が読む面に YAML の項目名を出さない）
-    "label": "短い名前", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
+    "label": "短い名前", "abbr": "略称", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
     "cost_basis": "費用の根拠", "costs": "費用", "currency": "通貨", "day_rate": "1 人日の単価", "days_per_month": "1 か月の日数",
     "device": "端末", "env": "環境", "environments": "環境", "flow": "手順の流れ", "functions": "載る機能", "grade": "グレード",
     "level": "レベル", "means": "手段", "next_process": "次の業務", "outcome": "結果", "outcomes": "結果", "per_month": "月額",

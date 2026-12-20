@@ -50,6 +50,6 @@ work_days:
     - {key: 移行-データ, name: データの移行, phase: 移行, size: 移行データ, per_unit: {作成: 5.0, 内部レビュー: 0.5, 内部指摘の修正: 0.5, 客先レビュー: 1.0, 客先指摘の修正: 1.0}, role: SE}
     # ---- 切り替えと稼働の後（規模に依らない） ----
     - {key: 切り替え, name: 利用者への説明と切り替えの判定, phase: 切り替え, size: 式, per_unit: 30, role: SE}
-    - {key: 運用保守, name: 稼働の直後の支えと保守への引き継ぎ, phase: 運用保守, size: 式, per_unit: 60, role: SE}
+    - {key: 運用保守, name: 稼働直後の運用保守と保守体制への引き継ぎ, phase: 運用保守, size: 式, per_unit: 60, role: SE}
     # ---- プロジェクト管理（他の作業の日数の合計に掛ける） ----
     - {key: プロジェクト管理, name: プロジェクト管理（PM と PMO）, phase: プロジェクト管理, ratio: 0.12, roles: {PM: 0.6, PMO: 0.4}}

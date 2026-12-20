@@ -1,5 +1,6 @@
 """文書の作り（オーナー 2026-12-20）: 改版履歴・成果物の関連の図・根拠の表し方・目次と見出し・冒頭の文。"""
 import itertools
+import pathlib
 import subprocess
 
 import pytest
@@ -445,7 +446,7 @@ def test_位置づけの図は冒頭の文の下に収め_全部の文書で同�
     assert rs.check_pptx(p, toc=False) == []
 
 
-def test_まとまり_map_group_は_1_つの箱にまとめ_中の文書が中心なら箱を強調して名前を添える(deck, tmp_path):
+def test_まとまり_map_group_は_1_つの箱にまとめ_中の文書が中心なら箱を強調して字をその文書の名前にする(deck, tmp_path):
     rs.REF = REFS.Refs()
     cat = _cat(3)
     cat["documents"] += [{"id": "DOC-D11", "name": "機能一覧", "map_group": "設計の一覧"},
@@ -461,10 +462,15 @@ def test_まとまり_map_group_は_1_つの箱にまとめ_中の文書が中�
     rs.front_pages(deck, tmp_path, cat, "DOC-D13", [])
     s = next(x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ")
     g = next(x for x in s.shapes if x.name == "文書:G:設計の一覧")
-    assert g.line.width == rs.Pt(2.25) and "画面一覧" in g.text_frame.text and "設計の一覧" in g.text_frame.text
+    # 箱の字はこの文書の名前に入れ替える（行は足さない。まとまりの名前は冒頭の文で言う）。箱の大きさはほかの文書の頁と同じ
+    assert g.line.width == rs.Pt(2.25) and g.text_frame.text == "画面一覧"
     assert g.auto_shape_type == rs.MSO_SHAPE.FLOWCHART_MULTIDOCUMENT
     lead = next(x for x in s.shapes if x.name == "冒頭の文").text_frame.text
-    assert "図の「設計の一覧」の箱にこの文書が含まれる。" in lead
+    assert "図の太い枠の箱は、ほかの文書の図では「設計の一覧」としてまとめて示す箱で、ここではこの文書の名前を出した。" in lead
+    rs.front_pages(deck, tmp_path, cat, "DOC-R01", [])
+    s2 = [x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ"][-1]
+    g2 = next(x for x in s2.shapes if x.name == "文書:G:設計の一覧")
+    assert g2.text_frame.text == "設計の一覧（3 種）" and (g2.width, g2.height) == (g.width, g.height)
     p = tmp_path / "m.pptx"
     deck.prs.save(p)
     assert rs.check_pptx(p, toc=False) == [] and _band_slack(s) >= SLACK
@@ -723,3 +729,31 @@ def test_相手が_3_つ以上で文が長すぎるときは数で言う():
     m = doc_map.model(_crowded())
     t = "".join(doc_map.position_text(m, "DOC-R01", what=False, names=False))
     assert "12 つの成果物へ引き継ぐ" in t and "PJ計画書を受けて作る" in t   # 2 つ以下は名前のまま
+
+
+def test_同梱の目録の位置づけの図は_8pt_以上で_1_枚に入り_社内向け_補足資料_図に出さない文書は箱にしない():
+    """全部の担当の目録を混ぜた後に 8pt でも入らなかった（2026-12-20）。要件定義の列を map_group でまとめて入れた。
+    目録に文書を足して入らなくなったら、ここが落ちる（同じ列の近い文書を map_group でまとめる）。"""
+    root = pathlib.Path(render.__file__).resolve().parents[1]
+    cat, _ = render_forms.load_catalog(root)
+    m = doc_map.model(cat, [])
+    cm = doc_map.compact(m)
+    sc, lay = rs.doc_map_scale(cm, (rs.W - 2 * rs.MARGIN) / rs.Pt(1), rs.doc_map_room(rs.DOC_MAP_LEAD_LINES))
+    assert doc_map.FONT * sc >= rs.DOC_MAP_MIN_PT
+    assert lay["h"] * sc <= rs.doc_map_room(rs.DOC_MAP_LEAD_LINES) + 0.01 and lay["w"] * sc <= (rs.W - 2 * rs.MARGIN) / rs.Pt(1) + 0.01
+    hidden = {d["id"] for d in cat["documents"] if d.get("supplement") or d.get("map") is False or render.internal_doc(d)}
+    assert {"DOC-P90", "DOC-P15", "DOC-R00-DS"} <= hidden
+    assert not hidden & set(cm["docs"]) and not hidden & set(m["docs"])
+    members = {x for x, _ in itertools.chain.from_iterable(cm["members"].values())}   # 箱にまとめた中の文書（map: false でも相手の箱に入る文書がある）
+    assert not {"DOC-P90", "DOC-P15", "DOC-R00-DS", "DOC-P01-DS", "DOC-P02-DS"} & members
+
+
+def test_同梱の目録は後ろ向きのつながりが無く_全体テスト計画書は移行計画書を受けて作る():
+    """オーナー 2026-12-20: 移行設計書（基本設計）→ 全体テスト計画書（要件定義）は順が逆なので外した。移行設計書は結合テスト仕様書で受ける。"""
+    root = pathlib.Path(render.__file__).resolve().parents[1]
+    cat, _ = render_forms.load_catalog(root)
+    m = doc_map.model(cat, [])
+    assert doc_map.backward(m) == []
+    assert ("DOC-D04", "DOC-T03") in {(e["from"], e["to"]) for e in m["edges"]}
+    t = "".join(doc_map.position_text(m, "DOC-T01", what=False))
+    assert "移行計画書を受けて作る" in t and "移行設計書" not in t

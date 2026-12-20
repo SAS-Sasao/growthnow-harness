@@ -3,7 +3,7 @@
 # 章立ては目録の DOC-R02 の parts に合わせる: 1 システム化の範囲・2 機能要件・3 非機能要件・4 アーキテクチャ全体図・
 # 5 技術スタックの案・6 用語・7 未決と問合せ。書き方は r01.yaml と同じ。
 # 非機能要件はスライドでは扉の 1 枚だけにする（2026-12-19 オーナー決定: グレードを全部並べると枚が増える）。
-# 全件は DOC-R11-IPA（非機能要求グレード 活用シート、Excel）と HTML の DOC-R02 第 3 部を見る。
+# 全件は DOC-R11-IPA（非機能要求グレード活用シート、Excel）と HTML の DOC-R02 第 3 部を見る。
 document:
   id: DOC-R02
   title: システム要件定義書（スライド）
@@ -162,7 +162,7 @@ slides:
   - type: tally
     toc: 非機能要件の件数
     lead: 非機能要件 {total} 件を、分類ごとに数えた。項目ごとの値は非機能要求グレードの活用シートで読む。
-    title: "非機能要件 {total} 件は DOC-R11-IPA（非機能要求グレード 活用シート）を見る。TBD を含むものは {count:_tbd=^TBD を含む$} 件"
+    title: "非機能要件 {total} 件は DOC-R11-IPA（非機能要求グレード活用シート）を見る。TBD を含むものは {count:_tbd=^TBD を含む$} 件"
     label: 非機能要件（扉）
     source: docs/01-requirements/03-system/nonfunctional-requirements.yaml
     rows: category
@@ -170,7 +170,7 @@ slides:
     row_order: [可用性, 性能・拡張性, 運用・保守性, 移行性, セキュリティ, システム環境・エコロジー]
     col_order: [TBD なし, TBD を含む]
     corner: 大項目 ＼ 未決
-    detail: DOC-R11-IPA（非機能要求グレード 活用シート）・DOC-R02 第 3 部（HTML は全件）
+    detail: DOC-R11-IPA（非機能要求グレード活用シート）・DOC-R02 第 3 部（HTML は全件）
     source_label: nonfunctional-requirements.yaml
     note: スライドでは非機能要件の全件と、グレードの項目ごとの値を並べない（Excel と HTML にある）
     covers: ["GUIDE:DD.12.1", "GUIDE:DD.13.1", "GUIDE:DD.13.1-*"]

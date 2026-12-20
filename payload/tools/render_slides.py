@@ -3147,7 +3147,7 @@ def draw_doc_map(slide, m, lay, focus, tag, x0, y0, w, scale=1.0):
     """成果物の関連の図（doc_map.layout の配置）を描く（pt で配置して EMU に）。scale: 図全体（位置・大きさ・字）を掛ける倍率
     （位置づけの枚を 1 枚に入れるために字を下げるとき。doc_map_scale。線の太さは変えない）。
     箱は書類の形（2 冊以上は重ねた書類の形）で「文書:箱」、線は「線:元→先」の名前（業務フローと同じ検査で、線が箱の文字を横切らないかを見る）。
-    focus: 太い枠にする箱。tag: 箱にまとめた文書が中心のとき、その文書の ID（箱の名前を薄くし、下に文書の名前を太い字で足す）。"""
+    focus: 太い枠にする箱。tag: 箱にまとめた文書が中心のとき、その文書の ID（箱の字をその文書の名前〈太い字〉に入れ替える）。"""
     S = scale
     ox = x0 + max(0, int((w - Pt(lay["w"] * S)) / 2))
     oy = y0
@@ -3171,7 +3171,7 @@ def draw_doc_map(slide, m, lay, focus, tag, x0, y0, w, scale=1.0):
                  for ln in b["lines"]]
         extra = doc_map.tag_lines(m, i, tag, b["w"]) if hot and tag else []
         if extra:
-            lines = [dict(x, muted=True, bold=False) for x in lines] + [{"t": t_, "pt": doc_map.FONT * S, "bold": True} for t_ in extra]
+            lines = [{"t": t_, "pt": doc_map.FONT * S, "bold": True} for t_ in extra]   # 箱の字をこの文書の名前に入れ替える（doc_map.tag_lines）
         px, py = P(b["x"], b["y"])
         pad = Q(doc_map.PAD)
         multi = b["shape"] == "multi"

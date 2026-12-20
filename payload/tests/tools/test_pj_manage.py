@@ -290,6 +290,12 @@ def test_客先レビューの指摘は成果物ごとのレビュー指摘表�
     assert [r["step"] for r in pm.section_rows("findings", "flow", plan)] == ["起票", "回答・修正", "客先の確認", "完了"]
     rows = {r["_item"]: r["_text"] for r in pm.section_rows("findings", "_mledger", plan)}
     assert rows["台帳"] == "レビュー指摘表（Excel）" and rows["成果物"] == "DOC-P15" and "対応しない" in rows["状態"]
+    assert rows["置き場所"] == "成果物ごとに 1 ファイル。共有の場（SharePoint）で発注元と回す"   # オーナーの決め（12-20 夜）。場の名前は文書管理の place
+    assert "雛形" in rows["リポジトリと取り込み"] and "確認（欠け・未回答・列のずれなど）と集計" in rows["リポジトリと取り込み"]
+    plan2 = copy.deepcopy(plan)
+    plan2["management"]["documents"] = {}   # 場の名前が無ければ「SharePoint 等」
+    assert {r["_item"]: r["_text"] for r in pm.section_rows("findings", "_mledger", plan2)}["置き場所"] == \
+        "成果物ごとに 1 ファイル。共有の場（SharePoint 等）で発注元と回す"
     part4 = render.body_html("docs/01-requirements/04-plan/plan.yaml", plan, part={"keys": ["management"]})
     text = re.sub(r"<[^>]+>", " ", part4)
     for t in ("客先レビューの指摘", "レビュー指摘表（Excel）", "DOC-P15", "客先の確認", "完了確認日", "残り（完了・対応しない以外の指摘）が 0 件",

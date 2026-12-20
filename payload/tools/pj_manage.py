@@ -160,7 +160,11 @@ def mgmt_default(skey: str, plan: dict) -> dict:
             "wbs": "WBS の L5「客先レビュー」は客先が指摘を起こす期間、「客先指摘の修正」は台帳の修正依頼を直して回答する期間で、"
                    "その成果物の台帳の残りが 0 件になったら完了",
             "review": f"{reg}で、成果物ごとの台帳の残り（完了・対応しない以外）の件数と、レビューと修正にかけた工数を見る",
-            "ledger": {**ledger, "where": "成果物ごとに 1 ファイル。PJ 管理のフォルダの中の、レビュー指摘表をまとめたフォルダに置く（ファイル名に成果物 ID を入れる）",
+            # 台帳は共有の場（SharePoint 等）で発注元と回す（オーナーの決め 2026-12-20 夜）。共有の場は文書管理のレビューの依頼の場所と同じと見なす
+            "ledger": {**ledger, "where": (f"成果物ごとに 1 ファイル。共有の場（{_s(place.get('name'))}）で発注元と回す" if _s(place.get("name"))
+                                           else "成果物ごとに 1 ファイル。共有の場（SharePoint 等）で発注元と回す"),
+                       "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、"
+                                 "ハーネスが確認（欠け・未回答・列のずれなど）と集計をする",
                        "customer": "指摘の受け付け・回答・直しの確認は、この台帳で発注元とやり取りする",
                        "states": "・".join(FINDING_STATES), "columns": FINDING_COLUMNS},
             "flow": [
@@ -421,7 +425,8 @@ def _derived_rows(key: str, sec: dict, plan: dict) -> list[dict]:
         lg = sec.get("ledger") if isinstance(sec.get("ledger"), dict) else {}
         out = []
         for k, lab, v in (("name", "台帳", None), ("doc", "成果物", None), ("where", "置き場所", None), ("owner", "管理する人", None),
-                          ("columns", "記載する項目", None), ("states", "状態", None), ("customer", "発注元とのやり取り", None)):
+                          ("columns", "記載する項目", None), ("states", "状態", None), ("customer", "発注元とのやり取り", None),
+                          ("intake", "リポジトリと取り込み", None)):
             v = v if v is not None else lg.get(k)
             if not empty(v):
                 out.append({"_item": lab, "_text": "・".join(_s(x) for x in v) if isinstance(v, list) else v})

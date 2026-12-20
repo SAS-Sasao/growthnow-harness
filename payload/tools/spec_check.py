@@ -5,7 +5,9 @@
   R  要件のつながり（§4.5 RFP の行き先・§4.8 業務要件 ⇔ システム要件）
   A  問合せの候補（§4.6 設計に要る項目の欠け・曖昧な言葉）
   T  用語（§4.7）
-  D  設計書のつながり（§5.4）
+  D  設計書のつながり（§5.4）。個別の設計書の中身（オーナー 2026-12-20）: D4 画面設計書（項目・動き・メッセージ）/
+     D5 IF 設計書（項目の対応・エラー・再送）/ D6 結合テスト（シナリオ・パターン・期待値・IF の網羅）/
+     D7 機能設計書・バッチ設計書（入力・処理・出力・失敗の扱い）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
@@ -72,13 +74,14 @@ import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 ID_RE = re.compile(
     r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
     r"FN-\d{3}|NF-\d{2}|AR-\d{2}|IS-\d{2}|RK-\d{2}|ES-\d{2}|BT-\d{2}|SC-\d{3}|RP-\d{2}|"
-    r"IF-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2})\b"
+    r"IF-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2})\b"
 )
 # 外部キーとして ID を持つ項目の名前
 REF_KEYS = {
     "to", "source", "requests", "target_roles", "process", "context", "blocks", "reflected_to",
     "br", "fn", "screens", "apis", "batches", "rules", "module", "terms", "nf", "next",
     "inquiry", "question", "depends_on", "x-fn", "decided_by", "affects", "basis", "supersedes",
+    "interfaces",
 }
 # 用語・曖昧な言葉を見る本文の項目（RFP の写し・要望の原文・問合せは対象外。§4.7）
 TEXT_KEYS = {
@@ -554,6 +557,87 @@ def check_design(repo: Repo, rep: Report):
                 rep.warn("D3", repo.dp("interfaces.yaml"), f"{itf.get('id')} の項目「{fld.get('name')}」の行き先 {fld['to']} が無い")
 
 
+def check_screen_details(repo: Repo, rep: Report):
+    """D4 画面設計書の中身: 項目・動き（ボタン・イベント）・メッセージ。動きの行き先とメッセージの参照は実在すること。"""
+    listed = {s.get("id"): s for s in items_of(repo.d("screens.yaml"))}
+    if not listed:
+        return
+    for sid in listed:
+        det = repo.screens.get(sid)
+        if det is None:
+            rep.warn("D4", repo.dp("screens.yaml"), f"{sid} に画面の詳細（項目・動き・メッセージ）が無い（画面設計書が一覧の行だけになる）")
+            continue
+        where = det["_file"]
+        if not det.get("fields"):
+            rep.warn("D4", where, f"{sid} に項目（fields）が無い")
+        for f in det.get("fields") or []:
+            if isinstance(f, dict) and not f.get("type"):
+                rep.warn("D4", where, f"{sid} の項目「{f.get('name')}」に型が無い")
+        if not det.get("events"):
+            rep.warn("D4", where, f"{sid} に動き（events: ボタン・イベント → 処理・行き先）が無い")
+        msgs = {m.get("id") for m in det.get("messages") or [] if isinstance(m, dict)}
+        for e in det.get("events") or []:
+            if not isinstance(e, dict):
+                continue
+            if e.get("next") and e["next"] not in listed:
+                rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」の行き先 {e['next']} が画面一覧に無い")
+            if e.get("message") and e["message"] not in msgs:
+                rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」のメッセージ {e['message']} が messages に無い")
+
+
+def check_interface_details(repo: Repo, rep: Report):
+    """D5 IF 設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。"""
+    for itf in items_of(repo.d("interfaces.yaml")):
+        iid = itf.get("id")
+        if not itf.get("fields"):
+            rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} に項目の対応（fields）が無い")
+        for f in itf.get("fields") or []:
+            if isinstance(f, dict) and not (f.get("to") or f.get("from")):
+                rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} の項目「{f.get('name')}」にこちらの項目（to / from）が無い")
+        if not itf.get("errors"):
+            rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} にエラーの扱い（errors）が無い")
+        if not itf.get("retry"):
+            rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} に再送の決め（retry: 回数・間隔・止めた後）が無い")
+
+
+def check_integration_tests(repo: Repo, rep: Report):
+    """D6 結合テスト: シナリオにパターン、パターンに期待値。外部 IF はどれかのシナリオでまたぐこと。"""
+    tests = items_of(repo.d("integration-tests.yaml"))
+    where = repo.dp("integration-tests.yaml")
+    if not tests:
+        if items_of(repo.d("functions.yaml")):
+            rep.warn("D6", where, "結合テストのシナリオが無い（基本設計で機能・画面・IF をまたぐシナリオを決める）")
+        return
+    covered = set()
+    for t in tests:
+        pats = [p for p in t.get("patterns") or [] if isinstance(p, dict)]
+        if not pats:
+            rep.err("D6", where, f"{t.get('id')} にパターンが無い")
+        for p in pats:
+            if empty(p.get("expected")):
+                rep.err("D6", where, f"{t.get('id')} のパターン「{p.get('name') or p.get('id')}」に期待値が無い")
+            if empty(p.get("steps")):
+                rep.warn("D6", where, f"{t.get('id')} のパターン「{p.get('name') or p.get('id')}」に手順が無い")
+        if len(as_list(t.get("fn"))) < 2 and not as_list(t.get("interfaces")):
+            rep.warn("D6", where, f"{t.get('id')} が機能を 1 つしかまたがない（1 機能だけなら単体テスト）")
+        covered |= set(as_list(t.get("interfaces")))
+    for itf in items_of(repo.d("interfaces.yaml")):
+        if itf.get("id") not in covered:
+            rep.warn("D6", where, f"外部 IF {itf.get('id')}（{itf.get('name')}）をまたぐ結合テストのシナリオが無い")
+
+
+def check_function_details(repo: Repo, rep: Report):
+    """D7 機能設計書・バッチ設計書の中身: 入力・処理・出力（バッチは失敗の扱いと再実行）。"""
+    for f in items_of(repo.d("functions.yaml")):
+        lack = [n for k, n in (("input", "入力"), ("process", "処理"), ("output", "出力")) if empty(f.get(k))]
+        if lack:
+            rep.warn("D7", repo.dp("functions.yaml"), f"{f.get('id')} に{'・'.join(lack)}が無い（機能設計書のシートが空になる）")
+    for b in items_of(repo.d("batches.yaml")):
+        lack = [n for k, n in (("process", "処理の手順"), ("errors", "失敗の扱い"), ("rerun", "再実行の仕方")) if empty(b.get(k))]
+        if lack:
+            rep.warn("D7", repo.dp("batches.yaml"), f"{b.get('id')} に{'・'.join(lack)}が無い")
+
+
 def parse_features(repo: Repo, rep: Report):
     """シナリオごとのタグを返す。gherkin-official があれば構文も検査する。"""
     out = []
@@ -773,7 +857,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
              "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "subsystems",
-             "v_model", "migration", "cutover")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "v_model", "migration", "cutover", "design_screen_flow", "er", "data_flow")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -1448,6 +1532,10 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     if release == "spec":
         check_release_spec_inquiries(repo, rep)
     check_design(repo, rep)
+    check_screen_details(repo, rep)
+    check_interface_details(repo, rep)
+    check_integration_tests(repo, rep)
+    check_function_details(repo, rep)
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep, release)
     if build:

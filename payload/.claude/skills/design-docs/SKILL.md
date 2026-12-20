@@ -1,20 +1,28 @@
 ---
 name: design-docs
-description: 基本設計書と詳細の YAML（エンティティ・API・画面・業務ルール）の形と書き方。設計チームのメンバーが使う。
+description: 基本設計の原本（方式・機能・画面・帳票・外部 IF・データ・モジュール・結合テスト）と詳細の YAML（エンティティ・API・画面・業務ルール）の形と書き方。一覧と 1 件 1 ファイルの個別の設計書の元。設計チームのメンバーが使う。
 ---
 
 # 設計書の書き方
 
-形は [references/schemas.md](references/schemas.md)。基本設計の原本は `docs/02-design/` の下の工程ごとのディレクトリ（`00-architecture`・`01-functions`・`02-screens`・`03-interfaces`・`04-data`・`05-modules`）に置き、先頭に `meta`（どの文書のどの章の元か）を置く。書いたら `uv run python tools/spec_check.py` を回す。
+形は [references/schemas.md](references/schemas.md)。基本設計の原本は `docs/02-design/` の下の工程ごとのディレクトリ（`00-architecture`・`01-functions`・`02-screens`・`03-interfaces`・`04-data`・`05-modules`・`06-tests`）に置き、先頭に `meta`（どの文書のどの章の元か）を置く。書いたら `uv run python tools/spec_check.py` を回す。
 
 | 検査 | 落ちるとき |
 |---|---|
 | D1 | 機能が機能要件に無い。機能に画面・API・バッチのどれもつながっていない |
 | D2 | CRUD のエンティティが無い。作る（C）機能の無いエンティティ（警告） |
 | D3 | 画面・IF の項目の行き先がエンティティの属性に無い（警告） |
+| D4 | 画面設計書: 画面一覧の画面に詳細（項目・動き・メッセージ）が無い・項目に型が無い（警告）。動きの行き先が画面一覧に無い・メッセージが無い（エラー） |
+| D5 | IF 設計書: 項目の対応・こちらの項目・エラーの扱い・再送の決めが無い（警告） |
+| D6 | 結合テスト: パターンが無い・期待値が無い（エラー）。シナリオが無い・手順が無い・1 機能しかまたがない・どのシナリオもまたがない外部 IF（警告） |
+| D7 | 機能設計書・バッチ設計書: 入力・処理・出力、バッチの失敗の扱い・再実行の仕方が無い（警告） |
 | T3 | 用語集の「対応するエンティティ」が設計に無い（警告） |
 | M1・M2・M3 | `meta` が無い・目録に無い文書や章を指す・置き場所が違う（警告。設計の凍結（`--release spec`）では M1・M2 がエラー） |
 | C1・C2 | 決定の記録の不足（`docs/00-project/decisions.yaml`） |
+
+人が読む設計書は `uv run python tools/render.py` が原本から作る（`tools/design_books.py`）。基本設計の成果物は**一覧と 1 件 1 ファイルの個別の設計書（Excel）**の組で、
+方式設計書（DOC-D01）・機能一覧（D11）と機能設計書（D21）・バッチ（D12・D22）・画面（D13・D23）・帳票（D14・D24）・外部 IF（D15・D25）・API 一覧（D16）・
+エンティティ（D17・D26）・CRUD（D18）・結合テスト仕様書（T03）。詳細設計でモジュール設計書（D02）と単体テスト仕様書（T04。1 機能 1 ファイル）。対応は schemas.md の「人が読む設計書」。
 
 改訂のときは `uv run python tools/impact.py --from spec/vN` で、変わった ID と直すべき下流（詳細の YAML・Gherkin・単体テスト仕様）を出してから直す。
 

@@ -269,19 +269,19 @@ slides:
       DD.2.3: {place: DOC-R01 第 2 部（ステークホルダーと会議体）, part: false}
       DD.3.2: {place: DOC-R01 第 4 部（要望との対応）, part: false}
       DD.3.3: {place: DOC-R01 第 4 部（要望との対応）, part: false}
-      DD.4.1: {place: DOC-D01 第 6 部（データ）, part: false}
-      DD.4.2: {place: DOC-D01 第 6 部（データ）}
+      DD.4.1: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
+      DD.4.2: {place: DOC-D17 第 2 部（エンティティ一覧）}
       DD.5.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）}
       DD.6.1: {place: DOC-R02 第 2 部（機能要件）, part: false}
       DD.7.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）, part: false}
-      DD.9.2: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）, part: false}
-      DD.9.3: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
-      DD.9.4: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
-      DD.9.5: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
-      DD.10.1: {place: DOC-D01 第 6 部（データ）}
-      DD.10.2: {place: DOC-D01 第 6 部（データ）, part: false}
-      DD.10.3: {place: DOC-D01 第 6 部（データ）, part: false}
-      DD.11.1: {place: DOC-D01 第 6 部（データ）, part: false}
+      DD.9.2: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）, part: false}
+      DD.9.3: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）}
+      DD.9.4: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）}
+      DD.9.5: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）}
+      DD.10.1: {place: DOC-D17 第 2 部（エンティティ一覧）}
+      DD.10.2: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
+      DD.10.3: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
+      DD.11.1: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
       DD.13.1: {place: DOC-R11-IPA（非機能要求グレード 活用シートの運用・保守性）・DOC-R02 第 3 部}
       DD.13.3: {place: DOC-P01 第 1 部（計画と WBS の WBS 5 テスト）, part: false}
 

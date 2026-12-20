@@ -37,6 +37,10 @@ DEFAULT_FOLDERS = {"requesting": "01.レビュー依頼中", "addressed": "02.�
 FOLDER_MEANING = {"requesting": "作成者が置き、レビューを依頼している", "addressed": "指摘を直した（レビューアの確かめ待ち）",
                   "done": "レビューが済んだ（この版が正）"}
 DEFAULT_ROLES = {"author": "作成者", "reviewer": "レビューア"}
+# 品質管理の節の注記（客先のレビュー指摘表 DOC-P15・tools/review_sheet.py とつなぐ。2026-12-20 オーナー指摘 111。night-pjplan と合わせた文）
+REVIEW_LEDGER_NOTE = ("客先レビューの指摘は、成果物ごとのレビュー指摘表（Excel の台帳）で管理する。指摘は対応ステータスを完了か"
+                      "対応しない（客先が合意したもの）にし、客先が完了確認日を入れて閉じる。成果物の客先レビューは、その台帳の残り"
+                      "（閉じていない指摘）が 0 件で完了とする")
 DEFAULT_VERSIONING = ("レビュー完了の後に中身を変えるときは、版数を上げて改版履歴（いつ・誰が・何を・なぜ）に書き、"
                       "「{requesting}」に置いて再びレビューを依頼する。誤字だけの直しも版数を上げる")
 
@@ -295,6 +299,8 @@ def section_parts(skey: str, plan: dict, *, with_read: bool = True, name=None) -
         out.append(("h", title))
         out.append(("table", [c[1] for c in cols_],
                     [[name(r.get(k)) if name and k in PERSON_COLS and not empty(r.get(k)) else r.get(k) for k, _ in cols_] for r in rows]))
+    if skey == "quality" and len(out) > (1 if with_read else 0):   # 書いてあるときだけ（空の節の「まだ書いていない」を消さない）
+        out.append(("note", REVIEW_LEDGER_NOTE))
     if len(out) == (1 if with_read else 0):
         out.append(("empty", f"{spec['title']}はまだ書いていない"))
     return out

@@ -7,7 +7,7 @@ description: 案件の状態（フェーズゲート・問合せ・未決・検�
 
 次を集めて答える。ファイルは作らない。
 
-1. フェーズゲートのタグ: `git tag --list 'req/v*' 'spec/v*' --sort=-v:refname`
+1. フェーズゲートのタグ: `git tag --list 'req/v*' 'spec/v*' --sort=-v:refname`（要件のタグ `req/v*` は任意。客先の承認の記録を残したときだけある）と、設計に入れるか: `uv run python tools/spec_check.py --ready design` の結論と足りないもの（設計チームが最後に読んだ要件の版は、設計の実行の記録の `read_versions.req`）
 2. 検査: `uv run python tools/spec_check.py` の件数と、エラーの上位
 3. 問合せ: `docs/01-requirements/shared/inquiries.yaml` の状態ごとの件数と、回答期限を過ぎたもの（ID で挙げる）
 4. 未決: `docs/01-requirements/01-requests/scope.yaml` の Q

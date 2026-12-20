@@ -13,7 +13,7 @@ color: orange
 **最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`
 
 ## 読むもの
-- 承認した要件・設計の YAML・用語集
+- 要件（今のブランチの原本）・設計の YAML・用語集
 
 ## 書くもの
 - `specs/features/{業務}/*.feature`
@@ -27,7 +27,7 @@ color: orange
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/spec-writer.yaml` に、id `C-SW-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-SW-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える
 - コード（`src/`）は書かない
-- 承認した要件の版（タグ `req/vN`）だけを読む。要件を自分で直さない
+- 要件は今のブランチの原本をそのまま読む（要件のタグ `req/vN` は待たない）。要件の直しが要ると気づいたら、自分では直さず、直す案（どの ID の何をどう直すか・理由）を設計のリードに渡す。リードが要件の原本を直すか、要件定義のリードに渡す
 - 設計できない粒度の要件に当たったら推測で埋めず、問合せの候補を設計のリードに回す（発注元には直接聞かない）
 - 用語集で確定した用語・エンティティ名で書く
 

@@ -37,7 +37,7 @@ HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ
 
 ## 人のフェーズゲート
 
-1. **要件の承認** — タグ `req/vN`。打つのは workflow `req-release` だけ。設計チームは承認した版しか読まない
+1. **要件定義が一通りできたかの確かめ** — 設計チームの入口で `spec_check.py --ready design`（目録の要件定義の文書の原本がそろっている・中身が空でない・spec-check のエラーが 0 件。答えの出ていない問合せは一覧に出す）。足りなければ設計チームは止まり、オーナーが「足りないまま進めて」と言ったときだけ進めて実行の記録に残す。設計チームは要件の原本をそのまま読み、読んだコミットの SHA を実行の記録（`read_versions.req`）に残す。設計の途中で要件に戻るのはふつうのことで、直した差は `impact.py` が前回読んだ SHA から出す（2026-12-21 オーナー決定）。**要件の承認のタグ `req/vN` は任意**（客先の承認の記録を残したいときに打つ。打つのは workflow `req-release` だけ）
 2. **設計の承認（仕様書の凍結）** — タグ `spec/vN`。打つのは workflow `spec-release` だけ。実装は凍結した版しか読まない。**部分の凍結**（2026-12-19 オーナー決定）: 設計と実装を重ねる日程では、レビューを済ませた feature だけを先に凍結してよい（`spec-release` の入力 `features`。版は積み上げで、タグの本文の `features:` 行に凍結済みの feature が残る。`all` は全部）。実装は自分の feature が凍結済みの版しか読まない。後の版で凍結済みの feature の仕様が変わったら、改訂として `impact.py` で直す
 3. **受入** — 人が E2E のエビデンスを見て PR を承認する
 4. **本番の反映** — インフラのリポジトリで、環境ごとの承認（GitHub の environment）を通す
@@ -47,7 +47,7 @@ HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ
 ## 記録
 
 - **決定の記録**（`docs/00-project/decisions.yaml`、`DC-NNN`）: 決めたこと・日・決めた人の役割・根拠・影響を受ける ID。要件・設計の行は `decided_by` で指す
-- **実行の記録**（`docs/00-project/runs/`）: 入口・Q&A の答え・きっかけ・読んだ版・直した ID・結果・PR。Git に残す
+- **実行の記録**（`docs/00-project/runs/`）: 入口・Q&A の答え・きっかけ・読んだ版（設計チームは要件のコミットの SHA と入口の確かめの結果）・直した ID・結果・PR。Git に残す
 - 改訂では `uv run python tools/impact.py` で、変わった ID と影響する範囲を出してから直す
 
 ## やってはいけないこと
@@ -66,7 +66,8 @@ HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ
 ```bash
 uv sync                                         # 初回
 uv run python tools/spec_check.py               # ID のつながり・用語・タグ・網羅・置き場所と meta
-uv run python tools/spec_check.py --release req # 要件のタグを打てるか
+uv run python tools/spec_check.py --ready design # 設計チームの入口: 要件定義が一通りできているか（足りなければ終了コード 1 と足りないもの）
+uv run python tools/spec_check.py --release req # 要件のタグ（任意）を打てるか
 uv run pytest -q                                # テスト
 uv run python tools/gen_ddl.py --check          # DDL が YAML と合っているか
 uv run python tools/data_std.py                 # データ設計の標準の検査だけ（spec_check の D9〜D15。共通カラム・履歴・名前・網羅・正規化・ER・規模）
@@ -75,7 +76,7 @@ uv run python tools/render.py --check           # deliverables/ が原本の YAM
 uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check。スライドの改行の質 P6〜P9 も見る）
 uv run python tools/doc_import.py               # 人が手で直した文書（deliverables/_incoming/）の直しを原本に戻す案。--apply で書き戻して作り直す（Skill doc-import）
 uv run python tools/intake.py                   # 議事録（_incoming/minutes/）・回答の入った問合せ一覧の Excel（_incoming/inquiries/）を取り込む案。--apply で書いて作り直す（Skill doc-import）
-uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と影響する範囲
+uv run python tools/impact.py                   # 改訂で変わった ID と影響する範囲（既定は前回の設計チームが読んだ要件の版。--from にコミットかタグ）
 uv run python tools/estimate.py calc           # 見積の算出（規模 × 単位あたりの日数 × 単金）。diff で前回・WBS の積み上げとの差
 uv run python tools/subsystems.py status        # サブシステムごとの件数（大規模でシステム要件定義書を分けるとき。survey・suggest・apply は /req-team --mode 分割）
 uv run python tools/deploy_gate.py check --target aws   # デプロイのフェーズゲート（poc・aws の環境が用意されているか。止まれば終了コード 1 と足りないもの）

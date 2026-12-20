@@ -149,10 +149,10 @@ main{min-width:0}
 </tr>
 <tr>
 <td>3</td>
-<td>GitHub</td>
+<td>案件（アプリ）</td>
 <td>PM</td>
-<td>要件を承認する（タグ <code>req/vN</code>）</td>
-<td>Actions の <code>req-release</code></td>
+<td>要件定義が一通りできたかを確かめる（足りなければ設計チームは止まる）。客先の承認の記録を残したいときだけタグ <code>req/vN</code> を打つ（任意）</td>
+<td><code>spec_check.py --ready design</code>（タグは Actions の <code>req-release</code>）</td>
 </tr>
 <tr>
 <td>4</td>
@@ -676,17 +676,18 @@ main{min-width:0}
 </ul>
 <p><strong>状態遷移図は条件分岐を描く</strong>。遷移に <code>when</code>（条件）と <code>decision</code>（判断の問い）を書くと、判断のひし形と出口の条件が出る。開始は黒丸、終了は二重丸、戻りは破線。</p>
 <p>業務要件の <code>problem</code> は文書では「課題」と出る（2026-12-20。項目名はそのまま）。</p>
-<h3 id="s-4-4-要件の承認">4.4 要件の承認</h3>
+<h3 id="s-4-4-要件定義が一通りできたかの確かめ-と-任意の要件の承認">4.4 要件定義が一通りできたかの確かめ（と、任意の要件の承認）</h3>
+<p>要件のタグ（<code>req/vN</code>）は設計の前提にしない（2026-12-21 オーナー決定。基本設計を作ってみて要件に戻ることもあるため）。設計チームは入口で、要件定義が一通りできているかだけを確かめる。</p>
 <ol>
 <li>PM がドラフトの PR を読む。問合せ一覧（<code>deliverables/10-pm/</code> の Excel）を顧客に出し、用語の候補を確定する</li>
-<li>問合せがすべて回答済みか仮置きになり、検査が通ったら PR をマージする</li>
-<li>PM が <code>docs/00-project/revisions.yaml</code> に、その版で何を変えたか（<code>summary</code>）と承認者（<code>approved_by</code>）を書く（全部の成果物の改版履歴になる）</li>
-<li>Actions の <code>req-release</code> を、版の番号を入れて実行する。検査が通ればタグ <code>req/v1</code> が打たれる</li>
+<li><code>spec_check.py --ready design</code> で、目録の要件定義の文書の原本がそろっている・中身が空でない・検査のエラーが 0 件かを見る（答えの出ていない問合せは一覧に出るだけで止めない）。通ったら PR をマージする</li>
+<li>足りないまま設計に入りたいときは、オーナーが「足りないまま進めて」と言う。設計チームは足りないものと、進めると言った人を実行の記録に残して進む</li>
+<li><strong>任意</strong>: 客先の承認の記録を残したいときは、PM が <code>docs/00-project/revisions.yaml</code> に、その版で何を変えたか（<code>summary</code>）と承認者（<code>approved_by</code>）を書き（全部の成果物の改版履歴になる）、Actions の <code>req-release</code> を版の番号を入れて実行する。検査（<code>--release req</code>）が通ればタグ <code>req/v1</code> が打たれる</li>
 </ol>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release req">uv run python tools/spec_check.py --release req  <span class="cm"> # タグを打てるかを手元で見る</span></span><span class="ln cmd" data-text="gh workflow run req-release -f version=1">gh workflow run req-release -f version=1         <span class="cm"> # 承認（タグは workflow だけが打つ）</span></span><span class="ln cmd" data-text="gh run list --workflow req-release --limit 1">gh run list --workflow req-release --limit 1     <span class="cm"> # 結果を見る</span></span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --ready design">uv run python tools/spec_check.py --ready design <span class="cm"> # 設計に入れるか（足りなければ終了コード 1 と足りないもの）</span></span><span class="ln cmd" data-text="uv run python tools/spec_check.py --release req">uv run python tools/spec_check.py --release req  <span class="cm"> # 任意: 要件のタグを打てるかを手元で見る</span></span><span class="ln cmd" data-text="gh workflow run req-release -f version=1">gh workflow run req-release -f version=1         <span class="cm"> # 任意: 承認の記録（タグは workflow だけが打つ）</span></span><span class="ln cmd" data-text="gh run list --workflow req-release --limit 1">gh run list --workflow req-release --limit 1     <span class="cm"> # 結果を見る</span></span></code></pre></figure>
 
 <h3 id="s-4-5-設計">4.5 設計</h3>
-<p><code>/pj</code> を起動し、範囲を「設計まで」にする。設計チームは承認した版（<code>req/vN</code>）しか読まない。</p>
+<p><code>/pj</code> を起動し、範囲を「設計まで」にする。設計チームは要件の原本をそのまま読み、入口で要件定義が一通りできているかを確かめる（4.4）。読んだコミットは実行の記録（<code>docs/00-project/runs/*-design.yaml</code> の <code>read_versions.req</code>）に残る。設計の途中で要件の直しが要ると分かったら、要件の原本を直す（か要件定義のリードに渡す）。設計に響く行は <code>impact.py</code> が前回読んだコミットからの差で出す。</p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --until design">/pj --until design</span></code></pre></figure>
 
 <table>
@@ -879,7 +880,7 @@ main{min-width:0}
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --mode 改訂 --input {問合せの回答のファイル}.xlsx">/pj --mode 改訂 --input <span class="ph">{問合せの回答のファイル}</span>.xlsx</span></code></pre></figure>
 
 <p>影響の範囲は、手元でも出せる。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/impact.py --from req/v1">uv run python tools/impact.py --from req/v1          <span class="cm"> # 承認した版から何が変わり、どこに響くか</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --ids FN-012 --json">uv run python tools/impact.py --ids FN-012 --json    <span class="cm"> # 指定した ID から下流をたどる</span></span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/impact.py">uv run python tools/impact.py                        <span class="cm"> # 前回の設計チームが読んだ要件の版から何が変わり、どこに響くか</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --from req/v1">uv run python tools/impact.py --from req/v1          <span class="cm"> # タグかコミットを指定して比べる</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --ids FN-012 --json">uv run python tools/impact.py --ids FN-012 --json    <span class="cm"> # 指定した ID から下流をたどる</span></span></code></pre></figure>
 
 <p>「FN-012 の扱いはいつ誰が何を根拠に決めたか」は、FN-012 の <code>decided_by</code> → DC → DC の <code>basis</code>（問合せの回答）の順にたどれる。</p>
 <h2 id="s-6-PoC">6. PoC</h2>

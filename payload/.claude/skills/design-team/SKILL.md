@@ -1,19 +1,25 @@
 ---
 name: design-team
-description: 設計チームを編成し、承認した要件の版から、技術スタックの確定・業務ごとの基本設計書と一覧・詳細設計書・結合テスト・AI 用の設計書（Gherkin と詳細の YAML）・単体テスト仕様を作る、または直す。設計の担当が手元で起動する。「設計を始める」「設計チーム」「要件の改訂を設計に反映する」と言われたときに使う。
-argument-hint: "[要件のタグ（例: req/v1）] [--mode 初回|改訂|続き] [--limit 分] [--run 実行の記録のパス]"
+description: 設計チームを編成し、要件定義の原本から、技術スタックの確定・業務ごとの基本設計書と一覧・詳細設計書・結合テスト・AI 用の設計書（Gherkin と詳細の YAML）・単体テスト仕様を作る、または直す。設計の担当が手元で起動する。「設計を始める」「設計チーム」「要件の改訂を設計に反映する」と言われたときに使う。
+argument-hint: "[--mode 初回|改訂|続き] [--limit 分] [--run 実行の記録のパス]"
 disable-model-invocation: true
 ---
 
 # 設計チーム（リード）
 
-あなたは設計チームの**リード**。要件は承認した版（タグ `req/vN`）を固定して読む（`git show req/vN:docs/01-requirements/...`）。**承認していない版は読まない。** タグが無ければ止めて、要件の承認を待つよう伝える。
+あなたは設計チームの**リード**。要件は今のブランチの原本（`docs/01-requirements/`）をそのまま読む。**要件のタグ（`req/vN`）は待たない**（2026-12-21 オーナー決定。基本設計を作ってみて要件に戻ることもあるため。タグは客先の承認の記録を残したいときに打つ任意のもの）。
+
+**入口の確かめ（必ず最初に）**: `uv run python tools/spec_check.py --ready design` で、要件定義が一通りできているかを見る（目録の要件定義の文書の原本がそろっている・中身が空でない・spec-check のエラーが 0 件。答えの出ていない問合せは一覧に出る）。
+
+- 足りないものがあれば、**何が足りないかをそのまま見せて止まる**。オーナーが「足りないまま進めて」と言ったときだけ進め、実行の記録の `ready` に足りないものと、進めると言った人と日時を残す
+- 要件の原本にコミットしていない変更があると知らせが出る。コミットしてから読む（読んだ版をコミットで残すため）
+- 出てきた `read_versions` の行（読んだコミットの SHA。HEAD に要件のタグがあれば併記）を実行の記録に書く
 
 引数: `$ARGUMENTS`
 
 ## 0. 実行のモード
 
-`/pj` から渡された答えがあれば使う。無ければ `.claude/skills/pj/references/qa.md` の Q&A を出す（Q2 は「設計まで」で固定）。実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-design.yaml` に `read_versions.req` を書く。
+`/pj` から渡された答えがあれば使う。無ければ `.claude/skills/pj/references/qa.md` の Q&A を出す（Q2 は「設計まで」で固定）。実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-design.yaml` に `read_versions.req`（入口の確かめが出す SHA）と `ready`（入口の確かめの結果）を書く。
 
 ## 1. 初回
 
@@ -31,11 +37,13 @@ disable-model-invocation: true
 1. `uv run python tools/spec_check.py` を回す（D1〜D8・G・U・移行の設計は Z5）
 2. data-architect が書いたら `uv run python tools/gen_ddl.py` で DDL を作る。データ設計の標準（`templates/standards/data.yaml`。共通カラム・履歴の持ち方・名前・概念のエンティティと業務の状態からの網羅・第 3 正規形・ER）を守っているかを `uv run python tools/data_std.py`（spec_check の D9〜D15）で見て、エラーが残れば data-architect に返す。数が少ないときは design-reviewer のデータの観点で、機能要件の名詞から見た抜けも見る
 3. 設計できない粒度の要件は、推測で埋めずに問合せの候補として要件定義のリード（PM）に回す
+   - **設計の途中で要件に戻るのはふつうのこと**。要件の直しが要ると分かったら、直す担当（要件の行の持ち主）が要件の原本を直すか、要件定義のリードに渡す。推測で設計の側だけ合わせない。直したら次の段の前に `tools/impact.py`（既定は前回の設計チームが読んだ版からの差）で設計に響く行を出し、その担当を呼ぶ
 4. 実行の記録に段の結果を足し、上限の残りを確かめる（`qa.md` §6）
 
-## 2. 改訂（要件の版が上がった・設計への指摘が来た）
+## 2. 改訂（要件が直った・設計への指摘が来た）
 
-1. `uv run python tools/impact.py --from <前の req/vN> --to <新しい req/vN>` で、変わった要件の ID と、それを指す設計書（画面・API・エンティティ・決定表・シナリオ・UT）を出す
+0. 入口の確かめ（`spec_check.py --ready design`）を回す。足りなければ初回と同じく止まる
+1. `uv run python tools/impact.py`（既定で、前回の設計チームの実行の記録の `read_versions.req` の SHA から今の原本までを比べる。`--from <SHA かタグ>` で指定もできる）で、変わった要件の ID と、それを指す設計書（画面・API・エンティティ・決定表・シナリオ・UT）を出す
 2. 出てきたファイルの担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる
 3. spec-writer・test-designer は、Skill `spec-gen`・`test-plan` の「改訂のとき」に従う。期待値を変えたものは PR の本文に「前 → 後」の表を置く
 4. 前の凍結の版との差を確かめる: `uv run python tools/impact.py --from <前の spec/vN>`。実装のループに渡す feature の一覧を PR の本文に書く
@@ -56,8 +64,8 @@ disable-model-invocation: true
    - **WBS の設計以降の行を設計の原本に合わせる**（リードが行う）: `uv run python tools/wbs_plan.py from-design` で差を見せ、`--write` で `plan.yaml` の `wbs` に書く。`--write` の後に作業の前後関係（文書のつながり・ゲート・使うデータを作る機能の実装が先か・単体 → 結合 → 総合）も自動で直し、作った行をフェーズの中で前後関係の順に割り付ける（`uv run python tools/wbs_plan.py deps` で見るだけもできる）。人が書いた日付の行を動かす案と、「計画がフェーズに入りきらない」のエラーが出たら PM に知らせて判断を仰ぐ（人の行は PM が認めたら `deps --write --move-human`）
      基本設計は L3 = 業務・L4 = 業務ごとの基本設計書（と共通の方式・一覧・結合テスト）、詳細設計と実装は L3 = 画面（画面の無い処理はバッチ・外部 IF など）・L4 = 1 件ごとの詳細設計書・単体テスト仕様書・機能名。要件の段で作った仮の行は置き換わり、人が書いた行は直さない。
      「原本に無くなった行」と「同じフェーズの人の行」は消さずに PR に書き、PM に消すかを決めてもらう。書いたら `render.py` をもう一度
-2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project docs/01-requirements/04-plan/plan.yaml deliverables` → commit → `git push origin <ブランチ>`
-3. `gh pr create --draft`。本文: 読んだ要件の版・入口・書いた/直したファイルと件数・spec-check の結果・レビューの点・確定した技術スタック・起こした決定・問合せに回したもの・**確かめていないこと**
+2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project docs/01-requirements/04-plan/plan.yaml deliverables`（設計の途中で要件の原本を直したときは、その要件のファイルも足す。PR の本文に直した要件の ID を書く）→ commit → `git push origin <ブランチ>`
+3. `gh pr create --draft`。本文: 読んだ要件の版（SHA。タグがあれば併記）・入口の確かめの結果（足りないまま進めたなら、足りないものと進めると言った人）・入口・書いた/直したファイルと件数・spec-check の結果・レビューの点・確定した技術スタック・起こした決定・問合せに回したもの・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する
 
 ## 6. 凍結

@@ -17,7 +17,7 @@
 |---|---|---|---|---|
 | 1 | 汎用版 | PM | 案件のリポジトリを作る | `/new-project` |
 | 2 | 案件（アプリ） | PM | 要件定義を回す | `/pj`（入口: 初回、範囲: 要件定義まで） |
-| 3 | GitHub | PM | 要件を承認する（タグ `req/vN`） | Actions の `req-release` |
+| 3 | 案件（アプリ） | PM | 要件定義が一通りできたかを確かめる（足りなければ設計チームは止まる）。客先の承認の記録を残したいときだけタグ `req/vN` を打つ（任意） | `spec_check.py --ready design`（タグは Actions の `req-release`） |
 | 4 | 案件（アプリ） | 設計の担当 | 設計を回す | `/pj`（範囲: 設計まで） |
 | 5 | GitHub | PM・業務の担当 | 設計を承認し、仕様書を凍結する（タグ `spec/vN`） | Actions の `spec-release` |
 | 6 | 案件（アプリ） | Actions | 環境を用意し、実装のループを回す | Issue にラベル `loop:run` |
@@ -344,22 +344,25 @@ uv run python tools/inquiries.py merge        # リードが INQ を振る
 
 業務要件の `problem` は文書では「課題」と出る（2026-12-20。項目名はそのまま）。
 
-### 4.4 要件の承認
+### 4.4 要件定義が一通りできたかの確かめ（と、任意の要件の承認）
+
+要件のタグ（`req/vN`）は設計の前提にしない（2026-12-21 オーナー決定。基本設計を作ってみて要件に戻ることもあるため）。設計チームは入口で、要件定義が一通りできているかだけを確かめる。
 
 1. PM がドラフトの PR を読む。問合せ一覧（`deliverables/10-pm/` の Excel）を顧客に出し、用語の候補を確定する
-2. 問合せがすべて回答済みか仮置きになり、検査が通ったら PR をマージする
-3. PM が `docs/00-project/revisions.yaml` に、その版で何を変えたか（`summary`）と承認者（`approved_by`）を書く（全部の成果物の改版履歴になる）
-4. Actions の `req-release` を、版の番号を入れて実行する。検査が通ればタグ `req/v1` が打たれる
+2. `spec_check.py --ready design` で、目録の要件定義の文書の原本がそろっている・中身が空でない・検査のエラーが 0 件かを見る（答えの出ていない問合せは一覧に出るだけで止めない）。通ったら PR をマージする
+3. 足りないまま設計に入りたいときは、オーナーが「足りないまま進めて」と言う。設計チームは足りないものと、進めると言った人を実行の記録に残して進む
+4. **任意**: 客先の承認の記録を残したいときは、PM が `docs/00-project/revisions.yaml` に、その版で何を変えたか（`summary`）と承認者（`approved_by`）を書き（全部の成果物の改版履歴になる）、Actions の `req-release` を版の番号を入れて実行する。検査（`--release req`）が通ればタグ `req/v1` が打たれる
 
 ```bash 案件のリポジトリ
-uv run python tools/spec_check.py --release req   # タグを打てるかを手元で見る
-gh workflow run req-release -f version=1          # 承認（タグは workflow だけが打つ）
+uv run python tools/spec_check.py --ready design  # 設計に入れるか（足りなければ終了コード 1 と足りないもの）
+uv run python tools/spec_check.py --release req   # 任意: 要件のタグを打てるかを手元で見る
+gh workflow run req-release -f version=1          # 任意: 承認の記録（タグは workflow だけが打つ）
 gh run list --workflow req-release --limit 1      # 結果を見る
 ```
 
 ### 4.5 設計
 
-`/pj` を起動し、範囲を「設計まで」にする。設計チームは承認した版（`req/vN`）しか読まない。
+`/pj` を起動し、範囲を「設計まで」にする。設計チームは要件の原本をそのまま読み、入口で要件定義が一通りできているかを確かめる（4.4）。読んだコミットは実行の記録（`docs/00-project/runs/*-design.yaml` の `read_versions.req`）に残る。設計の途中で要件の直しが要ると分かったら、要件の原本を直す（か要件定義のリードに渡す）。設計に響く行は `impact.py` が前回読んだコミットからの差で出す。
 
 ```claude 案件のリポジトリ
 /pj --until design
@@ -483,7 +486,8 @@ claude
 影響の範囲は、手元でも出せる。
 
 ```bash 案件のリポジトリ
-uv run python tools/impact.py --from req/v1           # 承認した版から何が変わり、どこに響くか
+uv run python tools/impact.py                         # 前回の設計チームが読んだ要件の版から何が変わり、どこに響くか
+uv run python tools/impact.py --from req/v1           # タグかコミットを指定して比べる
 uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から下流をたどる
 ```
 

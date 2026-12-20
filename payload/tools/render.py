@@ -536,6 +536,7 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
 
     元の YAML が最新の承認のタグ（req/vN・spec/vN）のときから変わっていなければ「vN」・承認済。
     変えた後か、まだ承認していなければ、次の版の案「v(N+1)案」・作成中。
+    要件のタグは任意（2026-12-21 オーナー決定。設計はタグを待たない）。打たない案件では要件の文書は作成中のまま。
     """
     pf = tag_prefix(d)
     tags = [t for t in (git_lines(root, "tag", "-l", f"{pf}/v*", "--sort=-v:refname") or []) if t.strip()]

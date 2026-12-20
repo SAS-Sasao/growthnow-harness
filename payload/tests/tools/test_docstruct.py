@@ -746,3 +746,20 @@ def test_同梱の目録の位置づけの図は_8pt_以上で_1_枚に入り_�
     assert not hidden & set(cm["docs"]) and not hidden & set(m["docs"])
     members = {x for x, _ in itertools.chain.from_iterable(cm["members"].values())}   # 箱にまとめた中の文書（map: false でも相手の箱に入る文書がある）
     assert not {"DOC-P90", "DOC-P15", "DOC-R00-DS", "DOC-P01-DS", "DOC-P02-DS"} & members
+
+
+def test_箱の名前は空白の後の短い語の途中で折らない():
+    assert doc_map.wrap("非機能要求グレード活用シート IPA様式", 180, 10) == ["非機能要求グレード活用シート", "IPA様式"]
+    assert doc_map.wrap("非機能要求グレード活用シート IPA様式", 230, 10) == ["非機能要求グレード活用シート IPA様式"]
+    assert doc_map.wrap("あいうえおかきくけこ さしすせそたちつてと", 120, 10)[0] == "あいうえおかきくけこ"   # 後ろが長い語は今までどおり幅で折る
+
+
+def test_同梱の目録は後ろ向きのつながりが無く_全体テスト計画書は移行計画書を受けて作る():
+    """オーナー 2026-12-20: 移行設計書（基本設計）→ 全体テスト計画書（要件定義）は順が逆なので外した。移行設計書は結合テスト仕様書で受ける。"""
+    root = pathlib.Path(render.__file__).resolve().parents[1]
+    cat, _ = render_forms.load_catalog(root)
+    m = doc_map.model(cat, [])
+    assert doc_map.backward(m) == []
+    assert ("DOC-D04", "DOC-T03") in {(e["from"], e["to"]) for e in m["edges"]}
+    t = "".join(doc_map.position_text(m, "DOC-T01", what=False))
+    assert "移行計画書を受けて作る" in t and "移行設計書" not in t

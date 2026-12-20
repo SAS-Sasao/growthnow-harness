@@ -804,7 +804,6 @@ documents:
     feeds:
       - {to: DOC-D10, what: 移すデータのまとまりとルールを、項目の単位の対応に下ろす}
       - {to: DOC-T03, what: 移行ツールのつなぎ（抽出から照合まで）を結合テストのシナリオにする}
-      - {to: DOC-T01, what: 移行の手順と検証の方法を、移行リハーサルの段の中身にする}
     file_name: 移行設計書
     stage: 設計
     formats: [html, pptx]

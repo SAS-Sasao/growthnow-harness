@@ -94,8 +94,11 @@ def text_w(s: str, pt: float) -> float:
     return sum(_cw(c) for c in str(s)) * pt
 
 
+WRAP_TAIL = 6   # 空白の後がこの字数以内なら、空白の所で折り返す
+
+
 def wrap(s: str, width: float, pt: float) -> list[str]:
-    """箱の幅で折り返す（切らない）。英数の語の途中では折らない。"""
+    """箱の幅で折り返す（切らない）。英数の語の途中では折らない。空白の後の短い語（6 字まで）も途中で折らない。"""
     out, cur, w = [], "", 0.0
     for tok in re.findall(r"（[^（）]{1,6}）|[A-Za-z0-9][A-Za-z0-9.\-_/]*|.", str(s)):   # 短い括弧書き（「（8 種）」など）は途中で折らない
         tw = text_w(tok, pt)
@@ -103,6 +106,9 @@ def wrap(s: str, width: float, pt: float) -> list[str]:
             carry = ""
             if tok in "）」』、。・" and len(cur) > 1:   # 閉じ括弧・句読点を行の頭に置かない（前の 1 字と一緒に次の行へ）
                 cur, carry = cur[:-1], cur[-1]
+            k = cur.rfind(" ")
+            if tok != " " and 0 < k and len(cur) - k - 1 <= WRAP_TAIL:   # 空白の後の短い語（「IPA様式」など）は語の途中で折らず、空白の所で折る
+                cur, carry = cur[:k], cur[k + 1:] + carry
             out.append(cur.rstrip())
             cur, w = carry, text_w(carry, pt)
             if tok == " ":

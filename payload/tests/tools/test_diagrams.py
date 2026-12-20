@@ -350,6 +350,9 @@ def test_試しの原本で全部の図が描ける():
         if k == "environments" and not (data.get("infra-policy") or {}).get("environments"):
             assert "fig-missing" in html      # 試しの原本にインフラ方針がまだ無い（描けることは test_infra_docs で見る）
             continue
+        if k in ("data_areas", "data_area") and not data.get("data-model"):
+            assert "fig-missing" in html      # 試しの原本にデータモデル（概念）がまだ無い（描けることは test_data_model で見る）
+            continue
         assert "fig-missing" not in html, (k, html[:200])
         assert "…" not in html, k                # 図の中の文字は切らない
         _check_fig(html)

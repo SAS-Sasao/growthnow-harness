@@ -44,6 +44,10 @@
      確かめない理由の無い行（警告。--release req ではエラー）/
      Z3 移行計画が無い・記載事項（templates/checklists/migration-plan.yaml）の空き・判断の段とその基準の欠け（警告。--release req ではエラー）・
      切り替えの時刻の前後が逆・知らない項目（エラー）・方式が一括でも段階でもない（警告）
+  DM データモデル（概念）（要件の data-model.yaml。tools/data_model.py。オーナー指示 2026-12-20）: DM1 形（ID の形・重複・名前・知らない主題領域・
+     業務はエラー。種類・区分・多重度が決まった語でない・主題領域が無いは警告。--release req ではエラー。--release req で原本が無いとエラー）/
+     DM2 どの業務も使わず根拠の要件も無いエンティティ（警告。--release req ではエラー）・使う業務・作る業務の無いエンティティ・
+     どのエンティティも使わない業務（警告）/ DM3 関連が 1 本も無いエンティティ・自分を指す関連（警告）。関連の相手が無いのは Y3（エラー）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
      E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
@@ -81,14 +85,14 @@ import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 ID_RE = re.compile(
     r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
     r"FN-\d{3}|NF-\d{2}|AR-\d{2}|IS-\d{2}|RK-\d{2}|ES-\d{2}|BT-\d{2}|SC-\d{3}|RP-\d{2}|"
-    r"IF-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2})\b"
+    r"IF-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2}|CE-\d{3}|DA-\d{2})\b"
 )
 # 外部キーとして ID を持つ項目の名前
 REF_KEYS = {
     "to", "source", "requests", "target_roles", "process", "context", "blocks", "reflected_to",
     "br", "fn", "screens", "apis", "batches", "rules", "module", "terms", "nf", "next",
     "inquiry", "question", "depends_on", "x-fn", "decided_by", "affects", "basis", "supersedes",
-    "interfaces",
+    "interfaces", "area", "concept",   # area: データモデル（概念）の主題領域 / concept: 設計のエンティティの元の概念のエンティティ
 }
 # 用語・曖昧な言葉を見る本文の項目（RFP の写し・要望の原文・問合せは対象外。§4.7）
 TEXT_KEYS = {
@@ -226,6 +230,10 @@ class Repo:
                 if it.get("id") and str(it.get("status") or "").strip() == "削除":
                     rb = it.get("replaced_by")
                     self.deleted[str(it["id"])] = "・".join(map(str, rb)) if isinstance(rb, list) else str(rb or "").strip()
+        dmw = self.rp("data-model.yaml") if "data-model.yaml" in self.req else ""
+        for a in (self.req.get("data-model.yaml") or {}).get("areas") or [] if dmw else []:   # データモデル（概念）の主題領域（DA-NN）
+            if isinstance(a, dict):
+                self.define(a.get("id"), dmw)
         for eid, e in self.entities.items():
             self.define(eid, e["_file"])
         for rid, r in self.rules.items():
@@ -459,6 +467,17 @@ def check_terms(repo: Repo, rep: Report, release: str | None):
             ent = (t.get("maps_to") or {}).get("entity")
             if ent and ent not in names:
                 add("T3", repo.rp("glossary.yaml"), f"{t.get('id')} の対応するエンティティ「{ent}」が設計に無い")
+
+
+def check_data_model(repo: Repo, rep: Report, release: str | None):
+    """DM1〜DM3 データモデル（概念）。判定は tools/data_model.py の checks（文書と同じ読み方）。"""
+    import data_model as DMX
+    if "data-model.yaml" not in repo.req and release != "req":
+        return
+    where = repo.rp("data-model.yaml") if "data-model.yaml" in repo.req else "docs/01-requirements/03-system/data-model.yaml"
+    data = {k[:-5]: v for k, v in repo.req.items() if k in ("data-model.yaml", "business-requirements.yaml", "functional-requirements.yaml")}
+    for level, code, msg in DMX.checks(data, release):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 
 def check_release_req(repo: Repo, rep: Report):
@@ -865,7 +884,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
              "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "subsystems",
              "v_model", "migration", "cutover", "design_screen_flow", "er", "data_flow",
-             "environments")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "environments", "data_areas", "data_area")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -1574,6 +1593,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_wbs(repo, rep)
     check_screens(repo, rep, release)
     check_subsystems(repo, rep, release)
+    check_data_model(repo, rep, release)
     check_lists(repo, rep, release)
     if release == "req":
         check_release_req(repo, rep)

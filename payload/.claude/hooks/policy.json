@@ -94,7 +94,8 @@
       "docs/02-design/*",
       "specs/design/*/entities/*",
       "docs/00-project/*",
-      "docs/01-requirements/shared/candidates/*"
+      "docs/01-requirements/shared/candidates/*",
+      "docs/01-requirements/03-system/data-model.yaml"
     ],
     "function-designer": [
       "docs/02-design/*",

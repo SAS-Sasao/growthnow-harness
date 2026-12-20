@@ -1401,6 +1401,17 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
             continue
         if p.get("see_only"):     # 全サブシステムに共通の章: 注記（冒頭の文の代わり）だけ
             continue
+        if p.get("dm_view"):   # データモデル（概念）の章: 図と、生成器が組む表（tools/data_model.py。オーナー 2026-12-20）
+            import data_model as DMX
+            dmm = DMX.model(data or {})
+            if not dmm["ents"]:
+                out.append('<p class="empty">この章はまだ書いていない</p>')
+                continue
+            if p.get("figures") and data is not None:
+                figs, _ = figures_html(p, data, d["id"])
+                out.append(f'<div class="figs">{figs}</div>')
+            out.append(DMX.view_html(dmm, str(p["dm_view"]), str(p.get("name") or "")))
+            continue
         rels = parts.get((d["id"], str(p["part"])), [])
         fb = p.get("fallback") if isinstance(p.get("fallback"), dict) else None
         if not rels and fb:
@@ -2528,6 +2539,15 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             if d["id"] in views:   # サブシステムごとに分けた版: 全体の版はサブシステムの一覧のシート、別の版は状態をその業務に絞る
                 rdata["_split"] = {"srcs": srcs, "subsystem": d.get("subsystem"), "docs": catalog.get("documents") or []}
             w = req_sheet.build(rdata, out / name, today, d.get("layout"), lists)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "datamodel":   # データモデル（概念）: 図の画像と表のシート（tools/data_model.py）
+            import data_model as DMX
+            name = f"{stem}.xlsx"
+            mdata = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels
+                                     if isinstance(vs.get(r), dict) and not vs[r].get("_broken")}}
+            w = DMX.build_xlsx(mdata, d, out / name, name, today, ver, MAP, project.get("name", ""))
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)

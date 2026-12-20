@@ -159,7 +159,7 @@ claude
 |---|---|---|
 | 1 何を作るか | `req-elicitor`・`stakeholder-analyst`・`scope-analyst` | `00-input/`（RFP 項目・入力の整理）・`01-requests/`（要望・スコープと未決）・`shared/`（用語の候補・問合せ） |
 | 2 業務要件 | `biz-analyst` | `02-business/`（業務要件・業務フロー・ステークホルダー） |
-| 3 システム要件 | `fr-analyst`・`nfr-analyst`・`system-architect` | `03-system/`（機能要件・非機能要件・アーキテクチャ全体図・技術スタックの案） |
+| 3 システム要件 | `fr-analyst`・`nfr-analyst`・`system-architect`・`data-architect` | `03-system/`（機能要件・非機能要件・アーキテクチャ全体図・技術スタックの案・**データモデル（概念）**〈`data-model.yaml` → DOC-R04。data-architect は機能要件が書けてから〉） |
 | 4 計画 | `pm-planner`・`risk-manager`・`estimator`・`test-planner`・`migration-planner`・`infra-planner` | `04-plan/`（PJ 計画・課題とリスク・見積もり・全体テスト計画と総合テストの観点・移行計画・**インフラ方針**〈`infra-policy.yaml` → インフラ方針書 DOC-I01〉） |
 | レビュー | `req-reviewer`（観点ごとに採点） | 点と指摘。不合格なら 1 回だけ直して採点し直す |
 
@@ -220,6 +220,7 @@ uv run python tools/render.py --check    # 生成物が無い・古い・記載�
 |---|---|
 | 自前の様式の文書（PJ 計画書・業務要件定義書・システム要件定義書・方式設計書） | HTML と **PowerPoint**（対応表は `templates/slides/p01・r01・r02・d01.yaml`）。Word は作らない（案件で `formats` に `docx` を足せば出る） |
 | 業務要件定義書の補足 | Excel（業務一覧〈A3 横〉と、縦の全体業務フロー〈A3 縦。人とシステムは 8 列以内にまとめる〉） |
+| データモデル（概念）（DOC-R04） | HTML と Excel（主題領域の関係図・主題領域ごとの図〈Excel は画像のシート〉・主題領域の一覧・関連の一覧・エンティティ一覧・業務 × エンティティ・種類の分け方）。ER・DDL の前の段で、属性は持たない。基本設計のエンティティ一覧（DOC-D17）へ引き継ぐ |
 | 一覧・台帳（成果物一覧・問合せ一覧・WBS・課題・リスク） | Excel（と HTML） |
 | 基本設計の一覧（機能・バッチ・画面・帳票・外部 IF・API・エンティティ・CRUD）と結合テスト仕様書 | HTML と Excel（表紙・目次・章ごとのシート。一覧の行から個別の設計書へリンク） |
 | 個別の設計書（機能設計書・バッチ設計書・画面設計書・帳票設計書・IF 設計書・エンティティ定義書）と単体テスト仕様書 | Excel（1 件 1 ファイル。`deliverables/30-design/機能設計書/FN-001_受注の登録.xlsx` の形。成果物一覧には「機能設計書（N 件）」の 1 行） |

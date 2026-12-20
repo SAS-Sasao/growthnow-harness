@@ -19,6 +19,7 @@ ID は他の文書から外部キーとして引かれるので、**一度付け
 | `03-system/` | `nonfunctional-requirements.yaml` | 非機能要件 | `NF-NN` | nfr-analyst | DOC-R02 3 |
 | `03-system/` | `architecture.yaml` | アーキテクチャ全体図・構成の案・サブシステムの定義（任意） | `AR-NN`・`SS-NN` | system-architect | DOC-R02 4（サブシステムは DOC-R02 0） |
 | `03-system/` | `tech-stack.yaml` | 技術スタックの**案** | `TS-NN` | system-architect | DOC-R02 5 |
+| `03-system/` | `data-model.yaml` | データモデル（概念）（主題領域・エンティティ・関連・業務 × エンティティ） | `DA-NN`・`CE-NNN` | data-architect | DOC-R04 1〜5 |
 | `04-plan/` | `plan.yaml` | PJ 計画書・WBS（大日程は `schedule`、詳細は `wbs`） | WBS 番号 | pm-planner（scope-analyst は読むだけ） | DOC-P01 1・DOC-P02 1（`wbs`） |
 | `04-plan/` | `risks.yaml` | 課題・リスク管理表 | `IS-NN`・`RK-NN` | risk-manager | DOC-P01 2 |
 | `04-plan/` | `estimate.yaml` | 見積もり | `ES-NN` | estimator | DOC-P01 3 |
@@ -553,6 +554,57 @@ open_questions: [{question: "", proposal: "", blocks: "", inquiry: [INQ-064]}]  
 
 - 検査（spec_check の I1）: 原本が無い（PJ 計画がある案件で警告）・記載事項の空き・セキュリティの観点の欠け・環境の欄（ID・名前・役割・置き場所）の欠けは警告で、フェーズゲートの要件の承認（`--release req`）ではエラー。方針の行に名前か方針が無い・知らないデプロイのモード・一覧に無い環境を指す・poc か aws の出す先が 2 つ以上はいつもエラー。可用性・セキュリティ・運用・保守性の NF がどこにも出てこないと警告
 - 人が読む面に YAML の項目名を出さない（見出しは「環境の方針」「IaC と変更管理」など。デプロイのモードは「AWS へのデプロイ」などの言葉で出る）
+
+## data-model.yaml（データモデル（概念）。`03-system/`。2026-12-20 追記）
+
+業務が扱うデータのまとまり（エンティティ）と関連を、**属性に入る前に**俯瞰で決める（オーナー指示 2026-12-20「ER や DDL に入る前の、機能全体を俯瞰で見るためのモデル図」）。
+文書はデータモデル（概念）DOC-R04（HTML と Excel。`tools/data_model.py`）。基本設計のエンティティ一覧（DOC-D17。論理）の出発点で、
+設計のエンティティ定義は `concept: CE-NNN` でどの概念のエンティティから来たかを書く（`.claude/skills/design-docs/references/schemas.md`）。
+書くのは data-architect（要件定義の段 3。機能要件が書けてから）。
+
+```yaml
+meta: {title: データモデル（概念）, renders_to: [{doc: DOC-R04, part: "1"}, {doc: DOC-R04, part: "2"}, {doc: DOC-R04, part: "3"}, {doc: DOC-R04, part: "4"}, {doc: DOC-R04, part: "5"}]}
+areas:                               # 主題領域（データの大きなまとまり）。全体の図の箱になる
+  - {id: DA-01, name: 取引先, kind: マスタ, summary: 得意先と請求先、与信の限度}   # kind: マスタ・トランザクション
+  - {id: DA-02, name: 受注, kind: トランザクション}
+items:                               # エンティティ（1 行 1 件。属性は書かない）
+  - id: CE-001
+    name: 得意先                      # 用語集の term と合わせる
+    label: 得意先                     # 図の短い名前（任意）
+    type: リソース                    # リソース・イベント・リファレンス・ルール（下の表）
+    area: DA-01
+    key: 得意先のコード               # 主な識別子（任意）
+    summary: 注文を出す会社
+    br: [BR-001]                     # 根拠の業務要件・機能要件（どの要件から起こしたか）
+    fn: [FN-010]
+    uses:                            # 業務 × エンティティ（業務の粒度の CRUD）。C を持つ業務が「作る業務」
+      - {process: BP-07, ops: CRU}
+      - {process: BP-01, ops: R}
+    relations: []
+  - id: CE-002
+    name: 受注
+    type: イベント
+    area: DA-02
+    br: [BR-002]
+    uses: [{process: BP-01, ops: CRU}]
+    relations:                       # 関連。card は「このエンティティ 対 相手」（1対1・1対多・多対1・多対多）
+      - {to: CE-001, card: 多対1, what: 注文した得意先}
+```
+
+| 種類 | 意味 | 出典 |
+|---|---|---|
+| リソース | 事業で使う人・物・場所・組織。出来事が起きるときに使われる側 | T 字形 ER 手法の解説（@IT「ゼロからのデータモデリング入門」第 8 回。リソース系・イベント系の 2 分） |
+| イベント | 業務の出来事（受注・出荷・請求）。いつ起きたかを持ち、リソースを指す | 同上 |
+| リファレンス | 他のデータを区分けする区分・コード | 参照データの定義（Wikipedia「Reference data」。DAMA-DMBOK 第 2 版を出典に挙げる。原典は未確認） |
+| ルール | 業務の決まりを値で持つもの（単価・与信の限度） | 汎用版が足した分け方（出典は無い） |
+
+- 主題領域の区分は、マスタ（人・物・組織・区分・決まり）かトランザクション（出来事の記録）か。全体の図で塗りを変える
+- 関連は片方のエンティティにだけ書く（両方に書くと 2 本になる）。相手が他の主題領域でもよい（主題領域ごとの図では枠の外に破線で出る）
+- 1 つの主題領域のエンティティは 20 件までを目安にする（図の幅に 4 列で並べる）。多いときは主題領域を分ける
+- 消すときは `status: 削除`（ID は使い回さない）
+- spec_check: DM1 形（ID の形・重複・名前・知らない主題領域・業務はエラー。種類・区分・多重度が決まった語でないのは警告で、`--release req` ではエラー。`--release req` で原本が無いとエラー）/
+  DM2 どの業務も使わず根拠の要件も無いエンティティ（警告。`--release req` ではエラー）・使う業務や作る業務の無いエンティティ・どのエンティティも使わない業務（警告）/
+  DM3 関連が 1 本も無いエンティティ（警告）。関連の相手・根拠の要件・業務が無い ID を指すと Y3（エラー）
 
 ## decisions.yaml（決定の記録。`docs/00-project/`）
 

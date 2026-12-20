@@ -109,7 +109,7 @@ FILE_WORDS = {
     "business-requirements": "業務要件", "stakeholders": "ステークホルダーの一覧", "plan": "計画", "architecture": "全体の構成",
     "estimate": "見積", "functional-requirements": "機能要件", "nonfunctional-requirements": "非機能要件", "scope": "範囲",
     "inquiries": "問合せ一覧", "rfp-items": "RFP の項目", "requests": "要望", "risks": "リスク", "glossary": "用語集",
-    "intake": "受け付けた資料", "documents": "成果物の目録", "lists": "選択肢の一覧",
+    "intake": "受け付けた資料", "documents": "成果物の目録", "lists": "選択肢の一覧", "data-model": "データモデル（概念）",
 }
 FIELD_WORDS = {
     "flow": "手順の流れ", "label": "短い名前", "actor": "担当", "actors": "担当", "master_schedule": "大日程",
@@ -4357,6 +4357,9 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
 # 基本設計の一覧の図（画面遷移図・ER 図・データフロー。tools/design_figs.py。オーナー 2026-12-20）
 from design_figs import KINDS as _DESIGN_KINDS  # noqa: E402
 KINDS.update(_DESIGN_KINDS)
+# データモデル（概念）の図（主題領域の関係・主題領域ごと。tools/data_model.py。オーナー 2026-12-20）
+from data_model import KINDS as _DM_KINDS  # noqa: E402
+KINDS.update(_DM_KINDS)
 
 
 

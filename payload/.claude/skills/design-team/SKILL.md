@@ -20,7 +20,7 @@ disable-model-invocation: true
 | 順 | 立てる担当 | 出すもの |
 |---|---|---|
 | 1 方式と技術の確定 | system-architect・infra-planner | `docs/02-design/00-architecture/`: C4 のコンテナ・横断的な概念・諸元・ADR と、**技術スタックの確定（tech-stack.yaml）**。要件の案（`03-system/tech-stack.yaml`）から変えたもの・決めたものは決定の記録（`DC-NNN`）に起こす → 方式設計書（DOC-D01）。**インフラ設計（`07-infra/infra-design.yaml`。infra-planner）**: 承認したインフラ方針を、環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積の値に落とす（インフラ設計書・環境一覧・パラメータシートの原本。インフラのリポジトリはこれを写して IaC にする。I2・I3 が 0 件） |
-| 2 データと構造 | data-architect・module-designer・interface-designer | エンティティ定義（1 エンティティ 1 ファイル）・CRUD・モジュール構成・外部 IF（項目の対応・エラー・再送）・API → エンティティ一覧と定義書（D17・D26）・CRUD マトリックス（D18）・外部 IF 一覧と IF 設計書（D15・D25）・API 一覧（D16）・モジュール設計書（D02） |
+| 2 データと構造 | data-architect・module-designer・interface-designer | エンティティ定義（1 エンティティ 1 ファイル。要件のデータモデル（概念）DOC-R04 のエンティティを分けて属性を足し、`concept: CE-NNN` でつなぐ）・CRUD・モジュール構成・外部 IF（項目の対応・エラー・再送）・API → エンティティ一覧と定義書（D17・D26）・CRUD マトリックス（D18）・外部 IF 一覧と IF 設計書（D15・D25）・API 一覧（D16）・モジュール設計書（D02） |
 | 3 機能と画面 | function-designer・ux-designer | 機能（入力・処理・出力・エラー）・決定表・画面（レイアウト・項目・動き・メッセージ）・帳票・バッチ（失敗と再実行）（画面は Skill `frontend-design` に従う。`.claude/rules/ui.md`）→ 機能一覧と機能設計書（D11・D21）・画面一覧と画面設計書（D13・D23）・帳票（D14・D24）・バッチ（D12・D22） |
 | 4 仕様とテスト | spec-writer・test-designer → spec-challenger | Gherkin・**結合テストのシナリオ（`06-tests/integration-tests.yaml`。機能・画面・外部 IF をまたぐ流れとパターン・期待値）**・単体テスト仕様。challenger が攻める → 結合テスト仕様書（T03）・単体テスト仕様書（T04。1 機能 1 ファイル） |
 | 5 図解（見せる層） | doc-visualizer | 目録の章ごとの図（構成図・データの図・画面遷移・処理の流れ）とキャプション、生成した文書 | 全章に図か「要らない理由」がある。図と定義の表が食い違わない（PNG を見て確かめる） |

@@ -84,42 +84,58 @@ def _sig(fill):
     return (fill.fgColor.rgb if fill.fill_type == "solid" else fill.bgColor.rgb,)
 
 
-def test_Excel_は_WBS_番号と行のグループ_まとめの数式_遅延の数式と赤字_線表と凡例_集計_休日を持つ(tmp_path):
+def test_Excel_はグループ無し_領域の行_まとめの数式_遅延の数式と赤字_線表と凡例_番号の一覧_集計_休日を持つ(tmp_path):
     p = tmp_path / "wbs.xlsx"
     assert W.build(SAMPLE, p, "2026-12-20") == []
     wb = load_workbook(p)
     assert wb.sheetnames[:5] == ["要件定義", "基本設計", "実装（開発・単体テスト）", "テスト", "移行"]
-    assert {"集計", "休日", "出典と生成"} <= set(wb.sheetnames)
+    assert {"WBS 番号の一覧", "集計", "休日", "出典と生成"} <= set(wb.sheetnames)
     ws = wb["要件定義"]
     head = [ws.cell(row=W.HEAD, column=j).value for j in range(1, len(W.COLS) + 1)]
-    # 見える面に No.・段の列は無く、WBS 番号の列が 1 つ（オーナー指摘 8g）
-    assert [h.replace("\n", "") for h in head] == ["WBS", "L1", "領域", "L2", "L3", "L4", "L5 作業", "チーム", "担当者", "状況",
+    # 見える面に WBS 番号の列は無い（別紙の一覧。オーナー指摘 106）
+    assert [h.replace("\n", "") for h in head] == ["L1", "領域", "L2", "L3", "L4", "L5 作業", "チーム", "担当者", "状況",
                                                  "予定の開始", "予定の終了", "実績の開始", "実績の終了", "遅延（日）"]
     c, f, L = W.C, W.FIRST, W.L
-    assert [ws.cell(row=f + i, column=c["wbs"]).value for i in range(3)] == ["1", "1-1", "1-1-1"]
-    # 段・絞り込みの値・元の順は、遅延の右の非表示の列（列のグループ）
+    # 段・絞り込みの値・元の順は、遅延の右の隠した列。行と列のグループ（＋／−）は無い（106）
     for k, _, _ in W.HIDDEN:
         d = ws.column_dimensions[L(k)]
-        assert d.hidden and d.outline_level == 1 and d.width > 3
-    for k in W.FOLD_KEYS:   # 状況と日付の 4 列は開いたまま畳める列のグループ
-        d = ws.column_dimensions[W.L(k)]
-        assert not d.hidden and d.outline_level == 1
-    assert (ws.column_dimensions[W.L("delay")].outline_level or 0) == 0   # 遅延で 2 つのグループを分ける
-    assert ws.column_dimensions[W.L("status")].width == 11
+        assert d.hidden and not d.outline_level and d.width > 3
+    assert not any(d.outline_level for d in ws.column_dimensions.values())
+    assert not any(d.outline_level for d in ws.row_dimensions.values())
+    # 領域の列は L4 と同じ狭い幅（106）
+    assert ws.column_dimensions[L("area")].width == ws.column_dimensions[L("L4")].width == 4.5
+    assert ws.column_dimensions[L("status")].width == 11
     assert c["level"] == c["delay"] + 1 and W.G0 == c["order"] + 1
-    rows = W.model(SAMPLE)["sheets"][0]["rows"]
+    rows = W.display_rows(W.model(SAMPLE)["sheets"][0])
+    assert [r["level"] for r in rows[:4]] == [1, W.AREA_ROW, 2, 3]   # L1 の行の下に領域の行
+    areas = [r["area"] for r in rows if r["level"] == W.AREA_ROW]
+    assert len(areas) == len(set(areas)) >= 2   # 領域が変わる所だけ
     for i, row in enumerate(rows):
         r = f + i
-        assert ws.cell(row=r, column=c["level"]).value == row["level"] and ws.cell(row=r, column=c["order"]).value == i + 1
+        lv = "領域" if row["level"] == W.AREA_ROW else row["level"]
+        assert ws.cell(row=r, column=c["level"]).value == lv and ws.cell(row=r, column=c["order"]).value == i + 1
         assert ws.cell(row=r, column=c["k_L1"]).value == "要件定義"
         if row["level"] == 5:
             assert ws.cell(row=r, column=c["k_area"]).value == row["area"] and ws.cell(row=r, column=c["k_L4"]).value == row["L4"]
-        # 見える面の L1〜L4・領域は自分の段の行だけ（右の空いた列へはみ出して読ませる。オーナー指摘 8d）
+        # 見える面の L1〜L4・領域は自分の行だけ（右の空いた列へはみ出して読ませる。8d・106）
         shown = {k for k in ("L1", "area", "L2", "L3", "L4", "L5") if ws.cell(row=r, column=c[k]).value not in (None, "")}
         assert shown == set(W.OWN[row["level"]]) & {"L1", "area", "L2", "L3", "L4", "L5"}
-        # 段は行のグループ（L1 の行は 0、L5 の行は 4）
-        assert (ws.row_dimensions[r].outline_level or 0) == row["level"] - 1
-    assert ws.sheet_properties.outlinePr.summaryBelow is False
+        if row["level"] == W.AREA_ROW:   # 領域の行は、右の L2〜担当者が空（領域の名前がはみ出せる）で、まとめの数式を持つ
+            assert all(ws.cell(row=r, column=c[k]).value is None for k in ("L2", "L3", "L4", "L5", "by", "person"))
+            assert str(ws.cell(row=r, column=c["status"]).value).startswith("=IF(COUNTIF(")
+    # WBS 番号の一覧: 番号のある行を 1 行 1 件。シートと元の順でフェーズのシートの行とつながる
+    nl = wb["WBS 番号の一覧"]
+    nh = [x.value for x in nl[4]]
+    assert nh == [label for _, label, _ in W.NUMBER_COLS]
+    got = {(r[nh.index("シート")], r[nh.index("元の順")]): r for r in nl.iter_rows(min_row=5, values_only=True) if r[0]}
+    for i, row in enumerate(rows):
+        if row["level"] == W.AREA_ROW:
+            assert ("要件定義", i + 1) not in got
+            continue
+        x = got[("要件定義", i + 1)]
+        assert x[0] == row["wbs"] and x[nh.index("段")] == row["level"] and x[nh.index("L1 フェーズ")] == "要件定義"
+        assert x[nh.index("領域")] == row.get("area") and x[nh.index("L4 成果物")] == row.get("L4")
+    assert [x[0] for x in nl.iter_rows(min_row=5, max_row=7, values_only=True)] == ["1", "1-1", "1-1-1"]
     # L1 の行: 開始 = 最小・終了 = 最大・状況 = まとめ
     assert ws.cell(row=f, column=c["ps"]).value.startswith(f'=IF(COUNT({L("ps")}') and f"MIN({L('ps')}" in ws.cell(row=f, column=c["ps"]).value
     assert f"MAX({L('pe')}" in ws.cell(row=f, column=c["pe"]).value and f"COUNTIF({L('status')}" in ws.cell(row=f, column=c["status"]).value
@@ -169,7 +185,7 @@ def test_Excel_は_WBS_番号と行のグループ_まとめの数式_遅延の�
     # 文の列は折り返さず 1 行。L1〜L4 は狭い固定の幅（線表を広く見せる。オーナー指摘 8d）
     for k in ("L1", "L2", "L3", "L4", "L5", "by", "person"):
         assert not ws.cell(row=f + 1, column=c[k]).alignment.wrap_text
-    assert all(ws.column_dimensions[L(k)].width <= 6 for k in ("L1", "L2", "L3", "L4"))
+    assert all(ws.column_dimensions[L(k)].width <= 6 for k in ("L1", "area", "L2", "L3", "L4"))
     # L5 の列は既定の作業の名前が入る幅。長い名前（2 回目）は縮めて、元の名前はコメントに
     assert W.L5_W <= ws.column_dimensions[L("L5")].width <= W.L5_W + 2
     ki = wb["基本設計"]

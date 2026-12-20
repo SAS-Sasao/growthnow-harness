@@ -5,12 +5,15 @@ PJ 計画書の WBS は大日程（schedule の上の段）だけを持ち、作
 
 シート:
 - フェーズごとのシート（L1 = schedule の一番上の段）
-  見える列: WBS 番号（目次と同じ形「2」「2-1」「2-1-1」…）・L1・領域（アプリ・インフラ・共通）・L2・L3・L4・L5 作業・チーム・担当者・状況（プルダウン）・
+  見える列: L1・領域（アプリ・インフラ・共通）・L2・L3・L4・L5 作業・チーム・担当者・状況（プルダウン）・
       予定の開始・予定の終了・実績の開始・実績の終了・遅延（日）。右に日単位の線表（月・週・日の見出し）。見出しの上に色の凡例
-  隠した列（遅延の右。列のグループで＋で開く）: 段・L1〜L4 と領域の値（全部の行の分）・元の順。絞り込み・並べ替え・集計に使う
-  - 段は行のグループ（アウトライン）で持つ。L2〜L5 の行を上の段の行の下に折りたためる（2026-12-20 オーナー指摘 8g）
-  - L1〜L4 と領域は自分の段の行にだけ書き、狭い幅の列から右の空いた列へはみ出して読ませる（線表を広く見せる。8d）。
-    文の列は折り返さず 1 行。WBS 番号・領域・L5・チーム・担当者は、同じ行の右に値があるので一番長い値の幅（シートごと）
+  隠した列（遅延の右。グループにしない隠した列）: 段・L1〜L4 と領域の値（全部の行の分）・元の順。絞り込み・並べ替え・集計に使う
+  - 行と列のグループ（＋／−）は付けない（2026-12-20 オーナー指摘 106「グループ化機能はいらない」）
+  - L1〜L4 と領域は自分の行にだけ書き、狭い幅の列から右の空いた列へはみ出して読ませる（線表を広く見せる。8d）。
+    領域は L1 の行の下・領域が変わる所に「領域の行」（領域の名前だけの行。下の作業のまとめの数式を持つ）を挟んで書く（106。
+    L2 の行に書くと右の L2 の名前に隠れるため）。文の列は折り返さず 1 行。L5・チーム・担当者は、同じ行の右に値があるので一番長い値の幅（シートごと）
+  - WBS 番号（目次と同じ形「2」「2-1」「2-1-1」…）は表に置かず、別紙「WBS 番号の一覧」に 1 行 1 件で出す（106）。
+    フェーズのシートの行とは「元の順」の番号でつなぐ
   - チームは by（無ければ person の PJ の体制の所属）、担当者は person（8f）
   - L5 の名前が既定の作業より長いときは「（2 回目）」を「 2」に縮め、元の名前はセルのコメントに
   - L1〜L4 の行は下の L5 の行のまとめを数式で持つ（予定・実績の開始 = 最小、終了 = 最大、状況 = まとめ）。
@@ -21,6 +24,7 @@ PJ 計画書の WBS は大日程（schedule の上の段）だけを持ち、作
   - 線表: 1 行の上の段 = 予定、下の段 = 実績（条件付き書式で日付から描く。日付を直せば伸び縮みする）。
     予定の終了を過ぎた実績は赤、終わっていないのに予定の終了を過ぎた日は上の段を橙。土日と休日は薄い網、今日の列は薄い橙
   - 色は _fill・dxf・LEGEND の 1 か所の定義から、本体の書式と凡例の見本のセルの両方を作る（8e）
+- WBS 番号の一覧: WBS 番号・段・L1〜L5 の名前・領域・チーム・担当者・シート・元の順（フェーズのシートの隠した列と同じ番号）。値だけ（数式なし）
 - 集計: フェーズ別・状況別・領域別の件数と完了の割合、チーム別と担当者別の件数と遅れ（遅れは赤字）、レビューと指摘の修正の件数、予定と実績の累計（週ごと）。
   数式で各フェーズのシートを数える（L5 の行 = 隠した段の列が 5）。グラフ付き
 - 休日: 遅延の数え方（暦日・営業日）と休日の一覧
@@ -55,25 +59,27 @@ DEFAULT_LISTS = {
     "wbs_area": {"label": "WBS の領域", "values": AREAS},
     "delay_count": {"label": "遅延の数え方", "values": DELAY_MODES},
 }
-RESERVED = {"集計", "休日", "出典と生成", DL.LIST_SHEET}
+RESERVED = {"WBS 番号の一覧", "集計", "休日", "出典と生成", DL.LIST_SHEET}
 
 # 列（1 から）。見える左の表の列、絞り込みと並べ替えの列（非表示・列のグループ）、線表の最初の列
-COLS = [("wbs", "WBS", 4), ("L1", "L1", 4.5), ("area", "領域", 5), ("L2", "L2", 4.5),
+COLS = [("L1", "L1", 4.5), ("area", "領域", 4.5), ("L2", "L2", 4.5),
         ("L3", "L3", 4.5), ("L4", "L4", 4.5), ("L5", "L5 作業", 6), ("by", "チーム", 6.5), ("person", "担当者", 6.5),
         ("status", "状況", 11),   # 「レビュー中」（5 字）が入る幅。7.5 では隣の日付に隠れる（2026-12-20 確かめ）
         ("ps", "予定の開始", 10), ("pe", "予定の終了", 10), ("as", "実績の開始", 10), ("ae", "実績の終了", 10),
         ("delay", "遅延（日）", 6)]
 # 見える面の L1〜L4・領域は自分の段の行にだけ書く（名前を右の空いた列へはみ出して読ませる）。絞り込み・並べ替えに使う値は、
-# 遅延の右の非表示の列（列のグループ。＋で開く）に全部の行の分を持つ（2026-12-20 オーナー指摘 8d・8g）
+# 遅延の右の非表示の列（グループにしない。2026-12-20 オーナー指摘 106）に全部の行の分を持つ（8d・8g）。
+# WBS 番号の列は表から外し、別紙「WBS 番号の一覧」に出す（106）
 HIDDEN = [("level", "段", 4.5), ("k_L1", "L1 フェーズ（絞り込み）", 12), ("k_area", "領域（絞り込み）", 9),
           ("k_L2", "L2 作業範囲（絞り込み）", 12), ("k_L3", "L3 タスク（絞り込み）", 12), ("k_L4", "L4 成果物（絞り込み）", 12),
           ("order", "元の順", 6)]
 ALL = COLS + HIDDEN
 C = {k: i for i, (k, _, _) in enumerate(ALL, 1)}
 TEXT_KEYS = ("L1", "area", "L2", "L3", "L4", "L5", "by", "person")
-NARROW_KEYS = ("L1", "L2", "L3", "L4")            # 狭い幅に固定する列（各段の行の名前は右の空いた列へはみ出して見せる）
+NARROW_KEYS = ("L1", "area", "L2", "L3", "L4")    # 狭い幅に固定する列（各段の行の名前は右の空いた列へはみ出して見せる）
 PATH_KEYS = ("L1", "area", "L2", "L3", "L4")     # 絞り込みの列（k_*）に全部の行の分を持つ値
-OWN = {1: ("L1",), 2: ("area", "L2"), 3: ("L3",), 4: ("L4",), 5: ("L5", "by", "person")}   # 段ごとに見える面へ書く列
+AREA_ROW = 1.5   # 領域の行の段（L1 の行と L2 の行の間。表では段の列に「領域」と書く）
+OWN = {1: ("L1",), AREA_ROW: ("area",), 2: ("L2",), 3: ("L3",), 4: ("L4",), 5: ("L5", "by", "person")}   # 段ごとに見える面へ書く列
 G0 = len(ALL) + 1                                 # 線表の最初の列
 HEAD = 6                                          # 左の表の見出しの行（線表の日の行）。1 = 題・2 = 文・3〜5 = 色の凡例（線表は 4 が月・5 が週）
 FIRST = HEAD + 1
@@ -82,7 +88,6 @@ DAY_W = 3.4                                       # 日の列の幅（2 桁の�
 MAX_TEXT_W = 28                                   # L5・チーム・担当者の列の幅の上限
 DATE_FMT = "yyyy/m/d"
 DATE_KEYS = ("ps", "pe", "as", "ae")
-FOLD_KEYS = ("status",) + DATE_KEYS   # 畳める列（開いたまま置く）
 SHORT_DATE = {"m/d": 6.5, "yy/m/d": 9}   # フェーズのシートの日付の見せ方と列の幅（セルの値は日付のまま。2026-12-20 リードの判断 70-l）
 NAME_HOLIDAYS = "休日一覧"
 NAME_MODE = "遅延の数え方"
@@ -474,6 +479,23 @@ def blocks(rows: list[dict]) -> list[int]:
     return ends
 
 
+def display_rows(sh: dict) -> list[dict]:
+    """フェーズのシートに並べる行: モデルの行の、領域が変わる L2 の行の前に「領域の行」（段 AREA_ROW）を挟んだもの（2026-12-20 オーナー指摘 106）。
+    領域の名前を L2 の行に書くと右の L2 の名前に隠れて読めないため、領域だけの行にして右の空いた列へはみ出させる。
+    領域の行は WBS 番号を持たず、下の作業のまとめ（L2 の行と同じ数式）を持つ。領域が空の行の前には挟まない。"""
+    out, cur = [], None
+    for r in sh["rows"]:
+        if r["level"] == 1:
+            cur = None
+        elif r["level"] == 2:
+            a = r.get("area") or ""
+            if a and a != cur:
+                out.append({"level": AREA_ROW, "L1": r.get("L1"), "area": a})
+            cur = a
+        out.append(r)
+    return out
+
+
 def L(key: str) -> str:
     from openpyxl.utils import get_column_letter
     return get_column_letter(C[key])
@@ -513,9 +535,8 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     from openpyxl.styles import Alignment
     from openpyxl.utils import get_column_letter
     from openpyxl.worksheet.datavalidation import DataValidation
-    from openpyxl.worksheet.properties import Outline
     warns = []
-    rows = sh["rows"]
+    rows = display_rows(sh)
     days = sheet_days(m, sh)   # 線表はこのフェーズの期間だけ（2026-12-20 試しの指摘 8a）
     last = FIRST + len(rows) - 1
     spare = last + SPARE
@@ -528,9 +549,9 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     ST.excel_title(t)
     note = ("段は L1 = フェーズ・L2 = 作業範囲・L3 = タスク・L4 = 成果物・L5 = 作業。L1〜L4 の行は下の L5 の作業のまとめ"
             "（開始は最小・終了は最大・状況はまとめ。遅延はまとめの予定の終了と実績の終了の差）。"
-            "線表の 1 行は上の段が予定、下の段が実績。行の左の＋／−で下の段を折りたためる。"
-            "状況と日付の 4 列は列の上の − で畳める（畳むと線表が左へ寄る）。"
-            "段や名前で絞り込むときと、並べ替えた後に元の順へ戻すときは、遅延の右の＋で隠した列を開く。")
+            "領域（アプリ・インフラ・共通）は領域が変わる所の行に書いた。線表の 1 行は上の段が予定、下の段が実績。"
+            "WBS 番号は別紙「WBS 番号の一覧」にある（元の順の番号でこのシートの行とつながる）。"
+            "段や名前で絞り込むときと、並べ替えた後に元の順へ戻すときは、遅延の右の隠した列（段・名前・元の順）を再表示する。")
     width_left = sum(vis_w)
     nc = ws.cell(row=2, column=1, value=DL.hard_wrap(note, width_left * 0.9))
     ST.excel_note(nc)
@@ -550,7 +571,6 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     ends = blocks(rows)
     for i, row in enumerate(rows):
         r = FIRST + i
-        ws.cell(row=r, column=C["wbs"], value=row.get("wbs"))
         for k in OWN[row["level"]]:   # 見える面は自分の段の列だけ（名前を右の空いた列へはみ出して読ませる）
             v = row.get(k)
             if v not in (None, ""):
@@ -558,7 +578,7 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
                 longer = v if c.value != v else row.get(f"{k}_full")
                 if longer:   # 縮めた L5 の名前・短い呼び名のチームと担当者: 元の名前をコメントに（L4 は行の note）
                     c.comment = Comment(longer, "WBS")
-        ws.cell(row=r, column=C["level"], value=row["level"])
+        ws.cell(row=r, column=C["level"], value="領域" if row["level"] == AREA_ROW else row["level"])
         for k in PATH_KEYS:
             if row.get(k) not in (None, ""):
                 ws.cell(row=r, column=C["k_" + k], value=row[k])
@@ -595,21 +615,13 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
                 c.font = _font(bold=True, color=ST.color("ink"))
                 if row["level"] == 1:
                     c.fill = _fill("l1")
-        # 段は行のグループ（アウトライン）で持つ: L2〜L5 の行を上の段の行の下に折りたためる（2026-12-20 オーナー指摘 8g）
-        if row["level"] > 1:
-            ws.row_dimensions[r].outlineLevel = row["level"] - 1
-    ws.sheet_properties.outlinePr = Outline(summaryBelow=False, summaryRight=True)   # 行の＋／−は上の段の行の横・列の＋は隠した列の右（線表の始め）
     for r in range(FIRST, last + 1):   # 1 行の高さ（文は折り返さない。線表の上下 2 段が見える高さ）
         ws.row_dimensions[r].height = 18
     ws.row_dimensions[HEAD].height = DL.row_height_pt(max(DL.lines_needed(heads[k], widths.get(k, w)) for k, _, w in COLS),
                                                       ST.pt("table", "excel"))
-    # 絞り込みと並べ替えの列（段・L1〜L4 と領域の値・元の順）は非表示の列のグループ（遅延の右の＋で開く）
-    for k, _, _ in HIDDEN:   # 1 列ずつ（column_dimensions.group は幅を先頭の列にそろえてしまう）
-        d = ws.column_dimensions[L(k)]
-        d.hidden, d.outline_level = True, 1
-    # 状況と日付の 4 列は開いた列のグループ（遅延の上の − で畳むと線表が左へ寄る。2026-12-20 リードの判断 70-p）
-    for k in FOLD_KEYS:
-        ws.column_dimensions[L(k)].outline_level = 1
+    # 絞り込みと並べ替えの列（段・L1〜L4 と領域の値・元の順）は隠した列。行と列のグループ（＋／−）は付けない（2026-12-20 オーナー指摘 106）
+    for k, _, _ in HIDDEN:
+        ws.column_dimensions[L(k)].hidden = True
     # ---- 状況と実績の食い違い（L5 の行だけ）・日付の前後が逆
     warnfill = dxf("warn")
     st, ae, as_ = f"${L('status')}{FIRST}", f"${L('ae')}{FIRST}", f"${L('as')}{FIRST}"
@@ -758,6 +770,56 @@ def holiday_sheet(wb, m: dict, lists: dict) -> list[str]:
     DL.fit_rows(ws, 4, last, [1, 2])
     DL.print_setup(ws, None, {"orientation": "portrait"})
     return warns
+
+
+NUMBER_SHEET = "WBS 番号の一覧"
+NUMBER_COLS = [("wbs", "WBS 番号", 10), ("level", "段", 5), ("L1", "L1 フェーズ", 14), ("area", "領域", 8), ("L2", "L2 作業範囲", 14),
+               ("L3", "L3 タスク", 18), ("L4", "L4 成果物", 20), ("L5", "L5 作業", 14), ("by", "チーム", 12), ("person", "担当者", 10),
+               ("sheet", "シート", 12), ("order", "元の順", 7)]
+NUMBER_MAX_W = 40   # 一覧の列の幅の上限（これより長い名前は折り返す）
+
+
+def number_sheet(wb, sheets: list[tuple[str, dict]]) -> None:
+    """別紙「WBS 番号の一覧」（2026-12-20 オーナー指摘 106: WBS 番号の列は表に要らない、一覧を別紙で）。
+    WBS 番号のある行（L1〜L5。領域の行は番号が無いので出さない）を 1 行 1 件で、名前は段に関わらず全部の列に書く（絞り込みで探せる）。
+    元の順はフェーズのシートの隠した「元の順」の列と同じ番号（並べ替えた後もこの番号でつなぐ）。値だけで数式は持たない。"""
+    from openpyxl.styles import Alignment
+    from openpyxl.utils import get_column_letter
+    ws = wb.create_sheet(NUMBER_SHEET)
+    for j, (_, label, w) in enumerate(NUMBER_COLS, 1):
+        ws.column_dimensions[get_column_letter(j)].width = w
+    ST.excel_title(ws.cell(row=1, column=1, value=NUMBER_SHEET))
+    ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=4)
+    note(ws, 2, "WBS 番号（目次と同じ形「2」「2-1」「2-1-1」）と、作業の名前・チーム・担当者の一覧。"
+                "フェーズのシートの行とは「シート」と「元の順」でつながる（フェーズのシートの隠した「元の順」の列と同じ番号）。"
+                "会議で「2-1-3 の行」と指すときに使う。", len(NUMBER_COLS))
+    head = 4
+    for j, (_, label, _) in enumerate(NUMBER_COLS, 1):
+        ws.cell(row=head, column=j, value=label)
+    r = head
+    widths = {k: w for k, _, w in NUMBER_COLS}
+    for title, sh in sheets:
+        for i, row in enumerate(display_rows(sh)):
+            if row["level"] == AREA_ROW:
+                continue
+            r += 1
+            vals = {**{k: row.get(k) for k in ("wbs", "level", "L1", "area", "L2", "L3", "L4", "by", "person")},
+                    "L5": row.get("L5"), "sheet": title, "order": i + 1}
+            for j, (k, _, _) in enumerate(NUMBER_COLS, 1):
+                v = vals.get(k)
+                if v not in (None, ""):
+                    ws.cell(row=r, column=j, value=v)
+                    widths[k] = min(NUMBER_MAX_W, max(widths[k], DL.dwidth(str(v)) + 1.5))
+    last = max(r, head + 1)
+    ST.excel_table(ws, head, 1, last, len(NUMBER_COLS), id_col=None)
+    for j, (k, _, _) in enumerate(NUMBER_COLS, 1):
+        ws.column_dimensions[get_column_letter(j)].width = widths[k]
+        for x in range(head + 1, last + 1):
+            ws.cell(row=x, column=j).alignment = Alignment(horizontal={"level": "center", "order": "right"}.get(k, "left"),
+                                                          vertical="top", wrap_text=True)
+    DL.fit_rows(ws, head + 1, last)   # 列の上限より長い名前は折り返して行を高くする（「…」で切らない）
+    ws.auto_filter.ref = f"A{head}:{get_column_letter(len(NUMBER_COLS))}{last}"
+    DL.print_setup(ws, (1, head), ST.excel_page({"orientation": "landscape", "paper": "A3"}), freeze=f"B{head + 1}")
 
 
 def summary_sheet(wb, titles: list[tuple[str, str]], ends: dict[str, int], m: dict) -> None:
@@ -1020,18 +1082,17 @@ def headers(sh: dict) -> dict[str, str]:
 def column_widths(m: dict, sheet: dict | None = None, fit: bool = True) -> dict[str, float]:
     """左の表の列の幅（2026-12-20 オーナー指摘 8d: 狭い固定の幅にし、線表を広く見せる）。
     L1〜L4 は狭い幅に固定: 名前は自分の段の行にだけ書き、右の空いた列へはみ出して読ませる。
-    WBS 番号・領域・L5・チーム・担当者は、同じ行の右の列に値があってはみ出せないので、一番長い値に合わせる（上限 MAX_TEXT_W。
+    領域も狭い幅（領域の行に書き、右へはみ出させる。106）。L5・チーム・担当者は、同じ行の右の列に値があってはみ出せないので、一番長い値に合わせる（上限 MAX_TEXT_W。
     「…」で切らない）。sheet を渡すとそのシートの値だけで測る（シートごとに一番狭くする）。"""
     out = {}
     for k, label, w in COLS:
-        if k not in TEXT_KEYS + ("wbs",):
+        if k not in TEXT_KEYS:
             continue
         if k in NARROW_KEYS:
             out[k] = w
             continue
         conv = l5_short if k == "L5" else str
-        longest = max([0] + [DL.dwidth(conv(str(r.get(k) or ""))) for s in ([sheet] if sheet else m["sheets"]) for r in s["rows"]
-                             if k not in ("area",) or r["level"] == 2])
+        longest = max([0] + [DL.dwidth(conv(str(r.get(k) or ""))) for s in ([sheet] if sheet else m["sheets"]) for r in s["rows"]])
         out[k] = min(MAX_TEXT_W, max(L5_W if k == "L5" else w, longest + 1.5))
     if sheet is not None:
         for k in DATE_KEYS:
@@ -1043,17 +1104,17 @@ def column_widths(m: dict, sheet: dict | None = None, fit: bool = True) -> dict[
 
 
 def spill_need(sheet: dict, widths: dict[str, float]) -> tuple[float, str]:
-    """L1〜L4 の行の名前が、右の空いた列（自分の列から担当者まで。状況から右はまとめの数式で埋まる）に入りきらない幅。
+    """L1〜L4 と領域の行の名前が、右の空いた列（自分の列から担当者まで。状況から右はまとめの数式で埋まる）に入りきらない幅。
     (足りない幅（Excel の単位。0 なら足りる）, 一番はみ出す名前)。測り方は visual_check の E1 と同じ（字の大きさの比・5% の余り）。"""
     w = {k: widths.get(k, wd) for k, _, wd in COLS}
     keys = [k for k, _, _ in COLS]
     stop = keys.index("person")
     ratio = ST.pt("table", "excel") / 11
     worst, text = 0.0, ""
-    for r in sheet["rows"]:
+    for r in display_rows(sheet):   # 領域の行も（領域の名前は領域の行に書き、右へはみ出させる。106）
         for k in OWN.get(r["level"], ()) if r["level"] <= 4 else ():
             v = r.get(k)
-            if v in (None, "") or k == "area":
+            if v in (None, ""):
                 continue
             room = sum(w[x] for x in keys[keys.index(k):stop + 1])
             short = (DL.dwidth(str(v)) * ratio - 1) / 1.05 - room
@@ -1175,9 +1236,10 @@ def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
         ws.title = t
         first = False
         titles.append((sh["name"], t))
-        ends[t] = FIRST + len(sh["rows"]) - 1 + SPARE
+        ends[t] = FIRST + len(display_rows(sh)) - 1 + SPARE
         widths = column_widths(m, sh)   # シートごとに測る（ほかのフェーズの長い名前で、このシートの線表を右へ押さない。8d）
         warns += [f"{t}: {w}" for w in phase_sheet(wb, ws, sh, m, lists, widths, DL.merged_layout(lay, t))]
+    number_sheet(wb, [(t, sh) for (_, t), sh in zip(titles, m["sheets"])])
     summary_sheet(wb, titles, ends, m)
     warns += holiday_sheet(wb, m, lists)
     render_forms.source_sheet(wb, "本表は PJ 計画の詳細な WBS（フェーズ・領域・作業範囲・タスク・成果物・作業と、予定・実績・チーム・担当者）から作った。"

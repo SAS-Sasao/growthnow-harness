@@ -48,6 +48,7 @@ import people as PPL  # noqa: E402  （人の ID を呼び名に。オーナー�
 import doc_map  # noqa: E402  （成果物の関連の図。位置づけの枚）
 import refs as REFS  # noqa: E402  （根拠の ID を文書の名前と節・頁に）
 import revisions as REV  # noqa: E402  （改版履歴）
+import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = HERE / "templates/slides/growthnow-slides.pptx"
@@ -2420,27 +2421,26 @@ def flow_pages(lanes, nodes, edges, x, y, w, h, pt=10, min_rows=1):
 
 
 # ---------------------------------------------------------------- 金額（表と棒）
-def money_rows(rows, unit_price=None, tax_rate=0.10):
-    """rows: [(工程, 人日, 未計上の行数)] → 表の行と太字の行。単価が無ければ金額は出さない。"""
-    data, emph, tot_d, tot_t = [], set(), 0.0, 0
-    for i, (ph, days, tbd) in enumerate(rows):
-        tot_d += days
+def money_rows(rows, tax_rate=0.10):
+    """rows: [(工程, 金額 or None, 金額が未定の作業の数)] → 表の行と太字の行。客先向けなので人日と単価は出さない（決定 96）。"""
+    data, emph, tot_a, tot_t = [], set(), 0.0, 0
+    known = any(a is not None for _, a, _ in rows)
+    for i, (ph, amt, tbd) in enumerate(rows):
+        tot_a += amt or 0
         tot_t += tbd
-        data.append([ph, fmt_cell(days) if (days or not tbd) else "—", fmt_cell(tbd) if tbd else "—",
-                     fmt_cell(unit_price, "money") if unit_price else "—（単価未定）",
-                     fmt_cell(days * unit_price, "money") if unit_price else "—"])
+        data.append([ph, fmt_cell(amt, "money") if amt is not None else "—（金額未定）", fmt_cell(tbd) if tbd else "—"])
         if tbd:
             emph.add((i, 2))
     n = len(data)
-    data.append(["小計（数字を置いた行だけ）", fmt_cell(tot_d), fmt_cell(tot_t), "", fmt_cell(tot_d * unit_price, "money") if unit_price else "—"])
-    data.append([f"消費税（{int(tax_rate * 100)}%）", "", "", "", fmt_cell(tot_d * unit_price * tax_rate, "money") if unit_price else "—"])
-    data.append(["合計（税込）", "", "", "", fmt_cell(tot_d * unit_price * (1 + tax_rate), "money") if unit_price else "—"])
+    data.append(["合計（税抜・金額が未定の作業は含まない）", fmt_cell(tot_a, "money") if known else "—", fmt_cell(tot_t) if tot_t else "—"])
+    data.append([f"消費税（{tax_rate * 100:g}%）", fmt_cell(tot_a * tax_rate, "money") if known else "—", ""])
+    data.append(["合計（税込）", fmt_cell(tot_a * (1 + tax_rate), "money") if known else "—", ""])
     return data, emph, (n, n + 1, n + 2)
 
 
-MONEY_COLS = ["工程", "工数（人日）", "未計上（行）", "単価（円／人日）", "金額（円・税抜）"]
-MONEY_W = [4, 1.6, 1.4, 2, 2.4]
-MONEY_A = ["l", "r", "r", "r", "r"]
+MONEY_COLS = ["工程", "金額（円・税抜）", "金額が未定の作業（件）"]
+MONEY_W = [5, 2.6, 2.4]
+MONEY_A = ["l", "r", "r"]
 
 
 def layout_bars(rows, x, y, w, h, unit="人日"):
@@ -2766,9 +2766,9 @@ def _pattern_slides(prs):
     bp1 = next(p_ for p_ in sf["processes"] if p_["id"] == "BP-S1")
     draw_flow(d, bp1, shs, {}, "業務フローの型: 上の帯に業務の区分、開始から終了まで、誰が何で対応し、どこで分かれて戻るか",
               "DOC-R01 §3・BP-NN")
-    s = d.add("図・表", "金額の型: 工程 × 人日 × 単価 = 金額。税は別の行、単価が無ければ金額を出さない", detail="DOC-P01 §見積・ES-NN",
-              note="単価が決まっていない間は「—（単価未定）」と書く")
-    data, emph, strong = money_rows([("工程 A", 10.0, 0), ("工程 B", 20.5, 2)])
+    s = d.add("図・表", "金額の型: 工程ごとの金額。税は別の行。人日と単価は客先向けの文書に出さない（社内用の見積内訳に出す）",
+              detail="DOC-P01 §見積", note="金額が決まっていない間は「—（金額未定）」と書く")
+    data, emph, strong = money_rows([("工程 A", 1200000, 0), ("工程 B", 2050000, 2)])
     table(s, MARGIN, BODY_TOP + Inches(0.3), W - 2 * MARGIN, MONEY_COLS, data, MONEY_W, MONEY_A, emph=emph, strong_rows=strong)
     tag(s, W - MARGIN - Inches(1.6), TITLE_TOP + TITLE_H + Inches(0.14), "仮（数字は案）", dash=False)
     sc = yaml.safe_load(SAMPLE_COSTS.read_text(encoding="utf-8"))
@@ -2991,7 +2991,8 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     s = deck.add("表紙", doc["title"])
     pj = proj.get("project", proj) if isinstance(proj, dict) else {}
     s.placeholders[1].text = "\n".join([str(pj.get("name") or doc.get("project", "案件の名前")),
-                                        "版: 作業中（未承認）", f"文書 ID: {doc['id']}"])
+                                        "版: 作業中（未承認）", f"文書 ID: {doc['id']}"]
+                                       + (["社内用（客先と Pages には出さない）"] if str(doc.get("audience") or "") == "社内" else []))
     global REF
     cat = (FRONT.get(doc["id"]) or {}).get("catalog") or load_yaml(root, "docs/documents.yaml") or {}   # render.py は分けた版を含む目録を渡す
     REF = REFS.Refs(root, cat, REFS.load_inputs(root))
@@ -4067,41 +4068,26 @@ def r_flow(deck, root, sec):
 
 def day_rate_of(e: dict):
     """見積の原本の 1 人日の単価（円）。method.day_rate、無ければ単金（rates）が 1 つの単価にそろうときだけその日割り。決まらなければ None。"""
-    v = (e.get("method") or {}).get("day_rate")
-    if _num(v) and v > 0:
-        return v
-    r = e.get("rates") or {}
-    vals = {x.get("rate") for x in r.get("roles") or [] if isinstance(x, dict) and _num(x.get("rate"))}
-    if len(vals) == 1:
-        per = 20 if not _num(r.get("days_per_month")) else r["days_per_month"]
-        return round(vals.pop() / per) if str(r.get("unit", "人月")).startswith("人月") else vals.pop()
-    return None
+    v = EST.day_rate(e)
+    return round(v) if v is not None else None
 
 
 def r_money(deck, root, sec):
+    """PJ 計画書の見積（客先向け）: 開発の金額は工程ごとの合計だけ。人日・単金・作業日数は出さない（人日と金額が並ぶと単金が割り出せる）。
+    内訳と根拠は社内用の見積内訳（type: estimate_internal）。オーナー指摘 2026-12-20・決定 96"""
     e = load_yaml(root, sec["source"]["estimate"]) or {}
     pl = load_yaml(root, sec["source"]["plan"]) or {}
-    phases = {str(x["wbs"]): x["task"] for x in pl.get("schedule", []) if "." not in str(x["wbs"])}
-    agg = {}
-    for it in e.get("items", []):
-        top = str(it.get("wbs", "")).split(".")[0]
-        d = it.get("effort_days")
-        a = agg.setdefault(top, [phases.get(top, f"WBS {top}"), 0.0, 0])
-        if isinstance(d, (int, float)):
-            a[1] += float(d)
-        else:
-            a[2] += 1
-    rows = [tuple(agg[k]) for k in sorted(agg, key=lambda x: int(x) if x.isdigit() else 99)]
     meth = e.get("method") or {}
-    price = sec.get("unit_price") or day_rate_of(e)   # 対応表の単価 → 見積の原本の 1 人日の単価（単金から決めたもの）
-    unit = meth.get("unit", "人日")
-    tot = sum(r[1] for r in rows)
-    tbd = sum(r[2] for r in rows)
-    title = _msg(sec, f"見積: 数字を置いた行の工数は {fmt_cell(tot)} 人日（仮）。{tbd} 行は TBD で、単価が未定のため金額はまだ出せない" if not price else
-                 f"見積: 工数 {fmt_cell(tot)} 人日 × 1 人日の単価 {fmt_cell(price, 'money')} 円 = {fmt_cell(tot * price, 'money')} 円（税抜）"
-                 + (f"。TBD の {tbd} 行は含まない" if tbd else ""))
+    phases = [r for r in EST.plan_by_phase(e, pl) if r["days"] or r["tbd"]]
+    price = EST.day_rate(e)
+    rows = [(r["name"], r["amount"] if price else None, r["tbd"]) for r in phases]
+    tot = sum(a or 0 for _, a, _ in rows)
+    tbd = sum(t for _, _, t in rows)
+    tax = EST.tax_rate(e)
+    title = _msg(sec, (f"見積: 開発の金額は {fmt_cell(tot, 'money')} 円（税抜）" + (f"。金額が未定の作業 {tbd} 件は含まない" if tbd else ""))
+                 if price else f"見積: 開発の金額はまだ決まっていない（工程 {len(rows)} つ）")
     s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
-    data, emph, strong = money_rows(rows, price)
+    data, emph, strong = money_rows(rows, tax)
     tot_w = sum(MONEY_W)
     need = HEAD_H + sum(row_height(r, [int((W - 2 * MARGIN) * k / tot_w) for k in MONEY_W], SIZES["table"]) for r in data) * ROW_SCALE
     # 「仮」の札は表の上の隙間に置く（冒頭の文と重ねない）。隙間を取ると表が下の帯に届くときは、札を題の下の帯に置いて表を上げる
@@ -4109,16 +4095,23 @@ def r_money(deck, root, sec):
     table(s, MARGIN, BODY_TOP + gap, W - 2 * MARGIN, MONEY_COLS, data, MONEY_W, MONEY_A, emph=emph, strong_rows=strong)
     if meth.get("status"):
         draft_tag(s, (BODY_TOP + Inches(0.02)) if gap else TITLE_TOP + TITLE_H + Inches(0.14))
-    big = max(rows, key=lambda r: r[1]) if rows else ("—", 0, 0)
-    s2 = deck.add("図・表", _msg({}, f"工程ごとの工数: 最も多いのは「{big[0]}」の {fmt_cell(big[1])} 人日（TBD の行は含まない）"),
-                  detail=sec.get("detail"), source=f"{sec.get('source_label')}（単位: {unit}）")
-    draw_layout(s2, layout_bars(rows, MARGIN, BODY_TOP + Inches(0.1), W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP - Inches(0.2), unit="人日"))
-    pre = meth.get("common_assumptions", []) or []
-    inc = [x for x in pre if not re.search(r"含めない|含まない", str(x))]
-    exc = [x for x in pre if re.search(r"含めない|含まない", str(x))]
+    if price and rows:
+        big = max(rows, key=lambda r: r[1] or 0)
+        s2 = deck.add("図・表", f"工程ごとの開発の金額: 最も大きいのは「{big[0]}」の {fmt_cell((big[1] or 0) / 10000, 'money')} 万円",
+                      detail=sec.get("detail"), source=f"{sec.get('source_label')}（単位: 万円・税抜）")
+        draw_layout(s2, layout_bars([(n, round((a or 0) / 10000), t) for n, a, t in rows], MARGIN, BODY_TOP + Inches(0.1), W - 2 * MARGIN,
+                                    BODY_BOTTOM - BODY_TOP - Inches(0.2), unit="万円"))
+    pre = [str(x) for x in meth.get("common_assumptions", []) or []]
+    inc = [x for x in pre if not re.search(r"含めない|含まない", x)]
+    exc = [x for x in pre if re.search(r"含めない|含まない", x)]
+    sizes = [(str(r.get("unit")), EST._held(r)) for r in EST.size_rows(e)]
+    lead_ = "・".join(f"{u} {EST.d1(v)}" for u, v in sizes if v is not None)
+    if lead_:   # 何画面・何機能分の見積か（承認の後に増えた分の扱いと対で）
+        sb = e.get("scope_basis") if isinstance(e.get("scope_basis"), dict) else {}
+        inc = [f"この見積は、{lead_} の規模を前提とする。"] + ([str(sb["change_note"])] if sb.get("change_note") else []) + inc
     at = meth.get("assumed_total") or {}
-    if at.get("note") or at.get("days"):   # 見積の合計の注記は「前提」の側（含めないものではない）
-        inc.append("見積の合計" + (f"は {fmt_cell(at['days'])} 人日" if _num(at.get("days")) else "") + (f"（{str(at['note']).rstrip('。')}）" if at.get("note") else "") + "。")
+    if at.get("note"):   # 見積の合計の範囲（人日は出さない）
+        inc.append(f"見積の合計の範囲: {str(at['note']).rstrip('。')}。")
     s3 = deck.add("2 段", f"見積の前提 {len(inc)} 件と、含めないもの {len(exc)} 件", detail=sec.get("detail"), source=sec.get("source_label"))
     phs = [p for p in s3.placeholders if p.placeholder_format.idx != 0]
     for ph, head, items in ((phs[0], "前提", inc), (phs[1], "含めないもの（除外）", exc)):
@@ -4138,8 +4131,8 @@ def r_money(deck, root, sec):
             r = q.add_run()
             r.text = str(x)
             _font(r, 12)
-    # 開発の工数だけでなく、クラウド利用料などのランニングの費用と総額（TCO）も出す
-    r_costs(deck, root, dict(sec, dev_total=(tot * price) if price else None))
+    # 開発の金額だけでなく、クラウド利用料などのランニングの費用と総額（TCO）も出す
+    r_costs(deck, root, dict(sec, dev_total=tot if price else None))
 
 
 # ---------------------------------------------------------------- ランニングの費用と総額（TCO）
@@ -4338,6 +4331,7 @@ def r_costs(deck, root, sec):
                       "環境（本番・検証・開発・PoC）ごとに、単価・数量・単位・根拠（料金表の URL と取得日・前提の利用量）を書く",
                       "総額（TCO）は 初期費用・開発費・ランニング × 年数（既定 5 年）で出す。為替の前提（率と日付）も書く"])
         return
+    costs = EST.mask_costs(costs)   # 人の作業の費用（保守など）は単価と数量を出さない（単価が単金になる）
     draw_costs(deck, costs, e.get("assumptions") or {}, sec.get("detail"), sec.get("source_label"), sec.get("dev_total"), sec.get("covers"))
 
 
@@ -5639,6 +5633,148 @@ RENDERERS = {"master_schedule": r_master_schedule, "tally": r_tally, "gates": r_
              "points": r_points, "screens": r_screens, "states": r_states, "manage": r_manage}
 RENDERERS["screen_flow"] = r_screen_flow
 TYPE_LABEL["screen_flow"] = "画面の遷移図"
+
+
+# ---------------------------------------------------------------- 社内用の見積内訳（DOC-P90。オーナー指摘 2026-12-20「単金は内部の管理」）
+# PJ 計画書（客先向け）には開発の金額のサマリと前提だけを出し、ここに規模 × 作業日数 → 工数、単金 → 金額、工程・役割ごとの内訳、
+# 予備費・リスクの積み、計画値と算出の差と理由、前提と根拠を出す。原本は見積の原本 1 つ（tools/estimate.py の internal_model）。
+EST_INTERNAL_PARTS = ("sizes", "rates", "by_phase", "by_role", "reserves", "gap", "basis", "items")
+
+
+def _yen(v) -> str:
+    return "—" if v is None else fmt_cell(round(v), "money")
+
+
+def _source_kind(basis: str) -> str:
+    """根拠の種類: 引用（決定の記録・資料・URL）か自社か。"""
+    b = str(basis or "")
+    if not b:
+        return "未記入"
+    if "架空" in b:
+        return "架空の目安（案件の値に直す）"
+    if re.search(r"DC-\d|https?://|出典|資料|料金表", b):
+        return "引用"
+    return "自社の判断"
+
+
+def r_estimate_internal(deck, root, sec):
+    e = load_yaml(root, sec["source"]["estimate"]) or {}
+    pl = load_yaml(root, sec["source"]["plan"]) or {}
+    m = EST.internal_model(e, pl)
+    res = m["calc"]
+    part = sec.get("part")
+    det, src = sec.get("detail"), sec.get("source_label")
+    if part not in EST_INTERNAL_PARTS:
+        raise ValueError(f"estimate_internal の part は {EST_INTERNAL_PARTS} のどれか（{part}）")
+    names = {str(t.get("key")): str(t.get("name") or t.get("key")) for t in EST.types_of(e)}
+    if part == "sizes":
+        rows = []
+        for r in res["rows"]:
+            ratio = r["size"] == "比率"
+            size = f"他の作業の {r['qty'] * 100:g}%" if ratio else (EST.FIXED if r["size"] == EST.FIXED else f"{r['size']} {EST.d1(r['qty'])}")
+            roles = "・".join(f"{k} {v * 100:g}%" if len(r["share"]) > 1 else k for k, v in r["share"].items()) or "—"
+            rows.append([r["phase"], names.get(r["key"], r["key"]), size, "—" if ratio else EST.d1(r["unit_days"]), EST.d1(r["days"]), roles])
+        if not rows:
+            s = deck.add("本文", "規模 × 作業日数 → 工数: 作業日数の標準がまだ無い", covers=sec.get("covers"), detail=det, source=src)
+            body_text(s, ["作業の種類ごとの、規模の 1 単位あたりの日数がまだ無い。見積の原本に足すと、ここに規模 × 日数で工数を出す"])
+            return
+        paged_table(deck, f"規模 × 作業日数 → 工数: {len(rows)} 種類で {EST.d1(res['days'])} 人日（算出）",
+                    ["工程", "作業の種類", "規模", "1 単位あたり（人日）", "工数（人日）", "役割"], rows,
+                    [1.6, 3.2, 1.8, 1.6, 1.4, 2.2], ["l", "l", "l", "r", "r", "l"], detail=det, source=src)
+    elif part == "rates":
+        rt = m["rates"]
+        unit, dpm = str(rt.get("unit") or "人月"), EST.num(rt.get("days_per_month")) or 20
+        rows = [[str(r.get("role")), _yen(EST.num(r.get("rate"))),
+                 _yen(EST.num(r.get("rate")) / dpm if unit == "人月" and EST.num(r.get("rate")) is not None else EST.num(r.get("rate"))),
+                 str(r.get("basis") or "—"), _source_kind(r.get("basis"))]
+                for r in rt.get("roles") or [] if isinstance(r, dict)]
+        paged_table(deck, f"役割ごとの単金: {len(rows)} 役割（1 {unit}・税抜。1 人月 = {EST.d1(dpm)} 人日）",
+                    ["役割", f"単金（円／{unit}）", "1 人日あたり（円）", "根拠", "根拠の種類"], rows or [["—", "—", "—", "単金がまだ無い", "未記入"]],
+                    [2, 2, 2, 3.4, 2.2], ["l", "r", "r", "l", "l"], detail=det, source=src)
+    elif part == "by_phase":
+        tot = res["amount"] or 0
+        rows = [[k, EST.d1(v["days"]), _yen(v["amount"]), f"{v['amount'] / tot * 100:.1f}%" if tot else "—"] for k, v in res["by_phase"].items()]
+        rows.append(["合計（税抜）", EST.d1(res["days"]), _yen(tot), "100%" if tot else "—"])
+        big = max(res["by_phase"].items(), key=lambda kv: kv[1]["amount"]) if res["by_phase"] else ("—", {"amount": 0})
+        paged_table(deck, f"工程ごとの工数と金額（算出）: 最も大きいのは「{big[0]}」の {_yen(big[1]['amount'])} 円",
+                    ["工程", "工数（人日）", "金額（円・税抜）", "構成比"], rows, [4, 2, 2.6, 1.4], ["l", "r", "r", "r"], detail=det, source=src)
+    elif part == "by_role":
+        rpd = EST.rate_per_day(e)
+        rows = [[k, EST.d1(v["days"]), EST.d1(v["months"]), _yen(rpd.get(k)), _yen(v["amount"])] for k, v in res["by_role"].items()]
+        rows.append(["合計（税抜）", EST.d1(res["days"]), EST.d1(sum(v["months"] for v in res["by_role"].values())), "", _yen(res["amount"])])
+        paged_table(deck, f"役割ごとの工数と金額（算出）: {len(res['by_role'])} 役割で {_yen(res['amount'])} 円",
+                    ["役割", "工数（人日）", "人月", "1 人日あたり（円）", "金額（円・税抜）"], rows, [2.6, 1.8, 1.4, 2.2, 2.6],
+                    ["l", "r", "r", "r", "r"], detail=det, source=src)
+        if res["problems"]:
+            s = deck.add("本文", f"算出できなかったもの {len(res['problems'])} 件", detail=det, source=src)
+            body_text(s, res["problems"])
+    elif part == "reserves":
+        rs_ = m["reserves"]
+        if not rs_:
+            s = deck.add("本文", "予備費・リスクの積み: まだ置いていない", covers=sec.get("covers"), detail=det, source=src)
+            body_text(s, [f"開発の金額（計画値）は {_yen(m['plan_amount'])} 円（税抜）。予備費とリスクの積みはまだ置いていない",
+                          "見積の原本に予備費・リスクの積み（名前・種類・開発の金額に掛ける率か金額・根拠・関係するリスク）を足すと、ここに積み方と金額を出す"])
+            return
+        add = sum(r["amount"] or 0 for r in rs_)
+        rows = [[r["name"], r["kind"], r["how"], _yen(r["amount"]), r["basis"] or "—", "・".join(r["risks"]) or "—"] for r in rs_]
+        rows += [["開発の金額（計画値・税抜）", "", "", _yen(m["plan_amount"]), "", ""],
+                 ["積みの合計", "", "", _yen(add), "", ""],
+                 ["社内の見込み（計画値 + 積み）", "", "", _yen(m["plan_amount"] + add), "", ""]]
+        paged_table(deck, f"予備費・リスクの積み: {len(rs_)} 件で {_yen(add)} 円（計画値の {add / m['plan_amount'] * 100:.1f}%）" if m["plan_amount"]
+                    else f"予備費・リスクの積み: {len(rs_)} 件で {_yen(add)} 円",
+                    ["名前", "種類", "積み方", "金額（円）", "根拠", "関係するリスク"], rows, [2.6, 1.2, 2.2, 1.8, 3.2, 1.6],
+                    ["l", "l", "l", "r", "l", "l"], detail=det, source=src,
+                    note="積みは客先向けの見積（PJ 計画書）の金額に入れない。社内の見込みとして管理する")
+    elif part == "gap":
+        rows = []
+        for g in m["gap"]:
+            if not any((g["plan_days"], g["calc_days"])):
+                continue
+            da = None if g["plan_amount"] is None or g["calc_amount"] is None else g["calc_amount"] - g["plan_amount"]
+            rows.append([g["name"], EST.d1(g["plan_days"]), _yen(g["plan_amount"]), EST.d1(g["calc_days"]), _yen(g["calc_amount"]),
+                         ("+" if da and da > 0 else "") + _yen(da) if da is not None else "—", g["reason"] or "未記入"])
+        d_all = res["amount"] - m["plan_amount"] if m["plan_amount"] else None
+        rows.append(["合計", EST.d1(m["plan_days"]), _yen(m["plan_amount"]), EST.d1(res["days"]), _yen(res["amount"]),
+                     ("+" if d_all and d_all > 0 else "") + _yen(d_all) if d_all is not None else "—", m["gap_total_reason"] or "未記入"])
+        miss = sum(1 for r in rows if r[-1] == "未記入")
+        paged_table(deck, f"計画値と算出の差: 計画値 {_yen(m['plan_amount'])} 円・算出 {_yen(res['amount'])} 円"
+                    + (f"（理由が未記入の行 {miss}）" if miss else ""),
+                    ["工程", "計画値（人日）", "計画値（円）", "算出（人日）", "算出（円）", "差（円）", "理由"], rows,
+                    [2.2, 1.3, 1.7, 1.3, 1.7, 1.7, 3.6], ["l", "r", "r", "r", "r", "r", "l"], detail=det, source=src,
+                    note="計画値は WBS ごとの工数の積み上げ × 1 人日の単価。算出は規模 × 作業日数 × 役割ごとの単金")
+    elif part == "basis":
+        rows = []
+        for r in EST.size_rows(e):
+            rows.append(["規模", f"{r.get('unit')} {EST.d1(EST._held(r))}", str(r.get("reason") or r.get("from") or "—"),
+                         "自社の判断" if r.get("override") is not None else "引用（画面一覧・機能要件から数えた）"])
+        wd = e.get("work_days") if isinstance(e.get("work_days"), dict) else {}
+        if wd:
+            rows.append(["作業日数の標準", f"{len(EST.types_of(e))} 種類", str(wd.get("basis") or "—"), _source_kind(wd.get("basis"))])
+        for r in (m["rates"].get("roles") or []):
+            if isinstance(r, dict):
+                rows.append(["単金", str(r.get("role")), str(r.get("basis") or "—"), _source_kind(r.get("basis"))])
+        if m["day_rate"]:
+            rows.append(["1 人日の単価（計画値）", f"{_yen(m['day_rate'])} 円", "計画値（WBS ごとの見積の工数）に掛ける単価。見積の原本に置いた値",
+                         "自社の判断"])
+        for x in m["internal_notes"]:
+            rows.append(["社内の前提", "", x, _source_kind(x)])
+        sb = e.get("scope_basis") if isinstance(e.get("scope_basis"), dict) else {}
+        rows.append(["承認の後に増えた分", "", str(sb.get("change_note") or EST.CHANGE_NOTE), "自社の判断（客先向けの前提にも出す）"])
+        paged_table(deck, f"前提と根拠: {len(rows)} 件（引用 {sum(1 for r in rows if r[3].startswith('引用'))}・"
+                    f"自社 {sum(1 for r in rows if r[3].startswith('自社'))}・架空 {sum(1 for r in rows if r[3].startswith('架空'))}）",
+                    ["区分", "値", "根拠・出典", "根拠の種類"], rows, [2, 2, 5.6, 2.6], ["l", "l", "l", "l"], detail=det, source=src)
+    elif part == "items":
+        rate = m["day_rate"]
+        rows = [[str(it.get("id") or "—"), str(it.get("wbs") or "—"), EST.d1(EST.num(it.get("effort_days"))),
+                 _yen(EST.num(it.get("effort_days")) * rate) if rate and EST.num(it.get("effort_days")) is not None else "—",
+                 str(it.get("basis") or "—")] for it in e.get("items") or [] if isinstance(it, dict)]
+        paged_table(deck, f"計画値の内訳: {len(rows)} 行で {EST.d1(m['plan_days'])} 人日・{_yen(m['plan_amount'])} 円",
+                    ["ID", "WBS", "工数（人日）", "金額（円）", "根拠"], rows or [["—", "—", "—", "—", "行が無い"]],
+                    [1.1, 1.1, 1.3, 1.7, 7], ["l", "l", "r", "r", "l"], detail=det, source=src)
+
+
+RENDERERS["estimate_internal"] = r_estimate_internal
+TYPE_LABEL["estimate_internal"] = "見積の内訳（社内用）"
 
 
 # ---------------------------------------------------------------- サブシステムごとに分けた版（tools/subsystems.py の slide_variant が足す枚）

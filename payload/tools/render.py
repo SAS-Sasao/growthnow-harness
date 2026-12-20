@@ -559,7 +559,13 @@ def file_stem(d: dict, ver: str) -> str:
     import re as _re
     name = str(d.get("file_name") or _re.sub(r"（.*?）|\(.*?\)", "", str(d.get("name", ""))))
     name = _re.sub(r'[\\/:*?"<>|\s]+', "", name) or "文書"
-    return f"{d['id']}_{name}"
+    return f"{'_' if internal_doc(d) else ''}{d['id']}_{name}"
+
+
+def internal_doc(d: dict) -> bool:
+    """社内向けの文書か（目録の audience: 社内。例 見積内訳）。ファイル名を _ で始め、Pages（tools/build_pages.py が _ で始まる名前を除く）と
+    成果物一覧（index.html・DOC-X01）に出さない。社内向けの _trace.html にだけ載せる。オーナー指摘 2026-12-20（単金は内部の管理）"""
+    return str(d.get("audience") or "") == "社内"
 
 
 # ---------------------------------------------------------------- HTML の表
@@ -1258,9 +1264,13 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
         if key == "items" and pathlib.PurePosixPath(rel).name == "functional-requirements.yaml" and isinstance(val, list):
             out.append(fr_table_html(doc))   # 業務 → 機能 → 処理概要（オーナー指摘 2026-12-20）
             continue
-        if key in estimate.HTML_KEYS and pathlib.PurePosixPath(rel).name == "estimate.yaml":
-            out.append(estimate.section_html(key, val, doc, esc, table))   # 見積の前提・単金・作業日数・算出（tools/estimate.py）
-            continue
+        if pathlib.PurePosixPath(rel).name == "estimate.yaml":   # 客先向けの見積: 金額のサマリと前提だけ（単金・作業日数・人日は社内用の見積内訳）
+            parts_ = estimate.customer_parts(key, val, doc, _FIG_DATA.get("plan"))
+            if parts_ is not None:
+                out.append(estimate.parts_html(parts_, esc, table))
+                continue
+            if key == "costs":
+                val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない（単価が単金になる）
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if notes.get(key):
             label += f'<p class="fig-note">{esc(notes[key])}</p>'
@@ -2168,6 +2178,8 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
     stages = legend.get("stages") or {}
     rows = []
     for d in catalog.get("documents") or []:
+        if internal_doc(d):   # 社内向けの文書は成果物一覧に載せない（_trace.html に載せる）
+            continue
         did = str(d.get("id", ""))
         letter = did[4:5]
         files = made.get(did, [])
@@ -2431,7 +2443,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     for d in catalog.get("documents") or []:
         rels = list(dict.fromkeys(r for p in d.get("parts") or [] for r in parts.get((d["id"], str(p["part"])), [])))
         if not d.get("parts") and "pptx" in (d.get("formats") or []) and d["id"] in slide_maps:   # 部を持たないスライドだけの文書: 対応表の原本で決める（部があれば部の原本で決める。共有の問合せ一覧だけでは作らない）
-            rels = [r for r in slides_lib().mapping_sources(slide_maps[d["id"]]) if (root / r).exists()]
+            srcs_ = slides_lib().mapping_sources(slide_maps[d["id"]])
+            # 主の原本（対応表の最初の原本。見積内訳なら見積の原本）が無ければ作らない（計画の原本だけでは作らない）
+            rels = [r for r in srcs_ if (root / r).exists()] if srcs_ and (root / srcs_[0]).exists() else []
         if d.get("each") or any(isinstance(p, dict) and p.get("view") for p in d.get("parts") or []):
             rels += [r for r in DESIGN.sources_of(d) if r not in rels]   # 詳細の設計書（specs/）も元に数える
         rels_of[d["id"]] = rels
@@ -2650,6 +2664,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
            f"{rev}</table></div>"
            '<h2 id="orphans">どの文書にも入っていない YAML</h2>'
            + ("<ul>" + "".join(f"<li>{src_link(root, o)}</li>" for o in orphans) + "</ul>" if orphans else "<p>無い</p>")
+           + '<h2 id="internal">社内向けの文書（成果物一覧と Pages に出さない）</h2>'
+           + ("<ul>" + "".join(f'<li>{esc(d["id"])} {doc_link(d, fs)}</li>' for d, fs in written if internal_doc(d)) + "</ul>"
+              if any(internal_doc(d) for d, _ in written) else "<p>無い</p>")
            + '<h2 id="warnings">様式との食い違い（警告）</h2>'
            + ("<ul>" + "".join(f"<li>{esc(w)}</li>" for w in warnings) + "</ul>" if warnings else "<p>無い</p>"))
     pages[TRACE] = page("原本との対応（社内向け）", trace)

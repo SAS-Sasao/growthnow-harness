@@ -82,7 +82,8 @@
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
-  python tools/spec_check.py --release req   # 要件のタグ（req/vN）を打てるか
+  python tools/spec_check.py --ready design  # 設計チームの入口: 要件定義が一通りできているか（tools/req_ready.py。足りなければ 1）
+  python tools/spec_check.py --release req   # 要件のタグ（req/vN。任意。客先の承認の記録を残したいときに打つ）を打てるか
   python tools/spec_check.py --release spec  # 設計のタグ（spec/vN）を打てるか
   python tools/spec_check.py --json          # hooks 用
 終了コード: エラーが 1 件でもあれば 1。
@@ -1766,8 +1767,14 @@ def main() -> int:
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--release", choices=["req", "spec"])
     ap.add_argument("--build", action="store_true", help="単体テストと単体テスト仕様の対応も見る")
+    ap.add_argument("--ready", choices=["design"], help="設計チームの入口で、要件定義が一通りできているかを確かめる（tools/req_ready.py）")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
+    if a.ready:
+        import req_ready
+        res = req_ready.check(pathlib.Path(a.root))
+        print(json.dumps(res, ensure_ascii=False, indent=1) if a.json else req_ready.to_markdown(res))
+        return 0 if res["ready"] else 1
     rep = run(pathlib.Path(a.root), a.release, a.build)
     if a.json:
         print(json.dumps({"errors": rep.errors, "warnings": rep.warnings}, ensure_ascii=False))

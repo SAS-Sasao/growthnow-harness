@@ -7,8 +7,8 @@
 
 | 調べること | コマンド | 既定への使い方 |
 |---|---|---|
-| フェーズゲートのタグ | `git tag --list 'req/v*' 'spec/v*' --sort=-v:refname` | 無ければ Q1 は初回、あれば改訂 |
-| 原本の YAML | `ls docs/01-requirements/*/` | 無ければ初回 |
+| 原本の YAML | `ls docs/01-requirements/*/ docs/02-design/*/` | 要件の原本が無ければ Q1 は初回。設計の原本か設計チームの実行の記録（`*-design.yaml`）があれば改訂（要件のタグは任意なので、タグの有無では決めない） |
+| 設計の凍結のタグ | `git tag --list 'spec/v*' --sort=-v:refname` | 実装の改訂の起点（要件のタグ `req/v*` は任意。あれば記録に併記するだけ） |
 | 前回の実行の記録 | `ls -t docs/00-project/runs/ \| head -1` を読む | `result: 中断` なら Q1 の先頭は「続き」。Q2〜Q4 は前回の答え |
 | 新しい問合せの回答 | `docs/01-requirements/shared/inquiries.yaml` の `回答済み` で `reflected_to` が空のもの | あれば Q1 の先頭は改訂、きっかけはその INQ |
 
@@ -21,7 +21,7 @@
 | Q3 | 環境 | 環境をどこに作るか（Q2 がインフラまで、または Q1 が PoC のときだけ聞く） | PoC は Vercel + Neon / AWS まで作る（反映は人の承認）/ 環境は作らない |
 | Q4 | 上限 | 実行時間の上限 | 180 分（既定）/ 90 分 / 360 分 |
 
-**Q1 の選択肢は 5 つあり、一度に出せるのは 4 つまで**: 既定の調べで当てはまらないものを 1 つ外して出す（前回の中断が無ければ「続き」、フェーズゲートのタグが無ければ「改訂」、`deliverables/` が空なら「壁打ち」を外す）。外したものも「その他」に書けば選べると一言添える
+**Q1 の選択肢は 5 つあり、一度に出せるのは 4 つまで**: 既定の調べで当てはまらないものを 1 つ外して出す（前回の中断が無ければ「続き」、設計の原本も設計チームの実行の記録も無ければ「改訂」、`deliverables/` が空なら「壁打ち」を外す）。外したものも「その他」に書けば選べると一言添える
 
 Q3 を聞かないときは 3 問で出す。
 
@@ -59,8 +59,10 @@ answers:
   deploy: local                   # local | poc | aws（実装チームのデプロイのモード。既定 local。tools/deploy_gate.py が止める）
   inputs: [samples/rfp/xxx.md]
   limit_minutes: 180
-trigger: 初回                      # 初回 / INQ-012 の回答 / req/v1 → req/v2 / 前回 20261219-1500-req の続き
-read_versions: {req: null, spec: null}
+trigger: 初回                      # 初回 / INQ-012 の回答 / 要件の直し（前回の設計が読んだ版から）/ 前回 20261219-1500-req の続き
+read_versions: {req: null, req_tag: null, spec: null}   # req: 設計チームが読んだ要件のコミットの SHA（引用符で囲む。spec_check --ready design が出す）。req_tag: HEAD に要件のタグがあれば
+ready: null                       # 設計チームの入口の確かめ。{result: そろっている | 足りない, lacking: [足りないもの], proceed: null}
+                                  # 足りないまま進めたとき proceed: {by: オーナー, said: 足りないまま進めて, at: "2026-12-21T09:00:00+09:00"}
 stages: []                        # 段ごとに {stage, ended, spec_check, review}
 changed_ids: []                   # 改訂のとき。tools/impact.py の結果
 decisions: []                     # この実行で起こした DC

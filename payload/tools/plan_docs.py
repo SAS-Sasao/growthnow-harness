@@ -732,7 +732,7 @@ def check(kind: str, doc, release: str | None = None, checklist: dict | None = N
     soft = "error" if strict else "warn"
     out: list[tuple[str, str, str]] = []
     if not exists or not isinstance(doc, dict) or not doc:
-        out.append((soft, code, f"{title}の原本（{k['file']}）が無い。要件の承認（req/vN）のフェーズゲートまでに書く"))
+        out.append((soft, code, f"{title}の原本（{k['file']}）が無い。設計に入る前に書く（設計チームの入口の確かめ spec_check --ready design が見る）"))
         return out
     for key in doc:
         if key not in k["keys"]:

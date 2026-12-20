@@ -1,5 +1,5 @@
 name: req-release
-# 要件の承認: 検査を通したときだけタグ req/vN を打つ。タグはこの workflow だけが打つ（人と AI は打たない）
+# 要件の承認（任意。客先の承認の記録を残したいときに打つ。設計チームはこのタグを待たない。2026-12-21）: 検査を通したときだけタグ req/vN を打つ。タグはこの workflow だけが打つ（人と AI は打たない）
 on:
   workflow_dispatch:
     inputs:

@@ -102,3 +102,20 @@ def test_実行の記録は文書の元にしない(tmp_path):
     (tmp_path / "docs/00-project/runs/20261219-1800-req.yaml").write_text("team: req\n", encoding="utf-8")
     res = render.render(tmp_path, tmp_path / "out", today="2026-12-19")
     assert res["orphans"] == []
+
+
+def test_既定は前回の設計チームが読んだ要件の版_SHA_から比べる(tmp_path):
+    root = make(tmp_path)
+    git(root, "tag", "-d", "req/v1")                                   # 要件のタグは任意。無くても比べられる
+    sha = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    runs = root / "docs/00-project/runs"
+    runs.mkdir(parents=True)
+    (runs / "20261221-0900-design.yaml").write_text(f'team: design\nread_versions: {{req: "{sha}", req_tag: null, spec: null}}\n', encoding="utf-8")
+    (runs / "20261221-1000-design.yaml").write_text("team: design\nread_versions: {req: null, spec: null}\n", encoding="utf-8")   # 読む前に止めた記録は飛ばす
+    p = root / "docs/01-requirements/02-business/business-requirements.yaml"
+    p.write_text(p.read_text(encoding="utf-8").replace("月末に締める", "20 日に締める"), encoding="utf-8")
+    res = impact.run(root, None, None)
+    assert res["from"] == sha and "20261221-0900-design.yaml" in res["from_note"]
+    assert [c["id"] for c in res["changed"]] == ["BR-001"]
+    assert impact.run(root, sha[:7], None)["changed"][0]["id"] == "BR-001"   # 短い SHA でも
+    assert "前回の設計チームが読んだ" in impact.to_markdown(res)

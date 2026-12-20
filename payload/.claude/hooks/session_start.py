@@ -47,7 +47,7 @@ context("SessionStart", "\n".join([
     "## 案件の状態（hooks H1）",
     f"- ブランチ: {git('branch', '--show-current') or '不明'}",
     f"- 案件の型: {ptype.group(1) if ptype else '不明'}",
-    f"- 要件の承認（最新のタグ）: {req_tag} / 設計の凍結: {spec_tag}",
+    f"- 要件の承認のタグ（任意）: {req_tag} / 設計の凍結: {spec_tag}",
     f"- 問合せ: {inq_all} 件（未回答 {inq_open} 件） / 未決（Q）: {q} 件 / 決定（DC）: {dc} 件",
-    "- 設計チームは承認した要件の版（req/vN）だけ、実装チームは凍結した仕様（spec/vN）だけを読む",
+    "- 設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む",
 ]))

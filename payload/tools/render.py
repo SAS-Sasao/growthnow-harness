@@ -1536,8 +1536,8 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
 def position_html(d: dict, at: str) -> str:
     if MAP and d["id"] not in MAP.get("docs", {}) and DB.partner(d) in MAP.get("docs", {}):   # 図では組の一覧の箱にまとめる文書
         text = DB.position_of(DESIGN, d, MAP)
-        if doc_map.fold(MAP, DB.partner(d)).get("folded"):   # 図は組の一覧の前後の列だけを開く（map_figure_html）。細い列の読み方を足す
-            text += doc_map.position_text(MAP, DB.partner(d), folded=True)[-1]
+        lid = DB.partner(d)   # 図は組の一覧を中心にする（map_figure_html）。図の読み方の文も一覧を主語にする
+        text += "".join(doc_map.figure_note(MAP["docs"][lid]["name"], folded=bool(doc_map.fold(MAP, lid).get("folded"))))
         return (f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>'
                 f'{map_figure_html(at, DB.partner(d), uid="dp")}')
     if not MAP or d["id"] not in MAP.get("docs", {}):

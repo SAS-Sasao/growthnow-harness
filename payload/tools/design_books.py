@@ -29,6 +29,7 @@ import data_std  # データ設計の標準（共通カラム・履歴テーブ�
 import doc_layout as DL
 import doc_map
 import doc_style as ST
+import func_design as FD
 import people
 
 DESIGN = "docs/02-design"
@@ -555,12 +556,14 @@ VIEW_SOURCES = {
     "entities": (("crud",), ("entities",)), "relations": ((), ("entities",)), "tables": ((), ("entities",)), "crud": (("crud",), ("entities",)),
     "modules": (("modules", "functions"), ()), "classes": (("modules",), ()),
     "arch_containers": (("architecture",), ()), "arch_crosscutting": (("architecture",), ()), "arch_sizing": (("architecture",), ()),
+    "arch_protection": (("architecture",), ()),
     "adr": (("architecture",), ()), "tech_stack": (("tech-stack",), ()),
     "it_scenarios": (("integration-tests",), ()), "it_patterns": (("integration-tests",), ()),
     "it_gherkin": (("integration-tests",), ("features",)),
     "businesses": (("functions", "screens", "reports", "batches", "interfaces", "crud"), ()),
-    "each:businesses": (("functions", "screens", "reports", "batches", "interfaces", "crud"), ("screens", "rules", "entities")),
-    "each:functions": (("functions", "crud", "screens", "batches"), ("rules", "openapi", "entities", "units")),
+    "each:businesses": (("functions", "screens", "reports", "batches", "interfaces", "crud", "function-specs", "architecture"),
+                        ("screens", "rules", "entities")),
+    "each:functions": (("functions", "crud", "screens", "batches", "architecture"), ("rules", "openapi", "entities", "units")),
     "each:batches": (("batches", "functions"), ()), "each:screens": (("screens", "functions"), ("screens",)),
     "each:reports": (("reports", "functions"), ()), "each:interfaces": (("interfaces", "functions"), ()),
     "mig_map": (("migration-mapping", "migration-design"), ("entities",)),
@@ -780,6 +783,11 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
     elif view == "arch_crosscutting":
         cols = [("項目", 18, "text"), ("決め事", 70, "text")]
         rows = [[s(c.get("topic")), s(c.get("decision")) or "TBD"] for c in m.items("architecture", "crosscutting")]
+    elif view == "arch_protection":   # 異常とデータの保護（オーナー指摘 2026-12-21。tools/func_design.py）
+        cols = [("No.", 5, "short"), ("項目", 16, "text"), ("方式", 12, "text"), ("どの処理で使うか（基準）", 34, "text"), ("決め事", 50, "text"),
+                ("使う処理の例", 26, "text"), ("ID", 8, "id")]
+        rows = [[list_no(x.get("id")), s(x.get("topic")), s(x.get("method")) or "—", s(x.get("when")) or "—", s(x.get("decision")) or "TBD",
+                 lines(x.get("applies")) or "—", s(x.get("id"))] for x in m.items("architecture", "data_protection")]
     elif view == "arch_sizing":
         cols = [("項目", 24, "text"), ("値", 24, "text"), ("根拠の非機能要件", 36, "text")]
         rows = [[s(c.get("item")), s(c.get("value")), _names(m, c.get("nf")) or "—"] for c in m.items("architecture", "sizing")]
@@ -1005,6 +1013,45 @@ class Book:
         ws = self.wb[self.toc[-1][1]]
         for i in range(5, 5 + max(len(pairs), 1)):   # 項目の列は見出しの色（項目と内容の表）
             ST.excel_header(ws.cell(row=i, column=1))
+
+    def extras(self, items: list[tuple]) -> None:
+        """直前の項目と内容のシートの下に、言葉の説明を補う図と表を足す（("figure", 見出し, PNG) / ("table", 見出し, [(項目, 内容)])）。"""
+        if not items:
+            return
+        import io
+
+        from openpyxl.drawing.image import Image as XLImage
+        from openpyxl.styles import Alignment, Font
+        ws = self.wb[self.toc[-1][1]]
+        r = ws.max_row + 2
+        from openpyxl.worksheet.pagebreak import Break
+        for it in items:
+            if it[0] == "figure":   # 図は頁の途中で切れないよう、新しい頁から
+                ws.row_breaks.append(Break(id=r - 1))
+            c = ws.cell(row=r, column=1, value=it[1])
+            c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
+            ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
+            r += 1
+            if it[0] == "figure":
+                try:
+                    img = XLImage(io.BytesIO(it[2]))
+                except Exception:   # 画像を読めない（Pillow が無い等）ときは載せない（文と表は残る）
+                    continue
+                k = min(1.0, 760 / img.width)
+                img.width, img.height = int(img.width * k), int(img.height * k)
+                ws.add_image(img, f"A{r}")
+                r += int(img.height / 20) + 2
+                continue
+            head = r
+            ws.cell(row=r, column=1, value="ID・名前")
+            ws.cell(row=r, column=2, value="内容")
+            for k, v in it[2]:
+                r += 1
+                ws.cell(row=r, column=1, value=k)
+                ws.cell(row=r, column=2, value=v).alignment = Alignment(wrap_text=True, vertical="top")
+            ST.excel_table(ws, head, 1, r, 2, label_col=True)
+            DL.fit_rows(ws, head + 1, r)
+            r += 2
 
     def sections(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, object]]]], base: str = "") -> None:
         """節を縦に並べるシート（業務の基本設計書の機能: 機能ごとの節）。1 節 = 見出しの行（節の名前）＋ 項目と内容の行。"""
@@ -1253,6 +1300,18 @@ def fn_book(m: Model, f: dict, path, rel, today, ver, d, map_model, project_name
             rrows.append([m.name(rid), "—", "（決定表がまだ無い）", "—"])
     bk.table("業務ルール", "この機能が当てはめる決まりを決定表で示す。1 行が 1 つの規則で、単体テストは規則ごとに 1 つ以上作る。",
              [("業務ルール", 22, "text"), ("規則", 6, "short"), ("条件", 44, "text"), ("結果", 36, "text")], rrows, base=rel)
+    b = FD.backend_of(f)
+    brows = [[str(k), s(st.get("kind")), s(st.get("what")), FD.step_target(m, st) or "—",
+              FD.protection_names(m, st.get("protection")) or "—", s(st.get("detail")) or "—", s(st.get("on_error")) or "—"]
+             for k, st in enumerate(FD.steps_of(f), 1)]
+    note = "。".join(x for x in (f"トランザクションの範囲: {s(b.get('transaction'))}" if s(b.get("transaction")) else "",
+                                 "異常とデータの保護: " + FD.protection_names(m, b.get("protection")).replace("\n", "・") if as_list(b.get("protection")) else "",
+                                 f"二重登録の防止: {s(b.get('idempotency'))}" if s(b.get("idempotency")) else "") if x)
+    bk.table("バックエンドの処理", "サーバーの側で行う処理を段の順に示す（入力の検査 → 業務ルール → 計算 → データの更新 → 外部 IF → 結果の返し方）。"
+             "基本設計書は段の順・更新するテーブルと順・トランザクションの範囲・使う保護の決め事までを決め、この表は段ごとの条件・更新のキー・"
+             "失敗したときの扱いまでを決める。表の下にトランザクションの範囲と保護の方式がある。",
+             [("No.", 5, "short"), ("段", 10, "short"), ("何をするか", 36, "text"), ("対象", 22, "text"), ("排他・保護", 20, "text"),
+              ("条件・キー（詳しく）", 36, "text"), ("失敗したとき", 28, "text")], brows, note=note, base=rel)
     urows = []
     for kind, ids in (("画面", f.get("screens")), ("バッチ", f.get("batches")), ("API", f.get("apis"))):
         for i in as_list(ids):
@@ -1343,19 +1402,33 @@ def screen_book(m: Model, sc: dict, path, rel, today, ver, d, map_model, project
             checks.append(f"{s(fld.get('min')) or '—'} 〜 {s(fld.get('max')) or '—'}")
         if values:
             checks.append(f"{values} のどれか")
-        frows.append([str(k), s(fld.get("name")), tname or "—", s(fld.get("length")) or digits or "—", "○" if fld.get("required") else "",
+        frows.append([str(k), s(fld.get("name")), s(fld.get("io")) or "入力", tname or "—", s(fld.get("length")) or digits or "—", "○" if fld.get("required") else "",
                       s(fld.get("default")) or "—", "\n".join(checks) or "—", s(fld.get("maps_to")) or "—"])
-    bk.table("項目定義", "画面の項目ごとに、型・桁・必須・初期値・入力のチェックと、値を置くエンティティの属性を示す。入力のチェックは単体テストの出どころになる。",
-             [("No.", 5, "short"), ("項目", 20, "text"), ("型", 10, "text"), ("桁", 6, "short"), ("必須", 6, "short"), ("初期値", 12, "short"),
+    bk.table("項目定義", "画面の項目ごとに、入力か表示か・型・桁・必須・初期値・入力のチェックと、値を置くエンティティの属性を示す。入力のチェックは単体テストの出どころになる。",
+             [("No.", 5, "short"), ("項目", 20, "text"), ("入出力", 8, "short"), ("型", 10, "text"), ("桁", 6, "short"), ("必須", 6, "short"), ("初期値", 12, "short"),
               ("入力のチェック", 30, "text"), ("エンティティの属性", 24, "text")], frows, base=rel)
+    conds = FD.conditions(det)
+    lst = FD.list_spec(det)
+    if conds or lst or FD.is_search_screen(m, sc):   # 検索の画面（オーナー指摘 2026-12-21「受注番号だけでは利用しづらい」）
+        bk.table("検索条件", "この画面で探すときの条件と、探し方（一致・部分一致・範囲・選択）・初期値・照らすエンティティの属性を示す。"
+                 "番号だけでなく、日付の範囲・担当者・取引先・商品・状態でも探せるようにする。",
+                 [("No.", 5, "short"), ("条件", 22, "text"), ("探し方", 12, "short"), ("初期値", 20, "text"), ("必須", 6, "short"),
+                  ("エンティティの属性", 26, "text"), ("補足", 26, "text")],
+                 [[str(k), s(c.get("name")), s(c.get("kind")) or "—", s(c.get("default")) or "—", "○" if c.get("required") else "",
+                   s(c.get("maps_to")) or "—", s(c.get("note")) or "—"] for k, c in enumerate(conds, 1)], base=rel)
+        bk.kv("一覧", "検索の結果を出す一覧の列（出力の項目）・並び順・件数（1 ページの件数と出せる上限）を示す。",
+              [("一覧の列", "・".join(s(x) for x in as_list(lst.get("columns"))) or EMPTY), ("並び順", FD.sort_text(lst) or EMPTY),
+               ("件数", FD.page_text(lst) or EMPTY), ("一覧から移る先", s(lst.get("next") and m.name(lst.get("next"))) or "—")], base=rel)
     msgs = {s(x.get("id")): x for x in det.get("messages") or [] if isinstance(x, dict)}
     erows = []
     for k, e in enumerate([x for x in det.get("events") or [] if isinstance(x, dict)], 1):
         mm = msgs.get(s(e.get("message")))
-        erows.append([str(k), s(e.get("trigger")), s(e.get("action")), m.ref(e.get("next")) if s(e.get("next")) else "（この画面のまま）",
+        erows.append([str(k), s(e.get("trigger")), s(e.get("action")), "\n".join(m.name(x) for k2 in ("api", "fn") for x in as_list(e.get(k2))) or "—",
+                      m.ref(e.get("next")) if s(e.get("next")) else "（この画面のまま）",
                       s(mm.get("text")) if mm else (s(e.get("message")) or "—")])
-    bk.table("動き", "ボタンを押したとき・画面を開いたときなどに、何をしてどの画面へ移るかを示す。",
-             [("No.", 5, "short"), ("きっかけ", 22, "text"), ("処理", 40, "text"), ("移る先", 24, "text"), ("メッセージ", 30, "text")], erows, base=rel)
+    bk.table("動き", "ボタンを押したとき・画面を開いたときなどに、何をして（呼ぶ API・機能）どの画面へ移るかを示す。",
+             [("No.", 5, "short"), ("きっかけ", 20, "text"), ("処理", 34, "text"), ("呼ぶ API・機能", 22, "text"), ("移る先", 22, "text"),
+              ("メッセージ", 28, "text")], erows, base=rel)
     bk.table("メッセージ", "この画面が出すメッセージの文言と、出す時を示す。",
              [("No.", 5, "short"), ("種類", 10, "short"), ("文言", 50, "text"), ("出す時", 34, "text")],
              [[list_no(x.get("id")) if s(x.get("id")) else str(k), s(x.get("kind")), s(x.get("text")), s(x.get("when")) or "—"]
@@ -1548,6 +1621,49 @@ def _io_names(v) -> str:
     return "・".join(s(x.get("name") if isinstance(x, dict) else x) for x in as_list(v) if s(x.get("name") if isinstance(x, dict) else x))
 
 
+def backend_blocks(m: Model, fns: list[dict], detail: bool = False) -> list[tuple[str, list[tuple[str, object]]]]:
+    """機能ごとのバックエンドの処理の節（業務ごとの基本設計書）。段は「1. 検査」の形で、更新はテーブルと操作を添える。"""
+    out = []
+    for f in fns:
+        fid = s(f.get("id"))
+        b = FD.backend_of(f)
+        pairs: list[tuple[str, object]] = []
+        for k, st in enumerate(FD.steps_of(f), 1):
+            tgt = FD.step_target(m, st)
+            pairs.append((f"{k}. {s(st.get('kind'))}", s(st.get("what")) + (f"\n（{tgt.replace(chr(10), '・')}）" if tgt else "")))
+        if not pairs:
+            pairs.append(("処理", "（バックエンドの処理の原本にまだ無い）"))
+        pairs += [("トランザクションの範囲", s(b.get("transaction")) or "—"),
+                  ("異常とデータの保護", FD.protection_names(m, as_list(b.get("protection"))
+                                                     + [p for st in FD.steps_of(f) for p in as_list(st.get("protection"))]) or "—"),
+                  (m.set_name("functions", "機能詳細設計書"), _link(m, "functions", fid))]
+        out.append((m.ref(fid), pairs))
+    return out
+
+
+def screen_io_pairs(m: Model, sc: dict) -> list[tuple[str, object]]:
+    """画面の入出力（業務ごとの基本設計書の画面の節）。入力・出力の項目は fields の io（入力 / 表示）、出力は一覧の列も。"""
+    rid = s(sc.get("id"))
+    det = m.screen_details.get(rid) or {}
+    flds = [f for f in det.get("fields") or [] if isinstance(f, dict)]
+    ins = [s(f.get("name")) for f in flds if s(f.get("io")) != "表示"]
+    outs = [s(f.get("name")) for f in flds if s(f.get("io")) in ("表示", "入力と表示")]
+    lst = FD.list_spec(det)
+    pairs: list[tuple[str, object]] = [
+        ("目的", s(det.get("purpose") or sc.get("purpose")) or (f"{_names_inline(m, sc.get('fn'))}を行う" if as_list(sc.get("fn")) else "—")),
+        ("使う人", m.who(sc.get("roles") or sc.get("users")) or "—"),
+        ("入力の項目", "・".join(ins) or "—"),
+        ("出力の項目（一覧の列）", "・".join([s(x) for x in as_list(lst.get("columns"))] + outs) or "—")]
+    conds = FD.conditions(det)
+    if conds or FD.is_search_screen(m, sc):
+        pairs += [("検索条件", "・".join(FD.condition_text(c) for c in conds) or "（原本にまだ無い）"),
+                  ("並び順と件数", "。".join(x for x in (FD.sort_text(lst), FD.page_text(lst)) if x) or "（原本にまだ無い）")]
+    pairs += [("移る先", "・".join(m.name(x) for x in as_list(sc.get("next"))) or "—"),
+              ("呼ぶ機能・API", "・".join(m.name(x) for x in FD.calls_of(det)) or _names_inline(m, sc.get("fn")) or "—"),
+              ("詳細設計書", _link(m, "screens", rid))]
+    return pairs
+
+
 def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_name) -> None:
     """業務ごとの基本設計書（1 業務 1 ファイル）。この業務の機能・画面・帳票・バッチ・外部 IF・データを「何をするか」まで書く。
     入力のチェック・決定表・項目の型と桁・エラーの文言などの詳しい中身は、各行の詳細設計書（リンク）に任せる。該当の無いシートは作らない。"""
@@ -1562,7 +1678,15 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
     if g.get("about"):
         cover.append(("業務の説明", g["about"]))
     bk = Book(f"{d['name']}　{g['name']}", cover + [("版", ver), ("更新日", today)], about_pairs(d), position_of(m, d, map_model))
-    # 1. 業務の概要: この業務に入るものの一覧と要件との対応
+    # 1. 機能仕様: この業務（受注機能・出荷機能・商品マスタ機能など）を言葉で説明する（オーナー指摘 2026-12-21。表の羅列だけにしない）
+    sp = FD.spec_of(m, g)
+    extras = FD.spec_extras(m, g, sp) if sp else []
+    bk.kv("機能仕様", f"業務「{g['name']}」の機能を、目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外の順に言葉で説明する。"
+          + ("言葉で伝わりにくい所は、下の図と表で補う（処理の流れの F1… は図と表と同じ ID）。" if extras else "")
+          + "1 つずつの機能・画面の中身は、この後のシートと詳細設計書にある。",
+          [(n, (FD.flow_lines(sp) if k == "flow" else FD.text_lines(sp.get(k))) or EMPTY) for k, n in FD.SPEC_ITEMS], base=rel)
+    bk.extras(extras)
+    # 2. 業務の概要: この業務に入るものの一覧と要件との対応
     rows = []
     for kind, label, ids in (("functions", "機能", g["functions"]), ("screens", "画面", g["screens"]), ("reports", "帳票", g["reports"]),
                              ("batches", "バッチ", g["batches"]), ("interfaces", "外部 IF", g["interfaces"])):
@@ -1602,18 +1726,14 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
     if blocks:
         bk.sections("機能", "機能ごとに、何を受け取り何を作るか（処理の概要・入力・出力）と、当てはめる業務ルールの名前を示す。"
                     "処理の手順・決定表・エラーの扱いは詳細設計書にある。", blocks, base=rel)
+        bk.sections("バックエンドの処理", "機能ごとに、サーバーの側で行う処理を、入力の検査 → 業務ルール → 計算 → データの更新（どのテーブルをどの順で）"
+                    "→ 外部 IF → 結果の返し方の順に示し、トランザクションの範囲と、方式設計書の異常とデータの保護のどの決め事を使うかを添える。"
+                    "段ごとの条件・更新のキー・失敗したときの扱いは機能詳細設計書にある。", backend_blocks(m, [fns.get(r) or {"id": r} for r in g["functions"]]),
+                    base=rel)
     if g["screens"]:
-        rows = []
-        for rid in g["screens"]:
-            x = scs.get(rid) or {}
-            det = m.screen_details.get(rid) or {}
-            items = "・".join(s(f.get("name")) for f in det.get("fields") or [] if isinstance(f, dict))
-            rows.append([list_no(rid), m.ref(rid), m.who(x.get("roles") or x.get("users")) or "—",
-                         s(det.get("purpose") or x.get("purpose")) or (f"{_names_inline(m, x.get('fn'))}を行う" if as_list(x.get("fn")) else "—"),
-                         items or "—", _names(m, x.get("next")) or "—", _link(m, "screens", rid)])
-        bk.table("画面", "この業務の画面と、画面に並ぶ項目の名前・移る先を示す。項目の型と入力のチェック・ボタンの動き・メッセージは詳細設計書にある。",
-                 [("No.", 5, "short"), ("画面", 26, "text"), ("使う人", 16, "text"), ("目的", 34, "text"), ("主な項目", 34, "text"),
-                  ("移る先", 22, "text"), ("詳細設計書", 28, "link")], rows, base=rel)
+        bk.sections("画面", "この業務の画面ごとに、入力の項目・出力の項目（一覧の列）・検索条件・並び順と件数・移る先・呼ぶ機能と API を示す。"
+                    "項目の型と入力のチェック・ボタンの動き・メッセージは詳細設計書にある。",
+                    [(f"{k}. {m.ref(rid)}", screen_io_pairs(m, scs.get(rid) or {"id": rid})) for k, rid in enumerate(g["screens"], 1)], base=rel)
     if g["reports"]:
         bk.table("帳票", "この業務で出す帳票と、出し方・主な項目を示す。項目の出どころと編集は詳細設計書にある。",
                  [("帳票", 24, "text"), ("出し方", 20, "text"), ("形式", 12, "text"), ("使う人", 16, "text"), ("主な項目", 34, "text"),

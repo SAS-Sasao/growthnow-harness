@@ -9,11 +9,18 @@
   D  設計書のつながり（§5.4）。詳細設計書の中身（オーナー 2026-12-20）: D4 画面詳細設計書（項目・動き・メッセージ）/
      D5 IF 詳細設計書（項目の対応・エラー・再送）/ D6 結合テスト（シナリオ・パターン・期待値・IF の網羅）/
      D7 機能詳細設計書・バッチ詳細設計書（入力・処理・出力・失敗の扱い）/
-     D8 業務ごとの基本設計書の分け方（業務に入らず共通に落ちる機能・画面）
+     D8 業務ごとの基本設計書の分け方（業務に入らず共通に落ちる機能・画面）/
      データ設計の標準（templates/standards/data.yaml。tools/data_std.py。オーナー指摘 2026-12-21）: D9 共通カラム / D10 履歴の持ち方 /
      D11 エンティティの名前（「の」はエラー・明細の名前）/ D12 網羅（概念のエンティティ・業務の状態 → 状態の列）/
      D13 正規化（繰り返しの列・マスタの属性の写し）/ D14 ER（主キー・外部キーの先・孤立）/ D15 規模の目安。
-     形の誤りはエラー、ほかは警告（設計の承認 --release spec ではエラー）
+     形の誤りはエラー、ほかは警告（設計の承認 --release spec ではエラー）/
+     D16〜D18（オーナー指摘 2026-12-21。tools/func_design.py）: D16 異常とデータの保護（方式設計書のトランザクションの境界・
+     排他（楽観ロックか悲観ロックか）・途中で止まったとき・バッチの再開・二重登録の防止）/ D17 画面の入出力（検索条件が
+     番号 1 つだけ・日付の範囲が無い・一覧の列・並び順・件数・呼ぶ API）/ D18 業務ごとの機能仕様（言葉の説明）と
+     機能ごとのバックエンドの処理（検査 → 業務ルール → 計算 → 更新 → 外部 IF → 返す・トランザクションの範囲・保護の方式）/
+     D19〜D21（オーナー指摘 2026-12-21。tools/design_trace.py）: D19 要件が設計の部品に落ちていない / D20 落とし込みが粗い
+     （要件の入出力の項目・例外が設計に無い・要件の文を写しただけ）/ D21 機能ごとの実装できるかの点検（型・入力の検査・
+     決定表の中身・エラー・API の要求と応答・権限）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
   TC テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」。設計の原本 functions.yaml がある案件だけ）:
@@ -124,7 +131,7 @@ import data_std  # noqa: E402  （データ設計の標準。D9〜D15。オー�
 ID_RE = re.compile(
     r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
     r"FN-\d{3}|NF-\d{2}|AR-\d{2}|IS-\d{2}|RK-\d{2}|ES-\d{2}|BT-\d{2}|SC-\d{3}|RP-\d{2}|"
-    r"IF-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2}|CE-\d{3}|DA-\d{2})\b"
+    r"IF-\d{2}|DP-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2}|CE-\d{3}|DA-\d{2})\b"
 )
 # 外部キーとして ID を持つ項目の名前
 REF_KEYS = {
@@ -273,6 +280,10 @@ class Repo:
         for a in (self.req.get("data-model.yaml") or {}).get("areas") or [] if dmw else []:   # データモデル（概念）の主題領域（DA-NN）
             if isinstance(a, dict):
                 self.define(a.get("id"), dmw)
+        aw = self.dp("architecture.yaml") if "architecture.yaml" in self.design else ""
+        for x in (self.design.get("architecture.yaml") or {}).get("data_protection") or [] if aw else []:   # 異常とデータの保護（DP-NN）
+            if isinstance(x, dict):
+                self.define(x.get("id"), aw)
         for eid, e in self.entities.items():
             self.define(eid, e["_file"])
         for rid, r in self.rules.items():
@@ -650,15 +661,18 @@ def check_screen_details(repo: Repo, rep: Report):
                 rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」のメッセージ {e['message']} が messages に無い")
 
 
-def check_interface_details(repo: Repo, rep: Report):
-    """D5 IF 詳細設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。"""
+def check_interface_details(repo: Repo, rep: Report, release: str | None = None):
+    """D5 IF 詳細設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。
+    入出力の項目（fields）は必須（オーナー指摘 2026-12-21「IF 情報足りなくね？」）: 無ければ設計の承認 --release spec ではエラー。"""
     for itf in items_of(repo.d("interfaces.yaml")):
         iid = itf.get("id")
         if not itf.get("fields"):
-            rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} に項目の対応（fields）が無い")
+            (rep.err if release == "spec" else rep.warn)("D5", repo.dp("interfaces.yaml"), f"{iid} に入出力の項目の対応（fields）が無い（相手の項目・型・桁・必須・こちらの項目）")
         for f in itf.get("fields") or []:
             if isinstance(f, dict) and not (f.get("to") or f.get("from")):
                 rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} の項目「{f.get('name')}」にこちらの項目（to / from）が無い")
+            if isinstance(f, dict) and not f.get("type"):
+                rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} の項目「{f.get('name')}」に型・桁（type）が無い")
         if not itf.get("errors"):
             rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} にエラーの扱い（errors）が無い")
         if not itf.get("retry"):
@@ -727,6 +741,20 @@ def check_business_groups(repo: Repo, rep: Report):
                      "（機能要件に業務要件をつなぐか、画面に業務を書くか、行に business で業務の名前を書く）")
 
 
+def check_func_design(repo: Repo, rep: Report, release: str | None):
+    """D16〜D18 異常とデータの保護・画面の入出力・機能仕様とバックエンドの処理（tools/func_design.py。文書と同じ読み方）。"""
+    if not items_of(repo.d("functions.yaml")):
+        return
+    import design_books as DB
+    import func_design as FD
+    m = DB.Model(repo.root, repo.catalog, repo.project)
+    root = repo.root / "templates/checklists"
+    for level, code, where, msg in FD.checks(m, release, protection_path=(root / "data-protection.yaml") if (root / "data-protection.yaml").exists() else None,
+                                              screens_path=(root / "common-screens.yaml") if (root / "common-screens.yaml").exists() else None,
+                                              standard_path=(repo.root / "templates/standards/data.yaml") if (repo.root / "templates/standards/data.yaml").exists() else None):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+
+
 def parse_features(repo: Repo, rep: Report):
     """シナリオごとのタグを返す。gherkin-official があれば構文も検査する。"""
     out = []
@@ -770,6 +798,13 @@ def parse_features(repo: Repo, rep: Report):
                     out.append((rel, s, ftags + pend, 1))
                     pend = []
     return out
+
+
+def check_design_trace(repo: Repo, rep: Report, release: str | None):
+    """D19〜D21 要件からアプリの設計への落とし込み・落とし込みの粗さ・機能ごとの実装できるかの点検（tools/design_trace.py）。"""
+    import design_trace
+    for level, code, where, msg in design_trace.check(repo, release):
+        rep.add(level, code, where, msg)
 
 
 def check_gherkin(repo: Repo, rep: Report, release: str | None):
@@ -1780,11 +1815,13 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
         check_release_spec_inquiries(repo, rep)
     check_design(repo, rep)
     check_screen_details(repo, rep)
-    check_interface_details(repo, rep)
+    check_interface_details(repo, rep, release)
     check_integration_tests(repo, rep)
     check_function_details(repo, rep)
     check_business_groups(repo, rep)
     data_std.check(repo, rep, release)
+    check_func_design(repo, rep, release)
+    check_design_trace(repo, rep, release)
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep, release)
     check_test_trace(repo, rep, release)

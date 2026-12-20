@@ -17,6 +17,7 @@ color: green
 
 ## 書くもの
 - `docs/02-design/01-functions/functions.yaml`・`batches.yaml`（同じディレクトリ）
+- `docs/02-design/08-migration/migration-tools.yaml`（移行ツール設計書 DOC-D27 の元。data-architect が移行設計の tools に置いたツールを、同じ ID で広げる）
 - `specs/design/{業務}/rules/*.yaml`
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
@@ -25,6 +26,7 @@ color: green
 - 機能 ID は要件から引き継ぐ（新しく付けない）
 - 業務ルールは決定表にし、規則（`R1`…）ごとに 1 行
 - 機能設計書の元として、機能ごとに `input`・`process`・`output`・`errors`（コード・起きるとき・メッセージ・扱い）を書く。バッチは `process`・`errors`・`rerun` を書く（D7）
+- 移行ツールはバッチと同じ形で、ツールごとに `trigger`・`input`・`output`・`process`・`errors`・`rerun`（何度流しても同じ結果になるか）・`verify` を書く（欠けは Z5）。ツールを足すときは移行設計の tools に先に置いてもらう
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/function-designer.yaml` に、id `C-FD-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-FD-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

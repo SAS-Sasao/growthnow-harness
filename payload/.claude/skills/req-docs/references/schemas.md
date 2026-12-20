@@ -1100,9 +1100,26 @@ defects:
   tool: 課題の台帳                   # 起票の場所
   flow: [{step: 起票, who: 見つけた人, what: 台帳に起こす, within: すぐ}]
   severity: [{level: 重大, definition: 業務が止まる, fix_by: 当日, gate_rule: 残っていればフェーズゲートを通さない}]
-quality:
+quality:                             # 品質の目標（障害の割合・テストの合格率・非機能の品質の 3 つ ＋ そのほかの指標）
   policy: 仮の値は結合テストの途中で実績と比べて見直す
-  targets: [{level: 結合テスト, metric: 不具合の密度, target: 1 KLOC あたり 3〜6 件, basis: "", status: 仮}]   # 数値は basis（出典）か status: 仮（Z1）
+  targets: [{level: 単体テスト, metric: 命令の網羅率, target: 80% 以上, basis: "", status: 仮}]   # そのほかの指標。数値は basis（出典）か status: 仮（Z1）
+  defect_rate:                       # 障害の割合と密度。結合テストと総合テストの行は必須（Z4）
+    - {level: 結合テスト, rate: 5% 以内, density: 1 機能あたり 1.0 件以内, when_over: 原因を調べて設計の見直しかテストの追加を決める,
+       basis: "IPA/SEC「ソフトウェア開発データが語るメッセージ 2015」のテスト検出能率の中央値 約 0.048 件／テストケース", status: 仮}
+  counting: []                       # 任意。数え方を変えるとき [{metric, numerator, denominator, unit}]。無ければ既定
+                                     # （割合 = 障害の件数 ÷ 実行したテストケースの数、密度 = 障害の件数 ÷ 機能の数）
+  pass_rate:                         # テストの合格率（フェーズゲートの判定）
+    levels: [結合テスト, 総合テスト] # 任意。既定は結合テスト・総合テスト
+    target: 100%                     # 目標
+    floor: 95%                       # 最低ライン。下回れば不合格。上回っても業務に影響のある不合格が 1 件でもあれば不合格
+    no_impact: [低]                  # 業務に影響の無い不合格と見なす重要度（defects.severity の level。その gate_rule は「通す」側であること）
+    count: ""                        # 任意。合格率の数え方（既定: 合格したテストケース ÷ 計画したテストケース。未実行・保留は合格に数えない）
+  nonfunctional:                     # 非機能の品質。目標は非機能要件の target を引く（target を書けばそちらを出す）
+    - {metric: 画面の応答の時間, req: [NF-10]}             # 総合テストの観点表の行（req が同じ観点）につなぐ
+    - {metric: 稼働率, req: [NF-02], note: 稼働率に直すと約 99.7%}
+    - {metric: バッチの処理の時間, note: 夜間の処理が無い}   # req が無い = 「要件に無い」と出る。注に理由が無ければ Z4 の警告
+    # 画面の応答の時間・バッチの処理の時間・稼働率・計画停止・再開までの時間（RTO）・データを戻せる時点（RPO）の 6 つは、
+    # 行が無いと「要件に無い」の行を足して出す（Z4 の警告）
 deliverables: [{level: 結合テスト, doc: 結合テスト仕様書, made_in: 基本設計, author: 開発側の設計チーム, approver: ""}]
 system_test:                         # 総合テスト計画
   policy: システムでやる要件ごとに観点を置く
@@ -1128,8 +1145,8 @@ policy:
   reasons: [二重入力を避ける]        # この方式にする理由
 targets: [{kind: データ, what: マスタと取引, how: 取り出して変換し取り込む, note: ""}]   # kind はデータ・業務・システム・利用者
 data_policy: 件数と金額で突き合わせる
-data:                                # 移すデータ（図の左右の箱）
-  - {name: 商品のマスタ, source: いまのパッケージ, count: "45,000", when: 先に移す, owner: [SH-15],
+data:                                # 移すデータ（図の左右の箱）。id は設計の移行設計書（DOC-D04）のまとまりが指す（無いと Z5）
+  - {id: MP-01, name: 商品のマスタ, source: いまのパッケージ, count: "45,000", when: 先に移す, owner: [SH-15],
      transform: 分類の欄を足す, cleansing: 販売をやめた商品は移さない, verify: 件数の突き合わせ}   # クレンジングしないときは「しない」と理由
 rehearsals: [{name: 1 回目, date: 2027-11-13〜14, scope: 全データ, purpose: 手順が通るか, criteria: 件数の差の理由が分かる}]
 cutover:
@@ -1146,10 +1163,14 @@ after: [{what: 1 週間の受注と請求, how: 件数を比べる, who: 経理,
 ```
 
 - 人の列（`owner`・`approver`・`who`・`author`・`to`）は SH の ID でも文字でもよい（ID は呼び名で出す）
-- spec_check（Q。PJ 計画 `plan.yaml` がある案件だけ見る）:
+- spec_check（Z。PJ 計画 `plan.yaml` がある案件だけ見る）:
   - Z1（警告。`--release req` ではエラー）: 全体テスト計画が無い・記載事項の空き・単体・結合・総合・受入の段の欠け。（エラー）: 知らない項目・段の名前の無い行。（警告）: 品質の目標に根拠も「仮」も無い
   - Z2（エラー）: 観点が要件の原本に無い ID を指す・確かめない要件が原本に無い。（警告。`--release req` ではエラー）: 観点の無いシステムの要件（システムでやる業務要件と非機能要件の全件を数える）・観点の要件・観点・合否の基準の欠け・確かめない理由が無い
   - Z3（警告。`--release req` ではエラー）: 移行計画が無い・記載事項の空き・判断の段が無い・判断の基準の欠け。（エラー）: 知らない項目・切り替えの時刻の前後が逆。（警告）: 方式が一括でも段階でもない
-- 手で見るとき: `uv run python tools/plan_docs.py --check [test|migration]`（検査）・`uv run python tools/plan_docs.py test`（節を Markdown で出す）
+  - Z4 品質の目標の中身（3 つの節が空かどうかは Z1 の記載事項 7.2〜7.4 が見る。案件の記載事項の写しが古くその項目が無いときは Z4 が言う）。（警告。`--release req` ではエラー）: 障害の割合に結合テスト・総合テストの行が無い・上限に % が無い・合格率の目標か最低ラインに % が無い・業務に影響の無い不合格と見なす重要度が無い。（エラー）: 最低ラインが目標より高い・その重要度が重要度の表に無いか「フェーズゲートを通さない」になっている・非機能の指標が要件の原本に無い ID を指す。（警告）: 密度・根拠の欠け・重要度の表で通す重要度が業務に影響の無い不合格に入っていない・標準の 6 指標の欠け・要件に無い指標に理由が無い・非機能要件でない ID・総合テストの観点の無い指標
+- 総合テストの観点表の No（Excel と HTML）は観点の並びの番号で、非機能の品質の表が「No.18」の形で指す
+- 全体テスト計画書の品質の目標の節は 4 つ（品質の目標の要約とそのほかの指標・障害の割合と密度・テストの合格率とフェーズゲートの判定・非機能の品質）。PJ 計画書の PJ の目標の表の下には、この要約と全体テスト計画書への参照の 1 文が自動で付く（`plan_docs.quality_note`）
+- 移行計画から下（基本設計の移行設計書 DOC-D04・データ移行の対応表 DOC-D10、詳細設計の移行ツール設計書 DOC-D27）は設計チームが書く。形は design-docs の `schemas.md`「移行の設計」、検査は Z5（設計の原本がある案件だけ。`--release spec` ではエラー）
+- 手で見るとき: `uv run python tools/plan_docs.py --check [test|migration|migdesign]`（検査）・`uv run python tools/plan_docs.py test`（節を Markdown で出す）
 - 見本: 最小の例は `tests/tools/test_plan_docs.py` の `TEST`・`MIG`
 

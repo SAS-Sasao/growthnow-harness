@@ -1,0 +1,138 @@
+# 移行設計書（DOC-D04）のスライドの対応表（オーナー指摘 2026-12-20 昼「設計の中に移行ツールの設計が入っていないかも」）
+#
+# tools/render_slides.py がこの表に従って、原本 migration-design.yaml から移行設計書の pptx を作る（HTML と同じ文書 ID を共有）。
+# 節の中身（文と表）は tools/plan_docs.py の節（module: plan_docs、kind: migdesign、part は節の名前。節の定義は tools/mig_design.py）で、
+# HTML と同じ組み立てを使う。項目の単位の対応（データ移行の対応表 DOC-D10）とツールごとの設計（移行ツール設計書 DOC-D27）は Excel にある。
+# - covers: このスライドが受け持つ記載事項の ID（DM: は templates/checklists/migration-design.yaml）
+document:
+  id: DOC-D04
+  title: 移行設計書（スライド）
+  file_name: 移行設計書
+
+checklists:
+  - file: migration-design.yaml
+    prefix: "DM:"
+    required: true
+    excluded: []
+
+slides:
+  - type: chapter
+    title: 移行の方式と対象
+
+  - type: manage
+    module: plan_docs
+    kind: migdesign
+    part: policy
+    title: 移行の方式とその実現
+    lead: 移行計画書で決めた方式を、どの置き場とどのやり直しの仕方で実現するかを示す。表は移行計画書との対応である。
+    source: docs/02-design/08-migration/migration-design.yaml
+    detail: DOC-D04 第 1 部
+    source_label: migration-design.yaml の policy
+    covers: ["DM:W.1", "DM:W.1.*"]
+
+  - type: manage
+    module: plan_docs
+    kind: migdesign
+    part: sets
+    title: "移行の対象: {n} のまとまりと件数"
+    lead: 移すデータのまとまりごとに、いまの置き場・件数の見込み・入れる先のエンティティ・入れ方を示す。
+    source: docs/02-design/08-migration/migration-design.yaml
+    detail: DOC-D04 第 1 部
+    source_label: migration-design.yaml の sets
+    covers: ["DM:W.2", "DM:W.2.*"]
+
+  - type: manage
+    module: plan_docs
+    kind: migdesign
+    part: entities
+    title: いまのデータと新しいエンティティの対応
+    lead: いまの表と新しいエンティティの対応を、エンティティの単位で示す。項目の単位はデータ移行の対応表にある。
+    source: docs/02-design/08-migration/migration-design.yaml
+    detail: DOC-D04 第 1 部・DOC-D10
+    source_label: migration-design.yaml の sets と migration-mapping.yaml
+    covers: ["DM:W.3", "DM:W.3.*"]
+
+  - type: chapter
+    title: 変換と読み替え
+
+  - type: manage
+    module: plan_docs
+    kind: migdesign
+    part: rules
+    title: "変換と洗い替えのルール: {n} 件"
+    lead: 移すときにデータをどう変え、何を外し、入れ直すか足すかを示す。
+    source: docs/02-design/08-migration/migration-design.yaml
+    detail: DOC-D04 第 2 部
+    source_label: migration-design.yaml の rules
+    covers: ["DM:W.4", "DM:W.4.1"]
+
+  - type: manage
+    module: plan_docs
+    kind: migdesign
+    part: codes
+    title: "コードの読み替え: {n} 件"
+    lead: いまのシステムのコードを新しいシステムのコードに読み替える表と、それを誰が作るかを示す。
+    source: docs/02-design/08-migration/migration-design.yaml
+    detail: DOC-D04 第 2 部
+    source_label: migration-design.yaml の codes
+    covers: ["DM:W.4.2"]
+
+  - type: chapter
+    title: 移行ツールと手順
+
+  - type: manage
+    module: plan_docs
+    kind: migdesign
+    part: tools
+    title: "移行ツールの構成: {n} 本"
+    lead: 図で抽出・変換・投入・照合の流れをつかみ、表でツールごとの入力と出力を確かめる。処理の手順は移行ツール設計書にある。
+    figure: mig_tools
+    source: docs/02-design/08-migration/migration-design.yaml
+    detail: DOC-D04 第 3 部・DOC-D27
+    source_label: migration-design.yaml の tools
+    covers: ["DM:W.5", "DM:W.5.*"]
+
+  - type: manage
+    module: plan_docs
+    kind: migdesign
+    part: steps
+    title: "移行の手順: {n} 段とリハーサル"
+    lead: 移行の当日にツールをどの順で流すかと時間の見込みを示す。同じ手順を移行リハーサルで通す。
+    source: docs/02-design/08-migration/migration-design.yaml
+    detail: DOC-D04 第 3 部
+    source_label: migration-design.yaml の steps と rehearsals
+    covers: ["DM:W.6", "DM:W.6.*"]
+
+  - type: chapter
+    title: 検証と切り戻し
+
+  - type: manage
+    module: plan_docs
+    kind: migdesign
+    part: verify
+    title: "検証の方法: {n} 種"
+    lead: 移したデータが正しいことを、件数・金額の合計・抜き取りで確かめる方法と、合格の基準を示す。
+    source: docs/02-design/08-migration/migration-design.yaml
+    detail: DOC-D04 第 4 部
+    source_label: migration-design.yaml の verify
+    covers: ["DM:W.7", "DM:W.7.*"]
+
+  - type: manage
+    module: plan_docs
+    kind: migdesign
+    part: fallback
+    title: 切り戻し：新しいシステムの側の戻し方
+    lead: 移行がうまく行かないとき、新しいシステムの側で何をして戻すかを示す。戻すかの判断は移行計画書の切り戻しの条件による。
+    source: docs/02-design/08-migration/migration-design.yaml
+    detail: DOC-D04 第 4 部
+    source_label: migration-design.yaml の fallback
+    covers: ["DM:W.8", "DM:W.8.*"]
+
+  - type: checklist_map
+    title: 移行設計の記載事項と置き場所
+    checklist: migration-design.yaml
+    prefix: "DM:"
+
+  - type: appendix
+    lead: 記載事項の一覧の各項目が、この資料のどの枚にあるかを示す。様式の項目を漏らしていないかを確かめるための表である。
+    title: 付録 記載事項と置き場所

@@ -18,6 +18,9 @@
 | `docs/02-design/04-data/crud.yaml` | CRUD マトリックス | — | data-architect | DOC-D18 1 |
 | `docs/02-design/05-modules/modules.yaml` | モジュール構成・主要なクラス | `MD-NN` | module-designer | DOC-D02 1 |
 | `docs/02-design/06-tests/integration-tests.yaml` | 結合テストのシナリオ・パターン・期待値 | `IT-NN` | test-designer | DOC-T03 1 |
+| `docs/02-design/08-migration/migration-design.yaml` | 移行設計（移すまとまり・変換のルール・コードの読み替え・移行ツール・手順・検証・切り戻し） | `MS-NN`・`MR-NN`・`MC-NN`・`MIG-NN` | data-architect | DOC-D04 1〜4 |
+| `docs/02-design/08-migration/migration-mapping.yaml` | データ移行の対応表（いまの項目 → エンティティの属性） | `MAP-NNN` | data-architect | DOC-D10 1 |
+| `docs/02-design/08-migration/migration-tools.yaml` | 移行ツールの設計（ツールごとの手順・入力と出力・エラーとやり直し） | `MIG-NN`（移行設計の行を広げる） | function-designer | （DOC-D27 の元。`meta` は無くてよい） |
 | `specs/design/{業務}/entities/*.yaml` | エンティティ定義（1 ファイル 1 エンティティ） | `EN-NNN` | data-architect |
 | `specs/design/{業務}/openapi.yaml` | API 定義（OpenAPI 3.1） | `API-NNN`（`x-id`） | interface-designer |
 | `specs/design/{業務}/screens/*.yaml` | 画面の詳細（レイアウト・項目・動き・メッセージ） | `SC-NN` | ux-designer |
@@ -43,6 +46,8 @@
 | API 一覧 DOC-D16 | — | openapi | — |
 | エンティティ一覧 DOC-D17（ER 図つき） | エンティティ定義書 DOC-D26 | エンティティ・crud | 概要・属性・状態の遷移・使う機能 |
 | CRUD マトリックス DOC-D18 | — | crud・エンティティ | — |
+| 移行設計書 DOC-D04（HTML と PowerPoint。基本設計） | 移行ツール設計書 DOC-D27（詳細設計。1 ツール 1 ファイル） | migration-design・migration-tools・対応表 | 概要・入力・処理・出力・変換のルールと読み替え・エラーとやり直し・照合 |
+| データ移行の対応表 DOC-D10（HTML と Excel。基本設計） | — | migration-mapping・エンティティ | — |
 | 結合テスト仕様書 DOC-T03（基本設計） | — | integration-tests・受け入れのシナリオ | シナリオ一覧・パターンと期待値（結果・確認日・確認者の列）・受け入れのシナリオとの対応 |
 | （機能一覧の列） | 単体テスト仕様書 DOC-T04（詳細設計。1 機能 1 ファイル） | 単体テスト仕様 | 概要・テストケース（結果・確認日・確認者の列） |
 
@@ -133,6 +138,23 @@ items:
     patterns:
       - {id: P1, name: 与信の内に収まる, steps: [ログインする, 数量 1 で登録する], input: [数量 1], expected: [受注が確定になる, 出荷の指示のファイルに 1 行出る]}
       - {id: P2, name: 与信を超える, steps: [数量 9999 で登録する], expected: [受注が保留になる]}
+```
+
+移行ツールのつなぎ（抽出から照合まで）も結合テストのシナリオにする（2026-12-20。オーナー指摘「設計の中に移行ツールの設計が入っていないかも」）。
+`kind: 移行` とし、`migration` に通す移行ツールの ID（`MIG-NN`）を書く。どのシナリオでも通らない移行ツールは Z5 の警告（設計の承認ではエラー）、
+移行設計に無い ID はエラー。`migration` のあるシナリオは機能が 1 つでも D6 の「1 機能だけ」の警告を出さない。
+移行リハーサル（本番と同じ手順を本番と同じ構成で通す）は結合テストでなく、全体テスト計画書（DOC-T01）のテストの段の 1 つで、中身は移行設計書の手順と検証の方法による。
+
+```yaml
+  - id: IT-05
+    name: 移行のデータの取り込み（抽出から照合まで）
+    kind: 移行
+    fn: [FN-044]
+    migration: [MIG-01, MIG-02, MIG-03, MIG-04, MIG-05]
+    precondition: 架空の CSV（医療機関 10 件・受注 100 件）と、件数と金額の合計の CSV
+    patterns:
+      - {id: P1, name: 全件が通る, steps: [読み込む, 変換する, 投入する, 照合する], expected: [全部の表の件数と金額の差が 0]}
+      - {id: P2, name: 投入をやり直す, steps: [投入を 2 回流す], expected: [2 回目の後も件数が同じ（重ならない）]}
 ```
 
 ## crud.yaml
@@ -278,6 +300,61 @@ costs:    [{id: CS-01, env: ENV-05, item: "…", monthly: "約 6 万円", basis:
 
 - `env` は環境の ID（一覧に無いとエラー）か「共通」・「—」
 - 検査（spec_check の I2・I3）: 原本が無い（設計の原本がある案件で警告）・節が空・必須の欄の欠けは警告で、設計の承認（`--release spec`）ではエラー。一覧に無い環境を指す・知らないデプロイのモード・poc か aws の出す先が 2 つ以上はいつもエラー（I2）。方針と設計の環境の食い違いは警告で `--release spec` ではエラー、同じ環境のデプロイのモードが違うのはいつもエラー（I3）
+
+## 移行の設計（`docs/02-design/08-migration/`。2026-12-20 追記）
+
+オーナー指摘（2026-12-20 昼「設計の中に移行ツールの設計が入っていないかも」）。移行計画書（DOC-P03。要件定義の `04-plan/migration-plan.yaml`）のデータの行（`MP-NN`）を、
+移すまとまり・移行ツール（抽出・変換・投入・照合）・項目の対応に下ろす。3 つの原本と 3 つの文書:
+
+| 原本 | 書く担当 | 文書 |
+|---|---|---|
+| `migration-design.yaml` | data-architect | 移行設計書 DOC-D04（HTML と PowerPoint。節の組み立ては `tools/mig_design.py`、記載事項は `templates/checklists/migration-design.yaml`、スライドは `templates/slides/d04.yaml`） |
+| `migration-mapping.yaml` | data-architect | データ移行の対応表 DOC-D10（HTML と Excel。項目の対応・対応しない項目の 2 章） |
+| `migration-tools.yaml` | function-designer | 移行ツール設計書 DOC-D27（Excel。1 ツール 1 ファイル。バッチ設計書の形） |
+
+```yaml
+# migration-design.yaml
+meta: {title: 移行設計, renders_to: [{doc: DOC-D04, part: "1"}, {doc: DOC-D04, part: "2"}, {doc: DOC-D04, part: "3"}, {doc: DOC-D04, part: "4"}]}
+policy:
+  approach: 一括                     # 移行計画の方式と同じ（違うと Z5 の警告）
+  text: マスタは先に移し、本番の日には差分と取引を移す。抽出は発注元が頼む保守の会社が CSV で出す
+  plan: [MP-01, MP-02]               # 移行計画のデータの行
+  principles: [変換は取り込み用の置き場で行い、通った行だけを本番の表に入れる]
+sets:                                # 移すデータのまとまり。必須: plan・count。entities が無いときは note に理由
+  - {id: MS-01, name: 医療機関と納品先, plan: MP-01, source: "得意先マスタ（TKS_MST）", count: "1,200", entities: [EN-003], when: 先に移す, load: 洗い替え}
+rules:                               # kind は 変換・クレンジング・洗い替え
+  - {id: MR-01, name: 名前の揺れの寄せ, kind: クレンジング, sets: [MS-01], rule: 同じコードの重なりを 1 つに寄せる}
+codes:                               # コードの読み替え
+  - {id: MC-01, name: 受注の状態, old: 受注区分（0〜4）, new: 受注の状態, map: "0→登録・1→確定", owner: [SH-18], note: ""}
+tools:                               # kind は 抽出・変換・投入・照合。まとまりごとに 4 つそろう（欠けは Z5）
+  - {id: MIG-01, name: 取り込み用の置き場への読み込み, kind: 抽出, sets: [MS-01], input: 保守の会社が出した CSV, output: 取り込み用の表}
+  - {id: MIG-02, name: マスタの変換, kind: 変換, sets: [MS-01], input: 取り込み用の表, output: 変換済みの表, rules: [MR-01], codes: [MC-01]}
+steps:   [{no: "1", what: CSV を読み込む, tools: [MIG-01], who: [SH-18], time: 2 時間}]
+rehearsals: {count: 2, text: 移行計画の移行リハーサルの 2 回と同じ}   # 回数が移行計画と違うと Z5 の警告
+verify:  [{what: 件数, how: 表ごとに並べる, sets: [MS-01], tool: MIG-05, criteria: 差 0}]
+fallback: {policy: 新しいシステムの表を空にして戻す, steps: [{step: 受付を止める, who: [SH-18], within: 30 分}]}
+
+# migration-mapping.yaml（1 行 = いまの項目 1 つ）
+items:
+  - {id: MAP-001, set: MS-01, old_table: TKS_MST, old_field: TKS_CD, old_name: 得意先コード, entity: EN-003, attr: customer_code, rule: そのまま}
+  - {id: MAP-002, set: MS-01, old_table: TKS_MST, old_field: YSN_GK, old_name: 与信限度額, entity: EN-003, attr: credit_limit, rule: 円の整数にする, default: "0（空のとき）", rules: [MR-01]}
+  - {id: MAP-003, set: MS-01, old_table: TKS_MST, old_field: FAX_NO, old_name: FAX 番号, unmapped: 移さない（新しいシステムで使わない）}
+
+# migration-tools.yaml（移行設計の tools の行を、同じ ID で広げる）
+items:
+  - id: MIG-01
+    trigger: 移行の担当が手で起動する
+    input: [保守の会社が出した CSV]
+    output: [取り込み用の表, 読み込みの記録]
+    process: [ファイルがそろうかを確かめる, 文字コードを変える, 表を空にしてから読み込む]
+    errors: [{when: ファイルが足りない, action: 読み込まずに止める}]
+    rerun: 表を空にしてから読むので、何度流しても同じ結果になる
+    verify: 照合の結果の表を情報システム部と経理が承認する
+```
+
+- `attr` はエンティティ（`specs/design/{業務}/entities/EN-NNN.yaml`）の属性の `column`（無ければ `name`）。行き先が無い項目は `unmapped` に扱いを書く
+- 検査（spec_check の Z5）: 原本が無い（ほかの設計の原本があるとき警告）・移行計画のデータを受け持つまとまりが無い・件数の見込み・ツールの 4 つの役割・検証・切り戻しの欠け・対応表の行き先も理由も無い行・移行ツールの設計の欠け・全体テスト計画に移行リハーサルの段が無い・移行ツールを通す結合テストのシナリオが無いは警告で、設計の承認（`--release spec`）ではエラー。知らない ID（移行計画・エンティティ・属性・まとまり・ルール・コード・ツール）と、ツールの役割が 4 つのどれでもないのはいつもエラー
+- 移行計画のデータの行には `id: MP-NN` を書く（要件定義の migration-planner。無いと Z5）
 
 ## environments.yaml（環境の記録。`docs/00-project/`。2026-12-20 追記）
 

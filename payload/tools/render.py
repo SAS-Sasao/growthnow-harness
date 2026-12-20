@@ -40,6 +40,7 @@ import sys
 import yaml
 
 import design_books as DB
+import mig_design
 import diagrams
 import doc_map
 import estimate
@@ -1247,6 +1248,8 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
             continue
         if is_plan and key in pj_manage.HTML_KEYS:   # PJ の目標と達成基準・PJ の運営（文＋表＋図。tools/pj_manage.py）
             out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat))
+            if key == "project_goals" and plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA):   # 品質の目標の要約と全体テスト計画書への参照
+                out.append(f'<p class="fig-note">{esc(plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA))}</p>')
             continue
         if key in levels and isinstance(val, list):
             n = int(levels[key])
@@ -2434,6 +2437,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     global DESIGN   # 設計の一覧と個別の設計書（tools/design_books.py。オーナー 2026-12-20）
     DESIGN = DB.Model(root, catalog, project, place)
     base_data["_design"] = DESIGN   # 設計の図（画面遷移図・ER 図・データフロー）が読む
+    base_data["_entities"] = mig_design.load_entities(root)   # 移行設計書の対応の表（tools/mig_design.py）
     figs: dict[str, int] = {}
     # 置き場所を決める（ID のリンクは、全部の頁を作った後で resolve_links が張る）
     slide_maps = {}

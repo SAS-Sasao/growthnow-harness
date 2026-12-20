@@ -96,12 +96,45 @@ slides:
     module: plan_docs
     kind: test
     part: quality
-    title: "品質の目標: {n} 件"
-    lead: 各段を終えてよいかを何で判定するかを示す。根拠の列に出典の無い数値は「仮」で、案件の実績で見直す。
+    title: 品質の目標の要約とそのほかの指標
+    lead: 各段を終えてよいかを何で判定するかを示す。上の表で障害の割合・合格率・非機能の 3 つの目標をつかみ、下の表で段ごとのそのほかの指標を確かめる。出典の無い数値は「仮」で、案件の実績で見直す。
     source: docs/01-requirements/04-plan/test-plan.yaml
     detail: DOC-T01 第 3 部
     source_label: test-plan.yaml の quality
-    covers: ["TP:T.7", "TP:T.7.*"]
+    covers: ["TP:T.7", "TP:T.7.1"]
+
+  - type: manage
+    module: plan_docs
+    kind: test
+    part: defect_rate
+    title: 障害の割合と密度
+    lead: 結合テストと総合テストで、見つかった障害がどれだけ多ければ品質が足りないと見るかを示す。上の表で何を何で割るかを確かめ、下の表で段ごとの上限を読む。
+    source: docs/01-requirements/04-plan/test-plan.yaml
+    detail: DOC-T01 第 3 部
+    source_label: test-plan.yaml の quality の defect_rate
+    covers: ["TP:T.7.2"]
+
+  - type: manage
+    module: plan_docs
+    kind: test
+    part: pass_rate
+    title: テストの合格率とフェーズゲートの判定
+    lead: 結合テストと総合テストを終えてよいかを合格率で判定する。最低ライン以上でも業務に影響のある不合格が残れば終えない。下の表は上の行から順に当てはめる。
+    source: docs/01-requirements/04-plan/test-plan.yaml
+    detail: DOC-T01 第 3 部
+    source_label: test-plan.yaml の quality の pass_rate
+    covers: ["TP:T.7.3"]
+
+  - type: manage
+    module: plan_docs
+    kind: test
+    part: nf_quality
+    title: 非機能の品質
+    lead: 性能と稼働の品質を何で測り、どの値を目標にするかを示す。目標は非機能要件の値で、総合テストの観点表の列でどの行で確かめるかを読む。「要件に無い」の指標は要件に足す。
+    source: docs/01-requirements/04-plan/test-plan.yaml
+    detail: DOC-T01 第 3 部
+    source_label: test-plan.yaml の quality の nonfunctional
+    covers: ["TP:T.7.4"]
 
   - type: chapter
     title: 日程と成果物

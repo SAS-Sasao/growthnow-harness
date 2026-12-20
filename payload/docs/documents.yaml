@@ -114,6 +114,7 @@ layout:
     05-modules: [modules.yaml]
     06-tests: [integration-tests.yaml]
     07-infra: [infra-design.yaml]
+    08-migration: [migration-design.yaml, migration-mapping.yaml, migration-tools.yaml]
 
 documents:
   - id: DOC-X01
@@ -670,6 +671,72 @@ documents:
           - {kind: er, purpose: "エンティティどうしの関連（どのデータがどのデータを指すか）", detail: "下の関連の表と、エンティティ定義書の属性のシート"}
       - {part: "2", name: エンティティ一覧, lead: "エンティティを、表の名前・属性の数・状態の有無・作る機能の組で示す。属性の型と桁は右の列のエンティティ定義書にある。", view: entities, figures: [], no_figure: "エンティティの一覧。関連は 1 章の図"}
 
+  - id: DOC-D04
+    name: 移行設計書
+    summary: "移行計画書を設計に下ろしたもの。移行の方式の実現、移すデータのまとまりと件数、いまのデータと新しいエンティティの対応、変換と洗い替えのルール、コードの読み替え、移行ツールの構成（抽出・変換・投入・照合）、移行の手順とリハーサル、検証の方法（件数・金額の突き合わせ）、切り戻し"
+    purpose: "移行計画書で合意した移し方を、どのデータをどのツールでどの順に移し、何で正しく移ったと確かめるかに下ろし、移行ツールの設計とデータ移行の対応表の前提をそろえるための設計書である。項目の単位の対応はデータ移行の対応表、ツールごとの処理の手順は移行ツール設計書に任せる。"
+    readers:
+      - {who: 開発側の移行の担当, why: 移行ツールの構成と当日の手順を知り、移行ツール設計書と対応表を書く}
+      - {who: 発注元の情報システムの担当, why: 移すデータの範囲・件数と、変換・読み替えのルールが業務と合っているかを確かめ、承認する}
+      - {who: 発注元の経理, why: 金額の突き合わせの単位と合格の基準を確かめる}
+    phase: 基本設計
+    feeds:
+      - {to: DOC-D10, what: 移すデータのまとまりとルールを、項目の単位の対応に下ろす}
+      - {to: DOC-T03, what: 移行ツールのつなぎ（抽出から照合まで）を結合テストのシナリオにする}
+      - {to: DOC-T01, what: 移行の手順と検証の方法を、移行リハーサルの段の中身にする}
+    file_name: 移行設計書
+    stage: 設計
+    formats: [html, pptx]
+    template: 自前の様式（HTML と PowerPoint。templates/slides/d04.yaml。記載事項は templates/checklists/migration-design.yaml。原本は docs/02-design/08-migration/。2026-12-20 オーナー指摘で追加）
+    parts:
+      - part: "1"
+        name: 移行の方式と対象
+        lead: "移行計画書で決めた方式をどう実現するかと、移すデータのまとまりごとの件数・入れる先のエンティティを示す。表の左の列が移行計画書のデータの行に当たる。"
+        expects: [docs/02-design/08-migration/migration-design.yaml]
+        sections: [policy, sets, entities]
+        figures: []
+        no_figure: "まとまりごとの量と入れる先の一覧。流れの全体は移行計画書の移行の全体像の図にある"
+      - part: "2"
+        name: 変換と読み替え
+        lead: "移すときにデータをどう変え、何を外し、コードをどう読み替えるかを示す。項目ごとの当て方はデータ移行の対応表にある。"
+        expects: [docs/02-design/08-migration/migration-design.yaml]
+        sections: [rules, codes]
+        figures: []
+        no_figure: "ルールと読み替えの一覧。文で読む方が分かりやすい"
+      - part: "3"
+        name: 移行ツールと手順
+        lead: "抽出・変換・投入・照合の移行ツールの構成と、当日にどの順で流すかを示す。図でツールの流れをつかみ、表でツールごとの入力と出力、手順ごとの時間を確かめる。"
+        expects: [docs/02-design/08-migration/migration-design.yaml]
+        sections: [tools, steps]
+        figures:
+          - {kind: mig_tools, inline: true, purpose: "移行ツールが抽出・変換・投入・照合のどこで何をするか", detail: "下の移行ツールの表と、移行ツール設計書"}
+      - part: "4"
+        name: 検証と切り戻し
+        lead: "移したデータが正しいことを確かめる方法と合格の基準、うまく行かないときに新しいシステムの側で行う戻し方を示す。"
+        expects: [docs/02-design/08-migration/migration-design.yaml]
+        sections: [verify, fallback]
+        figures: []
+        no_figure: "確かめ方と戻し方の一覧。戻すかの判断の時刻は移行計画書の切り替えのタイムラインの図にある"
+
+  - id: DOC-D10
+    name: データ移行の対応表
+    summary: "いまのシステムの項目と新しいシステムのエンティティの属性の対応（1 行 = いまの項目 1 つ）。変換のルール・既定値・対応しない項目の扱い"
+    purpose: "いまのシステムの項目を 1 つずつ、新しいシステムのどのエンティティのどの属性に、どう変えて入れるかを決め、移行ツールの変換と照合の元にするための表である。"
+    readers:
+      - {who: 開発側の移行の担当, why: 変換のツールを作り、照合で差が出たときに項目の行き先をたどる}
+      - {who: 発注元の情報システムの担当, why: 移さない項目と既定値で埋める項目が業務と合っているかを確かめる}
+    phase: 基本設計
+    map: false        # 関連の図では移行設計書（DOC-D04）の箱にまとめる
+    map_with: DOC-D04
+    file_name: データ移行の対応表
+    stage: 設計
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。新しい属性はエンティティ定義書の属性で指す）
+    parts:
+      - {part: "1", name: 項目の対応, lead: "いまの項目を、新しいエンティティの属性・変換のルール・既定値の組で示す。変換のツールの手順は右の列の移行ツール設計書にある。", expects: [docs/02-design/08-migration/migration-mapping.yaml], view: mig_map, figures: [], no_figure: "項目の一覧。エンティティの単位の対応は移行設計書の表にある"}
+      - {part: "2", name: 対応しない項目, lead: "新しいシステムに行き先の無い項目と、その扱い（移さない理由・行き先が決まるまでの扱い）を示す。", expects: [docs/02-design/08-migration/migration-mapping.yaml], view: mig_unmapped, figures: [], no_figure: "移さない項目と理由の一覧"}
+
   - id: DOC-D18
     name: CRUD マトリックス
     summary: "機能 × エンティティの表。どの機能がどのデータを作る・読む・更新する・消すか"
@@ -775,6 +842,21 @@ documents:
     template: 自前の様式（Excel。1 エンティティ 1 ファイル。件数が多くても 1 ブックの各シートにはしない）
 
   # ---------------------------------------------------------------- テストの仕様書（基本設計で結合テスト、詳細設計で単体テスト。オーナー指摘 2026-12-20）
+  - id: DOC-D27
+    name: 移行ツール設計書
+    summary: "移行ツールごとの設計書（1 ツール 1 ファイル。バッチ設計書の形）。概要・入力・処理の手順・出力・変換のルールと読み替え・エラーとやり直し・照合"
+    purpose: "抽出・変換・投入・照合の移行ツールの 1 つについて、何を読んでどの順に処理し、失敗したらどうやり直し、結果を何で確かめるかを決め、実装と単体テストの元にするための設計書である。"
+    readers:
+      - {who: 開発側の移行の担当, why: その移行ツールを実装し、移行リハーサルで流す}
+      - {who: テストの担当, why: エラーとやり直しから、移行ツールの単体テストと結合テストのパターンを起こす}
+    phase: 詳細設計
+    map: false
+    each: {of: migration_tools, list: DOC-D04, folder: 移行ツール設計書}
+    file_name: 移行ツール設計書
+    stage: 設計
+    formats: [xlsx]
+    template: 自前の様式（Excel。1 ツール 1 ファイル。バッチ設計書の形を流用。原本は移行設計の tools の行と docs/02-design/08-migration/migration-tools.yaml）
+
   - id: DOC-T03
     name: 結合テスト仕様書
     summary: "機能・画面・外部 IF をまたぐ結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオとの対応"
@@ -842,9 +924,9 @@ documents:
         no_figure: "環境・データ・道具は段ごとの対応の一覧。段の並びは 1 章の V 字の図にある"
       - part: "3"
         name: 不具合の管理と品質の目標
-        lead: "見つけた不具合をどう起票して閉じるかと、各段を終えてよいかを判定する品質の目標を示す。数値の目安は根拠の列で出典を確かめる。"
+        lead: "見つけた不具合をどう起票して閉じるかと、各段を終えてよいかを判定する品質の目標を示す。品質の目標は、障害の割合と密度・テストの合格率と最低ライン・非機能の品質（応答の時間と稼働）の 3 つで決める。数値の目安は根拠の列で出典を確かめる。"
         expects: [docs/01-requirements/04-plan/test-plan.yaml]
-        sections: [defects, quality]
+        sections: [defects, quality, defect_rate, pass_rate, nf_quality]
         figures: []
         no_figure: "不具合の流れは段の少ない一覧で、表で読む方が早い。障害の流れの全体は PJ 計画書の PJ の運営にある"
       - part: "4"
@@ -887,7 +969,7 @@ documents:
   - id: DOC-P03
     name: 移行計画書
     summary: "いまのシステムから新しいシステムへの移り方。移行の方針（一括か段階か・並行稼働）、移行の対象、データ移行（移行元・件数・変換・クレンジング・検証）、移行リハーサル、切り替えの手順と判断の時刻、切り戻し、体制と連絡、リスクと対策、移行の後の確かめ"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "いまのシステムから新しいシステムへ、何を・いつ・どの順に・誰が移し、うまく行かないときにどう戻すかを、発注元と開発側で合意するための計画書である。移すデータの細かい対応（項目の対応表）は移行の設計で決める。"
+    purpose: "いまのシステムから新しいシステムへ、何を・いつ・どの順に・誰が移し、うまく行かないときにどう戻すかを、発注元と開発側で合意するための計画書である。移すデータの細かい対応と移行ツールは、基本設計の移行設計書（DOC-D04）とデータ移行の対応表（DOC-D10）で決める。"
     readers:
       - {who: 発注元の PM と情報システムの担当, why: 移行の方式・日程・止める時間・戻す条件を確かめ、承認する}
       - {who: 発注元の業務の担当と経理, why: 移したデータの確かめ方と、自分が承認するものを知る}
@@ -895,6 +977,7 @@ documents:
     phase: 移行   # 関連の図の列。作るのは要件定義（stage）だが、図では確かめる工程の列に置く（要件定義の列に入りきらないため。decisions.md）
     feeds:
       - {to: DOC-T01, what: 移行リハーサルをテストの段の 1 つとして日程と環境に入れる}
+      - {to: DOC-D04, what: 移行の方針と移すデータを、移行ツールと対応表に下ろす}
     file_name: 移行計画書
     stage: 要件定義
     formats: [html, pptx]   # pptx は templates/slides/p03.yaml

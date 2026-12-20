@@ -5373,6 +5373,54 @@ def draw_cutover(slide, steps, x, y, w, pt):
     return total
 
 
+def migtools_need(lanes, w, pt):
+    """移行ツールの構成の図に要る高さ（EMU）と割り付け。"""
+    flow = [ln for ln in lanes if ln["kind"] != "照合"]
+    check = next((ln for ln in lanes if ln["kind"] == "照合"), {"tools": []})
+    ew, gap = Inches(1.3), Inches(0.3)
+    lw = (w - 2 * ew - gap * (len(flow) + 1)) // max(1, len(flow))
+    tpt = max(MIN_PT, pt - 1)
+    hs = {id(ln): [max(Inches(0.4), text_h(t["name"], lw - Inches(0.2), tpt)) for t in ln["tools"]] for ln in flow}
+    body = max([Inches(0.4) + sum(h + Inches(0.08) for h in hs[id(ln)]) + Inches(0.06) for ln in flow] + [Inches(1.2)])
+    names = "・".join(t["name"] for t in check["tools"])
+    ch = max(Inches(0.45), text_h("照合: " + names, w - 2 * ew - Inches(0.4), tpt)) if names else 0
+    return body + (ch + Inches(0.2) if ch else 0), {"flow": flow, "names": names, "ew": ew, "gap": gap, "lw": lw, "tpt": tpt,
+                                                    "hs": hs, "body": body, "ch": ch}
+
+
+def draw_migtools(slide, lanes, x, y, w, pt):
+    """移行ツールの構成: いまのシステム → 抽出 → 変換 → 投入 → 新しいシステム の段にツールを並べ、照合は下の段で両端を突き合わせる。"""
+    total, g = migtools_need(lanes, w, pt)
+    ew, gap, lw, tpt, body = g["ew"], g["gap"], g["lw"], g["tpt"], g["body"]
+    mid = y + body // 2
+    src = box(slide, x, mid - Inches(0.35), ew, Inches(0.7), "いまのシステム", pt=tpt, fill=PAPER, line=INK, name="移行元")
+    dst = box(slide, x + w - ew, mid - Inches(0.35), ew, Inches(0.7), "新しいシステム", pt=tpt, fill=AI_TINT, line=AI, name="移行先")
+    prev = src
+    for i, ln in enumerate(g["flow"]):
+        lx = x + ew + gap + i * (lw + gap)
+        lane = box(slide, lx, y, lw, body, "", fill=None, line=MUTED, name=f"移行ツールの段:{ln['kind']}")
+        textbox(slide, lx, y + Inches(0.04), lw, Inches(0.3), ln["kind"], pt=pt, bold=True, align=PP_ALIGN.CENTER, name="段の名前")
+        yy = y + Inches(0.4)
+        if not ln["tools"]:
+            textbox(slide, lx, yy, lw, Inches(0.3), "ツールが無い", pt=tpt, color=MUTED, align=PP_ALIGN.CENTER, name="ツールが無い")
+        for t, h in zip(ln["tools"], g["hs"][id(ln)]):
+            box(slide, lx + Inches(0.1), yy, lw - Inches(0.2), h, t["name"], pt=tpt, fill=PAPER, line=AI, name="移行ツール")
+            yy += h + Inches(0.08)
+        _seg(slide, _site(prev, "right"), (lx, mid), begin=(prev, "right"), arrow=True, name="データの流れ")
+        prev = lane
+    _seg(slide, _site(prev, "right"), _site(dst, "left"), begin=(prev, "right"), end=(dst, "left"), arrow=True, name="データの流れ")
+    if g["names"]:
+        cy = y + body + Inches(0.2)
+        chk = box(slide, x + ew + Inches(0.2), cy, w - 2 * ew - Inches(0.4), g["ch"], "照合: " + g["names"], pt=tpt, fill=PAPER, line=AI,
+                  name="照合のツール")
+        for end, side in ((src, "left"), (dst, "right")):
+            ex, ey = _site(end, "bottom")
+            cx_, cy_ = _site(chk, side)
+            _seg(slide, (ex, ey), (ex, cy_), begin=(end, "bottom"), dash=True, color=MUTED, name="照合で突き合わせる")
+            _seg(slide, (ex, cy_), (cx_, cy_), end=(chk, side), arrow=True, dash=True, color=MUTED, name="照合で突き合わせる")
+    return total
+
+
 PLAN_FIGS = {   # 対応表の figure → (要る高さ, 描く)。tools/plan_docs.py のモデル
     "v_model": (lambda PD, src, w, pt: vmodel_need(PD.v_model(src), w, pt)[0] if PD.v_model(src)["rows"] else 0,
                 lambda PD, s, src, x, y, w, pt: draw_vmodel(s, PD.v_model(src), x, y, w, pt)),
@@ -5380,6 +5428,8 @@ PLAN_FIGS = {   # 対応表の figure → (要る高さ, 描く)。tools/plan_do
                   lambda PD, s, src, x, y, w, pt: draw_migration(s, PD.migration_model(src), x, y, w, pt)),
     "cutover": (lambda PD, src, w, pt: cutover_need(PD.cutover_model(src), w, pt)[0] if PD.cutover_model(src) else 0,
                 lambda PD, s, src, x, y, w, pt: draw_cutover(s, PD.cutover_model(src), x, y, w, pt)),
+    "mig_tools": (lambda PD, src, w, pt: migtools_need(PD.MD.tools_model(src), w, pt)[0] if any(ln["tools"] for ln in PD.MD.tools_model(src)) else 0,
+                  lambda PD, s, src, x, y, w, pt: draw_migtools(s, PD.MD.tools_model(src), x, y, w, pt)),
 }
 
 
@@ -5395,9 +5445,20 @@ def r_manage(deck, root, sec):
         READ.add(sec["source"])
         reqs = {k: load_yaml(root, f"docs/01-requirements/{d}/{k}.yaml") for d, k in
                 (("02-business", "business-requirements"), ("03-system", "nonfunctional-requirements"))}
+        if sec["kind"] == "migdesign":   # 移行設計書: 移行計画・対応表・移行ツールの設計・エンティティも読む（tools/mig_design.py）
+            import mig_design as MD
+            for k, rel in (("migration-plan", MD.PLAN_FILE), ("migration-mapping", MD.MAP_FILE), ("migration-tools", MD.TOOLS_FILE)):
+                reqs[k] = load_yaml(root, rel) if find_source(root, rel) else None
+            reqs["_entities"] = MD.load_entities(root)
         parts = PD.section_parts(sec["kind"], part, src, data=reqs)
     elif part == "project_goals":
         parts = PM.goal_parts(src)
+        import plan_docs   # 品質の目標の要約と全体テスト計画書への参照（オーナー 2026-12-20 昼）
+        tp = load_yaml(root, plan_docs.TEST_FILE) if find_source(root, plan_docs.TEST_FILE) else None
+        if isinstance(tp, dict) and isinstance(tp.get("quality"), dict):
+            nf = load_yaml(root, "docs/01-requirements/03-system/nonfunctional-requirements.yaml")
+            qn = plan_docs.quality_note(tp, {"nonfunctional-requirements": nf})
+            parts = parts + ([("note", qn)] if qn else [])
     elif part == "decisions":
         parts = PM.decision_summary_parts(src)
     else:
@@ -5413,9 +5474,10 @@ def r_manage(deck, root, sec):
         elif p[0] == "h":
             cur_h = p[1]
         elif p[0] == "table" and p[2]:   # 根拠の列は文書の名前と節・番号（「決定の記録 No.1」。オーナー 2026-12-20）
-            rows = [[(ref_text(deck, c) if str(p[1][j]) in REFS.REF_LABELS else None) or fmt_cell(named(c)) for j, c in enumerate(r)]
+            keep = [j for j, c in enumerate(p[1]) if not (PD and c in PD.ID_COLS)]   # ID だけの列は名前に置き換わって重なるので出さない
+            rows = [[(ref_text(deck, r[j]) if str(p[1][j]) in REFS.REF_LABELS else None) or fmt_cell(named(r[j])) for j in keep]
                     for r in p[2]]
-            tables.append((cur_h, p[1], rows))
+            tables.append((cur_h, [p[1][j] for j in keep], rows))
             cur_h = None
     n_first = len(tables[0][2]) if tables else 0
     total = PM.decision_summary(src)["total"] if part == "decisions" else n_first

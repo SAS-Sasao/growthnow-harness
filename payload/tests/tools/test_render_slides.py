@@ -162,7 +162,7 @@ def test_PJ_計画書は_DS120_の見出しを網羅し_対象外は理由つき
 
 def test_対応表は文書ごとに_1_つで_廃止の_R03_は無い():
     ms = rs.mappings()
-    assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02"}   # I01・I02 はインフラ（2026-12-20）
+    assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02", "DOC-D04"}   # I01・I02 はインフラ・D04 は移行設計（2026-12-20）
     assert not (rs.SLIDES_DIR / "slides.yaml").exists()
 
 

@@ -329,6 +329,16 @@ slides:
     source_label: plan.yaml の management
     covers: ["PM:M.9", "PM:M.9.*"]
 
+  # 客先レビューの指摘は成果物ごとのレビュー指摘表（Excel。DOC-P15）で管理し、計画書には管理の仕方だけ（オーナー指摘 111。2026-12-20）
+  - type: manage
+    part: findings
+    title: "客先レビューの指摘: 一覧はレビュー指摘表（Excel）。起票から完了までの流れと完了の条件"
+    source: docs/01-requirements/04-plan/plan.yaml
+    figure: review_flow
+    detail: DOC-P01 第 4 部（PJ の運営）・レビュー指摘表 DOC-P15
+    source_label: plan.yaml の management
+    covers: ["PM:M.12", "PM:M.12.*"]
+
   # 決定の記録は要約だけ（件数・分野ごと・影響の広いもの）。全件は決定の記録の Excel（オーナー 2026-12-20）
   - type: manage
     part: decisions

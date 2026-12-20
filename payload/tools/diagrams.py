@@ -4383,11 +4383,12 @@ def _fig_mgmt_flow(skey: str, data: dict, *, doc_id: str, purpose=None, detail=N
         return missing(f"{title}の流れ", f"{title}の段が無い")
     conf = PM.mgmt_conf(skey, plan)
     lg = conf.get("ledger") if isinstance(conf.get("ledger"), dict) else {}
-    f = Fig("issueflow" if skey == "issues" else "riskflow", doc_id)
+    short = {"issues": "issue", "risks": "risk", "findings": "review"}[skey]   # 図の ID（fig-issue-flow など）
+    f = Fig(f"{short}flow", doc_id)
     W, GAP = 980, 30
     n = len(rows)
     BW = (W - GAP * (n - 1)) / n
-    f.text(0, 4, f"{title}の流れ（台帳に起こしてから{'完了' if skey == 'issues' else '監視・クローズ'}まで）", size=14, weight=700)
+    f.text(0, 4, f"{title}の流れ（台帳に起こしてから{'監視・クローズ' if skey == 'risks' else '完了'}まで）", size=14, weight=700)
     y0 = 36
     band = f"台帳: {norm(lg.get('name'))}" + (f"。置き場所: {norm(lg.get('where'))}" if norm(lg.get("where")) else "")
     sub = norm(lg.get("customer"))
@@ -4421,12 +4422,12 @@ def _fig_mgmt_flow(skey: str, data: dict, *, doc_id: str, purpose=None, detail=N
     H = bottom + 14
     st = norm(lg.get("states"))
     if st:
-        H += f.text(0, H, f"台帳の対応状況: {st}。何をもって完了とするかは下の「完了{'' if skey == 'issues' else '（クローズ）'}の条件」の表",
+        H += f.text(0, H, f"台帳の対応状況: {st}。何をもって完了とするかは下の「完了{'（クローズ）' if skey == 'risks' else ''}の条件」の表",
                     size=11, fill=M, width=W) + 10
-    H += f.legend(0, H, [("box", "段（番号は下の表の順）"), ("line", "次の段へ"), ("dashline", "台帳に書く"),
-                         ("out", "ほかの節へつなぐ段（エスカレーション・課題管理）")], width=W)
+    H += f.legend(0, H, [("box", "段（番号は下の表の順）"), ("line", "次の段へ"), ("dashline", "台帳に書く")]
+                  + ([("out", "ほかの節へつなぐ段（エスカレーション・課題管理）")] if any(other(r) for r in rows) else []), width=W)
     return f.wrap(W, H + 6, f"{title}の流れ。{n} 段。各段で{norm(lg.get('name')) or '台帳'}に書き、段ごとの連携の場を箱の下に書く。",
-                  purpose=purpose, detail=detail, fig_id=f"fig-{'issue' if skey == 'issues' else 'risk'}-flow")
+                  purpose=purpose, detail=detail, fig_id=f"fig-{short}-flow")
 
 
 def fig_issue_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
@@ -4435,6 +4436,11 @@ def fig_issue_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
 
 def fig_risk_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
     return _fig_mgmt_flow("risks", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def fig_review_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """客先レビューの指摘の流れ（レビュー指摘表。オーナー指摘 111）。"""
+    return _fig_mgmt_flow("findings", data, doc_id=doc_id, purpose=purpose, detail=detail)
 
 
 def fig_doc_review(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
@@ -4599,6 +4605,7 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "doc_review": ("文書のレビューの流れ", fig_doc_review, ("plan",)),
     "issue_flow": ("課題管理の流れ", fig_issue_flow, ("plan",)),
     "risk_flow": ("リスク管理の流れ", fig_risk_flow, ("plan",)),
+    "review_flow": ("客先レビューの指摘の流れ", fig_review_flow, ("plan",)),
     "subsystems": ("サブシステムの構成", fig_subsystems, ("architecture",)),
 }
 # 基本設計の一覧の図（画面遷移図・ER 図・データフロー。tools/design_figs.py。オーナー 2026-12-20）

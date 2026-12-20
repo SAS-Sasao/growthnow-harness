@@ -276,3 +276,33 @@ def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_�
     for s in q:   # 対応表の lead が読み方の文になり、生成器の読み方の文と二重にならない
         leads = [sh.text_frame.text for sh in s.shapes if sh.name == "冒頭の文"]
         assert leads == ["品質の目標と判定の基準を示す。"]
+
+
+def test_客先レビューの指摘は成果物ごとのレビュー指摘表で管理し_計画書は管理の仕方だけ():
+    """オーナー指摘 111（2026-12-20）: 課題管理と同じ書き方で、台帳（DOC-P15）・起票 → 回答・修正 → 客先の確認 → 完了・完了の条件（残り 0 件）を書く。"""
+    import diagrams as dg
+    import render
+    import review_sheet
+    assert pm.FINDING_STATES == tuple(review_sheet.STATUSES)                      # 状態は台帳の対応ステータスと同じ
+    assert pm.FINDING_COLUMNS == [c[1] for c in review_sheet.COLS]                # 記載する項目は台帳の列の見出しと同じ
+    plan = _plan()
+    plan["meetings"] = [{"name": "要件定義の定例"}, {"name": "ステアリング会議"}]
+    assert [r["step"] for r in pm.section_rows("findings", "flow", plan)] == ["起票", "回答・修正", "客先の確認", "完了"]
+    rows = {r["_item"]: r["_text"] for r in pm.section_rows("findings", "_mledger", plan)}
+    assert rows["台帳"] == "レビュー指摘表（Excel）" and rows["成果物"] == "DOC-P15" and "対応しない" in rows["状態"]
+    part4 = render.body_html("docs/01-requirements/04-plan/plan.yaml", plan, part={"keys": ["management"]})
+    text = re.sub(r"<[^>]+>", " ", part4)
+    for t in ("客先レビューの指摘", "レビュー指摘表（Excel）", "DOC-P15", "客先の確認", "完了確認日", "残り（完了・対応しない以外の指摘）が 0 件",
+              "WBS とのつながり", "要件定義の定例"):
+        assert t in text, t
+    for t in ("GitHub", "Issues"):
+        assert t not in text, t
+    svg = dg.render_figure("review_flow", {"plan": plan}, doc_id="T")
+    assert "台帳: レビュー指摘表（Excel）" in svg and "fig-review-flow" in svg and "④" in svg
+    # 原本に書いた項目が既定に勝つ
+    plan["management"]["findings"] = {"review": "毎週見る", "ledger": {"where": "共有のフォルダ"}}
+    assert {r["_item"]: r["_text"] for r in pm.section_rows("findings", "_mledger", plan)}["置き場所"] == "共有のフォルダ"
+    cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    p4 = next(p for d in cat["documents"] if d["id"] == "DOC-P01" for p in d["parts"] if p["part"] == "4")
+    assert any(f["kind"] == "review_flow" and f.get("inline") for f in p4["figures"])
+    assert any(d["id"] == "DOC-P15" for d in cat["documents"])                    # 計画書が指す台帳は目録にある

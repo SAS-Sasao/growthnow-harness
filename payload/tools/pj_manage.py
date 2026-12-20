@@ -88,6 +88,16 @@ SECTIONS: list[dict] = [
                 ("_folders", "フォルダ", [("_name", "フォルダ"), ("_text", "意味")]),
                 ("_flow", "レビューの流れ", [("_no", "順"), ("_who", "誰が"), ("_text", "すること"), ("_folder", "置く先")])],
      "figure": "doc_review"},
+    # 客先レビューの指摘: 個々の指摘は成果物ごとのレビュー指摘表（Excel。DOC-P15。tools/review_sheet.py）で管理し、計画書には管理の仕方だけを
+    # 書く（課題管理と同じ書き方。オーナー指摘 111。2026-12-20）。原本 plan.yaml の management.findings に書いた項目が既定を上書きする
+    {"key": "findings", "title": "客先レビューの指摘",
+     "read": "成果物の客先レビューで出た指摘を、どの台帳で、誰が起こし、どう回答・修正し、客先がどう確かめて閉じるかを決める。"
+             "個々の指摘はこの計画書に載せず、成果物ごとのレビュー指摘表で管理する。図は起票から完了までの流れ",
+     "texts": [("policy", None), ("wbs", "WBS とのつながり"), ("review", "見直し")],
+     "tables": [("_mledger", "台帳", [("_item", "項目"), ("_text", "内容")]),
+                ("flow", "起票から完了まで", [("_no", "順"), ("step", "段"), ("who", "誰が"), ("what", "すること"), ("place", "連携の場"), ("within", "期限")]),
+                ("done", "完了の条件", [("state", "状態"), ("condition", "何をもって"), ("who", "誰が確かめる")])],
+     "figure": "review_flow"},
 ]
 # 第 2 部「課題とリスク」: 個々の課題・リスクは台帳（Excel）で管理し、計画書には管理の仕方だけを書く（オーナー指摘 98。2026-12-20）。
 # 台帳は発注元とのやり取り（起票の受け付け・状況の共有・完了の確認）にも使う。原本 plan.yaml の management.issues・management.risks
@@ -115,8 +125,14 @@ SECTION_KEYS = [s["key"] for s in SECTIONS]
 GROUPS = {None: [s["key"] for s in SECTIONS if not s.get("group")], "issue_risk": ["issues", "risks"]}
 
 # 台帳の既定。名前と文書は管理簿の Excel（デジタル庁の様式。DOC-P12-DS・DOC-P13-DS）。状態は台帳の対応状況の選択肢（docs/lists.yaml の risk_status）
-LEDGERS = {"issues": ("課題管理簿（Excel）", "DOC-P12-DS"), "risks": ("リスク管理簿（Excel）", "DOC-P13-DS")}
+LEDGERS = {"issues": ("課題管理簿（Excel）", "DOC-P12-DS"), "risks": ("リスク管理簿（Excel）", "DOC-P13-DS"),
+           "findings": ("レビュー指摘表（Excel）", "DOC-P15")}
 STATES = ("未着手", "対応中", "完了", "取り下げ")
+# レビュー指摘表の対応ステータス（tools/review_sheet.py の STATUSES と同じ。閉じた状態は 完了・対応しない）
+FINDING_STATES = ("未着手", "対応中", "回答済", "確認待ち", "完了", "対応しない")
+FINDING_COLUMNS = ["No", "成果物の版", "レビュー確認日", "起票日", "指摘者（客先）", "指摘ステータス", "重要度", "該当指摘箇所", "指摘内容",
+                   "指摘内容に関する回答", "回答者", "回答日", "レビュー対応者", "対応ステータス", "レビュー工数（時間）", "指摘修正工数（時間）",
+                   "横展開の有無", "横展開先", "完了確認日"]   # review_sheet.COLS の見出し
 
 
 def _meeting(plan: dict, pat: str, default: str) -> str:
@@ -138,6 +154,32 @@ def mgmt_default(skey: str, plan: dict) -> dict:
     ledger = {"name": name, "doc": doc, "where": where, "owner": "開発側の PM",
               "customer": "発注元からの起票の受け付け・状況の共有・完了の確認は、この台帳で行う",
               "states": "・".join(STATES)}
+    if skey == "findings":
+        return {
+            "policy": f"客先レビューの指摘は、成果物ごとの{name}で 1 行 1 指摘で管理する。客先が指摘を書き、開発側が回答して直し、客先が確かめて閉じる",
+            "wbs": "WBS の L5「客先レビュー」は客先が指摘を起こす期間、「客先指摘の修正」は台帳の修正依頼を直して回答する期間で、"
+                   "その成果物の台帳の残りが 0 件になったら完了",
+            "review": f"{reg}で、成果物ごとの台帳の残り（完了・対応しない以外）の件数と、レビューと修正にかけた工数を見る",
+            "ledger": {**ledger, "where": "成果物ごとに 1 ファイル。PJ 管理のフォルダの中の、レビュー指摘表をまとめたフォルダに置く（ファイル名に成果物 ID を入れる）",
+                       "customer": "指摘の受け付け・回答・直しの確認は、この台帳で発注元とやり取りする",
+                       "states": "・".join(FINDING_STATES), "columns": FINDING_COLUMNS},
+            "flow": [
+                {"step": "起票", "who": "発注元のレビューする人", "what": "成果物の台帳に指摘を書く（該当指摘箇所・指摘内容・重要度）", "place": "台帳",
+                 "within": "WBS の「客先レビュー」の期間"},
+                {"step": "回答・修正", "who": "開発側の担当", "what": "回答を書き、直す（直さないものは理由を回答に書く）。対応ステータスを回答済にする",
+                 "place": reg, "within": "WBS の「客先指摘の修正」の期間"},
+                {"step": "客先の確認", "who": "発注元のレビューする人", "what": "回答と直しを確かめる（足りなければ対応中に戻す）。確かめる間は確認待ち",
+                 "place": reg, "within": "回答の後の最初の定例"},
+                {"step": "完了", "who": "発注元のレビューする人", "what": "完了か対応しない（直さないと合意したもの）にし、完了確認日を入れて閉じる",
+                 "place": "台帳", "within": "—"},
+            ],
+            "done": [
+                {"state": "完了", "condition": "直しを客先が確かめ、完了確認日を入れた", "who": "発注元のレビューする人"},
+                {"state": "対応しない", "condition": "直さないことを客先と合意し（理由は回答に書く）、完了確認日を入れた", "who": "発注元のレビューする人"},
+                {"state": "成果物の客先レビューの完了", "condition": "その成果物の台帳の残り（完了・対応しない以外の指摘）が 0 件。品質の目標「文書の指摘の残り」の測り方",
+                 "who": "開発側の PM・発注の窓口"},
+            ],
+        }
     if skey == "issues":
         return {
             "policy": f"課題は{name}で 1 件ずつ管理する。発注元と開発側のどちらが見つけても同じ台帳に起こし、{reg}で状況と完了予定日を見る",

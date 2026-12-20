@@ -16,12 +16,12 @@ PLAN = "docs/01-requirements/04-plan/plan.yaml"
 
 FR_BODY = """
 items:
-  - {id: FN-001, name: 受注の登録, kind: 機能}
+  - {id: FN-001, name: 受注登録, kind: 機能}
   - {id: FN-002, name: 受注の取り消し, kind: 機能}
   - {id: FN-003, name: 納品書, kind: 帳票}
-  - {id: FN-004, name: 倉庫への出荷の指示, kind: 外部IF}
+  - {id: FN-004, name: 倉庫への出荷指示, kind: 外部IF}
 screens:
-  - {id: SC-01, name: 受注の登録, functions: [FN-001]}
+  - {id: SC-01, name: 受注登録, functions: [FN-001]}
   - {id: SC-02, name: 受注の一覧, functions: [FN-002]}
   - {id: SC-03, name: メニュー}
 """

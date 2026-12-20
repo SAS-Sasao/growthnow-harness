@@ -62,7 +62,7 @@ OK_REQ = {
     """,
     R("functional-requirements.yaml"): """
         items:
-          - {id: FN-001, name: 受注の登録, kind: 機能, br: [BR-001], inputs: [医療機関], outputs: [受注番号],
+          - {id: FN-001, name: 受注登録, kind: 機能, br: [BR-001], inputs: [医療機関], outputs: [受注番号],
              rules: [許可を確かめる], volume: 1 日 2500 明細, roles: [営業事務], exceptions: [許可の期限切れ]}
     """,
     R("nonfunctional-requirements.yaml"): """
@@ -149,7 +149,7 @@ def test_シナリオのタグと要件のシナリオ(tmp_path):
     files["specs/features/main/a.feature"] = """\
         # language: ja
         @FN-001
-        機能: 受注の登録
+        機能: 受注登録
           シナリオ: 登録できる
             もし 営業事務が受注を登録する
             ならば 受注は登録される
@@ -417,10 +417,10 @@ def test_想定の画面が原本に無い機能や人を指すと_V1_画面に�
     files = dict(OK_REQ)
     files[R("functional-requirements.yaml")] = """
         items:
-          - {id: FN-001, name: 受注の登録, kind: 機能, br: [BR-001]}
-          - {id: FN-002, name: 受注の登録の画面, kind: 画面, br: [BR-001]}
+          - {id: FN-001, name: 受注登録, kind: 機能, br: [BR-001]}
+          - {id: FN-002, name: 受注登録の画面, kind: 画面, br: [BR-001]}
         screens:
-          - {id: SC-01, name: 受注の登録, users: [SH-01, SH-99], type: 登録・更新, device: [PC], functions: [FN-001, FN-404], bp: [BP-77], status: 想定}
+          - {id: SC-01, name: 受注登録, users: [SH-01, SH-99], type: 登録・更新, device: [PC], functions: [FN-001, FN-404], bp: [BP-77], status: 想定}
     """
     rep = spec_check.run(make(tmp_path, files), None, False)
     v1 = " ".join(i["msg"] for i in rep.items if i["code"] == "V1")

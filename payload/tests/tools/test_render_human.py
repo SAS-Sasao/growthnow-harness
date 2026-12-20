@@ -33,7 +33,7 @@ FILES = {
           renders_to: [{doc: DOC-R02, part: "2"}]
         items:
           - id: FN-001
-            name: 受注の登録
+            name: 受注登録
             br: [BR-001]
             description: 営業事務（SH-01）が受注を登録する。与信は FN-002 で確かめる（INQ-003 で確かめる）。原本は plan.yaml を参照
             rules: 締めは月末。FN-002 の結果が NG なら保留にする
@@ -44,7 +44,7 @@ FILES = {
             inquiry: [INQ-003]
             source: {file: samples/rfp/rfp.md, at: "§2.1"}
           - id: FN-002
-            name: 与信の確認
+            name: 与信確認
             description: 受注の金額と与信の限度を比べる
             rules: 限度は取引先ごと
             exceptions: 限度が未登録なら止める
@@ -115,7 +115,7 @@ def test_文の列に_ID_が出ない_名前に言い換え参照だけの_ID_�
     for c in cells:
         assert not ID_FORM.search(visible(c)), visible(c)
     t = visible(r02)
-    assert "与信の確認" in t                                   # FN-002 は名前に
+    assert "与信確認" in t                                   # FN-002 は名前に
     # 問合せ一覧の Excel の問いの文も同じ
     ws = load_workbook(next(out.rglob("DOC-P11_*.xlsx"))).active
     q = [c.value for c in ws[2] if isinstance(c.value, str) and "与信" in c.value]

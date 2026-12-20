@@ -486,6 +486,7 @@ main{min-width:0}
 <li><code>render.py</code> が全体の版（DOC-R02。0 章にサブシステムの構成の図・一覧・やり取り）とサブシステム別の版（DOC-R02-SS01 …）を HTML・PowerPoint・Excel で作り、成果物一覧にも並べる。全体の版とサブシステム別の版の両方を visual-check で見る</li>
 </ol>
 <p>詳しい手順は <code>/req-team</code> の <code>references/subsystems.md</code>。</p>
+<p><strong>名前は業務用語の複合名詞で付ける</strong>（オーナー指摘 102、2026-12-20）。業務・業務の区分・機能・画面・帳票・バッチ・外部 IF の名前と用語集の用語は「受注受付」「受注確認」「出荷指示」「在庫引当」「請求締め」の形にし、「受注の受け付け」のような「〜の〜」の言い換えや文（「注文を受ける」）にしない。言葉が曖昧にならないため。補いは括弧書き（「受注登録（営業事務）」）、説明の文は平易なまま。名前に使う用語は用語集に足す。spec_check の T4（警告）が合わない名前と案を出す（<code>uv run python tools/naming.py 受注の受け付け</code> で案だけ見られる）。名前を変えても ID は変えない。</p>
 <h3 id="s-4-3-人が読む成果物-deliverables">4.3 人が読む成果物（<code>deliverables/</code>）</h3>
 <p>人が読む成果物は、原本の YAML（<code>docs/</code>）とは分けて <code>deliverables/</code> に出る。Git で管理し、GitHub Pages でブラウザから読む。</p>
 <figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物。手で直さない）">deliverables/             人が読む成果物（生成物。手で直さない）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-common/              横断（用語集・RFP 対応表）">  00-common/              横断（用語集・RFP 対応表）</span><span class="ln" data-text="  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-requirements/        要件定義（業務要件・システム要件・デジタル庁様式・IPA 活用シート）">  20-requirements/        要件定義（業務要件・システム要件・デジタル庁様式・IPA 活用シート）</span><span class="ln" data-text="  30-design/              設計">  30-design/              設計</span><span class="ln" data-text="  40-test/                テスト">  40-test/                テスト</span><span class="ln" data-text="  50-build/               実装（受入のエビデンス）">  50-build/               実装（受入のエビデンス）</span><span class="ln" data-text="  60-infra/               インフラ">  60-infra/               インフラ</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
@@ -526,7 +527,7 @@ main{min-width:0}
 </tr>
 <tr>
 <td>個別の設計書（機能設計書・バッチ設計書・画面設計書・帳票設計書・IF 設計書・エンティティ定義書）と単体テスト仕様書</td>
-<td>Excel（1 件 1 ファイル。<code>deliverables/30-design/機能設計書/FN-001_受注の登録.xlsx</code> の形。成果物一覧には「機能設計書（N 件）」の 1 行）</td>
+<td>Excel（1 件 1 ファイル。<code>deliverables/30-design/機能設計書/FN-001_受注登録.xlsx</code> の形。成果物一覧には「機能設計書（N 件）」の 1 行）</td>
 </tr>
 <tr>
 <td>WBS（自前の様式。DOC-P02）</td>

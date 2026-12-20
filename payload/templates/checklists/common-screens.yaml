@@ -1,7 +1,7 @@
 # 共通の画面の点検表（汎用版が持つ。オーナー指摘 2026-12-20）
 #
-# 業務の機能から画面を起こすと、どの業務にも付く共通の画面（メニュー・検索と一覧・詳細の照会・マスタの一覧・
-# 利用者と権限の管理・通知 など）が抜ける（試しの案件でメニューと検索・一覧の画面が無かった）。
+# 業務の機能から画面を起こすと、どの業務にも付く共通の画面（メニュー・検索と一覧・詳細照会・マスタの一覧・
+# 利用者・権限管理・通知 など）が抜ける（試しの案件でメニューと検索・一覧の画面が無かった）。
 # fr-analyst・ux-designer は、業務の機能から画面一覧（functional-requirements.yaml の screens）を起こした後、この表で共通の画面を足す。
 # spec_check の V3 が、当てはまるのに画面一覧に無い項目を警告する（tools/req_model.py の common_screen_gaps）。
 #
@@ -39,10 +39,10 @@ items:
     rule: per_process
     when_types: [登録・更新, 承認]
     why: 登録したもの（受注・出荷・請求書など）を条件で探し、選んで詳細や更新へ進む。登録の画面がある業務の対象ごとに要る
-    hint: "type: 検索と一覧。bp に業務、to に詳細の照会か登録・更新の画面"
+    hint: "type: 検索と一覧。bp に業務、to に詳細照会か登録・更新の画面"
 
   - id: CS-03
-    name: 詳細の照会
+    name: 詳細照会
     types: [照会, 登録・更新]
     rule: per_process
     when_types: [検索と一覧]
@@ -50,7 +50,7 @@ items:
     hint: "type: 照会。to に登録・更新・承認の画面"
 
   - id: CS-04
-    name: マスタの一覧と保守
+    name: マスタ一覧・保守
     types: [マスタの保守, 検索と一覧]
     name_match: マスタ
     rule: if_words
@@ -59,7 +59,7 @@ items:
     hint: "type: マスタの保守（マスタごとの一覧）。to に各マスタの登録・更新の画面"
 
   - id: CS-05
-    name: 利用者と権限の管理
+    name: 利用者・権限管理
     types: [利用者と権限]
     rule: if_types
     when_types: [ログイン・認証]
@@ -84,7 +84,7 @@ items:
     hint: "type: ログイン・認証。to にメニュー"
 
   - id: CS-08
-    name: 操作の記録の照会
+    name: 操作記録照会
     types: [照会, 検索と一覧]
     name_match: 記録|履歴|ログ
     rule: if_words
@@ -93,7 +93,7 @@ items:
     hint: "type: 検索と一覧。使う人は監査・情報システム部など"
 
   - id: CS-09
-    name: 取り込みの結果の確認
+    name: 取込結果確認
     types: [取り込み, 検索と一覧]
     name_match: 取り込
     rule: if_words

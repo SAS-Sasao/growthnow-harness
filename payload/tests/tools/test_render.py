@@ -56,7 +56,7 @@ FILES = {
     # meta が無い → 目録の想定（expects）で入る
     "docs/01-requirements/03-system/functional-requirements.yaml": """
         items:
-          - {id: FN-001, name: 受注の登録, br: [BR-001], inputs: [医療機関]}
+          - {id: FN-001, name: 受注登録, br: [BR-001], inputs: [医療機関]}
     """,
     # 2 つの文書にまたがる
     "docs/01-requirements/shared/inquiries.yaml": """
@@ -355,17 +355,17 @@ def test_想定の画面の表は_画面数の内訳を文で出し_人の_ID_�
     import people
     render.PEOPLE = people.People([{"id": "SH-02", "role": "営業事務"}, {"id": "SH-08", "role": "医療機関の担当者"}])
     render.NAMES.clear()
-    render.NAMES.update({"FN-001": "受注の登録", "BP-01": "受注"})
-    render.PROSE = people.Names([{"id": "FN-001", "name": "受注の登録"}, {"id": "BP-01", "name": "受注"}],
+    render.NAMES.update({"FN-001": "受注登録", "BP-01": "受注"})
+    render.PROSE = people.Names([{"id": "FN-001", "name": "受注登録"}, {"id": "BP-01", "name": "受注"}],
                                 [{"id": "SH-02", "role": "営業事務"}, {"id": "SH-08", "role": "医療機関の担当者"}])
-    rows = [{"id": "SC-01", "name": "受注の登録", "users": ["SH-02", "SH-08"], "type": "登録・更新", "device": ["PC", "スマートフォン"],
+    rows = [{"id": "SC-01", "name": "受注登録", "users": ["SH-02", "SH-08"], "type": "登録・更新", "device": ["PC", "スマートフォン"],
              "functions": ["FN-001"], "bp": ["BP-01"], "status": "想定", "purpose": "SH-02 が FN-001 で注文を入れる（INQ-001）", "inquiry": ["INQ-001"]},
             {"id": "SC-02", "name": "承認（有無は未決）", "users": ["TBD"], "type": "承認", "device": ["PC"], "functions": [], "status": "想定"}]
     render.LINKS.start("x.html")
     out = render.screens_html(rows)
     plain = re.sub(r"<[^>]+>", " ", out)
     assert re.search(r"画面数\s+2", plain) and "PC 2" in plain and "スマートフォン 1" in plain and "営業事務 1" in plain
-    assert "受注の登録" in plain and "未定" in plain and "想定・未決" in plain
+    assert "受注登録" in plain and "未定" in plain and "想定・未決" in plain
     assert not re.search(r"SH-\d", plain) and ".yaml" not in plain
     assert 'id="id-SC-01"' in out and 'href="#id-FN-001"' in out
     purpose = re.sub(r"<[^>]+>", "", re.search(r'data-label="目的">(.*?)</td>', out).group(1))
@@ -377,8 +377,8 @@ def test_基本設計書の画面の章は_設計の画面一覧が無ければ�
         {"part": "4", "name": "画面と帳票", "expects": ["docs/02-design/02-screens/screens.yaml"], "figures": [], "no_figure": "一覧",
          "fallback": {"expects": ["docs/01-requirements/03-system/functional-requirements.yaml"], "keys": ["screens"]}}]}
     srcs = {"docs/01-requirements/03-system/functional-requirements.yaml": {
-        "items": [{"id": "FN-001", "name": "受注の登録"}],
-        "screens": [{"id": "SC-01", "name": "受注の登録", "users": ["SH-02"], "functions": ["FN-001"], "status": "想定"}]},
+        "items": [{"id": "FN-001", "name": "受注登録"}],
+        "screens": [{"id": "SC-01", "name": "受注登録", "users": ["SH-02"], "functions": ["FN-001"], "status": "想定"}]},
         "docs/01-requirements/02-business/stakeholders.yaml": {"items": [{"id": "SH-02", "role": "営業事務"}]}}
     out = render.document_html(d, {}, srcs, set(), {"name": "x"}, "v", "t")
     plain = re.sub(r"<[^>]+>", " ", out)

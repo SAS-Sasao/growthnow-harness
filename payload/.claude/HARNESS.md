@@ -101,6 +101,7 @@ uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの�
 - **画面と機能要件**（2026-12-20）: 画面は機能要件の種類に入れず `screens`（画面一覧）に一本化する。業務の機能から画面を起こした後、`templates/checklists/common-screens.yaml` の点検表で共通の画面を足し、要らないものは `screens_excluded` に理由を書く（spec_check V3）。遷移先は `to`（無ければ種類から推して「推定」）。機能要件の表は業務単位（業務 → 機能 → 処理概要）。システム要件定義書の Excel（`tools/req_sheet.py`）に 機能要件・画面一覧・画面の遷移・状態のシート。組み立ては `tools/req_model.py`（HTML・スライド・Excel・検査で共通）
 - **サブシステムごとの版**（2026-12-20）: `architecture.yaml` に `subsystems` を書くと、システム要件定義書を全体の版（DOC-R02）とサブシステム別の版（DOC-R02-SS01 …）に分けて作る。機能要件・画面は `subsystem` で属する先を書く（無いと spec_check H1。`--release req` ではエラー）。形は req-docs の `schemas.md`「サブシステム」、手順は `/req-team --mode 分割`
 - **選択肢**（状態・種類・高中低・レベル）: `docs/lists.yaml`。Excel ではプルダウンになり、spec_check の L1 が原本の値を照合する。案件で足してよい
+- **名前の決まり**（オーナー指摘 102、2026-12-20）: 業務・業務の区分・機能・画面・帳票・バッチ・外部 IF の名前と用語集の用語は、業務で使う用語の複合名詞（受注受付・受注確認・出荷指示・在庫引当・請求締め）。「受注の受け付け」のような「〜の〜」の言い換えや文にしない。補いは括弧書き（「受注登録（営業事務）」）。説明の文は平易なまま。名前に使う用語は用語集に足す。決まりは req-docs の `schemas.md`「名前の決まり」、検査は spec_check の T4（警告。`tools/naming.py`）
 
 ## 詳細
 

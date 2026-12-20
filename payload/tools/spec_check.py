@@ -4,7 +4,8 @@
 見るもの（cc-sier インプリメント設計「エージェントチームとハーネス」の節）:
   R  要件のつながり（§4.5 RFP の行き先・§4.8 業務要件 ⇔ システム要件）
   A  問合せの候補（§4.6 設計に要る項目の欠け・曖昧な言葉）
-  T  用語（§4.7）
+  T  用語（§4.7）。T4 名前の決まり（業務・業務の区分・機能・画面・帳票・バッチ・外部 IF の名前が業務用語の複合名詞でない。
+     「受注の受け付け」の形・文の形。tools/naming.py。警告）
   D  設計書のつながり（§5.4）。個別の設計書の中身（オーナー 2026-12-20）: D4 画面設計書（項目・動き・メッセージ）/
      D5 IF 設計書（項目の対応・エラー・再送）/ D6 結合テスト（シナリオ・パターン・期待値・IF の網羅）/
      D7 機能設計書・バッチ設計書（入力・処理・出力・失敗の扱い）
@@ -77,6 +78,7 @@ import render_forms  # noqa: E402
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
 import subsystems  # noqa: E402  （サブシステムごとに分けて作るときの割り当て。文書と同じ判定）
 import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
+import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）
 
 ID_RE = re.compile(
     r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
@@ -1555,6 +1557,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_requirements(repo, rep)
     check_inquiry_candidates(repo, rep)
     check_terms(repo, rep, release)
+    naming.check(repo, rep)
     check_meta(repo, rep, release)
     check_decisions(repo, rep)
     check_backrefs(repo, rep)

@@ -401,7 +401,7 @@ def test_原本が無い枚は空の表を出さず_原本がまだ無いと書�
     res = rs.render(case, tmp_path / "out", MAPS["d01"], tpl)
     titles, _, texts, _ = _deck_text(res["path"])
     tables = sum(1 for s in yaml.safe_load(MAPS["d01"].read_text(encoding="utf-8"))["slides"] if s.get("type") == "table")
-    assert tables >= 5   # 方式設計書: 構成要素・横断的な決め事・諸元・技術スタック・ADR（設計の原本が無いので全部）
+    assert tables >= 6   # 方式設計書: 構成要素・横断的な決め事・諸元・技術スタック・ADR・異常とデータの保護（設計の原本が無いので全部）
     assert sum(t.endswith("原本がまだ無い") for t in titles) >= tables and ".yaml" not in texts and "元になる記録がまだ無い" in texts
     # 要件の architecture.yaml（別の工程の同じ名前）を設計の原本として拾わない
     assert not any(t.startswith("方式の決定（ADR）") for t in titles)

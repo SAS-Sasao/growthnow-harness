@@ -25,6 +25,20 @@ disable-model-invocation: true
 | 4 仕様とテスト | spec-writer・test-designer → spec-challenger | Gherkin・**結合テストのシナリオ（`06-tests/integration-tests.yaml`。機能・画面・外部 IF をまたぐ流れとパターン・期待値。移行ツールのつなぎは `kind: 移行` のシナリオ）**・単体テスト仕様。challenger が攻める → 結合テスト仕様書（T03）・単体テスト仕様書（T04。1 機能 1 ファイル） |
 | 5 図解（見せる層） | doc-visualizer | 目録の章ごとの図（構成図・データの図・画面遷移・処理の流れ）とキャプション、生成した文書 | 全章に図か「要らない理由」がある。図と定義の表が食い違わない（PNG を見て確かめる） |
 
+### 機能仕様・バックエンドの処理・異常とデータの保護・画面の入出力を誰がいつ書くか（2026-12-21 オーナー指摘「設計チームを回す前」）
+
+| 段 | 担当 | 書くこと | 先に要るもの | 検査 |
+|---|---|---|---|---|
+| 1 | system-architect | 異常とデータの保護（`architecture.yaml` の `data_protection`。トランザクションの境界・排他（楽観ロックか悲観ロックか、どの処理でどちらかの基準）・途中で止まったとき・バッチの再開・二重登録の防止）→ 方式設計書の 6 章 | 非機能要件・点検表 `templates/checklists/data-protection.yaml` | D9 |
+| 2 | data-architect・system-architect | 版の列（楽観ロック）を共通カラムとして全部のエンティティに持たせるかを合わせる | 段 1 の排他の決め事 | D9（楽観ロックで更新するテーブルに版の列） |
+| 2 | module-designer | トランザクションの境界を置く層（application）と、版の比べ方・行を取る処理を持つ層（adapter） | 段 1 | — |
+| 2 | interface-designer | 外部 IF の入出力の項目（`fields`。必須） | エンティティ | D5 |
+| 3（最初） | function-designer | 業務ごとの機能仕様（`function-specs.yaml`。目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外を文で）→ 業務ごとの基本設計書の 1 枚目 | 承認した業務要件・業務フロー | D11 |
+| 3 | function-designer | 機能ごとのバックエンドの処理（`backend`。検査 → 業務ルール → 計算 → 更新（テーブルと順）→ 外部 IF → 返す・トランザクションの範囲・`protection` で DP を引く）。基本設計の分（段・テーブルと順・範囲・保護）と詳細設計の分（`detail`・`on_error`・`idempotency`）を同じ行に書く | 段 1 の DP・段 2 の CRUD と外部 IF | D11 |
+| 3 | ux-designer | 画面の入出力（入力・出力の項目・検索条件・並び順・件数・移る先・呼ぶ API・機能）。検索条件は業務の原本から導き、番号だけにしない | 機能のバックエンドの処理・API | D10 |
+
+段 3 の後のリードの確かめ: 業務ごとの基本設計書の 1 枚目（機能仕様）を開いて、表の項目名の並べ直しでなく文になっているかを読む。D9〜D11 と D5 の警告は PR の本文に件数を書く（設計の承認 `--release spec` では D9・D11 の欠けと D5 の項目の無い IF はエラー。D10 は警告のまま）。
+
 チームメイトは段ごとに 3〜5 人まで。Agent Teams が使えないときは同じ名前の Subagent を呼ぶ。YAML の形は `.claude/skills/design-docs/references/schemas.md` をパスで渡す。
 
 各段の後に:

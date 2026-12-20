@@ -9,7 +9,11 @@
   D  設計書のつながり（§5.4）。詳細設計書の中身（オーナー 2026-12-20）: D4 画面詳細設計書（項目・動き・メッセージ）/
      D5 IF 詳細設計書（項目の対応・エラー・再送）/ D6 結合テスト（シナリオ・パターン・期待値・IF の網羅）/
      D7 機能詳細設計書・バッチ詳細設計書（入力・処理・出力・失敗の扱い）/
-     D8 業務ごとの基本設計書の分け方（業務に入らず共通に落ちる機能・画面）
+     D8 業務ごとの基本設計書の分け方（業務に入らず共通に落ちる機能・画面）/
+     D9〜D11（オーナー指摘 2026-12-21。tools/func_design.py）: D9 異常とデータの保護（方式設計書のトランザクションの境界・
+     排他（楽観ロックか悲観ロックか）・途中で止まったとき・バッチの再開・二重登録の防止）/ D10 画面の入出力（検索条件が
+     番号 1 つだけ・日付の範囲が無い・一覧の列・並び順・件数・呼ぶ API）/ D11 業務ごとの機能仕様（言葉の説明）と
+     機能ごとのバックエンドの処理（検査 → 業務ルール → 計算 → 更新 → 外部 IF → 返す・トランザクションの範囲・保護の方式）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
@@ -107,7 +111,7 @@ import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）
 ID_RE = re.compile(
     r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
     r"FN-\d{3}|NF-\d{2}|AR-\d{2}|IS-\d{2}|RK-\d{2}|ES-\d{2}|BT-\d{2}|SC-\d{3}|RP-\d{2}|"
-    r"IF-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2}|CE-\d{3}|DA-\d{2})\b"
+    r"IF-\d{2}|DP-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2}|CE-\d{3}|DA-\d{2})\b"
 )
 # 外部キーとして ID を持つ項目の名前
 REF_KEYS = {
@@ -256,6 +260,10 @@ class Repo:
         for a in (self.req.get("data-model.yaml") or {}).get("areas") or [] if dmw else []:   # データモデル（概念）の主題領域（DA-NN）
             if isinstance(a, dict):
                 self.define(a.get("id"), dmw)
+        aw = self.dp("architecture.yaml") if "architecture.yaml" in self.design else ""
+        for x in (self.design.get("architecture.yaml") or {}).get("data_protection") or [] if aw else []:   # 異常とデータの保護（DP-NN）
+            if isinstance(x, dict):
+                self.define(x.get("id"), aw)
         for eid, e in self.entities.items():
             self.define(eid, e["_file"])
         for rid, r in self.rules.items():
@@ -633,15 +641,18 @@ def check_screen_details(repo: Repo, rep: Report):
                 rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」のメッセージ {e['message']} が messages に無い")
 
 
-def check_interface_details(repo: Repo, rep: Report):
-    """D5 IF 詳細設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。"""
+def check_interface_details(repo: Repo, rep: Report, release: str | None = None):
+    """D5 IF 詳細設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。
+    入出力の項目（fields）は必須（オーナー指摘 2026-12-21「IF 情報足りなくね？」）: 無ければ設計の承認 --release spec ではエラー。"""
     for itf in items_of(repo.d("interfaces.yaml")):
         iid = itf.get("id")
         if not itf.get("fields"):
-            rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} に項目の対応（fields）が無い")
+            (rep.err if release == "spec" else rep.warn)("D5", repo.dp("interfaces.yaml"), f"{iid} に入出力の項目の対応（fields）が無い（相手の項目・型・桁・必須・こちらの項目）")
         for f in itf.get("fields") or []:
             if isinstance(f, dict) and not (f.get("to") or f.get("from")):
                 rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} の項目「{f.get('name')}」にこちらの項目（to / from）が無い")
+            if isinstance(f, dict) and not f.get("type"):
+                rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} の項目「{f.get('name')}」に型・桁（type）が無い")
         if not itf.get("errors"):
             rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} にエラーの扱い（errors）が無い")
         if not itf.get("retry"):
@@ -708,6 +719,19 @@ def check_business_groups(repo: Repo, rep: Report):
                 continue   # 共通と書いた行
             rep.warn("D8", repo.dp(stem), f"{label} {rid}（{m.name(rid)}）がどの業務にも入らず、共通の基本設計書に入る"
                      "（機能要件に業務要件をつなぐか、画面に業務を書くか、行に business で業務の名前を書く）")
+
+
+def check_func_design(repo: Repo, rep: Report, release: str | None):
+    """D9〜D11 異常とデータの保護・画面の入出力・機能仕様とバックエンドの処理（tools/func_design.py。文書と同じ読み方）。"""
+    if not items_of(repo.d("functions.yaml")):
+        return
+    import design_books as DB
+    import func_design as FD
+    m = DB.Model(repo.root, repo.catalog, repo.project)
+    root = repo.root / "templates/checklists"
+    for level, code, where, msg in FD.checks(m, release, protection_path=(root / "data-protection.yaml") if (root / "data-protection.yaml").exists() else None,
+                                              screens_path=(root / "common-screens.yaml") if (root / "common-screens.yaml").exists() else None):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 
 def parse_features(repo: Repo, rep: Report):
@@ -1750,10 +1774,11 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
         check_release_spec_inquiries(repo, rep)
     check_design(repo, rep)
     check_screen_details(repo, rep)
-    check_interface_details(repo, rep)
+    check_interface_details(repo, rep, release)
     check_integration_tests(repo, rep)
     check_function_details(repo, rep)
     check_business_groups(repo, rep)
+    check_func_design(repo, rep, release)
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep, release)
     if build:

@@ -301,14 +301,15 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
     units = src.units()
     fname = {f["id"]: f["name"] for f in src.functions()}
 
-    def row(kind, key, area, scope, task, deliverable):
+    def row(kind, key, area, scope, task, deliverable, note=None):
         if kind not in pk:
             return
         ph = pk[kind]
         steps, split = kind_steps(plan, kind)
         by, person = team_of(plan, kind)
         r = {"key": f"{PREFIX[kind]}:{key}", "from": origin, "phase": ph["phase"], "area": area, "scope": scope or "共通",
-             "task": task + draft, "deliverable": deliverable, "by": by, "person": person, "start": ph["start"], "end": ph["end"]}
+             "task": task + draft, "deliverable": deliverable, "note": note, "by": by, "person": person,
+             "start": ph["start"], "end": ph["end"]}
         if steps != default_steps:
             r["steps"] = steps
         for st in steps:
@@ -370,6 +371,8 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
             if isinstance(p, dict):
                 row("結合テスト", f"{s(it.get('id'))}:{s(p.get('id'))}", "アプリ", sc, s(it.get("name")), s(p.get("name")))
     # 総合テスト: L3 = 要件・L4 = 観点（全体テスト計画の system_test.viewpoints）
+    # 名前は短い名前（要件・観点の label）が先。観点の label があれば、問いの文は行の note（Excel の L4 のセルのコメント）へ。
+    # 非機能要件は ID のまま書き、Excel が名前（label → requirement）に言い換える
     # 行の key は観点が指す要件の ID をつないだもの（観点の並びを変えても同じ行に当たる）。同じ要件の観点が 2 つ目からは「#2」…を付ける
     tp = load(root / TEST_PLAN) or {}
     seen: dict[str, int] = {}
@@ -382,7 +385,8 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
         seen[k] = seen.get(k, 0) + 1
         sc = "非機能" if r0.startswith("NF-") else (src.business_of_br(reqs) or "共通")
         row("総合テスト", k if seen[k] == 1 else f"{k}#{seen[k]}", "アプリ" if not r0.startswith("NF-") else "共通", sc,
-            src.m.name(r0) or r0 or "要件", s(v.get("viewpoint")))
+            s((src.m.br.get(r0) or {}).get("label")) or src.m.name(r0) or r0 or "要件", s(v.get("label")) or s(v.get("viewpoint")),
+            s(v.get("viewpoint")) if s(v.get("label")) else None)
     return rows, split_need, src.sizes()
 
 

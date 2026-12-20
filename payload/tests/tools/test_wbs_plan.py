@@ -148,3 +148,21 @@ def test_総合テストは_L3_が要件_L4_が観点で_key_は要件の_ID_か
     assert st[2]["scope"] == "非機能" and st[2]["area"] == "共通"
     assert all(r["steps"] == W.KIND_STEPS["総合テスト"]["steps"] for r in st)
     assert all(r["by"] == "SH-02" and r["person"] == "山田" for r in st)   # 体制にテストのチームが無ければ実装のチーム
+
+
+def test_総合テストの名前は観点と要件の_label_が先_問いの文は行の_note_から_L4_のコメントへ(tmp_path):
+    """リードの判断 2026-12-20（70-r）: 観点の問いの文（40 字前後）をそのまま L4 にすると WBS の Excel ではみ出す。"""
+    files = dict(DESIGN)
+    files["docs/01-requirements/04-plan/plan.yaml"] = PLAN
+    files[W.TEST_PLAN] = TEST_PLAN.replace("viewpoint: 誤りの注文を登録の前に止められるか,",
+                                           "label: 誤りを登録の前に止める, viewpoint: 誤りの注文を登録の前に止められるか,")
+    root = make(tmp_path, files)
+    rows, _, _ = W.proposals(root, _plan(root), W.load(root / W.CATALOG), "design")
+    st = {r["key"]: r for r in rows if r["key"].startswith("st:")}
+    assert st["st:BR-001#2"]["deliverable"] == "誤りを登録の前に止める" and st["st:BR-001#2"]["note"] == "誤りの注文を登録の前に止められるか"
+    assert st["st:BR-001"]["deliverable"] == "注文を受注として登録できるか" and "note" not in st["st:BR-001"]   # label が無ければ文のまま
+    plan = _plan(root)
+    plan["wbs"]["items"] = [r for r in rows if r["key"].startswith("st:")]
+    m = wbs_sheet.model(plan)
+    l4 = [r for sh in m["sheets"] for r in sh["rows"] if r["level"] == 4 and r.get("L4") == "誤りを登録の前に止める"]
+    assert l4 and l4[0]["L4_full"] == "誤りの注文を登録の前に止められるか"

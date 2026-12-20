@@ -26,7 +26,8 @@
   J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
   W  詳細な WBS（plan の wbs）: W1 フェーズ・タスクが無い・schedule に無いフェーズ・日付の前後が逆 /
      W2 担当・成果物・予定の日付が無い・状況と実績が合わない・schedule の下の段と二重・フェーズの期間の外
-     W3 Excel のチーム・担当者に出す呼び名が 8 字を超える（stakeholders.yaml の abbr に略した呼び名を書く）
+     W3 Excel のチーム・担当者に出す呼び名が 8 字を超える（stakeholders.yaml の abbr に略した呼び名を書く）/
+     W4 L1〜L4 の名前が長く、Excel の L5 の列を広げた（原本に短い名前 label を書く）
   K  費用（estimate の costs）: K1 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のまま関門 /
      見積の算出（tools/estimate.py の節）: K2 単金の無い役割 / K3 作業日数の無い作業の種類・WBS の L1・L5 と突き合わない /
      K4 見積の前提の規模（画面数・機能数など）が画面一覧・機能要件の件数と食い違う・承認の後に増えたときの扱いの文が無い
@@ -1329,7 +1330,8 @@ def check_plan_docs(repo: "Repo", rep: Report, release: str | None):
 def check_wbs(repo: "Repo", rep: Report):
     """W1 詳細な WBS（plan.yaml の wbs）を作れない（フェーズ・タスクが無い・日付の前後が逆）/
     W2 抜けと食い違い（担当・成果物・予定の日付が無い・状況と実績が合わない・schedule と二重・フェーズの期間の外）/
-    W3 Excel のチーム・担当者の呼び名が 8 字を超える（stakeholders.yaml の abbr に短い呼び名を書く）。
+    W3 Excel のチーム・担当者の呼び名が 8 字を超える（stakeholders.yaml の abbr に短い呼び名を書く）/
+    W4 L1〜L4 の名前が長く、Excel の L5 の列を広げた（原本に短い名前 label を書く）。
     L5 を既定で展開した後の作業ごとに見る（tools/wbs_sheet.py の check。Excel と同じ展開）。"""
     import wbs_sheet
     doc = repo.r("plan.yaml")
@@ -1350,17 +1352,22 @@ def check_wbs(repo: "Repo", rep: Report):
     # W3 Excel のチーム・担当者の列に出す呼び名が長い（全角 8 字超。列が広がり線表が右へ押される。2026-12-20 リードの判断 70-l）
     import people
     import render_forms
-    keep = render_forms.PEOPLE
+    keep, keep_names = render_forms.PEOPLE, render_forms.NAMES
     try:
         render_forms.PEOPLE = people.load(repo.root)
+        render_forms.NAMES = people.load_names(repo.root)   # W4 の名前は Excel と同じ言い換え（say）で測る
         for raw, shown in wbs_sheet.long_names(doc, render_forms.flat_abbr, render_forms.flat_abbr):
             if people.SH_ID.fullmatch(raw.strip()):
                 fix = f"stakeholders.yaml の {raw} に abbr（8 字までの略した呼び名）を書く"
             else:
                 fix = "8 字までの名前にする（体制の role か、行の by・person）"
             rep.warn("W3", where, f"WBS の Excel のチーム・担当者に出す呼び名「{shown}」が 8 字を超える（{fix}。元の名前はセルのコメントに出る）")
+        # W4 L1〜L4 の名前が右の空いた列に入りきらず、L5 の列を広げた（線表が右へ押される。2026-12-20 リードの判断 70-r）
+        for sheet, chars, text in wbs_sheet.widened(doc, render_forms.flat_abbr, render_forms.say, render_forms.flat_abbr):
+            rep.warn("W4", where, f"WBS の Excel のシート「{sheet}」は名前が長く、L5 の列を広げた（全角 {chars} 字分）: 「{text}」。"
+                                  "短い名前を原本に書く（総合テストの行は観点・要件の label。wbs_plan で行を作り直す）")
     finally:
-        render_forms.PEOPLE = keep
+        render_forms.PEOPLE, render_forms.NAMES = keep, keep_names
 
 
 SCREEN_TYPES = req_model.SCREEN_TYPES + tuple(req_model.OLD_TYPES)   # 「一覧」は前の呼び名（検索と一覧として読む）

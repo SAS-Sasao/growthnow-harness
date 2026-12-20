@@ -8,7 +8,7 @@
 - 雛形/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物のファイル名}.xlsx: 空の雛形。render.py が無いときだけ作る（上書きしない）。
   これを共有の場に置いて客先と回す。台帳自身の ID で始める（「DOC-R01*」で成果物のファイルを探す道具や人が拾わないように）
 - 取り込んだ台帳/: import --apply が置く、成果物ごとに最新の台帳（人は直さない。直すのは共有の場の台帳）
-- DOC-P15_レビュー指摘の集計.xlsx: 全成果物を並べた集計。import --apply が取り込んだ台帳から作り直す
+- DOC-P15_レビュー指摘の集計.xlsx: 全シート集計（tools/review_summary.py）。import --apply と render.py が取り込んだ台帳から作り直す
 - README.md: 上の説明
 
 取込の置き場所: deliverables/_incoming/review/ に、共有の場から落とした台帳（成果物ごとの xlsx）を置く。
@@ -62,7 +62,7 @@ README = """# 客先のレビュー指摘表（DOC-P15）
 |---|---|
 | `雛形/` | **空の雛形**（成果物ごと）。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す |
 | `取り込んだ台帳/` | 共有の場から落として取り込んだ、成果物ごとに最新の台帳（`review_sheet.py import --apply` が置く） |
-| `DOC-P15_レビュー指摘の集計.xlsx` | 全成果物を並べた集計。取り込むたびに作り直す |
+| `DOC-P15_レビュー指摘の集計.xlsx` | 全シート集計（成果物ごと・人ごと・全指摘）。取り込むたびに作り直す（`tools/review_summary.py`。古いかは `--check`） |
 
 **実際の台帳は共有の場で回す。** ここの雛形に指摘を書いても、どこにも反映されない。
 
@@ -744,59 +744,10 @@ def counts(rows: list[dict], fields: dict | None = None) -> dict:
 
 
 def summarize(folder: pathlib.Path, docs: list[dict], today: str = "", dest: pathlib.Path | None = None) -> pathlib.Path:
-    """全成果物の台帳（folder の下の成果物ごとの台帳）を並べた集計（値）を dest（既定は folder）に作る。取り込むたびに作り直す。"""
-    import render_forms
-    from openpyxl import Workbook
-    from openpyxl.styles import Alignment
-    wb = Workbook()
-    ST.excel_workbook(wb)
-    ws = wb.active
-    ws.title = "集計"
-    heads = ["成果物", "成果物 ID", "指摘の数", "残り", "閉じた数", "起票日", "レビュー日", "完了日", "レビュー工数（時間）", "対応工数（時間）"]
-    widths = [28, 11, 7, 7, 7, 11, 11, 11, 11, 11]
-    for j, w in enumerate(widths, 1):
-        ws.column_dimensions[chr(64 + j)].width = w
-    ST.excel_title(ws.cell(row=1, column=1, value="レビュー指摘の集計（全成果物）"))
-    ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(heads))
-    note(ws, 2, "共有の場から落として取り込んだ成果物ごとのレビュー指摘表の値を数えた（取り込んでいない成果物は 0 件）。取り込むたびに"
-                "作り直す。指摘の数は指摘内容のある行、残りは対応ステータスが完了・対応しない以外の件数。日付と工数は台帳のヘッダの欄の値。",
-         len(heads), sum(widths))
-    h = 4
-    for j, t in enumerate(heads, 1):
-        ws.cell(row=h, column=j, value=head(t, widths[j - 1]))
-    r = h + 1
-    for d in docs:
-        p = existing(folder, str(d["id"]))
-        pr = parse(p) if p else {"rows": [], "fields": {}}
-        c = counts([x for x in pr["rows"] if x.get("what") not in (None, "")], pr["fields"])
-        vals = [d.get("name"), d["id"], c["total"], c["open"], c["closed"], c["raised"], c["reviewed"], c["completed"], c["review_h"], c["fix_h"]]
-        for j, v in enumerate(vals, 1):
-            ws.cell(row=r, column=j, value=v)
-        r += 1
-    ws.cell(row=r, column=1, value="計")
-    for j in (3, 4, 5, 9, 10):
-        col = chr(64 + j)
-        ws.cell(row=r, column=j, value=f"=SUM({col}{h + 1}:{col}{r - 1})" if r > h + 1 else 0)
-    ST.excel_table(ws, h, 1, r, len(heads), id_col=None)
-    for j in range(1, len(heads) + 1):
-        ws.cell(row=h, column=j).alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        ws.cell(row=r, column=j).font = _font(bold=True, color=ST.color("ink"))
-    for x in range(h + 1, r + 1):
-        for j in range(3, len(heads) + 1):
-            c = ws.cell(row=x, column=j)
-            c.alignment = Alignment(horizontal="center" if j in (6, 7, 8) else "right", vertical="top")
-            c.number_format = DATE_FMT if j in (6, 7, 8) else "0.0#" if j > 8 else "0"
-    ws.row_dimensions[h].height = DL.row_height_pt(2, ST.pt("table", "excel"))
-    DL.fit_rows(ws, h + 1, r, [1])
-    DL.print_setup(ws, (1, h), ST.excel_page({"orientation": "landscape", "paper": "A4"}), freeze=f"C{h + 1}")
-    render_forms.source_sheet(wb, "本表は成果物ごとのレビュー指摘表（Excel の台帳）の値を数えて作った。", {"date": today or "—", "revisions": None})
-    render_forms.finish_book(wb, {})
-    path = (dest or folder) / SUMMARY_FILE
-    wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
-    wb.properties.created = wb.properties.modified = render_forms.stamp(today)
-    wb.save(path)
-    render_forms.fix_zip(path, render_forms.stamp(today))
-    return path
+    """全成果物の台帳（folder の下の成果物ごとの台帳）を並べた集計を dest（既定は folder）に作る。取り込むたびに作り直す。
+    中身（成果物ごと・人ごと・全指摘）は tools/review_summary.py（2026-12-21 オーナー「全シート集計用の py とエクセル」）。"""
+    import review_summary
+    return review_summary.build(review_summary.collect(folder, docs), (dest or folder) / SUMMARY_FILE, today)
 
 
 # ---------------------------------------------------------------- 確認と取込（共有の場から落とした台帳。オーナー 2026-12-20 夜）

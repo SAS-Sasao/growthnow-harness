@@ -2705,8 +2705,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     if review_doc is not None and review_doc.get("status") != "廃止":
         # 要件定義・基本設計の成果物ごとの空の雛形を、無いときだけ作る（tools/review_sheet.py。実際の台帳は共有の場で客先と回し、
         # 落とした台帳は review_sheet.py import で取り込む）。置き場所は名前が _ で始まるフォルダ（作り直しで消さず、--check で比べず、
-        # Pages に出さない）。集計は取り込むときに作り直す（ここでは作らない）
+        # Pages に出さない）。全シート集計（tools/review_summary.py）は、取り込んだ台帳があり、集計が台帳と合っていないときだけ作り直す
         import review_sheet
+        import review_summary
         rdir = out / place(review_doc) / review_sheet.FOLDER
         tg = review_sheet.targets(catalog, made)
         doc_of = lambda name: next((x for r, x in srcs.items() if r.endswith(name) and isinstance(x, dict)), None)   # noqa: E731
@@ -2714,6 +2715,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                       review_sheet.people_list(doc_of("stakeholders.yaml"), doc_of("/plan.yaml")), lists, today)
         if tg and not (rdir / "README.md").exists():
             (rdir / "README.md").write_text(review_sheet.README, encoding="utf-8")
+        review_summary.refresh(rdir / review_sheet.RECEIVED_DIR, rdir / review_sheet.SUMMARY_FILE, review_sheet.targets(catalog), today)
         made[review_doc["id"]] = [x.relative_to(out).as_posix() for x in allp]
     dl_rows = []
     if builtin is not None:

@@ -144,10 +144,11 @@ def test_台帳は無いときだけ作り_ある台帳は名前が変わって�
     assert c["total"] == 3 and c["open"] == 2 and c["closed"] == 1 and c["statuses"]["回答済"] == 1
     assert c["review_h"] == 2.0 and c["fix_h"] == 3.5 and str(c["raised"]) == "2027-04-13"
     s = RS.summarize(tmp_path, docs, "2026-12-20")
-    sw = lw(s)["集計"]
-    row = [sw.cell(row=5, column=j).value for j in range(1, 11)]
-    assert row[:5] == ["業務要件定義書", "DOC-R01", 3, 2, 1] and row[8] == 2.0 and row[9] == 3.5 and str(row[5])[:10] == "2027-04-13"
-    assert [sw.cell(row=6, column=j).value for j in (1, 3)] == ["システム要件定義書", 0]
+    sw = lw(s)["成果物ごと"]
+    row = [sw.cell(row=5, column=j).value for j in range(1, 18)]
+    assert row[:2] == ["業務要件定義書", "DOC-R01"] and str(row[2])[:10] == "2027-04-13" and row[5] == "情シス" and row[6] == "佐藤・開発側の PM"
+    assert row[7:10] == [2.0, 3.5, 3] and row[16] == 2   # 工数・件数・残り
+    assert [sw.cell(row=6, column=j).value for j in (1, 10)] == ["システム要件定義書", 0]
 
 
 def _old_ledger(path, did, name, rows):
@@ -357,9 +358,9 @@ def test_取込は成果物に当たる行の客先レビューと修正だけ�
     assert t.read_bytes() == t_bytes   # 雛形は変えない
     recv = root / "deliverables/10-pm/_review/取り込んだ台帳/DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx"
     assert recv.exists() and not f.exists() and res["moved"].parent.parent.name == "done" and (res["moved"] / f.name).exists()
-    sw = load_workbook(res["summary"])["集計"]
+    sw = load_workbook(res["summary"])["成果物ごと"]
     row = next(r for r in range(5, 60) if sw.cell(row=r, column=2).value == "DOC-R01")
-    assert [sw.cell(row=row, column=c).value for c in (3, 4, 9, 10)] == [3, 2, 3, 5]
+    assert [sw.cell(row=row, column=c).value for c in (8, 9, 10, 17)] == [3, 5, 3, 2]   # レビュー工数・対応工数・件数・残り
 
 
 def test_塊の形の_steps_も狙った作業だけを書く():

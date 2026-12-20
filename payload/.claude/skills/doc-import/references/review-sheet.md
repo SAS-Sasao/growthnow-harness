@@ -11,7 +11,7 @@ deliverables/_incoming/review/                共有の場から落とした台�
 deliverables/_incoming/done/{日時}/review/     取り込んだ台帳と取込の案
 deliverables/10-pm/_review/雛形/               空の雛形（render.py が作る。取込では変えない）
 deliverables/10-pm/_review/取り込んだ台帳/     取り込んだ、成果物ごとに最新の台帳（取込が入れ替える。人は直さない）
-deliverables/10-pm/_review/DOC-P15_レビュー指摘の集計.xlsx   全成果物の集計（取り込むたびに作り直す）
+deliverables/10-pm/_review/DOC-P15_レビュー指摘の集計.xlsx   全シート集計（tools/review_summary.py。取り込むたびに作り直す）
 out/intake/review/                            確認の一覧（check.md）・取込の案（plan.md・plan.json）・PR の本文の節（pr.md）
 ```
 
@@ -40,7 +40,7 @@ out/intake/review/                            確認の一覧（check.md）・�
 
 `uv run python tools/review_sheet.py import --apply`
 
-- 台帳を `取り込んだ台帳/` に置き（同じ成果物の前の台帳と入れ替え）、集計を作り直す
+- 台帳を `取り込んだ台帳/` に置き（同じ成果物の前の台帳と入れ替え）、全シート集計（成果物ごと・人ごと・全指摘）を作り直す。集計だけを作り直すときは `uv run python tools/review_summary.py`、台帳より古いかは `--check`
 - WBS の「書く」の欄だけを `plan.yaml` に書く。書いた後に読み直し、狙った行の他が変わっていないことを確かめる（確かめられなければ書かない）。書いたら `render.py` で文書を作り直す
 - 置いた台帳と案を `_incoming/done/{日時}/review/` に移す。雛形は変えない
 

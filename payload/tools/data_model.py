@@ -30,6 +30,7 @@ import io
 import math
 import pathlib
 import re
+import sys
 
 TYPES = {
     "リソース": "事業で使う人・物・場所・組織（例 医療機関・商品・倉庫）。出来事が起きるときに使われる側",
@@ -542,8 +543,18 @@ def _bold_file(family: str) -> tuple[str, int] | None:
         return None
 
 
+PNG_PAD = 10.0
+
+
+def png_size(lay: dict, scale: float = 1.6) -> tuple[int, int]:
+    """png() が描く画像の大きさ（px）。字体と Pillow が無くても同じ値になる（Excel のセルの並びをこれで決め、
+    生成物の中身が環境の字体の有無で変わらないようにする。render --check を字体の無い CI でも合わせるため）。"""
+    H = lay["h"] + 6 + len(_legend_rows(legend_items(lay), lay["w"] - 10)) * LEG_H
+    return int((lay["w"] + 2 * PNG_PAD) * scale), int((H + 2 * PNG_PAD) * scale)
+
+
 def png(lay: dict, scale: float = 1.6) -> bytes | None:
-    """配置を PNG に描く（Excel に貼る画像）。Pillow と日本語の字体が無ければ None。"""
+    """配置を PNG に描く（Excel に貼る画像）。Pillow と日本語の字体が無ければ None。大きさは png_size と同じ。"""
     try:
         from PIL import Image, ImageDraw, ImageFont
     except ImportError:
@@ -557,9 +568,8 @@ def png(lay: dict, scale: float = 1.6) -> bytes | None:
     fb = _bold_file(fam) or ff
     c = print_palette()
     legend = _legend_rows(legend_items(lay), lay["w"] - 10)
-    pad = 10.0
-    H = lay["h"] + 6 + len(legend) * LEG_H
-    im = Image.new("RGB", (int((lay["w"] + 2 * pad) * scale), int((H + 2 * pad) * scale)), c["paper"])
+    pad = PNG_PAD
+    im = Image.new("RGB", png_size(lay, scale), c["paper"])
     dr = ImageDraw.Draw(im)
     fonts: dict = {}
 
@@ -773,20 +783,24 @@ def build_xlsx(data: dict, d: dict, path: pathlib.Path, rel: str, today: str, ve
         for col in "ABCDEFGH":
             ws.column_dimensions[col].width = 16
         bk._lead(ws, lead, 8)
+        # セルの中身と並びは画像の有無で変えない（字体の無い CI の render --check でも、手元で作ったものと合わせる）。
+        # 画像を作れないときは貼らずに標準エラーへ知らせるだけ（セルにも _trace の警告にも書かない。どちらも生成物の中身になるため）
+        pw, ph = png_size(lay)
+        k = min(1.0, 1000 / pw)
+        iw, ih = int(pw * k), int(ph * k)
         data_ = png(lay)
-        if not data_:
-            ws.cell(row=4, column=1, value="図の画像を作れなかった（日本語の字体か Pillow が無い）。図は HTML 版にある。")
-            warns.append(f"{name}: 図の画像を作れなかった（字体か Pillow が無い）")
-            return
-        img = XLImage(io.BytesIO(data_))
-        k = min(1.0, 1000 / img.width)
-        img.width, img.height = int(img.width * k), int(img.height * k)
-        ws.add_image(img, "A4")
+        if data_:
+            img = XLImage(io.BytesIO(data_))
+            img.width, img.height = iw, ih
+            ws.add_image(img, "A4")
+        else:
+            print(f"data_model: {d['id']} のシート「{name}」に図の画像を貼れなかった（日本語の字体か Pillow が無い）。"
+                  "この環境で作った Excel はコミットしない（--check の照合には響かない）", file=sys.stderr)
         DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True})
         # 図の下に注記を置き、印刷の範囲を図の右下まで広げる（画像だけではセルの範囲に入らず、図が頁で切れる）。
         # print_area は使わない（シートを隠して 1 枚ずつ PDF にすると、隠したシートの印刷範囲まで出るため）
-        ncol = max(8, math.ceil(img.width / 117) + 1)   # 列の幅 16 字 ≒ 117 px・行の高さ 20 px（既定）
-        nrow = 4 + math.ceil(img.height / 20) + 1
+        ncol = max(8, math.ceil(iw / 117) + 1)   # 列の幅 16 字 ≒ 117 px・行の高さ 20 px（既定）
+        nrow = 4 + math.ceil(ih / 20) + 1
         nc = ws.cell(row=nrow, column=1, value=note)
         ST.excel_note(nc)
         ws.merge_cells(start_row=nrow, end_row=nrow, start_column=1, end_column=ncol)

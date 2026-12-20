@@ -24,7 +24,8 @@ L5 は工程ごとの既定の並び（KIND_STEPS。plan.yaml の wbs.kind_steps
   uv run python tools/wbs_plan.py from-design --write  # plan.yaml の wbs に書く
   uv run python tools/wbs_plan.py from-requirements    # 要件の想定の画面・機能要件から仮の行（要件の承認の後）
   uv run python tools/wbs_plan.py deps                 # 作業の前後関係の破れを見せる（tools/wbs_deps.py）
-  uv run python tools/wbs_plan.py deps --write         # 並べ替えと日付のずらしを plan.yaml に書く
+  uv run python tools/wbs_plan.py deps --write         # 並べ替えと日付のずらしを plan.yaml に書く（人が書いた日付は知らせるだけ）
+  uv run python tools/wbs_plan.py deps --write --move-human   # 人が書いた日付の行も後ろへずらす
   （from-design・from-requirements の --write の後にも deps --write を回し、作った行を前後関係の矛盾なく置く）
 """
 from __future__ import annotations
@@ -589,14 +590,15 @@ def main(argv=None) -> int:
     ap.add_argument("cmd", choices=["from-design", "from-requirements", "deps"])
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--write", action="store_true", help="plan.yaml の wbs に書く（無ければ差を見せるだけ）")
+    ap.add_argument("--move-human", action="store_true", help="deps: 人が書いた日付の行も後ろへずらす（無ければ知らせるだけ）")
     a = ap.parse_args(argv)
     if a.cmd == "deps":   # 作業の前後関係を確かめて直す（tools/wbs_deps.py。オーナー指摘 110）
         import wbs_deps
-        return wbs_deps.run(pathlib.Path(a.root), a.write, PLAN)
+        return wbs_deps.run(pathlib.Path(a.root), a.write, PLAN, a.move_human)
     rc = run(pathlib.Path(a.root), "design" if a.cmd == "from-design" else "req", a.write)
     if rc == 0 and a.write:   # 作った行を最初から前後関係の矛盾なく並べ、日付を置く（オーナー指摘 110）
         import wbs_deps
-        wbs_deps.run(pathlib.Path(a.root), True, PLAN)
+        return wbs_deps.run(pathlib.Path(a.root), True, PLAN)   # 計画がフェーズに入りきらなければ 1
     return rc
 
 

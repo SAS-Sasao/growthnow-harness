@@ -13,7 +13,7 @@
    - 元の文書の行が前のフェーズ（同じフェーズなら wbs_plan の工程の順で前: 基本設計 → 詳細設計 → 実装 → 結合テスト → 総合テスト）のときだけ。
      同じフェーズの同じ工程の文書どうしは章ごとに並行で進めるのが普通なので、導かない（要るなら after）
    - 両方の行に作業範囲（scope）があって違う業務なら導かない（受注の要件 → 出荷の設計 は先行にしない。「共通」はどれにも当たる）
-   - 待つのは元の文書の行の最後の作業（客先の承認・指摘の修正）まで
+   - 待つのは元の文書の行の最後の作業（客先の承認・指摘の修正）まで（オーナー確認 2026-12-20）
 3. フェーズゲート: 大日程のフェーズ（一番上の段）の after に承認の行（gate を持つ行）があれば、そのフェーズの全部の行はゲートの行の後
 4. データ（実装の行だけ）: 機能 F が使う（読む・変える・消す）データ E を作る機能が G だけなら、F の実装の行は G の実装の行の後。
    データの作り手と使い手は設計の CRUD（crud.yaml）と、機能要件のデータの行（kind: データ の inputs・outputs）から引く。
@@ -21,7 +21,9 @@
    無ければ機能要件から。作り手が 2 つ以上なら導かない。機能 → 行は wbs_plan が作った impl:FN-… の行。それが無い機能だけ、
    実装のフェーズの人の行のうち作業範囲が機能の業務と同じもの（無ければ頭が当たるもの）。両方を受け持つ行と、wbs_plan が作った
    同じ L3 の行どうしは見ない
-5. 行の中の作業（L5）の順: 作成 → 内部レビュー → 内部指摘の修正 → 客先レビュー → 客先指摘の修正（wbs.steps と、wbs_plan の工程ごとの並び）
+5. テストの段（単体 → 結合 → 総合）: wbs_plan が作った結合テストの行（it:）は同じ作業範囲の実装の行（impl:。単体テストの実施まで）の後、
+   総合テストの行（st:）は同じ作業範囲の結合テストの行の後（無ければ全部の結合テストの後）
+6. 行の中の作業（L5）の順: 作成 → 内部レビュー → 内部指摘の修正 → 客先レビュー → 客先指摘の修正（wbs.steps と、wbs_plan の工程ごとの並び）
 
 確かめ（spec_check の W5）:
 - エラー: 先行の予定の終了 > 後続の予定の開始（同じ日はよい）・前後関係の輪・after の ID が無い・同じ key の行が 2 つ・
@@ -33,12 +35,14 @@
 - 並び: 同じ親（フェーズ → 領域 → 作業範囲 → タスク）の中で、先行を含む組を、それを要る組の最初の行の直前へ動かす
   （違う領域どうしは並行に進む組なので、並びは見ない）
 - 日付: 破れのある前後のつながり（行どうしの先行でつながる組）の中で、
-  - wbs_plan が仮に置いた行（from: 設計・要件の想定。実績なし）は、開始を先行の後へ遅らせ、終わりは保つ（期間が縮む。仮の日付のため）。
-    それでもフェーズの終わりを越える行が出るつながりだけ、仮の行を「置く日からフェーズの終わりまでの営業日 ÷ そこから後ろへ続く鎖の行の数」
-    まで詰めて置き直す
-  - 人が書いた行は、先行の予定の終了の次の営業日（土日と wbs.holidays を除く）へ後ろにずらす。期間（営業日の数）は保つ。前へは動かさない
+  - wbs_plan が仮に置いた行（from: 設計・要件の想定。実績なし。多くはフェーズ全体の期間）は、期間を保たず、フェーズの窓の中で前後関係の順に
+    割り付け直す: 開始は先行の後、長さは「置く日からフェーズの終わりまでの営業日 × 行の重み ÷ そこから後ろへ続く鎖の重みの合計」
+    （今の終わりより後へは伸ばさない）。重みは見積の作業日数の標準（estimate.yaml の work_days.types）。無ければ 1（等分）
+  - 人が書いた行は、先行の予定の終了の次の営業日（土日と wbs.holidays を除く）へ後ろにずらす案を知らせるだけ。--move-human のときだけ書く
+    （期間〔営業日の数〕は保つ。前へは動かさない）
+  - それでもフェーズの終わりを越える行があれば、その行と後ろへ続く行は書かず、「計画がフェーズに入りきらない」とエラーで知らせる
   - 作業ごとに日付を書いた行は、日付を書いた作業を前の作業の後ろへずらす（期間は保つ）。行ごとは動かさない
-  - 実績のある行・作業は動かさず、知らせる。フェーズの終わりを越えたら知らせる
+  - 実績のある行・作業は動かさず、知らせる
 """
 from __future__ import annotations
 
@@ -271,8 +275,16 @@ def data_links(root: pathlib.Path, catalog: dict) -> tuple[dict[str, dict], dict
 
 
 def business_of(m, fid: str) -> str:
-    """機能の業務の名前（機能要件の業務要件の業務 → 画面の業務。無ければ「共通」。wbs_plan の L2 と同じ決め方）。"""
+    """機能の業務の名前（wbs_plan の L2 と同じ決め方）。design_books の Model.business_of があればそれ（業務のまとまり。
+    無ければ「共通」）。無い版では、機能要件の業務要件の業務 → 画面の業務 → 「共通」。"""
     import design_books as DB
+    f = getattr(m, "business_of", None)
+    if callable(f):
+        try:
+            b = f(fid, "design")
+        except TypeError:
+            b = f(fid)
+        return s(b.get("name")) if isinstance(b, dict) else (s(b) or "共通")
     fr = m.fr.get(fid) or {}
     for b in DB.as_list(fr.get("br")):
         p = m.bp.get(s((m.br.get(s(b)) or {}).get("process")))
@@ -299,7 +311,7 @@ def derived_edges(root: pathlib.Path | None, plan: dict, catalog: dict | None, a
     import wbs_plan as WP
     if root is not None and not catalog:
         catalog = WS_load(root / WP.CATALOG) or WS_load(WP.ROOT / WP.CATALOG) or {}
-    edges = gate_edges(plan, all_)
+    edges = gate_edges(plan, all_) + test_edges(all_)
     de, dn = doc_edges(plan, catalog or {}, all_)
     da, notes = data_edges(root, plan, catalog or {}, all_)
     return edges + de + da, dn + notes
@@ -373,6 +385,30 @@ def doc_edges(plan: dict, catalog: dict, all_: list[Node]) -> tuple[list[Edge], 
                     if p is not q and earlier(p, q, rank) and same_scope(p, q):
                         edges.setdefault((p.id, q.id), Edge(p.id, q.id, why, False))
     return list(edges.values()), []
+
+
+def test_edges(all_: list[Node]) -> list[Edge]:
+    """テストの段（単体 → 結合 → 総合）: 結合テストの行は、同じ業務（作業範囲）の実装の行（単体テストの実施まで）の後。
+    総合テストの行は、同じ業務の結合テストの行の後（同じ業務の結合テストが無ければ、全部の結合テストの後）。wbs_plan が作った行で見る。"""
+    import wbs_plan as WP
+    by_stage: dict[str, list[Node]] = {}
+    for n in all_:
+        if n.kind == "item" and s(n.raw.get("from")) in TOOL_FROM and ":" in s(n.raw.get("key")):
+            by_stage.setdefault(s(n.raw["key"]).split(":")[0], []).append(n)
+    impl, it, st = (by_stage.get(WP.PREFIX[k], []) for k in ("実装", "結合テスト", "総合テスト"))
+
+    def scope(n):
+        return s(n.raw.get("scope"))
+
+    out = []
+    for q in it:
+        for p in [p for p in impl if scope(p) == scope(q)]:
+            out.append(Edge(p.id, q.id, f"結合テスト（{scope(q)}）は、同じ業務の実装と単体テストが終わってから", False))
+    for q in st:
+        ps = [p for p in it if scope(p) == scope(q)] or it
+        for p in ps:
+            out.append(Edge(p.id, q.id, "総合テストは、" + (f"同じ業務（{scope(q)}）の" if scope(p) == scope(q) else "") + "結合テストが終わってから", False))
+    return out
 
 
 def gate_edges(plan: dict, all_: list[Node]) -> list[Edge]:
@@ -585,7 +621,7 @@ def cycles(edges: list[Edge]) -> list[list[str]]:
 
 # ---------------------------------------------------------------- 確かめ
 def check(plan: dict, root: pathlib.Path | None = None, catalog: dict | None = None) -> list[tuple[str, str, str]]:
-    """[(error|warn, W5, 中身)]。"""
+    """[(error|warn, W5 か W6, 中身)]。"""
     if not isinstance(plan, dict):
         return []
     c = collect(plan, root, catalog)
@@ -603,9 +639,15 @@ def check(plan: dict, root: pathlib.Path | None = None, catalog: dict | None = N
         out.append(("error", CODE, "前後関係が輪になっていて、どれも始められない: " + "・".join(steps)))
     for e in c["edges"]:
         p, q = by_id[e.pred], by_id[e.succ]
-        if p.end and q.start and p.end > q.start:
-            how = "wbs_plan.py deps --write で後ろへずらせる" if q.kind == "item" and not q.fixed else "人が直す（大日程・実績のある行・作業ごとに日付を書いた行）"
-            out.append(("error", CODE, f"「{q.label()}」の予定の開始 {q.start} が、先に終わるはずの「{p.label()}」の予定の終了 {p.end} より前"
+        pe = p.end
+        if pe and q.start and pe > q.start:
+            if q.kind != "item" or q.fixed:
+                how = "人が直す（大日程・実績のある行・作業ごとに日付を書いた行）"
+            elif q.human:
+                how = "wbs_plan.py deps --write --move-human で後ろへずらせる（人が書いた日付）"
+            else:
+                how = "wbs_plan.py deps --write で置き直せる"
+            out.append(("error", CODE, f"「{q.label()}」の予定の開始 {q.start} が、先に終わるはずの「{p.label()}」の予定の終了 {pe} より前"
                                        f"（{e.why}）。{how}"))
         if e.pred in in_loop and e.succ in in_loop:
             continue
@@ -617,6 +659,33 @@ def check(plan: dict, root: pathlib.Path | None = None, catalog: dict | None = N
     for n, i, j, a, b in c["steps"]["dates"]:
         how = "wbs_plan.py deps --write で後ろへずらせる" if b["explicit"] and not (b["actual_start"] or b["actual_end"]) else "人が直す"
         out.append(("error", CODE, f"「{n.label()}」の作業「{b['step']}」の予定の開始 {b['start']} が、前の作業「{a['step']}」の予定の終了 {a['end']} より前。{how}"))
+    out += [("warn", DUP_CODE, m) for m in overlaps(plan, c["nodes"])]
+    return out
+
+
+DUP_CODE = "W6"
+
+
+def overlaps(plan: dict, nodes: list[Node]) -> list[str]:
+    """W6: 同じフェーズ・同じ作業範囲（業務）に、人が書いた行と wbs_plan が作った行（key が impl: など）の両方がある → 二重に数えている疑い。
+    作業範囲は同じ名前か、片方がもう片方の頭に当たるもの（「マスタ」と「マスタの管理」）。「共通」は比べない。人の行を消すかまとめるのは人が決める。"""
+    import wbs_plan as WP
+    label = {no: name for no, name, _, _ in WS.phases_of(plan)}
+    tool: dict[str, list[Node]] = {}
+    human: dict[str, list[Node]] = {}
+    for n in nodes:
+        if n.kind != "item" or s(n.raw.get("scope")) in ("", "共通"):   # 「共通」は業務でなく、横断の作業の置き場なので比べない
+            continue
+        made = s(n.raw.get("from")) in TOOL_FROM and s(n.raw.get("key")).split(":")[0] in WP.PREFIX.values()
+        (tool if made else human if not s(n.raw.get("from")) else {}).setdefault(n.phase, []).append(n)
+    out = []
+    for ph in sorted(set(tool) & set(human)):
+        for h in human[ph]:
+            a = s(h.raw.get("scope"))
+            same = [x for x in tool[ph] if (b := s(x.raw.get("scope"))) == a or a.startswith(b) or b.startswith(a)]
+            if same:
+                out.append(f"フェーズ {ph}「{label.get(ph, ph)}」の作業範囲「{a}」に、人が書いた行「{h.label()}」と、wbs_plan が設計の原本から作った行"
+                           f" {len(same)} 行（「{same[0].label()}」など）の両方がある。同じ作業を二重に数えている疑い（人の行を消すか、after で役割を分ける）")
     return out
 
 
@@ -666,14 +735,16 @@ def add_work(a: dt.date, n: int, hol: set) -> dt.date:
     return d
 
 
-def plan_fix(plan: dict, root: pathlib.Path | None = None, catalog: dict | None = None) -> dict:
-    """{"moves": [(行, 旧開始, 旧終了, 新開始, 新終了, 理由)], "steps": [(行, 作業の添字, 作業の名前, 旧開始, 旧終了, 新開始, 新終了)],
-    "kept": [(行, 理由)], "order": [items の添字の新しい並び], "ops", "reorders": [文], "loops", "schedule": [大日程の破れの文], "notes"}。"""
+def plan_fix(plan: dict, root: pathlib.Path | None = None, catalog: dict | None = None, move_human: bool = False) -> dict:
+    """{"moves": [(行, 旧開始, 旧終了, 新開始, 新終了, 理由)]（書くもの）, "proposals": [同じ形]（人が書いた日付。--move-human で書く）,
+    "over": [(行, 新終了, フェーズ)]（フェーズに入りきらず書かないつながりの行）, "steps", "kept", "order", "ops", "reorders", "loops",
+    "schedule", "notes"}。"""
     c = collect(plan, root, catalog)
     by_id, edges = c["by_id"], c["edges"]
     loops = cycles(edges)
     in_loop = {x for lp in loops for x in lp}
     hol = workdays(plan)
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
     phases = {p[0]: p for p in WS.phases_of(plan)}
     live = [e for e in edges if e.pred not in in_loop and e.succ not in in_loop]
     preds: dict[str, list[Edge]] = {}
@@ -682,27 +753,96 @@ def plan_fix(plan: dict, root: pathlib.Path | None = None, catalog: dict | None 
     # 破れのある前後のつながり（行どうしの先行でつながる組。大日程の行ではつながない）
     comp = components([n.id for n in c["nodes"] if n.kind == "item"],
                       [e for e in live if by_id[e.pred].kind == "item" and by_id[e.succ].kind == "item"])
-    broken = {comp[e.succ] for e in live if by_id[e.succ].kind == "item" and by_id[e.pred].end and by_id[e.succ].start
-              and by_id[e.pred].end > by_id[e.succ].start}
-    slot = ahead(c["nodes"], live)
+    broken = set()
+    for e in live:
+        p, q = by_id[e.pred], by_id[e.succ]
+        pe = p.end
+        if q.kind == "item" and pe and q.start and pe > q.start:
+            broken.add(comp[q.id])
+    w = weights(c["nodes"], root, plan)
+    rest = ahead(c["nodes"], live, w)
     order = topo([n.id for n in c["nodes"] if n.id not in in_loop], live)
-    # 1 回目は仮の行の開始だけを遅らせる（終わりは保つ）。フェーズの終わりを越える行が出たつながりだけ、仮の行の期間を詰めてやり直す
-    moves, kept, sched = place(c["nodes"], by_id, order, preds, comp, broken, set(), slot, phases, hol)
-    over = {comp[n.id] for n, _, _, _, ne, _ in moves if n.kind == "item" and ne and phases.get(n.phase) and phases[n.phase][3]
-            and ne > phases[n.phase][3]}
-    if over:
-        moves, kept, sched = place(c["nodes"], by_id, order, preds, comp, broken, over, slot, phases, hol)
+    moves, kept, sched = place(c["nodes"], by_id, order, preds, comp, broken, rest, w, phases, hol)
+    over = [(n, ne, phases[n.phase]) for n, _, _, _, ne, _ in moves
+            if n.kind == "item" and ne and phases.get(n.phase) and phases[n.phase][3] and ne > phases[n.phase][3]]
+    # 入りきらない行と、その後ろへ続く行（入りきらない日付を元に置いたもの）は書かない。前の行や関わらない行は書く
+    nxt: dict[str, list[str]] = {}
+    for e in live:
+        nxt.setdefault(e.pred, []).append(e.succ)
+    bad, todo = set(), [n.id for n, *_ in over]
+    while todo:
+        v = todo.pop()
+        if v not in bad:
+            bad.add(v)
+            todo += nxt.get(v, [])
+    write_ = [m for m in moves if m[0].id not in bad]
+    props = [m for m in write_ if m[0].human]
+    if not move_human:
+        write_ = [m for m in write_ if not m[0].human]
     step_moves, step_kept = fix_steps(plan, c["steps"]["dates"], hol)
     kept += step_kept
-    items = (plan.get("wbs") or {}).get("items") or []
+    items = wbs.get("items") or []
     seq, reorders, ops = reorder(items, c["nodes"], edges, in_loop)
-    return {"moves": moves, "steps": step_moves, "kept": kept, "order": seq, "ops": ops, "reorders": reorders, "loops": loops,
+    return {"moves": write_, "proposals": props, "over": over, "held": [m for m in moves if m[0].id in bad],
+            "steps": step_moves, "kept": kept, "order": seq, "ops": ops, "reorders": reorders, "loops": loops,
             "schedule": sched, "notes": c["notes"], "edges": edges, "by_id": by_id}
 
 
-def place(nodes, by_id, order, preds, comp, broken, compact, slot, phases, hol):
-    """日付を先行から順に置く。(moves, kept, sched)。compact のつながりの仮の行は、置く日からフェーズの終わりまでの営業日を、
-    そこから後ろへ続く鎖の行の数で割った長さまで詰める。"""
+def weights(nodes: list[Node], root: pathlib.Path | None, plan: dict) -> dict[str, float]:
+    """仮の行の重み = 見積の作業日数の標準（estimate.yaml の work_days.types。工程と規模の単位の 1 単位あたりの日数の合計）。
+    見積が無いか当たらなければ 1（等分）。"""
+    import wbs_plan as WP
+    est = WS_load(root / "docs/01-requirements/04-plan/estimate.yaml") if root else None
+    types = ((est or {}).get("work_days") or {}).get("types") or [] if isinstance(est, dict) else []
+    per: dict[tuple[str, str], float] = {}
+    for x in types:
+        if not isinstance(x, dict):
+            continue
+        u = x.get("per_unit")
+        v = sum(float(y) for y in u.values() if isinstance(y, (int, float))) if isinstance(u, dict) else (float(u) if isinstance(u, (int, float)) else 0)
+        if v > 0:
+            per[(s(x.get("phase")), s(x.get("size")))] = v
+    group = {"基本設計": "設計", "詳細設計": "設計", "実装": "実装", "結合テスト": "テスト", "総合テスト": "テスト", "移行": "移行"}
+    size = {"FN": "機能", "SC": "画面", "RP": "帳票", "IF": "外部IF", "BT": "機能", "EN": "データ"}
+    rev = {v: k for k, v in WP.PREFIX.items()}
+    out = {}
+    for n in nodes:
+        if n.kind != "item":
+            continue
+        parts = s(n.raw.get("key")).split(":")
+        kind = group.get(rev.get(parts[0], ""), "")
+        unit = next((size[x.split("-")[0]] for x in parts[1:] if x.split("-")[0] in size), "")
+        out[n.id] = per.get((kind, unit), 1.0) if per else 1.0
+    return out
+
+
+def ahead(nodes: list[Node], edges: list[Edge], w: dict[str, float]) -> dict[str, float]:
+    """行 → 同じフェーズの中で、その行から後ろへ続く先行の鎖の重みの合計のいちばん大きいもの（自分を含む）。"""
+    by = {n.id: n for n in nodes}
+    nxt: dict[str, list[str]] = {}
+    for e in edges:
+        p, q = by[e.pred], by[e.succ]
+        if p.kind == q.kind == "item" and p.phase == q.phase:
+            nxt.setdefault(p.id, []).append(q.id)
+    depth: dict[str, float] = {}
+
+    def longest(v, seen=()):
+        if v in depth:
+            return depth[v]
+        if v in seen:
+            return w.get(v, 1.0)
+        d = w.get(v, 1.0) + max((longest(x, seen + (v,)) for x in nxt.get(v, [])), default=0)
+        depth[v] = d
+        return d
+
+    return {n.id: longest(n.id) for n in nodes if n.kind == "item"}
+
+
+def place(nodes, by_id, order, preds, comp, broken, rest, w, phases, hol):
+    """日付を先行から順に置く。(moves, kept, sched)。
+    破れのあるつながりの仮の行（wbs_plan が置いた日付）は、期間を保たず、置く日からフェーズの終わりまでの営業日を、
+    その行から後ろへ続く鎖の重み（見積の日数の比。無ければ行の数）で割り付け直す。元の終わりより後へは伸ばさない。
+    人が書いた行は期間を保って後ろへずらす（書くのは --move-human のとき）。"""
     new = {n.id: (n.start, n.end) for n in nodes}
     moves, kept, sched = [], [], []
     for nid in order:
@@ -712,19 +852,24 @@ def place(nodes, by_id, order, preds, comp, broken, compact, slot, phases, hol):
             continue
         need, why = None, None
         for e in preds.get(nid, []):
+            p = by_id[e.pred]
             pe = new[e.pred][1]
             if pe and pe > st and (need is None or next_work(pe, hol) > need):
-                need, why = next_work(pe, hol), (by_id[e.pred], e.why)
+                need, why = next_work(pe, hol), (p, e.why)
         tool = n.kind == "item" and not n.human and not n.fixed and en
-        if tool and comp.get(nid) in compact:
+        if tool and comp.get(nid) in broken:
             ns = need or st
             ph = phases.get(n.phase)
-            left = count_work(ns, ph[3], hol) if ph and ph[3] and ph[3] >= ns else 1
-            span = max(1, min(count_work(st, en, hol), left // slot.get(nid, 1)))
+            cap = count_work(ns, en, hol) if en >= ns else count_work(st, en, hol)
+            if ph and ph[3]:   # フェーズの窓の残りを、後ろへ続く鎖の重みの比で割る（残りが無くても 1 日は置き、越えたことを知らせる）
+                left = count_work(ns, ph[3], hol) if ph[3] >= ns else 0
+                span = max(1, min(cap, int(left * w.get(nid, 1.0) / rest.get(nid, 1.0))))
+            else:
+                span = cap
             ne = add_work(ns, span, hol)
             if (ns, ne) != (st, en):
                 new[nid] = (ns, ne)
-                why_t = f"「{why[0].label()}」の後（{why[1]}）" if need else "前後のつながりをフェーズの中に収めるため、仮の期間を詰めた"
+                why_t = f"「{why[0].label()}」の後（{why[1]}）" if need else "前後のつながりの順にフェーズの中で割り付け直した"
                 moves.append((n, st, en, ns, ne, why_t + overflow(n, ne, phases)))
             continue
         if need is None:
@@ -735,11 +880,8 @@ def place(nodes, by_id, order, preds, comp, broken, compact, slot, phases, hol):
         if n.fixed:
             kept.append((n, "実績があるか作業ごとに予定の日付を書いた行なので、行ごとは動かさない（人が直す）"))
             continue
-        if tool and en >= need:   # 仮の行は終わりを保って開始だけ遅らせる
-            ns, ne = need, en
-        else:
-            span = count_work(st, en, hol) if en else 1
-            ns, ne = need, (add_work(need, span, hol) if en else None)
+        span = count_work(st, en, hol) if en else 1
+        ns, ne = need, (add_work(need, span, hol) if en else None)
         new[nid] = (ns, ne)
         moves.append((n, st, en, ns, ne, f"「{why[0].label()}」の後（{why[1]}）{overflow(n, ne, phases)}"))
     return moves, kept, sched
@@ -766,28 +908,6 @@ def components(ids: list[str], edges: list[Edge]) -> dict[str, int]:
             parent[find(e.pred)] = find(e.succ)
     roots: dict[str, int] = {}
     return {i: roots.setdefault(find(i), len(roots)) for i in ids}
-
-
-def ahead(nodes: list[Node], edges: list[Edge]) -> dict[str, int]:
-    """行 → 同じフェーズの中で、その行から後ろへ続くいちばん長い先行の鎖の行の数（自分を含む）。"""
-    by = {n.id: n for n in nodes}
-    nxt: dict[str, list[str]] = {}
-    for e in edges:
-        p, q = by[e.pred], by[e.succ]
-        if p.kind == q.kind == "item" and p.phase == q.phase:
-            nxt.setdefault(p.id, []).append(q.id)
-    depth: dict[str, int] = {}
-
-    def longest(v, seen=()):
-        if v in depth:
-            return depth[v]
-        if v in seen:
-            return 1
-        d = 1 + max((longest(w, seen + (v,)) for w in nxt.get(v, [])), default=0)
-        depth[v] = d
-        return d
-
-    return {n.id: longest(n.id) for n in nodes if n.kind == "item"}
 
 
 def fix_steps(plan: dict, issues: list, hol: set) -> tuple[list, list]:
@@ -1081,19 +1201,20 @@ def write(path: pathlib.Path, fx: dict) -> tuple[int, int, list[str]]:
 
 
 # ---------------------------------------------------------------- 表示
-def run(root: pathlib.Path, do_write: bool, plan_rel: str) -> int:
+def run(root: pathlib.Path, do_write: bool, plan_rel: str, move_human: bool = False) -> int:
     path = root / plan_rel
     plan = WS_load(path)
     if not isinstance(plan, dict):
         print(f"wbs_plan deps: PJ 計画の原本が無い（{plan_rel}）", file=sys.stderr)
         return 1
-    fx = plan_fix(plan, root)
+    fx = plan_fix(plan, root, move_human=move_human)
     found = check(plan, root)
     errs = [m for lv, _, m in found if lv == "error"]
-    warns = [m for lv, _, m in found if lv == "warn"]
+    warns = [m for lv, code, m in found if lv == "warn" and code == CODE]
+    dups = [m for lv, code, m in found if code == DUP_CODE]
     hum = sum(e.human for e in fx["edges"])
     print(f"wbs_plan deps: 前後関係 {len(fx['edges'])} 組（人が書いた after {hum}・原本から導いた {len(fx['edges']) - hum}）。"
-          f"破れ: エラー {len(errs)}・並びの警告 {len(warns)}")
+          f"破れ: エラー {len(errs)}・並びの警告 {len(warns)}" + (f"・二重に数えている疑い {len(dups)}" if dups else ""))
     for m in errs[:40]:
         print(f"  エラー: {m}")
     if len(errs) > 40:
@@ -1102,12 +1223,23 @@ def run(root: pathlib.Path, do_write: bool, plan_rel: str) -> int:
         print(f"  警告: {m}")
     if len(warns) > 20:
         print(f"  ほか {len(warns) - 20} 件")
+    for m in dups:
+        print(f"  二重の疑い: {m}")
     for m in fx["notes"]:
         print(f"  導けなかった: {m}")
     print(f"  直す案: 日付を動かす行 {len(fx['moves'])}・ずらす作業 {len(fx['steps'])}・並べ替え {len(fx['reorders'])} か所")
     for n, os_, oe, ns, ne, why in fx["moves"]:
         tag = "【人が書いた日付】" if n.human else "【仮の日付】"
         print(f"  動かす{tag}: 「{n.label()}」 {os_}〜{oe} → {ns}〜{ne}（{why}）")
+    if not move_human:
+        for n, os_, oe, ns, ne, why in fx["proposals"]:
+            print(f"  知らせる【人が書いた日付・動かしていない】: 「{n.label()}」 {os_}〜{oe} → {ns}〜{ne} にすれば破れが消える（{why}）。"
+                  "動かしてよければ --move-human を付けて回す")
+    if fx["over"]:
+        print(f"  エラー: 計画がフェーズに入りきらない。次の {len(fx['over'])} 行は前後関係の順に置くとフェーズの終わりを越えるので、"
+              "その行と後ろへ続く行は書かない（フェーズの期間・作業の量・前後関係を人が見直す）")
+        for n, ne, ph in fx["over"]:
+            print(f"    「{n.label()}」の終わりが {ne}（フェーズ {ph[0]}「{ph[1]}」の終わりは {ph[3]}）")
     for n, i, name, os_, oe, ns, ne in fx["steps"]:
         print(f"  作業をずらす: 「{n.label()}」の「{name}」 {os_}〜{oe} → {ns}〜{ne}（前の作業の後）")
     for n, why in fx["kept"]:
@@ -1121,10 +1253,10 @@ def run(root: pathlib.Path, do_write: bool, plan_rel: str) -> int:
     if not do_write:
         if fx["moves"] or fx["reorders"] or fx["steps"]:
             print("  （--write で plan.yaml に書く）")
-        return 1 if errs else 0
+        return 1 if errs or fx["over"] else 0
     if not (fx["moves"] or fx["reorders"] or fx["steps"]):
         print(f"  書いた: {plan_rel} は直すところが無い")
-        return 1 if errs else 0
+        return 1 if errs or fx["over"] else 0
     n_mv, n_ro, fail = write(path, fx)
     for m in fail:
         print(f"  書けなかった: {m}")
@@ -1132,5 +1264,5 @@ def run(root: pathlib.Path, do_write: bool, plan_rel: str) -> int:
     print(f"  書いた: {plan_rel} の {n_mv} 行の日付を動かし（wbs_plan が仮に置いた日付 {n_mv - len(human)}・人が書いた日付 {len(human)}）、"
           f"作業の日付を {len(fx['steps'])} つ後ろへずらし、{n_ro} 行を上へ動かした" + ("。人が書いた日付を動かした行を確かめる" if human else ""))
     rest = [m for lv, _, m in check(WS_load(path), root) if lv == "error"]
-    print(f"  直した後の破れ: エラー {len(rest)} 件" + ("（実績のある行・大日程・輪は人が直す）" if rest else ""))
-    return 0
+    print(f"  直した後の破れ: エラー {len(rest)} 件" + ("（入りきらない行・人が書いた日付・実績のある行・大日程・輪は人が直す）" if rest else ""))
+    return 1 if fx["over"] else 0

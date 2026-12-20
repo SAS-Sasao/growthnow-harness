@@ -256,3 +256,79 @@ def test_置き場所の説明と_init(tmp_path):
     assert (d / "minutes").is_dir() and (d / "inquiries").is_dir()
     txt = (d / "README.md").read_text(encoding="utf-8")
     assert "minutes/" in txt and "inquiries/" in txt and "doc_import.py" in txt
+
+
+def _first_pass(root):
+    """1 回目の取り込み（議事録と回答の Excel）を --apply まで。"""
+    _book(root, {"INQ-001": "案のとおり。再設定の画面を用意する。解除は営業所にも任せられますか？"},
+          extra_row="退職した人のアカウントを止める手段はありますか？")
+    (root / IK.INCOMING / "minutes").mkdir(parents=True, exist_ok=True)
+    (root / IK.INCOMING / "minutes/2027-02-05_要件定義の定例.md").write_text(MINUTES, encoding="utf-8")
+    assert IK.main(["--root", str(root), "--today", "2027-02-06"]) == 0
+    plan = json.loads((root / IK.PLAN_DIR / "plan.json").read_text(encoding="utf-8"))
+    assert IK.main(["--root", str(root), "--apply", "--plan", str(root / IK.PLAN_DIR / "plan.json"), "--no-render", "--today", "2027-02-06"]) == 0
+    return plan
+
+
+def test_同じ議事録と回答の_Excel_を_2_回取り込んでも二重に書かない(tmp_path):
+    """2026-12-21 試しの写しで見つけた不具合: done/ から戻して 2 回目を回すと、決定・課題・要望の候補・客先が足した行・入力の整理がまた足された。"""
+    import shutil
+    root = _root(tmp_path)
+    _first_pass(root)
+    keep = {k: (root / IK.FILES[k]).read_bytes() for k in ("inq", "dec", "risk", "intake")}
+    done = next((root / IK.INCOMING / IK.DONE).iterdir())
+    for kind in ("minutes", "inquiries"):                                  # 置いた人が同じものをもう一度置いた
+        for f in (done / kind).iterdir():
+            shutil.copy(f, root / IK.INCOMING / kind / f.name)
+    assert IK.main(["--root", str(root), "--today", "2027-02-07"]) == 0
+    plan = json.loads((root / IK.PLAN_DIR / "plan.json").read_text(encoding="utf-8"))
+    assert [len(plan[k]) for k in ("candidates", "decisions", "issues", "records")] == [0, 0, 0, 0]
+    # 1 回目で人が確かめる（confirm）のまま書かなかった回答だけは、案に出し続ける（入力の整理の行は足さない）
+    assert [(a["inq"], a["status"]) for a in plan["answers"]] == [("INQ-003", "confirm")]
+    taken = "\n".join(plan["taken"])
+    for what in ("要望「", "決定「", "課題「", "客先が足した行「"):
+        assert what in taken
+    assert "取り込み済み（IN-" in taken and "取り込み済み（INQ-" in taken
+    md = (root / IK.PLAN_DIR / "plan.md").read_text(encoding="utf-8")
+    assert f"取り込み済みで飛ばした {len(plan['taken'])} 件" in md
+    assert IK.main(["--root", str(root), "--apply", "--plan", str(root / IK.PLAN_DIR / "plan.json"), "--no-render", "--today", "2027-02-07"]) == 0
+    assert {k: (root / IK.FILES[k]).read_bytes() for k in keep} == keep     # 原本は 1 バイトも変わらない
+
+
+def test_行の位置が変わっても_決定と課題と要望の本文が同じなら取り込み済み(tmp_path):
+    root = _root(tmp_path)
+    _first_pass(root)
+    (root / IK.INCOMING / "minutes/2027-02-05_写し.md").write_text(MINUTES.replace("## 議題", "（写しの前書き）\n\n## 議題"), encoding="utf-8")
+    assert IK.main(["--root", str(root), "--today", "2027-02-07"]) == 0
+    plan = json.loads((root / IK.PLAN_DIR / "plan.json").read_text(encoding="utf-8"))
+    assert [len(plan[k]) for k in ("candidates", "decisions", "issues")] == [0, 0, 0]
+    assert any("決定「" in x and "（DC-002）" in x for x in plan["taken"]) and any("課題「" in x and "（IS-02）" in x for x in plan["taken"])
+
+
+def test_回答の中の問いは文をそのまま問いにし_元の問合せは理由と出典に持たせる(tmp_path):
+    root = _root(tmp_path)
+    plan = _first_pass(root)
+    c = next(x for x in plan["candidates"] if x["tag"] == "（回答から）")["row"]
+    assert c["question"] == "解除は営業所にも任せられますか？"              # 「INQ-001 の回答に…確かめる」の形にしない（生成物で ID が言葉に置き換わる）
+    assert c["source"] == ["INQ-001"] and c["reason"].startswith("INQ-001 の回答（")
+    inq = yaml.safe_load((root / IK.FILES["inq"]).read_text(encoding="utf-8"))["items"]
+    assert any(r["question"] == "解除は営業所にも任せられますか？" for r in inq)
+
+
+def test_短い名前を作れない長い課題と_取り込みの後に残る_C1_C2_を案で知らせる(tmp_path):
+    root = _root(tmp_path)
+    (root / IK.INCOMING / "minutes").mkdir(parents=True)
+    long_hw = "社内の認証の仕組みでログインに続けて失敗したときに止める回数と止める時間の決まりを確かめて次回の定例で知らせる"
+    (root / IK.INCOMING / "minutes/m.md").write_text(
+        "# 要件定義の定例\n\n- 日時: 2027-02-05\n\n## 確認事項\n\n- INQ-001（再設定）: 案のとおり\n\n"
+        f"## 決定事項\n\n- 締めは月末のまま\n\n## 宿題\n\n- {long_hw}（担当: 発注元の情シス）\n", encoding="utf-8")
+    assert IK.main(["--root", str(root), "--today", "2027-02-06"]) == 0
+    plan = json.loads((root / IK.PLAN_DIR / "plan.json").read_text(encoding="utf-8"))
+    iss = plan["issues"][0]
+    assert len(iss["row"]["text"]) > 40 and "label" not in iss["row"] and iss["need_label"] is True
+    assert any("label を足す" in n for n in plan["notices"])
+    md = (root / IK.PLAN_DIR / "plan.md").read_text(encoding="utf-8")
+    assert "- label を足す: 文が 40 字を超え" in md
+    pr = next(line for line in md.splitlines() if line.startswith("- 案のまま残したもの"))
+    assert "反映先（reflected_to）がまだ無い回答済みの問合せ INQ-001（spec_check C1" in pr
+    assert f"影響先（affects）が空の決定 {plan['decisions'][0]['key']}（spec_check C2" in pr

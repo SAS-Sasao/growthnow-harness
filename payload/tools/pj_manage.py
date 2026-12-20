@@ -38,6 +38,8 @@ DEFAULT_FOLDERS = {"requesting": "01.レビュー依頼中", "addressed": "02.�
 FOLDER_MEANING = {"requesting": "作成者が置き、レビューを依頼している", "addressed": "指摘を直した（レビューアの確かめ待ち）",
                   "done": "レビューが済んだ（この版が正）"}
 DEFAULT_ROLES = {"author": "作成者", "reviewer": "レビューア"}
+# 品質管理の節の注記。客先のレビュー指摘表（DOC-P15）の扱いは節「客先レビューの指摘」が書くので、ここではその節を指すだけ（2026-12-20 親の決め）
+QUALITY_FINDINGS_NOTE = "客先の指摘の扱いは節「客先レビューの指摘」による"
 DEFAULT_VERSIONING = ("レビュー完了の後に中身を変えるときは、版数を上げて改版履歴（いつ・誰が・何を・なぜ）に書き、"
                       "「{requesting}」に置いて再びレビューを依頼する。誤字だけの直しも版数を上げる")
 
@@ -482,6 +484,8 @@ def section_parts(skey: str, plan: dict, *, with_read: bool = True, name=None) -
         out.append(("h", title))
         out.append(("table", [c[1] for c in cols_],
                     [[name(r.get(k)) if name and k in PERSON_COLS and not empty(r.get(k)) else r.get(k) for k, _ in cols_] for r in rows]))
+    if skey == "quality" and len(out) > (1 if with_read else 0):   # 書いてあるときだけ（空の節の「まだ書いていない」を消さない）
+        out.append(("note", QUALITY_FINDINGS_NOTE))
     if len(out) == (1 if with_read else 0):
         out.append(("empty", f"{spec['title']}はまだ書いていない"))
     return out

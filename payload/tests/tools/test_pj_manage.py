@@ -276,3 +276,21 @@ def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_�
     for s in q:   # 対応表の lead が読み方の文になり、生成器の読み方の文と二重にならない
         leads = [sh.text_frame.text for sh in s.shapes if sh.name == "冒頭の文"]
         assert leads == ["品質の目標と判定の基準を示す。"]
+
+
+def test_品質管理の節は客先の指摘の扱いを節_客先レビューの指摘_に任せ_空の節には付けない():
+    plan = _plan()
+    notes = [x for x in pm.section_parts("quality", plan) if x[0] == "note"]
+    assert notes == [("note", pm.QUALITY_FINDINGS_NOTE)] and "「客先レビューの指摘」" in pm.QUALITY_FINDINGS_NOTE
+    empty = pm.section_parts("quality", {"management": {}})
+    assert not [x for x in empty if x[0] == "note"] and empty[-1][0] == "empty"
+
+
+def test_PJ_計画書のスライドは運営の文の生成器が変われば作り直す(monkeypatch):
+    pytest.importorskip("pptx")
+    import render_slides as rs
+    mp = rs.SLIDES_DIR / "p01.yaml"
+    before = rs.generator_digest(mp)
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: real(self) + (b"#changed" if self.name == "pj_manage.py" else b""))
+    assert rs.generator_digest(mp) != before

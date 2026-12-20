@@ -2216,7 +2216,7 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
         rels = rels_of.get(did, [])
         if d.get("status"):
             status, approved = str(d["status"]), ""
-        elif d.get("builtin"):
+        elif d.get("builtin") and (files or d.get("builtin") != "review"):
             status, approved = "作成中", ""
         elif not files:
             status, approved = "未着手", ""
@@ -2224,6 +2224,8 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             _, status, tag = doc_version(root, d, rels)
             approved = tag if status == "承認済" else ""
         name = d.get("name", "")
+        if d.get("builtin") == "review":   # レビュー指摘表は台帳の数だけを出す（台帳は Pages に出さないフォルダにあり、リンクしない）
+            name, files = f"{name}（{len(files)} 件）" if files else name, []
         if d.get("each") and files:   # 個別の設計書は 1 行にまとめ、一覧へリンクする（ファイルを 1 行ずつ並べない。オーナー 2026-12-20）
             name = f"{name}（{sum(1 for f in files if not f.endswith('.html'))} 件）"   # 業務の一覧の HTML（DOC-D03）は数えない
             lst = made.get(str((d.get("each") or {}).get("list") or ""), [])
@@ -2231,7 +2233,8 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
         rows.append({
             "id": did, "name": name, "summary": doc_summary(d), "stage": str(stages.get(letter, d.get("stage", ""))).split("（")[0],
             "formats": "・".join(d.get("formats") or []), "template": render_forms.human(d.get("template", "")),
-            "sources": "\n".join(rels) if rels else ("（目録から作る）" if d.get("builtin") else "（元の YAML がまだ無い）"),
+            "sources": "\n".join(rels) if rels else ("（Excel の台帳。人が書く）" if d.get("builtin") == "review"
+                                                     else "（目録から作る）" if d.get("builtin") else "（元の YAML がまだ無い）"),
             "status": status, "approved": approved, "date": last_change(root, rels, today) if files else "",
             "refs": "・".join(map(str, d.get("refs") or [])), "files": "\n".join(files),
         })
@@ -2459,6 +2462,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     made: dict[str, list[str]] = {}
     rels_of: dict[str, list[str]] = {}
     builtin = None
+    review_doc = None   # レビュー指摘表（成果物ごとの Excel の台帳。tools/review_sheet.py。オーナー指摘 111）
     plan = []
     pages: dict[str, str] = {}
     base_data = diagrams.load_data(root)
@@ -2482,6 +2486,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         rels_of[d["id"]] = rels
         if d.get("builtin") == "deliverables":
             builtin = d
+            continue
+        if d.get("builtin") == "review":
+            review_doc = d
             continue
         if not rels or d.get("status") == "廃止":
             continue
@@ -2669,6 +2676,19 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         for p in d.get("parts") or []:
             prels = parts.get((d["id"], str(p["part"])), [])
             rows.append((d, f'{p["part"]}. {p["name"]}', prels, files))
+    if review_doc is not None and review_doc.get("status") != "廃止":
+        # 要件定義・基本設計の成果物ごとの空の雛形を、無いときだけ作る（tools/review_sheet.py。実際の台帳は共有の場で客先と回し、
+        # 落とした台帳は review_sheet.py import で取り込む）。置き場所は名前が _ で始まるフォルダ（作り直しで消さず、--check で比べず、
+        # Pages に出さない）。集計は取り込むときに作り直す（ここでは作らない）
+        import review_sheet
+        rdir = out / place(review_doc) / review_sheet.FOLDER
+        tg = review_sheet.targets(catalog, made)
+        doc_of = lambda name: next((x for r, x in srcs.items() if r.endswith(name) and isinstance(x, dict)), None)   # noqa: E731
+        allp, _ = review_sheet.ensure(rdir / review_sheet.TEMPLATE_DIR, tg,
+                                      review_sheet.people_list(doc_of("stakeholders.yaml"), doc_of("/plan.yaml")), lists, today)
+        if tg and not (rdir / "README.md").exists():
+            (rdir / "README.md").write_text(review_sheet.README, encoding="utf-8")
+        made[review_doc["id"]] = [x.relative_to(out).as_posix() for x in allp]
     dl_rows = []
     if builtin is not None:
         all_rels = sorted({r for rs in rels_of.values() for r in rs})

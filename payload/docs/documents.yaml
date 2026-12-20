@@ -36,6 +36,7 @@
 # - phase・feeds: 成果物の関連の図（tools/doc_map.py）。phase は横軸のフェーズ（無ければ legend.phases の letters）、
 #   feeds はこの文書の内容を引き継ぐ次の文書（[DOC-R02] か [{to: DOC-R02, what: 何を引き継ぐか}]）。map: false は図に出さない
 # - parts の dm_view: データモデル（概念）の章の表（dm_areas・dm_relations・dm_entities・dm_crud・dm_types。tools/data_model.py）
+# - review: 客先のレビュー指摘表（DOC-P15）を作るか（true / false）。書かなければ要件定義・基本設計の成果物に作る（tools/review_sheet.py）
 # - parts の lead: HTML の各章の冒頭の 1〜3 文（この章で何を言うか・どう読むか）。オーナー指摘 2026-12-20「表だけ・絵だけにしない」
 # - parts の key_cols: {項目: [出す列]}。HTML の表を要約の列に絞る（詳細は別の Excel の文書で管理するとき。例 DOC-R01 の 2 章 → DOC-R12・DOC-R13）。
 #   key_notes: {項目: 表の前に置く 1 文}。sections: PJ 計画の運営の節の組（tools/pj_manage.py の group）
@@ -531,6 +532,25 @@ documents:
     lists: {分野: decision_area}
     parts:
       - {part: "1", name: 決定, lead: "決まったことを時系列で示す。決めた日・決めた人・根拠・影響する要件を表で引く。", expects: [docs/00-project/decisions.yaml], figures: [], no_figure: "決定の時系列の記録"}
+
+  - id: DOC-P15
+    name: レビュー指摘表
+    summary: "客先レビューの指摘の台帳。要件定義・基本設計の成果物ごとに 1 ファイル（Excel。共有の場で客先と回す）。指摘ステータス・該当指摘箇所・指摘内容・回答・対応ステータス・工数・横展開と、件数と工数の集計"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "成果物ごとに客先レビューの指摘と回答を 1 行ずつ残し、指摘が閉じたか（残りが 0 件か）と、レビューと修正にかけた工数を確かめるための台帳である。"
+    readers:
+      - {who: 発注元のレビューする人, why: 指摘を書き、回答と直しを確かめて閉じる}
+      - {who: 開発側の PM と担当, why: 指摘に回答して直し、残りと工数を定例で報告する}
+    phase: 横断
+    map: false
+    file_name: レビュー指摘表
+    stage: 共通
+    formats: [xlsx]
+    # tools/review_sheet.py。台帳は共有の場（SharePoint 等）で客先と回す。render.py は台帳の空の雛形を、雛形が無い成果物にだけ
+    # deliverables/10-pm/_review/雛形/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物の名前}.xlsx に作る（上書きしない。_ のフォルダは比べず Pages に出さない）。
+    # 落とした台帳は deliverables/_incoming/review/ に置いて review_sheet.py check・import で確認と取込をする。
+    # 対象は要件定義・基本設計の成果物（review_sheet.is_target。文書に review: true / false を書けば個別に決められる）
+    builtin: review
+    template: 自前の様式（指摘・集計・記入のしかた・関係者のシート）。台帳は共有の場で客先と回し、リポジトリには空の雛形だけを置く（PJ 管理のフォルダの下の _review。Pages には出さない）。取り込んだ台帳と全成果物を並べた「レビュー指摘の集計」も同じ所に置く
 
   # ---------------------------------------------------------------- 基本設計・詳細設計の成果物（オーナー指摘 2026-12-20「基本設計書 1 冊だけは誤り」
   # 「基本設計は 1 業務レベルでまとめて。受注／在庫／○○マスタみたいな。詳細設計書は記載の粒度でいい」）
@@ -1434,6 +1454,7 @@ documents:
     stage: 要件定義
     formats: [xlsx]
     xlsx: wbs   # tools/wbs_sheet.py。plan.yaml に wbs.items が無ければ作らない（成果物一覧では未着手）
+    review: false   # 作業の台帳（担当が日付・状況を書き込む）で、客先のレビュー指摘表（DOC-P15）は作らない
     template: 自前の様式（L1 フェーズ・領域・L2 作業範囲・L3 タスク・L4 成果物・L5 作業の段、予実の 4 列と遅延、日単位の線表、集計と休日の別紙）
     parts:
       - {part: "1", name: WBS, expects: [docs/01-requirements/04-plan/plan.yaml], keys: [wbs]}

@@ -81,6 +81,8 @@ SPARE = 200                                       # 数式・入力規則・条�
 DAY_W = 3.4                                       # 日の列の幅（2 桁の日が 10pt で入る幅。2.9 では 22〜30 日が「#」になった）
 MAX_TEXT_W = 28                                   # L5・チーム・担当者の列の幅の上限
 DATE_FMT = "yyyy/m/d"
+DATE_KEYS = ("ps", "pe", "as", "ae")
+SHORT_DATE = {"m/d": 6.5, "yy/m/d": 9}   # フェーズのシートの日付の見せ方と列の幅（セルの値は日付のまま。2026-12-20 リードの判断 70-l）
 NAME_HOLIDAYS = "休日一覧"
 NAME_MODE = "遅延の数え方"
 
@@ -228,11 +230,12 @@ def leaf_team(lf: dict, teams: dict[str, str]):
     return next((teams[_s(x)] for x in ps if _s(x) in teams), None)
 
 
-def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=None) -> dict:
+def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=None, full=None) -> dict:
     """plan → {"sheets": [{"name", "phase", "start", "end", "rows"}], "first", "last", "holidays", "mode", "owners", "people"}。
     rows の 1 行: {level, wbs, L1, area, L2, L3, L4, L5, by, person, status, ps, pe, as, ae}（L1〜L4 の行の数値は Excel の数式で出す）。
     by はチーム（items の by・reviewer・approver。無ければ担当者の体制の所属を引く。team で短い呼び名に）、person は担当者（個人。who で呼び名に）。
-    owners はチームの並び、people は担当者の並び（集計のチーム別・担当者別）。"""
+    owners はチームの並び、people は担当者の並び（集計のチーム別・担当者別）。
+    full（任意）は元の呼び名: 短い呼び名と違えば by_full・person_full に持ち、Excel のセルのコメントに出す。"""
     doc_names = doc_names or {}
     who = who or (lambda v: "・".join(map(str, v)) if isinstance(v, list) else _s(v))
     team = team or who
@@ -266,13 +269,20 @@ def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=No
                         # L4 の行は「一括」の成果物にも作る（L4 の名前を右の空いた列へはみ出して見せる。チームは L5 の行に出す）
                         rows.append({"level": 4, **path})
                         for lf in leaves:
-                            tm = team(leaf_team(lf, teams)) or None
+                            raw_tm = leaf_team(lf, teams)
+                            tm = team(raw_tm) or None
                             ps = who(lf.get("person")) or None
+                            longer = {}
+                            if full:
+                                for key, raw, shown in (("by_full", raw_tm, tm), ("person_full", lf.get("person"), ps)):
+                                    f = full(raw) if raw not in (None, "", []) else None
+                                    if f and f != shown:
+                                        longer[key] = f
                             if tm and tm not in owners:
                                 owners.append(tm)
                             if ps and ps not in people:
                                 people.append(ps)
-                            rows.append({"level": 5, **path, "L5": lf["step"], "by": tm, "person": ps,
+                            rows.append({"level": 5, **path, "L5": lf["step"], "by": tm, "person": ps, **longer,
                                          "status": lf["status"],
                                          "ps": lf["start"], "pe": lf["end"], "as": lf["actual_start"], "ae": lf["actual_end"]})
                             dates += [x for x in (lf["start"], lf["end"], lf["actual_start"], lf["actual_end"]) if x]
@@ -295,6 +305,29 @@ def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=No
     mode = _s(wbs.get("delay_days")) or "暦日"
     return {"sheets": sheets, "first": first, "last": last, "holidays": sorted(hol), "mode": mode if mode in DELAY_MODES else "暦日",
             "owners": owners, "people": people, "areas": [a for a in AREAS if any(r.get("area") == a for s in sheets for r in s["rows"])]}
+
+
+NAME_LIMIT = 16   # チーム・担当者の呼び名の幅の目安（全角 8 字。超えると spec_check の W3）
+
+
+def long_names(plan: dict, who=None, team=None) -> list[tuple[str, str]]:
+    """Excel のチーム・担当者の列に出す呼び名のうち、全角 8 字分を超えるもの: [(原本の値, 出す呼び名)]（重ならない）。"""
+    who = who or (lambda v: "・".join(map(str, v)) if isinstance(v, list) else _s(v))
+    team = team or who
+    out, seen = [], set()
+    teams = team_of(plan)
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
+    for it in [x for x in wbs.get("items") or [] if isinstance(x, dict)]:
+        for lf in expand(it, wbs):
+            for raw, fn in ((leaf_team(lf, teams), team), (lf.get("person"), who)):
+                if raw in (None, "", []):
+                    continue
+                shown = fn(raw) or ""
+                key = str(raw)
+                if key not in seen and DL.dwidth(shown) > NAME_LIMIT:
+                    seen.add(key)
+                    out.append((key, shown))
+    return out
 
 
 # ---------------------------------------------------------------- 検査（spec_check の W から呼ぶ）
@@ -485,6 +518,8 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     last = FIRST + len(rows) - 1
     spare = last + SPARE
     nv = len(COLS)             # 見える左の表の列の数（遅延まで）
+    heads = headers(sh)
+    dfmt = date_style(sh)[0]
     vis_w = [widths.get(k, w) for k, _, w in COLS]
     # ---- 見出し（左）
     t = ws.cell(row=1, column=1, value=f"{sh['name']} の WBS")
@@ -503,7 +538,7 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     for r_ in range(3, HEAD):
         ws.row_dimensions[r_].height = 18
     for j, (k, label, w) in enumerate(ALL, 1):
-        ws.cell(row=HEAD, column=j, value=label)
+        ws.cell(row=HEAD, column=j, value=heads[k])
         ws.column_dimensions[get_column_letter(j)].width = widths.get(k, w)
     placed = legend(ws, tuple(range(3, HEAD)), vis_w)
     if placed < len(LEGEND):
@@ -517,8 +552,9 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
             v = row.get(k)
             if v not in (None, ""):
                 c = ws.cell(row=r, column=C[k], value=l5_short(v) if k == "L5" else v)
-                if c.value != v:   # 縮めた L5 の名前: 元の名前をコメントに
-                    c.comment = Comment(v, "WBS")
+                longer = v if c.value != v else row.get(f"{k}_full")
+                if longer:   # 縮めた L5 の名前・短い呼び名のチームと担当者: 元の名前をコメントに
+                    c.comment = Comment(longer, "WBS")
         ws.cell(row=r, column=C["level"], value=row["level"])
         for k in PATH_KEYS:
             if row.get(k) not in (None, ""):
@@ -545,7 +581,7 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     for i, row in enumerate(rows):
         r = FIRST + i
         for k in ("ps", "pe", "as", "ae"):
-            ws.cell(row=r, column=C[k]).number_format = DATE_FMT
+            ws.cell(row=r, column=C[k]).number_format = dfmt
         ws.cell(row=r, column=C["delay"]).number_format = "0;-0;;@"
         for k, _, _ in ALL:   # 全部の列を折り返さない（1 行）
             right = k in ("ps", "pe", "as", "ae", "delay", "level", "order")
@@ -562,7 +598,7 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     ws.sheet_properties.outlinePr = Outline(summaryBelow=False, summaryRight=True)   # 行の＋／−は上の段の行の横・列の＋は隠した列の右（線表の始め）
     for r in range(FIRST, last + 1):   # 1 行の高さ（文は折り返さない。線表の上下 2 段が見える高さ）
         ws.row_dimensions[r].height = 18
-    ws.row_dimensions[HEAD].height = DL.row_height_pt(max(DL.lines_needed(lb, widths.get(k, w)) for k, lb, w in COLS),
+    ws.row_dimensions[HEAD].height = DL.row_height_pt(max(DL.lines_needed(heads[k], widths.get(k, w)) for k, _, w in COLS),
                                                       ST.pt("table", "excel"))
     # 絞り込みと並べ替えの列（段・L1〜L4 と領域の値・元の順）は非表示の列のグループ（遅延の右の＋で開く）
     for k, _, _ in HIDDEN:   # 1 列ずつ（column_dimensions.group は幅を先頭の列にそろえてしまう）
@@ -960,6 +996,21 @@ def l5_short(name: str) -> str:
     return f"{m[1]} {m[2]}" if m else name
 
 
+def date_style(sh: dict) -> tuple[str, int | None]:
+    """シートの日付の見せ方: L5 の日付が 1 つの年に収まれば ("m/d", 年)（年は見出しに出す）、年をまたげば ("yy/m/d", None)。"""
+    ys = {r[k].year for r in sh["rows"] if r.get("level") == 5 for k in DATE_KEYS if isinstance(r.get(k), dt.date)}
+    return ("m/d", next(iter(ys)) if ys else None) if len(ys) <= 1 else ("yy/m/d", None)
+
+
+def headers(sh: dict) -> dict[str, str]:
+    """見出しの文字。年をまたがないシートは日付の見出しに年を付ける（「予定の開始（2027）」）。"""
+    fmt, year = date_style(sh)
+    out = {k: label for k, label, _ in ALL}
+    for k in DATE_KEYS:   # 狭い日付の列: 「予定の」「開始」で折り返す（語の途中で切らない）
+        out[k] = out[k].replace("の", "の\n", 1) + (f"\n（{year}）" if year else "")
+    return out
+
+
 def column_widths(m: dict, sheet: dict | None = None) -> dict[str, float]:
     """左の表の列の幅（2026-12-20 オーナー指摘 8d: 狭い固定の幅にし、線表を広く見せる）。
     L1〜L4 は狭い幅に固定: 名前は自分の段の行にだけ書き、右の空いた列へはみ出して読ませる。
@@ -976,6 +1027,9 @@ def column_widths(m: dict, sheet: dict | None = None) -> dict[str, float]:
         longest = max([0] + [DL.dwidth(conv(str(r.get(k) or ""))) for s in ([sheet] if sheet else m["sheets"]) for r in s["rows"]
                              if k not in ("area",) or r["level"] == 2])
         out[k] = min(MAX_TEXT_W, max(L5_W if k == "L5" else w, longest + 1.5))
+    if sheet is not None:
+        for k in DATE_KEYS:
+            out[k] = SHORT_DATE[date_style(sheet)[0]]
     return out
 
 
@@ -1060,7 +1114,7 @@ def legend(ws, rows: tuple[int, ...], widths: list[float]) -> int:
 
 
 def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = None, lists: dict | None = None,
-          doc_names: dict | None = None, who=None, say=None, team=None) -> list[str]:
+          doc_names: dict | None = None, who=None, say=None, team=None, full=None) -> list[str]:
     """WBS の Excel を作る。wbs.items が無ければ作らず、理由を返す（空なら作れた）。"""
     import render_forms
     from openpyxl import Workbook
@@ -1068,7 +1122,7 @@ def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
         return ["WBS: plan.yaml に詳細な WBS（wbs.items）が無い（Excel を作らなかった）"]
     lists = {**DEFAULT_LISTS, **(lists or {})}
     lay = lay or {}
-    m = model(plan, doc_names, who, say, team)
+    m = model(plan, doc_names, who, say, team, full)
     wb = Workbook()
     ST.excel_workbook(wb)
     taken: set[str] = set()

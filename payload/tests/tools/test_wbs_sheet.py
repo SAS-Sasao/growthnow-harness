@@ -93,8 +93,8 @@ def test_Excel_は_WBS_番号と行のグループ_まとめの数式_遅延の�
     ws = wb["要件定義"]
     head = [ws.cell(row=W.HEAD, column=j).value for j in range(1, len(W.COLS) + 1)]
     # 見える面に No.・段の列は無く、WBS 番号の列が 1 つ（オーナー指摘 8g）
-    assert head == ["WBS", "L1", "領域", "L2", "L3", "L4", "L5 作業", "チーム", "担当者", "状況",
-                    "予定の開始", "予定の終了", "実績の開始", "実績の終了", "遅延（日）"]
+    assert [h.replace("\n", "") for h in head] == ["WBS", "L1", "領域", "L2", "L3", "L4", "L5 作業", "チーム", "担当者", "状況",
+                                                 "予定の開始", "予定の終了", "実績の開始", "実績の終了", "遅延（日）"]
     c, f, L = W.C, W.FIRST, W.L
     assert [ws.cell(row=f + i, column=c["wbs"]).value for i in range(3)] == ["1", "1-1", "1-1-1"]
     # 段・絞り込みの値・元の順は、遅延の右の非表示の列（列のグループ）
@@ -270,6 +270,21 @@ def test_spec_check_は_wbs_を_W_で見て_領域と状況の値を一覧で見
     assert "その他" in l1 and "済み" in l1
 
 
+def test_spec_check_は_Excel_に出す呼び名が_8_字を超えると_W3(tmp_path):
+    plan = dict(PLAN)
+    plan["wbs"] = {"items": [{"phase": "1", "area": "共通", "scope": "共通", "task": "作業", "deliverable": "X",
+                              "by": "SH-21", "start": "2027-01-05", "end": "2027-01-10", "steps": []}]}
+    root = make(tmp_path, plan)
+    sh = root / "docs/01-requirements/02-business/stakeholders.yaml"
+    sh.parent.mkdir(parents=True, exist_ok=True)
+    sh.write_text("items:\n  - {id: SH-21, role: 営業, label: 預託在庫の補充を決める営業}\n", encoding="utf-8")
+    rep = spec_check.run(root, None, False)
+    w3 = [i["msg"] for i in rep.items if i["code"] == "W3"]
+    assert len(w3) == 1 and "預託在庫の補充を決める営業" in w3[0] and "abbr" in w3[0]
+    sh.write_text("items:\n  - {id: SH-21, role: 営業, label: 預託在庫の補充を決める営業, abbr: 預託の営業}\n", encoding="utf-8")
+    assert not [i for i in spec_check.run(root, None, False).items if i["code"] == "W3"]
+
+
 def test_数式のセルは式の文字の長さで崩れと見ない(tmp_path):
     from openpyxl import Workbook
     wb = Workbook()
@@ -307,3 +322,43 @@ def test_線表がフェーズの期間だけなので_端の短い月の札は�
     r = V.Rep(p, tmp_path)
     V.check_xlsx(p, r)
     assert [i for i in r.issues if i["level"] == "fatal"] == []
+
+
+def test_日付は短い形_年をまたがなければ見出しに年_またげば_yy_m_d(tmp_path):
+    p = tmp_path / "wbs.xlsx"
+    W.build(SAMPLE, p, "2026-12-20")
+    wb = load_workbook(p)
+    c, f = W.C, W.FIRST
+    one = wb["基本設計"]   # 2027 年だけ
+    assert one.cell(row=W.HEAD, column=c["ps"]).value == "予定の\n開始\n（2027）"
+    assert one.cell(row=f, column=c["ps"]).number_format == "m/d" and one.column_dimensions[W.L("ps")].width == W.SHORT_DATE["m/d"]
+    two = wb["要件定義"]   # 2026〜2027 年
+    assert two.cell(row=W.HEAD, column=c["ps"]).value == "予定の\n開始"
+    assert two.cell(row=f + 5, column=c["ae"]).number_format == "yy/m/d"
+    leaf = next(r for r in range(f, two.max_row + 1) if two.cell(row=r, column=c["level"]).value == 5)
+    assert isinstance(two.cell(row=leaf, column=c["ps"]).value, dt.datetime)   # セルの値は日付のまま
+
+
+def test_チームと担当者は短い呼び名_元の呼び名はコメント_長い呼び名は_W3(tmp_path):
+    import people
+    import render_forms
+    keep = render_forms.PEOPLE
+    try:
+        render_forms.PEOPLE = people.People([
+            {"id": "SH-01", "role": "開発側の要件定義チーム（業務の SE 4 名）", "label": "開発側の要件定義チーム", "abbr": "要件定義チーム"},
+            {"id": "SH-02", "role": "預託在庫の補充を決める営業", "label": "預託在庫の補充を決める営業"}])
+        plan = {"schedule": [{"wbs": "1", "task": "設計"}],
+                "wbs": {"reviewer": "SH-02", "approver": "SH-02", "items": [
+                    {"phase": "1", "area": "共通", "scope": "共通", "task": "設計", "deliverable": "設計書", "by": "SH-01",
+                     "start": "2027-04-01", "end": "2027-04-30"}]}}
+        p = tmp_path / "wbs.xlsx"
+        W.build(plan, p, "2026-12-20", who=render_forms.flat_abbr, team=render_forms.flat_abbr, full=render_forms.flat)
+        ws = load_workbook(p)["設計"]
+        cells = {ws.cell(row=r, column=W.C["L5"]).value: ws.cell(row=r, column=W.C["by"]) for r in range(W.FIRST, ws.max_row + 1)
+                 if ws.cell(row=r, column=W.C["level"]).value == 5}
+        assert cells["作成"].value == "要件定義チーム" and cells["作成"].comment.text == "開発側の要件定義チーム（業務の SE 4 名）"
+        assert cells["内部レビュー"].value == "預託在庫の補充を決める営業"
+        longs = W.long_names(plan, render_forms.flat_abbr, render_forms.flat_abbr)
+        assert longs == [("SH-02", "預託在庫の補充を決める営業")]
+    finally:
+        render_forms.PEOPLE = keep

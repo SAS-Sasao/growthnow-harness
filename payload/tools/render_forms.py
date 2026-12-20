@@ -180,10 +180,18 @@ def source_text(v) -> str:
 
 
 def flat_short(v) -> str | None:
-    """人の ID（とその並び）を短い呼び名（label）に。人の ID でなければ flat と同じ。表の狭い列（WBS の担当者・チーム）に使う。"""
+    """人の ID（とその並び）を短い呼び名（label）に。人の ID でなければ flat と同じ。表の狭い列に使う。"""
     vals = v if isinstance(v, list) else [v]
     if v not in (None, "", []) and all(isinstance(x, str) and people.SH_ID.fullmatch(x.strip()) for x in vals):
         return "・".join(PEOPLE.names(vals, short=True))
+    return flat(v)
+
+
+def flat_abbr(v) -> str | None:
+    """人の ID（とその並び）を表の狭い列の呼び名（abbr → label）に。人の ID でなければ flat と同じ。WBS のチーム・担当者に使う。"""
+    vals = v if isinstance(v, list) else [v]
+    if v not in (None, "", []) and all(isinstance(x, str) and people.SH_ID.fullmatch(x.strip()) for x in vals):
+        return "・".join(PEOPLE.abbr(x) for x in vals)
     return flat(v)
 
 

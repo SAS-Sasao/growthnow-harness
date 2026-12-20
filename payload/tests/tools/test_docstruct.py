@@ -437,7 +437,7 @@ def test_位置づけの図は冒頭の文の下に収め_全部の文書で同�
         assert rs.line_crossings(s) == []
         hot = [x.name for x in boxes if x.line.width == rs.Pt(2.25)]
         assert hot == [f"文書:{focus}"]
-        assert "図の太い枠がこの文書（図は成果物全体の流れで、全部の文書で同じ）。図の線は前から後のフェーズへと、同じフェーズの真下へだけ引いた。" in lead.text_frame.text
+        assert "図の太い枠がこの文書（図は成果物全体の流れで、全部の文書で同じ）。図の線は前から後のフェーズへと、同じフェーズの真下へだけ引いた。" in lead.text_frame.text.replace("\x0b", "")   # 文節の改行（指摘 115）は除いて比べる
         seen.append(_shapes(s))
     assert seen[0] == seen[1] == seen[2]
     assert {x.auto_shape_type for x in boxes} <= {rs.MSO_SHAPE.FLOWCHART_DOCUMENT, rs.MSO_SHAPE.FLOWCHART_MULTIDOCUMENT}
@@ -465,7 +465,7 @@ def test_まとまり_map_group_は_1_つの箱にまとめ_中の文書が中�
     # 箱の字はこの文書の名前に入れ替える（行は足さない。まとまりの名前は冒頭の文で言う）。箱の大きさはほかの文書の頁と同じ
     assert g.line.width == rs.Pt(2.25) and g.text_frame.text == "画面一覧"
     assert g.auto_shape_type == rs.MSO_SHAPE.FLOWCHART_MULTIDOCUMENT
-    lead = next(x for x in s.shapes if x.name == "冒頭の文").text_frame.text
+    lead = next(x for x in s.shapes if x.name == "冒頭の文").text_frame.text.replace("\x0b", "")   # 文節の改行（指摘 115）は除く
     assert "図の太い枠の箱は、ほかの文書の図では「設計の一覧」としてまとめて示す箱で、ここではこの文書の名前を出した。" in lead
     rs.front_pages(deck, tmp_path, cat, "DOC-R01", [])
     s2 = [x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ"][-1]

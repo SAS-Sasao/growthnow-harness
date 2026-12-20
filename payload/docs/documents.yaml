@@ -1208,11 +1208,11 @@ documents:
           - {kind: environments, purpose: "どの環境を、どこに置き、どの順に反映していくか", detail: "下の環境の方針の表"}
       - part: "2"
         name: クラウドとサービスの選定
-        lead: "使うクラウドとサービスを、選んだ理由と根拠の非機能要件とともに表で示す。"
+        lead: "クラウドの中のどこに、どのサービスとサーバを置き、それぞれが何をしているかを構成図で示す。図の箱の右上の ID で構成の要素の表に、線の名前で通信の流れの表につなぐ。選んだ理由と根拠の非機能要件は選定の表で示す。"
         expects: [docs/01-requirements/04-plan/infra-policy.yaml]
-        keys: [selection]
-        figures: []
-        no_figure: "選んだものと理由の一覧で、比べて読む表の方が見やすい。置き場所の全体は 1 章の図"
+        keys: [cloud, components, flows, selection]
+        figures:
+          - {kind: cloud_overview, purpose: "クラウドの中のどこに何を置き、それぞれが何をして、利用者から入口・アプリ・データと外部へどう通信するか", detail: "下の構成の要素の表と通信の流れの表"}
       - part: "3"
         name: 可用性・バックアップと DR
         lead: "止まらないための冗長の方針と、壊れたときに戻すためのバックアップと災害対策（DR）の方針を示す。目標の時間は非機能要件の値を根拠にする。"
@@ -1285,8 +1285,8 @@ documents:
         lead: "VPC・サブネット・経路と、どこからどこへの通信を許すかを示す。通信の許可の表にない通信は閉じる。"
         expects: [docs/02-design/07-infra/infra-design.yaml]
         keys: [network, traffic]
-        figures: []
-        no_figure: "アドレスと許可の値の一覧。値はパラメータシート（DOC-I12）にもある"
+        figures:
+          - {kind: cloud_overview, of: design, purpose: "インフラ方針書の構成図に、本番の環境のサブネットのアドレス・通信の許可（ID とポート）・大きさと台数を重ねたもの", detail: "下のネットワークと通信の許可の表。値はパラメータシート（DOC-I12）にもある"}
       - part: "3"
         name: 構成
         lead: "サービスごとの設定・大きさ・台数を示す。大きさと台数の根拠は非機能要件の性能と可用性である。"

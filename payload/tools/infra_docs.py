@@ -19,6 +19,8 @@ import pathlib
 
 import yaml
 
+import cloud_figure as CF
+
 POLICY = "infra-policy.yaml"
 DESIGN = "infra-design.yaml"
 POLICY_PATH = "docs/01-requirements/04-plan/infra-policy.yaml"
@@ -28,7 +30,9 @@ POLICY_DOC, DESIGN_DOC = "DOC-I01", "DOC-I02"
 
 # 人が読む面の項目名（render.LABELS に足す。YAML の項目名を見出しに出さない）
 LABELS = {
-    "principles": "方針の全体", "selection": "クラウドとサービスの選定", "availability": "可用性と冗長",
+    "principles": "方針の全体", "selection": "クラウドとサービスの選定",
+    "cloud": "クラウドの構成", "components": "構成の要素（サービスとサーバ）", "flows": "通信の流れ", "provider": "提供元",
+    "area": "置き場所の区画", "does": "していること", "zones": "置くゾーン", "component": "構成の要素", "flow": "通信の流れ", "availability": "可用性と冗長",
     "backup": "バックアップと復旧", "security": "セキュリティ", "operations": "運用と監視", "cost": "コストの方針",
     "iac": "IaC と変更管理", "nonfunctional": "非機能要件とのつながり", "open_questions": "未決",
     "policy": "方針", "place": "置き場所", "promote_from": "前の環境（ここから上げる）", "copies_from": "写す元の環境",
@@ -133,7 +137,8 @@ def mode_text(m: str) -> str:
     return mode_label(_s(m)) or _s(m)
 
 
-VALUE_TEXT = {"deploy_mode": mode_text, "port": lambda v: str(v)}   # render.py・render_slides.py の表の升で、決まった値を言葉にする（ポートは桁の区切りを入れない）
+VALUE_TEXT = {"deploy_mode": mode_text, "port": lambda v: str(v),
+              "area": lambda v: CF.area_text(v), "zones": lambda v: CF.zones_text(v) if not isinstance(v, list) else "・".join(map(str, v))}   # render.py・render_slides.py の表の升で、決まった値を言葉にする（ポートは桁の区切りを入れない）
 
 
 def env_lines(e: dict) -> tuple[str, str]:
@@ -209,6 +214,7 @@ def fig_environments(data: dict, *, doc_id: str, of=None, purpose=None, detail=N
 def register(DG) -> None:
     """tools/diagrams.py の KINDS に環境の全体像を足す（diagrams の末尾から呼ぶ）。"""
     DG.KINDS.setdefault("environments", ("環境の全体像", fig_environments, ()))
+    DG.KINDS.setdefault("cloud_overview", ("クラウドの構成図", CF.fig_cloud, ()))
     DG.FILE_WORDS.setdefault("infra-policy", "インフラ方針")
 
 
@@ -298,6 +304,8 @@ def r_environments(deck, root, sec, RS=None):
 def register_slides(RS) -> None:
     RS.RENDERERS.setdefault("environments", lambda deck, root, sec: r_environments(deck, root, sec, RS))
     RS.TYPE_LABEL.setdefault("environments", "環境の全体像")
+    RS.RENDERERS.setdefault("cloud_overview", lambda deck, root, sec: CF.r_cloud(deck, root, sec, RS))
+    RS.TYPE_LABEL.setdefault("cloud_overview", "クラウドの構成図")
     RS.VALUE_TEXT.update(VALUE_TEXT)
 
 
@@ -488,6 +496,17 @@ def check_policy(doc, nfr: dict | None, release: str | None = None, checklist: d
             out.append(("warn", "I1", f"非機能要件 {_s(nf.get('id'))}（{_s(nf.get('category'))}）を受け止める方針が無い"
                                       "（非機能要件とのつながりの表か、各方針の nf に書く。インフラで受けないなら理由を書く）"))
     return out
+
+
+def check_cloud(policy, architecture=None, tech_stack=None, release: str | None = None) -> list[tuple[str, str, str]]:
+    """I4 クラウドの構成図の原本 / I5 方式設計・技術スタックとの食い違い（中身は tools/cloud_figure.py の check）。"""
+    return CF.check(policy if isinstance(policy, dict) else None, architecture if isinstance(architecture, dict) else None,
+                    tech_stack if isinstance(tech_stack, dict) else None, release)
+
+
+def check_cloud_refs(policy, design) -> list[tuple[str, str, str]]:
+    """I3: インフラ設計の行が当てる構成図の区画・通信の流れ・要素が方針に無い（tools/cloud_figure.py の check_design_refs）。"""
+    return CF.check_design_refs(policy if isinstance(policy, dict) else None, design if isinstance(design, dict) else None)
 
 
 def check_design(doc, policy: dict | None, release: str | None = None, has_design: bool = False) -> list[tuple[str, str, str]]:

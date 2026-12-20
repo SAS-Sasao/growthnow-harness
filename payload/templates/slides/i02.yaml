@@ -40,6 +40,15 @@ slides:
   - type: chapter
     title: ネットワークと構成
 
+  - type: cloud_overview
+    lead: インフラ方針書のクラウドの構成図に、本番の環境のサブネットのアドレス、通信の許可（ID とポート）、サービスの大きさと台数を重ねて示す。線の名前の ID は次の通信の許可の表の ID である。
+    title: "クラウドの構成図（詳しい版）: {n} の要素"
+    label: クラウドの構成図（詳しい版）
+    source: docs/01-requirements/04-plan/infra-policy.yaml
+    design: docs/02-design/07-infra/infra-design.yaml
+    detail: DOC-I02 第 2 部（ネットワーク）
+    source_label: infra-policy.yaml の components・flows と infra-design.yaml の network・traffic・services
+
   - type: table
     lead: VPC とサブネットのアドレスの範囲・ゾーン・経路を示す。
     title: "ネットワーク {n} 件"
@@ -63,6 +72,7 @@ slides:
     source: docs/02-design/07-infra/infra-design.yaml
     path: traffic
     columns:
+      - {key: id, label: ID, width: 0.8}
       - {key: env, label: 環境, width: 1.3}
       - {key: from, label: 元, width: 2.4}
       - {key: to, label: 行き先, width: 2.4}

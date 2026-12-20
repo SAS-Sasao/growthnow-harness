@@ -26,6 +26,11 @@ POLICY = {
     "principles": [{"id": "IP-01", "name": "国内に置く", "text": "国内の地域に置く"}],
     "environments": ENVS,
     "selection": [{"id": "IP-11", "name": "クラウド", "policy": "AWS", "reason": "国内に 2 地域"}],
+    # クラウドの構成図の原本（2026-12-21。記載事項 IP.2.2・IP.2.3）
+    "cloud": {"provider": "AWS", "env": "ENV-04", "region": "東京", "zones": ["ゾーン A（1a）", "ゾーン C（1c）"]},
+    "components": [{"id": "CP-01", "name": "利用者", "area": "user", "does": "画面を使う"},
+                   {"id": "CP-02", "name": "画面と API", "tech": "ECS on Fargate", "area": "app", "zones": "all", "does": "画面と API を動かす"}],
+    "flows": [{"id": "FL-01", "from": "CP-01", "to": "CP-02", "what": "HTTPS"}],
     "availability": [{"id": "IP-21", **ROW, "name": "アプリの冗長"}],
     "backup": [{"id": "IP-31", **ROW, "name": "DB のバックアップ"}, {"id": "IP-32", **ROW, "name": "災害の対策"}],
     "security": [{"id": f"IP-4{i}", **ROW, "name": n} for i, n in enumerate(I.SEC_AREAS + ("ネットワークの分離",))],

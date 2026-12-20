@@ -89,7 +89,11 @@
      （templates/checklists/infra-policy.yaml）の空き・セキュリティの観点（認証・権限・暗号・ネットワーク・ログ）の欠け・環境の欄の欠け
      （警告。フェーズゲートの要件の承認 --release req ではエラー）、方針の行に項目・方針が無い・知らないデプロイのモード・無い環境を指す（エラー）/
      I2 インフラ設計書（設計の infra-design.yaml）が無い・節が空・行の欄の欠け（警告。設計の承認 --release spec ではエラー）、
-     無い環境を指す・知らないデプロイのモード（エラー）/ I3 方針と設計の環境の食い違い（警告。--release spec ではエラー）
+     無い環境を指す・知らないデプロイのモード（エラー）/ I3 方針と設計の環境の食い違い（警告。--release spec ではエラー）、
+     設計の行が当てる構成図の区画・通信の流れ・要素が方針に無い（エラー）/ I4 クラウドの構成図の原本（方針の cloud・components・flows）
+     が無い・提供元が無い（警告。--release req ではエラー）、ID の重なり・知らない区画・無い要素を指す流れ（エラー。tools/cloud_figure.py。
+     オーナー指示 2026-12-21）/ I5 構成図の要素の技術が根拠の方式（AR）の挙げる技術と違う・方式設計か技術スタックのクラウドが構成図の
+     提供元と違う（警告）
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
@@ -951,7 +955,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
              "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "issue_flow", "risk_flow", "review_flow", "subsystems",
              "v_model", "migration", "cutover", "design_screen_flow", "er", "er_physical", "data_flow",
-             "environments", "data_areas", "data_area", "mig_tools")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "environments", "data_areas", "data_area", "mig_tools", "cloud_overview")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -1479,8 +1483,9 @@ def check_plan_docs(repo: "Repo", rep: Report, release: str | None):
 
 
 def check_infra(repo: "Repo", rep: Report, release: str | None):
-    """I1 インフラ方針書（要件の infra-policy.yaml）/ I2 インフラ設計書（設計の infra-design.yaml）/ I3 方針と設計のつながり
-    （tools/infra_docs.py の check_policy・check_design。オーナー指示 2026-12-20）。
+    """I1 インフラ方針書（要件の infra-policy.yaml）/ I2 インフラ設計書（設計の infra-design.yaml）/ I3 方針と設計のつながり /
+    I4 クラウドの構成図の原本 / I5 構成図と方式設計・技術スタックの食い違い
+    （tools/infra_docs.py の check_policy・check_design・check_cloud・check_cloud_refs。オーナー指示 2026-12-20・12-21）。
     方針が無いことは PJ 計画（plan.yaml）がある案件か --release req で、設計が無いことは設計の原本がある案件か --release spec で言う。"""
     import infra_docs
     pol = repo.r(infra_docs.POLICY)
@@ -1489,10 +1494,14 @@ def check_infra(repo: "Repo", rep: Report, release: str | None):
     for level, code, msg in infra_docs.check_policy(pol, repo.r("nonfunctional-requirements.yaml"), release,
                                                     infra_docs.load_checklist(repo.root), has_plan=has_plan):
         (rep.err if level == "error" else rep.warn)(code, where, msg)
+    for level, code, msg in infra_docs.check_cloud(pol, repo.r("architecture.yaml"), repo.d("tech-stack.yaml"), release):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
     des = repo.d(infra_docs.DESIGN)
     has_design = any(n != infra_docs.DESIGN for n in repo.design)
     where = repo.dp(infra_docs.DESIGN)
     for level, code, msg in infra_docs.check_design(des, pol if isinstance(pol, dict) else None, release, has_design=has_design):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+    for level, code, msg in infra_docs.check_cloud_refs(pol, des):
         (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 

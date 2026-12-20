@@ -555,7 +555,8 @@ main{min-width:0}
 - 説明・規則・例外の文に ID を並べない。他の機能・業務は名前で書き、問合せ・RFP の出所は専用の列とリンクで出す
 - YAML のファイル名・項目名を出典・参照として書かない（文書どうしの参照と RFP の箇所は書く）。どの文書がどの YAML から作られたかは社内向けの <code>deliverables/_trace.html</code> にあり、Pages には出さない
 - 目的・背景は段落の文章（箇条書きにしない。同じ根拠の文は 1 段落にまとめ、根拠は段落の後ろに小さく出す）。前提・制約など文で読む項目は箇条書きの文、ID と複数の属性で比べる項目だけ表。表は横に長くてよく、文の列を広く取る
-- 崩れの検査（<code>visual_check</code>）は、人の ID・YAML の名が見える、線が箱や札を横切る、を致命にする</p>
+- 崩れの検査（<code>visual_check</code>）は、人の ID・YAML の名が見える、線が箱や札を横切る、を致命にする
+- スライドの文は文節の区切りで改行する（オーナー指摘 115。生成器が改行を入れて固定し、PowerPoint の自動の折り返しに任せない）。語・数と単位・ID・短い括弧の途中では折らず、行頭に「ー」「）」「、」を置かない。1 行の上限は全角で本文 45 字・冒頭の文 55 字・表のセル 30 字・題 32 字（越える題は 18pt の 2 行）。<code>visual_check</code> は LibreOffice で描いた行を見て、語の途中の改行（P6）・最後の行が切れ端だけ（P7）・行頭の禁則（P8）・長すぎる行（P9）を警告にする。1 つのデッキだけなら <code>uv run python tools/line_breaks.py DECK.pptx DECK.pdf</code></p>
 <p>Word・Excel は、公的な様式（デジタル庁 DS-120 の要件定義書標準テンプレート・PJ 計画書・WBS・課題管理、IPA 非機能要求グレードの活用シート）にも流し込む。様式は汎用版の <code>templates/public/</code>（出典と使用条件は同じ場所の <code>NOTICE.md</code>）。</p>
 <p>顧客の指定の様式があるときは、案件のリポジトリの <code>docs/templates/</code> に様式のファイルと対応表 <code>templates.yaml</code> を置く。置いた文書は公的な様式の代わりにそれを使い、様式にしか無い文書も足せる。書き方は <code>docs/templates/README.md</code>。</p>
 <p>文書の一覧は成果物一覧（<code>DOC-X01_成果物一覧.xlsx</code> と <code>index.html</code> の先頭）で見る。ID の付け方は凡例（同じブックの「凡例」シート、詳しくは設計書 §5.1）にある。Excel のステータスなどはプルダウンで選ぶ（選択肢は <code>docs/lists.yaml</code>）。</p>

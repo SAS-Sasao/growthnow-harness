@@ -17,6 +17,7 @@ dev = [
   "playwright==1.66.1",
   "pymupdf==2.3",
   "python-pptx==1.0.2",
+  "budoux==0.11.0",   # 文節の区切り（スライドの改行の位置。オフラインで動く）
 ]
 
 [tool.pytest.ini_options]

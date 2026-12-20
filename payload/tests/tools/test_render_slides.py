@@ -215,7 +215,8 @@ def test_箱の文字は切らない():
         for it in its:
             assert "…" not in str(it.get("text", ""))
     full = {n["id"]: n.get("box") or n["text"] for n in nodes}  # 箱には短い名前（label）か全文。切らない
-    texts = " ".join(str(it.get("text", "")) for p in rs.flow_pages(lanes, nodes, edges, 0, 0, rs.Inches(12.3), rs.Inches(5.3)) for it in p[0])
+    # 箱の文は文節で折った所に改行（\v）が入る。改行を除いて全文を探す
+    texts = " ".join(str(it.get("text", "")) for p in rs.flow_pages(lanes, nodes, edges, 0, 0, rs.Inches(12.3), rs.Inches(5.3)) for it in p[0]).replace("\v", "")
     assert all(t in texts for t in full.values())
 
 

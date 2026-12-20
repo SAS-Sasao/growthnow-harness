@@ -1105,7 +1105,7 @@ class Book:
             f = ws.cell(row=rr, column=1).font
             ws.cell(row=rr, column=1).font = Font(name=f.name, sz=f.sz, color=ST.color("indigo"), underline="single")
         DL.fit_rows(ws, 3, top + len(self.cover) - 1, [1, 2])
-        DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True})
+        DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A2")   # 目次が長くても文書の名前が見えるように
 
 
 def _hyperlink(c, target: str, base: str) -> None:

@@ -24,8 +24,9 @@ lists:
   screen_type: {label: 画面の種類, values: [メニュー, 検索と一覧, 照会, 登録・更新, 承認, 帳票の出力, ダッシュボード, マスタの保守, 利用者と権限, 通知, 設定, ログイン・認証, 取り込み]}   # spec_check の V2 と同じ（tools/req_model.py）
   glossary_status: {label: 用語の状態, values: [候補, 確定]}
   deliverable_status: {label: 成果物の状態, values: [未着手, 作成中, レビュー中, 承認済, 廃止]}
-  review_kind: {label: 指摘ステータス（指摘の区分）, values: [修正依頼, 質問, 要望, 確認]}   # レビュー指摘表（tools/review_sheet.py。オーナー指摘 111）
-  review_status: {label: レビュー指摘の対応ステータス, values: [未着手, 対応中, 回答済, 確認待ち, 完了, 対応しない]}
+  review_status: {label: レビュー指摘の対応ステータス, values: [未着手, 対応中, 回答済, 確認待ち, 完了, 対応しない]}   # レビュー指摘表（tools/review_sheet.py。オーナー指摘 111）
+  # 前の形のレビュー指摘表（2026-12-20 の 19 列）の確認だけに使う。2026-12-21 のオーナー指摘で台帳の列から外した
+  review_kind: {label: 指摘ステータス（指摘の区分）, values: [修正依頼, 質問, 要望, 確認]}
   review_spread: {label: 横展開の有無, values: [有, 無]}
   decision_area: {label: 決定の分野, values: [日程, 範囲・要望, 業務, 機能, 非機能, 方式, 見積・費用, リスク・課題, 体制・会議体, 移行, その他]}
 

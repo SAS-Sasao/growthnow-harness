@@ -3867,11 +3867,12 @@ def cost_summary(data: dict) -> dict:
             prov.add((key, env, cat))
     cb = est.get("cost_basis") or {}
     years = cb.get("years") if isinstance(cb.get("years"), (int, float)) else 5
-    rate = (est.get("method") or {}).get("day_rate")
+    import estimate as _est   # 1 人日の単価（method.day_rate、無ければ単金が 1 つにそろうときの日割り）
+    rate = _est.day_rate(est)
     num, _, _ = _effort(data)
     dev_days = sum(v for k, v in num.items() if _depth(k) == 1)
     return {"rows": rows, "init": init, "month": month, "tbd": tbd, "prov": prov, "years": years,
-            "day_rate": rate if isinstance(rate, (int, float)) else None, "dev_days": dev_days, "basis": cb}
+            "day_rate": rate, "dev_days": dev_days, "basis": cb}
 
 
 def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, level: int = 1,
@@ -3884,64 +3885,49 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
     f = Fig("est", doc_id)
     W, LW = 980, 300
     method = (est or {}).get("method") or {}
-    unit = norm(method.get("unit")) or "人日"
-    unit_s = re.sub(r"（.*", "", unit)
-    f.text(0, 4, "見積の内訳（開発の工数・費用・総額）", size=14, weight=700)
+    f.text(0, 4, "見積の内訳（開発の金額・費用・総額）", size=14, weight=700)
     y = 36
     notes: list[str] = []
-    # (a) 開発の工数
-    num, tbd, esids = _effort(data)
+    # (a) 開発の金額（工程ごと）。客先向けの文書なので人日は出さない（人日と金額が並ぶと単金が割り出せる。オーナー指摘 2026-12-20・決定 96）
+    num, tbd, _ = _effort(data)
     names = {str(r["wbs"]): r for r in _schedule(data)}
-    keys = sorted({k for k in list(num) + list(tbd) if _depth(k) <= level and re.match(r"^\d", k)},
+    rate = cs.get("day_rate") if est else None
+    keys = sorted({k for k in list(num) + list(tbd) if _depth(k) <= level and re.match(r"^\d", k) and (num.get(k) or tbd.get(k))},
                   key=lambda k: [int(x) if x.isdigit() else 0 for x in k.split(".")])
-    others = [es for es in items if not re.match(r"^\d", str(es.get("wbs", "")))]
-    tot = sum(num.get(k, 0) for k in keys if _depth(k) == 1)
+    tot = sum(num.get(k, 0) for k in keys if _depth(k) == 1) * (rate or 0)
     if items:
-        f.text(0, y, f"(a) 開発の工数（{unit}）", size=12, weight=700)
+        f.text(0, y, "(a) 開発の金額（工程ごと・円・税抜）", size=12, weight=700)
         if is_tbd(method.get("status")) or "案" in str(method.get("status", "")):
             f.add(tag(W, y, "案: " + norm(method.get("status"))))
         y += 24
-        PW = W - LW - 260
-        mx = max([num.get(k, 0) for k in keys] + [1])
-        for k in keys:
-            v = num.get(k, 0.0)
-            n_t = tbd.get(k, 0)
-            lab = f"{k} {label_of(names.get(k), 'task')}"
-            rh = max(26.0, text_h(lab, LW - 10, 10.5) + 10)
-            f.add(f'<a href="#id-WBS-{esc(k)}">')
-            f.text(0, y + 5, lab, size=10.5, weight=700 if _depth(k) == 1 else 400, width=LW - 10, link=False,
-                   title=f"{k} {full_of(names.get(k), 'task')}")
-            f.add("</a>")
-            c = y + rh / 2
-            bw = PW * v / mx
-            if v > 0:
-                f.add(rect(LW, c - 9, bw, 18, fill=AC, stroke="none", rx=2))
-            vl = f"{v:,.2f}".rstrip("0").rstrip(".") if v else "0"
-            f.add(f'<text x="{LW + bw + 6:.1f}" y="{c + 4:.1f}" font-size="10.5" font-weight="700" fill="{T}">{vl}</text>')
-            if n_t:
-                tx = LW + bw + 12 + text_w(vl, 10.5)
-                f.add(rect(tx, c - 8, 52, 16, fill=f"url(#hz{f.uid})", stroke=WARN, rx=2, sw=1))
-                f.add(f'<text x="{tx + 58:.1f}" y="{c + 4:.1f}" font-size="9.5" fill="{WARN}">TBD {n_t} 行</text>')
-            ids = esids.get(k, [])
-            if ids:
-                rng = ids[0] if len(ids) == 1 else f"{ids[0]}〜{ids[-1]}"
-                f.add(f'<text x="{W:.1f}" y="{c + 4:.1f}" font-size="9" text-anchor="end" fill="{M}">'
-                      f'<a href="#id-{esc(ids[0])}"><tspan fill="{AC}">{esc(rng)}</tspan></a></text>')
-            y += rh
-        f.add(f'<line x1="0" y1="{y + 4}" x2="{W}" y2="{y + 4}" stroke="{T}" stroke-width="1.2"/>')
-        f.text(0, y + 10, f"数字のある行の合計 {tot:,.2f}".rstrip("0").rstrip(".") + f" {unit_s}", size=11.5, weight=700)
-        hh = 20.0
-        at = method.get("assumed_total")
-        if isinstance(at, dict) and at.get("days") is not None:
-            hh = max(hh, f.text(LW, y + 10, f"見積に置いた仮定の合計: {at.get('days')}（{norm(at.get('note'))}）", size=10,
-                                fill=M, width=W - LW))
-        y += hh + 22
-        if others:
-            y += f.text(0, y, "WBS の番号が無い行: " + "・".join(f"{es.get('id')}（{norm(es.get('wbs'))}）" for es in others),
-                        size=10, fill=M, width=W) + 8
-        y += f.legend(0, y, [("fill:" + AC, "数字のある行の合計"), ("hatch", "工数が TBD の行")]) + 10
+        if not rate:
+            y += f.text(14, y, "開発の金額はまだ決まっていない（決まったら工程ごとの金額を示す）", size=10.5, fill=M, width=W) + 8
+        else:
+            PW = W - LW - 200
+            mx = max([num.get(k, 0) * rate for k in keys] + [1])
+            for k in keys:
+                v = num.get(k, 0.0) * rate
+                n_t = tbd.get(k, 0)
+                lab = label_of(names.get(k), "task")
+                rh = max(26.0, text_h(lab, LW - 10, 10.5) + 10)
+                f.text(0, y + 5, lab, size=10.5, weight=700 if _depth(k) == 1 else 400, width=LW - 10, title=full_of(names.get(k), "task"))
+                c = y + rh / 2
+                bw = PW * v / mx
+                if v > 0:
+                    f.add(rect(LW, c - 9, bw, 18, fill=AC, stroke="none", rx=2))
+                vl = f"{v / 10000:,.0f} 万円" if v else "0"
+                f.add(f'<text x="{LW + bw + 6:.1f}" y="{c + 4:.1f}" font-size="10.5" font-weight="700" fill="{T}">{vl}</text>')
+                if n_t:
+                    tx = LW + bw + 12 + text_w(vl, 10.5)
+                    f.add(rect(tx, c - 8, 52, 16, fill=f"url(#hz{f.uid})", stroke=WARN, rx=2, sw=1))
+                    f.add(f'<text x="{tx + 58:.1f}" y="{c + 4:.1f}" font-size="9.5" fill="{WARN}">金額が未定 {n_t} 件</text>')
+                y += rh
+            f.add(f'<line x1="0" y1="{y + 4}" x2="{W}" y2="{y + 4}" stroke="{T}" stroke-width="1.2"/>')
+            f.text(0, y + 10, f"開発の金額の合計 {yen(tot)}（税抜。金額が未定の作業は含まない）", size=11.5, weight=700)
+            y += 42
+            y += f.legend(0, y, [("fill:" + AC, "開発の金額"), ("hatch", "金額が未定の作業")]) + 10
         if level < 3:
-            f.omitted.append(f"工数の {level + 1} 階層目より下の内訳")
+            f.omitted.append(f"{level + 1} 階層目より下の作業ごとの金額")
     # (b) 費用: 初期と月額。環境ごとの行に、分類ごとの積み上げ
     if not cs["rows"]:
         notes.append("クラウド利用料などの費用の記載が無い（見積に費用を書くと出る）")
@@ -4018,8 +4004,8 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
             y += 30
             y += f.text(0, y, "　".join(f"{n}: {yen(v)}" for n, v, _ in parts), size=10, fill=M, width=W) + 8
             if not dev:
-                notes.append(f"開発の金額は総額に入れていない（人日の単価 method.day_rate が無い。工数の合計は {tot:g} {unit_s}）")
-    label = (f"見積の内訳。開発の工数を WBS の {level} 階層目ごとに横棒で示す（数字のある行の合計 {tot:g} {unit_s}）。"
+                notes.append("開発の金額は総額に入れていない（開発の金額がまだ決まっていない）")
+    label = ((f"見積の内訳。開発の金額を工程ごとに横棒で示す（合計 {yen(tot)}）。" if tot else "見積の内訳。開発の金額はまだ決まっていない。")
              + (f"費用 {len(cs['rows'])} 行を初期と月額に分け、環境ごとに分類の積み上げで示す。" if cs["rows"] else
                 "費用の行は無い。"))
     return f.wrap(W, y + 4, label, purpose=purpose, detail=detail, notes=notes, fig_id=f"fig-estimate-{level}")

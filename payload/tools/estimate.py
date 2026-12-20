@@ -6,6 +6,9 @@
   rates        単金。役割ごとの単価（既定は 1 人月の単価）と、1 人月 = 何人日か
   work_days    作業日数の標準。作業の種類ごとに、規模の単位あたりの日数を WBS の L5（作成・内部レビュー・…）に分けて持つ
   calculated   算出の結果（calc --write が書く。手で直さない）。次の diff の「前回」になる
+人が書く節（社内用の見積内訳 DOC-P90 にだけ出る）: method.internal_notes（社内だけの前提）・gap_reasons（計画値と算出の差の理由）・
+  reserves（予備費・リスクの積み）。単金は開発側の内部の管理なので、PJ 計画書（客先向け）には customer_parts の金額のサマリと
+  前提だけを出す（人日・単金・作業日数は出さない。オーナー指摘 2026-12-20・決定 96）。spec_check K5 が客先向けの文書の単金を探す
 
 使い方:
   python tools/estimate.py init                          # 無い節を既定値（templates/estimate/defaults.yaml。架空の目安）で足す
@@ -633,6 +636,246 @@ def section_html(key: str, val, est: dict, esc, table=None) -> str:
                            for r in part[2])
             out.append(f'<div class="table-wrap"><table class="rt"><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>')
     return "".join(out)
+
+
+# ---------------------------------------------------------------- 客先向けの要約（PJ 計画書）と社内用の内訳（見積内訳）
+# オーナー指摘 2026-12-20: 単金は開発側の内部の管理。PJ 計画書には金額のサマリと前提だけを出し、単金・作業日数・役割ごとの人日は
+# 社内用の見積内訳（PowerPoint）に出す。原本は 1 つのまま、生成器がどこに何を出すかを決める。
+INTERNAL_KEYS = {"rates", "work_days", "calculated", "items", "reserves", "gap_reasons"}   # 客先向けの文書に出さない節
+INTERNAL_METHOD = {"day_rate", "internal_notes"}   # method の中の社内だけの項目
+LABOR_UNITS = ("人月", "人日", "人時")              # 人の作業の費用（単価が単金になる）
+# 客先向けの文書に出てはいけない言い方（spec_check K5）。費用の表の「単価」（クラウドの料金など）は対象にしない
+RATE_WORDS = ("単金", "人日の単価", "人月の単価", "人日あたりの単価", "人月あたりの単価", "1 人日あたり", "1 人月あたり",
+              "役割ごとの単価", "単価（円／人日）", "単価（円／人月）")
+
+
+def day_rate(est: dict) -> float | None:
+    """1 人日の単価（円）。method.day_rate、無ければ単金が 1 つの単価にそろうときだけその日割り。決まらなければ None。"""
+    m = est.get("method") if isinstance(est.get("method"), dict) else {}
+    v = num(m.get("day_rate"))
+    if v and v > 0:
+        return v
+    rt = est.get("rates") if isinstance(est.get("rates"), dict) else {}
+    vals = {num(r.get("rate")) for r in rt.get("roles") or [] if isinstance(r, dict) and num(r.get("rate")) is not None}
+    if len(vals) != 1:
+        return None
+    dpm = num(rt.get("days_per_month")) or 20.0
+    return vals.pop() / dpm if str(rt.get("unit") or "人月").startswith("人月") else vals.pop()
+
+
+def top_phases(plan: dict | None) -> dict[str, str]:
+    """WBS の一番上の段の番号 → 名前（plan.yaml の schedule）。"""
+    out = {}
+    for r in (plan.get("schedule") or []) if isinstance(plan, dict) else []:
+        if isinstance(r, dict) and r.get("wbs") is not None and "." not in str(r["wbs"]):
+            out[str(r["wbs"])] = str(r.get("task") or r["wbs"])
+    return out
+
+
+def plan_by_phase(est: dict, plan: dict | None = None) -> list[dict]:
+    """いまの見積（WBS ごとの工数の積み上げ items）を一番上の段ごとに足す。[{no, name, days, tbd, amount}]。金額は 1 人日の単価で。"""
+    names = top_phases(plan)
+    rate = day_rate(est)
+    agg: dict[str, dict] = {}
+    for it in est.get("items") or []:
+        if not isinstance(it, dict):
+            continue
+        top = str(it.get("wbs", "")).split(".")[0]
+        a = agg.setdefault(top, {"no": top, "name": names.get(top, top if not top.isdigit() else f"WBS {top}"), "days": 0.0, "tbd": 0})
+        d = num(it.get("effort_days"))
+        if d is None:
+            a["tbd"] += 1
+        else:
+            a["days"] += d
+    rows = [agg[k] for k in sorted(agg, key=lambda x: (0, int(x)) if x.isdigit() else (1, x))]
+    for r in rows:
+        r["amount"] = round(r["days"] * rate) if rate else None
+    return rows
+
+
+def tax_rate(est: dict) -> float:
+    cb = est.get("cost_basis") if isinstance(est.get("cost_basis"), dict) else {}
+    return num(cb.get("tax_rate")) or 0.10
+
+
+def labor(c: dict) -> bool:
+    return any(u in str(c.get("unit") or "") for u in LABOR_UNITS)
+
+
+def mask_costs(costs) -> list:
+    """客先向けの費用の表: 人の作業の行（単位が人月・人日）は単価と数量を消し、金額だけにする（単価が単金になるため）。"""
+    out = []
+    for c in costs or []:
+        if isinstance(c, dict) and labor(c):
+            c = dict(c)
+            if num(c.get("amount")) is None and num(c.get("unit_price")) is not None and num(c.get("quantity")) is not None:
+                c["amount"] = num(c["unit_price"]) * num(c["quantity"])
+            for k in ("unit_price", "quantity", "unit"):
+                c.pop(k, None)
+        out.append(c)
+    return out
+
+
+def customer_parts(key: str, val, est: dict, plan: dict | None = None) -> list[tuple] | None:
+    """客先向けの見積の節（PJ 計画書の HTML・Word）。社内だけの節は []、ほかの組み立てに任せる節は None。
+    開発の金額は工程ごとの合計だけを出し、人日は出さない（人日と金額が並ぶと単金が割り出せる。決定 96）。"""
+    if key in INTERNAL_KEYS:
+        return []
+    if key == "scope_basis":
+        return section_parts(key, val, est)
+    if key != "method" or not isinstance(val, dict):
+        return None
+    rows = [r for r in plan_by_phase(est, plan) if r["days"] or r["tbd"]]
+    tbd = sum(r["tbd"] for r in rows)
+    tot = sum(r["amount"] or 0 for r in rows)
+    tax = tax_rate(est)
+    out = [("h", "開発の金額")]
+    if day_rate(est) is None:
+        out.append(("p", "開発の金額はまだ決まっていない。決まったら工程ごとの金額をここに示す。"))
+    else:
+        out.append(("p", f"開発の金額は {yen(tot)}（税抜）である。工程ごとの金額を下の表に示す。"
+                         + (f"金額が未定の作業が {tbd} 件あり、合計に含めていない。" if tbd else "")))
+        t_rows = [[r["name"], yen(r["amount"]), f"{r['tbd']} 件" if r["tbd"] else "—"] for r in rows]
+        t_rows += [["合計（税抜）", yen(tot), f"{tbd} 件" if tbd else "—"],
+                   [f"消費税（{tax * 100:g}%）", yen(tot * tax), ""],
+                   ["合計（税込）", yen(tot * (1 + tax)), ""]]
+        out.append(("table", ["工程", "金額（税抜）", "金額が未定の作業"], t_rows))
+    pre = [str(x) for x in val.get("common_assumptions") or []]
+    inc = [x for x in pre if not re.search(r"含めない|含まない", x)]
+    exc = [x for x in pre if re.search(r"含めない|含まない", x)]
+    if val.get("status"):
+        out.append(("note", f"見積の状態: {val['status']}"))
+    if inc:
+        out.append(("h", "そのほかの前提"))
+        out += [("p", x) for x in inc]
+    if exc:
+        out.append(("h", "見積に含めないもの"))
+        out += [("p", x) for x in exc]
+    return out
+
+
+def parts_html(parts: list[tuple], esc, table=None) -> str:
+    out = []
+    for part in parts:
+        if part[0] == "h":
+            out.append(f"<h4>{esc(part[1])}</h4>")
+        elif part[0] == "p":
+            out.append(f"<p>{esc(part[1])}</p>")
+        elif part[0] == "note":
+            out.append(f'<p class="note">{esc(part[1])}</p>')
+        elif table is not None:
+            out.append(table([dict(zip(part[1], r)) for r in part[2]]) if part[2] else "")
+        else:
+            th = "".join(f"<th>{esc(h)}</th>" for h in part[1])
+            body = "".join("<tr>" + "".join(f'<td data-label="{esc(h)}">{esc(c)}</td>' for h, c in zip(part[1], r)) + "</tr>"
+                           for r in part[2])
+            out.append(f'<div class="table-wrap"><table class="rt"><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>')
+    return "".join(out)
+
+
+def rate_values(est: dict) -> set[float]:
+    """単金とみなす数（円）: 役割ごとの単金とその日割り・1 人日の単価・人の作業の費用の単価。spec_check K5 が客先向けの文書で探す。"""
+    vals = {num(r.get("rate")) for r in ((est.get("rates") or {}).get("roles") or []) if isinstance(r, dict)}
+    vals |= set(rate_per_day(est).values())
+    m = est.get("method") if isinstance(est.get("method"), dict) else {}
+    vals.add(num(m.get("day_rate")))
+    vals |= {num(c.get("unit_price")) for c in est.get("costs") or [] if isinstance(c, dict) and labor(c)}
+    return {round(v) for v in vals if v and v >= 1000}
+
+
+def customer_texts(est: dict) -> list[tuple[str, str]]:
+    """客先向けの文書に出る見積の文（場所, 文）。社内だけの節と method の社内の項目は除く。"""
+    out = []
+
+    def walk(where, v):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                walk(f"{where}.{k}", x)
+        elif isinstance(v, list):
+            for i, x in enumerate(v):
+                walk(f"{where}[{i}]", x)
+        elif isinstance(v, str):
+            out.append((where, v))
+    for k, v in est.items():
+        if k in INTERNAL_KEYS or k == "meta":
+            continue
+        if k == "method" and isinstance(v, dict):
+            v = {a: b for a, b in v.items() if a not in INTERNAL_METHOD}
+        if k == "costs":
+            v = mask_costs(v)
+        walk(k, v)
+    return out
+
+
+def rate_hits(text: str, values: set[float]) -> list[str]:
+    """文の中の単金らしいもの（言い方と数）。"""
+    hits = [w for w in RATE_WORDS if w in text]
+    for v in values:
+        for form in {f"{v:,}", str(v)}:
+            if re.search(rf"(?<![\d,.]){re.escape(form)}(?![\d,])", text):
+                hits.append(f"{v:,}")
+                break
+    return hits
+
+
+# ---- 社内用の見積内訳（tools/render_slides.py の estimate_internal が表にする）
+def _phase_key(est_phase: str, names: dict[str, str]) -> str:
+    """作業の種類のフェーズ（名前か番号）→ WBS の一番上の段の番号。合わなければそのまま。"""
+    p = str(est_phase)
+    if p in names:
+        return p
+    for no, n in names.items():
+        if n == p or n.startswith(p) or re.sub(r"（.*", "", n) == p:
+            return no
+    return p
+
+
+def reserve_rows(est: dict, base: float) -> list[dict]:
+    """予備費・リスクの積み（reserves）。[{name, kind, how, amount, basis, risks}]。率は開発の金額（base）に掛ける。"""
+    out = []
+    for r in est.get("reserves") or []:
+        if not isinstance(r, dict):
+            continue
+        ratio, amt = num(r.get("ratio")), num(r.get("amount"))
+        if amt is None and ratio is not None:
+            amt = base * ratio
+        how = f"開発の金額の {ratio * 100:g}%" if ratio is not None else ("金額で置く" if num(r.get("amount")) is not None else "未定")
+        out.append({"name": str(r.get("name") or "—"), "kind": str(r.get("kind") or "予備費"), "how": how,
+                    "amount": round(amt) if amt is not None else None, "basis": str(r.get("basis") or ""),
+                    "risks": [str(x) for x in r.get("risks") or []]})
+    return out
+
+
+def internal_model(est: dict, plan: dict | None = None) -> dict:
+    """社内用の見積内訳の中身。計画値（items × 1 人日の単価）と算出（規模 × 作業日数 × 単金）を工程でそろえる。"""
+    names = top_phases(plan)
+    res = calc(est)
+    plan_rows = plan_by_phase(est, plan)
+    calc_ph: dict[str, dict] = {}
+    for k, v in res["by_phase"].items():
+        no = _phase_key(k, names)
+        c = calc_ph.setdefault(no, {"days": 0.0, "amount": 0})
+        c["days"] += v["days"]
+        c["amount"] += v["amount"]
+    reasons: dict[str, str] = {}
+    for g in est.get("gap_reasons") or []:
+        if isinstance(g, dict) and g.get("reason"):
+            ph = str(g.get("phase") or "全体")
+            reasons[ph if ph == "全体" else _phase_key(ph, names)] = str(g["reason"])
+    gap = []
+    keys = list(dict.fromkeys([r["no"] for r in plan_rows] + list(calc_ph)))
+    pr = {r["no"]: r for r in plan_rows}
+    for k in keys:
+        p, c = pr.get(k), calc_ph.get(k)
+        gap.append({"no": k, "name": names.get(k, (p or {}).get("name") or k), "plan_days": (p or {}).get("days"),
+                    "plan_amount": (p or {}).get("amount"), "calc_days": (c or {}).get("days"), "calc_amount": (c or {}).get("amount"),
+                    "reason": reasons.get(k, "")})
+    plan_amount = sum(r["amount"] or 0 for r in plan_rows)
+    rt = est.get("rates") if isinstance(est.get("rates"), dict) else {}
+    return {"calc": res, "plan_rows": plan_rows, "gap": gap, "gap_total_reason": reasons.get("全体", ""),
+            "plan_days": sum(r["days"] for r in plan_rows), "plan_amount": plan_amount, "day_rate": day_rate(est),
+            "reserves": reserve_rows(est, plan_amount), "rates": rt, "names": names,
+            "internal_notes": [str(x) for x in ((est.get("method") or {}).get("internal_notes") or [])]}
 
 
 def main() -> int:

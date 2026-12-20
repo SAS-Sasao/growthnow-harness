@@ -1,0 +1,95 @@
+# 見積内訳（社内用・DOC-P90）のスライドの対応表（オーナー指摘 2026-12-20「単金は開発側の内部の管理。PJ 計画には載せない」）
+#
+# PJ 計画書（DOC-P01。客先向け）の見積の節は金額のサマリと前提だけにし、詳細と根拠はこの社内用の資料にまとめる。
+# 原本は見積の原本 1 つ（estimate.yaml）。何をどこに出すかは生成器が決める（tools/estimate.py の customer_parts・internal_model）。
+# - 目録の DOC-P90 は audience: 社内。ファイル名が _ で始まり、Pages と成果物一覧に出ない（社内向けの _trace.html に載せる）
+# - type: estimate_internal の part: sizes（規模 × 作業日数 → 工数）・rates（単金）・by_phase・by_role（工程・役割ごとの内訳）・
+#   reserves（予備費・リスクの積み）・gap（計画値と算出の差と理由）・basis（前提と根拠）・items（計画値の内訳）
+document:
+  id: DOC-P90
+  title: 見積内訳（社内用）
+  file_name: 見積内訳_社内用
+  audience: 社内
+
+slides:
+  - type: chapter
+    title: 規模と工数
+    lead: 何画面・何機能分の見積かと、作業の種類ごとの 1 単位あたりの日数から工数を出す。
+
+  - type: estimate_internal
+    part: sizes
+    toc: 規模 × 作業日数 → 工数
+    lead: 規模（画面・機能・帳票・外部 IF・データ）に、作業の種類ごとの 1 単位あたりの日数を掛けて工数を出す。管理の作業は他の作業の日数に比率を掛ける。
+    source: &src
+      estimate: docs/01-requirements/04-plan/estimate.yaml
+      plan: docs/01-requirements/04-plan/plan.yaml
+    detail: 見積の原本の作業日数の標準と見積の前提
+    source_label: estimate.yaml
+
+  - type: chapter
+    title: 単金と金額
+    lead: 役割ごとの単金で工数を金額にし、工程ごと・役割ごとに分けて示す。
+
+  - type: estimate_internal
+    part: rates
+    toc: 役割ごとの単金
+    lead: 役割ごとの単金（税抜）と 1 人日あたりの額、その根拠を示す。単金は客先向けの文書に出さない。
+    source: *src
+    detail: 見積の原本の単金
+    source_label: estimate.yaml
+
+  - type: estimate_internal
+    part: by_phase
+    toc: 工程ごとの内訳
+    lead: 規模からの算出を工程ごとに足した工数と金額を示す。
+    source: *src
+    detail: 見積の原本の算出
+    source_label: estimate.yaml
+
+  - type: estimate_internal
+    part: by_role
+    toc: 役割ごとの内訳
+    lead: 規模からの算出を役割ごとに足した工数・人月と金額を示す。
+    source: *src
+    detail: 見積の原本の算出
+    source_label: estimate.yaml
+
+  - type: chapter
+    title: 予備費と計画値との差
+    lead: 客先向けの金額の外に置く予備費・リスクの積みと、計画値（WBS ごとの積み上げ）と算出の差の理由を示す。
+
+  - type: estimate_internal
+    part: reserves
+    toc: 予備費・リスクの積み
+    lead: 予備費とリスクの積みを、積み方（率か金額）と根拠、関係するリスクとともに示す。
+    source: *src
+    detail: 見積の原本の予備費・リスクの積み・リスクの一覧（PJ 計画書 2 章）
+    source_label: estimate.yaml
+
+  - type: estimate_internal
+    part: gap
+    toc: 計画値と算出の差
+    lead: PJ 計画書に出す計画値と、規模からの算出を工程ごとに並べ、差とその理由を示す。理由が未記入の行は見直しの対象である。
+    source: *src
+    detail: 見積の原本の差の理由
+    source_label: estimate.yaml・plan.yaml の schedule
+
+  - type: chapter
+    title: 前提と根拠
+    lead: 規模・作業日数・単金の根拠が、引用か自社の判断か架空の目安かを示し、計画値の内訳を付ける。
+
+  - type: estimate_internal
+    part: basis
+    toc: 前提と根拠
+    lead: 見積の数の出どころを、引用（決定の記録・資料）・自社の判断・架空の目安に分けて示す。
+    source: *src
+    detail: 見積の原本の前提・単金・作業日数
+    source_label: estimate.yaml
+
+  - type: estimate_internal
+    part: items
+    toc: 計画値の内訳
+    lead: 計画値の WBS ごとの工数と金額、見積の根拠を示す。
+    source: *src
+    detail: 見積の原本の WBS ごとの見積
+    source_label: estimate.yaml

@@ -30,7 +30,8 @@
      W4 L1〜L4 の名前が長く、Excel の L5 の列を広げた（原本に短い名前 label を書く）
   K  費用（estimate の costs）: K1 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のままフェーズゲート /
      見積の算出（tools/estimate.py の節）: K2 単金の無い役割 / K3 作業日数の無い作業の種類・WBS の L1・L5 と突き合わない /
-     K4 見積の前提の規模（画面数・機能数など）が画面一覧・機能要件の件数と食い違う・承認の後に増えたときの扱いの文が無い
+     K4 見積の前提の規模（画面数・機能数など）が画面一覧・機能要件の件数と食い違う・承認の後に増えたときの扱いの文が無い /
+     K5 客先向けの文書（見積の原本の客先に出る文・deliverables/ の社内向けでない生成物）に単金が出ている
   H  サブシステム（要件の architecture.yaml の subsystems。tools/subsystems.py）: H1 定義があるのに割り当て（subsystem）の無い機能要件・画面 /
      H2 定義に無いサブシステムを指す行・定義が無いのに subsystem を持つ行・「共通」とサブシステムの両方を指す行（どれも警告。フェーズゲートの要件の承認 --release req ではエラー）/
      H3 定義の形（ID の形・重複・空はエラー。名前・範囲・持ち主の欠け・知らない業務・つながりの先は警告。--release req ではエラー）
@@ -1202,6 +1203,57 @@ def check_costs(repo: "Repo", rep: Report, release: str | None):
                  "承認の前に確定するか、仮のままでよいことを決定の記録に残す")
 
 
+RATE_XML = re.compile(r"^(ppt/slides/slide\d+\.xml|ppt/notesSlides/.*\.xml|word/(document|header\d*|footer\d*)\.xml|"
+                      r"xl/sharedStrings\.xml|xl/worksheets/sheet\d+\.xml)$")
+
+
+def _out_text(p: pathlib.Path) -> str:
+    """生成物の文（HTML はタグを除く。Office のファイルは本文の XML の文字）。"""
+    import zipfile
+    if p.suffix == ".html":
+        return re.sub(r"<[^>]+>", " ", p.read_text(encoding="utf-8", errors="ignore"))
+    try:
+        with zipfile.ZipFile(p) as z:
+            return " ".join(re.sub(r"<[^>]+>", " ", z.read(n).decode("utf-8", "ignore")) for n in z.namelist() if RATE_XML.match(n))
+    except (zipfile.BadZipFile, OSError):
+        return ""
+
+
+def check_rate_exposure(repo: "Repo", rep: Report):
+    """K5 客先向けの文書に単金が出ている（オーナー指摘 2026-12-20「単金は開発側の内部の管理。PJ 計画には載せない」）。
+    見積の原本のうち客先向けの文書に出る文（社内だけの節と method.day_rate・internal_notes を除く）と、deliverables/ の生成物
+    （名前が _ で始まる社内向けのファイルとフォルダを除く）から、単金の言い方と単金の数（役割ごとの単金・その日割り・1 人日の単価・
+    人の作業の費用の単価）を探す。客先にも出している費用の数と同じ数は見分けられないので数えない。"""
+    import estimate
+    where = repo.rp("estimate.yaml")
+    doc = repo.r("estimate.yaml")
+    est = doc if isinstance(doc, dict) else {}
+    values = estimate.rate_values(est)
+    shown: set[float] = set()
+    for c in estimate.mask_costs(est.get("costs") or []):
+        if isinstance(c, dict):
+            shown |= {round(v) for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    values -= shown
+    for w, t in estimate.customer_texts(est):
+        hits = estimate.rate_hits(t, values)
+        if hits:
+            rep.err("K5", where, f"{w}: 客先向けの文書（PJ 計画書）に出る文に単金がある（{'・'.join(dict.fromkeys(hits))}）。"
+                                 "社内だけの前提は method.internal_notes に移す（社内用の見積内訳に出る）")
+    out = repo.root / "deliverables"
+    if not out.is_dir():
+        return
+    for p in sorted(out.rglob("*")):
+        if not p.is_file() or p.suffix not in (".html", ".pptx", ".docx", ".xlsx") or p.name.startswith(("_", "~$")):
+            continue
+        rel = p.relative_to(out)
+        if any(x.startswith("_") for x in rel.parts[:-1]):
+            continue
+        hits = estimate.rate_hits(_out_text(p), values)
+        if hits:
+            rep.err("K5", f"deliverables/{rel.as_posix()}", f"客先向けの文書に単金が出ている（{'・'.join(list(dict.fromkeys(hits))[:4])}）。"
+                                                           "原本の文を直して作り直す（単金は社内用の見積内訳 DOC-P90 にだけ出す）")
+
+
 def check_estimate_basis(repo: "Repo", rep: Report, release: str | None):
     """K2 単金の無い役割 / K3 作業日数の無い作業の種類 / K4 見積の前提の規模と原本の件数の食い違い。
     estimate.yaml に rates・work_days・scope_basis（tools/estimate.py の節）があるときだけ見る。"""
@@ -1605,6 +1657,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_labels(repo, rep)
     check_costs(repo, rep, release)
     check_estimate_basis(repo, rep, release)
+    check_rate_exposure(repo, rep)
     check_master_schedule(repo, rep)
     check_pj_manage(repo, rep, release)
     check_plan_docs(repo, rep, release)

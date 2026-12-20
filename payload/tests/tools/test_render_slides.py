@@ -121,7 +121,7 @@ def test_見本を作れて記載事項の必須の一覧を受け持つ(tmp_pat
     assert sum("DOC-R11-IPA" in t for t in t2) == 1 and not any("非機能要求グレード 全メトリクス" in t for t in t2)
     cov = rs.coverage(MAPS["r02"], outs["r02"]["covers"])
     assert cov["ipa-nfr-grade-2018.yaml"]["owner"] == "DOC-R11-IPA" and cov["ipa-nfr-grade-2018.yaml"]["missing"] == []
-    assert "単価未定" in c3
+    assert "金額未定" in c3 or "まだ決まっていない" in " ".join(t3)   # 客先向けの見積は人日と単価を出さない（決定 96）
     x1, c1 = x1 + x2 + x3, c1 + c2 + c3
     texts, cells, titles, names = x1, c1, t1 + t2 + t3, n1
     assert "詳細:" in texts
@@ -162,7 +162,8 @@ def test_PJ_計画書は_DS120_の見出しを網羅し_対象外は理由つき
 
 def test_対応表は文書ごとに_1_つで_廃止の_R03_は無い():
     ms = rs.mappings()
-    assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02", "DOC-D04"}   # I01・I02 はインフラ・D04 は移行設計（2026-12-20）
+    assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02", "DOC-D04",   # I01・I02 はインフラ・D04 は移行設計（2026-12-20）
+                       "DOC-P90"}   # 社内用の見積内訳（2026-12-20 決定 96）
     assert not (rs.SLIDES_DIR / "slides.yaml").exists()
 
 

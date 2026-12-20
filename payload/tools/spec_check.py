@@ -16,6 +16,13 @@
      形の誤りはエラー、ほかは警告（設計の承認 --release spec ではエラー）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
+  TC テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」。設計の原本 functions.yaml がある案件だけ）:
+     TC1 確かめるテストの段の抜け（結合テストで通らない機能・画面・API・バッチ / 単体テストの無い機能〔単体テストの仕様を書き始めた後〕/
+     総合テストの観点の無い業務ルールの業務要件 / どのテストでも確かめない業務の状態の移り）/
+     TC2 異常系と境界値の抜け（入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの・
+     機能のエラーのコード・データの保護〔DP〕と方式の横断の排他と異常時の戻し。決めそのものの無さは D16・D21 が言う）/
+     TC3 実行できる書き方か（前提のデータ・入力の値・「正しく動くこと」の形の期待と合否の基準・データを書く機能の DB の状態の期待・
+     外部 IF の外への送りの期待・単体テストの呼ぶ所）。どれも警告で、設計の承認 --release spec ではエラー。知らない観点の種類はエラー（TC2）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
   C  決定の記録（docs/00-project/decisions.yaml）
   B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
@@ -824,6 +831,14 @@ def check_unit_spec(repo: Repo, rep: Report, release: str | None):
         if have.get(src, 0) < n:
             (rep.err if release == "spec" or repo.units else rep.warn)(
                 "U1", "specs/unit/", f"{src} の単体テストのパターンが足りない（要る {n} / ある {have.get(src, 0)}）")
+
+
+def check_test_trace(repo: Repo, rep: Report, release: str | None):
+    """TC1〜TC3 テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」）。
+    要件と設計の部品を確かめるテストの段・異常系と境界値の抜け・テストケースが実行できる書き方か。"""
+    import test_trace
+    for level, code, where, msg in test_trace.check(repo, release):
+        rep.add(level, code, where, msg)
 
 
 def check_unit_tests(repo: Repo, rep: Report):
@@ -1762,6 +1777,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     data_std.check(repo, rep, release)
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep, release)
+    check_test_trace(repo, rep, release)
     if build:
         check_unit_tests(repo, rep)
     return rep

@@ -720,6 +720,38 @@ main{min-width:0}
 </tbody>
 </table>
 <p>インフラ設計は<strong>インフラの値を決める唯一の原本</strong>。インフラのリポジトリの <code>infra-architect</code> はこれを写して <code>infra.yaml</code> と IaC にする（二重に設計しない）。設計の承認（<code>spec_check --release spec</code>）では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる。</p>
+<p><strong>テストの点検</strong>（2026-12-21 オーナー指摘「テストも同様だよ！」）。要件と設計の部品が、どのテストで確かめられるかを部品の ID でつなぎ、抜けと書き方を見る。設計の側の点検（要件 → 設計の部品の落とし込み・実装できるか）とは別の表で、部品の ID（機能・画面・API・バッチ・外部 IF・エンティティ・決定表）でつなぐ。</p>
+<table>
+<thead>
+<tr>
+<th>見ること</th>
+<th>確かめる対象</th>
+<th>見る所</th>
+<th>検査</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>確かめるテストの段がある</td>
+<td>機能・画面・API・バッチ（結合テスト）、機能（単体テスト。仕様を書き始めた後）、業務ルールのある業務要件（総合テストの観点）、業務の状態の移り（どれか）</td>
+<td>結合テストのシナリオの <code>fn</code>・<code>screens</code>・<code>apis</code>・<code>batches</code>、単体テストの <code>fn</code>・<code>from</code>、観点の <code>req</code></td>
+<td>TC1</td>
+</tr>
+<tr>
+<td>異常系と境界値がある</td>
+<td>入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの（設計の CRUD・項目の範囲・決定表の大小・バッチと外部 IF の失敗の扱い・方式の横断から導く）と、機能のエラーのコード</td>
+<td>パターンとケースの観点の種類（<code>aspect</code>）・<code>error</code></td>
+<td>TC2</td>
+</tr>
+<tr>
+<td>そのまま実行できる</td>
+<td>前提のデータ・入力の値・期待する結果（画面の表示・データの状態・外への送り）・合否の基準・単体テストの呼ぶ所</td>
+<td>パターン・ケース・観点</td>
+<td>TC3</td>
+</tr>
+</tbody>
+</table>
+<p><code>uv run python tools/test_trace.py</code> が確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）を出す。<code>--gaps</code> で足りない行だけ、<code>--check</code> で TC1〜TC3 だけを出す。どれも警告で、設計の承認（<code>spec_check --release spec</code>）ではエラーになる。点検表 <code>templates/checklists/test-design.yaml</code> のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。</p>
 <p>承認は <code>spec-release</code>（タグ <code>spec/vN</code>）。これで仕様書が凍結される。</p>
 <p><strong>設計と実装を重ねる日程では、feature ごとに先に凍結してよい（部分の凍結）</strong>。<code>spec-release</code> の入力 <code>features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。版は積み上げで、タグの本文の <code>features:</code> 行に凍結済みの feature が残る。実装のループは自分の feature が凍結済みの版しか読まず、無ければ止まる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre></figure>

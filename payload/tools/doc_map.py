@@ -178,31 +178,32 @@ def position_text(m: dict, doc_id: str, what: bool = True, folded: bool = False,
            else "この文書はフェーズをまたいで使う成果物である。"]
     out.append(("この文書は、" + say(prev, "を受けて作る。", "左から入る矢印の元")) if prev else "この文書は、案件の最初に作る（前の成果物を受けない）。")
     out.append(("内容は、" + say(nxt, "へ引き継ぐ。", "右へ出る矢印の先")) if nxt else "この文書の内容を受ける次の成果物は、目録にまだ無い。")
-    out.append("図の太い枠がこの文書で、藍の矢印がこの文書に出入りするつながり。")
+    return out + figure_note("この文書", folded=folded, near=near)
+
+
+def figure_note(subject: str, folded: bool = False, near: bool = False) -> list[str]:
+    """位置づけの図の読み方の文（どれも「図の」で始める。図の無い所〈Excel〉では呼ぶ側が外せる）。subject は図の中心の文書
+    （「この文書」、組の一覧にまとめる設計書では一覧の名前）。図の線は中心に出入りするものだけ（fold）。"""
+    out = [f"図の太い枠が{subject}で、矢印は{subject}に出入りするつながりだけを示す（ほかの成果物どうしのつながりは成果物一覧の図にある）。"]
     if near:
-        out.append("図には、この文書と直接つながる成果物だけを出す（ほかの成果物とつながりは成果物一覧の図にある）。")
+        out.append(f"図の箱も、{subject}と直接つながる成果物だけにしている。")
     if folded:
-        out.append("縦書きの名前だけの細い列は、この文書と直接つながらないフェーズ" + ("。" if near else "（箱は成果物一覧の図にある）。"))
+        out.append(f"図の縦書きの名前だけの細い列は、{subject}と直接つながらないフェーズ。")
     return out
 
 
 def fold(m: dict, focus: str, near: bool = False) -> dict:
-    """位置づけの図のモデル: この文書の列と、この文書が受け取る元・渡す先の列だけを開き、ほかの列は畳む（folded。箱と線を出さず、
-    列の名前だけを縦書きで出す）。列が増えても、開く列はこの文書の前後だけなので図の幅が足りる。
-    near=True: さらに、箱をこの文書と直接つながるものだけにし、線もこの文書に出入りするものだけにする（near。それでもスライドに入らないとき）。
+    """位置づけの図のモデル: 線はこの文書に出入りするものだけにする（ほかの成果物どうしの線は成果物一覧の図にある。線が交わらない）。
+    列はこの文書の列と、この文書が受け取る元・渡す先の列だけを開き、ほかの列は畳む（folded。箱を出さず、列の名前だけを縦書きで出す）。
+    開いた列の箱は全部残す（その列にほかに何があるかが分かる）。列が増えても、開く列はこの文書の前後だけなので図の幅が足りる。
+    near=True: さらに、箱をこの文書と直接つながるものだけにする（near。それでもスライドに入らないとき）。
     この文書が横断の帯にあるときは、列を全部畳む（横断の文書はフェーズの列の矢印を持たない）。"""
     if focus not in m["docs"]:
         return m
-    edges = m["edges"]
-    if near:
-        keep_ids = {focus} | {x for e in edges if focus in (e["from"], e["to"]) for x in (e["from"], e["to"])}
-        edges = [e for e in edges if focus in (e["from"], e["to"])]
-    else:
-        keep_ids = set(m["docs"])
-    keep = {m["docs"][focus]["phase"]} | {m["docs"][x]["phase"] for e in edges if focus in (e["from"], e["to"]) for x in (e["from"], e["to"])}
+    edges = [e for e in m["edges"] if focus in (e["from"], e["to"])]
+    keep_ids = ({focus} | {x for e in edges for x in (e["from"], e["to"])}) if near else set(m["docs"])
+    keep = {m["docs"][focus]["phase"]} | {m["docs"][x]["phase"] for e in edges for x in (e["from"], e["to"])}
     folded = [p for p in m["phases"] if p not in keep]
-    if not folded and not near:
-        return m
     docs = {i: d for i, d in m["docs"].items() if (d["phase"] not in folded and i in keep_ids) or d["phase"] == CROSS}
     out = dict(m, docs=docs, order=[i for i in m["order"] if i in docs],
                edges=[e for e in edges if e["from"] in docs and e["to"] in docs],

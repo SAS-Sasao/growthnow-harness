@@ -485,6 +485,9 @@ def test_フェーズが_9_列でも位置づけの図は前後の列だけ開�
     assert all("…" not in t for t in heads + folds)
     lead = next(x for x in s.shapes if x.name == "冒頭の文")
     assert "縦書きの名前だけの細い列" in lead.text_frame.text
+    lines = [x.name.split(":", 1)[1] for x in s.shapes if x.name.startswith("線:")]
+    assert lines and all(focus in ln.split("（")[0].split("→") for ln in lines)   # 線はこの文書に出入りするものだけ（ほかの線は成果物一覧の図）
+    assert "つながりだけを示す" in lead.text_frame.text
     p = tmp_path / "m.pptx"
     deck.prs.save(p)
     assert rs.check_pptx(p, toc=False) == [] and _band_slack(s) >= SLACK
@@ -500,6 +503,7 @@ def test_フェーズが_9_列でも位置づけの図は前後の列だけ開�
                     assert not (max(x1, x2) > bx1 + 1 and min(x1, x2) < bx2 - 1 and max(y1, y2) > by1 + 1 and min(y1, y2) < by2 - 1)
     svg = doc_map.svg(doc_map.layout(doc_map.fold(m, focus)), doc_map.fold(m, focus), focus=focus)
     assert "writing-mode:vertical-rl" in svg
+    assert len(lay["edges"]) == len(m["edges"])   # 成果物一覧の全体の図は全部の線
 
 
 def _crowded():

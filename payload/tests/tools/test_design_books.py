@@ -11,6 +11,7 @@ import urllib.parse
 
 import design_books as DB
 import diagrams as dg
+import doc_map
 import render
 import spec_check
 from openpyxl import load_workbook
@@ -274,3 +275,21 @@ def test_結合テストが無ければ警告_IF_をまたがなければ警告(
     files = {k: v for k, v in DESIGN.items() if "integration-tests" not in k}
     root = make(tmp_path, files)
     assert any(c == "D6" and "シナリオが無い" in m for c, m in _codes(root, "warn"))
+
+
+def test_組の一覧にまとめる設計書の位置づけは_一覧を主語にして言う():
+    """「この文書」は個別の設計書。一覧の位置づけの文は一覧の名前を主語にする（「この文書」のままだと取り違える）。"""
+    lst = {"id": "DOC-L01", "name": "機能一覧", "phase": "基本設計",
+           "feeds": [{"to": "DOC-T09", "what": "結合テストのシナリオ"}]}
+    cat = {"legend": {"phases": [{"name": "要件定義", "letters": ["R"]}, {"name": "基本設計", "letters": ["L"]},
+                                 {"name": "テスト", "letters": ["T"]}]},
+           "documents": [{"id": "DOC-R09", "name": "要件定義書", "feeds": [{"to": "DOC-L01", "what": "機能要件"}]}, lst,
+                         {"id": "DOC-L21", "name": "機能設計書", "phase": "基本設計", "map": False, "map_with": "DOC-L01"},
+                         {"id": "DOC-T09", "name": "結合テスト仕様書"}]}
+    mm = doc_map.model(cat)
+    d = cat["documents"][2]
+    assert DB.partner(d) == "DOC-L01"
+    t = DB.position_of(DB.Model(catalog=cat), d, mm)
+    assert "機能一覧と組で使う" in t
+    assert "機能一覧は、要件定義書（機能要件）を受けて作る" in t and "機能一覧の内容は、結合テスト仕様書" in t
+    assert t.count("この文書") == 1   # 冒頭の「この文書は、機能一覧と組で使う…」だけ

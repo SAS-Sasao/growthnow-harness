@@ -241,8 +241,23 @@ def test_対応表と移行ツール詳細設計書の_Excel(tmp_path):
     assert warns == [] and len(files) == 4
     wb = load_workbook(tmp_path / "out" / files[1])
     assert [ws.title for ws in wb.worksheets][1:8] == ["1.概要", "2.入力", "3.処理", "4.出力", "5.変換のルールと読み替え", "6.エラーとやり直し", "7.照合"]
+    assert wb["表紙"].freeze_panes == "A2"   # 表紙は文書の名前の行を固定する（目次が長い表紙で E6 にならない）
     flat = [str(c.value) for ws in wb.worksheets for row in ws.iter_rows() for c in row if c.value is not None]
     assert "名前の揺れの寄せ" in flat and "受注の状態" in flat and not any(".yaml" in v for v in flat)
+
+
+def test_移行ツール詳細設計書だけが使う原本も_どの文書にも入らない_YAML_に出さない(tmp_path):
+    """migration-tools.yaml は 1 ツール 1 ファイルの移行ツール詳細設計書（each）だけが使う。章の原本でなくても孤立にしない。"""
+    pytest.importorskip("openpyxl")
+    import render
+    root = _case(tmp_path)
+    out = tmp_path / "deliverables"
+    res = render.render(root, out, today="2026-12-20")
+    assert MD.TOOLS_FILE not in res["orphans"]
+    assert any(f.endswith(".xlsx") and "移行ツール詳細設計書/" in f for f in dict(res["documents"]).get("DOC-D27", []))
+    trace = (out / "_trace.html").read_text(encoding="utf-8")
+    listed = trace[trace.index('id="orphans"'):]
+    assert "migration-tools.yaml" not in listed[:listed.index("</ul>") if "</ul>" in listed else 200]
 
 
 def test_WBS_の行に移行設計_移行ツール_移行のリハーサルが出る(tmp_path):

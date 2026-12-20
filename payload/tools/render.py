@@ -2727,7 +2727,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         warnings += [f"{builtin['id']}: {w}" for w in deliverables_xlsx(dl_rows, catalog, builtin, out / name, today, lists)]
         render_forms.REVISIONS = None
         written.insert(0, (builtin, [name]))
-    orphans = sorted(set(srcs) - {r for rs in parts.values() for r in rs})
+    # 章の原本に加え、文書ごとの元（each の 1 件 1 ファイルの文書だけが使う原本。例 移行ツール詳細設計書の migration-tools.yaml）も入っている数に
+    live = {d["id"] for d in catalog.get("documents") or [] if d.get("status") != "廃止"}
+    orphans = sorted(set(srcs) - {r for rs in parts.values() for r in rs} - {r for did, rs in rels_of.items() if did in live for r in rs})
     LINKS.start("index.html")
 
     def doc_link(d: dict, files: list[str]) -> str:

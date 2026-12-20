@@ -24,7 +24,7 @@ deliverables/_incoming/done/{日時}/   取り込んだ文書と取り込みの�
 
 ## 1. 取り込みの案を作って見せる
 
-1. ブランチ: main なら `import/{YYYY-MM-DD}-{要旨}` を切る。関門の前のドラフトの PR のブランチならそのまま使う
+1. ブランチ: main なら `import/{YYYY-MM-DD}-{要旨}` を切る。フェーズゲートの前のドラフトの PR のブランチならそのまま使う
 2. `uv run python tools/doc_import.py`（引数の文書だけなら `tools/doc_import.py <パス>`。直した人が文書のプロパティに無ければ `--by 名前`）
 3. `out/doc-import/plan.md` を読み、人に次の 3 つに分けて示す
    - **取り込める差**: 文書のどこを・どの原本の項目を・どの値からどの値へ

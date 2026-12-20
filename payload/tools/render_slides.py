@@ -2715,7 +2715,7 @@ def _pattern_slides(prs):
     tag(s, Inches(10.5), Inches(5.6), "仮", dash=False)
     textbox(s, Inches(11.0), Inches(5.6), Inches(1.8), Inches(0.3), "← 印の見本", pt=SIZES["note"], color=MUTED)
     sm = schedule_model(yaml.safe_load(SAMPLE_SCHEDULE.read_text(encoding="utf-8")))
-    s = d.add("図・表", "大日程の型: 月ごとの列にフェーズの矢羽根、右に関門、下に里程標", detail="DOC-P01 第 1 部・PH-N",
+    s = d.add("図・表", "大日程の型: 月ごとの列にフェーズの矢羽根、右にフェーズゲート、下に里程標", detail="DOC-P01 第 1 部・PH-N",
               note="・".join(schedule_notes(sm)))
     draw_schedule(s, sm, MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP)
     s = d.add("図・表", "体制図の型: 発注者と受注者を左右に、上から決裁・窓口・実務", detail="DOC-P01 §体制・SH-NN")
@@ -3539,7 +3539,7 @@ def r_arch(deck, root, sec):
 
 # ---------------------------------------------------------------- 大日程（master_schedule）
 MONTH_RE = re.compile(r"(\d{4})-(\d{1,2})")
-GATE_RE = re.compile(r"関門\s*\d*\s*[:：]\s*([^（(]+)[（(].*?(?:タグ\s*)?([a-z]+/v\d+)")
+GATE_RE = re.compile(r"(?:フェーズゲート|関門)\s*\d*\s*[:：]\s*([^（(]+)[（(].*?(?:タグ\s*)?([a-z]+/v\d+)")
 
 
 def _ym(v):
@@ -3698,7 +3698,7 @@ def draw_schedule(slide, model, x, y, w, h, pt=10):
         need = [max(floor, int(row_height([labels[p["id"]], p["gate"] or "—"], [int(name_w * PP_WIDTH), int(gate_w * PP_WIDTH)], tp) * ROW_SCALE_BASE)) for p in ph]
         return mw, mil_h, need, head_h + mil_h + sum(need)
 
-    # フェーズの名前と関門の列を広げて行の高さを抑える（月の列は 0.42in 以上を残す）。入る最初の幅を採る。
+    # フェーズの名前とフェーズゲートの列を広げて行の高さを抑える（月の列は 0.42in 以上を残す）。入る最初の幅を採る。
     # 入らなければ里程標の名前の段を減らし、それでも入らなければ行の下限を下げる（冒頭の文・見出しで本文が低い枚）
     cands = [(Inches(a_), Inches(b_)) for a_, b_ in ((2.3, 1.5), (2.8, 1.8), (3.3, 2.0))]
     cands = [c for c in cands if (w - c[0] - c[1]) / n >= Inches(0.42)] or cands[:1]
@@ -3781,7 +3781,7 @@ def draw_schedule(slide, model, x, y, w, h, pt=10):
             if j == 0:
                 txt = "フェーズ" if last else ""
             elif j == ncol - 1:
-                txt = "関門" if last else ""
+                txt = "フェーズゲート" if last else ""
             else:
                 m = f_ + j - 1
                 lead = j == 1 or (kind == "year" and m % 12 == 0) or (kind == "q" and m % 3 == 0)  # まとめる列の先頭だけに書く（結合で文字が重ならない）
@@ -4405,7 +4405,7 @@ def r_appendix(deck, root, sec):
 
 TYPE_LABEL = {"org": "体制図", "arch": "アーキテクチャ全体図", "table": "表", "matrix": "会議体の表", "compare": "比較表", "flow": "業務フロー",
               "money": "見積・費用", "nfr_grade": "非機能要求グレード", "bullets": "本文", "master_schedule": "大日程", "tally": "件数の表",
-              "gates": "里程標と関門", "wbs": "WBS", "points": "要点", "screens": "画面の図と表", "states": "状態の遷移", "manage": "PJ の運営"}
+              "gates": "里程標とフェーズゲート", "wbs": "WBS", "points": "要点", "screens": "画面の図と表", "states": "状態の遷移", "manage": "PJ の運営"}
 
 
 def group_mappings(mapping_path, file: str, group) -> list:
@@ -4552,7 +4552,7 @@ def r_tally(deck, root, sec):
                   [c.get("align", "l") for c in cols])
 
 
-# ---------------------------------------------------------------- 里程標と関門
+# ---------------------------------------------------------------- 里程標とフェーズゲート
 def _gate_meeting(pl, wbs):
     for m in pl.get("meetings") or []:
         if f"（{wbs}）" in str(m.get("decides_here", "")):
@@ -4561,7 +4561,7 @@ def _gate_meeting(pl, wbs):
 
 
 def r_gates(deck, root, sec):
-    """里程標（plan.yaml の milestones・dates）と関門（schedule の gate を持つ行）を 1 つの表に。関門を決める会議体は meetings の decides_here から。"""
+    """里程標（plan.yaml の milestones・dates）とフェーズゲート（schedule の gate を持つ行）を 1 つの表に。フェーズゲートを決める会議体は meetings の decides_here から。"""
     pl = load_yaml(root, sec["source"]["plan"]) or {}
     rows = []
     for d in list(pl.get("milestones") or []) + list(pl.get("dates") or []):
@@ -4576,11 +4576,11 @@ def r_gates(deck, root, sec):
             name = g[1].strip() if g else re.sub(r"（.*", "", str(r.get("task", "")))
             when = fmt_cell(r.get("end")) if r.get("end") else "—"
             raw = [*(r.get("inquiry") or []), *(r.get("question") or [])]
-            rows.append(["関門", when, f"WBS {r['wbs']} {name}", f"{r['gate']}・{_gate_meeting(pl, r['wbs'])}",
+            rows.append(["フェーズゲート", when, f"WBS {r['wbs']} {name}", f"{r['gate']}・{_gate_meeting(pl, r['wbs'])}",
                          ref_text(deck, raw) or fmt_cell(raw)])
     n_ms = sum(1 for r in rows if r[0] == "里程標")
     known = sum(1 for r in rows if _ym(r[1]) is not None)
-    title = _msg(sec, f"里程標 {n_ms}・関門 {len(rows) - n_ms}。月が決まっているのは {known}、残り {len(rows) - known} は TBD")
+    title = _msg(sec, f"里程標 {n_ms}・フェーズゲート {len(rows) - n_ms}。月が決まっているのは {known}、残り {len(rows) - known} は TBD")
     paged_table(deck, title, ["種類", "時期", "名前", "承認のタグ・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
                 ["c", "l", "l", "l", "l"], covers_of=lambda ch: sec.get("covers", []), detail=sec.get("detail"), note=sec.get("note"),
                 source=sec.get("source_label"), emph_of=lambda ch: {(ri, 1) for ri, r in enumerate(ch) if "TBD" in r[1]})
@@ -4600,7 +4600,7 @@ def r_wbs(deck, root, sec):
         rows.append([k, human(t.get("task", "")), fmt_cell(t.get("start")), fmt_cell(t.get("end")), fmt_cell(named(t.get("by"))), str(len(ks)), fmt_cell(gates)])
     tbd = sum(1 for r in rows if "TBD" in r[2] or "TBD" in r[3])
     title = _msg(sec, f"WBS: 一番上の作業 {len(rows)}（下の作業 {len(sched) - len(rows)}）。{tbd} は開始か終了の月が TBD")
-    paged_table(deck, title, ["WBS", "作業", "開始", "終了", "担当", "下の作業", "関門"], rows, [0.6, 4.6, 1.6, 1.6, 1.6, 0.9, 1.1],
+    paged_table(deck, title, ["WBS", "作業", "開始", "終了", "担当", "下の作業", "フェーズゲート"], rows, [0.6, 4.6, 1.6, 1.6, 1.6, 0.9, 1.1],
                 ["c", "l", "l", "l", "l", "c", "l"], covers_of=lambda ch: sec.get("covers", []), detail=sec.get("detail"),
                 note=sec.get("note"), source=sec.get("source_label"), emph_of=lambda ch: {(ri, cj) for ri, r in enumerate(ch) for cj in (2, 3) if "TBD" in r[cj]})
     if not sec.get("gantt", True) or not tops:

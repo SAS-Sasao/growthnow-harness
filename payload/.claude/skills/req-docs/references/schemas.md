@@ -441,7 +441,7 @@ items:
 
 ## plan.yaml・risks.yaml・estimate.yaml
 
-選択肢（`status`・`kind`・`impact`・`likelihood` 等）の値の一覧は `docs/lists.yaml` にある。Excel ではプルダウンになり、spec_check の L1 が一覧に無い値を警告する（関門の版では エラー）。値を増やすときは lists.yaml に足す。
+選択肢（`status`・`kind`・`impact`・`likelihood` 等）の値の一覧は `docs/lists.yaml` にある。Excel ではプルダウンになり、spec_check の L1 が一覧に無い値を警告する（フェーズゲートの版では エラー）。値を増やすときは lists.yaml に足す。
 
 ```yaml
 # plan.yaml
@@ -755,7 +755,7 @@ costs:
 
 - 金額は円・税抜で書く。ドル建ての料金は `cost_basis.fx` の率で円にし、率と日付を書く。仮の値は `status: 仮`（図では橙の破線で囲む）
 - 金額の無い行（`amount: TBD`）は足さずに、図の下に ID を出す
-- spec_check で見る条件（検査は別の担当）: 月額・年額の行に `basis` が無い → 警告。`amount` ≠ `unit_price` × `quantity` → エラー。`status: 仮` の行が残ったまま承認のタグを打つ → 警告（関門の版ではエラー）。ドル建ての `basis` があるのに `cost_basis.fx` が無い → 警告
+- spec_check で見る条件（検査は別の担当）: 月額・年額の行に `basis` が無い → 警告。`amount` ≠ `unit_price` × `quantity` → エラー。`status: 仮` の行が残ったまま承認のタグを打つ → 警告（フェーズゲートの版ではエラー）。ドル建ての `basis` があるのに `cost_basis.fx` が無い → 警告
 
 ### 業務の区分（`phases` / `phase`）と業務どうしのつながり（`order` / `next_process`）
 
@@ -803,8 +803,8 @@ PJ 計画書の 1 部の先頭に置く、フェーズ単位の日程。列は 1
 
 - `start`・`end` は月（YYYY-MM）。日まで決まっていても月で書く（大日程は月の粒度）。決まっていなければ `TBD` と、止めている問合せ・未決
 - `master_schedule` が無いときは、WBS（`schedule`）の一番上の階層（`wbs` が `"1"` `"2"` のような 1 段の行）をフェーズとみなし、その下の行の `start`・`end` の最小と最大の月で描く（図の下に「大日程は WBS から作った」と出す）
-- 設計と実装を重ねるときは、部分の凍結（feature ごとの `spec/vN`。HARNESS の人の関門 2）を WBS とマイルストーンに置く。
-- 関門（`gate`）は矢羽根の右端に札で出す（例 `req/v1 要件の承認`）。`milestones` は月の列に◆と名前
+- 設計と実装を重ねるときは、部分の凍結（feature ごとの `spec/vN`。HARNESS の人のフェーズゲート 2）を WBS とマイルストーンに置く。
+- フェーズゲート（`gate`）は矢羽根の右端に札で出す（例 `req/v1 要件の承認`）。`milestones` は月の列に◆と名前
 - 今月の列には縦の線（作った日の月）
 - spec_check で見る条件: `start` が `end` より後 → エラー。フェーズの `wbs` が `schedule` に無い → エラー。`from`〜`to` の外にはみ出すフェーズ → 警告。`TBD` のフェーズに問合せ・未決が無い → 警告
 

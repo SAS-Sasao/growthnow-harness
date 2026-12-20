@@ -74,7 +74,7 @@ disable-model-invocation: true
 3. `gh pr create --draft`。本文: 入口ときっかけ・書いた/直したファイルと件数・spec-check の結果・レビューの点・問合せと未決（ID と問い）・起こした決定・**確かめていないこと**・PM に決めてもらうこと
 4. 実行の記録を `result: 完了`（上限なら `中断（上限）`）と PR の番号で閉じ、同じ PR に push する
 
-## 6. 関門（要件の承認）
+## 6. フェーズゲート（要件の承認）
 
 1. PM が `deliverables/` の文書（HTML・Word・Excel・PowerPoint。公的な様式・発注元の様式のものを含む）と問合せ一覧の Excel を見る。送るのは PM（AI はメールを送らない）
 2. PM が承認したら、Actions の `req-release` を起動してもらう（`gh workflow run req-release -f version=N`）。**タグは手で打たない**

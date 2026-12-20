@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """impact — 2 つの版の原本の YAML を ID ごとに比べ、変わった ID と、それを参照している下流を出す（改訂の入口が使う）。
 
-  python tools/impact.py                          # 最新の関門のタグ（req/* か spec/*）と作業ツリーを比べる
+  python tools/impact.py                          # 最新のフェーズゲートのタグ（req/* か spec/*）と作業ツリーを比べる
   python tools/impact.py --from req/v1 --to req/v2
   python tools/impact.py --json
   python tools/impact.py --from req/v1 --to req/v2 --ids FN-012,BR-003   # 指定した ID だけ下流をたどる
@@ -162,7 +162,7 @@ def downstream(changed: list[dict], snap: dict[str, str], recs: dict[str, dict[s
 def run(root: pathlib.Path, ref_from: str | None, ref_to: str | None, ids: list[str] | None = None) -> dict:
     ref_from = ref_from or latest_gate_tag(root)
     if not ref_from:
-        raise LookupError("比べる版が無い（関門のタグ req/* か spec/* が無い。--from で指定する）")
+        raise LookupError("比べる版が無い（フェーズゲートのタグ req/* か spec/* が無い。--from で指定する）")
     old_snap, new_snap = snapshot(root, ref_from), snapshot(root, ref_to)
     old, new = records(old_snap), records(new_snap)
     changed = diff(old, new)

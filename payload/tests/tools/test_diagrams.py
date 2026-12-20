@@ -453,7 +453,7 @@ def _ms_sample() -> dict:
             {"id": "PH-6", "name": "稼働後の支え", "start": "2027-12", "end": "2027-12"}]}}}
 
 
-def test_大日程は月の列に矢羽根で描き_未決と関門と里程標と今月を出す():
+def test_大日程は月の列に矢羽根で描き_未決とフェーズゲートと里程標と今月を出す():
     import datetime
     html = dg.render_figure("master_schedule", _ms_sample(), doc_id="T", today=datetime.date(2026, 12, 19),
                             purpose="フェーズごとの大日程", detail="下の WBS の表")
@@ -478,7 +478,7 @@ def svg_str(html: str) -> str:
 def test_大日程は_master_schedule_が無ければ_WBS_の一番上の階層から作る():
     data = {"plan": {"schedule": [
         {"wbs": "1", "task": "要件定義", "start": "TBD", "end": "TBD"},
-        {"wbs": "1.1", "task": "関門 1: 要件の承認（タグ req/v1）", "start": "TBD", "end": "TBD", "gate": "req/v1",
+        {"wbs": "1.1", "task": "フェーズゲート 1: 要件の承認（タグ req/v1）", "start": "TBD", "end": "TBD", "gate": "req/v1",
          "inquiry": ["INQ-033"]},
         {"wbs": "2", "task": "設計", "start": "TBD", "end": "TBD"}]}}
     html = dg.render_figure("master_schedule", data, doc_id="T")

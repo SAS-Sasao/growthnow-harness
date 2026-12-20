@@ -336,12 +336,12 @@ def test_PowerPoint_で測ると様式の表は下の帯に重ならず文字も
     assert rs.office_layout_issues(p) == []
 
 
-def test_大日程は_WBS_の一番上の階層から作り_TBD_の端と関門を拾う():
+def test_大日程は_WBS_の一番上の階層から作り_TBD_の端とフェーズゲートを拾う():
     plan = {"schedule": [
         {"wbs": "1", "task": "提案と契約", "start": "2027-01-10", "end": "TBD"},
         {"wbs": "1.1", "task": "提案", "start": "2027-01-10", "end": "2027-02-14"},
         {"wbs": "2", "task": "要件定義", "start": "TBD", "end": "TBD"},
-        {"wbs": "2.8", "task": "関門 1: 要件の承認（タグ req/v1。workflow が打つ）", "start": "TBD", "end": "TBD"},
+        {"wbs": "2.8", "task": "フェーズゲート 1: 要件の承認（タグ req/v1。workflow が打つ）", "start": "TBD", "end": "TBD"},
         {"wbs": "3", "task": "切り替え", "start": "TBD", "end": "2028-03（日は TBD）"}]}
     m = rs.schedule_model(plan, today=__import__("datetime").date(2026, 12, 19))
     assert m["from_wbs"] and [p["id"] for p in m["phases"]] == ["WBS 1", "WBS 2", "WBS 3"]
@@ -755,3 +755,9 @@ def test_大日程の矢羽根は入らなければ短い名前か先頭の語()
     got = {sh.name.split(":")[1]: sh.text_frame.text for sh in s.shapes if sh.name.startswith("矢羽根")}
     assert got["PH-1"] in ("実装（単体のテストを含む）", "実装") and got["PH-2"] in ("結合テスト", "結合") and got["PH-3"] in ("稼働の後の支えと引き継ぎの全部", "支え")
     assert all(got.values())
+
+
+def test_大日程のフェーズゲートの札は古い表記の関門も読む():
+    for text in ("フェーズゲート 1: 要件の承認（タグ req/v1）", "関門 1: 要件の承認（タグ req/v1）"):
+        m = rs.GATE_RE.search(text)
+        assert m and m.group(1).strip() == "要件の承認" and m.group(2) == "req/v1"

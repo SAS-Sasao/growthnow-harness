@@ -211,7 +211,7 @@ def test_K3_作業日数の無い作業の種類_前提に無い単位_WBS_と�
     assert not any("2 回目" in m or "一括" in m for m in warns)   # 括弧書きは外す。一括（L5 に分けない行）は見ない
 
 
-def test_K4_前提の画面数と画面一覧の件数の食い違い_関門ではエラー(tmp_path):
+def test_K4_前提の画面数と画面一覧の件数の食い違い_フェーズゲートではエラー(tmp_path):
     root = make(tmp_path, {EST: EST_BODY, FR: FR_BODY})
     write_est(root, rates=RATES, work_days=WORK,
               scope_basis={"sizes": [{"unit": "画面", "count": 2}, {"unit": "機能", "count": 2, "override": 4}]})

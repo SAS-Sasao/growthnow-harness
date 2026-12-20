@@ -101,7 +101,7 @@ LABELS = {
     "trigger": "きっかけ", "sort": "並び", "when": "いつ", "meetings": "会議体", "peak": "ピーク", "where": "どこで",
     "kpi": "指標", "continuity": "業務の継続", "phase": "フェーズ", "dept": "部署", "location": "場所",
     "decides": "決めること", "interests": "関心", "related": "関連", "days": "日数", "per": "単位", "what": "何を",
-    "frequency": "頻度", "items": "項目", "duty": "役目", "attendees": "出る人", "ref": "参照", "gate": "関門",
+    "frequency": "頻度", "items": "項目", "duty": "役目", "attendees": "出る人", "ref": "参照", "gate": "フェーズゲート",
     "unit": "単位", "how": "どう", "states": "状態", "of": "対象", "order": "順", "transitions": "状態の遷移",
     "date": "日付", "examples": "例", "rfp": "RFP", "transitions_note": "遷移の注記", "communication": "連絡の方法",
     "processes": "業務フロー", "method": "方法", "fn_count": "機能の数", "coefficients": "係数",
@@ -1774,11 +1774,11 @@ def schedule_note(ms: dict) -> str:
 
 
 def schedule_docx(doc, ms: dict) -> None:
-    """大日程の表（Word）。列 = フェーズ・期間・関門 + 月。期間の月に網、最後の月に▶、未決の月は網なしで「未決」（破線）。"""
+    """大日程の表（Word）。列 = フェーズ・期間・フェーズゲート + 月。期間の月に網、最後の月に▶、未決の月は網なしで「未決」（破線）。"""
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Pt, RGBColor
     months = ms["months"]
-    fixed = ["フェーズ", "期間", "関門"]
+    fixed = ["フェーズ", "期間", "フェーズゲート"]
     t = doc.add_table(rows=1, cols=len(fixed) + len(months))
     for j, lab in enumerate(fixed + [month_label(mo, i) for i, mo in enumerate(months)]):
         t.rows[0].cells[j].text = lab
@@ -1844,14 +1844,14 @@ def schedule_docx(doc, ms: dict) -> None:
 
 
 def schedule_sheet(wb, ms: dict, lay: dict | None = None) -> None:
-    """大日程のシート（Excel）。列 = フェーズ・期間 + 月 + 関門、行 = フェーズ。期間のセルを塗り、最後のセルに▶。
+    """大日程のシート（Excel）。列 = フェーズ・期間 + 月 + フェーズゲート、行 = フェーズ。期間のセルを塗り、最後のセルに▶。
     milestones は下の行に◆。印刷は A4 横 1 頁の幅。"""
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
     ws = wb.active
     ws.title = "大日程"
     months = ms["months"]
-    heads = ["フェーズ", "期間"] + [month_label(mo, i) for i, mo in enumerate(months)] + ["関門"]
+    heads = ["フェーズ", "期間"] + [month_label(mo, i) for i, mo in enumerate(months)] + ["フェーズゲート"]
     for j, h in enumerate(heads, 1):
         ws.cell(row=1, column=j, value=h)
     gate_col = len(heads)

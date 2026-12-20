@@ -279,7 +279,7 @@ SLIDE_FILES = {
         team: [{role: 開発側の PM, who: SH-01, duty: 計画}]
         schedule:
           - {wbs: "1", task: 要件定義, start: 2027-01, end: 2027-03}
-          - {wbs: "1.1", task: "関門 1: 要件の承認（タグ req/v1）", start: TBD, end: TBD, gate: req/v1}
+          - {wbs: "1.1", task: "フェーズゲート 1: 要件の承認（タグ req/v1）", start: TBD, end: TBD, gate: req/v1}
           - {wbs: "2", task: 設計, start: TBD, end: TBD}
     """,
     "docs/01-requirements/03-system/nonfunctional-requirements.yaml": """

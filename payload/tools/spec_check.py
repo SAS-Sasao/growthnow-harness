@@ -28,7 +28,7 @@
      W2 担当・成果物・予定の日付が無い・状況と実績が合わない・schedule の下の段と二重・フェーズの期間の外
      W3 Excel のチーム・担当者に出す呼び名が 8 字を超える（stakeholders.yaml の abbr に略した呼び名を書く）/
      W4 L1〜L4 の名前が長く、Excel の L5 の列を広げた（原本に短い名前 label を書く）
-  K  費用（estimate の costs）: K1 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のまま関門 /
+  K  費用（estimate の costs）: K1 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のままフェーズゲート /
      見積の算出（tools/estimate.py の節）: K2 単金の無い役割 / K3 作業日数の無い作業の種類・WBS の L1・L5 と突き合わない /
      K4 見積の前提の規模（画面数・機能数など）が画面一覧・機能要件の件数と食い違う・承認の後に増えたときの扱いの文が無い
   H  サブシステム（要件の architecture.yaml の subsystems。tools/subsystems.py）: H1 定義があるのに割り当て（subsystem）の無い機能要件・画面 /
@@ -1143,7 +1143,7 @@ def check_labels(repo: "Repo", rep: Report):
 
 
 def check_costs(repo: "Repo", rep: Report, release: str | None):
-    """K1 費用の行（costs）の金額が合わない・根拠が無い・為替の前提が無い・仮のまま関門。"""
+    """K1 費用の行（costs）の金額が合わない・根拠が無い・為替の前提が無い・仮のままフェーズゲート。"""
     where = repo.rp("estimate.yaml")
     doc = repo.r("estimate.yaml")
     if not isinstance(doc, dict):
@@ -1168,7 +1168,7 @@ def check_costs(repo: "Repo", rep: Report, release: str | None):
     if usd and (not isinstance(fx, dict) or empty(fx.get("usd_jpy")) or empty(fx.get("as_of"))):
         rep.warn("K1", where, "ドル建ての根拠があるが、為替の前提（cost_basis.fx の usd_jpy・as_of）が無い")
     if release and tentative:
-        rep.warn("K1", where, f"費用が仮のまま関門に進む行が {len(tentative)} 件（{', '.join(tentative[:8])}）。"
+        rep.warn("K1", where, f"費用が仮のままフェーズゲートに進む行が {len(tentative)} 件（{', '.join(tentative[:8])}）。"
                  "承認の前に確定するか、仮のままでよいことを決定の記録に残す")
 
 

@@ -368,7 +368,7 @@ def test_業務フローの手順の長い文に短い名前が無いとエラ�
     assert "BP-01" in p2 and "flow" in p2
 
 
-def test_費用の金額が合わない_根拠が無い_仮のまま関門は_K1(tmp_path):
+def test_費用の金額が合わない_根拠が無い_仮のままフェーズゲートは_K1(tmp_path):
     files = dict(OK_REQ)
     files[R("estimate.yaml")] = """
         items: []

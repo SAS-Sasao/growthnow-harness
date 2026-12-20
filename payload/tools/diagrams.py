@@ -3364,7 +3364,7 @@ def fig_phases(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -
     nrow = (n + 4) // 5
     per = (n + nrow - 1) // nrow
     cw = (W - 10) / per
-    f.text(0, 4, "工程の流れと関門", size=14, weight=700)
+    f.text(0, 4, "工程の流れとフェーズゲート", size=14, weight=700)
     y = 36
     for r in range(nrow):
         seg = phases[r * per:(r + 1) * per]
@@ -3387,7 +3387,7 @@ def fig_phases(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -
             dy += f.text(x + w / 2, dy, when, size=9.5, fill=WARN if is_tbd(s, e) else M, width=w, anchor="middle") + 8
             gates = [g for g in rows if str(g["wbs"]).startswith(str(ph["wbs"]) + ".") and g.get("gate")]
             for g in gates:
-                gt = f"関門 {g.get('gate')}（{g['wbs']}）"
+                gt = f"フェーズゲート {g.get('gate')}（{g['wbs']}）"
                 f.add(f'<path d="M{x + 10},{dy + 7} L{x + 17},{dy} L{x + 24},{dy + 7} L{x + 17},{dy + 14} Z" fill="{AC}"/>')
                 dy += max(f.text(x + 30, dy - 1, gt, size=9.5, weight=700, fill=AC, width=w - 34, link=False), 14) + 6
             for d in dels:
@@ -3402,9 +3402,9 @@ def fig_phases(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -
             dmax = max(dmax, dy - y)
         y += dmax + 20
     H = y
-    H += f.legend(0, H, [("diamond", "関門（承認のタグ）"), ("box", "成果物（plan の deliverables）")])
+    H += f.legend(0, H, [("diamond", "フェーズゲート（承認のタグ）"), ("box", "成果物（plan の deliverables）")])
     return f.wrap(W, H, "工程の流れ。" + "、".join(f"{p['wbs']} {label_of(p, 'task')}" for p in phases)
-                  + " の順に進み、関門と成果物を工程の下に示す。", purpose=purpose, detail=detail, fig_id="fig-phases")
+                  + " の順に進み、フェーズゲートと成果物を工程の下に示す。", purpose=purpose, detail=detail, fig_id="fig-phases")
 
 
 def _month(v: Any) -> int | None:
@@ -3568,7 +3568,7 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
             f.add(tag(min(x2, W - 4), cy - BH / 2 - 9, "未決"))
         elif p["status"] == "仮":
             f.add(tag(min(x2, W - 4), cy - BH / 2 - 9, "仮", color=M))   # style.yaml marks.tentative: 灰
-        if gl:   # 関門の札（矢羽根の右端の外。入らなければ下の行に右寄せ）
+        if gl:   # フェーズゲートの札（矢羽根の右端の外。入らなければ下の行に右寄せ）
             gx, gy = (x2 + 6, cy - 9) if not below else (W - 2 - gw, cy + BH / 2 + 3)
             f.add(f'<polygon points="{gx + 5:.1f},{gy + 2:.1f} {gx + 9:.1f},{gy + 8:.1f} {gx + 5:.1f},{gy + 14:.1f} '
                   f'{gx + 1:.1f},{gy + 8:.1f}" fill="{T}"/>')
@@ -3615,7 +3615,7 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
         f.add(f'<line x1="{tx:.1f}" y1="{top - 40:.1f}" x2="{tx:.1f}" y2="{y:.1f}" stroke="{NG}" stroke-width="1.6"/>')
         f.add(tag(tx + text_w("今月", 9.5) / 2 + 5, top - 58, "今月", color=NG))
     H = y + 8
-    H += f.legend(0, H, [("box", "フェーズの期間（矢羽根）"), ("tbd", "日付が未決（破線・橙）"), ("dec", "関門・里程標（◆）")], width=W)
+    H += f.legend(0, H, [("box", "フェーズの期間（矢羽根）"), ("tbd", "日付が未決（破線・橙）"), ("dec", "フェーズゲート・里程標（◆）")], width=W)
     notes = []
     if any(p["status"] == "仮" and not (p["s_tbd"] or p["e_tbd"]) for p in phases):
         notes.append("「仮」の札は status が 仮 のフェーズ（月は入っているが承認前）")
@@ -3674,7 +3674,7 @@ def fig_gantt(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, ma
                 return 0.0
             v = num.get(w, 0.0)
             if v <= 0:
-                if tbd.get(w) or not re.search(r"里程標|関門", str(by_w[w].get("task", ""))):
+                if tbd.get(w) or not re.search(r"里程標|フェーズゲート|関門", str(by_w[w].get("task", ""))):
                     unknown.add(w)
                     return 0.0
             return v
@@ -3775,7 +3775,7 @@ def fig_gantt(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, ma
                 f.add(f'<text x="{gx + 11:.1f}" y="{c + 4:.1f}" font-size="9.5" font-weight="700" fill="{AC}">{esc(r["gate"])}</text>')
             y += hgt
         H = bottom + 14
-        H += f.legend(0, H, [("fill:" + AC, "作業（長さは工数）"), ("diamond", "里程標・関門"), ("hatch", "工数 TBD")])
+        H += f.legend(0, H, [("fill:" + AC, "作業（長さは工数）"), ("diamond", "里程標・フェーズゲート"), ("hatch", "工数 TBD")])
         notes = []
         if not date_mode:
             notes.append("日付の多くが TBD のため、長さは見積の工数の比、並びは作業の前後関係だけから置いた仮の線表。"
@@ -3784,7 +3784,7 @@ def fig_gantt(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, ma
             f.omitted.append(f"残りの行は続きの図（全 {len(rows)} 行）")
         if any(_depth(str(r["wbs"])) > 2 for r in _schedule(data)):
             f.omitted.append("3 階層目の WBS")
-        out.append(f.wrap(W, H, f"線表。WBS {len(chunk)} 行を、{unit}の目盛りで横棒にした。関門は菱形。",
+        out.append(f.wrap(W, H, f"線表。WBS {len(chunk)} 行を、{unit}の目盛りで横棒にした。フェーズゲートは菱形。",
                           purpose=purpose if ci == 0 else None, detail=detail, notes=notes,
                           fig_id=f"fig-gantt-{ci + 1}"))
     return "".join(out)

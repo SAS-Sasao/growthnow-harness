@@ -137,14 +137,14 @@ slides:
 
   - type: table
     lead: 成果物 {n} つを、作る WBS と、承認するフェーズゲートの組で示す。
-    title: "成果物 {n} つと、承認する関門"
+    title: "成果物 {n} つと、承認するフェーズゲート"
     label: 成果物
     source: docs/01-requirements/04-plan/plan.yaml
     path: deliverables
     columns:
       - {key: what, label: 成果物, width: 7.4}
       - {key: wbs, label: WBS, width: 0.9, align: c}
-      - {key: gate, label: 関門（承認のタグ）, width: 2.0}
+      - {key: gate, label: フェーズゲート（承認のタグ）, width: 2.0}
       - {key: note, label: 注, width: 1.7}
     detail: DOC-P01 第 1 部（計画と WBS）・成果物一覧（DOC-X01）
     source_label: plan.yaml の deliverables

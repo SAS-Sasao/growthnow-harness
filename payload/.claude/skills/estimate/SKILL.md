@@ -16,7 +16,7 @@ disable-model-invocation: true
 ## 0. 始める
 
 1. モードを決める: 引数が無ければ AskUserQuestion で聞く（header「見積」）。選択肢: **算出（推奨）**（規模を数え直して費用を出し、前回との差を見る）/ 単金の設定（役割ごとの単価）/ 作業日数の設定（作業の種類ごとの、規模の単位あたりの日数）
-2. ブランチ: 今のブランチが関門の前のドラフトの PR のブランチならそのまま使う。main なら `est/{YYYY-MM-DD}-{要旨}` を切る
+2. ブランチ: 今のブランチがフェーズゲートの前のドラフトの PR のブランチならそのまま使う。main なら `est/{YYYY-MM-DD}-{要旨}` を切る
 3. 実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-estimate.yaml` を書く（形は `.claude/skills/pj/references/qa.md` §5。`team: estimate`、`answers.mode` にモード）
 4. 節が無ければ足す: `uv run python tools/estimate.py init`。単金と作業日数の既定値（`templates/estimate/defaults.yaml`）は**架空の目安**であることを人に必ず言う。そのまま金額として出さない
 
@@ -59,4 +59,4 @@ disable-model-invocation: true
 - 単価・日数を人が決めていないのに、話の流れから推して確定させる（決めたかどうかを聞く）
 - 架空の既定値を、根拠のある金額として PR や文書に書く
 - `tools/`・`templates/`・`.claude/` を案件の中で直す（汎用版から同期される。直したいときは `docs/00-project/harness-feedback.yaml` に要望を書く）
-- 関門のタグを打つ・main に直接 push する
+- フェーズゲートのタグを打つ・main に直接 push する

@@ -173,7 +173,8 @@ def test_一覧の行から1件1ファイルの設計書へリンクし_成果�
 
 def test_表紙の目次とシートの見出しが合い_改版履歴と出典がある(tmp_path):
     _, out, _ = _render(tmp_path)
-    books = [p for p in out.rglob("*.xlsx") if len(p.relative_to(out).parts) == 3]   # {工程}/{種類}/{ID}_{名前}.xlsx
+    books = [p for p in out.rglob("*.xlsx") if len(p.relative_to(out).parts) == 3   # {工程}/{種類}/{ID}_{名前}.xlsx
+             and not p.relative_to(out).parts[1].startswith("_")]   # _ のフォルダは人の台帳（レビュー指摘表。表紙は無い）
     books += list(out.rglob("DOC-D1*_*.xlsx")) + list(out.rglob("DOC-T03_*.xlsx"))
     assert len(books) >= 10
     for p in books:

@@ -255,6 +255,12 @@ main{min-width:0}
 <p>案件のリポジトリを初めて開くときは、対話の <code>claude</code> を 1 回起動し、フォルダを信頼するかの確認で「信頼する」を選ぶ。信頼していないフォルダでは、ヘッドレス（<code>claude -p</code>）のとき <code>.claude/settings.json</code> の許可が無視される。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（clone した直後に 1 回））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（clone した直後に 1 回）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="cd ~/{name}">cd ~/<span class="ph">{name}</span></span><span class="ln cmd" data-text="uv sync">uv sync</span><span class="ln cmd" data-text="claude plugin install frontend-design@claude-plugins-official --scope project">claude plugin install frontend-design@claude-plugins-official --scope project</span><span class="ln cmd" data-text="claude">claude                                 <span class="cm"> # 起動したら「信頼する」を選び、/exit で抜ける</span></span></code></pre></figure>
 
+<p><strong>ヘッドレス（<code>claude -p</code>）でチームを回すとき</strong>は、先に上の手順で一度対話で開いて信頼しておくか、<code>--allowedTools</code> に <code>.claude/settings.json</code> の許可と同じもの（少なくとも <code>git add</code>・<code>git commit</code>・<code>git push</code>・<code>gh pr create</code>）を渡す。信頼していないフォルダでは許可（<code>permissions.allow</code>）だけが無視され、hooks は動くので、検査や生成は進んでも最後のコミットで権限の確認が出て止まる。ヘッドレスでは答える人がいない。</p>
+<ul>
+<li>実例（2026-12-21、試しの案件の設計チームの初回）: 段 1〜7 とレビューは終わったが、<code>git add</code> が権限の確認で止まり、実行の記録の結果が「止めた（人を呼ぶ）」・PR が無しになった（設計の中身で止まったのではない。コミット・push・draft の PR は後から別に出した）</li>
+</ul>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p &quot;{頼むこと}&quot; --permission-mode acceptEdits --max-turns 400 \">timeout 10800 claude -p &quot;<span class="ph">{頼むこと}</span>&quot; --permission-mode acceptEdits --max-turns 400 \</span><span class="ln cont" data-text="  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;">  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;</span></code></pre></figure>
+
 <h3 id="s-2-2-Agent-Teams-使うときだけ">2.2 Agent Teams（使うときだけ）</h3>
 <p>手元だけの設定 <code>.claude/settings.local.json</code>（Git に入れない）に書く。</p>
 <figure class="file"><div class="file-bar"><span>.claude/settings.local.json</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="{ &quot;env&quot;: { &quot;CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS&quot;: &quot;1&quot; } }">{ &quot;env&quot;: { &quot;CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS&quot;: &quot;1&quot; } }</span></code></pre></figure>
@@ -1305,6 +1311,10 @@ main{min-width:0}
 <td>フォルダを信頼していない。対話の <code>claude</code> を 1 回起動して信頼する（§2.1）</td>
 </tr>
 <tr>
+<td>ヘッドレスで回したら <code>git add</code>・<code>git commit</code> で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった</td>
+<td>フォルダを信頼していないため許可が無視された（hooks は動く）。信頼するか、<code>--allowedTools</code> に git と <code>gh pr create</code> を渡して回し直す（§2.1）。止まった回の作業はブランチに残っているので、人がコミット・push・draft の PR を出せばよい</td>
+</tr>
+<tr>
 <td>hooks に止められた</td>
 <td>止めた理由がメッセージに出る。担当ごとに書いてよい場所は <code>.claude/hooks/policy.json</code></td>
 </tr>
@@ -1322,8 +1332,10 @@ main{min-width:0}
 <p>セッション ID は、実行の記録（<code>docs/00-project/runs/</code>）か、<code>~/.claude/projects/</code> の下のファイル名で分かる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \">timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \</span><span class="ln cont" data-text="  --permission-mode acceptEdits --max-turns 400">  --permission-mode acceptEdits --max-turns 400</span></code></pre></figure>
 
+<p>信頼していないフォルダでは、§2.1 の <code>--allowedTools</code> も付ける。</p>
 <h2 id="s-9-確かめていないこと">9. 確かめていないこと</h2>
 <ul>
+<li>ヘッドレスで <code>--allowedTools</code> を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）</li>
 <li>GitHub を実際に使う経路（<code>/new-project</code> でリポジトリを作る・<code>/sync-projects</code> で PR を出す）は、手元の偽のリポジトリでしか試していない</li>
 <li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code>agent_type</code> が入るか</li>
 <li>Actions の <code>build-loop</code>・<code>poc-deploy</code>・<code>infra-plan</code>・<code>infra-apply</code> は一度も動かしていない</li>

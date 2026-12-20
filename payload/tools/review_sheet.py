@@ -1,13 +1,28 @@
 #!/usr/bin/env python3
 """review_sheet — 客先のレビュー指摘表（DOC-P15。成果物ごとの Excel の台帳。2026-12-20 オーナー指摘 111）。
 
-台帳は Excel が正（客先とのやり取りは Excel の台帳で管理する）。生成器は空の台帳を作るだけで、行は人が書く。
-- 対象: 目録の文書のうち、要件定義・基本設計で作る成果物（targets()）。1 成果物 1 ファイル
-- 置き場所: deliverables/10-pm/_review/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物のファイル名}.xlsx
-  （台帳自身の ID で始める。「DOC-R01*」で成果物のファイルを探す道具や人が、台帳を拾わないように）
-  名前が _ で始まるフォルダは render.py が「人が置いた文書」として消さず・比べず、Pages にも出さない
-- 作るのは無いときだけ（同じ成果物 ID で始まる台帳があれば、名前が変わっていても作らない）。作り直しで人の書いた行を消さない
-- 集計: 台帳ごとの「集計」のシート（数式）と、全成果物を並べた「DOC-P15_レビュー指摘の集計.xlsx」（render.py を回すたびに台帳の値から作り直す）
+台帳は Excel で、客先とは共有の場（SharePoint 等）で回す（オーナー 2026-12-20 夜）。リポジトリに置くのは空の雛形だけで、
+共有の場から落とした台帳を取込の置き場所に置くと、このハーネスで「確認」と「取込」ができる。
+
+置き場所（deliverables/10-pm/_review/。名前が _ で始まるので render.py の作り直し・--check・Pages の外）:
+- 雛形/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物のファイル名}.xlsx: 空の雛形。render.py が無いときだけ作る（上書きしない）。
+  これを共有の場に置いて客先と回す。台帳自身の ID で始める（「DOC-R01*」で成果物のファイルを探す道具や人が拾わないように）
+- 取り込んだ台帳/: import --apply が置く、成果物ごとに最新の台帳（人は直さない。直すのは共有の場の台帳）
+- DOC-P15_レビュー指摘の集計.xlsx: 全成果物を並べた集計。import --apply が取り込んだ台帳から作り直す
+- README.md: 上の説明
+
+取込の置き場所: deliverables/_incoming/review/ に、共有の場から落とした台帳（成果物ごとの xlsx）を置く。
+台帳の成果物は、ファイル名の成果物 ID か、指摘のシートの「対象の成果物」の欄の（DOC-…）で決める。
+
+  uv run python tools/review_sheet.py check            # 確認: 置いた台帳を検査して一覧を出す（out/intake/review/check.md）
+  uv run python tools/review_sheet.py import           # 取込の案: 集計・WBS の案・対応が要る修正依頼の一覧（out/intake/review/plan.md・pr.md）
+  uv run python tools/review_sheet.py import --apply   # 取込: 台帳を「取り込んだ台帳」に置き、集計を作り直し、WBS の当たる行だけを
+                                                       # plan.yaml に書き、文書を作り直し、置いた台帳を _incoming/done/{日時}/review/ に移す
+  uv run python tools/review_sheet.py new OUT.xlsx     # 空の台帳を 1 つ作る（試し）
+
+更新は影響のある所だけ（オーナー 2026-12-20）: WBS はその台帳の成果物に当たる行の「客先レビュー」「客先指摘の修正」の L5 だけで、
+人が書いた実績・状況は上書きしない。書いた後に読み直し、狙った行の他が変わっていないことを確かめる（確かめられなければ書かない）。
+修正依頼の一覧に付ける原本の項目の候補は、該当箇所から根拠を示せるもの（該当箇所の ID がその項目の id・章の番号が目録でその原本から作る章）だけ。
 
 台帳のシート:
 - 指摘: 1 行 1 指摘。指摘ステータス・重要度・対応ステータス・横展開の有無は一覧から選ぶ。指摘者・回答者・レビュー対応者は「関係者」のシートの一覧から選ぶ
@@ -15,10 +30,6 @@
 - 記入のしかた: 列ごとに書くことと記入例、指摘の閉じ方、WBS とのつながり
 - 関係者: 人の一覧（関係者の短い呼び名と PJ の体制の個人）。人が足せる（名前つき範囲は値の数で伸び縮みする）
 - 出典と生成・リスト（隠す。決まった一覧）
-
-使い方:
-  render.py が目録の builtin: review の文書（DOC-P15）を見て ensure() と summarize() を呼ぶ
-  uv run python tools/review_sheet.py out.xlsx --name 業務要件定義書 --id DOC-R01   # 空の台帳を 1 つ作る（試し）
 """
 from __future__ import annotations
 
@@ -35,6 +46,31 @@ DOC_ID = "DOC-P15"
 FOLDER = "_review"
 PREFIX = f"{DOC_ID}_レビュー指摘表_"
 SUMMARY_FILE = f"{DOC_ID}_レビュー指摘の集計.xlsx"
+TEMPLATE_DIR = "雛形"
+RECEIVED_DIR = "取り込んだ台帳"
+INCOMING = "deliverables/_incoming/review"
+DONE = "deliverables/_incoming/done"   # 取り込んだ後は done/{日時}/review/（doc_import・議事録・問合せの回答と同じ形）
+PLAN_DIR = "out/intake/review"
+ANSWER_DAYS = 5   # 修正依頼・質問に回答が無いまま、この日数を過ぎたら確認の指摘（RV5）
+README = """# 客先のレビュー指摘表（DOC-P15）
+
+この下は、生成器と取込の道具（`tools/review_sheet.py`）が置くフォルダである。人はここを直さない。
+
+| 置き場所 | 中身 |
+|---|---|
+| `雛形/` | **空の雛形**（成果物ごと）。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す |
+| `取り込んだ台帳/` | 共有の場から落として取り込んだ、成果物ごとに最新の台帳（`review_sheet.py import --apply` が置く） |
+| `DOC-P15_レビュー指摘の集計.xlsx` | 全成果物を並べた集計。取り込むたびに作り直す |
+
+**実際の台帳は共有の場で回す。** ここの雛形に指摘を書いても、どこにも反映されない。
+
+取り込むとき:
+
+1. 共有の場から台帳（成果物ごとの xlsx）を落とし、`deliverables/_incoming/review/` に置く
+2. `uv run python tools/review_sheet.py check` で確認する（欠け・閉じ方・回答の遅れ・列のずれ など）
+3. `uv run python tools/review_sheet.py import` で案を見る（集計・WBS の案・対応が要る修正依頼）
+4. `uv run python tools/review_sheet.py import --apply` で取り込む（置いた台帳は `deliverables/_incoming/done/{日時}/review/` に移る）
+"""
 SHEET = "指摘"
 PEOPLE_SHEET = "関係者"
 NAME_PEOPLE = "L_review_people"
@@ -218,8 +254,8 @@ def build(path: pathlib.Path, d: dict, people: list[tuple[str, str]], lists: dic
     summary_sheet(wb, d)
     guide_sheet(wb)
     people_sheet(wb, people)
-    render_forms.source_sheet(wb, f"本表は「{d.get('name')}」の客先レビューの指摘の台帳で、空の台帳を生成器が作った（行は人が書く。"
-                                  "作り直しで上書きしない）。集計のシートは数式で、指摘の行を直すと変わる。",
+    render_forms.source_sheet(wb, f"本表は「{d.get('name')}」の客先レビューの指摘の台帳の雛形で、生成器が作った。共有の場（SharePoint 等）"
+                                  "に置いて客先と回し、行は人が書く。集計のシートは数式で、指摘の行を直すと変わる。",
                               {"date": today or "—", "revisions": None})
     render_forms.finish_book(wb, {})
     wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
@@ -456,27 +492,49 @@ def people_sheet(wb, people: list[tuple[str, str]]) -> None:
 
 
 # ---------------------------------------------------------------- 全成果物の集計（台帳の値から作る）
-def read(path: pathlib.Path) -> list[dict]:
-    """台帳の指摘の行（指摘内容か No のある行）: [{キー: 値}]。見出しの行は見出しの文字で探す（列を足されても読める）。"""
+def _key(v) -> str:
+    return re.sub(r"\s+", "", str(v or ""))
+
+
+def parse(path: pathlib.Path) -> dict:
+    """台帳を読む: {rows: [{_row: Excel の行, キー: 値}], head: 見出しの行, missing: 雛形にあって無い列, extra: 雛形に無い列,
+    target: 「対象の成果物」の欄の文字, error: 読めないわけ}。列は見出しの文字で探す（並べ替え・列の追加があっても読める）。"""
     from openpyxl import load_workbook
-    wb = load_workbook(path, read_only=True, data_only=True)
+    out = {"rows": [], "head": None, "missing": [], "extra": [], "target": "", "error": ""}
+    try:
+        wb = load_workbook(path, read_only=True, data_only=True)
+    except Exception as e:   # noqa: BLE001  壊れた xlsx・別の形式
+        out["error"] = f"Excel として読めない（{type(e).__name__}）"
+        return out
     if SHEET not in wb.sheetnames:
-        return []
-    ws = wb[SHEET]
-    labels = {label: k for k, label, _, _ in COLS}
-    rows = list(ws.iter_rows(values_only=True))
-    key = lambda v: re.sub(r"\s+", "", str(v or ""))
-    labels = {key(lb): k for lb, k in labels.items()}
-    hi = next((i for i, r in enumerate(rows[:20]) if r and "指摘内容" in [key(x) for x in r]), None)
+        out["error"] = f"「{SHEET}」のシートが無い"
+        return out
+    rows = list(wb[SHEET].iter_rows(values_only=True))
+    labels = {_key(lb): k for k, lb, _, _ in COLS}
+    hi = next((i for i, r in enumerate(rows[:20]) if r and "指摘内容" in [_key(x) for x in r]), None)
     if hi is None:
-        return []
-    cols = {j: labels[key(v)] for j, v in enumerate(rows[hi]) if key(v) in labels}
-    out = []
-    for r in rows[hi + 1:]:
+        out["error"] = "見出しの行（「指摘内容」の列）が見つからない"
+        return out
+    for r in rows[:hi]:
+        t = " ".join(str(x) for x in r or [] if x not in (None, ""))
+        if "（DOC-" in t:
+            out["target"] = t
+    out["head"] = hi + 1
+    seen = [_key(v) for v in rows[hi]]
+    cols = {j: labels[v] for j, v in enumerate(seen) if v in labels}
+    out["missing"] = [lb for k, lb, _, _ in COLS if _key(lb) not in seen]
+    out["extra"] = [str(rows[hi][j]).replace("\n", "") for j, v in enumerate(seen) if v and v not in labels]
+    for n, r in enumerate(rows[hi + 1:], hi + 2):
         rec = {k: r[j] for j, k in cols.items() if j < len(r)}
-        if rec.get("what") not in (None, "") or rec.get("no") not in (None, ""):
-            out.append(rec)
+        if any(v not in (None, "") for v in rec.values()):
+            rec["_row"] = n
+            out["rows"].append(rec)
     return out
+
+
+def read(path: pathlib.Path) -> list[dict]:
+    """台帳の指摘の行（指摘内容か No のある行）: [{キー: 値}]。"""
+    return [r for r in parse(path)["rows"] if r.get("what") not in (None, "") or r.get("no") not in (None, "")]
 
 
 def counts(rows: list[dict]) -> dict:
@@ -498,8 +556,8 @@ def counts(rows: list[dict]) -> dict:
     }
 
 
-def summarize(folder: pathlib.Path, docs: list[dict], today: str = "") -> pathlib.Path:
-    """全成果物の台帳を並べた集計（値）。render.py を回すたびに作り直す（PJ 管理の報告に使う）。"""
+def summarize(folder: pathlib.Path, docs: list[dict], today: str = "", dest: pathlib.Path | None = None) -> pathlib.Path:
+    """全成果物の台帳（folder の下の成果物ごとの台帳）を並べた集計（値）を dest（既定は folder）に作る。取り込むたびに作り直す。"""
     import render_forms
     from openpyxl import Workbook
     from openpyxl.styles import Alignment
@@ -514,8 +572,8 @@ def summarize(folder: pathlib.Path, docs: list[dict], today: str = "") -> pathli
         ws.column_dimensions[chr(64 + j)].width = w
     ST.excel_title(ws.cell(row=1, column=1, value="レビュー指摘の集計（全成果物）"))
     ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(heads))
-    note(ws, 2, "成果物ごとのレビュー指摘表（このファイルと同じフォルダの台帳）の値を数えた。台帳を直した後に文書を作り直すと、"
-                "この表も作り直す。指摘の数は指摘内容のある行、残りは対応ステータスが完了・対応しない以外の件数。", len(heads), sum(widths))
+    note(ws, 2, "共有の場から落として取り込んだ成果物ごとのレビュー指摘表の値を数えた（取り込んでいない成果物は 0 件）。取り込むたびに"
+                "作り直す。指摘の数は指摘内容のある行、残りは対応ステータスが完了・対応しない以外の件数。", len(heads), sum(widths))
     h = 4
     for j, t in enumerate(heads, 1):
         ws.cell(row=h, column=j, value=head(t, widths[j - 1]))
@@ -546,7 +604,7 @@ def summarize(folder: pathlib.Path, docs: list[dict], today: str = "") -> pathli
     DL.print_setup(ws, (1, h), ST.excel_page({"orientation": "landscape", "paper": "A4"}), freeze=f"C{h + 1}")
     render_forms.source_sheet(wb, "本表は成果物ごとのレビュー指摘表（Excel の台帳）の値を数えて作った。", {"date": today or "—", "revisions": None})
     render_forms.finish_book(wb, {})
-    path = folder / SUMMARY_FILE
+    path = (dest or folder) / SUMMARY_FILE
     wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
     wb.properties.created = wb.properties.modified = render_forms.stamp(today)
     wb.save(path)
@@ -554,18 +612,583 @@ def summarize(folder: pathlib.Path, docs: list[dict], today: str = "") -> pathli
     return path
 
 
+# ---------------------------------------------------------------- 確認と取込（共有の場から落とした台帳。オーナー 2026-12-20 夜）
+LEDGER_RE = re.compile(r"(DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)")
+REQUIRED = ("no", "found", "by", "kind", "where", "what", "status")   # 指摘の行に要る欄（RV3）
+PEOPLE_KEYS = ("by", "answerer", "handler")
+LIST_KEYS = {"kind": "review_kind", "status": "review_status", "severity": "level3", "spread": "review_spread"}
+LEVEL = {"error": "エラー", "warn": "警告"}
+CHAPTER_RE = [re.compile(r"^\s*(\d{1,2}(?:-\d{1,2}){0,3})(?![\d.])"), re.compile(r"(\d{1,2}(?:-\d{1,2}){0,3})\s*(?:章|節)")]
+
+
+def label(key: str) -> str:
+    return next(lb for k, lb, _, _ in COLS if k == key)
+
+
+def ledger_id(path: pathlib.Path, parsed: dict) -> str:
+    """台帳の成果物 ID: ファイル名の「レビュー指摘表_」の後ろ → 指摘のシートの対象の成果物の（DOC-…）→ ファイル名の DOC-…（DOC-P15 を除く）。"""
+    m = re.search(r"レビュー指摘表_" + LEDGER_RE.pattern, path.name)
+    if m:
+        return m.group(1)
+    m = re.search(r"（" + LEDGER_RE.pattern + r"）", parsed.get("target") or "")
+    if m:
+        return m.group(1)
+    ids = [x for x in LEDGER_RE.findall(path.name) if x != DOC_ID]
+    return ids[0] if len(ids) == 1 else ""
+
+
+def _date(v):
+    import datetime as dt
+    if isinstance(v, dt.datetime):
+        return v.date()
+    if isinstance(v, dt.date):
+        return v
+    m = re.fullmatch(r"\s*(\d{4})[/-](\d{1,2})[/-](\d{1,2})\s*", str(v or ""))
+    if m:
+        try:
+            return dt.date(*map(int, m.groups()))
+        except ValueError:
+            return None
+    return None
+
+
+def _s(v) -> str:
+    return "" if v is None else str(v).strip()
+
+
+class Context:
+    """確認と取込に使う、案件の原本（目録・関係者・計画・選択肢・文書の章と ID）。"""
+
+    def __init__(self, root: pathlib.Path, today=None):
+        import datetime as dt
+
+        import render
+        import render_forms
+        self.root = root
+        self.today = today or dt.date.today()
+        self.catalog, _ = render_forms.load_catalog(root)
+        self.srcs = render.sources(root)
+        self.parts, _ = render.assign(self.catalog, self.srcs)
+        self.docs = {str(d["id"]): d for d in self.catalog.get("documents") or [] if isinstance(d, dict) and d.get("id")}
+        lists, _ = DL.load_lists(root)
+        self.lists = {**DEFAULT_LISTS, **(lists or {})}
+        doc_of = lambda name: next((x for r, x in self.srcs.items() if r.endswith(name) and isinstance(x, dict)), None)
+        self.plan_rel = next((r for r, x in self.srcs.items() if r.endswith("/plan.yaml") and isinstance(x, dict)), None)
+        self.plan = self.srcs.get(self.plan_rel) if self.plan_rel else None
+        self.people = people_list(doc_of("stakeholders.yaml"), self.plan)
+        self.names = {n for n, _ in self.people} | {f for _, f in self.people if f}
+        self._html: dict[str, tuple[set, str] | None] = {}
+
+    def html(self, did: str):
+        """成果物の HTML の章の番号（「3」「3-1」）と本文の文字。HTML が無ければ None（章と ID の確認をしない）。"""
+        if did not in self._html:
+            base = self.root / "deliverables"
+            hs = [p for p in base.rglob(f"{did}_*.html") if not any(x.startswith("_") for x in p.relative_to(base).parts)] if base.exists() else []
+            if not hs:
+                self._html[did] = None
+            else:
+                h = hs[0].read_text(encoding="utf-8", errors="ignore")
+                nums = set()
+                for m in re.finditer(r"<h[2-4][^>]*>(.*?)</h[2-4]>", h, re.DOTALL):
+                    t = re.sub(r"<[^>]+>", " ", m.group(1)).strip()
+                    mm = re.match(r"(\d{1,2}(?:-\d{1,2}){0,3})\.?(?:\s|$)", t)
+                    if mm:
+                        nums.add(mm.group(1))
+                self._html[did] = (nums, re.sub(r"<[^>]+>", " ", h))
+        return self._html[did]
+
+
+def chapters(where: str) -> list[str]:
+    out = []
+    for rx in CHAPTER_RE:
+        out += [m.group(1) for m in rx.finditer(where)]
+    return list(dict.fromkeys(out))
+
+
+def ids_in(where: str) -> list[str]:
+    import doc_import
+    return list(dict.fromkeys(m.group(1) for m in doc_import.ID_RE.finditer(where) if not m.group(1).startswith("DOC-")))
+
+
+def check_ledger(path: pathlib.Path, ctx: Context, days: int = ANSWER_DAYS) -> tuple[dict, list[dict]]:
+    """1 つの台帳を確かめる。返す: (台帳の情報 {path, did, doc, rows, missing, extra}, 指摘 [{level, code, file, row, col, msg}])。"""
+    parsed = parse(path)
+    did = ledger_id(path, parsed) if not parsed["error"] else ""
+    info = {**parsed, "path": path, "did": did, "doc": ctx.docs.get(did)}
+    out: list[dict] = []
+
+    def add(level, code, msg, row=None, col=None):
+        out.append({"level": level, "code": code, "file": path.name, "row": row, "col": col, "msg": msg})
+    if parsed["error"]:
+        add("error", "RV1", f"台帳を読めない: {parsed['error']}")
+        return info, out
+    if not did or did not in ctx.docs:
+        add("error", "RV1", "どの成果物の台帳か分からない（ファイル名の成果物 ID・指摘のシートの「対象の成果物」の（DOC-…）が無いか、目録に無い ID）"
+            + (f": {did}" if did else ""))
+        return info, out
+    if not is_target(ctx.docs[did]):
+        add("warn", "RV1", f"{ctx.docs[did].get('name')}（{did}）はレビュー指摘表を作る成果物ではない（目録の review か工程を確かめる）")
+    crit = [lb for lb in parsed["missing"] if lb in (label("what"), label("status"), label("kind"))]
+    if parsed["missing"]:
+        add("error" if crit else "warn", "RV2", "雛形にある列が無い（見出しを変えたか消した）: " + "・".join(parsed["missing"])
+            + ("。この列が無いと集計と取込ができない" if crit else "。この列の確認と集計はしない"))
+    if parsed["extra"]:
+        add("warn", "RV2", "雛形に無い列がある（客先が足した列。集計・取込では読まない。要るなら雛形に足す）: " + "・".join(parsed["extra"]))
+    if crit:
+        return info, out
+    rows = [r for r in parsed["rows"] if any(r.get(k) not in (None, "") for k in ("no", "what", "where", "kind", "status"))]
+    info["rows"] = rows
+    have = {k for k, lb, _, _ in COLS if lb not in parsed["missing"]}
+    nos: dict[str, list[int]] = {}
+    html = ctx.html(did)
+    for r in rows:
+        n = r["_row"]
+        empty = [label(k) for k in REQUIRED if k in have and _s(r.get(k)) == ""]
+        if empty:
+            add("warn", "RV3", "必須の欄が空き: " + "・".join(empty), n)
+        st, kind = _s(r.get("status")), _s(r.get("kind"))
+        for k in ("found", "raised", "answered", "closed"):
+            if k in have and _s(r.get(k)) and _date(r.get(k)) is None:
+                add("warn", "RV10", f"日付でない: {_s(r.get(k))}", n, label(k))
+        for k, lst in LIST_KEYS.items():
+            v = _s(r.get(k))
+            vals = (ctx.lists.get(lst) or {}).get("values") or []
+            if k in have and v and vals and v not in [str(x) for x in vals]:
+                add("warn", "RV10", f"一覧に無い値: {v}（選べる値: {'・'.join(map(str, vals))}）", n, label(k))
+        if "closed" in have and st in CLOSED and _date(r.get("closed")) is None:
+            add("warn", "RV4", f"{st}にしたのに完了確認日が無い（客先が確かめた日を入れて閉じる）", n, label("closed"))
+        if "answer" in have and _s(r.get("answer")) == "":
+            if st in ("回答済", "確認待ち", "完了", "対応しない"):
+                add("warn", "RV5", f"対応ステータスが{st}なのに回答が無い", n, label("answer"))
+            elif kind in ("修正依頼", "質問") and st not in CLOSED:
+                since = _date(r.get("raised")) or _date(r.get("found"))
+                if since and (ctx.today - since).days > days:
+                    add("warn", "RV5", f"{kind}に回答が無いまま {(ctx.today - since).days} 日（{since:%Y-%m-%d} から。目安 {days} 日）", n,
+                        label("answer"))
+        if "spread" in have and _s(r.get("spread")) == "有" and "spread_to" in have and _s(r.get("spread_to")) == "":
+            add("warn", "RV6", "横展開が「有」なのに横展開先が無い", n, label("spread_to"))
+        for k in PEOPLE_KEYS:
+            v = _s(r.get(k))
+            if k in have and v and v not in ctx.names:
+                add("warn", "RV7", f"関係者に無い人: {v}（stakeholders.yaml の呼び名か、PJ の体制の個人に足すか、台帳の値を直す）", n, label(k))
+        where = _s(r.get("where"))
+        if where and html is not None:
+            nums, text = html
+            bad = [c for c in chapters(where) if nums and c not in nums]
+            if bad:
+                add("warn", "RV8", f"文書に無い章を指している: {'・'.join(bad)}（{ctx.docs[did].get('name')}の章は {'・'.join(sorted(nums, key=_chap_key)[:12])}…）"
+                    if len(nums) > 12 else f"文書に無い章を指している: {'・'.join(bad)}（{ctx.docs[did].get('name')}の章は {'・'.join(sorted(nums, key=_chap_key))}）",
+                    n, label("where"))
+            miss = [x for x in ids_in(where) if not re.search(r"(?<![A-Za-z0-9-])" + re.escape(x) + r"(?![A-Za-z0-9])", text)]
+            if miss:
+                add("warn", "RV8", f"文書に無い ID を指している: {'・'.join(miss)}", n, label("where"))
+        if _s(r.get("no")):
+            nos.setdefault(_s(r.get("no")), []).append(n)
+    for no, ns in nos.items():
+        if len(ns) > 1:
+            add("warn", "RV9", f"No {no} が重なっている（{len(ns)} 行: Excel の {'・'.join(map(str, ns))} 行目）", ns[1], label("no"))
+    return info, out
+
+
+def _chap_key(c: str):
+    return [int(x) for x in c.split("-")]
+
+
+def incoming_files(root: pathlib.Path) -> list[pathlib.Path]:
+    d = root / INCOMING
+    if not d.is_dir():
+        return []
+    return sorted(p for p in d.iterdir() if p.is_file() and p.suffix.lower() == ".xlsx" and not p.name.startswith(("~$", ".")))
+
+
+def check_files(root: pathlib.Path, files: list[pathlib.Path], today=None, days: int = ANSWER_DAYS) -> tuple[list[dict], list[dict], Context]:
+    ctx = Context(root, today)
+    infos, finds = [], []
+    for f in files:
+        i, fs = check_ledger(f, ctx, days)
+        infos.append(i)
+        finds += fs
+    dup = {}
+    for i in infos:
+        if i["did"]:
+            dup.setdefault(i["did"], []).append(i["path"].name)
+    for did, names in dup.items():
+        if len(names) > 1:
+            finds.append({"level": "error", "code": "RV1", "file": names[0], "row": None, "col": None,
+                          "msg": f"同じ成果物（{did}）の台帳が {len(names)} つ置かれている: {'・'.join(names)}（1 つにする）"})
+    return infos, finds, ctx
+
+
+def findings_md(finds: list[dict]) -> str:
+    if not finds:
+        return "確認の指摘は無い。\n"
+    lines = ["| 重さ | 記号 | 台帳 | Excel の行 | 欄 | 指摘 |", "|---|---|---|---|---|---|"]
+    for f in sorted(finds, key=lambda x: (x["file"], x["row"] or 0, x["code"])):
+        lines.append(f"| {LEVEL[f['level']]} | {f['code']} | {f['file']} | {f['row'] or '—'} | {f['col'] or '—'} | {f['msg'].replace('|', '｜')} |")
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------- WBS の案（その台帳の成果物に当たる行の客先レビュー・客先指摘の修正だけ）
+WBS_REVIEW, WBS_FIX = "客先レビュー", "客先指摘の修正"
+
+
+def wbs_rows(plan: dict | None, d: dict) -> list[int]:
+    """台帳の成果物に当たる WBS の行（wbs.items の番号）: deliverable が成果物 ID・目録の名前・「名前（…）」（章ごとの行）のもの。"""
+    items = ((plan or {}).get("wbs") or {}).get("items") if isinstance((plan or {}).get("wbs"), dict) else None
+    out = []
+    name = _s(d.get("name"))
+    for i, it in enumerate(items or []):
+        v = _s(it.get("deliverable")) if isinstance(it, dict) else ""
+        if v and (v == d["id"] or v == name or (name and v.startswith(name + "（"))):
+            out.append(i)
+    return out
+
+
+def wbs_proposal(rows: list[dict]) -> dict[str, dict]:
+    """台帳の行から、客先レビュー・客先指摘の修正の案 {作業の名前: {actual_start, actual_end, status}}。
+    客先レビュー = 客先が指摘を起こす期間: 開始 = 最初のレビュー確認日。残りが 0 件なら終了 = 最後のレビュー確認日（完了）、残りがあればレビュー中。
+    客先指摘の修正 = 修正依頼を直して回答する期間: 開始 = 最初の回答日。残りが 0 件なら終了 = 最後の完了確認日（無ければ回答日）。
+    指摘が無い台帳は案を出さない（レビューがまだか、指摘が無かったかを台帳から区別できない）。"""
+    live = [r for r in rows if _s(r.get("what"))]
+    if not live:
+        return {}
+    open_ = [r for r in live if _s(r.get("status")) not in CLOSED]
+    found = sorted(x for x in (_date(r.get("found")) for r in live) if x)
+    answered = sorted(x for x in (_date(r.get("answered")) for r in live) if x)
+    closed = sorted(x for x in (_date(r.get("closed")) for r in live) if x)
+    out: dict[str, dict] = {}
+    if found:
+        out[WBS_REVIEW] = {"actual_start": found[0], **({"actual_end": found[-1]} if not open_ else {"status": "レビュー中"})}
+    if answered:
+        end = (closed or answered)[-1]
+        out[WBS_FIX] = {"actual_start": answered[0], **({"actual_end": max(end, answered[0])} if not open_ else {})}
+    return out
+
+
+def _step_name(x) -> str:
+    return _s(x.get("step") or x.get("name")) if isinstance(x, dict) else _s(x)
+
+
+def wbs_changes(plan: dict, idx: list[int], prop: dict[str, dict]) -> tuple[dict[int, dict], list[dict]]:
+    """WBS の行に当てる直し。返す: ({行の番号: 直した行}, 一覧 [{row, task, step, field, now, new, act}])。
+    人が書いた値（実績・状況）がある欄は書かない（act = 残す）。状況が案と違う作業は、その作業のどの欄も書かない（食い違いを足さない）。"""
+    import copy
+    wbs = plan.get("wbs") or {}
+    default = [x for x in (wbs.get("steps") or ["作成", "内部レビュー", "内部指摘の修正", WBS_REVIEW, WBS_FIX])]
+    new_items: dict[int, dict] = {}
+    log: list[dict] = []
+    for i in idx:
+        it = wbs["items"][i]
+        if "steps" in it and it["steps"] == []:
+            log.append({"row": i, "task": _s(it.get("task")), "step": "—", "field": "—", "now": "L5 に分けない行（steps: []）", "new": "—", "act": "書かない"})
+            continue
+        steps = copy.deepcopy(it.get("steps") if isinstance(it.get("steps"), list) else default)
+        changed = False
+        for name, want in prop.items():
+            j = next((k for k, x in enumerate(steps) if _step_name(x) == name), None)
+            if j is None:
+                log.append({"row": i, "task": _s(it.get("task")), "step": name, "field": "—", "now": "作業が無い", "new": "—", "act": "書かない"})
+                continue
+            cur = steps[j] if isinstance(steps[j], dict) else {"step": _s(steps[j])}
+            st_now, st_new = _s(cur.get("status")), _s(want.get("status"))
+            if st_now and st_now != (st_new or ("完了" if want.get("actual_end") else st_now)):
+                for f, v in want.items():
+                    log.append({"row": i, "task": _s(it.get("task")), "step": name, "field": f, "now": _s(cur.get(f)) or "（空）", "new": str(v),
+                                "act": f"書かない（状況が人の値 {st_now}）"})
+                continue
+            fills = {}
+            for f, v in want.items():
+                now = cur.get(f)
+                if _s(now) == "":
+                    fills[f] = v
+                    log.append({"row": i, "task": _s(it.get("task")), "step": name, "field": f, "now": "（空）", "new": str(v), "act": "書く"})
+                elif (str(_date(now) or _s(now))) != str(v):
+                    log.append({"row": i, "task": _s(it.get("task")), "step": name, "field": f, "now": _s(now), "new": str(v), "act": "残す（人の値）"})
+            if fills:
+                steps[j] = {**cur, **fills}
+                changed = True
+        if changed:
+            new_items[i] = {**it, "steps": steps}
+    return new_items, log
+
+
+def _flow(v) -> str:
+    import yaml
+    return yaml.safe_dump(v, allow_unicode=True, default_flow_style=True, width=1 << 30, sort_keys=False).strip()
+
+
+def write_wbs(text: str, new_items: dict[int, dict]) -> str:
+    """plan.yaml の文字のうち、wbs.items の狙った行だけを書き換える（他の行・コメント・書き方は変えない）。
+    行に steps があれば steps の値だけを、無ければ行が流れの形 {…} なら行ごと、塊の形なら steps の 1 行を足す。
+    書いた後に読み直し、狙った行の他が変わっていないことを確かめる（確かめられなければ ValueError）。"""
+    import yaml
+    want = yaml.safe_load(text)
+    for i, it in new_items.items():
+        want["wbs"]["items"][i] = it
+    for i in sorted(new_items, reverse=True):   # 後ろの行から（前の位置がずれない）
+        root = yaml.compose(text, Loader=yaml.SafeLoader)
+        wbs = next(v for k, v in root.value if k.value == "wbs")
+        items = next(v for k, v in wbs.value if k.value == "items")
+        node = items.value[i]
+        steps_node = next((v for k, v in node.value if k.value == "steps"), None)
+        if steps_node is not None:
+            s, e = steps_node.start_mark.index, steps_node.end_mark.index
+            span = text[s:e]
+            tail = span[len(span.rstrip()):]
+            text = text[:s] + _flow(new_items[i]["steps"]) + tail + text[e:]
+        elif node.flow_style:
+            s, e = node.start_mark.index, node.end_mark.index
+            text = text[:s] + _flow(new_items[i]) + text[e:]
+        else:
+            last = node.value[-1][1]
+            k = text.find("\n", last.end_mark.index)
+            k = len(text) if k < 0 else k
+            ind = " " * node.value[0][0].start_mark.column
+            text = text[:k] + f"\n{ind}steps: {_flow(new_items[i]['steps'])}" + text[k:]
+    if yaml.safe_load(text) != want:
+        raise ValueError("WBS を書いた後の plan.yaml が、狙った行の他も変わっている（書かない）")
+    return text
+
+
+# ---------------------------------------------------------------- 対応が要る修正依頼と、原本の項目の候補（根拠のあるものだけ）
+def id_paths(srcs: dict) -> dict[str, list[tuple[str, str]]]:
+    """原本の id → [(原本のファイル, 項目の位置)]。"""
+    import doc_import
+    out: dict[str, list[tuple[str, str]]] = {}
+
+    def walk(rel, data, x, path):
+        if isinstance(x, dict):
+            if isinstance(x.get("id"), str):
+                out.setdefault(x["id"], []).append((rel, doc_import.path_text(tuple(path), data)))
+            for k, v in x.items():
+                walk(rel, data, v, path + [k])
+        elif isinstance(x, list):
+            for n, v in enumerate(x):
+                walk(rel, data, v, path + [n])
+    for rel, data in srcs.items():
+        walk(rel, data, data, [])
+    return out
+
+
+def fix_list(infos: list[dict], ctx: Context) -> list[dict]:
+    """閉じていない修正依頼: [{doc, did, no, row, where, what, handler, status, candidates: [{file, at, why}]}]。
+    候補は該当箇所から根拠を示せるものだけ: 該当箇所の ID が原本の項目の id（その成果物の元の原本を先に）・章の番号が目録でその原本から作る章。"""
+    ids = id_paths(ctx.srcs)
+    out = []
+    for i in infos:
+        d = i.get("doc")
+        if not d:
+            continue
+        mine = {r for (doc, _), rels in ctx.parts.items() if doc == i["did"] for r in rels}
+        for r in i.get("rows") or []:
+            if _s(r.get("kind")) != "修正依頼" or _s(r.get("status")) in CLOSED or not _s(r.get("what")):
+                continue
+            where = _s(r.get("where"))
+            cands = []
+            for x in ids_in(where):
+                hits = ids.get(x) or []
+                hits = [h for h in hits if h[0] in mine] or hits
+                cands += [{"file": f, "at": at, "why": f"該当箇所の ID {x} がこの項目の id"} for f, at in hits]
+            html = ctx.html(i["did"])
+            for c in chapters(where):
+                if html is not None and html[0] and c not in html[0]:
+                    continue   # 文書に無い章（確認の RV8）は根拠にしない
+                top = c.split("-")[0]
+                for f in ctx.parts.get((i["did"], top)) or []:
+                    if not any(x["file"] == f for x in cands):   # 同じ原本の項目の候補があれば、ファイルの候補は足さない
+                        cands.append({"file": f, "at": "（ファイル）", "why": f"該当箇所の章 {c} は、目録で第 {top} 章をこの原本から作る"})
+            out.append({"doc": d.get("name"), "did": i["did"], "no": _s(r.get("no")), "row": r["_row"], "where": where, "what": _s(r.get("what")),
+                        "handler": _s(r.get("handler")), "status": _s(r.get("status")), "candidates": cands})
+    return out
+
+
+# ---------------------------------------------------------------- 取込
+def plan_import(root: pathlib.Path, files: list[pathlib.Path], today=None, days: int = ANSWER_DAYS) -> dict:
+    """取込の案: 確認の指摘・取り込める台帳・集計・WBS の案・対応が要る修正依頼。原本は変えない。"""
+    infos, finds, ctx = check_files(root, files, today, days)
+    blocked = {f["file"] for f in finds if f["level"] == "error"}
+    ok = [i for i in infos if i["path"].name not in blocked]
+    summary = [{"doc": i["doc"].get("name"), "did": i["did"], "file": i["path"].name, **counts(i["rows"])} for i in ok]
+    wbs_items: dict[int, dict] = {}
+    wbs_log: list[dict] = []
+    if ctx.plan and isinstance(ctx.plan.get("wbs"), dict) and ctx.plan["wbs"].get("items"):
+        plan_now = ctx.plan
+        for i in ok:
+            prop = wbs_proposal(i["rows"])
+            idx = wbs_rows(plan_now, i["doc"])
+            if not idx:
+                wbs_log.append({"row": None, "task": f"{i['doc'].get('name')}（{i['did']}）", "step": "—", "field": "—", "now": "当たる WBS の行が無い",
+                                "new": "—", "act": "書かない"})
+                continue
+            if not prop:
+                continue
+            if len(idx) > 1:   # 章・機能ごとの行: どの行の客先レビューかを台帳から決められないので書かない（影響のある所だけ。オーナー 2026-12-20）
+                tasks = [_s(plan_now["wbs"]["items"][k].get("task")) for k in idx]
+                for name, want in prop.items():
+                    wbs_log.append({"doc": i["doc"].get("name"), "row": None, "task": "・".join(tasks), "step": name, "field": "・".join(want),
+                                    "now": f"この成果物の WBS の行が {len(idx)} 本（章・機能ごと）", "new": "・".join(str(v) for v in want.values()),
+                                    "act": "書かない（どの行に当たるかを台帳から決められない。人が当てる行を選んで書く）"})
+                continue
+            items, log = wbs_changes(plan_now, idx, prop)
+            for x in log:
+                x["doc"] = i["doc"].get("name")
+            wbs_items.update(items)
+            wbs_log += log
+    return {"files": [str(f) for f in files], "ok": [str(i["path"]) for i in ok], "blocked": sorted(blocked), "findings": finds,
+            "summary": summary, "wbs_items": wbs_items, "wbs_log": wbs_log, "plan_rel": ctx.plan_rel, "fixes": fix_list(ok, ctx),
+            "_infos": ok, "_ctx": ctx}
+
+
+def plan_md(p: dict) -> str:
+    out = ["# レビュー指摘表の取込の案", "", f"置いた台帳 {len(p['files'])} 個（取り込める {len(p['ok'])} 個・エラーで取り込まない {len(p['blocked'])} 個）", "",
+           "## 確認の指摘", "", findings_md(p["findings"]), "## 集計（取り込める台帳）", ""]
+    if p["summary"]:
+        out += ["| 成果物 | 指摘の数 | 修正依頼 | 質問 | 要望 | 確認 | 残り | うち重要度が高 | レビュー工数（時間） | 指摘修正工数（時間） |",
+                "|---|---|---|---|---|---|---|---|---|---|"]
+        out += [f"| {s['doc']}（{s['did']}） | {s['total']} | " + " | ".join(str(s["kinds"][k]) for k in KINDS)
+                + f" | {s['open']} | {s['open_high']} | {s['review_h']:g} | {s['fix_h']:g} |" for s in p["summary"]]
+    else:
+        out.append("無い")
+    out += ["", "## WBS の案（その成果物に当たる行の客先レビュー・客先指摘の修正だけ。--apply で「書く」の欄だけを書く）", ""]
+    if p["wbs_log"]:
+        out += ["| 成果物 | WBS の行（L3 タスク） | 作業 | 欄 | いま | 案 | 扱い |", "|---|---|---|---|---|---|---|"]
+        out += [f"| {x.get('doc', '—')} | {x['task']} | {x['step']} | {x['field']} | {x['now']} | {x['new']} | {x['act']} |" for x in p["wbs_log"]]
+    else:
+        out.append("無い（指摘の無い台帳・WBS の無い案件は案を出さない）")
+    out += ["", "## 対応が要る修正依頼（閉じていないもの。原本の直しは人か /doc-talk）", ""]
+    if p["fixes"]:
+        out += ["| 成果物 | No | 該当箇所 | 指摘内容 | 担当 | 状況 | 原本の項目の候補（根拠） |", "|---|---|---|---|---|---|---|"]
+        for f in p["fixes"]:
+            c = "<br>".join(f"{x['file']} {x['at']}（{x['why']}）" for x in f["candidates"]) or "—（該当箇所から根拠を示せる項目が無い）"
+            out.append(f"| {f['doc']} | {f['no']} | {f['where']} | {f['what']} | {f['handler'] or '—'} | {f['status']} | {c} |")
+    else:
+        out.append("無い")
+    return "\n".join(out) + "\n"
+
+
+def pr_md(p: dict) -> str:
+    """PR の本文の節（件数・残り・確認の指摘）。"""
+    tot = sum(s["total"] for s in p["summary"])
+    rem = sum(s["open"] for s in p["summary"])
+    by = {}
+    for f in p["findings"]:
+        by[f["code"]] = by.get(f["code"], 0) + 1
+    w = sum(1 for x in p["wbs_log"] if x["act"] == "書く")
+    lines = ["## 客先のレビュー指摘表の取込", "",
+             f"- 台帳 {len(p['ok'])} 個（{'・'.join(s['doc'] for s in p['summary']) or '—'}）: 指摘 {tot} 件・残り {rem} 件・対応が要る修正依頼 {len(p['fixes'])} 件",
+             f"- 確認の指摘 {len(p['findings'])} 件" + (f"（{'・'.join(f'{k} {v}' for k, v in sorted(by.items()))}）" if by else ""),
+             f"- WBS に書いた欄 {w} 個（その成果物の客先レビュー・客先指摘の修正の行だけ。人の値は残した）",
+             ""]
+    if p["blocked"]:
+        lines.insert(-1, f"- 取り込まなかった台帳（エラー）: {'・'.join(p['blocked'])}")
+    return "\n".join(lines)
+
+
+def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: bool = True, keep: bool = False) -> dict:
+    """取込: 台帳を「取り込んだ台帳」に置く（同じ成果物の前の台帳と入れ替え）・集計を作り直す・WBS の狙った行を書く・作り直す・
+    置いた台帳を done/{日時}/review/ に移す。雛形は変えない。"""
+    import datetime as dt
+    import shutil
+    ctx: Context = p["_ctx"]
+    rdir = root / "deliverables" / "10-pm" / FOLDER
+    recv = rdir / RECEIVED_DIR
+    recv.mkdir(parents=True, exist_ok=True)
+    for i in p["_infos"]:
+        old = existing(recv, i["did"])
+        if old is not None:
+            old.unlink()
+        shutil.copy2(i["path"], recv / file_name(i["doc"]))
+    if not (rdir / "README.md").exists():
+        (rdir / "README.md").write_text(README, encoding="utf-8")
+    summary = summarize(recv, targets(ctx.catalog), today, dest=rdir) if p["_infos"] else None
+    wrote = 0
+    if p["wbs_items"] and p["plan_rel"]:
+        f = root / p["plan_rel"]
+        f.write_text(write_wbs(f.read_text(encoding="utf-8"), p["wbs_items"]), encoding="utf-8")
+        wrote = sum(1 for x in p["wbs_log"] if x["act"] == "書く")
+    if render_after and wrote:
+        import render
+        render.render(root, root / render.OUT, office_fit="off")
+    moved = None
+    if not keep:
+        stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+        moved = root / DONE / stamp / "review"
+        moved.mkdir(parents=True, exist_ok=True)
+        for i in p["_infos"]:
+            if i["path"].exists() and i["path"].resolve().is_relative_to((root / INCOMING).resolve()):
+                shutil.move(str(i["path"]), str(moved / i["path"].name))
+        (moved / "plan.md").write_text(plan_md(p), encoding="utf-8")
+    return {"summary": summary, "wbs_written": wrote, "moved": moved}
+
+
+def _write_out(root: pathlib.Path, name: str, text: str) -> pathlib.Path:
+    d = root / PLAN_DIR
+    d.mkdir(parents=True, exist_ok=True)
+    (d / name).write_text(text, encoding="utf-8")
+    return d / name
+
+
 def main(argv=None) -> int:
+    import json
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("out", help="作る xlsx")
-    ap.add_argument("--name", default="業務要件定義書")
-    ap.add_argument("--id", default="DOC-R01")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, hlp in (("check", "置いた台帳を確かめる"), ("import", "取込の案（--apply で取り込む）")):
+        s = sub.add_parser(name, help=hlp)
+        s.add_argument("files", nargs="*", help=f"台帳（省略すると {INCOMING}/ の全部）")
+        s.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
+        s.add_argument("--days", type=int, default=ANSWER_DAYS, help="修正依頼・質問に回答が無いまま、この日数を過ぎたら知らせる")
+        s.add_argument("--today", default=None, help="今日の日付（YYYY-MM-DD。試し用）")
+        if name == "import":
+            s.add_argument("--apply", action="store_true", help="取り込む（台帳を置く・集計・WBS の狙った行・作り直し・done へ移す）")
+            s.add_argument("--no-render", action="store_true", help="--apply の後に作り直さない（テスト用）")
+            s.add_argument("--keep", action="store_true", help="--apply の後に置いた台帳を done/ に移さない")
+    s = sub.add_parser("new", help="空の台帳を 1 つ作る（試し）")
+    s.add_argument("out")
+    s.add_argument("--name", default="業務要件定義書")
+    s.add_argument("--id", default="DOC-R01")
     a = ap.parse_args(argv)
-    p = pathlib.Path(a.out)
-    if p.exists():
-        print(f"review_sheet: {p} はもうある（上書きしない）")
+    if a.cmd == "new":
+        p = pathlib.Path(a.out)
+        if p.exists():
+            print(f"review_sheet: {p} はもうある（上書きしない）")
+            return 1
+        build(p, {"id": a.id, "name": a.name}, [("開発側の PM", ""), ("情報システム部", "")])
+        print(f"review_sheet: {p} を作った")
+        return 0
+    import datetime as dt
+    root = pathlib.Path(a.root).resolve()
+    today = dt.date.fromisoformat(a.today) if a.today else None
+    files = [pathlib.Path(f).resolve() for f in a.files] if a.files else incoming_files(root)
+    if not files:
+        print(f"review_sheet: 台帳が無い（共有の場から落とした台帳を {INCOMING}/ に置く）")
+        return 0
+    if a.cmd == "check":
+        _, finds, _ = check_files(root, files, today, a.days)
+        out = _write_out(root, "check.md", "# レビュー指摘表の確認\n\n" + findings_md(finds))
+        err = sum(1 for f in finds if f["level"] == "error")
+        print(f"review_sheet check: 台帳 {len(files)} 個・エラー {err} 件・警告 {len(finds) - err} 件（{out.relative_to(root)}）")
+        print(findings_md(finds), end="")
+        return 1 if err else 0
+    p = plan_import(root, files, today, a.days)
+    md = plan_md(p)
+    _write_out(root, "plan.md", md)
+    _write_out(root, "pr.md", pr_md(p))
+    _write_out(root, "plan.json", json.dumps({k: v for k, v in p.items() if not k.startswith("_")}, ensure_ascii=False, indent=2, default=str))
+    w = sum(1 for x in p["wbs_log"] if x["act"] == "書く")
+    print(f"review_sheet import: 取り込める台帳 {len(p['ok'])} 個・エラー {len(p['blocked'])} 個・確認の指摘 {len(p['findings'])} 件・"
+          f"WBS に書く欄 {w} 個・対応が要る修正依頼 {len(p['fixes'])} 件（案: {PLAN_DIR}/plan.md・pr.md）")
+    if not a.apply:
+        return 0
+    if not p["_infos"]:
+        print("review_sheet import: 取り込める台帳が無い")
         return 1
-    build(p, {"id": a.id, "name": a.name}, [("開発側の PM", ""), ("情報システム部", "")])
-    print(f"review_sheet: {p} を作った")
+    try:
+        res = apply_import(root, p, today=(today or dt.date.today()).isoformat(), render_after=not a.no_render, keep=a.keep)
+    except ValueError as e:
+        print(f"review_sheet import: 取り込めない: {e}")
+        return 1
+    print(f"review_sheet import: 集計を作り直した（{res['summary'].relative_to(root)}）・WBS に {res['wbs_written']} 欄を書いた"
+          + (f"・置いた台帳を {res['moved'].relative_to(root)}/ に移した" if res["moved"] else ""))
     return 0
 
 

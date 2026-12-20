@@ -228,10 +228,14 @@ def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_�
 
 
 def test_品質管理の節はレビュー指摘表で指摘を閉じることを注記し_空の節には付けない():
-    parts = pm.section_parts("quality", _plan())
-    assert ("note", pm.REVIEW_LEDGER_NOTE) in parts and "レビュー指摘表" in pm.REVIEW_LEDGER_NOTE
+    plan = _plan()
+    note = pm.review_ledger_note(plan)
+    assert ("note", note) in pm.section_parts("quality", plan) and "レビュー指摘表" in note and "空の雛形" in note
+    plan["management"]["documents"]["place"] = {"name": "SharePoint", "where": "PJ のサイト"}
+    assert "台帳は共有の場（SharePoint・PJ のサイト）で客先と回し" in pm.review_ledger_note(plan)
+    assert "台帳は共有の場で客先と回し" in pm.review_ledger_note({})
     empty = pm.section_parts("quality", {"management": {}})
-    assert pm.REVIEW_LEDGER_NOTE not in [x[1] for x in empty if len(x) > 1] and empty[-1][0] == "empty"
+    assert not [x for x in empty if x[0] == "note"] and empty[-1][0] == "empty"
 
 
 def test_PJ_計画書のスライドは運営の文の生成器が変われば作り直す(monkeypatch):

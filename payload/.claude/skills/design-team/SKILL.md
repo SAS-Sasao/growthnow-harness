@@ -29,7 +29,7 @@ disable-model-invocation: true
 
 各段の後に:
 1. `uv run python tools/spec_check.py` を回す（D1〜D8・G・U・移行の設計は Z5）
-2. data-architect が書いたら `uv run python tools/gen_ddl.py` で DDL を作る
+2. data-architect が書いたら `uv run python tools/gen_ddl.py` で DDL を作る。データ設計の標準（`templates/standards/data.yaml`。共通カラム・履歴の持ち方・名前・概念のエンティティと業務の状態からの網羅・第 3 正規形・ER）を守っているかを `uv run python tools/data_std.py`（spec_check の D9〜D15）で見て、エラーが残れば data-architect に返す。数が少ないときは design-reviewer のデータの観点で、機能要件の名詞から見た抜けも見る
 3. 設計できない粒度の要件は、推測で埋めずに問合せの候補として要件定義のリード（PM）に回す
 4. 実行の記録に段の結果を足し、上限の残りを確かめる（`qa.md` §6）
 

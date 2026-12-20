@@ -7,6 +7,7 @@
 - 画面詳細設計書（DOC-D23）に検索条件と一覧（列・並び順・件数）、動きに呼ぶ API・機能が出る
 - spec_check の D16（保護）・D17（画面の入出力。検索条件が番号 1 つだけ・日付の範囲が無い）・D18（機能仕様とバックエンドの処理）・D5（IF の項目は必須）
 """
+import doc_map
 import re
 
 import func_design as FD
@@ -138,7 +139,8 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     assert "F1. 注文を受ける\nF2. 医療機関と数量を入れる\nF3. 与信の残りと比べる\nF4. 確定か保留にする" in spec   # 処理の流れは ID つきの文
     # 言葉を主に、図と表で補う（オーナー「機能仕様は言葉と必要なら絵や票でも説明ね」）。図の箱・表の行は文と同じ ID
     ws = wb["1.機能仕様"]
-    assert len(ws._images) == 1                                               # 図 1 処理の流れ
+    # 図 1 処理の流れ。日本語の字体が無い環境（CI）では画像を作らない決め（0.4.1 の fix041）なので 0 枚
+    assert len(ws._images) == (1 if doc_map._font_file("BIZ UDPGothic") else 0)
     assert any(v.startswith("図 1") for v in spec) and any(v.startswith("表 2") for v in spec) and any(v.startswith("表 3") for v in spec)
     assert "登録 → 確定" in spec                                              # 表 2 状態が移るデータ（エンティティの states）
     assert any(v.startswith("機能: 受注登録") and "受注（作る）" in v for v in spec)   # 表 3 画面と機能とデータ
@@ -271,3 +273,32 @@ def test_処理の流れを行で書けば_手順ごとの担当と画面とデ�
     f2 = next(v for v in vals if v.startswith("受注を登録する\n"))
     assert "画面・機能: 受注登録（画面一覧 No.3）・受注登録（機能一覧 No.1）" in f2 and "扱うデータ: 受注" in f2
     assert _d(root, codes=("D16", "D17", "D18")) == []
+
+
+def test_処理の流れの図の大きさは字体に依らず_字体が無くても見出しと行の並びが同じ(tmp_path, monkeypatch, capsys):
+    """0.4.1 の CI の失敗: 字体が無いと図 1 の見出しも行の並びも変わり、render --check が手元と合わなかった。"""
+    steps = [{"id": f"F{i}", "step": "注文を受けて与信の残りと比べ、確定か保留にする" * (i % 3 + 1), "who": "営業事務", "data": ["受注"]}
+             for i in range(1, 5)]
+    size = FD.flow_size(steps, "")
+    png = FD.flow_png(steps, "")
+    if png is not None:   # 字体のある環境: 描いた画像の大きさが flow_size と同じ
+        from PIL import Image
+        import io
+        assert Image.open(io.BytesIO(png)).size == size
+
+    def cells(font: bool) -> list:
+        if not font:
+            monkeypatch.setattr(doc_map, "_font_file", lambda *a, **k: None)
+        d = tmp_path / ("f" if font else "n")
+        d.mkdir()
+        root = make(d, _files())
+        out = root / "deliverables"
+        render.render(root, out, office_fit="off")
+        ws = load_workbook(out / "30-design/基本設計書/BP-01_受注.xlsx")["1.機能仕様"]
+        return [(c.coordinate, c.value) for row in ws.iter_rows() for c in row if c.value is not None]
+
+    with_font = cells(True)
+    without = cells(False)
+    assert with_font == without                                   # セルの中身と位置が字体の有無で変わらない
+    assert any(str(v).startswith("図 1") for _, v in without)
+    assert "処理の流れの図を作れなかった" in capsys.readouterr().err

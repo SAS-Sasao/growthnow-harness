@@ -1033,14 +1033,22 @@ class Book:
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
             r += 1
             if it[0] == "figure":
-                try:
-                    img = XLImage(io.BytesIO(it[2]))
-                except Exception:   # 画像を読めない（Pillow が無い等）ときは載せない（文と表は残る）
+                # 行の並びは画像の有無に依らず決める（大きさ it[3] は字体なしで計算した値。字体の無い CI でも中身を合わせる）
+                img = None
+                if it[2]:
+                    try:
+                        img = XLImage(io.BytesIO(it[2]))
+                    except Exception:   # 画像を読めない（Pillow が無い等）ときは載せない（文と表は残る）
+                        img = None
+                size = it[3] if len(it) > 3 and it[3] else None
+                if size is None and img is None:
                     continue
-                k = min(1.0, 760 / img.width)
-                img.width, img.height = int(img.width * k), int(img.height * k)
-                ws.add_image(img, f"A{r}")
-                r += int(img.height / 20) + 2
+                w, h = size or (img.width, img.height)
+                k = min(1.0, 760 / w)
+                if img is not None:
+                    img.width, img.height = int(w * k), int(h * k)
+                    ws.add_image(img, f"A{r}")
+                r += int(h * k / 20) + 2
                 continue
             head = r
             ws.cell(row=r, column=1, value="ID・名前")

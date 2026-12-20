@@ -8,14 +8,17 @@ AWS で使用するサービスやサーバの立ち位置やどういったこ�
   インフラ設計書（DOC-I02）第 2 部の図。
 - 描き方: アカウント（クラウド）→ 地域 → VPC → ゾーンの帯 → サブネットの升の入れ子に要素を置き、利用者を左、外部のシステムを右、
   地域のサービス（VPC の外）を VPC の下に置く。複数のゾーンに置く要素は、2 つ目からのゾーンにも同じ名前の箱（写し）を描く。
-  線は箱を避ける直角の道（格子の上の最短の道。曲がり・ほかの線との交わり・重なりに罰を付ける）で引き、線の名前は
+  線は箱を避ける直角の道（格子の上の最短の道。曲がり・ほかの線との交わり・重なり・すぐ隣を並んで走ること・枠の線の上を走ることに罰を
+  付ける。向かい合う箱はまっすぐ結ぶ口を足す）で引き、残った重なり・枠の線に沿う所は nudge で間を取ってずらす。線の名前は
   線・箱・枠に重ならない所に置く。置けなければ図から外して注記に出す。
+  2026-12-21 追い: スライドで線が束になって同じ所を走る・回り込む・枠の線に沿う・「ロードバ／ランサー」と語の途中で折れる、の指摘を直した。
 - アイコン: templates/icons/icons.yaml（tech の名前・別名から）。AWS 以外・対応の無い技術はアイコン無しの箱で描く。
 
 HTML は tools/diagrams.py の KINDS、スライドは tools/render_slides.py の type: cloud_overview に、infra_docs から足す。
 """
 from __future__ import annotations
 
+import bisect
 import heapq
 import pathlib
 import re
@@ -28,6 +31,7 @@ AREAS = {   # 区画 → 人が読む名前（表の升・図の見出し）
 VPC_AREAS = ("public", "app", "data")
 HEAD = {"public": "公開のサブネット", "app": "アプリのサブネット", "data": "DB のサブネット"}
 ALL_ZONES = ("all", "すべて", "全部")
+STACK = 4.0         # 重ねた箱（すべてのゾーンに置く要素）の後ろの箱のずれ
 MIN_PT = 8          # 字の下限（templates/style.yaml の size.cloud_overview.slide_min と同じ）
 
 
@@ -251,14 +255,54 @@ def _by_link(nodes: list[dict], flows: list[dict], pos: dict) -> list[dict]:
     return [n for _, n in sorted(enumerate(nodes), key=key)]
 
 
-def box_parts(lines, bw, pt, spt, ipt, IS, ip, measure) -> tuple[float, float, float]:
-    """箱の中の寸法: (名前の幅, 名前の段の高さ, 残りの行の高さ)。名前はアイコンの右、残りはアイコンの下に箱の幅いっぱい。"""
+_WORDS: dict[str, list[str]] = {}
+
+
+def words(t: str) -> list[str]:
+    """折ってよい位置（tools/line_breaks.py の boundaries: 文節の区切りと句読点・「・」の後）で分けた塊。この中では折らない。"""
+    if t not in _WORDS:
+        try:
+            import line_breaks as LB
+            b = sorted(LB.boundaries(t))
+            _WORDS[t] = [w.strip() for w in (t[i:j] for i, j in zip([0] + b, b + [len(t)])) if w.strip()]
+        except Exception:   # budoux が無いとき: 空白で分ける
+            _WORDS[t] = t.split() or [t]
+    return _WORDS[t]
+
+
+def word_fits(t: str, w: float, z: float, measure) -> bool:
+    """t のどの塊も、幅 w の 1 行に入るか（入らない塊は語の途中で折れる。オーナー指摘「ロードバ／ランサー」）。"""
+    one = measure("あ", w, z) + 0.01
+    return all(measure(x, w, z) <= one for x in words(t))
+
+
+def box_parts(lines, bw, pt, spt, ipt, IS, ip, measure, words_ok: bool = False) -> tuple[float, float, float, bool]:
+    """箱の中の寸法: (名前の幅, 名前の段の高さ, 残りの行の高さ, 名前をアイコンの下に置くか)。
+    名前はアイコンの右、残りはアイコンの下に箱の幅いっぱい。アイコンの右では語の途中で折れる名前（「ロードバランサー」）は、
+    箱の幅いっぱいなら折らずに入るとき、アイコンの下に置く（words_ok: 文節の区切りで折る描き手のとき。スライド）。"""
     full = bw - 2 * ip
     nw = full - (IS + 4 if IS else 0)
     name = next((t for k, t in lines if k == "name"), "")
-    head = max(IS, measure(name, nw, pt))
+    below = words_ok and bool(IS) and not word_fits(name, nw, pt, measure) and word_fits(name, full, pt, measure)
+    head = IS + 2 + measure(name, full, pt) if below else max(IS, measure(name, nw, pt))
     rest = sum(measure(t, full, spt if k == "sub" else ipt) for k, t in lines if k != "name")
-    return nw, head, rest
+    return (full if below else nw), head, rest, below
+
+
+def broken_words(lay: dict, measure) -> list[str]:
+    """語の途中で折れる箱の ID（名前・していること・大きさの行のどれかの塊が、置く幅の 1 行に入らない）。"""
+    out = []
+    IS = lay["icon"]
+    for b in lay["boxes"]:
+        if b["copy"]:
+            continue
+        isz = IS if b["node"].get("icon") else 0
+        nw, _, _, _ = box_parts(b["lines"], b["w"], lay["pt"], lay["spt"], lay["ipt"], isz, lay["ip"], measure, True)
+        full = b["w"] - 2 * lay["ip"]
+        size = {"name": lay["pt"], "sub": lay["spt"], "id": lay["ipt"]}
+        if any(not word_fits(t, nw if k == "name" else full, size[k], measure) for k, t in b["lines"] if k != "id"):
+            out.append(b["node"]["id"])
+    return out
 
 
 def labels_of(m: dict) -> dict:
@@ -272,7 +316,7 @@ def labels_of(m: dict) -> dict:
 
 # ---------------------------------------------------------------- 配置
 def layout(m: dict, *, W: float, pt: float, measure, textw, icons: bool = True, compact: bool = False, rcols: int = 0,
-           split: bool = False, zmerge: bool = False) -> dict:
+           split: bool = False, zmerge: bool = False, words_ok: bool = False) -> dict:
     """配置（単位はスライドなら pt、HTML なら px）。measure(文字, 幅, 字) → 高さ、textw(文字, 字) → 1 行の幅。
     rcols: 地域のサービス（VPC の外）を VPC の右に rcols 列で置く。0 は VPC の下に横に並べる。
     split: VPC のサブネットに箱が 2 つ以上あれば、そのサブネットを 2 列にして横に並べる（縦を詰める）。
@@ -347,6 +391,30 @@ def layout(m: dict, *, W: float, pt: float, measure, textw, icons: bool = True, 
 
     gw = {i: gap_need(i) for i, t in enumerate(tok) if t[0] == "gap"}
     fixed = sum(gw.values()) + pad * sum(1 for t in tok if t[0] in ("open", "close"))
+    sh_ = STACK if zmerge and len(m["zones"]) > 1 else 0.0
+
+    def word_w(n) -> float:
+        """箱の字を語の途中で折らずに置くのに要る箱の幅（いちばん長い塊。名前はアイコンの下に置けば幅いっぱい）。"""
+        w_ = 0.0
+        for k, t in node_lines(n, "", compact):
+            z = pt if k == "name" else spt if k == "sub" else ipt
+            w_ = max([w_] + [textw(x, z) for x in words(t)])
+        return w_ + 2 * ip + 1
+
+    need_col: dict[str, float] = {}
+    for c in cols_seq:
+        ns = [n for n in m["nodes"] if n["area"] == c] if not c.startswith("r") or c not in [f"r{k}" for k in range(rk)] else by["regional"]
+        if ns:
+            k_ = ksub.get(c, 1)
+            need_col[c] = k_ * (max(word_w(n) for n in ns) + (sh_ if c in VPC_AREAS else 0.0)) + (k_ - 1) * pad
+        if c in VPC_AREAS and m["heads"].get(c):   # サブネットの見出しの行（「1a 10.50.10.0/24」は 1 つの塊）
+            need_col[c] = max(need_col.get(c, 0.0), max(textw(x, spt) for ln in m["heads"][c].split("\n") for x in words(ln)) + 7)
+    for _ in range(4 if words_ok else 0):   # 語が入らない列は重みを上げる（ほかの列が細くなるので数回まわす。スライドだけ: HTML の折り返しは文節を見ない）
+        unit = min(pt * 14.5, (W - fixed) / max(1.0, sum(weight.get(c, 1.0) for c in cols_seq)))
+        grow = {c: nd / unit for c, nd in need_col.items() if unit * weight.get(c, 1.0) < nd - 0.01}
+        if not grow:
+            break
+        weight.update(grow)
     unit = min(pt * 14.5, (W - fixed) / max(1.0, sum(weight.get(c, 1.0) for c in cols_seq)))
     col, colw, opened = {}, {}, {}
     x = 0.0
@@ -371,7 +439,7 @@ def layout(m: dict, *, W: float, pt: float, measure, textw, icons: bool = True, 
         """箱の高さ: 左上にアイコン、その右に名前、その下に残りの行（箱の幅いっぱい）。写しは名前の 1 段だけ。"""
         if copy:
             return measure(lines[0][1], bw - 2 * ip, spt) + 2 * ip
-        return sum(box_parts(lines, bw, pt, spt, ipt, IS if n.get("icon") else 0, ip, measure)[1:3]) + ip + it + 2
+        return sum(box_parts(lines, bw, pt, spt, ipt, IS if n.get("icon") else 0, ip, measure, words_ok)[1:3]) + ip + it + 2
 
     frames, heads, boxes = [], [], []
     lh = max(spt * 1.3 + 4, IS * 0.7 + 2 if icons and m["aws"] else 0)   # 枠の名前の札の高さ（札は枠の上の線にまたがせる）
@@ -424,7 +492,7 @@ def layout(m: dict, *, W: float, pt: float, measure, textw, icons: bool = True, 
         stack = zmerge and len(zones) > 1
         if stack:
             zones = ["・".join(zones)]
-        sh = 4.0 if stack else 0.0     # 重ねた箱の影のずれ
+        sh = STACK if stack else 0.0   # 重ねた箱の影のずれ
         for bi, z in enumerate(zones):
             band_y = y + (lh / 2 if z else 0)
             y = band_y + (lh / 2 + pad * 0.3 if z else 0)
@@ -513,17 +581,22 @@ def layout(m: dict, *, W: float, pt: float, measure, textw, icons: bool = True, 
         if not b["copy"]:
             tw = textw(b["node"]["id"], ipt) + 4
             b["tag"] = (b["x"] + b["w"] - tw - 4, b["y"] - tag_h / 2, tw, tag_h)
-    obstacles = [(b["x"], b["y"], b["w"] + (4.0 if b.get("stack") else 0), b["h"] + (4.0 if b.get("stack") else 0), b["id"]) for b in boxes]
+    obstacles = [(b["x"], b["y"], b["w"] + (STACK if b.get("stack") else 0), b["h"] + (STACK if b.get("stack") else 0), b["id"]) for b in boxes]
     obstacles += [(*b["tag"], "札") for b in boxes if b.get("tag")]
     obstacles += [(*f["lab"], "見出し") for f in frames if f.get("lab")]
     obstacles += [(h_["x"], h_["y"], h_["w"], h_["h"], "見出し") for h_ in heads]
     return {"it": it, "lh": lh, "w": width, "h": H, "pt": pt, "spt": spt, "ipt": ipt, "icon": IS, "pad": pad, "ip": ip, "g": g, "frames": frames,
             "heads": heads, "boxes": boxes, "obstacles": obstacles, "compact": compact, "rcols": rk, "split": split,
-            "zmerge": bool(vcols) and zmerge and len(m["zones"]) > 1}
+            "zmerge": bool(vcols) and zmerge and len(m["zones"]) > 1, "words": words_ok}
 
 
 # ---------------------------------------------------------------- 線の道（箱を避ける直角の道）
-BEND, CROSS, OVERLAP, BORDER, OFF = 14.0, 3000.0, 5000.0, 90.0, 6.0
+BEND, CROSS, OVERLAP, BORDER, OFF = 14.0, 3000.0, 5000.0, 400.0, 6.0
+SHARE, SHARE_K = 10.0, 1.0   # 合わさってよい線（同じ所から出る・同じ所へ入る）どうしでも、同じ道を走ると束になって追えない。
+#                              共有する長さを 2 倍に数える罰で別の道へ（残った重なりは nudge で間を取ってずらす）
+RUN_MIN, RUN_NEAR = 3.0, 2.0   # 線どうしが間 2 未満で並び、共有する長さが 3 を超えたら「重なって走る」（problems の overlap。
+#                                 スライドの検査 render_slides.line_overlaps と同じ決め。単位はスライドなら pt、HTML なら px）
+GAP_K = 0.55       # 並んで走る線どうし・線と枠の線の間（字の大きさに掛ける。スライドで 5pt 前後、HTML で 6〜7px）
 
 
 def _uniq_sorted(vals, eps=0.5) -> list[float]:
@@ -570,6 +643,9 @@ def route_all(lay: dict, flows: list[dict], margin: float | None = None) -> list
             first = [f for f in tried[k] if f["id"] in bad]
             tried.append(first + [f for f in tried[k] if f["id"] not in bad])
         k += 1
+    best = nudge(lay, best)   # 重なって走る線・枠の線に沿う線を、間を取って並べ直す
+    if overlaps(best):        # 狭い通り道で間が取れなければ、間を 6 割にして（重なりの決め RUN_NEAR より広く）もう一度
+        best = nudge(lay, best, max(RUN_NEAR + 1.0, _gap(lay) * 0.6))
     by_id = {r["flow"]["id"]: r for r in best}
     return [by_id[f["id"]] for f in flows if f["id"] in by_id]
 
@@ -584,13 +660,37 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> l
         if b["copy"]:
             continue
         x, y, w, h = b["x"], b["y"], b["w"], b["h"]
+        sh = STACK if b.get("stack") else 0.0   # 重ねた箱は、右と下の口を後ろの箱の線に置く（自分の影の中から出さない）
         ps = []
         for fr, off in ((0.5, 0.0), (0.3, OFF), (0.7, OFF)):
-            ps += [((x + w * fr, y), (x + w * fr, y - mg), 3, off), ((x + w * fr, y + h), (x + w * fr, y + h + mg), 2, off),
-                   ((x, y + h * fr), (x - mg, y + h * fr), 1, off), ((x + w, y + h * fr), (x + w + mg, y + h * fr), 0, off)]
+            ps += [((x + w * fr, y), (x + w * fr, y - mg), 3, off), ((x + sh + w * fr, y + h + sh), (x + sh + w * fr, y + h + sh + mg), 2, off),
+                   ((x, y + h * fr), (x - mg, y + h * fr), 1, off), ((x + w + sh, y + sh + h * fr), (x + w + sh + mg, y + sh + h * fr), 0, off)]
         ports[b["id"]] = ps
+    by_id = {b["id"]: _outline(b) for b in lay["boxes"] if not b["copy"]}
+    face: dict[str, tuple] = {}   # 向かい合う箱どうしの流れ: 曲がらずに入る口（箱の高さ・幅が違っても、重なる範囲の中ほどで結ぶ）
+    for f in order:
+        a, b = by_id.get(f["from"]), by_id.get(f["to"])
+        if not a or not b:
+            continue
+        lo, hi = max(a["y"], b["y"]) + mg, min(a["y"] + a["h"], b["y"] + b["h"]) - mg
+        if hi > lo and (a["x"] + a["w"] + 2 * mg < b["x"] or b["x"] + b["w"] + 2 * mg < a["x"]):
+            yy = (lo + hi) / 2
+            r_ = a["x"] < b["x"]
+            ax, bx = (a["x"] + a["w"], b["x"]) if r_ else (a["x"], b["x"] + b["w"])
+            face[f["id"]] = (((ax, yy), (ax + (mg if r_ else -mg), yy), 0 if r_ else 1, 0.0),
+                             ((bx, yy), (bx - (mg if r_ else -mg), yy), 1 if r_ else 0, 0.0))
+        lo, hi = max(a["x"], b["x"]) + mg, min(a["x"] + a["w"], b["x"] + b["w"]) - mg
+        if hi > lo and (a["y"] + a["h"] + 2 * mg < b["y"] or b["y"] + b["h"] + 2 * mg < a["y"]):
+            xx = (lo + hi) / 2
+            d_ = a["y"] < b["y"]
+            ay, by_ = (a["y"] + a["h"], b["y"]) if d_ else (a["y"], b["y"] + b["h"])
+            face[f["id"]] = (((xx, ay), (xx, ay + (mg if d_ else -mg)), 2 if d_ else 3, 0.0),
+                             ((xx, by_), (xx, by_ - (mg if d_ else -mg)), 3 if d_ else 2, 0.0))
     xs = [0.0, W]
     ys = [0.0, H]
+    for fa, fb in face.values():
+        xs += [fa[1][0], fb[1][0]]
+        ys += [fa[1][1], fb[1][1]]
     for ox, oy, ow, oh, _ in obs:
         xs += [ox - mg, ox + ow + mg]
         ys += [oy - mg, oy + oh + mg]
@@ -606,8 +706,6 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> l
     ys = [v for v in _uniq_sorted(ys) if -0.1 <= v <= H + 0.1]
     xs = _uniq_sorted(xs + [(a + b) / 2 for a, b in zip(xs, xs[1:]) if b - a > 3 * mg])
     ys = _uniq_sorted(ys + [(a + b) / 2 for a, b in zip(ys, ys[1:]) if b - a > 3 * mg])
-    xi = {v: i for i, v in enumerate(xs)}
-    yi = {v: i for i, v in enumerate(ys)}
     nx, ny = len(xs), len(ys)
     infl = [(ox - mg + 0.01, oy - mg + 0.01, ox + ow + mg - 0.01, oy + oh + mg - 0.01) for ox, oy, ow, oh, _ in obs]
 
@@ -651,22 +749,53 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> l
     occ_vpt: dict[tuple, list] = {}
     occ_he: dict[tuple, list] = {}    # 横の辺 (i, j) → 使う線
     occ_ve: dict[tuple, list] = {}
+    occ_hn: dict[tuple, list] = {}    # 横の辺 (i, j) のすぐ上下（間が _gap 未満）の辺を使う線（並んで走ると見分けにくい）
+    occ_vn: dict[tuple, list] = {}
+    sp = _gap(lay)
+    near_y = [[q for q in range(ny) if q != j and abs(ys[q] - ys[j]) < sp] for j in range(ny)]
+    near_x = [[q for q in range(nx) if q != i and abs(xs[q] - xs[i]) < sp] for i in range(nx)]
     DIRS = ((1, 0), (-1, 0), (0, 1), (0, -1))   # 0 右・1 左・2 下・3 上
 
     def bad(lst, f) -> int:
         return sum(1 for g_ in lst if not compatible(g_, f))
 
+    def ovl(lst, f, step) -> float:   # 同じ辺を走る線: 交わってはいけない線は重い罰、合わさってよい線も長さに応じた罰（束にしない）
+        return sum(OVERLAP if not compatible(g_, f) else SHARE + step * SHARE_K for g_ in lst)
+
+    def near_idx(arr, v):
+        k = bisect.bisect_left(arr, v)
+        c = [q for q in (k - 1, k) if 0 <= q < len(arr)]
+        q = min(c, key=lambda q: abs(arr[q] - v)) if c else None
+        return q if q is not None and abs(arr[q] - v) <= 0.6 else None
+
+    def snap(port, stub, d):
+        """口の先の点を格子の点に合わせる（格子の値は 0.5 以内の近い値をまとめるので、ずれた分だけ口を辺に沿って動かす）。"""
+        i, j = near_idx(xs, stub[0]), near_idx(ys, stub[1])
+        if i is None or j is None or not ok[i][j]:
+            return None
+        return i, j, ((port[0], ys[j]) if d in (0, 1) else (xs[i], port[1]))
+
+    def near_pen(lst, step) -> float:   # すぐ隣（間が _gap 未満）を並んで走る線: 長さに応じた軽い罰（交わりより軽く。残りは nudge で離す）
+        return len(lst) * 0.5 * (SHARE + step * SHARE_K)
+
+    used_port: dict[tuple, int] = {}   # 使った口（同じ口から出る・入る線は、出口の短い線分を共有して重なる）
+
     out = []
     for f in order:
         starts = []
-        for port, stub, d, off in ports.get(f["from"], []):
-            if stub[0] in xi and stub[1] in yi and ok[xi[stub[0]]][yi[stub[1]]]:
-                starts.append((off, xi[stub[0]], yi[stub[1]], d, port))
+        fa, fb = face.get(f["id"], (None, None))
+        for port, stub, d, off in ports.get(f["from"], []) + ([fa] if fa else []):
+            g_ = snap(port, stub, d)
+            if g_:
+                i, j, port = g_
+                starts.append((off + SHARE * used_port.get(_pk(port), 0), i, j, d, port))
         goals = {}
-        for port, stub, d, off in ports.get(f["to"], []):
-            if stub[0] in xi and stub[1] in yi and ok[xi[stub[0]]][yi[stub[1]]]:
+        for port, stub, d, off in ports.get(f["to"], []) + ([fb] if fb else []):
+            g_ = snap(port, stub, d)
+            if g_:
+                i, j, port = g_
                 inward = {0: 1, 1: 0, 2: 3, 3: 2}[d]
-                goals.setdefault((xi[stub[0]], yi[stub[1]]), []).append((inward, off, port))
+                goals.setdefault((i, j), []).append((inward, off + SHARE * used_port.get(_pk(port), 0), port))
         dist: dict[tuple, float] = {}
         prev: dict[tuple, tuple | None] = {}
         pq = []
@@ -676,10 +805,21 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> l
                 dist[st] = off
                 prev[st] = ("start", port)
                 heapq.heappush(pq, (off, i, j, d))
+        gxy = [(xs[i], ys[j]) for i, j in goals]
+        hc: dict[tuple, float] = {}
+
+        def hval(i, j) -> float:   # 残りの道の長さの下限（A*。罰は長さに足すだけなので、最短の道は変わらない）
+            v = hc.get((i, j))
+            if v is None:
+                v = hc[(i, j)] = min((abs(xs[i] - gx) + abs(ys[j] - gy) for gx, gy in gxy), default=0.0)
+            return v
+
+        pq = [(c + hval(i, j), c, i, j, d) for c, i, j, d in pq]
+        heapq.heapify(pq)
         best, best_cost, best_goal = None, 1e18, None
         while pq:
-            c, i, j, d = heapq.heappop(pq)
-            if c > dist.get((i, j, d), 1e18) or c >= best_cost:
+            _, c, i, j, d = heapq.heappop(pq)
+            if c > dist.get((i, j, d), 1e18) or c + hval(i, j) >= best_cost:
                 continue
             if (i, j) in goals:
                 for inward, off, port in goals[(i, j)]:
@@ -697,19 +837,19 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> l
                     if not hfree[ei][j]:
                         continue
                     step = xs[max(i, ni)] - xs[ei]
-                    pen = OVERLAP * bad(occ_he.get((ei, j), ()), f) + CROSS * bad(occ_vpt.get((ni, nj), ()), f) + (BORDER if hb[ei][j] else 0)
+                    pen = ovl(occ_he.get((ei, j), ()), f, step) + near_pen(occ_hn.get((ei, j), ()), step) + CROSS * bad(occ_vpt.get((ni, nj), ()), f) + (BORDER if hb[ei][j] else 0)
                 else:
                     ej = min(j, nj)
                     if not vfree[i][ej]:
                         continue
                     step = ys[max(j, nj)] - ys[ej]
-                    pen = OVERLAP * bad(occ_ve.get((i, ej), ()), f) + CROSS * bad(occ_hpt.get((ni, nj), ()), f) + (BORDER if vb[i][ej] else 0)
+                    pen = ovl(occ_ve.get((i, ej), ()), f, step) + near_pen(occ_vn.get((i, ej), ()), step) + CROSS * bad(occ_hpt.get((ni, nj), ()), f) + (BORDER if vb[i][ej] else 0)
                 nc = c + step + pen + (BEND if nd != d else 0)
                 st = (ni, nj, nd)
                 if nc < dist.get(st, 1e18):
                     dist[st] = nc
                     prev[st] = (i, j, d)
-                    heapq.heappush(pq, (nc, ni, nj, nd))
+                    heapq.heappush(pq, (nc + hval(ni, nj), nc, ni, nj, nd))
         if best is None:
             out.append({"flow": f, "pts": [], "cost": None})
             continue
@@ -725,19 +865,209 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> l
         path.reverse()
         cells = path
         pts = [start_port] + [(xs[i], ys[j]) for i, j in cells] + [best_goal]
+        for p_ in (start_port, best_goal):
+            used_port[_pk(p_)] = used_port.get(_pk(p_), 0) + 1
         for (i1, j1), (i2, j2) in zip(cells, cells[1:]):
             if j1 == j2:
                 e = (min(i1, i2), j1)
                 occ_he.setdefault(e, []).append(f)
+                for q in near_y[j1]:
+                    occ_hn.setdefault((e[0], q), []).append(f)
                 for ii in (i1, i2):
                     occ_hpt.setdefault((ii, j1), []).append(f)
             else:
                 e = (i1, min(j1, j2))
                 occ_ve.setdefault(e, []).append(f)
+                for q in near_x[i1]:
+                    occ_vn.setdefault((q, e[1]), []).append(f)
                 for jj in (j1, j2):
                     occ_vpt.setdefault((i1, jj), []).append(f)
         out.append({"flow": f, "pts": simplify(pts), "cost": best_cost})
     return out
+
+
+def _xing(s1, s2) -> bool:
+    """直角の線分どうしが、どちらの端でもない所で十字に交わるか。"""
+    (a, b), (c, d) = s1, s2
+    h1, h2 = abs(a[1] - b[1]) < 1e-6, abs(c[1] - d[1]) < 1e-6
+    if h1 == h2:
+        return False
+    hs, vs = ((a, b), (c, d)) if h1 else ((c, d), (a, b))
+    hy, hx1, hx2 = hs[0][1], min(hs[0][0], hs[1][0]), max(hs[0][0], hs[1][0])
+    vx, vy1, vy2 = vs[0][0], min(vs[0][1], vs[1][1]), max(vs[0][1], vs[1][1])
+    return hx1 + 0.5 < vx < hx2 - 0.5 and vy1 + 0.5 < hy < vy2 - 0.5
+
+
+def nudge(lay: dict, routes: list[dict], sp: float | None = None) -> list[dict]:
+    """重なって走る線・間の近すぎる線・枠の線に沿う線を、間（_gap）を取って並べ直す。線分をその向きと直角にずらす
+    （両端の曲がり角もいっしょに動く。端の線分なら口が箱の辺に沿って動く）。ずらす組ごとに並べる順と寄せる側を試し、
+    箱・札・見出しを通らず、交わりが増えないものの中で、近すぎる組の少ないものを採る。"""
+    sp = sp or _gap(lay)
+    near = sp * 0.8
+    rs = [dict(r, pts=list(r["pts"])) for r in routes]
+    bx = {b["id"]: _outline(b) for b in lay["boxes"]}
+    rects = [(b["x"], b["y"], b["w"], b["h"]) for b in bx.values()]
+    cl = max(1.0, sp * 0.5)   # 箱・札・見出しからの間（ずらして箱に寄りすぎない）
+    others = [(o[0] - cl, o[1] - cl, o[2] + 2 * cl, o[3] + 2 * cl, o[4]) for o in lay["obstacles"]]
+    bds = [b for _, b in _borders(lay)]
+
+    def seg_items():
+        out = []
+        for ri, r in enumerate(rs):
+            for si, (p_, q_) in enumerate(segments(r["pts"])):
+                h = abs(p_[1] - q_[1]) < 1e-6
+                if abs(p_[0] - q_[0]) < 1e-6 and h:
+                    continue
+                lo, hi = sorted((p_[0], q_[0]) if h else (p_[1], q_[1]))
+                out.append((ri, si, h, p_[1] if h else p_[0], lo, hi))
+        for p_, q_ in bds:
+            h = abs(p_[1] - q_[1]) < 1e-6
+            lo, hi = sorted((p_[0], q_[0]) if h else (p_[1], q_[1]))
+            out.append((-1, -1, h, p_[1] if h else p_[0], lo, hi))
+        return out
+
+    def valid(ri, pts) -> bool:
+        f = rs[ri]["flow"]
+        if len(pts) < 2:
+            return True
+        for idx, bid in ((0, f["from"]), (len(pts) - 1, f["to"])):   # 口は箱の辺の上（角から 2 以上離す）
+            b = bx.get(bid)
+            if not b:
+                continue
+            x_, y_ = pts[idx]
+            on_v = abs(x_ - b["x"]) < 0.6 or abs(x_ - b["x"] - b["w"]) < 0.6
+            on_h = abs(y_ - b["y"]) < 0.6 or abs(y_ - b["y"] - b["h"]) < 0.6
+            if not ((on_v and b["y"] + 2 < y_ < b["y"] + b["h"] - 2) or (on_h and b["x"] + 2 < x_ < b["x"] + b["w"] - 2)):
+                return False
+        for x_, y_ in pts[1:-1]:   # 曲がり角は箱の中・箱の線の上に置かない
+            if any(r_[0] - 2 < x_ < r_[0] + r_[2] + 2 and r_[1] - 2 < y_ < r_[1] + r_[3] + 2 for r_ in rects):
+                return False
+        for sg in segments(pts):
+            if any(_seg_hits_rect(sg, r_) for r_ in rects):
+                return False
+            if any(o[4] not in (f["from"], f["to"]) and _seg_hits_rect(sg, o[:4]) for o in others):
+                return False
+        return True
+
+    def bbox(sg):
+        return (min(sg[0][0], sg[1][0]) - near, min(sg[0][1], sg[1][1]) - near, max(sg[0][0], sg[1][0]) + near, max(sg[0][1], sg[1][1]) + near)
+
+    def segs_of(pts):
+        return [(sg, bbox(sg)) for sg in segments(pts)]
+
+    bd_segs = [(b, bbox(b)) for b in bds]
+
+    def stats(ri, sg1, cur):
+        """ri の線（線分 sg1）とほかの線・枠の線の間: (交わってはいけない交わり, 近すぎる線分の組, 合わさってよい線の交わり)。"""
+        f = rs[ri]["flow"]
+        x_bad = x_ok = close = 0
+        for rj, sg2 in cur.items():
+            if rj == ri:
+                continue
+            n_x = 0
+            for a, ba in sg1:
+                for b, bb in sg2:
+                    if ba[0] > bb[2] or bb[0] > ba[2] or ba[1] > bb[3] or bb[1] > ba[3]:
+                        continue
+                    if shared_run(a, b, near) > RUN_MIN:   # 線分の組ごとに数える（1 組ずつ離していけるように）
+                        close += 1
+                    if _xing(a, b):
+                        n_x += 1
+            if compatible(f, rs[rj]["flow"]):
+                x_ok += n_x
+            else:
+                x_bad += n_x
+        close += sum(1 for a, ba in sg1 for b, bb in bd_segs
+                     if not (ba[0] > bb[2] or bb[0] > ba[2] or ba[1] > bb[3] or bb[1] > ba[3]) and shared_run(a, b, near) > RUN_MIN)
+        return x_bad, close, x_ok
+
+    for _ in range(12):
+        items = seg_items()
+        parent = list(range(len(items)))
+
+        def root(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+
+        for i, a in enumerate(items):
+            for j in range(i + 1, len(items)):
+                b = items[j]
+                if a[2] != b[2] or abs(a[3] - b[3]) >= near or (a[0] == b[0] and a[0] < 0) or (a[0] == b[0] and a[0] >= 0):
+                    continue
+                if min(a[5], b[5]) - max(a[4], b[4]) > RUN_MIN:
+                    parent[root(i)] = root(j)
+        comps: dict[int, list] = {}
+        for i, it in enumerate(items):
+            comps.setdefault(root(i), []).append(it)
+        groups = [c for c in comps.values() if len(c) >= 2 and any(it[0] >= 0 for it in c)]
+        if not groups:
+            break
+        moved = False
+        for comp in sorted(groups, key=len, reverse=True):
+            mov = [it for it in comp if it[0] >= 0]
+            fx = sorted(it[3] for it in comp if it[0] < 0)
+            k = len(mov)
+            cur = {ri: r["pts"] for ri, r in enumerate(rs) if r["pts"]}
+            cur_s = {ri: segs_of(ps) for ri, ps in cur.items()}
+            aff = sorted({it[0] for it in mov})
+
+            def total(pts_by):
+                cc = {**cur_s, **{ri: segs_of(ps) for ri, ps in pts_by.items()}}
+                tot = [0, 0, 0]
+                for ri in aff:
+                    for t_, v in zip(range(3), stats(ri, cc[ri], cc)):
+                        tot[t_] += v
+                return tuple(tot)
+
+            base = total({})
+            if fx:
+                slot_sets = [[fx[0] - sp * (j + 1) for j in range(a)][::-1] + [fx[-1] + sp * (j + 1) for j in range(k - a)] for a in range(k + 1)]
+            else:
+                mid = sum(it[3] for it in mov) / k
+                slot_sets = [[mid + (i - (k - 1) / 2) * sp + sh for i in range(k)] for sh in (0.0, sp / 2, -sp / 2, sp, -sp)]
+            by_now = sorted(mov, key=lambda it: it[3])
+            if k <= 4:
+                import itertools
+                orders = list(itertools.permutations(by_now))
+            else:
+                orders = [tuple(by_now), tuple(reversed(by_now))]
+            best = None
+            for slots in slot_sets:
+                for od in orders:
+                    new: dict[int, list] = {}
+                    disp = 0.0
+                    for it, t in zip(od, slots):
+                        ri, si, h = it[0], it[1], it[2]
+                        ps = new.setdefault(ri, list(cur[ri]))
+                        for q in (si, si + 1):
+                            ps[q] = (ps[q][0], t) if h else (t, ps[q][1])
+                        disp += abs(t - it[3])
+                    if not all(valid(ri, ps) for ri, ps in new.items()):
+                        continue
+                    sc = total(new)
+                    key = (sc[0] > base[0], sc[1], sc[0], sc[2], disp)
+                    if best is None or key < best[0]:
+                        best = (key, new)
+            if best and best[0][0] is False and (best[0][1], best[0][2], best[0][3]) < (base[1], base[0], base[2]):
+                for ri, ps in best[1].items():
+                    rs[ri]["pts"] = simplify(ps)
+                moved = True
+                break   # 線分の並びが変わったので、組を作り直す
+        if not moved:
+            break
+    return rs
+
+
+def _outline(b: dict) -> dict:
+    """箱の外形（重ねた箱は後ろの箱まで含む）。"""
+    sh = STACK if b.get("stack") else 0.0
+    return dict(b, w=b["w"] + sh, h=b["h"] + sh)
+
+
+def _pk(p) -> tuple:
+    return (round(p[0], 1), round(p[1], 1))
 
 
 def simplify(pts: list[tuple]) -> list[tuple]:
@@ -782,9 +1112,60 @@ def _seg_cross(s1, s2) -> bool:
     return hx1 < vx < hx2 and vy1 < hy < vy2
 
 
+def shared_run(s1, s2, near: float = 0.5) -> float:
+    """同じ向きの線分どうしが、間 near 未満で並んで走る長さ（同じ線分を共有する長さ）。向きが違えば 0。"""
+    (a, b), (c, d) = s1, s2
+    h1, h2 = abs(a[1] - b[1]) < 1e-6, abs(c[1] - d[1]) < 1e-6
+    if h1 != h2 or (h1 and abs(a[0] - b[0]) < 1e-6) or (not h1 and abs(a[1] - b[1]) < 1e-6):
+        return 0.0
+    k, o = (1, 0) if h1 else (0, 1)   # k: 線分の位置の軸、o: 線分が伸びる軸
+    if abs(a[k] - c[k]) >= near:
+        return 0.0
+    return max(0.0, min(max(a[o], b[o]), max(c[o], d[o])) - max(min(a[o], b[o]), min(c[o], d[o])))
+
+
+def overlaps(routes: list[dict], run_min: float = RUN_MIN, near: float = RUN_NEAR) -> list[tuple]:
+    """線どうしが重なって走る組（間 near 未満で並び、同じ線分を run_min を超えて共有する。同じ所から出る・入る線どうしも数える）。"""
+    out = []
+    for i, r1 in enumerate(routes):
+        for r2 in routes[i + 1:]:
+            if any(shared_run(s1, s2, near) > run_min for s1 in segments(r1["pts"]) for s2 in segments(r2["pts"])):
+                out.append((r1["flow"]["id"], r2["flow"]["id"]))
+    return out
+
+
+def border_runs(lay: dict, routes: list[dict], near: float | None = None) -> list[tuple]:
+    """線が枠の線（アカウント・地域・VPC・ゾーン・サブネット）の上を沿って走る所（間 near 未満で RUN_MIN を超えて並ぶ）。"""
+    near = near if near is not None else _gap(lay) * 0.6
+    out = []
+    bs = _borders(lay)
+    for r in routes:
+        for s_ in segments(r["pts"]):
+            for kind, b in bs:
+                if shared_run(s_, b, near) > RUN_MIN * 2:
+                    out.append((r["flow"]["id"], kind))
+                    break
+    return out
+
+
+def _gap(lay: dict) -> float:
+    return max(5.0, lay["pt"] * GAP_K)
+
+
+def _borders(lay: dict) -> list[tuple]:
+    out = []
+    for f in lay["frames"]:
+        if "w" in f:
+            x, y, w, h = f["x"], f["y"], f["w"], f["h"]
+            out += [(f["kind"], ((x, y), (x + w, y))), (f["kind"], ((x, y + h), (x + w, y + h))),
+                    (f["kind"], ((x, y), (x, y + h))), (f["kind"], ((x + w, y), (x + w, y + h)))]
+    return out
+
+
 def problems(lay: dict, routes: list[dict], labels: list[dict] | None = None) -> dict:
-    """崩れの数: 線が箱を通る（端の箱を除く）・線どうしの交わり（合わさってよい線を除く）・線の名前が線や箱に重なる・道が無い。"""
-    out = {"through": [], "cross": [], "label": [], "unrouted": []}
+    """崩れの数: 線が箱を通る（端の箱を除く）・線どうしの交わり（合わさってよい線を除く）・線どうしが重なって走る（すべての線）・
+    線の名前が線や箱に重なる・道が無い。border（線が枠の線に沿う）は崩れに数えず、置き方を比べるときに使う。"""
+    out = {"through": [], "cross": [], "overlap": overlaps(routes), "border": border_runs(lay, routes), "label": [], "unrouted": []}
     for r in routes:
         f = r["flow"]
         if not r["pts"]:
@@ -877,15 +1258,18 @@ def _place_one(r: dict, lay: dict, textw, size: float, lh: float, segs_all, bord
     return None
 
 
-def build(m: dict, *, W: float, pts: list[float], room: float | None, measure, textw, icons: bool = True) -> dict:
+def build(m: dict, *, W: float, pts: list[float], room: float | None, measure, textw, icons: bool = True,
+          words_ok: bool = False) -> dict:
     """置き方を選んで線と線の名前まで決める。
     置き方の候補: 地域のサービスを VPC の下に並べるか右に 1〜2 列で置くか × 箱が 2 つ以上のサブネットを 2 列にするか。
     スライド（room あり）: 字を大きい順に試し、高さ room に入る置き方がある最初の字で、入る置き方をすべて線まで引いて比べる。
     どれも入らなければ、ゾーンの帯を 1 つにまとめ（すべてのゾーンに置く要素は重ねた箱）、それでも入らなければ箱の「していること」を
     外して同じことをする（詳しい版は最初から外す）。
     HTML（room なし）: いちばん大きい字で、地域のサービスを下に置く 2 つの置き方を比べる。
-    比べ方: 箱を通る線・引けない線 → 線の交わり → 名前も ID も置けない線 → ID だけの線 → 大きい字 → 高さ の順。
-    入る置き方に線の交わり・箱を通る線が残れば、字を 0.5pt ずつ 2 段まで下げた置き方も比べる。
+    比べ方: 箱を通る線・引けない線・重なって走る線 → 線の交わり → 語の途中で折れる箱（words_ok のとき）→ 枠の線に沿う線 →
+    名前も ID も置けない線 → ID だけの線 → 大きい字 → 高さ の順。
+    入る置き方にこれら（枠の線に沿う線より前のもの）が残れば、字を 0.5pt ずつ 2 段まで下げた置き方も比べ、
+    それでも残れば次の縮め方の置き方も比べる。
     返す: {lay, routes, labels, dropped, problems, fit}。"""
     n_r = sum(1 for n in m["nodes"] if n["area"] == "regional")
     arr = [(0, False), (0, True)] + ([(k, sp) for k in (1, 2) if k <= n_r for sp in (False, True)] if room is not None and n_r else [])
@@ -896,8 +1280,9 @@ def build(m: dict, *, W: float, pts: list[float], room: float | None, measure, t
         routes = route_all(lay, m["flows"])
         labels, dropped = place_labels(lay, routes, textw=textw, size=lay["ipt"])
         pr = problems(lay, routes, labels)
-        key = (len(pr["through"]) + len(pr["unrouted"]), len(pr["cross"]), len(dropped), sum(1 for lb in labels if lb["short"]),
-               -lay["pt"], lay["h"])
+        pr["words"] = broken_words(lay, measure) if words_ok else []
+        key = (len(pr["through"]) + len(pr["unrouted"]) + len(pr["overlap"]), len(pr["cross"]), len(pr["words"]), len(pr["border"]),
+               len(dropped), sum(1 for lb in labels if lb["short"]), -lay["pt"], lay["h"])
         if best is None or key < best[0]:
             best = (key, {"lay": lay, "routes": routes, "labels": labels, "dropped": dropped, "problems": pr,
                           "fit": room is None or lay["h"] <= room})
@@ -907,9 +1292,10 @@ def build(m: dict, *, W: float, pts: list[float], room: float | None, measure, t
     if len(m["zones"]) < 2 or room is None:
         steps = [x for x in steps if not x[1]]
     for compact, zm in steps:
+        hit = False   # この縮め方で高さに入る置き方があったか
         for p in pts:
-            lays = [layout(m, W=W, pt=p, measure=measure, textw=textw, icons=icons, compact=compact, rcols=k, split=sp, zmerge=zm)
-                    for k, sp in arr]
+            lays = [layout(m, W=W, pt=p, measure=measure, textw=textw, icons=icons, compact=compact, rcols=k, split=sp, zmerge=zm,
+                           words_ok=words_ok) for k, sp in arr]
             lays = [x for x in lays if x["w"] <= W + 0.5]
             for x in lays:
                 if smallest is None or x["h"] < smallest["h"]:
@@ -917,13 +1303,15 @@ def build(m: dict, *, W: float, pts: list[float], room: float | None, measure, t
             for x in lays:
                 if room is None or x["h"] <= room:
                     judge(x)
-            # 箱を通る線・引けない線・線の交わりが残れば、字を 0.5pt 下げた置き方も 2 段まで比べる（交わりは P5 の警告になる）
-            if best and (best[0][:2] == (0, 0) or extra >= 2):
+                    hit = True
+            # 箱を通る線・重なる線・線の交わり・語の途中の折れが残れば、字を 0.5pt 下げた置き方も 2 段まで比べる（交わりは P5 の警告になる）
+            if best and (best[0][:3] == (0, 0, 0) or extra >= 2):
                 break
-            if best:
+            if hit:
                 extra += 1
-        if best:
+        if best and best[0][:3] == (0, 0, 0):
             break
+        extra = 0   # 残れば、次の縮め方（ゾーンの帯をまとめる・「していること」を外す）の置き方も比べる（比べ方は同じ。決めの順は judge）
     if best is None:
         judge(smallest)
     return best[1]
@@ -1025,16 +1413,19 @@ def fig_cloud(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) ->
         fill = DG.EXTF if n["area"] == "external" else DG.BG
         f.add(f'<a href="#id-{DG.esc(n["id"])}">')
         if b.get("stack"):   # すべてのゾーンに置く要素（ゾーンの帯をまとめたとき）: 後ろに重ねた箱
-            f.add(DG.rect(b["x"] + 4, b["y"] + 4, b["w"], b["h"], fill=fill, stroke=DG.AC, sw=1.0, rx=5))
+            f.add(DG.rect(b["x"] + STACK, b["y"] + STACK, b["w"], b["h"], fill=fill, stroke=DG.AC, sw=1.0, rx=5))
         f.add(DG.rect(b["x"], b["y"], b["w"], b["h"], fill=fill, stroke=DG.T if ext else DG.AC, sw=1.2, rx=5))
         if b["copy"]:   # 2 つ目からのゾーンの写し: 名前だけ
             f.text(b["x"] + ip, b["y"] + ip, b["lines"][0][1], size=spt, weight=700, fill=DG.M, width=b["w"] - 2 * ip)
             f.add("</a>")
             continue
-        nw, head, _ = box_parts(b["lines"], b["w"], pt, spt, ipt, isz, ip, lambda t, w, z: DG.text_h(t, w, z))
+        nw, head, _, below = box_parts(b["lines"], b["w"], pt, spt, ipt, isz, ip, lambda t, w, z: DG.text_h(t, w, z))
         name = b["lines"][0][1]
-        nx = b["x"] + ip + (isz + 4 if isz else 0)
-        f.text(nx, b["y"] + it + max(0, (head - DG.text_h(name, nw, pt)) / 2), name, size=pt, weight=700, width=nw)
+        if below:   # アイコンの右では語の途中で折れる名前: アイコンの下に箱の幅いっぱいで
+            f.text(b["x"] + ip, b["y"] + it + isz + 2, name, size=pt, weight=700, width=nw)
+        else:
+            nx = b["x"] + ip + (isz + 4 if isz else 0)
+            f.text(nx, b["y"] + it + max(0, (head - DG.text_h(name, nw, pt)) / 2), name, size=pt, weight=700, width=nw)
         top = b["y"] + it + head + 2
         for k, t in b["lines"][1:]:
             if k == "id":   # ID は名前に読み替えない（表の行の ID と同じ字を見せる）
@@ -1108,7 +1499,7 @@ def slide_build(m: dict, RS, w_emu: int, room_emu: int) -> dict:
     top = float(RS.SIZES["box"])
     lo = float(getattr(RS, "CLOUD_MIN_PT", MIN_PT))
     pts = [top - 0.5 * k for k in range(int((top - lo) * 2) + 1)]
-    return build(m, W=w_emu / E, pts=pts, room=room_emu / E, measure=measure, textw=textw, icons=True)
+    return build(m, W=w_emu / E, pts=pts, room=room_emu / E, measure=measure, textw=textw, icons=True, words_ok=True)
 
 
 def draw_slide(slide, res: dict, m: dict, x0: int, y0: int, RS) -> None:
@@ -1155,7 +1546,8 @@ def draw_slide(slide, res: dict, m: dict, x0: int, y0: int, RS) -> None:
     M_LR, M_TB = 2.88, 1.44   # RS.textbox の余白（0.04in・0.02in）
 
     def tbox(x, y, w, h, t, z, bold=False, muted=False, name=None):
-        RS.textbox(slide, X(x - M_LR), Y(y - M_TB), int((w + 2 * M_LR) * E), int((h + 2 * M_TB) * E), t, pt=z, bold=bold,
+        # 幅は 0.3pt ずつ広げる（折り目を決める幅と検査の幅が EMU の丸めで食い違い、ちょうど入る行が検査で 2 行に数えられるのを防ぐ）
+        RS.textbox(slide, X(x - M_LR - 0.3), Y(y - M_TB), int((w + 2 * M_LR + 0.6) * E), int((h + 2 * M_TB) * E), t, pt=z, bold=bold,
                    color=RS.MUTED if muted else RS.INK, name=name)
 
     def meas(t, w, z):
@@ -1165,7 +1557,7 @@ def draw_slide(slide, res: dict, m: dict, x0: int, y0: int, RS) -> None:
         n = b["node"]
         ext = n["area"] in ("user", "external")
         if b.get("stack"):   # すべてのゾーンに置く要素（ゾーンの帯をまとめたとき）: 後ろに重ねた箱
-            RS.box(slide, X(b["x"] + 4), Y(b["y"] + 4), int(b["w"] * E), int(b["h"] * E), "", fill=RS.PAPER, line=RS.AI, line_w=0.75,
+            RS.box(slide, X(b["x"] + STACK), Y(b["y"] + STACK), int(b["w"] * E), int(b["h"] * E), "", fill=RS.PAPER, line=RS.AI, line_w=0.75,
                    name=f"構成の重ね:{b['id']}")
         RS.box(slide, X(b["x"]), Y(b["y"]), int(b["w"] * E), int(b["h"] * E), "", fill=RS.AI_TINT if n["area"] == "external" else RS.PAPER,
                line=RS.INK if ext else RS.AI, line_w=1.0, name=f"構成:{b['id']}")
@@ -1174,10 +1566,14 @@ def draw_slide(slide, res: dict, m: dict, x0: int, y0: int, RS) -> None:
                  muted=True, name=f"構成の字:{b['id']}")
             continue
         isz = IS if n.get("icon") else 0
-        nw, head, _ = box_parts(b["lines"], b["w"], pt, spt, ipt, isz, ip, meas)
+        nw, head, _, below = box_parts(b["lines"], b["w"], pt, spt, ipt, isz, ip, meas, lay["words"])
         name = b["lines"][0][1]
         nh = meas(name, nw, pt)
-        tbox(b["x"] + ip + (isz + 4 if isz else 0), b["y"] + it + max(0, (head - nh) / 2), nw, nh, name, pt, bold=True, name=f"構成の字:{b['id']}")
+        if below:   # アイコンの右では語の途中で折れる名前: アイコンの下に箱の幅いっぱいで
+            tbox(b["x"] + ip, b["y"] + it + isz + 2, nw, nh, name, pt, bold=True, name=f"構成の字:{b['id']}")
+        else:
+            tbox(b["x"] + ip + (isz + 4 if isz else 0), b["y"] + it + max(0, (head - nh) / 2), nw, nh, name, pt, bold=True,
+                 name=f"構成の字:{b['id']}")
         top = b["y"] + it + head + 2
         for k, t in b["lines"][1:]:
             h = meas(t, b["w"] - 2 * ip, size[k])

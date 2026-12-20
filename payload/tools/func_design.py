@@ -391,9 +391,63 @@ def wants(sp: dict, kind: str, default: bool) -> bool:
     return kind in [s(x) for x in as_list(f)] if f is not None else default
 
 
-def flow_png(steps: list[dict], title: str, scale: float = 1.6) -> bytes | None:
-    """処理の流れの図（上から下へ手順の箱と矢印。箱の左に ID）。Pillow と日本語の字体が無ければ None（表と文は残る）。"""
+FLOW_W, FLOW_BW, FLOW_X0, FLOW_GAP, FLOW_PAD = 640, 520, 90, 22, 12
+
+
+def _text_w(t: str, size: float) -> float:
+    """文字の幅の見積もり（全角 = 字の大きさ、半角 = 0.55 倍）。字体に依らない（図の大きさを字体の有無で変えないため）。"""
+    return sum(size if ord(ch) > 0x2000 else size * 0.55 for ch in t)
+
+
+def _flow_wrap(t: str, size: float, width: float) -> list[str]:
+    """文節（tools/line_breaks.py の budoux）で折る。文節が無ければ字で。1 つの文節が幅を超えるときだけ字で折る。"""
+    try:
+        import line_breaks
+        units = line_breaks.phrases(t) or [t]
+    except Exception:   # budoux が無いときは字で折る
+        units = list(t)
+    lines, cur = [], ""
+    for u in units:
+        if _text_w(cur + u, size) > width and cur:
+            lines.append(cur)
+            cur = ""
+        while _text_w(u, size) > width:   # 長すぎる文節
+            k = max(1, next((i for i in range(len(u), 0, -1) if _text_w(u[:i], size) <= width), 1))
+            lines.append(u[:k])
+            u = u[k:]
+        cur += u
+    return lines + ([cur] if cur else [])
+
+
+def _flow_layout(steps: list[dict], title: str) -> tuple[list[tuple], int, int] | None:
+    """処理の流れの図の配置（箱ごとの ID・本文の行・補足の行・高さ、図の幅・高さ）。字体も Pillow も使わない。"""
     if len(steps) < 2:
+        return None
+    width = FLOW_BW - 2 * FLOW_PAD
+    boxes = []
+    for x in steps:
+        sub = "　".join(v for v in (f"誰が: {s(x.get('who'))}" if s(x.get("who")) else "",
+                                   f"データ: {'・'.join(s(d) for d in as_list(x.get('data')))}" if as_list(x.get("data")) else "") if v)
+        main = _flow_wrap(x["step"], 12, width)
+        subl = _flow_wrap(sub, 10, width) if sub else []
+        h = FLOW_PAD * 2 + len(main) * 17 + len(subl) * 14
+        boxes.append((x["id"], main, subl, max(h, 40)))
+    top = 36 if title else 12   # 題はシートの見出しの行に出すときは描かない（二重にしない）
+    H = top + sum(b[3] for b in boxes) + FLOW_GAP * (len(boxes) - 1) + 12
+    return boxes, top, H
+
+
+def flow_size(steps: list[dict], title: str, scale: float = 1.6) -> tuple[int, int] | None:
+    """flow_png が描く画像の大きさ（px）。字体と Pillow が無くても同じ値（Excel のセルの並びをこれで決める）。"""
+    lay = _flow_layout(steps, title)
+    return None if lay is None else (int(FLOW_W * scale), int(lay[2] * scale))
+
+
+def flow_png(steps: list[dict], title: str, scale: float = 1.6) -> bytes | None:
+    """処理の流れの図（上から下へ手順の箱と矢印。箱の左に ID）。Pillow と日本語の字体が無ければ None（表と文は残る）。
+    大きさは flow_size と同じ（折り返しは字体に依らない見積もりで決める）。"""
+    lay = _flow_layout(steps, title)
+    if lay is None:
         return None
     try:
         from PIL import Image, ImageDraw, ImageFont
@@ -406,41 +460,12 @@ def flow_png(steps: list[dict], title: str, scale: float = 1.6) -> bytes | None:
     ff = doc_map._font_file(str((ST.load().get("font") or {}).get("family_en") or "BIZ UDPGothic"))
     if ff is None:
         return None
+    boxes, top, H = lay
+    W, BW, X0, GAP, PAD = FLOW_W, FLOW_BW, FLOW_X0, FLOW_GAP, FLOW_PAD
     hexc = lambda n: "#" + ST.color(n)[-6:]   # noqa: E731
-    W, BW, X0, GAP, PAD = 640, 520, 90, 22, 12
     f_main = ImageFont.truetype(ff[0], int(12 * scale), index=ff[1])
     f_sub = ImageFont.truetype(ff[0], int(10 * scale), index=ff[1])
     f_id = ImageFont.truetype(ff[0], int(12 * scale), index=ff[1])
-
-    def wrap(t: str, font, width: float) -> list[str]:
-        """文節（tools/line_breaks.py の budoux）で折る。文節が無ければ字で。1 つの文節が幅を超えるときだけ字で折る。"""
-        try:
-            import line_breaks
-            units = line_breaks.phrases(t) or [t]
-        except Exception:   # budoux が無いときは字で折る
-            units = list(t)
-        lines, cur = [], ""
-        for u in units:
-            if font.getlength(cur + u) > width * scale and cur:
-                lines.append(cur)
-                cur = ""
-            while font.getlength(u) > width * scale:   # 長すぎる文節
-                k = max(1, next((i for i in range(len(u), 0, -1) if font.getlength(u[:i]) <= width * scale), 1))
-                lines.append(u[:k])
-                u = u[k:]
-            cur += u
-        return lines + ([cur] if cur else [])
-
-    boxes = []
-    for x in steps:
-        sub = "　".join(v for v in (f"誰が: {s(x.get('who'))}" if s(x.get("who")) else "",
-                                   f"データ: {'・'.join(s(d) for d in as_list(x.get('data')))}" if as_list(x.get("data")) else "") if v)
-        main = wrap(x["step"], f_main, BW - 2 * PAD)
-        subl = wrap(sub, f_sub, BW - 2 * PAD) if sub else []
-        h = PAD * 2 + len(main) * 17 + len(subl) * 14
-        boxes.append((x["id"], main, subl, max(h, 40)))
-    top = 36 if title else 12   # 題はシートの見出しの行に出すときは描かない（二重にしない）
-    H = top + sum(b[3] for b in boxes) + GAP * (len(boxes) - 1) + 12
     im = Image.new("RGB", (int(W * scale), int(H * scale)), "#ffffff")
     dr = ImageDraw.Draw(im)
     P = lambda x, y: (x * scale, y * scale)   # noqa: E731
@@ -469,14 +494,20 @@ def flow_png(steps: list[dict], title: str, scale: float = 1.6) -> bytes | None:
 
 
 def spec_extras(m, g: dict, sp: dict) -> list[tuple]:
-    """機能仕様のシートで言葉の説明の下に置く図と表: [("figure", 見出し, png) | ("table", 見出し, [(項目, 内容)])]。
+    """機能仕様のシートで言葉の説明の下に置く図と表: [("figure", 見出し, png か None, (幅, 高さ)) | ("table", 見出し, [(項目, 内容)])]。
     表は 2 列（ID か名前 → 内容）。言葉の説明の処理の流れと同じ ID（F1…）で行と箱をつなぐ。"""
     out: list[tuple] = []
     steps = flow_steps(sp)
     if steps and wants(sp, "flow", len(steps) >= 3):
-        png = flow_png([dict(x, who=m.who(x.get("who"))) if s(x.get("who")) else x for x in steps], "")
-        if png:
-            out.append(("figure", f"図 1　業務「{g['name']}」の処理の流れ（箱の F1… は上の処理の流れ・表 1 と同じ ID）", png))
+        fs = [dict(x, who=m.who(x.get("who"))) if s(x.get("who")) else x for x in steps]
+        size = flow_size(fs, "")
+        if size:   # 画像を作れない環境（字体が無い CI）でも見出しと行の並びは同じにする（render --check を合わせる）
+            png = flow_png(fs, "")
+            if png is None:
+                import sys
+                print(f"func_design: 業務「{g['name']}」の処理の流れの図を作れなかった（日本語の字体か Pillow が無い）。"
+                      "この環境で作った Excel はコミットしない", file=sys.stderr)
+            out.append(("figure", f"図 1　業務「{g['name']}」の処理の流れ（箱の F1… は上の処理の流れ・表 1 と同じ ID）", png, size))
         if any(isinstance(x, dict) and len(x) > 2 for x in steps):
             rows = []
             for x in steps:

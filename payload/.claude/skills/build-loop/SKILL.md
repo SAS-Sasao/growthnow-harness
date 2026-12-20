@@ -29,7 +29,7 @@ disable-model-invocation: true
 
 1. `uv run python tools/deploy_gate.py check --target <モード>` を回す（Actions の build-loop も、ループの前に Issue の本文で同じ検査を回す）
 2. **終了コードが 1 なら、その場で止める。** 出力の「足りないもの」と「先にやること」をそのまま人に見せ、Issue があれば `loop:blocked` を付けて同じ文をコメントする。`aws` で止まったときは、**先にインフラのリポジトリで `/infra-team --env aws` を回して AWS の環境を構築する**よう促す。モードを `local` に落として黙って続けない（人が `local` を選び直したときだけ続ける）
-3. 判定の材料は `docs/00-project/environments.yaml`（環境の記録。インフラのチームが反映のたびに書く）と `project.yaml` の `infra_repo`。この 2 つを AI が書き足して通してはいけない（環境の記録はインフラのチームだけが書く）
+3. 判定の材料は `docs/00-project/environments.yaml`（環境の記録。インフラのチームが反映のたびに書く）と `project.yaml` の `infra_repo`。Actions（`--ci`）ではさらに、vars・secrets（`poc` は `VERCEL_TOKEN`・`NEON_API_KEY` など）と道具（`poc` は Node.js 22 以上と npx で、Vercel CLI は `vercel@` の固定の版。`aws` は AWS CLI v2）の有無を見る。この 2 つを AI が書き足して通してはいけない（環境の記録はインフラのチームだけが書く）
 
 ## 1. 読む
 

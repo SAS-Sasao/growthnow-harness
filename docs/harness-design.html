@@ -524,7 +524,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tbody>
 <tr>
 <td><code>infra-architect</code></td>
-<td>確定した技術スタックと非機能要件から、環境の設計（<code>infra.yaml</code>）を書く。PoC は Vercel + Neon、本番は AWS</td>
+<td>アプリのリポジトリのインフラ設計（設計チームの原本。DOC-I02・I11・I12）を写して、環境の設計（<code>infra.yaml</code>。出典はインフラ設計の行の ID）を書く。値を新しく決めない。人が読む設計書は作らない（2026-12-20 オーナー決定）。PoC は Vercel + Neon、本番は AWS</td>
 </tr>
 <tr>
 <td><code>iac-engineer</code></td>
@@ -536,12 +536,18 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </tr>
 <tr>
 <td><code>deploy-engineer</code></td>
-<td>workflow を書き、反映の結果を確かめる（疎通・ヘルスチェック）</td>
+<td>workflow を書き、反映の結果を確かめる（疎通・ヘルスチェック）。疎通の後に、アプリのリポジトリの環境の記録に書く行を作る</td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li>反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）</li>
+<li>道具（AWS CLI v2・Terraform・Node.js・Vercel CLI・Neon CLI）は <code>tools/tool_check.py</code> が確かめる。版は固定し、足りなければ人の承認の後に利用者の場所へ、署名を確かめてから入れる（sudo なし。人がいない実行と Actions では入れない）。認証は設定しない</li>
+<li>
+<p>インフラのリポジトリに残す人が読むものは、plan のレビュー（PR）と実行・反映・疎通の記録（<code>docs/runs/</code>）だけ</p>
+</li>
+<li>
+<p>反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）</p>
+</li>
 <li>PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す</li>
 <li>手元で <code>terraform apply</code>・<code>terraform destroy</code>・<code>vercel --prod</code> は hooks が止める</li>
 </ul>

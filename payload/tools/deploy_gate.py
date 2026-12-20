@@ -11,6 +11,8 @@
      そのモードの環境があり、状態が「反映済み」で、URL・反映日・IaC の版・インフラのリポジトリの反映の記録がある
   2. aws は project.yaml の infra_repo（インフラのリポジトリ）がある
   3. Actions（--ci）では、環境の記録の github に書いた vars・secrets が、workflow から渡された環境変数に入っている（空でない）
+  4. Actions（--ci）では、デプロイに使う道具がある: poc は Node.js 22 以上と npx（Vercel CLI は版を固定して npx で呼ぶ。VERCEL_CLI）、
+     aws は AWS CLI v2（runner の image に入っている前提。入れずに版だけ見る）。手元のモードの判定では見ない（デプロイは Actions だけが行う）
 
 使い方:
   python tools/deploy_gate.py check --target aws            # 止まるなら終了コード 1 と、先にやること
@@ -47,6 +49,11 @@ DEFAULT_GITHUB = {
     "aws": {"environment": "production", "vars": ["AWS_DEPLOY_ROLE_ARN"], "secrets": []},
 }
 REQUIRED = [("url", "URL"), ("applied_on", "反映日"), ("iac_version", "IaC の版"), ("infra_run", "インフラのリポジトリの反映の記録")]
+# デプロイに使う道具（インフラのリポジトリの tools/tool_check.py の固定の版と同じにする。汎用版のテストが突き合わせる）
+VERCEL_VERSION = "69.5.1"
+VERCEL_CLI = f"vercel@{VERCEL_VERSION}"   # workflow deploy は npx --yes で毎回この版を呼ぶ
+NODE_MIN = "22.0.0"                       # Vercel CLI の npm の版が Node.js 22 以上を求める（https://vercel.com/docs/cli）
+TOOL_LABEL = {"node": "Node.js", "npx": "npx", "aws": "AWS CLI v2"}
 ISSUE_RE = re.compile(r"デプロイ先\s*[:：]\s*`?\s*(local|poc|aws)\b", re.I)
 
 
@@ -110,7 +117,45 @@ def github_needs(target: str, env: dict) -> dict:
             "secrets": [str(x) for x in (g.get("secrets") if isinstance(g.get("secrets"), list) else base.get("secrets", []))]}
 
 
-def check(root: pathlib.Path, target: str, ci: bool = False, environ: dict | None = None) -> dict:
+def _vt(v: str | None) -> tuple:
+    n = [int(x) for x in re.findall(r"\d+", v or "")[:3]]
+    return tuple(n + [0] * (3 - len(n))) if n else ()
+
+
+def probe_tool(name: str) -> str | None:
+    """道具の版（無ければ None。npx は在れば "ok"）。"""
+    import shutil
+    exe = shutil.which(name)
+    if not exe:
+        return None
+    if name == "npx":
+        return "ok"
+    args = {"node": ["--version"], "aws": ["--version"]}[name]
+    try:
+        r = subprocess.run([exe, *args], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(r"(?:aws-cli/|v)?(\d+\.\d+\.\d+)", (r.stdout or "") + (r.stderr or ""))
+    return m.group(1) if m else None
+
+
+def tool_missing(target: str, probe=probe_tool) -> list[str]:
+    """Actions でデプロイに使う道具の足りないもの（人が読む文）。"""
+    out = []
+    if target == "poc":
+        v = probe("node")
+        if not v or _vt(v) < _vt(NODE_MIN):
+            out.append(f"Node.js が {NODE_MIN} 以上でない（{v or '無い'}）。workflow の setup-node の版を確かめる（{VERCEL_CLI} が求める）")
+        if not probe("npx"):
+            out.append(f"npx が無い（{VERCEL_CLI} を呼べない）")
+    elif target == "aws":
+        v = probe("aws")
+        if not v or _vt(v) < (2,):
+            out.append(f"AWS CLI v2 が無い（{v or '無い'}）。runner の image に入っている前提が崩れた。workflow で版を固定して入れる step を足す")
+    return out
+
+
+def check(root: pathlib.Path, target: str, ci: bool = False, environ: dict | None = None, probe=probe_tool) -> dict:
     """{target, ok, missing, env, hint}。missing は足りないものの文（人が読む）。"""
     environ = os.environ if environ is None else environ
     if target not in MODES:
@@ -148,6 +193,7 @@ def check(root: pathlib.Path, target: str, ci: bool = False, environ: dict | Non
                 if not _s(environ.get(name)):
                     missing.append(f"GitHub の {'変数' if kind == 'vars' else 'secret'} {name} が無い（environment「{need['environment']}」か"
                                    "リポジトリに置く。インフラのチームが用意する）")
+        missing += tool_missing(target, probe)
     where = f"インフラのリポジトリ（{repo}）" if repo else "インフラのリポジトリ"
     hint = (f"先に{where}で `/infra-team --env {INFRA_ENV[target]}` を回して {LABEL[target]} の環境を"
             f"{'構築' if target == 'aws' else '用意'}し、反映の記録をこのリポジトリの {ENV_FILE} に書いてもらう"

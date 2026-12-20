@@ -208,10 +208,13 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 
 | 担当 | やること |
 |---|---|
-| `infra-architect` | 確定した技術スタックと非機能要件から、環境の設計（`infra.yaml`）を書く。PoC は Vercel + Neon、本番は AWS |
+| `infra-architect` | アプリのリポジトリのインフラ設計（設計チームの原本。DOC-I02・I11・I12）を写して、環境の設計（`infra.yaml`。出典はインフラ設計の行の ID）を書く。値を新しく決めない。人が読む設計書は作らない（2026-12-20 オーナー決定）。PoC は Vercel + Neon、本番は AWS |
 | `iac-engineer` | IaC を書く（`envs/`・`modules/`）。何で書くかは cc-sier の N41 で未決のため、Terraform を仮置きにする |
 | `infra-reviewer` | plan の差分を、セキュリティ・コスト・壊す変更の観点で見る（読むだけ） |
-| `deploy-engineer` | workflow を書き、反映の結果を確かめる（疎通・ヘルスチェック） |
+| `deploy-engineer` | workflow を書き、反映の結果を確かめる（疎通・ヘルスチェック）。疎通の後に、アプリのリポジトリの環境の記録に書く行を作る |
+
+- 道具（AWS CLI v2・Terraform・Node.js・Vercel CLI・Neon CLI）は `tools/tool_check.py` が確かめる。版は固定し、足りなければ人の承認の後に利用者の場所へ、署名を確かめてから入れる（sudo なし。人がいない実行と Actions では入れない）。認証は設定しない
+- インフラのリポジトリに残す人が読むものは、plan のレビュー（PR）と実行・反映・疎通の記録（`docs/runs/`）だけ
 
 - 反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）
 - PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す

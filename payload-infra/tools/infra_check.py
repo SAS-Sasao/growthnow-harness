@@ -6,7 +6,7 @@
   I2  infra.yaml の環境ごとに envs/{環境}/ がある
   I3  秘密情報らしき文字列が IaC・workflow・infra.yaml に無い
   I4  tfvars・tfstate がリポジトリに無い
-  I5  出典（source）の無い環境（警告）
+  I5  出典（source。アプリのリポジトリのインフラ設計の行の ID）の無い環境（警告）
 終了コード: エラーが 1 件でもあれば 1。
 """
 from __future__ import annotations
@@ -53,7 +53,7 @@ def main() -> int:
             if not (ROOT / "envs" / name).is_dir():
                 errs.append(f"I2 環境 {name} の envs/{name}/ が無い")
             if not e.get("source"):
-                warns.append(f"I5 環境 {name} の値に出典（source）が無い")
+                warns.append(f"I5 環境 {name} の値に出典（source。アプリのリポジトリのインフラ設計の行の ID）が無い")
     for p in list(ROOT.glob("envs/**/*")) + list(ROOT.glob("modules/**/*")) + list(ROOT.glob(".github/workflows/*")) + [infra]:
         if not p.is_file() or ".terraform" in p.parts:
             continue

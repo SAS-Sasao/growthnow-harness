@@ -25,6 +25,8 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.9.8   # 仮（確かめていない）
+      - name: 道具の版（入れずに確かめる。tools/tool_check.py）
+        run: python3 tools/tool_check.py check --env ${{ matrix.env }} --ci
       - name: 検査
         run: python3 tools/infra_check.py
       - name: fmt と validate

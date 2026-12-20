@@ -8,4 +8,5 @@
 - 鍵は OIDC（AWS）と workflow の secret（Vercel・Neon）にだけ置く。tfvars・tfstate・`.env` を作らない・読まない・コミットしない。state は remote の backend
 - プロバイダとモジュールの版は固定する。確かめていない版は「仮」とコメントに書く
 - 壊す変更（DB の作り直し・置き換え・削除）が plan に出たら止め、PR に `db:destructive` か理由を書いて人に回す
-- 値（インスタンスの大きさ・台数・バックアップの日数）は `infra.yaml` に出典（アプリのリポジトリの NF の ID）を付けて書く
+- 値（インスタンスの大きさ・台数・バックアップの日数）は、アプリのリポジトリのインフラ設計の値を `infra.yaml` に写し、出典（`source`）にインフラ設計の行の ID を書く。インフラ設計に無い値は決めずに問合せに回す（二重に設計しない）
+- 道具（AWS CLI・Terraform・Vercel CLI・Neon CLI）は `tools/tool_check.py` で版を固定して確かめる。入れるのは人の承認の後・利用者の場所・署名を確かめてから。認証は設定しない

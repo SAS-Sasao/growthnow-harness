@@ -371,6 +371,8 @@ uv run python tools/deploy_gate.py smoke --target poc --md  # 手元で疎通と
 
 `aws` の job は `deploy/aws.sh`（`release-engineer` が書く。中身は案件の技術スタックで決まる）を呼ぶ。無ければ止まる。
 
+Actions のフェーズゲート（`--ci`）は道具も見る: `poc` は Node.js 22 以上と npx（Vercel CLI は `vercel@69.5.1` に固定して npx で呼ぶ。トークンは環境変数 `VERCEL_TOKEN` で渡し、`--token` は使わない）、`aws` は AWS CLI v2（runner の image に入っている前提。無ければ止まる）。Vercel CLI の版はインフラのリポジトリの `tool_check.py` と同じにし、汎用版のテストが突き合わせる。
+
 ```bash 案件のリポジトリ
 gh issue create --template build-loop.md --title "実装: {feature の名前}"
 gh issue edit {Issue 番号} --add-label loop:run    # Actions のループが動き出す
@@ -378,7 +380,26 @@ gh issue edit {Issue 番号} --add-label loop:run    # Actions のループが�
 
 ### 4.7 インフラ（インフラのリポジトリ）
 
-インフラのリポジトリで `/infra-team` を実行する。環境（PoC は Vercel + Neon / AWS）と上限を聞かれる。
+インフラのリポジトリで `/infra-team` を実行する。最初に道具を確かめ、そのあと環境（PoC は Vercel + Neon / AWS）と上限を聞かれる。
+
+**道具の確かめと用意**（2026-12-20。`tools/tool_check.py`）: 足りない道具は、何を・どこから・どう確かめて・どこへ入れるかを見せて承認を求めてくる。承認したものだけ、sudo を使わずに利用者の場所（コマンドは `~/.local/bin`）へ入れる。人がいない実行（ヘッドレス）と Actions では入れずに止まる／版だけを見る。認証（`aws configure sso`・`vercel login`・`neon login`・トークン）は設定しないので、手元で要るときは人が用意する。
+
+| 道具 | 固定の版 | 使う環境 | 入れ方と確かめ方 | Actions |
+|---|---|---|---|---|
+| AWS CLI v2 | 2.44.0 | aws | 版つきの zip（`awscli-exe-linux-{x86_64,aarch64}-2.44.0.zip`）の PGP の署名を、汎用版に入れた公開鍵（指紋 `FB5D B77F D5C1 18B8 0511 ADA8 A631 0ACC 4672 475C`。鍵の期限は 2027-07-01）で確かめ、`./aws/install -i ~/.local/aws-cli -b ~/.local/bin` | runner の image に入っている（入れずに版だけ見る） |
+| Terraform | 1.9.8（workflow の版と同じ） | 両方 | `SHA256SUMS` の PGP の署名（HashiCorp の鍵。指紋 `C874 011F 0AB4 0511 0D02 1055 3436 5D94 72D7 468F`）と checksum を確かめ、`~/.local/share/terraform/1.9.8/` | workflow の setup-terraform が入れる |
+| Node.js | 22 以上 | poc | 入れない（人が nvm などで入れる）。Vercel CLI が 22 以上を求める | 見ない（インフラの workflow では使わない） |
+| Vercel CLI（npm の `vercel`）・Neon CLI（npm の `neonctl`。`neon` の名前も入る） | 69.5.1・9.22.2 | poc | `~/.local/share/infra-tools/npm` に npm で版を固定して入れ、`npm audit signatures`（registry の署名）が通ってから `~/.local/bin` につなぐ | 見ない（インフラの workflow では使わない） |
+
+```bash インフラのリポジトリ
+python3 tools/tool_check.py check --env all            # 足りなければ終了コード 1
+python3 tools/tool_check.py plan --env aws             # 何をどこへ入れるか
+python3 tools/tool_check.py install --tool aws --yes   # 人が承認した後だけ
+```
+
+公式の手順（2026-12-20 に原文を curl で確かめた）: AWS CLI https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html ・ https://docs.aws.amazon.com/cli/latest/userguide/getting-started-version.html ／ Terraform の確かめ方 https://developer.hashicorp.com/well-architected-framework/operational-excellence/verify-hashicorp-binary ／ Vercel CLI https://vercel.com/docs/cli ・ https://vercel.com/docs/cli/global-options ／ Neon CLI https://neon.com/docs/reference/cli-install ／ npm の署名の確かめ https://docs.npmjs.com/cli/v11/commands/npm-audit ／ runner の image https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md
+
+人が読むインフラの設計書は、アプリのリポジトリの `deliverables/60-infra/`（設計チームが作る）。インフラのリポジトリには、plan のレビュー（PR）と実行・反映・疎通の記録（`docs/runs/`）だけが残る。
 
 ```bash インフラのリポジトリ
 cd ~/{name}-infra
@@ -632,6 +653,7 @@ timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で�
 - `spec-release` の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに `--release spec` が凍結しない feature の分で落ちないか
 - 状態遷移の判断のひし形・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない
 - インフラ方針書・インフラ設計書・環境一覧・パラメータシートは、試しの案件の写しに架空の値を入れて描いただけ（LibreOffice と Chromium で見た。本物の PowerPoint・Excel では見ていない）。インフラのリポジトリがインフラ設計を写す手順と、環境の記録を直す PR を出す手順は動かしていない
+- 道具の用意（`tool_check.py install`）は、手元の仮の HOME（WSL の Ubuntu・x86_64）で 4 つとも入れて署名と版を確かめた。arm64・Mac・本物の HOME では試していない。Actions の `check --ci` は GitHub の上で動かしていない（setup-terraform の wrapper の出力で版を読めるかは未確認）
 - 実装チームのデプロイ（workflow `deploy`・`build-loop` のフェーズゲートの step）は GitHub の上で動かしていない。Vercel・AWS への実際のデプロイと、`deploy/aws.sh` の中身は未確認。フェーズゲートはインフラのリポジトリの状態を直接は見ない（環境の記録だけを見る）
 - PJ の目標と運営（`project_goals`・`management`）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（O1 のエラーになる）。エスカレーションと文書管理の図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）
 - 見積の算出（`/estimate`・`tools/estimate.py`）は試しの案件の写しでだけ回した。Skill を人と対話で回したことは無い。作業日数の既定値は架空の目安で、実績と比べていない。WBS の L5 の行との突き合わせ（K3）は、L5 の行を持つ WBS の原本でまだ確かめていない

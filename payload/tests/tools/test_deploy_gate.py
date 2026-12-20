@@ -71,7 +71,7 @@ def test_aws_ready_passes_and_ci_checks_vars(tmp_path):
     assert dg.check(tmp_path, "aws")["ok"]
     res = dg.check(tmp_path, "aws", ci=True, environ={})
     assert not res["ok"] and any("AWS_DEPLOY_ROLE_ARN" in m for m in res["missing"])
-    assert dg.check(tmp_path, "aws", ci=True, environ={"AWS_DEPLOY_ROLE_ARN": "arn:aws:iam::123456789012:role/deploy"})["ok"]
+    assert dg.check(tmp_path, "aws", ci=True, environ={"AWS_DEPLOY_ROLE_ARN": "arn:aws:iam::123456789012:role/deploy"}, probe=TOOLS_OK)["ok"]
 
 
 def test_poc_stops_without_vercel_neon(tmp_path):
@@ -89,7 +89,7 @@ def test_poc_stops_without_vercel_neon(tmp_path):
 def test_record_github_overrides_defaults(tmp_path):
     project(tmp_path)
     record(tmp_path, [{**AWS_READY, "github": {"environment": "production", "vars": ["MY_ROLE"], "secrets": []}}])
-    assert dg.check(tmp_path, "aws", ci=True, environ={"MY_ROLE": "x"})["ok"]
+    assert dg.check(tmp_path, "aws", ci=True, environ={"MY_ROLE": "x"}, probe=TOOLS_OK)["ok"]
 
 
 def test_issue_body_mode(tmp_path):
@@ -195,3 +195,41 @@ def test_project_default_mode(tmp_path):
     assert dg.main(["--root", str(tmp_path), "check"]) == 1   # 既定が aws でも、環境が無ければ止める
     shipped = yaml.safe_load((ROOT / "project.yaml").read_text(encoding="utf-8"))
     assert shipped["run"]["deploy"] == "local"
+
+
+TOOLS_OK = {"node": "24.24.0", "npx": "ok", "aws": "2.44.0"}.get
+POC_ENV = {"VERCEL_TOKEN": "t", "VERCEL_ORG_ID": "o", "VERCEL_PROJECT_ID": "p", "NEON_PROJECT_ID": "n", "NEON_API_KEY": "k"}
+
+
+def test_ci_poc_checks_node_and_npx(tmp_path):
+    project(tmp_path)
+    record(tmp_path, [POC_READY])
+    assert dg.check(tmp_path, "poc", ci=True, environ=POC_ENV, probe=TOOLS_OK)["ok"]
+    res = dg.check(tmp_path, "poc", ci=True, environ=POC_ENV, probe={"node": "20.19.0", "npx": "ok"}.get)
+    assert not res["ok"] and any("Node.js" in m and "22.0.0" in m for m in res["missing"])
+    res = dg.check(tmp_path, "poc", ci=True, environ=POC_ENV, probe={"node": "24.0.0"}.get)
+    assert any("npx" in m for m in res["missing"])
+    # 手元の判定では道具を見ない（デプロイは Actions だけ）
+    assert dg.check(tmp_path, "poc", probe=lambda n: None)["ok"]
+
+
+def test_ci_aws_checks_cli_v2(tmp_path):
+    project(tmp_path)
+    record(tmp_path, [AWS_READY])
+    env = {"AWS_DEPLOY_ROLE_ARN": "arn:aws:iam::123456789012:role/deploy"}
+    res = dg.check(tmp_path, "aws", ci=True, environ=env, probe={"aws": "1.33.0"}.get)
+    assert not res["ok"] and any("AWS CLI v2" in m for m in res["missing"])
+    assert not dg.check(tmp_path, "aws", ci=True, environ=env, probe=lambda n: None)["ok"]
+
+
+def test_deploy_workflow_pins_vercel_and_node():
+    import yaml
+    wf = (dg.ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
+    assert "vercel@latest" not in wf and dg.VERCEL_CLI in wf
+    data = yaml.safe_load(wf)
+    steps = data["jobs"]["poc"]["steps"]
+    node = [s for s in steps if str(s.get("uses", "")).startswith("actions/setup-node")]
+    assert node and dg._vt(str(node[0]["with"]["node-version"])) >= dg._vt(dg.NODE_MIN)
+    names = [s.get("name", "") or s.get("uses", "") for s in steps]
+    assert names.index(node[0]["uses"]) < next(i for i, n in enumerate(names) if "フェーズゲート" in n)
+

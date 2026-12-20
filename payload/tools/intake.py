@@ -23,6 +23,9 @@
   どの発言も入力の整理（intake.yaml。RFP 対応表の「入力の整理」）に、どのファイルの何行目かとともに残す
 - 知らせ: 客先が足した行・列、問合せ一覧に無い INQ 番号、当てられなかった発言（plan.json の inq に人が書けば取り込む）
 
+同じものを 2 回置いても二重に書かない（2026-12-21 試しの写しで見つけた）: 入力の整理に元のファイル（done/{日時}/ を除く）と行と本文が同じ行が
+あるか、決定・課題・問合せ（と候補）に本文が同じ行があれば「取り込み済み」として飛ばし、案に件数と行き先の ID を出す。
+人が確かめる（confirm）のまま書かなかった回答だけは案に出し続ける（入力の整理の行は足さない）。
 --apply で書くのは、問合せ一覧の回答した行の answer・status と、決定・課題・入力の整理・候補の行の追加だけ。
 書く前後で原本を読み直し、狙った項目以外が変わっていないことを確かめる（確かめられなければ書かない）。
 作り直しの前後の生成物を比べ、変わった生成物が「書いた原本を使う文書」だけであることを確かめる（理由の無い変化を数えて出す）。
@@ -366,6 +369,36 @@ def width_of(text: str, prefix: str, default: int) -> int:
     return len(m.group(1)) if m else default
 
 
+def _src_key(file: str) -> str:
+    """入力の整理の source.file から、取り込みの日時のフォルダを除いた部分（minutes/2027-06-04_定例.md）。"""
+    f = str(file or "").replace("\\", "/")
+    f = re.sub(r"^\{done\}/", "", f)
+    return re.sub(r"^.*?/" + re.escape(DONE) + r"/[^/]+/", "", f)
+
+
+def taken_index(root: pathlib.Path) -> dict:
+    """取り込み済みの判定に使う索引（同じ取り込みを 2 回回しても二重に書かないため）:
+    records 入力の整理の (元のファイル・行・正規化した本文) → IN / dec 決定の正規化した本文 → DC /
+    issue 課題の正規化した本文 → IS / q 問合せと問合せの候補の正規化した問い → INQ か候補の ID。"""
+    out: dict[str, dict] = {"records": {}, "dec": {}, "issue": {}, "q": {}}
+    for r in items_of(load(root, FILES["intake"])):
+        for s_ in r.get("source") or []:
+            if isinstance(s_, dict) and s_.get("file"):
+                out["records"][(_src_key(s_["file"]), str(s_.get("loc") or ""), norm(r.get("text")))] = str(r.get("id"))
+    for r in items_of(load(root, FILES["dec"])):
+        out["dec"].setdefault(norm(r.get("decision")), str(r.get("id")))
+    for r in items_of(load(root, FILES["risk"])):
+        out["issue"].setdefault(norm(r.get("text")), str(r.get("id")))
+    rows = items_of(load(root, FILES["inq"]))
+    if (root / INQ.CAND_DIR).is_dir():
+        for cf in sorted((root / INQ.CAND_DIR).glob("*.yaml")):
+            rows += items_of(yaml.safe_load(cf.read_text(encoding="utf-8")) or {})
+    for r in rows:
+        if r.get("question"):
+            out["q"].setdefault(norm(r.get("question")), str(r.get("id")))
+    return out
+
+
 def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dict:
     inq_doc = load(root, FILES["inq"])
     inq_rows = {str(r["id"]): r for r in items_of(inq_doc) if r.get("id")}
@@ -381,9 +414,15 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
     ix = Index(root)
     shown = shown_answer(root, load(root, FILES["people"]))
     plan = {"people": {r["id"]: r.get("label") or r.get("role") or r["id"] for r in pp.rows}, "made": today, "files": [], "answers": [], "candidates": [], "decisions": [], "issues": [], "records": [],
-            "requirements": [], "notices": [], "unsorted": [], "unchanged": [],
+            "requirements": [], "notices": [], "unsorted": [], "unchanged": [], "taken": [],
             "docs_of": {k: ix.docs_of.get(FILES[k], []) for k in ("inq", "dec", "risk", "intake")}}
     by_inq: dict[str, dict] = {}
+    taken = taken_index(root)
+
+    def already(where, what, text, hit) -> bool:
+        if hit:
+            plan["taken"].append(f"{where}: {what}「{text}」は取り込み済み（{hit}）")
+        return bool(hit)
 
     def answer(inq, text, on, by, by_text, src, where, rel, record=None):
         cur = inq_rows.get(inq) if inq else None
@@ -406,24 +445,30 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
         ent = {"key": f"A-{len(plan['answers']) + 1:02d}", "status": status, "note": note, "inq": inq,
                "question": (cur or {}).get("question", ""), "text": text, "answered_on": on, "by": by, "by_text": by_text,
                "source": src, "from": {"file": rel, "where": where}, "old": {"status": (cur or {}).get("status"), "answer": old_text},
+               "reflected_to": (cur or {}).get("reflected_to") or [],
                "impacts": impacts, "checked": checked, "record": record,
                "docs": ix.docs_of.get(FILES["inq"], [])}
         plan["answers"].append(ent)
         if inq and status == "ok":
             by_inq[inq] = ent
-        for q in ASK_RE.findall(text):   # 回答が新しい問いを生む
-            candidate("不明確", f"{inq or '問合せ'} の回答に「{q.strip()}」とある。確かめる", f"回答（{where}）に問いがある",
-                      [b for b in ((cur or {}).get("blocks") or [])], where, rel, record, "（回答から）")
+        for q in ASK_RE.findall(text):   # 回答が新しい問いを生む。問いの文をそのまま問いにし、元の問合せは理由と出典に持たせる
+            q = q.strip()
+            if already(where, "回答の中の問い", q, taken["q"].get(norm(q))):
+                continue
+            candidate("不明確", q, f"{inq + ' の' if inq else ''}回答（{where}）の中の問い", [b for b in ((cur or {}).get("blocks") or [])],
+                      where, rel, record, "（回答から）", source=[inq] if inq else [])
         return ent
 
-    def candidate(kind, question, reason, blocks, where, rel, record=None, tag="", proposal=""):
+    def candidate(kind, question, reason, blocks, where, rel, record=None, tag="", proposal="", source=None):
         cid = seq["C"].next()
         row = {"id": cid, "kind": kind if kind in inq_kinds or not inq_kinds else "抜け", "question": question}
         if proposal:
             row["proposal"] = proposal
         row |= {"reason": reason, "blocks": [b for b in blocks if b], "stage": "要件", "due": "TBD"}
-        if record:
-            row["source"] = [record]
+        src = ([record] if record else []) + [x for x in source or [] if x]
+        if src:
+            row["source"] = src
+        taken["q"].setdefault(norm(question), cid)   # 同じ回の中の重なりも 1 つに
         plan["candidates"].append({"key": cid, "status": "ok", "row": row, "from": {"file": rel, "where": where}, "tag": tag})
         return cid
 
@@ -446,6 +491,8 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
                 rid = str(c.get("id") or "").strip()
                 if not rid:
                     q = str(c.get("question") or c.get("answer") or " ".join(str(v) for v in r["extra"].values())).strip()
+                    if q and already(where, "客先が足した行", q, taken["q"].get(norm(q))):
+                        continue
                     if q:
                         plan["notices"].append(f"{where}: 客先が行を足している（ID なし）。問合せの候補にした")
                         candidate(str(c.get("kind") or "抜け"), q, f"客先が問合せ一覧の Excel に足した行（{where}）", [], where, rel,
@@ -489,6 +536,19 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
                 if k == "other":
                     plan["unsorted"].append({"file": rel, "line": it["line"], "text": it["text"]})
                     continue
+                hit = taken["records"].get(("minutes/" + f.name, f"{it['line']} 行目", norm(it["text"])))
+                if k != "answer" and already(where, KIND_JA[k], it["text"], hit):
+                    continue
+                if k == "decision" and already(where, "決定", text, taken["dec"].get(norm(text))):
+                    continue
+                if k == "homework":
+                    hw = re.sub(r"[（(]\s*(担当|期限)[:：].*?[）)]\s*$", "", it["text"]).strip()
+                    if already(where, "課題", hw, taken["issue"].get(norm(hw))):
+                        continue
+                if k == "requirement":
+                    rq = f"会議（{meeting}・{on}）で「{text}」との要望が出ました。要件に足しますか？（範囲と費用に影響します）"
+                    if already(where, "要望", text, taken["q"].get(norm(rq))):
+                        continue
                 rec_id = seq["IN"].next()
                 rec = {"id": rec_id, "kind": KIND_JA[k], "sort": "内容", "text": it["text"],
                        "source": [{"file": "{done}/minutes/" + f.name, "loc": f"{it['line']} 行目"}]}
@@ -496,15 +556,17 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
                 if k == "answer":
                     body = answer_text(text)
                     src = f"議事録「{m['title']}」（{on}）の発言（{f.name} の {it['line']} 行目）"
-                    ent = answer(inq, body, on, sh, sp, src, where, rel, rec_id)
+                    ent = answer(inq, body, on, sh, sp, src, where, rel, hit or rec_id)
                     if inq:
                         to.append(inq)   # 行き先は問合せ（inquiry で指すと blocks とのそろえ〈B1〉の対象になる）
-                    if ent is None:
+                    if ent is None or hit:   # 原本と同じ回答・入力の整理に残してある発言（回答は人が確かめるまで案に出し続ける）は記録を足さない
                         seq["IN"].n -= 1
+                        if hit and ent is not None:
+                            plan["taken"].append(f"{where}: 回答の発言は入力の整理に取り込み済み（{hit}）。回答の案だけ出し直した")
                         continue
                 elif k == "requirement":
                     impacts, checked = ix.assess(text, [inq] if inq else [])
-                    cid = candidate("抜け", f"会議（{meeting}・{on}）で「{text}」との要望が出ました。要件に足しますか？（範囲と費用に影響します）",
+                    cid = candidate("抜け", rq,
                                     f"議事録の要望（{where}）", [e["id"] for e in impacts], where, rel, rec_id, "（要望）",
                                     "変更の管理の手続きで範囲に入れるかを決め、入れるなら機能要件・画面に足す")
                     to.append(cid)
@@ -529,15 +591,22 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
                     iid = seq["IS"].next()
                     lab = re.split(r"[（(、]", body)[0].strip()
                     row = {"id": iid, "kind": "課題", "text": body}
+                    need_label = False
                     if len(body) > 40 and lab != body and len(lab) <= LABEL_MAX:
                         row["label"] = lab   # 図の短い名前（40 字を超える文。spec_check S1）。合わなければ人が plan.json で直す
+                    elif len(body) > 40:
+                        need_label = True    # 短い名前を作れない。案で知らせ、人が plan.json の row.label に書く
                     row |= {"due": iso(due_m.group(1)) if due_m else "TBD",
                            "owner": pp.match(owner_t) or owner_t or "TBD", "status": "未着手", "source": [rec_id]}
                     if INQ_ID.findall(text):
                         row["inquiry"] = INQ_ID.findall(text)
                     impacts, checked = ix.assess(text, INQ_ID.findall(text))
                     plan["issues"].append({"key": iid, "status": "ok", "row": row, "from": {"file": rel, "where": where},
-                                           "impacts": impacts, "checked": checked, "docs": ix.docs_of.get(FILES["risk"], [])})
+                                           "impacts": impacts, "checked": checked, "docs": ix.docs_of.get(FILES["risk"], []),
+                                           "need_label": need_label})
+                    if need_label:
+                        plan["notices"].append(f"{where}（{iid}）: 課題の文が {len(body)} 字で、短い名前（label。{LABEL_MAX} 字まで）を作れない。"
+                                               "label を足す（plan.json の row.label に書いてから --apply。無いと図で切れ、spec_check S1 が出る）")
                     to.append(iid)
                 if to:
                     rec["to"] = to
@@ -557,7 +626,8 @@ def plan_md(plan: dict) -> str:
          f"- 作った日: {plan['made']}",
          "- 置いたもの: " + "・".join(pathlib.PurePosixPath(f["file"]).name for f in plan["files"]),
          f"- 問合せの回答 {c['answers']} 件（そのまま書ける {c['answers_ok']} 件・人が確かめる {c['answers_confirm']} 件・当てられない {c['answers_unmatched']} 件）"
-         f"・問合せの候補 {c['candidates']} 件・決定 {c['decisions']} 件・課題 {c['issues']} 件・入力の整理 {c['records']} 件",
+         f"・問合せの候補 {c['candidates']} 件・決定 {c['decisions']} 件・課題 {c['issues']} 件・入力の整理 {c['records']} 件"
+         + (f"・取り込み済みで飛ばした {len(plan.get('taken') or [])} 件" if plan.get("taken") else ""),
          "- 原本の要件の項目は書き換えない。「影響の候補」は回答・発言とのつながり（根拠）を示せる項目だけで、見直すのは人・/doc-talk・担当のチーム",
          "- 書かない行は plan.json の status を skip に、当てられない回答は inq に INQ 番号を書いて `--apply --plan out/intake/plan.json`", ""]
     if plan["notices"]:
@@ -585,6 +655,8 @@ def plan_md(plan: dict) -> str:
                 r = x["row"]
                 extra = f"（担当 {plan.get('people', {}).get(r.get('owner'), r.get('owner'))}・期限 {r.get('due')}）" if key == "issues" else f"（{r.get('decided_on')}・{r.get('decided_by')}）"
                 L += [f"### {x['key']}（{x['status']}）{r[col]}{extra}", "", f"- どこから: {x['from']['where']}"]
+                if x.get("need_label"):
+                    L.append(f"- label を足す: 文が 40 字を超え、短い名前を作れなかった（plan.json の row.label に {LABEL_MAX} 字までで書く）")
                 L += impact_md(x)
     if plan["requirements"]:
         L += ["## 議事録の要望（問合せの候補にした。要件の変更の案）", ""]
@@ -595,14 +667,31 @@ def plan_md(plan: dict) -> str:
         L += [f"| {x['key']} | {x['row']['kind']} | {x['row']['text']} | {'・'.join(x['row'].get('to') or x['row'].get('inquiry') or [])} |" for x in plan["records"]] + [""]
     if plan["unsorted"]:
         L += ["## 分けなかった発言（議題・説明など。取り込まない）", ""] + [f"- {pathlib.PurePosixPath(u['file']).name} の {u['line']} 行目: {u['text']}" for u in plan["unsorted"]] + [""]
+    if plan.get("taken"):
+        tk = plan["taken"]
+        L += [f"## 取り込み済みで飛ばした {len(tk)} 件（書かない）", "",
+              "前に取り込んだ発言・行と、元のファイルと行と本文（空白を除く）が同じか、決定・課題・問合せの本文が同じもの。", ""]
+        L += [f"- {x}" for x in tk] + [""]
     if plan["unchanged"]:
         u = plan["unchanged"]
         L += ["## 原本と同じだった回答（書かない）", "", f"- {len(u)} 件（{u[0]}" + (f" ほか {len(u) - 1} 件" if len(u) > 1 else "") + "。全件は plan.json）", ""]
     L += ["## PR の本文の材料", "", "- 取り込んだもの: " + "・".join(pathlib.PurePosixPath(f["file"]).name for f in plan["files"]),
           "- 回答を入れた問合せ: " + "・".join(a["inq"] for a in plan["answers"] if a["status"] == "ok" and a["inq"]),
           f"- 新しい問合せの候補 {c['candidates']} 件・決定 {c['decisions']} 件・課題 {c['issues']} 件",
-          "- 案のまま残したもの: 影響の候補（上の各表）・人が確かめる回答・当てられない発言", ""]
+          "- 案のまま残したもの: 影響の候補（上の各表）・人が確かめる回答・当てられない発言" + left_over(plan), ""]
     return "\n".join(L)
+
+
+def left_over(plan: dict) -> str:
+    """取り込みの後に spec_check が出す、人が埋める残り（C1 回答済みの問合せに反映先が無い・C2 決定の影響先が空）。"""
+    c1 = [a["inq"] for a in plan["answers"] if a["status"] == "ok" and a.get("inq") and not a.get("reflected_to")]
+    c2 = [x["key"] for x in plan["decisions"] if x["status"] == "ok" and not x["row"].get("affects")]
+    out = ""
+    if c1:
+        out += f"・反映先（reflected_to）がまだ無い回答済みの問合せ {'・'.join(c1)}（spec_check C1。反映した原本の ID を書く）"
+    if c2:
+        out += f"・影響先（affects）が空の決定 {'・'.join(c2)}（spec_check C2。決定が変える原本の ID を書く）"
+    return out
 
 
 def ix_docs(plan: dict, key: str) -> list[str]:

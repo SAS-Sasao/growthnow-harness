@@ -1508,15 +1508,17 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
     """成果物の関連の図（SVG。拡大縮小は他の図と同じ .fig の仕組み）。箱を押すとその文書の HTML へ。"""
     if not MAP or not MAP.get("order"):
         return ""
-    lay = doc_map.layout(MAP)
+    mm = doc_map.fold(MAP, focus) if focus else MAP   # 文書の位置づけ: この文書の前後の列だけを開く（スライドと同じ）
+    lay = doc_map.layout(mm)
     here = posixpath.dirname(at) or "."
 
     def link(i):
         h = DOC_HTML.get(i)
         return posixpath.relpath(h, here) if h else None
-    svg = doc_map.svg(lay, MAP, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=uid)
+    svg = doc_map.svg(lay, mm, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=uid)
+    # 幅に合わせて縮めるが、字が読める大きさ（元の 0.8 倍）より小さくはしない（それより狭い画面では横にスクロールする）
     svg = svg.replace(f'width="{lay["w"] + 16:.0f}" height="{lay["h"] + 16:.0f}" ',
-                      f'style="width:100%;height:auto;max-width:{(lay["w"] + 16) * 1.35:.0f}px;display:block;margin:6px auto" ', 1)
+                      f'style="width:100%;min-width:{(lay["w"] + 16) * 0.8:.0f}px;height:auto;max-width:{(lay["w"] + 16) * 1.35:.0f}px;display:block;margin:6px auto" ', 1)
     cap = ("この図で分かること: 成果物がどのフェーズで作られ、どの文書の内容がどの文書に引き継がれるか。"
            + ("太い枠がこの文書。" if focus else "箱を押すとその文書を開く。"))
     return (f'<figure class="fig"><div class="fig-scroll" style="overflow-x:auto">{svg}</div>'
@@ -1526,7 +1528,7 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
 def position_html(d: dict, at: str) -> str:
     if not MAP or d["id"] not in MAP.get("docs", {}):
         return ""
-    text = "".join(doc_map.position_text(MAP, d["id"]))
+    text = "".join(doc_map.position_text(MAP, d["id"], folded=bool(doc_map.fold(MAP, d["id"]).get("folded"))))
     return f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>{map_figure_html(at, d["id"], uid="dp")}'
 
 

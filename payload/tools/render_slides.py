@@ -3074,9 +3074,10 @@ def front_pages(deck, root, cat, doc_id, revs):
     if doc_id in m["docs"]:
         # 冒頭の文は引き継ぐものまで書く。図が入らなければ文書の名前だけにし、それでも入らなければ図を詰める（doc_map_layouts の順）。
         # 図の下端は表と同じ限り（TABLE_ROOM: 下の帯との間を 0.1in 以上空ける）
-        texts = ["".join(doc_map.position_text(m, doc_id, what=w_)) for w_ in (True, False)]
+        fm = doc_map.fold(m, doc_id)   # この文書の前後の列だけを開き、ほかの列は畳む（列が増えても図の幅が足りる）
+        texts = ["".join(doc_map.position_text(m, doc_id, what=w_, folded=bool(fm.get("folded")))) for w_ in (True, False)]
         pick = None
-        for lay in doc_map_layouts(m, doc_id, W - 2 * MARGIN):
+        for lay in doc_map_layouts(fm, doc_id, W - 2 * MARGIN):
             pick = (lay, texts[-1])
             text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_) + LEAD_GAP + Pt(lay["h"]) <= TABLE_ROOM), None)
             if text is not None:
@@ -3085,31 +3086,42 @@ def front_pages(deck, root, cat, doc_id, revs):
         lay, text = pick
         with with_lead(deck, text):
             s = deck.add("図・表", "この文書の位置づけ")
-            draw_doc_map(s, m, lay, doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
+            draw_doc_map(s, fm, lay, doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
     with with_lead(deck, REV.lead(revs)):
         paged_table(deck, "改版履歴", [c[1] for c in REV.COLUMNS],
                     revs or [["—", "—", "まだ版が無い", "—"]], [1.0, 1.3, 7.6, 2.4], ["c", "c", "l", "l"])
 
 
 DOC_MAP_GAPS = (doc_map.V_GAP, 6.0, 3.0)   # 関連の図の列の中の箱の間（pt）。縦に入らなければ順に詰める
-DOC_MAP_SPLITS = (2, 3)                     # それでも入らなければ、一番箱の多い列をこの数の列に分ける（順に試す）
+DOC_MAP_SPLITS = (2, 3, 4)                  # それでも入らなければ、一番箱の多い列をこの数の列に分ける（順に試す）
+DOC_MAP_MIN_COL = 96.0                      # 開いた列の幅の下限（pt）。これより狭くなる分け方は採らない（箱の名前が 1 行に数文字になる）
 
 
 def doc_map_layouts(m, focus, w):
-    """関連の図の配置の候補を、詰め方の軽い順に返す: 箱の間を詰める → 一番箱の多い列を 2 列・3 列に分けて、また間を詰める。
-    幅は w（EMU）に入るように列の幅を詰める（字は縮めず、折り返す）。呼ぶ側が高さの入る最初の候補を採る（どれも入らなければ最後の候補）。"""
+    """関連の図の配置の候補を、詰め方の軽い順に返す: 箱の間を詰める → 一番箱の多い列を 2〜4 列に分けて、また間を詰める。
+    幅は w（EMU）に入るように開いた列の幅を詰める（畳んだ列と列の間は変えない。字は縮めず、折り返す）。列の幅が DOC_MAP_MIN_COL より
+    狭くなる分け方は飛ばす。呼ぶ側が高さの入る最初の候補を採る（どれも入らなければ最後の候補）。"""
     band = m["docs"].get(focus, {}).get("phase") == doc_map.CROSS
     avail = w / Pt(1)
+    last = None
     for k in (1,) + DOC_MAP_SPLITS:
         mm = m if k == 1 else doc_map.split_column(m, k)
         if mm is None:
-            return
+            break
         for gap in DOC_MAP_GAPS:
             lay = doc_map.layout(mm, band=band, v_gap=gap)
             if lay["w"] > avail:
-                n = lay["ncol"]
-                lay = doc_map.layout(mm, col_w=(avail - (n - 1) * doc_map.GAP) / n, band=band, v_gap=gap)
+                n_open = max(1, lay["ncol"] - len(lay["folds"]))
+                cw = doc_map.COL_W - (lay["w"] - avail) / n_open
+                lay = doc_map.layout(mm, col_w=cw, band=band, v_gap=gap)
+                if lay["w"] > avail + 0.5:   # 列の幅で列の間（線の本数）が変わることがある: もう 1 回合わせる
+                    lay = doc_map.layout(mm, col_w=cw - (lay["w"] - avail) / n_open, band=band, v_gap=gap)
+                if k > 1 and cw < DOC_MAP_MIN_COL:
+                    last = lay
+                    continue
             yield lay
+    if last is not None:
+        yield last
 
 
 def draw_doc_map(slide, m, lay, focus, x0, y0, w):
@@ -3120,9 +3132,17 @@ def draw_doc_map(slide, m, lay, focus, x0, y0, w):
 
     def P(x, y):
         return ox + Pt(x), oy + Pt(y)
-    for x, cw, name in lay["heads"]:
+    for x, cw, name in lay["heads"]:   # 見出しは列の幅で折り返した行（doc_map.head_lines）。段の高さは lay["head_h"]
         px, py = P(x, 0)
-        box(slide, px, py, Pt(cw), Pt(doc_map.HEAD_H - 4), name, pt=doc_map.FONT, fill=AI_TINT, line=None, bold=True, name="フェーズ")
+        box(slide, px, py, Pt(cw), Pt(lay["head_h"] - 4), [{"t": ln, "pt": doc_map.FONT, "bold": True} for ln in doc_map.head_lines(name, cw)],
+            fill=AI_TINT, line=None, name="フェーズ")
+    for x, cw, name in lay["folds"]:   # 畳んだ列: 細い帯に縦書きの名前（箱は出さない）
+        px, py = P(x, 0)
+        box(slide, px, py, Pt(cw), Pt(lay["body_h"]), "", fill=PAPER, line=RULE, dash=True, name="畳んだ列")
+        tb = textbox(slide, px, P(0, lay["top"])[1], Pt(cw), Pt(lay["body_h"] - lay["top"]), name, pt=doc_map.FONT, color=MUTED,
+                     align=PP_ALIGN.CENTER, name="畳んだ列の名前")
+        tb.text_frame._bodyPr.set("vert", "eaVert")
+        tb.text_frame.margin_left = tb.text_frame.margin_right = 0
     near = {e["from"] for e in lay["edges"] if e["to"] == focus} | {e["to"] for e in lay["edges"] if e["from"] == focus}
 
     def draw_box(i, b):

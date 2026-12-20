@@ -1,4 +1,5 @@
 """文書の作り（オーナー 2026-12-20）: 改版履歴・成果物の関連の図・根拠の表し方・目次と見出し・冒頭の文。"""
+import itertools
 import subprocess
 
 import pytest
@@ -333,13 +334,14 @@ def test_位置づけの図は冒頭の文の下に収め_箱が多い列は間�
     s = next(x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ")
     lead = next(x for x in s.shapes if x.name == "冒頭の文")
     boxes = [x for x in s.shapes if x.name.startswith("文書:")]
-    assert len(boxes) == n_plan + 2
+    assert len(boxes) == n_plan + 1                      # 設計の列（この文書とつながらない）は畳む
     assert min(x.top for x in boxes) >= lead.top + lead.height
     assert _band_slack(s) >= SLACK
     heads = [x.text_frame.text for x in s.shapes if x.name == "フェーズ"]
-    assert heads == ["計画", "要件定義", "設計"]          # 列を分けても見出しは 1 つ
+    assert heads == ["計画", "要件定義"]                 # 列を分けても見出しは 1 つ
+    assert [x.text_frame.text for x in s.shapes if x.name == "畳んだ列の名前"] == ["設計"]
     cols = {x.left for x in boxes}
-    assert (len(cols) > 3) == (n_plan == 14)             # 6 つは箱の間を詰めるだけで入る。14 は計画の列を分ける
+    assert (len(cols) > 2) == (n_plan == 14)             # 6 つは箱の間を詰めるだけで入る。14 は計画の列を分ける
     assert rs.line_crossings(s) == []                    # 分けても線は箱の字を横切らない
 
 
@@ -455,3 +457,46 @@ def test_工程ごとの工数の名前が折り返しても次の行の名前�
     names = [x for x in items if x["type"] == "text" and x["x"] == 0]
     for a, b in zip(names, names[1:]):
         assert a["y"] + a["h"] <= b["y"]
+
+
+def _many_phases():
+    """フェーズ 9 つ（計画〜運用）に文書が並ぶ目録。要件定義の文書は計画と設計の両方とつながる。"""
+    names = ["計画", "要件定義", "サブシステム別の要件", "基本設計", "詳細設計", "インフラ設計", "実装", "テスト", "移行"]
+    legend = {"phases": [{"name": n, "letters": [chr(ord("A") + k)]} for k, n in enumerate(names)]}
+    docs = []
+    for k, n in enumerate(names):
+        for j in range(3 if k in (1, 3) else 1):
+            docs.append({"id": f"DOC-{chr(ord('A') + k)}{j + 1:02d}", "name": f"{n}の成果物 {j + 1}"})
+    ids = [d["id"] for d in docs]
+    for a, b in zip(ids, ids[1:]):
+        next(d for d in docs if d["id"] == a)["feeds"] = [{"to": b, "what": "内容"}]
+    return {"legend": legend, "documents": docs}
+
+
+@pytest.mark.parametrize("focus", ["DOC-B01", "DOC-D02", "DOC-I01"])
+def test_フェーズが_9_列でも位置づけの図は前後の列だけ開き_ほかは縦書きの名前で畳んで崩れない(deck, tmp_path, focus):
+    rs.REF = REFS.Refs()
+    cat = _many_phases()
+    rs.front_pages(deck, tmp_path, cat, focus, [])
+    s = next(x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ")
+    heads = [x.text_frame.text for x in s.shapes if x.name == "フェーズ"]
+    folds = [x.text_frame.text for x in s.shapes if x.name == "畳んだ列の名前"]
+    assert 1 <= len(heads) <= 3 and len(heads) + len(folds) == 9          # 全部のフェーズの名前が出る（略さない）
+    assert all("…" not in t for t in heads + folds)
+    lead = next(x for x in s.shapes if x.name == "冒頭の文")
+    assert "縦書きの名前だけの細い列" in lead.text_frame.text
+    p = tmp_path / "m.pptx"
+    deck.prs.save(p)
+    assert rs.check_pptx(p, toc=False) == [] and _band_slack(s) >= SLACK
+    assert rs.line_crossings(s) == []
+    # 成果物一覧の図（畳まない）: 列の間は通る線の本数で詰め、前の固定の間（72pt）より狭い
+    m = doc_map.model(cat)
+    lay = doc_map.layout(m)
+    assert lay["w"] < 9 * doc_map.COL_W + 8 * doc_map.GAP
+    for e in lay["edges"]:                     # 詰めても線は他の箱の中を通らない
+        for (x1, y1), (x2, y2) in itertools.pairwise(e["pts"]):
+            for bx1, by1, bx2, by2, i in _box_rects(lay):
+                if i not in (e["from"], e["to"]):
+                    assert not (max(x1, x2) > bx1 + 1 and min(x1, x2) < bx2 - 1 and max(y1, y2) > by1 + 1 and min(y1, y2) < by2 - 1)
+    svg = doc_map.svg(doc_map.layout(doc_map.fold(m, focus)), doc_map.fold(m, focus), focus=focus)
+    assert "writing-mode:vertical-rl" in svg

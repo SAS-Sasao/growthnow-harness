@@ -13,7 +13,7 @@ ID は他の文書から外部キーとして引かれるので、**一度付け
 | `00-input/` | `intake.yaml` | 入力の整理表 | `IN-NNN` | req-elicitor | DOC-X03 2 |
 | `01-requests/` | `requests.yaml` | 要望一覧 | `RQ-NNN` | req-elicitor | DOC-X03 3・DOC-R01 4 |
 | `01-requests/` | `scope.yaml` | スコープ定義・未決の一覧 | `Q-NN` | scope-analyst | DOC-R01 1・DOC-R02 1 |
-| `02-business/` | `stakeholders.yaml` | ステークホルダー一覧・会議体 | `SH-NN` | stakeholder-analyst | DOC-R01 2 |
+| `02-business/` | `stakeholders.yaml` | ステークホルダー一覧・会議体 | `SH-NN` | stakeholder-analyst | DOC-R01 2（要約）・DOC-R12・DOC-R13（Excel） |
 | `02-business/` | `business-requirements.yaml` | 業務要件・業務フロー | `BR-NNN`・`BP-NN` | biz-analyst | DOC-R01 3 |
 | `03-system/` | `functional-requirements.yaml` | 機能要件・想定の画面 | `FN-NNN`・`SC-NN` | fr-analyst | DOC-R02 2・3 |
 | `03-system/` | `nonfunctional-requirements.yaml` | 非機能要件 | `NF-NN` | nfr-analyst | DOC-R02 3 |
@@ -147,7 +147,16 @@ items:
     decides: []                      # 何を決めるか
     interests: [受注の入力の手間]
     meetings: [週次定例]
+meetings:                            # 会議体
+  - name: 週次定例
+    purpose: 進み具合・問合せの確認
+    frequency: 週 1 回
+    attendees: [SH-01, SH-16]
+    materials: 問合せ一覧・WBS        # 任意。資料（会議体一覧の Excel に出る）
+    minutes: SharePoint の議事録のフォルダ   # 任意。議事録の置き場所（同上）
 ```
+
+- 業務要件定義書（DOC-R01）の 2 章には、体制図・関係図と要約の表（関係者は役割と決めること、会議体は名前・目的・頻度）だけを出す。部署・場所・人数・関心事・影響度・出る会議体・会議体の外の連絡・未決などの詳細はステークホルダー一覧（DOC-R12。Excel）、会議体の出る人・時期・ここで決めること・資料・議事録の置き場所は会議体一覧（DOC-R13。Excel）に出る（`tools/people_sheet.py`。オーナー指摘 101。2026-12-20）。原本はこのファイルのまま（Excel は生成物）。会議体の時期・ここで決めることは `plan.yaml` の `meetings` から名前で合わせる
 
 ## scope.yaml
 

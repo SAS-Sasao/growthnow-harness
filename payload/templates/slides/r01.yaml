@@ -77,6 +77,7 @@ slides:
       stakeholders: docs/01-requirements/02-business/stakeholders.yaml
       plan: docs/01-requirements/04-plan/plan.yaml
     levels: {決める人: "決裁|経営", 窓口と PM: "PM|窓口", 担当: "."}
+    meetings_note: 会議体は名前・目的・頻度だけを示す。出る人・時期・ここで決めることなどの詳細は、会議体一覧（Excel）で管理する。
     sides:
       発注元: {dept: "^(?!GrowthNow)"}
       開発側: {dept: "GrowthNow"}
@@ -85,7 +86,7 @@ slides:
     covers: ["GUIDE:DD.2.1", "GUIDE:DD.2.1-*"]
 
   - type: tally
-    lead: ステークホルダー {total} の数を、影響度（行）と関心度（列）の組み合わせごとに数えた。どの升に人が集まっているかを見る。
+    lead: ステークホルダー {total} の数を、影響度（行）と関心度（列）の組み合わせごとに数えた。どの升に人が集まっているかを見る。一人ひとりの部署・関心事・影響度などの詳細は、ステークホルダー一覧（Excel）で管理する。
     title: "影響度 × 関心度: ステークホルダー {total} の件数"
     label: 影響度 × 関心度
     source: docs/01-requirements/02-business/stakeholders.yaml
@@ -96,24 +97,15 @@ slides:
     row_order: [高, 中, 低]
     col_order: [高, 中, 低]
     corner: 影響度 ＼ 関心度
-    detail: DOC-R01 第 2 部（ステークホルダーと会議体）
+    detail: DOC-R01 第 2 部（ステークホルダーと会議体）・詳細はステークホルダー一覧 DOC-R12
     source_label: stakeholders.yaml の influence・interest
+    covers: ["GUIDE:DD.2.2", "GUIDE:DD.2.2-*"]   # ステークホルダ一覧の全件は Excel（DOC-R12）。この枚は要約（オーナー指摘 101）
 
   - type: matrix
     lead: どの役割がどの会議体に出るかを示す。行が役割、列が会議体で、○ はその会議体に出る役割である。
     source: docs/01-requirements/02-business/stakeholders.yaml
     detail: DOC-R01 第 2 部（ステークホルダーと会議体）
     source_label: stakeholders.yaml の meetings
-
-  - type: table
-    appendix: true
-    title: ステークホルダーの一覧
-    source: docs/01-requirements/02-business/stakeholders.yaml
-    columns:   # 人は呼び名で見せる（ID の列を置かない。オーナー方針 2026-12-19）
-      - {key: role, label: 役割, width: 3.6}
-      - {key: dept, label: 部署, width: 2.8}
-      - {key: decides, label: 決めること, width: 5.2}
-    covers: ["GUIDE:DD.2.2", "GUIDE:DD.2.2-*"]
 
   - type: chapter
     title: 業務要件と業務フロー

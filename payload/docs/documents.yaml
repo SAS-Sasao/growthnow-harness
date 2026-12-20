@@ -34,6 +34,8 @@
 # - phase・feeds: 成果物の関連の図（tools/doc_map.py）。phase は横軸のフェーズ（無ければ legend.phases の letters）、
 #   feeds はこの文書の内容を引き継ぐ次の文書（[DOC-R02] か [{to: DOC-R02, what: 何を引き継ぐか}]）。map: false は図に出さない
 # - parts の lead: HTML の各章の冒頭の 1〜3 文（この章で何を言うか・どう読むか）。オーナー指摘 2026-12-20「表だけ・絵だけにしない」
+# - parts の key_cols: {項目: [出す列]}。HTML の表を要約の列に絞る（詳細は別の Excel の文書で管理するとき。例 DOC-R01 の 2 章 → DOC-R12・DOC-R13）。
+#   key_notes: {項目: 表の前に置く 1 文}。sections: PJ 計画の運営の節の組（tools/pj_manage.py の group）
 
 legend:
   id_form: "DOC-{工程}{番号}。様式が自前でないときだけ -{様式} を付ける（例 DOC-R00-DS）"
@@ -154,7 +156,12 @@ documents:
         no_figure: "目的・背景は文、範囲（対象・対象外）は表で読む方が見やすい（オーナー判断 2026-12-19）。範囲の図はシステム要件定義書の 1 部にある"
       - part: "2"
         name: ステークホルダーと会議体
-        lead: "誰がこの案件に関わり、誰が何を決めるかを示す。図で関係と体制をつかみ、表で一人ひとりの役割と会議体を確かめる。"
+        lead: "誰がこの案件に関わり、誰が何を決めるかを示す。図で関係と体制をつかみ、表で誰が何を決めるかと、会議体の目的・頻度を確かめる。部署・関心事・影響度などの一人ひとりの詳細はステークホルダー一覧（Excel）、会議体の出る人・決めることなどの詳細は会議体一覧（Excel）で管理する。"
+        # 詳細の列は Excel（DOC-R12・DOC-R13）で管理し、ここは要約の列だけ（オーナー指摘 101。2026-12-20）
+        key_cols: {items: [id, decides], meetings: [name, purpose, frequency]}
+        key_notes:
+          items: "関係者ごとの役割と決めること。部署・場所・人数・関心事・影響度・出る会議体・連絡などの詳細は、ステークホルダー一覧（Excel。DOC-R12）で管理する。"
+          meetings: "会議体の名前・目的・頻度。出る人・時期・ここで決めることなどの詳細は、会議体一覧（Excel。DOC-R13）で管理する。"
         expects: [docs/01-requirements/02-business/stakeholders.yaml]
         figures:
           - {kind: stakeholders, purpose: "誰と誰が、どの会議・やり取りでつながっているか", detail: "下のステークホルダーの表と会議体の表"}
@@ -194,6 +201,44 @@ documents:
         figures: []
         no_figure: "決定の記録の要約（分野ごとの件数と主な決定の表）"
 
+  - id: DOC-R12
+    name: ステークホルダー一覧
+    summary: "関係者の一覧。呼び名・側・役割・部署・場所・人数・決めること・関心事・影響度・出る会議体・会議体の外の連絡・未決"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "関係者一人ひとりの部署・関心事・影響度・関わり方を 1 か所で管理するための一覧である。業務要件定義書の 2 章には体制図・関係図と要約だけを載せ、詳細はここで持つ（オーナー指摘 101。2026-12-20）。"
+    readers:
+      - {who: 発注元の PM・開発側の PM, why: 誰が何に関心を持ち、誰に何を確かめるかを知る}
+      - {who: 開発側の要件定義チーム, why: ヒアリングの相手と、その人が決めることを確かめる}
+    phase: 要件定義
+    file_name: ステークホルダー一覧
+    stage: 要件定義
+    formats: [xlsx]
+    xlsx: stakeholders   # tools/people_sheet.py（原本はそのまま。Excel は生成物）
+    template: 自前の様式（Excel。人は呼び名で出し ID は出さない。見出しで絞り込む）
+    lists: {影響度: level3, 関心度: level3}
+    parts:
+      - part: "1"
+        name: ステークホルダー
+        lead: "案件に関わる人と部署の全量を示す。業務要件定義書の 2 章の体制図・関係図の詳細である。"
+        expects: [docs/01-requirements/02-business/stakeholders.yaml]
+        keys: [items]
+  - id: DOC-R13
+    name: 会議体一覧
+    summary: "会議体の一覧。目的・頻度・時期・出る人・ここで決めること"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "会議体ごとの目的・頻度・出る人・決めることを 1 か所で管理するための一覧である。業務要件定義書・PJ 計画書には会議体の名前・目的・頻度などの要約だけを載せ、詳細はここで持つ（オーナー指摘 101。2026-12-20）。"
+    readers:
+      - {who: 発注元の PM・開発側の PM, why: どの会議体に誰が出て、何を決めるかを確かめる}
+    phase: 要件定義
+    file_name: 会議体一覧
+    stage: 要件定義
+    formats: [xlsx]
+    xlsx: meetings   # tools/people_sheet.py。関係者の原本の meetings に、PJ 計画の meetings の時期・ここで決めることを名前で合わせる
+    template: 自前の様式（Excel。会議体の名前が主。見出しで絞り込む）
+    parts:
+      - part: "1"
+        name: 会議体
+        lead: "会議体の全量を、目的・頻度・出る人・決めることの組で示す。"
+        expects: [docs/01-requirements/02-business/stakeholders.yaml]
+        keys: [meetings]
   - id: DOC-R03
     name: 要件定義 説明資料（スライド）
     summary: "（廃止）要件定義の要点をスライドで見せる資料。業務要件・システム要件・PJ 計画書のスライドに分けた"   # 記載概要（成果物一覧の列。発注元にも見せる）

@@ -3422,18 +3422,25 @@ def r_org(deck, root, sec):
         textbox(s, MARGIN, y, W - 2 * MARGIN, hh, txt, pt=SIZES["note"], color=MUTED)
         y += hh
     y += Inches(0.15)
-    rows = [[x["name"], x.get("frequency", "—"), fmt_cell(named(x.get("attendees", []) or [])), str(x.get("purpose", "—"))] for x in meets]
-    widths = [2.1, 1.2, 4.4, 4.3]
+    # 会議体は名前・目的・頻度の要約だけ。出る人・時期・ここで決めることなどの詳細は会議体一覧の Excel（DOC-R13。オーナー指摘 101。2026-12-20）。
+    # 出る人は「会議体の出席」の枚（役割 × 会議体）でも見られる
+    if sec.get("meetings_note") and meets:
+        hh = text_h(sec["meetings_note"], W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))
+        textbox(s, MARGIN, y, W - 2 * MARGIN, hh, sec["meetings_note"], pt=SIZES["note"], color=MUTED, name="会議体の詳細の置き場所")
+        y += hh
+    heads = ["会議体", "目的", "頻度"]
+    rows = [[x["name"], str(x.get("purpose", "—")), x.get("frequency", "—")] for x in meets]
+    widths = [2.6, 6.2, 3.2]
     fit_rows = []
     for r in rows:
         if y + table_height(fit_rows + [r], widths, W - 2 * MARGIN) * ROW_SCALE > TABLE_ROOM:
             break
         fit_rows.append(r)
     if fit_rows:
-        table(s, MARGIN, y, W - 2 * MARGIN, ["会議体", "頻度", "出席", "目的"], fit_rows, widths)
+        table(s, MARGIN, y, W - 2 * MARGIN, heads, fit_rows, widths)
     rest = rows[len(fit_rows):]
     if rest:
-        paged_table(deck, "体制: 会議体の一覧" + ("の残り" if fit_rows else ""), ["会議体", "頻度", "出席", "目的"], rest, widths, detail=sec.get("detail"))
+        paged_table(deck, "体制: 会議体の一覧" + ("の残り" if fit_rows else ""), heads, rest, widths, detail=sec.get("detail"))
 
 
 def id_span(ids):

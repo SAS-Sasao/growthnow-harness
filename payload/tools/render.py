@@ -1236,6 +1236,7 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
     skip = set((part or {}).get("skip_keys") or [])
     levels = (part or {}).get("levels") or {}      # {項目: 何段目まで}。例: PJ 計画書の WBS は一番上の段だけ（詳細は WBS の Excel）
     notes = (part or {}).get("key_notes") or {}    # {項目: 表の前に置く 1 文}
+    keep = (part or {}).get("key_cols") or {}      # {項目: [出す列]}。詳細の列は別の文書（Excel）で管理するとき（オーナー指摘 101）
     is_plan = pathlib.PurePosixPath(rel).name == "plan.yaml"
     items = sorted(doc.items(), key=lambda kv: kv[0] != "project_goals") if is_plan else doc.items()   # PJ の目標を最初に（業務の目的より前）
     for key, val in items:
@@ -1266,6 +1267,8 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if notes.get(key):
             label += f'<p class="fig-note">{esc(notes[key])}</p>'
+        if key in keep and isinstance(val, list):
+            val = [{c: x.get(c) for c in keep[key] if c in x} if isinstance(x, dict) else x for x in val]
         if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
             out.append(label + ((paragraphs(val) if key in PARA_KEYS else prose(val)) if prose_mode(key, val, part, doc) else table(val)))
         else:
@@ -2514,6 +2517,14 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                 who=render_forms.flat_abbr, say=render_forms.say, team=render_forms.flat_abbr, full=render_forms.flat)
             warnings += [f"{d['id']}: {x}" for x in w if not x.startswith("WBS: plan.yaml に")]
             if (out / name).exists() and not any(x.startswith("WBS: plan.yaml に") for x in w):
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") in ("stakeholders", "meetings"):
+            # ステークホルダー一覧・会議体一覧（tools/people_sheet.py）。詳細は Excel で管理し、業務要件定義書には要約だけ（オーナー指摘 101）
+            import people_sheet
+            name = f"{stem}.xlsx"
+            w = people_sheet.build(d["xlsx"], base_data, out / name, today, d, lists, side_of=diagrams.side_of)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
                 files.append(name)
         elif "xlsx" in fmts and not form and d.get("xlsx") in ("infra_env", "infra_params"):   # 環境一覧・パラメータシート（tools/infra_docs.py）
             name = f"{stem}.xlsx"

@@ -162,11 +162,38 @@ def test_Excel_は表紙と図の画像のシートと表のシートを持つ(t
     for want in ("主題領域の関係", "図 取引先", "図 受注", "主題領域の一覧", "関連の一覧", "エンティティ一覧", "業務 × エンティティ", "種類の分け方"):
         assert any(n.endswith(want) for n in names), (want, names)
     img_sheets = [n for n in names if n.split(".", 1)[-1].startswith("図 ") or n.endswith("主題領域の関係")]
-    if not w:   # 字体が無い環境では画像を作らず理由を返す
+    assert not any("図の画像" in x for x in w)   # 画像の有無は警告（_trace に出る）にしない
+    if DM.png(DM.overview_layout(DM.model(_data()))):   # 字体が無い環境では画像を貼らない（セルの中身は同じ）
         assert all(wb[n]._images for n in img_sheets)
     ent = wb[next(n for n in names if n.endswith("エンティティ一覧"))]
     vals = [str(c.value or "") for row in ent.iter_rows() for c in row]
     assert "医療機関" in vals and not any("原本" in v or ".yaml" in v for v in vals)
+
+
+def test_Excel_の中身は日本語の字体の有無で変わらない_字体の無い_CI_の_render_check_でも合う(tmp_path, monkeypatch, capsys):
+    """試しの案件の CI（spec-check の job に日本語の字体が無い）で、render --check が DOC-R04 の Excel と _trace で落ちた（2026-12-21）。
+    字体が無いと画像の代わりに文をセルに書き、警告も _trace に出ていたため。セルの中身・並びと警告を画像の有無で変えない。"""
+    pytest.importorskip("openpyxl")
+    import doc_map
+    import render
+    import render_forms
+    cat = yaml.safe_load((DM.pathlib.Path(__file__).resolve().parents[2] / "docs/documents.yaml").read_text(encoding="utf-8"))
+    d = next(x for x in cat["documents"] if x["id"] == DM.DOC_ID)
+    a, b = tmp_path / "a.xlsx", tmp_path / "b.xlsx"
+    wa = DM.build_xlsx(_data(), d, a, "r04.xlsx", "2026-12-20", "v1", doc_map.model(cat), "試し")
+    for lay in [DM.overview_layout(DM.model(_data()))] + [DM.area_layout(DM.model(_data()), x["id"]) for x in DM.model(_data())["areas"]]:
+        data = DM.png(lay) if lay else None
+        if data:   # 字体があれば、描いた画像の大きさは png_size と同じ
+            from PIL import Image
+            import io
+            assert Image.open(io.BytesIO(data)).size == DM.png_size(lay)
+    monkeypatch.setattr(doc_map, "_font_file", lambda *x, **k: None)
+    wb_ = DM.build_xlsx(_data(), d, b, "r04.xlsx", "2026-12-20", "v1", doc_map.model(cat), "試し")
+    assert wa == wb_
+    assert render.norm(render_forms.text_of_file(a)) == render.norm(render_forms.text_of_file(b))
+    assert "図の画像を貼れなかった" in capsys.readouterr().err   # 知らせは標準エラーにだけ出す
+    lay = DM.overview_layout(DM.model(_data()))
+    assert DM.png(lay) is None and DM.png_size(lay)[0] > 0      # 大きさは字体が無くても決まる
 
 
 def test_検査_形と業務とのつながりと関連():

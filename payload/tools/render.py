@@ -243,9 +243,10 @@ a.idl,a.pref,.ref{white-space:normal;overflow-wrap:anywhere}   /* 狭い画面�
 td.more{padding-top:.1rem}td.more>dl.kv{grid-template-columns:minmax(0,1fr)}
 tr.sub>td{padding-left:.8rem}
 }
-/* 図の拡大・縮小（cc-sier の ERP の頁と同じ操作: 右上のボタンか図を押すと全画面で開く） */
+/* 図の拡大・縮小（cc-sier の ERP の頁と同じ操作: 右上のボタンか図を押すと全画面で開く）。
+   ボタンは図の上の行の右端に置く（図に重ねない。重ねると位置づけの図の右上の見出し「運用保守」を隠した。2026-12-21） */
 .fig{position:relative}
-.fig-zoom{position:absolute;top:.45rem;right:.55rem;z-index:3;cursor:pointer;font:inherit;font-size:12px;font-weight:700;
+.fig-zoom{display:block;width:max-content;margin:-.3rem 0 .35rem auto;cursor:pointer;font:inherit;font-size:12px;font-weight:700;
 background:var(--bg2);border:1px solid var(--border2);color:var(--muted);border-radius:4px;padding:.15rem .6rem}
 .fig-zoom:hover,.fig-zoom:focus-visible{border-color:var(--accent);color:var(--accent)}
 .fig svg.zoomable{cursor:zoom-in}
@@ -359,7 +360,7 @@ JS = """document.querySelectorAll('[data-filter]').forEach(function (inp) {
     b.type = 'button'; b.className = 'fig-zoom'; b.textContent = '⤢ 拡大';
     b.setAttribute('aria-label', '図を拡大して開く');
     b.addEventListener('click', function (e) { e.stopPropagation(); open(svg, f, b); });
-    f.appendChild(b);
+    f.insertBefore(b, f.firstChild);   // 図の上の行（図の外）。図に重ねない
     svg.classList.add('zoomable');
     svg.addEventListener('click', function (e) {
       if (e.target.closest('a')) return;   // ID のリンクはそのまま飛ぶ

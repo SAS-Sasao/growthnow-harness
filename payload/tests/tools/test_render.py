@@ -259,6 +259,10 @@ def test_図は拡大縮小できる_図の中のリンクは拡大を開かな�
     assert ".fig-zoom" in css and "#figOverlay" in css
     printing = css[css.index("@media print"):]
     assert ".fig-zoom" in printing and "#figBar" in printing
+    # ボタンは図の上の行（図の外）に置き、図に重ねない（位置づけの図の右上の見出し「運用保守」を隠した。2026-12-21）
+    rule = re.search(r"\.fig-zoom\{[^}]*\}", css).group(0)
+    assert "position:absolute" not in rule and "margin" in rule and "auto" in rule
+    assert "f.insertBefore(b, f.firstChild)" in js and "f.appendChild(b)" not in js
 
 
 # ---------------------------------------------------------------- スライド（formats に pptx を持つ文書）も render.py が作る

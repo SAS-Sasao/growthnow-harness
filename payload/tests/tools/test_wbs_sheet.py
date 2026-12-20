@@ -407,3 +407,12 @@ def test_L1_L4_の名前が右の空いた列に入りきらなければ_L5_の�
     r = V.Rep(p, tmp_path)
     V.check_xlsx(p, r)
     assert not [i for i in r.issues if i["level"] == "fatal"]
+
+
+def test_古いフェーズの名前_稼働後の支え_は_W2_で運用保守へ寄せるよう知らせる():
+    """2026-12-20 オーナー指摘 107: 「稼働後の支え」は「運用保守」に言い換えた。古い名前のままでも作れるが知らせる。"""
+    plan = {"schedule": [{"wbs": "1", "task": "要件定義"}, {"wbs": "2", "task": "稼働後の支え"}, {"wbs": "2.1", "task": "稼働後の支え"}]}
+    msgs = [m for lv, code, m in W.check(plan) if code == "W2" and lv == "warn"]
+    assert len(msgs) == 1 and "フェーズ 2" in msgs[0] and "「運用保守」" in msgs[0]
+    plan["schedule"][1]["task"] = "運用保守"
+    assert not [m for _, code, m in W.check(plan) if "古い言い方" in m]

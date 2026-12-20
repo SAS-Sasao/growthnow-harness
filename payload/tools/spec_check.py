@@ -1353,13 +1353,13 @@ def check_infra(repo: "Repo", rep: Report, release: str | None):
 
 def check_wbs(repo: "Repo", rep: Report):
     """W1 詳細な WBS（plan.yaml の wbs）を作れない（フェーズ・タスクが無い・日付の前後が逆）/
-    W2 抜けと食い違い（担当・成果物・予定の日付が無い・状況と実績が合わない・schedule と二重・フェーズの期間の外）/
+    W2 抜けと食い違い（担当・成果物・予定の日付が無い・状況と実績が合わない・schedule と二重・フェーズの期間の外・フェーズの古い名前）/
     W3 Excel のチーム・担当者の呼び名が 8 字を超える（stakeholders.yaml の abbr に短い呼び名を書く）/
     W4 L1〜L4 の名前が長く、Excel の L5 の列を広げた（原本に短い名前 label を書く）。
     L5 を既定で展開した後の作業ごとに見る（tools/wbs_sheet.py の check。Excel と同じ展開）。"""
     import wbs_sheet
     doc = repo.r("plan.yaml")
-    if not isinstance(doc, dict) or "wbs" not in doc:
+    if not isinstance(doc, dict):
         return
     statuses = None
     lp = repo.root / "docs/lists.yaml"
@@ -1371,8 +1371,10 @@ def check_wbs(repo: "Repo", rep: Report):
         except yaml.YAMLError:
             statuses = None
     where = repo.rp("plan.yaml")
-    for level, code, msg in wbs_sheet.check(doc, statuses):
+    for level, code, msg in wbs_sheet.check(doc, statuses):   # 詳細な WBS が無くても、フェーズの古い名前は知らせる（W2。指摘 107）
         (rep.err if level == "error" else rep.warn)(code, where, msg)
+    if "wbs" not in doc:
+        return
     # W3 Excel のチーム・担当者の列に出す呼び名が長い（全角 8 字超。列が広がり線表が右へ押される。2026-12-20 リードの判断 70-l）
     import people
     import render_forms

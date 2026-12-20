@@ -59,6 +59,8 @@ DEFAULT_LISTS = {
     "wbs_area": {"label": "WBS の領域", "values": AREAS},
     "delay_count": {"label": "遅延の数え方", "values": DELAY_MODES},
 }
+# 汎用版で言い換えたフェーズの名前（古い名前 → 新しい名前）。案件の原本に古い名前が残っていても作れるが、spec_check の W2 で知らせる
+OLD_PHASE_NAMES = {"稼働後の支え": "運用保守"}   # 2026-12-20 オーナー指摘 107
 RESERVED = {"WBS 番号の一覧", "集計", "休日", "出典と生成", DL.LIST_SHEET}
 
 # 列（1 から）。見える左の表の列、絞り込みと並べ替えの列（非表示・列のグループ）、線表の最初の列
@@ -341,6 +343,10 @@ def long_names(plan: dict, who=None, team=None) -> list[tuple[str, str]]:
 def check(plan: dict, statuses: list[str] | None = None) -> list[tuple[str, str, str]]:
     """[(error|warn, コード, 中身)]。W1 = 作れない・逆の日付（エラー）/ W2 = 抜け・食い違い（警告）。"""
     out: list[tuple[str, str, str]] = []
+    for no, name, _, _ in phases_of(plan):   # 改めた名前（汎用版で言い換えた）のフェーズ。読めるが新しい名前に寄せる
+        if name in OLD_PHASE_NAMES:
+            out.append(("warn", "W2", f"フェーズ {no} の名前「{name}」は古い言い方。「{OLD_PHASE_NAMES[name]}」に改める"
+                                      "（WBS の Excel のシート名・位置づけの図の横軸に出る）"))
     wbs = plan.get("wbs") if isinstance(plan, dict) else None
     if wbs is None:
         return out

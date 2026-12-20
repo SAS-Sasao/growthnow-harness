@@ -32,15 +32,24 @@ TEST = {
     "automation": {"policy": "単体と API は毎回の変更で回す",
                    "layers": [{"layer": "単体", "level": "単体テスト", "tools": "pytest", "scope": "全部品", "run": "変更ごと"}]},
     "defects": {"tool": "課題の台帳", "flow": [{"step": "起票", "who": "見つけた人", "what": "台帳に起こす"}],
-                "severity": [{"level": "重大", "definition": "業務が止まる", "fix_by": "当日"}]},
+                "severity": [{"level": "重大", "definition": "業務が止まる", "fix_by": "当日"},
+                             {"level": "低", "definition": "表示の揺れ", "fix_by": "稼働まで", "gate_rule": "通す"}]},
     "quality": {"targets": [{"level": "結合テスト", "metric": "不具合の密度", "target": "1 KLOC あたり 3〜6 件", "status": "仮"},
-                            {"level": "総合テスト", "metric": "観点の合格率", "target": "100%", "basis": "要件定義の合意"}]},
+                            {"level": "総合テスト", "metric": "観点の合格率", "target": "100%", "basis": "要件定義の合意"}],
+                "defect_rate": [{"level": "結合テスト", "rate": "5% 以内", "density": "1 機能あたり 1.0 件以内", "status": "仮"},
+                                {"level": "総合テスト", "rate": "2% 以内", "density": "1 機能あたり 0.3 件以内", "basis": "自前の目安", "status": "仮"}],
+                "pass_rate": {"target": "100%", "floor": "95%", "no_impact": ["低"]},
+                "nonfunctional": [{"metric": "画面の応答の時間", "req": ["NF-01"]}, {"metric": "稼働率", "req": ["NF-03"]},
+                                  {"metric": "バッチの処理の時間", "note": "夜間の処理が無い"}, {"metric": "計画停止", "note": "止めない"},
+                                  {"metric": "再開までの時間（RTO）", "note": "試しなので置かない"},
+                                  {"metric": "データを戻せる時点（RPO）", "note": "試しなので置かない"}]},
     "deliverables": [{"level": "単体テスト", "doc": "単体テスト仕様書", "made_in": "詳細設計", "author": "開発側の設計チーム"},
                      {"level": "結合テスト", "doc": "結合テスト仕様書", "made_in": "基本設計", "author": "開発側の設計チーム"},
                      {"level": "総合テスト", "doc": "総合テストの観点表", "made_in": "要件定義", "author": "要件定義チーム"}],
     "system_test": {"policy": "システムでやる要件ごとに観点を置く", "approach": ["業務の通しで確かめる"],
                     "viewpoints": [{"req": ["BR-001"], "viewpoint": "受注を登録できるか", "method": "注文を入れる", "criteria": "受注の一覧に出る"},
-                                   {"req": "NF-01", "viewpoint": "応答の時間", "method": "負荷をかける", "criteria": "2 秒以内"}],
+                                   {"req": "NF-01", "viewpoint": "応答の時間", "method": "負荷をかける", "criteria": "2 秒以内"},
+                                   {"req": "NF-03", "viewpoint": "止まる時間", "method": "停止の時間を記録する", "criteria": "月 1 時間以内"}],
                     "not_tested": [{"req": "NF-02", "reason": "保守の契約で決める"}]},
 }
 MIG = {
@@ -65,8 +74,9 @@ MIG = {
 }
 REQS = {"business-requirements": {"items": [{"id": "BR-001", "title": "受注を登録する", "system_scope": [{"by": "システム"}]},
                                             {"id": "BR-002", "title": "電話で受ける", "system_scope": [{"by": "人"}]}]},
-        "nonfunctional-requirements": {"items": [{"id": "NF-01", "requirement": "画面の応答の時間"},
-                                                 {"id": "NF-02", "requirement": "保守の期間"}]}}
+        "nonfunctional-requirements": {"items": [{"id": "NF-01", "requirement": "画面の応答の時間", "target": "9 割が 2 秒以内"},
+                                                 {"id": "NF-02", "requirement": "保守の期間"},
+                                                 {"id": "NF-03", "requirement": "止まってよい時間", "target": "月 1 時間以内"}]}}
 
 
 def _cl(kind):
@@ -114,6 +124,89 @@ def test_品質の目標の数値は根拠か仮が要る():
     t["quality"]["targets"][0]["status"] = ""
     assert any(lv == "warn" and "根拠" in m for lv, _, m in _codes("test", t))
     assert not any("根拠" in m for _, _, m in _codes("test", TEST))
+
+
+# ---------------------------------------------------------------- 品質の目標（障害の割合・合格率・非機能。Z4。オーナー 2026-12-20 昼）
+def test_品質の目標の_3_つが無いと記載事項の空き_要件の承認ではエラー():
+    t = copy.deepcopy(TEST)
+    for k in ("defect_rate", "pass_rate", "nonfunctional"):
+        del t["quality"][k]
+    w = [m for lv, c, m in _codes("test", t) if c == "Z1"]
+    assert any("障害の割合" in m for m in w) and any("合格率" in m for m in w) and any("非機能の品質" in m for m in w)
+    assert {lv for lv, c, _ in _codes("test", t, "req") if c == "Z1"} == {"error"}
+    assert not any(c == "Z4" and "が無い。書く所" in m for _, c, m in _codes("test", t))   # 記載事項（Z1）が言うので二重にしない
+    old = {"items": [x for x in _cl("test")["items"] if not str(x.get("key", "")).startswith("quality.") or x["key"] == "quality.targets"]}
+    z = [(lv, m) for lv, c, m in pd.check("test", t, None, old, REQS) if c == "Z4"]   # 案件の記載事項の写しが古いときは Z4 が言う
+    assert len([m for _, m in z if "書く所" in m]) == 3 and {lv for lv, _ in z} == {"warn"}
+    assert {lv for lv, c, _ in pd.check("test", t, "req", old, REQS) if c == "Z4"} == {"error"}
+
+
+def test_障害の割合は結合と総合の段ごとに百分率の上限を置く():
+    t = copy.deepcopy(TEST)
+    t["quality"]["defect_rate"] = [{"level": "結合テスト", "rate": "少なめ", "status": "仮"}]
+    z = [(lv, m) for lv, c, m in _codes("test", t) if c == "Z4"]
+    assert any("総合テスト の行が無い" in m for _, m in z) and any("% の数値が無い" in m for _, m in z)
+    assert any(lv == "warn" and "密度" in m for lv, m in z)
+    assert any(lv == "error" and "総合テスト の行が無い" in m for lv, c, m in _codes("test", t, "req") if c == "Z4")
+    t["quality"]["defect_rate"][0].update(rate="5% 以内", density="1 件", status="")
+    assert any("根拠" in m for _, c, m in _codes("test", t) if c == "Z4")
+
+
+def test_合格率は目標と最低ラインと業務に影響の無い重要度が要り_重要度の表と食い違わない():
+    t = copy.deepcopy(TEST)
+    t["quality"]["pass_rate"] = {"target": "95%", "floor": "100%", "no_impact": ["低"]}
+    assert any(lv == "error" and "最低ライン" in m for lv, c, m in _codes("test", t) if c == "Z4")
+    t["quality"]["pass_rate"] = {"target": "100%", "no_impact": []}
+    z = [m for _, c, m in _codes("test", t) if c == "Z4"]
+    assert any("最低ライン" in m for m in z) and any("業務に影響の無い不合格" in m for m in z)
+    t["quality"]["pass_rate"] = {"target": "100%", "floor": "95%", "no_impact": ["軽微"]}
+    assert any(lv == "error" and "軽微" in m for lv, c, m in _codes("test", t) if c == "Z4")
+    t["quality"]["pass_rate"]["no_impact"] = ["重大"]
+    t["defects"]["severity"][0]["gate_rule"] = "残っていればフェーズゲートを通さない"
+    assert any(lv == "error" and "通さない" in m for lv, c, m in _codes("test", t) if c == "Z4")
+    t = copy.deepcopy(TEST)
+    t["defects"]["severity"].append({"level": "中", "definition": "代わりの手順がある", "gate_rule": "対処の日を決めていれば通す"})
+    assert any(lv == "warn" and "「中」" in m for lv, c, m in _codes("test", t) if c == "Z4")
+
+
+def test_フェーズゲートの判定は最低ライン以上でも業務に影響のある不合格を不合格にする():
+    rows = pd.table_rows("test", "_pass_judge", TEST)
+    assert [r["_judge"] for r in rows] == ["合格", "不合格", "合格（条件つき）", "不合格"]
+    assert "業務に影響のある不合格" in rows[1]["_case"] and "95%" in rows[1]["_case"]
+    rule = {r["_item"]: r["_text"] for r in pd.table_rows("test", "_pass_rule", TEST)}
+    assert rule["目標と最低ライン"] == "目標 100%・最低ライン 95%" and "「低」（表示の揺れ）" in rule["業務に影響の無い不合格"]
+    assert "計画したテストケース" in rule["合格率の数え方"]
+    cnt = pd.table_rows("test", "_defect_count", TEST)
+    assert [r["_what"] for r in cnt] == ["障害の割合", "障害の密度"] and "機能の数" in cnt[1]["_den"]
+
+
+def test_非機能の品質は要件の目標を引き_観点表の行につなぎ_要件に無い指標を出す():
+    rows = pd.nf_rows(TEST, REQS)
+    by = {r["_metric"]: r for r in rows}
+    assert by["画面の応答の時間"]["_target"] == "9 割が 2 秒以内" and by["画面の応答の時間"]["_vp"] == "No.2"
+    assert by["稼働率"]["_req"] == "止まってよい時間" and by["稼働率"]["_vp"] == "No.3"
+    assert by["バッチの処理の時間"]["_req"] == pd.NO_REQ
+    assert not any(c == "Z4" for _, c, _ in _codes("test", TEST))   # 要件に無い指標でも理由（注）があれば言わない
+    t = copy.deepcopy(TEST)
+    t["quality"]["nonfunctional"] = [{"metric": "画面の応答の時間", "req": ["NF-09"]}, {"metric": "稼働率"}]
+    z = [(lv, m) for lv, c, m in _codes("test", t) if c == "Z4"]
+    assert any(lv == "error" and "NF-09" in m for lv, m in z)
+    assert any(lv == "warn" and "「稼働率」が要件に無い" in m for lv, m in z)
+    assert any(lv == "warn" and "「計画停止」が無い" in m for lv, m in z)
+    rows = pd.nf_rows(t, REQS)
+    assert any(r["_metric"] == "データを戻せる時点（RPO）" and r["_req"] == pd.NO_REQ for r in rows)
+    t = copy.deepcopy(TEST)
+    t["system_test"]["viewpoints"] = t["system_test"]["viewpoints"][:2]   # NF-03 の観点を外す
+    assert any("観点が無い" in m for _, c, m in _codes("test", t) if c == "Z4")
+
+
+def test_PJ_計画書の品質の注は全体テスト計画書の品質の目標を要約して指す():
+    note = pd.quality_note(TEST, REQS)
+    assert "全体テスト計画書（DOC-T01）" in note and "最低ライン 95%" in note and "結合テスト 5% 以内" in note
+    assert "画面の応答の時間（9 割が 2 秒以内）" in note
+    assert pd.quality_note({}, REQS) == "" and pd.quality_note(None) == ""
+    summ = {r["_item"]: r["_text"] for r in pd.quality_summary({"quality": {"targets": []}})}
+    assert set(summ.values()) == {"まだ書いていない"}
 
 
 def test_総合テストの観点は要件の_ID_でつなぐ_Z2():
@@ -197,7 +290,8 @@ def test_HTML_の節は文と表で_原本の項目名を出さない():
         out = pd.section_html(kind, doc, H.escape, table, figure=lambda k: f'<figure data-k="{k}"></figure>', part={"sections": sections},
                               data=REQS)
         text = re.sub(r"<[^>]+>", " ", out)
-        for key in ("viewpoints", "pairs_with", "not_tested", "cutover", "fallback", "judge", "yaml"):
+        for key in ("viewpoints", "pairs_with", "not_tested", "cutover", "fallback", "judge", "yaml", "defect_rate", "pass_rate", "no_impact",
+                    "nonfunctional", "when_over"):
             assert key not in text, (kind, key)
         assert "…" not in text
         if kind == "test":
@@ -209,18 +303,18 @@ def test_HTML_の節は文と表で_原本の項目名を出さない():
 def test_観点表の節は要件の名前を主に_ID_を右に置く():
     import html as H
     out = pd.section_html("test", TEST, H.escape, lambda rows: repr(rows), part={"plan_view": "viewpoints"}, data=REQS)
-    assert "受注を登録する" in out and "要件の ID" in out
+    assert "受注を登録する" in out and "要件の ID" in out and "'No': '2'" in out   # 非機能の品質の表が No で指す
 
 
 # ---------------------------------------------------------------- 目録・スライド・Excel
-def test_目録の文書は要件定義で承認し_図の列はテストと移行():
+def test_目録の文書は要件定義で承認し_図の列も作る工程の要件定義():
     cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
     docs = {d["id"]: d for d in cat["documents"]}
     for i in ("DOC-T01", "DOC-T02", "DOC-P03"):
         d = docs[i]
         assert d["stage"] == "要件定義" and d["purpose"] and d["readers"], i
         assert all(p.get("lead") for p in d["parts"]), i
-    assert docs["DOC-T01"]["phase"] == "テスト" and docs["DOC-P03"]["phase"] == "移行"
+    assert docs["DOC-T01"]["phase"] == docs["DOC-P03"]["phase"] == "要件定義"   # 図の列は作る工程（親の決定 104。前はテスト・移行）
     assert set(docs["DOC-T01"]["formats"]) == {"html", "pptx"} and set(docs["DOC-P03"]["formats"]) == {"html", "pptx"}
     assert docs["DOC-T02"]["xlsx"] == "test_viewpoints"
     assert {"test-plan.yaml", "migration-plan.yaml"} <= set(cat["layout"]["docs/01-requirements"]["04-plan"])

@@ -10,14 +10,17 @@
 |---|---|---|---|---|
 | `docs/02-design/00-architecture/architecture.yaml` | 方式（C4 のコンテナ・横断的な概念・諸元・全体図・ADR） | `AR-NN`・`ADR-NNN` | system-architect | DOC-D01 1 |
 | `docs/02-design/00-architecture/tech-stack.yaml` | 技術スタック（**確定**） | `TS-NN`（要件の案を引き継ぐ） | system-architect | DOC-D01 4 |
-| `docs/02-design/01-functions/functions.yaml` | 機能一覧・機能設計書 | `FN-NNN`（要件から引き継ぐ） | function-designer | DOC-D11 1 |
-| `docs/02-design/01-functions/batches.yaml` | バッチ一覧・バッチ設計書 | `BT-NN` | function-designer | DOC-D12 1 |
+| `docs/02-design/01-functions/functions.yaml` | 機能一覧・業務ごとの基本設計書・機能詳細設計書 | `FN-NNN`（要件から引き継ぐ） | function-designer | DOC-D11 1 |
+| `docs/02-design/01-functions/batches.yaml` | バッチ一覧・バッチ詳細設計書 | `BT-NN` | function-designer | DOC-D12 1 |
 | `docs/02-design/02-screens/screens.yaml` | 画面一覧・画面遷移図 | `SC-NN`（要件の想定の画面を引き継ぐ） | ux-designer | DOC-D13 2 |
-| `docs/02-design/02-screens/reports.yaml` | 帳票一覧・帳票設計書 | `RP-NN` | ux-designer | DOC-D14 1 |
-| `docs/02-design/03-interfaces/interfaces.yaml` | 外部 IF 一覧・データフロー・IF 設計書 | `IF-NN` | interface-designer | DOC-D15 2 |
+| `docs/02-design/02-screens/reports.yaml` | 帳票一覧・帳票詳細設計書 | `RP-NN` | ux-designer | DOC-D14 1 |
+| `docs/02-design/03-interfaces/interfaces.yaml` | 外部 IF 一覧・データフロー・IF 詳細設計書 | `IF-NN` | interface-designer | DOC-D15 2 |
 | `docs/02-design/04-data/crud.yaml` | CRUD マトリックス | — | data-architect | DOC-D18 1 |
 | `docs/02-design/05-modules/modules.yaml` | モジュール構成・主要なクラス | `MD-NN` | module-designer | DOC-D02 1 |
 | `docs/02-design/06-tests/integration-tests.yaml` | 結合テストのシナリオ・パターン・期待値 | `IT-NN` | test-designer | DOC-T03 1 |
+| `docs/02-design/08-migration/migration-design.yaml` | 移行設計（移すまとまり・変換のルール・コードの読み替え・移行ツール・手順・検証・切り戻し） | `MS-NN`・`MR-NN`・`MC-NN`・`MIG-NN` | data-architect | DOC-D04 1〜4 |
+| `docs/02-design/08-migration/migration-mapping.yaml` | データ移行の対応表（いまの項目 → エンティティの属性） | `MAP-NNN` | data-architect | DOC-D10 1 |
+| `docs/02-design/08-migration/migration-tools.yaml` | 移行ツールの設計（ツールごとの手順・入力と出力・エラーとやり直し） | `MIG-NN`（移行設計の行を広げる） | function-designer | （DOC-D27 の元。`meta` は無くてよい） |
 | `specs/design/{業務}/entities/*.yaml` | エンティティ定義（1 ファイル 1 エンティティ） | `EN-NNN` | data-architect |
 | `specs/design/{業務}/openapi.yaml` | API 定義（OpenAPI 3.1） | `API-NNN`（`x-id`） | interface-designer |
 | `specs/design/{業務}/screens/*.yaml` | 画面の詳細（レイアウト・項目・動き・メッセージ） | `SC-NN` | ux-designer |
@@ -25,47 +28,63 @@
 | `specs/features/{業務}/*.feature` | Gherkin のシナリオ | タグに要件 ID | spec-writer |
 | `specs/unit/{業務}/*.yaml` | 単体テスト仕様 | `UT-NNN` | test-designer |
 
-### 人が読む設計書（`tools/render.py` が原本から作る。2026-12-20 オーナー指摘「基本設計書 1 冊だけは誤り」）
+### 人が読む設計書（`tools/render.py` が原本から作る。2026-12-20 オーナー指摘「基本設計書 1 冊だけは誤り」「基本設計は 1 業務レベルでまとめて。詳細設計書は記載の粒度でいい」）
 
-基本設計の成果物は「一覧」と「1 件 1 ファイルの個別の設計書（Excel）」の組。一覧の HTML・Excel の各行から個別のファイルへリンクし、
-成果物一覧（DOC-X01）には個別の設計書を「機能設計書（26 件）」の 1 行にまとめて一覧へリンクする。
-個別の設計書は `deliverables/{工程}/{種類}/{ID}_{名前}.xlsx`（例 `30-design/機能設計書/FN-001_受注の登録.xlsx`）。
+基本設計の成果物は「業務ごとの基本設計書（Excel・1 業務 1 ファイル）」「一覧（HTML と Excel）」「方式設計書」「結合テスト仕様書」。
+詳細設計の成果物は「1 件 1 ファイルの詳細設計書（Excel）」「モジュール設計書」「単体テスト仕様書」。
+一覧の HTML・Excel の各行から詳細設計書へ、業務ごとの基本設計書の各行から詳細設計書へリンクし、
+成果物一覧（DOC-X01）には 1 件 1 ファイルの文書を「機能詳細設計書（26 件）」「基本設計書（8 件）」の 1 行にまとめて一覧へリンクする。
+ファイルは `deliverables/{工程}/{種類}/{ID}_{名前}.xlsx`（例 `30-design/機能詳細設計書/FN-001_受注登録.xlsx`・`30-design/基本設計書/BP-01_受注.xlsx`。
+ID の無い業務（共通・行に書いた業務）は `{名前}.xlsx`）。
 
-| 一覧（HTML と Excel） | 個別の設計書（Excel・1 件 1 ファイル） | 元の原本 | 個別の設計書のシート |
+| 段 | 文書 | 元の原本 | シート・章 |
 |---|---|---|---|
-| 方式設計書 DOC-D01（HTML と PowerPoint） | — | architecture・tech-stack | — |
-| モジュール設計書 DOC-D02（HTML。詳細設計） | — | modules | — |
-| 機能一覧 DOC-D11 | 機能設計書 DOC-D21 | functions・rules・crud・openapi・機能要件 | 概要・入力・処理・出力・業務ルール・使う画面とバッチ・使うエンティティ・エラー・関わる要件 |
-| バッチ一覧 DOC-D12 | バッチ設計書 DOC-D22 | batches | 概要・入力・処理・出力・エラーと再実行・関わる機能 |
-| 画面一覧 DOC-D13（画面遷移図つき） | 画面設計書 DOC-D23 | screens・画面の詳細 | 概要・レイアウト・項目定義・動き・メッセージ・関わる機能 |
-| 帳票一覧 DOC-D14 | 帳票設計書 DOC-D24 | reports | 概要・レイアウト・項目・関わる機能 |
-| 外部 IF 一覧 DOC-D15（データフローつき） | IF 設計書 DOC-D25 | interfaces | 概要・項目の対応・エラーと再送・関わる機能 |
-| API 一覧 DOC-D16 | — | openapi | — |
-| エンティティ一覧 DOC-D17（ER 図つき） | エンティティ定義書 DOC-D26 | エンティティ・crud | 概要・属性・状態の遷移・使う機能 |
-| CRUD マトリックス DOC-D18 | — | crud・エンティティ | — |
-| 結合テスト仕様書 DOC-T03（基本設計） | — | integration-tests・受け入れのシナリオ | シナリオ一覧・パターンと期待値（結果・確認日・確認者の列）・受け入れのシナリオとの対応 |
-| （機能一覧の列） | 単体テスト仕様書 DOC-T04（詳細設計。1 機能 1 ファイル） | 単体テスト仕様 | 概要・テストケース（結果・確認日・確認者の列） |
+| 基本設計 | 方式設計書 DOC-D01（HTML と PowerPoint） | architecture・tech-stack | 方式の全体・横断的な決め事・諸元・技術スタック・方式の決定 |
+| 基本設計 | 基本設計書 DOC-D03（業務ごとに 1 ファイルの Excel。HTML は業務の一覧） | functions・screens・reports・batches・interfaces・crud・機能要件・業務要件 | 業務の概要（機能・画面・帳票・バッチ・外部 IF・データの一覧と要件との対応）・機能（機能ごとの節: 処理の概要・使う人・入力・出力・業務ルールの名前・動かす画面とバッチ・使うデータ・関わる要件）・画面（項目の名前・移る先）・帳票・バッチ・外部 IF・データ（使うエンティティと CRUD）。該当の無いシートは作らない |
+| 基本設計 | 機能一覧 DOC-D11・バッチ一覧 D12・画面一覧 D13（画面遷移図つき）・帳票一覧 D14・外部 IF 一覧 D15（データフローつき）・API 一覧 D16・エンティティ一覧 D17（論理データモデル。論理 ER 図つき）・CRUD マトリックス D18 | 各一覧の原本 | 一覧の表（機能一覧と画面一覧には業務の列。業務ごとの基本設計書へのリンク） |
+| 基本設計 | 移行設計書 DOC-D04（HTML と PowerPoint） | migration-design | 移行の方式・移すまとまりと件数の見込み・入れる先のエンティティ・変換と洗い替えのルール・コードの読み替え・移行ツールの構成・手順・検証・切り戻し |
+| 基本設計 | データ移行の対応表 DOC-D10（HTML と Excel） | migration-mapping・エンティティ | いまの項目 → 新しい項目（エンティティの属性の column）・変換のルール・既定値・対応しない項目の扱い |
+| 基本設計 | 結合テスト仕様書 DOC-T03 | integration-tests・受け入れのシナリオ | シナリオ一覧・パターンと期待値（結果・確認日・確認者の列）・受け入れのシナリオとの対応 |
+| 詳細設計 | 機能詳細設計書 DOC-D21 | functions・rules・crud・openapi・機能要件 | 概要・入力・処理・出力・業務ルール（決定表）・使う画面とバッチ・使うエンティティ・エラー・関わる要件 |
+| 詳細設計 | バッチ詳細設計書 DOC-D22 | batches | 概要・入力・処理・出力・エラーと再実行・関わる機能 |
+| 詳細設計 | 画面詳細設計書 DOC-D23 | screens・画面の詳細 | 概要・レイアウト・項目定義・動き・メッセージ・関わる機能 |
+| 詳細設計 | 帳票詳細設計書 DOC-D24 | reports | 概要・レイアウト・項目・関わる機能 |
+| 詳細設計 | IF 詳細設計書 DOC-D25 | interfaces | 概要・項目の対応・エラーと再送・関わる機能 |
+| 詳細設計 | テーブル一覧 DOC-D19（物理データモデル。HTML と Excel。主題領域ごとの物理 ER 図つき） | エンティティ（table・column・type・fk） | テーブルの一覧（主題領域・列の数・主キー・外部キーの参照先）。表の作成の文（DDL）は詳細設計の終わりに `tools/gen_ddl.py` が同じ定義から作る |
+| 詳細設計 | テーブル定義書 DOC-D26（1 テーブル 1 ファイル） | エンティティ・crud | 概要（テーブル・エンティティ・主題領域・元の概念のエンティティ）・列（型・桁・主キー・必須・外部キーの参照先）・状態の遷移・使う機能 |
+| 詳細設計 | 移行ツール詳細設計書 DOC-D27（1 ツール 1 ファイル。HTML は移行設計書） | migration-design・migration-tools・対応表 | 概要・入力・処理・出力・変換のルールと読み替え・エラーとやり直し・照合 |
+| 詳細設計 | モジュール設計書 DOC-D02（HTML） | modules | モジュール構成・主要なクラス |
+| 詳細設計 | 単体テスト仕様書 DOC-T04（1 機能 1 ファイル） | 単体テスト仕様 | 概要・テストケース（結果・確認日・確認者の列） |
 
-一覧と個別の設計書の中では、ほかの行を ID でなく「受注の登録（機能一覧 No.1）」の形（名前 + 一覧の名前 + No.）で示す。No. は ID の番号の部分。
+業務の分け方（`tools/design_books.py` の `Model.businesses`。WBS の行の案 `tools/wbs_plan.py` と spec_check の D8 も同じ判定）:
+
+- 業務は要件の業務（業務要件定義書の `processes` の BP）。機能は機能要件の `br`（業務要件）の業務 → 載る画面の業務の順に引く。画面は要件の想定の画面の `bp`
+- 名前に「マスタ」を含む業務は、画面ごとに「○○マスタ」の業務に分ける（種類が「マスタの保守」の画面はもとの業務に残す）
+- ログイン・メニューの画面と、名前に「全体」「横断」「共通」を含む業務は「共通」。業務の引けない機能・画面も共通に入る（spec_check の D8 が警告）
+- 帳票・バッチ・外部 IF は関わる機能の業務
+- 機能・画面・帳票・バッチ・外部 IF の行に `business: 業務の名前` を書けばそれが勝つ（要件の業務の名前・「共通」・新しい名前のどれでもよい）
+
+一覧と個別の設計書の中では、ほかの行を ID でなく「受注登録（機能一覧 No.1）」の形（名前 + 一覧の名前 + No.）で示す。No. は ID の番号の部分。
 
 ## functions.yaml
 
 ```yaml
 items:
   - id: FN-001                      # 要件の FN をそのまま使う
-    name: 受注の登録
+    name: 受注登録
     summary: 営業事務が電話・FAX の注文を登録する   # 機能一覧の「処理の概要」（無ければ機能要件の description）
     input:                          # 文字列の並びでもよい。表にするなら項目ごとの dict
-      - {name: 得意先, type: コード, required: true, from: 受注の登録の画面}
+      - {name: 得意先, type: コード, required: true, from: 受注登録の画面}
       - 数量
     process: [得意先の取引の状態を確かめる, 与信の残りを計算する（RL-01）, 受注を作る]   # （RL-NN）はその手順の業務ルール
-    output: [{name: 受注番号, to: 受注の登録の画面}, 受注の状態]
+    output: [{name: 受注番号, to: 受注登録の画面}, 受注の状態]
     screens: [SC-01]                # 画面・API・バッチのどれか 1 つ以上
     apis: [API-001]
     batches: []
     rules: [RL-01]
     module: MD-01
-    errors:                         # 機能設計書の「エラー」のシート。API の x-error-codes も足して出す
+    business: 受注                  # 任意。業務ごとの基本設計書のどの業務に入れるか（無ければ機能要件の業務要件の業務。画面・帳票・バッチ・外部 IF にも書ける）
+    errors:                         # 機能詳細設計書の「エラー」のシート。API の x-error-codes も足して出す
       - {code: CREDIT_OVER, when: 与信の残りを超える, message: 与信の限度を超えています, action: 保留にして承認へ回す}
 ```
 
@@ -78,13 +97,13 @@ items:
 # batches.yaml
 items:
   - id: BT-01
-    name: 出荷の指示の連携
+    name: 出荷指示連携
     fn: [FN-004]
     trigger: "毎時"
-    summary: 確定した受注の出荷の指示を倉庫へ送る
+    summary: 確定した受注の出荷指示を倉庫へ送る
     input: [受注]
-    output: [出荷の指示]
-    process: [送っていない出荷の指示を集める, ファイルを置く]
+    output: [出荷指示]
+    process: [送っていない出荷指示を集める, ファイルを置く]
     errors: [{when: 相手のフォルダに置けない, action: 次の回に置き直す}]
     rerun: 送った印を見て、送っていないものだけ送る       # 無いと D7 の警告
 # reports.yaml
@@ -100,7 +119,7 @@ items:
 # interfaces.yaml
 items:
   - id: IF-01
-    name: 倉庫への出荷の指示
+    name: 倉庫出荷指示
     partner: 倉庫システム（架空）
     direction: 送る                 # 送る / 受ける
     method: CSV のファイル
@@ -108,7 +127,7 @@ items:
     format: UTF-8 の CSV・見出しの行あり
     fields:                         # 項目の対応（相手の項目 → こちらのエンティティ.属性）。無いと D5 の警告
       - {name: ORDER_NO, type: string(20), required: true, to: 受注.受注番号}
-      - {name: ITEM_CD, type: string(13), required: true, to: 出荷の指示.商品, convert: 相手のコードへ置き換える}
+      - {name: ITEM_CD, type: string(13), required: true, to: 出荷指示.商品, convert: 相手のコードへ置き換える}
     errors: [{when: 相手のフォルダに置けない, action: 次の回に置き直す}]   # 無いと D5 の警告
     retry: {times: 3, interval: 10 分, then: 運用の担当へ知らせる}         # 無いと D5 の警告
     fn: [FN-004]
@@ -123,7 +142,7 @@ items:
 meta: {title: 結合テスト, renders_to: [{doc: DOC-T03, part: "1"}]}
 items:
   - id: IT-01
-    name: 電話の注文から出荷の指示まで
+    name: 電話の注文から出荷指示まで
     kind: 画面                       # 画面 / API
     fn: [FN-001, FN-010, FN-013]
     screens: [SC-01, SC-17]
@@ -131,8 +150,25 @@ items:
     precondition: 架空の医療機関に与信の残り 999,999 円
     scenarios: [営業事務が受注を登録すると確定する]
     patterns:
-      - {id: P1, name: 与信の内に収まる, steps: [ログインする, 数量 1 で登録する], input: [数量 1], expected: [受注が確定になる, 出荷の指示のファイルに 1 行出る]}
+      - {id: P1, name: 与信の内に収まる, steps: [ログインする, 数量 1 で登録する], input: [数量 1], expected: [受注が確定になる, 出荷指示のファイルに 1 行出る]}
       - {id: P2, name: 与信を超える, steps: [数量 9999 で登録する], expected: [受注が保留になる]}
+```
+
+移行ツールのつなぎ（抽出から照合まで）も結合テストのシナリオにする（2026-12-20。オーナー指摘「設計の中に移行ツールの設計が入っていないかも」）。
+`kind: 移行` とし、`migration` に通す移行ツールの ID（`MIG-NN`）を書く。どのシナリオでも通らない移行ツールは Z5 の警告（設計の承認ではエラー）、
+移行設計に無い ID はエラー。`migration` のあるシナリオは機能が 1 つでも D6 の「1 機能だけ」の警告を出さない。
+移行リハーサル（本番と同じ手順を本番と同じ構成で通す）は結合テストでなく、全体テスト計画書（DOC-T01）のテストの段の 1 つで、中身は移行設計書の手順と検証の方法による。
+
+```yaml
+  - id: IT-05
+    name: 移行のデータの取り込み（抽出から照合まで）
+    kind: 移行
+    fn: [FN-044]
+    migration: [MIG-01, MIG-02, MIG-03, MIG-04, MIG-05]
+    precondition: 架空の CSV（医療機関 10 件・受注 100 件）と、件数と金額の合計の CSV
+    patterns:
+      - {id: P1, name: 全件が通る, steps: [読み込む, 変換する, 投入する, 照合する], expected: [全部の表の件数と金額の差が 0]}
+      - {id: P2, name: 投入をやり直す, steps: [投入を 2 回流す], expected: [2 回目の後も件数が同じ（重ならない）]}
 ```
 
 ## crud.yaml
@@ -186,6 +222,7 @@ items:
 ```yaml
 id: EN-001
 name: 受注                           # 用語集の term と合わせる
+concept: CE-002                      # どの概念のエンティティ（要件定義のデータモデル（概念）DOC-R04）から来たか。分けたときは同じ CE を複数の EN が指す。無い ID は Y3
 table: orders
 tenant: false                        # テナントの表か（true なら tenant_id と RLS を付ける）
 attributes:
@@ -204,13 +241,22 @@ states:                              # 状態の遷移（単体テスト仕様�
 
 型は `string(n)`・`integer`・`decimal(p,s)`・`date`・`timestamp`・`boolean`・`enum(a,b,…)`。名前を変えるときは `renamed_from: 古い列名` を書く。
 
+データの設計は 3 段（2026-12-20 オーナーとの話）: 要件定義の**概念データモデル**（データモデル（概念）DOC-R04。主題領域 `DA-NN` と概念のエンティティ `CE-NNN`。属性なし）→ 基本設計の**論理データモデル**（エンティティ一覧 DOC-D17 と論理 ER 図。エンティティ・関連と多重度・主キーまで）→ 詳細設計の**物理データモデル**（テーブル一覧 DOC-D19 と主題領域ごとの物理 ER 図、テーブル定義書 DOC-D26、DDL）。1 つのエンティティ定義（この YAML）が論理と物理の両方の元で、論理の図と表は `name`・`pk`・`fk` だけを、物理の図と表は `table`・`column`・`type` も使う。
+
+```yaml
+concept: CE-010                     # 元の概念のエンティティ（1 つか並び [CE-010, CE-011]）。主題領域はここから引く（並びなら先頭の CE の主題領域）
+                                    # 主題領域はエンティティに書かない（概念データモデルと二重に持たない）。concept が無ければ作る機能の業務、それも無ければ「その他」
+```
+
+論理 ER 図の多重度は外部キーから決める: 外部キーが主キーと同じ列なら「1 対 1」、そうでなければ「多 対 1」。外部キーが必須でなければ指される側は「0..1」。論理 ER 図はエンティティが 30 を超えると主題領域ごとに分け、物理 ER 図はいつも主題領域ごとに 1 枚にする（ほかの主題領域の相手は枠の外の破線の箱）。
+
 ## openapi.yaml
 
 OpenAPI 3.1。操作ごとに `x-id: API-001` と `x-fn: [FN-001]` を付け、エラーは `responses` に業務のエラーのコードを `x-error-codes: [CREDIT_OVER]` で並べる（単体テスト仕様の網羅の出どころ）。
 
 ## screens/*.yaml
 
-画面設計書（DOC-D23）のレイアウト・項目定義・動き・メッセージのシートの元。画面一覧の画面に詳細が無いと D4 の警告。
+画面詳細設計書（DOC-D23）のレイアウト・項目定義・動き・メッセージのシートの元。画面一覧の画面に詳細が無いと D4 の警告。
 
 ```yaml
 id: SC-01
@@ -232,7 +278,7 @@ messages:
 
 ```yaml
 id: RL-01
-name: 与信の確認
+name: 与信確認
 inputs: [与信の残り, 受注の金額]
 rules:                               # 列（規則）ごとに 1 行。単体テスト仕様はこの規則ごとに 1 つ以上
   - {id: R1, when: "受注の金額 <= 与信の残り", then: 受注は確定}
@@ -278,6 +324,61 @@ costs:    [{id: CS-01, env: ENV-05, item: "…", monthly: "約 6 万円", basis:
 - `env` は環境の ID（一覧に無いとエラー）か「共通」・「—」
 - 検査（spec_check の I2・I3）: 原本が無い（設計の原本がある案件で警告）・節が空・必須の欄の欠けは警告で、設計の承認（`--release spec`）ではエラー。一覧に無い環境を指す・知らないデプロイのモード・poc か aws の出す先が 2 つ以上はいつもエラー（I2）。方針と設計の環境の食い違いは警告で `--release spec` ではエラー、同じ環境のデプロイのモードが違うのはいつもエラー（I3）
 
+## 移行の設計（`docs/02-design/08-migration/`。2026-12-20 追記）
+
+オーナー指摘（2026-12-20 昼「設計の中に移行ツールの設計が入っていないかも」）。移行計画書（DOC-P03。要件定義の `04-plan/migration-plan.yaml`）のデータの行（`MP-NN`）を、
+移すまとまり・移行ツール（抽出・変換・投入・照合）・項目の対応に下ろす。3 つの原本と 3 つの文書:
+
+| 原本 | 書く担当 | 文書 |
+|---|---|---|
+| `migration-design.yaml` | data-architect | 移行設計書 DOC-D04（HTML と PowerPoint。節の組み立ては `tools/mig_design.py`、記載事項は `templates/checklists/migration-design.yaml`、スライドは `templates/slides/d04.yaml`） |
+| `migration-mapping.yaml` | data-architect | データ移行の対応表 DOC-D10（HTML と Excel。項目の対応・対応しない項目の 2 章） |
+| `migration-tools.yaml` | function-designer | 移行ツール詳細設計書 DOC-D27（Excel。1 ツール 1 ファイル。バッチ詳細設計書の形） |
+
+```yaml
+# migration-design.yaml
+meta: {title: 移行設計, renders_to: [{doc: DOC-D04, part: "1"}, {doc: DOC-D04, part: "2"}, {doc: DOC-D04, part: "3"}, {doc: DOC-D04, part: "4"}]}
+policy:
+  approach: 一括                     # 移行計画の方式と同じ（違うと Z5 の警告）
+  text: マスタは先に移し、本番の日には差分と取引を移す。抽出は発注元が頼む保守の会社が CSV で出す
+  plan: [MP-01, MP-02]               # 移行計画のデータの行
+  principles: [変換は取り込み用の置き場で行い、通った行だけを本番の表に入れる]
+sets:                                # 移すデータのまとまり。必須: plan・count。entities が無いときは note に理由
+  - {id: MS-01, name: 医療機関と納品先, plan: MP-01, source: "得意先マスタ（TKS_MST）", count: "1,200", entities: [EN-003], when: 先に移す, load: 洗い替え}
+rules:                               # kind は 変換・クレンジング・洗い替え
+  - {id: MR-01, name: 名前の揺れの寄せ, kind: クレンジング, sets: [MS-01], rule: 同じコードの重なりを 1 つに寄せる}
+codes:                               # コードの読み替え
+  - {id: MC-01, name: 受注の状態, old: 受注区分（0〜4）, new: 受注の状態, map: "0→登録・1→確定", owner: [SH-18], note: ""}
+tools:                               # kind は 抽出・変換・投入・照合。まとまりごとに 4 つそろう（欠けは Z5）
+  - {id: MIG-01, name: 取り込み用の置き場への読み込み, kind: 抽出, sets: [MS-01], input: 保守の会社が出した CSV, output: 取り込み用の表}
+  - {id: MIG-02, name: マスタの変換, kind: 変換, sets: [MS-01], input: 取り込み用の表, output: 変換済みの表, rules: [MR-01], codes: [MC-01]}
+steps:   [{no: "1", what: CSV を読み込む, tools: [MIG-01], who: [SH-18], time: 2 時間}]
+rehearsals: {count: 2, text: 移行計画の移行リハーサルの 2 回と同じ}   # 回数が移行計画と違うと Z5 の警告
+verify:  [{what: 件数, how: 表ごとに並べる, sets: [MS-01], tool: MIG-05, criteria: 差 0}]
+fallback: {policy: 新しいシステムの表を空にして戻す, steps: [{step: 受付を止める, who: [SH-18], within: 30 分}]}
+
+# migration-mapping.yaml（1 行 = いまの項目 1 つ）
+items:
+  - {id: MAP-001, set: MS-01, old_table: TKS_MST, old_field: TKS_CD, old_name: 得意先コード, entity: EN-003, attr: customer_code, rule: そのまま}
+  - {id: MAP-002, set: MS-01, old_table: TKS_MST, old_field: YSN_GK, old_name: 与信限度額, entity: EN-003, attr: credit_limit, rule: 円の整数にする, default: "0（空のとき）", rules: [MR-01]}
+  - {id: MAP-003, set: MS-01, old_table: TKS_MST, old_field: FAX_NO, old_name: FAX 番号, unmapped: 移さない（新しいシステムで使わない）}
+
+# migration-tools.yaml（移行設計の tools の行を、同じ ID で広げる）
+items:
+  - id: MIG-01
+    trigger: 移行の担当が手で起動する
+    input: [保守の会社が出した CSV]
+    output: [取り込み用の表, 読み込みの記録]
+    process: [ファイルがそろうかを確かめる, 文字コードを変える, 表を空にしてから読み込む]
+    errors: [{when: ファイルが足りない, action: 読み込まずに止める}]
+    rerun: 表を空にしてから読むので、何度流しても同じ結果になる
+    verify: 照合の結果の表を情報システム部と経理が承認する
+```
+
+- `attr` はエンティティ（`specs/design/{業務}/entities/EN-NNN.yaml`）の属性の `column`（無ければ `name`）。行き先が無い項目は `unmapped` に扱いを書く
+- 検査（spec_check の Z5）: 原本が無い（ほかの設計の原本があるとき警告）・移行計画のデータを受け持つまとまりが無い・件数の見込み・ツールの 4 つの役割・検証・切り戻しの欠け・対応表の行き先も理由も無い行・移行ツールの設計の欠け・全体テスト計画に移行リハーサルの段が無い・移行ツールを通す結合テストのシナリオが無いは警告で、設計の承認（`--release spec`）ではエラー。知らない ID（移行計画・エンティティ・属性・まとまり・ルール・コード・ツール）と、ツールの役割が 4 つのどれでもないのはいつもエラー
+- 移行計画のデータの行には `id: MP-NN` を書く（要件定義の migration-planner。無いと Z5）
+
 ## environments.yaml（環境の記録。`docs/00-project/`。2026-12-20 追記）
 
 実装チームのデプロイのフェーズゲート（`tools/deploy_gate.py`）の材料。**書くのはインフラのチーム**（インフラのリポジトリの deploy-engineer が、反映と疎通の後にこのリポジトリへ PR を出す）。アプリのチームと AI は書き換えない。人が読む文書には出さない（render の対象外）。
@@ -299,3 +400,9 @@ environments:
 
 - 必須（無いとフェーズゲートが止める）: status が「反映済み」・url（https）・applied_on・iac_version・infra_run。aws は project.yaml の `infra_repo` も要る
 
+
+## 名前の決まり（業務用語の複合名詞。オーナー指摘 102、2026-12-20 追記）
+
+機能・画面・帳票・バッチ・外部 IF の名前は、要件と同じく業務で使う用語の複合名詞で付ける（受注登録・出荷指示連携・受注一覧・倉庫出荷指示）。
+「受注の登録」「出荷の指示の連携」のような「〜の〜」の言い換えや文にしない。要件から引き継ぐ名前は要件の名前に合わせ、要件の側が決まりに合っていなければ設計のリードから問合せの候補にする。
+`summary`・`process` など説明の文は平易な書き方のまま。決まりの全文は req-docs の `schemas.md`「名前の決まり」。spec_check の T4（警告）が見る。

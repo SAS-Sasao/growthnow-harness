@@ -19,11 +19,15 @@ CI（Linux）には Office が無いので LibreOffice になる。どちらで�
          T5 定義のある ID がリンクになっていない（警告）/ T6 表・カード・項目の見出しに YAML の項目名（英小文字の語）が出る
          「行の一番多い表」「列の一番多い表」は必ず撮る（__rows・__cols）
 - Word: W1 表の幅が本文の幅を超える / W2 画像が本文の幅を超える / W3 見出しだけで中身が空（警告）/ W4 罫線の無い表（警告）
-- Excel: E1 列幅に収まらない文字が隣のセルに隠れる（隣が空なら警告）/ E2 折り返しの行の高さが固定で足りない /
+- Excel: E1 列幅に収まらない文字が隣のセルに隠れる（隣が空なら警告。字の色が背景と同じ見せない字は見ない）/ E2 折り返しの行の高さが固定で足りない /
          E3 横に広いシートに「横 1 ページに収める」の設定が無い / E4 結合したセルの左上以外に値がある・結合が重なる /
          E5 改行を含むのに折り返しが無い（警告）/ E6 行の多いシートで見出しの行が固定されていない（警告）
 - PowerPoint: P1 文字の量が枠に収まらない / P2 図形がスライドの外に出る /
          P3 本物の PowerPoint で開いた後の大きさで、表・図が下の帯（「詳細と注記」）に重なる（engine が office のときだけ）
+- PowerPoint の文の改行（PDF にした行の位置で見る。tools/line_breaks.py。すべて警告。オーナー指摘 115）:
+         P6 語の途中の改行（カタカナ語・漢字の熟語・数と単位・ID・短い括弧の中・助詞の前。文節は budoux）/
+         P7 最後の行が 1〜3 字だけ・句読点だけの行 / P8 行頭の禁則（、。）」ー など）/
+         P9 1 行が長すぎる（全角で本文 45 字・冒頭の文 55 字・表のセル 30 字・題 32 字を超える）
 - 共通: S1 見本の記号の残り（○○・XX 等）
 - PDF（Office か LibreOffice で変換。LibreOffice は SOFFICE の環境変数か PATH の soffice）: D1 文字が紙の外に出る / D2 ほぼ空のページ（警告）/
          D3 ページ数が異常（Excel の 1 シートが何枚にも割れる）
@@ -48,6 +52,7 @@ import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import doc_layout as L  # noqa: E402
+import line_breaks as LB  # noqa: E402  （スライドの文の改行の質）
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_DIR = "deliverables"
@@ -194,6 +199,17 @@ def check_docx(path: pathlib.Path, rep: Rep) -> None:
 
 
 # ---------------------------------------------------------------- Excel
+def invisible(cell) -> bool:
+    """字の色がセルの背景の色と同じ（見せないために字を背景の色にしたセル）。塗りの無いセルの背景は白。
+    条件付き書式は見ない（セルに入れた字の色だけで決める）。"""
+    fc = cell.font.color if cell.font is not None else None
+    if fc is None or fc.type != "rgb" or not isinstance(fc.rgb, str):
+        return False
+    fill = cell.fill
+    bg = fill.fgColor.rgb if fill is not None and fill.fill_type == "solid" and fill.fgColor.type == "rgb" else "FFFFFFFF"
+    return isinstance(bg, str) and fc.rgb[-6:].upper() == bg[-6:].upper()
+
+
 def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
     import warnings
 
@@ -252,6 +268,8 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                             if e2 <= 15:
                                 rep.fatal("E2", f"{sh} {cell.coordinate}",
                                           f"行の高さ {have:.0f}pt に折り返した文字（約 {need:.0f}pt）が収まらず切れる: {v[:24]}…")
+                    continue
+                if invisible(cell):   # 字の色が背景と同じ（見せない字。WBS のかたまりの 2 行目からの名前）: 隠れても読めなくならない
                     continue
                 if "\n" in v:
                     e5 += 1
@@ -504,6 +522,15 @@ def pdf_stage(path: pathlib.Path, kind: str, rep: Rep, shots: pathlib.Path, offi
                 rep.warn("D0", path.name, "PDF に変換できなかった")
                 return
             check_pdf(pdf, rep, "文書", shots)
+            if kind == "pptx":
+                check_line_breaks(path, pdf, rep)
+
+
+def check_line_breaks(pptx: pathlib.Path, pdf: pathlib.Path, rep: Rep) -> None:
+    """P6〜P9: 描いた行から、語の途中の改行・短すぎる最後の行・行頭の禁則・長すぎる行を見る（警告）。"""
+    issues, _ = LB.check_deck(pptx, pdf)
+    for it in issues:
+        rep.warn(it["code"], f"スライド {it['slide']}「{it['shape']}」", it["msg"])
 
 
 # ---------------------------------------------------------------- HTML（Playwright）

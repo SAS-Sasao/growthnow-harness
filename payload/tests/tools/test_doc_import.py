@@ -18,8 +18,8 @@ FR = """\
 meta: {title: 機能要件, renders_to: [{doc: DOC-R02, part: "2"}]}
 items:
 - id: FN-001
-  name: 営業事務による受注の登録
-  label: 受注の登録
+  name: 営業事務による受注登録
+  label: 受注登録
   kind: 機能
   description: 営業事務が電話で受けた注文を登録する。単価は契約の単価を当てる
   roles: [営業事務]
@@ -115,7 +115,7 @@ def test_スライドの短い名前と_Excel_のセルの直しが正しい項�
     out = root / "deliverables"
     inc = root / di.INCOMING
     pptx = one(out, "DOC-R02", "pptx")
-    assert edit_pptx(pptx, inc / pptx.name, "営業事務による受注の登録", "営業事務による電話の受注の登録", who="山田 花子") >= 1
+    assert edit_pptx(pptx, inc / pptx.name, "営業事務による受注登録", "営業事務による電話の受注登録", who="山田 花子") >= 1
     import openpyxl
     xl = one(out, "DOC-P11", "xlsx")
     wb = openpyxl.load_workbook(xl)
@@ -129,7 +129,7 @@ def test_スライドの短い名前と_Excel_のセルの直しが正しい項�
     assert by[".pptx"]["by"] == "山田 花子" and by[".pptx"]["doc"] == "DOC-R02"
     ok = [c for e in plan["files"] for c in e["changes"] if c["status"] == "ok"]
     got = {(c["candidates"][0]["path_text"], c["candidates"][0]["new"]) for c in ok}
-    assert ("items[FN-001].name", "営業事務による電話の受注の登録") in got
+    assert ("items[FN-001].name", "営業事務による電話の受注登録") in got
     assert ("items[INQ-002].question", "返品と交換は受けますか？") in got
     assert all(c["status"] in ("ok", "duplicate") for e in plan["files"] for c in e["changes"]), di.plan_md(plan)
     md = di.plan_md(plan)
@@ -137,16 +137,16 @@ def test_スライドの短い名前と_Excel_のセルの直しが正しい項�
 
     assert di.main(["--root", str(root), "--apply"]) == 0
     fr = (root / "docs/01-requirements/03-system/functional-requirements.yaml").read_text(encoding="utf-8")
-    assert "name: 営業事務による電話の受注の登録" in fr
+    assert "name: 営業事務による電話の受注登録" in fr
     assert fr.startswith("# 機能要件（コメントは書き戻しで消えない）")              # コメント・並び・書き方は残る
     assert '"受注の日に合う契約の単価を当てる"   # 引用符の書き方も残す' in fr
     assert "返品と交換は受けますか？" in (root / "docs/01-requirements/shared/inquiries.yaml").read_text(encoding="utf-8")
     # 作り直した文書（HTML・Excel・スライド）の全部に出る
     import render_forms
-    assert "営業事務による電話の受注の登録" in one(out, "DOC-R02", "html").read_text(encoding="utf-8")
+    assert "営業事務による電話の受注登録" in one(out, "DOC-R02", "html").read_text(encoding="utf-8")
     assert "返品と交換は受けますか？" in render_forms.text_of_file(one(out, "DOC-P11", "xlsx"))
     assert "返品と交換は受けますか？" in one(out, "DOC-P11", "html").read_text(encoding="utf-8")
-    assert any("営業事務による電話の受注の登録" in u.text for u in di.pptx_units(one(out, "DOC-R02", "pptx")))
+    assert any("営業事務による電話の受注登録" in u.text for u in di.pptx_units(one(out, "DOC-R02", "pptx")))
     # 置いた文書は done/{日時}/ に案と一緒に移り、生成物とは扱われない（--check も通る）
     done = list((inc / di.DONE).iterdir())
     assert len(done) == 1 and {p.name for p in done[0].iterdir()} >= {pptx.name, xl.name, "plan.md", "plan.json"}
@@ -175,10 +175,10 @@ def test_同じ文字の項目が並べば候補が複数になり_choose_で選
     out = root / "deliverables"
     fr = root / "docs/01-requirements/03-system/functional-requirements.yaml"
     # 名前と短い名前が同じ文字（試しの案件にもある形）。見出しの無い所では、どちらを直したのかは文字だけでは決まらない
-    fr.write_text(fr.read_text(encoding="utf-8").replace("label: 受注の登録", "label: 営業事務による受注の登録"), encoding="utf-8")
+    fr.write_text(fr.read_text(encoding="utf-8").replace("label: 受注登録", "label: 営業事務による受注登録"), encoding="utf-8")
     mp = di.Mapper(root)
-    u = di.Unit("g", ("x", 1), "営業事務による受注の登録", "スライド 3 の図形", ctx=["機能:FN-001"], row="機能:FN-001")
-    chs = mp.map_unit(u, "営業事務の受注の登録", "DOC-R02")
+    u = di.Unit("g", ("x", 1), "営業事務による受注登録", "スライド 3 の図形", ctx=["機能:FN-001"], row="機能:FN-001")
+    chs = mp.map_unit(u, "営業事務の受注登録", "DOC-R02")
     assert chs[0].status == "ambiguous"
     paths = [c["path_text"] for c in chs[0].candidates]
     assert set(paths) == {"items[FN-001].name", "items[FN-001].label"}
@@ -191,15 +191,15 @@ def test_同じ文字の項目が並べば候補が複数になり_choose_で選
     p.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
     assert di.main(["--root", str(root), "--apply", "--plan", str(p), "--no-render", "--keep"]) == 0
     d = yaml.safe_load(fr.read_text(encoding="utf-8"))["items"][0]
-    assert d["label"] == "営業事務の受注の登録" and d["name"] == "営業事務による受注の登録"
+    assert d["label"] == "営業事務の受注登録" and d["name"] == "営業事務による受注登録"
     # HTML の表の「名前」の列を直したなら、列の見出しで name に決まる
     sub = tmp_path / "fresh"
-    fr.write_text(fr.read_text(encoding="utf-8").replace("label: 営業事務の受注の登録", "label: 営業事務による受注の登録"), encoding="utf-8")
+    fr.write_text(fr.read_text(encoding="utf-8").replace("label: 営業事務の受注登録", "label: 営業事務による受注登録"), encoding="utf-8")
     render.render(root, sub, office_fit="off")
     html = one(sub, "DOC-R02", "html")
     inc = root / di.INCOMING
     inc.mkdir(parents=True, exist_ok=True)
-    (inc / html.name).write_text(html.read_text(encoding="utf-8").replace(">営業事務による受注の登録<", ">営業事務の受注の登録<", 1),
+    (inc / html.name).write_text(html.read_text(encoding="utf-8").replace(">営業事務による受注登録<", ">営業事務の受注登録<", 1),
                                  encoding="utf-8")
     plan = di.plan_files(root, [inc / html.name], sub)
     ok = [c for e in plan["files"] for c in e["changes"] if c["status"] == "ok"]
@@ -221,8 +221,8 @@ def test_人の呼び名と文の中の名前は_ID_に戻せるときだけ候�
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text("items:\n- {id: SH-01, role: 営業事務, dept: 業務課}\n", encoding="utf-8")
     mp = di.Mapper(root)
-    u = di.Unit("g", ("x", 1), "受注の登録\n単価の当てはめ", "図形", ctx=["機能:SC-01"], row="機能:SC-01")
-    chs = mp.map_unit(u, "受注の登録\n単価の適用", "DOC-R02")
+    u = di.Unit("g", ("x", 1), "受注登録\n単価の当てはめ", "図形", ctx=["機能:SC-01"], row="機能:SC-01")
+    chs = mp.map_unit(u, "受注登録\n単価の適用", "DOC-R02")
     assert [c["path_text"] for c in chs[0].candidates] == ["items[FN-002].label"] and chs[0].status == "ok"
     u2 = di.Unit("g", ("t", 1, "FN-001", 2), "営業事務", "表", ctx=["FN-001", "営業事務"], header="使う人", row="FN-001")
     chs = mp.map_unit(u2, "営業事務・物流", "DOC-R02")

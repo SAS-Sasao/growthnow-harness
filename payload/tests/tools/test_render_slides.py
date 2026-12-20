@@ -115,13 +115,16 @@ def test_見本を作れて記載事項の必須の一覧を受け持つ(tmp_pat
     assert any(t.startswith("体制") for t in t1) and any(t.startswith("受注:") for t in t1)
     t2, n2, x2, c2 = _deck_text(outs["r02"]["path"])
     t3, n3, x3, c3 = _deck_text(outs["p01"]["path"])
+    # 体制図の下の会議体は名前・目的・頻度の要約だけで、詳細は会議体一覧の Excel。関係者の一覧の付録は出さない（オーナー指摘 101）
+    assert "会議体の詳細の置き場所" in n1 and "会議体の詳細の置き場所" in n3
+    assert not any(t.startswith("ステークホルダーの一覧") for t in t1)
     # 図の要素は原本の ID を名前に持つ
     assert {"手順:BP-01-S1", "開始:BP-01-START", "終了:BP-01-END"} <= n1 and {"AR:AR-01", "AR:AR-02"} <= n2
     # 非機能要件は扉の 1 枚だけ（全件は DOC-R11-IPA）。グレードの全メトリクスの付録は出さない
     assert sum("DOC-R11-IPA" in t for t in t2) == 1 and not any("非機能要求グレード 全メトリクス" in t for t in t2)
     cov = rs.coverage(MAPS["r02"], outs["r02"]["covers"])
     assert cov["ipa-nfr-grade-2018.yaml"]["owner"] == "DOC-R11-IPA" and cov["ipa-nfr-grade-2018.yaml"]["missing"] == []
-    assert "単価未定" in c3
+    assert "金額未定" in c3 or "まだ決まっていない" in " ".join(t3)   # 客先向けの見積は人日と単価を出さない（決定 96）
     x1, c1 = x1 + x2 + x3, c1 + c2 + c3
     texts, cells, titles, names = x1, c1, t1 + t2 + t3, n1
     assert "詳細:" in texts
@@ -162,7 +165,8 @@ def test_PJ_計画書は_DS120_の見出しを網羅し_対象外は理由つき
 
 def test_対応表は文書ごとに_1_つで_廃止の_R03_は無い():
     ms = rs.mappings()
-    assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02"}   # I01・I02 はインフラ（2026-12-20）
+    assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02", "DOC-D04",   # I01・I02 はインフラ・D04 は移行設計（2026-12-20）
+                       "DOC-P90"}   # 社内用の見積内訳（2026-12-20 決定 96）
     assert not (rs.SLIDES_DIR / "slides.yaml").exists()
 
 
@@ -211,7 +215,8 @@ def test_箱の文字は切らない():
         for it in its:
             assert "…" not in str(it.get("text", ""))
     full = {n["id"]: n.get("box") or n["text"] for n in nodes}  # 箱には短い名前（label）か全文。切らない
-    texts = " ".join(str(it.get("text", "")) for p in rs.flow_pages(lanes, nodes, edges, 0, 0, rs.Inches(12.3), rs.Inches(5.3)) for it in p[0])
+    # 箱の文は文節で折った所に改行（\v）が入る。改行を除いて全文を探す
+    texts = " ".join(str(it.get("text", "")) for p in rs.flow_pages(lanes, nodes, edges, 0, 0, rs.Inches(12.3), rs.Inches(5.3)) for it in p[0]).replace("\v", "")
     assert all(t in texts for t in full.values())
 
 
@@ -277,11 +282,11 @@ def test_業務フローは区分の帯を持ち_見本は_1_枚に収まる():
     sf = yaml.safe_load(rs.SAMPLE_FLOW.read_text(encoding="utf-8"))
     bp = next(p for p in sf["processes"] if p["id"] == "BP-S1")
     lanes, nodes, edges, _ = rs.parse_flow(bp, {x["id"]: x for x in sf["stakeholders"]}, {})
-    assert [n["phase"] for n in nodes if n["id"].endswith(("S1", "S3", "S5", "S7"))] == ["受注の受付", "確認と承認", "受注の確定", "出荷の指示"]
+    assert [n["phase"] for n in nodes if n["id"].endswith(("S1", "S3", "S5", "S7"))] == ["受注受付", "確認と承認", "受注確定", "出荷指示"]
     pages = rs.flow_pages(lanes, nodes, edges, rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, rs.BODY_BOTTOM - rs.BODY_TOP)
     assert len(pages) == 1
     roles = {it.get("role") for it in pages[0][0] if it["type"] == "node"}
-    assert {"区分:受注の受付", "区分:出荷の指示"} <= roles
+    assert {"区分:受注受付", "区分:出荷指示"} <= roles
     # 長い文で label が無くても、箱には全文（1 枚に入らないときだけ ID。draw_flow が決める）
     bp2 = {"id": "BP-L", "name": "長い", "flow": {"trigger": "t", "outcomes": ["o"], "steps": [{"id": "S1", "actor": "システム", "step": "あ" * 30}]}}
     _, n2, _, notes = rs.parse_flow(bp2, {}, {})
@@ -448,8 +453,8 @@ def test_手順の箱の番号は丸数字の印_題は名前が先_詳細は文
     titles, names, texts, cells = _deck_text(res["path"])
     assert any(t.startswith("受注:") for t in titles) and not any(t.startswith("BP-01") for t in titles)
     assert "詳細: 業務要件定義書 " in texts and "（DOC-R01" in texts and "詳細: DOC-R01" not in texts
-    # 会議体の出席は ID だけでなく名前（ID）
-    assert "窓口、開発側の PM" in cells and "SH-02・SH-03" not in cells
+    # 会議体の出席は ID でなく名前。体制図の下の会議体の表は名前・目的・頻度だけになり（オーナー指摘 101）、出る人は「会議体の出席」の枚（役割 × 会議体）で見る
+    assert "役割 ＼ 会議体 定例 窓口 ○ 開発側の PM ○" in cells and "SH-02" not in cells and "会議体 目的 頻度 定例 問合せ 週 1 回" in cells
 
 
 def test_ID_だけの行は灰色の従の行_名前の行が主(tmp_path):
@@ -486,9 +491,9 @@ def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は�
     _w(case, f"{r}/04-plan/plan.yaml", dict(yaml.safe_load((case / f"{r}/04-plan/plan.yaml").read_text(encoding="utf-8")),
                                             purpose=[{"rfp": "RFP-001", "text": "受注から請求までをつなぐ", "measure": "TBD", "question": ["Q-01"]}]))
     _w(case, f"{r}/03-system/functional-requirements.yaml", {
-        "items": [{"id": "FN-001", "kind": "機能", "name": "受注の登録"}, {"id": "FN-002", "kind": "機能", "name": "単価の当てはめ"}],
-        "screens": [{"id": "SC-01", "name": "受注の登録", "users": ["SH-02"], "type": "登録・更新", "device": ["PC"], "functions": ["FN-001", "FN-002"]},
-                    {"id": "SC-02", "name": "在庫の照会", "users": ["SH-02", "SH-03"], "type": "照会", "device": ["PC", "スマートフォン"], "functions": ["FN-001"]}]})
+        "items": [{"id": "FN-001", "kind": "機能", "name": "受注登録"}, {"id": "FN-002", "kind": "機能", "name": "単価の当てはめ"}],
+        "screens": [{"id": "SC-01", "name": "受注登録", "users": ["SH-02"], "type": "登録・更新", "device": ["PC"], "functions": ["FN-001", "FN-002"]},
+                    {"id": "SC-02", "name": "在庫照会", "users": ["SH-02", "SH-03"], "type": "照会", "device": ["PC", "スマートフォン"], "functions": ["FN-001"]}]})
     _w(case, f"{r}/02-business/business-requirements.yaml", {"processes": [
         {"id": "BP-01", "name": "受注", "to_be": ["営業事務が受注を登録する"],
          "states": {"of": "受注", "order": ["登録", "確定", "取り消し"],
@@ -520,7 +525,7 @@ def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は�
     assert "画面（想定）: 2 画面に機能 3。使う人 2・端末 2" in titles
     assert any(t.startswith("使う人 → 画面 → 機能: 窓口・開発側の PM") for t in titles)
     assert "単価の当てはめ" in texts and "FN-002" not in texts and "SC-01・登録・更新・PC" in texts   # 機能は名前だけ
-    assert "画面の一覧 2（画面ごとの機能と行き先）" in titles and "受注の登録、単価の当てはめ" in cells
+    assert "画面の一覧 2（画面ごとの機能と行き先）" in titles and "受注登録、単価の当てはめ" in cells
 
 
 def test_人の_ID_と_YAML_の名前は人が読む面に出さない_出たら崩れの検査が拾う(tmp_path):
@@ -549,7 +554,7 @@ def test_スライドの文に_FN_001_などの_ID_が出ない_ID_の列と小�
     """オーナー指摘 2026-12-19: 機能要件や業務フローの説明に ID が目立ち視認性が悪い。文は日本語（名前）で、参照の ID は文から消す。"""
     r = "docs/01-requirements"
     _w(case, f"{r}/03-system/functional-requirements.yaml", {"items": [
-        {"id": "FN-001", "kind": "機能", "name": "受注の登録", "description": "単価の当てはめ（FN-002）を通して登録する。扱いは TBD（INQ-071）", "br": ["BR-001"]},
+        {"id": "FN-001", "kind": "機能", "name": "受注登録", "description": "単価の当てはめ（FN-002）を通して登録する。扱いは TBD（INQ-071）", "br": ["BR-001"]},
         {"id": "FN-002", "kind": "機能", "name": "単価の当てはめ", "description": "FN-001 から呼ばれる", "br": ["BR-001"]}]})
     tpl = rs.build_template(tmp_path / "t.pptx")
     res = rs.render(case, tmp_path / "o", MAPS["r02"], tpl)

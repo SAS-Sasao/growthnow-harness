@@ -43,6 +43,7 @@ from typing import Any, Callable
 
 import yaml
 
+import org_layout as _org
 import people as _people
 
 import doc_style as ST
@@ -109,7 +110,7 @@ FILE_WORDS = {
     "business-requirements": "業務要件", "stakeholders": "ステークホルダーの一覧", "plan": "計画", "architecture": "全体の構成",
     "estimate": "見積", "functional-requirements": "機能要件", "nonfunctional-requirements": "非機能要件", "scope": "範囲",
     "inquiries": "問合せ一覧", "rfp-items": "RFP の項目", "requests": "要望", "risks": "リスク", "glossary": "用語集",
-    "intake": "受け付けた資料", "documents": "成果物の目録", "lists": "選択肢の一覧",
+    "intake": "受け付けた資料", "documents": "成果物の目録", "lists": "選択肢の一覧", "data-model": "データモデル（概念）",
 }
 FIELD_WORDS = {
     "flow": "手順の流れ", "label": "短い名前", "actor": "担当", "actors": "担当", "master_schedule": "大日程",
@@ -2640,17 +2641,8 @@ def fig_architecture(data: dict, *, doc_id: str, of=None, purpose=None, detail=N
 # 3. 体制図・ステークホルダーの関係図・影響力 × 関心の地図
 # ════════════════════════════════════════════════════════════
 def side_of(sh: dict) -> str:
-    s = sh.get("side")
-    if s:
-        return str(s)
-    dept, role = str(sh.get("dept", "")), str(sh.get("role", ""))
-    if "GrowthNow" in dept or role.startswith("開発側"):
-        return "開発側"
-    if re.search(r"医療機関|病院|顧客の顧客", dept):
-        return "発注元の取引先"
-    if re.search(r"システムの持ち主|別の案件|保守の担当", role):
-        return "関係する外部"
-    return "発注元"
+    """人の側（体制図と関係図で同じ推し方。tools/org_layout.py）。"""
+    return _org.side_of(sh)
 
 
 def _chips(f: Fig, x0: float, y0: float, width: float, ids: list[str], shs: dict, size: float = 9.5) -> float:
@@ -2793,119 +2785,242 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
                   notes=notes, fig_id="fig-org")
 
 
-SIDES = [("発注元", "発注元（社内）", T), ("開発側", "開発側（受託）", AC), ("発注元の取引先", "発注元の取引先", INFO),
-         ("関係する外部", "関係する外部（他のシステム・別の案件）", M)]
-
-
 def fig_stakeholders(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """ステークホルダーの関係図（オーナー指摘 100、2026-12-20: 線がごちゃごちゃで分かりづらい → 体制図をベースに）。
+    配置は発注元と開発側の体制図（tools/org_layout.py: 左に発注元、右に開発側。上から決める人・窓口と PM・担当）。
+    社外の関係者（発注元の取引先・関係する外部）は 2 つの側の外の帯（下）に置く。
+    組織の内側の上下は配置で示し、線にしない。会議は線にせず、出る人の箱に会議の番号の札を付ける（下に会議の一覧）。
+    線はやり取りだけで、同じ組（誰から → 誰へ）のやり取りは 1 本にまとめ、札にやり取りの番号を並べる。
+    ある側の全員へのやり取りは、その側の枠への 1 本にする。線は左右の列の間の通り道だけを縦に走る。"""
     st = data.get("stakeholders") or {}
     shs = _items(st)
     if not shs:
         return missing("ステークホルダーの関係図", "ステークホルダーの一覧が無い")
     mts = [m for m in _as_list(st.get("meetings")) if isinstance(m, dict)]
     comms = [c for c in _as_list(st.get("communication")) if isinstance(c, dict)]
+    model = _org.org_model(shs)
     f = Fig("shmap", doc_id)
-    W, CW, HW = 980, 300, 250
-    LX, HX, RX = 0, (W - HW) / 2, W - CW
-    GAP = 8
-    f.text(0, 4, "ステークホルダーの関係図（立場の区画と、会議・やり取りでのつながり）", size=14, weight=700)
-    groups: dict[str, list[dict]] = {}
-    for sh in shs:
-        groups.setdefault(side_of(sh), []).append(sh)
-    pos: dict[str, tuple[float, int]] = {}
-    side_y = {0: 40.0, 1: 40.0}
+    W, LW, GW = 980, 560, 100
+    RX, RW = LW + GW, W - LW - GW
+    f.text(0, 4, "ステークホルダーの関係図（体制の配置と、会議・やり取りでのつながり）", size=14, weight=700)
+    meet_no: dict[str, list[int]] = {}
+    for k, m in enumerate(mts, 1):
+        for a in _as_list(m.get("attendees")):
+            meet_no.setdefault(str(a), []).append(k)
+    # やり取りの線: (元, 先) の組ごとに 1 本。先が側の全員なら、その側の枠へ
+    members = {g["side"]: [str(p.get("id")) for lv in g["levels"] for p in lv] for g in model}
+    links: dict[tuple[str, str], list[int]] = {}
+    for k, c in enumerate(comms, 1):
+        fr, to = _ids_in(c.get("from")), _ids_in(c.get("to"))
+        for side, ids in members.items():
+            if len(ids) >= 2 and set(ids) <= set(to):
+                to = [t for t in to if t not in ids] + [f"side:{side}"]
+        for a in fr:
+            for b in to:
+                links.setdefault((a, b), []).append(k)
 
     def sub_of(sh: dict) -> str:
         cnt = f"{sh.get('count')} 人" if isinstance(sh.get("count"), int) else ""
         dept = "" if is_tbd(sh.get("dept")) else norm(sh.get("dept"))
         return "・".join(v for v in (dept, cnt) if v) or "部署・人数 TBD"
 
-    known = [s[0] for s in SIDES]
-    for key, lab, col in SIDES + [(k, k, M) for k in groups if k not in known]:
-        items = groups.get(key, [])
-        if not items:
-            continue
-        side = 0 if key == "発注元" else 1
-        x = LX if side == 0 else RX
-        y = side_y[side]
-        items = sorted(items, key=lambda s: (0 if re.search(r"経営|決裁", str(s.get("role"))) else
-                                             1 if re.search(r"窓口|PM", str(s.get("role"))) else 2))
-        hs = [max(36, box_need(nid(_role_short(s), s.get('id')), CW - 50, size=10, sub=sub_of(s))) for s in items]
-        h = 28 + sum(hh + GAP for hh in hs) + 4
-        f.add(rect(x, y, CW, h, fill=f"color-mix(in srgb,{col} 6%,{BG})", stroke=col if col != T else BD, rx=10))
-        f.text(x + 10, y + 7, f"{lab}（{len(items)}）", size=11.5, weight=700, fill=col)
-        by = y + 28
-        for sh, hh in zip(items, hs):
-            key_role = bool(re.search(r"経営|決裁|窓口|PM", str(sh.get("role"))))
-            f.add(glyph("user_ext" if key in EXT_SIDES else "user", x + 10, by + hh / 2 - 10, 20, AC if key_role else M))
-            f.box(x + 40, by, CW - 50, hh, nid(_role_short(sh), sh.get('id')), sub=sub_of(sh), size=10, weight=600,
-                  shadow=False, href=f"#id-{sh.get('id')}", stroke=AC if key_role else BD)
-            pos[str(sh.get("id"))] = (by + hh / 2, side)
-            by += hh + GAP
-        side_y[side] = y + h + 12
-    hubs: list[dict] = []
-    for k, m in enumerate(mts, 1):
-        att = [str(a) for a in _as_list(m.get("attendees")) if str(a) in pos]
-        hubs.append({"kind": "m", "no": k, "id": m.get("id"), "label": label_of(m, "name"),
-                     "sub": norm(m.get("frequency")), "who": [(a, "") for a in att],
-                     "title": f"{m.get('name')}: {m.get('purpose', '')}（{m.get('frequency', '')}）"})
-    for k, c in enumerate(comms, 1):
-        fr = [a for a in _ids_in(c.get("from")) if a in pos]
-        to = [a for a in _ids_in(c.get("to")) if a in pos]
-        other = [norm(t) for t in _as_list(c.get("to")) if not ID_RE.search(str(t))]
-        hubs.append({"kind": "c", "no": k, "id": c.get("id"), "label": label_of(c, "what"),
-                     "sub": ("宛先: " + "・".join(other)) if other else norm(c.get("when")),
-                     "who": [(a, "from") for a in fr] + [(a, "to") for a in to],
-                     "title": f"{c.get('what')}: {c.get('how', '')}（{c.get('when', '')}）"})
-    hubs.sort(key=lambda h: sum(pos[a][0] for a, _ in h["who"]) / len(h["who"]) if h["who"] else 1e9)
-    for h in hubs:
-        tag_txt = ("会議" if h["kind"] == "m" else "やり取り") + f" {h['no']}"
-        h["text"] = f"{tag_txt}: {h['label']}"
-        h["h"] = max(40, box_need(h["text"], HW, size=10, sub=h["sub"]))
-    top = 40.0
-    bottom = max(side_y.values())
-    total = sum(h["h"] for h in hubs)
-    gap = max(8.0, (bottom - top - 10 - total) / max(1, len(hubs)))
-    if hubs:
-        f.text(HX + HW / 2, 26, "つながり（会議・やり取り）", size=10.5, weight=700, fill=M, anchor="middle")
-    hy = top + 6
-    for h in hubs:
-        cy = hy + h["h"] / 2
-        col = AC if h["kind"] == "m" else INFO
-        for a, role in h["who"]:
-            ay, side = pos[a]
-            x1 = LX + CW if side == 0 else RX
-            x2 = HX if side == 0 else HX + HW
-            mx = (x1 + x2) / 2
-            path = f"M{x1:.1f},{ay:.1f} C{mx:.1f},{ay:.1f} {mx:.1f},{cy:.1f} {x2:.1f},{cy:.1f}"
-            mk = ""
-            if role == "from":
-                mk = f' marker-end="url(#aI{f.uid})"'
-            elif role == "to":
-                path = f"M{x2:.1f},{cy:.1f} C{mx:.1f},{cy:.1f} {mx:.1f},{ay:.1f} {x1:.1f},{ay:.1f}"
-                mk = f' marker-end="url(#aI{f.uid})"'
-            da = ' stroke-dasharray="5 4"' if h["kind"] == "c" else ""
-            f.add(f'<path d="{path}" fill="none" stroke="{col}" stroke-width="1.1" opacity=".55"{da}{mk}>'
-                  f'<title>{esc(h["label"])} — {esc(a)}</title></path>')
-        href = f"#id-{h['id']}" if h.get("id") else None
-        f.add(f"<g><title>{esc(h['title'])}</title>")
-        f.box(HX, hy, HW, h["h"], h["text"], sub=h["sub"], size=10, weight=600,
-              fill=f"color-mix(in srgb,{col} 10%,{BG2})", stroke=col, rx=min(h["h"] / 2, 20) if h["kind"] == "m" else 6,
-              href=href, shadow=False, dash=h["kind"] == "c")
-        f.add("</g>")
-        hy += h["h"] + gap
-    H = max(bottom, hy) + 6
-    H += f.legend(0, H, [("glyph:user", "社内の人"), ("glyph:user_ext", "社外の人"), ("fill:" + AC, "会議（出る人へ線）"),
-                         ("dline", "やり取り（矢印は誰から誰へ）")], width=W) + 6
-    notes = ["区画は人の立場（記載が無ければ部署と役割から推した）。線は会議体の出席者と、やり取りの元と行き先だけから引いた"
-             "（推して足した関係は無い）。会議・やり取りの文の全文はマウスを載せると出る"]
-    if any(not h.get("id") for h in hubs):
-        notes.append("会議・やり取りには ID が無いため、表の行へのリンクが無い（会議体・やり取りに ID を足すと付く）")
-    no_link = [str(s.get("id")) for s in shs if not any(str(s.get("id")) == a for h in hubs for a, _ in h["who"])]
+    CHIP = 15.0   # 会議の番号の札の段の高さ
+
+    def need(sh: dict, bw: float) -> float:
+        h = max(36, box_need(nid(_role_short(sh), sh.get("id")), bw, size=10, sub=sub_of(sh), lpad=24))
+        return h + (CHIP if meet_no.get(str(sh.get("id"))) else 0)
+
+    pos: dict[str, tuple[float, float, float, float, str]] = {}   # id → (x, y, w, h, 線の出る側 right|left|down)
+    frames: dict[str, tuple[float, float, float, float]] = {}
+    inner = [g for g in model if not g["ext"]]
+    outer = [g for g in model if g["ext"]]
+    cols = {g["side"]: (0.0, LW, 3) if i == 0 else (RX, RW, 1) for i, g in enumerate(inner[:2])}
+    for g in inner[2:]:
+        outer.insert(0, g)
+    # 段の高さは左右の列でそろえる（同じ段が横に並ぶ）
+    lv_h = []
+    for lv in range(len(_org.LEVELS)):
+        hs = [0.0]
+        for g in inner[:2]:
+            x0, cw, nc = cols[g["side"]]
+            people = g["levels"][lv]
+            bw = (cw - 16 - (nc - 1) * 8) / nc
+            rows = [people[i:i + nc] for i in range(0, len(people), nc)]
+            hs.append(sum(max(need(p, bw) for p in r) + 10 for r in rows) + (18 if people else 0))
+        lv_h.append(max(hs))
+    TOP = 40.0
+    for g in inner[:2]:
+        x0, cw, nc = cols[g["side"]]
+        bw = (cw - 16 - (nc - 1) * 8) / nc
+        tint = AC if g["side"] == "開発側" else T
+        n = sum(len(v) for v in g["levels"])
+        h = 28 + sum(lv_h) + 4
+        f.add(rect(x0, TOP, cw, h, fill=f"color-mix(in srgb,{tint} 5%,{BG})", stroke=BD, rx=10))
+        f.text(x0 + 10, TOP + 7, f"{g['side']}（{n}）", size=11.5, weight=700, fill=tint)
+        frames[g["side"]] = (x0, TOP, cw, h, "right" if x0 == 0 else "left")
+        y = TOP + 28
+        for lv, (lname, _) in enumerate(_org.LEVELS):
+            people = g["levels"][lv]
+            if people:
+                f.text(x0 + 10, y, lname, size=9.5, weight=700, fill=M)
+                yy = y + 18
+                linked = {a for ab in links for a in ab}
+                # 線のある人は通り道（左の列は右端・右の列は左端）の側へ寄せる
+                if x0 == 0:
+                    people = sorted(people, key=lambda p: str(p.get("id")) in linked)
+                rows = [people[i:i + nc] for i in range(0, len(people), nc)]
+                for r in rows:
+                    rh = max(need(p, bw) for p in r)
+                    start = x0 + 8 + (nc - len(r)) * (bw + 8) if x0 == 0 else x0 + 8
+                    for i, sh in enumerate(r):
+                        bx = start + i * (bw + 8)
+                        _sh_box(f, sh, bx, yy, bw, rh, sub_of(sh), meet_no.get(str(sh.get("id")), []), CHIP, g["ext"])
+                        edge = ("right" if i == len(r) - 1 else "down") if x0 == 0 else "left"
+                        pos[str(sh.get("id"))] = (bx, yy, bw, rh, edge)
+                    yy += rh + 10
+            y += lv_h[lv]
+    bottom = TOP + 28 + sum(lv_h) + 4
+    # 社外の側（発注元の取引先・関係する外部）は、2 つの側の外の帯（下）に横に並べる（オーナーの念押し 2026-12-20）
+    BAND = bottom + 20 + 6 * len(links)   # 帯の上の間は、帯へ出入りする線の横の通り道（線ごとに高さを変える）
+    y = BAND
+    if outer:
+        counts = [max(1, sum(len(v) for v in g["levels"])) for g in outer]
+        avail = W - 12 * (len(outer) - 1)
+        x = 0.0
+        band_h = 0.0
+        for g, n in zip(outer, counts):
+            gw = avail * n / sum(counts)
+            people = [p for lv in g["levels"] for p in lv]
+            nc = max(1, min(len(people), int((gw - 8) // 138)))
+            bw = (gw - 16 - (nc - 1) * 8) / nc
+            rows = [people[i:i + nc] for i in range(0, len(people), nc)]
+            rhs = [max(need(p, bw) for p in r) for r in rows]
+            h = 28 + sum(rh + 8 for rh in rhs) + 2
+            tint = INFO if g["side"] == "発注元の取引先" else M
+            f.add(rect(x, y, gw, h, fill=f"color-mix(in srgb,{tint} 5%,{BG})", stroke=BD, rx=10))
+            f.text(x + 10, y + 7, f"{g['side']}（{len(people)}）", size=11.5, weight=700, fill=tint)
+            frames[g["side"]] = (x, y, gw, h, "up")
+            yy = y + 28
+            for r, rh in zip(rows, rhs):
+                for i, sh in enumerate(r):
+                    bx = x + 8 + i * (bw + 8)
+                    _sh_box(f, sh, bx, yy, bw, rh, sub_of(sh), meet_no.get(str(sh.get("id")), []), CHIP, True)
+                    pos[str(sh.get("id"))] = (bx, yy, bw, rh, "up")
+                yy += rh + 8
+            band_h = max(band_h, h)
+            x += gw + 12
+        y = BAND + band_h
+    H = max(bottom, y)
+    # やり取りの線: 左右の列の間の通り道（縦の線は組ごとに別の位置）
+    drawn = [(a, b, ks) for (a, b), ks in links.items() if a in pos and (b in pos or b[5:] in frames)]
+    drawn.sort(key=lambda t: _anchor(pos, frames, t[0])[1])
+    lane0, step = LW + 18, (GW - 36) / max(1, len(drawn) - 1) if len(drawn) > 1 else 0
+    for i, (a, b, ks) in enumerate(drawn):
+        lx = lane0 + i * step if len(drawn) > 1 else LW + GW / 2
+        ax, ay = _anchor(pos, frames, a)
+        bx, by = _anchor(pos, frames, b)
+        # 左の列の内側の箱は、下の行の間（5 の高さ）を通って通り道へ出入りする
+        if a in pos and pos[a][4] == "down":
+            pts = [(ax, ay), (ax, ay + 5), (lx, ay + 5)]
+            ay += 5
+        elif _edge(pos, frames, a) == "up":
+            gy = BAND - 10 - 6 * i
+            pts = [(ax, ay), (ax, gy), (lx, gy)]
+            ay = gy
+        else:
+            pts = [(ax, ay), (lx, ay)]
+        if b in pos and pos[b][4] == "down":
+            pts += [(lx, by + 5), (bx, by + 5), (bx, by)]
+        elif _edge(pos, frames, b) == "up":   # 帯へは上から: 通り道を下り、帯の上の間を横に（組ごとに高さを変える）
+            gy = BAND - 10 - 6 * i
+            pts += [(lx, gy), (bx, gy), (bx, by)]
+            by = gy
+        else:
+            pts += [(lx, by), (bx, by)]
+        f.arrow(pts, color=INFO, marker="aI", sw=1.5)
+        tag_txt = "・".join(str(k) for k in ks)
+        tw = text_w(tag_txt, 9) + 12
+        my = (ay + by) / 2
+        f.add(rect(lx - tw / 2, my - 8, tw, 16, fill=BG, stroke=INFO, rx=8))
+        f.text(lx, my - 6, tag_txt, size=9, weight=700, fill=INFO, anchor="middle")
+    # 会議の一覧とやり取りの一覧（番号は箱の札・線の札と同じ）
+    y = H + 18
+    if mts:
+        f.text(0, y, f"会議（{len(mts)}）— 箱の下の番号の札は、その人が出る会議", size=11.5, weight=700)
+        y += 22
+        for k, m in enumerate(mts, 1):
+            att = [str(a) for a in _as_list(m.get("attendees"))]
+            line = f"{k}. {label_of(m, 'name')}（{norm(m.get('frequency')) or '頻度 TBD'}）— 出る人 {len(att)}"
+            y += text_h(line, W - 20, 10) + 4
+            f.text(10, y - text_h(line, W - 20, 10) - 4, line, size=10, width=W - 20,
+                   title=f"{m.get('name')}: {m.get('purpose', '')}")
+        y += 10
+    if comms:
+        f.text(0, y, f"やり取り（{len(comms)}）— 線の札の番号。矢印は誰から誰へ", size=11.5, weight=700)
+        y += 22
+        for k, c in enumerate(comms, 1):
+            fr = "・".join(_role_short(_sh_index(data).get(a), a) for a in _ids_in(c.get("from"))) or norm(c.get("from"))
+            to_ids = _ids_in(c.get("to"))
+            other = [norm(t) for t in _as_list(c.get("to")) if not ID_RE.search(str(t))]
+            to = "・".join([_role_short(_sh_index(data).get(a), a) for a in to_ids] + other)
+            when = norm(c.get("when"))
+            line = f"{k}. {label_of(c, 'what')}: {fr} → {to}" + (f"（{when}）" if when else "")
+            hh = text_h(line, W - 20, 10)
+            f.text(10, y, line, size=10, width=W - 20, title=full_of(c, "what", "how"))
+            y += hh + 4
+        y += 6
+    H = y + 4
+    H += f.legend(0, H, [("glyph:user", "社内の人"), ("glyph:user_ext", "社外の人"),
+                         ("fill:" + INFO, "やり取り（矢印は誰から誰へ。札はやり取りの番号）"),
+                         ("box", "段は上から決める人・窓口と PM・担当（上下の関係は線でなく配置で示す）")], width=W) + 6
+    no_line = [k for k, c in enumerate(comms, 1) if not any(k in ks for (_, _, ks) in drawn)]
+    notes = ["配置は発注元と開発側の体制図と同じ（左が発注元、右が開発側、社外の関係者は下の帯。側と段は原本の記載、無ければ部署と役割から推した）。"
+             "会議は線にせず、出る人の箱に会議の番号を付けた。線はやり取りの元と行き先だけから引き、同じ組のやり取りは 1 本にまとめた"]
+    if no_line:
+        notes.append(f"宛先が人でないやり取り（{'・'.join(map(str, no_line))}）は線を引かず、下の一覧にだけ載せた")
+    in_comm = {a for c in comms for a in _ids_in(c.get("from"), c.get("to"))}
+    no_link = [str(s.get("id")) for s in shs if str(s.get("id")) not in meet_no and str(s.get("id")) not in in_comm]
     if no_link:
-        notes.append(f"どの会議・やり取りにも出てこない SH: {'・'.join(no_link)}")
-    return f.wrap(W, H, f"ステークホルダーの関係図。{len(shs)} 人（役割）を立場の区画に置き、会議 {len(mts)} 個とやり取り {len(comms)} 本で"
-                  f"誰と誰がつながるかを示す。", purpose=purpose, detail=detail, notes=notes, fig_id="fig-stakeholders")
+        notes.append(f"どの会議・やり取りにも出てこない人: {'・'.join(_role_short(s) for s in shs if str(s.get('id')) in no_link)}")
+    return f.wrap(W, H, f"ステークホルダーの関係図。{len(shs)} 人（役割）を体制図と同じ側と段に置き、会議 {len(mts)} 個を箱の番号で、"
+                  f"やり取り {len(comms)} 本を {len(drawn)} 本の線で示す。", purpose=purpose, detail=detail, notes=notes,
+                  fig_id="fig-stakeholders")
+
+
+def _sh_box(f: "Fig", sh: dict, x: float, y: float, w: float, h: float, sub: str, meets: list[int], chip_h: float,
+            ext: bool) -> None:
+    """関係図の人の箱: 印・名前・部署と人数、下の段に出る会議の番号の札。"""
+    key = bool(re.search(r"経営|決裁|窓口|PM", str(sh.get("role"))))
+    if meets:
+        f.add(rect(x, y, w, h, fill=BG2, stroke=AC if key else BD, rx=6))
+    f.box(x, y, w, h - (chip_h if meets else 0), nid(_role_short(sh), sh.get("id")), sub=sub, size=10, weight=600,
+          shadow=False, href=f"#id-{sh.get('id')}", stroke="none" if meets else (AC if key else BD),
+          fill="none" if meets else BG2, lpad=24, title=full_of(sh, "role") if norm(sh.get("label")) else None)
+    f.add(glyph("user_ext" if ext else "user", x + 6, y + (h - (chip_h if meets else 0)) / 2 - 8, 16, AC if key else M))
+    cx = x + 26
+    for k in meets:
+        f.add(f'<circle cx="{cx + 6:.1f}" cy="{y + h - chip_h / 2 - 1:.1f}" r="6.5" fill="color-mix(in srgb,{AC} 14%,{BG})" '
+              f'stroke="{AC}" stroke-width="1"/>')
+        f.text(cx + 6, y + h - chip_h / 2 - 7, str(k), size=8.5, weight=700, fill=AC, anchor="middle")
+        cx += 15
+
+
+def _edge(pos: dict, frames: dict, key: str) -> str:
+    return frames[key[5:]][4] if key.startswith("side:") else pos[key][4]
+
+
+def _anchor(pos: dict, frames: dict, key: str) -> tuple[float, float]:
+    """線のつく点: 左の列は箱の右端（内側の箱は下端の中）、右の列は箱の左端、外の帯は上端の中。側の枠は見出しの高さ。"""
+    x, y, w, h, edge = frames[key[5:]] if key.startswith("side:") else pos[key]
+    if edge == "up":
+        return x + w / 2, y
+    if key.startswith("side:"):
+        return (x + w, y + 14) if edge == "right" else (x, y + 14)
+    if edge == "right":
+        return x + w, y + h / 2
+    if edge == "down":
+        return x + w / 2, y + h
+    return x, y + h / 2
 
 
 _LV = {"低": 0, "小": 0, "low": 0, "中": 1, "medium": 1, "高": 2, "大": 2, "high": 2}
@@ -3867,11 +3982,12 @@ def cost_summary(data: dict) -> dict:
             prov.add((key, env, cat))
     cb = est.get("cost_basis") or {}
     years = cb.get("years") if isinstance(cb.get("years"), (int, float)) else 5
-    rate = (est.get("method") or {}).get("day_rate")
+    import estimate as _est   # 1 人日の単価（method.day_rate、無ければ単金が 1 つにそろうときの日割り）
+    rate = _est.day_rate(est)
     num, _, _ = _effort(data)
     dev_days = sum(v for k, v in num.items() if _depth(k) == 1)
     return {"rows": rows, "init": init, "month": month, "tbd": tbd, "prov": prov, "years": years,
-            "day_rate": rate if isinstance(rate, (int, float)) else None, "dev_days": dev_days, "basis": cb}
+            "day_rate": rate, "dev_days": dev_days, "basis": cb}
 
 
 def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, level: int = 1,
@@ -3884,64 +4000,49 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
     f = Fig("est", doc_id)
     W, LW = 980, 300
     method = (est or {}).get("method") or {}
-    unit = norm(method.get("unit")) or "人日"
-    unit_s = re.sub(r"（.*", "", unit)
-    f.text(0, 4, "見積の内訳（開発の工数・費用・総額）", size=14, weight=700)
+    f.text(0, 4, "見積の内訳（開発の金額・費用・総額）", size=14, weight=700)
     y = 36
     notes: list[str] = []
-    # (a) 開発の工数
-    num, tbd, esids = _effort(data)
+    # (a) 開発の金額（工程ごと）。客先向けの文書なので人日は出さない（人日と金額が並ぶと単金が割り出せる。オーナー指摘 2026-12-20・決定 96）
+    num, tbd, _ = _effort(data)
     names = {str(r["wbs"]): r for r in _schedule(data)}
-    keys = sorted({k for k in list(num) + list(tbd) if _depth(k) <= level and re.match(r"^\d", k)},
+    rate = cs.get("day_rate") if est else None
+    keys = sorted({k for k in list(num) + list(tbd) if _depth(k) <= level and re.match(r"^\d", k) and (num.get(k) or tbd.get(k))},
                   key=lambda k: [int(x) if x.isdigit() else 0 for x in k.split(".")])
-    others = [es for es in items if not re.match(r"^\d", str(es.get("wbs", "")))]
-    tot = sum(num.get(k, 0) for k in keys if _depth(k) == 1)
+    tot = sum(num.get(k, 0) for k in keys if _depth(k) == 1) * (rate or 0)
     if items:
-        f.text(0, y, f"(a) 開発の工数（{unit}）", size=12, weight=700)
+        f.text(0, y, "(a) 開発の金額（工程ごと・円・税抜）", size=12, weight=700)
         if is_tbd(method.get("status")) or "案" in str(method.get("status", "")):
             f.add(tag(W, y, "案: " + norm(method.get("status"))))
         y += 24
-        PW = W - LW - 260
-        mx = max([num.get(k, 0) for k in keys] + [1])
-        for k in keys:
-            v = num.get(k, 0.0)
-            n_t = tbd.get(k, 0)
-            lab = f"{k} {label_of(names.get(k), 'task')}"
-            rh = max(26.0, text_h(lab, LW - 10, 10.5) + 10)
-            f.add(f'<a href="#id-WBS-{esc(k)}">')
-            f.text(0, y + 5, lab, size=10.5, weight=700 if _depth(k) == 1 else 400, width=LW - 10, link=False,
-                   title=f"{k} {full_of(names.get(k), 'task')}")
-            f.add("</a>")
-            c = y + rh / 2
-            bw = PW * v / mx
-            if v > 0:
-                f.add(rect(LW, c - 9, bw, 18, fill=AC, stroke="none", rx=2))
-            vl = f"{v:,.2f}".rstrip("0").rstrip(".") if v else "0"
-            f.add(f'<text x="{LW + bw + 6:.1f}" y="{c + 4:.1f}" font-size="10.5" font-weight="700" fill="{T}">{vl}</text>')
-            if n_t:
-                tx = LW + bw + 12 + text_w(vl, 10.5)
-                f.add(rect(tx, c - 8, 52, 16, fill=f"url(#hz{f.uid})", stroke=WARN, rx=2, sw=1))
-                f.add(f'<text x="{tx + 58:.1f}" y="{c + 4:.1f}" font-size="9.5" fill="{WARN}">TBD {n_t} 行</text>')
-            ids = esids.get(k, [])
-            if ids:
-                rng = ids[0] if len(ids) == 1 else f"{ids[0]}〜{ids[-1]}"
-                f.add(f'<text x="{W:.1f}" y="{c + 4:.1f}" font-size="9" text-anchor="end" fill="{M}">'
-                      f'<a href="#id-{esc(ids[0])}"><tspan fill="{AC}">{esc(rng)}</tspan></a></text>')
-            y += rh
-        f.add(f'<line x1="0" y1="{y + 4}" x2="{W}" y2="{y + 4}" stroke="{T}" stroke-width="1.2"/>')
-        f.text(0, y + 10, f"数字のある行の合計 {tot:,.2f}".rstrip("0").rstrip(".") + f" {unit_s}", size=11.5, weight=700)
-        hh = 20.0
-        at = method.get("assumed_total")
-        if isinstance(at, dict) and at.get("days") is not None:
-            hh = max(hh, f.text(LW, y + 10, f"見積に置いた仮定の合計: {at.get('days')}（{norm(at.get('note'))}）", size=10,
-                                fill=M, width=W - LW))
-        y += hh + 22
-        if others:
-            y += f.text(0, y, "WBS の番号が無い行: " + "・".join(f"{es.get('id')}（{norm(es.get('wbs'))}）" for es in others),
-                        size=10, fill=M, width=W) + 8
-        y += f.legend(0, y, [("fill:" + AC, "数字のある行の合計"), ("hatch", "工数が TBD の行")]) + 10
+        if not rate:
+            y += f.text(14, y, "開発の金額はまだ決まっていない（決まったら工程ごとの金額を示す）", size=10.5, fill=M, width=W) + 8
+        else:
+            PW = W - LW - 200
+            mx = max([num.get(k, 0) * rate for k in keys] + [1])
+            for k in keys:
+                v = num.get(k, 0.0) * rate
+                n_t = tbd.get(k, 0)
+                lab = label_of(names.get(k), "task")
+                rh = max(26.0, text_h(lab, LW - 10, 10.5) + 10)
+                f.text(0, y + 5, lab, size=10.5, weight=700 if _depth(k) == 1 else 400, width=LW - 10, title=full_of(names.get(k), "task"))
+                c = y + rh / 2
+                bw = PW * v / mx
+                if v > 0:
+                    f.add(rect(LW, c - 9, bw, 18, fill=AC, stroke="none", rx=2))
+                vl = f"{v / 10000:,.0f} 万円" if v else "0"
+                f.add(f'<text x="{LW + bw + 6:.1f}" y="{c + 4:.1f}" font-size="10.5" font-weight="700" fill="{T}">{vl}</text>')
+                if n_t:
+                    tx = LW + bw + 12 + text_w(vl, 10.5)
+                    f.add(rect(tx, c - 8, 52, 16, fill=f"url(#hz{f.uid})", stroke=WARN, rx=2, sw=1))
+                    f.add(f'<text x="{tx + 58:.1f}" y="{c + 4:.1f}" font-size="9.5" fill="{WARN}">金額が未定 {n_t} 件</text>')
+                y += rh
+            f.add(f'<line x1="0" y1="{y + 4}" x2="{W}" y2="{y + 4}" stroke="{T}" stroke-width="1.2"/>')
+            f.text(0, y + 10, f"開発の金額の合計 {yen(tot)}（税抜。金額が未定の作業は含まない）", size=11.5, weight=700)
+            y += 42
+            y += f.legend(0, y, [("fill:" + AC, "開発の金額"), ("hatch", "金額が未定の作業")]) + 10
         if level < 3:
-            f.omitted.append(f"工数の {level + 1} 階層目より下の内訳")
+            f.omitted.append(f"{level + 1} 階層目より下の作業ごとの金額")
     # (b) 費用: 初期と月額。環境ごとの行に、分類ごとの積み上げ
     if not cs["rows"]:
         notes.append("クラウド利用料などの費用の記載が無い（見積に費用を書くと出る）")
@@ -4018,8 +4119,8 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
             y += 30
             y += f.text(0, y, "　".join(f"{n}: {yen(v)}" for n, v, _ in parts), size=10, fill=M, width=W) + 8
             if not dev:
-                notes.append(f"開発の金額は総額に入れていない（人日の単価 method.day_rate が無い。工数の合計は {tot:g} {unit_s}）")
-    label = (f"見積の内訳。開発の工数を WBS の {level} 階層目ごとに横棒で示す（数字のある行の合計 {tot:g} {unit_s}）。"
+                notes.append("開発の金額は総額に入れていない（開発の金額がまだ決まっていない）")
+    label = ((f"見積の内訳。開発の金額を工程ごとに横棒で示す（合計 {yen(tot)}）。" if tot else "見積の内訳。開発の金額はまだ決まっていない。")
              + (f"費用 {len(cs['rows'])} 行を初期と月額に分け、環境ごとに分類の積み上げで示す。" if cs["rows"] else
                 "費用の行は無い。"))
     return f.wrap(W, y + 4, label, purpose=purpose, detail=detail, notes=notes, fig_id=f"fig-estimate-{level}")
@@ -4144,52 +4245,202 @@ def _who(v: Any) -> str:
 
 
 def fig_escalation(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """エスカレーションを体制図の配置に重ねる（オーナー 2026-12-20 昼）。左に発注元・右に開発側の区画、上から 決める人・窓口と PM・担当 の段。
+    上げる道を番号つきの矢印で引き、矢印の脇に上げるまでの時間と判断の基準を書く。上げる道に出ない人は段ごとに「ほか N」の薄い箱にまとめる。"""
     import pj_manage as PM
-    nodes = PM.escalation_model(data.get("plan") or {}, name=_who)
-    if not nodes:
+    idx = _sh_index(data)
+    em = PM.escalation_org(data.get("plan") or {}, data.get("stakeholders"), side_of=side_of,
+                           name=lambda k: _role_short(idx[k]) if k in idx else _who(k))   # 人は体制図と同じ短い呼び名
+    if not em["edges"]:
         return missing("エスカレーションの流れ", "PJ の運営のエスカレーションに、誰から・誰への段が無い")
     f = Fig("esc", doc_id)
-    W, BX, BW, LX = 980, 20, 300, 380
-    LW = W - LX - 10
-    f.text(0, 4, "エスカレーションの流れ（下から上へ上げる）", size=14, weight=700)
-    # 上から描くので、下が先の並びを逆にして高さを先に決める
-    seq = list(reversed(nodes))
-    hs = [max(46, box_need(n["who"], BW, size=12)) for n in seq]
-    gaps = []
-    for k in range(len(seq) - 1):
-        lower = seq[k + 1]
-        up = lower.get("up")
-        if up and not lower.get("break"):
-            lab_h = text_h(f"判断の基準: {up['when'] or '未定'}", LW, 11) + text_h(f"上げるまでの時間: {up['within'] or '未定'}", LW, 11) + 6
-            gaps.append(max(64, lab_h + 18))
+    sides, tiers = em["sides"], em["tiers"]
+    W, GUT, G = 980, 86, 160
+    PW = (W - GUT - G * (len(sides) - 1)) / len(sides)
+    CW = min(210.0, PW - 16)
+    LW = G - 20   # 区画の間に置く札の幅
+    VW = min(170.0, PW / 2 - 10)   # 区画の中の縦の矢印の脇の札の幅
+    px = {sd: GUT + i * (PW + G) for i, sd in enumerate(sides)}
+    tint = {"開発側": AC, "発注元の取引先": INFO, "関係する外部": M}
+    f.text(0, 4, "エスカレーションの流れ（体制図の並びに、上げる道を重ねる）", size=14, weight=700)
+
+    def lab(e: dict) -> tuple[str, str]:
+        return f"{circled(e['no'])} {e['within'] or '時間が未定'}", f"判断の基準: {e['when'] or '未定'}"
+
+    def lab_h(e: dict, w: float) -> float:
+        a, b = lab(e)
+        return text_h(a, w, 10.5) + text_h(b, w, 10) + 8
+
+    by_cell: dict[tuple[str, int], list[dict]] = {}
+    for n in em["nodes"]:
+        by_cell.setdefault((n["side"], n["tier"]), []).append(n)
+    # 段ごとの高さ
+    rh = {}
+    for tr in tiers:
+        hs = [46.0]
+        for sd in sides:
+            for n in by_cell.get((sd, tr), []):
+                hs.append(box_need(n["label"], CW, size=11.5) + 4)
+            if em["others"].get((sd, tr)):
+                hs.append(box_need(f"ほか {len(em['others'][(sd, tr)])}", PW - CW - 32, size=10.5, sub="体制図を参照") + 4)
+        rh[tr] = max(hs)
+    gap_y = max(64.0, max(lab_h(e, min(LW, VW)) for e in em["edges"]) + 28)
+    y0 = 34
+    top = {}
+    y = y0 + 32
+    for tr in tiers:
+        top[tr] = y
+        y += rh[tr] + gap_y
+    bottom = y - gap_y + 14
+    # 区画と段の名前
+    for sd in sides:
+        f.add(rect(px[sd], y0, PW, bottom - y0, fill=f"color-mix(in srgb,{tint.get(sd, T)} 5%,{BG})", stroke=BD, rx=10))
+        f.text(px[sd] + 10, y0 + 8, sd, size=11.5, weight=700, fill=tint.get(sd, T))
+    for tr in tiers:
+        f.text(0, top[tr] + rh[tr] / 2 - 8, PM.ESC_TIERS[tr], size=10.5, fill=M, weight=700, width=GUT - 8)
+    # 箱: 上げる道の人は区画の間の側に寄せ、ほかの人は外の側に薄く
+    pos: dict[str, tuple[float, float, float, float]] = {}
+    for i, sd in enumerate(sides):
+        inner_right = i == 0 and len(sides) > 1
+        for tr in tiers:
+            ns = by_cell.get((sd, tr), [])
+            for k, n in enumerate(ns):
+                bx = px[sd] + PW - 8 - (k + 1) * CW - k * 8 if inner_right else px[sd] + 8 + k * (CW + 8)
+                h = f.box(bx, top[tr], CW, rh[tr], n["label"], size=11.5, fill=SYSF if tr == 0 else BG2,
+                          stroke=AC, sw=1.6, shadow=False)
+                pos[n["key"]] = (bx, top[tr], CW, h)
+            rest = em["others"].get((sd, tr))
+            used = len(ns) * (CW + 8)
+            ow = PW - 16 - used
+            if rest and ow >= 110:
+                ox = px[sd] + 8 if inner_right else px[sd] + 8 + used
+                f.box(ox, top[tr], ow, rh[tr], f"ほか {len(rest)}", sub="体制図を参照", size=10.5, weight=400,
+                      fill=BG, stroke=BD, dash=True, shadow=False, title="・".join(rest))
+    # 上げる道
+    order = {sd: i for i, sd in enumerate(sides)}
+    side_of_key = {n["key"]: n["side"] for n in em["nodes"]}
+    ncross = 0
+    for e in em["edges"]:
+        ax, ay, aw, ah = pos[e["a"]]
+        bx, by_, bw, bh = pos[e["b"]]
+        sa, sb = side_of_key[e["a"]], side_of_key[e["b"]]
+        a1, b1 = lab(e)
+        if sa == sb:
+            cxa, cxb = ax + aw / 2, bx + bw / 2
+            if ay > by_:      # 下から上へ
+                p0, p1 = (cxa, ay), (cxb, by_ + bh + 2)
+            elif ay < by_:
+                p0, p1 = (cxa, ay + ah), (cxb, by_ - 2)
+            else:
+                p0, p1 = ((ax + aw, ay + ah / 2), (bx - 2, by_ + bh / 2)) if ax < bx else ((ax, ay + ah / 2), (bx + bw + 2, by_ + bh / 2))
+            my = (p0[1] + p1[1]) / 2
+            pts = [p0, p1] if abs(p0[0] - p1[0]) < 1 or ay == by_ else [p0, (p0[0], my), (p1[0], my), p1]
+            f.arrow(pts, color=AC, marker="aA", sw=1.8)
+            left = order[sa] == 0 and len(sides) > 1
+            lx = p0[0] - 10 - VW / 2 if left else p0[0] + 10 + VW / 2
+            lx = min(max(lx, px[sa] + VW / 2 + 4), px[sa] + PW - VW / 2 - 4)
+            hh = lab_h(e, VW)
+            ly, lw = my - hh / 2, VW
         else:
-            gaps.append(36)
-    y = 34
-    tops = []
-    for k, n in enumerate(seq):
-        tops.append(y)
-        y += hs[k] + (gaps[k] if k < len(gaps) else 0)
-    for k, n in enumerate(seq):
-        top = k == 0
-        f.box(BX, tops[k], BW, hs[k], n["who"], size=12, fill=SYSF if top else BG2, stroke=AC if top else BD)
-    for k in range(len(seq) - 1):
-        lower = seq[k + 1]
-        up = lower.get("up")
-        if not up or lower.get("break"):
-            continue
-        x = BX + BW / 2
-        y0, y1 = tops[k + 1], tops[k] + hs[k]
-        f.arrow([(x, y0), (x, y1 + 2)], color=AC, marker="aA", sw=1.8)
-        ly = y1 + (y0 - y1) / 2 - (text_h(f"判断の基準: {up['when']}", LW, 11) + 14) / 2
-        f.add(f'<line x1="{x + 8:.1f}" y1="{(y0 + y1) / 2:.1f}" x2="{LX - 6:.1f}" y2="{(y0 + y1) / 2:.1f}" stroke="{BD}" '
-              f'stroke-width="1" stroke-dasharray="2 3"/>')
-        h1 = f.text(LX, ly, f"判断の基準: {up['when'] or '未定'}", size=11, width=LW)
-        f.text(LX, ly + h1 + 4, f"上げるまでの時間: {up['within'] or '未定'}", size=11, weight=700, width=LW,
-               fill=WARN if is_tbd(up["within"]) or not up["within"] else T)
-    H = y + 12
-    H += f.legend(0, H, [("sys", "最後に決める人（一番上）"), ("box", "上げる元の人"), ("line", "上げる向き")], width=W)
-    return f.wrap(W, H, f"エスカレーションの流れ。{len([n for n in nodes if n.get('up')])} 段。下の人から上の人へ、"
-                  "判断の基準に当たったら決めた時間のうちに上げる。", purpose=purpose, detail=detail, fig_id="fig-escalation")
+            a_left = order[sa] < order[sb]
+            xa = ax + aw if a_left else ax
+            xb = bx - 2 if a_left else bx + bw + 2
+            lo, hi = (sa, sb) if a_left else (sb, sa)
+            gx = (px[lo] + PW + px[hi]) / 2 + (ncross % 3 - 1) * 12
+            ncross += 1
+            ya, yb = ay + ah / 2, by_ + bh / 2
+            if abs(ya - yb) < 1 or ay == by_:
+                yy = min(ya, yb)
+                f.arrow([(xa, yy), (xb, yy)], color=AC, marker="aA", sw=1.8)
+                ly = yy + 8
+            else:
+                f.arrow([(xa, ya), (gx, ya), (gx, yb), (xb, yb)], color=AC, marker="aA", sw=1.8)
+                ly = (ya + yb) / 2 - lab_h(e, LW) / 2
+            lx, lw = (px[lo] + PW + px[hi]) / 2, LW
+            hh = lab_h(e, LW)
+        f.add(rect(lx - lw / 2 - 3, ly - 3, lw + 6, hh + 2, fill=BG, stroke="none", rx=3))
+        h1 = f.text(lx, ly, a1, size=10.5, weight=700, width=lw, anchor="middle",
+                    fill=WARN if not e["within"] or is_tbd(e["within"]) else T)
+        f.text(lx, ly + h1 + 2, b1, size=10, fill=M, width=lw, anchor="middle")
+        bottom = max(bottom, ly + hh + 6)
+    H = bottom + 14
+    H += f.legend(0, H, [("sys", "上げる道の一番上（決める人の段）"), ("box", "上げる道に出る人"), ("line", "上げる向き（番号は下の表の段）"),
+                         ("out", "上げる道に出ない人（体制図を参照）")], width=W)
+    notes = ["段は体制図と同じ分け方（役割に 経営・決裁 → 決める人、窓口・PM → 窓口と PM、ほか → 担当）。"
+             "人を関係者の一覧の ID で書けば側と段はそこから決まり、文字で書いた人は「開発側」を含むかで側を決める"]
+    return f.wrap(W, H, f"エスカレーションの流れ。{len({e['no'] for e in em['edges']})} 段。体制図の並び（{'・'.join(sides)}）に、"
+                  "下の人から上の人へ上げる道を番号の順に重ねる。", purpose=purpose, detail=detail, notes=notes, fig_id="fig-escalation")
+
+
+def _fig_mgmt_flow(skey: str, data: dict, *, doc_id: str, purpose=None, detail=None) -> str:
+    """課題管理・リスク管理の流れ（オーナー指摘 98。2026-12-20）。上に台帳の帯、その下に段の箱を左から右へ並べ、
+    箱の下に連携の場と期限を書く。ほかの節へつなぐ段（エスカレーション・課題管理）は破線の箱。各段は台帳に書く（破線）。"""
+    import pj_manage as PM
+    plan = data.get("plan") or {}
+    rows = PM.section_rows(skey, "flow", plan)
+    title = PM.TITLES[skey]
+    if not rows:
+        return missing(f"{title}の流れ", f"{title}の段が無い")
+    conf = PM.mgmt_conf(skey, plan)
+    lg = conf.get("ledger") if isinstance(conf.get("ledger"), dict) else {}
+    short = {"issues": "issue", "risks": "risk", "findings": "review"}[skey]   # 図の ID（fig-issue-flow など）
+    f = Fig(f"{short}flow", doc_id)
+    W, GAP = 980, 30
+    n = len(rows)
+    BW = (W - GAP * (n - 1)) / n
+    f.text(0, 4, f"{title}の流れ（台帳に起こしてから{'監視・クローズ' if skey == 'risks' else '完了'}まで）", size=14, weight=700)
+    y0 = 36
+    band = f"台帳: {norm(lg.get('name'))}" + (f"。置き場所: {norm(lg.get('where'))}" if norm(lg.get("where")) else "")
+    sub = norm(lg.get("customer"))
+    bh = text_h(band, W - 24, 12) + (text_h(sub, W - 24, 10.5) + 2 if sub else 0) + 16
+    f.add(rect(0, y0, W, bh, fill=f"color-mix(in srgb,{INFO} 7%,{BG})", stroke=INFO, rx=8))
+    h1 = f.text(12, y0 + 8, band, size=12, weight=700, fill=INFO, width=W - 24)
+    if sub:
+        f.text(12, y0 + 8 + h1 + 2, sub, size=10.5, fill=M, width=W - 24)
+    top = y0 + bh + 34
+
+    def other(r) -> bool:
+        return bool(re.search(r"エスカレーション|課題管理", norm(r.get("place"))))
+    labs = [(f"{r['_no']} {norm(r.get('step'))}", _who(r.get("who"))) for r in rows]
+    h = max(box_need(a, BW - 8, size=12.5, sub=b) for a, b in labs) + 6
+    xs = [i * (BW + GAP) for i in range(n)]
+    for i, (r, (a, b)) in enumerate(zip(rows, labs)):
+        f.arrow([(xs[i] + BW / 2, top), (xs[i] + BW / 2, y0 + bh + 2)], color=INFO, marker="aA", dash=True, sw=1.1)   # 段 → 台帳に書く
+        oth = other(r)
+        f.box(xs[i], top, BW, h, a, sub=b, size=12.5, fill=BG if oth else BG2, stroke=M if oth else AC, sw=1.6,
+              dash=oth, shadow=False)
+        if i:
+            f.arrow([(xs[i - 1] + BW, top + h / 2), (xs[i] - 2, top + h / 2)], color=AC, marker="aA", sw=1.8)
+    bottom = top + h
+    for i, r in enumerate(rows):
+        yy = top + h + 8
+        yy += f.text(xs[i] + 2, yy, f"場: {norm(r.get('place')) or '未定'}", size=10.5, weight=700,
+                     fill=WARN if not norm(r.get("place")) else T, width=BW - 4) + 2
+        if norm(r.get("within")) and norm(r.get("within")) != "—":
+            yy += f.text(xs[i] + 2, yy, f"期限: {norm(r.get('within'))}", size=10, fill=M, width=BW - 4) + 2
+        bottom = max(bottom, yy)
+    H = bottom + 14
+    st = norm(lg.get("states"))
+    if st:
+        H += f.text(0, H, f"台帳の対応状況: {st}。何をもって完了とするかは下の「完了{'（クローズ）' if skey == 'risks' else ''}の条件」の表",
+                    size=11, fill=M, width=W) + 10
+    H += f.legend(0, H, [("box", "段（番号は下の表の順）"), ("line", "次の段へ"), ("dashline", "台帳に書く")]
+                  + ([("out", "ほかの節へつなぐ段（エスカレーション・課題管理）")] if any(other(r) for r in rows) else []), width=W)
+    return f.wrap(W, H + 6, f"{title}の流れ。{n} 段。各段で{norm(lg.get('name')) or '台帳'}に書き、段ごとの連携の場を箱の下に書く。",
+                  purpose=purpose, detail=detail, fig_id=f"fig-{short}-flow")
+
+
+def fig_issue_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_mgmt_flow("issues", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def fig_risk_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_mgmt_flow("risks", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def fig_review_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """客先レビューの指摘の流れ（レビュー指摘表。オーナー指摘 111）。"""
+    return _fig_mgmt_flow("findings", data, doc_id=doc_id, purpose=purpose, detail=detail)
 
 
 def fig_doc_review(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
@@ -4352,11 +4603,17 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "rfp": ("RFP の対応の網羅", fig_rfp, ("rfp-items",)),
     "escalation": ("エスカレーションの流れ", fig_escalation, ("plan",)),
     "doc_review": ("文書のレビューの流れ", fig_doc_review, ("plan",)),
+    "issue_flow": ("課題管理の流れ", fig_issue_flow, ("plan",)),
+    "risk_flow": ("リスク管理の流れ", fig_risk_flow, ("plan",)),
+    "review_flow": ("客先レビューの指摘の流れ", fig_review_flow, ("plan",)),
     "subsystems": ("サブシステムの構成", fig_subsystems, ("architecture",)),
 }
 # 基本設計の一覧の図（画面遷移図・ER 図・データフロー。tools/design_figs.py。オーナー 2026-12-20）
 from design_figs import KINDS as _DESIGN_KINDS  # noqa: E402
 KINDS.update(_DESIGN_KINDS)
+# データモデル（概念）の図（主題領域の関係・主題領域ごと。tools/data_model.py。オーナー 2026-12-20）
+from data_model import KINDS as _DM_KINDS  # noqa: E402
+KINDS.update(_DM_KINDS)
 
 
 
@@ -4519,11 +4776,64 @@ def fig_cutover(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) 
 
 
 
-FILE_WORDS.update({"test-plan": "全体テスト計画", "migration-plan": "移行計画"})
+def fig_mig_tools(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """移行ツールの構成（移行設計書 DOC-D04。tools/mig_design.py）: いまのシステム → 抽出 → 変換 → 投入 → 新しいシステム の段に
+    ツールを並べ、照合のツールは下の段で両端を突き合わせる。"""
+    import mig_design as MD
+    lanes = MD.tools_model(data.get("migration-design") or {})
+    if not any(ln["tools"] for ln in lanes):
+        return missing("移行ツールの構成", "移行設計に移行ツール（tools）が無い")
+    f = Fig("migt", doc_id)
+    W, EW, GAP = 980, 120, 26
+    flow = [ln for ln in lanes if ln["kind"] != "照合"]
+    check = next((ln for ln in lanes if ln["kind"] == "照合"), {"tools": []})
+    LW = (W - 2 * EW - GAP * (len(flow) + 1)) / len(flow)
+    f.text(0, 4, "移行ツールの構成（抽出 → 変換 → 投入、照合で突き合わせる）", size=14, weight=700)
+    y0 = 36
+
+    def lane_h(ts):
+        return 30 + sum(max(36, box_need(t["name"], LW - 16, size=11)) + 8 for t in ts) + 4 if ts else 70
+    H0 = max([lane_h(ln["tools"]) for ln in flow] + [110])
+    f.box(0, y0 + H0 / 2 - 30, EW, 60, "いまのシステム", size=11.5, fill=BG2, stroke=T)
+    f.box(W - EW, y0 + H0 / 2 - 30, EW, 60, "新しいシステム", size=11.5, fill=SYSF, stroke=AC)
+    xs = []
+    for i, ln in enumerate(flow):
+        x = EW + GAP + i * (LW + GAP)
+        xs.append(x)
+        f.add(rect(x, y0, LW, H0, fill=BG, stroke=BD, rx=8))
+        f.text(x + LW / 2, y0 + 6, ln["kind"], size=12.5, weight=700, anchor="middle", width=LW - 12)
+        yy = y0 + 30
+        if not ln["tools"]:
+            f.text(x + LW / 2, yy + 8, "ツールが無い", size=11, fill=M, anchor="middle", width=LW - 12)
+        for t in ln["tools"]:
+            h = max(36, box_need(t["name"], LW - 16, size=11))
+            f.box(x + 8, yy, LW - 16, h, t["name"], size=11, fill=BG2, stroke=AC, title=f"{t['name']}（{t['id']}）")
+            yy += h + 8
+    mid = y0 + H0 / 2
+    pts = [EW] + [v for x in xs for v in (x, x + LW)] + [W - EW]
+    for a, b in zip(pts[0::2], pts[1::2]):
+        f.arrow([(a, mid), (b - 2, mid)], color=AC, marker="aA", sw=1.6)
+    H = y0 + H0 + 24
+    if check["tools"]:
+        names = "・".join(t["name"] for t in check["tools"])
+        ch = max(40, box_need(names, W - 2 * EW - 40, size=11.5, sub="照合"))
+        f.box(EW + 20, H, W - 2 * EW - 40, ch, names, sub="照合", size=11.5, fill=BG2, stroke=AC)
+        f.arrow([(EW / 2, y0 + H0 / 2 + 30), (EW / 2, H + ch / 2), (EW + 18, H + ch / 2)], color=M, marker="aA", sw=1.2, dash=True)
+        f.arrow([(W - EW / 2, y0 + H0 / 2 + 30), (W - EW / 2, H + ch / 2), (W - EW - 18, H + ch / 2)], color=M, marker="aA", sw=1.2,
+                dash=True)
+        H += ch + 20
+    H += f.legend(0, H, [("box", "移行ツール"), ("line", "データの流れ"), ("dashline", "照合で突き合わせる")], width=W)
+    n = sum(len(ln["tools"]) for ln in lanes)
+    return f.wrap(W, H, f"移行ツールの構成。{n} 本のツールを、抽出・変換・投入・照合の役割で並べる。", purpose=purpose, detail=detail,
+                  fig_id="fig-mig-tools")
+
+
+FILE_WORDS.update({"test-plan": "全体テスト計画", "migration-plan": "移行計画", "migration-design": "移行設計"})
 KINDS.update({   # 全体テスト計画・移行計画の図（tools/plan_docs.py）
     "v_model": ("テストの V 字", fig_v_model, ("test-plan",)),
     "migration": ("移行の全体像", fig_migration, ("migration-plan",)),
     "cutover": ("切り替えのタイムライン", fig_cutover, ("migration-plan",)),
+    "mig_tools": ("移行ツールの構成", fig_mig_tools, ("migration-design",)),
 })
 
 def render_figure(kind: str, data: dict, *, doc_id: str = "", of: str | None = None,

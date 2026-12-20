@@ -13,7 +13,7 @@ color: green
 **最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`
 
 ## 読むもの
-- 機能設計書・エンティティ定義・非機能要件
+- 機能詳細設計書・エンティティ定義・非機能要件
 
 ## 書くもの
 - `docs/02-design/03-interfaces/interfaces.yaml`
@@ -22,9 +22,10 @@ color: green
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
 ## 書き方
-- IF の項目は行き先（エンティティ.属性）を書く。型・桁・必須・変換（`convert`）も書く（IF 設計書の項目の対応のシート）
+- IF の項目は行き先（エンティティ.属性）を書く。型・桁・必須・変換（`convert`）も書く（IF 詳細設計書の項目の対応のシート）
 - IF ごとにエラーの扱い（`errors`）と再送（`retry`: 回数・間隔・止めた後）を書く（D5）。相手のシステムの担当と合意する表になる
 - 業務のエラーはコードで並べる（単体テスト仕様の網羅の出どころ）
+- 外部 IF の名前は業務で使う用語の複合名詞（倉庫出荷指示・入金明細取込）。「倉庫への出荷の指示」のような「〜の〜」の言い換えにしない（オーナー指摘 102、spec_check の T4）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/interface-designer.yaml` に、id `C-IF-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-IF-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

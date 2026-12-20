@@ -1,5 +1,6 @@
 """様式（Word・Excel のファイル）への流し込み: 公的な様式（templates/public/）と、案件が docs/templates/ に置いた任意の様式。"""
 import pathlib
+import re
 import textwrap
 
 import render
@@ -22,11 +23,11 @@ FILES = {
     "docs/01-requirements/03-system/nonfunctional-requirements.yaml": """
         items:
           - {id: NF-01, category: 可用性, requirement: 利用時間, target: 平日 7 時〜22 時, measure: 月ごと, grade: {id: A.1.1.1, level: 2}}
-          - {id: NF-02, category: 性能・拡張性, requirement: 受注の登録の応答, target: 3 秒以内, measure: 95 パーセンタイル}
+          - {id: NF-02, category: 性能・拡張性, requirement: 受注登録の応答, target: 3 秒以内, measure: 95 パーセンタイル}
     """,
     "docs/01-requirements/03-system/functional-requirements.yaml": """
         items:
-          - {id: FN-001, name: 受注の登録, kind: 機能, br: [BR-001]}
+          - {id: FN-001, name: 受注登録, kind: 機能, br: [BR-001]}
           - {id: FN-002, name: 受注の画面, kind: 画面, br: [BR-001]}
     """,
     "docs/01-requirements/04-plan/risks.yaml": """
@@ -66,7 +67,7 @@ def test_公的な様式に流し込み_原本の無い節は未記入と出典�
     res = render.render(root, root / "out", today="2026-12-19")
     assert res["warnings"] == []
     t = texts(one(root / "out", "DOC-R00-DS", "docx"))
-    assert "FN-001" in t and "受注の登録" in t                          # 2.1.1 機能一覧（kind: 機能）
+    assert "FN-001" in t and "受注登録" in t                          # 2.1.1 機能一覧（kind: 機能）
     assert "未記入（本案件に対応する項目が無い）" in t
     assert "未記入（行政機関向けの節。民間の案件のため対象外の見込み・未確認）" in t
     assert "デジタル庁" in t and "加工" in t                             # 出典と加工した旨（PDL1.0）
@@ -117,6 +118,31 @@ def test_毎回同じバイト列になり_check_は原本の変化を見つけ�
     diffs = render.check(root, out)
     assert any(x.startswith("中身が違う: 10-pm/DOC-P12-DS_課題管理簿") for x in diffs)
     assert any(x.startswith("中身が違う: 10-pm/DOC-P13-DS_リスク管理簿") for x in diffs)
+
+
+def test_デジタル庁様式は補足資料のフォルダに出し_成果物一覧と関連の図には出さず_古い置き場所は消す(tmp_path):
+    """オーナー指摘 99: 作る仕組みは残し、deliverables/99-補足資料/ に入れる。成果物一覧・関連の図・位置づけの図には出さない。
+    例外: 実際に使う台帳（課題管理簿 DOC-P12-DS・リスク管理簿 DOC-P13-DS）は -DS でも補足資料にしない（目録に supplement を付けない）。"""
+    root = make(tmp_path)
+    out = root / "out"
+    old = out / "10-pm/DOC-P02-DS_WBS_デジタル庁様式.xlsx"   # 前の置き場所に残った生成物
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_bytes(b"old")
+    render.render(root, out)
+    ds = sorted(p.relative_to(out).as_posix() for p in out.rglob("DOC-*-DS*") if p.is_file())
+    cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
+    sup = {d["id"] for d in cat["documents"] if d.get("supplement")}
+    assert sup >= {"DOC-R00-DS", "DOC-P01-DS", "DOC-P02-DS"} and not sup & {"DOC-P12-DS", "DOC-P13-DS"}
+    assert ds and all(x.startswith(render.SUPPLEMENT_DIR + "/") == (x.split("/")[1].split("_")[0] in sup) for x in ds), ds
+    assert any(x.startswith("10-pm/DOC-P12-DS") for x in ds) and any(x.startswith("10-pm/DOC-P13-DS") for x in ds)
+    assert not old.exists()
+    index = re.sub(r'(?s)<details class="legend-box">.*?</details>', "", (out / "index.html").read_text(encoding="utf-8"))   # 凡例の ID の例は除く
+    assert "DOC-P01" in index and "DOC-P02-DS" not in index and "DOC-R00-DS" not in index
+    assert "DOC-P12-DS" in index and "DOC-P13-DS" in index   # 実際に使う台帳は一覧に出す
+    assert not sup & set(render.MAP["docs"]) and {"DOC-P12-DS", "DOC-P13-DS"} <= set(render.MAP["docs"])
+    assert render.check(root, out) == []
+    old.write_bytes(b"old")
+    assert any("古い" in x and "10-pm/DOC-P02-DS" in x for x in render.check(root, out))
 
 
 # ---------------------------------------------------------------- 案件の様式（docs/templates/）

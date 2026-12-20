@@ -8,6 +8,7 @@ description: RFP・議事録・チケット・チャットを読み、RFP 項目
 ## 入力の場所
 
 入力のパス（RFP・議事録・問合せの回答の Excel など）は `/pj` の Q&A（Q4）で受け取り、実行の記録（`docs/00-project/runs/`）に残っている。無ければリードに聞く。
+要件定義の途中や PR のマージの後に届いた議事録・問合せの回答は、ここではなく `/doc-import`（`deliverables/_incoming/minutes/`・`inquiries/` に置く。`tools/intake.py`）で取り込む。分け方（回答・要望・決定・課題）と入力の整理の書き方はここと同じ
 
 ## 読み方
 

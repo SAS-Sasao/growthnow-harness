@@ -1,7 +1,10 @@
 """design_figs — 基本設計の一覧の図（オーナー指摘 2026-12-20）。tools/diagrams.py の KINDS に足す（diagrams の末尾で登録）。
 
 - design_screen_flow: 画面遷移図（画面一覧 DOC-D13）。設計の画面一覧の next で結ぶ。並べ方は要件の想定の遷移図と同じ（tools/req_model.py）
-- er: ER 図（エンティティ一覧 DOC-D17）。エンティティの箱に主キーと外部キーの属性、外部キーの向きに矢印（多 → 1）
+- er: 論理 ER 図（基本設計のエンティティ一覧 DOC-D17。論理データモデル）。エンティティ・関連（線の端に多重度）・主キーまで。
+  エンティティが ER_ONE を超えると主題領域ごとに分ける
+- er_physical: 物理 ER 図（詳細設計のテーブル一覧 DOC-D19。物理データモデル）。主題領域ごとに 1 枚。テーブルと列（型・PK・FK）と外部キー。
+  ほかの主題領域のテーブルは枠の外の破線の箱で置く（数百のテーブルでも 1 枚に詰めない）
 - data_flow: データフロー（外部 IF 一覧 DOC-D15）。左に受ける相手・右に送る相手、真ん中に本システム。矢印に IF の名前と頻度
 
 原本は data["_design"]（tools/design_books.py の Model。render が入れる）。線は箱と箱の間の通り道だけを通し、箱を横切らない。
@@ -75,7 +78,8 @@ def fig_design_screen_flow(data: dict, *, doc_id: str, of=None, purpose=None, de
                   purpose=purpose, detail=detail, notes=notes, fig_id="fig-design-screen-flow")
 
 
-def _rel_pairs(m) -> list[tuple[str, str, str]]:
+def _rel_pairs(m) -> list[tuple[str, str, str, str, str]]:
+    """外部キーの関連 (指す側の ID, 指される側の ID, 属性の名前, 指す側の多重度, 指される側の多重度)。"""
     import diagrams as DG  # 循環を避けて中で（diagrams の末尾がこの KINDS を読む）
     out = []
     for e in m.entities:
@@ -84,22 +88,30 @@ def _rel_pairs(m) -> list[tuple[str, str, str]]:
                 en = DG.norm(a["fk"]).split(".")[0]
                 tgt = m.entity(en)
                 if tgt is not None:
-                    out.append((DG.norm(e.get("id")), DG.norm(tgt.get("id")), DG.norm(a.get("name"))))
+                    mine, theirs = m.multiplicity(e, a)
+                    out.append((DG.norm(e.get("id")), DG.norm(tgt.get("id")), DG.norm(a.get("name")), mine, theirs))
     return out
 
 
-def fig_er(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
-    """ER 図。指される側（親）を上の段、指す側（子）を下の段に置く（段は外部キーをたどった深さ）。
-    矢印は子の箱の上の辺 → 段の間の通り道 → （段を飛ぶときは列の間の縦の通り道）→ 親の箱の下の辺。箱を横切らない。"""
-    import diagrams as DG  # 循環を避けて中で（diagrams の末尾がこの KINDS を読む）
+ER_ONE = 30   # 論理 ER 図を 1 枚に描くエンティティの数の上限。超えたら主題領域ごとに分ける（数百でも読めるように）
+
+
+def er_targets(kind: str, data: dict) -> list:
+    """章の図の of が無いときに描く単位。物理 ER 図は主題領域ごと、論理 ER 図は多ければ主題領域ごと（render が使う）。"""
     m = _model(data)
-    ents = list(m.entities) if m else []
-    if not ents:
-        return DG.missing("ER 図", "エンティティの定義が無い")
-    rels = [(a, b, lab) for a, b, lab in _rel_pairs(m) if a != b]
-    ids = [DG.norm(e.get("id")) for e in ents]
-    by = {DG.norm(e.get("id")): e for e in ents}
-    parents = {i: [b for a, b, _ in rels if a == i] for i in ids}
+    if not m or not m.entities:
+        return [None]
+    areas = m.data_areas()
+    if kind == "er" and (len(m.entities) <= ER_ONE or len(areas) < 2):
+        return [None]
+    return [a[0] or "その他" for a in areas] if len(areas) > 1 else [None]
+
+
+def _er_layout(f, DG, ids, by, rels, sub_of, head_of, ext: set, *, logical: bool):
+    """ER 図の配置と線。指される側（親）を上の段、指す側（子）を下の段（段は外部キーをたどった深さ）。
+    矢印は子の箱の上の辺 → 段の間の通り道 → （段を飛ぶときは列の間の縦の通り道）→ 親の箱の下の辺。箱を横切らない。
+    線の端に多重度（子の側・親の側）。ext は枠の外の主題領域の箱（破線）。返り値は (幅, 下の端)。"""
+    parents = {i: [b for a, b, *_ in rels if a == i] for i in ids}
     depth: dict[str, int] = {}
 
     def dep(i, seen=()):
@@ -116,7 +128,6 @@ def fig_er(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> st
     col_x: dict[str, float] = {}
     for d in range(max(depth.values()) + 1):
         layer = [i for i in ids if depth[i] == d]
-        # 親の位置の平均で並べる（線の交わりを減らす）
         layer.sort(key=lambda i: (sum(col_x.get(p, 0) for p in parents[i]) / max(1, len(parents[i])), i))
         for k in range(0, len(layer), NCOL):
             rows.append(layer[k:k + NCOL])
@@ -124,21 +135,21 @@ def fig_er(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> st
                 col_x[i] = X0 + j * (BW + GX)
     row_of = {i: r for r, row in enumerate(rows) for i in row}
 
-    def sub(e):
-        pk = [DG.norm(a.get("name")) for a in e.get("attributes") or [] if isinstance(a, dict) and a.get("pk")]
-        fk = [DG.norm(a.get("name")) for a in e.get("attributes") or [] if isinstance(a, dict) and not a.get("pk") and DG.norm(a.get("fk"))]
-        return "　".join(x for x in ("主キー: " + "・".join(pk) if pk else "", "外部キー: " + "・".join(fk) if fk else "") if x)
-    hs = [max(DG.box_need(DG.norm(by[i].get("name")), BW, size=11.5, sub=sub(by[i])) + 6 for i in row) for row in rows]
-    # 通り道: 段 r の上の通り道（r-1 と r の間）を使う線の数
+    def need(i):
+        if logical or i in ext:
+            return DG.box_need(head_of(i), BW, size=11.5, sub=sub_of(i)) + 6
+        return DG.box_need(head_of(i), BW, size=11.5) + sum(DG.text_h(ln, BW - 14, 9.5, lh=1.5) for ln in sub_of(i)) + 10
+    hs = [max(need(i) for i in row) for row in rows]
     use = [0] * (len(rows) + 1)
     plan = []
-    for a, b, lab in sorted(rels, key=lambda t: (row_of[t[0]], col_x[t[0]], col_x[t[1]])):
+    for r_ in sorted(rels, key=lambda t: (row_of[t[0]], col_x[t[0]], col_x[t[1]])):
+        a, b = r_[0], r_[1]
         ra, rb = row_of[a], row_of[b]
-        if rb >= ra:   # 同じ段か下の段を指す（深さの付け方では起きない。循環のとき）: 上の通り道だけ使う
-            plan.append((a, b, ra, None))
+        if rb >= ra:
+            plan.append((r_, ra, None))
             use[ra] += 1
             continue
-        plan.append((a, b, ra, rb + 1 if ra - rb > 1 else None))
+        plan.append((r_, ra, rb + 1 if ra - rb > 1 else None))
         use[ra] += 1
         if ra - rb > 1:
             use[rb + 1] += 1
@@ -146,27 +157,24 @@ def fig_er(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> st
     chan_top = []
     for r in range(len(rows)):
         chan_top.append(y)
-        y += 10 + 7 * use[r] if r else 0
+        y += 18 + 7 * use[r] if r else 0
         ys.append(y)
         y += hs[r]
-    f = DG.Fig("er", doc_id)
-    f.text(0, 4, f"ER 図（エンティティ {len(ents)}・関連 {len(rels)}）", size=14, weight=700)
     pos = {i: (col_x[i], ys[row_of[i]]) for i in ids}
-    outs = {i: [p for p in plan if p[0] == i] for i in ids}
-    ins = {i: sorted([p for p in plan if p[1] == i], key=lambda p: col_x[p[0]]) for i in ids}
+    outs = {i: [p for p in plan if p[0][0] == i] for i in ids}
+    ins = {i: sorted([p for p in plan if p[0][1] == i], key=lambda p: col_x[p[0][0]]) for i in ids}
     k_used = [0] * (len(rows) + 1)
     gap_used: dict[float, int] = {}
     for p in plan:
-        a, b, ra, rmid = p
+        (a, b, _lab, mine, theirs), ra, rmid = p
         ax, ay = pos[a]
         bx, by_ = pos[b]
-        # 出る線は箱の左半分、入る線は右半分から（上下の箱の線が同じ縦の位置で続いて見えないように）
         sx = ax + BW * (0.1 + 0.35 * (outs[a].index(p) + 1) / (len(outs[a]) + 1))
         tx = bx + BW * (0.55 + 0.35 * (ins[b].index(p) + 1) / (len(ins[b]) + 1))
         y1 = chan_top[ra] + 8 + 7 * k_used[ra]
         k_used[ra] += 1
+        bot = by_ + hs[row_of[b]] - 6 if row_of[b] < ra else by_
         if rmid is None:
-            bot = by_ + hs[row_of[b]] if row_of[b] < ra else by_
             pts = [(sx, ay), (sx, y1), (tx, y1), (tx, bot)]
         else:
             y2 = chan_top[rmid] + 8 + 7 * k_used[rmid]
@@ -175,21 +183,108 @@ def fig_er(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> st
             n = gap_used.get(gx0, 0)
             gap_used[gx0] = n + 1
             gx = gx0 - 12 + (n % 5) * 6
-            pts = [(sx, ay), (sx, y1), (gx, y1), (gx, y2), (tx, y2), (tx, by_ + hs[row_of[b]])]
+            pts = [(sx, ay), (sx, y1), (gx, y1), (gx, y2), (tx, y2), (tx, bot)]
         f.arrow(pts, color=DG.AC, sw=1.2)
+        f.text(sx + 3, ay - 13, mine, size=9, fill=DG.M)          # 指す側の多重度
+        f.text(tx + 3, bot + (2 if row_of[b] < ra else -13), theirs, size=9, fill=DG.M)   # 指される側の多重度
     for i in ids:
         x, yy = pos[i]
-        f.box(x, yy, BW, hs[row_of[i]] - 6, DG.norm(by[i].get("name")) or i, sub=sub(by[i]), size=11.5, fill=DG.BG2,
-              stroke=DG.AC, href=f"#id-{i}", ref=i)
+        h = hs[row_of[i]] - 6
+        if i in ext:
+            f.box(x, yy, BW, h, head_of(i), sub=sub_of(i), size=11, fill=DG.BG, stroke=DG.BD2, dash=True, shadow=False)
+        elif logical:
+            f.box(x, yy, BW, h, head_of(i), sub=sub_of(i), size=11.5, fill=DG.BG2, stroke=DG.AC, href=f"#id-{i}", ref=i)
+        else:
+            f.add(f'<a href="#id-{i}">')
+            f.add(DG.rect(x, yy, BW, h, fill=DG.BG2, stroke=DG.AC))
+            th = f.text(x + BW / 2, yy + 5, head_of(i), size=11.5, weight=700, anchor="middle", width=(BW - 14) * 0.92)
+            f.add(f'<line x1="{x:.1f}" y1="{yy + th + 8:.1f}" x2="{x + BW:.1f}" y2="{yy + th + 8:.1f}" stroke="{DG.AC}" stroke-width="0.8"/>')
+            ly = yy + th + 11
+            for ln in sub_of(i):
+                ly += f.text(x + 8, ly, ln, size=9.5, width=BW - 14, fill=DG.T, lh=1.5)   # 行の間を空け、下線（order_no の _）が次の行に隠れないように
+            f.add("</a>")
     W = X0 + max(len(r) for r in rows) * (BW + GX) - GX + 12
+    return W, y
+
+
+def fig_er(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """論理 ER 図（基本設計のエンティティ一覧）。エンティティ・関連（多重度）・主キーまで。属性の型と桁は詳細設計のテーブル定義書。
+    エンティティが ER_ONE を超えると主題領域ごとに分けて描く（of = 主題領域。枠の外の相手は破線の箱）。"""
+    import diagrams as DG  # 循環を避けて中で（diagrams の末尾がこの KINDS を読む）
+    m = _model(data)
+    if not m or not m.entities:
+        return DG.missing("論理 ER 図", "エンティティの定義が無い")
+    return _er(DG, m, of, logical=True, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def fig_er_physical(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """物理 ER 図（詳細設計のテーブル一覧）。主題領域ごとに 1 枚（of）。テーブルと列（主キー・外部キー・型）と外部キー。"""
+    import diagrams as DG  # 循環を避けて中で（diagrams の末尾がこの KINDS を読む）
+    m = _model(data)
+    if not m or not m.entities:
+        return DG.missing("物理 ER 図", "エンティティの定義が無い")
+    return _er(DG, m, of, logical=False, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def _er(DG, m, of, *, logical: bool, doc_id: str, purpose, detail) -> str:
+    title = "論理 ER 図" if logical else "物理 ER 図"
+    area = None
+    if of:
+        area = next((a for a in m.data_areas() if (a[0] or "その他") == str(of)), None)
+    inside = [e for e in m.entities if area is None or m.area_of(e) == area]
+    in_ids = {DG.norm(e.get("id")) for e in inside}
+    allrels = [r for r in _rel_pairs(m) if r[0] != r[1]]
+    rels = [r for r in allrels if r[0] in in_ids or r[1] in in_ids]
+    ext_ids = [i for i in dict.fromkeys(x for r in rels for x in r[:2]) if i not in in_ids]
+    ids = [DG.norm(e.get("id")) for e in inside] + ext_ids
+    by = {DG.norm(e.get("id")): e for e in m.entities}
+
+    def phys(x):   # 表と列の物理名は読み手の言葉に言い換えない（items → 項目 のように変わらないように）
+        return f"\ue004{x}\ue005" if x else ""
+
+    def head(i):
+        e = by[i]
+        if logical:
+            return DG.norm(e.get("name"))
+        tbl = phys(DG.norm(e.get("table"))) or DG.norm(e.get("name"))
+        return tbl if i in ext_ids else f"{tbl}（{DG.norm(e.get('name'))}）"
+
+    def sub(i):
+        e = by[i]
+        at = [a for a in e.get("attributes") or [] if isinstance(a, dict)]
+        if i in ext_ids:
+            return f"{m.area_of(e)[1]}の" + ("エンティティ" if logical else "テーブル")
+        if logical:
+            pk = [DG.norm(a.get("name")) for a in at if a.get("pk")]
+            return "主キー: " + "・".join(pk) if pk else ""
+        out = []
+        for a in at:
+            mark = "・".join(x for x in ("PK" if a.get("pk") else "", "FK" if DG.norm(a.get("fk")) else "") if x)
+            col = phys(DG.norm(a.get("column"))) or DG.norm(a.get("name"))
+            out.append(f"{mark + ' ' if mark else ''}{col}: {phys(DG.norm(a.get('type')))}")
+        return out
+    f = DG.Fig("er", doc_id)
+    noun = "エンティティ" if logical else "テーブル"
+    head_txt = f"{title}（{area[1] + '・' if area else ''}{noun} {len(inside)}・関連 {len(rels)}）"
+    f.text(0, 4, head_txt, size=14, weight=700)
+    W, y = _er_layout(f, DG, ids, by, rels, sub, head, set(ext_ids), logical=logical)
     H = y + 14
-    H += f.legend(0, H, [("box", "エンティティ（主キーと外部キーの属性）"), ("line", "外部キーの向き（指す側 → 指される側。多 → 1）")], width=W)
-    others = sum(max(0, len([a for a in e.get("attributes") or [] if isinstance(a, dict)])
-                     - len([a for a in e.get("attributes") or [] if isinstance(a, dict) and (a.get("pk") or DG.norm(a.get("fk")))])) for e in ents)
-    if others:
-        f.omitted.append(f"キーでない属性 {others} 件")
-    return f.wrap(W, H, f"ER 図。エンティティ {len(ents)}、関連 {len(rels)}。指される側を上の段、指す側を下の段に置き、矢印は指される側へ向く。",
-                  purpose=purpose, detail=detail, fig_id="fig-er", notes=["上の段ほど、ほかのデータに指される元のデータ（マスタなど）"])
+    leg = [("box", "エンティティ（主キー）" if logical else "テーブル（列: 型。PK は主キー、FK は外部キー）"),
+           ("line", "外部キーの向き（指す側 → 指される側）。線の端は多重度（多・1・0..1）")]
+    if ext_ids:
+        leg.append(("out", f"ほかの主題領域の{noun}（その領域の図にある）"))
+    H += f.legend(0, H, leg, width=W)
+    notes = []
+    if logical:
+        others = sum(len([a for a in e.get("attributes") or [] if isinstance(a, dict) and not a.get("pk")]) for e in inside)
+        if others:
+            notes.append(f"主キーでない属性 {others} 件は図に描いていない（列・型・桁は詳細設計のテーブル定義書）")
+    fid = "fig-er" if logical else "fig-er-physical"
+    if area:
+        fid += "-" + (area[0] or "other")
+    return f.wrap(W, H, f"{head_txt}。指される側を上の段、指す側を下の段に置き、矢印は指される側へ向く。",
+                  purpose=purpose, detail=detail, fig_id=fid,
+                  notes=notes + ["上の段ほど、ほかのデータに指される元のデータ（マスタなど）"])
 
 
 def fig_data_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
@@ -243,6 +338,7 @@ def fig_data_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None
 
 KINDS = {
     "design_screen_flow": ("画面遷移図", fig_design_screen_flow, ("_design",)),
-    "er": ("ER 図", fig_er, ("_design",)),
+    "er": ("論理 ER 図", fig_er, ("_design",)),
+    "er_physical": ("物理 ER 図", fig_er_physical, ("_design",)),
     "data_flow": ("データフロー", fig_data_flow, ("_design",)),
 }

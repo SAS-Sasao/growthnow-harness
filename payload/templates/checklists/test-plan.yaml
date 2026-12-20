@@ -37,7 +37,10 @@ items:
   - {id: T.6.2, number: "6.2", level: 2, chapter: 不具合の管理, name: 起票から完了までの流れ, key: defects.flow}
   - {id: T.6.3, number: "6.3", level: 2, chapter: 不具合の管理, name: 重要度と直す期限, key: defects.severity}
   - {id: T.7, number: "7", level: 1, chapter: 品質の目標, name: 品質の目標}
-  - {id: T.7.1, number: "7.1", level: 2, chapter: 品質の目標, name: 段ごとの指標と目標（出典か「仮」）, key: quality.targets}
+  - {id: T.7.1, number: "7.1", level: 2, chapter: 品質の目標, name: 段ごとのそのほかの指標と目標（網羅率・受入の重大な不具合など。出典か「仮」）, key: quality.targets}
+  - {id: T.7.2, number: "7.2", level: 2, chapter: 品質の目標, name: 障害の割合と密度（結合・総合の段ごとの上限。何を何で割るか）, key: quality.defect_rate}
+  - {id: T.7.3, number: "7.3", level: 2, chapter: 品質の目標, name: テストの合格率（目標と最低ライン・業務に影響の無い不合格の定義・フェーズゲートの判定）, key: quality.pass_rate}
+  - {id: T.7.4, number: "7.4", level: 2, chapter: 品質の目標, name: 非機能の品質（画面の応答・バッチの処理の時間・稼働率・計画停止・RTO・RPO と非機能要件のつながり）, key: quality.nonfunctional}
   - {id: T.8, number: "8", level: 1, chapter: 日程, name: 日程}
   - {id: T.8.1, number: "8.1", level: 2, chapter: 日程, name: 段ごとの期間, key: levels, field: period, field_label: 期間}
   - {id: T.8.2, number: "8.2", level: 2, chapter: 日程, name: 大日程・WBS の作業との対応, key: levels, field: wbs, field_label: WBS の作業}

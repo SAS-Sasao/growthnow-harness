@@ -139,17 +139,61 @@ def test_エスカレーションと文書管理の図は切らずに描け_計�
     assert [n["who"] for n in nodes] == ["開発側の担当", "SH-03", "SH-02", "SH-01"] and nodes[-1]["up"] is None
 
 
+def test_エスカレーションは体制図の並びに上げる道を重ねる():
+    """オーナー指摘（2026-12-20 昼）: 発注元と開発側の 2 つの側・上ほど決める人の段に、段ごとの期限と判断の基準を矢印で重ねる"""
+    st = {"items": [{"id": "SH-01", "role": "経営層の担当役員（決裁者）"}, {"id": "SH-02", "role": "情報システム部（発注の窓口）"},
+                    {"id": "SH-03", "role": "開発側の PM"}, {"id": "SH-04", "role": "営業"}, {"id": "SH-05", "role": "開発側の設計チーム"}]}
+    em = pm.escalation_org(_plan(), st, side_of=dg.side_of)
+    assert {n["key"]: (n["side"], n["tier"]) for n in em["nodes"]} == {
+        "開発側の担当": ("開発側", 2), "SH-03": ("開発側", 1), "SH-02": ("発注元", 1), "SH-01": ("発注元", 0)}
+    assert [(e["no"], e["a"], e["b"]) for e in em["edges"]] == [(1, "開発側の担当", "SH-03"), (2, "SH-03", "SH-02"), (3, "SH-02", "SH-01")]
+    assert em["others"] == {("発注元", 2): ["SH-04"], ("開発側", 2): ["SH-05"]} and em["tiers"] == [0, 1, 2]
+    html = dg.render_figure("escalation", {"plan": _plan(), "stakeholders": st}, doc_id="T")
+    for t in ("発注元", "開発側", "決める人", "ほか 1", "① 2 時間", "判断の基準: 1 日遅れる", "③ 次の会議"):
+        assert t in html, t
+    tab = next(p for p in pm.section_parts("escalation", _plan()) if p[0] == "table")
+    assert tab[1][0] == "段" and [r[0] for r in tab[2]] == ["①", "②", "③"]   # 表の段の番号は図の矢印の番号
+
+
 def test_HTML_は目標を最初に出し_項目名を出さない():
     import render
     html = render.body_html("docs/01-requirements/04-plan/plan.yaml", _plan(purpose=[{"text": "業務の目的"}]))
     assert html.index("PJ の目標と達成基準") < html.index("業務の目的")
     part4 = render.body_html("docs/01-requirements/04-plan/plan.yaml", _plan(), part={"keys": ["management"]})
-    for t in ("品質管理", "障害管理", "エスカレーション", "運用保守", "課題管理と変更管理", "コミュニケーション", "構成管理", "文書管理",
+    for t in ("品質管理", "障害管理", "エスカレーション", "運用保守", "変更管理", "コミュニケーション", "構成管理", "文書管理",
               "変更の決め事", "02.レビュー指摘対応済み"):
         assert t in part4, t
+    assert "課題管理簿" not in part4 and "リスク管理" not in part4   # 課題とリスクの管理は第 2 部
     visible = re.sub(r"<[^>]+>", " ", part4)
     for key in ("in_scope", "out_of_scope", "issue_change", "versioning", "_scope", "policy"):
         assert key not in visible, key
+
+
+def test_課題とリスクの章は管理の仕方だけで_一覧は台帳の_Excel():
+    """オーナー指摘 98（2026-12-20）: 個々の課題・リスクの一覧は載せず、台帳・起票・連携の場・完了の条件を書く。
+    客先向けなので社内の管理の道具（GitHub の Issues・Projects）は書かない。"""
+    import diagrams as dg
+    import render
+    cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    p2 = next(p for d in cat["documents"] if d["id"] == "DOC-P01" for p in d["parts"] if p["part"] == "2")
+    assert p2["expects"] == ["docs/01-requirements/04-plan/plan.yaml"] and p2["sections"] == "issue_risk"
+    plan = _plan()
+    plan["meetings"] = [{"name": "要件定義の定例"}, {"name": "ステアリング会議"}]
+    html = render.body_html("docs/01-requirements/04-plan/plan.yaml", plan, part=p2)
+    for t in ("課題管理", "リスク管理", "課題管理簿（Excel）", "リスク管理簿（Excel）", "DOC-P12-DS", "DOC-P13-DS", "発注元とのやり取り",
+              "起票から完了まで", "完了の条件", "連携の場", "要件定義の定例", "ステアリング会議", "回避", "低減", "移転", "受容",
+              "完了（クローズ）の条件"):
+        assert t in html, t
+    for t in ("品質管理", "障害管理", "GitHub", "Projects", "Issues"):
+        assert t not in re.sub(r"<[^>]+>", " ", html), t
+    # 原本に書いた項目が既定に勝つ（台帳は項目ごと）
+    plan["management"]["issues"] = {"ledger": {"where": "共有のフォルダ"}, "review": "毎週見る"}
+    rows = {r["_item"]: r["_text"] for r in pm.section_rows("issues", "_mledger", plan)}
+    assert rows["置き場所"] == "共有のフォルダ" and rows["台帳"] == "課題管理簿（Excel）" and rows["成果物"] == "DOC-P12-DS"
+    assert any(p[0] == "p" and p[1] == "見直し: 毎週見る" for p in pm.section_parts("issues", plan))
+    for kind in ("issue_flow", "risk_flow"):
+        svg = dg.render_figure(kind, {"plan": plan}, doc_id="T")
+        assert "台帳:" in svg and "場: " in svg and "①" in svg, kind
 
 
 def test_PJ_計画書の_WBS_は一番上の段だけで_詳細は_WBS_の_Excel():
@@ -189,7 +233,14 @@ def test_スライドは目標を最初に置き_運営の記載事項を残り_
     for t in ("品質管理", "エスカレーション", "文書管理", "決定の記録（要約）"):
         assert any(x.startswith(t) for x in titles), t
     names = {sh.name for s in prs.slides for sh in s.shapes}
-    assert {"上げる向き", "文書を移す", "改版の戻り"} <= names   # 図は図形（矢印のコネクタ）
+    assert {"文書を移す", "改版の戻り"} <= names and any(n.startswith("上げる向き") for n in names)   # 図は図形（矢印のコネクタ。折れ線は継ぎの番号つき）
+    # エスカレーションは体制図の並び: 発注元・開発側の区画と段の名前、上げる道に出ない人は「ほか N」
+    assert {"区画:発注元", "区画:開発側", "段の名前", "上げる基準"} <= names
+    # 課題とリスク（オーナー指摘 98）: 管理の仕方の枚（台帳の帯・段の箱・台帳に書く線）で、一覧の枚は無い
+    for t in ("課題管理", "リスク管理"):
+        assert any(x.startswith(t) for x in titles), t
+    assert {"台帳", "台帳に書く", "次の段へ", "段:起票", "段:識別"} <= names
+    assert not any(t.startswith(("リスクと課題の一覧", "課題 ", "リスク ")) for t in titles)
     texts = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)
     assert "…" not in texts and "SH-0" not in texts
     assert not any(re.match(r"WBS のガント", t) for t in titles)   # 詳細の WBS（下の段のガント）は出さない
@@ -225,3 +276,57 @@ def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_�
     for s in q:   # 対応表の lead が読み方の文になり、生成器の読み方の文と二重にならない
         leads = [sh.text_frame.text for sh in s.shapes if sh.name == "冒頭の文"]
         assert leads == ["品質の目標と判定の基準を示す。"]
+
+
+def test_品質管理の節は客先の指摘の扱いを節_客先レビューの指摘_に任せ_空の節には付けない():
+    plan = _plan()
+    notes = [x for x in pm.section_parts("quality", plan) if x[0] == "note"]
+    assert notes == [("note", pm.QUALITY_FINDINGS_NOTE)] and "「客先レビューの指摘」" in pm.QUALITY_FINDINGS_NOTE
+    empty = pm.section_parts("quality", {"management": {}})
+    assert not [x for x in empty if x[0] == "note"] and empty[-1][0] == "empty"
+
+
+def test_PJ_計画書のスライドは運営の文の生成器が変われば作り直す(monkeypatch):
+    pytest.importorskip("pptx")
+    import render_slides as rs
+    mp = rs.SLIDES_DIR / "p01.yaml"
+    before = rs.generator_digest(mp)
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: real(self) + (b"#changed" if self.name == "pj_manage.py" else b""))
+    assert rs.generator_digest(mp) != before
+
+
+def test_客先レビューの指摘は成果物ごとのレビュー指摘表で管理し_計画書は管理の仕方だけ():
+    """オーナー指摘 111（2026-12-20）: 課題管理と同じ書き方で、台帳（DOC-P15）・起票 → 回答・修正 → 客先の確認 → 完了・完了の条件（残り 0 件）を書く。"""
+    import diagrams as dg
+    import render
+    import review_sheet
+    assert pm.FINDING_STATES == tuple(review_sheet.STATUSES)                      # 状態は台帳の対応ステータスと同じ
+    assert pm.FINDING_COLUMNS == [c[1] for c in review_sheet.COLS]                # 記載する項目は台帳の列の見出しと同じ
+    plan = _plan()
+    plan["meetings"] = [{"name": "要件定義の定例"}, {"name": "ステアリング会議"}]
+    assert [r["step"] for r in pm.section_rows("findings", "flow", plan)] == ["起票", "回答・修正", "客先の確認", "完了"]
+    rows = {r["_item"]: r["_text"] for r in pm.section_rows("findings", "_mledger", plan)}
+    assert rows["台帳"] == "レビュー指摘表（Excel）" and rows["成果物"] == "DOC-P15" and "対応しない" in rows["状態"]
+    assert rows["置き場所"] == "成果物ごとに 1 ファイル。共有の場（SharePoint。PJ のサイト）で発注元と回す"   # オーナーの決め（12-20 夜）。場の名前は文書管理の place
+    assert "雛形" in rows["リポジトリと取り込み"] and "台帳の確認（" in rows["リポジトリと取り込み"] and "レビュー指摘の集計" in rows["リポジトリと取り込み"]
+    plan2 = copy.deepcopy(plan)
+    plan2["management"]["documents"] = {}   # 場の名前が無ければ「SharePoint 等」
+    assert {r["_item"]: r["_text"] for r in pm.section_rows("findings", "_mledger", plan2)}["置き場所"] == \
+        "成果物ごとに 1 ファイル。共有の場（SharePoint 等）で発注元と回す"
+    part4 = render.body_html("docs/01-requirements/04-plan/plan.yaml", plan, part={"keys": ["management"]})
+    text = re.sub(r"<[^>]+>", " ", part4)
+    for t in ("客先レビューの指摘", "レビュー指摘表（Excel）", "DOC-P15", "客先の確認", "完了確認日", "残り（完了・対応しない以外の指摘）が 0 件",
+              "WBS とのつながり", "要件定義の定例"):
+        assert t in text, t
+    for t in ("GitHub", "Issues"):
+        assert t not in text, t
+    svg = dg.render_figure("review_flow", {"plan": plan}, doc_id="T")
+    assert "台帳: レビュー指摘表（Excel）" in svg and "fig-review-flow" in svg and "④" in svg
+    # 原本に書いた項目が既定に勝つ
+    plan["management"]["findings"] = {"review": "毎週見る", "ledger": {"where": "共有のフォルダ"}}
+    assert {r["_item"]: r["_text"] for r in pm.section_rows("findings", "_mledger", plan)}["置き場所"] == "共有のフォルダ"
+    cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    p4 = next(p for d in cat["documents"] if d["id"] == "DOC-P01" for p in d["parts"] if p["part"] == "4")
+    assert any(f["kind"] == "review_flow" and f.get("inline") for f in p4["figures"])
+    assert any(d["id"] == "DOC-P15" for d in cat["documents"])                    # 計画書が指す台帳は目録にある

@@ -13,6 +13,7 @@
 - meta の無い YAML は、目録の expects（想定）で章に入れ、目次に「meta なし」と出す
 - 置き場所: deliverables/ の直下に入口（index.html = 成果物一覧）と DOC-X01 の Excel。各文書は成果物 ID の工程の文字で
   00-common（X）・10-pm（P）・20-requirements（R）・30-design（D）・40-test（T）・50-build（B）・60-infra（I）に置く。
+  補足資料（目録の `supplement: true`。デジタル庁の様式に流し込んだ文書）は 99-補足資料 に置き、成果物一覧と関連の図には出さない（オーナー指摘 99）
   同じ文書の HTML・Word・Excel は同じフォルダ。共通の CSS・JS は deliverables/assets/
 - 入口（deliverables/index.html）には、成果物一覧と逆向きの目次（文書 → 章 → 元の YAML）を出す
 - 表の ID は、定義のある行（id="id-{ID}"）へのリンクにする（同じ文書か、他の文書の HTML）
@@ -40,6 +41,7 @@ import sys
 import yaml
 
 import design_books as DB
+import mig_design
 import diagrams
 import doc_map
 import estimate
@@ -63,6 +65,7 @@ ENV_RECORD = "docs/00-project/environments.yaml"   # 環境の記録（インフ
 OLD_OUTS = ("docs/rendered",)   # 前の置き場所。残っていれば render が消す（移した旨を出す）
 STAGE_DIRS = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test",
               "B": "50-build", "I": "60-infra"}
+SUPPLEMENT_DIR = "99-補足資料"   # 補足資料（目録の supplement: true）の置き場所。工程のフォルダと同じ「番号-名前」の形
 GENERATED = (".html", ".docx", ".xlsx", ".pptx", ".css", ".js")
 VER_RE = __import__("re").compile(r"_v\d+案?(?=[.\s<\"]|$)")
 
@@ -108,7 +111,7 @@ LABELS = {
     "common_assumptions": "共通の前提", "assumed_total": "仮の合計", "dates": "日付", "decides_here": "ここで決めること",
     "deliverables": "成果物", "milestones": "マイルストーン", "quality": "品質", "subject": "状態を持つ単位",
     "deliverable": "成果物", "cadence": "頻度", "members": "出る人", "minutes": "議事録", "reviews": "レビュー",
-    "from_candidate": "元の候補", "yes": "当てはまる例", "no": "当てはまらない例",
+    "from_candidate": "元の候補", "from_check": "点検の項目", "alternatives": "代案", "yes": "当てはまる例", "no": "当てはまらない例",
     # 2026-12-20 試しの作り直しで見出しに項目名が出ていた分（人が読む面に YAML の項目名を出さない）
     "label": "短い名前", "abbr": "略称", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
     "cost_basis": "費用の根拠", "costs": "費用", "currency": "通貨", "day_rate": "1 人日の単価", "days_per_month": "1 か月の日数",
@@ -134,6 +137,7 @@ CSS = """:root{@@LIGHT@@}
 html{scroll-padding-top:3.5rem}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.75 @@FONT@@;
 -webkit-text-size-adjust:100%}
+p,li,h1,h2,h3,h4,figcaption,.lead{line-break:strict;word-break:auto-phrase}   /* 文節の区切りで折る（オーナー指摘 115。対応しないブラウザは今までどおり）。表のセルは列の幅を変えないよう対象外 */
 a{color:var(--accent);text-underline-offset:2px}
 a:focus-visible,input:focus-visible,summary:focus-visible,.table-wrap:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .layout{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:0 2.5rem;max-width:1440px;margin:0 auto;padding:0 1.5rem}
@@ -171,7 +175,7 @@ td.c-id{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
 td.c-id.c-person{white-space:normal;min-width:9rem;max-width:14rem}
 td:target,td:target~td{background:var(--mark)!important}
 td.c-short{white-space:nowrap}td.c-num,th.c-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-td.c-refs{min-width:7.5rem;max-width:16rem}td.c-text{min-width:8rem}td.c-mid{min-width:12rem}td.c-long{min-width:28em;max-width:44em}
+td.c-refs{min-width:7.5rem;max-width:16rem}dl.kv dd{overflow-wrap:anywhere}td.c-refs a.idl,td.c-long a.idl,td.c-id.c-person a.idl,dl.kv dd a.idl,td.c-refs a.pref,td.c-long a.pref,dl.kv dd a.pref,td.c-refs span.idg,td.c-long span.idg,td.c-id.c-person span.idg,dl.kv dd span.idg{display:inline-block;width:max-content;max-width:100%;white-space:normal;vertical-align:top}td span.idg>a.idl,dl.kv dd span.idg>a.idl{display:inline;width:auto}   /* 幅に上限のあるセルと詳細の欄では、人の呼び名と参照もセルの幅で折り返す（折り返さないと隣の列に字が重なる。オーナー指摘 2026-12-20）。幅は max-content にして、列の幅は今までどおり名前の長さ（上限まで）で決める（列を最小まで細らせない） */td.c-text{min-width:8rem}td.c-mid{min-width:12rem}td.c-long{min-width:28em;max-width:44em}
 td.w-desc,th.w-desc{min-width:28em}td.w-rule,th.w-rule{min-width:22em}td.c-short,th.c-short,td.c-id{white-space:nowrap}
 .ref{display:inline-block;white-space:nowrap;margin:0 .25rem .2rem 0;padding:0 .35rem;border-radius:3px;background:var(--chip);color:var(--chip-t);
 font-size:12px;line-height:1.75;text-decoration:none;font-variant-numeric:tabular-nums}
@@ -559,7 +563,13 @@ def file_stem(d: dict, ver: str) -> str:
     import re as _re
     name = str(d.get("file_name") or _re.sub(r"（.*?）|\(.*?\)", "", str(d.get("name", ""))))
     name = _re.sub(r'[\\/:*?"<>|\s]+', "", name) or "文書"
-    return f"{d['id']}_{name}"
+    return f"{'_' if internal_doc(d) else ''}{d['id']}_{name}"
+
+
+def internal_doc(d: dict) -> bool:
+    """社内向けの文書か（目録の audience: 社内。例 見積内訳）。ファイル名を _ で始め、Pages（tools/build_pages.py が _ で始まる名前を除く）と
+    成果物一覧（index.html・DOC-X01）に出さない。社内向けの _trace.html にだけ載せる。オーナー指摘 2026-12-20（単金は内部の管理）"""
+    return str(d.get("audience") or "") == "社内"
 
 
 # ---------------------------------------------------------------- HTML の表
@@ -676,7 +686,8 @@ def cell(v) -> str:
         return NIL
     refs = split_refs(v)
     if refs:   # 人は ID の札でなく呼び名の文字のリンク（オーナー 2026-12-19）
-        return "".join(f'<a class="idl" href="#id-{esc(x)}">{esc(PEOPLE.name(x))}</a>{"・" if i < len(refs) - 1 else ""}'
+        # 区切りの「・」は前の名前と 1 つの塊にする（折り返した行の頭に「・」だけが来ないように）
+        return "".join(f'<span class="idg"><a class="idl" href="#id-{esc(x)}">{esc(PEOPLE.name(x))}</a>{"・" if i < len(refs) - 1 else ""}</span>'
                        if PEOPLE.is_person(x) else ref_tag(x) for i, x in enumerate(refs))
     if isinstance(v, dict) and "file" in v:   # 出典の場所: RFP の節だけ（原本の YAML の場所は出さない）
         return esc(render_forms.source_text(v)) or NIL
@@ -1235,6 +1246,7 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
     skip = set((part or {}).get("skip_keys") or [])
     levels = (part or {}).get("levels") or {}      # {項目: 何段目まで}。例: PJ 計画書の WBS は一番上の段だけ（詳細は WBS の Excel）
     notes = (part or {}).get("key_notes") or {}    # {項目: 表の前に置く 1 文}
+    keep = (part or {}).get("key_cols") or {}      # {項目: [出す列]}。詳細の列は別の文書（Excel）で管理するとき（オーナー指摘 101）
     is_plan = pathlib.PurePosixPath(rel).name == "plan.yaml"
     items = sorted(doc.items(), key=lambda kv: kv[0] != "project_goals") if is_plan else doc.items()   # PJ の目標を最初に（業務の目的より前）
     for key, val in items:
@@ -1246,7 +1258,10 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
                                                 lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x)))
             continue
         if is_plan and key in pj_manage.HTML_KEYS:   # PJ の目標と達成基準・PJ の運営（文＋表＋図。tools/pj_manage.py）
-            out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat))
+            out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat,
+                                              group=(part or {}).get("sections")))   # 部ごとに出す節の組（課題とリスク・PJ の運営）
+            if key == "project_goals" and plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA):   # 品質の目標の要約と全体テスト計画書への参照
+                out.append(f'<p class="fig-note">{esc(plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA))}</p>')
             continue
         if key in levels and isinstance(val, list):
             n = int(levels[key])
@@ -1258,12 +1273,18 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
         if key == "items" and pathlib.PurePosixPath(rel).name == "functional-requirements.yaml" and isinstance(val, list):
             out.append(fr_table_html(doc))   # 業務 → 機能 → 処理概要（オーナー指摘 2026-12-20）
             continue
-        if key in estimate.HTML_KEYS and pathlib.PurePosixPath(rel).name == "estimate.yaml":
-            out.append(estimate.section_html(key, val, doc, esc, table))   # 見積の前提・単金・作業日数・算出（tools/estimate.py）
-            continue
+        if pathlib.PurePosixPath(rel).name == "estimate.yaml":   # 客先向けの見積: 金額のサマリと前提だけ（単金・作業日数・人日は社内用の見積内訳）
+            parts_ = estimate.customer_parts(key, val, doc, _FIG_DATA.get("plan"))
+            if parts_ is not None:
+                out.append(estimate.parts_html(parts_, esc, table))
+                continue
+            if key == "costs":
+                val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない（単価が単金になる）
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if notes.get(key):
             label += f'<p class="fig-note">{esc(notes[key])}</p>'
+        if key in keep and isinstance(val, list):
+            val = [{c: x.get(c) for c in keep[key] if c in x} if isinstance(x, dict) else x for x in val]
         if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
             out.append(label + ((paragraphs(val) if key in PARA_KEYS else prose(val)) if prose_mode(key, val, part, doc) else table(val)))
         else:
@@ -1335,6 +1356,9 @@ def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
         if kind == "swimlane" and not f.get("of"):
             bps = (data.get("business-requirements") or {}).get("processes") if isinstance(data.get("business-requirements"), dict) else None
             targets = [str(bp.get("id")) for bp in bps or [] if isinstance(bp, dict) and bp.get("id")] or [None]
+        elif kind in ("er", "er_physical") and not f.get("of"):   # ER 図は主題領域ごと（論理は多いときだけ）
+            import design_figs
+            targets = design_figs.er_targets(kind, data)
         for of in targets:
             fig = diagrams.render_figure(kind, data, doc_id=doc_id, of=of, purpose=f.get("purpose"), detail=f.get("detail"))
             n += fig.count('<figure class="fig"')
@@ -1401,10 +1425,21 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
             continue
         if p.get("see_only"):     # 全サブシステムに共通の章: 注記（冒頭の文の代わり）だけ
             continue
+        if p.get("dm_view"):   # データモデル（概念）の章: 図と、生成器が組む表（tools/data_model.py。オーナー 2026-12-20）
+            import data_model as DMX
+            dmm = DMX.model(data or {})
+            if not dmm["ents"]:
+                out.append('<p class="empty">この章はまだ書いていない</p>')
+                continue
+            if p.get("figures") and data is not None:
+                figs, _ = figures_html(p, data, d["id"])
+                out.append(f'<div class="figs">{figs}</div>')
+            out.append(DMX.view_html(dmm, str(p["dm_view"]), str(p.get("name") or "")))
+            continue
         rels = parts.get((d["id"], str(p["part"])), [])
         fb = p.get("fallback") if isinstance(p.get("fallback"), dict) else None
         if not rels and fb:
-            # 設計の原本がまだ無い章は、要件の想定を「想定」の札つきで出す（例: 基本設計書の画面 ← 要件定義の screens）
+            # 設計の原本がまだ無い章は、要件の想定を「想定」の札つきで出す（例: 画面一覧 ← 要件定義の screens）
             frel = next((r for r in srcs if any(r == e or r.endswith("/" + pathlib.PurePosixPath(e).name) for e in fb.get("expects") or [])), None)
             if frel and isinstance(srcs.get(frel), dict) and any(srcs[frel].get(k) for k in fb.get("keys") or []):
                 out.append(f'<p class="fig-note">{esc(fb.get("note") or "設計の画面一覧がまだ無いため、要件定義の想定の画面を出す")}</p>')
@@ -1521,17 +1556,27 @@ def about_html(d: dict) -> str:
 
 
 def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
-    """成果物の関連の図（SVG。拡大縮小は他の図と同じ .fig の仕組み）。箱を押すとその文書の HTML へ。"""
+    """成果物の関連の図（SVG。拡大縮小は他の図と同じ .fig の仕組み）。箱を押すとその文書の HTML へ。
+    focus なし: 成果物一覧の詳しい図（まとまりを開いた図。Excel の関連図と同じ）。
+    focus あり: 文書の位置づけ。全部の文書で同じまとめた図（doc_map.compact。スライドと同じ）で、違うのは focus の箱の強調だけ（103）。"""
     if not MAP or not MAP.get("order"):
         return ""
-    mm = doc_map.fold(MAP, focus) if focus else MAP   # 文書の位置づけ: この文書の前後の列だけを開く（スライドと同じ）
-    lay = doc_map.layout(mm)
+    tag = None
+    if focus:
+        mm = doc_map.compact(MAP)
+        box_ = mm["box_of"].get(focus, focus)
+        lay = doc_map.layout(mm, tags=True)
+        tag = doc_map.tag_lines(mm, box_, focus, lay["boxes"][box_]["w"]) if box_ in lay["boxes"] else None
+        focus = box_
+    else:
+        mm = MAP
+        lay = doc_map.layout(mm)
     here = posixpath.dirname(at) or "."
 
     def link(i):
         h = DOC_HTML.get(i)
         return posixpath.relpath(h, here) if h else None
-    svg = doc_map.svg(lay, mm, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=uid)
+    svg = doc_map.svg(lay, mm, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=uid, tag=tag)
     # 幅に合わせて縮めるが、字が読める大きさ（元の 0.8 倍）より小さくはしない（それより狭い画面では横にスクロールする）
     svg = svg.replace(f'width="{lay["w"] + 16:.0f}" height="{lay["h"] + 16:.0f}" ',
                       f'style="width:100%;min-width:{(lay["w"] + 16) * 0.8:.0f}px;height:auto;max-width:{(lay["w"] + 16) * 1.35:.0f}px;display:block;margin:6px auto" ', 1)
@@ -1542,15 +1587,19 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
 
 
 def position_html(d: dict, at: str) -> str:
-    if MAP and d["id"] not in MAP.get("docs", {}) and DB.partner(d) in MAP.get("docs", {}):   # 図では組の一覧の箱にまとめる文書
-        text = DB.position_of(DESIGN, d, MAP)
-        lid = DB.partner(d)   # 図は組の一覧を中心にする（map_figure_html）。図の読み方の文も一覧を主語にする
-        text += "".join(doc_map.figure_note(MAP["docs"][lid]["name"], folded=bool(doc_map.fold(MAP, lid).get("folded"))))
-        return (f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>'
-                f'{map_figure_html(at, DB.partner(d), uid="dp")}')
-    if not MAP or d["id"] not in MAP.get("docs", {}):
+    """この文書の位置づけ（文 + 全部の文書で同じ図）。図に箱の無い文書（組の一覧の箱に含める設計書など）は、含める箱を強調する。"""
+    if not MAP:
         return ""
-    text = "".join(doc_map.position_text(MAP, d["id"], folded=bool(doc_map.fold(MAP, d["id"]).get("folded"))))
+    docs = MAP.get("docs", {})
+    if d["id"] not in docs:
+        lid = MAP.get("box_of", {}).get(d["id"]) or (DB.partner(d) if DB.partner(d) in docs else "")
+        if not lid:
+            return ""
+        cm = doc_map.compact(MAP)
+        text = DB.position_of(DESIGN, d, MAP) + "".join(doc_map.figure_note("この文書", doc_map.box_label(cm, cm["box_of"].get(lid, lid))))
+        focus = d["id"] if d["id"] in MAP.get("box_of", {}) else lid
+        return f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>{map_figure_html(at, focus, uid="dp")}'
+    text = "".join(doc_map.position_text(MAP, d["id"]))
     return f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>{map_figure_html(at, d["id"], uid="dp")}'
 
 
@@ -1559,12 +1608,15 @@ def map_rows() -> list[dict]:
     if not MAP:
         return []
     return [{"from": MAP["docs"][e["from"]]["name"], "to": MAP["docs"][e["to"]]["name"], "what": e["what"] or "—",
-             "phase": f'{MAP["docs"][e["from"]]["phase"]} → {MAP["docs"][e["to"]]["phase"]}'} for e in MAP["edges"]]
+             "phase": f'{doc_map.head_name(MAP["docs"][e["from"]]["phase"])} → {doc_map.head_name(MAP["docs"][e["to"]]["phase"])}'}
+            for e in MAP["edges"]]
 
 
 MAP_LEAD = ("成果物を、作るフェーズ（横軸）ごとに並べ、ある文書の内容がどの文書に引き継がれるかを矢印で示す。"
             "フェーズをまたいで使う文書（用語集・問合せ・決定の記録など）は下の帯に並べた。"
-            "矢印の意味（何を引き継ぐか）は図の下の表にある。")
+            "矢印は前のフェーズから後のフェーズへの流れと、同じフェーズの中の真下への流れだけで、"
+            "ほかのつながり（前のフェーズへ戻る流れなど）は図に線を引かず、図の下の表にだけ書いた。"
+            "矢印の意味（何を引き継ぐか）も図の下の表にある。")
 
 
 def map_section_html() -> str:
@@ -2036,8 +2088,14 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
     from openpyxl.styles import Alignment
     cols = [("id", "ID", 10), ("kind", "種類", 12), ("question", "問い", 60), ("proposal", "推す案", 50),
             ("source", "出典", 14), ("blocks", "止まるもの", 14), ("stage", "段", 8), ("due", "回答期限", 12),
-            ("status", "状態", 10), ("answer", "回答", 60), ("reflected_to", "反映先", 14)]
-    says = {"question", "proposal", "answer"}   # 文の列: 中の ID を日本語に、幅を広く（折り返しは残す）
+            ("status", "状態", 10), ("answer", "回答", 60), ("_answered_on", "回答日", 12), ("_answered_by", "回答者", 16),
+            ("reflected_to", "反映先", 14)]
+    # 回答日・回答者は回答（answer）の answered_on・by から。客先がこの Excel に回答を書いて返すと、取込（tools/intake.py）が読み戻す
+    rows_ = [x for x in (doc.get("items") or []) if isinstance(x, dict)]
+    extra = [c for c in (("alternatives", "代案", 40), ("reason", "当てはまった理由", 40)) if any(r.get(c[0]) for r in rows_)]
+    if extra:   # 共通の機能・画面の点検の「提案」（tools/common_check.py）がある問合せ一覧だけ、推す案の右に足す
+        cols = cols[:4] + extra + cols[4:]
+    says = {"question", "proposal", "answer", "alternatives", "reason"}   # 文の列: 中の ID を日本語に、幅を広く（折り返しは残す）
     wb = Workbook()
     ST.excel_workbook(wb)
     ws = wb.active
@@ -2047,7 +2105,9 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
         ws.column_dimensions[c.column_letter].width = width
     for i, it in enumerate([x for x in (doc.get("items") or []) if isinstance(x, dict)], 2):
         for j, (key, _, _) in enumerate(cols, 1):
-            v = render_forms.flat(it.get(key))   # 人は呼び名・YAML の名前は出さない
+            ans = it.get("answer") if isinstance(it.get("answer"), dict) else {}
+            raw = ans.get("answered_on") if key == "_answered_on" else ans.get("by") if key == "_answered_by" else it.get(key)
+            v = render_forms.flat_short(raw) if key == "_answered_by" else render_forms.flat(raw)   # 人は呼び名・YAML の名前は出さない
             if key in says and v:
                 v = PROSE.prose(v)
             ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")
@@ -2168,13 +2228,15 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
     stages = legend.get("stages") or {}
     rows = []
     for d in catalog.get("documents") or []:
+        if internal_doc(d) or d.get("supplement"):   # 社内向けの文書（_trace.html に載せる）と補足資料（オーナー指摘 99）は成果物一覧に載せない
+            continue
         did = str(d.get("id", ""))
         letter = did[4:5]
         files = made.get(did, [])
         rels = rels_of.get(did, [])
         if d.get("status"):
             status, approved = str(d["status"]), ""
-        elif d.get("builtin"):
+        elif d.get("builtin") and (files or d.get("builtin") != "review"):
             status, approved = "作成中", ""
         elif not files:
             status, approved = "未着手", ""
@@ -2182,14 +2244,17 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             _, status, tag = doc_version(root, d, rels)
             approved = tag if status == "承認済" else ""
         name = d.get("name", "")
+        if d.get("builtin") == "review":   # レビュー指摘表は台帳の数だけを出す（台帳は Pages に出さないフォルダにあり、リンクしない）
+            name, files = f"{name}（{len(files)} 件）" if files else name, []
         if d.get("each") and files:   # 個別の設計書は 1 行にまとめ、一覧へリンクする（ファイルを 1 行ずつ並べない。オーナー 2026-12-20）
-            name = f"{name}（{len(files)} 件）"
+            name = f"{name}（{sum(1 for f in files if not f.endswith('.html'))} 件）"   # 業務の一覧の HTML（DOC-D03）は数えない
             lst = made.get(str((d.get("each") or {}).get("list") or ""), [])
             files = [next((f for f in lst if f.endswith(".html")), lst[0] if lst else files[0])]
         rows.append({
             "id": did, "name": name, "summary": doc_summary(d), "stage": str(stages.get(letter, d.get("stage", ""))).split("（")[0],
             "formats": "・".join(d.get("formats") or []), "template": render_forms.human(d.get("template", "")),
-            "sources": "\n".join(rels) if rels else ("（目録から作る）" if d.get("builtin") else "（元の YAML がまだ無い）"),
+            "sources": "\n".join(rels) if rels else ("（Excel の台帳。人が書く）" if d.get("builtin") == "review"
+                                                     else "（目録から作る）" if d.get("builtin") else "（元の YAML がまだ無い）"),
             "status": status, "approved": approved, "date": last_change(root, rels, today) if files else "",
             "refs": "・".join(map(str, d.get("refs") or [])), "files": "\n".join(files),
         })
@@ -2344,6 +2409,8 @@ def place(d: dict) -> str:
     did = str(d.get("id", ""))
     if d.get("builtin") == "deliverables":
         return ""
+    if d.get("supplement"):
+        return SUPPLEMENT_DIR
     m = re.match(r"DOC-([A-Z])\d{2}", did)
     return STAGE_DIRS.get(m.group(1), "90-other") if m else "90-other"
 
@@ -2417,12 +2484,14 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     made: dict[str, list[str]] = {}
     rels_of: dict[str, list[str]] = {}
     builtin = None
+    review_doc = None   # レビュー指摘表（成果物ごとの Excel の台帳。tools/review_sheet.py。オーナー指摘 111）
     plan = []
     pages: dict[str, str] = {}
     base_data = diagrams.load_data(root)
     global DESIGN   # 設計の一覧と個別の設計書（tools/design_books.py。オーナー 2026-12-20）
     DESIGN = DB.Model(root, catalog, project, place)
     base_data["_design"] = DESIGN   # 設計の図（画面遷移図・ER 図・データフロー）が読む
+    base_data["_entities"] = mig_design.load_entities(root)   # 移行設計書の対応の表（tools/mig_design.py）
     figs: dict[str, int] = {}
     # 置き場所を決める（ID のリンクは、全部の頁を作った後で resolve_links が張る）
     slide_maps = {}
@@ -2431,12 +2500,17 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     for d in catalog.get("documents") or []:
         rels = list(dict.fromkeys(r for p in d.get("parts") or [] for r in parts.get((d["id"], str(p["part"])), [])))
         if not d.get("parts") and "pptx" in (d.get("formats") or []) and d["id"] in slide_maps:   # 部を持たないスライドだけの文書: 対応表の原本で決める（部があれば部の原本で決める。共有の問合せ一覧だけでは作らない）
-            rels = [r for r in slides_lib().mapping_sources(slide_maps[d["id"]]) if (root / r).exists()]
+            srcs_ = slides_lib().mapping_sources(slide_maps[d["id"]])
+            # 主の原本（対応表の最初の原本。見積内訳なら見積の原本）が無ければ作らない（計画の原本だけでは作らない）
+            rels = [r for r in srcs_ if (root / r).exists()] if srcs_ and (root / srcs_[0]).exists() else []
         if d.get("each") or any(isinstance(p, dict) and p.get("view") for p in d.get("parts") or []):
             rels += [r for r in DESIGN.sources_of(d) if r not in rels]   # 詳細の設計書（specs/）も元に数える
         rels_of[d["id"]] = rels
         if d.get("builtin") == "deliverables":
             builtin = d
+            continue
+        if d.get("builtin") == "review":
+            review_doc = d
             continue
         if not rels or d.get("status") == "廃止":
             continue
@@ -2513,6 +2587,14 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             warnings += [f"{d['id']}: {x}" for x in w if not x.startswith("WBS: plan.yaml に")]
             if (out / name).exists() and not any(x.startswith("WBS: plan.yaml に") for x in w):
                 files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") in ("stakeholders", "meetings"):
+            # ステークホルダー一覧・会議体一覧（tools/people_sheet.py）。詳細は Excel で管理し、業務要件定義書には要約だけ（オーナー指摘 101）
+            import people_sheet
+            name = f"{stem}.xlsx"
+            w = people_sheet.build(d["xlsx"], base_data, out / name, today, d, lists, side_of=diagrams.side_of)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
         elif "xlsx" in fmts and not form and d.get("xlsx") in ("infra_env", "infra_params"):   # 環境一覧・パラメータシート（tools/infra_docs.py）
             name = f"{stem}.xlsx"
             idata = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels if isinstance(vs[r], dict) and not vs[r].get("_broken")}}
@@ -2528,6 +2610,15 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             if d["id"] in views:   # サブシステムごとに分けた版: 全体の版はサブシステムの一覧のシート、別の版は状態をその業務に絞る
                 rdata["_split"] = {"srcs": srcs, "subsystem": d.get("subsystem"), "docs": catalog.get("documents") or []}
             w = req_sheet.build(rdata, out / name, today, d.get("layout"), lists)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "datamodel":   # データモデル（概念）: 図の画像と表のシート（tools/data_model.py）
+            import data_model as DMX
+            name = f"{stem}.xlsx"
+            mdata = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels
+                                     if isinstance(vs.get(r), dict) and not vs[r].get("_broken")}}
+            w = DMX.build_xlsx(mdata, d, out / name, name, today, ver, MAP, project.get("name", ""))
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)
@@ -2589,12 +2680,16 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                                             catalog=catalog):
                     files.append(name)   # 原本・生成器が作った時のまま。作り直さない（バイナリの差分を出さない）
                     slide_res[d["id"]] = {"kept": True}
+                    lib.FRONT.pop(d["id"], None)
                 else:
                     try:
                         r_ = lib.build(root, out / name, mp, office_fit, variant=variant)
                     except Exception as ex:   # 握り潰さない: 失敗として数え、終了コード 1 にする
                         errors.append(f"{d['id']}: スライドを作れなかった（{type(ex).__name__}: {ex}）")
-                    else:
+                        r_ = None
+                    finally:
+                        lib.FRONT.pop(d["id"], None)   # この案件の目録を次の呼び出し（別の案件の render_slides.render）へ持ち越さない
+                    if r_ is not None:
                         files.append(name)
                         slide_res[d["id"]] = r_
                         if r_["issues"]:
@@ -2607,6 +2702,19 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         for p in d.get("parts") or []:
             prels = parts.get((d["id"], str(p["part"])), [])
             rows.append((d, f'{p["part"]}. {p["name"]}', prels, files))
+    if review_doc is not None and review_doc.get("status") != "廃止":
+        # 要件定義・基本設計の成果物ごとの空の雛形を、無いときだけ作る（tools/review_sheet.py。実際の台帳は共有の場で客先と回し、
+        # 落とした台帳は review_sheet.py import で取り込む）。置き場所は名前が _ で始まるフォルダ（作り直しで消さず、--check で比べず、
+        # Pages に出さない）。集計は取り込むときに作り直す（ここでは作らない）
+        import review_sheet
+        rdir = out / place(review_doc) / review_sheet.FOLDER
+        tg = review_sheet.targets(catalog, made)
+        doc_of = lambda name: next((x for r, x in srcs.items() if r.endswith(name) and isinstance(x, dict)), None)   # noqa: E731
+        allp, _ = review_sheet.ensure(rdir / review_sheet.TEMPLATE_DIR, tg,
+                                      review_sheet.people_list(doc_of("stakeholders.yaml"), doc_of("/plan.yaml")), lists, today)
+        if tg and not (rdir / "README.md").exists():
+            (rdir / "README.md").write_text(review_sheet.README, encoding="utf-8")
+        made[review_doc["id"]] = [x.relative_to(out).as_posix() for x in allp]
     dl_rows = []
     if builtin is not None:
         all_rels = sorted({r for rs in rels_of.values() for r in rs})
@@ -2620,7 +2728,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         warnings += [f"{builtin['id']}: {w}" for w in deliverables_xlsx(dl_rows, catalog, builtin, out / name, today, lists)]
         render_forms.REVISIONS = None
         written.insert(0, (builtin, [name]))
-    orphans = sorted(set(srcs) - {r for rs in parts.values() for r in rs})
+    # 章の原本に加え、文書ごとの元（each の 1 件 1 ファイルの文書だけが使う原本。例 移行ツール詳細設計書の migration-tools.yaml）も入っている数に
+    live = {d["id"] for d in catalog.get("documents") or [] if d.get("status") != "廃止"}
+    orphans = sorted(set(srcs) - {r for rs in parts.values() for r in rs} - {r for did, rs in rels_of.items() if did in live for r in rs})
     LINKS.start("index.html")
 
     def doc_link(d: dict, files: list[str]) -> str:
@@ -2650,6 +2760,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
            f"{rev}</table></div>"
            '<h2 id="orphans">どの文書にも入っていない YAML</h2>'
            + ("<ul>" + "".join(f"<li>{src_link(root, o)}</li>" for o in orphans) + "</ul>" if orphans else "<p>無い</p>")
+           + '<h2 id="internal">社内向けの文書（成果物一覧と Pages に出さない）</h2>'
+           + ("<ul>" + "".join(f'<li>{esc(d["id"])} {doc_link(d, fs)}</li>' for d, fs in written if internal_doc(d)) + "</ul>"
+              if any(internal_doc(d) for d, _ in written) else "<p>無い</p>")
            + '<h2 id="warnings">様式との食い違い（警告）</h2>'
            + ("<ul>" + "".join(f"<li>{esc(w)}</li>" for w in warnings) + "</ul>" if warnings else "<p>無い</p>"))
     pages[TRACE] = page("原本との対応（社内向け）", trace)
@@ -2677,9 +2790,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が目録に無い")
             elif rels_of.get(c["owner"]) and not made.get(c["owner"]):   # 原本はあるのに作れていない（元の YAML がまだ無い「未着手」は対象外）
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が作られていない")
-    return {"documents": [(d["id"], fs) for d, fs in written], "no_meta": sorted(no_meta), "orphans": orphans,
+    return {"documents": [(d["id"], fs) for d, fs in written], "sources": rels_of, "no_meta": sorted(no_meta), "orphans": orphans,
             "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "catalog": catalog,
-            "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links}
+            "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links,
+            "map_backward": [(MAP["docs"][e["from"]]["name"], MAP["docs"][e["to"]]["name"]) for e in doc_map.backward(MAP)],
+            "map_hidden": len(doc_map.layout(MAP)["hidden"]) if MAP.get("order") else 0}
 
 
 def jdate(date: str) -> str:
@@ -2770,6 +2885,10 @@ def main(argv=None) -> int:
           f"・meta なし {len(res['no_meta'])} 件・どの文書にも入らない YAML {len(res['orphans'])} 件・様式との食い違い {len(res['warnings'])} 件")
     print("  図: " + "・".join(f"{k} {v} 枚" for k, v in res["figures"].items() if v)
           + f"・ID のリンク 同じ頁 {res['links']['same']}・他の頁 {res['links']['other']}・定義が無く外した {res['links']['dropped']}")
+    # 関連の図に線を引かないつながり（表と位置づけの文には出る）。後ろ向きは目録の phase の誤りの印（親の決定 104）
+    back = res.get("map_backward") or []
+    print(f"  関連の図: 線にしないつながり {res.get('map_hidden', 0)} 件・うち後ろ向き {len(back)} 件"
+          + (f"（目録の phase を作る工程に直す: {'・'.join(f'{a} → {b}' for a, b in back)}）" if back else ""))
     for k, v in res["forms"].items():
         print(f"  {k}: " + "・".join(f"{a} {b}" for a, b in v.items()))
     for w in res["warnings"]:

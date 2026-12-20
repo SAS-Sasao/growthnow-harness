@@ -5,7 +5,7 @@
 - 機能詳細設計書（DOC-D21）に、段ごとの条件・キー・失敗したときの「バックエンドの処理」が出る（基本設計との分担）
 - 方式設計書（DOC-D01）の 6 章に、異常とデータの保護（楽観ロックか悲観ロックか・基準）が出る
 - 画面詳細設計書（DOC-D23）に検索条件と一覧（列・並び順・件数）、動きに呼ぶ API・機能が出る
-- spec_check の D9（保護）・D10（画面の入出力。検索条件が番号 1 つだけ・日付の範囲が無い）・D11（機能仕様とバックエンドの処理）・D5（IF の項目は必須）
+- spec_check の D16（保護）・D17（画面の入出力。検索条件が番号 1 つだけ・日付の範囲が無い）・D18（機能仕様とバックエンドの処理）・D5（IF の項目は必須）
 """
 import re
 
@@ -73,7 +73,6 @@ def _files(full: bool = True):
     files["specs/design/main/entities/EN-001.yaml"] = files["specs/design/main/entities/EN-001.yaml"].replace(
         "          - {name: 状態, column: status,",
         "          - {name: 受注日, column: order_date, type: date, required: true}\n"
-        "          - {name: 版, column: version, type: integer, required: true}\n"
         "          - {name: 状態, column: status,")
     if not full:
         return files
@@ -115,15 +114,15 @@ def _files(full: bool = True):
     return files
 
 
-def _d(root, release=None, codes=("D5", "D9", "D10", "D11")):
+def _d(root, release=None, codes=("D5", "D16", "D17", "D18")):
     rep = spec_check.run(root, release, False)
     return [(i["level"], i["code"], i["msg"]) for i in rep.items if i["code"] in codes]
 
 
-def test_そろった原本なら_D9_D10_D11_は出ない(tmp_path):
+def test_そろった原本なら_D16_D17_D18_は出ない(tmp_path):
     root = make(tmp_path, _files())
-    assert _d(root, codes=("D9", "D10", "D11")) == []
-    assert [x for x in _d(root, "spec", codes=("D9", "D10", "D11")) if x[0] == "error"] == []
+    assert _d(root, codes=("D16", "D17", "D18")) == []
+    assert [x for x in _d(root, "spec", codes=("D16", "D17", "D18")) if x[0] == "error"] == []
 
 
 def test_業務ごとの基本設計書に機能仕様とバックエンドの処理と画面の入出力が出る(tmp_path):
@@ -136,7 +135,15 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     spec = [str(c.value) for row in wb["1.機能仕様"].iter_rows() for c in row if c.value]
     for label, _ in ((n, k) for k, n in FD.SPEC_ITEMS):
         assert label in spec
-    assert "1. 注文を受ける\n2. 医療機関と数量を入れる\n3. 与信の残りと比べる\n4. 確定か保留にする" in spec   # 処理の流れは番号つきの文
+    assert "F1. 注文を受ける\nF2. 医療機関と数量を入れる\nF3. 与信の残りと比べる\nF4. 確定か保留にする" in spec   # 処理の流れは ID つきの文
+    # 言葉を主に、図と表で補う（オーナー「機能仕様は言葉と必要なら絵や票でも説明ね」）。図の箱・表の行は文と同じ ID
+    ws = wb["1.機能仕様"]
+    assert len(ws._images) == 1                                               # 図 1 処理の流れ
+    assert any(v.startswith("図 1") for v in spec) and any(v.startswith("表 2") for v in spec) and any(v.startswith("表 3") for v in spec)
+    assert "登録 → 確定" in spec                                              # 表 2 状態が移るデータ（エンティティの states）
+    assert any(v.startswith("機能: 受注登録") and "受注（作る）" in v for v in spec)   # 表 3 画面と機能とデータ
+    rows = [r[0].row for r in ws.iter_rows() if r[0].value in ("目的", "例外")]
+    assert rows and min(rows) < min(r[0].row for r in ws.iter_rows() if str(r[0].value or "").startswith("図 1"))   # 言葉が先
     be = [str(c.value) for row in wb["4.バックエンドの処理"].iter_rows() for c in row if c.value]
     assert [v for v in be if re.match(r"\d\. ", v) and "バックエンド" not in v] == ["1. 検査", "2. 業務ルール", "3. 計算", "4. 更新", "5. 外部 IF", "6. 返す"]
     assert any("受注（作る）" in v for v in be) and any("排他・楽観ロック" in v for v in be)
@@ -166,7 +173,7 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     assert render.check(root, out) == []
 
 
-def test_欠けていれば_D9_D10_D11_が知らせ_設計の承認ではエラー(tmp_path):
+def test_欠けていれば_D16_D17_D18_が知らせ_設計の承認ではエラー(tmp_path):
     files = _files(full=False)
     files["specs/design/main/screens/SC-06.yaml"] = """
         id: SC-06
@@ -178,9 +185,9 @@ def test_欠けていれば_D9_D10_D11_が知らせ_設計の承認ではエラ�
     got = _d(root)
     msgs = [m for _, c, m in got]
     assert all(lv == "warn" for lv, _, _ in got)
-    assert any(c == "D9" and "異常とデータの保護" in m for _, c, m in got)
-    assert any(c == "D11" and "FN-001" in m and "バックエンドの処理" in m for _, c, m in got)
-    assert any(c == "D11" and "業務「受注」に機能仕様" in m for _, c, m in got)
+    assert any(c == "D16" and "異常とデータの保護" in m for _, c, m in got)
+    assert any(c == "D18" and "FN-001" in m and "バックエンドの処理" in m for _, c, m in got)
+    assert any(c == "D18" and "業務「受注」に機能仕様" in m for _, c, m in got)
     # オーナーの例: 受注番号だけ・日付の範囲が無い。候補は一覧のエンティティの日付・指す先・状態の属性から
     one = next(m for m in msgs if "検索条件が番号 1 つだけ" in m)
     assert "SC-06" in one and "受注日" in one and "医療機関" in one and "状態" in one
@@ -191,7 +198,7 @@ def test_欠けていれば_D9_D10_D11_が知らせ_設計の承認ではエラ�
     assert any("SC-06" in m and "呼ぶ API・機能" in m for m in msgs)
     assert not any("SC-03" in m and "検索" in m for m in msgs)                 # 登録の画面には検索を求めない
     errs = [(c, m) for lv, c, m in _d(root, "spec") if lv == "error"]
-    assert {c for c, _ in errs} >= {"D9", "D11"} and not any(c == "D10" for c, _ in errs)   # D10 はオーナーの指摘どおり警告のまま
+    assert {c for c, _ in errs} >= {"D16", "D18"} and not any(c == "D17" for c, _ in errs)   # D17 はオーナーの指摘どおり警告のまま
 
 
 def test_排他の方式と保護の参照と版の列を見る(tmp_path):
@@ -200,15 +207,16 @@ def test_排他の方式と保護の参照と版の列を見る(tmp_path):
         "      - {id: DP-05, topic: バッチの再開, decision: 100 件ごとにコミットし、送った印の無いものから再開する}\n", "")
     files["docs/02-design/01-functions/functions.yaml"] = files["docs/02-design/01-functions/functions.yaml"].replace(
         "protection: [DP-01, DP-02, DP-06]", "protection: [DP-01, DP-02, DP-09]").replace("interface: IF-01}", "interface: IF-09}")
-    files["specs/design/main/entities/EN-001.yaml"] = files["specs/design/main/entities/EN-001.yaml"].replace(
-        "          - {name: 版, column: version, type: integer, required: true}\n", "")
+    files["specs/design/main/entities/EN-001.yaml"] = files["specs/design/main/entities/EN-001.yaml"].rstrip() + \
+        "\n        common_omit: [version]\n        common_omit_reason: 試しに外す\n"   # 版の列は共通カラム（データ設計の標準）。外したときだけ出す
     root = make(tmp_path, files)
     got = _d(root)
-    assert ("error", "D9", "DP-03 の排他の方式「楽観」が楽観ロックでも悲観ロックでもない") in got
-    assert any(lv == "warn" and c == "D9" and "バッチの再開" in m for lv, c, m in got)
-    assert any(lv == "error" and c == "D11" and "DP-09" in m for lv, c, m in got)
-    assert any(lv == "error" and c == "D11" and "IF-09" in m for lv, c, m in got)
-    assert any(lv == "warn" and c == "D9" and "楽観ロックで 受注 を更新するが、受注 に版の列" in m for lv, c, m in got)
+    assert ("error", "D16", "DP-03 の排他の方式「楽観」が楽観ロックでも悲観ロックでもない") in got
+    assert any(lv == "warn" and c == "D16" and "バッチの再開" in m for lv, c, m in got)
+    assert any(lv == "error" and c == "D18" and "DP-09" in m for lv, c, m in got)
+    assert any(lv == "error" and c == "D18" and "IF-09" in m for lv, c, m in got)
+    assert any(lv == "warn" and c == "D16" and "楽観ロックで 受注 を更新するが、受注 に版の列" in m for lv, c, m in got)
+    assert FD.has_version({"attributes": []})   # 共通カラムに版がある（エンティティに書かなくても）
 
 
 def test_CRUD_で更新する機能には更新の段とトランザクションと排他が要る(tmp_path):
@@ -219,7 +227,7 @@ def test_CRUD_で更新する機能には更新の段とトランザクション
     fn = fn.replace("protection: [DP-01, DP-02, DP-06]", "protection: [DP-01]")
     files["docs/02-design/01-functions/functions.yaml"] = fn
     root = make(tmp_path, files)
-    got = [m for _, c, m in _d(root) if c == "D11"]
+    got = [m for _, c, m in _d(root) if c == "D18"]
     assert any("FN-001 は CRUD で 受注 を作る" in m for m in got)
     assert any("FN-001" in m and "トランザクションの範囲" in m for m in got)
     assert any("FN-001" in m and "排他の決め事" in m for m in got)
@@ -246,3 +254,20 @@ def test_点検表の項目が方式設計書の決め事の項目になる():
     assert [x["method"] for x in ex["methods"]] == list(FD.LOCKS)
     r = FD.search_rule()
     assert "検索と一覧" in r["types"] and "日付の範囲" in r["kinds"]
+
+
+def test_処理の流れを行で書けば_手順ごとの担当と画面とデータの表が出る(tmp_path):
+    files = _files()
+    files["docs/02-design/01-functions/function-specs.yaml"] = files["docs/02-design/01-functions/function-specs.yaml"].replace(
+        "flow: [注文を受ける, 医療機関と数量を入れる, 与信の残りと比べる, 確定か保留にする]",
+        "flow: [{id: F1, step: 注文を受ける, who: 営業事務}, {step: 受注を登録する, screen: SC-03, fn: FN-001, data: [受注]}, 確定か保留にする]")
+    root = make(tmp_path, files)
+    out = root / "deliverables"
+    render.render(root, out, office_fit="off")
+    ws = load_workbook(out / "30-design/基本設計書/BP-01_受注.xlsx")["1.機能仕様"]
+    vals = [str(c.value) for row in ws.iter_rows() for c in row if c.value]
+    assert "F1. 注文を受ける\nF2. 受注を登録する\nF3. 確定か保留にする" in vals
+    assert any(v.startswith("表 1") for v in vals)
+    f2 = next(v for v in vals if v.startswith("受注を登録する\n"))
+    assert "画面・機能: 受注登録（画面一覧 No.3）・受注登録（機能一覧 No.1）" in f2 and "扱うデータ: 受注" in f2
+    assert _d(root, codes=("D16", "D17", "D18")) == []

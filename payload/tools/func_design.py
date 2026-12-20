@@ -16,13 +16,13 @@
     → 画面詳細設計書（DOC-D23）の「検索条件」「一覧」と、基本設計書の「画面」
 
 spec_check の検査（このモジュールの checks が返す。どれも警告で、設計の承認 --release spec ではエラーになるものを明記）:
-  D9  異常とデータの保護: 方式設計書に節が無い・点検表（templates/checklists/data-protection.yaml）の項目の欠け
+  D16  異常とデータの保護: 方式設計書に節が無い・点検表（templates/checklists/data-protection.yaml）の項目の欠け
       （--release spec ではエラー）・排他の方式が楽観ロックでも悲観ロックでもない（エラー）・使う基準（when）が無い・
       楽観ロックを使う機能が更新するエンティティに版の列が無い
-  D10 画面の入出力: 検索の画面（検索と一覧・マスタの保守）に検索条件が無い・検索条件が番号 1 つだけ（番号・コードだけ）・
+  D17 画面の入出力: 検索の画面（検索と一覧・マスタの保守）に検索条件が無い・検索条件が番号 1 つだけ（番号・コードだけ）・
       日付の範囲が無い・一覧の列・並び順・件数（ページ）が無い・画面が呼ぶ API・機能が無い（どれも警告。オーナーの指摘どおり）。
       候補は画面の機能が読むエンティティの属性（日付・ほかのエンティティを指す項目・状態）から出す
-  D11 機能仕様とバックエンドの処理: 業務に機能仕様が無い・7 つの項目の欠け / 機能にバックエンドの処理が無い・
+  D18 機能仕様とバックエンドの処理: 業務に機能仕様が無い・7 つの項目の欠け / 機能にバックエンドの処理が無い・
       トランザクションの範囲・保護の方式が無い（更新のある機能）・CRUD と更新の段の食い違い（--release spec ではエラー）/
       知らない段の種類・方式設計書に無い DP・外部 IF 一覧に無い IF（エラー）
 """
@@ -45,7 +45,7 @@ STEP_KINDS = ("検査", "読む", "業務ルール", "計算", "更新", "外部
 LOCKS = ("楽観ロック", "悲観ロック")
 SEARCH_KINDS = ("一致", "部分一致", "範囲", "選択", "複数選択")
 OP_NAMES = {"C": "作る", "R": "読む", "U": "更新", "D": "消す"}
-VERSION_NAMES = ("版", "version")   # 楽観ロックの版の列（共通カラム。名前か列名のどちらかが当たればよい）
+VERSION_NAMES = ("版", "version")   # 楽観ロックの版の列（データ設計の標準 templates/standards/data.yaml の共通カラム。名前か列名で当てる）
 
 
 def s(v) -> str:
@@ -224,7 +224,7 @@ def suggest_conditions(m, sc: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------- 検査（spec_check が呼ぶ）
-def checks(m, release: str | None = None, protection_path=None, screens_path=None) -> list[tuple[str, str, str, str]]:
+def checks(m, release: str | None = None, protection_path=None, screens_path=None, standard_path=None) -> list[tuple[str, str, str, str]]:
     """返す: [(level error|warn, code, 原本のパス, 文)]。m は design_books.Model。"""
     out: list[tuple[str, str, str, str]] = []
     gate = "error" if release == "spec" else "warn"
@@ -235,28 +235,28 @@ def checks(m, release: str | None = None, protection_path=None, screens_path=Non
     apath = m.paths.get("architecture", "docs/02-design/00-architecture/architecture.yaml")
     spath = m.paths.get("function-specs", "docs/02-design/01-functions/function-specs.yaml")
 
-    # D9 異常とデータの保護（方式設計書）
+    # D16 異常とデータの保護（方式設計書）
     dps = protections(m)
     dp_ids = {s(x.get("id")): x for x in dps}
     if not dps:
-        out.append((gate, "D9", apath, "方式設計書に異常とデータの保護（data_protection: トランザクションの境界・排他（楽観ロックか悲観ロックか）・"
+        out.append((gate, "D16", apath, "方式設計書に異常とデータの保護（data_protection: トランザクションの境界・排他（楽観ロックか悲観ロックか）・"
                                        "途中で止まったときの戻し方・バッチの再開・二重登録の防止）が無い"))
     else:
         have = {s(x.get("topic")) for x in dps}
         for t in protection_topics(protection_path):
             if s(t.get("topic")) not in have:
-                out.append((gate, "D9", apath, f"異常とデータの保護に「{s(t.get('topic'))}」の決め事が無い（{s(t.get('why'))}）"))
+                out.append((gate, "D16", apath, f"異常とデータの保護に「{s(t.get('topic'))}」の決め事が無い（{s(t.get('why'))}）"))
         for x in dps:
             if s(x.get("topic")) == "排他":
                 if s(x.get("method")) not in LOCKS:
-                    out.append(("error", "D9", apath, f"{s(x.get('id'))} の排他の方式「{s(x.get('method'))}」が楽観ロックでも悲観ロックでもない"))
+                    out.append(("error", "D16", apath, f"{s(x.get('id'))} の排他の方式「{s(x.get('method'))}」が楽観ロックでも悲観ロックでもない"))
                 if empty(x.get("when")):
-                    out.append(("warn", "D9", apath, f"{s(x.get('id'))}（{s(x.get('method'))}）にどの処理で使うかの基準（when）が無い"))
+                    out.append(("warn", "D16", apath, f"{s(x.get('id'))}（{s(x.get('method'))}）にどの処理で使うかの基準（when）が無い"))
             if empty(x.get("decision")):
-                out.append(("warn", "D9", apath, f"{s(x.get('id'))}（{s(x.get('topic'))}）に決め事（decision）が無い"))
+                out.append(("warn", "D16", apath, f"{s(x.get('id'))}（{s(x.get('topic'))}）に決め事（decision）が無い"))
     optimistic = {i for i, x in dp_ids.items() if s(x.get("method")) == "楽観ロック"}
 
-    # D11 バックエンドの処理（機能ごと）
+    # D18 バックエンドの処理（機能ごと）
     ifs = {s(x.get("id")) for x in m.items("interfaces")}
     crud: dict[str, dict[str, str]] = {}
     for c in m.crud():
@@ -266,63 +266,63 @@ def checks(m, release: str | None = None, protection_path=None, screens_path=Non
         writes = {e for e, o in crud.get(fid, {}).items() if set(o) & set("CUD")}
         b = backend_of(f)
         if not b:
-            out.append((gate, "D11", fpath, f"{fid}（{s(f.get('name'))}）にバックエンドの処理（backend: 入力の検査 → 業務ルール → 計算 → "
+            out.append((gate, "D18", fpath, f"{fid}（{s(f.get('name'))}）にバックエンドの処理（backend: 入力の検査 → 業務ルール → 計算 → "
                                             "データの更新 → 外部 IF → 結果の返し方と、トランザクションの範囲・保護の方式）が無い"))
             continue
         steps = steps_of(f)
         kinds = [s(x.get("kind")) for x in steps]
         for k in kinds:
             if k not in STEP_KINDS:
-                out.append(("error", "D11", fpath, f"{fid} のバックエンドの処理の段「{k}」は {'・'.join(STEP_KINDS)} のどれでもない"))
+                out.append(("error", "D18", fpath, f"{fid} のバックエンドの処理の段「{k}」は {'・'.join(STEP_KINDS)} のどれでもない"))
         lack = [k for k in ("検査", "返す") if k not in kinds]
         if lack:
-            out.append(("warn", "D11", fpath, f"{fid} のバックエンドの処理に{'・'.join(lack)}の段が無い"))
+            out.append(("warn", "D18", fpath, f"{fid} のバックエンドの処理に{'・'.join(lack)}の段が無い"))
         upd = {s(x.get("entity")) for x in steps if s(x.get("kind")) == "更新" and s(x.get("entity"))}
         if writes - upd:
-            out.append((gate, "D11", fpath, f"{fid} は CRUD で {'・'.join(sorted(writes - upd))} を作る・更新する・消すが、"
+            out.append((gate, "D18", fpath, f"{fid} は CRUD で {'・'.join(sorted(writes - upd))} を作る・更新する・消すが、"
                                             "バックエンドの処理に更新の段が無い（どのテーブルをどの順で更新するか）"))
         if crud.get(fid) is not None and upd - set(crud.get(fid, {})):
-            out.append(("warn", "D11", fpath, f"{fid} のバックエンドの処理が更新する {'・'.join(sorted(upd - set(crud.get(fid, {}))))} が CRUD マトリックスに無い"))
+            out.append(("warn", "D18", fpath, f"{fid} のバックエンドの処理が更新する {'・'.join(sorted(upd - set(crud.get(fid, {}))))} が CRUD マトリックスに無い"))
         if upd or writes:
             if empty(b.get("transaction")):
-                out.append((gate, "D11", fpath, f"{fid} はデータを更新するが、トランザクションの範囲（transaction）が無い"))
+                out.append((gate, "D18", fpath, f"{fid} はデータを更新するが、トランザクションの範囲（transaction）が無い"))
             prot = [s(x) for x in as_list(b.get("protection"))] + [s(x) for st in steps for x in as_list(st.get("protection"))]
             if not any(s((dp_ids.get(p) or {}).get("topic")) == "排他" for p in prot):
-                out.append((gate, "D11", fpath, f"{fid} はデータを更新するが、方式設計書の排他の決め事（楽観ロック・悲観ロックの DP）を引いていない"))
+                out.append((gate, "D18", fpath, f"{fid} はデータを更新するが、方式設計書の排他の決め事（楽観ロック・悲観ロックの DP）を引いていない"))
             if set(prot) & optimistic:
                 for en in sorted(upd | writes):
                     e = m.entity(en)
-                    if e and not any(s(a.get("name")) in VERSION_NAMES or s(a.get("column")) in VERSION_NAMES
-                                     for a in e.get("attributes") or [] if isinstance(a, dict)) and not common_has_version(m):
-                        out.append(("warn", "D9", fpath, f"{fid} は楽観ロックで {en} を更新するが、{en} に版の列（共通カラムの版）が無い"))
+                    if e and not has_version(e, standard_path):
+                        out.append(("warn", "D16", fpath, f"{fid} は楽観ロックで {en} を更新するが、{en} に版の列が無い"
+                                                          "（データ設計の標準の共通カラムの版を外している。common_omit から version を消す）"))
         for p in [s(x) for x in as_list(b.get("protection"))] + [s(x) for st in steps for x in as_list(st.get("protection"))]:
             if p and p not in dp_ids:
-                out.append(("error", "D11", fpath, f"{fid} が指す {p} が方式設計書の異常とデータの保護に無い"))
+                out.append(("error", "D18", fpath, f"{fid} が指す {p} が方式設計書の異常とデータの保護に無い"))
         for st in steps:
             for i in as_list(st.get("interface")):
                 if s(i) not in ifs:
-                    out.append(("error", "D11", fpath, f"{fid} のバックエンドの処理の外部 IF {s(i)} が外部 IF 一覧に無い"))
+                    out.append(("error", "D18", fpath, f"{fid} のバックエンドの処理の外部 IF {s(i)} が外部 IF 一覧に無い"))
 
-    # D11 機能仕様（業務ごとの言葉の説明）
+    # D18 機能仕様（業務ごとの言葉の説明）
     groups = m.businesses()
     names = {g["name"] for g in groups} | {s(g.get("id")) for g in groups}
     for x in m.items("function-specs"):
         if s(x.get("business")) and s(x.get("business")) not in names:
-            out.append(("error", "D11", spath, f"機能仕様の業務「{s(x.get('business'))}」が業務ごとの基本設計書の業務に無い"
+            out.append(("error", "D18", spath, f"機能仕様の業務「{s(x.get('business'))}」が業務ごとの基本設計書の業務に無い"
                                               f"（業務: {'・'.join(g['name'] for g in groups)}）"))
     for g in groups:
         if not (g["functions"] or g["screens"] or g["batches"]):
             continue
         sp = spec_of(m, g)
         if not sp:
-            out.append((gate, "D11", spath, f"業務「{g['name']}」に機能仕様（目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・"
+            out.append((gate, "D18", spath, f"業務「{g['name']}」に機能仕様（目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・"
                                             "他の機能との関わり・例外を言葉で説明する節）が無い"))
             continue
         lack = [n for k, n in SPEC_ITEMS if empty(sp.get(k))]
         if lack:
-            out.append(("warn", "D11", spath, f"業務「{g['name']}」の機能仕様に{'・'.join(lack)}が無い"))
+            out.append(("warn", "D18", spath, f"業務「{g['name']}」の機能仕様に{'・'.join(lack)}が無い"))
 
-    # D10 画面の入出力
+    # D17 画面の入出力
     rule = search_rule(screens_path)
     num_re = s(rule.get("number_words")) or r"(番号|コード|ID|No\.?)$"
     date_re = s(rule.get("date_words")) or r"(日|日付|日時|年月|期間)"
@@ -336,34 +336,178 @@ def checks(m, release: str | None = None, protection_path=None, screens_path=Non
             hint = [h for h in suggest_conditions(m, sc) if h not in {s(c.get('name')) for c in conds}]   # もう条件にあるものは出さない
             cand = f"。候補: {'・'.join(hint)}" if hint else "。目安: " + "・".join(as_list(rule.get("kinds")) or ["日付の範囲", "担当者", "取引先", "商品", "状態"])
             if not conds:
-                out.append(("warn", "D10", where, f"{label} は検索の画面だが検索条件（search）が無い{cand}"))
+                out.append(("warn", "D17", where, f"{label} は検索の画面だが検索条件（search）が無い{cand}"))
             else:
                 if all(re.search(num_re, s(c.get("name"))) for c in conds):
                     what = "番号 1 つだけ" if len(conds) == 1 else "番号・コードだけ"
-                    out.append(("warn", "D10", where, f"{label} の検索条件が{what}（{'・'.join(s(c.get('name')) for c in conds)}）。"
+                    out.append(("warn", "D17", where, f"{label} の検索条件が{what}（{'・'.join(s(c.get('name')) for c in conds)}）。"
                                                       f"番号を知らない人が探せない{cand}"))
                 has_range = any(s(c.get("kind")) == "範囲" and (re.search(date_re, s(c.get("name"))) or s(c.get("type")).startswith(("date", "timestamp")))
                                 for c in conds)
                 if not has_range and not s((det.get("search") or {}).get("no_date") if isinstance(det.get("search"), dict) else ""):
-                    out.append(("warn", "D10", where, f"{label} の検索条件に日付の範囲（kind: 範囲。受注日の何日から何日まで など）が無い"))
+                    out.append(("warn", "D17", where, f"{label} の検索条件に日付の範囲（kind: 範囲。受注日の何日から何日まで など）が無い"))
                 for c in conds:
                     if s(c.get("kind")) and s(c.get("kind")) not in SEARCH_KINDS:
-                        out.append(("warn", "D10", where, f"{label} の検索条件「{s(c.get('name'))}」の探し方「{s(c.get('kind'))}」は "
+                        out.append(("warn", "D17", where, f"{label} の検索条件「{s(c.get('name'))}」の探し方「{s(c.get('kind'))}」は "
                                                           f"{'・'.join(SEARCH_KINDS)} のどれでもない"))
             lst = list_spec(det)
             lack = [n for k, n in (("columns", "一覧の列（出力の項目）"), ("sort", "並び順"), ("page", "件数（1 ページの件数・上限）"))
                     if empty(lst.get(k))]
             if lack:
-                out.append(("warn", "D10", where, f"{label} の一覧に{'・'.join(lack)}が無い"))
+                out.append(("warn", "D17", where, f"{label} の一覧に{'・'.join(lack)}が無い"))
         if det and as_list(sc.get("fn")) and not calls_of(det):
-            out.append(("warn", "D10", where, f"{label} の動き（events）に呼ぶ API・機能（api / fn）が無い（画面の入出力と IF の情報が読めない）"))
+            out.append(("warn", "D17", where, f"{label} の動き（events）に呼ぶ API・機能（api / fn）が無い（画面の入出力と IF の情報が読めない）"))
     return out
 
 
-def common_has_version(m) -> bool:
-    """共通カラム（全部のエンティティに付ける列）の定義に版の列があるか。定義の置き場所は schemas.md の「共通カラム」の節。"""
-    for stem, key in (("common-columns", "items"), ("entities-common", "items"), ("data-rules", "common_columns")):
-        for a in m.items(stem, key):
-            if s(a.get("name")) in VERSION_NAMES or s(a.get("column")) in VERSION_NAMES:
-                return True
-    return False
+def has_version(e: dict, standard_path=None) -> bool:
+    """物理の列（エンティティの属性 + データ設計の標準の共通カラム。外した列 common_omit を除く）に版の列があるか。
+    共通カラムは tools/data_std.py の physical_attributes が全テーブルに足す（エンティティの YAML には書かない）。"""
+    import data_std
+    std = data_std.load_standard(standard_path) if standard_path else data_std.load_standard()
+    return any(s(a.get("name")) in VERSION_NAMES or s(a.get("column")) in VERSION_NAMES for a in data_std.physical_attributes(e, std))
+
+
+# ---------------------------------------------------------------- 機能仕様の図と表（言葉の説明を補う。2026-12-21 オーナー「機能仕様は言葉と必要なら絵や票でも説明ね」）
+def flow_steps(sp: dict) -> list[dict]:
+    """処理の流れの手順。文字列の手順には F1・F2 … を振る（言葉の説明・図の箱・表の行を同じ ID でつなぐ）。"""
+    out = []
+    for k, x in enumerate(as_list(sp.get("flow")), 1):
+        if isinstance(x, dict):
+            out.append({**x, "id": s(x.get("id")) or f"F{k}", "step": s(x.get("step") or x.get("text") or x.get("name"))})
+        elif s(x):
+            out.append({"id": f"F{k}", "step": s(x)})
+    return out
+
+
+def flow_lines(sp: dict) -> str:
+    """機能仕様の「処理の流れ」の文（ID つき。図 1 の箱・表 1 の行と同じ ID）。"""
+    return "\n".join(f"{x['id']}. {x['step']}" for x in flow_steps(sp))
+
+
+def wants(sp: dict, kind: str, default: bool) -> bool:
+    """図・表を出すか。原本の figures（flow・states・screens_data）で決める。書かなければ既定（中身があれば出す）。"""
+    f = sp.get("figures")
+    return kind in [s(x) for x in as_list(f)] if f is not None else default
+
+
+def flow_png(steps: list[dict], title: str, scale: float = 1.6) -> bytes | None:
+    """処理の流れの図（上から下へ手順の箱と矢印。箱の左に ID）。Pillow と日本語の字体が無ければ None（表と文は残る）。"""
+    if len(steps) < 2:
+        return None
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        return None
+    import io
+
+    import doc_map
+    import doc_style as ST
+    ff = doc_map._font_file(str((ST.load().get("font") or {}).get("family_en") or "BIZ UDPGothic"))
+    if ff is None:
+        return None
+    hexc = lambda n: "#" + ST.color(n)[-6:]   # noqa: E731
+    W, BW, X0, GAP, PAD = 640, 520, 90, 22, 12
+    f_main = ImageFont.truetype(ff[0], int(12 * scale), index=ff[1])
+    f_sub = ImageFont.truetype(ff[0], int(10 * scale), index=ff[1])
+    f_id = ImageFont.truetype(ff[0], int(12 * scale), index=ff[1])
+
+    def wrap(t: str, font, width: float) -> list[str]:
+        """文節（tools/line_breaks.py の budoux）で折る。文節が無ければ字で。1 つの文節が幅を超えるときだけ字で折る。"""
+        try:
+            import line_breaks
+            units = line_breaks.phrases(t) or [t]
+        except Exception:   # budoux が無いときは字で折る
+            units = list(t)
+        lines, cur = [], ""
+        for u in units:
+            if font.getlength(cur + u) > width * scale and cur:
+                lines.append(cur)
+                cur = ""
+            while font.getlength(u) > width * scale:   # 長すぎる文節
+                k = max(1, next((i for i in range(len(u), 0, -1) if font.getlength(u[:i]) <= width * scale), 1))
+                lines.append(u[:k])
+                u = u[k:]
+            cur += u
+        return lines + ([cur] if cur else [])
+
+    boxes = []
+    for x in steps:
+        sub = "　".join(v for v in (f"誰が: {s(x.get('who'))}" if s(x.get("who")) else "",
+                                   f"データ: {'・'.join(s(d) for d in as_list(x.get('data')))}" if as_list(x.get("data")) else "") if v)
+        main = wrap(x["step"], f_main, BW - 2 * PAD)
+        subl = wrap(sub, f_sub, BW - 2 * PAD) if sub else []
+        h = PAD * 2 + len(main) * 17 + len(subl) * 14
+        boxes.append((x["id"], main, subl, max(h, 40)))
+    top = 36 if title else 12   # 題はシートの見出しの行に出すときは描かない（二重にしない）
+    H = top + sum(b[3] for b in boxes) + GAP * (len(boxes) - 1) + 12
+    im = Image.new("RGB", (int(W * scale), int(H * scale)), "#ffffff")
+    dr = ImageDraw.Draw(im)
+    P = lambda x, y: (x * scale, y * scale)   # noqa: E731
+    if title:
+        dr.text(P(12, 10), title, font=f_main, fill=hexc("ink"))
+    y = top
+    for k, (bid, main, subl, h) in enumerate(boxes):
+        dr.rounded_rectangle([P(X0, y), P(X0 + BW, y + h)], radius=int(6 * scale), fill=hexc("indigo_light"),
+                             outline=hexc("indigo"), width=max(1, int(1.3 * scale)))
+        dr.text(P(X0 - 10, y + h / 2), bid, font=f_id, fill=hexc("indigo"), anchor="rm")
+        ty = y + PAD
+        for ln in main:
+            dr.text(P(X0 + PAD, ty), ln, font=f_main, fill=hexc("ink"))
+            ty += 17
+        for ln in subl:
+            dr.text(P(X0 + PAD, ty), ln, font=f_sub, fill=hexc("gray"))
+            ty += 14
+        if k < len(boxes) - 1:
+            cx, y1, y2 = X0 + BW / 2, y + h, y + h + GAP
+            dr.line([P(cx, y1), P(cx, y2 - 6)], fill=hexc("gray"), width=max(1, int(1.4 * scale)))
+            dr.polygon([P(cx - 5, y2 - 7), P(cx + 5, y2 - 7), P(cx, y2)], fill=hexc("gray"))
+        y += h + GAP
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def spec_extras(m, g: dict, sp: dict) -> list[tuple]:
+    """機能仕様のシートで言葉の説明の下に置く図と表: [("figure", 見出し, png) | ("table", 見出し, [(項目, 内容)])]。
+    表は 2 列（ID か名前 → 内容）。言葉の説明の処理の流れと同じ ID（F1…）で行と箱をつなぐ。"""
+    out: list[tuple] = []
+    steps = flow_steps(sp)
+    if steps and wants(sp, "flow", len(steps) >= 3):
+        png = flow_png([dict(x, who=m.who(x.get("who"))) if s(x.get("who")) else x for x in steps], "")
+        if png:
+            out.append(("figure", f"図 1　業務「{g['name']}」の処理の流れ（箱の F1… は上の処理の流れ・表 1 と同じ ID）", png))
+        if any(isinstance(x, dict) and len(x) > 2 for x in steps):
+            rows = []
+            for x in steps:
+                det = [f"誰が: {m.who(x.get('who'))}" if s(x.get("who")) else "",
+                       "画面・機能: " + "・".join(m.ref(i) for i in as_list(x.get("screen")) + as_list(x.get("fn"))) if as_list(x.get("screen")) + as_list(x.get("fn")) else "",
+                       f"扱うデータ: {'・'.join(s(d) for d in as_list(x.get('data')))}" if as_list(x.get("data")) else ""]
+                rows.append((x["id"], x["step"] + ("\n" + "\n".join(v for v in det if v) if any(det) else "")))
+            out.append(("table", "表 1　処理の流れの手順ごとの担当・画面・データ", rows))
+    ents = m.entities_of(g)
+    st_rows = []
+    for en, _ops in ents:
+        e = m.entity(en) or {}
+        st = e.get("states") if isinstance(e.get("states"), dict) else {}
+        tr = [t for t in st.get("transitions") or [] if isinstance(t, dict)]
+        if tr:
+            def why(t):   # 移るきっかけ（条件か、移す人。人は ID でなく名前）
+                v = s(t.get("when")) or m.who(t.get("by"))
+                return f"（{v}）" if v else ""
+            st_rows.append((s(e.get("name")) or en, "\n".join(f"{s(t.get('from'))} → {s(t.get('to'))}{why(t)}" for t in tr)))
+    if st_rows and wants(sp, "states", True):
+        out.append(("table", "表 2　この業務で状態が移るデータ（元の状態 → 先の状態）", st_rows))
+    sc_rows = []
+    for sid in g["screens"]:
+        sc = next((x for x in m.items("screens") if s(x.get("id")) == sid), {})
+        fns = [s(x) for x in as_list(sc.get("fn"))]
+        uses = []
+        for en, ops in ents:
+            o = "".join(dict.fromkeys(c for f in fns for c in ops.get(f, "")))
+            if o:
+                uses.append(f"{en}（{'・'.join(OP_NAMES.get(c, c) for c in o)}）")
+        sc_rows.append((m.name(sid), "機能: " + ("・".join(m.name(f) for f in fns) or "—") + "\nデータ: " + ("・".join(uses) or "—")))
+    if sc_rows and wants(sp, "screens_data", True):
+        out.append(("table", "表 3　画面と機能とデータのつながり", sc_rows))
+    return out

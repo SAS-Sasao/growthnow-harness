@@ -1,0 +1,247 @@
+"""データ設計の標準（templates/standards/data.yaml・tools/data_std.py・spec_check の D9〜D15・gen_ddl・テーブル一覧と定義書）。
+
+オーナー指摘 2026-12-21（設計チームを回す前）:「エンティティやカラムが明らかに少ない。受注のステータスは何で管理するの？」
+「共通のカラムはどのテーブルでも持つべき」「履歴が必要なテーブルは絶対ある」「『受注の明細』はない、名詞にするべき」
+「第 3 正規化まで考えるとテーブル数明確に足りなくね？」「ER 図の作図本当に出来る？」
+"""
+import re
+
+import yaml
+
+import data_std as DS
+import gen_ddl
+import spec_check
+import test_spec_check as T
+
+STD = DS.load_standard()
+COMMON = [c["column"] for c in STD["common_columns"]]
+
+ORDER = {"id": "EN-001", "name": "受注", "table": "orders", "concept": "CE-012", "history": {"way": "履歴テーブル"},
+         "attributes": [{"name": "受注番号", "column": "order_no", "type": "string(20)", "pk": True},
+                        {"name": "医療機関", "column": "customer_code", "type": "string(10)", "required": True, "fk": "EN-003.customer_code"},
+                        {"name": "受注日", "column": "order_date", "type": "date", "required": True},
+                        {"name": "状態", "column": "status", "type": "enum(登録,確定,保留,取消)", "required": True},
+                        {"name": "合計金額", "column": "total_amount", "type": "decimal(12,0)", "required": True}]}
+LINE = {"id": "EN-002", "name": "受注明細", "table": "order_lines", "concept": "CE-013", "history": {"way": "履歴テーブル"},
+        "attributes": [{"name": "受注番号", "column": "order_no", "type": "string(20)", "pk": True, "fk": "EN-001.order_no"},
+                       {"name": "行番号", "column": "line_no", "type": "integer", "pk": True},
+                       {"name": "商品", "column": "item_code", "type": "string(13)", "required": True, "fk": "EN-004.item_code"},
+                       {"name": "数量", "column": "qty", "type": "integer", "required": True},
+                       {"name": "単価", "column": "unit_price", "type": "decimal(10,0)", "required": True}]}
+CUSTOMER = {"id": "EN-003", "name": "医療機関", "table": "customers", "concept": "CE-003", "history": {"way": "履歴テーブル"},
+            "attributes": [{"name": "医療機関コード", "column": "customer_code", "type": "string(10)", "pk": True},
+                           {"name": "名前", "column": "name", "type": "string(60)", "required": True},
+                           {"name": "与信限度", "column": "credit_limit", "type": "decimal(12,0)", "required": True}]}
+ITEM = {"id": "EN-004", "name": "商品", "table": "items", "concept": "CE-008", "history": {"way": "履歴テーブル"},
+        "attributes": [{"name": "商品コード", "column": "item_code", "type": "string(13)", "pk": True},
+                       {"name": "名前", "column": "name", "type": "string(60)", "required": True},
+                       {"name": "標準単価", "column": "list_price", "type": "decimal(10,0)", "required": True}]}
+PRICE = {"id": "EN-005", "name": "契約単価", "table": "contract_prices", "concept": "CE-009",
+         "history": {"way": "版の行", "columns": ["valid_from", "valid_to"]},
+         "attributes": [{"name": "医療機関", "column": "customer_code", "type": "string(10)", "pk": True, "fk": "EN-003.customer_code"},
+                        {"name": "商品", "column": "item_code", "type": "string(13)", "pk": True, "fk": "EN-004.item_code"},
+                        {"name": "適用開始日", "column": "valid_from", "type": "date", "pk": True},
+                        {"name": "適用終了日", "column": "valid_to", "type": "date"},
+                        {"name": "単価", "column": "unit_price", "type": "decimal(10,0)", "required": True}]}
+DM = """
+areas:
+  - {id: DA-01, name: 取引先, kind: マスタ}
+  - {id: DA-03, name: 品目, kind: マスタ}
+  - {id: DA-04, name: 受注, kind: トランザクション}
+items:
+  - {id: CE-003, name: 医療機関, area: DA-01, uses: [{process: BP-01, ops: R}]}
+  - {id: CE-008, name: 商品, area: DA-03, uses: [{process: BP-01, ops: R}]}
+  - {id: CE-009, name: 契約の単価, area: DA-03, uses: [{process: BP-01, ops: R}]}
+  - {id: CE-012, name: 受注, area: DA-04, uses: [{process: BP-01, ops: CRU}]}
+  - {id: CE-013, name: 受注の明細, area: DA-04, uses: [{process: BP-01, ops: CRU}]}
+"""
+BR = """
+processes:
+  - id: BP-01
+    name: 受注
+    states:
+      of: 受注
+      order: [登録, 保留, 確定, 取消]
+      transitions: [{from: （始まり）, to: 登録}, {from: 登録, to: 確定}]
+items:
+  - {id: BR-001, target_roles: [SH-01], process: BP-01, requests: [RQ-001], system_scope: [{step: 登録, by: システム}]}
+"""
+GOOD = [ORDER, LINE, CUSTOMER, ITEM, PRICE]
+
+
+def _root(tmp_path, ents=None, dm=DM, br=BR, crud=None):
+    files = dict(T.OK_REQ)
+    files[T.R("data-model.yaml")] = dm
+    files[T.R("business-requirements.yaml")] = br
+    for e in (GOOD if ents is None else ents):
+        files[f"specs/design/main/entities/{e['id']}.yaml"] = yaml.safe_dump(e, allow_unicode=True, sort_keys=False)
+    if crud is not None:
+        files["docs/02-design/04-data/crud.yaml"] = yaml.safe_dump(crud, allow_unicode=True, sort_keys=False)
+    return T.make(tmp_path, files)
+
+
+def _d(root, release=None):
+    rep = spec_check.run(root, release, False)
+    return [i for i in rep.items if re.fullmatch(r"D(9|1[0-5])", i["code"])]
+
+
+def _swap(e, **kw):
+    return {**e, **kw}
+
+
+def test_標準の形_共通カラム_履歴の持ち方_規模の目安に根拠():
+    assert COMMON == ["created_at", "created_by", "created_program", "updated_at", "updated_by", "updated_program", "version"]
+    names = [c["name"] for c in STD["common_columns"]]
+    assert names[:6] == ["作成日時", "作成者", "作成プログラム", "更新日時", "更新者", "更新プログラム"] and names[6] == "版"
+    assert "楽観ロック" in STD["common_columns"][6]["purpose"]
+    assert STD["history"]["ways"] == ["履歴テーブル", "版の行", "持たない"]
+    for k, v in STD["size"]["min_attributes"].items():
+        assert v["basis"].startswith("仮。"), k      # 根拠の無い数字は「仮」
+    assert "…" not in yaml.safe_dump(STD, allow_unicode=True)
+
+
+def test_そろった設計は_D9_から_D15_が出ない(tmp_path):
+    root = _root(tmp_path)
+    assert _d(root) == [] and _d(root, "spec") == []
+
+
+def test_DDL_は全テーブルに共通カラムを足し_履歴テーブルを作る():
+    sql = gen_ddl.generate(GOOD)
+    for t in ("orders", "order_lines", "customers", "items", "contract_prices"):
+        body = re.search(rf"CREATE TABLE {t} \((.*?)\n\);", sql, re.S).group(1)
+        for c in COMMON:
+            assert re.search(rf"^  {c} ", body, re.M), (t, c)
+    assert "created_at timestamptz NOT NULL DEFAULT now()" in sql and "version integer NOT NULL DEFAULT 1" in sql
+    h = re.search(r"CREATE TABLE orders_history \((.*?)\n\);", sql, re.S).group(1)
+    assert "history_no bigint GENERATED ALWAYS AS IDENTITY" in h and "PRIMARY KEY (history_no)" in h
+    assert "CHECK (operation IN ('登録', '更新', '削除'))" in h and "FOREIGN KEY" not in h and "order_no varchar(20) NOT NULL" in h
+    assert "CREATE INDEX orders_history_key ON orders_history (order_no);" in sql
+    assert "contract_prices_history" not in sql                 # 版の行は履歴テーブルを作らない
+    assert "COMMENT ON TABLE orders_history IS '受注履歴';" in sql
+
+
+def test_D9_共通カラムを属性に書くと二重_外すなら理由(tmp_path):
+    e = _swap(ORDER, attributes=ORDER["attributes"] + [{"name": "登録日時", "column": "created_at", "type": "timestamp", "required": True}])
+    f = _swap(ITEM, common_omit=["version", "nothing"])
+    got = _d(_root(tmp_path, [e, LINE, CUSTOMER, f, PRICE]))
+    d9 = [(i["level"], i["msg"]) for i in got if i["code"] == "D9"]
+    assert any(lv == "warn" and "created_at" in m and "属性から消す" in m for lv, m in d9)
+    assert any(lv == "error" and "nothing" in m for lv, m in d9) and any(lv == "error" and "理由" in m for lv, m in d9)
+    assert sum(1 for c in DS.physical_attributes(e, STD) if c["column"] == "created_at") == 1   # DDL で二重にしない
+
+
+def test_D10_履歴の持ち方が無い_持たない理由が無い_版の行の列が無い(tmp_path):
+    no = {k: v for k, v in ORDER.items() if k != "history"}
+    item = _swap(ITEM, history={"way": "持たない"})
+    price = _swap(PRICE, history={"way": "版の行", "columns": ["valid_to", "valid_from"]})
+    root = _root(tmp_path, [no, LINE, CUSTOMER, item, price])
+    d10 = [(i["level"], i["where"], i["msg"]) for i in _d(root) if i["code"] == "D10"]
+    assert any(lv == "warn" and "EN-001" in m and "トランザクション" in m and "追えない" in m for lv, _, m in d10)
+    assert any(lv == "error" and "EN-004" in m and "理由" in m for lv, _, m in d10)
+    assert any(lv == "error" and "EN-005" in m and "主キー" in m for lv, _, m in d10)
+    assert any(i["level"] == "error" and i["code"] == "D10" and "EN-001" in i["msg"] for i in _d(root, "spec"))   # 設計の承認では止める
+
+
+def test_D11_の_で繋いだテーブル名は止め_明細はヘッダの名前に明細(tmp_path):
+    line = _swap(LINE, name="受注の明細")
+    root = _root(tmp_path, [ORDER, line, CUSTOMER, ITEM, PRICE])
+    d11 = [i for i in _d(root) if i["code"] == "D11"]
+    assert any(i["level"] == "error" and "受注の明細" in i["msg"] and "案: 受注明細" in i["msg"] for i in d11)
+    (tmp_path / "b").mkdir()
+    root = _root(tmp_path / "b", [_swap(ORDER, name="受注ヘッダ"), _swap(LINE, name="受注行"), CUSTOMER, ITEM, PRICE])
+    d11 = [i for i in _d(root) if i["code"] == "D11"]
+    assert [i["level"] for i in d11] == ["warn"] and "案: 受注明細" in d11[0]["msg"]   # ヘッダが「受注ヘッダ」でも明細は「受注明細」
+    assert DS._detail_parent(PRICE, {e["id"]: e for e in GOOD}) is None             # 2 つのマスタを結ぶ表は明細でない
+
+
+def test_D12_概念のエンティティと業務の状態から抜けを出す(tmp_path):
+    order = _swap(ORDER, attributes=[a if a["name"] != "状態" else {**a, "type": "enum(登録,確定)"} for a in ORDER["attributes"]])
+    root = _root(tmp_path, [order, CUSTOMER, ITEM, _swap(PRICE, concept=None)])
+    d12 = [i["msg"] for i in _d(root) if i["code"] == "D12"]
+    assert any("CE-013" in m and "論理のエンティティが無い" in m for m in d12)
+    assert any("EN-005" in m and "concept" in m and "CE-009" in m for m in d12)     # 名前の同じ概念のエンティティを案に
+    assert any("保留・取消" in m and "BP-01" in m for m in d12)                    # 状態の列の値が業務の状態を覆わない
+    d15 = [i["msg"] for i in _d(root) if i["code"] == "D15"]
+    assert any("BP-01" in m and "受注の明細（CE-013）" in m for m in d15)
+    (tmp_path / "b").mkdir()
+    root = _root(tmp_path / "b", [order, CUSTOMER, ITEM, PRICE],
+                 crud={"items": [], "concepts_excluded": [{"id": "CE-013", "reason": "明細は受注の中の並びで持つ（試し）"}]})
+    assert not any("CE-013" in i["msg"] for i in _d(root) if i["code"] in ("D12", "D15"))
+    (tmp_path / "c").mkdir()
+    br = BR.replace("of: 受注", "of: 請求")
+    assert any("「請求」に当たるエンティティが無い" in i["msg"] for i in _d(_root(tmp_path / "c", br=br)) if i["code"] == "D12")
+
+
+def test_D13_繰り返しの列とマスタの属性の写し(tmp_path):
+    order = _swap(ORDER, attributes=ORDER["attributes"] + [
+        {"name": "商品1", "column": "item_code1", "type": "string(13)"}, {"name": "商品2", "column": "item_code2", "type": "string(13)"},
+        {"name": "医療機関名", "column": "customer_name", "type": "string(60)"}])
+    line = _swap(LINE, attributes=LINE["attributes"] + [{"name": "商品名", "column": "item_name", "type": "string(60)", "snapshot": "受注の時点の名前を帳票に残す"}])
+    d13 = [i["msg"] for i in _d(_root(tmp_path, [order, line, CUSTOMER, ITEM, PRICE])) if i["code"] == "D13"]
+    assert any("item_code1・item_code2" in m and "第 1 正規形" in m for m in d13)
+    assert any("医療機関名" in m and "EN-003" in m and "第 3 正規形" in m for m in d13)
+    assert not any("商品名" in m for m in d13)                                  # snapshot に理由があれば写してよい
+
+
+def test_D14_主キー_外部キーの先_孤立(tmp_path):
+    item = _swap(ITEM, attributes=[{**a, "pk": False} for a in ITEM["attributes"]])
+    line = _swap(LINE, attributes=LINE["attributes"] + [{"name": "倉庫", "column": "wh", "type": "string(4)", "fk": "EN-009.wh"},
+                                                        {"name": "得意先", "column": "cust", "type": "string(10)", "fk": "EN-003.nothing"}])
+    lone = {"id": "EN-006", "name": "お知らせ", "table": "notices", "concept": "CE-003", "history": {"way": "持たない", "reason": "直さない"},
+            "attributes": [{"name": "お知らせ番号", "column": "notice_no", "type": "integer", "pk": True}]}
+    d14 = [(i["level"], i["msg"]) for i in _d(_root(tmp_path, [ORDER, line, CUSTOMER, item, PRICE, lone])) if i["code"] == "D14"]
+    assert ("error", "EN-004（商品）に主キー（pk）が無い（ER 図とテーブルの定義が書けない）") in d14
+    assert any(lv == "error" and "EN-009" in m for lv, m in d14) and any(lv == "error" and "EN-003.nothing" in m for lv, m in d14)
+    assert any(lv == "warn" and "EN-006" in m and "孤立" in m for lv, m in d14)
+    (tmp_path / "b").mkdir()
+    ok = [i for i in _d(_root(tmp_path / "b", GOOD + [_swap(lone, standalone="画面のお知らせだけで、ほかのデータを指さない")])) if i["code"] == "D14"]
+    assert ok == []
+
+
+def test_D15_属性の少ないトランザクションは仮の目安で警告(tmp_path):
+    ship = {"id": "EN-007", "name": "出荷実績", "table": "shipments", "kind": "トランザクション", "history": {"way": "履歴テーブル"},
+            "attributes": [{"name": "受注番号", "column": "order_no", "type": "string(20)", "pk": True, "fk": "EN-001.order_no"},
+                           {"name": "出荷日", "column": "ship_date", "type": "date", "required": True}]}
+    d15 = [i for i in _d(_root(tmp_path, GOOD + [ship])) if i["code"] == "D15"]
+    assert len(d15) == 1 and d15[0]["level"] == "warn" and "2 個" in d15[0]["msg"] and "仮。" in d15[0]["msg"]
+
+
+def test_ER_図は論理も物理も描け_物理の表と定義書に共通の列と履歴テーブルが出る(tmp_path):
+    import design_books as DB
+    import design_figs as DF
+    import diagrams as dg
+    from test_diagrams import _check_fig
+    root = _root(tmp_path)
+    cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
+    m = DB.Model(root, cat, {"business": "main"})
+    assert len(m.entities) == 5
+    for kind in ("er", "er_physical"):
+        for of in DF.er_targets(kind, {"_design": m}):
+            fig = dg.render_figure(kind, {"_design": m}, doc_id="T", of=of)
+            _check_fig(fig)
+            assert "…" not in fig and "描けない" not in fig
+    phys = re.sub(r"\s+", "", re.sub(r"<[^>]+>", " ", dg.render_figure("er_physical", {"_design": m}, doc_id="T", of="DA-04")))
+    assert "共通の列7個" in phys and "履歴テーブル2個" in phys
+    cols, rows, note = DB.view_rows(m, "tables")
+    by = {r[1]: r for r in rows}
+    assert by["orders"][4] == str(5 + len(COMMON)) and by["orders_history"][2] == "受注履歴" and by["orders_history"][5] == "history_no"
+    assert "contract_prices_history" not in by and "共通の列 7 個" in note
+
+
+def test_data_rows_は要件からデータへの落とし込みの行を返し_D12_と同じ判定(tmp_path):
+    rep = spec_check.Report()
+    rows = DS.data_rows(spec_check.Repo(_root(tmp_path), rep))
+    ents = {r["source"]: r for r in rows if r["kind"] == "エンティティ"}
+    assert set(ents) == {"CE-003", "CE-008", "CE-009", "CE-012", "CE-013"} and all(r["ok"] for r in rows)
+    assert ents["CE-013"]["to"] == ["EN-002"]
+    st = next(r for r in rows if r["kind"] == "状態の列")
+    assert st["source"] == "BP-01" and st["to"] == ["EN-001.status"] and st["need"].startswith("受注の状態（登録・保留・確定・取消）")
+    (tmp_path / "b").mkdir()
+    order = _swap(ORDER, attributes=[a if a["name"] != "状態" else {**a, "type": "enum(登録,確定)"} for a in ORDER["attributes"]])
+    repo = spec_check.Repo(_root(tmp_path / "b", [order, CUSTOMER, ITEM, PRICE]), spec_check.Report())
+    bad = {(r["kind"], r["source"]): r for r in DS.data_rows(repo) if not r["ok"]}
+    assert set(bad) == {("エンティティ", "CE-013"), ("状態の列", "BP-01")}
+    assert bad[("状態の列", "BP-01")]["note"] == "値に無い状態: 保留・取消"
+    rep = spec_check.Report()
+    DS.check(repo, rep)
+    assert {i["msg"] for i in rep.items if i["code"] == "D12"} >= {r["msg"] for r in bad.values()}

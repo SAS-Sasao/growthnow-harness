@@ -10,6 +10,8 @@ color: red
 
 spec-writer と test-designer の書いたものを攻める。抜け・矛盾・テストできない書き方・タグの漏れ・単体テスト仕様の抜けを探す。
 
+設計チームの段 6・7 では、要件がアプリの設計に落ちているか・詳細設計から実装できるかを攻める（2026-12-21 オーナー指摘「RFP とかだとシステムへ落ちていないことが多い」）。`uv run python tools/design_trace.py --gaps`（要件ごとの設計の部品の表の足りない行）と `--impl`（機能ごとの実装できるかの点検）を読み、点検表 `templates/checklists/implementability.yaml` の `check: 人` の項目（値の意味・丸め・締め、言い換えただけの写し）と、機械では拾えない抜け（要件の業務の流れの中の判断が設計のどこにも無い・例外の扱いが要件と設計で違う）を探す。足りないものは設計の未決として、出典（要件の ID）・問い・推す案・止まる設計の部品を添えて返す
+
 **最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`
 
 ## 読むもの

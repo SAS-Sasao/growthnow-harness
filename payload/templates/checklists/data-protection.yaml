@@ -3,7 +3,7 @@
 # オーナーの指摘: 「データ異常などでトランザクションが途中で止まった場合のデータ保護など、異常に対して楽観ロックするの？悲観ロックするの？」
 # system-architect は、設計の architecture.yaml の data_protection に、ここの項目（topic）ごとに 1 行以上の決め事（DP-NN）を書く。
 # 方式設計書（DOC-D01）の 6 章「異常とデータの保護」になる。機能ごとのバックエンドの処理（functions.yaml の backend）は、
-# この決め事を protection で ID で引く（function-designer）。spec_check の D9 が欠けを警告する（設計の承認 --release spec ではエラー）。
+# この決め事を protection で ID で引く（function-designer）。spec_check の D16 が欠けを警告する（設計の承認 --release spec ではエラー）。
 #
 # 項目の形:
 #   id: DPC-NN / topic: 決め事の項目（data_protection の行の topic と同じ文字）/ why: なぜ要るか（警告の文に出す）
@@ -11,7 +11,7 @@
 #   methods: 排他のときの方式の選び方（楽観ロック・悲観ロック）
 #
 # 出典: 汎用版の作者が業務システムの通例からまとめた。公的な資料の写しではない。
-# 版の列（楽観ロック）は共通カラム（全部のテーブルに付ける列）として、データの設計（data-architect）が決める。
+# 楽観ロックの版は templates/standards/data.yaml の version（共通カラム。データ設計の標準が全部のテーブルに付ける）を使う。
 meta:
   title: 異常とデータの保護の点検表
   status: 採用

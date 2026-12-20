@@ -275,6 +275,15 @@ def _er(DG, m, of, *, logical: bool, doc_id: str, purpose, detail) -> str:
         leg.append(("out", f"ほかの主題領域の{noun}（その領域の図にある）"))
     H += f.legend(0, H, leg, width=W)
     notes = []
+    if not logical:   # 共通の列は全テーブルに付くので箱に並べない（データ設計の標準。テーブル定義書の列のシートにある）
+        import data_std
+        std = data_std.load_standard()
+        com = [DG.norm(c.get("name")) for c in std.get("common_columns") or [] if isinstance(c, dict)]
+        if com:
+            notes.append(f"どのテーブルにも付く共通の列 {len(com)} 個（{'・'.join(com)}）は箱に描いていない（テーブル定義書の列のシートにある）")
+        nh = sum(1 for e in inside if data_std.history_table(e, std))
+        if nh:
+            notes.append(f"履歴テーブル {nh} 個は図に描いていない（テーブル一覧の元のテーブルの次の行にある）")
     if logical:
         others = sum(len([a for a in e.get("attributes") or [] if isinstance(a, dict) and not a.get("pk")]) for e in inside)
         if others:

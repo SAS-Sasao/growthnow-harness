@@ -1,0 +1,50 @@
+# データ設計の標準（オーナー指摘 2026-12-21「共通のカラムはどのテーブルでも持つべき」「履歴が必要なテーブル絶対ある」
+# 「テーブル名なのに『受注の明細』はない、名詞にするべき」「第 3 正規化まで考えるとテーブル数明確に足りなくね？」）。
+#
+# 読むもの: tools/data_std.py（spec_check の D9〜D15）・tools/gen_ddl.py（DDL）・tools/design_books.py（テーブル一覧 DOC-D19・テーブル定義書 DOC-D26）。
+# 案件で変えるときはこのファイルを直す（同期で上書きされるので、変えた理由を改版の記録に残す）。
+
+# 共通カラム: 全テーブルに付ける列。エンティティの YAML には書かない（gen_ddl とテーブル一覧・テーブル定義書が足す）。
+# 外すときはエンティティに common_omit: [列] と common_omit_reason を書く（理由の無い外しは D9）。
+common_columns:
+  - {name: 作成日時, column: created_at, type: timestamp, required: true, default: "now()", purpose: 行を作った日時}
+  - {name: 作成者, column: created_by, type: string(36), required: true, purpose: 行を作った利用者の ID（バッチ・取込はその実行の利用者）}
+  - {name: 作成プログラム, column: created_program, type: string(64), required: true, purpose: 行を作った機能・バッチ・外部 IF の ID（FN・BT・IF・MIG）}
+  - {name: 更新日時, column: updated_at, type: timestamp, required: true, default: "now()", purpose: 最後に直した日時（作ったときは作成日時と同じ）}
+  - {name: 更新者, column: updated_by, type: string(36), required: true, purpose: 最後に直した利用者の ID}
+  - {name: 更新プログラム, column: updated_program, type: string(64), required: true, purpose: 最後に直した機能・バッチ・外部 IF の ID}
+  - {name: 版, column: version, type: integer, required: true, default: "1", purpose: "楽観ロックの版。更新のたびに 1 足し、更新の条件に前の版を入れる（ロックの方針は方式設計。楽観ロックを使わない方針でも、更新の回数として残す）"}
+
+# 履歴の持ち方: エンティティごとに history: {way: …} を必ず書く。way は 3 つのどれか。
+#   履歴テーブル: 行を直すたびに、直した後の行の写しを別のテーブル（{table}_history）に足す。いつ・誰が・どのプログラムで・何を変えたかが追える。
+#                 受注・受注明細・出荷指示のように、作った後に人や仕組みが直すトランザクションの既定
+#   版の行:       同じキーの行を、適用の始まりと終わりの日付で何本も持つ（契約単価・価格表のように、過去の時点の値を引くマスタ）。
+#                 history.columns に適用開始・適用終了の列（column）を書く。適用開始の列は主キーに入れる
+#   持たない:     直さない・直しても前の値が要らない。history.reason に理由を書く（理由の無い「持たない」は D10）
+history:
+  ways: [履歴テーブル, 版の行, 持たない]
+  table_suffix: _history
+  columns:   # 履歴テーブルに足す列（元の列と共通カラムの前に置く）
+    - {name: 履歴番号, column: history_no, type: bigint, purpose: 履歴の行の通し番号（主キー。自動で振る）}
+    - {name: 操作, column: operation, type: "enum(登録,更新,削除)", required: true, purpose: 元の行に何をしたか}
+
+# エンティティの分類（kind）。書かなければ元の概念のエンティティの主題領域の区分（マスタ・トランザクション）を使う
+kinds: [マスタ, トランザクション, コード]
+
+# 名前の決まり（D11）: エンティティの名前は業務の用語の複合名詞（受注・受注明細・出荷指示・出荷実績・契約単価）。
+# 「の」で繋がない。明細はヘッダの名前 + 「明細」（受注 → 受注明細。ヘッダを「受注ヘッダ」と呼ぶときも明細は「受注明細」）。
+naming:
+  detail_suffix: 明細
+  header_suffix: ヘッダ
+
+# 規模の目安（D15。警告だけ）。根拠の無い数字は「仮」と書く。
+size:
+  min_attributes:
+    トランザクション:
+      value: 5
+      basis: "仮。トランザクションが少なくとも持つ 5 つの種類（識別子・相手〈外部キー〉・業務の日付・状態・数量か金額）から置いた。実績の統計ではない"
+    マスタ:
+      value: 3
+      basis: "仮。マスタが少なくとも持つ 3 つの種類（コード・名前・業務で使う属性 1 つ以上）から置いた。実績の統計ではない"
+  concept_coverage:
+    basis: "概念データモデル（DOC-R04）の概念のエンティティ 1 つに、論理のエンティティが 1 つ以上ある（分けたときは複数）。数字の目安でなく、要件の原本との突き合わせ"

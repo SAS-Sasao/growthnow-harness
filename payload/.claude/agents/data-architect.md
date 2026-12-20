@@ -25,6 +25,7 @@ color: purple
 - エンティティ名・属性名は用語集の用語に合わせ、用語集の `maps_to` とずれたらリードに回す
 - 書いたら `uv run python tools/gen_ddl.py` で DDL を作り、`db/schema.sql` を確かめる（DDL は手で書かない）
 - 名前を変えるときは `renamed_from` を書く
+- 段ごとに決める範囲を分ける: 基本設計は論理データモデル（エンティティ・関連・主キー。各エンティティに元の概念のエンティティ `concept: CE-NNN`）、詳細設計は物理データモデル（`table`・`column`・`type` と外部キー、主題領域ごとの物理 ER 図）。DDL は詳細設計の終わりに作る
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/data-architect.yaml` に、id `C-DA-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-DA-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

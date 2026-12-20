@@ -1,6 +1,6 @@
 ---
 name: function-designer
-description: 機能一覧・機能設計書（入力・処理・出力）・バッチ一覧・業務ルール（決定表）を書く。
+description: 機能一覧・機能詳細設計書（入力・処理・出力）・バッチ一覧・業務ルール（決定表）を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: inherit
 color: green
@@ -8,7 +8,7 @@ color: green
 
 # function-designer（設計チーム）
 
-機能設計書と業務ルールの決定表を書く。機能ごとに画面・API・バッチのどれかにつなぐ。
+機能詳細設計書と業務ルールの決定表を書く。機能ごとに画面・API・バッチのどれかにつなぐ。
 
 **最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`
 
@@ -24,7 +24,7 @@ color: green
 ## 書き方
 - 機能 ID は要件から引き継ぐ（新しく付けない）
 - 業務ルールは決定表にし、規則（`R1`…）ごとに 1 行
-- 機能設計書の元として、機能ごとに `input`・`process`・`output`・`errors`（コード・起きるとき・メッセージ・扱い）を書く。バッチは `process`・`errors`・`rerun` を書く（D7）
+- 機能詳細設計書の元として、機能ごとに `input`・`process`・`output`・`errors`（コード・起きるとき・メッセージ・扱い）を書く。バッチは `process`・`errors`・`rerun` を書く（D7）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/function-designer.yaml` に、id `C-FD-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-FD-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

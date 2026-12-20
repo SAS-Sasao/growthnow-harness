@@ -13,7 +13,7 @@ color: green
 **最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`
 
 ## 読むもの
-- 機能設計書・エンティティ定義・アーキテクチャ
+- 機能詳細設計書・エンティティ定義・アーキテクチャ
 
 ## 書くもの
 - `docs/02-design/05-modules/modules.yaml`

@@ -1335,6 +1335,9 @@ def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
         if kind == "swimlane" and not f.get("of"):
             bps = (data.get("business-requirements") or {}).get("processes") if isinstance(data.get("business-requirements"), dict) else None
             targets = [str(bp.get("id")) for bp in bps or [] if isinstance(bp, dict) and bp.get("id")] or [None]
+        elif kind in ("er", "er_physical") and not f.get("of"):   # ER 図は主題領域ごと（論理は多いときだけ）
+            import design_figs
+            targets = design_figs.er_targets(kind, data)
         for of in targets:
             fig = diagrams.render_figure(kind, data, doc_id=doc_id, of=of, purpose=f.get("purpose"), detail=f.get("detail"))
             n += fig.count('<figure class="fig"')
@@ -2183,7 +2186,7 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             approved = tag if status == "承認済" else ""
         name = d.get("name", "")
         if d.get("each") and files:   # 個別の設計書は 1 行にまとめ、一覧へリンクする（ファイルを 1 行ずつ並べない。オーナー 2026-12-20）
-            name = f"{name}（{len(files)} 件）"
+            name = f"{name}（{sum(1 for f in files if not f.endswith('.html'))} 件）"   # 業務の一覧の HTML（DOC-D03）は数えない
             lst = made.get(str((d.get("each") or {}).get("list") or ""), [])
             files = [next((f for f in lst if f.endswith(".html")), lst[0] if lst else files[0])]
         rows.append({

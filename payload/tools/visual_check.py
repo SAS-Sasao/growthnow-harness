@@ -24,6 +24,10 @@ CI（Linux）には Office が無いので LibreOffice になる。どちらで�
          E5 改行を含むのに折り返しが無い（警告）/ E6 行の多いシートで見出しの行が固定されていない（警告）
 - PowerPoint: P1 文字の量が枠に収まらない / P2 図形がスライドの外に出る /
          P3 本物の PowerPoint で開いた後の大きさで、表・図が下の帯（「詳細と注記」）に重なる（engine が office のときだけ）
+- PowerPoint の文の改行（PDF にした行の位置で見る。tools/line_breaks.py。すべて警告。オーナー指摘 115）:
+         P6 語の途中の改行（カタカナ語・漢字の熟語・数と単位・ID・短い括弧の中・助詞の前。文節は budoux）/
+         P7 最後の行が 1〜3 字だけ・句読点だけの行 / P8 行頭の禁則（、。）」ー など）/
+         P9 1 行が長すぎる（全角で本文 45 字・冒頭の文 55 字・表のセル 30 字・題 32 字を超える）
 - 共通: S1 見本の記号の残り（○○・XX 等）
 - PDF（Office か LibreOffice で変換。LibreOffice は SOFFICE の環境変数か PATH の soffice）: D1 文字が紙の外に出る / D2 ほぼ空のページ（警告）/
          D3 ページ数が異常（Excel の 1 シートが何枚にも割れる）
@@ -48,6 +52,7 @@ import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import doc_layout as L  # noqa: E402
+import line_breaks as LB  # noqa: E402  （スライドの文の改行の質）
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_DIR = "deliverables"
@@ -517,6 +522,15 @@ def pdf_stage(path: pathlib.Path, kind: str, rep: Rep, shots: pathlib.Path, offi
                 rep.warn("D0", path.name, "PDF に変換できなかった")
                 return
             check_pdf(pdf, rep, "文書", shots)
+            if kind == "pptx":
+                check_line_breaks(path, pdf, rep)
+
+
+def check_line_breaks(pptx: pathlib.Path, pdf: pathlib.Path, rep: Rep) -> None:
+    """P6〜P9: 描いた行から、語の途中の改行・短すぎる最後の行・行頭の禁則・長すぎる行を見る（警告）。"""
+    issues, _ = LB.check_deck(pptx, pdf)
+    for it in issues:
+        rep.warn(it["code"], f"スライド {it['slide']}「{it['shape']}」", it["msg"])
 
 
 # ---------------------------------------------------------------- HTML（Playwright）

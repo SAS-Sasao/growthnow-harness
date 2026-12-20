@@ -135,6 +135,7 @@ CSS = """:root{@@LIGHT@@}
 html{scroll-padding-top:3.5rem}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.75 @@FONT@@;
 -webkit-text-size-adjust:100%}
+p,li,h1,h2,h3,h4,figcaption,.lead{line-break:strict;word-break:auto-phrase}   /* 文節の区切りで折る（オーナー指摘 115。対応しないブラウザは今までどおり）。表のセルは列の幅を変えないよう対象外 */
 a{color:var(--accent);text-underline-offset:2px}
 a:focus-visible,input:focus-visible,summary:focus-visible,.table-wrap:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .layout{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:0 2.5rem;max-width:1440px;margin:0 auto;padding:0 1.5rem}

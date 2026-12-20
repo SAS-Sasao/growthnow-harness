@@ -71,7 +71,7 @@ uv run pytest -q                                # テスト
 uv run python tools/gen_ddl.py --check          # DDL が YAML と合っているか
 uv run python tools/render.py                   # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する。--office-fit off で Office を使わない）
 uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか（1 件 1 ファイルの個別の設計書も）。スライドは無い・古い・網羅の残りもエラー（spec-check の workflow でも見る）
-uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check）
+uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check。スライドの改行の質 P6〜P9 も見る）
 uv run python tools/doc_import.py               # 人が手で直した文書（deliverables/_incoming/）の直しを原本に戻す案。--apply で書き戻して作り直す（Skill doc-import）
 uv run python tools/impact.py --from req/v1     # 改訂で変わった ID と影響する範囲
 uv run python tools/estimate.py calc           # 見積の算出（規模 × 単位あたりの日数 × 単金）。diff で前回・WBS の積み上げとの差

@@ -25,6 +25,7 @@ import datetime
 import fnmatch
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -49,6 +50,7 @@ import doc_map  # noqa: E402  （成果物の関連の図。位置づけの枚�
 import refs as REFS  # noqa: E402  （根拠の ID を文書の名前と節・頁に）
 import revisions as REV  # noqa: E402  （改版履歴）
 import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
+import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = HERE / "templates/slides/growthnow-slides.pptx"
@@ -139,63 +141,121 @@ CLOSE_P = set("）)」』】〕］]・")   # 句読点は PowerPoint の禁則�
 OPEN_P = set("（(「『【〔［[")
 
 
+def _per(width_emu, pt) -> float:
+    """1 行に入る字の幅（em）。字の幅を 1.04 倍に見る（本物の PowerPoint で測った余裕）。"""
+    return max(1.0, (width_emu / 914400 * 72) / pt / 1.04)
+
+
+def wrap_lines(text: str, width_emu: int, pt: float) -> list[str]:
+    """1 段落を、文節の区切りで折った行（オーナー指摘 115: 語の途中で折らない・最後の行だけ短く残さない）。
+    折り目は PowerPoint に任せず改行（<a:br/>）で固定する。見積もりは字を 1.04 倍に見るので、固定した行は PowerPoint でも入る。"""
+    return LB.wrap(str(text), _per(width_emu, pt), text_width_em, key="em")
+
+
 def kinsoku(text: str, width_emu: int, pt: float) -> str:
-    """行頭に閉じ括弧・行末に開き括弧が来ないよう、est_lines と同じ見積もりで折り目を探し、前の語ごと次の行へ送る改行を入れる。
-    （本物の PowerPoint は「…EDI」の後で折って「）」だけを次の行頭に落とすことがある。行の数は見積もりと変えない）"""
-    per = max(1.0, (width_emu / 914400 * 72) / pt / 1.04)
+    """折り目を決めた文（段落は \\n、段落の中の折り目は \\v）。box・textbox は \\v を段落の中の改行にする。
+    （前は禁則だけを見ていた。行頭の閉じ括弧・行末の開き括弧も、文節の区切りで折れば起きない）"""
     out = []
     for para in str(text).split("\n"):
-        toks = _TOKEN.findall(para)
-        lines, cur, cw = [], [], 0.0
-        for tok in toks:
-            w_ = text_width_em(tok)
-            if cur and cw + w_ > per and w_ <= per:
-                lines.append(cur)
-                cur, cw = [], 0.0
-            cur.append(tok)
-            cw += w_
-        lines.append(cur)
-        if any(len(ln) > 0 and text_width_em("".join(ln)) > per for ln in lines):
-            out.append(para)   # 1 行より長い語がある段落は触らない
-            continue
-        fixed = False
-        for i in range(1, len(lines)):
-            if lines[i] and lines[i][0] in CLOSE_P and len(lines[i - 1]) > 1:   # 行頭の閉じ括弧: 前の行の最後の語を連れて行く
-                lines[i].insert(0, lines[i - 1].pop())
-                fixed = True
-            if lines[i - 1] and lines[i - 1][-1] in OPEN_P and len(lines[i - 1]) > 1:   # 行末の開き括弧: 次の行へ送る
-                lines[i].insert(0, lines[i - 1].pop())
-                fixed = True
-        # 括弧・「・」を含む段落は、見積もりの折り目を改行で固定する（PowerPoint の折り目は見積もりと少しずれ、行末に「（」が残ることがある。
-        # 見積もりは字の幅を 1.04 倍に見るので、固定した行は PowerPoint でも入る）
-        risky = any(ch in OPEN_P or ch in CLOSE_P for ch in para)
-        out.append("\n".join("".join(ln) for ln in lines if ln) if (fixed or (risky and len(lines) > 1)) else para)
+        out.append("\v".join(ln for seg in para.split("\v") for ln in wrap_lines(seg, width_emu, pt)))
     return "\n".join(out)
 
 
 def est_lines(text: str, width_emu: int, pt: float) -> int:
-    """PowerPoint・Word の折り返しをまねて行の数を見積もる: 英数の語は途中で折らない（1 行より長い語は折れる）。
-    （本物の PowerPoint で測ると、字の数を幅で割るだけでは英数の語の分だけ行が少なく出た。閉じ括弧だけが次の行に落ちることもある）"""
-    per = max(1.0, (width_emu / 914400 * 72) / pt / 1.04)
+    """行の数の見積もり。描くときと同じく文節の区切りで折る（wrap_lines）。段落（\\n）と段落の中の改行（\\v）で行を分ける。"""
+    per = _per(width_emu, pt)
     n = 0
-    for para in str(text).split("\n"):
-        lines, cur = 1, 0.0
-        for tok in _TOKEN.findall(para):
-            w_ = text_width_em(tok)
-            if cur and cur + w_ > per:
-                if w_ > per:  # 1 行より長い語は折るしかない
-                    extra = cur + w_ - per
-                    lines += 1 + int(extra // per)
-                    cur = extra % per
-                    continue
-                lines += 1
-                cur = 0.0
-            cur += w_
-            while cur > per:  # 行の頭から 1 行を超える語（PowerPoint は「-」の後などで折る）
-                lines += 1
-                cur -= per
-        n += lines
+    for seg in re.split(r"[\n\v]", str(text)):
+        n += sum(max(1, math.ceil(text_width_em(ln) / per - 1e-9)) for ln in wrap_lines(seg, width_emu, pt))   # 1 行より長い英数の語は幅から数える
     return n
+
+
+def _place_lines(seg: str, width_emu: int, pt: float) -> list[str]:
+    """1 段落を置くときの行。枠の幅（1.04 倍の見込みをしない幅）に入る行は折らない（呼ぶ側が自分の測りで折った行を崩さない。
+    見積もり est_lines は 1.04 倍で数えるので、置いた行の数は見積もりを超えない）。"""
+    per = _per(width_emu, pt)
+    if text_width_em(seg) <= per * 1.04:
+        return [seg]
+    return wrap_lines(seg, width_emu, pt)
+
+
+def _put_runs(p, text, width_emu, pt, bold=False, color=INK, wrap=True, strict=True):
+    """段落 p に文を入れる。折り目（文節の区切り）は改行（<a:br/>）で固定する。返す: 入れた run の一覧。
+    strict=False: 枠の幅に入る行は折らない（呼ぶ側が自分の測りで行に分けて渡した文。doc_map の箱の名前など）。"""
+    segs = []
+    # 1 行に 2 字も入らない細い枠（縦に 1 字ずつ並べる「畳んだ列の名前」など）は、折り目を PowerPoint に任せる
+    wrap = wrap and width_emu and width_emu > 0 and _per(width_emu, pt) >= 2.0
+    for seg in str(text).split("\v"):
+        segs += (_place_lines(seg, width_emu, pt) if not strict else wrap_lines(seg, width_emu, pt)) if wrap else [seg]
+    runs = []
+    for k, seg in enumerate(segs):
+        if k:
+            p.add_line_break()
+        r = p.add_run()
+        r.text = seg
+        _font(r, pt, bold, color)
+        runs.append(r)
+    return runs
+
+
+def _put_rich(p, parts, width_emu, wrap=True):
+    """段落 p に、大きさ・太さ・色の違う文の並び parts=[(文, pt, 太字, 色)] を入れる。折り目は全体の文で決める（_put_runs と同じ）。"""
+    full = "".join(str(t) for t, *_ in parts)
+    pt0 = max((pt for _, pt, *_ in parts), default=SIZES["body"])
+    lines = []
+    for seg in full.split("\v"):
+        lines += wrap_lines(seg, width_emu, pt0) if wrap else [seg]
+    # 行ごとに、元の文の範囲を求める（行の端の空白は折るときに落ちる）
+    spans, i = [], 0
+    for ln in lines:
+        while i < len(full) and full[i] in " \v" and not full.startswith(ln, i):
+            i += 1
+        j = full.find(ln, i) if ln else i
+        j = i if j < 0 else j
+        spans.append((j, j + len(ln)))
+        i = j + len(ln)
+    bounds, k = [], 0
+    for t, *_ in parts:
+        bounds.append((k, k + len(str(t))))
+        k += len(str(t))
+    runs = []
+    for n_, (a, b) in enumerate(spans):
+        if n_:
+            p.add_line_break()
+        for (pa, pb), (t, pt, bold, color) in zip(bounds, parts):
+            lo, hi = max(a, pa), min(b, pb)
+            if lo < hi:
+                r = p.add_run()
+                r.text = full[lo:hi]
+                _font(r, pt, bold, color)
+                runs.append(r)
+    return runs
+
+
+def cap_w(pt, n=None) -> int:
+    """1 行が n 字（全角。既定は本文の上限 LB.BODY_MAX）に収まる枠の幅（EMU。左右の余白を含む）。"""
+    return int(Pt(pt) * (n or LB.BODY_MAX) * 1.04 + Inches(0.08))
+
+
+def col_ws(w, widths, pt=None) -> list[int]:
+    """表の列の幅（EMU）。比で分けたうえで、1 行が LB.CELL_MAX 字を超える列は細くし、余りはほかの列へ回す（オーナー指摘 115）。
+    回しきれない余りは表を細くする（表の幅は列の幅の和）。表の見積もり（table_height・row_height）も同じ幅で測る。"""
+    pt = pt or SIZES["table"]
+    tot = sum(widths) or 1
+    ws = [int(w * k / tot) for k in widths]
+    ws[-1] = int(w) - sum(ws[:-1])
+    cap = int(Pt(pt) * LB.CELL_MAX * 1.04) + Inches(0.14)
+    extra = sum(max(0, x - cap) for x in ws)
+    ws = [min(x, cap) for x in ws]
+    for _ in range(3):   # 余りを、上限に届いていない列へ幅の比で回す
+        room = [cap - x for x in ws]
+        free = sum(ws[j] for j in range(len(ws)) if room[j] > 0)
+        if extra <= 0 or free <= 0:
+            break
+        give = [min(room[j], int(extra * ws[j] / free)) if room[j] > 0 else 0 for j in range(len(ws))]
+        ws = [x + g for x, g in zip(ws, give)]
+        extra -= sum(give)
+    return ws
 
 
 def label_w(text, pt) -> int:
@@ -233,12 +293,12 @@ def textbox(slide, x, y, w, h, text, pt=SIZES["body"], bold=False, color=INK, al
     tf.margin_top = tf.margin_bottom = Inches(0.02)
     tf.vertical_anchor = anchor
     lines = text if isinstance(text, list) else str(text).split("\n")
+    inner = int(w) - 2 * Inches(0.04)
+    strict = len(lines) == 1   # 行に分けて渡された文は、呼ぶ側の折り目を崩さない
     for i, ln in enumerate(lines):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.alignment = align
-        r = p.add_run()
-        r.text = str(ln)
-        _font(r, pt, bold if i == 0 or not isinstance(text, list) else False, color)
+        _put_runs(p, ln, inner, pt, bold if i == 0 or not isinstance(text, list) else False, color, strict=strict)
     return tb
 
 
@@ -276,18 +336,24 @@ def box(slide, x, y, w, h, text="", pt=SIZES["box"], fill=PAPER, line=AI, dash=F
     tf.margin_left, tf.margin_top, tf.margin_right, tf.margin_bottom = int(l_), int(t_), int(r_), int(b_)
     tf.vertical_anchor = anchor
     lines = text if isinstance(text, list) else str(text).split("\n")
+    inner = int(w) - int(l_) - int(r_)
+    if shape in _TEXT_AREA:   # 形の中で字の入る所（ひし形は幅の半分など）。余白は形の字の入る所の内側に取られる
+        inner = int(w * _TEXT_AREA[shape]) - int(l_) - int(r_)
+    strict = len(lines) == 1   # 行に分けて渡された文（doc_map の箱の名前など）は、呼ぶ側の折り目を崩さない
     for i, ln in enumerate(lines):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.alignment = align
-        r = p.add_run()
         if isinstance(ln, dict):  # {"t": 文字, "pt", "bold", "muted"}: 行ごとに大きさ・太さ・色を変える（名前が主・ID が従）
-            r.text = str(ln["t"])
-            _font(r, ln.get("pt", pt), ln.get("bold", bold and i == 0), MUTED if ln.get("muted") else color)
+            _put_runs(p, ln["t"], inner, ln.get("pt", pt), ln.get("bold", bold and i == 0), MUTED if ln.get("muted") else color, strict=strict)
             continue
-        r.text = str(ln)
         # ID だけの行（体制図の「SH-07」など）は灰色の従の行にする。名前の行が主
-        _font(r, pt, bold and i == 0 and not (i and ID_ONLY.match(str(ln))), MUTED if (i and ID_ONLY.match(str(ln))) else color)
+        _put_runs(p, ln, inner, pt, bold and i == 0 and not (i and ID_ONLY.match(str(ln))), MUTED if (i and ID_ONLY.match(str(ln))) else color,
+                  strict=strict)
     return s
+
+
+_TEXT_AREA = {MSO_SHAPE.DIAMOND: 0.5, MSO_SHAPE.OVAL: 0.7, MSO_SHAPE.FLOWCHART_PREDEFINED_PROCESS: 0.75,
+              MSO_SHAPE.FLOWCHART_DIRECT_ACCESS_STORAGE: 0.67}   # 形の幅のうち字の入る所の割合（OOXML の形の定義の字の枠）
 
 
 def line_text(ln):
@@ -495,14 +561,15 @@ def icon_items(kind, x, y, s, name):
 
 def _text_area(kind, w, h):
     """形ごとの、文字を置ける幅と高さ（概算）。"""
+    # 幅: 形の字の入る所（box の _TEXT_AREA と同じ割合）から、elem_items が付ける左右の余白を引く（box が折る幅と同じ）
     if kind == "diamond":
-        return int(w * 0.5) - Inches(0.06), int(h * 0.5)
+        return int(w * 0.5) - Inches(0.1), int(h * 0.5)
     if kind in ("db", "storage"):
         return w - Inches(0.12), int(h * (0.68 if kind == "db" else 0.86))
     if kind == "queue":
-        return int(w * 0.72) - Inches(0.12), h - Inches(0.06)
+        return int(w * 0.67) - Inches(0.06), h - Inches(0.06)
     if kind == "external":
-        return int(w * 0.76) - Inches(0.12), h - Inches(0.06)
+        return int(w * 0.75) - 2 * int(w * 0.12), h - Inches(0.06)
     if kind == "document":
         return w - Inches(0.12), int(h * 0.78)
     if kind == "terminator":
@@ -901,13 +968,21 @@ class Deck:
         if title is not None and s.shapes.title is not None:
             s.shapes.title.text = title
             pt = {"表紙": 34, "章扉": 30}.get(lay_name, SIZES["title"])
+            title_w = W - 2 * MARGIN - Inches(0.2)
             if lay_name not in ("表紙", "章扉"):
                 per = (W - 2 * MARGIN) / Pt(1)
-                if text_width_em(title) * SIZES["title"] > per * 0.97:
-                    pt = 18  # 1 行に入らなければ 18pt の 2 行まで。切らない（3 行になる題は検査で拾う）
-            for p in s.shapes.title.text_frame.paragraphs:
-                for r in p.runs:
-                    _font(r, pt, True)
+                if text_width_em(title) * SIZES["title"] > per * 0.97 or LB.zen(title) > LB.TITLE_MAX:
+                    pt = 18  # 1 行に入らない・1 行が長すぎる題は 18pt の 2 行まで。切らない（3 行になる題は検査で拾う）
+                    title_w = min(title_w, cap_w(18, LB.TITLE_MAX))
+            if lay_name in ("表紙", "章扉"):
+                for p in s.shapes.title.text_frame.paragraphs:
+                    for r in p.runs:
+                        _font(r, pt, True)
+            else:   # 2 行になる題は文節の区切りで折る（オーナー指摘 115）
+                p0 = s.shapes.title.text_frame.paragraphs[0]
+                for r in list(p0.runs):
+                    p0._p.remove(r._r)
+                _put_runs(p0, title, title_w, pt, True)
         self.slides.append({"slide": s, "covers": list(covers or []), "layout": lay_name, "title": title})
         if lay_name not in ("表紙", "章扉", "目次"):
             self._band(s, detail, note, source)
@@ -921,7 +996,7 @@ class Deck:
                     textbox(s, MARGIN, HEAD_TOP, W - 2 * MARGIN - Inches(1.8), HEAD_H_, self.toc_text(e), pt=SIZES["note"], color=AI, name="見出し")
             if self.lead:
                 lt, lh = self.lead
-                textbox(s, MARGIN, lt, W - 2 * MARGIN, lh, self.lead_text, pt=LEAD_PT, color=INK, name="冒頭の文")
+                textbox(s, MARGIN, lt, getattr(self, "lead_w", LEAD_W), lh, self.lead_text, pt=LEAD_PT, color=INK, name="冒頭の文")
         return s
 
     def _band(self, s, detail, note, source):
@@ -932,7 +1007,17 @@ class Deck:
         if note:
             parts.append("未確認: " + note)
         if parts:
-            textbox(s, MARGIN, NOTE_TOP, W - 2 * MARGIN, Inches(0.46), "　｜　".join(parts), pt=SIZES["note"], color=MUTED, name="詳細と注記")
+            # 1 行が長くならないように（オーナー指摘 115）: 詳細は左、未確認は右の半分ずつに置く。帯は 2 行の高さで、どちらも 2 行に入るとき。
+            # 1 つだけなら 1 行 LB.BODY_MAX 字までの幅。入らなければ前と同じく全幅に 1 つでつなぐ
+            full, npt, bh = W - 2 * MARGIN, SIZES["note"], Inches(0.46)
+            half = (full - Inches(0.3)) // 2
+            if len(parts) == 2 and all(est_lines(x, half - Inches(0.08), npt) <= 2 for x in parts):
+                for k, x in enumerate(parts):
+                    textbox(s, MARGIN + k * (half + Inches(0.3)), NOTE_TOP, half, bh, x, pt=npt, color=MUTED, name="詳細と注記")
+            elif len(parts) == 1 and est_lines(parts[0], min(full, cap_w(npt)) - Inches(0.08), npt) <= 2:
+                textbox(s, MARGIN, NOTE_TOP, min(full, cap_w(npt)), bh, parts[0], pt=npt, color=MUTED, name="詳細と注記")
+            else:
+                textbox(s, MARGIN, NOTE_TOP, full, bh, "　｜　".join(parts), pt=npt, color=MUTED, name="詳細と注記")
 
     def chapter_slide(self, title, lead="", no=None):
         """no: 章の番号を指定する（サブシステムごとに分けた版が前に足す章は 0。後ろの章の番号を分けない版とそろえる）。"""
@@ -944,10 +1029,10 @@ class Deck:
         s = self.add("章扉", title)
         self.lead = keep
         if lead:
-            s.placeholders[1].text = lead
-            for p in s.placeholders[1].text_frame.paragraphs:
-                for r in p.runs:
-                    _font(r, 14, False, MUTED)
+            ph = s.placeholders[1]
+            ph.text_frame.text = ""
+            # 文節の区切りで折る（オーナー指摘 115）。枠の左右の余白（既定 0.1in ずつ）の内側、1 行 LB.BODY_MAX 字まで
+            _put_runs(ph.text_frame.paragraphs[0], lead, min(int(ph.width) - Inches(0.2), cap_w(14) - Inches(0.08)), 14, False, MUTED)
         else:
             s.placeholders[1]._element.getparent().remove(s.placeholders[1]._element)
         textbox(s, Inches(0.6), Inches(2.25), Inches(2.45), Inches(1.9), f"{self.chapter:d}", pt=SIZES["chapter"], bold=True, color=AI, align=PP_ALIGN.RIGHT, name="章の番号")
@@ -964,25 +1049,28 @@ class Deck:
 
 
 LEAD_PT = max(MIN_PT, SIZES["body"] - 2)   # 冒頭の文の字（本文より一回り小さく、図・表の字より大きい）
+LEAD_W = min(W - 2 * MARGIN, cap_w(LEAD_PT, LB.LEAD_MAX))   # 冒頭の文の枠の幅: 1 行 LB.LEAD_MAX 字まで（オーナー指摘 115: 1 行が長すぎない）
 
 
-def lead_box(text) -> int:
-    """冒頭の文の高さ（EMU）。幅は枠の内側（左右の余白を引く。検査と同じ幅で行数を見積もる）。"""
-    return text_h(text, W - 2 * MARGIN - Inches(0.08), LEAD_PT, pad=Inches(0.1))
+def lead_box(text, wide=False) -> int:
+    """冒頭の文の高さ（EMU）。幅は枠の内側（左右の余白を引く。検査と同じ幅で行数を見積もる）。wide: 本文の幅いっぱい。"""
+    return text_h(text, (W - 2 * MARGIN if wide else LEAD_W) - Inches(0.08), LEAD_PT, pad=Inches(0.1))
 
 
 class with_lead:
     """節の冒頭の文を出す間、本文の上端（BODY_TOP）を文の高さだけ下げる。描く関数は BODY_TOP から置くので、文と重ならない。"""
 
-    def __init__(self, deck, text):
-        self.deck, self.text = deck, (str(text).strip() if text else "")
+    def __init__(self, deck, text, wide=False):
+        """wide: 冒頭の文を本文の幅いっぱいに置く（位置づけの枚だけ。文を細くすると関連の図が詰まり、箱の名前があふれる）。"""
+        self.deck, self.text, self.wide = deck, (str(text).strip() if text else ""), wide
 
     def __enter__(self):
         global BODY_TOP
         self.keep = BODY_TOP
         if self.text:
-            h = lead_box(self.text)
+            h = lead_box(self.text, self.wide)
             self.deck.lead = (BODY_TOP, h)
+            self.deck.lead_w = W - 2 * MARGIN if self.wide else LEAD_W
             self.deck.lead_text = self.text
             BODY_TOP = BODY_TOP + h + LEAD_GAP
         return self
@@ -991,6 +1079,7 @@ class with_lead:
         global BODY_TOP
         BODY_TOP = self.keep
         self.deck.lead = None
+        self.deck.lead_w = LEAD_W
         return False
 
 
@@ -1012,9 +1101,9 @@ def body_text(slide, lines, pt=SIZES["body"]):
         if isinstance(ln, (tuple, list)):
             lvl, ln = ln
         p.level = lvl
-        r = p.add_run()
-        r.text = human(ln)
-        _font(r, pt if lvl == 0 else pt - 2)
+        # 本文の枠の内側（左右の余白 0.1in と、箇条書きの字下げ 0.35in を見込む）
+        p_ = pt if lvl == 0 else pt - 2   # 1 行 LB.BODY_MAX 字まで（オーナー指摘 115）
+        _put_runs(p, human(ln), min(int(ph.width) - Inches(0.2) - Inches(0.35) * (lvl + 1), cap_w(p_) - Inches(0.08)), p_)
 
 
 # ---------------------------------------------------------------- 表（標準・分割・マトリクス・比較）
@@ -1094,9 +1183,8 @@ def table(slide, x, y, w, cols, rows, widths=None, align=None, pt=SIZES["table"]
     """cols: 見出し（単位は見出しに書く）。align: 列ごとの 'l' 'r' 'c'。emph: {(行, 列)} は太字と下線（未決・仮）。"""
     rows = [[human(c) if isinstance(c, str) else c for c in r] for r in rows]
     widths = widths or [1] * len(cols)
-    tot = sum(widths)
-    ws = [int(w * k / tot) for k in widths]
-    ws[-1] = int(w) - sum(ws[:-1])
+    ws = col_ws(w, widths, pt)
+    w = sum(ws)
     hts = [HEAD_H] + [row_height(r, ws, pt) for r in rows]
     gs = slide.shapes.add_table(len(rows) + 1, len(cols), int(x), int(y), int(w), int(sum(hts)))
     gs.name = "表"
@@ -1126,12 +1214,10 @@ def table(slide, x, y, w, cols, rows, widths=None, align=None, pt=SIZES["table"]
             tf.word_wrap = True
             p = tf.paragraphs[0]
             p.alignment = amap[align[j] if i else ("c" if align[j] == "c" else ("r" if align[j] == "r" else "l"))]
-            r = p.add_run()
-            r.text = str(val)
             strong = i == 0 or (i - 1) in strong_rows
-            _font(r, pt, bold=strong or (i - 1, j) in emph, color=MUTED if val == "—" else INK)
-            if (i - 1, j) in emph:
-                r.font.underline = True
+            for r in _put_runs(p, val, ws[j] - Inches(0.14), pt, bold=strong or (i - 1, j) in emph, color=MUTED if val == "—" else INK):
+                if (i - 1, j) in emph:
+                    r.font.underline = True
             c.fill.solid()
             c.fill.fore_color.rgb = AI_TINT if i == 0 else PAPER
             _cell_borders(c, top=AI if i == 0 else (INK if (i - 1) in strong_rows and (i - 2) not in strong_rows else None),
@@ -1140,8 +1226,7 @@ def table(slide, x, y, w, cols, rows, widths=None, align=None, pt=SIZES["table"]
 
 
 def table_height(rows, widths, w, pt=SIZES["table"]):
-    tot = sum(widths)
-    ws = [int(w * k / tot) for k in widths]
+    ws = col_ws(w, widths, pt)
     return HEAD_H + sum(row_height(r, ws, pt) for r in rows)
 
 
@@ -1149,8 +1234,7 @@ def paged_table(deck, title, cols, rows, widths=None, align=None, covers_of=None
     """長い表は自動で分ける。2 枚目からは題に「（続き n/N）」を付け、見出しの行を繰り返す。"""
     rows = [[human(c) if isinstance(c, str) else c for c in r] for r in rows]   # 文の列の ID は日本語に（ID だけの升はそのまま）
     widths = widths or [1] * len(cols)
-    tot = sum(widths)
-    ws = [int((W - 2 * MARGIN) * k / tot) for k in widths]
+    ws = col_ws(W - 2 * MARGIN, widths, pt)
     avail = (TABLE_ROOM - BODY_TOP - HEAD_H) / ROW_SCALE
     pages, cur, used = [], [], 0
     for r in rows:
@@ -1302,6 +1386,7 @@ def layout_arch(users, zones, externals, links, x, y, w, h, legend=True, cross_e
     centers = {it["id"]: it["y"] + it["h"] // 2 for it in items if it["type"] == "node"}
     next_y = gy
     for eid, name, ar in sorted(externals, key=lambda e: centers.get(e[2], 0)):  # 外部の箱は、つなぐ要素の高さにそろえる
+        name = human(name)   # 人の ID の括弧を先に除いてから折る（後で消すと空の行が残る）
         eh = max(Inches(0.58), text_h(name, int(ext_w * 0.76) - Inches(0.12), SIZES["box"]))
         ey = max(next_y, centers.get(ar, next_y + eh // 2) - eh // 2)
         items += elem_items("external", eid, ex, ey, ext_w, eh, name, role="外部", pt=SIZES["box"])
@@ -2105,6 +2190,8 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
         bx = x + lane_w if k == 0 else cxs[c1] - gaps[c1 - 1] // 2
         bx2 = x + w if k == len(runs) - 1 else cxs[c2] + cws[c2] + gaps[c2] // 2
         lab = f"{name}（続き）" if (k == 0 and cont_phase and name == cont_phase) else name
+        if lab != name and est_lines(lab, bx2 - bx - Inches(0.1), 10) > 1:   # 帯は 1 行の高さ。「（続き）」が入らなければ名前だけ（題に「続き」がある）
+            lab = name
         items.append({"type": "node", "id": f"{tag}phase{k}", "role": f"区分:{name}", "x": bx, "y": y0_band, "w": bx2 - bx, "h": PHASE_H,
                       "text": lab, "style": "phase", "pt": 10})
         if k:
@@ -2640,7 +2727,7 @@ def overview_pages(procs, x, y, w, h):
             memo[(a, z, pt)] = layout_overview(procs[a:z], x, y, w, h, pt)
         return memo[(a, z, pt)]
     for k in range(1, max(1, n) + 1):
-        for pt in (12, 11, 10):
+        for pt in ((12, 11, 10) if k == 1 else (10,)):   # 分けるのは 10pt でも入らないとき。分けた枚も 10pt（枚ごとに字の大きさを変えない）
             best = None
             for cuts in itertools.combinations(range(1, n), k - 1):
                 bounds = list(zip((0,) + cuts, cuts + (n,)))
@@ -3061,19 +3148,15 @@ def front_pages(deck, root, cat, doc_id, revs):
     paras = doc_map.about_sentences(d, REF.inputs.values())
     if paras:
         s = deck.add("図・表", "この文書について")
-        tb = s.shapes.add_textbox(int(MARGIN), int(BODY_TOP), int(W - 2 * MARGIN), int(BODY_BOTTOM - BODY_TOP))
+        bw = min(W - 2 * MARGIN, cap_w(SIZES["body"]))   # 1 行 LB.BODY_MAX 字まで（オーナー指摘 115）
+        tb = s.shapes.add_textbox(int(MARGIN), int(BODY_TOP), int(bw), int(BODY_BOTTOM - BODY_TOP))
         tb.name = "この文書について"
         tf = tb.text_frame
         tf.word_wrap = True
         for i, (h_, t_) in enumerate(paras):
             p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
             p.space_after = Pt(10)
-            r = p.add_run()
-            r.text = h_ + "　"
-            _font(r, SIZES["body"], True, AI)
-            r = p.add_run()
-            r.text = human(t_)
-            _font(r, SIZES["body"])
+            _put_rich(p, [(h_ + "　", SIZES["body"], True, AI), (human(t_), SIZES["body"], False, INK)], bw - Inches(0.2))
     m = doc_map.model(cat, REFS.load_inputs(root))
     if doc_id in m["docs"]:
         # 冒頭の文は引き継ぐものまで書く。図が入らなければ文書の名前だけにし、それでも入らなければ相手の数だけにし、それでも入らなければ
@@ -3086,7 +3169,7 @@ def front_pages(deck, root, cat, doc_id, revs):
                      for w_, n_ in ((True, True), (False, True), (False, False))]
             for lay in doc_map_layouts(fm, doc_id, W - 2 * MARGIN):
                 pick = (fm, lay, texts[-1])
-                text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_) + LEAD_GAP + Pt(lay["h"]) <= TABLE_ROOM), None)
+                text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_, wide=True) + LEAD_GAP + Pt(lay["h"]) <= TABLE_ROOM), None)
                 if text is not None:
                     pick = (fm, lay, text)
                     break
@@ -3094,7 +3177,7 @@ def front_pages(deck, root, cat, doc_id, revs):
                 continue
             break
         fm, lay, text = pick
-        with with_lead(deck, text):
+        with with_lead(deck, text, wide=True):
             s = deck.add("図・表", "この文書の位置づけ")
             draw_doc_map(s, fm, lay, doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
     with with_lead(deck, REV.lead(revs)):
@@ -3355,6 +3438,17 @@ def humanize_deck(prs):
                     r.text = PEOPLE.humanize(r.text)
                 if YAML_RE.search(r.text):
                     r.text = yaml_word(r.text)
+            # 括弧ごと消えて空になった行（「（SH-12）」だけだった行）は、前の改行ごと除く（空の行を残さない）
+            for r in [r for r in para.runs if not r.text]:
+                prev = r._r.getprevious()
+                if prev is not None and prev.tag == qn("a:br"):
+                    prev.getparent().remove(prev)
+                    r._r.getparent().remove(r._r)
+            # 消した後に行が「医療機関の 」のように空白で終わるときは落とす
+            for r in para.runs:
+                nxt = r._r.getnext()
+                if r.text.endswith(" ") and (nxt is None or nxt.tag == qn("a:br")):
+                    r.text = r.text.rstrip(" ")
     for sl in prs.slides:
         for shp in sl.shapes:
             if shp.has_text_frame:
@@ -3426,8 +3520,9 @@ def r_org(deck, root, sec):
     # 会議体は名前・目的・頻度の要約だけ。出る人・時期・ここで決めることなどの詳細は会議体一覧の Excel（DOC-R13。オーナー指摘 101。2026-12-20）。
     # 出る人は「会議体の出席」の枚（役割 × 会議体）でも見られる
     if sec.get("meetings_note") and meets:
-        hh = text_h(sec["meetings_note"], W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))
-        textbox(s, MARGIN, y, W - 2 * MARGIN, hh, sec["meetings_note"], pt=SIZES["note"], color=MUTED, name="会議体の詳細の置き場所")
+        mw = min(W - 2 * MARGIN, cap_w(SIZES["note"]))   # 1 行 LB.BODY_MAX 字まで（オーナー指摘 115）
+        hh = text_h(sec["meetings_note"], mw, SIZES["note"], pad=Inches(0.04))
+        textbox(s, MARGIN, y, mw, hh, sec["meetings_note"], pt=SIZES["note"], color=MUTED, name="会議体の詳細の置き場所")
         y += hh
     heads = ["会議体", "目的", "頻度"]
     rows = [[x["name"], str(x.get("purpose", "—")), x.get("frequency", "—")] for x in meets]
@@ -4293,7 +4388,7 @@ def draw_costs(deck, costs, assumptions, detail=None, source=None, dev_total=Non
     note = "・".join(x for x in (fx_note, "注の番号は次の「費用の根拠」の表") if x)
     title = f"ランニングの費用: 年 {fmt_cell(run_y / 10000, 'money')} 万円（税抜・仮）。未計上 {tbd_n} 行"
     made = []
-    ws = [int((W - 2 * MARGIN) * k / sum(COST_W)) for k in COST_W]
+    ws = col_ws(W - 2 * MARGIN, COST_W)
     avail = (TABLE_ROOM - BODY_TOP - Inches(0.3) - HEAD_H) / ROW_SCALE
     chunks, cur, used = [], [], 0
     for i, r in enumerate(rows):
@@ -4541,7 +4636,7 @@ def r_tally(deck, root, sec):
         for rule in th.get("sort") or []:
             its = _sort_items(its, rule)
         cols = th["columns"]
-        ws = [int((W - 2 * MARGIN) * c.get("width", 1) / sum(c2.get("width", 1) for c2 in cols)) for c in cols]
+        ws = col_ws(W - 2 * MARGIN, [c.get("width", 1) for c in cols])
         trs = [[fmt_cell(_get(it, c["key"]) if c["key"] in ("id", ".") or c.get("raw") else named(_get(it, c["key"])), c.get("kind"))
                 if c.get("by") != "len" else str(len(_get(it, c["key"]) or [])) for c in cols]
                for it in its]
@@ -4725,14 +4820,14 @@ def r_points(deck, root, sec):
     order = [g for g in gorder if g in groups] + [g for g in groups if g not in gorder]
     pt = SIZES["body"]
     idpt = max(MIN_PT, SIZES["note"])
-    width = W - 2 * MARGIN
+    width = min(W - 2 * MARGIN, cap_w(pt))   # 1 行 LB.BODY_MAX 字まで（オーナー指摘 115）
     paras = []   # (種類, 文の部品, 高さ)
     prose = sec.get("style") == "prose"
     pitems = []  # 文章のとき: (区分, 文, 根拠)
     for g in order:
         if grp and not prose:
             heading = sec.get("group_labels", {}).get(g, g)
-            paras.append(("h", [(f"{heading}（{len(groups[g])}）", pt, True, AI)], text_h(heading, width, pt, pad=Inches(0.06))))
+            paras.append(("h", [(f"{heading}（{len(groups[g])}）", pt, True, AI)], text_h(heading, width - Inches(0.2), pt, pad=Inches(0.06))))
         for it in groups[g]:
             main = fmt_cell(named(_get(it, key)) if key not in ("id",) else _get(it, key))
             if main == "—" and isinstance(it, dict) and it.get("_"):
@@ -4757,7 +4852,7 @@ def r_points(deck, root, sec):
             if ids:
                 runs.append((f"  {ids}", idpt, False, MUTED))
             txt = "".join(r[0] for r in runs)
-            paras.append(("p", runs, text_h(txt, width - Inches(0.1), pt, pad=Inches(0.06))))
+            paras.append(("p", runs, text_h(txt, width - Inches(0.2), pt, pad=Inches(0.06))))
     if pitems:   # 同じ根拠（RFP の同じ節など）が続く文を 1 段落にまとめる。段落が 1 文ずつで 2〜5 つなら「第一に、」で並べる
         blocks = []
         for g, sent, ids in pitems:
@@ -4770,13 +4865,13 @@ def r_points(deck, root, sec):
         for k, (g, sents, ids) in enumerate(blocks):
             if grp and g != last_g:   # 区分の小見出し（文章のときもまとめた段落の前に）
                 heading = sec.get("group_labels", {}).get(g, g)
-                paras.append(("h", [(f"{heading}（{len(groups[g])}）", pt, True, AI)], text_h(heading, width, pt, pad=Inches(0.06))))
+                paras.append(("h", [(f"{heading}（{len(groups[g])}）", pt, True, AI)], text_h(heading, width - Inches(0.2), pt, pad=Inches(0.06))))
                 last_g = g
             runs = [((ORDINAL[k] if ordinal else "") + "".join(sents), pt, False, INK)]
             if ids:
                 runs.append((f"（{ids}）", idpt, False, MUTED))
             txt = "".join(r[0] for r in runs)
-            paras.append(("p", runs, text_h(txt, width - Inches(0.1), pt, pad=Inches(0.1))))
+            paras.append(("p", runs, text_h(txt, width - Inches(0.2), pt, pad=Inches(0.1))))
     pages, cur, used = [], [], 0
     room = BODY_BOTTOM - BODY_TOP
     for kind, runs, hh in paras:
@@ -4803,10 +4898,7 @@ def r_points(deck, root, sec):
             para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
             para.space_after = Pt((8 if prose else 4) if kind == "p" else 2)
             para.space_before = Pt(6 if (kind == "h" and i) else 0)
-            for text, rpt, bold, col in runs:
-                r = para.add_run()
-                r.text = text
-                _font(r, rpt, bold, col)
+            _put_rich(para, runs, width - Inches(0.2))   # 枠の左右の余白（既定 0.1in ずつ）の内側
 
 
 # ---------------------------------------------------------------- 画面（想定）: 画面数の要約と、使う人 → 画面 → 機能
@@ -5232,9 +5324,7 @@ def draw_escalation(slide, em, x, y, w, pt):
         for i, (t_, bold) in enumerate(((t1, True), (t2, False))):
             para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
             para.alignment = PP_ALIGN.CENTER
-            r = para.add_run()
-            r.text = human(t_)
-            _font(r, L["lpt"], bold, INK if i == 0 else MUTED)
+            _put_runs(para, human(t_), int(lw_) - Inches(0.08), L["lpt"], bold, INK if i == 0 else MUTED)   # 文節の区切りで折る（オーナー指摘 115）
     return L["h"]
 
 
@@ -5619,7 +5709,7 @@ def r_manage(deck, root, sec):
     pt, tpt = SIZES["body"] - 2, SIZES["table"]
     room_bottom = TABLE_ROOM
     pages = []   # 各枚: [(上端の y, "text", 文, pt, 色) | (y, "fig") | (y, "table", 見出し, 列, 行, 列の幅, 見出しの高さ)]。置く所は割り付けで決め、描くときはそのまま使う
-    lead_h = text_h(lead, width, pt, pad=Inches(0.06)) if lead else 0
+    lead_h = text_h(lead, min(width, cap_w(pt)) - Inches(0.08), pt, pad=Inches(0.06)) if lead else 0
     fresh = BODY_TOP + (lead_h + Inches(0.12) if lead else 0)   # 新しい枚で本文を置き始める高さ
 
     def new_page():
@@ -5630,7 +5720,7 @@ def r_manage(deck, root, sec):
         return len(pages[-1]) > (1 if lead else 0)
     y = new_page()
     for t in texts:
-        h = text_h(t, width, pt - 1, pad=Inches(0.06))
+        h = text_h(t, min(width, cap_w(pt - 1)) - Inches(0.08), pt - 1, pad=Inches(0.06))
         if y + h > room_bottom and busy():
             y = new_page()
         pages[-1].append((y, "text", t, pt - 1, INK))
@@ -5693,8 +5783,9 @@ def r_manage(deck, root, sec):
             yy = el[0]
             if el[1] == "text":
                 _, _, txt, tpt_, col = el
-                h = text_h(txt, width, tpt_, pad=Inches(0.06))
-                textbox(s, MARGIN, yy, width, h, txt, pt=tpt_, color=col, name="冒頭の文" if col == AI else "箇条書き")
+                tw_ = min(width, cap_w(tpt_))   # 文は 1 行 LB.BODY_MAX 字まで（オーナー指摘 115。割り付けと同じ幅）
+                h = text_h(txt, tw_ - Inches(0.08), tpt_, pad=Inches(0.06))
+                textbox(s, MARGIN, yy, tw_, h, txt, pt=tpt_, color=col, name="冒頭の文" if col == AI else "箇条書き")
             elif el[1] == "fig":
                 if fig == "escalation" and nodes:
                     draw_escalation(s, nodes, MARGIN, yy, width, SIZES["box"])
@@ -6005,8 +6096,7 @@ def lead_table(deck, title, lead, cols, rows, widths, align=None, detail=None, c
     lead = human(lead)
     lh = text_h(lead, width, pt, pad=Inches(0.06))
     top = BODY_TOP + lh + Inches(0.12)
-    tot = sum(widths)
-    ws = [int(width * k / tot) for k in widths]
+    ws = col_ws(width, widths)
     avail = (TABLE_ROOM - top - HEAD_H) / ROW_SCALE
     pages, cur, used = [], [], 0
     for r in [[human(c) if isinstance(c, str) else c for c in r] for r in rows]:
@@ -6522,7 +6612,7 @@ def toc_mismatches(prs) -> list[dict]:
         shapes = list(slides[n - 1].shapes)
         for k, shp in enumerate(shapes):
             if shp.name == "目次の項目":
-                t = shp.text_frame.text.strip()
+                t = shp.text_frame.text.replace("\v", "").strip()   # 段落の中の改行（文節で折った所）は見ない
                 items.add(t)
                 nxt = shapes[k + 1] if k + 1 < len(shapes) else None
                 if nxt is not None and nxt.name == "目次の頁":
@@ -6534,10 +6624,10 @@ def toc_mismatches(prs) -> list[dict]:
             continue
         if sl.slide_layout.name == "章扉":
             num = next((x.text_frame.text.strip() for x in sl.shapes if x.name == "章の番号"), "")
-            ttl = sl.shapes.title.text_frame.text.strip() if sl.shapes.title is not None else ""
+            ttl = sl.shapes.title.text_frame.text.replace("\v", "").strip() if sl.shapes.title is not None else ""
             t = f"{num}. {ttl}"
         else:
-            t = next((x.text_frame.text.strip() for x in sl.shapes if x.name == "見出し"), None)
+            t = next((x.text_frame.text.replace("\v", "").strip() for x in sl.shapes if x.name == "見出し"), None)
             if t is None:
                 out.append({"slide": n, "kind": "見出しが無い（目次の項目を出す）", "shape": "", "fatal": True})
                 continue

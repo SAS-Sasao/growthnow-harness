@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """wbs_plan — 設計以降の WBS の行（plan.yaml の wbs.items）の案を、設計の原本（なければ要件の想定）から作る（オーナー指摘 2026-12-20）。
 
-「実装の WBS は L3 が画面（もしくはモジュール）、L4 が機能名」を受けて、設計以降の工程の段の意味をそろえる:
+「実装の WBS は L3 が画面（もしくはモジュール）、L4 が機能名」と「基本設計は 1 業務レベルでまとめる。詳細設計書は記載の粒度でいい」
+（どちらもオーナー指摘 2026-12-20）を受けて、設計以降の工程の段の意味をそろえる。業務は design_books の Model.businesses と同じ分け方:
 
 | 工程       | L2 作業範囲          | L3 タスク                                     | L4 成果物                                  |
 |------------|----------------------|-----------------------------------------------|--------------------------------------------|
-| 基本設計   | 業務（共通）         | 画面（画面の無い処理は帳票・バッチ・外部 IF・モジュール）。共通は方式・一覧・データ・結合テスト仕様書 | その単位の設計書（画面設計書・機能設計書・帳票設計書・バッチ設計書・IF 設計書・エンティティ定義書）|
-| 詳細設計   | 業務（共通）         | 実装と同じ単位。共通はモジュール設計書         | 単体テスト仕様書（機能ごと）・モジュールの章 |
+| 基本設計   | 業務（共通）         | 業務。共通は方式・一覧・結合テスト仕様書       | 業務ごとの基本設計書。共通は方式設計書・一覧・結合テスト仕様書（シナリオごと） |
+| 詳細設計   | 業務（共通）         | 実装と同じ単位（画面・帳票・バッチ・外部 IF・モジュール）。共通は「データ（主題領域）」・モジュール設計書 | 詳細設計書（画面・機能・帳票・バッチ・IF）・単体テスト仕様書（機能ごと）・モジュールの章。データは物理 ER 図（主題領域ごと）・テーブル定義書・DDL |
 | 実装       | 業務（共通）         | 画面（画面の無い処理は帳票・バッチ・外部 IF・モジュール） | 機能名（画面・帳票は「画面の表示と入力」「帳票の出力」も） |
 | 結合テスト | 業務                 | 結合テストのシナリオ                           | パターン                                   |
 | 総合テスト | 業務（非機能）       | 要件                                           | 観点                                       |
@@ -186,28 +187,14 @@ class Source:
                 return s(p.get("name"))
         return ""
 
-    def business_of_fn(self, fid: str) -> str:
-        fr = self.m.fr.get(fid) or {}
-        got = self.business_of_br(fr.get("br"))
-        if got:
-            return got
-        for sc in self.m.fr_screens.values():
-            if fid in [s(x) for x in DB.as_list(sc.get("functions"))]:
-                for b in DB.as_list(sc.get("bp")):
-                    if self.m.bp.get(s(b)):
-                        return s(self.m.bp[s(b)].get("name"))
-        return "共通"
+    def groups(self) -> list[dict]:
+        """業務ごとの基本設計書の単位（design_books の Model.businesses。要件の段では想定の画面と機能要件から）。"""
+        return self.m.businesses("design" if self.mode == "design" else "req")
 
-    def business_of_screen(self, sid: str, fids: list[str]) -> str:
-        sc = self.m.fr_screens.get(sid) or {}
-        for b in DB.as_list(sc.get("bp")):
-            if self.m.bp.get(s(b)):
-                return s(self.m.bp[s(b)].get("name"))
-        for f in fids:
-            got = self.business_of_fn(f)
-            if got != "共通":
-                return got
-        return "共通"
+    def business(self, rid) -> str:
+        """その行（機能・画面・帳票・バッチ・外部 IF）の業務の名前。どの業務にも入らなければ共通。"""
+        g = self.m.business_of(rid, "design" if self.mode == "design" else "req")
+        return g["name"] if g else "共通"
 
     # 機能と単位
     def functions(self) -> list[dict]:
@@ -276,6 +263,18 @@ class Source:
             return [(s(e.get("id")), s(e.get("name"))) for e in self.m.entities]
         return [(s(f.get("id")), s(f.get("label") or f.get("name"))) for f in self.m.fr.values() if s(f.get("kind")) == "データ"]
 
+    def data_groups(self) -> list[tuple[str, str, list[tuple[str, str]]]]:
+        """詳細設計のデータの行: 主題領域ごとに (領域の ID, 名前, [(テーブルの元の ID, 名前)])。物理 ER 図は主題領域ごとに 1 枚。
+        要件の段では、データモデル（概念）の主題領域ごとの概念のエンティティ（無ければ種類がデータの機能要件を 1 つのまとまり）。"""
+        if self.mode == "design":
+            areas = self.m.data_areas()
+            return [(aid, an, [(s(e.get("id")), s(e.get("name"))) for e in self.m.entities if self.m.area_of(e) == (aid, an)]) for aid, an in areas]
+        if self.m.concepts:
+            return [(aid, s(a.get("name")) or aid, [(cid, s(c.get("name"))) for cid, c in self.m.concepts.items() if s(c.get("area")) == aid])
+                    for aid, a in self.m.areas.items()]
+        ents = self.entities()
+        return [("", "", ents)] if ents else []
+
     def modules(self) -> list[tuple[str, str]]:
         return [(s(x.get("id")), s(x.get("name"))) for x in self.m.items("modules")] if self.mode == "design" else []
 
@@ -327,29 +326,26 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
         rows.append({k: v for k, v in r.items() if v not in (None, "")})
 
     def scope_of(u):
-        """L2: ログイン・メニューの画面は共通。ほかは画面の業務か、属する機能（無ければ関わる機能）の業務。"""
+        """L2: 業務ごとの基本設計書と同じ業務（ログイン・メニューの画面は共通）。画面・帳票・バッチ・外部 IF はその行の業務、
+        モジュールと共通の処理は属する機能の業務。"""
         if u.get("hub"):
             return "共通"
-        if u["kind"] == "画面":
-            return src.business_of_screen(u["id"], u["fns"] or u["members"])
-        return next((src.business_of_fn(f) for f in u["fns"] + u["members"] if src.business_of_fn(f) != "共通"), "共通")
+        if u["id"]:
+            got = src.business(u["id"])
+            if got != "共通" or u["kind"] == "画面":
+                return got
+        return next((src.business(f) for f in u["fns"] + u["members"] if src.business(f) != "共通"), "共通")
 
     set_name = {kind: s((docs_by_each(catalog, kind) or {}).get("name")) for kind in
-                ("functions", "screens", "reports", "batches", "interfaces", "entities", "units", "migration_tools")}
-    # 基本設計
+                ("businesses", "functions", "screens", "reports", "batches", "interfaces", "entities", "units", "migration_tools")}
+    # 基本設計: L2 = 業務・L3 = 業務の基本設計・L4 = 業務ごとの基本設計書。共通は方式・一覧・結合テスト仕様書・移行設計
     if "DOC-D01" in docs:
         row("基本設計", "DOC-D01", "共通", "共通", "方式", "DOC-D01")
+    for g in src.groups():
+        row("基本設計", g["id"], "アプリ", g["name"], f"{g['name']}の基本設計", f"{set_name['businesses'] or '基本設計書'}（{g['name']}）")
     for did in LISTS:
         if did in docs:
             row("基本設計", did, "アプリ", "共通", "一覧", did)
-    for eid, en in src.entities():
-        row("基本設計", eid, "アプリ", "共通", "データ", f"{set_name['entities'] or 'エンティティ定義書'}（{en}）")
-    for u in units:
-        sc, task = scope_of(u), unit_label(u)
-        if u["doc"]:
-            row("基本設計", u["id"], "アプリ", sc, task, f"{set_name[u['doc']] or u['kind'] + '設計書'}（{u['name']}）")
-        for f in u["fns"]:
-            row("基本設計", f, "アプリ", sc, task, f"{set_name['functions'] or '機能設計書'}（{fname[f]}）")
     for it in src.scenarios():
         row("基本設計", s(it.get("id")), "アプリ", "共通", "結合テスト仕様書", f"結合テスト仕様書（{s(it.get('name'))}）")
     # 移行（オーナー 2026-12-20 昼「設計の中に移行ツールの設計が入っていないかも」）: L3 = 移行設計・移行ツール・移行のリハーサル
@@ -359,14 +355,29 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
         for did in ("DOC-D04", "DOC-D10"):
             if did in docs:
                 row("基本設計", did, "アプリ", "共通", "移行設計", did)
-    # 詳細設計
-    for t in tools:   # 移行ツール設計書（1 ツール 1 ファイル）
-        row("詳細設計", s(t.get("id")), "アプリ", "共通", "移行ツール", f"{set_name['migration_tools'] or '移行ツール設計書'}（{s(t.get('name'))}）")
+    # 詳細設計: L3 = 実装と同じ単位・L4 = 1 件ごとの詳細設計書と単体テスト仕様書。
+    # 共通はデータ（物理データモデル: 主題領域ごとに L3、物理 ER 図とテーブル定義書。終わりに DDL）とモジュール設計書
+    groups = src.data_groups()
+    for aid, an, ents in groups:
+        task = f"データ（{an}）" if an else "データ"
+        if "DOC-D19" in docs and ents:
+            row("詳細設計", f"ER:{aid or 'その他'}", "アプリ", "共通", task, f"物理 ER 図（{an}）" if an else "物理 ER 図")
+        for eid, en in ents:
+            row("詳細設計", eid, "アプリ", "共通", task, f"{set_name['entities'] or 'テーブル定義書'}（{en}）")
+    if groups:
+        row("詳細設計", "DDL", "アプリ", "共通", "データ", "DDL（表の作成の文）")
+    for t in tools:   # 移行ツール詳細設計書（1 ツール 1 ファイル）
+        row("詳細設計", s(t.get("id")), "アプリ", "共通", "移行ツール", f"{set_name['migration_tools'] or '移行ツール詳細設計書'}（{s(t.get('name'))}）")
     for mid, mn in src.modules():
         row("詳細設計", mid, "アプリ", "共通", "モジュール設計書", f"モジュール設計書（{mn}）")
     for u in units:
+        sc, task = scope_of(u), unit_label(u)
+        if u["doc"]:
+            row("詳細設計", u["id"], "アプリ", sc, task, f"{set_name[u['doc']] or u['kind'] + '詳細設計書'}（{u['name']}）")
+        # 機能の key: 単体テスト仕様書は前の版と同じ dd:FN-001、機能詳細設計書は dd:FD:FN-001（前の版の行の意味を変えない）
         for f in u["fns"]:
-            row("詳細設計", f, "アプリ", scope_of(u), unit_label(u), f"{set_name['units'] or '単体テスト仕様書'}（{fname[f]}）")
+            row("詳細設計", f"FD:{f}", "アプリ", sc, task, f"{set_name['functions'] or '機能詳細設計書'}（{fname[f]}）")
+            row("詳細設計", f, "アプリ", sc, task, f"{set_name['units'] or '単体テスト仕様書'}（{fname[f]}）")
     # 実装
     for u in units:
         sc, task = scope_of(u), unit_label(u)
@@ -388,7 +399,7 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
     # 結合テスト: L3 = シナリオ・L4 = パターン
     for it in src.scenarios():
         fns = [s(x) for x in DB.as_list(it.get("fn"))]
-        sc = next((src.business_of_fn(f) for f in fns if src.business_of_fn(f) != "共通"), "共通")
+        sc = next((src.business(f) for f in fns if src.business(f) != "共通"), "共通")
         for p in it.get("patterns") or []:
             if isinstance(p, dict):
                 row("結合テスト", f"{s(it.get('id'))}:{s(p.get('id'))}", "アプリ", sc, s(it.get("name")), s(p.get("name")))

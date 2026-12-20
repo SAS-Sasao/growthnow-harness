@@ -3,13 +3,13 @@
 移行計画書（DOC-P03。要件定義）から下を、設計の 3 つの文書でつなぐ:
   基本設計 移行設計書（DOC-D04。HTML・PowerPoint）  原本 docs/02-design/08-migration/migration-design.yaml
   基本設計 データ移行の対応表（DOC-D10。Excel・HTML）  原本 docs/02-design/08-migration/migration-mapping.yaml
-  詳細設計 移行ツール設計書（DOC-D27。1 ツール 1 ファイルの Excel） 原本 docs/02-design/08-migration/migration-tools.yaml
+  詳細設計 移行ツール詳細設計書（DOC-D27。1 ツール 1 ファイルの Excel） 原本 docs/02-design/08-migration/migration-tools.yaml
 
 ID: 移行するデータのまとまり MS-NN・変換のルール MR-NN・コードの読み替え MC-NN・移行ツール MIG-NN・対応表の行 MAP-NNN。
 移行計画のデータの行は MP-NN（migration-plan.yaml の data の id）。新の側はエンティティ（specs/design/{業務}/entities の EN-NNN）と属性。
 
 移行設計書の節の組み立ては tools/plan_docs.py と同じ（文＋表。kind は migdesign）。この module は節の定義・組み立てた行・
-検査（spec_check の Z5）を持ち、plan_docs の KINDS に登録される。対応表と移行ツール設計書の Excel は tools/design_books.py の
+検査（spec_check の Z5）を持ち、plan_docs の KINDS に登録される。対応表と移行ツール詳細設計書の Excel は tools/design_books.py の
 view（mig_map）と個別の設計書（migration_tools）が作る。
 """
 from __future__ import annotations
@@ -57,10 +57,10 @@ SECTIONS: list[dict] = [
                                             ("id", "ID")])]},
     {"key": "tools", "title": "移行ツールの構成",
      "read": "抽出・変換・投入・照合の 4 つの役割ごとに、移行ツールを決める。図で流れの順をつかみ、表で各ツールの入力と出力を確かめる。"
-             "ツールごとの処理の手順は移行ツール設計書にある",
+             "ツールごとの処理の手順は移行ツール詳細設計書にある",
      "texts": [], "lists": [],
      "tables": [("_md_tools", "移行ツール", [("name", "ツール"), ("kind", "役割"), ("_sets", "扱うまとまり"), ("input", "入力"), ("output", "出力"),
-                                           ("_book", "移行ツール設計書"), ("id", "ID")])],
+                                           ("_book", "移行ツール詳細設計書"), ("id", "ID")])],
      "figure": "mig_tools"},
     {"key": "steps", "title": "移行の手順とリハーサル",
      "read": "移行の当日にツールをどの順で流すか、各段にかかる時間の見込みを決める。同じ手順を移行リハーサルで通す",
@@ -452,5 +452,5 @@ def check_tools(doc: dict, data: dict | None, soft: str) -> list[tuple[str, str,
             out.append(("warn", CODE, f"移行ツール「{_s(tools[i].get('name')) or i}」の起動・手順・やり直し・照合の文に ID がある（ほかのツールは名前で書く）"))
     for i, t in tools.items():
         if i not in det:
-            out.append((soft, CODE, f"移行ツール「{_s(t.get('name')) or i}」の設計（移行ツール設計書の元）が無い"))
+            out.append((soft, CODE, f"移行ツール「{_s(t.get('name')) or i}」の設計（移行ツール詳細設計書の元）が無い"))
     return out

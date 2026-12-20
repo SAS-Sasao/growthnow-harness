@@ -6,9 +6,10 @@
   A  問合せの候補（§4.6 設計に要る項目の欠け・曖昧な言葉）
   T  用語（§4.7）。T4 名前の決まり（業務・業務の区分・機能・画面・帳票・バッチ・外部 IF の名前が業務用語の複合名詞でない。
      「受注の受け付け」の形・文の形。tools/naming.py。警告）
-  D  設計書のつながり（§5.4）。個別の設計書の中身（オーナー 2026-12-20）: D4 画面設計書（項目・動き・メッセージ）/
-     D5 IF 設計書（項目の対応・エラー・再送）/ D6 結合テスト（シナリオ・パターン・期待値・IF の網羅）/
-     D7 機能設計書・バッチ設計書（入力・処理・出力・失敗の扱い）
+  D  設計書のつながり（§5.4）。詳細設計書の中身（オーナー 2026-12-20）: D4 画面詳細設計書（項目・動き・メッセージ）/
+     D5 IF 詳細設計書（項目の対応・エラー・再送）/ D6 結合テスト（シナリオ・パターン・期待値・IF の網羅）/
+     D7 機能詳細設計書・バッチ詳細設計書（入力・処理・出力・失敗の扱い）/
+     D8 業務ごとの基本設計書の分け方（業務に入らず共通に落ちる機能・画面）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
@@ -602,14 +603,14 @@ def check_design(repo: Repo, rep: Report):
 
 
 def check_screen_details(repo: Repo, rep: Report):
-    """D4 画面設計書の中身: 項目・動き（ボタン・イベント）・メッセージ。動きの行き先とメッセージの参照は実在すること。"""
+    """D4 画面詳細設計書の中身: 項目・動き（ボタン・イベント）・メッセージ。動きの行き先とメッセージの参照は実在すること。"""
     listed = {s.get("id"): s for s in items_of(repo.d("screens.yaml"))}
     if not listed:
         return
     for sid in listed:
         det = repo.screens.get(sid)
         if det is None:
-            rep.warn("D4", repo.dp("screens.yaml"), f"{sid} に画面の詳細（項目・動き・メッセージ）が無い（画面設計書が一覧の行だけになる）")
+            rep.warn("D4", repo.dp("screens.yaml"), f"{sid} に画面の詳細（項目・動き・メッセージ）が無い（画面詳細設計書が一覧の行だけになる）")
             continue
         where = det["_file"]
         if not det.get("fields"):
@@ -630,7 +631,7 @@ def check_screen_details(repo: Repo, rep: Report):
 
 
 def check_interface_details(repo: Repo, rep: Report):
-    """D5 IF 設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。"""
+    """D5 IF 詳細設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。"""
     for itf in items_of(repo.d("interfaces.yaml")):
         iid = itf.get("id")
         if not itf.get("fields"):
@@ -671,15 +672,39 @@ def check_integration_tests(repo: Repo, rep: Report):
 
 
 def check_function_details(repo: Repo, rep: Report):
-    """D7 機能設計書・バッチ設計書の中身: 入力・処理・出力（バッチは失敗の扱いと再実行）。"""
+    """D7 機能詳細設計書・バッチ詳細設計書の中身: 入力・処理・出力（バッチは失敗の扱いと再実行）。"""
     for f in items_of(repo.d("functions.yaml")):
         lack = [n for k, n in (("input", "入力"), ("process", "処理"), ("output", "出力")) if empty(f.get(k))]
         if lack:
-            rep.warn("D7", repo.dp("functions.yaml"), f"{f.get('id')} に{'・'.join(lack)}が無い（機能設計書のシートが空になる）")
+            rep.warn("D7", repo.dp("functions.yaml"), f"{f.get('id')} に{'・'.join(lack)}が無い（機能詳細設計書のシートが空になる）")
     for b in items_of(repo.d("batches.yaml")):
         lack = [n for k, n in (("process", "処理の手順"), ("errors", "失敗の扱い"), ("rerun", "再実行の仕方")) if empty(b.get(k))]
         if lack:
             rep.warn("D7", repo.dp("batches.yaml"), f"{b.get('id')} に{'・'.join(lack)}が無い")
+
+
+def check_business_groups(repo: Repo, rep: Report):
+    """D8 業務ごとの基本設計書の分け方（tools/design_books.py の Model.businesses と同じ判定）: 機能と画面は要件の業務に入れる。
+    ログイン・メニューの画面ではないのに共通に落ちたもの（機能要件に業務要件が無い・画面に業務が無い）を警告で出す。
+    行に business（業務の名前）を書くか、機能要件の br・画面の bp をつなげば業務に入る。"""
+    if not items_of(repo.d("functions.yaml")) or not repo.catalog:
+        return
+    import design_books as DB
+    m = DB.Model(repo.root, repo.catalog, repo.project)
+    common = next((g for g in m.businesses() if g["id"] == DB.COMMON), None)
+    if not common or not m.bp:
+        return
+    hub = {s for s in common["screens"] if any(h in m.name(s) for h in ("ログイン", "メニュー")) or
+           DB._screen_type(m, next((x for x in m.items("screens") if str(x.get("id")) == s), {})) in DB.HUB_TYPES}
+    for kind, stem, label in (("functions", "functions.yaml", "機能"), ("screens", "screens.yaml", "画面")):
+        for rid in common[kind]:
+            if rid in hub:
+                continue
+            x = next((y for y in m.items(kind) if str(y.get("id")) == rid), {})
+            if str(x.get("business") or "") == DB.COMMON:
+                continue   # 共通と書いた行
+            rep.warn("D8", repo.dp(stem), f"{label} {rid}（{m.name(rid)}）がどの業務にも入らず、共通の基本設計書に入る"
+                     "（機能要件に業務要件をつなぐか、画面に業務を書くか、行に business で業務の名前を書く）")
 
 
 def parse_features(repo: Repo, rep: Report):
@@ -901,7 +926,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
              "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "issue_flow", "risk_flow", "subsystems",
-             "v_model", "migration", "cutover", "design_screen_flow", "er", "data_flow",
+             "v_model", "migration", "cutover", "design_screen_flow", "er", "er_physical", "data_flow",
              "environments", "data_areas", "data_area", "mig_tools")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
@@ -1689,6 +1714,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_interface_details(repo, rep)
     check_integration_tests(repo, rep)
     check_function_details(repo, rep)
+    check_business_groups(repo, rep)
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep, release)
     if build:

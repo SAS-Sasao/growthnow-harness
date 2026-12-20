@@ -1,7 +1,7 @@
-"""移行設計書・データ移行の対応表・移行ツール設計書（tools/mig_design.py。オーナー指摘 2026-12-20 昼「設計の中に移行ツールの設計が入っていないかも」）。
+"""移行設計書・データ移行の対応表・移行ツール詳細設計書（tools/mig_design.py。オーナー指摘 2026-12-20 昼「設計の中に移行ツールの設計が入っていないかも」）。
 
 移行計画書（要件定義）のデータの行を、移行のまとまり・移行ツール（抽出・変換・投入・照合）・対応表に下ろす。
-節は文＋表（plan_docs と同じ組み立て）、対応表と移行ツール設計書は Excel、spec_check の Z5 が欠けとつながりを見る。
+節は文＋表（plan_docs と同じ組み立て）、対応表と移行ツール詳細設計書は Excel、spec_check の Z5 が欠けとつながりを見る。
 移行のテストは、移行リハーサルを全体テスト計画の段、移行ツールのつなぎを結合テストのシナリオ（migration）に置く。
 """
 import copy
@@ -153,7 +153,7 @@ def test_移行ツールの設計はツールごとにそろい_知らないツ�
     res = MD.check(DESIGN, data(**{"migration-tools": t}))
     assert any("やり直し" in x for x in codes(res)) and any("MIG-09" in x for x in codes(res, "error"))
     t["items"] = t["items"][1:3]
-    assert any("設計（移行ツール設計書の元）が無い" in x for x in codes(MD.check(DESIGN, data(**{"migration-tools": t}))))
+    assert any("設計（移行ツール詳細設計書の元）が無い" in x for x in codes(MD.check(DESIGN, data(**{"migration-tools": t}))))
 
 
 def test_移行のテストは全体テスト計画の段と結合テストのシナリオに置く():
@@ -202,7 +202,7 @@ def test_移行ツールの図は役割の順に並び_原本が無ければ理�
 
 
 # ---------------------------------------------------------------- 目録・WBS・Excel
-def test_目録は基本設計に移行設計書と対応表_詳細設計に移行ツール設計書を置き_移行計画書から受ける():
+def test_目録は基本設計に移行設計書と対応表_詳細設計に移行ツール詳細設計書を置き_移行計画書から受ける():
     cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
     docs = {d["id"]: d for d in cat["documents"]}
     assert docs["DOC-D04"]["phase"] == "基本設計" and set(docs["DOC-D04"]["formats"]) == {"html", "pptx"}
@@ -223,7 +223,7 @@ def _case(tmp_path):
     return make(tmp_path, files)
 
 
-def test_対応表と移行ツール設計書の_Excel(tmp_path):
+def test_対応表と移行ツール詳細設計書の_Excel(tmp_path):
     pytest.importorskip("openpyxl")
     from openpyxl import load_workbook
     root = _case(tmp_path)
@@ -235,7 +235,7 @@ def test_対応表と移行ツール設計書の_Excel(tmp_path):
     assert r[4] == "医療機関" and r[5] == "医療機関コード（customer_code）"
     assert [x[-1] for x in DB.view_rows(m, "mig_unmapped")[1]] == ["MAP-002"]
     assert next(r for r in rows if r[-1] == "MAP-005")[6] == "読み替え（受注の状態）"   # ルールとコードは ID でなく名前で付く
-    assert m.name("MIG-02") == "変換" and m.file_of("MIG-02").endswith("移行ツール設計書/MIG-02_変換.xlsx")
+    assert m.name("MIG-02") == "変換" and m.file_of("MIG-02").endswith("移行ツール詳細設計書/MIG-02_変換.xlsx")
     d = next(x for x in cat["documents"] if x["id"] == "DOC-D27")
     files, warns = DB.build_each(m, d, tmp_path / "out", "2026-12-20", "v1案")
     assert warns == [] and len(files) == 4
@@ -256,7 +256,7 @@ def test_WBS_の行に移行設計_移行ツール_移行のリハーサルが�
     rows, _, _ = W.proposals(root, plan, cat, "design")
     keys = {r["key"]: r for r in rows}
     assert keys["bd:DOC-D04"]["task"] == "移行設計" and "bd:DOC-D10" in keys
-    assert keys["dd:MIG-01"]["deliverable"] == "移行ツール設計書（読み込み）" and keys["impl:MIG-04"]["deliverable"] == "照合"
+    assert keys["dd:MIG-01"]["deliverable"] == "移行ツール詳細設計書（読み込み）" and keys["impl:MIG-04"]["deliverable"] == "照合"
     assert [keys[k]["deliverable"] for k in ("mig:R1", "mig:R2")] == ["1 回目", "2 回目"] and keys["mig:R1"]["phase"] == "3"
     req, _, _ = W.proposals(root, plan, cat, "req")
     assert any(r["key"] == "impl:MIG" for r in req)

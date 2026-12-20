@@ -52,9 +52,9 @@ legend:
     I: インフラ
   numbers:
     "00": その工程の文書をまとめた 1 冊
-    01-09: 主な文書
+    01-09: 主な文書（業務ごとの基本設計書 DOC-D03 は 1 業務 1 ファイルで、成果物一覧には「基本設計書（N 件）」の 1 行にまとめ、業務の一覧へリンクする）
     10-19: 一覧・台帳
-    20-29: 1 件 1 ファイルの個別の文書（一覧の行ごとに 1 ファイル。例 機能設計書の FN-001_受注登録.xlsx）。成果物一覧には「機能設計書（26 件）」の 1 行にまとめ、一覧へリンクする
+    20-29: 1 件 1 ファイルの個別の文書（一覧の行ごとに 1 ファイル。例 機能詳細設計書の FN-001_受注登録.xlsx）。成果物一覧には「機能詳細設計書（26 件）」の 1 行にまとめ、一覧へリンクする
     90-99: 補助
   forms:
     なし: 自前の様式（HTML・PowerPoint。Word は案件が formats に docx を書いたときだけ）
@@ -146,6 +146,7 @@ documents:
       - {who: 開発側の設計の担当, why: 機能要件と設計の前提になる業務の流れと決まりを知る}
     feeds:
       - {to: DOC-R02, what: 業務要件から機能要件・非機能要件を起こす}
+      - {to: DOC-D03, what: 業務の単位を、業務ごとの基本設計書の単位にする}
       - {to: DOC-R00-DS, what: 同じ原本を公的な様式で出す}
     file_name: 業務要件定義書
     stage: 要件定義
@@ -257,15 +258,15 @@ documents:
     formerly: [DOC-REQ-SYS]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: システム要件定義書
     summary: "システムで何を実現するか。システム化の範囲、機能要件、想定の画面一覧（画面数と各画面の機能）、非機能要件、アーキテクチャ全体図、技術スタックの案、未決と問合せ"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "業務要件を実現するために、システムが何をするか（機能・画面・非機能・方式の案）を決める文書である。業務の変え方は業務要件定義書に、どう作るかは設計の文書（方式設計書・機能設計書・画面設計書など）に任せる。"
+    purpose: "業務要件を実現するために、システムが何をするか（機能・画面・非機能・方式の案）を決める文書である。業務の変え方は業務要件定義書に、どう作るかは設計の文書（方式設計書・機能詳細設計書・画面詳細設計書など）に任せる。"
     readers:
       - {who: 発注元の PM と情報システムの担当, why: システム化の範囲・機能・非機能が要求と合っているかを確かめ、承認する}
       - {who: 開発側の設計と開発の担当, why: 設計で確定する機能・画面・方式の前提を知る}
       - {who: 見積をする人, why: 画面と機能の数（規模）を見積の前提として使う}
     feeds:
       - {to: DOC-D01, what: 非機能要件と方式・技術の案を方式設計で確定する}
+      - {to: DOC-D03, what: 機能要件と想定の画面を、業務ごとにまとめて設計する（画面一覧の元にもなる）}
       - {to: DOC-D11, what: 機能要件を機能の設計にする}
-      - {to: DOC-D13, what: 想定の画面を画面の設計にする}
       - {to: DOC-D15, what: 外部 IF の機能要件を IF の設計にする}
       - {to: DOC-R11-IPA, what: 非機能要件の全件を活用シートに出す}
       - {to: DOC-R00-DS, what: 同じ原本を公的な様式で出す}
@@ -531,16 +532,18 @@ documents:
     parts:
       - {part: "1", name: 決定, lead: "決まったことを時系列で示す。決めた日・決めた人・根拠・影響する要件を表で引く。", expects: [docs/00-project/decisions.yaml], figures: [], no_figure: "決定の時系列の記録"}
 
-  # ---------------------------------------------------------------- 基本設計・詳細設計の成果物（オーナー指摘 2026-12-20「基本設計書 1 冊だけは誤り」）
-  # 一覧（DOC-D11〜D18）は HTML と Excel。個別の設計書（DOC-D21〜D26・DOC-T04）は 1 件 1 ファイルの Excel（each。tools/design_books.py）。
+  # ---------------------------------------------------------------- 基本設計・詳細設計の成果物（オーナー指摘 2026-12-20「基本設計書 1 冊だけは誤り」
+  # 「基本設計は 1 業務レベルでまとめて。受注／在庫／○○マスタみたいな。詳細設計書は記載の粒度でいい」）
+  # 基本設計: 方式設計書（DOC-D01）・業務ごとの基本設計書（DOC-D03。1 業務 1 ファイルの Excel）・一覧（DOC-D11〜D18。HTML と Excel）・移行設計書（DOC-D04）とデータ移行の対応表（DOC-D10）・結合テスト仕様書（DOC-T03）。
+  # 詳細設計: モジュール設計書（DOC-D02）・1 件 1 ファイルの詳細設計書（DOC-D21〜D27。D27 は移行ツール詳細設計書）・テーブル一覧（DOC-D19）・単体テスト仕様書（DOC-T04）（each。tools/design_books.py）。
   # each: {of: 一覧の種類, list: 一覧の文書, folder: deliverables/{工程}/ の下のフォルダ}。ファイルは {行の ID}_{名前}.xlsx。
-  # 成果物一覧には個別のファイルを 1 行ずつ並べず「機能設計書（26 件）」の 1 行にまとめ、一覧へリンクする。
+  # 成果物一覧には個別のファイルを 1 行ずつ並べず「機能詳細設計書（26 件）」の 1 行にまとめ、一覧へリンクする。
   # 章の view: 生成器が組む表（tools/design_books.py の VIEWS）。原本の YAML をそのまま並べず、名前を主にし、個別の設計書へのリンクを付ける。
   - id: DOC-D01
     formerly: [DOC-BD]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 方式設計書
     summary: "システムをどういう方式で作るか。方式の全体（構成要素と受け持ち）、横断的な決め事、諸元、技術スタック（確定）、方式の決定（ADR）"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "システム全体をどういう方式で作るか（構成要素の分け方・横断的な決め事・諸元・確定した技術）を決め、機能・画面・データの設計の前提をそろえるための設計書である。機能ごとの中身は機能設計書・画面設計書などの個別の設計書に任せる。"
+    purpose: "システム全体をどういう方式で作るか（構成要素の分け方・横断的な決め事・諸元・確定した技術）を決め、機能・画面・データの設計の前提をそろえるための設計書である。業務ごとの機能・画面は業務ごとの基本設計書に、1 件ごとの詳しい中身は詳細設計書に任せる。"
     readers:
       - {who: 開発側の設計と開発の担当, why: 機能・画面・データを設計する前提となる方式と技術を知る}
       - {who: 発注元の情報システムの担当, why: 方式と技術が非機能要件と合っているかを確かめ、承認する}
@@ -548,11 +551,11 @@ documents:
     phase: 基本設計
     feeds:
       - {to: DOC-D02, what: 方式の層に沿ってモジュールを分ける}
-      - {to: DOC-D11, what: 横断的な決め事（認証・ログ・エラー）を機能の前提にする}
+      - {to: DOC-D03, what: 横断的な決め事（認証・ログ・エラー）を業務の設計の前提にする}
     file_name: 方式設計書
     stage: 設計
     formats: [html, pptx]   # pptx は templates/slides/d01.yaml（Word はやめた。2026-12-19 オーナー決定）
-    template: 自前の様式（HTML と PowerPoint。templates/slides/d01.yaml）。0.2.x の「基本設計書」の方式・技術の章を移し、機能・画面・IF・データは一覧と個別の設計書に分けた（2026-12-20）
+    template: 自前の様式（HTML と PowerPoint。templates/slides/d01.yaml）。0.2.x の「基本設計書」の方式・技術の章を移し、機能・画面・IF・データは業務ごとの基本設計書・一覧・詳細設計書に分けた（2026-12-20）
     parts:
       - part: "1"
         name: 方式の全体
@@ -561,7 +564,7 @@ documents:
         view: arch_containers
         figures:
           - {kind: architecture, purpose: "確定した方式の全体（層と構成要素）。要件定義の図からの変わり目は橙の札", detail: "下の構成要素の表"}
-      - {part: "2", name: 横断的な決め事, lead: "認証・ログ・エラーの扱いなど、どの機能でも同じに守る決め事を示す。機能設計書はこの決め事を前提に書く。", expects: [docs/02-design/00-architecture/architecture.yaml], view: arch_crosscutting, figures: [], no_figure: "決め事の一覧。文で読む方が分かりやすい"}
+      - {part: "2", name: 横断的な決め事, lead: "認証・ログ・エラーの扱いなど、どの機能でも同じに守る決め事を示す。機能詳細設計書はこの決め事を前提に書く。", expects: [docs/02-design/00-architecture/architecture.yaml], view: arch_crosscutting, figures: [], no_figure: "決め事の一覧。文で読む方が分かりやすい"}
       - {part: "3", name: 諸元, lead: "件数・利用者数・データ量など、方式の大きさを決める数を示す。根拠の非機能要件を並べて読む。", expects: [docs/02-design/00-architecture/architecture.yaml], view: arch_sizing, figures: [], no_figure: "数の一覧。比べるのは表で足りる"}
       - {part: "4", name: 技術スタック（確定）, lead: "確定した技術と版を層ごとに示す。要件定義の案から変えたものは決定の記録に理由がある。", expects: [docs/02-design/00-architecture/tech-stack.yaml], view: tech_stack, figures: [], no_figure: "確定した技術と版の一覧。全体での位置は 1 章の図"}
       - {part: "5", name: 方式の決定（ADR）, lead: "方式について決めたことを、背景・選んだ案・その結果の組で示す。後から方式を変えるときは、ここに新しい決定を足す。", expects: [docs/02-design/00-architecture/architecture.yaml], view: adr, figures: [], no_figure: "決定ごとの文。比べた案は各行の選択肢の欄"}
@@ -584,10 +587,30 @@ documents:
       - {part: "1", name: モジュール構成, lead: "モジュールを層ごとに示す。依存する先の列で、頼ってよい向きを確かめる（業務の中心の層は何にも頼らない）。", expects: [docs/02-design/05-modules/modules.yaml], view: modules, figures: [], no_figure: "モジュールの一覧と依存の向き。層の図は方式設計書の 1 章"}
       - {part: "2", name: 主要なクラス, lead: "モジュールごとの主要なクラスを示す。用語の列は用語集の言葉で、業務の言葉とクラスの名前の対応を確かめる。", expects: [docs/02-design/05-modules/modules.yaml], view: classes, figures: [], no_figure: "クラスの一覧。細かいクラスの図はコードから作る"}
 
+  - id: DOC-D03
+    name: 基本設計書
+    summary: "業務ごとの基本設計書（1 業務 1 ファイル）。業務の概要（機能・画面・帳票・バッチ・外部 IF・データの一覧と要件との対応）・機能（処理の概要・入出力・業務ルール）・画面（項目・遷移）・帳票・バッチ・外部 IF・データ（使うエンティティと CRUD）"
+    purpose: "1 つの業務（受注・在庫・医療機関マスタなど）について、システムが何をするか（機能・画面・帳票・バッチ・外部 IF・使うデータ）をまとめ、発注元と合意するための設計書である。入力のチェック・決定表・項目の型と桁などの詳しい中身は、1 件ごとの詳細設計書に任せる。"
+    readers:
+      - {who: 発注元の業務の担当, why: 自分の業務で、システムが何をするかを業務の単位で確かめ、承認する}
+      - {who: 開発側の設計の担当, why: 業務の中の機能・画面のつながりを知り、詳細設計書に進む}
+      - {who: テストの担当, why: 業務の流れの中の機能のつながりから、結合テストのシナリオを確かめる}
+    phase: 基本設計
+    feeds:
+      - {to: DOC-D21, what: 業務ごとの機能・画面などを 1 件ずつ詳しくする}
+    each: {of: businesses, list: DOC-D03, folder: 基本設計書}
+    file_name: 基本設計書_業務の一覧
+    map_name: 基本設計書（業務ごと）
+    stage: 設計
+    formats: [html, xlsx]   # html は業務の一覧（各業務の基本設計書へのリンク）。xlsx は業務ごとに 1 ファイル（deliverables/30-design/基本設計書/{業務の ID}_{業務}.xlsx）
+    template: 自前の様式（Excel。1 業務 1 ファイル。業務は要件の業務の単位で、名前に「マスタ」を含む業務は画面ごと（医療機関マスタ・商品マスタなど）に分ける。ログイン・メニュー・業務をまたぐものは「共通」）
+    parts:
+      - {part: "1", name: 業務の一覧, lead: "業務ごとの基本設計書の一覧を示す。行の業務に入る機能・画面・帳票・バッチ・外部 IF と使うデータを確かめ、基本設計書の列から各業務の Excel を開く。", view: businesses, figures: [], no_figure: "業務と設計の単位の一覧。業務の流れの図は業務要件定義書"}
+
   - id: DOC-D11
     name: 機能一覧
-    summary: "作る機能の一覧。機能ごとの処理の概要・使う画面・バッチ・業務ルールと、機能設計書・単体テスト仕様書へのリンク"
-    purpose: "作る機能をすべて並べ、機能ごとの設計書（機能設計書）と単体テスト仕様書の入口にするための一覧である。"
+    summary: "作る機能の一覧。機能ごとの処理の概要・使う画面・バッチ・業務ルールと、機能詳細設計書・単体テスト仕様書へのリンク"
+    purpose: "作る機能をすべて並べ、機能ごとの設計書（機能詳細設計書）と単体テスト仕様書の入口にするための一覧である。"
     readers:
       - {who: 開発側の設計と開発の担当, why: 作る機能の全体と、各機能の設計書の場所を知る}
       - {who: 発注元の情報システムの担当, why: 機能要件がすべて設計に入っているかを確かめる}
@@ -599,13 +622,13 @@ documents:
     stage: 設計
     formats: [html, xlsx]
     xlsx: design
-    template: 自前の様式（HTML と Excel。各行から機能設計書・単体テスト仕様書の Excel へリンク）
+    template: 自前の様式（HTML と Excel。各行から機能詳細設計書・単体テスト仕様書の Excel へリンク）
     parts:
-      - {part: "1", name: 機能一覧, lead: "作る機能を、処理の概要・使う画面・バッチ・業務ルールの組で示す。機能ごとの詳細は右の列の機能設計書を開いて読む。", expects: [docs/02-design/01-functions/functions.yaml], view: functions, figures: [], no_figure: "機能の一覧。業務の流れは業務要件定義書の業務フロー、画面のつながりは画面一覧の遷移図"}
+      - {part: "1", name: 機能一覧, lead: "作る機能を、処理の概要・使う画面・バッチ・業務ルールの組で示す。機能ごとの詳細は右の列の機能詳細設計書を開いて読む。", expects: [docs/02-design/01-functions/functions.yaml], view: functions, figures: [], no_figure: "機能の一覧。業務の流れは業務要件定義書の業務フロー、画面のつながりは画面一覧の遷移図"}
 
   - id: DOC-D12
     name: バッチ一覧
-    summary: "決まった時刻やきっかけで動く処理の一覧。起動の条件・入力・出力と、バッチ設計書へのリンク"
+    summary: "決まった時刻やきっかけで動く処理の一覧。起動の条件・入力・出力と、バッチ詳細設計書へのリンク"
     purpose: "人の操作を待たずに動く処理（バッチ）をすべて並べ、いつ何を読んで何を作るかを見渡すための一覧である。"
     readers:
       - {who: 開発の担当, why: 作るバッチと、各バッチの設計書の場所を知る}
@@ -617,14 +640,14 @@ documents:
     stage: 設計
     formats: [html, xlsx]
     xlsx: design
-    template: 自前の様式（HTML と Excel。各行からバッチ設計書へリンク）
+    template: 自前の様式（HTML と Excel。各行からバッチ詳細設計書へリンク）
     parts:
-      - {part: "1", name: バッチ一覧, lead: "バッチを、起動の条件・入力・出力の組で示す。処理の手順と失敗のときの扱いは右の列のバッチ設計書にある。", expects: [docs/02-design/01-functions/batches.yaml], view: batches, figures: [], no_figure: "バッチの一覧。いつ動くかは起動の列で比べる"}
+      - {part: "1", name: バッチ一覧, lead: "バッチを、起動の条件・入力・出力の組で示す。処理の手順と失敗のときの扱いは右の列のバッチ詳細設計書にある。", expects: [docs/02-design/01-functions/batches.yaml], view: batches, figures: [], no_figure: "バッチの一覧。いつ動くかは起動の列で比べる"}
 
   - id: DOC-D13
     name: 画面一覧
-    summary: "画面の一覧と画面遷移図。画面ごとの使う人・載る機能・次の画面と、画面設計書へのリンク"
-    purpose: "作る画面をすべて並べ、画面どうしのつながり（遷移）を図で示し、画面ごとの設計書（画面設計書）の入口にするための一覧である。"
+    summary: "画面の一覧と画面遷移図。画面ごとの使う人・載る機能・次の画面と、画面詳細設計書へのリンク"
+    purpose: "作る画面をすべて並べ、画面どうしのつながり（遷移）を図で示し、画面ごとの設計書（画面詳細設計書）の入口にするための一覧である。"
     readers:
       - {who: 発注元の業務の担当, why: 業務で使う画面がそろっているか、画面の行き来が業務の順と合っているかを確かめる}
       - {who: 開発の担当, why: 作る画面と、各画面の設計書の場所を知る}
@@ -635,7 +658,7 @@ documents:
     stage: 設計
     formats: [html, xlsx]
     xlsx: design
-    template: 自前の様式（HTML と Excel。各行から画面設計書へリンク）
+    template: 自前の様式（HTML と Excel。各行から画面詳細設計書へリンク）
     parts:
       - part: "1"
         name: 画面遷移図
@@ -644,11 +667,11 @@ documents:
         view: transitions
         figures:
           - {kind: design_screen_flow, purpose: "画面がどの順につながるか（ログイン → メニュー → 各画面）", detail: "下の遷移の表"}
-      - {part: "2", name: 画面一覧, lead: "画面を、使う人・載る機能・次の画面の組で示す。項目・ボタンの動き・メッセージは右の列の画面設計書にある。", expects: [docs/02-design/02-screens/screens.yaml], view: screens, figures: [], no_figure: "画面の一覧。つながりは 1 章の図"}
+      - {part: "2", name: 画面一覧, lead: "画面を、使う人・載る機能・次の画面の組で示す。項目・ボタンの動き・メッセージは右の列の画面詳細設計書にある。", expects: [docs/02-design/02-screens/screens.yaml], view: screens, figures: [], no_figure: "画面の一覧。つながりは 1 章の図"}
 
   - id: DOC-D14
     name: 帳票一覧
-    summary: "帳票の一覧。出し方・項目と、帳票設計書へのリンク"
+    summary: "帳票の一覧。出し方・項目と、帳票詳細設計書へのリンク"
     purpose: "システムが出す帳票（紙・PDF・ファイル）をすべて並べ、帳票ごとの設計書の入口にするための一覧である。"
     readers:
       - {who: 発注元の業務の担当, why: 業務で使う帳票がそろっているかを確かめる}
@@ -660,14 +683,14 @@ documents:
     stage: 設計
     formats: [html, xlsx]
     xlsx: design
-    template: 自前の様式（HTML と Excel。各行から帳票設計書へリンク）
+    template: 自前の様式（HTML と Excel。各行から帳票詳細設計書へリンク）
     parts:
-      - {part: "1", name: 帳票一覧, lead: "帳票を、出し方と主な項目の組で示す。項目の並びと出どころは右の列の帳票設計書にある。", expects: [docs/02-design/02-screens/reports.yaml], view: reports, figures: [], no_figure: "帳票の一覧。見本は帳票設計書のレイアウトのシート"}
+      - {part: "1", name: 帳票一覧, lead: "帳票を、出し方と主な項目の組で示す。項目の並びと出どころは右の列の帳票詳細設計書にある。", expects: [docs/02-design/02-screens/reports.yaml], view: reports, figures: [], no_figure: "帳票の一覧。見本は帳票詳細設計書のレイアウトのシート"}
 
   - id: DOC-D15
     name: 外部 IF 一覧
-    summary: "外部のシステムとのやり取りの一覧とデータフロー。相手・向き・方式・頻度と、IF 設計書へのリンク"
-    purpose: "外部のシステムと何をどちら向きにやり取りするかを図と表で見渡し、IF ごとの設計書（IF 設計書）の入口にするための一覧である。"
+    summary: "外部のシステムとのやり取りの一覧とデータフロー。相手・向き・方式・頻度と、IF 詳細設計書へのリンク"
+    purpose: "外部のシステムと何をどちら向きにやり取りするかを図と表で見渡し、IF ごとの設計書（IF 詳細設計書）の入口にするための一覧である。"
     readers:
       - {who: 発注元の情報システムの担当と相手のシステムの担当, why: やり取りの相手・向き・方式・頻度が合っているかを確かめる}
       - {who: 開発の担当, why: 作る IF と、各 IF の設計書の場所を知る}
@@ -678,7 +701,7 @@ documents:
     stage: 設計
     formats: [html, xlsx]
     xlsx: design
-    template: 自前の様式（HTML と Excel。各行から IF 設計書へリンク）
+    template: 自前の様式（HTML と Excel。各行から IF 詳細設計書へリンク）
     parts:
       - part: "1"
         name: データフロー
@@ -687,7 +710,7 @@ documents:
         view: dataflow
         figures:
           - {kind: data_flow, purpose: "外部の相手とシステムの間で、何がどちら向きに流れるか", detail: "下のやり取りの表"}
-      - {part: "2", name: 外部 IF 一覧, lead: "IF を、相手・向き・方式・頻度の組で示す。項目の対応とエラー・再送の扱いは右の列の IF 設計書にある。", expects: [docs/02-design/03-interfaces/interfaces.yaml], view: interfaces, figures: [], no_figure: "IF の一覧。流れは 1 章の図"}
+      - {part: "2", name: 外部 IF 一覧, lead: "IF を、相手・向き・方式・頻度の組で示す。項目の対応とエラー・再送の扱いは右の列の IF 詳細設計書にある。", expects: [docs/02-design/03-interfaces/interfaces.yaml], view: interfaces, figures: [], no_figure: "IF の一覧。流れは 1 章の図"}
 
   - id: DOC-D16
     name: API 一覧
@@ -705,40 +728,42 @@ documents:
     xlsx: design
     template: 自前の様式（HTML と Excel。元は API の定義 OpenAPI）
     parts:
-      - {part: "1", name: API 一覧, lead: "API を、操作・パス・受け持つ機能の組で示す。", view: apis, figures: [], no_figure: "API の一覧。呼ぶ画面は画面設計書の動きのシート"}
+      - {part: "1", name: API 一覧, lead: "API を、操作・パス・受け持つ機能の組で示す。", view: apis, figures: [], no_figure: "API の一覧。呼ぶ画面は画面詳細設計書の動きのシート"}
       - {part: "2", name: API の定義, lead: "API ごとの入力・出力の項目と、返す業務のエラーを示す。業務のエラーは単体テストの出どころになる。", view: api_defs, figures: [], no_figure: "項目の定義の表"}
 
   - id: DOC-D17
     name: エンティティ一覧
-    summary: "業務のデータ（エンティティ）の一覧と ER 図。エンティティどうしの関連と、エンティティ定義書へのリンク"
-    purpose: "システムが持つデータ（エンティティ）をすべて並べ、エンティティどうしの関連を ER 図で示し、エンティティごとの定義書の入口にするための一覧である。"
+    map_name: エンティティ一覧（論理データモデル）
+    summary: "論理データモデル。業務のデータ（エンティティ）の一覧と論理 ER 図（エンティティ・関連と多重度・主キーまで）。列・型・桁は詳細設計のテーブル定義書"
+    purpose: "システムが持つデータ（エンティティ）をすべて並べ、エンティティどうしの関連と多重度・主キーを論理 ER 図で示し、要件定義のデータモデル（概念）を設計のデータにつなぐための一覧である。"
     readers:
-      - {who: 開発の担当, why: 持つデータと関連、各エンティティの定義書の場所を知る}
+      - {who: 開発の担当, why: 持つデータと関連・主キーを知り、詳細設計でテーブルにする}
       - {who: 発注元の情報システムの担当, why: 業務の言葉とデータの名前が合っているか、移行の元のデータと対応がとれるかを確かめる}
     phase: 基本設計
     feeds:
+      - {to: DOC-D19, what: 論理のエンティティをテーブルと列にする}
       - {to: DOC-D02, what: エンティティを業務の中心の層のクラスにする}
       - {to: DOC-T04, what: 状態の遷移から単体テストのケースを起こす}
     file_name: エンティティ一覧
     stage: 設計
     formats: [html, xlsx]
     xlsx: design
-    template: 自前の様式（HTML と Excel。各行からエンティティ定義書へリンク）
+    template: 自前の様式（HTML と Excel。各行から詳細設計のテーブル定義書へリンク）
     parts:
       - part: "1"
-        name: ER 図
-        lead: "エンティティどうしの関連を示す。図でどのデータがどのデータを指すかをつかみ、表で関連を 1 本ずつ確かめる。"
+        name: 論理 ER 図
+        lead: "エンティティどうしの関連と多重度を示す。図でどのデータがどのデータを指すかをつかみ、表で関連を 1 本ずつ確かめる。エンティティが多いときは主題領域ごとに分けて描く。"
         view: relations
         figures:
-          - {kind: er, purpose: "エンティティどうしの関連（どのデータがどのデータを指すか）", detail: "下の関連の表と、エンティティ定義書の属性のシート"}
-      - {part: "2", name: エンティティ一覧, lead: "エンティティを、表の名前・属性の数・状態の有無・作る機能の組で示す。属性の型と桁は右の列のエンティティ定義書にある。", view: entities, figures: [], no_figure: "エンティティの一覧。関連は 1 章の図"}
+          - {kind: er, purpose: "エンティティどうしの関連と多重度（どのデータがどのデータを指すか）と主キー", detail: "下の関連の表と、詳細設計のテーブル定義書の列のシート"}
+      - {part: "2", name: エンティティ一覧, lead: "エンティティを、主題領域・主キー・元の概念のエンティティ・状態の有無・作る機能の組で示す。列の型と桁は詳細設計のテーブル定義書にある。", view: entities, figures: [], no_figure: "エンティティの一覧。関連は 1 章の図"}
 
   - id: DOC-D04
     name: 移行設計書
     summary: "移行計画書を設計に下ろしたもの。移行の方式の実現、移すデータのまとまりと件数、いまのデータと新しいエンティティの対応、変換と洗い替えのルール、コードの読み替え、移行ツールの構成（抽出・変換・投入・照合）、移行の手順とリハーサル、検証の方法（件数・金額の突き合わせ）、切り戻し"
-    purpose: "移行計画書で合意した移し方を、どのデータをどのツールでどの順に移し、何で正しく移ったと確かめるかに下ろし、移行ツールの設計とデータ移行の対応表の前提をそろえるための設計書である。項目の単位の対応はデータ移行の対応表、ツールごとの処理の手順は移行ツール設計書に任せる。"
+    purpose: "移行計画書で合意した移し方を、どのデータをどのツールでどの順に移し、何で正しく移ったと確かめるかに下ろし、移行ツールの設計とデータ移行の対応表の前提をそろえるための設計書である。項目の単位の対応はデータ移行の対応表、ツールごとの処理の手順は移行ツール詳細設計書に任せる。"
     readers:
-      - {who: 開発側の移行の担当, why: 移行ツールの構成と当日の手順を知り、移行ツール設計書と対応表を書く}
+      - {who: 開発側の移行の担当, why: 移行ツールの構成と当日の手順を知り、移行ツール詳細設計書と対応表を書く}
       - {who: 発注元の情報システムの担当, why: 移すデータの範囲・件数と、変換・読み替えのルールが業務と合っているかを確かめ、承認する}
       - {who: 発注元の経理, why: 金額の突き合わせの単位と合格の基準を確かめる}
     phase: 基本設計
@@ -771,7 +796,7 @@ documents:
         expects: [docs/02-design/08-migration/migration-design.yaml]
         sections: [tools, steps]
         figures:
-          - {kind: mig_tools, inline: true, purpose: "移行ツールが抽出・変換・投入・照合のどこで何をするか", detail: "下の移行ツールの表と、移行ツール設計書"}
+          - {kind: mig_tools, inline: true, purpose: "移行ツールが抽出・変換・投入・照合のどこで何をするか", detail: "下の移行ツールの表と、移行ツール詳細設計書"}
       - part: "4"
         name: 検証と切り戻し
         lead: "移したデータが正しいことを確かめる方法と合格の基準、うまく行かないときに新しいシステムの側で行う戻し方を示す。"
@@ -794,9 +819,9 @@ documents:
     stage: 設計
     formats: [html, xlsx]
     xlsx: design
-    template: 自前の様式（HTML と Excel。新しい属性はエンティティ定義書の属性で指す）
+    template: 自前の様式（HTML と Excel。新しい属性はテーブル定義書の列で指す）
     parts:
-      - {part: "1", name: 項目の対応, lead: "いまの項目を、新しいエンティティの属性・変換のルール・既定値の組で示す。変換のツールの手順は右の列の移行ツール設計書にある。", expects: [docs/02-design/08-migration/migration-mapping.yaml], view: mig_map, figures: [], no_figure: "項目の一覧。エンティティの単位の対応は移行設計書の表にある"}
+      - {part: "1", name: 項目の対応, lead: "いまの項目を、新しいエンティティの属性・変換のルール・既定値の組で示す。変換のツールの手順は右の列の移行ツール詳細設計書にある。", expects: [docs/02-design/08-migration/migration-mapping.yaml], view: mig_map, figures: [], no_figure: "項目の一覧。エンティティの単位の対応は移行設計書の表にある"}
       - {part: "2", name: 対応しない項目, lead: "新しいシステムに行き先の無い項目と、その扱い（移さない理由・行き先が決まるまでの扱い）を示す。", expects: [docs/02-design/08-migration/migration-mapping.yaml], view: mig_unmapped, figures: [], no_figure: "移さない項目と理由の一覧"}
 
   - id: DOC-D18
@@ -817,108 +842,148 @@ documents:
     parts:
       - {part: "1", name: CRUD マトリックス, lead: "機能を行、エンティティを列に置き、交わる所に作る（C）・読む（R）・更新（U）・消す（D）を示す。下の行に、作る機能の無いエンティティを書き出す。", expects: [docs/02-design/04-data/crud.yaml], view: crud, figures: [], no_figure: "表の形そのものが図の代わり"}
 
+  - id: DOC-D19
+    name: テーブル一覧
+    map_name: テーブル一覧（物理データモデル）
+    summary: "物理データモデル。テーブルの一覧と、主題領域ごとの物理 ER 図（テーブルと列・型・主キー・外部キー）。各行からテーブル定義書へリンク"
+    purpose: "論理データモデルのエンティティを実際のテーブルと列に落とした結果を一覧にし、主題領域ごとの物理 ER 図で外部キーのつながりを示し、表の作成の文（DDL）の元にするための一覧である。"
+    readers:
+      - {who: 開発の担当, why: テーブルと列・外部キーを知り、表を作りデータを扱う}
+      - {who: 移行の担当, why: 移行先のテーブルと列を確かめる}
+    phase: 詳細設計
+    map: false
+    map_with: DOC-D21   # 関連の図では詳細設計書の箱（DOC-D21）にまとめる（図の列が詰まるため）
+    file_name: テーブル一覧
+    stage: 設計
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。各行からテーブル定義書へリンク。表の作成の文（DDL）はテーブル定義から機械で作る）
+    parts:
+      - part: "1"
+        name: 物理 ER 図
+        lead: "主題領域ごとに、テーブルと列（型・主キー・外部キー）と外部キーのつながりを示す。ほかの主題領域のテーブルは枠の外の破線の箱で置く。"
+        view: tables
+        figures:
+          - {kind: er_physical, purpose: "主題領域ごとのテーブルと列、外部キーのつながり", detail: "下のテーブルの一覧と、テーブル定義書の列のシート"}
+
   - id: DOC-D21
-    name: 機能設計書
-    summary: "機能ごとの設計書（1 機能 1 ファイル）。概要・入力・処理の手順・出力・業務ルール（決定表）・使う画面・使うエンティティ・エラー・関わる要件"
+    name: 機能詳細設計書
+    summary: "機能ごとの詳細設計書（1 機能 1 ファイル）。概要・入力・処理の手順・出力・業務ルール（決定表）・使う画面・使うエンティティ・エラー・関わる要件"
     purpose: "1 つの機能について、何を受け取り、どの順に何を確かめ、何を作るかを決め、実装と単体テストの元にするための設計書である。"
     readers:
       - {who: 開発の担当, why: その機能を実装する}
       - {who: テストの担当, why: 業務ルールとエラーから単体テストと結合テストのパターンを起こす}
       - {who: 発注元の業務の担当, why: 業務ルールとエラーの扱いが業務と合っているかを確かめる}
-    map: false   # 個別の設計書は関連の図に出さない（機能一覧の箱が代わり。図の列が詰まるため）
-    each: {of: functions, list: DOC-D11, folder: 機能設計書}
-    file_name: 機能設計書
+    map_name: 詳細設計書（機能・画面ほか）   # 関連の図では、詳細設計書（D21〜D26）をこの 1 つの箱にまとめる（図の列が詰まるため）
+    feeds:
+      - {to: DOC-T04, what: 処理の手順・業務ルール・項目のチェックから単体テストのケースを起こす}
+    each: {of: functions, list: DOC-D11, folder: 機能詳細設計書}
+    file_name: 機能詳細設計書
+    phase: 詳細設計
     stage: 設計
     formats: [xlsx]
     template: 自前の様式（Excel。1 機能 1 ファイル。ファイル名は {機能の ID}_{機能の名前}.xlsx）
 
   - id: DOC-D22
-    name: バッチ設計書
-    summary: "バッチごとの設計書（1 バッチ 1 ファイル）。概要・起動・入力・処理の手順・出力・エラーと再実行"
+    name: バッチ詳細設計書
+    summary: "バッチごとの詳細設計書（1 バッチ 1 ファイル）。概要・起動・入力・処理の手順・出力・エラーと再実行"
     purpose: "1 つのバッチについて、いつ動き、何を読んでどの順に処理し、失敗したらどう戻すかを決めるための設計書である。"
     readers:
       - {who: 開発の担当, why: そのバッチを実装する}
       - {who: 運用の担当, why: 失敗のときの再実行の仕方を知る}
     map: false
-    each: {of: batches, list: DOC-D12, folder: バッチ設計書}
-    file_name: バッチ設計書
+    map_with: DOC-D21   # 関連の図では詳細設計書の箱（DOC-D21）にまとめる
+    each: {of: batches, list: DOC-D12, folder: バッチ詳細設計書}
+    file_name: バッチ詳細設計書
+    phase: 詳細設計
     stage: 設計
     formats: [xlsx]
     template: 自前の様式（Excel。1 バッチ 1 ファイル）
 
   - id: DOC-D23
-    name: 画面設計書
-    summary: "画面ごとの設計書（1 画面 1 ファイル）。概要・レイアウト・項目定義・動き（ボタンとイベント）・メッセージ"
+    name: 画面詳細設計書
+    summary: "画面ごとの詳細設計書（1 画面 1 ファイル）。概要・レイアウト・項目定義・動き（ボタンとイベント）・メッセージ"
     purpose: "1 つの画面について、何をどこに置き、どの項目に何を入れられ、ボタンを押すと何が起きてどこへ移るかを決めるための設計書である。"
     readers:
       - {who: 開発の担当, why: その画面を実装する}
       - {who: 発注元の業務の担当, why: 項目と入力のチェック・メッセージが業務と合っているかを確かめる}
       - {who: テストの担当, why: 入力のチェックと画面の動きからテストのパターンを起こす}
     map: false
-    each: {of: screens, list: DOC-D13, folder: 画面設計書}
-    file_name: 画面設計書
+    map_with: DOC-D21   # 関連の図では詳細設計書の箱（DOC-D21）にまとめる
+    each: {of: screens, list: DOC-D13, folder: 画面詳細設計書}
+    file_name: 画面詳細設計書
+    phase: 詳細設計
     stage: 設計
     formats: [xlsx]
     template: 自前の様式（Excel。1 画面 1 ファイル）
 
   - id: DOC-D24
-    name: 帳票設計書
-    summary: "帳票ごとの設計書（1 帳票 1 ファイル）。概要・レイアウト・項目と出どころ"
+    name: 帳票詳細設計書
+    summary: "帳票ごとの詳細設計書（1 帳票 1 ファイル）。概要・レイアウト・項目と出どころ"
     purpose: "1 つの帳票について、どの項目をどの並びで出し、各項目がどのデータから来るかを決めるための設計書である。"
     readers:
       - {who: 開発の担当, why: その帳票を実装する}
       - {who: 発注元の業務の担当, why: 帳票の項目と並びが業務と合っているかを確かめる}
     map: false
-    each: {of: reports, list: DOC-D14, folder: 帳票設計書}
-    file_name: 帳票設計書
+    map_with: DOC-D21   # 関連の図では詳細設計書の箱（DOC-D21）にまとめる
+    each: {of: reports, list: DOC-D14, folder: 帳票詳細設計書}
+    file_name: 帳票詳細設計書
+    phase: 詳細設計
     stage: 設計
     formats: [xlsx]
     template: 自前の様式（Excel。1 帳票 1 ファイル）
 
   - id: DOC-D25
-    name: IF 設計書
-    summary: "外部 IF ごとの設計書（1 IF 1 ファイル）。相手・向き・方式・頻度・項目の対応・エラーと再送"
+    name: IF 詳細設計書
+    summary: "外部 IF ごとの詳細設計書（1 IF 1 ファイル）。相手・向き・方式・頻度・項目の対応・エラーと再送"
     purpose: "外部のシステムとの 1 つのやり取りについて、相手の項目とこちらのデータの対応、失敗したときの再送の仕方を決め、相手のシステムの担当と合意するための設計書である。"
     readers:
       - {who: 開発の担当, why: その IF を実装する}
       - {who: 相手のシステムの担当, why: 項目の対応と再送の取り決めを確かめ、合意する}
     map: false
-    each: {of: interfaces, list: DOC-D15, folder: IF設計書}
-    file_name: IF設計書
+    map_with: DOC-D21   # 関連の図では詳細設計書の箱（DOC-D21）にまとめる
+    each: {of: interfaces, list: DOC-D15, folder: IF詳細設計書}
+    file_name: IF詳細設計書
+    phase: 詳細設計
     stage: 設計
     formats: [xlsx]
     template: 自前の様式（Excel。1 IF 1 ファイル）
 
   - id: DOC-D26
-    name: エンティティ定義書
-    summary: "エンティティごとの定義書（1 エンティティ 1 ファイル）。属性（型・桁・必須・キー）・状態の遷移・使う機能"
-    purpose: "1 つのエンティティについて、属性の型と桁・キー・状態の移り方を決め、表（DDL）と移行の元にするための定義書である。"
+    name: テーブル定義書
+    # 名前は 2026-12-20 に「エンティティ定義書」から改めた（物理データモデル。ID はそのまま）
+    summary: "テーブルごとの定義書（物理データモデル。1 テーブル 1 ファイル）。列（型・桁・キー・必須・外部キー）・状態の遷移・使う機能"
+    purpose: "1 つのテーブルについて、列の型と桁・キー・必須・外部キーと状態の移り方を決め、表の作成の文（DDL）と移行の元にするための定義書である。"
     readers:
       - {who: 開発の担当, why: 表を作り、データを扱う}
-      - {who: 移行の担当, why: 移行の元のデータと属性の対応をとる}
+      - {who: 移行の担当, why: 移行の元のデータと列の対応をとる}
     map: false
-    each: {of: entities, list: DOC-D17, folder: エンティティ定義書}
-    file_name: エンティティ定義書
+    map_with: DOC-D21   # 関連の図では詳細設計書の箱（DOC-D21）にまとめる
+    each: {of: entities, list: DOC-D19, folder: テーブル定義書}
+    file_name: テーブル定義書
+    phase: 詳細設計
     stage: 設計
     formats: [xlsx]
-    template: 自前の様式（Excel。1 エンティティ 1 ファイル。件数が多くても 1 ブックの各シートにはしない）
+    template: 自前の様式（Excel。1 テーブル 1 ファイル。件数が多くても 1 ブックの各シートにはしない）
 
-  # ---------------------------------------------------------------- テストの仕様書（基本設計で結合テスト、詳細設計で単体テスト。オーナー指摘 2026-12-20）
   - id: DOC-D27
-    name: 移行ツール設計書
-    summary: "移行ツールごとの設計書（1 ツール 1 ファイル。バッチ設計書の形）。概要・入力・処理の手順・出力・変換のルールと読み替え・エラーとやり直し・照合"
+    name: 移行ツール詳細設計書
+    # 名前は 2026-12-20 に「移行ツール設計書」から改めた（ほかの詳細設計書とそろえる。ID はそのまま）
+    summary: "移行ツールごとの設計書（1 ツール 1 ファイル。バッチ詳細設計書の形）。概要・入力・処理の手順・出力・変換のルールと読み替え・エラーとやり直し・照合"
     purpose: "抽出・変換・投入・照合の移行ツールの 1 つについて、何を読んでどの順に処理し、失敗したらどうやり直し、結果を何で確かめるかを決め、実装と単体テストの元にするための設計書である。"
     readers:
       - {who: 開発側の移行の担当, why: その移行ツールを実装し、移行リハーサルで流す}
       - {who: テストの担当, why: エラーとやり直しから、移行ツールの単体テストと結合テストのパターンを起こす}
     phase: 詳細設計
     map: false
-    each: {of: migration_tools, list: DOC-D04, folder: 移行ツール設計書}
-    file_name: 移行ツール設計書
+    map_with: DOC-D21   # 関連の図では詳細設計書の箱（DOC-D21）にまとめる
+    each: {of: migration_tools, list: DOC-D04, folder: 移行ツール詳細設計書}
+    file_name: 移行ツール詳細設計書
     stage: 設計
     formats: [xlsx]
-    template: 自前の様式（Excel。1 ツール 1 ファイル。バッチ設計書の形を流用。原本は移行設計の tools の行と docs/02-design/08-migration/migration-tools.yaml）
+    template: 自前の様式（Excel。1 ツール 1 ファイル。バッチ詳細設計書の形を流用。原本は移行設計の tools の行と docs/02-design/08-migration/migration-tools.yaml）
 
+  # ---------------------------------------------------------------- テストの仕様書（基本設計で結合テスト、詳細設計で単体テスト。オーナー指摘 2026-12-20）
   - id: DOC-T03
     name: 結合テスト仕様書
     summary: "機能・画面・外部 IF をまたぐ結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオとの対応"

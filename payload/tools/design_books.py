@@ -5,7 +5,7 @@
 
 - 章の `view`: 一覧の HTML の表（VIEWS）。原本の YAML をそのまま並べず、名前を主にし、個別の設計書のファイルへのリンクの列を付ける
 - `xlsx: design`: 一覧の Excel。表紙（この文書について・位置づけ・目次）→ 章ごとのシート（HTML の章と同じ番号と名前）→ 改版履歴 → 出典と生成
-- `each: {of, list, folder}`: 1 件 1 ファイルの Excel（例 deliverables/30-design/機能設計書/FN-001_受注登録.xlsx）。
+- `each: {of, list, folder}`: 1 件 1 ファイルの Excel（例 deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx）。
   表紙・番号つきのシート・改版履歴・出典と生成。シートの 1 行目の見出しは表紙の目次の項目と同じ文字（toc_mismatches が確かめる）
 
 参照の表し方: 一覧と個別の設計書どうしは ID でなく「受注登録（機能一覧 No.1）」の形（名前 + 一覧の名前 + No.）。
@@ -41,6 +41,10 @@ TYPE_NAMES = {"string": "文字列", "integer": "整数", "int": "整数", "deci
               "timestamp": "日時", "datetime": "日時", "time": "時刻", "boolean": "真偽", "bool": "真偽", "enum": "区分",
               "text": "文字列（長文）", "object": "まとまり", "array": "並び"}
 OPS = (("C", "作る"), ("R", "読む"), ("U", "更新"), ("D", "消す"))
+COMMON = "共通"
+COMMON_WORDS = ("全体", "横断", "共通")                    # この言葉を名前に含む要件の業務は、共通の基本設計書に入れる
+HUB_TYPES = ("ログイン・認証", "メニュー", "ログイン", "認証")   # 共通の基本設計書に入れる画面の種類
+BIZ_KINDS = ("functions", "screens", "reports", "batches", "interfaces")
 
 
 # ---------------------------------------------------------------- 小さな道具
@@ -129,6 +133,7 @@ class Model:
         self.units: list[dict] = []
         self.features: list[dict] = []
         self.spec_files: dict[str, list[str]] = {}   # 詳細の種類 → 相対パス
+        self._cache: dict = {}
         if self.root:
             self._load()
         self.index()
@@ -147,7 +152,7 @@ class Model:
             if isinstance(d, dict):
                 self.y.setdefault(p.stem, d)
                 self.paths.setdefault(p.stem, p.relative_to(root).as_posix())
-        for stem in ("functional-requirements", "business-requirements", "stakeholders", "glossary"):
+        for stem in ("functional-requirements", "business-requirements", "stakeholders", "glossary", "data-model"):
             for p in sorted((root / "docs/01-requirements").rglob(f"{stem}.yaml")) if (root / "docs/01-requirements").is_dir() else []:
                 d = self._yaml(p)
                 if isinstance(d, dict):
@@ -190,6 +195,7 @@ class Model:
         return [x for x in v if isinstance(x, dict) and str(x.get("status") or "") != "削除"] if isinstance(v, list) else []
 
     def index(self) -> None:
+        self._cache = {}
         self.pp = people.People(self.items("req:stakeholders"))
         self.fr = {s(x.get("id")): x for x in self.items("req:functional-requirements")}
         self.fr_screens = {s(x.get("id")): x for x in self.items("req:functional-requirements", "screens")}
@@ -197,6 +203,9 @@ class Model:
         self.bp = {s(x.get("id")): x for x in self.items("req:business-requirements", "processes")}
         self.ent_by_name = {s(e.get("name")): e for e in self.entities}
         self.ent_by_id = {s(e.get("id")): e for e in self.entities}
+        # データモデル（概念。要件定義の DOC-R04）: 概念のエンティティ CE-NNN と主題領域 DA-NN
+        self.concepts = {s(x.get("id")): x for x in self.items("req:data-model")}
+        self.areas = {s(x.get("id")): x for x in self.items("req:data-model", "areas")}
         self.apis = list(self.api_ops())
         self.names: dict[str, str] = {}
         for stem in ("functions", "batches", "screens", "reports", "interfaces", "modules", "integration-tests"):
@@ -276,11 +285,50 @@ class Model:
         return "・".join(self.pp.name(x) if s(x).startswith("SH-") else s(x) for x in as_list(v) if s(x))
 
     # -- 個別の設計書のファイル
+    # -- データモデル（論理は基本設計のエンティティ一覧、物理は詳細設計のテーブル一覧。オーナーとの話 2026-12-20）
+    def concepts_of(self, e: dict) -> list[str]:
+        """設計のエンティティの元の概念のエンティティ（concept: CE-NNN。1 つか並び）。"""
+        return [s(x) for x in as_list(e.get("concept")) if s(x)]
+
+    def area_of(self, e: dict) -> tuple[str, str]:
+        """エンティティの主題領域 (ID, 名前)。元の概念のエンティティ（concept。並びなら先頭から）の主題領域 → 作る機能の業務 → その他。
+        主題領域は設計のエンティティには書かない（概念データモデルと二重に持つと食い違う。night-reqdocs と合わせた）。
+        物理 ER 図はこの単位で分けて描く（数百のテーブルでも 1 枚に詰めない）。"""
+        a = ""
+        for c in self.concepts_of(e):
+            a = s((self.concepts.get(c) or {}).get("area"))
+            if a:
+                break
+        if a:
+            return a, s((self.areas.get(a) or {}).get("name")) or a
+        for c in self.crud():
+            if s(c.get("entity")) in (s(e.get("name")), s(e.get("id"))) and "C" in s(c.get("ops")):
+                g = self.business_of(c.get("fn"))
+                if g and g["id"] != COMMON:
+                    return g["id"], g["name"]
+        return "", "その他"
+
+    def data_areas(self) -> list[tuple[str, str]]:
+        """エンティティのある主題領域を、概念のモデルの並び → 業務の並び → その他の順で。"""
+        got = list(dict.fromkeys(self.area_of(e) for e in self.entities))
+        order = {a: k for k, a in enumerate(self.areas)}
+        return sorted(got, key=lambda a: (0, order[a[0]]) if a[0] in order else ((2, 0) if not a[0] else (1, a[0])))
+
+    def multiplicity(self, e: dict, a: dict) -> tuple[str, str]:
+        """外部キー a の関連の多重度 (指す側, 指される側)。主キーと同じ列なら 1 対 1、そうでなければ 多 対 1。
+        外部キーが必須でなければ指される側は 0..1。"""
+        pk = [s(x.get("name")) for x in e.get("attributes") or [] if isinstance(x, dict) and x.get("pk")]
+        fks = [s(x.get("name")) for x in e.get("attributes") or [] if isinstance(x, dict) and _fk(x)[0] == _fk(a)[0]]
+        one = bool(pk) and sorted(pk) == sorted(fks)
+        return ("1" if one else "多"), ("1" if a.get("required") or a.get("pk") else "0..1")
+
     def kind_items(self, kind: str) -> list[dict]:
         if kind == "entities":
             return [e for e in self.entities]
         if kind == "units":
             return self.unit_groups()
+        if kind == "businesses":
+            return self.businesses()
         if kind == "migration_tools":
             return self.mig_tools()
         return self.items(kind)
@@ -310,10 +358,24 @@ class Model:
         if it is None:
             return None
         folder = str((d.get("each") or {}).get("folder") or d.get("file_name") or d.get("name"))
+        if rid == s(it.get("name")):   # 行に書いた業務・共通（ID の無い業務）は名前だけ
+            return f"{self.place(d)}/{folder}/{safe_file(rid)}.xlsx"
         return f"{self.place(d)}/{folder}/{safe_file(rid, 20)}_{safe_file(it.get('name'))}.xlsx"
 
+    def set_name(self, kind: str, default: str) -> str:
+        """個別の設計書の種類 → 目録の文書の名前（列の見出し・リンクの先の名前。目録が変わっても合う）。"""
+        return s((self.set_doc.get(kind) or {}).get("name")) or default
+
+    def business_link(self, rid):
+        """その行が入る業務の基本設計書へのリンク（業務の名前）。業務の基本設計書が目録に無ければ名前だけ。"""
+        g = self.business_of(rid)
+        if not g:
+            return "—"
+        p = self.item_file("businesses", g["id"])
+        return Link(g["name"], p) if p else g["name"]
+
     def file_of(self, rid) -> str | None:
-        """ID の種類から個別の設計書（FN → 機能設計書・SC → 画面設計書 …）。"""
+        """ID の種類から個別の設計書（FN → 機能詳細設計書・SC → 画面詳細設計書 …）。"""
         kind = {"FN": "functions", "BT": "batches", "SC": "screens", "RP": "reports", "IF": "interfaces",
                 "EN": "entities", "MIG": "migration_tools"}.get(s(rid).split("-")[0])
         if kind == "screens" and s(rid) not in {s(x.get("id")) for x in self.items("screens")}:
@@ -327,6 +389,147 @@ class Model:
 
     def crud(self) -> list[dict]:
         return self.items("crud")
+
+    # -- 業務（業務ごとの基本設計書。オーナー指摘 2026-12-20「1 業務レベルでまとめて。受注／在庫／○○マスタみたいな」）
+    def _bp_kind(self, bid) -> str:
+        """要件の業務（BP）の扱い: common（全体・横断・共通 → 共通の基本設計書）/ master（○○マスタごとに分ける）/ bp / 空（無い）。"""
+        n = s((self.bp.get(s(bid)) or {}).get("name"))
+        if not n:
+            return ""
+        if any(w in n for w in COMMON_WORDS):
+            return "common"
+        return "master" if "マスタ" in n else "bp"
+
+    def _norm(self, source: str) -> dict[str, list[dict]]:
+        """業務に分ける行を種類ごとに同じ形に: {id, name, type, fn, screens, batches, business}。source は design（設計の原本）か req（要件の想定）。"""
+        if source == "req":
+            scs = [{"id": s(x.get("id")), "name": s(x.get("label") or x.get("name")), "type": s(x.get("type")),
+                    "fn": [s(f) for f in as_list(x.get("functions"))], "business": s(x.get("business"))} for x in self.fr_screens.values()]
+            by_kind = lambda k: [f for f in self.fr.values() if s(f.get("kind")) == k]
+            fns = [{"id": s(f.get("id")), "name": s(f.get("label") or f.get("name")), "business": s(f.get("business")),
+                    "screens": [x["id"] for x in scs if s(f.get("id")) in x["fn"]], "batches": []} for f in by_kind("機能")]
+            one = lambda f: {"id": s(f.get("id")), "name": s(f.get("label") or f.get("name")), "fn": [s(f.get("id"))], "business": s(f.get("business"))}
+            return {"functions": fns, "screens": scs, "reports": [one(f) for f in by_kind("帳票")], "batches": [],
+                    "interfaces": [one(f) for f in by_kind("外部IF")]}
+        fns = [{"id": s(f.get("id")), "name": s(f.get("name")), "business": s(f.get("business")),
+                "screens": [s(x) for x in as_list(f.get("screens"))], "batches": [s(x) for x in as_list(f.get("batches"))]}
+               for f in self.items("functions")]
+        scs = [{"id": s(x.get("id")), "name": s(x.get("name")), "type": _screen_type(self, x), "fn": [s(f) for f in as_list(x.get("fn"))],
+                "business": s(x.get("business"))} for x in self.items("screens")]
+        other = lambda stem: [{"id": s(x.get("id")), "name": s(x.get("name")), "fn": [s(f) for f in as_list(x.get("fn"))],
+                               "business": s(x.get("business"))} for x in self.items(stem)]
+        return {"functions": fns, "screens": scs, "reports": other("reports"), "batches": other("batches"), "interfaces": other("interfaces")}
+
+    def businesses(self, source: str = "design") -> list[dict]:
+        """業務ごとの基本設計書の単位: [{id, name, bp, about, functions, screens, reports, batches, interfaces: [ID]}]。
+
+        業務は要件の業務（BP）。名前に「マスタ」を含む業務は画面ごとに「○○マスタ」の業務に分ける（種類が「マスタの保守」の画面は
+        もとの業務に残す）。ログイン・メニューの画面と、名前に「全体」「横断」「共通」を含む業務は「共通」。行に business（業務の名前）を
+        書けばそれが勝つ。機能は機能要件の業務要件の業務 → 画面の業務の順に引き、引けなければ共通。帳票・バッチ・外部 IF は関わる機能の業務。
+        並びは要件の業務の順（分けたマスタはもとの業務の位置）、行に書いた業務、共通の順。"""
+        key = ("_biz", source)
+        if key in self._cache:
+            return self._cache[key]
+        n = self._norm(source)
+        groups: dict[str, dict] = {}
+        bp_order = {bid: i for i, bid in enumerate(self.bp)}
+        bp_by_name = {s(p.get("name")): bid for bid, p in self.bp.items()}
+
+        def grp(gid: str, name: str, bp: str = "", rank: tuple = (90,)) -> str:
+            if gid not in groups:
+                groups[gid] = {"id": gid, "name": name, "bp": bp, "rank": rank,
+                               "about": s((self.bp.get(bp) or {}).get("description") or (self.bp.get(bp) or {}).get("purpose")),
+                               **{k: [] for k in BIZ_KINDS}}
+            return gid
+
+        def common() -> str:
+            return grp(COMMON, COMMON, "", (99,))
+
+        def of_bp(bid: str) -> str:
+            return grp(bid, s(self.bp[bid].get("name")), bid, (bp_order.get(bid, 80), 0))
+
+        def named(name: str) -> str:
+            if name == COMMON:
+                return common()
+            if name in bp_by_name:
+                return of_bp(bp_by_name[name])
+            return grp(name, name, "", (85,))
+
+        def from_br(fid: str) -> tuple[str, str]:   # (BP, 扱い)。機能要件 → 業務要件 → 業務
+            for b in as_list((self.fr.get(fid) or {}).get("br")):
+                bid = s((self.br.get(s(b)) or {}).get("process"))
+                if self._bp_kind(bid):
+                    return bid, self._bp_kind(bid)
+            return "", ""
+
+        screen_of: dict[str, str] = {}
+        for x in n["screens"]:
+            rq = self.fr_screens.get(x["id"]) or {}
+            if x["business"]:
+                g = named(x["business"])
+            elif x["type"] in HUB_TYPES or any(h in x["name"] for h in ("ログイン", "メニュー")):
+                g = common()
+            else:
+                g = ""
+                for b in as_list(rq.get("bp")):
+                    k = self._bp_kind(b)
+                    if k == "common":
+                        g = common()
+                    elif k == "master" and "マスタの保守" not in x["type"]:
+                        g = grp(x["id"], x["name"], s(b), (bp_order.get(s(b), 80), 1 + len(groups)))
+                    elif k:
+                        g = of_bp(s(b))
+                    if g:
+                        break
+                if not g:   # 画面に業務が無ければ載る機能の業務
+                    for f in x["fn"]:
+                        bid, k = from_br(f)
+                        if k == "bp":
+                            g = of_bp(bid)
+                            break
+                g = g or common()
+            screen_of[x["id"]] = g
+            groups[g]["screens"].append(x["id"])
+        fn_of: dict[str, str] = {}
+        for f in n["functions"]:
+            if f["business"]:
+                g = named(f["business"])
+            else:
+                bid, k = from_br(f["id"])
+                mine = [screen_of[x] for x in f["screens"] if screen_of.get(x, COMMON) != COMMON]
+                if k == "master":
+                    g = next((x for x in mine if groups[x]["bp"] == bid), of_bp(bid))
+                elif k == "common":
+                    g = common()
+                elif k == "bp":
+                    g = of_bp(bid)
+                else:
+                    g = mine[0] if mine else common()
+            fn_of[f["id"]] = g
+            groups[g]["functions"].append(f["id"])
+        for kind in ("reports", "batches", "interfaces"):
+            for x in n[kind]:
+                g = named(x["business"]) if x["business"] else next((fn_of[f] for f in x["fn"] if fn_of.get(f, COMMON) != COMMON), common())
+                groups[g][kind].append(x["id"])
+        out = sorted((g for g in groups.values() if any(g[k] for k in BIZ_KINDS)), key=lambda g: g["rank"])
+        self._cache[key] = out
+        self._cache[("_bizof", source)] = {rid: g["id"] for g in out for k in BIZ_KINDS for rid in g[k]}
+        return out
+
+    def business_of(self, rid, source: str = "design") -> dict | None:
+        """その行（機能・画面・帳票・バッチ・外部 IF）が入る業務。"""
+        self.businesses(source)
+        gid = self._cache[("_bizof", source)].get(s(rid))
+        return next((g for g in self._cache[("_biz", source)] if g["id"] == gid), None)
+
+    def entities_of(self, g: dict) -> list[tuple[str, dict]]:
+        """業務の機能が使うエンティティ: [(名前, {機能の ID: 操作 CRUD})]（CRUD マトリックスの、その業務の機能の行）。"""
+        fns = set(g.get("functions") or [])
+        out: dict[str, dict] = {}
+        for c in self.crud():
+            if s(c.get("fn")) in fns:
+                out.setdefault(s(c.get("entity")), {})[s(c.get("fn"))] = s(c.get("ops"))
+        return list(out.items())
 
     def sources_of(self, d: dict) -> list[str]:
         """文書の元の原本（版と改版履歴に使う。deliverables の作り直しの判定）。"""
@@ -348,12 +551,14 @@ VIEW_SOURCES = {
     "functions": (("functions",), ()), "batches": (("batches",), ()), "screens": (("screens",), ("screens",)),
     "transitions": (("screens",), ("screens",)), "reports": (("reports",), ()), "interfaces": (("interfaces",), ()),
     "dataflow": (("interfaces",), ()), "apis": ((), ("openapi",)), "api_defs": ((), ("openapi",)),
-    "entities": (("crud",), ("entities",)), "relations": ((), ("entities",)), "crud": (("crud",), ("entities",)),
+    "entities": (("crud",), ("entities",)), "relations": ((), ("entities",)), "tables": ((), ("entities",)), "crud": (("crud",), ("entities",)),
     "modules": (("modules", "functions"), ()), "classes": (("modules",), ()),
     "arch_containers": (("architecture",), ()), "arch_crosscutting": (("architecture",), ()), "arch_sizing": (("architecture",), ()),
     "adr": (("architecture",), ()), "tech_stack": (("tech-stack",), ()),
     "it_scenarios": (("integration-tests",), ()), "it_patterns": (("integration-tests",), ()),
     "it_gherkin": (("integration-tests",), ("features",)),
+    "businesses": (("functions", "screens", "reports", "batches", "interfaces", "crud"), ()),
+    "each:businesses": (("functions", "screens", "reports", "batches", "interfaces", "crud"), ("screens", "rules", "entities")),
     "each:functions": (("functions", "crud", "screens", "batches"), ("rules", "openapi", "entities", "units")),
     "each:batches": (("batches", "functions"), ()), "each:screens": (("screens", "functions"), ("screens",)),
     "each:reports": (("reports", "functions"), ()), "each:interfaces": (("interfaces", "functions"), ()),
@@ -420,22 +625,32 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
     """(列 [(見出し, Excel の幅, 種類 text/id/short/link/mark)], 行, 表の後ろの注記)。行が無ければ空の並び。"""
     note = ""
     if view == "functions":
-        cols = [("No.", 5, "short"), ("機能", 24, "text"), ("処理の概要", 46, "text"), ("使う画面", 24, "text"),
-                ("バッチ・API", 22, "text"), ("業務ルール", 20, "text"), ("機能設計書", 26, "link"), ("単体テスト仕様書", 26, "link"), ("ID", 9, "id")]
+        cols = [("No.", 5, "short"), ("機能", 24, "text"), ("業務", 16, "link"), ("処理の概要", 46, "text"), ("使う画面", 24, "text"),
+                ("バッチ・API", 22, "text"), ("業務ルール", 20, "text"), (m.set_name("functions", "機能詳細設計書"), 26, "link"),
+                (m.set_name("units", "単体テスト仕様書"), 26, "link"), ("ID", 9, "id")]
         ut = {s(g["id"]) for g in m.unit_groups()}
-        rows = [[list_no(f.get("id")), s(f.get("name")), _fn_summary(m, f), _names(m, f.get("screens")),
+        rows = [[list_no(f.get("id")), s(f.get("name")), m.business_link(f.get("id")), _fn_summary(m, f), _names(m, f.get("screens")),
                  _names(m, as_list(f.get("batches")) + as_list(f.get("apis"))), _names(m, f.get("rules")),
                  _link(m, "functions", f.get("id")), _link(m, "units", f.get("id")) if s(f.get("id")) in ut else "—", s(f.get("id"))]
                 for f in m.items("functions")]
+    elif view == "businesses":
+        cols = [("No.", 5, "short"), ("業務", 20, "text"), ("機能", 30, "text"), ("画面", 30, "text"), ("帳票・バッチ・外部 IF", 30, "text"),
+                ("使うエンティティ", 24, "text"), (m.set_name("businesses", "基本設計書"), 28, "link"), ("業務の ID", 9, "short")]
+        rows = [[str(k), g["name"], _names(m, g["functions"]) or "—", _names(m, g["screens"]) or "—",
+                 _names(m, g["reports"] + g["batches"] + g["interfaces"]) or "—", "\n".join(e for e, _ in m.entities_of(g)) or "—",
+                 _link(m, "businesses", g["id"]), g["id"] if g["id"] != g["name"] else "—"]
+                for k, g in enumerate(m.businesses(), 1)]
+        note = ("業務は要件の業務の単位。名前に「マスタ」を含む業務は画面ごと（医療機関マスタ・商品マスタなど）に分け、ログイン・メニューと業務をまたぐものは「共通」に入れる。"
+                "機能・画面ごとの詳しい設計は各行の詳細設計書（機能一覧・画面一覧のリンク）にある。")
     elif view == "batches":
         cols = [("No.", 5, "short"), ("バッチ", 24, "text"), ("起動", 18, "text"), ("入力", 26, "text"), ("出力", 26, "text"),
-                ("関わる機能", 24, "text"), ("バッチ設計書", 26, "link"), ("ID", 8, "id")]
+                ("関わる機能", 24, "text"), (m.set_name("batches", "バッチ詳細設計書"), 26, "link"), ("ID", 8, "id")]
         rows = [[list_no(b.get("id")), s(b.get("name")), s(b.get("trigger")), lines(b.get("input")), lines(b.get("output")),
                  _names(m, b.get("fn")), _link(m, "batches", b.get("id")), s(b.get("id"))] for b in m.items("batches")]
     elif view == "screens":
-        cols = [("No.", 5, "short"), ("画面", 24, "text"), ("種類", 12, "text"), ("使う人", 20, "text"), ("載る機能", 28, "text"),
-                ("次の画面", 26, "text"), ("画面設計書", 26, "link"), ("ID", 8, "id")]
-        rows = [[list_no(x.get("id")), s(x.get("name")), _screen_type(m, x), m.who(x.get("roles") or x.get("users")),
+        cols = [("No.", 5, "short"), ("画面", 24, "text"), ("業務", 16, "link"), ("種類", 12, "text"), ("使う人", 20, "text"), ("載る機能", 28, "text"),
+                ("次の画面", 26, "text"), (m.set_name("screens", "画面詳細設計書"), 26, "link"), ("ID", 8, "id")]
+        rows = [[list_no(x.get("id")), s(x.get("name")), m.business_link(x.get("id")), _screen_type(m, x), m.who(x.get("roles") or x.get("users")),
                  _names(m, x.get("fn")), _names(m, x.get("next")), _link(m, "screens", x.get("id")), s(x.get("id"))]
                 for x in m.items("screens")]
     elif view == "transitions":
@@ -448,16 +663,16 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
                 k += 1
                 why = "\n".join(s(e.get("trigger")) for e in evs if s(e.get("next")) == s(to)) or "—"
                 rows.append([str(k), m.name(sid), m.name(to), why, f"{sid} → {s(to)}"])
-        note = "きっかけは画面設計書の動き（ボタン・イベント）から。「—」は画面の詳細に動きがまだ無い遷移。"
+        note = f"きっかけは{m.set_name('screens', '画面詳細設計書')}の動き（ボタン・イベント）から。「—」は画面の詳細に動きがまだ無い遷移。"
     elif view == "reports":
         cols = [("No.", 5, "short"), ("帳票", 24, "text"), ("出し方", 18, "text"), ("主な項目", 40, "text"), ("関わる機能", 24, "text"),
-                ("帳票設計書", 26, "link"), ("ID", 8, "id")]
+                (m.set_name("reports", "帳票詳細設計書"), 26, "link"), ("ID", 8, "id")]
         rows = [[list_no(r.get("id")), s(r.get("name")), s(r.get("trigger")),
                  "・".join(s(x.get("name") if isinstance(x, dict) else x) for x in as_list(r.get("fields"))),
                  _names(m, r.get("fn")), _link(m, "reports", r.get("id")), s(r.get("id"))] for r in m.items("reports")]
     elif view == "interfaces":
         cols = [("No.", 5, "short"), ("IF", 26, "text"), ("相手", 22, "text"), ("向き", 8, "short"), ("方式", 18, "text"),
-                ("頻度", 12, "text"), ("関わる機能", 24, "text"), ("IF 設計書", 26, "link"), ("ID", 8, "id")]
+                ("頻度", 12, "text"), ("関わる機能", 24, "text"), (m.set_name("interfaces", "IF 詳細設計書"), 26, "link"), ("ID", 8, "id")]
         rows = [[list_no(i.get("id")), s(i.get("name")), s(i.get("partner")), s(i.get("direction")), s(i.get("method")),
                  s(i.get("frequency")), _names(m, i.get("fn")), _link(m, "interfaces", i.get("id")), s(i.get("id"))]
                 for i in m.items("interfaces")]
@@ -481,17 +696,24 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
             for kind, name, typ, req, desc in api_fields(a["raw"]):
                 rows.append([a["name"], kind, name, typ, req, desc])
     elif view == "entities":
-        cols = [("No.", 5, "short"), ("エンティティ", 22, "text"), ("表の名前", 16, "text"), ("属性の数", 8, "short"), ("状態", 22, "text"),
-                ("作る機能", 26, "text"), ("エンティティ定義書", 28, "link"), ("ID", 9, "id")]
+        # 論理データモデル（基本設計）: エンティティ・主キー・主題領域・元の概念のエンティティ。列・型・桁は詳細設計のテーブル定義書
+        cons = any(m.concepts_of(e) for e in m.entities)
+        cols = ([("No.", 5, "short"), ("エンティティ", 22, "text"), ("主題領域", 14, "text"), ("主キー", 20, "text")] +
+                ([("概念のエンティティ", 20, "text")] if cons else []) +
+                [("状態", 20, "text"), ("作る機能", 26, "text"), (m.set_name("entities", "テーブル定義書"), 28, "link"), ("ID", 9, "id")])
         rows = []
         for e in m.entities:
             st = e.get("states") if isinstance(e.get("states"), dict) else {}
             mk = [m.name(c.get("fn")) for c in m.crud() if s(c.get("entity")) in (s(e.get("name")), s(e.get("id"))) and "C" in s(c.get("ops"))]
-            rows.append([list_no(e.get("id")), s(e.get("name")), s(e.get("table")), str(len(e.get("attributes") or [])),
-                         (f"{s(st.get('field'))}（遷移 {len(st.get('transitions') or [])}）" if st else "—"),
+            pk = "・".join(s(a.get("name")) for a in e.get("attributes") or [] if isinstance(a, dict) and a.get("pk"))
+            con = "\n".join(f"{s((m.concepts.get(c) or {}).get('name')) or c}（{c}）" for c in m.concepts_of(e)) or "—"
+            rows.append([list_no(e.get("id")), s(e.get("name")), m.area_of(e)[1], pk or "—"] + ([con] if cons else []) +
+                        [(f"{s(st.get('field'))}（遷移 {len(st.get('transitions') or [])}）" if st else "—"),
                          "\n".join(dict.fromkeys(mk)) or "—", _link(m, "entities", e.get("id")), s(e.get("id"))])
+        if m.concepts and not cons:
+            note = "どのエンティティにも元の概念のエンティティが書かれていない（要件定義のデータモデル（概念）とのつながりが追えない）。"
     elif view == "relations":
-        cols = [("No.", 5, "short"), ("エンティティ", 22, "text"), ("指す先", 22, "text"), ("属性", 22, "text"), ("必須", 6, "short")]
+        cols = [("No.", 5, "short"), ("エンティティ", 22, "text"), ("指す先", 22, "text"), ("多重度", 12, "short"), ("属性", 22, "text"), ("必須", 6, "short")]
         rows, k = [], 0
         for e in m.entities:
             for a in e.get("attributes") or []:
@@ -499,8 +721,28 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
                 if en:
                     k += 1
                     tgt = m.entity(en)
-                    rows.append([str(k), s(e.get("name")), s(tgt.get("name")) if tgt else en, s(a.get("name")), "○" if a.get("required") or a.get("pk") else ""])
-        note = "指す先は外部キーの行き先（多 → 1）。図の矢印は指す向き。"
+                    mine, theirs = m.multiplicity(e, a)
+                    rows.append([str(k), s(e.get("name")), s(tgt.get("name")) if tgt else en, f"{mine} 対 {theirs}", s(a.get("name")),
+                                 "○" if a.get("required") or a.get("pk") else ""])
+        note = "多重度は「このエンティティ 対 指す先」。指す先は外部キーの行き先で、図の矢印は指す向き。0..1 は指さないこともある関連。"
+    elif view == "tables":
+        # 物理データモデル（詳細設計）: テーブルの一覧。列・型・桁・キーはテーブル定義書
+        cols = [("No.", 5, "short"), ("テーブル", 18, "text"), ("エンティティ", 20, "text"), ("主題領域", 14, "text"), ("列の数", 7, "short"),
+                ("主キー", 20, "text"), ("外部キーの参照先", 26, "text"), (m.set_name("entities", "テーブル定義書"), 28, "link"), ("ID", 9, "id")]
+        rows = []
+        order = m.data_areas()
+        for e in sorted(m.entities, key=lambda e: (order.index(m.area_of(e)), s(e.get("id")))):
+            at = [a for a in e.get("attributes") or [] if isinstance(a, dict)]
+            refs = []
+            for a in at:
+                en, col = _fk(a)
+                if en:
+                    tgt = m.entity(en)
+                    refs.append(f"{s(a.get('column')) or s(a.get('name'))} → {(s(tgt.get('table')) or s(tgt.get('name'))) if tgt else en}.{col}")
+            rows.append([list_no(e.get("id")), s(e.get("table")) or "—", s(e.get("name")), m.area_of(e)[1], str(len(at)),
+                         "・".join(s(a.get("column")) or s(a.get("name")) for a in at if a.get("pk")) or "—", "\n".join(refs) or "—",
+                         _link(m, "entities", e.get("id")), s(e.get("id"))])
+        note = "並びは主題領域ごと。物理 ER 図も主題領域ごとに 1 枚。表の作成の文（DDL）は、この定義から機械で作る（詳細設計の終わり）。"
     elif view == "crud":
         ents = [s(e.get("name")) for e in m.entities] or list(dict.fromkeys(s(c.get("entity")) for c in m.crud()))
         cols = [("機能", 26, "text")] + [(e, max(8, min(14, 2 * len(e))), "mark") for e in ents]
@@ -508,7 +750,7 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
         ops = {(s(c.get("fn")), s(c.get("entity"))): s(c.get("ops")) for c in m.crud()}
         rows = [[m.ref(f)] + [ops.get((f, e), "") for e in ents] for f in fns]
         lack = [e for e in ents if not any("C" in ops.get((f, e), "") for f in fns)]
-        note = ("作る（C）機能の無いエンティティ: " + "・".join(lack) + "（移行・外部 IF で入るなら IF 設計書に書く）") if lack else "どのエンティティにも作る（C）機能がある。"
+        note = ("作る（C）機能の無いエンティティ: " + "・".join(lack) + f"（移行・外部 IF で入るなら{m.set_name('interfaces', 'IF 詳細設計書')}に書く）") if lack else "どのエンティティにも作る（C）機能がある。"
     elif view == "modules":
         cols = [("No.", 5, "short"), ("モジュール", 18, "text"), ("層", 12, "text"), ("依存する先", 22, "text"), ("主なクラス", 26, "text"),
                 ("受け持つ機能", 30, "text"), ("ID", 8, "id")]
@@ -582,7 +824,7 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
         if view == "mig_map":
             cols = [("No.", 5, "short"), ("まとまり", 18, "text"), ("いまの表", 12, "text"), ("いまの項目", 20, "text"),
                     ("新しいエンティティ", 16, "text"), ("新しい属性", 20, "text"), ("変換のルール", 34, "text"), ("既定値", 16, "text"),
-                    ("移行ツール設計書", 24, "link"), ("ID", 9, "id")]
+                    (m.set_name("migration_tools", "移行ツール詳細設計書"), 24, "link"), ("ID", 9, "id")]
             rows = []
             rules_of = {s(x.get("id")): x for x in m.items("migration-design", "rules")}
             codes_of = {s(x.get("id")): x for x in m.items("migration-design", "codes")}
@@ -598,7 +840,7 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
                 rows.append([str(k), s((sets.get(s(r.get("set"))) or {}).get("name")) or s(r.get("set")), s(r.get("old_table")) or "—", old or "—",
                              en, at, rule, s(r.get("default")) or "—",
                              _link(m, "migration_tools", tool.get("id")) if tool else "—", s(r.get("id"))])
-            note = "1 行 = いまの項目 1 つ。新しい属性が「—」の行は、行き先がまだ無い（対応しない項目の章に理由）。変換のルールの詳しい手順は移行ツール設計書にある。"
+            note = "1 行 = いまの項目 1 つ。新しい属性が「—」の行は、行き先がまだ無い（対応しない項目の章に理由）。変換のルールの詳しい手順は" + m.set_name("migration_tools", "移行ツール詳細設計書") + "にある。"
         else:
             cols = [("No.", 5, "short"), ("まとまり", 18, "text"), ("いまの表", 12, "text"), ("いまの項目", 22, "text"),
                     ("扱い", 60, "text"), ("ID", 9, "id")]
@@ -753,6 +995,37 @@ class Book:
         for i in range(5, 5 + max(len(pairs), 1)):   # 項目の列は見出しの色（項目と内容の表）
             ST.excel_header(ws.cell(row=i, column=1))
 
+    def sections(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, object]]]], base: str = "") -> None:
+        """節を縦に並べるシート（業務の基本設計書の機能: 機能ごとの節）。1 節 = 見出しの行（節の名前）＋ 項目と内容の行。"""
+        from openpyxl.styles import Alignment, Font
+        ws, lead = self._new(name, lead)
+        ws.column_dimensions["A"].width = 20
+        ws.column_dimensions["B"].width = 84
+        ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=2)
+        self._lead(ws, lead, 2)
+        r = 4
+        for title, pairs in blocks or [(EMPTY, [])]:
+            head = r
+            ws.cell(row=r, column=1, value=title)
+            ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
+            r += 1
+            for k, v in pairs:
+                ws.cell(row=r, column=1, value=k)
+                c = ws.cell(row=r, column=2, value=cell_text(v) or None)
+                c.alignment = Alignment(wrap_text=True, vertical="top")
+                if isinstance(v, Link) and v.target:
+                    _hyperlink(c, v.target, base)
+                r += 1
+            ST.excel_table(ws, head, 1, r - 1, 2, label_col=True)
+            for rr in range(head + 1, r):
+                v = pairs[rr - head - 1][1]
+                if isinstance(v, Link) and v.target:
+                    f = ws.cell(row=rr, column=2).font
+                    ws.cell(row=rr, column=2).font = Font(name=f.name, sz=f.sz, color=ST.color("indigo"), underline="single")
+            DL.fit_rows(ws, head, r - 1)
+            r += 1
+        DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True})
+
     def _lead(self, ws, lead: str, ncol: int) -> None:
         from openpyxl.styles import Alignment
         width = max(60.0, sum(ws.column_dimensions[c].width or 9 for c in "ABCDEFGH"[:max(1, min(ncol, 8))]))
@@ -896,7 +1169,7 @@ def position_of(m: Model, d: dict, map_model: dict | None) -> str:
     lst = next((x for x in m.catalog.get("documents") or [] if isinstance(x, dict) and x.get("id") == lid), None)
     if not lst:
         return ""
-    head = (f"この文書は、{lst['name']}の 1 行ごとに作る個別の設計書である（1 件 1 ファイル）。" if ea else
+    head = (f"この文書は、{d.get('phase') or lst.get('phase') or ''}で{lst['name']}の 1 行ごとに作る個別の設計書である（1 件 1 ファイル）。" if ea else
             f"この文書は、{lst['name']}と組で使う{d.get('phase') or lst.get('phase') or ''}の成果物である。関連の図では{lst['name']}の箱にまとめて示す。")
     # 一覧の位置づけの文は一覧を主語にする（「この文書」のままだと個別の設計書のことに読める）
     rest = [t.replace("この文書", lst["name"]).replace("内容は、", f"{lst['name']}の内容は、") for t in doc_map.position_text(mm, lst["id"]) if not t.startswith("図の")] \
@@ -926,7 +1199,7 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
 # ---------------------------------------------------------------- 個別の設計書（each）
 def _pairs_fn(m: Model, f: dict) -> list[tuple[str, object]]:
     fr = m.fr.get(s(f.get("id"))) or {}
-    return [("機能", s(f.get("name"))), ("処理の概要", _fn_summary(m, f) or "—"), ("使う人", m.who(fr.get("roles")) or "—"),
+    return [("機能", s(f.get("name"))), ("業務", m.business_link(f.get("id"))), ("処理の概要", _fn_summary(m, f) or "—"), ("使う人", m.who(fr.get("roles")) or "—"),
             ("モジュール", m.ref(f.get("module")) or "—"), ("機能一覧", f"No.{list_no(f.get('id'))}（ID {s(f.get('id'))}）")]
 
 
@@ -950,7 +1223,7 @@ def fn_book(m: Model, f: dict, path, rel, today, ver, d, map_model, project_name
               about_pairs(d), position_of(m, d, map_model))
     bk.kv("概要", "この機能が何をするかを示す。手順は 3 の処理、決まりは 5 の業務ルールにある。", _pairs_fn(m, f), base=rel)
     io_cols = [("No.", 5, "short"), ("項目", 30, "text"), ("型", 14, "text"), ("必須", 6, "short"), ("受け取り元・渡し先", 40, "text")]
-    bk.table("入力", "この機能が受け取るものを示す。画面の項目は画面設計書の項目定義にある。", io_cols, _io_rows(f.get("input")), base=rel)
+    bk.table("入力", f"この機能が受け取るものを示す。画面の項目は{m.set_name('screens', '画面詳細設計書')}の項目定義にある。", io_cols, _io_rows(f.get("input")), base=rel)
     steps = []
     for k, x in enumerate(as_list(f.get("process")), 1):
         t = s(x.get("step") if isinstance(x, dict) else x)
@@ -983,14 +1256,14 @@ def fn_book(m: Model, f: dict, path, rel, today, ver, d, map_model, project_name
             crows.append([s(c.get("entity"))] + ["●" if k in ops else "" for k, _ in OPS]
                          + [_link(m, "entities", e.get("id")) if e else "（定義が無い）"])
     bk.table("使うエンティティ", "この機能がどのデータを作る・読む・更新する・消すかを示す（CRUD マトリックスのこの機能の行）。",
-             [("エンティティ", 24, "text")] + [(n, 7, "mark") for _, n in OPS] + [("エンティティ定義書", 34, "link")], crows, base=rel)
+             [("エンティティ", 24, "text")] + [(n, 7, "mark") for _, n in OPS] + [(m.set_name("entities", "テーブル定義書"), 34, "link")], crows, base=rel)
     erows = [[s(e.get("code")), s(e.get("when")), s(e.get("message")), s(e.get("action")) or "—"]
              for e in f.get("errors") or [] if isinstance(e, dict)]
     have = {r[0] for r in erows}
     for a in m.apis:
         if a["id"] in [s(x) for x in as_list(f.get("apis"))]:
             erows += [[s(c), f"{a['name']}の業務のエラー", "—", "—"] for c in a["errors"] if s(c) not in have]
-    bk.table("エラー", "この機能が返すエラーと、そのときの扱いを示す。メッセージの文言は画面設計書のメッセージと合わせる。",
+    bk.table("エラー", f"この機能が返すエラーと、そのときの扱いを示す。メッセージの文言は{m.set_name('screens', '画面詳細設計書')}のメッセージと合わせる。",
              [("コード", 16, "text"), ("起きるとき", 40, "text"), ("メッセージ", 34, "text"), ("扱い", 30, "text")], erows, base=rel)
     fr = m.fr.get(fid) or {}
     req = []
@@ -1000,7 +1273,7 @@ def fn_book(m: Model, f: dict, path, rel, today, ver, d, map_model, project_name
         req.append(["業務要件", m.name(b), "業務要件定義書", f"No.{list_no(b)}"])
     for n in as_list(f.get("nf")) + as_list(fr.get("nf")):
         req.append(["非機能要件", m.name(n), "システム要件定義書", f"No.{list_no(n)}"])
-    bk.table("関わる要件", "この機能の元になった要件を示す。要件が変わったら、この機能設計書を見直す。",
+    bk.table("関わる要件", f"この機能の元になった要件を示す。要件が変わったら、この{d['name']}と業務の{m.set_name('businesses', '基本設計書')}を見直す。",
              [("区分", 12, "text"), ("名前", 44, "text"), ("文書", 22, "text"), ("No.", 8, "short")], req, base=rel)
     bk.finish(path, today, "本表は機能一覧・業務ルール（決定表）・CRUD マトリックス・API の定義・機能要件の原本から作った。")
 
@@ -1021,7 +1294,7 @@ def batch_book(m: Model, b: dict, path, rel, today, ver, d, map_model, project_n
         er.append(["再実行", s(b.get("rerun"))])
     bk.table("エラーと再実行", "失敗したときの扱いと、やり直しの仕方を示す。運用の手順はここを元に書く。",
              [("起きるとき", 34, "text"), ("扱い", 60, "text")], er, base=rel)
-    bk.table("関わる機能", "このバッチが受け持つ機能を示す。", [("機能", 44, "text"), ("機能設計書", 40, "link")],
+    bk.table("関わる機能", "このバッチが受け持つ機能を示す。", [("機能", 44, "text"), (m.set_name("functions", "機能詳細設計書"), 40, "link")],
              [[m.ref(x), _link(m, "functions", x)] for x in as_list(b.get("fn"))], base=rel)
     bk.finish(path, today, "本表はバッチ一覧の原本から作った。")
 
@@ -1033,7 +1306,7 @@ def screen_book(m: Model, sc: dict, path, rel, today, ver, d, map_model, project
                                                    ("対象", m.ref(sid)), ("版", ver), ("更新日", today)],
               about_pairs(d), position_of(m, d, map_model))
     bk.kv("概要", "この画面を誰が何のために使い、どの画面から来てどの画面へ行くかを示す。",
-          [("画面", s(sc.get("name"))), ("種類", _screen_type(m, sc) or "—"), ("使う人", m.who(sc.get("roles") or sc.get("users")) or "—"),
+          [("画面", s(sc.get("name"))), ("業務", m.business_link(sid)), ("種類", _screen_type(m, sc) or "—"), ("使う人", m.who(sc.get("roles") or sc.get("users")) or "—"),
            ("目的", s(det.get("purpose") or sc.get("purpose")) or "—"), ("載る機能", m.refs(sc.get("fn")) or "—"),
            ("前の画面", m.refs(_prev_screens(m, sid)) or "—"), ("次の画面", m.refs(sc.get("next")) or "—")], base=rel)
     lay = det.get("layout") if isinstance(det.get("layout"), dict) else {}
@@ -1076,7 +1349,7 @@ def screen_book(m: Model, sc: dict, path, rel, today, ver, d, map_model, project
              [("No.", 5, "short"), ("種類", 10, "short"), ("文言", 50, "text"), ("出す時", 34, "text")],
              [[list_no(x.get("id")) if s(x.get("id")) else str(k), s(x.get("kind")), s(x.get("text")), s(x.get("when")) or "—"]
               for k, x in enumerate(msgs.values(), 1)], base=rel)
-    bk.table("関わる機能", "この画面に載る機能を示す。", [("機能", 44, "text"), ("機能設計書", 40, "link")],
+    bk.table("関わる機能", "この画面に載る機能を示す。", [("機能", 44, "text"), (m.set_name("functions", "機能詳細設計書"), 40, "link")],
              [[m.ref(x), _link(m, "functions", x)] for x in as_list(sc.get("fn"))], base=rel)
     bk.finish(path, today, "本表は画面一覧と画面の詳細（項目・動き・メッセージ）の原本から作った。")
 
@@ -1113,7 +1386,7 @@ def report_book(m: Model, r: dict, path, rel, today, ver, d, map_model, project_
             rows.append([str(k), s(x), "—", "—"])
     bk.table("項目", "帳票に出す項目と、値の出どころ（エンティティの属性）・編集の仕方を示す。",
              [("No.", 5, "short"), ("項目", 26, "text"), ("出どころ", 30, "text"), ("編集", 30, "text")], rows, base=rel)
-    bk.table("関わる機能", "この帳票を出す機能を示す。", [("機能", 44, "text"), ("機能設計書", 40, "link")],
+    bk.table("関わる機能", "この帳票を出す機能を示す。", [("機能", 44, "text"), (m.set_name("functions", "機能詳細設計書"), 40, "link")],
              [[m.ref(x), _link(m, "functions", x)] for x in as_list(r.get("fn"))], base=rel)
     bk.finish(path, today, "本表は帳票一覧の原本から作った。")
 
@@ -1142,30 +1415,38 @@ def if_book(m: Model, i: dict, path, rel, today, ver, d, map_model, project_name
                                                 f"止めた後: {s(rt.get('then'))}" if s(rt.get("then")) else "") if x)])
     bk.table("エラーと再送", "やり取りが失敗したときの扱いと、再送の回数・間隔・止めた後の扱いを示す。",
              [("起きるとき", 34, "text"), ("扱い", 60, "text")], er, base=rel)
-    bk.table("関わる機能", "この IF を受け持つ機能を示す。", [("機能", 44, "text"), ("機能設計書", 40, "link")],
+    bk.table("関わる機能", "この IF を受け持つ機能を示す。", [("機能", 44, "text"), (m.set_name("functions", "機能詳細設計書"), 40, "link")],
              [[m.ref(x), _link(m, "functions", x)] for x in as_list(i.get("fn"))], base=rel)
     bk.finish(path, today, "本表は外部 IF 一覧の原本から作った。")
 
 
 def entity_book(m: Model, e: dict, path, rel, today, ver, d, map_model, project_name) -> None:
+    """テーブル定義書（詳細設計。物理データモデル）: 1 テーブル 1 ファイル。列・型・桁・キー・必須・外部キー。"""
     st = e.get("states") if isinstance(e.get("states"), dict) else {}
-    bk = Book(f"{d['name']}　{s(e.get('name'))}", [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"),
-                                                  ("対象", m.ref(e.get("id"))), ("版", ver), ("更新日", today)],
+    tbl = s(e.get("table"))
+    bk = Book(f"{d['name']}　{s(e.get('name'))}" + (f"（{tbl}）" if tbl else ""),
+              [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("対象", m.ref(e.get("id"))), ("版", ver), ("更新日", today)],
               about_pairs(d), position_of(m, d, map_model))
-    bk.kv("概要", "このエンティティが何のデータで、どの表に入るかを示す。",
-          [("エンティティ", s(e.get("name"))), ("表の名前", s(e.get("table")) or "—"), ("説明", s(e.get("description")) or "—"),
-           ("テナントごとに分ける", "分ける" if e.get("tenant") else "分けない"), ("状態を持つ項目", s(st.get("field")) or "—")], base=rel)
+    cons = [f"{s((m.concepts.get(c) or {}).get('name')) or c}（{c}）" for c in m.concepts_of(e)]
+    bk.kv("概要", "このテーブルが何のデータで、論理データモデルのどのエンティティ・どの主題領域に当たるかを示す。",
+          [("テーブル", tbl or "—"), ("エンティティ", s(e.get("name"))), ("主題領域", m.area_of(e)[1]),
+           ("元の概念のエンティティ", "・".join(cons) or "—"), ("説明", s(e.get("description")) or "—"),
+           ("テナントごとに分ける", "分ける" if e.get("tenant") else "分けない"), ("状態を持つ列", s(st.get("field")) or "—")], base=rel)
     rows = []
     for k, a in enumerate([x for x in e.get("attributes") or [] if isinstance(x, dict)], 1):
         tname, digits, values = type_parts(a.get("type"))
         en, col = _fk(a)
         tgt = m.entity(en) if en else None
-        rows.append([str(k), s(a.get("name")), s(a.get("column")), tname or "—", digits or "—", "○" if a.get("pk") else "",
-                     "○" if a.get("required") or a.get("pk") else "", (f"{s(tgt.get('name')) if tgt else en}（{col}）" if en else "—"),
+        ref = ""
+        if en:
+            tcol = next((s(x.get("column")) for x in (tgt or {}).get("attributes") or [] if isinstance(x, dict) and col in (s(x.get("name")), s(x.get("column")))), "") or col
+            ref = f"{(s(tgt.get('table')) or s(tgt.get('name'))) if tgt else en}.{tcol}" + (f"（{s(tgt.get('name'))}）" if tgt else "")
+        rows.append([str(k), s(a.get("column")) or "—", s(a.get("name")), tname or "—", digits or "—", "○" if a.get("pk") else "",
+                     "○" if a.get("required") or a.get("pk") else "", ref or "—",
                      "\n".join(x for x in (s(a.get("description")), f"{values} のどれか" if values else "") if x) or "—"])
-    bk.table("属性", "属性ごとに、列の名前・型・桁・キー・必須と、指す先（外部キー）を示す。表（DDL）はこの定義から作る。",
-             [("No.", 5, "short"), ("属性", 18, "text"), ("列", 16, "text"), ("型", 10, "text"), ("桁", 7, "short"), ("主キー", 7, "short"),
-              ("必須", 6, "short"), ("指す先", 22, "text"), ("説明", 30, "text")], rows, base=rel)
+    bk.table("列", "列ごとに、型・桁・キー・必須と、参照先（外部キー）を示す。表の作成の文（DDL）はこの定義から機械で作る。",
+             [("No.", 5, "short"), ("列", 16, "text"), ("属性（論理名）", 18, "text"), ("型", 10, "text"), ("桁", 7, "short"), ("主キー", 7, "short"),
+              ("必須", 6, "short"), ("外部キーの参照先", 24, "text"), ("説明", 30, "text")], rows, base=rel)
     bk.table("状態の遷移", "状態がどこからどこへ移れるかを示す。ここに無い移り方は禁止で、単体テストで禁止も確かめる。",
              [("No.", 5, "short"), ("遷移元", 16, "text"), ("遷移先", 16, "text"), ("誰が", 22, "text"), ("条件", 34, "text")],
              [[str(k), s(t.get("from")), s(t.get("to")), m.who(t.get("by")) or "—", s(t.get("when")) or "—"]
@@ -1174,9 +1455,9 @@ def entity_book(m: Model, e: dict, path, rel, today, ver, d, map_model, project_
     for c in m.crud():
         if s(c.get("entity")) in (s(e.get("name")), s(e.get("id"))):
             crows.append([m.ref(c.get("fn"))] + ["●" if k in s(c.get("ops")) else "" for k, _ in OPS] + [_link(m, "functions", c.get("fn"))])
-    bk.table("使う機能", "このエンティティを使う機能と、作る・読む・更新する・消すの別を示す（CRUD マトリックスのこの列）。",
-             [("機能", 30, "text")] + [(n, 7, "mark") for _, n in OPS] + [("機能設計書", 34, "link")], crows, base=rel)
-    bk.finish(path, today, "本表はエンティティの定義と CRUD マトリックスの原本から作った。")
+    bk.table("使う機能", "このテーブルを使う機能と、作る・読む・更新する・消すの別を示す（CRUD マトリックスのこの列）。",
+             [("機能", 30, "text")] + [(n, 7, "mark") for _, n in OPS] + [(m.set_name("functions", "機能詳細設計書"), 34, "link")], crows, base=rel)
+    bk.finish(path, today, "本表はエンティティの定義（列・型・キー）と CRUD マトリックスの原本から作った。")
 
 
 def unit_from(m: Model, src: str) -> str:
@@ -1210,7 +1491,7 @@ def unit_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_na
     bk.kv("概要", "この機能の単体テストの範囲を示す。ケースは業務ルール・状態の遷移・業務のエラー・入力のチェックから起こした。",
           [("機能", m.ref(g["id"]) if g["id"] != "共通" else g["name"]), ("モジュール", "\n".join(m.ref(x) for x in mods if x) or "—"),
            ("ケースの数", f"{len(us)} 件"), ("技法ごとの数", "、".join(f"{k} {v} 件" for k, v in tech.items())),
-           ("機能設計書", _link(m, "functions", g["id"]) if g["id"].startswith("FN-") else "—")], base=rel)
+           (m.set_name("functions", "機能詳細設計書"), _link(m, "functions", g["id"]) if g["id"].startswith("FN-") else "—")], base=rel)
     rows = []
     for u in us:
         t = u.get("target") if isinstance(u.get("target"), dict) else {}
@@ -1226,8 +1507,114 @@ def unit_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_na
     bk.finish(path, today, "本表は AI 用の単体テスト仕様（specs/unit）を人が読む形にした。中身は同じで、新しいケースは足さない。")
 
 
+def _names_inline(m: Model, ids) -> str:
+    return "・".join(m.name(i) for i in as_list(ids) if s(i))
+
+
+def _io_names(v) -> str:
+    return "・".join(s(x.get("name") if isinstance(x, dict) else x) for x in as_list(v) if s(x.get("name") if isinstance(x, dict) else x))
+
+
+def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_name) -> None:
+    """業務ごとの基本設計書（1 業務 1 ファイル）。この業務の機能・画面・帳票・バッチ・外部 IF・データを「何をするか」まで書く。
+    入力のチェック・決定表・項目の型と桁・エラーの文言などの詳しい中身は、各行の詳細設計書（リンク）に任せる。該当の無いシートは作らない。"""
+    fns = {s(f.get("id")): f for f in m.items("functions")}
+    scs = {s(x.get("id")): x for x in m.items("screens")}
+    rps = {s(x.get("id")): x for x in m.items("reports")}
+    bts = {s(x.get("id")): x for x in m.items("batches")}
+    ifs = {s(x.get("id")): x for x in m.items("interfaces")}
+    cover = [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("業務", g["name"])]
+    if g.get("bp") and g["bp"] != g["id"]:   # ○○マスタに分けた業務: もとの業務
+        cover.append(("要件の業務", m.name(g["bp"]) if m.name(g["bp"]) != g["bp"] else g["bp"]))
+    if g.get("about"):
+        cover.append(("業務の説明", g["about"]))
+    bk = Book(f"{d['name']}　{g['name']}", cover + [("版", ver), ("更新日", today)], about_pairs(d), position_of(m, d, map_model))
+    # 1. 業務の概要: この業務に入るものの一覧と要件との対応
+    rows = []
+    for kind, label, ids in (("functions", "機能", g["functions"]), ("screens", "画面", g["screens"]), ("reports", "帳票", g["reports"]),
+                             ("batches", "バッチ", g["batches"]), ("interfaces", "外部 IF", g["interfaces"])):
+        for rid in ids:
+            if kind == "functions":
+                fr = m.fr.get(rid) or {}
+                what = _fn_summary(m, fns.get(rid) or {"id": rid})
+                req = "\n".join([m.ref(rid)] + [m.name(b) for b in as_list(fr.get("br"))]) if fr else "—"
+            else:
+                x = {"screens": scs, "reports": rps, "batches": bts, "interfaces": ifs}[kind].get(rid) or {}
+                what = s(x.get("purpose") or x.get("summary") or (m.screen_details.get(rid) or {}).get("purpose")) or \
+                    (f"{_names_inline(m, x.get('fn'))}を受け持つ" if as_list(x.get("fn")) else "—")
+                rq = m.fr_screens.get(rid) if kind == "screens" else m.fr.get(rid)
+                req = m.ref(rid) if rq else "—"
+            rows.append([label, m.ref(rid), what, req, _link(m, kind, rid)])
+    ents = m.entities_of(g)
+    for en, ops in ents:
+        e = m.entity(en)
+        rows.append(["データ", m.ref(e.get("id")) if e else en, s((e or {}).get("description")) or "—", "—",
+                     _link(m, "entities", e.get("id")) if e else "（定義が無い）"])
+    bk.table("業務の概要", f"業務「{g['name']}」で作る機能・画面・帳票・バッチ・外部 IF と、使うデータを示す。関わる要件の列で要件との対応を確かめ、"
+             "詳しい設計は詳細設計書の列から開く。", [("種類", 9, "short"), ("名前", 30, "text"), ("何をするか", 46, "text"),
+                                                ("関わる要件", 30, "text"), ("詳細設計書", 30, "link")], rows, base=rel)
+    # 2. 機能: 機能ごとの節
+    blocks = []
+    for k, rid in enumerate(g["functions"], 1):
+        f = fns.get(rid) or {}
+        fr = m.fr.get(rid) or {}
+        uses = "・".join(f"{en}（{'・'.join(n for c, n in OPS if c in ops.get(rid, ''))}）" for en, ops in ents if ops.get(rid))
+        pairs = [("処理の概要", _fn_summary(m, f) or "—"), ("使う人", m.who(fr.get("roles")) or "—"),
+                 ("入力", _io_names(f.get("input")) or "—"), ("出力", _io_names(f.get("output")) or "—"),
+                 ("業務ルール", _names_inline(m, f.get("rules")) or "—"),
+                 ("動かす画面・バッチ", _names_inline(m, as_list(f.get("screens")) + as_list(f.get("batches"))) or "—"),
+                 ("使うデータ", uses or "—"), ("関わる要件", "・".join([m.name(b) for b in as_list(fr.get("br"))]) or "—"),
+                 (m.set_name("functions", "機能詳細設計書"), _link(m, "functions", rid))]
+        blocks.append((f"{k}. {m.ref(rid)}", pairs))
+    if blocks:
+        bk.sections("機能", "機能ごとに、何を受け取り何を作るか（処理の概要・入力・出力）と、当てはめる業務ルールの名前を示す。"
+                    "処理の手順・決定表・エラーの扱いは詳細設計書にある。", blocks, base=rel)
+    if g["screens"]:
+        rows = []
+        for rid in g["screens"]:
+            x = scs.get(rid) or {}
+            det = m.screen_details.get(rid) or {}
+            items = "・".join(s(f.get("name")) for f in det.get("fields") or [] if isinstance(f, dict))
+            rows.append([list_no(rid), m.ref(rid), m.who(x.get("roles") or x.get("users")) or "—",
+                         s(det.get("purpose") or x.get("purpose")) or (f"{_names_inline(m, x.get('fn'))}を行う" if as_list(x.get("fn")) else "—"),
+                         items or "—", _names(m, x.get("next")) or "—", _link(m, "screens", rid)])
+        bk.table("画面", "この業務の画面と、画面に並ぶ項目の名前・移る先を示す。項目の型と入力のチェック・ボタンの動き・メッセージは詳細設計書にある。",
+                 [("No.", 5, "short"), ("画面", 26, "text"), ("使う人", 16, "text"), ("目的", 34, "text"), ("主な項目", 34, "text"),
+                  ("移る先", 22, "text"), ("詳細設計書", 28, "link")], rows, base=rel)
+    if g["reports"]:
+        bk.table("帳票", "この業務で出す帳票と、出し方・主な項目を示す。項目の出どころと編集は詳細設計書にある。",
+                 [("帳票", 24, "text"), ("出し方", 20, "text"), ("形式", 12, "text"), ("使う人", 16, "text"), ("主な項目", 34, "text"),
+                  ("詳細設計書", 28, "link")],
+                 [[m.ref(rid), s(rps[rid].get("trigger")) or "—", s(rps[rid].get("format")) or "—", m.who(rps[rid].get("users")) or "—",
+                   _io_names(rps[rid].get("fields")) or "—", _link(m, "reports", rid)] for rid in g["reports"] if rid in rps], base=rel)
+    if g["batches"]:
+        bk.table("バッチ", "この業務のバッチと、いつ動き何をするかを示す。処理の手順・失敗のときの扱いと再実行は詳細設計書にある。",
+                 [("バッチ", 24, "text"), ("起動", 18, "text"), ("処理の概要", 40, "text"), ("関わる機能", 26, "text"), ("詳細設計書", 28, "link")],
+                 [[m.ref(rid), s(bts[rid].get("trigger")) or "—", s(bts[rid].get("summary")) or "—", _names(m, bts[rid].get("fn")) or "—",
+                   _link(m, "batches", rid)] for rid in g["batches"] if rid in bts], base=rel)
+    if g["interfaces"]:
+        bk.table("外部 IF", "この業務で外部のシステムとやり取りするものと、相手・向き・方式・頻度を示す。項目の対応・エラーと再送は詳細設計書にある。",
+                 [("IF", 24, "text"), ("相手", 20, "text"), ("向き", 8, "short"), ("方式", 16, "text"), ("頻度", 12, "text"),
+                  ("関わる機能", 24, "text"), ("詳細設計書", 28, "link")],
+                 [[m.ref(rid), s(ifs[rid].get("partner")) or "—", s(ifs[rid].get("direction")) or "—", s(ifs[rid].get("method")) or "—",
+                   s(ifs[rid].get("frequency")) or "—", _names(m, ifs[rid].get("fn")) or "—", _link(m, "interfaces", rid)]
+                  for rid in g["interfaces"] if rid in ifs], base=rel)
+    if ents:
+        rows = []
+        for en, ops in ents:
+            e = m.entity(en)
+            rows.append([m.ref(e.get("id")) if e else en]
+                        + ["\n".join(m.name(f) for f, o in ops.items() if c in o) for c, _ in OPS]
+                        + [_link(m, "entities", e.get("id")) if e else "（定義が無い）"])
+        bk.table("データ", "この業務の機能が使うデータ（エンティティ）と、どの機能が作る・読む・更新する・消すかを示す（CRUD マトリックスのこの業務の行）。"
+                 "列の型と桁・状態の遷移は詳細設計のテーブル定義書にある。",
+                 [("エンティティ", 22, "text")] + [(n, 20, "text") for n in ("作る機能", "読む機能", "更新する機能", "消す機能")] + [(m.set_name("entities", "テーブル定義書"), 28, "link")], rows, base=rel)
+    bk.finish(path, today, "本表は機能一覧・画面一覧・帳票一覧・バッチ一覧・外部 IF 一覧・CRUD マトリックスと、機能要件・業務要件の原本から、"
+              "業務ごとに集めて作った。")
+
+
 def mig_tool_book(m: Model, t: dict, path, rel, today, ver, d, map_model, project_name) -> None:
-    """移行ツール設計書（1 ツール 1 ファイル。バッチ設計書の形。移行設計の tools の行 + migration-tools.yaml の同じ ID の行）。"""
+    """移行ツール詳細設計書（1 ツール 1 ファイル。バッチ詳細設計書の形。移行設計の tools の行 + migration-tools.yaml の同じ ID の行）。"""
     tid = s(t.get("id"))
     sets = {s(x.get("id")): x for x in m.items("migration-design", "sets")}
     bk = Book(f"{d['name']}　{s(t.get('name'))}", [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"),
@@ -1265,7 +1652,7 @@ def mig_tool_book(m: Model, t: dict, path, rel, today, ver, d, map_model, projec
     bk.finish(path, today, "本表は移行設計と移行ツールの設計の原本から作った。")
 
 
-BUILDERS = {"functions": fn_book, "batches": batch_book, "screens": screen_book, "reports": report_book,
+BUILDERS = {"businesses": business_book, "functions": fn_book, "batches": batch_book, "screens": screen_book, "reports": report_book,
             "interfaces": if_book, "entities": entity_book, "units": unit_book, "migration_tools": mig_tool_book}
 
 

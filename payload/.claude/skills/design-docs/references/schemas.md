@@ -10,11 +10,11 @@
 |---|---|---|---|---|
 | `docs/02-design/00-architecture/architecture.yaml` | 方式（C4 のコンテナ・横断的な概念・諸元・全体図・ADR） | `AR-NN`・`ADR-NNN` | system-architect | DOC-D01 1 |
 | `docs/02-design/00-architecture/tech-stack.yaml` | 技術スタック（**確定**） | `TS-NN`（要件の案を引き継ぐ） | system-architect | DOC-D01 4 |
-| `docs/02-design/01-functions/functions.yaml` | 機能一覧・機能設計書 | `FN-NNN`（要件から引き継ぐ） | function-designer | DOC-D11 1 |
-| `docs/02-design/01-functions/batches.yaml` | バッチ一覧・バッチ設計書 | `BT-NN` | function-designer | DOC-D12 1 |
+| `docs/02-design/01-functions/functions.yaml` | 機能一覧・業務ごとの基本設計書・機能詳細設計書 | `FN-NNN`（要件から引き継ぐ） | function-designer | DOC-D11 1 |
+| `docs/02-design/01-functions/batches.yaml` | バッチ一覧・バッチ詳細設計書 | `BT-NN` | function-designer | DOC-D12 1 |
 | `docs/02-design/02-screens/screens.yaml` | 画面一覧・画面遷移図 | `SC-NN`（要件の想定の画面を引き継ぐ） | ux-designer | DOC-D13 2 |
-| `docs/02-design/02-screens/reports.yaml` | 帳票一覧・帳票設計書 | `RP-NN` | ux-designer | DOC-D14 1 |
-| `docs/02-design/03-interfaces/interfaces.yaml` | 外部 IF 一覧・データフロー・IF 設計書 | `IF-NN` | interface-designer | DOC-D15 2 |
+| `docs/02-design/02-screens/reports.yaml` | 帳票一覧・帳票詳細設計書 | `RP-NN` | ux-designer | DOC-D14 1 |
+| `docs/02-design/03-interfaces/interfaces.yaml` | 外部 IF 一覧・データフロー・IF 詳細設計書 | `IF-NN` | interface-designer | DOC-D15 2 |
 | `docs/02-design/04-data/crud.yaml` | CRUD マトリックス | — | data-architect | DOC-D18 1 |
 | `docs/02-design/05-modules/modules.yaml` | モジュール構成・主要なクラス | `MD-NN` | module-designer | DOC-D02 1 |
 | `docs/02-design/06-tests/integration-tests.yaml` | 結合テストのシナリオ・パターン・期待値 | `IT-NN` | test-designer | DOC-T03 1 |
@@ -28,28 +28,41 @@
 | `specs/features/{業務}/*.feature` | Gherkin のシナリオ | タグに要件 ID | spec-writer |
 | `specs/unit/{業務}/*.yaml` | 単体テスト仕様 | `UT-NNN` | test-designer |
 
-### 人が読む設計書（`tools/render.py` が原本から作る。2026-12-20 オーナー指摘「基本設計書 1 冊だけは誤り」）
+### 人が読む設計書（`tools/render.py` が原本から作る。2026-12-20 オーナー指摘「基本設計書 1 冊だけは誤り」「基本設計は 1 業務レベルでまとめて。詳細設計書は記載の粒度でいい」）
 
-基本設計の成果物は「一覧」と「1 件 1 ファイルの個別の設計書（Excel）」の組。一覧の HTML・Excel の各行から個別のファイルへリンクし、
-成果物一覧（DOC-X01）には個別の設計書を「機能設計書（26 件）」の 1 行にまとめて一覧へリンクする。
-個別の設計書は `deliverables/{工程}/{種類}/{ID}_{名前}.xlsx`（例 `30-design/機能設計書/FN-001_受注登録.xlsx`）。
+基本設計の成果物は「業務ごとの基本設計書（Excel・1 業務 1 ファイル）」「一覧（HTML と Excel）」「方式設計書」「結合テスト仕様書」。
+詳細設計の成果物は「1 件 1 ファイルの詳細設計書（Excel）」「モジュール設計書」「単体テスト仕様書」。
+一覧の HTML・Excel の各行から詳細設計書へ、業務ごとの基本設計書の各行から詳細設計書へリンクし、
+成果物一覧（DOC-X01）には 1 件 1 ファイルの文書を「機能詳細設計書（26 件）」「基本設計書（8 件）」の 1 行にまとめて一覧へリンクする。
+ファイルは `deliverables/{工程}/{種類}/{ID}_{名前}.xlsx`（例 `30-design/機能詳細設計書/FN-001_受注登録.xlsx`・`30-design/基本設計書/BP-01_受注.xlsx`。
+ID の無い業務（共通・行に書いた業務）は `{名前}.xlsx`）。
 
-| 一覧（HTML と Excel） | 個別の設計書（Excel・1 件 1 ファイル） | 元の原本 | 個別の設計書のシート |
+| 段 | 文書 | 元の原本 | シート・章 |
 |---|---|---|---|
-| 方式設計書 DOC-D01（HTML と PowerPoint） | — | architecture・tech-stack | — |
-| モジュール設計書 DOC-D02（HTML。詳細設計） | — | modules | — |
-| 機能一覧 DOC-D11 | 機能設計書 DOC-D21 | functions・rules・crud・openapi・機能要件 | 概要・入力・処理・出力・業務ルール・使う画面とバッチ・使うエンティティ・エラー・関わる要件 |
-| バッチ一覧 DOC-D12 | バッチ設計書 DOC-D22 | batches | 概要・入力・処理・出力・エラーと再実行・関わる機能 |
-| 画面一覧 DOC-D13（画面遷移図つき） | 画面設計書 DOC-D23 | screens・画面の詳細 | 概要・レイアウト・項目定義・動き・メッセージ・関わる機能 |
-| 帳票一覧 DOC-D14 | 帳票設計書 DOC-D24 | reports | 概要・レイアウト・項目・関わる機能 |
-| 外部 IF 一覧 DOC-D15（データフローつき） | IF 設計書 DOC-D25 | interfaces | 概要・項目の対応・エラーと再送・関わる機能 |
-| API 一覧 DOC-D16 | — | openapi | — |
-| エンティティ一覧 DOC-D17（ER 図つき） | エンティティ定義書 DOC-D26 | エンティティ・crud | 概要・属性・状態の遷移・使う機能 |
-| CRUD マトリックス DOC-D18 | — | crud・エンティティ | — |
-| 移行設計書 DOC-D04（HTML と PowerPoint。基本設計） | 移行ツール設計書 DOC-D27（詳細設計。1 ツール 1 ファイル） | migration-design・migration-tools・対応表 | 概要・入力・処理・出力・変換のルールと読み替え・エラーとやり直し・照合 |
-| データ移行の対応表 DOC-D10（HTML と Excel。基本設計） | — | migration-mapping・エンティティ | — |
-| 結合テスト仕様書 DOC-T03（基本設計） | — | integration-tests・受け入れのシナリオ | シナリオ一覧・パターンと期待値（結果・確認日・確認者の列）・受け入れのシナリオとの対応 |
-| （機能一覧の列） | 単体テスト仕様書 DOC-T04（詳細設計。1 機能 1 ファイル） | 単体テスト仕様 | 概要・テストケース（結果・確認日・確認者の列） |
+| 基本設計 | 方式設計書 DOC-D01（HTML と PowerPoint） | architecture・tech-stack | 方式の全体・横断的な決め事・諸元・技術スタック・方式の決定 |
+| 基本設計 | 基本設計書 DOC-D03（業務ごとに 1 ファイルの Excel。HTML は業務の一覧） | functions・screens・reports・batches・interfaces・crud・機能要件・業務要件 | 業務の概要（機能・画面・帳票・バッチ・外部 IF・データの一覧と要件との対応）・機能（機能ごとの節: 処理の概要・使う人・入力・出力・業務ルールの名前・動かす画面とバッチ・使うデータ・関わる要件）・画面（項目の名前・移る先）・帳票・バッチ・外部 IF・データ（使うエンティティと CRUD）。該当の無いシートは作らない |
+| 基本設計 | 機能一覧 DOC-D11・バッチ一覧 D12・画面一覧 D13（画面遷移図つき）・帳票一覧 D14・外部 IF 一覧 D15（データフローつき）・API 一覧 D16・エンティティ一覧 D17（論理データモデル。論理 ER 図つき）・CRUD マトリックス D18 | 各一覧の原本 | 一覧の表（機能一覧と画面一覧には業務の列。業務ごとの基本設計書へのリンク） |
+| 基本設計 | 移行設計書 DOC-D04（HTML と PowerPoint） | migration-design | 移行の方式・移すまとまりと件数の見込み・入れる先のエンティティ・変換と洗い替えのルール・コードの読み替え・移行ツールの構成・手順・検証・切り戻し |
+| 基本設計 | データ移行の対応表 DOC-D10（HTML と Excel） | migration-mapping・エンティティ | いまの項目 → 新しい項目（エンティティの属性の column）・変換のルール・既定値・対応しない項目の扱い |
+| 基本設計 | 結合テスト仕様書 DOC-T03 | integration-tests・受け入れのシナリオ | シナリオ一覧・パターンと期待値（結果・確認日・確認者の列）・受け入れのシナリオとの対応 |
+| 詳細設計 | 機能詳細設計書 DOC-D21 | functions・rules・crud・openapi・機能要件 | 概要・入力・処理・出力・業務ルール（決定表）・使う画面とバッチ・使うエンティティ・エラー・関わる要件 |
+| 詳細設計 | バッチ詳細設計書 DOC-D22 | batches | 概要・入力・処理・出力・エラーと再実行・関わる機能 |
+| 詳細設計 | 画面詳細設計書 DOC-D23 | screens・画面の詳細 | 概要・レイアウト・項目定義・動き・メッセージ・関わる機能 |
+| 詳細設計 | 帳票詳細設計書 DOC-D24 | reports | 概要・レイアウト・項目・関わる機能 |
+| 詳細設計 | IF 詳細設計書 DOC-D25 | interfaces | 概要・項目の対応・エラーと再送・関わる機能 |
+| 詳細設計 | テーブル一覧 DOC-D19（物理データモデル。HTML と Excel。主題領域ごとの物理 ER 図つき） | エンティティ（table・column・type・fk） | テーブルの一覧（主題領域・列の数・主キー・外部キーの参照先）。表の作成の文（DDL）は詳細設計の終わりに `tools/gen_ddl.py` が同じ定義から作る |
+| 詳細設計 | テーブル定義書 DOC-D26（1 テーブル 1 ファイル） | エンティティ・crud | 概要（テーブル・エンティティ・主題領域・元の概念のエンティティ）・列（型・桁・主キー・必須・外部キーの参照先）・状態の遷移・使う機能 |
+| 詳細設計 | 移行ツール詳細設計書 DOC-D27（1 ツール 1 ファイル。HTML は移行設計書） | migration-design・migration-tools・対応表 | 概要・入力・処理・出力・変換のルールと読み替え・エラーとやり直し・照合 |
+| 詳細設計 | モジュール設計書 DOC-D02（HTML） | modules | モジュール構成・主要なクラス |
+| 詳細設計 | 単体テスト仕様書 DOC-T04（1 機能 1 ファイル） | 単体テスト仕様 | 概要・テストケース（結果・確認日・確認者の列） |
+
+業務の分け方（`tools/design_books.py` の `Model.businesses`。WBS の行の案 `tools/wbs_plan.py` と spec_check の D8 も同じ判定）:
+
+- 業務は要件の業務（業務要件定義書の `processes` の BP）。機能は機能要件の `br`（業務要件）の業務 → 載る画面の業務の順に引く。画面は要件の想定の画面の `bp`
+- 名前に「マスタ」を含む業務は、画面ごとに「○○マスタ」の業務に分ける（種類が「マスタの保守」の画面はもとの業務に残す）
+- ログイン・メニューの画面と、名前に「全体」「横断」「共通」を含む業務は「共通」。業務の引けない機能・画面も共通に入る（spec_check の D8 が警告）
+- 帳票・バッチ・外部 IF は関わる機能の業務
+- 機能・画面・帳票・バッチ・外部 IF の行に `business: 業務の名前` を書けばそれが勝つ（要件の業務の名前・「共通」・新しい名前のどれでもよい）
 
 一覧と個別の設計書の中では、ほかの行を ID でなく「受注登録（機能一覧 No.1）」の形（名前 + 一覧の名前 + No.）で示す。No. は ID の番号の部分。
 
@@ -70,7 +83,8 @@ items:
     batches: []
     rules: [RL-01]
     module: MD-01
-    errors:                         # 機能設計書の「エラー」のシート。API の x-error-codes も足して出す
+    business: 受注                  # 任意。業務ごとの基本設計書のどの業務に入れるか（無ければ機能要件の業務要件の業務。画面・帳票・バッチ・外部 IF にも書ける）
+    errors:                         # 機能詳細設計書の「エラー」のシート。API の x-error-codes も足して出す
       - {code: CREDIT_OVER, when: 与信の残りを超える, message: 与信の限度を超えています, action: 保留にして承認へ回す}
 ```
 
@@ -227,13 +241,22 @@ states:                              # 状態の遷移（単体テスト仕様�
 
 型は `string(n)`・`integer`・`decimal(p,s)`・`date`・`timestamp`・`boolean`・`enum(a,b,…)`。名前を変えるときは `renamed_from: 古い列名` を書く。
 
+データの設計は 3 段（2026-12-20 オーナーとの話）: 要件定義の**概念データモデル**（データモデル（概念）DOC-R04。主題領域 `DA-NN` と概念のエンティティ `CE-NNN`。属性なし）→ 基本設計の**論理データモデル**（エンティティ一覧 DOC-D17 と論理 ER 図。エンティティ・関連と多重度・主キーまで）→ 詳細設計の**物理データモデル**（テーブル一覧 DOC-D19 と主題領域ごとの物理 ER 図、テーブル定義書 DOC-D26、DDL）。1 つのエンティティ定義（この YAML）が論理と物理の両方の元で、論理の図と表は `name`・`pk`・`fk` だけを、物理の図と表は `table`・`column`・`type` も使う。
+
+```yaml
+concept: CE-010                     # 元の概念のエンティティ（1 つか並び [CE-010, CE-011]）。主題領域はここから引く（並びなら先頭の CE の主題領域）
+                                    # 主題領域はエンティティに書かない（概念データモデルと二重に持たない）。concept が無ければ作る機能の業務、それも無ければ「その他」
+```
+
+論理 ER 図の多重度は外部キーから決める: 外部キーが主キーと同じ列なら「1 対 1」、そうでなければ「多 対 1」。外部キーが必須でなければ指される側は「0..1」。論理 ER 図はエンティティが 30 を超えると主題領域ごとに分け、物理 ER 図はいつも主題領域ごとに 1 枚にする（ほかの主題領域の相手は枠の外の破線の箱）。
+
 ## openapi.yaml
 
 OpenAPI 3.1。操作ごとに `x-id: API-001` と `x-fn: [FN-001]` を付け、エラーは `responses` に業務のエラーのコードを `x-error-codes: [CREDIT_OVER]` で並べる（単体テスト仕様の網羅の出どころ）。
 
 ## screens/*.yaml
 
-画面設計書（DOC-D23）のレイアウト・項目定義・動き・メッセージのシートの元。画面一覧の画面に詳細が無いと D4 の警告。
+画面詳細設計書（DOC-D23）のレイアウト・項目定義・動き・メッセージのシートの元。画面一覧の画面に詳細が無いと D4 の警告。
 
 ```yaml
 id: SC-01
@@ -310,7 +333,7 @@ costs:    [{id: CS-01, env: ENV-05, item: "…", monthly: "約 6 万円", basis:
 |---|---|---|
 | `migration-design.yaml` | data-architect | 移行設計書 DOC-D04（HTML と PowerPoint。節の組み立ては `tools/mig_design.py`、記載事項は `templates/checklists/migration-design.yaml`、スライドは `templates/slides/d04.yaml`） |
 | `migration-mapping.yaml` | data-architect | データ移行の対応表 DOC-D10（HTML と Excel。項目の対応・対応しない項目の 2 章） |
-| `migration-tools.yaml` | function-designer | 移行ツール設計書 DOC-D27（Excel。1 ツール 1 ファイル。バッチ設計書の形） |
+| `migration-tools.yaml` | function-designer | 移行ツール詳細設計書 DOC-D27（Excel。1 ツール 1 ファイル。バッチ詳細設計書の形） |
 
 ```yaml
 # migration-design.yaml

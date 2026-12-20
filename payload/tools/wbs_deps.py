@@ -284,7 +284,11 @@ def business_of(m, fid: str) -> str:
             b = f(fid, "design")
         except TypeError:
             b = f(fid)
-        return s(b.get("name")) if isinstance(b, dict) else (s(b) or "共通")
+        if isinstance(b, dict) and s(b.get("name")):
+            return s(b.get("name"))
+        if b and not isinstance(b, dict):
+            return s(b)
+        # 業務のまとまりに入らない行（まとまりの原本が無い版を含む）は、下の決め方に戻す
     fr = m.fr.get(fid) or {}
     for b in DB.as_list(fr.get("br")):
         p = m.bp.get(s((m.br.get(s(b)) or {}).get("process")))

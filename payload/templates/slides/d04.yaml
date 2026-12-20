@@ -2,7 +2,7 @@
 #
 # tools/render_slides.py がこの表に従って、原本 migration-design.yaml から移行設計書の pptx を作る（HTML と同じ文書 ID を共有）。
 # 節の中身（文と表）は tools/plan_docs.py の節（module: plan_docs、kind: migdesign、part は節の名前。節の定義は tools/mig_design.py）で、
-# HTML と同じ組み立てを使う。項目の単位の対応（データ移行の対応表 DOC-D10）とツールごとの設計（移行ツール設計書 DOC-D27）は Excel にある。
+# HTML と同じ組み立てを使う。項目の単位の対応（データ移行の対応表 DOC-D10）とツールごとの設計（移行ツール詳細設計書 DOC-D27）は Excel にある。
 # - covers: このスライドが受け持つ記載事項の ID（DM: は templates/checklists/migration-design.yaml）
 document:
   id: DOC-D04
@@ -85,7 +85,7 @@ slides:
     kind: migdesign
     part: tools
     title: "移行ツールの構成: {n} 本"
-    lead: 図で抽出・変換・投入・照合の流れをつかみ、表でツールごとの入力と出力を確かめる。処理の手順は移行ツール設計書にある。
+    lead: 図で抽出・変換・投入・照合の流れをつかみ、表でツールごとの入力と出力を確かめる。処理の手順は移行ツール詳細設計書にある。
     figure: mig_tools
     source: docs/02-design/08-migration/migration-design.yaml
     detail: DOC-D04 第 3 部・DOC-D27

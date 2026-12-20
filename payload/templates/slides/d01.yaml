@@ -2,7 +2,7 @@
 #
 # 章立ては目録の DOC-D01 の parts に合わせる: 1 方式の全体・2 横断的な決め事・3 諸元・4 技術スタック（確定）・5 方式の決定（ADR）。
 # 0.2.x の「基本設計書」の機能・画面・帳票・外部 IF・データ・モジュールの枚は外した（2026-12-20 オーナー指摘「基本設計書 1 冊だけは誤り」）。
-# それらは一覧（機能一覧 DOC-D11・画面一覧 DOC-D13 など）と 1 件 1 ファイルの個別の設計書（Excel）に分けた。
+# それらは一覧（機能一覧 DOC-D11・画面一覧 DOC-D13 など）と業務ごとの基本設計書（DOC-D03。Excel）、詳細設計の 1 件 1 ファイルの詳細設計書（Excel）に分けた。
 # 原本の欄は .claude/skills/design-docs/references/schemas.md。設計の原本がまだ無い案件では、各枚が「原本がまだ無い」と出る。
 # 書き方は r01.yaml と同じ。
 document:
@@ -28,7 +28,7 @@ slides:
     source_label: 設計の architecture.yaml の containers
 
   - type: table
-    lead: 機能をまたいで守る決め事 {n} 件を示す。機能設計書はこの決め事を前提に書く。
+    lead: 機能をまたいで守る決め事 {n} 件を示す。業務ごとの基本設計書と詳細設計書はこの決め事を前提に書く。
     title: "横断的な決め事 {n} 件"
     label: 横断的な決め事
     source: docs/02-design/00-architecture/architecture.yaml

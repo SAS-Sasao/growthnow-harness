@@ -28,6 +28,7 @@ color: purple
 - エンティティ名・属性名は用語集の用語に合わせ、用語集の `maps_to` とずれたらリードに回す
 - 書いたら `uv run python tools/gen_ddl.py` で DDL を作り、`db/schema.sql` を確かめる（DDL は手で書かない）
 - 名前を変えるときは `renamed_from` を書く
+- 段ごとに決める範囲を分ける: 基本設計は論理データモデル（エンティティ・関連・主キー。各エンティティに元の概念のエンティティ `concept: CE-NNN`）、詳細設計は物理データモデル（`table`・`column`・`type` と外部キー、主題領域ごとの物理 ER 図）。DDL は詳細設計の終わりに作る
 - 移行の設計（2026-12-20 オーナー指摘）: 承認した移行計画（`04-plan/migration-plan.yaml`）のデータの行（`MP-NN`）を、移すまとまり（`MS-NN`）に下ろし、
   入れる先のエンティティ・変換と洗い替えのルール（`MR-NN`）・コードの読み替え（`MC-NN`）・移行ツール（`MIG-NN`。抽出・変換・投入・照合をまとまりごとにそろえる）・
   当日の手順・検証（件数と金額の突き合わせ）・切り戻しを書く。記載事項は `templates/checklists/migration-design.yaml`

@@ -109,7 +109,7 @@ LABELS = {
     "common_assumptions": "共通の前提", "assumed_total": "仮の合計", "dates": "日付", "decides_here": "ここで決めること",
     "deliverables": "成果物", "milestones": "マイルストーン", "quality": "品質", "subject": "状態を持つ単位",
     "deliverable": "成果物", "cadence": "頻度", "members": "出る人", "minutes": "議事録", "reviews": "レビュー",
-    "from_candidate": "元の候補", "yes": "当てはまる例", "no": "当てはまらない例",
+    "from_candidate": "元の候補", "from_check": "点検の項目", "alternatives": "代案", "yes": "当てはまる例", "no": "当てはまらない例",
     # 2026-12-20 試しの作り直しで見出しに項目名が出ていた分（人が読む面に YAML の項目名を出さない）
     "label": "短い名前", "abbr": "略称", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
     "cost_basis": "費用の根拠", "costs": "費用", "currency": "通貨", "day_rate": "1 人日の単価", "days_per_month": "1 か月の日数",
@@ -2061,7 +2061,11 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
     cols = [("id", "ID", 10), ("kind", "種類", 12), ("question", "問い", 60), ("proposal", "推す案", 50),
             ("source", "出典", 14), ("blocks", "止まるもの", 14), ("stage", "段", 8), ("due", "回答期限", 12),
             ("status", "状態", 10), ("answer", "回答", 60), ("reflected_to", "反映先", 14)]
-    says = {"question", "proposal", "answer"}   # 文の列: 中の ID を日本語に、幅を広く（折り返しは残す）
+    rows_ = [x for x in (doc.get("items") or []) if isinstance(x, dict)]
+    extra = [c for c in (("alternatives", "代案", 40), ("reason", "当てはまった理由", 40)) if any(r.get(c[0]) for r in rows_)]
+    if extra:   # 共通の機能・画面の点検の「提案」（tools/common_check.py）がある問合せ一覧だけ、推す案の右に足す
+        cols = cols[:4] + extra + cols[4:]
+    says = {"question", "proposal", "answer", "alternatives", "reason"}   # 文の列: 中の ID を日本語に、幅を広く（折り返しは残す）
     wb = Workbook()
     ST.excel_workbook(wb)
     ws = wb.active

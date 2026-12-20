@@ -22,7 +22,10 @@
      画面や自動の手順に機能（fn）が無い・手順の業務の区分（phase）が phases に無い / P2 誰が（actor）・きっかけ（trigger）・終わり（outcomes）・業務の区分（phases）が分からない
   S  図の短い名前（label）: 20 字を超える・40 字を超える文に label が無い（図の箱が大きくなる）。業務フローの手順は 20 字を超えて label が無いとエラー
   V  想定の画面（functional-requirements の screens）: V1 画面が原本に無い機能・人・業務・遷移先（to）を指す / V2 人が画面で使う機能がどの画面にも無い・screens が無い（--release req ではエラー）/
-     V3 種類「画面」の機能要件が残っている（画面は画面一覧に一本化。移す案を出す）・共通の画面（templates/checklists/common-screens.yaml）が画面一覧に無い
+     V3 種類「画面」の機能要件が残っている（画面は画面一覧に一本化。移す案を出す）・共通の画面（templates/checklists/common-screens.yaml）が画面一覧に無い /
+     V4 アプリとして要る機能（templates/checklists/common-functions.yaml。パスワードの再設定・ロック・ログアウト・一覧の出力・
+     同時の更新 など）が機能要件・画面・非機能要件に無い・除外（functions_excluded）に理由が無い（警告。オーナー指摘 2026-12-20 夕）。
+     V3・V4 の抜けは tools/common_check.py propose で問合せの候補（種類「提案」）にでき、出した提案の状態も添える
   J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
   W  詳細な WBS（plan の wbs）: W1 フェーズ・タスクが無い・schedule に無いフェーズ・日付の前後が逆 /
      W2 担当・成果物・予定の日付が無い・状況と実績が合わない・schedule の下の段と二重・フェーズの期間の外
@@ -1559,10 +1562,46 @@ def check_screens(repo: "Repo", rep: Report, release: str | None):
     for x in req_model.rows(doc, "screens_excluded"):
         if not _s(x.get("reason")):
             rep.warn("V3", where, f"共通の画面の除外 {_s(x.get('id')) or '?'} に理由（reason）が無い（理由が無いと点検する）")
+    proposed = _proposed_checks(repo)
     for g in req_model.common_screen_gaps(doc, br_doc):
         at = f"（当てはまる業務: {g['where']}）" if g["where"] else ""
         rep.warn("V3", where, f"共通の画面 {g['id']}「{g['name']}」が画面一覧に無い{at}。{g['why']}。足し方: {g['hint']}。"
-                              f"要らなければ screens_excluded に id と理由を書く")
+                              f"要らなければ screens_excluded に id と理由を書く。{_proposal_note(proposed.get(g['id']))}")
+    check_common_functions(repo, rep, doc, proposed)
+
+
+def _proposed_checks(repo: "Repo") -> dict:
+    """点検の項目（CS・CF）ごとに出した提案（問合せ一覧と、採番前の候補の from_check）。"""
+    cands = [load_yaml(p, Report()) for p in sorted((repo.root / CANDIDATES).glob("*.yaml"))] if (repo.root / CANDIDATES).is_dir() else []
+    return req_model.proposed_checks(repo.r("inquiries.yaml"), *[c for c in cands if isinstance(c, dict)])
+
+
+def _proposal_note(prop) -> str:
+    if not prop:
+        return "発注元に確かめるなら `uv run python tools/common_check.py propose` で問合せの候補（種類「提案」）にする"
+    done = [i for i, st in prop if st in ("回答済み", "反映済み", "仮置き")]
+    ids = "・".join(f"{i}（{st}）" for i, st in prop)
+    if done:
+        return f"提案 {ids} に回答がある。採用なら原本に足し、不採用なら除外に理由と問合せの ID を書く"
+    return f"提案 {ids} の回答を待っている"
+
+
+def check_common_functions(repo: "Repo", rep: Report, doc: dict, proposed: dict):
+    """V4 アプリとして要る機能（templates/checklists/common-functions.yaml）が原本に無い（警告。オーナー指摘 2026-12-20 夕）。"""
+    where = repo.rp("functional-requirements.yaml")
+    known = {_s(c.get("id")) for c in req_model.load_common_functions()}
+    for x in req_model.rows(doc, "functions_excluded"):
+        xid = _s(x.get("id"))
+        if not _s(x.get("reason")):
+            rep.warn("V4", where, f"アプリとして要る機能の除外 {xid or '?'} に理由（reason）が無い（理由が無いと点検する）")
+        elif xid not in known:
+            rep.warn("V4", where, f"アプリとして要る機能の除外 {xid or '?'} が点検表（common-functions.yaml）に無い")
+    extra = [d for d in (repo.r("infra-policy.yaml"),) if isinstance(d, dict) and d]
+    for g in req_model.common_function_gaps(doc, repo.r("nonfunctional-requirements.yaml"), extra):
+        put = {"機能": "機能要件か画面一覧", "非機能": "非機能要件", "両方": "機能要件か非機能要件"}.get(g["side"], "機能要件")
+        rep.warn("V4", where, f"アプリとして要る機能 {g['id']}「{g['name']}」が原本に無い（{g['reason']}）。{g['why']}。"
+                              f"要るなら{put}に足す（書き方が点検表の言葉に合わなければ、その行に common: [{g['id']}]）。"
+                              f"要らなければ functions_excluded に id と理由を書く。{_proposal_note(proposed.get(g['id']))}")
 
 
 def field_of(row: dict, path: str):

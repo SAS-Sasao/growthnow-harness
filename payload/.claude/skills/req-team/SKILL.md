@@ -24,10 +24,11 @@ disable-model-invocation: true
 |---|---|---|---|
 | 1 何を作るか | req-elicitor・stakeholder-analyst・scope-analyst | `00-input/`・`01-requests/`・`02-business/stakeholders.yaml`・用語集の候補 | R1 が 0 件。RFP の節ごとの項目の数を PM に見せる |
 | 2 業務要件 | biz-analyst・stakeholder-analyst・scope-analyst・doc-visualizer | `02-business/business-requirements.yaml`（BR・BP。**業務フローの図の元: 手順の順序・担当・分岐・帳票・システムとのやり取り**） | R2・R3 が 0 件。doc-visualizer が業務フローを描けるか（足りない項目は biz-analyst に返す）。**PM と発注元の業務の担当の読み合わせは図（業務フロー）を見ながら行う** |
-| 3 システム要件と技術の案 | fr-analyst・nfr-analyst・system-architect・data-architect | `03-system/` の機能要件・非機能要件・**アーキテクチャ全体図（architecture.yaml）・技術スタックの案（tech-stack.yaml）・データモデル（概念）（data-model.yaml。data-architect。主題領域・エンティティ・関連・業務 × エンティティ。属性は書かない）** | R4・R5 が 0 件。A1・A2 の警告を問合せにしたか。技術の案が既定（`.claude/rules/tech-stack.md`）から外れるなら理由がある。DM1 が 0 件・DM2・DM3 の残りを PM に見せる（要件の承認 `--release req` では DM1・DM2 の一部がエラー） |
+| 3 システム要件と技術の案 | fr-analyst・nfr-analyst・system-architect・data-architect | `03-system/` の機能要件・非機能要件・**アーキテクチャ全体図（architecture.yaml）・技術スタックの案（tech-stack.yaml）・データモデル（概念）（data-model.yaml。data-architect。主題領域・エンティティ・関連・業務 × エンティティ。属性は書かない）** | R4・R5 が 0 件。A1・A2 の警告を問合せにしたか。V3・V4（共通の画面・アプリとして要る機能の抜け）を足した・除外した・提案したのどれかにしたか。技術の案が既定（`.claude/rules/tech-stack.md`）から外れるなら理由がある。DM1 が 0 件・DM2・DM3 の残りを PM に見せる（要件の承認 `--release req` では DM1・DM2 の一部がエラー） |
 | 4 計画 | pm-planner・risk-manager・estimator・test-planner・migration-planner・infra-planner | `04-plan/` の PJ 計画・WBS（pm-planner が持つ）・課題とリスク・見積もり・**全体テスト計画と総合テストの観点（test-planner）・移行計画（migration-planner）・インフラ方針（infra-policy.yaml。infra-planner。環境の役割と段階・クラウドの選定・可用性・バックアップと DR・セキュリティ・運用・コスト・IaC と変更管理を、非機能要件を根拠に）** | 仮置きの問合せごとにリスクがある（仮置きが無ければ不要）。見積もりの各行の WBS が plan にある。テストの段と移行の日程が WBS と合う。Z1〜Z3 の残りを PM に見せる（要件の承認ではエラー）。I1 が 0 件（インフラ方針の記載事項 `templates/checklists/infra-policy.yaml` の空きが無い。フェーズゲートの要件の承認 `--release req` ではエラー） |
 | 5 図解（見せる層） | doc-visualizer | 目録の章ごとの図とキャプション、生成した文書（`deliverables/`） | 全章に図か「要らない理由」がある。図だけで全体が掴める。図と詳細の表が食い違わない（PNG を見て確かめる）。体制図・アーキテクチャ全体図・業務フロー・ガントチャート・見積の内訳は必ず図にする |
 
+段 3 の fr-analyst は、機能要件と画面一覧を起こした後に**アプリとして要る機能の点検**を回す（`tools/common_check.py list` → 言えるものは原本に足し、言えないものは `propose` で種類「提案」の問合せの候補 `C-CC-NN` にする。点検表は `templates/checklists/common-functions.yaml`（パスワードの再設定・ロック・ログアウト・一覧の出力・エラーの画面 など）と `common-screens.yaml`。オーナー指摘 2026-12-20 夕）。リードは段の終わりに V3・V4 の残りが「足した・除外した・提案した」のどれかになっているかを見る。
 段 3 の data-architect は fr-analyst の機能要件が書けてから立ててよい（エンティティの根拠に機能要件を引くため）。基本設計のエンティティ定義は、このデータモデル（概念）を分けて属性を足す（`concept: CE-NNN` でつなぐ）。
 段 4 は 5 人になる。上限の 3〜5 人に収めるため、test-planner と migration-planner は pm-planner の WBS が書けてから立ててよい（テストの段と移行の日程を WBS に合わせるため）。テストは V 字で上流から作る: 要件定義で全体テスト計画と総合テストの観点、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書（設計チーム）。
 
@@ -35,7 +36,7 @@ disable-model-invocation: true
 1. チームメイトに、担当・書くファイル・読むもの・段の目的を渡す。YAML の形は `.claude/skills/req-docs/references/schemas.md` をパスで渡す（チームメイトには Skill が効かない）
 2. メンバーどうしで食い違いを指摘させる（例: biz-analyst の対象の役割が stakeholder-analyst の一覧に無い）
 3. 担当は書いた後に自分で `spec_check` を回し、自分のファイルのエラーを 0 にしてから返す（担当に Bash がある）
-4. 問合せの候補は、担当が `shared/candidates/{担当}.yaml` に `C-{略}-NN` で書いている。リードは `uv run python tools/inquiries.py merge`（番号を振って `shared/inquiries.yaml` に足し、参照を置き換える）→ `uv run python tools/inquiries.py link`（blocks と inquiry・question を両方向にそろえる）の順に回す。問いの形（はい・いいえか選択肢、推す案つき）になっていない候補は、問合せ一覧の上で直す
+4. 問合せの候補は、担当が `shared/candidates/{担当}.yaml` に `C-{略}-NN` で書いている（共通の機能・画面の点検の提案は `common-check.yaml` の `C-CC-NN`）。リードは `uv run python tools/inquiries.py merge`（番号を振って `shared/inquiries.yaml` に足し、参照を置き換える）→ `uv run python tools/inquiries.py link`（blocks と inquiry・question を両方向にそろえる）の順に回す。問いの形（はい・いいえか選択肢、推す案つき）になっていない候補は、問合せ一覧の上で直す
 5. `uv run python tools/spec_check.py` を回し、結果を PM に見せる（B1 が 0 件であること）
 6. 実行の記録に段の結果を足し、**上限の残りを確かめる**（`qa.md` §6）
 

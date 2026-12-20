@@ -27,12 +27,12 @@ FR = """
 meta: {title: 機能要件, renders_to: [{doc: DOC-R02, part: "2"}, {doc: DOC-R02, part: "2.1"}]}
 items:
   - id: FN-001
-    name: 受注の登録
+    name: 受注登録
     kind: 機能
     br: [BR-001]
     inquiry: [INQ-001]
   - id: FN-002
-    name: 請求書の発行
+    name: 請求書発行
     kind: 機能
     br: [BR-002]
   - id: FN-003
@@ -41,16 +41,16 @@ items:
     br: [BR-001, BR-003]
   - {id: FN-004, name: ログイン, kind: 機能, br: [BR-009]}
 screens:
-  - {id: SC-01, name: 受注の登録, type: 登録・更新, users: [営業事務], functions: [FN-001], bp: [BP-01]}
+  - {id: SC-01, name: 受注登録, type: 登録・更新, users: [営業事務], functions: [FN-001], bp: [BP-01]}
   - {id: SC-02, name: 請求書の検索と一覧, type: 検索と一覧, users: [経理], functions: [FN-002], bp: [BP-02]}
   - {id: SC-03, name: ログイン, type: ログイン・認証, users: [営業事務, 経理], functions: [FN-004]}
 """
 ARCH = """
 meta: {title: アーキテクチャ, renders_to: [{doc: DOC-R02, part: "4"}]}
 subsystems:
-  - {id: SS-01, name: 受注, label: 受注, scope: 受注の登録まで, owner: 受注のチーム, processes: [BP-01],
+  - {id: SS-01, name: 受注, label: 受注, scope: 受注登録まで, owner: 受注のチーム, processes: [BP-01],
      links: [{to: SS-02, what: 売上}]}
-  - {id: SS-02, name: 請求, label: 請求, scope: 請求書の発行まで, owner: 請求のチーム, processes: [BP-02]}
+  - {id: SS-02, name: 請求, label: 請求, scope: 請求書発行まで, owner: 請求のチーム, processes: [BP-02]}
   - {id: SS-03, name: マスタ, label: マスタ, scope: マスタの登録, owner: マスタのチーム, processes: [BP-03],
      links: [{to: SS-01, what: 商品}]}
 items:
@@ -148,7 +148,7 @@ def test_割り当ての案は業務から引き_ログインの画面に載る�
     done, why = SS.apply(root, list(plan.values()))
     assert why == [] and len(done) == 7
     text = (root / "docs/01-requirements/03-system/functional-requirements.yaml").read_text(encoding="utf-8")
-    assert "  - id: FN-001\n    subsystem: SS-01\n    name: 受注の登録" in text   # 行の形を保って id の直後に足す
+    assert "  - id: FN-001\n    subsystem: SS-01\n    name: 受注登録" in text   # 行の形を保って id の直後に足す
     assert "{id: FN-004, subsystem: 共通, name: ログイン" in text                 # 1 行の {…} の形はその中に足す
     assert "subsystem: [SS-01, SS-03]" in text
     # いま割り当てのある行は書き換えない
@@ -194,7 +194,7 @@ def test_render_は全体の版とサブシステム別の版の_HTML_Excel_を�
     assert 'id="id-FN-001"' in ss1 and 'id="id-FN-003"' in ss1 and 'id="id-FN-002"' not in ss1
     assert "この章は全サブシステムに共通" in ss1 and "<dt>subsystem</dt>" not in ss1
     # 文書の作り（この文書について・位置づけ・改版履歴・目次の番号）が分けた版にも付く
-    assert 'id="about"' in ss1 and "サブシステム「受注」（受注の登録まで）" in ss1 and "持ち主は受注のチーム" in ss1
+    assert 'id="about"' in ss1 and "サブシステム「受注」（受注登録まで）" in ss1 and "持ち主は受注のチーム" in ss1
     assert 'id="position"' in ss1 and "システム要件定義書（全体）" in ss1.split('id="position"')[1].split("</h2>", 2)[1]
     assert "改版履歴" in ss1 and '<span class="no">0.</span>サブシステムの構成' in whole and '<span class="no">0-1</span>サブシステムの一覧とやり取り' in whole
     assert "DOC-R02-SS01" not in re.sub(r"<[^>]+>", "", ss1.split('id="about"')[1].split("</p>")[0])   # 説明の文に ID を並べない

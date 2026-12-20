@@ -279,7 +279,7 @@ def _open_reasons(n: dict, row: dict | None, status: dict, in_tbd_col: bool) -> 
 
 
 def _means(n: dict, fn_short: dict) -> str:
-    """手段（「画面 受注の入力」）。機能は短い名前（label）で。"""
+    """手段（「画面 受注入力」）。機能は短い名前（label）で。"""
     m = n.get("means")
     if not m:
         return ""

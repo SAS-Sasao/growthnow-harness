@@ -18,13 +18,13 @@ BR = {"processes": [{"id": "BP-01", "name": "受注", "order": 1,
                     {"id": "BP-02", "name": "請求", "order": 2},
                     {"id": "BP-03", "name": "マスタの管理", "order": 3}],
       "items": [{"id": "BR-001", "process": "BP-01"}, {"id": "BR-002", "process": "BP-02"}, {"id": "BR-003", "process": "BP-03"}]}
-FR = {"items": [{"id": "FN-001", "name": "請求書の発行", "kind": "機能", "br": ["BR-002"]},
-                {"id": "FN-002", "name": "受注の確定", "kind": "機能", "br": ["BR-001"]},
+FR = {"items": [{"id": "FN-001", "name": "請求書発行", "kind": "機能", "br": ["BR-002"]},
+                {"id": "FN-002", "name": "受注確定", "kind": "機能", "br": ["BR-001"]},
                 {"id": "FN-003", "name": "与信の限度との比べ", "kind": "機能", "br": ["BR-001", "BR-002"]},
-                {"id": "FN-004", "name": "受注の登録の画面", "kind": "画面", "br": ["BR-001"], "status": "削除", "replaced_by": "SC-02"},
+                {"id": "FN-004", "name": "受注登録の画面", "kind": "画面", "br": ["BR-001"], "status": "削除", "replaced_by": "SC-02"},
                 {"id": "FN-005", "name": "医療機関のマスタ", "kind": "データ", "br": ["BR-003"]}],
       "screens": [{"id": "SC-01", "name": "ログイン", "type": "ログイン・認証", "users": ["SH-01", "SH-02"]},
-                  {"id": "SC-02", "name": "受注の登録", "type": "登録・更新", "users": ["SH-01"], "bp": ["BP-01"]},
+                  {"id": "SC-02", "name": "受注登録", "type": "登録・更新", "users": ["SH-01"], "bp": ["BP-01"]},
                   {"id": "SC-03", "name": "受注の検索と一覧", "type": "検索と一覧", "users": ["SH-01"], "bp": ["BP-01"]},
                   {"id": "SC-04", "name": "メニュー", "type": "メニュー", "users": ["SH-01", "SH-02"]},
                   {"id": "SC-05", "name": "消費の報告", "type": "登録・更新", "users": ["SH-09"], "bp": ["BP-01"]}]}
@@ -104,8 +104,8 @@ def test_共通の画面の点検表_足りない画面を挙げ_除外に書け
 
 
 def test_種類_画面の機能要件は画面一覧へ移す案を出す_消した行は出さない():
-    fr = {"items": [{"id": "FN-009", "name": "受注の登録の画面", "kind": "画面", "br": ["BR-001"]}] + FR["items"],
-          "screens": [{"id": "SC-02", "name": "受注の登録", "fn": "FN-009"}]}
+    fr = {"items": [{"id": "FN-009", "name": "受注登録の画面", "kind": "画面", "br": ["BR-001"]}] + FR["items"],
+          "screens": [{"id": "SC-02", "name": "受注登録", "fn": "FN-009"}]}
     moves = RM.screen_kind_moves(fr)
     assert [m["fn"] for m in moves] == ["FN-009"] and "SC-02" in moves[0]["proposal"] and "status: 削除" in moves[0]["proposal"]
 
@@ -180,7 +180,7 @@ def test_Excel_は業務で絞り込め_画面一覧と遷移と状態のシー�
     assert ws.auto_filter.ref and ws.freeze_panes
     multi = next(r for r in ws.iter_rows(min_row=2, values_only=True) if r[1] == "与信の限度との比べ")
     assert multi[0] == "受注\n請求" and multi[-3:] == ("●", "●", None)       # どちらの業務で絞っても出る
-    assert not any(r[1] == "受注の登録の画面" for r in ws.iter_rows(min_row=2, values_only=True))
+    assert not any(r[1] == "受注登録の画面" for r in ws.iter_rows(min_row=2, values_only=True))
     st = wb["状態"]
     assert [c.value for c in st[1]][:4] == ["業務", "対象", "遷移元", "遷移先"] and st.auto_filter.ref
     assert st.data_validations.dataValidation                         # 業務・対象にプルダウン
@@ -203,10 +203,10 @@ def test_検査_遷移先が無い画面は_V1_種類_画面と共通の画面�
     import spec_check
     root = _spec_root(tmp_path, textwrap.dedent("""
         items:
-          - {id: FN-001, name: 受注の登録, kind: 機能, br: [BR-001]}
-          - {id: FN-002, name: 受注の登録の画面, kind: 画面, br: [BR-001]}
+          - {id: FN-001, name: 受注登録, kind: 機能, br: [BR-001]}
+          - {id: FN-002, name: 受注登録の画面, kind: 画面, br: [BR-001]}
         screens:
-          - {id: SC-01, name: 受注の登録, users: [SH-01], type: 登録・更新, functions: [FN-001], fn: FN-002, to: [SC-77]}
+          - {id: SC-01, name: 受注登録, users: [SH-01], type: 登録・更新, functions: [FN-001], fn: FN-002, to: [SC-77]}
         screens_excluded:
           - {id: CS-05}
     """))

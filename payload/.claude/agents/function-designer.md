@@ -27,6 +27,7 @@ color: green
 - 業務ルールは決定表にし、規則（`R1`…）ごとに 1 行
 - 機能設計書の元として、機能ごとに `input`・`process`・`output`・`errors`（コード・起きるとき・メッセージ・扱い）を書く。バッチは `process`・`errors`・`rerun` を書く（D7）
 - 移行ツールはバッチと同じ形で、ツールごとに `trigger`・`input`・`output`・`process`・`errors`・`rerun`（何度流しても同じ結果になるか）・`verify` を書く（欠けは Z5）。ツールを足すときは移行設計の tools に先に置いてもらう
+- 機能・バッチ・帳票の名前は業務で使う用語の複合名詞（受注登録・出荷指示連携・受注一覧）。要件の機能の名前を引き継ぐ。`summary`・`process` は平易な文のまま（オーナー指摘 102、spec_check の T4）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/function-designer.yaml` に、id `C-FD-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-FD-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

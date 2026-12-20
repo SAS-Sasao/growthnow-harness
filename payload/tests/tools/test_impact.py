@@ -12,8 +12,8 @@ FILES = {
     """,
     "docs/01-requirements/03-system/functional-requirements.yaml": """
         items:
-          - {id: FN-001, name: 受注の登録, br: [BR-001]}
-          - {id: FN-002, name: 在庫の照会, br: [BR-000]}
+          - {id: FN-001, name: 受注登録, br: [BR-001]}
+          - {id: FN-002, name: 在庫照会, br: [BR-000]}
     """,
     "docs/02-design/01-functions/functions.yaml": """
         items:
@@ -71,7 +71,7 @@ def test_業務要件を変えると機能要件_設計_決定表_単体テス�
 def test_足した_消した_と版が無いとき(tmp_path):
     root = make(tmp_path)
     p = root / "docs/01-requirements/03-system/functional-requirements.yaml"
-    p.write_text(p.read_text(encoding="utf-8").replace("  - {id: FN-002, name: 在庫の照会, br: [BR-000]}\n", "  - {id: FN-003, name: 返品, br: [BR-001]}\n"), encoding="utf-8")
+    p.write_text(p.read_text(encoding="utf-8").replace("  - {id: FN-002, name: 在庫照会, br: [BR-000]}\n", "  - {id: FN-003, name: 返品, br: [BR-001]}\n"), encoding="utf-8")
     ch = {(c["id"], c["change"]) for c in impact.run(root, "req/v1", None)["changed"]}
     assert ch == {("FN-002", "消した"), ("FN-003", "足した")}
     empty = tmp_path / "empty"
@@ -87,7 +87,7 @@ def test_足した_消した_と版が無いとき(tmp_path):
 def test_ids_を指定すると_その_ID_だけ下流をたどる(tmp_path):
     root = make(tmp_path)
     p = root / "docs/01-requirements/03-system/functional-requirements.yaml"
-    p.write_text(p.read_text(encoding="utf-8").replace("在庫の照会", "在庫の照会（拠点別）").replace("受注の登録", "受注の登録（電話）"), encoding="utf-8")
+    p.write_text(p.read_text(encoding="utf-8").replace("在庫照会", "在庫照会（拠点別）").replace("受注登録", "受注登録（電話）"), encoding="utf-8")
     res = impact.run(root, "req/v1", None, ["FN-002", "BR-001"])
     ch = {c["id"]: c["change"] for c in res["changed"]}
     assert ch["FN-002"] == "変えた" and "FN-001" not in ch          # 変わっていても指定外は出さない

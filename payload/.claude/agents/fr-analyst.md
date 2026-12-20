@@ -27,13 +27,14 @@ color: cyan
 - **想定の画面一覧（`screens`、`SC-NN`）を要件定義の段で書く**（オーナー指摘 2026-12-19「画面一覧や画面数、各画面の機能が無いと何がどう作られるか見えない」）。行は名前・使う人（SH）・目的・種類・端末・載る機能（FN）・業務（BP）・`status: 想定`。形は `.claude/skills/req-docs/references/schemas.md` の「想定の画面一覧」
   - 人が画面で操作する機能（業務フローの `means: screen` の `fn`、`roles` が人の FN）は必ずどれかの画面に載せる（spec_check の V2）
   - 手順: ① **業務の機能から画面を起こす**（RFP と業務フローから言えるものだけ。推して増やさない。分け方・有無が決まらないものは 1 つにまとめ、`TBD` と問合せの候補を添える）
-    ② **共通の画面を点検表で足す**（`templates/checklists/common-screens.yaml`: メニュー・検索と一覧・詳細の照会・マスタの一覧と保守・利用者と権限・通知・ログイン・操作の記録・取り込みの結果・パスワードの再設定）。要らないものは `screens_excluded` に ID と理由を書く（spec_check V3）
+    ② **共通の画面を点検表で足す**（`templates/checklists/common-screens.yaml`: メニュー・検索と一覧・詳細照会・マスタ一覧・保守・利用者と権限・通知・ログイン・操作の記録・取り込みの結果・パスワード再設定）。要らないものは `screens_excluded` に ID と理由を書く（spec_check V3）
     ③ 大まかな遷移を `to` で書く（メニュー → 各画面、検索と一覧 → 照会 → 登録・更新）。書かない画面は種類から推され、図に「推定」と出る
     ④ **アプリとして要る機能の抜けを点検する**（オーナー指摘 2026-12-20 夕）。`uv run python tools/common_check.py list` で、点検表（`templates/checklists/common-functions.yaml`: パスワードの再設定・変更・ロック・ログアウト・セッション・利用者の停止・操作の記録・通知・一覧の出力・取り込みの誤り・エラーの画面・同時の更新・ヘルプ など）と共通の画面の抜けを見る。
        RFP・回答から言えるものは原本に足し、言えないものは `uv run python tools/common_check.py propose` で問合せの候補（種類「提案」、`C-CC-NN`）にする。要らないものは `functions_excluded`（画面は `screens_excluded`）に理由を書く。点検表に無い案件特有の抜けは、ふだんどおり `C-FR-NN` の候補に書く
   - 画面の項目・入力チェック・細かな遷移は書かない（設計の ux-designer が SC の ID を引き継いで確定する）
   - 状態の遷移を起こす機能が分かれば、業務要件の `transitions` の行に `fn` を書く（システム要件定義書の Excel の「状態」のシートに出る）
   - `purpose`（目的）などの文に FN・SH・INQ の ID を書かない。つながりは `functions`・`users`・`inquiry` の項目で持つ（オーナー指摘 2026-12-19「説明に ID が目立ち視認性が悪い」）
+- **機能（FN）と画面（`screens` の `name`・`label`）の名前は業務で使う用語の複合名詞**（受注登録・受注照会・請求書発行・医療機関マスタ）。「受注の登録」のような「〜の〜」の言い換えや文にしない。誰の・どの単位かは括弧書き（「受注登録（営業事務）」）。`description`・`purpose` は平易な文のまま（オーナー指摘 102。req-docs の `schemas.md`「名前の決まり」、spec_check の T4）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/fr-analyst.yaml` に、id `C-FR-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-FR-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

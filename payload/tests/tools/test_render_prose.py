@@ -11,7 +11,7 @@ ISSUES = [{"id": "RK-01", "kind": "リスク", "text": "回答が遅れる", "im
 
 def test_文_1_つと出典だけの行は文_ID_と属性を持つ行は表():
     assert render.prose_mode("assumptions", ASSUME)
-    assert render.prose_mode("in_scope", [{"item": "受注の登録と画面", "source": ["RQ-005"]}])
+    assert render.prose_mode("in_scope", [{"item": "受注登録と画面", "source": ["RQ-005"]}])
     assert render.prose_mode("out_of_scope", OUT)                  # 前提・除外の類は、理由の文が付いても文
     assert not render.prose_mode("dates", DATES)                   # 日付という属性を比べる
     assert not render.prose_mode("team", TEAM)                     # 役割・担当・役目

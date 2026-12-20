@@ -275,31 +275,29 @@ def data_links(root: pathlib.Path, catalog: dict) -> tuple[dict[str, dict], dict
 
 
 def business_of(m, fid: str) -> str:
-    """機能の業務の名前（wbs_plan の L2 と同じ決め方）。design_books の Model.business_of があればそれ（業務のまとまり。
-    無ければ「共通」）。無い版では、機能要件の業務要件の業務 → 画面の業務 → 「共通」。"""
+    """機能の業務の名前（wbs_plan の L2・業務ごとの基本設計書と同じ決め方: design_books の Model.business_of。
+    機能要件の業務要件の業務 → 画面の業務、名前に「マスタ」を含む業務は画面ごと。どこにも入らなければ「共通」）。"""
+    return business_names(m, fid)[0]
+
+
+def business_names(m, fid: str) -> list[str]:
+    """機能の業務の名前の候補（先のものほど細かい）: 業務ごとの基本設計書の業務（設計の機能 → 要件の機能要件の順に引く）、
+    画面ごとに分けた業務なら元の要件の業務、機能要件の業務要件の業務。どれも無ければ ["共通"]。
+    人の行は要件の業務の単位（「マスタ」）で書かれていることがあるので、細かい名前で当たらなければ次の名前で探す。"""
     import design_books as DB
-    f = getattr(m, "business_of", None)
-    if callable(f):
-        try:
-            b = f(fid, "design")
-        except TypeError:
-            b = f(fid)
-        if isinstance(b, dict) and s(b.get("name")):
-            return s(b.get("name"))
-        if b and not isinstance(b, dict):
-            return s(b)
-        # 業務のまとまりに入らない行（まとまりの原本が無い版を含む）は、下の決め方に戻す
-    fr = m.fr.get(fid) or {}
-    for b in DB.as_list(fr.get("br")):
-        p = m.bp.get(s((m.br.get(s(b)) or {}).get("process")))
-        if p:
-            return s(p.get("name"))
-    for sc in m.fr_screens.values():
-        if fid in [s(x) for x in DB.as_list(sc.get("functions"))]:
-            for b in DB.as_list(sc.get("bp")):
-                if m.bp.get(s(b)):
-                    return s(m.bp[s(b)].get("name"))
-    return "共通"
+    out: list[str] = []
+
+    def add(name):
+        if s(name) and s(name) not in out:
+            out.append(s(name))
+    g = m.business_of(fid, "design") if m.items("functions") else None
+    g = g or m.business_of(fid, "req")
+    if g:
+        add(g["name"])
+        add((m.bp.get(s(g.get("bp"))) or {}).get("name"))
+    for b in DB.as_list((m.fr.get(fid) or {}).get("br")):
+        add((m.bp.get(s((m.br.get(s(b)) or {}).get("process"))) or {}).get("name"))
+    return out or ["共通"]
 
 
 def WS_load(p: pathlib.Path):
@@ -444,19 +442,22 @@ def data_edges(root: pathlib.Path | None, plan: dict, catalog: dict, all_: list[
     if not links:
         return [], []
     items = [n for n in all_ if n.kind == "item" and n.phase == impl]
-    biz: dict[str, str] = {}
+    biz: dict[str, list[str]] = {}
 
     def rows_of(fid: str) -> list[Node]:
         out = [n for n in items if s(n.raw.get("key")) == f"impl:{fid}"]
         if out:   # wbs_plan が作った機能ごとの行があれば、それで見る（同じ業務の人の大まかな行とは重なるので使わない）
             return out
         if fid not in biz:
-            biz[fid] = business_of(model, fid)
-        b = biz[fid]
-        if b and b != "共通":
-            hum = [n for n in items if n.human and s(n.raw.get("scope"))]
+            biz[fid] = business_names(model, fid)
+        hum = [n for n in items if n.human and s(n.raw.get("scope"))]
+        for b in biz[fid]:   # 業務の名前 → 画面ごとに分けた業務なら元の要件の業務の名前
+            if not b or b == "共通":
+                continue
             exact = [n for n in hum if s(n.raw.get("scope")) == b]
             out += exact or [n for n in hum if b.startswith(s(n.raw.get("scope"))) or s(n.raw.get("scope")).startswith(b)]
+            if out:
+                break
         return out
 
     edges: dict[tuple[str, str], Edge] = {}

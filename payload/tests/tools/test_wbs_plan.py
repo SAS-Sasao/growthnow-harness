@@ -93,6 +93,19 @@ def test_基本設計は業務ごと_詳細設計と実装は_L3_が画面_L4_�
     assert by["impl:FN-003"]["task"] == "倉庫との連携（バッチ）" and by["impl:FN-003"]["scope"] == "受注"   # バッチは行に書いた業務
     assert sorted(r["key"] for r in rows if r["key"].startswith("impl:FN")) == ["impl:FN-001", "impl:FN-003", "impl:FN-004"]
     assert split["実装"] == 4 and sizes["機能"] == 3 and sizes["画面"] == 5
+    # 作業の前後関係（wbs_deps）が人の行を業務で引くときも同じ分け方（マスタは画面ごと）
+    import wbs_deps
+    m = W.Source(root, W.load(root / W.CATALOG), "design").m
+    assert [wbs_deps.business_of(m, f) for f in ("FN-001", "FN-004")] == ["受注", "医療機関マスタ"]
+    # 人の行が要件の業務の単位（マスタ管理）で書かれていても当たるよう、分けた業務の次に元の業務でも探す
+    assert wbs_deps.business_names(m, "FN-004") == ["医療機関マスタ", "マスタ管理"]
+    # 設計に無く要件にだけある機能も、要件の業務の分け方で引く（設計の機能だけで引くと共通に落ち、人の行に当たらない）
+    req_only = dict(files)
+    req_only["docs/02-design/01-functions/functions.yaml"] = "\n".join(
+        x for x in files["docs/02-design/01-functions/functions.yaml"].splitlines() if "id: FN-004" not in x) + "\n"
+    (tmp_path / "req_only").mkdir()
+    m2 = W.Source(make(tmp_path / "req_only", req_only), W.load(root / W.CATALOG), "design").m
+    assert wbs_deps.business_names(m2, "FN-004") == ["医療機関マスタ", "マスタ管理"]
 
 
 def test_要件の段では想定の画面と機能要件から仮の行を作り_規模は見積と同じ数え方(tmp_path):

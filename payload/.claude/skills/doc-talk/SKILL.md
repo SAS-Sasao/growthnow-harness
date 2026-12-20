@@ -16,7 +16,7 @@ disable-model-invocation: true
 ## 0. 始める
 
 1. 対象を決める: 引数が無ければ `deliverables/index.html`（成果物一覧）の文書を挙げて、どれを見るかを聞く。開いて見せるときは `uv run python tools/visual_check.py --files <対象>` で画像を作り、パスを示す（Windows の手元なら `explorer.exe` で開いてよい）
-2. ブランチ: 今のブランチが関門の前のドラフトの PR のブランチならそのまま使う。main なら `talk/{YYYY-MM-DD}-{要旨}` を切る
+2. ブランチ: 今のブランチがフェーズゲートの前のドラフトの PR のブランチならそのまま使う。main なら `talk/{YYYY-MM-DD}-{要旨}` を切る
 3. 実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-talk.yaml` を書く（入口: 壁打ち・対象・上限）。指摘を 1 件ずつ `items` に足していく
 
 ## 1. 指摘を 1 件ずつ受ける
@@ -59,4 +59,4 @@ disable-model-invocation: true
 - 人が決めていない中身を、話の流れから推して確定させる（決めたかどうかを聞く）
 - `tools/`・`templates/`・`.claude/` を案件の中で直す（同期で消える）
 - 手で描いた図・画像を文書に貼る（図は原本の YAML から生成する）
-- 関門のタグを打つ・main に直接 push する
+- フェーズゲートのタグを打つ・main に直接 push する

@@ -335,6 +335,21 @@ def test_試しの原本で全部の図が描ける():
         if k == "influence":
             assert "fig-missing" in html      # 原本に influence・interest が無い
             continue
+        if k in ("escalation", "doc_review") and not (data.get("plan") or {}).get("management"):
+            assert "fig-missing" in html      # 試しの原本に PJ の運営がまだ無い（入れたら描けることを見る）
+            continue
+        if k == "subsystems" and not (data.get("architecture") or {}).get("subsystems"):
+            assert "fig-missing" in html      # サブシステムに分けていない案件（描けることは test_subsystems で見る）
+            continue
+        if k in ("v_model", "migration", "cutover") and not data.get(dg.KINDS[k][2][0]):
+            assert "fig-missing" in html      # 試しの原本に全体テスト計画・移行計画がまだ無い（描けることは test_plan_docs.py で見る）
+            continue
+        if k in ("design_screen_flow", "er", "data_flow") and data.get("_design") is None:
+            assert "fig-missing" in html      # 設計の図は render が設計の原本（_design）を入れたときだけ（test_design_books で描く）
+            continue
+        if k == "environments" and not (data.get("infra-policy") or {}).get("environments"):
+            assert "fig-missing" in html      # 試しの原本にインフラ方針がまだ無い（描けることは test_infra_docs で見る）
+            continue
         assert "fig-missing" not in html, (k, html[:200])
         assert "…" not in html, k                # 図の中の文字は切らない
         _check_fig(html)
@@ -438,7 +453,7 @@ def _ms_sample() -> dict:
             {"id": "PH-6", "name": "稼働後の支え", "start": "2027-12", "end": "2027-12"}]}}}
 
 
-def test_大日程は月の列に矢羽根で描き_未決と関門と里程標と今月を出す():
+def test_大日程は月の列に矢羽根で描き_未決とフェーズゲートと里程標と今月を出す():
     import datetime
     html = dg.render_figure("master_schedule", _ms_sample(), doc_id="T", today=datetime.date(2026, 12, 19),
                             purpose="フェーズごとの大日程", detail="下の WBS の表")
@@ -463,7 +478,7 @@ def svg_str(html: str) -> str:
 def test_大日程は_master_schedule_が無ければ_WBS_の一番上の階層から作る():
     data = {"plan": {"schedule": [
         {"wbs": "1", "task": "要件定義", "start": "TBD", "end": "TBD"},
-        {"wbs": "1.1", "task": "関門 1: 要件の承認（タグ req/v1）", "start": "TBD", "end": "TBD", "gate": "req/v1",
+        {"wbs": "1.1", "task": "フェーズゲート 1: 要件の承認（タグ req/v1）", "start": "TBD", "end": "TBD", "gate": "req/v1",
          "inquiry": ["INQ-033"]},
         {"wbs": "2", "task": "設計", "start": "TBD", "end": "TBD"}]}}
     html = dg.render_figure("master_schedule", data, doc_id="T")

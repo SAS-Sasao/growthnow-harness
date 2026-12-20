@@ -1,30 +1,34 @@
-# 基本設計書（DOC-D01）のスライドの対応表
+# 方式設計書（DOC-D01）のスライドの対応表
 #
-# 章立ては目録の DOC-D01 の parts に合わせる: 1 方式・2 技術スタック（確定）・3 機能・4 画面と帳票・5 外部 IF・6 データ・7 モジュール。
+# 章立ては目録の DOC-D01 の parts に合わせる: 1 方式の全体・2 横断的な決め事・3 諸元・4 技術スタック（確定）・5 方式の決定（ADR）。
+# 0.2.x の「基本設計書」の機能・画面・帳票・外部 IF・データ・モジュールの枚は外した（2026-12-20 オーナー指摘「基本設計書 1 冊だけは誤り」）。
+# それらは一覧（機能一覧 DOC-D11・画面一覧 DOC-D13 など）と 1 件 1 ファイルの個別の設計書（Excel）に分けた。
 # 原本の欄は .claude/skills/design-docs/references/schemas.md。設計の原本がまだ無い案件では、各枚が「原本がまだ無い」と出る。
 # 書き方は r01.yaml と同じ。
 document:
   id: DOC-D01
-  title: 基本設計書（スライド）
-  file_name: 基本設計書
+  title: 方式設計書（スライド）
+  file_name: 方式設計書
 
 slides:
   - type: chapter
-    title: 方式と技術スタック
+    title: 方式の全体と決め事
 
   - type: table
-    title: "方式の決定（ADR）{n} 件"
-    label: 方式の決定
+    lead: システムを構成する要素 {n} 件を、技術と受け持ちの組で示す。層と要素のつながりの図は HTML の 1 章にある。
+    title: "構成要素 {n} 件と受け持ち"
+    label: 構成要素
     source: docs/02-design/00-architecture/architecture.yaml
+    path: containers
     columns:
-      - {key: id, label: ID, width: 1.0}
-      - {key: title, label: 決めること, width: 3.0}
-      - {key: decision, label: 決定, width: 4.4}
-      - {key: consequences, label: 結果, width: 3.6}
-    detail: DOC-D01 第 1 部（方式）
-    source_label: 設計の architecture.yaml の items
+      - {key: name, label: 構成要素, width: 2.8}
+      - {key: tech, label: 技術, width: 3.4}
+      - {key: responsibility, label: 受け持ち, width: 5.8}
+    detail: DOC-D01 第 1 部（方式の全体）
+    source_label: 設計の architecture.yaml の containers
 
   - type: table
+    lead: 機能をまたいで守る決め事 {n} 件を示す。機能設計書はこの決め事を前提に書く。
     title: "横断的な決め事 {n} 件"
     label: 横断的な決め事
     source: docs/02-design/00-architecture/architecture.yaml
@@ -32,121 +36,54 @@ slides:
     columns:
       - {key: topic, label: 項目, width: 2.4}
       - {key: decision, label: 決め事, width: 9.6}
-    detail: DOC-D01 第 1 部（方式）
+    detail: DOC-D01 第 2 部（横断的な決め事）
     source_label: 設計の architecture.yaml の crosscutting
 
   - type: table
-    title: "技術スタック（確定）{n} 件。TBD は {tbd} 件"
+    lead: 方式の大きさを決める数 {n} 件を、根拠の非機能要件と並べて示す。
+    title: "諸元 {n} 件"
+    label: 諸元
+    source: docs/02-design/00-architecture/architecture.yaml
+    path: sizing
+    columns:
+      - {key: item, label: 項目, width: 3.6}
+      - {key: value, label: 値, width: 5.4}
+      - {key: nf, label: 非機能要件, width: 3.0}
+    detail: DOC-D01 第 3 部（諸元）
+    source_label: 設計の architecture.yaml の sizing
+
+  - type: chapter
+    title: 技術スタックと方式の決定
+  - type: table
+    lead: 確定した技術スタック {n} 件を、層・版・状態の組で示す。非機能の列は、その技術で満たす非機能要件である。
+    title: "技術スタック（確定）{n} 件。{tbd?TBD は # 件|TBD は無い}"
     label: 技術スタック（確定）
     source: docs/02-design/00-architecture/tech-stack.yaml
     columns:
-      - {key: id, label: ID, width: 0.8}
       - {key: layer, label: 層, width: 1.8}
       - {key: choice, label: 技術, width: 3.6}
       - {key: version, label: 版, width: 1.2}
       - {key: status, label: 状態, width: 0.9, align: c}
       - {key: decided_by, label: 決定, width: 1.4}
       - {key: nf, label: 非機能, width: 2.3}
-    detail: DOC-D01 第 2 部（技術スタック（確定））
+      - {key: id, label: ID, width: 0.8}
+    detail: DOC-D01 第 4 部（技術スタック（確定））
     source_label: 設計の tech-stack.yaml
 
-  - type: chapter
-    title: 機能・画面・帳票
-
   - type: table
-    title: "機能 {n} 件と、受け持つ画面・API・バッチ"
-    label: 機能
-    source: docs/02-design/01-functions/functions.yaml
+    lead: 方式の決定（ADR）{n} 件を、決めることと結果の組で示す。結果の列は、その決定で何が変わるかである。
+    title: "方式の決定（ADR）{n} 件"
+    label: 方式の決定
+    source: docs/02-design/00-architecture/architecture.yaml
+    where: {id: "^ADR-"}   # items には要件から引き継いだ構成の要素（AR）も入る。決定だけを出す
     columns:
-      - {key: id, label: ID, width: 0.9}
-      - {key: name, label: 機能, width: 3.4}
-      - {key: screens, label: 画面, width: 1.6}
-      - {key: apis, label: API, width: 1.6}
-      - {key: batches, label: バッチ, width: 1.4}
-      - {key: rules, label: 業務ルール, width: 1.6}
-      - {key: module, label: モジュール, width: 1.5}
-    detail: DOC-D01 第 3 部（機能）
-    source_label: functions.yaml
-
-  - type: table
-    title: "バッチ {n} 件"
-    label: バッチ
-    source: docs/02-design/01-functions/batches.yaml
-    columns:
-      - {key: id, label: ID, width: 0.9}
-      - {key: name, label: バッチ, width: 3.6}
-      - {key: trigger, label: 起動, width: 1.8}
-      - {key: input, label: 入力, width: 2.6}
-      - {key: output, label: 出力, width: 2.6}
-    detail: DOC-D01 第 3 部（機能）
-    source_label: batches.yaml
-
-  - type: table
-    title: "画面 {n} 件と遷移"
-    label: 画面
-    source: docs/02-design/02-screens/screens.yaml
-    columns:
+      - {key: title, label: 決めること, width: 3.0}
+      - {key: decision, label: 決定, width: 4.4}
+      - {key: consequences, label: 結果, width: 3.6}
       - {key: id, label: ID, width: 1.0}
-      - {key: name, label: 画面, width: 3.6}
-      - {key: fn, label: 機能, width: 2.4}
-      - {key: next, label: 次の画面, width: 2.4}
-      - {key: roles, label: 使う人, width: 2.6}
-    detail: DOC-D01 第 4 部（画面と帳票）
-    source_label: screens.yaml
-
-  - type: table
-    title: "帳票 {n} 件"
-    label: 帳票
-    source: docs/02-design/02-screens/reports.yaml
-    columns:
-      - {key: id, label: ID, width: 0.9}
-      - {key: name, label: 帳票, width: 3.2}
-      - {key: fn, label: 機能, width: 1.6}
-      - {key: trigger, label: 出し方, width: 1.8}
-      - {key: fields, label: 項目, width: 4.5}
-    detail: DOC-D01 第 4 部（画面と帳票）
-    source_label: reports.yaml
-
-  - type: chapter
-    title: 外部 IF・データ・モジュール
-
-  - type: table
-    title: "外部 IF {n} 件: 相手・向き・方式"
-    label: 外部 IF
-    source: docs/02-design/03-interfaces/interfaces.yaml
-    columns:
-      - {key: id, label: ID, width: 0.8}
-      - {key: name, label: 外部 IF, width: 3.0}
-      - {key: partner, label: 相手, width: 2.4}
-      - {key: direction, label: 向き, width: 0.9, align: c}
-      - {key: method, label: 方式, width: 2.0}
-      - {key: frequency, label: 頻度, width: 1.3}
-      - {key: fn, label: 機能, width: 1.6}
-    detail: DOC-D01 第 5 部（外部 IF）
-    source_label: interfaces.yaml
-
-  - type: tally
-    title: "CRUD: 機能 × データ（{total} の組）"
-    label: CRUD
-    source: docs/02-design/04-data/crud.yaml
-    rows: entity
-    cols: ops
-    corner: データ ＼ 操作
-    detail: DOC-D01 第 6 部（データ。機能 × データの表は HTML）
-    source_label: crud.yaml
-
-  - type: table
-    title: "モジュール {n} 件と依存の向き"
-    label: モジュール
-    source: docs/02-design/05-modules/modules.yaml
-    columns:
-      - {key: id, label: ID, width: 0.9}
-      - {key: name, label: モジュール, width: 2.6}
-      - {key: layer, label: 層, width: 1.6, align: c}
-      - {key: depends_on, label: 依存する先, width: 3.2}
-      - {key: classes, label: 主なクラス, width: 3.7}
-    detail: DOC-D01 第 7 部（モジュール）
-    source_label: modules.yaml
+    detail: DOC-D01 第 5 部（方式の決定（ADR））
+    source_label: 設計の architecture.yaml の items
 
   - type: appendix
+    lead: 本編の図・表の元になった詳細の表である。本編では件数や要点に絞ったものを、ここでは全件で示す。
     title: 付録 詳細の表

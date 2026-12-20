@@ -66,7 +66,9 @@ def test_様式にレイアウトがそろい崩れが無い(tmp_path):
     assert {lay.name for lay in prs.slide_layouts} == EXPECTED_LAYOUTS
     assert prs.slide_width == rs.W and prs.slide_height == rs.H  # 16:9
     assert len(prs.slides) >= 10  # 型の見本（体制図・全体図・表・マトリクス・比較・フロー・金額）
-    assert rs.check_pptx(p) == []
+    assert rs.check_pptx(p, toc=False) == []   # 型の見本は目次と本編を持たない（目次と見出しの突き合わせは作った文書で見る）
+    assert _thin_band(p) == []                  # 見本の図も下の帯との間を 0.1in 以上空ける
+    assert any(x["kind"] == "見出しが目次に無い" for x in rs.check_pptx(p))
 
 
 def _deck_text(path):
@@ -78,11 +80,37 @@ def _deck_text(path):
     return titles, names, texts, cells
 
 
+TEXT_FRAMES = ("詳細と注記", "フッタ", "ページ", "見出し", "この文書について", "箇条書き", "冒頭の文", "目次の項目", "目次の頁")
+BAND_SLACK = rs.Inches(0.1)
+
+
+def _thin_band(path, slack=BAND_SLACK):
+    """図・表の下端と下の帯（詳細と注記）の上端の間が slack より狭い図形（本物の PowerPoint は字が 1 割ほど広く、ここが伸びる）。
+    表は字の見積もりの高さと行の高さの大きい方、ほかは図形の枠で測る。文の枠（本文・目次など、字が枠より短いもの）は見ない。"""
+    out = []
+    for n, s in enumerate(Presentation(str(path)).slides, 1):
+        note = next((x.top for x in s.shapes if x.name == "詳細と注記"), rs.NOTE_TOP)
+        for x in s.shapes:
+            if x.width is None or x.name in TEXT_FRAMES or x.is_placeholder or x.top >= note:
+                continue
+            bot = x.top + x.height
+            if x.has_table:
+                cw = [c.width for c in x.table.columns]
+                bot = x.top
+                for r in x.table.rows:
+                    ws = [sum(cw[j:j + c.span_width]) if c.is_merge_origin else cw[j] for j, c in enumerate(r.cells)]
+                    bot += max(rs.row_height([c.text for c in r.cells], ws, rs.SIZES["table"]), r.height)
+            if note - bot < slack:
+                out.append((n, x.name, round((note - bot) / 914400, 3)))
+    return out
+
+
 def test_見本を作れて記載事項の必須の一覧を受け持つ(tmp_path, case):
     tpl = rs.build_template(tmp_path / "t.pptx")
     outs = {k: rs.render(case, tmp_path / "out", MAPS[k], tpl) for k in ("r01", "r02", "p01")}
     for r_ in outs.values():
         assert rs.check_pptx(Path(r_["path"])) == []
+        assert _thin_band(r_["path"]) == []   # 図・表は下の帯との間を 0.1in 以上空ける（LibreOffice の測り）
     t1, n1, x1, c1 = _deck_text(outs["r01"]["path"])
     assert any(t.startswith("体制") for t in t1) and any(t.startswith("受注:") for t in t1)
     t2, n2, x2, c2 = _deck_text(outs["r02"]["path"])
@@ -134,7 +162,7 @@ def test_PJ_計画書は_DS120_の見出しを網羅し_対象外は理由つき
 
 def test_対応表は文書ごとに_1_つで_廃止の_R03_は無い():
     ms = rs.mappings()
-    assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01"}
+    assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02"}   # I01・I02 はインフラ（2026-12-20）
     assert not (rs.SLIDES_DIR / "slides.yaml").exists()
 
 
@@ -308,12 +336,12 @@ def test_PowerPoint_で測ると様式の表は下の帯に重ならず文字も
     assert rs.office_layout_issues(p) == []
 
 
-def test_大日程は_WBS_の一番上の階層から作り_TBD_の端と関門を拾う():
+def test_大日程は_WBS_の一番上の階層から作り_TBD_の端とフェーズゲートを拾う():
     plan = {"schedule": [
         {"wbs": "1", "task": "提案と契約", "start": "2027-01-10", "end": "TBD"},
         {"wbs": "1.1", "task": "提案", "start": "2027-01-10", "end": "2027-02-14"},
         {"wbs": "2", "task": "要件定義", "start": "TBD", "end": "TBD"},
-        {"wbs": "2.8", "task": "関門 1: 要件の承認（タグ req/v1。workflow が打つ）", "start": "TBD", "end": "TBD"},
+        {"wbs": "2.8", "task": "フェーズゲート 1: 要件の承認（タグ req/v1。workflow が打つ）", "start": "TBD", "end": "TBD"},
         {"wbs": "3", "task": "切り替え", "start": "TBD", "end": "2028-03（日は TBD）"}]}
     m = rs.schedule_model(plan, today=__import__("datetime").date(2026, 12, 19))
     assert m["from_wbs"] and [p["id"] for p in m["phases"]] == ["WBS 1", "WBS 2", "WBS 3"]
@@ -367,7 +395,9 @@ def test_原本が無い枚は空の表を出さず_原本がまだ無いと書�
     tpl = rs.build_template(tmp_path / "t.pptx")
     res = rs.render(case, tmp_path / "out", MAPS["d01"], tpl)
     titles, _, texts, _ = _deck_text(res["path"])
-    assert sum(t.endswith("原本がまだ無い") for t in titles) >= 7 and ".yaml" not in texts and "元になる記録がまだ無い" in texts
+    tables = sum(1 for s in yaml.safe_load(MAPS["d01"].read_text(encoding="utf-8"))["slides"] if s.get("type") == "table")
+    assert tables >= 5   # 方式設計書: 構成要素・横断的な決め事・諸元・技術スタック・ADR（設計の原本が無いので全部）
+    assert sum(t.endswith("原本がまだ無い") for t in titles) >= tables and ".yaml" not in texts and "元になる記録がまだ無い" in texts
     # 要件の architecture.yaml（別の工程の同じ名前）を設計の原本として拾わない
     assert not any(t.startswith("方式の決定（ADR）") for t in titles)
     assert rs.check_pptx(Path(res["path"])) == []
@@ -434,6 +464,22 @@ def test_ID_だけの行は灰色の従の行_名前の行が主(tmp_path):
     assert rs.named("RFP-001") == "RFP-001" and rs.named("ふつうの文") == "ふつうの文" and rs.named("SH-07・BP-01") == "経営層・決裁者、受注"
 
 
+def test_30_字を超える名前も_ID_でなく名前を主に出す(tmp_path):
+    """リード指摘 2026-12-20: 名前が 30 字を超える行（非機能要件 NF-42 等）が ID のまま出ていた。図のレーンの札だけは長い名前を借りない。"""
+    long = "外部のシステム（倉庫管理のシステム・会計のシステム・医療機関の EDI）とのつなぎ方"
+    assert len(long) > rs.LABEL_MAX
+    d = tmp_path / "docs/01-requirements/03-system"
+    d.mkdir(parents=True)
+    (d / "nonfunctional-requirements.yaml").write_text(yaml.safe_dump(
+        {"items": [{"id": "NF-42", "requirement": long}, {"id": "AR-09", "name": long}]}, allow_unicode=True), encoding="utf-8")
+    rs.index_names(tmp_path)
+    assert rs.named("NF-42") == f"{long}（NF-42）"
+    assert rs.named(["NF-42", "AR-09"]) == f"{long}、{long}"
+    assert rs.human("NF-42 を満たす") == f"{long} を満たす"
+    assert rs._rid({"rid": "AR-09", "role": "x"}) == ""   # 図の札には入れない（「…」で切らない）
+    rs.NAMES.clear()
+
+
 def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は分かれ目と条件(tmp_path, case):
     """オーナー指摘 2026-12-19: 目的・背景・前提・制約は表にせず文で、ID は後ろに小さく。R02 に画面（想定）。状態の遷移は分岐を入れる。"""
     r = "docs/01-requirements"
@@ -459,7 +505,8 @@ def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は�
     purpose = next(s for s in prs.slides if s.shapes.title is not None and s.shapes.title.text.startswith("目的:"))
     assert not any(sh.has_table for sh in purpose.shapes)
     runs = [r_ for sh in purpose.shapes if sh.name == "箇条書き" for p in sh.text_frame.paragraphs for r_ in p.runs]
-    assert runs[0].text.startswith("・受注から請求までをつなぐ") and runs[-1].text.strip() == "RFP-001・Q-01" and runs[-1].font.color.rgb == rs.MUTED
+    # 目的は文章（オーナー 2026-12-20: 背景・目的は箇条書きでなく文で）。根拠は文書の名前と節で、後ろに小さく灰色
+    assert runs[0].text.startswith("受注から請求までをつなぐ") and runs[-1].text.startswith("（RFP") and runs[-1].font.color.rgb == rs.MUTED
     st = [s for s in prs.slides if s.shapes.title is not None and "の状態:" in s.shapes.title.text]
     assert [s.shapes.title.text for s in st] == ["受注の状態: 3 つ・遷移 2・分かれ目 1", "請求書の状態: 3 つ・遷移 2・分かれ目 1"]
     st_text = " ".join(sh.text_frame.text for sh in st[0].shapes if sh.has_text_frame)
@@ -473,7 +520,7 @@ def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は�
     assert "画面（想定）: 2 画面に機能 3。使う人 2・端末 2" in titles
     assert any(t.startswith("使う人 → 画面 → 機能: 窓口・開発側の PM") for t in titles)
     assert "単価の当てはめ" in texts and "FN-002" not in texts and "SC-01・登録・更新・PC" in texts   # 機能は名前だけ
-    assert "画面の一覧 2（画面ごとの機能）" in titles and "受注の登録、単価の当てはめ" in cells
+    assert "画面の一覧 2（画面ごとの機能と行き先）" in titles and "受注の登録、単価の当てはめ" in cells
 
 
 def test_人の_ID_と_YAML_の名前は人が読む面に出さない_出たら崩れの検査が拾う(tmp_path):
@@ -708,3 +755,9 @@ def test_大日程の矢羽根は入らなければ短い名前か先頭の語()
     got = {sh.name.split(":")[1]: sh.text_frame.text for sh in s.shapes if sh.name.startswith("矢羽根")}
     assert got["PH-1"] in ("実装（単体のテストを含む）", "実装") and got["PH-2"] in ("結合テスト", "結合") and got["PH-3"] in ("稼働の後の支えと引き継ぎの全部", "支え")
     assert all(got.values())
+
+
+def test_大日程のフェーズゲートの札は古い表記の関門も読む():
+    for text in ("フェーズゲート 1: 要件の承認（タグ req/v1）", "関門 1: 要件の承認（タグ req/v1）"):
+        m = rs.GATE_RE.search(text)
+        assert m and m.group(1).strip() == "要件の承認" and m.group(2) == "req/v1"

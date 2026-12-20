@@ -15,6 +15,8 @@
 #   - 案件の様式（発注元・社内）は docs/templates/ に置き、docs/templates/templates.yaml に同じ形で書く。同じ id なら案件の様式が勝つ
 #   - Word: parts の name（か heading）で様式の見出しを探して原本を入れる。key・where・cols で原本の値を絞る。原本の無い節は「未記入」
 #   - Excel: sheets（シート・見出しの行・列 → 項目）か writer（wbs・nfr_grade）
+# - xlsx: 自前の様式の Excel の作り方（form の無い文書）。wbs は plan.yaml の wbs から WBS の Excel を作る（tools/wbs_sheet.py）。
+#   req は機能要件（業務単位）・画面一覧・画面の遷移・状態のシート（tools/req_sheet.py）
 #   - form のある文書は、原本の meta.renders_to ではなく expects で章に入れる（同じ原本の別の見せ方のため）
 # - formats の pptx: tools/render.py が tools/render_slides.py を呼んで作る。対応表は templates/slides/ の YAML（document.id が文書の ID）。
 #   pptx の文書のプロパティに元にした原本の指紋と生成器の版を書き、render.py --check が今の原本と比べる（無い・古い・網羅の残り → エラー）
@@ -24,7 +26,14 @@
 # - layout: 体裁（tools/doc_layout.py の先頭のとおり）。案件で変えるときは docs/templates/templates.yaml に同じ id で layout を書く
 # - status: 成果物一覧の状態を手で決めるとき（レビュー中・廃止）。書かなければ自動（未着手・作成中・承認済）
 # - formerly: 前の ID。原本の meta.renders_to が前の ID を指していても、この文書として読む（spec_check の M4 が書き換えを促す）
+# - split: サブシステムごとに分けて作る（tools/subsystems.py）。overview（全体の版の 0 章の名前）・rows（サブシステム別の版で行を絞る章）・
+#   whole_figures（サブシステム別の版では出さない図の章）。原本に subsystems が無ければ 1 冊のまま
 # - legend: 成果物 ID の付け方と成果物一覧の凡例。成果物一覧（Excel の「凡例」シートと index.html）はここから出す
+# - purpose・readers: 文書の冒頭の「この文書について」（HTML の冒頭とスライドの表紙の次の頁）。purpose は何のための文書か（文）、
+#   readers は誰が何のために読むか（{who, why}）。何が書いてあるかは summary。オーナー指摘 2026-12-20
+# - phase・feeds: 成果物の関連の図（tools/doc_map.py）。phase は横軸のフェーズ（無ければ legend.phases の letters）、
+#   feeds はこの文書の内容を引き継ぐ次の文書（[DOC-R02] か [{to: DOC-R02, what: 何を引き継ぐか}]）。map: false は図に出さない
+# - parts の lead: HTML の各章の冒頭の 1〜3 文（この章で何を言うか・どう読むか）。オーナー指摘 2026-12-20「表だけ・絵だけにしない」
 
 legend:
   id_form: "DOC-{工程}{番号}。様式が自前でないときだけ -{様式} を付ける（例 DOC-R00-DS）"
@@ -40,6 +49,7 @@ legend:
     "00": その工程の文書をまとめた 1 冊
     01-09: 主な文書
     10-19: 一覧・台帳
+    20-29: 1 件 1 ファイルの個別の文書（一覧の行ごとに 1 ファイル。例 機能設計書の FN-001_受注の登録.xlsx）。成果物一覧には「機能設計書（26 件）」の 1 行にまとめ、一覧へリンクする
     90-99: 補助
   forms:
     なし: 自前の様式（HTML・PowerPoint。Word は案件が formats に docx を書いたときだけ）
@@ -51,6 +61,7 @@ legend:
     - ID は使い回さない。やめた文書は目録に残し、status を「廃止」にする
     - 版は ID に入れない。承認のタグ（req/vN・spec/vN）を成果物一覧の「承認した版」に出す
     - 文書の中の行の ID（FN-012 など）とは、先頭の DOC- で区別する
+    - サブシステムごとに分けて作る文書（目録の split）は、全体の版がもとの ID、サブシステム別の版がもとの ID に -SS{番号} を付けた ID（例 DOC-R02-SS01）。目録には書かず、原本のサブシステムの定義から作る
   status:
     未着手: 目録にあるが、まだ生成していない（元の YAML が無い）
     作成中: 生成した。まだ承認していないか、承認の後に元の YAML を変えた
@@ -70,16 +81,26 @@ legend:
     最終の生成日: 元の YAML の最終の変更日（コミット前は今日）
     外部の番号: refs（発注元の成果物一覧の番号など）
     ファイル: deliverables/ の下のファイル（工程のフォルダ 00-common・10-pm・20-requirements・30-design・40-test・50-build・60-infra）
+  # 成果物の関連の図（成果物一覧と、各スライドの「この成果物の位置づけ」の頁。tools/doc_map.py）の横軸（左から）。
+  # letters: 成果物 ID の工程の文字。文書に phase が無いときに使う。phase: 横断 の文書は列に置かず図の下の帯に並べる
+  phases:
+    - {name: 計画, letters: [P]}
+    - {name: 要件定義, letters: [R]}
+    - {name: 基本設計, letters: [D, I]}
+    - {name: 詳細設計, letters: []}   # 単体テスト仕様書など、文書の phase で指す
+    - {name: 実装, letters: [B]}
+    - {name: テスト, letters: [T]}
+    - {name: 移行, letters: []}
 
 layout:
   docs/00-project:
-    .: [decisions.yaml]
+    .: [decisions.yaml, revisions.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml]
     01-requests: [requests.yaml, scope.yaml]
     02-business: [stakeholders.yaml, business-requirements.yaml]
     03-system: [functional-requirements.yaml, nonfunctional-requirements.yaml, architecture.yaml, tech-stack.yaml]
-    04-plan: [plan.yaml, risks.yaml, estimate.yaml]
+    04-plan: [plan.yaml, risks.yaml, estimate.yaml, test-plan.yaml, migration-plan.yaml, infra-policy.yaml]
     shared: [inquiries.yaml, glossary.yaml]
   docs/02-design:
     00-architecture: [architecture.yaml, tech-stack.yaml]
@@ -88,11 +109,19 @@ layout:
     03-interfaces: [interfaces.yaml]
     04-data: [crud.yaml]
     05-modules: [modules.yaml]
+    06-tests: [integration-tests.yaml]
+    07-infra: [infra-design.yaml]
 
 documents:
   - id: DOC-X01
     name: 成果物一覧
     summary: "案件の成果物の一覧。ID・形式・状態・承認した版と、成果物 ID の付け方（凡例）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "案件で作る成果物を 1 つの表で見渡し、どの文書がどこまでできたか（状態と承認した版）を確かめるための一覧である。"
+    readers:
+      - {who: 発注元の PM・開発側の PM, why: 成果物がそろっているか、どれが承認済みかを確かめる}
+      - {who: レビューする人, why: 読む文書を探し、文書どうしのつながりを関連の図でつかむ}
+    phase: 横断
+    map: false
     file_name: 成果物一覧
     stage: 共通
     formats: [xlsx]
@@ -104,6 +133,14 @@ documents:
     formerly: [DOC-REQ-BIZ]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 業務要件定義書
     summary: "業務をどう変えるか。目的と範囲、関係者と会議体、業務フローと業務要件、要望との対応、用語、未決と問合せ、決定の記録"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "業務をどう変えるかを、発注元と開発側で同じ理解にそろえるための文書である。システムで何を作るかはシステム要件定義書に任せ、ここでは誰がどの業務をどの順に行い、何に困っていて、どう変えるかを決める。"
+    readers:
+      - {who: 発注元の業務の責任者と担当者, why: 業務フローと業務要件が実際の業務と合っているかを確かめ、承認する}
+      - {who: 発注元の PM・開発側の PM, why: 範囲・関係者・未決を確かめ、システム要件と計画に進めてよいかを決める}
+      - {who: 開発側の設計の担当, why: 機能要件と設計の前提になる業務の流れと決まりを知る}
+    feeds:
+      - {to: DOC-R02, what: 業務要件から機能要件・非機能要件を起こす}
+      - {to: DOC-R00-DS, what: 同じ原本を公的な様式で出す}
     file_name: 業務要件定義書
     stage: 要件定義
     formats: [html, pptx, xlsx]   # pptx は templates/slides/r01.yaml（Word はやめた。2026-12-19 オーナー決定。案件で docx を足せば Word も出る）。xlsx は補足の業務一覧と全体業務フロー（縦。tools/flow_sheet.py）
@@ -111,11 +148,13 @@ documents:
     parts:
       - part: "1"
         name: 目的と範囲
+        lead: "この案件で業務をどう変えるか（目的）と、なぜ変えるか（背景）を文で述べ、どこまでを対象にするか（範囲）を表で示す。範囲の表は対象と対象外を並べて読む。"
         expects: [docs/01-requirements/01-requests/scope.yaml]
         figures: []
         no_figure: "目的・背景は文、範囲（対象・対象外）は表で読む方が見やすい（オーナー判断 2026-12-19）。範囲の図はシステム要件定義書の 1 部にある"
       - part: "2"
         name: ステークホルダーと会議体
+        lead: "誰がこの案件に関わり、誰が何を決めるかを示す。図で関係と体制をつかみ、表で一人ひとりの役割と会議体を確かめる。"
         expects: [docs/01-requirements/02-business/stakeholders.yaml]
         figures:
           - {kind: stakeholders, purpose: "誰と誰が、どの会議・やり取りでつながっているか", detail: "下のステークホルダーの表と会議体の表"}
@@ -123,6 +162,7 @@ documents:
           - {kind: influence, purpose: "影響力と関心の高さで、関わり方を分ける"}
       - part: "3"
         name: 業務要件と業務フロー
+        lead: "業務の全体の流れと、業務ごとの手順・担当・分岐を図で示し、何に困っていてどう変えるか（業務要件）を表で示す。図の箱の番号は直後の手順の表の番号と同じ。"
         expects: [docs/01-requirements/02-business/business-requirements.yaml]
         figures:
           - {kind: process_map, purpose: "見積から請求まで、どの業務がどの順に並び、誰が関わるか（業務を押すとその業務フローへ）", detail: "下の業務ごとのフロー図と手順の表"}
@@ -130,24 +170,29 @@ documents:
           - {kind: states, purpose: "業務の中で、ものの状態がどう移るか", detail: "下の業務要件の表"}
       - part: "4"
         name: 要望との対応
+        lead: "発注元の要望が、どの業務要件で受け止められたか、または対象外になったかを示す。要望ごとに行き先と理由を表で引く。"
         expects: [docs/01-requirements/01-requests/requests.yaml]
         figures: []
         no_figure: "要望 → 要件の対応は 1 対多の一覧で、表の方が引きやすい（RFP の網羅の図は RFP 対応表 DOC-X03 にある）"
       - part: "5"
         name: 用語
+        lead: "この文書で使う言葉の意味を示す。発注元の言い方とシステムの言い方の対応もここで確かめる。"
         expects: [docs/01-requirements/shared/glossary.yaml]
         figures: []
         no_figure: "用語の定義の一覧。図にする関係が無い"
       - part: "6"
         name: 未決と問合せ
+        lead: "まだ決まっていないことと、発注元に確かめている問合せを示す。回答の期限と、回答が無いと止まるものを表で確かめる。"
         expects: [docs/01-requirements/shared/inquiries.yaml]
         figures: []
         no_figure: "問合せの一覧。何が止まっているかは各図の橙の破線と札で示す"
       - part: "7"
         name: 決定の記録
+        lead: "要件定義の中で決まったことを要約で示す。件数を分野ごとに数え、影響の広い決定を表に挙げる。全件（決めた日・決めた人・根拠・影響する ID）は決定の記録の Excel にある。"
         expects: [docs/00-project/decisions.yaml]
+        summaries: [decisions]   # 決定の記録は要約だけ（件数・分野ごと・主なもの）。全件は決定の記録（DOC-P14）の Excel
         figures: []
-        no_figure: "決定の時系列の記録。表で引く"
+        no_figure: "決定の記録の要約（分野ごとの件数と主な決定の表）"
 
   - id: DOC-R03
     name: 要件定義 説明資料（スライド）
@@ -163,50 +208,79 @@ documents:
     formerly: [DOC-REQ-SYS]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: システム要件定義書
     summary: "システムで何を実現するか。システム化の範囲、機能要件、想定の画面一覧（画面数と各画面の機能）、非機能要件、アーキテクチャ全体図、技術スタックの案、未決と問合せ"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "業務要件を実現するために、システムが何をするか（機能・画面・非機能・方式の案）を決める文書である。業務の変え方は業務要件定義書に、どう作るかは設計の文書（方式設計書・機能設計書・画面設計書など）に任せる。"
+    readers:
+      - {who: 発注元の PM と情報システムの担当, why: システム化の範囲・機能・非機能が要求と合っているかを確かめ、承認する}
+      - {who: 開発側の設計と開発の担当, why: 設計で確定する機能・画面・方式の前提を知る}
+      - {who: 見積をする人, why: 画面と機能の数（規模）を見積の前提として使う}
+    feeds:
+      - {to: DOC-D01, what: 非機能要件と方式・技術の案を方式設計で確定する}
+      - {to: DOC-D11, what: 機能要件を機能の設計にする}
+      - {to: DOC-D13, what: 想定の画面を画面の設計にする}
+      - {to: DOC-D15, what: 外部 IF の機能要件を IF の設計にする}
+      - {to: DOC-R11-IPA, what: 非機能要件の全件を活用シートに出す}
+      - {to: DOC-R00-DS, what: 同じ原本を公的な様式で出す}
+      - {to: DOC-I01, what: 非機能要件と方式の案からインフラの方針を起こす}
     file_name: システム要件定義書
     stage: 要件定義
-    formats: [html, pptx]   # pptx は templates/slides/r02.yaml（Word はやめた。2026-12-19 オーナー決定）
+    formats: [html, pptx, xlsx]   # pptx は templates/slides/r02.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は機能要件（業務単位）・画面一覧・画面の遷移・状態のシート（tools/req_sheet.py。2026-12-20）
+    xlsx: req   # tools/req_sheet.py
     template: 仮の様式（IPA の要件定義の資料・非機能要求グレードの区分を参考にする予定。原典とは未照合）。スライドの非機能要件は扉の 1 枚だけで、全件は DOC-R11-IPA（活用シート）と HTML
+    # サブシステムごとに分けて作る（オーナー回答 2026-12-20「大規模になるほどサブシステムごと」。tools/subsystems.py）。
+    # 要件の architecture.yaml に subsystems があれば、全体の版（この ID）とサブシステム別の版（DOC-R02-SS01 …）に分ける。無ければ 1 冊
+    split:
+      overview: サブシステムの構成   # 全体の版の先頭の章（0 章）: 一覧・関係の図・各版への参照
+      rows: ["2", "2.1", "3", "7"]   # サブシステム別の版で、そのサブシステムの行だけを出す章。他の章は全体の版を参照する
+      whole_figures: ["7"]           # 全体でしか意味の無い図（RFP の網羅）。サブシステム別の版では出さない
     parts:
       - part: "1"
         name: システム化の範囲
+        lead: "システムで受け持つ業務と受け持たない業務の境目を示す。図で境目をつかみ、表で項目ごとの理由を確かめる。"
         expects: [docs/01-requirements/01-requests/scope.yaml]
         figures:
           - {kind: scope, purpose: "システム化する範囲としない範囲", detail: "下の範囲の表"}
       - part: "2"
         name: 機能要件
+        lead: "システムが受け持つ機能を、種類（機能・帳票・外部 IF・データ）ごとに示す。外部とのやり取りは図で、機能ごとの処理と根拠は表で確かめる。"
         expects: [docs/01-requirements/03-system/functional-requirements.yaml]
-        skip_keys: [screens]   # 想定の画面は次の章（2.1）に出す
+        skip_keys: [screens, screens_excluded]   # 想定の画面は次の章（2.1）に出す
         figures:
           - {kind: interfaces, purpose: "外部のシステム・取引先と、何をどちら向きにやり取りするか", detail: "下の機能要件の表（種類 = 外部IF）"}
       - part: "2.1"
         name: 画面（想定）
+        lead: "想定する画面と、誰がどの画面でどの機能を使うかを示す。画面の数は見積の前提になる。確定は基本設計で行う。"
         expects: [docs/01-requirements/03-system/functional-requirements.yaml]
-        keys: [screens]        # 機能要件の YAML の screens だけを出す（meta に無くてもこの章に入る）。確定は設計（DOC-D01 4 章）
+        keys: [screens, screens_excluded]   # 機能要件の YAML の screens（と共通の画面の除外）だけを出す（meta に無くてもこの章に入る）。確定は設計（DOC-D01 4 章）
         figures:
           - {kind: screen_map, purpose: "誰がどの画面を使い、各画面にどの機能が載るか（何がどう作られるか）", detail: "下の想定の画面一覧"}
+          - {kind: screen_flow, purpose: "メニューからどの画面へ進み、検索と一覧 → 照会 → 登録・更新 とどう移るか（想定）", detail: "下の画面の遷移の表"}
       - part: "3"
         name: 非機能要件
+        lead: "性能・可用性・運用・移行・セキュリティなど、機能以外にシステムが満たすことを示す。全件の値は非機能要求グレードの活用シートにある。"
         expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml]
         figures: []
         no_figure: "非機能要求グレードの区分ごとの値の一覧。図にすると値が読めなくなる"
       - part: "4"
         name: アーキテクチャ全体図
+        lead: "利用者からデータまでの層と、各層で使う技術の案を示す。図の橙の破線はまだ決まっていない所。"
         expects: [docs/01-requirements/03-system/architecture.yaml]
         figures:
           - {kind: architecture, purpose: "利用者からデータまでの層と、各層で使う技術（アイコン）。未決は橙の破線と札", detail: "下の構成の表"}
       - part: "5"
         name: 技術スタックの案
+        lead: "使う技術の候補と、選ぶ理由・捨てる理由を示す。全体のどこで使うかは 4 章の図にある。"
         expects: [docs/01-requirements/03-system/tech-stack.yaml]
         figures: []
         no_figure: "技術の候補と選ぶ理由の比較。全体での位置は 4 章の図にある"
       - part: "6"
         name: 用語
+        lead: "この文書で使う言葉の意味を示す。"
         expects: [docs/01-requirements/shared/glossary.yaml]
         figures: []
         no_figure: "用語の定義の一覧。図にする関係が無い"
       - part: "7"
         name: 未決と問合せ
+        lead: "まだ決まっていないことと発注元への問合せを示す。図で RFP の項目の行き先をつかみ、表で問合せの内容と期限を確かめる。"
         expects: [docs/01-requirements/shared/inquiries.yaml]
         figures:
           - {kind: rfp, purpose: "RFP の項目が、要件・問合せ・対象外のどれに行ったか（漏れが無いか）", detail: "RFP 対応表（DOC-X03）"}
@@ -215,6 +289,13 @@ documents:
     formerly: [DOC-TRACE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: RFP 対応表
     summary: "RFP の各項目が、どの要件・文書で受け止められているかの対応表。入力の整理と要望の一覧"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "RFP の項目が 1 つも漏れずに要件・問合せ・対象外のどれかで受け止められているかを確かめるための対応表である。"
+    readers:
+      - {who: 開発側の PM と要件定義の担当, why: RFP の読み落としが無いかを確かめる}
+      - {who: 発注元の PM, why: RFP の各項目がどう扱われたかを確かめる}
+    phase: 要件定義
+    feeds:
+      - {to: DOC-R01, what: RFP の項目と要望から業務要件を起こす}
     file_name: RFP対応表
     stage: 要件定義
     formats: [html]
@@ -222,39 +303,60 @@ documents:
     parts:
       - part: "1"
         name: RFP の項目と行き先
+        lead: "RFP の各項目が、要件・問合せ・対象外のどれに行ったかを示す。図で漏れが無いかをつかみ、表で項目ごとの行き先を確かめる。"
         expects: [docs/01-requirements/00-input/rfp-items.yaml]
         figures:
           - {kind: rfp, purpose: "RFP の項目が、要件・問合せ・対象外のどれに行ったか（漏れが無いか）", detail: "下の RFP の項目の表"}
-      - {part: "2", name: 入力の整理, expects: [docs/01-requirements/00-input/intake.yaml], figures: [], no_figure: "受け取った資料の一覧"}
-      - {part: "3", name: 要望, expects: [docs/01-requirements/01-requests/requests.yaml], figures: [], no_figure: "要望の一覧。行き先は 1 章の図"}
+      - {part: "2", name: 入力の整理, lead: "受け取った資料から取り出した内容を、要望・課題・前提などに分けて示す。", expects: [docs/01-requirements/00-input/intake.yaml], figures: [], no_figure: "受け取った資料の一覧"}
+      - {part: "3", name: 要望, lead: "取り出した要望の一覧を示す。要望ごとの行き先は業務要件定義書の 4 章にある。", expects: [docs/01-requirements/01-requests/requests.yaml], figures: [], no_figure: "要望の一覧。行き先は 1 章の図"}
 
   - id: DOC-P11
     formerly: [DOC-INQ]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 問合せ一覧
     summary: "発注元への問合せの一覧。問合せの内容・回答の期限・状態・回答と、止めている要件"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "発注元に確かめることを 1 か所にまとめ、回答の期限と、回答が無いと止まる要件を見えるようにするための一覧である。"
+    readers:
+      - {who: 発注元の PM と回答する担当, why: 何をいつまでに答えるかを知る}
+      - {who: 開発側の PM, why: 回答の遅れで止まる要件と日程を見る}
+    phase: 横断
     file_name: 問合せ一覧
     stage: 要件定義
     formats: [xlsx, html]
     template: 仮の様式（発注元に渡す Excel。指定があればその様式に合わせる）
     lists: {種類: inquiry_kind, 段: inquiry_stage, 状態: inquiry_status}
     parts:
-      - {part: "1", name: 問合せ, expects: [docs/01-requirements/shared/inquiries.yaml], figures: [], no_figure: "発注元に渡す問合せの一覧（Excel と同じ表）"}
+      - {part: "1", name: 問合せ, lead: "発注元に確かめている問合せの全量を示す。状態・回答の期限・止めている要件を表で確かめる。", expects: [docs/01-requirements/shared/inquiries.yaml], figures: [], no_figure: "発注元に渡す問合せの一覧（Excel と同じ表）"}
 
   - id: DOC-X02
     formerly: [DOC-GLOSSARY]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 用語集
     summary: "案件で使う言葉の定義（業務の言葉とシステムの言葉の対応）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "案件で使う言葉の意味を 1 つに決め、発注元の言い方とシステムの言い方の食い違いを防ぐための用語集である。"
+    readers:
+      - {who: 文書を読む人と書く人のすべて, why: 言葉の意味を確かめる}
+    phase: 横断
     file_name: 用語集
     stage: 要件定義
     formats: [html]
     template: 仮の様式
     parts:
-      - {part: "1", name: 用語, expects: [docs/01-requirements/shared/glossary.yaml], figures: [], no_figure: "用語の定義の一覧"}
+      - {part: "1", name: 用語, lead: "案件で使う言葉と、その定義・避ける言い方を示す。", expects: [docs/01-requirements/shared/glossary.yaml], figures: [], no_figure: "用語の定義の一覧"}
 
   - id: DOC-P01
     formerly: [DOC-PLAN]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: PJ 計画書
-    summary: "プロジェクトの進め方。目的とスコープ、大日程、体制と会議体、WBS、課題とリスク、見積もり（開発・ランニング・総額）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    summary: "プロジェクトの進め方。PJ の目標と達成基準、目的とスコープ、大日程と上位の作業、体制と会議体、課題とリスク、見積もり（開発・ランニング・総額）、PJ の運営（品質・障害・エスカレーション・運用保守・課題と変更・連絡・構成・文書の管理）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "プロジェクトをどう進めるか（開発側の PJ の目標と範囲・日程・体制と会議体・作業の分け方・リスク・費用・運営の決め事）を、発注元と開発側で合意するための計画書である。"
+    readers:
+      - {who: 発注元の決裁者と PM, why: 日程・体制・費用を確かめ、プロジェクトの開始と進め方を承認する}
+      - {who: 開発側の PM とチーム, why: 作業・担当・会議体・フェーズゲートを知り、計画どおりに進める}
+    feeds:
+      - {to: DOC-R01, what: 体制・会議体・大日程に沿って要件定義を進める}
+      - {to: DOC-P01-DS, what: 同じ原本を公的な様式で出す}
+      - {to: DOC-P02, what: 上位の作業を下の段まで分け、予定と実績を追う}
+      - {to: DOC-P02-DS, what: 作業の分け方と日程を WBS にする}
+      - {to: DOC-P12-DS, what: 課題を管理簿で追う}
+      - {to: DOC-P13-DS, what: リスクを管理簿で追う}
     file_name: PJ計画書
     stage: 要件定義
     formats: [html, pptx, xlsx]   # pptx は templates/slides/p01.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は大日程のシート（plan.yaml の master_schedule。無ければ WBS の一番上の階層）
@@ -262,69 +364,708 @@ documents:
     parts:
       - part: "1"
         name: 計画と WBS
+        lead: "最初に開発側の PJ の目標と達成基準を、続けて発注元の業務の目的を示す。その後に範囲、大日程、体制、上位の作業（WBS の一番上の段）を示す。図で日程と体制をつかみ、表で作業ごとの担当と期間を確かめる。"
         expects: [docs/01-requirements/04-plan/plan.yaml]
+        first_keys: [project_goals, purpose]   # 章の最初（図より前）に、開発側の PJ の目標と達成基準、続けて発注元の業務の目的（分けて並べる）
+        skip_keys: [wbs, management, change_control]   # 詳細な WBS（L2〜L5 と予実）は WBS の Excel（DOC-P02）だけ。運営と変更の決め事は 4 章
+        levels: {schedule: 1}   # PJ 計画書の WBS は大日程の上位の作業（一番上の段）だけ（オーナー 2026-12-20）
+        key_notes: {schedule: "大日程の上位の作業だけを載せる。下の段の作業・担当・予定と実績は WBS（DOC-P02 の Excel）を参照"}
         figures:
-          - {kind: master_schedule, purpose: "フェーズごとの大日程（月単位）。いつ何が終わり、どこで承認するか", detail: "下の WBS の表"}
-          - {kind: phases, purpose: "工程の流れと、各工程の終わりに何を決めるか", detail: "下の WBS の表"}
-          - {kind: gantt, purpose: "作業の期間と重なり。いつ何が終わるか", detail: "下の WBS の表"}
+          - {kind: master_schedule, purpose: "フェーズごとの大日程（月単位）。いつ何が終わり、どこで承認するか", detail: "下の WBS の表（上位の作業）"}
+          - {kind: phases, purpose: "工程の流れと、各工程の終わりに何を決めるか", detail: "下の WBS の表（上位の作業）"}
           - {kind: org, purpose: "PJ の体制。誰が何を決めるか", detail: "業務要件定義書の 2 章 ステークホルダー（DOC-R01）"}
       - part: "2"
         name: 課題とリスク
+        lead: "プロジェクトを進める上での課題とリスクを示す。図で先に手を打つリスクをつかみ、表で対策と担当を確かめる。"
         expects: [docs/01-requirements/04-plan/risks.yaml]
         figures:
           - {kind: risks, purpose: "影響 × 起こりやすさで、先に手を打つリスクを見る", detail: "下の課題とリスクの表"}
       - part: "3"
         name: 見積もり
+        lead: "見積の前提と内訳（開発・ランニング・総額）を示す。図でどの作業に工数がかかるかをつかみ、表で金額を確かめる。"
         expects: [docs/01-requirements/04-plan/estimate.yaml]
         figures:
           - {kind: estimate, purpose: "見積の内訳。どの作業に工数がかかるか", detail: "下の見積もりの表"}
+      - part: "4"
+        name: PJ の運営
+        lead: "開発側が PJ をどう運営するかを、品質管理・障害管理・エスカレーション・運用保守・課題管理と変更管理・コミュニケーション・構成管理・文書管理の 8 つの節で決める。各節は方針の文と表で示し、エスカレーションと文書のレビューの流れは図で示す。最後に決定の記録の要約を置く（全件は決定の記録の Excel）。"
+        expects: [docs/01-requirements/04-plan/plan.yaml]
+        keys: [management]   # 品質管理・障害管理・エスカレーション・運用保守・課題管理と変更管理・コミュニケーション・構成管理・文書管理（tools/pj_manage.py）
+        summaries: [decisions]   # 決定の記録は要約だけ（件数・分野ごと・主なもの）。全件は決定の記録（DOC-P14）の Excel
+        figures:   # inline: 節の中（エスカレーション・文書管理の節）に描く
+          - {kind: escalation, inline: true, purpose: "誰から誰へ、どの基準で、どれだけの時間のうちに上げるか", detail: "エスカレーションの上げる段の表"}
+          - {kind: doc_review, inline: true, purpose: "文書がどのフォルダを通ってレビューを終えるか", detail: "文書管理のレビューの流れの表"}
 
   - id: DOC-P14
     formerly: [DOC-DEC]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 決定の記録
     summary: "決まったことの記録。何を・いつ・誰が・何を根拠に決め、どの要件に効くか"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "決まったことを、いつ・誰が・何を根拠に決めたかとともに残し、後から決定の理由をたどれるようにするための記録である。"
+    readers:
+      - {who: 発注元と開発側の PM, why: 決定の経緯と、どの要件に効くかを確かめる}
+    phase: 横断
     file_name: 決定の記録
     stage: 共通
-    formats: [html]
+    formats: [html, xlsx]   # xlsx は全件の一覧（分野のプルダウン・見出しで絞り込み）。PJ 計画書などには要約だけを出し、ここを参照させる（オーナー 2026-12-20）
     template: 仮の様式
+    lists: {分野: decision_area}
     parts:
-      - {part: "1", name: 決定, expects: [docs/00-project/decisions.yaml], figures: [], no_figure: "決定の時系列の記録"}
+      - {part: "1", name: 決定, lead: "決まったことを時系列で示す。決めた日・決めた人・根拠・影響する要件を表で引く。", expects: [docs/00-project/decisions.yaml], figures: [], no_figure: "決定の時系列の記録"}
 
+  # ---------------------------------------------------------------- 基本設計・詳細設計の成果物（オーナー指摘 2026-12-20「基本設計書 1 冊だけは誤り」）
+  # 一覧（DOC-D11〜D18）は HTML と Excel。個別の設計書（DOC-D21〜D26・DOC-T04）は 1 件 1 ファイルの Excel（each。tools/design_books.py）。
+  # each: {of: 一覧の種類, list: 一覧の文書, folder: deliverables/{工程}/ の下のフォルダ}。ファイルは {行の ID}_{名前}.xlsx。
+  # 成果物一覧には個別のファイルを 1 行ずつ並べず「機能設計書（26 件）」の 1 行にまとめ、一覧へリンクする。
+  # 章の view: 生成器が組む表（tools/design_books.py の VIEWS）。原本の YAML をそのまま並べず、名前を主にし、個別の設計書へのリンクを付ける。
   - id: DOC-D01
     formerly: [DOC-BD]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
-    name: 基本設計書
-    summary: "要件をどう作るか。方式、技術スタック（確定）、機能、画面と帳票、外部 IF、データ、モジュール"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    file_name: 基本設計書
+    name: 方式設計書
+    summary: "システムをどういう方式で作るか。方式の全体（構成要素と受け持ち）、横断的な決め事、諸元、技術スタック（確定）、方式の決定（ADR）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "システム全体をどういう方式で作るか（構成要素の分け方・横断的な決め事・諸元・確定した技術）を決め、機能・画面・データの設計の前提をそろえるための設計書である。機能ごとの中身は機能設計書・画面設計書などの個別の設計書に任せる。"
+    readers:
+      - {who: 開発側の設計と開発の担当, why: 機能・画面・データを設計する前提となる方式と技術を知る}
+      - {who: 発注元の情報システムの担当, why: 方式と技術が非機能要件と合っているかを確かめ、承認する}
+      - {who: インフラの担当, why: 諸元と技術スタックから環境の大きさと作り方を決める}
+    phase: 基本設計
+    feeds:
+      - {to: DOC-D02, what: 方式の層に沿ってモジュールを分ける}
+      - {to: DOC-D11, what: 横断的な決め事（認証・ログ・エラー）を機能の前提にする}
+    file_name: 方式設計書
     stage: 設計
     formats: [html, pptx]   # pptx は templates/slides/d01.yaml（Word はやめた。2026-12-19 オーナー決定）
-    template: 仮の様式（IPA の基本設計の資料の章立てを参考にする予定。原典とは未照合）。スライドは自前の様式 templates/slides/（d01.yaml）
+    template: 自前の様式（HTML と PowerPoint。templates/slides/d01.yaml）。0.2.x の「基本設計書」の方式・技術の章を移し、機能・画面・IF・データは一覧と個別の設計書に分けた（2026-12-20）
     parts:
       - part: "1"
-        name: 方式
+        name: 方式の全体
+        lead: "システムを構成する要素と、それぞれが受け持つことを示す。図で層と要素のつながりをつかみ、表で要素ごとの技術と受け持ちを確かめる。要件定義の案からの変わり目は図の橙の札で示す。"
         expects: [docs/02-design/00-architecture/architecture.yaml]
+        view: arch_containers
         figures:
-          - {kind: architecture, purpose: "確定した方式の全体（層と技術）。要件定義の図からの変わり目は橙の札", detail: "下の構成の表"}
-      - {part: "2", name: 技術スタック（確定）, expects: [docs/02-design/00-architecture/tech-stack.yaml], figures: [], no_figure: "確定した技術と版の一覧。全体での位置は 1 章の図"}
-      - {part: "3", name: 機能, expects: [docs/02-design/01-functions/functions.yaml, docs/02-design/01-functions/batches.yaml], figures: [], no_figure: "機能の一覧。業務の流れは業務要件定義書 DOC-R01 の図"}
-      - part: "4"
-        name: 画面と帳票
-        expects: [docs/02-design/02-screens/screens.yaml, docs/02-design/02-screens/reports.yaml]
-        figures: []
-        no_figure: "画面と帳票の一覧（画面の見本は実装のチームが撮る）"
-        fallback: {expects: [docs/01-requirements/03-system/functional-requirements.yaml], keys: [screens], note: "設計の画面一覧がまだ無いため、システム要件定義書（2.1 章 画面（想定））の想定の画面を「想定」の札つきで出す。設計で確定する"}
-      - part: "5"
-        name: 外部 IF
+          - {kind: architecture, purpose: "確定した方式の全体（層と構成要素）。要件定義の図からの変わり目は橙の札", detail: "下の構成要素の表"}
+      - {part: "2", name: 横断的な決め事, lead: "認証・ログ・エラーの扱いなど、どの機能でも同じに守る決め事を示す。機能設計書はこの決め事を前提に書く。", expects: [docs/02-design/00-architecture/architecture.yaml], view: arch_crosscutting, figures: [], no_figure: "決め事の一覧。文で読む方が分かりやすい"}
+      - {part: "3", name: 諸元, lead: "件数・利用者数・データ量など、方式の大きさを決める数を示す。根拠の非機能要件を並べて読む。", expects: [docs/02-design/00-architecture/architecture.yaml], view: arch_sizing, figures: [], no_figure: "数の一覧。比べるのは表で足りる"}
+      - {part: "4", name: 技術スタック（確定）, lead: "確定した技術と版を層ごとに示す。要件定義の案から変えたものは決定の記録に理由がある。", expects: [docs/02-design/00-architecture/tech-stack.yaml], view: tech_stack, figures: [], no_figure: "確定した技術と版の一覧。全体での位置は 1 章の図"}
+      - {part: "5", name: 方式の決定（ADR）, lead: "方式について決めたことを、背景・選んだ案・その結果の組で示す。後から方式を変えるときは、ここに新しい決定を足す。", expects: [docs/02-design/00-architecture/architecture.yaml], view: adr, figures: [], no_figure: "決定ごとの文。比べた案は各行の選択肢の欄"}
+
+  - id: DOC-D02
+    name: モジュール設計書
+    summary: "プログラムの部品の分け方。モジュールの層と依存の向き、主要なクラス"
+    purpose: "プログラムをどの部品（モジュール）に分け、部品どうしがどちら向きに頼るかを決め、主要なクラスをそろえるための設計書である。細かいクラスの図はコードから作る。"
+    readers:
+      - {who: 開発の担当, why: どのモジュールに何を書くか、どこに頼ってよいかを知る}
+      - {who: 設計のレビューをする人, why: 依存の向きが方式と合っているかを確かめる}
+    phase: 詳細設計
+    feeds:
+      - {to: DOC-T04, what: モジュールと関数の単位で単体テストを立てる}
+    file_name: モジュール設計書
+    stage: 設計
+    formats: [html]
+    template: 自前の様式（HTML）
+    parts:
+      - {part: "1", name: モジュール構成, lead: "モジュールを層ごとに示す。依存する先の列で、頼ってよい向きを確かめる（業務の中心の層は何にも頼らない）。", expects: [docs/02-design/05-modules/modules.yaml], view: modules, figures: [], no_figure: "モジュールの一覧と依存の向き。層の図は方式設計書の 1 章"}
+      - {part: "2", name: 主要なクラス, lead: "モジュールごとの主要なクラスを示す。用語の列は用語集の言葉で、業務の言葉とクラスの名前の対応を確かめる。", expects: [docs/02-design/05-modules/modules.yaml], view: classes, figures: [], no_figure: "クラスの一覧。細かいクラスの図はコードから作る"}
+
+  - id: DOC-D11
+    name: 機能一覧
+    summary: "作る機能の一覧。機能ごとの処理の概要・使う画面・バッチ・業務ルールと、機能設計書・単体テスト仕様書へのリンク"
+    purpose: "作る機能をすべて並べ、機能ごとの設計書（機能設計書）と単体テスト仕様書の入口にするための一覧である。"
+    readers:
+      - {who: 開発側の設計と開発の担当, why: 作る機能の全体と、各機能の設計書の場所を知る}
+      - {who: 発注元の情報システムの担当, why: 機能要件がすべて設計に入っているかを確かめる}
+    phase: 基本設計
+    feeds:
+      - {to: DOC-T03, what: 機能をまたぐ流れを結合テストのシナリオにする}
+      - {to: DOC-T04, what: 機能と業務ルールから単体テストのケースを起こす}
+    file_name: 機能一覧
+    stage: 設計
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。各行から機能設計書・単体テスト仕様書の Excel へリンク）
+    parts:
+      - {part: "1", name: 機能一覧, lead: "作る機能を、処理の概要・使う画面・バッチ・業務ルールの組で示す。機能ごとの詳細は右の列の機能設計書を開いて読む。", expects: [docs/02-design/01-functions/functions.yaml], view: functions, figures: [], no_figure: "機能の一覧。業務の流れは業務要件定義書の業務フロー、画面のつながりは画面一覧の遷移図"}
+
+  - id: DOC-D12
+    name: バッチ一覧
+    summary: "決まった時刻やきっかけで動く処理の一覧。起動の条件・入力・出力と、バッチ設計書へのリンク"
+    purpose: "人の操作を待たずに動く処理（バッチ）をすべて並べ、いつ何を読んで何を作るかを見渡すための一覧である。"
+    readers:
+      - {who: 開発の担当, why: 作るバッチと、各バッチの設計書の場所を知る}
+      - {who: 運用の担当, why: いつ何が動くかを知り、運用の手順と監視を決める}
+    phase: 基本設計
+    map: false        # 関連の図では組の一覧（DOC-D11）の箱にまとめる（図の列が詰まるため。2026-12-20）
+    map_with: DOC-D11
+    file_name: バッチ一覧
+    stage: 設計
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。各行からバッチ設計書へリンク）
+    parts:
+      - {part: "1", name: バッチ一覧, lead: "バッチを、起動の条件・入力・出力の組で示す。処理の手順と失敗のときの扱いは右の列のバッチ設計書にある。", expects: [docs/02-design/01-functions/batches.yaml], view: batches, figures: [], no_figure: "バッチの一覧。いつ動くかは起動の列で比べる"}
+
+  - id: DOC-D13
+    name: 画面一覧
+    summary: "画面の一覧と画面遷移図。画面ごとの使う人・載る機能・次の画面と、画面設計書へのリンク"
+    purpose: "作る画面をすべて並べ、画面どうしのつながり（遷移）を図で示し、画面ごとの設計書（画面設計書）の入口にするための一覧である。"
+    readers:
+      - {who: 発注元の業務の担当, why: 業務で使う画面がそろっているか、画面の行き来が業務の順と合っているかを確かめる}
+      - {who: 開発の担当, why: 作る画面と、各画面の設計書の場所を知る}
+    phase: 基本設計
+    feeds:
+      - {to: DOC-T03, what: 画面の遷移を結合テストのシナリオにする}
+    file_name: 画面一覧
+    stage: 設計
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。各行から画面設計書へリンク）
+    parts:
+      - part: "1"
+        name: 画面遷移図
+        lead: "画面がどの順につながるかを示す。図でログインから各画面までの道筋をつかみ、表で遷移を 1 本ずつ確かめる。"
+        expects: [docs/02-design/02-screens/screens.yaml]
+        view: transitions
+        figures:
+          - {kind: design_screen_flow, purpose: "画面がどの順につながるか（ログイン → メニュー → 各画面）", detail: "下の遷移の表"}
+      - {part: "2", name: 画面一覧, lead: "画面を、使う人・載る機能・次の画面の組で示す。項目・ボタンの動き・メッセージは右の列の画面設計書にある。", expects: [docs/02-design/02-screens/screens.yaml], view: screens, figures: [], no_figure: "画面の一覧。つながりは 1 章の図"}
+
+  - id: DOC-D14
+    name: 帳票一覧
+    summary: "帳票の一覧。出し方・項目と、帳票設計書へのリンク"
+    purpose: "システムが出す帳票（紙・PDF・ファイル）をすべて並べ、帳票ごとの設計書の入口にするための一覧である。"
+    readers:
+      - {who: 発注元の業務の担当, why: 業務で使う帳票がそろっているかを確かめる}
+      - {who: 開発の担当, why: 作る帳票と、各帳票の設計書の場所を知る}
+    phase: 基本設計
+    map: false        # 関連の図では組の一覧（DOC-D13）の箱にまとめる（図の列が詰まるため。2026-12-20）
+    map_with: DOC-D13
+    file_name: 帳票一覧
+    stage: 設計
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。各行から帳票設計書へリンク）
+    parts:
+      - {part: "1", name: 帳票一覧, lead: "帳票を、出し方と主な項目の組で示す。項目の並びと出どころは右の列の帳票設計書にある。", expects: [docs/02-design/02-screens/reports.yaml], view: reports, figures: [], no_figure: "帳票の一覧。見本は帳票設計書のレイアウトのシート"}
+
+  - id: DOC-D15
+    name: 外部 IF 一覧
+    summary: "外部のシステムとのやり取りの一覧とデータフロー。相手・向き・方式・頻度と、IF 設計書へのリンク"
+    purpose: "外部のシステムと何をどちら向きにやり取りするかを図と表で見渡し、IF ごとの設計書（IF 設計書）の入口にするための一覧である。"
+    readers:
+      - {who: 発注元の情報システムの担当と相手のシステムの担当, why: やり取りの相手・向き・方式・頻度が合っているかを確かめる}
+      - {who: 開発の担当, why: 作る IF と、各 IF の設計書の場所を知る}
+    phase: 基本設計
+    feeds:
+      - {to: DOC-T03, what: 外部 IF をまたぐ流れを結合テストのシナリオにする}
+    file_name: 外部IF一覧
+    stage: 設計
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。各行から IF 設計書へリンク）
+    parts:
+      - part: "1"
+        name: データフロー
+        lead: "データがどの相手からシステムに入り、どの相手へ出ていくかを示す。図で全体の流れをつかみ、表でやり取りを 1 本ずつ確かめる。"
         expects: [docs/02-design/03-interfaces/interfaces.yaml]
+        view: dataflow
         figures:
-          - {kind: interfaces, purpose: "外部のシステムと、何をどちら向きにやり取りするか", detail: "下の外部 IF の表"}
-      - {part: "6", name: データ, expects: [docs/02-design/04-data/crud.yaml], figures: [], no_figure: "CRUD の表（機能 × データ）。表の形が図の代わり"}
-      - {part: "7", name: モジュール, expects: [docs/02-design/05-modules/modules.yaml], figures: [], no_figure: "モジュールの一覧"}
+          - {kind: data_flow, purpose: "外部の相手とシステムの間で、何がどちら向きに流れるか", detail: "下のやり取りの表"}
+      - {part: "2", name: 外部 IF 一覧, lead: "IF を、相手・向き・方式・頻度の組で示す。項目の対応とエラー・再送の扱いは右の列の IF 設計書にある。", expects: [docs/02-design/03-interfaces/interfaces.yaml], view: interfaces, figures: [], no_figure: "IF の一覧。流れは 1 章の図"}
+
+  - id: DOC-D16
+    name: API 一覧
+    summary: "システムが外に出す API の一覧と定義。操作・パス・受け持つ機能・入力と出力・業務のエラー"
+    purpose: "画面や外部のシステムから呼ばれる API をすべて並べ、入力・出力・業務のエラーを決めるための一覧と定義である。"
+    readers:
+      - {who: 開発の担当, why: 画面と API の間の取り決めを知る}
+      - {who: 相手のシステムの担当, why: 呼び出し方と返る値・エラーを確かめる}
+    phase: 基本設計
+    map: false        # 関連の図では組の一覧（DOC-D15）の箱にまとめる（図の列が詰まるため。2026-12-20）
+    map_with: DOC-D15
+    file_name: API一覧
+    stage: 設計
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。元は API の定義 OpenAPI）
+    parts:
+      - {part: "1", name: API 一覧, lead: "API を、操作・パス・受け持つ機能の組で示す。", view: apis, figures: [], no_figure: "API の一覧。呼ぶ画面は画面設計書の動きのシート"}
+      - {part: "2", name: API の定義, lead: "API ごとの入力・出力の項目と、返す業務のエラーを示す。業務のエラーは単体テストの出どころになる。", view: api_defs, figures: [], no_figure: "項目の定義の表"}
+
+  - id: DOC-D17
+    name: エンティティ一覧
+    summary: "業務のデータ（エンティティ）の一覧と ER 図。エンティティどうしの関連と、エンティティ定義書へのリンク"
+    purpose: "システムが持つデータ（エンティティ）をすべて並べ、エンティティどうしの関連を ER 図で示し、エンティティごとの定義書の入口にするための一覧である。"
+    readers:
+      - {who: 開発の担当, why: 持つデータと関連、各エンティティの定義書の場所を知る}
+      - {who: 発注元の情報システムの担当, why: 業務の言葉とデータの名前が合っているか、移行の元のデータと対応がとれるかを確かめる}
+    phase: 基本設計
+    feeds:
+      - {to: DOC-D02, what: エンティティを業務の中心の層のクラスにする}
+      - {to: DOC-T04, what: 状態の遷移から単体テストのケースを起こす}
+    file_name: エンティティ一覧
+    stage: 設計
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。各行からエンティティ定義書へリンク）
+    parts:
+      - part: "1"
+        name: ER 図
+        lead: "エンティティどうしの関連を示す。図でどのデータがどのデータを指すかをつかみ、表で関連を 1 本ずつ確かめる。"
+        view: relations
+        figures:
+          - {kind: er, purpose: "エンティティどうしの関連（どのデータがどのデータを指すか）", detail: "下の関連の表と、エンティティ定義書の属性のシート"}
+      - {part: "2", name: エンティティ一覧, lead: "エンティティを、表の名前・属性の数・状態の有無・作る機能の組で示す。属性の型と桁は右の列のエンティティ定義書にある。", view: entities, figures: [], no_figure: "エンティティの一覧。関連は 1 章の図"}
+
+  - id: DOC-D18
+    name: CRUD マトリックス
+    summary: "機能 × エンティティの表。どの機能がどのデータを作る・読む・更新する・消すか"
+    purpose: "どの機能がどのデータを作り・読み・変え・消すかを 1 つの表で示し、作る機能の無いデータや、誰も読まないデータを見つけるための表である。"
+    readers:
+      - {who: 開発の担当, why: 機能とデータの関わりを知り、影響の範囲を確かめる}
+      - {who: 設計のレビューをする人, why: 作る機能の無いエンティティが無いかを確かめる}
+    phase: 基本設計
+    map: false        # 関連の図では組の一覧（DOC-D17）の箱にまとめる（図の列が詰まるため。2026-12-20）
+    map_with: DOC-D17
+    file_name: CRUDマトリックス
+    stage: 設計
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel）
+    parts:
+      - {part: "1", name: CRUD マトリックス, lead: "機能を行、エンティティを列に置き、交わる所に作る（C）・読む（R）・更新（U）・消す（D）を示す。下の行に、作る機能の無いエンティティを書き出す。", expects: [docs/02-design/04-data/crud.yaml], view: crud, figures: [], no_figure: "表の形そのものが図の代わり"}
+
+  - id: DOC-D21
+    name: 機能設計書
+    summary: "機能ごとの設計書（1 機能 1 ファイル）。概要・入力・処理の手順・出力・業務ルール（決定表）・使う画面・使うエンティティ・エラー・関わる要件"
+    purpose: "1 つの機能について、何を受け取り、どの順に何を確かめ、何を作るかを決め、実装と単体テストの元にするための設計書である。"
+    readers:
+      - {who: 開発の担当, why: その機能を実装する}
+      - {who: テストの担当, why: 業務ルールとエラーから単体テストと結合テストのパターンを起こす}
+      - {who: 発注元の業務の担当, why: 業務ルールとエラーの扱いが業務と合っているかを確かめる}
+    map: false   # 個別の設計書は関連の図に出さない（機能一覧の箱が代わり。図の列が詰まるため）
+    each: {of: functions, list: DOC-D11, folder: 機能設計書}
+    file_name: 機能設計書
+    stage: 設計
+    formats: [xlsx]
+    template: 自前の様式（Excel。1 機能 1 ファイル。ファイル名は {機能の ID}_{機能の名前}.xlsx）
+
+  - id: DOC-D22
+    name: バッチ設計書
+    summary: "バッチごとの設計書（1 バッチ 1 ファイル）。概要・起動・入力・処理の手順・出力・エラーと再実行"
+    purpose: "1 つのバッチについて、いつ動き、何を読んでどの順に処理し、失敗したらどう戻すかを決めるための設計書である。"
+    readers:
+      - {who: 開発の担当, why: そのバッチを実装する}
+      - {who: 運用の担当, why: 失敗のときの再実行の仕方を知る}
+    map: false
+    each: {of: batches, list: DOC-D12, folder: バッチ設計書}
+    file_name: バッチ設計書
+    stage: 設計
+    formats: [xlsx]
+    template: 自前の様式（Excel。1 バッチ 1 ファイル）
+
+  - id: DOC-D23
+    name: 画面設計書
+    summary: "画面ごとの設計書（1 画面 1 ファイル）。概要・レイアウト・項目定義・動き（ボタンとイベント）・メッセージ"
+    purpose: "1 つの画面について、何をどこに置き、どの項目に何を入れられ、ボタンを押すと何が起きてどこへ移るかを決めるための設計書である。"
+    readers:
+      - {who: 開発の担当, why: その画面を実装する}
+      - {who: 発注元の業務の担当, why: 項目と入力のチェック・メッセージが業務と合っているかを確かめる}
+      - {who: テストの担当, why: 入力のチェックと画面の動きからテストのパターンを起こす}
+    map: false
+    each: {of: screens, list: DOC-D13, folder: 画面設計書}
+    file_name: 画面設計書
+    stage: 設計
+    formats: [xlsx]
+    template: 自前の様式（Excel。1 画面 1 ファイル）
+
+  - id: DOC-D24
+    name: 帳票設計書
+    summary: "帳票ごとの設計書（1 帳票 1 ファイル）。概要・レイアウト・項目と出どころ"
+    purpose: "1 つの帳票について、どの項目をどの並びで出し、各項目がどのデータから来るかを決めるための設計書である。"
+    readers:
+      - {who: 開発の担当, why: その帳票を実装する}
+      - {who: 発注元の業務の担当, why: 帳票の項目と並びが業務と合っているかを確かめる}
+    map: false
+    each: {of: reports, list: DOC-D14, folder: 帳票設計書}
+    file_name: 帳票設計書
+    stage: 設計
+    formats: [xlsx]
+    template: 自前の様式（Excel。1 帳票 1 ファイル）
+
+  - id: DOC-D25
+    name: IF 設計書
+    summary: "外部 IF ごとの設計書（1 IF 1 ファイル）。相手・向き・方式・頻度・項目の対応・エラーと再送"
+    purpose: "外部のシステムとの 1 つのやり取りについて、相手の項目とこちらのデータの対応、失敗したときの再送の仕方を決め、相手のシステムの担当と合意するための設計書である。"
+    readers:
+      - {who: 開発の担当, why: その IF を実装する}
+      - {who: 相手のシステムの担当, why: 項目の対応と再送の取り決めを確かめ、合意する}
+    map: false
+    each: {of: interfaces, list: DOC-D15, folder: IF設計書}
+    file_name: IF設計書
+    stage: 設計
+    formats: [xlsx]
+    template: 自前の様式（Excel。1 IF 1 ファイル）
+
+  - id: DOC-D26
+    name: エンティティ定義書
+    summary: "エンティティごとの定義書（1 エンティティ 1 ファイル）。属性（型・桁・必須・キー）・状態の遷移・使う機能"
+    purpose: "1 つのエンティティについて、属性の型と桁・キー・状態の移り方を決め、表（DDL）と移行の元にするための定義書である。"
+    readers:
+      - {who: 開発の担当, why: 表を作り、データを扱う}
+      - {who: 移行の担当, why: 移行の元のデータと属性の対応をとる}
+    map: false
+    each: {of: entities, list: DOC-D17, folder: エンティティ定義書}
+    file_name: エンティティ定義書
+    stage: 設計
+    formats: [xlsx]
+    template: 自前の様式（Excel。1 エンティティ 1 ファイル。件数が多くても 1 ブックの各シートにはしない）
+
+  # ---------------------------------------------------------------- テストの仕様書（基本設計で結合テスト、詳細設計で単体テスト。オーナー指摘 2026-12-20）
+  - id: DOC-T03
+    name: 結合テスト仕様書
+    summary: "機能・画面・外部 IF をまたぐ結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオとの対応"
+    purpose: "機能どうし・画面の遷移・外部 IF をまたいで正しく動くことを確かめる結合テストのシナリオとパターン（手順と期待値）を、基本設計の段で決めるための仕様書である。"
+    readers:
+      - {who: テストの担当, why: 結合テストを行い、結果を記入する}
+      - {who: 開発側の PM, why: 結合テストの範囲と件数を見て、日程と人を決める}
+      - {who: 発注元の情報システムの担当, why: 機能をまたぐ流れが確かめられているかを確かめる}
+    phase: 基本設計
+    file_name: 結合テスト仕様書
+    stage: テスト
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。Excel の結果・確認日・確認者の列はテストの時に記入する）
+    parts:
+      - {part: "1", name: シナリオ一覧, lead: "結合テストのシナリオを、またぐ機能・画面・外部 IF の組で示す。1 つのシナリオは 1 つの業務の流れで、パターンの数だけ確かめる。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: it_scenarios, figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
+      - {part: "2", name: パターンと期待値, lead: "シナリオごとのパターンを、前提・手順・入力・期待値の組で示す。Excel の版では、右の結果・確認日・確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: it_patterns, figures: [], no_figure: "手順と期待値の表"}
+      - {part: "3", name: 受け入れのシナリオとの対応, lead: "AI 用の受け入れのシナリオ（画面をまたぐもの・API をまたぐもの）が、どの結合テストのシナリオで確かめられるかを示す。対応の無い行は、結合テストのシナリオに足す候補である。", view: it_gherkin, figures: [], no_figure: "対応の表"}
+
+  - id: DOC-T04
+    name: 単体テスト仕様書
+    summary: "機能ごとの単体テスト仕様書（1 機能 1 ファイル）。テストケースの技法・出どころ・入力・期待値と、結果の記入欄"
+    purpose: "1 つの機能のプログラムを部品ごとに確かめる単体テストのケース（入力と期待値）を、詳細設計の段で決めるための仕様書である。AI が実装に使う単体テスト仕様と同じ中身を、人が読み、結果を記入できる形で出す。"
+    readers:
+      - {who: 開発の担当, why: 単体テストを書き、結果を記入する}
+      - {who: 設計のレビューをする人, why: 業務ルール・状態の遷移・エラーがケースで網羅されているかを確かめる}
+    phase: 詳細設計
+    each: {of: units, list: DOC-D11, folder: 単体テスト仕様書}
+    file_name: 単体テスト仕様書
+    stage: テスト
+    formats: [xlsx]
+    template: 自前の様式（Excel。1 機能 1 ファイル。ファイル名は {機能の ID}_{機能の名前}.xlsx。機能に付かないケースはモジュールごと）
+
+  # ---------------------------------------------------------------- 要件定義チームが作るテストと移行の計画（オーナー 2026-12-20。tools/plan_docs.py）
+  # テストの文書は V 字で上流から作る: 要件定義で全体テスト計画と総合テスト計画（観点表）、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書
+  - id: DOC-T01
+    name: 全体テスト計画書
+    summary: "テストの全体方針、テストの段（単体・結合・総合・受入）と V 字、各段の入る条件と出る条件、環境とテストのデータ、道具と自動化、不具合の管理、品質の目標、日程、成果物、総合テスト計画"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "どのテストを、どの順に、誰が、どの環境で行い、何をもって終えるかを、発注元と開発側で合意するための計画書である。テストの段ごとの細かいパターンと期待値は、結合テスト仕様書と単体テスト仕様書に任せる。"
+    readers:
+      - {who: 発注元の PM と情報システムの担当, why: テストの段・出る条件・受入テストの進め方を確かめ、承認する}
+      - {who: 開発側の PM とテストの担当, why: 段ごとの範囲・環境・日程・成果物を知り、計画どおりに進める}
+      - {who: 開発側の設計の担当, why: 基本設計と詳細設計で作るテストの仕様書と、品質の目標を知る}
+    phase: テスト   # 関連の図の列。作るのは要件定義（stage）だが、図では確かめる工程の列に置く（要件定義の列に入りきらないため。decisions.md）
+    feeds:
+      - {to: DOC-T02, what: 総合テスト計画の観点を要件ごとに並べる}
+    file_name: 全体テスト計画書
+    stage: 要件定義   # 要件の承認（req/vN）で承認する（成果物 ID の工程の文字は T だが、作るのは要件定義）
+    formats: [html, pptx]   # pptx は templates/slides/t01.yaml
+    template: 自前の様式（templates/slides/t01.yaml。記載事項は templates/checklists/test-plan.yaml。共通フレーム 2013 のテストの工程とは未照合）
+    parts:
+      - part: "1"
+        name: 全体の方針とテストの段
+        lead: "テストの考え方と、テストの段（単体・結合・総合・受入）を示す。図の V 字で、左の工程で作った文書を右のどの段で確かめるかをつかみ、表で段ごとの目的・範囲・担当と、入る条件・出る条件を確かめる。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        sections: [policy, levels, criteria]   # tools/plan_docs.py の節
+        figures:
+          - {kind: v_model, inline: true, purpose: "左の工程（要件定義・基本設計・詳細設計）と、それを確かめる右のテストの段の対", detail: "下のテストの段の表"}
+      - part: "2"
+        name: 環境・データ・道具
+        lead: "どの段をどの環境で行い、テストのデータをどう作り、どこまでを自動で回すかを表で示す。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        sections: [environments, automation]
+        figures: []
+        no_figure: "環境・データ・道具は段ごとの対応の一覧。段の並びは 1 章の V 字の図にある"
+      - part: "3"
+        name: 不具合の管理と品質の目標
+        lead: "見つけた不具合をどう起票して閉じるかと、各段を終えてよいかを判定する品質の目標を示す。数値の目安は根拠の列で出典を確かめる。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        sections: [defects, quality]
+        figures: []
+        no_figure: "不具合の流れは段の少ない一覧で、表で読む方が早い。障害の流れの全体は PJ 計画書の PJ の運営にある"
+      - part: "4"
+        name: 日程と成果物
+        lead: "各段をいつ行うかを大日程と WBS の作業につなげて示し、どの段のどの文書をどの工程で作るかを表で示す。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        sections: [schedule, deliverables]
+        figures: []
+        no_figure: "日程の図は PJ 計画書の大日程。ここは段ごとの期間と WBS の番号の対応"
+      - part: "5"
+        name: 総合テスト計画
+        lead: "総合テストで、業務要件と非機能要件をどの観点で確かめ、何をもって合格とするかの方針を示す。観点の全件は総合テストの観点表にある。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        sections: [system_test]
+        figures: []
+        no_figure: "要件ごとの観点の数の表。観点の全件は総合テストの観点表（DOC-T02）"
+
+  - id: DOC-T02
+    name: 総合テストの観点表
+    summary: "総合テストで確かめる観点の一覧。要件（業務要件・非機能要件）ごとの確かめる観点・確かめ方・合否の基準"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "システムでやる業務要件と非機能要件の全件に、総合テストで確かめる観点と合否の基準があることを、要件の ID でつないで確かめるための表である。"
+    readers:
+      - {who: 発注元の業務の担当と情報システムの担当, why: 要件ごとの合否の基準が業務の目で見て正しいかを確かめ、承認する}
+      - {who: 開発側のテストの担当, why: 総合テストの仕様と受入テストの手順書の元にする}
+    phase: テスト
+    file_name: 総合テスト観点表
+    stage: 要件定義
+    formats: [xlsx, html]
+    xlsx: test_viewpoints   # tools/test_sheet.py
+    template: 自前の様式（1 行 = 1 つの観点。要件の ID とつなぐ）
+    parts:
+      - part: "1"
+        name: 総合テストの観点
+        lead: "要件ごとに、総合テストで何を確かめ、何をもって合格とするかを示す。1 行が 1 つの観点で、右の列が元の要件の ID である。"
+        expects: [docs/01-requirements/04-plan/test-plan.yaml]
+        plan_view: viewpoints
+        figures: []
+        no_figure: "要件 × 観点の一覧（Excel と同じ表）。要件ごとの観点の数は全体テスト計画書の総合テスト計画の節"
+
+  - id: DOC-P03
+    name: 移行計画書
+    summary: "いまのシステムから新しいシステムへの移り方。移行の方針（一括か段階か・並行稼働）、移行の対象、データ移行（移行元・件数・変換・クレンジング・検証）、移行リハーサル、切り替えの手順と判断の時刻、切り戻し、体制と連絡、リスクと対策、移行の後の確かめ"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "いまのシステムから新しいシステムへ、何を・いつ・どの順に・誰が移し、うまく行かないときにどう戻すかを、発注元と開発側で合意するための計画書である。移すデータの細かい対応（項目の対応表）は移行の設計で決める。"
+    readers:
+      - {who: 発注元の PM と情報システムの担当, why: 移行の方式・日程・止める時間・戻す条件を確かめ、承認する}
+      - {who: 発注元の業務の担当と経理, why: 移したデータの確かめ方と、自分が承認するものを知る}
+      - {who: 開発側の PM と移行の担当, why: 移行リハーサルと切り替えの当日の手順を知り、計画どおりに進める}
+    phase: 移行   # 関連の図の列。作るのは要件定義（stage）だが、図では確かめる工程の列に置く（要件定義の列に入りきらないため。decisions.md）
+    feeds:
+      - {to: DOC-T01, what: 移行リハーサルをテストの段の 1 つとして日程と環境に入れる}
+    file_name: 移行計画書
+    stage: 要件定義
+    formats: [html, pptx]   # pptx は templates/slides/p03.yaml
+    template: 自前の様式（templates/slides/p03.yaml。記載事項は templates/checklists/migration-plan.yaml。非機能要求グレード 2018 の移行性の項目と突き合わせた）
+    parts:
+      - part: "1"
+        name: 移行の方針と対象
+        lead: "一度に切り替えるか段階に分けるかと、並行して動かすかを示し、移すものをデータ・業務・システム・利用者に分けて示す。図でいまのシステムから新しいシステムへの流れをつかみ、表で対象ごとの移し方を確かめる。"
+        expects: [docs/01-requirements/04-plan/migration-plan.yaml]
+        sections: [policy, targets]
+        figures:
+          - {kind: migration, inline: true, purpose: "いまのシステムから新しいシステムへ、どのデータをどの順に移し、何で確かめるか", detail: "下の移行の対象の表と 2 章のデータ移行の表"}
+      - part: "2"
+        name: データ移行
+        lead: "移すデータごとに、移行元・件数・いつ移すかと、変換・クレンジング・検証の方法を示す。"
+        expects: [docs/01-requirements/04-plan/migration-plan.yaml]
+        sections: [data]
+        figures: []
+        no_figure: "データごとの量と確かめ方の一覧。流れの全体は 1 章の図にある"
+      - part: "3"
+        name: リハーサル・切り替え・切り戻し
+        lead: "本番の前の移行リハーサルと、切り替えの当日のタイムラインと判断の時刻、うまく行かないときに戻す条件と手順を示す。図で時刻の順と判断の時刻をつかみ、表で段ごとの担当と基準を確かめる。"
+        expects: [docs/01-requirements/04-plan/migration-plan.yaml]
+        sections: [rehearsals, cutover, fallback]
+        figures:
+          - {kind: cutover, inline: true, purpose: "切り替えの当日に、いつ何をし、どの時刻に続けるか戻すかを判断するか", detail: "下の切り替えのタイムラインの表"}
+      - part: "4"
+        name: 体制とリスク
+        lead: "移行で誰が何を受け持ち、何を誰に知らせるかと、移行で起こりうることとその対策を示す。"
+        expects: [docs/01-requirements/04-plan/migration-plan.yaml]
+        sections: [team, risks]
+        figures: []
+        no_figure: "役割と連絡の一覧。PJ 全体の体制図は PJ 計画書にある"
+      - part: "5"
+        name: 移行の後の確かめ
+        lead: "切り替えた後に何を確かめて移行を終えたとするかを示す。"
+        expects: [docs/01-requirements/04-plan/migration-plan.yaml]
+        sections: [after]
+        figures: []
+        no_figure: "確かめることの一覧"
+
+  # ---------------------------------------------------------------- インフラ（オーナー指示 2026-12-20。tools/infra_docs.py）
+  # 方針（要件定義チーム）→ 設計（設計チーム）→ インフラのリポジトリの infra.yaml と IaC（インフラのチーム）。設計を二重にしない
+  - id: DOC-I01
+    name: インフラ方針書
+    summary: "環境と基盤をどう用意するか。環境の役割と段階、クラウドとサービスの選定、可用性と冗長、バックアップと DR、セキュリティ、運用と監視、コスト、IaC と変更管理、非機能要件とのつながり、未決"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "システムを動かす環境と基盤を、どの方針で用意するかを決める文書である。本番・検証・開発・PoC の役割と置き場所、選ぶクラウドとサービス、守り方と運用、費用、変更の手続きを、非機能要件を根拠に発注元と開発側でそろえる。値と構成の詳細はインフラ設計書で決める。"
+    readers:
+      - {who: 発注元の情報システムの担当, why: 環境・セキュリティ・運用の方針が社内の決まりと非機能要件に合っているかを確かめ、承認する}
+      - {who: 開発側の PM とインフラの担当, why: 設計と IaC の前提になる方針と、まだ決まっていないことを知る}
+    phase: 要件定義
+    feeds:
+      - {to: DOC-I02, what: 方針から環境・ネットワーク・構成・監視・バックアップの値を設計する}
+    file_name: インフラ方針書
+    stage: 要件定義
+    formats: [html, pptx]   # pptx は templates/slides/i01.yaml。記載事項の点検表は templates/checklists/infra-policy.yaml（spec_check の I1）
+    template: 自前の様式（templates/slides/i01.yaml。記載事項はオーナーの指示の見出しと、非機能要求グレード 2018 の中項目との突き合わせ）
+    parts:
+      - part: "1"
+        name: 方針の全体と環境
+        lead: "インフラをどの考え方で用意するかを文で述べ、環境ごとの役割・置き場所・反映の流れを図と表で示す。図の矢印は、前の環境で確かめてから次の環境へ上げる流れである。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [principles, environments]
+        figures:
+          - {kind: environments, purpose: "どの環境を、どこに置き、どの順に反映していくか", detail: "下の環境の方針の表"}
+      - part: "2"
+        name: クラウドとサービスの選定
+        lead: "使うクラウドとサービスを、選んだ理由と根拠の非機能要件とともに表で示す。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [selection]
+        figures: []
+        no_figure: "選んだものと理由の一覧で、比べて読む表の方が見やすい。置き場所の全体は 1 章の図"
+      - part: "3"
+        name: 可用性・バックアップと DR
+        lead: "止まらないための冗長の方針と、壊れたときに戻すためのバックアップと災害対策（DR）の方針を示す。目標の時間は非機能要件の値を根拠にする。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [availability, backup]
+        figures: []
+        no_figure: "方針の一覧。待機の環境の置き場所は 1 章の環境の全体像の図"
+      - part: "4"
+        name: セキュリティ
+        lead: "認証・権限・暗号・ネットワークの分離・ログの方針を示す。各行の根拠は非機能要件である。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [security]
+        figures: []
+        no_figure: "観点ごとの方針の一覧。通信の許可の詳細はインフラ設計書の表"
+      - part: "5"
+        name: 運用と監視・コスト
+        lead: "稼働の後に誰が何を見て、止まったら誰に知らせるかの方針と、費用をどう抑えて見積もるかの方針を示す。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [operations, cost]
+        figures: []
+        no_figure: "方針の一覧。費用の金額は見積もり（PJ 計画書）とインフラ設計書のコストの見積"
+      - part: "6"
+        name: IaC と変更管理
+        lead: "環境をコードで作り、変更を plan のレビューと承認を通して反映する手続きを示す。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [iac]
+        figures: []
+        no_figure: "手続きの方針の一覧。反映の流れは 1 章の図"
+      - part: "7"
+        name: 非機能要件とのつながり
+        lead: "インフラで受け止める非機能要件ごとに、どの方針で満たすかを表で示す。インフラで受けない要件は理由を書く。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [nonfunctional]
+        figures: []
+        no_figure: "非機能要件と方針の対応の一覧"
+      - part: "8"
+        name: 未決
+        lead: "まだ決まっていないことと、それが決まらないと止まるものを示す。問合せに回したものは問合せ一覧で追う。"
+        expects: [docs/01-requirements/04-plan/infra-policy.yaml]
+        keys: [open_questions]
+        figures: []
+        no_figure: "未決の一覧"
+
+  - id: DOC-I02
+    name: インフラ設計書
+    summary: "インフラ方針をどう作るか。環境一覧（アカウント・リージョン・URL・用途）、ネットワークと通信の許可、サービスごとの構成、権限・秘密情報・暗号、監視、バックアップと復旧、デプロイの流れ、コストの見積"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "インフラ方針書の方針を、環境ごとの具体的な値（ネットワーク・構成・権限・監視・バックアップ・デプロイの流れ・費用）に落とし、インフラのチームが IaC に起こせるようにするための設計書である。インフラのリポジトリの環境の設計と IaC は、この文書の原本を写して作る。"
+    readers:
+      - {who: 開発側のインフラの担当, why: 環境の設計と IaC を書く元の値を知る}
+      - {who: 発注元の情報システムの担当, why: ネットワーク・権限・監視・バックアップが方針と社内の決まりに合っているかを確かめ、承認する}
+    phase: 設計
+    feeds:
+      - {to: DOC-I11, what: 環境ごとのアカウント・リージョン・URL を一覧にする}
+      - {to: DOC-I12, what: 設定の値をシートにする}
+    file_name: インフラ設計書
+    stage: 設計
+    formats: [html, pptx]   # pptx は templates/slides/i02.yaml。Excel は環境一覧（DOC-I11）とパラメータシート（DOC-I12）
+    template: 自前の様式（templates/slides/i02.yaml）
+    parts:
+      - part: "1"
+        name: 環境一覧
+        lead: "環境ごとのアカウント・リージョン・URL・用途を示す。図で反映の流れをつかみ、表で値を確かめる。環境の ID はインフラ方針書と同じである。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [environments]
+        figures:
+          - {kind: environments, of: design, purpose: "環境ごとのリージョンとアカウント、反映の流れ", detail: "下の環境一覧の表と、環境一覧（DOC-I11）の Excel"}
+      - part: "2"
+        name: ネットワーク
+        lead: "VPC・サブネット・経路と、どこからどこへの通信を許すかを示す。通信の許可の表にない通信は閉じる。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [network, traffic]
+        figures: []
+        no_figure: "アドレスと許可の値の一覧。値はパラメータシート（DOC-I12）にもある"
+      - part: "3"
+        name: 構成
+        lead: "サービスごとの設定・大きさ・台数を示す。大きさと台数の根拠は非機能要件の性能と可用性である。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [services]
+        figures: []
+        no_figure: "設定の値の一覧。全体の構成は方式設計の図（DOC-D01）"
+      - part: "4"
+        name: セキュリティ
+        lead: "権限（IAM のロール）・秘密情報の置き場所・暗号の方法を示す。鍵と秘密情報はリポジトリに置かない。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [iam, secrets, encryption]
+        figures: []
+        no_figure: "権限と置き場所の一覧"
+      - part: "5"
+        name: 監視
+        lead: "何をどの閾値で見て、誰に知らせるかを示す。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [monitoring]
+        figures: []
+        no_figure: "監視の項目と閾値の一覧"
+      - part: "6"
+        name: バックアップと復旧
+        lead: "何をどの頻度で取り、どれだけ残し、どう戻すかを示す。戻せる時点（RPO）と再開までの時間（RTO）は非機能要件の値である。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [backup]
+        figures: []
+        no_figure: "バックアップの対象と値の一覧"
+      - part: "7"
+        name: デプロイの流れ
+        lead: "コードの変更が環境に出るまでの段（CI/CD）と、各段の承認を示す。実装チームのデプロイのモード（ローカル・PoC・AWS）はこの流れの上で動く。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [deploy_flow]
+        figures: []
+        no_figure: "段の順の一覧。環境の間の流れは 1 章の図"
+      - part: "8"
+        name: コストの見積
+        lead: "環境ごとの月額の見積を示す。単価を確かめていない行は「仮」である。"
+        expects: [docs/02-design/07-infra/infra-design.yaml]
+        keys: [costs]
+        figures: []
+        no_figure: "費用の内訳の表"
+
+  - id: DOC-I11
+    name: 環境一覧
+    summary: "環境ごとの用途・置き場所・アカウント・リージョン・URL・実装のデプロイのモード・反映の流れ"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "環境ごとのアカウント・リージョン・URL を 1 つの表で引けるようにするための一覧である。"
+    readers:
+      - {who: 開発側の全員, why: どの環境がどこにあり、何に使うかを引く}
+    phase: 設計
+    file_name: 環境一覧
+    stage: 設計
+    formats: [xlsx]
+    xlsx: infra_env   # tools/infra_docs.py。インフラ設計の environments（無ければ作らない）
+    template: 自前の様式
+    parts:
+      - {part: "1", name: 環境一覧, expects: [docs/02-design/07-infra/infra-design.yaml, docs/01-requirements/04-plan/infra-policy.yaml], keys: [environments]}
+
+  - id: DOC-I12
+    name: パラメータシート
+    summary: "インフラの設定の値。ネットワーク・通信の許可・構成（大きさ・台数）・権限・秘密情報の置き場所・暗号・監視・バックアップ"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "インフラの設定の値をシートごとに並べ、IaC と突き合わせられるようにするための台帳である。"
+    readers:
+      - {who: 開発側のインフラの担当, why: IaC に書く値と、反映した値を突き合わせる}
+      - {who: 発注元の情報システムの担当, why: 設定の値を確かめる}
+    phase: 設計
+    file_name: パラメータシート
+    stage: 設計
+    formats: [xlsx]
+    xlsx: infra_params   # tools/infra_docs.py。インフラ設計の各節をシートに
+    template: 自前の様式
+    parts:
+      - {part: "1", name: パラメータ, expects: [docs/02-design/07-infra/infra-design.yaml], keys: [network, traffic, services, iam, secrets, encryption, monitoring, backup]}
 
   # ---------------------------------------------------------------- 公的な様式に流し込む文書（templates/public/）
   - id: DOC-R00-DS
     formerly: [DOC-REQ-STD]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 要件定義書（デジタル庁 要件定義書標準テンプレートの様式）
     summary: "要件定義書をデジタル庁の要件定義書標準テンプレートの様式で出したもの（中身は業務要件・システム要件と同じ原本）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "業務要件定義書とシステム要件定義書の内容を、デジタル庁の要件定義書標準テンプレートの様式で出したものである。様式の指定がある発注元に渡す。"
+    readers:
+      - {who: 公的な様式で受け取る発注元, why: 要件定義の内容を指定の様式で確かめる}
     file_name: 要件定義書_デジタル庁様式
     stage: 要件定義
     formats: [docx]
@@ -353,7 +1094,7 @@ documents:
       - {part: "1.6.1", name: 情報システム化の範囲, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: items, cols: [id, title, system_scope]}
       - {part: "1.7.1", name: システム停止時を想定した業務, expects: [docs/01-requirements/02-business/business-requirements.yaml], key: items, cols: [id, title, continuity]}
       - {part: "2.1.1", name: 機能一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 機能}}
-      - {part: "2.2.1", name: 画面一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 画面}}
+      - {part: "2.2.1", name: 画面一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: screens, cols: [id, name, purpose, type, device, users]}   # 画面は画面一覧に一本化（2026-12-20）
       - {part: "2.3.1", name: 帳票一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 帳票}}
       - {part: "2.4.2", name: データ一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: データ}}
       - {part: "2.5.1", name: 外部インタフェース一覧, expects: [docs/01-requirements/03-system/functional-requirements.yaml], key: items, where: {kind: 外部IF}}
@@ -372,6 +1113,9 @@ documents:
     formerly: [DOC-PJP]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: PJ 計画書（デジタル庁 プロジェクト計画書テンプレート例の様式）
     summary: "PJ 計画書をデジタル庁のプロジェクト計画書テンプレート例の様式で出したもの（中身は PJ 計画書と同じ原本）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "PJ 計画書の内容を、デジタル庁のプロジェクト計画書テンプレート例の様式で出したものである。様式の指定がある発注元に渡す。"
+    readers:
+      - {who: 公的な様式で受け取る発注元, why: 計画の内容を指定の様式で確かめる}
     file_name: PJ計画書_デジタル庁様式
     stage: 要件定義
     formats: [docx]
@@ -413,10 +1157,28 @@ documents:
       - {part: "9.1", name: 全体体制図, expects: [docs/01-requirements/02-business/stakeholders.yaml], key: [items, meetings], cols: [id, role, dept, decides, name, purpose, frequency, attendees]}
       - {part: "9.2", name: ＰＪＭＯの体制, expects: [docs/01-requirements/04-plan/plan.yaml], key: [team, meetings]}
 
+  - id: DOC-P02
+    name: WBS
+    summary: "作業の分解と予定・実績。フェーズごとのシートに、成果物ごとの作業（作成・レビュー・指摘の修正）・担当・状況・遅延と日単位の線表。別紙に状況・フェーズ・領域・担当別の集計とグラフ"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "PJ 計画書の上位の作業を、成果物ごとの作業の段まで分け、担当と予定・実績で進み具合を追うための WBS である。"
+    readers:
+      - {who: 開発側の PM とチーム, why: 自分の作業と期限を知り、予定と実績を書き込む}
+      - {who: 発注元の PM, why: 進み具合と遅れを定例で確かめる}
+    file_name: WBS
+    stage: 要件定義
+    formats: [xlsx]
+    xlsx: wbs   # tools/wbs_sheet.py。plan.yaml に wbs.items が無ければ作らない（成果物一覧では未着手）
+    template: 自前の様式（L1 フェーズ・領域・L2 作業範囲・L3 タスク・L4 成果物・L5 作業の段、予実の 4 列と遅延、日単位の線表、集計と休日の別紙）
+    parts:
+      - {part: "1", name: WBS, expects: [docs/01-requirements/04-plan/plan.yaml], keys: [wbs]}
+
   - id: DOC-P02-DS
     formerly: [DOC-WBS]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: WBS（デジタル庁 WBS例の様式）
     summary: "作業の分解と日程（WBS）を、デジタル庁の WBS 例の様式で出したもの"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "作業の分解と日程を、デジタル庁の WBS 例の様式で出したものである。"
+    readers:
+      - {who: 発注元の PM・開発側の PM, why: 作業と日程を指定の様式で確かめる}
     file_name: WBS_デジタル庁様式
     stage: 要件定義
     formats: [xlsx]
@@ -434,6 +1196,9 @@ documents:
     formerly: [DOC-ISSUE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 課題管理簿（デジタル庁 課題管理の書式例の様式）
     summary: "課題の一覧と対応の状況を、デジタル庁の課題管理の書式例の様式で出したもの"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "課題の一覧と対応の状況を、デジタル庁の課題管理の書式例の様式で追うための管理簿である。"
+    readers:
+      - {who: 発注元の PM・開発側の PM, why: 課題の対応の状況を会議で確かめる}
     file_name: 課題管理簿_デジタル庁様式
     stage: 要件定義
     formats: [xlsx]
@@ -465,6 +1230,9 @@ documents:
     formerly: [DOC-RISK]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: リスク管理簿（デジタル庁 リスク分析の検討事項の様式）
     summary: "リスクの一覧と対策を、デジタル庁のリスク分析の様式で出したもの"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "リスクの一覧と対策を、デジタル庁のリスク分析の様式で追うための管理簿である。"
+    readers:
+      - {who: 発注元の PM・開発側の PM, why: リスクの評価と対策を会議で確かめる}
     file_name: リスク管理簿_デジタル庁様式
     stage: 要件定義
     formats: [xlsx]
@@ -490,6 +1258,9 @@ documents:
     formerly: [DOC-NFR-GRADE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 非機能要求グレード 活用シート（IPA 非機能要求グレード 2018 の様式）
     summary: "非機能要件（性能・可用性・運用・移行・セキュリティ・環境）を、IPA 非機能要求グレードの活用シートで出したもの"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "非機能要件の全件を、IPA 非機能要求グレードの活用シートで項目ごとに確かめるためのシートである。"
+    readers:
+      - {who: 発注元の情報システムの担当・開発側の方式の担当, why: 非機能の各項目の選んだレベルを確かめる}
     file_name: 非機能要求グレード活用シート_IPA様式
     stage: 要件定義
     formats: [xlsx]

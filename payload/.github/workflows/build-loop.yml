@@ -27,6 +27,22 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen || uv sync
+      - name: デプロイ先のフェーズゲート（Issue の「デプロイ先」。既定は local）
+        # aws・poc で、インフラのチームが環境を用意していなければ、ループを回す前に止める（tools/deploy_gate.py）
+        env:
+          BODY: ${{ github.event.issue.body }}
+          N: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$BODY" > issue-body.md
+          if ! uv run python tools/deploy_gate.py check --issue-body issue-body.md > gate.txt; then
+            cat gate.txt
+            gh issue edit "$N" --add-label loop:blocked
+            { echo "### ループを止めた（デプロイ先のフェーズゲート）"; echo; cat gate.txt; } > comment.md
+            gh issue comment "$N" --body-file comment.md
+            exit 1
+          fi
+          cat gate.txt
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -34,6 +50,6 @@ jobs:
           plugins: frontend-design@claude-plugins-official
           prompt: |
             /build-loop ${{ github.event.issue.number }}
-            Issue の本文に、入口・対象の feature・上限（分）が書いてある。足りなければ聞かずに止め、loop:blocked を付けて足りない項目を書く。
+            Issue の本文に、入口・対象の feature・上限（分）・デプロイ先（local / poc / aws。無ければ local）が書いてある。足りなければ聞かずに止め、loop:blocked を付けて足りない項目を書く。
             リポジトリの CLAUDE.md と .claude/skills/build-loop/SKILL.md に従う。開始の時刻は `date` で残し、上限の残り 20 分で切り上げて PR を出す。
           claude_args: "--max-turns 400"

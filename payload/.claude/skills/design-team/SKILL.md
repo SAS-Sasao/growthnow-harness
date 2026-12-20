@@ -1,6 +1,6 @@
 ---
 name: design-team
-description: 設計チームを編成し、承認した要件の版から、技術スタックの確定・基本設計書・AI 用の設計書（Gherkin と詳細の YAML）・単体テスト仕様を作る、または直す。設計の担当が手元で起動する。「設計を始める」「設計チーム」「要件の改訂を設計に反映する」と言われたときに使う。
+description: 設計チームを編成し、承認した要件の版から、技術スタックの確定・基本設計の一覧と個別の設計書・結合テスト・AI 用の設計書（Gherkin と詳細の YAML）・単体テスト仕様を作る、または直す。設計の担当が手元で起動する。「設計を始める」「設計チーム」「要件の改訂を設計に反映する」と言われたときに使う。
 argument-hint: "[要件のタグ（例: req/v1）] [--mode 初回|改訂|続き] [--limit 分] [--run 実行の記録のパス]"
 disable-model-invocation: true
 ---
@@ -19,16 +19,16 @@ disable-model-invocation: true
 
 | 順 | 立てる担当 | 出すもの |
 |---|---|---|
-| 1 方式と技術の確定 | system-architect | `docs/02-design/00-architecture/`: C4 のコンテナ・横断的な概念・諸元と、**技術スタックの確定（tech-stack.yaml）**。要件の案（`03-system/tech-stack.yaml`）から変えたもの・決めたものは決定の記録（`DC-NNN`）に起こす |
-| 2 データと構造 | data-architect・module-designer・interface-designer | エンティティ定義・CRUD・モジュール構成・外部 IF・API |
-| 3 機能と画面 | function-designer・ux-designer | 機能設計書・決定表・画面・帳票・バッチ（画面は Skill `frontend-design` に従う。`.claude/rules/ui.md`） |
-| 4 仕様 | spec-writer・test-designer → spec-challenger | Gherkin・単体テスト仕様。challenger が攻める |
+| 1 方式と技術の確定 | system-architect・infra-planner | `docs/02-design/00-architecture/`: C4 のコンテナ・横断的な概念・諸元・ADR と、**技術スタックの確定（tech-stack.yaml）**。要件の案（`03-system/tech-stack.yaml`）から変えたもの・決めたものは決定の記録（`DC-NNN`）に起こす → 方式設計書（DOC-D01）。**インフラ設計（`07-infra/infra-design.yaml`。infra-planner）**: 承認したインフラ方針を、環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積の値に落とす（インフラ設計書・環境一覧・パラメータシートの原本。インフラのリポジトリはこれを写して IaC にする。I2・I3 が 0 件） |
+| 2 データと構造 | data-architect・module-designer・interface-designer | エンティティ定義（1 エンティティ 1 ファイル）・CRUD・モジュール構成・外部 IF（項目の対応・エラー・再送）・API → エンティティ一覧と定義書（D17・D26）・CRUD マトリックス（D18）・外部 IF 一覧と IF 設計書（D15・D25）・API 一覧（D16）・モジュール設計書（D02） |
+| 3 機能と画面 | function-designer・ux-designer | 機能（入力・処理・出力・エラー）・決定表・画面（レイアウト・項目・動き・メッセージ）・帳票・バッチ（失敗と再実行）（画面は Skill `frontend-design` に従う。`.claude/rules/ui.md`）→ 機能一覧と機能設計書（D11・D21）・画面一覧と画面設計書（D13・D23）・帳票（D14・D24）・バッチ（D12・D22） |
+| 4 仕様とテスト | spec-writer・test-designer → spec-challenger | Gherkin・**結合テストのシナリオ（`06-tests/integration-tests.yaml`。機能・画面・外部 IF をまたぐ流れとパターン・期待値）**・単体テスト仕様。challenger が攻める → 結合テスト仕様書（T03）・単体テスト仕様書（T04。1 機能 1 ファイル） |
 | 5 図解（見せる層） | doc-visualizer | 目録の章ごとの図（構成図・データの図・画面遷移・処理の流れ）とキャプション、生成した文書 | 全章に図か「要らない理由」がある。図と定義の表が食い違わない（PNG を見て確かめる） |
 
 チームメイトは段ごとに 3〜5 人まで。Agent Teams が使えないときは同じ名前の Subagent を呼ぶ。YAML の形は `.claude/skills/design-docs/references/schemas.md` をパスで渡す。
 
 各段の後に:
-1. `uv run python tools/spec_check.py` を回す（D・G・U）
+1. `uv run python tools/spec_check.py` を回す（D1〜D7・G・U）
 2. data-architect が書いたら `uv run python tools/gen_ddl.py` で DDL を作る
 3. 設計できない粒度の要件は、推測で埋めずに問合せの候補として要件定義のリード（PM）に回す
 4. 実行の記録に段の結果を足し、上限の残りを確かめる（`qa.md` §6）
@@ -51,8 +51,12 @@ disable-model-invocation: true
 ## 5. 終わり方（必ず PR まで出す）
 
 1. `uv run python tools/spec_check.py`・`uv run python tools/gen_ddl.py --check`・`uv run python tools/render.py`（人が読む形は `deliverables/`。Git で管理する）
+   - 設計の承認（`spec_check --release spec`）では、インフラ設計が無い・節が空・行の欄が欠けている（I2）、方針と環境が食い違う（I3）とエラー（ふだんは警告）
    - 続けて Skill `visual-check`。崩れは原本・`layout:` で直して作り直す（1 回まで）。残りは PR に書く
-2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project deliverables` → commit → `git push origin <ブランチ>`
+   - **WBS の設計以降の行を設計の原本に合わせる**（リードが行う）: `uv run python tools/wbs_plan.py from-design` で差を見せ、`--write` で `plan.yaml` の `wbs` に書く。
+     実装は L3 = 画面（画面の無い処理はバッチ・外部 IF など）・L4 = 機能名。要件の段で作った仮の行は置き換わり、人が書いた行は直さない。
+     「原本に無くなった行」と「同じフェーズの人の行」は消さずに PR に書き、PM に消すかを決めてもらう。書いたら `render.py` をもう一度
+2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project docs/01-requirements/04-plan/plan.yaml deliverables` → commit → `git push origin <ブランチ>`
 3. `gh pr create --draft`。本文: 読んだ要件の版・入口・書いた/直したファイルと件数・spec-check の結果・レビューの点・確定した技術スタック・起こした決定・問合せに回したもの・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する
 

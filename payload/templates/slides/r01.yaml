@@ -6,7 +6,7 @@
 # - スライドは 1 枚 1 メッセージ。題は結論の一文（原本の件数から組み立てる）。図と要点の表で見せ、長い一覧は付録に回す
 # - スライドにしか無い情報は作らない。原本が無い枚は「原本がまだ無い」と出す（空の表を出さない）
 # - covers: この枚が受け持つ記載事項の ID（fnmatch）。GUIDE: は IPA 要件定義ガイド第 2 版 7 章の項目
-# - 題の {n}・{total}・{tbd}・{dist:欄}・{count:欄=正規表現} は原本の件数で埋める
+# - 題の {n}・{total}・{tbd}・{tbd?ある時|0 の時}・{dist:欄}・{count:欄=正規表現} は原本の件数で埋める
 document:
   id: DOC-R01
   title: 業務要件定義書（スライド）
@@ -25,7 +25,9 @@ slides:
     title: 目的と範囲
 
   - type: points          # 文で読む項目は箇条書き（オーナー判断 2026-12-19）。ID は後ろに小さく
-    title: "目的: RFP の目的 {n} つ。測り方は {tbd} つが未決"
+    style: prose
+    lead: RFP が掲げる目的と、その達成を測る数値を文章で示す。目的の文は RFP の写しで、測り方は目的ごとに後ろに続けた。括弧の中は根拠の文書と節である。
+    title: "目的: RFP の目的 {n} つ。{tbd?測り方は # つが未決|測り方に未決は無い}"
     label: 目的
     source: docs/01-requirements/04-plan/plan.yaml
     path: purpose
@@ -38,6 +40,8 @@ slides:
     covers: ["GUIDE:DD.1.1"]
 
   - type: points
+    style: prose
+    lead: RFP の §1.1・§1.2 が述べる、システムを作り直す背景を文章で示す。文は RFP の写しで、括弧の中は根拠の節である。
     title: "背景: RFP の §1.1・§1.2 の {n} 項目（写し）"
     label: 背景
     source: docs/01-requirements/00-input/rfp-items.yaml
@@ -48,6 +52,7 @@ slides:
     source_label: rfp-items.yaml（RFP §1.1・§1.2）
 
   - type: table
+    lead: この案件で扱う業務（対象）と扱わない業務（対象外）を 1 行ずつ示す。対象外の行には理由を書いた。根拠の列は、その範囲を決めた元の文書と節・頁である。
     title: "業務の範囲: 対象 {count:_tag=^対象$} 項目・対象外 {count:_tag=^対象外$} 項目"
     label: 業務の範囲
     source: docs/01-requirements/01-requests/scope.yaml
@@ -66,6 +71,8 @@ slides:
     title: ステークホルダーと会議体
 
   - type: org
+    toc: 体制図
+    lead: 発注者と受注者の体制を示す。左が発注者、右が受注者で、上から決裁・窓口と PM・実務の順に並べた。2 つの窓口をつなぐ矢印は、問合せと回答の流れである。
     source:
       stakeholders: docs/01-requirements/02-business/stakeholders.yaml
       plan: docs/01-requirements/04-plan/plan.yaml
@@ -78,6 +85,7 @@ slides:
     covers: ["GUIDE:DD.2.1", "GUIDE:DD.2.1-*"]
 
   - type: tally
+    lead: ステークホルダー {total} の数を、影響度（行）と関心度（列）の組み合わせごとに数えた。どの升に人が集まっているかを見る。
     title: "影響度 × 関心度: ステークホルダー {total} の件数"
     label: 影響度 × 関心度
     source: docs/01-requirements/02-business/stakeholders.yaml
@@ -92,6 +100,7 @@ slides:
     source_label: stakeholders.yaml の influence・interest
 
   - type: matrix
+    lead: どの役割がどの会議体に出るかを示す。行が役割、列が会議体で、○ はその会議体に出る役割である。
     source: docs/01-requirements/02-business/stakeholders.yaml
     detail: DOC-R01 第 2 部（ステークホルダーと会議体）
     source_label: stakeholders.yaml の meetings
@@ -111,6 +120,7 @@ slides:
     lead: 業務の手順を、書かれている順に担当ごとのレーンへ並べた
 
   - type: flow
+    lead: 業務ごとに、誰がどの順で何をするかを流れで示す。横の帯が担当、箱が手順、ひし形が判断で、図の下に記号の意味を並べた。最初の枚は全部の業務のつながりである。
     source:
       business: docs/01-requirements/02-business/business-requirements.yaml
     field: to_be
@@ -128,21 +138,27 @@ slides:
     covers: ["GUIDE:DD.5.1", "GUIDE:DD.5.1-*", "GUIDE:DD.5.3", "GUIDE:DD.5.3-*", "GUIDE:DD.5.4", "GUIDE:DD.5.4-*"]
 
   - type: table
-    title: "業務要件 {n} 件: いまの困りごとと、どう変えるか"
+    lead: 業務要件 {n} 件を、いまの課題と、どう変えるか（ねらい）の組で示す。ID は業務フローの箱と付録の表につながる。
+    title: "業務要件 {n} 件: 課題と、どう変えるか"
     label: 業務要件
     source: docs/01-requirements/02-business/business-requirements.yaml
+    # 名前（要件）が主で ID は従: 要件を先頭、ID は最後の細い列（試しの指摘 9b。2026-12-20）
     columns:
-      - {key: id, label: ID, width: 0.9}
-      - {key: process, label: 業務, width: 0.8, align: c}
       - {key: title, label: 要件, width: 3.6}
-      - {key: problem, label: いまの困りごと, width: 3.4}
-      - {key: purpose, label: ねらい, width: 3.3}
+      - {key: process, label: 業務, width: 1.0, align: c}
+      - {key: problem, label: 課題, width: 3.3}
+      - {key: purpose, label: ねらい, width: 3.2}
+      - {key: id, label: ID, width: 0.9}
     detail: DOC-R01 第 3 部（業務要件と業務フロー）・BR の全欄
     source_label: business-requirements.yaml の items
     covers: ["GUIDE:DD.3.1", "GUIDE:DD.3.1-*", "GUIDE:DD.5.5", "GUIDE:DD.5.5-*"]
 
-  - type: states          # 業務の対象の状態の遷移（判断のひし形と出口の条件。transitions の decision・when）
+  # 業務の対象の状態の遷移（判断のひし形と出口の条件。transitions の decision・when）。
+  # 図は残す（状態の数と分かれ目を一目で見せる）。遷移ごとの条件・判断・関わる機能の表は Excel に置く（2026-12-20 オーナー指摘）
+  - type: states
+    lead: 業務の対象（受注・請求など）が、どの状態からどの状態へ移るかを示す。ひし形は分かれ目で、出口ごとに条件と誰が決めるかを書いた。
     source: docs/01-requirements/02-business/business-requirements.yaml
+    note: 詳細（遷移ごとのきっかけ・判断・条件・関わる機能）は システム要件定義書（Excel）の状態のシート
     detail: DOC-R01 第 3 部（業務要件と業務フロー）
     source_label: business-requirements.yaml の processes の states
 
@@ -150,6 +166,7 @@ slides:
     title: 要望との対応
 
   - type: tally
+    lead: 要望 {total} 件を、扱い（取り入れる・別の案件で扱う など）ごとに数えた。TBD を含む要望は、まだ扱いを詰め切っていないものである。全件は付録の表にある。
     title: "要望 {total} 件の扱い: {dist:handling}"
     label: 要望の扱い
     source: docs/01-requirements/01-requests/requests.yaml
@@ -182,6 +199,7 @@ slides:
     title: 用語・未決・決定
 
   - type: tally
+    lead: 用語 {total} 件を、状態（確定・案 など）ごとに数えた。全件の定義と、使わない言葉は付録の表にある。
     title: "用語 {total} 件: 状態は {dist:status}"
     label: 用語
     source: docs/01-requirements/shared/glossary.yaml
@@ -210,6 +228,7 @@ slides:
       - {key: avoid, label: 使わない言葉, width: 1.2}
 
   - type: tally
+    lead: 問合せ {total} 件を、段階と種類の組み合わせごとに数えた。回答の期限が TBD の問合せは {count:due=TBD} 件である。中身は問合せ一覧で読む。
     title: "問合せ {total} 件: 状態は {dist:status}。回答の期限が TBD の問合せ {count:due=TBD} 件"
     label: 問合せの状況
     source: docs/01-requirements/shared/inquiries.yaml
@@ -226,19 +245,14 @@ slides:
         - {key: question, label: 問合せ, width: 8.4}
         - {key: blocks, label: 止めている数, width: 1.4, by: len, align: c}
         - {key: due, label: 期限, width: 1.0}
-    detail: DOC-R01 第 6 部（未決と問合せ）・問合せの一覧（Excel）
+    detail: 全量は問合せ一覧 DOC-P11・DOC-R01 第 6 部（未決と問合せ）
     source_label: inquiries.yaml
 
-  - type: table
-    title: "決定の記録 {n} 件"
-    label: 決定の記録
+  - type: manage          # 決定の記録は要約 1 枚（件数・分野ごと・影響の広いもの）。全件は決定の記録（DOC-P14）の Excel（オーナー 2026-12-20）
+    part: decisions
+    title: "決定の記録（要約）: {total} 件。全件は決定の記録の Excel"
+    label: 決定の記録の要約
     source: docs/00-project/decisions.yaml
-    columns:   # 決めたことを主に広く。影響する ID の並び（多いと 20 件）は枠を縦長にするので出さない（HTML の決定の記録にある）
-      - {key: decision, label: 決めたこと, width: 6.6}
-      - {key: decided_on, label: 日付, width: 1.2}
-      - {key: decided_by, label: 決めた人, width: 2.9}
-      - {key: basis, label: 根拠, width: 0.8}
-      - {key: id, label: ID, width: 0.9}
     detail: DOC-R01 第 7 部（決定の記録）・DOC-P14
     source_label: decisions.yaml
 
@@ -246,6 +260,8 @@ slides:
   # R01・R02・P01 のスライドの枚が受け持つもの（各対応表の covers）は自動で「… の枚」になる。残りを places に書く。
   # part: false は今の文書に専用の部が無い（部を足すか書き方を決める）
   - type: guide_map
+    toc: 要件定義ガイドとの対応
+    lead: IPA 要件定義ガイド第 2 版の記載項目が、この文書のどの頁にあるかを示す。記載項目を漏らしていないかを確かめるための表である。
     title: 要件定義ガイドの記載項目と置き場所
     checklist: ipa-requirements-guide-2.yaml
     prefix: "GUIDE:"
@@ -253,21 +269,22 @@ slides:
       DD.2.3: {place: DOC-R01 第 2 部（ステークホルダーと会議体）, part: false}
       DD.3.2: {place: DOC-R01 第 4 部（要望との対応）, part: false}
       DD.3.3: {place: DOC-R01 第 4 部（要望との対応）, part: false}
-      DD.4.1: {place: DOC-D01 第 6 部（データ）, part: false}
-      DD.4.2: {place: DOC-D01 第 6 部（データ）}
+      DD.4.1: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
+      DD.4.2: {place: DOC-D17 第 2 部（エンティティ一覧）}
       DD.5.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）}
       DD.6.1: {place: DOC-R02 第 2 部（機能要件）, part: false}
       DD.7.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）, part: false}
-      DD.9.2: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）, part: false}
-      DD.9.3: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
-      DD.9.4: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
-      DD.9.5: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移・レイアウトは設計の DOC-D01 第 4 部で確定）}
-      DD.10.1: {place: DOC-D01 第 6 部（データ）}
-      DD.10.2: {place: DOC-D01 第 6 部（データ）, part: false}
-      DD.10.3: {place: DOC-D01 第 6 部（データ）, part: false}
-      DD.11.1: {place: DOC-D01 第 6 部（データ）, part: false}
+      DD.9.2: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）, part: false}
+      DD.9.3: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）}
+      DD.9.4: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）}
+      DD.9.5: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面設計書で確定）}
+      DD.10.1: {place: DOC-D17 第 2 部（エンティティ一覧）}
+      DD.10.2: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
+      DD.10.3: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
+      DD.11.1: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
       DD.13.1: {place: DOC-R11-IPA（非機能要求グレード 活用シートの運用・保守性）・DOC-R02 第 3 部}
       DD.13.3: {place: DOC-P01 第 1 部（計画と WBS の WBS 5 テスト）, part: false}
 
   - type: appendix
+    lead: 本編の図・表の元になった詳細の表である。本編では件数や要点に絞ったものを、ここでは全件で示す。
     title: 付録 詳細の表

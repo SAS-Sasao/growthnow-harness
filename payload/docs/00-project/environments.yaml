@@ -1,0 +1,32 @@
+# 環境の記録（インフラのチームが反映のたびに書く。アプリのリポジトリの実装チームは読むだけ）
+#
+# - 実装チームのデプロイのモード poc・aws のフェーズゲート（tools/deploy_gate.py）が、ここを見て止めるかを決める
+#   （状態が「反映済み」で、URL・反映日・IaC の版・インフラのリポジトリの反映の記録がそろっていれば通る）
+# - 書くのはインフラのリポジトリの deploy-engineer（疎通を確かめた後に、このリポジトリへ PR を出す）。AI の実装チームは書かない
+# - name はデプロイのモードの名前（poc・aws）。環境を足すときは行を足す（例: 検証の AWS は name: aws-staging。モードには使わない）
+# - github: アプリのリポジトリの Actions に要る environment・vars・secrets の名前（値は書かない）
+# - 形は .claude/skills/design-docs/references/schemas.md の「環境の記録」
+meta:
+  title: 環境の記録
+environments:
+  - name: poc
+    label: PoC（Vercel + Neon）
+    env_id: null            # インフラ設計の環境の ID（ENV-NN）
+    status: 未構築          # 未構築 | 構築中 | 反映済み | 止めた
+    url: null               # https:// で始まる
+    health: null            # 疎通を確かめるパス（例 /api/health）
+    applied_on: null        # 反映日（YYYY-MM-DD）
+    iac_version: null       # インフラのリポジトリの版（タグかコミット）
+    infra_run: null         # インフラのリポジトリの反映の記録（docs/runs/….yaml）
+    github: {environment: poc, vars: [VERCEL_ORG_ID, VERCEL_PROJECT_ID, NEON_PROJECT_ID], secrets: [VERCEL_TOKEN, NEON_API_KEY]}
+  - name: aws
+    label: AWS
+    env_id: null            # インフラ設計（docs/02-design/07-infra/infra-design.yaml）の環境の ID（ENV-NN）。aws のモードの出す先
+    status: 未構築
+    url: null
+    health: null
+    applied_on: null
+    iac_version: null
+    infra_run: null
+    region: null            # 例 ap-northeast-1
+    github: {environment: production, vars: [AWS_DEPLOY_ROLE_ARN], secrets: []}

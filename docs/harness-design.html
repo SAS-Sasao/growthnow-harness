@@ -142,7 +142,7 @@ main{min-width:0}
 <td>Q1</td>
 <td>入口</td>
 <td>初回 / 改訂 / PoC / 続き / 壁打ち</td>
-<td>関門のタグと原本の YAML が無ければ初回、あれば改訂。前回が中断なら続き。選択肢は 5 つで一度に 4 つまでしか出せないため、既定の調べで当てはまらないものを 1 つ外す</td>
+<td>フェーズゲートのタグと原本の YAML が無ければ初回、あれば改訂。前回が中断なら続き。選択肢は 5 つで一度に 4 つまでしか出せないため、既定の調べで当てはまらないものを 1 つ外す</td>
 </tr>
 <tr>
 <td>Q2</td>
@@ -206,6 +206,7 @@ main{min-width:0}
 </tr>
 </tbody>
 </table>
+<p>手で直した文書の取り込みは <code>/pj</code> の入口とは別に、Skill <code>doc-import</code> を直接起動する。直した文書を <code>deliverables/_incoming/</code> に置くと、<code>tools/doc_import.py</code> がいまの原本から作り直した同じ文書と文字を比べ、直しを原本の YAML の項目に戻す案を出す。人が承認したら書き戻して全文書を作り直し、PR に積む。対応づけられない差（行の追加・生成器が数えた数・図の中の文字）は一覧にして人に返す。</p>
 <h2 id="s-4-原本の-YAML-の置き場所-工程の順">4. 原本の YAML の置き場所（工程の順）</h2>
 <pre><code>docs/
 ├── documents.yaml            人が読む文書の目録（汎用版が持つ）
@@ -421,8 +422,33 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </tr>
 <tr>
 <td><code>DOC-D01</code></td>
-<td>基本設計書</td>
-<td>HTML・Word</td>
+<td>方式設計書（0.2.x の基本設計書の方式・技術の章を引き継ぐ）</td>
+<td>HTML・PowerPoint</td>
+</tr>
+<tr>
+<td><code>DOC-D02</code></td>
+<td>モジュール設計書（詳細設計）</td>
+<td>HTML</td>
+</tr>
+<tr>
+<td><code>DOC-D11</code>〜<code>DOC-D18</code></td>
+<td>機能一覧・バッチ一覧・画面一覧（画面遷移図）・帳票一覧・外部 IF 一覧（データフロー）・API 一覧・エンティティ一覧（ER 図）・CRUD マトリックス</td>
+<td>HTML・Excel</td>
+</tr>
+<tr>
+<td><code>DOC-D21</code>〜<code>DOC-D26</code></td>
+<td>機能設計書・バッチ設計書・画面設計書・帳票設計書・IF 設計書・エンティティ定義書（1 件 1 ファイル。一覧の行からリンク）</td>
+<td>Excel</td>
+</tr>
+<tr>
+<td><code>DOC-T03</code></td>
+<td>結合テスト仕様書（基本設計）</td>
+<td>HTML・Excel</td>
+</tr>
+<tr>
+<td><code>DOC-T04</code></td>
+<td>単体テスト仕様書（詳細設計。1 機能 1 ファイル）</td>
+<td>Excel</td>
 </tr>
 </tbody>
 </table>
@@ -523,7 +549,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tbody>
 <tr>
 <td><code>infra-architect</code></td>
-<td>確定した技術スタックと非機能要件から、環境の設計（<code>infra.yaml</code>）を書く。PoC は Vercel + Neon、本番は AWS</td>
+<td>アプリのリポジトリのインフラ設計（設計チームの原本。DOC-I02・I11・I12）を写して、環境の設計（<code>infra.yaml</code>。出典はインフラ設計の行の ID）を書く。値を新しく決めない。人が読む設計書は作らない（2026-12-20 オーナー決定）。PoC は Vercel + Neon、本番は AWS</td>
 </tr>
 <tr>
 <td><code>iac-engineer</code></td>
@@ -535,12 +561,18 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </tr>
 <tr>
 <td><code>deploy-engineer</code></td>
-<td>workflow を書き、反映の結果を確かめる（疎通・ヘルスチェック）</td>
+<td>workflow を書き、反映の結果を確かめる（疎通・ヘルスチェック）。疎通の後に、アプリのリポジトリの環境の記録に書く行を作る</td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li>反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）</li>
+<li>道具（AWS CLI v2・Terraform・Node.js・Vercel CLI・Neon CLI）は <code>tools/tool_check.py</code> が確かめる。版は固定し、足りなければ人の承認の後に利用者の場所へ、署名を確かめてから入れる（sudo なし。人がいない実行と Actions では入れない）。認証は設定しない</li>
+<li>
+<p>インフラのリポジトリに残す人が読むものは、plan のレビュー（PR）と実行・反映・疎通の記録（<code>docs/runs/</code>）だけ</p>
+</li>
+<li>
+<p>反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）</p>
+</li>
 <li>PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す</li>
 <li>手元で <code>terraform apply</code>・<code>terraform destroy</code>・<code>vercel --prod</code> は hooks が止める</li>
 </ul>
@@ -551,7 +583,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li><code>.claude/settings.json</code> の <code>enabledPlugins</code> で有効にし、Actions は claude-code-action の <code>plugins</code> で入れる</li>
 </ul>
 <h2 id="s-10-チームの終わり方">10. チームの終わり方</h2>
-<p>各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（<code>tools/render.py</code>）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージと関門のタグは人。</p>
+<p>各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（<code>tools/render.py</code>）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージとフェーズゲートのタグは人。</p>
 <h2 id="s-11-確かめていないこと">11. 確かめていないこと</h2>
 <ul>
 <li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code>agent_type</code> が入るか</li>
@@ -559,6 +591,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>Terraform の Neon のプロバイダの扱い（公式のものがあるかは未確認）</li>
 <li><code>/sync-projects</code> の 3 方向の判定を、実際の案件のリポジトリで回したこと</li>
 <li><code>/doc-talk</code>（壁打ち）を人と実際に回したこと。<code>bin/collect_feedback.py</code> は要望 0 件の試しのリポジトリでだけ動かした</li>
+<li><code>/doc-import</code>（取り込み）で、人が本物の PowerPoint・Excel で直して保存した文書を取り込んだこと（試しは python-pptx・openpyxl で文字を書き換えた文書で回した。Office で保存すると図形の ID や段落の分かれ方が変わる可能性がある）</li>
 </ul>
 </main>
 </div>

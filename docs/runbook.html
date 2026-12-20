@@ -81,6 +81,8 @@ main{min-width:0}
 <li><a href="#s-5-2-回目以降-改訂">5. 2 回目以降（改訂）</a></li>
 <li><a href="#s-6-PoC">6. PoC</a></li>
 <li><a href="#s-6-5-文書の壁打ち-doc-talk">6.5 文書の壁打ち（/doc-talk）</a></li>
+<li><a href="#s-6-6-手で直した文書の取り込み-doc-import">6.6 手で直した文書の取り込み（/doc-import）</a></li>
+<li><a href="#s-6-7-見積の単金-作業日数-算出-estimate">6.7 見積の単金・作業日数・算出（/estimate）</a></li>
 <li><a href="#s-7-汎用版を直したとき-sync-projects">7. 汎用版を直したとき（/sync-projects）</a></li>
 <li><a href="#s-7-5-Skill-の一覧">7.5 Skill の一覧</a></li>
 <li><a href="#s-8-困ったとき">8. 困ったとき</a></li>
@@ -203,7 +205,7 @@ main{min-width:0}
 </tr>
 </tbody>
 </table>
-<p>人の関門（3・5・8）を越えないと、次のチームは動かない。タグを打てるのは workflow だけで、手で打つと hooks と設定が止める。</p>
+<p>人のフェーズゲート（3・5・8）を越えないと、次のチームは動かない。タグを打てるのは workflow だけで、手で打つと hooks と設定が止める。</p>
 <h2 id="s-2-準備">2. 準備</h2>
 <h3 id="s-2-1-手元">2.1 手元</h3>
 <table>
@@ -306,6 +308,18 @@ main{min-width:0}
 <td>OIDC で AWS に入る。長期の鍵は置かない</td>
 </tr>
 <tr>
+<td><code>AWS_DEPLOY_ROLE_ARN</code></td>
+<td>変数（environment <code>production</code>）</td>
+<td>アプリ</td>
+<td>実装チームのデプロイのモード <code>aws</code>（workflow <code>deploy</code>）が OIDC で引き受けるデプロイのロール（名前は仮。環境の記録の <code>github</code> で変えられる）</td>
+</tr>
+<tr>
+<td>environment <code>poc</code>・<code>production</code></td>
+<td>環境</td>
+<td>アプリ</td>
+<td>workflow <code>deploy</code> の PoC・AWS の job。<code>production</code> は人の承認</td>
+</tr>
+<tr>
 <td>environment <code>production</code></td>
 <td>環境</td>
 <td>インフラ</td>
@@ -380,7 +394,7 @@ main{min-width:0}
 <tr>
 <td>入口</td>
 <td>初回 / 改訂 / PoC / 続き / 壁打ち</td>
-<td>関門のタグと原本の YAML が無ければ初回。選択肢は一度に 4 つまでなので、当てはまらないものを 1 つ外して出る（外れたものも「その他」に書けば選べる）</td>
+<td>フェーズゲートのタグと原本の YAML が無ければ初回。選択肢は一度に 4 つまでなので、当てはまらないものを 1 つ外して出る（外れたものも「その他」に書けば選べる）</td>
 </tr>
 <tr>
 <td>どこまで進めるか</td>
@@ -429,8 +443,8 @@ main{min-width:0}
 </tr>
 <tr>
 <td>4 計画</td>
-<td><code>pm-planner</code>・<code>risk-manager</code>・<code>estimator</code></td>
-<td><code>04-plan/</code>（PJ 計画・課題とリスク・見積もり）</td>
+<td><code>pm-planner</code>・<code>risk-manager</code>・<code>estimator</code>・<code>test-planner</code>・<code>migration-planner</code>・<code>infra-planner</code></td>
+<td><code>04-plan/</code>（PJ 計画・課題とリスク・見積もり・全体テスト計画と総合テストの観点・移行計画・<strong>インフラ方針</strong>〈<code>infra-policy.yaml</code> → インフラ方針書 DOC-I01〉）</td>
 </tr>
 <tr>
 <td>レビュー</td>
@@ -440,6 +454,38 @@ main{min-width:0}
 </tbody>
 </table>
 <p>最後に検査（<code>spec_check</code>）→ 人が読む形の生成（<code>render.py</code>）→ ドラフトの PR まで進んで止まる。PR には、検査の結果・レビューの点・問合せと未決・確かめていないことが書かれる。</p>
+<h4 id="s-大規模-システム要件定義書をサブシステムごとに分ける-req-team-mode-分割">大規模: システム要件定義書をサブシステムごとに分ける（<code>/req-team --mode 分割</code>）</h4>
+<p>機能要件が 60 件・画面が 30 枚を超える、開発側のチームが 2 つ以上ある、といった大規模の案件では、システム要件定義書を「全体の版」と「サブシステム別の版」に分ける。分けなければ今までどおり 1 冊で作る。</p>
+<table>
+<thead>
+<tr>
+<th>決めること</th>
+<th>目安</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>何本に分けるか</td>
+<td>2〜6 個。業務のまとまりで切り、1 つの業務を 2 つに割らない。<code>uv run python tools/subsystems.py survey</code> で業務ごとの機能・画面の数と使う人を見て決める</td>
+</tr>
+<tr>
+<td>各サブシステムの名前・範囲・持ち主</td>
+<td>名前は版の題になる（「システム要件定義書（受注と出荷）」）。持ち主は開発側のチームの呼び名</td>
+</tr>
+<tr>
+<td>共通の部分の持ち主</td>
+<td>ログイン・メニュー・非機能要件・アーキテクチャ・技術スタック・用語は共通の部分。全体の版に載り、アーキテクトが持つ</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>リードが PM と分け方を決め、<code>system-architect</code> が <code>architecture.yaml</code> に <code>subsystems</code> を書く（形は req-docs の <code>schemas.md</code>「サブシステム」）</li>
+<li><code>uv run python tools/subsystems.py suggest</code> が、機能要件の業務・画面の業務と載る機能から割り当ての案を出す。PM と直してから <code>apply</code> で原本に書く</li>
+<li>段 3 以降は、サブシステムごとに <code>fr-analyst</code> を立てて並べて回せる。共通の行は <code>system-architect</code>・<code>nfr-analyst</code> が持ち、サブシステムの担当は直さない</li>
+<li>検査の H（割り当て漏れ H1・知らないサブシステム H2・定義の形 H3）を 0 にする。ふだんは警告、要件の承認（<code>--release req</code>）ではエラー</li>
+<li><code>render.py</code> が全体の版（DOC-R02。0 章にサブシステムの構成の図・一覧・やり取り）とサブシステム別の版（DOC-R02-SS01 …）を HTML・PowerPoint・Excel で作り、成果物一覧にも並べる。全体の版とサブシステム別の版の両方を visual-check で見る</li>
+</ol>
+<p>詳しい手順は <code>/req-team</code> の <code>references/subsystems.md</code>。</p>
 <h3 id="s-4-3-人が読む成果物-deliverables">4.3 人が読む成果物（<code>deliverables/</code>）</h3>
 <p>人が読む成果物は、原本の YAML（<code>docs/</code>）とは分けて <code>deliverables/</code> に出る。Git で管理し、GitHub Pages でブラウザから読む。</p>
 <figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物。手で直さない）">deliverables/             人が読む成果物（生成物。手で直さない）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-common/              横断（用語集・RFP 対応表）">  00-common/              横断（用語集・RFP 対応表）</span><span class="ln" data-text="  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-requirements/        要件定義（業務要件・システム要件・デジタル庁様式・IPA 活用シート）">  20-requirements/        要件定義（業務要件・システム要件・デジタル庁様式・IPA 活用シート）</span><span class="ln" data-text="  30-design/              設計">  30-design/              設計</span><span class="ln" data-text="  40-test/                テスト">  40-test/                テスト</span><span class="ln" data-text="  50-build/               実装（受入のエビデンス）">  50-build/               実装（受入のエビデンス）</span><span class="ln" data-text="  60-infra/               インフラ">  60-infra/               インフラ</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
@@ -463,7 +509,7 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>自前の様式の文書（PJ 計画書・業務要件定義書・システム要件定義書・基本設計書）</td>
+<td>自前の様式の文書（PJ 計画書・業務要件定義書・システム要件定義書・方式設計書）</td>
 <td>HTML と <strong>PowerPoint</strong>（対応表は <code>templates/slides/p01・r01・r02・d01.yaml</code>）。Word は作らない（案件で <code>formats</code> に <code>docx</code> を足せば出る）</td>
 </tr>
 <tr>
@@ -473,6 +519,18 @@ main{min-width:0}
 <tr>
 <td>一覧・台帳（成果物一覧・問合せ一覧・WBS・課題・リスク）</td>
 <td>Excel（と HTML）</td>
+</tr>
+<tr>
+<td>基本設計の一覧（機能・バッチ・画面・帳票・外部 IF・API・エンティティ・CRUD）と結合テスト仕様書</td>
+<td>HTML と Excel（表紙・目次・章ごとのシート。一覧の行から個別の設計書へリンク）</td>
+</tr>
+<tr>
+<td>個別の設計書（機能設計書・バッチ設計書・画面設計書・帳票設計書・IF 設計書・エンティティ定義書）と単体テスト仕様書</td>
+<td>Excel（1 件 1 ファイル。<code>deliverables/30-design/機能設計書/FN-001_受注の登録.xlsx</code> の形。成果物一覧には「機能設計書（N 件）」の 1 行）</td>
+</tr>
+<tr>
+<td>WBS（自前の様式。DOC-P02）</td>
+<td>Excel（フェーズごとのシートに L1〜L5 の段・予実・遅延・日単位の線表、別紙に集計とグラフ・休日）</td>
 </tr>
 <tr>
 <td>公的な様式（デジタル庁 DS-120・IPA 非機能要求グレード）</td>
@@ -486,7 +544,7 @@ main{min-width:0}
 - 人は ID でなく呼び名（「SH-16」ではなく「開発側の PM」）。生成器は <code>tools/people.py</code> を通す
 - 説明・規則・例外の文に ID を並べない。他の機能・業務は名前で書き、問合せ・RFP の出所は専用の列とリンクで出す
 - YAML のファイル名・項目名を出典・参照として書かない（文書どうしの参照と RFP の箇所は書く）。どの文書がどの YAML から作られたかは社内向けの <code>deliverables/_trace.html</code> にあり、Pages には出さない
-- 前提・制約・目的・背景など文で読む項目は箇条書きの文、ID と複数の属性で比べる項目だけ表。表は横に長くてよく、文の列を広く取る
+- 目的・背景は段落の文章（箇条書きにしない。同じ根拠の文は 1 段落にまとめ、根拠は段落の後ろに小さく出す）。前提・制約など文で読む項目は箇条書きの文、ID と複数の属性で比べる項目だけ表。表は横に長くてよく、文の列を広く取る
 - 崩れの検査（<code>visual_check</code>）は、人の ID・YAML の名が見える、線が箱や札を横切る、を致命にする</p>
 <p>Word・Excel は、公的な様式（デジタル庁 DS-120 の要件定義書標準テンプレート・PJ 計画書・WBS・課題管理、IPA 非機能要求グレードの活用シート）にも流し込む。様式は汎用版の <code>templates/public/</code>（出典と使用条件は同じ場所の <code>NOTICE.md</code>）。</p>
 <p>顧客の指定の様式があるときは、案件のリポジトリの <code>docs/templates/</code> に様式のファイルと対応表 <code>templates.yaml</code> を置く。置いた文書は公的な様式の代わりにそれを使い、様式にしか無い文書も足せる。書き方は <code>docs/templates/README.md</code>。</p>
@@ -500,13 +558,74 @@ main{min-width:0}
 
 <p>どの YAML がどの文書の何章になるかは、各 YAML の先頭の <code>meta.renders_to</code> に書いてある。1 つの YAML が複数の文書の元になってよい。</p>
 <p><strong>体裁（字体・色・表）は <code>templates/style.yaml</code> の 1 か所で決める</strong>。自前の様式（PJ 計画書・業務要件定義書・成果物一覧など、公的な様式の無い文書）は、HTML・Word・Excel・PowerPoint とも同じ字体（BIZ UDPゴシック）・同じ 5 色・同じ表の作り（見出しの行だけ薄い藍の網、縦罫なし、行の区切りは細い横線、数は右寄せ、空欄は「—」、TBD は太字と下線）になる。公的な様式と発注元の様式は、その様式の体裁を守る（様式に無い所に足す表・シートだけ合わせる）。体裁を変えたいときは <code>style.yaml</code> を直し、生成器のコードは直さない。</p>
-<p><strong>PJ 計画書の先頭には大日程（フェーズ単位・1 か月 1 列・矢羽根）が出る</strong>。原本は <code>plan.yaml</code> の <code>master_schedule</code>（フェーズごとの始めと終わりの月・WBS・関門・仮か）。無ければ WBS の一番上の階層から作り、その旨を注記する。月が決まっていない端は破線と「未決」の札。HTML の図・Excel の表（シート「大日程」）・PJ 計画書のスライドで同じものが出る。里程標が多いときは月の列に◆と短い名前を 2 段まで置き、入らない分は「里程標の一覧」に出す。</p>
+<p><strong>PJ 計画書の先頭には大日程（フェーズ単位・1 か月 1 列・矢羽根）が出る</strong>。原本は <code>plan.yaml</code> の <code>master_schedule</code>（フェーズごとの始めと終わりの月・WBS・フェーズゲート・仮か）。無ければ WBS の一番上の階層から作り、その旨を注記する。月が決まっていない端は破線と「未決」の札。HTML の図・Excel の表（シート「大日程」）・PJ 計画書のスライドで同じものが出る。里程標が多いときは月の列に◆と短い名前を 2 段まで置き、入らない分は「里程標の一覧」に出す。</p>
+<p><strong>詳細な WBS は Excel（DOC-P02）で持つ</strong>（2026-12-20）。PJ 計画書の WBS は大日程（<code>schedule</code> の上の段）までで、細かい作業は <code>plan.yaml</code> の <code>wbs</code> に書く（形は <code>schemas.md</code> の「詳細な WBS」）。1 行 = 1 つの成果物（L1 フェーズ・領域〈アプリ・インフラ・共通〉・L2 作業範囲・L3 タスク・L4 成果物）で、L5 の作業（作成・内部レビュー・内部指摘の修正・客先レビュー・客先指摘の修正）は書かなければ自動で展開する。Excel はフェーズごとのシートで、左端に WBS 番号（目次と同じ形の「2」「2-1」「2-1-1」…。会議で行を指す番号）。L1〜L4 と領域は自分の段の行にだけ書き、狭い幅の列から右の空いた列へはみ出して読ませる（文の列は折り返さず 1 行）。段は行のグループ（左の＋／−で下の段を折りたたむ）で持ち、段・L1〜L4 と領域の値・元の順（並べ替えの後に戻すキー）は遅延の右の隠した列（＋で開く）に全部の行の分を持つ（絞り込みと集計はここを使う）。状況と日付の 4 列は開いたままの列のグループで、列の上の − で畳むと線表が左へ寄る（左の表の幅は開いて約 1,000px、畳んで約 700px）。担当は「チーム」（<code>by</code>・<code>reviewer</code>・<code>approver</code>）と「担当者」（<code>person</code>。個人名）の 2 列で、<code>by</code> が無く <code>person</code> だけの行は PJ の体制（<code>team</code> の <code>who</code>）から担当者の所属を引く（引けなければ空で spec_check の W2）。チームと担当者は短い呼び名で出し（SH の ID なら <code>stakeholders.yaml</code> の <code>abbr</code> → <code>label</code> → <code>role</code> の順。<code>abbr</code> は WBS の狭い列だけに使う 8 字までの略した呼び名）、元の呼び名と違えばセルのコメントに元の呼び名を入れる。呼び名が全角 8 字分を超えると spec_check が W3 の警告で <code>abbr</code> を書くよう促す。L1〜L4 の名前は担当者の列まで（状況から右はまとめの数式）しかはみ出せないので、入りきらないシートは L5 作業の列を広げる（略さない）。そのときは spec_check の W4 が原本に短い名前を書くよう促す。総合テストの行は、要件と観点の短い名前（<code>label</code>）を先に使い、観点の問いの文は行の <code>note</code>（L4 のセルのコメント）に回す。日付の 4 列は短い形で見せる（セルの値は日付のまま）: そのシートの作業の日付が 1 つの年に収まれば <code>m/d</code> で見出しに年（「予定の開始（2027）」の形）、年をまたげば <code>yy/m/d</code>。L5 の作業の名前が既定の 5 つより長いときは「（2 回目）」を「 2」に縮め、元の名前はセルのコメントに入れる。見出しの上に色の凡例（本体と同じ塗りの見本のセル＋意味。線表の予定・実績・遅れ・土日と休日・今日、L1 の行の網、食い違いの印、遅延の赤字）、L1〜L4 の行は L5 のまとめの数式（遅延はまとめの予定の終了と実績の終了の差）、遅延（日）が 1 以上は赤字、右にそのフェーズの期間の日単位の線表（上の段 = 予定・下の段 = 実績。日付を直せば伸び縮みし、予定の終了を過ぎた実績は赤）。別紙「集計」は状況・フェーズ・領域別の件数と完了の割合、チーム別と担当者別の件数と遅れ（遅れは赤字）、レビューと指摘の修正の件数、予定と実績の累計の線のグラフ。遅延は既定で暦日、「休日」のシートで営業日に切り替えられる。担当が日付・状況を直して使う台帳で、印刷は A3 横で幅 1 頁（線表は縮む）。見本は <code>templates/sheets/sample-wbs.yaml</code>（<code>uv run python tools/wbs_sheet.py --sample out.xlsx</code>）。</p>
+<p><strong>設計以降の WBS は設計の単位で細かくする</strong>（2026-12-20）。実装は L3 = 画面（画面の無い処理は帳票・バッチ・外部 IF・モジュール）・L4 = 機能名・L5 = 実装・単体テスト作成・単体テスト実施・コードレビュー・指摘の修正。基本設計（L4 = 画面設計書・機能設計書など）・詳細設計（L4 = 単体テスト仕様書）も同じ L3 でつながり、結合テストは L3 = シナリオ・L4 = パターン、総合テストは L3 = 要件・L4 = 観点。行は <code>uv run python tools/wbs_plan.py from-requirements</code>（要件の承認の後。想定の画面と機能要件から仮の行）と <code>from-design</code>（設計の終わり。設計の原本から。仮の行は置き換える）で作る。どちらも差を見せるだけで、<code>--write</code> で <code>plan.yaml</code> の <code>wbs</code> に書く。既存の行は消さない。段の意味の表は <code>schemas.md</code> の「詳細な WBS」。</p>
+<p><strong>PJ 計画書の最初の頁は開発側の PJ の目標と達成基準</strong>（2026-12-20）。原本は <code>plan.yaml</code> の <code>project_goals</code>（なぜこの目標かの文と、納期・範囲・品質・費用の観点ごとの目標・達成の基準・測り方・測る時）。発注元の業務の目的（<code>purpose</code>。RFP の写し）とは分けて置く。無いと spec_check が O1 のエラーにする。PJ 計画書の WBS は一番上の段の作業だけを出し、下の段は「WBS（DOC-P02 の Excel）を参照」と書く。</p>
+<p><strong>PJ 計画書の第 4 部は PJ の運営</strong>（2026-12-20）。品質管理・障害管理・エスカレーション（図: 誰から誰へ・判断の基準・上げるまでの時間）・運用保守・課題管理と変更管理（変更の決め事と変更管理台帳）・コミュニケーション（決める場は会議体）・構成管理・文書管理（図: レビューの依頼の場所・<code>01.レビュー依頼中</code>→<code>02.レビュー指摘対応済み</code>→<code>03.レビュー完了</code> のフォルダ・完了の後は版数を上げる）の 8 節。原本は <code>plan.yaml</code> の <code>management</code>（形は <code>schemas.md</code> の「PJ の目標と運営」。依頼の場所とフォルダの名前は案件で変えられる）。記載事項の一覧は <code>templates/checklists/pj-management.yaml</code> で、スライドの網羅（<code>PM:</code>）と spec_check の O2 が使う。同じ部に決定の記録の要約（件数・分野ごと・影響の広い 5 件）が出て、全件は決定の記録（DOC-P14）の HTML と Excel（分野のプルダウン・フィルタ）。問合せを載せる章には「全量は問合せ一覧（DOC-P11）を参照」と出る。</p>
+<p><strong>全体テスト計画書・総合テストの観点表・移行計画書は要件定義チームが作る</strong>（2026-12-20）。テストは V 字で上流から作る: 要件定義で全体テスト計画（DOC-T01。HTML と PowerPoint）と総合テスト計画（方針と要件ごとの観点の数は全体テスト計画書の最後の章、観点の全件は総合テストの観点表 DOC-T02 の Excel と HTML。1 行 = 1 つの観点で、要件の ID でつなぐ）、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書（設計チーム）。全体テスト計画書は、全体方針・テストの段（単体・結合・総合・受入。要るときに運用テスト・移行リハーサル）と V 字の図・入る条件と出る条件（フェーズゲートとの関係）・環境とテストのデータ・道具と自動化（BDD のループの単体・API・E2E の層）・不具合の管理・品質の目標（数値は出典か「仮」）・日程（WBS の作業）・成果物。移行計画書（DOC-P03。HTML と PowerPoint）は、移行の方針（一括か段階か・並行稼働）と対象・移行の全体像の図・データ移行（移行元・件数・変換・クレンジング・検証）・移行リハーサル・切り替えのタイムラインの図（判断の時刻はひし形）・切り戻し・体制と連絡・リスク・移行の後の確かめ。原本は <code>04-plan/test-plan.yaml</code>（test-planner）と <code>04-plan/migration-plan.yaml</code>（migration-planner）、形は <code>schemas.md</code> の「全体テスト計画と移行計画」。記載事項の一覧は <code>templates/checklists/test-plan.yaml</code>（<code>TP:</code>）と <code>templates/checklists/migration-plan.yaml</code>（<code>MG:</code>。非機能要求グレード 2018 の移行性と突き合わせた）。PJ 計画がある案件では spec_check の Z1〜Z3 が、原本が無い・記載事項の空き・観点の無い要件を警告し、要件の承認（<code>--release req</code>）ではエラーにする</p>
 <p><strong>システム要件定義書には想定の画面一覧が出る</strong>（章「画面（想定）」）。原本は機能要件の <code>screens</code>（<code>SC-NN</code>・使う人・種類・端末・載る機能・状態は想定）。画面数（使う人ごと・端末ごと）の要約・図「使う人 → 画面 → 機能」・表が出る。設計の担当は SC の ID を引き継いで確定する。人が画面で使う機能がどの画面にも無ければ検査が警告する（V2）。</p>
+<p><strong>画面は画面一覧に一本化し、共通の画面を点検表で足す</strong>（2026-12-20）。機能要件の種類に「画面」は書かない（残っていれば検査 V3 が移し方を出す。移した行は <code>status: 削除</code> と <code>replaced_by</code> で残す）。機能要件の内訳は「機能要件 N 件: 機能・外部IF・データ・帳票。画面は想定 M（画面一覧）」と出る。画面は、業務の機能から起こした後に <code>templates/checklists/common-screens.yaml</code> の点検表（メニュー・検索と一覧・詳細の照会・マスタの一覧と保守・利用者と権限・通知・ログイン・操作の記録・取り込みの結果）で足す。要らないものは <code>screens_excluded</code> に理由を書く（無い画面と理由の無い除外は V3 の警告）。</p>
+<p><strong>画面の遷移図が出る</strong>（2026-12-20）。画面の <code>to</code>（遷移先）を書くと実線、書かない画面は種類から推した遷移が破線と「推定」で出る。左からログイン → メニュー → 検索と一覧 → 照会 → 登録・更新 の順。HTML は SVG（拡大できる）、スライドは図形（メニューごとに枚を分ける）、Excel は「画面の遷移」のシート。線は箱を横切らない。</p>
+<p><strong>機能要件は業務単位で並ぶ</strong>（2026-12-20）。HTML・スライド・Excel の機能要件の表は 業務 → 機能 → 処理概要 の順。業務は 機能 → 根拠の業務要件 → 業務 でたどる。複数の業務にまたがる機能は業務の欄に全部の業務を書き、HTML の業務の絞り込みと Excel の業務ごとの ● の列のどれで絞っても出る。</p>
+<p><strong>システム要件定義書の Excel</strong>（2026-12-20）。シートは 機能要件（業務単位・業務ごとの ● の列）・画面一覧・画面の遷移・状態（業務・対象・遷移元・遷移先・きっかけ・判断・条件・誰が・関わる機能。業務と対象のプルダウン）・出典と生成。状態の図は業務要件定義書に残し、その注記に「詳細は システム要件定義書（Excel）の状態のシート」と出る。関わる機能は遷移の <code>fn</code>、無ければ推したもの（「推定」）。</p>
+<p><strong>文書の作り（オーナー方針 2026-12-20）</strong>。自前の様式の文書（HTML・PowerPoint）は次の順に並ぶ。</p>
+<table>
+<thead>
+<tr>
+<th>順</th>
+<th>頁</th>
+<th>中身と元</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>表紙</td>
+<td>文書の名前・版</td>
+</tr>
+<tr>
+<td>2</td>
+<td>この文書について</td>
+<td>目的・概要・読む人・根拠の表し方を文で。元は目録（<code>docs/documents.yaml</code>）の各文書の <code>purpose</code>・<code>summary</code>・<code>readers</code> と、<code>project.yaml</code> の <code>inputs</code>（RFP などの入力の文書）</td>
+</tr>
+<tr>
+<td>3</td>
+<td>この文書の位置づけ</td>
+<td>成果物の関連の図でこの文書を太い枠にし、何を受けて作り、何を次へ渡すかを文で。元は目録の <code>phase</code>・<code>feeds</code>。線はこの文書に出入りするものだけにし（開いた列の箱は残す）、この文書とつながらないフェーズの列は畳み、縦書きの名前だけを細い列で出す（HTML の位置づけも同じ。成果物一覧の図は畳まず、全部の線を出す）。スライドで入らなければ箱の間を詰め、箱の多い列を 2〜4 列に分ける（見出しは 1 つ）。列の間は通る線の本数で詰め、フェーズの見出しは列の幅で折り返す（略さない）。それでも入らなければ、冒頭の文の相手を数で言い、図をこの文書と直接つながる箱だけにする（冒頭の文でそう断る）。横断の文書は列を全部畳む</td>
+</tr>
+<tr>
+<td>4</td>
+<td>改版履歴</td>
+<td>版・日付・変更の概要・承認者。元は <code>docs/00-project/revisions.yaml</code> と承認のタグ</td>
+</tr>
+<tr>
+<td>5</td>
+<td>目次</td>
+<td>章「1.」・節「1-1」・項「1-1-1」の 3 階層と頁（HTML は左の目次が同じ番号）</td>
+</tr>
+<tr>
+<td>6〜</td>
+<td>本文</td>
+<td>各枚の題の上に、その枚が属する目次の一番深い項目（番号と名前）を出す</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>成果物の関連の図</strong>は成果物一覧（<code>index.html</code> と <code>DOC-X01_成果物一覧.xlsx</code> のシート「関連図」と、矢印を表にした「関連の一覧」）にも出る。横軸がフェーズ、矢印が「内容を引き継ぐ」。関連は目録の各文書の <code>feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書き、図に出さない文書は <code>map: false</code></li>
+<li><strong>改版履歴</strong>は全部の成果物に出る（PowerPoint は目次の前の 1 枚、HTML は末尾、Excel はシート「改版履歴」、公的な様式は様式の改訂の欄、欄が無ければ末尾）。版と日付は承認のタグ（<code>req/vN</code>・<code>spec/vN</code>）から作り、変更の概要と承認者は <code>docs/00-project/revisions.yaml</code> に書く。タグを打つ前は「v(N+1)案」の行になる。<code>render.py --check</code> は版と日付を比べないので、タグを打っても作り直しを求めない</li>
+<li><strong>根拠の ID は文書の名前と場所で出す</strong>。RFP は「RFP §1.3」、決定の記録・問合せ一覧などの一覧は「決定の記録 No.4」「問合せ一覧 No.27」（ID の番号。根拠の列のほか、決定・問合せの番号だけの列と文の後ろの札も同じ形）、他の成果物は「業務要件定義書 4 章」、同じ文書の中は PowerPoint なら「本書 p.12」、HTML なら節の番号とリンク。短い名前（「RFP」）が何を指すかは「この文書について」に書く</li>
+<li><strong>表だけ・図だけの枚を作らない</strong>。スライドの対応表（<code>templates/slides/*.yaml</code>）の各節に <code>lead</code>（2〜4 文。この枚で何を言うか・どう読むか）、目録の各章に <code>lead</code>（1〜3 文）を書く。冒頭の文の無い表だけ・図だけの枚は <code>render_slides</code> の検査が警告し、目録に <code>purpose</code>・<code>readers</code>・<code>lead</code> が無いと spec_check が警告する（E1・E2。<code>feeds</code> の行き先が目録に無いと E3）</li>
+<li>本文の枚の見出しが目次の項目と合わない・章の扉の題が目次と違う・目次の頁がずれている、は <code>render_slides</code> の検査で崩れ（致命）になる</li>
+<li>業務要件定義書の第 7 部（決定の記録）も、PJ 計画書と同じく要約（分野ごとの件数と影響の広い決定）だけを出す。全件は決定の記録（DOC-P14）の Excel</li>
+</ul>
 <p><strong>状態遷移図は条件分岐を描く</strong>。遷移に <code>when</code>（条件）と <code>decision</code>（判断の問い）を書くと、判断のひし形と出口の条件が出る。開始は黒丸、終了は二重丸、戻りは破線。</p>
+<p>業務要件の <code>problem</code> は文書では「課題」と出る（2026-12-20。項目名はそのまま）。</p>
 <h3 id="s-4-4-要件の承認">4.4 要件の承認</h3>
 <ol>
 <li>PM がドラフトの PR を読む。問合せ一覧（<code>deliverables/10-pm/</code> の Excel）を顧客に出し、用語の候補を確定する</li>
 <li>問合せがすべて回答済みか仮置きになり、検査が通ったら PR をマージする</li>
+<li>PM が <code>docs/00-project/revisions.yaml</code> に、その版で何を変えたか（<code>summary</code>）と承認者（<code>approved_by</code>）を書く（全部の成果物の改版履歴になる）</li>
 <li>Actions の <code>req-release</code> を、版の番号を入れて実行する。検査が通ればタグ <code>req/v1</code> が打たれる</li>
 </ol>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release req">uv run python tools/spec_check.py --release req  <span class="cm"> # タグを打てるかを手元で見る</span></span><span class="ln cmd" data-text="gh workflow run req-release -f version=1">gh workflow run req-release -f version=1         <span class="cm"> # 承認（タグは workflow だけが打つ）</span></span><span class="ln cmd" data-text="gh run list --workflow req-release --limit 1">gh run list --workflow req-release --limit 1     <span class="cm"> # 結果を見る</span></span></code></pre></figure>
@@ -539,8 +658,13 @@ main{min-width:0}
 <td>シナリオ（Gherkin）と単体テスト仕様</td>
 <td><code>specs/features/</code>・<code>specs/unit/</code></td>
 </tr>
+<tr>
+<td>インフラ設計（<code>infra-planner</code>。環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積）</td>
+<td><code>docs/02-design/07-infra/infra-design.yaml</code> → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12（<code>deliverables/60-infra/</code>）</td>
+</tr>
 </tbody>
 </table>
+<p>インフラ設計は<strong>インフラの値を決める唯一の原本</strong>。インフラのリポジトリの <code>infra-architect</code> はこれを写して <code>infra.yaml</code> と IaC にする（二重に設計しない）。設計の承認（<code>spec_check --release spec</code>）では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる。</p>
 <p>承認は <code>spec-release</code>（タグ <code>spec/vN</code>）。これで仕様書が凍結される。</p>
 <p><strong>設計と実装を重ねる日程では、feature ごとに先に凍結してよい（部分の凍結）</strong>。<code>spec-release</code> の入力 <code>features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。版は積み上げで、タグの本文の <code>features:</code> 行に凍結済みの feature が残る。実装のループは自分の feature が凍結済みの版しか読まず、無ければ止まる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre></figure>
@@ -550,10 +674,88 @@ main{min-width:0}
 <h3 id="s-4-6-実装">4.6 実装</h3>
 <p>Issue をひな形「実装のループ」で作り、ラベル <code>loop:run</code> を付ける。Actions が環境の用意（<code>env-engineer</code>：Dockerfile・<code>compose.yaml</code>）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。止まったときはラベル <code>loop:blocked</code> が付き、Issue に理由が書かれる。</p>
 <p>手元で回すときは <code>/pj</code>（範囲: 実装まで）か <code>/build-loop {Issue 番号}</code>。</p>
+<p><strong>デプロイのモード</strong>（2026-12-20）: Issue のひな形の「デプロイ先」か <code>/build-loop --deploy</code>、無ければ <code>project.yaml</code> の <code>run.deploy</code>（既定 <code>local</code>）。</p>
+<table>
+<thead>
+<tr>
+<th>モード</th>
+<th>どこまで</th>
+<th>用意が要るもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>local</code>（既定）</td>
+<td>ローカルで実施まで（テストとエビデンス）</td>
+<td>無し</td>
+</tr>
+<tr>
+<td><code>poc</code></td>
+<td>Vercel + Neon の簡易デプロイまで</td>
+<td>インフラのリポジトリの <code>/infra-team --env poc</code> で PoC の環境を作り、環境の記録が「反映済み」</td>
+</tr>
+<tr>
+<td><code>aws</code></td>
+<td>AWS へのデプロイ</td>
+<td>インフラのリポジトリの <code>/infra-team --env aws</code> で AWS の環境を作り、環境の記録が「反映済み」。<code>project.yaml</code> の <code>infra_repo</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>poc</code>・<code>aws</code> は、環境の記録（<code>docs/00-project/environments.yaml</code>。<strong>インフラのチームが反映と疎通の後に PR で書く</strong>）を見るフェーズゲート（<code>tools/deploy_gate.py</code>）が、Skill の頭（ループに入る前）と Actions（<code>build-loop</code> の最初の step・<code>deploy</code> の <code>gate</code> の job と各 job の頭）の両方で止める。止まると、足りないもの（環境の記録が無い・状態が「反映済み」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで <code>/infra-team --env aws</code>」が出る。AI の判断で <code>local</code> に落として進めることはしない。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/deploy_gate.py check --target aws">uv run python tools/deploy_gate.py check --target aws     <span class="cm"> # 用意ができているか（止まれば終了コード 1）</span></span><span class="ln cmd" data-text="gh workflow run deploy -f target=poc">gh workflow run deploy -f target=poc                       <span class="cm"> # ループの後に人が起動する。疎通の後に成果物 deploy-evidence-poc（URL・アプリの版・インフラの版・応答）</span></span><span class="ln cmd" data-text="uv run python tools/deploy_gate.py smoke --target poc --md">uv run python tools/deploy_gate.py smoke --target poc --md <span class="cm"> # 手元で疎通とエビデンス</span></span></code></pre></figure>
+
+<p><code>aws</code> の job は <code>deploy/aws.sh</code>（<code>release-engineer</code> が書く。中身は案件の技術スタックで決まる）を呼ぶ。無ければ止まる。</p>
+<p>Actions のフェーズゲート（<code>--ci</code>）は道具も見る: <code>poc</code> は Node.js 22 以上と npx（Vercel CLI は <code>vercel@69.5.1</code> に固定して npx で呼ぶ。トークンは環境変数 <code>VERCEL_TOKEN</code> で渡し、<code>--token</code> は使わない）、<code>aws</code> は AWS CLI v2（runner の image に入っている前提。無ければ止まる）。Vercel CLI の版はインフラのリポジトリの <code>tool_check.py</code> と同じにし、汎用版のテストが突き合わせる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh issue create --template build-loop.md --title &quot;実装: {feature の名前}&quot;">gh issue create --template build-loop.md --title &quot;実装: {feature の名前}&quot;</span><span class="ln cmd" data-text="gh issue edit {Issue 番号} --add-label loop:run">gh issue edit {Issue 番号} --add-label loop:run   <span class="cm"> # Actions のループが動き出す</span></span></code></pre></figure>
 
 <h3 id="s-4-7-インフラ-インフラのリポジトリ">4.7 インフラ（インフラのリポジトリ）</h3>
-<p>インフラのリポジトリで <code>/infra-team</code> を実行する。環境（PoC は Vercel + Neon / AWS）と上限を聞かれる。</p>
+<p>インフラのリポジトリで <code>/infra-team</code> を実行する。最初に道具を確かめ、そのあと環境（PoC は Vercel + Neon / AWS）と上限を聞かれる。</p>
+<p><strong>道具の確かめと用意</strong>（2026-12-20。<code>tools/tool_check.py</code>）: 足りない道具は、何を・どこから・どう確かめて・どこへ入れるかを見せて承認を求めてくる。承認したものだけ、sudo を使わずに利用者の場所（コマンドは <code>~/.local/bin</code>）へ入れる。人がいない実行（ヘッドレス）と Actions では入れずに止まる／版だけを見る。認証（<code>aws configure sso</code>・<code>vercel login</code>・<code>neon login</code>・トークン）は設定しないので、手元で要るときは人が用意する。</p>
+<table>
+<thead>
+<tr>
+<th>道具</th>
+<th>固定の版</th>
+<th>使う環境</th>
+<th>入れ方と確かめ方</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AWS CLI v2</td>
+<td>2.44.0</td>
+<td>aws</td>
+<td>版つきの zip（<code>awscli-exe-linux-{x86_64,aarch64}-2.44.0.zip</code>）の PGP の署名を、汎用版に入れた公開鍵（指紋 <code>FB5D B77F D5C1 18B8 0511 ADA8 A631 0ACC 4672 475C</code>。鍵の期限は 2027-07-01）で確かめ、<code>./aws/install -i ~/.local/aws-cli -b ~/.local/bin</code></td>
+<td>runner の image に入っている（入れずに版だけ見る）</td>
+</tr>
+<tr>
+<td>Terraform</td>
+<td>1.9.8（workflow の版と同じ）</td>
+<td>両方</td>
+<td><code>SHA256SUMS</code> の PGP の署名（HashiCorp の鍵。指紋 <code>C874 011F 0AB4 0511 0D02 1055 3436 5D94 72D7 468F</code>）と checksum を確かめ、<code>~/.local/share/terraform/1.9.8/</code></td>
+<td>workflow の setup-terraform が入れる</td>
+</tr>
+<tr>
+<td>Node.js</td>
+<td>22 以上</td>
+<td>poc</td>
+<td>入れない（人が nvm などで入れる）。Vercel CLI が 22 以上を求める</td>
+<td>見ない（インフラの workflow では使わない）</td>
+</tr>
+<tr>
+<td>Vercel CLI（npm の <code>vercel</code>）・Neon CLI（npm の <code>neonctl</code>。<code>neon</code> の名前も入る）</td>
+<td>69.5.1・9.22.2</td>
+<td>poc</td>
+<td><code>~/.local/share/infra-tools/npm</code> に npm で版を固定して入れ、<code>npm audit signatures</code>（registry の署名）が通ってから <code>~/.local/bin</code> につなぐ</td>
+<td>見ない（インフラの workflow では使わない）</td>
+</tr>
+</tbody>
+</table>
+<figure class="term term-shell" aria-label="ターミナル（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="python3 tools/tool_check.py check --env all">python3 tools/tool_check.py check --env all           <span class="cm"> # 足りなければ終了コード 1</span></span><span class="ln cmd" data-text="python3 tools/tool_check.py plan --env aws">python3 tools/tool_check.py plan --env aws            <span class="cm"> # 何をどこへ入れるか</span></span><span class="ln cmd" data-text="python3 tools/tool_check.py install --tool aws --yes">python3 tools/tool_check.py install --tool aws --yes  <span class="cm"> # 人が承認した後だけ</span></span></code></pre></figure>
+
+<p>公式の手順（2026-12-20 に原文を curl で確かめた）: AWS CLI https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html ・ https://docs.aws.amazon.com/cli/latest/userguide/getting-started-version.html ／ Terraform の確かめ方 https://developer.hashicorp.com/well-architected-framework/operational-excellence/verify-hashicorp-binary ／ Vercel CLI https://vercel.com/docs/cli ・ https://vercel.com/docs/cli/global-options ／ Neon CLI https://neon.com/docs/reference/cli-install ／ npm の署名の確かめ https://docs.npmjs.com/cli/v11/commands/npm-audit ／ runner の image https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md</p>
+<p>人が読むインフラの設計書は、アプリのリポジトリの <code>deliverables/60-infra/</code>（設計チームが作る）。インフラのリポジトリには、plan のレビュー（PR）と実行・反映・疎通の記録（<code>docs/runs/</code>）だけが残る。</p>
 <figure class="term term-shell" aria-label="ターミナル（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="cd ~/{name}-infra">cd ~/<span class="ph">{name}</span>-infra</span><span class="ln cmd" data-text="claude">claude</span></code></pre></figure>
 
 <figure class="term term-claude" aria-label="Claude Code（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/infra-team">/infra-team</span></code></pre></figure>
@@ -569,13 +771,13 @@ main{min-width:0}
 <tbody>
 <tr>
 <td>PoC（Vercel + Neon）</td>
-<td>設計 → IaC → plan → レビュー → 反映 → 疎通の確認</td>
-<td>PR を読んでマージする</td>
+<td>アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 反映 → 疎通の確認 → アプリのリポジトリの環境の記録を直す PR</td>
+<td>PR を読んでマージする（両方のリポジトリ）</td>
 </tr>
 <tr>
 <td>AWS</td>
-<td>設計 → IaC → plan → レビュー → 承認待ちで止める</td>
-<td>environment <code>production</code> で承認する</td>
+<td>アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 承認待ちで止める（承認・反映の後に疎通と環境の記録の PR）</td>
+<td>environment <code>production</code> で承認する。環境の記録の PR をマージする</td>
 </tr>
 </tbody>
 </table>
@@ -637,6 +839,104 @@ main{min-width:0}
 <p>汎用版の担当は、案件から要望を集めて汎用版を直し、<code>/sync-projects</code> で戻す。</p>
 <figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python bin/collect_feedback.py">uv run python bin/collect_feedback.py          <span class="cm"> # 未対応の要望を案件ごとに並べる</span></span><span class="ln cmd" data-text="uv run python bin/collect_feedback.py --all --json">uv run python bin/collect_feedback.py --all --json</span></code></pre></figure>
 
+<h2 id="s-6-6-手で直した文書の取り込み-doc-import">6.6 手で直した文書の取り込み（<code>/doc-import</code>）</h2>
+<p>人が PowerPoint・Excel（HTML・Word も）で直接直した文書は、そのままでは次の作り直しで消える（生成物は原本の YAML から毎回作り直すため）。直した文書を決まった置き場所に置き、<code>/doc-import</code> で直しを原本の YAML に戻してから全文書を作り直す。同じ項目を使う他の文書（HTML・Excel・別の文書のスライド）にも直しが出る。</p>
+<figure class="file"><div class="file-bar"><span>流れ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="人が直した文書を deliverables/_incoming/ に置く（生成したときの名前のまま。例 DOC-R02_システム要件定義書.pptx）">人が直した文書を deliverables/_incoming/ に置く（生成したときの名前のまま。例 DOC-R02_システム要件定義書.pptx）</span><span class="ln" data-text="  → /doc-import: 取り込みの案（文書の場所 → 原本の項目 → 前と後）を見せる">  → /doc-import: 取り込みの案（文書の場所 → 原本の項目 → 前と後）を見せる</span><span class="ln" data-text="  → 人が承認（候補が複数の差は人が選ぶ。取り込めない差は原本か /doc-talk で直す）">  → 人が承認（候補が複数の差は人が選ぶ。取り込めない差は原本か /doc-talk で直す）</span><span class="ln" data-text="  → 原本の YAML に書き戻す → render.py で全文書を作り直す → spec_check・render --check・visual_check">  → 原本の YAML に書き戻す → render.py で全文書を作り直す → spec_check・render --check・visual_check</span><span class="ln" data-text="  → 置いた文書と案を deliverables/_incoming/done/{日時}/ に移す → コミット → ドラフトの PR">  → 置いた文書と案を deliverables/_incoming/done/{日時}/ に移す → コミット → ドラフトの PR</span></code></pre></figure>
+
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/doc-import">/doc-import</span></code></pre></figure>
+
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（Skill の中で回すもの））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（Skill の中で回すもの）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/doc_import.py --init">uv run python tools/doc_import.py --init       <span class="cm"> # 置き場所と説明（README）を作る</span></span><span class="ln cmd" data-text="uv run python tools/doc_import.py">uv run python tools/doc_import.py              <span class="cm"> # 取り込みの案を out/doc-import/plan.md・plan.json に出す（原本は変えない）</span></span><span class="ln cmd" data-text="uv run python tools/doc_import.py --apply">uv run python tools/doc_import.py --apply      <span class="cm"> # 取り込める差を書き戻し、作り直し、done/ に移す</span></span><span class="ln cmd" data-text="uv run python tools/doc_import.py --apply --plan out/doc-import/plan.json">uv run python tools/doc_import.py --apply --plan out/doc-import/plan.json  <span class="cm"> # 候補を choose で選んだ案で書き戻す</span></span></code></pre></figure>
+
+<table>
+<thead>
+<tr>
+<th>差の種類</th>
+<th>扱い</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>取り込める差</td>
+<td>直した文字を持つ原本の項目が 1 つに決まった。<code>--apply</code> で書き戻す</td>
+</tr>
+<tr>
+<td>候補が複数・食い違い</td>
+<td>同じ文字の項目が複数ある（名前と短い名前が同じ等）・同じ項目を 2 か所で違う値に直した。人が選ぶ</td>
+</tr>
+<tr>
+<td>取り込めない差</td>
+<td>行・図形・枚を足した・消した、生成器が数えた数、複数の項目にまたがる直し、図の中の文字。原本の YAML を直すか <code>/doc-talk</code> で直す</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>どの項目に戻すかは、文字の一致に、同じ行・図形の ID と名前・表の列の見出し・その文書の元の YAML かを重ねて決める（生成器は「どの項目から作ったか」を記録していない）。人の呼び名・文の中の名前は、元の項目（役割・短い名前）に戻す。ID は書き換えない</li>
+<li>書き戻しは値の文字の範囲だけを置き換える（コメント・並び・書き方は残る）。誰が直したかは原本には書かず、<code>done/{日時}/plan.md</code>（文書のプロパティの最終更新者か <code>--by</code>）と PR の本文に残す</li>
+<li><code>_incoming/</code> は名前が <code>_</code> で始まるので Pages に出ない。render.py・visual_check も生成物として扱わない</li>
+</ul>
+<h2 id="s-6-7-見積の単金-作業日数-算出-estimate">6.7 見積の単金・作業日数・算出（<code>/estimate</code>）</h2>
+<p>見積の費用を、規模（画面数・機能数・帳票数・外部 IF 数など）× 規模の単位あたりの日数 × 単金 で出し直すときは <code>/estimate</code> を起動する。チームは編成しない（既定の上限は 30 分）。</p>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/estimate --mode 算出">/estimate --mode 算出</span></code></pre></figure>
+
+<table>
+<thead>
+<tr>
+<th>モード</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>単金の設定</td>
+<td>役割ごとの単価（円・税抜）を聞いて入れる。単位は人月（1 人月 = 何人日かも持つ）か人日。人が決めた単価は決定の記録（DC）に残す</td>
+</tr>
+<tr>
+<td>作業日数の設定</td>
+<td>作業の種類（フェーズ × 規模の単位）ごとの、1 単位あたりの日数を聞いて入れる。日数は WBS の L5（作成・内部レビュー・内部指摘の修正・客先レビュー・客先指摘の修正）に分けて持つ</td>
+</tr>
+<tr>
+<td>算出</td>
+<td>画面一覧と機能要件から規模を数え直し、算出して内訳の表（作業の種類・フェーズ・役割・L5 ごと）を出す。前回の算出と、WBS ごとの工数の積み上げとの差を見せる</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>原本は <code>docs/01-requirements/04-plan/estimate.yaml</code> の <code>scope_basis</code>（見積の前提）・<code>rates</code>（単金）・<code>work_days</code>（作業日数）・<code>calculated</code>（算出の結果）。形は <code>req-docs</code> の schemas.md「見積の算出」</li>
+<li><strong>見積の前提</strong>: 何画面・何機能分の見積かを原本に持ち、PJ 計画書の見積の章に出す。「要件の承認の後に増える画面・機能は、会議体で認識を合わせたうえで変更管理台帳で管理する。前提の数を超える分は、追加の費用になる場合がある」の文も前提として持つ</li>
+<li><strong>既定値は架空の目安</strong>: <code>estimate.py init</code> が足す単金と作業日数（<code>templates/estimate/defaults.yaml</code>）は、過去の案件の実績ではない。案件の値に直してから金額として出す</li>
+<li>算出は WBS ごとの工数（estimator の積み上げ）を書き換えない。差が大きいときは、規模に依らない作業（管理・稼働の後の支え）や規模の数え漏れを人と確かめる</li>
+<li>検査: spec_check の K2（単金の無い役割）・K3（作業日数の無い作業の種類、WBS の L1・L5 と突き合わない）・K4（前提の規模と画面一覧・機能要件の件数の食い違い）</li>
+</ul>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/estimate.py rates">uv run python tools/estimate.py rates                <span class="cm"> # 単金の一覧（rates set SE 1300000 --basis DC-011 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py days">uv run python tools/estimate.py days                 <span class="cm"> # 作業日数の一覧（days set 設計-画面 --step 作成=3 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py sizes --update">uv run python tools/estimate.py sizes --update       <span class="cm"> # 見積の前提の規模を数え直す</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py calc">uv run python tools/estimate.py calc                 <span class="cm"> # 算出（--write で結果を原本に残す）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py diff">uv run python tools/estimate.py diff                 <span class="cm"> # 前回の算出・WBS の積み上げとの差</span></span></code></pre></figure>
+
+<h3 id="s-今後-過去の案件の実績から作業日数を引く-構想-未実装-未確認">今後: 過去の案件の実績から作業日数を引く（構想。未実装・未確認）</h3>
+<p>作業日数の標準を、過去の案件の実績で置き換える構想。今日の時点では作っていない。下はすべて素案で、動かして確かめていない。</p>
+<ul>
+<li><strong>実績の取り方</strong>: WBS の L5 の行の予実（予定の開始・終了と実績の開始・終了の日付）から、作業ごとの実績の日数が取れる。L5 の行を見積の作業の種類（フェーズ × 規模の単位）と L5 の名前で突き合わせ、案件の規模（<code>scope_basis</code>）で割ると、1 単位あたりの実績の日数になる。実績の日付は暦の日数なので、人日にするには担当の人数（または工数の記録）が要る（どこから取るかは未決）</li>
+<li><strong>DB の表の形（素案）</strong>:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>表</th>
+<th>主な列</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>案件</td>
+<td>案件の ID・名前・業種・期間・稼働の日</td>
+</tr>
+<tr>
+<td>作業の実績</td>
+<td>案件の ID・作業の種類（フェーズ × 規模の単位）・L5 の名前・規模（単位と数）・予定の日数・実績の日数・役割・単金</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Claude Code からの使い方（素案）</strong>: Skill <code>/estimate</code> の作業日数の設定で、似た案件（業種・規模が近いもの）の 1 単位あたりの実績の日数を SQL で引き、中央値と幅を既定値の横に並べて人に選んでもらう。DB への接続は MCP か読み取り専用の CLI を想定（どちらにするかは未決）</li>
+<li>未確認: 実績の日付から人日への直し方・案件をまたいで作業の種類の名前をそろえる方法・DB をどこに置くか</li>
+</ul>
 <h2 id="s-7-汎用版を直したとき-sync-projects">7. 汎用版を直したとき（<code>/sync-projects</code>）</h2>
 <p>汎用版のリポジトリで <code>/sync-projects</code> を実行する。トピック <code>growthnow-project</code> の付いたリポジトリが、版と遅れの表で並ぶ。当てるものを選ぶと、まず dry-run の結果が出て、よければ選んだリポジトリごとに同期の PR が出る。マージは人が行う。</p>
 <table>
@@ -725,21 +1025,33 @@ main{min-width:0}
 <td>§6.5</td>
 </tr>
 <tr>
+<td><code>/doc-import</code></td>
+<td>○</td>
+<td>人が手で直した文書（<code>deliverables/_incoming/</code> に置く）の直しを原本の YAML に取り込み、全文書を作り直して PR に積む</td>
+<td>§6.6</td>
+</tr>
+<tr>
+<td><code>/estimate</code></td>
+<td>○</td>
+<td>見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（前回との差を見せる）</td>
+<td>§6.7</td>
+</tr>
+<tr>
 <td><code>/status</code></td>
 <td>○</td>
-<td>案件の状態（関門・問合せ・未決・検査・ループ）を答える</td>
+<td>案件の状態（フェーズゲート・問合せ・未決・検査・ループ）を答える</td>
 <td>—</td>
 </tr>
 <tr>
 <td><code>/req-team</code></td>
 <td>○（ふだんは <code>/pj</code> から）</td>
-<td>要件定義チームを編成し、要件定義書一式を作る・直す</td>
+<td>要件定義チームを編成し、要件定義書一式を作る・直す。大規模ではシステム要件定義書をサブシステムごとに分ける（<code>--mode 分割</code>）</td>
 <td>§4.2</td>
 </tr>
 <tr>
 <td><code>/design-team</code></td>
 <td>○（同上）</td>
-<td>設計チームを編成し、技術スタックの確定・基本設計書・AI 用の設計書・単体テスト仕様を作る</td>
+<td>設計チームを編成し、技術スタックの確定・基本設計の一覧と個別の設計書・結合テストのシナリオ・AI 用の設計書・単体テスト仕様を作る</td>
 <td>§4.5</td>
 </tr>
 <tr>
@@ -751,7 +1063,7 @@ main{min-width:0}
 <tr>
 <td><code>/build-loop</code></td>
 <td>○（同上）</td>
-<td>凍結した仕様の 1 つの feature について、テスト → 実装 → レビュー → エビデンスのループを回す</td>
+<td>凍結した仕様の 1 つの feature について、テスト → 実装 → レビュー → エビデンスのループを回す。デプロイのモード（<code>local</code> 既定・<code>poc</code>・<code>aws</code>）。<code>poc</code>・<code>aws</code> は環境が用意されていなければフェーズゲートで止まる</td>
 <td>§4.6</td>
 </tr>
 <tr>
@@ -787,7 +1099,7 @@ main{min-width:0}
 <tr>
 <td><code>design-docs</code></td>
 <td>—</td>
-<td>基本設計書と詳細の YAML の形と書き方（設計チームの担当）</td>
+<td>基本設計の原本（一覧と個別の設計書・結合テストの元）と詳細の YAML の形と書き方（設計チームの担当）</td>
 <td>—</td>
 </tr>
 <tr>
@@ -824,7 +1136,7 @@ main{min-width:0}
 <tr>
 <td><code>/infra-team</code></td>
 <td>○</td>
-<td>インフラのチームを編成し、IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで</td>
+<td>インフラのチームを編成し、アプリのリポジトリのインフラ設計を写して IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで。反映と疎通の後にアプリのリポジトリの環境の記録を直す PR</td>
 <td>§4.7</td>
 </tr>
 </tbody>
@@ -864,7 +1176,7 @@ main{min-width:0}
 </tr>
 <tr>
 <td>検査（spec-check）のエラー</td>
-<td>表の「検査」の記号を見る。R = 要件のつながり、M = meta と置き場所、C = 決定の記録、T = 用語、G = Gherkin、U = 単体テスト仕様</td>
+<td>表の「検査」の記号を見る。R = 要件のつながり、M = meta と置き場所、C = 決定の記録、T = 用語、G = Gherkin、U = 単体テスト仕様、O = PJ の目標と運営</td>
 </tr>
 <tr>
 <td>ループが <code>loop:blocked</code> で止まった</td>
@@ -889,6 +1201,12 @@ main{min-width:0}
 <li>文書の様式（<code>docs/documents.yaml</code>）と IPA などの原典との照合</li>
 <li><code>spec-release</code> の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに <code>--release spec</code> が凍結しない feature の分で落ちないか</li>
 <li>状態遷移の判断のひし形・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない</li>
+<li>インフラ方針書・インフラ設計書・環境一覧・パラメータシートは、試しの案件の写しに架空の値を入れて描いただけ（LibreOffice と Chromium で見た。本物の PowerPoint・Excel では見ていない）。インフラのリポジトリがインフラ設計を写す手順と、環境の記録を直す PR を出す手順は動かしていない</li>
+<li>道具の用意（<code>tool_check.py install</code>）は、手元の仮の HOME（WSL の Ubuntu・x86_64）で 4 つとも入れて署名と版を確かめた。arm64・Mac・本物の HOME では試していない。Actions の <code>check --ci</code> は GitHub の上で動かしていない（setup-terraform の wrapper の出力で版を読めるかは未確認）</li>
+<li>実装チームのデプロイ（workflow <code>deploy</code>・<code>build-loop</code> のフェーズゲートの step）は GitHub の上で動かしていない。Vercel・AWS への実際のデプロイと、<code>deploy/aws.sh</code> の中身は未確認。フェーズゲートはインフラのリポジトリの状態を直接は見ない（環境の記録だけを見る）</li>
+<li>PJ の目標と運営（<code>project_goals</code>・<code>management</code>）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（O1 のエラーになる）。エスカレーションと文書管理の図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）</li>
+<li>全体テスト計画・総合テストの観点・移行計画（<code>test-plan.yaml</code>・<code>migration-plan.yaml</code>）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（要件の承認では Z1・Z3 のエラーになる）。V 字・移行の全体像・切り替えのタイムラインの図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）。テストの記載事項の一覧は共通フレーム 2013・ISO/IEC/IEEE 29119-3 と照合していない。品質の目標の数値の目安は持たない（案件で出典を書くか「仮」にする）</li>
+<li>見積の算出（<code>/estimate</code>・<code>tools/estimate.py</code>）は試しの案件の写しでだけ回した。Skill を人と対話で回したことは無い。作業日数の既定値は架空の目安で、実績と比べていない。WBS の L5 の行との突き合わせ（K3）は、L5 の行を持つ WBS の原本でまだ確かめていない</li>
 </ul>
 </main>
 </div>

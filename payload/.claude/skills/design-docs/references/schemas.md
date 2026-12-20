@@ -8,21 +8,45 @@
 
 | ファイル | 設計書 | ID | 書く担当 | meta.renders_to の既定 |
 |---|---|---|---|---|
-| `docs/02-design/00-architecture/architecture.yaml` | 方式（C4 のコンテナ・横断的な概念・諸元・全体図） | `AR-NN`・`ADR-NNN` | system-architect | DOC-D01 1 |
-| `docs/02-design/00-architecture/tech-stack.yaml` | 技術スタック（**確定**） | `TS-NN`（要件の案を引き継ぐ） | system-architect | DOC-D01 2 |
-| `docs/02-design/01-functions/functions.yaml` | 機能一覧・機能設計書 | `FN-NNN`（要件から引き継ぐ） | function-designer | DOC-D01 3 |
-| `docs/02-design/01-functions/batches.yaml` | バッチ一覧 | `BT-NN` | function-designer | DOC-D01 3 |
-| `docs/02-design/02-screens/screens.yaml` | 画面一覧・画面遷移 | `SC-NNN` | ux-designer | DOC-D01 4 |
-| `docs/02-design/02-screens/reports.yaml` | 帳票一覧 | `RP-NN` | ux-designer | DOC-D01 4 |
-| `docs/02-design/03-interfaces/interfaces.yaml` | 外部 IF 一覧・データフロー | `IF-NN` | interface-designer | DOC-D01 5 |
-| `docs/02-design/04-data/crud.yaml` | CRUD マトリックス | — | data-architect | DOC-D01 6 |
-| `docs/02-design/05-modules/modules.yaml` | モジュール構成・主要なクラス | `MD-NN` | module-designer | DOC-D01 7 |
+| `docs/02-design/00-architecture/architecture.yaml` | 方式（C4 のコンテナ・横断的な概念・諸元・全体図・ADR） | `AR-NN`・`ADR-NNN` | system-architect | DOC-D01 1 |
+| `docs/02-design/00-architecture/tech-stack.yaml` | 技術スタック（**確定**） | `TS-NN`（要件の案を引き継ぐ） | system-architect | DOC-D01 4 |
+| `docs/02-design/01-functions/functions.yaml` | 機能一覧・機能設計書 | `FN-NNN`（要件から引き継ぐ） | function-designer | DOC-D11 1 |
+| `docs/02-design/01-functions/batches.yaml` | バッチ一覧・バッチ設計書 | `BT-NN` | function-designer | DOC-D12 1 |
+| `docs/02-design/02-screens/screens.yaml` | 画面一覧・画面遷移図 | `SC-NN`（要件の想定の画面を引き継ぐ） | ux-designer | DOC-D13 2 |
+| `docs/02-design/02-screens/reports.yaml` | 帳票一覧・帳票設計書 | `RP-NN` | ux-designer | DOC-D14 1 |
+| `docs/02-design/03-interfaces/interfaces.yaml` | 外部 IF 一覧・データフロー・IF 設計書 | `IF-NN` | interface-designer | DOC-D15 2 |
+| `docs/02-design/04-data/crud.yaml` | CRUD マトリックス | — | data-architect | DOC-D18 1 |
+| `docs/02-design/05-modules/modules.yaml` | モジュール構成・主要なクラス | `MD-NN` | module-designer | DOC-D02 1 |
+| `docs/02-design/06-tests/integration-tests.yaml` | 結合テストのシナリオ・パターン・期待値 | `IT-NN` | test-designer | DOC-T03 1 |
 | `specs/design/{業務}/entities/*.yaml` | エンティティ定義（1 ファイル 1 エンティティ） | `EN-NNN` | data-architect |
 | `specs/design/{業務}/openapi.yaml` | API 定義（OpenAPI 3.1） | `API-NNN`（`x-id`） | interface-designer |
-| `specs/design/{業務}/screens/*.yaml` | 画面の詳細（項目・入力チェック） | `SC-NNN` | ux-designer |
+| `specs/design/{業務}/screens/*.yaml` | 画面の詳細（レイアウト・項目・動き・メッセージ） | `SC-NN` | ux-designer |
 | `specs/design/{業務}/rules/*.yaml` | 業務ルール（決定表） | `RL-NN` | function-designer |
 | `specs/features/{業務}/*.feature` | Gherkin のシナリオ | タグに要件 ID | spec-writer |
 | `specs/unit/{業務}/*.yaml` | 単体テスト仕様 | `UT-NNN` | test-designer |
+
+### 人が読む設計書（`tools/render.py` が原本から作る。2026-12-20 オーナー指摘「基本設計書 1 冊だけは誤り」）
+
+基本設計の成果物は「一覧」と「1 件 1 ファイルの個別の設計書（Excel）」の組。一覧の HTML・Excel の各行から個別のファイルへリンクし、
+成果物一覧（DOC-X01）には個別の設計書を「機能設計書（26 件）」の 1 行にまとめて一覧へリンクする。
+個別の設計書は `deliverables/{工程}/{種類}/{ID}_{名前}.xlsx`（例 `30-design/機能設計書/FN-001_受注の登録.xlsx`）。
+
+| 一覧（HTML と Excel） | 個別の設計書（Excel・1 件 1 ファイル） | 元の原本 | 個別の設計書のシート |
+|---|---|---|---|
+| 方式設計書 DOC-D01（HTML と PowerPoint） | — | architecture・tech-stack | — |
+| モジュール設計書 DOC-D02（HTML。詳細設計） | — | modules | — |
+| 機能一覧 DOC-D11 | 機能設計書 DOC-D21 | functions・rules・crud・openapi・機能要件 | 概要・入力・処理・出力・業務ルール・使う画面とバッチ・使うエンティティ・エラー・関わる要件 |
+| バッチ一覧 DOC-D12 | バッチ設計書 DOC-D22 | batches | 概要・入力・処理・出力・エラーと再実行・関わる機能 |
+| 画面一覧 DOC-D13（画面遷移図つき） | 画面設計書 DOC-D23 | screens・画面の詳細 | 概要・レイアウト・項目定義・動き・メッセージ・関わる機能 |
+| 帳票一覧 DOC-D14 | 帳票設計書 DOC-D24 | reports | 概要・レイアウト・項目・関わる機能 |
+| 外部 IF 一覧 DOC-D15（データフローつき） | IF 設計書 DOC-D25 | interfaces | 概要・項目の対応・エラーと再送・関わる機能 |
+| API 一覧 DOC-D16 | — | openapi | — |
+| エンティティ一覧 DOC-D17（ER 図つき） | エンティティ定義書 DOC-D26 | エンティティ・crud | 概要・属性・状態の遷移・使う機能 |
+| CRUD マトリックス DOC-D18 | — | crud・エンティティ | — |
+| 結合テスト仕様書 DOC-T03（基本設計） | — | integration-tests・受け入れのシナリオ | シナリオ一覧・パターンと期待値（結果・確認日・確認者の列）・受け入れのシナリオとの対応 |
+| （機能一覧の列） | 単体テスト仕様書 DOC-T04（詳細設計。1 機能 1 ファイル） | 単体テスト仕様 | 概要・テストケース（結果・確認日・確認者の列） |
+
+一覧と個別の設計書の中では、ほかの行を ID でなく「受注の登録（機能一覧 No.1）」の形（名前 + 一覧の名前 + No.）で示す。No. は ID の番号の部分。
 
 ## functions.yaml
 
@@ -30,28 +54,49 @@
 items:
   - id: FN-001                      # 要件の FN をそのまま使う
     name: 受注の登録
-    input: [得意先, 商品, 数量, 希望納期]
-    process: [得意先の取引の状態を確かめる, 与信の残りを計算する（RL-01）, 受注を作る]
-    output: [受注番号, 受注の状態]
-    screens: [SC-001]               # 画面・API・バッチのどれか 1 つ以上
+    summary: 営業事務が電話・FAX の注文を登録する   # 機能一覧の「処理の概要」（無ければ機能要件の description）
+    input:                          # 文字列の並びでもよい。表にするなら項目ごとの dict
+      - {name: 得意先, type: コード, required: true, from: 受注の登録の画面}
+      - 数量
+    process: [得意先の取引の状態を確かめる, 与信の残りを計算する（RL-01）, 受注を作る]   # （RL-NN）はその手順の業務ルール
+    output: [{name: 受注番号, to: 受注の登録の画面}, 受注の状態]
+    screens: [SC-01]                # 画面・API・バッチのどれか 1 つ以上
     apis: [API-001]
     batches: []
     rules: [RL-01]
     module: MD-01
+    errors:                         # 機能設計書の「エラー」のシート。API の x-error-codes も足して出す
+      - {code: CREDIT_OVER, when: 与信の残りを超える, message: 与信の限度を超えています, action: 保留にして承認へ回す}
 ```
 
 ## screens.yaml / batches.yaml / reports.yaml / interfaces.yaml
 
 ```yaml
-# screens.yaml
+# screens.yaml（項目・動き・メッセージは specs/design/{業務}/screens/*.yaml）
 items:
-  - {id: SC-001, name: 受注登録, fn: [FN-001], next: [SC-002], roles: [営業]}
+  - {id: SC-01, name: 受注登録, fn: [FN-001], next: [SC-02], roles: [SH-02]}   # 種類は要件の想定の画面の type を引き継ぐ（type で上書き可）
 # batches.yaml
 items:
-  - {id: BT-01, name: 出荷の指示の連携, fn: [FN-004], trigger: "毎時", input: [受注], output: [出荷の指示]}
+  - id: BT-01
+    name: 出荷の指示の連携
+    fn: [FN-004]
+    trigger: "毎時"
+    summary: 確定した受注の出荷の指示を倉庫へ送る
+    input: [受注]
+    output: [出荷の指示]
+    process: [送っていない出荷の指示を集める, ファイルを置く]
+    errors: [{when: 相手のフォルダに置けない, action: 次の回に置き直す}]
+    rerun: 送った印を見て、送っていないものだけ送る       # 無いと D7 の警告
 # reports.yaml
 items:
-  - {id: RP-01, name: 受注一覧, fn: [FN-005], trigger: 画面から, fields: [受注番号, 得意先, 金額, 状態]}
+  - id: RP-01
+    name: 受注一覧
+    fn: [FN-005]
+    trigger: 画面から
+    format: PDF
+    paper: A4 横
+    fields: [{name: 受注番号, maps_to: 受注.受注番号}, {name: 金額, maps_to: 受注.金額, format: 3 桁ごとにカンマ}, 状態]
+    layout: {areas: [{name: 見出し, items: [帳票の名前, 出した日時]}, {name: 明細, items: [受注番号, 金額, 状態]}]}
 # interfaces.yaml
 items:
   - id: IF-01
@@ -60,8 +105,34 @@ items:
     direction: 送る                 # 送る / 受ける
     method: CSV のファイル
     frequency: 毎時
-    fields: [{name: 受注番号, to: 受注.受注番号}]   # 項目の行き先（エンティティ.属性）
+    format: UTF-8 の CSV・見出しの行あり
+    fields:                         # 項目の対応（相手の項目 → こちらのエンティティ.属性）。無いと D5 の警告
+      - {name: ORDER_NO, type: string(20), required: true, to: 受注.受注番号}
+      - {name: ITEM_CD, type: string(13), required: true, to: 出荷の指示.商品, convert: 相手のコードへ置き換える}
+    errors: [{when: 相手のフォルダに置けない, action: 次の回に置き直す}]   # 無いと D5 の警告
+    retry: {times: 3, interval: 10 分, then: 運用の担当へ知らせる}         # 無いと D5 の警告
     fn: [FN-004]
+```
+
+## integration-tests.yaml（結合テスト。基本設計で決める）
+
+1 つのシナリオは 1 つの業務の流れで、機能・画面・外部 IF をまたぐ。パターンごとに手順と期待値を書く（期待値が無いと D6 のエラー）。
+外部 IF はどれかのシナリオでまたぐ（またがない IF は D6 の警告）。`scenarios` は同じ流れを確かめる受け入れのシナリオ（Gherkin の @api・@e2e）の名前。
+
+```yaml
+meta: {title: 結合テスト, renders_to: [{doc: DOC-T03, part: "1"}]}
+items:
+  - id: IT-01
+    name: 電話の注文から出荷の指示まで
+    kind: 画面                       # 画面 / API
+    fn: [FN-001, FN-010, FN-013]
+    screens: [SC-01, SC-17]
+    interfaces: [IF-01]
+    precondition: 架空の医療機関に与信の残り 999,999 円
+    scenarios: [営業事務が受注を登録すると確定する]
+    patterns:
+      - {id: P1, name: 与信の内に収まる, steps: [ログインする, 数量 1 で登録する], input: [数量 1], expected: [受注が確定になる, 出荷の指示のファイルに 1 行出る]}
+      - {id: P2, name: 与信を超える, steps: [数量 9999 で登録する], expected: [受注が保留になる]}
 ```
 
 ## crud.yaml
@@ -139,10 +210,22 @@ OpenAPI 3.1。操作ごとに `x-id: API-001` と `x-fn: [FN-001]` を付け、�
 
 ## screens/*.yaml
 
+画面設計書（DOC-D23）のレイアウト・項目定義・動き・メッセージのシートの元。画面一覧の画面に詳細が無いと D4 の警告。
+
 ```yaml
-id: SC-001
+id: SC-01
+purpose: 営業事務が電話・FAX の注文を受注として登録する
+layout:                              # 区画ごとに並ぶ項目（上から・左から）。image に画面の見本の画像（任意）
+  areas:
+    - {name: 受注の見出し, items: [医療機関, 希望の納品日]}
+    - {name: 明細, items: [商品, 数量, 単価]}
 fields:
-  - {name: 数量, maps_to: 受注明細.数量, type: integer, required: true, min: 1, max: 9999}
+  - {name: 数量, area: 明細, maps_to: 受注明細.数量, type: integer, required: true, default: "1", min: 1, max: 9999}
+  - {name: 医療機関, area: 受注の見出し, maps_to: 受注.医療機関, type: string(10), required: true, check: 医療機関のマスタにあること}
+events:                              # きっかけ → 処理 → 移る先（画面一覧の画面）。無いと D4 の警告。行き先が無ければ D4 のエラー
+  - {trigger: 登録のボタン, action: 受注を登録する, next: SC-17, message: MSG-01}
+messages:
+  - {id: MSG-01, kind: 完了, text: 受注を登録しました, when: 登録できた}
 ```
 
 ## rules/*.yaml（決定表）
@@ -168,3 +251,51 @@ items:
     input: {与信の残り: 300000, 受注の金額: 300000}
     expected: 確定
 ```
+
+
+## infra-design.yaml（インフラ設計。`docs/02-design/07-infra/`。2026-12-20 追記）
+
+インフラ設計書（DOC-I02。HTML と PowerPoint）・環境一覧（DOC-I11。Excel）・パラメータシート（DOC-I12。Excel）の原本。書くのは設計チームの infra-planner。承認したインフラ方針（要件の `04-plan/infra-policy.yaml`）を、環境ごとの値に落とす。
+
+**インフラのリポジトリとの関係**: インフラの値を決める原本はこの 1 つ。インフラのリポジトリ（`/infra-team`）の infra-architect は、この原本を読んで infra.yaml（`source` にこの原本の行の ID）と IaC に写す。インフラのリポジトリで値を変えたくなったら、ここを直す PR を出す（二重に設計しない）。
+
+```yaml
+meta: {title: インフラ設計, renders_to: [{doc: DOC-I02, part: "1"}]}
+environments:                        # 環境一覧。ID は方針と同じ（違うと I3）。必須: id・name・region・url
+  - {id: ENV-05, name: 本番, purpose: 業務で使う, account: "prod（アカウントの番号）", region: ap-northeast-1, url: "https://…", deploy_mode: aws, iac_dir: envs/aws/prod, status: 決定}
+network:  [{id: NW-01, env: ENV-05, name: 本番の VPC, kind: VPC, cidr: 10.50.0.0/16, zone: "1a・1c", routing: "…"}]            # 必須: env・name・cidr
+traffic:  [{id: TR-01, env: ENV-05, from: "…", to: "…", port: "443", protocol: HTTPS, purpose: "…", nf: [NF-35]}]               # 通信の許可。必須: env・from・to・port。表に無い通信は閉じる
+services: [{id: SV-01, env: ENV-05, name: 画面と API, service: ECS on Fargate, size: "1 vCPU・2 GB", units: "2（最大 6）", settings: "…", nf: [NF-02]}]   # 構成。必須: env・name・service・size・units
+iam:      [{id: IM-01, env: ENV-05, name: デプロイのロール, who: "GitHub Actions（OIDC）", allows: "…"}]                     # 権限。必須: env・name・allows
+secrets:  [{id: SK-01, name: DB の接続のパスワード, place: Secrets Manager, who: "…", rotation: "…"}]                         # 秘密情報の置き場所（値は書かない）。必須: name・place
+encryption: [{id: EC-01, of: 通信, method: "TLS 1.2 以上", key: "…"}]                                                         # 必須: of・method
+monitoring: [{id: MN-01, env: ENV-05, item: 死活, threshold: "…", notify: "…", when: "…", nf: [NF-20]}]                      # 必須: env・item・threshold・notify
+backup:   [{id: BK-01, env: ENV-05, of: DB, method: "…", frequency: 毎日, keep: 7 世代, rpo: 直前, rto: 1 時間, restore: "…", nf: [NF-05]}]   # 必須: env・of・frequency・keep
+deploy_flow: [{id: DF-01, step: 開発へ, action: "…", approval: "…", env: ENV-02}]                                             # デプロイの流れ（CI/CD）。必須: step・action。env は ID・ID の並び・「—」
+costs:    [{id: CS-01, env: ENV-05, item: "…", monthly: "約 6 万円", basis: "…", status: 仮}]                                  # コストの見積。必須: env・item
+```
+
+- `env` は環境の ID（一覧に無いとエラー）か「共通」・「—」
+- 検査（spec_check の I2・I3）: 原本が無い（設計の原本がある案件で警告）・節が空・必須の欄の欠けは警告で、設計の承認（`--release spec`）ではエラー。一覧に無い環境を指す・知らないデプロイのモード・poc か aws の出す先が 2 つ以上はいつもエラー（I2）。方針と設計の環境の食い違いは警告で `--release spec` ではエラー、同じ環境のデプロイのモードが違うのはいつもエラー（I3）
+
+## environments.yaml（環境の記録。`docs/00-project/`。2026-12-20 追記）
+
+実装チームのデプロイのフェーズゲート（`tools/deploy_gate.py`）の材料。**書くのはインフラのチーム**（インフラのリポジトリの deploy-engineer が、反映と疎通の後にこのリポジトリへ PR を出す）。アプリのチームと AI は書き換えない。人が読む文書には出さない（render の対象外）。
+
+```yaml
+environments:
+  - name: aws                         # デプロイのモードの名前（poc・aws）。local は記録が要らない
+    label: AWS
+    status: 反映済み                  # 反映済み のときだけフェーズゲートを通す（未構築・構築中・止めた は止まる）
+    env_id: ENV-02                    # インフラ設計の環境の ID（任意）
+    url: "https://dev.example.jp"     # https。疎通は url + health
+    health: /health
+    region: ap-northeast-1
+    applied_on: "2027-09-10"          # 反映した日
+    iac_version: "infra/v3"           # インフラのリポジトリの版（タグかコミット）
+    infra_run: "docs/runs/20270910-1030-aws.yaml"   # インフラのリポジトリの反映の記録
+    github: {environment: production, vars: [AWS_DEPLOY_ROLE_ARN], secrets: []}   # Actions の deploy の job が要る値（中身は deploy_gate --ci が見る）
+```
+
+- 必須（無いとフェーズゲートが止める）: status が「反映済み」・url（https）・applied_on・iac_version・infra_run。aws は project.yaml の `infra_repo` も要る
+

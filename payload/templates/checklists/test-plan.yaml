@@ -1,0 +1,49 @@
+# 全体テスト計画の記載事項（全体テスト計画書 DOC-T01 と総合テストの観点表 DOC-T02 に書くこと）
+# 作り方: オーナーの指示（2026-12-20。テストの全体方針・テストの段と各段の目的・範囲・入る条件と出る条件・担当・環境・データ・道具・
+#   不具合の管理と品質の目標・日程・成果物・V 字・総合テスト計画）を見出しにした。公的な一覧ではない（このハーネスの決め事）
+# 出典の候補（未照合）: IPA「共通フレーム 2013」のシステム結合・システム適格性確認テスト・受入れ支援の各プロセス、
+#   ISO/IEC/IEEE 29119-3 のテスト計画書の項目。どちらも原文と突き合わせていない。照合したら status_note と各項目の source に書く
+# 使い方:
+# - templates/slides/t01.yaml の checklists に prefix「TP:」で載せ、スライドの covers で網羅を見る（tools/render_slides.py。残り 0）
+# - key（keys）は原本 test-plan.yaml の書く所。spec_check の Z1 が空の項目を警告する（--release req ではエラー）。
+#   field は「全行にその欄があること」
+meta:
+  title: 全体テスト計画の記載事項
+  source: オーナーの指示（2026-12-20）。共通フレーム 2013・ISO/IEC/IEEE 29119-3 とは未照合
+  status: 採用
+  status_note: '全体テスト計画書のスライド（templates/slides/t01.yaml、DOC-T01）の網羅の対象（required: true）。出典の原文とは未照合'
+items:
+  - {id: T.1, number: "1", level: 1, chapter: 全体方針, name: テストの全体方針}
+  - {id: T.1.1, number: "1.1", level: 2, chapter: 全体方針, name: 方針の文（何を確かめ、どの順で確かめるか）, key: policy.text}
+  - {id: T.1.2, number: "1.2", level: 2, chapter: 全体方針, name: 守ること, key: policy.principles}
+  - {id: T.2, number: "2", level: 1, chapter: テストの段, name: テストの段と V 字}
+  - {id: T.2.1, number: "2.1", level: 2, chapter: テストの段, name: 段の一覧（単体・結合・総合・受入。必要なら運用テスト・移行リハーサル）, key: levels}
+  - {id: T.2.2, number: "2.2", level: 2, chapter: テストの段, name: 各段の目的, key: levels, field: purpose, field_label: 目的}
+  - {id: T.2.3, number: "2.3", level: 2, chapter: テストの段, name: 各段の範囲, key: levels, field: scope, field_label: 範囲}
+  - {id: T.2.4, number: "2.4", level: 2, chapter: テストの段, name: 対になる工程（V 字の左）, key: levels, field: pairs_with, field_label: 対になる工程}
+  - {id: T.2.5, number: "2.5", level: 2, chapter: テストの段, name: 担当（開発側か発注元か）, key: levels, field: owner, field_label: 担当}
+  - {id: T.3, number: "3", level: 1, chapter: 入る条件と出る条件, name: 入る条件と出る条件}
+  - {id: T.3.1, number: "3.1", level: 2, chapter: 入る条件と出る条件, name: 入る条件, key: levels, field: entry, field_label: 入る条件}
+  - {id: T.3.2, number: "3.2", level: 2, chapter: 入る条件と出る条件, name: 出る条件, key: levels, field: exit, field_label: 出る条件}
+  - {id: T.3.3, number: "3.3", level: 2, chapter: 入る条件と出る条件, name: フェーズゲートとの関係（受入テストの出る条件を確かめるフェーズゲート）, key: levels, field: gate, field_label: フェーズゲート, where: {name: "受入"}}
+  - {id: T.4, number: "4", level: 1, chapter: 環境とデータ, name: 環境とテストのデータ}
+  - {id: T.4.1, number: "4.1", level: 2, chapter: 環境とデータ, name: 段ごとの環境, key: environments}
+  - {id: T.4.2, number: "4.2", level: 2, chapter: 環境とデータ, name: テストのデータの作り方と個人情報の扱い, key: test_data}
+  - {id: T.5, number: "5", level: 1, chapter: 道具と自動化, name: 道具と自動化}
+  - {id: T.5.1, number: "5.1", level: 2, chapter: 道具と自動化, name: 自動化の方針, key: automation.policy}
+  - {id: T.5.2, number: "5.2", level: 2, chapter: 道具と自動化, name: 自動化の層（BDD のループの単体・API・E2E）と道具, key: automation.layers}
+  - {id: T.6, number: "6", level: 1, chapter: 不具合の管理, name: 不具合の管理}
+  - {id: T.6.1, number: "6.1", level: 2, chapter: 不具合の管理, name: 起票の場所, key: defects.tool}
+  - {id: T.6.2, number: "6.2", level: 2, chapter: 不具合の管理, name: 起票から完了までの流れ, key: defects.flow}
+  - {id: T.6.3, number: "6.3", level: 2, chapter: 不具合の管理, name: 重要度と直す期限, key: defects.severity}
+  - {id: T.7, number: "7", level: 1, chapter: 品質の目標, name: 品質の目標}
+  - {id: T.7.1, number: "7.1", level: 2, chapter: 品質の目標, name: 段ごとの指標と目標（出典か「仮」）, key: quality.targets}
+  - {id: T.8, number: "8", level: 1, chapter: 日程, name: 日程}
+  - {id: T.8.1, number: "8.1", level: 2, chapter: 日程, name: 段ごとの期間, key: levels, field: period, field_label: 期間}
+  - {id: T.8.2, number: "8.2", level: 2, chapter: 日程, name: 大日程・WBS の作業との対応, key: levels, field: wbs, field_label: WBS の作業}
+  - {id: T.9, number: "9", level: 1, chapter: 成果物, name: 成果物}
+  - {id: T.9.1, number: "9.1", level: 2, chapter: 成果物, name: 段ごとの仕様書と報告書・作る工程, key: deliverables}
+  - {id: T.10, number: "10", level: 1, chapter: 総合テスト計画, name: 総合テスト計画}
+  - {id: T.10.1, number: "10.1", level: 2, chapter: 総合テスト計画, name: 総合テストの方針, key: system_test.policy}
+  - {id: T.10.2, number: "10.2", level: 2, chapter: 総合テスト計画, name: 要件ごとの確かめる観点, key: system_test.viewpoints}
+  - {id: T.10.3, number: "10.3", level: 2, chapter: 総合テスト計画, name: 観点ごとの合否の基準, key: system_test.viewpoints, field: criteria, field_label: 合否の基準}

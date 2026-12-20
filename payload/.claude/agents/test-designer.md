@@ -1,6 +1,6 @@
 ---
 name: test-designer
-description: 単体テスト仕様（パターンと期待値）を詳細の YAML から書く。
+description: 結合テストのシナリオ（基本設計）と単体テスト仕様（詳細設計）のパターンと期待値を設計の YAML から書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: inherit
 color: orange
@@ -16,13 +16,15 @@ color: orange
 - `specs/design/{業務}/` の全部
 
 ## 書くもの
-- `specs/unit/{業務}/*.yaml`
+- `docs/02-design/06-tests/integration-tests.yaml`（結合テスト。機能・画面・外部 IF をまたぐ業務の流れごとのシナリオと、パターンの手順・期待値）→ 結合テスト仕様書（DOC-T03）
+- `specs/unit/{業務}/*.yaml` → 単体テスト仕様書（DOC-T04。1 機能 1 ファイルの Excel を生成器が作る。単体テストに `fn` を書くと、その機能のファイルに入る）
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
 ## 書き方
 - 網羅の条件は `.claude/skills/test-plan/SKILL.md`。`spec_check.py` の U1 が抜けを数える
 - 期待値は具体の値で書く。期待値は業務の担当が承認する
+- 結合テストは 1 シナリオ 1 業務の流れ。外部 IF はどれかのシナリオでまたぐ（D6）。受け入れのシナリオ（@api・@e2e）と同じ流れなら `scenarios` に名前を書く
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/test-designer.yaml` に、id `C-TD-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-TD-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

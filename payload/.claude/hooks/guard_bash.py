@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""H4（PreToolUse: Bash）— force push・main への push・関門のタグ・秘密情報の読み出し・クラウドへの反映と削除・守るパスへの Bash での書き込みを止める。
+"""H4（PreToolUse: Bash）— force push・main への push・フェーズゲートのタグ・秘密情報の読み出し・クラウドへの反映と削除・守るパスへの Bash での書き込みを止める。
 コマンドの文字列で見分けるため漏れは残る。最後は CODEOWNERS と spec-check がマージの段で止める。"""
 import re
 
@@ -12,7 +12,7 @@ agent = who(inp)
 if re.search(r"git\s+push\b.*(--force\b|--force-with-lease|\s-f\b|\s\+\S)", cmd):
     deny("force push は止めている")
 if re.search(r"git\s+tag\b.*\b(req|spec)/v", cmd) or re.search(r"git\s+push\b.*\b(req|spec)/v", cmd):
-    deny("関門のタグ（req/vN・spec/vN）は workflow（req-release・spec-release）だけが打つ")
+    deny("フェーズゲートのタグ（req/vN・spec/vN）は workflow（req-release・spec-release）だけが打つ")
 if re.search(r"(^|[\s;|&])(cat|less|head|tail|source|\.)\s+[^\s]*\.env\b", cmd):
     deny(".env などの秘密情報は読まない")
 if re.search(r"\baws\s+\S+\s+(create|delete|put|update|terminate|run|deploy|start|stop)", cmd):

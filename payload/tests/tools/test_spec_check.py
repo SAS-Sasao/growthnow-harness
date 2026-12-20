@@ -265,6 +265,21 @@ def test_HTML_の章に図も図が要らない理由も無いと_F1_知らな�
     assert any(c == "F2" and "DOC-P01" in w for c, w in f)
 
 
+
+def test_目録の文書に目的_読む人_章の冒頭の文が無いと_E1_E2_関連の行き先が無いと_E3(tmp_path):
+    root = make(tmp_path, OK_REQ)
+    assert not {"E1", "E2", "E3"} & set(codes(root, level="warn"))     # 雛形の目録はそろっている
+    cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
+    x02 = next(d for d in cat["documents"] if d["id"] == "DOC-X02")
+    x02.pop("readers")
+    x02["parts"][0].pop("lead")
+    x02["feeds"] = ["DOC-Z99"]
+    (root / "docs/documents.yaml").write_text(yaml.safe_dump(cat, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    rep = spec_check.run(root, None, False)
+    got = {(i["code"], i["where"]) for i in rep.items if i["code"].startswith("E")}
+    assert got == {("E1", "docs/documents.yaml DOC-X02"), ("E2", "docs/documents.yaml DOC-X02 の章 1"), ("E3", "docs/documents.yaml DOC-X02")}
+    assert all(i["level"] == "warn" for i in rep.items if i["code"].startswith("E"))
+
 # ── 図の元: 業務の流れ（P）・短い名前（S）・費用（K） ──
 def _with_flow(flow: str, head: str = "trigger: 医療機関から注文が届く\n    outcomes: [{id: OC-1, result: 受注が確定する}, {id: OC-2, result: 受注を断る}]\n    phases: [{id: PH-01, name: 受注}]") -> dict:
     files = dict(OK_REQ)
@@ -353,7 +368,7 @@ def test_業務フローの手順の長い文に短い名前が無いとエラ�
     assert "BP-01" in p2 and "flow" in p2
 
 
-def test_費用の金額が合わない_根拠が無い_仮のまま関門は_K1(tmp_path):
+def test_費用の金額が合わない_根拠が無い_仮のままフェーズゲートは_K1(tmp_path):
     files = dict(OK_REQ)
     files[R("estimate.yaml")] = """
         items: []
@@ -436,3 +451,32 @@ def test_状態の遷移の判断に条件が無い_出口が_1_つだと_P2(tmp
     assert any("登録 → 保留" in m and "when" in m for m in msgs)
     assert any("承認するか" in m and "1 つしか無い" in m for m in msgs)
     assert not any("与信は通るか" in m and "1 つしか無い" in m for m in msgs)
+
+
+def test_生きている行が削除にした機能要件を指すと_Y4_の警告_履歴の項目と決定の記録は見ない(tmp_path):
+    files = dict(OK_REQ)
+    files[R("functional-requirements.yaml")] = OK_REQ[R("functional-requirements.yaml")].rstrip() + \
+        "\n          - {id: FN-002, name: 受注の画面, kind: 画面, br: [BR-001], status: 削除, replaced_by: SC-01}\n"
+    files[R("architecture.yaml")] = """
+        items:
+          - {id: AR-01, name: アプリ, choice: 案, fn: [FN-001, FN-002], reason: 1 つのアプリ}
+          - {id: AR-02, name: 古い案, choice: 案, fn: [FN-002], status: 削除}
+    """
+    root = make(tmp_path, files)
+    rep = spec_check.run(root, None, False)
+    y4 = [i for i in rep.items if i["code"] == "Y4"]
+    assert len(y4) == 1 and y4[0]["level"] == "warn" and "AR-01" in y4[0]["msg"] and "FN-002" in y4[0]["msg"] and "SC-01" in y4[0]["msg"]
+    assert "Y4" not in codes(root)   # エラーにはしない
+
+
+def test_改版の記録が読めない_形が違うと_E4_のエラー(tmp_path):
+    root = make(tmp_path, {**OK_REQ, "docs/00-project/revisions.yaml": "revisions:\n  - {version: req/v1, summary: [壊れ\n"})
+    rep = spec_check.run(root, None, False)
+    e4 = [i for i in rep.items if i["code"] == "E4"]
+    assert e4 and e4[0]["level"] == "error" and "読めない" in e4[0]["msg"]
+    (root / "docs/00-project/revisions.yaml").write_text("revisions: {version: req/v1}\n", encoding="utf-8")
+    assert "E4" in codes(root)
+    (root / "docs/00-project/revisions.yaml").write_text("revisions:\n  - {summary: 版が無い}\n", encoding="utf-8")
+    assert "E4" in codes(root)
+    (root / "docs/00-project/revisions.yaml").write_text("revisions:\n  - {version: req/v1, summary: 初版}\n", encoding="utf-8")
+    assert "E4" not in codes(root)

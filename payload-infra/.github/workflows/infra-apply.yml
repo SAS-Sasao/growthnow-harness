@@ -24,6 +24,8 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.9.8   # 仮
+      - name: 道具の版（入れずに確かめる。tools/tool_check.py）
+        run: python3 tools/tool_check.py check --env poc --ci
       - name: apply
         working-directory: envs/poc
         env:
@@ -53,6 +55,8 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.9.8   # 仮
+      - name: 道具の版（入れずに確かめる。tools/tool_check.py）
+        run: python3 tools/tool_check.py check --env aws --ci
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}

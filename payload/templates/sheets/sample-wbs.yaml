@@ -1,0 +1,86 @@
+# 詳細な WBS の見本の原本（plan.yaml の schedule の一番上の段と wbs の書き方の例）。WBS の Excel（DOC-P02）はこれから作る
+#   uv run python tools/wbs_sheet.py --sample /tmp/wbs.xlsx
+# 値は書き方の見本で、実在の案件の計画ではない（日付・担当・成果物は架空）。テスト（tests/tools/test_wbs_sheet.py）もこれを使う
+#
+# - L1 フェーズは schedule の一番上の段（wbs: "1" など）を phase で指す。シートはフェーズごと
+# - 1 行 = 1 つの成果物（L4）。L1・領域・L2・L3 が同じ行は Excel で 1 つの段にまとまる
+# - steps を書かなければ、L5 の 5 つ（作成・内部レビュー・内部指摘の修正・客先レビュー・客先指摘の修正）を start〜end に割り振って展開する
+# - steps: [] は L5 に分けない（「一括」の 1 行で予実を持つ）。steps に書けば、その並びで展開する（2 回目のレビューを足すときなど）
+# - by はチーム、person は担当者（個人名。任意）。Excel では「チーム」と「担当者」の 2 列になる。
+#   by が無く person だけの行は、PJ の体制（team の who）から担当者の所属を引く。引けなければチームは空で、spec_check が W2 で知らせる
+
+schedule:
+  - {wbs: "1", task: 要件定義, start: 2026-10-01, end: 2027-01-29}
+  - {wbs: "2", task: 基本設計, start: 2027-02-01, end: 2027-04-30}
+  - {wbs: "3", task: 実装（開発・単体テスト）, start: 2027-04-01, end: 2027-08-31}
+  - {wbs: "4", task: テスト, start: 2027-08-02, end: 2027-11-30}
+  - {wbs: "5", task: 移行, start: 2027-10-01, end: 2028-01-07}
+
+team:   # PJ の体制（PJ 計画書の体制の表と同じ）。WBS の行に by（チーム）が無く person（担当者）だけのときは、ここから担当者の所属（role）を引く
+  - {role: 業務の SE 1, who: [見本 太郎]}
+  - {role: 業務の SE 2, who: [見本 花子]}
+  - {role: 開発側の PMO, who: [見本 次郎]}
+
+wbs:
+  steps: [作成, 内部レビュー, 内部指摘の修正, 客先レビュー, 客先指摘の修正]   # L5 の既定の並び（省略時もこの 5 つ）
+  split: {作成: 5, 内部レビュー: 1, 内部指摘の修正: 1, 客先レビュー: 2, 客先指摘の修正: 1}   # L5 に割り振る期間の比
+  reviewer: アーキテクト               # 内部レビューの担当の既定
+  approver: 発注元の情報システム部     # 客先レビューの担当の既定
+  delay_days: 暦日                     # 遅延の数え方（暦日・営業日）。Excel の「休日」のシートで切り替えられる
+  holidays:                            # 営業日で数えるときに除く休日（土日は常に除く）
+    - {date: 2026-11-03, name: 文化の日}
+    - {date: 2026-11-23, name: 勤労感謝の日}
+    - {date: 2026-12-29, name: 年末年始の休み}
+    - {date: 2026-12-30, name: 年末年始の休み}
+    - {date: 2026-12-31, name: 年末年始の休み}
+    - {date: 2027-01-01, name: 元日}
+    - {date: 2027-01-11, name: 成人の日}
+  items:
+    # ---- 1 要件定義 ----
+    - {phase: "1", area: 共通, scope: 共通, task: PJ の計画, deliverable: PJ 計画書, by: 開発側の PM, start: 2026-10-01, end: 2026-10-30,
+       steps: [{step: 作成, actual_start: 2026-10-01, actual_end: 2026-10-16}, {step: 内部レビュー, actual_start: 2026-10-19, actual_end: 2026-10-20},
+               {step: 内部指摘の修正, actual_start: 2026-10-21, actual_end: 2026-10-22}, {step: 客先レビュー, actual_start: 2026-10-23, actual_end: 2026-10-30},
+               {step: 客先指摘の修正, actual_start: 2026-11-02, actual_end: 2026-11-06}]}
+    - {phase: "1", area: 共通, scope: 共通, task: 会議体の立ち上げ, deliverable: 会議体の一覧と議事録の様式, by: 開発側の PM, start: 2026-10-01, end: 2026-10-09, steps: [],
+       actual_start: 2026-10-01, actual_end: 2026-10-09}
+    - {phase: "1", area: アプリ, scope: 受注, task: 受注の業務要件の作成, deliverable: 業務要件定義書（受注の章）, by: 業務の SE 1, person: 見本 太郎, start: 2026-10-12, end: 2026-12-11,
+       steps: [{step: 作成, actual_start: 2026-10-12, actual_end: 2026-11-20}, {step: 内部レビュー, actual_start: 2026-11-24, actual_end: 2026-11-26},
+               {step: 内部指摘の修正, actual_start: 2026-11-27}, 客先レビュー, 客先指摘の修正]}
+    - {phase: "1", area: アプリ, scope: 出荷, task: 出荷の業務要件の作成, deliverable: 業務要件定義書（出荷の章）, by: 業務の SE 2, person: 見本 花子, start: 2026-10-12, end: 2026-12-11,
+       steps: [{step: 作成, actual_start: 2026-10-14}, 内部レビュー, 内部指摘の修正, 客先レビュー, 客先指摘の修正]}
+    - {phase: "1", area: アプリ, scope: 請求, task: 請求の業務要件の作成, deliverable: 業務要件定義書（請求の章）, by: 業務の SE 3, start: 2026-11-02, end: 2026-12-25,
+       steps: [{step: 作成, actual_start: 2026-11-02, actual_end: 2026-12-04}, {step: 内部レビュー, actual_start: 2026-12-07, actual_end: 2026-12-08},
+               {step: 内部指摘の修正, actual_start: 2026-12-09, actual_end: 2026-12-10}, {step: 客先レビュー, actual_start: 2026-12-11, status: レビュー中},
+               客先指摘の修正]}
+    - {phase: "1", area: 共通, scope: 共通, task: システム要件定義書の作成, deliverable: システム要件定義書, by: 業務の SE 1, start: 2026-11-16, end: 2027-01-22}
+    - {phase: "1", area: インフラ, scope: 基盤, task: 非機能要件の作成, deliverable: 非機能要件の一覧, by: アーキテクト, reviewer: 開発側の PM, start: 2026-11-02, end: 2027-01-15}
+    - {phase: "1", area: 共通, scope: 共通, task: 問合せの管理, deliverable: 問合せ一覧, person: 見本 次郎, start: 2026-10-01, end: 2027-01-29, steps: [],
+       actual_start: 2026-10-01}
+
+    # ---- 2 基本設計 ----
+    - {phase: "2", area: アプリ, scope: 受注, task: 受注の画面と機能の設計, deliverable: 基本設計書（受注の章）, by: 設計の SE 1, start: 2027-02-01, end: 2027-04-09}
+    - {phase: "2", area: アプリ, scope: 出荷, task: 出荷の画面と機能の設計, deliverable: 基本設計書（出荷の章）, by: 設計の SE 2, start: 2027-02-01, end: 2027-04-09}
+    - {phase: "2", area: アプリ, scope: 請求, task: 請求の画面と機能の設計, deliverable: 基本設計書（請求の章）, by: 設計の SE 3, start: 2027-02-15, end: 2027-04-23,
+       steps: [作成, 内部レビュー, 内部指摘の修正, 客先レビュー, 客先指摘の修正, 客先レビュー（2 回目）, 客先指摘の修正（2 回目）]}
+    - {phase: "2", area: アプリ, scope: 共通, task: 外部 IF の設計, deliverable: 外部 IF の仕様書, by: 設計の SE 4, start: 2027-02-15, end: 2027-04-23}
+    - {phase: "2", area: インフラ, scope: 基盤, task: 基盤の設計, deliverable: 基盤の設計書, by: インフラの SE, reviewer: アーキテクト, start: 2027-02-01, end: 2027-04-16}
+    - {phase: "2", area: インフラ, scope: 基盤, task: 運用の設計, deliverable: 運用の設計書, by: インフラの SE, start: 2027-03-01, end: 2027-04-30}
+
+    # ---- 3 実装（開発・単体テスト）----
+    - {phase: "3", area: アプリ, scope: 受注, task: 受注の実装と単体テスト, deliverable: ソースと単体テストの結果（受注）, by: 開発者 1, reviewer: 開発のリーダー, start: 2027-04-12, end: 2027-07-30,
+       steps: [作成, 内部レビュー, 内部指摘の修正]}
+    - {phase: "3", area: アプリ, scope: 出荷, task: 出荷の実装と単体テスト, deliverable: ソースと単体テストの結果（出荷）, by: 開発者 2, reviewer: 開発のリーダー, start: 2027-04-12, end: 2027-07-30,
+       steps: [作成, 内部レビュー, 内部指摘の修正]}
+    - {phase: "3", area: アプリ, scope: 請求, task: 請求の実装と単体テスト, deliverable: ソースと単体テストの結果（請求）, by: 開発者 3, reviewer: 開発のリーダー, start: 2027-05-03, end: 2027-08-27,
+       steps: [作成, 内部レビュー, 内部指摘の修正]}
+    - {phase: "3", area: インフラ, scope: 基盤, task: 環境の構築, deliverable: 環境の構築の記録, by: インフラの SE, start: 2027-04-01, end: 2027-06-30, steps: []}
+
+    # ---- 4 テスト ----
+    - {phase: "4", area: 共通, scope: 共通, task: 結合テスト, deliverable: 結合テストの結果, by: テストのリーダー, start: 2027-08-02, end: 2027-09-30}
+    - {phase: "4", area: 共通, scope: 共通, task: 総合テスト, deliverable: 総合テストの結果, by: テストのリーダー, start: 2027-10-01, end: 2027-11-12}
+    - {phase: "4", area: 共通, scope: 共通, task: 受入テストの支援, deliverable: 受入テストの記録, by: 開発側の PM, start: 2027-11-15, end: 2027-11-30, steps: []}
+
+    # ---- 5 移行 ----
+    - {phase: "5", area: 共通, scope: 移行, task: 移行の計画, deliverable: 移行計画書, by: 移行の SE, start: 2027-10-01, end: 2027-10-29}
+    - {phase: "5", area: 共通, scope: 移行, task: 移行の予行, deliverable: 予行の結果, by: 移行の SE, start: 2027-11-01, end: 2027-12-10, steps: [作成, 内部レビュー, 客先レビュー]}
+    - {phase: "5", area: 共通, scope: 移行, task: 本番の移行, deliverable: 移行の結果, by: 移行の SE, start: 2027-12-27, end: 2028-01-07, steps: []}

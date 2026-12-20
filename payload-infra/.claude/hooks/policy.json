@@ -2,7 +2,7 @@
   "_doc": "インフラの担当（Subagent の name = hooks の agent_type）ごとに書いてよいパス。fnmatch の形（* は / をまたぐ）",
   "never": ["*.tfstate", "*.tfstate.*", "*.tfvars", ".env", ".env.*", ".terraform/*"],
   "agents": {
-    "infra-architect": ["infra.yaml", "docs/*"],
+    "infra-architect": ["infra.yaml"],
     "iac-engineer": ["envs/*", "modules/*"],
     "deploy-engineer": [".github/workflows/*", "docs/runs/*"],
     "infra-reviewer": []

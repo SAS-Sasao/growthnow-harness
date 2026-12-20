@@ -220,6 +220,8 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
         hidden_cols = {c for c, w in widths.items() if c and w == 0}
         last_used = 0
         e1 = e2 = e5 = 0
+        maxc = ws.max_column   # 右のセルを読むのに ws.cell を使うと、無いセルを作って max_column が延びる
+        vals = {(c.row, c.column): c.value for row in ws.iter_rows() for c in row if c.value is not None}
         for row in ws.iter_rows():
             for cell in row:
                 v = cell.value
@@ -231,6 +233,8 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                     rep.fatal("E4", f"{sh} {cell.coordinate}", "結合したセルの左上以外に値があり、表示されない")
                     continue
                 if r in hidden_rows or c in hidden_cols or not isinstance(v, str):
+                    continue
+                if cell.data_type == "f":   # 数式: 見えるのは計算の結果で、式の文字（=IF(…)）ではないので、文字の長さでは測らない
                     continue
                 samples(rep, f"{sh} {cell.coordinate}", v)
                 al = cell.alignment
@@ -257,7 +261,14 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                 if need > avail * 1.05 + 1:
                     m = anchors.get((r, c))
                     nxt = (m.max_col if m else c) + 1
-                    neighbor = ws.cell(row=r, column=nxt).value
+                    # 左寄せの文字は、右の空いたセルへはみ出して見える（Excel は値のあるセルの手前で止める）。はみ出しで入るなら崩れでない
+                    if (al.horizontal or "general") in ("general", "left") and not al.indent:
+                        while nxt <= maxc and (r, nxt) not in anchors and (r, nxt) not in inner and vals.get((r, nxt)) in (None, ""):
+                            avail += widths.get(nxt, widths.get(0, 8.43))
+                            nxt += 1
+                        if need <= avail * 1.05 + 1:
+                            continue
+                    neighbor = vals.get((r, nxt))
                     e1 += 1
                     if e1 <= 15:
                         if neighbor not in (None, ""):
@@ -739,7 +750,9 @@ def targets(root: pathlib.Path, files: list[str] | None) -> list[pathlib.Path]:
         p = pathlib.Path(f)
         p = p if p.is_absolute() else root / p
         if p.is_dir():
-            out += sorted(x for x in p.rglob("*") if x.suffix.lower() in KINDS and not x.name.startswith("~$"))
+            # 名前が _ で始まるフォルダ（人が直した文書の置き場所 _incoming/ など）は生成物ではないので見ない
+            out += sorted(x for x in p.rglob("*") if x.suffix.lower() in KINDS and not x.name.startswith("~$")
+                          and not any(s.startswith("_") for s in x.relative_to(p).parts[:-1]))
         elif p.exists() and p.suffix.lower() in KINDS:
             out.append(p)
     return out

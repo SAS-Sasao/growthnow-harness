@@ -1,17 +1,21 @@
-# 環境の設計（infra-architect が書く）。値には出典（アプリのリポジトリの NF・技術スタックの ID）を付ける
+# 環境の設計（infra-architect が書く）。値はアプリのリポジトリのインフラ設計（docs/02-design/07-infra/infra-design.yaml）を写す。
+# 出典（source）はインフラ設計の行の ID（ENV-NN・NW-NN・SV-NN など）。インフラ設計に無い値はここで決めず open_questions に回す
 meta:
   title: 環境の設計
   app_repo: "{{REPO}}"
   app_spec_version: null       # 読んだアプリの版（spec/vN）
+  app_design: docs/02-design/07-infra/infra-design.yaml   # 写す元（アプリのリポジトリ）
 environments:
   poc:
     platform: vercel+neon
+    env_id: null               # インフラ設計の環境の ID（ENV-NN）
     approval: none             # PoC は承認なしで反映してよい
     app: {framework: null, region: null}
     database: {engine: postgresql, version: null, branch_per_pr: true}
-    source: []                 # 例: [NF-03, TS-02]
+    source: []                 # 例: [ENV-01, SV-07]（インフラ設計の行の ID）
   aws:
     platform: aws
+    env_id: null               # インフラ設計の環境の ID（ENV-NN）
     approval: production       # GitHub の environment。人の承認
     region: ap-northeast-1     # 仮
     account_role_var: AWS_ROLE_ARN   # OIDC のロール ARN を入れる vars の名前

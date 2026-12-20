@@ -21,6 +21,8 @@ claude      # 起動して /infra-team
 
 vars が無い環境の plan は validate までで止まり、反映の job は動かない。
 
+手元の道具（AWS CLI v2・Terraform・Node.js・Vercel CLI・Neon CLI）は `python3 tools/tool_check.py check --env all` で確かめる。足りなければ `plan` で何をどこへ入れるかを見て、承認してから `install --tool … --yes`（sudo なし・利用者の場所・署名を確かめてから）。認証は人が設定する。
+
 ## 確かめていないこと
 
 - IaC を何で書くか（cc-sier の N41 で未決。Terraform は仮置き）
@@ -28,3 +30,6 @@ vars が無い環境の plan は validate までで止まり、反映の job は
 - Neon の Terraform のプロバイダに公式のものがあるか
 - PoC の state の置き場所（HCP Terraform・S3・pg の backend のどれにするか）
 - workflow（infra-plan・infra-apply）は一度も動かしていない
+- 反映の後にアプリのリポジトリの環境の記録（`docs/00-project/environments.yaml`）を直す PR を `gh` で出す手順は、一度も動かしていない
+- Terraform のプロバイダの環境変数の名前（`VERCEL_API_TOKEN`）は公式の文書で確かめていない。Vercel CLI の名前は `VERCEL_TOKEN`（https://vercel.com/docs/cli/global-options）で別のもの
+- `tools/tool_check.py install` は手元の仮の HOME（WSL の Ubuntu・x86_64）でだけ試した。AWS CLI の公開鍵の期限は 2027-07-01（切れたら公式の文書の新しい鍵に差し替える）

@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>オーナーに判断してほしいこと（2026-12-20 夜の作業の後） — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+nav{position:sticky;top:1.5rem;align-self:start;font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:.35rem 0}
+nav a{text-decoration:none;color:var(--text)}
+nav a:hover{color:var(--accent)}
+main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
+main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
+p,li{max-width:40em}
+table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
+code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+.docs{list-style:none;padding:0}
+.docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
+.docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
+.docs p{margin:.25rem 0 0;color:var(--muted)}
+main{min-width:0}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}nav{position:static}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
+.term-kind{font-weight:700;letter-spacing:.02em}
+.term-shell .term-kind{color:#8fb8de}
+.term-claude .term-kind{color:#e3b866}
+.term-where{color:#8b96a3}
+.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy:hover{border-color:#8b96a3;color:#fff}
+.term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
+.term-copy.done{color:#9fd3a6;border-color:#5d8f66}
+.term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
+.term code{background:none;padding:0;color:inherit;font-size:inherit}
+.term .ln{display:block;white-space:pre}
+.term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
+.term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
+.term .cont{padding-left:1.15em}
+.term .cm{color:#7d8794}
+.term .ph{color:#f0c987}
+.file{margin:1.25rem 0 1.5rem;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.file-bar{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--muted);background:var(--code)}
+.file-bar .term-copy{color:var(--muted);border-color:var(--rule)}
+.file pre{margin:0;border-radius:0}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:var(--muted);margin:-.5rem 0 1.5rem}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.legend .k-shell::before{background:#8fb8de}
+.legend .k-claude::before{background:#e3b866}
+@media print{.term-copy{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+<div class="toc">
+<ul>
+<li><a href="#s-1-今夜やったこと">1. 今夜やったこと</a></li>
+<li><a href="#s-2-判断してほしいこと">2. 判断してほしいこと</a></li>
+<li><a href="#s-3-仮で決めて進めたこと">3. 仮で決めて進めたこと</a></li>
+<li><a href="#s-4-次の検討">4. 次の検討</a></li>
+<li><a href="#s-5-確かめていないこと">5. 確かめていないこと</a></li>
+</ul>
+</div>
+
+</nav>
+<main>
+<h1 id="s-オーナーに判断してほしいこと-2026-12-20-夜の作業の後">オーナーに判断してほしいこと（2026-12-20 夜の作業の後）</h1>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>作成日</td>
+<td>2026-12-20（夜）</td>
+</tr>
+<tr>
+<td>読む人</td>
+<td>オーナー</td>
+</tr>
+<tr>
+<td>対象</td>
+<td>汎用版 0.3.0（作業中）と試しの案件</td>
+</tr>
+<tr>
+<td>元にしたもの</td>
+<td>夜間の各担当の判断の記録・障害管理の設計の案・オーナーの指摘の一覧</td>
+</tr>
+</tbody>
+</table>
+<p>夜の間に進めた結果と、オーナーに決めていただきたいことをまとめました。急ぎのものから順に並べています。各項目の「推奨」は作った側の案で、決まるまでは推奨の形で動いています。変更の中身は<a href="./changelog.html">改版の記録</a>、使い方は<a href="./runbook.html">実行手順書</a>をご覧ください。</p>
+<h2 id="s-1-今夜やったこと">1. 今夜やったこと</h2>
+<p>指摘ごとの状態です。「一部」は、残りを 2 章の判断に回したものです。</p>
+<table>
+<thead>
+<tr>
+<th>指摘</th>
+<th>状態</th>
+<th>番号</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PJ 計画書の WBS は大日程だけ、詳細は Excel</td>
+<td>できた</td>
+<td>54</td>
+</tr>
+<tr>
+<td>根拠を文書名と No. で示す</td>
+<td>一部（反映先・行き先の列は ID のまま。2 章）</td>
+<td>55</td>
+</tr>
+<tr>
+<td>人が手で直した文書の取り込み</td>
+<td>一部（取り込めるのは文字の直しだけ。2 章）</td>
+<td>56</td>
+</tr>
+<tr>
+<td>背景・目的を文章にする</td>
+<td>できた</td>
+<td>57</td>
+</tr>
+<tr>
+<td>「いまの困りごと」を「課題」に</td>
+<td>できた</td>
+<td>58</td>
+</tr>
+<tr>
+<td>機能ごとの状態は Excel、スライドは参照だけ</td>
+<td>できた</td>
+<td>59</td>
+</tr>
+<tr>
+<td>決定の記録は要約だけ、全件は Excel</td>
+<td>できた</td>
+<td>60</td>
+</tr>
+<tr>
+<td>「全量は問合せ一覧を参照」の記載</td>
+<td>できた</td>
+<td>61</td>
+</tr>
+<tr>
+<td>見積の前提（何画面・何機能分）と承認後の増加の扱い</td>
+<td>できた</td>
+<td>62</td>
+</tr>
+<tr>
+<td>画面遷移図をシステム要件定義書に入れる</td>
+<td>できた</td>
+<td>63</td>
+</tr>
+<tr>
+<td>メニュー・検索と一覧の画面の抜け</td>
+<td>できた（点検表の中身は 2 章）</td>
+<td>64</td>
+</tr>
+<tr>
+<td>機能要件の種類「画面」をやめる</td>
+<td>できた</td>
+<td>65</td>
+</tr>
+<tr>
+<td>機能要件を業務単位でまとめる</td>
+<td>できた</td>
+<td>66</td>
+</tr>
+<tr>
+<td>全成果物に改版履歴</td>
+<td>できた</td>
+<td>67</td>
+</tr>
+<tr>
+<td>冒頭の「この文書について」</td>
+<td>できた</td>
+<td>68</td>
+</tr>
+<tr>
+<td>システム要件定義書をサブシステムごとに分ける</td>
+<td>できた</td>
+<td>69</td>
+</tr>
+<tr>
+<td>文書どうしの関連の図</td>
+<td>できた</td>
+<td>70</td>
+</tr>
+<tr>
+<td>各文書の「この成果物の位置づけ」</td>
+<td>できた（図の畳み方は 2 章）</td>
+<td>71</td>
+</tr>
+<tr>
+<td>WBS の Excel の様式・集計・L5・フェーズ別のシート</td>
+<td>できた（左の表の幅は 2 章）</td>
+<td>72〜75</td>
+</tr>
+<tr>
+<td>目次を 3 階層に</td>
+<td>できた</td>
+<td>76</td>
+</tr>
+<tr>
+<td>PJ 計画書の運営の章</td>
+<td>できた</td>
+<td>77</td>
+</tr>
+<tr>
+<td>PJ 計画書の最初に受託側の目標と達成基準</td>
+<td>できた</td>
+<td>78</td>
+</tr>
+<tr>
+<td>頁を表だけ・絵だけにしない</td>
+<td>できた</td>
+<td>79</td>
+</tr>
+<tr>
+<td>PJ 計画書の文書管理の章</td>
+<td>できた</td>
+<td>80</td>
+</tr>
+<tr>
+<td>見積の単金と作業日数のモード</td>
+<td>できた（算出と計画の差は 2 章）</td>
+<td>27</td>
+</tr>
+<tr>
+<td>基本設計を一覧と個別の設計書に分ける</td>
+<td>できた</td>
+<td>82</td>
+</tr>
+<tr>
+<td>総合テスト計画・結合テスト仕様書・単体テスト仕様書</td>
+<td>できた</td>
+<td>83</td>
+</tr>
+<tr>
+<td>移行計画</td>
+<td>できた</td>
+<td>84</td>
+</tr>
+<tr>
+<td>設計以降の WBS を設計の単位で細かくする</td>
+<td>一部（粗い行の扱いは 2 章）</td>
+<td>85</td>
+</tr>
+<tr>
+<td>WBS・課題・リスク・障害を Issue × Projects で管理</td>
+<td>未着手（障害管理の設計の案だけ。4 章）</td>
+<td>86</td>
+</tr>
+<tr>
+<td>インフラ方針書・インフラ設計書・デプロイのモード・道具の確かめ（AWS・Vercel・Neon の CLI）</td>
+<td>できた</td>
+<td>88〜90</td>
+</tr>
+<tr>
+<td>基本設計を 1 業務（受注・在庫・○○マスタ）でまとめ、1 件 1 ファイルは詳細設計書にする</td>
+<td>作業中（0.3.0 の後に入れる）</td>
+<td>91</td>
+</tr>
+<tr>
+<td>概念データモデル（要件定義）・論理 ER（基本設計）・物理 ER とテーブル定義（詳細設計）</td>
+<td>作業中（0.3.0 の後に入れる）</td>
+<td>92</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s-2-判断してほしいこと">2. 判断してほしいこと</h2>
+<h3 id="s-2-1-見積-規模からの算出と計画の差">2.1 見積: 規模からの算出と計画の差</h3>
+<ul>
+<li><strong>決めること</strong>: 試しの案件の見積を、計画の値（2,526 人日・1 億 5,723 万円）と規模からの算出のどちらで説明するか。算出は既定の作業日数で 1,410.1 人日、試しの単金で 1,619.5 人日です。</li>
+<li><strong>選択肢</strong>: (a) 計画の値を正とし、算出は参考として差の理由を書く (b) 算出に合わせて計画を見直す (c) 作業日数の既定値を計画に合うよう調整する</li>
+<li><strong>推奨</strong>: (a)。差の主な理由は、PJ 管理を作業の 12% と数える算出に対して計画は PM・PMO を全期間で数えていること（456 人日）、稼働後の支えが 60 人日と 240 人日で違うことです。(c) は根拠の無い合わせ込みになります。作業日数の既定値はすべて架空の目安なので、社の標準や過去の実績があれば差し替えたいです。</li>
+<li><strong>止まるもの</strong>: 試しの案件の見積の章の説明文と、GrowthNow で算出を使うかどうか。</li>
+</ul>
+<h3 id="s-2-2-インフラの値の原本を-アプリのリポジトリの設計-1-つにしたこと">2.2 インフラの値の原本を、アプリのリポジトリの設計 1 つにしたこと</h3>
+<ul>
+<li><strong>決めること</strong>: インフラの値（環境・ネットワーク・権限など）の原本をどこに置くか。</li>
+<li><strong>選択肢</strong>: (a) アプリのリポジトリのインフラ設計の原本 1 つ（いま） (b) インフラのリポジトリの設定を原本にし、アプリ側には生成物だけ置く</li>
+<li><strong>推奨</strong>: (a)。要件・設計とつながったまま、二重の設計になりません。代わりに、インフラのチームが値を変えるたびにアプリのリポジトリへ PR が要ります。</li>
+<li><strong>止まるもの</strong>: インフラのチームの Skill の作り。(b) にすると担当 2 つの材料が変わります。</li>
+</ul>
+<h3 id="s-2-3-WBS-設計以降に残っている人の粗い行-29-行">2.3 WBS: 設計以降に残っている人の粗い行 29 行</h3>
+<ul>
+<li><strong>決めること</strong>: 試しの WBS の設計・実装・テストにある、基本設計書の章ごとの粗い行 29 行を、設計の単位の行を入れたときにどうするか。</li>
+<li><strong>選択肢</strong>: (a) 消して設計の単位の行に置き換える (b) まとめの行として残す</li>
+<li><strong>推奨</strong>: 実績の入っていない行は (a)、実績のある行は (b)。道具は既存の行を自動では消さないので、人が選んで消します。29 行に実績が入っているかは確かめていません。</li>
+<li><strong>止まるもの</strong>: 試しの案件の WBS の作り直し。</li>
+</ul>
+<h3 id="s-2-4-コードレビューの担当">2.4 コードレビューの担当</h3>
+<ul>
+<li><strong>決めること</strong>: 実装の L5「コードレビュー」の担当を誰にするか。いまは WBS のレビュー担当の既定（試しでは PM）です。</li>
+<li><strong>選択肢</strong>: (a) PM のまま (b) 実装のリーダーにする（行か工程ごとの既定で書く）</li>
+<li><strong>推奨</strong>: (b)。コードを読むのは実装のリーダーが自然です。あわせて、詳細設計に客先レビューを入れない既定でよいかもご確認ください（入れる会社もあります）。</li>
+<li><strong>止まるもの</strong>: 設計以降の WBS の担当の列。</li>
+</ul>
+<h3 id="s-2-5-根拠を-ID-のまま残した列">2.5 根拠を ID のまま残した列</h3>
+<ul>
+<li><strong>決めること</strong>: 問合せ一覧と要件定義書の「反映先」（各 130 件ほど）、RFP 対応表の「行き先」を名前で出すか。</li>
+<li><strong>選択肢</strong>: (a) 名前で出す（表が縦に伸びます） (b) ID のまま、HTML では名前へのリンクにする</li>
+<li><strong>推奨</strong>: (b)。1 行に ID が複数並ぶ列なので、名前にすると読みにくくなります。あわせて、決定の記録と問合せ一覧の Excel に「No.」の列を足すかもご判断ください（いまは「No.4」を ID の番号で探します。足すことを推奨します）。</li>
+<li><strong>止まるもの</strong>: 55 の残り。</li>
+</ul>
+<h3 id="s-2-6-WBS-の-Excel-左の表の幅">2.6 WBS の Excel: 左の表の幅</h3>
+<ul>
+<li><strong>決めること</strong>: 開いたとき、日付と状況の列を畳んだ状態にするか。</li>
+<li><strong>選択肢</strong>: (a) 開いたまま（左の表が画面の約 5 割） (b) 既定で畳む（3 割台）</li>
+<li><strong>推奨</strong>: (b)。「線表が見えない」という指摘に一番効きます。畳んだ列は Excel の「＋」で開けます。</li>
+<li><strong>止まるもの</strong>: WBS の Excel の既定の見え方。</li>
+</ul>
+<h3 id="s-2-7-試しの案件の短い呼び名の案">2.7 試しの案件の短い呼び名の案</h3>
+<ul>
+<li><strong>決めること</strong>: WBS のチーム・担当者の列に出す短い呼び名（8 字まで）を、関係者の一覧の新しい項目として持つか。</li>
+<li><strong>選択肢</strong>: (a) 新しい項目で持つ（案は下の 6 件） (b) 図の箱の名前を 8 字に縮める</li>
+<li><strong>推奨</strong>: (a)。図の箱の名前は 20 字まで使っているので、縮めると図の読みやすさが落ちます。(a) なら左の表がさらに 3〜4 ポイント狭くなります。</li>
+<li><strong>案</strong>: 物流センターの事務 → 物流の事務／品質保証・薬事の部署 → 品質保証・薬事／発注元の情報システム部 → 発注元の情シス／開発側の要件定義チーム → 要件定義チーム／開発側の設計・実装チーム → 設計・実装チーム／預託在庫の補充を決める営業 → 預託の営業</li>
+<li><strong>止まるもの</strong>: 試しの案件への反映（案はまだ試しの案件に入れていません）。</li>
+</ul>
+<h3 id="s-2-8-共通の画面の点検表の中身">2.8 共通の画面の点検表の中身</h3>
+<ul>
+<li><strong>決めること</strong>: どの案件にも要る画面として点検する 9 項目でよいか。メニュー・検索と一覧・詳細の照会・マスタの保守・利用者と権限・通知・ログイン・操作の記録の照会・取り込みの結果です。</li>
+<li><strong>選択肢</strong>: (a) 9 項目のまま (b) パスワードの変更・お知らせ・ヘルプ・エラーの画面も入れる</li>
+<li><strong>推奨</strong>: (a)。公的な出典は無く、作った側がまとめた通例です。試しの案件では警告 7 件が画面を 11 足して 0 件になりました。</li>
+<li><strong>止まるもの</strong>: 画面一覧の抜けの警告の数。</li>
+</ul>
+<h3 id="s-2-9-テストの点検表が共通フレームと未照合">2.9 テストの点検表が共通フレームと未照合</h3>
+<ul>
+<li><strong>決めること</strong>: 全体テスト計画書の記載事項の一覧を、共通フレーム 2013・ISO/IEC/IEEE 29119-3 と照合するか。移行計画の点検表は非機能要求グレードの移行性と照合済みです。</li>
+<li><strong>選択肢</strong>: (a) 照合してから使う (b) 「作った側の判断」と明記して使う</li>
+<li><strong>推奨</strong>: 共通フレーム 2013 との照合だけは行う（入手できるため）。29119-3 は原文が有償なので (b)。</li>
+<li><strong>止まるもの</strong>: 全体テスト計画書の記載事項の根拠の説明。</li>
+</ul>
+<h3 id="s-2-10-インフラの点検表の出典">2.10 インフラの点検表の出典</h3>
+<ul>
+<li><strong>決めること</strong>: インフラ方針書の点検表（大項目 10・小項目 28）を、自前のまま使うか。IPA の項目との対応は作った側の判断で、AWS Well-Architected とは照合していません。</li>
+<li><strong>選択肢</strong>: (a) 自前のまま (b) Well-Architected と照合して差し替える</li>
+<li><strong>推奨</strong>: (a) で始め、照合は次の作業に回す。点検表を差し替えるだけで検査とスライドが追従します。</li>
+<li><strong>止まるもの</strong>: インフラ方針書の網羅の根拠。</li>
+</ul>
+<h3 id="s-2-11-デプロイの-GitHub-の-environment-名と変数名">2.11 デプロイの GitHub の environment 名と変数名</h3>
+<ul>
+<li><strong>決めること</strong>: AWS へのデプロイで使う environment の名前（いまは仮に production）と変数の名前（仮に AWS_DEPLOY_ROLE_ARN）。</li>
+<li><strong>選択肢</strong>: (a) 仮の名前のまま (b) 案件のリポジトリを作るときに決める</li>
+<li><strong>推奨</strong>: (b)。あわせて、デプロイしてよいかの判定は環境の記録だけを見ているため、記録と実物がずれると通ってしまう点をご承知おきください。</li>
+<li><strong>止まるもの</strong>: AWS へのデプロイの初回。</li>
+</ul>
+<h3 id="s-2-12-結合テスト仕様書の-Excel-の印刷の形">2.12 結合テスト仕様書の Excel の印刷の形</h3>
+<ul>
+<li><strong>決めること</strong>: パターンと期待値のシート（前提・手順・入力・期待値と、記入する結果・確認日・確認者の 9 列）の印刷の形。</li>
+<li><strong>選択肢</strong>: (a) いまの形（1 パターン 1 行・A4 横・幅 1 頁に縮める・見出しの行を各頁に） (b) A3 横 (c) 1 パターン 1 枚のカード</li>
+<li><strong>推奨</strong>: (a)。ただし計算では約 7 割に縮みます。印刷して読んでいないので、文字が小さすぎれば (b) にします。</li>
+<li><strong>止まるもの</strong>: 結合テストの記入の運用。</li>
+</ul>
+<h3 id="s-2-13-手で直した文書の取り込みの危うさ">2.13 手で直した文書の取り込みの危うさ</h3>
+<ul>
+<li><strong>決めること</strong>: 次の 3 点をこのまま受け入れるか。①名前と図の箱の名前が同じ文字だと、どちらの直しか決まらず「候補が複数」になる（試しで 1 件）。②取り込んだ文書を Git に残すので、取り込むたびに数 MB 増える。③原本より古い文書を取り込むと、直しを元に戻す案が出る。古さを見つけられるのは PowerPoint だけ。</li>
+<li><strong>選択肢</strong>: (a) このまま (b) 取り込んだ文書を Git に入れず、取り込みの案だけ残す (c) 生成器に「この文字はどの項目から」を埋め込む（大工事）</li>
+<li><strong>推奨</strong>: (a) で使い始め、候補が複数になる件数が多ければ (c)。容量が気になれば (b)。</li>
+<li><strong>止まるもの</strong>: 取り込みを実際の案件で使うこと。</li>
+</ul>
+<h3 id="s-2-14-位置づけの図の畳み方">2.14 位置づけの図の畳み方</h3>
+<ul>
+<li><strong>決めること</strong>: 文書が増えて図があふれるとき、隣でないフェーズの列を縦書きの細い列に畳む形でよいか。それでも入らなければ、直接つながる箱と線だけにします。</li>
+<li><strong>選択肢</strong>: (a) いまの形 (b) 位置づけの図から一部の文書（インフラなど）を外す</li>
+<li><strong>推奨</strong>: (a)。線はこの文書に出入りするものだけにしたので、位置づけの図の線の交差の警告は 0 件になりました。ほかの成果物どうしのつながりは成果物一覧の図で見ます。</li>
+<li><strong>止まるもの</strong>: なし（見た目の判断）。</li>
+</ul>
+<h2 id="s-3-仮で決めて進めたこと">3. 仮で決めて進めたこと</h2>
+<p>覆していただいて構いません。変えると作り直しが要るものだけ挙げます。</p>
+<ul>
+<li>遅延は暦日で数える（営業日ではない）</li>
+<li>実装の L5 の工数の比は 実装 4・単体テスト作成 2・単体テスト実施 2・コードレビュー 1・指摘の修正 1</li>
+<li>WBS の状況は人が入れる（実績の終了で自動で完了にしない）</li>
+<li>アプリとインフラは WBS の「領域」の列で分ける</li>
+<li>WBS の担当は「チーム」と「担当者」の 2 列</li>
+<li>遅延が 1 日以上なら赤字。上の段の遅延は自分の実績と予定の終了で決める</li>
+<li>成果物 ID は 全体テスト計画書 T01・総合テストの観点表 T02・結合テスト仕様書 T03・単体テスト仕様書 T04・移行計画書 P03・方式設計書 D01・設計の一覧 D11〜D18・個別の設計書 D21〜D26・インフラ I01・I02・I11・I12。障害管理表と品質の報告に T11・T12 を空けた</li>
+<li>結合テストは 1 シナリオ = 1 業務の流れ（機能のペアごとに起こす会社もあります）</li>
+<li>エンティティ定義書と単体テスト仕様書は 1 件 1 ファイル</li>
+<li>PJ の目標の必須の観点は 納期・範囲・品質・費用 の 4 つで、目標が無いとエラー</li>
+<li>文書管理のフォルダは レビュー依頼中・レビュー指摘対応済み・レビュー完了 の 3 つに固定（名前は変えられる）</li>
+<li>決定の記録の要約には、影響の広い上位 5 件を出す</li>
+<li>改版の記録に作成者の列は持たない（版・日付・変更の概要・承認者）</li>
+<li>サブシステムに分けるとき、共通の部分は全体の版に置き、全体の版の先頭に 0 章「サブシステムの構成」を足す（既存の章の番号は変えない）</li>
+<li>新しい道具（取り込み・見積の算出）は案件の入口の <code>/pj</code> に足さず、直接起動する</li>
+<li>試しの案件では、大日程の下の段と詳細な WBS が二重になる警告 8 件を残した（汎用版の説明書きが矛盾しているので、汎用版の側で決めたい）</li>
+<li>WBS の総合テストの行に短い名前を使うため、業務要件・非機能要件・観点に任意の <code>label</code>（20 字まで）を足しました。業務要件に <code>label</code> を書くと、業務要件を描く図の箱にも短い名前が出ます</li>
+<li>試しの案件で、業務「全体」の名前を短くした（スマホの幅で絞り込みの選択がはみ出すため。本来の直しは汎用版の画面の作りの側）</li>
+</ul>
+<h2 id="s-4-次の検討">4. 次の検討</h2>
+<h3 id="s-4-1-台帳を-GitHub-の-Issue-Projects-で持ち-Excel-へ同期する">4.1 台帳を GitHub の Issue × Projects で持ち、Excel へ同期する</h3>
+<p>WBS・課題・リスク・障害の 4 つの台帳で、同期の仕組みは共通にし、台帳ごとの違い（項目・選択肢・鍵・集計）を定義の YAML に持つ案です。初回は Excel から Issue・Projects へ取り込み、以降は Projects を正として日次で Excel へ書き出します。</p>
+<p>先に決める必要があるのは、<strong>いま正になっている原本（WBS の原本・リスクの原本）との関係</strong>です。原本を日次の写しにするのか、要件定義の間だけ原本を正にして承認の後に Projects へ移すのかで、検査と課題管理簿の作りが変わります。</p>
+<h3 id="s-4-2-障害管理の仕組み-設計の案の要約">4.2 障害管理の仕組み（設計の案の要約）</h3>
+<ul>
+<li><strong>障害の範囲</strong>: 確定したもの（承認・凍結・マージ済み）の誤りだけ。AI のループの中で出て直る赤いテストは数えません</li>
+<li><strong>状態</strong>: 9 つ（起票・受付済み・分析中・修正中・確認待ち・完了・却下・重複・保留）。修正の PR をマージしても Issue は閉じず、確認のテストが通ってから人が閉じます</li>
+<li><strong>分類</strong>: 障害管理区分（数える・数えない・移管の 10 区分）・重要度と優先度・発見工程・作り込み工程（修正の PR が変えたファイルの場所から機械で案を出す）・原因（ODC の欠陥タイプ）・影響の範囲</li>
+<li><strong>合図と値の分け方</strong>: Actions を動かす合図はラベル、集計する値は Projects の項目</li>
+<li><strong>修正の PR</strong>: 人がラベルを付けたら Actions が作ります。再現のテストを先に書くのが必須で、マージは人</li>
+<li><strong>横展開</strong>: 重大以上か上流の作り込みのときに必須。AI が候補を探し、探した範囲を書かせ、人が判定します</li>
+<li><strong>集計</strong>: 日次で障害管理表（Excel）へ。密度の分母は機能数を主にします。品質の目標値は試しで測ってから決めます</li>
+<li><strong>出力先</strong>: main に直接入れず、専用のブランチに積んで Pages で見せます。フェーズゲートの日だけ PR で取り込みます</li>
+<li><strong>入れ方</strong>: 段階 0（決め事）は PJ 計画書の承認まで、最小の形は結合テストの開始まで。AI の修正は試しで安定してから</li>
+</ul>
+<p>設計の案には、決めることが 18 件あります。急ぐのは次の 3 件です。</p>
+<table>
+<thead>
+<tr>
+<th>決めること</th>
+<th>推奨</th>
+<th>急ぐ理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>何を障害とするか</td>
+<td>確定したものの誤りだけ</td>
+<td>数え方の前提で、後から変えると集計が前後で比べられない</td>
+</tr>
+<tr>
+<td>Project の持ち主とトークン</td>
+<td>組織へ移す予定があれば最初から組織の Project と GitHub App</td>
+<td>後で持ち主を変えると作り直しになる見込み（未確認）</td>
+</tr>
+<tr>
+<td>全体テスト計画書と障害管理表の ID</td>
+<td>T の番号（T11・T12）にし、判定の基準は全体テスト計画書に置く</td>
+<td>ID を空けて待っている</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s-5-確かめていないこと">5. 確かめていないこと</h2>
+<ul>
+<li>本物の PowerPoint・Excel で、今夜の変更の後の文書を開いていない（LibreOffice と Chromium で見ただけ）。Excel の 2 色の塗りと列のグループの見え方も同じ</li>
+<li>結合テストの Excel を印刷していない（2.12 の 7 割は計算）</li>
+<li>サブシステムを 6 つに分けた場合の位置づけの図（3 つまで確かめた）</li>
+<li>見積の作業日数の既定値を実績と比べていない。差の理由（規模に依らない作業）も見込み</li>
+<li>WBS の粗い行 29 行に実績が入っているか（2.3）</li>
+<li>インフラの道具（Terraform など）を実際に動かしていない。デプロイの Actions も動かしていない</li>
+<li>インフラの文書（88〜90）は、試しの写しに架空の値を入れて LibreOffice で見ただけで、試しの案件にはまだ入れていない</li>
+<li>障害管理の設計は案だけで、汎用版でも試していない。数字（項目 24・状態 9・区分 10）が運用で多すぎないかも分からない</li>
+<li>共通の画面とテスト・インフラの点検表は、公的な出典と照合していない（2.8〜2.10）</li>
+</ul>
+</main>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.closest('.term, .file');
+    var lines = Array.prototype.map.call(box.querySelectorAll('.ln'), function (l) { return l.getAttribute('data-text'); });
+    var text = lines.filter(function (t) { return t !== null; }).join('\n');
+    var done = function () { b.textContent = 'コピーした'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('done'); }, 1600); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove(); done(); }
+  });
+});
+</script>
+</body>
+</html>

@@ -27,6 +27,7 @@ slides:
     title: システム化の範囲
 
   - type: table
+    lead: システムで扱う範囲（対象）と扱わない範囲（対象外）を 1 行ずつ示す。対象外の行には理由を書いた。根拠の列は、その範囲を決めた元の文書と節・頁である。
     title: "システム化の範囲: 対象 {count:_tag=^対象$} 項目・対象外 {count:_tag=^対象外$} 項目"
     label: システム化の範囲
     source: docs/01-requirements/01-requests/scope.yaml
@@ -45,32 +46,42 @@ slides:
   - type: chapter
     title: 機能要件
 
+  # 画面は機能要件の種類に入れず、想定の画面一覧（screens）に一本化した（2026-12-20 オーナー指摘）。{len:screens} は画面一覧の数
   - type: tally
-    title: "機能要件 {total} 件: {dist:kind}"
+    lead: 機能要件 {total} 件を、種類ごとに数えた。画面は機能要件に数えず、画面一覧に一本化した。TBD を含む要件は、まだ中身を詰め切っていないものである。
+    title: "機能要件 {total} 件: {dist:kind}。画面は想定 {len:screens}（画面一覧）"
     label: 機能要件の内訳
+    lead: 機能要件を種類（機能・帳票・データ・外部 IF）ごとに数え、未決を含むものを分けた。画面は機能要件に数えず、想定の画面一覧で別に数える。
     source: docs/01-requirements/03-system/functional-requirements.yaml
+    where: {status: "^(?!削除$)"}   # 消した行（ID を使い回さないため残す行）は数えない
     rows: kind
     cols: _tbd
-    row_order: [機能, 画面, 帳票, データ, 外部IF]
+    row_order: [機能, 帳票, データ, 外部IF]
     corner: 種類 ＼ 未決
     detail: DOC-R02 第 2 部（機能要件）
     source_label: functional-requirements.yaml
     covers: ["GUIDE:DD.9.1", "GUIDE:DD.9.1-*"]
 
+  # 業務単位（2026-12-20 オーナー指摘）: 業務 → 機能 → 処理概要 の順。業務は 機能 → 根拠の業務要件 → 業務 でたどる。
+  # 複数の業務にまたがる機能は業務の欄に全部の業務を書き、最初の業務の所に置く
   - type: table
-    title: "機能 {n} 件"
-    label: 機能
+    title: "機能 {n} 件（業務ごと）"
+    label: 機能（業務ごと）
+    lead: 機能を業務の順に並べた。業務の欄は、機能の根拠の業務要件が属する業務である。複数の業務で使う機能は業務を全部書き、最初の業務の所に置いた。
     source: docs/01-requirements/03-system/functional-requirements.yaml
-    where: {kind: "^機能$"}
+    where: {kind: "^機能$", status: "^(?!削除$)"}
+    by_process: docs/01-requirements/02-business/business-requirements.yaml
     columns:   # 説明を主に広く、ID は狭く右端（オーナー指摘 2026-12-19「説明に ID が目立つ・枠が縦長」）。量は付録
-      - {key: name, label: 機能, width: 2.7}
-      - {key: description, label: 説明, width: 6.4}
-      - {key: roles, label: 使う人, width: 2.4}
-      - {key: id, label: ID, width: 0.9}
-    detail: DOC-R02 第 2 部（機能要件）
-    source_label: functional-requirements.yaml（kind 機能）
+      - {key: _process, label: 業務, width: 1.8}
+      - {key: name, label: 機能, width: 2.5}
+      - {key: description, label: 処理概要, width: 5.3}
+      - {key: roles, label: 使う人, width: 2.0}
+      - {key: id, label: ID, width: 0.8}
+    detail: DOC-R02 第 2 部（機能要件）・システム要件定義書（Excel）の機能要件のシート（業務で絞り込める）
+    source_label: functional-requirements.yaml（kind 機能）と business-requirements.yaml の業務
 
   - type: screens         # 画面（想定）: 画面数の内訳（使う人 × 端末）・使う人 → 画面 → 機能・画面ごとの機能の一覧（オーナー指摘 2026-12-19）
+    lead: 想定する画面を、使う人 → 画面 → 機能のつながりで示す。画面の数と、どの人がどの画面を使うかを先に見る。
     label: 画面（想定）
     source: docs/01-requirements/03-system/functional-requirements.yaml
     path: screens
@@ -78,11 +89,20 @@ slides:
     source_label: functional-requirements.yaml の screens（SC-NN）
     covers: ["GUIDE:DD.8.2", "GUIDE:DD.8.2-*"]
 
+  # 画面の遷移図（2026-12-20 オーナー指摘）: メニュー → 各画面、検索と一覧 → 照会 → 登録・更新。遷移先（to）が無い画面は種類から推す（破線・推定）
+  - type: screen_flow
+    label: 画面の遷移（想定）
+    lead: 想定の画面がどの順に移るかを、左のログインとメニューから右へ並べた。実線は記載した遷移先、破線は画面の種類から推した遷移である。項目と細かな遷移は設計で決める。
+    source: docs/01-requirements/03-system/functional-requirements.yaml
+    path: screens
+    detail: DOC-R02 第 2 部（機能要件）・システム要件定義書（Excel）の画面の遷移のシート
+    source_label: functional-requirements.yaml の screens の to（無ければ種類から推定）
+
   - type: table
     appendix: true
     title: "機能の根拠と量 {n} 件"
     source: docs/01-requirements/03-system/functional-requirements.yaml
-    where: {kind: "^機能$"}
+    where: {kind: "^機能$", status: "^(?!削除$)"}
     columns:   # 業務要件（根拠）の列は名前が長く本編の枠を縦長にするので付録へ
       - {key: name, label: 機能, width: 2.6}
       - {key: br, label: 根拠の業務要件, width: 3.6}
@@ -90,6 +110,7 @@ slides:
       - {key: id, label: ID, width: 0.9}
 
   - type: table
+    lead: 帳票 {n} 件を、使う人と、帳票に出すものの組で示す。
     title: "帳票 {n} 件"
     label: 帳票
     source: docs/01-requirements/03-system/functional-requirements.yaml
@@ -104,6 +125,7 @@ slides:
     covers: ["GUIDE:DD.8.3", "GUIDE:DD.8.3-*"]
 
   - type: table
+    lead: 外部 IF {n} 件を、受けるものと渡すものの組で示す。問合せの列は、相手先に確かめている事柄である。
     title: "外部 IF {n} 件: 何をどの相手とやり取りするか"
     label: 外部 IF
     source: docs/01-requirements/03-system/functional-requirements.yaml
@@ -113,12 +135,13 @@ slides:
       - {key: name, label: 外部 IF, width: 3.4}
       - {key: inputs, label: 受けるもの, width: 3.0}
       - {key: outputs, label: 渡すもの, width: 3.0}
-      - {key: inquiry, label: 問合せ, width: 1.7}
-    detail: DOC-R02 第 2 部（機能要件）・DOC-D01 第 5 部（外部 IF）
+      - {key: inquiry, label: 問合せ, width: 1.7, ref: true}   # 問合せ一覧の番号（No.）で出す
+    detail: DOC-R02 第 2 部（機能要件）・DOC-D15 第 2 部（外部 IF 一覧）
     source_label: functional-requirements.yaml（kind 外部IF）
     covers: ["GUIDE:DD.8.4", "GUIDE:DD.8.4-*"]
 
   - type: table
+    lead: システムが持つデータ {n} 件を、中身と量の組で示す。量は移行と性能の見積もりの元になる。
     title: "データ {n} 件"
     label: データ
     source: docs/01-requirements/03-system/functional-requirements.yaml
@@ -128,7 +151,7 @@ slides:
       - {key: name, label: データ, width: 3.2}
       - {key: description, label: 中身, width: 5.2}
       - {key: volume, label: 量, width: 2.7}
-    detail: DOC-R02 第 2 部（機能要件）・DOC-D01 第 6 部（データ）
+    detail: DOC-R02 第 2 部（機能要件）・DOC-D17 第 2 部（エンティティ一覧）
     source_label: functional-requirements.yaml（kind データ）
     covers: ["GUIDE:DD.8.5", "GUIDE:DD.8.5-*"]
 
@@ -137,6 +160,8 @@ slides:
 
   # 扉の 1 枚だけ（区分ごとの件数と、TBD を含む件数）。全件は DOC-R11-IPA と HTML の DOC-R02 第 3 部
   - type: tally
+    toc: 非機能要件の件数
+    lead: 非機能要件 {total} 件を、分類ごとに数えた。項目ごとの値は非機能要求グレードの活用シートで読む。
     title: "非機能要件 {total} 件は DOC-R11-IPA（非機能要求グレード 活用シート）を見る。TBD を含むものは {count:_tbd=^TBD を含む$} 件"
     label: 非機能要件（扉）
     source: docs/01-requirements/03-system/nonfunctional-requirements.yaml
@@ -151,6 +176,7 @@ slides:
     covers: ["GUIDE:DD.12.1", "GUIDE:DD.13.1", "GUIDE:DD.13.1-*"]
 
   - type: table
+    lead: 移行性の要件 {n} 件を、目標と問合せの組で示す。
     title: "移行: 移行性の要件 {n} 件"
     label: 移行
     source: docs/01-requirements/03-system/nonfunctional-requirements.yaml
@@ -159,7 +185,7 @@ slides:
       - {key: id, label: ID, width: 0.9}
       - {key: requirement, label: 要件, width: 5.0}
       - {key: target, label: 目標, width: 4.4}
-      - {key: inquiry, label: 問合せ, width: 1.7}
+      - {key: inquiry, label: 問合せ, width: 1.7, ref: true}   # 問合せ一覧の番号（No.）で出す
     detail: DOC-R02 第 3 部（非機能要件）・DOC-P01 の WBS 6（移行）
     source_label: nonfunctional-requirements.yaml（移行性）
     covers: ["GUIDE:DD.13.2", "GUIDE:DD.13.2-*"]
@@ -168,6 +194,7 @@ slides:
     title: アーキテクチャと技術
 
   - type: arch
+    lead: システムの全体の構成を、層と部品のつながりで示す。
     source: docs/01-requirements/03-system/architecture.yaml
     users:   # kind: user（社内の人）・user_ext（社外の人）
       - {name: "社内の利用者（SH-01〜05）", kind: user, to: [AR-02]}
@@ -182,11 +209,14 @@ slides:
     labels: {}
 
   - type: compare
+    toc: 方式の比較
+    lead: 方式の案を観点ごとに比べた表である。
     source: docs/01-requirements/03-system/architecture.yaml
     ids: [AR-05, AR-07]
     detail: DOC-R02 第 4 部・第 5 部（技術スタックの案）
 
   - type: table
+    lead: 技術スタックの案 {n} 件を、層ごとに、状態と理由つきで示す。状態が案のものは、設計の段階で確定する。
     title: "技術スタックの案 {n} 件"
     label: 技術スタックの案
     source: docs/01-requirements/03-system/tech-stack.yaml
@@ -203,14 +233,16 @@ slides:
     title: 未決と問合せ
 
   - type: tally
+    lead: 問合せ {total} 件を、段階と種類の組み合わせごとに数えた。回答の期限が TBD の問合せは {count:due=TBD} 件である。中身は問合せ一覧で読む。
     title: "問合せ {total} 件: 状態は {dist:status}。回答の期限が TBD の問合せ {count:due=TBD} 件"
     label: 問合せの状況
     source: docs/01-requirements/shared/inquiries.yaml
     rows: stage
     cols: kind
     corner: 工程 ＼ 種類
-    detail: DOC-R02 第 7 部（未決と問合せ）・問合せの一覧（Excel）
+    detail: 全量は問合せ一覧 DOC-P11・DOC-R02 第 7 部（未決と問合せ）
     source_label: inquiries.yaml
 
   - type: appendix
+    lead: 本編の図・表の元になった詳細の表である。本編では件数や要点に絞ったものを、ここでは全件で示す。
     title: 付録 詳細の表

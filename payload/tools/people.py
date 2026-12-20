@@ -10,6 +10,7 @@
     pp.names(["SH-01", "SH-02"])      # -> ["営業", "営業事務"]
 
 呼び名は stakeholders.yaml の行の label → role → name の順（label は図に入る短い名前）。
+表の狭い列（WBS のチーム・担当者）は abbr → label → role → name の順（abbr は 8 字までの略した呼び名。任意）。
 """
 from __future__ import annotations
 
@@ -38,6 +39,18 @@ class People:
             return key
         order = ("label", "role", "name") if short else ("role", "label", "name")
         for k in order:
+            v = r.get(k)
+            if v and str(v).strip():
+                return str(v).strip()
+        return key
+
+    def abbr(self, pid) -> str:
+        """表の狭い列（WBS のチーム・担当者）の呼び名: abbr → label → role → name の順。知らない ID はそのまま。"""
+        key = str(pid or "").strip()
+        r = self.by_id.get(key)
+        if not r:
+            return key
+        for k in ("abbr", "label", "role", "name"):
             v = r.get(k)
             if v and str(v).strip():
                 return str(v).strip()

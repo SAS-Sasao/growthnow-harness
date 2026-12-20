@@ -60,7 +60,7 @@ RESERVED = {"集計", "休日", "出典と生成", DL.LIST_SHEET}
 # 列（1 から）。見える左の表の列、絞り込みと並べ替えの列（非表示・列のグループ）、線表の最初の列
 COLS = [("wbs", "WBS", 4), ("L1", "L1", 4.5), ("area", "領域", 5), ("L2", "L2", 4.5),
         ("L3", "L3", 4.5), ("L4", "L4", 4.5), ("L5", "L5 作業", 6), ("by", "チーム", 6.5), ("person", "担当者", 6.5),
-        ("status", "状況", 11),
+        ("status", "状況", 11),   # 「レビュー中」（5 字）が入る幅。7.5 では隣の日付に隠れる（2026-12-20 確かめ）
         ("ps", "予定の開始", 10), ("pe", "予定の終了", 10), ("as", "実績の開始", 10), ("ae", "実績の終了", 10),
         ("delay", "遅延（日）", 6)]
 # 見える面の L1〜L4・領域は自分の段の行にだけ書く（名前を右の空いた列へはみ出して読ませる）。絞り込み・並べ替えに使う値は、
@@ -82,6 +82,7 @@ DAY_W = 3.4                                       # 日の列の幅（2 桁の�
 MAX_TEXT_W = 28                                   # L5・チーム・担当者の列の幅の上限
 DATE_FMT = "yyyy/m/d"
 DATE_KEYS = ("ps", "pe", "as", "ae")
+FOLD_KEYS = ("status",) + DATE_KEYS   # 畳める列（開いたまま置く）
 SHORT_DATE = {"m/d": 6.5, "yy/m/d": 9}   # フェーズのシートの日付の見せ方と列の幅（セルの値は日付のまま。2026-12-20 リードの判断 70-l）
 NAME_HOLIDAYS = "休日一覧"
 NAME_MODE = "遅延の数え方"
@@ -527,6 +528,7 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     note = ("段は L1 = フェーズ・L2 = 作業範囲・L3 = タスク・L4 = 成果物・L5 = 作業。L1〜L4 の行は下の L5 の作業のまとめ"
             "（開始は最小・終了は最大・状況はまとめ。遅延はまとめの予定の終了と実績の終了の差）。"
             "線表の 1 行は上の段が予定、下の段が実績。行の左の＋／−で下の段を折りたためる。"
+            "状況と日付の 4 列は列の上の − で畳める（畳むと線表が左へ寄る）。"
             "段や名前で絞り込むときと、並べ替えた後に元の順へ戻すときは、遅延の右の＋で隠した列を開く。")
     width_left = sum(vis_w)
     nc = ws.cell(row=2, column=1, value=DL.hard_wrap(note, width_left * 0.9))
@@ -604,6 +606,9 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     for k, _, _ in HIDDEN:   # 1 列ずつ（column_dimensions.group は幅を先頭の列にそろえてしまう）
         d = ws.column_dimensions[L(k)]
         d.hidden, d.outline_level = True, 1
+    # 状況と日付の 4 列は開いた列のグループ（遅延の上の − で畳むと線表が左へ寄る。2026-12-20 リードの判断 70-p）
+    for k in FOLD_KEYS:
+        ws.column_dimensions[L(k)].outline_level = 1
     # ---- 状況と実績の食い違い（L5 の行だけ）・日付の前後が逆
     warnfill = dxf("warn")
     st, ae, as_ = f"${L('status')}{FIRST}", f"${L('ae')}{FIRST}", f"${L('as')}{FIRST}"

@@ -101,6 +101,11 @@ def test_Excel_は_WBS_番号と行のグループ_まとめの数式_遅延の�
     for k, _, _ in W.HIDDEN:
         d = ws.column_dimensions[L(k)]
         assert d.hidden and d.outline_level == 1 and d.width > 3
+    for k in W.FOLD_KEYS:   # 状況と日付の 4 列は開いたまま畳める列のグループ
+        d = ws.column_dimensions[W.L(k)]
+        assert not d.hidden and d.outline_level == 1
+    assert (ws.column_dimensions[W.L("delay")].outline_level or 0) == 0   # 遅延で 2 つのグループを分ける
+    assert ws.column_dimensions[W.L("status")].width == 11
     assert c["level"] == c["delay"] + 1 and W.G0 == c["order"] + 1
     rows = W.model(SAMPLE)["sheets"][0]["rows"]
     for i, row in enumerate(rows):

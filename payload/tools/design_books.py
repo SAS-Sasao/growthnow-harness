@@ -25,6 +25,7 @@ import urllib.parse
 
 import yaml
 
+import data_std  # データ設計の標準（共通カラム・履歴テーブル。オーナー指摘 2026-12-21）
 import doc_layout as DL
 import doc_map
 import doc_style as ST
@@ -39,7 +40,7 @@ NUM_RE = re.compile(r"-(?:[A-Z]{0,3})?(\d+)$")
 TYPE_RE = re.compile(r"^\s*(\w+)\s*(?:\((.*)\))?\s*$")
 TYPE_NAMES = {"string": "文字列", "integer": "整数", "int": "整数", "decimal": "小数", "number": "数値", "date": "日付",
               "timestamp": "日時", "datetime": "日時", "time": "時刻", "boolean": "真偽", "bool": "真偽", "enum": "区分",
-              "text": "文字列（長文）", "object": "まとまり", "array": "並び"}
+              "text": "文字列（長文）", "object": "まとまり", "array": "並び", "bigint": "整数（大）"}
 OPS = (("C", "作る"), ("R", "読む"), ("U", "更新"), ("D", "消す"))
 COMMON = "共通"
 COMMON_WORDS = ("全体", "横断", "共通")                    # この言葉を名前に含む要件の業務は、共通の基本設計書に入れる
@@ -731,8 +732,10 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
                 ("主キー", 20, "text"), ("外部キーの参照先", 26, "text"), (m.set_name("entities", "テーブル定義書"), 28, "link"), ("ID", 9, "id")]
         rows = []
         order = m.data_areas()
+        std = data_std.load_standard()
+        n_hist = 0
         for e in sorted(m.entities, key=lambda e: (order.index(m.area_of(e)), s(e.get("id")))):
-            at = [a for a in e.get("attributes") or [] if isinstance(a, dict)]
+            at = data_std.physical_attributes(e, std)
             refs = []
             for a in at:
                 en, col = _fk(a)
@@ -742,7 +745,15 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
             rows.append([list_no(e.get("id")), s(e.get("table")) or "—", s(e.get("name")), m.area_of(e)[1], str(len(at)),
                          "・".join(s(a.get("column")) or s(a.get("name")) for a in at if a.get("pk")) or "—", "\n".join(refs) or "—",
                          _link(m, "entities", e.get("id")), s(e.get("id"))])
-        note = "並びは主題領域ごと。物理 ER 図も主題領域ごとに 1 枚。表の作成の文（DDL）は、この定義から機械で作る（詳細設計の終わり）。"
+            h = data_std.history_table(e, std)
+            if h:   # 履歴テーブルは元のテーブルの次の行（定義は元のテーブルのテーブル定義書の「履歴テーブル」のシート）
+                n_hist += 1
+                rows.append(["", h["table"], h["name"], m.area_of(e)[1], str(len(h["attributes"]) + len(h["_common"])), "history_no", "—",
+                             _link(m, "entities", e.get("id")), s(e.get("id"))])
+        com = [s(c.get("name")) for c in std.get("common_columns") or [] if isinstance(c, dict)]
+        note = ("並びは主題領域ごと。物理 ER 図も主題領域ごとに 1 枚。表の作成の文（DDL）は、この定義から機械で作る（詳細設計の終わり）。"
+                f"列の数は、どのテーブルにも付く共通の列 {len(com)} 個（{'・'.join(com)}）を含む。"
+                + (f"履歴テーブル {n_hist} 個は、元のテーブルの次の行に置いた（直すたびに直した後の行の写しを足す）。" if n_hist else ""))
     elif view == "crud":
         ents = [s(e.get("name")) for e in m.entities] or list(dict.fromkeys(s(c.get("entity")) for c in m.crud()))
         cols = [("機能", 26, "text")] + [(e, max(8, min(14, 2 * len(e))), "mark") for e in ents]
@@ -1428,12 +1439,21 @@ def entity_book(m: Model, e: dict, path, rel, today, ver, d, map_model, project_
               [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("対象", m.ref(e.get("id"))), ("版", ver), ("更新日", today)],
               about_pairs(d), position_of(m, d, map_model))
     cons = [f"{s((m.concepts.get(c) or {}).get('name')) or c}（{c}）" for c in m.concepts_of(e)]
-    bk.kv("概要", "このテーブルが何のデータで、論理データモデルのどのエンティティ・どの主題領域に当たるかを示す。",
+    std = data_std.load_standard()
+    hist = data_std.history_of(e)
+    htab = data_std.history_table(e, std)
+    way = s(hist.get("way"))
+    hdesc = ({"履歴テーブル": f"履歴テーブル {htab['table'] if htab else ''}（直すたびに直した後の行の写しを足す）",
+              "版の行": f"版の行（適用開始・終了の列 {'・'.join(map(s, hist.get('columns') or []))} で同じキーの行を並べる）",
+              "持たない": f"持たない（{s(hist.get('reason')) or '理由が未記入'}）"}.get(way) or (way or "未記入"))
+    bk.kv("概要", "このテーブルが何のデータで、論理データモデルのどのエンティティ・どの主題領域に当たるか、履歴をどう持つかを示す。",
           [("テーブル", tbl or "—"), ("エンティティ", s(e.get("name"))), ("主題領域", m.area_of(e)[1]),
+           ("分類", data_std.entity_kind(e, m.concepts, m.areas) or "—"),
            ("元の概念のエンティティ", "・".join(cons) or "—"), ("説明", s(e.get("description")) or "—"),
-           ("テナントごとに分ける", "分ける" if e.get("tenant") else "分けない"), ("状態を持つ列", s(st.get("field")) or "—")], base=rel)
+           ("テナントごとに分ける", "分ける" if e.get("tenant") else "分けない"), ("状態を持つ列", s(st.get("field")) or "—"),
+           ("履歴の持ち方", hdesc)], base=rel)
     rows = []
-    for k, a in enumerate([x for x in e.get("attributes") or [] if isinstance(x, dict)], 1):
+    for k, a in enumerate(data_std.physical_attributes(e, std), 1):
         tname, digits, values = type_parts(a.get("type"))
         en, col = _fk(a)
         tgt = m.entity(en) if en else None
@@ -1443,8 +1463,10 @@ def entity_book(m: Model, e: dict, path, rel, today, ver, d, map_model, project_
             ref = f"{(s(tgt.get('table')) or s(tgt.get('name'))) if tgt else en}.{tcol}" + (f"（{s(tgt.get('name'))}）" if tgt else "")
         rows.append([str(k), s(a.get("column")) or "—", s(a.get("name")), tname or "—", digits or "—", "○" if a.get("pk") else "",
                      "○" if a.get("required") or a.get("pk") else "", ref or "—",
-                     "\n".join(x for x in (s(a.get("description")), f"{values} のどれか" if values else "") if x) or "—"])
-    bk.table("列", "列ごとに、型・桁・キー・必須と、参照先（外部キー）を示す。表の作成の文（DDL）はこの定義から機械で作る。",
+                     "\n".join(x for x in ("共通の列（全テーブル）。" + s(a.get("purpose")) if a.get("_common") else "",
+                                           s(a.get("description")), f"{values} のどれか" if values else "") if x) or "—"])
+    bk.table("列", "列ごとに、型・桁・キー・必須と、参照先（外部キー）を示す。末尾の共通の列（作成日時・更新日時など）はどのテーブルにも付く。"
+             "表の作成の文（DDL）はこの定義から機械で作る。",
              [("No.", 5, "short"), ("列", 16, "text"), ("属性（論理名）", 18, "text"), ("型", 10, "text"), ("桁", 7, "short"), ("主キー", 7, "short"),
               ("必須", 6, "short"), ("外部キーの参照先", 24, "text"), ("説明", 30, "text")], rows, base=rel)
     bk.table("状態の遷移", "状態がどこからどこへ移れるかを示す。ここに無い移り方は禁止で、単体テストで禁止も確かめる。",
@@ -1457,7 +1479,18 @@ def entity_book(m: Model, e: dict, path, rel, today, ver, d, map_model, project_
             crows.append([m.ref(c.get("fn"))] + ["●" if k in s(c.get("ops")) else "" for k, _ in OPS] + [_link(m, "functions", c.get("fn"))])
     bk.table("使う機能", "このテーブルを使う機能と、作る・読む・更新する・消すの別を示す（CRUD マトリックスのこの列）。",
              [("機能", 30, "text")] + [(n, 7, "mark") for _, n in OPS] + [(m.set_name("functions", "機能詳細設計書"), 34, "link")], crows, base=rel)
-    bk.finish(path, today, "本表はエンティティの定義（列・型・キー）と CRUD マトリックスの原本から作った。")
+    if htab:
+        hrows = []
+        for k, a in enumerate(htab["attributes"] + htab["_common"], 1):
+            tname, digits, values = type_parts(a.get("type"))
+            what = ("履歴の列。" + s(a.get("purpose"))) if a.get("_history") else ("共通の列。" + s(a.get("purpose"))) if a.get("_common") else "元のテーブルの列の写し"
+            hrows.append([str(k), s(a.get("column")) or "—", s(a.get("name")), tname or "—", digits or "—", "○" if a.get("column") == "history_no" else "",
+                          "○" if a.get("required") or a.get("_key") or a.get("column") == "history_no" else "", what])
+        bk.table("履歴テーブル", f"元のテーブルの行を登録・更新・削除するたびに、直した後の行の写しを {htab['table']} に 1 行足す。"
+                 "いつ・誰が・どのプログラムで・何を直したかを、元のテーブルのキーで引ける（外部キーは付けない。元の行が消えても残す）。",
+                 [("No.", 5, "short"), ("列", 16, "text"), ("属性（論理名）", 18, "text"), ("型", 10, "text"), ("桁", 7, "short"), ("主キー", 7, "short"),
+                  ("必須", 6, "short"), ("説明", 40, "text")], hrows, base=rel)
+    bk.finish(path, today, "本表はエンティティの定義（列・型・キー・履歴の持ち方）・データ設計の標準（共通の列）と CRUD マトリックスの原本から作った。")
 
 
 def unit_from(m: Model, src: str) -> str:

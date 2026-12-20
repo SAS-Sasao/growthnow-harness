@@ -1170,7 +1170,7 @@ def position_of(m: Model, d: dict, map_model: dict | None) -> str:
     if not lst:
         return ""
     head = (f"この文書は、{d.get('phase') or lst.get('phase') or ''}で{lst['name']}の 1 行ごとに作る個別の設計書である（1 件 1 ファイル）。" if ea else
-            f"この文書は、{lst['name']}と組で使う{d.get('phase') or lst.get('phase') or ''}の成果物である。関連の図では{lst['name']}の箱にまとめて示す。")
+            f"この文書は、{lst['name']}と組で使う{d.get('phase') or lst.get('phase') or ''}の成果物である。成果物一覧の関連の図では{lst['name']}の箱にまとめて示す。")
     # 一覧の位置づけの文は一覧を主語にする（「この文書」のままだと個別の設計書のことに読める）
     rest = [t.replace("この文書", lst["name"]).replace("内容は、", f"{lst['name']}の内容は、") for t in doc_map.position_text(mm, lst["id"]) if not t.startswith("図の")] \
         if lst["id"] in (mm.get("docs") or {}) else []

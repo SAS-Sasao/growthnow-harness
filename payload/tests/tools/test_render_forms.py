@@ -1,5 +1,6 @@
 """様式（Word・Excel のファイル）への流し込み: 公的な様式（templates/public/）と、案件が docs/templates/ に置いた任意の様式。"""
 import pathlib
+import re
 import textwrap
 
 import render
@@ -117,6 +118,31 @@ def test_毎回同じバイト列になり_check_は原本の変化を見つけ�
     diffs = render.check(root, out)
     assert any(x.startswith("中身が違う: 10-pm/DOC-P12-DS_課題管理簿") for x in diffs)
     assert any(x.startswith("中身が違う: 10-pm/DOC-P13-DS_リスク管理簿") for x in diffs)
+
+
+def test_デジタル庁様式は補足資料のフォルダに出し_成果物一覧と関連の図には出さず_古い置き場所は消す(tmp_path):
+    """オーナー指摘 99: 作る仕組みは残し、deliverables/99-補足資料/ に入れる。成果物一覧・関連の図・位置づけの図には出さない。
+    例外: 実際に使う台帳（課題管理簿 DOC-P12-DS・リスク管理簿 DOC-P13-DS）は -DS でも補足資料にしない（目録に supplement を付けない）。"""
+    root = make(tmp_path)
+    out = root / "out"
+    old = out / "10-pm/DOC-P02-DS_WBS_デジタル庁様式.xlsx"   # 前の置き場所に残った生成物
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_bytes(b"old")
+    render.render(root, out)
+    ds = sorted(p.relative_to(out).as_posix() for p in out.rglob("DOC-*-DS*") if p.is_file())
+    cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
+    sup = {d["id"] for d in cat["documents"] if d.get("supplement")}
+    assert sup >= {"DOC-R00-DS", "DOC-P01-DS", "DOC-P02-DS"} and not sup & {"DOC-P12-DS", "DOC-P13-DS"}
+    assert ds and all(x.startswith(render.SUPPLEMENT_DIR + "/") == (x.split("/")[1].split("_")[0] in sup) for x in ds), ds
+    assert any(x.startswith("10-pm/DOC-P12-DS") for x in ds) and any(x.startswith("10-pm/DOC-P13-DS") for x in ds)
+    assert not old.exists()
+    index = re.sub(r'(?s)<details class="legend-box">.*?</details>', "", (out / "index.html").read_text(encoding="utf-8"))   # 凡例の ID の例は除く
+    assert "DOC-P01" in index and "DOC-P02-DS" not in index and "DOC-R00-DS" not in index
+    assert "DOC-P12-DS" in index and "DOC-P13-DS" in index   # 実際に使う台帳は一覧に出す
+    assert not sup & set(render.MAP["docs"]) and {"DOC-P12-DS", "DOC-P13-DS"} <= set(render.MAP["docs"])
+    assert render.check(root, out) == []
+    old.write_bytes(b"old")
+    assert any("古い" in x and "10-pm/DOC-P02-DS" in x for x in render.check(root, out))
 
 
 # ---------------------------------------------------------------- 案件の様式（docs/templates/）

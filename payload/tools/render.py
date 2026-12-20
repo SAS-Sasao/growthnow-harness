@@ -13,6 +13,7 @@
 - meta の無い YAML は、目録の expects（想定）で章に入れ、目次に「meta なし」と出す
 - 置き場所: deliverables/ の直下に入口（index.html = 成果物一覧）と DOC-X01 の Excel。各文書は成果物 ID の工程の文字で
   00-common（X）・10-pm（P）・20-requirements（R）・30-design（D）・40-test（T）・50-build（B）・60-infra（I）に置く。
+  補足資料（目録の `supplement: true`。デジタル庁の様式に流し込んだ文書）は 99-補足資料 に置き、成果物一覧と関連の図には出さない（オーナー指摘 99）
   同じ文書の HTML・Word・Excel は同じフォルダ。共通の CSS・JS は deliverables/assets/
 - 入口（deliverables/index.html）には、成果物一覧と逆向きの目次（文書 → 章 → 元の YAML）を出す
 - 表の ID は、定義のある行（id="id-{ID}"）へのリンクにする（同じ文書か、他の文書の HTML）
@@ -64,6 +65,7 @@ ENV_RECORD = "docs/00-project/environments.yaml"   # 環境の記録（インフ
 OLD_OUTS = ("docs/rendered",)   # 前の置き場所。残っていれば render が消す（移した旨を出す）
 STAGE_DIRS = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test",
               "B": "50-build", "I": "60-infra"}
+SUPPLEMENT_DIR = "99-補足資料"   # 補足資料（目録の supplement: true）の置き場所。工程のフォルダと同じ「番号-名前」の形
 GENERATED = (".html", ".docx", ".xlsx", ".pptx", ".css", ".js")
 VER_RE = __import__("re").compile(r"_v\d+案?(?=[.\s<\"]|$)")
 
@@ -1436,7 +1438,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
         rels = parts.get((d["id"], str(p["part"])), [])
         fb = p.get("fallback") if isinstance(p.get("fallback"), dict) else None
         if not rels and fb:
-            # 設計の原本がまだ無い章は、要件の想定を「想定」の札つきで出す（例: 基本設計書の画面 ← 要件定義の screens）
+            # 設計の原本がまだ無い章は、要件の想定を「想定」の札つきで出す（例: 画面一覧 ← 要件定義の screens）
             frel = next((r for r in srcs if any(r == e or r.endswith("/" + pathlib.PurePosixPath(e).name) for e in fb.get("expects") or [])), None)
             if frel and isinstance(srcs.get(frel), dict) and any(srcs[frel].get(k) for k in fb.get("keys") or []):
                 out.append(f'<p class="fig-note">{esc(fb.get("note") or "設計の画面一覧がまだ無いため、要件定義の想定の画面を出す")}</p>')
@@ -1553,17 +1555,27 @@ def about_html(d: dict) -> str:
 
 
 def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
-    """成果物の関連の図（SVG。拡大縮小は他の図と同じ .fig の仕組み）。箱を押すとその文書の HTML へ。"""
+    """成果物の関連の図（SVG。拡大縮小は他の図と同じ .fig の仕組み）。箱を押すとその文書の HTML へ。
+    focus なし: 成果物一覧の詳しい図（まとまりを開いた図。Excel の関連図と同じ）。
+    focus あり: 文書の位置づけ。全部の文書で同じまとめた図（doc_map.compact。スライドと同じ）で、違うのは focus の箱の強調だけ（103）。"""
     if not MAP or not MAP.get("order"):
         return ""
-    mm = doc_map.fold(MAP, focus) if focus else MAP   # 文書の位置づけ: この文書の前後の列だけを開く（スライドと同じ）
-    lay = doc_map.layout(mm)
+    tag = None
+    if focus:
+        mm = doc_map.compact(MAP)
+        box_ = mm["box_of"].get(focus, focus)
+        lay = doc_map.layout(mm, tags=True)
+        tag = doc_map.tag_lines(mm, box_, focus, lay["boxes"][box_]["w"]) if box_ in lay["boxes"] else None
+        focus = box_
+    else:
+        mm = MAP
+        lay = doc_map.layout(mm)
     here = posixpath.dirname(at) or "."
 
     def link(i):
         h = DOC_HTML.get(i)
         return posixpath.relpath(h, here) if h else None
-    svg = doc_map.svg(lay, mm, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=uid)
+    svg = doc_map.svg(lay, mm, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=uid, tag=tag)
     # 幅に合わせて縮めるが、字が読める大きさ（元の 0.8 倍）より小さくはしない（それより狭い画面では横にスクロールする）
     svg = svg.replace(f'width="{lay["w"] + 16:.0f}" height="{lay["h"] + 16:.0f}" ',
                       f'style="width:100%;min-width:{(lay["w"] + 16) * 0.8:.0f}px;height:auto;max-width:{(lay["w"] + 16) * 1.35:.0f}px;display:block;margin:6px auto" ', 1)
@@ -1574,15 +1586,19 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
 
 
 def position_html(d: dict, at: str) -> str:
-    if MAP and d["id"] not in MAP.get("docs", {}) and DB.partner(d) in MAP.get("docs", {}):   # 図では組の一覧の箱にまとめる文書
-        text = DB.position_of(DESIGN, d, MAP)
-        lid = DB.partner(d)   # 図は組の一覧を中心にする（map_figure_html）。図の読み方の文も一覧を主語にする
-        text += "".join(doc_map.figure_note(MAP["docs"][lid]["name"], folded=bool(doc_map.fold(MAP, lid).get("folded"))))
-        return (f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>'
-                f'{map_figure_html(at, DB.partner(d), uid="dp")}')
-    if not MAP or d["id"] not in MAP.get("docs", {}):
+    """この文書の位置づけ（文 + 全部の文書で同じ図）。図に箱の無い文書（組の一覧の箱に含める設計書など）は、含める箱を強調する。"""
+    if not MAP:
         return ""
-    text = "".join(doc_map.position_text(MAP, d["id"], folded=bool(doc_map.fold(MAP, d["id"]).get("folded"))))
+    docs = MAP.get("docs", {})
+    if d["id"] not in docs:
+        lid = MAP.get("box_of", {}).get(d["id"]) or (DB.partner(d) if DB.partner(d) in docs else "")
+        if not lid:
+            return ""
+        cm = doc_map.compact(MAP)
+        text = DB.position_of(DESIGN, d, MAP) + "".join(doc_map.figure_note("この文書", doc_map.box_label(cm, cm["box_of"].get(lid, lid))))
+        focus = d["id"] if d["id"] in MAP.get("box_of", {}) else lid
+        return f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>{map_figure_html(at, focus, uid="dp")}'
+    text = "".join(doc_map.position_text(MAP, d["id"]))
     return f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>{map_figure_html(at, d["id"], uid="dp")}'
 
 
@@ -1591,12 +1607,15 @@ def map_rows() -> list[dict]:
     if not MAP:
         return []
     return [{"from": MAP["docs"][e["from"]]["name"], "to": MAP["docs"][e["to"]]["name"], "what": e["what"] or "—",
-             "phase": f'{MAP["docs"][e["from"]]["phase"]} → {MAP["docs"][e["to"]]["phase"]}'} for e in MAP["edges"]]
+             "phase": f'{doc_map.head_name(MAP["docs"][e["from"]]["phase"])} → {doc_map.head_name(MAP["docs"][e["to"]]["phase"])}'}
+            for e in MAP["edges"]]
 
 
 MAP_LEAD = ("成果物を、作るフェーズ（横軸）ごとに並べ、ある文書の内容がどの文書に引き継がれるかを矢印で示す。"
             "フェーズをまたいで使う文書（用語集・問合せ・決定の記録など）は下の帯に並べた。"
-            "矢印の意味（何を引き継ぐか）は図の下の表にある。")
+            "矢印は前のフェーズから後のフェーズへの流れと、同じフェーズの中の真下への流れだけで、"
+            "ほかのつながり（前のフェーズへ戻る流れなど）は図に線を引かず、図の下の表にだけ書いた。"
+            "矢印の意味（何を引き継ぐか）も図の下の表にある。")
 
 
 def map_section_html() -> str:
@@ -2208,7 +2227,7 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
     stages = legend.get("stages") or {}
     rows = []
     for d in catalog.get("documents") or []:
-        if internal_doc(d):   # 社内向けの文書は成果物一覧に載せない（_trace.html に載せる）
+        if internal_doc(d) or d.get("supplement"):   # 社内向けの文書（_trace.html に載せる）と補足資料（オーナー指摘 99）は成果物一覧に載せない
             continue
         did = str(d.get("id", ""))
         letter = did[4:5]
@@ -2389,6 +2408,8 @@ def place(d: dict) -> str:
     did = str(d.get("id", ""))
     if d.get("builtin") == "deliverables":
         return ""
+    if d.get("supplement"):
+        return SUPPLEMENT_DIR
     m = re.match(r"DOC-([A-Z])\d{2}", did)
     return STAGE_DIRS.get(m.group(1), "90-other") if m else "90-other"
 
@@ -2658,12 +2679,16 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                                             catalog=catalog):
                     files.append(name)   # 原本・生成器が作った時のまま。作り直さない（バイナリの差分を出さない）
                     slide_res[d["id"]] = {"kept": True}
+                    lib.FRONT.pop(d["id"], None)
                 else:
                     try:
                         r_ = lib.build(root, out / name, mp, office_fit, variant=variant)
                     except Exception as ex:   # 握り潰さない: 失敗として数え、終了コード 1 にする
                         errors.append(f"{d['id']}: スライドを作れなかった（{type(ex).__name__}: {ex}）")
-                    else:
+                        r_ = None
+                    finally:
+                        lib.FRONT.pop(d["id"], None)   # この案件の目録を次の呼び出し（別の案件の render_slides.render）へ持ち越さない
+                    if r_ is not None:
                         files.append(name)
                         slide_res[d["id"]] = r_
                         if r_["issues"]:
@@ -2764,7 +2789,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が作られていない")
     return {"documents": [(d["id"], fs) for d, fs in written], "sources": rels_of, "no_meta": sorted(no_meta), "orphans": orphans,
             "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "catalog": catalog,
-            "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links}
+            "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links,
+            "map_backward": [(MAP["docs"][e["from"]]["name"], MAP["docs"][e["to"]]["name"]) for e in doc_map.backward(MAP)],
+            "map_hidden": len(doc_map.layout(MAP)["hidden"]) if MAP.get("order") else 0}
 
 
 def jdate(date: str) -> str:
@@ -2855,6 +2882,10 @@ def main(argv=None) -> int:
           f"・meta なし {len(res['no_meta'])} 件・どの文書にも入らない YAML {len(res['orphans'])} 件・様式との食い違い {len(res['warnings'])} 件")
     print("  図: " + "・".join(f"{k} {v} 枚" for k, v in res["figures"].items() if v)
           + f"・ID のリンク 同じ頁 {res['links']['same']}・他の頁 {res['links']['other']}・定義が無く外した {res['links']['dropped']}")
+    # 関連の図に線を引かないつながり（表と位置づけの文には出る）。後ろ向きは目録の phase の誤りの印（親の決定 104）
+    back = res.get("map_backward") or []
+    print(f"  関連の図: 線にしないつながり {res.get('map_hidden', 0)} 件・うち後ろ向き {len(back)} 件"
+          + (f"（目録の phase を作る工程に直す: {'・'.join(f'{a} → {b}' for a, b in back)}）" if back else ""))
     for k, v in res["forms"].items():
         print(f"  {k}: " + "・".join(f"{a} {b}" for a, b in v.items()))
     for w in res["warnings"]:

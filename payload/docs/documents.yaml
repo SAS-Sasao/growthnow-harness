@@ -33,8 +33,13 @@
 # - legend: 成果物 ID の付け方と成果物一覧の凡例。成果物一覧（Excel の「凡例」シートと index.html）はここから出す
 # - purpose・readers: 文書の冒頭の「この文書について」（HTML の冒頭とスライドの表紙の次の頁）。purpose は何のための文書か（文）、
 #   readers は誰が何のために読むか（{who, why}）。何が書いてあるかは summary。オーナー指摘 2026-12-20
-# - phase・feeds: 成果物の関連の図（tools/doc_map.py）。phase は横軸のフェーズ（無ければ legend.phases の letters）、
+# - phase・feeds: 成果物の関連の図（tools/doc_map.py）。phase は横軸のフェーズで、その文書を作る工程（無ければ legend.phases の letters）。
+#   確かめる・使う工程の列に置くと、線が後ろ向きになって図に引けない（render が件数と一覧を出す。親の決定 104）。
 #   feeds はこの文書の内容を引き継ぐ次の文書（[DOC-R02] か [{to: DOC-R02, what: 何を引き継ぐか}]）。map: false は図に出さない
+#   （map_with か each.list の相手があれば相手の箱に含める）。map_group が同じ文書は、各文書の位置づけの図（全部の文書で同じ図）で
+#   1 つの箱にまとめる（成果物一覧の図ではまとめない。オーナー指摘 103）
+# - supplement: true は補足資料（デジタル庁様式など）。deliverables/99-補足資料/ に出し、成果物一覧と関連の図には出さない（オーナー指摘 99）。
+#   -DS の付く文書でも、実際に使う台帳（課題管理簿 DOC-P12-DS・リスク管理簿 DOC-P13-DS）には付けない（一覧・図・工程のフォルダに出す）
 # - parts の dm_view: データモデル（概念）の章の表（dm_areas・dm_relations・dm_entities・dm_crud・dm_types。tools/data_model.py）
 # - review: 客先のレビュー指摘表（DOC-P15）を作るか（true / false）。書かなければ要件定義・基本設計の成果物に作る（tools/review_sheet.py）
 # - parts の lead: HTML の各章の冒頭の 1〜3 文（この章で何を言うか・どう読むか）。オーナー指摘 2026-12-20「表だけ・絵だけにしない」
@@ -89,14 +94,16 @@ legend:
     ファイル: deliverables/ の下のファイル（工程のフォルダ 00-common・10-pm・20-requirements・30-design・40-test・50-build・60-infra）
   # 成果物の関連の図（成果物一覧と、各スライドの「この成果物の位置づけ」の頁。tools/doc_map.py）の横軸（左から）。
   # letters: 成果物 ID の工程の文字。文書に phase が無いときに使う。phase: 横断 の文書は列に置かず図の下の帯に並べる
-  phases:
-    - {name: 計画, letters: [P]}
+  phases:   # 関連の図の横軸（工程の名前。オーナー 2026-12-20）。案件の入力（RFP）は「提案」の列に置く
+    - {name: 提案, letters: []}   # 見積・提案書。今は目録に無く、RFP だけが入る
+    - {name: プロジェクト計画, letters: [P]}
     - {name: 要件定義, letters: [R]}
     - {name: 基本設計, letters: [D, I]}
     - {name: 詳細設計, letters: []}   # 単体テスト仕様書など、文書の phase で指す
     - {name: 実装, letters: [B]}
     - {name: テスト, letters: [T]}
     - {name: 移行, letters: []}
+    - {name: 運用保守, letters: []}   # 稼働後の運用と保守（オーナー指摘 107。今は文書が無く、見出しだけの細い列）
 
 layout:
   docs/00-project:
@@ -464,7 +471,7 @@ documents:
     file_name: PJ計画書
     stage: 要件定義
     formats: [html, pptx, xlsx]   # pptx は templates/slides/p01.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は大日程のシート（plan.yaml の master_schedule。無ければ WBS の一番上の階層）
-    template: 仮の様式。スライドは自前の様式 templates/slides/（p01.yaml。デジタル庁 DS-120 プロジェクト計画書テンプレート例の見出しを網羅。公的な様式の Word は DOC-P01-DS）
+    template: 仮の様式。スライドは自前の様式 templates/slides/（p01.yaml。デジタル庁 DS-120 プロジェクト計画書テンプレート例の見出しを網羅。公的な様式の Word は補足資料〈99-補足資料〉の DOC-P01-DS）
     parts:
       - part: "1"
         name: 計画と WBS
@@ -629,6 +636,7 @@ documents:
       - {part: "1", name: 業務の一覧, lead: "業務ごとの基本設計書の一覧を示す。行の業務に入る機能・画面・帳票・バッチ・外部 IF と使うデータを確かめ、基本設計書の列から各業務の Excel を開く。", view: businesses, figures: [], no_figure: "業務と設計の単位の一覧。業務の流れの図は業務要件定義書"}
 
   - id: DOC-D11
+    map_group: 設計の一覧   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: 機能一覧
     summary: "作る機能の一覧。機能ごとの処理の概要・使う画面・バッチ・業務ルールと、機能詳細設計書・単体テスト仕様書へのリンク"
     purpose: "作る機能をすべて並べ、機能ごとの設計書（機能詳細設計書）と単体テスト仕様書の入口にするための一覧である。"
@@ -666,6 +674,7 @@ documents:
       - {part: "1", name: バッチ一覧, lead: "バッチを、起動の条件・入力・出力の組で示す。処理の手順と失敗のときの扱いは右の列のバッチ詳細設計書にある。", expects: [docs/02-design/01-functions/batches.yaml], view: batches, figures: [], no_figure: "バッチの一覧。いつ動くかは起動の列で比べる"}
 
   - id: DOC-D13
+    map_group: 設計の一覧   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: 画面一覧
     summary: "画面の一覧と画面遷移図。画面ごとの使う人・載る機能・次の画面と、画面詳細設計書へのリンク"
     purpose: "作る画面をすべて並べ、画面どうしのつながり（遷移）を図で示し、画面ごとの設計書（画面詳細設計書）の入口にするための一覧である。"
@@ -709,6 +718,7 @@ documents:
       - {part: "1", name: 帳票一覧, lead: "帳票を、出し方と主な項目の組で示す。項目の並びと出どころは右の列の帳票詳細設計書にある。", expects: [docs/02-design/02-screens/reports.yaml], view: reports, figures: [], no_figure: "帳票の一覧。見本は帳票詳細設計書のレイアウトのシート"}
 
   - id: DOC-D15
+    map_group: 設計の一覧   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: 外部 IF 一覧
     summary: "外部のシステムとのやり取りの一覧とデータフロー。相手・向き・方式・頻度と、IF 詳細設計書へのリンク"
     purpose: "外部のシステムと何をどちら向きにやり取りするかを図と表で見渡し、IF ごとの設計書（IF 詳細設計書）の入口にするための一覧である。"
@@ -753,6 +763,7 @@ documents:
       - {part: "2", name: API の定義, lead: "API ごとの入力・出力の項目と、返す業務のエラーを示す。業務のエラーは単体テストの出どころになる。", view: api_defs, figures: [], no_figure: "項目の定義の表"}
 
   - id: DOC-D17
+    map_group: 設計の一覧   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: エンティティ一覧
     map_name: エンティティ一覧（論理データモデル）
     summary: "論理データモデル。業務のデータ（エンティティ）の一覧と論理 ER 図（エンティティ・関連と多重度・主キーまで）。列・型・桁は詳細設計のテーブル定義書"
@@ -1048,7 +1059,7 @@ documents:
       - {who: 発注元の PM と情報システムの担当, why: テストの段・出る条件・受入テストの進め方を確かめ、承認する}
       - {who: 開発側の PM とテストの担当, why: 段ごとの範囲・環境・日程・成果物を知り、計画どおりに進める}
       - {who: 開発側の設計の担当, why: 基本設計と詳細設計で作るテストの仕様書と、品質の目標を知る}
-    phase: テスト   # 関連の図の列。作るのは要件定義（stage）だが、図では確かめる工程の列に置く（要件定義の列に入りきらないため。decisions.md）
+    phase: 要件定義   # 関連の図の列は作る工程（stage と同じ）。依存の線が左 → 右になる（親の決定 104。前は確かめる工程の列に置いていた）
     feeds:
       - {to: DOC-T02, what: 総合テスト計画の観点を要件ごとに並べる}
     file_name: 全体テスト計画書
@@ -1099,7 +1110,7 @@ documents:
     readers:
       - {who: 発注元の業務の担当と情報システムの担当, why: 要件ごとの合否の基準が業務の目で見て正しいかを確かめ、承認する}
       - {who: 開発側のテストの担当, why: 総合テストの仕様と受入テストの手順書の元にする}
-    phase: テスト
+    phase: 要件定義   # 関連の図の列は作る工程（stage と同じ）。依存の線が左 → 右になる（親の決定 104。前は確かめる工程の列に置いていた）
     file_name: 総合テスト観点表
     stage: 要件定義
     formats: [xlsx, html]
@@ -1122,7 +1133,7 @@ documents:
       - {who: 発注元の PM と情報システムの担当, why: 移行の方式・日程・止める時間・戻す条件を確かめ、承認する}
       - {who: 発注元の業務の担当と経理, why: 移したデータの確かめ方と、自分が承認するものを知る}
       - {who: 開発側の PM と移行の担当, why: 移行リハーサルと切り替えの当日の手順を知り、計画どおりに進める}
-    phase: 移行   # 関連の図の列。作るのは要件定義（stage）だが、図では確かめる工程の列に置く（要件定義の列に入りきらないため。decisions.md）
+    phase: 要件定義   # 関連の図の列は作る工程（stage と同じ）。依存の線が左 → 右になる（親の決定 104。前は確かめる工程の列に置いていた）
     feeds:
       - {to: DOC-T01, what: 移行リハーサルをテストの段の 1 つとして日程と環境に入れる}
       - {to: DOC-D04, what: 移行の方針と移すデータを、移行ツールと対応表に下ろす}
@@ -1242,13 +1253,14 @@ documents:
         no_figure: "未決の一覧"
 
   - id: DOC-I02
+    map_group: インフラの設計   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: インフラ設計書
     summary: "インフラ方針をどう作るか。環境一覧（アカウント・リージョン・URL・用途）、ネットワークと通信の許可、サービスごとの構成、権限・秘密情報・暗号、監視、バックアップと復旧、デプロイの流れ、コストの見積"   # 記載概要（成果物一覧の列。発注元にも見せる）
     purpose: "インフラ方針書の方針を、環境ごとの具体的な値（ネットワーク・構成・権限・監視・バックアップ・デプロイの流れ・費用）に落とし、インフラのチームが IaC に起こせるようにするための設計書である。インフラのリポジトリの環境の設計と IaC は、この文書の原本を写して作る。"
     readers:
       - {who: 開発側のインフラの担当, why: 環境の設計と IaC を書く元の値を知る}
       - {who: 発注元の情報システムの担当, why: ネットワーク・権限・監視・バックアップが方針と社内の決まりに合っているかを確かめ、承認する}
-    phase: 設計
+    phase: 基本設計
     feeds:
       - {to: DOC-I11, what: 環境ごとのアカウント・リージョン・URL を一覧にする}
       - {to: DOC-I12, what: 設定の値をシートにする}
@@ -1315,12 +1327,13 @@ documents:
         no_figure: "費用の内訳の表"
 
   - id: DOC-I11
+    map_group: インフラの設計   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: 環境一覧
     summary: "環境ごとの用途・置き場所・アカウント・リージョン・URL・実装のデプロイのモード・反映の流れ"   # 記載概要（成果物一覧の列。発注元にも見せる）
     purpose: "環境ごとのアカウント・リージョン・URL を 1 つの表で引けるようにするための一覧である。"
     readers:
       - {who: 開発側の全員, why: どの環境がどこにあり、何に使うかを引く}
-    phase: 設計
+    phase: 基本設計
     file_name: 環境一覧
     stage: 設計
     formats: [xlsx]
@@ -1330,13 +1343,14 @@ documents:
       - {part: "1", name: 環境一覧, expects: [docs/02-design/07-infra/infra-design.yaml, docs/01-requirements/04-plan/infra-policy.yaml], keys: [environments]}
 
   - id: DOC-I12
+    map_group: インフラの設計   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: パラメータシート
     summary: "インフラの設定の値。ネットワーク・通信の許可・構成（大きさ・台数）・権限・秘密情報の置き場所・暗号・監視・バックアップ"   # 記載概要（成果物一覧の列。発注元にも見せる）
     purpose: "インフラの設定の値をシートごとに並べ、IaC と突き合わせられるようにするための台帳である。"
     readers:
       - {who: 開発側のインフラの担当, why: IaC に書く値と、反映した値を突き合わせる}
       - {who: 発注元の情報システムの担当, why: 設定の値を確かめる}
-    phase: 設計
+    phase: 基本設計
     file_name: パラメータシート
     stage: 設計
     formats: [xlsx]
@@ -1346,7 +1360,11 @@ documents:
       - {part: "1", name: パラメータ, expects: [docs/02-design/07-infra/infra-design.yaml], keys: [network, traffic, services, iam, secrets, encryption, monitoring, backup]}
 
   # ---------------------------------------------------------------- 公的な様式に流し込む文書（templates/public/）
+  # supplement: true = 補足資料（オーナー指摘 99、2026-12-20「デジタル庁様式は成果物一覧や成果物の関連に記載不要。実際使わないし」）。
+  # 作る仕組みは残し（顧客が様式を指定した案件で使う）、deliverables/99-補足資料/ に出す。成果物一覧・関連の図には出さない
+  # ただし実際に使う台帳（DOC-P12-DS 課題管理簿・DOC-P13-DS リスク管理簿）は付けない（2026-12-20 の決定。オーナー「顧客とのやり取りは Excel の台帳で管理」）
   - id: DOC-R00-DS
+    supplement: true   # 補足資料（99）
     formerly: [DOC-REQ-STD]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 要件定義書（デジタル庁 要件定義書標準テンプレートの様式）
     summary: "要件定義書をデジタル庁の要件定義書標準テンプレートの様式で出したもの（中身は業務要件・システム要件と同じ原本）"   # 記載概要（成果物一覧の列。発注元にも見せる）
@@ -1397,6 +1415,7 @@ documents:
       - {part: "3.17", name: 運用に関する事項, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml], key: items, where: {category: 運用・保守性}}
 
   - id: DOC-P01-DS
+    supplement: true   # 補足資料（99）
     formerly: [DOC-PJP]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: PJ 計画書（デジタル庁 プロジェクト計画書テンプレート例の様式）
     summary: "PJ 計画書をデジタル庁のプロジェクト計画書テンプレート例の様式で出したもの（中身は PJ 計画書と同じ原本）"   # 記載概要（成果物一覧の列。発注元にも見せる）
@@ -1461,6 +1480,7 @@ documents:
       - {part: "1", name: WBS, expects: [docs/01-requirements/04-plan/plan.yaml], keys: [wbs]}
 
   - id: DOC-P02-DS
+    supplement: true   # 補足資料（99）
     formerly: [DOC-WBS]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: WBS（デジタル庁 WBS例の様式）
     summary: "作業の分解と日程（WBS）を、デジタル庁の WBS 例の様式で出したもの"   # 記載概要（成果物一覧の列。発注元にも見せる）
@@ -1481,6 +1501,7 @@ documents:
       - {part: "1", name: 計画, expects: [docs/01-requirements/04-plan/plan.yaml]}
 
   - id: DOC-P12-DS
+    # 補足資料にしない（99 の例外）: 発注元とのやり取りにも実際に使う台帳（PJ 計画書が「この管理簿で管理する」と書く。オーナー 2026-12-20）
     formerly: [DOC-ISSUE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 課題管理簿（デジタル庁 課題管理の書式例の様式）
     summary: "課題の一覧と対応の状況を、デジタル庁の課題管理の書式例の様式で出したもの"   # 記載概要（成果物一覧の列。発注元にも見せる）
@@ -1515,6 +1536,7 @@ documents:
       - {part: "1", name: 課題とリスク, expects: [docs/01-requirements/04-plan/risks.yaml]}
 
   - id: DOC-P13-DS
+    # 補足資料にしない（99 の例外）: 発注元とのやり取りにも実際に使う台帳（PJ 計画書が「この管理簿で管理する」と書く。オーナー 2026-12-20）
     formerly: [DOC-RISK]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: リスク管理簿（デジタル庁 リスク分析の検討事項の様式）
     summary: "リスクの一覧と対策を、デジタル庁のリスク分析の様式で出したもの"   # 記載概要（成果物一覧の列。発注元にも見せる）

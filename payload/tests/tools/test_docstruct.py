@@ -17,7 +17,7 @@ CAT = {"legend": {"phases": [{"name": "計画", "letters": ["P"]}, {"name": "要
            {"id": "DOC-P01", "name": "PJ計画書", "feeds": [{"to": "DOC-R01", "what": "体制と日程"}]},
            {"id": "DOC-R01", "name": "業務要件定義書", "feeds": [{"to": "DOC-R02", "what": "業務要件"}, {"to": "DOC-D01", "what": "業務の流れ"}]},
            {"id": "DOC-R02", "name": "システム要件定義書", "feeds": [{"to": "DOC-D01", "what": "機能要件"}]},
-           {"id": "DOC-D01", "name": "基本設計書"},
+           {"id": "DOC-D01", "name": "方式設計書"},
            {"id": "DOC-X02", "name": "用語集", "phase": "横断"},
            {"id": "DOC-X01", "name": "成果物一覧", "map": False}]}
 INPUTS = [{"id": "RFP", "label": "RFP", "name": "販売管理の提案依頼書", "file": "rfp.md", "feeds": [{"to": "DOC-P01", "what": "目的"}]}]
@@ -98,9 +98,96 @@ def test_関連の図はフェーズの列に並べ_線は他の箱の中を通�
                 inside_y = max(y1, y2) > by1 + 1 and min(y1, y2) < by2 - 1
                 assert not (inside_x and inside_y), (e["from"], e["to"], i)
     txt = "".join(doc_map.position_text(m, "DOC-R01"))
-    assert "PJ計画書（体制と日程）を受けて作る" in txt and "システム要件定義書" in txt and "基本設計書" in txt
+    assert "PJ計画書（体制と日程）を受けて作る" in txt and "システム要件定義書" in txt and "方式設計書" in txt
     svg = doc_map.svg(lay, m, focus="DOC-R01", uid="t")
     assert svg.startswith("<svg") and "業務要件定義書" in svg
+
+
+def _segs(e):
+    return list(itertools.pairwise(e["pts"]))
+
+
+def _on_side(p, b, side, shape):
+    """点 p が箱 b の辺（side: r / l / bottom / top）の上にあるか。左右の辺は図形の出入りできる高さ（doc_map.SHAPES）の中。"""
+    if side in ("r", "l"):
+        x = b["x"] + (b["w"] if side == "r" else 0)
+        lo, hi = doc_map.SHAPES[shape]["right" if side == "r" else "left"]
+        return abs(p[0] - x) < 0.01 and b["y"] + b["h"] * lo - 0.01 <= p[1] <= b["y"] + b["h"] * hi + 0.01
+    if side == "top":
+        return abs(p[1] - b["y"]) < 0.01 and b["x"] < p[0] < b["x"] + b["w"]
+    return abs(p[1] - (b["y"] + b["h"] * doc_map.SHAPES[shape]["bottom"][1])) < 0.01 and b["x"] < p[0] < b["x"] + b["w"]
+
+
+def _check_lines(m, lay):
+    """オーナー指摘 104 の線の決まり: 前のフェーズ → 後のフェーズは元の右の辺 → 先の左の辺（縦・横だけ、左へ戻らない）、
+    同じフェーズは元の下の辺 → 真下の箱の上の辺の 1 本。後ろ向きの線は引かない。線は他の箱の中を通らない。"""
+    bx = lay["boxes"]
+    for e in lay["edges"]:
+        a, b = bx[e["from"]], bx[e["to"]]
+        pts = e["pts"]
+        if a["col"] == b["col"]:
+            assert len(pts) == 2 and pts[0][0] == pts[1][0], e
+            assert _on_side(pts[0], a, "bottom", a["shape"]) and _on_side(pts[1], b, "top", b["shape"]), e
+            assert not any(c["col"] == a["col"] and a["y"] < c["y"] < b["y"] for c in bx.values()), "真下の箱の間に別の箱がある"
+        else:
+            assert a["col"] < b["col"], "後ろ向きの線"
+            assert _on_side(pts[0], a, "r", a["shape"]) and _on_side(pts[-1], b, "l", b["shape"]), e
+            assert all(x2 >= x1 for (x1, _), (x2, _) in itertools.pairwise(pts)), "左へ戻る線"
+        for (x1, y1), (x2, y2) in itertools.pairwise(pts):
+            assert x1 == x2 or y1 == y2   # 縦・横の線だけ（斜めの線は引かない）
+            for bx1, by1, bx2, by2, i in _box_rects(lay):
+                if i not in (e["from"], e["to"]):
+                    assert not (max(x1, x2) > bx1 + 1 and min(x1, x2) < bx2 - 1 and max(y1, y2) > by1 + 1 and min(y1, y2) < by2 - 1), (e, i)
+
+
+def test_関連の図の線は右の辺から後の列の左の辺へと_同じ列の真下だけで_後ろ向きと飛ぶ線は引かず表と文に残す():
+    """オーナー指摘 104: 箱は書類の形（2 冊以上は重ねた書類の形）。斜め・後ろ向き・回り込む線は出さない。"""
+    cat = {"legend": {"phases": [{"name": "要件定義", "letters": ["R"]}, {"name": "基本設計", "letters": ["D"]},
+                                 {"name": "移行", "letters": ["M"]}]},
+           "documents": [
+               {"id": "DOC-R01", "name": "業務要件定義書", "feeds": ["DOC-R02", "DOC-R03", "DOC-D01"]},
+               {"id": "DOC-R02", "name": "システム要件定義書", "feeds": ["DOC-D01", "DOC-D02"]},
+               {"id": "DOC-R03", "name": "方針書"},
+               {"id": "DOC-D01", "name": "方式設計書", "feeds": ["DOC-M01"]},
+               {"id": "DOC-D02", "name": "画面一覧"},
+               {"id": "DOC-D12", "name": "画面設計書", "map": False, "map_with": "DOC-D02"},
+               {"id": "DOC-M01", "name": "移行計画書", "feeds": ["DOC-D02"]}]}
+    m = doc_map.model(cat)
+    lay = doc_map.layout(m)
+    _check_lines(m, lay)
+    hidden = {(e["from"], e["to"]) for e in lay["hidden"]}
+    assert ("DOC-M01", "DOC-D02") in hidden                      # 後ろ向き（移行 → 基本設計）は線にしない
+    assert [(e["from"], e["to"]) for e in doc_map.backward(m)] == [("DOC-M01", "DOC-D02")]   # 黙って消さず、render が件数と一覧を出す
+    assert ("DOC-R01", "DOC-R03") in hidden                      # 同じ列で真下でない（間に R02）
+    drawn = {(e["from"], e["to"]) for e in lay["edges"]}
+    assert drawn | hidden == {(e["from"], e["to"]) for e in m["edges"]} and not drawn & hidden
+    assert lay["boxes"]["DOC-D02"]["shape"] == "multi" and lay["boxes"]["DOC-D01"]["shape"] == "doc"   # 2 冊の箱は重ねた形
+    assert "DOC-D12" not in lay["boxes"] and m["box_of"]["DOC-D12"] == "DOC-D02"
+    t = "".join(doc_map.position_text(m, "DOC-D02"))
+    assert "移行計画書" in t and "システム要件定義書" in t   # 線の無いつながりも文に書く
+    svg = doc_map.svg(lay, m, focus="DOC-D02")
+    assert svg.count("<path") > len(lay["boxes"])   # 箱は書類の形の path（四角の rect ではない）
+
+
+def test_関連の図の横軸は工程の名前で_RFP_は提案の列_分けた版は同じフェーズの見出しの下():
+    cat = {"legend": {"phases": doc_map.DEFAULT_PHASES},
+           "documents": [
+               {"id": "DOC-P01", "name": "PJ計画書", "feeds": ["DOC-R02"]},
+               {"id": "DOC-R02", "name": "システム要件定義書", "feeds": ["DOC-D01"]},
+               {"id": "DOC-R02-SS01", "name": "システム要件定義書 受注", "split_of": "DOC-R02", "split_label": "サブシステム別"},
+               {"id": "DOC-D01", "name": "方式設計書"}]}
+    m = doc_map.model(cat, [{"id": "RFP", "label": "RFP", "name": "提案依頼書", "feeds": ["DOC-P01"]}])
+    names = [p["name"] for p in doc_map.DEFAULT_PHASES]
+    assert names == ["提案", "プロジェクト計画", "要件定義", "基本設計", "詳細設計", "実装", "テスト", "移行", "運用保守"]
+    assert m["docs"]["RFP"]["phase"] == "提案" and m["phases"].count("提案") == 1
+    lay = doc_map.layout(m)
+    assert [h[2] for h in lay["heads"]] == names   # 分けた版の列も見出しは「要件定義」1 つ。文書の無いフェーズも細い列で出す
+    assert lay["narrow"] == ["詳細設計", "実装", "テスト", "移行", "運用保守"]
+    r, ss = lay["boxes"]["DOC-R02"], lay["boxes"]["DOC-R02-SS01"]
+    head = next(h for h in lay["heads"] if h[2] == "要件定義")
+    assert ss["x"] > r["x"] + r["w"] and ss["x"] + ss["w"] <= head[0] + head[1] + 0.01
+    txt = "".join(doc_map.position_text(m, "DOC-R02-SS01"))
+    assert "要件定義のフェーズの成果物（サブシステム別の版" in txt and "提案のフェーズ" not in "".join(doc_map.position_text(m, "RFP"))
 
 
 def test_この文書についての文は目録の目的_概要_読む人から():
@@ -322,27 +409,66 @@ def test_見出しと冒頭の文のある大日程はフェーズ_10_と里程�
 def _cat(n_plan):
     docs = [{"id": f"DOC-P{k + 1:02d}", "name": f"計画の成果物 {k + 1}"} for k in range(n_plan)]
     docs[0]["feeds"] = [{"to": f"DOC-P{k + 1:02d}", "what": "計画"} for k in range(1, n_plan)] + [{"to": "DOC-R01", "what": "体制"}]
-    docs += [{"id": "DOC-R01", "name": "業務要件定義書", "feeds": [{"to": "DOC-D01", "what": "業務要件"}]}, {"id": "DOC-D01", "name": "基本設計書"}]
+    docs += [{"id": "DOC-R01", "name": "業務要件定義書", "feeds": [{"to": "DOC-D01", "what": "業務要件"}]}, {"id": "DOC-D01", "name": "方式設計書"}]
     return {"legend": CAT["legend"], "documents": docs}
 
 
-@pytest.mark.parametrize("n_plan", [6, 14])
-def test_位置づけの図は冒頭の文の下に収め_箱が多い列は間を詰め_それでも入らなければ_2_列に分ける(deck, tmp_path, n_plan):
+def _shapes(s):
+    """位置づけの図の形（名前と、図の左上からの位置・大きさ）。色と線の太さは比べない。冒頭の文の行数で図全体が上下するのは比べない。"""
+    xs = [x for x in s.shapes if x.name.startswith(("文書:", "線:", "フェーズ"))]
+    x0, y0 = min(x.left for x in xs), min(x.top for x in xs)
+    return sorted((x.name, x.left - x0, x.top - y0, x.width, x.height) for x in xs)
+
+
+def test_位置づけの図は冒頭の文の下に収め_全部の文書で同じ絵で_違うのは太い枠だけ(deck, tmp_path):
+    """オーナー指摘 103: 箱・並び・線は成果物一覧の図と同じで、どの文書でも同じ。この文書の箱だけを強調する。"""
     rs.REF = REFS.Refs()
-    cat = _cat(n_plan)
-    rs.front_pages(deck, tmp_path, cat, "DOC-P01", [])
+    cat = _cat(6)
+    seen = []
+    for focus in ("DOC-P01", "DOC-P04", "DOC-D01"):
+        n0 = len(deck.slides)
+        rs.front_pages(deck, tmp_path, cat, focus, [])
+        s = next(x["slide"] for x in deck.slides[n0:] if x["title"] == "この文書の位置づけ")
+        lead = next(x for x in s.shapes if x.name == "冒頭の文")
+        boxes = [x for x in s.shapes if x.name.startswith("文書:")]
+        assert min(x.top for x in boxes) >= lead.top + lead.height
+        assert _band_slack(s) >= SLACK
+        assert rs.line_crossings(s) == []
+        hot = [x.name for x in boxes if x.line.width == rs.Pt(2.25)]
+        assert hot == [f"文書:{focus}"]
+        assert "図の太い枠がこの文書（図は成果物全体の流れで、全部の文書で同じ）。図の線は前から後のフェーズへと、同じフェーズの真下へだけ引いた。" in lead.text_frame.text
+        seen.append(_shapes(s))
+    assert seen[0] == seen[1] == seen[2]
+    assert {x.auto_shape_type for x in boxes} <= {rs.MSO_SHAPE.FLOWCHART_DOCUMENT, rs.MSO_SHAPE.FLOWCHART_MULTIDOCUMENT}
+    p = tmp_path / "m.pptx"
+    deck.prs.save(p)
+    assert rs.check_pptx(p, toc=False) == []
+
+
+def test_まとまり_map_group_は_1_つの箱にまとめ_中の文書が中心なら箱を強調して名前を添える(deck, tmp_path):
+    rs.REF = REFS.Refs()
+    cat = _cat(3)
+    cat["documents"] += [{"id": "DOC-D11", "name": "機能一覧", "map_group": "設計の一覧"},
+                         {"id": "DOC-D13", "name": "画面一覧", "map_group": "設計の一覧"},
+                         {"id": "DOC-D14", "name": "画面設計書", "map": False, "map_with": "DOC-D13"}]
+    cat["documents"][3]["feeds"].append({"to": "DOC-D11", "what": "機能"})   # 業務要件定義書 → 機能一覧
+    m = doc_map.model(cat)
+    cm = doc_map.compact(m)
+    assert cm["box_of"]["DOC-D13"] == cm["box_of"]["DOC-D14"] == "G:設計の一覧"
+    assert cm["docs"]["G:設計の一覧"]["short"] == "設計の一覧（3 種）" and cm["docs"]["G:設計の一覧"]["multi"]
+    assert ("DOC-R01", "G:設計の一覧") in {(e["from"], e["to"]) for e in cm["edges"]}
+    _check_lines(cm, doc_map.layout(cm, tags=True))
+    rs.front_pages(deck, tmp_path, cat, "DOC-D13", [])
     s = next(x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ")
-    lead = next(x for x in s.shapes if x.name == "冒頭の文")
-    boxes = [x for x in s.shapes if x.name.startswith("文書:")]
-    assert len(boxes) == n_plan + 1                      # 設計の列（この文書とつながらない）は畳む
-    assert min(x.top for x in boxes) >= lead.top + lead.height
-    assert _band_slack(s) >= SLACK
-    heads = [x.text_frame.text for x in s.shapes if x.name == "フェーズ"]
-    assert heads == ["計画", "要件定義"]                 # 列を分けても見出しは 1 つ
-    assert [x.text_frame.text for x in s.shapes if x.name == "畳んだ列の名前"] == ["設計"]
-    cols = {x.left for x in boxes}
-    assert (len(cols) > 2) == (n_plan == 14)             # 6 つは箱の間を詰めるだけで入る。14 は計画の列を分ける
-    assert rs.line_crossings(s) == []                    # 分けても線は箱の字を横切らない
+    g = next(x for x in s.shapes if x.name == "文書:G:設計の一覧")
+    assert g.line.width == rs.Pt(2.25) and "画面一覧" in g.text_frame.text and "設計の一覧" in g.text_frame.text
+    assert g.auto_shape_type == rs.MSO_SHAPE.FLOWCHART_MULTIDOCUMENT
+    lead = next(x for x in s.shapes if x.name == "冒頭の文").text_frame.text
+    assert "図の「設計の一覧」の箱にこの文書が含まれる。" in lead
+    p = tmp_path / "m.pptx"
+    deck.prs.save(p)
+    assert rs.check_pptx(p, toc=False) == [] and _band_slack(s) >= SLACK
+    assert "設計の一覧" not in {d["name"] for d in m["docs"].values()}   # 成果物一覧の詳しい図ではまとめない
 
 
 def test_見積の前提の_2_段は冒頭の文の下から始め_仮の札は文と重ねない(deck, tmp_path):
@@ -480,43 +606,86 @@ def _many_phases():
 
 
 @pytest.mark.parametrize("focus", ["DOC-B01", "DOC-D02", "DOC-I01"])
-def test_フェーズが_9_列でも位置づけの図は前後の列だけ開き_ほかは縦書きの名前で畳んで崩れない(deck, tmp_path, focus):
+def test_フェーズが_9_列でも位置づけの図は全部の列を出し_文書の無いフェーズは細い列で崩れない(deck, tmp_path, focus):
     rs.REF = REFS.Refs()
     cat = _many_phases()
     rs.front_pages(deck, tmp_path, cat, focus, [])
-    s = next(x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ")
-    heads = [x.text_frame.text for x in s.shapes if x.name == "フェーズ"]
-    folds = [x.text_frame.text for x in s.shapes if x.name == "畳んだ列の名前"]
-    assert 1 <= len(heads) <= 3 and len(heads) + len(folds) == 9          # 全部のフェーズの名前が出る（略さない）
-    assert all("…" not in t for t in heads + folds)
-    lead = next(x for x in s.shapes if x.name == "冒頭の文")
-    assert "縦書きの名前だけの細い列" in lead.text_frame.text
-    lines = [x.name.split(":", 1)[1] for x in s.shapes if x.name.startswith("線:")]
-    assert lines and all(focus in ln.split("（")[0].split("→") for ln in lines)   # 線はこの文書に出入りするものだけ（ほかの線は成果物一覧の図）
-    assert "つながりだけを示す" in lead.text_frame.text
+    slides = [x["slide"] for x in deck.slides if x["title"].startswith("この文書の位置づけ")]
+    heads = [x.text_frame.text for s in slides for x in s.shapes if x.name == "フェーズ"]
+    names = [p["name"] for p in cat["legend"]["phases"]]
+    assert all(n.replace("\n", "") in {h.replace("\n", "") for h in heads} for n in names)   # 全部のフェーズの名前が出る（略さない）
+    assert all("…" not in t for t in heads)
     p = tmp_path / "m.pptx"
     deck.prs.save(p)
-    assert rs.check_pptx(p, toc=False) == [] and _band_slack(s) >= SLACK
-    assert rs.line_crossings(s) == []
-    # 成果物一覧の図（畳まない）: 列の間は通る線の本数で詰め、前の固定の間（72pt）より狭い
+    assert rs.check_pptx(p, toc=False) == []
+    for s in slides:
+        assert _band_slack(s) >= SLACK and rs.line_crossings(s) == []
     m = doc_map.model(cat)
     lay = doc_map.layout(m)
-    assert lay["w"] < 9 * doc_map.COL_W + 8 * doc_map.GAP
-    for e in lay["edges"]:                     # 詰めても線は他の箱の中を通らない
-        for (x1, y1), (x2, y2) in itertools.pairwise(e["pts"]):
-            for bx1, by1, bx2, by2, i in _box_rects(lay):
-                if i not in (e["from"], e["to"]):
-                    assert not (max(x1, x2) > bx1 + 1 and min(x1, x2) < bx2 - 1 and max(y1, y2) > by1 + 1 and min(y1, y2) < by2 - 1)
-    svg = doc_map.svg(doc_map.layout(doc_map.fold(m, focus)), doc_map.fold(m, focus), focus=focus)
-    assert "writing-mode:vertical-rl" in svg
-    assert len(lay["edges"]) == len(m["edges"])   # 成果物一覧の全体の図は全部の線
+    _check_lines(m, lay)
+    assert len(lay["edges"]) + len(lay["hidden"]) == len(m["edges"])
 
 
-def _crowded():
-    """要件定義の列に箱が 8 つ、この文書（DOC-R01）から次の列の 12 の箱へ矢印が出る目録（畳むだけでは縦に入らない）。"""
+def _stairs():
+    """3 つの列に 4 つずつ、前の列の最後の箱から次の列の最初の箱へ流れる目録（10pt では 1 枚の高さに入らず、字を下げれば入る）。"""
+    legend = {"phases": [{"name": n, "letters": [c]} for n, c in (("要件定義", "R"), ("基本設計", "D"), ("テスト", "T"))]}
+    docs = []
+    for c in "RDT":
+        docs += [{"id": f"DOC-{c}{k:02d}", "name": f"{c} の成果物 {k}", "feeds": []} for k in range(1, 5)]
+    ids = [d["id"] for d in docs]
+    for a, b in itertools.pairwise(ids):
+        next(d for d in docs if d["id"] == a)["feeds"] = [{"to": b, "what": "内容"}]
+    docs += [{"id": "DOC-X02", "name": "用語集", "phase": "横断"}]
+    return {"legend": legend, "documents": docs}
+
+
+def _sizes(slide):
+    return {r.font.size.pt for x in slide.shapes if x.has_text_frame and rs.is_doc_map_shape(x.name)
+            for pa in x.text_frame.paragraphs for r in pa.runs if r.font.size}
+
+
+def test_位置づけの図が_1_枚に入らなければ図の字を下げて_1_枚に入れ_2_枚には分けない(deck, tmp_path):
+    """オーナーの決定（2026-12-20）: 位置づけの枚は全部の文書で 1 枚。入らなければ図の字を 10pt から 0.5pt ずつ下げる（下限は
+    style.yaml の size.doc_map.slide_min）。字と配置は目録だけで決まり、どの文書でも同じ。"""
+    rs.REF = REFS.Refs()
+    cat = _stairs()
+    m = doc_map.compact(doc_map.model(cat))
+    sc, _ = rs.doc_map_scale(m, (rs.W - 2 * rs.MARGIN) / rs.Pt(1), rs.doc_map_room(rs.DOC_MAP_LEAD_LINES))
+    assert sc < 1 and doc_map.FONT * sc >= rs.DOC_MAP_MIN_PT   # 10pt では入らない目録
+    for did in ("DOC-R02", "DOC-T04"):
+        rs.front_pages(deck, tmp_path, cat, did, [])
+    slides = [x["slide"] for x in deck.slides if x["title"].startswith("この文書の位置づけ")]
+    assert [x["title"] for x in deck.slides if x["title"].startswith("この文書の位置づけ")] == ["この文書の位置づけ"] * 2
+    assert _sizes(slides[0]) == _sizes(slides[1]) == {doc_map.FONT * sc}   # 箱・見出し・帯の名前の字は全部同じ大きさで、どの文書でも同じ
+    assert _shapes(slides[0]) == _shapes(slides[1])
+    p = tmp_path / "m.pptx"
+    deck.prs.save(p)
+    assert rs.check_pptx(p, toc=False) == []
+    for s in slides:
+        assert _band_slack(s) >= SLACK and rs.line_crossings(s) == []
+        assert all(r.font.size is None or r.font.size.pt >= rs.MIN_PT for x in s.shapes if x.has_text_frame and not rs.is_doc_map_shape(x.name)
+                   for pa in x.text_frame.paragraphs for r in pa.runs)   # 下げるのは図の字だけ（冒頭の文・題は下げない）
+
+
+def test_図の字の下限は位置づけの枚の図だけに効き_ほかの枚や図の外の字は_size_min_で見る(deck, tmp_path):
+    assert rs.DOC_MAP_MIN_PT < rs.MIN_PT and rs.DOC_MAP_PTS[0] == doc_map.FONT and rs.DOC_MAP_PTS[-1] == rs.DOC_MAP_MIN_PT
+    for title in ("この文書の位置づけ", "別の図の枚"):
+        s = deck.add("図・表", title)
+        rs.textbox(s, rs.MARGIN, rs.BODY_TOP, rs.Inches(3), rs.Inches(0.5), "箱", pt=rs.DOC_MAP_MIN_PT, name="文書:DOC-R01")
+        rs.textbox(s, rs.MARGIN, rs.BODY_TOP + rs.Inches(1), rs.Inches(3), rs.Inches(0.5), "文", pt=rs.DOC_MAP_MIN_PT, name="説明")
+        rs.textbox(s, rs.MARGIN, rs.BODY_TOP + rs.Inches(2), rs.Inches(3), rs.Inches(0.5), "小さすぎる", pt=rs.DOC_MAP_MIN_PT - 0.5, name="文書:DOC-R02")
+    p = tmp_path / "m.pptx"
+    deck.prs.save(p)
+    small = {(x["slide"], x["shape"]) for x in rs.check_pptx(p, toc=False) if "未満の字" in x["kind"]}
+    n = len(deck.prs.slides)
+    assert small == {(n - 1, "説明"), (n - 1, "文書:DOC-R02"), (n, "文書:DOC-R01"), (n, "説明"), (n, "文書:DOC-R02")}
+
+
+def _crowded(n=8):
+    """要件定義の列に箱が n（既定 8）、この文書（DOC-R01）から次の列の 12 の箱へ矢印が出る目録（畳むだけでは縦に入らない）。"""
     legend = {"phases": [{"name": n, "letters": [c]} for n, c in (("計画", "P"), ("要件定義", "R"), ("基本設計", "D"), ("テスト", "T"))]}
     docs = [{"id": "DOC-P01", "name": "PJ計画書", "feeds": [{"to": "DOC-R01", "what": "体制"}]}]
-    docs += [{"id": f"DOC-R{k:02d}", "name": f"要件定義の成果物 {k}"} for k in range(1, 9)]
+    docs += [{"id": f"DOC-R{k:02d}", "name": f"要件定義の成果物 {k}"} for k in range(1, n + 1)]
     docs[1]["feeds"] = [{"to": f"DOC-D{k:02d}", "what": "要件"} for k in range(1, 13)]
     docs += [{"id": f"DOC-D{k:02d}", "name": f"基本設計の成果物 {k}"} for k in range(1, 13)]
     docs += [{"id": "DOC-X02", "name": "用語集", "phase": "横断"}, {"id": "DOC-X03", "name": "RFP対応表", "phase": "横断"},
@@ -524,29 +693,27 @@ def _crowded():
     return {"legend": legend, "documents": docs}
 
 
-def test_畳んでも入らなければ_直接つながる箱だけにし_冒頭の文でそう言う(deck, tmp_path):
+def test_下限の字でも入らない図は_1_枚のまま検査で下の帯に重なると出る(deck, tmp_path):
+    """下限（size.doc_map.slide_min）より字を下げず、2 枚にも分けない。入らないことは検査が崩れとして出す（黙って通さない。
+    直し方は目録の map_group で箱をまとめる）。"""
     rs.REF = REFS.Refs()
-    rs.front_pages(deck, tmp_path, _crowded(), "DOC-R01", [])
-    s = next(x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ")
-    lead = next(x for x in s.shapes if x.name == "冒頭の文").text_frame.text
-    assert "直接つながる成果物だけ" in lead
-    boxes = {x.name.split(":", 1)[1] for x in s.shapes if x.name.startswith("文書:")}
-    assert boxes == {"DOC-P01", "DOC-R01"} | {f"DOC-D{k:02d}" for k in range(1, 13)}   # 同じ列のつながらない箱は出さない
-    assert [x.text_frame.text for x in s.shapes if x.name == "畳んだ列の名前"] == []   # 3 列ともこの文書とつながる
+    rs.front_pages(deck, tmp_path, _crowded(16), "DOC-R01", [])   # 要件定義の列に箱が 16（8pt でも縦に入らない）
+    slides = [x["slide"] for x in deck.slides if x["title"].startswith("この文書の位置づけ")]
+    assert len(slides) == 1 and _sizes(slides[0]) == {rs.DOC_MAP_MIN_PT}
     p = tmp_path / "m.pptx"
     deck.prs.save(p)
-    assert rs.check_pptx(p, toc=False) == [] and _band_slack(s) >= SLACK
-    assert rs.line_crossings(s) == []
+    kinds = {x["kind"] for x in rs.check_pptx(p, toc=False)}
+    assert "図が下の帯に重なる" in kinds or "スライドの外" in kinds
+    assert not any("未満の字" in k for k in kinds)
 
 
-def test_横断の文書の位置づけは列を全部畳み_帯の箱の幅を保つ(deck, tmp_path):
+def test_横断の文書の位置づけも同じ図で_帯の箱を強調する(deck, tmp_path):
     rs.REF = REFS.Refs()
-    rs.front_pages(deck, tmp_path, _crowded(), "DOC-X03", [])
+    rs.front_pages(deck, tmp_path, CAT, "DOC-X02", [])
     s = next(x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ")
-    assert [x.text_frame.text for x in s.shapes if x.name == "フェーズ"] == []
-    assert len([x for x in s.shapes if x.name == "畳んだ列の名前"]) == 3   # 箱の無いフェーズ（テスト）は列にならない
-    band = [x for x in s.shapes if x.name.startswith("文書:")]
-    assert len(band) == 3 and min(x.width for x in band) >= rs.Pt(doc_map.BAND_MIN_W) - 2
+    band = [x for x in s.shapes if x.name.startswith("文書:DOC-X")]
+    assert len(band) == 1 and band[0].line.width == rs.Pt(2.25) and band[0].width >= rs.Pt(doc_map.BAND_MIN_W) - 2
+    assert [x.text_frame.text for x in s.shapes if x.name == "フェーズ"][:2] == ["計画", "要件定義"]
     p = tmp_path / "m.pptx"
     deck.prs.save(p)
     assert rs.check_pptx(p, toc=False) == []
@@ -555,4 +722,4 @@ def test_横断の文書の位置づけは列を全部畳み_帯の箱の幅を�
 def test_相手が_3_つ以上で文が長すぎるときは数で言う():
     m = doc_map.model(_crowded())
     t = "".join(doc_map.position_text(m, "DOC-R01", what=False, names=False))
-    assert "12 つの成果物（図の右へ出る矢印の先）へ引き継ぐ" in t and "PJ計画書を受けて作る" in t   # 2 つ以下は名前のまま
+    assert "12 つの成果物へ引き継ぐ" in t and "PJ計画書を受けて作る" in t   # 2 つ以下は名前のまま

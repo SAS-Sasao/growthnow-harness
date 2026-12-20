@@ -286,8 +286,8 @@ def expand(catalog: dict, parts: dict, srcs: dict) -> tuple[dict, dict, dict]:
             sub["summary"] = f"サブシステム「{nm}」に属する機能要件・想定の画面・非機能要件・未決と問合せ"
             sub["readers"] = ([{"who": owner, "why": "受け持つサブシステムの機能・画面を確かめ、設計に引き継ぐ"}] if owner else []) + \
                 [r for r in d.get("readers") or [] if isinstance(r, dict)]
-            # 成果物の関連の図: 全体の版の下に並べ（全体の版 → この版）、設計へは基本設計にだけ引き継ぐ（公的な様式・活用シートは全体の版から）
-            sub["feeds"] = [f for f in d.get("feeds") or [] if isinstance(f, dict) and f.get("to") == "DOC-D01"]
+            # 成果物の関連の図: 全体の版の下に並べ（全体の版 → この版）、設計へは基本設計の文書（方式設計書・各一覧）にだけ引き継ぐ（公的な様式・活用シートは全体の版から）
+            sub["feeds"] = [f for f in d.get("feeds") or [] if isinstance(f, dict) and str(f.get("to") or "").startswith("DOC-D")]
             sub["subsystem"] = sid
             sub["split_label"] = "サブシステム別"   # 成果物の関連の図の列の名前（もとのフェーズ・サブシステム別）
             sub["split_of"] = d["id"]

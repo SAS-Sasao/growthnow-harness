@@ -39,6 +39,7 @@ import sys
 
 import yaml
 
+import design_books as DB
 import diagrams
 import doc_map
 import estimate
@@ -1040,7 +1041,7 @@ def svg_diagram(doc: dict, title: str) -> str:
                                          else 'の全体図') + '</figcaption></figure>')
 
 
-# ---------------------------------------------------------------- 想定の画面（functional-requirements の screens。DOC-R02・DOC-D01）
+# ---------------------------------------------------------------- 想定の画面（functional-requirements の screens。DOC-R02）
 NAMES: dict[str, str] = {}   # ID → 名前（document_html が原本の全部から作る。画面の表で ID の代わりに名前を出す）
 PEOPLE = people.People()     # 人の呼び名（document_html が読み込む）。人は ID で見せない（オーナー 2026-12-19）
 PROSE = people.Names()       # 説明の文の ID を日本語にする（document_html が読み込む。オーナー 2026-12-19）
@@ -1384,6 +1385,12 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
             out.append(f'<p class="sec-lead">{linkify(say(str(p["lead"])))}</p>')
         if p.get("split_note"):   # サブシステムごとに分けた版の注記（どの行を載せたか・全体の版の参照。tools/subsystems.py）
             out.append(p["split_note"])
+        if p.get("view"):   # 生成器が組む表（設計の一覧・結合テスト。tools/design_books.py）。図は原本があるときだけ
+            if p.get("figures") and data is not None and DB.view_rows(DESIGN, str(p["view"]))[1]:
+                figs, _ = figures_html(p, data, d["id"])
+                out.append(f'<div class="figs">{figs}</div>')
+            out.append(DB.view_html(DESIGN, str(p["view"]), at))
+            continue
         if p.get("see_only"):     # 全サブシステムに共通の章: 注記（冒頭の文の代わり）だけ
             continue
         rels = parts.get((d["id"], str(p["part"])), [])
@@ -1456,6 +1463,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
 DOC_HTML: dict[str, str] = {}   # 文書 ID → deliverables/ からの HTML のパス（関連の図の箱を押すとその文書へ）
 MAP: dict = {}                  # 成果物の関連の図の中身（doc_map.model）。render が目録と project.yaml の inputs から作る
 REF = REFS.Refs()               # 根拠の ID → 文書の名前と節（render が作り直す）
+DESIGN = DB.Model()             # 設計の原本（一覧の表・個別の設計書。render が作り直す）
 H4_RE = re.compile(r'<h4(?: id="[^"]*")?>(.*?)</h4>')   # 原本の項目の見出し（PJ の運営の節は id と「1. 」つき）
 
 
@@ -1526,6 +1534,12 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
 
 
 def position_html(d: dict, at: str) -> str:
+    if MAP and d["id"] not in MAP.get("docs", {}) and DB.partner(d) in MAP.get("docs", {}):   # 図では組の一覧の箱にまとめる文書
+        text = DB.position_of(DESIGN, d, MAP)
+        if doc_map.fold(MAP, DB.partner(d)).get("folded"):   # 図は組の一覧の前後の列だけを開く（map_figure_html）。細い列の読み方を足す
+            text += doc_map.position_text(MAP, DB.partner(d), folded=True)[-1]
+        return (f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>'
+                f'{map_figure_html(at, DB.partner(d), uid="dp")}')
     if not MAP or d["id"] not in MAP.get("docs", {}):
         return ""
     text = "".join(doc_map.position_text(MAP, d["id"], folded=bool(doc_map.fold(MAP, d["id"]).get("folded"))))
@@ -2156,8 +2170,13 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
         else:
             _, status, tag = doc_version(root, d, rels)
             approved = tag if status == "承認済" else ""
+        name = d.get("name", "")
+        if d.get("each") and files:   # 個別の設計書は 1 行にまとめ、一覧へリンクする（ファイルを 1 行ずつ並べない。オーナー 2026-12-20）
+            name = f"{name}（{len(files)} 件）"
+            lst = made.get(str((d.get("each") or {}).get("list") or ""), [])
+            files = [next((f for f in lst if f.endswith(".html")), lst[0] if lst else files[0])]
         rows.append({
-            "id": did, "name": d.get("name", ""), "summary": doc_summary(d), "stage": str(stages.get(letter, d.get("stage", ""))).split("（")[0],
+            "id": did, "name": name, "summary": doc_summary(d), "stage": str(stages.get(letter, d.get("stage", ""))).split("（")[0],
             "formats": "・".join(d.get("formats") or []), "template": render_forms.human(d.get("template", "")),
             "sources": "\n".join(rels) if rels else ("（目録から作る）" if d.get("builtin") else "（元の YAML がまだ無い）"),
             "status": status, "approved": approved, "date": last_change(root, rels, today) if files else "",
@@ -2390,6 +2409,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     plan = []
     pages: dict[str, str] = {}
     base_data = diagrams.load_data(root)
+    global DESIGN   # 設計の一覧と個別の設計書（tools/design_books.py。オーナー 2026-12-20）
+    DESIGN = DB.Model(root, catalog, project, place)
+    base_data["_design"] = DESIGN   # 設計の図（画面遷移図・ER 図・データフロー）が読む
     figs: dict[str, int] = {}
     # 置き場所を決める（ID のリンクは、全部の頁を作った後で resolve_links が張る）
     slide_maps = {}
@@ -2399,6 +2421,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         rels = list(dict.fromkeys(r for p in d.get("parts") or [] for r in parts.get((d["id"], str(p["part"])), [])))
         if not d.get("parts") and "pptx" in (d.get("formats") or []) and d["id"] in slide_maps:   # 部を持たないスライドだけの文書: 対応表の原本で決める（部があれば部の原本で決める。共有の問合せ一覧だけでは作らない）
             rels = [r for r in slides_lib().mapping_sources(slide_maps[d["id"]]) if (root / r).exists()]
+        if d.get("each") or any(isinstance(p, dict) and p.get("view") for p in d.get("parts") or []):
+            rels += [r for r in DESIGN.sources_of(d) if r not in rels]   # 詳細の設計書（specs/）も元に数える
         rels_of[d["id"]] = rels
         if d.get("builtin") == "deliverables":
             builtin = d
@@ -2432,7 +2456,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         if "html" in fmts:
             name = f"{stem}.html"
             data = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels
-                                    if isinstance(vs[r], dict) and not vs[r].get("_broken")}}   # この文書の原本が勝つ
+                                    if isinstance(vs.get(r), dict) and not vs[r].get("_broken")}}   # この文書の原本が勝つ（specs/ の詳細は原本の表に無い）
             if d["id"] in views:
                 data["_subsystems_srcs"] = srcs   # サブシステムの構成の図は全部の原本で数える
             pages[name] = document_html(d, parts, vs, no_meta, project, version(root, d.get("stage", "")), today,
@@ -2457,7 +2481,17 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             name = f"{stem}.docx"
             document_docx(d, parts, srcs, no_meta, project, version(root, d.get("stage", "")), today, out / name)
             files.append(name)
-        if "xlsx" in fmts and not form and d.get("xlsx") == "wbs":   # WBS（自前の様式）: plan.yaml の wbs から（tools/wbs_sheet.py）
+        if d.get("each"):   # 個別の設計書（1 件 1 ファイルの Excel。tools/design_books.py）
+            fs, w = DB.build_each(DESIGN, d, out, today, ver, MAP, project.get("name", ""))
+            files += fs
+            warnings += w
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "design":   # 設計の一覧・結合テスト仕様書（表紙と章ごとのシート）
+            name = f"{stem}.xlsx"
+            w = DB.list_book(DESIGN, d, out / name, name, today, ver, MAP, project.get("name", ""))
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists() and not w:
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "wbs":   # WBS（自前の様式）: plan.yaml の wbs から（tools/wbs_sheet.py）
             import wbs_sheet
             wplan = next((srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")
                           and isinstance(srcs[r].get("wbs"), dict)), None)

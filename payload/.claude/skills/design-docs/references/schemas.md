@@ -186,6 +186,7 @@ items:
 ```yaml
 id: EN-001
 name: 受注                           # 用語集の term と合わせる
+concept: CE-002                      # どの概念のエンティティ（要件定義のデータモデル（概念）DOC-R04）から来たか。分けたときは同じ CE を複数の EN が指す。無い ID は Y3
 table: orders
 tenant: false                        # テナントの表か（true なら tenant_id と RLS を付ける）
 attributes:

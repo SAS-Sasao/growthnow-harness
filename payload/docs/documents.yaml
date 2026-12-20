@@ -10,13 +10,15 @@
 #   - {kind: 図の種類, of: 対象の ID（省略可）, purpose: この図で分かること, detail: 省いたものの行き先, table: flow}
 #   - kind: swimlane・process_map・states・architecture・org・stakeholders・influence・scope・interfaces・phases・gantt・estimate・risks・rfp
 #   - swimlane で of を省くと業務ごとに全部描く。table: flow で図の直後に手順の表（図の箱の番号 = 表の No）を出す
+#   - data_areas・data_area はデータモデル（概念）の図（tools/data_model.py）。data_area で of を省くと主題領域ごとに全部描く
 #   - 図が要らない章は figures: [] と no_figure: 理由。HTML の文書の章にどちらも無いと spec_check が警告する（F1）
 # - form: 様式のファイル（Word・Excel）に流し込む文書。公的な様式は templates/public/（出典と使用条件は templates/public/NOTICE.md）
 #   - 案件の様式（発注元・社内）は docs/templates/ に置き、docs/templates/templates.yaml に同じ形で書く。同じ id なら案件の様式が勝つ
 #   - Word: parts の name（か heading）で様式の見出しを探して原本を入れる。key・where・cols で原本の値を絞る。原本の無い節は「未記入」
 #   - Excel: sheets（シート・見出しの行・列 → 項目）か writer（wbs・nfr_grade）
 # - xlsx: 自前の様式の Excel の作り方（form の無い文書）。wbs は plan.yaml の wbs から WBS の Excel を作る（tools/wbs_sheet.py）。
-#   req は機能要件（業務単位）・画面一覧・画面の遷移・状態のシート（tools/req_sheet.py）
+#   req は機能要件（業務単位）・画面一覧・画面の遷移・状態のシート（tools/req_sheet.py）。
+#   datamodel はデータモデル（概念）の図（画像）と表のシート（tools/data_model.py。章の dm_view が表の種類）
 #   - form のある文書は、原本の meta.renders_to ではなく expects で章に入れる（同じ原本の別の見せ方のため）
 # - formats の pptx: tools/render.py が tools/render_slides.py を呼んで作る。対応表は templates/slides/ の YAML（document.id が文書の ID）。
 #   pptx の文書のプロパティに元にした原本の指紋と生成器の版を書き、render.py --check が今の原本と比べる（無い・古い・網羅の残り → エラー）
@@ -33,6 +35,7 @@
 #   readers は誰が何のために読むか（{who, why}）。何が書いてあるかは summary。オーナー指摘 2026-12-20
 # - phase・feeds: 成果物の関連の図（tools/doc_map.py）。phase は横軸のフェーズ（無ければ legend.phases の letters）、
 #   feeds はこの文書の内容を引き継ぐ次の文書（[DOC-R02] か [{to: DOC-R02, what: 何を引き継ぐか}]）。map: false は図に出さない
+# - parts の dm_view: データモデル（概念）の章の表（dm_areas・dm_relations・dm_entities・dm_crud・dm_types。tools/data_model.py）
 # - parts の lead: HTML の各章の冒頭の 1〜3 文（この章で何を言うか・どう読むか）。オーナー指摘 2026-12-20「表だけ・絵だけにしない」
 
 legend:
@@ -99,7 +102,7 @@ layout:
     00-input: [rfp-items.yaml, intake.yaml]
     01-requests: [requests.yaml, scope.yaml]
     02-business: [stakeholders.yaml, business-requirements.yaml]
-    03-system: [functional-requirements.yaml, nonfunctional-requirements.yaml, architecture.yaml, tech-stack.yaml]
+    03-system: [functional-requirements.yaml, nonfunctional-requirements.yaml, architecture.yaml, tech-stack.yaml, data-model.yaml]
     04-plan: [plan.yaml, risks.yaml, estimate.yaml, test-plan.yaml, migration-plan.yaml, infra-policy.yaml]
     shared: [inquiries.yaml, glossary.yaml]
   docs/02-design:
@@ -221,6 +224,7 @@ documents:
       - {to: DOC-R11-IPA, what: 非機能要件の全件を活用シートに出す}
       - {to: DOC-R00-DS, what: 同じ原本を公的な様式で出す}
       - {to: DOC-I01, what: 非機能要件と方式の案からインフラの方針を起こす}
+      - {to: DOC-R04, what: 機能要件と業務から、業務が扱うデータのまとまりと関連を起こす}
     file_name: システム要件定義書
     stage: 要件定義
     formats: [html, pptx, xlsx]   # pptx は templates/slides/r02.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は機能要件（業務単位）・画面一覧・画面の遷移・状態のシート（tools/req_sheet.py。2026-12-20）
@@ -284,6 +288,58 @@ documents:
         expects: [docs/01-requirements/shared/inquiries.yaml]
         figures:
           - {kind: rfp, purpose: "RFP の項目が、要件・問合せ・対象外のどれに行ったか（漏れが無いか）", detail: "RFP 対応表（DOC-X03）"}
+
+  - id: DOC-R04
+    name: データモデル（概念）
+    summary: "業務が扱うデータのまとまり（エンティティ）と関連の全体。主題領域の関係図と主題領域ごとの図、エンティティ一覧、関連の一覧、業務 × エンティティ（CRUD）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "業務が扱うデータの全体を、属性や表の作りに入る前に俯瞰でそろえるための文書である。どのデータがどの業務で作られ、どのデータとつながるかを発注元と開発側で確かめ、基本設計のエンティティ一覧（論理）の出発点にする。"
+    readers:
+      - {who: 発注元の業務の責任者と情報システムの担当, why: 業務で使うデータの抜けと、データどうしのつながりが実際と合っているかを確かめる}
+      - {who: 開発側の設計の担当, why: 基本設計でエンティティを分け、属性を足す前提を知る}
+      - {who: 移行の担当, why: 今のシステムから移すデータのまとまりをつかむ}
+    feeds:
+      - {to: DOC-D17, what: 概念のエンティティを論理のエンティティに分け、属性と主キーを足す}
+    file_name: データモデル_概念
+    stage: 要件定義
+    formats: [html, xlsx]   # 2026-12-20 オーナー指示「Excel と HTML でいい」
+    xlsx: datamodel         # tools/data_model.py（図の画像のシートと表のシート）
+    template: 自前の様式（HTML と Excel。エンティティの種類の分け方の出典は 5 章）
+    parts:
+      - part: "1"
+        name: 主題領域の関係
+        lead: "データを大きなまとまり（主題領域）に分け、どの主題領域どうしがつながるかを示す。図で全体の形をつかみ、表で主題領域ごとの区分（マスタかトランザクションか）と入るエンティティを確かめる。"
+        expects: [docs/01-requirements/03-system/data-model.yaml]
+        dm_view: dm_areas
+        figures:
+          - {kind: data_areas, purpose: "データの主題領域と、主題領域をまたぐ関連の本数（どこがどこを指すか）", detail: "下の主題領域の表と、2 章の主題領域ごとの図"}
+      - part: "2"
+        name: 主題領域ごとのデータモデル
+        lead: "主題領域ごとに、エンティティと関連を示す。枠の中がその主題領域のエンティティ、枠の外の破線の箱は関連の相手のうち他の主題領域のもの。線の端の 1・多 は相手の 1 件に対する件数で、関連の意味は下の関連の一覧で確かめる。"
+        expects: [docs/01-requirements/03-system/data-model.yaml]
+        dm_view: dm_relations
+        figures:
+          - {kind: data_area, purpose: "この主題領域のエンティティと、どのエンティティとどの多重度でつながるか", detail: "下の関連の一覧"}
+      - part: "3"
+        name: エンティティ一覧
+        lead: "エンティティを主題領域の順に並べ、種類・作る業務・使う業務・関連の相手・根拠の要件を示す。属性は持たない（主な識別子だけ書く）。属性と表の作りは基本設計で決める。"
+        expects: [docs/01-requirements/03-system/data-model.yaml]
+        dm_view: dm_entities
+        figures: []
+        no_figure: "エンティティの一覧。関連は 1 章・2 章の図にある"
+      - part: "4"
+        name: 業務 × エンティティ
+        lead: "業務を列、エンティティを行に置き、どの業務がどのデータを作り（C）・読み（R）・更新し（U）・消す（D）かを示す。作る業務の無いデータや、データを使わない業務を見つけるための表である。"
+        expects: [docs/01-requirements/03-system/data-model.yaml]
+        dm_view: dm_crud
+        figures: []
+        no_figure: "表の形そのものが図の代わり（業務の粒度の CRUD）。機能の粒度は基本設計の CRUD マトリックス"
+      - part: "5"
+        name: 種類の分け方
+        lead: "エンティティの種類（リソース・イベント・リファレンス・ルール）の意味と、分け方の出典を示す。"
+        expects: [docs/01-requirements/03-system/data-model.yaml]
+        dm_view: dm_types
+        figures: []
+        no_figure: "種類の定義の表。種類ごとの色と形は 1 章・2 章の図の凡例にある"
 
   - id: DOC-X03
     formerly: [DOC-TRACE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）

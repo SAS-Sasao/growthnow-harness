@@ -11,6 +11,7 @@ paths:
 - 先頭に `meta` を置き、`renders_to` にどの文書のどの章の元かを書く（複数可）
 - 人が決めて変えた行は `decided_by: [DC-NNN]` で決定の記録（`docs/00-project/decisions.yaml`）を指す。問合せが回答済みになったら決定を起こす
 - 技術スタックは**案**まで（`03-system/tech-stack.yaml`）。既定は Ubuntu + Docker・PostgreSQL。外すときは理由を書く
+- データモデル（概念）は `03-system/data-model.yaml`（data-architect）。属性は書かない（主な識別子だけ）。エンティティには根拠の要件（`br`・`fn`）と業務 × エンティティ（`uses`）を持たせる
 - 一度付けた ID は変えない・使い回さない。消すときは `status: 削除`
 - 全ての行に出典（`source`）を付ける。RFP の文は言い換えずに写す。**写すときは「」で囲む**（「」の中は曖昧な言葉・用語の検査の対象外。地の文に混ぜない）
 - ID を指す項目（`inquiry`・`question`・`blocks` など）は 1 つでもリストで書く

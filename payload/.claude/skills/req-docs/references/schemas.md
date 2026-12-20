@@ -961,9 +961,9 @@ management:
     tool: 障害管理表（SharePoint）   # 起票の場所
     flow: [{step: 起票, who: 見つけた人, what: 障害管理表に起こす, within: 見つけてすぐ}]
     severity: [{level: 重大, definition: 業務が止まる, report: 30 分以内, to: [SH-06], target: 当日中に回避}]
-  escalation:                        # エスカレーション（図。下から上へ）
+  escalation:                        # エスカレーション（図。体制図の並び = 左に発注元・右に開発側、上ほど決める人 に上げる道を重ねる）
     policy: ""
-    levels:                          # 下の段から順。前の段の to と次の段の from が同じなら図で 1 つの箱にまとまる
+    levels:                          # 下の段から順（図の矢印と表の「段」の番号 ①②…）。人は SH の ID で書くと側と段が関係者の一覧の役割から決まる（文字なら「開発側」を含むかで側）
       - {from: 開発側の担当, to: [SH-03], when: 作業が 1 日以上遅れる見込み, within: 気づいてから 2 時間}
       - {from: [SH-03], to: [SH-06], when: フェーズゲートの日に影響する, within: 1 営業日}
   operations:                        # 運用保守

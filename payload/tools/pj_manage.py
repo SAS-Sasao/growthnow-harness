@@ -56,9 +56,9 @@ SECTIONS: list[dict] = [
                 ("severity", "重要度と報告の期限", [("level", "重要度"), ("definition", "当てはまるもの"), ("report", "報告の期限"),
                                                 ("to", "報告する先"), ("target", "直す目安")])]},
     {"key": "escalation", "title": "エスカレーション",
-     "read": "担当の中で決められないことを、誰から誰へ、どの基準で、どれだけの時間のうちに上げるかを決める。図は下の段から上の段へ上げる",
+     "read": "担当の中で決められないことを、誰から誰へ、どの基準で、どれだけの時間のうちに上げるかを決める。図は体制図と同じ並び（左に発注元・右に開発側、上ほど決める人）に、上げる道を番号つきの矢印で重ねたもの。番号は下の表の段",
      "texts": [("policy", None)],
-     "tables": [("levels", "上げる段", [("from", "誰から"), ("to", "誰へ"), ("when", "判断の基準"), ("within", "上げるまでの時間")])],
+     "tables": [("levels", "上げる段", [("_no", "段"), ("from", "誰から"), ("to", "誰へ"), ("when", "判断の基準"), ("within", "上げるまでの時間")])],
      "figure": "escalation"},
     {"key": "operations", "title": "運用保守",
      "read": "稼働の後に誰が何を受け持ち、問い合わせをどこで受け、保守で何をして何をしないかを決める。開発の体制からの引き継ぎも書く",
@@ -185,6 +185,67 @@ def escalation_model(plan: dict, name=None) -> list[dict]:
     return out
 
 
+# エスカレーションの図は体制図の配置に重ねる（オーナー 2026-12-20 昼）: 発注元と開発側の 2 つの側に、上から 決める人・窓口と PM・担当 の段。
+# 段の分け方は体制図（diagrams.fig_org）の並べ方と同じ（役割に 経営・決裁 → 一番上、窓口・PM → 2 段目、ほか → 3 段目）
+ESC_SIDES = ("発注元", "開発側")
+ESC_TIERS = ("決める人", "窓口・PM", "担当")
+
+
+def esc_tier(text: str) -> int:
+    import re
+    if re.search(r"経営|決裁|役員|ステアリング", text):
+        return 0
+    if re.search(r"窓口|PM", text):
+        return 1
+    return 2
+
+
+def escalation_org(plan: dict, stakeholders, *, side_of, name=None) -> dict:
+    """エスカレーションを体制図の配置に重ねる形にする（HTML と PowerPoint で同じ並び）。
+    返り値: {"sides": [側], "tiers": [使う段の番号], "nodes": [{key, label, side, tier}], "edges": [{no, a, b, when, within}],
+             "others": {(側, 段): [呼び名]}}（edges の a・b は nodes の key。no は段の番号 1〜）。
+    人は ID（SH-NN）なら関係者の一覧の側と役割で、文字なら「開発側」を含むかで側を決める。side_of は関係者の 1 行から側を返す関数。"""
+    name = name or _join
+    m = plan.get("management") if isinstance(plan, dict) else None
+    esc_ = (m or {}).get("escalation") if isinstance(m, dict) else None
+    levels = _rows(esc_.get("levels")) if isinstance(esc_, dict) else []
+    shs = {_s(x.get("id")): x for x in _rows((stakeholders or {}).get("items") if isinstance(stakeholders, dict) else stakeholders)}
+    nodes: dict[str, dict] = {}
+
+    def as_nodes(v) -> list[str]:
+        keys = []
+        for x in (v if isinstance(v, list) else [v]):
+            k = _s(x)
+            if not k:
+                continue
+            if k not in nodes:
+                sh = shs.get(k)
+                if sh is not None:
+                    nodes[k] = {"key": k, "label": _s(name(k)), "side": _s(side_of(sh)), "tier": esc_tier(_s(sh.get("role")))}
+                else:
+                    nodes[k] = {"key": k, "label": _s(name(k)), "side": "開発側" if "開発側" in k else "発注元", "tier": esc_tier(k)}
+            keys.append(k)
+        return keys
+
+    edges = []
+    for no, lv in enumerate(levels, 1):
+        for a in as_nodes(lv.get("from")):
+            for b in as_nodes(lv.get("to")):
+                edges.append({"no": no, "a": a, "b": b, "when": _join(lv.get("when")), "within": _join(lv.get("within"))})
+    if not edges:
+        return {"sides": [], "tiers": [], "nodes": [], "edges": [], "others": {}}
+    sides = list(ESC_SIDES) + [n["side"] for n in nodes.values() if n["side"] not in ESC_SIDES]
+    sides = list(dict.fromkeys(sides))
+    others: dict[tuple[str, int], list[str]] = {}
+    for k, sh in shs.items():
+        sd = _s(side_of(sh))
+        if k in nodes or sd not in sides:
+            continue
+        others.setdefault((sd, esc_tier(_s(sh.get("role")))), []).append(_s(name(k)))
+    tiers = sorted({n["tier"] for n in nodes.values()} | {t for _, t in others})
+    return {"sides": sides, "tiers": tiers, "nodes": list(nodes.values()), "edges": edges, "others": others}
+
+
 def _derived_rows(key: str, sec: dict, plan: dict) -> list[dict]:
     """原本の形と表の形が違う節（範囲と対象外・台帳・置き場所・フォルダ・流れ）を表の行にする。"""
     if key == "_scope":
@@ -228,7 +289,13 @@ def section_rows(skey: str, tkey: str, plan: dict) -> list[dict]:
         return []
     if tkey.startswith("_"):
         return _derived_rows(tkey, sec, plan)
+    if skey == "escalation" and tkey == "levels":   # 段の番号（図の矢印の番号と同じ）
+        return [{**r, "_no": circled(i)} for i, r in enumerate(_rows(sec.get(tkey)), 1)]
     return _rows(sec.get(tkey))
+
+
+def circled(n: int) -> str:
+    return chr(0x2460 + n - 1) if 1 <= n <= 20 else str(n)
 
 
 def _join(v) -> str:

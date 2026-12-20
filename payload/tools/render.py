@@ -171,7 +171,7 @@ td.c-id{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
 td.c-id.c-person{white-space:normal;min-width:9rem;max-width:14rem}
 td:target,td:target~td{background:var(--mark)!important}
 td.c-short{white-space:nowrap}td.c-num,th.c-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-td.c-refs{min-width:7.5rem;max-width:16rem}td.c-text{min-width:8rem}td.c-mid{min-width:12rem}td.c-long{min-width:28em;max-width:44em}
+td.c-refs{min-width:7.5rem;max-width:16rem}dl.kv dd{overflow-wrap:anywhere}td.c-refs a.idl,td.c-long a.idl,td.c-id.c-person a.idl,dl.kv dd a.idl,td.c-refs a.pref,td.c-long a.pref,dl.kv dd a.pref,td.c-refs span.idg,td.c-long span.idg,td.c-id.c-person span.idg,dl.kv dd span.idg{display:inline-block;width:max-content;max-width:100%;white-space:normal;vertical-align:top}td span.idg>a.idl,dl.kv dd span.idg>a.idl{display:inline;width:auto}   /* 幅に上限のあるセルと詳細の欄では、人の呼び名と参照もセルの幅で折り返す（折り返さないと隣の列に字が重なる。オーナー指摘 2026-12-20）。幅は max-content にして、列の幅は今までどおり名前の長さ（上限まで）で決める（列を最小まで細らせない） */td.c-text{min-width:8rem}td.c-mid{min-width:12rem}td.c-long{min-width:28em;max-width:44em}
 td.w-desc,th.w-desc{min-width:28em}td.w-rule,th.w-rule{min-width:22em}td.c-short,th.c-short,td.c-id{white-space:nowrap}
 .ref{display:inline-block;white-space:nowrap;margin:0 .25rem .2rem 0;padding:0 .35rem;border-radius:3px;background:var(--chip);color:var(--chip-t);
 font-size:12px;line-height:1.75;text-decoration:none;font-variant-numeric:tabular-nums}
@@ -676,7 +676,8 @@ def cell(v) -> str:
         return NIL
     refs = split_refs(v)
     if refs:   # 人は ID の札でなく呼び名の文字のリンク（オーナー 2026-12-19）
-        return "".join(f'<a class="idl" href="#id-{esc(x)}">{esc(PEOPLE.name(x))}</a>{"・" if i < len(refs) - 1 else ""}'
+        # 区切りの「・」は前の名前と 1 つの塊にする（折り返した行の頭に「・」だけが来ないように）
+        return "".join(f'<span class="idg"><a class="idl" href="#id-{esc(x)}">{esc(PEOPLE.name(x))}</a>{"・" if i < len(refs) - 1 else ""}</span>'
                        if PEOPLE.is_person(x) else ref_tag(x) for i, x in enumerate(refs))
     if isinstance(v, dict) and "file" in v:   # 出典の場所: RFP の節だけ（原本の YAML の場所は出さない）
         return esc(render_forms.source_text(v)) or NIL

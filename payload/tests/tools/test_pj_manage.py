@@ -139,6 +139,22 @@ def test_エスカレーションと文書管理の図は切らずに描け_計�
     assert [n["who"] for n in nodes] == ["開発側の担当", "SH-03", "SH-02", "SH-01"] and nodes[-1]["up"] is None
 
 
+def test_エスカレーションは体制図の並びに上げる道を重ねる():
+    """オーナー指摘（2026-12-20 昼）: 発注元と開発側の 2 つの側・上ほど決める人の段に、段ごとの期限と判断の基準を矢印で重ねる"""
+    st = {"items": [{"id": "SH-01", "role": "経営層の担当役員（決裁者）"}, {"id": "SH-02", "role": "情報システム部（発注の窓口）"},
+                    {"id": "SH-03", "role": "開発側の PM"}, {"id": "SH-04", "role": "営業"}, {"id": "SH-05", "role": "開発側の設計チーム"}]}
+    em = pm.escalation_org(_plan(), st, side_of=dg.side_of)
+    assert {n["key"]: (n["side"], n["tier"]) for n in em["nodes"]} == {
+        "開発側の担当": ("開発側", 2), "SH-03": ("開発側", 1), "SH-02": ("発注元", 1), "SH-01": ("発注元", 0)}
+    assert [(e["no"], e["a"], e["b"]) for e in em["edges"]] == [(1, "開発側の担当", "SH-03"), (2, "SH-03", "SH-02"), (3, "SH-02", "SH-01")]
+    assert em["others"] == {("発注元", 2): ["SH-04"], ("開発側", 2): ["SH-05"]} and em["tiers"] == [0, 1, 2]
+    html = dg.render_figure("escalation", {"plan": _plan(), "stakeholders": st}, doc_id="T")
+    for t in ("発注元", "開発側", "決める人", "ほか 1", "① 2 時間", "判断の基準: 1 日遅れる", "③ 次の会議"):
+        assert t in html, t
+    tab = next(p for p in pm.section_parts("escalation", _plan()) if p[0] == "table")
+    assert tab[1][0] == "段" and [r[0] for r in tab[2]] == ["①", "②", "③"]   # 表の段の番号は図の矢印の番号
+
+
 def test_HTML_は目標を最初に出し_項目名を出さない():
     import render
     html = render.body_html("docs/01-requirements/04-plan/plan.yaml", _plan(purpose=[{"text": "業務の目的"}]))
@@ -189,7 +205,9 @@ def test_スライドは目標を最初に置き_運営の記載事項を残り_
     for t in ("品質管理", "エスカレーション", "文書管理", "決定の記録（要約）"):
         assert any(x.startswith(t) for x in titles), t
     names = {sh.name for s in prs.slides for sh in s.shapes}
-    assert {"上げる向き", "文書を移す", "改版の戻り"} <= names   # 図は図形（矢印のコネクタ）
+    assert {"文書を移す", "改版の戻り"} <= names and any(n.startswith("上げる向き") for n in names)   # 図は図形（矢印のコネクタ。折れ線は継ぎの番号つき）
+    # エスカレーションは体制図の並び: 発注元・開発側の区画と段の名前、上げる道に出ない人は「ほか N」
+    assert {"区画:発注元", "区画:開発側", "段の名前", "上げる基準"} <= names
     texts = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)
     assert "…" not in texts and "SH-0" not in texts
     assert not any(re.match(r"WBS のガント", t) for t in titles)   # 詳細の WBS（下の段のガント）は出さない

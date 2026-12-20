@@ -318,10 +318,11 @@ def position_text(m: dict, doc_id: str, what: bool = True, names: bool = True, p
 
 def figure_note(subject: str, group: str = "") -> list[str]:
     """位置づけの図の読み方の文（どれも「図の」で始める。図の無い所〈Excel〉では呼ぶ側が外せる）。全部の文書で同じ形（103）。
-    subject は図の中心の文書（「この文書」、組の一覧にまとめる設計書では一覧の名前）。group: 中心の文書を含めたまとまりの箱の名前。"""
+    subject は図の中心の文書（「この文書」、組の一覧にまとめる設計書では一覧の名前）。group: 中心の文書を含めたまとまりの箱の名前
+    （図ではその箱の字を中心の文書の名前に入れ替えるので、文でまとまりの名前を言う）。"""
     out = [f"図の太い枠が{subject}（図は成果物全体の流れで、全部の文書で同じ）。"]
     if group:
-        out.append(f"図の「{group}」の箱に{subject}が含まれる。")
+        out.append(f"図の太い枠の箱は、ほかの文書の図では「{group}」としてまとめて示す箱で、ここでは{subject}の名前を出した。")
     out.append("図の線は前から後のフェーズへと、同じフェーズの真下へだけ引いた。")
     return out
 
@@ -406,9 +407,10 @@ def _need(m: dict, i: str, w: float, tags: bool) -> tuple[float, str, list[str],
     if d.get("input") and d["sub"]:
         sub = wrap(d["sub"], tw, SUB)
     nt = 0
-    if tags and len(m.get("members", {}).get(i, [])) > 1:   # 中の文書が中心のときに箱の名前の下に足す行（tag_lines）。どの文書が中心でも同じ高さにする
+    if tags and len(m.get("members", {}).get(i, [])) > 1:   # 中の文書が中心のときに箱の字の代わりに出す行（tag_lines）。どの文書が中心でも同じ高さにする
         nt = max(len(_tag(m, i, x, tw)) for x, _ in m["members"][i])
-    th = len(lines) * FONT * LINE + len(sub) * SUB * LINE + nt * FONT * LINE
+    # 札は箱の名前の下に足さず、箱の字と入れ替える（行を足すと、まとめた箱のある行が全部の列で高くなり、1 枚に入らなかった）
+    th = max(len(lines) * FONT * LINE + len(sub) * SUB * LINE, nt * FONT * LINE)
     return (th + 1.5 * PAD) / (y1 - y0), shp, lines + ["\x00" + s for s in sub], nt
 
 
@@ -420,8 +422,8 @@ def _tag(m: dict, box: str, doc_id: str, tw: float) -> list[str]:
 
 
 def tag_lines(m: dict, box: str, doc_id: str, w: float) -> list[str]:
-    """まとめた箱の中の文書が中心のとき、箱の名前の下に足す行（その文書の名前。箱の名前は薄い字にし、この行を太い字にする）。
-    layout が tags=True で、どの文書が中心でも入る高さを空けてある。まとまりそのものや 1 冊の箱では []。"""
+    """まとめた箱の中の文書が中心のとき、箱の字（まとまりの名前）の代わりに出す行（その文書の名前。太い字）。
+    layout が tags=True で、どの文書が中心でも入る幅と高さにしてある。まとまりそのものや 1 冊の箱では []。"""
     if len(m.get("members", {}).get(box, [])) < 2:
         return []
     shp = SHAPES["multi" if m["docs"][box].get("multi") else "doc"]["text"]
@@ -846,8 +848,8 @@ def svg(lay: dict, m: dict, focus: str | None = None, pal: dict | None = None, f
         tx = b["x"] + b["w"] * SHAPES[b["shape"]]["text"][0] + PAD
         y = text_top(b)
         rows = [(ln[1:], SUB, c["muted"], 400) if ln.startswith("\x00") else (ln, FONT, c["ink"], 700 if hot else 400) for ln in b["lines"]]
-        if hot and tag:   # まとめた箱の中の文書が中心: 箱の名前を薄くし、下にその文書の名前を太い字で足す
-            rows = [(r[0], r[1], c["muted"], 400) for r in rows] + [(t, FONT, c["ink"], 700) for t in tag]
+        if hot and tag:   # まとめた箱の中の文書が中心: 箱の字をその文書の名前（太い字）に入れ替える
+            rows = [(t, FONT, c["ink"], 700) for t in tag]
         for t, size, colr, wt in rows:
             y += size * LINE
             g.append(f'<text x="{tx:.1f}" y="{y - size * 0.3:.1f}" font-size="{size}" font-weight="{wt}" fill="{colr}">{_e(t)}</text>')
@@ -940,8 +942,8 @@ def png(lay: dict, m: dict, colors: dict, focus: str | None = None, family: str 
         tx = b["x"] + b["w"] * SHAPES[b["shape"]]["text"][0] + PAD
         y = text_top(b)
         rows = [(ln[1:], SUB, c["muted"]) if ln.startswith("\x00") else (ln, FONT, c["ink"]) for ln in b["lines"]]
-        if hot and tag:
-            rows = [(r[0], r[1], c["muted"]) for r in rows] + [(t, FONT, c["ink"]) for t in tag]
+        if hot and tag:   # まとめた箱の中の文書が中心: 箱の字をその文書の名前に入れ替える
+            rows = [(t, FONT, c["ink"]) for t in tag]
         for t, size, colr in rows:
             dr.text(P(tx, y + size * 0.1), t, font=font(size), fill=colr)
             y += size * LINE

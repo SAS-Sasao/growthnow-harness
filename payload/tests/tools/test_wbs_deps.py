@@ -238,39 +238,6 @@ wbs:
     assert fx["ops"] == [([1], 0)] and "領域「インフラ」を上へ" in fx["reorders"][0]
 
 
-def test_WBS_の_Excel_に前後関係のシートと_破れた行の_WBS_番号の印(tmp_path):
-    import openpyxl
-    import wbs_sheet
-    root = _root(tmp_path)
-    plan = _plan(root)
-    out = tmp_path / "wbs.xlsx"
-    assert wbs_sheet.build(plan, out, "2027-08-01", deps=D.collect(plan, root)) == []
-    wb = openpyxl.load_workbook(out)
-    assert wb.sheetnames.index("集計") < wb.sheetnames.index("前後関係") < wb.sheetnames.index("休日")
-    ws = wb["前後関係"]
-    head = [c.value for c in ws[4]]
-    assert head == ["状態", "後の作業の WBS 番号", "後の作業", "先に要る作業の WBS 番号", "先に要る作業", "なぜ先に要るか",
-                    "先の予定の終了", "後の予定の開始"]
-    row = [c.value for c in ws[5]]
-    assert row[1] == "3-1-1-1" and row[3] == "3-2-1-1" and "商品のマスタの管理" in row[5]
-    # 日付はフェーズのシートの L4 の行を指す数式。指した行の WBS 番号が表の番号と同じ
-    sheet, r = row[7].split("!")[0].strip("='"), int(row[7].rsplit("$", 1)[1])
-    assert wb[sheet].cell(row=r, column=1).value == "3-1-1-1"
-    assert row[0].startswith("=IF(AND(ISNUMBER(G5),ISNUMBER(H5),G5>H5),\"日付の破れ\",\"並びが逆\")")
-    # フェーズのシートの WBS 番号の列に、前後関係のシートを数える条件付き書式（凡例にも出す）
-    rules = [r for cf in wb[sheet].conditional_formatting for r in cf.rules if "前後関係" in (r.formula or [""])[0]]
-    assert rules and "日付の破れ" in rules[0].formula[0]
-    texts = [c.value for row_ in wb[sheet].iter_rows(min_row=3, max_row=5) for c in row_ if isinstance(c.value, str)]
-    assert "前後関係の破れ" in texts
-    # 前後関係が 1 つも無ければシートを作らず、凡例にも出さない
-    plain = {"schedule": [{k: v for k, v in r.items() if k != "after"} for r in plan["schedule"]],
-             "wbs": {**plan["wbs"], "items": plan["wbs"]["items"][2:]}}
-    assert wbs_sheet.build(plain, tmp_path / "plain.xlsx", "2027-08-01", deps=D.collect(plain)) == []
-    wb2 = openpyxl.load_workbook(tmp_path / "plain.xlsx")
-    assert "前後関係" not in wb2.sheetnames
-    assert "前後関係の破れ" not in [c.value for row_ in wb2[wb2.sheetnames[0]].iter_rows(min_row=3, max_row=5) for c in row_]
-
-
 def test_導いた先行の理由は毎回同じ_render_の照合が揺れない(tmp_path):
     """同じ行の組に理由が 2 つ（商品・医療機関など）あるとき、どれを出すかを文字列の hash の順に任せない。"""
     import os

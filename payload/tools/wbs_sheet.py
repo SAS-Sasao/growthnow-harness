@@ -543,10 +543,9 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     for j, (k, label, w) in enumerate(ALL, 1):
         ws.cell(row=HEAD, column=j, value=heads[k])
         ws.column_dimensions[get_column_letter(j)].width = widths.get(k, w)
-    skip = () if sh.get("deps_mark") else ("deps",)   # 前後関係の印は、印の付きうるシートだけ（オーナー指摘 110）
-    placed = legend(ws, tuple(range(3, HEAD)), vis_w, skip)
-    if placed < len(LEGEND) - len(skip):
-        warns.append(f"色の凡例が見出しの上の行に入りきらない（{len(LEGEND) - len(skip) - placed} 件を出せなかった）")
+    placed = legend(ws, tuple(range(3, HEAD)), vis_w)
+    if placed < len(LEGEND):
+        warns.append(f"色の凡例が見出しの上の行に入りきらない（{len(LEGEND) - placed} 件を出せなかった）")
     # ---- 行
     ends = blocks(rows)
     for i, row in enumerate(rows):
@@ -716,106 +715,6 @@ def gantt(ws, days: list[dt.date], last: int, spare: int, sh: dict) -> None:
     ws.conditional_formatting.add(rng, Rule(type="expression", formula=[f"{day}=TODAY()"], stopIfTrue=True, dxf=dxf("today")))
     ws.conditional_formatting.add(rng, Rule(type="expression", formula=[f"OR(WEEKDAY({day},2)>5,COUNTIF({NAME_HOLIDAYS},{day})>0)"],
                                             dxf=dxf("off")))
-
-
-DEPS_SHEET = "前後関係"
-DEPS_BROKEN, DEPS_ORDER = "日付の破れ", "並びが逆"
-DEPS_COLS = [("st", "状態", 11), ("qn", "後の作業の WBS 番号", 10), ("q", "後の作業", 30), ("pn", "先に要る作業の WBS 番号", 10),
-             ("p", "先に要る作業", 30), ("why", "なぜ先に要るか", 48), ("pe", "先の予定の終了", 11), ("qs", "後の予定の開始", 11)]
-
-
-def deps_sheet(wb, plan: dict, m: dict, titles: list[tuple[str, str]], ends: dict[str, int], deps: dict | None, say=None) -> list[str]:
-    """「前後関係」のシート（オーナー指摘 110）: 後の作業と先に要る作業の組ごとに、なぜ先に要るか・先の予定の終了・後の予定の開始。
-    日付はフェーズのシートの L4 の行のセルを指す数式（Excel で日付を直すと状態も変わる）。状態が「日付の破れ」「並びが逆」の後の作業は、
-    フェーズのシートの WBS 番号のセルに印（凡例の「前後関係」）。前後関係が 1 つも無ければシートを作らない。"""
-    import wbs_deps
-    from openpyxl.formatting.rule import Rule
-    from openpyxl.styles import Alignment
-    from openpyxl.utils import get_column_letter
-    say = say or (lambda v: _s(v))
-    c = deps if deps is not None else wbs_deps.collect(plan)
-    edges = c.get("edges") or []
-    if not edges:
-        return []
-    by_id = c["by_id"]
-    # wbs.items の行 → (シート名, Excel の行)。シートの L4 の行は、フェーズの中で wbs_deps と同じ並び
-    title_of = {sh["phase"]: t for sh, (_, t) in zip(m["sheets"], titles)}
-    cell: dict[int, tuple[str, int]] = {}
-    for sh in m["sheets"]:
-        l4 = [FIRST + j for j, r in enumerate(sh["rows"]) if r["level"] == 4]
-        its = sorted((n for n in c["nodes"] if n.kind == "item" and n.pos and n.pos[0] == sh["phase"]), key=lambda n: n.pos[1:])
-        if len(its) == len(l4) and sh["phase"] in title_of:
-            for n, r in zip(its, l4):
-                cell[n.idx] = (title_of[sh["phase"]], r)
-    ws = wb.create_sheet(DEPS_SHEET)
-    for j, (_, _, w) in enumerate(DEPS_COLS, 1):
-        ws.column_dimensions[get_column_letter(j)].width = w
-    ST.excel_title(ws.cell(row=1, column=1, value="作業の前後関係"))
-    note(ws, 2, "後の作業は、先に要る作業が終わってから始める。人が原本に書いた先行と、設計の CRUD・機能要件のデータから導いた実装の先行"
-                "（使うデータを作る機能が 1 つだけのとき、その機能の実装の後）を並べた。状態の「日付の破れ」は先の予定の終了が後の予定の開始より後、"
-                "「並びが逆」は後の作業が先に要る作業より上の行にあること。どちらもフェーズのシートの WBS 番号のセルに印を付けた。"
-                "日付はフェーズのシートを指す数式で、そちらの日付を直すと状態も変わる。", len(DEPS_COLS))
-    head = 4
-    for j, (_, label, _) in enumerate(DEPS_COLS, 1):
-        ws.cell(row=head, column=j, value=label)
-    def place(n):   # Excel の並び（フェーズの番号・行の位置）。大日程の行は後ろ
-        return (1, (), n.pos or ()) if n.kind != "item" else (0, (int(n.pos[0]) if n.pos[0].isdigit() else 0,) + n.pos[1:], ())
-
-    rows = sorted(edges, key=lambda e: (place(by_id[e.succ]), place(by_id[e.pred])))
-    r = head
-    for e in rows:
-        p, q = by_id[e.pred], by_id[e.succ]
-        r += 1
-        order = DEPS_ORDER if p.kind == q.kind and wbs_deps.above(q, p) else ""
-
-        def ref(n, key):
-            if n.kind == "item" and n.idx in cell:
-                t, rr = cell[n.idx]
-                return f"={quote(t)}!${L(key)}${rr}"
-            return n.end if key == "pe" else n.start
-
-        vals = {"qn": q.num, "q": say(q.name), "pn": p.num, "p": say(p.name),
-                "why": e.why.replace("（after）", ""), "pe": ref(p, "pe"), "qs": ref(q, "ps")}
-        for j, (k, _, _) in enumerate(DEPS_COLS, 1):
-            if k != "st":
-                ws.cell(row=r, column=j, value=vals[k])
-        g, h = f"{L_DEPS('pe')}{r}", f"{L_DEPS('qs')}{r}"
-        ws.cell(row=r, column=1, value=f'=IF(AND(ISNUMBER({g}),ISNUMBER({h}),{g}>{h}),"{DEPS_BROKEN}","{order}")')
-    last = r
-    ST.excel_table(ws, head, 1, last, len(DEPS_COLS))
-    for rr in range(head + 1, last + 1):
-        for k in ("pe", "qs"):
-            x = ws.cell(row=rr, column=DEPS_INDEX[k])
-            x.number_format = DATE_FMT
-            x.alignment = Alignment(horizontal="right", vertical="top")
-        for k in ("q", "p", "why"):
-            ws.cell(row=rr, column=DEPS_INDEX[k]).alignment = Alignment(wrap_text=True, vertical="top")
-    st = f"A{head + 1}:A{last}"
-    for word in (DEPS_BROKEN, DEPS_ORDER):
-        ws.conditional_formatting.add(st, Rule(type="expression", formula=[f'$A{head + 1}="{word}"'], dxf=dxf("deps"), stopIfTrue=True))
-    DL.fit_rows(ws, head + 1, last, [DEPS_INDEX[k] for k in ("q", "p", "why")])
-    ws.freeze_panes = ws.cell(row=head + 1, column=1)
-    ws.auto_filter.ref = f"A{head}:{get_column_letter(len(DEPS_COLS))}{last}"
-    DL.print_setup(ws, (head, head), {"orientation": "landscape"})
-    # フェーズのシート: 後の作業の WBS 番号のセルに印（状態が破れのとき）
-    a, b = f"{quote(DEPS_SHEET)}!$A${head + 1}:$A${last}", f"{quote(DEPS_SHEET)}!$B${head + 1}:$B${last}"
-    for sh_, (_, t) in zip(m["sheets"], titles):
-        if not sh_.get("deps_mark"):
-            continue
-        w = wb[t]
-        col = L("wbs")
-        f = f'COUNTIFS({b},${col}{FIRST},{a},"{DEPS_BROKEN}")+COUNTIFS({b},${col}{FIRST},{a},"{DEPS_ORDER}")>0'
-        w.conditional_formatting.add(f"{col}{FIRST}:{col}{ends[t]}", Rule(type="expression", formula=[f], dxf=dxf("deps"), stopIfTrue=True))
-    miss = [n for n in c["nodes"] if n.kind == "item" and n.pos and n.idx not in cell]
-    return [f"前後関係: {len(miss)} 行をフェーズのシートの行と結べず、日付を値で入れた"] if miss else []
-
-
-DEPS_INDEX = {k: j for j, (k, _, _) in enumerate(DEPS_COLS, 1)}
-
-
-def L_DEPS(key: str) -> str:
-    from openpyxl.utils import get_column_letter
-    return get_column_letter(DEPS_INDEX[key])
 
 
 def holiday_sheet(wb, m: dict, lists: dict) -> list[str]:
@@ -1184,20 +1083,19 @@ def _fill(key: str):
     if key in two:
         return _grad(*two[key])
     solid = {"off": _mix("rule", "white", 0.6), "today": _mix("warn", "white", 0.75), "warn": _mix("warn", "white", 0.8),
-             "l1": _argb("indigo_light"), "deps": A}
+             "l1": _argb("indigo_light")}
     if key in solid:
         return PatternFill("solid", fgColor=solid[key], bgColor=solid[key])
     return None
 
 
-FONT_KEYS = {"warn": ("ng", True), "delay": ("ng", True), "deps": ("white", True)}   # 字の色を変える印（食い違い・日付が逆 / 遅延が 1 以上 / 前後関係の破れ）
+FONT_KEYS = {"warn": ("ng", True), "delay": ("ng", True)}   # 字の色を変える印（食い違い・日付が逆 / 遅延が 1 以上）
 
 # 凡例に出す順（キー・意味・見本のセルに入れる字）。本体で使う色はすべてここに載せる（2026-12-20 オーナー指摘 8e）
 LEGEND = [("plan", "予定（上の段）", None), ("act", "実績（下の段）", None),
           ("late", "予定の終了を過ぎた実績", None), ("over", "終わらずに予定を過ぎた日", None),
           ("off", "土日・休日", None), ("today", "今日", None), ("l1", "L1 フェーズの行", None),
-          ("warn", "状況と実績の食い違い・日付が逆", "例"), ("delay", "遅延が 1 日以上", "3"),
-          ("deps", "前後関係の破れ", "4-1")]
+          ("warn", "状況と実績の食い違い・日付が逆", "例"), ("delay", "遅延が 1 日以上", "3")]
 
 
 def dxf(key: str):
@@ -1224,7 +1122,7 @@ def swatch(cell, key: str, sample: str | None = None) -> None:
         cell.alignment = Alignment(horizontal="center" if f is not None else "right", vertical="center")
 
 
-def legend(ws, rows: tuple[int, ...], widths: list[float], skip: tuple[str, ...] = ()) -> int:
+def legend(ws, rows: tuple[int, ...], widths: list[float]) -> int:
     """色の凡例（見出しの上の行。固定の範囲に入るので、スクロールしても見え、印刷の各ページにも出る）。
     見本のセル（本体と同じ塗り）の右に意味の短い文を置き、文は右の空いた列へはみ出して読ませる。
     widths = 左の表の列の幅（見える列だけ）。置けた項目の数を返す。"""
@@ -1235,8 +1133,6 @@ def legend(ws, rows: tuple[int, ...], widths: list[float], skip: tuple[str, ...]
     head.alignment = Alignment(vertical="center")
     n, ri, col = 0, 0, 2
     for key, label, sample in LEGEND:
-        if key in skip:
-            continue
         need = DL.dwidth(label) + 1.5
         while True:
             span, j = 0.0, col + 1
@@ -1259,10 +1155,8 @@ def legend(ws, rows: tuple[int, ...], widths: list[float], skip: tuple[str, ...]
 
 
 def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = None, lists: dict | None = None,
-          doc_names: dict | None = None, who=None, say=None, team=None, full=None, deps: dict | None = None) -> list[str]:
-    """WBS の Excel を作る。wbs.items が無ければ作らず、理由を返す（空なら作れた）。
-    deps は作業の前後関係（tools/wbs_deps.collect の結果。原本から導く先行を含めるには render が案件の root で作って渡す）。
-    無ければ人が書いた先行（after）だけで作る。"""
+          doc_names: dict | None = None, who=None, say=None, team=None, full=None) -> list[str]:
+    """WBS の Excel を作る。wbs.items が無ければ作らず、理由を返す（空なら作れた）。"""
     import render_forms
     from openpyxl import Workbook
     if not (isinstance(plan, dict) and isinstance(plan.get("wbs"), dict) and plan["wbs"].get("items")):
@@ -1275,13 +1169,7 @@ def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
     taken: set[str] = set()
     titles, ends, warns = [], {}, []
     first = True
-    if deps is None:
-        import wbs_deps
-        deps = wbs_deps.collect(plan)
-    marked = {deps["by_id"][e.succ].pos[0] for e in deps.get("edges") or []
-              if deps["by_id"][e.succ].kind == "item" and deps["by_id"][e.succ].pos}
     for sh in m["sheets"]:
-        sh["deps_mark"] = sh["phase"] in marked
         t = sheet_title(sh["name"], taken)
         ws = wb.active if first else wb.create_sheet(t)
         ws.title = t
@@ -1291,7 +1179,6 @@ def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
         widths = column_widths(m, sh)   # シートごとに測る（ほかのフェーズの長い名前で、このシートの線表を右へ押さない。8d）
         warns += [f"{t}: {w}" for w in phase_sheet(wb, ws, sh, m, lists, widths, DL.merged_layout(lay, t))]
     summary_sheet(wb, titles, ends, m)
-    warns += deps_sheet(wb, plan, m, titles, ends, deps, say)
     warns += holiday_sheet(wb, m, lists)
     render_forms.source_sheet(wb, "本表は PJ 計画の詳細な WBS（フェーズ・領域・作業範囲・タスク・成果物・作業と、予定・実績・チーム・担当者）から作った。"
                                   "L1〜L4 の行・遅延・線表・集計は数式で、日付と状況を直すと変わる。", {"date": today})

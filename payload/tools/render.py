@@ -2508,10 +2508,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                           and isinstance(srcs[r].get("wbs"), dict)), None)
             name = f"{stem}.xlsx"
             names = {str(x.get("id")): str(x.get("name")) for x in catalog.get("documents") or [] if x.get("id")}
-            import wbs_deps   # 作業の前後関係（原本から導く実装の先行も。オーナー指摘 110）
             w = wbs_sheet.build(wplan or {}, out / name, today, d.get("layout"), lists, names,
-                                who=render_forms.flat_abbr, say=render_forms.say, team=render_forms.flat_abbr, full=render_forms.flat,
-                                deps=wbs_deps.collect(wplan, root) if wplan else None)
+                                who=render_forms.flat_abbr, say=render_forms.say, team=render_forms.flat_abbr, full=render_forms.flat)
             warnings += [f"{d['id']}: {x}" for x in w if not x.startswith("WBS: plan.yaml に")]
             if (out / name).exists() and not any(x.startswith("WBS: plan.yaml に") for x in w):
                 files.append(name)

@@ -23,7 +23,8 @@ CI（Linux）には Office が無いので LibreOffice になる。どちらで�
          E3 横に広いシートに「横 1 ページに収める」の設定が無い / E4 結合したセルの左上以外に値がある・結合が重なる /
          E5 改行を含むのに折り返しが無い（警告）/ E6 行の多いシートで見出しの行が固定されていない（警告）
 - PowerPoint: P1 文字の量が枠に収まらない / P2 図形がスライドの外に出る /
-         P3 本物の PowerPoint で開いた後の大きさで、表・図が下の帯（「詳細と注記」）に重なる（engine が office のときだけ）
+         P3 本物の PowerPoint で開いた後の大きさで、表・図が下の帯（「詳細と注記」）に重なる（engine が office のときだけ）/
+         P4 線が箱の文字・条件の札・線の名前を横切る / P5 線どうしの交わり（警告）・線どうしが重なって走る（クラウドの構成図。致命）
 - PowerPoint の文の改行（PDF にした行の位置で見る。tools/line_breaks.py。すべて警告。オーナー指摘 115）:
          P6 語の途中の改行（カタカナ語・漢字の熟語・数と単位・ID・短い括弧の中・助詞の前。文節は budoux）/
          P7 最後の行が 1〜3 字だけ・句読点だけの行 / P8 行頭の禁則（、。）」ー など）/
@@ -315,12 +316,14 @@ def check_pptx(path: pathlib.Path, rep: Rep) -> None:
     from pptx.util import Emu
     prs = Presentation(str(path))
     W, H = prs.slide_width, prs.slide_height
-    from render_slides import line_crossings, line_cross_warnings   # 業務フローの線（同じ tools/ の検査を使う）
+    from render_slides import line_crossings, line_cross_warnings, line_overlaps   # 業務フローの線（同じ tools/ の検査を使う）
     for i, slide in enumerate(prs.slides, 1):
         for c in line_crossings(slide):   # 箱の文字・条件の札を横切る: 致命
             rep.fatal("P4", f"スライド {i}「{c['shape']}」", f"{c['kind']}: {c['text']}")
         for c in line_cross_warnings(slide):   # 線どうしの交わり: 警告
             rep.warn("P5", f"スライド {i}「{c['shape']}」", f"線どうしが交わる: {c['text']}")
+        for c in line_overlaps(slide):   # 線どうしが重なって走る（クラウドの構成図）: 致命
+            rep.fatal("P5", f"スライド {i}「{c['shape']}」", f"線どうしが重なって走る: {c['text']}")
         for sh in slide.shapes:
             where = f"スライド {i}「{sh.name}」"
             x, y, w, h = sh.left, sh.top, sh.width, sh.height

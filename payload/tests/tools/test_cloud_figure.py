@@ -80,6 +80,7 @@ def test_要素を区画の入れ子に置き_線は箱を通らず交わらず_
     m, res = built(POLICY)
     pr = res["problems"]
     assert pr["through"] == [] and pr["unrouted"] == [] and pr["cross"] == [] and pr["label"] == []
+    assert pr["overlap"] == [] and CF.overlaps(res["routes"]) == []   # 同じ所から出る線どうしも重ねて走らせない
     lay = res["lay"]
     kinds = {f["kind"] for f in lay["frames"]}
     assert {"cloud", "region", "vpc", "zone", "subnet"} <= kinds
@@ -232,7 +233,7 @@ def test_スライドは_1_枚に収まり_線は箱と線の名前を横切ら�
         sl = [s for s in prs.slides if any(sh.name.startswith("構成:") for sh in s.shapes)]
         assert len(sl) == 1, path
         s = sl[0]
-        assert rs.line_crossings(s) == [] and rs.line_cross_warnings(s) == []
+        assert rs.line_crossings(s) == [] and rs.line_cross_warnings(s) == [] and rs.line_overlaps(s) == []
         names = {sh.name for sh in s.shapes}
         assert {f"構成:{c['id']}" for c in COMPONENTS} <= names
         assert any(n.startswith("流れの名前:") for n in names) and any(n.startswith("線:CP-") for n in names)
@@ -296,3 +297,87 @@ def test_8pt_を許すのは構成図の枚の構成図の図形だけ(tmp_path)
 
     assert deck(True) == []
     assert deck(False) and deck(False)[0]["kind"] == f"{rs.MIN_PT:g}pt 未満の字"
+
+
+# ---- 追いの直し（2026-12-21 スライドの見え方の指摘: 線の束・回り込み・枠の線に沿う線・語の途中の改行）
+def _two_box_lay(h1=40.0, h2=60.0, stack=False, frames=()):
+    """箱 2 つだけの配置（線の道の検査用）。"""
+    def bx(i, x, y, h):
+        return {"id": f"CP-{i:02d}", "node": {"id": f"CP-{i:02d}", "area": "app"}, "copy": False, "x": x, "y": y, "w": 80.0, "h": h,
+                "lines": [], "stack": stack and i == 1}
+    boxes = [bx(1, 20, 40, h1), bx(2, 200, 30, h2)]
+    obs = [(b["x"], b["y"], b["w"] + (CF.STACK if b.get("stack") else 0), b["h"] + (CF.STACK if b.get("stack") else 0), b["id"])
+           for b in boxes]
+    return {"w": 320.0, "h": 160.0, "pt": 9.0, "boxes": boxes, "obstacles": obs, "frames": list(frames)}
+
+
+def test_向かい合う箱は高さが違っても曲がらずにまっすぐ結ぶ():
+    for stack in (False, True):                      # 重ねた箱（すべてのゾーンに置く要素）の右の口は後ろの箱の線から出す
+        lay = _two_box_lay(stack=stack)
+        r = CF.route_all(lay, [{"id": "FL-01", "from": "CP-01", "to": "CP-02", "label": "振り分け"}])[0]
+        assert len(r["pts"]) == 2 and r["pts"][0][1] == r["pts"][1][1], (stack, r["pts"])
+        assert r["pts"][0][0] == pytest.approx(100 + (CF.STACK if stack else 0))
+
+
+def test_同じ所から出る線も重ねて走らせず_間を取ってずらす():
+    lay = _two_box_lay()
+    flows = [{"id": f"FL-0{i}", "from": "CP-01", "to": "CP-02", "label": ""} for i in (1, 2, 3)]
+    rs_ = CF.route_all(lay, flows)
+    assert CF.overlaps(rs_) == []
+    gap = CF._gap(lay)
+    ys = sorted(r["pts"][0][1] for r in rs_)              # 3 本とも別の高さで出る（間は _gap の 6 割以上）
+    assert all(b - a >= gap * 0.6 - 1e-6 for a, b in zip(ys, ys[1:])), ys
+
+
+def test_重なって走る線を数える_同じ所から出る線どうしも():
+    a = {"flow": {"id": "FL-01", "from": "CP-01", "to": "CP-02"}, "pts": [(0, 10), (100, 10)]}
+    b = {"flow": {"id": "FL-02", "from": "CP-01", "to": "CP-03"}, "pts": [(50, 11), (150, 11)]}   # 間 1・共有 50
+    c = {"flow": {"id": "FL-03", "from": "CP-04", "to": "CP-05"}, "pts": [(50, 20), (150, 20)]}   # 間 10
+    d = {"flow": {"id": "FL-04", "from": "CP-04", "to": "CP-05"}, "pts": [(98, 30), (200, 30)]}
+    e = {"flow": {"id": "FL-05", "from": "CP-06", "to": "CP-05"}, "pts": [(0, 30), (100, 30)]}    # 共有 2（端が触れるだけ）
+    assert CF.overlaps([a, b, c, d, e]) == [("FL-01", "FL-02")]
+
+
+def test_枠の線に沿う線は内か外へずらす():
+    fr = {"kind": "vpc", "x": 0.0, "y": 100.0, "w": 320.0, "h": 50.0}
+    lay = _two_box_lay(frames=[fr])
+    r = {"flow": {"id": "FL-01", "from": "CP-01", "to": "CP-02"}, "pts": [(60.0, 80.0), (60.0, 100.0), (240.0, 100.0), (240.0, 90.0)]}
+    assert CF.border_runs(lay, [r]) == [("FL-01", "vpc")]
+    moved = CF.nudge(lay, [r])
+    assert CF.border_runs(lay, moved) == []
+    assert all(abs(y - 100.0) >= CF._gap(lay) - 1e-6 for _, y in moved[0]["pts"][1:3])
+
+
+def test_アイコンの右で語の途中で折れる名前はアイコンの下に置き_列を広げる():
+    def meas(t, w, z):                                        # 1 字 z 幅、字の途中で折る見積もり
+        per = max(1, int(w // z))
+        return sum(-(-len(x) // per) for x in t.split("\n")) * z * 1.3
+    nw, head, _, below = CF.box_parts([("name", "ロードバランサー")], 100, 9, 8, 8, 17, 4, meas, True)
+    assert below and nw == 92 and head > 17
+    _, _, _, below = CF.box_parts([("name", "ロードバランサー")], 100, 9, 8, 8, 17, 4, meas, False)   # HTML は今までどおり
+    assert not below
+    assert CF.words("社内の利用者のシングルサインオン") == ["社内の", "利用者の", "シングルサインオン"]
+    m = CF.model(POLICY)
+    E = 12700
+    res = CF.slide_build(m, rs, rs.W - 2 * rs.MARGIN, int(300 * E))
+    assert res["problems"]["words"] == []
+
+
+def test_スライドの検査は構成図の線どうしが重なって走ると致命():
+    from pptx import Presentation
+    from pptx.util import Inches, Pt
+
+    def slide(with_box, dy):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        if with_box:
+            s.shapes.add_shape(1, Inches(5), Inches(3), Inches(1), Inches(0.5)).name = "構成:CP-09"
+        rs._seg(s, (Inches(1), Inches(1)), (Inches(4), Inches(1)), None, None, True, False, rs.INK, "線:CP-01→CP-02（1/2）")
+        rs._seg(s, (Inches(2), Inches(1) + Pt(dy)), (Inches(5), Inches(1) + Pt(dy)), None, None, True, False, rs.INK, "線:CP-01→CP-03（1/1）")
+        return s
+
+    got = rs.line_overlaps(slide(True, 1))
+    assert got and got[0]["kind"] == "線どうしが重なって走る"
+    assert rs.line_overlaps(slide(True, 5)) == []            # 間 5pt は別の線
+    assert rs.line_overlaps(slide(False, 1)) == []           # 業務フローの枚は見ない（同じ手順から出る線は合わせて描く決め）
+    assert rs.line_overlaps(slide(False, 1), everywhere=True)

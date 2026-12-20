@@ -6572,6 +6572,41 @@ def line_crossings(slide) -> list[dict]:
     return uniq
 
 
+OVERLAP_NEAR_PT, OVERLAP_RUN_PT = 2.0, 3.0   # tools/cloud_figure.py の RUN_NEAR・RUN_MIN と同じ決め
+
+
+def line_overlaps(slide, everywhere: bool = False) -> list[dict]:
+    """線どうしが重なって走る所（致命。visual_check の P5 の仲間）: 間 2pt 未満で並び、同じ線分を 3pt を超えて共有する。
+    同じ所から出る・同じ所へ入る線どうしも数える（束になると、どれがどこへ行くか追えない）。
+    クラウドの構成図の枚（「構成:」の箱がある枚）だけ見る。業務フローの線は、同じ手順から出る線を途中で合わせて描く決めなので
+    見ない（everywhere=True で全部の枚）。"""
+    if not everywhere and not any(x.name.startswith("構成:") for x in slide.shapes):
+        return []
+    lines: dict[str, list] = {}
+    for c in slide.shapes:
+        if c.name.startswith(("線:", "戻る線:")) and hasattr(c, "begin_x"):
+            lines.setdefault(re.sub(r"（\d+/\d+）$", "", c.name), []).extend(_segments(c))
+    near, run = Pt(OVERLAP_NEAR_PT), Pt(OVERLAP_RUN_PT)
+
+    def shared(s1, s2) -> float:
+        (a, b), (c, d) = s1, s2
+        h1, h2 = abs(a[1] - b[1]) < 1, abs(c[1] - d[1]) < 1
+        v1, v2 = abs(a[0] - b[0]) < 1, abs(c[0] - d[0]) < 1
+        if h1 and h2 and not v1 and not v2 and abs(a[1] - c[1]) < near:
+            return min(max(a[0], b[0]), max(c[0], d[0])) - max(min(a[0], b[0]), min(c[0], d[0]))
+        if v1 and v2 and not h1 and not h2 and abs(a[0] - c[0]) < near:
+            return min(max(a[1], b[1]), max(c[1], d[1])) - max(min(a[1], b[1]), min(c[1], d[1]))
+        return 0
+
+    names = list(lines)
+    out = []
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            if any(shared(s1, s2) > run for s1 in lines[a] for s2 in lines[b]):
+                out.append({"kind": "線どうしが重なって走る", "shape": a, "text": b})
+    return out
+
+
 def line_cross_warnings(slide) -> list[dict]:
     """業務フローの線どうしが交わる所（警告）。同じ手順から出る・同じ手順へ入る線どうしは数えない。
     生成では交わらない道を選び、避けられないときだけ残る。"""
@@ -6701,6 +6736,7 @@ def check_pptx(path: pathlib.Path, toc: bool = True) -> list[dict]:
     out = toc_mismatches(prs) if toc else []
     for n, s in enumerate(prs.slides, 1):
         out += [dict(x, slide=n) for x in line_crossings(s)]
+        out += [dict(x, slide=n) for x in line_overlaps(s)]
         band = next((x.top for x in s.shapes if x.name == "詳細と注記"), NOTE_TOP) - Pt(2)   # PowerPoint で測る検査と同じ限り
         pos = s.shapes.title is not None and s.shapes.title.text_frame.text.startswith("この文書の位置づけ")
         cloud = any(x.name.startswith("構成:") for x in s.shapes)   # クラウドの構成図の枚

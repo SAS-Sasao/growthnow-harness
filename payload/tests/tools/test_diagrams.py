@@ -52,10 +52,10 @@ def _bp(n_steps: int) -> dict:
         },
         "stakeholders": {"items": [{"id": "SH-01", "role": "営業事務", "dept": "営業部", "count": 3}]},
         "functional-requirements": {"items": [
-            {"id": "FN-001", "name": "受注の登録", "kind": "機能", "br": ["BR-001"], "inputs": ["医療機関", "商品"],
+            {"id": "FN-001", "name": "受注登録", "kind": "機能", "br": ["BR-001"], "inputs": ["医療機関", "商品"],
              "outputs": ["受注番号"], "exceptions": ["与信を超えたら止める"]},
             {"id": "FN-002", "name": "受注の一覧", "kind": "帳票", "br": ["BR-001"]},
-            {"id": "FN-003", "name": "倉庫管理のシステムへの出荷の指示の連携", "kind": "外部IF", "br": ["BR-002"]},
+            {"id": "FN-003", "name": "倉庫管理のシステムへの出荷指示の連携", "kind": "外部IF", "br": ["BR-002"]},
         ]},
     }
 
@@ -166,8 +166,8 @@ def _flow_sample() -> dict:
         "architecture": {"items": [{"id": "AR-05", "layer": "アプリ", "choice": "業務アプリ"},
                                    {"id": "AR-09", "layer": "外部 IF", "choice": "倉庫管理のシステムと CSV で連携"}]},
         "functional-requirements": {"items": [
-            {"id": "FN-001", "kind": "画面", "name": "受注の登録"},
-            {"id": "FN-013", "kind": "外部IF", "name": "倉庫管理のシステムへの出荷の指示"}]},
+            {"id": "FN-001", "kind": "画面", "name": "受注登録"},
+            {"id": "FN-013", "kind": "外部IF", "name": "倉庫管理のシステムへの出荷指示"}]},
         "business-requirements": {"processes": [{
             "id": "BP-90", "name": "与信を確かめて受注する", "trigger": "FAX で注文が届く",
             "outcomes": [{"id": "OC-1", "result": "受注が確定する"}, {"id": "OC-2", "result": "受注を断る"}],
@@ -179,7 +179,7 @@ def _flow_sample() -> dict:
                 {"id": "BP-90-S04", "kind": "decision", "actor": "SH-19", "step": "承認するか",
                  "branch": [{"when": "承認する", "to": "S05"}, {"when": "差し戻す", "to": "S02"}, {"when": "断る", "to": "OC-2"}]},
                 {"id": "BP-90-S05", "kind": "external", "actor": "AR-09", "means": "external", "fn": "FN-013",
-                 "step": "出荷の指示を送る", "next": "OC-1"},
+                 "step": "出荷指示を送る", "next": "OC-1"},
             ]}]},
     }
 
@@ -537,7 +537,7 @@ def test_状態の遷移は判断のひし形と条件と破線の戻りを描�
 
 def test_状態の遷移で条件が_when_に無いと注記に出す():
     data = _states([
-        {"from": "登録", "to": "確定", "trigger": "受注の確定", "by": "SH-02"},
+        {"from": "登録", "to": "確定", "trigger": "受注確定", "by": "SH-02"},
         {"from": "登録", "to": "保留", "trigger": "与信の限度を超えたとき", "by": "システム"},
     ], ["登録", "保留", "確定"])
     html = dg.render_figure("states", data, doc_id="T", of="BP-91")
@@ -552,10 +552,10 @@ def test_想定の画面の地図は_人を呼び名で出し_人の_ID_と_YAML
         "stakeholders": {"items": [{"id": "SH-02", "role": "営業事務", "dept": "営業部"},
                                    {"id": "SH-08", "role": "医療機関の担当者", "dept": "医療機関", "side": "発注元の取引先"}]},
         "functional-requirements": {
-            "items": [{"id": "FN-001", "name": "受注の登録", "kind": "機能"}, {"id": "FN-002", "name": "受注の画面", "kind": "画面"},
+            "items": [{"id": "FN-001", "name": "受注登録", "kind": "機能"}, {"id": "FN-002", "name": "受注の画面", "kind": "画面"},
                       {"id": "FN-003", "name": "Web の注文", "kind": "機能"}],
             "screens": [
-                {"id": "SC-01", "name": "受注の登録", "users": ["SH-02"], "type": "登録・更新", "device": ["PC"],
+                {"id": "SC-01", "name": "受注登録", "users": ["SH-02"], "type": "登録・更新", "device": ["PC"],
                  "functions": ["FN-001"], "fn": "FN-002", "purpose": "SH-02 が注文を入れる"},
                 {"id": "SC-02", "name": "医療機関の注文（有無は未決）", "users": ["SH-08", "TBD"], "type": "登録・更新",
                  "device": ["スマートフォン"], "functions": ["FN-003", "FN-001"]},

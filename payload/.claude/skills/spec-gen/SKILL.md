@@ -10,7 +10,7 @@ description: AI 用の設計書（Gherkin のシナリオ）の書き方。spec-
 ```gherkin
 # language: ja
 @FN-001
-機能: 受注の登録
+機能: 受注登録
   営業事務が取引先の注文を登録する
 
   背景:

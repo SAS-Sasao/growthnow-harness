@@ -32,7 +32,7 @@
 
 基本設計の成果物は「一覧」と「1 件 1 ファイルの個別の設計書（Excel）」の組。一覧の HTML・Excel の各行から個別のファイルへリンクし、
 成果物一覧（DOC-X01）には個別の設計書を「機能設計書（26 件）」の 1 行にまとめて一覧へリンクする。
-個別の設計書は `deliverables/{工程}/{種類}/{ID}_{名前}.xlsx`（例 `30-design/機能設計書/FN-001_受注の登録.xlsx`）。
+個別の設計書は `deliverables/{工程}/{種類}/{ID}_{名前}.xlsx`（例 `30-design/機能設計書/FN-001_受注登録.xlsx`）。
 
 | 一覧（HTML と Excel） | 個別の設計書（Excel・1 件 1 ファイル） | 元の原本 | 個別の設計書のシート |
 |---|---|---|---|
@@ -51,20 +51,20 @@
 | 結合テスト仕様書 DOC-T03（基本設計） | — | integration-tests・受け入れのシナリオ | シナリオ一覧・パターンと期待値（結果・確認日・確認者の列）・受け入れのシナリオとの対応 |
 | （機能一覧の列） | 単体テスト仕様書 DOC-T04（詳細設計。1 機能 1 ファイル） | 単体テスト仕様 | 概要・テストケース（結果・確認日・確認者の列） |
 
-一覧と個別の設計書の中では、ほかの行を ID でなく「受注の登録（機能一覧 No.1）」の形（名前 + 一覧の名前 + No.）で示す。No. は ID の番号の部分。
+一覧と個別の設計書の中では、ほかの行を ID でなく「受注登録（機能一覧 No.1）」の形（名前 + 一覧の名前 + No.）で示す。No. は ID の番号の部分。
 
 ## functions.yaml
 
 ```yaml
 items:
   - id: FN-001                      # 要件の FN をそのまま使う
-    name: 受注の登録
+    name: 受注登録
     summary: 営業事務が電話・FAX の注文を登録する   # 機能一覧の「処理の概要」（無ければ機能要件の description）
     input:                          # 文字列の並びでもよい。表にするなら項目ごとの dict
-      - {name: 得意先, type: コード, required: true, from: 受注の登録の画面}
+      - {name: 得意先, type: コード, required: true, from: 受注登録の画面}
       - 数量
     process: [得意先の取引の状態を確かめる, 与信の残りを計算する（RL-01）, 受注を作る]   # （RL-NN）はその手順の業務ルール
-    output: [{name: 受注番号, to: 受注の登録の画面}, 受注の状態]
+    output: [{name: 受注番号, to: 受注登録の画面}, 受注の状態]
     screens: [SC-01]                # 画面・API・バッチのどれか 1 つ以上
     apis: [API-001]
     batches: []
@@ -83,13 +83,13 @@ items:
 # batches.yaml
 items:
   - id: BT-01
-    name: 出荷の指示の連携
+    name: 出荷指示連携
     fn: [FN-004]
     trigger: "毎時"
-    summary: 確定した受注の出荷の指示を倉庫へ送る
+    summary: 確定した受注の出荷指示を倉庫へ送る
     input: [受注]
-    output: [出荷の指示]
-    process: [送っていない出荷の指示を集める, ファイルを置く]
+    output: [出荷指示]
+    process: [送っていない出荷指示を集める, ファイルを置く]
     errors: [{when: 相手のフォルダに置けない, action: 次の回に置き直す}]
     rerun: 送った印を見て、送っていないものだけ送る       # 無いと D7 の警告
 # reports.yaml
@@ -105,7 +105,7 @@ items:
 # interfaces.yaml
 items:
   - id: IF-01
-    name: 倉庫への出荷の指示
+    name: 倉庫出荷指示
     partner: 倉庫システム（架空）
     direction: 送る                 # 送る / 受ける
     method: CSV のファイル
@@ -113,7 +113,7 @@ items:
     format: UTF-8 の CSV・見出しの行あり
     fields:                         # 項目の対応（相手の項目 → こちらのエンティティ.属性）。無いと D5 の警告
       - {name: ORDER_NO, type: string(20), required: true, to: 受注.受注番号}
-      - {name: ITEM_CD, type: string(13), required: true, to: 出荷の指示.商品, convert: 相手のコードへ置き換える}
+      - {name: ITEM_CD, type: string(13), required: true, to: 出荷指示.商品, convert: 相手のコードへ置き換える}
     errors: [{when: 相手のフォルダに置けない, action: 次の回に置き直す}]   # 無いと D5 の警告
     retry: {times: 3, interval: 10 分, then: 運用の担当へ知らせる}         # 無いと D5 の警告
     fn: [FN-004]
@@ -128,7 +128,7 @@ items:
 meta: {title: 結合テスト, renders_to: [{doc: DOC-T03, part: "1"}]}
 items:
   - id: IT-01
-    name: 電話の注文から出荷の指示まで
+    name: 電話の注文から出荷指示まで
     kind: 画面                       # 画面 / API
     fn: [FN-001, FN-010, FN-013]
     screens: [SC-01, SC-17]
@@ -136,7 +136,7 @@ items:
     precondition: 架空の医療機関に与信の残り 999,999 円
     scenarios: [営業事務が受注を登録すると確定する]
     patterns:
-      - {id: P1, name: 与信の内に収まる, steps: [ログインする, 数量 1 で登録する], input: [数量 1], expected: [受注が確定になる, 出荷の指示のファイルに 1 行出る]}
+      - {id: P1, name: 与信の内に収まる, steps: [ログインする, 数量 1 で登録する], input: [数量 1], expected: [受注が確定になる, 出荷指示のファイルに 1 行出る]}
       - {id: P2, name: 与信を超える, steps: [数量 9999 で登録する], expected: [受注が保留になる]}
 ```
 
@@ -255,7 +255,7 @@ messages:
 
 ```yaml
 id: RL-01
-name: 与信の確認
+name: 与信確認
 inputs: [与信の残り, 受注の金額]
 rules:                               # 列（規則）ごとに 1 行。単体テスト仕様はこの規則ごとに 1 つ以上
   - {id: R1, when: "受注の金額 <= 与信の残り", then: 受注は確定}
@@ -377,3 +377,9 @@ environments:
 
 - 必須（無いとフェーズゲートが止める）: status が「反映済み」・url（https）・applied_on・iac_version・infra_run。aws は project.yaml の `infra_repo` も要る
 
+
+## 名前の決まり（業務用語の複合名詞。オーナー指摘 102、2026-12-20 追記）
+
+機能・画面・帳票・バッチ・外部 IF の名前は、要件と同じく業務で使う用語の複合名詞で付ける（受注登録・出荷指示連携・受注一覧・倉庫出荷指示）。
+「受注の登録」「出荷の指示の連携」のような「〜の〜」の言い換えや文にしない。要件から引き継ぐ名前は要件の名前に合わせ、要件の側が決まりに合っていなければ設計のリードから問合せの候補にする。
+`summary`・`process` など説明の文は平易な書き方のまま。決まりの全文は req-docs の `schemas.md`「名前の決まり」。spec_check の T4（警告）が見る。

@@ -24,17 +24,17 @@ processes:
         - {id: S1, kind: task, actor: SH-02, means: screen, fn: [FN-020], step: 見積を画面で作る, phase: PH-1}
         - {id: S2, kind: document, actor: システム, means: auto, fn: [FN-021], step: 見積書（PDF）を作る}
   - id: BP-S1
-    name: 受注の登録（見本）
+    name: 受注登録（見本）
     next_process: [BP-S2]
     phases:
-      - {id: PH-1, name: 受注の受付}
+      - {id: PH-1, name: 受注受付}
       - {id: PH-2, name: 確認と承認}
-      - {id: PH-3, name: 受注の確定}
-      - {id: PH-4, name: 出荷の指示}
+      - {id: PH-3, name: 受注確定}
+      - {id: PH-4, name: 出荷指示}
     flow:
       trigger: FAX で注文が届く
       outcomes:
-        - {id: E1, text: 出荷の指示へ進む}
+        - {id: E1, text: 出荷指示へ進む}
         - {id: E2, text: 受注を断る}
       steps:
         - {id: S1, kind: task, actor: SH-08, means: fax, step: 注文書を FAX で送る, label: 注文を送る, phase: PH-1}
@@ -54,12 +54,12 @@ processes:
           branch: [{when: 承認する, to: S5}, {when: 承認しない, to: E2}]
         - {id: S5, kind: system, actor: システム, means: auto, fn: [FN-010], step: 受注を確定し、受注番号を付ける, label: 受注を確定, phase: PH-3}
         - {id: S6, kind: document, actor: システム, means: auto, fn: [FN-012], step: 受注の確認書（PDF）を作る, label: 確認書を作る}
-        - {id: S7, kind: external, actor: 倉庫管理のシステム, means: external, step: 出荷の指示のデータを受け取る, label: 出荷の指示を受ける, next: E1, phase: PH-4}
+        - {id: S7, kind: external, actor: 倉庫管理のシステム, means: external, step: 出荷指示のデータを受け取る, label: 出荷指示を受ける, next: E1, phase: PH-4}
   - id: BP-S2
     name: 出荷（見本）
     phases: [{id: PH-1, name: 出荷}]
     flow:
-      trigger: 出荷の指示が届く
+      trigger: 出荷指示が届く
       outcomes: [{id: E1, text: 医療機関に届く}]
       steps:
         - {id: S1, kind: external, actor: 倉庫管理のシステム, means: external, step: ピッキングと出荷をする, phase: PH-1}

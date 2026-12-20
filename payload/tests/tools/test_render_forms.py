@@ -22,11 +22,11 @@ FILES = {
     "docs/01-requirements/03-system/nonfunctional-requirements.yaml": """
         items:
           - {id: NF-01, category: 可用性, requirement: 利用時間, target: 平日 7 時〜22 時, measure: 月ごと, grade: {id: A.1.1.1, level: 2}}
-          - {id: NF-02, category: 性能・拡張性, requirement: 受注の登録の応答, target: 3 秒以内, measure: 95 パーセンタイル}
+          - {id: NF-02, category: 性能・拡張性, requirement: 受注登録の応答, target: 3 秒以内, measure: 95 パーセンタイル}
     """,
     "docs/01-requirements/03-system/functional-requirements.yaml": """
         items:
-          - {id: FN-001, name: 受注の登録, kind: 機能, br: [BR-001]}
+          - {id: FN-001, name: 受注登録, kind: 機能, br: [BR-001]}
           - {id: FN-002, name: 受注の画面, kind: 画面, br: [BR-001]}
     """,
     "docs/01-requirements/04-plan/risks.yaml": """
@@ -66,7 +66,7 @@ def test_公的な様式に流し込み_原本の無い節は未記入と出典�
     res = render.render(root, root / "out", today="2026-12-19")
     assert res["warnings"] == []
     t = texts(one(root / "out", "DOC-R00-DS", "docx"))
-    assert "FN-001" in t and "受注の登録" in t                          # 2.1.1 機能一覧（kind: 機能）
+    assert "FN-001" in t and "受注登録" in t                          # 2.1.1 機能一覧（kind: 機能）
     assert "未記入（本案件に対応する項目が無い）" in t
     assert "未記入（行政機関向けの節。民間の案件のため対象外の見込み・未確認）" in t
     assert "デジタル庁" in t and "加工" in t                             # 出典と加工した旨（PDL1.0）

@@ -1,6 +1,6 @@
 ---
 name: req-team
-description: 要件定義チームを編成し、RFP・議事録・問合せの回答から要件定義書一式（業務要件・システム要件・アーキテクチャ全体図と技術スタックの案・問合せ一覧・用語集・決定の記録など）を作る、または直す。大規模ではシステム要件定義書をサブシステムごとに分けて作る。PM が手元で起動する。「要件定義を始める」「要件定義チーム」「回答を要件に反映する」「サブシステムごとに分ける」と言われたときに使う。
+description: 要件定義チームを編成し、RFP・議事録・問合せの回答から要件定義書一式（業務要件・システム要件・アーキテクチャ全体図と技術スタックの案・データモデル（概念）・問合せ一覧・用語集・決定の記録など）を作る、または直す。大規模ではシステム要件定義書をサブシステムごとに分けて作る。PM が手元で起動する。「要件定義を始める」「要件定義チーム」「回答を要件に反映する」「サブシステムごとに分ける」と言われたときに使う。
 argument-hint: "[--mode 初回|改訂|続き|分割] [--input パス] [--limit 分] [--run 実行の記録のパス]"
 disable-model-invocation: true
 ---
@@ -24,10 +24,11 @@ disable-model-invocation: true
 |---|---|---|---|
 | 1 何を作るか | req-elicitor・stakeholder-analyst・scope-analyst | `00-input/`・`01-requests/`・`02-business/stakeholders.yaml`・用語集の候補 | R1 が 0 件。RFP の節ごとの項目の数を PM に見せる |
 | 2 業務要件 | biz-analyst・stakeholder-analyst・scope-analyst・doc-visualizer | `02-business/business-requirements.yaml`（BR・BP。**業務フローの図の元: 手順の順序・担当・分岐・帳票・システムとのやり取り**） | R2・R3 が 0 件。doc-visualizer が業務フローを描けるか（足りない項目は biz-analyst に返す）。**PM と発注元の業務の担当の読み合わせは図（業務フロー）を見ながら行う** |
-| 3 システム要件と技術の案 | fr-analyst・nfr-analyst・system-architect | `03-system/` の機能要件・非機能要件・**アーキテクチャ全体図（architecture.yaml）・技術スタックの案（tech-stack.yaml）** | R4・R5 が 0 件。A1・A2 の警告を問合せにしたか。技術の案が既定（`.claude/rules/tech-stack.md`）から外れるなら理由がある |
+| 3 システム要件と技術の案 | fr-analyst・nfr-analyst・system-architect・data-architect | `03-system/` の機能要件・非機能要件・**アーキテクチャ全体図（architecture.yaml）・技術スタックの案（tech-stack.yaml）・データモデル（概念）（data-model.yaml。data-architect。主題領域・エンティティ・関連・業務 × エンティティ。属性は書かない）** | R4・R5 が 0 件。A1・A2 の警告を問合せにしたか。技術の案が既定（`.claude/rules/tech-stack.md`）から外れるなら理由がある。DM1 が 0 件・DM2・DM3 の残りを PM に見せる（要件の承認 `--release req` では DM1・DM2 の一部がエラー） |
 | 4 計画 | pm-planner・risk-manager・estimator・test-planner・migration-planner・infra-planner | `04-plan/` の PJ 計画・WBS（pm-planner が持つ）・課題とリスク・見積もり・**全体テスト計画と総合テストの観点（test-planner）・移行計画（migration-planner）・インフラ方針（infra-policy.yaml。infra-planner。環境の役割と段階・クラウドの選定・可用性・バックアップと DR・セキュリティ・運用・コスト・IaC と変更管理を、非機能要件を根拠に）** | 仮置きの問合せごとにリスクがある（仮置きが無ければ不要）。見積もりの各行の WBS が plan にある。テストの段と移行の日程が WBS と合う。Z1〜Z3 の残りを PM に見せる（要件の承認ではエラー）。I1 が 0 件（インフラ方針の記載事項 `templates/checklists/infra-policy.yaml` の空きが無い。フェーズゲートの要件の承認 `--release req` ではエラー） |
 | 5 図解（見せる層） | doc-visualizer | 目録の章ごとの図とキャプション、生成した文書（`deliverables/`） | 全章に図か「要らない理由」がある。図だけで全体が掴める。図と詳細の表が食い違わない（PNG を見て確かめる）。体制図・アーキテクチャ全体図・業務フロー・ガントチャート・見積の内訳は必ず図にする |
 
+段 3 の data-architect は fr-analyst の機能要件が書けてから立ててよい（エンティティの根拠に機能要件を引くため）。基本設計のエンティティ定義は、このデータモデル（概念）を分けて属性を足す（`concept: CE-NNN` でつなぐ）。
 段 4 は 5 人になる。上限の 3〜5 人に収めるため、test-planner と migration-planner は pm-planner の WBS が書けてから立ててよい（テストの段と移行の日程を WBS に合わせるため）。テストは V 字で上流から作る: 要件定義で全体テスト計画と総合テストの観点、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書（設計チーム）。
 
 各段で:
@@ -74,7 +75,7 @@ disable-model-invocation: true
 3. `gh pr create --draft`。本文: 入口ときっかけ・書いた/直したファイルと件数・spec-check の結果・レビューの点・問合せと未決（ID と問い）・起こした決定・**確かめていないこと**・PM に決めてもらうこと
 4. 実行の記録を `result: 完了`（上限なら `中断（上限）`）と PR の番号で閉じ、同じ PR に push する
 
-## 6. 関門（要件の承認）
+## 6. フェーズゲート（要件の承認）
 
 1. PM が `deliverables/` の文書（HTML・Word・Excel・PowerPoint。公的な様式・発注元の様式のものを含む）と問合せ一覧の Excel を見る。送るのは PM（AI はメールを送らない）
 2. PM が承認したら、Actions の `req-release` を起動してもらう（`gh workflow run req-release -f version=N`）。**タグは手で打たない**

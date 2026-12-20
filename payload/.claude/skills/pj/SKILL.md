@@ -19,7 +19,7 @@ disable-model-invocation: true
 
 | 入口 | 呼ぶ順（Q2 の範囲まで） |
 |---|---|
-| 初回 | `/req-team` → （人の関門: 要件の承認 `req/vN`）→ `/design-team` → （関門: 設計の凍結 `spec/vN`）→ `/env-setup` → `/build-loop`（feature ごと）→ インフラのリポジトリの `/infra-team` |
+| 初回 | `/req-team` → （人のフェーズゲート: 要件の承認 `req/vN`）→ `/design-team` → （フェーズゲート: 設計の凍結 `spec/vN`）→ `/env-setup` → `/build-loop`（feature ごと）→ インフラのリポジトリの `/infra-team` |
 | 改訂 | `tools/impact.py` で変わった範囲を出す → 範囲に当たるチームだけを同じ順に呼ぶ（要件 → 設計 → テスト → 実装 → インフラ） |
 | PoC | `/poc`（凍結していない仕様で一部の機能を `poc/` に作り、Vercel + Neon に出す） |
 | 続き | 前回の記録の `stages` の最後の次の段から、同じチームの Skill を呼ぶ |
@@ -27,7 +27,7 @@ disable-model-invocation: true
 
 - 各チームの Skill には、決めた答え（入口・上限の残り・入力のパス・実行の記録のパス）を引数で渡す。チームの Skill はもう一度聞かない
 - 要件の承認（`req/vN`）のタグを確かめて設計へ進むとき、先に `uv run python tools/wbs_plan.py from-requirements --write` で WBS の設計以降の仮の行（想定の画面と機能要件から。L3 = 画面・L4 = 機能名）を作り、PM に日付と担当の割り振りを頼む。設計の凍結の前に `/design-team` が設計の原本で置き換える
-- **人の関門は越えない。** 関門の前まで進めたら、承認の手順（`gh workflow run req-release -f version=N` など）を案内して止める。次に起動されたとき、タグがあれば先へ進む
+- **人のフェーズゲートは越えない。** フェーズゲートの前まで進めたら、承認の手順（`gh workflow run req-release -f version=N` など）を案内して止める。次に起動されたとき、タグがあれば先へ進む
 - 各チームは PR の前に Skill `visual-check` で人が読む形と画面の見かけを確かめる（崩れを直すのは 1 回まで。残りは PR に書く）。終わりの報告にも残った崩れを書く
 - インフラはインフラのリポジトリ（`project.yaml` の `infra_repo`）の作業。アプリのリポジトリからは案内だけする
 - 実装チーム（`/build-loop`）には、デプロイのモード（`--deploy local|poc|aws`。既定 `local`）を渡す。`poc`・`aws` は `tools/deploy_gate.py check` が通らなければ渡さずに止め、インフラのリポジトリの `/infra-team --env <poc|aws>` を先に回すよう案内する（AWS は環境が無いかぎり強制的に止まる）
@@ -38,4 +38,4 @@ disable-model-invocation: true
 
 ## 4. 終わりの報告
 
-実行の記録のパス、呼んだチームと結果、PR の URL、人の関門で待っていること、**確かめていないこと**。
+実行の記録のパス、呼んだチームと結果、PR の URL、人のフェーズゲートで待っていること、**確かめていないこと**。

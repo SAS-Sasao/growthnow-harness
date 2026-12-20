@@ -40,6 +40,7 @@ import sys
 import yaml
 
 import design_books as DB
+import mig_design
 import diagrams
 import doc_map
 import estimate
@@ -101,7 +102,7 @@ LABELS = {
     "trigger": "きっかけ", "sort": "並び", "when": "いつ", "meetings": "会議体", "peak": "ピーク", "where": "どこで",
     "kpi": "指標", "continuity": "業務の継続", "phase": "フェーズ", "dept": "部署", "location": "場所",
     "decides": "決めること", "interests": "関心", "related": "関連", "days": "日数", "per": "単位", "what": "何を",
-    "frequency": "頻度", "items": "項目", "duty": "役目", "attendees": "出る人", "ref": "参照", "gate": "関門",
+    "frequency": "頻度", "items": "項目", "duty": "役目", "attendees": "出る人", "ref": "参照", "gate": "フェーズゲート",
     "unit": "単位", "how": "どう", "states": "状態", "of": "対象", "order": "順", "transitions": "状態の遷移",
     "date": "日付", "examples": "例", "rfp": "RFP", "transitions_note": "遷移の注記", "communication": "連絡の方法",
     "processes": "業務フロー", "method": "方法", "fn_count": "機能の数", "coefficients": "係数",
@@ -110,7 +111,7 @@ LABELS = {
     "deliverable": "成果物", "cadence": "頻度", "members": "出る人", "minutes": "議事録", "reviews": "レビュー",
     "from_candidate": "元の候補", "yes": "当てはまる例", "no": "当てはまらない例",
     # 2026-12-20 試しの作り直しで見出しに項目名が出ていた分（人が読む面に YAML の項目名を出さない）
-    "label": "短い名前", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
+    "label": "短い名前", "abbr": "略称", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
     "cost_basis": "費用の根拠", "costs": "費用", "currency": "通貨", "day_rate": "1 人日の単価", "days_per_month": "1 か月の日数",
     "device": "端末", "env": "環境", "environments": "環境", "flow": "手順の流れ", "functions": "載る機能", "grade": "グレード",
     "level": "レベル", "means": "手段", "next_process": "次の業務", "outcome": "結果", "outcomes": "結果", "per_month": "月額",
@@ -559,7 +560,13 @@ def file_stem(d: dict, ver: str) -> str:
     import re as _re
     name = str(d.get("file_name") or _re.sub(r"（.*?）|\(.*?\)", "", str(d.get("name", ""))))
     name = _re.sub(r'[\\/:*?"<>|\s]+', "", name) or "文書"
-    return f"{d['id']}_{name}"
+    return f"{'_' if internal_doc(d) else ''}{d['id']}_{name}"
+
+
+def internal_doc(d: dict) -> bool:
+    """社内向けの文書か（目録の audience: 社内。例 見積内訳）。ファイル名を _ で始め、Pages（tools/build_pages.py が _ で始まる名前を除く）と
+    成果物一覧（index.html・DOC-X01）に出さない。社内向けの _trace.html にだけ載せる。オーナー指摘 2026-12-20（単金は内部の管理）"""
+    return str(d.get("audience") or "") == "社内"
 
 
 # ---------------------------------------------------------------- HTML の表
@@ -1247,6 +1254,8 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
             continue
         if is_plan and key in pj_manage.HTML_KEYS:   # PJ の目標と達成基準・PJ の運営（文＋表＋図。tools/pj_manage.py）
             out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat))
+            if key == "project_goals" and plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA):   # 品質の目標の要約と全体テスト計画書への参照
+                out.append(f'<p class="fig-note">{esc(plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA))}</p>')
             continue
         if key in levels and isinstance(val, list):
             n = int(levels[key])
@@ -1258,9 +1267,13 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
         if key == "items" and pathlib.PurePosixPath(rel).name == "functional-requirements.yaml" and isinstance(val, list):
             out.append(fr_table_html(doc))   # 業務 → 機能 → 処理概要（オーナー指摘 2026-12-20）
             continue
-        if key in estimate.HTML_KEYS and pathlib.PurePosixPath(rel).name == "estimate.yaml":
-            out.append(estimate.section_html(key, val, doc, esc, table))   # 見積の前提・単金・作業日数・算出（tools/estimate.py）
-            continue
+        if pathlib.PurePosixPath(rel).name == "estimate.yaml":   # 客先向けの見積: 金額のサマリと前提だけ（単金・作業日数・人日は社内用の見積内訳）
+            parts_ = estimate.customer_parts(key, val, doc, _FIG_DATA.get("plan"))
+            if parts_ is not None:
+                out.append(estimate.parts_html(parts_, esc, table))
+                continue
+            if key == "costs":
+                val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない（単価が単金になる）
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if notes.get(key):
             label += f'<p class="fig-note">{esc(notes[key])}</p>'
@@ -1403,6 +1416,17 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
             out.append(DB.view_html(DESIGN, str(p["view"]), at))
             continue
         if p.get("see_only"):     # 全サブシステムに共通の章: 注記（冒頭の文の代わり）だけ
+            continue
+        if p.get("dm_view"):   # データモデル（概念）の章: 図と、生成器が組む表（tools/data_model.py。オーナー 2026-12-20）
+            import data_model as DMX
+            dmm = DMX.model(data or {})
+            if not dmm["ents"]:
+                out.append('<p class="empty">この章はまだ書いていない</p>')
+                continue
+            if p.get("figures") and data is not None:
+                figs, _ = figures_html(p, data, d["id"])
+                out.append(f'<div class="figs">{figs}</div>')
+            out.append(DMX.view_html(dmm, str(p["dm_view"]), str(p.get("name") or "")))
             continue
         rels = parts.get((d["id"], str(p["part"])), [])
         fb = p.get("fallback") if isinstance(p.get("fallback"), dict) else None
@@ -1777,11 +1801,11 @@ def schedule_note(ms: dict) -> str:
 
 
 def schedule_docx(doc, ms: dict) -> None:
-    """大日程の表（Word）。列 = フェーズ・期間・関門 + 月。期間の月に網、最後の月に▶、未決の月は網なしで「未決」（破線）。"""
+    """大日程の表（Word）。列 = フェーズ・期間・フェーズゲート + 月。期間の月に網、最後の月に▶、未決の月は網なしで「未決」（破線）。"""
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Pt, RGBColor
     months = ms["months"]
-    fixed = ["フェーズ", "期間", "関門"]
+    fixed = ["フェーズ", "期間", "フェーズゲート"]
     t = doc.add_table(rows=1, cols=len(fixed) + len(months))
     for j, lab in enumerate(fixed + [month_label(mo, i) for i, mo in enumerate(months)]):
         t.rows[0].cells[j].text = lab
@@ -1847,14 +1871,14 @@ def schedule_docx(doc, ms: dict) -> None:
 
 
 def schedule_sheet(wb, ms: dict, lay: dict | None = None) -> None:
-    """大日程のシート（Excel）。列 = フェーズ・期間 + 月 + 関門、行 = フェーズ。期間のセルを塗り、最後のセルに▶。
+    """大日程のシート（Excel）。列 = フェーズ・期間 + 月 + フェーズゲート、行 = フェーズ。期間のセルを塗り、最後のセルに▶。
     milestones は下の行に◆。印刷は A4 横 1 頁の幅。"""
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
     ws = wb.active
     ws.title = "大日程"
     months = ms["months"]
-    heads = ["フェーズ", "期間"] + [month_label(mo, i) for i, mo in enumerate(months)] + ["関門"]
+    heads = ["フェーズ", "期間"] + [month_label(mo, i) for i, mo in enumerate(months)] + ["フェーズゲート"]
     for j, h in enumerate(heads, 1):
         ws.cell(row=1, column=j, value=h)
     gate_col = len(heads)
@@ -2171,6 +2195,8 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
     stages = legend.get("stages") or {}
     rows = []
     for d in catalog.get("documents") or []:
+        if internal_doc(d):   # 社内向けの文書は成果物一覧に載せない（_trace.html に載せる）
+            continue
         did = str(d.get("id", ""))
         letter = did[4:5]
         files = made.get(did, [])
@@ -2426,6 +2452,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     global DESIGN   # 設計の一覧と個別の設計書（tools/design_books.py。オーナー 2026-12-20）
     DESIGN = DB.Model(root, catalog, project, place)
     base_data["_design"] = DESIGN   # 設計の図（画面遷移図・ER 図・データフロー）が読む
+    base_data["_entities"] = mig_design.load_entities(root)   # 移行設計書の対応の表（tools/mig_design.py）
     figs: dict[str, int] = {}
     # 置き場所を決める（ID のリンクは、全部の頁を作った後で resolve_links が張る）
     slide_maps = {}
@@ -2434,7 +2461,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     for d in catalog.get("documents") or []:
         rels = list(dict.fromkeys(r for p in d.get("parts") or [] for r in parts.get((d["id"], str(p["part"])), [])))
         if not d.get("parts") and "pptx" in (d.get("formats") or []) and d["id"] in slide_maps:   # 部を持たないスライドだけの文書: 対応表の原本で決める（部があれば部の原本で決める。共有の問合せ一覧だけでは作らない）
-            rels = [r for r in slides_lib().mapping_sources(slide_maps[d["id"]]) if (root / r).exists()]
+            srcs_ = slides_lib().mapping_sources(slide_maps[d["id"]])
+            # 主の原本（対応表の最初の原本。見積内訳なら見積の原本）が無ければ作らない（計画の原本だけでは作らない）
+            rels = [r for r in srcs_ if (root / r).exists()] if srcs_ and (root / srcs_[0]).exists() else []
         if d.get("each") or any(isinstance(p, dict) and p.get("view") for p in d.get("parts") or []):
             rels += [r for r in DESIGN.sources_of(d) if r not in rels]   # 詳細の設計書（specs/）も元に数える
         rels_of[d["id"]] = rels
@@ -2531,6 +2560,15 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             if d["id"] in views:   # サブシステムごとに分けた版: 全体の版はサブシステムの一覧のシート、別の版は状態をその業務に絞る
                 rdata["_split"] = {"srcs": srcs, "subsystem": d.get("subsystem"), "docs": catalog.get("documents") or []}
             w = req_sheet.build(rdata, out / name, today, d.get("layout"), lists)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "datamodel":   # データモデル（概念）: 図の画像と表のシート（tools/data_model.py）
+            import data_model as DMX
+            name = f"{stem}.xlsx"
+            mdata = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels
+                                     if isinstance(vs.get(r), dict) and not vs[r].get("_broken")}}
+            w = DMX.build_xlsx(mdata, d, out / name, name, today, ver, MAP, project.get("name", ""))
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)
@@ -2653,6 +2691,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
            f"{rev}</table></div>"
            '<h2 id="orphans">どの文書にも入っていない YAML</h2>'
            + ("<ul>" + "".join(f"<li>{src_link(root, o)}</li>" for o in orphans) + "</ul>" if orphans else "<p>無い</p>")
+           + '<h2 id="internal">社内向けの文書（成果物一覧と Pages に出さない）</h2>'
+           + ("<ul>" + "".join(f'<li>{esc(d["id"])} {doc_link(d, fs)}</li>' for d, fs in written if internal_doc(d)) + "</ul>"
+              if any(internal_doc(d) for d, _ in written) else "<p>無い</p>")
            + '<h2 id="warnings">様式との食い違い（警告）</h2>'
            + ("<ul>" + "".join(f"<li>{esc(w)}</li>" for w in warnings) + "</ul>" if warnings else "<p>無い</p>"))
     pages[TRACE] = page("原本との対応（社内向け）", trace)

@@ -43,8 +43,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLAN = "docs/01-requirements/04-plan/plan.yaml"
 TEST_PLAN = "docs/01-requirements/04-plan/test-plan.yaml"
 CATALOG = "docs/documents.yaml"
-KINDS = ["基本設計", "詳細設計", "実装", "結合テスト", "総合テスト"]
-PREFIX = {"基本設計": "bd", "詳細設計": "dd", "実装": "impl", "結合テスト": "it", "総合テスト": "st"}
+KINDS = ["基本設計", "詳細設計", "実装", "結合テスト", "総合テスト", "移行"]
+PREFIX = {"基本設計": "bd", "詳細設計": "dd", "実装": "impl", "結合テスト": "it", "総合テスト": "st", "移行": "mig"}
+MIG_PLAN = "docs/01-requirements/04-plan/migration-plan.yaml"
 DEFAULT_STEPS = ["作成", "内部レビュー", "内部指摘の修正", "客先レビュー", "客先指摘の修正"]   # wbs_sheet.DEFAULT_STEPS と同じ
 KIND_STEPS = {
     "基本設計": {"steps": DEFAULT_STEPS, "split": {}},
@@ -55,9 +56,11 @@ KIND_STEPS = {
                    "split": {"テストの準備": 1, "テスト実施": 3, "不具合の修正": 2, "再テスト": 1, "結果のレビュー": 1}},
     "総合テスト": {"steps": ["テストの準備", "テスト実施", "不具合の修正", "再テスト", "内部レビュー", "客先レビュー"],
                    "split": {"テストの準備": 1, "テスト実施": 3, "不具合の修正": 2, "再テスト": 1}},
+    "移行": {"steps": ["リハーサルの準備", "リハーサルの実施", "照合と差の調べ", "手順の直し"],
+             "split": {"リハーサルの準備": 1, "リハーサルの実施": 2, "照合と差の調べ": 2, "手順の直し": 1}},
 }
 TEAM_WORDS = {"基本設計": ("設計",), "詳細設計": ("設計", "実装"), "実装": ("実装", "開発", "製造"),
-              "結合テスト": ("テスト", "実装", "開発"), "総合テスト": ("テスト", "実装", "開発")}
+              "結合テスト": ("テスト", "実装", "開発"), "総合テスト": ("テスト", "実装", "開発"), "移行": ("移行", "テスト", "実装")}
 FROM_DESIGN, FROM_REQ = "設計", "要件の想定"
 DRAFT = "（仮）"
 HUB = ("ログイン・認証", "メニュー", "ログイン", "認証")
@@ -94,6 +97,8 @@ def kinds_of_name(name: str) -> list[str]:
     rest = re.sub(r"(単体|受入|受け入れ|運用|移行の?)テスト", "", name)   # 単体テストは実装、受入・運用テストはこの道具の外
     if not any(k.endswith("テスト") for k in out) and "テスト" in rest:
         out += ["結合テスト", "総合テスト"]
+    if "移行" in name and "設計" not in name:   # 移行のリハーサル（移行計画書の rehearsals。オーナー 2026-12-20 昼）
+        out.append("移行")
     return out
 
 
@@ -328,8 +333,8 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
         return next((src.business(f) for f in u["fns"] + u["members"] if src.business(f) != "共通"), "共通")
 
     set_name = {kind: s((docs_by_each(catalog, kind) or {}).get("name")) for kind in
-                ("businesses", "functions", "screens", "reports", "batches", "interfaces", "entities", "units")}
-    # 基本設計: L2 = 業務・L3 = 業務の基本設計・L4 = 業務ごとの基本設計書。共通は方式・一覧・結合テスト仕様書
+                ("businesses", "functions", "screens", "reports", "batches", "interfaces", "entities", "units", "migration_tools")}
+    # 基本設計: L2 = 業務・L3 = 業務の基本設計・L4 = 業務ごとの基本設計書。共通は方式・一覧・結合テスト仕様書・移行設計
     if "DOC-D01" in docs:
         row("基本設計", "DOC-D01", "共通", "共通", "方式", "DOC-D01")
     for g in src.groups():
@@ -339,6 +344,13 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
             row("基本設計", did, "アプリ", "共通", "一覧", did)
     for it in src.scenarios():
         row("基本設計", s(it.get("id")), "アプリ", "共通", "結合テスト仕様書", f"結合テスト仕様書（{s(it.get('name'))}）")
+    # 移行（オーナー 2026-12-20 昼「設計の中に移行ツールの設計が入っていないかも」）: L3 = 移行設計・移行ツール・移行のリハーサル
+    mig = load(root / MIG_PLAN) or {}
+    tools = src.m.items("migration-design", "tools") if mode == "design" else []
+    if mig or tools:
+        for did in ("DOC-D04", "DOC-D10"):
+            if did in docs:
+                row("基本設計", did, "アプリ", "共通", "移行設計", did)
     # 詳細設計: L3 = 実装と同じ単位・L4 = 1 件ごとの詳細設計書と単体テスト仕様書。
     # 共通はデータ（物理データモデル: 主題領域ごとに L3、物理 ER 図とテーブル定義書。終わりに DDL）とモジュール設計書
     groups = src.data_groups()
@@ -350,6 +362,8 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
             row("詳細設計", eid, "アプリ", "共通", task, f"{set_name['entities'] or 'テーブル定義書'}（{en}）")
     if groups:
         row("詳細設計", "DDL", "アプリ", "共通", "データ", "DDL（表の作成の文）")
+    for t in tools:   # 移行ツール詳細設計書（1 ツール 1 ファイル）
+        row("詳細設計", s(t.get("id")), "アプリ", "共通", "移行ツール", f"{set_name['migration_tools'] or '移行ツール詳細設計書'}（{s(t.get('name'))}）")
     for mid, mn in src.modules():
         row("詳細設計", mid, "アプリ", "共通", "モジュール設計書", f"モジュール設計書（{mn}）")
     for u in units:
@@ -374,6 +388,10 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
             row("実装", u["id"], "アプリ", sc, task, u["name"] if mode == "req" else "連携の送受信")
         for f in u["fns"]:
             row("実装", f, "アプリ", sc, task, fname[f])
+    for t in tools:   # 移行ツールの開発（抽出・変換・投入・照合）
+        row("実装", s(t.get("id")), "アプリ", "共通", "移行ツール", s(t.get("name")))
+    if mig and not tools and mode != "design":   # 要件の想定: 移行ツールの中身はまだ無いので 1 行
+        row("実装", "MIG", "アプリ", "共通", "移行ツール", "移行ツール（抽出・変換・投入・照合）")
     # 結合テスト: L3 = シナリオ・L4 = パターン
     for it in src.scenarios():
         fns = [s(x) for x in DB.as_list(it.get("fn"))]
@@ -398,6 +416,9 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
         row("総合テスト", k if seen[k] == 1 else f"{k}#{seen[k]}", "アプリ" if not r0.startswith("NF-") else "共通", sc,
             s((src.m.br.get(r0) or {}).get("label")) or src.m.name(r0) or r0 or "要件", s(v.get("label")) or s(v.get("viewpoint")),
             s(v.get("viewpoint")) if s(v.get("label")) else None)
+    # 移行のリハーサル: L3 = 移行のリハーサル・L4 = 回（移行計画書の rehearsals）
+    for i, r in enumerate([x for x in (mig.get("rehearsals") or []) if isinstance(x, dict)] if isinstance(mig, dict) else [], 1):
+        row("移行", f"R{i}", "共通", "移行", "移行のリハーサル", s(r.get("name")) or f"{i} 回目", s(r.get("purpose")) or None)
     return rows, split_need, src.sizes()
 
 

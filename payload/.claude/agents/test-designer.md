@@ -25,6 +25,7 @@ color: orange
 - 網羅の条件は `.claude/skills/test-plan/SKILL.md`。`spec_check.py` の U1 が抜けを数える
 - 期待値は具体の値で書く。期待値は業務の担当が承認する
 - 結合テストは 1 シナリオ 1 業務の流れ。外部 IF はどれかのシナリオでまたぐ（D6）。受け入れのシナリオ（@api・@e2e）と同じ流れなら `scenarios` に名前を書く
+- 移行ツールのつなぎ（抽出から照合まで）は `kind: 移行` のシナリオにし、`migration` に移行ツールの ID を書く。どの移行ツールもどれかのシナリオで通す（Z5）。パターンには全件が通る・読み替えに無いコード・投入のやり直しを入れる。移行リハーサルは全体テスト計画の段で、結合テストには入れない
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/test-designer.yaml` に、id `C-TD-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-TD-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

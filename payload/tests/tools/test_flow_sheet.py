@@ -30,7 +30,7 @@ def test_業務一覧と全体業務フローの_2_シートを作る(tmp_path):
     ls = wb["業務一覧"]
     heads = [c.value for c in ls[1]]
     assert heads[0] == "業務" and heads[-1] == "ID"                  # 名前が主、ID は右の列
-    assert ls.cell(row=3, column=1).value == "受注の登録（見本）" and ls.cell(row=3, column=10).value == "BP-S1"
+    assert ls.cell(row=3, column=1).value == "受注登録（見本）" and ls.cell(row=3, column=10).value == "BP-S1"
     assert ls.cell(row=3, column=7).value == 2                       # 分岐の数
     assert ls.cell(row=3, column=9).value == "出荷（見本）"           # 次の業務は名前
     fw = wb["全体業務フロー"]

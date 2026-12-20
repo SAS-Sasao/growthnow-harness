@@ -167,7 +167,7 @@ def test_PJ_計画書の_Word_は横向きの節に大日程の表_Excel_は大�
     assert [s.orientation for s in d.sections][:3] == [WD_ORIENT.PORTRAIT, WD_ORIENT.LANDSCAPE, WD_ORIENT.PORTRAIT]
     t = next(t for t in d.tables if t.rows[0].cells[0].text == "フェーズ")
     head = [c.text for c in t.rows[0].cells]
-    assert head[:3] == ["フェーズ", "期間", "関門"] and head[3] == "2027\n3月" and len(head) == 3 + 8
+    assert head[:3] == ["フェーズ", "期間", "フェーズゲート"] and head[3] == "2027\n3月" and len(head) == 3 + 8
     row = [c.text for c in t.rows[1].cells]
     assert row[0] == "要件定義" and row[2] == "req/v1" and row[5] == "▶" and row[3] == ""
     assert t.rows[1].cells[3]._tc.tcPr.find(f"{W}shd").get(f"{W}fill") == hexof("indigo_light")
@@ -177,7 +177,7 @@ def test_PJ_計画書の_Word_は横向きの節に大日程の表_Excel_は大�
     assert "master_schedule" not in "".join(p.text for p in d.paragraphs if p.style.name.startswith("Heading"))
     wb = load_workbook(one(out, "DOC-P01", "xlsx"))
     ws = wb["大日程"]
-    assert ws.cell(row=1, column=1).value == "フェーズ" and ws.cell(row=1, column=3 + 8).value == "関門"
+    assert ws.cell(row=1, column=1).value == "フェーズ" and ws.cell(row=1, column=3 + 8).value == "フェーズゲート"
     assert ws.cell(row=2, column=5).value == "▶" and ws.cell(row=2, column=5).fill.fgColor.rgb.endswith(hexof("indigo"))
     assert ws.cell(row=2, column=3).fill.fgColor.rgb.endswith(hexof("indigo_light"))
     assert ws.cell(row=3, column=7).value == "未決" and ws.cell(row=3, column=7).border.left.style == "dashed"

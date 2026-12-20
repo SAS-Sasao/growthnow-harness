@@ -142,7 +142,7 @@ main{min-width:0}
 <td>Q1</td>
 <td>入口</td>
 <td>初回 / 改訂 / PoC / 続き / 壁打ち</td>
-<td>関門のタグと原本の YAML が無ければ初回、あれば改訂。前回が中断なら続き。選択肢は 5 つで一度に 4 つまでしか出せないため、既定の調べで当てはまらないものを 1 つ外す</td>
+<td>フェーズゲートのタグと原本の YAML が無ければ初回、あれば改訂。前回が中断なら続き。選択肢は 5 つで一度に 4 つまでしか出せないため、既定の調べで当てはまらないものを 1 つ外す</td>
 </tr>
 <tr>
 <td>Q2</td>
@@ -441,6 +441,11 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <td>HTML・Excel</td>
 </tr>
 <tr>
+<td><code>DOC-D04</code>・<code>DOC-D10</code></td>
+<td>移行設計書（基本設計）・データ移行の対応表（基本設計）</td>
+<td>HTML・PowerPoint / HTML・Excel</td>
+</tr>
+<tr>
 <td><code>DOC-D19</code></td>
 <td>テーブル一覧（詳細設計。物理データモデル。主題領域ごとの物理 ER 図）</td>
 <td>HTML・Excel</td>
@@ -448,6 +453,11 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td><code>DOC-D21</code>〜<code>DOC-D26</code></td>
 <td>機能詳細設計書・バッチ詳細設計書・画面詳細設計書・帳票詳細設計書・IF 詳細設計書・テーブル定義書（詳細設計。1 件 1 ファイル。一覧と業務ごとの基本設計書の行からリンク）</td>
+<td>Excel</td>
+</tr>
+<tr>
+<td><code>DOC-D27</code></td>
+<td>移行ツール詳細設計書（詳細設計。1 ツール 1 ファイル。移行設計書の移行ツールの行からリンク）</td>
 <td>Excel</td>
 </tr>
 <tr>
@@ -593,7 +603,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li><code>.claude/settings.json</code> の <code>enabledPlugins</code> で有効にし、Actions は claude-code-action の <code>plugins</code> で入れる</li>
 </ul>
 <h2 id="s-10-チームの終わり方">10. チームの終わり方</h2>
-<p>各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（<code>tools/render.py</code>）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージと関門のタグは人。</p>
+<p>各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（<code>tools/render.py</code>）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージとフェーズゲートのタグは人。</p>
 <h2 id="s-11-確かめていないこと">11. 確かめていないこと</h2>
 <ul>
 <li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code>agent_type</code> が入るか</li>

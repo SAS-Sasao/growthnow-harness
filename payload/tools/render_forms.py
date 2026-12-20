@@ -498,9 +498,13 @@ def _note(doc, text: str, italic: bool = False):
     return _detach(p._p)
 
 
-def _estimate_content(doc, key: str, val, src: dict, h) -> list:
+def _estimate_content(doc, key: str, val, src: dict, h) -> list | None:
+    """客先向けの見積の節（金額のサマリと前提。単金・作業日数・人日は出さない）。ほかの組み立てに任せる節は None。"""
+    parts = estimate.customer_parts(key, val, src, h.get("plan"))
+    if parts is None:
+        return None
     els = []
-    for part in estimate.section_parts(key, val, src, compact=True):
+    for part in parts:
         if part[0] == "h":
             els.append(_note(doc, part[1], True))
         elif part[0] in ("p", "note"):
@@ -514,9 +518,13 @@ def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> 
     els = []
     for rel, src in rels:
         for key, val in pick(src, part):
-            if key in estimate.HTML_KEYS and pathlib.PurePosixPath(rel).name == "estimate.yaml":
-                els += _estimate_content(doc, key, val, src, h)   # 見積の前提・単金・作業日数・算出（tools/estimate.py）
-                continue
+            if pathlib.PurePosixPath(rel).name == "estimate.yaml":   # 客先向けの見積（tools/estimate.py）
+                got = _estimate_content(doc, key, val, src, h)
+                if got is not None:
+                    els += got
+                    continue
+                if key == "costs":
+                    val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない
             els.append(_note(doc, str(h['labels'].get(key, key)), True))   # 原本の YAML の場所は書かない
             if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
                 els += _rows_table(doc, val, h)
@@ -533,7 +541,8 @@ def fill_docx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, n
     lay = d.get("layout") or {}
     if lay.get("orientation") == "landscape":
         DL.set_landscape(doc)
-    h = {**h, "layout": lay, "width": min(DL.text_width_twips(s) for s in doc.sections)}
+    h = {**h, "layout": lay, "width": min(DL.text_width_twips(s) for s in doc.sections),
+         "plan": next((v for r, v in srcs.items() if pathlib.PurePosixPath(r).name == "plan.yaml" and isinstance(v, dict)), None)}
     body = doc.element.body
     top, depth = int(form.get("top", 1)), int(form.get("depth", 3))
     warnings: list[str] = []
@@ -788,7 +797,7 @@ def _wbs(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
     ws["I3"] = "担当と日程（本案件）"
     from openpyxl.styles import Alignment
     from openpyxl.utils import get_column_letter
-    for col, label, width in zip(range(9, 17), ("担当", "開始", "終了", "先に終える作業", "関門", "問合せ", "確認事項", "状態"),
+    for col, label, width in zip(range(9, 17), ("担当", "開始", "終了", "先に終える作業", "フェーズゲート", "問合せ", "確認事項", "状態"),
                                  (10, 11, 11, 12, 9, 11, 11, 9)):
         c = ws.cell(row=6, column=col, value=label)
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)

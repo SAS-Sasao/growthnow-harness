@@ -1,5 +1,6 @@
 """tools/estimate.py（単金・作業日数・見積の前提・算出）と、spec_check の K2〜K4。"""
 import html
+import re
 import pathlib
 import sys
 import textwrap
@@ -16,12 +17,12 @@ PLAN = "docs/01-requirements/04-plan/plan.yaml"
 
 FR_BODY = """
 items:
-  - {id: FN-001, name: 受注の登録, kind: 機能}
+  - {id: FN-001, name: 受注登録, kind: 機能}
   - {id: FN-002, name: 受注の取り消し, kind: 機能}
   - {id: FN-003, name: 納品書, kind: 帳票}
-  - {id: FN-004, name: 倉庫への出荷の指示, kind: 外部IF}
+  - {id: FN-004, name: 倉庫への出荷指示, kind: 外部IF}
 screens:
-  - {id: SC-01, name: 受注の登録, functions: [FN-001]}
+  - {id: SC-01, name: 受注登録, functions: [FN-001]}
   - {id: SC-02, name: 受注の一覧, functions: [FN-002]}
   - {id: SC-03, name: メニュー}
 """
@@ -211,7 +212,7 @@ def test_K3_作業日数の無い作業の種類_前提に無い単位_WBS_と�
     assert not any("2 回目" in m or "一括" in m for m in warns)   # 括弧書きは外す。一括（L5 に分けない行）は見ない
 
 
-def test_K4_前提の画面数と画面一覧の件数の食い違い_関門ではエラー(tmp_path):
+def test_K4_前提の画面数と画面一覧の件数の食い違い_フェーズゲートではエラー(tmp_path):
     root = make(tmp_path, {EST: EST_BODY, FR: FR_BODY})
     write_est(root, rates=RATES, work_days=WORK,
               scope_basis={"sizes": [{"unit": "画面", "count": 2}, {"unit": "機能", "count": 2, "override": 4}]})
@@ -239,3 +240,111 @@ def test_既定値はすべての役割に単金があり架空と書いてあ�
             assert set(t["per_unit"]) <= set(estimate.STEPS), t["key"]
     assert "架空" in d["work_days"]["basis"]
     assert all("架空" in r["basis"] for r in d["rates"]["roles"])
+
+
+# ---------------------------------------------------------------- 客先向けの要約と社内用の見積内訳（オーナー指摘 2026-12-20・決定 96）
+PLAN_BODY = """
+schedule:
+  - {wbs: "2", task: 要件定義}
+  - {wbs: "3", task: 設計}
+  - {wbs: "9", task: プロジェクト管理}
+"""
+
+
+def test_客先向けの見積は工程ごとの金額と前提だけ_人日と単金を出さない():
+    est = {"rates": RATES, "work_days": WORK, "method": {"day_rate": 60000, "common_assumptions": ["保守は含めない", "画面は 3 つ"],
+                                                         "internal_notes": ["SE の単価は 1,200,000 円"]},
+           "items": [{"id": "ES-01", "wbs": "2.1", "effort_days": 10}, {"id": "ES-02", "wbs": "3.1", "effort_days": 20},
+                     {"id": "ES-03", "wbs": "3.2", "effort_days": "TBD"}],
+           "scope_basis": {"sizes": [{"unit": "画面", "count": 3}], "change_note": estimate.CHANGE_NOTE}}
+    plan = yaml.safe_load(PLAN_BODY)
+    for k in ("rates", "work_days", "calculated", "items", "reserves", "gap_reasons"):
+        assert estimate.customer_parts(k, est.get(k), est, plan) == []         # 社内だけの節は出さない
+    assert estimate.customer_parts("costs", [], est, plan) is None             # 費用はほかの組み立てに任せる
+    text = estimate.parts_html(estimate.customer_parts("method", est["method"], est, plan), html.escape)
+    assert "要件定義" in text and "600,000 円" in text and "1,200,000 円" in text   # 工程ごとの金額（設計は 20 人日 × 60,000）
+    assert "1 件" in text                                                       # 金額が未定の作業
+    assert "人日" not in text and "60,000" not in text and "単価" not in text   # 人日と 1 人日の単価を出さない
+    assert "SE の単価" not in text and "保守は含めない" in text and "見積に含めないもの" in text
+
+
+def test_人の作業の費用は単価と数量を消して金額だけ_クラウドの費用はそのまま():
+    costs = [{"id": "CT-01", "item": "保守", "unit_price": 1200000, "quantity": 2, "unit": "人月"},
+             {"id": "CT-02", "item": "サーバ", "unit_price": 90000, "quantity": 2, "unit": "台", "amount": 180000}]
+    m = estimate.mask_costs(costs)
+    assert m[0] == {"id": "CT-01", "item": "保守", "amount": 2400000}
+    assert m[1] == costs[1] and "unit_price" in costs[0]                       # 原本は変えない
+
+
+def test_社内用の内訳は計画値と算出を工程でそろえ_差の理由と予備費の積みを持つ():
+    est = {"rates": RATES, "work_days": WORK, "method": {"day_rate": 60000},
+           "scope_basis": {"sizes": [{"unit": "画面", "count": 3}, {"unit": "機能", "count": 2}]},
+           "items": [{"id": "ES-01", "wbs": "3.1", "effort_days": 40}, {"id": "ES-02", "wbs": "9", "effort_days": 10}],
+           "gap_reasons": [{"phase": "設計", "reason": "上からの見積"}, {"phase": "全体", "reason": "全体の理由"}],
+           "reserves": [{"name": "予備費", "kind": "予備費", "ratio": 0.05}, {"name": "手戻り", "kind": "リスク", "amount": 100000, "risks": ["RK-01"]}]}
+    m = estimate.internal_model(est, yaml.safe_load(PLAN_BODY))
+    g = {x["no"]: x for x in m["gap"]}
+    assert g["3"]["plan_days"] == 40 and g["3"]["calc_days"] == 3 * 5 + 2 * 4 + 10   # 算出のフェーズ「設計」を WBS の 3 にそろえる
+    assert g["3"]["reason"] == "上からの見積" and m["gap_total_reason"] == "全体の理由"
+    assert g["9"]["calc_days"] == pytest.approx(3.3)                             # プロジェクト管理（比率）も番号にそろう
+    assert m["plan_amount"] == 50 * 60000
+    assert [(r["how"], r["amount"]) for r in m["reserves"]] == [("開発の金額の 5%", 150000), ("金額で置く", 100000)]
+
+
+def test_K5_客先向けの文と生成物に単金が出ていればエラー_社内向けのファイルは見ない(tmp_path):
+    root = make(tmp_path, {EST: EST_BODY, FR: FR_BODY})
+    write_est(root, rates=RATES)
+    raw = (root / EST).read_text(encoding="utf-8").replace(
+        "  day_rate: 60000\n", "  day_rate: 60000\n  common_assumptions: [\"SE は 1,200,000 円\", \"保守は含めない\"]\n"
+                               "  internal_notes: [\"PM は 1,600,000 円・単金は社内\"]\n")
+    (root / EST).write_text(raw, encoding="utf-8")
+    out = root / "deliverables/10-pm"
+    out.mkdir(parents=True)
+    (out / "DOC-P01_PJ計画書.html").write_text("<p>1 人日あたり 60,000 円</p>", encoding="utf-8")
+    (out / "_DOC-P90_見積内訳_社内用.html").write_text("<p>単金 1,600,000 円</p>", encoding="utf-8")
+    (root / "deliverables/_incoming").mkdir()
+    (root / "deliverables/_incoming/x.html").write_text("単金", encoding="utf-8")
+    items = [i for i in spec_check.run(root, None, False).items if i["code"] == "K5"]
+    where = {i["where"] for i in items}
+    assert all(i["level"] == "error" for i in items)
+    assert any("common_assumptions[0]" in i["msg"] and "1,200,000" in i["msg"] for i in items)
+    assert not any(i["msg"].startswith("method.internal_notes") for i in items)  # 社内だけの前提は見ない
+    assert "deliverables/10-pm/DOC-P01_PJ計画書.html" in where
+    assert not any("_DOC-P90" in w or "_incoming" in w for w in where)
+    (out / "DOC-P01_PJ計画書.html").write_text("<p>開発の金額 1,800,000 円</p>", encoding="utf-8")
+    (root / EST).write_text(raw.replace("SE は 1,200,000 円", "SE の体制は 4 名"), encoding="utf-8")
+    assert [i for i in spec_check.run(root, None, False).items if i["code"] == "K5"] == []
+
+
+def test_K5_客先にも出している費用の数と同じ単金は数えない():
+    est = {"rates": {"unit": "人日", "roles": [{"role": "SE", "rate": 80000}]},
+           "costs": [{"id": "CT-07", "unit_price": 80000, "quantity": 1, "unit": "式", "amount": 80000}]}
+    assert 80000 in estimate.rate_values(est)
+    assert estimate.rate_hits("検証の環境 80,000 円", {80000}) == ["80,000"]   # 数だけでは見分けられない（spec_check が費用の数を除く）
+
+
+def test_社内用の見積内訳は_名前が_で始まり_成果物一覧に出さず_trace_に載せる(tmp_path):
+    import render
+    root = make(tmp_path, {EST: EST_BODY, FR: FR_BODY, PLAN: PLAN_BODY})
+    rates = {"unit": "人月", "days_per_month": 20, "roles": [{"role": "SE", "rate": 1300000}, {"role": "PM", "rate": 1600000}]}
+    write_est(root, rates=rates, work_days=WORK,
+              scope_basis={"sizes": [{"unit": "画面", "count": 3}, {"unit": "機能", "count": 2}], "change_note": estimate.CHANGE_NOTE})
+    with (root / EST).open("a", encoding="utf-8") as f:   # 差の理由は人が書く節（estimate.py は書かない）
+        f.write("gap_reasons:\n  - {phase: 設計, reason: 上からの見積}\n")
+    out = root / "deliverables"
+    render.render(root, out, today="2026-12-20", office_fit="off")
+    names = {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
+    assert "10-pm/_DOC-P90_見積内訳_社内用.pptx" in names and not any(n.startswith("10-pm/DOC-P90") for n in names)
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    assert "DOC-P90" not in idx and "見積内訳" not in idx
+    assert "DOC-P90" in (out / "_trace.html").read_text(encoding="utf-8")
+    p01 = re.sub(r"<[^>]+>", " ", (out / "10-pm/DOC-P01_PJ計画書.html").read_text(encoding="utf-8"))
+    assert "1,300,000" not in p01 and "1,600,000" not in p01 and "60,000" not in p01 and "単金" not in p01 and "人日" not in p01
+    assert [i for i in spec_check.run(root, None, False).items if i["code"] == "K5"] == []
+    from pptx import Presentation
+    deck = Presentation(str(out / "10-pm/_DOC-P90_見積内訳_社内用.pptx"))
+    text = " ".join(sh.text_frame.text if sh.has_text_frame else " ".join(c.text for r in sh.table.rows for c in r.cells) if sh.has_table else ""
+                    for s in deck.slides for sh in s.shapes)
+    assert "社内用" in text and "1,300,000" in text and "上からの見積" in text and "予備費・リスクの積み" in text
+    import build_pages
+    assert build_pages.INTERNAL(str(out / "10-pm"), ["_DOC-P90_見積内訳_社内用.pptx", "DOC-P01_PJ計画書.html"]) == {"_DOC-P90_見積内訳_社内用.pptx"}

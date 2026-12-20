@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""H1（SessionStart）— 状態を読んで渡す: ブランチ・関門のタグ・未回答の問合せ・未決の数。"""
+"""H1（SessionStart）— 状態を読んで渡す: ブランチ・フェーズゲートのタグ・未回答の問合せ・未決の数。"""
 import re
 import subprocess
 

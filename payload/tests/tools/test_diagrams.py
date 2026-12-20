@@ -52,10 +52,10 @@ def _bp(n_steps: int) -> dict:
         },
         "stakeholders": {"items": [{"id": "SH-01", "role": "営業事務", "dept": "営業部", "count": 3}]},
         "functional-requirements": {"items": [
-            {"id": "FN-001", "name": "受注の登録", "kind": "機能", "br": ["BR-001"], "inputs": ["医療機関", "商品"],
+            {"id": "FN-001", "name": "受注登録", "kind": "機能", "br": ["BR-001"], "inputs": ["医療機関", "商品"],
              "outputs": ["受注番号"], "exceptions": ["与信を超えたら止める"]},
             {"id": "FN-002", "name": "受注の一覧", "kind": "帳票", "br": ["BR-001"]},
-            {"id": "FN-003", "name": "倉庫管理のシステムへの出荷の指示の連携", "kind": "外部IF", "br": ["BR-002"]},
+            {"id": "FN-003", "name": "倉庫管理のシステムへの出荷指示の連携", "kind": "外部IF", "br": ["BR-002"]},
         ]},
     }
 
@@ -166,8 +166,8 @@ def _flow_sample() -> dict:
         "architecture": {"items": [{"id": "AR-05", "layer": "アプリ", "choice": "業務アプリ"},
                                    {"id": "AR-09", "layer": "外部 IF", "choice": "倉庫管理のシステムと CSV で連携"}]},
         "functional-requirements": {"items": [
-            {"id": "FN-001", "kind": "画面", "name": "受注の登録"},
-            {"id": "FN-013", "kind": "外部IF", "name": "倉庫管理のシステムへの出荷の指示"}]},
+            {"id": "FN-001", "kind": "画面", "name": "受注登録"},
+            {"id": "FN-013", "kind": "外部IF", "name": "倉庫管理のシステムへの出荷指示"}]},
         "business-requirements": {"processes": [{
             "id": "BP-90", "name": "与信を確かめて受注する", "trigger": "FAX で注文が届く",
             "outcomes": [{"id": "OC-1", "result": "受注が確定する"}, {"id": "OC-2", "result": "受注を断る"}],
@@ -179,7 +179,7 @@ def _flow_sample() -> dict:
                 {"id": "BP-90-S04", "kind": "decision", "actor": "SH-19", "step": "承認するか",
                  "branch": [{"when": "承認する", "to": "S05"}, {"when": "差し戻す", "to": "S02"}, {"when": "断る", "to": "OC-2"}]},
                 {"id": "BP-90-S05", "kind": "external", "actor": "AR-09", "means": "external", "fn": "FN-013",
-                 "step": "出荷の指示を送る", "next": "OC-1"},
+                 "step": "出荷指示を送る", "next": "OC-1"},
             ]}]},
     }
 
@@ -347,8 +347,14 @@ def test_試しの原本で全部の図が描ける():
         if k in ("design_screen_flow", "er", "er_physical", "data_flow") and data.get("_design") is None:
             assert "fig-missing" in html      # 設計の図は render が設計の原本（_design）を入れたときだけ（test_design_books で描く）
             continue
+        if k == "mig_tools" and not data.get("migration-design"):
+            assert "fig-missing" in html      # 試しの原本に移行設計がまだ無い（描けることは test_mig_design で見る）
+            continue
         if k == "environments" and not (data.get("infra-policy") or {}).get("environments"):
             assert "fig-missing" in html      # 試しの原本にインフラ方針がまだ無い（描けることは test_infra_docs で見る）
+            continue
+        if k in ("data_areas", "data_area") and not data.get("data-model"):
+            assert "fig-missing" in html      # 試しの原本にデータモデル（概念）がまだ無い（描けることは test_data_model で見る）
             continue
         assert "fig-missing" not in html, (k, html[:200])
         assert "…" not in html, k                # 図の中の文字は切らない
@@ -450,10 +456,10 @@ def _ms_sample() -> dict:
             {"id": "PH-3", "name": "実装", "start": "2027-08", "end": "2027-10", "status": "仮"},
             {"id": "PH-4", "name": "テスト", "start": "2027-10", "end": "2027-12", "gate": "受入"},
             {"id": "PH-5", "name": "移行", "start": "2027-11", "end": "2027-12"},
-            {"id": "PH-6", "name": "稼働後の支え", "start": "2027-12", "end": "2027-12"}]}}}
+            {"id": "PH-6", "name": "運用保守", "start": "2027-12", "end": "2027-12"}]}}}
 
 
-def test_大日程は月の列に矢羽根で描き_未決と関門と里程標と今月を出す():
+def test_大日程は月の列に矢羽根で描き_未決とフェーズゲートと里程標と今月を出す():
     import datetime
     html = dg.render_figure("master_schedule", _ms_sample(), doc_id="T", today=datetime.date(2026, 12, 19),
                             purpose="フェーズごとの大日程", detail="下の WBS の表")
@@ -478,7 +484,7 @@ def svg_str(html: str) -> str:
 def test_大日程は_master_schedule_が無ければ_WBS_の一番上の階層から作る():
     data = {"plan": {"schedule": [
         {"wbs": "1", "task": "要件定義", "start": "TBD", "end": "TBD"},
-        {"wbs": "1.1", "task": "関門 1: 要件の承認（タグ req/v1）", "start": "TBD", "end": "TBD", "gate": "req/v1",
+        {"wbs": "1.1", "task": "フェーズゲート 1: 要件の承認（タグ req/v1）", "start": "TBD", "end": "TBD", "gate": "req/v1",
          "inquiry": ["INQ-033"]},
         {"wbs": "2", "task": "設計", "start": "TBD", "end": "TBD"}]}}
     html = dg.render_figure("master_schedule", data, doc_id="T")
@@ -531,7 +537,7 @@ def test_状態の遷移は判断のひし形と条件と破線の戻りを描�
 
 def test_状態の遷移で条件が_when_に無いと注記に出す():
     data = _states([
-        {"from": "登録", "to": "確定", "trigger": "受注の確定", "by": "SH-02"},
+        {"from": "登録", "to": "確定", "trigger": "受注確定", "by": "SH-02"},
         {"from": "登録", "to": "保留", "trigger": "与信の限度を超えたとき", "by": "システム"},
     ], ["登録", "保留", "確定"])
     html = dg.render_figure("states", data, doc_id="T", of="BP-91")
@@ -546,10 +552,10 @@ def test_想定の画面の地図は_人を呼び名で出し_人の_ID_と_YAML
         "stakeholders": {"items": [{"id": "SH-02", "role": "営業事務", "dept": "営業部"},
                                    {"id": "SH-08", "role": "医療機関の担当者", "dept": "医療機関", "side": "発注元の取引先"}]},
         "functional-requirements": {
-            "items": [{"id": "FN-001", "name": "受注の登録", "kind": "機能"}, {"id": "FN-002", "name": "受注の画面", "kind": "画面"},
+            "items": [{"id": "FN-001", "name": "受注登録", "kind": "機能"}, {"id": "FN-002", "name": "受注の画面", "kind": "画面"},
                       {"id": "FN-003", "name": "Web の注文", "kind": "機能"}],
             "screens": [
-                {"id": "SC-01", "name": "受注の登録", "users": ["SH-02"], "type": "登録・更新", "device": ["PC"],
+                {"id": "SC-01", "name": "受注登録", "users": ["SH-02"], "type": "登録・更新", "device": ["PC"],
                  "functions": ["FN-001"], "fn": "FN-002", "purpose": "SH-02 が注文を入れる"},
                 {"id": "SC-02", "name": "医療機関の注文（有無は未決）", "users": ["SH-08", "TBD"], "type": "登録・更新",
                  "device": ["スマートフォン"], "functions": ["FN-003", "FN-001"]},

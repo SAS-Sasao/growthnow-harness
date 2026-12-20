@@ -22,20 +22,20 @@ DESIGN = {
     "docs/01-requirements/02-business/stakeholders.yaml": "items:\n  - {id: SH-01, role: 営業事務}\n  - {id: SH-02, role: 経理の課長}\n",
     "docs/01-requirements/03-system/functional-requirements.yaml": """
         items:
-          - {id: FN-001, name: 受注の登録, kind: 機能, roles: [営業事務], description: 電話の注文を登録する}
-          - {id: FN-002, name: 与信の確認, kind: 機能}
-          - {id: FN-003, name: 出荷の指示の連携, kind: 外部IF}
+          - {id: FN-001, name: 受注登録, kind: 機能, roles: [営業事務], description: 電話の注文を登録する}
+          - {id: FN-002, name: 与信確認, kind: 機能}
+          - {id: FN-003, name: 出荷指示の連携, kind: 外部IF}
         screens:
           - {id: SC-01, name: ログイン, type: ログイン・認証, users: [SH-01], functions: [FN-001], to: [SC-02]}
           - {id: SC-02, name: メニュー, type: メニュー, users: [SH-01], functions: [FN-001], to: [SC-03]}
-          - {id: SC-03, name: 受注の登録, type: 登録・更新, users: [SH-01], functions: [FN-001]}
+          - {id: SC-03, name: 受注登録, type: 登録・更新, users: [SH-01], functions: [FN-001]}
     """,
     "docs/02-design/01-functions/functions.yaml": """
         meta: {title: 機能一覧, renders_to: [{doc: DOC-D11, part: "1"}]}
         items:
           - id: FN-001
-            name: 受注の登録
-            input: [{name: 数量, type: 整数, required: true, from: 受注の登録の画面}]
+            name: 受注登録
+            input: [{name: 数量, type: 整数, required: true, from: 受注登録の画面}]
             process: [与信の残りと比べる（RL-01）, 受注を作る]
             output: [受注番号]
             screens: [SC-03]
@@ -43,12 +43,12 @@ DESIGN = {
             rules: [RL-01]
             module: MD-01
             errors: [{code: CREDIT_OVER, when: 与信を超える, message: 与信の限度を超えています, action: 保留にする}]
-          - {id: FN-003, name: 出荷の指示の連携, input: [出荷の指示], process: [ファイルを置く], output: [ファイル], batches: [BT-01]}
+          - {id: FN-003, name: 出荷指示の連携, input: [出荷指示], process: [ファイルを置く], output: [ファイル], batches: [BT-01]}
     """,
     "docs/02-design/01-functions/batches.yaml": """
         meta: {title: バッチ, renders_to: [{doc: DOC-D12, part: "1"}]}
         items:
-          - {id: BT-01, name: 倉庫との連携, fn: [FN-003], trigger: 10 分ごと, input: [出荷の指示], output: [ファイル], process: [集める, 置く],
+          - {id: BT-01, name: 倉庫との連携, fn: [FN-003], trigger: 10 分ごと, input: [出荷指示], output: [ファイル], process: [集める, 置く],
              errors: [{when: 置けない, action: 次の回に置き直す}], rerun: 送っていないものだけ送る}
     """,
     "docs/02-design/02-screens/screens.yaml": """
@@ -56,13 +56,13 @@ DESIGN = {
         items:
           - {id: SC-01, name: ログイン, fn: [FN-001], next: [SC-02], roles: [SH-01]}
           - {id: SC-02, name: メニュー, fn: [FN-001], next: [SC-03], roles: [SH-01]}
-          - {id: SC-03, name: 受注の登録, fn: [FN-001], next: [SC-02], roles: [SH-01]}
+          - {id: SC-03, name: 受注登録, fn: [FN-001], next: [SC-02], roles: [SH-01]}
     """,
     "docs/02-design/03-interfaces/interfaces.yaml": """
         meta: {title: 外部 IF, renders_to: [{doc: DOC-D15, part: "2"}]}
         items:
           - id: IF-01
-            name: 倉庫への出荷の指示
+            name: 倉庫への出荷指示
             partner: 倉庫のシステム（架空）
             direction: 送る
             method: CSV のファイル
@@ -82,13 +82,13 @@ DESIGN = {
         meta: {title: 結合テスト, renders_to: [{doc: DOC-T03, part: "1"}]}
         items:
           - id: IT-01
-            name: 注文から出荷の指示まで
+            name: 注文から出荷指示まで
             kind: 画面
             fn: [FN-001, FN-003]
             screens: [SC-01, SC-03]
             interfaces: [IF-01]
             patterns:
-              - {id: P1, name: 与信の内, steps: [ログインする, 登録する], input: [数量 1], expected: [確定になる, 出荷の指示が出る]}
+              - {id: P1, name: 与信の内, steps: [ログインする, 登録する], input: [数量 1], expected: [確定になる, 出荷指示が出る]}
     """,
     "specs/design/main/entities/EN-001.yaml": """
         id: EN-001
@@ -109,7 +109,7 @@ DESIGN = {
     """,
     "specs/design/main/rules/RL-01.yaml": """
         id: RL-01
-        name: 与信の確認
+        name: 与信確認
         rules:
           - {id: R1, when: 金額 <= 残り, then: 確定}
           - {id: R2, when: 金額 > 残り, then: 保留}
@@ -128,7 +128,7 @@ DESIGN = {
         info: {title: x, version: "1"}
         paths:
           /orders:
-            post: {x-id: API-001, x-fn: [FN-001], summary: 受注の登録, x-error-codes: [CREDIT_OVER], responses: {"201": {description: ok}}}
+            post: {x-id: API-001, x-fn: [FN-001], summary: 受注登録, x-error-codes: [CREDIT_OVER], responses: {"201": {description: ok}}}
     """,
     "specs/unit/main/order.yaml": """
         items:
@@ -147,21 +147,21 @@ def _render(tmp_path):
 
 def test_一覧の行から1件1ファイルの設計書へリンクし_成果物一覧は件数の1行で一覧へ(tmp_path):
     root, out, res = _render(tmp_path)
-    fn = out / "30-design/機能詳細設計書/FN-001_受注の登録.xlsx"
-    assert fn.exists() and (out / "30-design/機能詳細設計書/FN-003_出荷の指示の連携.xlsx").exists()
-    for rel in ("30-design/画面詳細設計書/SC-03_受注の登録.xlsx", "30-design/IF詳細設計書/IF-01_倉庫への出荷の指示.xlsx",
+    fn = out / "30-design/機能詳細設計書/FN-001_受注登録.xlsx"
+    assert fn.exists() and (out / "30-design/機能詳細設計書/FN-003_出荷指示の連携.xlsx").exists()
+    for rel in ("30-design/画面詳細設計書/SC-03_受注登録.xlsx", "30-design/IF詳細設計書/IF-01_倉庫への出荷指示.xlsx",
                 "30-design/バッチ詳細設計書/BT-01_倉庫との連携.xlsx", "30-design/テーブル定義書/EN-001_受注.xlsx",
-                "40-test/単体テスト仕様書/FN-001_受注の登録.xlsx", "40-test/DOC-T03_結合テスト仕様書.xlsx"):
+                "40-test/単体テスト仕様書/FN-001_受注登録.xlsx", "40-test/DOC-T03_結合テスト仕様書.xlsx"):
         assert (out / rel).exists(), rel
     # 一覧の HTML: 名前の列が主、個別の設計書へ相対のリンク。単体テスト仕様書は 40-test へ
     lst = next(out.rglob("DOC-D11_*.html")).read_text(encoding="utf-8")
-    assert f'href="{urllib.parse.quote("機能詳細設計書/FN-001_受注の登録.xlsx")}"' in lst
-    assert f'href="{urllib.parse.quote("../40-test/単体テスト仕様書/FN-001_受注の登録.xlsx")}"' in lst
+    assert f'href="{urllib.parse.quote("機能詳細設計書/FN-001_受注登録.xlsx")}"' in lst
+    assert f'href="{urllib.parse.quote("../40-test/単体テスト仕様書/FN-001_受注登録.xlsx")}"' in lst
     assert 'id="id-FN-001"' in lst and ".yaml" not in re.sub(r"<[^>]+>", " ", lst)
     # 一覧の Excel の行から個別のファイルへ（同じ相対のパス）
     ws = load_workbook(next(out.rglob("DOC-D11_*.xlsx")))["1.機能一覧"]
     targets = {c.hyperlink.target for row in ws.iter_rows() for c in row if c.hyperlink is not None and c.hyperlink.target}
-    assert "機能詳細設計書/FN-001_受注の登録.xlsx" in targets
+    assert "機能詳細設計書/FN-001_受注登録.xlsx" in targets
     # 成果物一覧: 個別の設計書は 1 行（件数つき）で、一覧の HTML へリンク
     idx = (out / "index.html").read_text(encoding="utf-8")
     assert "機能詳細設計書（2 件）" in idx and "テーブル定義書（2 件）" in idx and "単体テスト仕様書（1 件）" in idx
@@ -186,10 +186,10 @@ def test_表紙の目次とシートの見出しが合い_改版履歴と出典�
         # 見出しは表の幅いっぱいに結合する（隣の空のセルへはみ出さない。visual_check E1）
         for ws in [wb[n] for n in wb.sheetnames if n == "表紙" or re.match(r"\d+\.", n)]:
             assert any(str(r).startswith("A1:") for r in ws.merged_cells.ranges), (p.name, ws.title)
-    fn = load_workbook(out / "30-design/機能詳細設計書/FN-001_受注の登録.xlsx")
+    fn = load_workbook(out / "30-design/機能詳細設計書/FN-001_受注登録.xlsx")
     assert [n for n in fn.sheetnames if re.match(r"\d+\.", n)] == [
         "1.概要", "2.入力", "3.処理", "4.出力", "5.業務ルール", "6.使う画面とバッチ", "7.使うエンティティ", "8.エラー", "9.関わる要件"]
-    sc = load_workbook(out / "30-design/画面詳細設計書/SC-03_受注の登録.xlsx")
+    sc = load_workbook(out / "30-design/画面詳細設計書/SC-03_受注登録.xlsx")
     assert [n for n in sc.sheetnames if re.match(r"\d+\.", n)] == ["1.概要", "2.レイアウト", "3.項目定義", "4.動き", "5.メッセージ", "6.関わる機能"]
     vals = [str(c.value) for row in sc["3.項目定義"].iter_rows(min_row=5) for c in row if c.value]
     assert "数量" in vals and "1 〜 9999" in vals and "受注.数量" in vals
@@ -202,15 +202,15 @@ def test_参照は_ID_でなく名前と一覧の番号で示す(tmp_path):
     import yaml
     cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
     m = DB.Model(root, cat, {"business": "main"})
-    assert m.ref("FN-001") == "受注の登録（機能一覧 No.1）"
-    assert m.ref("SC-03") == "受注の登録（画面一覧 No.3）"
-    assert m.ref("IF-01") == "倉庫への出荷の指示（外部 IF 一覧 No.1）"
-    assert m.ref("RL-01") == "与信の確認"            # 一覧の無いものは名前だけ
+    assert m.ref("FN-001") == "受注登録（機能一覧 No.1）"
+    assert m.ref("SC-03") == "受注登録（画面一覧 No.3）"
+    assert m.ref("IF-01") == "倉庫への出荷指示（外部 IF 一覧 No.1）"
+    assert m.ref("RL-01") == "与信確認"            # 一覧の無いものは名前だけ
     assert DB.unit_from(m, "EN-001#登録->禁止") == "受注の状態「登録」からの禁止の遷移"
     assert DB.list_no("SC-01") == "1" and DB.list_no("FN-026") == "26"
     cols, rows, _ = DB.view_rows(m, "functions")
     plain = " ".join(DB.cell_text(v) for r in rows for v in r[:-1])
-    assert "受注の登録" in plain and not re.search(r"(SC|RL|BT|API)-\d", plain)   # ID は右端の列だけ
+    assert "受注登録" in plain and not re.search(r"(SC|RL|BT|API)-\d", plain)   # ID は右端の列だけ
     fn = DB.Book("x", [], [], "")
     assert fn.toc == []
 
@@ -220,14 +220,14 @@ def test_check_は個別の設計書のファイルも見る(tmp_path):
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
     assert render.check(root, out) == []
-    target = out / "30-design/画面詳細設計書/SC-03_受注の登録.xlsx"
+    target = out / "30-design/画面詳細設計書/SC-03_受注登録.xlsx"
     target.unlink()
-    assert any("SC-03_受注の登録.xlsx" in d for d in render.check(root, out))
+    assert any("SC-03_受注登録.xlsx" in d for d in render.check(root, out))
     render.render(root, out, office_fit="off")
     p = root / "docs/02-design/02-screens/screens.yaml"
-    p.write_text(p.read_text(encoding="utf-8").replace("name: 受注の登録, fn", "name: 受注の入力, fn"), encoding="utf-8")
+    p.write_text(p.read_text(encoding="utf-8").replace("name: 受注登録, fn", "name: 受注入力, fn"), encoding="utf-8")
     diffs = render.check(root, out)
-    assert any("SC-03_受注の入力.xlsx" in d for d in diffs), diffs
+    assert any("SC-03_受注入力.xlsx" in d for d in diffs), diffs
 
 
 def test_設計の図は箱を切らずに描け_原本が無ければ理由を出す(tmp_path):
@@ -263,7 +263,7 @@ def test_spec_check_の_D4_から_D7(tmp_path):
     assert not any(c in ("D5", "D6") for c, _ in warns)
     # 行き先の無い動き・知らないメッセージ・期待値の無いパターンはエラー
     files["specs/design/main/screens/SC-03.yaml"] = files["specs/design/main/screens/SC-03.yaml"].replace("next: SC-02, message: MSG-01", "next: SC-99, message: MSG-09")
-    files["docs/02-design/06-tests/integration-tests.yaml"] = files["docs/02-design/06-tests/integration-tests.yaml"].replace("expected: [確定になる, 出荷の指示が出る]", "expected: []")
+    files["docs/02-design/06-tests/integration-tests.yaml"] = files["docs/02-design/06-tests/integration-tests.yaml"].replace("expected: [確定になる, 出荷指示が出る]", "expected: []")
     files["docs/02-design/03-interfaces/interfaces.yaml"] = files["docs/02-design/03-interfaces/interfaces.yaml"].replace("            retry: {times: 3, interval: 10 分, then: 担当へ知らせる}\n", "")
     files["docs/02-design/01-functions/batches.yaml"] = files["docs/02-design/01-functions/batches.yaml"].replace(", rerun: 送っていないものだけ送る", "")
     (tmp_path / "b").mkdir()
@@ -299,31 +299,31 @@ def test_組の一覧にまとめる設計書の位置づけは_一覧を主語�
 
 
 def _biz_files():
-    """業務を持つ案件: 受注（BP-01）・マスタの管理（BP-07。○○マスタに分ける）・全体（共通）。"""
+    """業務を持つ案件: 受注（BP-01）・マスタ管理（BP-07。○○マスタに分ける）・全体（共通）。"""
     files = dict(DESIGN)
     files["docs/01-requirements/02-business/business-requirements.yaml"] = """
         processes:
           - {id: BP-01, name: 受注, description: 医療機関の注文を受注として登録し確定する}
-          - {id: BP-07, name: マスタの管理}
+          - {id: BP-07, name: マスタ管理}
           - {id: BP-09, name: 全体（受注から請求までのつなぎ）}
         items:
           - {id: BR-001, title: 注文を受注にする, process: BP-01}
           - {id: BR-007, title: 医療機関を登録する, process: BP-07}
     """
     fr = files["docs/01-requirements/03-system/functional-requirements.yaml"]
-    fr = fr.replace("{id: FN-001, name: 受注の登録, kind: 機能,", "{id: FN-001, name: 受注の登録, kind: 機能, br: [BR-001],")
-    fr = fr.replace("          - {id: FN-003, name: 出荷の指示の連携, kind: 外部IF}\n",
-                    "          - {id: FN-003, name: 出荷の指示の連携, kind: 外部IF}\n          - {id: FN-004, name: 医療機関の登録, kind: 機能, br: [BR-007]}\n")
-    fr = fr.replace("          - {id: SC-03, name: 受注の登録, type: 登録・更新, users: [SH-01], functions: [FN-001]}\n",
-                    "          - {id: SC-03, name: 受注の登録, type: 登録・更新, users: [SH-01], functions: [FN-001], bp: [BP-01]}\n"
-                    "          - {id: SC-04, name: 医療機関のマスタ, type: 登録・更新, functions: [FN-004], bp: [BP-07]}\n"
-                    "          - {id: SC-05, name: マスタの一覧, type: マスタの保守, bp: [BP-07]}\n")
+    fr = fr.replace("{id: FN-001, name: 受注登録, kind: 機能,", "{id: FN-001, name: 受注登録, kind: 機能, br: [BR-001],")
+    fr = fr.replace("          - {id: FN-003, name: 出荷指示の連携, kind: 外部IF}\n",
+                    "          - {id: FN-003, name: 出荷指示の連携, kind: 外部IF}\n          - {id: FN-004, name: 医療機関登録, kind: 機能, br: [BR-007]}\n")
+    fr = fr.replace("          - {id: SC-03, name: 受注登録, type: 登録・更新, users: [SH-01], functions: [FN-001]}\n",
+                    "          - {id: SC-03, name: 受注登録, type: 登録・更新, users: [SH-01], functions: [FN-001], bp: [BP-01]}\n"
+                    "          - {id: SC-04, name: 医療機関マスタ, type: 登録・更新, functions: [FN-004], bp: [BP-07]}\n"
+                    "          - {id: SC-05, name: マスタ一覧, type: マスタの保守, bp: [BP-07]}\n")
     files["docs/01-requirements/03-system/functional-requirements.yaml"] = fr
     fn = files["docs/02-design/01-functions/functions.yaml"]
-    files["docs/02-design/01-functions/functions.yaml"] = fn.rstrip() + "\n          - {id: FN-004, name: 医療機関の登録, input: [医療機関コード], process: [登録する], output: [医療機関], screens: [SC-04]}\n"
+    files["docs/02-design/01-functions/functions.yaml"] = fn.rstrip() + "\n          - {id: FN-004, name: 医療機関登録, input: [医療機関コード], process: [登録する], output: [医療機関], screens: [SC-04]}\n"
     sc = files["docs/02-design/02-screens/screens.yaml"]
-    files["docs/02-design/02-screens/screens.yaml"] = sc.rstrip() + ("\n          - {id: SC-04, name: 医療機関のマスタ, fn: [FN-004], next: [SC-05]}"
-                                                                     "\n          - {id: SC-05, name: マスタの一覧, next: [SC-04]}\n")
+    files["docs/02-design/02-screens/screens.yaml"] = sc.rstrip() + ("\n          - {id: SC-04, name: 医療機関マスタ, fn: [FN-004], next: [SC-05]}"
+                                                                     "\n          - {id: SC-05, name: マスタ一覧, next: [SC-04]}\n")
     files["docs/02-design/01-functions/batches.yaml"] = files["docs/02-design/01-functions/batches.yaml"].replace("fn: [FN-003], trigger", "fn: [FN-003], business: 受注, trigger")
     return files
 
@@ -335,29 +335,29 @@ def test_基本設計は業務ごとに_1_業務_1_ファイルで_詳細は詳�
     cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
     m = DB.Model(root, cat, {"business": "main"})
     gs = m.businesses()
-    assert [g["name"] for g in gs] == ["受注", "マスタの管理", "医療機関のマスタ", "共通"]
+    assert [g["name"] for g in gs] == ["受注", "マスタ管理", "医療機関マスタ", "共通"]
     by = {g["name"]: g for g in gs}
     assert by["受注"]["functions"] == ["FN-001"] and by["受注"]["screens"] == ["SC-03"] and by["受注"]["batches"] == ["BT-01"]   # バッチは行に書いた業務
-    assert by["医療機関のマスタ"]["functions"] == ["FN-004"] and by["医療機関のマスタ"]["id"] == "SC-04"   # マスタは画面ごと
-    assert by["マスタの管理"]["screens"] == ["SC-05"]                                                       # マスタの保守の画面はもとの業務
+    assert by["医療機関マスタ"]["functions"] == ["FN-004"] and by["医療機関マスタ"]["id"] == "SC-04"   # マスタは画面ごと
+    assert by["マスタ管理"]["screens"] == ["SC-05"]                                                       # マスタの保守の画面はもとの業務
     assert by["共通"]["screens"] == ["SC-01", "SC-02"] and "IF-01" in by["共通"]["interfaces"]            # ログイン・メニュー・業務の無いもの
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
     base = out / "30-design/基本設計書"
-    assert sorted(p.name for p in base.glob("*.xlsx")) == sorted(["BP-01_受注.xlsx", "BP-07_マスタの管理.xlsx", "SC-04_医療機関のマスタ.xlsx", "共通.xlsx"])
+    assert sorted(p.name for p in base.glob("*.xlsx")) == sorted(["BP-01_受注.xlsx", "BP-07_マスタ管理.xlsx", "SC-04_医療機関マスタ.xlsx", "共通.xlsx"])
     p = base / "BP-01_受注.xlsx"
     assert DB.toc_mismatches(p) == []
     wb = load_workbook(p)
     assert [n for n in wb.sheetnames if re.match(r"\d+\.", n)] == ["1.業務の概要", "2.機能", "3.画面", "4.バッチ", "5.データ"]   # 該当の無いシートは作らない
     fn = [str(c.value) for row in wb["2.機能"].iter_rows() for c in row if c.value]
-    assert "1. 受注の登録（機能一覧 No.1）" in fn and "与信の確認" in fn
+    assert "1. 受注登録（機能一覧 No.1）" in fn and "与信確認" in fn
     assert not any("与信の限度を超えています" in v or "CREDIT_OVER" in v or "金額 > 残り" in v for v in fn)   # エラーの文言・決定表は詳細設計書
     targets = {c.hyperlink.target for ws in wb for row in ws.iter_rows() for c in row if c.hyperlink is not None and c.hyperlink.target}
-    assert "../機能詳細設計書/FN-001_受注の登録.xlsx" in targets and "../画面詳細設計書/SC-03_受注の登録.xlsx" in targets
+    assert "../機能詳細設計書/FN-001_受注登録.xlsx" in targets and "../画面詳細設計書/SC-03_受注登録.xlsx" in targets
     cover = " ".join(str(c.value) for row in wb["表紙"].iter_rows() for c in row if c.value)
     assert "医療機関の注文を受注として登録し確定する" in cover and "基本設計" in cover
     # 詳細設計書は詳細設計の段の 1 件 1 ファイル。業務の基本設計書へ戻れる
-    d = load_workbook(out / "30-design/機能詳細設計書/FN-001_受注の登録.xlsx")
+    d = load_workbook(out / "30-design/機能詳細設計書/FN-001_受注登録.xlsx")
     assert "詳細設計" in " ".join(str(c.value) for row in d["表紙"].iter_rows() for c in row if c.value)
     assert "../基本設計書/BP-01_受注.xlsx" in {c.hyperlink.target for row in d["1.概要"].iter_rows() for c in row if c.hyperlink is not None}
     # 機能一覧の業務の列から業務の基本設計書へ。成果物一覧は「基本設計書（4 件）」の 1 行で業務の一覧へ
@@ -368,7 +368,7 @@ def test_基本設計は業務ごとに_1_業務_1_ファイルで_詳細は詳�
     row = idx[idx.rfind("<tr", 0, k): idx.index("</tr>", k)]
     assert re.search(r'href="30-design/DOC-D03_[^"]*\.html"', row), row
     top = next(out.rglob("DOC-D03_*.html")).read_text(encoding="utf-8")
-    assert f'href="{urllib.parse.quote("基本設計書/SC-04_医療機関のマスタ.xlsx")}"' in top
+    assert f'href="{urllib.parse.quote("基本設計書/SC-04_医療機関マスタ.xlsx")}"' in top
     assert render.check(root, out) == []
     # 関連の図: 基本設計の列に業務ごとの基本設計書、詳細設計の列に詳細設計書（1 つの箱）
     mm = doc_map.model(cat)

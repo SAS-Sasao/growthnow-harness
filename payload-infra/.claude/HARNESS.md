@@ -24,7 +24,7 @@
 
 人が読む形のインフラの文書（成果物 ID が `DOC-I…`）は、アプリのリポジトリの `tools/render.py` が `deliverables/60-infra/` に出す。**この repo では人が読む設計書・構成図を作らない**。この repo に残す人が読むものは、plan のレビュー（PR のコメントと本文）と、実行・反映・疎通の記録（`docs/runs/`）だけ。
 
-## 関門
+## フェーズゲート
 
 - **本番の反映**: GitHub の environment `production` の承認（人）。PoC の環境 `poc` は承認なし
 - アプリの版: アプリのリポジトリの `spec/vN`（確定した技術スタック）を読む

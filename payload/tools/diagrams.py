@@ -109,7 +109,7 @@ FILE_WORDS = {
     "business-requirements": "業務要件", "stakeholders": "ステークホルダーの一覧", "plan": "計画", "architecture": "全体の構成",
     "estimate": "見積", "functional-requirements": "機能要件", "nonfunctional-requirements": "非機能要件", "scope": "範囲",
     "inquiries": "問合せ一覧", "rfp-items": "RFP の項目", "requests": "要望", "risks": "リスク", "glossary": "用語集",
-    "intake": "受け付けた資料", "documents": "成果物の目録", "lists": "選択肢の一覧",
+    "intake": "受け付けた資料", "documents": "成果物の目録", "lists": "選択肢の一覧", "data-model": "データモデル（概念）",
 }
 FIELD_WORDS = {
     "flow": "手順の流れ", "label": "短い名前", "actor": "担当", "actors": "担当", "master_schedule": "大日程",
@@ -3364,7 +3364,7 @@ def fig_phases(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -
     nrow = (n + 4) // 5
     per = (n + nrow - 1) // nrow
     cw = (W - 10) / per
-    f.text(0, 4, "工程の流れと関門", size=14, weight=700)
+    f.text(0, 4, "工程の流れとフェーズゲート", size=14, weight=700)
     y = 36
     for r in range(nrow):
         seg = phases[r * per:(r + 1) * per]
@@ -3387,7 +3387,7 @@ def fig_phases(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -
             dy += f.text(x + w / 2, dy, when, size=9.5, fill=WARN if is_tbd(s, e) else M, width=w, anchor="middle") + 8
             gates = [g for g in rows if str(g["wbs"]).startswith(str(ph["wbs"]) + ".") and g.get("gate")]
             for g in gates:
-                gt = f"関門 {g.get('gate')}（{g['wbs']}）"
+                gt = f"フェーズゲート {g.get('gate')}（{g['wbs']}）"
                 f.add(f'<path d="M{x + 10},{dy + 7} L{x + 17},{dy} L{x + 24},{dy + 7} L{x + 17},{dy + 14} Z" fill="{AC}"/>')
                 dy += max(f.text(x + 30, dy - 1, gt, size=9.5, weight=700, fill=AC, width=w - 34, link=False), 14) + 6
             for d in dels:
@@ -3402,9 +3402,9 @@ def fig_phases(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -
             dmax = max(dmax, dy - y)
         y += dmax + 20
     H = y
-    H += f.legend(0, H, [("diamond", "関門（承認のタグ）"), ("box", "成果物（plan の deliverables）")])
+    H += f.legend(0, H, [("diamond", "フェーズゲート（承認のタグ）"), ("box", "成果物（plan の deliverables）")])
     return f.wrap(W, H, "工程の流れ。" + "、".join(f"{p['wbs']} {label_of(p, 'task')}" for p in phases)
-                  + " の順に進み、関門と成果物を工程の下に示す。", purpose=purpose, detail=detail, fig_id="fig-phases")
+                  + " の順に進み、フェーズゲートと成果物を工程の下に示す。", purpose=purpose, detail=detail, fig_id="fig-phases")
 
 
 def _month(v: Any) -> int | None:
@@ -3568,7 +3568,7 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
             f.add(tag(min(x2, W - 4), cy - BH / 2 - 9, "未決"))
         elif p["status"] == "仮":
             f.add(tag(min(x2, W - 4), cy - BH / 2 - 9, "仮", color=M))   # style.yaml marks.tentative: 灰
-        if gl:   # 関門の札（矢羽根の右端の外。入らなければ下の行に右寄せ）
+        if gl:   # フェーズゲートの札（矢羽根の右端の外。入らなければ下の行に右寄せ）
             gx, gy = (x2 + 6, cy - 9) if not below else (W - 2 - gw, cy + BH / 2 + 3)
             f.add(f'<polygon points="{gx + 5:.1f},{gy + 2:.1f} {gx + 9:.1f},{gy + 8:.1f} {gx + 5:.1f},{gy + 14:.1f} '
                   f'{gx + 1:.1f},{gy + 8:.1f}" fill="{T}"/>')
@@ -3615,7 +3615,7 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
         f.add(f'<line x1="{tx:.1f}" y1="{top - 40:.1f}" x2="{tx:.1f}" y2="{y:.1f}" stroke="{NG}" stroke-width="1.6"/>')
         f.add(tag(tx + text_w("今月", 9.5) / 2 + 5, top - 58, "今月", color=NG))
     H = y + 8
-    H += f.legend(0, H, [("box", "フェーズの期間（矢羽根）"), ("tbd", "日付が未決（破線・橙）"), ("dec", "関門・里程標（◆）")], width=W)
+    H += f.legend(0, H, [("box", "フェーズの期間（矢羽根）"), ("tbd", "日付が未決（破線・橙）"), ("dec", "フェーズゲート・里程標（◆）")], width=W)
     notes = []
     if any(p["status"] == "仮" and not (p["s_tbd"] or p["e_tbd"]) for p in phases):
         notes.append("「仮」の札は status が 仮 のフェーズ（月は入っているが承認前）")
@@ -3674,7 +3674,7 @@ def fig_gantt(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, ma
                 return 0.0
             v = num.get(w, 0.0)
             if v <= 0:
-                if tbd.get(w) or not re.search(r"里程標|関門", str(by_w[w].get("task", ""))):
+                if tbd.get(w) or not re.search(r"里程標|フェーズゲート|関門", str(by_w[w].get("task", ""))):
                     unknown.add(w)
                     return 0.0
             return v
@@ -3775,7 +3775,7 @@ def fig_gantt(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, ma
                 f.add(f'<text x="{gx + 11:.1f}" y="{c + 4:.1f}" font-size="9.5" font-weight="700" fill="{AC}">{esc(r["gate"])}</text>')
             y += hgt
         H = bottom + 14
-        H += f.legend(0, H, [("fill:" + AC, "作業（長さは工数）"), ("diamond", "里程標・関門"), ("hatch", "工数 TBD")])
+        H += f.legend(0, H, [("fill:" + AC, "作業（長さは工数）"), ("diamond", "里程標・フェーズゲート"), ("hatch", "工数 TBD")])
         notes = []
         if not date_mode:
             notes.append("日付の多くが TBD のため、長さは見積の工数の比、並びは作業の前後関係だけから置いた仮の線表。"
@@ -3784,7 +3784,7 @@ def fig_gantt(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, ma
             f.omitted.append(f"残りの行は続きの図（全 {len(rows)} 行）")
         if any(_depth(str(r["wbs"])) > 2 for r in _schedule(data)):
             f.omitted.append("3 階層目の WBS")
-        out.append(f.wrap(W, H, f"線表。WBS {len(chunk)} 行を、{unit}の目盛りで横棒にした。関門は菱形。",
+        out.append(f.wrap(W, H, f"線表。WBS {len(chunk)} 行を、{unit}の目盛りで横棒にした。フェーズゲートは菱形。",
                           purpose=purpose if ci == 0 else None, detail=detail, notes=notes,
                           fig_id=f"fig-gantt-{ci + 1}"))
     return "".join(out)
@@ -3867,11 +3867,12 @@ def cost_summary(data: dict) -> dict:
             prov.add((key, env, cat))
     cb = est.get("cost_basis") or {}
     years = cb.get("years") if isinstance(cb.get("years"), (int, float)) else 5
-    rate = (est.get("method") or {}).get("day_rate")
+    import estimate as _est   # 1 人日の単価（method.day_rate、無ければ単金が 1 つにそろうときの日割り）
+    rate = _est.day_rate(est)
     num, _, _ = _effort(data)
     dev_days = sum(v for k, v in num.items() if _depth(k) == 1)
     return {"rows": rows, "init": init, "month": month, "tbd": tbd, "prov": prov, "years": years,
-            "day_rate": rate if isinstance(rate, (int, float)) else None, "dev_days": dev_days, "basis": cb}
+            "day_rate": rate, "dev_days": dev_days, "basis": cb}
 
 
 def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, level: int = 1,
@@ -3884,64 +3885,49 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
     f = Fig("est", doc_id)
     W, LW = 980, 300
     method = (est or {}).get("method") or {}
-    unit = norm(method.get("unit")) or "人日"
-    unit_s = re.sub(r"（.*", "", unit)
-    f.text(0, 4, "見積の内訳（開発の工数・費用・総額）", size=14, weight=700)
+    f.text(0, 4, "見積の内訳（開発の金額・費用・総額）", size=14, weight=700)
     y = 36
     notes: list[str] = []
-    # (a) 開発の工数
-    num, tbd, esids = _effort(data)
+    # (a) 開発の金額（工程ごと）。客先向けの文書なので人日は出さない（人日と金額が並ぶと単金が割り出せる。オーナー指摘 2026-12-20・決定 96）
+    num, tbd, _ = _effort(data)
     names = {str(r["wbs"]): r for r in _schedule(data)}
-    keys = sorted({k for k in list(num) + list(tbd) if _depth(k) <= level and re.match(r"^\d", k)},
+    rate = cs.get("day_rate") if est else None
+    keys = sorted({k for k in list(num) + list(tbd) if _depth(k) <= level and re.match(r"^\d", k) and (num.get(k) or tbd.get(k))},
                   key=lambda k: [int(x) if x.isdigit() else 0 for x in k.split(".")])
-    others = [es for es in items if not re.match(r"^\d", str(es.get("wbs", "")))]
-    tot = sum(num.get(k, 0) for k in keys if _depth(k) == 1)
+    tot = sum(num.get(k, 0) for k in keys if _depth(k) == 1) * (rate or 0)
     if items:
-        f.text(0, y, f"(a) 開発の工数（{unit}）", size=12, weight=700)
+        f.text(0, y, "(a) 開発の金額（工程ごと・円・税抜）", size=12, weight=700)
         if is_tbd(method.get("status")) or "案" in str(method.get("status", "")):
             f.add(tag(W, y, "案: " + norm(method.get("status"))))
         y += 24
-        PW = W - LW - 260
-        mx = max([num.get(k, 0) for k in keys] + [1])
-        for k in keys:
-            v = num.get(k, 0.0)
-            n_t = tbd.get(k, 0)
-            lab = f"{k} {label_of(names.get(k), 'task')}"
-            rh = max(26.0, text_h(lab, LW - 10, 10.5) + 10)
-            f.add(f'<a href="#id-WBS-{esc(k)}">')
-            f.text(0, y + 5, lab, size=10.5, weight=700 if _depth(k) == 1 else 400, width=LW - 10, link=False,
-                   title=f"{k} {full_of(names.get(k), 'task')}")
-            f.add("</a>")
-            c = y + rh / 2
-            bw = PW * v / mx
-            if v > 0:
-                f.add(rect(LW, c - 9, bw, 18, fill=AC, stroke="none", rx=2))
-            vl = f"{v:,.2f}".rstrip("0").rstrip(".") if v else "0"
-            f.add(f'<text x="{LW + bw + 6:.1f}" y="{c + 4:.1f}" font-size="10.5" font-weight="700" fill="{T}">{vl}</text>')
-            if n_t:
-                tx = LW + bw + 12 + text_w(vl, 10.5)
-                f.add(rect(tx, c - 8, 52, 16, fill=f"url(#hz{f.uid})", stroke=WARN, rx=2, sw=1))
-                f.add(f'<text x="{tx + 58:.1f}" y="{c + 4:.1f}" font-size="9.5" fill="{WARN}">TBD {n_t} 行</text>')
-            ids = esids.get(k, [])
-            if ids:
-                rng = ids[0] if len(ids) == 1 else f"{ids[0]}〜{ids[-1]}"
-                f.add(f'<text x="{W:.1f}" y="{c + 4:.1f}" font-size="9" text-anchor="end" fill="{M}">'
-                      f'<a href="#id-{esc(ids[0])}"><tspan fill="{AC}">{esc(rng)}</tspan></a></text>')
-            y += rh
-        f.add(f'<line x1="0" y1="{y + 4}" x2="{W}" y2="{y + 4}" stroke="{T}" stroke-width="1.2"/>')
-        f.text(0, y + 10, f"数字のある行の合計 {tot:,.2f}".rstrip("0").rstrip(".") + f" {unit_s}", size=11.5, weight=700)
-        hh = 20.0
-        at = method.get("assumed_total")
-        if isinstance(at, dict) and at.get("days") is not None:
-            hh = max(hh, f.text(LW, y + 10, f"見積に置いた仮定の合計: {at.get('days')}（{norm(at.get('note'))}）", size=10,
-                                fill=M, width=W - LW))
-        y += hh + 22
-        if others:
-            y += f.text(0, y, "WBS の番号が無い行: " + "・".join(f"{es.get('id')}（{norm(es.get('wbs'))}）" for es in others),
-                        size=10, fill=M, width=W) + 8
-        y += f.legend(0, y, [("fill:" + AC, "数字のある行の合計"), ("hatch", "工数が TBD の行")]) + 10
+        if not rate:
+            y += f.text(14, y, "開発の金額はまだ決まっていない（決まったら工程ごとの金額を示す）", size=10.5, fill=M, width=W) + 8
+        else:
+            PW = W - LW - 200
+            mx = max([num.get(k, 0) * rate for k in keys] + [1])
+            for k in keys:
+                v = num.get(k, 0.0) * rate
+                n_t = tbd.get(k, 0)
+                lab = label_of(names.get(k), "task")
+                rh = max(26.0, text_h(lab, LW - 10, 10.5) + 10)
+                f.text(0, y + 5, lab, size=10.5, weight=700 if _depth(k) == 1 else 400, width=LW - 10, title=full_of(names.get(k), "task"))
+                c = y + rh / 2
+                bw = PW * v / mx
+                if v > 0:
+                    f.add(rect(LW, c - 9, bw, 18, fill=AC, stroke="none", rx=2))
+                vl = f"{v / 10000:,.0f} 万円" if v else "0"
+                f.add(f'<text x="{LW + bw + 6:.1f}" y="{c + 4:.1f}" font-size="10.5" font-weight="700" fill="{T}">{vl}</text>')
+                if n_t:
+                    tx = LW + bw + 12 + text_w(vl, 10.5)
+                    f.add(rect(tx, c - 8, 52, 16, fill=f"url(#hz{f.uid})", stroke=WARN, rx=2, sw=1))
+                    f.add(f'<text x="{tx + 58:.1f}" y="{c + 4:.1f}" font-size="9.5" fill="{WARN}">金額が未定 {n_t} 件</text>')
+                y += rh
+            f.add(f'<line x1="0" y1="{y + 4}" x2="{W}" y2="{y + 4}" stroke="{T}" stroke-width="1.2"/>')
+            f.text(0, y + 10, f"開発の金額の合計 {yen(tot)}（税抜。金額が未定の作業は含まない）", size=11.5, weight=700)
+            y += 42
+            y += f.legend(0, y, [("fill:" + AC, "開発の金額"), ("hatch", "金額が未定の作業")]) + 10
         if level < 3:
-            f.omitted.append(f"工数の {level + 1} 階層目より下の内訳")
+            f.omitted.append(f"{level + 1} 階層目より下の作業ごとの金額")
     # (b) 費用: 初期と月額。環境ごとの行に、分類ごとの積み上げ
     if not cs["rows"]:
         notes.append("クラウド利用料などの費用の記載が無い（見積に費用を書くと出る）")
@@ -4018,8 +4004,8 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
             y += 30
             y += f.text(0, y, "　".join(f"{n}: {yen(v)}" for n, v, _ in parts), size=10, fill=M, width=W) + 8
             if not dev:
-                notes.append(f"開発の金額は総額に入れていない（人日の単価 method.day_rate が無い。工数の合計は {tot:g} {unit_s}）")
-    label = (f"見積の内訳。開発の工数を WBS の {level} 階層目ごとに横棒で示す（数字のある行の合計 {tot:g} {unit_s}）。"
+                notes.append("開発の金額は総額に入れていない（開発の金額がまだ決まっていない）")
+    label = ((f"見積の内訳。開発の金額を工程ごとに横棒で示す（合計 {yen(tot)}）。" if tot else "見積の内訳。開発の金額はまだ決まっていない。")
              + (f"費用 {len(cs['rows'])} 行を初期と月額に分け、環境ごとに分類の積み上げで示す。" if cs["rows"] else
                 "費用の行は無い。"))
     return f.wrap(W, y + 4, label, purpose=purpose, detail=detail, notes=notes, fig_id=f"fig-estimate-{level}")
@@ -4357,6 +4343,9 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
 # 基本設計の一覧の図（画面遷移図・ER 図・データフロー。tools/design_figs.py。オーナー 2026-12-20）
 from design_figs import KINDS as _DESIGN_KINDS  # noqa: E402
 KINDS.update(_DESIGN_KINDS)
+# データモデル（概念）の図（主題領域の関係・主題領域ごと。tools/data_model.py。オーナー 2026-12-20）
+from data_model import KINDS as _DM_KINDS  # noqa: E402
+KINDS.update(_DM_KINDS)
 
 
 
@@ -4519,11 +4508,64 @@ def fig_cutover(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) 
 
 
 
-FILE_WORDS.update({"test-plan": "全体テスト計画", "migration-plan": "移行計画"})
+def fig_mig_tools(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """移行ツールの構成（移行設計書 DOC-D04。tools/mig_design.py）: いまのシステム → 抽出 → 変換 → 投入 → 新しいシステム の段に
+    ツールを並べ、照合のツールは下の段で両端を突き合わせる。"""
+    import mig_design as MD
+    lanes = MD.tools_model(data.get("migration-design") or {})
+    if not any(ln["tools"] for ln in lanes):
+        return missing("移行ツールの構成", "移行設計に移行ツール（tools）が無い")
+    f = Fig("migt", doc_id)
+    W, EW, GAP = 980, 120, 26
+    flow = [ln for ln in lanes if ln["kind"] != "照合"]
+    check = next((ln for ln in lanes if ln["kind"] == "照合"), {"tools": []})
+    LW = (W - 2 * EW - GAP * (len(flow) + 1)) / len(flow)
+    f.text(0, 4, "移行ツールの構成（抽出 → 変換 → 投入、照合で突き合わせる）", size=14, weight=700)
+    y0 = 36
+
+    def lane_h(ts):
+        return 30 + sum(max(36, box_need(t["name"], LW - 16, size=11)) + 8 for t in ts) + 4 if ts else 70
+    H0 = max([lane_h(ln["tools"]) for ln in flow] + [110])
+    f.box(0, y0 + H0 / 2 - 30, EW, 60, "いまのシステム", size=11.5, fill=BG2, stroke=T)
+    f.box(W - EW, y0 + H0 / 2 - 30, EW, 60, "新しいシステム", size=11.5, fill=SYSF, stroke=AC)
+    xs = []
+    for i, ln in enumerate(flow):
+        x = EW + GAP + i * (LW + GAP)
+        xs.append(x)
+        f.add(rect(x, y0, LW, H0, fill=BG, stroke=BD, rx=8))
+        f.text(x + LW / 2, y0 + 6, ln["kind"], size=12.5, weight=700, anchor="middle", width=LW - 12)
+        yy = y0 + 30
+        if not ln["tools"]:
+            f.text(x + LW / 2, yy + 8, "ツールが無い", size=11, fill=M, anchor="middle", width=LW - 12)
+        for t in ln["tools"]:
+            h = max(36, box_need(t["name"], LW - 16, size=11))
+            f.box(x + 8, yy, LW - 16, h, t["name"], size=11, fill=BG2, stroke=AC, title=f"{t['name']}（{t['id']}）")
+            yy += h + 8
+    mid = y0 + H0 / 2
+    pts = [EW] + [v for x in xs for v in (x, x + LW)] + [W - EW]
+    for a, b in zip(pts[0::2], pts[1::2]):
+        f.arrow([(a, mid), (b - 2, mid)], color=AC, marker="aA", sw=1.6)
+    H = y0 + H0 + 24
+    if check["tools"]:
+        names = "・".join(t["name"] for t in check["tools"])
+        ch = max(40, box_need(names, W - 2 * EW - 40, size=11.5, sub="照合"))
+        f.box(EW + 20, H, W - 2 * EW - 40, ch, names, sub="照合", size=11.5, fill=BG2, stroke=AC)
+        f.arrow([(EW / 2, y0 + H0 / 2 + 30), (EW / 2, H + ch / 2), (EW + 18, H + ch / 2)], color=M, marker="aA", sw=1.2, dash=True)
+        f.arrow([(W - EW / 2, y0 + H0 / 2 + 30), (W - EW / 2, H + ch / 2), (W - EW - 18, H + ch / 2)], color=M, marker="aA", sw=1.2,
+                dash=True)
+        H += ch + 20
+    H += f.legend(0, H, [("box", "移行ツール"), ("line", "データの流れ"), ("dashline", "照合で突き合わせる")], width=W)
+    n = sum(len(ln["tools"]) for ln in lanes)
+    return f.wrap(W, H, f"移行ツールの構成。{n} 本のツールを、抽出・変換・投入・照合の役割で並べる。", purpose=purpose, detail=detail,
+                  fig_id="fig-mig-tools")
+
+
+FILE_WORDS.update({"test-plan": "全体テスト計画", "migration-plan": "移行計画", "migration-design": "移行設計"})
 KINDS.update({   # 全体テスト計画・移行計画の図（tools/plan_docs.py）
     "v_model": ("テストの V 字", fig_v_model, ("test-plan",)),
     "migration": ("移行の全体像", fig_migration, ("migration-plan",)),
     "cutover": ("切り替えのタイムライン", fig_cutover, ("migration-plan",)),
+    "mig_tools": ("移行ツールの構成", fig_mig_tools, ("migration-design",)),
 })
 
 def render_figure(kind: str, data: dict, *, doc_id: str = "", of: str | None = None,

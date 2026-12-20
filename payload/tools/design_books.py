@@ -5,10 +5,10 @@
 
 - 章の `view`: 一覧の HTML の表（VIEWS）。原本の YAML をそのまま並べず、名前を主にし、個別の設計書のファイルへのリンクの列を付ける
 - `xlsx: design`: 一覧の Excel。表紙（この文書について・位置づけ・目次）→ 章ごとのシート（HTML の章と同じ番号と名前）→ 改版履歴 → 出典と生成
-- `each: {of, list, folder}`: 1 件 1 ファイルの Excel（例 deliverables/30-design/機能詳細設計書/FN-001_受注の登録.xlsx）。
+- `each: {of, list, folder}`: 1 件 1 ファイルの Excel（例 deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx）。
   表紙・番号つきのシート・改版履歴・出典と生成。シートの 1 行目の見出しは表紙の目次の項目と同じ文字（toc_mismatches が確かめる）
 
-参照の表し方: 一覧と個別の設計書どうしは ID でなく「受注の登録（機能一覧 No.1）」の形（名前 + 一覧の名前 + No.）。
+参照の表し方: 一覧と個別の設計書どうしは ID でなく「受注登録（機能一覧 No.1）」の形（名前 + 一覧の名前 + No.）。
 No. は ID の番号の部分（FN-001 → 1。tools/refs.py の「決定の記録 No.4」と同じ考え）。個別の設計書のある行はファイルへのリンク。
 
 原本: docs/02-design/ の基本設計の YAML、specs/design/{業務}/ の詳細（エンティティ・画面の詳細・業務ルール・API）、
@@ -227,6 +227,9 @@ class Model:
             self.names.setdefault(bid, s(b.get("title") or b.get("label") or b.get("name") or b.get("requirement")))
         for u in self.units:
             self.names[s(u.get("id"))] = s(u.get("name") or u.get("id"))
+        for key in ("sets", "rules", "codes", "tools"):   # 移行設計（tools/mig_design.py）の MS・MR・MC・MIG
+            for x in self.items("migration-design", key):
+                self.names[s(x.get("id"))] = s(x.get("name"))
         # 目録: 一覧の view → 文書、個別の設計書の種類 → 文書
         self.view_doc: dict[str, dict] = {}
         self.set_doc: dict[str, dict] = {}
@@ -265,7 +268,7 @@ class Model:
         return self.names.get(rid) or rid
 
     def ref(self, rid) -> str:
-        """「受注の登録（機能一覧 No.1）」。一覧の無い ID は名前だけ（名前も無ければ ID）。"""
+        """「受注登録（機能一覧 No.1）」。一覧の無い ID は名前だけ（名前も無ければ ID）。"""
         rid = s(rid)
         if not rid:
             return ""
@@ -326,7 +329,14 @@ class Model:
             return self.unit_groups()
         if kind == "businesses":
             return self.businesses()
+        if kind == "migration_tools":
+            return self.mig_tools()
         return self.items(kind)
+
+    def mig_tools(self) -> list[dict]:
+        """移行ツール（移行設計の tools の行）に、移行ツールの設計（migration-tools.yaml）の同じ ID の行を重ねる。"""
+        det = {s(x.get("id")): x for x in self.items("migration-tools")}
+        return [{**t, **det.get(s(t.get("id")), {})} for t in self.items("migration-design", "tools")]   # 入力と出力は詳細の方が細かい
 
     def unit_groups(self) -> list[dict]:
         """単体テスト仕様を機能ごとに束ねる（機能に付かないケースはモジュールごと）。並びは機能の ID の順。"""
@@ -367,7 +377,7 @@ class Model:
     def file_of(self, rid) -> str | None:
         """ID の種類から個別の設計書（FN → 機能詳細設計書・SC → 画面詳細設計書 …）。"""
         kind = {"FN": "functions", "BT": "batches", "SC": "screens", "RP": "reports", "IF": "interfaces",
-                "EN": "entities"}.get(s(rid).split("-")[0])
+                "EN": "entities", "MIG": "migration_tools"}.get(s(rid).split("-")[0])
         if kind == "screens" and s(rid) not in {s(x.get("id")) for x in self.items("screens")}:
             return None
         return self.item_file(kind, rid) if kind else None
@@ -552,6 +562,9 @@ VIEW_SOURCES = {
     "each:functions": (("functions", "crud", "screens", "batches"), ("rules", "openapi", "entities", "units")),
     "each:batches": (("batches", "functions"), ()), "each:screens": (("screens", "functions"), ("screens",)),
     "each:reports": (("reports", "functions"), ()), "each:interfaces": (("interfaces", "functions"), ()),
+    "mig_map": (("migration-mapping", "migration-design"), ("entities",)),
+    "mig_unmapped": (("migration-mapping", "migration-design"), ("entities",)),
+    "each:migration_tools": (("migration-design", "migration-tools", "migration-mapping"), ()),
     "each:entities": (("crud", "functions"), ("entities",)), "each:units": (("functions", "modules"), ("units", "rules", "entities", "openapi")),
 }
 
@@ -627,7 +640,7 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
                  _names(m, g["reports"] + g["batches"] + g["interfaces"]) or "—", "\n".join(e for e, _ in m.entities_of(g)) or "—",
                  _link(m, "businesses", g["id"]), g["id"] if g["id"] != g["name"] else "—"]
                 for k, g in enumerate(m.businesses(), 1)]
-        note = ("業務は要件の業務の単位。名前に「マスタ」を含む業務は画面ごと（医療機関のマスタ・商品のマスタなど）に分け、ログイン・メニューと業務をまたぐものは「共通」に入れる。"
+        note = ("業務は要件の業務の単位。名前に「マスタ」を含む業務は画面ごと（医療機関マスタ・商品マスタなど）に分け、ログイン・メニューと業務をまたぐものは「共通」に入れる。"
                 "機能・画面ごとの詳しい設計は各行の詳細設計書（機能一覧・画面一覧のリンク）にある。")
     elif view == "batches":
         cols = [("No.", 5, "short"), ("バッチ", 24, "text"), ("起動", 18, "text"), ("入力", 26, "text"), ("出力", 26, "text"),
@@ -798,6 +811,42 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
             rows.append([sc["name"], "・".join({"@api": "API", "@e2e": "画面"}[k] for k in kinds), _names(m, fns) or "—",
                          "\n".join(f"{s(t.get('name'))}（No.{list_no(t.get('id'))}）" for t in hit) or "対応なし（足す候補）"])
         note = "受け入れのシナリオは AI 用（Gherkin）。種類は、画面をまたいで確かめるもの（画面）と API をまたいで確かめるもの（API）。"
+    elif view in ("mig_map", "mig_unmapped"):   # データ移行の対応表（tools/mig_design.py。オーナー 2026-12-20 昼）
+        sets = {s(x.get("id")): x for x in m.items("migration-design", "sets")}
+        maps = m.items("migration-mapping")
+
+        def new_of(r):
+            e = m.entity(r.get("entity"))
+            if not e:
+                return "—", "—"
+            a = next((a for a in e.get("attributes") or [] if isinstance(a, dict) and s(r.get("attr")) in (s(a.get("column")), s(a.get("name")))), None)
+            return s(e.get("name")), (f"{s(a.get('name'))}（{s(a.get('column'))}）" if a and s(a.get("column")) else s(r.get("attr")) or "—")
+        if view == "mig_map":
+            cols = [("No.", 5, "short"), ("まとまり", 18, "text"), ("いまの表", 12, "text"), ("いまの項目", 20, "text"),
+                    ("新しいエンティティ", 16, "text"), ("新しい属性", 20, "text"), ("変換のルール", 34, "text"), ("既定値", 16, "text"),
+                    (m.set_name("migration_tools", "移行ツール詳細設計書"), 24, "link"), ("ID", 9, "id")]
+            rows = []
+            rules_of = {s(x.get("id")): x for x in m.items("migration-design", "rules")}
+            codes_of = {s(x.get("id")): x for x in m.items("migration-design", "codes")}
+            for k, r in enumerate(maps, 1):
+                en, at = new_of(r)
+                old = s(r.get("old_name")) + (f"（{s(r.get('old_field'))}）" if s(r.get("old_field")) else "")
+                tool = next((t for t in m.items("migration-design", "tools")
+                             if s(t.get("kind")) == "変換" and s(r.get("set")) in [s(x) for x in as_list(t.get("sets"))]), None)
+                refs = [s((by.get(x) or {}).get("name")) for by, key in ((rules_of, "rules"), (codes_of, "codes")) for x in map(s, as_list(r.get(key)))]
+                refs = [x for x in refs if x and x not in s(r.get("rule"))]   # 名前で示す（ID は出さない）
+                rule = s(r.get("rule")) or ("対応しない: " + s(r.get("unmapped")) if s(r.get("unmapped")) else "—")
+                rule += f"（{'・'.join(refs)}）" if refs and rule != "—" else ""
+                rows.append([str(k), s((sets.get(s(r.get("set"))) or {}).get("name")) or s(r.get("set")), s(r.get("old_table")) or "—", old or "—",
+                             en, at, rule, s(r.get("default")) or "—",
+                             _link(m, "migration_tools", tool.get("id")) if tool else "—", s(r.get("id"))])
+            note = "1 行 = いまの項目 1 つ。新しい属性が「—」の行は、行き先がまだ無い（対応しない項目の章に理由）。変換のルールの詳しい手順は" + m.set_name("migration_tools", "移行ツール詳細設計書") + "にある。"
+        else:
+            cols = [("No.", 5, "short"), ("まとまり", 18, "text"), ("いまの表", 12, "text"), ("いまの項目", 22, "text"),
+                    ("扱い", 60, "text"), ("ID", 9, "id")]
+            rows = [[str(k), s((sets.get(s(r.get("set"))) or {}).get("name")) or s(r.get("set")), s(r.get("old_table")) or "—",
+                     s(r.get("old_name")) or s(r.get("old_field")) or "—", s(r.get("unmapped")), s(r.get("id"))]
+                    for k, r in enumerate([r for r in maps if s(r.get("unmapped"))], 1)]
     else:
         return [], [], f"知らない表の種類: {view}"
     return cols, rows, note
@@ -1564,8 +1613,47 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
               "業務ごとに集めて作った。")
 
 
+def mig_tool_book(m: Model, t: dict, path, rel, today, ver, d, map_model, project_name) -> None:
+    """移行ツール詳細設計書（1 ツール 1 ファイル。バッチ詳細設計書の形。移行設計の tools の行 + migration-tools.yaml の同じ ID の行）。"""
+    tid = s(t.get("id"))
+    sets = {s(x.get("id")): x for x in m.items("migration-design", "sets")}
+    bk = Book(f"{d['name']}　{s(t.get('name'))}", [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"),
+                                                  ("対象", f"{s(t.get('name'))}（{tid}）"), ("版", ver), ("更新日", today)],
+              about_pairs(d), position_of(m, d, map_model))
+    bk.kv("概要", "この移行ツールが、移行の流れ（抽出・変換・投入・照合）のどこで、どのデータを扱うかを示す。",
+          [("移行ツール", s(t.get("name"))), ("役割", s(t.get("kind")) or "—"), ("起動", s(t.get("trigger")) or "—"),
+           ("扱うデータのまとまり", "\n".join(s((sets.get(s(x)) or {}).get("name")) or s(x) for x in as_list(t.get("sets"))) or "—"),
+           ("注", s(t.get("note")) or "—")], base=rel)
+    io_cols = [("No.", 5, "short"), ("項目", 30, "text"), ("型", 14, "text"), ("必須", 6, "short"), ("受け取り元・渡し先", 40, "text")]
+    bk.table("入力", "このツールが読むものを示す。", io_cols, _io_rows(t.get("input")), base=rel)
+    bk.table("処理", "このツールが行う手順を順に示す。", [("No.", 5, "short"), ("手順", 80, "text")],
+             [[str(k), s(x)] for k, x in enumerate(as_list(t.get("process")), 1)], base=rel)
+    bk.table("出力", "このツールが作るものを示す。", io_cols, _io_rows(t.get("output")), base=rel)
+    rr = []
+    for key, kind in (("rules", "ルール"), ("codes", "コードの読み替え")):
+        defs = {s(x.get("id")): x for x in m.items("migration-design", key)}
+        for x in as_list(t.get(key)):
+            r = defs.get(s(x)) or {}
+            rr.append([kind if key == "codes" else s(r.get("kind")) or kind, s(r.get("name")) or s(x),
+                       s(r.get("rule") or r.get("map")) or "（移行設計に無い）", s(x)])
+    bk.table("変換のルールと読み替え", "このツールが当てるルールと、コードの読み替えを示す。項目ごとの対応はデータ移行の対応表にある。",
+             [("種類", 12, "text"), ("名前", 24, "text"), ("内容", 56, "text"), ("ID", 8, "id")], rr, base=rel)
+    er = [[s(e.get("when")), s(e.get("action"))] for e in t.get("errors") or [] if isinstance(e, dict)]
+    if s(t.get("rerun")):
+        er.append(["やり直し", s(t.get("rerun"))])
+    bk.table("エラーとやり直し", "失敗したときの扱いと、やり直しの仕方を示す。移行リハーサルで確かめる。",
+             [("起きるとき", 34, "text"), ("扱い", 60, "text")], er, base=rel)
+    vr = [[s(v.get("what")), s(v.get("how")), s(v.get("criteria"))] for v in m.items("migration-design", "verify")
+          if tid in [s(x) for x in as_list(v.get("tool"))]]
+    if s(t.get("verify")):
+        vr.append(["このツールの結果の承認", s(t.get("verify")), "—"])
+    bk.table("照合", "このツールの結果を何で確かめるかを示す（移行設計書の検証の方法のうち、このツールを使う行）。",
+             [("確かめること", 18, "text"), ("確かめ方", 56, "text"), ("合格の基準", 30, "text")], vr, base=rel)
+    bk.finish(path, today, "本表は移行設計と移行ツールの設計の原本から作った。")
+
+
 BUILDERS = {"businesses": business_book, "functions": fn_book, "batches": batch_book, "screens": screen_book, "reports": report_book,
-            "interfaces": if_book, "entities": entity_book, "units": unit_book}
+            "interfaces": if_book, "entities": entity_book, "units": unit_book, "migration_tools": mig_tool_book}
 
 
 def build_each(m: Model, d: dict, out: pathlib.Path, today: str, ver: str, map_model: dict | None = None,

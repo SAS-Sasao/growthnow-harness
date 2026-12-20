@@ -13,10 +13,12 @@ disable-model-invocation: true
 
 原本は `docs/01-requirements/04-plan/estimate.yaml`。この Skill で触る節と形は `.claude/skills/req-docs/references/schemas.md`「見積の算出」。計算はすべて `tools/estimate.py` で行い、手で足し算しない。
 
+**単金は開発側の内部の管理**（オーナー指摘 2026-12-20・決定 96）。PJ 計画書（DOC-P01。客先向け）には開発の金額のサマリ（工程ごとの金額と合計）と前提だけが出て、人日・単金・作業日数は出ない。単金・作業日数・工程と役割ごとの内訳・予備費とリスクの積み・計画値と算出の差の理由・前提と根拠は、社内用の見積内訳（DOC-P90。PowerPoint。ファイル名が _ で始まり、Pages と成果物一覧に出ない）に出る。単金や役割ごとの人月を前提の文に書くときは `method.internal_notes` に書く（`common_assumptions` に書くと spec_check K5 のエラー）。
+
 ## 0. 始める
 
 1. モードを決める: 引数が無ければ AskUserQuestion で聞く（header「見積」）。選択肢: **算出（推奨）**（規模を数え直して費用を出し、前回との差を見る）/ 単金の設定（役割ごとの単価）/ 作業日数の設定（作業の種類ごとの、規模の単位あたりの日数）
-2. ブランチ: 今のブランチが関門の前のドラフトの PR のブランチならそのまま使う。main なら `est/{YYYY-MM-DD}-{要旨}` を切る
+2. ブランチ: 今のブランチがフェーズゲートの前のドラフトの PR のブランチならそのまま使う。main なら `est/{YYYY-MM-DD}-{要旨}` を切る
 3. 実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-estimate.yaml` を書く（形は `.claude/skills/pj/references/qa.md` §5。`team: estimate`、`answers.mode` にモード）
 4. 節が無ければ足す: `uv run python tools/estimate.py init`。単金と作業日数の既定値（`templates/estimate/defaults.yaml`）は**架空の目安**であることを人に必ず言う。そのまま金額として出さない
 
@@ -45,8 +47,8 @@ disable-model-invocation: true
 
 ## 4. 検査・作り直し・PR
 
-1. `uv run python tools/spec_check.py`: 見積の検査は K1（費用の行）・K2（単金の無い役割）・K3（作業日数の無い作業の種類、WBS の L1・L5 と突き合わない）・K4（前提の規模と画面一覧・機能要件の件数の食い違い、前提の文が無い）。自分が触ったところのエラーを 0 に
-2. `uv run python tools/render.py` → Skill `visual-check` で PJ 計画書（DOC-P01）の見積の章を見る。直した箇所の画像を自分で Read で見てから、人に示す
+1. `uv run python tools/spec_check.py`: 見積の検査は K1（費用の行）・K2（単金の無い役割）・K3（作業日数の無い作業の種類、WBS の L1・L5 と突き合わない）・K4（前提の規模と画面一覧・機能要件の件数の食い違い、前提の文が無い）・K5（客先向けの文書に単金が出ている）。自分が触ったところのエラーを 0 に
+2. `uv run python tools/render.py` → Skill `visual-check` で PJ 計画書（DOC-P01）の見積の章と、社内用の見積内訳（`deliverables/10-pm/_DOC-P90_見積内訳_社内用.pptx`）を見る。差の理由（`gap_reasons`）が「未記入」の工程は人に聞いて書く。直した箇所の画像を自分で Read で見てから、人に示す
 3. `git add docs deliverables` → `git commit`（`docs: 見積の{単金|作業日数|算出}を直す`）→ `git push origin <ブランチ>` → ドラフトの PR が無ければ `gh pr create --draft`。本文に、直した値（前 → 後）・算出の合計と前回との差・決定（DC）・架空の目安のまま残っている種類・確かめていないことを書く
 
 ## 5. 終わり方
@@ -59,4 +61,4 @@ disable-model-invocation: true
 - 単価・日数を人が決めていないのに、話の流れから推して確定させる（決めたかどうかを聞く）
 - 架空の既定値を、根拠のある金額として PR や文書に書く
 - `tools/`・`templates/`・`.claude/` を案件の中で直す（汎用版から同期される。直したいときは `docs/00-project/harness-feedback.yaml` に要望を書く）
-- 関門のタグを打つ・main に直接 push する
+- フェーズゲートのタグを打つ・main に直接 push する

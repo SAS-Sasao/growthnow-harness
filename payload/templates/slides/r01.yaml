@@ -269,8 +269,8 @@ slides:
       DD.2.3: {place: DOC-R01 第 2 部（ステークホルダーと会議体）, part: false}
       DD.3.2: {place: DOC-R01 第 4 部（要望との対応）, part: false}
       DD.3.3: {place: DOC-R01 第 4 部（要望との対応）, part: false}
-      DD.4.1: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
-      DD.4.2: {place: DOC-D17 第 2 部（エンティティ一覧）}
+      DD.4.1: {place: DOC-R04 第 1 部（主題領域の関係）・第 5 部（種類の分け方）}
+      DD.4.2: {place: DOC-R04 第 2 部（主題領域ごとのデータモデル）・第 3 部（エンティティ一覧）。属性は設計の DOC-D17}
       DD.5.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）}
       DD.6.1: {place: DOC-R02 第 2 部（機能要件）, part: false}
       DD.7.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）, part: false}

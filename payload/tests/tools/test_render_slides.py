@@ -464,6 +464,22 @@ def test_ID_だけの行は灰色の従の行_名前の行が主(tmp_path):
     assert rs.named("RFP-001") == "RFP-001" and rs.named("ふつうの文") == "ふつうの文" and rs.named("SH-07・BP-01") == "経営層・決裁者、受注"
 
 
+def test_30_字を超える名前も_ID_でなく名前を主に出す(tmp_path):
+    """リード指摘 2026-12-20: 名前が 30 字を超える行（非機能要件 NF-42 等）が ID のまま出ていた。図のレーンの札だけは長い名前を借りない。"""
+    long = "外部のシステム（倉庫管理のシステム・会計のシステム・医療機関の EDI）とのつなぎ方"
+    assert len(long) > rs.LABEL_MAX
+    d = tmp_path / "docs/01-requirements/03-system"
+    d.mkdir(parents=True)
+    (d / "nonfunctional-requirements.yaml").write_text(yaml.safe_dump(
+        {"items": [{"id": "NF-42", "requirement": long}, {"id": "AR-09", "name": long}]}, allow_unicode=True), encoding="utf-8")
+    rs.index_names(tmp_path)
+    assert rs.named("NF-42") == f"{long}（NF-42）"
+    assert rs.named(["NF-42", "AR-09"]) == f"{long}、{long}"
+    assert rs.human("NF-42 を満たす") == f"{long} を満たす"
+    assert rs._rid({"rid": "AR-09", "role": "x"}) == ""   # 図の札には入れない（「…」で切らない）
+    rs.NAMES.clear()
+
+
 def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は分かれ目と条件(tmp_path, case):
     """オーナー指摘 2026-12-19: 目的・背景・前提・制約は表にせず文で、ID は後ろに小さく。R02 に画面（想定）。状態の遷移は分岐を入れる。"""
     r = "docs/01-requirements"

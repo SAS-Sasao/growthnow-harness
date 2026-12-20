@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """impact — 2 つの版の原本の YAML を ID ごとに比べ、変わった ID と、それを参照している下流を出す（改訂の入口が使う）。
 
-  python tools/impact.py                          # 最新のフェーズゲートのタグ（req/* か spec/*）と作業ツリーを比べる
+  python tools/impact.py                          # 前回の設計チームが読んだ要件の版（実行の記録の read_versions.req）と作業ツリーを比べる。
+                                                  # 記録が無ければ最新のフェーズゲートのタグ（req/* か spec/*）
+  python tools/impact.py --from 1a2b3c4           # コミットの SHA（前回の read_versions.req）でもタグでも比べられる
   python tools/impact.py --from req/v1 --to req/v2
   python tools/impact.py --json
   python tools/impact.py --from req/v1 --to req/v2 --ids FN-012,BR-003   # 指定した ID だけ下流をたどる
@@ -9,6 +11,8 @@
 - 比べるもの: docs/00-project/decisions.yaml・docs/01-requirements/・docs/02-design/・specs/design/・specs/unit/ の YAML
 - 下流: 外部キー（spec_check の REF_KEYS）・同じ ID を引き継いで広げる設計のファイル・Gherkin のタグ・単体テスト仕様の from
 - 段: 決定 → 要件 → 設計 → 受け入れ（Gherkin）→ 単体テスト仕様。下流は段をまたいでたどる（推移的）
+- 要件のタグは任意（2026-12-21 オーナー決定）。設計チームはタグを待たずに要件の原本を読み、読んだコミットの SHA を
+  実行の記録（docs/00-project/runs/*-design.yaml）の read_versions.req に残す。改訂の差はその SHA から取る
 終了コード: 比べる版が無いとき 2。それ以外は 0（変わったものがあっても 0）。
 """
 from __future__ import annotations
@@ -48,6 +52,21 @@ def latest_gate_tag(root: pathlib.Path) -> str | None:
     r = git(root, "tag", "-l", "req/*", "spec/*", "--sort=-creatordate")
     tags = r.stdout.split() if r.returncode == 0 else []
     return tags[0] if tags else None
+
+
+def last_read(root: pathlib.Path) -> tuple[str, str] | None:
+    """(前回の設計チームが読んだ要件の版, 実行の記録のファイル名)。新しい記録から見て、read_versions.req のある最初のもの。"""
+    runs = root / "docs/00-project/runs"
+    for p in sorted(runs.glob("*-design.yaml"), reverse=True) if runs.exists() else []:
+        try:
+            doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        except yaml.YAMLError:
+            continue
+        rv = (doc.get("read_versions") or {}) if isinstance(doc, dict) else {}
+        ref = str(rv.get("req") or "").strip() if isinstance(rv, dict) else ""
+        if ref:
+            return ref, p.name
+    return None
 
 
 def snapshot(root: pathlib.Path, ref: str | None) -> dict[str, str]:
@@ -160,9 +179,15 @@ def downstream(changed: list[dict], snap: dict[str, str], recs: dict[str, dict[s
 
 
 def run(root: pathlib.Path, ref_from: str | None, ref_to: str | None, ids: list[str] | None = None) -> dict:
-    ref_from = ref_from or latest_gate_tag(root)
+    note = ""
     if not ref_from:
-        raise LookupError("比べる版が無い（フェーズゲートのタグ req/* か spec/* が無い。--from で指定する）")
+        lr = last_read(root)
+        if lr:
+            ref_from, note = lr[0], f"前回の設計チームが読んだ要件の版（{lr[1]}）"
+        else:
+            ref_from = latest_gate_tag(root)
+    if not ref_from:
+        raise LookupError("比べる版が無い（設計チームの実行の記録の read_versions.req も、フェーズゲートのタグ req/* か spec/* も無い。--from でコミットかタグを指定する）")
     old_snap, new_snap = snapshot(root, ref_from), snapshot(root, ref_to)
     old, new = records(old_snap), records(new_snap)
     changed = diff(old, new)
@@ -171,12 +196,13 @@ def run(root: pathlib.Path, ref_from: str | None, ref_to: str | None, ids: list[
             {"id": i, "change": "指定（版の間では変わっていない）" if i in new or i in old else "指定（どちらの版にも無い）",
              "files": sorted(new.get(i) or old.get(i) or {})}
             for i in ids if i not in {c["id"] for c in changed}]
-    return {"from": ref_from, "to": ref_to or "作業ツリー", "ids": ids or [], "changed": changed,
+    return {"from": ref_from, "from_note": note, "to": ref_to or "作業ツリー", "ids": ids or [], "changed": changed,
             "downstream": downstream(changed, new_snap, new)}
 
 
 def to_markdown(res: dict) -> str:
-    lines = [f"## 影響範囲（{res['from']} → {res['to']}）", "", f"変わった ID: {len(res['changed'])} 件・影響する下流: {len(res['downstream'])} 件", ""]
+    frm = res["from"] + (f"。{res['from_note']}" if res.get("from_note") else "")
+    lines = [f"## 影響範囲（{frm} → {res['to']}）", "", f"変わった ID: {len(res['changed'])} 件・影響する下流: {len(res['downstream'])} 件", ""]
     if res["changed"]:
         lines += ["### 変わった ID", "", "| 段 | 変化 | ID | ファイル |", "|---|---|---|---|"]
         lines += [f"| {stage_of(c['files'][0]) if c['files'] else '—'} | {c['change']} | {c['id']} | {'<br>'.join(c['files'])} |" for c in res["changed"]]

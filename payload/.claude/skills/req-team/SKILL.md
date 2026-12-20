@@ -47,7 +47,7 @@ disable-model-invocation: true
 1. 入力を読み、発注元が決めたことを**決定の記録**に起こす（`DC-NNN`: 決めたこと・日・決めた人の役割・根拠の INQ や議事録・影響を受ける ID）。回答済みの問合せの `reflected_to` に DC を書く
 2. 影響を受ける ID を `uv run python tools/impact.py --ids <DC が指す ID>` で広げ、直す範囲（ファイルと ID）を決める
 3. 範囲に当たる担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる
-4. 前の承認の版との差を確かめる: `uv run python tools/impact.py --from <前の req/vN>`。PR の本文に差の表を置く
+4. 前の版との差を確かめる: `uv run python tools/impact.py`（既定は前回の設計チームが読んだ要件の版。まだ設計に入っていなければ `--from <前に PR を出したときのコミットか、要件のタグ>`）。PR の本文に差の表を置く。設計に入った後の直しなら、設計に響く行も PR に書く
 5. レビューは、直した範囲の観点だけをやり直す
 
 ## 3. 続き（前回が上限で中断した）
@@ -76,11 +76,13 @@ disable-model-invocation: true
 3. `gh pr create --draft`。本文: 入口ときっかけ・書いた/直したファイルと件数・spec-check の結果・レビューの点・問合せと未決（ID と問い）・起こした決定・**確かめていないこと**・PM に決めてもらうこと
 4. 実行の記録を `result: 完了`（上限なら `中断（上限）`）と PR の番号で閉じ、同じ PR に push する
 
-## 6. フェーズゲート（要件の承認）
+## 6. 設計へ渡す（要件定義が一通りできたか）
 
-1. PM が `deliverables/` の文書（HTML・Word・Excel・PowerPoint。公的な様式・発注元の様式のものを含む）と問合せ一覧の Excel を見る。送るのは PM（AI はメールを送らない）
-2. PM が承認したら、Actions の `req-release` を起動してもらう（`gh workflow run req-release -f version=N`）。**タグは手で打たない**
-3. 設計できない粒度の問合せが未回答のまま（仮置きを除く）なら、`spec_check.py --release req` が落ちてタグは打たれない
+要件のタグ（`req/vN`）は設計の前提にしない（2026-12-21 オーナー決定。基本設計を作ってみて要件に戻ることもあるため）。
+
+1. `uv run python tools/spec_check.py --ready design` で、要件定義が一通りできているか（目録の要件定義の文書の原本がそろっている・中身が空でない・spec-check のエラーが 0 件。答えの出ていない問合せの一覧）を PM に見せる。足りないものは PR に書く
+2. PM が `deliverables/` の文書（HTML・Word・Excel・PowerPoint。公的な様式・発注元の様式のものを含む）と問合せ一覧の Excel を見る。送るのは PM（AI はメールを送らない）
+3. **要件の承認のタグは任意**: 客先の承認の記録を残したいときだけ、PM が Actions の `req-release` を起動する（`gh workflow run req-release -f version=N`）。**タグは手で打たない**。そのときは `spec_check.py --release req` が通らないと（設計できない粒度の問合せが未回答のまま。仮置きを除く など）タグは打たれない
 
 ## しないこと
 

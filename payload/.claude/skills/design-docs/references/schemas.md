@@ -12,6 +12,7 @@
 | `docs/02-design/00-architecture/tech-stack.yaml` | 技術スタック（**確定**） | `TS-NN`（要件の案を引き継ぐ） | system-architect | DOC-D01 4 |
 | `docs/02-design/01-functions/functions.yaml` | 機能一覧・業務ごとの基本設計書・機能詳細設計書 | `FN-NNN`（要件から引き継ぐ） | function-designer | DOC-D11 1 |
 | `docs/02-design/01-functions/batches.yaml` | バッチ一覧・バッチ詳細設計書 | `BT-NN` | function-designer | DOC-D12 1 |
+| `docs/02-design/01-functions/function-specs.yaml` | 機能仕様（業務ごとに言葉で説明する節。業務ごとの基本設計書の 1 枚目） | 業務の名前 | function-designer | DOC-D03 1 |
 | `docs/02-design/02-screens/screens.yaml` | 画面一覧・画面遷移図 | `SC-NN`（要件の想定の画面を引き継ぐ） | ux-designer | DOC-D13 2 |
 | `docs/02-design/02-screens/reports.yaml` | 帳票一覧・帳票詳細設計書 | `RP-NN` | ux-designer | DOC-D14 1 |
 | `docs/02-design/03-interfaces/interfaces.yaml` | 外部 IF 一覧・データフロー・IF 詳細設計書 | `IF-NN` | interface-designer | DOC-D15 2 |
@@ -86,7 +87,63 @@ items:
     business: 受注                  # 任意。業務ごとの基本設計書のどの業務に入れるか（無ければ機能要件の業務要件の業務。画面・帳票・バッチ・外部 IF にも書ける）
     errors:                         # 機能詳細設計書の「エラー」のシート。API の x-error-codes も足して出す
       - {code: CREDIT_OVER, when: 与信の残りを超える, message: 与信の限度を超えています, action: 保留にして承認へ回す}
+    backend:                        # バックエンドの処理（下の節。無いと D18）
+      steps: []
 ```
+
+## 機能仕様とバックエンドの処理（2026-12-21 追記。オーナー指摘「機能仕様書のような言葉で各モジュールを説明するドキュメントがない」「バックエンド側の処理について説明がなさすぎる」）
+
+**機能仕様**（`function-specs.yaml`）は業務ごと（受注機能・出荷機能・商品マスタ機能など。業務ごとの基本設計書の 1 業務）に 1 行。表の羅列にせず、7 つの項目を文で書く。
+業務ごとの基本設計書（DOC-D03）の 1 枚目「機能仕様」になる。業務に無い・項目が欠けると D18（設計の承認 `--release spec` では業務に無いことがエラー）。
+
+```yaml
+meta: {title: 機能仕様, renders_to: [{doc: DOC-D03, part: "1"}]}
+items:
+  - business: 受注                  # 業務ごとの基本設計書の業務の名前（要件の業務・○○マスタ・共通）。業務に無い名前はエラー
+    purpose: 医療機関からの注文を受注として登録し、与信の範囲で確定する                       # 目的
+    users: 営業事務が電話・FAX の注文を受けたときに登録する。経理の課長は与信を超えた受注を承認する   # 使う人と場面
+    flow: [注文を受ける, 医療機関・商品・数量を入れる, 契約の単価と与信を確かめる, 確定か保留にする]  # 処理の流れ（F1・F2 … の ID つきで出る）
+    # flow の行は {step, who, screen, fn, data} でもよい（そのとき手順ごとの担当・画面・データの表 1 が出る）
+    # figures: [flow, states, screens_data]   # 任意。言葉の下に出す図と表を選ぶ（書かなければ中身があるものを出す）
+    data: 受注と受注明細を作り、医療機関・商品・契約単価を読み、与信の残りを減らす               # 扱うデータ
+    rules: [契約の単価を当てはめる（契約単価決定）, 与信の残りを超えたら保留（与信確認）]       # 業務ルール（決定表の名前を添える）
+    relations: [出荷: 確定した受注を出荷指示に載せる, 請求: 出荷した受注を請求の元にする]      # 他の機能との関わり
+    exceptions: [与信を超える → 保留にして承認へ回す, 同じ受注を同時に直した → 後の人に読み直させる]  # 例外
+```
+
+機能仕様は**言葉が主**で、言葉で伝わりにくい所を図と表で補う（2026-12-21 オーナー「機能仕様は言葉と必要なら絵や票でも説明ね」）。図と表だけの節にはしない。シートの言葉の下に、図 1 処理の流れ（手順が 3 つ以上。箱の ID は言葉の F1… と同じ）・表 1 手順ごとの担当・画面・データ（flow を行で書いたとき）・表 2 この業務で状態が移るデータ（エンティティの states）・表 3 画面と機能とデータのつながり（CRUD から）が出る。
+
+**バックエンドの処理**（`functions.yaml` の行の `backend`）は、サーバーの側で行う処理を段の順に書く。段の種類は
+`検査`（入力の検査）・`読む`・`業務ルール`・`計算`・`更新`（データの更新。テーブルごとに 1 段、更新する順に）・`外部 IF`・`返す`（結果の返し方）。
+`transaction` はトランザクションの範囲（どの更新を一緒に確定し、外部 IF をその内に入れるか外に出すか）、
+`protection` は方式設計書の異常とデータの保護の決め事（`DP-NN`）。段ごとに `protection` を書いてもよい。
+
+```yaml
+    backend:
+      steps:
+        - {kind: 検査, what: 医療機関と商品がマスタにあり、数量が 1〜9999 か確かめる, detail: 医療機関コードで医療機関を読む。無ければ NO_MASTER}
+        - {kind: 業務ルール, what: 契約の単価を当てはめ、与信の残りと比べる, rule: RL-01}
+        - {kind: 計算, what: 金額 = 契約の単価 × 数量 の合計}
+        - {kind: 更新, what: 受注を作る, entity: 受注, op: C}
+        - {kind: 更新, what: 受注明細を作る, entity: 受注明細, op: C}
+        - {kind: 更新, what: 与信の残りを減らす, entity: 与信, op: U, protection: DP-03, detail: 医療機関の与信の行を先に取る, on_error: ロールバックして LOCK_TIMEOUT を返す}
+        - {kind: 外部 IF, what: 確定した受注を出荷指示に載せる（コミットの後。送るのはバッチ）, interface: IF-01}
+        - {kind: 返す, what: 受注番号と状態を返す。業務のエラーはコードで返す}
+      transaction: 受注・受注明細の作成と与信の残りの更新を 1 つのトランザクションにする。外部 IF はコミットの後
+      protection: [DP-01, DP-02, DP-06]
+      idempotency: 画面の受付の番号で二重の登録を弾く      # 任意。二重登録の防止（機能詳細設計書の表の下に出る）
+```
+
+基本設計と詳細設計の分担:
+
+| | 業務ごとの基本設計書（DOC-D03。基本設計） | 機能詳細設計書（DOC-D21。詳細設計） |
+|---|---|---|
+| 書くこと | 段の順と何をするか（`what`）・更新するテーブルと順・トランザクションの範囲・使う保護の決め事・外部 IF をトランザクションの内か外か・何を返すか | 段ごとの条件と読み方・更新のキー（`detail`。版の比べ方・行を取る順・採番）・失敗したときの戻し方とエラーのコード（`on_error`）・二重登録の防止（`idempotency`） |
+| 書かないこと | 項目ごとの検査の条件・決定表の規則・エラーの文言 | 方式（楽観ロックか悲観ロックか、どこで区切るか）の決め直し。方式は方式設計書を引く |
+
+検査（D18）: バックエンドの処理が無い・CRUD で作る・更新・消すテーブルに更新の段が無い・更新があるのにトランザクションの範囲か排他の決め事（楽観ロック・悲観ロックの DP）が無い（どれも警告。`--release spec` ではエラー）、
+検査・返すの段が無い・更新の段のテーブルが CRUD に無い（警告）、知らない段の種類・方式設計書に無い DP・外部 IF 一覧に無い IF（エラー）。
+楽観ロックの DP を引いて更新するエンティティに版の列が無いと D16 の警告。版の列はデータ設計の標準の共通カラム（`templates/standards/data.yaml` の `version`）で全部のテーブルに付くので、エンティティの YAML には書かない。`common_omit: [version]` で外したテーブルを楽観ロックで更新するときだけ出る。
 
 ## screens.yaml / batches.yaml / reports.yaml / interfaces.yaml
 
@@ -125,7 +182,7 @@ items:
     method: CSV のファイル
     frequency: 毎時
     format: UTF-8 の CSV・見出しの行あり
-    fields:                         # 項目の対応（相手の項目 → こちらのエンティティ.属性）。無いと D5 の警告
+    fields:                         # 入出力の項目の対応（相手の項目 → こちらのエンティティ.属性）。必須: 無いと D5 の警告（設計の承認 --release spec ではエラー）。型が無い項目も D5
       - {name: ORDER_NO, type: string(20), required: true, to: 受注.受注番号}
       - {name: ITEM_CD, type: string(13), required: true, to: 出荷指示.商品, convert: 相手のコードへ置き換える}
     errors: [{when: 相手のフォルダに置けない, action: 次の回に置き直す}]   # 無いと D5 の警告
@@ -192,6 +249,7 @@ diagram:
 containers:
   - {name: api, tech: FastAPI, responsibility: 受注の API}
 crosscutting: [{topic: 認証, decision: ""}, {topic: ログ, decision: ""}]
+data_protection: []                 # 異常とデータの保護（下の節。DOC-D01 の 6 章）
 sizing: [{item: 受注の件数, value: "1 日 300 件", nf: NF-02}]
 items:                              # ADR
   - {id: ADR-001, title: "", context: "", options: [], decision: "", consequences: ""}
@@ -203,6 +261,43 @@ items:
     depends_on: []                  # 依存の向き（domain は何にも依存しない）
     classes: [{name: Order, kind: 集約, term: TM-001}]
 ```
+
+## 異常とデータの保護（architecture.yaml の data_protection。2026-12-21 追記。オーナー指摘「楽観ロックするの？悲観ロックするの？」）
+
+方式設計書（DOC-D01）の 6 章。system-architect が書く。点検表 `templates/checklists/data-protection.yaml` の項目（トランザクションの境界・排他・途中で止まったとき・バッチの再開・二重登録の防止）ごとに 1 行以上。
+欠けは D16 の警告（設計の承認 `--release spec` ではエラー）。排他の行は `method` が楽観ロックか悲観ロックのどちらかで（違えばエラー）、`when` にどの処理で使うかの基準を書く。
+既定の案（点検表の hint）: 人が画面で読んでから更新するまで間がある更新は楽観ロック（版の列を更新の条件に入れる）、残りを減らす・番号を取る短い処理は悲観ロック（行を先に取る。取る順は主キーの昇順）。
+
+```yaml
+data_protection:
+  - {id: DP-01, topic: トランザクションの境界, decision: 画面からの 1 回の登録・更新（API の 1 回の呼び出し）を 1 つのトランザクションにする。外部 IF の送受信は入れない}
+  - id: DP-02
+    topic: 排他
+    method: 楽観ロック
+    when: 人が画面で読んでから更新するまでに間がある更新（受注の変更・マスタの保守）
+    decision: 版の列（共通カラム）を読んだ値と比べて更新し、更新が 0 件なら「ほかの人が先に更新しました」と出して読み直させる
+    applies: [受注の変更, 商品マスタの保守]
+  - {id: DP-03, topic: 排他, method: 悲観ロック, when: 残りを減らす・番号を取る短い処理（在庫の引当・与信の残り・採番）, decision: 更新の前に行を取る。取る順は主キーの昇順。5 秒待って取れなければ業務のエラー, applies: [与信の残り, 採番]}
+  - {id: DP-04, topic: 途中で止まったとき, decision: トランザクションの中はロールバック。コミットの後の外部 IF の失敗は同じキーで再送（冪等）。相手の側の取り消しが要るものは取り消しの処理（補償）}
+  - {id: DP-05, topic: バッチの再開, decision: 100 件ごとにコミットし、処理した印を同じトランザクションで付ける。再開は印の無いものから}
+  - {id: DP-06, topic: 二重登録の防止, decision: 画面は送信ごとの受付の番号を 1 回だけ使う。取り込みは相手の伝票番号に一意の制約}
+```
+
+機能ごとの設計（`functions.yaml` の `backend`・バッチの `rerun`）は、この ID を `protection` で引く。方式を機能ごとに決め直さない。
+楽観ロックの版は `templates/standards/data.yaml` の `version`（共通カラム。データ設計の標準）を使う。方式の側で別の列を決めない。
+
+## 要件からアプリの設計への落とし込みと実装できるかの点検（2026-12-21 追記。`tools/design_trace.py`・spec_check D19〜D21）
+
+オーナー指摘「RFP とかだとシステムへ落ちていないことが多い。設計チームでよりアプリケーションとしての設計を行っているか、抜け漏れないか、詳細設計→実装することが可能なのか」。新しい原本は無い。今の原本（要件と設計）を突き合わせる。点検の項目は `templates/checklists/implementability.yaml`。
+
+| 表 | 1 行 | 出し方 |
+|---|---|---|
+| 要件 → 設計の部品 | 要件 1 つ（機能要件・想定の画面・非機能要件・業務ルールのある業務要件・データ） | `uv run python tools/design_trace.py`（`--gaps` で足りない行だけ） |
+| 実装できるかの点検 | 設計の機能 1 つ | `uv run python tools/design_trace.py --impl` |
+
+要件と設計の部品のつなぎ方: 機能・画面の機能要件 → 同じ ID の機能（と、その画面・API・バッチ・決定表・CRUD のエンティティ）/ 帳票の機能要件 → 帳票一覧の `fn` / 外部 IF の機能要件 → 外部 IF 一覧の `fn` / 想定の画面 → 同じ ID の画面 / 非機能要件 → 方式・インフラ設計・技術スタックの行の中の NF の ID / 業務要件の業務ルール → その業務要件の機能の決定表・業務ルールの段か、方式・インフラ設計の行の中の BR の ID / データ → データ設計の標準の `data_rows`（警告は D12）。テストの側の表（`tools/test_trace.py`）とは設計の部品の ID でつながる。
+
+検査: D19 要件が設計の部品に落ちていない（警告。設計の承認 `--release spec` ではエラー。非機能要件は警告のまま）/ D20 粗い（要件の入出力の項目・例外が設計に無い・設計の処理が要件の説明を写しただけ・決定表の規則が 1 つだけ。警告）/ D21 実装できるかの点検（入力と出力の型・入力の検査・決定表の条件と結果・データを変える機能のエラー・API の要求（requestBody）と応答（responses）・画面の使う人（roles）。警告。`--release spec` ではエラー）。使うテーブルと更新の順・トランザクションと排他は D18、画面の項目と検索条件は D17 が言う。足りないものは推して埋めず、設計の未決（問合せの候補か設計の課題）に起こす。
 
 ## tech-stack.yaml（技術スタックの確定）
 
@@ -239,7 +334,43 @@ states:                              # 状態の遷移（単体テスト仕様�
     - {from: 保留, to: 確定, by: 与信の担当}
 ```
 
-型は `string(n)`・`integer`・`decimal(p,s)`・`date`・`timestamp`・`boolean`・`enum(a,b,…)`。名前を変えるときは `renamed_from: 古い列名` を書く。
+型は `string(n)`・`integer`・`bigint`・`decimal(p,s)`・`date`・`timestamp`・`boolean`・`enum(a,b,…)`。名前を変えるときは `renamed_from: 古い列名` を書く。
+
+### データ設計の標準（2026-12-21 追記。`templates/standards/data.yaml`・`tools/data_std.py`・spec_check の D9〜D15）
+
+オーナー指摘「エンティティやカラムが明らかに少ない。受注のステータスは何で管理するの？なんの商品を登録したの？」「共通のカラムはどのテーブルでも持つべき」「履歴が必要なテーブルは絶対ある」「テーブル名なのに『受注の明細』はない、名詞にするべき」「第 3 正規化まで考えるとテーブル数明確に足りなくね？」。上の例は形を示すための短いもので、実際の設計は次の決まりに従う。
+
+```yaml
+id: EN-002
+name: 受注明細                       # 業務の用語の複合名詞。「受注の明細」は D11 のエラー。明細はヘッダの名前 + 「明細」
+concept: CE-013
+table: order_lines
+kind: トランザクション               # マスタ / トランザクション / コード。書かなければ concept の主題領域の区分
+history: {way: 履歴テーブル}         # 履歴テーブル / 版の行（columns: [適用開始の列, 適用終了の列]）/ 持たない（reason: 理由）
+attributes:
+  - {name: 受注番号, column: order_no, type: string(20), pk: true, fk: EN-001.order_no}
+  - {name: 行番号, column: line_no, type: integer, pk: true}
+  - {name: 商品, column: item_code, type: string(13), required: true, fk: EN-004.item_code}
+  - {name: 数量, column: qty, type: integer, required: true}
+  - {name: 単価, column: unit_price, type: "decimal(10,0)", required: true, snapshot: 受注の時点の契約単価を残す（後で契約単価が変わっても受注の金額は変えない）}
+  - {name: 状態, column: status, type: "enum(登録,保留,確定,出荷指示済み,一部出荷,出荷済み,請求済み,返品,取消)", required: true}   # 値は業務要件の状態の並びと同じ言葉。状態の単位が明細なら明細に持つ
+# 共通カラム（作成日時・作成者・作成プログラム・更新日時・更新者・更新プログラム・版）は書かない（生成器が足す）
+# common_omit: [version]  common_omit_reason: …   # 外すときだけ
+# standalone: …                                    # どのエンティティとも外部キーでつながらないときの理由
+```
+
+| 項目 | 決まり | 検査 |
+|---|---|---|
+| 共通カラム | 全テーブルに付く。エンティティには書かない（gen_ddl・テーブル一覧 D19・テーブル定義書 D26 が足す）。業務の日付（受注日・出荷日）は別の列 | D9: 属性に同じ列がある（警告）・外す理由が無い（エラー） |
+| 版（`version`） | 楽観ロックの版。更新のたびに 1 足し、更新の条件に前の版を入れる。ロックの方針（楽観・悲観）は方式設計 | — |
+| 履歴 | `history.way` を全エンティティに書く。履歴テーブルは `{table}_history`（履歴番号・操作〈登録・更新・削除〉・元の列・共通カラム。外部キーは付けない）を gen_ddl が作る | D10: 無い（警告）・持たない理由が無い・版の行の列が無い（エラー） |
+| 名前 | 業務の用語の複合名詞。「の」で繋がない。明細はヘッダの名前 + 「明細」（ヘッダを「受注ヘッダ」と呼ぶときも明細は「受注明細」） | D11: 「の」（エラー）・明細の名前・属性の名前の「の」（警告） |
+| 網羅 | 概念のエンティティ → 論理のエンティティ（作らないものは `crud.yaml` の `concepts_excluded: [{id: CE-NNN, reason: …}]`）。業務の状態（業務要件の `states`）→ 状態の列（enum の値か、コードの表への外部キー） | D12（警告） |
+| 正規化 | 第 3 正規形まで。繰り返しの列は明細に分ける。外部キーで引けるマスタの属性を写さない（写すなら `snapshot: 理由`） | D13（警告。第 2 正規形と名詞の抜けは design-reviewer のデータの観点） |
+| ER | 全エンティティに主キー。関連は外部キー。孤立するなら `standalone: 理由` | D14: 主キー・外部キーの先（エラー）・孤立（警告） |
+| 規模の目安 | 属性（共通カラムを除く）がトランザクション 5・マスタ 3 より少ない（仮の目安。根拠は標準のファイル）・業務が使う概念のエンティティより論理のエンティティが少ない | D15（警告） |
+
+警告のうち D9 の同じ列・D10 の無い・D12・D13・D14 の孤立は設計の承認（`spec_check --release spec`）ではエラーになる。移行の対応表は共通カラムに行を置かなくてよい（移行ツールが作成プログラム・作成者を入れる。移行ツールの設計に書く）。
 
 データの設計は 3 段（2026-12-20 オーナーとの話）: 要件定義の**概念データモデル**（データモデル（概念）DOC-R04。主題領域 `DA-NN` と概念のエンティティ `CE-NNN`。属性なし）→ 基本設計の**論理データモデル**（エンティティ一覧 DOC-D17 と論理 ER 図。エンティティ・関連と多重度・主キーまで）→ 詳細設計の**物理データモデル**（テーブル一覧 DOC-D19 と主題領域ごとの物理 ER 図、テーブル定義書 DOC-D26、DDL）。1 つのエンティティ定義（この YAML）が論理と物理の両方の元で、論理の図と表は `name`・`pk`・`fk` だけを、物理の図と表は `table`・`column`・`type` も使う。
 
@@ -269,10 +400,40 @@ fields:
   - {name: 数量, area: 明細, maps_to: 受注明細.数量, type: integer, required: true, default: "1", min: 1, max: 9999}
   - {name: 医療機関, area: 受注の見出し, maps_to: 受注.医療機関, type: string(10), required: true, check: 医療機関のマスタにあること}
 events:                              # きっかけ → 処理 → 移る先（画面一覧の画面）。無いと D4 の警告。行き先が無ければ D4 のエラー
-  - {trigger: 登録のボタン, action: 受注を登録する, next: SC-17, message: MSG-01}
+  - {trigger: 登録のボタン, action: 受注を登録する, api: API-001, next: SC-17, message: MSG-01}   # api / fn: 呼ぶ API・機能（無いと D10 の警告）
 messages:
   - {id: MSG-01, kind: 完了, text: 受注を登録しました, when: 登録できた}
 ```
+
+### 画面の入出力と検索条件（2026-12-21 追記。オーナー指摘「画面モジュールの In/OUT 情報・IF 情報足りなくね？受注検索画面で検索項目にするのは何？受注番号だけでは利用しづらい」）
+
+画面ごとに、入力の項目（`fields` の `io: 入力`。省くと入力）・出力の項目（`io: 表示` と、一覧の `list.columns`）・検索条件（`search`）・並び順（`list.sort`）・
+件数（`list.page`）・移る先（`events` の `next`）・呼ぶ API・機能（`events` の `api` / `fn`）を書く。業務ごとの基本設計書の「画面」の節と、画面詳細設計書の
+「検索条件」「一覧」のシートになる。
+
+検索の画面（種類が検索と一覧・マスタの保守）は検索条件が要る。**番号だけにしない**。業務の原本から導く: 業務フローでその画面を開く人が何を手がかりに探すか
+（電話で「先週の○○病院の注文」と聞かれる、など）と、一覧に出すエンティティの日付・人・取引先・商品・状態の属性。目安は 日付の範囲・担当者・取引先・商品・状態。
+
+```yaml
+search:                              # 探し方: 一致 / 部分一致 / 範囲 / 選択 / 複数選択。日付の範囲が要らない画面は {conditions: [...], no_date: 理由}
+  - {name: 受注日, kind: 範囲, maps_to: 受注.受注日, default: 今月の 1 日〜今日}
+  - {name: 受注番号, kind: 一致, maps_to: 受注.受注番号}
+  - {name: 登録担当者, kind: 選択, maps_to: 受注.登録者}
+  - {name: 医療機関, kind: 部分一致, maps_to: 受注.医療機関}
+  - {name: 商品, kind: 部分一致, maps_to: 受注明細.商品}
+  - {name: 状態, kind: 複数選択, maps_to: 受注.状態}
+list:                                # 一覧（出力の項目）
+  columns: [受注番号, 受注日, 医療機関, 金額, 状態, 登録担当者]
+  sort: [{by: 受注日, order: 降順}, {by: 受注番号, order: 降順}]
+  page: {size: 50, max: 1000, over: 条件を絞るよう出す}   # 1 ページの件数・出せる上限・超えたとき
+  next: SC-17                        # 一覧の行を選んで移る先
+fields:
+  - {name: 金額, io: 表示, maps_to: 受注.金額, type: decimal(12,0)}
+```
+
+検査（D17。どれも警告。共通の画面の点検表 `templates/checklists/common-screens.yaml` の CS-02 の `search` が基準）: 検索の画面に検索条件が無い・
+**検索条件が番号 1 つだけ**（番号・コードだけ）・**日付の範囲が無い**・一覧の列・並び順・件数が無い・知らない探し方・画面が呼ぶ API・機能が無い。
+警告の文に、画面の機能が扱うエンティティの日付・指す先・状態の属性から出した候補を添える。
 
 ## rules/*.yaml（決定表）
 
@@ -309,9 +470,9 @@ items:
 meta: {title: インフラ設計, renders_to: [{doc: DOC-I02, part: "1"}]}
 environments:                        # 環境一覧。ID は方針と同じ（違うと I3）。必須: id・name・region・url
   - {id: ENV-05, name: 本番, purpose: 業務で使う, account: "prod（アカウントの番号）", region: ap-northeast-1, url: "https://…", deploy_mode: aws, iac_dir: envs/aws/prod, status: 決定}
-network:  [{id: NW-01, env: ENV-05, name: 本番の VPC, kind: VPC, cidr: 10.50.0.0/16, zone: "1a・1c", routing: "…"}]            # 必須: env・name・cidr
-traffic:  [{id: TR-01, env: ENV-05, from: "…", to: "…", port: "443", protocol: HTTPS, purpose: "…", nf: [NF-35]}]               # 通信の許可。必須: env・from・to・port。表に無い通信は閉じる
-services: [{id: SV-01, env: ENV-05, name: 画面と API, service: ECS on Fargate, size: "1 vCPU・2 GB", units: "2（最大 6）", settings: "…", nf: [NF-02]}]   # 構成。必須: env・name・service・size・units
+network:  [{id: NW-01, env: ENV-05, name: 本番の VPC, kind: VPC, cidr: 10.50.0.0/16, zone: "1a・1c", routing: "…"}]            # 必須: env・name・cidr。サブネットの行に area（public・app・data）を書くと構成図の詳しい版にアドレスが出る
+traffic:  [{id: TR-01, env: ENV-05, from: "…", to: "…", port: "443", protocol: HTTPS, purpose: "…", nf: [NF-35]}]               # 通信の許可。必須: env・from・to・port。表に無い通信は閉じる。flow（方針の FL-NN）を書くと構成図の詳しい版の線に ID とポートが出る
+services: [{id: SV-01, env: ENV-05, name: 画面と API, service: ECS on Fargate, size: "1 vCPU・2 GB", units: "2（最大 6）", settings: "…", nf: [NF-02]}]   # 構成。必須: env・name・service・size・units。component（方針の CP-NN）を書くと構成図の詳しい版の箱に大きさと台数が出る
 iam:      [{id: IM-01, env: ENV-05, name: デプロイのロール, who: "GitHub Actions（OIDC）", allows: "…"}]                     # 権限。必須: env・name・allows
 secrets:  [{id: SK-01, name: DB の接続のパスワード, place: Secrets Manager, who: "…", rotation: "…"}]                         # 秘密情報の置き場所（値は書かない）。必須: name・place
 encryption: [{id: EC-01, of: 通信, method: "TLS 1.2 以上", key: "…"}]                                                         # 必須: of・method
@@ -322,7 +483,8 @@ costs:    [{id: CS-01, env: ENV-05, item: "…", monthly: "約 6 万円", basis:
 ```
 
 - `env` は環境の ID（一覧に無いとエラー）か「共通」・「—」
-- 検査（spec_check の I2・I3）: 原本が無い（設計の原本がある案件で警告）・節が空・必須の欄の欠けは警告で、設計の承認（`--release spec`）ではエラー。一覧に無い環境を指す・知らないデプロイのモード・poc か aws の出す先が 2 つ以上はいつもエラー（I2）。方針と設計の環境の食い違いは警告で `--release spec` ではエラー、同じ環境のデプロイのモードが違うのはいつもエラー（I3）
+- 検査（spec_check の I2・I3）: 原本が無い（設計の原本がある案件で警告）・節が空・必須の欄の欠けは警告で、設計の承認（`--release spec`）ではエラー。一覧に無い環境を指す・知らないデプロイのモード・poc か aws の出す先が 2 つ以上はいつもエラー（I2）。方針と設計の環境の食い違いは警告で `--release spec` ではエラー、同じ環境のデプロイのモードが違うのはいつもエラー（I3）。`area`・`flow`・`component` が方針に無い値を指すのもいつもエラー（I3。2026-12-21）
+- クラウドの構成図の詳しい版（インフラ設計書の第 2 部。2026-12-21）: インフラ方針の構成図に、方針の `cloud.env` の環境の行だけを重ねる（サブネットのアドレスはゾーンごとに「1a 10.50.0.0/24」の行、線の名前は「通信の許可の ID ポート 番号」、箱の下に大きさと台数）。していることは載せない（方針の図にある）
 
 ## 移行の設計（`docs/02-design/08-migration/`。2026-12-20 追記）
 
@@ -406,3 +568,53 @@ environments:
 機能・画面・帳票・バッチ・外部 IF の名前は、要件と同じく業務で使う用語の複合名詞で付ける（受注登録・出荷指示連携・受注一覧・倉庫出荷指示）。
 「受注の登録」「出荷の指示の連携」のような「〜の〜」の言い換えや文にしない。要件から引き継ぐ名前は要件の名前に合わせ、要件の側が決まりに合っていなければ設計のリードから問合せの候補にする。
 `summary`・`process` など説明の文は平易な書き方のまま。決まりの全文は req-docs の `schemas.md`「名前の決まり」。spec_check の T4（警告）が見る。
+
+## テストの点検（抜けと、実行できる書き方。2026-12-21 追記）
+
+オーナー指摘（2026-12-21）「RFP からシステム要件にした内容は、設計チームでアプリケーションとしての設計をしているか・抜け漏れは無いか・詳細設計から実装できるかをよく考慮してほしい」「テストも同様だよ！」。
+設計の側の点検は別の節。ここはテストの側で、要件と設計の部品が、どのテストで確かめられるかを部品の ID でつなぐ。
+
+| 確かめる対象 | 総合テストの観点（T02） | 結合テストのシナリオ（T03） | 単体テストのケース（T04） |
+|---|---|---|---|
+| 機能（FN） | 観点の `req` が機能か、その機能要件の `br` の業務要件を指す | シナリオかパターンの `fn` | ケースの `fn`（単体テストの仕様を書き始めた後は要る） |
+| 画面・API・バッチ（SC・API・BT） | — | `screens`・`apis`・`batches`（API は機能の `apis`、バッチは機能の重なりでも当たる） | 画面の項目の範囲は `from: SC-NN#項目` |
+| 外部 IF（IF） | — | `interfaces`（無ければ D6） | — |
+| 決定表・状態の遷移・API のエラー | — | — | `from`（数は U1） |
+| 業務ルールのある業務要件（BR） | 観点の `req` | — | — |
+| 業務の状態の移り（BP の transitions） | 観点の期待に移った先の状態 | パターンの期待に移った先の状態 | `from: EN-NNN#移る前->移った後` |
+
+**観点の種類（`aspect`）**: 総合テストの観点・結合テストのパターン・単体テストのケースに書く。値は `正常`・`入力の誤り`・`境界値`・`排他の衝突`・`途中で止まったときの戻し`・`二重登録`・`権限`（ほかの語はエラー）。
+単体テストの技法（`technique`）の `境界値`・`権限` は同じ観点の種類として数える。部品に要る観点の種類は設計から導く。
+
+| 観点の種類 | 要る部品（導き方） |
+|---|---|
+| 入力の誤り | 必須の入力（機能の `input` か画面の項目の `required`）か入力の確かめ（画面の項目の `check`）のある機能 |
+| 境界値 | 範囲（`min`・`max`）のある項目か、使う決定表の条件に大小の比べ（`<=`・`以上` など）のある機能 |
+| 二重登録 | 画面か API から使い、CRUD で C のある機能・やり直し（`rerun`）の決めのあるバッチ |
+| 排他の衝突 | CRUD で U か D のある機能・データの保護（`architecture.yaml` の `data_protection`）の topic が `排他` の行（どれかのテストに 1 つ。その行を `backend.protection` で引く機能にも要る）・方式の横断（`crosscutting`）に排他の決めがあるとき |
+| 途中で止まったときの戻し | CRUD で 2 つ以上の表に書く機能・バッチか外部 IF を通る機能・失敗の扱い（`errors`）のあるバッチ・エラーか再送の決めのある外部 IF・方式の横断に異常時の戻しの決めがあるとき |
+| 権限 | 画面か API から使い、機能要件の `roles` か画面の `roles` がある機能 |
+
+機能のエラー（`errors` の `code`）は、パターンかケースの `error` にコードを書くか、期待にコードかメッセージを書けば確かめたことになる。
+
+```yaml
+# integration-tests.yaml のパターン（足した欄: aspect・error・precondition）
+patterns:
+  - {id: P2, name: マスタに無い商品, aspect: 入力の誤り, error: NO_MASTER, precondition: 架空の商品「ZZZ」はマスタに無い,
+     steps: [商品 ZZZ で登録する], input: [商品 ZZZ], expected: [メッセージ「マスタに無いコードです」, 受注は 0 件のまま]}
+  - {id: P3, name: 二度押し, aspect: 二重登録, steps: [登録を 2 回押す], input: [数量 1], expected: [受注は 1 件だけできる]}
+# シナリオに足した欄: apis・batches（通す API・バッチの ID）
+# specs/unit のケース（足した欄: aspect・error）
+  - {id: UT-021, target: {module: MD-02, function: register}, fn: [FN-001], aspect: 排他の衝突,
+     input: {版: 3, 画面の版: 2}, expected: "VERSION_CONFLICT を返し、受注は版 3 のまま"}
+```
+
+**実行できる書き方**: 前提のデータ（シナリオかパターンの `precondition`。架空のデータの名前・件数・値）・手順・入力の値・期待する結果（画面の表示・データの状態・外への送り）・合否の基準を具体の値で書く。
+期待と合否の基準に「正しく・正常に・適切に・問題なく・想定どおり・仕様どおり・期待どおり・うまく・動作する」は書かない。データを書く機能を通るシナリオの期待には、どの表に何が何件・どの状態かを書く。外部 IF をまたぐシナリオの期待には、外へ送ったもの（ファイル・件数）を書く。単体テストには呼ぶ所（`target` の `module` と `function`）を書く。
+
+- 検査（spec_check の TC。`tools/test_trace.py`。設計の原本 functions.yaml がある案件だけ）: TC1 確かめるテストの段の抜け・TC2 異常系と境界値の抜け（機能のエラー・方式の横断を含む）・TC3 実行できる書き方か。どれも警告で、設計の承認（`--release spec`）ではエラー。知らない観点の種類はいつもエラー（TC2）
+- 点検表: `templates/checklists/test-design.yaml`（TD.N.N。`check: 人` の項目は機械で見ない。書いた人とレビューが読む）
+- 表を見る: `uv run python tools/test_trace.py`（部品ごとの表）・`--gaps`（足りない行だけ）・`--check`（TC1〜TC3）
+- データの保護（`data_protection` の DP-NN）の topic と観点の種類: `排他` → 排他の衝突 / `途中で止まったとき`・`トランザクションの境界`・`バッチの再開` → 途中で止まったときの戻し / `二重登録の防止` → 二重登録。機能が `backend.protection`（と `backend.steps[].protection`）で引けば、その機能にも同じ観点が要る
+- 受け持ち: 決めそのものが無いこと（データを変える機能にエラーが無い・排他の決めが無い）は設計の側の点検（D16・D21）が言う。TC2 は「設計に決めはあるのに、確かめるテストが無い」側だけを言う
+- 設計の側の点検の表（`tools/design_trace.py`。要件 1 つにつき 1 行、列「設計の部品」に ID の並び）とは、部品の ID（FN・SC・API・BT・RP・IF・RL・EN・DP）でつなぐ。テストの表は部品 1 つにつき 1 行

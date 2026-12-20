@@ -243,9 +243,10 @@ a.idl,a.pref,.ref{white-space:normal;overflow-wrap:anywhere}   /* 狭い画面�
 td.more{padding-top:.1rem}td.more>dl.kv{grid-template-columns:minmax(0,1fr)}
 tr.sub>td{padding-left:.8rem}
 }
-/* 図の拡大・縮小（cc-sier の ERP の頁と同じ操作: 右上のボタンか図を押すと全画面で開く） */
+/* 図の拡大・縮小（cc-sier の ERP の頁と同じ操作: 右上のボタンか図を押すと全画面で開く）。
+   ボタンは図の上の行の右端に置く（図に重ねない。重ねると位置づけの図の右上の見出し「運用保守」を隠した。2026-12-21） */
 .fig{position:relative}
-.fig-zoom{position:absolute;top:.45rem;right:.55rem;z-index:3;cursor:pointer;font:inherit;font-size:12px;font-weight:700;
+.fig-zoom{display:block;width:max-content;margin:-.3rem 0 .35rem auto;cursor:pointer;font:inherit;font-size:12px;font-weight:700;
 background:var(--bg2);border:1px solid var(--border2);color:var(--muted);border-radius:4px;padding:.15rem .6rem}
 .fig-zoom:hover,.fig-zoom:focus-visible{border-color:var(--accent);color:var(--accent)}
 .fig svg.zoomable{cursor:zoom-in}
@@ -359,7 +360,7 @@ JS = """document.querySelectorAll('[data-filter]').forEach(function (inp) {
     b.type = 'button'; b.className = 'fig-zoom'; b.textContent = '⤢ 拡大';
     b.setAttribute('aria-label', '図を拡大して開く');
     b.addEventListener('click', function (e) { e.stopPropagation(); open(svg, f, b); });
-    f.appendChild(b);
+    f.insertBefore(b, f.firstChild);   // 図の上の行（図の外）。図に重ねない
     svg.classList.add('zoomable');
     svg.addEventListener('click', function (e) {
       if (e.target.closest('a')) return;   // ID のリンクはそのまま飛ぶ
@@ -536,6 +537,7 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
 
     元の YAML が最新の承認のタグ（req/vN・spec/vN）のときから変わっていなければ「vN」・承認済。
     変えた後か、まだ承認していなければ、次の版の案「v(N+1)案」・作成中。
+    要件のタグは任意（2026-12-21 オーナー決定。設計はタグを待たない）。打たない案件では要件の文書は作成中のまま。
     """
     pf = tag_prefix(d)
     tags = [t for t in (git_lines(root, "tag", "-l", f"{pf}/v*", "--sort=-v:refname") or []) if t.strip()]
@@ -2705,8 +2707,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     if review_doc is not None and review_doc.get("status") != "廃止":
         # 要件定義・基本設計の成果物ごとの空の雛形を、無いときだけ作る（tools/review_sheet.py。実際の台帳は共有の場で客先と回し、
         # 落とした台帳は review_sheet.py import で取り込む）。置き場所は名前が _ で始まるフォルダ（作り直しで消さず、--check で比べず、
-        # Pages に出さない）。集計は取り込むときに作り直す（ここでは作らない）
+        # Pages に出さない）。全シート集計（tools/review_summary.py）は、取り込んだ台帳があり、集計が台帳と合っていないときだけ作り直す
         import review_sheet
+        import review_summary
         rdir = out / place(review_doc) / review_sheet.FOLDER
         tg = review_sheet.targets(catalog, made)
         doc_of = lambda name: next((x for r, x in srcs.items() if r.endswith(name) and isinstance(x, dict)), None)   # noqa: E731
@@ -2714,6 +2717,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                       review_sheet.people_list(doc_of("stakeholders.yaml"), doc_of("/plan.yaml")), lists, today)
         if tg and not (rdir / "README.md").exists():
             (rdir / "README.md").write_text(review_sheet.README, encoding="utf-8")
+        review_summary.refresh(rdir / review_sheet.RECEIVED_DIR, rdir / review_sheet.SUMMARY_FILE, review_sheet.targets(catalog), today)
         made[review_doc["id"]] = [x.relative_to(out).as_posix() for x in allp]
     dl_rows = []
     if builtin is not None:

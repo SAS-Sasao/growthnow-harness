@@ -271,6 +271,20 @@ def test_目次は章_節_項の番号と頁を持ち_本文の見出しが目�
     tmp = rs.Deck(prs, "DOC-T01", "試し")
     rs.fill_pages(tmp)
     assert tb2.text_frame.text == "本書 p.5・RFP"                    # 頁を埋め、後ろの根拠との区切りは残す
+    # 文節の改行（指摘 115）で入れ物が別の run に分かれても、2 つ目以降（「本書」が無い）も番号にする。見つからない ID は章で言う
+    rs.REF.home["RQ-009"] = ("DOC-T01", "2")
+    tb3 = rs.textbox(list(prs.slides)[3], 0, 0, rs.Inches(3), rs.Inches(0.3), "x")
+    para = tb3.text_frame.paragraphs[0]
+    para.runs[0].text = "本書 p.⟦RQ_005⟧・"
+    para.add_run().text = "p.⟦RQ_009⟧・RFP §2.1"
+    rs.fill_pages(tmp)
+    assert [r.text for r in para.runs] == ["本書 p.5・", "2 章・RFP §2.1"] and "⟦" not in tb3.text_frame.text
+    tb4 = rs.textbox(list(prs.slides)[3], 0, 0, rs.Inches(3), rs.Inches(0.3), "x")
+    para4 = tb4.text_frame.paragraphs[0]
+    para4.runs[0].text = "本書 p.⟦RQ_005⟧・"
+    para4.add_run().text = "p.⟦RQ_005⟧"
+    rs.fill_pages(tmp)
+    assert tb4.text_frame.text == "本書 p.5"                          # 分かれた run で同じ頁が二度出ない・区切りも残さない
     lead = next(x for x in list(prs.slides)[3].shapes if x.name == "冒頭の文")
     assert lead.text_frame.text == "目的を文で示す。" and rs.BODY_TOP == rs.Inches(1.2)   # 節を出たら本文の上端を戻す
     # 見出しを書き換えると致命

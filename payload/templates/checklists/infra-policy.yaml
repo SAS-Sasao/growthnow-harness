@@ -20,6 +20,8 @@ items:
   - {id: IP.1.4, number: "1.4", level: 2, chapter: 環境の方針, name: 実装チームのデプロイのモードとの対応（ローカル・PoC・AWS）, key: environments}
   - {id: IP.2, number: "2", level: 1, chapter: クラウドとサービスの選定, name: クラウドとサービスの選定}
   - {id: IP.2.1, number: "2.1", level: 2, chapter: クラウドとサービスの選定, name: 選んだクラウドとサービスと、その理由, key: selection, nfr: [F.1.1, F.1.2]}
+  - {id: IP.2.2, number: "2.2", level: 2, chapter: クラウドとサービスの選定, name: クラウドの構成図（サービスとサーバの置き場所と、それぞれがしていること）, key: components, nfr: [F.1.1]}
+  - {id: IP.2.3, number: "2.3", level: 2, chapter: クラウドとサービスの選定, name: クラウドの構成図の通信の流れ（利用者 → 入口 → アプリ → データ・外部）, key: flows}
   - {id: IP.3, number: "3", level: 1, chapter: 可用性と冗長, name: 可用性と冗長}
   - {id: IP.3.1, number: "3.1", level: 2, chapter: 可用性と冗長, name: 冗長の方針（ゾーン・台数）, key: availability, nfr: [A.1, A.2]}
   - {id: IP.4, number: "4", level: 1, chapter: バックアップと DR, name: バックアップと DR}

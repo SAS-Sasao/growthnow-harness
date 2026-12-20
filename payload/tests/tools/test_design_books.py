@@ -189,7 +189,7 @@ def test_表紙の目次とシートの見出しが合い_改版履歴と出典�
             assert any(str(r).startswith("A1:") for r in ws.merged_cells.ranges), (p.name, ws.title)
     fn = load_workbook(out / "30-design/機能詳細設計書/FN-001_受注登録.xlsx")
     assert [n for n in fn.sheetnames if re.match(r"\d+\.", n)] == [
-        "1.概要", "2.入力", "3.処理", "4.出力", "5.業務ルール", "6.使う画面とバッチ", "7.使うエンティティ", "8.エラー", "9.関わる要件"]
+        "1.概要", "2.入力", "3.処理", "4.出力", "5.業務ルール", "6.バックエンドの処理", "7.使う画面とバッチ", "8.使うエンティティ", "9.エラー", "10.関わる要件"]
     sc = load_workbook(out / "30-design/画面詳細設計書/SC-03_受注登録.xlsx")
     assert [n for n in sc.sheetnames if re.match(r"\d+\.", n)] == ["1.概要", "2.レイアウト", "3.項目定義", "4.動き", "5.メッセージ", "6.関わる機能"]
     vals = [str(c.value) for row in sc["3.項目定義"].iter_rows(min_row=5) for c in row if c.value]
@@ -349,8 +349,9 @@ def test_基本設計は業務ごとに_1_業務_1_ファイルで_詳細は詳�
     p = base / "BP-01_受注.xlsx"
     assert DB.toc_mismatches(p) == []
     wb = load_workbook(p)
-    assert [n for n in wb.sheetnames if re.match(r"\d+\.", n)] == ["1.業務の概要", "2.機能", "3.画面", "4.バッチ", "5.データ"]   # 該当の無いシートは作らない
-    fn = [str(c.value) for row in wb["2.機能"].iter_rows() for c in row if c.value]
+    assert [n for n in wb.sheetnames if re.match(r"\d+\.", n)] == [   # 該当の無いシートは作らない（機能仕様は業務ごとに必ず。2026-12-21）
+        "1.機能仕様", "2.業務の概要", "3.機能", "4.バックエンドの処理", "5.画面", "6.バッチ", "7.データ"]
+    fn = [str(c.value) for row in wb["3.機能"].iter_rows() for c in row if c.value]
     assert "1. 受注登録（機能一覧 No.1）" in fn and "与信確認" in fn
     assert not any("与信の限度を超えています" in v or "CREDIT_OVER" in v or "金額 > 残り" in v for v in fn)   # エラーの文言・決定表は詳細設計書
     targets = {c.hyperlink.target for ws in wb for row in ws.iter_rows() for c in row if c.hyperlink is not None and c.hyperlink.target}

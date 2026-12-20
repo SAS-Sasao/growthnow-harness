@@ -9,9 +9,27 @@
   D  設計書のつながり（§5.4）。詳細設計書の中身（オーナー 2026-12-20）: D4 画面詳細設計書（項目・動き・メッセージ）/
      D5 IF 詳細設計書（項目の対応・エラー・再送）/ D6 結合テスト（シナリオ・パターン・期待値・IF の網羅）/
      D7 機能詳細設計書・バッチ詳細設計書（入力・処理・出力・失敗の扱い）/
-     D8 業務ごとの基本設計書の分け方（業務に入らず共通に落ちる機能・画面）
+     D8 業務ごとの基本設計書の分け方（業務に入らず共通に落ちる機能・画面）/
+     データ設計の標準（templates/standards/data.yaml。tools/data_std.py。オーナー指摘 2026-12-21）: D9 共通カラム / D10 履歴の持ち方 /
+     D11 エンティティの名前（「の」はエラー・明細の名前）/ D12 網羅（概念のエンティティ・業務の状態 → 状態の列）/
+     D13 正規化（繰り返しの列・マスタの属性の写し）/ D14 ER（主キー・外部キーの先・孤立）/ D15 規模の目安。
+     形の誤りはエラー、ほかは警告（設計の承認 --release spec ではエラー）/
+     D16〜D18（オーナー指摘 2026-12-21。tools/func_design.py）: D16 異常とデータの保護（方式設計書のトランザクションの境界・
+     排他（楽観ロックか悲観ロックか）・途中で止まったとき・バッチの再開・二重登録の防止）/ D17 画面の入出力（検索条件が
+     番号 1 つだけ・日付の範囲が無い・一覧の列・並び順・件数・呼ぶ API）/ D18 業務ごとの機能仕様（言葉の説明）と
+     機能ごとのバックエンドの処理（検査 → 業務ルール → 計算 → 更新 → 外部 IF → 返す・トランザクションの範囲・保護の方式）/
+     D19〜D21（オーナー指摘 2026-12-21。tools/design_trace.py）: D19 要件が設計の部品に落ちていない / D20 落とし込みが粗い
+     （要件の入出力の項目・例外が設計に無い・要件の文を写しただけ）/ D21 機能ごとの実装できるかの点検（型・入力の検査・
+     決定表の中身・エラー・API の要求と応答・権限）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
+  TC テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」。設計の原本 functions.yaml がある案件だけ）:
+     TC1 確かめるテストの段の抜け（結合テストで通らない機能・画面・API・バッチ / 単体テストの無い機能〔単体テストの仕様を書き始めた後〕/
+     総合テストの観点の無い業務ルールの業務要件 / どのテストでも確かめない業務の状態の移り）/
+     TC2 異常系と境界値の抜け（入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの・
+     機能のエラーのコード・データの保護〔DP〕と方式の横断の排他と異常時の戻し。決めそのものの無さは D16・D21 が言う）/
+     TC3 実行できる書き方か（前提のデータ・入力の値・「正しく動くこと」の形の期待と合否の基準・データを書く機能の DB の状態の期待・
+     外部 IF の外への送りの期待・単体テストの呼ぶ所）。どれも警告で、設計の承認 --release spec ではエラー。知らない観点の種類はエラー（TC2）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
   C  決定の記録（docs/00-project/decisions.yaml）
   B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
@@ -78,11 +96,16 @@
      （templates/checklists/infra-policy.yaml）の空き・セキュリティの観点（認証・権限・暗号・ネットワーク・ログ）の欠け・環境の欄の欠け
      （警告。フェーズゲートの要件の承認 --release req ではエラー）、方針の行に項目・方針が無い・知らないデプロイのモード・無い環境を指す（エラー）/
      I2 インフラ設計書（設計の infra-design.yaml）が無い・節が空・行の欄の欠け（警告。設計の承認 --release spec ではエラー）、
-     無い環境を指す・知らないデプロイのモード（エラー）/ I3 方針と設計の環境の食い違い（警告。--release spec ではエラー）
+     無い環境を指す・知らないデプロイのモード（エラー）/ I3 方針と設計の環境の食い違い（警告。--release spec ではエラー）、
+     設計の行が当てる構成図の区画・通信の流れ・要素が方針に無い（エラー）/ I4 クラウドの構成図の原本（方針の cloud・components・flows）
+     が無い・提供元が無い（警告。--release req ではエラー）、ID の重なり・知らない区画・無い要素を指す流れ（エラー。tools/cloud_figure.py。
+     オーナー指示 2026-12-21）/ I5 構成図の要素の技術が根拠の方式（AR）の挙げる技術と違う・方式設計か技術スタックのクラウドが構成図の
+     提供元と違う（警告）
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
-  python tools/spec_check.py --release req   # 要件のタグ（req/vN）を打てるか
+  python tools/spec_check.py --ready design  # 設計チームの入口: 要件定義が一通りできているか（tools/req_ready.py。足りなければ 1）
+  python tools/spec_check.py --release req   # 要件のタグ（req/vN。任意。客先の承認の記録を残したいときに打つ）を打てるか
   python tools/spec_check.py --release spec  # 設計のタグ（spec/vN）を打てるか
   python tools/spec_check.py --json          # hooks 用
 終了コード: エラーが 1 件でもあれば 1。
@@ -103,11 +126,12 @@ import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・�
 import subsystems  # noqa: E402  （サブシステムごとに分けて作るときの割り当て。文書と同じ判定）
 import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）
+import data_std  # noqa: E402  （データ設計の標準。D9〜D15。オーナー指摘 2026-12-21）
 
 ID_RE = re.compile(
     r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
     r"FN-\d{3}|NF-\d{2}|AR-\d{2}|IS-\d{2}|RK-\d{2}|ES-\d{2}|BT-\d{2}|SC-\d{3}|RP-\d{2}|"
-    r"IF-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2}|CE-\d{3}|DA-\d{2})\b"
+    r"IF-\d{2}|DP-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2}|CE-\d{3}|DA-\d{2})\b"
 )
 # 外部キーとして ID を持つ項目の名前
 REF_KEYS = {
@@ -256,6 +280,10 @@ class Repo:
         for a in (self.req.get("data-model.yaml") or {}).get("areas") or [] if dmw else []:   # データモデル（概念）の主題領域（DA-NN）
             if isinstance(a, dict):
                 self.define(a.get("id"), dmw)
+        aw = self.dp("architecture.yaml") if "architecture.yaml" in self.design else ""
+        for x in (self.design.get("architecture.yaml") or {}).get("data_protection") or [] if aw else []:   # 異常とデータの保護（DP-NN）
+            if isinstance(x, dict):
+                self.define(x.get("id"), aw)
         for eid, e in self.entities.items():
             self.define(eid, e["_file"])
         for rid, r in self.rules.items():
@@ -633,15 +661,18 @@ def check_screen_details(repo: Repo, rep: Report):
                 rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」のメッセージ {e['message']} が messages に無い")
 
 
-def check_interface_details(repo: Repo, rep: Report):
-    """D5 IF 詳細設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。"""
+def check_interface_details(repo: Repo, rep: Report, release: str | None = None):
+    """D5 IF 詳細設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。
+    入出力の項目（fields）は必須（オーナー指摘 2026-12-21「IF 情報足りなくね？」）: 無ければ設計の承認 --release spec ではエラー。"""
     for itf in items_of(repo.d("interfaces.yaml")):
         iid = itf.get("id")
         if not itf.get("fields"):
-            rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} に項目の対応（fields）が無い")
+            (rep.err if release == "spec" else rep.warn)("D5", repo.dp("interfaces.yaml"), f"{iid} に入出力の項目の対応（fields）が無い（相手の項目・型・桁・必須・こちらの項目）")
         for f in itf.get("fields") or []:
             if isinstance(f, dict) and not (f.get("to") or f.get("from")):
                 rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} の項目「{f.get('name')}」にこちらの項目（to / from）が無い")
+            if isinstance(f, dict) and not f.get("type"):
+                rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} の項目「{f.get('name')}」に型・桁（type）が無い")
         if not itf.get("errors"):
             rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} にエラーの扱い（errors）が無い")
         if not itf.get("retry"):
@@ -710,6 +741,20 @@ def check_business_groups(repo: Repo, rep: Report):
                      "（機能要件に業務要件をつなぐか、画面に業務を書くか、行に business で業務の名前を書く）")
 
 
+def check_func_design(repo: Repo, rep: Report, release: str | None):
+    """D16〜D18 異常とデータの保護・画面の入出力・機能仕様とバックエンドの処理（tools/func_design.py。文書と同じ読み方）。"""
+    if not items_of(repo.d("functions.yaml")):
+        return
+    import design_books as DB
+    import func_design as FD
+    m = DB.Model(repo.root, repo.catalog, repo.project)
+    root = repo.root / "templates/checklists"
+    for level, code, where, msg in FD.checks(m, release, protection_path=(root / "data-protection.yaml") if (root / "data-protection.yaml").exists() else None,
+                                              screens_path=(root / "common-screens.yaml") if (root / "common-screens.yaml").exists() else None,
+                                              standard_path=(repo.root / "templates/standards/data.yaml") if (repo.root / "templates/standards/data.yaml").exists() else None):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+
+
 def parse_features(repo: Repo, rep: Report):
     """シナリオごとのタグを返す。gherkin-official があれば構文も検査する。"""
     out = []
@@ -753,6 +798,13 @@ def parse_features(repo: Repo, rep: Report):
                     out.append((rel, s, ftags + pend, 1))
                     pend = []
     return out
+
+
+def check_design_trace(repo: Repo, rep: Report, release: str | None):
+    """D19〜D21 要件からアプリの設計への落とし込み・落とし込みの粗さ・機能ごとの実装できるかの点検（tools/design_trace.py）。"""
+    import design_trace
+    for level, code, where, msg in design_trace.check(repo, release):
+        rep.add(level, code, where, msg)
 
 
 def check_gherkin(repo: Repo, rep: Report, release: str | None):
@@ -819,6 +871,14 @@ def check_unit_spec(repo: Repo, rep: Report, release: str | None):
         if have.get(src, 0) < n:
             (rep.err if release == "spec" or repo.units else rep.warn)(
                 "U1", "specs/unit/", f"{src} の単体テストのパターンが足りない（要る {n} / ある {have.get(src, 0)}）")
+
+
+def check_test_trace(repo: Repo, rep: Report, release: str | None):
+    """TC1〜TC3 テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」）。
+    要件と設計の部品を確かめるテストの段・異常系と境界値の抜け・テストケースが実行できる書き方か。"""
+    import test_trace
+    for level, code, where, msg in test_trace.check(repo, release):
+        rep.add(level, code, where, msg)
 
 
 def check_unit_tests(repo: Repo, rep: Report):
@@ -930,7 +990,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
              "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "issue_flow", "risk_flow", "review_flow", "subsystems",
              "v_model", "migration", "cutover", "design_screen_flow", "er", "er_physical", "data_flow",
-             "environments", "data_areas", "data_area", "mig_tools")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "environments", "data_areas", "data_area", "mig_tools", "cloud_overview")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -1458,8 +1518,9 @@ def check_plan_docs(repo: "Repo", rep: Report, release: str | None):
 
 
 def check_infra(repo: "Repo", rep: Report, release: str | None):
-    """I1 インフラ方針書（要件の infra-policy.yaml）/ I2 インフラ設計書（設計の infra-design.yaml）/ I3 方針と設計のつながり
-    （tools/infra_docs.py の check_policy・check_design。オーナー指示 2026-12-20）。
+    """I1 インフラ方針書（要件の infra-policy.yaml）/ I2 インフラ設計書（設計の infra-design.yaml）/ I3 方針と設計のつながり /
+    I4 クラウドの構成図の原本 / I5 構成図と方式設計・技術スタックの食い違い
+    （tools/infra_docs.py の check_policy・check_design・check_cloud・check_cloud_refs。オーナー指示 2026-12-20・12-21）。
     方針が無いことは PJ 計画（plan.yaml）がある案件か --release req で、設計が無いことは設計の原本がある案件か --release spec で言う。"""
     import infra_docs
     pol = repo.r(infra_docs.POLICY)
@@ -1468,10 +1529,14 @@ def check_infra(repo: "Repo", rep: Report, release: str | None):
     for level, code, msg in infra_docs.check_policy(pol, repo.r("nonfunctional-requirements.yaml"), release,
                                                     infra_docs.load_checklist(repo.root), has_plan=has_plan):
         (rep.err if level == "error" else rep.warn)(code, where, msg)
+    for level, code, msg in infra_docs.check_cloud(pol, repo.r("architecture.yaml"), repo.d("tech-stack.yaml"), release):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
     des = repo.d(infra_docs.DESIGN)
     has_design = any(n != infra_docs.DESIGN for n in repo.design)
     where = repo.dp(infra_docs.DESIGN)
     for level, code, msg in infra_docs.check_design(des, pol if isinstance(pol, dict) else None, release, has_design=has_design):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+    for level, code, msg in infra_docs.check_cloud_refs(pol, des):
         (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 
@@ -1750,12 +1815,16 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
         check_release_spec_inquiries(repo, rep)
     check_design(repo, rep)
     check_screen_details(repo, rep)
-    check_interface_details(repo, rep)
+    check_interface_details(repo, rep, release)
     check_integration_tests(repo, rep)
     check_function_details(repo, rep)
     check_business_groups(repo, rep)
+    data_std.check(repo, rep, release)
+    check_func_design(repo, rep, release)
+    check_design_trace(repo, rep, release)
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep, release)
+    check_test_trace(repo, rep, release)
     if build:
         check_unit_tests(repo, rep)
     return rep
@@ -1766,8 +1835,14 @@ def main() -> int:
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--release", choices=["req", "spec"])
     ap.add_argument("--build", action="store_true", help="単体テストと単体テスト仕様の対応も見る")
+    ap.add_argument("--ready", choices=["design"], help="設計チームの入口で、要件定義が一通りできているかを確かめる（tools/req_ready.py）")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
+    if a.ready:
+        import req_ready
+        res = req_ready.check(pathlib.Path(a.root))
+        print(json.dumps(res, ensure_ascii=False, indent=1) if a.json else req_ready.to_markdown(res))
+        return 0 if res["ready"] else 1
     rep = run(pathlib.Path(a.root), a.release, a.build)
     if a.json:
         print(json.dumps({"errors": rep.errors, "warnings": rep.warnings}, ensure_ascii=False))

@@ -149,10 +149,10 @@ main{min-width:0}
 </tr>
 <tr>
 <td>3</td>
-<td>GitHub</td>
+<td>案件（アプリ）</td>
 <td>PM</td>
-<td>要件を承認する（タグ <code>req/vN</code>）</td>
-<td>Actions の <code>req-release</code></td>
+<td>要件定義が一通りできたかを確かめる（足りなければ設計チームは止まる）。客先の承認の記録を残したいときだけタグ <code>req/vN</code> を打つ（任意）</td>
+<td><code>spec_check.py --ready design</code>（タグは Actions の <code>req-release</code>）</td>
 </tr>
 <tr>
 <td>4</td>
@@ -571,7 +571,41 @@ main{min-width:0}
 <p><strong>体裁（字体・色・表）は <code>templates/style.yaml</code> の 1 か所で決める</strong>。自前の様式（PJ 計画書・業務要件定義書・成果物一覧など、公的な様式の無い文書）は、HTML・Word・Excel・PowerPoint とも同じ字体（BIZ UDPゴシック）・同じ 5 色・同じ表の作り（見出しの行だけ薄い藍の網、縦罫なし、行の区切りは細い横線、数は右寄せ、空欄は「—」、TBD は太字と下線）になる。公的な様式と発注元の様式は、その様式の体裁を守る（様式に無い所に足す表・シートだけ合わせる）。体裁を変えたいときは <code>style.yaml</code> を直し、生成器のコードは直さない。</p>
 <p><strong>PJ 計画書の先頭には大日程（フェーズ単位・1 か月 1 列・矢羽根）が出る</strong>。原本は <code>plan.yaml</code> の <code>master_schedule</code>（フェーズごとの始めと終わりの月・WBS・フェーズゲート・仮か）。無ければ WBS の一番上の階層から作り、その旨を注記する。月が決まっていない端は破線と「未決」の札。HTML の図・Excel の表（シート「大日程」）・PJ 計画書のスライドで同じものが出る。里程標が多いときは月の列に◆と短い名前を 2 段まで置き、入らない分は「里程標の一覧」に出す。</p>
 <p><strong>詳細な WBS は Excel（DOC-P02）で持つ</strong>（2026-12-20）。PJ 計画書の WBS は大日程（<code>schedule</code> の上の段）までで、細かい作業は <code>plan.yaml</code> の <code>wbs</code> に書く（形は <code>schemas.md</code> の「詳細な WBS」）。1 行 = 1 つの成果物（L1 フェーズ・領域〈アプリ・インフラ・共通〉・L2 作業範囲・L3 タスク・L4 成果物）で、L5 の作業（作成・内部レビュー・内部指摘の修正・客先レビュー・客先指摘の修正）は書かなければ自動で展開する。Excel はフェーズごとのシートで、左端は L1 の列。WBS 番号（目次と同じ形の「2」「2-1」「2-1-1」…。会議で行を指す番号）は表に置かず、別紙「WBS 番号の一覧」に 1 行 1 件で出す（フェーズのシートの行とは「シート」と「元の順」でつながる。2026-12-20 オーナー指摘 106）。L1〜L4 と領域は、その段の行と下の全部の行に値を入れ（絞り込みに使える）、同じ値が続くかたまりの最初の行だけ黒字で狭い幅の列から右の空いた列へはみ出して読ませる。2 行目からは字を背景の色にして見せない（条件付き書式。並べ替え・絞り込みの後も最初の見える行が黒になる。オーナー指摘 108）。文の列は折り返さず 1 行。領域は L1 の行の下と領域が変わる所に挟んだ「領域の行」（下の作業のまとめを持つ）から始まる。行と列のグループ（＋／−）は付けない（106）。段と元の順（並べ替えの後に戻すキー）は遅延の右の隠した列に持つ。チームと担当者は別紙「チームと担当者」の一覧から選ぶ（入力規則。増えたら一覧の下に足す。オーナー指摘 109）。左の表の幅は試しの案件で約 760〜870px（1920px の画面の 4 割強。日付の列は畳めない）。担当は「チーム」（<code>by</code>・<code>reviewer</code>・<code>approver</code>）と「担当者」（<code>person</code>。個人名）の 2 列で、<code>by</code> が無く <code>person</code> だけの行は PJ の体制（<code>team</code> の <code>who</code>）から担当者の所属を引く（引けなければ空で spec_check の W2）。チームと担当者は短い呼び名で出し（SH の ID なら <code>stakeholders.yaml</code> の <code>abbr</code> → <code>label</code> → <code>role</code> の順。<code>abbr</code> は WBS の狭い列だけに使う 8 字までの略した呼び名）、元の呼び名と違えばセルのコメントに元の呼び名を入れる。呼び名が全角 8 字分を超えると spec_check が W3 の警告で <code>abbr</code> を書くよう促す。L1〜L4 の名前は担当者の列まで（状況から右はまとめの数式）しかはみ出せないので、入りきらないシートは L5 作業の列を広げる（略さない）。そのときは spec_check の W4 が原本に短い名前を書くよう促す。総合テストの行は、要件と観点の短い名前（<code>label</code>）を先に使い、観点の問いの文は行の <code>note</code>（L4 のセルのコメント）に回す。日付の 4 列は短い形で見せる（セルの値は日付のまま）: そのシートの作業の日付が 1 つの年に収まれば <code>m/d</code> で見出しに年（「予定の開始（2027）」の形）、年をまたげば <code>yy/m/d</code>。L5 の作業の名前が既定の 5 つより長いときは「（2 回目）」を「 2」に縮め、元の名前はセルのコメントに入れる。見出しの上に色の凡例（本体と同じ塗りの見本のセル＋意味。線表の予定・実績・遅れ・土日と休日・今日、L1 の行の網、食い違いの印、遅延の赤字）、L1〜L4 の行は L5 のまとめの数式（遅延はまとめの予定の終了と実績の終了の差）、遅延（日）が 1 以上は赤字、右にそのフェーズの期間の日単位の線表（上の段 = 予定・下の段 = 実績。日付を直せば伸び縮みし、予定の終了を過ぎた実績は赤）。別紙「集計」は状況・フェーズ・領域別の件数と完了の割合、チーム別と担当者別の件数と遅れ（遅れは赤字）、レビューと指摘の修正の件数、予定と実績の累計の線のグラフ。遅延は既定で暦日、「休日」のシートで営業日に切り替えられる。担当が日付・状況を直して使う台帳で、印刷は A3 横で幅 1 頁（線表は縮む）。見本は <code>templates/sheets/sample-wbs.yaml</code>（<code>uv run python tools/wbs_sheet.py --sample out.xlsx</code>）。</p>
-<p><strong>客先レビューの指摘は成果物ごとのレビュー指摘表（DOC-P15。Excel の台帳）で管理し、台帳は共有の場（SharePoint 等）で客先と回す</strong>（2026-12-20 オーナー指摘 111）。要件定義・基本設計の成果物ごとに 1 つで、リポジトリには空の雛形だけを置く（<code>deliverables/10-pm/_review/雛形/</code>。<code>render.py</code> が無いときだけ作り、上書きしない）。雛形を共有の場に置いて客先と回し、取り込むときは共有の場から落とした台帳を <code>deliverables/_incoming/review/</code> に置いて、<code>uv run python tools/review_sheet.py check</code>（台帳・行・欄を示した確認の一覧）→ <code>import</code>（集計・WBS の案・対応が要る修正依頼の一覧）→ <code>import --apply</code> と回す（入口は doc-import の Skill）。取り込むと、成果物ごとに最新の台帳が <code>_review/取り込んだ台帳/</code> に入り、全成果物を並べた「レビュー指摘の集計」を作り直し、置いた台帳は <code>_incoming/done/{日時}/review/</code> に移る。WBS は、その成果物に当たる行が 1 本のときだけ「客先レビュー」「客先指摘の修正」の空いた欄を書く（人の値は上書きしない。章ごとの行に分かれているときは案だけ出す）。指摘は対応ステータスを完了か対応しない（客先が合意したもの）にし、客先が完了確認日を入れて閉じる。その成果物の台帳の残り（完了・対応しない以外）が 0 件で客先レビューは完了。形は <code>schemas.md</code> の「客先のレビュー指摘表」。PJ 計画書（第 4 部「PJ の運営」）の「客先レビューの指摘」の節は、課題管理と同じ書き方で管理の仕方だけを書く（台帳・起票 → 回答・修正 → 客先の確認 → 完了の流れの図と表・完了の条件・WBS とのつながり。台帳の置き場所は共有の場〈文書管理の <code>place</code> の名前〉）。個々の指摘は載せない。案件で変えるときは <code>plan.yaml</code> の <code>management.findings</code> に書く。</p>
+<p><strong>客先レビューの指摘は成果物ごとのレビュー指摘表（DOC-P15。Excel の台帳）で管理し、台帳は共有の場（SharePoint 等）で客先と回す</strong>（2026-12-20 オーナー指摘 111）。要件定義・基本設計の成果物ごとに 1 つで、リポジトリには空の雛形だけを置く（<code>deliverables/10-pm/_review/雛形/</code>。<code>render.py</code> が無いときだけ作り、上書きしない）。雛形を共有の場に置いて客先と回し、取り込むときは共有の場から落とした台帳を <code>deliverables/_incoming/review/</code> に置いて、<code>uv run python tools/review_sheet.py check</code>（台帳・行・欄を示した確認の一覧）→ <code>import</code>（集計・WBS の案・対応が要る指摘の一覧）→ <code>import --apply</code> と回す（入口は doc-import の Skill）。取り込むと、成果物ごとに最新の台帳が <code>_review/取り込んだ台帳/</code> に入り、全シート集計「レビュー指摘の集計」（<code>tools/review_summary.py</code>。成果物ごとの件数と状態ごとの件数・残り・日付・工数、人ごとの件数と残り、全指摘の一覧）を作り直し、置いた台帳は <code>_incoming/done/{日時}/review/</code> に移る。WBS は、その成果物に当たる行が 1 本のときだけ「客先レビュー」「客先指摘の修正」の空いた欄を書く（人の値は上書きしない。章ごとの行に分かれているときは案だけ出す）。指摘は対応ステータスを完了か対応しない（客先が合意したもの）にして閉じ、全部を閉じたら客先がヘッダの完了日を入れる。</p>
+<p>台帳の形（2026-12-21 オーナー指摘「ヘッダ項目として対応工数、レビュー指摘対応者、指摘対応者、レビュー日、完了日、起票日と工数を管理して、表は指摘箇所や指摘内容、レビュー者、指摘対応者に絞りたい」「レビュー者（発注元）と指摘対応者（開発側）で表のヘッダの色を分けてほしい」）:</p>
+<table>
+<thead>
+<tr>
+<th>置き場所</th>
+<th>欄</th>
+<th>書く側（見出しの色）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ヘッダ（表の上）</td>
+<td>レビュー者（5 行）・起票日・レビュー日・完了日・レビュー工数（時間）</td>
+<td>発注元（濃い藍に白の字）</td>
+</tr>
+<tr>
+<td>ヘッダ（表の上）</td>
+<td>指摘対応者（5 行）・対応工数（時間）</td>
+<td>開発側（薄い藍に墨の字）</td>
+</tr>
+<tr>
+<td>表（1 行 1 指摘）</td>
+<td>No・指摘箇所・指摘内容・レビュー者</td>
+<td>発注元</td>
+</tr>
+<tr>
+<td>表（1 行 1 指摘）</td>
+<td>対応内容・指摘対応者・対応ステータス</td>
+<td>開発側</td>
+</tr>
+</tbody>
+</table>
+<p>工数はヘッダに人が入れる（行ごとの工数・日付・回答者・指摘ステータス・重要度・横展開は持たない）。前の形の台帳（19 列）も見出しの名前で読み、確認で「前の形」と知らせる。
+その成果物の台帳の残り（完了・対応しない以外）が 0 件で客先レビューは完了。形は <code>schemas.md</code> の「客先のレビュー指摘表」。PJ 計画書（第 4 部「PJ の運営」）の「客先レビューの指摘」の節は、課題管理と同じ書き方で管理の仕方だけを書く（台帳・起票 → 回答・修正 → 客先の確認 → 完了の流れの図と表・完了の条件・WBS とのつながり。台帳の置き場所は共有の場〈文書管理の <code>place</code> の名前〉）。個々の指摘は載せない。案件で変えるときは <code>plan.yaml</code> の <code>management.findings</code> に書く。</p>
 <p><strong>設計以降の WBS は設計の単位で細かくする</strong>（2026-12-20）。実装は L3 = 画面（画面の無い処理は帳票・バッチ・外部 IF・モジュール）・L4 = 機能名・L5 = 実装・単体テスト作成・単体テスト実施・コードレビュー・指摘の修正。詳細設計（L4 = 画面詳細設計書・機能詳細設計書などと単体テスト仕様書）も同じ L3 でつながる。基本設計は L3 = 業務・L4 = 業務ごとの基本設計書（共通は方式設計書・一覧・結合テスト仕様書）。結合テストは L3 = シナリオ・L4 = パターン、総合テストは L3 = 要件・L4 = 観点。行は <code>uv run python tools/wbs_plan.py from-requirements</code>（要件の承認の後。想定の画面と機能要件から仮の行）と <code>from-design</code>（設計の終わり。設計の原本から。仮の行は置き換える）で作る。どちらも差を見せるだけで、<code>--write</code> で <code>plan.yaml</code> の <code>wbs</code> に書く。既存の行は消さない。段の意味の表は <code>schemas.md</code> の「詳細な WBS」。</p>
 <p><strong>作業の前後関係を確かめて直す</strong>（2026-12-20 オーナー指摘 110）。先に終わっていないと始められない作業を、全部のフェーズの行とフェーズをまたぐ行どうしで確かめる。前後関係は、人が行に書く先行（<code>after</code>。外すときは <code>not_after</code>）と、原本から導く先行で集める。導くのは文書のつながり（目録の <code>feeds</code>。システム要件定義書 → 外部 IF 一覧のように、前の工程の元の文書の行が客先の承認まで終わってから）・フェーズゲート（承認の行の後）・データ（実装の行。使うデータを作る機能が 1 つだけなら、その機能の実装の後）・テストの段（単体 → 結合 → 総合。結合テストは同じ業務の実装と単体テストの後、総合テストは結合テストの後）・行の中の作業の順（作成 → レビュー → 修正）。spec_check の W5 が破れをエラーに、同じ領域の中で後続が先行より上を警告にする。同じフェーズ・同じ業務に人が書いた行と <code>wbs_plan</code> が作った行の両方があれば、W6 が二重に数えている疑いを警告する。<code>uv run python tools/wbs_plan.py deps</code> で破れと直す案を見せ、<code>--write</code> で同じ親の中の並べ替えと日付の後ろへのずらしを書く（<code>from-design</code>・<code>from-requirements</code> の <code>--write</code> の後にも自動で回る）。<code>wbs_plan</code> が仮に置いた行（多くはフェーズ全体の期間）は期間を保たず、フェーズの窓の中で前後関係の順に割り付け直す（見積の作業日数の標準の比。見積が無ければ等分）。人が書いた日付の行は動かす案を知らせるだけで、<code>--move-human</code> を付けたときだけ書く。それでもフェーズの終わりを越える行があれば、その行と後ろへ続く行は書かずに「計画がフェーズに入りきらない」とエラーで知らせる（フェーズの期間・作業の量・前後関係は人が決める）。大日程（<code>schedule</code>）・実績のある行は直さず知らせる。目的は直した後の WBS（原本と Excel）に前後関係の矛盾が無いことで、Excel に印や列は足さない。</p>
 <p><strong>PJ 計画書の最初の頁は開発側の PJ の目標と達成基準</strong>（2026-12-20）。原本は <code>plan.yaml</code> の <code>project_goals</code>（なぜこの目標かの文と、納期・範囲・品質・費用の観点ごとの目標・達成の基準・測り方・測る時）。発注元の業務の目的（<code>purpose</code>。RFP の写し）とは分けて置く。無いと spec_check が O1 のエラーにする。PJ 計画書の WBS は一番上の段の作業だけを出し、下の段は「WBS（DOC-P02 の Excel）を参照」と書く。</p>
@@ -676,17 +710,18 @@ main{min-width:0}
 </ul>
 <p><strong>状態遷移図は条件分岐を描く</strong>。遷移に <code>when</code>（条件）と <code>decision</code>（判断の問い）を書くと、判断のひし形と出口の条件が出る。開始は黒丸、終了は二重丸、戻りは破線。</p>
 <p>業務要件の <code>problem</code> は文書では「課題」と出る（2026-12-20。項目名はそのまま）。</p>
-<h3 id="s-4-4-要件の承認">4.4 要件の承認</h3>
+<h3 id="s-4-4-要件定義が一通りできたかの確かめ-と-任意の要件の承認">4.4 要件定義が一通りできたかの確かめ（と、任意の要件の承認）</h3>
+<p>要件のタグ（<code>req/vN</code>）は設計の前提にしない（2026-12-21 オーナー決定。基本設計を作ってみて要件に戻ることもあるため）。設計チームは入口で、要件定義が一通りできているかだけを確かめる。</p>
 <ol>
 <li>PM がドラフトの PR を読む。問合せ一覧（<code>deliverables/10-pm/</code> の Excel）を顧客に出し、用語の候補を確定する</li>
-<li>問合せがすべて回答済みか仮置きになり、検査が通ったら PR をマージする</li>
-<li>PM が <code>docs/00-project/revisions.yaml</code> に、その版で何を変えたか（<code>summary</code>）と承認者（<code>approved_by</code>）を書く（全部の成果物の改版履歴になる）</li>
-<li>Actions の <code>req-release</code> を、版の番号を入れて実行する。検査が通ればタグ <code>req/v1</code> が打たれる</li>
+<li><code>spec_check.py --ready design</code> で、目録の要件定義の文書の原本がそろっている・中身が空でない・検査のエラーが 0 件かを見る（答えの出ていない問合せは一覧に出るだけで止めない）。通ったら PR をマージする</li>
+<li>足りないまま設計に入りたいときは、オーナーが「足りないまま進めて」と言う。設計チームは足りないものと、進めると言った人を実行の記録に残して進む</li>
+<li><strong>任意</strong>: 客先の承認の記録を残したいときは、PM が <code>docs/00-project/revisions.yaml</code> に、その版で何を変えたか（<code>summary</code>）と承認者（<code>approved_by</code>）を書き（全部の成果物の改版履歴になる）、Actions の <code>req-release</code> を版の番号を入れて実行する。検査（<code>--release req</code>）が通ればタグ <code>req/v1</code> が打たれる</li>
 </ol>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release req">uv run python tools/spec_check.py --release req  <span class="cm"> # タグを打てるかを手元で見る</span></span><span class="ln cmd" data-text="gh workflow run req-release -f version=1">gh workflow run req-release -f version=1         <span class="cm"> # 承認（タグは workflow だけが打つ）</span></span><span class="ln cmd" data-text="gh run list --workflow req-release --limit 1">gh run list --workflow req-release --limit 1     <span class="cm"> # 結果を見る</span></span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --ready design">uv run python tools/spec_check.py --ready design <span class="cm"> # 設計に入れるか（足りなければ終了コード 1 と足りないもの）</span></span><span class="ln cmd" data-text="uv run python tools/spec_check.py --release req">uv run python tools/spec_check.py --release req  <span class="cm"> # 任意: 要件のタグを打てるかを手元で見る</span></span><span class="ln cmd" data-text="gh workflow run req-release -f version=1">gh workflow run req-release -f version=1         <span class="cm"> # 任意: 承認の記録（タグは workflow だけが打つ）</span></span><span class="ln cmd" data-text="gh run list --workflow req-release --limit 1">gh run list --workflow req-release --limit 1     <span class="cm"> # 結果を見る</span></span></code></pre></figure>
 
 <h3 id="s-4-5-設計">4.5 設計</h3>
-<p><code>/pj</code> を起動し、範囲を「設計まで」にする。設計チームは承認した版（<code>req/vN</code>）しか読まない。</p>
+<p><code>/pj</code> を起動し、範囲を「設計まで」にする。設計チームは要件の原本をそのまま読み、入口で要件定義が一通りできているかを確かめる（4.4）。読んだコミットは実行の記録（<code>docs/00-project/runs/*-design.yaml</code> の <code>read_versions.req</code>）に残る。設計の途中で要件の直しが要ると分かったら、要件の原本を直す（か要件定義のリードに渡す）。設計に響く行は <code>impact.py</code> が前回読んだコミットからの差で出す。</p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --until design">/pj --until design</span></code></pre></figure>
 
 <table>
@@ -719,7 +754,39 @@ main{min-width:0}
 </tr>
 </tbody>
 </table>
-<p>インフラ設計は<strong>インフラの値を決める唯一の原本</strong>。インフラのリポジトリの <code>infra-architect</code> はこれを写して <code>infra.yaml</code> と IaC にする（二重に設計しない）。設計の承認（<code>spec_check --release spec</code>）では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる。</p>
+<p>インフラ設計は<strong>インフラの値を決める唯一の原本</strong>。インフラのリポジトリの <code>infra-architect</code> はこれを写して <code>infra.yaml</code> と IaC にする（二重に設計しない）。設計の承認（<code>spec_check --release spec</code>）では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる。要件の承認（<code>--release req</code>）では、クラウドの構成図の原本（方針の構成の要素と通信の流れ）が無いと I4 のエラーになる（2026-12-21）。</p>
+<p><strong>テストの点検</strong>（2026-12-21 オーナー指摘「テストも同様だよ！」）。要件と設計の部品が、どのテストで確かめられるかを部品の ID でつなぎ、抜けと書き方を見る。設計の側の点検（要件 → 設計の部品の落とし込み・実装できるか）とは別の表で、部品の ID（機能・画面・API・バッチ・外部 IF・エンティティ・決定表）でつなぐ。</p>
+<table>
+<thead>
+<tr>
+<th>見ること</th>
+<th>確かめる対象</th>
+<th>見る所</th>
+<th>検査</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>確かめるテストの段がある</td>
+<td>機能・画面・API・バッチ（結合テスト）、機能（単体テスト。仕様を書き始めた後）、業務ルールのある業務要件（総合テストの観点）、業務の状態の移り（どれか）</td>
+<td>結合テストのシナリオの <code>fn</code>・<code>screens</code>・<code>apis</code>・<code>batches</code>、単体テストの <code>fn</code>・<code>from</code>、観点の <code>req</code></td>
+<td>TC1</td>
+</tr>
+<tr>
+<td>異常系と境界値がある</td>
+<td>入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの（設計の CRUD・項目の範囲・決定表の大小・バッチと外部 IF の失敗の扱い・方式の横断から導く）と、機能のエラーのコード</td>
+<td>パターンとケースの観点の種類（<code>aspect</code>）・<code>error</code></td>
+<td>TC2</td>
+</tr>
+<tr>
+<td>そのまま実行できる</td>
+<td>前提のデータ・入力の値・期待する結果（画面の表示・データの状態・外への送り）・合否の基準・単体テストの呼ぶ所</td>
+<td>パターン・ケース・観点</td>
+<td>TC3</td>
+</tr>
+</tbody>
+</table>
+<p><code>uv run python tools/test_trace.py</code> が確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）を出す。<code>--gaps</code> で足りない行だけ、<code>--check</code> で TC1〜TC3 だけを出す。どれも警告で、設計の承認（<code>spec_check --release spec</code>）ではエラーになる。点検表 <code>templates/checklists/test-design.yaml</code> のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。</p>
 <p>承認は <code>spec-release</code>（タグ <code>spec/vN</code>）。これで仕様書が凍結される。</p>
 <p><strong>設計と実装を重ねる日程では、feature ごとに先に凍結してよい（部分の凍結）</strong>。<code>spec-release</code> の入力 <code>features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。版は積み上げで、タグの本文の <code>features:</code> 行に凍結済みの feature が残る。実装のループは自分の feature が凍結済みの版しか読まず、無ければ止まる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre></figure>
@@ -847,7 +914,7 @@ main{min-width:0}
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --mode 改訂 --input {問合せの回答のファイル}.xlsx">/pj --mode 改訂 --input <span class="ph">{問合せの回答のファイル}</span>.xlsx</span></code></pre></figure>
 
 <p>影響の範囲は、手元でも出せる。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/impact.py --from req/v1">uv run python tools/impact.py --from req/v1          <span class="cm"> # 承認した版から何が変わり、どこに響くか</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --ids FN-012 --json">uv run python tools/impact.py --ids FN-012 --json    <span class="cm"> # 指定した ID から下流をたどる</span></span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/impact.py">uv run python tools/impact.py                        <span class="cm"> # 前回の設計チームが読んだ要件の版から何が変わり、どこに響くか</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --from req/v1">uv run python tools/impact.py --from req/v1          <span class="cm"> # タグかコミットを指定して比べる</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --ids FN-012 --json">uv run python tools/impact.py --ids FN-012 --json    <span class="cm"> # 指定した ID から下流をたどる</span></span></code></pre></figure>
 
 <p>「FN-012 の扱いはいつ誰が何を根拠に決めたか」は、FN-012 の <code>decided_by</code> → DC → DC の <code>basis</code>（問合せの回答）の順にたどれる。</p>
 <h2 id="s-6-PoC">6. PoC</h2>

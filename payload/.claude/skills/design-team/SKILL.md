@@ -1,19 +1,25 @@
 ---
 name: design-team
-description: 設計チームを編成し、承認した要件の版から、技術スタックの確定・業務ごとの基本設計書と一覧・詳細設計書・結合テスト・AI 用の設計書（Gherkin と詳細の YAML）・単体テスト仕様を作る、または直す。設計の担当が手元で起動する。「設計を始める」「設計チーム」「要件の改訂を設計に反映する」と言われたときに使う。
-argument-hint: "[要件のタグ（例: req/v1）] [--mode 初回|改訂|続き] [--limit 分] [--run 実行の記録のパス]"
+description: 設計チームを編成し、要件定義の原本から、技術スタックの確定・業務ごとの基本設計書と一覧・詳細設計書・結合テスト・AI 用の設計書（Gherkin と詳細の YAML）・単体テスト仕様を作る、または直す。設計の担当が手元で起動する。「設計を始める」「設計チーム」「要件の改訂を設計に反映する」と言われたときに使う。
+argument-hint: "[--mode 初回|改訂|続き] [--limit 分] [--run 実行の記録のパス]"
 disable-model-invocation: true
 ---
 
 # 設計チーム（リード）
 
-あなたは設計チームの**リード**。要件は承認した版（タグ `req/vN`）を固定して読む（`git show req/vN:docs/01-requirements/...`）。**承認していない版は読まない。** タグが無ければ止めて、要件の承認を待つよう伝える。
+あなたは設計チームの**リード**。要件は今のブランチの原本（`docs/01-requirements/`）をそのまま読む。**要件のタグ（`req/vN`）は待たない**（2026-12-21 オーナー決定。基本設計を作ってみて要件に戻ることもあるため。タグは客先の承認の記録を残したいときに打つ任意のもの）。
+
+**入口の確かめ（必ず最初に）**: `uv run python tools/spec_check.py --ready design` で、要件定義が一通りできているかを見る（目録の要件定義の文書の原本がそろっている・中身が空でない・spec-check のエラーが 0 件。答えの出ていない問合せは一覧に出る）。
+
+- 足りないものがあれば、**何が足りないかをそのまま見せて止まる**。オーナーが「足りないまま進めて」と言ったときだけ進め、実行の記録の `ready` に足りないものと、進めると言った人と日時を残す
+- 要件の原本にコミットしていない変更があると知らせが出る。コミットしてから読む（読んだ版をコミットで残すため）
+- 出てきた `read_versions` の行（読んだコミットの SHA。HEAD に要件のタグがあれば併記）を実行の記録に書く
 
 引数: `$ARGUMENTS`
 
 ## 0. 実行のモード
 
-`/pj` から渡された答えがあれば使う。無ければ `.claude/skills/pj/references/qa.md` の Q&A を出す（Q2 は「設計まで」で固定）。実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-design.yaml` に `read_versions.req` を書く。
+`/pj` から渡された答えがあれば使う。無ければ `.claude/skills/pj/references/qa.md` の Q&A を出す（Q2 は「設計まで」で固定）。実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-design.yaml` に `read_versions.req`（入口の確かめが出す SHA）と `ready`（入口の確かめの結果）を書く。
 
 ## 1. 初回
 
@@ -22,20 +28,40 @@ disable-model-invocation: true
 | 1 方式と技術の確定 | system-architect・infra-planner | `docs/02-design/00-architecture/`: C4 のコンテナ・横断的な概念・諸元・ADR と、**技術スタックの確定（tech-stack.yaml）**。要件の案（`03-system/tech-stack.yaml`）から変えたもの・決めたものは決定の記録（`DC-NNN`）に起こす → 方式設計書（DOC-D01）。**インフラ設計（`07-infra/infra-design.yaml`。infra-planner）**: 承認したインフラ方針を、環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積の値に落とす（インフラ設計書・環境一覧・パラメータシートの原本。インフラのリポジトリはこれを写して IaC にする。I2・I3 が 0 件） |
 | 2 データと構造 | data-architect・module-designer・interface-designer | エンティティ定義（1 エンティティ 1 ファイル。要件のデータモデル（概念）DOC-R04 のエンティティを分けて属性を足し、`concept: CE-NNN` でつなぐ）・CRUD・モジュール構成・外部 IF（項目の対応・エラー・再送）・API → エンティティ一覧（D17。基本設計の論理データモデル。論理 ER 図。各エンティティに元の概念のエンティティ `concept`）とテーブル一覧（D19。詳細設計の物理データモデル。主題領域ごとの物理 ER 図）・テーブル定義書（D26）・CRUD マトリックス（D18）・外部 IF 一覧（D15）と IF 詳細設計書（D25）・API 一覧（D16）・モジュール設計書（D02）。**移行の設計（`08-migration/`。data-architect がエンティティの後に）**: 承認した移行計画のデータを、移すまとまり・変換と洗い替えのルール・コードの読み替え・移行ツール（抽出・変換・投入・照合）・手順・検証・切り戻しと、項目の対応表に下ろす → 移行設計書（D04）・データ移行の対応表（D10） |
 | 3 機能と画面 | function-designer・ux-designer | 機能（入力・処理・出力・エラー）・決定表・画面（レイアウト・項目・動き・メッセージ）・帳票・バッチ（失敗と再実行）・移行ツールの設計（`08-migration/migration-tools.yaml`。バッチと同じ形 → 移行ツール詳細設計書 D27。詳細設計）（画面は Skill `frontend-design` に従う。`.claude/rules/ui.md`）→ **業務ごとの基本設計書（D03。1 業務 1 ファイル。受注・在庫・○○マスタの単位で「何をするか」まで）**と一覧（機能 D11・画面 D13・帳票 D14・バッチ D12）、詳細設計の 1 件 1 ファイルの詳細設計書（機能 D21・画面 D23・帳票 D24・バッチ D22）。機能が業務に入らないと D8 が出る（機能要件の業務要件・画面の業務をつなぐか、行に `business` を書く） |
-| 4 仕様とテスト | spec-writer・test-designer → spec-challenger | Gherkin・**結合テストのシナリオ（`06-tests/integration-tests.yaml`。機能・画面・外部 IF をまたぐ流れとパターン・期待値。移行ツールのつなぎは `kind: 移行` のシナリオ）**・単体テスト仕様。challenger が攻める → 結合テスト仕様書（T03）・単体テスト仕様書（T04。1 機能 1 ファイル） |
+| 4 仕様とテスト | spec-writer・test-designer → spec-challenger | Gherkin・**結合テストのシナリオ（`06-tests/integration-tests.yaml`。機能・画面・外部 IF をまたぐ流れとパターン・期待値。移行ツールのつなぎは `kind: 移行` のシナリオ）**・単体テスト仕様。**テストの点検（test-designer が書いた後に `tools/test_trace.py --gaps`・`--check` で抜けと書き方を直し、点検表 `templates/checklists/test-design.yaml` の人が見る項目を読む。TC1〜TC3）**。challenger が攻める（点検表の人が見る項目と、機械で拾えない抜け）→ 結合テスト仕様書（T03）・単体テスト仕様書（T04。1 機能 1 ファイル） |
 | 5 図解（見せる層） | doc-visualizer | 目録の章ごとの図（構成図・データの図・画面遷移・処理の流れ）とキャプション、生成した文書 | 全章に図か「要らない理由」がある。図と定義の表が食い違わない（PNG を見て確かめる） |
+| 6 要件 → アプリの設計の落とし込みの点検（段 4 の後） | spec-challenger（直すのは各段の作り手） | `uv run python tools/design_trace.py --gaps`: 要件（機能要件・想定の画面・非機能要件・業務ルール・データ）ごとに当たる設計の部品（機能・画面・API・バッチ・帳票・外部 IF・決定表・エンティティ・方式）の ID と、落ちていないもの・粗いところ（要件の入出力の項目・例外が設計に無い・要件の文を写しただけ）。表は 1 つ。データの行はデータ設計の標準（D12）、テストの側は `tools/test_trace.py` と設計の部品の ID でつながる | D19 が 0 件（非機能要件は理由つきで残してよい）。D20 は全部を読み、直すか理由を書く |
+| 7 実装できるかの点検（段 6 の後） | spec-challenger（直すのは function-designer・ux-designer・interface-designer） | `uv run python tools/design_trace.py --impl`: 機能ごとに 入力と出力の型・入力の検査・決定表・使うテーブルと更新の順・トランザクションと排他・エラーと戻し・画面の項目と検索条件・API の要求と応答・権限。点検表 `templates/checklists/implementability.yaml` の `check: 人` の項目（値の意味・丸め・締め、言い換えただけの写し）は読んで攻める | D21 が 0 件。足りないものは設計の未決（問合せの候補か設計の課題）に起こしてある |
+
+### 機能仕様・バックエンドの処理・異常とデータの保護・画面の入出力を誰がいつ書くか（2026-12-21 オーナー指摘「設計チームを回す前」）
+
+| 段 | 担当 | 書くこと | 先に要るもの | 検査 |
+|---|---|---|---|---|
+| 1 | system-architect | 異常とデータの保護（`architecture.yaml` の `data_protection`。トランザクションの境界・排他（楽観ロックか悲観ロックか、どの処理でどちらかの基準）・途中で止まったとき・バッチの再開・二重登録の防止）→ 方式設計書の 6 章 | 非機能要件・点検表 `templates/checklists/data-protection.yaml` | D16 |
+| 2 | data-architect・system-architect | 版の列（楽観ロック）を共通カラムとして全部のエンティティに持たせるかを合わせる | 段 1 の排他の決め事 | D16（楽観ロックで更新するテーブルに版の列） |
+| 2 | module-designer | トランザクションの境界を置く層（application）と、版の比べ方・行を取る処理を持つ層（adapter） | 段 1 | — |
+| 2 | interface-designer | 外部 IF の入出力の項目（`fields`。必須） | エンティティ | D5 |
+| 3（最初） | function-designer | 業務ごとの機能仕様（`function-specs.yaml`。目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外を文で）→ 業務ごとの基本設計書の 1 枚目 | 承認した業務要件・業務フロー | D18 |
+| 3 | function-designer | 機能ごとのバックエンドの処理（`backend`。検査 → 業務ルール → 計算 → 更新（テーブルと順）→ 外部 IF → 返す・トランザクションの範囲・`protection` で DP を引く）。基本設計の分（段・テーブルと順・範囲・保護）と詳細設計の分（`detail`・`on_error`・`idempotency`）を同じ行に書く | 段 1 の DP・段 2 の CRUD と外部 IF | D18 |
+| 3 | ux-designer | 画面の入出力（入力・出力の項目・検索条件・並び順・件数・移る先・呼ぶ API・機能）。検索条件は業務の原本から導き、番号だけにしない | 機能のバックエンドの処理・API | D17 |
+
+**要件をアプリにするのは設計チームの責任**（2026-12-21 オーナー指摘「RFP とかだとシステムへ落ちていないことが多い。設計チームでよりアプリケーションとしての設計を行っているか、抜け漏れないか、詳細設計→実装することが可能なのかはよくよく考慮してほしい」）。RFP から来た要件は、業務の言葉のままで画面・API・テーブル・判断の組に落ちていないことが多い。設計チームは要件の文を設計の原本へ写して終わりにせず、入出力の項目と型・判断の条件と結果・更新の順と戻し・使う人まで決めて、作る人が迷わない粒度にする。決められないものは推して埋めず、段 6・7 で設計の未決（問合せの候補 `shared/candidates/` か設計の課題）に起こす。
+
+段 3 の後のリードの確かめ: 業務ごとの基本設計書の 1 枚目（機能仕様）を開いて、表の項目名の並べ直しでなく文になっているかを読む。D16〜D21 と D5 の警告は PR の本文に件数を書く（設計の承認 `--release spec` では D16・D18 の欠けと D5 の項目の無い IF はエラー。D17 は警告のまま）。
 
 チームメイトは段ごとに 3〜5 人まで。Agent Teams が使えないときは同じ名前の Subagent を呼ぶ。YAML の形は `.claude/skills/design-docs/references/schemas.md` をパスで渡す。
 
 各段の後に:
 1. `uv run python tools/spec_check.py` を回す（D1〜D8・G・U・移行の設計は Z5）
-2. data-architect が書いたら `uv run python tools/gen_ddl.py` で DDL を作る
+2. data-architect が書いたら `uv run python tools/gen_ddl.py` で DDL を作る。データ設計の標準（`templates/standards/data.yaml`。共通カラム・履歴の持ち方・名前・概念のエンティティと業務の状態からの網羅・第 3 正規形・ER）を守っているかを `uv run python tools/data_std.py`（spec_check の D9〜D15）で見て、エラーが残れば data-architect に返す。数が少ないときは design-reviewer のデータの観点で、機能要件の名詞から見た抜けも見る
 3. 設計できない粒度の要件は、推測で埋めずに問合せの候補として要件定義のリード（PM）に回す
+   - **設計の途中で要件に戻るのはふつうのこと**。要件の直しが要ると分かったら、直す担当（要件の行の持ち主）が要件の原本を直すか、要件定義のリードに渡す。推測で設計の側だけ合わせない。直したら次の段の前に `tools/impact.py`（既定は前回の設計チームが読んだ版からの差）で設計に響く行を出し、その担当を呼ぶ
 4. 実行の記録に段の結果を足し、上限の残りを確かめる（`qa.md` §6）
 
-## 2. 改訂（要件の版が上がった・設計への指摘が来た）
+## 2. 改訂（要件が直った・設計への指摘が来た）
 
-1. `uv run python tools/impact.py --from <前の req/vN> --to <新しい req/vN>` で、変わった要件の ID と、それを指す設計書（画面・API・エンティティ・決定表・シナリオ・UT）を出す
+0. 入口の確かめ（`spec_check.py --ready design`）を回す。足りなければ初回と同じく止まる
+1. `uv run python tools/impact.py`（既定で、前回の設計チームの実行の記録の `read_versions.req` の SHA から今の原本までを比べる。`--from <SHA かタグ>` で指定もできる）で、変わった要件の ID と、それを指す設計書（画面・API・エンティティ・決定表・シナリオ・UT）を出す
 2. 出てきたファイルの担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる
 3. spec-writer・test-designer は、Skill `spec-gen`・`test-plan` の「改訂のとき」に従う。期待値を変えたものは PR の本文に「前 → 後」の表を置く
 4. 前の凍結の版との差を確かめる: `uv run python tools/impact.py --from <前の spec/vN>`。実装のループに渡す feature の一覧を PR の本文に書く
@@ -46,7 +72,7 @@ disable-model-invocation: true
 
 ## 4. レビュー
 
-段 5 の後に `design-reviewer` を観点（データ・セキュリティ・テストのしやすさ・図と詳細・技術スタックと非機能要件の合致）ごとに呼ぶ。「図と詳細」の観点には、生成した文書と `visual_check` の PNG のパスを渡す。0.85 未満は 1 回だけ直す。
+段 5 の後に `design-reviewer` を観点（データ・セキュリティ・テストのしやすさ・図と詳細・技術スタックと非機能要件の合致）ごとに呼ぶ。「図と詳細」の観点には、生成した文書と `visual_check` の PNG のパスを渡す。「テストのしやすさ」の観点には、`uv run python tools/test_trace.py --gaps` の表と TC1〜TC3 の残りを渡す。0.85 未満は 1 回だけ直す。
 
 ## 5. 終わり方（必ず PR まで出す）
 
@@ -56,8 +82,8 @@ disable-model-invocation: true
    - **WBS の設計以降の行を設計の原本に合わせる**（リードが行う）: `uv run python tools/wbs_plan.py from-design` で差を見せ、`--write` で `plan.yaml` の `wbs` に書く。`--write` の後に作業の前後関係（文書のつながり・ゲート・使うデータを作る機能の実装が先か・単体 → 結合 → 総合）も自動で直し、作った行をフェーズの中で前後関係の順に割り付ける（`uv run python tools/wbs_plan.py deps` で見るだけもできる）。人が書いた日付の行を動かす案と、「計画がフェーズに入りきらない」のエラーが出たら PM に知らせて判断を仰ぐ（人の行は PM が認めたら `deps --write --move-human`）
      基本設計は L3 = 業務・L4 = 業務ごとの基本設計書（と共通の方式・一覧・結合テスト）、詳細設計と実装は L3 = 画面（画面の無い処理はバッチ・外部 IF など）・L4 = 1 件ごとの詳細設計書・単体テスト仕様書・機能名。要件の段で作った仮の行は置き換わり、人が書いた行は直さない。
      「原本に無くなった行」と「同じフェーズの人の行」は消さずに PR に書き、PM に消すかを決めてもらう。書いたら `render.py` をもう一度
-2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project docs/01-requirements/04-plan/plan.yaml deliverables` → commit → `git push origin <ブランチ>`
-3. `gh pr create --draft`。本文: 読んだ要件の版・入口・書いた/直したファイルと件数・spec-check の結果・レビューの点・確定した技術スタック・起こした決定・問合せに回したもの・**確かめていないこと**
+2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project docs/01-requirements/04-plan/plan.yaml deliverables`（設計の途中で要件の原本を直したときは、その要件のファイルも足す。PR の本文に直した要件の ID を書く）→ commit → `git push origin <ブランチ>`
+3. `gh pr create --draft`。本文: 読んだ要件の版（SHA。タグがあれば併記）・入口の確かめの結果（足りないまま進めたなら、足りないものと進めると言った人）・入口・書いた/直したファイルと件数・spec-check の結果・レビューの点・確定した技術スタック・起こした決定・問合せに回したもの・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する
 
 ## 6. 凍結

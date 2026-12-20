@@ -1,0 +1,1245 @@
+"""クラウドの構成図（cloud_overview）。オーナー指示 2026-12-21「インフラ方針書にクラウド環境の全体図がほしい。
+AWS で使用するサービスやサーバの立ち位置やどういったことをしているなどがどこにも絵になっていない」。
+
+- 原本: インフラ方針（infra-policy.yaml）の cloud（提供元・アカウント・地域・ゾーン・どの環境か）・components（構成の要素）・
+  flows（通信の流れ）。インフラ方針書（DOC-I01）第 2 部の図。
+- 詳しい版（of: design）: インフラ設計（infra-design.yaml）の network（area でサブネットの区画に当てる）・traffic（flow で
+  通信の流れに当てる）・services（component で要素に当てる）を重ね、サブネットのアドレス・ポート・大きさと台数を足す。
+  インフラ設計書（DOC-I02）第 2 部の図。
+- 描き方: アカウント（クラウド）→ 地域 → VPC → ゾーンの帯 → サブネットの升の入れ子に要素を置き、利用者を左、外部のシステムを右、
+  地域のサービス（VPC の外）を VPC の下に置く。複数のゾーンに置く要素は、2 つ目からのゾーンにも同じ名前の箱（写し）を描く。
+  線は箱を避ける直角の道（格子の上の最短の道。曲がり・ほかの線との交わり・重なりに罰を付ける）で引き、線の名前は
+  線・箱・枠に重ならない所に置く。置けなければ図から外して注記に出す。
+- アイコン: templates/icons/icons.yaml（tech の名前・別名から）。AWS 以外・対応の無い技術はアイコン無しの箱で描く。
+
+HTML は tools/diagrams.py の KINDS、スライドは tools/render_slides.py の type: cloud_overview に、infra_docs から足す。
+"""
+from __future__ import annotations
+
+import heapq
+import pathlib
+import re
+import tempfile
+
+AREAS = {   # 区画 → 人が読む名前（表の升・図の見出し）
+    "user": "利用者", "edge": "入口（地域の外）", "public": "公開のサブネット", "app": "アプリのサブネット",
+    "data": "DB のサブネット", "regional": "地域のサービス（VPC の外）", "external": "外部のシステム",
+}
+VPC_AREAS = ("public", "app", "data")
+HEAD = {"public": "公開のサブネット", "app": "アプリのサブネット", "data": "DB のサブネット"}
+ALL_ZONES = ("all", "すべて", "全部")
+MIN_PT = 8          # 字の下限（templates/style.yaml の size.cloud_overview.slide_min と同じ）
+
+
+def _s(v) -> str:
+    return "" if v is None else str(v).strip()
+
+
+def _rows(v) -> list[dict]:
+    return [r for r in (v or []) if isinstance(r, dict)] if isinstance(v, list) else []
+
+
+def _list(v) -> list:
+    if v is None or v == "":
+        return []
+    return list(v) if isinstance(v, (list, tuple)) else [v]
+
+
+def area_text(v) -> str:
+    """表の升: 区画の値 → 言葉（区画でない値はそのまま）。"""
+    return AREAS.get(_s(v), _s(v))
+
+
+def zones_text(v) -> str:
+    return "すべてのゾーン" if _s(v) in ALL_ZONES else _s(v)
+
+
+# ---------------------------------------------------------------- 検査（spec_check の I4・I5・I3）
+PROVIDERS = {"AWS": ("AWS", "Amazon Web Services"), "Azure": ("Azure",), "Google Cloud": ("Google Cloud", "GCP")}
+
+
+def _providers(text: str) -> set[str]:
+    return {k for k, words in PROVIDERS.items() if any(re.search(rf"(?<![A-Za-z]){re.escape(w)}(?![A-Za-z])", text) for w in words)}
+
+
+def check(policy: dict | None, architecture: dict | None = None, tech_stack: dict | None = None,
+          release: str | None = None) -> list[tuple[str, str, str]]:
+    """I4 クラウドの構成図の原本（infra-policy.yaml の cloud・components・flows）/ I5 方式設計・技術スタックとの食い違い。
+    I4: 構成の要素が無い・提供元が無い・通信の流れが無い（警告。要件の承認 --release req ではエラー）、
+        ID が無い・重なる・名前が無い・知らない区画・無い要素を指す流れ（エラー）。
+    I5（警告）: 要素の根拠の方式（source の AR）が方式設計に無い・その方式が要素の技術と同じ種類の技術を挙げているのに、どれとも違う・
+        方式設計か技術スタックが挙げるクラウドが、構成図の提供元と違う（候補を並べた行は、提供元がその中にあれば見ない）。"""
+    out: list[tuple[str, str, str]] = []
+    if not isinstance(policy, dict) or not policy:
+        return out      # 方針そのものが無いことは I1 が言う
+    soft = "error" if release == "req" else "warn"
+    comps = _rows(policy.get("components"))
+    cloud = policy.get("cloud") if isinstance(policy.get("cloud"), dict) else {}
+    if not comps:
+        out.append((soft, "I4", "クラウドの構成図の原本（構成の要素 components）が無い。インフラ方針書の第 2 部に、クラウドの中のどこに"
+                                "どのサービスとサーバを置き、それぞれが何をしているかの図が出ない。infra-planner が cloud・components・flows を書く"))
+        return out
+    if not _s(cloud.get("provider")):
+        out.append((soft, "I4", "クラウドの構成の提供元（cloud.provider）が無い（AWS などのアイコンと枠の名前が出ない）"))
+    seen: dict[str, str] = {}
+    for i, c in enumerate(comps, 1):
+        cid, name = _s(c.get("id")), _s(c.get("name"))
+        label = name or cid or f"{i} 行目"
+        if not cid:
+            out.append(("error", "I4", f"構成の要素「{label}」に ID が無い"))
+        elif cid in seen:
+            out.append(("error", "I4", f"構成の要素の ID {cid} が 2 つある（{seen[cid]}・{label}）"))
+        else:
+            seen[cid] = label
+        if not name:
+            out.append(("error", "I4", f"構成の要素 {cid or f'{i} 行目'} に名前が無い"))
+        if _s(c.get("area")) not in AREAS:
+            out.append(("error", "I4", f"構成の要素「{label}」の置き場所の区画「{_s(c.get('area')) or '無し'}」を知らない"
+                                       f"（使えるもの: {'・'.join(f'{k}（{v}）' for k, v in AREAS.items())}）"))
+        elif _s(c.get("area")) not in ("user", "external") and not _s(c.get("does")):
+            out.append(("warn", "I4", f"構成の要素「{label}」にしていること（does）が無い"))
+        if _s(c.get("zones")) in ALL_ZONES and len(_list(cloud.get("zones"))) < 2:
+            out.append(("warn", "I4", f"構成の要素「{label}」はすべてのゾーンに置くが、クラウドの構成のゾーン（cloud.zones）が 2 つ未満"))
+    flows = _rows(policy.get("flows"))
+    if not flows:
+        out.append((soft, "I4", "クラウドの構成図の通信の流れ（flows）が無い（利用者 → 入口 → アプリ → データ・外部の矢印が出ない）"))
+    fseen: set[str] = set()
+    for i, f in enumerate(flows, 1):
+        fid = _s(f.get("id")) or f"{i} 行目"
+        if _s(f.get("id")) in fseen:
+            out.append(("error", "I4", f"通信の流れの ID {fid} が 2 つある"))
+        fseen.add(_s(f.get("id")))
+        for k, lab in (("from", "元"), ("to", "行き先")):
+            if _s(f.get(k)) not in seen:
+                out.append(("error", "I4", f"通信の流れ {fid} の{lab}「{_s(f.get(k)) or '無し'}」が構成の要素に無い"))
+    # I5 方式設計（要件の architecture.yaml）・技術スタック（設計の tech-stack.yaml）との食い違い
+    import diagrams as DG
+    ar = {_s(r.get("id")): r for r in _rows((architecture or {}).get("items"))} if isinstance(architecture, dict) else {}
+    for c in comps:
+        label = _s(c.get("name")) or _s(c.get("id"))
+        mine_ic = [ic for ic in DG.find_tech(_s(c.get("tech"))) if ic.get("category") != "Group"] if _s(c.get("tech")) else []
+        mine = [ic["name"] for ic in mine_ic]
+        cats = {ic.get("category") for ic in mine_ic}
+        for a in _list(c.get("source")):
+            a = _s(a)
+            if not a.startswith("AR-"):
+                continue
+            if ar and a not in ar:
+                out.append(("warn", "I5", f"構成の要素「{label}」の根拠 {a} が方式設計（要件定義）に無い"))
+                continue
+            row = ar.get(a)
+            if not row or not mine:
+                continue
+            # 同じ種類（icons.yaml の category。例: Containers・Database）の技術を方式が挙げていて、要素の技術がどれとも違うとき
+            named = [ic["name"] for ic in DG.find_tech(_s(row.get("choice"))) if ic.get("category") in cats]
+            if named and not set(mine) & set(named):
+                out.append(("warn", "I5", f"構成の要素「{label}」は {'・'.join(mine)} を使うが、根拠の方式 {a} は {'・'.join(named)} を挙げている"
+                                          "（どちらかを直す。方式を変えたなら方式設計の方を直す）"))
+    prov = _providers(_s(cloud.get("provider")))
+    if prov:
+        for name, rows, txt in (("方式設計", _rows((architecture or {}).get("items")) if isinstance(architecture, dict) else [], "choice"),
+                                ("技術スタック", _rows((tech_stack or {}).get("items")) if isinstance(tech_stack, dict) else [], "choice")):
+            for r in rows:
+                if _s(r.get("status")) in ("削除", "却下"):
+                    continue
+                got = _providers(_s(r.get(txt)))
+                if got and not got & prov:
+                    out.append(("warn", "I5", f"{name}の {_s(r.get('id'))} は {'・'.join(sorted(got))} を挙げるが、クラウドの構成図の提供元は"
+                                              f" {_s(cloud.get('provider'))}"))
+    return out
+
+
+def check_design_refs(policy: dict | None, design: dict | None) -> list[tuple[str, str, str]]:
+    """I3（エラー）: インフラ設計の行が当てる構成図の区画（network の area）・通信の流れ（traffic の flow）・要素（services の component）
+    がインフラ方針に無い。"""
+    out: list[tuple[str, str, str]] = []
+    if not isinstance(design, dict) or not isinstance(policy, dict):
+        return out
+    comps = {_s(c.get("id")) for c in _rows(policy.get("components"))}
+    flows = {_s(f.get("id")) for f in _rows(policy.get("flows"))}
+    for key, field, ok, what in (("network", "area", set(VPC_AREAS), "サブネットの区画（public・app・data）"),
+                                 ("traffic", "flow", flows, "インフラ方針の通信の流れ"),
+                                 ("services", "component", comps, "インフラ方針の構成の要素")):
+        for r in _rows(design.get(key)):
+            v = _s(r.get(field))
+            if v and v not in ok:
+                out.append(("error", "I3", f"インフラ設計の {_s(r.get('id')) or _s(r.get('name'))} が当てる「{v}」が{what}に無い"))
+    return out
+
+
+# ---------------------------------------------------------------- 原本 → 図の中身
+def model(policy: dict | None, design: dict | None = None) -> dict | None:
+    """図の中身。components が無ければ None（図を描かない）。design を渡すと詳しい版。"""
+    pol = policy if isinstance(policy, dict) else {}
+    comps = _rows(pol.get("components"))
+    if not comps:
+        return None
+    cloud = pol.get("cloud") if isinstance(pol.get("cloud"), dict) else {}
+    provider = _s(cloud.get("provider"))
+    zones = [_s(z) for z in _list(cloud.get("zones")) if _s(z)]
+    env = _s(cloud.get("env"))
+    nodes, seen, guessed = [], set(), []
+    for c in comps:
+        cid = _s(c.get("id"))
+        if not cid or cid in seen:
+            continue
+        seen.add(cid)
+        area = _s(c.get("area"))
+        if area not in AREAS:
+            guessed.append(f"{_s(c.get('name')) or cid} の区画（{area or '無し'}）を地域のサービスとした")
+            area = "regional"
+        nodes.append({"id": cid, "name": _s(c.get("name")) or cid, "tech": _s(c.get("tech")), "area": area,
+                      "does": _s(c.get("does")), "multi": _s(c.get("zones")) in ALL_ZONES and len(zones) > 1, "extra": ""})
+    import diagrams as DG
+    for n in nodes:
+        ic = DG.find_tech(n["tech"]) if n["tech"] else []
+        n["icon"] = ic[0] if ic else ({"person": True} if n["area"] == "user" else None)
+    ids = {n["id"] for n in nodes}
+    flows = []
+    for i, f in enumerate(_rows(pol.get("flows")), 1):
+        a, b = _s(f.get("from")), _s(f.get("to"))
+        if a in ids and b in ids and a != b:
+            flows.append({"id": _s(f.get("id")) or f"#{i}", "from": a, "to": b, "label": _s(f.get("what"))})
+    heads = {a: "" for a in VPC_AREAS}
+    if isinstance(design, dict):
+        by = {n["id"]: n for n in nodes}
+        for s in _rows(design.get("services")):
+            n = by.get(_s(s.get("component")))
+            if n and (not env or _s(s.get("env")) in ("", env)):
+                parts = [p for p in (_s(s.get("size")), _s(s.get("units")) and f"台数 {_s(s.get('units'))}") if p and p not in ("—", "-")]
+                n["extra"] = "・".join(parts)
+        for r in _rows(design.get("network")):
+            a = _s(r.get("area"))
+            if a in heads and (not env or _s(r.get("env")) in ("", env)) and _s(r.get("cidr")):
+                parts = [x.strip() for x in re.split(r"[・、,]", _s(r.get("cidr"))) if x.strip()]
+                if len(parts) == len(zones) > 1:   # ゾーンごとのアドレス: 「1a 10.50.0.0/24」の行にする
+                    short = [(re.search(r"[（(]([^）)]+)[）)]", z) or re.search(r"(.+)", z)).group(1) for z in zones]
+                    heads[a] = "\n".join(f"{z} {c}" for z, c in zip(short, parts))
+                else:
+                    heads[a] = _s(r.get("cidr"))
+        fl = {f["id"]: f for f in flows}
+        for t in _rows(design.get("traffic")):
+            f = fl.get(_s(t.get("flow")))
+            if f and (not env or _s(t.get("env")) in ("", env)):
+                port = _s(t.get("port"))
+                f["label"] = " ".join(x for x in (_s(t.get("id")), port and f"ポート {port}") if x) or f["label"]
+    aws = bool(re.match(r"(?i)\s*(aws|amazon)", provider))
+    return {"provider": provider, "aws": aws, "account": _s(cloud.get("account")), "region": _s(cloud.get("region")),
+            "zones": zones, "env": env, "nodes": nodes, "flows": flows, "heads": heads, "guessed": guessed,
+            "detail": isinstance(design, dict)}
+
+
+def node_lines(n: dict, copy: str = "", compact: bool = False) -> list[tuple[str, str]]:
+    """箱の中の行（種類, 文字）。種類: name・sub・id。写し（2 つ目からのゾーン）は名前と ID だけ。"""
+    if copy:
+        return [("name", n["name"]), ("id", f"{n['id']}（{copy}）")]
+    out = [("name", n["name"])]
+    if n["does"] and not compact:
+        out.append(("sub", n["does"]))
+    if n["extra"]:
+        out.append(("sub", n["extra"]))
+    return out
+
+
+def _by_link(nodes: list[dict], flows: list[dict], pos: dict) -> list[dict]:
+    """つながる相手の位置（pos: ID → 座標）の平均の順に並べる（線を短く・交わりを少なく）。相手の位置が無いものは元の順で後ろ。"""
+    def key(ix_n):
+        i, n = ix_n
+        ps = [pos[f["to"] if f["from"] == n["id"] else f["from"]] for f in flows
+              if n["id"] in (f["from"], f["to"]) and (f["to"] if f["from"] == n["id"] else f["from"]) in pos]
+        return (0, sum(ps) / len(ps), i) if ps else (1, 0, i)
+    return [n for _, n in sorted(enumerate(nodes), key=key)]
+
+
+def box_parts(lines, bw, pt, spt, ipt, IS, ip, measure) -> tuple[float, float, float]:
+    """箱の中の寸法: (名前の幅, 名前の段の高さ, 残りの行の高さ)。名前はアイコンの右、残りはアイコンの下に箱の幅いっぱい。"""
+    full = bw - 2 * ip
+    nw = full - (IS + 4 if IS else 0)
+    name = next((t for k, t in lines if k == "name"), "")
+    head = max(IS, measure(name, nw, pt))
+    rest = sum(measure(t, full, spt if k == "sub" else ipt) for k, t in lines if k != "name")
+    return nw, head, rest
+
+
+def labels_of(m: dict) -> dict:
+    """枠の見出し。"""
+    prov = m["provider"] or "クラウド"
+    cloud = prov + (f"（{m['account']}）" if m["account"] else "")
+    region = "地域" + (f": {m['region']}" if m["region"] else "")
+    vpc = "VPC（仮想のネットワーク）" if m["aws"] else "仮想のネットワーク"
+    return {"cloud": cloud, "region": region, "vpc": vpc}
+
+
+# ---------------------------------------------------------------- 配置
+def layout(m: dict, *, W: float, pt: float, measure, textw, icons: bool = True, compact: bool = False, rcols: int = 0,
+           split: bool = False, zmerge: bool = False) -> dict:
+    """配置（単位はスライドなら pt、HTML なら px）。measure(文字, 幅, 字) → 高さ、textw(文字, 字) → 1 行の幅。
+    rcols: 地域のサービス（VPC の外）を VPC の右に rcols 列で置く。0 は VPC の下に横に並べる。
+    split: VPC のサブネットに箱が 2 つ以上あれば、そのサブネットを 2 列にして横に並べる（縦を詰める）。
+    zmerge: ゾーンの帯を 1 つにまとめ、すべてのゾーンに置く要素は写しの代わりに重ねた箱（影）で示す（縦を詰める）。
+    返す: {w, h, pt, frames: [{kind, x, y, w, h, label}], heads, boxes: [{id, node, copy, x, y, w, h, lines}], obstacles, …}。
+    線と線の名前は route_all・place_labels で足す。"""
+    spt, ipt = max(MIN_PT, pt - 1.5), max(MIN_PT, pt - 2)
+    g = max(24.0, pt * 2.8)          # 列の間の通り道
+    pad = max(6.0, pt * 0.7)
+    IS = pt * 1.9 if icons else 0.0   # アイコンの大きさ
+    ip = pad * 0.55                    # 箱の内側の余白
+    tag_h = ipt * 1.3 + 2              # 箱の ID の札の高さ
+    it = max(ip, tag_h / 2 + 3)        # 箱の上の内側の余白（右上の ID の札の下から字を始める）
+    by = {a: [n for n in m["nodes"] if n["area"] == a] for a in AREAS}
+    vcols = [a for a in VPC_AREAS if by[a]]
+    has_u, has_e, has_x, has_r = bool(by["user"]), bool(by["edge"]), bool(by["external"]), bool(by["regional"])
+    region_on = bool(vcols or has_r)
+    rk = max(1, rcols) if has_r and (rcols or not vcols) else 0     # 右に置く地域のサービスの列の数
+    # 横の並び: [利用者] 通り道 (クラウド [入口] 通り道 (地域 (VPC 公開 | アプリ | DB) [地域のサービス]) ) 通り道 [外部]
+    tok: list[tuple] = []
+    if has_u:
+        tok += [("col", "user"), ("gap",)]
+    tok.append(("open", "cloud"))
+    if has_e:
+        tok.append(("col", "edge"))
+        if region_on:
+            tok.append(("gap",))
+    if region_on:
+        tok.append(("open", "region"))
+        if vcols:
+            tok.append(("open", "vpc"))
+            for i, a in enumerate(vcols):
+                tok += ([("gap",)] if i else []) + [("col", a)]
+            tok.append(("close", "vpc"))
+        for i in range(rk):
+            tok += ([("gap",)] if i or vcols else []) + [("col", f"r{i}")]
+        tok.append(("close", "region"))
+    tok.append(("close", "cloud"))
+    if has_x:
+        tok += [("gap",), ("col", "external")]
+    weight = {"user": 0.8, "external": 0.8}
+    ksub = {a: (2 if split and len(by[a]) >= 2 else 1) for a in VPC_AREAS}
+    weight.update({a: float(k) for a, k in ksub.items() if k > 1})
+    cols_seq = [t[1] for t in tok if t[0] == "col"]
+
+    order = {c: k for k, c in enumerate(cols_seq)}
+    node_col: dict[str, int] = {}
+    for n in m["nodes"]:
+        a_ = n["area"]
+        if a_ == "regional" and rk:
+            continue
+        node_col[n["id"]] = order.get(a_, -1)
+
+    def gap_need(i: int) -> float:
+        """通り道 i（tok の位置）の幅: すぐ隣の列の箱と、通り道の向こう側の箱を結ぶ線の名前（入らなければ ID）が入る幅。
+        名前が g の 2 倍を超えるときは ID の幅。地域のサービスを右の列に置くときは、どの列に入るかまだ決まらないので、その列の全部の箱を数える。"""
+        li = sum(1 for t in tok[:i] if t[0] == "col") - 1     # 左の列の番号
+        ri = li + 1
+        def side(nid):
+            k = node_col.get(nid)
+            if k is None and rk:   # 右に置く地域のサービス: r0..rk-1 のどれか
+                return [order[f"r{c}"] for c in range(rk)]
+            return [k] if k is not None else []
+        need = g
+        for f in m["flows"]:
+            a_, b_ = side(f["from"]), side(f["to"])
+            for x_, y_ in ((a_, b_), (b_, a_)):
+                if any(k == li for k in x_) and any(k >= ri for k in y_) or any(k == ri for k in x_) and any(k <= li for k in y_):
+                    w_ = textw(f["label"], ipt) + 16 if f["label"] else 0
+                    need = max(need, w_ if w_ <= g * 2.0 else textw(f["id"], ipt) + 16)
+        return need
+
+    gw = {i: gap_need(i) for i, t in enumerate(tok) if t[0] == "gap"}
+    fixed = sum(gw.values()) + pad * sum(1 for t in tok if t[0] in ("open", "close"))
+    unit = min(pt * 14.5, (W - fixed) / max(1.0, sum(weight.get(c, 1.0) for c in cols_seq)))
+    col, colw, opened = {}, {}, {}
+    x = 0.0
+    for i, t in enumerate(tok):
+        if t[0] == "col":
+            col[t[1]], colw[t[1]] = x, unit * weight.get(t[1], 1.0)
+            x += colw[t[1]]
+        elif t[0] == "gap":
+            x += gw[i]
+        elif t[0] == "open":
+            opened[t[1]] = x
+            x += pad
+        else:
+            x += pad
+            opened[t[1] + "_r"] = x
+    width = x
+    cloud_x, cloud_r = opened["cloud"], opened["cloud_r"]
+    region_x, region_r = opened.get("region", 0.0), opened.get("region_r", 0.0)
+    vpc_x, vpc_r = opened.get("vpc", 0.0), opened.get("vpc_r", 0.0)
+
+    def box_h(lines, bw, n, copy=False) -> float:
+        """箱の高さ: 左上にアイコン、その右に名前、その下に残りの行（箱の幅いっぱい）。写しは名前の 1 段だけ。"""
+        if copy:
+            return measure(lines[0][1], bw - 2 * ip, spt) + 2 * ip
+        return sum(box_parts(lines, bw, pt, spt, ipt, IS if n.get("icon") else 0, ip, measure)[1:3]) + ip + it + 2
+
+    frames, heads, boxes = [], [], []
+    lh = max(spt * 1.3 + 4, IS * 0.7 + 2 if icons and m["aws"] else 0)   # 枠の名前の札の高さ（札は枠の上の線にまたがせる）
+    names = labels_of(m)
+
+    def lab_w(kind: str) -> float:
+        return (IS * 0.7 + 4 if icons and m["aws"] and kind in ("cloud", "region", "vpc") else 0) + textw(names.get(kind, ""), spt) + 10
+
+    def lab_x(f: dict) -> float:
+        return f.get("lx", f["x"] + 6)
+
+    def child_top(parent: dict, child: dict) -> float:
+        """子の枠の上の線: 親の札と子の札が横に重ならなければ、親の札の中ほどまで上げる（縦を詰める）。
+        重なるときは子の札を親の札の右へずらし、子の枠の幅に入らなければ下げる。"""
+        px1 = lab_x(parent) + lab_w(parent["kind"])
+        cx0 = child["x"] + 6
+        if cx0 < px1 + 6:
+            if px1 + 8 + lab_w(child["kind"]) <= child["x"] + child_w(child) - 6:
+                child["lx"] = px1 + 8
+            else:
+                return parent["y"] + lh + 3
+        return parent["y"] + lh / 2 + pad * 0.5
+
+    def child_w(f: dict) -> float:
+        return {"region": region_r - region_x, "vpc": vpc_r - vpc_x}.get(f["kind"], 0.0)
+
+    y = lh / 2
+    cloud = {"kind": "cloud", "x": cloud_x, "y": y, "label": names["cloud"]}
+    frames.append(cloud)
+    y += lh / 2 + pad * 0.5
+    top_nodes = y          # 入口の列・利用者・外部の上の端（帯の中の箱にそろえる）
+    inner_top = y
+    if region_on:
+        region = {"kind": "region", "x": region_x, "y": 0.0, "label": names["region"]}
+        rtop = region["y"] = child_top(cloud, region)
+        frames.append(region)
+        y = rtop + lh / 2 + pad * 0.5
+        inner_top = y
+    if vcols:
+        vf = {"kind": "vpc", "x": vpc_x, "y": 0.0, "label": names["vpc"]}
+        vtop = vf["y"] = child_top(region, vf)
+        frames.append(vf)
+        y = vtop + lh / 2 + 2
+        hh = max(sum(measure(s, colw[a] - 6, spt) + 1 for s in (HEAD[a] + (f"\n{m['heads'][a]}" if m["heads"].get(a) else "")).split("\n"))
+                 for a in vcols)
+        for a in vcols:
+            heads.append({"x": col[a], "y": y, "w": colw[a], "h": hh, "text": HEAD[a] + (f"\n{m['heads'][a]}" if m["heads"].get(a) else "")})
+        y += hh + pad * 0.3
+        zones = m["zones"] or [""]
+        stack = zmerge and len(zones) > 1
+        if stack:
+            zones = ["・".join(zones)]
+        sh = 4.0 if stack else 0.0     # 重ねた箱の影のずれ
+        for bi, z in enumerate(zones):
+            band_y = y + (lh / 2 if z else 0)
+            y = band_y + (lh / 2 + pad * 0.3 if z else 0)
+            if bi == 0:
+                top_nodes = y + max(pad * 0.5, tag_h / 2 + 2)
+            cell_top = y + max(pad * 0.5, tag_h / 2 + 2)   # 箱の右上の ID の札が、升の線にかからない
+            hmax = 0.0
+            for a in vcols:
+                k = ksub[a]
+                sw = (colw[a] - (k - 1) * pad) / k
+                yy = [cell_top] * k
+                for j, n in enumerate(by[a]):
+                    if bi > 0 and not n["multi"]:
+                        continue
+                    c = j % k
+                    lines = [("name", n["name"])] if bi else node_lines(n, "", compact)
+                    h = box_h(lines, sw - sh, n, copy=bool(bi))
+                    boxes.append({"id": n["id"] + (f"#{bi + 1}" if bi else ""), "node": n, "copy": bool(bi), "x": col[a] + c * (sw + pad),
+                                  "y": yy[c], "w": sw - sh, "h": h, "lines": lines, "stack": stack and n["multi"]})
+                    yy[c] += h + sh + max(pad, tag_h / 2 + 3)
+                hmax = max(hmax, max(yy) - max(pad, tag_h / 2 + 3) - cell_top)
+            hmax = max(hmax, pt * 1.6)
+            for a in vcols:
+                frames.append({"kind": "subnet", "x": col[a] - pad * 0.5, "y": cell_top - pad * 0.5, "w": colw[a] + pad,
+                               "h": hmax + pad, "label": "", "area": a})
+            y = cell_top + hmax + pad * 0.5
+            if z:
+                frames.append({"kind": "zone", "x": vpc_x + pad * 0.35, "y": band_y, "w": vpc_r - vpc_x - pad * 0.7,
+                               "h": y + pad * 0.3 - band_y, "label": z})
+            y += pad * 0.6
+        vf["w"], vf["h"] = vpc_r - vpc_x, y - vf["y"]
+    vpc_bottom = y
+    if has_r:
+        rs = _by_link(by["regional"], m["flows"], {b["id"]: (b["x"] if rk else b["x"] + b["w"] / 2) for b in boxes} if not rk else
+                      {b["id"]: b["y"] + b["h"] / 2 for b in boxes})
+        if rk:   # VPC の右に rk 列。上から順に、列ごとに詰める
+            per = -(-len(rs) // rk)
+            for c in range(rk):
+                yy = inner_top
+                for n in rs[c * per:(c + 1) * per]:
+                    lines = node_lines(n, "", compact)
+                    h = box_h(lines, colw[f"r{c}"], n)
+                    boxes.append({"id": n["id"], "node": n, "copy": False, "x": col[f"r{c}"], "y": yy, "w": colw[f"r{c}"], "h": h,
+                                  "lines": lines})
+                    yy += h + g * 0.55
+                y = max(y, yy - g * 0.55 + pad)
+        else:    # VPC の下に横に並べる（入らなければ段を分け、段ごとの数をそろえる）
+            y += g
+            inner_x, inner_w = region_x + pad, region_r - region_x - 2 * pad
+            per = len(rs)
+            while per > 1 and (inner_w - (per - 1) * g * 0.6) / per < pt * 7.0:
+                per -= 1
+            per = -(-len(rs) // -(-len(rs) // per))
+            rw = min(unit, (inner_w - (per - 1) * g * 0.6) / per)
+            gap = (inner_w - per * rw) / max(1, per - 1) if per > 1 else 0
+            for k in range(0, len(rs), per):
+                row = rs[k:k + per]
+                hs = [box_h(node_lines(n, "", compact), rw, n) for n in row]
+                for j, (n, h) in enumerate(zip(row, hs)):
+                    boxes.append({"id": n["id"], "node": n, "copy": False, "x": inner_x + j * (rw + gap), "y": y, "w": rw, "h": h,
+                                  "lines": node_lines(n, "", compact)})
+                y += max(hs) + g * 0.7
+            y += pad - g * 0.7
+    y = max(y, vpc_bottom)
+    if region_on:
+        rf = next(f for f in frames if f["kind"] == "region")
+        rf["w"], rf["h"] = region_r - region_x, y + pad * 0.5 - rf["y"]
+        y += pad * 0.5
+    for a in ("edge", "user", "external"):
+        yy = top_nodes
+        placed_y = {b["id"]: b["y"] + b["h"] / 2 for b in boxes}
+        for n in (_by_link(by[a], m["flows"], placed_y) if a != "edge" else by[a]):
+            lines = node_lines(n, "", compact)
+            h = box_h(lines, colw[a], n)
+            boxes.append({"id": n["id"], "node": n, "copy": False, "x": col[a], "y": yy, "w": colw[a], "h": h, "lines": lines})
+            yy += h + g * 0.8
+        if a == "edge":
+            y = max(y, yy - g * 0.8 + pad)
+    cf = frames[0]
+    cf["w"], cf["h"] = cloud_r - cloud_x, y + pad * 0.5 - cf["y"]
+    H = max([cf["y"] + cf["h"]] + [b["y"] + b["h"] for b in boxes])
+    for f in frames:   # 札の場所（枠の上の線にまたがる。線が通らない所）
+        if f["kind"] in ("cloud", "region", "vpc", "zone"):
+            f["lab"] = (lab_x(f), f["y"] - lh / 2, lab_w(f["kind"]) if f["kind"] != "zone" else textw(f["label"], spt) + 10, lh)
+    for b in boxes:   # ID の札: 箱の右上の角、上の線にまたがる（表の行の ID と同じ字。写しには付けない）
+        if not b["copy"]:
+            tw = textw(b["node"]["id"], ipt) + 4
+            b["tag"] = (b["x"] + b["w"] - tw - 4, b["y"] - tag_h / 2, tw, tag_h)
+    obstacles = [(b["x"], b["y"], b["w"] + (4.0 if b.get("stack") else 0), b["h"] + (4.0 if b.get("stack") else 0), b["id"]) for b in boxes]
+    obstacles += [(*b["tag"], "札") for b in boxes if b.get("tag")]
+    obstacles += [(*f["lab"], "見出し") for f in frames if f.get("lab")]
+    obstacles += [(h_["x"], h_["y"], h_["w"], h_["h"], "見出し") for h_ in heads]
+    return {"it": it, "lh": lh, "w": width, "h": H, "pt": pt, "spt": spt, "ipt": ipt, "icon": IS, "pad": pad, "ip": ip, "g": g, "frames": frames,
+            "heads": heads, "boxes": boxes, "obstacles": obstacles, "compact": compact, "rcols": rk, "split": split,
+            "zmerge": bool(vcols) and zmerge and len(m["zones"]) > 1}
+
+
+# ---------------------------------------------------------------- 線の道（箱を避ける直角の道）
+BEND, CROSS, OVERLAP, BORDER, OFF = 14.0, 3000.0, 5000.0, 90.0, 6.0
+
+
+def _uniq_sorted(vals, eps=0.5) -> list[float]:
+    out: list[float] = []
+    for v in sorted(vals):
+        if not out or v - out[-1] > eps:
+            out.append(v)
+    return out
+
+
+def compatible(a: dict, b: dict) -> bool:
+    """同じ所から出る・同じ所へ入る線どうしは合わさってよい（tools/render_slides.py の線の交わりの検査と同じ決め）。"""
+    return a["from"] == b["from"] or a["to"] == b["to"]
+
+
+def route_all(lay: dict, flows: list[dict], margin: float | None = None) -> list[dict]:
+    """flows（from・to は箱の ID）の道を引く。返す: [{flow, pts}]。箱は線が通らない。曲がり・交わり・重なりに罰。
+    引く順で道が変わるので、近い順・遠い順・交わった線を先に、を試し、交わりの少ない（同じなら道の短い）ものを採る。"""
+    if not flows:
+        return []
+    boxes = {b["id"]: b for b in lay["boxes"]}
+
+    def far(f):
+        a, b = boxes[f["from"]], boxes[f["to"]]
+        return abs(a["x"] - b["x"]) + abs(a["y"] - b["y"])
+
+    def score(rs):
+        pr = problems(lay, rs)
+        return (len(pr["unrouted"]) + len(pr["through"]), len(pr["cross"]), sum(r["cost"] or 0 for r in rs)), pr
+
+    near = sorted(flows, key=far)
+    best, best_s = None, None
+    tried = [near, list(reversed(near)), sorted(flows, key=lambda f: (-len([1 for g_ in flows if g_["from"] == f["from"]]), far(f)))]
+    k = 0
+    while k < len(tried) and k < 8:
+        rs = _route_order(lay, tried[k], margin)
+        sc, pr = score(rs)
+        if best_s is None or sc < best_s:
+            best, best_s = rs, sc
+        if sc[0] == 0 and sc[1] == 0:
+            break
+        bad = {x for pair in pr["cross"] for x in pair}
+        if bad and len(tried) < 8:   # 交わった線を先に引く
+            first = [f for f in tried[k] if f["id"] in bad]
+            tried.append(first + [f for f in tried[k] if f["id"] not in bad])
+        k += 1
+    by_id = {r["flow"]["id"]: r for r in best}
+    return [by_id[f["id"]] for f in flows if f["id"] in by_id]
+
+
+def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> list[dict]:
+    """order の順に 1 本ずつ道を引く（先に引いた線を、後の線が避ける）。"""
+    mg = margin if margin is not None else max(5.0, lay["pt"] * 0.6)
+    obs = lay["obstacles"]
+    W, H = lay["w"], lay["h"]
+    ports: dict[str, list[tuple]] = {}
+    for b in lay["boxes"]:
+        if b["copy"]:
+            continue
+        x, y, w, h = b["x"], b["y"], b["w"], b["h"]
+        ps = []
+        for fr, off in ((0.5, 0.0), (0.3, OFF), (0.7, OFF)):
+            ps += [((x + w * fr, y), (x + w * fr, y - mg), 3, off), ((x + w * fr, y + h), (x + w * fr, y + h + mg), 2, off),
+                   ((x, y + h * fr), (x - mg, y + h * fr), 1, off), ((x + w, y + h * fr), (x + w + mg, y + h * fr), 0, off)]
+        ports[b["id"]] = ps
+    xs = [0.0, W]
+    ys = [0.0, H]
+    for ox, oy, ow, oh, _ in obs:
+        xs += [ox - mg, ox + ow + mg]
+        ys += [oy - mg, oy + oh + mg]
+    for ps in ports.values():
+        for _, (sx, sy), _, _ in ps:
+            xs.append(sx)
+            ys.append(sy)
+    for f in lay["frames"]:   # 枠の線の内と外（枠の線の上を走らない道を用意する）
+        if "w" in f:
+            xs += [f["x"] - mg * 0.8, f["x"] + mg * 0.8, f["x"] + f["w"] - mg * 0.8, f["x"] + f["w"] + mg * 0.8]
+            ys += [f["y"] - mg * 0.8, f["y"] + mg * 0.8, f["y"] + f["h"] - mg * 0.8, f["y"] + f["h"] + mg * 0.8]
+    xs = [v for v in _uniq_sorted(xs) if -0.1 <= v <= W + 0.1]
+    ys = [v for v in _uniq_sorted(ys) if -0.1 <= v <= H + 0.1]
+    xs = _uniq_sorted(xs + [(a + b) / 2 for a, b in zip(xs, xs[1:]) if b - a > 3 * mg])
+    ys = _uniq_sorted(ys + [(a + b) / 2 for a, b in zip(ys, ys[1:]) if b - a > 3 * mg])
+    xi = {v: i for i, v in enumerate(xs)}
+    yi = {v: i for i, v in enumerate(ys)}
+    nx, ny = len(xs), len(ys)
+    infl = [(ox - mg + 0.01, oy - mg + 0.01, ox + ow + mg - 0.01, oy + oh + mg - 0.01) for ox, oy, ow, oh, _ in obs]
+
+    def inside(px, py) -> bool:
+        return any(a < px < c and b < py < d for a, b, c, d in infl)
+
+    ok = [[not inside(xs[i], ys[j]) for j in range(ny)] for i in range(nx)]
+    hfree = [[False] * ny for _ in range(nx)]   # (i, j) → (i+1, j)
+    vfree = [[False] * ny for _ in range(nx)]   # (i, j) → (i, j+1)
+    for j in range(ny):
+        yv = ys[j]
+        row = [(a, c) for a, b, c, d in infl if b < yv < d]
+        for i in range(nx - 1):
+            if ok[i][j] and ok[i + 1][j]:
+                x1, x2 = xs[i], xs[i + 1]
+                hfree[i][j] = not any(a < x2 and x1 < c for a, c in row)
+    for i in range(nx):
+        xv = xs[i]
+        colm = [(b, d) for a, b, c, d in infl if a < xv < c]
+        for j in range(ny - 1):
+            if ok[i][j] and ok[i][j + 1]:
+                y1, y2 = ys[j], ys[j + 1]
+                vfree[i][j] = not any(b < y2 and y1 < d for b, d in colm)
+    borders_h, borders_v = [], []   # 枠の線（その上を走ると見分けにくい）
+    for f in lay["frames"]:
+        if "w" in f:
+            borders_h += [(f["y"], f["x"], f["x"] + f["w"]), (f["y"] + f["h"], f["x"], f["x"] + f["w"])]
+            borders_v += [(f["x"], f["y"], f["y"] + f["h"]), (f["x"] + f["w"], f["y"], f["y"] + f["h"])]
+
+    def on_border_h(j, i) -> bool:
+        yv, x1, x2 = ys[j], xs[i], xs[i + 1]
+        return any(abs(yv - by_) < mg * 0.6 and x1 < bx2 and bx1 < x2 for by_, bx1, bx2 in borders_h)
+
+    def on_border_v(i, j) -> bool:
+        xv, y1, y2 = xs[i], ys[j], ys[j + 1]
+        return any(abs(xv - bx) < mg * 0.6 and y1 < by2 and by1 < y2 for bx, by1, by2 in borders_v)
+
+    hb = [[on_border_h(j, i) if i < nx - 1 else False for j in range(ny)] for i in range(nx)]
+    vb = [[on_border_v(i, j) if j < ny - 1 else False for j in range(ny)] for i in range(nx)]
+    occ_hpt: dict[tuple, list] = {}   # 格子の点 → そこを横に通る線
+    occ_vpt: dict[tuple, list] = {}
+    occ_he: dict[tuple, list] = {}    # 横の辺 (i, j) → 使う線
+    occ_ve: dict[tuple, list] = {}
+    DIRS = ((1, 0), (-1, 0), (0, 1), (0, -1))   # 0 右・1 左・2 下・3 上
+
+    def bad(lst, f) -> int:
+        return sum(1 for g_ in lst if not compatible(g_, f))
+
+    out = []
+    for f in order:
+        starts = []
+        for port, stub, d, off in ports.get(f["from"], []):
+            if stub[0] in xi and stub[1] in yi and ok[xi[stub[0]]][yi[stub[1]]]:
+                starts.append((off, xi[stub[0]], yi[stub[1]], d, port))
+        goals = {}
+        for port, stub, d, off in ports.get(f["to"], []):
+            if stub[0] in xi and stub[1] in yi and ok[xi[stub[0]]][yi[stub[1]]]:
+                inward = {0: 1, 1: 0, 2: 3, 3: 2}[d]
+                goals.setdefault((xi[stub[0]], yi[stub[1]]), []).append((inward, off, port))
+        dist: dict[tuple, float] = {}
+        prev: dict[tuple, tuple | None] = {}
+        pq = []
+        for off, i, j, d, port in starts:
+            st = (i, j, d)
+            if off < dist.get(st, 1e18):
+                dist[st] = off
+                prev[st] = ("start", port)
+                heapq.heappush(pq, (off, i, j, d))
+        best, best_cost, best_goal = None, 1e18, None
+        while pq:
+            c, i, j, d = heapq.heappop(pq)
+            if c > dist.get((i, j, d), 1e18) or c >= best_cost:
+                continue
+            if (i, j) in goals:
+                for inward, off, port in goals[(i, j)]:
+                    tot = c + off + (BEND if inward != d else 0)
+                    if tot < best_cost:
+                        best_cost, best, best_goal = tot, (i, j, d), port
+            for nd, (di, dj) in enumerate(DIRS):
+                if nd == d ^ 1:
+                    continue   # 引き返さない
+                ni, nj = i + di, j + dj
+                if not (0 <= ni < nx and 0 <= nj < ny):
+                    continue
+                if di:
+                    ei = min(i, ni)
+                    if not hfree[ei][j]:
+                        continue
+                    step = xs[max(i, ni)] - xs[ei]
+                    pen = OVERLAP * bad(occ_he.get((ei, j), ()), f) + CROSS * bad(occ_vpt.get((ni, nj), ()), f) + (BORDER if hb[ei][j] else 0)
+                else:
+                    ej = min(j, nj)
+                    if not vfree[i][ej]:
+                        continue
+                    step = ys[max(j, nj)] - ys[ej]
+                    pen = OVERLAP * bad(occ_ve.get((i, ej), ()), f) + CROSS * bad(occ_hpt.get((ni, nj), ()), f) + (BORDER if vb[i][ej] else 0)
+                nc = c + step + pen + (BEND if nd != d else 0)
+                st = (ni, nj, nd)
+                if nc < dist.get(st, 1e18):
+                    dist[st] = nc
+                    prev[st] = (i, j, d)
+                    heapq.heappush(pq, (nc, ni, nj, nd))
+        if best is None:
+            out.append({"flow": f, "pts": [], "cost": None})
+            continue
+        path = []
+        st = best
+        while True:
+            path.append((st[0], st[1]))
+            p = prev[st]
+            if p[0] == "start":
+                start_port = p[1]
+                break
+            st = p
+        path.reverse()
+        cells = path
+        pts = [start_port] + [(xs[i], ys[j]) for i, j in cells] + [best_goal]
+        for (i1, j1), (i2, j2) in zip(cells, cells[1:]):
+            if j1 == j2:
+                e = (min(i1, i2), j1)
+                occ_he.setdefault(e, []).append(f)
+                for ii in (i1, i2):
+                    occ_hpt.setdefault((ii, j1), []).append(f)
+            else:
+                e = (i1, min(j1, j2))
+                occ_ve.setdefault(e, []).append(f)
+                for jj in (j1, j2):
+                    occ_vpt.setdefault((i1, jj), []).append(f)
+        out.append({"flow": f, "pts": simplify(pts), "cost": best_cost})
+    return out
+
+
+def simplify(pts: list[tuple]) -> list[tuple]:
+    """同じ向きに続く点を除く。"""
+    out: list[tuple] = []
+    for p in pts:
+        if out and abs(out[-1][0] - p[0]) < 1e-6 and abs(out[-1][1] - p[1]) < 1e-6:
+            continue
+        if len(out) >= 2:
+            a, b = out[-2], out[-1]
+            if (abs(a[0] - b[0]) < 1e-6 and abs(b[0] - p[0]) < 1e-6) or (abs(a[1] - b[1]) < 1e-6 and abs(b[1] - p[1]) < 1e-6):
+                out[-1] = p
+                continue
+        out.append(p)
+    return out
+
+
+def segments(pts) -> list[tuple]:
+    return list(zip(pts, pts[1:]))
+
+
+def _seg_hits_rect(seg, r, tol=0.0) -> bool:
+    """直角の線分が矩形 (x, y, w, h) の内側を通るか（辺に触れるだけは数えない）。"""
+    (x1, y1), (x2, y2) = seg
+    rx, ry, rw, rh = r[0] + tol, r[1] + tol, r[2] - 2 * tol, r[3] - 2 * tol
+    if abs(y1 - y2) < 1e-6:
+        return ry < y1 < ry + rh and min(x1, x2) < rx + rw and rx < max(x1, x2)
+    return rx < x1 < rx + rw and min(y1, y2) < ry + rh and ry < max(y1, y2)
+
+
+def _seg_cross(s1, s2) -> bool:
+    """直角の線分どうしが端以外で交わるか・重なって走るか。"""
+    (a, b), (c, d) = s1, s2
+    h1, h2 = abs(a[1] - b[1]) < 1e-6, abs(c[1] - d[1]) < 1e-6
+    if h1 and h2:
+        return abs(a[1] - c[1]) < 0.5 and min(max(a[0], b[0]), max(c[0], d[0])) - max(min(a[0], b[0]), min(c[0], d[0])) > 2
+    if not h1 and not h2:
+        return abs(a[0] - c[0]) < 0.5 and min(max(a[1], b[1]), max(c[1], d[1])) - max(min(a[1], b[1]), min(c[1], d[1])) > 2
+    hs, vs = ((a, b), (c, d)) if h1 else ((c, d), (a, b))
+    hy, hx1, hx2 = hs[0][1], min(hs[0][0], hs[1][0]), max(hs[0][0], hs[1][0])
+    vx, vy1, vy2 = vs[0][0], min(vs[0][1], vs[1][1]), max(vs[0][1], vs[1][1])
+    return hx1 < vx < hx2 and vy1 < hy < vy2
+
+
+def problems(lay: dict, routes: list[dict], labels: list[dict] | None = None) -> dict:
+    """崩れの数: 線が箱を通る（端の箱を除く）・線どうしの交わり（合わさってよい線を除く）・線の名前が線や箱に重なる・道が無い。"""
+    out = {"through": [], "cross": [], "label": [], "unrouted": []}
+    for r in routes:
+        f = r["flow"]
+        if not r["pts"]:
+            out["unrouted"].append(f["id"])
+            continue
+        for s in segments(r["pts"]):
+            for b in lay["boxes"]:
+                if b["id"] in (f["from"], f["to"]):
+                    continue
+                if _seg_hits_rect(s, (b["x"], b["y"], b["w"], b["h"]), tol=0.5):
+                    out["through"].append((f["id"], b["id"]))
+    for i, r1 in enumerate(routes):
+        for r2 in routes[i + 1:]:
+            if compatible(r1["flow"], r2["flow"]):
+                continue
+            if any(_seg_cross(s1, s2) for s1 in segments(r1["pts"]) for s2 in segments(r2["pts"])):
+                out["cross"].append((r1["flow"]["id"], r2["flow"]["id"]))
+    for lb in labels or []:
+        rect = (lb["x"], lb["y"], lb["w"], lb["h"])
+        for r in routes:
+            if any(_seg_hits_rect(s, rect, tol=0.2) for s in segments(r["pts"])):
+                out["label"].append((lb["flow"], r["flow"]["id"]))
+        for b in lay["boxes"]:
+            if _overlap(rect, (b["x"], b["y"], b["w"], b["h"])):
+                out["label"].append((lb["flow"], b["id"]))
+    return out
+
+
+def _overlap(a, b, gap=0.0) -> bool:
+    return a[0] < b[0] + b[2] + gap and b[0] < a[0] + a[2] + gap and a[1] < b[1] + b[3] + gap and b[1] < a[1] + a[3] + gap
+
+
+def place_labels(lay: dict, routes: list[dict], *, textw, size: float) -> tuple[list[dict], list[dict]]:
+    """線の名前を、線・箱・枠の見出し・枠の線・ほかの名前に重ならない所へ置く。返す: (置いた名前, 置けなかった流れ)。"""
+    lh = size * 1.3 + 3
+    segs_all = [s for r in routes for s in segments(r["pts"])]
+    borders = []
+    for f in lay["frames"]:
+        if "w" in f:
+            x, y, w, h = f["x"], f["y"], f["w"], f["h"]
+            borders += [((x, y), (x + w, y)), ((x, y + h), (x + w, y + h)), ((x, y), (x, y + h)), ((x + w, y), (x + w, y + h))]
+    solid = [(o[0], o[1], o[2], o[3]) for o in lay["obstacles"]]
+    placed: list[dict] = []
+    todo = [r for r in routes if r["flow"].get("label") and r["pts"]]
+    # 1 回目は枠の線にもかからない所だけ。2 回目は、置けなかった線について枠の線（区画の線）にかかる所も許す
+    # （名前は地の色で塗るので、区画の線の上でも読める。経路の線・箱・見出し・ほかの名前には重ねない）
+    for allow_border in (False, True):
+        rest = []
+        for r in todo:
+            got = _place_one(r, lay, textw, size, lh, segs_all, [] if allow_border else borders, solid, placed)
+            if got:
+                got["on_border"] = allow_border
+                placed.append(got)
+            else:
+                rest.append(r)
+        todo = rest
+    return placed, [r["flow"] for r in todo]
+
+
+def _place_one(r: dict, lay: dict, textw, size: float, lh: float, segs_all, borders, solid, placed) -> dict | None:
+    """1 本の線の名前の置き場所を探す（名前 → 入らなければ ID）。見つからなければ None。"""
+    f = r["flow"]
+    for text in dict.fromkeys([f["label"], f["id"]]):
+        if not text or text.startswith("#"):
+            continue
+        lw = textw(text, size) + 8
+        cands = []
+        sgs = segments(r["pts"])
+        order = list(reversed(range(len(sgs))))
+        order = order[:2] + [0] + [i for i in order[2:] if i != 0]   # 矢印の先の近く → 元の近く → ほか
+        for sg in [sgs[i] for i in dict.fromkeys(order)]:
+            (x1, y1), (x2, y2) = sg
+            if abs(x2 - x1) + abs(y2 - y1) < 12:
+                continue
+            for fr in (0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88):
+                cx, cy = x1 + (x2 - x1) * fr, y1 + (y2 - y1) * fr
+                if abs(y1 - y2) < 1e-6:
+                    cands += [(cx - lw / 2, cy - lh - 2.5), (cx - lw / 2, cy + 2.5)]
+                else:
+                    cands += [(cx + 3, cy - lh / 2), (cx - 3 - lw, cy - lh / 2)]
+        for (lx, ly) in cands:
+            rect = (lx, ly, lw, lh)
+            if lx < 0 or ly < 0 or lx + lw > lay["w"] or ly + lh > lay["h"]:
+                continue
+            if any(_seg_hits_rect(s_, (lx - 1, ly - 1, lw + 2, lh + 2)) for s_ in segs_all + borders):
+                continue
+            if any(_overlap(rect, o, 1.5) for o in solid) or any(_overlap(rect, (p["x"], p["y"], p["w"], p["h"]), 2) for p in placed):
+                continue
+            return {"flow": f["id"], "x": lx, "y": ly, "w": lw, "h": lh, "text": text, "short": text != f["label"]}
+    return None
+
+
+def build(m: dict, *, W: float, pts: list[float], room: float | None, measure, textw, icons: bool = True) -> dict:
+    """置き方を選んで線と線の名前まで決める。
+    置き方の候補: 地域のサービスを VPC の下に並べるか右に 1〜2 列で置くか × 箱が 2 つ以上のサブネットを 2 列にするか。
+    スライド（room あり）: 字を大きい順に試し、高さ room に入る置き方がある最初の字で、入る置き方をすべて線まで引いて比べる。
+    どれも入らなければ、ゾーンの帯を 1 つにまとめ（すべてのゾーンに置く要素は重ねた箱）、それでも入らなければ箱の「していること」を
+    外して同じことをする（詳しい版は最初から外す）。
+    HTML（room なし）: いちばん大きい字で、地域のサービスを下に置く 2 つの置き方を比べる。
+    比べ方: 箱を通る線・引けない線 → 線の交わり → 名前も ID も置けない線 → ID だけの線 → 大きい字 → 高さ の順。
+    入る置き方に線の交わり・箱を通る線が残れば、字を 0.5pt ずつ 2 段まで下げた置き方も比べる。
+    返す: {lay, routes, labels, dropped, problems, fit}。"""
+    n_r = sum(1 for n in m["nodes"] if n["area"] == "regional")
+    arr = [(0, False), (0, True)] + ([(k, sp) for k in (1, 2) if k <= n_r for sp in (False, True)] if room is not None and n_r else [])
+    best, smallest, extra = None, None, 0
+
+    def judge(lay):
+        nonlocal best
+        routes = route_all(lay, m["flows"])
+        labels, dropped = place_labels(lay, routes, textw=textw, size=lay["ipt"])
+        pr = problems(lay, routes, labels)
+        key = (len(pr["through"]) + len(pr["unrouted"]), len(pr["cross"]), len(dropped), sum(1 for lb in labels if lb["short"]),
+               -lay["pt"], lay["h"])
+        if best is None or key < best[0]:
+            best = (key, {"lay": lay, "routes": routes, "labels": labels, "dropped": dropped, "problems": pr,
+                          "fit": room is None or lay["h"] <= room})
+
+    # 縮め方の順: そのまま → ゾーンの帯をまとめる → 「していること」を外す → 両方（詳しい版は最初から外す。方針書の図にある）
+    steps = [(True, False), (True, True)] if m["detail"] else [(False, False), (False, True), (True, False), (True, True)]
+    if len(m["zones"]) < 2 or room is None:
+        steps = [x for x in steps if not x[1]]
+    for compact, zm in steps:
+        for p in pts:
+            lays = [layout(m, W=W, pt=p, measure=measure, textw=textw, icons=icons, compact=compact, rcols=k, split=sp, zmerge=zm)
+                    for k, sp in arr]
+            lays = [x for x in lays if x["w"] <= W + 0.5]
+            for x in lays:
+                if smallest is None or x["h"] < smallest["h"]:
+                    smallest = x
+            for x in lays:
+                if room is None or x["h"] <= room:
+                    judge(x)
+            # 箱を通る線・引けない線・線の交わりが残れば、字を 0.5pt 下げた置き方も 2 段まで比べる（交わりは P5 の警告になる）
+            if best and (best[0][:2] == (0, 0) or extra >= 2):
+                break
+            if best:
+                extra += 1
+        if best:
+            break
+    if best is None:
+        judge(smallest)
+    return best[1]
+
+
+def notes_of(res: dict, m: dict) -> list[str]:
+    out = []
+    if res["lay"]["compact"] and not m["detail"]:
+        out.append("図に入らないため、箱から「していること」を外した（下の構成の要素の表にある）")
+    if any(lb.get("short") for lb in res["labels"]):   # どの線かは図の上の ID で分かるので、ID を並べ直さない
+        out.append("名前が入らない線には通信の流れの ID を置いた（何をやり取りするかは通信の流れの表）")
+    if res["dropped"]:
+        nm = {n["id"]: n["name"] for n in m["nodes"]}
+        out.append("名前も ID も置けなかった線: " + "。".join(f"{nm.get(f['from'], f['from'])} → {nm.get(f['to'], f['to'])}（{f['id']}）"
+                                                    for f in res["dropped"]))
+    un = res["problems"]["unrouted"]
+    if un:
+        out.append("線を引けなかった流れ: " + "・".join(un))
+    if m["guessed"]:
+        out.append("推したもの（原本に無い）: " + "。".join(m["guessed"]))
+    return out
+
+
+def legend_text(m: dict, zmerge: bool = False) -> str:
+    t = "箱の左上はサービスのアイコン、右上は ID（表の ID と同じ）。矢印は通信の向き、線の名前は何をやり取りするか"
+    if m["detail"]:
+        t = ("箱の左上はサービスのアイコン、右上は ID。矢印は通信の向き、線の名前は通信の許可の ID とポート。箱の下の行は大きさと台数"
+             "（していることはインフラ方針書の構成図）")
+    if len(m["zones"]) > 1 and zmerge:
+        t += f"。重ねた箱はすべてのゾーンに置く要素（重ねていない箱は{m['zones'][0]}だけ）"
+    elif len(m["zones"]) > 1:
+        t += f"。{m['zones'][1]}の帯は、複数のゾーンに置く要素の写し"
+    return t + "。"
+
+
+# ---------------------------------------------------------------- HTML（SVG）
+def _data(data: dict, of):
+    pol = data.get("infra-policy") if isinstance(data.get("infra-policy"), dict) else {}
+    des = data.get("infra-design") if isinstance(data.get("infra-design"), dict) and of == "design" else None
+    return pol, des
+
+
+def _is_id(t: str) -> bool:
+    return bool(re.fullmatch(r"[A-Z]{1,4}-\d+", t or ""))
+
+
+def _html_textw(t: str, size: float) -> float:
+    """HTML の字の幅。ID はそのまま描く（DG.text は ID を名前に言い換えるので、ID は言い換えない幅で測る）。"""
+    import diagrams as DG
+    return DG._tw(t, size) if _is_id(t) else DG.text_w(t, size)
+
+
+def fig_cloud(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    import diagrams as DG
+    pol, des = _data(data, of)
+    m = model(pol, des)
+    if not m:
+        return DG.missing("クラウドの構成図", "インフラ方針にクラウドの構成（構成の要素 components と通信の流れ flows）が無い")
+    W = 980.0
+    res = build(m, W=W, pts=[12.0], room=None, measure=lambda t, w, s: DG.text_h(t, w, s), textw=_html_textw)
+    lay = res["lay"]
+    f = DG.Fig("cloud", doc_id)
+    ics = DG.icons()
+    groups = ics.get("groups") or {}
+    IS = lay["icon"]
+    for fr in lay["frames"]:
+        x, y, w, h = fr["x"], fr["y"], fr["w"], fr["h"]
+        if fr["kind"] == "cloud":
+            f.add(DG.rect(x, y, w, h, fill="none", stroke=DG.T, sw=1.4, rx=4))
+        elif fr["kind"] == "region":
+            f.add(DG.rect(x, y, w, h, fill="none", stroke=DG.AC, sw=1.2, rx=4, dash=True))
+        elif fr["kind"] == "vpc":
+            f.add(DG.rect(x, y, w, h, fill="none", stroke=DG.AC, sw=1.4, rx=4))
+        elif fr["kind"] == "zone":
+            f.add(DG.rect(x, y, w, h, fill="none", stroke=DG.M, sw=1.0, rx=4, dash=True))
+        elif fr["kind"] == "subnet":
+            f.add(DG.rect(x, y, w, h, fill=DG.BG2 if fr["area"] == "public" else DG.SYSF, stroke=DG.BD, sw=1.0, rx=3))
+    for fr in lay["frames"]:   # 枠の札（枠の上の線にまたがる。地の色で線を隠す）
+        if fr.get("lab"):
+            lx, ly, lw, lh = fr["lab"]
+            f.add(DG.rect(lx, ly, lw, lh, fill=DG.BG, stroke=DG.BG, sw=0.5, rx=2))
+            gk = {"cloud": "aws_cloud", "region": "region", "vpc": "vpc"}.get(fr["kind"])
+            lx += 4
+            if m["aws"] and gk and groups.get(gk):
+                f.add(DG.icon_svg({"file": groups[gk], "name": fr["label"]}, lx, ly + (lh - IS * 0.7) / 2, IS * 0.7))
+                lx += IS * 0.7 + 4
+            f.text(lx, ly + (lh - lay["spt"] * 1.3) / 2, fr["label"], size=lay["spt"], weight=700, fill=DG.T if fr["kind"] != "zone" else DG.M)
+    for hd in lay["heads"]:
+        top = hd["y"]
+        for k, t in enumerate(hd["text"].split("\n")):
+            top += f.text(hd["x"] + hd["w"] / 2, top, t, size=lay["spt"], weight=700 if k == 0 else 400, fill=DG.T if k == 0 else DG.M,
+                          width=hd["w"], anchor="middle")
+    pt, spt, ipt, ip, it = lay["pt"], lay["spt"], lay["ipt"], lay["ip"], lay["it"]
+    size = {"name": pt, "sub": spt, "id": ipt}
+    for b in lay["boxes"]:
+        n = b["node"]
+        ext = n["area"] in ("user", "external")
+        isz = IS if n.get("icon") and not b["copy"] else 0
+        fill = DG.EXTF if n["area"] == "external" else DG.BG
+        f.add(f'<a href="#id-{DG.esc(n["id"])}">')
+        if b.get("stack"):   # すべてのゾーンに置く要素（ゾーンの帯をまとめたとき）: 後ろに重ねた箱
+            f.add(DG.rect(b["x"] + 4, b["y"] + 4, b["w"], b["h"], fill=fill, stroke=DG.AC, sw=1.0, rx=5))
+        f.add(DG.rect(b["x"], b["y"], b["w"], b["h"], fill=fill, stroke=DG.T if ext else DG.AC, sw=1.2, rx=5))
+        if b["copy"]:   # 2 つ目からのゾーンの写し: 名前だけ
+            f.text(b["x"] + ip, b["y"] + ip, b["lines"][0][1], size=spt, weight=700, fill=DG.M, width=b["w"] - 2 * ip)
+            f.add("</a>")
+            continue
+        nw, head, _ = box_parts(b["lines"], b["w"], pt, spt, ipt, isz, ip, lambda t, w, z: DG.text_h(t, w, z))
+        name = b["lines"][0][1]
+        nx = b["x"] + ip + (isz + 4 if isz else 0)
+        f.text(nx, b["y"] + it + max(0, (head - DG.text_h(name, nw, pt)) / 2), name, size=pt, weight=700, width=nw)
+        top = b["y"] + it + head + 2
+        for k, t in b["lines"][1:]:
+            if k == "id":   # ID は名前に読み替えない（表の行の ID と同じ字を見せる）
+                f.add(f'<text x="{b["x"] + ip:.1f}" y="{top + size[k] * 0.92:.1f}" font-size="{size[k]}" fill="{DG.M}">{DG.esc(t)}</text>')
+                top += size[k] * 1.3
+            else:
+                top += f.text(b["x"] + ip, top, t, size=size[k], fill=DG.M, width=b["w"] - 2 * ip)
+        if b.get("tag"):
+            tx, ty, tw, th = b["tag"]
+            f.add(DG.rect(tx, ty, tw, th, fill=DG.BG, stroke=DG.BD, sw=0.8, rx=2))
+            f.add(f'<text x="{tx + tw / 2:.1f}" y="{ty + th / 2 + ipt * 0.36:.1f}" font-size="{ipt}" text-anchor="middle" '
+                  f'fill="{DG.M}">{DG.esc(n["id"])}</text>')
+        f.add("</a>")
+        ic = n.get("icon")
+        if isz and ic and ic.get("file"):
+            f.add(DG.icon_svg(ic, b["x"] + ip, b["y"] + it, IS))
+        elif isz and ic:
+            f.add(DG._person(b["x"] + ip + IS / 2, b["y"] + it + IS * 0.62))
+    for r in res["routes"]:
+        if r["pts"]:
+            f.arrow(r["pts"], color=DG.T, marker="aT", sw=1.3)
+    for lb in res["labels"]:   # 地の色で塗る（区画の線にかかる名前でも読める）
+        f.add(DG.rect(lb["x"] + 2, lb["y"] + 0.5, lb["w"] - 4, lb["h"] - 1, fill=DG.BG, stroke="none", sw=0, rx=2))
+        if _is_id(lb["text"]):   # ID は言い換えずに描く
+            f.add(f'<text x="{lb["x"] + lb["w"] / 2:.1f}" y="{lb["y"] + 1.5 + lay["ipt"] * 0.92:.1f}" font-size="{lay["ipt"]}" text-anchor="middle" '
+                  f'fill="{DG.T}">{DG.esc(lb["text"])}</text>')
+        else:
+            f.text(lb["x"] + lb["w"] / 2, lb["y"] + 1.5, lb["text"], size=lay["ipt"], fill=DG.T, anchor="middle")
+    H = lay["h"] + 10
+    f.text(0, H, legend_text(m, lay["zmerge"]), size=10.5, fill=DG.M, width=W)
+    H += DG.text_h(legend_text(m, lay["zmerge"]), W, 10.5) + 6
+    n_el = sum(1 for b in lay["boxes"] if not b["copy"])
+    return f.wrap(max(W, lay["w"]), H, f"クラウドの構成図。要素 {n_el} 個の置き場所と、通信の流れ {len(m['flows'])} 本を示す。",
+                  purpose=purpose, detail=detail, notes=notes_of(res, m), fig_id="fig-cloud" + ("-design" if m["detail"] else ""))
+
+
+# ---------------------------------------------------------------- スライド（tools/render_slides.py の type: cloud_overview）
+_PNG: dict = {}
+
+
+def _png(rel: str):
+    """templates/icons の SVG を PNG にする（pymupdf が無ければ None。アイコン無しで描く）。"""
+    try:
+        import pymupdf
+    except ImportError:
+        return None
+    root = pathlib.Path(__file__).resolve().parent.parent / "templates" / "icons"
+    if "dir" not in _PNG:
+        _PNG["dir"] = pathlib.Path(tempfile.mkdtemp(prefix="gn-cloud-icons-"))
+    out = _PNG["dir"] / (pathlib.Path(rel).stem + ".png")
+    if not out.exists():
+        try:
+            doc = pymupdf.open(str(root / rel))
+            doc[0].get_pixmap(dpi=144, alpha=True).save(str(out))
+        except Exception:
+            return None
+    return out
+
+
+def slide_build(m: dict, RS, w_emu: int, room_emu: int) -> dict:
+    """スライドの配置（pt）。字は箱の字（style.yaml の box）から 0.5pt ずつ 8pt まで下げる。"""
+    from pptx.util import Pt
+    E = 12700
+
+    def measure(t, wpt, size):   # 幅は 1 割狭く見積もる（LibreOffice・PowerPoint は見積もりより早く折り返すことがある）
+        return RS.text_h(t, int(max(wpt * 0.9, 8) * E), size, pad=0) / E
+
+    def textw(t, size):
+        return Pt(size) * RS.text_width_em(t) * 1.12 / E + 6
+
+    top = float(RS.SIZES["box"])
+    lo = float(getattr(RS, "CLOUD_MIN_PT", MIN_PT))
+    pts = [top - 0.5 * k for k in range(int((top - lo) * 2) + 1)]
+    return build(m, W=w_emu / E, pts=pts, room=room_emu / E, measure=measure, textw=textw, icons=True)
+
+
+def draw_slide(slide, res: dict, m: dict, x0: int, y0: int, RS) -> None:
+    """配置を図形にする。箱は「構成:ID」、線は「線:元→先（i/n）」、線の名前は「流れの名前:ID」（検査で線との重なりを見る）。"""
+    from pptx.util import Pt
+    E = 12700
+    lay = res["lay"]
+
+    def X(v):
+        return int(x0 + v * E)
+
+    def Y(v):
+        return int(y0 + v * E)
+
+    import diagrams as DG
+    groups = DG.icons().get("groups") or {}
+    IS = lay["icon"]
+    for fr in lay["frames"]:
+        st = {"cloud": dict(line=RS.INK, dash=False, line_w=1.25), "region": dict(line=RS.AI, dash=True, line_w=1.0),
+              "vpc": dict(line=RS.AI, dash=False, line_w=1.25), "zone": dict(line=RS.MUTED, dash=True, line_w=0.75),
+              "subnet": dict(line=RS.RULE, dash=False, line_w=0.75)}[fr["kind"]]
+        fill = None if fr["kind"] != "subnet" else (RS.PAPER if fr["area"] == "public" else RS.AI_TINT)
+        RS.box(slide, X(fr["x"]), Y(fr["y"]), int(fr["w"] * E), int(fr["h"] * E), "", fill=fill, name=f"区画:{fr['kind']}", **st)
+    for fr in lay["frames"]:   # 枠の札（枠の上の線にまたがる。白い地で線を隠す）
+        if fr.get("lab"):
+            lx, ly, lw, lh = fr["lab"]
+            RS.box(slide, X(lx), Y(ly), int(lw * E), int(lh * E), "", fill=RS.PAPER, line=None, name="区画の札")
+            gk = {"cloud": "aws_cloud", "region": "region", "vpc": "vpc"}.get(fr["kind"])
+            lx += 2
+            lw -= 2
+            if m["aws"] and gk and groups.get(gk) and _png(groups[gk]):
+                s = IS * 0.7
+                slide.shapes.add_picture(str(_png(groups[gk])), X(lx), Y(ly + (lh - s) / 2), int(s * E), int(s * E)).name = f"区画の印:{fr['kind']}"
+                lx += s + 2
+                lw -= s + 2
+            RS.textbox(slide, X(lx), Y(ly), int(lw * E), int(lh * E), fr["label"], pt=lay["spt"], bold=fr["kind"] != "zone",
+                       color=RS.INK if fr["kind"] != "zone" else RS.MUTED, anchor=RS.MSO_ANCHOR.MIDDLE, name="区画の名前")
+    for hd in lay["heads"]:
+        ls = hd["text"].split("\n")
+        RS.textbox(slide, X(hd["x"]), Y(hd["y"] - 1.5), int(hd["w"] * E), int((hd["h"] + 6) * E),
+                   [ls[0]] + ls[1:], pt=lay["spt"], bold=True, color=RS.INK, align=RS.PP_ALIGN.CENTER, name="区画の名前")
+    pt, spt, ipt, ip, it = lay["pt"], lay["spt"], lay["ipt"], lay["ip"], lay["it"]
+    size = {"name": pt, "sub": spt, "id": ipt}
+    M_LR, M_TB = 2.88, 1.44   # RS.textbox の余白（0.04in・0.02in）
+
+    def tbox(x, y, w, h, t, z, bold=False, muted=False, name=None):
+        RS.textbox(slide, X(x - M_LR), Y(y - M_TB), int((w + 2 * M_LR) * E), int((h + 2 * M_TB) * E), t, pt=z, bold=bold,
+                   color=RS.MUTED if muted else RS.INK, name=name)
+
+    def meas(t, w, z):
+        return RS.text_h(t, int(max(w * 0.9, 8) * E), z, pad=0) / E   # slide_build の measure と同じ見積もり
+
+    for b in lay["boxes"]:
+        n = b["node"]
+        ext = n["area"] in ("user", "external")
+        if b.get("stack"):   # すべてのゾーンに置く要素（ゾーンの帯をまとめたとき）: 後ろに重ねた箱
+            RS.box(slide, X(b["x"] + 4), Y(b["y"] + 4), int(b["w"] * E), int(b["h"] * E), "", fill=RS.PAPER, line=RS.AI, line_w=0.75,
+                   name=f"構成の重ね:{b['id']}")
+        RS.box(slide, X(b["x"]), Y(b["y"]), int(b["w"] * E), int(b["h"] * E), "", fill=RS.AI_TINT if n["area"] == "external" else RS.PAPER,
+               line=RS.INK if ext else RS.AI, line_w=1.0, name=f"構成:{b['id']}")
+        if b["copy"]:
+            tbox(b["x"] + ip, b["y"] + ip, b["w"] - 2 * ip, meas(b["lines"][0][1], b["w"] - 2 * ip, spt), b["lines"][0][1], spt, bold=True,
+                 muted=True, name=f"構成の字:{b['id']}")
+            continue
+        isz = IS if n.get("icon") else 0
+        nw, head, _ = box_parts(b["lines"], b["w"], pt, spt, ipt, isz, ip, meas)
+        name = b["lines"][0][1]
+        nh = meas(name, nw, pt)
+        tbox(b["x"] + ip + (isz + 4 if isz else 0), b["y"] + it + max(0, (head - nh) / 2), nw, nh, name, pt, bold=True, name=f"構成の字:{b['id']}")
+        top = b["y"] + it + head + 2
+        for k, t in b["lines"][1:]:
+            h = meas(t, b["w"] - 2 * ip, size[k])
+            tbox(b["x"] + ip, top, b["w"] - 2 * ip, h, t, size[k], muted=True, name=f"構成の字:{b['id']}")
+            top += h
+        if b.get("tag"):
+            tx, ty, tw, th = b["tag"]
+            RS.box(slide, X(tx), Y(ty), int(tw * E), int(th * E), [{"t": n["id"], "pt": ipt, "muted": True}], pt=ipt, fill=RS.PAPER,
+                   line=RS.RULE, line_w=0.5, name=f"構成の札:{b['id']}", inset=(0, 0, 0, 0))
+        ic = n.get("icon")
+        png = _png(ic["file"]) if isz and ic and ic.get("file") else None
+        if png:
+            slide.shapes.add_picture(str(png), X(b["x"] + ip), Y(b["y"] + it), int(IS * E), int(IS * E)).name = f"技術:{b['id']}"
+        elif isz and ic:   # 利用者: 人の形（render_slides の icon_items。描く関数 draw_layout で置く）
+            RS.draw_layout(slide, RS.icon_items("user", X(b["x"] + ip), Y(b["y"] + it), int(IS * E), f"人:{b['id']}"))
+    for r in res["routes"]:
+        f, ps = r["flow"], r["pts"]
+        if not ps:
+            continue
+        segs = list(zip(ps, ps[1:]))
+        for i, (p, q) in enumerate(segs):
+            last = i == len(segs) - 1
+            RS._seg(slide, (X(p[0]), Y(p[1])), (X(q[0]), Y(q[1])), arrow=last, color=RS.INK,
+                    name=f"線:{f['from']}→{f['to']}" + (f"（{i + 1}/{len(segs)}）" if len(segs) > 1 else ""))
+    for lb in res["labels"]:   # 白い地の上に置く（区画の線にかかる名前でも読める）。字の枠そのものを塗る
+        tb = RS.textbox(slide, X(lb["x"]), Y(lb["y"]), int(lb["w"] * E), int(lb["h"] * E), lb["text"], pt=lay["ipt"], color=RS.INK,
+                        align=RS.PP_ALIGN.CENTER, anchor=RS.MSO_ANCHOR.MIDDLE, name=f"流れの名前:{lb['flow']}")
+        sh = tb if tb is not None else slide.shapes[-1]
+        sh.fill.solid()
+        sh.fill.fore_color.rgb = RS.PAPER
+    _ = Pt
+
+
+def r_cloud(deck, root, sec, RS=None):
+    """クラウドの構成図の枚（冒頭の文は対応表の lead）。図の下に凡例の 1 行と、図に入らなかったものの注記。"""
+    import render_slides as _RS
+    RS = RS or _RS
+    pol = RS.load_yaml(root, sec["source"]) or {}
+    des = RS.load_yaml(root, sec["design"]) if sec.get("design") else None
+    m = model(pol, des)
+    n_el = len(m["nodes"]) if m else 0
+    title = RS._fill_title(sec.get("title", "クラウドの構成図"), [[]] * n_el, n_el)
+    if not m:
+        RS.missing_source_slide(deck, sec, [sec["source"]])
+        return
+    from pptx.util import Inches
+    s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
+    x, w = RS.MARGIN, RS.W - 2 * RS.MARGIN
+    y = RS.BODY_TOP + Inches(0.05)
+    leg = legend_text(m)
+    lh = RS.text_h(leg, w, RS.SIZES["note"])
+    res = slide_build(m, RS, w, RS.BODY_BOTTOM - lh - Inches(0.1) - y)
+    extra = notes_of(res, m)
+    if extra:   # 注記が増えた分だけ、図の高さを詰めて作り直す
+        note_t = leg + " " + "。".join(extra)
+        lh = RS.text_h(note_t, w, RS.SIZES["note"])
+        res = slide_build(m, RS, w, RS.BODY_BOTTOM - lh - Inches(0.1) - y)
+        extra = notes_of(res, m)
+    note_t = legend_text(m, res["lay"]["zmerge"]) + ("" if not extra else " " + "。".join(extra))
+    lh = RS.text_h(note_t, w, RS.SIZES["note"])   # 作り直しで注記が変わることがあるので、最後の文で測り直す
+    lay = res["lay"]
+    x0 = x + max(0, (w - int(lay["w"] * 12700)) // 2)
+    draw_slide(s, res, m, x0, y, RS)
+    RS.textbox(s, x, min(y + int(lay["h"] * 12700) + Inches(0.08), RS.BODY_BOTTOM - lh), w, lh, note_t, pt=RS.SIZES["note"],
+               color=RS.MUTED, name="凡例")

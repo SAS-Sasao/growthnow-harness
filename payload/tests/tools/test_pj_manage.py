@@ -303,12 +303,14 @@ def test_客先レビューの指摘は成果物ごとのレビュー指摘表�
     import review_sheet
     assert pm.FINDING_STATES == tuple(review_sheet.STATUSES)                      # 状態は台帳の対応ステータスと同じ
     assert pm.FINDING_COLUMNS == [c[1] for c in review_sheet.COLS]                # 記載する項目は台帳の列の見出しと同じ
+    assert pm.FINDING_HEADER == [h[1] for h in review_sheet.HEAD_FIELDS]          # ヘッダの欄も台帳と同じ（2026-12-21）
     plan = _plan()
     plan["meetings"] = [{"name": "要件定義の定例"}, {"name": "ステアリング会議"}]
     assert [r["step"] for r in pm.section_rows("findings", "flow", plan)] == ["起票", "回答・修正", "客先の確認", "完了"]
     rows = {r["_item"]: r["_text"] for r in pm.section_rows("findings", "_mledger", plan)}
     assert rows["台帳"] == "レビュー指摘表（Excel）" and rows["成果物"] == "DOC-P15" and "対応しない" in rows["状態"]
     assert rows["置き場所"] == "成果物ごとに 1 ファイル。共有の場（SharePoint。PJ のサイト）で発注元と回す"   # オーナーの決め（12-20 夜）。場の名前は文書管理の place
+    assert rows["ヘッダの欄（表の上）"].startswith("レビュー者（発注元）・起票日") and "発注元" in rows["書く側の色"]
     assert "雛形" in rows["リポジトリと取り込み"] and "台帳の確認（" in rows["リポジトリと取り込み"] and "レビュー指摘の集計" in rows["リポジトリと取り込み"]
     plan2 = copy.deepcopy(plan)
     plan2["management"]["documents"] = {}   # 場の名前が無ければ「SharePoint 等」
@@ -316,7 +318,7 @@ def test_客先レビューの指摘は成果物ごとのレビュー指摘表�
         "成果物ごとに 1 ファイル。共有の場（SharePoint 等）で発注元と回す"
     part4 = render.body_html("docs/01-requirements/04-plan/plan.yaml", plan, part={"keys": ["management"]})
     text = re.sub(r"<[^>]+>", " ", part4)
-    for t in ("客先レビューの指摘", "レビュー指摘表（Excel）", "DOC-P15", "客先の確認", "完了確認日", "残り（完了・対応しない以外の指摘）が 0 件",
+    for t in ("客先レビューの指摘", "レビュー指摘表（Excel）", "DOC-P15", "客先の確認", "ヘッダの完了日", "残り（完了・対応しない以外の指摘）が 0 件",
               "WBS とのつながり", "要件定義の定例"):
         assert t in text, t
     for t in ("GitHub", "Issues"):

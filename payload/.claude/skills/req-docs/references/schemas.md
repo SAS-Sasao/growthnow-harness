@@ -1093,8 +1093,8 @@ policy:
   reasons: [二重入力を避ける]        # この方式にする理由
 targets: [{kind: データ, what: マスタと取引, how: 取り出して変換し取り込む, note: ""}]   # kind はデータ・業務・システム・利用者
 data_policy: 件数と金額で突き合わせる
-data:                                # 移すデータ（図の左右の箱）
-  - {name: 商品のマスタ, source: いまのパッケージ, count: "45,000", when: 先に移す, owner: [SH-15],
+data:                                # 移すデータ（図の左右の箱）。id は設計の移行設計書（DOC-D04）のまとまりが指す（無いと Z5）
+  - {id: MP-01, name: 商品のマスタ, source: いまのパッケージ, count: "45,000", when: 先に移す, owner: [SH-15],
      transform: 分類の欄を足す, cleansing: 販売をやめた商品は移さない, verify: 件数の突き合わせ}   # クレンジングしないときは「しない」と理由
 rehearsals: [{name: 1 回目, date: 2027-11-13〜14, scope: 全データ, purpose: 手順が通るか, criteria: 件数の差の理由が分かる}]
 cutover:
@@ -1118,6 +1118,7 @@ after: [{what: 1 週間の受注と請求, how: 件数を比べる, who: 経理,
   - Z4 品質の目標の中身（3 つの節が空かどうかは Z1 の記載事項 7.2〜7.4 が見る。案件の記載事項の写しが古くその項目が無いときは Z4 が言う）。（警告。`--release req` ではエラー）: 障害の割合に結合テスト・総合テストの行が無い・上限に % が無い・合格率の目標か最低ラインに % が無い・業務に影響の無い不合格と見なす重要度が無い。（エラー）: 最低ラインが目標より高い・その重要度が重要度の表に無いか「フェーズゲートを通さない」になっている・非機能の指標が要件の原本に無い ID を指す。（警告）: 密度・根拠の欠け・重要度の表で通す重要度が業務に影響の無い不合格に入っていない・標準の 6 指標の欠け・要件に無い指標に理由が無い・非機能要件でない ID・総合テストの観点の無い指標
 - 総合テストの観点表の No（Excel と HTML）は観点の並びの番号で、非機能の品質の表が「No.18」の形で指す
 - 全体テスト計画書の品質の目標の節は 4 つ（品質の目標の要約とそのほかの指標・障害の割合と密度・テストの合格率とフェーズゲートの判定・非機能の品質）。PJ 計画書の PJ の目標の表の下には、この要約と全体テスト計画書への参照の 1 文が自動で付く（`plan_docs.quality_note`）
-- 手で見るとき: `uv run python tools/plan_docs.py --check [test|migration]`（検査）・`uv run python tools/plan_docs.py test`（節を Markdown で出す）
+- 移行計画から下（基本設計の移行設計書 DOC-D04・データ移行の対応表 DOC-D10、詳細設計の移行ツール設計書 DOC-D27）は設計チームが書く。形は design-docs の `schemas.md`「移行の設計」、検査は Z5（設計の原本がある案件だけ。`--release spec` ではエラー）
+- 手で見るとき: `uv run python tools/plan_docs.py --check [test|migration|migdesign]`（検査）・`uv run python tools/plan_docs.py test`（節を Markdown で出す）
 - 見本: 最小の例は `tests/tools/test_plan_docs.py` の `TEST`・`MIG`
 

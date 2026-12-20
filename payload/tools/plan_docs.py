@@ -28,6 +28,7 @@ import pathlib
 import re
 import sys
 
+import mig_design as MD  # 移行設計書（DOC-D04）の節と検査（同じ tools/ の下）
 import yaml
 
 TEST_FILE = "docs/01-requirements/04-plan/test-plan.yaml"
@@ -142,7 +143,8 @@ MIG_SECTIONS: list[dict] = [
     {"key": "data", "title": "データ移行",
      "read": "移すデータごとに、移行元・件数・いつ移すか、変換・クレンジング・検証の方法を決める。上の表で量をつかみ、下の表で確かめ方を見る",
      "texts": [("data_policy", None)], "lists": [],
-     "tables": [("data", "移すデータと件数", [("name", "データ"), ("source", "移行元"), ("count", "件数"), ("when", "いつ移す"), ("owner", "取り出す人")]),
+     "tables": [("data", "移すデータと件数", [("name", "データ"), ("source", "移行元"), ("count", "件数"), ("when", "いつ移す"), ("owner", "取り出す人"),
+                                         ("id", "ID")]),
                 ("data", "変換・クレンジング・検証", [("name", "データ"), ("transform", "変換"), ("cleansing", "クレンジング"),
                                                 ("verify", "検証の方法")])]},
     {"key": "rehearsals", "title": "移行リハーサル",
@@ -184,12 +186,13 @@ KINDS = {
                   "checklist": "templates/checklists/migration-plan.yaml", "code": "Z3",
                   "keys": {"meta", "policy", "targets", "data_policy", "data", "rehearsals", "cutover", "fallback", "team", "risks",
                            "after"}},
+    "migdesign": MD.KIND,   # 移行設計書（DOC-D04。設計チーム。tools/mig_design.py）
 }
 FILE_KIND = {pathlib.PurePosixPath(v["file"]).name: k for k, v in KINDS.items()}
 TITLES = {k: {s["key"]: s["title"] for s in v["sections"]} for k, v in KINDS.items()}
 TITLES_TEST = TITLES["test"]
 PERSON_COLS = {"who", "owner", "author", "approver", "to"}   # 人の列（表の升では呼び名にする）
-ID_COLS = {"要件の ID"}   # ID だけの列。HTML と Excel は右の細い列に出し、スライドは要件の名前の列だけにする（名前に置き換わって重なるため）
+ID_COLS = {"要件の ID", "ID"}   # ID だけの列。HTML と Excel は右の細い列に出し、スライドは要件の名前の列だけにする（名前に置き換わって重なるため）
 
 
 def _s(v) -> str:
@@ -460,6 +463,8 @@ def _derived(kind: str, key: str, doc: dict, data: dict | None, name) -> list[di
 
 
 def table_rows(kind: str, path: str, doc: dict, data: dict | None = None, name=None) -> list[dict]:
+    if kind == "migdesign" and path.startswith("_"):
+        return MD.derived(path, doc, data) or []
     if path.startswith("_") or (kind == "migration" and path == "cutover.steps"):
         return _derived(kind, path, doc, data, name)
     return _rows(at(doc, path))
@@ -709,9 +714,19 @@ def _cutover_key(v) -> tuple | None:
 
 
 def check(kind: str, doc, release: str | None = None, checklist: dict | None = None, data: dict | None = None,
-          exists: bool = True) -> list[tuple[str, str, str]]:
-    """[(level, code, msg)]。kind は test（Z1・Z2）か migration（Z3）。exists=False は原本が無い（警告。--release req ではエラー）。"""
+          exists: bool = True, design_started: bool = False) -> list[tuple[str, str, str]]:
+    """[(level, code, msg)]。kind は test（Z1・Z2・Z4）か migration（Z3）か migdesign（Z5。移行設計）。
+    exists=False は原本が無い（警告。--release req ではエラー。移行設計は設計の原本があるときだけ言い、--release spec でエラー）。"""
     k = KINDS[kind]
+    if kind == "migdesign":
+        out = MD.check(doc, data, release, exists=exists, design_started=design_started)
+        if exists and isinstance(doc, dict) and doc:
+            soft = "error" if release == "spec" else "warn"
+            for it in (checklist or {}).get("items") or []:
+                if int(it.get("level", 1)) >= 2 and (it.get("key") or it.get("keys")) and not item_filled(doc, it):
+                    extra = f"（全行に「{it.get('field_label') or it['field']}」）" if it.get("field") else ""
+                    out.append((soft, MD.CODE, f"移行設計の記載事項「{it.get('chapter', '')} {it['name']}」が空{extra}。書く所: {it.get('key') or '・'.join(it.get('keys'))}"))
+        return out
     code, title = k["code"], k["title"]
     strict = release == "req"
     soft = "error" if strict else "warn"
@@ -803,18 +818,22 @@ def _load(root: pathlib.Path, rel: str):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
-    ap.add_argument("kind", nargs="?", choices=list(KINDS), help="test か migration（--check で省くと両方。節を出すときの既定は test）")
+    ap.add_argument("kind", nargs="?", choices=list(KINDS), help="test か migration か migdesign（--check で省くと全部。節を出すときの既定は test）")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--release", choices=["req", "spec"])
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
     data = {s: _load(root, f"docs/01-requirements/{d}/{s}.yaml")
             for d, s in (("02-business", "business-requirements"), ("03-system", "nonfunctional-requirements"))}
+    data |= {"migration-plan": _load(root, MIG_FILE), "test-plan": _load(root, TEST_FILE), "migration-mapping": _load(root, MD.MAP_FILE),
+             "migration-tools": _load(root, MD.TOOLS_FILE), "integration-tests": _load(root, "docs/02-design/06-tests/integration-tests.yaml"),
+             "_entities": MD.load_entities(root)}   # 移行設計（migdesign）が読む
+    started = any(p.name != pathlib.PurePosixPath(MD.FILE).name for p in (root / "docs/02-design").rglob("*.yaml")) if (root / "docs/02-design").is_dir() else False
     if a.check:
         res = []
         for kind in ([a.kind] if a.kind else list(KINDS)):
             doc = _load(root, KINDS[kind]["file"])
-            res += check(kind, doc or {}, a.release, load_checklist(root, kind), data, exists=doc is not None)
+            res += check(kind, doc or {}, a.release, load_checklist(root, kind), data, exists=doc is not None, design_started=started)
         for lv, code, msg in res:
             print(f"{'エラー' if lv == 'error' else '警告'} {code} {msg}")
         return 1 if any(lv == "error" for lv, _, _ in res) else 0

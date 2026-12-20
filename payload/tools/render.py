@@ -40,6 +40,7 @@ import sys
 import yaml
 
 import design_books as DB
+import mig_design
 import diagrams
 import doc_map
 import estimate
@@ -2425,6 +2426,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     global DESIGN   # 設計の一覧と個別の設計書（tools/design_books.py。オーナー 2026-12-20）
     DESIGN = DB.Model(root, catalog, project, place)
     base_data["_design"] = DESIGN   # 設計の図（画面遷移図・ER 図・データフロー）が読む
+    base_data["_entities"] = mig_design.load_entities(root)   # 移行設計書の対応の表（tools/mig_design.py）
     figs: dict[str, int] = {}
     # 置き場所を決める（ID のリンクは、全部の頁を作った後で resolve_links が張る）
     slide_maps = {}

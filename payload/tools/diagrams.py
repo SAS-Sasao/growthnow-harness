@@ -4519,11 +4519,64 @@ def fig_cutover(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) 
 
 
 
-FILE_WORDS.update({"test-plan": "全体テスト計画", "migration-plan": "移行計画"})
+def fig_mig_tools(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """移行ツールの構成（移行設計書 DOC-D04。tools/mig_design.py）: いまのシステム → 抽出 → 変換 → 投入 → 新しいシステム の段に
+    ツールを並べ、照合のツールは下の段で両端を突き合わせる。"""
+    import mig_design as MD
+    lanes = MD.tools_model(data.get("migration-design") or {})
+    if not any(ln["tools"] for ln in lanes):
+        return missing("移行ツールの構成", "移行設計に移行ツール（tools）が無い")
+    f = Fig("migt", doc_id)
+    W, EW, GAP = 980, 120, 26
+    flow = [ln for ln in lanes if ln["kind"] != "照合"]
+    check = next((ln for ln in lanes if ln["kind"] == "照合"), {"tools": []})
+    LW = (W - 2 * EW - GAP * (len(flow) + 1)) / len(flow)
+    f.text(0, 4, "移行ツールの構成（抽出 → 変換 → 投入、照合で突き合わせる）", size=14, weight=700)
+    y0 = 36
+
+    def lane_h(ts):
+        return 30 + sum(max(36, box_need(t["name"], LW - 16, size=11)) + 8 for t in ts) + 4 if ts else 70
+    H0 = max([lane_h(ln["tools"]) for ln in flow] + [110])
+    f.box(0, y0 + H0 / 2 - 30, EW, 60, "いまのシステム", size=11.5, fill=BG2, stroke=T)
+    f.box(W - EW, y0 + H0 / 2 - 30, EW, 60, "新しいシステム", size=11.5, fill=SYSF, stroke=AC)
+    xs = []
+    for i, ln in enumerate(flow):
+        x = EW + GAP + i * (LW + GAP)
+        xs.append(x)
+        f.add(rect(x, y0, LW, H0, fill=BG, stroke=BD, rx=8))
+        f.text(x + LW / 2, y0 + 6, ln["kind"], size=12.5, weight=700, anchor="middle", width=LW - 12)
+        yy = y0 + 30
+        if not ln["tools"]:
+            f.text(x + LW / 2, yy + 8, "ツールが無い", size=11, fill=M, anchor="middle", width=LW - 12)
+        for t in ln["tools"]:
+            h = max(36, box_need(t["name"], LW - 16, size=11))
+            f.box(x + 8, yy, LW - 16, h, t["name"], size=11, fill=BG2, stroke=AC, title=f"{t['name']}（{t['id']}）")
+            yy += h + 8
+    mid = y0 + H0 / 2
+    pts = [EW] + [v for x in xs for v in (x, x + LW)] + [W - EW]
+    for a, b in zip(pts[0::2], pts[1::2]):
+        f.arrow([(a, mid), (b - 2, mid)], color=AC, marker="aA", sw=1.6)
+    H = y0 + H0 + 24
+    if check["tools"]:
+        names = "・".join(t["name"] for t in check["tools"])
+        ch = max(40, box_need(names, W - 2 * EW - 40, size=11.5, sub="照合"))
+        f.box(EW + 20, H, W - 2 * EW - 40, ch, names, sub="照合", size=11.5, fill=BG2, stroke=AC)
+        f.arrow([(EW / 2, y0 + H0 / 2 + 30), (EW / 2, H + ch / 2), (EW + 18, H + ch / 2)], color=M, marker="aA", sw=1.2, dash=True)
+        f.arrow([(W - EW / 2, y0 + H0 / 2 + 30), (W - EW / 2, H + ch / 2), (W - EW - 18, H + ch / 2)], color=M, marker="aA", sw=1.2,
+                dash=True)
+        H += ch + 20
+    H += f.legend(0, H, [("box", "移行ツール"), ("line", "データの流れ"), ("dashline", "照合で突き合わせる")], width=W)
+    n = sum(len(ln["tools"]) for ln in lanes)
+    return f.wrap(W, H, f"移行ツールの構成。{n} 本のツールを、抽出・変換・投入・照合の役割で並べる。", purpose=purpose, detail=detail,
+                  fig_id="fig-mig-tools")
+
+
+FILE_WORDS.update({"test-plan": "全体テスト計画", "migration-plan": "移行計画", "migration-design": "移行設計"})
 KINDS.update({   # 全体テスト計画・移行計画の図（tools/plan_docs.py）
     "v_model": ("テストの V 字", fig_v_model, ("test-plan",)),
     "migration": ("移行の全体像", fig_migration, ("migration-plan",)),
     "cutover": ("切り替えのタイムライン", fig_cutover, ("migration-plan",)),
+    "mig_tools": ("移行ツールの構成", fig_mig_tools, ("migration-design",)),
 })
 
 def render_figure(kind: str, data: dict, *, doc_id: str = "", of: str | None = None,

@@ -48,7 +48,13 @@
      業務に影響の無い不合格と見なす重要度が無い（警告。--release req ではエラー）・最低ラインが目標より高い・
      その重要度が重要度の表に無いか「フェーズゲートを通さない」になっている・非機能の指標が要件の原本に無い ID を指す（エラー）・
      密度・根拠の欠け・標準の非機能の指標（画面の応答・バッチ・稼働率・計画停止・RTO・RPO）の欠け・要件に無い指標・
-     総合テストの観点の無い指標（警告）
+     総合テストの観点の無い指標（警告）/
+     Z5 移行設計（docs/02-design/08-migration/。tools/mig_design.py）: 原本が無い（ほかの設計の原本があるとき警告。--release spec ではエラー）・
+     移行計画のデータの行に ID（MP-NN）が無いか、受け持つ移行のまとまりが無い・まとまりに件数の見込みか抽出・変換・投入・照合のツールが無い・
+     検証か切り戻しが無い・対応表に行き先も対応しない理由も無い行・移行ツールの設計の欠け（警告。--release spec ではエラー）・
+     知らない ID（移行計画・エンティティ・属性・まとまり・ルール・コード・ツール）・移行ツールの役割が 4 つのどれでもない（エラー）・
+     全体テスト計画に移行リハーサルの段が無い・移行ツールを通す結合テストのシナリオ（migration）が無い（警告。--release spec ではエラー）・
+     方式やリハーサルの回数が移行計画と違う・エンティティの必須の属性に対応表の行が無い・移行リハーサルの終わりの条件に件数・金額が無い（警告）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
      E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
@@ -630,7 +636,7 @@ def check_integration_tests(repo: Repo, rep: Report):
                 rep.err("D6", where, f"{t.get('id')} のパターン「{p.get('name') or p.get('id')}」に期待値が無い")
             if empty(p.get("steps")):
                 rep.warn("D6", where, f"{t.get('id')} のパターン「{p.get('name') or p.get('id')}」に手順が無い")
-        if len(as_list(t.get("fn"))) < 2 and not as_list(t.get("interfaces")):
+        if len(as_list(t.get("fn"))) < 2 and not as_list(t.get("interfaces")) and not as_list(t.get("migration")):   # 移行ツールのつなぎは 1 機能でも結合
             rep.warn("D6", where, f"{t.get('id')} が機能を 1 つしかまたがない（1 機能だけなら単体テスト）")
         covered |= set(as_list(t.get("interfaces")))
     for itf in items_of(repo.d("interfaces.yaml")):
@@ -870,7 +876,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
              "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "subsystems",
              "v_model", "migration", "cutover", "design_screen_flow", "er", "data_flow",
-             "environments")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "environments", "mig_tools")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -1322,19 +1328,27 @@ def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
 
 
 def check_plan_docs(repo: "Repo", rep: Report, release: str | None):
-    """Z1・Z2 全体テスト計画と総合テストの観点 / Z3 移行計画 / Z4 品質の目標（tools/plan_docs.py の check）。
-    PJ 計画（plan.yaml）が無い案件（要件定義の前の段）は見ない。原本が無ければ警告（--release req ではエラー）。"""
+    """Z1・Z2 全体テスト計画と総合テストの観点 / Z3 移行計画 / Z4 品質の目標 / Z5 移行設計（tools/plan_docs.py の check）。
+    PJ 計画（plan.yaml）が無い案件（要件定義の前の段）は見ない。原本が無ければ警告（--release req ではエラー）。
+    移行設計（設計の原本）が無いのは、ほかの設計の原本があるときだけ警告（--release spec ではエラー）。"""
     import plan_docs
     plan = repo.r("plan.yaml")
     if not isinstance(plan, dict) or not plan:
         return
-    data = {k: repo.r(f"{k}.yaml") for k in ("business-requirements", "nonfunctional-requirements", "functional-requirements")}
+    data = {k: repo.r(f"{k}.yaml") for k in ("business-requirements", "nonfunctional-requirements", "functional-requirements",
+                                             "migration-plan")}
+    data["test-plan"] = repo.r("test-plan.yaml")
+    data |= {k: repo.d(f"{k}.yaml") for k in ("migration-mapping", "migration-tools", "integration-tests")}
+    data["_entities"] = repo.entities
+    design_started = any(n != "migration-design.yaml" for n in repo.design)   # 設計の原本がある（基本設計に入った）
     for kind, spec in plan_docs.KINDS.items():
         name = pathlib.PurePosixPath(spec["file"]).name
-        doc = repo.r(name)
+        design = spec["file"].startswith("docs/02-design/")
+        doc = repo.d(name) if design else repo.r(name)
         exists = isinstance(doc, dict) and bool(doc)
-        where = repo.rp(name)
-        for level, code, msg in plan_docs.check(kind, doc, release, plan_docs.load_checklist(repo.root, kind), data, exists=exists):
+        where = repo.dp(name) if design else repo.rp(name)
+        for level, code, msg in plan_docs.check(kind, doc, release, plan_docs.load_checklist(repo.root, kind), data, exists=exists,
+                                                design_started=design_started):
             (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 

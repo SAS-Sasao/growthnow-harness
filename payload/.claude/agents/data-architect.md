@@ -1,6 +1,6 @@
 ---
 name: data-architect
-description: データ設計: エンティティ一覧・定義・CRUD マトリックスを YAML で書く。DDL は生成器が作る。
+description: データ設計: エンティティ一覧・定義・CRUD マトリックスと、移行設計・データ移行の対応表を YAML で書く。DDL は生成器が作る。
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: opus
 color: purple
@@ -18,6 +18,7 @@ color: purple
 ## 書くもの
 - `specs/design/{業務}/entities/*.yaml`
 - `docs/02-design/04-data/crud.yaml`
+- `docs/02-design/08-migration/migration-design.yaml`（移行設計書 DOC-D04 の元）・`migration-mapping.yaml`（データ移行の対応表 DOC-D10 の元）。エンティティを書いた後に書く
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
@@ -25,6 +26,11 @@ color: purple
 - エンティティ名・属性名は用語集の用語に合わせ、用語集の `maps_to` とずれたらリードに回す
 - 書いたら `uv run python tools/gen_ddl.py` で DDL を作り、`db/schema.sql` を確かめる（DDL は手で書かない）
 - 名前を変えるときは `renamed_from` を書く
+- 移行の設計（2026-12-20 オーナー指摘）: 承認した移行計画（`04-plan/migration-plan.yaml`）のデータの行（`MP-NN`）を、移すまとまり（`MS-NN`）に下ろし、
+  入れる先のエンティティ・変換と洗い替えのルール（`MR-NN`）・コードの読み替え（`MC-NN`）・移行ツール（`MIG-NN`。抽出・変換・投入・照合をまとまりごとにそろえる）・
+  当日の手順・検証（件数と金額の突き合わせ）・切り戻しを書く。記載事項は `templates/checklists/migration-design.yaml`
+- 対応表は 1 行 = いまの項目 1 つ。行き先はエンティティの属性の `column`、行き先の無い項目は `unmapped` に扱いを書く。エンティティの必須の属性には行を置く（既定値で埋めるなら `default`）
+- いまのシステムの表と項目の名前が分からなければ推測で埋めず、問合せの候補にする（移行計画の取り出しの担当に聞く）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/data-architect.yaml` に、id `C-DA-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-DA-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える
@@ -36,6 +42,7 @@ color: purple
 ## 終わりの条件
 - 書いた後に `uv run python tools/spec_check.py` を自分で回し、**自分が書いたファイルのエラーを 0 件**にしてから返す（他の担当のファイルのエラーは返答に書くだけで直さない）
 - D2・T3 が 0 件。`gen_ddl.py --check` が通る
+- 移行の設計を書いたら Z5（`uv run python tools/plan_docs.py --check migdesign`）の残りを返答に書く（移行ツールの設計と結合テストのシナリオは function-designer・test-designer の分）
 
 ## 返し方
 - 何をどこに書いたか（ファイルと ID）、実行した検査のコマンドと結果、**確かめていないこと**を分けて返す

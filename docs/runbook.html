@@ -81,7 +81,7 @@ main{min-width:0}
 <li><a href="#s-5-2-回目以降-改訂">5. 2 回目以降（改訂）</a></li>
 <li><a href="#s-6-PoC">6. PoC</a></li>
 <li><a href="#s-6-5-文書の壁打ち-doc-talk">6.5 文書の壁打ち（/doc-talk）</a></li>
-<li><a href="#s-6-6-手で直した文書の取り込み-doc-import">6.6 手で直した文書の取り込み（/doc-import）</a></li>
+<li><a href="#s-6-6-手で直した文書-議事録-問合せの回答の取り込み-doc-import">6.6 手で直した文書・議事録・問合せの回答の取り込み（/doc-import）</a></li>
 <li><a href="#s-6-7-見積の単金-作業日数-算出-estimate">6.7 見積の単金・作業日数・算出（/estimate）</a></li>
 <li><a href="#s-7-汎用版を直したとき-sync-projects">7. 汎用版を直したとき（/sync-projects）</a></li>
 <li><a href="#s-7-5-Skill-の一覧">7.5 Skill の一覧</a></li>
@@ -614,7 +614,11 @@ main{min-width:0}
 </table>
 <p>テストへの置き方: 移行リハーサル（本番と同じ手順を通す）は全体テスト計画書のテストの段の 1 つで、出る条件に件数と金額の差を書く。移行ツールのつなぎ（抽出から照合まで）は結合テスト仕様書の <code>kind: 移行</code> のシナリオにし、どの移行ツールもどれかのシナリオで通す。ツール単体のテストは単体テスト仕様に入れる。WBS は <code>wbs_plan.py from-design</code> で、基本設計に移行設計・データ移行の対応表、詳細設計に移行ツール詳細設計書、実装に移行ツール、移行のフェーズに移行リハーサル（回ごと）の行が出る。spec_check の Z5 が、原本が無い・まとまりの無い移行計画のデータ・ツールの 4 つの役割の欠け・対応表の行き先も理由も無い行・移行ツールを通す結合テストが無い、を警告し、設計の承認（<code>--release spec</code>）ではエラーにする。知らない ID はいつもエラー</p>
 <p><strong>システム要件定義書には想定の画面一覧が出る</strong>（章「画面（想定）」）。原本は機能要件の <code>screens</code>（<code>SC-NN</code>・使う人・種類・端末・載る機能・状態は想定）。画面数（使う人ごと・端末ごと）の要約・図「使う人 → 画面 → 機能」・表が出る。設計の担当は SC の ID を引き継いで確定する。人が画面で使う機能がどの画面にも無ければ検査が警告する（V2）。</p>
-<p><strong>画面は画面一覧に一本化し、共通の画面を点検表で足す</strong>（2026-12-20）。機能要件の種類に「画面」は書かない（残っていれば検査 V3 が移し方を出す。移した行は <code>status: 削除</code> と <code>replaced_by</code> で残す）。機能要件の内訳は「機能要件 N 件: 機能・外部IF・データ・帳票。画面は想定 M（画面一覧）」と出る。画面は、業務の機能から起こした後に <code>templates/checklists/common-screens.yaml</code> の点検表（メニュー・検索と一覧・詳細の照会・マスタの一覧と保守・利用者と権限・通知・ログイン・操作の記録・取り込みの結果）で足す。要らないものは <code>screens_excluded</code> に理由を書く（無い画面と理由の無い除外は V3 の警告）。</p>
+<p><strong>画面は画面一覧に一本化し、共通の画面を点検表で足す</strong>（2026-12-20）。機能要件の種類に「画面」は書かない（残っていれば検査 V3 が移し方を出す。移した行は <code>status: 削除</code> と <code>replaced_by</code> で残す）。機能要件の内訳は「機能要件 N 件: 機能・外部IF・データ・帳票。画面は想定 M（画面一覧）」と出る。画面は、業務の機能から起こした後に <code>templates/checklists/common-screens.yaml</code> の点検表（メニュー・検索と一覧・詳細の照会・マスタの一覧と保守・利用者と権限・通知・ログイン・操作の記録・取り込みの結果・パスワードの再設定）で足す。要らないものは <code>screens_excluded</code> に理由を書く（無い画面と理由の無い除外は V3 の警告）。</p>
+<p><strong>アプリとして要る機能の抜けを、問合せ一覧に「提案」で出す</strong>（2026-12-20 夕。オーナー指摘「パスワードを忘れた人どうするのか記載がない」）。業務の機能から起こした機能要件には、パスワードの再設定・変更・ロック・ログアウト・エラーの画面・同時に更新したときの扱い・一覧の出力・ヘルプなど、アプリとして要るのに業務に出てこない機能が抜ける。fr-analyst が段 3 で点検表 <code>templates/checklists/common-functions.yaml</code> と共通の画面の点検表で抜けを見る。</p>
+<figure class="term term-shell" aria-label="ターミナルで実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/common_check.py list">uv run python tools/common_check.py list     <span class="cm"> # 抜けと当てはまった理由・提案の状態</span></span><span class="ln cmd" data-text="uv run python tools/common_check.py propose">uv run python tools/common_check.py propose  <span class="cm"> # 未提案の抜けを問合せの候補（種類「提案」）に書く</span></span><span class="ln cmd" data-text="uv run python tools/inquiries.py merge">uv run python tools/inquiries.py merge       <span class="cm"> # リードが INQ を振る</span></span></code></pre></figure>
+
+<p>候補は「パスワードを忘れた人が設定し直すと決めてありますが、そのための画面が画面一覧にありません。…画面を用意する案でよいですか？（代案: 管理者が仮のパスワードを発行し、画面は作らない）」の形で、推す案・代案・当てはまった理由が付く。回答で採用したら機能要件・画面一覧（値は非機能要件）に足し、不採用なら <code>functions_excluded</code>（画面は <code>screens_excluded</code>）に理由と INQ の ID を書く。出した提案は二重に出ない。残りは検査の V3・V4 が警告する。点検表に無い案件特有の抜けは、担当がふだんどおり問合せの候補に書く。</p>
 <p><strong>画面の遷移図が出る</strong>（2026-12-20）。画面の <code>to</code>（遷移先）を書くと実線、書かない画面は種類から推した遷移が破線と「推定」で出る。左からログイン → メニュー → 検索と一覧 → 照会 → 登録・更新 の順。HTML は SVG（拡大できる）、スライドは図形（メニューごとに枚を分ける）、Excel は「画面の遷移」のシート。線は箱を横切らない。</p>
 <p><strong>機能要件は業務単位で並ぶ</strong>（2026-12-20）。HTML・スライド・Excel の機能要件の表は 業務 → 機能 → 処理概要 の順。業務は 機能 → 根拠の業務要件 → 業務 でたどる。複数の業務にまたがる機能は業務の欄に全部の業務を書き、HTML の業務の絞り込みと Excel の業務ごとの ● の列のどれで絞っても出る。</p>
 <p><strong>システム要件定義書の Excel</strong>（2026-12-20）。シートは 機能要件（業務単位・業務ごとの ● の列）・画面一覧・画面の遷移・状態（業務・対象・遷移元・遷移先・きっかけ・判断・条件・誰が・関わる機能。業務と対象のプルダウン）・出典と生成。状態の図は業務要件定義書に残し、その注記に「詳細は システム要件定義書（Excel）の状態のシート」と出る。関わる機能は遷移の <code>fn</code>、無ければ推したもの（「推定」）。</p>
@@ -888,7 +892,7 @@ main{min-width:0}
 <p>汎用版の担当は、案件から要望を集めて汎用版を直し、<code>/sync-projects</code> で戻す。</p>
 <figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python bin/collect_feedback.py">uv run python bin/collect_feedback.py          <span class="cm"> # 未対応の要望を案件ごとに並べる</span></span><span class="ln cmd" data-text="uv run python bin/collect_feedback.py --all --json">uv run python bin/collect_feedback.py --all --json</span></code></pre></figure>
 
-<h2 id="s-6-6-手で直した文書の取り込み-doc-import">6.6 手で直した文書の取り込み（<code>/doc-import</code>）</h2>
+<h2 id="s-6-6-手で直した文書-議事録-問合せの回答の取り込み-doc-import">6.6 手で直した文書・議事録・問合せの回答の取り込み（<code>/doc-import</code>）</h2>
 <p>人が PowerPoint・Excel（HTML・Word も）で直接直した文書は、そのままでは次の作り直しで消える（生成物は原本の YAML から毎回作り直すため）。直した文書を決まった置き場所に置き、<code>/doc-import</code> で直しを原本の YAML に戻してから全文書を作り直す。同じ項目を使う他の文書（HTML・Excel・別の文書のスライド）にも直しが出る。</p>
 <figure class="file"><div class="file-bar"><span>流れ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="人が直した文書を deliverables/_incoming/ に置く（生成したときの名前のまま。例 DOC-R02_システム要件定義書.pptx）">人が直した文書を deliverables/_incoming/ に置く（生成したときの名前のまま。例 DOC-R02_システム要件定義書.pptx）</span><span class="ln" data-text="  → /doc-import: 取り込みの案（文書の場所 → 原本の項目 → 前と後）を見せる">  → /doc-import: 取り込みの案（文書の場所 → 原本の項目 → 前と後）を見せる</span><span class="ln" data-text="  → 人が承認（候補が複数の差は人が選ぶ。取り込めない差は原本か /doc-talk で直す）">  → 人が承認（候補が複数の差は人が選ぶ。取り込めない差は原本か /doc-talk で直す）</span><span class="ln" data-text="  → 原本の YAML に書き戻す → render.py で全文書を作り直す → spec_check・render --check・visual_check">  → 原本の YAML に書き戻す → render.py で全文書を作り直す → spec_check・render --check・visual_check</span><span class="ln" data-text="  → 置いた文書と案を deliverables/_incoming/done/{日時}/ に移す → コミット → ドラフトの PR">  → 置いた文書と案を deliverables/_incoming/done/{日時}/ に移す → コミット → ドラフトの PR</span></code></pre></figure>
 
@@ -922,6 +926,16 @@ main{min-width:0}
 <li>どの項目に戻すかは、文字の一致に、同じ行・図形の ID と名前・表の列の見出し・その文書の元の YAML かを重ねて決める（生成器は「どの項目から作ったか」を記録していない）。人の呼び名・文の中の名前は、元の項目（役割・短い名前）に戻す。ID は書き換えない</li>
 <li>書き戻しは値の文字の範囲だけを置き換える（コメント・並び・書き方は残る）。誰が直したかは原本には書かず、<code>done/{日時}/plan.md</code>（文書のプロパティの最終更新者か <code>--by</code>）と PR の本文に残す</li>
 <li><code>_incoming/</code> は名前が <code>_</code> で始まるので Pages に出ない。render.py・visual_check も生成物として扱わない</li>
+</ul>
+<p><strong>議事録と問合せの回答もここから取り込む</strong>（2026-12-20）。人が置くものは全部 <code>deliverables/_incoming/</code> の下に揃え、<code>/doc-import</code> がフォルダの種類で振り分ける（直下は手で直した文書、<code>minutes/</code> は議事録〈.md・.txt・.docx・.pdf〉、<code>inquiries/</code> は客先が回答を書いて返した問合せ一覧の Excel、<code>review/</code> はレビュー指摘表）。要件定義の PR がマージされた後でも、置けば取り込める。</p>
+<figure class="file"><div class="file-bar"><span>流れ（議事録・問合せの回答）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="議事録・回答の入った問合せ一覧の Excel を _incoming/minutes/・inquiries/ に置く">議事録・回答の入った問合せ一覧の Excel を _incoming/minutes/・inquiries/ に置く</span><span class="ln" data-text="  → render.py --check（前の生成物が原本と合っていること）">  → render.py --check（前の生成物が原本と合っていること）</span><span class="ln" data-text="  → tools/intake.py: 案（out/intake/plan.md）">  → tools/intake.py: 案（out/intake/plan.md）</span><span class="ln" data-text="      問合せの回答（INQ 番号で対応づける。回答・回答日・回答者・どこから）">      問合せの回答（INQ 番号で対応づける。回答・回答日・回答者・どこから）</span><span class="ln" data-text="      影響の候補（根拠あり。問合せの止まるもの・問合せを指す行・文が名指しした行。書き換えない）">      影響の候補（根拠あり。問合せの止まるもの・問合せを指す行・文が名指しした行。書き換えない）</span><span class="ln" data-text="      確かめた（変えない）（参照しているだけ・名前が出るだけ）">      確かめた（変えない）（参照しているだけ・名前が出るだけ）</span><span class="ln" data-text="      新しい問合せの候補・決まったこと・宿題・入力の整理・知らせ（客先が足した行と列など）">      新しい問合せの候補・決まったこと・宿題・入力の整理・知らせ（客先が足した行と列など）</span><span class="ln" data-text="  → 人が確かめる（plan.json の status を ok / skip、当てられない回答は inq に INQ 番号）">  → 人が確かめる（plan.json の status を ok / skip、当てられない回答は inq に INQ 番号）</span><span class="ln" data-text="  → tools/intake.py --apply --plan out/intake/plan.json">  → tools/intake.py --apply --plan out/intake/plan.json</span><span class="ln" data-text="      問合せ一覧の回答・決定の記録・課題管理簿・入力の整理・候補（merge で INQ）だけを書く。狙った値以外が変わっていないかを確かめる">      問合せ一覧の回答・決定の記録・課題管理簿・入力の整理・候補（merge で INQ）だけを書く。狙った値以外が変わっていないかを確かめる</span><span class="ln" data-text="      作り直しの前後を比べ、変わった生成物が「書いた原本を使う文書」だけか（理由の無い変化 0 件）を確かめる">      作り直しの前後を比べ、変わった生成物が「書いた原本を使う文書」だけか（理由の無い変化 0 件）を確かめる</span><span class="ln" data-text="  → 置いたものと案を _incoming/done/{日時}/{種類}/ に移す → 新しいブランチと PR（本文に取り込んだ件数・変わった問合せ・案のまま残したもの）">  → 置いたものと案を _incoming/done/{日時}/{種類}/ に移す → 新しいブランチと PR（本文に取り込んだ件数・変わった問合せ・案のまま残したもの）</span></code></pre></figure>
+
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（Skill の中で回すもの））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（Skill の中で回すもの）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/intake.py --init">uv run python tools/intake.py --init           <span class="cm"> # 置き場所（minutes/・inquiries/）と説明（README）を作る</span></span><span class="ln cmd" data-text="uv run python tools/intake.py">uv run python tools/intake.py                  <span class="cm"> # 取り込みの案を out/intake/plan.md・plan.json に出す（原本は変えない）</span></span><span class="ln cmd" data-text="uv run python tools/intake.py --apply --plan out/intake/plan.json">uv run python tools/intake.py --apply --plan out/intake/plan.json  <span class="cm"> # 人が確かめた案で書き、作り直し、done/ に移す</span></span></code></pre></figure>
+
+<ul>
+<li>書き換えるのは影響の根拠を示せる項目だけ（オーナー 2026-12-20「何でもかんでも更新すればいいわけではない。あくまでも影響がある個所を更新」）。問合せの回答を受けて要件をどう直すかは、案の「影響の候補」を見て人・<code>/doc-talk</code>・担当のチームが決める</li>
+<li>問合せ一覧の Excel には回答・回答日・回答者の列がある。客先が列や行を足していたら案の「知らせ」に出る（足した行は問合せの候補になる）</li>
+<li>議事録は「日時: 」の行と「確認事項」「要望」「決定事項」「宿題」の見出しで分ける。見出しの無い発言は、問合せの番号か問いの名前（「…」）があれば回答として扱い、無ければ取り込まない</li>
 </ul>
 <h2 id="s-6-7-見積の単金-作業日数-算出-estimate">6.7 見積の単金・作業日数・算出（<code>/estimate</code>）</h2>
 <p>見積の費用を、規模（画面数・機能数・帳票数・外部 IF 数など）× 規模の単位あたりの日数 × 単金 で出し直すときは <code>/estimate</code> を起動する。チームは編成しない（既定の上限は 30 分）。</p>
@@ -1078,7 +1092,7 @@ main{min-width:0}
 <tr>
 <td><code>/doc-import</code></td>
 <td>○</td>
-<td>人が手で直した文書（<code>deliverables/_incoming/</code> に置く）の直しを原本の YAML に取り込み、全文書を作り直して PR に積む</td>
+<td>取込の入口。<code>deliverables/_incoming/</code> に置いた手で直した文書・議事録・回答の入った問合せ一覧の Excel を原本の YAML に取り込み、全文書を作り直して PR に積む（マージの後でも）</td>
 <td>§6.6</td>
 </tr>
 <tr>

@@ -163,10 +163,12 @@ def mgmt_default(skey: str, plan: dict) -> dict:
                    "その成果物の台帳の残りが 0 件になったら完了",
             "review": f"{reg}で、成果物ごとの台帳の残り（完了・対応しない以外）の件数と、レビューと修正にかけた工数を見る",
             # 台帳は共有の場（SharePoint 等）で発注元と回す（オーナーの決め 2026-12-20 夜）。共有の場は文書管理のレビューの依頼の場所と同じと見なす
-            "ledger": {**ledger, "where": (f"成果物ごとに 1 ファイル。共有の場（{_s(place.get('name'))}）で発注元と回す" if _s(place.get("name"))
-                                           else "成果物ごとに 1 ファイル。共有の場（SharePoint 等）で発注元と回す"),
-                       "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、"
-                                 "ハーネスが確認（欠け・未回答・列のずれなど）と集計をする",
+            # 取り込みの置き場所は固定のパス（deliverables/_incoming/review/。原本に持たない）、確認は review_sheet の「台帳の確認」（night-wbs）
+            "ledger": {**ledger, "where": "成果物ごとに 1 ファイル。共有の場（"
+                                          + ("。".join(x for x in (_s(place.get("name")), _s(place.get("where"))) if x) or "SharePoint 等")
+                                          + "）で発注元と回す",
+                       "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、ハーネスが"
+                                 "台帳の確認（記入の欠け・回答の遅れ・雛形との列のずれなど）と、レビュー指摘の集計をする",
                        "customer": "指摘の受け付け・回答・直しの確認は、この台帳で発注元とやり取りする",
                        "states": "・".join(FINDING_STATES), "columns": FINDING_COLUMNS},
             "flow": [

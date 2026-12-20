@@ -4,22 +4,25 @@
 PJ 計画書の WBS は大日程（schedule の上の段）だけを持ち、作業の細かい分解と予実はこの Excel で持つ（2026-12-20 オーナー指摘）。
 
 シート:
-- フェーズごとのシート（L1 = schedule の一番上の段。どのシートも L1 の列を全部の行に書く）
-  列: No.・段・L1 フェーズ・領域（アプリ・インフラ・共通）・L2 作業範囲・L3 タスク・L4 成果物・L5 作業・チーム・担当者・状況（プルダウン）・
-      予定の開始・予定の終了・実績の開始・実績の終了・遅延（日）。右に日単位の線表（月・週・日の見出し）。見出しの上の行に色の凡例
-  - 文の列（L1〜L5・チーム・担当者）は折り返さず 1 行。L1〜L4 と領域は狭い幅にして、各段の行の名前は右の空いた列へはみ出して見せる
-    （線表を広く見せる。2026-12-20 オーナー指摘）。L5・チーム・担当者は一番長い値の幅（チームは呼び名の短い形）
-  - 段の見せ方: L1〜L4（と領域）は、上の行と同じ値なら字を白にして隠す（条件付き書式。値は全部の行に入れるので、絞り込み・並べ替えに耐える。
-    上の行が絞り込みで隠れているときは隠さない）。L5 は毎行出す
+- フェーズごとのシート（L1 = schedule の一番上の段）
+  見える列: WBS 番号（目次と同じ形「2」「2-1」「2-1-1」…）・L1・領域（アプリ・インフラ・共通）・L2・L3・L4・L5 作業・チーム・担当者・状況（プルダウン）・
+      予定の開始・予定の終了・実績の開始・実績の終了・遅延（日）。右に日単位の線表（月・週・日の見出し）。見出しの上に色の凡例
+  隠した列（遅延の右。列のグループで＋で開く）: 段・L1〜L4 と領域の値（全部の行の分）・元の順。絞り込み・並べ替え・集計に使う
+  - 段は行のグループ（アウトライン）で持つ。L2〜L5 の行を上の段の行の下に折りたためる（2026-12-20 オーナー指摘 8g）
+  - L1〜L4 と領域は自分の段の行にだけ書き、狭い幅の列から右の空いた列へはみ出して読ませる（線表を広く見せる。8d）。
+    文の列は折り返さず 1 行。WBS 番号・領域・L5・チーム・担当者は、同じ行の右に値があるので一番長い値の幅（シートごと）
+  - チームは by（無ければ person の PJ の体制の所属）、担当者は person（8f）
+  - L5 の名前が既定の作業より長いときは「（2 回目）」を「 2」に縮め、元の名前はセルのコメントに
   - L1〜L4 の行は下の L5 の行のまとめを数式で持つ（予定・実績の開始 = 最小、終了 = 最大、状況 = まとめ）。
     遅延は自分の予定の終了と実績の終了（終わっていなければ L5 の最後の実績と今日の遅い方）で決める（L5 の遅延の最大にしない）
   - L5 に分けない成果物は、L4 の行の下に L5 の列が「一括」の 1 行（その行で予実を持つ）
   - 遅延: 遅れなしは空白。終わった作業は 実績の終了 − 予定の終了、終わっていない作業は今日が予定の終了を過ぎたら 今日 − 予定の終了。
-    暦日か営業日かは「休日」のシートで切り替える（既定は暦日）
+    暦日か営業日かは「休日」のシートで切り替える（既定は暦日）。1 以上は赤字（8h）
   - 線表: 1 行の上の段 = 予定、下の段 = 実績（条件付き書式で日付から描く。日付を直せば伸び縮みする）。
     予定の終了を過ぎた実績は赤、終わっていないのに予定の終了を過ぎた日は上の段を橙。土日と休日は薄い網、今日の列は薄い橙
-- 集計: フェーズ別・状況別・領域別・チーム別の件数と完了の割合、チーム別の遅れ、レビューと指摘の修正の件数、予定と実績の累計（週ごと）。
-  数式で各フェーズのシートを数える（L5 の行 = 段が 5）。グラフ付き
+  - 色は _fill・dxf・LEGEND の 1 か所の定義から、本体の書式と凡例の見本のセルの両方を作る（8e）
+- 集計: フェーズ別・状況別・領域別の件数と完了の割合、チーム別と担当者別の件数と遅れ（遅れは赤字）、レビューと指摘の修正の件数、予定と実績の累計（週ごと）。
+  数式で各フェーズのシートを数える（L5 の行 = 隠した段の列が 5）。グラフ付き
 - 休日: 遅延の数え方（暦日・営業日）と休日の一覧
 
 使い方:
@@ -54,18 +57,25 @@ DEFAULT_LISTS = {
 }
 RESERVED = {"集計", "休日", "出典と生成", DL.LIST_SHEET}
 
-# 列（1 から）。左の表の列と、線表の最初の列
-COLS = [("no", "No.", 5), ("level", "段", 4.5), ("L1", "L1 フェーズ", 8), ("area", "領域", 8.5), ("L2", "L2 作業範囲", 8),
-        ("L3", "L3 タスク", 8), ("L4", "L4 成果物", 8), ("L5", "L5 作業", 10), ("by", "チーム", 10), ("person", "担当者", 8),
-        ("status", "状況", 9),
-        ("ps", "予定の開始", 11.5), ("pe", "予定の終了", 11.5), ("as", "実績の開始", 11.5), ("ae", "実績の終了", 11.5),
-        ("delay", "遅延（日）", 6.5)]
-C = {k: i for i, (k, _, _) in enumerate(COLS, 1)}
+# 列（1 から）。見える左の表の列、絞り込みと並べ替えの列（非表示・列のグループ）、線表の最初の列
+COLS = [("wbs", "WBS", 4), ("L1", "L1", 4.5), ("area", "領域", 5), ("L2", "L2", 4.5),
+        ("L3", "L3", 4.5), ("L4", "L4", 4.5), ("L5", "L5 作業", 6), ("by", "チーム", 6.5), ("person", "担当者", 6.5),
+        ("status", "状況", 11),
+        ("ps", "予定の開始", 10), ("pe", "予定の終了", 10), ("as", "実績の開始", 10), ("ae", "実績の終了", 10),
+        ("delay", "遅延（日）", 6)]
+# 見える面の L1〜L4・領域は自分の段の行にだけ書く（名前を右の空いた列へはみ出して読ませる）。絞り込み・並べ替えに使う値は、
+# 遅延の右の非表示の列（列のグループ。＋で開く）に全部の行の分を持つ（2026-12-20 オーナー指摘 8d・8g）
+HIDDEN = [("level", "段", 4.5), ("k_L1", "L1 フェーズ（絞り込み）", 12), ("k_area", "領域（絞り込み）", 9),
+          ("k_L2", "L2 作業範囲（絞り込み）", 12), ("k_L3", "L3 タスク（絞り込み）", 12), ("k_L4", "L4 成果物（絞り込み）", 12),
+          ("order", "元の順", 6)]
+ALL = COLS + HIDDEN
+C = {k: i for i, (k, _, _) in enumerate(ALL, 1)}
 TEXT_KEYS = ("L1", "area", "L2", "L3", "L4", "L5", "by", "person")
-NARROW_KEYS = ("L1", "area", "L2", "L3", "L4")   # 狭い幅に固定する列（各段の行の名前は右の空いた列へはみ出して見せる）
-PATH_KEYS = ("L1", "area", "L2", "L3", "L4")     # 上の行と同じなら隠す列（左から順に、そこまでの値がすべて同じとき）
-G0 = len(COLS) + 1                                # 線表の最初の列
-HEAD = 4                                          # 左の表の見出しの行（線表の日の行）。1 = 題・2 = 文（線表は月）・3 = 色の凡例（線表は週）
+NARROW_KEYS = ("L1", "L2", "L3", "L4")            # 狭い幅に固定する列（各段の行の名前は右の空いた列へはみ出して見せる）
+PATH_KEYS = ("L1", "area", "L2", "L3", "L4")     # 絞り込みの列（k_*）に全部の行の分を持つ値
+OWN = {1: ("L1",), 2: ("area", "L2"), 3: ("L3",), 4: ("L4",), 5: ("L5", "by", "person")}   # 段ごとに見える面へ書く列
+G0 = len(ALL) + 1                                 # 線表の最初の列
+HEAD = 6                                          # 左の表の見出しの行（線表の日の行）。1 = 題・2 = 文・3〜5 = 色の凡例（線表は 4 が月・5 が週）
 FIRST = HEAD + 1
 SPARE = 200                                       # 数式・入力規則・条件付き書式を、最終行のあとこの行数まで付ける（行を足しても効く）
 DAY_W = 3.4                                       # 日の列の幅（2 桁の日が 10pt で入る幅。2.9 では 22〜30 日が「#」になった）
@@ -171,7 +181,8 @@ def expand(item: dict, wbs: dict) -> list[dict]:
     out = []
     for x, (a, b) in zip(rows, slots):
         by = x.get("by") if "by" in x else defaults[step_role(x["step"])]
-        person = x.get("person") if "person" in x else (item.get("person") if step_role(x["step"]) == "by" else None)
+        # 担当者（個人）: 作業に書けばそれ。作成・修正は成果物の person（作業にチームを書いたときは継がない）。レビューは書いたときだけ
+        person = x.get("person") if "person" in x else (item.get("person") if step_role(x["step"]) == "by" and "by" not in x else None)
         out.append({"step": x["step"], "by": by, "person": person,
                     "start": to_date(x.get("start")) or a, "end": to_date(x.get("end")) or b,
                     "actual_start": to_date(x.get("actual_start")), "actual_end": to_date(x.get("actual_end")),
@@ -179,10 +190,49 @@ def expand(item: dict, wbs: dict) -> list[dict]:
     return out
 
 
+def number(rows: list[dict], top: str) -> None:
+    """各行に WBS 番号（目次と同じ形: L1 = 「2」、L2 = 「2-1」、L3 = 「2-1-1」…）を振る。L1 は大日程の番号（無ければシートの順）。
+    会議で「2-1-3 の行」と指すため（2026-12-20 オーナー指摘 8g）。並べ替えの後に戻すキーは非表示の「元の順」の列（番号の文字の順は 10 以上で崩れる）。"""
+    cnt = [0] * 6
+    for r in rows:
+        lv = r["level"]
+        if lv == 1:
+            cnt = [0] * 6
+            r["wbs"] = top
+            continue
+        cnt[lv] += 1
+        for k in range(lv + 1, 6):
+            cnt[k] = 0
+        r["wbs"] = "-".join([top] + [str(cnt[k]) for k in range(2, lv + 1)])
+
+
+def team_of(plan: dict) -> dict[str, str]:
+    """PJ の体制（plan.yaml の team: [{role, who}]）から、人 → チーム（role）の引き当て。who は 1 人か並び。
+    同じ人が複数の行にいれば最初の行（体制の上の行）を使う。"""
+    out: dict[str, str] = {}
+    for r in (plan.get("team") or []) if isinstance(plan, dict) and isinstance(plan.get("team"), list) else []:
+        if not isinstance(r, dict) or not _s(r.get("role")):
+            continue
+        ws = r.get("who")
+        for w in ws if isinstance(ws, list) else [ws]:
+            if _s(w):
+                out.setdefault(_s(w), _s(r["role"]))
+    return out
+
+
+def leaf_team(lf: dict, teams: dict[str, str]):
+    """作業のチーム: by（チーム）があればそれ。無ければ担当者（person）の体制の所属（並びなら、引けた最初の 1 つ）。引けなければ None。"""
+    if lf.get("by") not in (None, "", []):
+        return lf["by"]
+    ps = lf.get("person") if isinstance(lf.get("person"), list) else [lf.get("person")]
+    return next((teams[_s(x)] for x in ps if _s(x) in teams), None)
+
+
 def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=None) -> dict:
-    """plan → {"sheets": [{"name", "phase", "start", "end", "rows"}], "first", "last", "holidays", "mode", "owners"}。
-    rows の 1 行: {level, L1, area, L2, L3, L4, L5, by, person, status, ps, pe, as, ae}（L1〜L4 の行の数値は Excel の数式で出す）。
-    by はチーム（team で短い呼び名にする。無ければ who）、person は担当者（個人名。who で人の ID を名前に）。owners はチームの並び。"""
+    """plan → {"sheets": [{"name", "phase", "start", "end", "rows"}], "first", "last", "holidays", "mode", "owners", "people"}。
+    rows の 1 行: {level, wbs, L1, area, L2, L3, L4, L5, by, person, status, ps, pe, as, ae}（L1〜L4 の行の数値は Excel の数式で出す）。
+    by はチーム（items の by・reviewer・approver。無ければ担当者の体制の所属を引く。team で短い呼び名に）、person は担当者（個人。who で呼び名に）。
+    owners はチームの並び、people は担当者の並び（集計のチーム別・担当者別）。"""
     doc_names = doc_names or {}
     who = who or (lambda v: "・".join(map(str, v)) if isinstance(v, list) else _s(v))
     team = team or who
@@ -199,7 +249,8 @@ def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=No
         # 領域 → L2 → L3 → [items]（最初に出た順）
         g["tree"].setdefault(_s(it.get("area")), {}).setdefault(say(it.get("scope")) or "", {}) \
             .setdefault(say(it.get("task")) or "", []).append(it)
-    sheets, owners, dates = [], [], []
+    sheets, owners, people, dates = [], [], [], []
+    teams = team_of(plan)
     for name in sorted(groups, key=lambda n: (order.get(n, len(order)), list(groups).index(n))):
         rows = [{"level": 1, "L1": name}]
         for area, l2s in groups[name]["tree"].items():
@@ -215,14 +266,18 @@ def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=No
                         # L4 の行は「一括」の成果物にも作る（L4 の名前を右の空いた列へはみ出して見せる。チームは L5 の行に出す）
                         rows.append({"level": 4, **path})
                         for lf in leaves:
-                            by = team(lf["by"])
-                            if by and by not in owners:
-                                owners.append(by)
-                            rows.append({"level": 5, **path, "L5": lf["step"], "by": by, "person": who(lf.get("person")) or None,
+                            tm = team(leaf_team(lf, teams)) or None
+                            ps = who(lf.get("person")) or None
+                            if tm and tm not in owners:
+                                owners.append(tm)
+                            if ps and ps not in people:
+                                people.append(ps)
+                            rows.append({"level": 5, **path, "L5": lf["step"], "by": tm, "person": ps,
                                          "status": lf["status"],
                                          "ps": lf["start"], "pe": lf["end"], "as": lf["actual_start"], "ae": lf["actual_end"]})
                             dates += [x for x in (lf["start"], lf["end"], lf["actual_start"], lf["actual_end"]) if x]
         ph = next((p for p in phases if p[1] == name), None)
+        number(rows, ph[0] if ph else str(len(sheets) + 1))
         sheets.append({"name": name, "phase": ph[0] if ph else "", "start": ph[2] if ph else None, "end": ph[3] if ph else None,
                        "rows": rows})
     lo, hi = to_date(wbs.get("from")), to_date(wbs.get("to"))
@@ -239,7 +294,7 @@ def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=No
             hol.append((d, _s(h.get("name")) if isinstance(h, dict) else ""))
     mode = _s(wbs.get("delay_days")) or "暦日"
     return {"sheets": sheets, "first": first, "last": last, "holidays": sorted(hol), "mode": mode if mode in DELAY_MODES else "暦日",
-            "owners": owners, "areas": [a for a in AREAS if any(r.get("area") == a for s in sheets for r in s["rows"])]}
+            "owners": owners, "people": people, "areas": [a for a in AREAS if any(r.get("area") == a for s in sheets for r in s["rows"])]}
 
 
 # ---------------------------------------------------------------- 検査（spec_check の W から呼ぶ）
@@ -254,6 +309,7 @@ def check(plan: dict, statuses: list[str] | None = None) -> list[tuple[str, str,
     statuses = statuses or STATUSES
     phases = phases_of(plan)
     sched = [r for r in plan.get("schedule") or [] if isinstance(r, dict)]
+    teams = team_of(plan)
     if _s(wbs.get("delay_days")) and _s(wbs.get("delay_days")) not in DELAY_MODES:
         out.append(("warn", "W2", f"wbs の delay_days「{wbs.get('delay_days')}」は 暦日・営業日 のどちらでもない（暦日で数える）"))
     used: set[str] = set()
@@ -296,9 +352,10 @@ def check(plan: dict, statuses: list[str] | None = None) -> list[tuple[str, str,
                 out.append(("warn", "W2", f"{w} に実績の終了があるのに開始が無い"))
             if not lf["start"] or not lf["end"]:
                 out.append(("warn", "W2", f"{w} の予定の開始・終了が無い（{name} の start・end か、作業ごとの日付を書く）"))
-            if not _s(lf["by"]) and not (isinstance(lf["by"], list) and lf["by"]):
+            if not leaf_team(lf, teams):
                 role = {"reviewer": "reviewer（内部レビューの担当）", "approver": "approver（客先レビューの担当）"}.get(step_role(lf["step"]), "by")
-                out.append(("warn", "W2", f"{w} の担当が空（{role} を書く。wbs に既定を書いてもよい）"))
+                hint = "。担当者（person）だけ書くなら、PJ の体制（team の who）に入れるとチームを引ける" if _s(lf.get("person")) else ""
+                out.append(("warn", "W2", f"{w} の担当が空（{role} にチームを書く。wbs に既定を書いてもよい{hint}）"))
             st = lf["status"]
             if st not in statuses:
                 out.append(("warn", "W2", f"{w} の状況「{st}」が一覧（{'・'.join(statuses)}）に無い"))
@@ -416,42 +473,57 @@ def summary_status(a: int, b: int) -> str:
 
 
 def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float], lay: dict) -> list[str]:
+    from openpyxl.comments import Comment
     from openpyxl.formatting.rule import Rule
-    from openpyxl.styles import Alignment, PatternFill
-    from openpyxl.styles.differential import DifferentialStyle
+    from openpyxl.styles import Alignment
     from openpyxl.utils import get_column_letter
     from openpyxl.worksheet.datavalidation import DataValidation
+    from openpyxl.worksheet.properties import Outline
     warns = []
     rows = sh["rows"]
     days = sheet_days(m, sh)   # 線表はこのフェーズの期間だけ（2026-12-20 試しの指摘 8a）
     last = FIRST + len(rows) - 1
     spare = last + SPARE
+    nv = len(COLS)             # 見える左の表の列の数（遅延まで）
+    vis_w = [widths.get(k, w) for k, _, w in COLS]
     # ---- 見出し（左）
     t = ws.cell(row=1, column=1, value=f"{sh['name']} の WBS")
     ST.excel_title(t)
-    note = ("L1〜L4 の行は、下の L5 の作業のまとめ（開始は最小・終了は最大・状況はまとめ。遅延はまとめの予定の終了と実績の終了の差）。"
-            "線表の 1 行は、上の段が予定、下の段が実績。色は次の行の凡例のとおり。")
-    width_left = sum(widths.get(k, w) for k, _, w in COLS)
+    note = ("段は L1 = フェーズ・L2 = 作業範囲・L3 = タスク・L4 = 成果物・L5 = 作業。L1〜L4 の行は下の L5 の作業のまとめ"
+            "（開始は最小・終了は最大・状況はまとめ。遅延はまとめの予定の終了と実績の終了の差）。"
+            "線表の 1 行は上の段が予定、下の段が実績。行の左の＋／−で下の段を折りたためる。"
+            "段や名前で絞り込むときと、並べ替えた後に元の順へ戻すときは、遅延の右の＋で隠した列を開く。")
+    width_left = sum(vis_w)
     nc = ws.cell(row=2, column=1, value=DL.hard_wrap(note, width_left * 0.9))
     ST.excel_note(nc)
-    for r_ in (1, 2, HEAD - 1):
-        ws.merge_cells(start_row=r_, end_row=r_, start_column=1, end_column=len(COLS))
+    for r_ in (1, 2):
+        ws.merge_cells(start_row=r_, end_row=r_, start_column=1, end_column=nv)
     ws.row_dimensions[1].height = DL.row_height_pt(1, ST.pt("h3", "word"))
     ws.row_dimensions[2].height = DL.row_height_pt(DL.lines_needed(nc.value, width_left), ST.pt("note", "excel"))
-    legend(ws.cell(row=HEAD - 1, column=1), width_left)
-    for j, (k, label, w) in enumerate(COLS, 1):
+    for r_ in range(3, HEAD):
+        ws.row_dimensions[r_].height = 18
+    for j, (k, label, w) in enumerate(ALL, 1):
         ws.cell(row=HEAD, column=j, value=label)
         ws.column_dimensions[get_column_letter(j)].width = widths.get(k, w)
+    placed = legend(ws, tuple(range(3, HEAD)), vis_w)
+    if placed < len(LEGEND):
+        warns.append(f"色の凡例が見出しの上の行に入りきらない（{len(LEGEND) - placed} 件を出せなかった）")
     # ---- 行
     ends = blocks(rows)
     for i, row in enumerate(rows):
         r = FIRST + i
-        ws.cell(row=r, column=C["no"], value=i + 1)
-        ws.cell(row=r, column=C["level"], value=row["level"])
-        for k in TEXT_KEYS:
+        ws.cell(row=r, column=C["wbs"], value=row.get("wbs"))
+        for k in OWN[row["level"]]:   # 見える面は自分の段の列だけ（名前を右の空いた列へはみ出して読ませる）
             v = row.get(k)
             if v not in (None, ""):
-                ws.cell(row=r, column=C[k], value=v)
+                c = ws.cell(row=r, column=C[k], value=l5_short(v) if k == "L5" else v)
+                if c.value != v:   # 縮めた L5 の名前: 元の名前をコメントに
+                    c.comment = Comment(v, "WBS")
+        ws.cell(row=r, column=C["level"], value=row["level"])
+        for k in PATH_KEYS:
+            if row.get(k) not in (None, ""):
+                ws.cell(row=r, column=C["k_" + k], value=row[k])
+        ws.cell(row=r, column=C["order"], value=i + 1)
         if row["level"] == 5:
             ws.cell(row=r, column=C["status"], value=row.get("status") or "未着手")
             for k in ("ps", "pe", "as", "ae"):
@@ -469,34 +541,35 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
             ws.cell(row=r, column=C["as"], value=f'=IF(COUNT({rng("as")})=0,"",MIN({rng("as")}))')
             ws.cell(row=r, column=C["ae"], value=f'=IF(AND({L("status")}{r}="完了",COUNT({rng("ae")})>0),MAX({rng("ae")}),"")')
             ws.cell(row=r, column=C["delay"], value=summary_delay(r, a, b))
-    ST.excel_table(ws, HEAD, 1, last, len(COLS), id_col=None)
+    ST.excel_table(ws, HEAD, 1, last, len(ALL), id_col=None)
     for i, row in enumerate(rows):
         r = FIRST + i
         for k in ("ps", "pe", "as", "ae"):
             ws.cell(row=r, column=C[k]).number_format = DATE_FMT
         ws.cell(row=r, column=C["delay"]).number_format = "0;-0;;@"
-        for k in ("no", "level", "ps", "pe", "as", "ae", "delay", "status") + TEXT_KEYS:   # 全部の列を折り返さない（1 行）
-            ws.cell(row=r, column=C[k]).alignment = Alignment(horizontal="left" if k in ("status",) + TEXT_KEYS else "right",
-                                                              vertical="center", wrap_text=False)
-        if row["level"] < 5:   # まとめの行は太字。L1 の行は薄い藍の網
-            for j in range(1, len(COLS) + 1):
+        for k, _, _ in ALL:   # 全部の列を折り返さない（1 行）
+            right = k in ("ps", "pe", "as", "ae", "delay", "level", "order")
+            ws.cell(row=r, column=C[k]).alignment = Alignment(horizontal="right" if right else "left", vertical="center", wrap_text=False)
+        if row["level"] < 5:   # まとめの行は太字。L1 の行は薄い藍の網（凡例の「L1 フェーズの行」と同じ塗り）
+            for j in range(1, nv + 1):
                 c = ws.cell(row=r, column=j)
                 c.font = _font(bold=True, color=ST.color("ink"))
                 if row["level"] == 1:
-                    c.fill = PatternFill("solid", fgColor=ST.color("indigo_light"))
+                    c.fill = _fill("l1")
+        # 段は行のグループ（アウトライン）で持つ: L2〜L5 の行を上の段の行の下に折りたためる（2026-12-20 オーナー指摘 8g）
+        if row["level"] > 1:
+            ws.row_dimensions[r].outlineLevel = row["level"] - 1
+    ws.sheet_properties.outlinePr = Outline(summaryBelow=False, summaryRight=True)   # 行の＋／−は上の段の行の横・列の＋は隠した列の右（線表の始め）
     for r in range(FIRST, last + 1):   # 1 行の高さ（文は折り返さない。線表の上下 2 段が見える高さ）
         ws.row_dimensions[r].height = 18
     ws.row_dimensions[HEAD].height = DL.row_height_pt(max(DL.lines_needed(lb, widths.get(k, w)) for k, lb, w in COLS),
                                                       ST.pt("table", "excel"))
-    # ---- 段の見せ方: 上の行と同じ値（そこまでの段がすべて同じ・上の行が見えている）なら字を白に
-    white = DifferentialStyle(font=_dxf_font(_argb("white")))
-    for n, k in enumerate(PATH_KEYS):
-        col = L(k)
-        same = ",".join(f"${L(p)}{FIRST}=${L(p)}{FIRST - 1}" for p in PATH_KEYS[:n + 1])
-        f = f'AND(${col}{FIRST}<>"",{same},SUBTOTAL(103,${L("L1")}{FIRST - 1})=1)'
-        ws.conditional_formatting.add(f"{col}{FIRST}:{col}{spare}", Rule(type="expression", formula=[f], dxf=white))
-    # 状況と実績の食い違い（L5 の行だけ）・日付の前後が逆
-    warnfill = DifferentialStyle(fill=PatternFill(bgColor=_mix("warn", "white", 0.8)), font=_dxf_font(_argb("ng"), bold=True))
+    # 絞り込みと並べ替えの列（段・L1〜L4 と領域の値・元の順）は非表示の列のグループ（遅延の右の＋で開く）
+    for k, _, _ in HIDDEN:   # 1 列ずつ（column_dimensions.group は幅を先頭の列にそろえてしまう）
+        d = ws.column_dimensions[L(k)]
+        d.hidden, d.outline_level = True, 1
+    # ---- 状況と実績の食い違い（L5 の行だけ）・日付の前後が逆
+    warnfill = dxf("warn")
     st, ae, as_ = f"${L('status')}{FIRST}", f"${L('ae')}{FIRST}", f"${L('as')}{FIRST}"
     lv = f"${L('level')}{FIRST}"
     ws.conditional_formatting.add(f"{L('status')}{FIRST}:{L('status')}{spare}", Rule(
@@ -506,6 +579,10 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
         type="expression", formula=[f"AND(ISNUMBER({ps}),ISNUMBER({pe}),{ps}>{pe})"], dxf=warnfill))
     ws.conditional_formatting.add(f"{L('as')}{FIRST}:{L('ae')}{spare}", Rule(
         type="expression", formula=[f"AND(ISNUMBER({as_}),ISNUMBER({ae}),{as_}>{ae})"], dxf=warnfill))
+    # ---- 遅延が 1 日以上なら赤字（L1〜L4 のまとめの行にも。線表の「予定の終了を過ぎた実績」と同じ赤。オーナー指摘 8h）
+    dl = f"${L('delay')}{FIRST}"
+    ws.conditional_formatting.add(f"{L('delay')}{FIRST}:{L('delay')}{spare}", Rule(
+        type="expression", formula=[f"AND(ISNUMBER({dl}),{dl}>=1)"], dxf=dxf("delay")))
     # ---- 入力規則: 状況・領域のプルダウン、日付
     for key, name in (("status", "wbs_status"), ("area", "wbs_area")):
         w = DL.add_dropdown(wb, ws, C[key], FIRST, spare, name, lists)
@@ -519,14 +596,14 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     if days:
         gantt(ws, days, last, spare, sh)
     # ---- 印刷・画面
-    ws.auto_filter.ref = f"A{HEAD}:{L('delay')}{last}"
+    ws.auto_filter.ref = f"A{HEAD}:{L('order')}{last}"
     ws.freeze_panes = ws.cell(row=FIRST, column=G0).coordinate
     if days and sh.get("start") and days[0] <= sh["start"] <= days[-1]:   # 開いたとき、線表をフェーズの始めの週から見せる
         mon = sh["start"] - dt.timedelta(days=sh["start"].weekday())
         col = G0 + max(0, (mon - days[0]).days)
         ws.sheet_view.pane.topLeftCell = f"{get_column_letter(col)}{FIRST}"
     DL.print_setup(ws, (1, HEAD), ST.excel_page({**lay, "paper": "A3", "orientation": "landscape"}))
-    ws.print_title_cols = f"A:{L('delay')}"
+    ws.print_title_cols = f"A:{L('order')}"
     ws.sheet_view.zoomScale = 90
     return warns
 
@@ -548,7 +625,6 @@ def _grad(top: str, bottom: str):
 def gantt(ws, days: list[dt.date], last: int, spare: int, sh: dict) -> None:
     from openpyxl.formatting.rule import Rule
     from openpyxl.styles import Alignment, PatternFill
-    from openpyxl.styles.differential import DifferentialStyle
     from openpyxl.utils import get_column_letter
     lastc = G0 + len(days) - 1
     head_fill = PatternFill("solid", fgColor=ST.color("indigo_light"))
@@ -573,9 +649,9 @@ def gantt(ws, days: list[dt.date], last: int, spare: int, sh: dict) -> None:
         for a, b, label in runs[key]:
             if key == "w" and b - a < 2:   # 3 日未満の端の週は札を出さない（狭くて入らない）
                 label = None
-            if key == "m" and label and DL.dwidth(label) + 1 > (b - a + 1) * DAY_W:   # 端の短い月（線表はフェーズの期間だけ）は「5月」に
+            if key == "m" and label and DL.dwidth(label) * 1.1 + 1 > (b - a + 1) * DAY_W:   # 端の短い月（線表はフェーズの期間だけ）は「5月」に。太字の分を見込む
                 short = label.split("年", 1)[1]
-                label = short if DL.dwidth(short) + 1 <= (b - a + 1) * DAY_W else None
+                label = short if DL.dwidth(short) * 1.1 + 1 <= (b - a + 1) * DAY_W else None
             c = ws.cell(row=row, column=a, value=label)
             c.font = _font(bold=(key == "m"), color=ST.color("ink"))
             c.alignment = Alignment(horizontal="left", vertical="center")
@@ -591,15 +667,12 @@ def gantt(ws, days: list[dt.date], last: int, spare: int, sh: dict) -> None:
     act = f"AND(ISNUMBER({as_}),{day}>={as_},{day}<=IF(ISNUMBER({ae}),{ae},TODAY()))"
     late = f"AND({act},ISNUMBER({pe}),{day}>{pe})"
     over = f"AND(ISNUMBER({pe}),NOT(ISNUMBER({ae})),{day}>{pe},{day}<=TODAY())"
-    W, P, A, NG, WR = _argb("white"), _argb("rule"), _argb("indigo"), _argb("ng"), _argb("warn")
-    for f, fill in ((f"AND({over},{late})", _grad(WR, NG)), (f"AND({plan},{act})", _grad(P, A)), (late, _grad(W, NG)),
-                    (over, _grad(WR, W)), (plan, _grad(P, W)), (act, _grad(W, A))):
-        ws.conditional_formatting.add(body, Rule(type="expression", formula=[f], stopIfTrue=True, dxf=DifferentialStyle(fill=fill)))
-    today = DifferentialStyle(fill=PatternFill(bgColor=_mix("warn", "white", 0.75)))
-    ws.conditional_formatting.add(rng, Rule(type="expression", formula=[f"{day}=TODAY()"], stopIfTrue=True, dxf=today))
-    off = DifferentialStyle(fill=PatternFill(bgColor=_mix("rule", "white", 0.6)))
+    for f, key in ((f"AND({over},{late})", "over_late"), (f"AND({plan},{act})", "plan_act"), (late, "late"),
+                   (over, "over"), (plan, "plan"), (act, "act")):
+        ws.conditional_formatting.add(body, Rule(type="expression", formula=[f], stopIfTrue=True, dxf=dxf(key)))
+    ws.conditional_formatting.add(rng, Rule(type="expression", formula=[f"{day}=TODAY()"], stopIfTrue=True, dxf=dxf("today")))
     ws.conditional_formatting.add(rng, Rule(type="expression", formula=[f"OR(WEEKDAY({day},2)>5,COUNTIF({NAME_HOLIDAYS},{day})>0)"],
-                                            dxf=off))
+                                            dxf=dxf("off")))
 
 
 def holiday_sheet(wb, m: dict, lists: dict) -> list[str]:
@@ -648,6 +721,7 @@ def holiday_sheet(wb, m: dict, lists: dict) -> list[str]:
 def summary_sheet(wb, titles: list[tuple[str, str]], ends: dict[str, int], m: dict) -> None:
     """集計: titles = [(フェーズの名前, シート名)]。ends = シート名 → 数える最後の行。"""
     from openpyxl.chart import BarChart, LineChart, Reference
+    from openpyxl.formatting.rule import Rule
     from openpyxl.styles import Alignment
     ws = wb.create_sheet("集計")
     widths = [28, 10, 10, 10, 10, 10, 10, 11]
@@ -668,7 +742,7 @@ def summary_sheet(wb, titles: list[tuple[str, str]], ends: dict[str, int], m: di
     ST.excel_title(ws.cell(row=r, column=1, value="WBS の集計"))
     ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=8)
     lead = ("各フェーズのシートの作業（L5 の行）を数えた。シートの状況・日付を直すと、この表とグラフも変わる。"
-            "遅延は「休日」のシートで選んだ数え方（暦日か営業日）で数える。チームの並びは作った時のチームで、チームを足したら行を足す。")
+            "遅延は「休日」のシートで選んだ数え方（暦日か営業日）で数える。チームと担当者の並びは作った時のもので、足したら行を足す。")
     note(ws, r + 1, lead, 8)
     r = 4
 
@@ -717,46 +791,59 @@ def summary_sheet(wb, titles: list[tuple[str, str]], ends: dict[str, int], m: di
     rr = h + 1
     for a in m["areas"] or AREAS:
         ws.cell(row=rr, column=1, value=a)
-        ws.cell(row=rr, column=2, value=total(("area", f'"{a}"')))
-        ws.cell(row=rr, column=3, value=total(("area", f'"{a}"'), ("status", '"完了"')))
+        ws.cell(row=rr, column=2, value=total(("k_area", f'"{a}"')))
+        ws.cell(row=rr, column=3, value=total(("k_area", f'"{a}"'), ("status", '"完了"')))
         ws.cell(row=rr, column=4, value=f'=IF(B{rr}=0,"",C{rr}/B{rr})')
         rr += 1
     table(ws, h, rr - 1, 4, pct=[4])
     r = rr + 1
 
-    # 3. チーム別
-    h = section(r, "チーム別の件数と遅れ", "チームごとに、作業の件数・完了の割合と、遅れている作業の件数・遅延の日数の合計と最大を数えた。",
-                ["チーム", "件数", "完了", "完了の割合", "遅れの件数", "遅延の合計", "遅延の最大"])
-    rr = h + 1
-    for o in m["owners"]:
-        q = '"' + o.replace('"', '""') + '"'
-        ws.cell(row=rr, column=1, value=o)
-        ws.cell(row=rr, column=2, value=total(("by", q)))
-        ws.cell(row=rr, column=3, value=total(("by", q), ("status", '"完了"')))
-        ws.cell(row=rr, column=4, value=f'=IF(B{rr}=0,"",C{rr}/B{rr})')
-        ws.cell(row=rr, column=5, value=total(("by", q), ("delay", '">0"')))
-        ws.cell(row=rr, column=6, value="=" + "+".join(
-            f"SUMIFS({ref(t, 'delay')},{ref(t, 'level')},5,{ref(t, 'by')},{q})" for _, t in titles) if titles else 0)
-        ws.cell(row=rr, column=7, value="=MAX(" + ",".join(
-            f"_xlfn.MAXIFS({ref(t, 'delay')},{ref(t, 'level')},5,{ref(t, 'by')},{q})" for _, t in titles) + ")" if titles else 0)
-        rr += 1
-    table(ws, h, max(rr - 1, h + 1), 7, pct=[4])
-    for x in range(h + 1, rr):
-        for j in (5, 6, 7):
-            ws.cell(row=x, column=j).number_format = "0;-0;;@"
-    chart2 = BarChart()
-    chart2.type, chart2.grouping, chart2.overlap = "bar", "clustered", 0
-    chart2.add_data(Reference(ws, min_col=2, max_col=3, min_row=h, max_row=max(rr - 1, h + 1)), titles_from_data=True)
-    chart2.add_data(Reference(ws, min_col=5, max_col=5, min_row=h, max_row=max(rr - 1, h + 1)), titles_from_data=True)
-    chart2.set_categories(Reference(ws, min_col=1, min_row=h + 1, max_row=max(rr - 1, h + 1)))
-    style_chart(chart2, [_argb("rule")[2:], ST.color("indigo").lstrip("#"), ST.color("ng").lstrip("#")])
-    chart2.x_axis.scaling.orientation = "maxMin"
-    # 項目の名前（チームの呼び名）を「…」で切らせない: 名前の欄の幅を一番長い名前に合わせて広げる（2026-12-20 試しの指摘 8c）
-    longest = max([DL.dwidth(o) for o in m["owners"]] + [4])
-    chart2.height, chart2.width = max(7.5, 0.6 * len(m["owners"]) + 2), max(16, 9 + longest * 0.3)
-    chart2.x_axis.txPr = _axis_text(wrap=False)
-    ws.add_chart(chart2, f"J{r}")
-    r = max(rr + 1, r + int(chart2.height * 2) + 2)
+    # 3. チーム別・担当者別（担当者別は担当者の名前が 1 つ以上あるとき）
+    def owner_table(r: int, title: str, text: str, key: str, names: list[str], head: str, chart: bool) -> int:
+        h = section(r, title, text, [head, "件数", "完了", "完了の割合", "遅れの件数", "遅延の合計", "遅延の最大"])
+        rr = h + 1
+        for o in names:
+            q = '"' + o.replace('"', '""') + '"'
+            ws.cell(row=rr, column=1, value=o)
+            ws.cell(row=rr, column=2, value=total((key, q)))
+            ws.cell(row=rr, column=3, value=total((key, q), ("status", '"完了"')))
+            ws.cell(row=rr, column=4, value=f'=IF(B{rr}=0,"",C{rr}/B{rr})')
+            ws.cell(row=rr, column=5, value=total((key, q), ("delay", '">0"')))
+            ws.cell(row=rr, column=6, value="=" + "+".join(
+                f"SUMIFS({ref(t, 'delay')},{ref(t, 'level')},5,{ref(t, key)},{q})" for _, t in titles) if titles else 0)
+            ws.cell(row=rr, column=7, value="=MAX(" + ",".join(
+                f"_xlfn.MAXIFS({ref(t, 'delay')},{ref(t, 'level')},5,{ref(t, key)},{q})" for _, t in titles) + ")" if titles else 0)
+            rr += 1
+        end = max(rr - 1, h + 1)
+        table(ws, h, end, 7, pct=[4])
+        for x in range(h + 1, rr):
+            for j in (5, 6, 7):
+                ws.cell(row=x, column=j).number_format = "0;-0;;@"
+        # 遅れは 1 以上なら赤字（フェーズのシートの遅延（日）と同じ。オーナー指摘 8h）
+        ws.conditional_formatting.add(f"E{h + 1}:G{end}", Rule(type="expression", formula=[f"AND(ISNUMBER(E{h + 1}),E{h + 1}>=1)"],
+                                                               dxf=dxf("delay")))
+        if not chart:
+            return rr + 1
+        chart2 = BarChart()
+        chart2.type, chart2.grouping, chart2.overlap = "bar", "clustered", 0
+        chart2.add_data(Reference(ws, min_col=2, max_col=3, min_row=h, max_row=end), titles_from_data=True)
+        chart2.add_data(Reference(ws, min_col=5, max_col=5, min_row=h, max_row=end), titles_from_data=True)
+        chart2.set_categories(Reference(ws, min_col=1, min_row=h + 1, max_row=end))
+        style_chart(chart2, [_argb("rule")[2:], ST.color("indigo").lstrip("#"), ST.color("ng").lstrip("#")])
+        chart2.x_axis.scaling.orientation = "maxMin"
+        # 項目の名前（チームの呼び名）を「…」で切らせない: 名前の欄の幅を一番長い名前に合わせて広げる（2026-12-20 試しの指摘 8c）
+        longest = max([DL.dwidth(o) for o in names] + [4])
+        chart2.height, chart2.width = max(7.5, 0.6 * len(names) + 2), max(16, 9 + longest * 0.3)
+        chart2.x_axis.txPr = _axis_text(wrap=False)
+        ws.add_chart(chart2, f"J{r}")
+        return max(rr + 1, r + int(chart2.height * 2) + 2)
+
+    r = owner_table(r, "チーム別の件数と遅れ",
+                    "チームごとに、作業の件数・完了の割合と、遅れている作業の件数・遅延の日数の合計と最大を数えた。遅れは 1 以上を赤字にした。",
+                    "by", m["owners"], "チーム", True)
+    if m.get("people"):
+        r = owner_table(r, "担当者別の件数と遅れ", "担当者ごとに、チーム別と同じ値を数えた。",
+                        "person", m["people"], "担当者", False)
 
     # 4. レビューと指摘の修正
     h = section(r, "レビューと指摘の修正", "レビュー待ちと、指摘を直している作業の件数。2 回目のレビュー（名前が同じで始まる作業）も数える。",
@@ -793,7 +880,6 @@ def summary_sheet(wb, titles: list[tuple[str, str]], ends: dict[str, int], m: di
         for x in range(h + 1, rr):
             ws.cell(row=x, column=1).number_format = DATE_FMT
             ws.cell(row=x, column=1).alignment = Alignment(horizontal="right", vertical="top")
-        from openpyxl.formatting.rule import Rule
         from openpyxl.styles.differential import DifferentialStyle
         ws.conditional_formatting.add(f"C{h + 1}:C{rr - 1}", Rule(type="expression", formula=[f"ISNA(C{h + 1})"],
                                                                      dxf=DifferentialStyle(font=_dxf_font(_argb("white")))))
@@ -862,43 +948,115 @@ def style_chart(ch, colors: list[str], line: bool = False) -> None:
             s.graphicalProperties.line.solidFill = col
 
 
-def column_widths(m: dict) -> dict[str, float]:
-    """左の表の文の列の幅。L1〜L4 と領域は狭い幅に固定（線表を広く見せる。2026-12-20 オーナー指摘）: 各段の行の名前は右の空いた列へ
-    はみ出して見せ、下の行の同じ値は字を白にして隠す。L5・チーム・担当者は、隣に値があってはみ出せないので一番長い値に合わせる（上限 MAX_TEXT_W）。
-    領域は L2 の行で隣（L2）に値があるので、値の幅に合わせる。"""
+L5_W = max(DL.dwidth(x) for x in DEFAULT_STEPS + [ONE_ROW]) + 1.5   # L5 の列の幅（既定の作業の名前が入る幅）
+
+
+def l5_short(name: str) -> str:
+    """L5 の作業の見せる名前。既定の作業より長い名前は、末尾の「（2 回目）」を「 2」にして縮める（元の名前はセルのコメントに）。
+    縮めても入らない名前はそのまま（列を広げる。「…」で切らない）。"""
+    if DL.dwidth(name) + 1.5 <= L5_W:
+        return name
+    m = re.match(r"^(.*?)\s*[（(]\s*(\d+)\s*回目\s*[）)]\s*$", name)
+    return f"{m[1]} {m[2]}" if m else name
+
+
+def column_widths(m: dict, sheet: dict | None = None) -> dict[str, float]:
+    """左の表の列の幅（2026-12-20 オーナー指摘 8d: 狭い固定の幅にし、線表を広く見せる）。
+    L1〜L4 は狭い幅に固定: 名前は自分の段の行にだけ書き、右の空いた列へはみ出して読ませる。
+    WBS 番号・領域・L5・チーム・担当者は、同じ行の右の列に値があってはみ出せないので、一番長い値に合わせる（上限 MAX_TEXT_W。
+    「…」で切らない）。sheet を渡すとそのシートの値だけで測る（シートごとに一番狭くする）。"""
     out = {}
     for k, label, w in COLS:
-        if k not in TEXT_KEYS:
+        if k not in TEXT_KEYS + ("wbs",):
             continue
-        if k in NARROW_KEYS and k != "area":
+        if k in NARROW_KEYS:
             out[k] = w
             continue
-        longest = max([0] + [DL.dwidth(str(r.get(k) or "")) for s in m["sheets"] for r in s["rows"]])
-        out[k] = min(MAX_TEXT_W, max(w, longest + 1.5))
+        conv = l5_short if k == "L5" else str
+        longest = max([0] + [DL.dwidth(conv(str(r.get(k) or ""))) for s in ([sheet] if sheet else m["sheets"]) for r in s["rows"]
+                             if k not in ("area",) or r["level"] == 2])
+        out[k] = min(MAX_TEXT_W, max(L5_W if k == "L5" else w, longest + 1.5))
     return out
 
 
-def legend(cell, width: float) -> None:
-    """線表の色の凡例（見出しの上の行）。色の付いた ■ と名前を 1 つのセルに並べる（2026-12-20 オーナー指摘）。"""
-    from openpyxl.cell.rich_text import CellRichText, TextBlock
-    from openpyxl.cell.text import InlineFont
+# ---------------------------------------------------------------- 色（線表・左の表の塗りと字の色。凡例も本体もここから作る）
+def _fill(key: str):
+    """塗りの名前 → openpyxl の塗り（条件付き書式とセルの両方に使う）。2 色の組は上の段と下の段。"""
+    from openpyxl.styles import PatternFill
+    W, P, A, NG, WR = _argb("white"), _argb("rule"), _argb("indigo"), _argb("ng"), _argb("warn")
+    two = {"plan": (P, W), "act": (W, A), "late": (W, NG), "over": (WR, W), "plan_act": (P, A), "over_late": (WR, NG)}
+    if key in two:
+        return _grad(*two[key])
+    solid = {"off": _mix("rule", "white", 0.6), "today": _mix("warn", "white", 0.75), "warn": _mix("warn", "white", 0.8),
+             "l1": _argb("indigo_light")}
+    if key in solid:
+        return PatternFill("solid", fgColor=solid[key], bgColor=solid[key])
+    return None
+
+
+FONT_KEYS = {"warn": ("ng", True), "delay": ("ng", True)}   # 字の色を変える印（食い違い・日付が逆 / 遅延が 1 以上）
+
+# 凡例に出す順（キー・意味・見本のセルに入れる字）。本体で使う色はすべてここに載せる（2026-12-20 オーナー指摘 8e）
+LEGEND = [("plan", "予定（上の段）", None), ("act", "実績（下の段）", None),
+          ("late", "予定の終了を過ぎた実績", None), ("over", "終わらずに予定を過ぎた日", None),
+          ("off", "土日・休日", None), ("today", "今日", None), ("l1", "L1 フェーズの行", None),
+          ("warn", "状況と実績の食い違い・日付が逆", "例"), ("delay", "遅延が 1 日以上", "3")]
+
+
+def dxf(key: str):
+    """条件付き書式の書式（塗りと字の色）。"""
+    from openpyxl.styles import PatternFill
+    from openpyxl.styles.differential import DifferentialStyle
+    f = _fill(key)
+    if isinstance(f, PatternFill):   # 条件付き書式の単色の塗りは bgColor で持つ
+        f = PatternFill(bgColor=f.fgColor.rgb)
+    font = _dxf_font(_argb(FONT_KEYS[key][0]), bold=FONT_KEYS[key][1]) if key in FONT_KEYS else None
+    return DifferentialStyle(fill=f, font=font)
+
+
+def swatch(cell, key: str, sample: str | None = None) -> None:
+    """凡例の見本のセル: 本体と同じ塗り（と字の色）。"""
+    from openpyxl.styles import Alignment
+    f = _fill(key)
+    if f is not None:
+        cell.fill = f
+    if sample:   # 字の色の見本。塗りの無い見本は右に寄せて、右の意味の文に付ける
+        cell.value = sample
+        color, bold = FONT_KEYS.get(key, ("ink", False))
+        cell.font = _font(bold=bold, color=ST.color(color))
+        cell.alignment = Alignment(horizontal="center" if f is not None else "right", vertical="center")
+
+
+def legend(ws, rows: tuple[int, ...], widths: list[float]) -> int:
+    """色の凡例（見出しの上の行。固定の範囲に入るので、スクロールしても見え、印刷の各ページにも出る）。
+    見本のセル（本体と同じ塗り）の右に意味の短い文を置き、文は右の空いた列へはみ出して読ませる。
+    widths = 左の表の列の幅（見える列だけ）。置けた項目の数を返す。"""
     from openpyxl.styles import Alignment
     sz = ST.pt("note", "excel")
-    items = [("rule", "予定（上の段）"), ("indigo", "実績（下の段）"), ("ng", "予定の終了を過ぎた実績（下の段）"),
-             ("warn", "終わっていないのに予定の終了を過ぎた日（上の段）")]
-    blocks = [TextBlock(InlineFont(rFont=ST.font(), sz=sz, b=True, color=_argb("ink")), "色の凡例: ")]
-    for name, label in items:
-        blocks.append(TextBlock(InlineFont(rFont=ST.font(), sz=sz + 2, color=_argb(name)), "■"))
-        blocks.append(TextBlock(InlineFont(rFont=ST.font(), sz=sz, color=_argb("ink")), f" {label}　"))
-    blocks.append(TextBlock(InlineFont(rFont=ST.font(), sz=sz + 2, color=_mix("rule", "white", 0.6)), "■"))
-    blocks.append(TextBlock(InlineFont(rFont=ST.font(), sz=sz, color=_argb("ink")), " 土日・休日　"))
-    blocks.append(TextBlock(InlineFont(rFont=ST.font(), sz=sz + 2, color=_mix("warn", "white", 0.75)), "■"))
-    blocks.append(TextBlock(InlineFont(rFont=ST.font(), sz=sz, color=_argb("ink")), " 今日の列"))
-    cell.value = CellRichText(*blocks)
-    cell.alignment = Alignment(vertical="center", wrap_text=True)
-    text = "".join(str(b.text) if hasattr(b, "text") else str(b) for b in blocks)
-    cell.parent.row_dimensions[cell.row].height = DL.row_height_pt(DL.lines_needed(text, width), sz + 2)
-
+    head = ws.cell(row=rows[0], column=1, value="色の凡例")
+    head.font = _font(bold=True, color=ST.color("ink"), sz=sz)
+    head.alignment = Alignment(vertical="center")
+    n, ri, col = 0, 0, 2
+    for key, label, sample in LEGEND:
+        need = DL.dwidth(label) + 1.5
+        while True:
+            span, j = 0.0, col + 1
+            while j <= len(widths) and span < need:
+                span += widths[j - 1]
+                j += 1
+            if span >= need:
+                break
+            ri, col = ri + 1, 1   # 2 行目からは左端から
+            if ri >= len(rows):
+                return n
+        r = rows[ri]
+        swatch(ws.cell(row=r, column=col), key, sample)
+        t = ws.cell(row=r, column=col + 1, value=label)
+        t.font = _font(color=ST.color("ink"), sz=sz)
+        t.alignment = Alignment(horizontal="left", vertical="center", wrap_text=False)
+        col = j
+        n += 1
+    return n
 
 
 def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = None, lists: dict | None = None,
@@ -913,7 +1071,6 @@ def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
     m = model(plan, doc_names, who, say, team)
     wb = Workbook()
     ST.excel_workbook(wb)
-    widths = column_widths(m)
     taken: set[str] = set()
     titles, ends, warns = [], {}, []
     first = True
@@ -924,6 +1081,7 @@ def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
         first = False
         titles.append((sh["name"], t))
         ends[t] = FIRST + len(sh["rows"]) - 1 + SPARE
+        widths = column_widths(m, sh)   # シートごとに測る（ほかのフェーズの長い名前で、このシートの線表を右へ押さない。8d）
         warns += [f"{t}: {w}" for w in phase_sheet(wb, ws, sh, m, lists, widths, DL.merged_layout(lay, t))]
     summary_sheet(wb, titles, ends, m)
     warns += holiday_sheet(wb, m, lists)

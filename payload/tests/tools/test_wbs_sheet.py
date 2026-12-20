@@ -35,26 +35,56 @@ def test_L5_は省くと既定の_5_つを期間の比で割り振り_空の並�
     assert all(x["start"] and x["end"] and x["start"] <= x["end"] for x in two)   # 日数より作業が多くても 1 日以上（重ねる）
 
 
-def test_行は_L1_から_L5_の段で_L1_の値は全部の行に入り_シートはフェーズの順():
+def test_行は_L1_から_L5_の段で_WBS_番号を持ち_シートはフェーズの順():
     m = W.model(SAMPLE)
     assert [s["name"] for s in m["sheets"]] == ["要件定義", "基本設計", "実装（開発・単体テスト）", "テスト", "移行"]
     rows = m["sheets"][0]["rows"]
     assert rows[0]["level"] == 1 and all(r["L1"] == "要件定義" for r in rows)
     assert [r["level"] for r in rows[:9]] == [1, 2, 3, 4, 5, 5, 5, 5, 5]
+    # WBS 番号は目次と同じ形（L1 は大日程の番号）。会議で指す番号（オーナー指摘 8g）
+    assert [r["wbs"] for r in rows[:6]] == ["1", "1-1", "1-1-1", "1-1-1-1", "1-1-1-1-1", "1-1-1-1-2"]
+    assert len({r["wbs"] for r in rows}) == len(rows) and m["sheets"][1]["rows"][0]["wbs"] == "2"
     k = next(i for i, r in enumerate(rows) if r.get("L5") == W.ONE_ROW)   # L5 に分けない成果物は L4 の行の下に「一括」の 1 行
     assert rows[k]["L4"] == "会議体の一覧と議事録の様式" and rows[k]["level"] == 5
-    assert rows[k - 1]["level"] == 4 and rows[k - 1]["L4"] == rows[k]["L4"] and not rows[k - 1].get("by")   # チームは L5 の行だけ
+    assert rows[k - 1]["level"] == 4 and rows[k - 1]["L4"] == rows[k]["L4"] and not rows[k - 1].get("by")   # 担当は L5 の行だけ
     assert m["first"] == D(2026, 10, 1) and m["last"] == D(2028, 1, 31)   # 月の初めから月の終わりまで
-    assert set(m["areas"]) == {"アプリ", "インフラ", "共通"} and "発注元の情報システム部" in m["owners"]
-    # 担当者（person）は作成と指摘の修正の作業に入り、レビューの作業には入らない（チームと担当者の 2 列。オーナー指摘 8f）
-    jutyu = [r for r in rows if r.get("L4") == "業務要件定義書（受注の章）" and r["level"] == 5]
-    assert {r["L5"]: r.get("person") for r in jutyu}["作成"] == "見本 太郎"
-    assert all(not r.get("person") for r in jutyu if "レビュー" in r["L5"])
+    assert set(m["areas"]) == {"アプリ", "インフラ", "共通"}
+    assert "発注元の情報システム部" in m["owners"]
+    # by はチーム、person は担当者（作成と指摘の修正に入り、レビューには入らない）。by が無ければ体制から担当者の所属を引く（8f）
+    jutyu = {r["L5"]: (r["by"], r.get("person")) for r in rows if r.get("L4") == "業務要件定義書（受注の章）" and r["level"] == 5}
+    assert jutyu["作成"] == ("業務の SE 1", "見本 太郎") and jutyu["内部レビュー"] == ("アーキテクト", None)
+    inq = [r for r in rows if r.get("L4") == "問合せ一覧" and r["level"] == 5]
+    assert [(r["by"], r["person"]) for r in inq] == [("開発側の PMO", "見本 次郎")]
+    assert "見本 太郎" in m["people"]
     review2 = [r["L5"] for r in m["sheets"][1]["rows"] if r.get("L4") == "基本設計書（請求の章）" and r["level"] == 5]
     assert review2[-2:] == ["客先レビュー（2 回目）", "客先指摘の修正（2 回目）"]
 
 
-def test_Excel_は段を隠す書式_まとめの数式_遅延の数式_線表_集計とグラフ_休日を持つ(tmp_path):
+def test_チームは_by_無ければ体制から担当者の所属_引けなければ空で_W2():
+    plan = {"schedule": [{"wbs": "1", "task": "設計"}], "team": [{"role": "設計チーム", "who": ["佐藤"]}],
+            "wbs": {"reviewer": "アーキテクト", "approver": "発注元", "items": [
+                {"phase": "1", "area": "共通", "scope": "共通", "task": "設計", "deliverable": "設計書", "person": "佐藤",
+                 "start": "2027-04-01", "end": "2027-04-30"},
+                {"phase": "1", "area": "共通", "scope": "共通", "task": "移行", "deliverable": "移行計画書", "person": "鈴木",
+                 "start": "2027-04-01", "end": "2027-04-30", "steps": []}]}}
+    rows = W.model(plan)["sheets"][0]["rows"]
+    leaves = {(r["L4"], r["L5"]): (r["by"], r["person"]) for r in rows if r["level"] == 5}
+    assert leaves[("設計書", "作成")] == ("設計チーム", "佐藤") and leaves[("設計書", "内部レビュー")] == ("アーキテクト", None)
+    assert leaves[("移行計画書", W.ONE_ROW)] == (None, "鈴木")
+    msgs = [x[2] for x in W.check(plan) if x[1] == "W2" and "担当が空" in x[2]]
+    assert len(msgs) == 1 and "移行" in msgs[0] and "PJ の体制" in msgs[0]
+
+
+def _sig(fill):
+    """塗りの見分け（グラデーションは止めの色の並び、単色は色）。"""
+    if fill is None:
+        return None
+    if fill.tagname == "gradientFill":
+        return tuple(st.color.rgb for st in fill.stop)
+    return (fill.fgColor.rgb if fill.fill_type == "solid" else fill.bgColor.rgb,)
+
+
+def test_Excel_は_WBS_番号と行のグループ_まとめの数式_遅延の数式と赤字_線表と凡例_集計_休日を持つ(tmp_path):
     p = tmp_path / "wbs.xlsx"
     assert W.build(SAMPLE, p, "2026-12-20") == []
     wb = load_workbook(p)
@@ -62,55 +92,97 @@ def test_Excel_は段を隠す書式_まとめの数式_遅延の数式_線表_�
     assert {"集計", "休日", "出典と生成"} <= set(wb.sheetnames)
     ws = wb["要件定義"]
     head = [ws.cell(row=W.HEAD, column=j).value for j in range(1, len(W.COLS) + 1)]
-    assert head[2:8] == ["L1 フェーズ", "領域", "L2 作業範囲", "L3 タスク", "L4 成果物", "L5 作業"]
-    assert head[8:16] == ["チーム", "担当者", "状況", "予定の開始", "予定の終了", "実績の開始", "実績の終了", "遅延（日）"]
-    c = W.C
-    f = W.FIRST
-    L = W.L
+    # 見える面に No.・段の列は無く、WBS 番号の列が 1 つ（オーナー指摘 8g）
+    assert head == ["WBS", "L1", "領域", "L2", "L3", "L4", "L5 作業", "チーム", "担当者", "状況",
+                    "予定の開始", "予定の終了", "実績の開始", "実績の終了", "遅延（日）"]
+    c, f, L = W.C, W.FIRST, W.L
+    assert [ws.cell(row=f + i, column=c["wbs"]).value for i in range(3)] == ["1", "1-1", "1-1-1"]
+    # 段・絞り込みの値・元の順は、遅延の右の非表示の列（列のグループ）
+    for k, _, _ in W.HIDDEN:
+        d = ws.column_dimensions[L(k)]
+        assert d.hidden and d.outline_level == 1 and d.width > 3
+    assert c["level"] == c["delay"] + 1 and W.G0 == c["order"] + 1
+    rows = W.model(SAMPLE)["sheets"][0]["rows"]
+    for i, row in enumerate(rows):
+        r = f + i
+        assert ws.cell(row=r, column=c["level"]).value == row["level"] and ws.cell(row=r, column=c["order"]).value == i + 1
+        assert ws.cell(row=r, column=c["k_L1"]).value == "要件定義"
+        if row["level"] == 5:
+            assert ws.cell(row=r, column=c["k_area"]).value == row["area"] and ws.cell(row=r, column=c["k_L4"]).value == row["L4"]
+        # 見える面の L1〜L4・領域は自分の段の行だけ（右の空いた列へはみ出して読ませる。オーナー指摘 8d）
+        shown = {k for k in ("L1", "area", "L2", "L3", "L4", "L5") if ws.cell(row=r, column=c[k]).value not in (None, "")}
+        assert shown == set(W.OWN[row["level"]]) & {"L1", "area", "L2", "L3", "L4", "L5"}
+        # 段は行のグループ（L1 の行は 0、L5 の行は 4）
+        assert (ws.row_dimensions[r].outline_level or 0) == row["level"] - 1
+    assert ws.sheet_properties.outlinePr.summaryBelow is False
     # L1 の行: 開始 = 最小・終了 = 最大・状況 = まとめ
     assert ws.cell(row=f, column=c["ps"]).value.startswith(f'=IF(COUNT({L("ps")}') and f"MIN({L('ps')}" in ws.cell(row=f, column=c["ps"]).value
     assert f"MAX({L('pe')}" in ws.cell(row=f, column=c["pe"]).value and f"COUNTIF({L('status')}" in ws.cell(row=f, column=c["status"]).value
     # 遅延は L5 の遅延の最大でなく、自分の予定の終了と実績の終了（無ければ L5 の最後の実績と今日）の差（試しの指摘 8b）
     sd = ws.cell(row=f, column=c["delay"]).value
     assert f"MAX({L('delay')}" not in sd and f"{L('pe')}{f}" in sd and f"{L('ae')}{f}" in sd and "TODAY()" in sd and W.NAME_MODE in sd
-    # L5 の行: 値を持ち、遅延は数式（暦日・営業日の切り替え・今日）
     leaf = next(r for r in range(f, ws.max_row + 1) if ws.cell(row=r, column=c["level"]).value == 5)
     assert ws.cell(row=leaf, column=c["status"]).value in W.STATUSES
     dl = ws.cell(row=leaf, column=c["delay"]).value
     assert "NETWORKDAYS" in dl and "TODAY()" in dl and W.NAME_MODE in dl and W.NAME_HOLIDAYS in dl
-    # 段の見せ方: L1〜L4 と領域に「上の行と同じなら白」（絞り込みで隠れた行は SUBTOTAL で見る）
     rules = [(str(cf.sqref), r) for cf in ws.conditional_formatting for r in cf.rules]
-    hide = [r for rng, r in rules if rng.startswith(("C", "D", "E", "F", "G")) and r.dxf and r.dxf.font is not None
-            and r.dxf.font.color is not None and r.dxf.font.color.rgb == "FFFFFFFF"]
-    assert len(hide) == 5 and all("SUBTOTAL(103" in r.formula[0] for r in hide)
+    # 字を白にして隠す書式は使わない（見える面を空にした。8d）
+    assert not [r for _, r in rules if r.dxf and r.dxf.font is not None and r.dxf.font.color is not None
+                and r.dxf.font.color.rgb == "FFFFFFFF"]
+    # 遅延（日）が 1 以上は赤字・太字（全部の行。線表の「予定の終了を過ぎた実績」と同じ赤。8h）
+    red = [r for rng, r in rules if rng.startswith(f"{L('delay')}{f}:") and ">=1" in r.formula[0]]
+    ng = W._argb("ng")
+    assert len(red) == 1 and red[0].dxf.font.color.rgb == ng and red[0].dxf.font.b
     # 線表: 上下 2 段（グラデーションの塗り）、土日・休日の網、今日
     grads = [r for _, r in rules if r.dxf and r.dxf.fill is not None and r.dxf.fill.tagname == "gradientFill"]
     assert len(grads) == 6 and all(r.stopIfTrue for r in grads)
+    assert ng in {st.color.rgb for r in grads for st in r.dxf.fill.stop}
     assert any("WEEKDAY(" in r.formula[0] for _, r in rules) and any("=TODAY()" in r.formula[0] for _, r in rules)
+    # 色の凡例: 見出しの上の行に、本体と同じ塗りの見本のセル＋意味の文。色は 1 か所の定義から（8e）
+    cells = {ws.cell(row=r, column=j).value: (r, j) for r in range(3, W.HEAD) for j in range(1, len(W.COLS) + 1)
+             if isinstance(ws.cell(row=r, column=j).value, str)}
+    used = {_sig(r.dxf.fill) for _, r in rules if r.dxf and r.dxf.fill is not None} | {_sig(W._fill("l1"))}
+    for key, label, sample in W.LEGEND:
+        r, j = cells[label]
+        sw = ws.cell(row=r, column=j - 1)
+        if key in W.FONT_KEYS:
+            assert sw.value == sample and sw.font.color.rgb[-6:] == W._argb(W.FONT_KEYS[key][0])[-6:]
+        if W._fill(key) is not None:
+            assert _sig(sw.fill) == _sig(W._fill(key)) and _sig(sw.fill) in used
+    assert ws.cell(row=f, column=1).fill.fgColor.rgb == W._fill("l1").fgColor.rgb   # L1 の行の網は凡例と同じ
+    keys = {k for k, _, _ in W.LEGEND}
+    assert {"plan", "act", "late", "over", "off", "today", "l1", "warn", "delay"} <= keys
     # 線表の日付はこのフェーズの期間だけ（全シート共通にしない。試しの指摘 8a）: 始めは月曜、終わりは最後の日付の 2 週間後の日曜
     days = [ws.cell(row=W.HEAD, column=j).value.date() for j in range(W.G0, ws.max_column + 1)]
     sh = W.model(SAMPLE)["sheets"][0]
     ds = [r[k] for r in sh["rows"] if r["level"] == 5 for k in ("ps", "pe", "as", "ae") if r.get(k)] + [sh["start"], sh["end"]]
     assert days[0] == min(ds) - dt.timedelta(days=min(ds).weekday()) and days[0].weekday() == 0
     assert days[-1].weekday() == 6 and max(ds) + dt.timedelta(days=W.SHEET_MARGIN) <= days[-1] < max(ds) + dt.timedelta(days=W.SHEET_MARGIN + 7)
-    assert len(days) < 488   # 全期間（2026-10-01〜2028-01-31）より短い
     from openpyxl.utils import get_column_letter
-    assert ws.freeze_panes == f"{get_column_letter(W.G0)}{W.FIRST}" and ws.auto_filter.ref.startswith(f"A{W.HEAD}:{L('delay')}")
-    # 文の列は折り返さず 1 行。L1〜L4 は狭い幅（線表を広く見せる。オーナー指摘 8d）
+    assert ws.freeze_panes == f"{get_column_letter(W.G0)}{W.FIRST}" and ws.auto_filter.ref.startswith(f"A{W.HEAD}:{L('order')}")
+    assert ws.print_title_cols == f"$A:${L('order')}" or ws.print_title_cols == f"A:{L('order')}"
+    # 文の列は折り返さず 1 行。L1〜L4 は狭い固定の幅（線表を広く見せる。オーナー指摘 8d）
     for k in ("L1", "L2", "L3", "L4", "L5", "by", "person"):
         assert not ws.cell(row=f + 1, column=c[k]).alignment.wrap_text
-    assert all(ws.column_dimensions[L(k)].width <= 9 for k in ("L1", "L2", "L3", "L4"))
-    # 色の凡例（見出しの上の行。オーナー指摘 8e）
-    lg = str(ws.cell(row=W.HEAD - 1, column=1).value)
-    assert all(x in lg for x in ("予定", "実績", "予定の終了を過ぎた実績", "土日・休日", "今日"))
+    assert all(ws.column_dimensions[L(k)].width <= 6 for k in ("L1", "L2", "L3", "L4"))
+    # L5 の列は既定の作業の名前が入る幅。長い名前（2 回目）は縮めて、元の名前はコメントに
+    assert W.L5_W <= ws.column_dimensions[L("L5")].width <= W.L5_W + 2
+    ki = wb["基本設計"]
+    two = [ki.cell(row=r, column=c["L5"]) for r in range(f, ki.max_row + 1) if ki.cell(row=r, column=c["L5"]).comment]
+    assert [x.value for x in two] == ["客先レビュー 2", "客先指摘の修正 2"] and two[0].comment.text == "客先レビュー（2 回目）"
     # プルダウン（状況・領域）
     dvs = {dv.formula1 for dv in ws.data_validations.dataValidation}
     assert {"L_wbs_status", "L_wbs_area"} <= dvs
-    # 集計: 数式で各シートを数え、グラフが 3 つ
+    # 集計: 数式で各シートを数え（段は非表示の列）、グラフが 3 つ。チーム別と担当者別。遅れは赤字
     sm = wb["集計"]
     vals = [x for row in sm.iter_rows(values_only=True) for x in row if isinstance(x, str)]
-    assert any("COUNTIFS('要件定義'!$B$" in x for x in vals) and any("_xlfn.MAXIFS(" in x for x in vals)
+    assert any(f"COUNTIFS('要件定義'!${L('level')}$" in x for x in vals) and any("_xlfn.MAXIFS(" in x for x in vals)
+    assert any(f"'要件定義'!${L('k_area')}$" in x for x in vals) and any(f"'要件定義'!${L('person')}$" in x for x in vals)
+    assert "チーム別の件数と遅れ" in vals and "担当者別の件数と遅れ" in vals and "見本 太郎" in vals
     assert len(sm._charts) == 3
+    sred = [r for cf in sm.conditional_formatting for r in cf.rules if r.dxf and r.dxf.font is not None and r.dxf.font.color is not None
+            and r.dxf.font.color.rgb == ng]
+    assert len(sred) == 2
     # 休日: 数え方（既定は暦日）と休日の一覧に名前を付ける
     hs = wb["休日"]
     assert hs["B4"].value == "暦日" and W.NAME_MODE in wb.defined_names and W.NAME_HOLIDAYS in wb.defined_names

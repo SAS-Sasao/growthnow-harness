@@ -180,7 +180,7 @@ def source_text(v) -> str:
 
 
 def flat_short(v) -> str | None:
-    """人の ID（とその並び）を短い呼び名（label）に。人の ID でなければ flat と同じ。表の狭い列（WBS のチーム）に使う。"""
+    """人の ID（とその並び）を短い呼び名（label）に。人の ID でなければ flat と同じ。表の狭い列（WBS の担当者・チーム）に使う。"""
     vals = v if isinstance(v, list) else [v]
     if v not in (None, "", []) and all(isinstance(x, str) and people.SH_ID.fullmatch(x.strip()) for x in vals):
         return "・".join(PEOPLE.names(vals, short=True))

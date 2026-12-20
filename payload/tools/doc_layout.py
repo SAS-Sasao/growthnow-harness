@@ -229,7 +229,7 @@ def grow_wrapped_rows(ws) -> int:
                 continue
             if cell.data_type == "f":   # 数式: 見えるのは計算の結果で、式の文字ではない
                 continue
-            if not cell.alignment.wrap_text:
+            if not cell.alignment.wrap_text or widths.get(cell.column) == 0:   # 隠した列のセルは見えないので測らない
                 continue
             m = anchors.get((cell.row, cell.column))
             sz = font_size(cell)

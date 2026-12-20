@@ -3370,11 +3370,39 @@ def fill_pages(deck):
             return "本書 " + "・".join(f"p.{p}" for p in sorted(pages))
         parts = list(dict.fromkeys(REF.home[i][1] for i in ids if i in REF.home and REF.home[i][1]))
         return "本書 " + "・".join(f"{REFS._part(p)} 章" for p in parts) if parts else "本書"
+    def sub_one(m_):
+        # 文節の改行（指摘 115）で「本書 p.⟦A⟧・」と「p.⟦B⟧・」が別の run に分かれると、2 つ目以降には「本書」が無い。
+        # その入れ物も 1 つずつ番号にする（見つからなければ章、それも無ければ「本書」）
+        rid = REFS.untoken_id(REFS.PAGE_TOKEN.search(m_.group(0)).group(1))
+        if rid in where:
+            return f"p.{where[rid]}"
+        part = REF.home.get(rid, ("", ""))[1]
+        return f"{REFS._part(part)} 章" if part else "本書"
+    def paras(shp):
+        if shp.has_text_frame:
+            yield from shp.text_frame.paragraphs
+        if getattr(shp, "has_table", False) and shp.has_table:
+            for row in shp.table.rows:
+                for c in row.cells:
+                    yield from c.text_frame.paragraphs
     for sl in slides:
         for shp in sl.shapes:
-            for r in texts(shp):
-                if REFS.PAGE_OPEN in r.text:
-                    r.text = PAGE_RUN.sub(sub, r.text)
+            for p in paras(shp):
+                if not any(REFS.PAGE_OPEN in r.text for r in p.runs):
+                    continue
+                seen: set[str] = set()
+                for r in p.runs:
+                    t = re.sub(_PG, sub_one, PAGE_RUN.sub(sub, r.text)) if REFS.PAGE_OPEN in r.text else r.text
+                    # 分かれた run で同じ頁が二度出たら（「本書 p.70・」「p.70・」）、後の方を消す
+                    def dedupe(m_):
+                        if m_.group(1) in seen:
+                            return ""
+                        seen.add(m_.group(1))
+                        return m_.group(0)
+                    r.text = re.sub(r"p\.(\d+)・?", dedupe, t)
+                last = next((r for r in reversed(p.runs) if r.text), None)
+                if last is not None and last.text.endswith("・"):   # 消した頁が最後だったときの区切りの残り
+                    last.text = last.text[:-1]
 
 
 VALUE_TEXT: dict = {}   # 欄の名前 → 決まった値（英字の記号）を人が読む言葉にする関数（例 deploy_mode の aws → AWS へのデプロイ。tools/infra_docs.py が足す）

@@ -309,9 +309,9 @@ items:
 meta: {title: インフラ設計, renders_to: [{doc: DOC-I02, part: "1"}]}
 environments:                        # 環境一覧。ID は方針と同じ（違うと I3）。必須: id・name・region・url
   - {id: ENV-05, name: 本番, purpose: 業務で使う, account: "prod（アカウントの番号）", region: ap-northeast-1, url: "https://…", deploy_mode: aws, iac_dir: envs/aws/prod, status: 決定}
-network:  [{id: NW-01, env: ENV-05, name: 本番の VPC, kind: VPC, cidr: 10.50.0.0/16, zone: "1a・1c", routing: "…"}]            # 必須: env・name・cidr
-traffic:  [{id: TR-01, env: ENV-05, from: "…", to: "…", port: "443", protocol: HTTPS, purpose: "…", nf: [NF-35]}]               # 通信の許可。必須: env・from・to・port。表に無い通信は閉じる
-services: [{id: SV-01, env: ENV-05, name: 画面と API, service: ECS on Fargate, size: "1 vCPU・2 GB", units: "2（最大 6）", settings: "…", nf: [NF-02]}]   # 構成。必須: env・name・service・size・units
+network:  [{id: NW-01, env: ENV-05, name: 本番の VPC, kind: VPC, cidr: 10.50.0.0/16, zone: "1a・1c", routing: "…"}]            # 必須: env・name・cidr。サブネットの行に area（public・app・data）を書くと構成図の詳しい版にアドレスが出る
+traffic:  [{id: TR-01, env: ENV-05, from: "…", to: "…", port: "443", protocol: HTTPS, purpose: "…", nf: [NF-35]}]               # 通信の許可。必須: env・from・to・port。表に無い通信は閉じる。flow（方針の FL-NN）を書くと構成図の詳しい版の線に ID とポートが出る
+services: [{id: SV-01, env: ENV-05, name: 画面と API, service: ECS on Fargate, size: "1 vCPU・2 GB", units: "2（最大 6）", settings: "…", nf: [NF-02]}]   # 構成。必須: env・name・service・size・units。component（方針の CP-NN）を書くと構成図の詳しい版の箱に大きさと台数が出る
 iam:      [{id: IM-01, env: ENV-05, name: デプロイのロール, who: "GitHub Actions（OIDC）", allows: "…"}]                     # 権限。必須: env・name・allows
 secrets:  [{id: SK-01, name: DB の接続のパスワード, place: Secrets Manager, who: "…", rotation: "…"}]                         # 秘密情報の置き場所（値は書かない）。必須: name・place
 encryption: [{id: EC-01, of: 通信, method: "TLS 1.2 以上", key: "…"}]                                                         # 必須: of・method
@@ -322,7 +322,8 @@ costs:    [{id: CS-01, env: ENV-05, item: "…", monthly: "約 6 万円", basis:
 ```
 
 - `env` は環境の ID（一覧に無いとエラー）か「共通」・「—」
-- 検査（spec_check の I2・I3）: 原本が無い（設計の原本がある案件で警告）・節が空・必須の欄の欠けは警告で、設計の承認（`--release spec`）ではエラー。一覧に無い環境を指す・知らないデプロイのモード・poc か aws の出す先が 2 つ以上はいつもエラー（I2）。方針と設計の環境の食い違いは警告で `--release spec` ではエラー、同じ環境のデプロイのモードが違うのはいつもエラー（I3）
+- 検査（spec_check の I2・I3）: 原本が無い（設計の原本がある案件で警告）・節が空・必須の欄の欠けは警告で、設計の承認（`--release spec`）ではエラー。一覧に無い環境を指す・知らないデプロイのモード・poc か aws の出す先が 2 つ以上はいつもエラー（I2）。方針と設計の環境の食い違いは警告で `--release spec` ではエラー、同じ環境のデプロイのモードが違うのはいつもエラー（I3）。`area`・`flow`・`component` が方針に無い値を指すのもいつもエラー（I3。2026-12-21）
+- クラウドの構成図の詳しい版（インフラ設計書の第 2 部。2026-12-21）: インフラ方針の構成図に、方針の `cloud.env` の環境の行だけを重ねる（サブネットのアドレスはゾーンごとに「1a 10.50.0.0/24」の行、線の名前は「通信の許可の ID ポート 番号」、箱の下に大きさと台数）。していることは載せない（方針の図にある）
 
 ## 移行の設計（`docs/02-design/08-migration/`。2026-12-20 追記）
 

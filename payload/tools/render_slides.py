@@ -3182,7 +3182,14 @@ def front_pages(deck, root, cat, doc_id, revs):
 DOC_MAP_GAPS = (doc_map.V_GAP, 6.0)             # 関連の図の行の間（pt）。縦に入らなければ詰める（真下の矢印の長さが要るので 6pt まで）
 DOC_MAP_LEAD_LINES = 3   # 図の字と配置を決めるときに見込む冒頭の文の行数（一番短い文でも 3 行になる文書がある。2 行の見込みでは下の帯との間が 0.1in を切った）
 DOC_MAP_MIN_PT = float(((_STYLE.get("size") or {}).get("doc_map") or {}).get("slide_min", MIN_PT))   # 位置づけの図の字の下限
+CLOUD_MIN_PT = float(((_STYLE.get("size") or {}).get("cloud_overview") or {}).get("slide_min", MIN_PT))   # クラウドの構成図の字の下限
 DOC_MAP_PTS = tuple(x / 2 for x in range(int(doc_map.FONT * 2), int(DOC_MAP_MIN_PT * 2) - 1, -1))   # 図の字（pt）。10 → 9.5 → … → 下限
+
+
+def is_cloud_shape(name: str) -> bool:
+    """クラウドの構成図（tools/cloud_figure.py の draw_slide）の図形の名前か。字の下限を別にする検査で使う。
+    「区画」はエスカレーションの図も使うので、構成図の枚（「構成:」の箱がある枚）でだけ当てる（check_pptx）。"""
+    return name.startswith(("構成:", "構成の字:", "構成の札:", "構成の重ね:", "区画", "流れの名前:"))
 
 
 def doc_map_room(lines: int, extra: str = "") -> float:
@@ -6459,7 +6466,7 @@ def _inner(shp):
     return w, h
 
 
-FLOW_BOX = ("手順:", "分岐:", "開始:", "終了:", "別の枚:", "画面遷移:")
+FLOW_BOX = ("手順:", "分岐:", "開始:", "終了:", "別の枚:", "画面遷移:", "構成:")   # 構成: はクラウドの構成図（tools/cloud_figure.py）の箱
 
 
 def _segments(shp):
@@ -6510,7 +6517,7 @@ def _cross(seg, r) -> bool:
 def line_crossings(slide) -> list[dict]:
     """業務フローの線が、箱・ひし形の文字の所や条件の札を横切っていないか（致命）。線の始点・終点の箱は除く。"""
     boxes = [sh for sh in slide.shapes if sh.name.startswith(FLOW_BOX) and sh.width]
-    labels = [sh for sh in slide.shapes if sh.name == "条件" and sh.width]
+    labels = [sh for sh in slide.shapes if (sh.name == "条件" or sh.name.startswith("流れの名前:")) and sh.width]   # 流れの名前: クラウドの構成図の線の名前
     out = []
     for c in slide.shapes:
         if not (c.name.startswith(("線:", "戻る線:")) and hasattr(c, "begin_x")):
@@ -6526,7 +6533,8 @@ def line_crossings(slide) -> list[dict]:
             for lb in labels:
                 m = Inches(0.03)
                 if _cross(seg, (lb.left + m, lb.top + m, lb.left + lb.width - m, lb.top + lb.height - m)):
-                    out.append({"kind": "線が条件の札に重なる", "shape": c.name, "text": lb.text_frame.text, "fatal": True})
+                    out.append({"kind": "線が条件の札に重なる" if lb.name == "条件" else "線が線の名前に重なる", "shape": c.name,
+                                "text": lb.text_frame.text, "fatal": True})
     seen, uniq = set(), []
     for o in out:
         k_ = (o["kind"], o["shape"], o["text"])
@@ -6667,6 +6675,7 @@ def check_pptx(path: pathlib.Path, toc: bool = True) -> list[dict]:
         out += [dict(x, slide=n) for x in line_crossings(s)]
         band = next((x.top for x in s.shapes if x.name == "詳細と注記"), NOTE_TOP) - Pt(2)   # PowerPoint で測る検査と同じ限り
         pos = s.shapes.title is not None and s.shapes.title.text_frame.text.startswith("この文書の位置づけ")
+        cloud = any(x.name.startswith("構成:") for x in s.shapes)   # クラウドの構成図の枚
         for shp in s.shapes:
             if shp.width is None:
                 continue
@@ -6678,7 +6687,7 @@ def check_pptx(path: pathlib.Path, toc: bool = True) -> list[dict]:
             if shp.has_text_frame:
                 for p in shp.text_frame.paragraphs:
                     for r in p.runs:
-                        lo = DOC_MAP_MIN_PT if pos and is_doc_map_shape(shp.name) else MIN_PT   # 位置づけの図だけ下限が別（style.yaml の size.doc_map）
+                        lo = DOC_MAP_MIN_PT if pos and is_doc_map_shape(shp.name) else CLOUD_MIN_PT if cloud and is_cloud_shape(shp.name) else MIN_PT   # 位置づけの図・クラウドの構成図だけ下限が別（style.yaml の size.doc_map・cloud_overview）
                         if r.font.size is not None and r.font.size.pt < lo - 0.01:
                             out.append({"slide": n, "kind": f"{lo:g}pt 未満の字", "shape": shp.name, "pt": r.font.size.pt})
                 txt = shp.text_frame.text

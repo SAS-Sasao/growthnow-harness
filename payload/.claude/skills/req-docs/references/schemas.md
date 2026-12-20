@@ -622,6 +622,19 @@ environments:                        # 環境の方針（図「環境の全体�
     status: 決定
     nf: [NF-33]
 selection: [{id: IP-11, name: クラウド, policy: "AWS を使う", reason: "", nf: [NF-37], source: [AR-20], status: 決定}]   # クラウドとサービスの選定
+cloud:                               # クラウドの構成図（第 2 部の図 cloud_overview）の枠。2026-12-21 追記
+  provider: AWS                      # 提供元。AWS ならアイコンと AWS の枠の印を使う。ほかの提供元はアイコン無しの箱で描く
+  env: ENV-05                        # どの環境の図か（設計の詳しい版は、この環境の行だけを重ねる）
+  account: 本番のアカウント
+  region: 東京（ap-northeast-1）
+  zones: [ゾーン A（1a）, ゾーン C（1c）]   # 2 つ以上なら、ゾーンの帯を描く
+components:                          # 構成の要素（図の箱）。ID は CP-NN
+  - {id: CP-04, name: ロードバランサー, tech: ALB, area: public, zones: all, does: "2 つのゾーンのコンテナへ振り分ける", selection: [IP-12], source: [AR-21]}
+    # area（置き場所の区画）: user（利用者）・edge（入口。地域の外）・public（公開のサブネット）・app（アプリのサブネット）・
+    #   data（DB のサブネット）・regional（地域のサービス。VPC の外）・external（外部のシステム）。知らない値は I4 のエラー
+    # tech は templates/icons/icons.yaml の名前か別名で書くとアイコンが付く。does は何をしているか（箱に出る短い文）
+    # zones: all はすべてのゾーンに置く（2 つ目からのゾーンに写しの箱）。source は根拠の方式（AR）。技術の食い違いは I5
+flows: [{id: FL-03, from: CP-03, to: CP-04, what: HTTPS}]   # 通信の流れ（図の矢印）。from・to は components の ID
 availability: []                     # 可用性と冗長（行の形は selection と同じ: name・policy は必須、根拠は nf か reason）
 backup: []                           # バックアップと DR（災害の対策の行は name に「災害」を含める。記載事項 IP.4.2）
 security: []                         # セキュリティ。name に 認証・権限・暗号・ネットワーク・ログ の行を必ず置く（I1）
@@ -632,6 +645,8 @@ nonfunctional:                       # 非機能要件とのつながり。イ�
   - {nf: NF-02, meets: "アプリと DB を 2 つのゾーンに置く", in_policy: [IP-21]}
 open_questions: [{question: "", proposal: "", blocks: "", inquiry: [INQ-064]}]   # 未決
 ```
+
+- クラウドの構成図の検査（spec_check。2026-12-21）: I4 は構成の要素が無い・提供元が無い・通信の流れが無い（警告。`--release req` ではエラー）と、ID の重なり・名前が無い・知らない区画・無い要素を指す流れ（いつもエラー）。I5（警告）は、要素の根拠の AR が方式設計に無い、AR が要素の技術と同じ種類（icons.yaml の category）の技術を挙げているのにどれとも違う、方式設計か技術スタックが挙げるクラウドが提供元と違う
 
 - 検査（spec_check の I1）: 原本が無い（PJ 計画がある案件で警告）・記載事項の空き・セキュリティの観点の欠け・環境の欄（ID・名前・役割・置き場所）の欠けは警告で、フェーズゲートの要件の承認（`--release req`）ではエラー。方針の行に名前か方針が無い・知らないデプロイのモード・一覧に無い環境を指す・poc か aws の出す先が 2 つ以上はいつもエラー。可用性・セキュリティ・運用・保守性の NF がどこにも出てこないと警告
 - 人が読む面に YAML の項目名を出さない（見出しは「環境の方針」「IaC と変更管理」など。デプロイのモードは「AWS へのデプロイ」などの言葉で出る）

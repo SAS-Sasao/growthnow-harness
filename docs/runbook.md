@@ -373,7 +373,7 @@ gh run list --workflow req-release --limit 1      # 結果を見る
 | シナリオ（Gherkin）と単体テスト仕様 | `specs/features/`・`specs/unit/` |
 | インフラ設計（`infra-planner`。環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積） | `docs/02-design/07-infra/infra-design.yaml` → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12（`deliverables/60-infra/`） |
 
-インフラ設計は**インフラの値を決める唯一の原本**。インフラのリポジトリの `infra-architect` はこれを写して `infra.yaml` と IaC にする（二重に設計しない）。設計の承認（`spec_check --release spec`）では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる。
+インフラ設計は**インフラの値を決める唯一の原本**。インフラのリポジトリの `infra-architect` はこれを写して `infra.yaml` と IaC にする（二重に設計しない）。設計の承認（`spec_check --release spec`）では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる。要件の承認（`--release req`）では、クラウドの構成図の原本（方針の構成の要素と通信の流れ）が無いと I4 のエラーになる（2026-12-21）。
 
 承認は `spec-release`（タグ `spec/vN`）。これで仕様書が凍結される。
 

@@ -353,6 +353,9 @@ def test_試しの原本で全部の図が描ける():
         if k == "environments" and not (data.get("infra-policy") or {}).get("environments"):
             assert "fig-missing" in html      # 試しの原本にインフラ方針がまだ無い（描けることは test_infra_docs で見る）
             continue
+        if k == "cloud_overview" and not (data.get("infra-policy") or {}).get("components"):
+            assert "fig-missing" in html      # 試しの原本にクラウドの構成がまだ無い（描けることは test_cloud_figure で見る）
+            continue
         if k in ("data_areas", "data_area") and not data.get("data-model"):
             assert "fig-missing" in html      # 試しの原本にデータモデル（概念）がまだ無い（描けることは test_data_model で見る）
             continue

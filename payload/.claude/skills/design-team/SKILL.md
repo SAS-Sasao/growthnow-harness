@@ -53,7 +53,7 @@ disable-model-invocation: true
 1. `uv run python tools/spec_check.py`・`uv run python tools/gen_ddl.py --check`・`uv run python tools/render.py`（人が読む形は `deliverables/`。Git で管理する）
    - 設計の承認（`spec_check --release spec`）では、インフラ設計が無い・節が空・行の欄が欠けている（I2）、方針と環境が食い違う（I3）とエラー（ふだんは警告）
    - 続けて Skill `visual-check`。崩れは原本・`layout:` で直して作り直す（1 回まで）。残りは PR に書く
-   - **WBS の設計以降の行を設計の原本に合わせる**（リードが行う）: `uv run python tools/wbs_plan.py from-design` で差を見せ、`--write` で `plan.yaml` の `wbs` に書く。
+   - **WBS の設計以降の行を設計の原本に合わせる**（リードが行う）: `uv run python tools/wbs_plan.py from-design` で差を見せ、`--write` で `plan.yaml` の `wbs` に書く。`--write` の後に作業の前後関係（文書のつながり・ゲート・使うデータを作る機能の実装が先か）も自動で直す（`uv run python tools/wbs_plan.py deps` で見るだけもできる）。人が書いた日付を動かした行と、フェーズの終わりを越えた行は PM に知らせる
      実装は L3 = 画面（画面の無い処理はバッチ・外部 IF など）・L4 = 機能名。要件の段で作った仮の行は置き換わり、人が書いた行は直さない。
      「原本に無くなった行」と「同じフェーズの人の行」は消さずに PR に書き、PM に消すかを決めてもらう。書いたら `render.py` をもう一度
 2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project docs/01-requirements/04-plan/plan.yaml deliverables` → commit → `git push origin <ブランチ>`

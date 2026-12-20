@@ -57,14 +57,21 @@ ID_RE = re.compile(r"(?<![A-Za-z0-9_-])([A-Z]{1,4}-[A-Z]{0,3}\d{1,4}(?:-[A-Z0-9]
 SEP = set("\n、・→／/,，。（）()「」[]【】:：;； 　|｜")
 NIL = {"—", "-", "－"}
 HARNESS = "GrowthNow ハーネス"
-README = """# 手で直した文書の置き場所
+README = """# 取り込むものの置き場所
 
-人が直した文書（PowerPoint・Excel・HTML・Word）をここに置き、取り込みの Skill（`/doc-import`）を回す。
-直しは原本の YAML に戻してから、全文書を作り直す（生成物を直接直しても、次の作り直しで消えるため）。
+人が置くものは全部ここ（`deliverables/_incoming/`）の下に揃える。取込の入口は Skill `/doc-import`（フォルダの種類で振り分ける）。
 
-- ファイル名は生成したときのまま（`DOC-R02_システム要件定義書.pptx` のように成果物 ID で始まる）にする
-- 直せるのは文字だけ。行・図形・枚を足す・消す直しは取り込めない（一覧に出る。原本の YAML で直す）
-- 取り込んだ文書は `done/{日時}/` に、取り込みの案（誰が何を直したか）と一緒に移る
+| フォルダ | 置くもの | 道具 |
+|---|---|---|
+| ここ（直下） | 手で直した文書（PowerPoint・Excel・HTML・Word。生成したときの名前のまま） | `tools/doc_import.py` |
+| `minutes/` | 議事録（.md・.txt・.docx・.pdf）。ファイル名は `{開催日}_{会議の名前}.md` がよい | `tools/intake.py` |
+| `inquiries/` | 客先が回答を書いて返した問合せ一覧の Excel（回答・回答日・回答者の列） | `tools/intake.py` |
+
+- 手で直した文書: ファイル名は生成したときのまま（`DOC-R02_システム要件定義書.pptx` のように成果物 ID で始まる）にする。
+  直せるのは文字だけ。行・図形・枚を足す・消す直しは取り込めない（一覧に出る。原本の YAML で直す）
+- 議事録・問合せの回答: 回答は問合せ一覧へ、決まったことは決定の記録へ、宿題は課題管理簿へ入れる案を出す。
+  原本の要件の項目は書き換えず、回答・発言とのつながりを示せる項目だけを「見直す候補」として出す
+- 取り込んだものは `done/{日時}/`（議事録・問合せの回答は `done/{日時}/{種類}/`）に、取り込みの案と一緒に移る
 - このフォルダは名前が `_` で始まるので、Pages には出ない（render.py も生成物として扱わない）
 """
 
@@ -952,8 +959,9 @@ def main(argv=None) -> int:
     root = pathlib.Path(a.root).resolve()
     if a.init:
         d = root / INCOMING
-        d.mkdir(parents=True, exist_ok=True)
-        if not (d / "README.md").exists():
+        for sub in ("", "minutes", "inquiries"):   # 議事録・問合せの回答は tools/intake.py が読む
+            (d / sub).mkdir(parents=True, exist_ok=True)
+        if not (d / "README.md").exists() or "取り込むものの置き場所" not in (d / "README.md").read_text(encoding="utf-8"):
             (d / "README.md").write_text(README, encoding="utf-8")
         print(f"doc_import: 置き場所 {INCOMING}/ を作った")
         return 0

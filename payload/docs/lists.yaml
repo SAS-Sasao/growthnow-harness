@@ -9,7 +9,7 @@
 
 lists:
   inquiry_status: {label: 問合せの状態, values: [下書き, 送付済み, 回答済み, 反映済み, 仮置き]}
-  inquiry_kind: {label: 問合せの種類, values: [不明確, 粒度の不足, 矛盾, 抜け]}
+  inquiry_kind: {label: 問合せの種類, values: [不明確, 粒度の不足, 矛盾, 抜け, 提案]}   # 提案: 共通の機能・画面の点検の抜けを案つきで確かめる（tools/common_check.py。2026-12-20）
   inquiry_stage: {label: 問合せが止める段, values: [要件, 設計, 見積もり]}
   level3: {label: 高・中・低, values: [高, 中, 低]}
   risk_kind: {label: 課題・リスクの別, values: [リスク, 課題]}

@@ -64,7 +64,7 @@ def test_実装は_L3_が画面_L4_が機能名で_基本設計と詳細設計�
     rows, split, sizes = W.proposals(root, _plan(root), W.load(root / W.CATALOG), "design")
     by = {r["key"]: r for r in rows}
     impl = by["impl:FN-001"]
-    assert impl["task"] == "受注の登録（画面）" and impl["deliverable"] == "受注の登録" and impl["phase"] == "3"
+    assert impl["task"] == "受注登録（画面）" and impl["deliverable"] == "受注登録" and impl["phase"] == "3"
     assert impl["steps"] == W.KIND_STEPS["実装"]["steps"] and impl["by"] == "SH-02" and impl["person"] == "山田"   # チーム = by・担当者 = person
     assert "team" not in impl and by_key(rows, "bd:FN-001")["by"] == "SH-01" and "person" not in by_key(rows, "bd:FN-001")
     assert by["impl:FN-003"]["task"] == "倉庫との連携（バッチ）"            # 画面の無い処理はバッチ
@@ -74,7 +74,7 @@ def test_実装は_L3_が画面_L4_が機能名で_基本設計と詳細設計�
     assert by["dd:FN-001"]["task"] == impl["task"] and by["dd:FN-001"]["deliverable"].startswith("単体テスト仕様書")
     assert by["dd:FN-001"]["steps"] == ["作成", "内部レビュー", "内部指摘の修正"]
     assert by["bd:EN-001"]["task"] == "データ" and by["bd:IF-01"]["deliverable"].startswith("IF 設計書")
-    assert by["it:IT-01:P1"]["task"] == "注文から出荷の指示まで" and by["it:IT-01:P1"]["deliverable"] == "与信の内"
+    assert by["it:IT-01:P1"]["task"] == "注文から出荷指示まで" and by["it:IT-01:P1"]["deliverable"] == "与信の内"
     assert by["bd:DOC-D01"]["task"] == "方式"
     # どの機能も実装に 1 行だけ。ログインとメニューの画面は共通
     assert sorted(r["key"] for r in rows if r["key"].startswith("impl:FN")) == ["impl:FN-001", "impl:FN-003"]
@@ -90,8 +90,8 @@ def test_要件の段では想定の画面と機能要件から仮の行を作�
     impl = [r for r in rows if r["key"].startswith("impl:")]
     assert all(r["task"].endswith(W.DRAFT) and r["from"] == W.FROM_REQ for r in rows)
     fns = [r for r in impl if r["key"] in ("impl:FN-001", "impl:FN-002", "impl:FN-003")]
-    assert len(fns) == 3   # 機能 2（受注の登録・与信の確認）と外部IF 1 が 1 行ずつ
-    assert next(r for r in impl if r["key"] == "impl:FN-001")["task"] == "受注の登録（画面）" + W.DRAFT
+    assert len(fns) == 3   # 機能 2（受注登録・与信確認）と外部IF 1 が 1 行ずつ
+    assert next(r for r in impl if r["key"] == "impl:FN-001")["task"] == "受注登録（画面）" + W.DRAFT
 
 
 def test_書くと既存の行は消さず_仮の行は設計で置き換え_二度目は同じ(tmp_path):
@@ -108,7 +108,7 @@ def test_書くと既存の行は消さず_仮の行は設計で置き換え_二
     plan = _plan(root)
     items = plan["wbs"]["items"]
     new = next(x for x in items if x.get("key") == "impl:FN-001")
-    assert new["task"] == "受注の登録（画面）" and new["from"] == W.FROM_DESIGN
+    assert new["task"] == "受注登録（画面）" and new["from"] == W.FROM_DESIGN
     assert sum(1 for x in items if x.get("key") == "impl:FN-001") == 1
     assert plan["wbs"]["split"]["実装"] == 4 and plan["wbs"]["reviewer"] == "SH-01"
     d = W.diff(plan, W.proposals(root, plan, W.load(root / W.CATALOG), "design")[0], "design")
@@ -121,7 +121,7 @@ def test_書くと既存の行は消さず_仮の行は設計で置き換え_二
     # WBS の Excel の原本の形として読める（L3 = 画面・L4 = 機能・L5 = 実装の作業）
     m = wbs_sheet.model(plan)
     sheet = next(sh for sh in m["sheets"] if sh["name"] == "実装")
-    l5 = [r for r in sheet["rows"] if r["level"] == 5 and r.get("L4") == "受注の登録" and r.get("L3") == "受注の登録（画面）"]
+    l5 = [r for r in sheet["rows"] if r["level"] == 5 and r.get("L4") == "受注登録" and r.get("L3") == "受注登録（画面）"]
     assert [r["L5"] for r in l5] == W.KIND_STEPS["実装"]["steps"]
     assert wbs_sheet.check(plan) == [] or all(c[0] != "W1" for c in wbs_sheet.check(plan))
 

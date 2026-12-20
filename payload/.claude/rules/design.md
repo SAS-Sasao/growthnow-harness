@@ -15,3 +15,4 @@ paths:
 - DDL（`db/schema.sql`）は `uv run python tools/gen_ddl.py` が作る。手で書かない
 - 承認した要件の版（`req/vN`）だけを読む。設計できない粒度なら問合せの候補を設計のリードへ
 - 書いたら `uv run python tools/spec_check.py` を回す（D: 設計書のつながり）
+- 機能・画面・帳票・バッチ・外部 IF の名前は、業務で使う用語の複合名詞で付ける（受注登録・出荷指示連携・受注一覧）。「〜の〜」の言い換えや文にしない。説明の文は平易なまま（オーナー指摘 102。req-docs の `schemas.md`「名前の決まり」、spec_check の T4）

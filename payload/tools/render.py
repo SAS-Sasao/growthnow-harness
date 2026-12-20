@@ -109,7 +109,7 @@ LABELS = {
     "common_assumptions": "共通の前提", "assumed_total": "仮の合計", "dates": "日付", "decides_here": "ここで決めること",
     "deliverables": "成果物", "milestones": "マイルストーン", "quality": "品質", "subject": "状態を持つ単位",
     "deliverable": "成果物", "cadence": "頻度", "members": "出る人", "minutes": "議事録", "reviews": "レビュー",
-    "from_candidate": "元の候補", "yes": "当てはまる例", "no": "当てはまらない例",
+    "from_candidate": "元の候補", "from_check": "点検の項目", "alternatives": "代案", "yes": "当てはまる例", "no": "当てはまらない例",
     # 2026-12-20 試しの作り直しで見出しに項目名が出ていた分（人が読む面に YAML の項目名を出さない）
     "label": "短い名前", "abbr": "略称", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
     "cost_basis": "費用の根拠", "costs": "費用", "currency": "通貨", "day_rate": "1 人日の単価", "days_per_month": "1 か月の日数",
@@ -172,7 +172,7 @@ td.c-id{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
 td.c-id.c-person{white-space:normal;min-width:9rem;max-width:14rem}
 td:target,td:target~td{background:var(--mark)!important}
 td.c-short{white-space:nowrap}td.c-num,th.c-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-td.c-refs{min-width:7.5rem;max-width:16rem}td.c-text{min-width:8rem}td.c-mid{min-width:12rem}td.c-long{min-width:28em;max-width:44em}
+td.c-refs{min-width:7.5rem;max-width:16rem}dl.kv dd{overflow-wrap:anywhere}td.c-refs a.idl,td.c-long a.idl,td.c-id.c-person a.idl,dl.kv dd a.idl,td.c-refs a.pref,td.c-long a.pref,dl.kv dd a.pref,td.c-refs span.idg,td.c-long span.idg,td.c-id.c-person span.idg,dl.kv dd span.idg{display:inline-block;width:max-content;max-width:100%;white-space:normal;vertical-align:top}td span.idg>a.idl,dl.kv dd span.idg>a.idl{display:inline;width:auto}   /* 幅に上限のあるセルと詳細の欄では、人の呼び名と参照もセルの幅で折り返す（折り返さないと隣の列に字が重なる。オーナー指摘 2026-12-20）。幅は max-content にして、列の幅は今までどおり名前の長さ（上限まで）で決める（列を最小まで細らせない） */td.c-text{min-width:8rem}td.c-mid{min-width:12rem}td.c-long{min-width:28em;max-width:44em}
 td.w-desc,th.w-desc{min-width:28em}td.w-rule,th.w-rule{min-width:22em}td.c-short,th.c-short,td.c-id{white-space:nowrap}
 .ref{display:inline-block;white-space:nowrap;margin:0 .25rem .2rem 0;padding:0 .35rem;border-radius:3px;background:var(--chip);color:var(--chip-t);
 font-size:12px;line-height:1.75;text-decoration:none;font-variant-numeric:tabular-nums}
@@ -683,7 +683,8 @@ def cell(v) -> str:
         return NIL
     refs = split_refs(v)
     if refs:   # 人は ID の札でなく呼び名の文字のリンク（オーナー 2026-12-19）
-        return "".join(f'<a class="idl" href="#id-{esc(x)}">{esc(PEOPLE.name(x))}</a>{"・" if i < len(refs) - 1 else ""}'
+        # 区切りの「・」は前の名前と 1 つの塊にする（折り返した行の頭に「・」だけが来ないように）
+        return "".join(f'<span class="idg"><a class="idl" href="#id-{esc(x)}">{esc(PEOPLE.name(x))}</a>{"・" if i < len(refs) - 1 else ""}</span>'
                        if PEOPLE.is_person(x) else ref_tag(x) for i, x in enumerate(refs))
     if isinstance(v, dict) and "file" in v:   # 出典の場所: RFP の節だけ（原本の YAML の場所は出さない）
         return esc(render_forms.source_text(v)) or NIL
@@ -1242,6 +1243,7 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
     skip = set((part or {}).get("skip_keys") or [])
     levels = (part or {}).get("levels") or {}      # {項目: 何段目まで}。例: PJ 計画書の WBS は一番上の段だけ（詳細は WBS の Excel）
     notes = (part or {}).get("key_notes") or {}    # {項目: 表の前に置く 1 文}
+    keep = (part or {}).get("key_cols") or {}      # {項目: [出す列]}。詳細の列は別の文書（Excel）で管理するとき（オーナー指摘 101）
     is_plan = pathlib.PurePosixPath(rel).name == "plan.yaml"
     items = sorted(doc.items(), key=lambda kv: kv[0] != "project_goals") if is_plan else doc.items()   # PJ の目標を最初に（業務の目的より前）
     for key, val in items:
@@ -1253,7 +1255,8 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
                                                 lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x)))
             continue
         if is_plan and key in pj_manage.HTML_KEYS:   # PJ の目標と達成基準・PJ の運営（文＋表＋図。tools/pj_manage.py）
-            out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat))
+            out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat,
+                                              group=(part or {}).get("sections")))   # 部ごとに出す節の組（課題とリスク・PJ の運営）
             if key == "project_goals" and plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA):   # 品質の目標の要約と全体テスト計画書への参照
                 out.append(f'<p class="fig-note">{esc(plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA))}</p>')
             continue
@@ -1277,6 +1280,8 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if notes.get(key):
             label += f'<p class="fig-note">{esc(notes[key])}</p>'
+        if key in keep and isinstance(val, list):
+            val = [{c: x.get(c) for c in keep[key] if c in x} if isinstance(x, dict) else x for x in val]
         if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
             out.append(label + ((paragraphs(val) if key in PARA_KEYS else prose(val)) if prose_mode(key, val, part, doc) else table(val)))
         else:
@@ -2060,8 +2065,14 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
     from openpyxl.styles import Alignment
     cols = [("id", "ID", 10), ("kind", "種類", 12), ("question", "問い", 60), ("proposal", "推す案", 50),
             ("source", "出典", 14), ("blocks", "止まるもの", 14), ("stage", "段", 8), ("due", "回答期限", 12),
-            ("status", "状態", 10), ("answer", "回答", 60), ("reflected_to", "反映先", 14)]
-    says = {"question", "proposal", "answer"}   # 文の列: 中の ID を日本語に、幅を広く（折り返しは残す）
+            ("status", "状態", 10), ("answer", "回答", 60), ("_answered_on", "回答日", 12), ("_answered_by", "回答者", 16),
+            ("reflected_to", "反映先", 14)]
+    # 回答日・回答者は回答（answer）の answered_on・by から。客先がこの Excel に回答を書いて返すと、取込（tools/intake.py）が読み戻す
+    rows_ = [x for x in (doc.get("items") or []) if isinstance(x, dict)]
+    extra = [c for c in (("alternatives", "代案", 40), ("reason", "当てはまった理由", 40)) if any(r.get(c[0]) for r in rows_)]
+    if extra:   # 共通の機能・画面の点検の「提案」（tools/common_check.py）がある問合せ一覧だけ、推す案の右に足す
+        cols = cols[:4] + extra + cols[4:]
+    says = {"question", "proposal", "answer", "alternatives", "reason"}   # 文の列: 中の ID を日本語に、幅を広く（折り返しは残す）
     wb = Workbook()
     ST.excel_workbook(wb)
     ws = wb.active
@@ -2071,7 +2082,9 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
         ws.column_dimensions[c.column_letter].width = width
     for i, it in enumerate([x for x in (doc.get("items") or []) if isinstance(x, dict)], 2):
         for j, (key, _, _) in enumerate(cols, 1):
-            v = render_forms.flat(it.get(key))   # 人は呼び名・YAML の名前は出さない
+            ans = it.get("answer") if isinstance(it.get("answer"), dict) else {}
+            raw = ans.get("answered_on") if key == "_answered_on" else ans.get("by") if key == "_answered_by" else it.get(key)
+            v = render_forms.flat_short(raw) if key == "_answered_by" else render_forms.flat(raw)   # 人は呼び名・YAML の名前は出さない
             if key in says and v:
                 v = PROSE.prose(v)
             ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")
@@ -2549,6 +2562,14 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             warnings += [f"{d['id']}: {x}" for x in w if not x.startswith("WBS: plan.yaml に")]
             if (out / name).exists() and not any(x.startswith("WBS: plan.yaml に") for x in w):
                 files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") in ("stakeholders", "meetings"):
+            # ステークホルダー一覧・会議体一覧（tools/people_sheet.py）。詳細は Excel で管理し、業務要件定義書には要約だけ（オーナー指摘 101）
+            import people_sheet
+            name = f"{stem}.xlsx"
+            w = people_sheet.build(d["xlsx"], base_data, out / name, today, d, lists, side_of=diagrams.side_of)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
         elif "xlsx" in fmts and not form and d.get("xlsx") in ("infra_env", "infra_params"):   # 環境一覧・パラメータシート（tools/infra_docs.py）
             name = f"{stem}.xlsx"
             idata = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels if isinstance(vs[r], dict) and not vs[r].get("_broken")}}
@@ -2738,7 +2759,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が目録に無い")
             elif rels_of.get(c["owner"]) and not made.get(c["owner"]):   # 原本はあるのに作れていない（元の YAML がまだ無い「未着手」は対象外）
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が作られていない")
-    return {"documents": [(d["id"], fs) for d, fs in written], "no_meta": sorted(no_meta), "orphans": orphans,
+    return {"documents": [(d["id"], fs) for d, fs in written], "sources": rels_of, "no_meta": sorted(no_meta), "orphans": orphans,
             "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "catalog": catalog,
             "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links}
 

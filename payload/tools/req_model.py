@@ -5,6 +5,8 @@
   並びは「最初の業務（業務の順）→ 機能要件の並び」。業務の順は processes の order（無い業務は後ろ）→ 原本の順
 - 想定の画面の遷移: 画面一覧（screens）の to（遷移先の SC）。to の無い画面は種類から既定の遷移を推す（推したものは inferred）
 - 共通の画面の点検: templates/checklists/common-screens.yaml の項目ごとに、画面一覧に当たる画面があるかを見る
+- アプリとして要る機能の点検: templates/checklists/common-functions.yaml の項目ごとに、当てはまるのに原本（機能要件・画面・
+  非機能要件・インフラ方針）に無いものを出す。出した提案（問合せの from_check）と除外（functions_excluded）も読む（tools/common_check.py）
 - 状態の遷移の行: 業務の states（order・transitions）を 1 遷移 1 行にする（R02 の Excel の「状態」のシート）
 
 人が読む面（HTML・スライド・Excel）と spec_check が同じ答えを出すよう、判定はここに 1 か所だけ置く。
@@ -18,6 +20,7 @@ import yaml
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 COMMON_SCREENS = HERE / "templates/checklists/common-screens.yaml"
+COMMON_FUNCTIONS = HERE / "templates/checklists/common-functions.yaml"
 
 # 画面の種類（spec_check の V2 が見る決まった語）。「一覧」は前の呼び名（検索と一覧として読む）
 SCREEN_TYPES = ("メニュー", "検索と一覧", "照会", "登録・更新", "承認", "帳票の出力", "ダッシュボード", "マスタの保守",
@@ -270,6 +273,95 @@ def common_screen_gaps(fr_doc, br_doc=None, checklist: list[dict] | None = None)
     return out
 
 
+# ---------------------------------------------------------------- アプリとして要る機能の点検（オーナー指摘 2026-12-20 夕）
+def load_common_functions(path: pathlib.Path | None = None) -> list[dict]:
+    return load_common_screens(path or COMMON_FUNCTIONS)
+
+
+def _strings(v) -> list[str]:
+    """行の中の文字をすべて（入れ子も）。"""
+    if isinstance(v, dict):
+        return [s for x in v.values() for s in _strings(x)]
+    if isinstance(v, list):
+        return [s for x in v for s in _strings(x)]
+    return [norm(v)] if v is not None and not isinstance(v, bool) else []
+
+
+def _label(r: dict) -> str:
+    return norm(r.get("label") or r.get("name") or r.get("requirement") or r.get("title") or r.get("id"))
+
+
+def _marks(rs: list[dict]) -> set[str]:
+    return {norm(x) for r in rs for x in as_list(r.get("common"))}
+
+
+def common_function_gaps(fr_doc, nf_doc=None, extra_docs=(), checklist: list[dict] | None = None) -> list[dict]:
+    """アプリとして要る機能の点検で、当てはまるのに原本に無いもの。
+    返す: [{id, name, area, side, why, gap, proposal, alternatives, stage, reason（当てはまった理由の文）, basis（当てはまった行の ID）}]。
+    機能要件の functions_excluded（[{id: CF-NN, reason}]）に理由つきで書いた項目は見ない。
+    足りているかは、side の範囲（機能 = 機能要件・画面 / 非機能 = 非機能要件・extra_docs（インフラ方針など）/ 両方）の文に
+    match が出てくるか、行の common に項目の ID があるかで見る。"""
+    fns = live(rows(fr_doc))
+    screens = live(rows(fr_doc, "screens"))
+    nfs = live(rows(nf_doc)) if nf_doc else []
+    extra = [r for d in extra_docs for r in live(rows(d))]
+    cl = checklist if checklist is not None else load_common_functions()
+    excluded = {norm(x.get("id")) for x in rows(fr_doc, "functions_excluded") if norm(x.get("reason"))}
+    fr_rows, nf_rows = fns + screens, nfs + extra
+    texts = {id(r): " ".join(_strings({k: v for k, v in r.items() if k not in ("id", "status")})) for r in fr_rows + nf_rows}
+    out = []
+    for c in cl:
+        cid = norm(c.get("id"))
+        if cid in excluded or not (fns or screens):
+            continue
+        side = norm(c.get("side")) or "機能"
+        scope = fr_rows if side == "機能" else nf_rows if side == "非機能" else fr_rows + nf_rows
+        pat = norm(c.get("match"))
+        if cid in _marks(scope) or (pat and any(re.search(pat, texts[id(r)]) for r in scope)):
+            continue
+        w = c.get("when") or {}
+        reasons, basis = [], []
+        st = tuple(as_list(w.get("screen_types")))
+        hit = [s for s in screens if st and stype(s) in st]
+        if hit:
+            reasons.append(f"{'・'.join(dict.fromkeys(stype(s) for s in hit))}の画面がある（{'・'.join(_label(s) for s in hit[:3])}{' ほか' if len(hit) > 3 else ''}）")
+            basis += [norm(s.get("id")) for s in hit]
+        kinds = tuple(as_list(w.get("fn_kinds")))
+        hit = [f for f in fns if kinds and norm(f.get("kind")) in kinds]
+        if hit:
+            reasons.append(f"種類が{'・'.join(dict.fromkeys(norm(f.get('kind')) for f in hit))}の機能要件がある（{'・'.join(_label(f) for f in hit[:3])}{' ほか' if len(hit) > 3 else ''}）")
+            basis += [norm(f.get("id")) for f in hit]
+        words = norm(w.get("words"))
+        if words:
+            hit = [r for r in fr_rows + nfs if re.search(words, texts[id(r)])]
+            if hit:
+                said = sorted({m.group(0) for r in hit for m in re.finditer(words, texts[id(r)])})
+                reasons.append(f"要件に「{'」「'.join(said[:3])}」が出てくる（{'・'.join(_label(r) for r in hit[:3])}{' ほか' if len(hit) > 3 else ''}）")
+                basis += [norm(r.get("id")) for r in hit]
+        if w.get("min_screens") and len(screens) >= int(w["min_screens"]):
+            reasons.append(f"画面が {len(screens)} 枚ある")
+        if not reasons:
+            continue
+        out.append({"id": cid, "name": norm(c.get("name")), "area": norm(c.get("area")), "side": side, "why": norm(c.get("why")),
+                    "gap": norm(c.get("gap")) or f"{norm(c.get('name'))}がありません", "proposal": norm(c.get("proposal")),
+                    "alternatives": [norm(a) for a in as_list(c.get("alternatives")) if norm(a)],
+                    "stage": norm(c.get("stage")) or "要件", "reason": "。".join(reasons),
+                    "basis": [b for b in dict.fromkeys(basis) if b][:8]})
+    return out
+
+
+def proposed_checks(*docs) -> dict[str, list[tuple[str, str]]]:
+    """問合せ一覧・候補で、点検の項目（from_check）ごとに出した提案。{CS-NN/CF-NN: [(問合せか候補の ID, 状態)]}"""
+    out: dict[str, list[tuple[str, str]]] = {}
+    for d in docs:
+        for r in rows(d):
+            if norm(r.get("status")) == "削除":
+                continue
+            for c in as_list(r.get("from_check")):
+                out.setdefault(norm(c), []).append((norm(r.get("id")), norm(r.get("status")) or "候補"))
+    return out
+
+
 # ---------------------------------------------------------------- 種類「画面」の機能要件（廃止）を画面一覧へ移す案
 def screen_kind_moves(fr_doc) -> list[dict]:
     """種類が「画面」の機能要件ごとに、画面一覧へ移す案。返す: [{fn, name, sc（載っている画面の ID か None）, proposal}]。"""
@@ -318,7 +410,7 @@ _PARTICLE = "のをにはがとでへもや"
 
 def _guess_fns(t: dict, cand: list[str], fns: dict, of: str) -> list[str]:
     """遷移を起こす機能を推す。遷移先の名前 → 判断 の順に、機能の名前と分け合う語を探し、最初に見つかった所で
-    一番長い語を分け合う機能を選ぶ（「出荷」より「出荷の指示」を分け合う機能）。きっかけの文は使わない
+    一番長い語を分け合う機能を選ぶ（「出荷」より「出荷指示」を分け合う機能）。きっかけの文は使わない
     （「確定の前に取り消した」のように他の状態や業務の言葉が混じり、外れが多い）。"""
     for text in (norm(t.get("to")), norm(t.get("decision"))):
         if not text.strip():

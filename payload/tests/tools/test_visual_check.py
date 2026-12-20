@@ -392,3 +392,23 @@ def test_左寄せの文字は右の空いたセルへはみ出して入れば�
     V.check_xlsx(p, r)
     e1 = {i["where"]: i["level"] for i in r.issues if i["code"] == "E1"}
     assert e1 == {"シート「Sheet」 A2": "fatal", "シート「Sheet」 A3": "fatal"}
+
+
+def test_字の色が背景と同じセルは隠れても_E1_にしない_背景と違えば致命(tmp_path):
+    """WBS の L1〜L4 の名前は、かたまりの 2 行目から字を背景の色にして見せない（2026-12-20 オーナー指摘 108）。見せない字は読めなくならない。"""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    wb = Workbook()
+    ws = wb.active
+    ws.column_dimensions["A"].width = 4.5
+    for r, (font, fill) in enumerate([("FFFFFF", None), ("DDE3F5", "DDE3F5"), ("1B2733", None), ("FFFFFF", "DDE3F5")], 1):
+        ws.cell(row=r, column=1, value="要件定義の名前").font = Font(color=font)
+        if fill:
+            ws.cell(row=r, column=1).fill = PatternFill("solid", fgColor=fill)
+        ws.cell(row=r, column=2, value="隣")
+    p = tmp_path / "w.xlsx"
+    wb.save(p)
+    r = V.Rep(p, tmp_path)
+    V.check_xlsx(p, r)
+    e1 = {i["where"]: i["level"] for i in r.issues if i["code"] == "E1"}
+    assert e1 == {"シート「Sheet」 A3": "fatal", "シート「Sheet」 A4": "fatal"}

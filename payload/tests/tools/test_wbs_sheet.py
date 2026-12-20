@@ -114,12 +114,18 @@ def test_Excel_はグループ無し_領域の行_まとめの数式_遅延の�
         r = f + i
         lv = "領域" if row["level"] == W.AREA_ROW else row["level"]
         assert ws.cell(row=r, column=c["level"]).value == lv and ws.cell(row=r, column=c["order"]).value == i + 1
-        assert ws.cell(row=r, column=c["k_L1"]).value == "要件定義"
-        if row["level"] == 5:
-            assert ws.cell(row=r, column=c["k_area"]).value == row["area"] and ws.cell(row=r, column=c["k_L4"]).value == row["L4"]
-        # 見える面の L1〜L4・領域は自分の行だけ（右の空いた列へはみ出して読ませる。8d・106）
-        shown = {k for k in ("L1", "area", "L2", "L3", "L4", "L5") if ws.cell(row=r, column=c[k]).value not in (None, "")}
-        assert shown == set(W.OWN[row["level"]]) & {"L1", "area", "L2", "L3", "L4", "L5"}
+        # L1〜L4・領域は、その段の行と下の全部の行に値（空欄にしない。オーナー指摘 108）。L5 は自分の行だけ
+        filled = {k for k in ("L1", "area", "L2", "L3", "L4", "L5") if ws.cell(row=r, column=c[k]).value not in (None, "")}
+        assert filled == {k for k in W.PATH_KEYS if W.KEY_LEVEL[k] <= row["level"] and row.get(k)} | ({"L5"} if row["level"] == 5 else set())
+        assert ws.cell(row=r, column=c["L1"]).value == "要件定義"
+        # 見える字（黒）は自分の段の列だけ。上の段の名前は字を行の背景の色に（L1 の行は網の色・ほかは白）
+        for k in W.PATH_KEYS:
+            cell = ws.cell(row=r, column=c[k])
+            if cell.value in (None, ""):
+                continue
+            own = k in W.OWN[row["level"]]
+            bg = W._fill("l1").fgColor.rgb if row["level"] == 1 else W._argb("white")
+            assert (cell.font.color.rgb[-6:] == bg[-6:]) is (not own), (r, k)
         if row["level"] == W.AREA_ROW:   # 領域の行は、右の L2〜担当者が空（領域の名前がはみ出せる）で、まとめの数式を持つ
             assert all(ws.cell(row=r, column=c[k]).value is None for k in ("L2", "L3", "L4", "L5", "by", "person"))
             assert str(ws.cell(row=r, column=c["status"]).value).startswith("=IF(COUNTIF(")
@@ -147,9 +153,15 @@ def test_Excel_はグループ無し_領域の行_まとめの数式_遅延の�
     dl = ws.cell(row=leaf, column=c["delay"]).value
     assert "NETWORKDAYS" in dl and "TODAY()" in dl and W.NAME_MODE in dl and W.NAME_HOLIDAYS in dl
     rules = [(str(cf.sqref), r) for cf in ws.conditional_formatting for r in cf.rules]
-    # 字を白にして隠す書式は使わない（見える面を空にした。8d）
-    assert not [r for _, r in rules if r.dxf and r.dxf.font is not None and r.dxf.font.color is not None
-                and r.dxf.font.color.rgb == "FFFFFFFF"]
+    # 条件付き書式: 上の行と同じで上の行が見えていれば背景の色（L1 の行は網・ほかは白）、ほかは黒。並べ替え・絞り込みの後も効く（108）
+    for k in W.PATH_KEYS:
+        mine = [(r.formula[0], r.dxf.font.color.rgb, r.stopIfTrue) for rng, r in rules if rng == f"{L(k)}{f}:{L(k)}{f + len(rows) - 1 + W.SPARE}"]
+        assert [x[1][-6:] for x in mine] == [W._fill("l1").fgColor.rgb[-6:], W._argb("white")[-6:], W._argb("ink")[-6:]]
+        assert all(x[2] for x in mine) and f"SUBTOTAL(103,${L('order')}{f - 1})=1" in mine[0][0] and f"{L(k)}{f}={L(k)}{f - 1}" in mine[1][0]
+    # 字を白にして隠す書式は L1〜L4・領域の列だけ（オーナー指摘 108。8d の「見える面を空に」はこれに置き換えた）
+    path_cols = {W.L(k) for k in W.PATH_KEYS}
+    assert all(rng.split(":")[0].rstrip("0123456789") in path_cols for rng, r in rules if r.dxf and r.dxf.font is not None
+               and r.dxf.font.color is not None and r.dxf.font.color.rgb == "FFFFFFFF")
     # 遅延（日）が 1 以上は赤字・太字（全部の行。線表の「予定の終了を過ぎた実績」と同じ赤。8h）
     red = [r for rng, r in rules if rng.startswith(f"{L('delay')}{f}:") and ">=1" in r.formula[0]]
     ng = W._argb("ng")
@@ -198,7 +210,7 @@ def test_Excel_はグループ無し_領域の行_まとめの数式_遅延の�
     sm = wb["集計"]
     vals = [x for row in sm.iter_rows(values_only=True) for x in row if isinstance(x, str)]
     assert any(f"COUNTIFS('要件定義'!${L('level')}$" in x for x in vals) and any("_xlfn.MAXIFS(" in x for x in vals)
-    assert any(f"'要件定義'!${L('k_area')}$" in x for x in vals) and any(f"'要件定義'!${L('person')}$" in x for x in vals)
+    assert any(f"'要件定義'!${L('area')}$" in x for x in vals) and any(f"'要件定義'!${L('person')}$" in x for x in vals)
     assert "チーム別の件数と遅れ" in vals and "担当者別の件数と遅れ" in vals and "見本 太郎" in vals
     assert len(sm._charts) == 3
     sred = [r for cf in sm.conditional_formatting for r in cf.rules if r.dxf and r.dxf.font is not None and r.dxf.font.color is not None
@@ -416,3 +428,39 @@ def test_古いフェーズの名前_稼働後の支え_は_W2_で運用保守�
     assert len(msgs) == 1 and "フェーズ 2" in msgs[0] and "「運用保守」" in msgs[0]
     plan["schedule"][1]["task"] = "運用保守"
     assert not [m for _, code, m in W.check(plan) if "古い言い方" in m]
+
+
+def test_チームと担当者は見えるシートの一覧で持ち_フェーズのシートのチームと担当者の列に伸び縮みする入力規則を付ける(tmp_path):
+    """2026-12-20 オーナー指摘 109: チームと担当はリストで管理する（別紙のリスト用のシート）。"""
+    plan = {"schedule": [{"wbs": "1", "task": "設計"}],
+            "team": [{"role": "設計チーム", "who": ["佐藤", "SH-01"]}, {"role": "発注元", "who": "SH-02"}],
+            "wbs": {"reviewer": "アーキテクト", "approver": "発注元", "items": [
+                {"phase": "1", "area": "共通", "scope": "共通", "task": "方式", "deliverable": "方式設計書", "by": "設計チーム",
+                 "person": "鈴木", "start": "2027-06-01", "end": "2027-06-30"},
+                {"phase": "1", "area": "共通", "scope": "共通", "task": "画面", "deliverable": "画面設計書", "person": "佐藤",
+                 "start": "2027-06-01", "end": "2027-06-30"}]}}
+    m = W.model(plan)
+    teams, persons = W.roster(plan, m)
+    names = [t for t, _ in teams]
+    assert names[:3] == ["設計チーム", "アーキテクト", "発注元"] and {"SH-01", "SH-02"} <= set(names)
+    assert dict(persons) == {"鈴木": "設計チーム", "佐藤": "設計チーム"}
+    p = tmp_path / "wbs.xlsx"
+    W.build(plan, p, "2026-12-20")
+    wb = load_workbook(p)
+    order = wb.sheetnames
+    assert order.index("集計") < order.index("WBS 番号の一覧") < order.index("チームと担当者") < order.index("休日")
+    ts = wb["チームと担当者"]
+    assert ts.sheet_state == "visible" and ts["A4"].value == "チーム" and ts["D4"].value == "担当者" and ts["E4"].value == "所属のチーム"
+    assert [ts.cell(row=r, column=1).value for r in range(5, 5 + len(names))] == names
+    # 名前つき範囲は値の数で伸び縮みする（行を足せば選べる値に出る）
+    for name, col in (("L_wbs_team", "A"), ("L_wbs_person", "D")):
+        ref = wb.defined_names[name].attr_text
+        assert ref.startswith(f"OFFSET('チームと担当者'!${col}$5,") and f"COUNTA('チームと担当者'!${col}$5:${col}$1000)" in ref
+    ws = wb["設計"]
+    dvs = {dv.formula1: str(dv.sqref) for dv in ws.data_validations.dataValidation}
+    last = W.FIRST + len(W.display_rows(m["sheets"][0])) - 1 + W.SPARE
+    assert dvs["L_wbs_team"] == f"{W.L('by')}{W.FIRST}:{W.L('by')}{last}"
+    assert dvs["L_wbs_person"] == f"{W.L('person')}{W.FIRST}:{W.L('person')}{last}"
+    assert all(dv.errorStyle == "stop" for dv in ws.data_validations.dataValidation if dv.formula1 in ("L_wbs_team", "L_wbs_person"))
+    # 所属のチームもチームの一覧から選ぶ
+    assert any(dv.formula1 == "L_wbs_team" and str(dv.sqref).startswith("E5:") for dv in ts.data_validations.dataValidation)

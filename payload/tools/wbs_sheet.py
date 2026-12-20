@@ -7,10 +7,14 @@ PJ 計画書の WBS は大日程（schedule の上の段）だけを持ち、作
 - フェーズごとのシート（L1 = schedule の一番上の段）
   見える列: L1・領域（アプリ・インフラ・共通）・L2・L3・L4・L5 作業・チーム・担当者・状況（プルダウン）・
       予定の開始・予定の終了・実績の開始・実績の終了・遅延（日）。右に日単位の線表（月・週・日の見出し）。見出しの上に色の凡例
-  隠した列（遅延の右。グループにしない隠した列）: 段・L1〜L4 と領域の値（全部の行の分）・元の順。絞り込み・並べ替え・集計に使う
+  隠した列（遅延の右。グループにしない隠した列）: 段・元の順。並べ替えの戻しと集計に使う
   - 行と列のグループ（＋／−）は付けない（2026-12-20 オーナー指摘 106「グループ化機能はいらない」）
-  - L1〜L4 と領域は自分の行にだけ書き、狭い幅の列から右の空いた列へはみ出して読ませる（線表を広く見せる。8d）。
-    領域は L1 の行の下・領域が変わる所に「領域の行」（領域の名前だけの行。下の作業のまとめの数式を持つ）を挟んで書く（106。
+  - L1〜L4 と領域は、その段の行とその下の全部の行に値を書く（空欄にしない。絞り込み・並べ替えで値が残る。オーナー指摘 108）。
+    同じ値が続くかたまりの最初の行（その段の行）だけ黒字で、狭い幅の列から右の空いた列へはみ出して読ませる（線表を広く見せる。8d）。
+    2 行目からは字の色を行の背景の色にして見せない。見せ方は条件付き書式（上の行と同じ値で、上の行が見えていれば背景の色・
+    それ以外は黒）で持ち、並べ替え・絞り込みの後も、かたまりの最初の見える行が黒になる。元の順の見え方はセルの字の色にも入れておく
+    （条件付き書式を読まない道具と visual_check のため）。
+    領域は L1 の行の下・領域が変わる所に「領域の行」（領域の名前の行。下の作業のまとめの数式を持つ）を挟んで書く（106。
     L2 の行に書くと右の L2 の名前に隠れるため）。文の列は折り返さず 1 行。L5・チーム・担当者は、同じ行の右に値があるので一番長い値の幅（シートごと）
   - WBS 番号（目次と同じ形「2」「2-1」「2-1-1」…）は表に置かず、別紙「WBS 番号の一覧」に 1 行 1 件で出す（106）。
     フェーズのシートの行とは「元の順」の番号でつなぐ
@@ -24,10 +28,13 @@ PJ 計画書の WBS は大日程（schedule の上の段）だけを持ち、作
   - 線表: 1 行の上の段 = 予定、下の段 = 実績（条件付き書式で日付から描く。日付を直せば伸び縮みする）。
     予定の終了を過ぎた実績は赤、終わっていないのに予定の終了を過ぎた日は上の段を橙。土日と休日は薄い網、今日の列は薄い橙
   - 色は _fill・dxf・LEGEND の 1 か所の定義から、本体の書式と凡例の見本のセルの両方を作る（8e）
-- WBS 番号の一覧: WBS 番号・段・L1〜L5 の名前・領域・チーム・担当者・シート・元の順（フェーズのシートの隠した列と同じ番号）。値だけ（数式なし）
 - 集計: フェーズ別・状況別・領域別の件数と完了の割合、チーム別と担当者別の件数と遅れ（遅れは赤字）、レビューと指摘の修正の件数、予定と実績の累計（週ごと）。
   数式で各フェーズのシートを数える（L5 の行 = 隠した段の列が 5）。グラフ付き
+- WBS 番号の一覧: WBS 番号・段・L1〜L5 の名前・領域・チーム・担当者・シート・元の順（フェーズのシートの隠した列と同じ番号）。値だけ（数式なし）
+- チームと担当者: チームの一覧（短い呼び名・元の呼び名）と担当者の一覧（所属のチーム）。人が見て直すシート。フェーズのシートの
+  チーム・担当者の列の入力規則の元（名前つき範囲 L_wbs_team・L_wbs_person。値の数で伸び縮みする。2026-12-20 オーナー指摘 109）
 - 休日: 遅延の数え方（暦日・営業日）と休日の一覧
+- リスト（隠したシート）: docs/lists.yaml の決まった一覧（状況・領域・遅延の数え方）
 
 使い方:
   render.py が目録の xlsx: wbs の文書（DOC-P02）を作るときに build() を呼ぶ
@@ -61,26 +68,25 @@ DEFAULT_LISTS = {
 }
 # 汎用版で言い換えたフェーズの名前（古い名前 → 新しい名前）。案件の原本に古い名前が残っていても作れるが、spec_check の W2 で知らせる
 OLD_PHASE_NAMES = {"稼働後の支え": "運用保守"}   # 2026-12-20 オーナー指摘 107
-RESERVED = {"WBS 番号の一覧", "集計", "休日", "出典と生成", DL.LIST_SHEET}
+RESERVED = {"WBS 番号の一覧", "チームと担当者", "集計", "休日", "出典と生成", DL.LIST_SHEET}
 
-# 列（1 から）。見える左の表の列、絞り込みと並べ替えの列（非表示・列のグループ）、線表の最初の列
+# 列（1 から）。見える左の表の列、並べ替えの戻しと集計の列（非表示）、線表の最初の列
 COLS = [("L1", "L1", 4.5), ("area", "領域", 4.5), ("L2", "L2", 4.5),
         ("L3", "L3", 4.5), ("L4", "L4", 4.5), ("L5", "L5 作業", 6), ("by", "チーム", 6.5), ("person", "担当者", 6.5),
         ("status", "状況", 11),   # 「レビュー中」（5 字）が入る幅。7.5 では隣の日付に隠れる（2026-12-20 確かめ）
         ("ps", "予定の開始", 10), ("pe", "予定の終了", 10), ("as", "実績の開始", 10), ("ae", "実績の終了", 10),
         ("delay", "遅延（日）", 6)]
-# 見える面の L1〜L4・領域は自分の段の行にだけ書く（名前を右の空いた列へはみ出して読ませる）。絞り込み・並べ替えに使う値は、
-# 遅延の右の非表示の列（グループにしない。2026-12-20 オーナー指摘 106）に全部の行の分を持つ（8d・8g）。
-# WBS 番号の列は表から外し、別紙「WBS 番号の一覧」に出す（106）
-HIDDEN = [("level", "段", 4.5), ("k_L1", "L1 フェーズ（絞り込み）", 12), ("k_area", "領域（絞り込み）", 9),
-          ("k_L2", "L2 作業範囲（絞り込み）", 12), ("k_L3", "L3 タスク（絞り込み）", 12), ("k_L4", "L4 成果物（絞り込み）", 12),
-          ("order", "元の順", 6)]
+# 見える面の L1〜L4・領域は全部の行に値を書き、かたまりの 2 行目からは字を背景の色にする（2026-12-20 オーナー指摘 108）。
+# そのため絞り込みは見える列で足り、絞り込み用の隠した列（L1〜L4 と領域の値）は外した。段と元の順は遅延の右の非表示の列
+# （グループにしない。106）。WBS 番号の列は表から外し、別紙「WBS 番号の一覧」に出す（106）
+HIDDEN = [("level", "段", 4.5), ("order", "元の順", 6)]
 ALL = COLS + HIDDEN
 C = {k: i for i, (k, _, _) in enumerate(ALL, 1)}
 TEXT_KEYS = ("L1", "area", "L2", "L3", "L4", "L5", "by", "person")
 NARROW_KEYS = ("L1", "area", "L2", "L3", "L4")    # 狭い幅に固定する列（各段の行の名前は右の空いた列へはみ出して見せる）
-PATH_KEYS = ("L1", "area", "L2", "L3", "L4")     # 絞り込みの列（k_*）に全部の行の分を持つ値
+PATH_KEYS = ("L1", "area", "L2", "L3", "L4")     # その段の行と下の全部の行に値を書く列（かたまりの 2 行目から字を背景の色に。108）
 AREA_ROW = 1.5   # 領域の行の段（L1 の行と L2 の行の間。表では段の列に「領域」と書く）
+KEY_LEVEL = {"L1": 1, "area": AREA_ROW, "L2": 2, "L3": 3, "L4": 4}   # PATH_KEYS の列が始まる段
 OWN = {1: ("L1",), AREA_ROW: ("area",), 2: ("L2",), 3: ("L3",), 4: ("L4",), 5: ("L5", "by", "person")}   # 段ごとに見える面へ書く列
 G0 = len(ALL) + 1                                 # 線表の最初の列
 HEAD = 6                                          # 左の表の見出しの行（線表の日の行）。1 = 題・2 = 文・3〜5 = 色の凡例（線表は 4 が月・5 が週）
@@ -557,7 +563,8 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
             "（開始は最小・終了は最大・状況はまとめ。遅延はまとめの予定の終了と実績の終了の差）。"
             "領域（アプリ・インフラ・共通）は領域が変わる所の行に書いた。線表の 1 行は上の段が予定、下の段が実績。"
             "WBS 番号は別紙「WBS 番号の一覧」にある（元の順の番号でこのシートの行とつながる）。"
-            "段や名前で絞り込むときと、並べ替えた後に元の順へ戻すときは、遅延の右の隠した列（段・名前・元の順）を再表示する。")
+            "L1〜L4 と領域の名前は全部の行に入れ、同じ名前が続く 2 行目からは字を背景と同じ色にした（絞り込みに使える）。"
+            "段で絞り込むときと、並べ替えた後に元の順へ戻すときは、遅延の右の隠した列（段・元の順）を再表示する。")
     width_left = sum(vis_w)
     nc = ws.cell(row=2, column=1, value=DL.hard_wrap(note, width_left * 0.9))
     ST.excel_note(nc)
@@ -584,10 +591,10 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
                 longer = v if c.value != v else row.get(f"{k}_full")
                 if longer:   # 縮めた L5 の名前・短い呼び名のチームと担当者: 元の名前をコメントに（L4 は行の note）
                     c.comment = Comment(longer, "WBS")
+        for k in PATH_KEYS:   # 上の段の名前も書く（空欄にしない。字の色はあとで。108）
+            if KEY_LEVEL[k] < row["level"] and row.get(k) not in (None, ""):
+                ws.cell(row=r, column=C[k], value=row[k])
         ws.cell(row=r, column=C["level"], value="領域" if row["level"] == AREA_ROW else row["level"])
-        for k in PATH_KEYS:
-            if row.get(k) not in (None, ""):
-                ws.cell(row=r, column=C["k_" + k], value=row[k])
         ws.cell(row=r, column=C["order"], value=i + 1)
         if row["level"] == 5:
             ws.cell(row=r, column=C["status"], value=row.get("status") or "未着手")
@@ -621,6 +628,7 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
                 c.font = _font(bold=True, color=ST.color("ink"))
                 if row["level"] == 1:
                     c.fill = _fill("l1")
+    repeat_colors(ws, rows)
     for r in range(FIRST, last + 1):   # 1 行の高さ（文は折り返さない。線表の上下 2 段が見える高さ）
         ws.row_dimensions[r].height = 18
     ws.row_dimensions[HEAD].height = DL.row_height_pt(max(DL.lines_needed(heads[k], widths.get(k, w)) for k, _, w in COLS),
@@ -639,6 +647,8 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
         type="expression", formula=[f"AND(ISNUMBER({ps}),ISNUMBER({pe}),{ps}>{pe})"], dxf=warnfill))
     ws.conditional_formatting.add(f"{L('as')}{FIRST}:{L('ae')}{spare}", Rule(
         type="expression", formula=[f"AND(ISNUMBER({as_}),ISNUMBER({ae}),{as_}>{ae})"], dxf=warnfill))
+    # ---- L1〜L4・領域: かたまりの 2 行目からは字を背景の色に（並べ替え・絞り込みの後も、かたまりの最初の見える行を黒に。108）
+    repeat_rules(ws, spare)
     # ---- 遅延が 1 日以上なら赤字（L1〜L4 のまとめの行にも。線表の「予定の終了を過ぎた実績」と同じ赤。オーナー指摘 8h）
     dl = f"${L('delay')}{FIRST}"
     ws.conditional_formatting.add(f"{L('delay')}{FIRST}:{L('delay')}{spare}", Rule(
@@ -666,6 +676,46 @@ def phase_sheet(wb, ws, sh: dict, m: dict, lists: dict, widths: dict[str, float]
     ws.print_title_cols = f"A:{L('order')}"
     ws.sheet_view.zoomScale = 90
     return warns
+
+
+def repeat_colors(ws, rows: list[dict]) -> None:
+    """L1〜L4・領域の列で、上の行と同じ値のセルの字を行の背景の色にする（元の順の見え方。条件付き書式を読まない道具のため）。"""
+    for k in PATH_KEYS:
+        prev = None
+        for i, row in enumerate(rows):
+            c = ws.cell(row=FIRST + i, column=C[k])
+            if c.value not in (None, "") and c.value == prev:
+                f = c.font
+                c.font = _font(bold=bool(f.b), color=_bg(row["level"]), sz=f.sz)
+            prev = c.value
+
+
+def _bg(level) -> str:
+    """行の背景の色（ARGB）。L1 の行は薄い藍の網、ほかは白（塗りなし）。"""
+    return _fill("l1").fgColor.rgb if level == 1 else _argb("white")
+
+
+def repeat_rules(ws, spare: int) -> None:
+    """L1〜L4・領域の列の条件付き書式: 値が上の行と同じで、上の行が見えている（絞り込みで隠れていない）→ 字を背景の色に。
+    それ以外の値のあるセル → 黒。上の行が見えているかは、空にならない元の順の列の SUBTOTAL(103) で見る。"""
+    from openpyxl.formatting.rule import Rule
+    o, lv = L("order"), L("level")
+    for k in PATH_KEYS:
+        col = L(k)
+        rng = f"{col}{FIRST}:{col}{spare}"
+        cur, up = f"{col}{FIRST}", f"{col}{FIRST - 1}"
+        same = f'{cur}<>"",{cur}={up},SUBTOTAL(103,${o}{FIRST - 1})=1'
+        ws.conditional_formatting.add(rng, Rule(type="expression", formula=[f"AND({same},${lv}{FIRST}=1)"], stopIfTrue=True,
+                                                dxf=_font_dxf(_bg(1))))
+        ws.conditional_formatting.add(rng, Rule(type="expression", formula=[f"AND({same})"], stopIfTrue=True,
+                                                dxf=_font_dxf(_bg(2))))
+        ws.conditional_formatting.add(rng, Rule(type="expression", formula=[f'{cur}<>""'], stopIfTrue=True,
+                                                dxf=_font_dxf(_argb("ink"))))
+
+
+def _font_dxf(argb: str):
+    from openpyxl.styles.differential import DifferentialStyle
+    return DifferentialStyle(font=_dxf_font(argb))
 
 
 def _dxf_font(argb: str, bold: bool = False):
@@ -828,6 +878,111 @@ def number_sheet(wb, sheets: list[tuple[str, dict]]) -> None:
     DL.print_setup(ws, (1, head), ST.excel_page({"orientation": "landscape", "paper": "A3"}), freeze=f"B{head + 1}")
 
 
+TEAM_SHEET = "チームと担当者"
+TEAM_HEAD = 4            # 一覧の見出しの行（値は次の行から）
+TEAM_ROOM = 30           # 一覧の下に罫だけ引いておく空きの行（足す所を見せる。名前つき範囲は値の数で伸び縮みする）
+TEAM_MAX = 1000          # 名前つき範囲が数える最後の行
+NAME_TEAM, NAME_PERSON = "L_wbs_team", "L_wbs_person"
+
+
+def roster(plan: dict, m: dict, who=None, team=None, full=None) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """チームと担当者の一覧（2026-12-20 オーナー指摘 109）: ([(チーム, 元の呼び名)], [(担当者, 所属のチーム)])。
+    チーム = WBS のチームの列に出る値（出た順）と、PJ の体制（plan.yaml の team）の who に書いた関係者（SH の ID）。
+    担当者 = WBS の担当者の列に出る値と、体制の who に書いた個人（SH の ID でない値）。所属は体制の role（無ければ WBS で一緒に出たチーム）。
+    呼び名は Excel の列と同じ短い呼び名（team・who。SH の ID なら abbr → label → role）。"""
+    import people
+    who = who or (lambda v: "・".join(map(str, v)) if isinstance(v, list) else _s(v))
+    team = team or who
+    teams: dict[str, str] = {}
+    persons: dict[str, str] = {}
+    for sh in m["sheets"]:
+        for r in sh["rows"]:
+            if r.get("level") != 5:
+                continue
+            if r.get("by"):
+                teams.setdefault(r["by"], r.get("by_full") or "")
+            if r.get("person"):
+                persons.setdefault(r["person"], r.get("by") or "")
+    tof = team_of(plan)
+    for row in (plan.get("team") or []) if isinstance(plan.get("team"), list) else []:
+        if not isinstance(row, dict):
+            continue
+        ws = row.get("who")
+        for w in ws if isinstance(ws, list) else [ws]:
+            w = _s(w)
+            if not w:
+                continue
+            if people.SH_ID.fullmatch(w):
+                shown = team(w) or w
+                long = full(w) if full else None
+                teams.setdefault(shown, long if long and long != shown else "")
+            else:
+                persons.setdefault(who(w) or w, "")
+    for raw, role in tof.items():   # 所属が空の担当者は体制の role で埋める
+        shown = who(raw) or raw
+        if shown in persons and not persons[shown]:
+            persons[shown] = team(role) or role
+    return list(teams.items()), list(persons.items())
+
+
+def team_sheet(wb, teams: list[tuple[str, str]], persons: list[tuple[str, str]]) -> None:
+    """別紙「チームと担当者」: チームの一覧（A〜B）と担当者の一覧（D〜E）。人が見て直すシート（隠さない）。
+    名前つき範囲 L_wbs_team・L_wbs_person は値の数で伸び縮みする（OFFSET と COUNTA。行を足せば入力規則の選択肢に出る）。"""
+    from openpyxl.styles import Alignment
+    from openpyxl.utils import quote_sheetname
+    from openpyxl.workbook.defined_name import DefinedName
+    ws = wb.create_sheet(TEAM_SHEET)
+    cols = [("A", "チーム", 18), ("B", "元の呼び名", 28), ("C", None, 3), ("D", "担当者", 16), ("E", "所属のチーム", 18)]
+    widths = {c: w for c, _, w in cols}
+    for c, _, w in cols:
+        ws.column_dimensions[c].width = w
+    ST.excel_title(ws.cell(row=1, column=1, value=TEAM_SHEET))
+    ws.merge_cells("A1:E1")
+    ws.column_dimensions["A"].width = widths["A"] = max(widths["A"], *[DL.dwidth(t) + 1.5 for t, _ in teams] or [0])
+    ws.column_dimensions["B"].width = widths["B"] = min(NUMBER_MAX_W, max(widths["B"], *[DL.dwidth(f) + 1.5 for _, f in teams] or [0]))
+    ws.column_dimensions["D"].width = widths["D"] = max(widths["D"], *[DL.dwidth(n) + 1.5 for n, _ in persons] or [0])
+    ws.column_dimensions["E"].width = widths["E"] = max(widths["E"], *[DL.dwidth(t) + 1.5 for _, t in persons] or [0])
+    note(ws, 2, "各フェーズのシートのチームと担当者の列は、この一覧から選ぶ（一覧に無い値は入れられない）。"
+                "チームや担当者が増えたら、一覧のすぐ下の行に間を空けずに足す（選べる値に出る）。所属のチームはチームの一覧から選ぶ。"
+                "元の呼び名は、短い呼び名にしたチームの元の名前。", 5)
+    for c, label, _ in cols:
+        if label:
+            ws[f"{c}{TEAM_HEAD}"] = label
+    last = TEAM_HEAD + max(len(teams), len(persons)) + TEAM_ROOM
+    for i, (t, f) in enumerate(teams, TEAM_HEAD + 1):
+        ws[f"A{i}"], ws[f"B{i}"] = t, (f or None)
+    for i, (n, t) in enumerate(persons, TEAM_HEAD + 1):
+        ws[f"D{i}"], ws[f"E{i}"] = n, (t or None)
+    ST.excel_table(ws, TEAM_HEAD, 1, last, 2)
+    ST.excel_table(ws, TEAM_HEAD, 4, last, 5)
+    for r in range(TEAM_HEAD + 1, last + 1):
+        for c in "ABDE":
+            ws[f"{c}{r}"].alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
+    DL.fit_rows(ws, TEAM_HEAD + 1, last)
+    sq = quote_sheetname(TEAM_SHEET)
+    for name, col in ((NAME_TEAM, "A"), (NAME_PERSON, "D")):
+        ref = (f"OFFSET({sq}!${col}${TEAM_HEAD + 1},0,0,"
+               f"MAX(1,COUNTA({sq}!${col}${TEAM_HEAD + 1}:${col}${TEAM_MAX})),1)")
+        wb.defined_names[name] = DefinedName(name, attr_text=ref)
+    roster_dropdown(ws, "E", TEAM_HEAD + 1, TEAM_MAX, NAME_TEAM, "所属のチーム")
+    DL.print_setup(ws, (1, TEAM_HEAD), ST.excel_page({"orientation": "portrait", "paper": "A4"}), freeze=f"A{TEAM_HEAD + 1}")
+
+
+def roster_dropdown(ws, col: str, first: int, last: int, name: str, label: str) -> None:
+    from openpyxl.worksheet.datavalidation import DataValidation
+    dv = DataValidation(type="list", formula1=name, allow_blank=True, showErrorMessage=True, errorStyle="stop",
+                        errorTitle="一覧に無い値", showInputMessage=False,
+                        error=f"「{TEAM_SHEET}」のシートの一覧にある{label}を選んでください（無ければ一覧に足してから選ぶ）。")
+    dv.add(f"{col}{first}:{col}{max(last, first)}")
+    ws.add_data_validation(dv)
+
+
+def roster_dropdowns(ws, first: int, last: int) -> None:
+    """フェーズのシートのチーム・担当者の列の入力規則。"""
+    roster_dropdown(ws, L("by"), first, last, NAME_TEAM, "チーム")
+    roster_dropdown(ws, L("person"), first, last, NAME_PERSON, "担当者")
+
+
 def summary_sheet(wb, titles: list[tuple[str, str]], ends: dict[str, int], m: dict) -> None:
     """集計: titles = [(フェーズの名前, シート名)]。ends = シート名 → 数える最後の行。"""
     from openpyxl.chart import BarChart, LineChart, Reference
@@ -901,8 +1056,8 @@ def summary_sheet(wb, titles: list[tuple[str, str]], ends: dict[str, int], m: di
     rr = h + 1
     for a in m["areas"] or AREAS:
         ws.cell(row=rr, column=1, value=a)
-        ws.cell(row=rr, column=2, value=total(("k_area", f'"{a}"')))
-        ws.cell(row=rr, column=3, value=total(("k_area", f'"{a}"'), ("status", '"完了"')))
+        ws.cell(row=rr, column=2, value=total(("area", f'"{a}"')))
+        ws.cell(row=rr, column=3, value=total(("area", f'"{a}"'), ("status", '"完了"')))
         ws.cell(row=rr, column=4, value=f'=IF(B{rr}=0,"",C{rr}/B{rr})')
         rr += 1
     table(ws, h, rr - 1, 4, pct=[4])
@@ -1245,8 +1400,12 @@ def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
         ends[t] = FIRST + len(display_rows(sh)) - 1 + SPARE
         widths = column_widths(m, sh)   # シートごとに測る（ほかのフェーズの長い名前で、このシートの線表を右へ押さない。8d）
         warns += [f"{t}: {w}" for w in phase_sheet(wb, ws, sh, m, lists, widths, DL.merged_layout(lay, t))]
-    number_sheet(wb, [(t, sh) for (_, t), sh in zip(titles, m["sheets"])])
     summary_sheet(wb, titles, ends, m)
+    number_sheet(wb, [(t, sh) for (_, t), sh in zip(titles, m["sheets"])])
+    teams, persons = roster(plan, m, who, team, full)
+    team_sheet(wb, teams, persons)
+    for _, t in titles:   # チーム・担当者の列に一覧からの入力規則（行を足しても効くよう SPARE の行まで。109）
+        roster_dropdowns(wb[t], FIRST, ends[t])
     warns += holiday_sheet(wb, m, lists)
     render_forms.source_sheet(wb, "本表は PJ 計画の詳細な WBS（フェーズ・領域・作業範囲・タスク・成果物・作業と、予定・実績・チーム・担当者）から作った。"
                                   "L1〜L4 の行・遅延・線表・集計は数式で、日付と状況を直すと変わる。", {"date": today})

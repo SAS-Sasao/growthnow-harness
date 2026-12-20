@@ -786,9 +786,9 @@ documents:
         no_figure: "環境・データ・道具は段ごとの対応の一覧。段の並びは 1 章の V 字の図にある"
       - part: "3"
         name: 不具合の管理と品質の目標
-        lead: "見つけた不具合をどう起票して閉じるかと、各段を終えてよいかを判定する品質の目標を示す。数値の目安は根拠の列で出典を確かめる。"
+        lead: "見つけた不具合をどう起票して閉じるかと、各段を終えてよいかを判定する品質の目標を示す。品質の目標は、障害の割合と密度・テストの合格率と最低ライン・非機能の品質（応答の時間と稼働）の 3 つで決める。数値の目安は根拠の列で出典を確かめる。"
         expects: [docs/01-requirements/04-plan/test-plan.yaml]
-        sections: [defects, quality]
+        sections: [defects, quality, defect_rate, pass_rate, nf_quality]
         figures: []
         no_figure: "不具合の流れは段の少ない一覧で、表で読む方が早い。障害の流れの全体は PJ 計画書の PJ の運営にある"
       - part: "4"

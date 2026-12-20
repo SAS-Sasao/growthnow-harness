@@ -14,6 +14,7 @@
 記載事項の網羅は templates/checklists/test-plan.yaml・migration-plan.yaml。各項目の key が原本のどこに書くかを持ち、
 spec_check の Z1（全体テスト計画）・Z3（移行計画）が空の項目を見る（警告。--release req ではエラー）。
 Z2 は総合テストの観点と要件のつながり（観点の無い要件・知らない要件を指す観点）。
+Z4 は品質の目標の中身（障害の割合の段と %・テストの合格率の目標と最低ラインと業務に影響の無い重要度・非機能の指標と要件のつながり）。
 
 使い方（手元で中身を見る）:
   python tools/plan_docs.py --root . test        # 全体テスト計画の節ごとの文と表を Markdown で出す
@@ -37,6 +38,20 @@ PLAN_FILE = "docs/01-requirements/04-plan/plan.yaml"
 V_LEFT = ["要求の定義", "要件定義", "基本設計", "詳細設計"]
 V_BOTTOM = "実装"
 STD_LEVELS = ("単体テスト", "結合テスト", "総合テスト", "受入テスト")   # これが欠けると Z1 の警告（無くてよい理由はその段の行に書く）
+# 品質の目標（オーナー 2026-12-20 昼）: 障害の割合・テストの合格率・非機能の品質。spec_check の Z4 が中身を見る
+RATE_LEVELS = ("結合テスト", "総合テスト")   # 障害の割合と合格率で判定する段（levels にあって defect_rate に無いと Z4 の警告）
+DEFAULT_COUNT = [
+    {"metric": "障害の割合", "numerator": "その段で見つけた障害の件数（障害として数えるもの。テストの誤り・操作の誤り・仕様どおり・再現しないと分かったものは除く）",
+     "denominator": "その段で実行したテストケースの数", "unit": "%（件数 ÷ ケースの数 × 100）"},
+    {"metric": "障害の密度", "numerator": "同じ（その段で見つけた障害の件数）", "denominator": "機能の数（機能要件の件数。見積と同じ物差し）",
+     "unit": "件／機能"},
+]
+DEFAULT_PASS_COUNT = "合格したテストケースの数 ÷ 計画したテストケースの数（実行していないもの・保留は合格に数えない）"
+# 非機能の品質で必ず見る指標（名前, 原本の指標の名前に当てる式）。当てる順は表の順と別（計画停止を稼働率より先に当てる）
+NF_METRICS = [("画面の応答の時間", r"応答"), ("バッチの処理の時間", r"バッチ|締め|夜間|一括の処理"), ("稼働率", r"稼働率|SLA|止まってよい|止まる時間"),
+              ("計画停止", r"計画停止|計画の停止"), ("再開までの時間（RTO）", r"RTO|再開"), ("データを戻せる時点（RPO）", r"RPO|戻せる")]
+NF_MATCH_ORDER = [3, 4, 5, 0, 1, 2]
+NO_REQ = "要件に無い"
 CUTOVER_AT = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?")
 
 # 節: {key, title, read（何を決めるか・どう読むか）, texts: [(パス, 小見出し)], lists: [(パス, 小見出し)],
@@ -72,9 +87,31 @@ TEST_SECTIONS: list[dict] = [
                 ("defects.severity", "重要度と直す期限", [("level", "重要度"), ("definition", "当てはまるもの"), ("fix_by", "直す期限"),
                                                      ("gate_rule", "フェーズゲートでの扱い")])]},
     {"key": "quality", "title": "品質の目標",
-     "read": "テストが十分かを何で判定するかを決める。数値の目安は根拠の列に出典を書き、出典の無いものは「仮」として案件の実績で見直す",
+     "read": "テストが十分かを何で判定するかを決める。障害の割合・テストの合格率・非機能の品質は次の 3 つの節で決め、ここには段ごとのそのほかの指標を置く。"
+             "数値の目安は根拠の列に出典を書き、出典の無いものは「仮」として案件の実績で見直す",
      "texts": [("quality.policy", None)], "lists": [],
-     "tables": [("quality.targets", "品質の目標", [("level", "段"), ("metric", "指標"), ("target", "目標"), ("basis", "根拠"), ("status", "確度")])]},
+     "tables": [("_quality_summary", "3 つの指標の要約", [("_item", "指標"), ("_text", "目標"), ("_where", "決める節")]),
+                ("quality.targets", "段ごとのそのほかの指標", [("level", "段"), ("metric", "指標"), ("target", "目標"), ("basis", "根拠"),
+                                                         ("status", "確度")])]},
+    {"key": "defect_rate", "title": "障害の割合と密度",
+     "read": "結合テストと総合テストで、見つかった障害がどれだけ多ければ品質が足りないと見るかを決める。上の表で何を何で割るかを確かめ、"
+             "下の表で段ごとの上限を読む。上限を超えた段は、終える前に原因を調べ、テストを足すか作り直すかを決める",
+     "texts": [], "lists": [],
+     "tables": [("_defect_count", "数え方", [("_what", "指標"), ("_num", "分子（数えるもの）"), ("_den", "分母（割るもの）"), ("_unit", "単位")]),
+                ("quality.defect_rate", "段ごとの上限", [("level", "段"), ("rate", "障害の割合の上限"), ("density", "密度の上限"),
+                                                     ("when_over", "超えたとき"), ("basis", "根拠"), ("status", "確度")])]},
+    {"key": "pass_rate", "title": "テストの合格率とフェーズゲートの判定",
+     "read": "結合テストと総合テストを終えてよいかを、テストケースの合格率で判定する。目標は 100% で、最低ラインを下回れば終えない。"
+             "最低ライン以上でも、業務に影響のある不合格が 1 件でも残れば終えない。下の表の上から順に当てはめる",
+     "texts": [("quality.pass_rate.policy", None)], "lists": [],
+     "tables": [("_pass_rule", "目標と最低ライン", [("_item", "項目"), ("_text", "内容")]),
+                ("_pass_judge", "フェーズゲートでの判定", [("_case", "結果"), ("_judge", "判定"), ("_then", "その後")])]},
+    {"key": "nf_quality", "title": "非機能の品質",
+     "read": "性能と稼働の品質を、どの指標で測り、どの値を目標にするかを示す。目標は非機能要件の値をそのまま使い、右の列で総合テストの観点表のどの行で"
+             "確かめるかをつなぐ。要件の列が「要件に無い」の指標は、非機能要件に足すか、要らない理由を注に書く",
+     "texts": [], "lists": [],
+     "tables": [("_nf_quality", "性能と稼働の指標", [("_metric", "指標"), ("_req", "要件"), ("_target", "目標"), ("_level", "測る段"),
+                                                ("_vp", "総合テストの観点表"), ("note", "注"), ("_ids", "要件の ID")])]},
     {"key": "schedule", "title": "日程",
      "read": "各段をいつ行うかを、大日程と WBS の作業につなげて示す。日程を変えるときは WBS の側を直す",
      "texts": [], "lists": [],
@@ -150,7 +187,9 @@ KINDS = {
 }
 FILE_KIND = {pathlib.PurePosixPath(v["file"]).name: k for k, v in KINDS.items()}
 TITLES = {k: {s["key"]: s["title"] for s in v["sections"]} for k, v in KINDS.items()}
+TITLES_TEST = TITLES["test"]
 PERSON_COLS = {"who", "owner", "author", "approver", "to"}   # 人の列（表の升では呼び名にする）
+ID_COLS = {"要件の ID"}   # ID だけの列。HTML と Excel は右の細い列に出し、スライドは要件の名前の列だけにする（名前に置き換わって重なるため）
 
 
 def _s(v) -> str:
@@ -202,7 +241,7 @@ def req_index(data: dict | None) -> dict[str, dict]:
             name = _s(it.get("label") or it.get("title") or it.get("name") or it.get("requirement"))
             sys_ = kind != "業務要件" or any(isinstance(s, dict) and s.get("by") == "システム" for s in (it.get("system_scope") or []))
             out[i] = {"name": name or i, "kind": kind, "system": sys_, "category": _s(it.get("category")),
-                      "removed": _s(it.get("status")) in ("削除", "廃止")}
+                      "removed": _s(it.get("status")) in ("削除", "廃止"), "target": _s(it.get("target"))}
     return out
 
 
@@ -263,6 +302,101 @@ def viewpoint_rows(doc: dict | None, data: dict | None) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- 品質の目標（障害の割合・合格率・非機能）
+def pct(v) -> float | None:
+    """「5% 以内」「95%」→ 5.0・95.0。% の無い値は None。"""
+    m = re.search(r"(\d+(?:\.\d+)?)\s*[%％]", _s(v))
+    return float(m.group(1)) if m else None
+
+
+def _pass(doc: dict | None) -> dict:
+    v = at(doc or {}, "quality.pass_rate")
+    return v if isinstance(v, dict) else {}
+
+
+def severity_rows(doc: dict | None) -> list[dict]:
+    return _rows(at(doc or {}, "defects.severity"))
+
+
+def nf_metric(text: str) -> int | None:
+    """原本の指標の名前 → NF_METRICS の番号（当たらなければ None）。"""
+    for n in NF_MATCH_ORDER:
+        if re.search(NF_METRICS[n][1], _s(text)):
+            return n
+    return None
+
+
+def nf_rows(doc: dict | None, data: dict | None) -> list[dict]:
+    """非機能の品質の行: 原本の quality.nonfunctional の行（要件の名前と目標をつなぐ）と、無い標準の指標の行（要件に無い）。
+    {_metric, _req, _target, _level, _vp, note, _ids, _known: 要件の原本にある ID}"""
+    idx = req_index(data)
+    vps = viewpoints(doc)
+    out, seen = [], set()
+    for r in _rows(at(doc or {}, "quality.nonfunctional")):
+        ids = _ids(r.get("req"))
+        n = nf_metric(_s(r.get("metric")))
+        if n is not None:
+            seen.add(n)
+        known = [i for i in ids if i in idx]
+        vp = [str(k) for k, v in enumerate(vps, 1) if set(_ids(v.get("req"))) & set(ids)]
+        target = _s(r.get("target")) or "・".join(idx[i]["target"] for i in known if idx[i]["target"])
+        out.append({"_metric": _s(r.get("metric")), "_req": "\n".join(idx[i]["name"] if i in idx else i for i in ids) or NO_REQ,
+                    "_target": target or "—", "_level": _s(r.get("level")) or "総合テスト",
+                    "_vp": ("No." + "・No.".join(vp)) if vp else ("観点が無い" if ids else "—"), "note": r.get("note"), "_ids": ids,
+                    "_known": known})
+    for n, (lab, _) in enumerate(NF_METRICS):
+        if n not in seen:
+            out.append({"_metric": lab, "_req": NO_REQ, "_target": "—", "_level": "—", "_vp": "—",
+                        "note": "非機能要件に足すか、要らない理由をこの行に書く", "_ids": [], "_known": [], "_missing": True})
+    return out
+
+
+def quality_summary(doc: dict | None, data: dict | None = None) -> list[dict]:
+    """3 つの指標の要約の行 {_item, _text, _where}。全体テスト計画書の品質の目標の節と、PJ 計画書の PJ の目標〔品質〕の注に使う。"""
+    doc = doc or {}
+    rows = _rows(at(doc, "quality.defect_rate"))
+    parts = []
+    for r in rows:
+        t = [x for x in (_s(r.get("rate")), (f"密度 {_s(r.get('density'))}" if _s(r.get("density")) else "")) if x]
+        parts.append(f"{_s(r.get('level')) or '?'} {'・'.join(t) or '—'}")
+    pr = _pass(doc)
+    if _s(pr.get("target")) or _s(pr.get("floor")):
+        pt = f"目標 {_s(pr.get('target')) or '—'}・最低ライン {_s(pr.get('floor')) or '—'}（業務に影響のある不合格は 0 件）"
+    else:
+        pt = ""
+    rows_nf = nf_rows(doc, data)
+    nfs = [r for r in rows_nf if not r.get("_missing")]
+    nmiss = sum(1 for r in rows_nf if r["_req"] == NO_REQ)
+    if nfs:
+        head = nfs[0]
+        nt = f"{head['_metric']}（{head['_target']}）" + (f"ほか {len(nfs) - 1} 指標" if len(nfs) > 1 else "")
+        nt += f"。要件に無い指標 {nmiss} 件" if nmiss else ""
+    else:
+        nt = ""
+    return [{"_item": "障害の割合", "_text": "。".join(parts) or "まだ書いていない", "_where": TITLES_TEST["defect_rate"]},
+            {"_item": "テストの合格率", "_text": pt or "まだ書いていない", "_where": TITLES_TEST["pass_rate"]},
+            {"_item": "非機能の品質", "_text": nt or "まだ書いていない", "_where": TITLES_TEST["nf_quality"]}]
+
+
+def quality_note(doc: dict | None, data: dict | None = None) -> str:
+    """PJ 計画書の PJ の目標〔品質〕の下に置く 1 文（全体テスト計画書の品質の目標の要約と参照）。原本が無ければ空。"""
+    if not isinstance(doc, dict) or not isinstance(doc.get("quality"), dict):
+        return ""
+    got = [f"{r['_item']}は{r['_text']}" for r in quality_summary(doc, data) if r["_text"] != "まだ書いていない"]
+    if not got:
+        return ""
+    return "品質の目標の詳細は全体テスト計画書（DOC-T01）の品質の目標の節にある。" + "。".join(got) + "。"
+
+
+def _no_impact_text(doc: dict) -> str:
+    levels = _ids(_pass(doc).get("no_impact"))
+    sev = {_s(r.get("level")): _s(r.get("definition")) for r in severity_rows(doc)}
+    if not levels:
+        return ""
+    body = "・".join(f"「{lv}」" + (f"（{sev[lv]}）" if sev.get(lv) else "") for lv in levels)
+    return f"重要度が{body}の障害だけが原因の不合格。重要度の定義は不具合の管理の節の表による"
+
+
 # ---------------------------------------------------------------- 組み立てた行
 def _derived(kind: str, key: str, doc: dict, data: dict | None, name) -> list[dict]:
     if kind == "test" and key == "_st_summary":
@@ -278,6 +412,39 @@ def _derived(kind: str, key: str, doc: dict, data: dict | None, name) -> list[di
     if kind == "test" and key == "_not_tested":
         idx = req_index(data)
         return [{"_req": idx.get(x["req"], {}).get("name") or x["req"], "reason": x["reason"], "_id": x["req"]} for x in not_tested(doc)]
+    if kind == "test" and key == "_quality_summary":
+        return quality_summary(doc, data) if isinstance(doc.get("quality"), dict) else []
+    if kind == "test" and key == "_defect_count":
+        if empty(at(doc, "quality.defect_rate")) and empty(at(doc, "quality.counting")):
+            return []
+        rows = _rows(at(doc, "quality.counting")) or DEFAULT_COUNT
+        return [{"_what": r.get("metric"), "_num": r.get("numerator"), "_den": r.get("denominator"), "_unit": r.get("unit")} for r in rows]
+    if kind == "test" and key == "_pass_rule":
+        pr = _pass(doc)
+        if not pr:
+            return []
+        out = [{"_item": "対象の段", "_text": _join(pr.get("levels")) or "・".join(RATE_LEVELS)},
+               {"_item": "合格率の数え方", "_text": _s(pr.get("count")) or DEFAULT_PASS_COUNT},
+               {"_item": "目標と最低ライン", "_text": f"目標 {_s(pr.get('target')) or '—'}・最低ライン {_s(pr.get('floor')) or '—'}"},
+               {"_item": "業務に影響の無い不合格", "_text": _no_impact_text(doc) or "—"}]
+        if _s(pr.get("no_impact_note")):
+            out.append({"_item": "業務に影響の無い不合格の補足", "_text": _s(pr.get("no_impact_note"))})
+        return out
+    if kind == "test" and key == "_pass_judge":
+        pr = _pass(doc)
+        if not pr:
+            return []
+        t, f = _s(pr.get("target")) or "目標", _s(pr.get("floor")) or "最低ライン"
+        return [{"_case": f"合格率が目標（{t}）に届いた", "_judge": "合格", "_then": "次の段へ進む"},
+                {"_case": f"最低ライン（{f}）以上だが、業務に影響のある不合格が残る", "_judge": "不合格",
+                 "_then": "直して再テストし、判定し直す（最低ラインを超えていても終えない）"},
+                {"_case": f"最低ライン（{f}）以上で、残りがすべて業務に影響の無い不合格", "_judge": "合格（条件つき）",
+                 "_then": "残りに直す日を決めて課題の台帳に載せ、次の段の始まりまでに直す"},
+                {"_case": f"合格率が最低ライン（{f}）より下", "_judge": "不合格", "_then": "直して再テストし、判定し直す"}]
+    if kind == "test" and key == "_nf_quality":
+        if not isinstance(doc.get("quality"), dict) or empty(at(doc, "quality.nonfunctional")):
+            return []
+        return nf_rows(doc, data)
     if kind == "migration" and key == "_policy":
         p = doc.get("policy") if isinstance(doc.get("policy"), dict) else {}
         out = []
@@ -396,7 +563,7 @@ def section_html(kind: str, doc: dict, esc, table, figure=None, name=None, part:
         miss = sum(len(m) for _, _, _, m in cov["kinds"])
         lead = (f"総合テストの観点 {len(rows)} 件を、要件ごとに示す。1 行 = 1 つの観点で、合否の基準を満たせばその観点は合格とする。"
                 + (f"観点の無い要件が {miss} 件ある（全体テスト計画書の総合テスト計画の節）。" if miss else "数える要件には全部に観点がある。"))
-        cols = [c for c in VP_COLS if c[0] != "_no"]
+        cols = VP_COLS   # No は Excel と同じ番号（全体テスト計画書の非機能の品質の表が No で指す）
         body = [{lab: (r[k] if k != "_ids" else ", ".join(r[k])) for k, lab in cols} for r in rows]
         return f'<h4>総合テストの観点</h4><p class="lead-sum">{esc(lead)}</p>' + table(body)
     keys = [k for k in ((part or {}).get("sections") or [s["key"] for s in KINDS[kind]["sections"]])
@@ -460,6 +627,80 @@ def item_filled(doc: dict, it: dict) -> bool:
     return True
 
 
+QUALITY_PARTS = (("quality.defect_rate", "障害の割合と密度"), ("quality.pass_rate", "テストの合格率（目標と最低ライン）"),
+                 ("quality.nonfunctional", "非機能の品質"))
+
+
+def check_quality(doc: dict, data: dict | None, soft: str, listed: set | None = None) -> list[tuple[str, str, str]]:
+    """Z4: 品質の目標の中身（障害の割合・テストの合格率・非機能の品質）。節が空かどうかは記載事項（Z1）が見る。
+    案件の記載事項の写しが古く、その項目を持たないとき（listed に無いとき）は、空かどうかも Z4 が言う。
+    soft は --release req でエラー、ほかは警告。"""
+    out: list[tuple[str, str, str]] = []
+    q = doc.get("quality") if isinstance(doc.get("quality"), dict) else {}
+    for key, lab in QUALITY_PARTS:
+        if key not in (listed or set()) and empty(at(doc, key)):
+            out.append((soft, "Z4", f"品質の目標に{lab}が無い。書く所: {key}（形は schemas.md の「全体テスト計画と移行計画」）"))
+    if not q:
+        return out
+    have_levels = {_s(lv.get("name")) for lv in _rows(doc.get("levels"))}
+    rows = _rows(q.get("defect_rate"))
+    if rows:
+        got = {_s(r.get("level")) for r in rows}
+        miss = [lv for lv in RATE_LEVELS if lv in have_levels and lv not in got]
+        if miss:
+            out.append((soft, "Z4", f"障害の割合に {'・'.join(miss)} の行が無い（段ごとに上限を置く）"))
+        for r in rows:
+            lv = _s(r.get("level")) or "?"
+            if have_levels and lv not in have_levels:
+                out.append(("warn", "Z4", f"障害の割合の段「{lv}」がテストの段に無い"))
+            if pct(r.get("rate")) is None:
+                out.append((soft, "Z4", f"障害の割合（{lv}）の上限に % の数値が無い（例: 5% 以内）"))
+            if empty(r.get("density")):
+                out.append(("warn", "Z4", f"障害の割合（{lv}）に密度の上限（件／機能）が無い"))
+            if empty(r.get("basis")) and _s(r.get("status")) != "仮":
+                out.append(("warn", "Z4", f"障害の割合（{lv}）に根拠（出典）が無い。出典が無ければ status を「仮」にする"))
+    pr = _pass(doc)
+    if pr:
+        t, f = pct(pr.get("target")), pct(pr.get("floor"))
+        if t is None or f is None:
+            lack = [lab for v, lab in ((t, "目標"), (f, "最低ライン")) if v is None]
+            out.append((soft, "Z4", f"テストの合格率に{'と'.join(lack)}の % が無い（例: 目標 100%・最低ライン 95%）"))
+        elif f > t:
+            out.append(("error", "Z4", f"テストの合格率の最低ライン（{f:g}%）が目標（{t:g}%）より高い"))
+        ni = _ids(pr.get("no_impact"))
+        sev = {_s(r.get("level")): r for r in severity_rows(doc)}
+        if not ni:
+            out.append((soft, "Z4", "テストの合格率に、業務に影響の無い不合格と見なす重要度（no_impact）が無い。最低ライン以上の残りの不合格をどう判定するかが決まらない"))
+        for lv in ni:
+            if sev and lv not in sev:
+                out.append(("error", "Z4", f"業務に影響の無い不合格と見なす重要度「{lv}」が、不具合の管理の重要度の表に無い"))
+            elif "通さない" in _s((sev.get(lv) or {}).get("gate_rule")):
+                out.append(("error", "Z4", f"重要度「{lv}」を業務に影響の無い不合格と見なしているが、重要度の表では「フェーズゲートを通さない」になっている"))
+        for lv, r in sev.items():   # 重要度の表で通すことにしている重要度が、合格率の判定では業務に影響のある不合格になる（二つの表が食い違う）
+            if ni and lv and lv not in ni and "通す" in _s(r.get("gate_rule")) and "通さない" not in _s(r.get("gate_rule")):
+                out.append(("warn", "Z4", (f"重要度「{lv}」は重要度の表でフェーズゲートを通すことになっているが、業務に影響の無い不合格に入っていない"
+                                           "（合格率の判定では不合格になる）。重要度の表か no_impact のどちらかに揃える")))
+        for lv in _ids(pr.get("levels")):
+            if have_levels and lv not in have_levels:
+                out.append(("warn", "Z4", f"テストの合格率の対象の段「{lv}」がテストの段に無い"))
+    if not empty(q.get("nonfunctional")):
+        idx = req_index(data)
+        for r in nf_rows(doc, data):
+            if r.get("_missing"):
+                out.append(("warn", "Z4", f"非機能の品質に「{r['_metric']}」が無い。非機能要件に足して行を置くか、要らない理由を注に書いた行を置く"))
+                continue
+            if not r["_ids"] and empty(r.get("note")):
+                out.append(("warn", "Z4", f"非機能の品質「{r['_metric']}」が要件に無い。非機能要件に足すか、要らない理由を注（note）に書く"))
+            for i in r["_ids"]:
+                if idx and i not in idx:
+                    out.append(("error", "Z4", f"非機能の品質「{r['_metric']}」が、要件の原本に無い {i} を指す"))
+                elif idx and idx[i]["kind"] != "非機能要件":
+                    out.append(("warn", "Z4", f"非機能の品質「{r['_metric']}」の {i} は非機能要件でない"))
+            if r["_known"] and r["_vp"] == "観点が無い":
+                out.append(("warn", "Z4", f"非機能の品質「{r['_metric']}」の要件（{'・'.join(r['_known'])}）に総合テストの観点が無い"))
+    return out
+
+
 def _cutover_key(v) -> tuple | None:
     m = CUTOVER_AT.match(_s(v))
     if not m:
@@ -500,6 +741,8 @@ def check(kind: str, doc, release: str | None = None, checklist: dict | None = N
         for t in _rows(at(doc, "quality.targets")):
             if empty(t.get("basis")) and _s(t.get("status")) != "仮":
                 out.append(("warn", code, f"品質の目標「{_s(t.get('metric')) or '?'}」に根拠（出典）が無い。出典が無ければ status を「仮」にする"))
+        listed = {kk for it in (checklist or {}).get("items") or [] for kk in (it.get("keys") or [it.get("key")]) if kk}
+        out += check_quality(doc, data, soft, listed)
         cov = coverage(doc, data)
         for n, i in cov["unknown"]:
             out.append(("error", "Z2", f"総合テストの観点 {n} 件目が、要件の原本に無い {i} を指す"))

@@ -5398,6 +5398,12 @@ def r_manage(deck, root, sec):
         parts = PD.section_parts(sec["kind"], part, src, data=reqs)
     elif part == "project_goals":
         parts = PM.goal_parts(src)
+        import plan_docs   # 品質の目標の要約と全体テスト計画書への参照（オーナー 2026-12-20 昼）
+        tp = load_yaml(root, plan_docs.TEST_FILE) if find_source(root, plan_docs.TEST_FILE) else None
+        if isinstance(tp, dict) and isinstance(tp.get("quality"), dict):
+            nf = load_yaml(root, "docs/01-requirements/03-system/nonfunctional-requirements.yaml")
+            qn = plan_docs.quality_note(tp, {"nonfunctional-requirements": nf})
+            parts = parts + ([("note", qn)] if qn else [])
     elif part == "decisions":
         parts = PM.decision_summary_parts(src)
     else:
@@ -5413,9 +5419,10 @@ def r_manage(deck, root, sec):
         elif p[0] == "h":
             cur_h = p[1]
         elif p[0] == "table" and p[2]:   # 根拠の列は文書の名前と節・番号（「決定の記録 No.1」。オーナー 2026-12-20）
-            rows = [[(ref_text(deck, c) if str(p[1][j]) in REFS.REF_LABELS else None) or fmt_cell(named(c)) for j, c in enumerate(r)]
+            keep = [j for j, c in enumerate(p[1]) if not (PD and c in PD.ID_COLS)]   # ID だけの列は名前に置き換わって重なるので出さない
+            rows = [[(ref_text(deck, r[j]) if str(p[1][j]) in REFS.REF_LABELS else None) or fmt_cell(named(r[j])) for j in keep]
                     for r in p[2]]
-            tables.append((cur_h, p[1], rows))
+            tables.append((cur_h, [p[1][j] for j in keep], rows))
             cur_h = None
     n_first = len(tables[0][2]) if tables else 0
     total = PM.decision_summary(src)["total"] if part == "decisions" else n_first

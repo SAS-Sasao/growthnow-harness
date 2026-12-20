@@ -1247,6 +1247,8 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
             continue
         if is_plan and key in pj_manage.HTML_KEYS:   # PJ の目標と達成基準・PJ の運営（文＋表＋図。tools/pj_manage.py）
             out.append(pj_manage.section_html(key, doc, esc, table, figure=_figure, name=render_forms.flat))
+            if key == "project_goals" and plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA):   # 品質の目標の要約と全体テスト計画書への参照
+                out.append(f'<p class="fig-note">{esc(plan_docs.quality_note(_FIG_DATA.get("test-plan"), _FIG_DATA))}</p>')
             continue
         if key in levels and isinstance(val, list):
             n = int(levels[key])

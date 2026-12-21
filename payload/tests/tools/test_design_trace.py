@@ -7,6 +7,8 @@
 - D19 落ちていない / D20 粗い（要件の入出力の項目・例外が設計に無い・要件の文を写しただけ）/ D21 機能ごとの実装できるかの点検
 - データの行は data_std.data_rows を取り込み、警告はデータ設計の標準の D12 に任せる
 """
+import textwrap
+
 import design_trace as DT
 import spec_check
 from test_func_design import _files
@@ -67,7 +69,10 @@ def test_要件の入出力と例外が設計に無いと_粗いところに出�
     got = [m for lv, c, m in _d(root) if c == "D20"]
     assert any("要件の入力「希望の納品日・緊急の受注の印」が設計の入力・画面の項目に無い" in m for m in got)   # 原文の言葉のまま（括弧の注記は落とす）
     assert not any("「数量" in m for m in got)                             # 設計の入力にある項目は言わない
-    assert any("要件の例外 3 件に対し、設計のエラーと保留・拒否の場合分けが 2 件" in m for m in got)   # エラー 1 + 決定表の保留 1
+    # 例外は数でなく 1 件ずつ、エラー・決定表の規則・画面のメッセージに語で当たるかを見る（汎用版 0.4.3。試しの案件の独立レビュー R1-06）
+    exc = [m for m in got if "要件の例外" in m]
+    assert len(exc) == 2 and any("「販売の許可が無い → 拒否」に当たるエラー・決定表の規則・画面のメッセージが無い" in m for m in exc)
+    assert any("「マスタに無い → 保留」" in m for m in exc) and not any("与信を超える" in m for m in exc)   # 与信はエラー CREDIT_OVER に当たる
     assert all(lv == "warn" for lv, c, m in _d(root, "spec") if c == "D20")   # 粗さは判断が要るので承認でも警告
 
 
@@ -132,3 +137,95 @@ def test_データの行はデータ設計の標準から取り込み_警告はD
     assert [(r["kind"], r["id"], r["to"], r["lack"]) for r in rows] == [
         ("データ（エンティティ）", "CE-001", ["EN-001"], []), ("データ（状態の列）", "BP-01", [], ["状態の列が無い"])]
     assert _d(root) == []                                                   # D19 は出さない（D12 が言う）
+
+
+def test_削除にした機能要件は置き換え先を見て_無ければD19(tmp_path):
+    files = _ready()
+    fr = files["docs/01-requirements/03-system/functional-requirements.yaml"]
+    files["docs/01-requirements/03-system/functional-requirements.yaml"] = fr.replace(
+        "- {id: FN-002, name: 与信確認, kind: 機能}",
+        "- {id: FN-002, name: 与信確認の画面, kind: 画面, status: 削除, replaced_by: SC-03}\n"
+        "          - {id: FN-005, name: 古い一覧の画面, kind: 画面, status: 削除, replaced_by: SC-99}\n"
+        "          - {id: FN-006, name: 使わない画面, kind: 画面, status: 削除}")
+    root = make(tmp_path, files)
+    rows = {r["id"]: r for r in DT.rows(_repo(root))}
+    assert rows["FN-002"]["to"] == ["SC-03"] and rows["FN-002"]["lack"] == [] and not rows["FN-002"].get("quiet")   # 「設計の機能が無い」と言わない
+    assert rows["FN-005"]["lack"] == ["削除の置き換え先 SC-99 が設計に無い"]
+    assert rows["FN-006"]["lack"] == [] and rows["FN-006"]["note"] == "削除（置き換え先なし）"
+    d19 = [m for lv, c, m in _d(root) if c == "D19"]
+    assert any("FN-005" in m and "SC-99" in m for m in d19) and not any("FN-002" in m or "FN-006" in m for m in d19)
+    assert "与信確認の画面（削除（置き換え先 SC-03））" in DT.markdown(DT.rows(_repo(root)))
+
+
+def test_要件の例外は画面のメッセージに当たってもよい(tmp_path):
+    files = _ready()
+    fr = files["docs/01-requirements/03-system/functional-requirements.yaml"]
+    files["docs/01-requirements/03-system/functional-requirements.yaml"] = fr.replace(
+        "roles: [営業事務], description: 電話の注文を登録する}",
+        "roles: [営業事務], description: 電話の注文を登録する, exceptions: [物流センターの在庫が足りないときは受注残として受ける。引き当ては倉庫に任せる]}")
+    root = make(tmp_path, files)
+    assert any("物流センターの在庫が足りない" in m for lv, c, m in _d(root) if c == "D20")
+    files["specs/design/main/screens/SC-03.yaml"] = files["specs/design/main/screens/SC-03.yaml"].replace(
+        "- {id: MSG-01, kind: 完了, text: 受注を登録しました}",
+        "- {id: MSG-01, kind: 完了, text: 受注を登録しました}\n          - {id: MSG-12, kind: 注意, text: 物流センターの在庫が足りません。受注残として受けます}")
+    (tmp_path / "m").mkdir()
+    root = make(tmp_path / "m", files)
+    assert not any("要件の例外" in m for lv, c, m in _d(root) if c == "D20")
+
+
+API_REQ = """\
+requestBody:
+  required: true
+  content:
+    application/json:
+      schema:
+        type: object
+        required: [is_urgent, channel, lines]
+        properties:
+          is_urgent: {type: boolean, title: 緊急受注}
+          channel: {type: string, title: 受け方, enum: [電話, FAX, メール, Web, EDI]}
+          lines:
+            type: array
+            title: 明細
+            description: 1〜99 行
+            items:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: {type: integer, title: 数量, minimum: 1, maximum: 9999}
+"""
+
+
+def test_機能の入力とAPIの要求の必須_行数_上限_選べる値の食い違いをD21の警告で言う(tmp_path):
+    files = _ready()
+    files["specs/design/main/openapi.yaml"] = files["specs/design/main/openapi.yaml"].replace(
+        "post: {x-id: API-001, x-fn: [FN-001], summary: 受注登録, x-error-codes: [CREDIT_OVER], requestBody: {content: {application/json: {}}}, "
+        "responses: {\"201\": {description: ok}}}",
+        "post:\n" + textwrap.indent("x-id: API-001\nx-fn: [FN-001]\nsummary: 受注登録\nx-error-codes: [CREDIT_OVER]\n"
+                                    "responses: {\"201\": {description: ok}}\n" + API_REQ, " " * 14))
+    fn = files["docs/02-design/01-functions/functions.yaml"]
+    files["docs/02-design/01-functions/functions.yaml"] = fn.replace(
+        "input: [{name: 数量, type: 整数, required: true, from: 受注登録の画面}]",
+        "input: [{name: 数量, type: 整数, required: true, from: 受注登録の画面の明細（1〜99 行）。1 以上}, "
+        "{name: 緊急の受注の印, type: 真偽, required: false, from: 受注登録の画面。既定は付けない}, "
+        "{name: 受け方, type: 区分（電話・FAX・メール）, required: true, from: 受注登録の画面}, "
+        "{name: 版, type: 整数, required: false, from: 変更のときに読んだ版}]")
+    root = make(tmp_path, files)
+    imp = {r["id"]: r["items"] for r in DT.impl_rows(_repo(root))}
+    ok, why = imp["FN-001"]["api_match"]
+    assert ok is False
+    assert "API-001 の 数量（lines[].quantity） の上限 9999 が機能の入力に無い（出どころを書くか外す）" in why
+    assert "API-001 の 緊急受注（is_urgent） は必須（機能の入力 緊急の受注の印 は必須でない）" in why
+    assert "API-001 の 受け方（channel） の選べる値（enum）が機能の入力と違う（機能に無い値: Web・EDI）" in why
+    assert "API-001 の 明細（lines）の行数の検査が minItems 無し・maxItems 無し（機能は 1〜99 行）" in why
+    assert "下限" not in why and "版" not in why   # 数量の 1 以上は API の minimum と合う。版は API に無い
+    d21 = [(lv, m) for lv, c, m in _d(root, "spec") if c == "D21" and "API と機能の入力の一致" in m]
+    assert len(d21) == 1 and d21[0][0] == "warn"   # 名前で突き合わせるので設計の承認でも警告のまま
+    # 直せば言わない
+    files["specs/design/main/openapi.yaml"] = files["specs/design/main/openapi.yaml"].replace(
+        "required: [is_urgent, channel, lines]", "required: [channel, lines]").replace(
+        "enum: [電話, FAX, メール, Web, EDI]", "enum: [電話, FAX, メール]").replace(
+        "description: 1〜99 行", "minItems: 1\n" + " " * 26 + "maxItems: 99").replace(", maximum: 9999", "")
+    (tmp_path / "ok").mkdir()
+    root = make(tmp_path / "ok", files)
+    assert {r["id"]: r["items"] for r in DT.impl_rows(_repo(root))}["FN-001"]["api_match"][0] is True

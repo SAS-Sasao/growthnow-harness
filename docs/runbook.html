@@ -255,6 +255,12 @@ main{min-width:0}
 <p>案件のリポジトリを初めて開くときは、対話の <code>claude</code> を 1 回起動し、フォルダを信頼するかの確認で「信頼する」を選ぶ。信頼していないフォルダでは、ヘッドレス（<code>claude -p</code>）のとき <code>.claude/settings.json</code> の許可が無視される。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（clone した直後に 1 回））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（clone した直後に 1 回）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="cd ~/{name}">cd ~/<span class="ph">{name}</span></span><span class="ln cmd" data-text="uv sync">uv sync</span><span class="ln cmd" data-text="claude plugin install frontend-design@claude-plugins-official --scope project">claude plugin install frontend-design@claude-plugins-official --scope project</span><span class="ln cmd" data-text="claude">claude                                 <span class="cm"> # 起動したら「信頼する」を選び、/exit で抜ける</span></span></code></pre></figure>
 
+<p><strong>ヘッドレス（<code>claude -p</code>）でチームを回すとき</strong>は、先に上の手順で一度対話で開いて信頼しておくか、<code>--allowedTools</code> に <code>.claude/settings.json</code> の許可と同じもの（少なくとも <code>git add</code>・<code>git commit</code>・<code>git push</code>・<code>gh pr create</code>）を渡す。信頼していないフォルダでは許可（<code>permissions.allow</code>）だけが無視され、hooks は動くので、検査や生成は進んでも最後のコミットで権限の確認が出て止まる。ヘッドレスでは答える人がいない。</p>
+<ul>
+<li>実例（2026-12-21、試しの案件の設計チームの初回）: 段 1〜7 とレビューは終わったが、<code>git add</code> が権限の確認で止まり、実行の記録の結果が「止めた（人を呼ぶ）」・PR が無しになった（設計の中身で止まったのではない。コミット・push・draft の PR は後から別に出した）</li>
+</ul>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p &quot;{頼むこと}&quot; --permission-mode acceptEdits --max-turns 400 \">timeout 10800 claude -p &quot;<span class="ph">{頼むこと}</span>&quot; --permission-mode acceptEdits --max-turns 400 \</span><span class="ln cont" data-text="  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;">  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;</span></code></pre></figure>
+
 <h3 id="s-2-2-Agent-Teams-使うときだけ">2.2 Agent Teams（使うときだけ）</h3>
 <p>手元だけの設定 <code>.claude/settings.local.json</code>（Git に入れない）に書く。</p>
 <figure class="file"><div class="file-bar"><span>.claude/settings.local.json</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="{ &quot;env&quot;: { &quot;CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS&quot;: &quot;1&quot; } }">{ &quot;env&quot;: { &quot;CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS&quot;: &quot;1&quot; } }</span></code></pre></figure>
@@ -561,8 +567,9 @@ main{min-width:0}
 <p>顧客の指定の様式があるときは、案件のリポジトリの <code>docs/templates/</code> に様式のファイルと対応表 <code>templates.yaml</code> を置く。置いた文書は公的な様式の代わりにそれを使い、様式にしか無い文書も足せる。書き方は <code>docs/templates/README.md</code>。</p>
 <p>文書の一覧は成果物一覧（<code>DOC-X01_成果物一覧.xlsx</code> と <code>index.html</code> の先頭）で見る。ID の付け方は凡例（同じブックの「凡例」シート、詳しくは設計書 §5.1）にある。Excel のステータスなどはプルダウンで選ぶ（選択肢は <code>docs/lists.yaml</code>）。</p>
 <p>生成した文書は、コミットの前に見た目を確かめる。チームの最後には自動で入るが、手元で回すときは次のとおり。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/visual_check.py">uv run python tools/visual_check.py            <span class="cm"> # deliverables/ を撮って崩れを見る（画像は .claude/state/visual/）</span></span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/visual_check.py">uv run python tools/visual_check.py            <span class="cm"> # deliverables/ を撮って崩れを見る（画像は .claude/state/visual/）</span></span><span class="ln cmd" data-text="uv run python tools/visual_check.py --changed-from main">uv run python tools/visual_check.py --changed-from main  <span class="cm"> # main から変わった文書だけ（PR の CI と同じ絞り方）</span></span></code></pre></figure>
 
+<p>PR の CI（workflow <code>visual-check</code>）は、変わった <code>deliverables/</code> の文書だけを見る。見る側の道具（<code>visual_check</code>・文の改行・レイアウト・<code>render</code>・図）・<code>templates/</code>・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から <code>visual-check</code> を手で起動する。上限は 60 分。最後まで回らなかったときは、PR の書き込みの先頭に「打ち切り」と出る（2026-12-21 試しの案件の設計の PR で、文書 279 を全部撮ると 29 分かかり、30 分の上限で cancelled になったため）。</p>
 <p><strong>手元の Windows に Office（PowerPoint・Word・Excel）があれば、本物の Office で画像にする</strong>（WSL から PowerShell の COM で動かす。<code>uv run python tools/office_export.py --check</code> で使えるかが分かる）。LibreOffice では出ない崩れ（PowerPoint の線のずれ・表の行の高さ）があるため、Office があればそちらが既定になる（<code>--engine auto|office|libreoffice</code>）。CI と Office の無い手元では LibreOffice で描く。</p>
 <p>LibreOffice は sudo が使えれば <code>sudo apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress</code>。使えなければ、公式の deb をホームの下に展開して <code>soffice</code> を PATH に通す。</p>
 <figure class="term term-shell" aria-label="ターミナル（手元（sudo なし））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">手元（sudo なし）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="curl -LO https://download.documentfoundation.org/libreoffice/stable/{版}/deb/x86_64/LibreOffice_{版}_Linux_x86-64_deb.tar.gz">curl -LO https://download.documentfoundation.org/libreoffice/stable/<span class="ph">{版}</span>/deb/x86_64/LibreOffice_<span class="ph">{版}</span>_Linux_x86-64_deb.tar.gz</span><span class="ln cmd" data-text="tar xzf LibreOffice_{版}_Linux_x86-64_deb.tar.gz">tar xzf LibreOffice_<span class="ph">{版}</span>_Linux_x86-64_deb.tar.gz</span><span class="ln cmd" data-text="mkdir -p ~/.local/opt/libreoffice ~/.local/bin">mkdir -p ~/.local/opt/libreoffice ~/.local/bin</span><span class="ln cmd" data-text="for f in LibreOffice_*_deb/DEBS/*.deb; do dpkg -x &quot;$f&quot; ~/.local/opt/libreoffice; done">for f in LibreOffice_*_deb/DEBS/*.deb; do dpkg -x &quot;$f&quot; ~/.local/opt/libreoffice; done</span><span class="ln cmd" data-text="ln -sf ~/.local/opt/libreoffice/opt/libreoffice*/program/soffice ~/.local/bin/soffice">ln -sf ~/.local/opt/libreoffice/opt/libreoffice*/program/soffice ~/.local/bin/soffice</span><span class="ln cmd" data-text="soffice --headless --version">soffice --headless --version</span></code></pre></figure>
@@ -786,7 +793,7 @@ main{min-width:0}
 </tr>
 </tbody>
 </table>
-<p><code>uv run python tools/test_trace.py</code> が確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）を出す。<code>--gaps</code> で足りない行だけ、<code>--check</code> で TC1〜TC3 だけを出す。どれも警告で、設計の承認（<code>spec_check --release spec</code>）ではエラーになる。点検表 <code>templates/checklists/test-design.yaml</code> のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。</p>
+<p><code>uv run python tools/test_trace.py</code> が確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）を出す。<code>--gaps</code> で足りない行だけ、<code>--check</code> で TC1〜TC6 だけを、<code>--pending</code> で回答待ちのテストの一覧を出す。TC1〜TC3 は警告で、設計の承認（<code>spec_check --release spec</code>）ではエラーになる。TC4〜TC6（回答待ちの印・同じ規則の期待値の食い違い・設計に無い動きの期待）は警告のまま。点検表 <code>templates/checklists/test-design.yaml</code> のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。</p>
 <p>承認は <code>spec-release</code>（タグ <code>spec/vN</code>）。これで仕様書が凍結される。</p>
 <p><strong>設計と実装を重ねる日程では、feature ごとに先に凍結してよい（部分の凍結）</strong>。<code>spec-release</code> の入力 <code>features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。版は積み上げで、タグの本文の <code>features:</code> 行に凍結済みの feature が残る。実装のループは自分の feature が凍結済みの版しか読まず、無ければ止まる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre></figure>
@@ -1305,6 +1312,10 @@ main{min-width:0}
 <td>フォルダを信頼していない。対話の <code>claude</code> を 1 回起動して信頼する（§2.1）</td>
 </tr>
 <tr>
+<td>ヘッドレスで回したら <code>git add</code>・<code>git commit</code> で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった</td>
+<td>フォルダを信頼していないため許可が無視された（hooks は動く）。信頼するか、<code>--allowedTools</code> に git と <code>gh pr create</code> を渡して回し直す（§2.1）。止まった回の作業はブランチに残っているので、人がコミット・push・draft の PR を出せばよい</td>
+</tr>
+<tr>
 <td>hooks に止められた</td>
 <td>止めた理由がメッセージに出る。担当ごとに書いてよい場所は <code>.claude/hooks/policy.json</code></td>
 </tr>
@@ -1322,15 +1333,17 @@ main{min-width:0}
 <p>セッション ID は、実行の記録（<code>docs/00-project/runs/</code>）か、<code>~/.claude/projects/</code> の下のファイル名で分かる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \">timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \</span><span class="ln cont" data-text="  --permission-mode acceptEdits --max-turns 400">  --permission-mode acceptEdits --max-turns 400</span></code></pre></figure>
 
+<p>信頼していないフォルダでは、§2.1 の <code>--allowedTools</code> も付ける。</p>
 <h2 id="s-9-確かめていないこと">9. 確かめていないこと</h2>
 <ul>
+<li>ヘッドレスで <code>--allowedTools</code> を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）</li>
 <li>GitHub を実際に使う経路（<code>/new-project</code> でリポジトリを作る・<code>/sync-projects</code> で PR を出す）は、手元の偽のリポジトリでしか試していない</li>
 <li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code>agent_type</code> が入るか</li>
 <li>Actions の <code>build-loop</code>・<code>poc-deploy</code>・<code>infra-plan</code>・<code>infra-apply</code> は一度も動かしていない</li>
 <li>Terraform は手元に無く、<code>fmt</code>・<code>validate</code> を回していない。プロバイダの版と、Neon の公式プロバイダがあるかも確かめていない</li>
 <li>Mac の手元で Office を使った画像化（<code>tools/office_export.py</code> は Windows の Office を WSL から動かす形だけ。Mac では LibreOffice で描く）</li>
 <li>本物の Word・Excel の画像化は、試しの Word 1 つ・Excel 1 つでだけ確かめた</li>
-<li>workflow <code>visual-check</code>（LibreOffice を apt で入れて画像を残す）を GitHub の上で動かすこと</li>
+<li>workflow <code>visual-check</code> の変わった文書だけの絞り込みと「打ち切り」の書き込みを GitHub の上で動かすこと（全部を見る形は試しの案件の PR で動いた。2026-12-21）</li>
 <li>技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、配る形（汎用版から案件へ写す）に当てはめてよいか</li>
 <li>文書の様式（<code>docs/documents.yaml</code>）と IPA などの原典との照合</li>
 <li><code>spec-release</code> の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに <code>--release spec</code> が凍結しない feature の分で落ちないか</li>

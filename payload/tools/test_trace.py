@@ -25,13 +25,20 @@
   TC3 実行できる書き方か: 前提のデータが無いか具体的でない・入力の値が無い・期待する結果や合否の基準が「正しく動くこと」の形・
       データを書く機能の結合テストに DB の状態の期待が無い・外部 IF をまたぐのに外への送りの期待が無い・
       単体テストに呼ぶ所（モジュール・関数）が無い（警告。--release spec ではエラー）
+  TC4 回答待ちのテスト（汎用版 0.4.3。試しの案件の独立レビュー R3-01・R3-03）: 期待値が問合せの回答待ちなのに行に pending（INQ-NNN）が無い /
+      pending の問合せが一覧に無い・もう回答が出ている / 回答待ちのテストの一覧（問合せごと。合否から外し、TC5・TC6 でも見ない）（警告）
+  TC5 同じ決定表の規則を引く単体テストどうしで、期待する状態が食い違う（規則は from の RL-NN#Rn か、期待するエラーの機能の errors の when が
+      その機能の決定表の規則の when と語で重なるもの）（警告）
+  TC6 結合テストのパターンが期待するエラーのコードが、通る機能・API・バッチのどれの errors にも無い / 異常系のパターンが当たるのが
+      バッチの errors だけで、そのバッチを受け持つ機能の errors に無い（機能の設計から作ると、その期待を満たさない）（警告）
   外部 IF をまたぐシナリオの有無は D6、機能要件と非機能要件の観点の有無は Z2、決定表・状態の遷移・API のエラー・項目の範囲の
   単体テストの数は U1 が見るので、ここでは言わない（表には出す）。
 
 使い方:
   uv run python tools/test_trace.py                # 表（Markdown）を出す
   uv run python tools/test_trace.py --gaps         # 足りない行だけ
-  uv run python tools/test_trace.py --check        # TC1〜TC3 の検査だけ（spec_check と同じ）
+  uv run python tools/test_trace.py --check        # TC1〜TC6 の検査だけ（spec_check と同じ）
+  uv run python tools/test_trace.py --pending      # 回答待ちのテストの一覧（PR の本文に貼る。合否から外したもの）
 """
 from __future__ import annotations
 
@@ -49,7 +56,13 @@ CONCRETE = re.compile(r"\d|「|『|架空|[A-Z]{2,}-\d")   # 数・名前（か�
 DB_WORDS = re.compile(r"状態|件数|\d+\s*件|行|記録|登録され|残る|残り|表に|履歴|消え|増え|減")
 OUT_WORDS = re.compile(r"ファイル|送|受け取|連携|取り込|届|出力|通知|メール")
 COMPARE = re.compile(r"<=|>=|<|>|以上|以下|未満|超え|を超|より(多|少|大|小)")
-CODE = {"cover": "TC1", "aspect": "TC2", "write": "TC3"}
+CODE = {"cover": "TC1", "aspect": "TC2", "write": "TC3", "pending": "TC4", "conflict": "TC5", "unknown_error": "TC6"}
+PENDING_TEXT = re.compile(r"回答待ち|INQ-\d{3}\s*の(回答|推す案)|回答で(見直|変わ)")   # 期待値が問合せの回答待ちと書いた文
+INQ_ID = re.compile(r"\bINQ-\d{3}\b")
+PENDING_ID = re.compile(r"^(INQ-\d{3}|C-[A-Z]{2,}-\d+)$")   # 問合せか、採番前の問合せの候補（shared/candidates/）
+ANSWERED = {"回答済み", "反映済み"}   # 回答が出た問合せ（仮置きは回答待ちのまま扱う）
+ERR_CODE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")   # エラーのコード（英大文字とアンダースコア）
+SAME_WHEN = 0.5   # 語の重なり（2 文字の組の含まれる割合）がこれ以上なら、同じ条件と見る
 
 
 def _s(v) -> str:
@@ -68,6 +81,22 @@ def _items(doc) -> list[dict]:
 
 def _empty(v) -> bool:
     return v is None or v in ("", [], {}) or (isinstance(v, str) and v.strip().upper() == "TBD")
+
+
+def _pending(*rows) -> list[str]:
+    """行の pending（問合せの ID か、その並び）。シナリオの pending はパターンの全部に効く。"""
+    return list(dict.fromkeys(_s(x) for r in rows if isinstance(r, dict) for x in _list(r.get("pending")) if _s(x)))
+
+
+def _bigrams(t: str) -> set[str]:
+    t = re.sub(r"[\s（）()「」『』、。・,.:：]", "", _s(t))
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def _within(a: str, b: str) -> float:
+    """a の語（2 文字の組）のうち b にもあるものの割合。"""
+    x = _bigrams(a)
+    return len(x & _bigrams(b)) / len(x) if x else 0.0
 
 
 def _text(v) -> str:
@@ -90,14 +119,15 @@ def tests_of(repo) -> list[dict]:
         out.append({"level": "T02", "key": f"{_s(v.get('label')) or _s(v.get('viewpoint'))[:20]}（観点 No.{n}）", "where": repo.rp("test-plan.yaml"),
                     "row": v, "fn": set(), "screens": set(), "apis": set(), "batches": set(), "interfaces": set(),
                     "req": {_s(x) for x in _list(v.get("req"))}, "aspect": _s(v.get("aspect")), "error": _s(v.get("error")),
-                    "text": _text([v.get("viewpoint"), v.get("criteria")])})
+                    "text": _text([v.get("viewpoint"), v.get("criteria")]), "pending": _pending(v), "expect": _text(v.get("criteria"))})
     for sc in _items(repo.d("integration-tests.yaml")):
         base = {k: {_s(x) for x in _list(sc.get(k))} for k in ("fn", "screens", "apis", "batches", "interfaces")}
         for p in [x for x in _list(sc.get("patterns")) if isinstance(x, dict)]:
             own = {k: base[k] | {_s(x) for x in _list(p.get(k))} for k in base}
             out.append({"level": "T03", "key": f"{_s(sc.get('name'))} の {_s(p.get('name')) or _s(p.get('id'))}（{_s(sc.get('id'))} {_s(p.get('id'))}）",
                         "where": repo.dp("integration-tests.yaml"), "row": p, "scenario": sc, **own, "req": set(),
-                        "aspect": _s(p.get("aspect")), "error": _s(p.get("error")), "text": _text([p.get("name"), p.get("expected")])})
+                        "aspect": _s(p.get("aspect")), "error": _s(p.get("error")), "text": _text([p.get("name"), p.get("expected")]),
+                        "pending": _pending(sc, p), "expect": _text(p.get("expected"))})
     for where, ut in repo.units:
         tech = _s(ut.get("technique"))
         src = _s(ut.get("from"))
@@ -106,7 +136,7 @@ def tests_of(repo) -> list[dict]:
                     "apis": {src.split("#")[0]} if src.startswith("API-") else set(), "batches": {_s(x) for x in _list(ut.get("batches"))},
                     "interfaces": set(), "req": set(), "aspect": _s(ut.get("aspect")) or TECHNIQUE_ASPECT.get(tech, ""),
                     "error": _s(ut.get("error")) or (src.split("#", 1)[1] if src.startswith("API-") and "#" in src else ""),
-                    "text": _text([ut.get("expected"), src])})
+                    "text": _text([ut.get("expected"), src]), "pending": _pending(ut), "expect": _text(ut.get("expected"))})
     return out
 
 
@@ -353,6 +383,10 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
         for e in row["lack_errors"]:
             out.append((hard, "TC2", where, f"{_label(row)} のエラー「{_s(e.get('message')) or _s(e.get('when'))}」（{_s(e.get('code'))}）を確かめるテストが無い"))
     out += check_writing(repo, release)
+    tests = tests_of(repo)
+    out += check_pending(repo, tests)
+    out += check_unit_conflicts(repo, tests)
+    out += check_it_errors(repo, tests)
     return out
 
 
@@ -418,6 +452,155 @@ def check_writing(repo, release: str | None = None) -> list[tuple[str, str, str,
     return out
 
 
+# ---------------------------------------------------------------- TC4〜TC6（汎用版 0.4.3。試しの案件の独立レビュー R3-01・R3-03）
+def _inquiries(repo) -> dict[str, dict]:
+    return {_s(x.get("id")): x for x in _items(repo.r("inquiries.yaml"))}
+
+
+def pending_tests(tests: list[dict]) -> dict[str, list[dict]]:
+    """問合せ → その回答待ちのテスト（合否から外すもの）。"""
+    out: dict[str, list[dict]] = {}
+    for t in tests:
+        for q in t["pending"]:
+            out.setdefault(q, []).append(t)
+    return out
+
+
+def check_pending(repo, tests: list[dict]) -> list[tuple[str, str, str, str]]:
+    """TC4: 期待値が回答待ちなのに pending が無い・pending の問合せが無い・もう回答が出た・回答待ちのテストの一覧。"""
+    out: list[tuple[str, str, str, str]] = []
+    inq = _inquiries(repo)
+    for t in tests:
+        if not t["pending"] and PENDING_TEXT.search(t["expect"]):
+            ids = list(dict.fromkeys(INQ_ID.findall(t["expect"])))
+            what = "合否の基準" if t["level"] == "T02" else "期待する結果"
+            out.append(("warn", "TC4", t["where"], f"{t['key']} の{what}が問合せの回答待ちなのに pending が無い（"
+                        + (f"pending: {ids[0] if len(ids) == 1 else '[' + ', '.join(ids) + ']'} と書く" if ids else "pending: INQ-NNN と書く")
+                        + "。書けば合否から外して一覧に出す）"))
+    for q, ts in pending_tests(tests).items():
+        keys = "・".join(t["key"] for t in ts[:8]) + (f" ほか {len(ts) - 8} 件" if len(ts) > 8 else "")
+        where = ts[0]["where"]
+        if not PENDING_ID.match(q):
+            out.append(("warn", "TC4", where, f"pending の「{q}」が問合せの ID（INQ-NNN）か問合せの候補（C-XX-NN）の形でない（{keys}）"))
+            continue
+        row = inq.get(q)
+        if q.startswith("INQ-") and inq and row is None:
+            out.append(("warn", "TC4", where, f"pending の {q} が問合せの一覧に無い（{keys}）"))
+        elif row is not None and _s(row.get("status")) in ANSWERED:
+            out.append(("warn", "TC4", where, f"{q} は{_s(row.get('status'))}。回答待ちのテスト {len(ts)} 件（{keys}）の期待値を回答に直し、pending を外す"))
+        else:
+            out.append(("warn", "TC4", where, f"{q} の回答待ちのテストが {len(ts)} 件（{keys}）。合否から外している（回答が出たら期待値を直して pending を外す）"))
+    return out
+
+
+def _states(repo) -> set[str]:
+    """エンティティの状態の名前（遷移の移る前と移った先）。"""
+    out: set[str] = set()
+    for e in repo.entities.values():
+        for t in _list((e.get("states") or {}).get("transitions")):
+            if isinstance(t, dict):
+                out |= {_s(t.get("from")), _s(t.get("to"))}
+    return {x for x in out if x and not x.startswith("（")}
+
+
+def _rule_refs(repo, t: dict, fns: dict) -> dict[str, str]:
+    """単体テストが引く決定表の規則（RL-NN#Rn → どう引くか）。from で指していればそれだけ。
+    指していなければ、期待するエラーのコードの、機能の errors の when が、その機能の決定表の規則の when と語で重なるもの。"""
+    src = _s(t["row"].get("from"))
+    if src.startswith("RL-") and "#" in src:
+        return {src: "from"}
+    codes = set(ERR_CODE.findall(t["expect"])) | ({t["error"]} if t["error"] else set())
+    out: dict[str, str] = {}
+    for f in sorted(t["fn"]):
+        fn = fns.get(f) or {}
+        for e in [x for x in _list(fn.get("errors")) if isinstance(x, dict) and _s(x.get("code")) in codes]:
+            for rid in _list(fn.get("rules")):
+                for row in [x for x in _list((repo.rules.get(_s(rid)) or {}).get("rules")) if isinstance(x, dict)]:
+                    if _within(_s(e.get("when")), _s(row.get("when"))) >= SAME_WHEN:
+                        out.setdefault(f"{_s(rid)}#{_s(row.get('id'))}", f"機能 {f} のエラー {_s(e.get('code'))} の when が重なる")
+    return out
+
+
+def check_unit_conflicts(repo, tests: list[dict]) -> list[tuple[str, str, str, str]]:
+    """TC5: 同じ決定表の規則を引く単体テストどうしで、期待する状態（その決定表の結果に出る状態の名前とエラーのコード）が重ならない。"""
+    fns = _fn_of(repo)
+    states = _states(repo)
+    groups: dict[str, list[tuple[dict, frozenset, str]]] = {}
+    for t in tests:
+        if t["level"] != "T04" or t["pending"]:
+            continue
+        for ref, how in _rule_refs(repo, t, fns).items():
+            rl = repo.rules.get(ref.split("#")[0]) or {}
+            vocab = {x for x in states if x in _text([r.get("then") for r in _list(rl.get("rules")) if isinstance(r, dict)])}
+            got = frozenset({x for x in vocab if x in t["expect"]} | set(ERR_CODE.findall(t["expect"])) | ({t["error"]} if t["error"] else set()))
+            if got:
+                groups.setdefault(ref, []).append((t, got, how))
+    out: list[tuple[str, str, str, str]] = []
+    for ref, rows in groups.items():
+        kinds: dict[frozenset, list[tuple[dict, str]]] = {}
+        for t, got, how in rows:
+            kinds.setdefault(got, []).append((t, how))
+        if not any(not (a & b) for a in kinds for b in kinds if a != b):
+            continue
+        rid, rn = ref.split("#", 1)
+        rl = repo.rules.get(rid) or {}
+        row = next((r for r in _list(rl.get("rules")) if isinstance(r, dict) and _s(r.get("id")) == rn), {})
+        parts = []
+        for got, ts in kinds.items():
+            names = "・".join(t["key"] + ("" if how == "from" else f"〈{how}〉") for t, how in ts[:4]) + (f" ほか {len(ts) - 4} 件" if len(ts) > 4 else "")
+            parts.append(f"{'・'.join(sorted(got))}（{names}）")
+        out.append(("warn", "TC5", rows[0][0]["where"],
+                    f"決定表「{_s(rl.get('name')) or rid}」の {rn}（{_s(row.get('when'))[:50]}）を引く単体テストで、期待する状態が違う: "
+                    + " ／ ".join(parts) + "。どれかが規則と食い違う（規則か期待値を直す。回答待ちなら pending: INQ-NNN を書く）"))
+    return out
+
+
+def check_it_errors(repo, tests: list[dict]) -> list[tuple[str, str, str, str]]:
+    """TC6: 結合テストのパターンが期待するエラーが、通る機能・API・バッチの errors に無い / バッチの errors にだけある。"""
+    fns = _fn_of(repo)
+    bts = {_s(b.get("id")): b for b in _items(repo.d("batches.yaml"))}
+    ops = dict(repo.api_ops())
+    arch = repo.d("architecture.yaml") or {}
+    common = set(re.findall(r"\b[A-Z][A-Z0-9_]{3,}\b", _text(arch.get("crosscutting") if isinstance(arch, dict) else None)))   # 方式の横断の共通のコード（FORBIDDEN など）
+    out: list[tuple[str, str, str, str]] = []
+    for t in tests:
+        if t["level"] != "T03" or t["pending"]:
+            continue
+        fs = sorted(t["fn"])
+        apis = set(t["apis"]) | {_s(a) for f in fs for a in _list((fns.get(f) or {}).get("apis"))}
+        known = {_s(e.get("code")) for f in fs for e in _list((fns.get(f) or {}).get("errors")) if isinstance(e, dict)}
+        known |= {_s(c) for a in apis for c in _list((ops.get(a) or {}).get("x-error-codes"))} | common
+        btext = _text([(bts.get(b) or {}).get("errors") for b in sorted(t["batches"])])
+        if t["error"]:
+            if t["error"] not in known and t["error"] not in btext:
+                out.append(("warn", "TC6", t["where"], (f"{t['key']} が期待するエラー {t['error']} は、通る機能（{'・'.join(fs) or 'なし'}）・API・バッチのどの errors にも、"
+                                                        "方式の共通のコードにも無い（設計に無い動きを期待している。機能の errors に足すか、期待を直す）")))
+            continue
+        if t["aspect"] in ("", "正常"):
+            continue
+        name = _s(t["row"].get("name"))
+        for b in sorted(t["batches"]):
+            bt = bts.get(b) or {}
+            for e in [x for x in _list(bt.get("errors")) if isinstance(x, dict)]:
+                if _within(name, _s(e.get("when"))) < 0.6:
+                    continue
+                bfn = [_s(x) for x in _list(bt.get("fn")) if _s(x) in fns]
+                if bfn and not any(_within(_s(e.get("when")), _s(x.get("when"))) >= SAME_WHEN for f in bfn for x in _list(fns[f].get("errors")) if isinstance(x, dict)):
+                    out.append(("warn", "TC6", t["where"], (f"{t['key']} が期待する扱い（バッチ {b} の errors「{_s(e.get('when'))[:40]}」）が、"
+                                                            f"そのバッチを受け持つ機能（{'・'.join(bfn)}）の errors に無い"
+                                                            "（機能の設計から作ると、この期待を満たさない。機能の errors に足す）")))
+    return out
+
+
+def pending_markdown(tests: list[dict], inq: dict | None = None) -> str:
+    """回答待ちのテストの一覧（問合せごと。PR の本文に貼る）。"""
+    inq = inq or {}
+    lines = ["| 問合せ | 状態 | テスト | 件数 |", "|---|---|---|---|"]
+    for q, ts in sorted(pending_tests(tests).items()):
+        lines.append(f"| {q} | {_s((inq.get(q) or {}).get('status')) or '—'} | {'・'.join(t['key'] for t in ts)} | {len(ts)} |")
+    return "\n".join(lines) if len(lines) > 2 else "回答待ち（pending）のテストは無い"
+
+
 # ---------------------------------------------------------------- 人が読む表（Markdown）
 def _cell(ts: list[dict]) -> str:
     if not ts:
@@ -446,7 +629,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=".")
     ap.add_argument("--gaps", action="store_true", help="足りない行だけ出す")
-    ap.add_argument("--check", action="store_true", help="TC1〜TC3 の検査だけ出す")
+    ap.add_argument("--check", action="store_true", help="TC1〜TC6 の検査だけ出す")
+    ap.add_argument("--pending", action="store_true", help="回答待ち（pending）のテストの一覧だけ出す")
     ap.add_argument("--release", choices=["spec"])
     a = ap.parse_args(argv)
     repo = SC.Repo(pathlib.Path(a.root), SC.Report())
@@ -456,6 +640,9 @@ def main(argv=None) -> int:
             print(f"{'エラー' if lv == 'error' else '警告'} {c} {w}: {m}")
         print(f"test_trace: エラー {sum(1 for r in res if r[0] == 'error')} 件 / 警告 {sum(1 for r in res if r[0] == 'warn')} 件")
         return 1 if any(r[0] == "error" for r in res) else 0
+    if a.pending:
+        print(pending_markdown(tests_of(repo), _inquiries(repo)))
+        return 0
     print(markdown(table(repo), a.gaps))
     return 0
 

@@ -20,7 +20,15 @@
      機能ごとのバックエンドの処理（検査 → 業務ルール → 計算 → 更新 → 外部 IF → 返す・トランザクションの範囲・保護の方式）/
      D19〜D21（オーナー指摘 2026-12-21。tools/design_trace.py）: D19 要件が設計の部品に落ちていない / D20 落とし込みが粗い
      （要件の入出力の項目・例外が設計に無い・要件の文を写しただけ）/ D21 機能ごとの実装できるかの点検（型・入力の検査・
-     決定表の中身・エラー・API の要求と応答・権限）
+     決定表の中身・エラー・API の要求と応答・権限。API と機能の入力の必須・行数・上限・選べる値の一致は警告のまま）。
+     D22（2026-12-21 設計の独立レビュー。tools/design_conflicts.py）: 同じ機能を受け持つ機能・バッチ・結合テストの食い違い
+     （同じエラーコードで違う状態にする・トランザクションの単位が違う）と、段の排他のやり方が引く DP の決めに無い・「待つ」のに行を取らない・
+     DP が出すエラーのコードなのにその DP を引かない（警告。--release spec ではエラー）
+     汎用版 0.4.3: 削除にした機能要件は置き換え先を見る（D19）・要件の例外は 1 件ずつ語で当てる（D20）
+     設計の文とデータ（汎用版 0.4.3。tools/data_std.py の check_refs）: D18 機能の段・バッチの手順・方式の異常とデータの保護に出る
+     「〜の表」（警告。--release spec でエラー）「〜の記録」（警告）がエンティティに無い・段の entity が無い・「シーケンス」「採番」と書いた番号に
+     番号の採り方が無い・CRUD の注記で表を先送りしている / D23 状態の遷移の行き止まり（終わりでない状態から人が動かす遷移が無い。
+     --release spec でエラー）・決定表の then の状態と理由が遷移と合わない（警告）/ D24 操作した人の列が利用者でなく社員などを指し、理由が無い（警告）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
   TC テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」。設計の原本 functions.yaml がある案件だけ）:
@@ -30,6 +38,9 @@
      機能のエラーのコード・データの保護〔DP〕と方式の横断の排他と異常時の戻し。決めそのものの無さは D16・D21 が言う）/
      TC3 実行できる書き方か（前提のデータ・入力の値・「正しく動くこと」の形の期待と合否の基準・データを書く機能の DB の状態の期待・
      外部 IF の外への送りの期待・単体テストの呼ぶ所）。どれも警告で、設計の承認 --release spec ではエラー。知らない観点の種類はエラー（TC2）
+     TC4 回答待ちのテスト（期待値が回答待ちなのに pending が無い・pending の問合せが無いか回答済み・回答待ちの一覧）/
+     TC5 同じ決定表の規則を引く単体テストどうしの期待する状態の食い違い / TC6 結合テストの期待するエラーが通る機能・API・バッチの
+     errors に無い・バッチだけにある（TC4〜TC6 は警告のまま。汎用版 0.4.3）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
   C  決定の記録（docs/00-project/decisions.yaml）
   B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
@@ -807,6 +818,13 @@ def check_design_trace(repo: Repo, rep: Report, release: str | None):
         rep.add(level, code, where, msg)
 
 
+def check_design_conflicts(repo: Repo, rep: Report, release: str | None):
+    """D22 同じ機能を受け持つ機能・バッチ・結合テストの食い違いと、段の排他と方式の DP の食い違い（tools/design_conflicts.py）。"""
+    import design_conflicts
+    for level, code, where, msg in design_conflicts.check(repo, release):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+
+
 def check_gherkin(repo: Repo, rep: Report, release: str | None):
     if not repo.features:
         if release == "spec":
@@ -874,7 +892,7 @@ def check_unit_spec(repo: Repo, rep: Report, release: str | None):
 
 
 def check_test_trace(repo: Repo, rep: Report, release: str | None):
-    """TC1〜TC3 テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」）。
+    """TC1〜TC6 テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」）。
     要件と設計の部品を確かめるテストの段・異常系と境界値の抜け・テストケースが実行できる書き方か。"""
     import test_trace
     for level, code, where, msg in test_trace.check(repo, release):
@@ -1820,8 +1838,10 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_function_details(repo, rep)
     check_business_groups(repo, rep)
     data_std.check(repo, rep, release)
+    data_std.check_refs(repo, rep, release)
     check_func_design(repo, rep, release)
     check_design_trace(repo, rep, release)
+    check_design_conflicts(repo, rep, release)
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep, release)
     check_test_trace(repo, rep, release)

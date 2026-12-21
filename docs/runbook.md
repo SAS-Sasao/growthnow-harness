@@ -60,6 +60,15 @@ claude plugin install frontend-design@claude-plugins-official --scope project
 claude                                  # 起動したら「信頼する」を選び、/exit で抜ける
 ```
 
+**ヘッドレス（`claude -p`）でチームを回すとき**は、先に上の手順で一度対話で開いて信頼しておくか、`--allowedTools` に `.claude/settings.json` の許可と同じもの（少なくとも `git add`・`git commit`・`git push`・`gh pr create`）を渡す。信頼していないフォルダでは許可（`permissions.allow`）だけが無視され、hooks は動くので、検査や生成は進んでも最後のコミットで権限の確認が出て止まる。ヘッドレスでは答える人がいない。
+
+- 実例（2026-12-21、試しの案件の設計チームの初回）: 段 1〜7 とレビューは終わったが、`git add` が権限の確認で止まり、実行の記録の結果が「止めた（人を呼ぶ）」・PR が無しになった（設計の中身で止まったのではない。コミット・push・draft の PR は後から別に出した）
+
+```bash 案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき）
+timeout 10800 claude -p "{頼むこと}" --permission-mode acceptEdits --max-turns 400 \
+  --allowedTools "Bash(uv run python tools/*)" "Bash(git add *)" "Bash(git commit *)" "Bash(git push origin *)" "Bash(gh pr create *)"
+```
+
 ### 2.2 Agent Teams（使うときだけ）
 
 手元だけの設定 `.claude/settings.local.json`（Git に入れない）に書く。
@@ -253,7 +262,10 @@ Word・Excel は、公的な様式（デジタル庁 DS-120 の要件定義書�
 
 ```bash 案件のリポジトリ
 uv run python tools/visual_check.py             # deliverables/ を撮って崩れを見る（画像は .claude/state/visual/）
+uv run python tools/visual_check.py --changed-from main   # main から変わった文書だけ（PR の CI と同じ絞り方）
 ```
+
+PR の CI（workflow `visual-check`）は、変わった `deliverables/` の文書だけを見る。見る側の道具（`visual_check`・文の改行・レイアウト・`render`・図）・`templates/`・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から `visual-check` を手で起動する。上限は 60 分。最後まで回らなかったときは、PR の書き込みの先頭に「打ち切り」と出る（2026-12-21 試しの案件の設計の PR で、文書 279 を全部撮ると 29 分かかり、30 分の上限で cancelled になったため）。
 
 **手元の Windows に Office（PowerPoint・Word・Excel）があれば、本物の Office で画像にする**（WSL から PowerShell の COM で動かす。`uv run python tools/office_export.py --check` で使えるかが分かる）。LibreOffice では出ない崩れ（PowerPoint の線のずれ・表の行の高さ）があるため、Office があればそちらが既定になる（`--engine auto|office|libreoffice`）。CI と Office の無い手元では LibreOffice で描く。
 
@@ -398,7 +410,7 @@ gh run list --workflow req-release --limit 1      # 結果を見る
 | 異常系と境界値がある | 入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの（設計の CRUD・項目の範囲・決定表の大小・バッチと外部 IF の失敗の扱い・方式の横断から導く）と、機能のエラーのコード | パターンとケースの観点の種類（`aspect`）・`error` | TC2 |
 | そのまま実行できる | 前提のデータ・入力の値・期待する結果（画面の表示・データの状態・外への送り）・合否の基準・単体テストの呼ぶ所 | パターン・ケース・観点 | TC3 |
 
-`uv run python tools/test_trace.py` が確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）を出す。`--gaps` で足りない行だけ、`--check` で TC1〜TC3 だけを出す。どれも警告で、設計の承認（`spec_check --release spec`）ではエラーになる。点検表 `templates/checklists/test-design.yaml` のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。
+`uv run python tools/test_trace.py` が確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）を出す。`--gaps` で足りない行だけ、`--check` で TC1〜TC6 だけを、`--pending` で回答待ちのテストの一覧を出す。TC1〜TC3 は警告で、設計の承認（`spec_check --release spec`）ではエラーになる。TC4〜TC6（回答待ちの印・同じ規則の期待値の食い違い・設計に無い動きの期待）は警告のまま。点検表 `templates/checklists/test-design.yaml` のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。
 
 承認は `spec-release`（タグ `spec/vN`）。これで仕様書が凍結される。
 
@@ -722,6 +734,7 @@ uv run playwright install chromium
 | Pages に文書が出ない | workflow `docs-pages` の実行を見る（`gh run list --workflow docs-pages.yml`）。workflow が main に入っているか、リポジトリの設定で Pages が「GitHub Actions」になっているかを確かめる |
 | 時間切れで止まった | 実行の記録に段が残る。`/pj` の入口で「続き」を選ぶ。ヘッドレスで回していたなら、下の「時間切れからの再開」 |
 | `settings.json の許可を無視する` と出る | フォルダを信頼していない。対話の `claude` を 1 回起動して信頼する（§2.1） |
+| ヘッドレスで回したら `git add`・`git commit` で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった | フォルダを信頼していないため許可が無視された（hooks は動く）。信頼するか、`--allowedTools` に git と `gh pr create` を渡して回し直す（§2.1）。止まった回の作業はブランチに残っているので、人がコミット・push・draft の PR を出せばよい |
 | hooks に止められた | 止めた理由がメッセージに出る。担当ごとに書いてよい場所は `.claude/hooks/policy.json` |
 | 検査（spec-check）のエラー | 表の「検査」の記号を見る。R = 要件のつながり、M = meta と置き場所、C = 決定の記録、T = 用語、G = Gherkin、U = 単体テスト仕様、O = PJ の目標と運営 |
 | ループが `loop:blocked` で止まった | Issue のコメントの理由を読み、仕様の誤りなら設計に戻す（仕様は実装の側で直さない） |
@@ -735,15 +748,18 @@ timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で�
   --permission-mode acceptEdits --max-turns 400
 ```
 
+信頼していないフォルダでは、§2.1 の `--allowedTools` も付ける。
+
 ## 9. 確かめていないこと
 
+- ヘッドレスで `--allowedTools` を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）
 - GitHub を実際に使う経路（`/new-project` でリポジトリを作る・`/sync-projects` で PR を出す）は、手元の偽のリポジトリでしか試していない
 - Agent Teams でチームメイトとして動かしたとき、hooks の入力に `agent_type` が入るか
 - Actions の `build-loop`・`poc-deploy`・`infra-plan`・`infra-apply` は一度も動かしていない
 - Terraform は手元に無く、`fmt`・`validate` を回していない。プロバイダの版と、Neon の公式プロバイダがあるかも確かめていない
 - Mac の手元で Office を使った画像化（`tools/office_export.py` は Windows の Office を WSL から動かす形だけ。Mac では LibreOffice で描く）
 - 本物の Word・Excel の画像化は、試しの Word 1 つ・Excel 1 つでだけ確かめた
-- workflow `visual-check`（LibreOffice を apt で入れて画像を残す）を GitHub の上で動かすこと
+- workflow `visual-check` の変わった文書だけの絞り込みと「打ち切り」の書き込みを GitHub の上で動かすこと（全部を見る形は試しの案件の PR で動いた。2026-12-21）
 - 技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、配る形（汎用版から案件へ写す）に当てはめてよいか
 - 文書の様式（`docs/documents.yaml`）と IPA などの原典との照合
 - `spec-release` の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに `--release spec` が凍結しない feature の分で落ちないか

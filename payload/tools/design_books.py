@@ -362,7 +362,8 @@ class Model:
         folder = str((d.get("each") or {}).get("folder") or d.get("file_name") or d.get("name"))
         if rid == s(it.get("name")):   # 行に書いた業務・共通（ID の無い業務）は名前だけ
             return f"{self.place(d)}/{folder}/{safe_file(rid)}.xlsx"
-        return f"{self.place(d)}/{folder}/{safe_file(rid, 20)}_{safe_file(it.get('name'))}.xlsx"
+        head = s(it.get("code")) or rid   # 業務は業務の ID（○○マスタは親の業務の ID の枝番）
+        return f"{self.place(d)}/{folder}/{safe_file(head, 20)}_{safe_file(it.get('name'))}.xlsx"
 
     def set_name(self, kind: str, default: str) -> str:
         """個別の設計書の種類 → 目録の文書の名前（列の見出し・リンクの先の名前。目録が変わっても合う）。"""
@@ -514,6 +515,16 @@ class Model:
                 g = named(x["business"]) if x["business"] else next((fn_of[f] for f in x["fn"] if fn_of.get(f, COMMON) != COMMON), common())
                 groups[g][kind].append(x["id"])
         out = sorted((g for g in groups.values() if any(g[k] for k in BIZ_KINDS)), key=lambda g: g["rank"])
+        # 業務の ID（ファイル名・一覧の「業務の ID」）: 画面ごとに分けた○○マスタの業務は、画面の ID でなく親の業務の ID に
+        # 枝番を付ける（BP-07-1。2026-12-21 試しの案件の設計チームの初回のレビュー R4-04「業務と画面の ID が同じ並びに出る」）。
+        # 枝番はもとの業務の中の並び（画面の一覧の順）。id（WBS の行のキー・業務の引き当て）は画面の ID のまま変えない
+        seq: dict[str, int] = {}
+        for g in out:
+            if g["bp"] and g["id"] != g["bp"]:
+                seq[g["bp"]] = seq.get(g["bp"], 0) + 1
+                g["code"] = f"{g['bp']}-{seq[g['bp']]}"
+            else:
+                g["code"] = g["id"]
         self._cache[key] = out
         self._cache[("_bizof", source)] = {rid: g["id"] for g in out for k in BIZ_KINDS for rid in g[k]}
         return out
@@ -642,7 +653,7 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
                 ("使うエンティティ", 24, "text"), (m.set_name("businesses", "基本設計書"), 28, "link"), ("業務の ID", 9, "short")]
         rows = [[str(k), g["name"], _names(m, g["functions"]) or "—", _names(m, g["screens"]) or "—",
                  _names(m, g["reports"] + g["batches"] + g["interfaces"]) or "—", "\n".join(e for e, _ in m.entities_of(g)) or "—",
-                 _link(m, "businesses", g["id"]), g["id"] if g["id"] != g["name"] else "—"]
+                 _link(m, "businesses", g["id"]), g["code"] if g["id"] != g["name"] else "—"]
                 for k, g in enumerate(m.businesses(), 1)]
         note = ("業務は要件の業務の単位。名前に「マスタ」を含む業務は画面ごと（医療機関マスタ・商品マスタなど）に分け、ログイン・メニューと業務をまたぐものは「共通」に入れる。"
                 "機能・画面ごとの詳しい設計は各行の詳細設計書（機能一覧・画面一覧のリンク）にある。")

@@ -5,6 +5,12 @@
   uv run python tools/visual_check.py --files deliverables/10-pm/DOC-P11_問合せ一覧.xlsx
   uv run python tools/visual_check.py --no-pdf               # PDF にして撮る検査をしない（ファイルそのものの検査と HTML だけ）
   uv run python tools/visual_check.py --engine office        # 本物の Office（Windows の Word・Excel・PowerPoint）で PDF にする
+  uv run python tools/visual_check.py --changed-from main     # main から変わった deliverables のファイルだけ（PR の CI はこれ）
+  uv run python tools/visual_check.py --changed-from main --all   # 絞らずに全部
+
+絞り込み（--changed-from）: 比べる先（main・HEAD^1 など）と HEAD のあいだで変わった deliverables/ の文書だけを見る（消したものは見ない）。
+見る側の道具（この visual_check・文の改行・レイアウト・render・図）・templates/・workflow の visual-check が変わったときは、
+どの文書の見え方も変わりうるので全部を見る（FULL_WHEN）。設計で文書が数百に増え、全部を撮ると CI の 30 分を超えたため（2026-12-21）。
 
 PDF にする描き手（--engine）: auto（既定。手元に Windows の Office があれば本物の Office、無ければ LibreOffice）・office・libreoffice。
 CI（Linux）には Office が無いので LibreOffice になる。どちらで撮ったかは report.json の files[].engine に残る。
@@ -63,6 +69,9 @@ VIEWS = [("desktop-light", 1280, 900, "light"), ("desktop-dark", 1280, 900, "dar
          ("mobile-light", 390, 844, "light")]
 ID_TOKEN = re.compile(r"(?<![A-Za-z0-9_-])((?:DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)|(?:[A-Z]{1,4}-\d{1,4}(?:\.\d+)*))(?![A-Za-z0-9_]|-\d)")
 KINDS = {".html": "html", ".htm": "html", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx"}
+# これが変わったら --changed-from でも全部を見る（fnmatch の形。* は / もまたぐ）
+FULL_WHEN = (".github/workflows/visual-check.yml", "tools/visual_check.py", "tools/line_breaks.py", "tools/doc_layout.py",
+             "tools/render*.py", "tools/diagrams.py", "templates/*")
 
 
 class Rep:
@@ -788,6 +797,29 @@ def targets(root: pathlib.Path, files: list[str] | None) -> list[pathlib.Path]:
     return out
 
 
+def select_changed(changed: list[str]) -> tuple[list[str] | None, str]:
+    """変わったファイルの一覧（リポジトリの根からのパス）→ (見るファイル, 理由)。見るファイルが None なら全部。
+    見る側の道具・templates・workflow が変わっていれば全部。そうでなければ deliverables/ の文書（KINDS）だけ（_ で始まるフォルダは除く）。"""
+    import fnmatch
+    full = sorted({c for c in changed for pat in FULL_WHEN if fnmatch.fnmatch(c, pat)})
+    if full:
+        return None, "見る側の道具・templates・workflow が変わったので全部を見る: " + "・".join(full[:5]) + (f" ほか {len(full) - 5} 件" if len(full) > 5 else "")
+    pre = DEFAULT_DIR + "/"
+    files = sorted(c for c in changed if c.startswith(pre) and pathlib.PurePosixPath(c).suffix.lower() in KINDS
+                   and not pathlib.PurePosixPath(c).name.startswith("~$")
+                   and not any(x.startswith("_") for x in pathlib.PurePosixPath(c[len(pre):]).parts[:-1]))
+    return files, f"変わった文書だけを見る: {len(files)} 件"
+
+
+def changed_files(root: pathlib.Path, base: str) -> list[str]:
+    """base と HEAD のあいだで変わったファイル（消したものを除く）。base...HEAD（分かれた所から）で比べる。"""
+    r = subprocess.run(["git", "-C", str(root), "diff", "--name-only", "--diff-filter=d", "-z", f"{base}...HEAD"],
+                       capture_output=True, text=True, encoding="utf-8", check=False)
+    if r.returncode != 0:
+        raise SystemExit(f"visual_check: 変わったファイルを出せない（git diff {base}...HEAD）: {r.stderr.strip()[:300]}")
+    return [x for x in r.stdout.split("\0") if x]
+
+
 def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: bool = True, html: bool = True, engine: str = "auto") -> dict:
     out.mkdir(parents=True, exist_ok=True)
     fonts = jp_fonts()
@@ -861,10 +893,19 @@ def main() -> int:
     ap.add_argument("--engine", choices=["auto", "office", "libreoffice"], default="auto",
                     help="PDF にする描き手。auto: 手元に Windows の Office があれば本物の Office、無ければ LibreOffice（CI は LibreOffice）")
     ap.add_argument("--no-html", action="store_true", help="HTML を撮らない")
+    ap.add_argument("--changed-from", metavar="REF", help="REF と HEAD のあいだで変わった deliverables の文書だけを見る（見る側の道具が変われば全部）")
+    ap.add_argument("--all", action="store_true", help="--changed-from があっても絞らずに全部を見る")
     a = ap.parse_args()
     root = pathlib.Path(a.root)
     out = pathlib.Path(a.out) if a.out else root / STATE / dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    rep = run(root, a.files, out, pdf=not a.no_pdf, html=not a.no_html, engine=a.engine)
+    files = a.files
+    if a.changed_from and not a.all and not files:
+        files, why = select_changed(changed_files(root, a.changed_from))
+        print(f"visual_check: {a.changed_from} からの差 — {why}", flush=True)
+        if files == []:
+            print(f"visual_check: 0 ファイル（{a.changed_from} から変わった deliverables の文書が無い）")
+            return 0
+    rep = run(root, files, out, pdf=not a.no_pdf, html=not a.no_html, engine=a.engine)
     if rep["fonts_ja"] == 0 and not a.no_html:
         print("visual_check: 日本語のフォントが 0 件。豆腐の画像で通ったと誤認しないため止める（sudo apt-get install -y fonts-noto-cjk）")
         return 2

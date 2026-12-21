@@ -240,6 +240,7 @@ table.rt>tbody.rec>tr>td[data-label]::before{content:attr(data-label);display:bl
 table.rt>tbody.rec>tr>td.c-id{font-size:1.05em}
 table.rt>tbody.rec>tr>td.c-num{text-align:left}
 a.idl,a.pref,.ref{white-space:normal;overflow-wrap:anywhere}   /* 狭い画面では ID・参照・札も折り返す。字の幅はフォントで変わり、CI（Noto）でだけはみ出すことがある */
+table.rt>tbody.rec>tr>td{overflow-wrap:anywhere}   /* カードの欄の、区切りの無い長い値（API の path・URL・コード・ファイル名）も欄の幅で折る。折らないと頁が横に送られる（2026-12-21 試しの案件の API 一覧。visual_check H1） */
 td.more{padding-top:.1rem}td.more>dl.kv{grid-template-columns:minmax(0,1fr)}
 tr.sub>td{padding-left:.8rem}
 }

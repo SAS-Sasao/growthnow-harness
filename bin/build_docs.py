@@ -19,7 +19,7 @@ import markdown
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 # 目次に並べる順（無いものは飛ばす。ここに無い MD は末尾に名前順）
-ORDER = ["owner-decisions.md", "backlog.md", "lessons.md", "runbook.md", "harness-design.md", "changelog.md"]
+ORDER = ["owner-decisions.md", "backlog.md", "lessons.md", "runbook.md", "guide-start.md", "guide-pj.md", "guide-req.md", "guide-design.md", "guide-build.md", "guide-infra.md", "guide-migration.md", "guide-ops.md", "harness-design.md", "changelog.md"]
 
 CSS = """
 :root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}

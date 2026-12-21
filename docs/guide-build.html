@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>実装チームと PoC — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+nav{position:sticky;top:1.5rem;align-self:start;font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:.35rem 0}
+nav a{text-decoration:none;color:var(--text)}
+nav a:hover{color:var(--accent)}
+main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
+main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
+p,li{max-width:40em}
+table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
+code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+.docs{list-style:none;padding:0}
+.docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
+.docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
+.docs p{margin:.25rem 0 0;color:var(--muted)}
+main{min-width:0}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}nav{position:static}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
+.term-kind{font-weight:700;letter-spacing:.02em}
+.term-shell .term-kind{color:#8fb8de}
+.term-claude .term-kind{color:#e3b866}
+.term-where{color:#8b96a3}
+.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy:hover{border-color:#8b96a3;color:#fff}
+.term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
+.term-copy.done{color:#9fd3a6;border-color:#5d8f66}
+.term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
+.term code{background:none;padding:0;color:inherit;font-size:inherit}
+.term .ln{display:block;white-space:pre}
+.term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
+.term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
+.term .cont{padding-left:1.15em}
+.term .cm{color:#7d8794}
+.term .ph{color:#f0c987}
+.file{margin:1.25rem 0 1.5rem;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.file-bar{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--muted);background:var(--code)}
+.file-bar .term-copy{color:var(--muted);border-color:var(--rule)}
+.file pre{margin:0;border-radius:0}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:var(--muted);margin:-.5rem 0 1.5rem}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.legend .k-shell::before{background:#8fb8de}
+.legend .k-claude::before{background:#e3b866}
+@media print{.term-copy{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+<div class="toc">
+<ul>
+<li><a href="#s-このチームでできること">このチームでできること</a></li>
+<li><a href="#s-チームの構成図">チームの構成図</a></li>
+<li><a href="#s-入口のコマンド">入口のコマンド</a></li>
+<li><a href="#s-段と担当">段と担当</a></li>
+<li><a href="#s-作る成果物">作る成果物</a></li>
+<li><a href="#s-手順">手順</a></li>
+<li><a href="#s-見本">見本</a></li>
+<li><a href="#s-確かめていないこと">確かめていないこと</a></li>
+</ul>
+</div>
+
+</nav>
+<main>
+<h1 id="s-実装チームと-PoC">実装チームと PoC</h1>
+<p>実装チームは、凍結した仕様をもとに、環境の用意と feature ごとの実装のループを回す。この頁は、そのチームの手順と、要件定義の途中で画面の動きを見せる PoC の手順をまとめる。</p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>作成日</td>
+<td>2026-12-21（旧 実行手順書から分割）</td>
+</tr>
+<tr>
+<td>対象</td>
+<td>汎用版（版は<a href="./changelog.html">改版履歴</a>）</td>
+</tr>
+<tr>
+<td>読む人</td>
+<td>PM・実装の担当</td>
+</tr>
+<tr>
+<td>関連</td>
+<td><a href="./guide-design.html">設計チーム</a>・<a href="./guide-infra.html">インフラ</a>・<a href="./harness-design.html">ハーネスの設計</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="s-このチームでできること">このチームでできること</h2>
+<ul>
+<li>凍結した仕様（タグ <code>spec/vN</code>）の feature ごとに、テストを書く → 確定する → 実装する → レビューのループを回す（<code>build-loop</code>）</li>
+<li>環境（Dockerfile・<code>compose.yaml</code>・<code>.devcontainer/</code>）を用意する（<code>env-engineer</code>）</li>
+<li>デプロイのモード（<code>local</code> 既定・<code>poc</code>・<code>aws</code>）を選んで、受入のエビデンスを出す</li>
+<li>要件定義の途中で画面の動きを見せたいとき、一部の機能だけ先に作る（PoC）</li>
+</ul>
+<h2 id="s-チームの構成図">チームの構成図</h2>
+<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 9・Skill 6・hooks 7・道具 5。拾った元は、案件のリポジトリの雛形（<code>payload/</code>・<code>payload-infra/</code>）の <code>.claude/skills/</code>・<code>.claude/agents/</code>・<code>.claude/hooks/</code>・<code>tools/</code>。</p>
+<p class="fig"><a href="./img/team-build.svg"><img src="./img/team-build.svg" alt="実装チームと PoC の構成の図" style="width:100%;height:auto"></a></p>
+
+<p>色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。</p>
+<h2 id="s-入口のコマンド">入口のコマンド</h2>
+<table>
+<thead>
+<tr>
+<th>コマンド</th>
+<th>いつ</th>
+<th>備考</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Issue のラベル <code>loop:run</code></td>
+<td>凍結の後</td>
+<td>Actions がループを回す</td>
+</tr>
+<tr>
+<td><code>/pj</code>（範囲: 実装まで）・<code>/build-loop {Issue 番号}</code></td>
+<td>手元で回すとき</td>
+<td></td>
+</tr>
+<tr>
+<td><code>/env-setup</code></td>
+<td>環境の用意</td>
+<td>ふだんは <code>/pj</code> から</td>
+</tr>
+<tr>
+<td><code>/pj</code>（入口: PoC）・<code>/poc</code></td>
+<td>PoC</td>
+<td>凍結していない仕様で一部の機能だけ</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s-段と担当">段と担当</h2>
+<ul>
+<li>環境の用意: <code>env-engineer</code>（Dockerfile・<code>compose.yaml</code>）。確定した技術スタックだけを読む（<a href="./harness-design.html">ハーネスの設計 7</a>）</li>
+<li>feature ごとのループ: テストを書く → 確定する → 実装する → レビュー。止まったときはラベル <code>loop:blocked</code> が付き、Issue に理由が書かれる</li>
+<li>デプロイ: <code>release-engineer</code> が <code>deploy/aws.sh</code> を書く（モード <code>aws</code>）</li>
+<li>PoC: <code>poc-builder</code></li>
+</ul>
+<p>ループの中の担当の一覧は、この手順書に無い（Skill <code>/build-loop</code> の定義が正。確かめていない）。</p>
+<h2 id="s-作る成果物">作る成果物</h2>
+<ul>
+<li>実装のコードとテスト（置き場はこの手順書に書いていない。確かめていない）・受入のエビデンス（<code>deliverables/50-build/</code>。E2E のエビデンス）・デプロイのエビデンス（workflow <code>deploy</code> の成果物 <code>deploy-evidence-…</code>）</li>
+<li>PoC のコード（<code>poc/</code>。凍結した仕様を通らない。そのまま本体には混ぜない）</li>
+</ul>
+<h2 id="s-手順">手順</h2>
+<h3 id="s-実装">実装</h3>
+<p>Issue をひな形「実装のループ」で作り、ラベル <code>loop:run</code> を付ける。Actions が環境の用意（<code>env-engineer</code>：Dockerfile・<code>compose.yaml</code>）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。止まったときはラベル <code>loop:blocked</code> が付き、Issue に理由が書かれる。</p>
+<p>手元で回すときは <code>/pj</code>（範囲: 実装まで）か <code>/build-loop {Issue 番号}</code>。</p>
+<p><strong>デプロイのモード</strong>（2026-12-20）: Issue のひな形の「デプロイ先」か <code>/build-loop --deploy</code>、無ければ <code>project.yaml</code> の <code>run.deploy</code>（既定 <code>local</code>）。</p>
+<table>
+<thead>
+<tr>
+<th>モード</th>
+<th>どこまで</th>
+<th>用意が要るもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>local</code>（既定）</td>
+<td>ローカルで実施まで（テストとエビデンス）</td>
+<td>無し</td>
+</tr>
+<tr>
+<td><code>poc</code></td>
+<td>Vercel + Neon の簡易デプロイまで</td>
+<td>インフラのリポジトリの <code>/infra-team --env poc</code> で PoC の環境を作り、環境の記録が「反映済み」</td>
+</tr>
+<tr>
+<td><code>aws</code></td>
+<td>AWS へのデプロイ</td>
+<td>インフラのリポジトリの <code>/infra-team --env aws</code> で AWS の環境を作り、環境の記録が「反映済み」。<code>project.yaml</code> の <code>infra_repo</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>poc</code>・<code>aws</code> は、環境の記録（<code>docs/00-project/environments.yaml</code>。<strong>インフラのチームが反映と疎通の後に PR で書く</strong>）を見るフェーズゲート（<code>tools/deploy_gate.py</code>）が、Skill の頭（ループに入る前）と Actions（<code>build-loop</code> の最初の step・<code>deploy</code> の <code>gate</code> の job と各 job の頭）の両方で止める。止まると、足りないもの（環境の記録が無い・状態が「反映済み」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで <code>/infra-team --env aws</code>」が出る。AI の判断で <code>local</code> に落として進めることはしない。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/deploy_gate.py check --target aws">uv run python tools/deploy_gate.py check --target aws     <span class="cm"> # 用意ができているか（止まれば終了コード 1）</span></span><span class="ln cmd" data-text="gh workflow run deploy -f target=poc">gh workflow run deploy -f target=poc                       <span class="cm"> # ループの後に人が起動する。疎通の後に成果物 deploy-evidence-poc（URL・アプリの版・インフラの版・応答）</span></span><span class="ln cmd" data-text="uv run python tools/deploy_gate.py smoke --target poc --md">uv run python tools/deploy_gate.py smoke --target poc --md <span class="cm"> # 手元で疎通とエビデンス</span></span></code></pre></figure>
+
+<p><code>aws</code> の job は <code>deploy/aws.sh</code>（<code>release-engineer</code> が書く。中身は案件の技術スタックで決まる）を呼ぶ。無ければ止まる。</p>
+<p>Actions のフェーズゲート（<code>--ci</code>）は道具も見る: <code>poc</code> は Node.js 22 以上と npx（Vercel CLI は <code>vercel@69.5.1</code> に固定して npx で呼ぶ。トークンは環境変数 <code>VERCEL_TOKEN</code> で渡し、<code>--token</code> は使わない）、<code>aws</code> は AWS CLI v2（runner の image に入っている前提。無ければ止まる）。Vercel CLI の版はインフラのリポジトリの <code>tool_check.py</code> と同じにし、汎用版のテストが突き合わせる。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh issue create --template build-loop.md --title &quot;実装: {feature の名前}&quot;">gh issue create --template build-loop.md --title &quot;実装: {feature の名前}&quot;</span><span class="ln cmd" data-text="gh issue edit {Issue 番号} --add-label loop:run">gh issue edit {Issue 番号} --add-label loop:run   <span class="cm"> # Actions のループが動き出す</span></span></code></pre></figure>
+
+<h3 id="s-PoC">PoC</h3>
+<p>要件定義の途中で画面の動きを見せたいときは、<code>/pj</code> の入口で「PoC」を選ぶ。<code>poc-builder</code> が、凍結していない仕様で一部の機能だけを <code>poc/</code> に作り、Vercel + Neon に出す（workflow <code>poc-deploy</code>）。</p>
+<ul>
+<li>画面は Skill <code>frontend-design</code> に従って作る（決まりきった見た目を避ける）</li>
+<li>顧客の反応は、要望と決定として要件に戻す</li>
+<li><code>poc/</code> のコードを本体へ持ち上げるかは人が決める。そのまま本体には混ぜない</li>
+</ul>
+<h2 id="s-見本">見本</h2>
+<p>実装のループと PoC は、試しの案件で回していない。見本の成果物は無い（確かめていない）。環境の用意の元になる設計の見本は<a href="./guide-design.html">設計チームの頁</a>、環境の設計の見本は<a href="./guide-infra.html">インフラの頁</a>を見る。</p>
+<h2 id="s-確かめていないこと">確かめていないこと</h2>
+<ul>
+<li>Actions の <code>build-loop</code>・<code>poc-deploy</code>・<code>infra-plan</code>・<code>infra-apply</code> は一度も動かしていない</li>
+<li>実装チームのデプロイ（workflow <code>deploy</code>・<code>build-loop</code> のフェーズゲートの step）は GitHub の上で動かしていない。Vercel・AWS への実際のデプロイと、<code>deploy/aws.sh</code> の中身は未確認。フェーズゲートはインフラのリポジトリの状態を直接は見ない（環境の記録だけを見る）</li>
+<li>試しの案件で実装のループを回した見本が無い</li>
+</ul>
+</main>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.closest('.term, .file');
+    var lines = Array.prototype.map.call(box.querySelectorAll('.ln'), function (l) { return l.getAttribute('data-text'); });
+    var text = lines.filter(function (t) { return t !== null; }).join('\n');
+    var done = function () { b.textContent = 'コピーした'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('done'); }, 1600); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove(); done(); }
+  });
+});
+</script>
+</body>
+</html>

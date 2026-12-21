@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 550" width="880" height="550" role="img" aria-label="ハーネス全体の動き">
+<title>ハーネス全体の動き</title><desc>案件の流れ（RFP の受け取り・提案・要件定義・設計・実装とテスト・移行と切り替え）に、チーム・入口のコマンド・主な成果物・人の確認を並べ、汎用版と案件のリポジトリの行き来を示した全体図。破線は未実装の案。</desc>
+<defs><marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f5c7a"/></marker><marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d4f"/></marker><marker id="ah-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a85d00"/></marker><marker id="ah-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b4fa0"/></marker><marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b3402a"/></marker><marker id="ah-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6573"/></marker></defs>
+<rect x="0" y="0" width="880" height="550" fill="#ffffff"/>
+<rect x="0.75" y="0.75" width="878.5" height="548" rx="8" fill="none" stroke="#d5dae1" stroke-width="1.5"/>
+<text x="14.0" y="32.0" font-size="19" fill="#1d2430" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>ハーネス全体の動き（案件の流れとチーム）</text>
+<text x="14.0" y="78.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>案件の流れ</text>
+<path d="M84.0,50 L197.33333333333331,50 L209.33333333333331,72.0 L197.33333333333331,94 L84.0,94 Z" fill="#1f5c7a" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="144.7" y="76.5" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>RFP の受け取り</text>
+<path d="M215.33333333333331,50 L328.66666666666663,50 L340.66666666666663,72.0 L328.66666666666663,94 L215.33333333333331,94 Z" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="276.0" y="76.5" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>提案（案）</text>
+<path d="M346.66666666666663,50 L459.99999999999994,50 L471.99999999999994,72.0 L459.99999999999994,94 L346.66666666666663,94 Z" fill="#1f5c7a" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="407.3" y="76.5" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>要件定義</text>
+<path d="M477.99999999999994,50 L591.3333333333333,50 L603.3333333333333,72.0 L591.3333333333333,94 L477.99999999999994,94 Z" fill="#1f5c7a" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="538.7" y="76.5" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>設計</text>
+<path d="M609.3333333333333,50 L722.6666666666666,50 L734.6666666666666,72.0 L722.6666666666666,94 L609.3333333333333,94 Z" fill="#1f5c7a" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="670.0" y="76.5" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>実装・テスト</text>
+<path d="M740.6666666666665,50 L853.9999999999999,50 L865.9999999999999,72.0 L853.9999999999999,94 L740.6666666666665,94 Z" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="801.3" y="67.5" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>移行・切り替え</text>
+<text x="801.3" y="85.7" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（案）</text>
+<text x="14.0" y="132.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>チーム</text>
+<rect x="84.0" y="106.0" width="125.3" height="44.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
+<text x="146.7" y="123.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>はじめに</text>
+<text x="146.7" y="140.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（案件を作る）</text>
+<rect x="346.7" y="106.0" width="125.3" height="44.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
+<text x="409.3" y="132.2" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>要件定義チーム</text>
+<rect x="478.0" y="106.0" width="125.3" height="44.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
+<text x="540.7" y="132.2" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>設計チーム</text>
+<rect x="609.3" y="106.0" width="125.3" height="44.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
+<text x="672.0" y="123.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>実装チーム</text>
+<text x="672.0" y="140.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>インフラ</text>
+<rect x="740.7" y="106.0" width="125.3" height="44.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="803.3" y="123.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>マイグレーション</text>
+<text x="803.3" y="140.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>チーム（案）</text>
+<rect x="215.3" y="154.0" width="650.7" height="28.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="540.7" y="172.2" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>PJ 管理チーム（案）: 計画・WBS と見積・見直し・フェーズ完了</text>
+<text x="14.0" y="218.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口</text>
+<rect x="84.0" y="192.0" width="125.3" height="44.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="146.7" y="218.2" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/new-project</text>
+<rect x="215.3" y="192.0" width="125.3" height="44.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="278.0" y="218.2" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口は未決</text>
+<rect x="346.7" y="192.0" width="125.3" height="44.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="409.3" y="209.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/pj</text>
+<text x="409.3" y="226.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（要件定義まで）</text>
+<rect x="478.0" y="192.0" width="125.3" height="44.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="540.7" y="209.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/pj</text>
+<text x="540.7" y="226.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（設計まで）</text>
+<rect x="609.3" y="192.0" width="125.3" height="44.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="672.0" y="209.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/pj（実装まで）</text>
+<text x="672.0" y="226.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/infra-team</text>
+<rect x="740.7" y="192.0" width="125.3" height="44.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="803.3" y="218.2" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口は未決</text>
+<text x="14.0" y="270.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>主な成果物</text>
+<rect x="84.0" y="244.0" width="125.3" height="44.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
+<text x="146.7" y="261.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>RFP</text>
+<text x="146.7" y="278.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>案件のリポジトリ</text>
+<rect x="215.3" y="244.0" width="125.3" height="44.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="278.0" y="270.2" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>提案書</text>
+<rect x="346.7" y="244.0" width="125.3" height="44.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
+<text x="409.3" y="261.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>要件定義書</text>
+<text x="409.3" y="278.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>PJ 計画・WBS</text>
+<rect x="478.0" y="244.0" width="125.3" height="44.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
+<text x="540.7" y="261.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>基本設計</text>
+<text x="540.7" y="278.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>詳細設計</text>
+<rect x="609.3" y="244.0" width="125.3" height="44.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
+<text x="672.0" y="261.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>実装・エビデンス</text>
+<text x="672.0" y="278.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>IaC・環境</text>
+<rect x="740.7" y="244.0" width="125.3" height="44.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="803.3" y="261.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>移行設計（今ある）</text>
+<text x="803.3" y="278.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>照合（案）</text>
+<text x="14.0" y="322.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>人の確認</text>
+<rect x="346.7" y="296.0" width="125.3" height="44.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5"/>
+<text x="409.3" y="313.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>要件の確認</text>
+<text x="409.3" y="330.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（承認は任意）</text>
+<rect x="478.0" y="296.0" width="125.3" height="44.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5"/>
+<text x="540.7" y="313.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>設計の承認</text>
+<text x="540.7" y="330.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（仕様書の凍結）</text>
+<rect x="609.3" y="296.0" width="125.3" height="44.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5"/>
+<text x="672.0" y="313.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>受入</text>
+<text x="672.0" y="330.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（PR の承認）</text>
+<rect x="740.7" y="296.0" width="125.3" height="44.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="803.3" y="322.2" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>切り替えの判断</text>
+<text x="14.0" y="376.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>人が</text>
+<text x="14.0" y="392.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>かかわる所</text>
+<rect x="84.0" y="354.0" width="191.0" height="46.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5"/>
+<text x="179.5" y="372.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>壁打ち（/doc-talk）</text>
+<text x="179.5" y="389.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>成果物を見て話して直す</text>
+<rect x="281.0" y="354.0" width="191.0" height="46.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5"/>
+<text x="376.5" y="372.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>客先レビュー</text>
+<text x="376.5" y="389.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>指摘表（DOC-P15）で回す</text>
+<rect x="478.0" y="354.0" width="191.0" height="46.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5"/>
+<text x="573.5" y="372.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>手直しの取り込み</text>
+<text x="573.5" y="389.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/doc-import で原本へ</text>
+<rect x="675.0" y="354.0" width="191.0" height="46.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5"/>
+<text x="770.5" y="372.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>承認</text>
+<text x="770.5" y="389.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>タグ req/vN・spec/vN</text>
+<rect x="14.0" y="428.0" width="250.0" height="76.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
+<text x="139.0" y="452.4" font-size="13" fill="#5b6573" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>汎用版のリポジトリ</text>
+<text x="139.0" y="470.6" font-size="13" fill="#5b6573" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>growthnow-harness</text>
+<text x="139.0" y="488.8" font-size="13" fill="#5b6573" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（チームの定義の元）</text>
+<rect x="616.0" y="428.0" width="250.0" height="76.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="741.0" y="452.4" font-size="13" fill="#1f5c7a" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>案件のリポジトリ</text>
+<text x="741.0" y="470.6" font-size="13" fill="#1f5c7a" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（アプリ・インフラ）</text>
+<text x="741.0" y="488.8" font-size="13" fill="#1f5c7a" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>Skill・担当・hooks・道具</text>
+<line x1="272.0" y1="442.0" x2="608.0" y2="442.0" stroke="#1f5c7a" stroke-width="1.8" marker-end="url(#ah-blue)"/>
+<text x="440.0" y="436.0" font-size="12" fill="#1f5c7a" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/new-project で作る</text>
+<line x1="272.0" y1="472.0" x2="608.0" y2="472.0" stroke="#1f5c7a" stroke-width="1.8" marker-end="url(#ah-blue)"/>
+<text x="440.0" y="466.0" font-size="12" fill="#1f5c7a" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/sync-projects で直しが届く（PR）</text>
+<line x1="608.0" y1="500.0" x2="272.0" y2="500.0" stroke="#b3402a" stroke-width="1.8" marker-end="url(#ah-red)"/>
+<text x="440.0" y="494.0" font-size="12" fill="#b3402a" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>harness-feedback.yaml で要望が戻る</text>
+<rect x="14.0" y="520.0" width="22.0" height="14.0" rx="3" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.4"/>
+<text x="42.0" y="531.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口・流れ</text>
+<rect x="120.0" y="520.0" width="22.0" height="14.0" rx="3" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.4"/>
+<text x="148.0" y="531.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>チーム</text>
+<rect x="202.0" y="520.0" width="22.0" height="14.0" rx="3" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.4"/>
+<text x="230.0" y="531.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>成果物・リポジトリ</text>
+<rect x="356.0" y="520.0" width="22.0" height="14.0" rx="3" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.4"/>
+<text x="384.0" y="531.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>人</text>
+<rect x="414.0" y="520.0" width="22.0" height="14.0" rx="3" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.4" stroke-dasharray="6 4"/>
+<text x="442.0" y="531.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>破線 = 案（未実装）</text>
+</svg>

@@ -1,0 +1,112 @@
+# インフラ（インフラのリポジトリ）
+
+インフラのチームは、インフラのリポジトリで、アプリのリポジトリのインフラ設計を IaC にして plan のレビューと反映まで進める。この頁は、そのチームの手順をまとめる。
+
+| 項目 | 内容 |
+|---|---|
+| 作成日 | 2026-12-21（旧 実行手順書から分割） |
+| 対象 | 汎用版（版は[改版履歴](./changelog.md)） |
+| 読む人 | インフラの担当・PM |
+| 関連 | [設計チーム](./guide-design.md)・[実装チーム](./guide-build.md)・[ハーネスの設計 8](./harness-design.md) |
+
+## このチームでできること
+
+- アプリのリポジトリのインフラ設計を写して、環境の設計（`infra.yaml`）と IaC を書く
+- plan をセキュリティ・コスト・壊す変更の観点でレビューする
+- PoC（Vercel + Neon）は反映・疎通まで進め、AWS は承認待ちまで進める
+- 反映と疎通の後に、アプリのリポジトリの環境の記録を直す PR を出す
+- 足りない道具（AWS CLI・Terraform・Vercel CLI・Neon CLI）を、署名を確かめて承認の後に入れる
+
+## チームの構成図
+
+入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 4・Skill 1・hooks 7・道具 4。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。
+
+<p class="fig"><a href="./img/team-infra.svg"><img src="./img/team-infra.svg" alt="インフラ（インフラのリポジトリ）の構成の図" style="width:100%;height:auto"></a></p>
+
+色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。
+
+## 入口のコマンド
+
+| 打つ場所 | コマンド | 備考 |
+|---|---|---|
+| インフラのリポジトリ | `/infra-team` | 最初に道具を確かめ、環境（PoC・AWS）と上限を聞かれる |
+| インフラのリポジトリ | `/infra-team --env aws` | AWS の環境を指定する |
+| インフラのリポジトリ | `tool_check.py` | 道具の確かめと用意 |
+
+## 段と担当
+
+インフラのチームの担当は次のとおり（[ハーネスの設計 8](./harness-design.md) から移した表）。
+
+| 担当 | やること |
+|---|---|
+| `infra-architect` | アプリのリポジトリのインフラ設計（設計チームの原本。DOC-I02・I11・I12）を写して、環境の設計（`infra.yaml`。出典はインフラ設計の行の ID）を書く。値を新しく決めない。人が読む設計書は作らない（2026-12-20 オーナー決定）。PoC は Vercel + Neon、本番は AWS |
+| `iac-engineer` | IaC を書く（`envs/`・`modules/`）。何で書くかは cc-sier の N41 で未決のため、Terraform を仮置きにする |
+| `infra-reviewer` | plan の差分を、セキュリティ・コスト・壊す変更の観点で見る（読むだけ） |
+| `deploy-engineer` | workflow を書き、反映の結果を確かめる（疎通・ヘルスチェック）。疎通の後に、アプリのリポジトリの環境の記録に書く行を作る |
+
+## 作る成果物
+
+- 人が読むインフラの設計書は、アプリのリポジトリの `deliverables/60-infra/`（設計チームが作る。`DOC-I01` インフラ方針書・`DOC-I02` インフラ設計書・`DOC-I11` 環境一覧・`DOC-I12` パラメータシート）
+- インフラのリポジトリに残すのは、IaC・plan のレビュー（PR）・実行と反映と疎通の記録（`docs/runs/`）だけ
+- 環境の記録（アプリのリポジトリの `docs/00-project/environments.yaml`）。反映と疎通の後に、インフラのチームが PR で書く
+
+## 手順
+
+### インフラ（インフラのリポジトリ）
+
+インフラのリポジトリで `/infra-team` を実行する。最初に道具を確かめ、そのあと環境（PoC は Vercel + Neon / AWS）と上限を聞かれる。
+
+**道具の確かめと用意**（2026-12-20。`tools/tool_check.py`）: 足りない道具は、何を・どこから・どう確かめて・どこへ入れるかを見せて承認を求めてくる。承認したものだけ、sudo を使わずに利用者の場所（コマンドは `~/.local/bin`）へ入れる。人がいない実行（ヘッドレス）と Actions では入れずに止まる／版だけを見る。認証（`aws configure sso`・`vercel login`・`neon login`・トークン）は設定しないので、手元で要るときは人が用意する。
+
+| 道具 | 固定の版 | 使う環境 | 入れ方と確かめ方 | Actions |
+|---|---|---|---|---|
+| AWS CLI v2 | 2.44.0 | aws | 版つきの zip（`awscli-exe-linux-{x86_64,aarch64}-2.44.0.zip`）の PGP の署名を、汎用版に入れた公開鍵（指紋 `FB5D B77F D5C1 18B8 0511 ADA8 A631 0ACC 4672 475C`。鍵の期限は 2027-07-01）で確かめ、`./aws/install -i ~/.local/aws-cli -b ~/.local/bin` | runner の image に入っている（入れずに版だけ見る） |
+| Terraform | 1.9.8（workflow の版と同じ） | 両方 | `SHA256SUMS` の PGP の署名（HashiCorp の鍵。指紋 `C874 011F 0AB4 0511 0D02 1055 3436 5D94 72D7 468F`）と checksum を確かめ、`~/.local/share/terraform/1.9.8/` | workflow の setup-terraform が入れる |
+| Node.js | 22 以上 | poc | 入れない（人が nvm などで入れる）。Vercel CLI が 22 以上を求める | 見ない（インフラの workflow では使わない） |
+| Vercel CLI（npm の `vercel`）・Neon CLI（npm の `neonctl`。`neon` の名前も入る） | 69.5.1・9.22.2 | poc | `~/.local/share/infra-tools/npm` に npm で版を固定して入れ、`npm audit signatures`（registry の署名）が通ってから `~/.local/bin` につなぐ | 見ない（インフラの workflow では使わない） |
+
+```bash インフラのリポジトリ
+python3 tools/tool_check.py check --env all            # 足りなければ終了コード 1
+python3 tools/tool_check.py plan --env aws             # 何をどこへ入れるか
+python3 tools/tool_check.py install --tool aws --yes   # 人が承認した後だけ
+```
+
+公式の手順（2026-12-20 に原文を curl で確かめた）: AWS CLI https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html ・ https://docs.aws.amazon.com/cli/latest/userguide/getting-started-version.html ／ Terraform の確かめ方 https://developer.hashicorp.com/well-architected-framework/operational-excellence/verify-hashicorp-binary ／ Vercel CLI https://vercel.com/docs/cli ・ https://vercel.com/docs/cli/global-options ／ Neon CLI https://neon.com/docs/reference/cli-install ／ npm の署名の確かめ https://docs.npmjs.com/cli/v11/commands/npm-audit ／ runner の image https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md
+
+人が読むインフラの設計書は、アプリのリポジトリの `deliverables/60-infra/`（設計チームが作る）。インフラのリポジトリには、plan のレビュー（PR）と実行・反映・疎通の記録（`docs/runs/`）だけが残る。
+
+```bash インフラのリポジトリ
+cd ~/{name}-infra
+claude
+```
+
+```claude インフラのリポジトリ
+/infra-team
+```
+
+| 環境 | AI が進めるところ | 人がやること |
+|---|---|---|
+| PoC（Vercel + Neon） | アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 反映 → 疎通の確認 → アプリのリポジトリの環境の記録を直す PR | PR を読んでマージする（両方のリポジトリ） |
+| AWS | アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 承認待ちで止める（承認・反映の後に疎通と環境の記録の PR） | environment `production` で承認する。環境の記録の PR をマージする |
+
+`terraform apply`・`terraform destroy`・`vercel --prod` は、手元では hooks が止める。反映は Actions だけが行う。IaC を何で書くかは GrowthNow の N41 で未決のため、Terraform を仮置きにしている。
+
+## 見本
+
+見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ `req/2026-12-19-medical-sales`、設計はブランチ `design/2026-12-21-first` にある。
+
+| ID | 名前 | 見本（GitHub のファイル画面） |
+|---|---|---|
+| `DOC-I01` | インフラ方針書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx) |
+| `DOC-I02` | インフラ設計書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx) |
+| `DOC-I11` | 環境一覧 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-I12` | パラメータシート | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88.xlsx) |
+
+インフラのリポジトリ（IaC・plan・反映の記録）の見本は無い（確かめていない）。
+
+## 確かめていないこと
+
+- Actions の `build-loop`・`poc-deploy`・`infra-plan`・`infra-apply` は一度も動かしていない
+- Terraform は手元に無く、`fmt`・`validate` を回していない。プロバイダの版と、Neon の公式プロバイダがあるかも確かめていない
+- インフラ方針書・インフラ設計書・環境一覧・パラメータシートは、試しの案件の写しに架空の値を入れて描いただけ（LibreOffice と Chromium で見た。本物の PowerPoint・Excel では見ていない）。インフラのリポジトリがインフラ設計を写す手順と、環境の記録を直す PR を出す手順は動かしていない
+- 道具の用意（`tool_check.py install`）は、手元の仮の HOME（WSL の Ubuntu・x86_64）で 4 つとも入れて署名と版を確かめた。arm64・Mac・本物の HOME では試していない。Actions の `check --ci` は GitHub の上で動かしていない（setup-terraform の wrapper の出力で版を読めるかは未確認）

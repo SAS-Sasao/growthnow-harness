@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 1207" width="880" height="1207" role="img" aria-label="マイグレーションチームの構成（今ある部分と案）">
+<title>マイグレーションチームの構成（今ある部分と案）</title><desc>マイグレーションチームの、今ある担当・道具と、作る予定の案の構成図。</desc>
+<defs><marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f5c7a"/></marker><marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d4f"/></marker><marker id="ah-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a85d00"/></marker><marker id="ah-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b4fa0"/></marker><marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b3402a"/></marker><marker id="ah-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6573"/></marker></defs>
+<rect x="0" y="0" width="880" height="1207" fill="#ffffff"/>
+<rect x="0.75" y="0.75" width="878.5" height="1205" rx="8" fill="none" stroke="#d5dae1" stroke-width="1.5"/>
+<text x="14.0" y="32.0" font-size="19" fill="#1d2430" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>マイグレーションチームの構成（今ある部分と案）</text>
+<rect x="729.0" y="16.0" width="137.0" height="24.0" rx="12" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="797.5" y="33.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>案（一部は今ある）</text>
+<text x="14.0" y="60.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>担当 2・Skill 1・hooks 9・道具 5（うち案 2）・案の担当 1・担当が未決の段 3</text>
+<rect x="14.0" y="74.0" width="5.0" height="18.0" rx="2" fill="#1f5c7a" stroke="#1f5c7a" stroke-width="0"/>
+<text x="26.0" y="88.0" font-size="14" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口（Skill・workflow）</text>
+<rect x="14.0" y="100.0" width="124.0" height="28.0" rx="5" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="76.0" y="118.5" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口は未決（案）</text>
+<rect x="146.0" y="100.0" width="230.6" height="28.0" rx="5" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="261.3" y="118.5" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/new-project（型 migration）</text>
+<rect x="14.0" y="140.0" width="5.0" height="18.0" rx="2" fill="#1f5c7a" stroke="#1f5c7a" stroke-width="0"/>
+<text x="26.0" y="154.0" font-size="14" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>流れ（段 → 担当 → 出すもの）</text>
+<text x="18.0" y="176.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>段</text>
+<text x="176.0" y="176.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>担当（◆ は opus。ほかは呼んだ側の model を継承）</text>
+<text x="584.0" y="176.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>出すもの</text>
+<rect x="14.0" y="184.0" width="150.0" height="45.6" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="21.0" y="211.4" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>現行資産の解析（案）</text>
+<rect x="174.0" y="194.8" width="152.8" height="24.0" rx="12.0" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="250.4" y="211.0" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>legacy-analyst（案）</text>
+<rect x="332.8" y="194.8" width="152.8" height="24.0" rx="12.0" fill="#fcefd6" stroke="#a85d00" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="409.2" y="211.0" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>legacy_scan.py（案）</text>
+<rect x="580.0" y="184.0" width="286.0" height="45.6" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="587.0" y="202.6" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>現行資産一覧 legacy-assets.yaml</text>
+<text x="587.0" y="219.4" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（LA-NNN）</text>
+<line x1="89.0" y1="230.6" x2="89.0" y2="242.6" stroke="#1f5c7a" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-blue)"/>
+<rect x="14.0" y="243.6" width="150.0" height="36.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="21.0" y="266.2" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>現行仕様の復元（案）</text>
+<rect x="174.0" y="249.6" width="76.0" height="24.0" rx="12.0" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="212.0" y="265.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>担当は未決</text>
+<rect x="580.0" y="243.6" width="286.0" height="36.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="587.0" y="265.8" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>現行の機能の仕様</text>
+<line x1="89.0" y1="280.6" x2="89.0" y2="292.6" stroke="#1f5c7a" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-blue)"/>
+<rect x="14.0" y="293.6" width="150.0" height="36.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="21.0" y="316.2" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>要件との差分（案）</text>
+<rect x="174.0" y="299.6" width="76.0" height="24.0" rx="12.0" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="212.0" y="315.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>担当は未決</text>
+<rect x="256.0" y="299.6" width="220.0" height="24.0" rx="12.0" fill="#fcefd6" stroke="#a85d00" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="366.0" y="315.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>トレーサビリティマトリックス（案）</text>
+<rect x="580.0" y="293.6" width="286.0" height="36.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="587.0" y="315.8" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>現行の機能ごとに 移す・変える・捨てる・足す</text>
+<line x1="89.0" y1="330.6" x2="89.0" y2="342.6" stroke="#1f5c7a" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-blue)"/>
+<rect x="14.0" y="343.6" width="150.0" height="48.4" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="21.0" y="363.2" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>移行計画（要件定義</text>
+<text x="21.0" y="381.4" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>チーム）</text>
+<rect x="174.0" y="355.8" width="138.4" height="24.0" rx="12.0" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
+<text x="243.2" y="372.0" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>migration-planner</text>
+<rect x="318.4" y="355.8" width="102.4" height="24.0" rx="12.0" fill="#fcefd6" stroke="#a85d00" stroke-width="1.5"/>
+<text x="369.6" y="372.0" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>plan_docs.py</text>
+<rect x="580.0" y="343.6" width="286.0" height="48.4" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
+<text x="587.0" y="372.0" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>移行計画書（DOC-P03）</text>
+<line x1="89.0" y1="393.0" x2="89.0" y2="405.0" stroke="#1f5c7a" stroke-width="1.8" marker-end="url(#ah-blue)"/>
+<rect x="14.0" y="406.0" width="150.0" height="48.4" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
+<text x="21.0" y="425.6" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>移行設計（設計</text>
+<text x="21.0" y="443.8" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>チーム）</text>
+<rect x="174.0" y="418.2" width="131.2" height="24.0" rx="12.0" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
+<text x="239.6" y="434.4" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>data-architect ◆</text>
+<rect x="311.2" y="418.2" width="109.6" height="24.0" rx="12.0" fill="#fcefd6" stroke="#a85d00" stroke-width="1.5"/>
+<text x="366.0" y="434.4" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>mig_design.py</text>
+<rect x="580.0" y="406.0" width="286.0" height="48.4" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
+<text x="587.0" y="426.0" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>移行設計書・データ移行の対応表・移行ツール詳</text>
+<text x="587.0" y="442.8" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>細設計書</text>
+<line x1="89.0" y1="455.4" x2="89.0" y2="467.4" stroke="#1f5c7a" stroke-width="1.8" marker-end="url(#ah-blue)"/>
+<rect x="14.0" y="468.4" width="150.0" height="36.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="21.0" y="490.9" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>照合（案）</text>
+<rect x="174.0" y="474.4" width="145.6" height="24.0" rx="12.0" fill="#fcefd6" stroke="#a85d00" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="246.8" y="490.6" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>mig_verify.py（案）</text>
+<rect x="580.0" y="468.4" width="286.0" height="36.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="587.0" y="490.6" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>件数・金額の合計・キーの突き合わせの SQL</text>
+<line x1="89.0" y1="505.4" x2="89.0" y2="517.4" stroke="#1f5c7a" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-blue)"/>
+<rect x="14.0" y="518.4" width="150.0" height="48.4" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="21.0" y="538.0" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>現新比較・切り替えの</text>
+<text x="21.0" y="556.2" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>判断（案）</text>
+<rect x="174.0" y="530.6" width="76.0" height="24.0" rx="12.0" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="212.0" y="546.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>担当は未決</text>
+<rect x="580.0" y="518.4" width="286.0" height="48.4" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="587.0" y="546.8" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>切り替えの判断は人</text>
+<rect x="14.0" y="584.8" width="5.0" height="18.0" rx="2" fill="#a85d00" stroke="#a85d00" stroke-width="0"/>
+<text x="26.0" y="598.8" font-size="14" fill="#a85d00" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>道具（tools/）と検査</text>
+<rect x="14.0" y="610.8" width="109.6" height="24.0" rx="12.0" fill="#fcefd6" stroke="#a85d00" stroke-width="1.5"/>
+<text x="68.8" y="627.0" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>mig_design.py</text>
+<rect x="129.6" y="610.8" width="102.4" height="24.0" rx="12.0" fill="#fcefd6" stroke="#a85d00" stroke-width="1.5"/>
+<text x="180.8" y="627.0" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>plan_docs.py</text>
+<rect x="238.0" y="610.8" width="109.6" height="24.0" rx="12.0" fill="#fcefd6" stroke="#a85d00" stroke-width="1.5"/>
+<text x="292.8" y="627.0" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>spec_check.py</text>
+<rect x="353.6" y="610.8" width="152.8" height="24.0" rx="12.0" fill="#fcefd6" stroke="#a85d00" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="430.0" y="627.0" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>legacy_scan.py（案）</text>
+<rect x="512.4" y="610.8" width="145.6" height="24.0" rx="12.0" fill="#fcefd6" stroke="#a85d00" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="585.2" y="627.0" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>mig_verify.py（案）</text>
+<text x="14.0" y="654.8" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>検査（spec_check の記号）</text>
+<rect x="14.0" y="660.8" width="852.0" height="28.8" rx="6" fill="#fcefd6" stroke="#a85d00" stroke-width="1.5"/>
+<text x="21.0" y="679.4" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>Z 移行計画（Z1・Z3）</text>
+<rect x="14.0" y="701.6" width="5.0" height="18.0" rx="2" fill="#6b4fa0" stroke="#6b4fa0" stroke-width="0"/>
+<text x="26.0" y="715.6" font-size="14" fill="#6b4fa0" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>hooks（.claude/hooks/。どの出来事で何をするか）</text>
+<rect x="14.0" y="727.6" width="205.5" height="82.6" rx="6" fill="#eee8f7" stroke="#6b4fa0" stroke-width="1.5"/>
+<text x="22.0" y="745.6" font-size="13" fill="#6b4fa0" text-anchor="start" font-weight="700" font-family='"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace'>session_start.py</text>
+<text x="22.0" y="761.0" font-size="11" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>SessionStart</text>
+<text x="22.0" y="778.0" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>状態（ブランチ・ゲートのタグ・</text>
+<text x="22.0" y="794.8" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>未決の数）を渡す</text>
+<rect x="229.5" y="727.6" width="205.5" height="82.6" rx="6" fill="#eee8f7" stroke="#6b4fa0" stroke-width="1.5"/>
+<text x="237.5" y="745.6" font-size="13" fill="#6b4fa0" text-anchor="start" font-weight="700" font-family='"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace'>prompt_guard.py</text>
+<text x="237.5" y="761.0" font-size="11" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>UserPromptSubmit</text>
+<text x="237.5" y="778.0" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>個人情報らしき文字を警告</text>
+<rect x="445.0" y="727.6" width="205.5" height="82.6" rx="6" fill="#eee8f7" stroke="#6b4fa0" stroke-width="1.5"/>
+<text x="453.0" y="745.6" font-size="13" fill="#6b4fa0" text-anchor="start" font-weight="700" font-family='"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace'>guard_write.py</text>
+<text x="453.0" y="761.0" font-size="11" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>PreToolUse（Edit・Write）</text>
+<text x="453.0" y="778.0" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>担当ごとに書ける場所を絞る</text>
+<rect x="660.5" y="727.6" width="205.5" height="82.6" rx="6" fill="#eee8f7" stroke="#6b4fa0" stroke-width="1.5"/>
+<text x="668.5" y="745.6" font-size="13" fill="#6b4fa0" text-anchor="start" font-weight="700" font-family='"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace'>guard_bash.py</text>
+<text x="668.5" y="761.0" font-size="11" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>PreToolUse（Bash）</text>
+<text x="668.5" y="778.0" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>force push・ゲートの</text>
+<text x="668.5" y="794.8" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>タグ・クラウド反映を止める</text>
+<rect x="14.0" y="820.2" width="205.5" height="82.6" rx="6" fill="#eee8f7" stroke="#6b4fa0" stroke-width="1.5"/>
+<text x="22.0" y="838.2" font-size="13" fill="#6b4fa0" text-anchor="start" font-weight="700" font-family='"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace'>post_edit.py</text>
+<text x="22.0" y="853.6" font-size="11" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>PostToolUse（Edit・Write）</text>
+<text x="22.0" y="870.6" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>書いた YAML・Gherkin が読め</text>
+<text x="22.0" y="887.4" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>るか確かめる</text>
+<rect x="229.5" y="820.2" width="205.5" height="82.6" rx="6" fill="#eee8f7" stroke="#6b4fa0" stroke-width="1.5"/>
+<text x="237.5" y="838.2" font-size="13" fill="#6b4fa0" text-anchor="start" font-weight="700" font-family='"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace'>mask_mcp.py</text>
+<text x="237.5" y="853.6" font-size="11" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>PostToolUse（MCP）</text>
+<text x="237.5" y="870.6" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>MCP の出力の個人情報を伏せる</text>
+<rect x="445.0" y="820.2" width="205.5" height="82.6" rx="6" fill="#eee8f7" stroke="#6b4fa0" stroke-width="1.5"/>
+<text x="453.0" y="838.2" font-size="13" fill="#6b4fa0" text-anchor="start" font-weight="700" font-family='"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace'>task_completed.py</text>
+<text x="453.0" y="853.6" font-size="11" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>TaskCompleted</text>
+<text x="453.0" y="870.6" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>壊れた YAML・実在しない ID な</text>
+<text x="453.0" y="887.4" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>ら止める</text>
+<rect x="660.5" y="820.2" width="205.5" height="82.6" rx="6" fill="#eee8f7" stroke="#6b4fa0" stroke-width="1.5"/>
+<text x="668.5" y="838.2" font-size="13" fill="#6b4fa0" text-anchor="start" font-weight="700" font-family='"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace'>reviewer_stop.py</text>
+<text x="668.5" y="853.6" font-size="11" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>SubagentStop（レビュアー）</text>
+<text x="668.5" y="870.6" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>レビュアーの出力の JSON の形を</text>
+<text x="668.5" y="887.4" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>見る</text>
+<rect x="14.0" y="912.8" width="205.5" height="65.8" rx="6" fill="#eee8f7" stroke="#6b4fa0" stroke-width="1.5"/>
+<text x="22.0" y="930.8" font-size="13" fill="#6b4fa0" text-anchor="start" font-weight="700" font-family='"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace'>session_end.py</text>
+<text x="22.0" y="946.2" font-size="11" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>SessionEnd</text>
+<text x="22.0" y="963.2" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>実行の記録を残す</text>
+<text x="14.0" y="992.6" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>hooks は案件のリポジトリ共通のもので、マイグレーション専用のものは無い。</text>
+<rect x="14.0" y="1009.6" width="5.0" height="18.0" rx="2" fill="#5b6573" stroke="#5b6573" stroke-width="0"/>
+<text x="26.0" y="1023.6" font-size="14" fill="#5b6573" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>出る成果物（deliverables/ など）</text>
+<rect x="14.0" y="1035.6" width="277.3" height="62.4" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
+<text x="21.0" y="1054.2" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>今ある: 10-pm/ 移行計画書、30-design/</text>
+<text x="21.0" y="1071.0" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>移行設計書・データ移行の対応表・移行ツール</text>
+<text x="21.0" y="1087.8" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>詳細設計書</text>
+<rect x="301.3" y="1035.6" width="277.3" height="62.4" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="308.3" y="1054.2" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>案: 現行資産一覧</text>
+<text x="308.3" y="1071.0" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>・トレーサビリティマトリックス・照合の SQL</text>
+<text x="308.3" y="1087.8" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>・プログラム一覧</text>
+<rect x="588.7" y="1035.6" width="277.3" height="62.4" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="595.7" y="1062.6" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>共同の成果物（例: コンペア方針）の主従は決</text>
+<text x="595.7" y="1079.4" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>まっていない</text>
+<rect x="14.0" y="1108.0" width="5.0" height="18.0" rx="2" fill="#b3402a" stroke="#b3402a" stroke-width="0"/>
+<text x="26.0" y="1122.0" font-size="14" fill="#b3402a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>人がかかわる所</text>
+<rect x="14.0" y="1134.0" width="277.3" height="28.8" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="21.0" y="1152.6" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>切り替えの判断は人（案）</text>
+<rect x="301.3" y="1134.0" width="277.3" height="28.8" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="308.3" y="1152.6" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>共同の成果物のどちらが主かを決める（案）</text>
+<rect x="588.7" y="1134.0" width="277.3" height="28.8" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="595.7" y="1152.6" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>定義の 1 枚を出して確認を取ってから作る</text>
+<rect x="14.0" y="1176.8" width="22.0" height="14.0" rx="3" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.4"/>
+<text x="42.0" y="1187.8" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口・段</text>
+<rect x="108.0" y="1176.8" width="22.0" height="14.0" rx="3" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.4"/>
+<text x="136.0" y="1187.8" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>担当</text>
+<rect x="178.0" y="1176.8" width="22.0" height="14.0" rx="3" fill="#fcefd6" stroke="#a85d00" stroke-width="1.4"/>
+<text x="206.0" y="1187.8" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>道具・検査</text>
+<rect x="284.0" y="1176.8" width="22.0" height="14.0" rx="3" fill="#eee8f7" stroke="#6b4fa0" stroke-width="1.4"/>
+<text x="312.0" y="1187.8" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>hooks</text>
+<rect x="366.0" y="1176.8" width="22.0" height="14.0" rx="3" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.4"/>
+<text x="394.0" y="1187.8" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>人</text>
+<rect x="424.0" y="1176.8" width="22.0" height="14.0" rx="3" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.4"/>
+<text x="452.0" y="1187.8" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>成果物</text>
+<rect x="506.0" y="1176.8" width="22.0" height="14.0" rx="3" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.4" stroke-dasharray="6 4"/>
+<text x="534.0" y="1187.8" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>破線 = 案（未実装）</text>
+</svg>

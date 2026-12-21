@@ -17,6 +17,14 @@
 - 反映と疎通の後に、アプリのリポジトリの環境の記録を直す PR を出す
 - 足りない道具（AWS CLI・Terraform・Vercel CLI・Neon CLI）を、署名を確かめて承認の後に入れる
 
+## チームの構成図
+
+入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 4・Skill 1・hooks 7・道具 4。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。
+
+<p class="fig"><a href="./img/team-infra.svg"><img src="./img/team-infra.svg" alt="インフラ（インフラのリポジトリ）の構成の図" style="width:100%;height:auto"></a></p>
+
+色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。
+
 ## 入口のコマンド
 
 | 打つ場所 | コマンド | 備考 |

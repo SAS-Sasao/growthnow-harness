@@ -75,6 +75,7 @@ main{min-width:0}
 <div class="toc">
 <ul>
 <li><a href="#s-このチームでできること">このチームでできること</a></li>
+<li><a href="#s-チームの構成図">チームの構成図</a></li>
 <li><a href="#s-入口のコマンド">入口のコマンド</a></li>
 <li><a href="#s-段と担当">段と担当</a></li>
 <li><a href="#s-作る成果物">作る成果物</a></li>
@@ -129,6 +130,11 @@ main{min-width:0}
 <li>現行の機能 1 つにつき 1 行で、移す・変える・捨てる・足すを要件定義の段で決め、新しい要件・設計・テスト・データ移行の対応表まで ID でつなぐトレーサビリティマトリックスを作る（128）</li>
 <li>実装まで完了した時点でプログラム一覧を作る。マイグレーション案件では資産の読み込み時に作成しておく（135）</li>
 </ul>
+<h2 id="s-チームの構成図">チームの構成図</h2>
+<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 2・Skill 1・hooks 9・道具 5（うち案 2）・案の担当 1・担当が未決の段 3。拾った元は、案件のリポジトリの雛形（<code>payload/</code>・<code>payload-infra/</code>）の <code>.claude/skills/</code>・<code>.claude/agents/</code>・<code>.claude/hooks/</code>・<code>tools/</code>。実線は今ある担当・道具、破線は作る予定のもの（案）。</p>
+<p class="fig"><a href="./img/team-migration.svg"><img src="./img/team-migration.svg" alt="マイグレーションチームの構成（今ある部分と案）の図" style="width:100%;height:auto"></a></p>
+
+<p>色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。</p>
 <h2 id="s-入口のコマンド">入口のコマンド</h2>
 <table>
 <thead>

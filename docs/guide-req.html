@@ -75,6 +75,7 @@ main{min-width:0}
 <div class="toc">
 <ul>
 <li><a href="#s-このチームでできること">このチームでできること</a></li>
+<li><a href="#s-チームの構成図">チームの構成図</a></li>
 <li><a href="#s-入口のコマンド">入口のコマンド</a></li>
 <li><a href="#s-段と担当">段と担当</a></li>
 <li><a href="#s-作る成果物">作る成果物</a></li>
@@ -122,6 +123,11 @@ main{min-width:0}
 <li>成果物を見ながら話して直す（壁打ち）・手で直した文書を原本に戻す（取り込み）</li>
 <li>要件定義が一通りできたかを機械で確かめる（足りなければ設計チームは止まる）</li>
 </ul>
+<h2 id="s-チームの構成図">チームの構成図</h2>
+<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 16・Skill 9・hooks 9・道具 22。拾った元は、案件のリポジトリの雛形（<code>payload/</code>・<code>payload-infra/</code>）の <code>.claude/skills/</code>・<code>.claude/agents/</code>・<code>.claude/hooks/</code>・<code>tools/</code>。</p>
+<p class="fig"><a href="./img/team-req.svg"><img src="./img/team-req.svg" alt="要件定義チームの構成の図" style="width:100%;height:auto"></a></p>
+
+<p>色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。</p>
 <h2 id="s-入口のコマンド">入口のコマンド</h2>
 <table>
 <thead>

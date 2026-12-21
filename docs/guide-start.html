@@ -74,6 +74,7 @@ main{min-width:0}
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
 <div class="toc">
 <ul>
+<li><a href="#s-ハーネスの全体図">ハーネスの全体図</a></li>
 <li><a href="#s-このハーネスでできること">このハーネスでできること</a></li>
 <li><a href="#s-チームの一覧と読む順">チームの一覧と読む順</a></li>
 <li><a href="#s-入口のコマンド">入口のコマンド</a></li>
@@ -117,6 +118,17 @@ main{min-width:0}
 </table>
 <p>この頁は、汎用版から案件のリポジトリを作り、<code>/pj</code> で AI のチームを動かし始めるまでをまとめる。チームごとの手順は、下の「チームの一覧と読む順」の各頁に分けてある。</p>
 <p>打つ場所は枠の見出しで分ける。<strong>ターミナル</strong>は Ubuntu（WSL 可）のシェルで打つもの（行頭の <code>$</code> は打たない）。<strong>Claude Code</strong> は、ターミナルで <code>claude</code> を起動した後の入力欄で打つもの（行頭の <code>&gt;</code> は打たない）。枠の右上の「コピー」で、打つ文字だけを写せる。</p>
+<h2 id="s-ハーネスの全体図">ハーネスの全体図</h2>
+<h3 id="s-全体の動き">全体の動き</h3>
+<p>案件の流れ（RFP の受け取りから移行・切り替えまで）に、チーム・入口のコマンド・主な成果物・人の確認を並べた。下の段は、汎用版のリポジトリと案件のリポジトリの行き来である。</p>
+<p class="fig"><a href="./img/harness-overview.svg"><img src="./img/harness-overview.svg" alt="ハーネス全体の動きの図" style="width:100%;height:auto"></a></p>
+
+<p>色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。</p>
+<h3 id="s-使う場面">使う場面</h3>
+<p>どういう場面で使うかを、入口のコマンド → チーム → できること の 1 行で並べた。</p>
+<p class="fig"><a href="./img/harness-scenes.svg"><img src="./img/harness-scenes.svg" alt="使う場面の図" style="width:100%;height:auto"></a></p>
+
+<p>各チームの中身（担当・Skill・hooks・道具）の図は、チームごとの頁にある。</p>
 <h2 id="s-このハーネスでできること">このハーネスでできること</h2>
 <ul>
 <li>汎用版から案件のリポジトリ（アプリ・インフラ）を作る（<code>/new-project</code>）</li>

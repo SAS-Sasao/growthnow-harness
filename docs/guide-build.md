@@ -16,6 +16,14 @@
 - デプロイのモード（`local` 既定・`poc`・`aws`）を選んで、受入のエビデンスを出す
 - 要件定義の途中で画面の動きを見せたいとき、一部の機能だけ先に作る（PoC）
 
+## チームの構成図
+
+入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 9・Skill 6・hooks 7・道具 5。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。
+
+<p class="fig"><a href="./img/team-build.svg"><img src="./img/team-build.svg" alt="実装チームと PoC の構成の図" style="width:100%;height:auto"></a></p>
+
+色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。
+
 ## 入口のコマンド
 
 | コマンド | いつ | 備考 |

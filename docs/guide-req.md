@@ -17,6 +17,14 @@
 - 成果物を見ながら話して直す（壁打ち）・手で直した文書を原本に戻す（取り込み）
 - 要件定義が一通りできたかを機械で確かめる（足りなければ設計チームは止まる）
 
+## チームの構成図
+
+入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 16・Skill 9・hooks 9・道具 22。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。
+
+<p class="fig"><a href="./img/team-req.svg"><img src="./img/team-req.svg" alt="要件定義チームの構成の図" style="width:100%;height:auto"></a></p>
+
+色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。
+
 ## 入口のコマンド
 
 | コマンド | いつ | 備考 |

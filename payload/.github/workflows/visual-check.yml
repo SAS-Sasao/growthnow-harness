@@ -2,7 +2,12 @@ name: visual-check
 # PR ごと: 人が読む形（deliverables/ の Excel・Word・PowerPoint・HTML）を実際に描いて、見かけの崩れを見る。
 # HTML はデスクトップ・タブレット・スマホとダークで撮り、行の一番多い表（__rows）・列の一番多い表（__cols）も撮る。
 # PNG は artifact に置く（PR の画面の「Artifacts」から見る）。致命があれば落ちる。
+# PR では変わった deliverables の文書だけを見る（--changed-from HEAD^1。HEAD は PR を base に重ねたマージのコミットなので、
+# HEAD^1 が base の先端）。見る側の道具・templates・この workflow が変わった PR は全部（tools/visual_check.py の FULL_WHEN）。
+# 全部を見たいときは Actions から手で起動する（workflow_dispatch。--all）。
+# 2026-12-21: 設計で文書が 279 に増え、全部を撮ると 29 分かかり 30 分の上限で cancelled になった（試しの案件の PR #6）。
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "docs/**"
@@ -19,9 +24,11 @@ permissions:
 jobs:
   visual-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # HEAD^1（base の先端）と比べるため
       - uses: astral-sh/setup-uv@v6
       - name: LibreOffice と日本語のフォント
         run: |
@@ -35,8 +42,16 @@ jobs:
       - name: 見かけの検査
         id: check
         run: |
-          set -o pipefail
-          uv run python tools/visual_check.py --out .claude/state/visual/ci | tee visual.txt
+          set +e
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            scope=(--changed-from HEAD^1)
+          else
+            scope=(--all)
+          fi
+          uv run python tools/visual_check.py "${scope[@]}" --out .claude/state/visual/ci 2>&1 | tee visual.txt
+          code=${PIPESTATUS[0]}
+          echo "$code" > visual.exit   # 最後まで回った印。無ければ時間の上限で打ち切られた
+          exit "$code"
       - name: PNG を残す
         if: always()
         uses: actions/upload-artifact@v4
@@ -46,14 +61,30 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: 結果を PR に書く
-        if: always()
+        if: always() && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          touch visual.txt
           {
             echo "### visual-check"
             echo
+            if [ ! -f visual.exit ]; then
+              echo "**打ち切り**: 見かけの検査が最後まで回らなかった（ジョブの上限 60 分か、手で止めた）。下は途中までの出力で、見ていない文書がある。合否は出ていない。"
+              echo "手元で \`uv run python tools/visual_check.py --changed-from origin/${{ github.base_ref }}\` を回して確かめる。"
+              echo
+            elif [ "${{ job.status }}" = "cancelled" ]; then
+              echo "**打ち切り（検査の後）**: 見かけの検査は最後まで回った（終了コード $(cat visual.exit)）が、その後（PNG を残す・PR に書くところ）でジョブが上限 60 分に掛かって止まった。合否は下の最後の行で見る。PNG は残っていないことがある。"
+              echo
+            fi
+            if grep -q '^致命' visual.txt; then
+              echo "致命:"
+              echo '```'
+              grep '^致命' visual.txt | head -n 40
+              echo '```'
+              echo
+            fi
             echo '```'
             tail -n 60 visual.txt
             echo '```'

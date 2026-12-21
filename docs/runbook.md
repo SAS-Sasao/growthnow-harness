@@ -262,7 +262,10 @@ Word・Excel は、公的な様式（デジタル庁 DS-120 の要件定義書�
 
 ```bash 案件のリポジトリ
 uv run python tools/visual_check.py             # deliverables/ を撮って崩れを見る（画像は .claude/state/visual/）
+uv run python tools/visual_check.py --changed-from main   # main から変わった文書だけ（PR の CI と同じ絞り方）
 ```
+
+PR の CI（workflow `visual-check`）は、変わった `deliverables/` の文書だけを見る。見る側の道具（`visual_check`・文の改行・レイアウト・`render`・図）・`templates/`・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から `visual-check` を手で起動する。上限は 60 分。最後まで回らなかったときは、PR の書き込みの先頭に「打ち切り」と出る（2026-12-21 試しの案件の設計の PR で、文書 279 を全部撮ると 29 分かかり、30 分の上限で cancelled になったため）。
 
 **手元の Windows に Office（PowerPoint・Word・Excel）があれば、本物の Office で画像にする**（WSL から PowerShell の COM で動かす。`uv run python tools/office_export.py --check` で使えるかが分かる）。LibreOffice では出ない崩れ（PowerPoint の線のずれ・表の行の高さ）があるため、Office があればそちらが既定になる（`--engine auto|office|libreoffice`）。CI と Office の無い手元では LibreOffice で描く。
 
@@ -756,7 +759,7 @@ timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で�
 - Terraform は手元に無く、`fmt`・`validate` を回していない。プロバイダの版と、Neon の公式プロバイダがあるかも確かめていない
 - Mac の手元で Office を使った画像化（`tools/office_export.py` は Windows の Office を WSL から動かす形だけ。Mac では LibreOffice で描く）
 - 本物の Word・Excel の画像化は、試しの Word 1 つ・Excel 1 つでだけ確かめた
-- workflow `visual-check`（LibreOffice を apt で入れて画像を残す）を GitHub の上で動かすこと
+- workflow `visual-check` の変わった文書だけの絞り込みと「打ち切り」の書き込みを GitHub の上で動かすこと（全部を見る形は試しの案件の PR で動いた。2026-12-21）
 - 技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、配る形（汎用版から案件へ写す）に当てはめてよいか
 - 文書の様式（`docs/documents.yaml`）と IPA などの原典との照合
 - `spec-release` の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに `--release spec` が凍結しない feature の分で落ちないか

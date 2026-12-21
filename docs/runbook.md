@@ -60,6 +60,15 @@ claude plugin install frontend-design@claude-plugins-official --scope project
 claude                                  # 起動したら「信頼する」を選び、/exit で抜ける
 ```
 
+**ヘッドレス（`claude -p`）でチームを回すとき**は、先に上の手順で一度対話で開いて信頼しておくか、`--allowedTools` に `.claude/settings.json` の許可と同じもの（少なくとも `git add`・`git commit`・`git push`・`gh pr create`）を渡す。信頼していないフォルダでは許可（`permissions.allow`）だけが無視され、hooks は動くので、検査や生成は進んでも最後のコミットで権限の確認が出て止まる。ヘッドレスでは答える人がいない。
+
+- 実例（2026-12-21、試しの案件の設計チームの初回）: 段 1〜7 とレビューは終わったが、`git add` が権限の確認で止まり、実行の記録の結果が「止めた（人を呼ぶ）」・PR が無しになった（設計の中身で止まったのではない。コミット・push・draft の PR は後から別に出した）
+
+```bash 案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき）
+timeout 10800 claude -p "{頼むこと}" --permission-mode acceptEdits --max-turns 400 \
+  --allowedTools "Bash(uv run python tools/*)" "Bash(git add *)" "Bash(git commit *)" "Bash(git push origin *)" "Bash(gh pr create *)"
+```
+
 ### 2.2 Agent Teams（使うときだけ）
 
 手元だけの設定 `.claude/settings.local.json`（Git に入れない）に書く。
@@ -722,6 +731,7 @@ uv run playwright install chromium
 | Pages に文書が出ない | workflow `docs-pages` の実行を見る（`gh run list --workflow docs-pages.yml`）。workflow が main に入っているか、リポジトリの設定で Pages が「GitHub Actions」になっているかを確かめる |
 | 時間切れで止まった | 実行の記録に段が残る。`/pj` の入口で「続き」を選ぶ。ヘッドレスで回していたなら、下の「時間切れからの再開」 |
 | `settings.json の許可を無視する` と出る | フォルダを信頼していない。対話の `claude` を 1 回起動して信頼する（§2.1） |
+| ヘッドレスで回したら `git add`・`git commit` で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった | フォルダを信頼していないため許可が無視された（hooks は動く）。信頼するか、`--allowedTools` に git と `gh pr create` を渡して回し直す（§2.1）。止まった回の作業はブランチに残っているので、人がコミット・push・draft の PR を出せばよい |
 | hooks に止められた | 止めた理由がメッセージに出る。担当ごとに書いてよい場所は `.claude/hooks/policy.json` |
 | 検査（spec-check）のエラー | 表の「検査」の記号を見る。R = 要件のつながり、M = meta と置き場所、C = 決定の記録、T = 用語、G = Gherkin、U = 単体テスト仕様、O = PJ の目標と運営 |
 | ループが `loop:blocked` で止まった | Issue のコメントの理由を読み、仕様の誤りなら設計に戻す（仕様は実装の側で直さない） |
@@ -735,8 +745,11 @@ timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で�
   --permission-mode acceptEdits --max-turns 400
 ```
 
+信頼していないフォルダでは、§2.1 の `--allowedTools` も付ける。
+
 ## 9. 確かめていないこと
 
+- ヘッドレスで `--allowedTools` を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）
 - GitHub を実際に使う経路（`/new-project` でリポジトリを作る・`/sync-projects` で PR を出す）は、手元の偽のリポジトリでしか試していない
 - Agent Teams でチームメイトとして動かしたとき、hooks の入力に `agent_type` が入るか
 - Actions の `build-loop`・`poc-deploy`・`infra-plan`・`infra-apply` は一度も動かしていない

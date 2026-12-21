@@ -329,6 +329,32 @@ def _biz_files():
     return files
 
 
+def test_画面ごとに分けたマスタの業務は_親の業務の_ID_の枝番で名前を付ける(tmp_path):
+    """2026-12-21 試しの案件の設計チームの初回のレビュー R4-04: 基本設計書の業務の並びに画面の ID（SC-06…）が混ざり、
+    業務（BP）と画面（SC）の ID が同じ並びに出ていた。ファイル名と一覧の「業務の ID」は親の業務の ID の枝番にする。
+    WBS の行のキー・業務の引き当てに使う id は画面の ID のまま（作った計画の行を作り直さない）。"""
+    files = _biz_files()
+    fr = files["docs/01-requirements/03-system/functional-requirements.yaml"]
+    files["docs/01-requirements/03-system/functional-requirements.yaml"] = fr.replace(
+        "          - {id: SC-05, name: マスタ一覧, type: マスタの保守, bp: [BP-07]}\n",
+        "          - {id: SC-05, name: マスタ一覧, type: マスタの保守, bp: [BP-07]}\n"
+        "          - {id: SC-06, name: 商品マスタ, type: 登録・更新, bp: [BP-07]}\n")
+    files["docs/02-design/02-screens/screens.yaml"] = files["docs/02-design/02-screens/screens.yaml"].rstrip() + "\n          - {id: SC-06, name: 商品マスタ, next: [SC-05]}\n"
+    root = make(tmp_path, files)
+    import yaml
+    cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
+    m = DB.Model(root, cat, {"business": "main"})
+    by = {g["name"]: g for g in m.businesses()}
+    assert [(by[n]["id"], by[n]["code"]) for n in ("医療機関マスタ", "商品マスタ", "マスタ管理", "共通")] == [
+        ("SC-04", "BP-07-1"), ("SC-06", "BP-07-2"), ("BP-07", "BP-07"), ("共通", "共通")]
+    assert m.item_file("businesses", "SC-06").endswith("/基本設計書/BP-07-2_商品マスタ.xlsx")
+    assert m.item_file("businesses", "BP-07").endswith("/基本設計書/BP-07_マスタ管理.xlsx")
+    assert m.item_file("businesses", "共通").endswith("/基本設計書/共通.xlsx")
+    _, rows, _ = DB.view_rows(m, "businesses")
+    assert [r[-1] for r in rows] == ["BP-01", "BP-07", "BP-07-1", "BP-07-2", "—"]   # 一覧の「業務の ID」に画面の ID が出ない
+    assert m.business_of("FN-004")["id"] == "SC-04"   # 引き当ての id は画面の ID のまま
+
+
 def test_基本設計は業務ごとに_1_業務_1_ファイルで_詳細は詳細設計書へ(tmp_path):
     """オーナー指摘 2026-12-20「1 業務レベルでまとめて。受注／在庫／○○マスタみたいな。詳細設計書は記載の粒度でいい」。"""
     root = make(tmp_path, _biz_files())
@@ -340,12 +366,13 @@ def test_基本設計は業務ごとに_1_業務_1_ファイルで_詳細は詳�
     by = {g["name"]: g for g in gs}
     assert by["受注"]["functions"] == ["FN-001"] and by["受注"]["screens"] == ["SC-03"] and by["受注"]["batches"] == ["BT-01"]   # バッチは行に書いた業務
     assert by["医療機関マスタ"]["functions"] == ["FN-004"] and by["医療機関マスタ"]["id"] == "SC-04"   # マスタは画面ごと
+    assert by["医療機関マスタ"]["code"] == "BP-07-1" and by["受注"]["code"] == "BP-01"                   # ファイル名は親の業務の ID の枝番
     assert by["マスタ管理"]["screens"] == ["SC-05"]                                                       # マスタの保守の画面はもとの業務
     assert by["共通"]["screens"] == ["SC-01", "SC-02"] and "IF-01" in by["共通"]["interfaces"]            # ログイン・メニュー・業務の無いもの
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
     base = out / "30-design/基本設計書"
-    assert sorted(p.name for p in base.glob("*.xlsx")) == sorted(["BP-01_受注.xlsx", "BP-07_マスタ管理.xlsx", "SC-04_医療機関マスタ.xlsx", "共通.xlsx"])
+    assert sorted(p.name for p in base.glob("*.xlsx")) == sorted(["BP-01_受注.xlsx", "BP-07_マスタ管理.xlsx", "BP-07-1_医療機関マスタ.xlsx", "共通.xlsx"])
     p = base / "BP-01_受注.xlsx"
     assert DB.toc_mismatches(p) == []
     wb = load_workbook(p)
@@ -370,7 +397,7 @@ def test_基本設計は業務ごとに_1_業務_1_ファイルで_詳細は詳�
     row = idx[idx.rfind("<tr", 0, k): idx.index("</tr>", k)]
     assert re.search(r'href="30-design/DOC-D03_[^"]*\.html"', row), row
     top = next(out.rglob("DOC-D03_*.html")).read_text(encoding="utf-8")
-    assert f'href="{urllib.parse.quote("基本設計書/SC-04_医療機関マスタ.xlsx")}"' in top
+    assert f'href="{urllib.parse.quote("基本設計書/BP-07-1_医療機関マスタ.xlsx")}"' in top
     assert render.check(root, out) == []
     # 関連の図: 基本設計の列に業務ごとの基本設計書、詳細設計の列に詳細設計書（1 つの箱）
     mm = doc_map.model(cat)

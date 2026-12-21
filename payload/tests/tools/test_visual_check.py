@@ -412,3 +412,86 @@ def test_字の色が背景と同じセルは隠れても_E1_にしない_背景
     V.check_xlsx(p, r)
     e1 = {i["where"]: i["level"] for i in r.issues if i["code"] == "E1"}
     assert e1 == {"シート「Sheet」 A3": "fatal", "シート「Sheet」 A4": "fatal"}
+
+
+# ---------------------------------------------------------------- 見る文書の絞り込み（PR の CI。2026-12-21 試しの案件の PR #6 で 30 分を超えた）
+def test_変わった文書だけを見て_見る側の道具か_templates_が変わったら全部():
+    files, why = V.select_changed([
+        "docs/02-design/01-functions/functions.yaml",                  # 原本は見ない（生成した文書で見る）
+        "deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx",
+        "deliverables/30-design/DOC-D11_機能一覧.html",
+        "deliverables/30-design/_incoming/手で直した.xlsx",             # _ で始まるフォルダは生成物ではない
+        "deliverables/30-design/~$開いている.xlsx",
+        "deliverables/30-design/図/構成図.png",                          # 文書の種類でない
+        "tools/spec_check.py",                                          # 見る側の道具ではない
+    ])
+    assert files == ["deliverables/30-design/DOC-D11_機能一覧.html", "deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx"]
+    assert "2 件" in why
+    assert V.select_changed(["docs/02-design/x.yaml"])[0] == []                 # 変わった文書が無い
+    for full in ("tools/visual_check.py", "tools/render_slides.py", "tools/line_breaks.py", "templates/slides/i01.yaml",
+                 ".github/workflows/visual-check.yml"):
+        files, why = V.select_changed(["deliverables/a.xlsx", full])
+        assert files is None and full in why, full
+
+
+def test_changed_from_は_git_の差で文書を選び_消した文書と_all_は絞らない(tmp_path, monkeypatch, capsys):
+    import subprocess
+    if shutil.which("git") is None:
+        pytest.skip("git が無い")
+
+    def git(*a):
+        subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True)
+
+    def book(rel, text):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        wb = Workbook()
+        wb.active["A1"] = text
+        wb.save(p)
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    book("deliverables/a.xlsx", "前")
+    book("deliverables/b.xlsx", "そのまま")
+    book("deliverables/gone.xlsx", "消す")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    git("checkout", "-q", "-b", "work")
+    book("deliverables/a.xlsx", "後")
+    book("deliverables/new.xlsx", "足した")
+    (tmp_path / "deliverables/gone.xlsx").unlink()
+    git("add", "-A")
+    git("commit", "-q", "-m", "change")
+    assert V.changed_files(tmp_path, "main") == ["deliverables/a.xlsx", "deliverables/new.xlsx"]   # 消したものは見ない
+
+    seen = []
+    monkeypatch.setattr(V, "run", lambda root, files, out, **k: seen.append(files) or
+                        {"fonts_ja": 1, "files": [], "notes": [], "summary": {"files": 0, "fatal": 0, "warn": 0, "shots": 0}})
+    base = ["visual_check.py", "--root", str(tmp_path), "--out", str(tmp_path / "out"), "--no-pdf", "--no-html"]
+    monkeypatch.setattr("sys.argv", base + ["--changed-from", "main"])
+    assert V.main() == 0
+    assert seen[-1] == ["deliverables/a.xlsx", "deliverables/new.xlsx"]
+    monkeypatch.setattr("sys.argv", base + ["--changed-from", "main", "--all"])
+    assert V.main() == 0 and seen[-1] is None                                                    # --all は全部
+    git("checkout", "-q", "main")
+    monkeypatch.setattr("sys.argv", base + ["--changed-from", "main"])
+    n = len(seen)
+    assert V.main() == 0 and len(seen) == n                                                      # 差が無ければ撮らずに 0 で終わる
+    assert "0 ファイル" in capsys.readouterr().out
+    monkeypatch.setattr("sys.argv", base + ["--changed-from", "no-such-ref"])
+    with pytest.raises(SystemExit):
+        V.main()
+
+
+def test_visual_check_の_workflow_は_PR_で絞り_60_分で_打ち切りを_PR_に書く():
+    import yaml
+    wf = yaml.safe_load((REPO / ".github/workflows/visual-check.yml").read_text(encoding="utf-8"))
+    job = wf["jobs"]["visual-check"]
+    assert job["timeout-minutes"] == 60
+    steps = {s.get("name") or s.get("uses"): s for s in job["steps"]}
+    assert steps["actions/checkout@v4"]["with"]["fetch-depth"] == 2
+    run = steps["見かけの検査"]["run"]
+    assert "--changed-from HEAD^1" in run and "--all" in run and "visual.exit" in run
+    post = steps["結果を PR に書く"]
+    assert "always()" in post["if"] and "打ち切り" in post["run"] and "visual.exit" in post["run"] and "^致命" in post["run"]

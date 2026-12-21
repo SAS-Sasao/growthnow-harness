@@ -495,3 +495,22 @@ def test_visual_check_の_workflow_は_PR_で絞り_60_分で_打ち切りを_PR
     assert "--changed-from HEAD^1" in run and "--all" in run and "visual.exit" in run
     post = steps["結果を PR に書く"]
     assert "always()" in post["if"] and "打ち切り" in post["run"] and "visual.exit" in post["run"] and "^致命" in post["run"]
+
+
+@pytest.mark.skipif(not _chromium(), reason="Playwright の Chromium が無い")
+def test_スマホのカードの欄で区切りの無い長い値も折り_頁が横に送られない(tmp_path):
+    """2026-12-21 試しの案件の設計の PR（API 一覧）: 操作の欄の長い path（/api/internal/institutions/{…}/licenses/{…}/{…}）が
+    スマホのカードで折れず、頁が横にスクロールした（H1 致命）。カードの欄は区切りの無い値も欄の幅で折る。"""
+    long_path = "PUT /api/internal/institutions/{institution_code}/licenses/{license_type_code}/{valid_from}"
+    rows = [{"id": f"API-{i:03d}", "API": "販売許可変更", "操作": long_path, "業務のエラー": "VERSION_CONFLICT"} for i in range(1, 4)]
+
+    def build(d, css):
+        (d / "assets").mkdir(parents=True)
+        (d / "assets/doc.css").write_text(css, encoding="utf-8")
+        (d / "api.html").write_text(render.page("API 一覧", "<h2>API</h2>" + render.table(rows), at="api.html"), encoding="utf-8")
+        rep = V.run(d, [str(d / "api.html")], d / "shots", pdf=False)
+        return {(i["code"], i["where"]) for f in rep["files"] for i in f["issues"] if i["level"] == "fatal"}
+    rule = "table.rt>tbody.rec>tr>td{overflow-wrap:anywhere}"
+    assert rule in render.CSS
+    assert build(tmp_path / "now", render.CSS) == set()
+    assert ("H1", "mobile-light") in build(tmp_path / "old", render.CSS.replace(rule, ""))   # 直す前の CSS では横に送られる

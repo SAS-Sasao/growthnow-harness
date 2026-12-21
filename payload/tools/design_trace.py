@@ -28,6 +28,7 @@
   uv run python tools/design_trace.py --gaps       # 足りない行だけ
   uv run python tools/design_trace.py --impl       # 機能ごとの実装できるかの点検の表
   uv run python tools/design_trace.py --check      # D19〜D21 の検査だけ（spec_check と同じ）
+  uv run python tools/design_trace.py --conflicts  # 同じ機能を受け持つ機能・バッチ・結合テストの扱いを並べる（D22。tools/design_conflicts.py）
 """
 from __future__ import annotations
 
@@ -343,6 +344,7 @@ def main(argv=None) -> int:
     ap.add_argument("--gaps", action="store_true")
     ap.add_argument("--impl", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--conflicts", action="store_true", help="同じ機能のエラーの扱い・トランザクションの単位・排他を並べる（D22）")
     ap.add_argument("--release")
     a = ap.parse_args(argv)
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -354,6 +356,10 @@ def main(argv=None) -> int:
         for lv, code, where, msg in res:
             print(f"{lv:5} {code} {where}: {msg}")
         return 1 if any(x[0] == "error" for x in res) else 0
+    if a.conflicts:
+        import design_conflicts
+        print(design_conflicts.markdown(design_conflicts.rows(repo), a.gaps))
+        return 0
     print(impl_markdown(impl_rows(repo), a.gaps) if a.impl else markdown(rows(repo), a.gaps))
     return 0
 

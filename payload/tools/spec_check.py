@@ -21,6 +21,9 @@
      D19〜D21（オーナー指摘 2026-12-21。tools/design_trace.py）: D19 要件が設計の部品に落ちていない / D20 落とし込みが粗い
      （要件の入出力の項目・例外が設計に無い・要件の文を写しただけ）/ D21 機能ごとの実装できるかの点検（型・入力の検査・
      決定表の中身・エラー・API の要求と応答・権限）
+     D22（2026-12-21 設計の独立レビュー。tools/design_conflicts.py）: 同じ機能を受け持つ機能・バッチ・結合テストの食い違い
+     （同じエラーコードで違う状態にする・トランザクションの単位が違う）と、段の排他のやり方が引く DP の決めに無い・「待つ」のに行を取らない・
+     DP が出すエラーのコードなのにその DP を引かない（警告。--release spec ではエラー）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
   TC テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」。設計の原本 functions.yaml がある案件だけ）:
@@ -805,6 +808,13 @@ def check_design_trace(repo: Repo, rep: Report, release: str | None):
     import design_trace
     for level, code, where, msg in design_trace.check(repo, release):
         rep.add(level, code, where, msg)
+
+
+def check_design_conflicts(repo: Repo, rep: Report, release: str | None):
+    """D22 同じ機能を受け持つ機能・バッチ・結合テストの食い違いと、段の排他と方式の DP の食い違い（tools/design_conflicts.py）。"""
+    import design_conflicts
+    for level, code, where, msg in design_conflicts.check(repo, release):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 
 def check_gherkin(repo: Repo, rep: Report, release: str | None):
@@ -1822,6 +1832,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     data_std.check(repo, rep, release)
     check_func_design(repo, rep, release)
     check_design_trace(repo, rep, release)
+    check_design_conflicts(repo, rep, release)
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep, release)
     check_test_trace(repo, rep, release)

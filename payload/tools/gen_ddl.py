@@ -5,6 +5,8 @@ AI を使わないプログラム。db/schema.sql は手で直さない（hooks 
 データ設計の標準（templates/standards/data.yaml。tools/data_std.py）に従い、全テーブルに共通カラム（作成日時・作成者・作成プログラム・
 更新日時・更新者・更新プログラム・版）を足し、履歴の持ち方が「履歴テーブル」のエンティティには {table}_history を作る
 （オーナー指摘 2026-12-21。エンティティの YAML には共通カラムを書かせない。書き忘れ・列の名前の揺れを無くすため）。
+番号の採り方（属性の numbering。汎用版 0.4.3）: シーケンスは CREATE SEQUENCE {table}_{column}_seq を表の前に出し、数の列は既定の値を nextval にする。
+採番の表（欠番を許さない番号）は案件のエンティティとして作らせ、列のコメントに採番の表と番号の種類（{table}.{column}）を書く。
 スキーマの版（db/migrations/）を差分から作る道具は未決（GrowthNow の N15）なので、ここでは作らない。
 
   python tools/gen_ddl.py          # db/schema.sql を書く
@@ -89,6 +91,24 @@ def _default(a: dict) -> str:
     return f" DEFAULT {d}" if d else ""
 
 
+def _fmt(nb: dict) -> str:
+    f = str(nb.get("format") or "").strip().replace("'", "''")
+    return f"（{f}）" if f else ""
+
+
+def _numbering_note(e: dict, a: dict, by_id: dict) -> str:
+    """列のコメントに番号の採り方を足す（シーケンスの名前か、採番の表のテーブルと番号の種類）。"""
+    nb = data_std.numbering_of(a)
+    if nb.get("way") == "シーケンス":
+        return f"。シーケンス {data_std.sequence_name(e, a)} から取る{_fmt(nb)}"
+    if nb.get("way") == "採番の表":
+        ref = by_id.get(str(nb.get("table") or "")) or next((x for x in by_id.values() if x.get("name") == nb.get("table")), None)
+        if ref is None:
+            raise ValueError(f"{e['id']}.{a['column']} の採番の表 {nb.get('table')} が無い")
+        return f"。採番の表 {ref['table']} の番号の種類 {e['table']}.{a['column']} の行を取って足す（欠番を出さない）{_fmt(nb)}"
+    return ""
+
+
 def _history(h: dict) -> list[str]:
     """履歴テーブル: 履歴番号（自動で振る）・操作・元の列・共通カラム。外部キーは付けない（元の行が消えても残す）。"""
     t = h["table"]
@@ -122,10 +142,19 @@ def _table(e: dict, attributes: list[dict], by_id: dict) -> list[str]:
     if e.get("tenant"):
         cols.append("  tenant_id varchar(36) NOT NULL")
     pks = []
+    seqs = []
     for a in attributes:
         typ, enum = sql_type(a["type"])
         null = " NOT NULL" if a.get("required") or a.get("pk") else ""
-        cols.append(f"  {a['column']} {typ}{null}{_default(a) if a.get('_common') else ''}")
+        nb = data_std.numbering_of(a)
+        dflt = _default(a) if a.get("_common") else ""
+        if nb.get("way") == "シーケンス":
+            seq = data_std.sequence_name(e, a)
+            seqs.append(f"CREATE SEQUENCE {seq};")
+            seqs.append(f"COMMENT ON SEQUENCE {seq} IS '{a['name']}{_fmt(nb)}';")
+            if typ in ("integer", "bigint"):
+                dflt = f" DEFAULT nextval('{seq}')"
+        cols.append(f"  {a['column']} {typ}{null}{dflt}")
         if a.get("pk"):
             pks.append(a["column"])
         if a.get("unique"):
@@ -137,11 +166,12 @@ def _table(e: dict, attributes: list[dict], by_id: dict) -> list[str]:
             if ref_e not in by_id:
                 raise ValueError(f"{e['id']}.{a['column']} の外部キー先 {ref_e} が無い")
             cons.append(f"  CONSTRAINT {t}_{a['column']}_fk FOREIGN KEY ({a['column']}) REFERENCES {by_id[ref_e]['table']} ({ref_c})")
-        comments.append(f"COMMENT ON COLUMN {t}.{a['column']} IS '{a['name']}';")
+        comments.append(f"COMMENT ON COLUMN {t}.{a['column']} IS '{a['name']}{_numbering_note(e, a, by_id)}';")
     if pks:
         key = (["tenant_id"] if e.get("tenant") else []) + pks
         cons.insert(0, f"  CONSTRAINT {t}_pk PRIMARY KEY ({', '.join(key)})")
     lines.append(f"-- {e['id']} {e['name']}")
+    lines += seqs
     lines.append(f"CREATE TABLE {t} (")
     lines.append(",\n".join(cols + cons))
     lines.append(");")

@@ -77,6 +77,18 @@ def _files(full: bool = True):
         "          - {name: 状態, column: status,")
     if not full:
         return files
+    # 段 4 の「受注番号は採番の表から取る」に合わせ、番号の採り方と採番の表を置く（D18。汎用版 0.4.3）
+    files["specs/design/main/entities/EN-001.yaml"] = files["specs/design/main/entities/EN-001.yaml"].replace(
+        "{name: 受注番号, column: order_no, type: string(20), pk: true}",
+        "{name: 受注番号, column: order_no, type: string(20), pk: true, numbering: {way: 採番の表, table: EN-003, format: 20 桁の連番（前ゼロ）}}")
+    files["specs/design/main/entities/EN-003.yaml"] = """
+        id: EN-003
+        name: 採番
+        table: number_counters
+        attributes:
+          - {name: 番号の種類, column: counter_kind, type: string(64), pk: true}
+          - {name: 次の値, column: next_value, type: bigint, required: true}
+    """
     files["docs/02-design/00-architecture/architecture.yaml"] = ARCH
     files["docs/02-design/01-functions/function-specs.yaml"] = SPECS
     fn = files["docs/02-design/01-functions/functions.yaml"]

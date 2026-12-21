@@ -25,6 +25,10 @@
      （同じエラーコードで違う状態にする・トランザクションの単位が違う）と、段の排他のやり方が引く DP の決めに無い・「待つ」のに行を取らない・
      DP が出すエラーのコードなのにその DP を引かない（警告。--release spec ではエラー）
      汎用版 0.4.3: 削除にした機能要件は置き換え先を見る（D19）・要件の例外は 1 件ずつ語で当てる（D20）
+     設計の文とデータ（汎用版 0.4.3。tools/data_std.py の check_refs）: D18 機能の段・バッチの手順・方式の異常とデータの保護に出る
+     「〜の表」（警告。--release spec でエラー）「〜の記録」（警告）がエンティティに無い・段の entity が無い・「シーケンス」「採番」と書いた番号に
+     番号の採り方が無い・CRUD の注記で表を先送りしている / D23 状態の遷移の行き止まり（終わりでない状態から人が動かす遷移が無い。
+     --release spec でエラー）・決定表の then の状態と理由が遷移と合わない（警告）/ D24 操作した人の列が利用者でなく社員などを指し、理由が無い（警告）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
   TC テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」。設計の原本 functions.yaml がある案件だけ）:
@@ -1834,6 +1838,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_function_details(repo, rep)
     check_business_groups(repo, rep)
     data_std.check(repo, rep, release)
+    data_std.check_refs(repo, rep, release)
     check_func_design(repo, rep, release)
     check_design_trace(repo, rep, release)
     check_design_conflicts(repo, rep, release)

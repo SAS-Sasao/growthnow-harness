@@ -38,7 +38,8 @@ color: orange
 
 ## 終わりの条件
 - 書いた後に `uv run python tools/spec_check.py` を自分で回し、**自分が書いたファイルのエラーを 0 件**にしてから返す（他の担当のファイルのエラーは返答に書くだけで直さない）
-- U1・U2 が 0 件。TC1〜TC3（`uv run python tools/test_trace.py --check`）が 0 件か、残したものの理由を返答に書く
+- U1・U2 が 0 件。TC1〜TC6（`uv run python tools/test_trace.py --check`）が 0 件か、残したものの理由を返答に書く（TC4 の回答待ちの一覧は残ってよい）
+- 期待値が問合せの回答待ち（推す案で書いた）ケースとパターンには `pending: INQ-NNN`（問合せの候補なら C-XX-NN）を書く。合否から外して `--pending` の一覧に出る。回答が出たら期待値を直して外す
 - `templates/checklists/test-design.yaml`（テストの点検表）の `check: 人` の項目を自分で読んで点検し、点検の結果を返答に書く
 
 ## 返し方

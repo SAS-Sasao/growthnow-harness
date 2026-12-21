@@ -1,4 +1,4 @@
-"""test_trace（テストの側の点検。TC1〜TC3）のテスト。オーナー指摘 2026-12-21「テストも同様だよ！」。
+"""test_trace（テストの側の点検。TC1〜TC6）のテスト。オーナー指摘 2026-12-21「テストも同様だよ！」。
 
 架空の小さな案件で、要件と設計の部品 → 総合・結合・単体のテストの表と、抜け・異常系・書き方の検査を確かめる。
 """
@@ -197,7 +197,7 @@ def test_spec_check_から呼ばれる(tmp_path):
 def test_点検表は機械で見る項目の検査の記号を持つ():
     d = yaml.safe_load((ROOT / "templates/checklists/test-design.yaml").read_text(encoding="utf-8"))
     checks = {i.get("check") for i in d["items"] if i.get("check")}
-    assert {"TC1", "TC2", "TC3", "人"} <= checks <= {"TC1", "TC2", "TC3", "人", "D6", "U1", "Z2"}
+    assert {"TC1", "TC2", "TC3", "TC4", "TC5", "TC6", "人"} <= checks <= {"TC1", "TC2", "TC3", "TC4", "TC5", "TC6", "人", "D6", "U1", "Z2"}
     aspects = " ".join(i["name"] for i in d["items"])
     assert all(a in aspects for a in TT.ASPECTS if a != "正常")
 
@@ -215,3 +215,101 @@ def test_データの保護の決め_DP_を方式の横断として拾い_引く
     msgs = found(root, "TC2")
     assert any("DP-01" in m for m in msgs) and any("FN-002" in m and "排他の衝突" in m for m in msgs)
     assert not any("DP-02" in m for m in msgs)   # 二重登録は結合テストの P3 で確かめている
+
+
+# ---------------------------------------------------------------- TC4〜TC6（汎用版 0.4.3。試しの案件の独立レビュー R3-01・R3-03）
+INQ = {"items": [{"id": "INQ-010", "question": "与信は税抜で比べるか", "status": "下書き"},
+                 {"id": "INQ-011", "question": "マスタに無い商品は拒否か保留か", "status": "反映済み"}]}
+
+
+def test_回答待ちの期待値に印が無いと言い_印があれば一覧にする(tmp_path):
+    units = copy.deepcopy(UNITS)
+    units["items"][2]["expected"] = "1 件（INQ-010 の回答待ち。推す案の値）"
+    root = make(tmp_path, **{"specs/unit/main/order.yaml": units, f"{R}/shared/inquiries.yaml": INQ})
+    msgs = found(root, "TC4")
+    assert len(msgs) == 1 and "UT-003" in msgs[0] and "pending: INQ-010 と書く" in msgs[0]
+    assert all(lv == "warn" for lv, c, _w, _m in TT.check(repo(root), "spec") if c == "TC4")   # 設計の承認でも警告のまま
+    # 印を付けると、問合せごとの一覧（合否から外す）になる。シナリオの pending は全部のパターンに効く
+    units["items"][2]["pending"] = "INQ-010"
+    its = copy.deepcopy(ITS)
+    its["items"][0]["patterns"][0]["pending"] = ["INQ-010"]
+    root = make(tmp_path, **{"specs/unit/main/order.yaml": units, f"{R}/shared/inquiries.yaml": INQ, f"{D}/06-tests/integration-tests.yaml": its})
+    msgs = found(root, "TC4")
+    assert len(msgs) == 1 and "INQ-010 の回答待ちのテストが 2 件" in msgs[0] and "UT-003" in msgs[0] and "IT-01 P1" in msgs[0]
+    md = TT.pending_markdown(TT.tests_of(repo(root)), TT._inquiries(repo(root)))
+    assert "| INQ-010 | 下書き |" in md and "UT-003" in md
+    its["pending"] = "INQ-010"
+    its["items"][0]["pending"] = "INQ-010"
+    assert all(t["pending"] == ["INQ-010"] for t in TT.tests_of(repo(make(tmp_path, **{f"{D}/06-tests/integration-tests.yaml": its}))) if t["level"] == "T03")
+
+
+def test_回答の出た問合せ_一覧に無い問合せ_形の違う印を言う(tmp_path):
+    units = copy.deepcopy(UNITS)
+    units["items"][0]["pending"] = "INQ-011"
+    units["items"][1]["pending"] = "INQ-099"
+    units["items"][2]["pending"] = "あとで"
+    msgs = found(make(tmp_path, **{"specs/unit/main/order.yaml": units, f"{R}/shared/inquiries.yaml": INQ}), "TC4")
+    assert any("INQ-011 は反映済み" in m and "pending を外す" in m for m in msgs)
+    assert any("INQ-099 が問合せの一覧に無い" in m for m in msgs)
+    assert any("「あとで」が問合せの ID" in m for m in msgs)
+
+
+RULE2 = {"id": "RL-02", "name": "受注確定の判定", "rules": [
+    {"id": "R1", "when": "商品がマスタに無いか販売終了の明細がある", "then": "受注の全部の明細を保留にする"},
+    {"id": "R2", "when": "R1 に当たらない", "then": "受注の全部の明細を確定にする"}]}
+ENT = {"id": "EN-001", "name": "受注", "states": {"transitions": [{"from": "（始まり）", "to": "保留"}, {"from": "（始まり）", "to": "確定"},
+                                                                {"from": "保留", "to": "確定"}]}}
+
+
+def _conflict_case(tmp_path, pending=None):
+    funcs = copy.deepcopy(FUNCS)
+    funcs["items"][0]["rules"] = ["RL-01", "RL-02"]
+    units = copy.deepcopy(UNITS)
+    units["items"] += [
+        {"id": "UT-010", "target": {"module": "MD-02", "function": "decide"}, "fn": ["FN-001"], "from": "RL-02#R1",
+         "input": {"商品": "販売終了の商品"}, "expected": "全部の明細が保留になる"},
+        {"id": "UT-011", "target": {"module": "MD-02", "function": "decide"}, "fn": ["FN-001"], "from": "RL-02#R1",
+         "input": {"商品": "販売終了の商品 2 行"}, "expected": "2 行とも保留（理由 マスタ未登録）"},
+        {"id": "UT-012", "target": {"module": "MD-01", "function": "register"}, "fn": ["FN-001"], "from": "API-001#NO_MASTER",
+         "input": {"商品": "ZZZ"}, "expected": "422 NO_MASTER を返し、受注は 0 件のまま"}]
+    if pending:
+        units["items"][-1]["pending"] = pending
+    return make(tmp_path, **{f"{D}/01-functions/functions.yaml": funcs, "specs/unit/main/order.yaml": units,
+                             "specs/design/main/rules/RL-02.yaml": RULE2, "specs/design/main/entities/EN-001.yaml": ENT,
+                             f"{R}/shared/inquiries.yaml": INQ})
+
+
+def test_同じ規則を引く単体テストの期待する状態の食い違いを言う(tmp_path):
+    # UT-012 は from が API のエラーだが、機能 FN-001 のエラー NO_MASTER の when「商品がマスタに無い」が RL-02 の R1 の when に重なる
+    msgs = found(_conflict_case(tmp_path), "TC5")
+    assert len(msgs) == 1
+    m = msgs[0]
+    assert "「受注確定の判定」の R1" in m and "保留（UT-010・UT-011）" in m and "NO_MASTER（UT-012〈機能 FN-001 のエラー NO_MASTER の when が重なる〉）" in m
+    # 回答待ちの印を付けた方は合否から外し、食い違いとして言わない
+    (tmp_path / "p").mkdir()
+    assert found(_conflict_case(tmp_path / "p", "INQ-010"), "TC5") == []
+
+
+def test_結合テストが設計に無いエラーとバッチだけにある扱いを期待すると言う(tmp_path):
+    its = copy.deepcopy(ITS)
+    pats = its["items"][0]["patterns"]
+    pats[1]["error"] = "NOT_IN_DESIGN"
+    pats.append({"id": "P6", "name": "権限の無い役割", "aspect": "権限", "error": "FORBIDDEN", "steps": ["倉庫の担当で登録する"], "input": ["倉庫の担当"],
+                 "expected": ["403 FORBIDDEN"]})
+    pats.append({"id": "P7", "name": "締め日区分の違う医療機関が属していると締めない", "aspect": "入力の誤り", "batches": ["BT-01"],
+                 "steps": ["締めを流す"], "input": ["締め日 2028-02-29"], "expected": ["請求は 0 件"]})
+    batches = {"items": [{"id": "BT-01", "name": "締め", "fn": ["FN-001"],
+                          "errors": [{"when": "法人一括の請求先に締め日区分の違う医療機関が属している", "action": "締めずに知らせる"}]}]}
+    arch = {"crosscutting": [{"topic": "エラーの扱い", "decision": "共通のコードは VALIDATION_ERROR・FORBIDDEN（403）"}]}
+    over = {f"{D}/06-tests/integration-tests.yaml": its, f"{D}/01-functions/batches.yaml": batches, f"{D}/00-architecture/architecture.yaml": arch}
+    msgs = found(make(tmp_path, **over), "TC6")
+    assert len(msgs) == 2
+    assert any("NOT_IN_DESIGN" in m and "設計に無い動き" in m for m in msgs)   # FORBIDDEN は方式の共通のコード
+    assert any("P7" in m and "バッチ BT-01" in m and "機能（FN-001）の errors に無い" in m for m in msgs)
+    # 機能に同じ扱いを足せば言わない。回答待ちの印のあるパターンも見ない
+    funcs = copy.deepcopy(FUNCS)
+    funcs["items"][0]["errors"].append({"code": "CLOSING_SKIPPED", "when": "法人一括の請求先に締め日区分の違う医療機関が属している"})
+    pats[1]["pending"] = "INQ-010"
+    over |= {f"{D}/01-functions/functions.yaml": funcs, f"{R}/shared/inquiries.yaml": INQ}
+    (tmp_path / "b").mkdir()
+    assert found(make(tmp_path / "b", **over), "TC6") == []

@@ -1,0 +1,211 @@
+# はじめに（全体の流れ・準備・案件の作り方）
+
+| 項目 | 内容 |
+|---|---|
+| 作成日 | 2026-12-21（旧 実行手順書から分割） |
+| 対象 | 汎用版（版は[改版履歴](./changelog.md)） |
+| 読む人 | 案件を始める PM |
+| 関連 | [手順書の入口](./runbook.md)・[汎用版ハーネスの設計](./harness-design.md) |
+
+この頁は、汎用版から案件のリポジトリを作り、`/pj` で AI のチームを動かし始めるまでをまとめる。チームごとの手順は、下の「チームの一覧と読む順」の各頁に分けてある。
+
+打つ場所は枠の見出しで分ける。**ターミナル**は Ubuntu（WSL 可）のシェルで打つもの（行頭の `$` は打たない）。**Claude Code** は、ターミナルで `claude` を起動した後の入力欄で打つもの（行頭の `>` は打たない）。枠の右上の「コピー」で、打つ文字だけを写せる。
+
+## このハーネスでできること
+
+- 汎用版から案件のリポジトリ（アプリ・インフラ）を作る（`/new-project`）
+- 案件のリポジトリの入口 `/pj` から、要件定義・設計・実装・インフラの AI のチームを順に動かす
+- 人が読む成果物（HTML・PowerPoint・Excel・Word）を原本の YAML から作り、GitHub Pages で読む
+- 人のフェーズゲート（要件の確認・設計の承認・受入）を越えないと、次のチームは動かない
+- 汎用版を直したら、案件のリポジトリへ PR で配る（`/sync-projects`。[汎用版の同期と Skill の一覧](./guide-ops.md)）
+
+## チームの一覧と読む順
+
+| 順 | 頁 | チーム | 状態 |
+|---|---|---|---|
+| 1 | この頁 | はじめに | 実装済み |
+| 2 | [PJ 管理チーム](./guide-pj.md) | 提案書・PJ 運営ガイドライン・PJ 計画・WBS と見積・計画の見直し | **未実装（現時点の案）**。見積の算出（`/estimate`）だけ今ある |
+| 3 | [要件定義チーム](./guide-req.md) | 要件定義書一式・人が読む成果物・壁打ち・取り込み | 実装済み |
+| 4 | [設計チーム](./guide-design.md) | 基本設計・詳細設計・テストの仕様・AI 用の設計書 | 実装済み |
+| 5 | [実装チーム](./guide-build.md) | 環境の用意・実装のループ・デプロイ・PoC | 実装済み（Actions は一度も動かしていない） |
+| 6 | [インフラ](./guide-infra.md) | インフラのリポジトリでの IaC・plan・反映 | 実装済み（Actions は一度も動かしていない） |
+| 7 | [マイグレーションチーム](./guide-migration.md) | 現行資産の解析・移行の照合・トレーサビリティマトリックス | **未実装（現時点の案）** |
+| 8 | [汎用版の同期・Skill の一覧・困ったとき](./guide-ops.md) | 汎用版の担当・全員 | 実装済み |
+
+順は案件を進める順である。PJ 管理チームは、決まっている範囲では要件定義チームより前に回す（[PJ 管理チームの頁](./guide-pj.md)）。
+
+## 入口のコマンド
+
+| 打つ場所 | コマンド | 何をするか |
+|---|---|---|
+| 汎用版のリポジトリ | `/new-project` | 案件のリポジトリを作る |
+| 案件のリポジトリ | `/pj` | 案件を回す入口。入口（初回・改訂・PoC・続き・壁打ち）と、どこまで進めるかを聞かれる |
+| 汎用版のリポジトリ | `/sync-projects` | 汎用版の改善を案件へ配る |
+
+## 全体の流れ
+
+| # | どこで | 誰が | 何をする | コマンド |
+|---|---|---|---|---|
+| 1 | 汎用版 | PM | 案件のリポジトリを作る | `/new-project` |
+| 2 | 案件（アプリ） | PM | 要件定義を回す | `/pj`（入口: 初回、範囲: 要件定義まで） |
+| 3 | 案件（アプリ） | PM | 要件定義が一通りできたかを確かめる（足りなければ設計チームは止まる）。客先の承認の記録を残したいときだけタグ `req/vN` を打つ（任意） | `spec_check.py --ready design`（タグは Actions の `req-release`） |
+| 4 | 案件（アプリ） | 設計の担当 | 設計を回す | `/pj`（範囲: 設計まで） |
+| 5 | GitHub | PM・業務の担当 | 設計を承認し、仕様書を凍結する（タグ `spec/vN`） | Actions の `spec-release` |
+| 6 | 案件（アプリ） | Actions | 環境を用意し、実装のループを回す | Issue にラベル `loop:run` |
+| 7 | 案件（インフラ） | インフラの担当 | 環境を作り、反映する | `/infra-team` |
+| 8 | GitHub | PM | 受入（E2E のエビデンスを見て PR を承認する） | PR の承認 |
+| 9 | 案件 | PM | 回答・議事録が来たら直す（2 回目以降） | `/pj`（入口: 改訂） |
+| 10 | 汎用版 | 汎用版の担当 | 汎用版の改善を案件へ配る | `/sync-projects` |
+
+人のフェーズゲート（3・5・8）を越えないと、次のチームは動かない。タグを打てるのは workflow だけで、手で打つと hooks と設定が止める。
+
+## 準備
+
+### 手元
+
+| もの | 確かめ方 | 備考 |
+|---|---|---|
+| Ubuntu（WSL 可） | `uname -a` | 開発の既定は Ubuntu と Docker |
+| git・GitHub CLI | `gh auth status` | リポジトリを作る・PR を出すのに使う |
+| uv | `uv --version` | Python 3.12 と検査の道具を入れる |
+| Claude Code | `claude --version` | |
+| Docker | `docker compose version` | 実装の前に `env-engineer` が環境を作る |
+| Plugin `frontend-design` | `claude plugin install frontend-design@claude-plugins-official --scope project` | 案件のリポジトリを clone するたびに 1 回。設定で有効にしてあっても、手元に入れないと使えない |
+
+道具が揃っているかは、まとめて次で確かめられる。
+
+```bash 手元（どこでも）
+uname -a
+gh auth status
+uv --version
+claude --version
+docker compose version
+```
+
+案件のリポジトリを初めて開くときは、対話の `claude` を 1 回起動し、フォルダを信頼するかの確認で「信頼する」を選ぶ。信頼していないフォルダでは、ヘッドレス（`claude -p`）のとき `.claude/settings.json` の許可が無視される。
+
+```bash 案件のリポジトリ（clone した直後に 1 回）
+cd ~/{name}
+uv sync
+claude plugin install frontend-design@claude-plugins-official --scope project
+claude                                  # 起動したら「信頼する」を選び、/exit で抜ける
+```
+
+**ヘッドレス（`claude -p`）でチームを回すとき**は、先に上の手順で一度対話で開いて信頼しておくか、`--allowedTools` に `.claude/settings.json` の許可と同じもの（少なくとも `git add`・`git commit`・`git push`・`gh pr create`）を渡す。信頼していないフォルダでは許可（`permissions.allow`）だけが無視され、hooks は動くので、検査や生成は進んでも最後のコミットで権限の確認が出て止まる。ヘッドレスでは答える人がいない。
+
+- 実例（2026-12-21、試しの案件の設計チームの初回）: 段 1〜7 とレビューは終わったが、`git add` が権限の確認で止まり、実行の記録の結果が「止めた（人を呼ぶ）」・PR が無しになった（設計の中身で止まったのではない。コミット・push・draft の PR は後から別に出した）
+
+```bash 案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき）
+timeout 10800 claude -p "{頼むこと}" --permission-mode acceptEdits --max-turns 400 \
+  --allowedTools "Bash(uv run python tools/*)" "Bash(git add *)" "Bash(git commit *)" "Bash(git push origin *)" "Bash(gh pr create *)"
+```
+
+### Agent Teams（使うときだけ）
+
+手元だけの設定 `.claude/settings.local.json`（Git に入れない）に書く。
+
+```json .claude/settings.local.json
+{ "env": { "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1" } }
+```
+
+使わないときは、チームの Skill が同じ名前の Subagent を順に呼んで動く。
+
+### GitHub の secret と変数
+
+| 名前 | 種類 | どこで | 何に使う |
+|---|---|---|---|
+| `CLAUDE_CODE_OAUTH_TOKEN` | secret | アプリ | 実装のループ（`build-loop`）。手元で `claude setup-token` を実行して作る |
+| `VERCEL_TOKEN` | secret | アプリ・インフラ | PoC の反映（名前は仮） |
+| `VERCEL_ORG_ID`・`VERCEL_PROJECT_ID` | 変数 | アプリ | PoC の反映（名前は仮） |
+| `NEON_API_KEY` | secret | アプリ・インフラ | PoC の DB（名前は仮） |
+| `NEON_PROJECT_ID` | 変数 | アプリ | PoC の DB（名前は仮） |
+| AWS のロールの ARN | 変数 | インフラ | OIDC で AWS に入る。長期の鍵は置かない |
+| `AWS_DEPLOY_ROLE_ARN` | 変数（environment `production`） | アプリ | 実装チームのデプロイのモード `aws`（workflow `deploy`）が OIDC で引き受けるデプロイのロール（名前は仮。環境の記録の `github` で変えられる） |
+| environment `poc`・`production` | 環境 | アプリ | workflow `deploy` の PoC・AWS の job。`production` は人の承認 |
+| environment `production` | 環境 | インフラ | AWS への反映の前に、人の承認を求める |
+
+## 案件のリポジトリを作る（`/new-project`）
+
+汎用版のリポジトリで `claude` を起動し、`/new-project` を実行する。聞かれるのはメタ情報だけで、要件の中身は聞かれない（それは案件のリポジトリの `/pj` で聞かれる）。
+
+```bash 汎用版のリポジトリ
+git clone https://github.com/SAS-Sasao/growthnow-harness.git ~/growthnow-harness   # 初回だけ
+cd ~/growthnow-harness
+git pull
+uv sync
+claude
+```
+
+```claude 汎用版のリポジトリ
+/new-project
+```
+
+| 問い | 選択肢（先頭が既定） |
+|---|---|
+| リポジトリ名 | `{案件}-app` の形（owner は既定 `SAS-Sasao`） |
+| 公開範囲 | 非公開 / 公開。公開なら、顧客名と実際の案件の情報は入れない |
+| 案件の型 | standard（新規・フルスクラッチ）/ migration（既存システムの置き換え） |
+| インフラのリポジトリ | 後で作る / 同時に作る（`{名前}-infra`） |
+| 文書を Pages に出すか | 出さない（非公開なら推す）/ 出す（公開なら推す）。非公開でも Pages のサイトは公開になることがある |
+| 案件の名前・発注元の呼び方・clone 先 | 自由入力（顧客は記号を推す） |
+
+答えを復唱したあと、まず dry-run で、作る場所・配るファイルの件数・置き換える値を見せる。よければ実行する。
+
+出来るもの:
+- GitHub のリポジトリ（トピック `growthnow-project` 付き）と、ラベル（`team:*`・`gate:*`・`loop:*` など）
+- 担当・Skill・hooks・検査・Actions 一式と、案件の情報を入れた `CLAUDE.md`・`project.yaml`
+- `.harness/lock.yaml`（どの版の汎用版から作ったかと、配ったファイルの記録。手で直さない）
+
+コマンドで直接作るときの形:
+
+```bash 汎用版のリポジトリ
+uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibility private --pages off \
+  --dest ~/ --var PROJECT_NAME={案件の名前} --var CUSTOMER={発注元の呼び方} \
+  --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run
+```
+
+## 案件を回す（`/pj`）
+
+案件のリポジトリで `claude` を起動し、`/pj` を実行する。ここからの作業は、すべて案件のリポジトリのチームで行う。
+
+```bash 案件のリポジトリ
+cd ~/{name}
+git pull
+claude
+```
+
+```claude 案件のリポジトリ
+/pj
+```
+
+### 聞かれること
+
+| 問い | 選択肢（先頭が既定） | 既定の出し方 |
+|---|---|---|
+| 入口 | 初回 / 改訂 / PoC / 続き / 壁打ち | フェーズゲートのタグと原本の YAML が無ければ初回。選択肢は一度に 4 つまでなので、当てはまらないものを 1 つ外して出る（外れたものも「その他」に書けば選べる） |
+| どこまで進めるか | 要件定義まで / 設計まで / 実装まで / インフラまで | 前回の実行で止まったところの次 |
+| 環境 | PoC は Vercel + Neon / AWS まで作る / 作らない | 「インフラまで」のときだけ聞かれる |
+| 入力と上限 | 前回と同じ / パスを指定する | RFP・問合せの回答（Excel）・議事録のパス。実行時間の上限は**既定 180 分** |
+
+答えは `docs/00-project/runs/` に実行の記録として残り、次に起動したときの既定になる。引数で渡せば聞かれない。
+
+```claude 案件のリポジトリ
+/pj --mode 初回 --until req --input samples/rfp/xxx.md --limit 180
+```
+
+## 見本
+
+この頁の手順で作る案件の例が、試しの案件である。見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ `req/2026-12-19-medical-sales`、設計はブランチ `design/2026-12-21-first` にある。
+
+| ID | 名前 | 見本（GitHub のファイル画面） |
+|---|---|---|
+| — | 成果物一覧（入口） | [index.html（HTML のソース表示）](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/index.html)・[成果物一覧の Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/DOC-X01_%E6%88%90%E6%9E%9C%E7%89%A9%E4%B8%80%E8%A6%A7.xlsx) |
+
+`/new-project` が作る案件のリポジトリの中身（`CLAUDE.md`・`project.yaml`・`.harness/lock.yaml` など）の見本は、[試しの案件のリポジトリ](https://github.com/SAS-Sasao/growthnow-trial-app)で見られる。
+
+## 確かめていないこと
+
+- ヘッドレスで `--allowedTools` を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）
+- GitHub を実際に使う経路（`/new-project` でリポジトリを作る・`/sync-projects` で PR を出す）は、手元の偽のリポジトリでしか試していない
+- Agent Teams でチームメイトとして動かしたとき、hooks の入力に `agent_type` が入るか
+- 見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る。試しの案件の Pages の公開 URL は確かめていない

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>インフラ（インフラのリポジトリ） — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+nav{position:sticky;top:1.5rem;align-self:start;font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:.35rem 0}
+nav a{text-decoration:none;color:var(--text)}
+nav a:hover{color:var(--accent)}
+main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
+main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
+p,li{max-width:40em}
+table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
+code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+.docs{list-style:none;padding:0}
+.docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
+.docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
+.docs p{margin:.25rem 0 0;color:var(--muted)}
+main{min-width:0}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}nav{position:static}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
+.term-kind{font-weight:700;letter-spacing:.02em}
+.term-shell .term-kind{color:#8fb8de}
+.term-claude .term-kind{color:#e3b866}
+.term-where{color:#8b96a3}
+.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy:hover{border-color:#8b96a3;color:#fff}
+.term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
+.term-copy.done{color:#9fd3a6;border-color:#5d8f66}
+.term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
+.term code{background:none;padding:0;color:inherit;font-size:inherit}
+.term .ln{display:block;white-space:pre}
+.term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
+.term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
+.term .cont{padding-left:1.15em}
+.term .cm{color:#7d8794}
+.term .ph{color:#f0c987}
+.file{margin:1.25rem 0 1.5rem;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.file-bar{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--muted);background:var(--code)}
+.file-bar .term-copy{color:var(--muted);border-color:var(--rule)}
+.file pre{margin:0;border-radius:0}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:var(--muted);margin:-.5rem 0 1.5rem}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.legend .k-shell::before{background:#8fb8de}
+.legend .k-claude::before{background:#e3b866}
+@media print{.term-copy{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+<div class="toc">
+<ul>
+<li><a href="#s-このチームでできること">このチームでできること</a></li>
+<li><a href="#s-入口のコマンド">入口のコマンド</a></li>
+<li><a href="#s-段と担当">段と担当</a></li>
+<li><a href="#s-作る成果物">作る成果物</a></li>
+<li><a href="#s-手順">手順</a></li>
+<li><a href="#s-見本">見本</a></li>
+<li><a href="#s-確かめていないこと">確かめていないこと</a></li>
+</ul>
+</div>
+
+</nav>
+<main>
+<h1 id="s-インフラ-インフラのリポジトリ">インフラ（インフラのリポジトリ）</h1>
+<p>インフラのチームは、インフラのリポジトリで、アプリのリポジトリのインフラ設計を IaC にして plan のレビューと反映まで進める。この頁は、そのチームの手順をまとめる。</p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>作成日</td>
+<td>2026-12-21（旧 実行手順書から分割）</td>
+</tr>
+<tr>
+<td>対象</td>
+<td>汎用版（版は<a href="./changelog.html">改版履歴</a>）</td>
+</tr>
+<tr>
+<td>読む人</td>
+<td>インフラの担当・PM</td>
+</tr>
+<tr>
+<td>関連</td>
+<td><a href="./guide-design.html">設計チーム</a>・<a href="./guide-build.html">実装チーム</a>・<a href="./harness-design.html">ハーネスの設計 8</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="s-このチームでできること">このチームでできること</h2>
+<ul>
+<li>アプリのリポジトリのインフラ設計を写して、環境の設計（<code>infra.yaml</code>）と IaC を書く</li>
+<li>plan をセキュリティ・コスト・壊す変更の観点でレビューする</li>
+<li>PoC（Vercel + Neon）は反映・疎通まで進め、AWS は承認待ちまで進める</li>
+<li>反映と疎通の後に、アプリのリポジトリの環境の記録を直す PR を出す</li>
+<li>足りない道具（AWS CLI・Terraform・Vercel CLI・Neon CLI）を、署名を確かめて承認の後に入れる</li>
+</ul>
+<h2 id="s-入口のコマンド">入口のコマンド</h2>
+<table>
+<thead>
+<tr>
+<th>打つ場所</th>
+<th>コマンド</th>
+<th>備考</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>インフラのリポジトリ</td>
+<td><code>/infra-team</code></td>
+<td>最初に道具を確かめ、環境（PoC・AWS）と上限を聞かれる</td>
+</tr>
+<tr>
+<td>インフラのリポジトリ</td>
+<td><code>/infra-team --env aws</code></td>
+<td>AWS の環境を指定する</td>
+</tr>
+<tr>
+<td>インフラのリポジトリ</td>
+<td><code>tool_check.py</code></td>
+<td>道具の確かめと用意</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s-段と担当">段と担当</h2>
+<p>インフラのチームの担当は次のとおり（<a href="./harness-design.html">ハーネスの設計 8</a> から移した表）。</p>
+<table>
+<thead>
+<tr>
+<th>担当</th>
+<th>やること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>infra-architect</code></td>
+<td>アプリのリポジトリのインフラ設計（設計チームの原本。DOC-I02・I11・I12）を写して、環境の設計（<code>infra.yaml</code>。出典はインフラ設計の行の ID）を書く。値を新しく決めない。人が読む設計書は作らない（2026-12-20 オーナー決定）。PoC は Vercel + Neon、本番は AWS</td>
+</tr>
+<tr>
+<td><code>iac-engineer</code></td>
+<td>IaC を書く（<code>envs/</code>・<code>modules/</code>）。何で書くかは cc-sier の N41 で未決のため、Terraform を仮置きにする</td>
+</tr>
+<tr>
+<td><code>infra-reviewer</code></td>
+<td>plan の差分を、セキュリティ・コスト・壊す変更の観点で見る（読むだけ）</td>
+</tr>
+<tr>
+<td><code>deploy-engineer</code></td>
+<td>workflow を書き、反映の結果を確かめる（疎通・ヘルスチェック）。疎通の後に、アプリのリポジトリの環境の記録に書く行を作る</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s-作る成果物">作る成果物</h2>
+<ul>
+<li>人が読むインフラの設計書は、アプリのリポジトリの <code>deliverables/60-infra/</code>（設計チームが作る。<code>DOC-I01</code> インフラ方針書・<code>DOC-I02</code> インフラ設計書・<code>DOC-I11</code> 環境一覧・<code>DOC-I12</code> パラメータシート）</li>
+<li>インフラのリポジトリに残すのは、IaC・plan のレビュー（PR）・実行と反映と疎通の記録（<code>docs/runs/</code>）だけ</li>
+<li>環境の記録（アプリのリポジトリの <code>docs/00-project/environments.yaml</code>）。反映と疎通の後に、インフラのチームが PR で書く</li>
+</ul>
+<h2 id="s-手順">手順</h2>
+<h3 id="s-インフラ-インフラのリポジトリ_1">インフラ（インフラのリポジトリ）</h3>
+<p>インフラのリポジトリで <code>/infra-team</code> を実行する。最初に道具を確かめ、そのあと環境（PoC は Vercel + Neon / AWS）と上限を聞かれる。</p>
+<p><strong>道具の確かめと用意</strong>（2026-12-20。<code>tools/tool_check.py</code>）: 足りない道具は、何を・どこから・どう確かめて・どこへ入れるかを見せて承認を求めてくる。承認したものだけ、sudo を使わずに利用者の場所（コマンドは <code>~/.local/bin</code>）へ入れる。人がいない実行（ヘッドレス）と Actions では入れずに止まる／版だけを見る。認証（<code>aws configure sso</code>・<code>vercel login</code>・<code>neon login</code>・トークン）は設定しないので、手元で要るときは人が用意する。</p>
+<table>
+<thead>
+<tr>
+<th>道具</th>
+<th>固定の版</th>
+<th>使う環境</th>
+<th>入れ方と確かめ方</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AWS CLI v2</td>
+<td>2.44.0</td>
+<td>aws</td>
+<td>版つきの zip（<code>awscli-exe-linux-{x86_64,aarch64}-2.44.0.zip</code>）の PGP の署名を、汎用版に入れた公開鍵（指紋 <code>FB5D B77F D5C1 18B8 0511 ADA8 A631 0ACC 4672 475C</code>。鍵の期限は 2027-07-01）で確かめ、<code>./aws/install -i ~/.local/aws-cli -b ~/.local/bin</code></td>
+<td>runner の image に入っている（入れずに版だけ見る）</td>
+</tr>
+<tr>
+<td>Terraform</td>
+<td>1.9.8（workflow の版と同じ）</td>
+<td>両方</td>
+<td><code>SHA256SUMS</code> の PGP の署名（HashiCorp の鍵。指紋 <code>C874 011F 0AB4 0511 0D02 1055 3436 5D94 72D7 468F</code>）と checksum を確かめ、<code>~/.local/share/terraform/1.9.8/</code></td>
+<td>workflow の setup-terraform が入れる</td>
+</tr>
+<tr>
+<td>Node.js</td>
+<td>22 以上</td>
+<td>poc</td>
+<td>入れない（人が nvm などで入れる）。Vercel CLI が 22 以上を求める</td>
+<td>見ない（インフラの workflow では使わない）</td>
+</tr>
+<tr>
+<td>Vercel CLI（npm の <code>vercel</code>）・Neon CLI（npm の <code>neonctl</code>。<code>neon</code> の名前も入る）</td>
+<td>69.5.1・9.22.2</td>
+<td>poc</td>
+<td><code>~/.local/share/infra-tools/npm</code> に npm で版を固定して入れ、<code>npm audit signatures</code>（registry の署名）が通ってから <code>~/.local/bin</code> につなぐ</td>
+<td>見ない（インフラの workflow では使わない）</td>
+</tr>
+</tbody>
+</table>
+<figure class="term term-shell" aria-label="ターミナル（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="python3 tools/tool_check.py check --env all">python3 tools/tool_check.py check --env all           <span class="cm"> # 足りなければ終了コード 1</span></span><span class="ln cmd" data-text="python3 tools/tool_check.py plan --env aws">python3 tools/tool_check.py plan --env aws            <span class="cm"> # 何をどこへ入れるか</span></span><span class="ln cmd" data-text="python3 tools/tool_check.py install --tool aws --yes">python3 tools/tool_check.py install --tool aws --yes  <span class="cm"> # 人が承認した後だけ</span></span></code></pre></figure>
+
+<p>公式の手順（2026-12-20 に原文を curl で確かめた）: AWS CLI https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html ・ https://docs.aws.amazon.com/cli/latest/userguide/getting-started-version.html ／ Terraform の確かめ方 https://developer.hashicorp.com/well-architected-framework/operational-excellence/verify-hashicorp-binary ／ Vercel CLI https://vercel.com/docs/cli ・ https://vercel.com/docs/cli/global-options ／ Neon CLI https://neon.com/docs/reference/cli-install ／ npm の署名の確かめ https://docs.npmjs.com/cli/v11/commands/npm-audit ／ runner の image https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md</p>
+<p>人が読むインフラの設計書は、アプリのリポジトリの <code>deliverables/60-infra/</code>（設計チームが作る）。インフラのリポジトリには、plan のレビュー（PR）と実行・反映・疎通の記録（<code>docs/runs/</code>）だけが残る。</p>
+<figure class="term term-shell" aria-label="ターミナル（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="cd ~/{name}-infra">cd ~/<span class="ph">{name}</span>-infra</span><span class="ln cmd" data-text="claude">claude</span></code></pre></figure>
+
+<figure class="term term-claude" aria-label="Claude Code（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/infra-team">/infra-team</span></code></pre></figure>
+
+<table>
+<thead>
+<tr>
+<th>環境</th>
+<th>AI が進めるところ</th>
+<th>人がやること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PoC（Vercel + Neon）</td>
+<td>アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 反映 → 疎通の確認 → アプリのリポジトリの環境の記録を直す PR</td>
+<td>PR を読んでマージする（両方のリポジトリ）</td>
+</tr>
+<tr>
+<td>AWS</td>
+<td>アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 承認待ちで止める（承認・反映の後に疎通と環境の記録の PR）</td>
+<td>environment <code>production</code> で承認する。環境の記録の PR をマージする</td>
+</tr>
+</tbody>
+</table>
+<p><code>terraform apply</code>・<code>terraform destroy</code>・<code>vercel --prod</code> は、手元では hooks が止める。反映は Actions だけが行う。IaC を何で書くかは GrowthNow の N41 で未決のため、Terraform を仮置きにしている。</p>
+<h2 id="s-見本">見本</h2>
+<p>見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ <code>req/2026-12-19-medical-sales</code>、設計はブランチ <code>design/2026-12-21-first</code> にある。</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>名前</th>
+<th>見本（GitHub のファイル画面）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DOC-I01</code></td>
+<td>インフラ方針書</td>
+<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx">PowerPoint</a></td>
+</tr>
+<tr>
+<td><code>DOC-I02</code></td>
+<td>インフラ設計書</td>
+<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
+</tr>
+<tr>
+<td><code>DOC-I11</code></td>
+<td>環境一覧</td>
+<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+</tr>
+<tr>
+<td><code>DOC-I12</code></td>
+<td>パラメータシート</td>
+<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88.xlsx">Excel</a></td>
+</tr>
+</tbody>
+</table>
+<p>インフラのリポジトリ（IaC・plan・反映の記録）の見本は無い（確かめていない）。</p>
+<h2 id="s-確かめていないこと">確かめていないこと</h2>
+<ul>
+<li>Actions の <code>build-loop</code>・<code>poc-deploy</code>・<code>infra-plan</code>・<code>infra-apply</code> は一度も動かしていない</li>
+<li>Terraform は手元に無く、<code>fmt</code>・<code>validate</code> を回していない。プロバイダの版と、Neon の公式プロバイダがあるかも確かめていない</li>
+<li>インフラ方針書・インフラ設計書・環境一覧・パラメータシートは、試しの案件の写しに架空の値を入れて描いただけ（LibreOffice と Chromium で見た。本物の PowerPoint・Excel では見ていない）。インフラのリポジトリがインフラ設計を写す手順と、環境の記録を直す PR を出す手順は動かしていない</li>
+<li>道具の用意（<code>tool_check.py install</code>）は、手元の仮の HOME（WSL の Ubuntu・x86_64）で 4 つとも入れて署名と版を確かめた。arm64・Mac・本物の HOME では試していない。Actions の <code>check --ci</code> は GitHub の上で動かしていない（setup-terraform の wrapper の出力で版を読めるかは未確認）</li>
+</ul>
+</main>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.closest('.term, .file');
+    var lines = Array.prototype.map.call(box.querySelectorAll('.ln'), function (l) { return l.getAttribute('data-text'); });
+    var text = lines.filter(function (t) { return t !== null; }).join('\n');
+    var done = function () { b.textContent = 'コピーした'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('done'); }, 1600); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove(); done(); }
+  });
+});
+</script>
+</body>
+</html>

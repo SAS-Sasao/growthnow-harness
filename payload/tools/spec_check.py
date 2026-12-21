@@ -21,6 +21,10 @@
      D19〜D21（オーナー指摘 2026-12-21。tools/design_trace.py）: D19 要件が設計の部品に落ちていない / D20 落とし込みが粗い
      （要件の入出力の項目・例外が設計に無い・要件の文を写しただけ）/ D21 機能ごとの実装できるかの点検（型・入力の検査・
      決定表の中身・エラー・API の要求と応答・権限）
+     設計の文とデータ（汎用版 0.4.3。tools/data_std.py の check_refs）: D18 機能の段・バッチの手順・方式の異常とデータの保護に出る
+     「〜の表」（警告。--release spec でエラー）「〜の記録」（警告）がエンティティに無い・段の entity が無い・「シーケンス」「採番」と書いた番号に
+     番号の採り方が無い・CRUD の注記で表を先送りしている / D23 状態の遷移の行き止まり（終わりでない状態から人が動かす遷移が無い。
+     --release spec でエラー）・決定表の then の状態と理由が遷移と合わない（警告）/ D24 操作した人の列が利用者でなく社員などを指し、理由が無い（警告）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
   TC テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」。設計の原本 functions.yaml がある案件だけ）:
@@ -1820,6 +1824,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_function_details(repo, rep)
     check_business_groups(repo, rep)
     data_std.check(repo, rep, release)
+    data_std.check_refs(repo, rep, release)
     check_func_design(repo, rep, release)
     check_design_trace(repo, rep, release)
     check_gherkin(repo, rep, release)

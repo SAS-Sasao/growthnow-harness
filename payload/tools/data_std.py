@@ -21,6 +21,9 @@
   D14 ER: 主キーが無い・外部キーの先のエンティティか列が無い（エラー）/ どのエンティティとも外部キーでつながらない（警告。理由は standalone）
   D15 規模の目安: 属性（共通カラムを除く）が目安より少ない・業務が使う概念のエンティティより論理のエンティティが少ない（警告。目安の根拠は標準のファイル）
 
+check_refs(repo, rep) は設計の文とデータの突き合わせ（汎用版 0.4.3）: D18 の続き（文に出る表・番号の採り方・CRUD の先送り）・
+  D23 状態の遷移（行き止まり・決定表との語の食い違い）・D24 操作した人の列の参照先。spec_check が check の後に呼ぶ。
+
 data_rows(repo) は要件 → データの落とし込みの行（概念のエンティティ → 論理のエンティティ、業務の状態 → 状態の列）を返す。
 設計チームの「要件が設計の部品のどれに落ちたか」の点検の表（night-design の担当）のデータの側で、D12 も同じ行から出す。
 
@@ -442,6 +445,327 @@ def _check_coverage(repo, out: _Out, ents: dict, by_name: dict, concepts: dict, 
             n_en = len({e for c in cids for e in covered.get(c, [])})
             out.warn("D15", dmw, f"業務 {bid}（{_s((bps.get(bid) or {}).get('name'))}）が使う概念のエンティティ {len(cids)} 個に対し、論理のエンティティが {n_en} 個"
                                  f"（無いもの: {'・'.join(_s(concepts[c].get('name')) + '（' + c + '）' for c in lack)}）。目安の根拠: {basis}")
+
+
+# ---------------------------------------------------------------- 設計の文とデータの突き合わせ（D18 の続き・D23・D24）
+# 汎用版 0.4.3（試しの案件の独立レビュー R1-03・R2-01・R2-02・R4-01・R4-02）。
+# - D18 機能のバックエンドの処理・バッチの手順・方式の異常とデータの保護の文に出る「〜の表」「〜の記録」がエンティティに無い /
+#   段の entity がエンティティに無い / 文で「シーケンス」「採番」と書いた番号の属性に numbering（番号の採り方）が無い /
+#   CRUD の注記で表を先送りしている（「この回では置いていない」など）
+# - D23 状態の遷移: 終わりの状態でないのに人が動かす遷移が無い（行き止まり）/ 決定表の then の状態と理由が遷移と合わない
+# - D24 操作した人の列の参照先（標準の actor の規則）
+NUMBERING_WAYS = ("シーケンス", "採番の表")
+NUMBER_NAME_RE = re.compile(r"(番号|番|ID|Id|No|NO|コード)$")
+SYSTEM_ACTORS = {"", "システム", "system", "バッチ", "自動"}
+_NAME_CH = r"[一-龥々〆ヵヶァ-ヴーA-Za-z0-9＿_ぁ-ゖ]"
+_PARTICLES = set("をはがにとでもへやのかたっだなるて、。・（）()「」 　")
+GENERIC_TAIL = {"記録", "結果", "情報", "履歴", "一覧", "状態", "番号"}   # 「受付の記録の表」は「受付の記録」で見る
+NOT_NAMES = {"本番", "元", "先", "親", "子", "各", "同じ", "この", "その", "別"}
+DEFER_RE = re.compile(r"この回では置いていない|いまは置かない|今は置かない|詳細設計で足す|後で足す|あとで足す")
+NEG_RE = re.compile(r"受けない|できない|せない|しない|拒否|ず[、。]|ない（")
+
+
+def _tail_name(text: str, end: int) -> str:
+    """text[:end] の末尾の名詞（漢字・カタカナ・英数字と送り仮名。助詞で止める）。"""
+    i = end
+    while i > 0 and re.fullmatch(_NAME_CH, text[i - 1]) and text[i - 1] not in _PARTICLES:
+        i -= 1
+    while i < end and "ぁ" <= text[i] <= "ゖ":   # 頭の平仮名（「だけ採番」の「け」）は名前に入れない
+        i += 1
+    return text[i:end]
+
+
+def named_tables(text: str) -> list[tuple[str, str, str]]:
+    """文の中の「X の表」「X の記録」。返す: [(X の候補〈最も長いもの〉, 短い候補, 'の表'|'の記録')]。
+    「受付の記録の表」は X =「受付の記録」の 1 件（中の「受付の記録」は数えない）。"""
+    out = []
+    for m in re.finditer(r"の(表|記録)", _s(text)):
+        if m.group(1) == "記録" and text[m.end():m.end() + 2] == "の表":
+            continue
+        x1 = _tail_name(text, m.start())
+        if not x1 or x1 in NOT_NAMES or len(x1) < 2:
+            continue
+        x = x1
+        j = m.start() - len(x1)
+        if x1 in GENERIC_TAIL and j > 0 and text[j - 1] == "の":
+            x0 = _tail_name(text, j - 1)
+            if x0:
+                x = x0 + "の" + x1
+        out.append((x, x1, "の" + m.group(1)))
+    return out
+
+
+def _known_names(ents: dict) -> set[str]:
+    names = set()
+    for e in ents.values():
+        for n in [e.get("name"), e.get("table"), e.get("id")] + list(e.get("aliases") or []):
+            if _s(n):
+                names.add(_s(n))
+                names.add(_norm(n))
+    return names
+
+
+def _is_known(x: str, names: set[str], kind: str = "の表") -> bool:
+    cands = [x, _norm(x)]                     # 「受付の記録の表」は「受付の記録」だけで探す（「記録」で操作記録に当てない）
+    if kind == "の記録":                       # 「連携の記録」は「連携記録」でも探す
+        cands += [_norm(x) + "記録"]
+    for c in cands:
+        if c in names:
+            return True
+        if any(len(n) >= 2 and c.endswith(n) for n in names):   # 「全部の受注明細」
+            return True
+        if len(c) >= 2 and any(n.endswith(c) for n in names):   # 「了承の記録」→ 短期限品了承
+            return True
+    return False
+
+
+def _entity_by_ref(ents: dict, ref: str) -> dict | None:
+    ref = _s(ref)
+    for eid, e in ents.items():
+        if ref in (eid, _s(e.get("name")), _s(e.get("table"))) or ref in [_s(a) for a in e.get("aliases") or []]:
+            return e
+    return None
+
+
+def numbering_of(a: dict) -> dict:
+    """属性の番号の採り方。numbering: シーケンス / {way: シーケンス|採番の表, table: EN-NNN, format: 番号の形, name: シーケンスの名前}。"""
+    n = a.get("numbering")
+    if isinstance(n, str):
+        return {"way": _s(n)} if _s(n) else {}
+    return dict(n) if isinstance(n, dict) else {}
+
+
+def sequence_name(e: dict, a: dict) -> str:
+    return _s(numbering_of(a).get("name")) or f"{_s(e.get('table'))}_{col_of(a)}_seq"
+
+
+def _texts(repo) -> list[tuple[str, str, str]]:
+    """設計の文: [(原本のパス, どこ〈FN-001 の段 3 など〉, 文)]。"""
+    out = []
+    fdoc = repo.d("functions.yaml") if hasattr(repo, "d") else {}
+    fpath = repo.dp("functions.yaml") if hasattr(repo, "dp") else "functions.yaml"
+    for f in (fdoc.get("items") if isinstance(fdoc, dict) else None) or []:
+        if not isinstance(f, dict):
+            continue
+        for k, st in enumerate((f.get("backend") or {}).get("steps") or [], 1) if isinstance(f.get("backend"), dict) else []:
+            if isinstance(st, dict):
+                out.append((fpath, f"{_s(f.get('id'))} の段 {k}", " ".join(_s(st.get(x)) for x in ("what", "detail"))))
+    bdoc = repo.d("batches.yaml") if hasattr(repo, "d") else {}
+    bpath = repo.dp("batches.yaml") if hasattr(repo, "dp") else "batches.yaml"
+    for b in (bdoc.get("items") if isinstance(bdoc, dict) else None) or []:
+        if isinstance(b, dict):
+            for k, line in enumerate(b.get("process") or [], 1):
+                out.append((bpath, f"{_s(b.get('id'))} の手順 {k}", _s(line)))
+    adoc = repo.d("architecture.yaml") if hasattr(repo, "d") else {}
+    apath = repo.dp("architecture.yaml") if hasattr(repo, "dp") else "architecture.yaml"
+    for x in (adoc.get("data_protection") if isinstance(adoc, dict) else None) or []:
+        if isinstance(x, dict):
+            out.append((apath, _s(x.get("id")), " ".join(_s(x.get(k)) for k in ("decision", "when"))))
+    return out
+
+
+def check_refs(repo, rep, release: str | None = None, std: dict | None = None) -> None:
+    """D18（設計の文とデータ）・D23（状態の遷移）・D24（操作した人の列）。spec_check から data_std.check の後に呼ぶ。"""
+    ents = getattr(repo, "entities", None) or {}
+    if not ents:
+        return
+    std = std or load_standard()
+    out = _Out(rep, release == "spec")
+    _check_named(repo, out, ents)
+    _check_numbering(repo, out, ents, tuple(_s(w) for w in (std.get("numbering") or {}).get("ways") or NUMBERING_WAYS))
+    _check_states(repo, out, ents)
+    _check_actors(out, ents, std)
+
+
+def _check_named(repo, out: _Out, ents: dict) -> None:
+    names = _known_names(ents)
+    cdoc = repo.d("crud.yaml") if hasattr(repo, "d") else {}
+    cdoc = cdoc if isinstance(cdoc, dict) else {}
+    for x in cdoc.get("not_tables") or []:
+        if isinstance(x, dict) and _s(x.get("name")):
+            names.add(_s(x.get("name")))
+            names.add(_norm(x.get("name")))
+    seen: dict[tuple[str, str], list[str]] = {}
+    paths: dict[tuple[str, str], str] = {}
+    for path, where, text in _texts(repo):
+        for x, _x1, kind in named_tables(text):
+            if not _is_known(x, names, kind):
+                seen.setdefault((x, kind), []).append(where)
+                paths.setdefault((x, kind), path)
+    for (x, kind), wheres in seen.items():
+        msg = (f"「{x}{kind}」がエンティティに無い（出てくる所: {'・'.join(dict.fromkeys(wheres))}）。"
+               "表ならエンティティにして列・キー・一意の制約を決め、CRUD に足す。表でない（文書・ログ）なら言い換えるか、crud.yaml の not_tables に名前と理由を書く")
+        (out.soft if kind == "の表" else out.warn)("D18", paths[(x, kind)], msg)
+    # 段の entity
+    fdoc = repo.d("functions.yaml") if hasattr(repo, "d") else {}
+    fpath = repo.dp("functions.yaml") if hasattr(repo, "dp") else "functions.yaml"
+    for f in (fdoc.get("items") if isinstance(fdoc, dict) else None) or []:
+        if not isinstance(f, dict) or not isinstance(f.get("backend"), dict):
+            continue
+        for st in f["backend"].get("steps") or []:
+            if isinstance(st, dict) and _s(st.get("entity")) and not _entity_by_ref(ents, st.get("entity")):
+                out.soft("D18", fpath, f"{_s(f.get('id'))} のバックエンドの処理の段が使う「{_s(st.get('entity'))}」がエンティティに無い（DDL に表ができない）")
+    # CRUD の注記の先送り（コメントも読む）
+    cpath = repo.dp("crud.yaml") if hasattr(repo, "dp") else ""
+    p = getattr(repo, "root", None)
+    if cpath and p is not None and (p / cpath).exists():
+        for n, line in enumerate((p / cpath).read_text(encoding="utf-8").splitlines(), 1):
+            m = DEFER_RE.search(line)
+            if m:
+                out.warn("D18", f"{cpath}:{n}", f"CRUD の注記で表を先送りしている（「{line.strip().lstrip('#- ').strip()}」）。"
+                                                 "詳細設計の後に表を足す段は無い。エンティティにするか、決めるのに要る問合せを起こして未決にする")
+
+
+def _check_numbering(repo, out: _Out, ents: dict, ways: tuple = NUMBERING_WAYS) -> None:
+    attrs_by_name: dict[str, list[tuple[dict, dict]]] = {}
+    for e in ents.values():
+        for a in attrs(e):
+            nb = numbering_of(a)
+            where = e.get("_file") or _s(e.get("id"))
+            if nb:
+                way = _s(nb.get("way"))
+                if way not in ways:
+                    out.err("D18", where, f"{_s(e.get('id'))}.{col_of(a)} の番号の採り方「{way}」は {'・'.join(ways)} のどれでもない")
+                elif way == "採番の表" and not _entity_by_ref(ents, nb.get("table")):
+                    out.err("D18", where, f"{_s(e.get('id'))}.{col_of(a)} は採番の表から取るが、採番の表のエンティティ（table）「{_s(nb.get('table'))}」が無い")
+                if _s(a.get("type")).startswith("string") and not _s(nb.get("format")):
+                    out.warn("D18", where, f"{_s(e.get('id'))}.{col_of(a)}（{_s(a.get('name'))}）は文字の番号なのに形（format: 桁・前ゼロ・年を含むか）が無い")
+            if a.get("fk") or not NUMBER_NAME_RE.search(_s(a.get("name"))):
+                continue
+            attrs_by_name.setdefault(_s(a.get("name")), []).append((e, a))
+    hits: dict[str, list[str]] = {}
+    paths: dict[str, str] = {}
+    gapless: set[str] = set()
+    for path, where, whole in _texts(repo):
+        for text in re.split(r"[。\n]", whole):
+            if "シーケンス" not in text and "採番" not in text:
+                continue
+            for nm, pairs in attrs_by_name.items():
+                if nm in text and not any(numbering_of(a) for _, a in pairs):
+                    hits.setdefault(nm, []).append(where)
+                    paths.setdefault(nm, path)
+                    if "採番" in text:
+                        gapless.add(nm)
+                elif nm in text and "採番" in text and all(_s(numbering_of(a).get("way")) == "シーケンス" for _, a in pairs if numbering_of(a)):
+                    out.warn("D18", path, f"{where} は「{nm}」を採番の表で取ると書くが、エンティティの番号の採り方はシーケンス（欠番が出る）")
+    for nm, wheres in hits.items():
+        e, _a = attrs_by_name[nm][0]
+        way = "採番の表" if nm in gapless else "シーケンス"
+        out.soft("D18", paths[nm], f"「{nm}」を文で{way}から取ると書いたが（{'・'.join(dict.fromkeys(wheres))}）、エンティティ {_s(e.get('id'))}（{_s(e.get('name'))}）の属性に"
+                                   f"番号の採り方（numbering: {way}）が無い。DDL にシーケンスも採番の表も出ない")
+
+
+def _person(by) -> bool:
+    b = _s(by)
+    return b not in SYSTEM_ACTORS and not re.match(r"^(BT|IF)-\d+", b)
+
+
+def _transitions(e: dict) -> list[dict]:
+    st = e.get("states")
+    return [t for t in (st.get("transitions") or []) if isinstance(t, dict)] if isinstance(st, dict) else []
+
+
+def _check_states(repo, out: _Out, ents: dict) -> None:
+    for eid, e in ents.items():
+        ts = _transitions(e)
+        if not ts:
+            continue
+        where = e.get("_file") or eid
+        st = e["states"]
+        starts = {_s(t.get("to")) for t in ts if _s(t.get("from")) in STATE_EDGE}
+        initial = {_s(st.get("initial"))} if _s(st.get("initial")) else (starts or {_s(ts[0].get("from"))})
+        waived = {_s(x.get("state")) for x in st.get("no_manual_end") or [] if isinstance(x, dict) and _s(x.get("reason"))}
+        outs: dict[str, list[dict]] = {}
+        for t in ts:
+            outs.setdefault(_s(t.get("from")), []).append(t)
+        for s0, os_ in outs.items():
+            # 始まりの状態（作ったその場でシステムが振り分ける）・終わりへ出る状態・理由つきで外した状態は見ない
+            if s0 in initial or s0 in waived or s0 in STATE_EDGE or any(_s(t.get("to")) in STATE_EDGE for t in os_):
+                continue
+            if all(not _person(t.get("by")) for t in os_):
+                to = "・".join(dict.fromkeys(_s(t.get("to")) for t in os_))
+                out.soft("D23", where, f"{eid}（{_s(e.get('name'))}）の状態「{s0}」は終わりの状態でないのに、出る遷移がシステムの {len(os_)} 本（{to}）だけで、"
+                                       "人が終わらせる（取り消す・打ち切る）遷移が無い。相手の応答が来ないと、この状態に残り続ける。"
+                                       "人の遷移（誰が・いつ・理由）を足すか、足さない理由を states.no_manual_end に書く")
+    # 決定表の then と遷移
+    words: dict[tuple, list[str]] = {}     # (エンティティ, 状態, 移る前, 理由の値) → [決定表 規則]
+    wpath: dict[tuple, str] = {}
+    for rid, r in (getattr(repo, "rules", None) or {}).items():
+        where = r.get("_file") or rid
+        for rule in r.get("rules") or []:
+            if not isinstance(rule, dict):
+                continue
+            when, then = _s(rule.get("when")), _s(rule.get("then"))
+            for eid, e in ents.items():
+                ts = _transitions(e)
+                if not ts:
+                    continue
+                states = list(dict.fromkeys([_s(t.get("from")) for t in ts] + [_s(t.get("to")) for t in ts]))
+                for key in _reason_gaps(when, then, eid, e, ts, states):
+                    words.setdefault(key, []).append(f"{rid} {_s(rule.get('id'))}")
+                    wpath.setdefault(key, where)
+                if _s(e.get("name")) and _s(e.get("name")) in when + then:
+                    _rule_pairs(out, where, f"{rid} {_s(rule.get('id'))}", when, then, eid, e, ts, states)
+    for (eid, target, src, v), rules in words.items():
+        e = ents[eid]
+        nm = next((_s(a.get("name")) for a in attrs(e) if _s(a.get("name")) == target + "理由"), target + "理由")
+        out.warn("D23", wpath[(eid, target, src, v)], f"{'・'.join(dict.fromkeys(rules))} は{_s(e.get('name'))}を「{target}」（{nm} {v}）にするが、{eid} の遷移（{src} → {target}）の"
+                                                      f"いつ（when）に「{v}」が無い（決定表と状態の遷移で語が食い違う。単体テストの仕様は遷移から作るので、ここが抜けるとテストも抜ける）")
+
+
+def _reason_gaps(when, then, eid, e, ts, states) -> list[tuple]:
+    """「{状態}理由」の属性の値が then に出たら、その状態へ入る遷移の when に同じ語があるか。返す: [(エンティティ, 状態, 移る前, 値)]。"""
+    out = []
+    for a in attrs(e):
+        nm = _s(a.get("name"))
+        target = nm[:-2] if nm.endswith("理由") else ""
+        if not target or target not in states or target not in then:
+            continue
+        froms = [s0 for s0 in states if s0 != target and s0 in when]
+        into = [t for t in ts if _s(t.get("to")) == target and (not froms or _s(t.get("from")) in froms)]
+        for v in _enum_values(a):
+            if v and v in then and into and not any(v in _s(t.get("when")) for t in into):
+                out.append((eid, target, "・".join(dict.fromkeys(_s(t.get("from")) for t in into)), v))
+    return out
+
+
+def _rule_pairs(out, where, label, when, then, eid, e, ts, states) -> None:
+    """今の状態（when）→ 移る先（then）の遷移があるか。決定表がそのエンティティの名前を出すときだけ・否定の then は見ない。"""
+    if NEG_RE.search(then):
+        return
+    pairs = {(_s(t.get("from")), _s(t.get("to"))) for t in ts}
+    froms = [s0 for s0 in states if s0 in when and not any(s0 != x and s0 in x and x in when for x in states)]
+    tos = [s1 for s1 in states if s1 in then]
+    for s0 in froms:
+        for s1 in tos:
+            if s0 != s1 and (s0, s1) not in pairs:
+                out.warn("D23", where, f"{label} は「{s0}」の{_s(e.get('name'))}を「{s1}」にすると読めるが、{eid} の状態の遷移に {s0} → {s1} が無い")
+
+
+def _check_actors(out: _Out, ents: dict, std: dict) -> None:
+    rule = std.get("actor_columns") or {}
+    if not isinstance(rule, dict):
+        return
+    user = _s(rule.get("entity"))
+    sfx = [_s(x) for x in rule.get("suffixes") or [] if _s(x)]
+    ue = next((e for e in ents.values() if _s(e.get("name")) == user), None)
+    if not (user and sfx and ue):
+        return
+    for eid, e in ents.items():
+        for a in attrs(e):
+            c = col_of(a)
+            if not any(c.endswith(x) for x in sfx):
+                continue
+            fk = _s(a.get("fk"))
+            if not fk:
+                if _s(a.get("type")).startswith("string"):
+                    out.warn("D24", e.get("_file") or eid, f"{eid}.{c}（{_s(a.get('name'))}）は操作した人の列なのに参照先（外部キー）が無い。{user}（{_s(ue.get('id'))}）を指す")
+                continue
+            ref = fk.split(".")[0]
+            if ref != _s(ue.get("id")) and not _s(a.get("actor_reason")):
+                re_ = ents.get(ref) or {}
+                out.warn("D24", e.get("_file") or eid, f"{eid}.{c}（{_s(a.get('name'))}）は操作した人の列なのに{_s(re_.get('name')) or ref}を指す。標準では{user}で持つ"
+                                                       f"（業務上の担当者〈承認者など〉を{_s(re_.get('name')) or ref}で持つなら理由を actor_reason に書く）")
 
 
 def main() -> int:

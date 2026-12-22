@@ -102,14 +102,21 @@ def test_文の中の呼び名は名詞だけを見て_動詞は見ない():
 
 
 def test_状態の値は動詞の形を業務の名詞にする():
-    assert naming.state_form("請求した") == ["請求確定", "請求済み"]
-    assert naming.state_form("出荷の指示を送った") == ["出荷指示確定", "出荷指示済み"]
-    assert naming.state_form("受け取った") == ["受信確定", "受信済み"]
+    assert naming.state_form("請求した") == ["請求確定", "請求済"]
+    assert naming.state_form("出荷の指示を送った") == ["出荷指示確定", "出荷指示済"]
+    assert naming.state_form("受け取った") == ["受信確定", "受信済"]
     assert naming.state_form("送り中") == ["送信中"]
     assert naming.state_form("出せた") == []   # 案は作れないが、指摘する
     assert naming.state_form("探している") == []
-    for ok in ("請求確定", "請求済み", "取り消し", "打ち切り", "未送信", "一部出荷", "（始まり）", "", None):
+    for ok in ("請求確定", "請求済", "取り消し", "打ち切り", "未送信", "一部出荷", "（始まり）", "", None):
         assert naming.state_form(ok) is None, ok
+
+
+def test_状態の値の済みは送り仮名なしの済にする():
+    assert naming.state_form("出荷済み") == ["出荷済"]
+    assert naming.state_form("入金済み") == ["入金済"]
+    assert naming.state_form("済み") == ["済"]
+    assert naming.state_form("消込済") is None
 
 
 def test_案件の表で例外にした値は指摘しない():
@@ -135,9 +142,9 @@ def test_spec_check_の_T4_状態と_T4_文は原本の場所ごとにまとめ�
     assert [i["where"].split("/")[-1] for i in state] == ["business-requirements.yaml", "EN-001.yaml", "SC-01.yaml"]
     assert all(i["level"] == "warn" and i["priority"] == "中" for i in state)
     msg = "\n".join(i["msg"] for i in state)
-    assert "業務 BP-01（受注）の状態の値が動詞の形（請求した→請求確定・請求済み）" in msg
-    assert "EN-001（受注）の状態の値が動詞の形（出荷した→出荷確定・出荷済み、請求した→請求確定・請求済み）" in msg
-    assert "受け付けた→受付確定・受付済み" in msg and state[2]["msg"].count("出荷した") == 0   # 画面はほかに無い値だけ
+    assert "業務 BP-01（受注）の状態の値が業務の名詞の形でない（請求した→請求確定・請求済）" in msg
+    assert "EN-001（受注）の状態の値が業務の名詞の形でない（出荷した→出荷確定・出荷済、請求した→請求確定・請求済）" in msg
+    assert "受け付けた→受付確定・受付済" in msg and state[2]["msg"].count("出荷した") == 0   # 画面はほかに無い値だけ
     text = [i for i in rep.items if i.get("rule") == "T4.文"]
     assert len(text) == 1 and text[0]["level"] == "info"
     assert "販売許可の確かめ→販売許可確認 1 か所" in text[0]["msg"] and "与信比べ→与信確認" in text[0]["msg"]

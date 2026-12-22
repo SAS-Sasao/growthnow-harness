@@ -4,9 +4,9 @@
 文（「注文を受ける」「〜を登録する」）や「〜の〜」の言い換え（「受注の受け付け」）にしない。説明の文は今の平易な書き方のまま。
 
 処理・確認・状態の呼び名も業務の漢語にする（2026-12-21）: 「販売許可の確かめ」→ 販売許可確認、「与信比べ」→ 与信確認、
-状態「請求した」→ 請求確定。和語と漢語の対の表は templates/standards/naming.yaml。
+状態「請求した」→ 請求確定、「出荷済み」→ 出荷済。和語と漢語の対の表は templates/standards/naming.yaml。
   T4      名前（下の条件）
-  T4.状態 状態の値（states・enum の値）が「〜した」「〜ている」の形か「を」を含む
+  T4.状態 状態の値（states・enum の値）が「〜した」「〜ている」の形か「を」を含む・「済み」で終わる
   T4.文   原本の文が、処理・確認を和語の名詞で呼んでいる（原本ごとに 1 件にまとめる）。動詞の形と「」の中（引用）は見ない
 
 spec_check の T4（警告）がこのモジュールを使う。誤検出を少なくするため、次のどれかに当たる名前だけを示す:
@@ -98,6 +98,8 @@ def state_form(value, rules: dict = DEFAULT_RULES) -> list[str] | None:
     fixed = (st.get("values") or {}).get(v)
     if fixed:
         return [str(fixed)]
+    if v.endswith("済み"):   # 「出荷済み」→「出荷済」（送り仮名なし。オーナー指示 2026-12-22）
+        return [v[:-1]]
     if not (v.endswith("た") or v.endswith("んだ") or v.endswith(("ている", "でいる", "ていない")) or "を" in v):
         return None
     sfx = [str(x) for x in st.get("suffixes") or []]
@@ -114,7 +116,7 @@ def state_form(value, rules: dict = DEFAULT_RULES) -> list[str] | None:
             return []
     else:
         return []
-    if head:   # 「出荷の指示を送った」→ 目的語（出荷指示）+ 確定・済み
+    if head:   # 「出荷の指示を送った」→ 目的語（出荷指示）+ 確定・済
         return [head + s for s in sfx]
     return [stem + s for s in sfx] if stem else []
 
@@ -290,7 +292,7 @@ def check_state_values(repo, rep, rules: dict) -> None:
             done.add((where, v))
             bad.append(f"{v}→{'・'.join(ideas)}" if ideas else v)
         if bad:
-            rep.warn("T4.状態", where, f"{label}の値が動詞の形（{'、'.join(bad)}）。業務の名詞（〜確定・〜済み）にする。"
+            rep.warn("T4.状態", where, f"{label}の値が業務の名詞の形でない（{'、'.join(bad)}）。動詞の形は〜確定・〜済、「済み」は「済」にする。"
                                        "状態を変えるときは、決定表・遷移・画面・テストの同じ値も直す")
 
 

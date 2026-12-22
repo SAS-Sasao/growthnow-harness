@@ -27,7 +27,7 @@ levels:
   T2: {level: 中, from: req, what: 候補のままの用語を要件で使っている, why: 言葉の意味が人の確定前で、読み手が迷う}
   T3: {level: 高, from: spec, what: 用語の対応するエンティティが設計に無い, why: 参照先が無い}
   T4: {level: 低, from: file, what: 業務・機能・画面などの名前が業務用語の複合名詞でない, why: 名前の書き方の揃い}
-  T4.状態: {level: 中, from: file, what: 状態の値が「〜した」などの動詞の形, why: 画面に出て DB に入る値で、実装の後で直すと決定表・遷移・テストまで直すことになる（オーナー指摘 2026-12-21）}
+  T4.状態: {level: 中, from: file, what: 状態の値が「〜した」などの動詞の形・「済み」の送り仮名, why: 画面に出て DB に入る値で、実装の後で直すと決定表・遷移・テストまで直すことになる（オーナー指摘 2026-12-21）}
   T4.文: {level: 低, from: file, what: 文の中の処理・確認の呼び名が和語（確かめ・比べ・当てはめ・突き合わせ）, why: 呼び名の揃いの問題で、意味は読める（オーナー指摘 2026-12-21）}
   B1: {level: 低, from: file, what: 問合せの blocks と行の inquiry・question が片方だけ, why: tools/inquiries.py link でそろう記録の揃え}
   Y4: {level: 高, from: file, what: 生きている行が削除にした行を指す, why: 参照先が無い}

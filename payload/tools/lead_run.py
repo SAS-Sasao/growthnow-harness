@@ -41,6 +41,7 @@ STATE = ".claude/state/lead"
 STOP = f"{STATE}/stop"
 LEAD_MARK = "[lead-guard]"       # hooks/_common.py と同じ
 STOP_LABEL = "lead:stop"
+LEAD_RECORDS = ("docs/00-project/lead", "docs/00-project/runs")
 FORBIDDEN = ("--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "bypassPermissions")
 TICK_LINE = re.compile(r"^LEAD_TICK:\s*(進んだ|待ちだけ|返事待ち|失敗)(?:[ \t]+(\S+))?", re.M)
 LIMIT_WORDS = re.compile(r"(usage|rate|session|weekly)[ -]limit|hit your limit|limit (will )?reset", re.I)
@@ -238,7 +239,9 @@ def freshen(root: pathlib.Path) -> str:
     if not LB.fetch(root, 60):
         return "origin を取得できなかった（手元が最新かは未確認）"
     default = (git("symbolic-ref", "--short", "refs/remotes/origin/HEAD") or "origin/main").removeprefix("origin/")
-    if git("status", "--porcelain", "--untracked-files=no"):
+    # 案件リードの記録は除く（起動の記録は tick の後に書き足すので、いつも変更中になる。早送りは記録を上書きする
+    # ときだけ git が断る）
+    if git("status", "--porcelain", "--untracked-files=no", "--", ".", *(f":(exclude){p}" for p in LEAD_RECORDS)):
         skipped = "作業中の変更があるので取り込まない。"
     else:
         skipped = ""
@@ -250,6 +253,25 @@ def freshen(root: pathlib.Path) -> str:
     if behind and behind != "0":
         return f"{skipped}origin/{default} より {behind} コミット遅れている（.claude/rules/git-start.md の手順で取り込む）"
     return ""
+
+
+def publish_records(root: pathlib.Path) -> str:
+    """最後の tick の後に道具が書き足した記録（起動の記録・止まったこと）を、記録の枝へ送る。
+    記録の枝にいないときは何もしない（作業の枝に記録を混ぜない）。知らせること（無ければ空）。"""
+    def git(*a: str):
+        return LB.sh(["git", *a], root, 60)
+
+    got = git("branch", "--show-current")
+    if not got or got[1].strip() != LB.RECORDS_BRANCH:
+        return f"記録は {LB.RECORDS_BRANCH} に送っていない（作業の木に残っている）"
+    paths = [p for p in LEAD_RECORDS if (root / p).exists()]
+    git("add", "--", *paths)
+    if (git("diff", "--cached", "--quiet", "--", *paths) or (1,))[0] == 0:
+        return ""
+    done = git("commit", "-q", "-m", "docs: 案件リードの起動の終わりの記録", "--", *paths)
+    if done and done[0] == 0:
+        done = git("push", "--quiet", "origin", LB.RECORDS_BRANCH)
+    return "" if done and done[0] == 0 else f"記録を {LB.RECORDS_BRANCH} に送れなかった（作業の木に残っている）"
 
 
 def update_record(path: pathlib.Path, **changes) -> None:
@@ -266,7 +288,7 @@ def update_record(path: pathlib.Path, **changes) -> None:
 
 
 def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sleep=time.sleep, clock=time.monotonic,
-         labelled=stop_label, refresh=refresh_brief, fresh=freshen) -> dict:
+         labelled=stop_label, refresh=refresh_brief, fresh=freshen, publish=publish_records) -> dict:
     """tick を止める条件まで繰り返す。{kind, reason, ticks, usd, run_id}。"""
     limits = cfg["limits"]
     prices = UR.load_prices(root / UR.PRICES)
@@ -364,6 +386,8 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
                   ended=dt.datetime.now().astimezone().isoformat(timespec="seconds"))
     if kind not in QUIET:
         LB.add_inbox(root, "止まったこと", f"案件リードを止めた: {reason}", refs=[run_id], run_stop=True)
+    if ticks and (note := publish(root)):
+        print(f"lead_run: {note}", flush=True)
     return {"kind": kind, "reason": reason, "ticks": ticks, "usd": usd, "run_id": run_id}
 
 

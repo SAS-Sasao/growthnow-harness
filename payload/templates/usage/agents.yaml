@@ -1,0 +1,39 @@
+# 頁（usage）の担当の棒に添える「主な作業」の概要（全角 20 字程度まで）
+# summary は .claude/agents/{名前}.md の description と本文の役割を短くしたもの。from は、短くしたときの description の指紋
+# （sha256 の先頭 12 桁）。定義の description が変わると指紋が合わなくなり、頁では「概要なし」になってテストが落ちる。
+# 落ちたら summary を見直して from を直す（今の指紋は、テストの失敗の文に出る）
+lead: 統括（計画・割り振り・まとめ）
+agents:
+  biz-analyst: {summary: "業務要件と業務フローの作成", from: "64bbcb95c29b"}
+  data-architect: {summary: "データモデルと移行の設計", from: "2654e1091586"}
+  design-reviewer: {summary: "設計書を観点ごとに採点", from: "16966acd7c28"}
+  doc-visualizer: {summary: "章ごとの図の作成と確認", from: "5f5ed0869ab7"}
+  env-engineer: {summary: "開発環境の構築と疎通確認", from: "c8ce9fcf948f"}
+  estimator: {summary: "工数と金額の見積の案", from: "d6af356e9cb7"}
+  evidence-reporter: {summary: "テスト結果のエビデンス整理", from: "243be52b0d4f"}
+  fr-analyst: {summary: "機能要件と画面一覧の抽出", from: "bf2bb4f4c6d1"}
+  function-designer: {summary: "機能の処理・決定表・バッチの設計", from: "561e125981c5"}
+  implementer: {summary: "テストが通るコードの実装", from: "3f18a11cf079"}
+  infra-planner: {summary: "インフラの方針と設計", from: "4b3a64ff2991"}
+  interface-designer: {summary: "外部 IF と API の設計", from: "84038c74864b"}
+  migration-planner: {summary: "移行計画の作成", from: "f91bd463847d"}
+  module-designer: {summary: "モジュール構成とクラスの設計", from: "69587c7acb6d"}
+  nfr-analyst: {summary: "非機能要件の目標値と測り方", from: "28c3d2e6fa6f"}
+  pm-planner: {summary: "PJ 計画と日程の作成", from: "a0ee59e87f0a"}
+  poc-builder: {summary: "発注元に見せる試作の実装", from: "1a90f617aac3"}
+  release-engineer: {summary: "Actions の定義の修正", from: "a1badfa01688"}
+  req-elicitor: {summary: "RFP・議事録から要望を整理", from: "f6c4ee4c0665"}
+  req-reviewer: {summary: "要件定義書を観点ごとに採点", from: "3f425cfd50ce"}
+  review-quality: {summary: "コードの保守性と規約の確認", from: "2a8e4d0867b7"}
+  review-security: {summary: "コードのセキュリティの確認", from: "93d201b0997e"}
+  review-spec: {summary: "コードと仕様の一致の確認", from: "2587bb157618"}
+  risk-manager: {summary: "課題とリスクの管理表の作成", from: "4b4544b33d0d"}
+  scope-analyst: {summary: "対象・対象外・未決の切り分け", from: "cd4e3c06ba08"}
+  spec-challenger: {summary: "仕様の抜けと矛盾の指摘", from: "cb4cb2e6321b"}
+  spec-writer: {summary: "受け入れシナリオの作成", from: "2b4f6dd0f75a"}
+  stakeholder-analyst: {summary: "関係者と会議体の整理", from: "d04585983357"}
+  system-architect: {summary: "全体構成と技術スタックの設計", from: "97dc8ae38f52"}
+  test-designer: {summary: "結合と単体のテストの設計", from: "0fa17f2153a9"}
+  test-planner: {summary: "全体と総合のテスト計画", from: "eba79c6d456c"}
+  test-writer: {summary: "実装の前にテストを書く", from: "ec2ae125a209"}
+  ux-designer: {summary: "画面と帳票の設計", from: "afc88068f160"}

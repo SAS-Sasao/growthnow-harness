@@ -426,7 +426,7 @@ def wbs_efforts(plan: dict) -> tuple[list[dict], int, int]:
     return out, missing, total_rows
 
 
-SOURCES = {"wbs": "WBS の effort", "calc": "規模の算出"}
+SOURCES = {"wbs": "WBS の effort", "calc": "規模の算出", "rest": "規模の算出の残り", "mix": "WBS の effort＋規模の算出の残り"}
 GAP_WARN = 0.3   # WBS の effort と規模の算出の人日がこの割合を超えて違えば知らせる
 
 
@@ -444,7 +444,9 @@ def contract_of(est: dict, phase: str, names: dict[str, str]) -> str:
 
 def by_person(est: dict, plan: dict | None = None, others: set[str] | None = None) -> dict:
     """人ごとの工数と金額。{rows: [{person, contract, role, days, months, rate, amount, source}], days, months, amount, source,
-    calc: {days, amount}, coverage, warnings}。others は開発側でない人（発注元など）の ID。"""
+    wbs_days, rest_days, calc: {days, amount}, coverage, warnings}。others は開発側でない人（発注元など）の ID。
+    effort が一部の行にしか無いときは、役割ごとの「規模の算出の人日 − WBS の effort」の正の残りを未割当に足す（小さい見積を気づかず
+    出さないように）。"""
     import wbs_sheet as WS
     plan = plan if isinstance(plan, dict) else {}
     names = {no: name for no, name, _, _ in WS.phases_of(plan)}   # 大日程の番号 → 名前（label か task）
@@ -463,12 +465,13 @@ def by_person(est: dict, plan: dict | None = None, others: set[str] | None = Non
             who = assignee(e["lf"], e["item"], roles, set(mem), others)
             slot = re.fullmatch("(" + "|".join(map(re.escape, roles)) + r")(\d+)", who)
             role = e["role"] or (str(mem[who].get("role") or "") if who in mem else "") or (slot[1] if slot else "") or DEFAULT_ROLE
-            if who and not slot and not e["role"] and not str((mem.get(who) or {}).get("role") or ""):
+            if who and not slot and not e["role"] and not str((mem.get(who) or {}).get("role") or ""):   # 役割不明。SE に数える
                 unlisted.add(who)
             key = (who or f"未割当（{role}）", contract_of(est, e["phase"], names), role)
             agg[key] = agg.get(key, 0.0) + e["days"]
         if unlisted:
-            warnings.append(f"役割を書いていない担当者は {DEFAULT_ROLE} の単価にした（estimate.yaml の members に書く）: {'・'.join(sorted(unlisted))}")
+            warnings.append(f"役割不明の担当者の effort は、単価も残りの計算も {DEFAULT_ROLE} にした（estimate.yaml の members に役割を書く）: "
+                            + "・".join(sorted(unlisted)))
     else:   # WBS に人日が無ければ、規模からの算出の役割ごとの人日を未割当にする（見積は必ず出る）
         source = "calc"
         for r in res["rows"]:
@@ -476,6 +479,25 @@ def by_person(est: dict, plan: dict | None = None, others: set[str] | None = Non
                 key = (f"未割当（{role}）", contract_of(est, r["phase"], names), role)
                 agg[key] = agg.get(key, 0.0) + r["days"] * sh
         warnings.append("WBS に effort（人日）が無いので、規模からの算出の役割ごとの人日を未割当にした（担当者ごとにするには plan.yaml の wbs の行に effort と担当者を書く）")
+    rest: dict[tuple, float] = {}   # (担当, 契約) → 足した規模の算出の残り
+    if efforts and missing:
+        by_calc: dict[tuple, float] = {}
+        by_wbs: dict[tuple, float] = {}
+        for r in res["rows"]:
+            for role, sh in r["share"].items():
+                k = (contract_of(est, r["phase"], names), role)
+                by_calc[k] = by_calc.get(k, 0.0) + r["days"] * sh
+        for (_, contract, role), d in agg.items():
+            by_wbs[(contract, role)] = by_wbs.get((contract, role), 0.0) + d
+        for contract, role in sorted(set(by_calc) | set(by_wbs)):
+            c, w = by_calc.get((contract, role), 0.0), by_wbs.get((contract, role), 0.0)
+            if c - w > 1e-9:
+                who = f"未割当（{role}）"
+                agg[(who, contract, role)] = agg.get((who, contract, role), 0.0) + c - w
+                rest[(who, contract)] = rest.get((who, contract), 0.0) + c - w
+            elif w - c > 1e-9:
+                warnings.append(f"{contract + 'の' if contract else ''}役割「{role}」は、WBS の effort {d1(w)} 人日が規模の算出 {d1(c)} 人日より多い"
+                                "（残りは 0 にした）")
     dpm = num((est.get("rates") or {}).get("days_per_month")) or 20.0
     merged: dict[tuple, dict] = {}
     for (who, contract, role), days in agg.items():
@@ -490,28 +512,33 @@ def by_person(est: dict, plan: dict | None = None, others: set[str] | None = Non
         rate = num((mem.get(who) or {}).get("rate")) or mrate.get(role)
         months = round_up(m["days"] / dpm, MONTH_STEP)
         if who.startswith("未割当"):
-            unassigned += m["days"]
+            unassigned += m["days"] - rest.get((who, m["contract"]), 0.0)
         if rate is None:
             warnings.append(f"{who} の役割「{role}」の単金が無く、金額に入っていない")
         rows.append({**{k: v for k, v in m.items() if k != "by_role"}, "role": role, "months": months, "rate": rate,
                      "amount": int(round_up(months * rate, AMOUNT_STEP)) if rate is not None else None})
-    if efforts and unassigned:
+    if efforts and unassigned > 1e-9:
         warnings.append(f"担当者の無い工数が {d1(unassigned)} 人日あり、役割ごとの未割当にまとめた")
     rows.sort(key=lambda r: (r["contract"], r["person"].startswith("未割当"), r["person"]))
     for r in rows:
-        r["source"] = source
+        got = rest.get((r["person"], r["contract"]), 0.0)
+        r["source"] = source if not got else "rest" if r["days"] - got < 1e-9 else "mix"
+        r["unknown_role"] = r["person"] in unlisted
     days = sum(r["days"] for r in rows)
+    rest_days = sum(rest.values())
+    wbs_days = days - rest_days if source == "wbs" else 0.0
     coverage = None
     if efforts and missing:
         done = total_rows - missing
         pct = done / total_rows * 100
         coverage = (f"WBS の effort が入っている行の割合: {done} / {total_rows} 行（{'1% 未満' if pct < 1 else f'{pct:.0f}%'}）。"
-                    "残りの行は人ごとの集計に入っていない")
-    if efforts and calc_days and abs(days - calc_days) / calc_days > GAP_WARN:
-        warnings.append(f"WBS の effort の合計 {d1(days)} 人日は、規模の算出 {d1(calc_days)} 人日と "
-                        f"{(days - calc_days) / calc_days * 100:+.0f}% 違う（±{GAP_WARN * 100:.0f}% 超）。effort の抜けか規模を確かめる")
+                    "役割ごとに、規模の算出の人日から WBS の effort を引いた残りを未割当に足した")
+    if efforts and calc_days and abs(wbs_days - calc_days) / calc_days > GAP_WARN:
+        warnings.append(f"WBS の effort の合計 {d1(wbs_days)} 人日は、規模の算出 {d1(calc_days)} 人日と "
+                        f"{(wbs_days - calc_days) / calc_days * 100:+.0f}% 違う（±{GAP_WARN * 100:.0f}% 超）。effort の抜けか規模を確かめる")
     return {"rows": rows, "days": days, "months": sum(r["months"] for r in rows), "amount": sum(r["amount"] or 0 for r in rows),
-            "source": source, "calc": {"days": calc_days, "amount": calc_amount}, "coverage": coverage, "warnings": warnings}
+            "source": "mix" if rest_days else source, "wbs_days": wbs_days, "rest_days": rest_days,
+            "calc": {"days": calc_days, "amount": calc_amount}, "coverage": coverage, "warnings": warnings}
 
 
 def show_by_person(res: dict, names: dict[str, str] | None = None) -> str:
@@ -520,10 +547,12 @@ def show_by_person(res: dict, names: dict[str, str] | None = None) -> str:
     head = (["担当者"] + (["契約"] if split else [])
             + ["役割", "人日の出どころ", "日数（人日）", "人月（0.5 単位で切り上げ）", "1 人月の単価", "金額（千円で切り上げ）"])
     rows = [[f"{r['person']} {names[r['person']]}" if r["person"] in names else r["person"]] + ([r["contract"]] if split else [])
-            + [r["role"], SOURCES[r["source"]], d1(r["days"]), f"{r['months']:g}", yen(r["rate"]), yen(r["amount"])] for r in res["rows"]]
-    out = ["## 人ごと（" + ("WBS の担当者" if res["source"] == "wbs" else "規模からの算出") + "）", table(head, rows),
+            + [f"役割不明（{r['role']} の単価）" if r["unknown_role"] else r["role"], SOURCES[r["source"]], d1(r["days"]), f"{r['months']:g}", yen(r["rate"]), yen(r["amount"])] for r in res["rows"]]
+    out = ["## 人ごと（" + ("規模からの算出" if res["source"] == "calc" else "WBS の担当者") + "）", table(head, rows),
            "", f"人ごとの合計（{SOURCES[res['source']]}）: {d1(res['days'])} 人日・{res['months']:g} 人月・{yen(res['amount'])}"]
-    if res["source"] == "wbs":
+    if res["rest_days"]:
+        out.append(f"うち {SOURCES['wbs']} {d1(res['wbs_days'])} 人日・{SOURCES['rest']} {d1(res['rest_days'])} 人日")
+    if res["source"] != "calc":
         out.append(f"参考（{SOURCES['calc']}。人ごとの切り上げをする前）: {d1(res['calc']['days'])} 人日・{yen(res['calc']['amount'])}")
     if res["coverage"]:
         out.append(res["coverage"])

@@ -418,3 +418,33 @@ def test_WBS_の人日が規模の算出と_3_割を超えて違えば知らせ�
     near, far = estimate.by_person(est, plan(days * 1.25)), estimate.by_person(est, plan(days * 0.5))
     assert not any("±30%" in w for w in near["warnings"]) and any("±30%" in w for w in far["warnings"])
     assert near["coverage"] is None and far["rows"][0]["source"] == "wbs"
+
+
+def _part(effort, person="SE1", extra=()):
+    return {"wbs": {"items": [{"phase": "3", "person": person, "effort": effort, "steps": []}, *extra,
+                              {"phase": "3", "deliverable": "effort の無い行"}]}}
+
+
+def test_effort_が一部の行だけなら役割ごとの規模の算出の残りを未割当に足す():
+    est = _est(scope_basis={"sizes": [{"unit": "画面", "count": 4}]})   # 規模の算出: SE 30・PM 3 人日
+    res = estimate.by_person(est, _part(12))
+    rows = {r["person"]: r for r in res["rows"]}
+    assert rows["SE1"]["source"] == "wbs" and rows["未割当（SE）"]["source"] == "rest" and rows["未割当（SE）"]["days"] == 18
+    assert rows["未割当（PM）"]["days"] == 3 and res["days"] == res["calc"]["days"] == 33 and res["source"] == "mix"
+    text = estimate.show_by_person(res)
+    assert "規模の算出の残り" in text and "うち WBS の effort 12 人日" in text
+    over = estimate.by_person(est, _part(40))
+    assert over["days"] == 43 and any("「SE」は、WBS の effort 40 人日が" in w for w in over["warnings"])
+    # 担当の無い effort と残りは 1 行にまとめ、切り上げは 1 回
+    merged = estimate.by_person(est, _part(12, extra=[{"phase": "3", "effort": 5, "steps": []}]))
+    row = next(r for r in merged["rows"] if r["person"] == "未割当（SE）")
+    assert row["days"] == 18 and row["source"] == "mix" and merged["days"] == 33
+    assert any("担当者の無い工数が 5 人日" in w for w in merged["warnings"]) and not any("担当者の無い" in w for w in res["warnings"])
+
+
+def test_役割不明の担当者の_effort_は知らせて_SE_に数える():
+    est = _est(scope_basis={"sizes": [{"unit": "画面", "count": 4}]})
+    res = estimate.by_person(est, _part(12, person="SH-09"))
+    rows = {r["person"]: r for r in res["rows"]}
+    assert rows["未割当（SE）"]["days"] == 18 and rows["SH-09"]["unknown_role"]
+    assert any("役割不明" in w and "SH-09" in w for w in res["warnings"]) and "役割不明（SE の単価）" in estimate.show_by_person(res)

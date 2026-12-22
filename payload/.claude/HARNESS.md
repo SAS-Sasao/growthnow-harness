@@ -8,6 +8,10 @@
 
 ヘッドレス（`claude -p --model opus`。モデルは「担当のモデルと段上げ」）で回すときは、案件のフォルダを一度対話の `claude` で開いて信頼しておくか、`--allowedTools` に `.claude/settings.json` の許可と同じもの（少なくとも `git add`・`git commit`・`git push`・`gh pr create`）を渡す。信頼していないフォルダでは許可が無視され（hooks は動く）、最後のコミットで権限の確認が出て止まる（2026-12-21 試しの案件の設計チームの初回。段とレビューは終わったが `git add` で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった）。
 
+## 作業を始める前に
+
+どの作業・どのチームから始める場合も、必ず main の最新を取り込んでから始める。手順は `.claude/rules/git-start.md`（いつも読み込まれる）。
+
 ## チームと触ってよい場所
 
 | チーム | 起動 | 書いてよい場所 |
@@ -157,7 +161,7 @@ uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの�
 
 ## 詳細
 
-- 書き方の決まり: `.claude/rules/`（対象のパスを触ると読み込まれる）
+- 書き方の決まり: `.claude/rules/`（対象のパスを触ると読み込まれる。`git-start.md` と `security.md` はいつも）
 - YAML の形: `.claude/skills/req-docs/references/schemas.md`・`.claude/skills/design-docs/references/schemas.md`
 - Q&A と実行の記録の形: `.claude/skills/pj/references/qa.md`
 - 担当（Subagent）: `.claude/agents/`

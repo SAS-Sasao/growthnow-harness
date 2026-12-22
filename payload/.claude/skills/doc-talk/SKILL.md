@@ -13,6 +13,10 @@ disable-model-invocation: true
 
 引数: `$ARGUMENTS`
 
+## 始める前に（必ず）
+
+`.claude/rules/git-start.md` の手順で main の最新を取り込む。`git fetch origin` → 作業中の変更が無ければ main は `git pull --ff-only`。作業のブランチは最新の `origin/main` から切り、作業中のブランチで続けるなら `origin/main` を取り込んでから始める。
+
 ## 0. 始める
 
 1. 対象を決める: 引数が無ければ `deliverables/index.html`（成果物一覧）の文書を挙げて、どれを見るかを聞く。開いて見せるときは `uv run python tools/visual_check.py --files <対象>` で画像を作り、パスを示す（Windows の手元なら `explorer.exe` で開いてよい）

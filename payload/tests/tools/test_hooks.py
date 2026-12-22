@@ -45,6 +45,7 @@ def test_マイグレの担当は自分の原本だけ書ける():
                  "docs/02-design/08-migration/conversion.yaml", "docs/01-requirements/00-input/legacy-assets.yaml"):
         assert write("migration-mapper", path) == "allow", path
     for agent in ("legacy-analyst", "migration-mapper"):
+        assert write(agent, "docs/01-requirements/00-input/legacy-coverage.yaml") == "deny"   # 率は道具だけが書く
         for path in ("specs/features/main/a.feature", "project.yaml", "docs/01-requirements/shared/inquiries.yaml", "src/app/order.py"):
             assert write(agent, path) == "deny", (agent, path)
 

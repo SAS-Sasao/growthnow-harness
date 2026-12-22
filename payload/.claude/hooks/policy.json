@@ -124,7 +124,8 @@
       "docs/01-requirements/shared/candidates/*"
     ],
     "legacy-analyst": [
-      "docs/01-requirements/00-input/legacy-*.yaml",
+      "docs/01-requirements/00-input/legacy-assets.yaml",
+      "docs/01-requirements/00-input/legacy-spec.yaml",
       "docs/01-requirements/04-plan/compare-policy.yaml",
       "docs/00-project/legacy-changes.yaml",
       "docs/00-project/migration-results.yaml",

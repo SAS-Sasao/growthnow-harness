@@ -187,6 +187,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
 <li><a href="#s-0-5-0-の詳細">0.5.0 の詳細</a></li>
+<li><a href="#s-0-4-15-の詳細">0.4.15 の詳細</a></li>
 <li><a href="#s-0-4-13-の詳細">0.4.13 の詳細</a></li>
 <li><a href="#s-0-4-11-の詳細">0.4.11 の詳細</a></li>
 <li><a href="#s-0-4-10-の詳細">0.4.10 の詳細</a></li>
@@ -224,6 +225,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">PJ 管理の土台を足した。案件種別・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の持ち方と検査（Q1〜Q3）・テーラリングの原本と道具・テーラリングの生成と検査と WBS（W8）への反映（下の「0.5.0 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.15</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">ハーネス自身の台帳の状態の値も「済」にそろえた（回答済・反映済・送付済など）。前の「済み」も読める（下の「0.4.15 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.13</td>
@@ -387,6 +394,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>データの照合・移行リハーサルを「作成しない」にしても、WBS の行・W8・WBS の初版の案（<code class="nw">wbs_plan</code>）には効かない。<code class="nw">wbs_plan</code> は外した文書の行も案に出す（WBS の段で直す）</li>
 <li>案件種別が混在（<code class="nw">scopes</code>）の案件を、試しの案件では通していない</li>
 <li>Pages に出さない文書の手直しの取り込みは、元の文書を探す所と作り直しの前後の比べをテストで確かめた。直したファイルを置いて原本に反映する一通りは通していない</li>
+</ul>
+<h2 id="s-0-4-15-の詳細">0.4.15 の詳細</h2>
+<p>オーナーの決定（2026-12-22）: ハーネス自身の台帳の状態の値も「済」にそろえる。</p>
+<ul>
+<li>直した値: 問合せの状態（回答済・反映済・送付済）、環境の記録と汎用版への要望の状態（反映済）、版の表示（承認済）、壁打ちの結果（済）、業務フローの未決の判定（決定済・解消済）、レビューのフォルダの名前（02.レビュー指摘対応済）、手順書の状態の列（実装済）、欠陥の状態の案（受付済）。説明の文の「済み」は変えていない</li>
+<li>案件の既存のデータは、前の「済み」のまま読める（問合せの未回答の判定・一覧に無い値の L1・回答待ちのテスト・デプロイのフェーズゲート・session_start）。道具が書くときは「済」</li>
+<li><strong>L1.旧</strong>（低）: 案件の台帳（問合せ・環境の記録・汎用版への要望）と <code class="nw">docs/lists.yaml</code> の状態の値が前の書き方なら知らせる。前の既定の名前のレビューのフォルダがリポジトリにあるときも知らせる</li>
+<li><strong>案件で要ること</strong>: 同期の後に <code>uv run python tools/naming.py migrate-sumi</code> を回す（<code class="nw">--check</code> は見るだけ）。案件が持つ上のファイルの状態の値を「済」に書き換え、件数を出す。説明の文は変えない</li>
+<li>レビューのフォルダの名前は文書に書く名前で、道具は実際のフォルダを開かない。既定のまま使い、実際のフォルダが「02.レビュー指摘対応済み」の案件は、フォルダを改名するか <code class="nw">management.documents.folders</code> に今の名前を書く</li>
+<li>案件が持つファイル（<code class="nw">docs/lists.yaml</code>・<code>docs/00-project/environments.yaml</code> 等の雛形）は同期で配らない。直さなくても検査は通るが、Excel のプルダウンは前の値のままになる</li>
+<li>あわせて、同期した案件に <code>docs/00-project/check-waivers.yaml</code> が無いと <code>tests/tools/test_check_levels.py</code> が落ちるのを直した（後から足した雛形は同期で配らない）</li>
 </ul>
 <h2 id="s-0-4-13-の詳細">0.4.13 の詳細</h2>
 <p>オーナーの指摘（backlog 130・133）: 「契約単価の当てはめ → 契約単価登録もしくは契約単価確定」「販売許可の確かめ → 販売許可確認」「与信比べ → 与信確認」「請求した → 請求確定」「受注/受注明細となる場合などは受注ヘッダ/受注明細」。状態の値の「済み」は送り仮名なしの「済」にする（2026-12-22 の指示）。</p>

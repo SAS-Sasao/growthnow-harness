@@ -8,7 +8,7 @@
 
 用意済みかの判定の材料（AI の判断に任せない）:
   1. アプリのリポジトリの docs/00-project/environments.yaml（環境の記録。インフラのチームが反映のたびに書く）に、
-     そのモードの環境があり、状態が「反映済み」で、URL・反映日・IaC の版・インフラのリポジトリの反映の記録がある
+     そのモードの環境があり、状態が「反映済」で、URL・反映日・IaC の版・インフラのリポジトリの反映の記録がある
   2. aws は project.yaml の infra_repo（インフラのリポジトリ）がある
   3. Actions（--ci）では、環境の記録の github に書いた vars・secrets が、workflow から渡された環境変数に入っている（空でない）
   4. Actions（--ci）では、デプロイに使う道具がある: poc は Node.js 22 以上と npx（Vercel CLI は版を固定して npx で呼ぶ。VERCEL_CLI）、
@@ -38,7 +38,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENV_FILE = "docs/00-project/environments.yaml"
 MODES = ("local", "poc", "aws")
 DEFAULT_MODE = "local"
-READY = "反映済み"
+READY = "反映済"
 STATUSES = ("未構築", "構築中", READY, "止めた")
 # 環境ごとの名前と、Actions に要るものの既定（環境の記録の github に書けばそちらが勝つ）。名前は仮（infra の README と同じ）
 LABEL = {"poc": "PoC（Vercel + Neon）", "aws": "AWS"}
@@ -178,7 +178,7 @@ def check(root: pathlib.Path, target: str, ci: bool = False, environ: dict | Non
             missing.append(f"環境の記録に {LABEL[target]} の環境（name: {target}）が無い")
     if env is not None:
         st = _s(env.get("status"))
-        if st != READY:
+        if (st[:-1] if st.endswith("済み") else st) != READY:   # 前の「反映済み」の記録も通す
             missing.append(f"{LABEL[target]} の環境の状態が「{st or '空'}」（「{READY}」になっていない）")
         for k, label in REQUIRED:
             if not _s(env.get(k)):
@@ -197,7 +197,7 @@ def check(root: pathlib.Path, target: str, ci: bool = False, environ: dict | Non
     where = f"インフラのリポジトリ（{repo}）" if repo else "インフラのリポジトリ"
     hint = (f"先に{where}で `/infra-team --env {INFRA_ENV[target]}` を回して {LABEL[target]} の環境を"
             f"{'構築' if target == 'aws' else '用意'}し、反映の記録をこのリポジトリの {ENV_FILE} に書いてもらう"
-            "（状態「反映済み」・URL・反映日・IaC の版・反映の記録）。用意ができてから、もう一度デプロイのモードを選ぶ")
+            "（状態「反映済」・URL・反映日・IaC の版・反映の記録）。用意ができてから、もう一度デプロイのモードを選ぶ")
     return {"target": target, "ok": not missing, "missing": missing, "env": env, "hint": hint if missing else ""}
 
 

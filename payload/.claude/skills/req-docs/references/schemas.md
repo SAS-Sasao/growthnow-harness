@@ -187,7 +187,7 @@ items:
     blocks: [FN-002]                 # 答えが無いと止まる要件の ID
     stage: 設計                      # 要件（設計チームの入口の確かめ spec_check --ready design で一覧に出す。任意の要件のタグ req/vN は止める）/ 設計（設計のタグ spec/vN を止める）/ 見積もり
     due: TBD
-    status: 下書き                   # 下書き / 送付済み / 回答済み / 反映済み / 仮置き
+    status: 下書き                   # 下書き / 送付済 / 回答済 / 反映済 / 仮置き
     answer: {source: "", text: "", answered_on: "", by: ""}   # by: 回答者（SH の ID か言葉）。問合せ一覧の Excel の回答日・回答者の列。客先が Excel に書いて返したものは /doc-import（tools/intake.py）が戻す
     reflected_to: []                 # 反映した要件の ID
 ```
@@ -722,7 +722,7 @@ items:
 ```
 
 - 全件は決定の記録（DOC-P14）の HTML と Excel（分野のプルダウン・フィルタ・見出しの固定）。PJ 計画書には要約だけ（件数・分野ごとの件数・影響する ID の多い 5 件。置き換えられた決定は除く）を出す（2026-12-20 オーナー指摘）
-- 問合せが「回答済み」になったら決定を 1 件起こし、問合せの `reflected_to` に `DC-NNN` を書く（無いと C1 の警告）
+- 問合せが「回答済」になったら決定を 1 件起こし、問合せの `reflected_to` に `DC-NNN` を書く（無いと C1 の警告）
 - `decision`・`decided_on`・`decided_by` が無い → C2（エラー）。`affects` が無い → C2（警告）。`affects`・`basis` の ID が無い → Y3
 
 ## revisions.yaml（改版の記録。`docs/00-project/`。2026-12-20 追記）
@@ -973,7 +973,7 @@ PJ 計画書の 1 部の先頭に置く、フェーズ単位の日程。列は 1
 
 | 入るもの | 原本 | 書き方 |
 |---|---|---|
-| 問合せの回答 | `shared/inquiries.yaml` | 回答した行の `answer`（`source`・`text`・`answered_on`・`by`）と `status: 回答済み`。行は INQ 番号で対応づける（議事録は INQ 番号か「問いの名前」） |
+| 問合せの回答 | `shared/inquiries.yaml` | 回答した行の `answer`（`source`・`text`・`answered_on`・`by`）と `status: 回答済`。行は INQ 番号で対応づける（議事録は INQ 番号か「問いの名前」） |
 | 新しい問い | `shared/candidates/intake.yaml`（`C-TK-NN`）→ merge で INQ | 回答の中の問い（「？」）・客先が Excel に足した行・議事録の要望。`source` に入力の整理の行 |
 | 決まったこと | `00-project/decisions.yaml` | `decided_on` は開催日、`decided_by` は会議体の名前（会議体の一覧の `meetings` の名前に当てる）、`basis` に入力の整理の行と問合せ、`affects` は文が ID で名指しした項目だけ |
 | 宿題・課題 | `04-plan/risks.yaml`（`kind: 課題`、課題管理簿に出る） | `owner`（「担当: 」）・`due`（「期限: 」）・`status: 未着手`・`source` に入力の整理の行 |
@@ -1208,7 +1208,7 @@ management:
     place: {name: SharePoint, where: PJ のサイトの「レビュー」ライブラリ, how: 文書ごとのフォルダに置く, notify: Teams で知らせる}   # 文字だけでもよい
     folders:                         # 任意。既定は下の 3 つ（キーは固定、名前を変えられる。並びで書いてもよい）
       requesting: 01.レビュー依頼中
-      addressed: 02.レビュー指摘対応済み
+      addressed: 02.レビュー指摘対応済
       done: 03.レビュー完了
     roles: {author: 作成者, reviewer: レビューア}   # 任意。流れの「誰が」の既定
     versioning: ""                   # 任意。完了の後の改版の文（既定: 版数を上げて改版履歴に書き、依頼中に置いて再びレビュー）

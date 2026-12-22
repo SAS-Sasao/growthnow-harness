@@ -110,11 +110,11 @@ def test_曖昧な言葉は警告(tmp_path):
 
 def test_要件に止まる問合せは要件のタグを_設計に止まる問合せは設計のタグを止める(tmp_path):
     files = dict(OK_REQ)
-    files[R("inquiries.yaml")] = "items:\n  - {id: INQ-001, stage: 要件, status: 送付済み, blocks: [FN-001]}\n"
+    files[R("inquiries.yaml")] = "items:\n  - {id: INQ-001, stage: 要件, status: 送付済, blocks: [FN-001]}\n"
     root = make(tmp_path, files)
     assert "R6" not in codes(root)
     assert "R6" in codes(root, release="req")
-    files[R("inquiries.yaml")] = "items:\n  - {id: INQ-001, stage: 設計, status: 送付済み, blocks: [FN-001]}\n"
+    files[R("inquiries.yaml")] = "items:\n  - {id: INQ-001, stage: 設計, status: 送付済, blocks: [FN-001]}\n"
     (tmp_path / "b").mkdir()
     root = make(tmp_path / "b", files)
     assert "R6" not in codes(root, release="req")
@@ -216,9 +216,9 @@ def test_置き場所が目録と違うと_M3_で場所は実際のパス(tmp_pa
     assert "02-business" in m3[0]["msg"]
 
 
-def test_回答済みの問合せに決定が無いと_C1_決定の必須項目が無いと_C2(tmp_path):
+def test_回答済の問合せに決定が無いと_C1_決定の必須項目が無いと_C2(tmp_path):
     files = dict(OK_REQ)
-    files[R("inquiries.yaml")] = "items:\n  - {id: INQ-001, stage: 設計, status: 回答済み, reflected_to: [FN-001]}\n  - {id: INQ-002, stage: 設計, status: 回答済み, reflected_to: [DC-001]}\n"
+    files[R("inquiries.yaml")] = "items:\n  - {id: INQ-001, stage: 設計, status: 回答済, reflected_to: [FN-001]}\n  - {id: INQ-002, stage: 設計, status: 回答済, reflected_to: [DC-001]}\n"
     files["docs/00-project/decisions.yaml"] = """
         items:
           - {id: DC-001, decision: 与信を超えたら保留, decided_on: 2026-12-19, decided_by: PM, basis: [INQ-002], affects: [FN-001]}

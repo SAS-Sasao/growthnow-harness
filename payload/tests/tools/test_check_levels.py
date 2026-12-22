@@ -132,8 +132,9 @@ def test_残す理由のファイルが読めないとエラー_雛形はエラ�
     p.parent.mkdir(parents=True)
     p.write_text("- これは並び\n", encoding="utf-8")
     assert [i["code"] for i in run(tmp_path, [])] == ["C3"]
-    p.write_text((ROOT / CL.WAIVERS).read_text(encoding="utf-8") if not yaml.safe_load((ROOT / CL.WAIVERS).read_text(encoding="utf-8")).get("waivers")
-                 else "waivers: []\n", encoding="utf-8")
+    real = ROOT / CL.WAIVERS   # 雛形は後から足した template なので、同期した案件には無いことがある
+    text = real.read_text(encoding="utf-8") if real.exists() else "waivers: []\n"
+    p.write_text("waivers: []\n" if yaml.safe_load(text).get("waivers") else text, encoding="utf-8")
     assert run(tmp_path, []) == []
 
 

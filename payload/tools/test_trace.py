@@ -47,6 +47,8 @@ import pathlib
 import re
 import sys
 
+import naming
+
 ASPECTS = ("正常", "入力の誤り", "境界値", "排他の衝突", "途中で止まったときの戻し", "二重登録", "権限")
 TECHNIQUE_ASPECT = {"境界値": "境界値", "権限": "権限"}   # 単体テストの技法のうち、観点の種類として数えるもの
 LEVELS = (("T02", "総合テスト"), ("T03", "結合テスト"), ("T04", "単体テスト"))
@@ -60,7 +62,7 @@ CODE = {"cover": "TC1", "aspect": "TC2", "write": "TC3", "pending": "TC4", "conf
 PENDING_TEXT = re.compile(r"回答待ち|INQ-\d{3}\s*の(回答|推す案)|回答で(見直|変わ)")   # 期待値が問合せの回答待ちと書いた文
 INQ_ID = re.compile(r"\bINQ-\d{3}\b")
 PENDING_ID = re.compile(r"^(INQ-\d{3}|C-[A-Z]{2,}-\d+)$")   # 問合せか、採番前の問合せの候補（shared/candidates/）
-ANSWERED = {"回答済み", "反映済み"}   # 回答が出た問合せ（仮置きは回答待ちのまま扱う）
+ANSWERED = {"回答済", "反映済"}   # 回答が出た問合せ（仮置きは回答待ちのまま扱う）
 ERR_CODE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")   # エラーのコード（英大文字とアンダースコア）
 SAME_WHEN = 0.5   # 語の重なり（2 文字の組の含まれる割合）がこれ以上なら、同じ条件と見る
 
@@ -484,7 +486,7 @@ def check_pending(repo, tests: list[dict]) -> list[tuple[str, str, str, str]]:
         row = inq.get(q)
         if q.startswith("INQ-") and inq and row is None:
             out.append(("warn", "TC4", where, f"pending の {q} が問合せの一覧に無い（{keys}）"))
-        elif row is not None and _s(row.get("status")) in ANSWERED:
+        elif row is not None and naming.sumi(row.get("status")) in ANSWERED:
             out.append(("warn", "TC4", where, f"{q} は{_s(row.get('status'))}。回答待ちのテスト {len(ts)} 件（{keys}）の期待値を回答に直し、pending を外す"))
         else:
             out.append(("warn", "TC4.待ち", where, f"{q} の回答待ちのテストが {len(ts)} 件（{keys}）。合否から外している（回答が出たら期待値を直して pending を外す）"))

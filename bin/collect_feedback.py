@@ -47,13 +47,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--owner", default="SAS-Sasao")
     ap.add_argument("--repo", action="append", default=[], help="対象を絞る（owner/name）")
-    ap.add_argument("--all", action="store_true", help="反映済みも出す")
+    ap.add_argument("--all", action="store_true", help="反映済も出す")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     topic = hl.load_manifest(hl.ROOT).get("topic", "growthnow-project")
     targets = a.repo or repos(a.owner, topic)
     rows = [it for r in targets for it in feedback(r)
-            if a.all or not str(it.get("status", "未対応")).startswith("反映済み")]
+            if a.all or not str(it.get("status", "未対応")).startswith("反映済")]
     if a.json:
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0

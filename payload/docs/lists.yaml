@@ -8,7 +8,7 @@
 # - 既定の値は .claude/skills/req-docs/references/schemas.md の選択肢と同じにしてある。値を変えたら schemas.md も合わせる
 
 lists:
-  inquiry_status: {label: 問合せの状態, values: [下書き, 送付済み, 回答済み, 反映済み, 仮置き]}
+  inquiry_status: {label: 問合せの状態, values: [下書き, 送付済, 回答済, 反映済, 仮置き]}
   inquiry_kind: {label: 問合せの種類, values: [不明確, 粒度の不足, 矛盾, 抜け, 提案]}   # 提案: 共通の機能・画面の点検の抜けを案つきで確かめる（tools/common_check.py。2026-12-20）
   inquiry_stage: {label: 問合せが止める段, values: [要件, 設計, 見積もり]}
   level3: {label: 高・中・低, values: [高, 中, 低]}

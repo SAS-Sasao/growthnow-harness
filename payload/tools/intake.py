@@ -14,7 +14,7 @@
 
 案に出すもの（オーナー 2026-12-20「取込際に成果物を横断して確認してほしいものの、何でもかんでも更新すればいいわけではない。
 あくまでも影響がある個所を更新」）:
-- 問合せの回答: 回答・回答日・回答者を問合せ一覧（shared/inquiries.yaml）に戻し、状態を回答済みにする（行は INQ 番号で対応づける）
+- 問合せの回答: 回答・回答日・回答者を問合せ一覧（shared/inquiries.yaml）に戻し、状態を回答済にする（行は INQ 番号で対応づける）
 - 回答で見直しが要りそうな原本の項目（影響の候補）: 根拠を示せるものだけ。問合せの止まるもの（blocks）・行の inquiry/question などで
   問合せを指す行・回答の文が ID で名指しした行。各行に「なぜ影響があるか」を書く。**原本の項目は書き換えない**（直すのは人・/doc-talk・担当のチーム）
 - 確かめた（変えない）: 影響の候補を参照しているだけの行（間接）・名前が文に出るだけの行。書き換えない
@@ -683,12 +683,12 @@ def plan_md(plan: dict) -> str:
 
 
 def left_over(plan: dict) -> str:
-    """取り込みの後に spec_check が出す、人が埋める残り（C1 回答済みの問合せに反映先が無い・C2 決定の影響先が空）。"""
+    """取り込みの後に spec_check が出す、人が埋める残り（C1 回答済の問合せに反映先が無い・C2 決定の影響先が空）。"""
     c1 = [a["inq"] for a in plan["answers"] if a["status"] == "ok" and a.get("inq") and not a.get("reflected_to")]
     c2 = [x["key"] for x in plan["decisions"] if x["status"] == "ok" and not x["row"].get("affects")]
     out = ""
     if c1:
-        out += f"・反映先（reflected_to）がまだ無い回答済みの問合せ {'・'.join(c1)}（spec_check C1。反映した原本の ID を書く）"
+        out += f"・反映先（reflected_to）がまだ無い回答済の問合せ {'・'.join(c1)}（spec_check C1。反映した原本の ID を書く）"
     if c2:
         out += f"・影響先（affects）が空の決定 {'・'.join(c2)}（spec_check C2。決定が変える原本の ID を書く）"
     return out
@@ -862,8 +862,8 @@ def apply_plan(root: pathlib.Path, plan: dict, stamp: str) -> dict:
             if a.get("by") or a.get("by_text"):
                 val["by"] = a.get("by") or a.get("by_text")
             fields = {"answer": val}
-            if rows[a["inq"]].get("status") != "回答済み":
-                fields["status"] = "回答済み"
+            if rows[a["inq"]].get("status") != "回答済":
+                fields["status"] = "回答済"
             for k, v in fields.items():
                 rows[a["inq"]][k] = v
             new = set_fields(new, "items", a["inq"], fields)

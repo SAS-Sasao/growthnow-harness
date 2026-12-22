@@ -41,7 +41,7 @@ req_tag = git("tag", "--list", "req/v*", "--sort=-v:refname").split("\n")[0] or 
 spec_tag = git("tag", "--list", "spec/v*", "--sort=-v:refname").split("\n")[0] or "（無し）"
 inqs = items("inquiries.yaml")
 inq_all = n_ids(inqs, "INQ-")
-inq_open = "不明" if inqs is None else sum(1 for r in inqs if r.get("status") not in ("回答済み", "反映済み", "仮置き"))
+inq_open = "不明" if inqs is None else sum(1 for r in inqs if r.get("status") not in ("回答済", "反映済", "仮置き", "回答済み", "反映済み"))
 q = n_ids(items("scope.yaml"), "Q-")
 dc = n_ids(items("decisions.yaml", "docs/00-project"), "DC-")
 ptype = re.search(r"project_type:\s*[\"']?(\w+)", (base / "project.yaml").read_text(encoding="utf-8")) if (base / "project.yaml").exists() else None

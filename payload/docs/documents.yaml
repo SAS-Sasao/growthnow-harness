@@ -115,13 +115,13 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml]
+    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml]
   docs/01-requirements:
-    00-input: [rfp-items.yaml, intake.yaml]
+    00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml]
     01-requests: [requests.yaml, scope.yaml]
     02-business: [stakeholders.yaml, business-requirements.yaml]
-    03-system: [functional-requirements.yaml, nonfunctional-requirements.yaml, architecture.yaml, tech-stack.yaml, data-model.yaml]
-    04-plan: [plan.yaml, risks.yaml, estimate.yaml, test-plan.yaml, migration-plan.yaml, infra-policy.yaml]
+    03-system: [functional-requirements.yaml, nonfunctional-requirements.yaml, architecture.yaml, tech-stack.yaml, data-model.yaml, continuity-policy.yaml, traceability.yaml, fit-gap.yaml]
+    04-plan: [plan.yaml, risks.yaml, estimate.yaml, test-plan.yaml, migration-plan.yaml, infra-policy.yaml, compare-policy.yaml]
     shared: [inquiries.yaml, glossary.yaml]
   docs/02-design:
     00-architecture: [architecture.yaml, tech-stack.yaml]
@@ -132,7 +132,7 @@ layout:
     05-modules: [modules.yaml]
     06-tests: [integration-tests.yaml]
     07-infra: [infra-design.yaml]
-    08-migration: [migration-design.yaml, migration-mapping.yaml, migration-tools.yaml]
+    08-migration: [migration-design.yaml, migration-mapping.yaml, migration-tools.yaml, incompatibilities.yaml, conversion.yaml]
 
 documents:
   - id: DOC-X01
@@ -1024,6 +1024,382 @@ documents:
     stage: 設計
     formats: [xlsx]
     template: 自前の様式（Excel。1 ツール 1 ファイル。バッチ詳細設計書の形を流用。原本は移行設計の tools の行と docs/02-design/08-migration/migration-tools.yaml）
+
+  # ---------------------------------------------------------------- マイグレ（現行の引き継ぎ。/mig-team。案件種別がマイグレか混在のときに作る）
+  # 現行を知る側が書くもの（R14・R05・D05 の下書き）はマイグレが主。新しい作りを決めるもの（D06・移行設計書の章）は設計が主で、マイグレは材料を出す。
+  # D06・T11 は、データ移行の共通の部分（全種別）とマイグレの部分を 1 冊にして章を分ける。作る・作らないは
+  # templates/standards/tailoring-defaults.yaml の「マイグレ（/mig-team）」の行
+  - id: DOC-R14
+    map: false        # 位置づけの図は要件定義の列に箱を足すと 1 枚に入らないので、システム要件定義書（DOC-R02）の箱にまとめる
+    map_with: DOC-R02
+    name: 現行資産一覧
+    summary: "現行のシステムの資産（プログラム・JCL・画面・コピー句・DDL など）の一覧と、現行システムの調査・現行データの調査"
+    purpose: "移し替えの対象になる現行の資産と、システム・データの状況を、発注元と開発側で同じ理解にそろえるための一覧である。何を移し何を移さないかと、足りない資産をここで確かめる。"
+    readers:
+      - {who: 発注元の情報システムの担当, why: 渡した資産に漏れが無いか、移さない資産がそれでよいかを確かめる}
+      - {who: 開発側の現行の解析と移行の担当, why: 仕様の復元・非互換の調査・移し方の材料の対象を知る}
+      - {who: 開発側の PM, why: 規模と手間の見積の前提にする}
+    feeds:
+      - {to: DOC-R05, what: 資産ごとに現行の仕様を復元する}
+      - {to: DOC-D05, what: 影響する資産から非互換を洗う}
+    file_name: 現行資産一覧
+    stage: 要件定義
+    formats: [xlsx, html]
+    template: 自前の様式（原本は docs/01-requirements/00-input/legacy-assets.yaml。ソースの本文は写さない）
+    parts:
+      - part: "1"
+        name: プログラム一覧
+        lead: "現行の資産を 1 行ずつ示す。種類・業務・行数・呼ぶ先と呼ばれる元・使っていない印と足りない印・移すかどうかを確かめる。"
+        expects: [docs/01-requirements/00-input/legacy-assets.yaml]
+        figures: []
+        no_figure: "資産を 1 行ずつ並べる一覧。呼び出しの関係は呼ぶ先の列で追う"
+      - part: "2"
+        name: 現行システムの調査
+        lead: "資産のほかに分かったこと（有識者・文書の有無・処理方式・非機能・保守の状況）を、根拠と聞いた相手つきで示す。"
+        expects: [docs/01-requirements/00-input/legacy-assets.yaml]
+        figures: []
+        no_figure: "調査の項目と内容の一覧"
+      - part: "3"
+        name: 現行データの調査
+        lead: "現行のファイルと表のレイアウト・件数・文字コード・保持の期間を示す。"
+        expects: [docs/01-requirements/00-input/legacy-assets.yaml]
+        figures: []
+        no_figure: "ファイル・表ごとの値の一覧"
+
+  - id: DOC-R05
+    map: false        # 位置づけの図は要件定義の列に箱を足すと 1 枚に入らないので、システム要件定義書（DOC-R02）の箱にまとめる
+    map_with: DOC-R02
+    name: 現行仕様書
+    summary: "現行のシステムの振る舞いを、根拠つきで復元したもの。業務と業務ルール、データ項目の辞書、画面・帳票・外部 IF の振る舞い、復元していない所"
+    purpose: "次の作りの元になる現行の振る舞いを、根拠（資産とファイルの行の範囲）つきで残し、現行を知る担当との読み合わせで確かめるための仕様書である。根拠の無いことは書かず、問合せに回す。"
+    readers:
+      - {who: 発注元の業務の担当と現行を知る担当, why: 復元した振る舞いが実際と合っているかを読み合わせで確かめる}
+      - {who: 開発側の要件定義と設計の担当, why: 踏襲する振る舞いと、変わる振る舞いの元にする}
+    feeds:
+      - {to: DOC-R15, what: 現行の機能を対応の行にする}
+      - {to: DOC-R06, what: 現行の振る舞いから踏襲の方針を決める}
+      - {to: DOC-T05, what: 現行の出力を比べる範囲にする}
+    file_name: 現行仕様書
+    stage: 要件定義
+    formats: [xlsx, html]
+    template: 自前の様式（原本は docs/01-requirements/00-input/legacy-spec.yaml。ソースの本文は写さない）
+    parts:
+      - part: "1"
+        name: 業務の一覧
+        lead: "現行の業務と、業務ごとに復元した仕様の範囲を示す。"
+        expects: [docs/01-requirements/00-input/legacy-spec.yaml]
+        figures: []
+        no_figure: "業務ごとの一覧"
+      - part: "2"
+        name: 業務ルール
+        lead: "現行の決まりを 1 行 1 文で、条件・根拠・確かさと読み合わせの結果つきで示す。"
+        expects: [docs/01-requirements/00-input/legacy-spec.yaml]
+        figures: []
+        no_figure: "ルールの一覧。業務の流れの図は次期の業務要件定義書にある"
+      - part: "3"
+        name: データ項目の辞書
+        lead: "現行のデータの項目の型・桁・意味と、使う資産・根拠を示す。"
+        expects: [docs/01-requirements/00-input/legacy-spec.yaml]
+        figures: []
+        no_figure: "項目の一覧"
+      - part: "4"
+        name: 画面・帳票・外部 IF の現行の振る舞い
+        lead: "現行の画面・帳票・外部とのやり取りが、外から見てどう振る舞うかを示す。"
+        expects: [docs/01-requirements/00-input/legacy-spec.yaml]
+        figures: []
+        no_figure: "振る舞いの一覧"
+      - part: "5"
+        name: 復元していない所
+        lead: "資産ごとに、復元した行が覆っていない所の率と、復元しない理由を示す。"
+        expects: [docs/01-requirements/00-input/legacy-spec.yaml]
+        figures: []
+        no_figure: "率と理由の一覧"
+      - part: "6"
+        name: 問合せに回したこと
+        lead: "根拠が見つからず推測になるため、現行を知る担当に確かめることを示す。"
+        expects: [docs/01-requirements/00-input/legacy-spec.yaml]
+        figures: []
+        no_figure: "問合せの一覧"
+
+  - id: DOC-R06
+    map: false
+    map_with: DOC-R02
+    name: 現行踏襲の方針書
+    summary: "現行の何を踏襲し、何を変え、非互換で何が変わってしまうかと、業務を続けるために担保する範囲と優先度の方針"
+    purpose: "現行の振る舞いのうち、そのまま引き継ぐもの（踏襲）・業務の都合で変えるもの（変更）・移し替えで変わってしまうもの（非互換による変更）を分け、業務を続けるために何を担保するかを、発注元と開発側で合意するための方針書である。"
+    readers:
+      - {who: 発注元の業務の責任者と PM, why: 踏襲・変更の範囲と、変わってしまう所の扱いを承認する}
+      - {who: 開発側の要件定義・設計・テストの担当, why: 踏襲する所を要件・設計・現新比較の前提にする}
+    feeds:
+      - {to: DOC-R15, what: 踏襲の区分を対応の行の区分にする}
+    file_name: 現行踏襲の方針書
+    stage: 要件定義
+    formats: [html]   # PowerPoint は templates/slides/ の対応表を足すときに formats に足す（原本だけがあって対応表が無いと render がエラーになる）
+    template: 自前の様式（原本は docs/01-requirements/03-system/continuity-policy.yaml）
+    parts:
+      - part: "1"
+        name: 方針の全体
+        lead: "踏襲・変更・非互換による変更の意味と、どれに当てるかの決め方を示す。"
+        expects: [docs/01-requirements/03-system/continuity-policy.yaml]
+        figures: []
+        no_figure: "方針の文"
+      - part: "2"
+        name: 区分ごとの件数
+        lead: "業務ごとに、区分ごとの機能の件数を示す。"
+        expects: [docs/01-requirements/03-system/continuity-policy.yaml]
+        figures: []
+        no_figure: "業務 × 区分の件数の表"
+      - part: "3"
+        name: 変わってしまう所と業務での担保
+        lead: "移し替えで振る舞いが変わる所と、業務が困らないようにする担保を示す。"
+        expects: [docs/01-requirements/03-system/continuity-policy.yaml]
+        figures: []
+        no_figure: "所ごとの担保の一覧"
+      - part: "4"
+        name: 業務継続で担保する範囲と優先度
+        lead: "切り替えの後も業務を続けるために必ず担保する範囲と、その優先度を示す。"
+        expects: [docs/01-requirements/03-system/continuity-policy.yaml]
+        figures: []
+        no_figure: "範囲と優先度の一覧"
+      - part: "5"
+        name: 未決
+        lead: "まだ決まっていない踏襲の判断と、決める人を示す。"
+        expects: [docs/01-requirements/03-system/continuity-policy.yaml]
+        figures: []
+        no_figure: "未決の一覧"
+
+  - id: DOC-R15
+    map: false
+    map_with: DOC-R02
+    name: トレーサビリティマトリックス
+    summary: "現行の機能 1 つにつき 1 行で、区分（踏襲・変更・非互換による変更・廃止・新規）と、新しい要件・移し方・設計の文書と ID をつなぐ対応表"
+    purpose: "現行の機能が、次のシステムでどうなるか（踏襲・変更・非互換による変更・廃止・新規）を全件で決め、要件・設計・テスト・移行まで ID でつないで、抜けと行き先の無い機能を無くすための対応表である。"
+    readers:
+      - {who: 発注元の業務の責任者と担当者, why: 現行の機能の行き先と区分が業務の実際に合っているかを確かめ、承認する}
+      - {who: 開発側の要件定義・設計・テストの担当, why: どの要件と設計がどの現行の機能を引き継ぐかを知る}
+    feeds:
+      - {to: DOC-D04, what: 移し方を移行設計に渡す}
+      - {to: DOC-T05, what: 踏襲する機能を現新比較の範囲にする}
+    file_name: トレーサビリティマトリックス
+    stage: 要件定義
+    formats: [xlsx, html]
+    template: 自前の様式（原本は docs/01-requirements/03-system/traceability.yaml）
+    parts:
+      - part: "1"
+        name: 対応
+        lead: "現行の機能ごとに、区分と新しい要件・移し方・設計の文書と ID を示す。"
+        expects: [docs/01-requirements/03-system/traceability.yaml]
+        figures: []
+        no_figure: "1 行 1 機能の対応表"
+      - part: "2"
+        name: 新規
+        lead: "現行に無い新しい要件を示す。"
+        expects: [docs/01-requirements/03-system/traceability.yaml]
+        figures: []
+        no_figure: "新規の要件の一覧"
+      - part: "3"
+        name: 区分ごとの件数
+        lead: "区分ごとの件数を示す。"
+        expects: [docs/01-requirements/03-system/traceability.yaml]
+        figures: []
+        no_figure: "区分ごとの件数の表"
+      - part: "4"
+        name: 対応の無い行
+        lead: "区分や行き先がまだ決まっていない現行の機能を示す。"
+        expects: [docs/01-requirements/03-system/traceability.yaml]
+        figures: []
+        no_figure: "残りの行の一覧"
+
+  - id: DOC-R16
+    map: false
+    map_with: DOC-R02
+    name: Fit&Gap 表
+    summary: "製品・SaaS への置き換えで、現行の業務と機能が製品の標準機能で足りるかの判定と、足りないもの（Gap）の扱い"
+    purpose: "現行の業務と機能が製品の標準で足りるかを 1 行ずつ判定し、足りないものの扱い（業務を合わせる・設定・追加の開発・外付け・廃止）を決めた人と日とともに残すための表である。"
+    readers:
+      - {who: 発注元の業務の責任者と PM, why: Gap の扱いを決め、業務を合わせる範囲と追加の開発を承認する}
+      - {who: 開発側の PM と設計の担当, why: 追加の開発と外付けの範囲と規模を知る}
+    feeds:
+      - {to: DOC-R15, what: Gap の扱いを対応の行の区分にする}
+    file_name: FitGap表
+    stage: 要件定義
+    formats: [xlsx, html]
+    template: 自前の様式（原本は docs/01-requirements/03-system/fit-gap.yaml）
+    parts:
+      - part: "1"
+        name: Fit&Gap
+        lead: "業務と機能ごとに、製品の標準機能で足りるか（Fit・Gap）と、Gap の扱い・影響・決めた人と日を示す。"
+        expects: [docs/01-requirements/03-system/fit-gap.yaml]
+        figures: []
+        no_figure: "1 行 1 機能の判定の一覧"
+      - part: "2"
+        name: 扱いごとの件数
+        lead: "Gap の扱いごとの件数を示す。"
+        expects: [docs/01-requirements/03-system/fit-gap.yaml]
+        figures: []
+        no_figure: "扱いごとの件数の表"
+
+  - id: DOC-P17
+    name: 現行の変更の追随台帳
+    summary: "現行の資産の凍結の時点と、凍結の後の現行の改修 1 件ずつの、新しいシステムへの反映の要否と反映先"
+    purpose: "移し替えの間に現行が直されたときに、どの改修を新しいシステムに反映するかを漏れなく追い、凍結の後の改修が落ちないようにするための台帳である。"
+    readers:
+      - {who: 発注元の情報システムの担当, why: 現行の改修を知らせ、反映の要否を確かめる}
+      - {who: 開発側の PM と担当, why: 反映が要る改修の担当と完了を追う}
+    phase: 横断
+    file_name: 現行の変更の追随台帳
+    stage: 共通
+    formats: [xlsx, html]
+    template: 自前の様式（原本は docs/00-project/legacy-changes.yaml）
+    parts:
+      - part: "1"
+        name: 凍結の時点
+        lead: "資産を凍結した日と、対象の版を示す。"
+        expects: [docs/00-project/legacy-changes.yaml]
+        figures: []
+        no_figure: "日と版の一覧"
+      - part: "2"
+        name: 追随
+        lead: "現行の改修 1 件ごとに、影響する資産・凍結の後かどうか・新側への反映と反映先を示す。"
+        expects: [docs/00-project/legacy-changes.yaml]
+        figures: []
+        no_figure: "改修 1 件 1 行の台帳"
+
+  - id: DOC-D05
+    map: false        # 位置づけの図を詰めないため、移行設計書（DOC-D04）の箱にまとめる
+    map_with: DOC-D04
+    name: 非互換の一覧
+    summary: "移し替えで振る舞いが変わる所（非互換）と、影響する資産・件数・直し方・テストのパターン・変換の実行の記録"
+    purpose: "旧と新の間で振る舞いが変わる所を洗い出し、直し方とテストのパターンを決め、直した結果を追うための一覧である。下書きは現行を知る側、直し方は設計が決める。"
+    readers:
+      - {who: 開発側の設計と開発の担当, why: 直し方と変換の決まりを知る}
+      - {who: 発注元の情報システムの担当, why: 仕様として受け入れる非互換を確かめ、承認する}
+    feeds:
+      - {to: DOC-D06, what: 直し方を変換の項目にする}
+    file_name: 非互換の一覧
+    stage: 設計
+    formats: [xlsx, html]
+    template: 自前の様式（原本は docs/02-design/08-migration/incompatibilities.yaml）
+    parts:
+      - part: "1"
+        name: 非互換
+        lead: "旧の振る舞いと新の振る舞いの違いごとに、影響する資産と件数・直し方・テストのパターンを示す。"
+        expects: [docs/02-design/08-migration/incompatibilities.yaml]
+        figures: []
+        no_figure: "違い 1 件 1 行の一覧"
+      - part: "2"
+        name: 分類ごとの件数
+        lead: "分類ごとの件数を示す。"
+        expects: [docs/02-design/08-migration/incompatibilities.yaml]
+        figures: []
+        no_figure: "分類ごとの件数の表"
+      - part: "3"
+        name: 変換の実行の記録
+        lead: "道具で変換した回・日・対象・結果を示す。"
+        expects: [docs/02-design/08-migration/incompatibilities.yaml]
+        figures: []
+        no_figure: "回ごとの記録の一覧"
+
+  - id: DOC-D06
+    map: false        # 位置づけの図を詰めないため、移行設計書（DOC-D04）の箱にまとめる
+    map_with: DOC-D04
+    name: 変換仕様書
+    summary: "移すときの変換の決まり。データの変換（文字コード・外字・数値と丸め・日付・コード値）と、現行の引き継ぎの変換（言語の仕様・並び順・固定長）。項目ごとの規則と例"
+    purpose: "移行ツールと移し替えで当てる変換の決まりを、旧の型・新の型・規則・例（普通・境界・例外）で 1 件ずつ決め、作る人が推さずに実装できるようにするための仕様書である。"
+    readers:
+      - {who: 開発側の移行と開発の担当, why: 変換を実装し、テストの期待値を作る}
+      - {who: 発注元の情報システムの担当, why: データの変わり方を確かめ、承認する}
+    file_name: 変換仕様書
+    stage: 設計
+    formats: [xlsx, html]
+    template: 自前の様式（原本は docs/02-design/08-migration/conversion.yaml）
+    parts:
+      - part: "1"
+        name: データの変換
+        lead: "データ移行で当てる変換（文字コード・外字・数値と丸め・日付・コード値）の規則と例を示す。"
+        expects: [docs/02-design/08-migration/conversion.yaml]
+        figures: []
+        no_figure: "変換の項目の一覧"
+      - part: "2"
+        name: 現行の引き継ぎの変換
+        lead: "プログラムの移し替えで当てる変換（言語の仕様・並び順・固定長）の規則と例を示す。"
+        expects: [docs/02-design/08-migration/conversion.yaml]
+        figures: []
+        no_figure: "変換の項目の一覧"
+
+  - id: DOC-T05
+    map: false        # 全体テスト計画書（DOC-T01）の箱にまとめる
+    map_with: DOC-T01
+    name: 現新比較方針書
+    summary: "現行と新しいシステムの出力を比べる方針。比べる範囲と比べない項目、期待値の出どころ、差の分類の決まり、回の計画、完了の基準"
+    purpose: "何を比べ、何を比べず、どの差を受け入れ、何をもって完了とするかを、比べ始める前に発注元と開発側で合意するための方針書である。"
+    readers:
+      - {who: 発注元の業務の担当と情報システムの担当, why: 比べる範囲と完了の基準を確かめ、承認する}
+      - {who: 開発側のテストと移行の担当, why: 比較の回と差の分類に沿って実施する}
+    phase: 要件定義   # 関連の図の列は作る工程（stage と同じ）
+    feeds:
+      - {to: DOC-T11, what: 比べた結果と差の分類を台帳に残す}
+    file_name: 現新比較方針書
+    stage: 要件定義
+    formats: [html]   # PowerPoint は templates/slides/ の対応表を足すときに formats に足す
+    template: 自前の様式（原本は docs/01-requirements/04-plan/compare-policy.yaml）
+    parts:
+      - part: "1"
+        name: 比べる範囲と比べない項目
+        lead: "比べる出力と、比べない項目とその理由を示す。"
+        expects: [docs/01-requirements/04-plan/compare-policy.yaml]
+        figures: []
+        no_figure: "範囲と項目の一覧"
+      - part: "2"
+        name: 期待値の出どころ
+        lead: "何を正とするかを出力ごとに示す。"
+        expects: [docs/01-requirements/04-plan/compare-policy.yaml]
+        figures: []
+        no_figure: "出力ごとの一覧"
+      - part: "3"
+        name: 差の分類の決まり
+        lead: "差が出たときの分類と、判定する人と扱いを示す。"
+        expects: [docs/01-requirements/04-plan/compare-policy.yaml]
+        figures: []
+        no_figure: "分類ごとの一覧"
+      - part: "4"
+        name: 回の計画
+        lead: "パイロット移行・移行リハーサル・並行稼働のどの回で何を比べるかを示す。"
+        expects: [docs/01-requirements/04-plan/compare-policy.yaml]
+        figures: []
+        no_figure: "回ごとの一覧"
+      - part: "5"
+        name: 完了の基準
+        lead: "現新比較をいつ終えるかの基準を示す。"
+        expects: [docs/01-requirements/04-plan/compare-policy.yaml]
+        figures: []
+        no_figure: "基準の一覧"
+
+  - id: DOC-T11
+    name: 移行と現新比較の結果台帳
+    summary: "回ごとの移行の結果。データの照合（件数・金額の合計・キー・中身の一致）と、現新比較の差の一覧・原因の分類・回ごとの推移"
+    purpose: "移行リハーサルと本番の回ごとに、移したデータが合っているかと、現行と新の出力の差がどう減っているかを残し、切り替えの判断の材料にするための台帳である。"
+    readers:
+      - {who: 発注元の PM と情報システムの担当, why: 回ごとの一致と差の扱いを確かめ、切り替えを判断する}
+      - {who: 開発側の移行とテストの担当, why: 差の原因を分け、直す相手と対応を追う}
+    phase: 移行
+    file_name: 移行と現新比較の結果台帳
+    stage: テスト
+    formats: [xlsx, html]
+    template: 自前の様式（原本は docs/00-project/migration-results.yaml）
+    parts:
+      - part: "1"
+        name: 回の一覧とデータの照合
+        lead: "回ごとの判定と、移すまとまりごとの件数・金額の合計・キー・中身の一致の結果を示す。"
+        expects: [docs/00-project/migration-results.yaml]
+        figures: []
+        no_figure: "回とまとまりごとの結果の一覧"
+      - part: "2"
+        name: 現新比較の差と推移
+        lead: "出力の差 1 件ごとの分類と扱いと、回ごとの件数の推移を示す。"
+        expects: [docs/00-project/migration-results.yaml]
+        figures: []
+        no_figure: "差 1 件 1 行の一覧"
 
   # ---------------------------------------------------------------- テストの仕様書（基本設計で結合テスト、詳細設計で単体テスト。オーナー指摘 2026-12-20）
   - id: DOC-T03

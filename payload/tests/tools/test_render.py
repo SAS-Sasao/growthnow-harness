@@ -512,3 +512,25 @@ def test_データ移行が無なら移行計画書は切り替えの章だけ�
     assert "切り替えのタイムライン" in text and "移行リハーサル:" not in text and "データ移行:" not in text
     assert res["slide_results"]["DOC-P03"]["missing"] == 0 and rs.read_stamp(deck)["sources"]
     assert render.check(root, out) == []
+
+
+def test_マイグレの文書は一覧に行が出て_作らない理由が残る(tmp_path):
+    ids = ("R05", "R06", "R14", "R15", "R16", "P17", "D05", "D06", "T05", "T11")
+    root = make(tmp_path, LINKED)
+    (root / "project.yaml").write_text("project: {name: 試しの案件, business: main, project_type: standard}\n", encoding="utf-8")
+    defaults = root / "templates/standards/tailoring-defaults.yaml"
+    defaults.parent.mkdir(parents=True, exist_ok=True)
+    defaults.write_text((CATALOG.parents[1] / "templates/standards/tailoring-defaults.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    import tailor
+    tailor.main(["--root", str(root), "init"])
+    out = root / "deliverables"
+    res = render.render(root, out)
+    assert not res["errors"], res["errors"]
+    from openpyxl import load_workbook
+    ws = load_workbook(next(out.glob("DOC-X01_*.xlsx")))["成果物一覧"]
+    head = [c.value for c in ws[1]]
+    rows = {r[0]: dict(zip(head, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
+    assert {f"DOC-{i}" for i in ids} <= set(rows)
+    assert rows["DOC-R14"]["作成の要否"] == "作成しない" and rows["DOC-R14"]["理由"] == "マイグレのまとまりが無い"
+    assert rows["DOC-D06"]["作成の要否"] == rows["DOC-T11"]["作成の要否"] == "作成する"
+    assert not list(out.rglob("DOC-R14_*"))

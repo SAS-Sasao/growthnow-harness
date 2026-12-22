@@ -3,7 +3,7 @@
 # 段上げ（同じ検査に 3 回落ちたときの上げ方）の決まりは .claude/HARNESS.md「担当のモデルと段上げ」。
 lead:                      # 統括（チームの Skill を回すメイン）
   model: opus
-  skills: [pj, req-team, design-team, build-loop, env-setup, poc]
+  skills: [pj, req-team, design-team, build-loop, env-setup, poc, mig-team]
 agents:
   opus:                    # 方式の設計とレビュー
     - system-architect
@@ -25,6 +25,8 @@ agents:
     - implementer
     - infra-planner
     - interface-designer
+    - legacy-analyst
+    - migration-mapper
     - migration-planner
     - module-designer
     - nfr-analyst

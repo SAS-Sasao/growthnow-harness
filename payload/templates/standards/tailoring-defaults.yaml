@@ -20,3 +20,7 @@ rules:
       "3":
         name: 切り替え・切り戻し
         lead: "切り替えの当日のタイムラインと判断の時刻、うまく行かないときに戻す条件と手順を示す。図で時刻の順と判断の時刻をつかみ、表で段ごとの担当と基準を確かめる。"
+  # ── マイグレ（/mig-team）──  R05・R06・R14・R15・R16・P17・D05・T05 はマイグレのまとまりがあるとき。D06・T11 はデータ移行か、マイグレのまとまりがあるとき
+  - {docs: [DOC-R16], create: 作成しない, reason: 製品への置き換えのまとまりのときだけ作る}   # 方式（scopes の method: replace）を確定したら tailor.py set で作成するにする
+  - {when: {kind: [スクラッチ]}, docs: [DOC-R05, DOC-R06, DOC-R14, DOC-R15, DOC-R16, DOC-P17, DOC-D05, DOC-T05], create: 作成しない, reason: マイグレのまとまりが無い}
+  - {when: {data_migration: 無, kind: [スクラッチ]}, docs: [DOC-D06, DOC-T11], create: 作成しない, reason: データ移行もマイグレのまとまりも無い}

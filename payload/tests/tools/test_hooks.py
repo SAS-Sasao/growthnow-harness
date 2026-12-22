@@ -37,6 +37,18 @@ def test_担当は書いてよい場所だけ書ける():
     assert write("req-reviewer", "docs/01-requirements/x.yaml") == "deny"
 
 
+def test_マイグレの担当は自分の原本だけ書ける():
+    for path in ("docs/01-requirements/00-input/legacy-assets.yaml", "docs/01-requirements/00-input/legacy-spec.yaml",
+                 "docs/00-project/legacy-changes.yaml", "docs/01-requirements/shared/candidates/legacy-analyst.yaml"):
+        assert write("legacy-analyst", path) == "allow", path
+    for path in ("docs/01-requirements/03-system/traceability.yaml", "docs/02-design/08-migration/incompatibilities.yaml",
+                 "docs/02-design/08-migration/conversion.yaml", "docs/01-requirements/00-input/legacy-assets.yaml"):
+        assert write("migration-mapper", path) == "allow", path
+    for agent in ("legacy-analyst", "migration-mapper"):
+        for path in ("specs/features/main/a.feature", "project.yaml", "docs/01-requirements/shared/inquiries.yaml", "src/app/order.py"):
+            assert write(agent, path) == "deny", (agent, path)
+
+
 def test_実装は仕様とテストを書き換えられない():
     assert write("implementer", "src/app/order.py") == "allow"
     assert write("implementer", "specs/design/main/rules/rl-01.yaml") == "deny"

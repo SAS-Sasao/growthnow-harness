@@ -157,7 +157,7 @@ def check_spec(assets: dict, spec: dict, rep, lim: dict | None = None) -> None:
                     rep.err("LG3", SPEC, f"{label}: 根拠の行 {got[0]}-{got[1]} が {aid} の {asset.get('lines') or 0} 行の外")
             for aid, (cnt, total) in wide_evidence(x, by_id, lim).items():
                 rep.warn("LG3.広い", SPEC, f"{label}: 根拠の行の範囲が広い（{aid} の {total} 行のうち {cnt} 行）。その文の元になる行だけを指す")
-    if not rows(spec):
+    if not (spec_rows(spec) or rows(spec, "not_restored")):   # 仕様書を書き始める前は出さない
         return
     skip = excluded(spec)
     for x in in_scope(assets):

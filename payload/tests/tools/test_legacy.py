@@ -93,3 +93,9 @@ def test_対象の資産に行も理由も無ければ_LG4_理由があれば出
     assert codes(tmp_path / "b", {ASSETS: THREE, SPEC: spec + "not_restored:\n  - {asset: LA-002, reason: 次の業務で復元する}\n"}) == []
     (tmp_path / "c").mkdir()
     assert codes(tmp_path / "c", {ASSETS: THREE}) == []   # 仕様書を書く前は LG4 を出さない
+    for i, only in enumerate(("dictionary:\n  - {item: 数量, evidence: [{asset: LA-001, lines: '27'}]}\n",
+                              "behaviors:\n  - {kind: 帳票, name: 受注の一覧, evidence: [{asset: LA-001, lines: '27'}]}\n",
+                              "not_restored:\n  - {asset: LA-001, reason: 次の回}\n")):
+        (tmp_path / f"d{i}").mkdir()
+        got = codes(tmp_path / f"d{i}", {ASSETS: THREE, SPEC: only})   # 業務ルールの行が無くても出す
+        assert [c for c, _ in got] == ["LG4"] and "LA-002" in got[0][1]

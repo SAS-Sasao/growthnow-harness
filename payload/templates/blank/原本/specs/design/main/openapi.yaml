@@ -1,0 +1,11 @@
+# 空の見本。API の定義（OpenAPI 3）。一覧の表と API の定義の章の元
+openapi: 3.0.3
+info: {title: ここに API の名前を書く, version: "1"}
+paths:
+  /ここにパスを書く:
+    get:
+      x-id: API-001
+      x-fn: [FN-001]
+      summary: ここに API の目的を書く
+      responses:
+        "200": {description: ここに応答を書く}

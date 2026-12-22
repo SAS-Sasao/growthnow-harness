@@ -1,0 +1,93 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+processes:   # 業務フロー
+- id: BP-01   # 手順の ID（BP-NN-SNN）。図の箱・表の行のアンカー（#id-BP-01-S01）になる
+  name: ここに名前を書く
+  as_is:
+  - ここに今を書く
+  to_be:
+  - ここにこれからを書く
+  subject: ここに状態を持つ単位を書く   # 状態を持つ単位（請求書ごとか明細ごとかをここで決める）
+  states:
+  - ここに状態を書く
+  transitions:
+  - from: ここに元を書く
+    to: ここに行き先を書く
+    by: ここに誰がを書く   # SH の ID / システム / TBD / 人（範囲の外）
+    when: ここにいつを書く
+    rule: ここに決まりを書く   # 業務ルール（BR の ID か文）
+    decided_by: []
+  inquiry: []   # 遷移が決まっていなければ問合せを指す
+  flow:   # 手順の並び。無ければ BR の system_scope を BR の順に並べる
+  - step: ここに手順を書く   # 図の箱と詳細の表の「作業」。番号は並びの順（表の No と同じ）
+    by: SH-01
+    kind: 作業   # 作業 / 判断 / 帳票 / 連携。判断はひし形で描く
+    system:   # やり取りする外部のシステム（外部のレーンに描く）
+    - ここにシステムを書く
+    input:
+    - ここに入力を書く
+    output:   # 帳票は FN の ID か名前
+    - ここに出力を書く
+    fn:   # この手順を受け持つ機能
+    - FN-001
+    rule:
+    - BR-001
+    branch:   # 例外・分岐
+    - ここに分岐を書く
+    inquiry:
+    - INQ-001
+    ref: BR-001   # この手順の元の行
+    id: BP-01-S01
+    actor: SH-01   # 誰が: SH の ID（人）・AR の ID（新しいシステム。外部 IF の AR は外部のシステム）・外部のシステムの名前
+    means: screen   # 何で: manual / screen / auto / external / paper / phone / fax / email
+    next: ここに次を書く   # 次の手順（無ければ並びの次）。outcomes の ID も書ける
+    outcome: OC-1
+    phase: PH-01
+  trigger: ここにきっかけを書く   # 開始の端子に出る
+  outcomes:   # 終了（複数可: 正常の終了・取り消し・差し戻しで終わる等）
+  - id: OC-1
+    result: ここに結果を書く
+  order: 1   # 任意。業務の全体の流れで左から並べる順。無ければ processes の並び順
+  next_process:   # 任意。この業務の次の業務。無ければ全体の流れでは並び順で置き「つながりは原本に無い」と注記
+  - BP-01
+  phases:   # 任意。並び順 = 左から右
+  - id: PH-01
+    name: ここに名前を書く
+items:
+- id: BR-001
+  title: ここに題名を書く
+  purpose: ここに目的を書く
+  target_roles:   # 誰の業務か（ステークホルダー一覧の ID）
+  - SH-01
+  process: BP-01
+  problem: ここに課題を書く   # 文書では「課題」と出る
+  change: ここに変えることを書く
+  volume:
+    count: ここに件数を書く
+    peak: ここにピークを書く
+    when: ここにいつを書く
+    where: ここにどこでを書く
+  kpi:
+  - name: ここに名前を書く
+    target: TBD
+    inquiry: INQ-001
+  rules:
+  - ここに決まりを書く
+  system_scope:
+  - step: ここに手順を書く
+    by: システム
+  continuity: ここに業務の継続を書く
+  requests:   # つながる要望（要件にした RQ は必ずどこかの BR に入れる）
+  - RQ-001
+  terms:
+  - TM-001
+states:
+  of: ここに対象を書く
+  order:
+  - ここに順を書く
+  transitions:
+  - from: ここに元を書く
+    to: ここに行き先を書く
+    trigger: ここにきっかけを書く
+    by: SH-01
+    decision: ここに決めたことを書く
+    when: ここにいつを書く

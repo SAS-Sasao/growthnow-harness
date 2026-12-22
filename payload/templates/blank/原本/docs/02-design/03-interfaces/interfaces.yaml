@@ -1,0 +1,24 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+items:
+- id: IF-01
+  name: ここに名前を書く
+  partner: ここに相手先を書く
+  direction: 送る   # 送る / 受ける
+  method: ここに方法を書く
+  frequency: ここに頻度を書く
+  format: ここに形式を書く
+  fields:   # 入出力の項目の対応（相手の項目 → こちらのエンティティ.属性）。必須: 無いと D5 の警告（設計の承認 --release spec ではエラー）。型が無い項目も D5
+  - name: ここに名前を書く
+    type: string(20)
+    required: true
+    to: ここに行き先を書く
+    convert: ここに変換の方法を書く
+  errors:   # 無いと D5 の警告
+  - when: ここにいつを書く
+    action: ここにやることを書く
+  retry:   # 無いと D5 の警告
+    times: 0
+    interval: ここに間隔を書く
+    then: ここに結果を書く
+  fn:
+  - FN-001

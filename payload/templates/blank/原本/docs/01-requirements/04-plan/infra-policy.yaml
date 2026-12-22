@@ -1,0 +1,78 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: インフラ方針
+  renders_to:
+  - doc: DOC-I01
+    part: '1'
+principles:   # 方針の全体（文で読む。スライドは文の枚）
+- id: IP-01   # ENV-NN
+  name: ここに名前を書く   # 必須。人が読む面は名前（ID は従）
+  text: ここに本文を書く
+  nf:
+  - NF-01
+  source:
+  - AR-01
+environments:   # 環境の方針（図「環境の全体像」の元）。ID は設計・インフラのリポジトリの infra.yaml でも同じ
+- id: ENV-01
+  name: ここに名前を書く
+  role: ここに役割を書く   # 必須
+  place: ここに置き場所を書く   # 必須。既定の案は 本番 = AWS・PoC = Vercel + Neon（案件で変えてよい。変えたら理由を書く）
+  built_when: ここに作る時期を書く   # 作る時期
+  data: ここに入れるデータを書く   # 入れるデータ
+  deploy_mode: ここに実装のデプロイのモードを書く   # 実装チームのデプロイのモードの出す先（local・poc・aws）。poc・aws の出す先は 1 つずつ
+  promote_from: ENV-01   # 前の環境（ここで確かめてから上げる。図の実線の矢印）
+  copies_from: ENV-01   # 写す元（待機の環境。図の破線の矢印）
+  approval: ここに反映の承認を書く   # 反映の承認
+  status: 決定
+  nf:
+  - NF-01
+selection:   # クラウドとサービスの選定
+- id: IP-11
+  name: ここに名前を書く
+  policy: ここに方針を書く
+  reason: ''
+  nf:
+  - NF-01
+  source:
+  - AR-01
+  status: 決定
+cloud:   # クラウドの構成図（第 2 部の図 cloud_overview）の枠。2026-12-21 追記
+  provider: ここに提供元を書く   # 提供元。AWS ならアイコンと AWS の枠の印を使う。ほかの提供元はアイコン無しの箱で描く
+  env: ENV-01   # どの環境の図か（設計の詳しい版は、この環境の行だけを重ねる）
+  account: ここにアカウントを書く
+  region: ここにリージョンを書く
+  zones:   # 2 つ以上なら、ゾーンの帯を描く
+  - ここに置くゾーンを書く
+components:   # 構成の要素（図の箱）。ID は CP-NN
+- id: CP-04
+  name: ここに名前を書く
+  tech: ここに技術を書く
+  area: ここに置き場所の区画を書く
+  zones: ここに置くゾーンを書く
+  does: ここにしていることを書く
+  selection:
+  - IP-01
+  source:
+  - AR-01
+flows:   # 通信の流れ（図の矢印）。from・to は components の ID
+- id: FL-03
+  from: CP-04
+  to: CP-04
+  what: ここに何をを書く
+availability: []   # 可用性と冗長（行の形は selection と同じ: name・policy は必須、根拠は nf か reason）
+backup: []   # バックアップと DR（災害の対策の行は name に「災害」を含める。記載事項 IP.4.2）
+security: []   # セキュリティ。name に 認証・権限・暗号・ネットワーク・ログ の行を必ず置く（I1）
+operations: []   # 運用と監視
+cost: []   # コストの方針（金額は設計のコストの見積）
+iac: []   # IaC と変更管理（IaC で作る範囲・plan のレビューと承認・二重に設計しない）
+nonfunctional:   # 非機能要件とのつながり。インフラで受けない要件は meets に理由
+- nf: NF-01
+  meets: ここにインフラでの受け止め方を書く
+  in_policy:
+  - IP-01
+open_questions:   # 未決
+- question: ''
+  proposal: ''
+  blocks: ''
+  inquiry:
+  - INQ-001

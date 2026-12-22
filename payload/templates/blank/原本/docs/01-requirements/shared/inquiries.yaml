@@ -1,0 +1,19 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+items:
+- id: INQ-001
+  source:
+  - RFP-001
+  kind: 粒度の不足   # 不明確 / 粒度の不足 / 矛盾 / 抜け / 提案（共通の機能・画面の点検の抜けを案つきで聞く。tools/common_check.py）
+  question: ここに問いを書く
+  proposal: ここに推す案を書く
+  blocks:   # 答えが無いと止まる要件の ID
+  - FN-001
+  stage: 設計   # 要件（設計チームの入口の確かめ spec_check --ready design で一覧に出す。任意の要件のタグ req/vN は止める）/ 設計（設計のタグ spec/vN を止める）/ 見積もり
+  due: TBD
+  status: 下書き   # 下書き / 送付済み / 回答済み / 反映済み / 仮置き
+  answer:   # by: 回答者（SH の ID か言葉）。問合せ一覧の Excel の回答日・回答者の列。客先が Excel に書いて返したものは /doc-import（tools/intake.py）が戻す
+    source: ''
+    text: ''
+    answered_on: ''
+    by: ''
+  reflected_to: []   # 反映した要件の ID

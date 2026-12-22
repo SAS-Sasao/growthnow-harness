@@ -1,0 +1,17 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+environments:
+- name: ここに名前を書く   # デプロイのモードの名前（poc・aws）。local は記録が要らない
+  label: ここに短い名前を書く
+  status: 反映済み   # 反映済み のときだけフェーズゲートを通す（未構築・構築中・止めた は止まる）
+  env_id: ENV-01   # インフラ設計の環境の ID（任意）
+  url: ここにURLを書く   # https。疎通は url + health
+  health: ここに疎通を確かめるパスを書く
+  region: ここにリージョンを書く
+  applied_on: '2027-09-10'   # 反映した日
+  iac_version: ここにインフラのコードの版を書く   # インフラのリポジトリの版（タグかコミット）
+  infra_run: ここに反映の記録を書く   # インフラのリポジトリの反映の記録
+  github:   # Actions の deploy の job が要る値（中身は deploy_gate --ci が見る）
+    environment: ここに環境を書く
+    vars:
+    - ここに変数を書く
+    secrets: []

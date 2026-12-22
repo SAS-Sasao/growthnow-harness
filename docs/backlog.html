@@ -403,9 +403,49 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw">未着手（2026-12-22 に公開。外す時期はオーナーが決める）</div></td>
 </tr>
 <tr>
+<td data-label="番号">146</td>
+<td data-label="内容"><div class="cw xl">インフラ方針書と設計書が 2 つできているように見えるのを、2 本のまま重なりを消して役割を書き分ける</div></td>
+<td data-label="状態"><div class="cw">決定済み・未着手（下の 146 の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">147</td>
+<td data-label="内容"><div class="cw xl">移行設計書の章 3 に詳細設計の表がそのまま重なって出る</div></td>
+<td data-label="状態"><div class="cw">未着手（下の 147 の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">148</td>
+<td data-label="内容"><div class="cw xl">フェーズゲートを通るたびに、案件に足す Claude の側の機能を提案する PR を出し、チェックしたものだけを実装する</div></td>
+<td data-label="状態"><div class="cw">未着手（下の 148 の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">149</td>
+<td data-label="内容"><div class="cw xl">AI の利用量の集計を使うたびに回し、Pages に動くグラフで載せる</div></td>
+<td data-label="状態"><div class="cw">済み（0.4.6）</div></td>
+</tr>
+<tr>
+<td data-label="番号">150</td>
+<td data-label="内容"><div class="cw xl">同期の手順の食い違い（トピックの無い案件・lock だけの PR・後から lock を作る手段）</div></td>
+<td data-label="状態"><div class="cw">一部済み（下の 150 の節）</div></td>
+</tr>
+<tr>
 <td data-label="番号">151</td>
 <td data-label="内容"><div class="cw xl">同期で道具が変わると、見た目に関係ない直しでも案件の PowerPoint が全部「古い」になる（優先度 高）</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済み（0.4.10。残りは下の 151 の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">152</td>
+<td data-label="内容"><div class="cw xl">業務フローで「線が箱の文字を横切る」致命が、乱数の図で多く出る</div></td>
+<td data-label="状態"><div class="cw">未着手（下の 152 の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">153</td>
+<td data-label="内容"><div class="cw xl">部分の凍結（<code class="nw">spec-release</code> の features）でも、承認の検査が全体にかかる</div></td>
+<td data-label="状態"><div class="cw">未着手（下の 153 の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">154</td>
+<td data-label="内容"><div class="cw xl">同期で分かった手順の穴（利用量の PR がドラフト・<code class="nw">--stream</code> と対話の記録・手元の PowerPoint の起動・<code class="nw">_trace.html</code> のリンク）</div></td>
+<td data-label="状態"><div class="cw">済み（0.4.10）</div></td>
 </tr>
 </tbody>
 </table>
@@ -712,6 +752,58 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>独立レビュー（初回、全体 0.65）の全文は <code>docs/notes/2026-12-21/review1.md</code>。改訂の後の独立レビューと直す前と後の画像はまだ</li>
 <li>オーナーとの話で出た設計の弱いところ: 税区分に税率の適用期間が無い（上の表の「—」の行）</li>
 </ul>
+<h3 id="s-146-インフラ方針書とインフラ設計書の役割の書き分け">146 インフラ方針書とインフラ設計書の役割の書き分け</h3>
+<ul>
+<li>オーナー（2026-12-21）:「インフラ方針書が2つできているのはバグだねこれも直したい」</li>
+<li>調べた範囲: 試しの案件には、DOC-I01 インフラ方針書（要件定義の段の方針）と DOC-I02 インフラ設計書（設計の段の詳細）がある。ID も中身も別の文書で、同じ ID のファイルが 2 つできる不具合は見つからなかった。ただし環境の全体像とクラウドの構成図が両方に出て、題も似ている</li>
+<li>決定: 2 本のまま重なりを消し、方針書は「なぜそうするか」、設計書は「どう作るか」を書く</li>
+<li>オーナー:「方針書の段階でAWSサービス（クラウドサービス）の全体図は確実に必要」。全体図は方針書に必ず残す（設計書は詳しい版の図にする形を検討する）</li>
+<li>オーナー:「クラウドサービス全体図は説明入れると1スライドで文字かぶってしまうから工夫しないとね」。決定（「案Aでよい」）: 図だけの頁にして各要素に番号を振り、説明は次の頁の表に回して番号で対応させる</li>
+<li>直す所: 汎用版の生成の側（<code class="nw">docs/documents.yaml</code>・インフラの生成器）。直したら試しの案件に同期する。131 の画像での確かめと一緒にする</li>
+</ul>
+<h3 id="s-147-移行設計書の章-3-の重なり">147 移行設計書の章 3 の重なり</h3>
+<ul>
+<li><code class="nw">migration-tools.yaml</code> の <code class="nw">meta.renders_to</code> が DOC-D04 の章 3 を指すため、原本がそのまま表になり、詳細設計の表が重なって出る（2026-12-22、試しの直しで判明）</li>
+<li><code class="nw">schemas.md</code> は「meta は無くてよい」と書くが、検査 M1 は meta を求めるので、設計チームが章を指す meta を書いた。検査 M1 と章への出し方の食い違いを直す</li>
+</ul>
+<h3 id="s-148-フェーズゲートごとの-Claude-の側の機能の提案">148 フェーズゲートごとの Claude の側の機能の提案</h3>
+<ul>
+<li>オーナー（2026-12-22）:「PJ管理チーム→要件定義チーム→設計チーム→インフラチーム・実装チームってフェーズが下るごとに案件が具体になる中で汎用版のリポジトリでは補い切れていないskillやsubagents、hooks,rules,Claude.mdの記載などが発生すると思っている。フェーズゲートを通るたびに新規で組み込むべきClaude側の機能についての提案や具体的に何が改善できるのかを明確にしてチェックボックスPRで発行→チェック付けたものはマージ後に実装する機能が欲しい」</li>
+<li>追加:「Claudeの公式ドキュメントや公開されているプラグインやskillからもみて欲しい」</li>
+<li>案: フェーズゲート（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code> のタグ等）を通ったら、案件の原本（技術スタック・命名規則〔134〕・ディレクトリ構成・業務の用語・繰り返し出た指摘）から、足すべき Skill・担当・hooks・rules・CLAUDE.md の記載の候補を出す。候補ごとに、何が良くなるか・根拠・作るもの・汎用版に戻すべきかを書き、本文がチェックボックスの PR にする。チェックしてマージした後、チェックしたものだけを別の PR で実装する。汎用版に戻すものは <code class="nw">harness-feedback.yaml</code> に書く</li>
+<li>候補は Claude Code の公式ドキュメントと公開のプラグイン・Skill も調べる。公開のものは出典の URL・ライセンス・最終更新・入れたときに良くなることを書き、自作と比べる。入れる前に中身を読み、外部のものをそのまま実行しない</li>
+<li>決めていないこと: 提案を出すのは案件のリポジトリか汎用版か両方か、チェックの読み取り方（PR の本文を workflow で読む等）、実装を AI がどこまで自動でするか</li>
+<li>134・144・指摘から学ぶ仕組みとつながる</li>
+</ul>
+<h3 id="s-150-同期の手順の食い違い-2026-12-22-試しに-lock-を入れたときの報告">150 同期の手順の食い違い（2026-12-22、試しに lock を入れたときの報告）</h3>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>内容</th>
+<th>状態</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">(a) トピック <code class="nw">growthnow-project</code> の無い案件は <code class="nw">--list</code> に出ない</div></td>
+<td><div class="cw">手順書に書いた（<a href="./guide-ops.html">汎用版の同期</a>の「同期できる案件」）</div></td>
+</tr>
+<tr>
+<td><div class="cw">(b) ファイルの差が 0 でも <code class="nw">harness_commit</code> が違えば lock だけの PR ができる。一覧の「遅れ」は文書だけのコミットも数える</div></td>
+<td><div class="cw">手順書に書いた（同上）。挙動は変えていない</div></td>
+</tr>
+<tr>
+<td><div class="cw">(c) lock の無い既存の案件に、後から lock を作る手順・コマンドが無い</div></td>
+<td><div class="cw">未着手</div></td>
+</tr>
+<tr>
+<td><div class="cw">(d) 「試しの案件に lock が無い」の記録が古い</div></td>
+<td><div class="cw">済み（2 章の表を直した）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h3 id="s-151-同期の後の成果物の作り直し-優先度-高">151 同期の後の成果物の作り直し（優先度 高）</h3>
 <ul>
 <li>事実（2026-12-22）: 試しの案件の同期の PR #8（0.4.4 → 0.4.7）で、<code class="nw">render.py --check</code> が PowerPoint 10 件を「生成器・様式・対応表・記載事項の一覧のどれかが、作った後に変わった」と判定し、spec-check が落ちた</li>
@@ -720,6 +812,23 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>影響: 汎用版の道具を直すたびに、全案件で成果物の作り直しのコミットが要る。同期の手順（guide-ops）にこの手順が無い</li>
 <li>案: (1) 指紋の対象を PowerPoint を作る所に絞る（関数単位か、PowerPoint 用の決め事に分ける）(2) 同期の手順と <code class="nw">sync_projects.py</code> に「同期の後に <code class="nw">render.py</code> で作り直してコミットする」を入れる。どちらか、または両方</li>
 <li>オーナー（2026-12-22）:「ちょっと優先度高めの後でやることに入れといて」</li>
+<li><strong>対応（0.4.10）</strong>: (1)(2) の両方を入れた。指紋は、生成器のうちスライドに届く定義だけにした（<code class="nw">tools/gen_fingerprint.py</code>）。同期は案件で <code class="nw">render.py --office-fit off</code> を回して成果物を PR に入れる</li>
+<li>残り（未着手）:</li>
+<li>指紋にもともと入っていない生成器（<code class="nw">diagrams.py</code>・<code class="nw">line_breaks.py</code>・<code class="nw">plan_docs.py</code>・<code class="nw">people.py</code>・<code class="nw">estimate.py</code>・<code class="nw">cloud_figure.py</code> 等）の直しは、PowerPoint の見た目に効いても「古い」にならない。同じたどり方で足せるが、<code class="nw">diagrams.py</code> は丸ごと入る作りのため、足すと HTML 向けの直しでも古くなる</li>
+<li><code class="nw">templates/style.yaml</code> の Excel 向けの値を変えても PowerPoint が古くなる</li>
+<li>同期の作り直しは、作った日だけが変わる Excel も全部コミットする（試しの案件で 283 ファイル。うち Excel 241）。照合で同じになる差を戻すかは未定</li>
+<li>試しの案件の DOC-R02 は、<code class="nw">--office-fit off</code> だと「表が下へはみ出す見込み」等の崩れが 2 件出て、<code class="nw">render.py</code> が終了コード 1 を返す（0.4.7 の道具でも同じ。PowerPoint で実際にはみ出すかは確かめていない）</li>
+</ul>
+<h3 id="s-152-業務フローの-線が箱の文字を横切る">152 業務フローの「線が箱の文字を横切る」</h3>
+<ul>
+<li>乱数で作った業務フローの 345 枚中 107 枚で致命になる（0.4.9 の確かめ。直す前も同じ。試しの案件では 0 件）</li>
+<li>本物の案件で、案件の側では直せない形で出るかは確かめていない</li>
+<li>あわせて、列の間が狭い所は 2 本の線の間が約 3pt と近い。2,100 本の確かめで、重なりの致命が 2 枚・5 組残った（横切りと同時の枚）</li>
+</ul>
+<h3 id="s-153-部分の凍結と承認の検査">153 部分の凍結と承認の検査</h3>
+<ul>
+<li>部分の凍結（<code class="nw">spec-release</code> の features）でも、承認の検査は全体にかかる。0.4.8 で止まる番号が増えたので、凍結しない feature の抜けでも止まりやすい</li>
+<li>案: 凍結する feature の分だけを検査する</li>
 </ul>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
@@ -762,7 +871,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">—</td>
 <td data-label="内容"><div class="cw xl">試しの案件に <code class="nw">.harness/lock.yaml</code> が無く <code class="cc nw">/sync-projects</code> が使えない（同期は毎回 git archive で写している）</div></td>
 <td data-label="出どころ">試しの同期</td>
-<td data-label="状態">未着手</td>
+<td data-label="状態">済み（試しの PR #7 で lock を足した）</td>
 </tr>
 <tr>
 <td data-label="番号">—</td>

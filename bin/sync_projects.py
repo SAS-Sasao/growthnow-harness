@@ -9,12 +9,17 @@
   ours == theirs → 何もしない / ours == base → 上書き / 案件に無く base にも無い → 足す
   汎用版で消えた & ours == base → 消す / それ以外（案件で変えた）→ 上書きせず .harness/conflicts/ に置く
 template のファイルは触らない。
+
+道具・様式・目録（tools/・templates/・docs/documents.yaml）が変わり、案件に成果物（deliverables/）があるときは、
+当てた後に案件で `render.py --office-fit off` を回し、作り直した成果物を同じブランチ（同じ PR）の別のコミットにする（backlog 151）。
+回せなければ、手で打つ手順を出力と PR の本文に書く。
 """
 from __future__ import annotations
 
 import argparse
 import base64
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -24,6 +29,13 @@ import tempfile
 import yaml
 
 import harness_lib as hl
+
+RENDER = ["uv", "run", "python", "tools/render.py", "--office-fit", "off"]
+RENDER_TRIGGERS = ("tools/", "templates/", "docs/documents.yaml")   # ここが変われば成果物が古くなり得る
+RENDER_TIMEOUT = 1800
+MANUAL = ("このブランチで次を打ち、差分をこの PR に足す（`render.py --check` が落ちなければ足すものは無い）。\n\n"
+          "```bash\nuv run python tools/render.py --office-fit off\ngit add -A deliverables\n"
+          'git commit -m "docs: 同期の後の成果物の作り直し"\ngit push\n```')
 
 
 def compute(harness: pathlib.Path, project: pathlib.Path) -> dict:
@@ -128,21 +140,65 @@ def changed(plan: dict) -> bool:
         plan["lock"].get("harness_commit") != plan["commit"]
 
 
+def needs_render(plan: dict, project: pathlib.Path) -> bool:
+    a = plan["actions"]
+    return (project / "deliverables").is_dir() and (project / "tools/render.py").is_file() and \
+        any(rel.startswith(RENDER_TRIGGERS) for rel in a["add"] + a["update"] + a["delete"])
+
+
+def rerender(project: pathlib.Path, version: str) -> str:
+    """案件で成果物を作り直してコミットする（Office は使わない）。失敗しても同期は止めず、手の手順を返す。"""
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}   # 汎用版の venv を案件に持ち込まない
+    bad: list = []
+    try:
+        r = subprocess.run(RENDER, cwd=project, env=env, capture_output=True, text=True, timeout=RENDER_TIMEOUT)
+        err = ""
+        if r.returncode != 0:
+            # render.py はスライドの崩れ等があると、全部書いたうえで終了コード 1 を返す。まとめの行があれば書けている
+            if any(x.startswith("render: ") for x in r.stdout.splitlines()):
+                bad = [x.strip() for x in r.stdout.splitlines() if x.strip().startswith("エラー:")]
+            else:
+                err = f"終了コード {r.returncode}: " + " / ".join((r.stderr + r.stdout).strip().splitlines()[-3:])
+    except (FileNotFoundError, subprocess.TimeoutExpired) as e:
+        err = str(e)
+    errors = "".join(f"\n- {x[:200]}" for x in bad[:10])
+    if errors:
+        errors = f"\n\nrender.py が残したエラー（{len(bad)} 件。PowerPoint を使わない見積もりを含む。人が見る）" + errors
+    if err:
+        return f"**自動で作り直せなかった**（{err}）。{MANUAL}"
+    paths = ["deliverables"]
+    if hl.run(["git", "ls-files", "docs/rendered"], cwd=project, step="git ls-files"):   # 前の置き場所（render.py が移す）
+        paths.append("docs/rendered")
+    hl.run(["git", "add", "-A", "--", *paths], cwd=project, step="git add")
+    n = len(hl.run(["git", "diff", "--cached", "--name-only"], cwd=project, step="git diff").splitlines())
+    if not n:
+        return "`render.py --office-fit off` を回した。成果物の差は無い" + errors
+    msg = f"docs: 汎用版 {version} への同期の後の成果物の作り直し\n\n{hl.COAUTHOR}"
+    hl.run(["git", "commit", "-q", "-m", msg], cwd=project, step="git commit")
+    return (f"`render.py --office-fit off` で作り直し、{n} ファイルを別のコミットにした。"
+            "作った日だけが変わるファイル（Excel 等）も含む。PowerPoint で高さを測っていないので、表の重なりは人が開いて見る" + errors)
+
+
 def sync_one(harness: pathlib.Path, project: pathlib.Path, repo: str, dry_run: bool, no_pr: bool) -> str:
     plan = compute(harness, project)
     text = summary(plan, repo)
     if dry_run:
+        if needs_render(plan, project):
+            text += "\n実行すると、当てた後に成果物を作り直して（render.py --office-fit off）同じブランチに足す"
         return text + "\n（--dry-run: 何も書いていない）"
     if not changed(plan):
         return text + "\n変更なし（ブランチも作っていない）"
     branch = f"chore/harness-sync-{plan['version']}-{hl.short(plan['commit'])}"
     hl.run(["git", "checkout", "-q", "-B", branch], cwd=project, step="ブランチ")
+    render_after = needs_render(plan, project)
     apply(plan, project)
     hl.ensure_identity(project, harness)
     hl.run(["git", "add", "-A"], cwd=project, step="git add")
     old = plan["lock"].get("harness_version", "?")
     msg = f"chore: 汎用版 {old} → {plan['version']} に同期（{hl.short(plan['commit'])}）\n\n{hl.COAUTHOR}"
     hl.run(["git", "commit", "-q", "-m", msg], cwd=project, step="git commit")
+    if render_after:
+        text += f"\n### 成果物の作り直し\n{rerender(project, plan['version'])}\n"
     if no_pr:
         return text + f"\nブランチ {branch} にコミットした（--no-pr: push・PR はしていない）"
     hl.run(["git", "push", "-q", "-u", "origin", branch], cwd=project, step="git push")

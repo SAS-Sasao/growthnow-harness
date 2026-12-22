@@ -84,12 +84,12 @@ model: opus
 
 ## 5. 終わり方（必ず PR まで出す）
 
-1. `uv run python tools/spec_check.py`・`uv run python tools/gen_ddl.py --check`・`uv run python tools/render.py`（人が読む形は `deliverables/`。Git で管理する）
+1. `uv run python tools/spec_check.py`・`uv run python tools/gen_ddl.py --check`・`uv run python tools/render.py --office-fit off`（人が読む形は `deliverables/`。Git で管理する）
    - 設計の承認（`spec_check --release spec`）では、インフラ設計が無い・節が空・行の欄が欠けている（I2）、方針と環境が食い違う（I3）とエラー（ふだんは警告）
    - 続けて Skill `visual-check`。崩れは原本・`layout:` で直して作り直す（1 回まで）。残りは PR に書く
    - **WBS の設計以降の行を設計の原本に合わせる**（リードが行う）: `uv run python tools/wbs_plan.py from-design` で差を見せ、`--write` で `plan.yaml` の `wbs` に書く。`--write` の後に作業の前後関係（文書のつながり・ゲート・使うデータを作る機能の実装が先か・単体 → 結合 → 総合）も自動で直し、作った行をフェーズの中で前後関係の順に割り付ける（`uv run python tools/wbs_plan.py deps` で見るだけもできる）。人が書いた日付の行を動かす案と、「計画がフェーズに入りきらない」のエラーが出たら PM に知らせて判断を仰ぐ（人の行は PM が認めたら `deps --write --move-human`）
      基本設計は L4 = 業務・L5 = 業務ごとの基本設計書（と共通の方式・一覧・結合テスト）、詳細設計と実装は L4 = 画面（画面の無い処理はバッチ・外部 IF など）・L5 = 1 件ごとの詳細設計書・単体テスト仕様書・機能名。要件の段で作った仮の行は置き換わり、人が書いた行は直さない。
-     「原本に無くなった行」と「同じフェーズの人の行」は消さずに PR に書き、PM に消すかを決めてもらう。書いたら `render.py` をもう一度
+     「原本に無くなった行」と「同じフェーズの人の行」は消さずに PR に書き、PM に消すかを決めてもらう。書いたら `render.py --office-fit off` をもう一度
 2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project docs/01-requirements/04-plan/plan.yaml deliverables`（設計の途中で要件の原本を直したときは、その要件のファイルも足す。PR の本文に直した要件の ID を書く）→ commit → `git push origin <ブランチ>`
 3. `gh pr create --draft`。本文の先頭: レビューで 0.85 未満が残った観点（採り直した後の点と理由）と、要件の側へ回した依頼（TC1 の残りなど）。無ければ「0.85 未満の観点なし」と書く。続けて: 読んだ要件の版（SHA。タグがあれば併記）・入口の確かめの結果（足りないまま進めたなら、足りないものと進めると言った人）・入口・書いた/直したファイルと件数・spec-check の結果・レビューの点（直す前と採り直した後）・確定した技術スタック・起こした決定・問合せに回したもの・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する

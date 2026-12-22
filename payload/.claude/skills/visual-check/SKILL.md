@@ -45,7 +45,7 @@ LibreOffice では出ない崩れ（PowerPoint で表の行が伸びて下の帯
    - 幅・向き・折り返し・文字の大きさ → `docs/documents.yaml` か `docs/templates/templates.yaml` の `layout:`（下表）
    - 選択肢 → `docs/lists.yaml`
    - 案件の側で直せない（生成の不具合）→ `tools/` は直さない。`docs/00-project/runs/` と PR の本文に「汎用版への要望」として書く
-4. `uv run python tools/render.py` で作り直し、もう一度 1 を回す
+4. `uv run python tools/render.py --office-fit off` で作り直し、もう一度 1 を回す
 5. 残った致命・警告は PR の本文に一覧で書く（直さなかった理由を添える）。PNG は CI の artifact でも見られる
 
 ## `layout:`（documents.yaml・templates.yaml の文書ごと）

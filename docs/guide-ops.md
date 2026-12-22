@@ -55,7 +55,7 @@
 2. 汎用版のリポジトリで `/sync-projects` を打つ。
 3. 版と遅れの表から、当てる案件を選ぶ。
 4. 書き込まない形（dry-run）の結果で、件数と衝突のファイルを確かめて進める。
-5. 案件ごとに出る PR を読み、衝突を決めて、マージする。
+5. 案件ごとに出る PR を読み、衝突を決めて、マージする。PR の「成果物の作り直し」が「自動で作り直せなかった」なら、書かれた手順で作り直して PR に足してからマージする。
 
 </div>
 
@@ -68,12 +68,14 @@
 - トピック `growthnow-project` の付いたリポジトリを、版と遅れの表で並べる
 - 当てる前に、リポジトリごとの「足す・上書き・消す・衝突」の件数と衝突のファイルを見せる
 - 案件にブランチ `chore/harness-sync-{版}-{コミット}` を作り、コミット・push・PR まで行う。マージはしない
+- 道具・様式・目録（`tools/`・`templates/`・`docs/documents.yaml`）が変わり、案件に `deliverables/` があれば、案件で `render.py --office-fit off` を回し、作り直した成果物を同じ PR の別のコミットにする（崩れのエラーが残っても、書けた分は入れて、エラーを PR に挙げる）
 
 </div>
 
 <div class="check" markdown="1">
 
 - dry-run の件数と、衝突のファイル
+- 成果物の作り直しは PowerPoint で高さを測らない。作り直されたスライドは、表の重なりを開いて見る
 - 衝突したファイルは、どちらを残すか。汎用版の版は `.harness/conflicts/` にあり、PR に含まれる
 - 汎用版の版を取り込むなら手で合わせ、`.harness/conflicts/` を消してからマージする
 
@@ -86,6 +88,13 @@
 uv run python bin/sync_projects.py --list                                  # 案件の一覧と版の遅れ
 uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run       # 差分を見るだけ（書き込まない）
 uv run python bin/sync_projects.py --repo SAS-Sasao/{name}                 # ブランチ・コミット・push・PR
+```
+
+```bash 案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで）
+uv run python tools/render.py --office-fit off
+git add -A deliverables
+git commit -m "docs: 同期の後の成果物の作り直し"
+git push
 ```
 
 </details>
@@ -195,7 +204,7 @@ uv run playwright install chromium
 1. チームを回した PC で、案件のリポジトリを開く（対話の記録はその PC の `~/.claude/projects/` にある）。
 2. 費用を見せてよい相手を確かめる。Pages は誰でも開けることがある。出さないときは `gh variable set USAGE_PAGES --body off` を打つ。
 3. `/usage-report` を打つ。
-4. 出た PR の合計と「確かめていないこと」を読んで、マージする。
+4. 出た PR の合計と「確かめていないこと」を読む。PR はドラフトなので、`gh pr ready {番号}` を打ってからマージする。
 5. 手元の `docs/00-project/usage/index.html` か、Pages の `usage/` を開く。
 
 </div>
@@ -227,7 +236,7 @@ uv run playwright install chromium
 
 ```bash 案件のリポジトリ
 uv run python tools/usage_report.py collect                        # 対話の記録を取り込む
-uv run python tools/usage_report.py collect --stream run.jsonl     # ヘッドレスの stream-json を取り込む
+uv run python tools/usage_report.py collect --stream run.jsonl     # ヘッドレスの stream-json を取り込む（対話の記録は読まないので、上も回す）
 uv run python tools/usage_report.py build                          # 頁を作る
 ```
 

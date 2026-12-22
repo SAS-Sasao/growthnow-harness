@@ -1,7 +1,9 @@
 """render が目録の様式（表紙・目次・章）に流し込み、図・表・Word・Excel・逆向きの目次を deliverables/ の工程のフォルダに出すこと。"""
 import html as H
+import os
 import pathlib
 import re
+import subprocess
 import textwrap
 
 import render
@@ -403,3 +405,20 @@ def test_関係者の略称の項目名は日本語の見出しになる():
     # 0.3.0 で足した stakeholders の abbr が、R01 の HTML の見出しに「abbr」のまま出ていた（試しの同期 2026-12-20、visual_check T6）
     assert render.LABELS["abbr"] == "略称"
     assert render.LABELS["label"] == "短い名前"
+
+
+def test_原本へのリンクは作ったときのブランチでなく既定のブランチを指す(tmp_path):
+    def repo(name: str, *extra: list) -> pathlib.Path:
+        d = tmp_path / name
+        d.mkdir()
+        env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t",
+               "GIT_COMMITTER_EMAIL": "t@example.invalid", "PATH": os.environ["PATH"]}
+        for args in (["init", "-q", "-b", "main"], ["remote", "add", "origin", "https://github.com/o/r.git"],
+                     ["commit", "-q", "--allow-empty", "-m", "x"], ["checkout", "-q", "-b", "chore/x"], *extra):
+            subprocess.run(["git", *args], cwd=d, check=True, env=env)
+        return d
+
+    assert render.repo_web(repo("a")) == "https://github.com/o/r/blob/main"
+    b = repo("b", ["update-ref", "refs/remotes/origin/trunk", "HEAD"],
+             ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"])
+    assert render.repo_web(b) == "https://github.com/o/r/blob/trunk"

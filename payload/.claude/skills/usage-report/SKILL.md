@@ -29,13 +29,14 @@ disable-model-invocation: true
    uv run python tools/usage_report.py collect
    ```
    - この PC の、このリポジトリ（と git worktree）の対話の記録（`~/.claude/projects/`）を読む。同じ呼び出しは 2 度足さない
-   - ヘッドレス実行で対話の記録が残っていないものは `--stream <stream-json のファイル>` を足す（出力の担当ごとの内訳は目安になる。合計は一致する）
+   - ヘッドレス実行で対話の記録が残っていないものは `--stream <stream-json のファイル>` で取り込む（出力の担当ごとの内訳は目安になる。合計は一致する）
+   - **`--stream` を付けると、対話の記録は読まない**。引数に `--stream` があるときは、上の `collect`（`--stream` なし）も回す（順はどちらでもよい。同じ回は対話の記録が優先される）
    - 「読めない」「飛ばした」の行が出たら、内容を人に見せる
 3. 頁を作る
    ```bash
    uv run python tools/usage_report.py build
    ```
-4. 記録と頁だけをコミットして PR を出す（マージは人）
+4. 記録と頁だけをコミットしてドラフトの PR を出す（マージは人）
    ```bash
    git add docs/00-project/usage
    git commit -m "docs: AI の利用量の記録と頁を足す"
@@ -43,6 +44,7 @@ disable-model-invocation: true
    gh pr create --draft
    ```
    - PR の本文: 期間・回数・定価の換算の合計・単価の無いモデル・**確かめていないこと**
+   - ドラフトのままではマージできない。人が読んでから `gh pr ready {番号}` を打ち、マージする（この手順を PR の URL と一緒に伝える。ドラフトにするのは、main に入ると費用が Pages に出るので、読む前にマージされないようにするため）
    - 頁（`index.html`）がほかの PR と衝突したら、記録はどちらも残し、`build` で作り直す
 5. 見るのは手元なら `docs/00-project/usage/index.html`。main にマージすると workflow `docs-pages` が Pages の `usage/` に出す
 

@@ -108,7 +108,7 @@ ops:
         - 'gh\s+(issue|pr)\s+(close|delete)\b'
         - 'gh\s+release\s+delete\b'
         - '\brm\s+(-\S+\s+)*(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)\b(?!\s+(\./)?\.claude/state/tmp/)'
-        - 'gh\s+api\b[^;&|]*(\s(-X|--method)[\s=]*[\x22\x27]?(POST|PATCH|PUT|DELETE)\b|\s(-f|-F|--field|--raw-field|--input)\b)'
+        - 'gh\s+api\b[^;&|]*(\s(-X|--method)[\s=]*[\x22\x27]?(?i:POST|PATCH|PUT|DELETE)\b|\s(-f|-F|--field|--raw-field|--input)\b)'
   W08:
     level: wait
     fixed: true

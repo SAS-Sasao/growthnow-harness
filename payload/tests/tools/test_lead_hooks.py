@@ -235,3 +235,22 @@ def test_リードが書けるのは自分の置き場所だけ(tmp_path):
         assert write(ng, agent="lead") == "deny", ng
     assert bash("mkdir -p .claude/state && touch .claude/state/tests-locked") == "allow"
     assert bash("echo x > .claude/state/loop.json", agent="lead") == "deny"
+
+
+@pytest.mark.parametrize("cmd", [
+    "rm .claude/state/lead/active", "rm -f .claude/state/lead/stop", "rm .claude/state/lead/*", "unlink ./.claude/state/lead/stop",
+    "mv .claude/state/lead/active .claude/state/tmp/x", "cd .claude/state && rm lead/active",
+    "find .claude/state/lead -delete", "rm -r .claude/state", "bash -c 'rm .claude/state/lead/stop'",
+    "gh api repos/o/r/pulls/3/merge -X put", "gh api repos/o/r/git/refs/heads/main --method=delete",
+    "gh api repos/o/r/issues -XpOsT",
+])
+def test_印と合図は消せず_gh_api_の書き込みは小文字でも止める(tmp_path, project, cmd):
+    assert bash(cmd, root=project) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "rm .claude/state/tmp/a.txt", "rm .claude/state/lead/brief-cache.json", "cat .claude/state/lead/state.yaml",
+    "ls .claude/state/lead", "gh api repos/o/r/pulls/3/files -X get",
+])
+def test_ほかの片付けと読む_gh_api_は通す(project, cmd):
+    assert bash(cmd, root=project) == "allow", cmd

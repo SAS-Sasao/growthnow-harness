@@ -76,14 +76,14 @@ main の最新を取り込む。`.claude/rules/git-start.md` があればその�
 
 ### 戻り
 
-1. `.claude/state/lead/active` があれば消す。別の作業の木で回っているなら、そこに `.claude/state/lead/stop` を作って止める
+1. `.claude/state/lead/active` があれば、人に `! rm .claude/state/lead/active` と打ってもらう（案件リードは消せない。印が残っている間は守りが効き続け、答えも PR のコメントでしか書けない）。別の作業の木で回っているなら、そこに `.claude/state/lead/stop` を作って止める
 2. 記録の枝を取り込み、`uv run python tools/lead_brief.py inbox` を見る。記録の PR があれば `uv run python tools/lead_brief.py collect --pr <番号>`
 3. 「聞きたいこと」を AskUserQuestion で 4 件ずつ聞く。「決めたこと」は一覧で見せて、覆すものだけ選んでもらう
 4. 答えを受け箱に書く（`status: 回答済`・`answer`・`answered_by: 対話`）。案件の決定は `decisions.yaml` に書き写し（`basis` に IB の ID）、`反映済` にする。覆すと言われた判断は `undo` の手順を次の作業に積む
 
 ### 止める
 
-別の作業の木の `.claude/state/lead/stop` を作る（このセッションで任せていたなら `active` を消す）。途中の作業はドラフトの PR まで出し、何が残ったかを言う。
+別の作業の木の `.claude/state/lead/stop` を作る（このセッションで任せていたなら、人に `! rm .claude/state/lead/active` と打ってもらう）。途中の作業はドラフトの PR まで出し、何が残ったかを言う。
 
 ## 上限と終わり
 

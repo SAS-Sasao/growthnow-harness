@@ -5,7 +5,7 @@ import pathlib
 import re
 
 from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, who
-from _lead_bash import main_git, run_targets
+from _lead_bash import main_git, run_targets, signal_reason
 
 inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -98,6 +98,8 @@ if lead_session(inp):   # 人がいない間の案件リード（担当にも当
         deny(f"{LEAD_MARK} W12 main へのマージ: {reason}。作業の枝に push して PR を出し、マージは tools/lead_merge.py を通す")
     if reason := run_targets(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp)):
         deny(f"{LEAD_MARK} W11 走らせるものは tests/ と tools/ の中だけ: {reason}")
+    if reason := signal_reason(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp)):
+        deny(f"{LEAD_MARK} W11 {reason}のは人だけ。人に `! rm .claude/state/lead/active` のように打ってもらう")
     mine = written_paths(plain, branch_ok=True)
     for op, what, g in LA.write_guards(cfg):
         if any(match(t, [g]) for t in mine):

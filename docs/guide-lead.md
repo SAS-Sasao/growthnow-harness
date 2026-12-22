@@ -125,6 +125,8 @@ uv run python tools/lead_run.py --run-minutes 480 --cost-usd 30
 
 別の作業の木に `.claude/state/lead/stop` を作るか、記録の PR に `lead:stop` のラベルを付ける。対話では `/lead 止める`。
 
+同じセッションで任せていたときの印（`.claude/state/lead/active`）と、止める合図（`stop`）は、案件リードには消せない。人が `! rm .claude/state/lead/active` のように打つ。
+
 ### 権限を決める
 
 | 段 | 意味 | 例 |

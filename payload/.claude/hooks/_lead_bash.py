@@ -2,6 +2,7 @@
 
 コマンドを引用符と区切りで分け、cd・git -C・直前の git switch を追って、git push と merge の行き先を今の枝まで解く。
 読み切れない形（変数の展開・今の枝が分からない）は止める側に倒す。"""
+import fnmatch
 import pathlib
 import re
 import shlex
@@ -10,6 +11,8 @@ import subprocess
 SHELLS = ("bash", "sh", "zsh")
 PUSH_VALUE = ("-o", "--push-option", "--receive-pack", "--exec", "--repo")
 RUNNERS = ("uv", "pytest", "python", "python3")
+SIGNALS = (".claude/state/lead/active", ".claude/state/lead/stop")   # 人がいない印と、止める合図
+REMOVERS = ("rm", "mv", "unlink", "truncate", "shred")
 PYTEST_VALUE = ("-k", "-m", "-W", "-n", "-r", "--maxfail", "--tb", "--durations", "--junitxml")
 PYTEST_DENIED = ("-p", "-c", "-o", "--rootdir", "--confcutdir", "--override-ini", "--pyargs")   # 回る中身を変える
 
@@ -252,4 +255,27 @@ def run_targets(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
         at = next((i for i, w in enumerate(words) if w.rpartition("/")[2] == "pytest"), None)
         if at is not None and (reason := pytest_reason(words[at + 1:], where, root)):
             return reason
+    return None
+
+
+def signal_reason(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
+    """人がいない印・止める合図を消す（移す）コマンドなら、その理由。"""
+    where, root = pathlib.Path(cwd).resolve(), pathlib.Path(root).resolve()
+    for words in expand(cmd):
+        head = words[0].rpartition("/")[2]
+        if head in ("cd", "pushd"):
+            where = move(where, words[1] if len(words) > 1 else "~")
+            continue
+        if not (head in REMOVERS or (head == "find" and "-delete" in words) or words[:2] == ["git", "clean"]):
+            continue
+        for w in words[1:]:
+            if w.startswith("-") or where is None:
+                continue
+            path = (where / w).resolve()
+            if not path.is_relative_to(root):
+                continue
+            rel = path.relative_to(root).as_posix()
+            hit = [s for s in SIGNALS if rel == "." or s.startswith(rel + "/") or fnmatch.fnmatch(s, rel)]
+            if hit:
+                return f"{hit[0]} を消す（移す）"
     return None

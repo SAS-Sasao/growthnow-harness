@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-4-9-の詳細">0.4.9 の詳細</a></li>
 <li><a href="#s-0-4-8-の詳細">0.4.8 の詳細</a></li>
 <li><a href="#s-0-4-7-の詳細">0.4.7 の詳細</a></li>
 <li><a href="#s-0-4-6-の詳細">0.4.6 の詳細</a></li>
@@ -214,6 +215,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.4.9</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">スライドの線の重なりの検査を、クラウドの構成図に加えて業務フローにも広げた。同じ手順から出る線の幹と、同じ手順へ入る線の合流は通す。あわせて、業務フローの生成器が端の違う線を重ねて描かないように直した（下の「0.4.9 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.4.8</td>
 <td data-label="日付">2026-12-22</td>
@@ -313,6 +320,90 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-4-9-の詳細">0.4.9 の詳細</h2>
+<p>線どうしの重なりの検査（<code class="nw">render_slides.line_overlaps</code>）は、クラウドの構成図の枚だけを見ていた。業務フローは、同じ手順から出る線を途中まで重ねるのが正しい描き方のため、重なり方を分けて見る。</p>
+<div class="tbl stack">
+<table class="n2 n3">
+<thead>
+<tr>
+<th>重なり方</th>
+<th>構成図</th>
+<th>業務フロー</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="重なり方">出る所も入る所も違う線どうし</td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">致命</td>
+</tr>
+<tr>
+<td data-label="重なり方">枝分かれの幹（同じ所から出て、分かれるまで）</td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">通す</td>
+</tr>
+<tr>
+<td data-label="重なり方">合流（同じ所へ入る、合流してから）</td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">通す</td>
+</tr>
+<tr>
+<td data-label="重なり方">一度分かれてから、また重なる</td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">警告</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>線の出る所・入る所は、線の名前（<code class="nw">線:元→先</code>・<code class="nw">戻る線:元→先</code>）から取る。直線を組み合わせた線は（i/n）の順につないで 1 本の道にする</li>
+<li>業務フローの枚は、手順・分岐・開始・終了・別の枚の箱がある枚である</li>
+<li>業務フローの致命は <code class="nw">project.yaml</code> の <code>checks.flow_line_overlap: warn</code> で警告に下げられる。キーが無ければ致命（既存の案件の <code class="nw">project.yaml</code> は同期の対象外なので、キーは足されない）</li>
+<li>試しの案件（業務フロー 12 枚）では致命 0 件・警告 0 件だった。新しい決めの前の形（全部の組を数える）で当たる 8 組は、すべて幹か合流だった</li>
+<li>致命の指摘が実際の案件の図で出た例はまだ無い。当たることはテストの小さな見本と、乱数で作った業務フローで確かめた</li>
+<li>既定は致命にした</li>
+</ul>
+<p>業務フローの生成器も直した。分岐と差し戻しが入り組むと、ある箱に入る線と出る線などを同じ区間に重ねて描いていた。</p>
+<ul>
+<li>端の違う線が同じ区間を通るときは、片方を横に 3〜28pt ずらす。箱の辺の上の付く位置をずらすか、列の間の縦の区間をずらす。同じ所から出る線の幹と、同じ所へ入る線の合流は一緒に動かすので、見た目は変わらない</li>
+<li>重ならない枚の線は、前と同じ位置に描く（試しの案件の業務フロー 12 枚は、図形の位置が前とまったく同じだった）</li>
+<li>ずらした道が、箱の文字を新しく横切る場合は、その動かし方を選ばない</li>
+</ul>
+<p>乱数で作った業務フローの 300 本（345 枚）で数えた、線の重なりの件数は次のとおり。</p>
+<div class="tbl stack">
+<table class="n1 n2 n3">
+<thead>
+<tr>
+<th>数えたもの</th>
+<th>直す前</th>
+<th>直した後</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="数えたもの">重なりの致命（組の数）</td>
+<td data-label="直す前">419</td>
+<td data-label="直した後">0</td>
+</tr>
+<tr>
+<td data-label="数えたもの">重なりの致命がある枚</td>
+<td data-label="直す前">154</td>
+<td data-label="直した後">0</td>
+</tr>
+<tr>
+<td data-label="数えたもの">重なりの警告</td>
+<td data-label="直す前">37</td>
+<td data-label="直した後">27</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>確かめの本数を 2,100 本（2,441 枚）に増やすと、重なりの致命は 2 枚に 5 組残った。どちらの枚も、線が箱の文字を横切る指摘（前からある致命）が同時に出る形である。箱を横切らない 1,626 枚では 0 件だった</li>
+<li>列の間は狭い（約 7pt）ため、ずらした 2 本の間が 3pt ほどになる所がある</li>
+<li>線が箱の文字を横切る指摘と、線が条件の札に重なる指摘は、今回の対象ではない。乱数の 300 本では、前者のある枚は前後とも 107 枚だった。後者のある枚は、ずらした結果 5 枚から 6 枚になった（増えた指摘は、前から致命のある枚に出る）</li>
+<li>見ていないもの: 画面の遷移図・成果物の関連の図の線、HTML の業務フロー（SVG）の線</li>
+</ul>
 <h2 id="s-0-4-8-の詳細">0.4.8 の詳細</h2>
 <p>警告は件数が多く、どれを直すべきかが出力から分からなかった。承認の検査でエラーにするかは、道具ごとの <code class="nw">release</code> の分岐で決めていて、番号どうしで揃っていなかった。</p>
 <ul>

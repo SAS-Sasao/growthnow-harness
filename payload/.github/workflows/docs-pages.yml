@@ -2,11 +2,15 @@
 # - main の文書をサイトの直下、開いている PR の文書を pr/{番号}/ にプレビューとして置く
 # - PR の更新では、main の上でこの workflow を呼び直す（github-pages の環境は main からしか出せないため）
 # - 非公開のリポジトリでも、Pages のサイトは公開になることがある（GitHub のプランによる）。顧客の情報を出してよいかを先に決める
+# - AI の利用量と費用の頁（usage/）は、記録（docs/00-project/usage/*.jsonl。Skill usage-report が足す）が main にあるときに出す。
+#   毎日 6:30（日本時間）にも組み直す。出したくないときは、リポジトリの変数 USAGE_PAGES を off にする
 name: docs-pages
 on:
   push:
     branches: [main]
-    paths: ["deliverables/**"]
+    paths: ["deliverables/**", "docs/00-project/usage/**"]
+  schedule:
+    - cron: "30 21 * * *"
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: ["deliverables/**"]
@@ -36,11 +40,24 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    outputs:
+      publish: ${{ steps.usage.outputs.publish }}
     steps:
       - uses: actions/checkout@v5
         with:
           path: main
+      - name: 利用量の記録があるか（定時の実行は、記録が無ければ何も出さない）
+        id: usage
+        env:
+          USAGE_PAGES: ${{ vars.USAGE_PAGES }}
+        run: |
+          records=no
+          if [ "$USAGE_PAGES" != "off" ] && compgen -G "main/docs/00-project/usage/*.jsonl" > /dev/null; then records=yes; fi
+          publish=true
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$records" = "no" ]; then publish=false; fi
+          { echo "records=$records"; echo "publish=$publish"; } >> "$GITHUB_OUTPUT"
       - name: 開いている PR の文書を集める
+        if: steps.usage.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -60,13 +77,21 @@ jobs:
             fi
           done < prs.tsv
           python3 main/tools/build_pages.py --main main/deliverables "${args[@]}" --out _site
+      - uses: astral-sh/setup-uv@v6
+        if: steps.usage.outputs.records == 'yes'
+      - name: AI の利用量と費用の頁（build_pages の後。build_pages は出力先を作り直す）
+        if: steps.usage.outputs.records == 'yes'
+        run: uv run --no-project --with pyyaml==6.0.5 python main/tools/usage_report.py build --root main --out _site/usage/index.html
       - uses: actions/configure-pages@v6
+        if: steps.usage.outputs.publish == 'true'
       - uses: actions/upload-pages-artifact@v5
+        if: steps.usage.outputs.publish == 'true'
         with:
           path: _site
 
   deploy:
     needs: build
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write

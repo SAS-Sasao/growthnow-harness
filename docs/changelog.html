@@ -143,6 +143,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <div class="toc">
 <ul>
 <li><a href="#s-0-4-8-の詳細">0.4.8 の詳細</a></li>
+<li><a href="#s-0-4-6-の詳細">0.4.6 の詳細</a></li>
 <li><a href="#s-0-4-4-の詳細">0.4.4 の詳細</a></li>
 <li><a href="#s-0-4-3-の詳細">0.4.3 の詳細</a></li>
 <li><a href="#s-0-4-1-の詳細">0.4.1 の詳細</a></li>
@@ -172,6 +173,12 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">検査の警告を優先度（高・中・低）に分け、フェーズゲートでの扱いを 1 つの表にした。中は「残す理由」を書いたものだけ通し、2 回のゲートに残るか直した後に再び出ると高に格上げする。税率・単価のように時期で変わる値を持つマスタの適用期間の検査（D25）と、システムが送り直しを続ける状態に人が止める操作が無い検査（D23）を足した（下の「0.4.8 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.6</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">AI のチームが使ったトークンと費用を記録と頁にする道具（<code class="nw">tools/usage_report.py</code>）と Skill <code class="nw">usage-report</code> を足した（下の「0.4.6 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.5</td>
@@ -269,6 +276,17 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li><strong>ゲートの記録</strong>: <code>spec_check.py --release … --record-gate</code> が <code>docs/00-project/gate-log.yaml</code> に足す。workflow の <code class="nw">req-release</code>・<code class="nw">spec-release</code> は <code class="nw">--gate-name</code> を渡す</li>
 <li><strong>適用期間（D25）</strong>: 見る名前は <code>templates/standards/data.yaml</code> の <code class="nw">time_varying</code>（税率・料率・単価・レート）。改定しない値は属性に <code class="nw">fixed_reason</code> を書く</li>
 <li><strong>確かめていないこと</strong>: workflow の <code class="nw">req-release</code>・<code class="nw">spec-release</code> は GitHub の上で動かしていない</li>
+</ul>
+<h2 id="s-0-4-6-の詳細">0.4.6 の詳細</h2>
+<p>試しの案件でチームを回した費用が分からなかったため、記録から数だけを集めて頁にする道具を足した。</p>
+<ul>
+<li><code>tools/usage_report.py collect</code>: 対話の記録（<code class="nw">~/.claude/projects/</code>）とヘッドレス実行の stream-json から、呼び出し 1 回 = 1 行の記録を <code class="nw">docs/00-project/usage/</code> に足す。会話の中身・指示の文・パス・個人の情報は入れない。同じ呼び出しは 2 度足さない</li>
+<li><code class="nw">tools/usage_report.py build</code>: 記録から 1 つの HTML を作る（期間の合計と前の期間との差・日ごとの積み上げ・回 → チームと段 → 担当 → 作業の種類 → モデル → 呼び出しの掘り下げ・作業の種類とモデル・注意の一覧）。外部のライブラリは使わない</li>
+<li>単価は <code class="nw">templates/usage/pricing.yaml</code>（出典と確かめた日つき）。費用は定価の換算で、請求額ではない。記録はトークン数だけを持つため、単価を直すと過去の分も新しい単価で換算される</li>
+<li>段と作業の種類は、担当の定義と Skill の段の表から分ける</li>
+<li>担当ごとの棒には、担当名と主な作業の概要（<code class="nw">templates/usage/agents.yaml</code>）を出す。概要は担当の定義を短くした文で、定義の description が変わるとテストが落ち、頁では「概要なし」になる</li>
+<li>workflow <code class="nw">docs-pages</code> に、頁を Pages の <code class="nw">usage/</code> に出す step と、毎日 6:30（日本時間）の実行を足した。リポジトリの変数 <code class="nw">USAGE_PAGES</code> を <code class="nw">off</code> にすると出さない</li>
+<li>Actions で回した分を記録に自動で足すことは、まだ作っていない（手順は Skill に書いた）</li>
 </ul>
 <h2 id="s-0-4-4-の詳細">0.4.4 の詳細</h2>
 <p>試しの案件の設計の PR（#6）で、見かけの検査が移行設計書の HTML を致命（T6。見出しに YAML の項目名）にした。</p>

@@ -148,6 +148,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li><a href="#s-入口のコマンド">入口のコマンド</a></li>
 <li><a href="#s-汎用版を直したとき-sync-projects">汎用版を直したとき（/sync-projects）</a></li>
 <li><a href="#s-Skill-の一覧">Skill の一覧</a></li>
+<li><a href="#s-AI-の利用量と費用-usage-report">AI の利用量と費用（/usage-report）</a></li>
 <li><a href="#s-困ったとき">困ったとき</a></li>
 <li><a href="#s-見本">見本</a></li>
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
@@ -186,6 +187,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <h2 id="s-この頁でできること">この頁でできること</h2>
 <ul>
 <li>汎用版を直したとき、案件のリポジトリへ PR で同期する（<code class="cc nw">/sync-projects</code>）</li>
+<li>AI のチームが使ったトークンと費用を記録し、頁で見る（<code class="cc nw">/usage-report</code>）</li>
 <li>どの Skill を人が起動するか・どの章に手順があるかを引く</li>
 <li>困ったときの症状から対処を引く。時間切れで止まったヘッドレスの実行を再開する</li>
 </ul>
@@ -254,6 +256,11 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <td data-label="やりたいこと">案件からの要望を集める</td>
 <td data-label="コマンド・操作">汎用版で <code class="nw">collect_feedback.py</code></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-入口のコマンド">入口のコマンド</a></div></td>
+</tr>
+<tr>
+<td data-label="やりたいこと">AI の利用量と費用を見る</td>
+<td data-label="コマンド・操作">案件で <code class="cc nw">/usage-report</code></td>
+<td data-label="この頁の節"><div class="cw"><a href="#s-AI-の利用量と費用-usage-report">AI の利用量と費用（/usage-report）</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">症状から対処を引く</td>
@@ -496,6 +503,12 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <td data-label="手順の頁">—</td>
 </tr>
 <tr>
+<td data-label="Skill"><code class="cc nw">/usage-report</code></td>
+<td data-label="人が起動">○</td>
+<td data-label="何をするか"><div class="cw xl">AI のチームが使ったトークンと費用を記録に足し、頁を作って PR を出す</div></td>
+<td data-label="手順の頁">この頁</td>
+</tr>
+<tr>
 <td data-label="Skill"><code class="cc nw">/req-team</code></td>
 <td data-label="人が起動">○（ふだんは <code class="cc nw">/pj</code> から）</td>
 <td data-label="何をするか"><div class="cw xl">要件定義チームを編成し、要件定義書一式を作る・直す。大規模ではシステム要件定義書をサブシステムごとに分ける（<code class="nw">--mode 分割</code>）</div></td>
@@ -597,6 +610,45 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
+<h2 id="s-AI-の利用量と費用-usage-report">AI の利用量と費用（<code class="cc nw">/usage-report</code>）</h2>
+<p class="scene">場面: チームを回した。何にいくら掛かったかを残して、頁で見たい。</p>
+<div class="steps">
+<ol>
+<li>チームを回した PC で、案件のリポジトリを開く（対話の記録はその PC の <code class="nw">~/.claude/projects/</code> にある）。</li>
+<li>費用を見せてよい相手を確かめる。Pages は誰でも開けることがある。出さないときは <code>gh variable set USAGE_PAGES --body off</code> を打つ。</li>
+<li><code class="cc nw">/usage-report</code> を打つ。</li>
+<li>出た PR の合計と「確かめていないこと」を読んで、マージする。</li>
+<li>手元の <code>docs/00-project/usage/index.html</code> か、Pages の <code class="nw">usage/</code> を開く。</li>
+</ol>
+</div>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/usage-report">/usage-report</span></code></pre></figure>
+
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<ul>
+<li>この PC の、このリポジトリの対話の記録を読み、呼び出し 1 回を 1 行の数にして <code class="nw">docs/00-project/usage/</code> に足す。同じ呼び出しは 2 度足さない</li>
+<li>会話の中身・指示の文・ファイルのパス・個人の情報は入れない</li>
+<li>期間の合計・日ごとの費用・回からの掘り下げ・作業の種類・注意の一覧を 1 つの頁にする</li>
+<li>ブランチ <code class="nw">usage/{日付}</code> に記録と頁をコミットして、ドラフトの PR を出す。マージはしない</li>
+<li>main にマージすると、workflow <code class="nw">docs-pages</code> が Pages の <code class="nw">usage/</code> に出す（毎日 6:30 にも組み直す）</li>
+</ul>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>費用は定価の換算で、請求額ではない。単価と確かめた日は <code class="nw">templates/usage/pricing.yaml</code> にある</li>
+<li>「単価が無い」モデルは合計に入っていない</li>
+<li>ほかの人の PC で回した分は、その人が <code class="cc nw">/usage-report</code> を打つまで入らない</li>
+</ul>
+</div>
+<details class="note">
+<summary>補足: 手元で打つコマンドと、Actions で回した分</summary>
+<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv run python tools/usage_report.py collect">uv run python tools/usage_report.py collect                       <span class="cm"> # 対話の記録を取り込む</span></span><span class="ln cmd" data-text="uv run python tools/usage_report.py collect --stream run.jsonl">uv run python tools/usage_report.py collect --stream run.jsonl    <span class="cm"> # ヘッドレスの stream-json を取り込む</span></span><span class="ln cmd" data-text="uv run python tools/usage_report.py build">uv run python tools/usage_report.py build                         <span class="cm"> # 頁を作る</span></span></code></pre>
+</figure>
+<p>Actions で回したチーム（<code class="nw">build-loop</code> など）の記録は、自動では足されない。手順は Skill <code class="nw">usage-report</code> の「Actions で回した分」にある。</p>
+</details>
 <h2 id="s-困ったとき">困ったとき</h2>
 <div class="tbl stack">
 <table>

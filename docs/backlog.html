@@ -457,6 +457,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="内容"><div class="cw xl">同期した案件に <code class="nw">check-waivers.yaml</code> が無いと <code class="nw">test_check_levels.py</code> が落ちる（試しの PR #10）</div></td>
 <td data-label="状態"><div class="cw">済み（0.4.15）</div></td>
 </tr>
+<tr>
+<td data-label="番号">157</td>
+<td data-label="内容"><div class="cw xl">どの作業・どのチームも、main の最新を取り込んでから始める（汎用版と案件の両方）</div></td>
+<td data-label="状態"><div class="cw">済み（0.4.17。残りは下の「157」）</div></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -846,6 +851,15 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>部分の凍結（<code class="nw">spec-release</code> の features）でも、承認の検査は全体にかかる。0.4.8 で止まる番号が増えたので、凍結しない feature の抜けでも止まりやすい</li>
 <li>案: 凍結する feature の分だけを検査する</li>
+</ul>
+<h3 id="s-157-作業の始めに-main-の最新を取り込む-2026-12-22">157 作業の始めに main の最新を取り込む（2026-12-22）</h3>
+<ul>
+<li>オーナー: どの作業・どのチームから作業を始める場合も、必ず main から最新を pull してから始める（汎用版と案件の両方）</li>
+<li><strong>対応（0.4.17）</strong>: 手順を <code class="nw">.claude/rules/git-start.md</code>（汎用版はルートの <code class="nw">CLAUDE.md</code>）に書き、始める Skill の最初の段から指した。遅れはセッション開始の hook と管理コマンドが知らせる</li>
+<li>残り（未着手）:</li>
+<li>機械は知らせるだけで、手順を飛ばしても止めない</li>
+<li><code class="nw">git fetch</code>・<code class="nw">git pull --ff-only</code>・<code class="nw">git merge origin/main</code> は <code class="nw">settings.json</code> の許可に足した（オーナー承認）。インフラの案件の許可には <code class="nw">git switch -c</code> が無い</li>
+<li>使っているセッションでの通し（Skill が段を実際に踏むか）は確かめていない</li>
 </ul>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>

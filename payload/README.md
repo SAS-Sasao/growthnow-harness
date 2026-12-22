@@ -25,6 +25,10 @@ Agent Teams で動かすときは、手元だけの設定 `.claude/settings.loca
 | `CLAUDE_CODE_OAUTH_TOKEN` | build-loop | 手元で `claude setup-token` |
 | `VERCEL_TOKEN`・`VERCEL_ORG_ID`・`VERCEL_PROJECT_ID`・`NEON_API_KEY`・`NEON_PROJECT_ID`（名前は仮） | poc-deploy | Vercel・Neon の管理画面 |
 
+## 作業を始める前に
+
+どの作業・どのチームから始める場合も、先に main の最新を取り込む（`.claude/rules/git-start.md`）。手元の main が遅れていると、セッションの始めに知らせが出る。
+
 ## 汎用版との関係
 
 `.claude/HARNESS.md`・`.claude/agents/`・`.claude/skills/`・`.claude/hooks/`・`.claude/rules/`・`tools/`・`.github/workflows/` などは汎用版が持ち、`/sync-projects` の PR で更新される。案件の側で直すと、次の同期で衝突として出る。直したいときは汎用版に PR を出す。

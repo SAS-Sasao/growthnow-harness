@@ -20,6 +20,10 @@ model: opus
 
 引数: `$ARGUMENTS`
 
+## 始める前に（必ず）
+
+`.claude/rules/git-start.md` の手順で main の最新を取り込む。`git fetch origin` → 作業中の変更が無ければ main は `git pull --ff-only`。作業のブランチは最新の `origin/main` から切り、作業中のブランチで続けるなら `origin/main` を取り込んでから始める。
+
 ## 0. 実行のモード
 
 `/pj` から渡された答えがあれば使う。無ければ `.claude/skills/pj/references/qa.md` の Q&A を出す（Q2 は「設計まで」で固定）。実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-design.yaml` に `read_versions.req`（入口の確かめが出す SHA）と `ready`（入口の確かめの結果）を書く。

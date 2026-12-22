@@ -187,6 +187,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
 <li><a href="#s-0-4-18-の詳細">0.4.18 の詳細</a></li>
+<li><a href="#s-0-4-17-の詳細">0.4.17 の詳細</a></li>
 <li><a href="#s-0-4-16-の詳細">0.4.16 の詳細</a></li>
 <li><a href="#s-0-4-15-の詳細">0.4.15 の詳細</a></li>
 <li><a href="#s-0-4-13-の詳細">0.4.13 の詳細</a></li>
@@ -226,6 +227,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-23</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">文書ごとの空の見本（雛形集）と、それを目録・原本の形・render の仕組みから作る道具 <code class="nw">tools/blank_templates.py</code> を足した（下の「0.4.18 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.17</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">どの作業・どのチームから始める場合も、先に main の最新を取り込む決まりを足した（汎用版と案件の両方）。手元の main の遅れはセッションの始めに知らせる（下の「0.4.17 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.16</td>
@@ -373,6 +380,48 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>生成した雛形（バイナリ）は案件に配らない（同期のたびに差が膨らみ、PR が重くなるため）。案件に配るのは道具と空の原本だけで、案件で道具を回すと同じ雛形が <code class="nw">tmp/blank/</code>（Git に入れない所）にできる</li>
 <li>環境の全体像の図は、前の環境・写す元に自分を指す行の線を引かず、枝分かれで札の幅が負になるときは札を置かない（雛形の DOC-I01 のスライドで、幅が負の図形ができていた）</li>
 </ul>
+<h2 id="s-0-4-17-の詳細">0.4.17 の詳細</h2>
+<p>オーナーの決定（backlog 157）: どの作業・どのチームから作業を始める場合も、必ず main から最新を pull してから始める。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>変更</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>案件（アプリ・インフラ）の決まり</td>
+<td><div class="cw xl"><code class="nw">.claude/rules/git-start.md</code> を足した。<code class="nw">paths</code> を付けないので、<code class="nw">CLAUDE.md</code> が <code class="nw">HARNESS.md</code> を読み込んでいない案件にも同期で届き、読み込まれる。<code class="nw">HARNESS.md</code> にも節を足した</div></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><div class="cw xl">作業を始める Skill（<code class="nw">pj</code>・<code class="nw">req-team</code>・<code class="nw">design-team</code>・<code class="nw">build-loop</code>・<code class="nw">env-setup</code>・<code class="nw">poc</code>・<code class="nw">estimate</code>・<code class="nw">doc-talk</code>・<code class="nw">doc-import</code>・<code class="nw">usage-report</code>・<code class="nw">review</code>・<code class="nw">infra-team</code>）の最初で手順を指した</div></td>
+</tr>
+<tr>
+<td>hook</td>
+<td><div class="cw xl"><code class="nw">check_fresh.py</code> を足し、<code class="nw">SessionStart</code> で回す。手元の <code class="nw">main</code> が <code class="nw">origin/main</code> より遅れていれば 1 行で知らせる。取得は 5 秒で打ち切り、失敗しても止めない。pull はしない</div></td>
+</tr>
+<tr>
+<td>同期</td>
+<td><div class="cw xl">案件の <code class="nw">CLAUDE.md</code> が <code class="nw">@.claude/HARNESS.md</code> を読み込んでいなければ、同期の PR の本文に足し方を出す</div></td>
+</tr>
+<tr>
+<td>許可</td>
+<td><div class="cw xl">作業の前の取り込みで確認の問いが出ないよう、<code class="nw">git fetch</code>・<code class="nw">git pull --ff-only</code>・<code class="nw">git merge origin/main</code> の 3 つを <code class="nw">settings.json</code> の許可に足した（アプリとインフラ。オーナー承認）</div></td>
+</tr>
+<tr>
+<td>hook</td>
+<td><div class="cw xl">許可した <code class="nw">git fetch</code>・<code class="nw">git pull</code> に、任意のコマンドが走る指定（<code class="nw">--upload-pack</code>・<code class="nw">-u</code>・<code class="nw">--receive-pack</code>・<code class="nw">-c</code>・<code class="nw">--config</code>）が付いていたら <code class="nw">guard_bash.py</code> で止める（アプリとインフラ）</div></td>
+</tr>
+<tr>
+<td>汎用版</td>
+<td><div class="cw xl">ルートの <code class="nw">CLAUDE.md</code>・<code class="nw">new-project</code>・<code class="nw">sync-projects</code> に同じ決まりを書いた。<code class="nw">sync_projects.py</code>・<code class="nw">new_project.py</code> は、手元の版が遅れていれば知らせる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-0-4-16-の詳細">0.4.16 の詳細</h2>
 <p>オーナーの指摘（backlog 131・146）への対応である。0.4.12 と 0.4.14 は欠番にした。</p>
 <ul>

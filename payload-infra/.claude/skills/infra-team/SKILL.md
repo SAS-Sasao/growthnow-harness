@@ -14,6 +14,10 @@ model: opus
 
 引数: `$ARGUMENTS`
 
+## 始める前に（必ず）
+
+`.claude/rules/git-start.md` の手順で main の最新を取り込む。`git fetch origin` → 作業中の変更が無ければ main は `git pull --ff-only`。作業のブランチは最新の `origin/main` から切り、作業中のブランチで続けるなら `origin/main` を取り込んでから始める。
+
 ## 0. 道具の確かめと用意（最初に。`tools/tool_check.py`）
 
 1. `python3 tools/tool_check.py check --env <環境>`（`poc`・`aws`・`all`）。道具と固定の版: AWS CLI v2（aws）・Terraform（両方）・Node.js 22 以上と Vercel CLI・Neon CLI（poc）

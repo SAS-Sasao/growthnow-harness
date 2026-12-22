@@ -126,7 +126,10 @@ ops:
     why: DC は人が決めたこと
     guard:
       stop: true
-      bash: ['gh\s+(pr|issue)\s+comment\b']      # 承認者の名前のコメントは答えと合格の元になるので、リードは書かない
+      bash:        # 承認者の名前のコメントは答えと合格の元になるので、リードは書かない
+        - 'gh\s+(pr|issue)\s+comment\b'
+        - 'gh\s+(pr|issue)\s+(reopen|close|review|merge)\b[^;&|]*\s(-c|--comment|-b|--body|-F|--body-file)\b'
+        - 'gh\s+alias\s+(set|import|delete)\b'     # 別名の実行は hooks が知らない副コマンドとして止める（_lead_bash.py）
   W10:
     level: wait
     fixed: true

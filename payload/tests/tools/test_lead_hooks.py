@@ -254,3 +254,36 @@ def test_印と合図は消せず_gh_api_の書き込みは小文字でも止め
 ])
 def test_ほかの片付けと読む_gh_api_は通す(project, cmd):
     assert bash(cmd, root=project) == "allow", cmd
+
+
+# ---------------------------------------------------------------- 対話で任せるときの形
+@pytest.mark.parametrize("cmd", [
+    "gh alias set c 'pr comment'", "gh alias import a.yml", "gh c 3 -b 'IB-0001: A'", "gh co 3", "gh -R o/r c 3",
+    "gh extension exec x", "bash -c 'gh c 3'", "gh pr close 3 -c 'レビュー合格 abcdef1'", "gh issue reopen 3 --comment=x",
+    "gh pr review 3 -c -b 'x'", "gh pr review 3 --request-changes --body-file a.md", "gh pr merge 3 -b x",
+    "git -c remote.origin.push=HEAD:refs/heads/main push origin", "git -c push.default=upstream push",
+    "git -cpush.default=matching push", "git -C . -c a=b push origin feat/x",
+    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=push.default GIT_CONFIG_VALUE_0=matching git push origin feat/x",
+    "PYTHONPATH=docs uv run pytest -q", "PYTEST_ADDOPTS='-p evil' uv run pytest", "env PYTEST_PLUGINS=x pytest tests",
+    "export PYTHONPATH=.claude/state/tmp && uv run pytest -q", "UV_ENV_FILE=x uv run pytest", "uv run --env-file a pytest",
+    "uv run python -c 'print(1)'", "python3 -c 'import os'", "python -Ic 'x'", "uv run -- python -c x", "echo x | python",
+    "python - <<'EOF'\nprint(1)\nEOF", "PYTHONSTARTUP=x uv run python tools/spec_check.py",
+])
+def test_別名_コメント_差し込み_その場のコードは止める(project, cmd):
+    assert bash(cmd, root=project) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "gh pr list --state open", "gh pr edit 3 --body '直した本文'", "gh issue edit 3 --add-label loop:run",
+    "gh pr create --draft --title t --body b", "gh run view 1", "gh -R o/r pr view 3", "git -c core.quotepath=false status",
+    "FOO=1 uv run pytest -q tests/unit", "uv run python tools/spec_check.py --build -c x", "uv run python -m pytest tests",
+    "python3 --version",
+])
+def test_ふつうの_gh_と_python_は通す(project, cmd):
+    assert bash(cmd, root=project) == "allow", cmd
+
+
+def test_守りの限界を_HARNESS_に書いてある():
+    text = (ROOT / ".claude/HARNESS.md").read_text(encoding="utf-8")
+    section = text.split("## 案件リード")[1].split("\n## ")[0]
+    assert "コマンドの文字列" in section and "枝の保護" in section

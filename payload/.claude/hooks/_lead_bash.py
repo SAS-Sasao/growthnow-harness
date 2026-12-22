@@ -15,6 +15,9 @@ SIGNALS = (".claude/state/lead/active", ".claude/state/lead/stop")   # 人がい
 REMOVERS = ("rm", "mv", "unlink", "truncate", "shred")
 PYTEST_VALUE = ("-k", "-m", "-W", "-n", "-r", "--maxfail", "--tb", "--durations", "--junitxml")
 PYTEST_DENIED = ("-p", "-c", "-o", "--rootdir", "--confcutdir", "--override-ini", "--pyargs")   # 回る中身を変える
+CODE_ENV = ("PYTHON", "PYTEST", "UV_")                                 # 走る中身を変える環境の指定の頭
+GH_COMMANDS = ("pr", "issue", "run", "workflow", "repo", "api", "release", "label", "search", "status", "auth", "secret",
+               "variable", "cache", "ruleset", "browse", "help", "version")   # これ以外は別名・拡張として止める
 
 
 def segments(cmd: str) -> list[list[str]]:
@@ -40,14 +43,16 @@ def segments(cmd: str) -> list[list[str]]:
         else:
             cur.append(t)
     out.append(cur)
-    return [unwrap(s) for s in out if s]
+    return [s for s in out if s]
 
 
-def unwrap(words: list[str]) -> list[str]:
-    """前置き（VAR=x・env・timeout N・nohup など）を外す。"""
-    w = list(words)
+def unwrap(words: list[str]) -> tuple[list[str], list[str]]:
+    """(前置きの環境の指定, 前置き（VAR=x・env・timeout N・nohup など）を外した語)。"""
+    env, w = [], list(words)
     while w:
-        if re.match(r"[A-Za-z_]\w*=", w[0]) or w[0] in ("env", "command", "nohup", "exec", "time"):
+        if re.match(r"[A-Za-z_]\w*=", w[0]):
+            env.append(w.pop(0))
+        elif w[0] in ("env", "command", "nohup", "exec", "time"):
             w.pop(0)
         elif w[0] == "timeout":
             w.pop(0)
@@ -56,18 +61,26 @@ def unwrap(words: list[str]) -> list[str]:
             w = w[1:]
         else:
             break
-    return w
+    return env, w
 
 
-def expand(cmd: str, depth: int = 0) -> list[list[str]]:
-    """segments に、bash -c "…" の中身を続けて足す。"""
-    out = []
-    for s in segments(cmd):
-        out.append(s)
-        if s and s[0] in SHELLS and depth < 2:
-            for i, t in enumerate(s[1:-1], 1):
+def expand(cmd: str, depth: int = 0, inherited: tuple = ()) -> list[tuple[list[str], list[str]]]:
+    """区切りごとの (効いている環境の指定, 語)。export した分は後の区切りにも効く。bash -c "…" の中身も続けて足す。"""
+    out, exported = [], list(inherited)
+    for part in segments(cmd):
+        env, words = unwrap(part)
+        if not words:                       # VAR=x だけの区切り（後で export され得る）
+            exported += env
+            continue
+        if words[0] == "export":
+            exported += [w for w in words[1:] if "=" in w]
+            continue
+        env = exported + env
+        out.append((env, words))
+        if words[0].rpartition("/")[2] in SHELLS and depth < 2:
+            for i, t in enumerate(words[1:-1], 1):
                 if re.fullmatch(r"-\w*c", t):
-                    out += expand(s[i + 1], depth + 1)
+                    out += expand(words[i + 1], depth + 1, tuple(env))
     return out
 
 
@@ -202,12 +215,15 @@ def merge_reason(git: Git, sub: str, args: list[str], where) -> str | None:
 def main_git(cmd: str, cwd: pathlib.Path) -> str | None:
     """main を進める push・merge があれば、その理由。"""
     git, where = Git(), pathlib.Path(cwd).resolve()
-    for words in expand(cmd):
+    for env, words in expand(cmd):
         if words[0] in ("cd", "pushd"):
             where = move(where, words[1] if len(words) > 1 else "~")
         elif words[0] == "git":
             sub, args, at = parse_git(words, where)
             reason = None
+            if sub == "push" and (any(w.startswith(("-c", "--config")) for w in words[1:words.index("push")])
+                                  or any(e.startswith("GIT_CONFIG") for e in env)):
+                return "設定を差し込んだ git push（-c・GIT_CONFIG）は行き先が変わり得る"
             if sub in ("checkout", "switch"):
                 switch(git, sub, args, at)
             elif sub == "push":
@@ -216,6 +232,45 @@ def main_git(cmd: str, cwd: pathlib.Path) -> str | None:
                 reason = merge_reason(git, sub, args, at)
             if reason:
                 return reason
+    return None
+
+
+def inline_reason(words: list[str]) -> str | None:
+    """python にその場のコード（-c・標準入力）を渡すとき、その理由。"""
+    at = next((i for i, w in enumerate(words) if re.fullmatch(r"python[\d.]*", w.rpartition("/")[2])), None)
+    if at is None:
+        return None
+    rest = words[at + 1:]
+    while rest:
+        a = rest.pop(0)
+        if a in ("-m", "--version", "-V", "--help", "-h") or (a.startswith("-m") and len(a) > 2):
+            return None
+        if a == "-" or re.match(r"-[a-bd-ln-zA-Z]*c", a):
+            return "python にその場のコードを渡さない（-c・標準入力）"
+        if a in ("-X", "-W"):
+            rest = rest[1:]
+        elif not a.startswith("-"):
+            return None
+    return "python にその場のコードを渡さない（標準入力）"
+
+
+def gh_reason(cmd: str) -> str | None:
+    """gh の別名・拡張と、承認者の名前のコメントが付く形。"""
+    for _, words in expand(cmd):
+        if words[0].rpartition("/")[2] != "gh":
+            continue
+        rest, names = list(words[1:]), []
+        while rest and len(names) < 2:
+            a = rest.pop(0)
+            if a in ("-R", "--repo"):
+                rest = rest[1:]
+            elif not a.startswith("-"):
+                names.append(a)
+        if names and names[0] not in GH_COMMANDS:
+            return f"gh {names[0]} は使わない（別名と拡張は中身が分からない）"
+        if names[:1] in (["pr"], ["issue"]) and names[1:] and names[1] in ("reopen", "close", "review", "merge"):
+            if any(re.match(r"-[cbF]|--comment|--body", w) for w in words[1:]):
+                return f"gh {' '.join(names)} にコメントや本文を付けない"
     return None
 
 
@@ -243,7 +298,7 @@ def pytest_reason(args: list[str], where, root: pathlib.Path) -> str | None:
 def run_targets(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
     """uv run・python・pytest で走らせるものが、書ける場所の抜け道になるとき、その理由。"""
     where, root = pathlib.Path(cwd).resolve(), pathlib.Path(root).resolve()
-    for words in expand(cmd):
+    for env, words in expand(cmd):
         if words[0] in ("cd", "pushd"):
             where = move(where, words[1] if len(words) > 1 else "~")
             continue
@@ -252,6 +307,12 @@ def run_targets(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
             continue
         if any(re.search(r"(^|[/=])\.\.(/|$)", w) for w in words):
             return "パスに .. を書かない"
+        if bad := [e.split("=")[0] for e in env if e.startswith(CODE_ENV)]:
+            return f"{bad[0]} を付けて走らせない"
+        if head == "uv" and any(w.startswith("--env-file") for w in words):
+            return "uv run --env-file は使わない"
+        if reason := inline_reason(words):
+            return reason
         at = next((i for i, w in enumerate(words) if w.rpartition("/")[2] == "pytest"), None)
         if at is not None and (reason := pytest_reason(words[at + 1:], where, root)):
             return reason
@@ -261,7 +322,7 @@ def run_targets(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
 def signal_reason(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
     """人がいない印・止める合図を消す（移す）コマンドなら、その理由。"""
     where, root = pathlib.Path(cwd).resolve(), pathlib.Path(root).resolve()
-    for words in expand(cmd):
+    for _, words in expand(cmd):
         head = words[0].rpartition("/")[2]
         if head in ("cd", "pushd"):
             where = move(where, words[1] if len(words) > 1 else "~")

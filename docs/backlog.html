@@ -398,6 +398,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw">保留（オーナーが設計書を作成中）</div></td>
 </tr>
 <tr>
+<td data-label="番号">151</td>
+<td data-label="内容"><div class="cw xl">同期で道具が変わると、見た目に関係ない直しでも案件の PowerPoint が全部「古い」になる（優先度 高）</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
+</tr>
+<tr>
 <td data-label="番号">—</td>
 <td data-label="内容"><div class="cw xl">手順書のサイトの「試しの案件の利用量」は試しの段階だけ出す。外すときは <code class="nw">docs/trial-usage/</code> を消して <code>uv run python bin/build_docs.py</code> を回す</div></td>
 <td data-label="状態"><div class="cw">未着手（2026-12-22 に公開。外す時期はオーナーが決める）</div></td>
@@ -721,6 +726,20 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>案: (1) 指紋の対象を PowerPoint を作る所に絞る（関数単位か、PowerPoint 用の決め事に分ける）(2) 同期の手順と <code class="nw">sync_projects.py</code> に「同期の後に <code class="nw">render.py</code> で作り直してコミットする」を入れる。どちらか、または両方</li>
 <li>オーナー（2026-12-22）:「ちょっと優先度高めの後でやることに入れといて」</li>
 </ul>
+<h3 id="s-151-同期の後の成果物の作り直し-優先度-高_1">151 同期の後の成果物の作り直し（優先度 高）</h3>
+<p>事実（2026-12-22）。</p>
+<ul>
+<li>試しの案件の同期の PR #8（0.4.4 → 0.4.7）で、<code class="nw">render.py --check</code> が PowerPoint 10 件を「生成器・様式・対応表・記載事項の一覧のどれかが、作った後に変わった」と判定し、spec-check が失敗した</li>
+<li>PowerPoint の指紋に入る生成器で変わったのは <code class="nw">tools/doc_style.py</code> の Excel の罫線のコピーの書き方だけ（openpyxl の非推奨の警告の直し）で、PowerPoint の見た目には関係しない。<code>render_slides.generator_digest</code> が生成器のファイルを丸ごと指紋にするためである</li>
+<li><code class="nw">render.py --office-fit off</code> で作り直すと、PowerPoint 10 件の中身の差は <code class="nw">docProps/core.xml</code>（指紋）だけで、文の差は出なかった。作り直しのコミットを同期の PR に足して CI が合格した</li>
+</ul>
+<p>影響。汎用版の道具を直すと、直しが見た目に関係なくても、案件で成果物の作り直しのコミットが要ることがある。</p>
+<p>案（どちらか、または両方）。</p>
+<ol>
+<li>指紋の対象を PowerPoint を作る所に絞る（関数単位にするか、PowerPoint 用の決め事に分ける）</li>
+<li>同期の手順（<a href="./guide-ops.html">同期・困ったとき</a>）と <code class="nw">sync_projects.py</code> に「同期の後に <code class="nw">render.py</code> で作り直してコミットする」を入れる</li>
+</ol>
+<p>オーナー:「ちょっと優先度高めの後でやることに入れといて」（2026-12-22）。</p>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
 <div class="tbl stack">

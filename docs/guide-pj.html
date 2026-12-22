@@ -240,12 +240,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（<code class="cc nw">/estimate</code>）</li>
 <li>PJ 計画・課題とリスク・見積もりの原本と文書を、要件定義チームの段 4 が作る（<a href="./guide-req.html">要件定義チームの頁</a>）</li>
 <li>WBS の初版の案を目録の文書から起こし、Excel で直した WBS を原本に取り込み、見積に人ごとの工数と金額を出す（0.6.1。下の「手順」）</li>
+<li>案件種別とデータ移行の印から、作る文書・顧客提示・Pages を決める（<code class="nw">tools/tailor.py</code>。0.5.0）。値を確定するのは人</li>
+<li>フェーズ完了の条件を確かめて台帳（<code class="nw">DOC-P16</code>）に書き、人の承認を記録して基準を取る（<code class="nw">tools/phase_close.py check</code>・<code class="nw">approve</code>。基準の commit は main にあるもの。0.5.1）</li>
+<li>問合せに回答の要る時期と回答する側の初期値の案を出す（<code class="nw">tools/inquiries.py triage</code>。0.5.1）。内部で答える問合せは社内用の <code class="nw">_DOC-P11_内部問合せ一覧.xlsx</code> に出し、客先向けの文書では番号も出さず「社内確認中」にする</li>
+<li>移行手順書（<code class="nw">DOC-P06</code>）の手順の表と時刻の線表を作る（<code class="nw">tools/runbook_sheet.py</code>。当日に Excel に書いた実績は <code class="nw">pull</code> で原本に戻す。0.5.1）</li>
 </ul>
 <p>決まっている案（未実装）:</p>
 <ul>
 <li>提案書を作るために、WBS と見積の初版を作る。提案書・PJ 運営ガイドラインも作る</li>
 <li>PJ 運営ガイドラインを作るために、PJ 計画書の初版を作る</li>
-<li>計画の見直しと、フェーズ完了の作業（基準を取る・次のフェーズの計画を見直す）を行う</li>
+<li>計画の見直しと、フェーズ完了の作業の残り（次のフェーズの計画を見直す・指摘を学ぶ仕組みに回す・フェーズ完了の報告）を行う</li>
 </ul>
 <h2 id="s-PM-が見る要点">PM が見る要点</h2>
 <div class="tbl stack">
@@ -629,7 +633,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="成果物">フェーズ完了の作業</td>
-<td data-label="状態"><div class="cw">未実装</div></td>
+<td data-label="状態"><div class="cw">一部実装（条件の確かめ・台帳・承認の記録と基準は 0.5.1。残りは未実装）</div></td>
 <td data-label="備考"><div class="cw xl">成果物の承認の状態・未回答の問合せと課題・WBS の予実を確かめる → 基準（ベースライン）を取る → 次のフェーズの計画を見直す → 指摘を学ぶ仕組みに回す → フェーズ完了の報告。<strong>フェーズ完了台帳</strong>でフェーズの状態を持つ</div></td>
 </tr>
 </tbody>

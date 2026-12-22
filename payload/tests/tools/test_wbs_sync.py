@@ -235,3 +235,14 @@ def test_取込の基準の行が欠けていれば重複を足さずに止め�
     base.delete_rows(2, base.max_row)
     wb.save(path)
     assert S.run(root, True) == 1 and "このシートの行が無い" in capsys.readouterr().out
+
+
+def test_一括の行の作業の名前の直しは取り込まずに知らせる(tmp_path, capsys):
+    root = _case(tmp_path)
+    path = _excel(root)
+    wb, ws = _sheet(path)
+    ws.cell(_row(ws, "会議の運営", "一括"), WS.C["L6"], value="運営")
+    wb.save(path)
+    before = (root / W.PLAN).read_text(encoding="utf-8")
+    assert S.run(root, True) == 0 and (root / W.PLAN).read_text(encoding="utf-8") == before
+    assert "一括の行の作業の名前の直し「運営」" in capsys.readouterr().out

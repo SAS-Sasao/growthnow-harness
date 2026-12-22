@@ -286,6 +286,9 @@ def compare(root: pathlib.Path, plan: dict, catalog: dict, base: list[dict], now
             if f in DATE_FIELD and theirs[f] and not WS.to_date(theirs[f]):
                 out["notes"].append(f"{label(b)}: {FIELDS[f]}「{theirs[f]}」が日付として読めない（取り込まない）")
                 continue
+            if f == "L6" and steps_of(items[at], plan.get("wbs") or {}) is None:   # 一括の行に作業の名前は無い
+                out["notes"].append(f"取り込まない差: {label(b)}: 一括の行の作業の名前の直し「{theirs[f]}」（成果物の名前は plan.yaml で直す）")
+                continue
             entry = {"item": at, "step": j, "field": f, "label": label(b), "was": was, "excel": theirs[f], "plan": o[f]}
             out["changes" if o[f] == was else "conflicts"].append(entry)
     paths: dict[tuple, int] = {}

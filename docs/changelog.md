@@ -42,7 +42,7 @@
 - **レビューの段上げ**: 「直し 1 回」を、同じモデル 1 回 → opus 2 回 → fable 1 回 → 方針の見直し（`agent-models.yaml` の `escalation.review`、HARNESS「レビューの段上げ」）にした
 - **答えと合格の出どころ**: 人がいない間に増えた答えは、承認者の PR のコメントを GitHub から読み直して確かめる（`lead_authority.py verify` と、`lead_run.py` の tick の後）。main へのマージには承認者の合格（Approve か「レビュー合格 <head>」のコメント）が要る。`decisions.yaml` は人を待つファイルにした。案件リードは PR と Issue にコメントしない
 - **main を進める書き方**: `HEAD:refs/heads/main`、main へ切り替えてからの merge と push、引数なしの push も、今の枝まで解いて止める
-- **対話で任せるときの抜け道**: `gh` の別名と拡張、コメントや本文が付く `gh pr`・`gh issue` の形、設定を差し込んだ `git push`（`-c`・`GIT_CONFIG`）、環境を差し込んだ pytest・python、`python -c` を止める
+- **対話で任せるときの抜け道**: `gh` の別名と拡張、コメントや本文が付く `gh pr`・`gh issue` の形、設定を差し込んだ `git push`（`-c`・`GIT_CONFIG`）、環境を差し込んだ pytest・python、`python -c` を止める。python で走らせてよいのは `tools/` の道具と `tests/` の pytest だけ
 - **main の取り込み（0.4.17）との合わせ**: 案件リードの記録の変更は、作業中の変更に数えない（`git-start.md`。インフラの案件にも同じ 1 行）。開いたときの main の遅れは `check_fresh.py` がある案件では 1 回だけ出る
 - **同期の案内**: 同期の PR の本文に、同期で入らないもの（`CODEOWNERS` の 1 行・`lead-policy.yaml`・`CLAUDE.md` の `@.claude/HARNESS.md`・記録の枝）を出す
 - **読むだけの git tag**: `git tag --list 'spec/v*'` などは、人のセッションでもリードでも止めない（前は `spec/v` を含むと止まった）

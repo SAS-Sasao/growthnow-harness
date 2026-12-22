@@ -287,3 +287,25 @@ def test_守りの限界を_HARNESS_に書いてある():
     text = (ROOT / ".claude/HARNESS.md").read_text(encoding="utf-8")
     section = text.split("## 案件リード")[1].split("\n## ")[0]
     assert "コマンドの文字列" in section and "枝の保護" in section
+
+
+# ---------------------------------------------------------------- 走らせるのは tools/ の道具と tests/ の pytest だけ
+@pytest.mark.parametrize("cmd", [
+    "uv run python .claude/state/tmp/x.py", "python3 .claude/state/tmp/x.py", "python3.12 x.py", "uv run x.py",
+    "uv run .claude/state/tmp/x", "uv run -- python docs/a.py", "uv run --no-project python /tmp/x.py",
+    "uv run python tools/../docs/a.py", "cd docs && uv run python tools/spec_check.py", "uv run python $X",
+    "uv run python -m http.server", "uv run -m http.server", "python -mpytest .claude/state/tmp", "uv run bash a.sh",
+    "uv run --directory .claude/state/tmp python tools/x.py", "uv run --project=x pytest", "uv run -",
+    "bash -c 'uv run python .claude/state/tmp/x.py'",
+])
+def test_tools_の外は走らせない(project, cmd):
+    assert bash(cmd, root=project) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "uv run python tools/spec_check.py --build", "uv run python tools/lead_brief.py now", "uv run tools/spec_check.py",
+    "python3 -u tools/render.py", "cd tools && uv run python spec_check.py", "uv run pytest -q tests",
+    "uv run python -mpytest tests/unit", "uv run playwright install chromium", "uv sync", "uv run --frozen python tools/x.py",
+])
+def test_tools_の道具と_tests_の_pytest_は通す(project, cmd):
+    assert bash(cmd, root=project) == "allow", cmd

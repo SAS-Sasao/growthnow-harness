@@ -15,6 +15,9 @@ SIGNALS = (".claude/state/lead/active", ".claude/state/lead/stop")   # 人がい
 REMOVERS = ("rm", "mv", "unlink", "truncate", "shred")
 PYTEST_VALUE = ("-k", "-m", "-W", "-n", "-r", "--maxfail", "--tb", "--durations", "--junitxml")
 PYTEST_DENIED = ("-p", "-c", "-o", "--rootdir", "--confcutdir", "--override-ini", "--pyargs")   # 回る中身を変える
+UV_VALUE = ("--with", "--with-editable", "--with-requirements", "--python", "-p", "--extra", "--group", "--env-file",
+            "--directory", "--project", "--package", "--index", "--python-preference", "--color")
+UV_DENIED = ("--env-file", "--directory", "--project")             # 走る中身の場所を変える uv run の指定
 CODE_ENV = ("PYTHON", "PYTEST", "UV_")                                 # 走る中身を変える環境の指定の頭
 GH_COMMANDS = ("pr", "issue", "run", "workflow", "repo", "api", "release", "label", "search", "status", "auth", "secret",
                "variable", "cache", "ruleset", "browse", "help", "version")   # これ以外は別名・拡張として止める
@@ -235,23 +238,61 @@ def main_git(cmd: str, cwd: pathlib.Path) -> str | None:
     return None
 
 
-def inline_reason(words: list[str]) -> str | None:
-    """python にその場のコード（-c・標準入力）を渡すとき、その理由。"""
-    at = next((i for i, w in enumerate(words) if re.fullmatch(r"python[\d.]*", w.rpartition("/")[2])), None)
-    if at is None:
-        return None
-    rest = words[at + 1:]
+def under(t: str, where, base: pathlib.Path) -> bool:
+    return where is not None and "$" not in t and "`" not in t and (where / t).resolve().is_relative_to(base)
+
+
+def python_reason(args: list[str], where, root: pathlib.Path) -> str | None:
+    """python に渡すものが tools/ の道具でも pytest でもないとき、その理由。"""
+    rest = list(args)
     while rest:
         a = rest.pop(0)
-        if a in ("-m", "--version", "-V", "--help", "-h") or (a.startswith("-m") and len(a) > 2):
+        if a in ("--version", "-V", "--help", "-h"):
             return None
+        if m := re.fullmatch(r"-[bBdEhiIOPqRsSuvx]*m(.*)", a):
+            module = m[1] or (rest[0] if rest else "")
+            return None if module == "pytest" else f"python -m {module} は走らせない（pytest だけ）"
         if a == "-" or re.match(r"-[a-bd-ln-zA-Z]*c", a):
             return "python にその場のコードを渡さない（-c・標準入力）"
         if a in ("-X", "-W"):
             rest = rest[1:]
         elif not a.startswith("-"):
-            return None
+            return None if under(a, where, root / "tools") else f"python で走らせるのは tools/ の中の道具だけ（{a}）"
     return "python にその場のコードを渡さない（標準入力）"
+
+
+def uv_command(words: list[str]) -> tuple[list[str], str | None, list[str]]:
+    """uv の語を、(uv への指定, 副コマンド, run で走らせる語) に分ける。"""
+    opts, sub, rest = [], None, list(words[1:])
+    while rest:
+        a = rest.pop(0)
+        if a.startswith("-") and a != "-":
+            opts.append(a)
+            if a in UV_VALUE and rest:
+                rest.pop(0)
+        elif sub is None:
+            sub = a
+            if sub != "run":
+                break
+        else:
+            return opts, sub, [a, *rest]
+    return opts, sub, rest if sub != "run" else []
+
+
+def command_reason(words: list[str], where, root: pathlib.Path) -> str | None:
+    """走らせる 1 つの語の並び（python・pytest・uv run の後ろ）を確かめる。"""
+    name = words[0].rpartition("/")[2]
+    if re.fullmatch(r"python[\d.]*", name):
+        if reason := python_reason(words[1:], where, root):
+            return reason
+    elif name != "pytest":
+        if words[0] == "-" or name in SHELLS:
+            return f"uv run で {words[0]} は走らせない"
+        if ("/" in words[0] or name.endswith((".py", ".sh"))) and not under(words[0], where, root / "tools"):
+            return f"走らせるのは tools/ の中の道具だけ（{words[0]}）"
+        return None
+    at = next((i for i, w in enumerate(words) if w.rpartition("/")[2] == "pytest" or re.fullmatch(r"-[A-Za-z]*mpytest", w)), None)
+    return pytest_reason(words[at + 1:], where, root) if at is not None else None
 
 
 def gh_reason(cmd: str) -> str | None:
@@ -303,18 +344,22 @@ def run_targets(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
             where = move(where, words[1] if len(words) > 1 else "~")
             continue
         head = words[0].rpartition("/")[2]
-        if head not in RUNNERS:
+        if head not in RUNNERS and not re.fullmatch(r"python[\d.]*", head):
             continue
         if any(re.search(r"(^|[/=])\.\.(/|$)", w) for w in words):
             return "パスに .. を書かない"
         if bad := [e.split("=")[0] for e in env if e.startswith(CODE_ENV)]:
             return f"{bad[0]} を付けて走らせない"
-        if head == "uv" and any(w.startswith("--env-file") for w in words):
-            return "uv run --env-file は使わない"
-        if reason := inline_reason(words):
-            return reason
-        at = next((i for i, w in enumerate(words) if w.rpartition("/")[2] == "pytest"), None)
-        if at is not None and (reason := pytest_reason(words[at + 1:], where, root)):
+        inner = words
+        if head == "uv":
+            opts, sub, inner = uv_command(words)
+            if sub != "run":
+                continue
+            if bad := [o for o in opts if o.startswith(UV_DENIED)]:
+                return f"uv run の {bad[0]} は使わない"
+            if module := next((o for o in opts if o in ("-m", "--module")), None):
+                return f"uv run の {module} は使わない"
+        if inner and (reason := command_reason(inner, where, root)):
             return reason
     return None
 

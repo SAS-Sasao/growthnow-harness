@@ -852,7 +852,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><strong>対応（0.4.17）</strong>: 手順を <code class="nw">.claude/rules/git-start.md</code>（汎用版はルートの <code class="nw">CLAUDE.md</code>）に書き、始める Skill の最初の段から指した。遅れはセッション開始の hook と管理コマンドが知らせる</li>
 <li>残り（未着手）:</li>
 <li>機械は知らせるだけで、手順を飛ばしても止めない</li>
-<li><code class="nw">git fetch</code>・<code class="nw">git pull --ff-only</code>・<code class="nw">git merge origin/main</code> を <code class="nw">settings.json</code> の許可に足すかは決めていない（足さないと確認の問いが出る。ヘッドレスでは通らないことがある）</li>
+<li><code class="nw">git fetch</code>・<code class="nw">git pull --ff-only</code>・<code class="nw">git merge origin/main</code> は <code class="nw">settings.json</code> の許可に足した（オーナー承認）。インフラの案件の許可には <code class="nw">git switch -c</code> が無い</li>
 <li>使っているセッションでの通し（Skill が段を実際に踏むか）は確かめていない</li>
 </ul>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>

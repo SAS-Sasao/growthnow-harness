@@ -90,6 +90,12 @@ def test_セッションの始めに呼ばれる():
     assert any("check_fresh.py" in c for c in commands)
 
 
+def test_取り込みの3つは許可にあり履歴を壊す操作は無い():
+    allow = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))["permissions"]["allow"]
+    assert {"Bash(git fetch:*)", "Bash(git pull --ff-only:*)", "Bash(git merge origin/main:*)"} <= set(allow)
+    assert not [a for a in allow if "--force" in a or "reset" in a]
+
+
 def test_作業を始めるSkillは最初に最新を取り込む():
     for name in STARTS:
         text = (ROOT / f".claude/skills/{name}/SKILL.md").read_text(encoding="utf-8")

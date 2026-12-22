@@ -56,7 +56,7 @@
 
 手順は、`git fetch origin` → 作業中の変更が無ければ `main` を `git pull --ff-only` → 作業のブランチは最新の `origin/main` から切る。作業中のブランチで続けるときは、`origin/main` を取り込んでから始める。作業中の変更があるときは、何も動かさず人に見せる。
 
-`git fetch`・`git pull`・`git merge` は案件の `settings.json` の許可の一覧に入れていないので、実行の前に確認の問いが出ることがある。
+この手順の `git fetch`・`git pull --ff-only`・`git merge origin/main` は、案件の `settings.json` の許可の一覧に入れてある（確認の問いを出さないため）。
 
 ## 汎用版を直したとき（`/sync-projects`）
 

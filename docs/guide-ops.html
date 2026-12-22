@@ -376,7 +376,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <p>手順は、<code class="nw">git fetch origin</code> → 作業中の変更が無ければ <code class="nw">main</code> を <code class="nw">git pull --ff-only</code> → 作業のブランチは最新の <code class="nw">origin/main</code> から切る。作業中のブランチで続けるときは、<code class="nw">origin/main</code> を取り込んでから始める。作業中の変更があるときは、何も動かさず人に見せる。</p>
-<p><code class="nw">git fetch</code>・<code class="nw">git pull</code>・<code class="nw">git merge</code> は案件の <code class="nw">settings.json</code> の許可の一覧に入れていないので、実行の前に確認の問いが出ることがある。</p>
+<p>この手順の <code class="nw">git fetch</code>・<code class="nw">git pull --ff-only</code>・<code class="nw">git merge origin/main</code> は、案件の <code class="nw">settings.json</code> の許可の一覧に入れてある（確認の問いを出さないため）。</p>
 <h2 id="s-汎用版を直したとき-sync-projects">汎用版を直したとき（<code class="cc nw">/sync-projects</code>）</h2>
 <p class="scene">場面: 汎用版を直した。案件のリポジトリへ配りたい。</p>
 <div class="steps">

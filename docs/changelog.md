@@ -37,6 +37,7 @@
 | Skill | 作業を始める Skill（`pj`・`req-team`・`design-team`・`build-loop`・`env-setup`・`poc`・`estimate`・`doc-talk`・`doc-import`・`usage-report`・`review`・`infra-team`）の最初で手順を指した |
 | hook | `check_fresh.py` を足し、`SessionStart` で回す。手元の `main` が `origin/main` より遅れていれば 1 行で知らせる。取得は 5 秒で打ち切り、失敗しても止めない。pull はしない |
 | 同期 | 案件の `CLAUDE.md` が `@.claude/HARNESS.md` を読み込んでいなければ、同期の PR の本文に足し方を出す |
+| 許可 | 作業の前の取り込みで確認の問いが出ないよう、`git fetch`・`git pull --ff-only`・`git merge origin/main` の 3 つを `settings.json` の許可に足した（アプリとインフラ。オーナー承認） |
 | 汎用版 | ルートの `CLAUDE.md`・`new-project`・`sync-projects` に同じ決まりを書いた。`sync_projects.py`・`new_project.py` は、手元の版が遅れていれば知らせる |
 
 ## 0.4.15 の詳細

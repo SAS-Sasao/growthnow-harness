@@ -384,7 +384,7 @@ PJ を始める前に、次の 8 項目を客先と確かめてまとめるチ�
 - **対応（0.4.17）**: 手順を `.claude/rules/git-start.md`（汎用版はルートの `CLAUDE.md`）に書き、始める Skill の最初の段から指した。遅れはセッション開始の hook と管理コマンドが知らせる
 - 残り（未着手）:
   - 機械は知らせるだけで、手順を飛ばしても止めない
-  - `git fetch`・`git pull --ff-only`・`git merge origin/main` を `settings.json` の許可に足すかは決めていない（足さないと確認の問いが出る。ヘッドレスでは通らないことがある）
+  - `git fetch`・`git pull --ff-only`・`git merge origin/main` は `settings.json` の許可に足した（オーナー承認）。インフラの案件の許可には `git switch -c` が無い
   - 使っているセッションでの通し（Skill が段を実際に踏むか）は確かめていない
 
 ## 2. 設計チームを回して出た指摘

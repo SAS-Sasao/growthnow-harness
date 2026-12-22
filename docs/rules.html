@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>書き方の決まり — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
+*{box-sizing:border-box}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
+.side{position:sticky;top:1.5rem;align-self:start;min-width:0}
+nav{font-size:.875rem;line-height:1.55;border-left:3px solid var(--accent);padding-left:1rem;max-height:calc(100vh - 8rem);overflow-y:auto}
+.search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
+.search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
+.search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
+.search input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.search-panel{position:absolute;z-index:10;left:0;top:100%;width:min(28rem,calc(100vw - 3rem));max-height:70vh;overflow-y:auto;margin-top:.25rem;background:var(--bg);border:1px solid var(--muted);border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.search-status{margin:0;padding:.4rem .75rem;color:var(--muted);font-size:.75rem}
+.search-panel ul{list-style:none;margin:0;padding:0}
+.search-panel li{margin:0;max-width:none;border-top:1px solid var(--rule)}
+.search-panel a{display:block;padding:.5rem .75rem;text-decoration:none;color:var(--text)}
+.search-panel a:hover,.search-panel a[aria-selected="true"]{background:var(--code)}
+.search-panel a[aria-selected="true"]{box-shadow:inset 3px 0 0 var(--accent)}
+.search-page{display:block;color:var(--muted);font-size:.75rem}
+.search-head{display:block;font-weight:700;color:var(--accent)}
+.search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
+.search mark{background:var(--mark);color:inherit;font-weight:700}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:700}
+nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:.3rem 0}
+nav ul ul{padding-left:.9rem;font-size:.8125rem}
+nav a{text-decoration:none;color:var(--text)}
+nav ul ul a{color:var(--muted)}
+nav a:hover{color:var(--accent)}
+main{min-width:0}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0;overflow-wrap:normal}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+.docs{list-style:none;padding:0}
+.docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
+.docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
+.docs p{margin:.25rem 0 0;color:var(--muted)}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding:1.25rem 1rem 4rem}.side{position:static}.search-panel{width:100%}nav{max-height:none}nav ul ul{display:none}}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
+.term-kind{font-weight:700;letter-spacing:.02em}
+.term-shell .term-kind{color:#8fb8de}
+.term-claude .term-kind{color:#e3b866}
+.term-where{color:#8b96a3}
+.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy:hover{border-color:#8b96a3;color:#fff}
+.term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
+.term-copy.done{color:#9fd3a6;border-color:#5d8f66}
+.term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
+.term code{background:none;padding:0;color:inherit;font-size:inherit}
+.term .ln,.file .ln{display:block;white-space:pre}
+.term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
+.term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
+.term .cont{padding-left:1.15em}
+.term .cm{color:#7d8794}
+.term .ph{color:#f0c987}
+.file{margin:1.25rem 0 1.5rem;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.file-bar{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--muted);background:var(--code)}
+.file-bar .term-copy{color:var(--muted);border-color:var(--rule)}
+.file pre{margin:0;border-radius:0}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:var(--muted);margin:-.5rem 0 1.5rem}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.legend .k-shell::before{background:#8fb8de}
+.legend .k-claude::before{background:#e3b866}
+@media print{.term-copy,.search{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="side">
+<div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
+<nav aria-label="目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+<div class="toc">
+<ul>
+<li><a href="#s-名前の付け方">名前の付け方</a></li>
+<li><a href="#s-人が読む面">人が読む面</a></li>
+<li><a href="#s-図と詳細の-2-層">図と詳細の 2 層</a></li>
+<li><a href="#s-スライドの改行と字数">スライドの改行と字数</a></li>
+<li><a href="#s-体裁">体裁</a></li>
+<li><a href="#s-取り込み">取り込み</a></li>
+</ul>
+</div>
+
+</nav>
+</div>
+<main>
+<h1 id="s-書き方の決まり">書き方の決まり</h1>
+<p>AI のチームが成果物を作るときに守る決まりである。1 行が 1 つの決まりである。手順は<a href="./guide-req.html">要件定義チーム</a>、成果物ごとの列や図の形は<a href="./deliverable-specs.html">成果物の形</a>にある。</p>
+<h2 id="s-名前の付け方">名前の付け方</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>決まり</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>名前は業務用語の複合名詞にする</td>
+<td><div class="cw xl">業務・業務の区分・機能・画面・帳票・バッチ・外部 IF の名前と用語集の用語が対象。「受注受付」「受注確認」「出荷指示」「在庫引当」「請求締め」の形にする。言葉が曖昧にならないため</div></td>
+</tr>
+<tr>
+<td>言い換えや文を名前にしない</td>
+<td><div class="cw xl">「受注の受け付け」のような「〜の〜」の言い換えや文（「注文を受ける」）にしない</div></td>
+</tr>
+<tr>
+<td>補いは括弧書きにする</td>
+<td><div class="cw xl">例「受注登録（営業事務）」。説明の文は平易なままにする</div></td>
+</tr>
+<tr>
+<td>用語は用語集に足す</td>
+<td><div class="cw xl">名前に使う用語は用語集に足す</div></td>
+</tr>
+<tr>
+<td>名前を変えても ID は変えない</td>
+<td><div class="cw xl">spec_check の T4（警告）が、合わない名前と案を出す（<code>uv run python tools/naming.py 受注の受け付け</code> で案だけ見られる）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-人が読む面">人が読む面</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>決まり</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>名前が主・ID は従</td>
+<td><div class="cw xl">図の箱・表のセル・スライドに ID や番号だけを置かない（「受注（BP-01）」の形）</div></td>
+</tr>
+<tr>
+<td>人は呼び名で書く</td>
+<td><div class="cw xl">人は ID でなく呼び名にする（「SH-16」ではなく「開発側の PM」）。生成器は <code class="nw">tools/people.py</code> を通す</div></td>
+</tr>
+<tr>
+<td>説明の文に ID を並べない</td>
+<td><div class="cw xl">説明・規則・例外の文が対象。他の機能・業務は名前で書き、問合せ・RFP の出所は専用の列とリンクで出す</div></td>
+</tr>
+<tr>
+<td>YAML の名前を出典にしない</td>
+<td><div class="cw xl">YAML のファイル名・項目名を出典・参照として書かない（文書どうしの参照と RFP の箇所は書く）。どの文書がどの YAML から作られたかは社内向けの <code class="nw">deliverables/_trace.html</code> にあり、Pages には出さない</div></td>
+</tr>
+<tr>
+<td>目的・背景は段落にする</td>
+<td><div class="cw xl">箇条書きにしない。同じ根拠の文は 1 段落にまとめ、根拠は段落の後ろに小さく出す</div></td>
+</tr>
+<tr>
+<td>箇条書きと表を使い分ける</td>
+<td><div class="cw xl">前提・制約など文で読む項目は箇条書きの文。ID と複数の属性で比べる項目だけ表。表は横に長くてよく、文の列を広く取る</div></td>
+</tr>
+<tr>
+<td>崩れは致命にする</td>
+<td><div class="cw xl"><code class="nw">visual_check</code> は、人の ID・YAML の名が見える、線が箱や札を横切る、を致命にする</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-図と詳細の-2-層">図と詳細の 2 層</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>決まり</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>「図で見せる層」と「詳細で決める層」で作る</td>
+<td><div class="cw xl">章ごとに図（業務フロー・体制図・ステークホルダーの関係図・アーキテクチャ全体図〈技術のアイコンつき〉・ガントチャート・見積の内訳など）と詳細の表を対にする</div></td>
+</tr>
+<tr>
+<td>図と表は ID でつなぐ</td>
+<td><div class="cw xl">図の要素は ID で詳細の行にリンクする。図と表は同じ YAML から出るので食い違わない</div></td>
+</tr>
+<tr>
+<td>表だけ・図だけの枚を作らない</td>
+<td><div class="cw xl">スライドの対応表（<code class="nw">templates/slides/*.yaml</code>）の各節に <code class="nw">lead</code>（2〜4 文。この枚で何を言うか・どう読むか）、目録の各章に <code class="nw">lead</code>（1〜3 文）を書く</div></td>
+</tr>
+<tr>
+<td>冒頭の文と目録の欄は必須</td>
+<td><div class="cw xl">冒頭の文の無い表だけ・図だけの枚は <code class="nw">render_slides</code> の検査が警告する。目録に <code class="nw">purpose</code>・<code class="nw">readers</code>・<code class="nw">lead</code> が無いと spec_check が警告する（E1・E2。<code class="nw">feeds</code> の行き先が目録に無いと E3）</div></td>
+</tr>
+<tr>
+<td>目次と本文を合わせる</td>
+<td><div class="cw xl">本文の枚の見出しが目次の項目と合わない・章の扉の題が目次と違う・目次の頁がずれている、は <code class="nw">render_slides</code> の検査で崩れ（致命）になる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-スライドの改行と字数">スライドの改行と字数</h2>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>決まり</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>文節の区切りで改行する</td>
+<td><div class="cw xl">生成器が改行を入れて固定し、PowerPoint の自動の折り返しに任せない</div></td>
+</tr>
+<tr>
+<td>折らない所</td>
+<td><div class="cw xl">語・数と単位・ID・短い括弧の途中では折らない</div></td>
+</tr>
+<tr>
+<td>行頭の禁則</td>
+<td><div class="cw xl">行頭に「ー」「）」「、」を置かない</div></td>
+</tr>
+<tr>
+<td>1 行の上限（全角）</td>
+<td><div class="cw xl">本文 45 字・冒頭の文 55 字・表のセル 30 字・題 32 字（越える題は 18pt の 2 行）</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl"><code class="nw">visual_check</code> は LibreOffice で描いた行を見て、語の途中の改行（P6）・最後の行が切れ端だけ（P7）・行頭の禁則（P8）・長すぎる行（P9）を警告にする</div></td>
+</tr>
+<tr>
+<td>1 つのデッキだけ見る</td>
+<td><div class="cw xl"><code>uv run python tools/line_breaks.py DECK.pptx DECK.pdf</code></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-体裁">体裁</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>決まり</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="nw">templates/style.yaml</code> の 1 か所で決める</td>
+<td><div class="cw xl">字体・色・表が対象。体裁を変えたいときは <code class="nw">style.yaml</code> を直し、生成器のコードは直さない</div></td>
+</tr>
+<tr>
+<td>自前の様式は同じ体裁にする</td>
+<td><div class="cw xl">PJ 計画書・業務要件定義書・成果物一覧など、公的な様式の無い文書が対象。HTML・Word・Excel・PowerPoint とも同じ字体（BIZ UDPゴシック）・同じ 5 色・同じ表の作り（見出しの行だけ薄い藍の網、縦罫なし、行の区切りは細い横線、数は右寄せ、空欄は「—」、TBD は太字と下線）</div></td>
+</tr>
+<tr>
+<td>公的な様式と発注元の様式は様式に従う</td>
+<td><div class="cw xl">その様式の体裁を守る（様式に無い所に足す表・シートだけ合わせる）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-取り込み">取り込み</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>決まり</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>根拠を示せる項目だけ書き換える</td>
+<td><div class="cw xl"><code class="cc nw">/doc-import</code> が議事録・問合せの回答を書き換えるのは、影響の根拠を示せる項目だけ。要件をどう直すかは、案の「影響の候補」を見て人・<code class="cc nw">/doc-talk</code>・担当のチームが決める</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<details class="history">
+<summary>経緯（いつ、誰の指摘で決めたか）</summary>
+<ul>
+<li>名前は業務用語の複合名詞にする: オーナー指摘 102、2026-12-20</li>
+<li>人が読む面の書き方: オーナー方針 2026-12-19</li>
+<li>崩れの検査とスライドの改行: オーナー指摘 115</li>
+<li>根拠を示せる項目だけ書き換える: オーナー 2026-12-20「何でもかんでも更新すればいいわけではない。あくまでも影響がある個所を更新」</li>
+</ul>
+</details>
+</main>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.closest('.term, .file');
+    var lines = Array.prototype.map.call(box.querySelectorAll('.ln'), function (l) { return l.getAttribute('data-text'); });
+    var text = lines.filter(function (t) { return t !== null; }).join('\n');
+    var done = function () { b.textContent = 'コピーした'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('done'); }, 1600); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove(); done(); }
+  });
+});
+
+(function () {
+  var box = document.querySelector('.search');
+  if (!box) return;
+  var input = box.querySelector('input'), panel = box.querySelector('.search-panel');
+  var status = box.querySelector('.search-status'), list = box.querySelector('ul');
+  var index = null, loading = null, active = -1, MAX = 20;
+  function fold(s) { return s.normalize('NFKC').toLowerCase(); }
+  function load() {
+    if (!loading) loading = fetch('./search-index.json')
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { index = d; render(); })
+      .catch(function () { loading = null; panel.hidden = false; status.textContent = '索引を読めない。公開の頁か、HTTP で開いた頁で使う。'; });
+  }
+  // text を el に入れ、q に当たる所を <mark> にする
+  function put(el, text, q) {
+    var i = fold(text).indexOf(q);
+    if (i < 0 || fold(text).length !== text.length) { el.textContent = text; return el; }
+    var m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length);
+    el.append(text.slice(0, i), m, text.slice(i + q.length));
+    return el;
+  }
+  function span(cls, text, q) { var s = document.createElement('span'); s.className = cls; return put(s, text, q); }
+  function around(text, q) {
+    var i = fold(text).indexOf(q), from = i > 30 ? i - 30 : 0;
+    return (from ? '…' : '') + text.slice(from, from + 90) + (text.length > from + 90 ? '…' : '');
+  }
+  function close() { panel.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+  function select(n) {
+    var links = list.querySelectorAll('a');
+    if (!links.length) return;
+    active = (n + links.length) % links.length;
+    links.forEach(function (a, i) { a.setAttribute('aria-selected', i === active ? 'true' : 'false'); });
+    input.setAttribute('aria-activedescendant', links[active].id);
+    links[active].scrollIntoView({ block: 'nearest' });
+  }
+  function render() {
+    var q = fold(input.value.trim());
+    list.textContent = ''; active = -1;
+    if (!q || !index) { close(); return; }
+    var hits = [];
+    index.forEach(function (e, n) {
+      var rank = fold(e.h).indexOf(q) >= 0 ? 0 : fold(e.t).indexOf(q) >= 0 ? 1 : fold(e.x).indexOf(q) >= 0 ? 2 : -1;
+      if (rank >= 0) hits.push({ e: e, rank: rank, n: n });
+    });
+    hits.sort(function (a, b) { return a.rank - b.rank || a.n - b.n; });
+    hits.slice(0, MAX).forEach(function (h, i) {
+      var li = document.createElement('li'), a = document.createElement('a');
+      li.setAttribute('role', 'presentation');
+      a.id = 'q-hit-' + i; a.setAttribute('role', 'option'); a.setAttribute('aria-selected', 'false');
+      a.href = './' + h.e.p + '.html' + (h.e.a ? '#' + encodeURIComponent(h.e.a) : '');
+      a.append(span('search-page', h.e.t, q), span('search-head', h.e.h || '（頁の冒頭）', q), span('search-text', around(h.e.x, q), q));
+      a.addEventListener('click', close);
+      li.append(a); list.append(li);
+    });
+    status.textContent = !hits.length ? '一致なし' : hits.length > MAX ? '一致 ' + hits.length + ' 件（上の ' + MAX + ' 件を表示）' : '一致 ' + hits.length + ' 件';
+    panel.hidden = false; input.setAttribute('aria-expanded', 'true');
+  }
+  input.addEventListener('focus', function () { load(); render(); });
+  input.addEventListener('input', function () { load(); render(); });
+  input.addEventListener('keydown', function (ev) {
+    if (ev.isComposing || ev.keyCode === 229) return;  // 日本語の変換の確定では飛ばない
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); select(active + 1); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); select(active < 0 ? -1 : active - 1); }
+    else if (ev.key === 'Enter') { var links = list.querySelectorAll('a'); if (links.length) { ev.preventDefault(); links[active < 0 ? 0 : active].click(); } }
+    else if (ev.key === 'Escape') { close(); }
+  });
+  document.addEventListener('click', function (ev) { if (!box.contains(ev.target)) close(); });
+  box.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !box.contains(ev.relatedTarget)) close(); });
+})();
+// 折りたたみ（details）の中を指すアンカーで来たら開く
+(function () {
+  function openTarget() {
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
+  }
+  window.addEventListener('hashchange', openTarget);
+  openTarget();
+})();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
+</script>
+</body>
+</html>

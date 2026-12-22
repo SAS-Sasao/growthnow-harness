@@ -4,7 +4,6 @@
 
 | 項目 | 内容 |
 |---|---|
-| 作成日 | 2026-12-21（旧 実行手順書から分割） |
 | 対象 | 汎用版（版は[改版履歴](./changelog.md)） |
 | 読む人 | 汎用版の担当・案件の全員 |
 | 関連 | [はじめに](./guide-start.md)・[ハーネスの設計](./harness-design.md) |
@@ -28,10 +27,11 @@
 | やりたいこと | コマンド・操作 | この頁の節 |
 |---|---|---|
 | 汎用版の直しを案件に配る | 汎用版で `/sync-projects` | [汎用版を直したとき（/sync-projects）](#s-汎用版を直したとき-sync-projects) |
-| 増えた依存を入れる | `uv add --dev {依存}` | [依存が増えたとき（pyproject.toml は同期しない）](#s-依存が増えたとき-pyproject-toml-は同期しない) |
+| 配る前に差分だけを見る | `sync_projects.py --repo … --dry-run` | [汎用版を直したとき（/sync-projects）](#s-汎用版を直したとき-sync-projects) |
+| 増えた依存を入れる | `uv add`（案件で 1 回） | [依存が増えたとき（pyproject.toml は同期しない）](#s-依存が増えたとき-pyproject-toml-は同期しない) |
 | どの Skill を使うかを引く | — | [Skill の一覧](#s-Skill-の一覧) |
 | 案件の状況を知る | `/status` | [入口のコマンド](#s-入口のコマンド) |
-| 案件からの要望を集める | 汎用版で `uv run python bin/collect_feedback.py` | [入口のコマンド](#s-入口のコマンド) |
+| 案件からの要望を集める | 汎用版で `collect_feedback.py` | [入口のコマンド](#s-入口のコマンド) |
 | 症状から対処を引く | — | [困ったとき](#s-困ったとき) |
 | 時間切れから再開する | `claude -p --resume {セッション ID}` | [時間切れからの再開（ヘッドレス）](#s-時間切れからの再開-ヘッドレス) |
 
@@ -45,34 +45,103 @@
 
 ## 汎用版を直したとき（`/sync-projects`）
 
-汎用版のリポジトリで `/sync-projects` を実行する。トピック `growthnow-project` の付いたリポジトリが、版と遅れの表で並ぶ。当てるものを選ぶと、まず dry-run の結果が出て、よければ選んだリポジトリごとに同期の PR が出る。マージは人が行う。
+<p class="scene" markdown="1">場面: 汎用版を直した。案件のリポジトリへ配りたい。</p>
 
-| 案件の側のファイル | 同期での扱い |
-|---|---|
-| 配ったときのまま | 汎用版の新しい版で上書きする |
-| 案件で書き換えている | 上書きせず、汎用版の版を `.harness/conflicts/` に置き、PR に衝突として挙げる。どちらにするかは人が決める |
-| 汎用版で消えた（案件で変えていない） | 消す |
-| 作るときに 1 度だけコピーしたもの（`CLAUDE.md`・`project.yaml`・`docs/`・`src/` など） | 触らない |
+<div class="steps" markdown="1">
+
+1. 汎用版のリポジトリを、配りたい状態（ふだんは最新の `main`）にする。手元の中身がそのまま配られる。
+2. 汎用版のリポジトリで `/sync-projects` を打つ。
+3. 版と遅れの表から、当てる案件を選ぶ。
+4. 書き込まない形（dry-run）の結果で、件数と衝突のファイルを確かめて進める。
+5. 案件ごとに出る PR を読み、衝突を決めて、マージする。
+
+</div>
 
 ```claude 汎用版のリポジトリ
 /sync-projects
 ```
 
+<div class="auto" markdown="1">
+
+- トピック `growthnow-project` の付いたリポジトリを、版と遅れの表で並べる
+- 当てる前に、リポジトリごとの「足す・上書き・消す・衝突」の件数と衝突のファイルを見せる
+- 案件にブランチ `chore/harness-sync-{版}-{コミット}` を作り、コミット・push・PR まで行う。マージはしない
+
+</div>
+
+<div class="check" markdown="1">
+
+- dry-run の件数と、衝突のファイル
+- 衝突したファイルは、どちらを残すか。汎用版の版は `.harness/conflicts/` にあり、PR に含まれる
+- 汎用版の版を取り込むなら手で合わせ、`.harness/conflicts/` を消してからマージする
+
+</div>
+
+<details class="note" markdown="1">
+<summary>補足: 手元で打つコマンド</summary>
+
 ```bash 汎用版のリポジトリ
-uv run python bin/sync_projects.py --list
-uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run
+uv run python bin/sync_projects.py --list                                  # 案件の一覧と版の遅れ
+uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run       # 差分を見るだけ（書き込まない）
+uv run python bin/sync_projects.py --repo SAS-Sasao/{name}                 # ブランチ・コミット・push・PR
 ```
+
+</details>
+
+### 同期できる案件
+
+| 案件のリポジトリの状態 | 同期できるか |
+|---|---|
+| `.harness/lock.yaml` があり、トピック `growthnow-project` が付いている | 一覧（`--list`）に出る。選んで当てる |
+| `.harness/lock.yaml` はあるが、トピックが無い | 一覧に出ない。`/sync-projects {owner}/{name}`（コマンドなら `--repo`）で名指しすれば当てられる |
+| `.harness/lock.yaml` が無い | 同期できない。後から lock を作るコマンドは無い（未実装） |
+
+`/new-project` で作った案件には、lock とトピックの両方が付く。
+
+### ファイルごとの扱い
+
+lock には、写した汎用版の版・コミットと、同期の対象のファイルごとの sha256 がある（試しの案件で 311 件）。同期は、**前回（lock）・案件の今・汎用版の今** の 3 つを比べて決める。
+
+| ファイルの状態 | 同期での扱い |
+|---|---|
+| 汎用版で増えた | 足す |
+| 案件で変えていない（汎用版は変わった） | 上書きする |
+| 案件と汎用版が同じ | 何もしない |
+| 案件で書き換えた・消した。または同じ名前のファイルが先にある | 上書きしない（衝突）。汎用版の版を `.harness/conflicts/` に置き、PR に挙げる |
+| 汎用版で消え、案件では変えていない | 消す |
+| 汎用版で消えたが、案件で変えた | 残す（衝突）。PR に挙げる |
+| 作るときに 1 度だけコピーしたもの（`CLAUDE.md`・`project.yaml`・`src/` など） | 触らない |
+
+同期の対象は、汎用版の `harness.yaml` の `sync` に書いてある（`.claude/` の担当・Skill・hooks・rules、`tools/`、workflow、`templates/`、`docs/documents.yaml` など。インフラのリポジトリは一部だけ）。
+
+知っておくと迷わないこと。
+
+- 案件で書き換えたまま残したファイルは、次の同期でも衝突に出る
+- ファイルの差が 0 件でも、汎用版のコミットが進んでいれば、lock だけを直す PR が出る
+- 一覧の「遅れ」はコミットの数である。文書だけのコミットも数える
 
 ### 依存が増えたとき（`pyproject.toml` は同期しない）
 
-`pyproject.toml` は作るときに 1 度だけコピーするので、汎用版で依存が増えても同期では入らない。同期の PR を入れた後、案件のリポジトリで次を打つ。版は汎用版の `payload/pyproject.toml` と同じにする。
+<p class="scene" markdown="1">場面: 汎用版で依存が増えた。`pyproject.toml` は作るときに 1 度だけコピーするので、同期では入らない。</p>
+
+<div class="steps" markdown="1">
+
+1. 同期の PR を入れた後、案件のリポジトリで依存を足す。版は汎用版の `payload/pyproject.toml` と同じにする。
+2. 新しく増えた設定（`docs/lists.yaml`・`docs/00-project/harness-feedback.yaml`）が案件に無ければ、汎用版の `payload/docs/` から写す。
+
+</div>
+
+`docs/documents.yaml` は同期の対象なので写さなくてよい。
+
+<details class="note" markdown="1">
+<summary>補足: 依存を足すコマンド</summary>
 
 ```bash 案件のリポジトリ
 uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2
 uv run playwright install chromium
 ```
 
-同じく 1 度だけコピーする `docs/` のうち、新しく増えた設定（`docs/lists.yaml`・`docs/00-project/harness-feedback.yaml`）が案件に無ければ、汎用版の `payload/docs/` から写す。`docs/documents.yaml` は同期の対象なので写さなくてよい。
+</details>
 
 ## Skill の一覧
 
@@ -130,14 +199,20 @@ uv run playwright install chromium
 
 ### 時間切れからの再開（ヘッドレス）
 
-セッション ID は、実行の記録（`docs/00-project/runs/`）か、`~/.claude/projects/` の下のファイル名で分かる。
+<p class="scene" markdown="1">場面: ヘッドレスの実行が、時間切れで止まった。</p>
+
+<div class="steps" markdown="1">
+
+1. セッション ID を確かめる。実行の記録（`docs/00-project/runs/`）か、`~/.claude/projects/` の下のファイル名で分かる。
+2. `claude -p --resume {セッション ID}` で再開する。
+3. 信頼していないフォルダでは、[はじめに](./guide-start.md#s-手元)の `--allowedTools` も付ける。
+
+</div>
 
 ```bash 案件のリポジトリ
 timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で止まった。続きから再開する" \
   --permission-mode acceptEdits --max-turns 400
 ```
-
-信頼していないフォルダでは、[はじめに](./guide-start.md)の「手元」の `--allowedTools` も付ける。
 
 ## 見本
 
@@ -145,6 +220,22 @@ timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で�
 
 ## 確かめていないこと
 
+同期の確かめは次の 3 つに分かれる。案件は架空の試しのもので、2026-12-22 に回した。
+
+| 範囲 | 結果 |
+|---|---|
+| 1. 書き込まない形（dry-run。`--path` で手元の clone を指定） | 確かめた。足す 0・上書き 0・消す 0・衝突 0・変わらない 311 |
+| 2. 3 方向の判定（案件の使い捨ての写し） | 確かめた。0.4.3 の状態に戻すと上書き 2（`git diff` と一致）。案件で 1 件変えると衝突 1 |
+| 3. PR を出す経路（`--repo` の clone・push・PR） | 確かめていない |
+
+ほかに確かめていないこと。
+
 - GitHub を実際に使う経路（`/new-project` でリポジトリを作る・`/sync-projects` で PR を出す）は、手元の偽のリポジトリでしか試していない
-- `/sync-projects` の 3 方向の判定を、実際の案件のリポジトリで回したこと（[ハーネスの設計](./harness-design.md)の「確かめていないこと」）
 - ヘッドレスで `--allowedTools` を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）
+
+<details class="history" markdown="1">
+<summary>経緯（いつ決めたか）</summary>
+
+- この頁は、旧 実行手順書から分割した（2026-12-21）
+
+</details>

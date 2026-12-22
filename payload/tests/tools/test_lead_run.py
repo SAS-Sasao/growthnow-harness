@@ -1,0 +1,322 @@
+"""案件リードの回し方（tools/lead_run.py）の止める条件と、マージの道具（tools/lead_merge.py）の条件。
+claude と gh は起動しない（作り物の stream-json と応答で確かめる）。"""
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+
+import pytest
+import yaml
+
+import lead_authority as LA
+import lead_brief as LB
+import lead_merge as LM
+import lead_run as LR
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+PRICES = {"models": {"claude-opus-5-6": {"in": 4, "out": 20, "read": 0.2, "w5": 5, "w1": 8}}}
+
+
+def put(root, path, data):
+    p = root / path
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(data if isinstance(data, str) else yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+
+def project(tmp_path):
+    for f in (LA.DEFAULT, "templates/usage/pricing.yaml", ".claude/settings.json"):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / f, tmp_path / f)
+    return tmp_path
+
+
+def stream(text="LEAD_TICK: 進んだ FN-001", out=1000, extra=(), **result):
+    usage = {"input_tokens": 1000, "output_tokens": out}
+    rows = [{"type": "assistant", "message": {"id": "m1", "model": "claude-opus-5-6", "usage": usage, "content": []}},
+            *extra,
+            {"type": "result", "subtype": "success", "is_error": False, "result": text,
+             "modelUsage": {"claude-opus-5-6[1m]": {"inputTokens": 1000, "outputTokens": out}}, **result}]
+    return [json.dumps(r, ensure_ascii=False) for r in rows]
+
+
+def meter(lines):
+    m = LR.Meter()
+    for line in lines:
+        m.feed(line)
+    return m
+
+
+def denial(n):
+    return [{"type": "user", "message": {"content": [
+        {"type": "tool_result", "is_error": True, "content": f"{LR.LEAD_MARK} W07 消す"}]}} for _ in range(n)]
+
+
+def run_loop(root, ticks, limits=None, **kw):
+    """ticks: tick ごとの (stream の行, 終了コード, 止めた理由)。尽きたら最後を繰り返す。時計は sleep と tick で進む。"""
+    cfg = LA.load(root)
+    cfg["limits"].update(limits or {})
+    now = [0.0]
+    calls = []
+
+    def tick(cmd, cwd, env, timeout, stop_reason, log):
+        calls.append({"cmd": cmd, "env": env, "timeout": timeout})
+        lines, code, killed = ticks[min(len(calls), len(ticks)) - 1]
+        now[0] += 60
+        return meter(lines), code, killed
+
+    def sleep(s):
+        now[0] += s
+
+    a = LR.parser().parse_args(["--root", str(root)])
+    done = LR.loop(root, cfg, a, tick=tick, sleep=sleep, clock=lambda: now[0], labelled=lambda r: False,
+                   refresh=lambda r, t: None, **kw)
+    return done, calls, now[0]
+
+
+def record(root, done):
+    return yaml.safe_load((root / LB.RUNS / f"{done['run_id']}.yaml").read_text(encoding="utf-8"))
+
+
+OK = (stream(), 0, None)
+ASK = (stream("LEAD_TICK: 返事待ち"), 0, None)
+CI = (stream("LEAD_TICK: 待ちだけ"), 0, None)
+NG = (stream("x", is_error=True, subtype="error_max_turns"), 1, None)
+
+
+def test_費用は_result_の合計から数える():
+    assert meter(stream()).cost(PRICES) == pytest.approx((1000 * 4 + 1000 * 20) / 1e6)
+    assert meter(stream()[:1]).cost(PRICES) == pytest.approx(0.024), "途中は応答の和"
+    unknown = [stream()[0].replace("claude-opus-5-6", "claude-new-9")]
+    assert meter(unknown).cost(PRICES) is None
+
+
+def test_返事待ちが続けば終わる(tmp_path):
+    root = project(tmp_path)
+    done, calls, clock = run_loop(root, [OK, ASK, ASK])
+    assert done["kind"] == "idle" and len(calls) == 3
+    assert clock == 3 * 60 + 600, "待ちの後は 10 分おく"
+    rec = record(root, done)
+    assert rec["result"] == "完了" and len(rec["ticks"]) == 3 and rec["stopped_by"] and rec["cost"]["usd"] > 0
+    assert LB.items_of(root / LA.INBOX) == []
+
+
+def test_CI_待ちは返事待ちに数えず_時間の上限で止まる(tmp_path):
+    root = project(tmp_path)
+    done, calls, _ = run_loop(root, [CI], {"run_minutes": 45})
+    assert done["kind"] == "time" and len(calls) == 5
+    assert calls[-1]["timeout"] < calls[0]["timeout"], "残りの時間が tick の上限になる"
+    assert record(root, done)["result"] == "中断（上限）"
+    assert [r["kind"] for r in LB.items_of(root / LA.INBOX)] == ["止まったこと"]
+
+
+def test_費用の上限で止まる(tmp_path):
+    done, calls, _ = run_loop(project(tmp_path), [OK], {"cost_usd": 0.05})
+    assert done["kind"] == "cost" and len(calls) == 3
+
+
+def test_続けて失敗したら止まり_同じ作業の_2_回は受け箱に残る(tmp_path):
+    root = project(tmp_path)
+    ng = (stream("LEAD_TICK: 失敗 FN-009"), 0, None)
+    done, calls, _ = run_loop(root, [ng, ng, ng])
+    assert done["kind"] == "failed" and len(calls) == 3
+    rows = LB.items_of(root / LA.INBOX)
+    assert rows[0]["blocks"] == ["FN-009"] and "続けて失敗" in rows[0]["summary"]
+    assert record(root, done)["result"] == "止めた（人を呼ぶ）"
+
+
+def test_失敗の間に進めば数え直す(tmp_path):
+    done, calls, _ = run_loop(project(tmp_path), [NG, NG, OK, NG, NG, NG])
+    assert done["kind"] == "failed" and len(calls) == 6
+
+
+@pytest.mark.parametrize("tick, why", [
+    ((stream("終わりました"), 0, None), "終わりの行"),
+    ((stream()[:1], None, "timeout"), "時間を超えた"),
+    ((stream()[:1], 1, None), "claude が失敗"),
+])
+def test_失敗の見分け(tick, why):
+    result, _, reason = LR.outcome(meter(tick[0]), tick[1], tick[2])
+    assert result == "失敗" and why in reason
+
+
+def test_hooks_に止められた回数で止まる(tmp_path):
+    done, calls, _ = run_loop(project(tmp_path), [(stream(extra=denial(3)), 0, None)])
+    assert done["kind"] == "denied" and len(calls) == 2
+
+
+def test_契約の上限の知らせは即止める(tmp_path):
+    lines = stream("Claude AI usage limit reached", is_error=True, subtype="error")
+    done, calls, _ = run_loop(project(tmp_path), [(lines, 1, None)])
+    assert done["kind"] == "plan" and len(calls) == 1
+
+
+def test_止まったことがたまったら始めない(tmp_path):
+    root = project(tmp_path)
+    for n in range(3):
+        LB.add_inbox(root, "止まったこと", f"{n}")
+    done, calls, _ = run_loop(root, [OK])
+    assert done["kind"] == "stuck" and calls == []
+
+
+def test_人の合図(tmp_path):
+    root = project(tmp_path)
+    put(root, LR.STOP, "")
+    done, calls, _ = run_loop(root, [OK])
+    assert done["kind"] == "signal" and calls == [] and LB.items_of(root / LA.INBOX) == []
+
+
+def test_起動のコマンドと環境(tmp_path):
+    root = project(tmp_path)
+    _, calls, _ = run_loop(root, [ASK, ASK])
+    cmd, env = calls[0]["cmd"], calls[0]["env"]
+    assert cmd[:2] == ["claude", "-p"] and cmd[2].startswith("/lead tick --run docs/00-project/runs/")
+    assert cmd[cmd.index("--model") + 1] == "opus" and "stream-json" in cmd
+    allowed = cmd[cmd.index("--allowedTools") + 1:]
+    assert "Bash(git commit *)" in allowed and "Edit" in allowed, "settings.json の許可と表の許可を渡す"
+    assert env["GROWTHNOW_LEAD"] == "1" and env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] == "1"
+    assert LA.BASE_ENV in env and "GROWTHNOW_LOOP" not in env
+    assert not any("dangerously" in x or x == "bypassPermissions" for x in cmd)
+
+
+def test_権限の確かめを飛ばす引数は渡せない(tmp_path, capsys):
+    root = project(tmp_path)
+    assert LR.main(["--root", str(root), "--claude-arg=--dangerously-skip-permissions", "--dry-run"]) == 2
+    assert LR.main(["--root", str(root), "--claude-arg=--permission-mode=bypassPermissions", "--dry-run"]) == 2
+    assert LR.main(["--root", str(root), "--dry-run"]) == 0
+
+
+def test_分けていない作業の木と_案件の値の誤りでは始めない(tmp_path):
+    root = project(tmp_path)
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    assert LR.main(["--root", str(root)]) == 2
+    put(root, LA.POLICY, {"ops": {"W01": {"level": "self"}}})
+    assert LR.main(["--root", str(root), "--same-tree"]) == 2
+
+
+FAKE = """import json, sys, time
+print(json.dumps({"type": "assistant", "message": {"id": "m", "model": "claude-opus-5-6", "usage": {"output_tokens": 5}}}), flush=True)
+time.sleep(float(sys.argv[1]))
+print(json.dumps({"type": "result", "subtype": "success", "result": "LEAD_TICK: 進んだ X-1"}, ensure_ascii=False), flush=True)
+"""
+
+
+def test_tick_の実行と_時間や合図での停止(tmp_path):
+    put(tmp_path, "fake.py", FAKE)
+
+    def go(seconds, timeout, reason=lambda m: None):
+        return LR.run_tick([sys.executable, str(tmp_path / "fake.py"), str(seconds)], tmp_path, None, timeout, reason,
+                           tmp_path / "log/t.jsonl", poll=0.05)
+
+    m, code, killed = go(0, 30)
+    assert (code, killed) == (0, None) and LR.outcome(m, code, killed)[:2] == ("進んだ", "X-1")
+    assert (tmp_path / "log/t.jsonl").read_text(encoding="utf-8").count("\n") == 2
+    m, code, killed = go(60, 1)
+    assert killed == "timeout" and code != 0 and LR.outcome(m, code, killed)[0] == "失敗"
+    m, code, killed = go(60, 30, lambda m: "signal" if m.rows else None)
+    assert killed == "signal"
+
+
+# ---------------------------------------------------------------- lead_merge
+def gh(root, *, base="main", draft=False, checks=(("spec-check", "SUCCESS"),), files=("src/a.py",), review="pass",
+       author="lead", calls=None):
+    record_path = "docs/00-project/runs/20261223-0100-build.yaml"
+    files = [*files, record_path] if review else list(files)
+
+    def run(cmd, cwd, timeout=10):
+        if calls is not None:
+            calls.append(cmd)
+        if cmd[0] == "git":
+            return LB.sh(cmd, cwd, timeout) if cmd[1] != "fetch" else (0, "")
+        head = cmd[1:3]
+        if head == ["repo", "view"]:
+            return 0, json.dumps({"defaultBranchRef": {"name": "main"}})
+        if head == ["pr", "view"]:
+            return 0, json.dumps({"number": 1, "title": "t", "state": "OPEN", "isDraft": draft, "isCrossRepository": False,
+                                  "baseRefName": base, "headRefName": "x", "headRefOid": "abc", "author": {"login": author}})
+        if head == ["pr", "checks"]:
+            return 1, json.dumps([{"name": n, "state": s} for n, s in checks])
+        if cmd[1] == "api" and cmd[2].endswith("/files"):
+            return 0, "\n".join(files) + "\n"
+        if cmd[1] == "api" and "/contents/" in cmd[2]:
+            return 0, yaml.safe_dump({"stages": [{"stage": 1, "review": "fail"}, {"stage": 2, "review": review}]})
+        if cmd[1:] == ["api", "user"]:
+            return 0, json.dumps({"login": "lead"})
+        return 0, ""
+    return run
+
+
+def repo(tmp_path, policy=None):
+    root = project(tmp_path)
+    if policy:
+        put(root, LA.POLICY, policy)
+    for a in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "x"],
+              ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+        subprocess.run(["git", *a], cwd=root, check=True)
+    return root
+
+
+NOTIFY = {"ops": {"W12": {"level": "notify", "reason": "試し"}}}
+
+
+def merged(calls):
+    return [c for c in calls if c[1:3] == ["pr", "merge"]]
+
+
+def test_main_へは既定では人を待つ(tmp_path, capsys):
+    calls = []
+    assert LM.main(["1", "--root", str(repo(tmp_path))], gh(tmp_path, calls=calls)) == 1
+    assert "W12" in capsys.readouterr().err and not merged(calls)
+
+
+def test_条件を満たせばマージして記録する(tmp_path):
+    root, calls = repo(tmp_path, NOTIFY), []
+    assert LM.main(["1", "--root", str(root)], gh(root, calls=calls)) == 0
+    assert merged(calls) == [["gh", "pr", "merge", "1", "--merge", "--match-head-commit", "abc"]]
+    names = [c[1:3] for c in calls]
+    assert names.index(["pr", "checks"]) < names.index(["pr", "merge"]), "CI の結果を先に読む"
+    judgments = LB.items_of(root / LA.JUDGMENTS)
+    assert judgments[0]["op"] == "W12" and LA.verify(root) == []
+
+
+@pytest.mark.parametrize("kw, word", [
+    ({"draft": True}, "ドラフト"),
+    ({"checks": (("spec-check", "FAILURE"),)}, "CI が合格でない"),
+    ({"checks": (("spec-check", "PENDING"), ("t", "SUCCESS"))}, "CI が合格でない"),
+    ({"checks": ()}, "合格した検査が無い"),
+    ({"review": None}, "レビュー合格の記録が無い"),
+    ({"review": "fail"}, "レビュー合格の記録が無い"),
+    ({"files": ("tools/render.py",)}, "tools/render.py"),
+    ({"files": (".claude/settings.json",)}, ".claude/settings.json"),
+    ({"files": ("specs/design/a.yaml",)}, "specs/design/a.yaml"),
+    ({"files": ("docs/00-project/lead-policy.yaml",)}, "lead-policy.yaml"),
+])
+def test_満たさなければマージしない(tmp_path, capsys, kw, word):
+    root, calls = repo(tmp_path, NOTIFY), []
+    assert LM.main(["1", "--root", str(root)], gh(root, calls=calls, **kw)) == 1
+    assert word in capsys.readouterr().err and not merged(calls)
+
+
+def test_作業の枝どうしは_仕様に触っていてもマージできる(tmp_path):
+    root, calls = repo(tmp_path), []
+    assert LM.main(["1", "--root", str(root)], gh(root, base="req/x", files=("specs/a.yaml",), calls=calls)) == 0
+    assert merged(calls) and LB.items_of(root / LA.JUDGMENTS)[0]["op"] == "N03"
+
+
+def test_記録だけの_PR_はレビューの記録が要らない(tmp_path):
+    root = repo(tmp_path, NOTIFY)
+    assert LM.main(["1", "--root", str(root)], gh(root, files=("docs/00-project/lead/inbox.yaml",), review=None)) == 0
+
+
+def test_作業中の枝で表を書き換えても効かない(tmp_path, capsys):
+    root = repo(tmp_path)
+    put(root, LA.POLICY, NOTIFY)
+    assert LM.main(["1", "--root", str(root)], gh(root)) == 1
+
+
+def test_閉じるのは自分が開いたドラフトだけ(tmp_path):
+    root = repo(tmp_path)
+    for kw, code in (({"draft": True}, 0), ({"draft": False}, 1), ({"draft": True, "author": "human"}, 1)):
+        calls = []
+        assert LM.main(["1", "--root", str(root), "--close"], gh(root, calls=calls, **kw)) == code
+        assert bool([c for c in calls if c[1:3] == ["pr", "close"]]) is (code == 0)

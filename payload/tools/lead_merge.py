@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""lead_merge — 案件リードが PR をマージする・自分のドラフトの PR を閉じるときの道具（条件を確かめてから）。
+
+  uv run python tools/lead_merge.py 12             # 条件を満たせばマージする
+  uv run python tools/lead_merge.py 12 --dry-run   # 条件を見るだけ
+  uv run python tools/lead_merge.py 12 --close     # 自分が開いたドラフトの PR を閉じる（枝は消さない）
+
+マージの条件: 権限の表の段（main へは W12、作業の枝どうしは N03）が人を待つでない・ドラフトでない・
+CI の検査を先に読んで全部合格・レビュー合格の記録（PR が足した実行の記録の review が pass）。
+main へはさらに、merge_always_wait_paths（ハーネス・仕様・権限の表など）に触っていないこと。
+権限の表と案件の値は、作業中の枝でなく既定の枝（origin/main）の中身を読む。
+終了コード: 0 = マージした（閉じた） / 1 = 条件を満たさない（人を待つ）か失敗
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+import pathlib
+import sys
+
+import yaml
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import lead_authority as LA  # noqa: E402
+import lead_brief as LB  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+RECORDS = ("docs/00-project/lead/", "docs/00-project/runs/")
+PASSED = ("SUCCESS", "SKIPPED", "NEUTRAL")
+
+
+class Refused(Exception):
+    pass
+
+
+def ask(run, root: pathlib.Path, cmd: list[str], ok=(0,)) -> str:
+    got = run(cmd, root, 60)
+    if not got or got[0] not in ok:
+        raise Refused(f"読めない・実行できない: {' '.join(cmd[:3])}")
+    return got[1]
+
+
+def authority(root: pathlib.Path, run) -> tuple[dict, str]:
+    """(既定の枝の権限の表, 既定の枝の名前)。"""
+    default = json.loads(ask(run, root, ["gh", "repo", "view", "--json", "defaultBranchRef"]))["defaultBranchRef"]["name"]
+    run(["git", "fetch", "--quiet", "origin", default], root, 60)
+    try:
+        cfg = LA.load(root, f"origin/{default}")
+    except ValueError as e:
+        raise Refused(f"既定の枝の権限の表が読めない（{e}）") from e
+    return cfg, default
+
+
+def view(root: pathlib.Path, run, pr: int) -> dict:
+    return json.loads(ask(run, root, ["gh", "pr", "view", str(pr), "--json",
+                                      "number,title,state,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,author"]))
+
+
+def files_of(root: pathlib.Path, run, pr: int) -> list[str]:
+    out = ask(run, root, ["gh", "api", f"repos/{{owner}}/{{repo}}/pulls/{pr}/files", "--paginate", "--jq",
+                          ".[] | .filename, (.previous_filename // empty)"])
+    files = [f for f in out.split("\n") if f]
+    if not files:
+        raise Refused("変更のファイルが読めない")
+    return files
+
+
+def passed(value) -> bool:
+    if isinstance(value, dict):
+        value = value.get("verdict")
+    return str(value).strip().lower() in ("pass", "合格")
+
+
+def reviewed(root: pathlib.Path, run, files: list[str], head: str) -> bool:
+    """PR が足した・直した実行の記録の、いちばん新しい review が合格か。"""
+    for path in sorted((f for f in files if f.startswith(RECORDS[1]) and f.endswith(".yaml")), reverse=True):
+        got = run(["gh", "api", f"repos/{{owner}}/{{repo}}/contents/{path}?ref={head}", "-H",
+                   "Accept: application/vnd.github.raw+json"], root, 60)
+        if not got or got[0] != 0:
+            continue
+        try:
+            doc = yaml.safe_load(got[1]) or {}
+        except yaml.YAMLError:
+            return False
+        if not isinstance(doc, dict):
+            continue
+        verdicts = [s["review"] for s in doc.get("stages") or [] if isinstance(s, dict) and s.get("review") is not None]
+        verdicts += [doc["review"]] if doc.get("review") is not None else []
+        if verdicts:
+            return passed(verdicts[-1])
+    return False
+
+
+def judge(root: pathlib.Path, run, pr: int) -> dict:
+    """条件を確かめる。満たせば {op, head, base, title}。満たさなければ Refused（理由を全部並べる）。"""
+    cfg, default = authority(root, run)
+    info = view(root, run, pr)
+    checks = json.loads(ask(run, root, ["gh", "pr", "checks", str(pr), "--json", "name,state"], ok=(0, 1, 8)) or "[]")
+    files = files_of(root, run, pr)
+    op = "W12" if info["baseRefName"] == default else "N03"
+    why = []
+    if cfg["ops"][op]["level"] == "wait":
+        why.append(f"{op}（{cfg['ops'][op]['what']}）は人を待つ")
+    if info["state"] != "OPEN":
+        why.append(f"開いていない（{info['state']}）")
+    if info["isDraft"]:
+        why.append("ドラフトの PR は人を待つ")
+    if info.get("isCrossRepository"):
+        why.append("ほかのリポジトリからの PR は人を待つ")
+    states = [str(c.get("state", "")).upper() for c in checks]
+    bad = [f"{c.get('name')}={c.get('state')}" for c in checks if str(c.get("state", "")).upper() not in PASSED]
+    if "SUCCESS" not in states:
+        why.append("CI の合格した検査が無い")
+    if bad:
+        why.append("CI が合格でない: " + ", ".join(bad[:5]))
+    if op == "W12":
+        hit = [f for f in files if any(fnmatch.fnmatch(f, g) for g in cfg["merge_always_wait_paths"])]
+        if hit:
+            why.append("main へは人を待つファイルに触っている: " + ", ".join(hit[:5]))
+    if not all(f.startswith(RECORDS) for f in files) or not any(f.startswith(RECORDS[0]) for f in files):
+        if not reviewed(root, run, files, info["headRefOid"]):
+            why.append("レビュー合格の記録が無い（PR の実行の記録の review が pass でない）")
+    if why:
+        raise Refused("\n".join(f"- {w}" for w in why))
+    return {"op": op, "head": info["headRefOid"], "base": info["baseRefName"], "title": info["title"]}
+
+
+def merge(root: pathlib.Path, run, pr: int, dry: bool = False) -> str:
+    ok = judge(root, run, pr)
+    if dry:
+        return f"PR #{pr} は条件を満たす（{ok['op']}）。--dry-run なのでマージしない"
+    ask(run, root, ["gh", "pr", "merge", str(pr), "--merge", "--match-head-commit", ok["head"]])
+    jd, ib = LB.add_judgment(root, ok["op"], f"PR #{pr} を {ok['base']} へマージした（{ok['title']}）",
+                             f"PR #{pr} を {ok['base']} へマージした", basis=["CI 合格", "レビュー合格の記録"],
+                             undo=f"PR #{pr} のマージを戻す PR を出す", refs=[f"PR #{pr}"])
+    return f"PR #{pr} をマージした（{jd}・{ib} に残した）"
+
+
+def close(root: pathlib.Path, run, pr: int, dry: bool = False) -> str:
+    cfg, _ = authority(root, run)
+    info = view(root, run, pr)
+    me = json.loads(ask(run, root, ["gh", "api", "user"]))["login"]
+    why = []
+    if cfg["ops"]["N10"]["level"] == "wait":
+        why.append("N10 は人を待つ")
+    if info["state"] != "OPEN" or not info["isDraft"]:
+        why.append("閉じてよいのは開いているドラフトの PR だけ")
+    if (info.get("author") or {}).get("login") != me:
+        why.append("自分が開いた PR でない")
+    if why:
+        raise Refused("\n".join(f"- {w}" for w in why))
+    if dry:
+        return f"PR #{pr} は閉じられる。--dry-run なので閉じない"
+    ask(run, root, ["gh", "pr", "close", str(pr)])
+    jd, ib = LB.add_judgment(root, "N10", f"PR #{pr} を閉じた（{info['title']}）", f"ドラフトの PR #{pr} を閉じた（枝は残した）",
+                             undo=f"gh pr reopen {pr}", refs=[f"PR #{pr}"])
+    return f"PR #{pr} を閉じた（{jd}・{ib} に残した）"
+
+
+def main(argv: list[str] | None = None, run=LB.sh) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("pr", type=int)
+    ap.add_argument("--root", type=pathlib.Path, default=ROOT)
+    ap.add_argument("--close", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    try:
+        print((close if a.close else merge)(a.root.resolve(), run, a.pr, a.dry_run))
+    except (Refused, json.JSONDecodeError, KeyError) as e:
+        print(f"lead_merge: PR #{a.pr} は人を待つ。受け箱の「聞きたいこと」にする\n{e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

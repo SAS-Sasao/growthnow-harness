@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-6-1-の詳細">0.6.1 の詳細</a></li>
 <li><a href="#s-0-6-0-の詳細">0.6.0 の詳細</a></li>
 <li><a href="#s-0-5-1-の詳細">0.5.1 の詳細</a></li>
 <li><a href="#s-0-5-0-の詳細">0.5.0 の詳細</a></li>
@@ -225,6 +226,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.6.1</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">WBS を目録の文書から起こし（移行のフェーズを全種別で）、Excel の直しを原本に戻せるようにした。見積に人ごとの工数と金額を足した（下の「0.6.1 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.6.0</td>
 <td data-label="日付">2026-12-23</td>
@@ -390,6 +397,47 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-6-1-の詳細">0.6.1 の詳細</h2>
+<p>PJ 管理チームの実装の 2 本目である（定義の WBS の作り方と見積の単位）。</p>
+<h3 id="s-WBS-の-L5-の行を目録から起こす-wbs_plan-py-from-catalog">WBS の L5 の行を目録から起こす（<code class="nw">wbs_plan.py from-catalog</code>）</h3>
+<ul>
+<li>テーラリングで作る文書ごとに 1 行。要件定義の文書だけ、目次の自然な区切り（目録の <code class="nw">wbs_rows</code>。今は業務要件定義書とシステム要件定義書）で章の範囲に分ける（上限 3 行。案件は <code class="nw">plan.yaml</code> の <code class="nw">wbs.doc_rows</code> で変える。要件定義でない文書の <code class="nw">wbs_rows</code> は使わず知らせる）。サブシステムで分かれる文書はファイルの単位（<code class="nw">SS-NN</code>）ごとに 1 行</li>
+<li>移行のフェーズの行を全種別で置く。移行手順書は目録にまだ無いので仮の key（<code class="nw">mig:P06</code>）の行にし、目録に入ったら道具が key を引き継ぐ。データ移行が有る案件は、移行の設計の文書・照合・移行リハーサルの行もつける。工程をまたぐフェーズ完了台帳は大日程の PJ 管理のフェーズの行にする。移行の文書の行の担当は作るチーム（移行の設計の文書は設計、移行計画書と移行手順書は要件定義とインフラ。目録の <code class="nw">wbs_team</code>）</li>
+<li>検査 W10（1 つの文書を章で分けた行が 3 行より多い。優先度は高）と W11（業務・サブシステムで分かれる文書の行とファイルが 1 対 1 でない）を足した</li>
+<li>既存の行は消さない・書き換えない。同じ文書の手の行・設計の行があれば足さない。設計の原本から 1 件ごとの行を作ると、実績の入っていない文書の粗い行は置き換える</li>
+<li>テーラリングで作らない作業（照合・移行リハーサル）と文書は、W8・<code class="nw">from-catalog</code>・<code class="nw">from-design</code>・<code class="nw">from-requirements</code> に効く。作業と WBS の行は <code>templates/standards/tailoring-defaults.yaml</code> の <code class="nw">activity_rows</code>（key の形）で当てる</li>
+<li><code class="nw">spec_check</code> は「移行しないと業務が止まる」のような条件の文を、データ移行を無にした理由と読まない</li>
+</ul>
+<h3 id="s-Excel-で直した-WBS-を原本に戻す-wbs_sync-py">Excel で直した WBS を原本に戻す（<code class="nw">wbs_sync.py</code>）</h3>
+<ul>
+<li>WBS の Excel に、作ったときの値を持つ隠しシート「取込の基準」を足した。状況・日付・実績・チーム・担当者・作業の名前の直しと、行の追加と削除を取り込む。L1〜L5 の名前は取り込まない。突き合わせた行の名前が作ったときと違う・作業の名前が入れ替わっている・基準の行が欠けているときは、何も書かずに止める</li>
+<li>Excel で消した行は <code class="nw">--apply</code> では消さず差として見せ、<code class="nw">--apply-deletes</code> を付けたときだけ消す。実績のある行は消さずに止める</li>
+<li>作ったときの値・Excel・今の原本の 3 つを比べ、両方が直した欄は <code class="nw">--choose</code>・<code class="nw">--prefer</code> で選ぶまで書かない。<code class="nw">plan.yaml</code> の書き方とコメントは崩さず、変わった値の所だけを差し替える</li>
+<li>置き場所は <code class="nw">deliverables/_incoming/wbs/</code>。案を見せてから <code class="nw">--apply</code> する（<code class="cc nw">/doc-import</code> から）</li>
+</ul>
+<h3 id="s-見積の人ごとの集計-指摘-141">見積の人ごとの集計（指摘 141）</h3>
+<ul>
+<li><code class="nw">estimate.py calc</code> が、WBS の行・作業の <code class="nw">effort</code>（人日）を担当者ごとに集めて出す。人ごとに全体で 1 回 0.5 人月の単位で切り上げ（契約を工程で分ける案件は <code class="nw">contracts</code> で人 × 契約）、金額は千円の単位で切り上げる</li>
+<li>担当者の無い分は役割ごとの「未割当」にまとめて知らせる。WBS に <code class="nw">effort</code> が無ければ、規模からの算出の役割ごとの人日を未割当にする。見積は止まらない</li>
+<li>表の行と合計に人日の出どころ（WBS の effort／規模の算出）を出す。<code class="nw">effort</code> の無い行があれば入っている行の割合を出し、工程と役割ごとの規模の算出の残りを未割当に足す（小さい見積を気づかず出さないように。WBS の方が多い所は 0 にして知らせる。役割の分からない担当者の分は SE として数えて知らせる）。WBS の合計が規模の算出と 30% を超えて違えば知らせる</li>
+<li>発注元など開発側でない人は数えない。<code class="nw">members</code>（役割と単価の上書き）は社内の節で、客先向けの文書に出さない（K5 が人の単価も探す）</li>
+</ul>
+<h3 id="s-案件リードの権限">案件リードの権限</h3>
+<ul>
+<li>権限の表の W10（人が決める項目）に、WBS の Excel の取り込みで衝突の側を選ぶ形と消した行を確定する形（<code class="nw">wbs_sync.py</code> の <code class="nw">--choose</code>・<code class="nw">--prefer</code>・<code class="nw">--apply-deletes</code>）と、単金の設定（<code class="nw">estimate.py rates set</code>）を足した。人がいない間は止め、人の会話では打てる。取り込みの案を出すこと、衝突も削除も無い <code class="nw">--apply</code>、見積の算出は止めない</li>
+</ul>
+<h3 id="s-定義との小さなずれ">定義との小さなずれ</h3>
+<ul>
+<li>定義の L5 の行は「文書と章の範囲」だが、章で分けるのは要件定義の 2 文書だけにした（ほかは 1 成果物 1 行。オーナー判断）</li>
+<li>データ移行が無い案件でも、移行計画書（切り替えと戻しの章）は移行のフェーズに出る（テーラリングが残すため）。行の名前は「切り替え・切り戻し」</li>
+<li>人日は WBS の行に書く <code class="nw">effort</code> から集める（定義は人日の出どころを決めていない。期間の日数からは推定しない）。行ごとの対応はつけず、工程と役割ごとの合計の差で埋める（算出は作業の種類ごとで、WBS の行に割り当てられないため）</li>
+</ul>
+<h3 id="s-確かめていないこと">確かめていないこと</h3>
+<ul>
+<li>WBS の Excel を本物の Excel で直して取り込む一通り（openpyxl で直した Excel で確かめた）</li>
+<li>人が <code class="nw">effort</code> を書いた案件で、見積の人ごとの表を P90 のスライドに出す形（ステップ 13）</li>
+<li>案件種別が混在（<code class="nw">scopes</code>）の案件を、試しの案件では通していない</li>
+</ul>
 <h2 id="s-0-6-0-の詳細">0.6.0 の詳細</h2>
 <p>案件のリポジトリのメインのセッションに「案件リード」を置いた。使い方は<a href="./guide-lead.html">案件リード</a>。</p>
 <ul>
@@ -412,7 +460,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><strong>試し</strong>: 試しの案件の写し（GitHub に向けない）で <code class="nw">claude -p</code> の tick を 2 回回した（定価の換算 0.74 USD）。守りの拒否と最後の行を確かめた。記録の PR・コメントの取り込み・マージは実際の GitHub では確かめていない</li>
 </ul>
 <h2 id="s-0-5-1-の詳細">0.5.1 の詳細</h2>
-<p>PJ 管理チームの実装の続きである（定義の 7 章・8 章と、backlog 136・137）。0.5.2 は WBS の版が使う。</p>
+<p>PJ 管理チームの実装の続きである（定義の 7 章・8 章と、backlog 136・137）。WBS の版は後に 0.6.1 とした。</p>
 <h3 id="s-問合せの振り分け-backlog-136-137">問合せの振り分け（backlog 136・137）</h3>
 <ul>
 <li>問合せに、回答の要る時期 <code class="nw">needed_by</code>（提案 / 要件定義 / 設計）と回答する側 <code class="nw">answer_by</code>（内部 / 顧客）を持てる。一覧は <code class="nw">docs/lists.yaml</code> の <code class="nw">inquiry_needed_by</code>・<code class="nw">inquiry_answer_by</code></li>
@@ -464,19 +512,19 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><code class="nw">spec_check</code> は、作らない文書の原本の欠けと中身の空きの警告（Z1〜Z5・I1・I2）を出さない。在る原本の誤り（エラー）は残る</li>
 <li>節を絞る移行計画書は、切り替えと切り戻しの章（章の名前は「切り替え・切り戻し」）・同じ節のスライド・その節の記載事項だけになる</li>
 <li>WBS の W8 は、廃止の文書に加えて、テーラリングで作らない文書の行と、内部管理の文書の行にある客先の作業（客先レビュー・客先指摘の修正）を知らせる。社内向けの文書（P90 など）の行で既定の 5 段を使っている WBS には W8 が出るので、<code class="nw">steps</code> を直す</li>
-<li>データの照合・移行リハーサル（文書でない作業）の値は原本に持つだけで、WBS の行の作り分けはまだしない</li>
+<li>データの照合・移行リハーサル（文書でない作業）の値は原本に持つだけで、WBS の行の作り分けはまだしない（0.6.1 で WBS に効かせた）</li>
 <li><code class="nw">doc_import</code> と <code class="nw">intake</code> は、Pages に出さない文書（名前の先頭が <code class="nw">_</code>）も読む</li>
 </ul>
-<h3 id="s-定義との小さなずれ">定義との小さなずれ</h3>
+<h3 id="s-定義との小さなずれ_1">定義との小さなずれ</h3>
 <ul>
 <li>提案書（P04）の「Pages は出さない」は、目録ではなく初期値の表（<code class="nw">tailoring-defaults.yaml</code>）に置いた。効き方は同じで、P04 を目録に足す段（ステップ 10）でどちらを正とするかを決める</li>
 <li><code class="nw">scopes</code> に、定義に無い項目 <code class="nw">data_migration</code> を足した。テーラリングはこれを読まず、<code class="nw">project.yaml</code> の表の上の印だけを読む</li>
 <li>定義で必須の <code class="nw">basis</code> の欠けは、エラーにせず Q2.根拠（中）の警告にした</li>
 <li>定義の「変換仕様書（D06）のデータの変換を作らない」は未対応（D06 がまだ目録に無いので、後のステップで入れる）</li>
 </ul>
-<h3 id="s-確かめていないこと">確かめていないこと</h3>
+<h3 id="s-確かめていないこと_1">確かめていないこと</h3>
 <ul>
-<li>データの照合・移行リハーサルを「作成しない」にしても、WBS の行・W8・WBS の初版の案（<code class="nw">wbs_plan</code>）には効かない。<code class="nw">wbs_plan</code> は外した文書の行も案に出す（WBS の段で直す）</li>
+<li>データの照合・移行リハーサルを「作成しない」にしても、WBS の行・W8・WBS の初版の案（<code class="nw">wbs_plan</code>）には効かない。<code class="nw">wbs_plan</code> は外した文書の行も案に出す（0.6.1 で直した）</li>
 <li>案件種別が混在（<code class="nw">scopes</code>）の案件を、試しの案件では通していない</li>
 <li>Pages に出さない文書の手直しの取り込みは、元の文書を探す所と作り直しの前後の比べをテストで確かめた。直したファイルを置いて原本に反映する一通りは通していない</li>
 </ul>

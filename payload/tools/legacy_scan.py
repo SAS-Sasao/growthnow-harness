@@ -11,6 +11,7 @@
 - 人と担当が書いた項目（業務の名前・移す／移さない・理由・備考）は、作り直しても残す。行は消さない
 - ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）。原本の文にソースの行・日本語の注記・文書の行・データの値が
   そのまま入っていたら、知らせて終わりの値 2 にする（LG2 の一式との突き合わせ。どの使い方でも回る）
+- EBCDIC らしいファイルと、UTF-8・Shift_JIS で読めないファイルは「文字コード不明」の印を付ける。EBCDIC は中身を数えない（ASCII 系に変換してから回し直す）
 - 一式の外を指すリンクは読まない。大きいファイル（MAX_BYTES 超）は行数だけを数え、呼び先・写し・覆っていない率は見ない
 - 呼び先は名前で追うので、変数で呼ぶ CALL（動的な呼び出し）は追えない。その資産には備考に印を付ける
 - --coverage は、復元の対象の資産ごとに、注記と空の行を除いた行のうち、現行仕様書の根拠の行の範囲に入らない行の率を出す
@@ -92,6 +93,27 @@ def count_lines(p: pathlib.Path) -> int:
             n += chunk.count(b"\n")
             last = chunk[-1:]
     return n + (last != b"\n")
+
+
+def looks_ebcdic(head: bytes) -> bool:
+    """EBCDIC の文章らしいか。空白が 0x40 で、英字と数字が 0x81 以上に並ぶ。"""
+    n = len(head)
+    return n >= 16 and head.count(0x40) > n * 0.1 and head.count(0x20) < n * 0.02 and sum(c >= 0x81 for c in head) > n * 0.3
+
+
+def unreadable(head: bytes) -> bool:
+    """中身を文字として扱わないファイル（NUL を含むか EBCDIC らしい）。"""
+    return b"\0" in head or looks_ebcdic(head)
+
+
+def known_encoding(raw: bytes) -> bool:
+    for enc in ("utf-8", "cp932"):
+        try:
+            raw.decode(enc)
+            return True
+        except UnicodeDecodeError:
+            pass
+    return False
 
 
 def decode(raw: bytes) -> str:
@@ -194,11 +216,14 @@ def scan(source: pathlib.Path) -> list[dict]:
             notes.append("一式の外を指すリンクか、先の無いリンクなので読んでいない")
         else:
             raw, cut = read_capped(p)
-            if b"\0" in raw[:4096]:
-                text_lines = len(raw.splitlines())
-                lines = count_lines(p) if cut else text_lines
+            if looks_ebcdic(raw[:4096]):
+                notes.append("文字コード不明（EBCDIC の可能性）。行数と呼び先を数えていないので、UTF-8 か Shift_JIS に変換してから数え直す")
+            elif b"\0" in raw[:4096]:
+                lines = count_lines(p) if cut else len(raw.splitlines())
                 notes.append("文字として読めないので、呼び先を数えていない")
             else:
+                if not known_encoding(raw):
+                    notes.append("文字コード不明（UTF-8・Shift_JIS で読めない）。名前と呼び先が足りないことがある")
                 text, readable = decode(raw), True
                 lines = count_lines(p) if cut else len(text.splitlines())
                 if cut:
@@ -302,7 +327,7 @@ def coverage(source: pathlib.Path, assets: dict, spec: dict, lim: dict | None = 
             out.append({**row, "missing_file": True})
             continue
         raw, cut = read_capped(p)
-        if cut or b"\0" in raw[:4096]:
+        if cut or unreadable(raw[:4096]):
             out.append({**row, "unreadable": True})
             continue
         lines = effective_lines(decode(raw), legacy.s(x.get("type")))
@@ -361,7 +386,7 @@ def copied(source: pathlib.Path, docs: dict[str, dict]) -> list[str]:
         if not inside(source, p) or not p.is_file():
             continue
         raw, _ = read_capped(p)   # 大きいファイルは先頭だけを突き合わせる
-        if b"\0" in raw[:4096]:
+        if unreadable(raw[:4096]):
             continue
         kind = EXT_TYPES.get(p.suffix.lower())
         for n, ln in enumerate(decode(raw).splitlines(), 1):

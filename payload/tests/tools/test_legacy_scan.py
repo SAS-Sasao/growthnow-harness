@@ -161,3 +161,16 @@ def test_一式の外を指すリンクは読まない_大きいファイルは�
                         {"id": "LA-002", "name": "BIG", "type": "プログラム", "file": "BIG.cbl"}]}
     got = legacy_scan.coverage(src, assets, {})
     assert got[0]["missing_file"] and got[1]["unreadable"] and legacy_scan.overall(got) is None
+
+
+def test_EBCDIC_は文字コード不明の印を付けて数えない(tmp_path):
+    src = tmp_path / "source"
+    src.mkdir()
+    body = "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. HOSTPGM.\n           CALL 'SUB1'.\n" * 3
+    (src / "HOSTPGM.cbl").write_bytes(body.encode("cp037"))
+    (src / "SJIS.cbl").write_bytes("      * 注記\n           DISPLAY X.\n".encode("cp932"))
+    r = by_name(legacy_scan.scan(src))
+    assert r["HOSTPGM"]["lines"] == 0 and "EBCDIC" in r["HOSTPGM"]["auto_note"] and r["HOSTPGM"]["calls"] == []
+    assert "文字コード不明" not in r["SJIS"]["auto_note"] and r["SJIS"]["lines"] == 2 and "SUB1" not in r
+    got = legacy_scan.coverage(src, {"items": [{"id": "LA-001", "name": "HOSTPGM", "type": "プログラム", "file": "HOSTPGM.cbl"}]}, {})
+    assert got[0]["unreadable"]

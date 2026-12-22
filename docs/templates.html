@@ -191,7 +191,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <main id="main" tabindex="-1">
 <h1 id="s-雛形集">雛形集</h1>
 <p>文書ごとの空の見本である。値の所は「ここに○○を書く」、表は見出しと 1 行の書き方の例、図は「ここに図」の枠にしてある。tools/blank_templates.py が目録・原本の形・render の仕組みから作る（手で直さない）。</p>
-<p>リンクは GitHub の頁を開く（ファイルは「Download raw file」で落とす）。原本の YAML の空の形は <a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/%E5%8E%9F%E6%9C%AC">原本/</a> にある（項目の説明は注記）。</p>
+<p>リンクを押すと、HTML は開き、PowerPoint・Excel・Word は手元に落ちる。原本の YAML の空の形は <a href="https://github.com/SAS-Sasao/growthnow-harness/tree/main/payload/templates/blank/%E5%8E%9F%E6%9C%AC">原本/</a> にある（項目の説明は注記）。案件のリポジトリでは <code>uv run python tools/blank_templates.py</code> を回すと、同じ雛形が <code class="nw">out/blank/</code> にできる。</p>
 <div class="tbl">
 <table class="n1 n3">
 <thead>
@@ -208,350 +208,350 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td>DOC-X01</td>
 <td><div class="cw">成果物一覧</div></td>
 <td>共通</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/DOC-X01_%E6%88%90%E6%9E%9C%E7%89%A9%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/DOC-X01_%E6%88%90%E6%9E%9C%E7%89%A9%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">案件の成果物の一覧。ID・形式・状態・承認した版と、成果物 ID の付け方（凡例）</div></td>
 </tr>
 <tr>
 <td>DOC-R01</td>
 <td><div class="cw">業務要件定義書</div></td>
 <td>要件定義</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx">PowerPoint</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx">Excel</a></td>
+<td><a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx">PowerPoint</a>・<a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx">Excel</a></td>
 <td><div class="cw xl">業務をどう変えるか。目的と範囲、関係者と会議体、業務フローと業務要件、要望との対応、用語、未決と問合せ、決定の記録</div></td>
 </tr>
 <tr>
 <td>DOC-R12</td>
 <td><div class="cw">ステークホルダー一覧</div></td>
 <td>要件定義</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">関係者の一覧。呼び名・側・役割・部署・場所・人数・決めること・関心事・影響度・出る会議体・会議体の外の連絡・未決</div></td>
 </tr>
 <tr>
 <td>DOC-R13</td>
 <td><div class="cw">会議体一覧</div></td>
 <td>要件定義</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">会議体の一覧。目的・頻度・時期・出る人・ここで決めること</div></td>
 </tr>
 <tr>
 <td>DOC-R02</td>
 <td><div class="cw">システム要件定義書</div></td>
 <td>要件定義</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx">PowerPoint</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx">Excel</a></td>
+<td><a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx">PowerPoint</a>・<a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx">Excel</a></td>
 <td><div class="cw xl">システムで何を実現するか。システム化の範囲、機能要件、想定の画面一覧（画面数と各画面の機能）、非機能要件、アーキテクチャ全体図、技術スタックの案、未決と問合せ</div></td>
 </tr>
 <tr>
 <td>DOC-R04</td>
 <td><div class="cw">データモデル（概念）</div></td>
 <td>要件定義</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.xlsx">Excel</a></td>
+<td><a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.html">HTML</a>・<a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.xlsx">Excel</a></td>
 <td><div class="cw xl">業務が扱うデータのまとまり（エンティティ）と関連の全体。主題領域の関係図と主題領域ごとの図、エンティティ一覧、関連の一覧、業務 × エンティティ（CRUD）</div></td>
 </tr>
 <tr>
 <td>DOC-X03</td>
 <td><div class="cw">RFP 対応表</div></td>
 <td>共通</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/00-%E5%85%B1%E9%80%9A/DOC-X03_RFP%E5%AF%BE%E5%BF%9C%E8%A1%A8/DOC-X03_RFP%E5%AF%BE%E5%BF%9C%E8%A1%A8.html">HTML</a></td>
+<td><a href="./templates/blank/00-%E5%85%B1%E9%80%9A/DOC-X03_RFP%E5%AF%BE%E5%BF%9C%E8%A1%A8/DOC-X03_RFP%E5%AF%BE%E5%BF%9C%E8%A1%A8.html">HTML</a></td>
 <td><div class="cw xl">RFP の各項目が、どの要件・文書で受け止められているかの対応表。入力の整理と要望の一覧</div></td>
 </tr>
 <tr>
 <td>DOC-P11</td>
 <td><div class="cw">問合せ一覧</div></td>
 <td>PJ管理</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">発注元への問合せの一覧。問合せの内容・回答の期限・状態・回答と、止めている要件</div></td>
 </tr>
 <tr>
 <td>DOC-X02</td>
 <td><div class="cw">用語集</div></td>
 <td>共通</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/00-%E5%85%B1%E9%80%9A/DOC-X02_%E7%94%A8%E8%AA%9E%E9%9B%86/DOC-X02_%E7%94%A8%E8%AA%9E%E9%9B%86.html">HTML</a></td>
+<td><a href="./templates/blank/00-%E5%85%B1%E9%80%9A/DOC-X02_%E7%94%A8%E8%AA%9E%E9%9B%86/DOC-X02_%E7%94%A8%E8%AA%9E%E9%9B%86.html">HTML</a></td>
 <td><div class="cw xl">案件で使う言葉の定義（業務の言葉とシステムの言葉の対応）</div></td>
 </tr>
 <tr>
 <td>DOC-P01</td>
 <td><div class="cw">PJ 計画書</div></td>
 <td>PJ管理</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.xlsx">Excel</a></td>
+<td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a>・<a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.xlsx">Excel</a></td>
 <td><div class="cw xl">プロジェクトの進め方。PJ の目標と達成基準、目的とスコープ、大日程と上位の作業、体制と会議体、課題とリスクの管理の仕方（一覧は課題管理簿・リスク管理簿）、見積もり（開発・ランニング・総額）、PJ の運営（品質・障害・エスカレーション・運用保守・変更・連絡・構成・文書の管理）</div></td>
 </tr>
 <tr>
 <td>DOC-P90</td>
 <td><div class="cw">見積内訳（社内用）</div></td>
 <td>PJ管理</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P90_%E8%A6%8B%E7%A9%8D%E5%86%85%E8%A8%B3_%E7%A4%BE%E5%86%85%E7%94%A8/_DOC-P90_%E8%A6%8B%E7%A9%8D%E5%86%85%E8%A8%B3_%E7%A4%BE%E5%86%85%E7%94%A8.pptx">PowerPoint</a></td>
+<td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P90_%E8%A6%8B%E7%A9%8D%E5%86%85%E8%A8%B3_%E7%A4%BE%E5%86%85%E7%94%A8/_DOC-P90_%E8%A6%8B%E7%A9%8D%E5%86%85%E8%A8%B3_%E7%A4%BE%E5%86%85%E7%94%A8.pptx">PowerPoint</a></td>
 <td><div class="cw xl">見積の詳細と根拠。規模 × 作業日数 → 工数、役割ごとの単金 → 金額、工程・役割ごとの内訳、予備費・リスクの積み、計画値と算出の差と理由、前提と根拠</div></td>
 </tr>
 <tr>
 <td>DOC-P14</td>
 <td><div class="cw">決定の記録</div></td>
 <td>PJ管理</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.xlsx">Excel</a></td>
+<td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.html">HTML</a>・<a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.xlsx">Excel</a></td>
 <td><div class="cw xl">決まったことの記録。何を・いつ・誰が・何を根拠に決め、どの要件に効くか</div></td>
 </tr>
 <tr>
 <td>DOC-P15</td>
 <td><div class="cw">レビュー指摘表</div></td>
 <td>PJ管理</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P15_%E3%83%AC%E3%83%93%E3%83%A5%E3%83%BC%E6%8C%87%E6%91%98%E8%A1%A8/DOC-P15_%E3%83%AC%E3%83%93%E3%83%A5%E3%83%BC%E6%8C%87%E6%91%98%E8%A1%A8.xlsx">Excel</a></td>
+<td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P15_%E3%83%AC%E3%83%93%E3%83%A5%E3%83%BC%E6%8C%87%E6%91%98%E8%A1%A8/DOC-P15_%E3%83%AC%E3%83%93%E3%83%A5%E3%83%BC%E6%8C%87%E6%91%98%E8%A1%A8.xlsx">Excel</a></td>
 <td><div class="cw xl">客先レビューの指摘の台帳。要件定義・基本設計の成果物ごとに 1 ファイル（Excel。共有の場で客先と回す）。上にレビュー者・指摘対応者・起票日・レビュー日・完了日・レビュー工数・対応工数のヘッダ、下に指摘箇所・指摘内容・レビュー者・対応内容・指摘対応者・対応ステータスの表と、件数と工数の集計</div></td>
 </tr>
 <tr>
 <td>DOC-D01</td>
 <td><div class="cw">方式設計書</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
 <td><div class="cw xl">システムをどういう方式で作るか。方式の全体（構成要素と受け持ち）、横断的な決め事、諸元、技術スタック（確定）、方式の決定（ADR）、異常とデータの保護（トランザクションの境界・楽観ロックと悲観ロックの使い分け・途中で止まったときの戻し方・バッチの再開・二重登録の防止）</div></td>
 </tr>
 <tr>
 <td>DOC-D02</td>
 <td><div class="cw">モジュール設計書</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D02_%E3%83%A2%E3%82%B8%E3%83%A5%E3%83%BC%E3%83%AB%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D02_%E3%83%A2%E3%82%B8%E3%83%A5%E3%83%BC%E3%83%AB%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D02_%E3%83%A2%E3%82%B8%E3%83%A5%E3%83%BC%E3%83%AB%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D02_%E3%83%A2%E3%82%B8%E3%83%A5%E3%83%BC%E3%83%AB%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a></td>
 <td><div class="cw xl">プログラムの部品の分け方。モジュールの層と依存の向き、主要なクラス</div></td>
 </tr>
 <tr>
 <td>DOC-D03</td>
 <td><div class="cw">基本設計書</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8_%E6%A5%AD%E5%8B%99%E3%81%AE%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8/BP-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel（2 件）</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8_%E6%A5%AD%E5%8B%99%E3%81%AE%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8/BP-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel（2 件）</a></td>
 <td><div class="cw xl">業務ごとの基本設計書（1 業務 1 ファイル）。機能仕様（目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外を言葉で。伝わりにくい所は処理の流れの図・状態が移るデータと画面とデータのつながりの表で補う）・業務の概要（機能・画面・帳票・バッチ・外部 IF・データの一覧と要件との対応）・機能（処理の概要・入出力・業務ルール）・バックエンドの処理（検査・業務ルール・計算・更新するテーブルと順・トランザクションの範囲・外部 IF・結果の返し方）・画面（入力と出力の項目・検索条件・並び順と件数・移る先・呼ぶ機能）・帳票・バッチ・外部 IF・データ（使うエンティティと CRUD）（1 件 1 ファイル）</div></td>
 </tr>
 <tr>
 <td>DOC-D11</td>
 <td><div class="cw">機能一覧</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">作る機能の一覧。機能ごとの処理の概要・使う画面・バッチ・業務ルールと、機能詳細設計書・単体テスト仕様書へのリンク</div></td>
 </tr>
 <tr>
 <td>DOC-D12</td>
 <td><div class="cw">バッチ一覧</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D12_%E3%83%90%E3%83%83%E3%83%81%E4%B8%80%E8%A6%A7/DOC-D12_%E3%83%90%E3%83%83%E3%83%81%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D12_%E3%83%90%E3%83%83%E3%83%81%E4%B8%80%E8%A6%A7/DOC-D12_%E3%83%90%E3%83%83%E3%83%81%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D12_%E3%83%90%E3%83%83%E3%83%81%E4%B8%80%E8%A6%A7/DOC-D12_%E3%83%90%E3%83%83%E3%83%81%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D12_%E3%83%90%E3%83%83%E3%83%81%E4%B8%80%E8%A6%A7/DOC-D12_%E3%83%90%E3%83%83%E3%83%81%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">決まった時刻やきっかけで動く処理の一覧。起動の条件・入力・出力と、バッチ詳細設計書へのリンク</div></td>
 </tr>
 <tr>
 <td>DOC-D13</td>
 <td><div class="cw">画面一覧</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">画面の一覧と画面遷移図。画面ごとの使う人・載る機能・次の画面と、画面詳細設計書へのリンク</div></td>
 </tr>
 <tr>
 <td>DOC-D14</td>
 <td><div class="cw">帳票一覧</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D14_%E5%B8%B3%E7%A5%A8%E4%B8%80%E8%A6%A7/DOC-D14_%E5%B8%B3%E7%A5%A8%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D14_%E5%B8%B3%E7%A5%A8%E4%B8%80%E8%A6%A7/DOC-D14_%E5%B8%B3%E7%A5%A8%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D14_%E5%B8%B3%E7%A5%A8%E4%B8%80%E8%A6%A7/DOC-D14_%E5%B8%B3%E7%A5%A8%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D14_%E5%B8%B3%E7%A5%A8%E4%B8%80%E8%A6%A7/DOC-D14_%E5%B8%B3%E7%A5%A8%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">帳票の一覧。出し方・項目と、帳票詳細設計書へのリンク</div></td>
 </tr>
 <tr>
 <td>DOC-D15</td>
 <td><div class="cw">外部 IF 一覧</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D15_%E5%A4%96%E9%83%A8IF%E4%B8%80%E8%A6%A7/DOC-D15_%E5%A4%96%E9%83%A8IF%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D15_%E5%A4%96%E9%83%A8IF%E4%B8%80%E8%A6%A7/DOC-D15_%E5%A4%96%E9%83%A8IF%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D15_%E5%A4%96%E9%83%A8IF%E4%B8%80%E8%A6%A7/DOC-D15_%E5%A4%96%E9%83%A8IF%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D15_%E5%A4%96%E9%83%A8IF%E4%B8%80%E8%A6%A7/DOC-D15_%E5%A4%96%E9%83%A8IF%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">外部のシステムとのやり取りの一覧とデータフロー。相手・向き・方式・頻度と、IF 詳細設計書へのリンク</div></td>
 </tr>
 <tr>
 <td>DOC-D16</td>
 <td><div class="cw">API 一覧</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D16_API%E4%B8%80%E8%A6%A7/DOC-D16_API%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D16_API%E4%B8%80%E8%A6%A7/DOC-D16_API%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D16_API%E4%B8%80%E8%A6%A7/DOC-D16_API%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D16_API%E4%B8%80%E8%A6%A7/DOC-D16_API%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">システムが外に出す API の一覧と定義。操作・パス・受け持つ機能・入力と出力・業務のエラー</div></td>
 </tr>
 <tr>
 <td>DOC-D17</td>
 <td><div class="cw">エンティティ一覧</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">論理データモデル。業務のデータ（エンティティ）の一覧と論理 ER 図（エンティティ・関連と多重度・主キーまで）。列・型・桁は詳細設計のテーブル定義書</div></td>
 </tr>
 <tr>
 <td>DOC-D04</td>
 <td><div class="cw">移行設計書</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
 <td><div class="cw xl">移行計画書を設計に下ろしたもの。移行の方式の実現、移すデータのまとまりと件数、いまのデータと新しいエンティティの対応、変換と洗い替えのルール、コードの読み替え、移行ツールの構成（抽出・変換・投入・照合）、移行の手順とリハーサル、検証の方法（件数・金額の突き合わせ）、切り戻し</div></td>
 </tr>
 <tr>
 <td>DOC-D10</td>
 <td><div class="cw">データ移行の対応表</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8.xlsx">Excel</a></td>
 <td><div class="cw xl">いまのシステムの項目と新しいシステムのエンティティの属性の対応（1 行 = いまの項目 1 つ）。変換のルール・既定値・対応しない項目の扱い</div></td>
 </tr>
 <tr>
 <td>DOC-D18</td>
 <td><div class="cw">CRUD マトリックス</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.xlsx">Excel</a></td>
 <td><div class="cw xl">機能 × エンティティの表。どの機能がどのデータを作る・読む・更新する・消すか</div></td>
 </tr>
 <tr>
 <td>DOC-D19</td>
 <td><div class="cw">テーブル一覧</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">物理データモデル。テーブルの一覧と、主題領域ごとの物理 ER 図（テーブルと列・型・主キー・外部キー）。各行からテーブル定義書へリンク</div></td>
 </tr>
 <tr>
 <td>DOC-D21</td>
 <td><div class="cw">機能詳細設計書</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D21_%E6%A9%9F%E8%83%BD%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/FN-001_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D21_%E6%A9%9F%E8%83%BD%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/FN-001_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">機能ごとの詳細設計書（1 機能 1 ファイル）。概要・入力・処理の手順・出力・業務ルール（決定表）・バックエンドの処理（段ごとの条件・更新のキー・排他・失敗したとき）・使う画面・使うエンティティ・エラー・関わる要件（1 件 1 ファイル）</div></td>
 </tr>
 <tr>
 <td>DOC-D22</td>
 <td><div class="cw">バッチ詳細設計書</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D22_%E3%83%90%E3%83%83%E3%83%81%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/BT-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D22_%E3%83%90%E3%83%83%E3%83%81%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/BT-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">バッチごとの詳細設計書（1 バッチ 1 ファイル）。概要・起動・入力・処理の手順・出力・エラーと再実行（1 件 1 ファイル）</div></td>
 </tr>
 <tr>
 <td>DOC-D23</td>
 <td><div class="cw">画面詳細設計書</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D23_%E7%94%BB%E9%9D%A2%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/SC-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D23_%E7%94%BB%E9%9D%A2%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/SC-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">画面ごとの詳細設計書（1 画面 1 ファイル）。概要・レイアウト・項目定義（入力・表示）・検索条件と一覧（列・並び順・件数）・動き（ボタンとイベントと呼ぶ API・機能）・メッセージ（1 件 1 ファイル）</div></td>
 </tr>
 <tr>
 <td>DOC-D24</td>
 <td><div class="cw">帳票詳細設計書</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D24_%E5%B8%B3%E7%A5%A8%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/RP-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D24_%E5%B8%B3%E7%A5%A8%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/RP-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">帳票ごとの詳細設計書（1 帳票 1 ファイル）。概要・レイアウト・項目と出どころ（1 件 1 ファイル）</div></td>
 </tr>
 <tr>
 <td>DOC-D25</td>
 <td><div class="cw">IF 詳細設計書</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D25_IF%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/IF-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D25_IF%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/IF-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">外部 IF ごとの詳細設計書（1 IF 1 ファイル）。相手・向き・方式・頻度・項目の対応・エラーと再送（1 件 1 ファイル）</div></td>
 </tr>
 <tr>
 <td>DOC-D26</td>
 <td><div class="cw">テーブル定義書</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D26_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E5%AE%9A%E7%BE%A9%E6%9B%B8/EN-001_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D26_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E5%AE%9A%E7%BE%A9%E6%9B%B8/EN-001_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">テーブルごとの定義書（物理データモデル。1 テーブル 1 ファイル）。列（型・桁・キー・必須・外部キー）・状態の遷移・使う機能（1 件 1 ファイル）</div></td>
 </tr>
 <tr>
 <td>DOC-D27</td>
 <td><div class="cw">移行ツール詳細設計書</div></td>
 <td>設計</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D27_%E7%A7%BB%E8%A1%8C%E3%83%84%E3%83%BC%E3%83%AB%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/MIG-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/DOC-D27_%E7%A7%BB%E8%A1%8C%E3%83%84%E3%83%BC%E3%83%AB%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/MIG-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">移行ツールごとの設計書（1 ツール 1 ファイル。バッチ詳細設計書の形）。概要・入力・処理の手順・出力・変換のルールと読み替え・エラーとやり直し・照合（1 件 1 ファイル）</div></td>
 </tr>
 <tr>
 <td>DOC-T03</td>
 <td><div class="cw">結合テスト仕様書</div></td>
 <td>テスト</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.xlsx">Excel</a></td>
+<td><a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.xlsx">Excel</a></td>
 <td><div class="cw xl">機能・画面・外部 IF をまたぐ結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオとの対応</div></td>
 </tr>
 <tr>
 <td>DOC-T04</td>
 <td><div class="cw">単体テスト仕様書</div></td>
 <td>テスト</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T04_%E5%8D%98%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/FN-001_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T04_%E5%8D%98%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/FN-001_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">機能ごとの単体テスト仕様書（1 機能 1 ファイル）。テストケースの技法・出どころ・入力・期待値と、結果の記入欄（1 件 1 ファイル）</div></td>
 </tr>
 <tr>
 <td>DOC-T01</td>
 <td><div class="cw">全体テスト計画書</div></td>
 <td>テスト</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a></td>
+<td><a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a></td>
 <td><div class="cw xl">テストの全体方針、テストの段（単体・結合・総合・受入）と V 字、各段の入る条件と出る条件、環境とテストのデータ、道具と自動化、不具合の管理、品質の目標、日程、成果物、総合テスト計画</div></td>
 </tr>
 <tr>
 <td>DOC-T02</td>
 <td><div class="cw">総合テストの観点表</div></td>
 <td>テスト</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.xlsx">Excel</a></td>
+<td><a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.html">HTML</a>・<a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.xlsx">Excel</a></td>
 <td><div class="cw xl">総合テストで確かめる観点の一覧。要件（業務要件・非機能要件）ごとの確かめる観点・確かめ方・合否の基準</div></td>
 </tr>
 <tr>
 <td>DOC-P03</td>
 <td><div class="cw">移行計画書</div></td>
 <td>PJ管理</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a></td>
+<td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a></td>
 <td><div class="cw xl">いまのシステムから新しいシステムへの移り方。移行の方針（一括か段階か・並行稼働）、移行の対象、データ移行（移行元・件数・変換・クレンジング・検証）、移行リハーサル、切り替えの手順と判断の時刻、切り戻し、体制と連絡、リスクと対策、移行の後の確かめ</div></td>
 </tr>
 <tr>
 <td>DOC-I01</td>
 <td><div class="cw">インフラ方針書</div></td>
 <td>インフラ</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx">PowerPoint</a></td>
+<td><a href="./templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx">PowerPoint</a></td>
 <td><div class="cw xl">環境と基盤をどう用意するか。環境の役割と段階、クラウドとサービスの選定、可用性と冗長、バックアップと DR、セキュリティ、運用と監視、コスト、IaC と変更管理、非機能要件とのつながり、未決</div></td>
 </tr>
 <tr>
 <td>DOC-I02</td>
 <td><div class="cw">インフラ設計書</div></td>
 <td>インフラ</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
+<td><a href="./templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
 <td><div class="cw xl">インフラ方針をどう作るか。環境一覧（アカウント・リージョン・URL・用途）、ネットワークと通信の許可、サービスごとの構成、権限・秘密情報・暗号、監視、バックアップと復旧、デプロイの流れ、コストの見積</div></td>
 </tr>
 <tr>
 <td>DOC-I11</td>
 <td><div class="cw">環境一覧</div></td>
 <td>インフラ</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td><a href="./templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 <td><div class="cw xl">環境ごとの用途・置き場所・アカウント・リージョン・URL・実装のデプロイのモード・反映の流れ</div></td>
 </tr>
 <tr>
 <td>DOC-I12</td>
 <td><div class="cw">パラメータシート</div></td>
 <td>インフラ</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88.xlsx">Excel</a></td>
+<td><a href="./templates/blank/60-%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88.xlsx">Excel</a></td>
 <td><div class="cw xl">インフラの設定の値。ネットワーク・通信の許可・構成（大きさ・台数）・権限・秘密情報の置き場所・暗号・監視・バックアップ</div></td>
 </tr>
 <tr>
 <td>DOC-R00-DS</td>
 <td><div class="cw">要件定義書（デジタル庁 要件定義書標準テンプレートの様式）</div></td>
 <td>補足資料</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/99-%E8%A3%9C%E8%B6%B3%E8%B3%87%E6%96%99/DOC-R00-DS_%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F/DOC-R00-DS_%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.docx">Word</a></td>
+<td><a href="./templates/blank/99-%E8%A3%9C%E8%B6%B3%E8%B3%87%E6%96%99/DOC-R00-DS_%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F/DOC-R00-DS_%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.docx">Word</a></td>
 <td><div class="cw xl">要件定義書をデジタル庁の要件定義書標準テンプレートの様式で出したもの（中身は業務要件・システム要件と同じ原本）</div></td>
 </tr>
 <tr>
 <td>DOC-P01-DS</td>
 <td><div class="cw">PJ 計画書（デジタル庁 プロジェクト計画書テンプレート例の様式）</div></td>
 <td>補足資料</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/99-%E8%A3%9C%E8%B6%B3%E8%B3%87%E6%96%99/DOC-P01-DS_PJ%E8%A8%88%E7%94%BB%E6%9B%B8_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F/DOC-P01-DS_PJ%E8%A8%88%E7%94%BB%E6%9B%B8_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.docx">Word</a></td>
+<td><a href="./templates/blank/99-%E8%A3%9C%E8%B6%B3%E8%B3%87%E6%96%99/DOC-P01-DS_PJ%E8%A8%88%E7%94%BB%E6%9B%B8_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F/DOC-P01-DS_PJ%E8%A8%88%E7%94%BB%E6%9B%B8_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.docx">Word</a></td>
 <td><div class="cw xl">PJ 計画書をデジタル庁のプロジェクト計画書テンプレート例の様式で出したもの（中身は PJ 計画書と同じ原本）</div></td>
 </tr>
 <tr>
 <td>DOC-P02</td>
 <td><div class="cw">WBS</div></td>
 <td>PJ管理</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P02_WBS/DOC-P02_WBS.xlsx">Excel</a></td>
+<td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P02_WBS/DOC-P02_WBS.xlsx">Excel</a></td>
 <td><div class="cw xl">作業の分解と予定・実績。フェーズごとのシートに、成果物ごとの作業（作成・レビュー・指摘の修正）・担当・状況・遅延と日単位の線表。別紙に状況・フェーズ・領域・担当別の集計とグラフ</div></td>
 </tr>
 <tr>
 <td>DOC-P02-DS</td>
 <td><div class="cw">WBS（デジタル庁 WBS例の様式）</div></td>
 <td>補足資料</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/99-%E8%A3%9C%E8%B6%B3%E8%B3%87%E6%96%99/DOC-P02-DS_WBS_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F/DOC-P02-DS_WBS_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/99-%E8%A3%9C%E8%B6%B3%E8%B3%87%E6%96%99/DOC-P02-DS_WBS_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F/DOC-P02-DS_WBS_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">作業の分解と日程（WBS）を、デジタル庁の WBS 例の様式で出したもの</div></td>
 </tr>
 <tr>
 <td>DOC-P12-DS</td>
 <td><div class="cw">課題管理簿</div></td>
 <td>PJ管理</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P12-DS_%E8%AA%B2%E9%A1%8C%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F/DOC-P12-DS_%E8%AA%B2%E9%A1%8C%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P12-DS_%E8%AA%B2%E9%A1%8C%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F/DOC-P12-DS_%E8%AA%B2%E9%A1%8C%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">課題の一覧と対応の状況</div></td>
 </tr>
 <tr>
 <td>DOC-P13-DS</td>
 <td><div class="cw">リスク管理簿</div></td>
 <td>PJ管理</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P13-DS_%E3%83%AA%E3%82%B9%E3%82%AF%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F/DOC-P13-DS_%E3%83%AA%E3%82%B9%E3%82%AF%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P13-DS_%E3%83%AA%E3%82%B9%E3%82%AF%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F/DOC-P13-DS_%E3%83%AA%E3%82%B9%E3%82%AF%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">リスクの一覧と対策</div></td>
 </tr>
 <tr>
 <td>DOC-R11-IPA</td>
 <td><div class="cw">非機能要求グレード活用シート</div></td>
 <td>要件定義</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88_IPA%E6%A7%98%E5%BC%8F/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88_IPA%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
+<td><a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88_IPA%E6%A7%98%E5%BC%8F/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88_IPA%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
 <td><div class="cw xl">非機能要件（性能・可用性・運用・移行・セキュリティ・環境）を、項目ごとに確かめるシート</div></td>
 </tr>
 </tbody>

@@ -1,4 +1,4 @@
-"""tools/blank_templates.py（雛形集。templates/blank/）のテスト。"""
+"""tools/blank_templates.py（雛形集）のテスト。"""
 import pathlib
 
 import pytest
@@ -7,7 +7,8 @@ import yaml
 import blank_templates as B
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-BLANK = ROOT / B.DEST
+BLANK = B.places(ROOT)["blank"]
+SOURCES = B.places(ROOT)["sources"]
 # 案件のリポジトリでは目録の様式や選択肢を案件が変えるので、置いてある雛形との照合は汎用版でだけ行う
 GENERIC = pytest.mark.skipif(not (ROOT.parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する")
 
@@ -40,6 +41,18 @@ def test_無い行を指す_ID_は残した行に向ける():
     assert B.point_refs(data, ids) == {"items": [{"id": "SH-01", "meets": ["SH-01"]}]}
 
 
+def test_案件では_out_の下に作り_deliverables_と_templates_を書き換えない(tmp_path):
+    root = tmp_path / "project"
+    assert B.places(root) == {"blank": root / "out/blank", "sources": root / "out/blank" / B.SOURCES}
+    assert [p.relative_to(root).as_posix() for p in B.pages(root, {"documents": []})] == ["out/blank/README.md"]
+
+
+@GENERIC
+def test_payload_には生成した雛形を置かない():
+    assert {p.suffix for p in (ROOT / B.DEST).rglob("*") if p.is_file()} == {".yaml", ".md"}
+
+
+@GENERIC
 def test_目録の全部の文書に_形式ごとの雛形がある():
     missing = []
     for d in B.active(catalog()):
@@ -52,8 +65,9 @@ def test_目録の全部の文書に_形式ごとの雛形がある():
     assert not missing, "雛形が無い。`uv run python tools/blank_templates.py` で作り直す: " + " / ".join(missing)
 
 
+@GENERIC
 def test_空の原本は読める_YAML_で_案件の原本の置き場所の外にある():
-    files = sorted((BLANK / B.SOURCES).rglob("*.yaml"))
+    files = sorted(SOURCES.rglob("*.yaml"))
     assert len(files) >= 30
     for p in files:
         assert isinstance(yaml.safe_load(p.read_text(encoding="utf-8")), dict), p

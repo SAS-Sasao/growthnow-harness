@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""blank_templates — 文書ごとの空の見本（雛形集。templates/blank/）を作る。
+"""blank_templates — 文書ごとの空の見本（雛形集）を作る。
 
   uv run python tools/blank_templates.py           # 作り直す（中身の文字が変わったファイルだけを書き換える）
-  uv run python tools/blank_templates.py --check   # 書かずに、置いてある雛形が今の目録・原本の形・生成器と合うかを見る
+  uv run python tools/blank_templates.py --check   # 汎用版: 書かずに、置いてある雛形が今の目録・原本の形・生成器と合うかを見る
+
+出力先は、回す場所で決まる。
+  - 汎用版: 雛形（pptx・xlsx・docx・html）は docs/templates/blank/（GitHub Pages に出る）、一覧は docs/templates.md、
+    空の原本（YAML）は payload/templates/blank/原本/。payload には生成した雛形を置かない（同期で案件に配らないため）
+  - 案件: 全部を out/blank/（Git に入れない所）に作る。deliverables/ と templates/ は書き換えない
 
 雛形は手で直さない。元は次の 3 つで、目録に文書が増えれば、道具を回し直すだけで雛形が増える。
   - 目録（docs/documents.yaml）: 文書の一覧・形式・章・原本の置き場所（layout）
@@ -30,8 +35,11 @@ import yaml
 import render as R
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DEST = "templates/blank"
-SOURCES = "原本"          # 空の原本の置き場所（DEST の下。案件のリポジトリと同じパスで置く）
+DEST = "templates/blank"      # payload の中。空の原本（YAML）と説明だけを置く
+PAGES = "templates/blank"     # 汎用版の docs/ の下。生成した雛形を置く（Pages に出る）
+LOCAL = "out/blank"           # 案件で回したときの出力先（.gitignore 済み）
+SITE = "https://sas-sasao.github.io/growthnow-harness/templates.html"
+SOURCES = "原本"              # 空の原本のフォルダの名前（下は案件のリポジトリと同じパス）
 TODAY = "YYYY-MM-DD"      # 雛形の日付の欄
 BIZ = "main"
 SCHEMAS = (("req", ".claude/skills/req-docs/references/schemas.md"),
@@ -58,7 +66,7 @@ def stage_dir(d: dict) -> str:
 
 
 def doc_dir(d: dict) -> str:
-    """DEST からの文書のディレクトリ。成果物一覧（builtin: deliverables）は直下。"""
+    """雛形の置き場所からの、文書のディレクトリ。成果物一覧（builtin: deliverables）は直下。"""
     if d.get("builtin") == "deliverables":
         return ""
     return f'{stage_dir(d)}/{d["id"]}_{short_name(d)}'
@@ -524,6 +532,18 @@ INTRO = ("文書ごとの空の見本である。値の所は「ここに○○�
          "tools/blank_templates.py が目録・原本の形・render の仕組みから作る（手で直さない）。")
 
 
+def generic(root: pathlib.Path) -> bool:
+    """汎用版のリポジトリの payload/ で回しているか（案件のリポジトリには bin/ が無い）。"""
+    return root.name == "payload" and (root.parent / "bin/sync_projects.py").exists()
+
+
+def places(root: pathlib.Path) -> dict[str, pathlib.Path]:
+    """出力先。blank は雛形、sources は空の原本。"""
+    if generic(root):
+        return {"blank": root.parent / "docs" / PAGES, "sources": root / DEST / SOURCES}
+    return {"blank": root / LOCAL, "sources": root / LOCAL / SOURCES}
+
+
 def listing(result: dict, link) -> str:
     """一覧の表（Markdown）。link(DEST からの相対パス) → リンク先。見本のリンク（形式の名前）は、横に送らずに見える位置に置く。"""
     out = ["| 文書 ID | 名前 | 工程 | 見本（形式） | 使う場面 |", "|---|---|---|---|---|"]
@@ -541,20 +561,25 @@ def listing(result: dict, link) -> str:
 
 
 def pages(root: pathlib.Path, result: dict) -> dict[pathlib.Path, str]:
-    """一覧の頁: templates/blank/README.md と、汎用版のリポジトリなら docs/templates.md（build_docs が HTML にする）。"""
+    """一覧の頁。汎用版: docs/templates.md（build_docs が HTML にする）と payload/templates/blank/README.md。案件: out/blank/README.md。"""
     from urllib.parse import quote
-    n = len(result["documents"])
-    out = {root / DEST / "README.md":
-           f"# 雛形集（文書ごとの空の見本）\n\n{INTRO}\n\n- 文書の数: {n}\n- 原本の YAML の空の形: [{SOURCES}/]({quote(SOURCES)}/)"
-           "（案件のリポジトリと同じパス。項目の説明は注記）\n\n" + listing(result, lambda f: quote(f)) + "\n"}
-    repo = root.parent
-    if (repo / "bin/build_docs.py").exists() and root.name == "payload":
-        base = "https://github.com/SAS-Sasao/growthnow-harness/blob/main/payload/" + DEST
-        out[repo / "docs/templates.md"] = (
-            f"# 雛形集\n\n{INTRO}\n\nリンクは GitHub の頁を開く（ファイルは「Download raw file」で落とす）。"
-            f"原本の YAML の空の形は [{SOURCES}/]({base}/{quote(SOURCES)}) にある（項目の説明は注記）。\n\n"
-            + listing(result, lambda f: f"{base}/{quote(f)}") + "\n")
-    return out
+    head = f"# 雛形集\n\n{INTRO}\n\n"
+    if not generic(root):
+        return {root / LOCAL / "README.md":
+                head + f"- 原本の YAML の空の形: [{SOURCES}/]({quote(SOURCES)}/)（項目の説明は注記）\n\n"
+                + listing(result, lambda f: quote(f)) + "\n"}
+    source = "https://github.com/SAS-Sasao/growthnow-harness/tree/main/payload/" + DEST + "/" + quote(SOURCES)
+    return {
+        root.parent / "docs/templates.md":
+            head + f"リンクを押すと、HTML は開き、PowerPoint・Excel・Word は手元に落ちる。原本の YAML の空の形は [{SOURCES}/]({source}) に"
+            "ある（項目の説明は注記）。案件のリポジトリでは `uv run python tools/blank_templates.py` を回すと、"
+            f"同じ雛形が `{LOCAL}/` にできる。\n\n" + listing(result, lambda f: f"./{PAGES}/{quote(f)}") + "\n",
+        root / DEST / "README.md":
+            f"# 雛形集（空の原本）\n\n`{SOURCES}/` は、原本の YAML の空の形である（案件のリポジトリと同じパス。項目の説明は注記。手で直さない）。\n\n"
+            "文書ごとの空の見本（HTML・PowerPoint・Excel・Word）は、ここには置かない。\n\n"
+            f"- 手元で作る: `uv run python tools/blank_templates.py`（`{LOCAL}/` にできる。Git に入れない）\n"
+            f"- 汎用版の頁で見る・落とす: <{SITE}>\n",
+    }
 
 
 # ---------------------------------------------------------------- 照合と書き込み
@@ -585,43 +610,51 @@ def files_under(base: pathlib.Path) -> dict[str, pathlib.Path]:
             if p.is_file() and not p.name.startswith("~$") and p.name != ".DS_Store"} if base.is_dir() else {}
 
 
+def sync_dir(fresh: pathlib.Path, dest: pathlib.Path, root: pathlib.Path, write: bool) -> list[str]:
+    """fresh と dest を突き合わせる。write なら dest を fresh にそろえる（文字の中身が同じファイルは書き換えない）。"""
+    want, have = files_under(fresh), files_under(dest)
+    base = root.parent if generic(root) else root
+    diffs = []
+    for n in sorted(set(want) | set(have)):
+        shown = os.path.relpath(dest / n, base)
+        if n not in want:
+            diffs.append(f"余分（古い）: {shown}")
+            if write:
+                have[n].unlink()
+            continue
+        if n in have and same(want[n], have[n]):
+            continue
+        diffs.append(f"{'中身が違う' if n in have else '無い'}: {shown}")
+        if write:
+            (dest / n).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(want[n], dest / n)
+    if write and dest.is_dir():
+        for sub in sorted((x for x in dest.rglob("*") if x.is_dir()), key=lambda x: len(x.parts), reverse=True):
+            if not any(sub.iterdir()):
+                sub.rmdir()
+    return diffs
+
+
 def run(root: pathlib.Path, write: bool) -> tuple[list[str], dict]:
     """作り直して、置いてある雛形と突き合わせる。write なら違うものを書き換える。返すのは (違いの一覧, build の結果)。"""
     with tempfile.TemporaryDirectory() as t:
         fresh = pathlib.Path(t) / "blank"
         fresh.mkdir()
         result = build(root, fresh)
-        for p, text in pages(root, result).items():
-            if p.parent == root / DEST:
+        to = places(root)
+        if generic(root):   # 空の原本は payload に、雛形は Pages に分ける
+            src = pathlib.Path(t) / "sources"
+            shutil.move(fresh / SOURCES, src)
+            diffs = sync_dir(src, to["sources"], root, write) + sync_dir(fresh, to["blank"], root, write)
+        else:
+            for p, text in pages(root, result).items():
                 (fresh / p.name).write_text(text, encoding="utf-8")
-        dest = root / DEST
-        want, have = files_under(fresh), files_under(dest)
-        diffs = []
-        for n in sorted(set(want) | set(have)):
-            if n not in have:
-                diffs.append(f"無い: {n}")
-            elif n not in want:
-                diffs.append(f"余分（古い）: {n}")
-                if write:
-                    have[n].unlink()
-                continue
-            elif same(want[n], have[n]):
-                continue
-            else:
-                diffs.append(f"中身が違う: {n}")
-            if write:
-                (dest / n).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy(want[n], dest / n)
-        if write and dest.is_dir():
-            for sub in sorted((x for x in dest.rglob("*") if x.is_dir()), key=lambda x: len(x.parts), reverse=True):
-                if not any(sub.iterdir()):
-                    sub.rmdir()
+            return sync_dir(fresh, to["blank"], root, write), result
         for p, text in pages(root, result).items():
-            if p.parent == root / DEST:
-                continue
             if not p.exists() or p.read_text(encoding="utf-8") != text:
-                diffs.append(f"中身が違う: {os.path.relpath(p, root)}")
+                diffs.append(f"中身が違う: {os.path.relpath(p, root.parent)}")
                 if write:
+                    p.parent.mkdir(parents=True, exist_ok=True)
                     p.write_text(text, encoding="utf-8")
     return diffs, result
 
@@ -629,20 +662,25 @@ def run(root: pathlib.Path, write: bool) -> tuple[list[str], dict]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(ROOT))
-    ap.add_argument("--check", action="store_true", help="書かずに、置いてある雛形が合っているかだけ見る")
+    ap.add_argument("--check", action="store_true", help="汎用版: 書かずに、置いてある雛形が合っているかだけ見る")
     a = ap.parse_args(argv)
-    diffs, result = run(pathlib.Path(a.root), write=not a.check)
+    root = pathlib.Path(a.root)
+    if a.check and not generic(root):
+        print(f"blank_templates --check: 照合は汎用版でだけ行う（案件では {LOCAL}/ に作り直すだけでよい）")
+        return 0
+    diffs, result = run(root, write=not a.check)
     n = len(result["documents"])
     outline_only = [d["id"] for d, _, ok in result["documents"] if not ok]
+    where = os.path.relpath(places(root)["blank"], root.parent if generic(root) else root)
     if a.check:
         if diffs:
-            print(f"blank_templates --check: {DEST}/ が合わない（{len(diffs)} 件）。`uv run python tools/blank_templates.py` で作り直す")
+            print(f"blank_templates --check: {where}/ が合わない（{len(diffs)} 件）。`uv run python tools/blank_templates.py` で作り直す")
             for x in diffs:
                 print(f"  - {x}")
             return 1
         print(f"blank_templates --check: {n} 文書の雛形が合っている")
         return 0
-    print(f"blank_templates: {n} 文書の雛形を {DEST}/ に作った（書き換え {len(diffs)} 件）")
+    print(f"blank_templates: {n} 文書の雛形を {where}/ に作った（書き換え {len(diffs)} 件）")
     if outline_only:
         print("  章立てだけ（原本の形が未定義）: " + "・".join(outline_only))
     for e in result["errors"]:

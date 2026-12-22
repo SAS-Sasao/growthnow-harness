@@ -3,7 +3,8 @@
 - LG1: 現行資産一覧の行に、業務の名前も unknown も無い
 - LG2: 原本にソースの本文（プログラム・JCL・SQL の行の形）が写っている。一式と突き合わせる確かめは
   tools/legacy_scan.py（--source）で行う。ここは形で見るので、ソースが無い所（CI）でも回る
-- LG3: 現行仕様書の行の根拠の誤り（根拠が無い・資産一覧に無い資産・行の範囲がファイルの外・根拠なしなのに問合せが無い）
+- LG3: 現行仕様書の行の根拠の誤り（根拠が無い・資産一覧に無い資産・行の範囲がファイルの外・根拠なしなのに問合せが無い）と、
+  根拠の行の範囲が広すぎる行（LG3.広い。目安は templates/standards/tailoring-defaults.yaml の legacy_evidence）
 - LG4: 復元の対象の資産に、根拠に引く行も、復元しない理由も無い
 """
 from __future__ import annotations
@@ -11,6 +12,8 @@ from __future__ import annotations
 import re
 
 import yaml
+
+import tailor
 
 ASSETS = "docs/01-requirements/00-input/legacy-assets.yaml"
 SPEC = "docs/01-requirements/00-input/legacy-spec.yaml"
@@ -29,6 +32,8 @@ CODE_SHAPES = [re.compile(p, re.M) for p in (
 TOOL_KEYS = {"name", "file", "calls", "called_by", "auto_note"}   # 道具が名前とパスだけを書く項目
 EVIDENCE_KEYS = ("items", "dictionary", "behaviors")   # 現行仕様書の、根拠を持つ並び
 SCOPE_TYPES = ("プログラム", "JCL", "画面")   # 復元の対象にする資産の種類（コピー句と DDL はデータ項目の辞書の根拠に引く）
+# 根拠の行の範囲の目安。テーラリングの初期値の表の legacy_evidence が勝つ
+WIDE = {"max_percent": 50, "max_lines": 40, "min_lines": 10}
 
 
 def load(root, rel: str) -> dict:
@@ -83,6 +88,34 @@ def evidences(row: dict) -> list[dict]:
     return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
 
 
+def limits(root) -> dict:
+    v = tailor.table(root).get("legacy_evidence")
+    return {**WIDE, **(v if isinstance(v, dict) else {})}
+
+
+def wide_evidence(row: dict, by_id: dict[str, dict], lim: dict) -> dict[str, tuple[int, int]]:
+    """1 行の根拠が広すぎる資産 → (引いた行数, 資産の行数)。
+
+    1 根拠が max_lines 行を超えるか、同じ資産の根拠を合わせて min_lines 行を超えて資産の max_percent % を超える。
+    """
+    cited: dict[str, set[int]] = {}
+    longest: dict[str, int] = {}
+    for e in evidences(row):
+        aid, got = s(e.get("asset")), line_range(e.get("lines"))
+        total = int((by_id.get(aid) or {}).get("lines") or 0)
+        if not got or not total:
+            continue
+        a, b = got[0], min(got[1], total)   # ファイルの外は別の LG3
+        cited.setdefault(aid, set()).update(range(a, b + 1))
+        longest[aid] = max(longest.get(aid, 0), b - a + 1)
+    out = {}
+    for aid, lines in cited.items():
+        total, n = int(by_id[aid]["lines"]), len(lines)
+        if longest[aid] > lim["max_lines"] or (n > lim["min_lines"] and n * 100 > total * lim["max_percent"]):
+            out[aid] = (n, total)
+    return out
+
+
 def spec_rows(spec: dict) -> list[dict]:
     return [x for key in EVIDENCE_KEYS for x in rows(spec, key)]
 
@@ -97,7 +130,8 @@ def excluded(spec: dict) -> dict[str, str]:
     return {s(x.get("asset")): s(x.get("reason")) for x in rows(spec, "not_restored") if s(x.get("reason"))}
 
 
-def check_spec(assets: dict, spec: dict, rep) -> None:
+def check_spec(assets: dict, spec: dict, rep, lim: dict | None = None) -> None:
+    lim = lim or WIDE
     by_id = {s(x.get("id")): x for x in rows(assets)}
     seen: set[str] = set()
     for key in EVIDENCE_KEYS:
@@ -121,6 +155,8 @@ def check_spec(assets: dict, spec: dict, rep) -> None:
                     rep.err("LG3", SPEC, f"{label}: 根拠の行の範囲「{s(e.get('lines'))}」が読めない（例: 21-25）")
                 elif got[1] > int(asset.get("lines") or 0):
                     rep.err("LG3", SPEC, f"{label}: 根拠の行 {got[0]}-{got[1]} が {aid} の {asset.get('lines') or 0} 行の外")
+            for aid, (cnt, total) in wide_evidence(x, by_id, lim).items():
+                rep.warn("LG3.広い", SPEC, f"{label}: 根拠の行の範囲が広い（{aid} の {total} 行のうち {cnt} 行）。その文の元になる行だけを指す")
     if not rows(spec):
         return
     skip = excluded(spec)
@@ -137,7 +173,7 @@ def check(repo, rep) -> None:
         if not s(x.get("business")):
             rep.warn("LG1", ASSETS, f"{s(x.get('id'))}（{s(x.get('name'))}）に業務の名前も unknown も無い")
     spec = load(repo.root, SPEC)
-    check_spec(assets, spec, rep)
+    check_spec(assets, spec, rep, limits(repo.root))
     for rel, doc in ((ASSETS, assets), (SPEC, spec)):
         for where, text in walk(doc):
             if looks_like_code(text):

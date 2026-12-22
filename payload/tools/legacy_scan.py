@@ -226,14 +226,19 @@ def effective_lines(text: str, kind: str) -> set[int]:
     return out
 
 
-def coverage(source: pathlib.Path, assets: dict, spec: dict) -> list[dict]:
-    """復元の対象の資産ごとの {asset, name, total, covered, uncovered_rate, missing_file}。復元しない理由のある資産は入れない。"""
+def coverage(source: pathlib.Path, assets: dict, spec: dict, lim: dict | None = None) -> list[dict]:
+    """復元の対象の資産ごとの {asset, name, total, covered, uncovered_rate, missing_file}。復元しない理由のある資産は入れない。
+
+    広すぎる根拠（legacy.wide_evidence）は覆った行に数えない（ファイル全体を引いて率を 0% にできないように）。
+    """
+    by_id = {legacy.s(x.get("id")): x for x in legacy.rows(assets)}
     skip = legacy.excluded(spec)
     ranges: dict[str, list[tuple[int, int]]] = {}
     for row in legacy.spec_rows(spec):
+        skip_wide = legacy.wide_evidence(row, by_id, lim or legacy.WIDE)
         for e in legacy.evidences(row):
             got = legacy.line_range(e.get("lines"))
-            if got:
+            if got and legacy.s(e.get("asset")) not in skip_wide:
                 ranges.setdefault(legacy.s(e.get("asset")), []).append(got)
     out = []
     for x in legacy.in_scope(assets):
@@ -287,8 +292,8 @@ def run_coverage(root: pathlib.Path, source: pathlib.Path, write: bool) -> int:
     if not legacy.rows(assets):
         print(f"legacy_scan: {legacy.ASSETS} が無い。先に --write で現行資産一覧を作る", file=sys.stderr)
         return 1
-    rows = coverage(source, assets, spec)
-    print(f"legacy_scan: 復元していない行の率（注記と空の行を除く）。全体 {overall(rows) if rows else 0}%・対象 {len(rows)} 資産・復元しない資産 {len(legacy.excluded(spec))} 件")
+    rows = coverage(source, assets, spec, legacy.limits(root))
+    print(f"legacy_scan: 復元していない行の率（注記と空の行・広すぎる根拠を除く）。全体 {overall(rows) if rows else 0}%・対象 {len(rows)} 資産・復元しない資産 {len(legacy.excluded(spec))} 件")
     for r in rows:
         if r.get("missing_file"):
             print(f"- {r['asset']} {r['name']}: 一式にファイルが無い")

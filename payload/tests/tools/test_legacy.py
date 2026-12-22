@@ -67,6 +67,23 @@ dictionary:
     assert not [c for c, _ in got if c == "LG4"]   # LA-001・LA-002 は根拠に引かれ、LA-003 は移さない、コピー句と足りない資産は対象外
 
 
+def test_根拠の範囲が広すぎれば_LG3_分けて引いても合わせて数える(tmp_path):
+    got = codes(tmp_path, {ASSETS: THREE, SPEC: """items:
+  - {id: LS-001, statement: 全体, evidence: [{asset: LA-001, lines: '1-33'}]}
+  - {id: LS-002, statement: 分けて全体, evidence: [{asset: LA-001, lines: '1-10'}, {asset: LA-001, lines: '11-20'}]}
+  - {id: LS-003, statement: 狭い, evidence: [{asset: LA-001, lines: '27-29'}]}
+  - {id: LS-004, statement: 短いファイルは全部でよい, evidence: [{asset: LA-004, lines: '1-5'}, {asset: LA-002, lines: '1-8'}]}
+"""})
+    wide = [m for c, m in got if c == "LG3"]
+    assert [m.split(":")[0] for m in wide] == ["LS-001", "LS-002"] and "33 行のうち 33 行" in wide[0]
+
+
+def test_根拠の範囲の目安は案件の初期値の表が勝つ(tmp_path):
+    got = codes(tmp_path, {ASSETS: THREE, "templates/standards/tailoring-defaults.yaml": "legacy_evidence: {max_lines: 2}\n",
+                           SPEC: "items:\n  - {id: LS-001, statement: 3 行, evidence: [{asset: LA-001, lines: '27-29'}]}\n"})
+    assert [c for c, _ in got if c == "LG3"] == ["LG3"]
+
+
 def test_対象の資産に行も理由も無ければ_LG4_理由があれば出ない(tmp_path):
     spec = "items:\n  - {id: LS-001, statement: 値引く, evidence: [{asset: LA-001, lines: '27'}]}\n"
     (tmp_path / "a").mkdir()

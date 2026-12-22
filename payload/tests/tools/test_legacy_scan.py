@@ -79,7 +79,10 @@ def test_復元していない行の率(tmp_path, capsys):
     assert legacy_scan.main(["--root", str(root), "--source", str(src), "--write"]) == 0
     ids = {x["name"]: x["id"] for x in yaml.safe_load((root / legacy_scan.OUT).read_text(encoding="utf-8"))["items"]}
     spec = {"items": [{"id": "LS-001", "statement": "値引く", "evidence": [{"asset": ids["ORD001"], "lines": "1-10"}]},
-                      {"id": "LS-002", "statement": "引き当てる", "evidence": [{"asset": ids["ORD002"], "lines": "1-17"}]}],
+                      {"id": "LS-002", "statement": "引き当てる", "evidence": [{"asset": ids["ORD002"], "lines": "1-8"}]},
+                      {"id": "LS-003", "statement": "戻す", "evidence": [{"asset": ids["ORD002"], "lines": "9-17"}]},
+                      {"id": "LS-004", "statement": "全体を引く", "evidence": [{"asset": ids["ORDJ01"], "lines": "1-4"},
+                                                                          {"asset": ids["ORD001"], "lines": "1-33"}]}],
             "not_restored": [{"asset": ids["OLDRPT"], "reason": "使っていない"}]}
     (root / "docs/01-requirements/00-input/legacy-spec.yaml").write_text(yaml.safe_dump(spec, allow_unicode=True), encoding="utf-8")
     capsys.readouterr()
@@ -89,7 +92,8 @@ def test_復元していない行の率(tmp_path, capsys):
     assert set(got) == {"ORD001", "ORD002", "ORDJ01", "STKJ01"}   # 復元しない資産・足りない資産・コピー句は入れない
     assert got["ORD002"]["uncovered_rate"] == 0
     assert got["ORD001"]["total"] == 32 and got["ORD001"]["covered"] == 9   # 3 行目の注記は数えない
-    assert got["ORDJ01"]["uncovered_rate"] == 100 and got["ORDJ01"]["total"] == 3   # //* の行は数えない
+    assert got["ORDJ01"]["uncovered_rate"] == 0 and got["ORDJ01"]["total"] == 3   # //* の行は数えない。短いファイルは全部引いてよい
+    assert got["STKJ01"]["uncovered_rate"] == 100   # ORD001 の 1-33 は広すぎるので、覆った行が 9 のまま
     assert "全体" in out
 
 

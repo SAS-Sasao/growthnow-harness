@@ -450,7 +450,8 @@ def expected_pages(ws) -> int:
                 if not ws.row_dimensions[r].hidden)
     page_h = ((595 if landscape else 842) if not str(ws.page_setup.paperSize) == str(ws.PAPERSIZE_A3)
               else (842 if landscape else 1191)) - 2 * 0.75 * 72
-    return max(1, math.ceil(total * scale / page_h))
+    areas = str(ws.print_area or "").count(",") + 1   # 印刷範囲が複数あれば範囲ごとに別のページ（移行手順書の線表は日ごと）
+    return max(1, math.ceil(total * scale / page_h)) * areas
 
 
 def sheet_copies(path: pathlib.Path, tmp: pathlib.Path) -> list[tuple[str, pathlib.Path, int]]:
@@ -468,6 +469,8 @@ def sheet_copies(path: pathlib.Path, tmp: pathlib.Path) -> list[tuple[str, pathl
             wb = load_workbook(str(path))
         for ws in wb.worksheets:
             ws.sheet_state = "visible" if ws.title == name else "hidden"
+            if ws.title != name and ws.print_area:   # LibreOffice は隠したシートでも印刷範囲があれば出すので外す
+                ws._print_area = type(ws._print_area)()
         wb.active = wb.sheetnames.index(name)
         p = tmp / f"{path.stem}__s{i + 1}.xlsx"
         wb.save(str(p))

@@ -1,0 +1,114 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+items:
+- id: FN-001
+  name: ここに名前を書く
+  kind: 機能   # 機能 / 帳票 / データ / 外部IF
+  br:   # 根拠の業務要件（1 つ以上。多対多）
+  - BR-001
+  description: ここに説明を書く
+  inputs:
+  - ここに入力を書く
+  outputs:
+  - ここに出力を書く
+  rules:
+  - ここに決まりを書く
+  volume: ここに量を書く
+  roles:
+  - ここに使う人を書く
+  exceptions:
+  - ここに例外を書く
+  common:   # 点検表の言葉と書き方が違うときに、どの項目を満たすかを書く（任意）
+  - CF-17
+  inquiry:   # 画面の有無・分け方が決まらないときの問合せ・未決（question も可）
+  - INQ-001
+- id: FN-002
+  name: ここに名前を書く
+  kind: 帳票
+  br:
+  - BR-001
+  description: ここに説明を書く
+  inputs:
+  - ここに入力を書く
+  outputs:
+  - ここに出力を書く
+  rules:
+  - ここに決まりを書く
+  volume: ここに量を書く
+  roles:
+  - ここに使う人を書く
+  exceptions:
+  - ここに例外を書く
+  common:
+  - CF-17
+  inquiry:
+  - INQ-001
+- id: FN-003
+  name: ここに名前を書く
+  kind: データ
+  br:
+  - BR-001
+  description: ここに説明を書く
+  inputs:
+  - ここに入力を書く
+  outputs:
+  - ここに出力を書く
+  rules:
+  - ここに決まりを書く
+  volume: ここに量を書く
+  roles:
+  - ここに使う人を書く
+  exceptions:
+  - ここに例外を書く
+  common:
+  - CF-17
+  inquiry:
+  - INQ-001
+- id: FN-004
+  name: ここに名前を書く
+  kind: 外部IF
+  br:
+  - BR-001
+  description: ここに説明を書く
+  inputs:
+  - ここに入力を書く
+  outputs:
+  - ここに出力を書く
+  rules:
+  - ここに決まりを書く
+  volume: ここに量を書く
+  roles:
+  - ここに使う人を書く
+  exceptions:
+  - ここに例外を書く
+  common:
+  - CF-17
+  inquiry:
+  - INQ-001
+screens:   # 想定の画面一覧
+- id: SC-01
+  name: ここに名前を書く
+  label: ここに短い名前を書く   # 任意。20 字以内（図の箱に出す）
+  users:   # 使う人（SH の ID。社外の人も）
+  - SH-01
+  purpose: ここに目的を書く   # 文に ID（FN・SH・INQ）を書かない。つながりは下の項目で持つ
+  type: 登録・更新   # メニュー / 検索と一覧 / 照会 / 登録・更新 / 承認 / 帳票の出力 / ダッシュボード / マスタの保守 /
+  device:   # PC / スマートフォン / タブレット（複数可）
+  - PC
+  functions:   # この画面で使う機能（kind 機能の FN）
+  - FN-001
+  to: []   # 遷移先の画面。書けば画面の遷移図に実線で出る。[] は「遷移なし」
+  fn: FN-001   # 旧: kind 画面の FN（移し終えたら外す。下の「種類『画面』の廃止」）
+  bp:   # 使われる業務
+  - BP-01
+  status: 想定   # 要件定義の段は「想定」。設計で確定する
+  source:
+  - RFP-001
+  inquiry: []
+screens_excluded:   # 共通の画面の点検表（templates/checklists/common-screens.yaml）で「要らない」とした項目と理由
+- id: CS-08
+  reason: ここに理由を書く
+functions_excluded:   # 要らないとした項目。理由と、決めた問合せ（任意）を書く。次から点検も提案もしない
+- id: CF-17
+  reason: ここに理由を書く
+  inquiry:
+  - INQ-001

@@ -63,6 +63,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import doc_layout as DL  # noqa: E402
 import doc_style as ST  # noqa: E402
+import tailor  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 SAMPLE = HERE / "templates/sheets/sample-wbs.yaml"
@@ -270,7 +271,8 @@ def files_of(ref: dict) -> tuple[str, str]:
 
 
 def check_docs(plan: dict, catalog: dict | None = None, root: pathlib.Path | None = None) -> list[tuple[str, str, str]]:
-    """成果物の行の文書の検査: W7 文書 ID・章が目録に無い / W8 作らない（廃止の）文書の行 / W9 生成の後にファイルが無い。
+    """成果物の行の文書の検査: W7 文書 ID・章が目録に無い / W8 作らない文書（廃止・テーラリング）の行と、内部管理の文書の客先の作業 /
+    W9 生成の後にファイルが無い。
     W9 は、一度でも生成した案件（deliverables/ にファイルがある）で、作成の作業（最初の作業）が終わった行だけを見る。"""
     wbs = plan.get("wbs") if isinstance(plan, dict) else None
     if not isinstance(wbs, dict):
@@ -292,6 +294,14 @@ def check_docs(plan: dict, catalog: dict | None = None, root: pathlib.Path | Non
         if _s(d.get("status")) == "廃止":
             out.append(("warn", "W8", f"{where}: {ref['doc']} は作らない文書（目録で廃止）。行を消すか、作る文書に直す"))
             continue
+        if tailor.excluded(d):
+            out.append(("warn", "W8", f"{where}: {ref['doc']} はテーラリングで「{tailor.info(d)['create']}」とした文書。行を消すか、テーラリングを直す"))
+            continue
+        if tailor.info(d).get("show") == "内部管理":
+            customer = [x["step"] for x in expand(it, wbs) if x["step"].startswith("客先")]
+            if customer:
+                out.append(("warn", "W8", f"{where}: {ref['doc']} は内部管理の文書なのに、客先の作業（{'・'.join(customer)}）がある。"
+                                          "steps から外すか、テーラリングの顧客提示を直す"))
         if not rendered or ref["problems"]:
             continue
         leaves = expand(it, wbs)
@@ -952,6 +962,42 @@ def _grad(top: str, bottom: str):
                                          Stop(Color(rgb=bottom), 0.501), Stop(Color(rgb=bottom), 1)))
 
 
+# ---------------------------------------------------------------- 線表の条件（WBS は日の升。移行手順書 runbook_sheet.py は分の升）
+def timeline_exprs(head: str, ps: str, pe: str, as_: str, ae: str, unit_min: int | None = None) -> tuple[str, str, str, str]:
+    """升が (予定, 実績, 予定の終了を過ぎた実績, 未完で超過) かの式。head は升の始まりの日付（時刻）の参照。
+    unit_min が無ければ 1 升 = 1 日（終了の日を含む。今は TODAY()）、あれば 1 升 = unit_min 分（終了の時刻は含まない。今は NOW()）。"""
+    have = f"ISNUMBER({ps}),ISNUMBER({pe})"
+    if unit_min is None:
+        plan = f"AND({have},{head}>={ps},{head}<={pe})"
+        act = f"AND(ISNUMBER({as_}),{head}>={as_},{head}<=IF(ISNUMBER({ae}),{ae},TODAY()))"
+        late = f"AND({act},ISNUMBER({pe}),{head}>{pe})"
+        over = f"AND(ISNUMBER({pe}),NOT(ISNUMBER({ae})),{head}>{pe},{head}<=TODAY())"
+        return plan, act, late, over
+    end = f"({head}+{unit_min}/1440)"
+    eps = "1/86400"   # 日付の小数の誤差
+    plan = f"AND({have},{head}<{pe}-{eps},{end}>{ps}+{eps})"
+    act = f"AND(ISNUMBER({as_}),{head}<IF(ISNUMBER({ae}),{ae},NOW())-{eps},{end}>{as_}+{eps})"
+    late = f"AND({act},ISNUMBER({pe}),{head}>={pe}-{eps})"
+    over = f"AND(ISNUMBER({pe}),NOT(ISNUMBER({ae})),{head}>={pe}-{eps},{head}<=NOW())"
+    return plan, act, late, over
+
+
+def timeline_rules(plan: str, act: str, late: str, over: str, st: str, statuses: list[tuple[str, int]]) -> list[tuple[str, str]]:
+    """(式, 塗りの名前) を強い順に。statuses は (状況の値, 色の番号〈STATUSES の番号〉)。"""
+    rules = [(f"AND({over},{late})", "over_late"), (late, "late"), (over, "over")]
+    for name, i in statuses:   # 状況ごとの色（指摘 138 b）。未着手（と一覧に無い状況）は下の既定の規則
+        is_st = f'{st}="{name}"'
+        rules += [(f"AND({is_st},{plan},{act})", f"plan_act{i}"), (f"AND({is_st},{plan})", f"plan{i}"), (f"AND({is_st},{act})", f"act{i}")]
+    rules += [(f"AND({plan},{act})", "plan_act0"), (plan, "plan0"), (act, "act0")]
+    return rules
+
+
+def add_timeline(ws, body: str, rules: list[tuple[str, str]]) -> None:
+    from openpyxl.formatting.rule import Rule
+    for f, key in rules:
+        ws.conditional_formatting.add(body, Rule(type="expression", formula=[f], stopIfTrue=True, dxf=dxf(key)))
+
+
 def gantt(ws, days: list[dt.date], last: int, spare: int, sh: dict) -> None:
     from openpyxl.formatting.rule import Rule
     from openpyxl.styles import Alignment, PatternFill
@@ -993,18 +1039,9 @@ def gantt(ws, days: list[dt.date], last: int, spare: int, sh: dict) -> None:
     body = f"{get_column_letter(G0)}{FIRST}:{get_column_letter(lastc)}{spare}"
     day = f"{get_column_letter(G0)}${HEAD}"
     ps, pe, as_, ae = (f"${L(k)}{FIRST}" for k in ("ps", "pe", "as", "ae"))
-    plan = f"AND(ISNUMBER({ps}),ISNUMBER({pe}),{day}>={ps},{day}<={pe})"
-    act = f"AND(ISNUMBER({as_}),{day}>={as_},{day}<=IF(ISNUMBER({ae}),{ae},TODAY()))"
-    late = f"AND({act},ISNUMBER({pe}),{day}>{pe})"
-    over = f"AND(ISNUMBER({pe}),NOT(ISNUMBER({ae})),{day}>{pe},{day}<=TODAY())"
     st = f"${L('status')}{FIRST}"
-    rules = [(f"AND({over},{late})", "over_late"), (late, "late"), (over, "over")]
-    for i, name in enumerate(STATUSES[1:], 1):   # 状況ごとの色（指摘 138 b）。未着手（と一覧に無い状況）は下の既定の規則
-        is_st = f'{st}="{name}"'
-        rules += [(f"AND({is_st},{plan},{act})", f"plan_act{i}"), (f"AND({is_st},{plan})", f"plan{i}"), (f"AND({is_st},{act})", f"act{i}")]
-    rules += [(f"AND({plan},{act})", "plan_act0"), (plan, "plan0"), (act, "act0")]
-    for f, key in rules:
-        ws.conditional_formatting.add(body, Rule(type="expression", formula=[f], stopIfTrue=True, dxf=dxf(key)))
+    plan, act, late, over = timeline_exprs(day, ps, pe, as_, ae)
+    add_timeline(ws, body, timeline_rules(plan, act, late, over, st, [(name, i) for i, name in enumerate(STATUSES[1:], 1)]))
     ws.conditional_formatting.add(rng, Rule(type="expression", formula=[f"{day}=TODAY()"], stopIfTrue=True, dxf=dxf("today")))
     ws.conditional_formatting.add(rng, Rule(type="expression", formula=[f"OR(WEEKDAY({day},2)>5,COUNTIF({NAME_HOLIDAYS},{day})>0)"],
                                             dxf=dxf("off")))
@@ -1590,7 +1627,7 @@ def dxf(key: str):
     return DifferentialStyle(fill=f, font=font)
 
 
-def legend(ws, first: int, widths: list[float]) -> int:
+def legend(ws, first: int, widths: list[float], groups: list | None = None) -> int:
     """色の凡例（見出しの上の行。固定の範囲に入るので、スクロールしても見え、印刷の各ページにも出る）。
     1 行 1 組: 左に組の名前、右に色の札（色で塗ったセルの中に意味の字）を並べる。札は入る幅だけセルを結合し、白い縦の線で区切る。
     widths = 左の表の列の幅（見える列だけ）。置けなかった項目の数を返す。"""
@@ -1599,7 +1636,7 @@ def legend(ws, first: int, widths: list[float]) -> int:
     gap = Side(style="thick", color=_argb("white"))
     ratio = sz / 11
     left = 0
-    for n, (group, items) in enumerate(LEGEND):
+    for n, (group, items) in enumerate(groups or LEGEND):
         r = first + n
         col = 1
 

@@ -332,3 +332,80 @@ def test_短い名前を作れない長い課題と_取り込みの後に残る_
     pr = next(line for line in md.splitlines() if line.startswith("- 案のまま残したもの"))
     assert "反映先（reflected_to）がまだ無い回答済の問合せ INQ-001（spec_check C1" in pr
     assert f"影響先（affects）が空の決定 {plan['decisions'][0]['key']}（spec_check C2" in pr
+
+
+def test_客先向けと社内用の_2_つの一覧から回答を取り込み_知らないシートと振り分けの違いは知らせる(tmp_path):
+    pytest.importorskip("openpyxl")
+    import openpyxl
+    import inquiries as INQ
+    import render
+    root = _root(tmp_path)
+    p = root / IK.FILES["inq"]
+    t = p.read_text(encoding="utf-8").replace("  - id: INQ-001\n", "  - id: INQ-001\n    answer_by: 顧客\n    needed_by: 提案\n", 1)
+    p.write_text(t.replace("  - id: INQ-002\n", "  - id: INQ-002\n    answer_by: 内部\n    needed_by: 提案\n", 1), encoding="utf-8")
+    d = root / IK.INCOMING / "inquiries"
+    d.mkdir(parents=True)
+    client, inner = d / "DOC-P11_問合せ一覧.xlsx", d / "_DOC-P11_内部問合せ一覧.xlsx"
+    doc = yaml.safe_load(p.read_text(encoding="utf-8"))
+    render.inquiries_xlsx(INQ.client_view(doc), client)
+    render.inquiries_xlsx({"items": [r for r in doc["items"] if INQ.is_internal(r)]}, inner, title="内部回答")
+
+    def write(path, inq, text, side=None):
+        wb = openpyxl.load_workbook(path)
+        ws = wb.worksheets[0]
+        head = {c.value: c.column for c in ws[1] if c.value}
+        assert {"回答の要る時期", "回答する側"} <= set(head)
+        r = next(r for r in range(2, ws.max_row + 1) if ws.cell(row=r, column=head["ID"]).value == inq)
+        ws.cell(row=r, column=head["回答"], value=text)
+        ws.cell(row=r, column=head["回答日"], value=dt.datetime(2027, 2, 3))
+        if side:
+            ws.cell(row=r, column=head["回答する側"], value=side)
+        return wb
+
+    wb = write(client, "INQ-001", "案のとおり。")
+    assert wb.sheetnames[0] == "問合せ一覧"
+    ids = [wb.worksheets[0].cell(row=r, column=1).value for r in range(2, wb.worksheets[0].max_row + 1)]
+    assert "INQ-001" in ids and "INQ-002" not in ids                          # 客先向けに内部の行は無い
+    wb.create_sheet("客先のメモ")["A1"] = "自由に書いた"
+    wb.save(client)
+    wb = write(inner, "INQ-002", "開発側で決めた。", side="顧客")
+    assert wb.sheetnames[0] == "内部回答"
+    wb.save(inner)
+    assert IK.main(["--root", str(root), "--today", "2027-02-06"]) == 0
+    plan = json.loads((root / IK.PLAN_DIR / "plan.json").read_text(encoding="utf-8"))
+    ans = {a["inq"]: a for a in plan["answers"]}
+    assert ans["INQ-001"]["status"] == "ok" and ans["INQ-002"]["status"] == "ok"
+    notes = "\n".join(plan["notices"])
+    assert "「客先のメモ」" in notes and "「回答する側」が原本と違う" in notes and "客先が列" not in notes
+    assert not any("Excel に無い行" in n for n in plan["notices"])          # 客先向けに内部の行が、社内用に客先の行が無くても数えない
+
+
+def test_2_つのシートに同じ_ID_の回答があれば_2_件目は確かめる(tmp_path):
+    pytest.importorskip("openpyxl")
+    import openpyxl
+    root = _root(tmp_path)
+    d = root / IK.INCOMING / "inquiries"
+    d.mkdir(parents=True)
+    wb = openpyxl.Workbook()
+    for n, (title, text) in enumerate((("問合せ一覧", "案のとおり。"), ("内部回答", "別の案にする。"))):
+        ws = wb.active if n == 0 else wb.create_sheet()
+        ws.title = title
+        ws.append(["ID", "回答", "回答日"])
+        ws.append(["INQ-001", text, dt.datetime(2027, 2, 3)])
+    wb.save(d / "回答.xlsx")
+    assert IK.main(["--root", str(root), "--today", "2027-02-06"]) == 0
+    plan = json.loads((root / IK.PLAN_DIR / "plan.json").read_text(encoding="utf-8"))
+    a, b = [x for x in plan["answers"] if x["inq"] == "INQ-001"]
+    assert a["status"] == "ok" and b["status"] == "confirm" and "「内部回答」" in b["from"]["where"]
+    assert "の「問合せ一覧」 の 2 行目 にもある" in b["note"]
+
+
+def test_作り直しの前後の比べは_Pages_に出さない文書も見る(tmp_path):
+    for rel in ("20-requirements/_DOC-R04_x.html", "_trace.html", "_incoming/a.txt", "10-pm/_review/b.xlsx"):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("1", encoding="utf-8")
+    before = IK.hashes(tmp_path)
+    assert list(before) == ["20-requirements/_DOC-R04_x.html"]
+    got = IK.compare(before, {}, {"DOC-R04": ["docs/a.yaml"]}, {"docs/a.yaml"})
+    assert "20-requirements/_DOC-R04_x.html" in str(got)

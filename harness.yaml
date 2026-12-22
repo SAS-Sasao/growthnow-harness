@@ -14,7 +14,7 @@ placeholders:
   REPO: リポジトリ名（owner/name）
   REPO_NAME: リポジトリ名（name だけ）
   CUSTOMER: 発注元の呼び方（記号可）
-  PROJECT_TYPE: standard | migration
+  PROJECT_TYPE: standard | migration     # 混在は migration。まとまりごとの種別は project.yaml の scopes、データ移行は data_migration
   CREATED: 作った日（YYYY-MM-DD）
   INFRA_REPO: インフラのリポジトリ（owner/name。作らないときは空）
 

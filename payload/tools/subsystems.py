@@ -34,6 +34,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import req_model as RM  # noqa: E402
+import tailor  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 COMMON = "共通"
@@ -243,7 +244,7 @@ def html_name(d: dict) -> str:
     """render.file_stem と同じ規則のファイル名（同じ工程のフォルダの中なので名前だけで張れる）。"""
     name = _s(d.get("file_name") or re.sub(r"（.*?）|\(.*?\)", "", _s(d.get("name"))))
     name = re.sub(r'[\\/:*?"<>|\s]+', "", name) or "文書"
-    return f"{d['id']}_{name}.html"
+    return f"{'' if tailor.published(d) else '_'}{d['id']}_{name}.html"
 
 
 def _link(d: dict, text: str, part: str | None = None) -> str:
@@ -262,7 +263,7 @@ def expand(catalog: dict, parts: dict, srcs: dict) -> tuple[dict, dict, dict]:
     parts = dict(parts)
     for d in catalog.get("documents") or []:
         sp = d.get("split") if isinstance(d.get("split"), dict) else None
-        if not sp or d.get("status") == "廃止":
+        if not sp or d.get("status") == "廃止" or tailor.excluded(d):
             docs.append(d)
             continue
         row_parts = [str(x) for x in sp.get("rows") or []]

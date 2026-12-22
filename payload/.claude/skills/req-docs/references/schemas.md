@@ -76,6 +76,71 @@ items:
 - 担当は自分の文書から候補を `inquiry: [C-FR-01]` と指してよい
 - リードは段の終わりに `uv run python tools/inquiries.py merge`（番号を振って問合せ一覧に足し、`C-` の参照を `INQ-` に置き換え、候補のファイルを消す）→ `uv run python tools/inquiries.py link`（問合せ・未決の `blocks` と、行の `inquiry`・`question` を両方向にそろえる）の順に回す
 - 検査の B1 は、両方向がそろっていない対応を警告する
+- 回答の要る時期と回答する側の振り分け: `uv run python tools/inquiries.py triage`（答えがまだの問合せの初期値の案。`--apply` で書いていない行にだけ書く）。決めるのは人で、提案までに要る重大な未決は `needed_by: 提案`、開発側の中で答えられるものは `answer_by: 内部` に直す。内部の問合せは客先向けの成果物（P11・R01・R02 などの HTML・Excel・PowerPoint）に出さない。社内用の別ファイル `_DOC-P11_内部問合せ一覧.xlsx`（名前が `_` で始まるので Pages に出ない。客先に渡さない）に出る。取込（`tools/intake.py`）はどちらのファイルの回答も読む。客先向けの生成物では、他の文書から引いた内部の問合せの ID も「社内確認中」にする。客先向けの生成物や Pages に内部の行か ID が出ていると `spec_check.py` の Q5 がエラーにする（手で直した成果物や古い生成物を含む）
+
+## phases.yaml（フェーズ完了台帳 DOC-P16。`docs/00-project/`）
+
+`tools/phase_close.py init` が大日程（`plan.yaml` の `master_schedule.phases` の `id`・`name`・`gate`）から作る。`check PH-n [--pr N] --apply` がフェーズゲートの記録・PR・未回答の問合せ・残る課題・WBS の作業を確かめて書き、すべて満たせば状態を承認待ちにする。数える問合せは、そのフェーズまでに答えが要るもの（`needed_by` が先。無ければ段が要件・見積もりは要件定義、ほかは設計。フェーズはゲートの種類、無ければ大日程の並びで当てる）。承認は人が行い、`approve PH-n --by 会議体` で記録する（承認で基準を取る。AI の判断で打たない）。`approve` は条件を承認の時点の原本で確かめ直す。基準の commit は squash のマージ後も残るように main にあるもの（HEAD と main の分かれ目）を書くので、成果物の PR をマージして main を取り込んでから打つ。
+
+```yaml
+meta: {title: フェーズ完了台帳, renders_to: [{doc: DOC-P16, part: "1"}, {doc: DOC-P16, part: "2"}]}
+phases:
+  - id: PH-2                 # 大日程のフェーズの ID
+    name: 要件定義
+    status: 実施中           # 未着手 / 実施中 / 承認待ち / 承認済
+    gate: req/v1             # フェーズゲート（無ければ空）
+    plan_start: "2027-03"    # 大日程の写し（check が更新する。承認の後は基準として変えない）
+    plan_end: "2027-05"
+    actual_start: ""         # WBS の作業の実績から
+    actual_end: ""
+    approver: ""             # 承認する会議体（人が書く）
+    approved_by: ""          # approve が書く
+    approved_on: ""
+    pr: ""
+    open_inquiries: ""       # check が書く数
+    open_issues: ""
+    baseline_on: ""          # 基準を取った日（approve が書く）
+    baseline_commit: ""
+    report: ""               # フェーズ完了の報告へのリンク（人が書く）
+conditions:
+  - id: PH-2-C1              # 行は複数行で書く（道具が値を書き換えるため）
+    phase: PH-2
+    check: ゲートの記録
+    text: フェーズゲートを通した記録がある
+    result: 未確認
+    evidence: ""
+  # check は ゲートの記録 / PR / 問合せ / 課題 / WBS。書かない行は人が確かめて result を書く
+  # result は 満たす / 満たさない / 未確認 / 対象外
+```
+
+## migration-runbook.yaml（移行手順書 DOC-P06。`docs/01-requirements/04-plan/`）
+
+全種別で作る（初期データの投入・本番の切り替え・リリースの手順）。`tools/runbook_sheet.py init` が移行計画の切り替え（`cutover`）と切り戻し（`fallback`）から下書きを起こす（移行計画が無ければ手で書く）。Excel のシートは、作業のルール・タイムチャート・手順・判定の時刻と戻る期限・連絡先。「タイムチャート」と「手順」は同じ行から作る。線表は予定と実績のある日と、その次の日の升を持つ（予定より遅れた実績も線表に出る。それより後の日は原本に実績を書いて作り直すと出る）。印刷は A3 横に、予定か原本の実績のある日ごとに 1 ページ（次の日に予定が無ければ次の日の 6 時まで）。当日の実績の時刻と結果は Excel の「手順」のシートに書く。Excel は作り直すと原本から作り直すので、作り直す前に `uv run python tools/runbook_sheet.py pull --from 当日の.xlsx`（`--dry-run` で確かめてから）で原本の `actual_start`・`actual_end`・`result` に書き戻す（空の欄は原本を消さない。当日の Excel は写しを取って書く）。
+
+```yaml
+meta: {title: 移行手順書, renders_to: [{doc: DOC-P06, part: "1"}, {doc: DOC-P06, part: "2"}, {doc: DOC-P06, part: "3"}, {doc: DOC-P06, part: "4"}, {doc: DOC-P06, part: "5"}]}
+step_minutes: 30             # 線表の 1 升の分（15 / 30 / 60）
+rules: [判断は移行の責任者が行う, 作業の始めと終わりをチャットに書く]   # 作業のルール（連絡・判断・記録）
+steps:
+  - id: MS-01
+    stage: 作業              # 段
+    side: 共通               # 新 / 旧 / 共通
+    content: 取り込みのジョブを流す（コマンド・画面まで具体的に）
+    who: [SH-18]
+    needs: []                # 前提の手順 ID
+    plan_start: "2028-01-09 08:00"   # "YYYY-MM-DD HH:MM"
+    plan_end: "2028-01-09 12:00"
+    actual_start: ""
+    actual_end: ""
+    success: 件数の差が 0    # 成功の条件
+    check: 取り込みの件数の一覧を見る   # 確かめ方（見る所）
+    on_fail: MR-01           # 失敗のときの対応（切り戻しの手順 ID）
+    result: ""               # 済 / 中断 / 切り戻し
+    mark: ""                 # 判定の時刻 / 戻る期限 / 判定の時刻と戻る期限
+rollback: []                 # 切り戻しの手順（steps と同じ欄）
+contacts:
+  - {who: [SH-16], role: 移行の責任者, means: 電話}
+```
 
 ## intake.yaml（入力の整理表）
 
@@ -186,6 +251,8 @@ items:
     proposal: 保留にし、与信の担当が承認したら確定する
     blocks: [FN-002]                 # 答えが無いと止まる要件の ID
     stage: 設計                      # 要件（設計チームの入口の確かめ spec_check --ready design で一覧に出す。任意の要件のタグ req/vN は止める）/ 設計（設計のタグ spec/vN を止める）/ 見積もり
+    needed_by: 要件定義              # 回答の要る時期: 提案 / 要件定義 / 設計（工数や要件が変わるものは要件定義まで）。tools/inquiries.py triage が初期値を出し、人が決める
+    answer_by: 顧客                  # 回答する側: 内部（開発側の中で答える）/ 顧客。内部の行は客先向けの成果物に出さず、社内用の別ファイルに出る。人が決める
     due: TBD
     status: 下書き                   # 下書き / 送付済 / 回答済 / 反映済 / 仮置き
     answer: {source: "", text: "", answered_on: "", by: ""}   # by: 回答者（SH の ID か言葉）。問合せ一覧の Excel の回答日・回答者の列。客先が Excel に書いて返したものは /doc-import（tools/intake.py）が戻す

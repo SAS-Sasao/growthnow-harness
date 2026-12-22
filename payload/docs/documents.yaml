@@ -28,6 +28,9 @@
 # - layout: 体裁（tools/doc_layout.py の先頭のとおり）。案件で変えるときは docs/templates/templates.yaml に同じ id で layout を書く
 # - status: 成果物一覧の状態を手で決めるとき（レビュー中・廃止）。書かなければ自動（未着手・作成中・承認済）
 # - formerly: 前の ID。原本の meta.renders_to が前の ID を指していても、この文書として読む（spec_check の M4 が書き換えを促す）
+# - pages: Pages に出すかの既定（出す / 出さない。書かなければ出す）。案件のテーラリング（docs/00-project/tailoring.yaml）の値があればそれが勝つ。
+#   出さない文書はファイル名を _ で始め、tools/build_pages.py が除く（成果物一覧と関連の図には出す）。audience: 社内 の文書は「出さない」で固定する。
+#   提案書（DOC-P04）は出さない（templates/standards/tailoring-defaults.yaml）
 # - split: サブシステムごとに分けて作る（tools/subsystems.py）。overview（全体の版の 0 章の名前）・rows（サブシステム別の版で行を絞る章）・
 #   whole_figures（サブシステム別の版では出さない図の章）。原本に subsystems が無ければ 1 冊のまま
 # - legend: 成果物 ID の付け方と成果物一覧の凡例。成果物一覧（Excel の「凡例」シートと index.html）はここから出す
@@ -92,6 +95,11 @@ legend:
     最終の生成日: 元の YAML の最終の変更日（コミット前は今日）
     外部の番号: refs（発注元の成果物一覧の番号など）
     ファイル: deliverables/ の下のファイル（工程のフォルダ 00-common・10-pm・20-requirements・30-design・40-test・50-build・60-infra）
+    作成の要否: 作成する / 作成しない / ほかで代える（案件のテーラリングの値。作らない文書は行と理由を残し、ファイルは作らない）
+    顧客提示: 顧客提示（発注元に見せて確認を受ける）/ 内部管理（開発側の中で使う）
+    Pages: 出す / 出さない（公開する頁に載せるか。出さない文書はファイル名の先頭が _）
+    理由: 作らない・ほかで代える・初期値から変えた理由
+    決めた日: テーラリングで決めた日
   # 成果物の関連の図（成果物一覧と、各スライドの「この成果物の位置づけ」の頁。tools/doc_map.py）の横軸（左から）。
   # letters: 成果物 ID の工程の文字。文書に phase が無いときに使う。phase: 横断 の文書は列に置かず図の下の帯に並べる
   phases:   # 関連の図の横軸（工程の名前。オーナー 2026-12-20）。案件の入力（RFP）は「提案」の列に置く
@@ -107,13 +115,13 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml]
+    .: [decisions.yaml, revisions.yaml, phases.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml]
     01-requests: [requests.yaml, scope.yaml]
     02-business: [stakeholders.yaml, business-requirements.yaml]
     03-system: [functional-requirements.yaml, nonfunctional-requirements.yaml, architecture.yaml, tech-stack.yaml, data-model.yaml]
-    04-plan: [plan.yaml, risks.yaml, estimate.yaml, test-plan.yaml, migration-plan.yaml, infra-policy.yaml]
+    04-plan: [plan.yaml, risks.yaml, estimate.yaml, test-plan.yaml, migration-plan.yaml, migration-runbook.yaml, infra-policy.yaml]
     shared: [inquiries.yaml, glossary.yaml]
   docs/02-design:
     00-architecture: [architecture.yaml, tech-stack.yaml]
@@ -1591,3 +1599,91 @@ documents:
       source_note: "本表は、独立行政法人情報処理推進機構（IPA）「非機能要求グレード 2018 活用シート」（https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/hikinou/ent03-b.html ）を改変したものである。改変: xls を xlsx に変換し、本案件の選択レベルの列と、グレードに対応していない NF のシートを足した。使用条件は「表紙・使用条件」のシートのとおり（原本の使用条件を添付している）。本表についての問い合わせは IPA ではなく、本リポジトリの管理者へ。"
     parts:
       - {part: "1", name: 非機能要件, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml]}
+
+  - id: DOC-P16
+    name: フェーズ完了台帳
+    summary: "フェーズごとの状態・開始と完了の予定と実績・承認と、完了の条件を確かめた結果"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "各フェーズを終えてよいかを確かめた結果と承認を 1 か所に残し、どのフェーズが実施中か、完了して変更管理に移ったかを見えるようにするための台帳である。"
+    readers:
+      - {who: 発注元の PM, why: フェーズの状態と、完了の条件・承認を確かめる}
+      - {who: 開発側の PM とチーム, why: 完了したフェーズの成果物と WBS は変更管理を通して直すことを確かめる}
+    phase: 横断
+    file_name: フェーズ完了台帳
+    stage: 要件定義
+    formats: [xlsx, html]
+    template: 仮の様式（1 行 1 フェーズの台帳と、1 行 1 条件の表）
+    xlsx: phases   # tools/phase_close.py
+    review: false   # 台帳（承認を書き込む）で、客先のレビュー指摘表（DOC-P15）は作らない
+    parts:
+      - part: "1"
+        name: フェーズ
+        lead: "フェーズごとの状態、開始と完了の予定と実績、承認する会議体と承認日を示す。承認で基準を取り、その後の変更は変更管理を通す。"
+        expects: [docs/00-project/phases.yaml]
+        keys: [phases]
+        key_cols: {phases: [id, name, status, plan_start, plan_end, actual_end, approver, approved_on, open_inquiries, open_issues]}
+        figures: []
+        no_figure: "1 行 1 フェーズの台帳。大日程の図は PJ 計画書（DOC-P01）の 1 部にある"
+      - part: "2"
+        name: 完了の条件
+        lead: "フェーズごとの完了の条件と、確かめた結果・根拠を示す。"
+        expects: [docs/00-project/phases.yaml]
+        keys: [conditions]
+        key_cols: {conditions: [id, phase, text, result, evidence]}
+        figures: []
+        no_figure: "1 行 1 条件の表"
+
+  - id: DOC-P06
+    map_group: テストと移行の計画
+    name: 移行手順書
+    summary: "切り替えの当日の手順。時刻の線表と、1 手順ごとの担当・予定と実績の時刻・成功の条件・失敗のときの対応"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "切り替え（初期データの投入・移行・リリース）の当日に、誰が何をどの順に行い、どの時刻に続けるか戻すかを判断するかを 1 つにまとめ、当日の予定と実績を記録するための手順書である。種別とデータ移行の有無に関わらず作る。"
+    readers:
+      - {who: 当日に作業する担当, why: 自分の手順の内容と時刻・前提の手順・確かめ方を知り、実績の時刻と結果を書く}
+      - {who: 発注元と開発側の移行の責任者, why: 判定の時刻に続けるか戻すかを判断する}
+    phase: 要件定義
+    file_name: 移行手順書
+    stage: 要件定義
+    formats: [xlsx, html]
+    template: 仮の様式（時刻の線表と 1 行 1 手順の表。tools/runbook_sheet.py）
+    xlsx: runbook   # tools/runbook_sheet.py
+    review: false   # 当日に書き込む手順書で、客先のレビュー指摘表（DOC-P15）は作らない
+    parts:
+      - part: "1"
+        name: 作業のルール
+        lead: "当日の連絡・判断・記録の決まりを示す。時刻の線表は Excel の「タイムチャート」のシートにある。"
+        expects: [docs/01-requirements/04-plan/migration-runbook.yaml]
+        keys: [rules]
+        figures: []
+        no_figure: "決まりの文"
+      - part: "2"
+        name: 手順
+        lead: "手順を、担当・前提の手順・予定の時刻・成功の条件・確かめ方・失敗のときの対応とあわせて示す。当日の実績の時刻と結果は Excel の「手順」のシートに書く。"
+        expects: [docs/01-requirements/04-plan/migration-runbook.yaml]
+        keys: [steps]
+        key_cols: {steps: [id, stage, side, content, who, needs, plan_start, plan_end, success, check, on_fail]}
+        figures: []
+        no_figure: "1 行 1 手順の表。時刻の線表は Excel の「タイムチャート」のシートにある"
+      - part: "3"
+        name: 判定の時刻と戻る期限
+        lead: "続けるか戻すかを判断する時刻と、戻すと決められる最後の時刻を示す。"
+        expects: [docs/01-requirements/04-plan/migration-runbook.yaml]
+        keys: [steps]
+        rows_with: {steps: mark}   # 目印のある手順だけ
+        key_cols: {steps: [plan_start, mark, content, who, success]}
+        figures: []
+        no_figure: "時刻の順の表"
+      - part: "4"
+        name: 切り戻しの手順
+        lead: "戻すと決めたときの手順を示す。手順の表と同じ書き方にする。"
+        expects: [docs/01-requirements/04-plan/migration-runbook.yaml]
+        keys: [rollback]
+        key_cols: {rollback: [id, side, content, who, needs, success, check]}
+        figures: []
+        no_figure: "1 行 1 手順の表"
+      - part: "5"
+        name: 連絡先
+        lead: "当日の連絡先を、呼び名・役割・連絡の手段で示す。"
+        expects: [docs/01-requirements/04-plan/migration-runbook.yaml]
+        keys: [contacts]
+        figures: []
+        no_figure: "連絡先の表"

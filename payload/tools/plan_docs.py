@@ -609,8 +609,24 @@ def load_checklist(root: pathlib.Path, kind: str) -> dict:
     for base in (pathlib.Path(root), pathlib.Path(__file__).resolve().parent.parent):
         p = base / KINDS[kind]["checklist"]
         if p.exists():
-            return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            return trim_checklist(root, kind, yaml.safe_load(p.read_text(encoding="utf-8")) or {})
     return {}
+
+
+def trim_checklist(root: pathlib.Path, kind: str, cl: dict) -> dict:
+    """テーラリングで移行計画書の節を絞る案件は、その節の記載事項だけを見る（tools/tailor.py）。"""
+    if kind != "migration":
+        return cl
+    import render_forms
+    import tailor
+    doc = next((d for d in render_forms.load_catalog(root)[0].get("documents") or [] if d.get("id") == "DOC-P03"), {})
+    keep = set(tailor.only(doc))
+    if not keep:
+        return cl
+    def mine(it):
+        keys = it.get("keys") or ([it["key"]] if it.get("key") else [])
+        return not keys or any(str(k).split(".")[0] in keep for k in keys)
+    return {**cl, "items": [it for it in cl.get("items") or [] if mine(it)]}
 
 
 def item_filled(doc: dict, it: dict) -> bool:

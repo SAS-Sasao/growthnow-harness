@@ -1,0 +1,33 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: フェーズ完了台帳
+  renders_to:
+  - doc: DOC-P16
+    part: '1'
+  - doc: DOC-P16
+    part: '2'
+phases:
+- id: PH-2   # 大日程のフェーズの ID
+  name: ここに名前を書く
+  status: 実施中   # 未着手 / 実施中 / 承認待ち / 承認済
+  gate: ここにフェーズゲートを書く   # フェーズゲート（無ければ空）
+  plan_start: 2027-03   # 大日程の写し（check が更新する。承認の後は基準として変えない）
+  plan_end: 2027-05
+  actual_start: ''   # WBS の作業の実績から
+  actual_end: ''
+  approver: ''   # 承認する会議体（人が書く）
+  approved_by: ''   # approve が書く
+  approved_on: ''
+  pr: ''
+  open_inquiries: ''   # check が書く数
+  open_issues: ''
+  baseline_on: ''   # 基準を取った日（approve が書く）
+  baseline_commit: ''
+  report: ''   # フェーズ完了の報告へのリンク（人が書く）
+conditions:
+- id: PH-2-C1
+  phase: PH-2
+  check: ここに確かめる対象を書く
+  text: ここに条件を書く
+  result: ここに結果を書く
+  evidence: ''

@@ -480,3 +480,111 @@ def test_改版の記録が読めない_形が違うと_E4_のエラー(tmp_path
     assert "E4" in codes(root)
     (root / "docs/00-project/revisions.yaml").write_text("revisions:\n  - {version: req/v1, summary: 初版}\n", encoding="utf-8")
     assert "E4" not in codes(root)
+
+
+# ---------------------------------------------------------------- 案件種別・scopes・データ移行（Q1〜Q3）
+R2 = "docs/00-project/decisions.yaml"
+
+
+def case_check(tmp_path, body: str, files: dict | None = None, level="warn"):
+    tmp_path.mkdir(exist_ok=True)
+    root = make(tmp_path, {**OK_REQ, "project.yaml": "project:\n" + textwrap.indent(textwrap.dedent(body), "  "), **(files or {})})
+    rep = spec_check.run(root, None, False)
+    return [i for i in rep.items if i["code"] in ("Q1", "Q2", "Q3") and i["level"] == level]
+
+
+def test_案件種別は_standard_か_migration(tmp_path):
+    assert case_check(tmp_path / "a", "project_type: standard\nbusiness: main\n") == []
+    assert case_check(tmp_path / "b", "project_type: \"{{PROJECT_TYPE}}\"\n") == []     # 雛形の置き換え前は言わない
+    assert case_check(tmp_path / "c", "business: main\n") == []                          # 書かない案件は未定
+    got = case_check(tmp_path / "d", "project_type: scratch\n")
+    assert [i["code"] for i in got] == ["Q1"] and "scratch" in got[0]["msg"]
+
+
+def test_混在の_scopes_は種別と根拠を持つ(tmp_path):
+    ok = """
+    project_type: migration
+    scopes:
+      - {area: 受注, type: マイグレ, method: rewrite, data_migration: 有, basis: [RFP-001]}
+      - {area: 分析, type: スクラッチ, basis: [RFP-002]}
+    """
+    assert case_check(tmp_path / "a", ok) == []
+    got = case_check(tmp_path / "b", """
+    project_type: standard
+    scopes:
+      - {area: 受注, type: マイグレ, method: lift, data_migration: なし, basis: [RFP-999]}
+      - {type: 新規}
+    """)
+    text = " / ".join(i["msg"] for i in got)
+    for word in ("method が「lift」", "data_migration が「なし」", "RFP-999", "type が「新規」", "area（まとまりの名前）が無い",
+                 "根拠の RFP の ID", "standard なのに"):
+        assert word in text, word
+    assert {i["code"] for i in got} == {"Q2"}
+    got = case_check(tmp_path / "c", "project_type: migration\nscopes: [{area: 分析, type: スクラッチ, basis: [RFP-001]}]\n")
+    assert ["マイグレのまとまりが無い" in i["msg"] for i in got] == [True]
+
+
+def test_データ移行は有が既定_無は理由を決定の記録に残す(tmp_path):
+    assert case_check(tmp_path / "a", "project_type: standard\n") == []          # 書かなければ有
+    assert case_check(tmp_path / "b", "project_type: standard\ndata_migration: 有\n") == []
+    got = case_check(tmp_path / "c", "project_type: standard\ndata_migration: no\n")
+    assert [i["code"] for i in got] == ["Q3"]
+    got = case_check(tmp_path / "d", "project_type: standard\ndata_migration: 無\n")
+    assert [(i["code"], i["priority"]) for i in got] == [("Q3", "中")]
+    dc = {R2: "items:\n  - {id: DC-001, decision: データ移行は無し。新規の業務で移すデータが無いため, decided_on: 2026-01-01, "
+              "decided_by: PM, affects: [BR-001]}\n"}
+    assert case_check(tmp_path / "e", "project_type: standard\ndata_migration: 無\n", dc) == []
+    got = case_check(tmp_path / "f", "project_type: migration\ndata_migration: 無\n"
+                     "scopes: [{area: 受注, type: マイグレ, data_migration: 有, basis: [RFP-001]}]\n", dc)
+    assert [i["code"] for i in got] == ["Q3"] and "有のまとまり" in got[0]["msg"]
+
+
+def test_テーラリングで作らない文書の欠けは言わず_原本の誤りは_Q4(tmp_path):
+    from test_plan_docs import MIG
+    plan = {R("plan.yaml"): "schedule:\n  - {task: 要件定義, start: 2027-01-05, end: 2027-02-26}\n"}
+
+    def run(name, project, files=None):
+        (tmp_path / name).mkdir()
+        root = make(tmp_path / name, {**OK_REQ, **plan, "project.yaml": project, **(files or {})})
+        return spec_check.run(root, None, False).items
+    std = "project: {business: main, project_type: standard}\n"
+    got = {i["code"].split(".")[0] for i in run("a", std)}
+    assert {"Z1", "Z3"} <= got
+    tail = {"docs/00-project/tailoring.yaml": "items:\n  - {doc: DOC-P03, create: 作成しない, reason: 移行が無い}\n"
+                                              "  - {doc: DOC-T01, create: ほかで代える}\n"}
+    items = run("b", std, tail)
+    got = {i["code"] for i in items}
+    assert not {c for c in got if c.split(".")[0] in ("Z1", "Z3")}
+    q4 = [i for i in items if i["code"] == "Q4"]
+    assert ["DOC-T01" in i["msg"] for i in q4 if i["priority"] == "中"] == [True]           # 理由の欠けは T01 だけ
+    assert [i["level"] for i in q4 if i["priority"] == "低"] == ["info", "info"]           # 人が初期値から変えた行は情報
+    # データ移行が無の案件: 移行計画書は切り替えと切り戻しの記載事項だけを見る
+    part = {R("migration-plan.yaml"): yaml.safe_dump({"cutover": MIG["cutover"], "fallback": MIG["fallback"]}, allow_unicode=True)}
+    none = "project: {business: main, project_type: standard, data_migration: 無}\n"
+    assert not [i for i in run("c", none, part) if i["code"].split(".")[0] == "Z3"]
+    assert [i for i in run("d", std, part) if i["code"] == "Z3"]
+
+
+def test_project_type_が未定のままは情報で知らせる(tmp_path):
+    for n, body in enumerate(("project_type:\n", 'project_type: ""\n')):
+        assert case_check(tmp_path / f"w{n}", body) == []
+        got = case_check(tmp_path / f"i{n}", body, level="info")
+        assert [(i["code"], i["priority"]) for i in got] == [("Q1", "低")] and "未定のまま" in got[0]["msg"]
+
+
+def test_データ移行が無なのに移行計画にデータがある_理由は無いと書いた決定で見る(tmp_path):
+    none = "project_type: standard\ndata_migration: 無\n"
+
+    def dc(text):
+        return {R2: f"items:\n  - {{id: DC-001, decision: {text}, decided_on: 2026-01-01, decided_by: PM, affects: [BR-001]}}\n"}
+    for n, text in enumerate(("データ移行は無し", "データ移行はしない", "データの移行は行わない", "データ移行は無。新規の業務のため",
+                              "データ移行の対象は無い", "データ移行は対象外", "移行するデータは無い", "データは移行しない", "旧のデータは移さない")):
+        assert case_check(tmp_path / f"ok{n}", none, dc(text)) == [], text
+    for n, text in enumerate(("データ移行は無停止で行う", "データ移行は夜間に行う", "帳票の出力は無し", "データ移行に問題はない",
+                              "データ移行の漏れが無いよう確認する", "移行するデータに漏れが無い", "データ移行は欠かせない")):
+        got = case_check(tmp_path / f"ng{n}", none, dc(text))
+        assert [(i["code"], i["priority"]) for i in got] == [("Q3", "中")], text
+    files = {**dc("データ移行は無し"), R("migration-plan.yaml"): "data:\n  - {id: MP-01, name: 得意先}\n"}
+    got = case_check(tmp_path / "plan", none, files)
+    assert [(i["code"], i["priority"]) for i in got] == [("Q3", "高")] and "MP-01" in got[0]["msg"]
+    assert case_check(tmp_path / "yes", "project_type: standard\n", files) == []

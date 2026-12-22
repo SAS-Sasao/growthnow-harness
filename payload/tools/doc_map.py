@@ -29,6 +29,8 @@ import pathlib
 import re
 import unicodedata
 
+import tailor
+
 CROSS = "横断"
 INPUT = "提案"     # 案件の入力（RFP など）を置く列。提案のフェーズの成果物（見積・提案書）と同じ列
 SUB_MARK = "\x02"  # 分けた版の列（もとのフェーズ ＋ この印 ＋ split_label）。見出しはもとのフェーズとまとめる
@@ -155,7 +157,7 @@ def _feeds(v) -> list[dict]:
 
 def _hidden(d: dict) -> bool:
     """図に箱を出さない文書（廃止・map: false・補足資料）。"""
-    return d.get("status") == "廃止" or d.get("map") is False or bool(d.get("supplement"))
+    return d.get("status") == "廃止" or d.get("map") is False or bool(d.get("supplement")) or tailor.excluded(d)
 
 
 def _partner(d: dict) -> str:
@@ -199,7 +201,7 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
     members = {i: [(i, docs[i]["name"])] for i in order}
     for d in hidden:   # map: false の文書は相手の箱に含める（廃止・補足資料は含めない）
         p = _partner(d)
-        if d.get("map") is False and not d.get("supplement") and d.get("status") != "廃止" and p in docs:
+        if d.get("map") is False and not d.get("supplement") and d.get("status") != "廃止" and not tailor.excluded(d) and p in docs:
             box_of[str(d["id"])] = p
             members[p].append((str(d["id"]), str(d.get("name", d["id"]))))
     for i in order:

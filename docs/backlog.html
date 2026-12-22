@@ -183,7 +183,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html" aria-current="page">後でやること</a><div class="toc">
 <ul>
 <li><a href="#s-1-決めてある改善">1. 決めてある改善</a></li>
@@ -365,12 +365,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">139</td>
 <td data-label="内容"><div class="cw xl">雛形集（試しの案件の中身を抜いた文書ごとの空の見本）</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済（0.4.18。<code class="nw">tools/blank_templates.py</code>・<code class="nw">docs/templates/blank/</code>）</div></td>
 </tr>
 <tr>
 <td data-label="番号">140</td>
 <td data-label="内容"><div class="cw xl">成果物のテーラリングの道具（案件種別で初期値 → 人が確定。作成する／しない・顧客提示／内部管理）</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">一部済（0.5.0）</div></td>
 </tr>
 <tr>
 <td data-label="番号">141</td>
@@ -464,8 +464,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="番号">158</td>
+<td data-label="内容"><div class="cw xl">客先向けの成果物への内部の問合せの混入の検査（Q5）は、問いの文の先頭 16 字と ID で見る。言い換えた文・短い問い・画像の中の文は拾えない</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">159</td>
+<td data-label="内容"><div class="cw xl">移行手順書の線表の印刷は、実績のある日と次の日の 6 時まで。当日に Excel に書いたそれより後の実績は画面には出るが印刷されない（原本に書き戻して作り直すと出る）</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">160</td>
 <td data-label="内容"><div class="cw xl">案件リードで後に回したもの（定期起動・実際の GitHub での確かめ・時間と費用の実測）</div></td>
-<td data-label="状態"><div class="cw">未着手（下の 158 の節）</div></td>
+<td data-label="状態"><div class="cw">未着手（下の 160 の節）</div></td>
 </tr>
 </tbody>
 </table>
@@ -753,8 +763,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><strong>136</strong>: 提案までに欲しい回答・要件定義までに欲しい回答・設計までに欲しい回答に振り分ける。基準は「各Rfpから各種ドキュメントを起こす際に重大な未決事項が発生してしまうかどうか」と、「工数の変更/要件の変更が発生してしまう場合は要件定義までに回答もらう」</li>
 <li><strong>137</strong>: 「AIが作成する問い合わせ一覧は開発者内部で回答可能か、客見せするかを人が判断し、振り分けしたい。後から問い合わせ一覧のシートが複数できても（内部回答/顧客回答など）取り込めるようにして欲しい」</li>
 <li><strong>138 WBS</strong>: 凡例を整える・矢羽根の色を状況ごとに変える・開始日／終了日と状況を持つのは L1（フェーズ全体）と L5（作業）だけで他は空欄・領域を L2 にして L6 まで・各階層の開始行に背景色（L1 が一番濃く下がるほど薄く、L5・L6 は L4 と同じ）。L4 は実在の成果物と目次に合わせる（試しの案件で「業務要件定義書（受注の章）」は実在しない章だった。設計の L4 は実ファイルに対応していたが WBS に文書 ID・ファイルが出ない）。例として「業務要件定義 1〜3 章（目的と範囲〜業務要件と業務フロー）」のように章の範囲で切る（必ずこの分け方という意味ではない）。WBS の行に文書 ID と章の範囲を持たせ、目次・実ファイルに無いものを検査で出す</li>
-<li><strong>139 雛形集</strong>: 文書ごとの空の見本を作って並べる。今の雛形は <code class="nw">payload/templates/slides</code>・<code class="nw">templates/public</code>・<code class="nw">templates/checklists</code>・<code class="nw">style.yaml</code> に分かれ、Excel の一覧と詳細設計書はコードの中にしかない</li>
-<li><strong>140 テーラリング</strong>: 「成果物一覧で作成する/作成する中でも顧客提示/内部管理まで選択出来るといいね　理想は案件種別を選択すると一覧からある程度テーラリングされた状態で一覧を出せる。そこから人間が意思いれして最終版を確定みたいな」。外した文書は生成・検査・WBS から外れる。124 の開発方式の選択とつなぐ。WBS の検査 W8（作らない文書の行）は、原本の形を決めるまで目録で廃止の文書だけを見ている（0.4.11）。140 で形を決めたら、作らないとした文書の行も W8 で知らせる</li>
+<li><strong>139 雛形集</strong>（済。0.4.18）: 文書ごとの空の見本を <code class="nw">docs/templates/blank/</code> に置いた（案件には配らない。空の原本は <code class="nw">payload/templates/blank/原本/</code>）。目録に文書が増えたら <code class="nw">tools/blank_templates.py</code> を回し直す。残っていること:</li>
+<li>目録に文書を足すときは、原本の形（schemas.md の YAML の例）も足す。無いと章立てだけの見本になりテストが落ちる</li>
+<li>フォルダの名前の表を、構成の実装（<code class="nw">deliverable_paths</code>）に置き換える</li>
+<li><code class="nw">render.py</code> の見出しの表に無い項目（<code class="nw">functions_excluded</code>・<code class="nw">rule</code>・<code class="nw">system</code>・<code class="nw">usd_jpy</code>・<code class="nw">as_of</code> など）は、案件の HTML にも YAML の項目名のまま出る見込み（未確認）。雛形では道具が差し替えている</li>
+<li><strong>140 テーラリング</strong>: 「成果物一覧で作成する/作成する中でも顧客提示/内部管理まで選択出来るといいね　理想は案件種別を選択すると一覧からある程度テーラリングされた状態で一覧を出せる。そこから人間が意思いれして最終版を確定みたいな」。外した文書は生成・検査・WBS から外れる。124 の開発方式の選択とつなぐ。0.5.0 で原本（<code>docs/00-project/tailoring.yaml</code>）・道具（<code class="nw">tools/tailor.py</code>）・成果物一覧の列・生成と検査と WBS の W8 への反映まで入れた。残りは、<code class="cc nw">/pm-team</code> が案を出して人が確定する流れ、開発方式の選択（124）とのつなぎ、WBS の初版（<code class="nw">wbs_plan</code>）への反映。作業（データの照合・移行リハーサル）の「作成しない」を WBS の行・W8・<code class="nw">wbs_plan</code> に効かせるのと、<code class="nw">wbs_plan</code> が外した文書の行を案に出さないようにするのは、次の PR B（WBS の段）でする</li>
 <li><strong>141 見積</strong>: 「見積もりは金額（千円）段位で出したい」「工数は最低0.5人月単位かな人日出したうえで最終的には切り上げで0.5人月単位で換算したい」。切り上げは参画する人ごと（WBS の担当者ごとに人日を集める）、金額 = 切り上げた人月 × その人の人月単価、千円未満も切り上げ。作るときに決めて見せること: 担当者が決まっていない行の扱い、人ごと × フェーズごとか人ごとの全体か</li>
 <li><strong>142 インデックス</strong>: 今は履歴の表に機械的に付けるものと属性の unique だけ。基本設計でデータ設計の標準に方針、詳細設計でテーブルごとに決める（列・一意か・目的 = どの画面の検索・API の絞り込み・バッチの抽出・外部キーか・想定件数）。候補を検索条件・外部キーから出す。gen_ddl が <code class="nw">CREATE INDEX</code> を出し、テーブル定義書に索引のシートを足す。検査: 外部キーに索引が無い・検索に使う列に索引が無い・更新の多い表に索引が多すぎる</li>
 <li><strong>143 文書管理</strong>: 「記載されている内容どちらかというとレビュー管理だね　文書管理はどのフォルダに何の文書を配置/管理するか、版数の更新（メジャーバージョンとマイナーバージョンの管理方法）とかをメインで記載したいかな」。今の点検表 <code class="nw">pj-management.yaml</code> の M.9.1〜9.3 をレビュー管理の章へ移し、文書管理はフォルダ構成と配置・版数の付け方と改版履歴・ファイル名・保管と廃棄・アクセス権にする。構成管理（M.8、プログラムと環境の版）と書き分ける</li>
@@ -863,7 +876,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><code class="nw">git fetch</code>・<code class="nw">git pull --ff-only</code>・<code class="nw">git merge origin/main</code> は <code class="nw">settings.json</code> の許可に足した（オーナー承認）。インフラの案件の許可には <code class="nw">git switch -c</code> が無い</li>
 <li>使っているセッションでの通し（Skill が段を実際に踏むか）は確かめていない</li>
 </ul>
-<h3 id="s-158-案件リードの残り-0-6-0-で後に回したもの">158 案件リードの残り（0.6.0 で後に回したもの）</h3>
+<h3 id="s-160-案件リードの残り-0-6-0-で後に回したもの">160 案件リードの残り（0.6.0 で後に回したもの）</h3>
 <ul>
 <li>GitHub Actions からの定期起動、Agent Teams を使う tick、汎用版の側のリード、受け箱の HTML の頁</li>
 <li>実際の GitHub で、記録の PR・コメントの取り込み・<code class="nw">lead:stop</code> のラベル・<code class="nw">lead_merge.py</code> のマージを確かめる</li>

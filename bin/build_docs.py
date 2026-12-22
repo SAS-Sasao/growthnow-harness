@@ -41,6 +41,7 @@ TEAMS = (
 LOOKUP = (
     ("rules", "書き方の決まり", "AI のチームが成果物を作るときに守る決まり"),
     ("deliverable-specs", "成果物の形", "成果物の置き場所・形式・列・図の決まり"),
+    ("templates", "雛形集", "文書ごとの空の見本（HTML・PowerPoint・Excel・Word）と原本の YAML の形"),
     ("guide-ops", "同期・困ったとき", "汎用版の直しを取り込む手順、Skill の一覧、困ったときの対処"),
 )
 MAKERS = (

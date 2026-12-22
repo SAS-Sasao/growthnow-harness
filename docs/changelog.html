@@ -187,6 +187,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
 <li><a href="#s-0-5-0-の詳細">0.5.0 の詳細</a></li>
+<li><a href="#s-0-4-13-の詳細">0.4.13 の詳細</a></li>
 <li><a href="#s-0-4-11-の詳細">0.4.11 の詳細</a></li>
 <li><a href="#s-0-4-10-の詳細">0.4.10 の詳細</a></li>
 <li><a href="#s-0-4-9-の詳細">0.4.9 の詳細</a></li>
@@ -223,6 +224,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">PJ 管理の土台を足した。案件種別・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の持ち方と検査（Q1〜Q3）・テーラリングの原本と道具・テーラリングの生成と検査と WBS（W8）への反映（下の「0.5.0 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.13</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">処理・確認・状態の呼び名を業務の漢語にする決まりと検査を足し、テーブル名をヘッダと明細の形にした（下の「0.4.13 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.11</td>
@@ -366,6 +373,20 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>節を絞る移行計画書は、切り替えと切り戻しの章（章の名前は「切り替え・切り戻し」）・同じ節のスライド・その節の記載事項だけになる</li>
 <li>WBS の W8 は、廃止の文書に加えて、テーラリングで作らない文書の行と、内部管理の文書の行にある客先の作業（客先レビュー・客先指摘の修正）を知らせる。社内向けの文書（P90 など）の行で既定の 5 段を使っている WBS には W8 が出るので、<code class="nw">steps</code> を直す</li>
 <li>データの照合・移行リハーサル（文書でない作業）の値は原本に持つだけで、WBS の行の作り分けはまだしない</li>
+</ul>
+<h2 id="s-0-4-13-の詳細">0.4.13 の詳細</h2>
+<p>オーナーの指摘（backlog 130・133）: 「契約単価の当てはめ → 契約単価登録もしくは契約単価確定」「販売許可の確かめ → 販売許可確認」「与信比べ → 与信確認」「請求した → 請求確定」「受注/受注明細となる場合などは受注ヘッダ/受注明細」。状態の値の「済み」は送り仮名なしの「済」にする（2026-12-22 の指示）。</p>
+<ul>
+<li>和語と漢語の対の表と例外を <code>templates/standards/naming.yaml</code> に置いた（確かめ → 確認、比べ → 確認・照合、当てはめ → 確定・適用・登録、突き合わせ → 照合）</li>
+<li>spec_check に次を足した</li>
+<li><strong>T4.状態</strong>（中）: 状態の値（業務の <code class="nw">states</code>、エンティティの <code class="nw">states</code> と enum、画面と外部 IF の enum）が「〜した・〜った・〜ている」の形か「を」を含むと「〜確定・〜済」の案を出し、「〜済み」には「〜済」の案を出す。残す理由を書かなければフェーズゲートで止まる</li>
+<li><strong>T4.文</strong>（低）: 要件と設計の原本の文が、処理・確認を和語の名詞で呼んでいると、原本ごとに 1 件にまとめて出す。動詞（「与信を比べ」「確かめる」）と「」の中（引用）、客の言葉の原本（RFP の項目・要望・取り込み・問合せ）と用語集は見ない</li>
+<li>名前（T4）: 「与信比べ」のように和語の名詞を含む名前も出す</li>
+<li><strong>D11.ヘッダ</strong>（中。設計の承認から）: 「〜明細」を持つ表の名前が「〜ヘッダ」でない、または明細の表が無いのに「ヘッダ」が付いている</li>
+<li>概念・業務・用語の呼び名は「受注」のままでよい。「受注ヘッダ」は、概念との対応（D12）・用語の対応するエンティティ（T3）・文の中の「受注の表」（D18）で「受注」として当たる</li>
+<li>画面の <code class="nw">maps_to</code> や CRUD の表の名前は、実際の名前（受注ヘッダ）で書く。物理名（<code class="nw">table</code>）は変えず、検査もしない。指摘は「テーブル名」の呼び方で、物理名の付け方（例 <code class="nw">order_header</code> / <code class="nw">order_detail</code> か、今の <code class="nw">orders</code> / <code class="nw">order_lines</code> か）はまだ決めていないためである。実装の命名規則表（backlog 134）を作るときに決める</li>
+<li>決まりは req-docs と design-docs の <code class="nw">schemas.md</code>、設計と要件の rules、担当の定義に書いた</li>
+<li>案件への影響: 同期の後、状態の値と表の名前を直す回が要る（値を変えると、決定表・遷移・画面・テストの期待値まで連鎖する）</li>
 </ul>
 <h2 id="s-0-4-11-の詳細">0.4.11 の詳細</h2>
 <p>WBS の Excel へのオーナーの指摘（backlog 138）への対応である。</p>

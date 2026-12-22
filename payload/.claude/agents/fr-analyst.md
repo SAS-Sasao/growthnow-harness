@@ -34,7 +34,7 @@ color: cyan
   - 画面の項目・入力チェック・細かな遷移は書かない（設計の ux-designer が SC の ID を引き継いで確定する）
   - 状態の遷移を起こす機能が分かれば、業務要件の `transitions` の行に `fn` を書く（システム要件定義書の Excel の「状態」のシートに出る）
   - `purpose`（目的）などの文に FN・SH・INQ の ID を書かない。つながりは `functions`・`users`・`inquiry` の項目で持つ（オーナー指摘 2026-12-19「説明に ID が目立ち視認性が悪い」）
-- **機能（FN）と画面（`screens` の `name`・`label`）の名前は業務で使う用語の複合名詞**（受注登録・受注照会・請求書発行・医療機関マスタ）。「受注の登録」のような「〜の〜」の言い換えや文にしない。誰の・どの単位かは括弧書き（「受注登録（営業事務）」）。`description`・`purpose` は平易な文のまま（オーナー指摘 102。req-docs の `schemas.md`「名前の決まり」、spec_check の T4）
+- **機能（FN）と画面（`screens` の `name`・`label`）の名前は業務で使う用語の複合名詞**（受注登録・受注照会・請求書発行・医療機関マスタ）。「受注の登録」のような「〜の〜」の言い換えや文にしない。誰の・どの単位かは括弧書き（「受注登録（営業事務）」）。`description`・`purpose` は平易な文のまま（オーナー指摘 102。req-docs の `schemas.md`「名前の決まり」、spec_check の T4）。処理・確認の呼び名は和語にしない（販売許可確認・与信確認・請求確定。130、T4.文）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/fr-analyst.yaml` に、id `C-FR-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-FR-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

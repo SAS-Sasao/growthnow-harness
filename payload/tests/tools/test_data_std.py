@@ -16,7 +16,7 @@ import test_spec_check as T
 STD = DS.load_standard()
 COMMON = [c["column"] for c in STD["common_columns"]]
 
-ORDER = {"id": "EN-001", "name": "受注", "table": "orders", "concept": "CE-012", "history": {"way": "履歴テーブル"},
+ORDER = {"id": "EN-001", "name": "受注ヘッダ", "table": "orders", "concept": "CE-012", "history": {"way": "履歴テーブル"},
          "attributes": [{"name": "受注番号", "column": "order_no", "type": "string(20)", "pk": True},
                         {"name": "医療機関", "column": "customer_code", "type": "string(10)", "required": True, "fk": "EN-003.customer_code"},
                         {"name": "受注日", "column": "order_date", "type": "date", "required": True},
@@ -117,7 +117,7 @@ def test_DDL_は全テーブルに共通カラムを足し_履歴テーブルを
     assert "CHECK (operation IN ('登録', '更新', '削除'))" in h and "FOREIGN KEY" not in h and "order_no varchar(20) NOT NULL" in h
     assert "CREATE INDEX orders_history_key ON orders_history (order_no);" in sql
     assert "contract_prices_history" not in sql                 # 版の行は履歴テーブルを作らない
-    assert "COMMENT ON TABLE orders_history IS '受注履歴';" in sql
+    assert "COMMENT ON TABLE orders_history IS '受注ヘッダ履歴';" in sql
 
 
 def test_D9_共通カラムを属性に書くと二重_外すなら理由(tmp_path):
@@ -148,10 +148,35 @@ def test_D11_の_で繋いだテーブル名は止め_明細はヘッダの名�
     d11 = [i for i in _d(root) if i["code"] == "D11"]
     assert any(i["level"] == "error" and "受注の明細" in i["msg"] and "案: 受注明細" in i["msg"] for i in d11)
     (tmp_path / "b").mkdir()
-    root = _root(tmp_path / "b", [_swap(ORDER, name="受注ヘッダ"), _swap(LINE, name="受注行"), CUSTOMER, ITEM, PRICE])
+    root = _root(tmp_path / "b", [ORDER, _swap(LINE, name="受注行"), CUSTOMER, ITEM, PRICE])
     d11 = [i for i in _d(root) if i["code"] == "D11"]
     assert [i["level"] for i in d11] == ["info"] and "案: 受注明細" in d11[0]["msg"]   # ヘッダが「受注ヘッダ」でも明細は「受注明細」
     assert DS._detail_parent(PRICE, {e["id"]: e for e in GOOD}) is None             # 2 つのマスタを結ぶ表は明細でない
+
+
+def test_D11_明細を持つ表は名前にヘッダ_明細の無い表には付けない(tmp_path):
+    got = _d(_root(tmp_path, [_swap(ORDER, name="受注"), LINE, CUSTOMER, _swap(ITEM, name="商品ヘッダ"), PRICE]))
+    head = {i["msg"].split("（")[0]: i for i in got if i.get("rule") == "D11.ヘッダ"}
+    assert set(head) == {"EN-001", "EN-004"}
+    assert head["EN-001"]["level"] == "warn" and head["EN-001"]["priority"] == "中"
+    assert "名前は「受注ヘッダ」にする" in head["EN-001"]["msg"]
+    assert "名前は「商品」にする" in head["EN-004"]["msg"]
+    assert any(i["level"] == "error" for i in _d(_root(tmp_path, [_swap(ORDER, name="受注"), LINE, CUSTOMER, ITEM, PRICE]), "spec")
+               if i.get("rule") == "D11.ヘッダ")
+
+
+def test_D11_主キーが親を指さなくても_同じ名前の親と明細はヘッダと明細(tmp_path):
+    line = _swap(LINE, attributes=[{"name": "明細番号", "column": "line_id", "type": "integer", "pk": True},
+                                   {"name": "受注番号", "column": "order_no", "type": "string(20)", "required": True, "fk": "EN-001.order_no"}])
+    got = _d(_root(tmp_path, [_swap(ORDER, name="受注"), line, CUSTOMER, ITEM, PRICE]))
+    assert [i["msg"].split("（")[0] for i in got if i.get("rule") == "D11.ヘッダ"] == ["EN-001"]
+
+
+def test_ヘッダを付けても概念と業務の状態と用語の突き合わせは変わらない():
+    assert DS.base_name("受注ヘッダ") == "受注" and DS.base_name("受注") == "受注" and DS.base_name("ヘッダ") == "ヘッダ"
+    ents = {e["id"]: e for e in GOOD}
+    assert DS._is_known("受注", DS._known_names(ents))
+    assert DS._entity_by_ref(ents, "受注")["id"] == "EN-001"
 
 
 def test_D12_概念のエンティティと業務の状態から抜けを出す(tmp_path):
@@ -224,7 +249,7 @@ def test_ER_図は論理も物理も描け_物理の表と定義書に共通の�
     assert "共通の列7個" in phys and "履歴テーブル2個" in phys
     cols, rows, note = DB.view_rows(m, "tables")
     by = {r[1]: r for r in rows}
-    assert by["orders"][4] == str(5 + len(COMMON)) and by["orders_history"][2] == "受注履歴" and by["orders_history"][5] == "history_no"
+    assert by["orders"][4] == str(5 + len(COMMON)) and by["orders_history"][2] == "受注ヘッダ履歴" and by["orders_history"][5] == "history_no"
     assert "contract_prices_history" not in by and "共通の列 7 個" in note
 
 

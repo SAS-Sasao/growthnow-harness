@@ -45,8 +45,77 @@ def injects_command(c: str) -> bool:
     return False
 
 
+def git_calls(c: str, depth: int = 0):
+    """コマンドの中の git の呼び出しを (副コマンド, 引数) で返す。bash -c・eval の中身も見る。引用符の中の文は呼び出しに数えない。"""
+    lex = shlex.shlex(c.replace("\\\n", " ").replace("`", ";"), posix=True, punctuation_chars=";|&()<>\n")
+    lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+    try:
+        toks = list(lex)
+    except ValueError:          # 引用符が閉じていないときは、空白で分けて見る
+        toks = c.split()
+    parts = [[]]
+    for t in toks:
+        if set(t) <= set(";|&()\n"):
+            parts.append([])
+        else:
+            parts[-1].append(t)
+    for words in parts:
+        words = words[:next((i for i, w in enumerate(words) if w.startswith("#")), len(words))]     # コメント
+        for i, t in enumerate(words):
+            name = t.rpartition("/")[2]
+            if depth < 2 and name == "eval":
+                yield from git_calls(" ".join(words[i + 1:]), depth + 1)
+            if depth < 2 and name in ("bash", "sh", "zsh"):
+                for j in range(i + 1, len(words) - 1):
+                    if re.fullmatch(r"-\w*c", words[j]):
+                        yield from git_calls(words[j + 1], depth + 1)
+            if name != "git":
+                continue
+            j = i + 1
+            while j < len(words) and words[j].startswith("-"):
+                j += 2 if words[j] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env") else 1
+            if j < len(words):
+                yield words[j], words[j + 1:]
+
+
+def discards_changes(c: str) -> bool:
+    """作業の木の変更を黙って捨てる git の操作があるか。長い指定は省略形（--har）も見る。"""
+    for sub, args in git_calls(c):
+        end = args.index("--") if "--" in args else len(args)
+        flags = [a for a in args[:end] if a.startswith("-")]
+
+        def short(letter: str, takes_value: str = "") -> bool:        # まとめ書き（-qf）。値を取る文字の後ろは値
+            return any(not f.startswith("--") and letter in re.split(f"[{takes_value}]" if takes_value else "(?!)", f[1:])[0]
+                       for f in flags)
+
+        def long(name: str) -> bool:
+            return any(len(f.split("=")[0]) >= 4 and name.startswith(f.split("=")[0]) for f in flags)
+
+        if sub in ("switch", "checkout"):
+            if short("f", "bBcC") or long("--force") or long("--discard-changes"):
+                return True
+            if sub == "checkout" and (args[end + 1:] or any(a in (".", "./", ":/", "*") for a in args)):
+                return True
+        elif sub == "restore" and not (short("h") or long("--help")):
+            staged = short("S", "s") or long("--staged")
+            worktree = short("W", "s") or long("--worktree")
+            if not staged or worktree:
+                return True
+        elif sub == "clean" and (short("f", "e") or long("--force")) and not (short("n", "e") or long("--dry-run")):
+            return True
+        elif sub == "reset" and long("--hard"):
+            return True
+    return False
+
+
+DISCARDS = "作業中の変更を捨てる操作は人が手で行う（git の --discard-changes・-f・checkout --・restore・clean -f・reset --hard）"
+
+
 if injects_command(cmd):
     deny("任意のコマンドが走るため、この形は使えない（git fetch・git pull の --upload-pack・-u・--receive-pack・-c・--config）")
+
+if discards_changes(cmd):
+    deny(DISCARDS)
 
 if re.search(r"git\s+push\b[^;&|]*\s(\S+:)?main(?![\w/.-])", cmd):
     deny("main へ直接 push しない。ブランチに push して PR を出す（マージは人）")

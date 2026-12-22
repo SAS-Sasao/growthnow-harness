@@ -361,3 +361,37 @@ def test_手元の_main_を作り直す形は止める(project, cmd):
 ])
 def test_作業の枝を作り直す形や_main_を読む形は通す(project, cmd):
     assert bash(cmd, root=project) == "allow", cmd
+
+
+# ---------------------------------------------------------------- 作業中の変更を捨てる操作（いつも止める）
+@pytest.mark.parametrize("cmd", [
+    "git switch --discard-changes main", "git switch -f main", "git switch --force main", "git switch -qf main",
+    "git switch -c x origin/main --discard-changes", "git checkout -f", "git checkout --force main", "git checkout --discard-changes x",
+    "git checkout -- docs/a.md", "git checkout main -- docs/a.md", "git checkout .", "git checkout HEAD .",
+    "git restore docs/a.md", "git restore .", "git restore --worktree --staged f", "git restore -SW f", "git restore --source=HEAD~1 f",
+    "git clean -f", "git clean -fd", "git clean -xdf", "git clean --force", "git reset --hard", "git reset -q --hard origin/main",
+    "git reset --har", "git -C sub reset --hard", "cd sub && git checkout .", "git status\ngit reset --hard",
+    "bash -c 'git reset --hard'", "eval 'git checkout .'", "echo $(git clean -fd)", "git fetch origin; git restore f 2>/dev/null",
+])
+def test_作業中の変更を捨てる操作は_いつも止める(project, cmd):
+    assert bash(cmd, root=project) == "deny", cmd          # 人がいない間
+    assert bash(cmd, env={}, root=project) == "deny", cmd  # 人の会話
+
+
+@pytest.mark.parametrize("cmd", [
+    "git switch -c x --no-track origin/main", "git switch -c fix/force origin/main", "git switch main", "git switch -",
+    "git checkout -b feat/f", "git checkout -bfix", "git checkout main", "git checkout feat/x",
+    "git restore --staged f", "git restore -S .", "git reset", "git reset HEAD f",
+    "git reset --soft HEAD~1", "git commit -m 'a\ngit checkout . はしない'",
+    "git log --oneline -- docs/a.md", "git diff -- .", "git merge --abort",
+])
+def test_変更を残す形は通す(project, cmd):
+    assert bash(cmd, root=project) == "allow", cmd
+    assert bash(cmd, env={}, root=project) == "allow", cmd
+
+
+# 案件リードの間は権限の表（文字列で見る）が先に止める形も、人の会話では通る
+@pytest.mark.parametrize("cmd", ["git clean -n", "git clean -nfd", "git commit -m 'git reset --hard はしない'",
+                                 "git status # git reset --hard"])
+def test_捨てない形は_人の会話では通す(project, cmd):
+    assert bash(cmd, env={}, root=project) == "allow", cmd

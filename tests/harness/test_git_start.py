@@ -32,9 +32,12 @@ def test_インフラの_hook_も任意のコマンドが走る_fetch_を止め�
         assert p.returncode == 0, p.stderr
         return json.loads(p.stdout)["hookSpecificOutput"]["permissionDecision"] if p.stdout.strip() else "allow"
 
-    for cmd in ("git fetch --upload-pack=x origin", "git pull -u x", "git -c a=b fetch", "git fetch --receive-pack=x"):
+    for cmd in ("git fetch --upload-pack=x origin", "git pull -u x", "git -c a=b fetch", "git fetch --receive-pack=x",
+                "git switch --discard-changes main", "git switch -c x -f", "git checkout -- a.tf", "git checkout .",
+                "git restore a.tf", "git clean -fd", "git reset --hard origin/main", "bash -c 'git reset --hard'"):
         assert decision(cmd) == "deny", cmd
-    for cmd in ("git fetch origin", "git pull --ff-only origin main", "git push -u origin chore/x"):
+    for cmd in ("git fetch origin", "git pull --ff-only origin main", "git push -u origin chore/x",
+                "git switch -c x --no-track origin/main", "git restore --staged f", "git commit -m 'git reset --hard はしない'"):
         assert decision(cmd) == "allow", cmd
 
 

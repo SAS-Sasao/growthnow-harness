@@ -110,6 +110,12 @@ def test_読点は_1_行に入らないときの改行の位置にする():
         assert LB.wrap(f"あい{ch}うえ", 40) == [f"あい{ch}", "うえ"]
 
 
+def test_読点を優先すると行が増えるときは_文節だけで折る():
+    t = "レビューア: 文書を読み、指摘を書く（依頼に返す）"
+    assert len(LB.wrap(t, 16)) <= len(LB.wrap(t, 16, breaks=""))
+    assert "".join(LB.wrap(t, 16)) == t
+
+
 def test_改行の決まりの検査は_題と下の帯の注記を見ない():
     ch = LB.BREAK_ALWAYS[0]
     line = [f"受注を受ける{ch}出荷を指示する"]

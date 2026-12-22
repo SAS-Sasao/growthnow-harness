@@ -424,20 +424,26 @@ def wrap(text: str, per: float, wfn=None, key: str | None = None, breaks: str | 
         key = "zen"
     if not str(text).strip():
         return [str(text)]
+    br = BREAK_ALWAYS if breaks is None else breaks
+    if not br:   # 決まりの外（題・下の帯の注記）: 文節の区切りだけで折る
+        return list(_wrap(str(text), round(float(per), 3), key))
     out: list[str] = []
-    for part in sentence_parts(str(text), BREAK_ALWAYS if breaks is None else breaks):
+    for part in sentence_parts(str(text), br):
         out += _pack(part, round(float(per), 3), key)
     return out
 
 
 def _pack(part: str, per: float, key: str) -> list[str]:
     """必ず改行する字で分けた 1 つ分を行にする: 1 行に入ればそのまま。入らなければ「、」の後を改行の位置にして詰め、
-    「、」の間がまだ 1 行に入らないときだけ文節の区切りで折る。"""
+    「、」の間がまだ 1 行に入らないときだけ文節の区切りで折る。そうすると文節だけで折るより行が増える場合は、
+    文節だけで折る（行が増えると、表や箱からあふれる）。"""
     wfn = _WFN[key]
     if wfn(part.rstrip()) <= per:
         return [part]
     lines = _greedy(sentence_parts(part, "、"), per, wfn)
-    return [x for ln in lines for x in _wrap(ln, per, key)]
+    out = [x for ln in lines for x in _wrap(ln, per, key)]
+    plain = _wrap(part, per, key)
+    return out if len(out) <= len(plain) else list(plain)
 
 
 # ---------------------------------------------------------------- 描いた結果（PDF）から図形ごとの行を取り出す

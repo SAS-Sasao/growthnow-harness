@@ -3419,7 +3419,7 @@ def front_pages(deck, root, cat, doc_id, revs):
 
 
 DOC_MAP_GAPS = (doc_map.V_GAP, 6.0)             # 関連の図の行の間（pt）。縦に入らなければ詰める（真下の矢印の長さが要るので 6pt まで）
-DOC_MAP_LEAD_LINES = 6   # 図の字と配置を決めるときに見込む冒頭の文の行数（文ごとに改行するので、まとまりの箱の文書は 6 行になる。131）
+DOC_MAP_LEAD_LINES = 4   # 図の字と配置を決めるときに見込む冒頭の文の行数（文ごとに改行する。入らない文書はフェーズの文・図の線の文を省く。131）
 DOC_MAP_MIN_PT = float(((_STYLE.get("size") or {}).get("doc_map") or {}).get("slide_min", MIN_PT))   # 位置づけの図の字の下限
 CLOUD_MIN_PT = float(((_STYLE.get("size") or {}).get("cloud_overview") or {}).get("slide_min", MIN_PT))   # クラウドの構成図の字の下限
 DOC_MAP_PTS = tuple(x / 2 for x in range(int(doc_map.FONT * 2), int(DOC_MAP_MIN_PT * 2) - 1, -1))   # 図の字（pt）。10 → 9.5 → … → 下限
@@ -7146,9 +7146,11 @@ def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) ->
                 if txt.strip() and shp.height:
                     iw, ih = _inner(shp)
                     need = 0
+                    # 題と下の帯の注記は「。」「、」で必ず改行する決まりの外（描くときと同じ数え方。131）
+                    br = "" if shp.name == "詳細と注記" or (shp.is_placeholder and shp.placeholder_format.idx == 0) else None
                     for p in shp.text_frame.paragraphs:
                         pt = max([r.font.size.pt for r in p.runs if r.font.size] or [SIZES["body"]])
-                        need += Pt(pt * 1.25) * est_lines(p.text or " ", iw, pt)
+                        need += Pt(pt * 1.25) * est_lines(p.text or " ", iw, pt, br)
                     if shp.is_placeholder:
                         if shp.placeholder_format.idx == 0 and need > Pt(SIZES["title"] * 1.25) * 2 + Inches(0.05):
                             out.append({"slide": n, "kind": "題が 3 行以上", "shape": shp.name, "text": txt[:40]})

@@ -23,7 +23,7 @@ model: opus
 
 ## 始める前に（どのモードでも必ず）
 
-`.claude/rules/git-start.md` の手順で main の最新を取り込む。ただし案件リードの記録のファイル（`docs/00-project/lead/`・`docs/00-project/runs/`・`.claude/state/lead/`）は、作業中の変更に数えない。作業中の変更があって人がいなければ、受け箱の「止まったこと」にする。
+`.claude/rules/git-start.md` の手順で main の最新を取り込む。ただし案件リードの記録のファイル（`docs/00-project/lead/`・`docs/00-project/runs/*-lead.yaml`・`.claude/state/lead/`）は、作業中の変更に数えない（ほかのチームの実行の記録は数える）。作業中の変更があって人がいなければ、受け箱の「止まったこと」にする。
 
 ## 権限の表（操作の前に必ず）
 

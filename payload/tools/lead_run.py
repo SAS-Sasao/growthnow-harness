@@ -43,7 +43,9 @@ STOP = f"{STATE}/stop"
 LEAD_MARK = "[lead-guard]"       # hooks/_common.py と同じ
 STOP_LABEL = "lead:stop"
 LABEL_EVERY = 300                # tick の途中でラベルを見る間隔（秒。gh を呼ぶので毎秒は見ない）
-LEAD_RECORDS = ("docs/00-project/lead", "docs/00-project/runs")
+LEAD_RECORDS = ("docs/00-project/lead", "docs/00-project/runs")          # 記録の枝に送るもの
+# 作業中の変更に数えないもの（git-start.md と同じ。ほかのチームの実行の記録は数える）
+LEAD_DIRTY_OK = ("docs/00-project/lead", "docs/00-project/runs/*-lead.yaml", ".claude/state/lead")
 FORBIDDEN = ("--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "bypassPermissions")
 TICK_LINE = re.compile(r"^LEAD_TICK:\s*(進んだ|待ちだけ|返事待ち|失敗)(?:[ \t]+(\S+))?", re.M)
 LIMIT_WORDS = re.compile(r"(usage|rate|session|weekly)[ -]limit|hit your limit|limit (will )?reset", re.I)
@@ -253,7 +255,7 @@ def freshen(root: pathlib.Path) -> str:
     default = (git("symbolic-ref", "--short", "refs/remotes/origin/HEAD") or "origin/main").removeprefix("origin/")
     # 案件リードの記録は除く（起動の記録は tick の後に書き足すので、いつも変更中になる。早送りは記録を上書きする
     # ときだけ git が断る）
-    if git("status", "--porcelain", "--untracked-files=no", "--", ".", *(f":(exclude){p}" for p in LEAD_RECORDS)):
+    if git("status", "--porcelain", "--untracked-files=no", "--", ".", *(f":(exclude){p}" for p in LEAD_DIRTY_OK)):
         skipped = "作業中の変更があるので取り込まない。"
     else:
         skipped = ""

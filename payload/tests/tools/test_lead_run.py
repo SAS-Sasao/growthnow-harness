@@ -299,13 +299,20 @@ def test_tick_の前に_main_の最新を早送りで取り込む(tmp_path):
     git(mine, "switch", "-q", "-c", "lead-tree")          # 分けた作業の木の枝（独自のコミットは無い）
     push("b")
     assert LR.freshen(mine) == "" and (mine / "b").exists()
-    record = mine / "docs/00-project/runs/r.yaml"       # 起動の記録が変更中でも取り込む
+    record = mine / "docs/00-project/runs/20261223-0100-lead.yaml"       # 起動の記録が変更中でも取り込む
     record.parent.mkdir(parents=True)
     record.write_text("a", encoding="utf-8")
     git(mine, "add", "docs")
     push("c0")
     assert LR.freshen(mine) == "" and (mine / "c0").exists()
     git(mine, "reset", "-q")
+    team = mine / "docs/00-project/runs/20261223-0200-req-team.yaml"       # ほかのチームの記録は作業中の変更
+    team.write_text("a", encoding="utf-8")
+    git(mine, "add", "docs/00-project/runs/20261223-0200-req-team.yaml")
+    push("c1")
+    assert "作業中の変更" in LR.freshen(mine) and not (mine / "c1").exists()
+    git(mine, "reset", "-q")
+    assert LR.freshen(mine) == "" and (mine / "c1").exists()
     push("c")
     (mine / "a").write_text("作業中", encoding="utf-8")
     assert "作業中の変更" in LR.freshen(mine) and not (mine / "c").exists()

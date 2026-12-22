@@ -81,7 +81,9 @@ def test_並べ方と_15_行まで(tmp_path):
     put(root, "docs/01-requirements/shared/inquiries.yaml",
         {"items": [{"id": "INQ-014", "status": "下書き", "due": "2026-12-01"},
                    {"id": "INQ-015", "status": "回答済み", "due": "2026-12-01"},
-                   {"id": "INQ-016", "status": "下書き", "due": "TBD"}]})
+                   {"id": "INQ-016", "status": "下書き", "due": "TBD"},
+                   {"id": "INQ-017", "status": "回答済", "due": "2026-12-01"},
+                   {"id": "INQ-018", "status": "反映済", "due": "2026-12-01"}]})
     run = fake(prs=[pr(38), pr(41, "FAILURE"), pr(42, draft=True)],
                issues=[{"number": 7, "title": "受注", "labels": [{"name": "loop:blocked"}]}],
                spec={"errors": [], "warnings": [{"priority": "高"}, {"priority": "中"}]})

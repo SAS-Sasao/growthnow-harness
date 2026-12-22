@@ -32,6 +32,7 @@ except ImportError:   # 案件の .venv が無い環境
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lead_authority as LA  # noqa: E402
+import naming  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CACHE = ".claude/state/lead/brief-cache.json"
@@ -46,7 +47,7 @@ GH_TIMEOUT = 5
 FETCH_TIMEOUT = 5
 # 表示の最後の行。古い CLAUDE.md の案件は HARNESS.md を読まないので、「進めて」の受け方はここで必ず伝える
 FOOTER = "「進めて」と言えば、このセッションが案件リードとして対応します（Skill lead。番号で選べる。詳しくは /status）"
-DONE_INQ = ("回答済み", "反映済み", "仮置き")   # spec_check.DONE_INQ と同じ
+DONE_INQ = ("回答済", "反映済", "仮置き")   # spec_check.DONE_INQ と同じ。比べる前に naming.sumi で「済み」をそろえる
 KINDS = ("聞きたいこと", "決めたこと", "止まったこと")
 HEADERS = {
     LA.JUDGMENTS: "# 案件リードの判断の記録（JD-NNNN）。書くのは案件リード。消さない。\n",
@@ -327,7 +328,7 @@ def inquiries(root: pathlib.Path, today: dt.date) -> list[str]:
     """回答の期限が切れた問合せの ID。"""
     out = []
     for r in items_of(root / REQ / "shared/inquiries.yaml"):
-        if r.get("status") in DONE_INQ:
+        if naming.sumi(r.get("status")) in DONE_INQ:
             continue
         try:
             due = dt.date.fromisoformat(str(r.get("due"))[:10])

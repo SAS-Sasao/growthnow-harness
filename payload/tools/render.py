@@ -122,6 +122,10 @@ LABELS = {
     "master_schedule": "大日程", "detail": "詳細", "people": "人", "numbers": "数", "values": "値", "list": "一覧",
     "map": "対応", "documents": "文書", "doc": "文書", "part": "章", "parts": "章", "key": "鍵", "keys": "鍵",
 }
+# 移行ツールの設計（migration-tools.yaml）を meta.renders_to で章に出したときの見出し（0.4.4）
+LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})
+# 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）
+FILE_LABELS = {"migration-tools.yaml": {"process": "処理の手順"}}
 # 2026-12-20 画面の遷移・共通の画面の点検（オーナー指摘）
 LABELS.update({"screens_excluded": "要らないとした共通の画面", "fn_from": "機能の出どころ", "replaced_by": "置き換え先"})
 # 2026-12-20 インフラ方針書・インフラ設計書（tools/infra_docs.py。前からある見出しは変えない）
@@ -1237,6 +1241,16 @@ def screen_flow_note(screens: list) -> str:
 
 def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = None) -> str:
     """原本の YAML の中身（詳細の層: 表と値）。old_figure は、章に figures が無いときの前の全体図（層ごとの箱）。"""
+    over = FILE_LABELS.get(pathlib.PurePosixPath(rel).name, {})
+    saved = {k: LABELS[k] for k in over}
+    LABELS.update(over)
+    try:
+        return _body_html(rel, doc, old_figure, part)
+    finally:
+        LABELS.update(saved)
+
+
+def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
     if not isinstance(doc, dict) or doc.get("_broken"):
         return '<p class="empty">この節の内容を読み込めなかった（作り直しが必要）</p>'
     out = []

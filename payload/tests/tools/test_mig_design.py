@@ -260,6 +260,23 @@ def test_移行ツール詳細設計書だけが使う原本も_どの文書に�
     assert "migration-tools.yaml" not in listed[:listed.index("</ul>") if "</ul>" in listed else 200]
 
 
+def test_移行ツールの設計を章に出しても見出しに_YAML_の項目名を出さない(tmp_path):
+    """meta.renders_to が移行設計書の章を指すと、その章に表で出る。見出し・項目の見出し・入れ子の表の題は人の読む名前にする。"""
+    pytest.importorskip("openpyxl")
+    import render
+    root = _case(tmp_path)
+    tools = dict(TOOLS, meta={"title": "移行ツールの設計", "renders_to": [{"doc": "DOC-D04", "part": "3"}]})
+    (root / MD.TOOLS_FILE).write_text(yaml.safe_dump(tools, allow_unicode=True), encoding="utf-8")
+    out = tmp_path / "deliverables"
+    render.render(root, out, today="2026-12-20")
+    html = next(out.rglob("DOC-D04*.html")).read_text(encoding="utf-8")
+    heads = re.findall(r'<th[^>]*>([^<]*)</th>|<dt>([^<]*)</dt>|data-label="([^"]*)"|class="sub-title">([^<]*)<', html)
+    heads = {H.unescape(x) for t in heads for x in t if x}
+    assert {"入力", "出力", "処理の手順", "やり直し"} <= heads
+    assert [h for h in heads if re.search(r"input|output|process|errors|rerun|verify|業務フロー", h)] == []
+    assert render.LABELS["process"] == "業務フロー"   # 他の原本の見出しは変わらない
+
+
 def test_WBS_の行に移行設計_移行ツール_移行のリハーサルが出る(tmp_path):
     root = _case(tmp_path)
     plan = {"team": [{"role": "開発側の設計チーム", "who": "SH-01"}],

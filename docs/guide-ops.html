@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>汎用版の同期・Skill の一覧・困ったとき — GrowthNow ハーネス</title>
 <style>
-:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
-@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
 *{box-sizing:border-box}
-html{font-size:16px}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
-a{color:var(--accent)}
-a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
 .side{position:sticky;top:1.5rem;align-self:start;min-width:0}
-nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav{font-size:.875rem;line-height:1.55;border-left:3px solid var(--accent);padding-left:1rem;max-height:calc(100vh - 8rem);overflow-y:auto}
 .search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
 .search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
 .search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
@@ -30,38 +32,78 @@ nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);paddin
 .search-head{display:block;font-weight:700;color:var(--accent)}
 .search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
 .search mark{background:var(--mark);color:inherit;font-weight:700}
-details{margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
 summary{cursor:pointer;font-weight:700}
 nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
 nav ul{list-style:none;margin:0;padding:0}
-nav li{margin:.35rem 0}
+nav li{margin:.3rem 0}
+nav ul ul{padding-left:.9rem;font-size:.8125rem}
 nav a{text-decoration:none;color:var(--text)}
+nav ul ul a{color:var(--muted)}
 nav a:hover{color:var(--accent)}
-main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
-main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
-main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
-p,li{max-width:40em}
-table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+main{min-width:0}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
 th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
-th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
-code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
 pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
-pre code{background:none;padding:0}
+pre code{background:none;padding:0;overflow-wrap:normal}
 blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
 .meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
 .docs{list-style:none;padding:0}
 .docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
 .docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
 .docs p{margin:.25rem 0 0;color:var(--muted)}
-main{min-width:0}
-@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}.side{position:static}.search-panel{width:100%}}
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
-/* 狭い画面では、入口の表（runbook）と各頁の早見の表だけを詰めて、右端の列が隠れないようにする */
-@media (max-width:52rem){
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table){font-size:.8125rem}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) :is(th,td){padding:.4rem .35rem;white-space:normal}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) code{overflow-wrap:anywhere}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding:1.25rem 1rem 4rem}.side{position:static}.search-panel{width:100%}nav{max-height:none}nav ul ul{display:none}}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
 }
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
@@ -75,7 +117,7 @@ main{min-width:0}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
 .term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
 .term code{background:none;padding:0;color:inherit;font-size:inherit}
-.term .ln{display:block;white-space:pre}
+.term .ln,.file .ln{display:block;white-space:pre}
 .term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
 .term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
 .term .cont{padding-left:1.15em}
@@ -106,8 +148,8 @@ main{min-width:0}
 <li><a href="#s-入口のコマンド">入口のコマンド</a></li>
 <li><a href="#s-汎用版を直したとき-sync-projects">汎用版を直したとき（/sync-projects）</a></li>
 <li><a href="#s-Skill-の一覧">Skill の一覧</a></li>
+<li><a href="#s-AI-の利用量と費用-usage-report">AI の利用量と費用（/usage-report）</a></li>
 <li><a href="#s-困ったとき">困ったとき</a></li>
-<li><a href="#s-AI-の利用量と費用の頁-usage-report">AI の利用量と費用の頁（/usage-report）</a></li>
 <li><a href="#s-見本">見本</a></li>
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
@@ -118,7 +160,8 @@ main{min-width:0}
 <main>
 <h1 id="s-汎用版の同期-Skill-の一覧-困ったとき">汎用版の同期・Skill の一覧・困ったとき</h1>
 <p>この頁は、汎用版を直したときの同期の手順と、Skill の一覧と、困ったときの対処をまとめる。</p>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>項目</th>
@@ -126,10 +169,6 @@ main{min-width:0}
 </tr>
 </thead>
 <tbody>
-<tr>
-<td>作成日</td>
-<td>2026-12-21（旧 実行手順書から分割）</td>
-</tr>
 <tr>
 <td>対象</td>
 <td>汎用版（版は<a href="./changelog.html">改版履歴</a>）</td>
@@ -144,14 +183,17 @@ main{min-width:0}
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-この頁でできること">この頁でできること</h2>
 <ul>
-<li>汎用版を直したとき、案件のリポジトリへ PR で同期する（<code>/sync-projects</code>）</li>
+<li>汎用版を直したとき、案件のリポジトリへ PR で同期する（<code class="cc nw">/sync-projects</code>）</li>
+<li>AI のチームが使ったトークンと費用を記録し、頁で見る（<code class="cc nw">/usage-report</code>）</li>
 <li>どの Skill を人が起動するか・どの章に手順があるかを引く</li>
 <li>困ったときの症状から対処を引く。時間切れで止まったヘッドレスの実行を再開する</li>
 </ul>
 <h2 id="s-PM-が見る要点">PM が見る要点</h2>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>見る点</th>
@@ -161,19 +203,21 @@ main{min-width:0}
 <tbody>
 <tr>
 <td>いつ回すか</td>
-<td>汎用版を直したときに同期する。止まったとき・エラーのときに引く</td>
+<td><div class="cw">汎用版を直したときに同期する。止まったとき・エラーのときに引く</div></td>
 </tr>
 <tr>
 <td>次へ進む条件</td>
-<td>同期の PR を人が確かめてマージする</td>
+<td><div class="cw">同期の PR を人が確かめてマージする</div></td>
 </tr>
 <tr>
 <td>PM が判断する所</td>
-<td>同期する案件・衝突したファイルはどちらを残すか・依存の追加</td>
+<td><div class="cw">同期する案件・衝突したファイルはどちらを残すか・依存の追加</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-担当者の早見表">担当者の早見表</h2>
+<div class="tbl stack">
 <table>
 <thead>
 <tr>
@@ -184,44 +228,56 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>汎用版の直しを案件に配る</td>
-<td>汎用版で <code>/sync-projects</code></td>
-<td><a href="#s-汎用版を直したとき-sync-projects">汎用版を直したとき（/sync-projects）</a></td>
+<td data-label="やりたいこと">汎用版の直しを案件に配る</td>
+<td data-label="コマンド・操作">汎用版で <code class="cc nw">/sync-projects</code></td>
+<td data-label="この頁の節"><div class="cw"><a href="#s-汎用版を直したとき-sync-projects">汎用版を直したとき（/sync-projects）</a></div></td>
 </tr>
 <tr>
-<td>増えた依存を入れる</td>
-<td><code>uv add --dev {依存}</code></td>
-<td><a href="#s-依存が増えたとき-pyproject-toml-は同期しない">依存が増えたとき（pyproject.toml は同期しない）</a></td>
+<td data-label="やりたいこと">配る前に差分だけを見る</td>
+<td data-label="コマンド・操作"><code>sync_projects.py --repo … --dry-run</code></td>
+<td data-label="この頁の節"><div class="cw"><a href="#s-汎用版を直したとき-sync-projects">汎用版を直したとき（/sync-projects）</a></div></td>
 </tr>
 <tr>
-<td>どの Skill を使うかを引く</td>
-<td>—</td>
-<td><a href="#s-Skill-の一覧">Skill の一覧</a></td>
+<td data-label="やりたいこと">増えた依存を入れる</td>
+<td data-label="コマンド・操作"><code class="nw">uv add</code>（案件で 1 回）</td>
+<td data-label="この頁の節"><div class="cw"><a href="#s-依存が増えたとき-pyproject-toml-は同期しない">依存が増えたとき（pyproject.toml は同期しない）</a></div></td>
 </tr>
 <tr>
-<td>案件の状況を知る</td>
-<td><code>/status</code></td>
-<td><a href="#s-入口のコマンド">入口のコマンド</a></td>
+<td data-label="やりたいこと">どの Skill を使うかを引く</td>
+<td data-label="コマンド・操作">—</td>
+<td data-label="この頁の節"><div class="cw"><a href="#s-Skill-の一覧">Skill の一覧</a></div></td>
 </tr>
 <tr>
-<td>案件からの要望を集める</td>
-<td>汎用版で <code>uv run python bin/collect_feedback.py</code></td>
-<td><a href="#s-入口のコマンド">入口のコマンド</a></td>
+<td data-label="やりたいこと">案件の状況を知る</td>
+<td data-label="コマンド・操作"><code class="cc nw">/status</code></td>
+<td data-label="この頁の節"><div class="cw"><a href="#s-入口のコマンド">入口のコマンド</a></div></td>
 </tr>
 <tr>
-<td>症状から対処を引く</td>
-<td>—</td>
-<td><a href="#s-困ったとき">困ったとき</a></td>
+<td data-label="やりたいこと">案件からの要望を集める</td>
+<td data-label="コマンド・操作">汎用版で <code class="nw">collect_feedback.py</code></td>
+<td data-label="この頁の節"><div class="cw"><a href="#s-入口のコマンド">入口のコマンド</a></div></td>
 </tr>
 <tr>
-<td>時間切れから再開する</td>
-<td><code>claude -p --resume {セッション ID}</code></td>
-<td><a href="#s-時間切れからの再開-ヘッドレス">時間切れからの再開（ヘッドレス）</a></td>
+<td data-label="やりたいこと">AI の利用量と費用を見る</td>
+<td data-label="コマンド・操作">案件で <code class="cc nw">/usage-report</code></td>
+<td data-label="この頁の節"><div class="cw"><a href="#s-AI-の利用量と費用-usage-report">AI の利用量と費用（/usage-report）</a></div></td>
+</tr>
+<tr>
+<td data-label="やりたいこと">症状から対処を引く</td>
+<td data-label="コマンド・操作">—</td>
+<td data-label="この頁の節"><div class="cw"><a href="#s-困ったとき">困ったとき</a></div></td>
+</tr>
+<tr>
+<td data-label="やりたいこと">時間切れから再開する</td>
+<td data-label="コマンド・操作"><code>claude -p --resume {セッション ID}</code></td>
+<td data-label="この頁の節"><div class="cw"><a href="#s-時間切れからの再開-ヘッドレス">時間切れからの再開（ヘッドレス）</a></div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-入口のコマンド">入口のコマンド</h2>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>打つ場所</th>
@@ -231,63 +287,155 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>汎用版のリポジトリ</td>
-<td><code>/sync-projects</code></td>
-<td>案件のリポジトリへ同期の PR を出す</td>
+<td data-label="打つ場所">汎用版のリポジトリ</td>
+<td data-label="コマンド"><code class="cc nw">/sync-projects</code></td>
+<td data-label="備考"><div class="cw">案件のリポジトリへ同期の PR を出す</div></td>
 </tr>
 <tr>
-<td>案件のリポジトリ</td>
-<td><code>/status</code></td>
-<td>案件の状態（フェーズゲート・問合せ・未決・検査・ループ）を答える</td>
+<td data-label="打つ場所">案件のリポジトリ</td>
+<td data-label="コマンド"><code class="cc nw">/status</code></td>
+<td data-label="備考"><div class="cw">案件の状態（フェーズゲート・問合せ・未決・検査・ループ）を答える</div></td>
 </tr>
 <tr>
-<td>汎用版のリポジトリ</td>
-<td><code>bin/collect_feedback.py</code></td>
-<td>案件から集めた汎用版への要望を並べる（<a href="./guide-req.html">要件定義チームの頁</a>の「文書の壁打ち」）</td>
+<td data-label="打つ場所">汎用版のリポジトリ</td>
+<td data-label="コマンド"><code class="nw">bin/collect_feedback.py</code></td>
+<td data-label="備考"><div class="cw">案件から集めた汎用版への要望を並べる（<a href="./guide-req.html">要件定義チームの頁</a>の「文書の壁打ち」）</div></td>
 </tr>
 </tbody>
 </table>
-<h2 id="s-汎用版を直したとき-sync-projects">汎用版を直したとき（<code>/sync-projects</code>）</h2>
-<p>汎用版のリポジトリで <code>/sync-projects</code> を実行する。トピック <code>growthnow-project</code> の付いたリポジトリが、版と遅れの表で並ぶ。当てるものを選ぶと、まず dry-run の結果が出て、よければ選んだリポジトリごとに同期の PR が出る。マージは人が行う。</p>
+</div>
+<h2 id="s-汎用版を直したとき-sync-projects">汎用版を直したとき（<code class="cc nw">/sync-projects</code>）</h2>
+<p class="scene">場面: 汎用版を直した。案件のリポジトリへ配りたい。</p>
+<div class="steps">
+<ol>
+<li>汎用版のリポジトリを、配りたい状態（ふだんは最新の <code class="nw">main</code>）にする。手元の中身がそのまま配られる。</li>
+<li>汎用版のリポジトリで <code class="cc nw">/sync-projects</code> を打つ。</li>
+<li>版と遅れの表から、当てる案件を選ぶ。</li>
+<li>書き込まない形（dry-run）の結果で、件数と衝突のファイルを確かめて進める。</li>
+<li>案件ごとに出る PR を読み、衝突を決めて、マージする。</li>
+</ol>
+</div>
+<figure class="term term-claude" aria-label="Claude Code（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/sync-projects">/sync-projects</span></code></pre></figure>
+
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<ul>
+<li>トピック <code class="nw">growthnow-project</code> の付いたリポジトリを、版と遅れの表で並べる</li>
+<li>当てる前に、リポジトリごとの「足す・上書き・消す・衝突」の件数と衝突のファイルを見せる</li>
+<li>案件にブランチ <code>chore/harness-sync-{版}-{コミット}</code> を作り、コミット・push・PR まで行う。マージはしない</li>
+</ul>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>dry-run の件数と、衝突のファイル</li>
+<li>衝突したファイルは、どちらを残すか。汎用版の版は <code class="nw">.harness/conflicts/</code> にあり、PR に含まれる</li>
+<li>汎用版の版を取り込むなら手で合わせ、<code class="nw">.harness/conflicts/</code> を消してからマージする</li>
+</ul>
+</div>
+<details class="note">
+<summary>補足: 手元で打つコマンド</summary>
+<figure aria-label="ターミナル（汎用版のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv run python bin/sync_projects.py --list">uv run python bin/sync_projects.py --list                                 <span class="cm"> # 案件の一覧と版の遅れ</span></span><span class="ln cmd" data-text="uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run">uv run python bin/sync_projects.py --repo SAS-Sasao/<span class="ph">{name}</span> --dry-run      <span class="cm"> # 差分を見るだけ（書き込まない）</span></span><span class="ln cmd" data-text="uv run python bin/sync_projects.py --repo SAS-Sasao/{name}">uv run python bin/sync_projects.py --repo SAS-Sasao/<span class="ph">{name}</span>                <span class="cm"> # ブランチ・コミット・push・PR</span></span></code></pre>
+</figure>
+</details>
+<h3 id="s-同期できる案件">同期できる案件</h3>
+<div class="tbl stack">
 <table>
 <thead>
 <tr>
-<th>案件の側のファイル</th>
+<th>案件のリポジトリの状態</th>
+<th>同期できるか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw"><code class="nw">.harness/lock.yaml</code> があり、トピック <code class="nw">growthnow-project</code> が付いている</div></td>
+<td><div class="cw">一覧（<code class="nw">--list</code>）に出る。選んで当てる</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">.harness/lock.yaml</code> はあるが、トピックが無い</div></td>
+<td><div class="cw">一覧に出ない。<code class="cc">/sync-projects {owner}/{name}</code>（コマンドなら <code class="nw">--repo</code>）で名指しすれば当てられる</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">.harness/lock.yaml</code> が無い</div></td>
+<td><div class="cw">同期できない。後から lock を作るコマンドは無い（未実装）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="cc nw">/new-project</code> で作った案件には、lock とトピックの両方が付く。</p>
+<h3 id="s-ファイルごとの扱い">ファイルごとの扱い</h3>
+<p>lock には、写した汎用版の版・コミットと、同期の対象のファイルごとの sha256 がある（試しの案件で 311 件）。同期は、<strong>前回（lock）・案件の今・汎用版の今</strong> の 3 つを比べて決める。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>ファイルの状態</th>
 <th>同期での扱い</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>配ったときのまま</td>
-<td>汎用版の新しい版で上書きする</td>
+<td><div class="cw">汎用版で増えた</div></td>
+<td><div class="cw">足す</div></td>
 </tr>
 <tr>
-<td>案件で書き換えている</td>
-<td>上書きせず、汎用版の版を <code>.harness/conflicts/</code> に置き、PR に衝突として挙げる。どちらにするかは人が決める</td>
+<td><div class="cw">案件で変えていない（汎用版は変わった）</div></td>
+<td><div class="cw">上書きする</div></td>
 </tr>
 <tr>
-<td>汎用版で消えた（案件で変えていない）</td>
-<td>消す</td>
+<td><div class="cw">案件と汎用版が同じ</div></td>
+<td><div class="cw">何もしない</div></td>
 </tr>
 <tr>
-<td>作るときに 1 度だけコピーしたもの（<code>CLAUDE.md</code>・<code>project.yaml</code>・<code>docs/</code>・<code>src/</code> など）</td>
-<td>触らない</td>
+<td><div class="cw">案件で書き換えた・消した。または同じ名前のファイルが先にある</div></td>
+<td><div class="cw">上書きしない（衝突）。汎用版の版を <code class="nw">.harness/conflicts/</code> に置き、PR に挙げる</div></td>
+</tr>
+<tr>
+<td><div class="cw">汎用版で消え、案件では変えていない</div></td>
+<td><div class="cw">消す</div></td>
+</tr>
+<tr>
+<td><div class="cw">汎用版で消えたが、案件で変えた</div></td>
+<td><div class="cw">残す（衝突）。PR に挙げる</div></td>
+</tr>
+<tr>
+<td><div class="cw">作るときに 1 度だけコピーしたもの（<code class="nw">CLAUDE.md</code>・<code class="nw">project.yaml</code>・<code class="nw">src/</code> など）</div></td>
+<td><div class="cw">触らない</div></td>
 </tr>
 </tbody>
 </table>
-<figure class="term term-claude" aria-label="Claude Code（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/sync-projects">/sync-projects</span></code></pre></figure>
-
-<figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python bin/sync_projects.py --list">uv run python bin/sync_projects.py --list</span><span class="ln cmd" data-text="uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run">uv run python bin/sync_projects.py --repo SAS-Sasao/<span class="ph">{name}</span> --dry-run</span></code></pre></figure>
-
-<h3 id="s-依存が増えたとき-pyproject-toml-は同期しない">依存が増えたとき（<code>pyproject.toml</code> は同期しない）</h3>
-<p><code>pyproject.toml</code> は作るときに 1 度だけコピーするので、汎用版で依存が増えても同期では入らない。同期の PR を入れた後、案件のリポジトリで次を打つ。版は汎用版の <code>payload/pyproject.toml</code> と同じにする。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2">uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2</span><span class="ln cmd" data-text="uv run playwright install chromium">uv run playwright install chromium</span></code></pre></figure>
-
-<p>同じく 1 度だけコピーする <code>docs/</code> のうち、新しく増えた設定（<code>docs/lists.yaml</code>・<code>docs/00-project/harness-feedback.yaml</code>）が案件に無ければ、汎用版の <code>payload/docs/</code> から写す。<code>docs/documents.yaml</code> は同期の対象なので写さなくてよい。</p>
+</div>
+<p>同期の対象は、汎用版の <code class="nw">harness.yaml</code> の <code class="nw">sync</code> に書いてある（<code class="nw">.claude/</code> の担当・Skill・hooks・rules、<code class="nw">tools/</code>、workflow、<code class="nw">templates/</code>、<code class="nw">docs/documents.yaml</code> など。インフラのリポジトリは一部だけ）。</p>
+<p>知っておくと迷わないこと。</p>
+<ul>
+<li>案件で書き換えたまま残したファイルは、次の同期でも衝突に出る</li>
+<li>ファイルの差が 0 件でも、汎用版のコミットが進んでいれば、lock だけを直す PR が出る</li>
+<li>一覧の「遅れ」はコミットの数である。文書だけのコミットも数える</li>
+</ul>
+<h3 id="s-依存が増えたとき-pyproject-toml-は同期しない">依存が増えたとき（<code class="nw">pyproject.toml</code> は同期しない）</h3>
+<p class="scene">場面: 汎用版で依存が増えた。<code class="nw">pyproject.toml</code> は作るときに 1 度だけコピーするので、同期では入らない。</p>
+<div class="steps">
+<ol>
+<li>同期の PR を入れた後、案件のリポジトリで依存を足す。版は汎用版の <code class="nw">payload/pyproject.toml</code> と同じにする。</li>
+<li>新しく増えた設定（<code class="nw">docs/lists.yaml</code>・<code>docs/00-project/harness-feedback.yaml</code>）が案件に無ければ、汎用版の <code class="nw">payload/docs/</code> から写す。</li>
+</ol>
+</div>
+<p><code class="nw">docs/documents.yaml</code> は同期の対象なので写さなくてよい。</p>
+<details class="note">
+<summary>補足: 依存を足すコマンド</summary>
+<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2">uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2</span><span class="ln cmd" data-text="uv run playwright install chromium">uv run playwright install chromium</span></code></pre>
+</figure>
+</details>
 <h2 id="s-Skill-の一覧">Skill の一覧</h2>
 <p>人が起動するのは「人が起動」の欄に ○ が付いたもの。それ以外は、チームのリードや担当が中で使う手順で、人が直接呼ぶことはふだん無い（呼んでも動く）。</p>
 <p><strong>汎用版のリポジトリ</strong></p>
-<table>
+<div class="tbl stack">
+<table class="n1 n2 n4">
 <thead>
 <tr>
 <th>Skill</th>
@@ -298,21 +446,23 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td><code>/new-project</code></td>
-<td>○</td>
-<td>汎用版から案件のリポジトリ（アプリ・インフラ）を作る。リポジトリ名・公開範囲・Pages などを Q&amp;A で聞く</td>
-<td><a href="./guide-start.html">はじめに</a></td>
+<td data-label="Skill"><code class="cc nw">/new-project</code></td>
+<td data-label="人が起動">○</td>
+<td data-label="何をするか"><div class="cw">汎用版から案件のリポジトリ（アプリ・インフラ）を作る。リポジトリ名・公開範囲・Pages などを Q&amp;A で聞く</div></td>
+<td data-label="手順の頁"><a href="./guide-start.html">はじめに</a></td>
 </tr>
 <tr>
-<td><code>/sync-projects</code></td>
-<td>○</td>
-<td>汎用版の更新を、選んだ案件のリポジトリへ PR で同期する</td>
-<td>この頁</td>
+<td data-label="Skill"><code class="cc nw">/sync-projects</code></td>
+<td data-label="人が起動">○</td>
+<td data-label="何をするか"><div class="cw">汎用版の更新を、選んだ案件のリポジトリへ PR で同期する</div></td>
+<td data-label="手順の頁">この頁</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p><strong>案件のリポジトリ（アプリ）</strong></p>
-<table>
+<div class="tbl stack">
+<table class="n1 n4">
 <thead>
 <tr>
 <th>Skill</th>
@@ -323,117 +473,125 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td><code>/pj</code></td>
-<td>○</td>
-<td>作業の入口。入口（初回・改訂・PoC・続き・壁打ち）・どこまで・環境・上限を Q&amp;A で決め、チームの Skill を順に呼ぶ</td>
-<td><a href="./guide-start.html">はじめに</a></td>
+<td data-label="Skill"><code class="cc nw">/pj</code></td>
+<td data-label="人が起動">○</td>
+<td data-label="何をするか"><div class="cw xl">作業の入口。入口（初回・改訂・PoC・続き・壁打ち）・どこまで・環境・上限を Q&amp;A で決め、チームの Skill を順に呼ぶ</div></td>
+<td data-label="手順の頁"><a href="./guide-start.html">はじめに</a></td>
 </tr>
 <tr>
-<td><code>/doc-talk</code></td>
-<td>○</td>
-<td>文書の壁打ち。成果物を見ながら人と話して、原本・体裁・図の元を直す。生成器の不具合は汎用版への要望に残す</td>
-<td><a href="./guide-req.html">要件定義チーム</a></td>
+<td data-label="Skill"><code class="cc nw">/doc-talk</code></td>
+<td data-label="人が起動">○</td>
+<td data-label="何をするか"><div class="cw xl">文書の壁打ち。成果物を見ながら人と話して、原本・体裁・図の元を直す。生成器の不具合は汎用版への要望に残す</div></td>
+<td data-label="手順の頁"><a href="./guide-req.html">要件定義チーム</a></td>
 </tr>
 <tr>
-<td><code>/doc-import</code></td>
-<td>○</td>
-<td>取込の入口。<code>deliverables/_incoming/</code> に置いた手で直した文書・議事録・回答の入った問合せ一覧の Excel を原本の YAML に取り込み、全文書を作り直して PR に積む（マージの後でも）</td>
-<td><a href="./guide-req.html">要件定義チーム</a></td>
+<td data-label="Skill"><code class="cc nw">/doc-import</code></td>
+<td data-label="人が起動">○</td>
+<td data-label="何をするか"><div class="cw xl">取込の入口。<code class="nw">deliverables/_incoming/</code> に置いた手で直した文書・議事録・回答の入った問合せ一覧の Excel を原本の YAML に取り込み、全文書を作り直して PR に積む（マージの後でも）</div></td>
+<td data-label="手順の頁"><a href="./guide-req.html">要件定義チーム</a></td>
 </tr>
 <tr>
-<td><code>/estimate</code></td>
-<td>○</td>
-<td>見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（前回との差を見せる）</td>
-<td><a href="./guide-pj.html">PJ 管理チーム</a></td>
+<td data-label="Skill"><code class="cc nw">/estimate</code></td>
+<td data-label="人が起動">○</td>
+<td data-label="何をするか"><div class="cw xl">見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（前回との差を見せる）</div></td>
+<td data-label="手順の頁"><a href="./guide-pj.html">PJ 管理チーム</a></td>
 </tr>
 <tr>
-<td><code>/status</code></td>
-<td>○</td>
-<td>案件の状態（フェーズゲート・問合せ・未決・検査・ループ）を答える</td>
-<td>—</td>
+<td data-label="Skill"><code class="cc nw">/status</code></td>
+<td data-label="人が起動">○</td>
+<td data-label="何をするか"><div class="cw xl">案件の状態（フェーズゲート・問合せ・未決・検査・ループ）を答える</div></td>
+<td data-label="手順の頁">—</td>
 </tr>
 <tr>
-<td><code>/req-team</code></td>
-<td>○（ふだんは <code>/pj</code> から）</td>
-<td>要件定義チームを編成し、要件定義書一式を作る・直す。大規模ではシステム要件定義書をサブシステムごとに分ける（<code>--mode 分割</code>）</td>
-<td><a href="./guide-req.html">要件定義チーム</a></td>
+<td data-label="Skill"><code class="cc nw">/usage-report</code></td>
+<td data-label="人が起動">○</td>
+<td data-label="何をするか"><div class="cw xl">AI のチームが使ったトークンと費用を記録に足し、頁を作って PR を出す</div></td>
+<td data-label="手順の頁">この頁</td>
 </tr>
 <tr>
-<td><code>/design-team</code></td>
-<td>○（同上）</td>
-<td>設計チームを編成し、技術スタックの確定・業務ごとの基本設計書と一覧・詳細設計書・結合テストのシナリオ・AI 用の設計書・単体テスト仕様を作る</td>
-<td><a href="./guide-design.html">設計チーム</a></td>
+<td data-label="Skill"><code class="cc nw">/req-team</code></td>
+<td data-label="人が起動">○（ふだんは <code class="cc nw">/pj</code> から）</td>
+<td data-label="何をするか"><div class="cw xl">要件定義チームを編成し、要件定義書一式を作る・直す。大規模ではシステム要件定義書をサブシステムごとに分ける（<code class="nw">--mode 分割</code>）</div></td>
+<td data-label="手順の頁"><a href="./guide-req.html">要件定義チーム</a></td>
 </tr>
 <tr>
-<td><code>/env-setup</code></td>
-<td>○（同上）</td>
-<td>確定した技術スタックから開発の環境（Docker・compose・devcontainer）を用意する</td>
-<td><a href="./guide-build.html">実装チーム</a></td>
+<td data-label="Skill"><code class="cc nw">/design-team</code></td>
+<td data-label="人が起動">○（同上）</td>
+<td data-label="何をするか"><div class="cw xl">設計チームを編成し、技術スタックの確定・業務ごとの基本設計書と一覧・詳細設計書・結合テストのシナリオ・AI 用の設計書・単体テスト仕様を作る</div></td>
+<td data-label="手順の頁"><a href="./guide-design.html">設計チーム</a></td>
 </tr>
 <tr>
-<td><code>/build-loop</code></td>
-<td>○（同上）</td>
-<td>凍結した仕様の 1 つの feature について、テスト → 実装 → レビュー → エビデンスのループを回す。デプロイのモード（<code>local</code> 既定・<code>poc</code>・<code>aws</code>）。<code>poc</code>・<code>aws</code> は環境が用意されていなければフェーズゲートで止まる</td>
-<td><a href="./guide-build.html">実装チーム</a></td>
+<td data-label="Skill"><code class="cc nw">/env-setup</code></td>
+<td data-label="人が起動">○（同上）</td>
+<td data-label="何をするか"><div class="cw xl">確定した技術スタックから開発の環境（Docker・compose・devcontainer）を用意する</div></td>
+<td data-label="手順の頁"><a href="./guide-build.html">実装チーム</a></td>
 </tr>
 <tr>
-<td><code>/poc</code></td>
-<td>○（同上）</td>
-<td>一部の機能だけ先に作り、Vercel + Neon に出して画面の動きを見せる</td>
-<td><a href="./guide-build.html">実装チーム</a>（PoC）</td>
+<td data-label="Skill"><code class="cc nw">/build-loop</code></td>
+<td data-label="人が起動">○（同上）</td>
+<td data-label="何をするか"><div class="cw xl">凍結した仕様の 1 つの feature について、テスト → 実装 → レビュー → エビデンスのループを回す。デプロイのモード（<code class="nw">local</code> 既定・<code class="nw">poc</code>・<code class="nw">aws</code>）。<code class="nw">poc</code>・<code class="nw">aws</code> は環境が用意されていなければフェーズゲートで止まる</div></td>
+<td data-label="手順の頁"><a href="./guide-build.html">実装チーム</a></td>
 </tr>
 <tr>
-<td><code>doc-render</code></td>
-<td>—</td>
-<td>原本の YAML を目録と様式に流し込み、<code>deliverables/</code> に HTML・PowerPoint・Excel（公的な様式は Word・Excel）を作る</td>
-<td><a href="./guide-req.html">要件定義チーム</a></td>
+<td data-label="Skill"><code class="cc nw">/poc</code></td>
+<td data-label="人が起動">○（同上）</td>
+<td data-label="何をするか"><div class="cw xl">一部の機能だけ先に作り、Vercel + Neon に出して画面の動きを見せる</div></td>
+<td data-label="手順の頁"><a href="./guide-build.html">実装チーム</a>（PoC）</td>
 </tr>
 <tr>
-<td><code>visual-check</code></td>
-<td>—</td>
-<td>人が読む形と画面を実際に描いて、見かけの崩れを確かめて直す（各チームが PR の前に使う）</td>
-<td><a href="./guide-req.html">要件定義チーム</a></td>
+<td data-label="Skill"><code class="nw">doc-render</code></td>
+<td data-label="人が起動">—</td>
+<td data-label="何をするか"><div class="cw xl">原本の YAML を目録と様式に流し込み、<code class="nw">deliverables/</code> に HTML・PowerPoint・Excel（公的な様式は Word・Excel）を作る</div></td>
+<td data-label="手順の頁"><a href="./guide-req.html">要件定義チーム</a></td>
 </tr>
 <tr>
-<td><code>req-extract</code></td>
-<td>—</td>
-<td>RFP・議事録などを読み、RFP 項目一覧と入力の整理表にする（req-elicitor）</td>
-<td>—</td>
+<td data-label="Skill"><code class="nw">visual-check</code></td>
+<td data-label="人が起動">—</td>
+<td data-label="何をするか"><div class="cw xl">人が読む形と画面を実際に描いて、見かけの崩れを確かめて直す（各チームが PR の前に使う）</div></td>
+<td data-label="手順の頁"><a href="./guide-req.html">要件定義チーム</a></td>
 </tr>
 <tr>
-<td><code>req-docs</code></td>
-<td>—</td>
-<td>要件定義書一式の YAML の形と書き方（要件定義チームの担当）</td>
-<td>—</td>
+<td data-label="Skill"><code class="nw">req-extract</code></td>
+<td data-label="人が起動">—</td>
+<td data-label="何をするか"><div class="cw xl">RFP・議事録などを読み、RFP 項目一覧と入力の整理表にする（req-elicitor）</div></td>
+<td data-label="手順の頁">—</td>
 </tr>
 <tr>
-<td><code>design-docs</code></td>
-<td>—</td>
-<td>基本設計の原本（業務ごとの基本設計書・一覧・詳細設計書・結合テストの元）と詳細の YAML の形と書き方（設計チームの担当）</td>
-<td>—</td>
+<td data-label="Skill"><code class="nw">req-docs</code></td>
+<td data-label="人が起動">—</td>
+<td data-label="何をするか"><div class="cw xl">要件定義書一式の YAML の形と書き方（要件定義チームの担当）</div></td>
+<td data-label="手順の頁">—</td>
 </tr>
 <tr>
-<td><code>spec-gen</code></td>
-<td>—</td>
-<td>AI 用の設計書（Gherkin）の書き方（spec-writer）</td>
-<td>—</td>
+<td data-label="Skill"><code class="nw">design-docs</code></td>
+<td data-label="人が起動">—</td>
+<td data-label="何をするか"><div class="cw xl">基本設計の原本（業務ごとの基本設計書・一覧・詳細設計書・結合テストの元）と詳細の YAML の形と書き方（設計チームの担当）</div></td>
+<td data-label="手順の頁">—</td>
 </tr>
 <tr>
-<td><code>test-plan</code></td>
-<td>—</td>
-<td>単体テスト仕様の書き方と網羅の条件（test-designer）</td>
-<td>—</td>
+<td data-label="Skill"><code class="nw">spec-gen</code></td>
+<td data-label="人が起動">—</td>
+<td data-label="何をするか"><div class="cw xl">AI 用の設計書（Gherkin）の書き方（spec-writer）</div></td>
+<td data-label="手順の頁">—</td>
 </tr>
 <tr>
-<td><code>review</code></td>
-<td>—</td>
-<td>観点を分けた AI のレビューの採点の形（各レビュアー）</td>
-<td>—</td>
+<td data-label="Skill"><code class="nw">test-plan</code></td>
+<td data-label="人が起動">—</td>
+<td data-label="何をするか"><div class="cw xl">単体テスト仕様の書き方と網羅の条件（test-designer）</div></td>
+<td data-label="手順の頁">—</td>
+</tr>
+<tr>
+<td data-label="Skill"><code class="nw">review</code></td>
+<td data-label="人が起動">—</td>
+<td data-label="何をするか"><div class="cw xl">観点を分けた AI のレビューの採点の形（各レビュアー）</div></td>
+<td data-label="手順の頁">—</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p><strong>案件のリポジトリ（インフラ）</strong></p>
-<table>
+<div class="tbl stack">
+<table class="n1 n2 n4">
 <thead>
 <tr>
 <th>Skill</th>
@@ -444,14 +602,55 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td><code>/infra-team</code></td>
-<td>○</td>
-<td>インフラのチームを編成し、アプリのリポジトリのインフラ設計を写して IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで。反映と疎通の後にアプリのリポジトリの環境の記録を直す PR</td>
-<td><a href="./guide-infra.html">インフラ</a></td>
+<td data-label="Skill"><code class="cc nw">/infra-team</code></td>
+<td data-label="人が起動">○</td>
+<td data-label="何をするか"><div class="cw xl">インフラのチームを編成し、アプリのリポジトリのインフラ設計を写して IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで。反映と疎通の後にアプリのリポジトリの環境の記録を直す PR</div></td>
+<td data-label="手順の頁"><a href="./guide-infra.html">インフラ</a></td>
 </tr>
 </tbody>
 </table>
+</div>
+<h2 id="s-AI-の利用量と費用-usage-report">AI の利用量と費用（<code class="cc nw">/usage-report</code>）</h2>
+<p class="scene">場面: チームを回した。何にいくら掛かったかを残して、頁で見たい。</p>
+<div class="steps">
+<ol>
+<li>チームを回した PC で、案件のリポジトリを開く（対話の記録はその PC の <code class="nw">~/.claude/projects/</code> にある）。</li>
+<li>費用を見せてよい相手を確かめる。Pages は誰でも開けることがある。出さないときは <code>gh variable set USAGE_PAGES --body off</code> を打つ。</li>
+<li><code class="cc nw">/usage-report</code> を打つ。</li>
+<li>出た PR の合計と「確かめていないこと」を読んで、マージする。</li>
+<li>手元の <code>docs/00-project/usage/index.html</code> か、Pages の <code class="nw">usage/</code> を開く。</li>
+</ol>
+</div>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/usage-report">/usage-report</span></code></pre></figure>
+
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<ul>
+<li>この PC の、このリポジトリの対話の記録を読み、呼び出し 1 回を 1 行の数にして <code class="nw">docs/00-project/usage/</code> に足す。同じ呼び出しは 2 度足さない</li>
+<li>会話の中身・指示の文・ファイルのパス・個人の情報は入れない</li>
+<li>期間の合計・日ごとの費用・回からの掘り下げ・作業の種類・注意の一覧を 1 つの頁にする</li>
+<li>ブランチ <code class="nw">usage/{日付}</code> に記録と頁をコミットして、ドラフトの PR を出す。マージはしない</li>
+<li>main にマージすると、workflow <code class="nw">docs-pages</code> が Pages の <code class="nw">usage/</code> に出す（毎日 6:30 にも組み直す）</li>
+</ul>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>費用は定価の換算で、請求額ではない。単価と確かめた日は <code class="nw">templates/usage/pricing.yaml</code> にある</li>
+<li>「単価が無い」モデルは合計に入っていない</li>
+<li>ほかの人の PC で回した分は、その人が <code class="cc nw">/usage-report</code> を打つまで入らない</li>
+</ul>
+</div>
+<details class="note">
+<summary>補足: 手元で打つコマンドと、Actions で回した分</summary>
+<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv run python tools/usage_report.py collect">uv run python tools/usage_report.py collect                       <span class="cm"> # 対話の記録を取り込む</span></span><span class="ln cmd" data-text="uv run python tools/usage_report.py collect --stream run.jsonl">uv run python tools/usage_report.py collect --stream run.jsonl    <span class="cm"> # ヘッドレスの stream-json を取り込む</span></span><span class="ln cmd" data-text="uv run python tools/usage_report.py build">uv run python tools/usage_report.py build                         <span class="cm"> # 頁を作る</span></span></code></pre>
+</figure>
+<p>Actions で回したチーム（<code class="nw">build-loop</code> など）の記録は、自動では足されない。手順は Skill <code class="nw">usage-report</code> の「Actions で回した分」にある。</p>
+</details>
 <h2 id="s-困ったとき">困ったとき</h2>
+<div class="tbl stack">
 <table>
 <thead>
 <tr>
@@ -461,62 +660,94 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>文書の表が見づらい・Word や Excel の見た目が崩れている</td>
-<td><code>uv run python tools/visual_check.py</code> の PNG（<code>.claude/state/visual/</code>）を見る。原本の YAML か、目録の <code>layout:</code>（列幅・向き・折り返し）で直して作り直す。生成器そのものの不具合は汎用版に PR を出す</td>
+<td><div class="cw">文書の表が見づらい・Word や Excel の見た目が崩れている</div></td>
+<td><div class="cw xl"><code>uv run python tools/visual_check.py</code> の PNG（<code class="nw">.claude/state/visual/</code>）を見る。原本の YAML か、目録の <code class="nw">layout:</code>（列幅・向き・折り返し）で直して作り直す。生成器そのものの不具合は汎用版に PR を出す</div></td>
 </tr>
 <tr>
-<td>図が出ない・図が箱を並べただけになる</td>
-<td>図の元の項目（業務の手順の順序と担当・連携の向き・期間など）が YAML に足りない。<code>doc-visualizer</code> の指摘を見て、書いた担当に直させる</td>
+<td><div class="cw">図が出ない・図が箱を並べただけになる</div></td>
+<td><div class="cw xl">図の元の項目（業務の手順の順序と担当・連携の向き・期間など）が YAML に足りない。<code class="nw">doc-visualizer</code> の指摘を見て、書いた担当に直させる</div></td>
 </tr>
 <tr>
-<td>Pages に文書が出ない</td>
-<td>workflow <code>docs-pages</code> の実行を見る（<code>gh run list --workflow docs-pages.yml</code>）。workflow が main に入っているか、リポジトリの設定で Pages が「GitHub Actions」になっているかを確かめる</td>
+<td><div class="cw">Pages に文書が出ない</div></td>
+<td><div class="cw xl">workflow <code class="nw">docs-pages</code> の実行を見る（<code>gh run list --workflow docs-pages.yml</code>）。workflow が main に入っているか、リポジトリの設定で Pages が「GitHub Actions」になっているかを確かめる</div></td>
 </tr>
 <tr>
-<td>時間切れで止まった</td>
-<td>実行の記録に段が残る。<code>/pj</code> の入口で「続き」を選ぶ。ヘッドレスで回していたなら、下の「時間切れからの再開」</td>
+<td><div class="cw">時間切れで止まった</div></td>
+<td><div class="cw xl">実行の記録に段が残る。<code class="cc nw">/pj</code> の入口で「続き」を選ぶ。ヘッドレスで回していたなら、下の「時間切れからの再開」</div></td>
 </tr>
 <tr>
-<td><code>settings.json の許可を無視する</code> と出る</td>
-<td>フォルダを信頼していない。対話の <code>claude</code> を 1 回起動して信頼する（<a href="./guide-start.html">はじめに</a>の「手元」）</td>
+<td><div class="cw"><code class="nw">settings.json の許可を無視する</code> と出る</div></td>
+<td><div class="cw xl">フォルダを信頼していない。対話の <code class="nw">claude</code> を 1 回起動して信頼する（<a href="./guide-start.html">はじめに</a>の「手元」）</div></td>
 </tr>
 <tr>
-<td>ヘッドレスで回したら <code>git add</code>・<code>git commit</code> で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった</td>
-<td>フォルダを信頼していないため許可が無視された（hooks は動く）。信頼するか、<code>--allowedTools</code> に git と <code>gh pr create</code> を渡して回し直す（<a href="./guide-start.html">はじめに</a>の「手元」）。止まった回の作業はブランチに残っているので、人がコミット・push・draft の PR を出せばよい</td>
+<td><div class="cw">ヘッドレスで回したら <code class="nw">git add</code>・<code class="nw">git commit</code> で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった</div></td>
+<td><div class="cw xl">フォルダを信頼していないため許可が無視された（hooks は動く）。信頼するか、<code class="nw">--allowedTools</code> に git と <code class="nw">gh pr create</code> を渡して回し直す（<a href="./guide-start.html">はじめに</a>の「手元」）。止まった回の作業はブランチに残っているので、人がコミット・push・draft の PR を出せばよい</div></td>
 </tr>
 <tr>
-<td>hooks に止められた</td>
-<td>止めた理由がメッセージに出る。担当ごとに書いてよい場所は <code>.claude/hooks/policy.json</code></td>
+<td><div class="cw">hooks に止められた</div></td>
+<td><div class="cw xl">止めた理由がメッセージに出る。担当ごとに書いてよい場所は <code class="nw">.claude/hooks/policy.json</code></div></td>
 </tr>
 <tr>
-<td>検査（spec-check）のエラー</td>
-<td>表の「検査」の記号を見る。R = 要件のつながり、M = meta と置き場所、C = 決定の記録、T = 用語、G = Gherkin、U = 単体テスト仕様、O = PJ の目標と運営</td>
+<td><div class="cw">検査（spec-check）のエラー</div></td>
+<td><div class="cw xl">表の「検査」の記号を見る。R = 要件のつながり、M = meta と置き場所、C = 決定の記録、T = 用語、G = Gherkin、U = 単体テスト仕様、O = PJ の目標と運営</div></td>
 </tr>
 <tr>
-<td>ループが <code>loop:blocked</code> で止まった</td>
-<td>Issue のコメントの理由を読み、仕様の誤りなら設計に戻す（仕様は実装の側で直さない）</td>
+<td><div class="cw">ループが <code class="nw">loop:blocked</code> で止まった</div></td>
+<td><div class="cw xl">Issue のコメントの理由を読み、仕様の誤りなら設計に戻す（仕様は実装の側で直さない）</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h3 id="s-時間切れからの再開-ヘッドレス">時間切れからの再開（ヘッドレス）</h3>
-<p>セッション ID は、実行の記録（<code>docs/00-project/runs/</code>）か、<code>~/.claude/projects/</code> の下のファイル名で分かる。</p>
+<p class="scene">場面: ヘッドレスの実行が、時間切れで止まった。</p>
+<div class="steps">
+<ol>
+<li>セッション ID を確かめる。実行の記録（<code class="nw">docs/00-project/runs/</code>）か、<code class="nw">~/.claude/projects/</code> の下のファイル名で分かる。</li>
+<li><code>claude -p --resume {セッション ID}</code> で再開する。</li>
+<li>信頼していないフォルダでは、<a href="./guide-start.html#s-手元">はじめに</a>の <code class="nw">--allowedTools</code> も付ける。</li>
+</ol>
+</div>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \">timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \</span><span class="ln cont" data-text="  --permission-mode acceptEdits --max-turns 400">  --permission-mode acceptEdits --max-turns 400</span></code></pre></figure>
 
-<p>信頼していないフォルダでは、<a href="./guide-start.html">はじめに</a>の「手元」の <code>--allowedTools</code> も付ける。</p>
-<h2 id="s-AI-の利用量と費用の頁-usage-report">AI の利用量と費用の頁（<code>/usage-report</code>）</h2>
-<p>案件のリポジトリで <code>/usage-report</code> を打つと、手元の対話の記録から呼び出しごとの数を <code>docs/00-project/usage/</code> に足し、頁（<code>docs/00-project/usage/index.html</code>）を作り、PR を出す。マージすると workflow <code>docs-pages</code> が Pages の <code>usage/</code> に出す（毎日 6:30 にも組み直す）。費用は定価の換算で、請求額ではない。会話の中身・指示の文・パス・個人の情報は記録に入れない。</p>
-<ul>
-<li><strong>見せてよい相手を先に決める</strong>。Pages は誰でも開けることがある。出さないときは <code>gh variable set USAGE_PAGES --body off</code></li>
-<li>Actions で回したチームの記録は自動では足されない（手順は Skill <code>usage-report</code> の「Actions で回した分」）</li>
-</ul>
 <h2 id="s-見本">見本</h2>
 <p>この頁の手順（同期・困ったとき）の見本の成果物は無い。同期の PR を実際の案件のリポジトリで出した実例は確かめていない。</p>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
+<p>同期の確かめは次の 3 つに分かれる。案件は架空の試しのもので、2026-12-22 に回した。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>範囲</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">1. 書き込まない形（dry-run。<code class="nw">--path</code> で手元の clone を指定）</div></td>
+<td><div class="cw">確かめた。足す 0・上書き 0・消す 0・衝突 0・変わらない 311</div></td>
+</tr>
+<tr>
+<td><div class="cw">2. 3 方向の判定（案件の使い捨ての写し）</div></td>
+<td><div class="cw">確かめた。0.4.3 の状態に戻すと上書き 2（<code class="nw">git diff</code> と一致）。案件で 1 件変えると衝突 1</div></td>
+</tr>
+<tr>
+<td><div class="cw">3. PR を出す経路（<code class="nw">--repo</code> の clone・push・PR）</div></td>
+<td><div class="cw">確かめていない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>ほかに確かめていないこと。</p>
 <ul>
-<li>GitHub を実際に使う経路（<code>/new-project</code> でリポジトリを作る・<code>/sync-projects</code> で PR を出す）は、手元の偽のリポジトリでしか試していない</li>
-<li><code>/sync-projects</code> の 3 方向の判定を、実際の案件のリポジトリで回したこと（<a href="./harness-design.html">ハーネスの設計</a>の「確かめていないこと」）</li>
-<li>ヘッドレスで <code>--allowedTools</code> を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）</li>
+<li>GitHub を実際に使う経路（<code class="cc nw">/new-project</code> でリポジトリを作る・<code class="cc nw">/sync-projects</code> で PR を出す）は、手元の偽のリポジトリでしか試していない</li>
+<li>ヘッドレスで <code class="nw">--allowedTools</code> を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）</li>
 </ul>
+<details class="history">
+<summary>経緯（いつ決めたか）</summary>
+<ul>
+<li>この頁は、旧 実行手順書から分割した（2026-12-21）</li>
+</ul>
+</details>
 </main>
 </div>
 <script>
@@ -605,12 +836,17 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
 // 折りたたみ（details）の中を指すアンカーで来たら開く
 (function () {
   function openTarget() {
-    var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (el && el.tagName === 'DETAILS') { el.open = true; el.scrollIntoView(); }
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
   }
   window.addEventListener('hashchange', openTarget);
   openTarget();
 })();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
 </script>
 </body>
 </html>

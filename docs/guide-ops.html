@@ -107,6 +107,7 @@ main{min-width:0}
 <li><a href="#s-汎用版を直したとき-sync-projects">汎用版を直したとき（/sync-projects）</a></li>
 <li><a href="#s-Skill-の一覧">Skill の一覧</a></li>
 <li><a href="#s-困ったとき">困ったとき</a></li>
+<li><a href="#s-AI-の利用量と費用の頁-usage-report">AI の利用量と費用の頁（/usage-report）</a></li>
 <li><a href="#s-見本">見本</a></li>
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
@@ -502,6 +503,12 @@ main{min-width:0}
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \">timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \</span><span class="ln cont" data-text="  --permission-mode acceptEdits --max-turns 400">  --permission-mode acceptEdits --max-turns 400</span></code></pre></figure>
 
 <p>信頼していないフォルダでは、<a href="./guide-start.html">はじめに</a>の「手元」の <code>--allowedTools</code> も付ける。</p>
+<h2 id="s-AI-の利用量と費用の頁-usage-report">AI の利用量と費用の頁（<code>/usage-report</code>）</h2>
+<p>案件のリポジトリで <code>/usage-report</code> を打つと、手元の対話の記録から呼び出しごとの数を <code>docs/00-project/usage/</code> に足し、頁（<code>docs/00-project/usage/index.html</code>）を作り、PR を出す。マージすると workflow <code>docs-pages</code> が Pages の <code>usage/</code> に出す（毎日 6:30 にも組み直す）。費用は定価の換算で、請求額ではない。会話の中身・指示の文・パス・個人の情報は記録に入れない。</p>
+<ul>
+<li><strong>見せてよい相手を先に決める</strong>。Pages は誰でも開けることがある。出さないときは <code>gh variable set USAGE_PAGES --body off</code></li>
+<li>Actions で回したチームの記録は自動では足されない（手順は Skill <code>usage-report</code> の「Actions で回した分」）</li>
+</ul>
 <h2 id="s-見本">見本</h2>
 <p>この頁の手順（同期・困ったとき）の見本の成果物は無い。同期の PR を実際の案件のリポジトリで出した実例は確かめていない。</p>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>

@@ -100,6 +100,7 @@ main{min-width:0}
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
 <div class="toc">
 <ul>
+<li><a href="#s-0-4-6-の詳細">0.4.6 の詳細</a></li>
 <li><a href="#s-0-4-4-の詳細">0.4.4 の詳細</a></li>
 <li><a href="#s-0-4-3-の詳細">0.4.3 の詳細</a></li>
 <li><a href="#s-0-4-1-の詳細">0.4.1 の詳細</a></li>
@@ -123,6 +124,12 @@ main{min-width:0}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>0.4.6</td>
+<td>2026-12-22</td>
+<td>—</td>
+<td>AI のチームが使ったトークンと費用を記録と頁にする道具（<code>tools/usage_report.py</code>）と Skill <code>usage-report</code> を足した（下の「0.4.6 の詳細」）</td>
+</tr>
 <tr>
 <td>0.4.5</td>
 <td>2026-12-22</td>
@@ -203,6 +210,16 @@ main{min-width:0}
 </tr>
 </tbody>
 </table>
+<h2 id="s-0-4-6-の詳細">0.4.6 の詳細</h2>
+<p>試しの案件でチームを回した費用が分からなかったため、記録から数だけを集めて頁にする道具を足した。</p>
+<ul>
+<li><code>tools/usage_report.py collect</code>: 対話の記録（<code>~/.claude/projects/</code>）とヘッドレス実行の stream-json から、呼び出し 1 回 = 1 行の記録を <code>docs/00-project/usage/</code> に足す。会話の中身・指示の文・パス・個人の情報は入れない。同じ呼び出しは 2 度足さない</li>
+<li><code>tools/usage_report.py build</code>: 記録から 1 つの HTML を作る（期間の合計と前の期間との差・日ごとの積み上げ・回 → チームと段 → 担当 → 作業の種類 → モデル → 呼び出しの掘り下げ・作業の種類とモデル・注意の一覧）。外部のライブラリは使わない</li>
+<li>単価は <code>templates/usage/pricing.yaml</code>（出典と確かめた日つき）。費用は定価の換算で、請求額ではない。記録はトークン数だけを持つため、単価を直すと過去の分も新しい単価で換算される</li>
+<li>段と作業の種類は、担当の定義と Skill の段の表から分ける</li>
+<li>workflow <code>docs-pages</code> に、頁を Pages の <code>usage/</code> に出す step と、毎日 6:30（日本時間）の実行を足した。リポジトリの変数 <code>USAGE_PAGES</code> を <code>off</code> にすると出さない</li>
+<li>Actions で回した分を記録に自動で足すことは、まだ作っていない（手順は Skill に書いた）</li>
+</ul>
 <h2 id="s-0-4-4-の詳細">0.4.4 の詳細</h2>
 <p>試しの案件の設計の PR（#6）で、見かけの検査が移行設計書の HTML を致命（T6。見出しに YAML の項目名）にした。</p>
 <ul>

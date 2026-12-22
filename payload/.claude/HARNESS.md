@@ -51,6 +51,7 @@ HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ
 - **決定の記録**（`docs/00-project/decisions.yaml`、`DC-NNN`）: 決めたこと・日・決めた人の役割・根拠・影響を受ける ID。要件・設計の行は `decided_by` で指す
 - **実行の記録**（`docs/00-project/runs/`）: 入口・Q&A の答え・きっかけ・読んだ版（設計チームは要件のコミットの SHA と入口の確かめの結果）・直した ID・結果・PR。Git に残す
 - 改訂では `uv run python tools/impact.py` で、変わった ID と影響する範囲を出してから直す
+- **AI の利用量と費用の記録**（`docs/00-project/usage/`）: Skill `usage-report` が足す。数と定義の名前だけで、会話の中身は入れない
 
 ## やってはいけないこと
 

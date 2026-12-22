@@ -139,6 +139,13 @@ timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で�
 
 信頼していないフォルダでは、[はじめに](./guide-start.md)の「手元」の `--allowedTools` も付ける。
 
+## AI の利用量と費用の頁（`/usage-report`）
+
+案件のリポジトリで `/usage-report` を打つと、手元の対話の記録から呼び出しごとの数を `docs/00-project/usage/` に足し、頁（`docs/00-project/usage/index.html`）を作り、PR を出す。マージすると workflow `docs-pages` が Pages の `usage/` に出す（毎日 6:30 にも組み直す）。費用は定価の換算で、請求額ではない。会話の中身・指示の文・パス・個人の情報は記録に入れない。
+
+- **見せてよい相手を先に決める**。Pages は誰でも開けることがある。出さないときは `gh variable set USAGE_PAGES --body off`
+- Actions で回したチームの記録は自動では足されない（手順は Skill `usage-report` の「Actions で回した分」）
+
 ## 見本
 
 この頁の手順（同期・困ったとき）の見本の成果物は無い。同期の PR を実際の案件のリポジトリで出した実例は確かめていない。

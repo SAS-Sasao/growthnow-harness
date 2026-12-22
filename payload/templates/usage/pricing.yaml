@@ -1,0 +1,19 @@
+# AI の利用量を金額に換算する単価（tools/usage_report.py が読む）
+#
+# - 定価（API の従量課金の表）の換算であり、請求額ではない。定額の契約で使っている分もこの単価で換算する
+# - 出典と確かめた日を必ず書く。確かめられない単価は行を足さない（その行の費用は「単価なし」として出し、合計に入れない）
+# - 単価が変わったら値と checked を直す。過去の記録も新しい単価で換算し直される（記録はトークン数だけを持つ）
+source: https://platform.claude.com/docs/en/about-claude/pricing
+checked: "2026-12-22"
+unit: USD / 100 万トークン
+# in: 入力（キャッシュに当たらない分） / out: 出力 / read: キャッシュの読み / w5: 5 分のキャッシュの作成 / w1: 1 時間のキャッシュの作成
+models:
+  claude-fable-5-2:       {in: 8,   out: 40,  read: 0.2,  w5: 10,    w1: 16}
+  claude-opus-5-6:        {in: 4,   out: 20,  read: 0.2,  w5: 5,     w1: 8}
+  claude-opus-5-5:        {in: 4,   out: 20,  read: 0.2,  w5: 5,     w1: 8}
+  claude-sonnet-5-6:      {in: 2,   out: 10,  read: 0.1,  w5: 2.5,   w1: 4}
+  claude-haiku-5-5:       {in: 0.1, out: 0.5, read: 0.01, w5: 0.125, w1: 0.2}
+  claude-haiku-5-5:long:  {in: 0.5, out: 2.5, read: 0.05, w5: 0.625, w1: 1}
+# 入力がこのトークン数を超えた応答は「モデル名:long」の単価で換算する
+long_context_over:
+  claude-haiku-5-5: 100000

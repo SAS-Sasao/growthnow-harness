@@ -1,0 +1,65 @@
+---
+name: usage-report
+description: AI のチームが使ったトークンと費用を記録に足し、頁（期間の合計・日ごと・回からの掘り下げ・作業の種類・注意）を作って PR を出す。「利用量」「費用」「トークン」「いくら掛かった」「usage」と言われたときに使う。
+argument-hint: "[--stream ヘッドレス実行の stream-json ...]"
+disable-model-invocation: true
+---
+
+# AI の利用量と費用の記録と頁
+
+引数: `$ARGUMENTS`
+
+## 1. 集めるもの・集めないもの
+
+| 集める（`docs/00-project/usage/{開始の日時}-{ハッシュ}.jsonl`。呼び出し 1 回 = 1 行） | 集めない |
+|---|---|
+| トークン数（入力・出力・キャッシュの作成・読み）・応答の回数・時間・開始の時刻 | 会話の中身・指示の文・担当の返事 |
+| 担当・チーム・段の名前（`.claude/agents/`・`.claude/skills/` の定義にある名前だけ）・作業の種類・モデル名 | ファイルのパス・ファイル名・コマンド |
+| セッションを区別するハッシュ | 個人の名前・メールアドレス・利用者名 |
+
+- 作業の種類は、担当の定義と指示の札から分ける（作成・指摘の直し・レビュー・統括・検査の直し）。分けられないものは「不明」
+- リードの分は、1 時間 × 作業の分け方 × モデル ごとに 1 行
+- 費用は記録に持たない。頁を作るときに `templates/usage/pricing.yaml`（出典と確かめた日つき）の単価で換算する。**定価の換算で、請求額ではない**。単価の無いモデルは合計に入れない（値を推して書かない）
+
+## 2. 手順
+
+1. ブランチ `usage/{YYYY-MM-DD}` を切る（もうあればそれを使う）。作業中の他の変更は混ぜない
+2. 集める
+   ```bash
+   uv run python tools/usage_report.py collect
+   ```
+   - この PC の、このリポジトリ（と git worktree）の対話の記録（`~/.claude/projects/`）を読む。同じ呼び出しは 2 度足さない
+   - ヘッドレス実行で対話の記録が残っていないものは `--stream <stream-json のファイル>` を足す（出力の担当ごとの内訳は目安になる。合計は一致する）
+   - 「読めない」「飛ばした」の行が出たら、内容を人に見せる
+3. 頁を作る
+   ```bash
+   uv run python tools/usage_report.py build
+   ```
+4. 記録と頁だけをコミットして PR を出す（マージは人）
+   ```bash
+   git add docs/00-project/usage
+   git commit -m "docs: AI の利用量の記録と頁を足す"
+   git push origin usage/{YYYY-MM-DD}
+   gh pr create --draft
+   ```
+   - PR の本文: 期間・回数・定価の換算の合計・単価の無いモデル・**確かめていないこと**
+   - 頁（`index.html`）がほかの PR と衝突したら、記録はどちらも残し、`build` で作り直す
+5. 見るのは手元なら `docs/00-project/usage/index.html`。main にマージすると workflow `docs-pages` が Pages の `usage/` に出す
+
+**Pages は誰でも開けることがある**。発注元に費用を見せたくないときは、人がリポジトリの変数を立てる（`gh variable set USAGE_PAGES --body off`）。
+
+## 3. Actions で回した分
+
+実装チーム（workflow `build-loop`）など、Actions で回した分は自動では足されない。足すには、claude を動かす step の後で、同じ runner の上で次を回し、記録のファイルをループの PR のブランチにコミットする step を足す（workflow は人が直す）。
+
+```bash
+uv run python tools/usage_report.py collect
+```
+
+runner の上で対話の記録が `~/.claude/projects/` に残ることは確かめていない。
+
+## しないこと
+
+- 記録の `.jsonl` を手で書き換える・行を足す
+- 対話の記録（`~/.claude/projects/`）を読んで内容を会話や文書に写す・消す
+- 単価を推して書く

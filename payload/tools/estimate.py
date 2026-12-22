@@ -199,7 +199,7 @@ def role_share(t: dict) -> dict[str, float]:
 
 
 def per_unit(t: dict) -> tuple[float | None, dict[str, float]]:
-    """1 単位あたりの日数と、L5 ごとの内訳。"""
+    """1 単位あたりの日数と、L6 ごとの内訳。"""
     pu = t.get("per_unit")
     if isinstance(pu, dict):
         steps = {str(k): num(v) or 0.0 for k, v in pu.items()}
@@ -322,7 +322,7 @@ def show_calc(res: dict) -> str:
     out += ["", "## 役割ごと", table(["役割", "日数（人日）", "人月", "金額"],
                                     [[k, d1(v["days"]), d1(v["months"]), yen(v["amount"])] for k, v in res["by_role"].items()])]
     if res["by_step"]:
-        out += ["", "## WBS の L5 ごと（規模で数える作業の分）", table(["L5", "日数（人日）"],
+        out += ["", "## WBS の L6 ごと（規模で数える作業の分）", table(["L6", "日数（人日）"],
                                                            [[s, d1(res["by_step"].get(s, 0))] for s in STEPS + [s for s in res["by_step"] if s not in STEPS]])]
     out += ["", f"合計: {d1(res['days'])} 人日・{yen(res['amount'])}"]
     if res["problems"]:
@@ -428,7 +428,7 @@ def parse_steps(vals: list[str]) -> dict[str, float]:
     for v in vals or []:
         k, _, n = v.partition("=")
         if k not in STEPS:
-            raise SystemExit(f"--step の名前「{k}」は L5 の名前（{'・'.join(STEPS)}）でない")
+            raise SystemExit(f"--step の名前「{k}」は L6 の名前（{'・'.join(STEPS)}）でない")
         out[k] = float(n)
     return out
 
@@ -479,7 +479,7 @@ def cmd_days(root, a) -> int:
         print(json.dumps(wd, ensure_ascii=False, default=str))
     else:
         print(f"根拠: {wd.get('basis') or '（無い）'}")
-        print(table(["作業の種類", "フェーズ", "規模の単位", "1 単位あたりの日数", "L5 の内訳", "役割", "WBS"], rows))
+        print(table(["作業の種類", "フェーズ", "規模の単位", "1 単位あたりの日数", "L6 の内訳", "役割", "WBS"], rows))
     return 0
 
 
@@ -897,7 +897,7 @@ def main() -> int:
     p.add_argument("--phase")
     p.add_argument("--size", help=f"規模の単位（画面・機能・帳票・外部IF・データ・{FIXED} など）")
     p.add_argument("--role")
-    p.add_argument("--step", action="append", help="L5 ごとの 1 単位あたりの日数（例: 作成=3）")
+    p.add_argument("--step", action="append", help="L6 ごとの 1 単位あたりの日数（例: 作成=3）")
     p.add_argument("--days", type=float, help="1 単位あたりの日数（L5 に分けないとき。式なら作業の日数）")
     p.add_argument("--ratio", type=float, help="他の作業の日数の合計に掛ける比率（管理の作業）")
     p.add_argument("--wbs", nargs="*")

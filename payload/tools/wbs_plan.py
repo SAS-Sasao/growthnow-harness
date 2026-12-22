@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """wbs_plan — 設計以降の WBS の行（plan.yaml の wbs.items）の案を、設計の原本（なければ要件の想定）から作る（オーナー指摘 2026-12-20）。
 
-「実装の WBS は L3 が画面（もしくはモジュール）、L4 が機能名」と「基本設計は 1 業務レベルでまとめる。詳細設計書は記載の粒度でいい」
+「実装の WBS は L4 が画面（もしくはモジュール）、L5 が機能名」と「基本設計は 1 業務レベルでまとめる。詳細設計書は記載の粒度でいい」
 （どちらもオーナー指摘 2026-12-20）を受けて、設計以降の工程の段の意味をそろえる。業務は design_books の Model.businesses と同じ分け方:
 
-| 工程       | L2 作業範囲          | L3 タスク                                     | L4 成果物                                  |
+| 工程       | L3 作業範囲          | L4 タスク                                     | L5 成果物                                  |
 |------------|----------------------|-----------------------------------------------|--------------------------------------------|
 | 基本設計   | 業務（共通）         | 業務。共通は方式・一覧・結合テスト仕様書       | 業務ごとの基本設計書。共通は方式設計書・一覧・結合テスト仕様書（シナリオごと） |
 | 詳細設計   | 業務（共通）         | 実装と同じ単位（画面・帳票・バッチ・外部 IF・モジュール）。共通は「データ（主題領域）」・モジュール設計書 | 詳細設計書（画面・機能・帳票・バッチ・IF）・単体テスト仕様書（機能ごと）・モジュールの章。データは物理 ER 図（主題領域ごと）・テーブル定義書・DDL |
@@ -12,7 +12,7 @@
 | 結合テスト | 業務                 | 結合テストのシナリオ                           | パターン                                   |
 | 総合テスト | 業務（非機能）       | 要件                                           | 観点                                       |
 
-L5 は工程ごとの既定の並び（KIND_STEPS。plan.yaml の wbs.kind_steps で変えられる）。WBS の Excel（tools/wbs_sheet.py）は変えずに済むよう、
+L6 は工程ごとの既定の並び（KIND_STEPS。plan.yaml の wbs.kind_steps で変えられる）。WBS の Excel（tools/wbs_sheet.py）は変えずに済むよう、
 既定と違う並びは行の steps に書き、比は wbs.split に足りない名前だけ足す。
 
 行は key（工程の略 + 原本の ID）で突き合わせる。既存の行は消さない:
@@ -178,7 +178,7 @@ class Source:
         self.root = root
         self.catalog = catalog
 
-    # 業務（L2）
+    # 業務（L3）
     def business_of_br(self, bids) -> str:
         for b in DB.as_list(bids):
             br = self.m.br.get(s(b)) or {}
@@ -204,7 +204,7 @@ class Source:
                 for f in self.m.fr.values() if s(f.get("kind")) == "機能"]
 
     def units(self) -> list[dict]:
-        """L3 の単位: [{kind: 画面|帳票|バッチ|外部 IF|モジュール|共通, id, name, fns: [機能の ID], doc: 個別の設計書の種類}]。
+        """L4 の単位: [{kind: 画面|帳票|バッチ|外部 IF|モジュール|共通, id, name, fns: [機能の ID], doc: 個別の設計書の種類}]。
         機能はどれか 1 つの単位にだけ入る（画面 → 帳票 → バッチ → 外部 IF → モジュール → 共通の処理 の順に先に当たったもの）。"""
         fns = self.functions()
         out: list[dict] = []
@@ -296,7 +296,7 @@ def unit_label(u: dict) -> str:
 
 
 def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple[list[dict], dict, dict[str, int]]:
-    """行の案 [{key, from, phase, area, scope, task, deliverable, by, person?, start, end, steps?}]、使う L5 の比、規模。"""
+    """行の案 [{key, from, phase, area, scope, task, deliverable, by, person?, start, end, steps?}]、使う L6 の比、規模。"""
     src = Source(root, catalog, mode)
     pk = phase_kinds(plan)
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
@@ -326,7 +326,7 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
         rows.append({k: v for k, v in r.items() if v not in (None, "")})
 
     def scope_of(u):
-        """L2: 業務ごとの基本設計書と同じ業務（ログイン・メニューの画面は共通）。画面・帳票・バッチ・外部 IF はその行の業務、
+        """L3: 業務ごとの基本設計書と同じ業務（ログイン・メニューの画面は共通）。画面・帳票・バッチ・外部 IF はその行の業務、
         モジュールと共通の処理は属する機能の業務。"""
         if u.get("hub"):
             return "共通"
@@ -338,7 +338,7 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
 
     set_name = {kind: s((docs_by_each(catalog, kind) or {}).get("name")) for kind in
                 ("businesses", "functions", "screens", "reports", "batches", "interfaces", "entities", "units", "migration_tools")}
-    # 基本設計: L2 = 業務・L3 = 業務の基本設計・L4 = 業務ごとの基本設計書。共通は方式・一覧・結合テスト仕様書・移行設計
+    # 基本設計: L3 = 業務・L4 = 業務の基本設計・L5 = 業務ごとの基本設計書。共通は方式・一覧・結合テスト仕様書・移行設計
     if "DOC-D01" in docs:
         row("基本設計", "DOC-D01", "共通", "共通", "方式", "DOC-D01")
     for g in src.groups():
@@ -348,15 +348,15 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
             row("基本設計", did, "アプリ", "共通", "一覧", did)
     for it in src.scenarios():
         row("基本設計", s(it.get("id")), "アプリ", "共通", "結合テスト仕様書", f"結合テスト仕様書（{s(it.get('name'))}）")
-    # 移行（オーナー 2026-12-20 昼「設計の中に移行ツールの設計が入っていないかも」）: L3 = 移行設計・移行ツール・移行のリハーサル
+    # 移行（オーナー 2026-12-20 昼「設計の中に移行ツールの設計が入っていないかも」）: L4 = 移行設計・移行ツール・移行のリハーサル
     mig = load(root / MIG_PLAN) or {}
     tools = src.m.items("migration-design", "tools") if mode == "design" else []
     if mig or tools:
         for did in ("DOC-D04", "DOC-D10"):
             if did in docs:
                 row("基本設計", did, "アプリ", "共通", "移行設計", did)
-    # 詳細設計: L3 = 実装と同じ単位・L4 = 1 件ごとの詳細設計書と単体テスト仕様書。
-    # 共通はデータ（物理データモデル: 主題領域ごとに L3、物理 ER 図とテーブル定義書。終わりに DDL）とモジュール設計書
+    # 詳細設計: L4 = 実装と同じ単位・L5 = 1 件ごとの詳細設計書と単体テスト仕様書。
+    # 共通はデータ（物理データモデル: 主題領域ごとに L4、物理 ER 図とテーブル定義書。終わりに DDL）とモジュール設計書
     groups = src.data_groups()
     for aid, an, ents in groups:
         task = f"データ（{an}）" if an else "データ"
@@ -396,15 +396,15 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
         row("実装", s(t.get("id")), "アプリ", "共通", "移行ツール", s(t.get("name")))
     if mig and not tools and mode != "design":   # 要件の想定: 移行ツールの中身はまだ無いので 1 行
         row("実装", "MIG", "アプリ", "共通", "移行ツール", "移行ツール（抽出・変換・投入・照合）")
-    # 結合テスト: L3 = シナリオ・L4 = パターン
+    # 結合テスト: L4 = シナリオ・L5 = パターン
     for it in src.scenarios():
         fns = [s(x) for x in DB.as_list(it.get("fn"))]
         sc = next((src.business(f) for f in fns if src.business(f) != "共通"), "共通")
         for p in it.get("patterns") or []:
             if isinstance(p, dict):
                 row("結合テスト", f"{s(it.get('id'))}:{s(p.get('id'))}", "アプリ", sc, s(it.get("name")), s(p.get("name")))
-    # 総合テスト: L3 = 要件・L4 = 観点（全体テスト計画の system_test.viewpoints）
-    # 名前は短い名前（要件・観点の label）が先。観点の label があれば、問いの文は行の note（Excel の L4 のセルのコメント）へ。
+    # 総合テスト: L4 = 要件・L5 = 観点（全体テスト計画の system_test.viewpoints）
+    # 名前は短い名前（要件・観点の label）が先。観点の label があれば、問いの文は行の note（Excel の L5 のセルのコメント）へ。
     # 非機能要件は ID のまま書き、Excel が名前（label → requirement）に言い換える
     # 行の key は観点が指す要件の ID をつないだもの（観点の並びを変えても同じ行に当たる）。同じ要件の観点が 2 つ目からは「#2」…を付ける
     tp = load(root / TEST_PLAN) or {}
@@ -420,7 +420,7 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
         row("総合テスト", k if seen[k] == 1 else f"{k}#{seen[k]}", "アプリ" if not r0.startswith("NF-") else "共通", sc,
             s((src.m.br.get(r0) or {}).get("label")) or src.m.name(r0) or r0 or "要件", s(v.get("label")) or s(v.get("viewpoint")),
             s(v.get("viewpoint")) if s(v.get("label")) else None)
-    # 移行のリハーサル: L3 = 移行のリハーサル・L4 = 回（移行計画書の rehearsals）
+    # 移行のリハーサル: L4 = 移行のリハーサル・L5 = 回（移行計画書の rehearsals）
     for i, r in enumerate([x for x in (mig.get("rehearsals") or []) if isinstance(x, dict)] if isinstance(mig, dict) else [], 1):
         row("移行", f"R{i}", "共通", "移行", "移行のリハーサル", s(r.get("name")) or f"{i} 回目", s(r.get("purpose")) or None)
     return rows, split_need, src.sizes()
@@ -532,7 +532,7 @@ def write(path: pathlib.Path, d: dict, split_need: dict) -> tuple[int, int]:
     if need:
         sp = next((i for i in range(at + 1, end) if re.match(r"^  split:", lines[i])), None)
         if sp is None:
-            lines[at + 1:at + 1] = [f"  split: {flow(need)}   # L5 の期間の比（wbs_plan が設計以降の作業の名前を足した）"]
+            lines[at + 1:at + 1] = [f"  split: {flow(need)}   # L6 の期間の比（wbs_plan が設計以降の作業の名前を足した）"]
         elif re.match(r"^  split:\s*\{", lines[sp]):
             m = re.match(r"^  split:\s*(\{.*\})(\s*#.*)?$", lines[sp])
             cur = yaml.safe_load(m.group(1)) if m else {}
@@ -547,7 +547,7 @@ def write(path: pathlib.Path, d: dict, split_need: dict) -> tuple[int, int]:
 
 # ---------------------------------------------------------------- 表示
 def table(rows: list[dict]) -> list[str]:
-    out = ["| 工程 | L2 作業範囲 | L3 タスク | L4 成果物 | チーム |", "|---|---|---|---|---|"]
+    out = ["| 工程 | L3 作業範囲 | L4 タスク | L5 成果物 | チーム |", "|---|---|---|---|---|"]
     rev = {v: k for k, v in PREFIX.items()}
     for r in rows:
         out.append(f"| {rev.get(r['key'].split(':')[0], '')} | {r.get('scope', '')} | {r.get('task', '')} | {r.get('deliverable', '')} | {r.get('by', '')} |")
@@ -574,7 +574,7 @@ def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
     for r in rows:
         by_kind[r["key"].split(":")[0]] = by_kind.get(r["key"].split(":")[0], 0) + 1
     rev = {v: k for k, v in PREFIX.items()}
-    print("  行の案: " + "・".join(f"{rev[k]} {n}" for k, n in by_kind.items()) + f"（L4 の数。合計 {len(rows)}）")
+    print("  行の案: " + "・".join(f"{rev[k]} {n}" for k, n in by_kind.items()) + f"（L5 の数。合計 {len(rows)}）")
     print(f"  足す {len(d['add'])}・仮の行を置き換える {len(d['replace'])}・同じ {d['same']}・人の行と違う {len(d['differ'])}・原本に無くなった {len(d['gone'])}")
     for old, new, ch in d["differ"][:30]:
         print(f"  違う（直さない）: {old.get('key')}: " + "・".join(f"{k} 「{a}」→「{b}」" for k, a, b in ch))

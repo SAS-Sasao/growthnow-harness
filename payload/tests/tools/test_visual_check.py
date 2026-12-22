@@ -395,7 +395,7 @@ def test_左寄せの文字は右の空いたセルへはみ出して入れば�
 
 
 def test_字の色が背景と同じセルは隠れても_E1_にしない_背景と違えば致命(tmp_path):
-    """WBS の L1〜L4 の名前は、かたまりの 2 行目から字を背景の色にして見せない（2026-12-20 オーナー指摘 108）。見せない字は読めなくならない。"""
+    """WBS の L1〜L5 の名前は、かたまりの 2 行目から字を背景の色にして見せない（2026-12-20 オーナー指摘 108）。見せない字は読めなくならない。"""
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
     wb = Workbook()

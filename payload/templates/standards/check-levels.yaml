@@ -27,6 +27,8 @@ levels:
   T2: {level: 中, from: req, what: 候補のままの用語を要件で使っている, why: 言葉の意味が人の確定前で、読み手が迷う}
   T3: {level: 高, from: spec, what: 用語の対応するエンティティが設計に無い, why: 参照先が無い}
   T4: {level: 低, from: file, what: 業務・機能・画面などの名前が業務用語の複合名詞でない, why: 名前の書き方の揃い}
+  T4.状態: {level: 中, from: file, what: 状態の値が「〜した」などの動詞の形・「済み」の送り仮名, why: 画面に出て DB に入る値で、実装の後で直すと決定表・遷移・テストまで直すことになる（オーナー指摘 2026-12-21）}
+  T4.文: {level: 低, from: file, what: 文の中の処理・確認の呼び名が和語（確かめ・比べ・当てはめ・突き合わせ）, why: 呼び名の揃いの問題で、意味は読める（オーナー指摘 2026-12-21）}
   B1: {level: 低, from: file, what: 問合せの blocks と行の inquiry・question が片方だけ, why: tools/inquiries.py link でそろう記録の揃え}
   Y4: {level: 高, from: file, what: 生きている行が削除にした行を指す, why: 参照先が無い}
   # ── 原本の置き場所・決定・様式・文書の目録 ──
@@ -51,7 +53,7 @@ levels:
   P2: {level: 中, from: req, what: 業務の流れの誰が・きっかけ・終わり・区分、状態の判断の条件, why: 流れを読んでも誰がいつ動くかが分からない}
   S1: {level: 低, from: req, what: 図の短い名前（label）が長い・無い, why: 図の見やすさの揃い}
   K1: {level: 中, from: req, what: 費用の根拠・為替の前提・仮のままの費用, why: 金額の根拠を読み手が確かめられない}
-  K3: {level: 中, from: req, what: 作業日数の内訳と WBS の L1・L5 の突き合わせ, why: 見積と計画の関係を読み手が追えない}
+  K3: {level: 中, from: req, what: 作業日数の内訳と WBS の L1・L6 の突き合わせ, why: 見積と計画の関係を読み手が追えない}
   K4: {level: 中, from: req, what: 見積の前提の規模（画面数など）と原本の件数・変更の扱いの文, why: 何の範囲の見積かが分からない}
   J2: {level: 中, from: req, what: 大日程の表の範囲の外・TBD に問合せが無い, why: 日程のどこが未定かを読み手が追えない}
   O1: {level: 中, from: req, what: PJ の目標の測る時・観点の欠け・TBD・目標の理由, why: 達成の判断の仕方が分からない}
@@ -75,6 +77,9 @@ levels:
   W4: {level: 低, from: req, what: WBS の名前が長く Excel の列を広げた, why: 表の見やすさの揃い}
   W5: {level: 低, from: req, what: WBS で後の行が先の行より上にある, why: 並び順の揃い（日付の逆転は別のエラー）}
   W6: {level: 中, from: req, what: 同じ作業を人の行と作った行で二重に数えている疑い, why: 工数と進み具合を読み誤る}
+  W7: {level: 中, from: req, what: WBS の成果物の行の文書 ID・章の範囲が目録に無い, why: 何を作る行かが読み手に分からない。実装の作り間違いには直結しないので中}
+  W8: {level: 中, from: req, what: WBS に作らない（廃止の）文書の行がある, why: 作らない成果物の工数と日程を数えて読み手が迷う}
+  W9: {level: 中, from: req, what: WBS で作成が終わった成果物の生成ファイルが無い, why: 進み具合と実物が食い違い、読み手が迷う。render の作り直しで直るので中}
   V2: {level: 高, from: req, what: 画面一覧が無い・画面で使う機能が画面に無い・画面の種類と端末の語, why: 画面が決まらないと実装できない}
   V3: {level: 中, from: req, what: 種類「画面」の機能要件・共通の画面の抜け・除外の理由, why: 要る画面か要らない画面かの説明が足りない}
   V4: {level: 中, from: req, what: アプリとして要る機能（パスワードの再設定・ロックなど）の抜け・除外の理由, why: 要る機能か要らない機能かの説明が足りない}
@@ -97,6 +102,7 @@ levels:
   D9: {level: 高, from: spec, what: 属性に共通カラムと同じ列がある, why: 列が二重になり作り間違える}
   D10: {level: 高, from: spec, what: 履歴の持ち方・分類の欠け, why: 表の作り（履歴テーブル・版の行）が決まらない}
   D11: {level: 低, from: spec, what: 明細の名前・属性の名前の書き方, why: 名前の揃い（「の」で繋いだ名前は常にエラー）}
+  D11.ヘッダ: {level: 中, from: spec, what: 明細を持つ表の名前が「〜ヘッダ」でない・明細の無い表に「ヘッダ」, why: 表の名前は実装で DB と型の名前になり、後で直すと影響が広い（オーナー指摘 2026-12-21）}
   D12: {level: 高, from: spec, what: 概念のエンティティ・業務の状態に当たる表と列が無い, why: 表が決まっていない}
   D13: {level: 高, from: spec, what: 繰り返しの列・マスタの属性の写し（第 3 正規形でない）, why: 直し漏れで値が食い違う形を作る}
   D14: {level: 高, from: spec, what: どの表とも外部キーでつながらないエンティティ, why: 表の関係が決まっていない}

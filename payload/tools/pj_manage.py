@@ -159,7 +159,7 @@ def mgmt_default(skey: str, plan: dict) -> dict:
     if skey == "findings":
         return {
             "policy": f"客先レビューの指摘は、成果物ごとの{name}で 1 行 1 指摘で管理する。客先が指摘を書き、開発側が回答して直し、客先が確かめて閉じる",
-            "wbs": "WBS の L5「客先レビュー」は客先が指摘を起こす期間（台帳のレビュー日・起票日）、「客先指摘の修正」は台帳の指摘を直して"
+            "wbs": "WBS の L6「客先レビュー」は客先が指摘を起こす期間（台帳のレビュー日・起票日）、「客先指摘の修正」は台帳の指摘を直して"
                    "対応内容を書く期間で、その成果物の台帳の残りが 0 件になり完了日を入れたら完了",
             "review": f"{reg}で、成果物ごとの台帳の残り（完了・対応しない以外）の件数と、台帳のヘッダのレビュー工数・対応工数を見る",
             # 台帳は共有の場（SharePoint 等）で発注元と回す（オーナーの決め 2026-12-20 夜）。共有の場は文書管理のレビューの依頼の場所と同じと見なす
@@ -299,7 +299,7 @@ def roles(doc_conf: dict | None) -> dict:
 
 
 def review_steps(plan: dict) -> list[str]:
-    """WBS の L5 のうちレビューの作業（plan.yaml の wbs.steps。無ければ見積の既定の段）。文書管理の流れとつなぐ。"""
+    """WBS の L6 のうちレビューの作業（plan.yaml の wbs.steps。無ければ見積の既定の段）。文書管理の流れとつなぐ。"""
     wbs = plan.get("wbs") if isinstance(plan, dict) else None
     steps = wbs.get("steps") if isinstance(wbs, dict) else None
     names = [(_s(x.get("step") or x.get("name")) if isinstance(x, dict) else _s(x)) for x in steps or []]

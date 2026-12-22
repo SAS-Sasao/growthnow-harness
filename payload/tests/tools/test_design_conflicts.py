@@ -16,7 +16,7 @@ ARCH = {"data_protection": [
     {"id": "DP-05", "topic": "排他", "method": "悲観ロック", "decision": "ジョブはアドバイザリロック（pg_try_advisory_lock）。超えたら DP-04 と同じ 503"},
 ]}
 ORDER = {"id": "EN-001", "name": "注文", "states": {"field": "取込状態", "transitions": [
-    {"from": "受付", "to": "取込済み"}, {"from": "受付", "to": "取込エラー"}, {"from": "取込エラー", "to": "修正済み"}]}}
+    {"from": "受付", "to": "取込済"}, {"from": "受付", "to": "取込エラー"}, {"from": "取込エラー", "to": "修正済み"}]}}
 
 
 def fn(fid, errors=(), steps=(), tx=None, prot=None):
@@ -65,7 +65,7 @@ def test_同じシナリオの別の機能の扱いと合うパターン_括弧�
                              {"code": "SEND_FAILED", "when": "置けない", "action": "3 回まで置き直し、続けて失敗したら取込エラーにする"}])
     it = {"id": "IT-05", "fn": ["FN-001", "FN-006"], "patterns": [
         {"id": "P2", "error": "MASTER_NOT_FOUND", "expected": ["注文は取込エラー"]},
-        {"id": "P9", "error": "SEND_FAILED", "expected": ["3 回目で置け、注文は取込済み"]}]}
+        {"id": "P9", "error": "SEND_FAILED", "expected": ["3 回目で置け、注文は取込済"]}]}
     assert codes(Repo([a, b], tests=[it])) == []
 
 

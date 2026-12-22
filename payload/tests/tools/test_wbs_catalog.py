@@ -6,6 +6,7 @@ import yaml
 import render_forms
 import wbs_catalog as C
 import wbs_plan as W
+import wbs_sheet
 from test_wbs_plan import _case, _plan
 
 ARCH = """
@@ -129,3 +130,27 @@ def test_設計の原本の_1_件ごとの行ができたら目録の粗い行�
     # 目録をもう一度起こしても、粗い行は戻らない
     assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
     assert "dd:DOC-D23" not in _keys(root)
+
+
+def test_作らないとした作業は行を起こさず_残った行は_W8(tmp_path):
+    root = _root(tmp_path, "有")
+    (root / "docs/00-project").mkdir(parents=True, exist_ok=True)
+    (root / "docs/00-project/tailoring.yaml").write_text(
+        "items: []\nactivities:\n  - {activity: 移行リハーサル, create: 作成しない, reason: 対象が少ない, rows: [mig:x-dry]}\n",
+        encoding="utf-8")
+    assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
+    assert "mig:rehearsal" not in _keys(root) and "mig:reconcile" in _keys(root)
+    plan = _plan(root)
+    plan["wbs"]["items"] += [{"key": "mig:R1", "task": "移行のリハーサル", "deliverable": "1 回目"},
+                             {"key": "mig:x-dry", "task": "予行", "deliverable": "予行の結果"}]
+    got = [(c, m) for _, c, m in wbs_sheet.check_docs(plan, _cat(root), root)]
+    assert [c for c, _ in got] == ["W8", "W8"] and all("移行リハーサル" in m for _, m in got)
+
+
+def test_作らない文書と作業は設計の原本からの行にも出さない(tmp_path):
+    root = _root(tmp_path)   # data_migration 無: 移行の設計の文書と照合・リハーサルは作らない
+    (root / "docs/01-requirements/04-plan").mkdir(parents=True, exist_ok=True)
+    (root / W.MIG_PLAN).write_text("rehearsals: [{name: 1 回目}]\n", encoding="utf-8")
+    assert W.main(["from-design", "--root", str(root), "--write"]) == 0
+    keys = _keys(root)
+    assert not any(k.startswith("mig:R") or k.endswith(("DOC-D04", "DOC-D10")) for k in keys)

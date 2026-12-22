@@ -5,7 +5,7 @@
   python tools/tailor.py show                                  # いま効いている値
   python tools/tailor.py set DOC-P03 作成=作成しない 理由=…    # 作成・顧客提示・pages・理由・決めた日
 
-- 原本は docs/00-project/tailoring.yaml。items: [{doc, auto, create, show, pages, reason, decided_on, only}]・activities: [{activity, auto, create, reason, decided_on}]
+- 原本は docs/00-project/tailoring.yaml。items: [{doc, auto, create, show, pages, reason, decided_on, only}]・activities: [{activity, auto, create, reason, decided_on, rows（作業に当たる WBS の行の key を足すとき）}]
   - auto: true の行は init が書いた初期値の写しで、読むたびに今の案件種別・データ移行の初期値で評価する（書いてある値は使わない）。
     set で値を変えると auto を外し、変えた列だけを持つ（書いていない列は今の初期値のまま）。手で直すときは auto を消す
   - create: 作成する / 作成しない / ほかで代える。show: 顧客提示 / 内部管理。pages: 出す / 出さない（書かなければ目録の pages、無ければ出す）

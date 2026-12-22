@@ -56,6 +56,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fnmatch
 import pathlib
 import re
 import sys
@@ -287,6 +288,14 @@ def files_of(ref: dict) -> tuple[str, str]:
     return f"deliverables/{stage}/{stem}（{'・'.join(kinds)}）", f"{stage}/{stem}.*"
 
 
+def off_activities(root: pathlib.Path) -> list[tuple[str, list[str]]]:
+    """テーラリングで作らないとした作業と、当たる行の key の形。"""
+    tbl = tailor.table(root)
+    mine = tailor.rows(tailor.load(root), "activities", "activity")
+    return [(a["activity"], tailor.activity_keys(tbl, a["activity"], mine.get(a["activity"])))
+            for a in tailor.activity_rows(root) if a["create"] != "作成する"]
+
+
 def check_docs(plan: dict, catalog: dict | None = None, root: pathlib.Path | None = None) -> list[tuple[str, str, str]]:
     """成果物の行の文書の検査: W7 文書 ID・章が目録に無い / W8 作らない文書（廃止・テーラリング）の行と、内部管理の文書の客先の作業 /
     W9 生成の後にファイルが無い。
@@ -299,8 +308,15 @@ def check_docs(plan: dict, catalog: dict | None = None, root: pathlib.Path | Non
     rendered = bool(base and base.is_dir() and any(p.is_file() for p in base.rglob("*.*")))
     out: list[tuple[str, str, str]] = []
     seen: set[str] = set()
+    off = off_activities(root) if root else []
     for i, it in enumerate(wbs.get("items") or [], 1):
         if not isinstance(it, dict):
+            continue
+        key = _s(it.get("key"))
+        name = next((a for a, pats in off if key and any(fnmatch.fnmatchcase(key, p) for p in pats)), "")
+        if name:
+            out.append(("warn", "W8", f"WBS「{_s(it.get('task')) or f'{i} 行目'}」: {name}はテーラリングで「作成しない」とした作業。"
+                                      "行を消すか、テーラリングを直す"))
             continue
         ref = deliverable_ref(it, docs)
         where = f"WBS「{_s(it.get('task')) or f'{i} 行目'}」の成果物「{_s(it.get('deliverable')) or ref['doc']}」"

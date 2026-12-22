@@ -105,10 +105,13 @@ def test_対象の資産に行も理由も無ければ_LG4_理由があれば出
 
 def test_秘密らしい文字列は_LG5_で止め_値は出さない(tmp_path):
     bad = ["password=Passw0rd", "PWD: s3cr3t!", "パスワード：Abcd1234", "jdbc:oracle:thin:@db01:1521:orcl",
-           "postgresql://app:pw123@db/orders", "Server=db01;Database=x;User Id=sa;", "sqlplus scott/tiger@orcl"]
+           "postgresql://app:pw123@db/orders", "Server=db01;Database=x;User Id=sa;", "sqlplus scott/tiger@orcl",
+           "パスワードは Tiger123", "初期のパスワードは「abc12345」", "password を Admin2024! にする", "パスワードの初期値：Qwerty99"]
     ok = ["パスワードは 8 文字以上にする", "パスワードは SHA-256 で保存する", "パスワード: 必須", "接続先は受注の DB サーバー",
-          "https://example.com/help を開く"]
+          "https://example.com/help を開く", "パスワードは8文字以上、英数字を混ぜる", "パスワードの変更は SC-001 で行う",
+          "パスワードの確認は ORD001 が行う", "パスワードは bcrypt12 で保存する", "パスワードの有効期限は 90 日"]
     body = "items:\n" + "".join(f"  - {{id: LA-{n:03d}, business: x, note: '{v}'}}\n" for n, v in enumerate(bad + ok, 1))
+    body += "  - {id: LA-900, name: ORD001, business: x}\n"   # 資産の名前は値とみなさない
     got = codes(tmp_path, {ASSETS: body})
     lg5 = [m for c, m in got if c == "LG5"]
     assert [int(m.split()[0]) for m in lg5] == list(range(2, 2 + len(bad)))

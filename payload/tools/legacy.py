@@ -61,11 +61,28 @@ SECRETS = [(re.compile(p, re.I), name) for p, name in (
     (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "秘密鍵"))]
 
 
-def secrets(text: str) -> list[tuple[int, str]]:
-    """(行の番号, 呼び名) の並び。1 行につき 1 件。"""
+# 「パスワードは ○○」のように、助詞や記号を挟んで値を書いた形。語の後ろの 10 字以内に、英字と数字の両方を持つ並びがあるもの
+SPOKEN = re.compile(r"(?:password|passwd|pwd|パスワード)[^、。\n]{0,10}?(?:は|を|：|:|＝|=)\s*[「『\"'（(]?(?P<value>[A-Za-z0-9!@#$%^&*_+.\-]{5,})", re.I)
+# 値でないもの: 方式の名前と、この道具群の ID（SC-01・LA-001 など）
+NOT_SECRET = re.compile(r"(?:SHA|MD5|BCRYPT|ARGON|SCRYPT|PBKDF|AES|RSA|UTF|TLS|SSL|OAUTH|SAML|RFC|NIST|FIPS|ISO|BASE64|VARCHAR|CHAR)[-_0-9A-Z]*"
+                        r"|[A-Z]{1,6}(?:-[A-Z]{1,4})?-\d+", re.I)
+
+
+def spoken_secret(line: str, known: set[str]) -> bool:
+    for m in SPOKEN.finditer(line):
+        v = m.group("value").rstrip(".-")
+        if re.search(r"[A-Za-z]", v) and re.search(r"[0-9]", v) and not NOT_SECRET.fullmatch(v) and v.upper() not in known:
+            return True
+    return False
+
+
+def secrets(text: str, known: set[str] = frozenset()) -> list[tuple[int, str]]:
+    """(行の番号, 呼び名) の並び。1 行につき 1 件。known は値とみなさない名前（現行の資産の名前。大文字）。"""
     out = []
     for n, ln in enumerate(text.splitlines(), 1):
         name = next((name for p, name in SECRETS if p.search(ln)), None)
+        if not name and spoken_secret(ln, known):
+            name = "パスワード"
         if name:
             out.append((n, name))
     return out
@@ -245,12 +262,13 @@ def check_spec(assets: dict, spec: dict, rep, lim: dict | None = None) -> None:
 
 def check(repo, rep) -> None:
     """spec_check の LG1〜LG5。原本が無ければ何もしない。"""
+    assets = load(repo.root, ASSETS)
+    known = {s(x.get("name")).upper() for x in rows(assets)}
     for rel in DOCS:
         p = repo.root / rel
         if p.is_file():
-            for n, name in secrets(p.read_text(encoding="utf-8", errors="replace")):
+            for n, name in secrets(p.read_text(encoding="utf-8", errors="replace"), known):
                 rep.err("LG5", rel, f"{n} 行目に{name}らしい文字列がある。値を写さず、役割の名前で書く")
-    assets = load(repo.root, ASSETS)
     for x in rows(assets):
         if not s(x.get("business")):
             rep.warn("LG1", ASSETS, f"{s(x.get('id'))}（{s(x.get('name'))}）に業務の名前も unknown も無い")

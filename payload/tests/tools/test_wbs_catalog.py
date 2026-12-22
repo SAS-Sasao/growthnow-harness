@@ -191,3 +191,12 @@ def test_移行の行の担当は文書の作るチーム(tmp_path):
     assert by["mig:DOC-D04"] == by["mig:DOC-D10"] == by["mig:DOC-D27"] == "SH-02"
     assert by["mig:DOC-P03"] == by["mig:P06"] == ["SH-01", "SH-04"]
     assert by["mig:rehearsal"] == "SH-03"
+
+
+def test_要件定義でない文書の_wbs_rows_は使わず知らせる(tmp_path, capsys):
+    root = _root(tmp_path)
+    cat = _cat(root)
+    next(d for d in cat["documents"] if d.get("id") == "DOC-P01")["wbs_rows"] = ["1", "2"]
+    assert any("DOC-P01" in x for x in C.stray_rows(cat))
+    assert [r["key"] for r in C.proposals(root, _plan(root), cat)[0] if "DOC-P01" in r["key"]] == ["req:DOC-P01"]
+    assert C.stray_rows(_cat(root)) == []

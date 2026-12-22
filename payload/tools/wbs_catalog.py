@@ -44,12 +44,22 @@ def phases(plan: dict) -> dict[str, dict]:
     return out
 
 
+SPLIT_BY_CATALOG = "DOC-R"   # 目録の wbs_rows で分けてよいのは要件定義の文書だけ（ほかは案件の wbs.doc_rows で人が分ける）
+
+
+def stray_rows(catalog: dict) -> list[str]:
+    """要件定義でない文書に書いた wbs_rows の知らせ（使わない）。"""
+    return [f"{s(d.get('id'))} の目録の wbs_rows は使わない（分けるのは要件定義の文書だけ。分けるなら plan.yaml の wbs.doc_rows に書く）"
+            for d in catalog.get("documents") or []
+            if isinstance(d, dict) and d.get("wbs_rows") and not s(d.get("id")).startswith(SPLIT_BY_CATALOG)]
+
+
 def split_rows(plan: dict, d: dict) -> list[str]:
     """文書を章の範囲で分ける並び。分けないなら []。案件の wbs.doc_rows が目録の wbs_rows に勝つ。"""
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
     given = wbs.get("doc_rows") if isinstance(wbs.get("doc_rows"), dict) else {}
     did = s(d.get("id"))
-    ranges = given[did] if did in given else d.get("wbs_rows")
+    ranges = given[did] if did in given else d.get("wbs_rows") if did.startswith(SPLIT_BY_CATALOG) else None
     ranges = [s(x) for x in ranges] if isinstance(ranges, list) else ([s(ranges)] if ranges else [])
     if len(ranges) > MAX_ROWS:
         raise Error(f"{did} の章の分け方が {len(ranges)} 行（上限 {MAX_ROWS} 行）: {'・'.join(ranges)}")
@@ -236,6 +246,8 @@ def run(root: pathlib.Path, do_write: bool) -> int:
         return 1
     d = diff(root, plan, catalog, rows)
     print("wbs_plan from-catalog: 元 = 目録の文書（テーラリングで作るもの）")
+    for x in stray_rows(catalog):
+        print(f"  警告: {x}")
     pk = phases(plan)
     missing = sorted({k for k, p in PREFIX.items() if any(r["key"].startswith(p + ":") for r in rows) and k not in pk})
     if missing:

@@ -69,14 +69,14 @@ def _providers(text: str) -> set[str]:
 def check(policy: dict | None, architecture: dict | None = None, tech_stack: dict | None = None,
           release: str | None = None) -> list[tuple[str, str, str]]:
     """I4 クラウドの構成図の原本（infra-policy.yaml の cloud・components・flows）/ I5 方式設計・技術スタックとの食い違い。
-    I4: 構成の要素が無い・提供元が無い・通信の流れが無い（警告。要件の承認 --release req ではエラー）、
+    I4: 構成の要素が無い・提供元が無い・通信の流れが無い（警告）、
         ID が無い・重なる・名前が無い・知らない区画・無い要素を指す流れ（エラー）。
     I5（警告）: 要素の根拠の方式（source の AR）が方式設計に無い・その方式が要素の技術と同じ種類の技術を挙げているのに、どれとも違う・
         方式設計か技術スタックが挙げるクラウドが、構成図の提供元と違う（候補を並べた行は、提供元がその中にあれば見ない）。"""
     out: list[tuple[str, str, str]] = []
     if not isinstance(policy, dict) or not policy:
         return out      # 方針そのものが無いことは I1 が言う
-    soft = "error" if release == "req" else "warn"
+    soft = "warn"   # 重さは優先度の表（check_levels）
     comps = _rows(policy.get("components"))
     cloud = policy.get("cloud") if isinstance(policy.get("cloud"), dict) else {}
     if not comps:

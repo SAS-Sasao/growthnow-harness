@@ -389,8 +389,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="steps">
 <ol>
 <li>凍結の範囲（全部か feature ごとか）を決める。</li>
+<li>手元で <code class="nw">spec_check.py --release spec</code> を回し、エラーを 0 件にする。高は直す。中は直すか、<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">残す理由</a>を書いて人が承認する。</li>
+<li>通ったら <code class="nw">--record-gate spec/vN</code> でゲートの記録を足し、PR で <code class="nw">main</code> に入れる。</li>
 <li>Actions の <code class="nw">spec-release</code> を、版の番号を入れて実行する（タグ <code class="nw">spec/vN</code>）。</li>
-<li>一部だけ先に凍結するときは、入力 <code class="nw">features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。</li>
+<li>一部だけ先に凍結するときは、入力 <code class="nw">features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。検査は、部分の凍結でも全体にかかる。</li>
 </ol>
 </div>
 <div class="auto">
@@ -407,7 +409,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <summary>補足: ターミナルから打つコマンド</summary>
 <figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1                                 <span class="cm"> # 全部を凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre>
+<pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec">uv run python tools/spec_check.py --release spec                             <span class="cm"> # 承認の検査</span></span><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec --record-gate spec/v1">uv run python tools/spec_check.py --release spec --record-gate spec/v1       <span class="cm"> # 通ったらゲートの記録を足す</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1                                 <span class="cm"> # 全部を凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre>
 </figure>
 </details>
 <h3 id="s-2-回目以降-改訂">2 回目以降（改訂）</h3>

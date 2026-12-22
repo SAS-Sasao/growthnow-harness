@@ -235,9 +235,9 @@ def tools_model(doc: dict | None) -> list[dict]:
 # ---------------------------------------------------------------- 検査（spec_check の Z5）
 def check(doc, data: dict | None, release: str | None = None, exists: bool = True, design_started: bool = False) -> list[tuple[str, str, str]]:
     """[(level, code, msg)]。移行設計（Z5）。原本が無いのは、設計の原本がある案件か --release spec のときだけ言う
-    （警告。--release spec ではエラー）。対応表（migration-mapping.yaml）と移行ツールの設計（migration-tools.yaml）も見る。"""
-    strict = release == "spec"
-    soft = "error" if strict else "warn"
+    （警告）。対応表（migration-mapping.yaml）と移行ツールの設計（migration-tools.yaml）も見る。"""
+    strict = release == "spec"   # 原本が無いと言うかどうかだけに使う。重さは優先度の表（check_levels）
+    soft = "warn"
     out: list[tuple[str, str, str]] = []
     if not exists or not isinstance(doc, dict) or not doc:
         if design_started or strict:

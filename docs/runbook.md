@@ -61,7 +61,7 @@
 3. ドラフトの PR を読む。
 4. 問合せ一覧（Excel）を客先に出し、用語の候補を確定する。
 5. PR をマージする。
-6. 客先の承認を記録するときだけ、`revisions.yaml` に変更の概要と承認者を書き、Actions の `req-release` を実行する（任意）。
+6. 客先の承認を記録するときだけ、`revisions.yaml` に変更の概要と承認者を書き、承認の検査とゲートの記録（[設計の承認](#s-設計を承認して-仕様書を凍結する)と同じ手順で `req`）を済ませて、Actions の `req-release` を実行する（任意）。
 
 </div>
 
@@ -121,11 +121,36 @@
 2. WBS の仮の行に、日付と担当を割り振る。
 3. 設計の PR を読み、マージする。
 4. 凍結の範囲を決める（全部か、feature ごと）。
-5. Actions の `spec-release` を、版の番号を入れて実行する。部分の凍結は `features` に feature の名前を入れる。
+5. 作業のブランチで承認の検査（`spec_check.py --release spec`）を回し、エラーを 0 件にする。直し方は次の表。
+6. 通ったら `--record-gate spec/vN` でゲートの記録（`docs/00-project/gate-log.yaml`）を足し、PR で `main` に入れる。
+7. Actions の `spec-release` を、版の番号を入れて実行する。部分の凍結は `features` に feature の名前を入れる。
+
+</div>
+
+| エラーの行の「優先度」 | すること |
+|---|---|
+| 高・— | 直す。残す理由では通らない |
+| 中 | 直す。直さないなら、残す理由を `docs/00-project/check-waivers.yaml` に書く |
+
+残す理由の例。番号と場所は、出力の「検査」と「場所」を写す。
+
+```yaml
+waivers:
+  - code: D2                                  # 出力の「検査」
+    where: docs/02-design/04-data/crud.yaml   # 出力の「場所」
+    about: 税区分                              # 任意。中身にこの文字を含むものだけ
+    reason: 移行と初期データで入れるので、画面からは作らない
+    approved_by: 業務の担当                     # 承認した人の役割。AI は埋めない
+    until: "2027-03-31"                       # この日まで有効。過ぎるとエラー
+```
+
+<div class="steps" markdown="1">
 
 </div>
 
 <div class="auto" markdown="1">
+
+中の警告が 2 回のゲートに残るか、直した後に再び出ると、高に格上げされて残す理由では通らない。
 
 基本設計・詳細設計・テストの仕様を作る。`spec-release` は検査が通ったときだけタグ `spec/vN` を打つ。タグは人も AI も手で打たない。
 
@@ -143,6 +168,8 @@
 <summary>補足: ターミナルから打つ場合</summary>
 
 ```bash 案件のリポジトリ
+uv run python tools/spec_check.py --release spec
+uv run python tools/spec_check.py --release spec --record-gate spec/v1
 gh workflow run spec-release -f version=1
 gh workflow run spec-release -f version=1 -f features="order shipment"   # 部分の凍結
 ```

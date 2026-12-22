@@ -6,7 +6,7 @@
 ここでは機能ごとに、同じエラーコードの扱いと、トランザクションの単位と、排他の決め（方式の data_protection の DP）を並べ、
 食い違いがはっきりしたものだけを警告にする。並べた表（--conflicts）は人が読んで、機械では決められない食い違いを探すためのもの。
 
-検査（spec_check が呼ぶ。設計の原本 functions.yaml がある案件だけ。警告。--release spec ではエラー）:
+検査（spec_check が呼ぶ。設計の原本 functions.yaml がある案件だけ。警告）:
   D22 a 同じ機能・同じエラーコードで、機能の errors の action と結合テストのパターン（error が同じコード）の expected が、
         同じ状態の列（エンティティの states）の違う値を書いている（例: 機能は「受付のまま次の回」、テストは「取込エラー」）
       b 機能のトランザクションの単位（backend.transaction の「注文 1 件ずつ」「ファイル 1 本」）と、その機能を受け持つバッチの
@@ -252,8 +252,7 @@ def rows(repo) -> list[dict]:
 
 
 def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
-    gate = "error" if release == "spec" else "warn"
-    return [(gate, "D22", where, msg) for r in rows(repo) for _, where, msg in r["findings"]]
+    return [("warn", "D22", where, msg) for r in rows(repo) for _, where, msg in r["findings"]]
 
 
 def markdown(rs: list[dict], gaps_only: bool = False) -> str:

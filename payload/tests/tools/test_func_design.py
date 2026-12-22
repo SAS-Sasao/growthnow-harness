@@ -212,7 +212,7 @@ def test_欠けていれば_D16_D17_D18_が知らせ_設計の承認ではエラ
     assert any("SC-06" in m and "呼ぶ API・機能" in m for m in msgs)
     assert not any("SC-03" in m and "検索" in m for m in msgs)                 # 登録の画面には検索を求めない
     errs = [(c, m) for lv, c, m in _d(root, "spec") if lv == "error"]
-    assert {c for c, _ in errs} >= {"D16", "D18"} and not any(c == "D17" for c, _ in errs)   # D17 はオーナーの指摘どおり警告のまま
+    assert {c for c, _ in errs} >= {"D16", "D17", "D18"}   # D17 は重さが中: 残す理由を書けば通る
 
 
 def test_排他の方式と保護の参照と版の列を見る(tmp_path):

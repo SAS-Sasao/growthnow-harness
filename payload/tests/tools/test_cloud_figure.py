@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 import cloud_figure as CF
+from conftest import graded
 import diagrams as dg
 import infra_docs as I
 import render_slides as rs
@@ -149,7 +150,7 @@ def test_I4_構成が無い_提供元が無い_は警告で要件の承認では
     assert CF.check(None) == []                                                 # 方針そのものが無いのは I1
     out = CF.check({"selection": []})
     assert [(lv, c) for lv, c, _ in out] == [("warn", "I4")]
-    assert [(lv, c) for lv, c, _ in CF.check({"selection": []}, release="req")] == [("error", "I4")]
+    assert [(lv, c) for lv, c, _ in graded(CF.check({"selection": []}, release="req"), "req")] == [("error", "I4")]
     pol = copy.deepcopy(POLICY)
     del pol["cloud"]["provider"]
     pol["flows"] = []

@@ -411,7 +411,7 @@ def test_spec_check_の_D8_は業務に入らず共通に落ちた機能と画�
     d8 = [i["msg"] for i in rep.items if i["code"] == "D8"]
     assert any("FN-003" in x for x in d8)                                   # 業務要件も画面も無い機能
     assert not any("SC-01" in x or "SC-02" in x or "FN-001" in x for x in d8)   # ログイン・メニューと業務のある機能は出さない
-    assert all(i["level"] == "warn" for i in rep.items if i["code"] == "D8")
+    assert all(i["level"] == "info" for i in rep.items if i["code"] == "D8")   # 重さは低
 
 
 def test_データは論理と物理に分け_物理_ER_図は主題領域ごと(tmp_path):

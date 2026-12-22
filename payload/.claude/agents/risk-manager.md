@@ -2,7 +2,7 @@
 name: risk-manager
 description: 課題・リスク管理表（影響・確からしさ・対応・期限・持ち主）を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: yellow
 ---
 

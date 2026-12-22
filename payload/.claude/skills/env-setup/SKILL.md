@@ -3,11 +3,14 @@ name: env-setup
 description: 確定した技術スタックから、開発の環境（Docker・compose・devcontainer）を用意する。実装チームが開発を始める前に使う。「環境を用意する」「開発環境」「Docker を作る」と言われたとき、または build-loop が環境の無いことを見つけたときに使う。
 argument-hint: "[--limit 分]"
 disable-model-invocation: true
+model: opus
 ---
 
 # 開発の環境を用意する
 
 あなたはリード。`env-engineer` を呼んで環境を作らせ、動くことを確かめる。
+
+**モデル**: 統括（あなた）は opus で回し、担当は定義の `model` のまま呼ぶ。同じ検査に 3 回落ちたら段を上げる（`.claude/HARNESS.md`「担当のモデルと段上げ」。`model` を上書きして呼ぶのはこのときだけ）。
 
 ## 0. 前提
 

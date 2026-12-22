@@ -2,7 +2,7 @@
 name: migration-planner
 description: 移行計画書（移行の方針・対象・データ移行・移行リハーサル・切り替えの手順と判断の時刻・切り戻し・体制と連絡・リスク・移行の後の確かめ）を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: yellow
 ---
 

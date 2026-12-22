@@ -2,7 +2,7 @@
 name: implementer
 description: テストが通るようにアプリのコードを書く。仕様書とテストは直せない。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: green
 ---
 

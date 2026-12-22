@@ -100,6 +100,7 @@ main{min-width:0}
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
 <div class="toc">
 <ul>
+<li><a href="#s-0-4-7-の詳細">0.4.7 の詳細</a></li>
 <li><a href="#s-0-4-4-の詳細">0.4.4 の詳細</a></li>
 <li><a href="#s-0-4-3-の詳細">0.4.3 の詳細</a></li>
 <li><a href="#s-0-4-1-の詳細">0.4.1 の詳細</a></li>
@@ -123,6 +124,12 @@ main{min-width:0}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>0.4.7</td>
+<td>2026-12-22</td>
+<td>—</td>
+<td>担当のモデルを決めた（オーナー承認）。統括・<code>system-architect</code>・レビューの担当は opus、ほかの担当は sonnet（<code>inherit</code> をやめ、別名で書く）。同じ検査に 3 回落ちたら sonnet → opus → fable → 人へ変更の提案、の順に上げる（下の「0.4.7 の詳細」）</td>
+</tr>
 <tr>
 <td>0.4.5</td>
 <td>2026-12-22</td>
@@ -203,6 +210,16 @@ main{min-width:0}
 </tr>
 </tbody>
 </table>
+<h2 id="s-0-4-7-の詳細">0.4.7 の詳細</h2>
+<p>これまでは担当の多くが <code>inherit</code> で、統括を opus で回すと全部の担当が opus になっていた（試しの設計チームは初回も改訂も全部 opus）。</p>
+<ul>
+<li>割り当ての表を <code>payload/templates/standards/agent-models.yaml</code> に置いた。opus は 7 担当（<code>system-architect</code>・<code>design-reviewer</code>・<code>req-reviewer</code>・<code>review-quality</code>・<code>review-security</code>・<code>review-spec</code>・<code>spec-challenger</code>）、sonnet は 26 担当。<code>data-architect</code> はデータモデルを作る実作業のため opus から sonnet に移した</li>
+<li>統括の Skill（<code>/pj</code>・<code>/req-team</code>・<code>/design-team</code>・<code>/build-loop</code>・<code>/env-setup</code>・<code>/poc</code>）に <code>model: opus</code> を書き、Actions の build-loop に <code>--model opus</code> を足した。Skill の指定は打ったターンにだけ効くので、対話では <code>/model opus</code> を手順にした（<code>HARNESS.md</code>）</li>
+<li>段上げの決まり（数え方・上げ方・渡すもの・記録・人への提案）を <code>HARNESS.md</code>「担当のモデルと段上げ」に置いた。上げた記録は実行の記録の <code>escalations</code> と PR の本文に残す</li>
+<li>テストを足した。定義と表の一致（<code>payload/tests/tools/test_agent_models.py</code>。案件にも配る）と、汎用版の担当が表から漏れていないこと（<code>tests/harness/test_agent_models.py</code>）</li>
+<li>直していないこと: <code>payload-infra/</code> の担当（4 人）は変えていない。手順の頁と関連の図（<code>data-architect</code> の ◆）は直していない</li>
+<li>確かめていないこと: 実際の案件で表のモデルで動くこと、段上げが通ること（<a href="./harness-design.html">汎用版ハーネスの設計</a>の 11 章）</li>
+</ul>
 <h2 id="s-0-4-4-の詳細">0.4.4 の詳細</h2>
 <p>試しの案件の設計の PR（#6）で、見かけの検査が移行設計書の HTML を致命（T6。見出しに YAML の項目名）にした。</p>
 <ul>

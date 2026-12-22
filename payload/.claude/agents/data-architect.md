@@ -2,7 +2,7 @@
 name: data-architect
 description: データ設計: 要件定義ではデータモデル（概念）、設計ではエンティティ一覧・定義・CRUD マトリックスと、移行設計・データ移行の対応表を YAML で書く。DDL は生成器が作る。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: opus
+model: sonnet
 color: purple
 ---
 

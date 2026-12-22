@@ -2,7 +2,7 @@
 name: pm-planner
 description: PJ 計画書（目的・体制・日程・会議体・成果物・変更管理）とスケジュールを書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: yellow
 ---
 

@@ -2,7 +2,7 @@
 name: nfr-analyst
 description: システム要件のうち非機能要件（可用性・性能・運用・移行・セキュリティ・環境）を目標値と測り方つきで書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: cyan
 ---
 

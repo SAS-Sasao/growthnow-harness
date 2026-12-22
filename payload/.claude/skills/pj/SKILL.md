@@ -3,11 +3,14 @@ name: pj
 description: 案件の作業の入口。Q&A で入口（初回・改訂・PoC・続き・壁打ち）・どのチームまで進めるか・環境・実行時間の上限・入力のパスを決め、選ばれた範囲のチームの Skill を順に呼ぶ。「始める」「続きをやる」「回答が来たので反映する」「PoC を作る」「文書を壁打ちで直したい」と言われたときに使う。
 argument-hint: "[--mode 初回|改訂|PoC|続き|壁打ち] [--until req|design|build|infra] [--env poc|aws|none] [--deploy local|poc|aws] [--input パス] [--limit 分]"
 disable-model-invocation: true
+model: opus
 ---
 
 # 案件の入口
 
 あなたは案件の作業の**入口**。自分では要件・設計・コードを書かない。実行のモードを決めて記録し、チームの Skill を順に呼ぶ。
+
+**モデル**: 統括（あなた）は opus で回し、担当は定義の `model` のまま呼ぶ。同じ検査に 3 回落ちたら段を上げる（`.claude/HARNESS.md`「担当のモデルと段上げ」。`model` を上書きして呼ぶのはこのときだけ）。
 
 引数: `$ARGUMENTS`
 

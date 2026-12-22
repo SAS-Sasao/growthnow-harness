@@ -228,7 +228,37 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 
 各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（`tools/render.py`）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージとフェーズゲートのタグは人。
 
-## 11. 確かめていないこと
+## 11. 担当のモデルと段上げ
+
+作業の計画とレビューを opus、実作業を sonnet にする。sonnet で通らない所だけを上の段に上げる。割り当ての表は `payload/templates/standards/agent-models.yaml` の 1 か所で、担当の定義の `model` と統括の Skill の `model` はこの表と同じにする（テストが確かめる）。段上げの手順は `payload/.claude/HARNESS.md`「担当のモデルと段上げ」。
+
+| 役 | モデル |
+|---|---|
+| 統括（チームの Skill を回すメイン） | opus |
+| 方式の設計（`system-architect`）とレビューの担当 | opus |
+| 作る担当（それ以外の全部） | sonnet |
+
+- 別名（`opus`・`sonnet`）で書き、版は固定しない。`inherit` は使わない（統括のモデルがそのまま全部の担当に移るため）
+- 段上げは、同じ検査（検査の番号と対象が同じ）に 3 回落ちたら `sonnet` → `opus` → `fable` → 人への変更の提案の順。統括が数え、次の呼び出しで `model` を上書きする。上げた記録は実行の記録と PR の本文に残す
+- 統括のモデルは Skill を打ったセッションで決まる。指定できる所（統括の Skill の frontmatter・Actions の `claude_args`・ヘッドレスの `--model`）は opus にし、残りは手順に書く
+
+**Claude Code の仕様**（2026-12-22 に公式ドキュメントで確認）
+
+| 仕様 | 中身 |
+|---|---|
+| 担当のモデルが決まる順（[subagents](https://code.claude.com/docs/en/sub-agents)） | 呼び出しの `model` → 定義の `model` → 環境変数 `CLAUDE_CODE_SUBAGENT_MODEL` → 呼んだ側のモデル。呼び出しの `model` は別名だけ |
+| チームメイト（[agent teams](https://code.claude.com/docs/en/agent-teams)） | 立てるときの指示のモデル → 定義の `model` → 上の環境変数 → 統括のモデル |
+| 強制の上書き | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` があると、定義の `model` も段上げの指定も使われない |
+| Skill の `model`（[skills](https://code.claude.com/docs/en/skills)） | `/名前` で打ったターンにだけ効く。次の返事からはセッションのモデル。auto モード・plan モードなどでは効かないことがある |
+
+**確かめていないこと**
+
+- 実際の案件で、担当が表のモデルで動くこと（`/tasks` の表示かセッションの記録で見る）と、`model` を上書きした段上げが通ること
+- `fable` が使えないプラン・組織の設定のときの動き
+- Actions の claude-code-action で `--model opus` が効くこと
+- sonnet に移した担当（`data-architect` を含む）の出力の質と、かかる費用の変わり方
+
+## 12. 確かめていないこと
 
 - Agent Teams でチームメイトとして動かしたとき、hooks の入力に `agent_type` が入るか
 - Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で `claude plugin install` を別に要するか（公式ドキュメントでは要る。手元では未実行）

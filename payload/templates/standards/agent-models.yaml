@@ -1,0 +1,42 @@
+# 担当のモデルの割り当て。担当の定義（.claude/agents/*.md の model）と、統括の Skill の model は、この表と同じにする
+# （tests/tools/test_agent_models.py が確かめる）。別名で書き、版は固定しない。
+# 段上げ（同じ検査に 3 回落ちたときの上げ方）の決まりは .claude/HARNESS.md「担当のモデルと段上げ」。
+lead:                      # 統括（チームの Skill を回すメイン）
+  model: opus
+  skills: [pj, req-team, design-team, build-loop, env-setup, poc]
+agents:
+  opus:                    # 方式の設計とレビュー
+    - system-architect
+    - design-reviewer
+    - req-reviewer
+    - review-quality
+    - review-security
+    - review-spec
+    - spec-challenger
+  sonnet:                  # 作る担当
+    - biz-analyst
+    - data-architect
+    - doc-visualizer
+    - env-engineer
+    - estimator
+    - evidence-reporter
+    - fr-analyst
+    - function-designer
+    - implementer
+    - infra-planner
+    - interface-designer
+    - migration-planner
+    - module-designer
+    - nfr-analyst
+    - pm-planner
+    - poc-builder
+    - release-engineer
+    - req-elicitor
+    - risk-manager
+    - scope-analyst
+    - spec-writer
+    - stakeholder-analyst
+    - test-designer
+    - test-planner
+    - test-writer
+    - ux-designer

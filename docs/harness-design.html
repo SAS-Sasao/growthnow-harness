@@ -110,7 +110,8 @@ main{min-width:0}
 <li><a href="#s-8-インフラのチーム-インフラのリポジトリ">8. インフラのチーム（インフラのリポジトリ）</a></li>
 <li><a href="#s-9-画面-UI-UX">9. 画面（UI/UX）</a></li>
 <li><a href="#s-10-チームの終わり方">10. チームの終わり方</a></li>
-<li><a href="#s-11-確かめていないこと">11. 確かめていないこと</a></li>
+<li><a href="#s-11-担当のモデルと段上げ">11. 担当のモデルと段上げ</a></li>
+<li><a href="#s-12-確かめていないこと">12. 確かめていないこと</a></li>
 </ul>
 </div>
 
@@ -570,7 +571,70 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </ul>
 <h2 id="s-10-チームの終わり方">10. チームの終わり方</h2>
 <p>各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（<code>tools/render.py</code>）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージとフェーズゲートのタグは人。</p>
-<h2 id="s-11-確かめていないこと">11. 確かめていないこと</h2>
+<h2 id="s-11-担当のモデルと段上げ">11. 担当のモデルと段上げ</h2>
+<p>作業の計画とレビューを opus、実作業を sonnet にする。sonnet で通らない所だけを上の段に上げる。割り当ての表は <code>payload/templates/standards/agent-models.yaml</code> の 1 か所で、担当の定義の <code>model</code> と統括の Skill の <code>model</code> はこの表と同じにする（テストが確かめる）。段上げの手順は <code>payload/.claude/HARNESS.md</code>「担当のモデルと段上げ」。</p>
+<table>
+<thead>
+<tr>
+<th>役</th>
+<th>モデル</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>統括（チームの Skill を回すメイン）</td>
+<td>opus</td>
+</tr>
+<tr>
+<td>方式の設計（<code>system-architect</code>）とレビューの担当</td>
+<td>opus</td>
+</tr>
+<tr>
+<td>作る担当（それ以外の全部）</td>
+<td>sonnet</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>別名（<code>opus</code>・<code>sonnet</code>）で書き、版は固定しない。<code>inherit</code> は使わない（統括のモデルがそのまま全部の担当に移るため）</li>
+<li>段上げは、同じ検査（検査の番号と対象が同じ）に 3 回落ちたら <code>sonnet</code> → <code>opus</code> → <code>fable</code> → 人への変更の提案の順。統括が数え、次の呼び出しで <code>model</code> を上書きする。上げた記録は実行の記録と PR の本文に残す</li>
+<li>統括のモデルは Skill を打ったセッションで決まる。指定できる所（統括の Skill の frontmatter・Actions の <code>claude_args</code>・ヘッドレスの <code>--model</code>）は opus にし、残りは手順に書く</li>
+</ul>
+<p><strong>Claude Code の仕様</strong>（2026-12-22 に公式ドキュメントで確認）</p>
+<table>
+<thead>
+<tr>
+<th>仕様</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>担当のモデルが決まる順（<a href="https://code.claude.com/docs/en/sub-agents">subagents</a>）</td>
+<td>呼び出しの <code>model</code> → 定義の <code>model</code> → 環境変数 <code>CLAUDE_CODE_SUBAGENT_MODEL</code> → 呼んだ側のモデル。呼び出しの <code>model</code> は別名だけ</td>
+</tr>
+<tr>
+<td>チームメイト（<a href="https://code.claude.com/docs/en/agent-teams">agent teams</a>）</td>
+<td>立てるときの指示のモデル → 定義の <code>model</code> → 上の環境変数 → 統括のモデル</td>
+</tr>
+<tr>
+<td>強制の上書き</td>
+<td><code>CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1</code> があると、定義の <code>model</code> も段上げの指定も使われない</td>
+</tr>
+<tr>
+<td>Skill の <code>model</code>（<a href="https://code.claude.com/docs/en/skills">skills</a>）</td>
+<td><code>/名前</code> で打ったターンにだけ効く。次の返事からはセッションのモデル。auto モード・plan モードなどでは効かないことがある</td>
+</tr>
+</tbody>
+</table>
+<p><strong>確かめていないこと</strong></p>
+<ul>
+<li>実際の案件で、担当が表のモデルで動くこと（<code>/tasks</code> の表示かセッションの記録で見る）と、<code>model</code> を上書きした段上げが通ること</li>
+<li><code>fable</code> が使えないプラン・組織の設定のときの動き</li>
+<li>Actions の claude-code-action で <code>--model opus</code> が効くこと</li>
+<li>sonnet に移した担当（<code>data-architect</code> を含む）の出力の質と、かかる費用の変わり方</li>
+</ul>
+<h2 id="s-12-確かめていないこと">12. 確かめていないこと</h2>
 <ul>
 <li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code>agent_type</code> が入るか</li>
 <li>Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で <code>claude plugin install</code> を別に要するか（公式ドキュメントでは要る。手元では未実行）</li>

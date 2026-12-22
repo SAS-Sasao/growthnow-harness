@@ -2,7 +2,7 @@
 name: test-planner
 description: 全体テスト計画書（テストの段と V 字・入る条件と出る条件・環境・データ・道具・不具合の管理・品質の目標・日程・成果物）と、総合テスト計画（要件ごとの観点と合否の基準）を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: yellow
 ---
 

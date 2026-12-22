@@ -737,7 +737,11 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code class="nw">agent_type</code> が入るか</li>
 <li>Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で <code class="nw">claude plugin install</code> を別に要するか（公式ドキュメントでは要る。手元では未実行）</li>
 <li>Terraform の Neon のプロバイダの扱い（公式のものがあるかは未確認）</li>
-<li><code class="cc nw">/sync-projects</code> の 3 方向の判定を、実際の案件のリポジトリで回したこと</li>
+<li><code class="cc nw">/sync-projects</code> で PR を出す経路（<code class="nw">--repo</code> の clone・push・PR）。次の 2 つは 2026-12-22 に架空の試しの案件で確かめた<ul>
+<li>書き込まない形（dry-run。<code class="nw">--path</code>）: 足す 0・上書き 0・消す 0・衝突 0・変わらない 311</li>
+<li>3 方向の判定（使い捨ての写し）: 0.4.3 の状態に戻すと上書き 2（<code class="nw">git diff</code> と一致）。案件で 1 件変えると衝突 1</li>
+</ul>
+</li>
 <li><code class="cc nw">/doc-talk</code>（壁打ち）を人と実際に回したこと。<code class="nw">bin/collect_feedback.py</code> は要望 0 件の試しのリポジトリでだけ動かした</li>
 <li><code class="cc nw">/doc-import</code>（取り込み）で、人が本物の PowerPoint・Excel で直して保存した文書を取り込んだこと（試しは python-pptx・openpyxl で文字を書き換えた文書で回した。Office で保存すると図形の ID や段落の分かれ方が変わる可能性がある）</li>
 </ul>

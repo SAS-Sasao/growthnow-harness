@@ -253,7 +253,9 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 - Agent Teams でチームメイトとして動かしたとき、hooks の入力に `agent_type` が入るか
 - Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で `claude plugin install` を別に要するか（公式ドキュメントでは要る。手元では未実行）
 - Terraform の Neon のプロバイダの扱い（公式のものがあるかは未確認）
-- `/sync-projects` の 3 方向の判定を、実際の案件のリポジトリで回したこと
+- `/sync-projects` で PR を出す経路（`--repo` の clone・push・PR）。次の 2 つは 2026-12-22 に架空の試しの案件で確かめた
+    - 書き込まない形（dry-run。`--path`）: 足す 0・上書き 0・消す 0・衝突 0・変わらない 311
+    - 3 方向の判定（使い捨ての写し）: 0.4.3 の状態に戻すと上書き 2（`git diff` と一致）。案件で 1 件変えると衝突 1
 - `/doc-talk`（壁打ち）を人と実際に回したこと。`bin/collect_feedback.py` は要望 0 件の試しのリポジトリでだけ動かした
 - `/doc-import`（取り込み）で、人が本物の PowerPoint・Excel で直して保存した文書を取り込んだこと（試しは python-pptx・openpyxl で文字を書き換えた文書で回した。Office で保存すると図形の ID や段落の分かれ方が変わる可能性がある）
 

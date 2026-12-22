@@ -660,9 +660,35 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <h2 id="s-見本">見本</h2>
 <p>この頁の手順（同期・困ったとき）の見本の成果物は無い。同期の PR を実際の案件のリポジトリで出した実例は確かめていない。</p>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
+<p>同期の確かめは次の 3 つに分かれる。案件は架空の試しのもので、2026-12-22 に回した。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>範囲</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">1. 書き込まない形（dry-run。<code class="nw">--path</code> で手元の clone を指定）</div></td>
+<td><div class="cw">確かめた。足す 0・上書き 0・消す 0・衝突 0・変わらない 311</div></td>
+</tr>
+<tr>
+<td><div class="cw">2. 3 方向の判定（案件の使い捨ての写し）</div></td>
+<td><div class="cw">確かめた。0.4.3 の状態に戻すと上書き 2（<code class="nw">git diff</code> と一致）。案件で 1 件変えると衝突 1</div></td>
+</tr>
+<tr>
+<td><div class="cw">3. PR を出す経路（<code class="nw">--repo</code> の clone・push・PR）</div></td>
+<td><div class="cw">確かめていない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>ほかに確かめていないこと。</p>
 <ul>
 <li>GitHub を実際に使う経路（<code class="cc nw">/new-project</code> でリポジトリを作る・<code class="cc nw">/sync-projects</code> で PR を出す）は、手元の偽のリポジトリでしか試していない</li>
-<li><code class="cc nw">/sync-projects</code> の 3 方向の判定を、実際の案件のリポジトリで回したこと（<a href="./harness-design.html">ハーネスの設計</a>の「確かめていないこと」）</li>
+<li>同期で PR を出す経路（<code class="nw">--repo</code> で clone して、push して PR を出す）を、実際の案件のリポジトリで動かすこと（下の表の 3）</li>
 <li>ヘッドレスで <code class="nw">--allowedTools</code> を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）</li>
 </ul>
 <details class="history">

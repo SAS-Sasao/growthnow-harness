@@ -220,7 +220,7 @@ def test_データの保護の決め_DP_を方式の横断として拾い_引く
 
 # ---------------------------------------------------------------- TC4〜TC6（汎用版 0.4.3。試しの案件の独立レビュー R3-01・R3-03）
 INQ = {"items": [{"id": "INQ-010", "question": "与信は税抜で比べるか", "status": "下書き"},
-                 {"id": "INQ-011", "question": "マスタに無い商品は拒否か保留か", "status": "反映済み"}]}
+                 {"id": "INQ-011", "question": "マスタに無い商品は拒否か保留か", "status": "反映済"}]}
 
 
 def test_回答待ちの期待値に印が無いと言い_印があれば一覧にする(tmp_path):
@@ -250,7 +250,7 @@ def test_回答の出た問合せ_一覧に無い問合せ_形の違う印を言
     units["items"][1]["pending"] = "INQ-099"
     units["items"][2]["pending"] = "あとで"
     msgs = found(make(tmp_path, **{"specs/unit/main/order.yaml": units, f"{R}/shared/inquiries.yaml": INQ}), "TC4")
-    assert any("INQ-011 は反映済み" in m and "pending を外す" in m for m in msgs)
+    assert any("INQ-011 は反映済" in m and "pending を外す" in m for m in msgs)
     assert any("INQ-099 が問合せの一覧に無い" in m for m in msgs)
     assert any("「あとで」が問合せの ID" in m for m in msgs)
 

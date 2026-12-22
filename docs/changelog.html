@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-4-15-の詳細">0.4.15 の詳細</a></li>
 <li><a href="#s-0-4-14-の詳細">0.4.14 の詳細</a></li>
 <li><a href="#s-0-4-13-の詳細">0.4.13 の詳細</a></li>
 <li><a href="#s-0-4-11-の詳細">0.4.11 の詳細</a></li>
@@ -219,6 +220,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.4.15</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">ハーネス自身の台帳の状態の値も「済」にそろえた（回答済・反映済・送付済など）。前の「済み」も読める（下の「0.4.15 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.4.14</td>
 <td data-label="日付">2026-12-22</td>
@@ -348,8 +355,19 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-4-15-の詳細">0.4.15 の詳細</h2>
+<p>オーナーの決定（2026-12-22）: ハーネス自身の台帳の状態の値も「済」にそろえる。</p>
+<ul>
+<li>直した値: 問合せの状態（回答済・反映済・送付済）、環境の記録と汎用版への要望の状態（反映済）、版の表示（承認済）、壁打ちの結果（済）、業務フローの未決の判定（決定済・解消済）、レビューのフォルダの名前（02.レビュー指摘対応済）、手順書の状態の列（実装済）、欠陥の状態の案（受付済）。説明の文の「済み」は変えていない</li>
+<li>案件の既存のデータは、前の「済み」のまま読める（問合せの未回答の判定・一覧に無い値の L1・回答待ちのテスト・デプロイのフェーズゲート・session_start）。道具が書くときは「済」</li>
+<li><strong>L1.旧</strong>（低）: 案件の台帳（問合せ・環境の記録・汎用版への要望）と <code class="nw">docs/lists.yaml</code> の状態の値が前の書き方なら知らせる。前の既定の名前のレビューのフォルダがリポジトリにあるときも知らせる</li>
+<li><strong>案件で要ること</strong>: 同期の後に <code>uv run python tools/naming.py migrate-sumi</code> を回す（<code class="nw">--check</code> は見るだけ）。案件が持つ上のファイルの状態の値を「済」に書き換え、件数を出す。説明の文は変えない</li>
+<li>レビューのフォルダの名前は文書に書く名前で、道具は実際のフォルダを開かない。既定のまま使い、実際のフォルダが「02.レビュー指摘対応済み」の案件は、フォルダを改名するか <code class="nw">management.documents.folders</code> に今の名前を書く</li>
+<li>案件が持つファイル（<code class="nw">docs/lists.yaml</code>・<code>docs/00-project/environments.yaml</code> 等の雛形）は同期で配らない。直さなくても検査は通るが、Excel のプルダウンは前の値のままになる</li>
+<li>あわせて、同期した案件に <code>docs/00-project/check-waivers.yaml</code> が無いと <code>tests/tools/test_check_levels.py</code> が落ちるのを直した（後から足した雛形は同期で配らない）</li>
+</ul>
 <h2 id="s-0-4-14-の詳細">0.4.14 の詳細</h2>
-<p>オーナーの指摘（backlog 131・146）への対応である。0.4.12 は欠番にした。</p>
+<p>オーナーの指摘（backlog 131・146）への対応である。0.4.12 は欠番にした。0.4.15 が先に入ったので、<code class="nw">harness.yaml</code> の版は 0.4.15 のままである。</p>
 <ul>
 <li>箇条書き: 文字の「・」をやめ、PowerPoint の段落の箇条書きにした。折った行も印の右にそろう</li>
 <li>改行: 「。」の後は必ず改行し、「、」の後は 1 行に入らないときだけの改行の位置にした。括弧の中では必ず改行しない。題・下の帯の注記・構成図の凡例は対象にしない</li>

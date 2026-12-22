@@ -66,7 +66,7 @@ def test_要件定義の原本は目録の要件定義の文書から決まり_�
 def test_そろっていて_エラーが無ければ入れる_問合せは一覧に出すだけで止めない(tmp_path, monkeypatch):
     no_errors(monkeypatch)
     root = make(tmp_path, inquiries=[{"id": "INQ-001", "stage": "要件", "status": "下書き", "question": "締め日は？"},
-                                      {"id": "INQ-002", "stage": "設計", "status": "回答済み", "question": "済み"}])
+                                      {"id": "INQ-002", "stage": "設計", "status": "回答済", "question": "済み"}])
     res = req_ready.check(root)
     assert res["ready"] is True and res["missing"] == [] and res["empty"] == []
     assert [q["id"] for q in res["open_inquiries"]] == ["INQ-001"]

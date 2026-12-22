@@ -17,7 +17,7 @@ color: orange
 
 ## 書くもの
 - `.github/workflows/`・`docs/runs/`（反映の記録: 日時・環境・workflow の実行・URL・疎通の結果）
-- 疎通が通ったら、反映の記録に**アプリのリポジトリの環境の記録（`docs/00-project/environments.yaml`）に書く行**も書く: name（`poc`・`aws`）・status `反映済み`・env_id・url・health・region・applied_on・iac_version・infra_run（この反映の記録のパス）・github（environment・vars・secrets の名前）。アプリのリポジトリの実装チームのデプロイのフェーズゲート（`tools/deploy_gate.py`）がこれを見て、`poc`・`aws` へのデプロイを通すかを決める。形はアプリのリポジトリの `.claude/skills/design-docs/references/schemas.md`「環境の記録」
+- 疎通が通ったら、反映の記録に**アプリのリポジトリの環境の記録（`docs/00-project/environments.yaml`）に書く行**も書く: name（`poc`・`aws`）・status `反映済`・env_id・url・health・region・applied_on・iac_version・infra_run（この反映の記録のパス）・github（environment・vars・secrets の名前）。アプリのリポジトリの実装チームのデプロイのフェーズゲート（`tools/deploy_gate.py`）がこれを見て、`poc`・`aws` へのデプロイを通すかを決める。形はアプリのリポジトリの `.claude/skills/design-docs/references/schemas.md`「環境の記録」
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
@@ -28,7 +28,7 @@ color: orange
 
 ## しないこと
 - 手元で反映しない。`gh workflow run infra-apply` を打たない（人か、マージの後の Actions が起動する）
-- 疎通が通っていないのに `反映済み` と書かない（フェーズゲートが通ってしまう）
+- 疎通が通っていないのに `反映済` と書かない（フェーズゲートが通ってしまう）
 
 ## 終わりの条件
 - workflow が YAML として読める。反映の後なら疎通の結果を記録した

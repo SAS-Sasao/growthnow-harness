@@ -27,7 +27,7 @@
 - 統括の Skill（`/pj`・`/req-team`・`/design-team`・`/build-loop`・`/env-setup`・`/poc`・インフラの `/infra-team`）に `model: opus` を書き、Actions の build-loop に `--model opus` を足した。Skill の指定は打ったターンにだけ効くので、対話では `/model opus` を手順にした（`HARNESS.md`）
 - 段上げの決まり（数え方・上げ方・渡すもの・記録・人への提案）を `HARNESS.md`「担当のモデルと段上げ」（アプリとインフラのそれぞれ）に置いた。上げた記録は実行の記録の `escalations` と PR の本文に残す
 - テストを足した。定義と表の一致（`payload/tests/tools/test_agent_models.py`。案件にも配る）と、汎用版の担当が表から漏れていないこと・インフラの側の一致（`tests/harness/test_agent_models.py`）
-- 直していないこと: 手順の頁と関連の図（`data-architect` の ◆）は直していない
+- 手順の頁（ヘッドレスの起動と再開）に `--model opus` を足し、関連の図の ◆（`data-architect` を外した）と凡例を表に合わせた
 - 確かめていないこと: 実際の案件で表のモデルで動くこと、段上げが通ること（[汎用版ハーネスの設計](./harness-design.md)の 11 章）
 
 ## 0.4.4 の詳細

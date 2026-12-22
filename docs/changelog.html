@@ -261,7 +261,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li>統括の Skill（<code class="cc nw">/pj</code>・<code class="cc nw">/req-team</code>・<code class="cc nw">/design-team</code>・<code class="cc nw">/build-loop</code>・<code class="cc nw">/env-setup</code>・<code class="cc nw">/poc</code>・インフラの <code class="cc nw">/infra-team</code>）に <code class="nw">model: opus</code> を書き、Actions の build-loop に <code class="nw">--model opus</code> を足した。Skill の指定は打ったターンにだけ効くので、対話では <code class="cc nw">/model opus</code> を手順にした（<code class="nw">HARNESS.md</code>）</li>
 <li>段上げの決まり（数え方・上げ方・渡すもの・記録・人への提案）を <code class="nw">HARNESS.md</code>「担当のモデルと段上げ」（アプリとインフラのそれぞれ）に置いた。上げた記録は実行の記録の <code class="nw">escalations</code> と PR の本文に残す</li>
 <li>テストを足した。定義と表の一致（<code>payload/tests/tools/test_agent_models.py</code>。案件にも配る）と、汎用版の担当が表から漏れていないこと・インフラの側の一致（<code>tests/harness/test_agent_models.py</code>）</li>
-<li>直していないこと: 手順の頁と関連の図（<code class="nw">data-architect</code> の ◆）は直していない</li>
+<li>手順の頁（ヘッドレスの起動と再開）に <code class="nw">--model opus</code> を足し、関連の図の ◆（<code class="nw">data-architect</code> を外した）と凡例を表に合わせた</li>
 <li>確かめていないこと: 実際の案件で表のモデルで動くこと、段上げが通ること（<a href="./harness-design.html">汎用版ハーネスの設計</a>の 11 章）</li>
 </ul>
 <h2 id="s-0-4-4-の詳細">0.4.4 の詳細</h2>

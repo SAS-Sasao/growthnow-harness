@@ -33,7 +33,7 @@
 | 案件の状況を知る | `/status` | [入口のコマンド](#s-入口のコマンド) |
 | 案件からの要望を集める | 汎用版で `collect_feedback.py` | [入口のコマンド](#s-入口のコマンド) |
 | 症状から対処を引く | — | [困ったとき](#s-困ったとき) |
-| 時間切れから再開する | `claude -p --resume {セッション ID}` | [時間切れからの再開（ヘッドレス）](#s-時間切れからの再開-ヘッドレス) |
+| 時間切れから再開する | `claude -p --model opus --resume {セッション ID}` | [時間切れからの再開（ヘッドレス）](#s-時間切れからの再開-ヘッドレス) |
 
 ## 入口のコマンド
 
@@ -204,13 +204,13 @@ uv run playwright install chromium
 <div class="steps" markdown="1">
 
 1. セッション ID を確かめる。実行の記録（`docs/00-project/runs/`）か、`~/.claude/projects/` の下のファイル名で分かる。
-2. `claude -p --resume {セッション ID}` で再開する。
+2. `claude -p --model opus --resume {セッション ID}` で再開する（統括は opus。対話で続けるときは `/model opus`）。
 3. 信頼していないフォルダでは、[はじめに](./guide-start.md#s-手元)の `--allowedTools` も付ける。
 
 </div>
 
 ```bash 案件のリポジトリ
-timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で止まった。続きから再開する" \
+timeout 10800 claude -p --model opus --resume {セッション ID} "前の実行は上限で止まった。続きから再開する" \
   --permission-mode acceptEdits --max-turns 400
 ```
 

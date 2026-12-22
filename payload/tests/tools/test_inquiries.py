@@ -3,6 +3,7 @@ import pathlib
 import textwrap
 
 import inquiries
+import refs
 import spec_check
 import yaml
 
@@ -104,3 +105,28 @@ def test_振り分けの初期値は_答えがまだで書いていない行に�
     assert "needed_by" not in rows["INQ-004"] and rows["INQ-005"]["needed_by"] == "提案"
     assert "# 頭のコメントは残る" in p.read_text(encoding="utf-8")
     assert inquiries.triage(root, apply=True) == 0 and "0 件" in capsys.readouterr().out
+
+
+def test_内部の問合せの_ID_は社内確認中にし_範囲の中のものも直す():
+    hide = lambda t: inquiries.hide_ids(t, {5, 117})   # noqa: E731
+    assert hide("扱いは INQ-005 で確かめる") == "扱いは 社内確認中 で確かめる"
+    assert hide("INQ-004・INQ-005・INQ-006") == "INQ-004・社内確認中・INQ-006"
+    assert hide("INQ-115〜119 を参照") == "INQ-115・INQ-116・INQ-118・INQ-119・社内確認中 を参照"
+    assert hide("INQ-005、INQ-117") == "社内確認中"
+    assert hide("INQ-0050 と INQ-050 と XINQ-005") == "INQ-0050 と INQ-050 と XINQ-005"
+    assert inquiries.mentions('title="INQ-004・INQ-005" と INQ-116〜118', {5, 117}) == ["INQ-005", "INQ-117"]
+    assert hide('<a class="ref" href="#id-INQ-005" title="x">No.5</a>・<a class="ref" href="#id-INQ-006">No.6</a>') == \
+        '社内確認中・<a class="ref" href="#id-INQ-006">No.6</a>'
+
+
+def test_内部の問合せの参照は番号もリンクも出さない(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "inquiries.yaml").write_text(
+        "meta: {renders_to: [{doc: DOC-P11, part: '1'}]}\nitems:\n  - {id: INQ-001, answer_by: 顧客}\n  - {id: INQ-002, answer_by: 内部}\n",
+        encoding="utf-8")
+    ref = refs.Refs(tmp_path, {"documents": [{"id": "DOC-P11", "name": "問合せ一覧", "formats": ["html"], "parts": [1]}]})
+    ids = ["INQ-001", "INQ-002"]
+    assert ref.in_list("INQ-002") and ref.is_ref("INQ-002")
+    assert ref.slide_text(ids) == "問合せ一覧 No.1・社内確認中"
+    out = ref.html(ids)
+    assert "INQ-002" not in out and "No.2" not in out and "社内確認中" in out and "No.1" in out

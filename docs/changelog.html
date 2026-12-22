@@ -389,7 +389,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>問合せに、回答の要る時期 <code class="nw">needed_by</code>（提案 / 要件定義 / 設計）と回答する側 <code class="nw">answer_by</code>（内部 / 顧客）を持てる。一覧は <code class="nw">docs/lists.yaml</code> の <code class="nw">inquiry_needed_by</code>・<code class="nw">inquiry_answer_by</code></li>
 <li><code class="nw">tools/inquiries.py triage</code> が、答えがまだで書いていない問合せに初期値の案を出す（<code class="nw">--apply</code> で書く。人が書いた値は上書きしない）。段が要件・見積もりか、種類が矛盾・抜けなら「要件定義」、ほかは「設計」、回答する側は「顧客」。提案までに要る重大な未決と、内部で答えるものは人が直す</li>
-<li>内部の問合せは客先向けの成果物（問合せ一覧・業務要件・システム要件などの HTML・Excel・PowerPoint）に出さず、社内用の <code class="nw">_DOC-P11_内部問合せ一覧.xlsx</code> に出す（<code class="nw">_</code> で始まるので Pages に出ない）。検査 Q5 が、客先向けの生成物に内部の行があればエラーにする</li>
+<li>内部の問合せは客先向けの成果物（問合せ一覧・業務要件・システム要件などの HTML・Excel・PowerPoint）に出さず、社内用の <code class="nw">_DOC-P11_内部問合せ一覧.xlsx</code> に出す（<code class="nw">_</code> で始まるので Pages に出ない）。客先向けの生成物では内部の問合せの ID も「社内確認中」にする。検査 Q5 が、客先向けの生成物に内部の問いか ID があればエラーにする</li>
 <li>取込（<code class="nw">tools/intake.py</code>）は、ID と回答の見出しを持つシートを全部読む。読まなかったシート・客先が足した列・原本と違う振り分けの列は知らせる（振り分けは Excel からは取り込まない）</li>
 </ul>
 <h3 id="s-フェーズ完了の確認と台帳-DOC-P16">フェーズ完了の確認と台帳（DOC-P16）</h3>
@@ -406,7 +406,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>Excel のシートは、作業のルール・タイムチャート・手順・判定の時刻と戻る期限・連絡先。「タイムチャート」は 1 行 1 手順の時刻の線表（1 升は 30 分。原本の <code class="nw">step_minutes</code> で 15・60 分）で、上の段が予定、下の段が実績。判定の時刻は ◆ と縦の線、戻る期限は赤の縦の線。「手順」は 1 行 1 手順の表で、当日の実績の時刻と結果はここにだけ書く</li>
 <li>HTML は、作業のルール・手順・判定の時刻と戻る期限・切り戻しの手順・連絡先</li>
 <li>線表の条件と色は WBS の Excel と同じ定義を使う（<code class="nw">wbs_sheet.py</code> の条件を切り出した。WBS の Excel の中身は変わらない）</li>
-<li>当日に Excel に書いた実績と結果は、<code>tools/runbook_sheet.py pull --from</code> で原本の <code class="nw">actual_start</code>・<code class="nw">actual_end</code>・<code class="nw">result</code> に書き戻す（作り直すと Excel は原本から作り直す）。線表は予定と実績のある日の次の日まで升を持ち、印刷は日ごとに 1 ページ</li>
+<li>当日に Excel に書いた実績と結果は、<code>tools/runbook_sheet.py pull --from</code> で原本の <code class="nw">actual_start</code>・<code class="nw">actual_end</code>・<code class="nw">result</code> に書き戻す（作り直すと Excel は原本から作り直す）。線表は予定と実績のある日の次の日まで升を持ち、印刷は日ごとに 1 ページ（次の日に予定が無ければ 6 時まで）</li>
 </ul>
 <h3 id="s-雛形集">雛形集</h3>
 <ul>

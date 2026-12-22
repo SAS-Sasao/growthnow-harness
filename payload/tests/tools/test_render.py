@@ -563,7 +563,12 @@ def test_内部の問合せは客先向けの成果物に出さず_社内用の�
              answer_by: 内部}
         """
     root = make(tmp_path, {"docs/01-requirements/shared/inquiries.yaml": body,
-                           "docs/01-requirements/01-business/business-requirements.yaml": "meta: {title: 業務要件}\nitems: []\n"})
+                           "docs/01-requirements/01-business/business-requirements.yaml": """
+                               meta: {title: 業務要件}
+                               items:
+                                 - {id: BR-001, category: 受注, title: 与信を確かめる, description: 扱いは INQ-001〜002 と INQ-002 で確かめる,
+                                    inquiry: [INQ-001, INQ-002]}
+                               """})
     out = root / "deliverables"
     render.render(root, out, today="2027-05-28")
     inner = sorted(out.rglob("_DOC-P11_内部問合せ一覧.xlsx"))
@@ -572,11 +577,22 @@ def test_内部の問合せは客先向けの成果物に出さず_社内用の�
     assert wb.sheetnames[0] == "問合せ一覧" and "内部回答" not in wb.sheetnames
     secret = "与信の残りはどの時点で計算するか"
     for p in out.rglob("*"):
+        if p.suffix == ".html" and not p.name.startswith("_"):
+            assert "INQ-002" not in p.read_text(encoding="utf-8"), p.name
         if p.suffix in (".html", ".xlsx", ".pptx") and not p.name.startswith("_"):
             assert secret not in spec_check._plain(spec_check._out_text(p)), p.name
+    r01 = " ".join(spec_check._out_text(p) for p in out.rglob("*") if "DOC-R01_業務要件" in p.name and p.suffix in (".html", ".pptx")
+                   and "_review" not in p.parts)
+    assert "INQ-002" not in r01 and "社内確認中" in r01                        # 他の文書から引いた内部の問合せの ID は出さない
     repo = spec_check.Repo(root, spec_check.Report())
     spec_check.check_internal_exposure(repo, repo.rep)
     assert not repo.rep.errors
+    for body_ in ('<a title="INQ-001・INQ-002">No.2</a>', "<p>INQ-001〜003 を参照</p>"):   # 問いの文が無くても ID が残れば止める
+        (out / "leak.html").write_text(body_, encoding="utf-8")
+        repo = spec_check.Repo(root, spec_check.Report())
+        spec_check.check_internal_exposure(repo, repo.rep)
+        assert [i["code"] for i in repo.rep.errors] == ["Q5"] and "INQ-002" in repo.rep.errors[0]["msg"], body_
+    repo = spec_check.Repo(root, spec_check.Report())
     (out / "leak.html").write_text(f"<p>{secret}開発側で決めます</p>", encoding="utf-8")
     spec_check.check_internal_exposure(repo, repo.rep)
     assert [(i["code"], i["where"]) for i in repo.rep.errors] == [("Q5", "deliverables/leak.html")]

@@ -76,7 +76,7 @@ items:
 - 担当は自分の文書から候補を `inquiry: [C-FR-01]` と指してよい
 - リードは段の終わりに `uv run python tools/inquiries.py merge`（番号を振って問合せ一覧に足し、`C-` の参照を `INQ-` に置き換え、候補のファイルを消す）→ `uv run python tools/inquiries.py link`（問合せ・未決の `blocks` と、行の `inquiry`・`question` を両方向にそろえる）の順に回す
 - 検査の B1 は、両方向がそろっていない対応を警告する
-- 回答の要る時期と回答する側の振り分け: `uv run python tools/inquiries.py triage`（答えがまだの問合せの初期値の案。`--apply` で書いていない行にだけ書く）。決めるのは人で、提案までに要る重大な未決は `needed_by: 提案`、開発側の中で答えられるものは `answer_by: 内部` に直す。内部の問合せは客先向けの成果物（P11・R01・R02 などの HTML・Excel・PowerPoint）に出さない。社内用の別ファイル `_DOC-P11_内部問合せ一覧.xlsx`（名前が `_` で始まるので Pages に出ない。客先に渡さない）に出る。取込（`tools/intake.py`）はどちらのファイルの回答も読む。客先向けの生成物や Pages に内部の行が出ていると `spec_check.py` の Q5 がエラーにする（手で直した成果物や古い生成物を含む）
+- 回答の要る時期と回答する側の振り分け: `uv run python tools/inquiries.py triage`（答えがまだの問合せの初期値の案。`--apply` で書いていない行にだけ書く）。決めるのは人で、提案までに要る重大な未決は `needed_by: 提案`、開発側の中で答えられるものは `answer_by: 内部` に直す。内部の問合せは客先向けの成果物（P11・R01・R02 などの HTML・Excel・PowerPoint）に出さない。社内用の別ファイル `_DOC-P11_内部問合せ一覧.xlsx`（名前が `_` で始まるので Pages に出ない。客先に渡さない）に出る。取込（`tools/intake.py`）はどちらのファイルの回答も読む。客先向けの生成物では、他の文書から引いた内部の問合せの ID も「社内確認中」にする。客先向けの生成物や Pages に内部の行か ID が出ていると `spec_check.py` の Q5 がエラーにする（手で直した成果物や古い生成物を含む）
 
 ## phases.yaml（フェーズ完了台帳 DOC-P16。`docs/00-project/`）
 
@@ -115,7 +115,7 @@ conditions:
 
 ## migration-runbook.yaml（移行手順書 DOC-P06。`docs/01-requirements/04-plan/`）
 
-全種別で作る（初期データの投入・本番の切り替え・リリースの手順）。`tools/runbook_sheet.py init` が移行計画の切り替え（`cutover`）と切り戻し（`fallback`）から下書きを起こす（移行計画が無ければ手で書く）。Excel のシートは、作業のルール・タイムチャート・手順・判定の時刻と戻る期限・連絡先。「タイムチャート」と「手順」は同じ行から作る。線表は予定と実績のある日と、その次の日の升を持つ（予定より遅れた実績も線表に出る。それより後の日は原本に実績を書いて作り直すと出る）。印刷は A3 横に、予定か原本の実績のある日ごとに 1 ページ。当日の実績の時刻と結果は Excel の「手順」のシートに書く。Excel は作り直すと原本から作り直すので、作り直す前に `uv run python tools/runbook_sheet.py pull --from 当日の.xlsx`（`--dry-run` で確かめてから）で原本の `actual_start`・`actual_end`・`result` に書き戻す（空の欄は原本を消さない。当日の Excel は写しを取って書く）。
+全種別で作る（初期データの投入・本番の切り替え・リリースの手順）。`tools/runbook_sheet.py init` が移行計画の切り替え（`cutover`）と切り戻し（`fallback`）から下書きを起こす（移行計画が無ければ手で書く）。Excel のシートは、作業のルール・タイムチャート・手順・判定の時刻と戻る期限・連絡先。「タイムチャート」と「手順」は同じ行から作る。線表は予定と実績のある日と、その次の日の升を持つ（予定より遅れた実績も線表に出る。それより後の日は原本に実績を書いて作り直すと出る）。印刷は A3 横に、予定か原本の実績のある日ごとに 1 ページ（次の日に予定が無ければ次の日の 6 時まで）。当日の実績の時刻と結果は Excel の「手順」のシートに書く。Excel は作り直すと原本から作り直すので、作り直す前に `uv run python tools/runbook_sheet.py pull --from 当日の.xlsx`（`--dry-run` で確かめてから）で原本の `actual_start`・`actual_end`・`result` に書き戻す（空の欄は原本を消さない。当日の Excel は写しを取って書く）。
 
 ```yaml
 meta: {title: 移行手順書, renders_to: [{doc: DOC-P06, part: "1"}, {doc: DOC-P06, part: "2"}, {doc: DOC-P06, part: "3"}, {doc: DOC-P06, part: "4"}, {doc: DOC-P06, part: "5"}]}

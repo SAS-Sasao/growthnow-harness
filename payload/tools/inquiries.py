@@ -23,6 +23,7 @@ import argparse
 import pathlib
 import re
 import sys
+import zipfile
 
 import yaml
 
@@ -220,6 +221,65 @@ def client_view(doc):
     if isinstance(doc, dict) and isinstance(doc.get("items"), list):
         return {**doc, "items": [r for r in doc["items"] if not is_internal(r)]}
     return doc
+
+
+HIDDEN = "社内確認中"
+# 問合せの ID（「INQ-115〜119」の形の範囲も）
+_MENTION = re.compile(r"(?<![A-Za-z0-9-])INQ-(\d+)(?:[ \t]*[〜～~][ \t]*(?:INQ-)?(\d+))?(?![\d-])")
+
+
+def numbers_of(rows) -> set[int]:
+    """問合せの行の ID の番号。"""
+    return {int(m.group(1)) for r in rows if (m := re.fullmatch(r"INQ-(\d+)", str(r.get("id") or "")))}
+
+
+def _span(m) -> range:
+    a = int(m.group(1))
+    return range(a, max(a, int(m.group(2) or a)) + 1)
+
+
+def mentions(text: str, numbers: set[int]) -> list[str]:
+    """文に出ている、numbers の番号の問合せの ID（範囲の中に入るものも）。"""
+    found = {n for m in _MENTION.finditer(text) for n in _span(m) if n in numbers}
+    return [f"INQ-{n:03d}" for n in sorted(found)]
+
+
+def hide_ids(text: str, numbers: set[int]) -> str:
+    """文の中の内部の問合せの ID を「社内確認中」にする（範囲は、内部でない ID を並べてから足す）。"""
+    def one(m):
+        span = _span(m)
+        if not any(n in numbers for n in span):
+            return m.group(0)
+        width = len(m.group(1))
+        return "・".join([f"INQ-{n:0{width}d}" for n in span if n not in numbers] + [HIDDEN])
+    # 文書の中の ID へのリンク（番号の形「No.115」のものも）は、リンクごと置き換える
+    linked = re.sub(r'<a class="ref" href="#id-INQ-(\d+)"[^>]*>[^<]*</a>',
+                    lambda m: HIDDEN if int(m.group(1)) in numbers else m.group(0), text)
+    out = _MENTION.sub(one, linked)
+    return out if out == text else re.sub(HIDDEN + r"(?:[ \t]*[・、,，][ \t]*" + HIDDEN + r")+", HIDDEN, out)
+
+
+def hide_in_file(path: pathlib.Path, numbers: set[int]) -> None:
+    """客先向けの生成物（HTML・Office のファイル）の内部の問合せの ID を書き換える。変わらなければ書かない。"""
+    if path.suffix == ".html":
+        text = path.read_text(encoding="utf-8")
+        new = hide_ids(text, numbers)
+        if new != text:
+            path.write_text(new, encoding="utf-8")
+    elif path.suffix in (".xlsx", ".pptx", ".docx"):
+        with zipfile.ZipFile(path) as z:
+            parts = [(i, z.read(i)) for i in z.infolist()]
+        changed = False
+        for n, (info, data) in enumerate(parts):
+            if re.match(r"^(ppt|word|xl)/.*\.xml$", info.filename):
+                text = data.decode("utf-8")
+                new = hide_ids(text, numbers)
+                if new != text:
+                    parts[n], changed = (info, new.encode("utf-8")), True
+        if changed:
+            with zipfile.ZipFile(path, "w") as z:
+                for info, data in parts:
+                    z.writestr(info, data)
 
 
 def initial_triage(row: dict) -> tuple[dict, str]:

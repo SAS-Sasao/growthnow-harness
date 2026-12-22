@@ -2894,6 +2894,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     for sub in sorted((x for x in out.rglob("*") if x.is_dir() and not internal_dir(out, x / "_")), key=lambda x: len(x.parts), reverse=True):
         if not any(sub.iterdir()):
             sub.rmdir()
+    if internal_inq:   # 客先向けの生成物には内部の問合せの ID も出さない（名前が _ で始まる社内用は除く）
+        hidden = INQ.numbers_of(internal_inq)
+        for p in generated_files(out):
+            if not any(x.startswith("_") for x in p.relative_to(out).parts):
+                INQ.hide_in_file(p, hidden)
     moved = clear_old(root, out)
     # 記載事項の一覧を丸ごと別の文書に受け持たせた対応表（例: 非機能要求グレード → DOC-R11-IPA）は、その文書が作られていること
     for did, mp in slide_maps.items():

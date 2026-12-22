@@ -1,0 +1,44 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+items:
+- id: FN-001   # 要件の FN をそのまま使う
+  name: ここに名前を書く
+  summary: ここに記載概要を書く   # 機能一覧の「処理の概要」（無ければ機能要件の description）
+  input:   # 文字列の並びでもよい。表にするなら項目ごとの dict
+  - name: ここに名前を書く
+    type: ここに種類を書く
+    required: true
+    from: ここに元を書く
+  process:   # （RL-NN）はその手順の業務ルール
+  - ここに処理の手順を書く
+  output:
+  - name: ここに名前を書く
+    to: ここに行き先を書く
+  screens:   # 画面・API・バッチのどれか 1 つ以上
+  - SC-01
+  apis:
+  - API-001
+  batches: []
+  rules:
+  - RL-01
+  module: MD-01
+  business: ここに業務の名前を書く   # 任意。業務ごとの基本設計書のどの業務に入れるか（無ければ機能要件の業務要件の業務。画面・帳票・バッチ・外部 IF にも書ける）
+  errors:   # 機能詳細設計書の「エラー」のシート。API の x-error-codes も足して出す
+  - code: ここにコードを書く
+    when: ここにいつを書く
+    message: ここに文言を書く
+    action: ここにやることを書く
+  backend:   # バックエンドの処理（下の節。無いと D18）
+    steps:
+    - kind: 検査
+      what: ここに何をを書く
+      detail: ここに詳細を書く
+      rule: RL-01
+      entity: ここにエンティティを書く
+      op: C
+      protection: DP-01
+      on_error: ここに失敗したときの処理を書く
+      interface: IF-01
+    transaction: ここにトランザクションの範囲を書く
+    protection:
+    - DP-01
+    idempotency: ここに二重登録の防止を書く   # 任意。二重登録の防止（機能詳細設計書の表の下に出る）

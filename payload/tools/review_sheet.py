@@ -236,6 +236,20 @@ def ensure(folder: pathlib.Path, docs: list[dict], people: list[tuple[str, str]]
     return allp, new
 
 
+def drop_blank(folder: pathlib.Path, ids: list[str]) -> list[pathlib.Path]:
+    """作らないと決めた文書の台帳の雛形を消す。指摘の行もヘッダの値も無いものだけ（人が書いた台帳は残す）。消したファイル。"""
+    gone = []
+    for did in ids:
+        p = existing(folder, did)
+        if p is None:
+            continue
+        pr = parse(p)
+        if not pr["error"] and not pr["rows"] and not any(pr["fields"].values()):
+            p.unlink()
+            gone.append(p)
+    return gone
+
+
 def stale_template(p: pathlib.Path) -> bool:
     """前の形の空の雛形か（見出しが前の形で、指摘の行が無い）。読めない台帳は作り直さない。"""
     pr = parse(p)

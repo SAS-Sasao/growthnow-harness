@@ -150,3 +150,57 @@ def test_spec_check_の_T4_状態と_T4_文は原本の場所ごとにまとめ�
     assert "販売許可の確かめ→販売許可確認 1 か所" in text[0]["msg"] and "与信比べ→与信確認" in text[0]["msg"]
     gate = spec_check.run(root, "req", False)
     assert any(i["level"] == "error" and i.get("rule") == "T4.状態" and "business-requirements" in i["where"] for i in gate.items)
+
+
+# ---------------------------------------------------------------- 台帳の状態の値（回答済・反映済・送付済）。前の「済み」も読める
+def test_前の済みの台帳の値も同じに扱い_L1_旧_で知らせる(tmp_path):
+    assert naming.sumi("回答済み") == "回答済" and naming.sumi("回答済") == "回答済" and naming.sumi(None) == ""
+    R = "docs/01-requirements"
+    root = make(tmp_path, {
+        f"{R}/shared/inquiries.yaml": {"items": [{"id": "INQ-001", "stage": "要件", "status": "回答済み", "reflected_to": ["DC-001"]},
+                                                 {"id": "INQ-002", "stage": "要件", "status": "反映済"}]},
+        "docs/lists.yaml": {"lists": {"inquiry_status": {"values": ["下書き", "回答済", "反映済"]}},
+                            "checks": [{"file": "inquiries.yaml", "key": "items", "field": "status", "list": "inquiry_status"}]},
+    })
+    rep = spec_check.run(root, "req", False)
+    codes = {(i["code"], i.get("rule")) for i in rep.items}
+    assert not any(c == "R6" for c, _ in codes)        # 回答済みは未回答にしない
+    assert not any(i["code"] == "L1" and i.get("rule") != "L1.旧" for i in rep.items)   # 一覧に無い値にしない
+    old = [i for i in rep.items if i.get("rule") == "L1.旧"]
+    assert len(old) == 1 and old[0]["level"] == "info" and "1 件" in old[0]["msg"] and "naming.py migrate-sumi" in old[0]["msg"]
+
+
+def test_migrate_sumi_は台帳と一覧の状態の値だけを書き換え_check_は見るだけ(tmp_path, capsys):
+    files = {
+        "docs/01-requirements/shared/inquiries.yaml": "items:\n  - {id: INQ-001, status: 回答済み, question: 確認済みですか}\n  - id: INQ-002\n    status: '送付済み'  # 前は送付済み\n",
+        "docs/00-project/environments.yaml": "environments:\n  - name: aws\n    status: 反映済み\n",
+        "docs/00-project/harness-feedback.yaml": "items:\n  - {status: 反映済み（0.4.1）}\n",
+        "docs/lists.yaml": "lists:\n  inquiry_status: {label: 回答済みの扱い, values: [下書き, 送付済み, 回答済み]}\n  other:\n    values:\n      - 反映済み\n      - 完了\n  note: 使用済み\n",
+    }
+    for rel, text in files.items():
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+    assert naming.main(["migrate-sumi", "--check", "--root", str(tmp_path)]) == 1
+    assert all((tmp_path / rel).read_text(encoding="utf-8") == text for rel, text in files.items())
+    assert naming.main(["migrate-sumi", "--root", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "docs/lists.yaml: 3 件" in out and "migrate-sumi: 7 件を書き換えた" in out
+    read = lambda rel: (tmp_path / rel).read_text(encoding="utf-8")
+    inq = read("docs/01-requirements/shared/inquiries.yaml")
+    assert "status: 回答済, question: 確認済みですか" in inq and "status: '送付済'  # 前は送付済み" in inq
+    assert "status: 反映済\n" in read("docs/00-project/environments.yaml")
+    assert "status: 反映済（0.4.1）" in read("docs/00-project/harness-feedback.yaml")
+    lists = read("docs/lists.yaml")
+    assert "values: [下書き, 送付済, 回答済]" in lists and "- 反映済\n" in lists and "label: 回答済みの扱い" in lists and "note: 使用済み" in lists
+    assert naming.main(["migrate-sumi", "--check", "--root", str(tmp_path)]) == 0
+
+
+def test_前の名前のレビューのフォルダは_L1_旧_で知らせる(tmp_path):
+    root = make(tmp_path, {})
+    (root / "docs/review/02.レビュー指摘対応済み").mkdir(parents=True)
+    old = [i for i in spec_check.run(root, None, False).items if i.get("rule") == "L1.旧"]
+    assert len(old) == 1 and old[0]["level"] == "info" and "改名するか" in old[0]["msg"]
+    (root / "docs/review/02.レビュー指摘対応済").mkdir()
+    old = [i for i in spec_check.run(root, None, False).items if i.get("rule") == "L1.旧"]
+    assert "中身を移す" in old[0]["msg"]

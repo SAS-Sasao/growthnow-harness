@@ -15,6 +15,10 @@ model: opus
 
 引数: `$ARGUMENTS`
 
+## 始める前に（必ず）
+
+`.claude/rules/git-start.md` の手順で main の最新を取り込む。`git fetch origin` → 作業中の変更が無ければ main は `git pull --ff-only`。作業のブランチは最新の `origin/main` から切り、作業中のブランチで続けるなら `origin/main` を取り込んでから始める。
+
 ## 0. 実行のモード
 
 `/pj` から渡された答えがあれば使う。無ければ `.claude/skills/pj/references/qa.md` の Q&A を出す（Q2 は「要件定義まで」で固定）。実行の記録を `docs/00-project/runs/YYYYMMDD-HHMM-req.yaml` に書き、段の終わりごとに `stages` を足す。
@@ -47,7 +51,7 @@ model: opus
 
 きっかけは、問合せの回答・新しい議事録・PoC での発注元の反応・前の版への指摘。
 
-1. 入力を読み、発注元が決めたことを**決定の記録**に起こす（`DC-NNN`: 決めたこと・日・決めた人の役割・根拠の INQ や議事録・影響を受ける ID）。回答済みの問合せの `reflected_to` に DC を書く
+1. 入力を読み、発注元が決めたことを**決定の記録**に起こす（`DC-NNN`: 決めたこと・日・決めた人の役割・根拠の INQ や議事録・影響を受ける ID）。回答済の問合せの `reflected_to` に DC を書く
 2. 影響を受ける ID を `uv run python tools/impact.py --ids <DC が指す ID>` で広げ、直す範囲（ファイルと ID）を決める
 3. 範囲に当たる担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる
 4. 前の版との差を確かめる: `uv run python tools/impact.py`（既定は前回の設計チームが読んだ要件の版。まだ設計に入っていなければ `--from <前に PR を出したときのコミットか、要件のタグ>`）。PR の本文に差の表を置く。設計に入った後の直しなら、設計に響く行も PR に書く

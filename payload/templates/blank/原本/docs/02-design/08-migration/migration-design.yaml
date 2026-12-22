@@ -1,0 +1,82 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 移行設計
+  renders_to:
+  - doc: DOC-D04
+    part: '1'
+  - doc: DOC-D04
+    part: '2'
+  - doc: DOC-D04
+    part: '3'
+  - doc: DOC-D04
+    part: '4'
+policy:
+  approach: ここに進め方を書く   # 移行計画の方式と同じ（違うと Z5 の警告）
+  text: ここに本文を書く
+  plan:   # 移行計画のデータの行
+  - MP-01
+  principles:
+  - ここに方針の全体を書く
+sets:   # 移すデータのまとまり。必須: plan・count。entities が無いときは note に理由
+- id: MS-01
+  name: ここに名前を書く
+  plan: MP-01
+  source: ここに出典を書く
+  count: ここに件数を書く
+  entities:
+  - EN-001
+  when: ここにいつを書く
+  load: ここに取り込みの方法を書く
+rules:   # kind は 変換・クレンジング・洗い替え
+- id: MR-01
+  name: ここに名前を書く
+  kind: クレンジング
+  sets:
+  - MS-01
+  rule: ここに決まりを書く
+codes:   # コードの読み替え
+- id: MC-01
+  name: ここに名前を書く
+  old: ここに現行の値を書く
+  new: ここに新しい値を書く
+  map: ここに対応を書く
+  owner:
+  - SH-01
+  note: ''
+tools:   # kind は 抽出・変換・投入・照合。まとまりごとに 4 つそろう（欠けは Z5）
+- id: MIG-01
+  name: ここに名前を書く
+  kind: 抽出
+  sets:
+  - MS-01
+  input: ここに入力を書く
+  output: ここに出力を書く
+  rules:
+  - MR-01
+  codes:
+  - MC-01
+steps:
+- 'no': '1'
+  what: ここに何をを書く
+  tools:
+  - MIG-01
+  who:
+  - SH-01
+  time: ここに時間を書く
+rehearsals:   # 回数が移行計画と違うと Z5 の警告
+  count: 0
+  text: ここに本文を書く
+verify:
+- what: ここに何をを書く
+  how: ここにどうを書く
+  sets:
+  - MS-01
+  tool: MIG-01
+  criteria: ここに基準を書く
+fallback:
+  policy: ここに方針を書く
+  steps:
+  - step: ここに手順を書く
+    who:
+    - SH-01
+    within: ここに期限を書く

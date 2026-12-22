@@ -100,9 +100,11 @@ def env_model(policy: dict | None, design: dict | None = None) -> list[dict]:
         sub = []
         if d:
             sub = [x for x in (_s(d.get("region")), _s(d.get("account"))) if x]
+        # 前の環境・写す元に自分を指す行は、線を引かない
+        prev, src = ("" if _s(r.get(k)) == rid else _s(r.get(k)) for k in ("promote_from", "copies_from"))
         envs.append({"id": rid, "name": _s(r.get("name")) or rid, "place": _s(d.get("place") or r.get("place")),
                      "role": _s(r.get("role") or d.get("purpose")), "mode": _s(r.get("deploy_mode") or d.get("deploy_mode")),
-                     "sub": "・".join(sub), "promote": _s(r.get("promote_from")), "copies": _s(r.get("copies_from")),
+                     "sub": "・".join(sub), "promote": prev, "copies": src,
                      "tbd": any("TBD" in _s(r.get(k)) for k in ("place", "name")) or _s(r.get("status")) == "未決"})
     ids = {e["id"] for e in envs}
     nxt = {e["promote"]: e["id"] for e in envs if e["promote"] in ids}
@@ -265,8 +267,9 @@ def draw_environments(slide, items: list[dict], RS) -> None:
             p, q = RS._site(a, "right"), RS._site(b, "left")
             yy = min(p[1], q[1])
             RS._seg(slide, (p[0], yy), (q[0], yy), begin=(a, "right"), end=(b, "left"), arrow=True, name=f"線:{e['promote']}→{e['id']}")
-            RS.textbox(slide, p[0], yy - Inches(0.3), q[0] - p[0], Inches(0.26), "反映", pt=RS.SIZES["note"], color=RS.MUTED,
-                       align=RS.PP_ALIGN.CENTER, name="線の札")
+            if q[0] > p[0]:   # 前の環境が右や真下にあるとき（枝分かれ）は、幅が負の図形になるので札を置かない
+                RS.textbox(slide, p[0], yy - Inches(0.3), q[0] - p[0], Inches(0.26), "反映", pt=RS.SIZES["note"], color=RS.MUTED,
+                           align=RS.PP_ALIGN.CENTER, name="線の札")
         if e["copies"] in shapes:
             a, b = shapes[e["copies"]], shapes[e["id"]]
             p, q = RS._site(a, "bottom"), RS._site(b, "top")

@@ -104,9 +104,9 @@ def test_運営の記載事項の空きは警告でフェーズゲートでは�
 def test_文書管理は既定のフォルダと流れを持ち_名前は設定で変えられる():
     p = _plan()
     rows = pm.section_rows("documents", "_folders", p)
-    assert [r["_name"] for r in rows] == ["01.レビュー依頼中", "02.レビュー指摘対応済み", "03.レビュー完了"]
+    assert [r["_name"] for r in rows] == ["01.レビュー依頼中", "02.レビュー指摘対応済", "03.レビュー完了"]
     p["management"]["documents"]["folders"] = {"requesting": "A_依頼", "done": "C_完了"}
-    assert [r["_name"] for r in pm.section_rows("documents", "_folders", p)] == ["A_依頼", "02.レビュー指摘対応済み", "C_完了"]
+    assert [r["_name"] for r in pm.section_rows("documents", "_folders", p)] == ["A_依頼", "02.レビュー指摘対応済", "C_完了"]
     flow = pm.doc_flow(p)
     assert [f["_key"] for f in flow] == ["requesting", "requesting", "addressed", "done", "requesting"]
     assert "SharePoint" in flow[0]["_text"]
@@ -162,7 +162,7 @@ def test_HTML_は目標を最初に出し_項目名を出さない():
     assert html.index("PJ の目標と達成基準") < html.index("業務の目的")
     part4 = render.body_html("docs/01-requirements/04-plan/plan.yaml", _plan(), part={"keys": ["management"]})
     for t in ("品質管理", "障害管理", "エスカレーション", "運用保守", "変更管理", "コミュニケーション", "構成管理", "文書管理",
-              "変更の決め事", "02.レビュー指摘対応済み"):
+              "変更の決め事", "02.レビュー指摘対応済"):
         assert t in part4, t
     assert "課題管理簿" not in part4 and "リスク管理" not in part4   # 課題とリスクの管理は第 2 部
     visible = re.sub(r"<[^>]+>", " ", part4)

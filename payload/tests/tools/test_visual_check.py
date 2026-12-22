@@ -162,7 +162,7 @@ def test_プルダウンは隠しシートのリストを名前で指す():
 def test_lists_yaml_の既定は原本の形の選択肢と合う():
     import yaml
     conf = yaml.safe_load(LISTS.read_text(encoding="utf-8"))
-    assert conf["lists"]["inquiry_status"]["values"] == ["下書き", "送付済み", "回答済み", "反映済み", "仮置き"]
+    assert conf["lists"]["inquiry_status"]["values"] == ["下書き", "送付済", "回答済", "反映済", "仮置き"]
     schemas = (REPO / ".claude/skills/req-docs/references/schemas.md").read_text(encoding="utf-8")
     for v in conf["lists"]["inquiry_status"]["values"]:
         assert v in schemas

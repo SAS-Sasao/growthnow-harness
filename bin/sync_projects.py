@@ -21,6 +21,7 @@ import base64
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,7 @@ import harness_lib as hl
 RENDER = ["uv", "run", "python", "tools/render.py", "--office-fit", "off"]
 RENDER_TRIGGERS = ("tools/", "templates/", "docs/documents.yaml")   # ここが変われば成果物が古くなり得る
 RENDER_TIMEOUT = 1800
+IMPORTS_HARNESS = re.compile(r"(?<![`\w])@(?:\./)?\.claude/HARNESS\.md")   # バッククォートの中は読み込みにならない
 MANUAL = ("このブランチで次を打ち、差分をこの PR に足す（`render.py --check` が落ちなければ足すものは無い）。\n\n"
           "```bash\nuv run python tools/render.py --office-fit off\ngit add -A deliverables\n"
           'git commit -m "docs: 同期の後の成果物の作り直し"\ngit push\n```')
@@ -140,6 +142,17 @@ def changed(plan: dict) -> bool:
         plan["lock"].get("harness_commit") != plan["commit"]
 
 
+def import_note(project: pathlib.Path) -> str:
+    """CLAUDE.md（案件が持つので同期しない）が HARNESS.md を読み込んでいなければ、足すように案内する。"""
+    f = project / "CLAUDE.md"
+    if f.is_file() and IMPORTS_HARNESS.search(f.read_text(encoding="utf-8")):
+        return ""
+    return ("\n### CLAUDE.md の読み込み（人が足す）\n"
+            "案件の `CLAUDE.md` が `.claude/HARNESS.md` を読み込んでいないため、ハーネスの共通の決まりがセッションに入らない。"
+            "次の 1 行を `CLAUDE.md` に足す（`CLAUDE.md` は案件が持つので、同期は書き換えない）。\n\n"
+            "```\n@.claude/HARNESS.md\n```\n")
+
+
 def needs_render(plan: dict, project: pathlib.Path) -> bool:
     a = plan["actions"]
     return (project / "deliverables").is_dir() and (project / "tools/render.py").is_file() and \
@@ -181,7 +194,7 @@ def rerender(project: pathlib.Path, version: str) -> str:
 
 def sync_one(harness: pathlib.Path, project: pathlib.Path, repo: str, dry_run: bool, no_pr: bool) -> str:
     plan = compute(harness, project)
-    text = summary(plan, repo)
+    text = summary(plan, repo) + import_note(project)
     if dry_run:
         if needs_render(plan, project):
             text += "\n実行すると、当てた後に成果物を作り直して（render.py --office-fit off）同じブランチに足す"
@@ -254,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-pr", action="store_true", help="コミットまで（push・PR をしない）")
     a = ap.parse_args(argv)
     harness = pathlib.Path(a.harness).resolve()
+    if warning := hl.stale_warning(harness):
+        print(warning, file=sys.stderr)
     try:
         if a.list:
             print(list_projects(harness, a.owner))

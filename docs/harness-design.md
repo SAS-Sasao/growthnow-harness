@@ -220,8 +220,8 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 | `supersedes` | 置き換えた前の決定 |
 
 - 要件・設計の行は `decided_by: [DC-NNN]` で決定を指す
-- 問合せが「回答済み」になったら決定を 1 件起こし、問合せの `reflected_to` に DC を書く
-- spec-check: DC の参照と `affects` の ID が実在するか。回答済みの問合せに決定が無ければ警告
+- 問合せが「回答済」になったら決定を 1 件起こし、問合せの `reflected_to` に DC を書く
+- spec-check: DC の参照と `affects` の ID が実在するか。回答済の問合せに決定が無ければ警告
 
 **実行の記録**（`docs/00-project/runs/`、Git に残す）: チーム・入口・Q&A の答え・きっかけ・読んだ版（タグ）・直した ID・結果（検査とレビューの点）・PR。hooks の `.claude/run-log/` は手元だけの記録で、こちらとは別。
 

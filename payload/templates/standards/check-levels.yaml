@@ -36,15 +36,21 @@ levels:
   M2: {level: 高, from: file, what: meta.renders_to が空・目録に無い文書や章を指す, why: 参照先が無い}
   M3: {level: 低, from: file, what: 原本の置き場所が目録と違う, why: 置き方の揃い}
   M4: {level: 低, from: file, what: 前の成果物 ID を指している, why: 前の ID でも引けるので、書き方の揃い}
-  C1: {level: 中, from: req, what: 回答済みの問合せに決定の記録が無い, why: 何に決まったかを読み手が追えない}
+  C1: {level: 中, from: req, what: 回答済の問合せに決定の記録が無い, why: 何に決まったかを読み手が追えない}
   C2: {level: 中, from: req, what: 決定の記録に影響を受ける ID が無い, why: 決定がどこに効くかを読み手が追えない}
   X1: {level: 中, from: req, what: 様式と対応表の食い違い（流し込めない章がある）, why: 章が抜けた文書を客先が読むことになる}
   L1: {level: 中, from: file, what: 原本の値が選択肢の一覧（docs/lists.yaml）に無い, why: Excel のプルダウンで選べない値で、区分の意味が分からない}
+  L1.旧: {level: 低, from: file, what: 台帳・一覧の状態の値や、レビューのフォルダの名前が前の書き方（〜済み）, why: 読むのはどちらでもできて、書き方の揃いだけの問題（オーナー指示 2026-12-22）}
   F1: {level: 中, from: req, what: HTML の文書の章に図も図が要らない理由も無い, why: 全体が見えず読み手が迷う}
   F2: {level: 低, from: req, what: 知らない図の種類, why: 目録の書き方の揃い}
   E1: {level: 中, from: req, what: 文書の目的か読む人が無い, why: なぜある文書か・誰が読むかが分からない}
   E2: {level: 中, from: req, what: HTML の章に冒頭の文が無い, why: 表と図だけで、どう読むかが分からない}
   E3: {level: 低, from: req, what: feeds の行き先が目録に無い, why: 成果物の関連の図に線が引けないだけで、本文は読める}
+  # ── 見た目の検査（tools/visual_check.py。spec_check の番号と分けるために「VC.」を付ける） ──
+  VC.P9: {level: 低, from: file, what: スライドの 1 行が横に長すぎる（本文 45 字・冒頭の文 55 字・表の升 30 字・題 32 字を超える）, why: 読みにくいが内容は変わらない。原本の文に読点を足すか文を分けると直る}
+  VC.P10: {level: 低, from: file, what: 改行の決まり（句読点の後で改行する）に合わない行, why: 改行の位置の揃いの問題で、意味は読める}
+  VC.P11: {level: 低, from: file, what: 箇条書き・本文・冒頭の文・表の文の升の文末に「。」が無い, why: 文末の書き方の揃いの問題で、意味は読める}
+  VC.P12: {level: 中, from: file, what: スライドの字の行どうしが重なる（凡例や注記が図に重なる等）, why: 重なった所が読めないことがある}
   # ── 業務の流れ・図・費用・計画 ──
   P2: {level: 中, from: req, what: 業務の流れの誰が・きっかけ・終わり・区分、状態の判断の条件, why: 流れを読んでも誰がいつ動くかが分からない}
   S1: {level: 低, from: req, what: 図の短い名前（label）が長い・無い, why: 図の見やすさの揃い}
@@ -124,15 +130,18 @@ levels:
   TC1: {level: 高, from: spec, what: 部品を確かめるテストの段の抜け, why: 確かめずに出す部品が残る}
   TC2: {level: 高, from: spec, what: 異常系・境界値・エラーのテストの抜け, why: 異常のときの作り間違いが見つからない}
   TC3: {level: 高, from: spec, what: テストが実行できる書き方でない（前提・入力・期待・呼ぶ所）, why: テストを作れない・合否を決められない}
-  TC4: {level: 中, from: spec, what: 回答待ちのテストの pending の抜け・回答済みの pending・知らない問合せ, why: 期待値が古いか決まっていないかが分からない}
+  TC4: {level: 中, from: spec, what: 回答待ちのテストの pending の抜け・回答済の pending・知らない問合せ, why: 期待値が古いか決まっていないかが分からない}
   TC4.待ち: {level: 低, from: spec, what: 回答待ちで合否から外しているテストの件数, why: 状況の知らせ（問合せが未回答なら R6 が止める）}
   TC5: {level: 中, from: spec, what: 同じ決定表の規則を引く単体テストどうしの期待の食い違い, why: 語の突き合わせで見るので、外れは理由を残せる}
   TC6: {level: 中, from: spec, what: 結合テストの期待するエラー・扱いが機能・API・バッチの errors に無い, why: 語の突き合わせで見るので、外れは理由を残せる}
   # ── 案件の定義（案件種別・データ移行。PJ 管理） ──
   Q1: {level: 高, from: req, what: project_type が standard・migration でない, why: 案件種別が決まらず、作る文書とチームを選べない・作り間違える}
+  Q1.未定: {level: 低, from: req, what: project_type が未定のまま, why: 案件の最初は決まっていないことがある。決まるまで情報として残す}
   Q2: {level: 高, from: req, what: scopes（まとまりごとの種別）の形の誤りと project_type との食い違い, why: どのまとまりを移し替えるかが決まらず、作り間違える}
   Q2.根拠: {level: 中, from: req, what: scopes のまとまりに根拠の RFP の ID が無い, why: 種別を決めた理由を読み手が確かめられない}
   Q3: {level: 高, from: req, what: data_migration の語の誤りと scopes との食い違い, why: データ移行の文書を作るかが決まらず、作り忘れる}
   Q3.理由: {level: 中, from: req, what: データ移行を無にした理由が決定の記録に無い, why: なぜ移行の文書を作らないかを読み手が追えない}
   Q4: {level: 高, from: req, what: テーラリングの原本の形の誤り（語・知らない文書・社内向けを Pages に出す）, why: 作る文書と外に出す文書が決まらず、作り忘れる・出してはいけないものを出す}
+  Q4.初期値: {level: 低, from: req, what: 人が決めた値がいまの案件種別・データ移行の初期値と違う, why: 印を変える前の値が残り、作る文書がずれることがある}
+  Q4.写し: {level: 中, from: req, what: テーラリングの auto の行に書いてある値が今の初期値と違う, why: 効くのは初期値で、手で直した値は黙って使われず次の init で消える}
   Q4.理由: {level: 中, from: req, what: 作らない文書・初期値から変えた文書に理由が無い, why: なぜ作らないかを読み手が追えない}

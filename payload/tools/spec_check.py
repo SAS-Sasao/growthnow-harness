@@ -44,7 +44,7 @@
      機能のエラーのコード・データの保護〔DP〕と方式の横断の排他と異常時の戻し。決めそのものの無さは D16・D21 が言う）/
      TC3 実行できる書き方か（前提のデータ・入力の値・「正しく動くこと」の形の期待と合否の基準・データを書く機能の DB の状態の期待・
      外部 IF の外への送りの期待・単体テストの呼ぶ所）。どれも警告。知らない観点の種類はエラー（TC2）
-     TC4 回答待ちのテスト（期待値が回答待ちなのに pending が無い・pending の問合せが無いか回答済み・回答待ちの一覧）/
+     TC4 回答待ちのテスト（期待値が回答待ちなのに pending が無い・pending の問合せが無いか回答済・回答待ちの一覧）/
      TC5 同じ決定表の規則を引く単体テストどうしの期待する状態の食い違い / TC6 結合テストの期待するエラーが通る機能・API・バッチの
      errors に無い・バッチだけにある（TC4〜TC6 の重さは中か低。汎用版 0.4.3）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
@@ -178,7 +178,7 @@ CANDIDATES = "docs/01-requirements/shared/candidates/"
 QUOTE_RE = re.compile(r"「[^「」]*」")
 # 設計の側で、要件の ID を引き継いで広げるファイル（新しい ID だけを定義として数える）
 EXTENDS = {"functions.yaml", "tech-stack.yaml", "architecture.yaml"}
-DONE_INQ = {"回答済み", "反映済み", "仮置き"}
+DONE_INQ = {"回答済", "反映済", "仮置き"}   # 比べる前に naming.sumi で前の「済み」をそろえる
 
 
 class Report:
@@ -560,7 +560,7 @@ def check_data_model(repo: Repo, rep: Report, release: str | None):
 
 def check_release_req(repo: Repo, rep: Report):
     for it in items_of(repo.r("inquiries.yaml")):
-        if it.get("stage") == "要件" and it.get("status") not in DONE_INQ:
+        if it.get("stage") == "要件" and naming.sumi(it.get("status")) not in DONE_INQ:
             rep.err("R6", repo.rp("inquiries.yaml"), f"{it.get('id')}（止まるもの: 要件）が未回答（{it.get('status')}）。回答か仮置きにするまで要件のタグを打たない")
     for need in ("requests.yaml", "business-requirements.yaml", "functional-requirements.yaml", "nonfunctional-requirements.yaml", "stakeholders.yaml"):
         if need not in repo.req:
@@ -569,7 +569,7 @@ def check_release_req(repo: Repo, rep: Report):
 
 def check_release_spec_inquiries(repo: Repo, rep: Report):
     for it in items_of(repo.r("inquiries.yaml")):
-        if it.get("stage") == "設計" and it.get("status") not in DONE_INQ:
+        if it.get("stage") == "設計" and naming.sumi(it.get("status")) not in DONE_INQ:
             rep.err("R6", repo.rp("inquiries.yaml"), f"{it.get('id')}（止まるもの: 設計）が未回答（{it.get('status')}）。回答か仮置きにするまで設計のタグを打たない")
 
 
@@ -980,9 +980,9 @@ def check_meta(repo: Repo, rep: Report):
 
 
 def check_decisions(repo: Repo, rep: Report):
-    """C1 回答済みの問合せに決定が無い / C2 決定の記録の必須項目。参照の実在は Y3 が見る。"""
+    """C1 回答済の問合せに決定が無い / C2 決定の記録の必須項目。参照の実在は Y3 が見る。"""
     for it in items_of(repo.r("inquiries.yaml")):
-        if it.get("status") in ("回答済み", "反映済み"):
+        if naming.sumi(it.get("status")) in ("回答済", "反映済"):
             dcs = [i for v in as_list(it.get("reflected_to")) for i in ID_RE.findall(str(v)) if i.startswith("DC-")]
             if not dcs:
                 rep.warn("C1", repo.rp("inquiries.yaml"), f"{it.get('id')} は{it.get('status')}だが、reflected_to に決定の記録（DC）が無い")
@@ -1718,7 +1718,7 @@ def _proposed_checks(repo: "Repo") -> dict:
 def _proposal_note(prop) -> str:
     if not prop:
         return "発注元に確かめるなら `uv run python tools/common_check.py propose` で問合せの候補（種類「提案」）にする"
-    done = [i for i, st in prop if st in ("回答済み", "反映済み", "仮置き")]
+    done = [i for i, st in prop if naming.sumi(st) in ("回答済", "反映済", "仮置き")]
     ids = "・".join(f"{i}（{st}）" for i, st in prop)
     if done:
         return f"提案 {ids} に回答がある。採用なら原本に足し、不採用なら除外に理由と問合せの ID を書く"
@@ -1752,6 +1752,15 @@ def field_of(row: dict, path: str):
     return cur
 
 
+def check_old_states(repo: Repo, rep: Report):
+    """L1.旧 案件の台帳・一覧の状態の値と、レビューのフォルダが前の書き方（「〜済み」）。読むのはどちらでもできる（低）。"""
+    for rel, n in naming.migrate_sumi(repo.root, write=False):
+        rep.warn("L1.旧", rel, f"状態の値が前の書き方（「〜済み」が {n} 件）。`uv run python tools/naming.py migrate-sumi` で「〜済」に書き換える")
+    for rel, both in naming.old_folders(repo.root):
+        how = "新しい名前のフォルダもあるので、中身を移す" if both else "改名するか、plan.yaml の management.documents.folders に今の名前を書く"
+        rep.warn("L1.旧", rel, f"レビューのフォルダが前の既定の名前（今の既定は「{naming.OLD_FOLDER[:-1]}」）。{how}")
+
+
 def check_lists(repo: Repo, rep: Report):
     """L1 原本の YAML の値が、docs/lists.yaml の一覧に無い。"""
     p = repo.root / "docs/lists.yaml"
@@ -1765,7 +1774,7 @@ def check_lists(repo: Repo, rep: Report):
     lists = {}
     for name, v in (conf.get("lists") or {}).items():
         vals = v.get("values") if isinstance(v, dict) else v
-        lists[str(name)] = {str(x) for x in vals or []}
+        lists[str(name)] = {naming.sumi(x) for x in vals or []}   # 案件の一覧が前の「済み」でも通る
     files: dict[str, list[pathlib.Path]] = {}
     for base in (REQ_DIR, DESIGN_DIR, "docs/00-project"):
         for f in (repo.root / base).rglob("*.yaml") if (repo.root / base).exists() else []:
@@ -1789,7 +1798,7 @@ def check_lists(repo: Repo, rep: Report):
                 v = field_of(row, str(c.get("field")))
                 if v in (None, "") or isinstance(v, (list, dict)):
                     continue
-                if str(v) not in lists[c["list"]]:
+                if naming.sumi(v) not in lists[c["list"]]:
                     bad.setdefault(str(v), []).append(str(row.get("id") or row.get("wbs") or row.get("task") or "?"))
             for v, ids in bad.items():
                 rep.warn(
@@ -1848,6 +1857,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_subsystems(repo, rep)
     check_data_model(repo, rep, release)
     check_lists(repo, rep)
+    check_old_states(repo, rep)
     if release == "req":
         check_release_req(repo, rep)
     if release == "spec":
@@ -1914,6 +1924,16 @@ def main() -> int:
     return 1 if rep.errors else 0
 
 
+# 「データ移行は無し」と決めた文。否定が「データ移行」か「移行するデータ」に直に付く形だけを読む
+# （「データ移行に問題はない」「データ移行の漏れが無いよう」は読まない）
+_NONE = (r"(?:無し|なし|無い|ない|無(?=[。、，,）)\s]|$)|ありません|不要|対象外|しない|しません|せず|行わない|行わず|行いません"
+         r"|実施しない|実施せず|実施しません|発生しない|発生せず|発生しません)")
+NO_DATA_MIGRATION = re.compile(
+    rf"データ(?:の)?移行(?:の対象|対象|の作業|作業)?(?:は|も|を|が|[:：])?[、 　]*{_NONE}"      # データ移行は無し・データ移行の対象は無い
+    rf"|(?:移行する|移行対象の|移行の対象となる|移行)データ(?:は|も|が)?[、 　]*{_NONE}"      # 移行するデータは無い
+    rf"|データ(?:は|も|を)[、 　]*(?:移行(?:しない|しません|せず)|移さ(?:ない|ず)|移しません)")   # データは移行しない
+
+
 def check_project(repo: "Repo", rep: Report):
     """Q1 project_type が standard・migration でない / Q2 scopes（まとまりごとの種別）の形と project_type との食い違い /
     Q3 data_migration が有・無でない、無なのに決定の記録（DC）にデータ移行の理由が無い（tools/case_type.py。PJ 管理）。"""
@@ -1924,8 +1944,10 @@ def check_project(repo: "Repo", rep: Report):
     where = "project.yaml"
     raw = pr.get("project_type")
     ptype = CT.project_type(pr)
-    if "project_type" in pr and ptype not in CT.TYPES and not str(raw or "").startswith("{{"):
-        rep.warn("Q1", where, f"project_type が「{'' if raw is None else raw}」（standard か migration。混在は migration にして scopes を書く）")
+    if "project_type" in pr and not _s(raw):
+        rep.warn("Q1.未定", where, "project_type が未定のまま（standard か migration を人が決めて書く）")
+    elif "project_type" in pr and ptype not in CT.TYPES and not str(raw or "").startswith("{{"):
+        rep.warn("Q1", where, f"project_type が「{raw}」（standard か migration。混在は migration にして scopes を書く）")
     sc = pr.get("scopes")
     if sc not in (None, "", []) and not isinstance(sc, list):
         rep.warn("Q2", where, "scopes が並びでない（[{area, type, method, data_migration, basis}] の形にする）")
@@ -1964,8 +1986,15 @@ def check_project(repo: "Repo", rep: Report):
         return
     if any(_s(x.get("data_migration")) == "有" for x in CT.scopes(pr)):
         rep.warn("Q3", where, "data_migration は無なのに、scopes にデータ移行が有のまとまりがある")
+    plan = repo.r("migration-plan.yaml")
+    rows = plan.get("data") if isinstance(plan, dict) else None
+    groups = [_s(x.get("id") or x.get("name")) or "名前なし" for x in rows if isinstance(x, dict)] if isinstance(rows, list) else []
+    if groups:
+        rep.warn("Q3", repo.rp("migration-plan.yaml"), f"data_migration は無なのに、移行計画にデータのまとまりがある（{'・'.join(groups[:5])}"
+                 f"{f' ほか {len(groups) - 5} 件' if len(groups) > 5 else ''}）。data_migration を有にするか、行を消す")
     gone = {str(i) for d in items_of(repo.decisions) for i in as_list(d.get("supersedes"))}
-    if not any("データ移行" in f"{d.get('decision', '')} {d.get('reason', '')}" for d in items_of(repo.decisions) if str(d.get("id")) not in gone):
+    if not any(NO_DATA_MIGRATION.search(str(d.get(k) or "")) for d in items_of(repo.decisions) if str(d.get("id")) not in gone
+               for k in ("decision", "reason")):
         rep.warn("Q3.理由", where, "data_migration を無にした理由が決定の記録（DC）に無い（「データ移行は無し。…のため」の決定を足す）")
 
 

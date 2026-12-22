@@ -26,6 +26,7 @@ import sys
 
 import yaml
 
+import naming
 import spec_check
 
 INQ_FILE = "docs/01-requirements/shared/inquiries.yaml"
@@ -261,7 +262,7 @@ def triage(root: pathlib.Path, apply: bool) -> int:
     doc = yaml.safe_load(inq.read_text(encoding="utf-8")) if inq.exists() else None
     todo = []
     for row in spec_check.items_of(doc or {}):
-        if not isinstance(row, dict) or not row.get("id") or row.get("status") in spec_check.DONE_INQ:
+        if not isinstance(row, dict) or not row.get("id") or naming.sumi(row.get("status")) in spec_check.DONE_INQ:
             continue
         first, why = initial_triage(row)
         add = {k: v for k, v in first.items() if k not in row}

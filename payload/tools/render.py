@@ -537,7 +537,7 @@ def version(root: pathlib.Path, stage: str) -> str:
         return r.stdout.split() if r.returncode == 0 else []
     here = [t for t in git("tag", "--points-at", "HEAD") if t.split("/")[0] in prefixes]
     if here:
-        return f"{here[0]}（承認済み）"
+        return f"{here[0]}（承認済）"
     latest = []
     for pf in prefixes:
         latest += git("tag", "-l", f"{pf}/*", "--sort=-v:refname")[:1]
@@ -2825,6 +2825,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         rdir = out / place(review_doc) / review_sheet.FOLDER
         tg = review_sheet.targets(catalog, made)
         doc_of = lambda name: next((x for r, x in srcs.items() if r.endswith(name) and isinstance(x, dict)), None)   # noqa: E731
+        review_sheet.drop_blank(rdir / review_sheet.TEMPLATE_DIR,   # 作らない文書の、中身の無い雛形は残さない
+                                [str(d["id"]) for d in catalog.get("documents") or [] if tailor.excluded(d)])
         allp, _ = review_sheet.ensure(rdir / review_sheet.TEMPLATE_DIR, tg,
                                       review_sheet.people_list(doc_of("stakeholders.yaml"), doc_of("/plan.yaml")), lists, today)
         if tg and not (rdir / "README.md").exists():

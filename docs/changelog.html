@@ -183,11 +183,15 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
-<li><a href="#s-0-5-2-の詳細">0.5.2 の詳細</a></li>
+<li><a href="#s-0-5-1-の詳細">0.5.1 の詳細</a></li>
 <li><a href="#s-0-5-0-の詳細">0.5.0 の詳細</a></li>
+<li><a href="#s-0-4-18-の詳細">0.4.18 の詳細</a></li>
+<li><a href="#s-0-4-17-の詳細">0.4.17 の詳細</a></li>
+<li><a href="#s-0-4-16-の詳細">0.4.16 の詳細</a></li>
+<li><a href="#s-0-4-15-の詳細">0.4.15 の詳細</a></li>
 <li><a href="#s-0-4-13-の詳細">0.4.13 の詳細</a></li>
 <li><a href="#s-0-4-11-の詳細">0.4.11 の詳細</a></li>
 <li><a href="#s-0-4-10-の詳細">0.4.10 の詳細</a></li>
@@ -221,16 +225,40 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </thead>
 <tbody>
 <tr>
-<td data-label="版">0.5.2</td>
-<td data-label="日付">2026-12-22</td>
+<td data-label="版">0.5.1</td>
+<td data-label="日付">2026-12-23</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">PJ 管理の道具。問合せの振り分け（回答の要る時期・回答する側。内部の問合せは社内用の別ファイル。複数シートの取り込み）・フェーズ完了の確認と台帳（DOC-P16）・移行手順書（DOC-P06）（下の「0.5.2 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">PJ 管理の道具。問合せの振り分け（回答の要る時期・回答する側。内部の問合せは社内用の別ファイル。複数シートの取り込み）・フェーズ完了の確認と台帳（DOC-P16）・移行手順書（DOC-P06）（下の「0.5.1 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.5.0</td>
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">PJ 管理の土台を足した。案件種別・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の持ち方と検査（Q1〜Q3）・テーラリングの原本と道具・テーラリングの生成と検査と WBS（W8）への反映（下の「0.5.0 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.18</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">文書ごとの空の見本（雛形集）と、それを目録・原本の形・render の仕組みから作る道具 <code class="nw">tools/blank_templates.py</code> を足した（下の「0.4.18 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.17</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">どの作業・どのチームから始める場合も、先に main の最新を取り込む決まりを足した（汎用版と案件の両方）。手元の main の遅れはセッションの始めに知らせる（下の「0.4.17 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.16</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">スライドの箇条書きを段落の箇条書きにし、句読点で改行し、文末を「。」にそろえた。インフラ方針書と設計書の重なりを消した（下の「0.4.16 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.15</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">ハーネス自身の台帳の状態の値も「済」にそろえた（回答済・反映済・送付済など）。前の「済み」も読める（下の「0.4.15 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.13</td>
@@ -355,8 +383,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<h2 id="s-0-5-2-の詳細">0.5.2 の詳細</h2>
-<p>PJ 管理チームの実装の続きである（定義の 7 章・8 章と、backlog 136・137）。0.5.1 は WBS の版が使う。</p>
+<h2 id="s-0-5-1-の詳細">0.5.1 の詳細</h2>
+<p>PJ 管理チームの実装の続きである（定義の 7 章・8 章と、backlog 136・137）。0.5.2 は WBS の版が使う。</p>
 <h3 id="s-問合せの振り分け-backlog-136-137">問合せの振り分け（backlog 136・137）</h3>
 <ul>
 <li>問合せに、回答の要る時期 <code class="nw">needed_by</code>（提案 / 要件定義 / 設計）と回答する側 <code class="nw">answer_by</code>（内部 / 顧客）を持てる。一覧は <code class="nw">docs/lists.yaml</code> の <code class="nw">inquiry_needed_by</code>・<code class="nw">inquiry_answer_by</code></li>
@@ -380,31 +408,127 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>線表の条件と色は WBS の Excel と同じ定義を使う（<code class="nw">wbs_sheet.py</code> の条件を切り出した。WBS の Excel の中身は変わらない）</li>
 <li>当日に Excel に書いた実績と結果は、<code>tools/runbook_sheet.py pull --from</code> で原本の <code class="nw">actual_start</code>・<code class="nw">actual_end</code>・<code class="nw">result</code> に書き戻す（作り直すと Excel は原本から作り直す）。線表は予定と実績のある日の次の日まで升を持ち、印刷は日ごとに 1 ページ</li>
 </ul>
+<h3 id="s-雛形集">雛形集</h3>
+<ul>
+<li>空の見本に DOC-P06・DOC-P16 を足し、原本の「ここに○○を書く」の項目名を、その原本の日本語の見出しにした（<code class="nw">tools/blank_templates.py</code>）</li>
+</ul>
 <h2 id="s-0-5-0-の詳細">0.5.0 の詳細</h2>
 <p>PJ 管理チームの実装の最初の版である（定義は PJ 管理の定義書。案件種別の判定とデータ移行の印は 2026-12-22 の決定）。</p>
 <h3 id="s-案件種別-scopes-data_migration">案件種別・scopes・data_migration</h3>
 <ul>
 <li><code class="nw">project.yaml</code> の <code class="nw">project_type</code> は 2 値（<code class="nw">standard</code> / <code class="nw">migration</code>）のまま。混在は <code class="nw">migration</code> にして、まとまりごとの <code class="nw">scopes</code>（<code class="nw">area</code>・<code class="nw">type</code>・<code class="nw">method</code>・<code class="nw">data_migration</code>・<code class="nw">basis</code>）を書く。<code class="nw">data_migration</code>（有 / 無。既定は有）は種別とは別の印である。どちらも書かない案件は今までどおり（有・混在でない）</li>
 <li>種別（スクラッチ・マイグレ・混在・未定）は持たず、<code class="nw">project_type</code> と <code class="nw">scopes</code> から導く（<code class="nw">tools/case_type.py</code>）</li>
-<li><code class="nw">spec_check</code> に Q1〜Q3 を足した。<code class="nw">project_type</code>・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の語と食い違いは高、<code class="nw">scopes</code> の根拠の欠けと、データ移行を無にした理由が決定の記録に無いことは中。理由は、決定の記録の文に「データ移行」があるかで見る（中身が理由になっているかは人が見る）</li>
+<li><code class="nw">spec_check</code> に Q1〜Q3 を足した。<code class="nw">project_type</code>・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の語と食い違い（無なのに移行計画にデータのまとまりがあるものを含む）は高、<code class="nw">scopes</code> の根拠の欠けと、データ移行を無にした理由が決定の記録に無いことは中。<code class="nw">project_type</code> が空（未定のまま）は情報（低）。理由は、決定の記録に「データ移行は無し」と読める文があるかで見る（中身が理由になっているかは人が見る）</li>
 <li>セッションの始まりの表示に、種別とデータ移行の印を出す</li>
 <li>案件の <code class="nw">project.yaml</code> は雛形（同期で上書きしない）のため、項目を足すのは案件の側でする</li>
 </ul>
 <h3 id="s-テーラリングの原本と道具">テーラリングの原本と道具</h3>
 <ul>
-<li><code>docs/00-project/tailoring.yaml</code>（作成の要否・顧客提示・Pages・理由・決めた日）と <code class="nw">tools/tailor.py</code>（<code class="nw">init</code>・<code class="nw">show</code>・<code class="nw">set</code>）を足した。初期値の表は <code>templates/standards/tailoring-defaults.yaml</code>。移行手順書（P06）はどの案件も作成する。<code class="nw">data_migration</code> が無なら D04・D10・D27・P07・照合・リハーサルは作成しない、P03 は切り替えと切り戻しの節だけ</li>
+<li><code>docs/00-project/tailoring.yaml</code>（作成の要否・顧客提示・Pages・理由・決めた日）と <code class="nw">tools/tailor.py</code>（<code class="nw">init</code>・<code class="nw">show</code>・<code class="nw">set</code>）を足した。<code class="nw">init</code> の行は <code class="nw">auto: true</code>（初期値の写し。読むたびに今の初期値で扱う）で、<code class="nw">set</code> は変えた列だけを残す。初期値の表は <code>templates/standards/tailoring-defaults.yaml</code>。移行手順書（P06）はどの案件も作成する。<code class="nw">data_migration</code> が無なら D04・D10・D27・P07・照合・リハーサルは作成しない、P03 は切り替えと切り戻しの節だけ</li>
 <li>目録の文書に <code class="nw">pages:</code>（出す / 出さない。書かなければ出す）を書ける。テーラリングの値が勝つ。出さない文書はファイル名の先頭が <code class="nw">_</code> で、公開する頁に載らず、公開する頁の ID のリンクと関連の図からも張らない。成果物一覧には残す。<code class="nw">audience: 社内</code> の文書は「出さない」で固定する。提案書（P04）の既定は出さない</li>
 <li>成果物一覧（Excel と <code class="nw">index.html</code>）に、作成の要否・顧客提示・Pages・理由・決めた日の列を足した</li>
-<li><code class="nw">spec_check</code> の Q4 はテーラリングの原本の形の誤り（高）と、作らない・初期値から変えた文書の理由の欠け（中）。Pages に出さない客先向けの文書にも単金の検査（K5）をする</li>
+<li><code class="nw">spec_check</code> の Q4 はテーラリングの原本の形の誤り（高）と、作らない・初期値から変えた文書の理由の欠け（中）、人が決めた値と今の初期値の食い違い（低）、<code class="nw">auto: true</code> の行に書いてある値と今の初期値の食い違い（中。Q4.写し）。Pages に出さない客先向けの文書にも単金の検査（K5）をする</li>
 <li>顧客提示の初期値は、目録で社内向けの文書だけを内部管理にし、ほかの文書は顧客提示にしている（文書ごとの見直しは案件で行う）</li>
 </ul>
 <h3 id="s-テーラリングの生成-検査-WBS-への反映">テーラリングの生成・検査・WBS への反映</h3>
 <ul>
-<li>作成しない・ほかで代える文書は生成しない（前に作ったファイルは作り直しで消える。レビュー指摘表の雛形は残る）。成果物一覧には行と理由を残す。関連の図・ID のリンク・レビュー指摘表の対象・設計に入る前の確かめ（<code class="nw">--ready design</code>）からも外す</li>
+<li>作成しない・ほかで代える文書は生成しない（前に作ったファイルと、中身の無いレビュー指摘表の雛形は作り直しで消える。人が書いた台帳は残る）。成果物一覧には行と理由を残す。関連の図・ID のリンク・レビュー指摘表の対象・設計に入る前の確かめ（<code class="nw">--ready design</code>）からも外す</li>
 <li><code class="nw">spec_check</code> は、作らない文書の原本の欠けと中身の空きの警告（Z1〜Z5・I1・I2）を出さない。在る原本の誤り（エラー）は残る</li>
 <li>節を絞る移行計画書は、切り替えと切り戻しの章（章の名前は「切り替え・切り戻し」）・同じ節のスライド・その節の記載事項だけになる</li>
 <li>WBS の W8 は、廃止の文書に加えて、テーラリングで作らない文書の行と、内部管理の文書の行にある客先の作業（客先レビュー・客先指摘の修正）を知らせる。社内向けの文書（P90 など）の行で既定の 5 段を使っている WBS には W8 が出るので、<code class="nw">steps</code> を直す</li>
 <li>データの照合・移行リハーサル（文書でない作業）の値は原本に持つだけで、WBS の行の作り分けはまだしない</li>
+<li><code class="nw">doc_import</code> と <code class="nw">intake</code> は、Pages に出さない文書（名前の先頭が <code class="nw">_</code>）も読む</li>
+</ul>
+<h3 id="s-定義との小さなずれ">定義との小さなずれ</h3>
+<ul>
+<li>提案書（P04）の「Pages は出さない」は、目録ではなく初期値の表（<code class="nw">tailoring-defaults.yaml</code>）に置いた。効き方は同じで、P04 を目録に足す段（ステップ 10）でどちらを正とするかを決める</li>
+<li><code class="nw">scopes</code> に、定義に無い項目 <code class="nw">data_migration</code> を足した。テーラリングはこれを読まず、<code class="nw">project.yaml</code> の表の上の印だけを読む</li>
+<li>定義で必須の <code class="nw">basis</code> の欠けは、エラーにせず Q2.根拠（中）の警告にした</li>
+<li>定義の「変換仕様書（D06）のデータの変換を作らない」は未対応（D06 がまだ目録に無いので、後のステップで入れる）</li>
+</ul>
+<h3 id="s-確かめていないこと">確かめていないこと</h3>
+<ul>
+<li>データの照合・移行リハーサルを「作成しない」にしても、WBS の行・W8・WBS の初版の案（<code class="nw">wbs_plan</code>）には効かない。<code class="nw">wbs_plan</code> は外した文書の行も案に出す（WBS の段で直す）</li>
+<li>案件種別が混在（<code class="nw">scopes</code>）の案件を、試しの案件では通していない</li>
+<li>Pages に出さない文書の手直しの取り込みは、元の文書を探す所と作り直しの前後の比べをテストで確かめた。直したファイルを置いて原本に反映する一通りは通していない</li>
+</ul>
+<h2 id="s-0-4-18-の詳細">0.4.18 の詳細</h2>
+<p>オーナーの依頼（backlog 139）:「各ドキュメント・成果物のテンプレートも用意しておいてほしい」。</p>
+<ul>
+<li>生成した雛形は <code>docs/templates/blank/{工程}/{ID}_{短い名前}/</code> に置き、GitHub Pages で見る・落とす（一覧は <a href="./templates.html">雛形集</a>）。原本の YAML の空の形は <code class="nw">payload/templates/blank/原本/</code> に、案件と同じパスで置く</li>
+<li>手で作らず <code class="nw">tools/blank_templates.py</code> が作る。原本の形は各 Skill の <code class="nw">references/schemas.md</code> の YAML の例から読み、値を「ここに○○を書く」に置き換える（ID・区分の値は残す。項目の説明は注記に写す）。表は 1 行の書き方の例、図は「ここに図（元の項目: …）」の枠（HTML とスライド）</li>
+<li>目録に文書が増えたら <code>uv run python tools/blank_templates.py</code> を回し直す。<code class="nw">--check</code> は文字の中身で照合する（Office のファイルは作るたびにバイトが変わるため）。原本の形がまだ無い文書は章立てだけの見本になり、テストで落ちる</li>
+<li>Excel の中の図（全体業務フロー・データモデルなど）は、空の値のまま描いてある。生成器の固定の説明文には、業務の例（受注など）が残る</li>
+<li>フォルダの名前は道具の中の表で持つ。構成の実装（<code class="nw">deliverable_paths</code>）が入ったら置き換える</li>
+<li>生成した雛形（バイナリ）は案件に配らない（同期のたびに差が膨らみ、PR が重くなるため）。案件に配るのは道具と空の原本だけで、案件で道具を回すと同じ雛形が <code class="nw">tmp/blank/</code>（Git に入れない所）にできる</li>
+<li>環境の全体像の図は、前の環境・写す元に自分を指す行の線を引かず、枝分かれで札の幅が負になるときは札を置かない（雛形の DOC-I01 のスライドで、幅が負の図形ができていた）</li>
+</ul>
+<h2 id="s-0-4-17-の詳細">0.4.17 の詳細</h2>
+<p>オーナーの決定（backlog 157）: どの作業・どのチームから作業を始める場合も、必ず main から最新を pull してから始める。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>変更</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>案件（アプリ・インフラ）の決まり</td>
+<td><div class="cw xl"><code class="nw">.claude/rules/git-start.md</code> を足した。<code class="nw">paths</code> を付けないので、<code class="nw">CLAUDE.md</code> が <code class="nw">HARNESS.md</code> を読み込んでいない案件にも同期で届き、読み込まれる。<code class="nw">HARNESS.md</code> にも節を足した</div></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><div class="cw xl">作業を始める Skill（<code class="nw">pj</code>・<code class="nw">req-team</code>・<code class="nw">design-team</code>・<code class="nw">build-loop</code>・<code class="nw">env-setup</code>・<code class="nw">poc</code>・<code class="nw">estimate</code>・<code class="nw">doc-talk</code>・<code class="nw">doc-import</code>・<code class="nw">usage-report</code>・<code class="nw">review</code>・<code class="nw">infra-team</code>）の最初で手順を指した</div></td>
+</tr>
+<tr>
+<td>hook</td>
+<td><div class="cw xl"><code class="nw">check_fresh.py</code> を足し、<code class="nw">SessionStart</code> で回す。手元の <code class="nw">main</code> が <code class="nw">origin/main</code> より遅れていれば 1 行で知らせる。取得は 5 秒で打ち切り、失敗しても止めない。pull はしない</div></td>
+</tr>
+<tr>
+<td>同期</td>
+<td><div class="cw xl">案件の <code class="nw">CLAUDE.md</code> が <code class="nw">@.claude/HARNESS.md</code> を読み込んでいなければ、同期の PR の本文に足し方を出す</div></td>
+</tr>
+<tr>
+<td>許可</td>
+<td><div class="cw xl">作業の前の取り込みで確認の問いが出ないよう、<code class="nw">git fetch</code>・<code class="nw">git pull --ff-only</code>・<code class="nw">git merge origin/main</code> の 3 つを <code class="nw">settings.json</code> の許可に足した（アプリとインフラ。オーナー承認）</div></td>
+</tr>
+<tr>
+<td>hook</td>
+<td><div class="cw xl">許可した <code class="nw">git fetch</code>・<code class="nw">git pull</code> に、任意のコマンドが走る指定（<code class="nw">--upload-pack</code>・<code class="nw">-u</code>・<code class="nw">--receive-pack</code>・<code class="nw">-c</code>・<code class="nw">--config</code>）が付いていたら <code class="nw">guard_bash.py</code> で止める（アプリとインフラ）</div></td>
+</tr>
+<tr>
+<td>汎用版</td>
+<td><div class="cw xl">ルートの <code class="nw">CLAUDE.md</code>・<code class="nw">new-project</code>・<code class="nw">sync-projects</code> に同じ決まりを書いた。<code class="nw">sync_projects.py</code>・<code class="nw">new_project.py</code> は、手元の版が遅れていれば知らせる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-0-4-16-の詳細">0.4.16 の詳細</h2>
+<p>オーナーの指摘（backlog 131・146）への対応である。0.4.12 と 0.4.14 は欠番にした。</p>
+<ul>
+<li>箇条書き: 文字の「・」をやめ、PowerPoint の段落の箇条書きにした。折った行も印の右にそろう</li>
+<li>改行: 「。」の後は必ず改行し、「、」の後は 1 行に入らないときだけの改行の位置にした。括弧の中では必ず改行しない。題・下の帯の注記・構成図の凡例は対象にしない</li>
+<li>文末: 箇条書き・本文・冒頭の文は「。」で終える。表の升は文だけ「。」で終え、名前・値・体言止めには付けない</li>
+<li>検査: <code class="nw">visual_check</code> に P10（「。」の後の改行の漏れ）と P11（文末の「。」の漏れ）を足し、<code class="nw">check-levels.yaml</code> に VC.P9〜VC.P11（低）を足した。この 3 行は優先度の記録で、spec_check は出さない</li>
+<li>文が行ごとに増えるのに合わせ、1 行だけで 1 枚に入らない表の行は続きの行に分ける。位置づけの頁は冒頭の文を 4 行まで見込み、入らないときは図の線の引き方の文、まとまりの箱の説明の文、フェーズの文の順に省く</li>
+<li>インフラ: 環境の全体像の図は方針書（DOC-I01）だけにし、設計書（DOC-I02）は値の一覧にした。方針書のクラウドの構成図は図だけの頁にし、要素と通信に番号を振って次の枚の表と対応させた。番号や名前を置けなかった線が 5 本以上のときは、図が崩れないように本数だけを書く。設計書の詳しい版の題は「構成の設計図」にした</li>
+<li>収まり: 画面の集計表は続きの枚に分ける。体制図の下に入らない注記は次の枚の表の上へ、図の下に入らない構成図の凡例は続きの枚へ、下の帯の 2 行に入らない画面の遷移の行き先は次の枚へ送る。字は小さくしない</li>
+<li>収まりの検査: <code class="nw">visual_check</code> の P3（本文が下の帯や紙の外に届く。致命）を、PDF にした字の位置でどの描き手でも見るようにした。字の行どうしの重なりは P12（警告）にした</li>
+<li>案件への影響: 同期の後、PowerPoint が作り直しになり、枚数と改行の位置が変わる</li>
+<li>画像は LibreOffice で作って見た。PowerPoint の本物では確かめていない</li>
+</ul>
+<h2 id="s-0-4-15-の詳細">0.4.15 の詳細</h2>
+<p>オーナーの決定（2026-12-22）: ハーネス自身の台帳の状態の値も「済」にそろえる。</p>
+<ul>
+<li>直した値: 問合せの状態（回答済・反映済・送付済）、環境の記録と汎用版への要望の状態（反映済）、版の表示（承認済）、壁打ちの結果（済）、業務フローの未決の判定（決定済・解消済）、レビューのフォルダの名前（02.レビュー指摘対応済）、手順書の状態の列（実装済）、欠陥の状態の案（受付済）。説明の文の「済み」は変えていない</li>
+<li>案件の既存のデータは、前の「済み」のまま読める（問合せの未回答の判定・一覧に無い値の L1・回答待ちのテスト・デプロイのフェーズゲート・session_start）。道具が書くときは「済」</li>
+<li><strong>L1.旧</strong>（低）: 案件の台帳（問合せ・環境の記録・汎用版への要望）と <code class="nw">docs/lists.yaml</code> の状態の値が前の書き方なら知らせる。前の既定の名前のレビューのフォルダがリポジトリにあるときも知らせる</li>
+<li><strong>案件で要ること</strong>: 同期の後に <code>uv run python tools/naming.py migrate-sumi</code> を回す（<code class="nw">--check</code> は見るだけ）。案件が持つ上のファイルの状態の値を「済」に書き換え、件数を出す。説明の文は変えない</li>
+<li>レビューのフォルダの名前は文書に書く名前で、道具は実際のフォルダを開かない。既定のまま使い、実際のフォルダが「02.レビュー指摘対応済み」の案件は、フォルダを改名するか <code class="nw">management.documents.folders</code> に今の名前を書く</li>
+<li>案件が持つファイル（<code class="nw">docs/lists.yaml</code>・<code>docs/00-project/environments.yaml</code> 等の雛形）は同期で配らない。直さなくても検査は通るが、Excel のプルダウンは前の値のままになる</li>
+<li>あわせて、同期した案件に <code>docs/00-project/check-waivers.yaml</code> が無いと <code>tests/tools/test_check_levels.py</code> が落ちるのを直した（後から足した雛形は同期で配らない）</li>
 </ul>
 <h2 id="s-0-4-13-の詳細">0.4.13 の詳細</h2>
 <p>オーナーの指摘（backlog 130・133）: 「契約単価の当てはめ → 契約単価登録もしくは契約単価確定」「販売許可の確かめ → 販売許可確認」「与信比べ → 与信確認」「請求した → 請求確定」「受注/受注明細となる場合などは受注ヘッダ/受注明細」。状態の値の「済み」は送り仮名なしの「済」にする（2026-12-22 の指示）。</p>

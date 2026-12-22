@@ -31,6 +31,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import inquiries as INQ  # noqa: E402
+import naming  # noqa: E402
 import spec_check  # noqa: E402
 from intake import append_rows, set_fields  # noqa: E402
 
@@ -110,7 +111,7 @@ def open_inquiries(root: pathlib.Path, plan: dict, phase: dict) -> list[str]:
     """このフェーズまでに答えが要る、答えがまだの問合せ。"""
     level = phase_level(plan, phase)
     return [str(r["id"]) for r in spec_check.items_of(_load(root, INQUIRIES)) if isinstance(r, dict) and r.get("id")
-            and r.get("status") not in spec_check.DONE_INQ and r.get("status") != "削除" and needed_level(r) <= level]
+            and naming.sumi(r.get("status")) not in spec_check.DONE_INQ and r.get("status") != "削除" and needed_level(r) <= level]
 
 
 def open_issues(root: pathlib.Path) -> list[dict]:

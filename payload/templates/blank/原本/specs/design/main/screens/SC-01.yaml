@@ -1,0 +1,47 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+id: SC-01
+purpose: ここに目的を書く
+layout:   # 区画ごとに並ぶ項目（上から・左から）。image に画面の見本の画像（任意）
+  areas:
+  - name: ここに名前を書く
+    items:
+    - ここに項目を書く
+fields:
+- name: ここに名前を書く
+  area: ここに置き場所の区画を書く
+  maps_to: ここに対応するものを書く
+  type: integer
+  required: true
+  default: '1'
+  min: 0
+  max: 0
+  check: ここに確認することを書く
+  io: 表示
+  0): null
+events:   # きっかけ → 処理 → 移る先（画面一覧の画面）。無いと D4 の警告。行き先が無ければ D4 のエラー
+- trigger: ここにきっかけを書く   # api / fn: 呼ぶ API・機能（無いと D10 の警告）
+  action: ここにやることを書く
+  api: API-001
+  next: SC-01   # 一覧の行を選んで移る先
+  message: MSG-01
+messages:
+- id: MSG-01
+  kind: 完了
+  text: ここに本文を書く
+  when: ここにいつを書く
+search:   # 探し方: 一致 / 部分一致 / 範囲 / 選択 / 複数選択。日付の範囲が要らない画面は {conditions: [...], no_date: 理由}
+- name: ここに名前を書く
+  kind: 範囲
+  maps_to: ここに対応するものを書く
+  default: ここに既定を書く
+list:   # 一覧（出力の項目）
+  columns:
+  - ここに列を書く
+  sort:
+  - by: ここに誰がを書く
+    order: ここに順を書く
+  page:   # 1 ページの件数・出せる上限・超えたとき
+    size: 0
+    max: 0
+    over: ここに超えたときを書く
+  next: SC-01

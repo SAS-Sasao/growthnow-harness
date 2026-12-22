@@ -13,6 +13,10 @@ disable-model-invocation: true
 
 引数: `$ARGUMENTS`
 
+## 始める前に（必ず）
+
+`.claude/rules/git-start.md` の手順で main の最新を取り込む。`git fetch origin` → 作業中の変更が無ければ main は `git pull --ff-only`。作業のブランチは最新の `origin/main` から切り、作業中のブランチで続けるなら `origin/main` を取り込んでから始める。
+
 ## 0. 始める
 
 1. 対象を決める: 引数が無ければ `deliverables/index.html`（成果物一覧）の文書を挙げて、どれを見るかを聞く。開いて見せるときは `uv run python tools/visual_check.py --files <対象>` で画像を作り、パスを示す（Windows の手元なら `explorer.exe` で開いてよい）
@@ -39,7 +43,7 @@ disable-model-invocation: true
 2. `uv run python tools/render.py --office-fit off` → `uv run python tools/visual_check.py --files <直した文書>`
 3. **直した箇所の画像を自分で Read で見てから**、人に前と後の画像のパスを示す。Word・Excel・PowerPoint は、手元に Office があれば本物の Office で画像にしたものも見る（LibreOffice では出ない崩れがある）
 4. 人の「OK」「もう少し」を待つ。もう少しなら 1. に戻る。同じ箇所で 3 回往復したら、選択肢を 2〜3 個の画像で並べて選んでもらう
-5. 記録の `items` に、指摘・直した場所（ファイルと ID）・決定（DC）・結果（済み / 保留 / 汎用版へ）を足す
+5. 記録の `items` に、指摘・直した場所（ファイルと ID）・決定（DC）・結果（済 / 保留 / 汎用版へ）を足す
 
 ## 3. 区切りでコミットする
 

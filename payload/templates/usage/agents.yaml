@@ -16,6 +16,8 @@ agents:
   implementer: {summary: "テストが通るコードの実装", from: "3f18a11cf079"}
   infra-planner: {summary: "インフラの方針と設計", from: "4b3a64ff2991"}
   interface-designer: {summary: "外部 IF と API の設計", from: "84038c74864b"}
+  legacy-analyst: {summary: "現行の資産と仕様の解析", from: "87e6bd93e2cb"}
+  migration-mapper: {summary: "非互換と変換の材料の作成", from: "d813246cb59f"}
   migration-planner: {summary: "移行計画の作成", from: "f91bd463847d"}
   module-designer: {summary: "モジュール構成とクラスの設計", from: "69587c7acb6d"}
   nfr-analyst: {summary: "非機能要件の目標値と測り方", from: "28c3d2e6fa6f"}

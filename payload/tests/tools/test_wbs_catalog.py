@@ -65,7 +65,7 @@ def test_データ移行が有れば移行の文書と照合とリハーサル�
     root = _root(tmp_path, "有")
     assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
     mig = {x["key"]: x for x in _items(root) if x.get("key", "").startswith("mig:")}
-    assert set(mig) == {"mig:DOC-P06", "mig:DOC-P03", "mig:DOC-D04", "mig:DOC-D10", "mig:DOC-D27", "mig:reconcile", "mig:rehearsal"}
+    assert set(mig) == {"mig:DOC-P06", "mig:DOC-P03", "mig:DOC-D04", "mig:DOC-D10", "mig:DOC-D27", "mig:DOC-T11", "mig:reconcile", "mig:rehearsal"}
     assert mig["mig:DOC-P03"]["scope"] == "移行" and mig["mig:DOC-P03"]["by"]
     assert mig["mig:DOC-P03"]["deliverable"] == "DOC-P03"   # 節を絞らない案件は文書だけ
 
@@ -209,3 +209,32 @@ def test_フェーズ完了台帳は要件定義でなく_PJ_管理の_1_行(tmp
     rows = [r for r in C.proposals(root, plan, _cat(root))[0] if "DOC-P16" in r["key"]]
     assert len(rows) == 1 and rows[0]["key"] == "pm:DOC-P16"
     assert (rows[0]["phase"], rows[0]["area"], rows[0]["scope"], rows[0]["by"]) == ("9", "共通", "PJ 管理", "SH-01")
+
+
+MIG_REQ = ("DOC-R14", "DOC-R05", "DOC-R06", "DOC-R15", "DOC-T05")
+
+
+def _docs(rows):
+    return {m[0] for r in rows if (m := re.search(r"DOC-[A-Z]\d+", r["key"]))}
+
+
+def test_マイグレの文書の行は工程ごとに置き_現行を知る側の担当はマイグレのチーム(tmp_path):
+    root = _root(tmp_path, "有")
+    (root / "project.yaml").write_text("project: {project_type: migration, data_migration: 有}\n", encoding="utf-8")
+    plan = _plan(root)
+    plan["team"] = [*(plan.get("team") or []), {"role": "マイグレチーム", "who": "SH-90"}]
+    rows = {r["key"]: r for r in C.proposals(root, plan, _cat(root))[0]}
+    for did in MIG_REQ:
+        assert f"req:{did}" in rows, did
+    assert "bd:DOC-D05" in rows and "bd:DOC-D06" in rows and "mig:DOC-T11" in rows
+    assert not any(d in k for k in rows for d in ("DOC-P17", "DOC-R16"))   # 台帳と、置き換えでない案件の Fit&Gap 表は置かない
+    assert {rows[k]["by"] for k in ("req:DOC-R14", "req:DOC-R05", "bd:DOC-D05", "req:DOC-T05", "mig:DOC-T11")} == {"SH-90"}
+    assert rows["req:DOC-R06"].get("by") != "SH-90" and rows["bd:DOC-D06"].get("by") != "SH-90"   # 要件定義・設計が主
+
+
+def test_スクラッチの案件の_WBS_にはマイグレの文書を置かない(tmp_path):
+    root = _root(tmp_path, "有")
+    rows = C.proposals(root, _plan(root), _cat(root))[0]
+    got = _docs(rows)
+    assert not got & {"DOC-R05", "DOC-R06", "DOC-R14", "DOC-R15", "DOC-R16", "DOC-P17", "DOC-D05", "DOC-T05"}
+    assert {"DOC-D06", "DOC-T11"} <= got   # データ移行があれば共通の部分で作る

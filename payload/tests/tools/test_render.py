@@ -515,6 +515,123 @@ def test_データ移行が無なら移行計画書は切り替えの章だけ�
     assert render.check(root, out) == []
 
 
+def test_マイグレの文書は一覧に行が出て_作らない理由が残る(tmp_path):
+    ids = ("R05", "R06", "R14", "R15", "R16", "P17", "D05", "D06", "T05", "T11")
+    root = make(tmp_path, LINKED)
+    (root / "project.yaml").write_text("project: {name: 試しの案件, business: main, project_type: standard}\n", encoding="utf-8")
+    defaults = root / "templates/standards/tailoring-defaults.yaml"
+    defaults.parent.mkdir(parents=True, exist_ok=True)
+    defaults.write_text((CATALOG.parents[1] / "templates/standards/tailoring-defaults.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    import tailor
+    tailor.main(["--root", str(root), "init"])
+    out = root / "deliverables"
+    res = render.render(root, out)
+    assert not res["errors"], res["errors"]
+    from openpyxl import load_workbook
+    ws = load_workbook(next(out.glob("DOC-X01_*.xlsx")))["成果物一覧"]
+    head = [c.value for c in ws[1]]
+    rows = {r[0]: dict(zip(head, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
+    assert {f"DOC-{i}" for i in ids} <= set(rows)
+    assert rows["DOC-R14"]["作成の要否"] == "作成しない" and rows["DOC-R14"]["理由"] == "マイグレのまとまりが無い"
+    assert rows["DOC-D06"]["作成の要否"] == rows["DOC-T11"]["作成の要否"] == "作成する"
+    assert not list(out.rglob("DOC-R14_*"))
+
+
+def test_現行資産一覧を_Excel_と_HTML_で出す(tmp_path):
+    root = make(tmp_path, {
+        "docs/01-requirements/00-input/legacy-assets.yaml": """
+            meta: {title: 現行資産一覧}
+            items:
+              - {id: LA-001, name: ORD001, type: プログラム, lines: 33, calls: [ORD002, TAXCALC], called_by: [ORDJ01], business: 受注登録, decision: 移す}
+              - {id: LA-002, name: TAXCALC, type: プログラム, lines: 0, missing: true, called_by: [ORD001], business: unknown, decision: 未定}
+            survey:
+              - {item: 有識者, content: 受注の処理は 1 人が分かる, basis: [聞き取り 2026-12-22], asked: 客先担当A}
+        """})
+    out = root / "deliverables"
+    res = render.render(root, out)
+    assert not res["errors"], res["errors"]
+    page = one(out, "DOC-R14", "html").read_text(encoding="utf-8")
+    assert "ORD001" in page and "一式に無い（足りない）" in page and "足りない資産が 1 件ある" in page and "客先担当A" in page
+    from openpyxl import load_workbook
+    wb = load_workbook(one(out, "DOC-R14", "xlsx"))
+    assert [s for s in wb.sheetnames if "." in s] == ["1.プログラム一覧", "2.現行システムの調査", "3.現行データの調査"], wb.sheetnames
+    ws = wb["1.プログラム一覧"]
+    assert [c.value for c in ws[4]][:3] == ["資産の名前", "種類", "業務"] and ws.cell(5, 1).value == "ORD001"
+    assert render.check(root, out) == []
+
+
+def test_現行仕様書は業務ルールを業務ごとのシートにする(tmp_path):
+    root = make(tmp_path, {
+        "docs/01-requirements/00-input/legacy-assets.yaml": """
+            items:
+              - {id: LA-001, name: ORD001, type: プログラム, lines: 33, business: 受注登録}
+              - {id: LA-002, name: ORD002, type: プログラム, lines: 17, business: 在庫引当}
+              - {id: LA-003, name: OLDRPT, type: プログラム, lines: 7, business: 受注登録, decision: 移さない, reason_type: 廃止, reason: 帳票を作らない}
+        """,
+        "docs/01-requirements/00-input/legacy-spec.yaml": """
+            meta: {title: 現行仕様書}
+            items:
+              - {id: LS-001, business: 受注登録, function: 値引き, statement: 10 万円以上なら 1000 円を引く, evidence: [{asset: LA-001, lines: "27-29"}], confidence: 根拠あり,
+                 review: {by: 客先担当A, date: 2026-12-22, result: 確認済}}
+              - {id: LS-002, business: 在庫引当, function: 引当, statement: 足りないときは保留にする, confidence: 根拠なし, inquiry: C-LA-01}
+            dictionary:
+              - {item: 受注数量, type: 数値, length: 5, meaning: 受注した個数, assets: [LA-001], evidence: [{asset: LA-001, lines: "4"}]}
+            not_restored:
+              - {asset: LA-002, reason_type: 次の回, reason: 次の回で復元する}
+        """,
+        "docs/01-requirements/00-input/legacy-coverage.yaml": """
+            items:
+              - {asset: LA-001, name: ORD001, total: 32, covered: 8, uncovered_rate: 75}
+        """})
+    out = root / "deliverables"
+    res = render.render(root, out)
+    assert not res["errors"], res["errors"]
+    page = one(out, "DOC-R05", "html").read_text(encoding="utf-8")
+    assert "ORD001 27-29 行" in page and "根拠なし → C-LA-01" in page and "確認済（客先担当A 2026-12-22）" in page and "75%" in page and "次の回で復元する" in page
+    assert "OLDRPT" in page and "移さない: 廃止（帳票を作らない）" in page and "分母から外した資産は 1 件（廃止 1）" in page
+    from openpyxl import load_workbook
+    wb = load_workbook(one(out, "DOC-R05", "xlsx"))
+    names = [s for s in wb.sheetnames if "." in s]
+    assert [n.split(".")[1] for n in names] == ["業務の一覧", "業務ルール（受注登録）", "業務ルール（在庫引当）", "データ項目の辞書",
+                                              "画面・帳票・外部 IF の現行の振る舞い", "復元していない所", "問合せに回したこと"], names
+    assert render.check(root, out) == []
+    assert res["orphans"] == []
+
+
+def test_現行仕様書は業務ルールが多ければ業務ごとに_1_ファイルにする(tmp_path):
+    root = make(tmp_path, {
+        "templates/standards/tailoring-defaults.yaml": "legacy_spec_split: {max_rules: 1}\n",
+        "docs/01-requirements/00-input/legacy-assets.yaml": """
+            items:
+              - {id: LA-001, name: ORD001, type: プログラム, lines: 33, business: 受注登録}
+              - {id: LA-002, name: ORD002, type: プログラム, lines: 17, business: 在庫引当}
+              - {id: LA-003, name: UTIL, type: プログラム, lines: 9, business: unknown}
+              - {id: LA-004, name: OLD2, type: プログラム, lines: 9, business: 在庫引当, decision: 移さない, reason_type: 廃止, reason: 使わない}
+        """,
+        "docs/01-requirements/00-input/legacy-spec.yaml": """
+            items:
+              - {id: LS-001, business: 受注登録, statement: 値引く, evidence: [{asset: LA-001, lines: "27-29"}]}
+              - {id: LS-002, business: 在庫引当, statement: 保留にする, evidence: [{asset: LA-002, lines: "3"}]}
+            dictionary:
+              - {item: 受注数量, meaning: 個数, evidence: [{asset: LA-001, lines: "4"}]}
+            not_restored:
+              - {asset: LA-003, reason_type: 対象外, reason: 仕組みの部品}
+        """})
+    out = root / "deliverables"
+    res = render.render(root, out)
+    assert not res["errors"], res["errors"]
+    folder = next(out.rglob("現行仕様書"))
+    assert sorted(p.name for p in folder.iterdir()) == ["共通.xlsx", "受注登録.xlsx", "在庫引当.xlsx"]
+    assert not list(out.rglob("DOC-R05_*.xlsx"))   # 1 冊の Excel は作らない
+    from openpyxl import load_workbook
+    sheets = lambda n: [s.split(".")[1] for s in load_workbook(folder / f"{n}.xlsx").sheetnames if "." in s]
+    assert sheets("受注登録") == ["業務ルール", "データ項目の辞書"] and sheets("共通") == ["復元していない所"]
+    assert sheets("在庫引当") == ["業務ルール", "復元していない所"]   # 移さないと決めた資産も業務のファイルに出る
+    page = one(out, "DOC-R05", "html").read_text(encoding="utf-8")
+    assert "受注登録.xlsx" in page and "共通.xlsx" in page
+    assert render.check(root, out) == [] and res["orphans"] == []
+
+
 def test_フェーズ完了台帳と移行手順書は原本から_Excel_と_HTML_を作る(tmp_path):
     openpyxl = pytest.importorskip("openpyxl")
     root = make(tmp_path, {

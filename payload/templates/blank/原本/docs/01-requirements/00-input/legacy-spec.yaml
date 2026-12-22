@@ -1,0 +1,52 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 現行仕様書
+  renders_to:
+  - doc: DOC-R05
+    part: '1'
+  - doc: DOC-R05
+    part: '2'
+  - doc: DOC-R05
+    part: '3'
+  - doc: DOC-R05
+    part: '4'
+  - doc: DOC-R05
+    part: '6'
+items:   # 業務ルール。1 行 1 文
+- id: LS-001
+  business: ここに業務の名前を書く
+  function: ここに機能を書く
+  statement: ここにルールを書く
+  condition: ここに条件を書く
+  evidence:   # 資産一覧の ID と、ファイルの行の範囲（1 から）
+  - asset: LA-001
+    lines: ここに行の範囲を書く
+  confidence: ここに確かさを書く   # 根拠あり・根拠なし（根拠なしは inquiry が必須で、evidence は無くてよい）
+  inquiry: ''   # 問合せの候補の ID（C-LA-NN）か INQ-NNN
+  review:   # 読み合わせ（客先の担当）: 未確認・確認済・要修正
+    by: ''
+    date: ''
+    result: ここに結果を書く
+dictionary:   # データ項目の辞書
+- item: ここに項目を書く
+  type: ここに種類を書く
+  length: 0
+  meaning: ここに意味を書く
+  assets:
+  - LA-001
+  evidence:
+  - asset: LA-001
+    lines: '4'
+  confidence: ここに確かさを書く
+behaviors:   # 画面・帳票・外部 IF の現行の振る舞い
+- kind: 帳票
+  name: ここに名前を書く
+  behavior: ここに振る舞いを書く
+  evidence:
+  - asset: LA-001
+    lines: ここに行の範囲を書く
+  confidence: ここに確かさを書く
+not_restored:   # 復元しない資産と理由
+- asset: LA-001
+  reason_type: ここに理由の区分を書く
+  reason: ここに理由を書く

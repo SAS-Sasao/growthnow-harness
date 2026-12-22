@@ -30,6 +30,7 @@ import doc_layout as DL
 import doc_map
 import doc_style as ST
 import func_design as FD
+import mig_books as MIG
 import tailor
 import people
 
@@ -155,7 +156,7 @@ class Model:
             if isinstance(d, dict):
                 self.y.setdefault(p.stem, d)
                 self.paths.setdefault(p.stem, p.relative_to(root).as_posix())
-        for stem in ("functional-requirements", "business-requirements", "stakeholders", "glossary", "data-model"):
+        for stem in ("functional-requirements", "business-requirements", "stakeholders", "glossary", "data-model", *MIG.REQ_STEMS):
             for p in sorted((root / "docs/01-requirements").rglob(f"{stem}.yaml")) if (root / "docs/01-requirements").is_dir() else []:
                 d = self._yaml(p)
                 if isinstance(d, dict):
@@ -332,6 +333,8 @@ class Model:
             return self.unit_groups()
         if kind == "businesses":
             return self.businesses()
+        if kind == "legacy_businesses":
+            return MIG.split_businesses(self)
         if kind == "migration_tools":
             return self.mig_tools()
         return self.items(kind)
@@ -583,6 +586,7 @@ VIEW_SOURCES = {
     "each:migration_tools": (("migration-design", "migration-tools", "migration-mapping"), ()),
     "each:entities": (("crud", "functions"), ("entities",)), "each:units": (("functions", "modules"), ("units", "rules", "entities", "openapi")),
 }
+VIEW_SOURCES.update(MIG.VIEW_SOURCES)   # 現行の引き継ぎの章（tools/mig_books.py）
 
 
 def parse_feature(text: str, rel: str) -> list[dict]:
@@ -639,6 +643,8 @@ def _fk(a: dict) -> tuple[str, str]:
 
 def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[list], str]:
     """(列 [(見出し, Excel の幅, 種類 text/id/short/link/mark)], 行, 表の後ろの注記)。行が無ければ空の並び。"""
+    if view.startswith("legacy_"):
+        return MIG.view_rows(m, view)
     note = ""
     if view == "functions":
         cols = [("No.", 5, "short"), ("機能", 24, "text"), ("業務", 16, "link"), ("処理の概要", 46, "text"), ("使う画面", 24, "text"),
@@ -1247,7 +1253,7 @@ def position_of(m: Model, d: dict, map_model: dict | None) -> str:
     lst = next((x for x in m.catalog.get("documents") or [] if isinstance(x, dict) and x.get("id") == lid), None)
     if not lst:
         return ""
-    head = (f"この文書は、{d.get('phase') or lst.get('phase') or ''}で{lst['name']}の 1 行ごとに作る個別の設計書である（1 件 1 ファイル）。" if ea else
+    head = (f"この文書は、{d.get('phase') or lst.get('phase') or ''}で{lst['name']}の 1 行ごとに作る個別の設計書である（1 件 1 ファイル）。" if ea.get("list") else
             f"この文書は、{lst['name']}と組で使う{d.get('phase') or lst.get('phase') or ''}の成果物である。成果物一覧の関連の図では{lst['name']}の箱にまとめて示す。")
     # 一覧の位置づけの文は一覧を主語にする（「この文書」のままだと個別の設計書のことに読める）
     rest = [t.replace("この文書", lst["name"]).replace("内容は、", f"{lst['name']}の内容は、") for t in doc_map.position_text(mm, lst["id"]) if not t.startswith("図の")] \
@@ -1265,6 +1271,8 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
     bk = Book(d["name"], [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("版", ver), ("更新日", today)],
               about_pairs(d), position_of(m, d, map_model))
     for p in parts:
+        if p["view"] == "legacy_rules" and MIG.rule_sheets(bk, m, p, rel):   # 現行の業務ルールは業務ごとに 1 シート
+            continue
         cols, rows, note = view_rows(m, str(p["view"]))
         if p["view"] == "it_patterns":   # テストの時に記入する列
             cols = cols + [("結果", 8, "short"), ("確認日", 11, "short"), ("確認者", 12, "text")]
@@ -1825,7 +1833,16 @@ def mig_tool_book(m: Model, t: dict, path, rel, today, ver, d, map_model, projec
     bk.finish(path, today, "本表は移行設計と移行ツールの設計の原本から作った。")
 
 
-BUILDERS = {"businesses": business_book, "functions": fn_book, "batches": batch_book, "screens": screen_book, "reports": report_book,
+def legacy_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_name) -> None:
+    """現行仕様書の業務ごとの 1 ファイル（業務ルールの行が多い案件だけ。tools/mig_books.py の split_businesses）。"""
+    bk = Book(f"{d['name']}　{g['name']}", [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("業務", g["name"]),
+                                             ("版", ver), ("更新日", today)], about_pairs(d), position_of(m, d, map_model))
+    for p, cols, rows, note in MIG.business_parts(m, d, g["id"]):
+        bk.table(str(p["name"]), str(p.get("lead") or ""), cols, rows, note=note, base=rel)
+    bk.finish(path, today, f"本表は{d['name']}の原本から、業務「{g['name']}」の行を抜き出して作った。")
+
+
+BUILDERS = {"legacy_businesses": legacy_book, "businesses": business_book, "functions": fn_book, "batches": batch_book, "screens": screen_book, "reports": report_book,
             "interfaces": if_book, "entities": entity_book, "units": unit_book, "migration_tools": mig_tool_book}
 
 

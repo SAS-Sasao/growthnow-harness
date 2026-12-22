@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-7-0-の詳細">0.7.0 の詳細</a></li>
 <li><a href="#s-0-6-1-の詳細">0.6.1 の詳細</a></li>
 <li><a href="#s-0-6-0-の詳細">0.6.0 の詳細</a></li>
 <li><a href="#s-0-5-1-の詳細">0.5.1 の詳細</a></li>
@@ -226,6 +227,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.0</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">マイグレーションチーム（<code class="cc nw">/mig-team</code>）の最初の版。担当 2 つと入口の確かめ、目録の 10 文書と作る・作らないの初期値、現行資産の解析と現行資産一覧、現行仕様の復元と現行仕様書を足した（下の「0.7.0 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.6.1</td>
 <td data-label="日付">2026-12-23</td>
@@ -397,6 +404,45 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-0-の詳細">0.7.0 の詳細</h2>
+<p>マイグレーションチーム（<code class="cc nw">/mig-team</code>）の実装の最初の版である（定義はマイグレーションチームの定義書）。</p>
+<h3 id="s-1-チームの土台-目録の-10-文書-案件種別の条件">1. チームの土台・目録の 10 文書・案件種別の条件</h3>
+<ul>
+<li>担当は <code class="nw">legacy-analyst</code>（調査・資産の解析・仕様の復元・現新比較・追随）と <code class="nw">migration-mapper</code>（対応表の現行の列・非互換と変換の材料・照合の旧の側）。どちらも sonnet。書ける場所は <code class="nw">.claude/hooks/policy.json</code></li>
+<li>Skill <code class="nw">mig-team</code>（統括は opus。打ったときだけ動く）。段 0〜7・方式ごとの回し方・担当と終わりの条件を持つ。道具の無い段は「未実装」と知らせて飛ばす</li>
+<li>入口の確かめ <code class="nw">tools/mig_entry.py</code>。案件種別がスクラッチか未定なら理由を出して止め、混在は <code class="nw">type: マイグレ</code> のまとまりだけを対象にする。現行資産のパスは案件のリポジトリの外にあることを確かめる</li>
+<li>目録に 10 文書（DOC-R14・R05・R06・R15・R16・P17・D05・D06・T05・T11）を足した。位置づけの図は要件定義の列に箱を足すと 1 枚に入らないので、R14・R05・R06・R15・R16 はシステム要件定義書の箱、T05・T11 は全体テスト計画書の箱、D05・D06 は移行設計書の箱にまとめる</li>
+<li>作る・作らないの初期値（<code class="nw">tailoring-defaults.yaml</code>）: 現行の引き継ぎの 8 文書はマイグレのまとまりがあるとき、変換仕様書（D06）と結果台帳（T11）はデータ移行かマイグレのまとまりがあるとき。Fit&amp;Gap 表（R16）は全部の種別で作らない（製品への置き換えを確定したら <code class="nw">tailor.py set</code> で作るにする）。種別が未定のときは作るにしておく</li>
+<li>現行踏襲の方針書（R06）と現新比較方針書（T05）の PowerPoint は、スライドの対応表を足すときに出す（今は HTML）</li>
+</ul>
+<h3 id="s-2-現行資産の解析と現行資産一覧">2. 現行資産の解析と現行資産一覧</h3>
+<ul>
+<li><code class="nw">tools/legacy_scan.py</code>（AI を使わない）: 一式の資産の種類・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS、JCL の EXEC）・どこからも呼ばれない印・足りない資産の行を <code class="nw">legacy-assets.yaml</code> に書く。作り直しても人の書いた項目と ID は残り、行は消さない。ソースの本文は写さない。原本の文にソースの行がそのまま入っていたら知らせる</li>
+<li>現行資産一覧（DOC-R14）の Excel（プログラム一覧・現行システムの調査・現行データの調査）と HTML（<code class="nw">tools/mig_books.py</code>）。原本の形は <code>mig-team/references/schemas.md</code></li>
+<li><code class="nw">spec_check</code> に LG1（業務の名前も unknown も無い行）と LG2（原本にソースの本文の形の行）を足した</li>
+</ul>
+<h3 id="s-3-現行仕様の復元と現行仕様書">3. 現行仕様の復元と現行仕様書</h3>
+<ul>
+<li>原本 <code class="nw">legacy-spec.yaml</code>（業務ルール・データ項目の辞書・画面と帳票と外部 IF の振る舞い・復元しない資産）。行の根拠は、資産の ID とファイルの行の範囲で指す。根拠の無いことは問合せに回す</li>
+<li><code class="nw">legacy_scan.py --coverage</code>: 復元の対象の資産ごとに、注記と空の行を除いた行のうち、根拠の行の範囲に入らない行の率を数える</li>
+<li>現行仕様書（DOC-R05）の Excel（業務ルールは業務ごとに 1 シート）と HTML</li>
+<li><code class="nw">spec_check</code> に LG3（根拠の誤り）と LG4（対象の資産に根拠の行も復元しない理由も無い）を足した</li>
+</ul>
+<h3 id="s-4-出す前のレビューで直した所">4. 出す前のレビューで直した所</h3>
+<ul>
+<li>根拠の行の範囲が広すぎる行を知らせ（LG3）、復元していない率の覆った行に数えない。目安は <code class="nw">tailoring-defaults.yaml</code> の <code class="nw">legacy_evidence</code>（1 つの行の根拠を合わせて 40 行超か、同じファイルで 10 行を超えて半分超）。<strong>機械で止められない残り</strong>: 別々の行（文）に分けて広く引く形（例: 25 の行に 39 行ずつ）は当たらない。率が低い業務は、根拠の行の引き方を人が読んで確かめる</li>
+<li>復元の分母から外した資産は、区分ごとの件数と一覧を率の出力と現行仕様書の「復元していない所」に出す。呼ぶ元がある資産を未使用にすると知らせる（LG4）</li>
+<li>業務ルールの行が無い仕様書でも LG4 を出す</li>
+<li>原本に一式の中身（ソースの行・日本語の注記・文書の行・データの値）が写っていれば、<code class="nw">legacy_scan.py</code> の終わりの値を 2 にする。<code class="nw">--check</code> を足し、段 1・2 の終わりに回す</li>
+<li>担当の決まりに、接続文字列・パスワード・ホスト名・データの実際の値を写さないことを足し、原本の秘密らしい文字列を <code class="nw">spec_check</code> で止める（LG5）。「パスワードは ○○」の形も当てる（英字と数字の両方を持つ値だけ。数字だけ・英字だけの値は当たらない）</li>
+<li>一式の読み方: 外を指すリンクは読まない。大きいファイルは上限まで読む。EBCDIC は「文字コード不明」の印を付けて数えない。拡張子の無い PROC・コピー句と TSO の呼び先（RUN PROGRAM）を拾い、見分けられないものは「種別不明」で復元の対象に残す</li>
+<li>移さない・復元しないには、理由の区分（対象外・廃止・未使用・代替・次の回）と文の両方を要る。次の回は分母から外さない</li>
+<li><code class="nw">legacy-coverage.yaml</code> は担当が書けない。現行の振る舞いとデータの名前も LG2 で見る。現行資産のパスに案件のリポジトリを含むディレクトリを渡したら止める</li>
+<li>業務ルールが 200 行を超える案件は、現行仕様書の Excel を業務ごとに 1 ファイルに分ける（<code class="nw">legacy_spec_split</code>）</li>
+<li>0.5.0 までの main と合わせて、<code class="cc nw">/mig-team</code> に始める前の取り込みの段を足し、雛形集に 10 文書の見本と現行資産一覧・現行仕様書の空の原本を足した。Excel の章の表をまだ作れない DOC-R15・R16・P17・D05・D06・T11 は、道具を足すまで形式を HTML だけにする（ステップ 4 以降で xlsx を戻す）</li>
+<li>案件リードの呼ぶ順の表に、移行のある案件だけの段として <code class="cc nw">/mig-team</code>（要件定義の前と、要件定義と設計の間）を入れた。案件の守りに合わせ、現行資産の一式は <code class="nw">..</code> の無い絶対パスで渡し、人がいない間の <code class="nw">tailor.py set</code> は受け箱に回す</li>
+<li>0.6.1 の WBS（<code class="nw">wbs_plan.py from-catalog</code>）に合わせ、現行を知る側が主の文書（DOC-R14・R05・D05・T05・T11）の行の担当を、PJ 計画の体制の「マイグレ」を含むチームにする（無ければ工程のチーム）。結果台帳（DOC-T11）の行は移行の工程に置く。作らない文書は行にしない</li>
+</ul>
 <h2 id="s-0-6-1-の詳細">0.6.1 の詳細</h2>
 <p>PJ 管理チームの実装の 2 本目である（定義の WBS の作り方と見積の単位）。</p>
 <h3 id="s-WBS-の-L5-の行を目録から起こす-wbs_plan-py-from-catalog">WBS の L5 の行を目録から起こす（<code class="nw">wbs_plan.py from-catalog</code>）</h3>

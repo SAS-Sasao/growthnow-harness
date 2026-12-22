@@ -29,3 +29,13 @@ rules:
       "3":
         name: 切り替え・切り戻し
         lead: "切り替えの当日のタイムラインと判断の時刻、うまく行かないときに戻す条件と手順を示す。図で時刻の順と判断の時刻をつかみ、表で段ごとの担当と基準を確かめる。"
+  # ── マイグレ（/mig-team）──  R05・R06・R14・R15・R16・P17・D05・T05 はマイグレのまとまりがあるとき。D06・T11 はデータ移行か、マイグレのまとまりがあるとき
+  - {docs: [DOC-R16], create: 作成しない, reason: 製品への置き換えのまとまりのときだけ作る}   # 方式（scopes の method: replace）を確定したら tailor.py set で作成するにする
+  - {when: {kind: [スクラッチ]}, docs: [DOC-R05, DOC-R06, DOC-R14, DOC-R15, DOC-R16, DOC-P17, DOC-D05, DOC-T05], create: 作成しない, reason: マイグレのまとまりが無い}
+  - {when: {data_migration: 無, kind: [スクラッチ]}, docs: [DOC-D06, DOC-T11], create: 作成しない, reason: データ移行もマイグレのまとまりも無い}
+# 現行仕様書の根拠の行の範囲の目安（tools/legacy.py の LG3.広い。当たった根拠は、復元していない率の覆った行にも数えない）。
+# 1 つの行（業務ルール 1 つ）の根拠を全部合わせて max_lines 行を超えるか、同じ資産の根拠を合わせて min_lines 行を超えて
+# 資産の max_percent % を超えると広い
+legacy_evidence: {max_percent: 50, max_lines: 40, min_lines: 10}
+# 現行仕様書（DOC-R05）の Excel を業務ごとのファイルに分ける目安（業務ルールの行がこれを超えたら。tools/mig_books.py）
+legacy_spec_split: {max_rules: 200}

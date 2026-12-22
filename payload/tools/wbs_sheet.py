@@ -224,7 +224,7 @@ def deliverable_ref(it: dict, docs: dict[str, dict]) -> dict:
             out["problems"].append(f"章の範囲「{want}」が読めない（「1-3」「3」「1・4」の形で書く）")
         out["target"] = paren
     elif paren:
-        if d.get("each"):
+        if d.get("each") and not d["each"].get("only_large"):
             out["target"] = paren
         else:
             ranges = parts_of_text(paren, d)
@@ -278,7 +278,7 @@ def files_of(ref: dict) -> tuple[str, str]:
     import design_books
     import render
     stage = render.SUPPLEMENT_DIR if d.get("supplement") else render.STAGE_DIRS.get(str(d.get("id"))[4:5], "")
-    if d.get("each"):
+    if d.get("each") and (ref["target"] or not d["each"].get("only_large")):
         ea = d.get("each") if isinstance(d.get("each"), dict) else {}
         folder = str(ea.get("folder") or d.get("file_name") or d.get("name"))
         target = design_books.safe_file(ref["target"]) if ref["target"] else ""

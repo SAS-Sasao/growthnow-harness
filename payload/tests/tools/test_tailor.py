@@ -137,6 +137,34 @@ def test_節を絞る文書は章とスライドの枚だけ残す(tmp_path):
     assert tailor.narrow(other) is other and tailor.slide_variant(other) is None
 
 
+MIG_DOCS = ("DOC-R05", "DOC-R06", "DOC-R14", "DOC-R15", "DOC-R16", "DOC-P17", "DOC-D05", "DOC-D06", "DOC-T05", "DOC-T11")
+
+
+def mig_make(tmp: pathlib.Path, project: str) -> pathlib.Path:
+    """マイグレの 10 文書だけの目録。初期値の表は道具の側（templates/standards/tailoring-defaults.yaml）。"""
+    make(tmp, project)
+    docs = "".join(f"  - {{id: {i}, name: {i}}}\n" for i in MIG_DOCS)
+    (tmp / "docs/documents.yaml").write_text("documents:\n" + docs, encoding="utf-8")
+    return tmp
+
+
+def creates(tmp: pathlib.Path, project: str) -> set[str]:
+    return {i for i, v in values(mig_make(tmp, project)).items() if v["create"] == "作成する"}
+
+
+def test_マイグレの文書は種別とデータ移行の印で初期値が決まる(tmp_path):
+    base = set(MIG_DOCS) - {"DOC-R16"}   # Fit&Gap 表は製品への置き換えのときだけ
+    assert creates(tmp_path / "a", "{project_type: standard}") == {"DOC-D06", "DOC-T11"}   # 共通のデータ移行の部分
+    assert creates(tmp_path / "b", "{project_type: standard, data_migration: 無}") == set()
+    assert creates(tmp_path / "c", "{project_type: migration}") == base
+    assert creates(tmp_path / "d", "{project_type: migration, data_migration: 無}") == base   # マイグレの部分があるので作る
+    assert creates(tmp_path / "e", "{project_type: migration, scopes: [{area: 受注, type: マイグレ}, {area: 在庫, type: スクラッチ}]}") == base
+    assert creates(tmp_path / "f", '{project_type: "{{PROJECT_TYPE}}"}') == base   # 未定は作るにしておく（漏れない側）
+    got = values(mig_make(tmp_path / "g", "{project_type: standard}"))
+    assert got["DOC-R14"]["reason"] == got["DOC-R16"]["reason"] == "マイグレのまとまりが無い"
+    assert tailor.check(mig_make(tmp_path / "h", "{project_type: standard, data_migration: 無}"), render_forms.load_catalog(tmp_path / "h")[0]) == []
+
+
 def project(root: pathlib.Path, body: str):
     (root / "project.yaml").write_text(f"project: {body}\n", encoding="utf-8")
 

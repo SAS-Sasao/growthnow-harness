@@ -416,3 +416,17 @@ def test_フェーズの承認とテーラリングの確定は_人を待つ(pro
 ])
 def test_承認の材料をそろえる形は通す(project, cmd):
     assert bash(cmd, root=project) == "allow", cmd
+
+
+def test_マイグレの担当は人がいない間も自分の原本を書け_リードは書かない():
+    inp = "docs/01-requirements/00-input/"
+    assert write(inp + "legacy-spec.yaml", "legacy-analyst") == "allow"
+    assert write(inp + "legacy-assets.yaml", "migration-mapper") == "allow"
+    assert write("docs/00-project/legacy-changes.yaml", "legacy-analyst") == "allow"
+    assert write(inp + "legacy-spec.yaml") == "deny"
+    assert write(inp + "legacy-coverage.yaml", "legacy-analyst") == "deny"   # 率は道具が書く
+    for cmd in ("uv run python tools/mig_entry.py --source /srv/old", "uv run python tools/legacy_scan.py --source /srv/old --write",
+                "uv run python tools/legacy_scan.py --source /srv/old --coverage --write"):
+        assert bash(cmd) == "allow", cmd
+    assert bash("uv run python tools/mig_entry.py --source ../old") == "deny"   # .. を含むパスは守りが止める
+    assert bash("uv run python tools/tailor.py set DOC-R16 作成=作成する 理由=x") == "deny"   # 作る・作らないの確定は人

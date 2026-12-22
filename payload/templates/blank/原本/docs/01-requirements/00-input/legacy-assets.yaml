@@ -1,0 +1,43 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:   # 道具が足す
+  title: 現行資産一覧
+  renders_to:
+  - doc: DOC-R14
+    part: '1'
+  - doc: DOC-R14
+    part: '2'
+  - doc: DOC-R14
+    part: '3'
+items:
+- id: LA-001
+  name: ここに名前を書く   # 道具（プログラム ID かファイルの名前）
+  type: ここに種類を書く   # 道具（プログラム・JCL・画面・コピー句・DDL・データ・文書・種別不明）
+  file: ここにファイルを書く   # 道具（一式の中の相対パス。足りない資産は空）
+  lines: 0   # 道具
+  calls:   # 道具
+  - ここに呼ぶ先を書く
+  called_by:   # 道具
+  - ここに呼ばれる元を書く
+  unused: false   # 道具（どこからも呼ばれない）
+  missing: false   # 道具（呼ばれているのに一式に無い）
+  auto_note: ''   # 道具
+  business: ここに業務の名前を書く   # 人と担当（分からなければ unknown）
+  decision: ここに決めたことを書く   # 人（移す・移さない・未定）
+  reason_type: ''   # 移さないときの理由の区分（対象外・廃止・未使用・代替・次の回）
+  reason: ''   # 移さない理由の文
+  note: ''
+survey:   # 現行システムの調査（担当が書く）
+- item: ここに項目を書く
+  content: ここに内容を書く
+  basis:
+  - ここに根拠を書く
+  asked: ここに聞いた相手を書く
+data:   # 現行データの調査
+- name: ここに名前を書く
+  kind: ファイル
+  layout: ここにレイアウトを書く
+  count: ここに件数を書く
+  encoding: ここに文字コードを書く
+  retention: ここに保持の期間を書く
+  basis:
+  - LA-001

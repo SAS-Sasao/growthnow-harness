@@ -192,8 +192,8 @@ def test_dead_end_cleared_by_a_person_transition_or_a_reason(tmp_path):
 
 def test_start_and_end_markers_are_respected(tmp_path):
     st = {"field": "状態", "transitions": [{"from": "（始まり）", "to": "受付", "by": "システム"},
-                                           {"from": "受付", "to": "取込済み", "by": "システム"},
-                                           {"from": "取込済み", "to": "（終わり）", "by": "システム"}]}
+                                           {"from": "受付", "to": "取込済", "by": "システム"},
+                                           {"from": "取込済", "to": "（終わり）", "by": "システム"}]}
     ents = [TD.ORDER, _line_with_states(st)] + TD.GOOD[2:]
     assert not [i for i in _items(tmp_path, ents=ents) if i["code"] == "D23"]
 
@@ -254,20 +254,20 @@ def test_spec_check_runs_check_refs(tmp_path):
 def _resend(tmp_path, transitions, **states):
     send = {"id": "EN-006", "name": "送信依頼", "table": "send_requests", "concept": "CE-012", "history": {"way": "履歴テーブル"},
             "standalone": "方式の共通部品", "attributes": [{"name": "依頼番号", "column": "request_no", "type": "string(20)", "pk": True},
-                                                  {"name": "状態", "column": "status", "type": "enum(未送信,送信済み,送信エラー,送信中止)"}],
+                                                  {"name": "状態", "column": "status", "type": "enum(未送信,送信済,送信エラー,送信中止)"}],
             "states": {"field": "状態", "transitions": transitions, **states}}
     items = _items(tmp_path, ents=TD.GOOD + [send], release="spec")
     return [i for i in items if i["code"] == "D23" and "送り直し" in i["msg"]]
 
 
-SENT = {"from": "未送信", "to": "送信済み", "by": "システム", "when": "置けた"}
+SENT = {"from": "未送信", "to": "送信済", "by": "システム", "when": "置けた"}
 
 
 def test_始まりの状態でもシステムが送り直し続けて人が止められなければ_D23(tmp_path):
     loop = [SENT, {"from": "未送信", "to": "未送信", "by": "システム", "when": "置けないときは 5 分おきに送る"}]
     got = _resend(tmp_path / "a", loop)
     assert len(got) == 1 and got[0]["level"] == "error" and "「未送信」" in got[0]["msg"]
-    endless = [SENT, {"from": "未送信", "to": "送信済み", "by": "システム", "when": "置けるまで再送し続ける"}]
+    endless = [SENT, {"from": "未送信", "to": "送信済", "by": "システム", "when": "置けるまで再送し続ける"}]
     assert len(_resend(tmp_path / "b", endless)) == 1
     two = [SENT, {"from": "未送信", "to": "送信エラー", "by": "システム", "when": "置けない"},
            {"from": "送信エラー", "to": "未送信", "by": "システム", "when": "次の回に送る"}]

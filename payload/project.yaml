@@ -3,7 +3,12 @@ project:
   name: "{{PROJECT_NAME}}"
   customer: "{{CUSTOMER}}"       # 記号か役割でもよい（公開のリポジトリでは実名を書かない）
   domain: ""                     # 例: 販売管理（受注・出荷・在庫・請求）
-  project_type: "{{PROJECT_TYPE}}" # standard / migration（08 §7）
+  project_type: "{{PROJECT_TYPE}}" # standard（スクラッチ） / migration（マイグレ・混在）（08 §7）
+  # 混在（スクラッチとマイグレが混ざる）のとき、まとまりごとの種別を書く。混在でなければ空
+  #   - {area: 受注, type: マイグレ, method: "", data_migration: 有, basis: [RFP-003]}
+  #   type: スクラッチ / マイグレ。method（マイグレの段 0 の後に人が確定）: rehost / rewrite / rebuild / replace / platform
+  scopes: []
+  data_migration: 有            # 有 / 無（既定は有。無にするのは人だけで、理由を決定の記録 DC に残す）
   business: main                 # specs/{features,design,unit}/{業務}/ の業務の名前
   repo: "{{REPO}}"
   infra_repo: "{{INFRA_REPO}}"   # 空ならインフラのリポジトリはまだ無い

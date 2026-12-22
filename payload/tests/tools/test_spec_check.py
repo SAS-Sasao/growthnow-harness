@@ -480,3 +480,60 @@ def test_改版の記録が読めない_形が違うと_E4_のエラー(tmp_path
     assert "E4" in codes(root)
     (root / "docs/00-project/revisions.yaml").write_text("revisions:\n  - {version: req/v1, summary: 初版}\n", encoding="utf-8")
     assert "E4" not in codes(root)
+
+
+# ---------------------------------------------------------------- 案件種別・scopes・データ移行（Q1〜Q3）
+R2 = "docs/00-project/decisions.yaml"
+
+
+def case_check(tmp_path, body: str, files: dict | None = None, level="warn"):
+    tmp_path.mkdir(exist_ok=True)
+    root = make(tmp_path, {**OK_REQ, "project.yaml": "project:\n" + textwrap.indent(textwrap.dedent(body), "  "), **(files or {})})
+    rep = spec_check.run(root, None, False)
+    return [i for i in rep.items if i["code"] in ("Q1", "Q2", "Q3") and i["level"] == level]
+
+
+def test_案件種別は_standard_か_migration(tmp_path):
+    assert case_check(tmp_path / "a", "project_type: standard\nbusiness: main\n") == []
+    assert case_check(tmp_path / "b", "project_type: \"{{PROJECT_TYPE}}\"\n") == []     # 雛形の置き換え前は言わない
+    assert case_check(tmp_path / "c", "business: main\n") == []                          # 書かない案件は未定
+    got = case_check(tmp_path / "d", "project_type: scratch\n")
+    assert [i["code"] for i in got] == ["Q1"] and "scratch" in got[0]["msg"]
+
+
+def test_混在の_scopes_は種別と根拠を持つ(tmp_path):
+    ok = """
+    project_type: migration
+    scopes:
+      - {area: 受注, type: マイグレ, method: rewrite, data_migration: 有, basis: [RFP-001]}
+      - {area: 分析, type: スクラッチ, basis: [RFP-002]}
+    """
+    assert case_check(tmp_path / "a", ok) == []
+    got = case_check(tmp_path / "b", """
+    project_type: standard
+    scopes:
+      - {area: 受注, type: マイグレ, method: lift, data_migration: なし, basis: [RFP-999]}
+      - {type: 新規}
+    """)
+    text = " / ".join(i["msg"] for i in got)
+    for word in ("method が「lift」", "data_migration が「なし」", "RFP-999", "type が「新規」", "area（まとまりの名前）が無い",
+                 "根拠の RFP の ID", "standard なのに"):
+        assert word in text, word
+    assert {i["code"] for i in got} == {"Q2"}
+    got = case_check(tmp_path / "c", "project_type: migration\nscopes: [{area: 分析, type: スクラッチ, basis: [RFP-001]}]\n")
+    assert ["マイグレのまとまりが無い" in i["msg"] for i in got] == [True]
+
+
+def test_データ移行は有が既定_無は理由を決定の記録に残す(tmp_path):
+    assert case_check(tmp_path / "a", "project_type: standard\n") == []          # 書かなければ有
+    assert case_check(tmp_path / "b", "project_type: standard\ndata_migration: 有\n") == []
+    got = case_check(tmp_path / "c", "project_type: standard\ndata_migration: no\n")
+    assert [i["code"] for i in got] == ["Q3"]
+    got = case_check(tmp_path / "d", "project_type: standard\ndata_migration: 無\n")
+    assert [(i["code"], i["priority"]) for i in got] == [("Q3", "中")]
+    dc = {R2: "items:\n  - {id: DC-001, decision: データ移行は無し。新規の業務で移すデータが無いため, decided_on: 2026-01-01, "
+              "decided_by: PM, affects: [BR-001]}\n"}
+    assert case_check(tmp_path / "e", "project_type: standard\ndata_migration: 無\n", dc) == []
+    got = case_check(tmp_path / "f", "project_type: migration\ndata_migration: 無\n"
+                     "scopes: [{area: 受注, type: マイグレ, data_migration: 有, basis: [RFP-001]}]\n", dc)
+    assert [i["code"] for i in got] == ["Q3"] and "有のまとまり" in got[0]["msg"]

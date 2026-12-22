@@ -1823,6 +1823,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     naming.check(repo, rep)
     check_meta(repo, rep)
     check_decisions(repo, rep)
+    check_project(repo, rep)
     check_backrefs(repo, rep)
     check_forms(repo, rep)
     check_doc_ids(repo, rep)
@@ -1905,6 +1906,61 @@ def main() -> int:
     if a.record_gate and not rep.errors:
         print(check_levels.record_gate(pathlib.Path(a.root), a.release, a.record_gate, rep.items), file=sys.stderr)
     return 1 if rep.errors else 0
+
+
+def check_project(repo: "Repo", rep: Report):
+    """Q1 project_type が standard・migration でない / Q2 scopes（まとまりごとの種別）の形と project_type との食い違い /
+    Q3 data_migration が有・無でない、無なのに決定の記録（DC）にデータ移行の理由が無い（tools/case_type.py。PJ 管理）。"""
+    import case_type as CT
+    pr = repo.project
+    if not isinstance(pr, dict):
+        return
+    where = "project.yaml"
+    raw = pr.get("project_type")
+    ptype = CT.project_type(pr)
+    if "project_type" in pr and ptype not in CT.TYPES and not str(raw or "").startswith("{{"):
+        rep.warn("Q1", where, f"project_type が「{'' if raw is None else raw}」（standard か migration。混在は migration にして scopes を書く）")
+    sc = pr.get("scopes")
+    if sc not in (None, "", []) and not isinstance(sc, list):
+        rep.warn("Q2", where, "scopes が並びでない（[{area, type, method, data_migration, basis}] の形にする）")
+    types = set()
+    for i, x in enumerate(sc if isinstance(sc, list) else [], 1):
+        if not isinstance(x, dict):
+            rep.warn("Q2", where, f"scopes の {i} 件目が項目の形でない")
+            continue
+        head = f"scopes の {i} 件目（{_s(x.get('area')) or '名前なし'}）"
+        if not _s(x.get("area")):
+            rep.warn("Q2", where, f"{head}に area（まとまりの名前）が無い")
+        t = _s(x.get("type"))
+        types.add(t)
+        if t not in CT.SCOPE_TYPES:
+            rep.warn("Q2", where, f"{head}の type が「{t}」（{'・'.join(CT.SCOPE_TYPES)}）")
+        if _s(x.get("method")) and _s(x.get("method")) not in CT.METHODS:
+            rep.warn("Q2", where, f"{head}の method が「{_s(x.get('method'))}」（{'・'.join(CT.METHODS)}）")
+        if x.get("data_migration") is not None and _s(x.get("data_migration")) not in CT.DATA_MIGRATION:
+            rep.warn("Q2", where, f"{head}の data_migration が「{_s(x.get('data_migration'))}」（{'・'.join(CT.DATA_MIGRATION)}）")
+        basis = [_s(b) for b in as_list(x.get("basis")) if _s(b)]
+        if not basis:
+            rep.warn("Q2.根拠", where, f"{head}に basis（根拠の RFP の ID）が無い")
+        elif "rfp-items.yaml" in repo.req:
+            gone = [b for b in basis if not repo.exists(b)]
+            if gone:
+                rep.warn("Q2", where, f"{head}の basis {'・'.join(gone)} が RFP の項目に無い")
+    if ptype == "standard" and "マイグレ" in types:
+        rep.warn("Q2", where, "project_type は standard なのに、scopes にマイグレのまとまりがある（migration にする）")
+    if ptype == "migration" and types and "マイグレ" not in types:
+        rep.warn("Q2", where, "project_type は migration なのに、scopes にマイグレのまとまりが無い（standard にする）")
+    dm = pr.get("data_migration")
+    if dm is not None and _s(dm) not in CT.DATA_MIGRATION:
+        rep.warn("Q3", where, f"data_migration が「{dm}」（{'・'.join(CT.DATA_MIGRATION)}。書かなければ有）")
+        return
+    if CT.data_migration(pr) != "無":
+        return
+    if any(_s(x.get("data_migration")) == "有" for x in CT.scopes(pr)):
+        rep.warn("Q3", where, "data_migration は無なのに、scopes にデータ移行が有のまとまりがある")
+    gone = {str(i) for d in items_of(repo.decisions) for i in as_list(d.get("supersedes"))}
+    if not any("データ移行" in f"{d.get('decision', '')} {d.get('reason', '')}" for d in items_of(repo.decisions) if str(d.get("id")) not in gone):
+        rep.warn("Q3.理由", where, "data_migration を無にした理由が決定の記録（DC）に無い（「データ移行は無し。…のため」の決定を足す）")
 
 
 if __name__ == "__main__":

@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-5-0-の詳細">0.5.0 の詳細</a></li>
 <li><a href="#s-0-4-11-の詳細">0.4.11 の詳細</a></li>
 <li><a href="#s-0-4-10-の詳細">0.4.10 の詳細</a></li>
 <li><a href="#s-0-4-9-の詳細">0.4.9 の詳細</a></li>
@@ -217,6 +218,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.5.0</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">PJ 管理の土台を足した。案件種別・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の持ち方と検査（Q1〜Q3）（下の「0.5.0 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.4.11</td>
 <td data-label="日付">2026-12-22</td>
@@ -334,6 +341,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-5-0-の詳細">0.5.0 の詳細</h2>
+<p>PJ 管理チームの実装の最初の版である（定義は PJ 管理の定義書。案件種別の判定とデータ移行の印は 2026-12-22 の決定）。</p>
+<h3 id="s-案件種別-scopes-data_migration">案件種別・scopes・data_migration</h3>
+<ul>
+<li><code class="nw">project.yaml</code> の <code class="nw">project_type</code> は 2 値（<code class="nw">standard</code> / <code class="nw">migration</code>）のまま。混在は <code class="nw">migration</code> にして、まとまりごとの <code class="nw">scopes</code>（<code class="nw">area</code>・<code class="nw">type</code>・<code class="nw">method</code>・<code class="nw">data_migration</code>・<code class="nw">basis</code>）を書く。<code class="nw">data_migration</code>（有 / 無。既定は有）は種別とは別の印である。どちらも書かない案件は今までどおり（有・混在でない）</li>
+<li>種別（スクラッチ・マイグレ・混在・未定）は持たず、<code class="nw">project_type</code> と <code class="nw">scopes</code> から導く（<code class="nw">tools/case_type.py</code>）</li>
+<li><code class="nw">spec_check</code> に Q1〜Q3 を足した。<code class="nw">project_type</code>・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の語と食い違いは高、<code class="nw">scopes</code> の根拠の欠けと、データ移行を無にした理由が決定の記録に無いことは中。理由は、決定の記録の文に「データ移行」があるかで見る（中身が理由になっているかは人が見る）</li>
+<li>セッションの始まりの表示に、種別とデータ移行の印を出す</li>
+<li>案件の <code class="nw">project.yaml</code> は雛形（同期で上書きしない）のため、項目を足すのは案件の側でする</li>
+</ul>
 <h2 id="s-0-4-11-の詳細">0.4.11 の詳細</h2>
 <p>WBS の Excel へのオーナーの指摘（backlog 138）への対応である。</p>
 <p>段の対応は次のとおり。原本（<code class="nw">plan.yaml</code> の <code class="nw">wbs.items</code>）の項目は変えず、読み方と Excel の段を変えた。</p>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PJ 管理チーム（未実装。現時点の案） — GrowthNow ハーネス</title>
+<title>PJ 管理チーム（一部実装。チームは未実装） — GrowthNow ハーネス</title>
 <style>
 :root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
 --human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
@@ -205,9 +205,9 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </div>
 </div>
 <main id="main" tabindex="-1">
-<h1 id="s-PJ-管理チーム-未実装-現時点の案">PJ 管理チーム（未実装。現時点の案）</h1>
+<h1 id="s-PJ-管理チーム-一部実装-チームは未実装">PJ 管理チーム（一部実装。チームは未実装）</h1>
 <blockquote>
-<p><strong>現時点の案（未実装）。決まったことと決まっていないことを分けて書く。</strong> 今あるのは、見積の算出（<code class="cc nw">/estimate</code>）と、要件定義チームの段 4（PJ 計画・課題とリスク・見積もり）が作る成果物だけである。</p>
+<p><strong>チーム（<code class="cc nw">/pm-team</code>）は未実装。決まったことと決まっていないことを分けて書く。</strong> 今あるのは、案件種別とデータ移行の印（<code class="nw">project.yaml</code>）、見積の算出（<code class="cc nw">/estimate</code>）、要件定義チームの段 4（PJ 計画・課題とリスク・見積もり）が作る成果物である。</p>
 </blockquote>
 <p>この頁は、提案・PJ 計画・WBS と見積・計画の見直しを受け持つ PJ 管理チームの頁である。チームは未実装で、頁の大半は backlog に書かれた案を写したものである。</p>
 <div class="tbl stack">
@@ -316,6 +316,41 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <h2 id="s-手順">手順</h2>
+<h3 id="s-案件種別とデータ移行-project-yaml">案件種別とデータ移行（<code class="nw">project.yaml</code>）</h3>
+<p class="scene">場面: 案件の最初に、スクラッチかマイグレか、移すデータがあるかを決めて書く。テーラリングの初期値と検査がこれを読む。</p>
+<div class="tbl stack">
+<table class="n1 n2">
+<thead>
+<tr>
+<th>項目</th>
+<th>値</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="項目"><code class="nw">project_type</code></td>
+<td data-label="値"><code class="nw">standard</code> / <code class="nw">migration</code></td>
+<td data-label="意味"><div class="cw">スクラッチは <code class="nw">standard</code>。マイグレと混在は <code class="nw">migration</code></div></td>
+</tr>
+<tr>
+<td data-label="項目"><code class="nw">scopes</code></td>
+<td data-label="値">混在のときだけ</td>
+<td data-label="意味"><div class="cw">まとまりごとの <code class="nw">area</code>・<code class="nw">type</code>（スクラッチ / マイグレ）・<code class="nw">method</code>（マイグレの段 0 の後に人が確定）・<code class="nw">data_migration</code>・<code class="nw">basis</code>（根拠の RFP の ID）</div></td>
+</tr>
+<tr>
+<td data-label="項目"><code class="nw">data_migration</code></td>
+<td data-label="値"><code class="nw">有</code>（既定）/ <code class="nw">無</code></td>
+<td data-label="意味"><div class="cw">種別とは別の印。無にするのは人だけで、理由を決定の記録（DC）に残す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>種別（スクラッチ・マイグレ・混在・未定）は持たず、<code class="nw">project_type</code> と <code class="nw">scopes</code> から導く。セッションの始まりの表示に出る</li>
+<li><code class="nw">spec_check</code> の Q1（<code class="nw">project_type</code> の語）・Q2（<code class="nw">scopes</code> の形と <code class="nw">project_type</code> との食い違い）・Q3（<code class="nw">data_migration</code> の語と、無の理由の決定の記録）が見る</li>
+<li>AI は <code class="nw">data_migration</code> を「有」で読む。RFP に移すデータが無いと読める記述があれば知らせるだけで、無にするのは人である（RFP を読んで知らせる所は <code class="cc nw">/pm-team</code> の実装で入る）</li>
+</ul>
 <h3 id="s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（<code class="cc nw">/estimate</code>）</h3>
 <p class="scene">場面: 見積の費用を、規模（画面数・機能数・帳票数・外部 IF 数など）× 規模の単位あたりの日数 × 単金 で出し直す。</p>
 <div class="steps">

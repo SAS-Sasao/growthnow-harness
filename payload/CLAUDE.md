@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 発注元 | {{CUSTOMER}} |
-| 案件の型 | {{PROJECT_TYPE}}（`project.yaml` の `project_type`） |
+| 案件の型 | {{PROJECT_TYPE}}（`project.yaml` の `project_type`。混在のまとまりは `scopes`、データ移行の有無は `data_migration`） |
 | インフラのリポジトリ | {{INFRA_REPO}} |
 | 作った日 | {{CREATED}}（汎用版 growthnow-harness から。版は `.harness/lock.yaml`） |
 

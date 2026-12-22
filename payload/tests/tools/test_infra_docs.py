@@ -10,6 +10,7 @@ import diagrams as dg
 import infra_docs as I
 import render_slides as rs
 import spec_check
+from conftest import graded
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -59,7 +60,7 @@ DESIGN = {
 
 
 def codes(out):
-    return [(lv, c) for lv, c, _ in out]
+    return [(lv, c.split(".")[0]) for lv, c, _ in out]
 
 
 def test_環境の並びは反映の流れが_1_段目で_写しは元の真下_単独は_2_段目():
@@ -95,13 +96,13 @@ def test_決まった値は人が読む言葉で出す():
 
 
 def test_方針の検査_そろっていれば何も言わない():
-    assert I.check_policy(POLICY, None, "req", I.load_checklist(ROOT)) == []
+    assert graded(I.check_policy(POLICY, None, "req", I.load_checklist(ROOT)), "req") == []
 
 
 def test_方針が無ければ_計画がある案件で警告_要件の承認でエラー():
     assert I.check_policy({}, None, None, has_plan=False) == []
     assert codes(I.check_policy({}, None, None, has_plan=True)) == [("warn", "I1")]
-    assert codes(I.check_policy({}, None, "req")) == [("error", "I1")]
+    assert codes(graded(I.check_policy({}, None, "req"), "req")) == [("error", "I1")]
 
 
 def test_方針の記載事項の空きとセキュリティの観点の欠け():
@@ -113,7 +114,7 @@ def test_方針の記載事項の空きとセキュリティの観点の欠け()
     msgs = " ".join(m for _, _, m in out)
     assert "ログ" in msgs and "コストの方針" not in msgs and "費用を抑える方針" in msgs
     assert {lv for lv, _, _ in out} == {"warn"}
-    assert {lv for lv, _, _ in I.check_policy(doc, None, "req", cl)} == {"error"}
+    assert {lv for lv, _, _ in graded(I.check_policy(doc, None, "req", cl), "req")} == {"error"}
 
 
 def test_方針の形の誤りはいつもエラー():
@@ -143,7 +144,7 @@ def test_設計の検査_そろっていれば何も言わない():
 def test_設計が無ければ_設計の承認でエラー():
     assert I.check_design({}, POLICY, None, has_design=False) == []
     assert codes(I.check_design({}, POLICY, None, has_design=True)) == [("warn", "I2")]
-    assert codes(I.check_design({}, POLICY, "spec")) == [("error", "I2")]
+    assert codes(graded(I.check_design({}, POLICY, "spec"), "spec")) == [("error", "I2")]
 
 
 def test_設計の節が空_無い環境を指す_方針との食い違い():
@@ -159,7 +160,7 @@ def test_設計の節が空_無い環境を指す_方針との食い違い():
     assert ("error", "I2") in got and "ENV-77" in msgs
     assert ("warn", "I3") in got and "ENV-09" in msgs and "ENV-05" in msgs
     assert ("error", "I3") in got and "方針（aws）と設計（poc）" in msgs
-    assert {lv for lv, c, _ in I.check_design(doc, POLICY, "spec") if c == "I3"} == {"error"}
+    assert {lv for lv, c, _ in graded(I.check_design(doc, POLICY, "spec"), "spec") if c == "I3"} == {"error"}
 
 
 def test_spec_check_は原本の置き場所で_I1_I2_を出す(tmp_path):

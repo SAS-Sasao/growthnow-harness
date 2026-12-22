@@ -65,7 +65,7 @@ def test_spec_check_の_T4_は業務と区分と機能と画面と設計と用�
         "docs/02-design/03-interfaces/interfaces.yaml": {"items": [{"id": "IF-01", "name": "倉庫への出荷の指示"}]},
     })
     hits = t4(root)
-    assert all(i["level"] == "warn" for i in hits)
+    assert all(i["level"] == "info" for i in hits)   # 重さは低
     msg = "\n".join(i["msg"] for i in hits)
     assert "業務の区分「受注の受け付け」（BP-01 の PH-01）" in msg and "「受注受付」にする（用語集にある）" in msg
     assert "業務「マスタの管理」" in msg and "用語集に「マスタ管理」が無い" in msg

@@ -300,7 +300,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <ul>
 <li><code class="nw">docs/documents.yaml</code> が文書の目録。文書ごとに名前・形式（html・docx・xlsx）・様式（章立て）を持つ</li>
 <li><code class="nw">tools/render.py</code> は目録の章の順に、その章を指す YAML を集めて文書にする。逆向きの目次（文書 → 章 → 元の YAML）も出す</li>
-<li>spec-check: <code class="nw">meta</code> が無い・<code class="nw">renders_to</code> が空・目録に無い文書や章を指す → 警告（承認のタグを打つときはエラー）</li>
+<li>spec-check: <code class="nw">meta</code> が無い・<code class="nw">renders_to</code> が空・目録に無い文書や章を指す → 警告（<code class="nw">meta</code> が無いは中、ほかは高。承認のタグを打つときの扱いは 10.1）</li>
 <li>生成した文書（HTML・Word・Excel・PowerPoint）は、原本の <code class="nw">docs/</code> とは分けて <strong><code class="nw">deliverables/</code></strong> に出し、<strong>Git で管理する</strong>。<code class="nw">render.py --check</code> で HTML が原本と合っているかを見る。Pages の公開元もここ</li>
 </ul>
 <figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物）">deliverables/             人が読む成果物（生成物）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-common/              工程 X（用語集・RFP 対応表）">  00-common/              工程 X（用語集・RFP 対応表）</span><span class="ln" data-text="  10-pm/                  工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-pm/                  工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-requirements/        工程 R（業務要件・システム要件・デジタル庁様式・IPA 活用シート）">  20-requirements/        工程 R（業務要件・システム要件・デジタル庁様式・IPA 活用シート）</span><span class="ln" data-text="  30-design/              工程 D">  30-design/              工程 D</span><span class="ln" data-text="  40-test/                工程 T">  40-test/                工程 T</span><span class="ln" data-text="  50-build/               工程 B（受入のエビデンス）">  50-build/               工程 B（受入のエビデンス）</span><span class="ln" data-text="  60-infra/               工程 I">  60-infra/               工程 I</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
@@ -732,6 +732,47 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </ul>
 <h2 id="s-10-チームの終わり方">10. チームの終わり方</h2>
 <p>各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（<code class="nw">tools/render.py</code>）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージとフェーズゲートのタグは人。</p>
+<h3 id="s-10-1-検査の警告の重さ">10.1 検査の警告の重さ</h3>
+<p>検査（spec-check）の警告は、番号ごとの優先度で重さを決める。道具は「直してほしいこと」を警告で出すだけにし、フェーズゲートでエラーにするかは <code class="nw">tools/check_levels.py</code> が 1 か所で決める。表は <code>templates/standards/check-levels.yaml</code>（番号・見るもの・優先度・理由の一文・効き始めるゲート）。</p>
+<div class="tbl stack">
+<table class="n1 n2">
+<thead>
+<tr>
+<th>優先度</th>
+<th>作業中</th>
+<th>フェーズゲート（<code class="nw">--release req</code>・<code class="nw">spec</code>）</th>
+<th>基準</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="優先度">高</td>
+<td data-label="作業中">警告</td>
+<td data-label="フェーズゲート（--release req・spec）">エラー</td>
+<td data-label="基準"><div class="cw">実装できない・作り間違える（参照先が無い、表が決まっていない、人が止められない）</div></td>
+</tr>
+<tr>
+<td data-label="優先度">中</td>
+<td data-label="作業中">警告</td>
+<td data-label="フェーズゲート（--release req・spec）">残す理由を書いたものだけ通す。ほかはエラー</td>
+<td data-label="基準"><div class="cw">読み手が迷う（説明が足りない）</div></td>
+</tr>
+<tr>
+<td data-label="優先度">低</td>
+<td data-label="作業中">情報</td>
+<td data-label="フェーズゲート（--release req・spec）">止めない</td>
+<td data-label="基準"><div class="cw">書き方の揃い</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>要件の段の警告は、設計の承認（<code class="nw">spec</code>）でも見る。設計の段の警告は、要件の承認（<code class="nw">req</code>）では止めない</li>
+<li><strong>残す理由</strong>: <code>docs/00-project/check-waivers.yaml</code> に、番号・場所・理由・承認した人・期限を書く。期限切れ（C4）と書式の誤り（C3）はエラー。承認した人の欄は人が埋める（書いたのが人かは機械で確かめない）</li>
+<li><strong>ゲートの記録</strong>: <code>docs/00-project/gate-log.yaml</code>。承認のタグと改版の記録（<code class="nw">revisions.yaml</code>）には、そのとき残っていた警告が入らないため、別のファイルにした。タグを打つ前に <code>spec_check.py --release … --record-gate req/vN|spec/vN</code> で、残った中の警告を足してコミットする</li>
+<li><strong>格上げ</strong>: 中の警告が 2 回のゲートの記録に残ったか、後の記録で消えた後に再び出たら、高として扱い、出力に「格上げ」と書く。残す理由では通らない</li>
+<li>同じ警告かは、番号・場所（行番号を除く）・中身（かっこの中と件数を除く）で比べる。文の中の名前が変わると、別の警告として数え直す</li>
+</ul>
 <h2 id="s-11-確かめていないこと">11. 確かめていないこと</h2>
 <ul>
 <li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code class="nw">agent_type</code> が入るか</li>
@@ -763,6 +804,10 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td><div class="cw">生成した文書は <code class="nw">deliverables/</code> に出して Git で管理する</div></td>
 <td><div class="cw">オーナー指示 2026-12-19</div></td>
+</tr>
+<tr>
+<td><div class="cw">検査の警告を高・中・低に分け、残す理由と格上げを置く。税率のように時期で変わる値には適用期間を持たせる</div></td>
+<td><div class="cw">オーナー承認 2026-12-22</div></td>
 </tr>
 <tr>
 <td><div class="cw">成果物 ID の付け方の素案</div></td>

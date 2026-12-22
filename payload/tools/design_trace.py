@@ -14,14 +14,14 @@
 検査（spec_check が呼ぶ。設計の原本 functions.yaml がある案件だけ）:
   D19 要件が設計の部品に落ちていない: 機能要件の帳票・外部 IF・想定の画面に当たる設計が無い / 非機能要件をどの方式・インフラの決めも引いていない
       （機能・画面の種類の機能要件が機能一覧に無いのは D1 が言う）/ 業務ルールのある業務要件が、どの機能の業務ルール（決定表・業務ルールの段）にも落ちていない
-      （警告。--release spec ではエラー。非機能要件は警告のまま: 運用・体制の要件は設計の部品にならないことがある）
+      （警告。非機能要件は重さが中: 運用・体制の要件は設計の部品にならないことがある）
   D20 落とし込みが粗い: 要件の入力・出力の項目が設計の機能の入力・出力・画面の項目に無い / 要件の例外が 1 件ずつ、設計のエラー・決定表の規則・
       画面のメッセージ・バッチのエラーのどれにも語で当たらない / 設計の処理が要件の説明を写しただけ / 決定表の規則が 1 つだけ（警告）
       削除にした機能要件（status: 削除）は、置き換え先（replaced_by）が設計にあるかを見る（無ければ D19）
   D21 実装できるかの点検: 入力・出力の型が無い / 入力の検査（検査の段か項目の検査の条件）が無い / 引く決定表の規則に条件と結果が無い /
       データを変える機能にエラーが無い / API の要求（requestBody）・応答（responses）が無い / 画面のある機能の画面に使う人（roles）が無い
-      （警告。--release spec ではエラー）/ 機能の入力と API の要求の値が合わない（必須・明細の行数〔minItems・maxItems〕・上限と下限〔maximum・minimum〕・
-      選べる値〔enum〕。機能が x-fn の先頭の API だけ。警告のまま。汎用版 0.4.3。試しの案件の独立レビュー R2-05）。使うテーブルと更新の順・トランザクションと排他は D18、画面の項目と検索条件は D17 が言う（表には出す）
+      （警告）/ 機能の入力と API の要求の値が合わない（必須・明細の行数〔minItems・maxItems〕・上限と下限〔maximum・minimum〕・
+      選べる値〔enum〕。機能が x-fn の先頭の API だけ。重さは中。汎用版 0.4.3。試しの案件の独立レビュー R2-05）。使うテーブルと更新の順・トランザクションと排他は D18、画面の項目と検索条件は D17 が言う（表には出す）
 
 足りないものは、作り手が推して埋めず「設計の未決」として問合せの候補（shared/candidates/）か設計の課題に起こす（.claude/skills/design-team/SKILL.md）。
 
@@ -500,14 +500,13 @@ def impl_rows(repo) -> list[dict]:
 def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
     if not _items(repo.d("functions.yaml")):
         return []
-    gate = "error" if release == "spec" else "warn"
     out = []
     for r in rows(repo):
         if r.get("quiet"):
             continue
         label = f"{r['kind']} {r['id']}「{r['name']}」"
         if r["lack"]:
-            out.append(("warn" if r.get("soft") else gate, "D19", r["where"], f"{label}: {'・'.join(r['lack'])}"))
+            out.append(("warn", "D19.非機能" if r.get("soft") else "D19", r["where"], f"{label}: {'・'.join(r['lack'])}"))
         for c in r["coarse"]:
             out.append(("warn", "D20", r["where"], f"{label}: {c}"))
     names = dict(IMPL_ITEMS)
@@ -515,10 +514,10 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
         for k in ("io", "check", "rule", "error", "api", "role"):   # tables・tx は D18、screen は D17 が言う
             ok, why = r["items"][k]
             if ok is False:
-                out.append((gate, "D21", r["where"], f"{r['id']}（{r['name']}）の実装の点検「{names[k]}」: {why}。設計で決めるか、設計の未決（問合せの候補）に起こす"))
+                out.append(("warn", "D21", r["where"], f"{r['id']}（{r['name']}）の実装の点検「{names[k]}」: {why}。設計で決めるか、設計の未決（問合せの候補）に起こす"))
         ok, why = r["items"]["api_match"]
-        if ok is False:   # 名前で突き合わせるので警告のまま（汎用版 0.4.3）
-            out.append(("warn", "D21", r["where"], f"{r['id']}（{r['name']}）の実装の点検「{names['api_match']}」: {why}。API か機能の入力を直す"))
+        if ok is False:   # 名前で突き合わせるので重さは中（汎用版 0.4.3）
+            out.append(("warn", "D21.API一致", r["where"], f"{r['id']}（{r['name']}）の実装の点検「{names['api_match']}」: {why}。API か機能の入力を直す"))
     return out
 
 
@@ -555,7 +554,8 @@ def main(argv=None) -> int:
     rep = spec_check.Report()
     repo = spec_check.Repo(pathlib.Path(a.root).resolve(), rep)
     if a.check:
-        res = check(repo, a.release)
+        import check_levels
+        res = check_levels.grade_results(check(repo, a.release), a.release, repo.root)
         for lv, code, where, msg in res:
             print(f"{lv:5} {code} {where}: {msg}")
         return 1 if any(x[0] == "error" for x in res) else 0

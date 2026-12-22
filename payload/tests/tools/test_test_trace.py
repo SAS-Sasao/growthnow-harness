@@ -8,6 +8,7 @@ import pathlib
 import pytest
 import spec_check
 import test_trace as TT
+from conftest import graded
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -75,7 +76,7 @@ def repo(root):
 
 
 def found(root, code=None, release=None):
-    return [m for lv, c, w, m in TT.check(repo(root), release) if code is None or c == code]
+    return [m for lv, c, w, m in TT.check(repo(root), release) if code is None or c.split(".")[0] == code]
 
 
 def test_そろった案件は何も言わない(tmp_path):
@@ -104,7 +105,7 @@ def test_結合テストで通らない部品と_単体テストの無い機能�
     msgs = found(root, "TC1")
     assert any("FN-002" in m and "結合テスト" in m for m in msgs) and any("SC-02" in m for m in msgs)
     assert any("FN-002" in m and "単体テスト" in m for m in msgs)
-    assert all(lv == "error" for lv, c, _, _ in TT.check(repo(root), "spec") if c == "TC1")
+    assert all(lv == "error" for lv, c, _, _ in graded(TT.check(repo(root), "spec"), "spec") if c == "TC1")
 
 
 def test_単体テストは仕様を書き始めるまで求めない(tmp_path):
@@ -228,7 +229,7 @@ def test_回答待ちの期待値に印が無いと言い_印があれば一覧�
     root = make(tmp_path, **{"specs/unit/main/order.yaml": units, f"{R}/shared/inquiries.yaml": INQ})
     msgs = found(root, "TC4")
     assert len(msgs) == 1 and "UT-003" in msgs[0] and "pending: INQ-010 と書く" in msgs[0]
-    assert all(lv == "warn" for lv, c, _w, _m in TT.check(repo(root), "spec") if c == "TC4")   # 設計の承認でも警告のまま
+    assert all(lv == "error" for lv, c, _w, _m in graded(TT.check(repo(root), "spec"), "spec") if c == "TC4")   # 重さは中
     # 印を付けると、問合せごとの一覧（合否から外す）になる。シナリオの pending は全部のパターンに効く
     units["items"][2]["pending"] = "INQ-010"
     its = copy.deepcopy(ITS)

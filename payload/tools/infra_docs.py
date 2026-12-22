@@ -9,7 +9,7 @@
   HTML は tools/diagrams.py の KINDS、スライドは tools/render_slides.py の type: environments に、ここから足す（register・register_slides）
 - Excel: 環境一覧（DOC-I11）とパラメータシート（DOC-I12。ネットワーク・通信の許可・構成・権限・秘密情報・暗号・監視・バックアップ）
 - 検査: spec_check の I1（インフラ方針書）・I2（インフラ設計書）・I3（方針と設計のつながり）。どれもふだんは警告、
-  フェーズゲートの要件の承認（--release req）で I1、設計の承認（--release spec）で I2・I3 がエラー
+  警告の重さ（フェーズゲートで止めるか）は templates/standards/check-levels.yaml
 
 中身は原本から作り、新しい事実は足さない。
 """
@@ -447,13 +447,13 @@ def _mode_once(envs: list[dict], what: str) -> list[str]:
 def check_policy(doc, nfr: dict | None, release: str | None = None, checklist: dict | None = None,
                  has_plan: bool = False) -> list[tuple[str, str, str]]:
     """I1 インフラ方針書: [(level, code, msg)]。原本が無い・必須（点検表の key）が空・環境の欄の欠けは、
-    ふだんは警告、要件の承認（--release req）でエラー。行の形の誤り（項目・方針の無い行・知らないモード）はいつもエラー。
+    欠けは警告。行の形の誤り（項目・方針の無い行・知らないモード）はいつもエラー。
     has_plan: PJ 計画（plan.yaml）がある案件だけ「原本が無い」を言う（要件定義を始めたばかりの案件で騒がない）。"""
     out: list[tuple[str, str, str]] = []
-    soft = "error" if release == "req" else "warn"
+    soft = "warn"   # 重さは優先度の表（check_levels）
     if not isinstance(doc, dict) or not doc:
         if has_plan or release == "req":
-            out.append((soft, "I1", f"インフラ方針（{POLICY}）が無い。要件定義チームの infra-planner が、環境・クラウドの選定・可用性・"
+            out.append((soft, "I1.原本", f"インフラ方針（{POLICY}）が無い。要件定義チームの infra-planner が、環境・クラウドの選定・可用性・"
                                     "バックアップと DR・セキュリティ・運用と監視・コスト・IaC と変更管理の方針を、非機能要件を根拠に書く"))
         return out
     for key, name in POLICY_PARTS:
@@ -510,10 +510,10 @@ def check_cloud_refs(policy, design) -> list[tuple[str, str, str]]:
 
 
 def check_design(doc, policy: dict | None, release: str | None = None, has_design: bool = False) -> list[tuple[str, str, str]]:
-    """I2 インフラ設計書 / I3 方針と設計のつながり。ふだんは警告、設計の承認（--release spec）でエラー。
+    """I2 インフラ設計書 / I3 方針と設計のつながり。欠けは警告。
     has_design: 設計を始めた案件（docs/02-design に原本がある）だけ「原本が無い」を言う。"""
     out: list[tuple[str, str, str]] = []
-    soft = "error" if release == "spec" else "warn"
+    soft = "warn"   # 重さは優先度の表（check_levels）
     if not isinstance(doc, dict) or not doc:
         if has_design or release == "spec":
             out.append((soft, "I2", f"インフラ設計（{DESIGN}）が無い。設計チームの infra-planner が、インフラ方針から環境一覧・ネットワーク・"

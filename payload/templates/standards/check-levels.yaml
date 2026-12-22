@@ -1,0 +1,124 @@
+# 警告の優先度（オーナー承認 2026-12-22）。spec_check の警告を、検査の番号ごとに 高・中・低 に分ける。
+#
+# 読むもの: tools/check_levels.py（spec_check と、data_std などの道具の --release が同じ表を引く）。
+# 案件で変えるときはこのファイルを直す（同期で上書きされるので、変えた理由を改版の記録に残す）。
+#
+# | 優先度 | 作業中 | フェーズゲート（--release req / spec） | 基準 |
+# | 高 | 警告 | エラー | 実装できない・作り間違える（参照先が無い・表が決まっていない・人が止められない） |
+# | 中 | 警告 | 「残す理由」（docs/00-project/check-waivers.yaml）に書いたものだけ通す。ほかはエラー | 読み手が迷う（説明が足りない） |
+# | 低 | 情報 | 止めない | 書き方の揃い |
+#
+# 中の警告は、フェーズゲートの記録（docs/00-project/gate-log.yaml。spec_check --record-gate で足す）に
+# carried_gates 回残っていたか、直した（後の記録に無い）後で再び出たら、高として扱い「格上げ」と出す。
+#
+# from: 効き始めるフェーズゲート。req = 要件の承認から（設計の承認でも効く）/ spec = 設計の承認から /
+#       file = 警告の場所が docs/02-design/・specs/ なら spec、ほかは req。
+# 「番号.名前」の行は、1 つの番号の中で重さの違う出し方（道具がこの名前を付けて出す）。
+# ここに無い番号の警告は中として扱う（tests/tools/test_check_levels.py が抜けを落とす）。
+escalation:
+  carried_gates: 2
+
+levels:
+  # ── 要件のつながり・問合せ・用語 ──
+  R2: {level: 中, from: req, what: 対象外・未決にした要望の理由, why: 理由が無いと、なぜ作らないかを読み手が確かめられない}
+  A1: {level: 高, from: req, what: 設計に要る項目（入力・出力・ルール・件数・役割・例外・目標値・測り方）の欠け, why: 欠けたままでは設計も実装も推して決めることになる}
+  A2: {level: 中, from: req, what: 曖昧な言葉（適切に・必要に応じて など）, why: 読み手ごとに解釈が分かれる}
+  T1: {level: 低, from: file, what: 用語集の言い方に寄せていない文, why: 言い方の揃いの問題で、意味は読める}
+  T2: {level: 中, from: req, what: 候補のままの用語を要件で使っている, why: 言葉の意味が人の確定前で、読み手が迷う}
+  T3: {level: 高, from: spec, what: 用語の対応するエンティティが設計に無い, why: 参照先が無い}
+  T4: {level: 低, from: file, what: 業務・機能・画面などの名前が業務用語の複合名詞でない, why: 名前の書き方の揃い}
+  B1: {level: 低, from: file, what: 問合せの blocks と行の inquiry・question が片方だけ, why: tools/inquiries.py link でそろう記録の揃え}
+  Y4: {level: 高, from: file, what: 生きている行が削除にした行を指す, why: 参照先が無い}
+  # ── 原本の置き場所・決定・様式・文書の目録 ──
+  M1: {level: 中, from: file, what: 原本に meta（どの文書の元か）が無い, why: 人が読む文書に中身が出ず、読み手が見られない}
+  M2: {level: 高, from: file, what: meta.renders_to が空・目録に無い文書や章を指す, why: 参照先が無い}
+  M3: {level: 低, from: file, what: 原本の置き場所が目録と違う, why: 置き方の揃い}
+  M4: {level: 低, from: file, what: 前の成果物 ID を指している, why: 前の ID でも引けるので、書き方の揃い}
+  C1: {level: 中, from: req, what: 回答済みの問合せに決定の記録が無い, why: 何に決まったかを読み手が追えない}
+  C2: {level: 中, from: req, what: 決定の記録に影響を受ける ID が無い, why: 決定がどこに効くかを読み手が追えない}
+  X1: {level: 中, from: req, what: 様式と対応表の食い違い（流し込めない章がある）, why: 章が抜けた文書を客先が読むことになる}
+  L1: {level: 中, from: file, what: 原本の値が選択肢の一覧（docs/lists.yaml）に無い, why: Excel のプルダウンで選べない値で、区分の意味が分からない}
+  F1: {level: 中, from: req, what: HTML の文書の章に図も図が要らない理由も無い, why: 全体が見えず読み手が迷う}
+  F2: {level: 低, from: req, what: 知らない図の種類, why: 目録の書き方の揃い}
+  E1: {level: 中, from: req, what: 文書の目的か読む人が無い, why: なぜある文書か・誰が読むかが分からない}
+  E2: {level: 中, from: req, what: HTML の章に冒頭の文が無い, why: 表と図だけで、どう読むかが分からない}
+  E3: {level: 低, from: req, what: feeds の行き先が目録に無い, why: 成果物の関連の図に線が引けないだけで、本文は読める}
+  # ── 業務の流れ・図・費用・計画 ──
+  P2: {level: 中, from: req, what: 業務の流れの誰が・きっかけ・終わり・区分、状態の判断の条件, why: 流れを読んでも誰がいつ動くかが分からない}
+  S1: {level: 低, from: req, what: 図の短い名前（label）が長い・無い, why: 図の見やすさの揃い}
+  K1: {level: 中, from: req, what: 費用の根拠・為替の前提・仮のままの費用, why: 金額の根拠を読み手が確かめられない}
+  K3: {level: 中, from: req, what: 作業日数の内訳と WBS の L1・L5 の突き合わせ, why: 見積と計画の関係を読み手が追えない}
+  K4: {level: 中, from: req, what: 見積の前提の規模（画面数など）と原本の件数・変更の扱いの文, why: 何の範囲の見積かが分からない}
+  J2: {level: 中, from: req, what: 大日程の表の範囲の外・TBD に問合せが無い, why: 日程のどこが未定かを読み手が追えない}
+  O1: {level: 中, from: req, what: PJ の目標の測る時・観点の欠け・TBD・目標の理由, why: 達成の判断の仕方が分からない}
+  O2: {level: 中, from: req, what: PJ の運営の記載事項の空き, why: 進め方の説明が足りない}
+  Z1: {level: 中, from: req, what: 全体テスト計画の記載事項・段の欠け・品質の目標の根拠, why: テストの進め方の説明が足りない}
+  Z1.原本: {level: 高, from: req, what: 全体テスト計画の原本が無い, why: テストの段と合否が決まらず、何を作れば通るかが分からない}
+  Z2: {level: 中, from: req, what: 総合テストの観点の欠け・確かめない理由, why: どの要件をどう確かめるかが分からない}
+  Z3: {level: 中, from: req, what: 移行計画の記載事項・判断の段と基準の欠け・方式の語, why: 移行の進め方と戻す判断の説明が足りない}
+  Z3.原本: {level: 高, from: req, what: 移行計画の原本が無い, why: 移行の範囲と方式が決まらず、移行を設計できない}
+  Z4: {level: 中, from: req, what: 品質の目標の中身（障害の割合・合格率・非機能の指標）, why: 合否の基準の説明が足りない}
+  Z5: {level: 高, from: spec, what: 移行設計（まとまり・ツール・対応表・検証・切り戻し）の欠けと食い違い, why: 欠けたままでは移行ツールと手順を作れない・作り間違える}
+  I1: {level: 中, from: req, what: インフラ方針の記載事項・環境の欄・根拠の欠け, why: 方針の説明が足りない}
+  I1.原本: {level: 高, from: req, what: インフラ方針の原本が無い, why: 環境とクラウドが決まらず、インフラを設計できない}
+  I2: {level: 高, from: spec, what: インフラ設計の節・欄の欠け, why: 欠けた所は IaC にできない・推して作ることになる}
+  I3: {level: 高, from: spec, what: インフラ方針と設計の環境の食い違い, why: 参照先が無く、作り間違える}
+  I4: {level: 中, from: req, what: クラウドの構成図の原本の欠け・要素の説明, why: 構成の説明が足りない}
+  I5: {level: 高, from: req, what: 構成図の技術・提供元が方式設計・技術スタックと違う, why: どちらが正しいか決まらず、作り間違える}
+  # ── WBS・画面・サブシステム・データモデル ──
+  W2: {level: 中, from: req, what: WBS の担当・成果物・日付の抜けと状況・実績の食い違い, why: 誰がいつ何を出すかが分からない}
+  W3: {level: 低, from: req, what: Excel に出す呼び名が 8 字を超える, why: 表の見やすさの揃い}
+  W4: {level: 低, from: req, what: WBS の名前が長く Excel の列を広げた, why: 表の見やすさの揃い}
+  W5: {level: 低, from: req, what: WBS で後の行が先の行より上にある, why: 並び順の揃い（日付の逆転は別のエラー）}
+  W6: {level: 中, from: req, what: 同じ作業を人の行と作った行で二重に数えている疑い, why: 工数と進み具合を読み誤る}
+  V2: {level: 高, from: req, what: 画面一覧が無い・画面で使う機能が画面に無い・画面の種類と端末の語, why: 画面が決まらないと実装できない}
+  V3: {level: 中, from: req, what: 種類「画面」の機能要件・共通の画面の抜け・除外の理由, why: 要る画面か要らない画面かの説明が足りない}
+  V4: {level: 中, from: req, what: アプリとして要る機能（パスワードの再設定・ロックなど）の抜け・除外の理由, why: 要る機能か要らない機能かの説明が足りない}
+  H1: {level: 中, from: req, what: サブシステムの割り当ての無い機能要件・画面, why: どの版で作るかが分からない}
+  H2: {level: 高, from: req, what: 定義に無いサブシステムを指す行, why: 参照先が無い}
+  H3: {level: 中, from: req, what: サブシステムの定義の名前・範囲・持ち主・業務・つながり, why: 分け方の説明が足りない}
+  H3.短名: {level: 低, from: req, what: サブシステムの短い名前が長い, why: 図の見やすさの揃い}
+  DM1: {level: 中, from: req, what: データモデル（概念）の区分・種類・多重度の語・CRUD の欠け, why: データの関係の説明が足りない}
+  DM2: {level: 中, from: req, what: どの業務も使わないエンティティ・作る業務の無いエンティティ・業務の書き漏れ, why: データがどこで生まれ使われるかが分からない}
+  DM3: {level: 中, from: req, what: 関連の無いエンティティ・自分を指す関連, why: どのデータとつながるかが分からない}
+  # ── 設計のつながり ──
+  D1: {level: 高, from: spec, what: 機能要件が機能一覧に無い, why: 要件が設計に落ちておらず実装されない}
+  D2: {level: 中, from: spec, what: エンティティを作る（C）機能が無い, why: データがどこから入るかの説明が足りない（移行や初期データで入れるなら理由を残す）}
+  D3: {level: 高, from: spec, what: 画面・IF の項目の行き先の属性が無い, why: 参照先が無い}
+  D4: {level: 高, from: spec, what: 画面の詳細（項目・型・動き）の欠け, why: 画面を実装できない}
+  D5: {level: 高, from: spec, what: 外部 IF の項目の対応・型・エラー・再送の欠け, why: 相手との受け渡しを作り間違える}
+  D6: {level: 中, from: spec, what: 結合テストのシナリオ・手順の欠け・またがないシナリオ, why: 何をまとめて確かめるかの説明が足りない}
+  D7: {level: 高, from: spec, what: 機能・バッチの入力・処理・出力・失敗の扱いの欠け, why: 実装できない}
+  D8: {level: 低, from: spec, what: 業務に入らず共通の基本設計書に入る機能・画面, why: 文書の分け方の揃え}
+  D9: {level: 高, from: spec, what: 属性に共通カラムと同じ列がある, why: 列が二重になり作り間違える}
+  D10: {level: 高, from: spec, what: 履歴の持ち方・分類の欠け, why: 表の作り（履歴テーブル・版の行）が決まらない}
+  D11: {level: 低, from: spec, what: 明細の名前・属性の名前の書き方, why: 名前の揃い（「の」で繋いだ名前は常にエラー）}
+  D12: {level: 高, from: spec, what: 概念のエンティティ・業務の状態に当たる表と列が無い, why: 表が決まっていない}
+  D13: {level: 高, from: spec, what: 繰り返しの列・マスタの属性の写し（第 3 正規形でない）, why: 直し漏れで値が食い違う形を作る}
+  D14: {level: 高, from: spec, what: どの表とも外部キーでつながらないエンティティ, why: 表の関係が決まっていない}
+  D15: {level: 低, from: spec, what: 属性の数の目安・業務の概念の数との比べ, why: 目安（仮の数字）で、抜けそのものは D12 が言う}
+  D16: {level: 高, from: spec, what: 異常とデータの保護（トランザクション・排他・再開・二重登録）の決めの欠け, why: データを壊す作り方になる}
+  D17: {level: 中, from: spec, what: 画面の検索条件・一覧の列・並び順・件数・呼ぶ API, why: 画面の入出力の説明が足りない（画面の性質で要らない条件は理由を残す）}
+  D18: {level: 高, from: spec, what: 機能の処理の段・更新・排他、文に出る「〜の表」「〜の記録」・番号の採り方・表の先送り・機能仕様の有無, why: 表と処理が決まらず実装できない}
+  D18.仕様: {level: 中, from: spec, what: 業務の機能仕様の項目の一部の欠け, why: 言葉の説明が足りない}
+  D19: {level: 高, from: spec, what: 要件（機能・画面・帳票・外部 IF・業務ルール）が設計の部品に落ちていない, why: 作られない要件が残る}
+  D19.非機能: {level: 中, from: spec, what: 非機能要件を引く方式・インフラの決めが無い, why: 運用や体制の要件は設計の部品にならないことがあり、理由を残せる}
+  D20: {level: 中, from: spec, what: 要件の項目・例外が設計に無い・写しただけ・決定表の規則が 1 つ, why: 語の突き合わせで見るので、落とし込みの説明が足りるかは人が決める}
+  D21: {level: 高, from: spec, what: 型・入力の検査・決定表の中身・エラー・API の要求と応答・権限の欠け, why: 実装できない・作り間違える}
+  D21.API一致: {level: 中, from: spec, what: 機能の入力と API の要求の必須・行数・上限・選べる値の違い, why: 名前の突き合わせで見るので、外れは理由を残せる}
+  D22: {level: 高, from: spec, what: 同じ機能の扱いの食い違い（状態・トランザクション・排他）, why: どちらで作るか決まらず作り間違える}
+  D23: {level: 高, from: spec, what: 状態の遷移の行き止まり・システムが送り直しを続けて人が止められない, why: 人が止められない・終わらせられない}
+  D23.決定表: {level: 中, from: spec, what: 決定表の状態・理由の語と遷移の食い違い, why: 語の突き合わせで見るので、外れは理由を残せる}
+  D24: {level: 高, from: spec, what: 操作した人の列の参照先（外部キー）, why: 参照先が無い・誰を指すかが決まらない}
+  D25: {level: 高, from: spec, what: 税率・単価のような時期で変わる値を持つマスタに適用期間が無い, why: 改定の前後の伝票の計算を作り間違える}
+  # ── テスト ──
+  G3: {level: 高, from: spec, what: 要件に受け入れのシナリオが無い, why: 作ったものが要件に合うかを確かめられない}
+  G4: {level: 低, from: spec, what: 1 つのシナリオに「もし」が 2 つ以上, why: シナリオの書き方の揃い}
+  U1: {level: 高, from: spec, what: 単体テストのパターンの不足, why: 決定表・状態・しきい値の片側を作り間違えても見つからない}
+  TC1: {level: 高, from: spec, what: 部品を確かめるテストの段の抜け, why: 確かめずに出す部品が残る}
+  TC2: {level: 高, from: spec, what: 異常系・境界値・エラーのテストの抜け, why: 異常のときの作り間違いが見つからない}
+  TC3: {level: 高, from: spec, what: テストが実行できる書き方でない（前提・入力・期待・呼ぶ所）, why: テストを作れない・合否を決められない}
+  TC4: {level: 中, from: spec, what: 回答待ちのテストの pending の抜け・回答済みの pending・知らない問合せ, why: 期待値が古いか決まっていないかが分からない}
+  TC4.待ち: {level: 低, from: spec, what: 回答待ちで合否から外しているテストの件数, why: 状況の知らせ（問合せが未回答なら R6 が止める）}
+  TC5: {level: 中, from: spec, what: 同じ決定表の規則を引く単体テストどうしの期待の食い違い, why: 語の突き合わせで見るので、外れは理由を残せる}
+  TC6: {level: 中, from: spec, what: 結合テストの期待するエラー・扱いが機能・API・バッチの errors に無い, why: 語の突き合わせで見るので、外れは理由を残せる}

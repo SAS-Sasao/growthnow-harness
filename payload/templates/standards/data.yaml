@@ -28,6 +28,18 @@ history:
     - {name: 履歴番号, column: history_no, type: bigint, purpose: 履歴の行の通し番号（主キー。自動で振る）}
     - {name: 操作, column: operation, type: "enum(登録,更新,削除)", required: true, purpose: 元の行に何をしたか}
 
+# 時期で変わる値（D25。オーナー承認 2026-12-22「適用期間は持たせた方がいい」）: 税率・単価のように改定のある値を持つマスタ・コードは、
+# 適用期間（開始日と終了日）を持つ。改定の前の伝票を改定の後に直す・出し直すとき、その日の値を引けるようにする。
+# 見る: kinds のエンティティの、名前に name_words の語を含む数の属性（value_types。外部キー・snapshot の写しは除く）。
+# 満たす: history.way が版の行（columns に適用開始・適用終了の列）か、start_words と end_words の名前の日付の属性が両方ある。
+# 改定しない値は、その属性に fixed_reason（時期で変わらない理由）を書く。
+time_varying:
+  name_words: [税率, 料率, 単価, レート]
+  value_types: [integer, bigint, decimal, numeric, number, float]
+  kinds: [マスタ, コード]
+  start_words: [適用開始, 有効開始, 開始日]
+  end_words: [適用終了, 有効終了, 終了日]
+
 # エンティティの分類（kind）。書かなければ元の概念のエンティティの主題領域の区分（マスタ・トランザクション）を使う
 kinds: [マスタ, トランザクション, コード]
 

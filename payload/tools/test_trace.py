@@ -19,12 +19,12 @@
 
 検査（spec_check が呼ぶ。設計の原本 functions.yaml がある案件だけ）:
   TC1 確かめるテストの段の抜け: 結合テストで通らない機能・画面・API・バッチ / 単体テストの無い機能（単体テストの仕様を書き始めた後）/
-      総合テストの観点の無い業務ルールの業務要件 / どのテストでも確かめない業務の状態の移り（警告。--release spec ではエラー）
+      総合テストの観点の無い業務ルールの業務要件 / どのテストでも確かめない業務の状態の移り（警告）
   TC2 異常系と境界値の抜け: 部品に要る観点の種類を確かめるテストが無い・機能のエラー（errors のコード）を確かめるテストが無い・
-      方式の横断の決め（排他・異常時の戻し）を確かめるテストが無い（警告。--release spec ではエラー）/ 知らない観点の種類（エラー）
+      方式の横断の決め（排他・異常時の戻し）を確かめるテストが無い（警告）/ 知らない観点の種類（エラー）
   TC3 実行できる書き方か: 前提のデータが無いか具体的でない・入力の値が無い・期待する結果や合否の基準が「正しく動くこと」の形・
       データを書く機能の結合テストに DB の状態の期待が無い・外部 IF をまたぐのに外への送りの期待が無い・
-      単体テストに呼ぶ所（モジュール・関数）が無い（警告。--release spec ではエラー）
+      単体テストに呼ぶ所（モジュール・関数）が無い（警告）
   TC4 回答待ちのテスト（汎用版 0.4.3。試しの案件の独立レビュー R3-01・R3-03）: 期待値が問合せの回答待ちなのに行に pending（INQ-NNN）が無い /
       pending の問合せが一覧に無い・もう回答が出ている / 回答待ちのテストの一覧（問合せごと。合否から外し、TC5・TC6 でも見ない）（警告）
   TC5 同じ決定表の規則を引く単体テストどうしで、期待する状態が食い違う（規則は from の RL-NN#Rn か、期待するエラーの機能の errors の when が
@@ -368,7 +368,6 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
     """[(level, code, where, msg)]。設計の機能（functions.yaml）がまだ無い案件は見ない。"""
     if not _items(repo.d("functions.yaml")):
         return []
-    hard = "error" if release == "spec" else "warn"
     out: list[tuple[str, str, str, str]] = []
     names = dict(LEVELS)
     for row in table(repo):
@@ -377,11 +376,11 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
             if lv in row.get("quiet", set()):
                 continue
             what = "テストが総合・結合・単体のどれにも" if lv == "any" else names[lv] + "が"
-            out.append((hard, "TC1", where, f"{_label(row)} を確かめる{what}無い"))
+            out.append(("warn", "TC1", where, f"{_label(row)} を確かめる{what}無い"))
         for a in row["lack_aspects"]:
-            out.append((hard, "TC2", where, f"{_label(row)} の「{a}」（{row['aspects'][a]}）を確かめるテストが無い"))
+            out.append(("warn", "TC2", where, f"{_label(row)} の「{a}」（{row['aspects'][a]}）を確かめるテストが無い"))
         for e in row["lack_errors"]:
-            out.append((hard, "TC2", where, f"{_label(row)} のエラー「{_s(e.get('message')) or _s(e.get('when'))}」（{_s(e.get('code'))}）を確かめるテストが無い"))
+            out.append(("warn", "TC2", where, f"{_label(row)} のエラー「{_s(e.get('message')) or _s(e.get('when'))}」（{_s(e.get('code'))}）を確かめるテストが無い"))
     out += check_writing(repo, release)
     tests = tests_of(repo)
     out += check_pending(repo, tests)
@@ -414,7 +413,6 @@ def vague(v) -> list[str]:
 
 def check_writing(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
     """TC3 実行できる書き方か + TC2 知らない観点の種類。"""
-    hard = "error" if release == "spec" else "warn"
     out: list[tuple[str, str, str, str]] = []
     crud = _crud(repo)
     for t in tests_of(repo):
@@ -423,32 +421,32 @@ def check_writing(repo, release: str | None = None) -> list[tuple[str, str, str,
             out.append(("error", "TC2", w, f"{key} の観点の種類「{t['aspect']}」が決まった語（{'・'.join(ASPECTS)}）でない"))
         if t["level"] == "T02":
             for x in vague(r.get("criteria")):
-                out.append((hard, "TC3", w, f"総合テストの観点 {key} の合否の基準「{x}」が具体的でない（数・画面の表示・データの状態で書く）"))
+                out.append(("warn", "TC3", w, f"総合テストの観点 {key} の合否の基準「{x}」が具体的でない（数・画面の表示・データの状態で書く）"))
             continue
         for x in vague(r.get("expected")):
-            out.append((hard, "TC3", w, f"{key} の期待する結果「{x}」が具体的でない（画面の表示・データの状態・外への送りを値で書く）"))
+            out.append(("warn", "TC3", w, f"{key} の期待する結果「{x}」が具体的でない（画面の表示・データの状態・外への送りを値で書く）"))
         if _empty(r.get("input")):
-            out.append((hard, "TC3", w, f"{key} に入力の値が無い"))
+            out.append(("warn", "TC3", w, f"{key} に入力の値が無い"))
         if t["level"] == "T04":
             tg = r.get("target") if isinstance(r.get("target"), dict) else {}
             if _empty(tg.get("module")) or _empty(tg.get("function")):
-                out.append((hard, "TC3", w, f"{key} に呼ぶ所（モジュールと関数）が無い"))
+                out.append(("warn", "TC3", w, f"{key} に呼ぶ所（モジュールと関数）が無い"))
             continue
         sc = t["scenario"]
         pre = _text([sc.get("precondition"), r.get("precondition")])
         if not pre:
-            out.append((hard, "TC3", w, f"{key} に前提のデータが無い"))
+            out.append(("warn", "TC3", w, f"{key} に前提のデータが無い"))
         elif not CONCRETE.search(pre):
-            out.append((hard, "TC3", w, f"{key} の前提のデータ「{pre[:40]}」が具体的でない（架空のデータの名前・件数・値で書く）"))
+            out.append(("warn", "TC3", w, f"{key} の前提のデータ「{pre[:40]}」が具体的でない（架空のデータの名前・件数・値で書く）"))
     for sc in _items(repo.d("integration-tests.yaml")):
         exp = _text([p.get("expected") for p in _list(sc.get("patterns")) if isinstance(p, dict)])
         writes = [e for f in _list(sc.get("fn")) for e, ops in crud.get(_s(f), {}).items() if set(ops) & set("CUD")]
         name = f"結合テスト「{_s(sc.get('name'))}」（{_s(sc.get('id'))}）"
         if writes and exp and not (DB_WORDS.search(exp) or any(e in exp for e in writes)):
-            out.append((hard, "TC3", repo.dp("integration-tests.yaml"),
+            out.append(("warn", "TC3", repo.dp("integration-tests.yaml"),
                         f"{name} は {'・'.join(dict.fromkeys(writes))} に書くのに、期待する結果にデータの状態（どの表に何が何件・どの状態）が無い"))
         if _list(sc.get("interfaces")) and exp and not OUT_WORDS.search(exp):
-            out.append((hard, "TC3", repo.dp("integration-tests.yaml"), f"{name} は外部 IF をまたぐのに、期待する結果に外への送り（ファイル・送った件数）が無い"))
+            out.append(("warn", "TC3", repo.dp("integration-tests.yaml"), f"{name} は外部 IF をまたぐのに、期待する結果に外への送り（ファイル・送った件数）が無い"))
     return out
 
 
@@ -489,7 +487,7 @@ def check_pending(repo, tests: list[dict]) -> list[tuple[str, str, str, str]]:
         elif row is not None and _s(row.get("status")) in ANSWERED:
             out.append(("warn", "TC4", where, f"{q} は{_s(row.get('status'))}。回答待ちのテスト {len(ts)} 件（{keys}）の期待値を回答に直し、pending を外す"))
         else:
-            out.append(("warn", "TC4", where, f"{q} の回答待ちのテストが {len(ts)} 件（{keys}）。合否から外している（回答が出たら期待値を直して pending を外す）"))
+            out.append(("warn", "TC4.待ち", where, f"{q} の回答待ちのテストが {len(ts)} 件（{keys}）。合否から外している（回答が出たら期待値を直して pending を外す）"))
     return out
 
 
@@ -635,9 +633,10 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     repo = SC.Repo(pathlib.Path(a.root), SC.Report())
     if a.check:
-        res = check(repo, a.release)
+        import check_levels
+        res = check_levels.grade_results(check(repo, a.release), a.release, repo.root)
         for lv, c, w, m in res:
-            print(f"{'エラー' if lv == 'error' else '警告'} {c} {w}: {m}")
+            print(f"{ {'error': 'エラー', 'warn': '警告', 'info': '情報'}[lv]} {c} {w}: {m}")
         print(f"test_trace: エラー {sum(1 for r in res if r[0] == 'error')} 件 / 警告 {sum(1 for r in res if r[0] == 'warn')} 件")
         return 1 if any(r[0] == "error" for r in res) else 0
     if a.pending:

@@ -93,8 +93,9 @@ disable-model-invocation: true
 
 ## 6. 凍結
 
-1. `spec_check.py --release spec` が通ることを確かめる
-2. 人（設計の担当・PM・業務の担当）が承認したら、Actions の `spec-release` を起動してもらう（`gh workflow run spec-release -f version=N`）。**タグは手で打たない**
+1. `spec_check.py --release spec` が通ることを確かめる。警告の重さは優先度（`templates/standards/check-levels.yaml`）で決まり、高は直す。中は直すか、直さないなら `docs/00-project/check-waivers.yaml` に残す理由（番号・場所・理由・承認した人・期限）を書く（承認するのは人。AI が `approved_by` を埋めない）
+2. 通ったら `spec_check.py --release spec --record-gate spec/vN` でゲートの記録（`docs/00-project/gate-log.yaml`）を足し、PR に入れて main にマージする（残った中の警告は、2 回のゲートに残るか、直した後に再び出ると高に格上げする）
+3. 人（設計の担当・PM・業務の担当）が承認したら、Actions の `spec-release` を起動してもらう（`gh workflow run spec-release -f version=N`）。**タグは手で打たない**
 
 ## しないこと
 

@@ -18,7 +18,13 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen || uv sync
       - name: 検査（--release req）
-        run: uv run python tools/spec_check.py --release req
+        env:
+          VERSION: ${{ inputs.version }}
+        # --gate-name: このゲートの記録（docs/00-project/gate-log.yaml）は、中の警告の格上げに数えない
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+$ ]] || { echo "版は数字で指定する"; exit 1; }
+          uv run python tools/spec_check.py --release req --gate-name "req/v$VERSION"
       - name: タグを打つ
         env:
           VERSION: ${{ inputs.version }}

@@ -124,7 +124,7 @@ def test_要件に止まる問合せは要件のタグを_設計に止まる問�
 def test_問合せと行の対応が片方向なら警告(tmp_path):
     files = dict(OK_REQ)
     files[R("inquiries.yaml")] = "items:\n  - {id: INQ-001, stage: 要件, status: 下書き, blocks: [FN-001]}\n"
-    assert "B1" in codes(make(tmp_path, files), level="warn")
+    assert "B1" in codes(make(tmp_path, files), level="info")   # 重さは低
 
 
 def test_候補の用語はふだん1行にまとめる(tmp_path):
@@ -278,7 +278,7 @@ def test_目録の文書に目的_読む人_章の冒頭の文が無いと_E1_E2
     rep = spec_check.run(root, None, False)
     got = {(i["code"], i["where"]) for i in rep.items if i["code"].startswith("E")}
     assert got == {("E1", "docs/documents.yaml DOC-X02"), ("E2", "docs/documents.yaml DOC-X02 の章 1"), ("E3", "docs/documents.yaml DOC-X02")}
-    assert all(i["level"] == "warn" for i in rep.items if i["code"].startswith("E"))
+    assert {i["code"]: i["level"] for i in rep.items if i["code"].startswith("E")} == {"E1": "warn", "E2": "warn", "E3": "info"}
 
 # ── 図の元: 業務の流れ（P）・短い名前（S）・費用（K） ──
 def _with_flow(flow: str, head: str = "trigger: 医療機関から注文が届く\n    outcomes: [{id: OC-1, result: 受注が確定する}, {id: OC-2, result: 受注を断る}]\n    phases: [{id: PH-01, name: 受注}]") -> dict:
@@ -379,7 +379,7 @@ def test_費用の金額が合わない_根拠が無い_仮のままフェーズ
     """
     root = make(tmp_path, files)
     errs = [i["msg"] for i in spec_check.run(root, None, False).items if i["code"] == "K1" and i["level"] == "error"]
-    warns = [i["msg"] for i in spec_check.run(root, "req", False).items if i["code"] == "K1" and i["level"] == "warn"]
+    warns = [i["msg"] for i in spec_check.run(root, "req", False).items if i["code"] == "K1" and i["priority"] == "中" and i["level"] == "error"]
     assert any("CT-01" in m and "合わない" in m for m in errs)
     assert not any("CT-02" in m for m in errs)
     assert any("CT-01" in m and "根拠" in m for m in warns)

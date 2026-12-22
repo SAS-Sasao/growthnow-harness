@@ -670,7 +670,7 @@ def survey(root: pathlib.Path) -> list[dict]:
 def check(req: dict[str, dict], paths: dict[str, str], bps: set[str]) -> list[tuple[str, str, str, str]]:
     """H1 定義があるのに割り当ての無い行（機能要件・画面）/ H2 定義に無いサブシステムを指す行 / H3 定義の形。
     req: {ファイル名: 中身}・paths: {ファイル名: 相対パス}・bps: 業務の ID。返す: [(重さの種類, 検査, 場所, 中身)]。
-    重さの種類: "warn"（いつも警告）・"gate"（警告。フェーズゲートの要件の承認 --release req ではエラー）・"error"。"""
+    重さの種類: "warn"（いつも警告）・"gate"（警告）・"error"。"""
     out: list[tuple[str, str, str, str]] = []
     arch = req.get(DEF_FILE)
     where_def = paths.get(DEF_FILE, f"{DEF_DIR}/{DEF_FILE}")

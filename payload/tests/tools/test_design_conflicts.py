@@ -4,6 +4,7 @@
 行を取れないときの扱いが、機能・バッチ・結合テストで違う）と R2-04（「待つ」と書いた段が行を取らない）を、機械で出す。
 """
 import design_conflicts as DC
+from conftest import graded
 import spec_check
 from test_design_trace import _ready
 from test_render import make
@@ -110,7 +111,7 @@ def test_表は機能ごとにコードの扱い_バッチの扱い_単位を並
     assert "| FN-025 | 機能5 | CLOSING_ERROR | FN-025 の扱い |" in md
     assert "（コードなし） | BT-06 の扱い | 法人一括" in md and "トランザクションの単位: 請求先" in md
     assert DC.markdown(DC.rows(Repo([f], batches=[bt])), gaps_only=True).count("\n") == 1   # 食い違いが無ければ見出しだけ
-    assert DC.check(Repo([fn("FN-009", errors=[{"code": "LOCK_TIMEOUT", "when": "x", "action": "y"}])]), "spec")[0][:2] == ("error", "D22")
+    assert graded(DC.check(Repo([fn("FN-009", errors=[{"code": "LOCK_TIMEOUT", "when": "x", "action": "y"}])]), "spec"), "spec")[0][:2] == ("error", "D22")
 
 
 def test_設計がそろった原本では_D22_は出ない(tmp_path):

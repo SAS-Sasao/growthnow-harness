@@ -73,7 +73,8 @@ def test_要件の入出力と例外が設計に無いと_粗いところに出�
     exc = [m for m in got if "要件の例外" in m]
     assert len(exc) == 2 and any("「販売の許可が無い → 拒否」に当たるエラー・決定表の規則・画面のメッセージが無い" in m for m in exc)
     assert any("「マスタに無い → 保留」" in m for m in exc) and not any("与信を超える" in m for m in exc)   # 与信はエラー CREDIT_OVER に当たる
-    assert all(lv == "warn" for lv, c, m in _d(root, "spec") if c == "D20")   # 粗さは判断が要るので承認でも警告
+    assert all(lv == "warn" for lv, c, m in _d(root) if c == "D20")
+    assert all(lv == "error" for lv, c, m in _d(root, "spec") if c == "D20")   # 重さは中: 残す理由が無ければ承認で止める
 
 
 def test_要件の文を写しただけの処理は粗いところに出る(tmp_path):
@@ -109,7 +110,7 @@ def test_帳票と非機能要件と業務ルールが設計に落ちていな�
     assert any("BR-007" in m and "どの機能の決定表・業務ルールの段にも、方式・インフラの決めにも落ちていない" in m for _, _, m in got)
     spec = _d(root, "spec")
     assert ("error", "D19", "機能要件（帳票） FN-005「請求書」: 帳票一覧に無い") in spec           # 設計の承認ではエラー
-    assert ("warn", "D19", "非機能要件 NF-01「利用時間」: 方式・インフラのどの決めも引いていない") in spec   # 非機能要件は警告のまま
+    assert ("error", "D19", "非機能要件 NF-01「利用時間」: 方式・インフラのどの決めも引いていない") in spec  # 重さは中: 残す理由を書けば通る
 
 
 def test_実装できるかの点検_型と要求とエラーと使う人が無いとD21(tmp_path):
@@ -196,7 +197,7 @@ requestBody:
 """
 
 
-def test_機能の入力とAPIの要求の必須_行数_上限_選べる値の食い違いをD21の警告で言う(tmp_path):
+def test_機能の入力とAPIの要求の必須_行数_上限_選べる値の食い違いをD21で言う(tmp_path):
     files = _ready()
     files["specs/design/main/openapi.yaml"] = files["specs/design/main/openapi.yaml"].replace(
         "post: {x-id: API-001, x-fn: [FN-001], summary: 受注登録, x-error-codes: [CREDIT_OVER], requestBody: {content: {application/json: {}}}, "
@@ -220,7 +221,7 @@ def test_機能の入力とAPIの要求の必須_行数_上限_選べる値の�
     assert "API-001 の 明細（lines）の行数の検査が minItems 無し・maxItems 無し（機能は 1〜99 行）" in why
     assert "下限" not in why and "版" not in why   # 数量の 1 以上は API の minimum と合う。版は API に無い
     d21 = [(lv, m) for lv, c, m in _d(root, "spec") if c == "D21" and "API と機能の入力の一致" in m]
-    assert len(d21) == 1 and d21[0][0] == "warn"   # 名前で突き合わせるので設計の承認でも警告のまま
+    assert len(d21) == 1 and d21[0][0] == "error"  # 名前で突き合わせるので重さは中: 残す理由を書けば通る
     # 直せば言わない
     files["specs/design/main/openapi.yaml"] = files["specs/design/main/openapi.yaml"].replace(
         "required: [is_urgent, channel, lines]", "required: [channel, lines]").replace(

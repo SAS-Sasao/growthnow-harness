@@ -391,15 +391,24 @@ def _seg(slide, p, q, begin=None, end=None, arrow=False, dash=False, color=AI, n
     return c
 
 
-def route(slide, a, b, a_side, b_side, arrow=True, dash=False, name="線", via=None):
+def route(slide, a, b, a_side, b_side, arrow=True, dash=False, name="線", via=None, pts=None):
     """2 つの図形を結ぶ。
 
     PowerPoint は折れ線のコネクタ（bentConnector）を、つないだ辺の向きと回転・反転・調整値から描き直すので、
     python-pptx の作る折れ線は向きが合わない所で端に余計な線が出る（PowerPoint で確かめた）。
     そこで、右 → 左で前へ進む線だけを 1 本の折れ線（向きが合う形）にし、それ以外は直線のコネクタを
     縦・横に組み合わせる。最初の線の始まりと最後の線の終わりは図形に貼る（途中の継ぎ目は貼れない）。
+    pts: 通る点を決めて渡すとき（重なりを避けてずらした線）。直線を組み合わせて描き、端が辺の中央でなければ図形に貼らない
+    （貼ると端が中央へ動いて斜めになる）。
     """
     p, q = _site(a, a_side), _site(b, b_side)
+    if pts is not None:
+        def at(u, v):
+            return abs(u[0] - v[0]) < 100 and abs(u[1] - v[1]) < 100
+        n = len(pts) - 1
+        return [_seg(slide, pts[i], pts[i + 1], (a, a_side) if i == 0 and at(pts[0], p) else None,
+                     (b, b_side) if i == n - 1 and at(pts[-1], q) else None,
+                     arrow=arrow and i == n - 1, dash=dash, name=name + (f"（{i + 1}/{n}）" if n > 1 else "")) for i in range(n)]
     if a_side == "right" and b_side == "left" and q[0] > p[0]:
         if abs(p[1] - q[1]) < Inches(0.02):
             return [_seg(slide, p, q, (a, a_side), (b, b_side), arrow, dash, name=name)]
@@ -671,7 +680,8 @@ def draw_layout(slide, items):
     for it in items:
         if it["type"] == "edge" and it["from"] in shapes and it["to"] in shapes:
             route(slide, shapes[it["from"]], shapes[it["to"]], it.get("from_side", "bottom"), it.get("to_side", "top"),
-                  arrow=it.get("arrow", True), dash=it.get("dash", False), name=it.get("name") or f"線:{it['from']}→{it['to']}", via=it.get("via"))
+                  arrow=it.get("arrow", True), dash=it.get("dash", False), name=it.get("name") or f"線:{it['from']}→{it['to']}", via=it.get("via"),
+                  pts=it.get("pts"))
             if it.get("label"):
                 a, b = shapes[it["from"]], shapes[it["to"]]
                 mx = (a.left + a.width + b.left) // 2
@@ -2020,6 +2030,179 @@ BACK_LEFT = Inches(0.07)  # 戻る線を行き先の左の辺へ入れるとき�
 U_LABEL = Inches(0.3)    # 回る線に条件の札があるときの、札の分の通り道
 
 
+# ---------------------------------------------------------------- 端の違う線どうしが重ならないようにずらす
+NUDGE_STEPS = (3, 5, 7, 10, 14, 21, 28)   # 重なる線を横にずらす幅（pt。小さい方から。重なりの決めの間 2pt より広く）
+NUDGE_TIP = Pt(4)     # ずらしても、矢じりの側の線分はこの長さを残す（元が短ければ元の長さ）
+NUDGE_STUB = Pt(0.5)  # ほかの線分は、向きが変わらなければよい（列の間は約 7pt で、曲がりの間は 3.6pt しか無い）
+PORT_MARGIN = 0.15    # ずらした端は、辺の両端からこの割合より内側
+
+
+def _port(box, side, pt):
+    """線の端を辺の上の pt の位置へ移すときの点（ひし形・端子・別の枚の形は、外形の上に合わせる）。辺からはみ出すなら None。"""
+    x, y, w, h = box["x"], box["y"], box["w"], box["h"]
+    shape = box.get("shape")
+    if side in ("top", "bottom"):
+        d = abs(pt[0] - (x + w / 2))
+        if d > w * (0.5 - PORT_MARGIN):
+            return None
+        drop = 0.0
+        if shape == "diamond":
+            drop = (h / 2) * d / (w / 2)
+        elif shape == "offpage" and side == "bottom":   # 下が尖った形（尖りの深さは高さの 2 割）
+            drop = h * 0.2 * d / (w / 2)
+        return (pt[0], y + h - drop if side == "bottom" else y + drop)
+    d = abs(pt[1] - (y + h / 2))
+    if d > h * (0.5 - PORT_MARGIN):
+        return None
+    drop = 0.0
+    if shape == "diamond":
+        drop = (w / 2) * d / (h / 2)
+    elif shape == "terminator":   # 両端が丸い形（丸みの幅は箱の幅の 0.16）
+        drop = w * 0.16 * (1 - math.sqrt(max(0.0, 1 - (d / (h / 2)) ** 2)))
+    return (x + w - drop if side == "right" else x + drop, pt[1])
+
+
+def _vertical(a, b) -> bool:
+    return _heading(a, b)[0] == 0
+
+
+def _coincide(s1, s2) -> bool:
+    """2 本の線分が同じ直線の上で、長さのある部分を共有するか。"""
+    span = _shared_span(s1, s2, 100)
+    return span is not None and span[2] - span[1] > 100
+
+
+def _moved(routes, boxes, i, k, delta):
+    """routes[i] の k 番目の線分を横に delta だけ動かした道の一覧。同じ所から出る・同じ所へ入る線で同じ線分を走るもの（幹・合流）は
+    一緒に動かす（動かす線と端の違う線は、間に別の線があっても一緒にしない）。端が辺からはみ出す・隣の線分が逆向きや短すぎになるときは None。"""
+    base = routes[i]
+    seg = (base["pts"][k], base["pts"][k + 1])
+    group = {(i, k)}
+    grew = True
+    while grew:
+        grew = False
+        for j, r in enumerate(routes):
+            if r["from"] != base["from"] and r["to"] != base["to"]:
+                continue
+            for m in range(len(r["pts"]) - 1):
+                if (j, m) in group:
+                    continue
+                for gi, gk in list(group):
+                    g = routes[gi]
+                    if (r["from"] == g["from"] or r["to"] == g["to"]) and _coincide((r["pts"][m], r["pts"][m + 1]),
+                                                                                   (g["pts"][gk], g["pts"][gk + 1])):
+                        group.add((j, m))
+                        grew = True
+                        break
+    axis = 0 if _vertical(*seg) else 1   # 動かす向きの軸
+    new = [dict(r, pts=list(r["pts"])) for r in routes]
+    for j, m in sorted(group):
+        r, pts = new[j], new[j]["pts"]
+        old = routes[j]["pts"]
+        for n_ in (m, m + 1):
+            q = list(pts[n_])
+            q[axis] = old[n_][axis] + delta
+            pts[n_] = tuple(q)
+        for end, n_, side, box in ((m == 0, m, r["from_side"], r["from"]), (m == len(pts) - 2, m + 1, r["to_side"], r["to"])):
+            if not end:
+                continue
+            if (side in ("top", "bottom")) != (axis == 0):
+                return None
+            q = _port(boxes[box], side, pts[n_])
+            if q is None:
+                return None
+            pts[n_] = q
+    for j in {j for j, _ in group}:
+        pts, old = new[j]["pts"], routes[j]["pts"]
+        for n_ in range(len(pts) - 1):
+            was, now = _length(old[n_], old[n_ + 1]), _length(pts[n_], pts[n_ + 1])
+            keep = NUDGE_TIP if n_ == len(pts) - 2 else NUDGE_STUB
+            if _heading(old[n_], old[n_ + 1]) != _heading(pts[n_], pts[n_ + 1]) or now < min(was, keep) - 1:
+                return None
+        new[j]["moved"] = True
+    return new
+
+
+def _through(route, boxes) -> set:
+    """道が文字の所を横切る箱の id。両端の箱は、端の線分でない所が中を通るときだけ数える（検査 line_crossings と同じ数え方に合わせる）。"""
+    pts = route["pts"]
+    out = set()
+    for k in range(len(pts) - 1):
+        for bid, b in boxes.items():
+            if (bid == route["from"] and k == 0) or (bid == route["to"] and k == len(pts) - 2):
+                continue
+            if _cross((pts[k], pts[k + 1]), _box_rect_d(b)):
+                out.add(bid)
+    return out
+
+
+def _line_score(routes, boxes, memo: dict):
+    """少ないほどよい: (線が箱の文字を横切る数, 端の違う線どうしが重なる組の数, 重なる長さ, 分かれた後にまた重なる組の数, 交わる組の数) と、
+    端の違う重なる組の一覧。memo: 道（と 2 本の組）ごとの結果の控え（ずらす所を試すたびに、動かない道は数え直さない）。"""
+    near, run = Pt(OVERLAP_NEAR_PT), Pt(OVERLAP_RUN_PT)
+    keys = [(r["from"], r["to"], tuple(r["pts"])) for r in routes]
+
+    def pair(a, b):
+        same_from, same_to = a[0] == b[0], a[1] == b[1]
+        over = _overlaps_outside(a[2], b[2], same_from, same_to, near, run)
+        if same_from or same_to:
+            return 0, 0.0, int(over), 0
+        segs_a, segs_b = list(zip(a[2], a[2][1:])), list(zip(b[2], b[2][1:]))
+        length = sum(sp[2] - sp[1] for x in segs_a for y in segs_b for sp in [_shared_span(x, y, near)] if sp) if over else 0.0
+        return int(over), length, 0, int(any(_segs_cross(x, y) for x in segs_a for y in segs_b))
+
+    hits, bad, length, again, cross = 0, [], 0.0, 0, 0
+    for i, a in enumerate(keys):
+        if a not in memo:
+            memo[a] = len(_through(routes[i], boxes))
+        hits += memo[a]
+        for j in range(i + 1, len(keys)):
+            k = (a, keys[j])
+            if k not in memo:
+                memo[k] = pair(a, keys[j])
+            over, n_, ag, cr = memo[k]
+            if over:
+                bad.append((i, j))
+            length, again, cross = length + n_, again + ag, cross + cr
+    return (hits, len(bad), length, again, cross), bad
+
+
+def separate_lines(routes, boxes):
+    """業務フローの端の違う線どうし（出る所も入る所も違う）が重なって走る所を、どちらかの線分を横にずらして分ける。
+    routes: [{"from","to","from_side","to_side","pts"}]。boxes: id → 箱（図形の一覧の dict）。返す: 道の一覧（動かした道は "moved"）。
+    重なりが無ければ何も動かさない。枝分かれの幹と合流はまとめて動かすので、形は変わらない。
+    ずらす幅は小さい方を選び、同じなら入る線（矢じりの側の線分）を動かして、出る線の位置（辺の中央）を残す。"""
+    run = Pt(OVERLAP_RUN_PT)
+    memo: dict = {}
+    for _ in range(4 * len(routes)):
+        score, bad = _line_score(routes, boxes, memo)
+        if not bad:
+            break
+        best = None
+        for i, j in bad:
+            for x, y in ((i, j), (j, i)):
+                pts = routes[x]["pts"]
+                for k in range(len(pts) - 1):
+                    seg = (pts[k], pts[k + 1])
+                    spans = [_shared_span(seg, o, Pt(OVERLAP_NEAR_PT)) for o in zip(routes[y]["pts"], routes[y]["pts"][1:])]
+                    if not any(sp and sp[2] - sp[1] > run for sp in spans):
+                        continue
+                    inner = 0 if k == len(pts) - 2 else 1 if k else 2   # 入る線の端 → 途中 → 出る線の端の順に選ぶ
+                    for step in (v for n_ in NUDGE_STEPS for v in (n_, -n_)):
+                        new = _moved(routes, boxes, x, k, Pt(step))
+                        # 箱の文字を新しく横切る道は選ばない
+                        if new is None or any(n_.get("moved") and not _through(n_, boxes) <= _through(o, boxes) for n_, o in zip(new, routes)):
+                            continue
+                        sc = _line_score(new, boxes, memo)[0]
+                        key = (sc, abs(step), inner)
+                        if sc < score and (best is None or key < best[0]):
+                            best = (key, new)
+        if best is None:
+            break
+        routes = best[1]
+    return routes
+
+
 def flow_sides(nodes, edges, keys):
     """線の出る辺・入る辺を決める。返す: [(線, 出る辺, 入る辺, 同じ辺から 2 本目か)]。
     前へは右 → 左。同じレーンで間に箱がある・右が使用済みなら上（上が使われていれば下）を回る。差し戻しは下 → 下。
@@ -2293,6 +2476,16 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
                     (px_ + Inches(0.05), py_ - 2 * H_ - Inches(0.04)), (px_ - lw - Inches(0.05), py_ - 2 * H_ - Inches(0.04))]
             items.append({"type": "text", "x": lx, "y": ly, "w": lw, "h": H_, "text": e["label"], "pt": 10, "bold": True, "color": "ink", "name": "条件",
                           "_alts": alts, "_own": (e["from"], e["to"])})
+    # 端の違う線どうしが重なる所は、線を横にずらす（出る所・入る所の辺の上の位置か、途中の通り道の位置）
+    lines_ = [it for it in items if it["type"] == "edge" and it["from"] in nodeit and it["to"] in nodeit]
+    routes = [{"from": it["from"], "to": it["to"], "from_side": it["from_side"], "to_side": it["to_side"],
+               "pts": _collapse(route_points(nodeit[it["from"]], nodeit[it["to"]], it["from_side"], it["to_side"], it["via"]))} for it in lines_]
+    if not probe:   # 高さを見積もるだけの呼び出しではずらさない（ずらしても高さは変わらない）
+        routes = separate_lines(routes, nodeit)
+    for it, r in zip(lines_, routes):
+        if r.get("moved"):
+            it["pts"] = r["pts"]
+    placed_segs = [((r["from"], r["to"]), g) for r in routes for g in zip(r["pts"], r["pts"][1:])]
     # 札の置き直し: 線（全部引いた後）・箱の文字の所・先に置いた札に重ならない最初の所
     boxes_all = list(nodeit.values())
     fixed_ = []
@@ -6599,17 +6792,24 @@ def _paths(slide) -> dict[str, list[list]]:
         lst = paths.setdefault(c.name[:m.start()] if m else c.name, [])
         if not lst or not m or m.group(1) == "1":
             lst.append([])
-        for a, b in _segments(c):
-            pts = lst[-1]
-            if _length(a, b) < 1:
-                continue
-            if not pts:
-                pts.append(a)
-            if len(pts) > 1 and _heading(pts[-2], pts[-1]) == _heading(a, b):
-                pts[-1] = b
-            else:
-                pts.append(b)
-    return paths
+        for seg in _segments(c):
+            lst[-1].extend(seg)
+    return {k: [_collapse(pts) for pts in v] for k, v in paths.items()}
+
+
+def _collapse(pts) -> list:
+    """道の点の列から、長さの無い線分を除き、同じ向きに続く線分を 1 本にする。"""
+    out: list = []
+    for a, b in zip(pts, pts[1:]):
+        if _length(a, b) < 1:
+            continue
+        if not out:
+            out.append(a)
+        if len(out) > 1 and _heading(out[-2], out[-1]) == _heading(a, b):
+            out[-1] = b
+        else:
+            out.append(b)
+    return out
 
 
 def _length(a, b) -> float:

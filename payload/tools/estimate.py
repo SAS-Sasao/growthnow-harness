@@ -445,8 +445,8 @@ def contract_of(est: dict, phase: str, names: dict[str, str]) -> str:
 def by_person(est: dict, plan: dict | None = None, others: set[str] | None = None) -> dict:
     """人ごとの工数と金額。{rows: [{person, contract, role, days, months, rate, amount, source}], days, months, amount, source,
     wbs_days, rest_days, calc: {days, amount}, coverage, warnings}。others は開発側でない人（発注元など）の ID。
-    effort が一部の行にしか無いときは、役割ごとの「規模の算出の人日 − WBS の effort」の正の残りを未割当に足す（小さい見積を気づかず
-    出さないように）。"""
+    effort が一部の行にしか無いときは、契約・工程・役割ごとの「規模の算出の人日 − WBS の effort」の正の残りを未割当に足す（小さい
+    見積を気づかず出さないように。工程をまたいで相殺しない）。役割の分からない担当者の effort は残りから引かない。"""
     import wbs_sheet as WS
     plan = plan if isinstance(plan, dict) else {}
     names = {no: name for no, name, _, _ in WS.phases_of(plan)}   # 大日程の番号 → 名前（label か task）
@@ -456,6 +456,8 @@ def by_person(est: dict, plan: dict | None = None, others: set[str] | None = Non
     res = calc(est)
     calc_days, calc_amount = sum(r["days"] for r in res["rows"]), sum(v["amount"] for v in res["by_phase"].values())
     agg: dict[tuple, float] = {}
+    by_wbs: dict[tuple, float] = {}   # (契約, 工程, 役割) → 残りを出すときに引く WBS の effort
+    phase_of = (lambda p: _phase_key(p, names)) if names else (lambda p: "")   # 大日程が無ければ工程を分けずに比べる
     warnings = []
     source = "wbs"
     others = others or set()
@@ -465,13 +467,17 @@ def by_person(est: dict, plan: dict | None = None, others: set[str] | None = Non
             who = assignee(e["lf"], e["item"], roles, set(mem), others)
             slot = re.fullmatch("(" + "|".join(map(re.escape, roles)) + r")(\d+)", who)
             role = e["role"] or (str(mem[who].get("role") or "") if who in mem else "") or (slot[1] if slot else "") or DEFAULT_ROLE
-            if who and not slot and not e["role"] and not str((mem.get(who) or {}).get("role") or ""):   # 役割不明。SE に数える
+            contract = contract_of(est, e["phase"], names)
+            if who and not slot and not e["role"] and not str((mem.get(who) or {}).get("role") or ""):   # 役割不明。単価は SE
                 unlisted.add(who)
-            key = (who or f"未割当（{role}）", contract_of(est, e["phase"], names), role)
+            else:
+                k = (contract, phase_of(e["phase"]), role)
+                by_wbs[k] = by_wbs.get(k, 0.0) + e["days"]
+            key = (who or f"未割当（{role}）", contract, role)
             agg[key] = agg.get(key, 0.0) + e["days"]
         if unlisted:
-            warnings.append(f"役割不明の担当者の effort は、単価も残りの計算も {DEFAULT_ROLE} にした（estimate.yaml の members に役割を書く）: "
-                            + "・".join(sorted(unlisted)))
+            warnings.append(f"役割不明の担当者の effort は、単価を {DEFAULT_ROLE} にし、規模の算出の残りからは引いていない（合計は多めになる。"
+                            "estimate.yaml の members に役割を書く）: " + "・".join(sorted(unlisted)))
     else:   # WBS に人日が無ければ、規模からの算出の役割ごとの人日を未割当にする（見積は必ず出る）
         source = "calc"
         for r in res["rows"]:
@@ -482,22 +488,22 @@ def by_person(est: dict, plan: dict | None = None, others: set[str] | None = Non
     rest: dict[tuple, float] = {}   # (担当, 契約) → 足した規模の算出の残り
     if efforts and missing:
         by_calc: dict[tuple, float] = {}
-        by_wbs: dict[tuple, float] = {}
         for r in res["rows"]:
             for role, sh in r["share"].items():
-                k = (contract_of(est, r["phase"], names), role)
+                k = (contract_of(est, r["phase"], names), phase_of(r["phase"]), role)
                 by_calc[k] = by_calc.get(k, 0.0) + r["days"] * sh
-        for (_, contract, role), d in agg.items():
-            by_wbs[(contract, role)] = by_wbs.get((contract, role), 0.0) + d
-        for contract, role in sorted(set(by_calc) | set(by_wbs)):
-            c, w = by_calc.get((contract, role), 0.0), by_wbs.get((contract, role), 0.0)
+        over = []
+        for k in sorted(set(by_calc) | set(by_wbs)):
+            contract, phase, role = k
+            c, w = by_calc.get(k, 0.0), by_wbs.get(k, 0.0)
             if c - w > 1e-9:
                 who = f"未割当（{role}）"
                 agg[(who, contract, role)] = agg.get((who, contract, role), 0.0) + c - w
                 rest[(who, contract)] = rest.get((who, contract), 0.0) + c - w
             elif w - c > 1e-9:
-                warnings.append(f"{contract + 'の' if contract else ''}役割「{role}」は、WBS の effort {d1(w)} 人日が規模の算出 {d1(c)} 人日より多い"
-                                "（残りは 0 にした）")
+                over.append((f"{names.get(phase, phase)}の " if phase else "") + f"{role} {d1(w)} 人日（算出 {d1(c)}）")
+        if over:
+            warnings.append("WBS の effort が規模の算出より多い所（残りは 0。ほかの工程とは相殺しない）: " + "・".join(over))
     dpm = num((est.get("rates") or {}).get("days_per_month")) or 20.0
     merged: dict[tuple, dict] = {}
     for (who, contract, role), days in agg.items():

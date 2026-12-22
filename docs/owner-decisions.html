@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>オーナーに判断してほしいこと（0.4.0 の後） — GrowthNow ハーネス</title>
 <style>
-:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
-@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
 *{box-sizing:border-box}
-html{font-size:16px}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
-a{color:var(--accent)}
-a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
 .side{position:sticky;top:1.5rem;align-self:start;min-width:0}
-nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav{font-size:.875rem;line-height:1.55;border-left:3px solid var(--accent);padding-left:1rem;max-height:calc(100vh - 8rem);overflow-y:auto}
 .search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
 .search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
 .search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
@@ -30,38 +32,78 @@ nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);paddin
 .search-head{display:block;font-weight:700;color:var(--accent)}
 .search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
 .search mark{background:var(--mark);color:inherit;font-weight:700}
-details{margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
 summary{cursor:pointer;font-weight:700}
 nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
 nav ul{list-style:none;margin:0;padding:0}
-nav li{margin:.35rem 0}
+nav li{margin:.3rem 0}
+nav ul ul{padding-left:.9rem;font-size:.8125rem}
 nav a{text-decoration:none;color:var(--text)}
+nav ul ul a{color:var(--muted)}
 nav a:hover{color:var(--accent)}
-main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
-main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
-main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
-p,li{max-width:40em}
-table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+main{min-width:0}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
 th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
-th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
-code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
 pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
-pre code{background:none;padding:0}
+pre code{background:none;padding:0;overflow-wrap:normal}
 blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
 .meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
 .docs{list-style:none;padding:0}
 .docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
 .docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
 .docs p{margin:.25rem 0 0;color:var(--muted)}
-main{min-width:0}
-@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}.side{position:static}.search-panel{width:100%}}
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
-/* 狭い画面では、入口の表（runbook）と各頁の早見の表だけを詰めて、右端の列が隠れないようにする */
-@media (max-width:52rem){
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table){font-size:.8125rem}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) :is(th,td){padding:.4rem .35rem;white-space:normal}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) code{overflow-wrap:anywhere}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding:1.25rem 1rem 4rem}.side{position:static}.search-panel{width:100%}nav{max-height:none}nav ul ul{display:none}}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
 }
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
@@ -75,7 +117,7 @@ main{min-width:0}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
 .term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
 .term code{background:none;padding:0;color:inherit;font-size:inherit}
-.term .ln{display:block;white-space:pre}
+.term .ln,.file .ln{display:block;white-space:pre}
 .term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
 .term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
 .term .cont{padding-left:1.15em}
@@ -113,7 +155,8 @@ main{min-width:0}
 </div>
 <main>
 <h1 id="s-オーナーに判断してほしいこと-0-4-0-の後">オーナーに判断してほしいこと（0.4.0 の後）</h1>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>項目</th>
@@ -123,27 +166,29 @@ main{min-width:0}
 <tbody>
 <tr>
 <td>作成日</td>
-<td>2026-12-20（夜）。0 章を 2026-12-21 に足した</td>
+<td><div class="cw">2026-12-20（夜）。0 章を 2026-12-21 に足した</div></td>
 </tr>
 <tr>
 <td>読む人</td>
-<td>オーナー</td>
+<td><div class="cw">オーナー</div></td>
 </tr>
 <tr>
 <td>対象</td>
-<td>汎用版 0.4.0（0 章）・0.3.0（1〜5 章）と試しの案件</td>
+<td><div class="cw">汎用版 0.4.0（0 章）・0.3.0（1〜5 章）と試しの案件</div></td>
 </tr>
 <tr>
 <td>元にしたもの</td>
-<td>夜間の各担当の判断の記録・障害管理の設計の案・オーナーの指摘の一覧</td>
+<td><div class="cw">夜間の各担当の判断の記録・障害管理の設計の案・オーナーの指摘の一覧</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>夜の間に進めた結果と、オーナーに決めていただきたいことをまとめました。急ぎのものから順に並べています。各項目の「推奨」は作った側の案で、決まるまでは推奨の形で動いています。変更の中身は<a href="./changelog.html">改版の記録</a>、使い方は<a href="./runbook.html">実行手順書</a>をご覧ください。</p>
 <h2 id="s-0-0-4-0-指摘-91-115-で確かめてほしいこと">0. 0.4.0（指摘 91〜115）で確かめてほしいこと</h2>
 <p>0.4.0 では、2026-12-20 昼〜夜の指摘 91〜115 に対応しました。中身は<a href="./changelog.html">改版の記録</a>の「0.4.0 の詳細」にあります。指摘 113・116〜121 は、設計チームを試しの案件で回した後にやります（<a href="./backlog.html">後でやること</a>）。</p>
 <p>作った側が仮で決めて進めたもののうち、オーナーに確かめていただきたいものです。決まるまでは「いまの形」で動いています。</p>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>指摘</th>
@@ -153,39 +198,41 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>112</td>
-<td>アプリとして要る共通の機能の点検表は 18 項目で足りるか（例: 同時ログイン・入力の途中の保存・退会の申し込み）</td>
-<td>認証とアカウントなど 18 項目。値は案件の非機能要件で決める</td>
+<td data-label="指摘">112</td>
+<td data-label="確かめてほしいこと"><div class="cw">アプリとして要る共通の機能の点検表は 18 項目で足りるか（例: 同時ログイン・入力の途中の保存・退会の申し込み）</div></td>
+<td data-label="いまの形"><div class="cw">認証とアカウントなど 18 項目。値は案件の非機能要件で決める</div></td>
 </tr>
 <tr>
-<td>111</td>
-<td>客先のレビュー指摘表の列と、回答の遅れの既定</td>
-<td>回答の遅れは 5 日で知らせる。列は成果物の版・指摘ステータス・重要度・指摘内容・回答・対応ステータスなど</td>
+<td data-label="指摘">111</td>
+<td data-label="確かめてほしいこと"><div class="cw">客先のレビュー指摘表の列と、回答の遅れの既定</div></td>
+<td data-label="いまの形"><div class="cw">回答の遅れは 5 日で知らせる。列は成果物の版・指摘ステータス・重要度・指摘内容・回答・対応ステータスなど</div></td>
 </tr>
 <tr>
-<td>110</td>
-<td>WBS の仮の行の割り振りの比</td>
-<td>作成 50%・客先レビュー 20% などの仮の値。案件ごとに <code>wbs.split</code> で変えられる</td>
+<td data-label="指摘">110</td>
+<td data-label="確かめてほしいこと"><div class="cw">WBS の仮の行の割り振りの比</div></td>
+<td data-label="いまの形"><div class="cw">作成 50%・客先レビュー 20% などの仮の値。案件ごとに <code class="nw">wbs.split</code> で変えられる</div></td>
 </tr>
 <tr>
-<td>105</td>
-<td>移行設計書を PowerPoint に、データ移行の対応表を別の Excel にした形</td>
-<td>そのまま。変えるなら目録の形だけで、原本は同じ</td>
+<td data-label="指摘">105</td>
+<td data-label="確かめてほしいこと"><div class="cw">移行設計書を PowerPoint に、データ移行の対応表を別の Excel にした形</div></td>
+<td data-label="いまの形"><div class="cw">そのまま。変えるなら目録の形だけで、原本は同じ</div></td>
 </tr>
 <tr>
-<td>103</td>
-<td>位置づけの図の余り</td>
-<td>8pt で高さ 295pt（入る高さは 313pt）。要件定義の列に箱があと 1〜2 つ増えると入らなくなる見込み。入らなくなればテストが落ちて知らせる</td>
+<td data-label="指摘">103</td>
+<td data-label="確かめてほしいこと"><div class="cw">位置づけの図の余り</div></td>
+<td data-label="いまの形"><div class="cw">8pt で高さ 295pt（入る高さは 313pt）。要件定義の列に箱があと 1〜2 つ増えると入らなくなる見込み。入らなくなればテストが落ちて知らせる</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <ul>
 <li>上の表の「仮の値」や「既定」は、試しの案件で回して数字が合わなければ直します。</li>
 <li>上の表は、担当の判断の記録から作った側がオーナーに確かめたいと書いたものの一部です。全部を並べてはいません（未確認のものが残っている可能性があります）。</li>
 </ul>
 <h2 id="s-1-今夜やったこと-0-3-0">1. 今夜やったこと（0.3.0）</h2>
 <p>指摘ごとの状態です。「一部」は、残りを 2 章の判断に回したものです。</p>
-<table>
+<div class="tbl stack">
+<table class="n3">
 <thead>
 <tr>
 <th>指摘</th>
@@ -195,172 +242,173 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>PJ 計画書の WBS は大日程だけ、詳細は Excel</td>
-<td>できた</td>
-<td>54</td>
+<td data-label="指摘"><div class="cw">PJ 計画書の WBS は大日程だけ、詳細は Excel</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">54</td>
 </tr>
 <tr>
-<td>根拠を文書名と No. で示す</td>
-<td>一部（反映先・行き先の列は ID のまま。2 章）</td>
-<td>55</td>
+<td data-label="指摘"><div class="cw">根拠を文書名と No. で示す</div></td>
+<td data-label="状態">一部（反映先・行き先の列は ID のまま。2 章）</td>
+<td data-label="番号">55</td>
 </tr>
 <tr>
-<td>人が手で直した文書の取り込み</td>
-<td>一部（取り込めるのは文字の直しだけ。2 章）</td>
-<td>56</td>
+<td data-label="指摘"><div class="cw">人が手で直した文書の取り込み</div></td>
+<td data-label="状態">一部（取り込めるのは文字の直しだけ。2 章）</td>
+<td data-label="番号">56</td>
 </tr>
 <tr>
-<td>背景・目的を文章にする</td>
-<td>できた</td>
-<td>57</td>
+<td data-label="指摘"><div class="cw">背景・目的を文章にする</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">57</td>
 </tr>
 <tr>
-<td>「いまの困りごと」を「課題」に</td>
-<td>できた</td>
-<td>58</td>
+<td data-label="指摘"><div class="cw">「いまの困りごと」を「課題」に</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">58</td>
 </tr>
 <tr>
-<td>機能ごとの状態は Excel、スライドは参照だけ</td>
-<td>できた</td>
-<td>59</td>
+<td data-label="指摘"><div class="cw">機能ごとの状態は Excel、スライドは参照だけ</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">59</td>
 </tr>
 <tr>
-<td>決定の記録は要約だけ、全件は Excel</td>
-<td>できた</td>
-<td>60</td>
+<td data-label="指摘"><div class="cw">決定の記録は要約だけ、全件は Excel</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">60</td>
 </tr>
 <tr>
-<td>「全量は問合せ一覧を参照」の記載</td>
-<td>できた</td>
-<td>61</td>
+<td data-label="指摘"><div class="cw">「全量は問合せ一覧を参照」の記載</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">61</td>
 </tr>
 <tr>
-<td>見積の前提（何画面・何機能分）と承認後の増加の扱い</td>
-<td>できた</td>
-<td>62</td>
+<td data-label="指摘"><div class="cw">見積の前提（何画面・何機能分）と承認後の増加の扱い</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">62</td>
 </tr>
 <tr>
-<td>画面遷移図をシステム要件定義書に入れる</td>
-<td>できた</td>
-<td>63</td>
+<td data-label="指摘"><div class="cw">画面遷移図をシステム要件定義書に入れる</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">63</td>
 </tr>
 <tr>
-<td>メニュー・検索と一覧の画面の抜け</td>
-<td>できた（点検表の中身は 2 章）</td>
-<td>64</td>
+<td data-label="指摘"><div class="cw">メニュー・検索と一覧の画面の抜け</div></td>
+<td data-label="状態">できた（点検表の中身は 2 章）</td>
+<td data-label="番号">64</td>
 </tr>
 <tr>
-<td>機能要件の種類「画面」をやめる</td>
-<td>できた</td>
-<td>65</td>
+<td data-label="指摘"><div class="cw">機能要件の種類「画面」をやめる</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">65</td>
 </tr>
 <tr>
-<td>機能要件を業務単位でまとめる</td>
-<td>できた</td>
-<td>66</td>
+<td data-label="指摘"><div class="cw">機能要件を業務単位でまとめる</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">66</td>
 </tr>
 <tr>
-<td>全成果物に改版履歴</td>
-<td>できた</td>
-<td>67</td>
+<td data-label="指摘"><div class="cw">全成果物に改版履歴</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">67</td>
 </tr>
 <tr>
-<td>冒頭の「この文書について」</td>
-<td>できた</td>
-<td>68</td>
+<td data-label="指摘"><div class="cw">冒頭の「この文書について」</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">68</td>
 </tr>
 <tr>
-<td>システム要件定義書をサブシステムごとに分ける</td>
-<td>できた</td>
-<td>69</td>
+<td data-label="指摘"><div class="cw">システム要件定義書をサブシステムごとに分ける</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">69</td>
 </tr>
 <tr>
-<td>文書どうしの関連の図</td>
-<td>できた</td>
-<td>70</td>
+<td data-label="指摘"><div class="cw">文書どうしの関連の図</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">70</td>
 </tr>
 <tr>
-<td>各文書の「この成果物の位置づけ」</td>
-<td>できた（図の畳み方は 2 章）</td>
-<td>71</td>
+<td data-label="指摘"><div class="cw">各文書の「この成果物の位置づけ」</div></td>
+<td data-label="状態">できた（図の畳み方は 2 章）</td>
+<td data-label="番号">71</td>
 </tr>
 <tr>
-<td>WBS の Excel の様式・集計・L5・フェーズ別のシート</td>
-<td>できた（左の表の幅は 2 章）</td>
-<td>72〜75</td>
+<td data-label="指摘"><div class="cw">WBS の Excel の様式・集計・L5・フェーズ別のシート</div></td>
+<td data-label="状態">できた（左の表の幅は 2 章）</td>
+<td data-label="番号">72〜75</td>
 </tr>
 <tr>
-<td>目次を 3 階層に</td>
-<td>できた</td>
-<td>76</td>
+<td data-label="指摘"><div class="cw">目次を 3 階層に</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">76</td>
 </tr>
 <tr>
-<td>PJ 計画書の運営の章</td>
-<td>できた</td>
-<td>77</td>
+<td data-label="指摘"><div class="cw">PJ 計画書の運営の章</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">77</td>
 </tr>
 <tr>
-<td>PJ 計画書の最初に受託側の目標と達成基準</td>
-<td>できた</td>
-<td>78</td>
+<td data-label="指摘"><div class="cw">PJ 計画書の最初に受託側の目標と達成基準</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">78</td>
 </tr>
 <tr>
-<td>頁を表だけ・絵だけにしない</td>
-<td>できた</td>
-<td>79</td>
+<td data-label="指摘"><div class="cw">頁を表だけ・絵だけにしない</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">79</td>
 </tr>
 <tr>
-<td>PJ 計画書の文書管理の章</td>
-<td>できた</td>
-<td>80</td>
+<td data-label="指摘"><div class="cw">PJ 計画書の文書管理の章</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">80</td>
 </tr>
 <tr>
-<td>見積の単金と作業日数のモード</td>
-<td>できた（算出と計画の差は 2 章）</td>
-<td>27</td>
+<td data-label="指摘"><div class="cw">見積の単金と作業日数のモード</div></td>
+<td data-label="状態">できた（算出と計画の差は 2 章）</td>
+<td data-label="番号">27</td>
 </tr>
 <tr>
-<td>基本設計を一覧と個別の設計書に分ける</td>
-<td>できた</td>
-<td>82</td>
+<td data-label="指摘"><div class="cw">基本設計を一覧と個別の設計書に分ける</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">82</td>
 </tr>
 <tr>
-<td>総合テスト計画・結合テスト仕様書・単体テスト仕様書</td>
-<td>できた</td>
-<td>83</td>
+<td data-label="指摘"><div class="cw">総合テスト計画・結合テスト仕様書・単体テスト仕様書</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">83</td>
 </tr>
 <tr>
-<td>移行計画</td>
-<td>できた</td>
-<td>84</td>
+<td data-label="指摘"><div class="cw">移行計画</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">84</td>
 </tr>
 <tr>
-<td>設計以降の WBS を設計の単位で細かくする</td>
-<td>一部（粗い行の扱いは 2 章）</td>
-<td>85</td>
+<td data-label="指摘"><div class="cw">設計以降の WBS を設計の単位で細かくする</div></td>
+<td data-label="状態">一部（粗い行の扱いは 2 章）</td>
+<td data-label="番号">85</td>
 </tr>
 <tr>
-<td>WBS・課題・リスク・障害を Issue × Projects で管理</td>
-<td>未着手（障害管理の設計の案だけ。4 章）</td>
-<td>86</td>
+<td data-label="指摘"><div class="cw">WBS・課題・リスク・障害を Issue × Projects で管理</div></td>
+<td data-label="状態">未着手（障害管理の設計の案だけ。4 章）</td>
+<td data-label="番号">86</td>
 </tr>
 <tr>
-<td>インフラ方針書・インフラ設計書・デプロイのモード・道具の確かめ（AWS・Vercel・Neon の CLI）</td>
-<td>できた</td>
-<td>88〜90</td>
+<td data-label="指摘"><div class="cw">インフラ方針書・インフラ設計書・デプロイのモード・道具の確かめ（AWS・Vercel・Neon の CLI）</div></td>
+<td data-label="状態">できた</td>
+<td data-label="番号">88〜90</td>
 </tr>
 <tr>
-<td>基本設計を 1 業務（受注・在庫・○○マスタ）でまとめ、1 件 1 ファイルは詳細設計書にする</td>
-<td>作業中（0.3.0 の後に入れる）</td>
-<td>91</td>
+<td data-label="指摘"><div class="cw">基本設計を 1 業務（受注・在庫・○○マスタ）でまとめ、1 件 1 ファイルは詳細設計書にする</div></td>
+<td data-label="状態">作業中（0.3.0 の後に入れる）</td>
+<td data-label="番号">91</td>
 </tr>
 <tr>
-<td>概念データモデル（要件定義）・論理 ER（基本設計）・物理 ER とテーブル定義（詳細設計）</td>
-<td>作業中（0.3.0 の後に入れる）</td>
-<td>92</td>
+<td data-label="指摘"><div class="cw">概念データモデル（要件定義）・論理 ER（基本設計）・物理 ER とテーブル定義（詳細設計）</div></td>
+<td data-label="状態">作業中（0.3.0 の後に入れる）</td>
+<td data-label="番号">92</td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-2-判断してほしいこと">2. 判断してほしいこと</h2>
 <h3 id="s-2-1-見積-規模からの算出と計画の差">2.1 見積: 規模からの算出と計画の差</h3>
 <ul>
@@ -478,9 +526,9 @@ main{min-width:0}
 <li>決定の記録の要約には、影響の広い上位 5 件を出す</li>
 <li>改版の記録に作成者の列は持たない（版・日付・変更の概要・承認者）</li>
 <li>サブシステムに分けるとき、共通の部分は全体の版に置き、全体の版の先頭に 0 章「サブシステムの構成」を足す（既存の章の番号は変えない）</li>
-<li>新しい道具（取り込み・見積の算出）は案件の入口の <code>/pj</code> に足さず、直接起動する</li>
+<li>新しい道具（取り込み・見積の算出）は案件の入口の <code class="cc nw">/pj</code> に足さず、直接起動する</li>
 <li>試しの案件では、大日程の下の段と詳細な WBS が二重になる警告 8 件を残した（汎用版の説明書きが矛盾しているので、汎用版の側で決めたい）</li>
-<li>WBS の総合テストの行に短い名前を使うため、業務要件・非機能要件・観点に任意の <code>label</code>（20 字まで）を足しました。業務要件に <code>label</code> を書くと、業務要件を描く図の箱にも短い名前が出ます</li>
+<li>WBS の総合テストの行に短い名前を使うため、業務要件・非機能要件・観点に任意の <code class="nw">label</code>（20 字まで）を足しました。業務要件に <code class="nw">label</code> を書くと、業務要件を描く図の箱にも短い名前が出ます</li>
 <li>試しの案件で、業務「全体」の名前を短くした（スマホの幅で絞り込みの選択がはみ出すため。本来の直しは汎用版の画面の作りの側）</li>
 </ul>
 <h2 id="s-4-次の検討">4. 次の検討</h2>
@@ -500,6 +548,7 @@ main{min-width:0}
 <li><strong>入れ方</strong>: 段階 0（決め事）は PJ 計画書の承認まで、最小の形は結合テストの開始まで。AI の修正は試しで安定してから</li>
 </ul>
 <p>設計の案には、決めることが 18 件あります。急ぐのは次の 3 件です。</p>
+<div class="tbl stack">
 <table>
 <thead>
 <tr>
@@ -510,22 +559,23 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>何を障害とするか</td>
-<td>確定したものの誤りだけ</td>
-<td>数え方の前提で、後から変えると集計が前後で比べられない</td>
+<td data-label="決めること">何を障害とするか</td>
+<td data-label="推奨"><div class="cw">確定したものの誤りだけ</div></td>
+<td data-label="急ぐ理由"><div class="cw">数え方の前提で、後から変えると集計が前後で比べられない</div></td>
 </tr>
 <tr>
-<td>Project の持ち主とトークン</td>
-<td>組織へ移す予定があれば最初から組織の Project と GitHub App</td>
-<td>後で持ち主を変えると作り直しになる見込み（未確認）</td>
+<td data-label="決めること">Project の持ち主とトークン</td>
+<td data-label="推奨"><div class="cw">組織へ移す予定があれば最初から組織の Project と GitHub App</div></td>
+<td data-label="急ぐ理由"><div class="cw">後で持ち主を変えると作り直しになる見込み（未確認）</div></td>
 </tr>
 <tr>
-<td>全体テスト計画書と障害管理表の ID</td>
-<td>T の番号（T11・T12）にし、判定の基準は全体テスト計画書に置く</td>
-<td>ID を空けて待っている</td>
+<td data-label="決めること">全体テスト計画書と障害管理表の ID</td>
+<td data-label="推奨"><div class="cw">T の番号（T11・T12）にし、判定の基準は全体テスト計画書に置く</div></td>
+<td data-label="急ぐ理由"><div class="cw">ID を空けて待っている</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-5-確かめていないこと">5. 確かめていないこと</h2>
 <ul>
 <li>本物の PowerPoint・Excel で、今夜の変更の後の文書を開いていない（LibreOffice と Chromium で見ただけ）。Excel の 2 色の塗りと列のグループの見え方も同じ</li>
@@ -626,12 +676,17 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
 // 折りたたみ（details）の中を指すアンカーで来たら開く
 (function () {
   function openTarget() {
-    var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (el && el.tagName === 'DETAILS') { el.open = true; el.scrollIntoView(); }
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
   }
   window.addEventListener('hashchange', openTarget);
   openTarget();
 })();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
 </script>
 </body>
 </html>

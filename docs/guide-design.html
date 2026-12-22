@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>設計チーム — GrowthNow ハーネス</title>
 <style>
-:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
-@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
 *{box-sizing:border-box}
-html{font-size:16px}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
-a{color:var(--accent)}
-a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
 .side{position:sticky;top:1.5rem;align-self:start;min-width:0}
-nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav{font-size:.875rem;line-height:1.55;border-left:3px solid var(--accent);padding-left:1rem;max-height:calc(100vh - 8rem);overflow-y:auto}
 .search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
 .search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
 .search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
@@ -30,38 +32,78 @@ nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);paddin
 .search-head{display:block;font-weight:700;color:var(--accent)}
 .search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
 .search mark{background:var(--mark);color:inherit;font-weight:700}
-details{margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
 summary{cursor:pointer;font-weight:700}
 nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
 nav ul{list-style:none;margin:0;padding:0}
-nav li{margin:.35rem 0}
+nav li{margin:.3rem 0}
+nav ul ul{padding-left:.9rem;font-size:.8125rem}
 nav a{text-decoration:none;color:var(--text)}
+nav ul ul a{color:var(--muted)}
 nav a:hover{color:var(--accent)}
-main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
-main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
-main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
-p,li{max-width:40em}
-table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+main{min-width:0}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
 th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
-th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
-code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
 pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
-pre code{background:none;padding:0}
+pre code{background:none;padding:0;overflow-wrap:normal}
 blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
 .meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
 .docs{list-style:none;padding:0}
 .docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
 .docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
 .docs p{margin:.25rem 0 0;color:var(--muted)}
-main{min-width:0}
-@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}.side{position:static}.search-panel{width:100%}}
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
-/* 狭い画面では、入口の表（runbook）と各頁の早見の表だけを詰めて、右端の列が隠れないようにする */
-@media (max-width:52rem){
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table){font-size:.8125rem}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) :is(th,td){padding:.4rem .35rem;white-space:normal}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) code{overflow-wrap:anywhere}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding:1.25rem 1rem 4rem}.side{position:static}.search-panel{width:100%}nav{max-height:none}nav ul ul{display:none}}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
 }
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
@@ -75,7 +117,7 @@ main{min-width:0}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
 .term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
 .term code{background:none;padding:0;color:inherit;font-size:inherit}
-.term .ln{display:block;white-space:pre}
+.term .ln,.file .ln{display:block;white-space:pre}
 .term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
 .term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
 .term .cont{padding-left:1.15em}
@@ -118,7 +160,8 @@ main{min-width:0}
 <main>
 <h1 id="s-設計チーム">設計チーム</h1>
 <p>設計チームは、要件の原本を読んで、技術スタックの確定・基本設計・詳細設計・テストの仕様・AI が読む設計書を作る。この頁は、そのチームの手順と、問合せの回答が来たときの改訂の手順をまとめる。</p>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>項目</th>
@@ -144,16 +187,18 @@ main{min-width:0}
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-このチームでできること">このチームでできること</h2>
 <ul>
 <li>要件の原本を読み、技術スタックを確定し、業務ごとの基本設計書と一覧・詳細設計書を作る</li>
 <li>結合テストのシナリオ・単体テスト仕様・AI が読む設計書（Gherkin・エンティティ・API・画面・決定表）を作る</li>
 <li>インフラ設計を作る（インフラのリポジトリが写す唯一の原本）</li>
 <li>テストの点検（要件と設計の部品が、どのテストで確かめられるかの抜け）を機械で見る</li>
-<li>承認（<code>spec-release</code>、タグ <code>spec/vN</code>）で仕様書を凍結する。feature ごとの部分の凍結もできる</li>
+<li>承認（<code class="nw">spec-release</code>、タグ <code class="nw">spec/vN</code>）で仕様書を凍結する。feature ごとの部分の凍結もできる</li>
 </ul>
 <h2 id="s-PM-が見る要点">PM が見る要点</h2>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>見る点</th>
@@ -163,19 +208,21 @@ main{min-width:0}
 <tbody>
 <tr>
 <td>いつ回すか</td>
-<td>要件定義が一通りできた後（<code>/pj --until design</code>）。回答・議事録が来たら改訂</td>
+<td><div class="cw">要件定義が一通りできた後（<code class="cc nw">/pj --until design</code>）。回答・議事録が来たら改訂</div></td>
 </tr>
 <tr>
 <td>次へ進む条件</td>
-<td><code>spec_check --release spec</code> が通り、人が承認して仕様書を凍結する（タグ <code>spec/vN</code>）</td>
+<td><div class="cw"><code class="nw">spec_check --release spec</code> が通り、人が承認して仕様書を凍結する（タグ <code class="nw">spec/vN</code>）</div></td>
 </tr>
 <tr>
 <td>PM が判断する所</td>
-<td>0.85 未満で残った観点・設計の未決・凍結の範囲（全部か feature ごとか）・WBS の行の削除と移動</td>
+<td><div class="cw">0.85 未満で残った観点・設計の未決・凍結の範囲（全部か feature ごとか）・WBS の行の削除と移動</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-担当者の早見表">担当者の早見表</h2>
+<div class="tbl stack">
 <table>
 <thead>
 <tr>
@@ -186,49 +233,51 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>設計を回す</td>
-<td><code>/pj --until design</code></td>
-<td><a href="#s-設計">設計</a></td>
+<td data-label="やりたいこと">設計を回す</td>
+<td data-label="コマンド・操作"><code class="cc nw">/pj --until design</code></td>
+<td data-label="この頁の節"><a href="#s-設計">設計</a></td>
 </tr>
 <tr>
-<td>テストの抜けを確かめる</td>
-<td><code>uv run python tools/test_trace.py --gaps</code></td>
-<td><a href="#s-設計">設計</a></td>
+<td data-label="やりたいこと">テストの抜けを確かめる</td>
+<td data-label="コマンド・操作"><code>uv run python tools/test_trace.py --gaps</code></td>
+<td data-label="この頁の節"><a href="#s-設計">設計</a></td>
 </tr>
 <tr>
-<td>仕様書を凍結する</td>
-<td><code>gh workflow run spec-release -f version=1</code></td>
-<td><a href="#s-設計">設計</a></td>
+<td data-label="やりたいこと">仕様書を凍結する</td>
+<td data-label="コマンド・操作"><code>gh workflow run spec-release -f version=1</code></td>
+<td data-label="この頁の節"><a href="#s-設計">設計</a></td>
 </tr>
 <tr>
-<td>一部の feature だけ凍結する</td>
-<td>上に <code>-f features="order shipment"</code> を足す</td>
-<td><a href="#s-設計">設計</a></td>
+<td data-label="やりたいこと">一部の feature だけ凍結する</td>
+<td data-label="コマンド・操作">上に <code class="nw">-f features="order shipment"</code> を足す</td>
+<td data-label="この頁の節"><a href="#s-設計">設計</a></td>
 </tr>
 <tr>
-<td>回答・議事録を受けて直す</td>
-<td><code>/pj --mode 改訂 --input {ファイル}</code></td>
-<td><a href="#s-2-回目以降-改訂">2 回目以降（改訂）</a></td>
+<td data-label="やりたいこと">回答・議事録を受けて直す</td>
+<td data-label="コマンド・操作"><code class="cc nw">/pj --mode 改訂 --input {ファイル}</code></td>
+<td data-label="この頁の節"><a href="#s-2-回目以降-改訂">2 回目以降（改訂）</a></td>
 </tr>
 <tr>
-<td>影響の範囲を調べる</td>
-<td><code>uv run python tools/impact.py --ids FN-012</code></td>
-<td><a href="#s-2-回目以降-改訂">2 回目以降（改訂）</a></td>
+<td data-label="やりたいこと">影響の範囲を調べる</td>
+<td data-label="コマンド・操作"><code>uv run python tools/impact.py --ids FN-012</code></td>
+<td data-label="この頁の節"><a href="#s-2-回目以降-改訂">2 回目以降（改訂）</a></td>
 </tr>
 <tr>
-<td>特定の成果物の見た目を直す</td>
-<td><code>/doc-talk DOC-D01</code></td>
-<td><a href="./guide-req.html#s-文書の壁打ち-doc-talk">要件定義チームの「文書の壁打ち」</a></td>
+<td data-label="やりたいこと">特定の成果物の見た目を直す</td>
+<td data-label="コマンド・操作"><code class="cc nw">/doc-talk DOC-D01</code></td>
+<td data-label="この頁の節"><a href="./guide-req.html#s-文書の壁打ち-doc-talk">要件定義チームの「文書の壁打ち」</a></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-チームの構成図">チームの構成図</h2>
-<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 12・Skill 9・hooks 9・道具 16。拾った元は、案件のリポジトリの雛形（<code>payload/</code>・<code>payload-infra/</code>）の <code>.claude/skills/</code>・<code>.claude/agents/</code>・<code>.claude/hooks/</code>・<code>tools/</code>。</p>
+<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 12・Skill 9・hooks 9・道具 16。拾った元は、案件のリポジトリの雛形（<code class="nw">payload/</code>・<code class="nw">payload-infra/</code>）の <code class="nw">.claude/skills/</code>・<code class="nw">.claude/agents/</code>・<code class="nw">.claude/hooks/</code>・<code class="nw">tools/</code>。</p>
 <p class="fig"><a href="./img/team-design.svg"><img src="./img/team-design.svg" alt="設計チームの構成の図" style="width:100%;height:auto"></a></p>
 
 <p>色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。</p>
 <h2 id="s-入口のコマンド">入口のコマンド</h2>
-<table>
+<div class="tbl stack">
+<table class="n2">
 <thead>
 <tr>
 <th>コマンド</th>
@@ -238,30 +287,32 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td><code>/pj --until design</code></td>
-<td>初回</td>
-<td>設計まで回す</td>
+<td data-label="コマンド"><code class="cc nw">/pj --until design</code></td>
+<td data-label="いつ">初回</td>
+<td data-label="備考"><div class="cw">設計まで回す</div></td>
 </tr>
 <tr>
-<td><code>/design-team</code></td>
-<td>直接起動</td>
-<td>設計チームを編成する。ふだんは <code>/pj</code> から</td>
+<td data-label="コマンド"><code class="cc nw">/design-team</code></td>
+<td data-label="いつ">直接起動</td>
+<td data-label="備考"><div class="cw">設計チームを編成する。ふだんは <code class="cc nw">/pj</code> から</div></td>
 </tr>
 <tr>
-<td><code>/pj --mode 改訂</code></td>
-<td>改訂</td>
-<td>回答・議事録が来たとき（下の「2 回目以降（改訂）」）</td>
+<td data-label="コマンド"><code class="cc nw">/pj --mode 改訂</code></td>
+<td data-label="いつ">改訂</td>
+<td data-label="備考"><div class="cw">回答・議事録が来たとき（下の「2 回目以降（改訂）」）</div></td>
 </tr>
 <tr>
-<td><code>gh workflow run spec-release</code></td>
-<td>承認</td>
-<td>仕様書を凍結する</td>
+<td data-label="コマンド"><code class="nw">gh workflow run spec-release</code></td>
+<td data-label="いつ">承認</td>
+<td data-label="備考"><div class="cw">仕様書を凍結する</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-段と担当">段と担当</h2>
-<p>この手順書は、設計チームの段と担当の表を持っていなかった。段・担当の定義は Skill <code>/design-team</code>（<code>payload/.claude/skills/design-team/SKILL.md</code>）にある。ここに写していない（確かめていない）。技術スタックの確定は <code>system-architect</code>（<a href="./harness-design.html">ハーネスの設計 7</a>）、インフラ設計は <code>infra-planner</code>（下の表）が受け持つ。</p>
+<p>この手順書は、設計チームの段と担当の表を持っていなかった。段・担当の定義は Skill <code class="cc nw">/design-team</code>（<code>payload/.claude/skills/design-team/SKILL.md</code>）にある。ここに写していない（確かめていない）。技術スタックの確定は <code class="nw">system-architect</code>（<a href="./harness-design.html">ハーネスの設計 7</a>）、インフラ設計は <code class="nw">infra-planner</code>（下の表）が受け持つ。</p>
 <h2 id="s-作る成果物">作る成果物</h2>
+<div class="tbl stack">
 <table>
 <thead>
 <tr>
@@ -271,28 +322,30 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>方式・確定した技術スタック</td>
-<td><code>docs/02-design/00-architecture/</code></td>
+<td><div class="cw xl">方式・確定した技術スタック</div></td>
+<td><div class="cw xl"><code>docs/02-design/00-architecture/</code></div></td>
 </tr>
 <tr>
-<td>機能・バッチ・画面・帳票・外部 IF・CRUD・モジュール</td>
-<td><code>docs/02-design/01-functions/</code>〜<code>05-modules/</code></td>
+<td><div class="cw xl">機能・バッチ・画面・帳票・外部 IF・CRUD・モジュール</div></td>
+<td><div class="cw xl"><code class="nw">docs/02-design/01-functions/</code>〜<code class="nw">05-modules/</code></div></td>
 </tr>
 <tr>
-<td>AI が読む設計書（エンティティ・API・画面・決定表）</td>
-<td><code>specs/design/main/</code></td>
+<td><div class="cw xl">AI が読む設計書（エンティティ・API・画面・決定表）</div></td>
+<td><div class="cw xl"><code class="nw">specs/design/main/</code></div></td>
 </tr>
 <tr>
-<td>シナリオ（Gherkin）と単体テスト仕様</td>
-<td><code>specs/features/</code>・<code>specs/unit/</code></td>
+<td><div class="cw xl">シナリオ（Gherkin）と単体テスト仕様</div></td>
+<td><div class="cw xl"><code class="nw">specs/features/</code>・<code class="nw">specs/unit/</code></div></td>
 </tr>
 <tr>
-<td>インフラ設計（<code>infra-planner</code>。環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積）</td>
-<td><code>docs/02-design/07-infra/infra-design.yaml</code> → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12（<code>deliverables/60-infra/</code>）</td>
+<td><div class="cw xl">インフラ設計（<code class="nw">infra-planner</code>。環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積）</div></td>
+<td><div class="cw xl"><code>docs/02-design/07-infra/infra-design.yaml</code> → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12（<code class="nw">deliverables/60-infra/</code>）</div></td>
 </tr>
 </tbody>
 </table>
-<p>文書（<code>deliverables/</code>）では、次を作る。</p>
+</div>
+<p>文書（<code class="nw">deliverables/</code>）では、次を作る。</p>
+<div class="tbl stack">
 <table>
 <thead>
 <tr>
@@ -302,55 +355,57 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td><code>DOC-D01</code></td>
-<td>方式設計書</td>
+<td><code class="nw">DOC-D01</code></td>
+<td><div class="cw">方式設計書</div></td>
 </tr>
 <tr>
-<td><code>DOC-D02</code></td>
-<td>モジュール設計書（詳細設計）</td>
+<td><code class="nw">DOC-D02</code></td>
+<td><div class="cw">モジュール設計書（詳細設計）</div></td>
 </tr>
 <tr>
-<td><code>DOC-D03</code></td>
-<td>基本設計書（業務ごとに 1 ファイル。HTML は業務の一覧）</td>
+<td><code class="nw">DOC-D03</code></td>
+<td><div class="cw">基本設計書（業務ごとに 1 ファイル。HTML は業務の一覧）</div></td>
 </tr>
 <tr>
-<td><code>DOC-D11</code>〜<code>DOC-D18</code></td>
-<td>機能一覧・バッチ一覧・画面一覧・帳票一覧・外部 IF 一覧・API 一覧・エンティティ一覧・CRUD マトリックス</td>
+<td><code class="nw">DOC-D11</code>〜<code class="nw">DOC-D18</code></td>
+<td><div class="cw">機能一覧・バッチ一覧・画面一覧・帳票一覧・外部 IF 一覧・API 一覧・エンティティ一覧・CRUD マトリックス</div></td>
 </tr>
 <tr>
-<td><code>DOC-D19</code></td>
-<td>テーブル一覧</td>
+<td><code class="nw">DOC-D19</code></td>
+<td><div class="cw">テーブル一覧</div></td>
 </tr>
 <tr>
-<td><code>DOC-D21</code>〜<code>DOC-D26</code></td>
-<td>機能・バッチ・画面・帳票・IF の詳細設計書・テーブル定義書（1 件 1 ファイル）</td>
+<td><code class="nw">DOC-D21</code>〜<code class="nw">DOC-D26</code></td>
+<td><div class="cw">機能・バッチ・画面・帳票・IF の詳細設計書・テーブル定義書（1 件 1 ファイル）</div></td>
 </tr>
 <tr>
-<td><code>DOC-T03</code></td>
-<td>結合テスト仕様書</td>
+<td><code class="nw">DOC-T03</code></td>
+<td><div class="cw">結合テスト仕様書</div></td>
 </tr>
 <tr>
 <td>単体テスト仕様書</td>
-<td>1 機能 1 ファイル（<code>DOC-T04</code>）</td>
+<td><div class="cw">1 機能 1 ファイル（<code class="nw">DOC-T04</code>）</div></td>
 </tr>
 <tr>
-<td><code>DOC-I02</code>・<code>DOC-I11</code>・<code>DOC-I12</code></td>
-<td>インフラ設計書・環境一覧・パラメータシート</td>
+<td><code class="nw">DOC-I02</code>・<code class="nw">DOC-I11</code>・<code class="nw">DOC-I12</code></td>
+<td><div class="cw">インフラ設計書・環境一覧・パラメータシート</div></td>
 </tr>
 <tr>
-<td><code>DOC-D04</code>・<code>DOC-D10</code>・<code>DOC-D27</code></td>
-<td>移行設計書・データ移行の対応表・移行ツール詳細設計書（<a href="./guide-migration.html">マイグレーションチーム</a>と関係する）</td>
+<td><code class="nw">DOC-D04</code>・<code class="nw">DOC-D10</code>・<code class="nw">DOC-D27</code></td>
+<td><div class="cw">移行設計書・データ移行の対応表・移行ツール詳細設計書（<a href="./guide-migration.html">マイグレーションチーム</a>と関係する）</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-手順">手順</h2>
 <h3 id="s-設計">設計</h3>
-<p><code>/pj</code> を起動し、範囲を「設計まで」にする。設計チームは要件の原本をそのまま読み、入口で要件定義が一通りできているかを確かめる（<a href="./guide-req.html">要件定義チーム</a>の「要件定義が一通りできたかの確かめ」）。読んだコミットは実行の記録（<code>docs/00-project/runs/*-design.yaml</code> の <code>read_versions.req</code>）に残る。設計の途中で要件の直しが要ると分かったら、要件の原本を直す（か要件定義のリードに渡す）。設計に響く行は <code>impact.py</code> が前回読んだコミットからの差で出す。</p>
+<p><code class="cc nw">/pj</code> を起動し、範囲を「設計まで」にする。設計チームは要件の原本をそのまま読み、入口で要件定義が一通りできているかを確かめる（<a href="./guide-req.html">要件定義チーム</a>の「要件定義が一通りできたかの確かめ」）。読んだコミットは実行の記録（<code>docs/00-project/runs/*-design.yaml</code> の <code class="nw">read_versions.req</code>）に残る。設計の途中で要件の直しが要ると分かったら、要件の原本を直す（か要件定義のリードに渡す）。設計に響く行は <code class="nw">impact.py</code> が前回読んだコミットからの差で出す。</p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --until design">/pj --until design</span></code></pre></figure>
 
-<p>インフラ設計は<strong>インフラの値を決める唯一の原本</strong>。インフラのリポジトリの <code>infra-architect</code> はこれを写して <code>infra.yaml</code> と IaC にする（二重に設計しない）。設計の承認（<code>spec_check --release spec</code>）では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる。要件の承認（<code>--release req</code>）では、クラウドの構成図の原本（方針の構成の要素と通信の流れ）が無いと I4 のエラーになる（2026-12-21）。</p>
+<p>インフラ設計は<strong>インフラの値を決める唯一の原本</strong>。インフラのリポジトリの <code class="nw">infra-architect</code> はこれを写して <code class="nw">infra.yaml</code> と IaC にする（二重に設計しない）。設計の承認（<code class="nw">spec_check --release spec</code>）では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる。要件の承認（<code class="nw">--release req</code>）では、クラウドの構成図の原本（方針の構成の要素と通信の流れ）が無いと I4 のエラーになる（2026-12-21）。</p>
 <p><strong>テストの点検</strong>（2026-12-21 オーナー指摘「テストも同様だよ！」）。要件と設計の部品が、どのテストで確かめられるかを部品の ID でつなぎ、抜けと書き方を見る。設計の側の点検（要件 → 設計の部品の落とし込み・実装できるか）とは別の表で、部品の ID（機能・画面・API・バッチ・外部 IF・エンティティ・決定表）でつなぐ。</p>
-<table>
+<div class="tbl stack">
+<table class="n4">
 <thead>
 <tr>
 <th>見ること</th>
@@ -361,37 +416,38 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>確かめるテストの段がある</td>
-<td>機能・画面・API・バッチ（結合テスト）、機能（単体テスト。仕様を書き始めた後）、業務ルールのある業務要件（総合テストの観点）、業務の状態の移り（どれか）</td>
-<td>結合テストのシナリオの <code>fn</code>・<code>screens</code>・<code>apis</code>・<code>batches</code>、単体テストの <code>fn</code>・<code>from</code>、観点の <code>req</code></td>
-<td>TC1</td>
+<td data-label="見ること">確かめるテストの段がある</td>
+<td data-label="確かめる対象"><div class="cw xl">機能・画面・API・バッチ（結合テスト）、機能（単体テスト。仕様を書き始めた後）、業務ルールのある業務要件（総合テストの観点）、業務の状態の移り（どれか）</div></td>
+<td data-label="見る所"><div class="cw">結合テストのシナリオの <code class="nw">fn</code>・<code class="nw">screens</code>・<code class="nw">apis</code>・<code class="nw">batches</code>、単体テストの <code class="nw">fn</code>・<code class="nw">from</code>、観点の <code class="nw">req</code></div></td>
+<td data-label="検査">TC1</td>
 </tr>
 <tr>
-<td>異常系と境界値がある</td>
-<td>入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの（設計の CRUD・項目の範囲・決定表の大小・バッチと外部 IF の失敗の扱い・方式の横断から導く）と、機能のエラーのコード</td>
-<td>パターンとケースの観点の種類（<code>aspect</code>）・<code>error</code></td>
-<td>TC2</td>
+<td data-label="見ること">異常系と境界値がある</td>
+<td data-label="確かめる対象"><div class="cw xl">入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの（設計の CRUD・項目の範囲・決定表の大小・バッチと外部 IF の失敗の扱い・方式の横断から導く）と、機能のエラーのコード</div></td>
+<td data-label="見る所"><div class="cw">パターンとケースの観点の種類（<code class="nw">aspect</code>）・<code class="nw">error</code></div></td>
+<td data-label="検査">TC2</td>
 </tr>
 <tr>
-<td>そのまま実行できる</td>
-<td>前提のデータ・入力の値・期待する結果（画面の表示・データの状態・外への送り）・合否の基準・単体テストの呼ぶ所</td>
-<td>パターン・ケース・観点</td>
-<td>TC3</td>
+<td data-label="見ること">そのまま実行できる</td>
+<td data-label="確かめる対象"><div class="cw xl">前提のデータ・入力の値・期待する結果（画面の表示・データの状態・外への送り）・合否の基準・単体テストの呼ぶ所</div></td>
+<td data-label="見る所"><div class="cw">パターン・ケース・観点</div></td>
+<td data-label="検査">TC3</td>
 </tr>
 </tbody>
 </table>
-<p><code>uv run python tools/test_trace.py</code> が確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）を出す。<code>--gaps</code> で足りない行だけ、<code>--check</code> で TC1〜TC6 だけを、<code>--pending</code> で回答待ちのテストの一覧を出す。TC1〜TC3 は警告で、設計の承認（<code>spec_check --release spec</code>）ではエラーになる。TC4〜TC6（回答待ちの印・同じ規則の期待値の食い違い・設計に無い動きの期待）は警告のまま。点検表 <code>templates/checklists/test-design.yaml</code> のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。</p>
-<p>承認は <code>spec-release</code>（タグ <code>spec/vN</code>）。これで仕様書が凍結される。</p>
-<p><strong>設計と実装を重ねる日程では、feature ごとに先に凍結してよい（部分の凍結）</strong>。<code>spec-release</code> の入力 <code>features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。版は積み上げで、タグの本文の <code>features:</code> 行に凍結済みの feature が残る。実装のループは自分の feature が凍結済みの版しか読まず、無ければ止まる。</p>
+</div>
+<p><code>uv run python tools/test_trace.py</code> が確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）を出す。<code class="nw">--gaps</code> で足りない行だけ、<code class="nw">--check</code> で TC1〜TC6 だけを、<code class="nw">--pending</code> で回答待ちのテストの一覧を出す。TC1〜TC3 は警告で、設計の承認（<code class="nw">spec_check --release spec</code>）ではエラーになる。TC4〜TC6（回答待ちの印・同じ規則の期待値の食い違い・設計に無い動きの期待）は警告のまま。点検表 <code>templates/checklists/test-design.yaml</code> のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。</p>
+<p>承認は <code class="nw">spec-release</code>（タグ <code class="nw">spec/vN</code>）。これで仕様書が凍結される。</p>
+<p><strong>設計と実装を重ねる日程では、feature ごとに先に凍結してよい（部分の凍結）</strong>。<code class="nw">spec-release</code> の入力 <code class="nw">features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。版は積み上げで、タグの本文の <code class="nw">features:</code> 行に凍結済みの feature が残る。実装のループは自分の feature が凍結済みの版しか読まず、無ければ止まる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre></figure>
 
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span></code></pre></figure>
 
 <h3 id="s-2-回目以降-改訂">2 回目以降（改訂）</h3>
-<p>問合せの回答・議事録・上流の版の更新が来たら、<code>/pj</code> の入口で「改訂」を選び、回答のファイル（Excel）か議事録のパスを渡す。</p>
+<p>問合せの回答・議事録・上流の版の更新が来たら、<code class="cc nw">/pj</code> の入口で「改訂」を選び、回答のファイル（Excel）か議事録のパスを渡す。</p>
 <ol>
-<li>回答から決定の記録（<code>docs/00-project/decisions.yaml</code>、<code>DC-NNN</code>）を起こす</li>
-<li><code>tools/impact.py</code> で、変わった ID と影響する範囲を出す</li>
+<li>回答から決定の記録（<code>docs/00-project/decisions.yaml</code>、<code class="nw">DC-NNN</code>）を起こす</li>
+<li><code class="nw">tools/impact.py</code> で、変わった ID と影響する範囲を出す</li>
 <li>影響する範囲のチームだけを、要件 → 設計 → テスト → 実装 → インフラの順に回す</li>
 </ol>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --mode 改訂 --input {問合せの回答のファイル}.xlsx">/pj --mode 改訂 --input <span class="ph">{問合せの回答のファイル}</span>.xlsx</span></code></pre></figure>
@@ -399,10 +455,11 @@ main{min-width:0}
 <p>影響の範囲は、手元でも出せる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/impact.py">uv run python tools/impact.py                        <span class="cm"> # 前回の設計チームが読んだ要件の版から何が変わり、どこに響くか</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --from req/v1">uv run python tools/impact.py --from req/v1          <span class="cm"> # タグかコミットを指定して比べる</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --ids FN-012 --json">uv run python tools/impact.py --ids FN-012 --json    <span class="cm"> # 指定した ID から下流をたどる</span></span></code></pre></figure>
 
-<p>「FN-012 の扱いはいつ誰が何を根拠に決めたか」は、FN-012 の <code>decided_by</code> → DC → DC の <code>basis</code>（問合せの回答）の順にたどれる。</p>
+<p>「FN-012 の扱いはいつ誰が何を根拠に決めたか」は、FN-012 の <code class="nw">decided_by</code> → DC → DC の <code class="nw">basis</code>（問合せの回答）の順にたどれる。</p>
 <h2 id="s-見本">見本</h2>
-<p>見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ <code>req/2026-12-19-medical-sales</code>、設計はブランチ <code>design/2026-12-21-first</code> にある。</p>
-<table>
+<p>見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ <code class="nw">req/2026-12-19-medical-sales</code>、設計はブランチ <code class="nw">design/2026-12-21-first</code> にある。</p>
+<div class="tbl stack">
+<table class="n1 n3">
 <thead>
 <tr>
 <th>ID</th>
@@ -412,76 +469,77 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td><code>DOC-D01</code></td>
-<td>方式設計書</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
+<td data-label="ID"><code class="nw">DOC-D01</code></td>
+<td data-label="名前">方式設計書</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
 </tr>
 <tr>
-<td><code>DOC-D03</code></td>
-<td>基本設計書（業務の一覧）</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8_%E6%A5%AD%E5%8B%99%E3%81%AE%E4%B8%80%E8%A6%A7.html">HTML</a></td>
+<td data-label="ID"><code class="nw">DOC-D03</code></td>
+<td data-label="名前">基本設計書（業務の一覧）</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8_%E6%A5%AD%E5%8B%99%E3%81%AE%E4%B8%80%E8%A6%A7.html">HTML</a></td>
 </tr>
 <tr>
-<td><code>DOC-D03</code></td>
-<td>基本設計書（受注）</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8/BP-01_%E5%8F%97%E6%B3%A8.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-D03</code></td>
+<td data-label="名前">基本設計書（受注）</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8/BP-01_%E5%8F%97%E6%B3%A8.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-D11</code></td>
-<td>機能一覧</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-D11</code></td>
+<td data-label="名前">機能一覧</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-D13</code></td>
-<td>画面一覧</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-D13</code></td>
+<td data-label="名前">画面一覧</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-D17</code></td>
-<td>エンティティ一覧</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-D17</code></td>
+<td data-label="名前">エンティティ一覧</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-D18</code></td>
-<td>CRUD マトリックス</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-D18</code></td>
+<td data-label="名前">CRUD マトリックス</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-D19</code></td>
-<td>テーブル一覧</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-D19</code></td>
+<td data-label="名前">テーブル一覧</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-D21</code></td>
-<td>機能詳細設計書（受注登録）</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/%E6%A9%9F%E8%83%BD%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/FN-001_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-D21</code></td>
+<td data-label="名前">機能詳細設計書（受注登録）</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/%E6%A9%9F%E8%83%BD%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/FN-001_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-D23</code></td>
-<td>画面詳細設計書（受注登録）</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/%E7%94%BB%E9%9D%A2%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/SC-01_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-D23</code></td>
+<td data-label="名前">画面詳細設計書（受注登録）</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/%E7%94%BB%E9%9D%A2%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/SC-01_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-T03</code></td>
-<td>結合テスト仕様書</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/40-test/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/40-test/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-T03</code></td>
+<td data-label="名前">結合テスト仕様書</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/40-test/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/40-test/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-T04</code></td>
-<td>単体テスト仕様書（受注登録）</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/40-test/%E5%8D%98%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/FN-001_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-T04</code></td>
+<td data-label="名前">単体テスト仕様書（受注登録）</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/40-test/%E5%8D%98%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/FN-001_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-I02</code></td>
-<td>インフラ設計書</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
+<td data-label="ID"><code class="nw">DOC-I02</code></td>
+<td data-label="名前">インフラ設計書</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
 </tr>
 </tbody>
 </table>
-<p>上の表の ID のうち、<code>DOC-D21</code>・<code>DOC-D23</code>・<code>DOC-T04</code> は詳細設計書・単体テスト仕様書の 1 件の見本である。</p>
+</div>
+<p>上の表の ID のうち、<code class="nw">DOC-D21</code>・<code class="nw">DOC-D23</code>・<code class="nw">DOC-T04</code> は詳細設計書・単体テスト仕様書の 1 件の見本である。</p>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
 <ul>
-<li><code>spec-release</code> の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに <code>--release spec</code> が凍結しない feature の分で落ちないか</li>
+<li><code class="nw">spec-release</code> の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに <code class="nw">--release spec</code> が凍結しない feature の分で落ちないか</li>
 <li>設計チームの段と担当の表をこの頁に写していない（Skill の定義が正）</li>
 <li>見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る</li>
 </ul>
@@ -573,12 +631,17 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
 // 折りたたみ（details）の中を指すアンカーで来たら開く
 (function () {
   function openTarget() {
-    var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (el && el.tagName === 'DETAILS') { el.open = true; el.scrollIntoView(); }
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
   }
   window.addEventListener('hashchange', openTarget);
   openTarget();
 })();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
 </script>
 </body>
 </html>

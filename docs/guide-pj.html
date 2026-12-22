@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PJ 管理チーム（未実装。現時点の案） — GrowthNow ハーネス</title>
 <style>
-:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
-@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
 *{box-sizing:border-box}
-html{font-size:16px}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
-a{color:var(--accent)}
-a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
 .side{position:sticky;top:1.5rem;align-self:start;min-width:0}
-nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav{font-size:.875rem;line-height:1.55;border-left:3px solid var(--accent);padding-left:1rem;max-height:calc(100vh - 8rem);overflow-y:auto}
 .search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
 .search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
 .search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
@@ -30,38 +32,78 @@ nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);paddin
 .search-head{display:block;font-weight:700;color:var(--accent)}
 .search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
 .search mark{background:var(--mark);color:inherit;font-weight:700}
-details{margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
 summary{cursor:pointer;font-weight:700}
 nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
 nav ul{list-style:none;margin:0;padding:0}
-nav li{margin:.35rem 0}
+nav li{margin:.3rem 0}
+nav ul ul{padding-left:.9rem;font-size:.8125rem}
 nav a{text-decoration:none;color:var(--text)}
+nav ul ul a{color:var(--muted)}
 nav a:hover{color:var(--accent)}
-main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
-main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
-main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
-p,li{max-width:40em}
-table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+main{min-width:0}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
 th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
-th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
-code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
 pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
-pre code{background:none;padding:0}
+pre code{background:none;padding:0;overflow-wrap:normal}
 blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
 .meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
 .docs{list-style:none;padding:0}
 .docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
 .docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
 .docs p{margin:.25rem 0 0;color:var(--muted)}
-main{min-width:0}
-@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}.side{position:static}.search-panel{width:100%}}
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
-/* 狭い画面では、入口の表（runbook）と各頁の早見の表だけを詰めて、右端の列が隠れないようにする */
-@media (max-width:52rem){
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table){font-size:.8125rem}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) :is(th,td){padding:.4rem .35rem;white-space:normal}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) code{overflow-wrap:anywhere}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding:1.25rem 1rem 4rem}.side{position:static}.search-panel{width:100%}nav{max-height:none}nav ul ul{display:none}}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
 }
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
@@ -75,7 +117,7 @@ main{min-width:0}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
 .term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
 .term code{background:none;padding:0;color:inherit;font-size:inherit}
-.term .ln{display:block;white-space:pre}
+.term .ln,.file .ln{display:block;white-space:pre}
 .term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
 .term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
 .term .cont{padding-left:1.15em}
@@ -118,9 +160,10 @@ main{min-width:0}
 <main>
 <h1 id="s-PJ-管理チーム-未実装-現時点の案">PJ 管理チーム（未実装。現時点の案）</h1>
 <blockquote>
-<p><strong>現時点の案（未実装）。決まったことと決まっていないことを分けて書く。</strong> 今あるのは、見積の算出（<code>/estimate</code>）と、要件定義チームの段 4（PJ 計画・課題とリスク・見積もり）が作る成果物だけである。</p>
+<p><strong>現時点の案（未実装）。決まったことと決まっていないことを分けて書く。</strong> 今あるのは、見積の算出（<code class="cc nw">/estimate</code>）と、要件定義チームの段 4（PJ 計画・課題とリスク・見積もり）が作る成果物だけである。</p>
 </blockquote>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>項目</th>
@@ -146,11 +189,12 @@ main{min-width:0}
 </tr>
 </tbody>
 </table>
+</div>
 <p>この頁は、提案・PJ 計画・WBS と見積・計画の見直しを受け持つ PJ 管理チームの手順である。チームは未実装で、頁の大半は backlog に書かれた案を写したものである。</p>
 <h2 id="s-このチームでできること">このチームでできること</h2>
 <p>今ある（実装済み）:</p>
 <ul>
-<li>見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（<code>/estimate</code>）</li>
+<li>見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（<code class="cc nw">/estimate</code>）</li>
 <li>PJ 計画・課題とリスク・見積もりの原本と文書を、要件定義チームの段 4 が作る（<a href="./guide-req.html">要件定義チームの頁</a>）</li>
 </ul>
 <p>決まっている案（未実装）:</p>
@@ -160,7 +204,8 @@ main{min-width:0}
 <li>計画の見直しと、フェーズ完了の作業（基準を取る・次のフェーズの計画を見直す）を行う</li>
 </ul>
 <h2 id="s-PM-が見る要点">PM が見る要点</h2>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>見る点</th>
@@ -170,19 +215,21 @@ main{min-width:0}
 <tbody>
 <tr>
 <td>いつ回すか</td>
-<td><strong>チームは案（未実装）</strong>。今は、見積を出すときと出し直すときに <code>/estimate</code> を使う</td>
+<td><div class="cw"><strong>チームは案（未実装）</strong>。今は、見積を出すときと出し直すときに <code class="cc nw">/estimate</code> を使う</div></td>
 </tr>
 <tr>
 <td>次へ進む条件</td>
-<td>案（未実装）。PJ 計画書と WBS は、今は要件定義チームの段 4 が作る</td>
+<td><div class="cw">案（未実装）。PJ 計画書と WBS は、今は要件定義チームの段 4 が作る</div></td>
 </tr>
 <tr>
 <td>PM が判断する所</td>
-<td>単金・作業日数・見積の前提（何画面・何機能分か）。客先向けの文書には金額と前提だけを出す</td>
+<td><div class="cw">単金・作業日数・見積の前提（何画面・何機能分か）。客先向けの文書には金額と前提だけを出す</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-担当者の早見表">担当者の早見表</h2>
+<div class="tbl stack">
 <table>
 <thead>
 <tr>
@@ -193,44 +240,46 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>単金を設定する</td>
-<td><code>/estimate --mode 単金</code></td>
-<td><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
+<td data-label="やりたいこと">単金を設定する</td>
+<td data-label="コマンド・操作"><code class="cc nw">/estimate --mode 単金</code></td>
+<td data-label="この頁の節"><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
 </tr>
 <tr>
-<td>作業日数を設定する</td>
-<td><code>/estimate --mode 作業日数</code></td>
-<td><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
+<td data-label="やりたいこと">作業日数を設定する</td>
+<td data-label="コマンド・操作"><code class="cc nw">/estimate --mode 作業日数</code></td>
+<td data-label="この頁の節"><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
 </tr>
 <tr>
-<td>費用を算出する</td>
-<td><code>/estimate --mode 算出</code></td>
-<td><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
+<td data-label="やりたいこと">費用を算出する</td>
+<td data-label="コマンド・操作"><code class="cc nw">/estimate --mode 算出</code></td>
+<td data-label="この頁の節"><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
 </tr>
 <tr>
-<td>前回の算出との差を見る</td>
-<td><code>uv run python tools/estimate.py diff</code></td>
-<td><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
+<td data-label="やりたいこと">前回の算出との差を見る</td>
+<td data-label="コマンド・操作"><code>uv run python tools/estimate.py diff</code></td>
+<td data-label="この頁の節"><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
 </tr>
 <tr>
-<td>WBS の運用の決まりを確かめる</td>
-<td><strong>案（未実装）</strong></td>
-<td><a href="#s-WBS-の運用-決まっていること-未実装">WBS の運用（決まっていること。未実装）</a></td>
+<td data-label="やりたいこと">WBS の運用の決まりを確かめる</td>
+<td data-label="コマンド・操作"><strong>案（未実装）</strong></td>
+<td data-label="この頁の節"><a href="#s-WBS-の運用-決まっていること-未実装">WBS の運用（決まっていること。未実装）</a></td>
 </tr>
 <tr>
-<td>未決の事項を確かめる</td>
-<td>—</td>
-<td><a href="#s-決まっていないこと">決まっていないこと</a></td>
+<td data-label="やりたいこと">未決の事項を確かめる</td>
+<td data-label="コマンド・操作">—</td>
+<td data-label="この頁の節"><a href="#s-決まっていないこと">決まっていないこと</a></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-チームの構成図">チームの構成図</h2>
-<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 3・Skill 2・hooks 9・道具 10（うち案 2）・担当が未決の段 3。拾った元は、案件のリポジトリの雛形（<code>payload/</code>・<code>payload-infra/</code>）の <code>.claude/skills/</code>・<code>.claude/agents/</code>・<code>.claude/hooks/</code>・<code>tools/</code>。実線は今ある担当・道具、破線は作る予定のもの（案）。</p>
+<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 3・Skill 2・hooks 9・道具 10（うち案 2）・担当が未決の段 3。拾った元は、案件のリポジトリの雛形（<code class="nw">payload/</code>・<code class="nw">payload-infra/</code>）の <code class="nw">.claude/skills/</code>・<code class="nw">.claude/agents/</code>・<code class="nw">.claude/hooks/</code>・<code class="nw">tools/</code>。実線は今ある担当・道具、破線は作る予定のもの（案）。</p>
 <p class="fig"><a href="./img/team-pj.svg"><img src="./img/team-pj.svg" alt="PJ 管理チームの構成（今ある部分と案）の図" style="width:100%;height:auto"></a></p>
 
 <p>色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。</p>
 <h2 id="s-入口のコマンド">入口のコマンド</h2>
-<table>
+<div class="tbl stack">
+<table class="n1 n2">
 <thead>
 <tr>
 <th>コマンド</th>
@@ -240,26 +289,28 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td><code>/estimate</code></td>
-<td>今ある</td>
-<td>見積の算出。下の「手順」</td>
+<td data-label="コマンド"><code class="cc nw">/estimate</code></td>
+<td data-label="状態">今ある</td>
+<td data-label="備考"><div class="cw">見積の算出。下の「手順」</div></td>
 </tr>
 <tr>
-<td>PJ 管理チームの入口</td>
-<td><strong>未実装・未決</strong></td>
-<td>案: <code>/pj</code> の先頭（要件定義チームより前）に PJ 管理チームの段を置く。決まっていない</td>
+<td data-label="コマンド">PJ 管理チームの入口</td>
+<td data-label="状態"><strong>未実装・未決</strong></td>
+<td data-label="備考"><div class="cw">案: <code class="cc nw">/pj</code> の先頭（要件定義チームより前）に PJ 管理チームの段を置く。決まっていない</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-段と担当">段と担当</h2>
 <p><strong>現時点の案（未実装）。</strong> 段の並びと担当は決まっていない。決まっていること・案は次のとおり。</p>
 <ul>
 <li>順番の案: 壁打ちで管理の項目を決める（<a href="./backlog.html#s-125-PJ-管理チームを最初に回し-壁打ちで管理の項目を決める">125</a>）→ 開発方式を選ぶ（<a href="./backlog.html#s-124-アジャイル開発のパターン">124</a>）→ PJ 開始のメタ情報（<a href="./backlog.html#s-116-PJ-開始前のメタ情報をまとめるチーム">116</a>）→ ガイドラインと PJ 計画（<a href="./backlog.html#s-121-PJ-運営ガイドラインを作る">121</a>）</li>
-<li>担当は要件定義チームから移さない。<code>pm-planner</code>・<code>risk-manager</code>・<code>estimator</code>・<code>migration-planner</code> は、PJ 管理チームと要件定義チームの両方で使う（オーナー決定）</li>
+<li>担当は要件定義チームから移さない。<code class="nw">pm-planner</code>・<code class="nw">risk-manager</code>・<code class="nw">estimator</code>・<code class="nw">migration-planner</code> は、PJ 管理チームと要件定義チームの両方で使う（オーナー決定）</li>
 <li>担当の追加・名前は決まっていない</li>
 </ul>
 <h2 id="s-作る成果物">作る成果物</h2>
 <p><strong>現時点の案（未実装）。</strong> 受け持ちとして決まっているのは次のとおり。</p>
+<div class="tbl stack">
 <table>
 <thead>
 <tr>
@@ -270,32 +321,33 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>提案書</td>
-<td>未実装</td>
-<td>形式はパワポ。RFP から起こす。関連の図の「提案」の列に置く。自社の会社情報は今は仮で置き、仮であることをスライドに見える形で書く（<a href="./backlog.html#s-118-RFP-から提案書を起こす">118</a>）</td>
+<td data-label="成果物">提案書</td>
+<td data-label="状態"><div class="cw">未実装</div></td>
+<td data-label="備考"><div class="cw xl">形式はパワポ。RFP から起こす。関連の図の「提案」の列に置く。自社の会社情報は今は仮で置き、仮であることをスライドに見える形で書く（<a href="./backlog.html#s-118-RFP-から提案書を起こす">118</a>）</div></td>
 </tr>
 <tr>
-<td>PJ 運営ガイドライン</td>
-<td>未実装</td>
-<td>内容は壁打ちで決める（<a href="./backlog.html#s-125-PJ-管理チームを最初に回し-壁打ちで管理の項目を決める">125</a>）</td>
+<td data-label="成果物">PJ 運営ガイドライン</td>
+<td data-label="状態"><div class="cw">未実装</div></td>
+<td data-label="備考"><div class="cw xl">内容は壁打ちで決める（<a href="./backlog.html#s-125-PJ-管理チームを最初に回し-壁打ちで管理の項目を決める">125</a>）</div></td>
 </tr>
 <tr>
-<td>PJ 計画書の初版・WBS と見積の初版</td>
-<td>要件定義チームが段 4 で作る形が今ある。PJ 管理チームが作る形は未実装</td>
-<td>WBS の Excel は <code>DOC-P02</code>、PJ 計画書は <code>DOC-P01</code></td>
+<td data-label="成果物">PJ 計画書の初版・WBS と見積の初版</td>
+<td data-label="状態"><div class="cw">要件定義チームが段 4 で作る形が今ある。PJ 管理チームが作る形は未実装</div></td>
+<td data-label="備考"><div class="cw xl">WBS の Excel は <code class="nw">DOC-P02</code>、PJ 計画書は <code class="nw">DOC-P01</code></div></td>
 </tr>
 <tr>
-<td>計画の見直し</td>
-<td>未実装</td>
-<td>見直しの回の起点は決まっていない</td>
+<td data-label="成果物">計画の見直し</td>
+<td data-label="状態"><div class="cw">未実装</div></td>
+<td data-label="備考"><div class="cw xl">見直しの回の起点は決まっていない</div></td>
 </tr>
 <tr>
-<td>フェーズ完了の作業</td>
-<td>未実装</td>
-<td>成果物の承認の状態・未回答の問合せと課題・WBS の予実を確かめる → 基準（ベースライン）を取る → 次のフェーズの計画を見直す → 指摘を学ぶ仕組みに回す → フェーズ完了の報告。<strong>フェーズ完了台帳</strong>でフェーズの状態を持つ</td>
+<td data-label="成果物">フェーズ完了の作業</td>
+<td data-label="状態"><div class="cw">未実装</div></td>
+<td data-label="備考"><div class="cw xl">成果物の承認の状態・未回答の問合せと課題・WBS の予実を確かめる → 基準（ベースライン）を取る → 次のフェーズの計画を見直す → 指摘を学ぶ仕組みに回す → フェーズ完了の報告。<strong>フェーズ完了台帳</strong>でフェーズの状態を持つ</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-手順">手順</h2>
 <h3 id="s-WBS-の運用-決まっていること-未実装">WBS の運用（決まっていること。未実装）</h3>
 <ul>
@@ -305,12 +357,13 @@ main{min-width:0}
 <li>前の同期の後に AI と人が同じ行の同じ欄を直していたら、勝手に上書きしない。AI の値・人の値・両方採用から人が選ぶ。両方採用は壁打ちで形を決める</li>
 <li>フェーズの状態ごとに、成果物と WBS の管理責任を変える（実施中は担当のチーム、完了の後は PJ 管理チームの変更管理）</li>
 </ul>
-<p>WBS の今の仕組み（Excel を <code>DOC-P02</code> で持つ・前後関係の検査など）は、<a href="./guide-req.html">要件定義チームの頁</a>の「人が読む成果物」に書いてある。</p>
-<h3 id="s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（<code>/estimate</code>）</h3>
-<p>見積の費用を、規模（画面数・機能数・帳票数・外部 IF 数など）× 規模の単位あたりの日数 × 単金 で出し直すときは <code>/estimate</code> を起動する。チームは編成しない（既定の上限は 30 分）。</p>
+<p>WBS の今の仕組み（Excel を <code class="nw">DOC-P02</code> で持つ・前後関係の検査など）は、<a href="./guide-req.html">要件定義チームの頁</a>の「人が読む成果物」に書いてある。</p>
+<h3 id="s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（<code class="cc nw">/estimate</code>）</h3>
+<p>見積の費用を、規模（画面数・機能数・帳票数・外部 IF 数など）× 規模の単位あたりの日数 × 単金 で出し直すときは <code class="cc nw">/estimate</code> を起動する。チームは編成しない（既定の上限は 30 分）。</p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/estimate --mode 算出">/estimate --mode 算出</span></code></pre></figure>
 
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>モード</th>
@@ -320,23 +373,24 @@ main{min-width:0}
 <tbody>
 <tr>
 <td>単金の設定</td>
-<td>役割ごとの単価（円・税抜）を聞いて入れる。単位は人月（1 人月 = 何人日かも持つ）か人日。人が決めた単価は決定の記録（DC）に残す</td>
+<td><div class="cw xl">役割ごとの単価（円・税抜）を聞いて入れる。単位は人月（1 人月 = 何人日かも持つ）か人日。人が決めた単価は決定の記録（DC）に残す</div></td>
 </tr>
 <tr>
 <td>作業日数の設定</td>
-<td>作業の種類（フェーズ × 規模の単位）ごとの、1 単位あたりの日数を聞いて入れる。日数は WBS の L5（作成・内部レビュー・内部指摘の修正・客先レビュー・客先指摘の修正）に分けて持つ</td>
+<td><div class="cw xl">作業の種類（フェーズ × 規模の単位）ごとの、1 単位あたりの日数を聞いて入れる。日数は WBS の L5（作成・内部レビュー・内部指摘の修正・客先レビュー・客先指摘の修正）に分けて持つ</div></td>
 </tr>
 <tr>
 <td>算出</td>
-<td>画面一覧と機能要件から規模を数え直し、算出して内訳の表（作業の種類・フェーズ・役割・L5 ごと）を出す。前回の算出と、WBS ごとの工数の積み上げとの差を見せる</td>
+<td><div class="cw xl">画面一覧と機能要件から規模を数え直し、算出して内訳の表（作業の種類・フェーズ・役割・L5 ごと）を出す。前回の算出と、WBS ごとの工数の積み上げとの差を見せる</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <ul>
-<li>原本は <code>docs/01-requirements/04-plan/estimate.yaml</code> の <code>scope_basis</code>（見積の前提）・<code>rates</code>（単金）・<code>work_days</code>（作業日数）・<code>calculated</code>（算出の結果）。形は <code>req-docs</code> の schemas.md「見積の算出」</li>
+<li>原本は <code>docs/01-requirements/04-plan/estimate.yaml</code> の <code class="nw">scope_basis</code>（見積の前提）・<code class="nw">rates</code>（単金）・<code class="nw">work_days</code>（作業日数）・<code class="nw">calculated</code>（算出の結果）。形は <code class="nw">req-docs</code> の schemas.md「見積の算出」</li>
 <li><strong>見積の前提</strong>: 何画面・何機能分の見積かを原本に持ち、PJ 計画書の見積の章に出す。「要件の承認の後に増える画面・機能は、会議体で認識を合わせたうえで変更管理台帳で管理する。前提の数を超える分は、追加の費用になる場合がある」の文も前提として持つ</li>
-<li><strong>単金は社内だけ</strong>（オーナー指摘 2026-12-20・決定 96）: PJ 計画書（客先向け）の見積の章には、開発の金額（工程ごとの金額と合計）と前提だけを出す。人日・単金・作業日数・役割ごとの工数は出さない（人日と金額が並ぶと単金が割り出せる）。内訳と根拠は社内用の見積内訳（DOC-P90。PowerPoint。<code>deliverables/10-pm/_DOC-P90_見積内訳_社内用.pptx</code>）に出る。ファイル名が _ で始まるので Pages と成果物一覧には出ない（社内向けの <code>_trace.html</code> にだけ載る）。単金を書いた前提の文は <code>method.internal_notes</code> に置く</li>
-<li><strong>既定値は架空の目安</strong>: <code>estimate.py init</code> が足す単金と作業日数（<code>templates/estimate/defaults.yaml</code>）は、過去の案件の実績ではない。案件の値に直してから金額として出す</li>
+<li><strong>単金は社内だけ</strong>（オーナー指摘 2026-12-20・決定 96）: PJ 計画書（客先向け）の見積の章には、開発の金額（工程ごとの金額と合計）と前提だけを出す。人日・単金・作業日数・役割ごとの工数は出さない（人日と金額が並ぶと単金が割り出せる）。内訳と根拠は社内用の見積内訳（DOC-P90。PowerPoint。<code>deliverables/10-pm/_DOC-P90_見積内訳_社内用.pptx</code>）に出る。ファイル名が _ で始まるので Pages と成果物一覧には出ない（社内向けの <code class="nw">_trace.html</code> にだけ載る）。単金を書いた前提の文は <code class="nw">method.internal_notes</code> に置く</li>
+<li><strong>既定値は架空の目安</strong>: <code class="nw">estimate.py init</code> が足す単金と作業日数（<code>templates/estimate/defaults.yaml</code>）は、過去の案件の実績ではない。案件の値に直してから金額として出す</li>
 <li>算出は WBS ごとの工数（estimator の積み上げ）を書き換えない。差が大きいときは、規模に依らない作業（管理・稼働の後の支え）や規模の数え漏れを人と確かめる</li>
 <li>検査: spec_check の K2（単金の無い役割）・K3（作業日数の無い作業の種類、WBS の L1・L5 と突き合わない）・K4（前提の規模と画面一覧・機能要件の件数の食い違い）・K5（客先向けの文書に単金が出ている）</li>
 <li><strong>確かめていないこと</strong>: 客先向けの文の中に人月と金額が並んで書かれている場合（例「3 名・月 2 人月」と月額 2,400,000 円）は、単金の数そのものが無いので K5 では拾えない。原本の文を人が見る</li>
@@ -346,10 +400,11 @@ main{min-width:0}
 <h4 id="s-今後-過去の案件の実績から作業日数を引く-構想-未実装-未確認">今後: 過去の案件の実績から作業日数を引く（構想。未実装・未確認）</h4>
 <p>作業日数の標準を、過去の案件の実績で置き換える構想。今日の時点では作っていない。下はすべて素案で、動かして確かめていない。</p>
 <ul>
-<li><strong>実績の取り方</strong>: WBS の L5 の行の予実（予定の開始・終了と実績の開始・終了の日付）から、作業ごとの実績の日数が取れる。L5 の行を見積の作業の種類（フェーズ × 規模の単位）と L5 の名前で突き合わせ、案件の規模（<code>scope_basis</code>）で割ると、1 単位あたりの実績の日数になる。実績の日付は暦の日数なので、人日にするには担当の人数（または工数の記録）が要る（どこから取るかは未決）</li>
+<li><strong>実績の取り方</strong>: WBS の L5 の行の予実（予定の開始・終了と実績の開始・終了の日付）から、作業ごとの実績の日数が取れる。L5 の行を見積の作業の種類（フェーズ × 規模の単位）と L5 の名前で突き合わせ、案件の規模（<code class="nw">scope_basis</code>）で割ると、1 単位あたりの実績の日数になる。実績の日付は暦の日数なので、人日にするには担当の人数（または工数の記録）が要る（どこから取るかは未決）</li>
 <li><strong>DB の表の形（素案）</strong>:</li>
 </ul>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>表</th>
@@ -359,16 +414,17 @@ main{min-width:0}
 <tbody>
 <tr>
 <td>案件</td>
-<td>案件の ID・名前・業種・期間・稼働の日</td>
+<td><div class="cw">案件の ID・名前・業種・期間・稼働の日</div></td>
 </tr>
 <tr>
 <td>作業の実績</td>
-<td>案件の ID・作業の種類（フェーズ × 規模の単位）・L5 の名前・規模（単位と数）・予定の日数・実績の日数・役割・単金</td>
+<td><div class="cw">案件の ID・作業の種類（フェーズ × 規模の単位）・L5 の名前・規模（単位と数）・予定の日数・実績の日数・役割・単金</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <ul>
-<li><strong>Claude Code からの使い方（素案）</strong>: Skill <code>/estimate</code> の作業日数の設定で、似た案件（業種・規模が近いもの）の 1 単位あたりの実績の日数を SQL で引き、中央値と幅を既定値の横に並べて人に選んでもらう。DB への接続は MCP か読み取り専用の CLI を想定（どちらにするかは未決）</li>
+<li><strong>Claude Code からの使い方（素案）</strong>: Skill <code class="cc nw">/estimate</code> の作業日数の設定で、似た案件（業種・規模が近いもの）の 1 単位あたりの実績の日数を SQL で引き、中央値と幅を既定値の横に並べて人に選んでもらう。DB への接続は MCP か読み取り専用の CLI を想定（どちらにするかは未決）</li>
 <li>未確認: 実績の日付から人日への直し方・案件をまたいで作業の種類の名前をそろえる方法・DB をどこに置くか</li>
 </ul>
 <h3 id="s-決まっていないこと">決まっていないこと</h3>
@@ -376,7 +432,7 @@ main{min-width:0}
 <li>提案書を作る時点・壁打ちの問いの一覧と終わりの条件・計画の見直しの回の起点（決定の節の「残りの未決」）</li>
 <li>壁打ちの問いの一覧と、漏れが無いことを何で確かめるか（点検表）（125）</li>
 <li>開発方式（アジャイルなど）で変える成果物と変えない成果物。契約との関係（124）</li>
-<li>PJ 開始前に客先と確かめる 8 項目（管理ツール・会議ツール・文書管理ツール・議事録の承認フロー・成果物のレビュー期限・会議体・体制の参画者・見積のリスク費用と利益率）の取り込み方。案は <code>/pj</code> の先頭に「PJ 開始前」の段を置く形（116。決まっていない）</li>
+<li>PJ 開始前に客先と確かめる 8 項目（管理ツール・会議ツール・文書管理ツール・議事録の承認フロー・成果物のレビュー期限・会議体・体制の参画者・見積のリスク費用と利益率）の取り込み方。案は <code class="cc nw">/pj</code> の先頭に「PJ 開始前」の段を置く形（116。決まっていない）</li>
 <li>自社の会社情報の原本の置き場所・過去の提案書の置き場所と取り込み方（118）</li>
 <li>フェーズごとの契約形態（準委任・請負）と客先に出す成果物の整理（120）、WBS の行の区分（顧客レビューあり・内部作業。119）の持ち方</li>
 <li>成果物一覧のテーラリング（140）・見積の単位（千円・0.5 人月。141）・文書管理（143）・WBS の見せ方（138）</li>
@@ -384,8 +440,9 @@ main{min-width:0}
 </ul>
 <p>詳しくは<a href="./backlog.html">後でやることと決定</a>の「131〜144 と 2026-12-21 の決定」の節を見る。</p>
 <h2 id="s-見本">見本</h2>
-<p>PJ 管理チームそのものの見本は無い。下は、今の要件定義チームの段 4 が作った PJ 管理の成果物である。見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ <code>req/2026-12-19-medical-sales</code>、設計はブランチ <code>design/2026-12-21-first</code> にある。</p>
-<table>
+<p>PJ 管理チームそのものの見本は無い。下は、今の要件定義チームの段 4 が作った PJ 管理の成果物である。見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ <code class="nw">req/2026-12-19-medical-sales</code>、設計はブランチ <code class="nw">design/2026-12-21-first</code> にある。</p>
+<div class="tbl stack">
+<table class="n1 n2">
 <thead>
 <tr>
 <th>ID</th>
@@ -395,41 +452,42 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td><code>DOC-P01</code></td>
-<td>PJ 計画書</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-P01</code></td>
+<td data-label="名前">PJ 計画書</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-P02</code></td>
-<td>WBS</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P02_WBS.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-P02</code></td>
+<td data-label="名前">WBS</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P02_WBS.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-P12-DS</code></td>
-<td>課題管理簿</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P12-DS_%E8%AA%B2%E9%A1%8C%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-P12-DS</code></td>
+<td data-label="名前">課題管理簿</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P12-DS_%E8%AA%B2%E9%A1%8C%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-P13-DS</code></td>
-<td>リスク管理簿</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P13-DS_%E3%83%AA%E3%82%B9%E3%82%AF%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-P13-DS</code></td>
+<td data-label="名前">リスク管理簿</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P13-DS_%E3%83%AA%E3%82%B9%E3%82%AF%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-P14</code></td>
-<td>決定の記録</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-P14</code></td>
+<td data-label="名前">決定の記録</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-P90</code></td>
-<td>見積内訳（社内用）</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/_DOC-P90_%E8%A6%8B%E7%A9%8D%E5%86%85%E8%A8%B3_%E7%A4%BE%E5%86%85%E7%94%A8.pptx">PowerPoint</a></td>
+<td data-label="ID"><code class="nw">DOC-P90</code></td>
+<td data-label="名前">見積内訳（社内用）</td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/_DOC-P90_%E8%A6%8B%E7%A9%8D%E5%86%85%E8%A8%B3_%E7%A4%BE%E5%86%85%E7%94%A8.pptx">PowerPoint</a></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
 <ul>
-<li>見積の算出（<code>/estimate</code>・<code>tools/estimate.py</code>）は試しの案件の写しでだけ回した。Skill を人と対話で回したことは無い。作業日数の既定値は架空の目安で、実績と比べていない。WBS の L5 の行との突き合わせ（K3）は、L5 の行を持つ WBS の原本でまだ確かめていない</li>
-<li>PJ の目標と運営（<code>project_goals</code>・<code>management</code>）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（O1 のエラーになる）。エスカレーションと文書管理の図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）</li>
+<li>見積の算出（<code class="cc nw">/estimate</code>・<code class="nw">tools/estimate.py</code>）は試しの案件の写しでだけ回した。Skill を人と対話で回したことは無い。作業日数の既定値は架空の目安で、実績と比べていない。WBS の L5 の行との突き合わせ（K3）は、L5 の行を持つ WBS の原本でまだ確かめていない</li>
+<li>PJ の目標と運営（<code class="nw">project_goals</code>・<code class="nw">management</code>）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（O1 のエラーになる）。エスカレーションと文書管理の図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）</li>
 <li>PJ 管理チームの段・担当・入口・成果物の形は、どれも作っていない。この頁の「現時点の案」は backlog の記述を写したもので、動かして確かめたものは無い</li>
 <li>上の見本は要件定義チームの段 4 が作ったもので、PJ 管理チームが作ったものではない</li>
 </ul>
@@ -521,12 +579,17 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
 // 折りたたみ（details）の中を指すアンカーで来たら開く
 (function () {
   function openTarget() {
-    var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (el && el.tagName === 'DETAILS') { el.open = true; el.scrollIntoView(); }
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
   }
   window.addEventListener('hashchange', openTarget);
   openTarget();
 })();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
 </script>
 </body>
 </html>

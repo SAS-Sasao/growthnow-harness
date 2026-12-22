@@ -64,7 +64,7 @@ def test_作り直しても人の書いた項目と_ID_は残り_本文は写さ
     assert r["TAXCALC"]["missing"] is False and r["TAXCALC"]["file"] == "cbl/TAXCALC.cbl" and "OLDRPT" in r   # 行は消さない
     assert after["survey"] == doc["survey"]
     text = path.read_text(encoding="utf-8")
-    assert "COMPUTE" not in text and "PIC " not in text and not [t for _, t in legacy.walk(after) if legacy.looks_like_code(t)]
+    assert "COMPUTE" not in text and "PIC " not in text and not [t for _, t in legacy.walk(after, legacy.ASSETS) if legacy.looks_like_code(t)]
 
 
 def test_一式が案件のリポジトリの中なら止める(tmp_path, capsys):

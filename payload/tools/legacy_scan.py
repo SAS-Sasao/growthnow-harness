@@ -426,7 +426,7 @@ def copied(source: pathlib.Path, docs: dict[str, dict]) -> list[str]:
                 lines.setdefault(squeeze(body), at)
     out = []
     for rel, doc in docs.items():
-        for where, text in legacy.walk(doc):
+        for where, text in legacy.walk(doc, rel):
             t, f = squeeze(text), flat(text)
             hit = next((at for v, at in values.items() if v in t), None) if len(t) >= MIN_VALUE else None
             if not hit and len(t) >= MIN_COPY:

@@ -36,7 +36,7 @@ CODE_SHAPES = [re.compile(p, re.M) for p in (
     r"^\s*//\S*\s+(?:EXEC|DD|JOB)\s",
     r"\bSELECT\s+[A-Z_*][A-Z0-9_*, ]*\s+FROM\s+[A-Z]",
 )]
-TOOL_KEYS = {"name", "file", "calls", "called_by", "auto_note"}   # 道具が名前とパスだけを書く項目
+TOOL_KEYS = {"name", "file", "calls", "called_by", "auto_note"}   # 現行資産一覧の行で、道具が名前とパスだけを書く項目
 EVIDENCE_KEYS = ("items", "dictionary", "behaviors")   # 現行仕様書の、根拠を持つ並び
 SCOPE_TYPES = ("プログラム", "JCL", "画面", "種別不明")   # 復元の対象にする資産の種類（コピー句と DDL はデータ項目の辞書の根拠に引く）
 # 移さない・復元しないの理由の区分（reason_type）。文（reason）も要る。次の回は、後で復元するので分母から外さない
@@ -90,16 +90,16 @@ def s(v) -> str:
     return "" if v is None else str(v).strip()
 
 
-def walk(v, path: str = ""):
-    """(場所, 文) の並び。道具が書く名前とパスの項目は見ない。"""
+def walk(v, rel: str = "", path: str = ""):
+    """(場所, 文) の並び。現行資産一覧（rel = ASSETS）の行の、道具が書く名前とパスの項目は見ない。"""
     if isinstance(v, dict):
         for k, x in v.items():
-            if str(k) not in TOOL_KEYS:
-                yield from walk(x, f"{path}.{k}" if path else str(k))
+            if not (rel == ASSETS and str(k) in TOOL_KEYS and path.startswith("items[")):
+                yield from walk(x, rel, f"{path}.{k}" if path else str(k))
     elif isinstance(v, list):
         for i, x in enumerate(v):
             label = x.get("id") if isinstance(x, dict) and x.get("id") else i + 1
-            yield from walk(x, f"{path}[{label}]")
+            yield from walk(x, rel, f"{path}[{label}]")
     elif isinstance(v, str):
         yield path, v
 
@@ -241,6 +241,6 @@ def check(repo, rep) -> None:
             rep.warn("LG4.理由", SPEC, f"復元しない資産 {s(x.get('asset'))} に、{how}")
     check_spec(assets, spec, rep, limits(repo.root))
     for rel, doc in ((ASSETS, assets), (SPEC, spec)):
-        for where, text in walk(doc):
+        for where, text in walk(doc, rel):
             if looks_like_code(text):
                 rep.err("LG2", rel, f"{where} にソースの本文の形の行がある。業務の言葉の文にし、根拠は資産の ID と行の範囲で指す")

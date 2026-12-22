@@ -124,3 +124,11 @@ def test_理由は区分と文の両方が要り_次の回は分母から外さ�
     import legacy
     later = {"not_restored": [{"asset": "LA-001", "reason_type": "次の回", "reason": "次に"}, {"asset": "LA-002", "reason_type": "廃止", "reason": "使わない"}]}
     assert list(legacy.excluded(later)) == ["LA-002"] and list(legacy.deferred(later)) == ["LA-001"]
+
+
+def test_担当が書く名前も_LG2_で見る_道具が書く一覧の名前は見ない(tmp_path):
+    got = codes(tmp_path, {SPEC: "behaviors:\n  - {kind: 帳票, name: 'SELECT * FROM ORDERS', confidence: 根拠なし, inquiry: C-LA-01}\n",
+                           ASSETS: "items:\n  - {id: LA-001, name: 'PERFORM UNTIL', business: x}\n"
+                                   "data:\n  - {name: 'SELECT ID FROM T'}\n"})
+    lg2 = [m for c, m in got if c == "LG2"]
+    assert len(lg2) == 2 and "data[1].name" in lg2[0] and "behaviors[1].name" in lg2[1]

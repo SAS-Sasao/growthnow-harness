@@ -252,7 +252,7 @@ items:
     blocks: [FN-002]                 # 答えが無いと止まる要件の ID
     stage: 設計                      # 要件（設計チームの入口の確かめ spec_check --ready design で一覧に出す。任意の要件のタグ req/vN は止める）/ 設計（設計のタグ spec/vN を止める）/ 見積もり
     needed_by: 要件定義              # 回答の要る時期: 提案 / 要件定義 / 設計（工数や要件が変わるものは要件定義まで）。tools/inquiries.py triage が初期値を出し、人が決める
-    answer_by: 顧客                  # 回答する側: 内部（開発側の中で答える）/ 顧客。内部があると問合せ一覧の Excel が 2 シートに分かれる。人が決める
+    answer_by: 顧客                  # 回答する側: 内部（開発側の中で答える）/ 顧客。内部の行は客先向けの成果物に出さず、社内用の別ファイルに出る。人が決める
     due: TBD
     status: 下書き                   # 下書き / 送付済み / 回答済み / 反映済み / 仮置き
     answer: {source: "", text: "", answered_on: "", by: ""}   # by: 回答者（SH の ID か言葉）。問合せ一覧の Excel の回答日・回答者の列。客先が Excel に書いて返したものは /doc-import（tools/intake.py）が戻す

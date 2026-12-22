@@ -199,7 +199,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
 </div>
-</li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+</li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -239,6 +239,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（<code class="cc nw">/estimate</code>）</li>
 <li>PJ 計画・課題とリスク・見積もりの原本と文書を、要件定義チームの段 4 が作る（<a href="./guide-req.html">要件定義チームの頁</a>）</li>
+<li>WBS の初版の案を目録の文書から起こし、Excel で直した WBS を原本に取り込み、見積に人ごとの工数と金額を出す（0.6.1。下の「手順」）</li>
 </ul>
 <p>決まっている案（未実装）:</p>
 <ul>
@@ -284,32 +285,47 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="やりたいこと">単金を設定する</td>
-<td data-label="コマンド・操作"><code class="cc nw">/estimate --mode 単金</code></td>
+<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/estimate --mode 単金</code></div></td>
 <td data-label="この頁の節"><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">作業日数を設定する</td>
-<td data-label="コマンド・操作"><code class="cc nw">/estimate --mode 作業日数</code></td>
+<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/estimate --mode 作業日数</code></div></td>
 <td data-label="この頁の節"><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">費用を算出する</td>
-<td data-label="コマンド・操作"><code class="cc nw">/estimate --mode 算出</code></td>
+<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/estimate --mode 算出</code></div></td>
 <td data-label="この頁の節"><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">前回の算出との差を見る</td>
-<td data-label="コマンド・操作"><code class="cc nw">/estimate --mode 算出</code>（差を見せる）</td>
+<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/estimate --mode 算出</code>（差を見せる）</div></td>
 <td data-label="この頁の節"><a href="#s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（/estimate）</a></td>
 </tr>
 <tr>
+<td data-label="やりたいこと">WBS の初版の案を作る</td>
+<td data-label="コマンド・操作"><div class="cw"><code>uv run python tools/wbs_plan.py from-catalog</code></div></td>
+<td data-label="この頁の節"><a href="#s-WBS-の初版の案-Excel-の取り込み-人ごとの見積">WBS の初版の案・Excel の取り込み・人ごとの見積</a></td>
+</tr>
+<tr>
+<td data-label="やりたいこと">Excel で直した WBS を取り込む</td>
+<td data-label="コマンド・操作"><div class="cw"><code class="nw">deliverables/_incoming/wbs/</code> に置いて <code class="cc nw">/doc-import</code></div></td>
+<td data-label="この頁の節">同上</td>
+</tr>
+<tr>
+<td data-label="やりたいこと">人ごとの工数と金額を見る</td>
+<td data-label="コマンド・操作"><div class="cw"><code>uv run python tools/estimate.py calc</code></div></td>
+<td data-label="この頁の節">同上</td>
+</tr>
+<tr>
 <td data-label="やりたいこと">WBS の運用の決まりを確かめる</td>
-<td data-label="コマンド・操作"><strong>案（未実装）</strong></td>
+<td data-label="コマンド・操作"><div class="cw"><strong>案（未実装）</strong></div></td>
 <td data-label="この頁の節"><a href="#s-WBS-の運用-決まっていること-一部は未実装">WBS の運用（決まっていること。一部は未実装）</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">未決の事項を確かめる</td>
-<td data-label="コマンド・操作">—</td>
+<td data-label="コマンド・操作"><div class="cw">—</div></td>
 <td data-label="この頁の節"><a href="#s-決まっていないこと">決まっていないこと</a></td>
 </tr>
 </tbody>
@@ -484,6 +500,26 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <pre><code><span class="ln cmd" data-text="uv run python tools/estimate.py rates">uv run python tools/estimate.py rates                <span class="cm"> # 単金の一覧（rates set SE 1300000 --basis DC-011 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py days">uv run python tools/estimate.py days                 <span class="cm"> # 作業日数の一覧（days set 設計-画面 --step 作成=3 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py sizes --update">uv run python tools/estimate.py sizes --update       <span class="cm"> # 見積の前提の規模を数え直す</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py calc">uv run python tools/estimate.py calc                 <span class="cm"> # 算出と、人ごとの工数・金額（--write で結果を原本に残す）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py diff">uv run python tools/estimate.py diff                 <span class="cm"> # 前回の算出・WBS の積み上げとの差</span></span></code></pre>
 </figure>
 </details>
+<h3 id="s-WBS-の初版の案-Excel-の取り込み-人ごとの見積">WBS の初版の案・Excel の取り込み・人ごとの見積</h3>
+<p class="scene">場面: WBS の行を起こす。人が Excel で直した WBS を原本に戻す。担当ごとの工数と金額を見る。</p>
+<div class="steps">
+<ol>
+<li><code class="nw">from-catalog</code> で、テーラリングで作る文書の L5 の行と移行のフェーズの案を見る。よければ <code class="nw">--write</code> で <code class="nw">plan.yaml</code> に書く。</li>
+<li>直した WBS の Excel を <code class="nw">deliverables/_incoming/wbs/</code> に置き（1 つだけ）、<code class="cc nw">/doc-import</code> で案を見てから取り込む。</li>
+<li>WBS の行に <code class="nw">effort</code>（人日）と担当を書いてから <code class="nw">estimate.py calc</code> を回す。</li>
+</ol>
+</div>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/wbs_plan.py from-catalog">uv run python tools/wbs_plan.py from-catalog          <span class="cm"> # 案を見るだけ（--write で書く）</span></span><span class="ln cmd" data-text="uv run python tools/wbs_sync.py">uv run python tools/wbs_sync.py                       <span class="cm"> # 取り込みの案（--apply で取り込む。衝突は --choose・--prefer）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py calc">uv run python tools/estimate.py calc                  <span class="cm"> # 人ごとの工数と金額（0.5 人月の単位で切り上げ、金額は千円の単位）</span></span></code></pre></figure>
+
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>行の切り方（<a href="./owner-decisions.html">判断の頁の 6.1</a>）。<code class="nw">from-catalog</code> は今ある行を消さず、書き換えない</li>
+<li>衝突した欄（Excel と原本の両方が直した欄）はどちらを使うか。Excel で消した行は、<code class="nw">--apply-deletes</code> を付けたときだけ消える（実績のある行は消えない）</li>
+<li>担当の無い分は役割ごとの「未割当」になる。<code class="nw">effort</code> の無い行があると、規模の算出の残りを未割当に足す</li>
+</ul>
+</div>
+<p>本物の Excel で直して取り込む一通りは確かめていない（openpyxl で直した Excel で確かめた）。</p>
 <h2 id="s-WBS-の運用-決まっていること-一部は未実装">WBS の運用（決まっていること。一部は未実装）</h2>
 <p>今できるのは、WBS の L5 の行を目録の文書から起こすこと（<code class="nw">wbs_plan.py from-catalog</code>）と、Excel で直した WBS を原本に取り込むこと（<code class="nw">deliverables/_incoming/wbs/</code> に置いて <code class="cc nw">/doc-import</code>。案を見せてから書き、両方が直した欄は人が選ぶ。Excel で消した行は、人が確かめて指定したときだけ消し、実績のある行は消さない）である。</p>
 <div class="tbl stack">

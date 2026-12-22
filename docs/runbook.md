@@ -14,7 +14,7 @@
 | [インフラ](./guide-infra.md)<br>`/infra-team`（インフラのリポジトリ） | 環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める | 壊す変更の扱い。費用の目安。`production` の承認。環境の記録の PR のマージ | 環境の記録が「反映済」 |
 | [改訂](./guide-design.md#s-2-回目以降-改訂)<br>`/pj --mode 改訂` | 決定の記録を起こす。影響の範囲を出し、当たるチームだけを回す | どこまで直すか | 当たる工程と同じ |
 | [PJ 管理](./guide-pj.md)（未実装） | **案（未実装）**。今あるのは見積の算出 `/estimate` | 単金・作業日数・見積の前提 | 案（未実装） |
-| [マイグレーション](./guide-migration.md)（未実装） | **案（未実装）** | 案（未実装） | 案（未実装） |
+| [マイグレーション](./guide-migration.md)（最初の版）<br>`/mig-team` | 現行資産の解析と現行仕様の復元（段 3 以降は未実装） | 現行資産の範囲・まとまりごとの方式・unknown の回答 | 段ごとの終わりの条件とドラフトの PR の確認 |
 
 デプロイのモードが `local`（既定）なら、インフラは要らない。`poc`・`aws` は、実装のループより先にインフラを回す。
 
@@ -432,7 +432,8 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 | テストの抜けを確かめる | `uv run python tools/test_trace.py --gaps` | [設計](./guide-design.md#s-設計) |
 | 一部の機能だけ先に作って見せる | `/pj` の入口で「PoC」 | [PoC](./guide-build.md#s-PoC) |
 | 文書名・機能名・画面名を起点に直す（起点の入口 144） | **案（未実装）** | [後でやることと決定](./backlog.md#s-131-144-と-2026-12-21-の決定-オーナーとの話から) |
-| 現行資産を解析する・移行を照合する | **案（未実装）** | [マイグレーションの段と担当](./guide-migration.md#s-段と担当) |
+| 現行資産を解析する・仕様を復元する | `/mig-team` | [マイグレーションの手順](./guide-migration.md#s-手順) |
+| 移行を照合する | **案（未実装）** | [マイグレーションの段と担当](./guide-migration.md#s-段と担当) |
 
 #### 環境・汎用版・状況
 
@@ -469,7 +470,7 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 | [設計チーム](./guide-design.md) | 設計・凍結・改訂の手順 |
 | [実装チーム](./guide-build.md) | 実装のループ・デプロイ・PoC |
 | [インフラ](./guide-infra.md) | インフラのリポジトリの手順 |
-| [マイグレーションチーム](./guide-migration.md) | 案（未実装） |
+| [マイグレーションチーム](./guide-migration.md) | 現行資産の解析・現行仕様の復元（最初の版） |
 | [同期・Skill・困ったとき](./guide-ops.md) | 汎用版の同期・Skill の一覧・対処 |
 | [書き方の決まり](./rules.md) | 人が読む面・名前・スライドの改行の決まり |
 | [成果物の形](./deliverable-specs.md) | 成果物ごとの形式・列・図の決まり |

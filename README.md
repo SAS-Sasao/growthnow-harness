@@ -17,7 +17,7 @@
 
 1. [はじめに](https://sas-sasao.github.io/growthnow-harness/guide-start.html): 全体の流れ、準備、案件の作り方
 2. [実行手順書](https://sas-sasao.github.io/growthnow-harness/runbook.html): PM 向け・担当者向けの手順と、止まった・エラーが出たときの対処
-3. 担当するチームの手順: [要件定義](https://sas-sasao.github.io/growthnow-harness/guide-req.html)・[設計](https://sas-sasao.github.io/growthnow-harness/guide-design.html)・[実装](https://sas-sasao.github.io/growthnow-harness/guide-build.html)・[インフラ](https://sas-sasao.github.io/growthnow-harness/guide-infra.html)（[PJ 管理](https://sas-sasao.github.io/growthnow-harness/guide-pj.html)と[マイグレーション](https://sas-sasao.github.io/growthnow-harness/guide-migration.html)のチームは未実装）
+3. 担当するチームの手順: [要件定義](https://sas-sasao.github.io/growthnow-harness/guide-req.html)・[設計](https://sas-sasao.github.io/growthnow-harness/guide-design.html)・[実装](https://sas-sasao.github.io/growthnow-harness/guide-build.html)・[インフラ](https://sas-sasao.github.io/growthnow-harness/guide-infra.html)（[PJ 管理](https://sas-sasao.github.io/growthnow-harness/guide-pj.html)のチームは未実装。[マイグレーション](https://sas-sasao.github.io/growthnow-harness/guide-migration.html)は最初の版で、現行資産の解析と現行仕様の復元まで）
 
 手元で引く頁は、[書き方の決まり](https://sas-sasao.github.io/growthnow-harness/rules.html)・[成果物の形](https://sas-sasao.github.io/growthnow-harness/deliverable-specs.html)・[同期・困ったとき](https://sas-sasao.github.io/growthnow-harness/guide-ops.html)である。
 

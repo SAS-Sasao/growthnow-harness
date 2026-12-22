@@ -10,6 +10,7 @@ project:
 # 検査の強さ（未決の論点は cc-sier の台帳の N 番号）
 checks:
   glossary: warn               # 用語の検査を止めるか警告か（N51）
+  flow_line_overlap: error     # 業務フローのスライドで、出る所も入る所も違う線の重なりを止める（error）か警告（warn）か
   ambiguous_words: [適切に, 柔軟に, 迅速に, 快適に, 必要に応じて, 随時, 容易に, リアルタイム, 別途, など, 等]
 # 実行の既定（/pj の Q&A の既定。答えは docs/00-project/runs/ に残る）
 run:

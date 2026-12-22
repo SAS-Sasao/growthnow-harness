@@ -91,6 +91,7 @@ LABELS = {
     "target": "目標値", "measure": "測り方", "layer": "層", "choice": "選んだもの", "rejected": "捨てた案",
     "candidates": "候補", "question": "問い", "proposal": "推す案", "blocks": "止まるもの", "stage": "段",
     "due": "期限", "status": "状態", "answer": "回答", "reflected_to": "反映先", "term": "用語",
+    "needed_by": "回答の要る時期", "answer_by": "回答する側",
     "definition": "定義", "avoid": "避ける言い方", "customer_terms": "発注元の言い方", "maps_to": "対応するもの",
     "role": "役割", "inquiry": "問合せ", "decided_by": "決定", "decision": "決めたこと", "decided_on": "決めた日",
     "basis": "根拠", "affects": "影響する ID", "supersedes": "置き換えた決定", "owner": "担当", "response": "対応",
@@ -2104,8 +2105,10 @@ def document_docx(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
 
 # ---------------------------------------------------------------- Excel（問合せ一覧）
 def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None = None, lists: dict | None = None) -> list[str]:
+    """問合せ一覧の Excel。回答する側（answer_by）が内部の問合せがあれば「顧客回答」「内部回答」の 2 シートに分ける（backlog 137）。"""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment
+    import inquiries as INQ
     cols = [("id", "ID", 10), ("kind", "種類", 12), ("question", "問い", 60), ("proposal", "推す案", 50),
             ("source", "出典", 14), ("blocks", "止まるもの", 14), ("stage", "段", 8), ("due", "回答期限", 12),
             ("status", "状態", 10), ("answer", "回答", 60), ("_answered_on", "回答日", 12), ("_answered_by", "回答者", 16),
@@ -2115,33 +2118,48 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
     extra = [c for c in (("alternatives", "代案", 40), ("reason", "当てはまった理由", 40)) if any(r.get(c[0]) for r in rows_)]
     if extra:   # 共通の機能・画面の点検の「提案」（tools/common_check.py）がある問合せ一覧だけ、推す案の右に足す
         cols = cols[:4] + extra + cols[4:]
+    triage = [c for c in (("needed_by", "回答の要る時期", 16), ("answer_by", "回答する側", 12)) if any(r.get(c[0]) for r in rows_)]
+    if triage:   # 振り分け（tools/inquiries.py triage）を書いた問合せ一覧だけ、段の右に足す
+        at = next(i for i, c in enumerate(cols) if c[0] == "stage") + 1
+        cols = cols[:at] + triage + cols[at:]
     says = {"question", "proposal", "answer", "alternatives", "reason"}   # 文の列: 中の ID を日本語に、幅を広く（折り返しは残す）
+    if any(r.get("answer_by") == INQ.INTERNAL for r in rows_):
+        sheets = [("顧客回答", [r for r in rows_ if r.get("answer_by") != INQ.INTERNAL]),
+                  ("内部回答", [r for r in rows_ if r.get("answer_by") == INQ.INTERNAL])]
+    else:
+        sheets = [("問合せ一覧", rows_)]
+    d = d or {}
+    names = dict(d.get("lists") or {})
+    for _, label, _w in triage:
+        names[label] = "inquiry_needed_by" if label == "回答の要る時期" else "inquiry_answer_by"
+    lists = {**INQ.LISTS, **(lists or {})}   # 案件の lists.yaml に振り分けの一覧が無くても、プルダウンを付ける
     wb = Workbook()
     ST.excel_workbook(wb)
-    ws = wb.active
-    ws.title = "問合せ一覧"
-    for j, (_, label, width) in enumerate(cols, 1):
-        c = ws.cell(row=1, column=j, value=label)
-        ws.column_dimensions[c.column_letter].width = width
-    for i, it in enumerate([x for x in (doc.get("items") or []) if isinstance(x, dict)], 2):
-        for j, (key, _, _) in enumerate(cols, 1):
-            ans = it.get("answer") if isinstance(it.get("answer"), dict) else {}
-            raw = ans.get("answered_on") if key == "_answered_on" else ans.get("by") if key == "_answered_by" else it.get(key)
-            v = render_forms.flat_short(raw) if key == "_answered_by" else render_forms.flat(raw)   # 人は呼び名・YAML の名前は出さない
-            if key in says and v:
-                v = PROSE.prose(v)
-            ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")
-    d = d or {}
-    lay = DL.merged_layout(d.get("layout"), ws.title)
-    last = max(ws.max_row, 2)
-    ST.excel_table(ws, 1, 1, ws.max_row, len(cols), id_col=1)
-    DL.fit_rows(ws, 1, last, None, lay)
-    warns = DL.apply_col_widths(ws, lay, (1, 1))
-    DL.print_setup(ws, (1, 1), ST.excel_page(lay), freeze="B2")
-    warns += render_forms.apply_lists(wb, ws, d.get("lists"), (1, 1), 2, last, {"lists": lists or {}})
+    warns: list[str] = []
+    for n, (title, rows) in enumerate(sheets):
+        ws = wb.active if n == 0 else wb.create_sheet()
+        ws.title = title
+        for j, (_, label, width) in enumerate(cols, 1):
+            c = ws.cell(row=1, column=j, value=label)
+            ws.column_dimensions[c.column_letter].width = width
+        for i, it in enumerate(rows, 2):
+            for j, (key, _, _) in enumerate(cols, 1):
+                ans = it.get("answer") if isinstance(it.get("answer"), dict) else {}
+                raw = ans.get("answered_on") if key == "_answered_on" else ans.get("by") if key == "_answered_by" else it.get(key)
+                v = render_forms.flat_short(raw) if key == "_answered_by" else render_forms.flat(raw)   # 人は呼び名・YAML の名前は出さない
+                if key in says and v:
+                    v = PROSE.prose(v)
+                ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")
+        lay = DL.merged_layout(d.get("layout"), "問合せ一覧")
+        last = max(ws.max_row, 2)
+        ST.excel_table(ws, 1, 1, ws.max_row, len(cols), id_col=1)
+        DL.fit_rows(ws, 1, last, None, lay)
+        warns += DL.apply_col_widths(ws, lay, (1, 1))
+        DL.print_setup(ws, (1, 1), ST.excel_page(lay), freeze="B2")
+        warns += render_forms.apply_lists(wb, ws, names, (1, 1), 2, last, {"lists": lists})
     if render_forms.REVISIONS is not None:   # 改版履歴のシート（全部の Excel の成果物に。オーナー 2026-12-20）
         render_forms.revision_sheet(wb, render_forms.REVISIONS)
-    render_forms.finish_book(wb, lay)
+    render_forms.finish_book(wb, DL.merged_layout(d.get("layout"), "問合せ一覧"))
     wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
     wb.properties.created = wb.properties.modified = render_forms.stamp(today)
     wb.save(out)

@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-5-2-の詳細">0.5.2 の詳細</a></li>
 <li><a href="#s-0-5-0-の詳細">0.5.0 の詳細</a></li>
 <li><a href="#s-0-4-13-の詳細">0.4.13 の詳細</a></li>
 <li><a href="#s-0-4-11-の詳細">0.4.11 の詳細</a></li>
@@ -219,6 +220,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.5.2</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">PJ 管理の道具。問合せの振り分け（回答の要る時期・内部回答と顧客回答。問合せ一覧の Excel のシート分けと複数シートの取り込み。下の「0.5.2 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.5.0</td>
 <td data-label="日付">2026-12-22</td>
@@ -348,6 +355,15 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-5-2-の詳細">0.5.2 の詳細</h2>
+<p>PJ 管理チームの実装の続きである（定義の 7 章・8 章と、backlog 136・137）。0.5.1 は WBS の版が使う。</p>
+<h3 id="s-問合せの振り分け-backlog-136-137">問合せの振り分け（backlog 136・137）</h3>
+<ul>
+<li>問合せに、回答の要る時期 <code class="nw">needed_by</code>（提案 / 要件定義 / 設計）と回答する側 <code class="nw">answer_by</code>（内部 / 顧客）を持てる。一覧は <code class="nw">docs/lists.yaml</code> の <code class="nw">inquiry_needed_by</code>・<code class="nw">inquiry_answer_by</code></li>
+<li><code class="nw">tools/inquiries.py triage</code> が、答えがまだで書いていない問合せに初期値の案を出す（<code class="nw">--apply</code> で書く。人が書いた値は上書きしない）。段が要件・見積もりか、種類が矛盾・抜けなら「要件定義」、ほかは「設計」、回答する側は「顧客」。提案までに要る重大な未決と、内部で答えるものは人が直す</li>
+<li>内部の問合せがあると、問合せ一覧の Excel は「顧客回答」「内部回答」の 2 シートになる（無ければ今までどおり 1 シート）。2 つは同じファイルに入るので、客先に渡す前に内部回答のシートを外す。HTML の問合せ一覧には両方の行が出る</li>
+<li>取込（<code class="nw">tools/intake.py</code>）は、ID と回答の見出しを持つシートを全部読む。読まなかったシート・客先が足した列・原本と違う振り分けの列は知らせる（振り分けは Excel からは取り込まない）</li>
+</ul>
 <h2 id="s-0-5-0-の詳細">0.5.0 の詳細</h2>
 <p>PJ 管理チームの実装の最初の版である（定義は PJ 管理の定義書。案件種別の判定とデータ移行の印は 2026-12-22 の決定）。</p>
 <h3 id="s-案件種別-scopes-data_migration">案件種別・scopes・data_migration</h3>

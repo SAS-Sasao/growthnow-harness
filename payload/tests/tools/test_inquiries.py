@@ -73,3 +73,34 @@ def test_両方向にそろえる_1行と複数行のどちらにも足す(tmp_p
     inq = yaml.safe_load((root / R / "shared/inquiries.yaml").read_text(encoding="utf-8"))["items"]
     assert inq[1]["blocks"] == ["FN-002"]
     assert inquiries.link(root, dry=False) == 0   # 2 回目は何も足さない
+
+
+def test_振り分けの初期値は_答えがまだで書いていない行にだけ書き_人の値は上書きしない(tmp_path, capsys):
+    root = make(tmp_path, {
+        R + "shared/inquiries.yaml": """
+            # 頭のコメントは残る
+            items:
+              - {id: INQ-001, question: 締めは？, stage: 要件, status: 下書き}
+              - id: INQ-002
+                question: 端数は？
+                kind: 不明確
+                stage: 設計
+                status: 送付済み
+              - {id: INQ-003, question: 抜けは？, kind: 抜け, stage: 設計, status: 下書き, answer_by: 内部}
+              - {id: INQ-004, question: 済みの問い, stage: 要件, status: 反映済み}
+              - {id: INQ-005, question: 人が決めた, stage: 要件, status: 下書き, needed_by: 提案, answer_by: 顧客}
+        """,
+    })
+    p = root / R / "shared/inquiries.yaml"
+    before = p.read_text(encoding="utf-8")
+    assert inquiries.triage(root, apply=False) == 0
+    out = capsys.readouterr().out
+    assert p.read_text(encoding="utf-8") == before and "INQ-001" in out and "INQ-004" not in out and "INQ-005" not in out
+    assert inquiries.triage(root, apply=True) == 0
+    rows = {r["id"]: r for r in yaml.safe_load(p.read_text(encoding="utf-8"))["items"]}
+    assert (rows["INQ-001"]["needed_by"], rows["INQ-001"]["answer_by"]) == ("要件定義", "顧客")
+    assert (rows["INQ-002"]["needed_by"], rows["INQ-002"]["answer_by"]) == ("設計", "顧客")
+    assert (rows["INQ-003"]["needed_by"], rows["INQ-003"]["answer_by"]) == ("要件定義", "内部")   # 書いた answer_by は残る
+    assert "needed_by" not in rows["INQ-004"] and rows["INQ-005"]["needed_by"] == "提案"
+    assert "# 頭のコメントは残る" in p.read_text(encoding="utf-8")
+    assert inquiries.triage(root, apply=True) == 0 and "0 件" in capsys.readouterr().out

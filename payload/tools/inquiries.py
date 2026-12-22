@@ -4,6 +4,7 @@
   python tools/inquiries.py merge   # 担当の候補（shared/candidates/*.yaml の C-XX-NN）に INQ-NNN を振って問合せ一覧に足す
   python tools/inquiries.py link    # 問合せ・未決の blocks と、行の inquiry・question を両方向にそろえる（足すだけ。消さない）
   python tools/inquiries.py merge --dry-run
+  python tools/inquiries.py triage  # 回答の要る時期（needed_by）・回答する側（answer_by）の初期値の案を表で出す（--apply で書いていない行にだけ書く）
 
 merge でしていること:
   1. docs/01-requirements/shared/candidates/*.yaml の items（id は C-{担当の略}-NN）を、ファイル名・id の順に読む
@@ -11,6 +12,10 @@ merge でしていること:
   3. docs/・specs/ の YAML と Gherkin の中の C-XX-NN を、振った INQ-NNN に置き換える
   4. 取り込んだ候補のファイルを消す
 link は、原本の書き方（1 行の {…} か、複数行か）を崩さないよう、行単位で足す。
+triage は、答えがまだの問合せに振り分けの初期値を出す（backlog 136・137）。決めるのは人で、書いた値は上書きしない。
+  needed_by（提案 / 要件定義 / 設計）: 工数や要件が変わりうる（段が要件・見積もり、種類が矛盾・抜け）なら要件定義まで、ほかは設計まで。
+    提案までに要る重大な未決かは機械で判定しないので、人が「提案」に直す
+  answer_by（内部 / 顧客）: 初めは顧客。開発側の中で答えられるものを人が「内部」にする（問合せ一覧の Excel がシートに分かれる）
 """
 from __future__ import annotations
 
@@ -26,6 +31,12 @@ import spec_check
 INQ_FILE = "docs/01-requirements/shared/inquiries.yaml"
 CAND_DIR = "docs/01-requirements/shared/candidates"
 CAND_RE = re.compile(r"\bC-[A-Z]{2,3}-\d{2,3}\b")
+NEEDED_BY = ["提案", "要件定義", "設計"]
+ANSWER_BY = ["内部", "顧客"]
+INTERNAL = "内部"
+# 案件の docs/lists.yaml に無いときの既定（render.py の問合せ一覧の Excel のプルダウン）
+LISTS = {"inquiry_needed_by": {"label": "回答の要る時期", "values": NEEDED_BY},
+         "inquiry_answer_by": {"label": "回答する側", "values": ANSWER_BY}}
 INQ_META = """meta:
   title: 問合せ一覧
   renders_to:
@@ -197,13 +208,84 @@ def link(root: pathlib.Path, dry: bool) -> int:
     return 1 if failed else 0
 
 
+# ---------------------------------------------------------------- triage（回答の要る時期・回答する側の初期値）
+def initial_triage(row: dict) -> tuple[dict, str]:
+    """問合せ 1 件の初期値の案と、needed_by の理由。"""
+    why = []
+    if row.get("stage") in ("要件", "見積もり"):
+        why.append(f"止める段が{row['stage']}")
+    if row.get("kind") in ("矛盾", "抜け"):
+        why.append(f"種類が{row['kind']}")
+    need = "要件定義" if why else "設計"
+    return {"needed_by": need, "answer_by": "顧客"}, "・".join(why) or "設計の中で決められる"
+
+
+def set_missing(path: pathlib.Path, item_id: str, fields: dict) -> None:
+    """id が item_id の項目に、まだ無い項目（値 1 つ）を足す。原本の書き方（1 行の {…} か複数行か）は崩さない。"""
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    pat = re.compile(rf"^(\s*)-\s*(\{{)?\s*id:\s*[\"']?{re.escape(item_id)}[\"']?\s*(,|}}|$)")
+    for i, ln in enumerate(lines):
+        m = pat.match(ln)
+        if not m:
+            continue
+        if m.group(2):
+            if not ln.rstrip().endswith("}"):
+                raise ValueError(f"{path.name}: {item_id} は複数行にまたがる {{…}} で、足せない")
+            body = ln.rstrip("\n")
+            j = body.rfind("}")
+            lines[i] = body[:j].rstrip() + "".join(f", {k}: {v}" for k, v in fields.items()) + body[j:] + "\n"
+        else:
+            ind = len(m.group(1)) + 2
+            lines[i + 1:i + 1] = [" " * ind + f"{k}: {v}\n" for k, v in fields.items()]
+        new = "".join(lines)
+        yaml.safe_load(new)  # 壊していないか
+        path.write_text(new, encoding="utf-8")
+        return
+    raise ValueError(f"{path.name}: {item_id} の行が見つからない")
+
+
+def triage(root: pathlib.Path, apply: bool) -> int:
+    inq = root / INQ_FILE
+    doc = yaml.safe_load(inq.read_text(encoding="utf-8")) if inq.exists() else None
+    todo = []
+    for row in spec_check.items_of(doc or {}):
+        if not isinstance(row, dict) or not row.get("id") or row.get("status") in spec_check.DONE_INQ:
+            continue
+        first, why = initial_triage(row)
+        add = {k: v for k, v in first.items() if k not in row}
+        if add:
+            todo.append((str(row["id"]), add, why))
+    if not todo:
+        print("triage: 答えがまだで、振り分けを書いていない問合せは 0 件")
+        return 0
+    print("| 問合せ | 回答の要る時期（needed_by） | 回答する側（answer_by） | 理由 |\n|---|---|---|---|")
+    for i, add, why in todo:
+        print(f"| {i} | {add.get('needed_by', '（書いてある）')} | {add.get('answer_by', '（書いてある）')} | {why} |")
+    if not apply:
+        print(f"triage: {len(todo)} 件の案。書いていない（--apply で書く。提案までに要るもの・内部で答えるものは人が直す）")
+        return 0
+    failed = []
+    for i, add, _ in todo:
+        try:
+            set_missing(inq, i, add)
+        except ValueError as e:
+            failed.append(str(e))
+    for f in failed:
+        print(f"足せなかった: {f}")
+    print(f"triage: {len(todo) - len(failed)} 件に書いた。提案までに要るもの・内部で答えるものは人が直す")
+    return 1 if failed else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["merge", "link"])
+    ap.add_argument("cmd", choices=["merge", "link", "triage"])
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--apply", action="store_true", help="triage の案を、書いていない行にだけ書く")
     a = ap.parse_args()
     root = pathlib.Path(a.root)
+    if a.cmd == "triage":
+        return triage(root, a.apply and not a.dry_run)
     return merge(root, a.dry_run) if a.cmd == "merge" else link(root, a.dry_run)
 
 

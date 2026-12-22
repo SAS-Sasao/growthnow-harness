@@ -76,6 +76,7 @@ items:
 - 担当は自分の文書から候補を `inquiry: [C-FR-01]` と指してよい
 - リードは段の終わりに `uv run python tools/inquiries.py merge`（番号を振って問合せ一覧に足し、`C-` の参照を `INQ-` に置き換え、候補のファイルを消す）→ `uv run python tools/inquiries.py link`（問合せ・未決の `blocks` と、行の `inquiry`・`question` を両方向にそろえる）の順に回す
 - 検査の B1 は、両方向がそろっていない対応を警告する
+- 回答の要る時期と回答する側の振り分け: `uv run python tools/inquiries.py triage`（答えがまだの問合せの初期値の案。`--apply` で書いていない行にだけ書く）。決めるのは人で、提案までに要る重大な未決は `needed_by: 提案`、開発側の中で答えられるものは `answer_by: 内部` に直す。内部の問合せがあると、問合せ一覧の Excel は「顧客回答」「内部回答」の 2 シートになり、取込（`tools/intake.py`）はどのシートの回答も読む。**内部回答のシートも同じファイルに入る**ので、客先に渡す前にシートを外す
 
 ## intake.yaml（入力の整理表）
 
@@ -186,6 +187,8 @@ items:
     proposal: 保留にし、与信の担当が承認したら確定する
     blocks: [FN-002]                 # 答えが無いと止まる要件の ID
     stage: 設計                      # 要件（設計チームの入口の確かめ spec_check --ready design で一覧に出す。任意の要件のタグ req/vN は止める）/ 設計（設計のタグ spec/vN を止める）/ 見積もり
+    needed_by: 要件定義              # 回答の要る時期: 提案 / 要件定義 / 設計（工数や要件が変わるものは要件定義まで）。tools/inquiries.py triage が初期値を出し、人が決める
+    answer_by: 顧客                  # 回答する側: 内部（開発側の中で答える）/ 顧客。内部があると問合せ一覧の Excel が 2 シートに分かれる。人が決める
     due: TBD
     status: 下書き                   # 下書き / 送付済み / 回答済み / 反映済み / 仮置き
     answer: {source: "", text: "", answered_on: "", by: ""}   # by: 回答者（SH の ID か言葉）。問合せ一覧の Excel の回答日・回答者の列。客先が Excel に書いて返したものは /doc-import（tools/intake.py）が戻す

@@ -11,6 +11,8 @@ lists:
   inquiry_status: {label: 問合せの状態, values: [下書き, 送付済み, 回答済み, 反映済み, 仮置き]}
   inquiry_kind: {label: 問合せの種類, values: [不明確, 粒度の不足, 矛盾, 抜け, 提案]}   # 提案: 共通の機能・画面の点検の抜けを案つきで確かめる（tools/common_check.py。2026-12-20）
   inquiry_stage: {label: 問合せが止める段, values: [要件, 設計, 見積もり]}
+  inquiry_needed_by: {label: 回答の要る時期, values: [提案, 要件定義, 設計]}   # 振り分け（tools/inquiries.py triage）
+  inquiry_answer_by: {label: 回答する側, values: [内部, 顧客]}   # 内部があると問合せ一覧の Excel が顧客回答・内部回答のシートに分かれる
   level3: {label: 高・中・低, values: [高, 中, 低]}
   risk_kind: {label: 課題・リスクの別, values: [リスク, 課題]}
   issue_class: {label: 課題分類（デジタル庁の様式）, values: [1. 問題, 2. リスク]}
@@ -37,6 +39,8 @@ checks:
   - {file: inquiries.yaml, key: items, field: status, list: inquiry_status}
   - {file: inquiries.yaml, key: items, field: kind, list: inquiry_kind}
   - {file: inquiries.yaml, key: items, field: stage, list: inquiry_stage}
+  - {file: inquiries.yaml, key: items, field: needed_by, list: inquiry_needed_by}
+  - {file: inquiries.yaml, key: items, field: answer_by, list: inquiry_answer_by}
   - {file: risks.yaml, key: items, field: kind, list: risk_kind}
   - {file: risks.yaml, key: items, field: impact, list: level3}
   - {file: risks.yaml, key: items, field: likelihood, list: level3}

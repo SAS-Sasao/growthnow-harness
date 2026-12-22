@@ -9,6 +9,9 @@ import subprocess
 
 SHELLS = ("bash", "sh", "zsh")
 PUSH_VALUE = ("-o", "--push-option", "--receive-pack", "--exec", "--repo")
+RUNNERS = ("uv", "pytest", "python", "python3")
+PYTEST_VALUE = ("-k", "-m", "-W", "-n", "-r", "--maxfail", "--tb", "--durations", "--junitxml")
+PYTEST_DENIED = ("-p", "-c", "-o", "--rootdir", "--confcutdir", "--override-ini", "--pyargs")   # 回る中身を変える
 
 
 def segments(cmd: str) -> list[list[str]]:
@@ -210,4 +213,43 @@ def main_git(cmd: str, cwd: pathlib.Path) -> str | None:
                 reason = merge_reason(git, sub, args, at)
             if reason:
                 return reason
+    return None
+
+
+def pytest_reason(args: list[str], where, root: pathlib.Path) -> str | None:
+    """pytest の対象が tests/ の外のとき、その理由（書ける場所に置いたファイルを走らせないため）。"""
+    tests, targets, rest = root / "tests", [], list(args)
+    while rest:
+        a = rest.pop(0)
+        if a.startswith(PYTEST_DENIED) and not a.startswith(("--co", "--cov")):
+            return f"pytest の {a} は使わない"
+        if a in PYTEST_VALUE:
+            rest = rest[1:]
+        elif not a.startswith("-"):
+            targets.append(a.split("::")[0])
+    if where is None:
+        return "どこで pytest を回すか分からない"
+    if not targets:
+        return None if where == root or where.is_relative_to(tests) else f"{where} で対象を書かずに pytest を回す"
+    for t in targets:
+        if "$" in t or "`" in t or not (where / t).resolve().is_relative_to(tests):
+            return f"pytest の対象が tests/ の外（{t}）"
+    return None
+
+
+def run_targets(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
+    """uv run・python・pytest で走らせるものが、書ける場所の抜け道になるとき、その理由。"""
+    where, root = pathlib.Path(cwd).resolve(), pathlib.Path(root).resolve()
+    for words in expand(cmd):
+        if words[0] in ("cd", "pushd"):
+            where = move(where, words[1] if len(words) > 1 else "~")
+            continue
+        head = words[0].rpartition("/")[2]
+        if head not in RUNNERS:
+            continue
+        if any(re.search(r"(^|[/=])\.\.(/|$)", w) for w in words):
+            return "パスに .. を書かない"
+        at = next((i for i, w in enumerate(words) if w.rpartition("/")[2] == "pytest"), None)
+        if at is not None and (reason := pytest_reason(words[at + 1:], where, root)):
+            return reason
     return None

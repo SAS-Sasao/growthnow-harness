@@ -40,7 +40,9 @@
     "docs/00-project/decisions.yaml",
     "docs/00-project/harness-feedback.yaml",
     "docs/01-requirements/shared/inquiries.yaml",
-    ".claude/state/*"
+    ".claude/state/lead/*",
+    ".claude/state/tmp/*",
+    ".claude/state/tests-locked"
   ],
   "agents": {
     "req-elicitor": [

@@ -93,7 +93,7 @@ def test_担当にも待つ操作の守りが効く():
 
 def test_書いてよい場所():
     for ok in ("docs/00-project/lead/inbox.yaml", "docs/00-project/runs/20261223-0100-lead.yaml",
-               "docs/00-project/decisions.yaml", "docs/01-requirements/shared/inquiries.yaml", ".claude/state/note.md"):
+               "docs/00-project/decisions.yaml", "docs/01-requirements/shared/inquiries.yaml", ".claude/state/lead/note.md"):
         assert write(ok) == "allow", ok
     for ng in ("docs/00-project/lead-policy.yaml", "docs/00-project/check-waivers.yaml", "templates/standards/naming.yaml",
                ".claude/settings.json", "tools/render.py", ".github/CODEOWNERS", "specs/features/a.feature",
@@ -204,3 +204,34 @@ def test_main_の取り込みは通し_人のセッションは絞らない(tmp_
     assert bash("git merge --ff-only origin/main", root=root) == "allow"
     assert bash("git push origin HEAD:refs/heads/x", root=root) == "allow"
     assert bash("git push origin HEAD", env={}, root=root) == "allow", "人のセッションは今までどおり"
+
+
+# ---------------------------------------------------------------- 走らせるものと、書ける場所
+@pytest.mark.parametrize("cmd", [
+    "uv run pytest .claude/state/tmp/test_x.py", "uv run pytest -q docs/00-project/lead/test_x.py", "uv run pytest tests/../docs",
+    "uv run pytest -p evil", "uv run pytest -c docs/00-project/lead/p.ini", "uv run pytest --rootdir=.claude/state/tmp",
+    "cd .claude/state/tmp && uv run pytest -q", "uv run python -m pytest .claude/state/tmp", "pytest $T",
+    "uv run python tools/../.claude/state/tmp/x.py", "uv run pytest --override-ini=testpaths=docs",
+])
+def test_tests_の外を走らせない(project, cmd):
+    assert bash(cmd, root=project) == "deny", cmd
+    assert bash(cmd, agent="implementer", root=project) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "uv run pytest -q", "uv run pytest -q tests/unit -x", "uv run pytest tests/unit/test_a.py::test_b -k 'a or b'",
+    "uv run pytest --maxfail 1 -m smoke 2>&1 | tail -3", "uv run pytest -q > .claude/state/tmp/out.log",
+    "uv run pytest --cov=src --co", "uv run python tools/spec_check.py --build", "git log origin/main..HEAD",
+])
+def test_ふつうのテストは通す(project, cmd):
+    assert bash(cmd, root=project) == "allow", cmd
+
+
+def test_リードが書けるのは自分の置き場所だけ(tmp_path):
+    for ok in (".claude/state/lead/state.yaml", ".claude/state/tmp/a.txt", ".claude/state/tests-locked",
+               "docs/00-project/runs/a.yaml"):
+        assert write(ok, agent="lead") == "allow", ok
+    for ng in (".claude/state/visual/x.png", ".claude/state/loop.json", ".claude/state/a.py", "src/app.py"):
+        assert write(ng, agent="lead") == "deny", ng
+    assert bash("mkdir -p .claude/state && touch .claude/state/tests-locked") == "allow"
+    assert bash("echo x > .claude/state/loop.json", agent="lead") == "deny"

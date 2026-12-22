@@ -152,6 +152,39 @@ def test_hooks_に止められた回数で止まる(tmp_path):
     assert done["kind"] == "denied" and len(calls) == 2
 
 
+def hook_no(i):
+    return {"type": "user", "message": {"content": [
+        {"type": "tool_result", "tool_use_id": i, "is_error": True, "content": f"{LR.LEAD_MARK} W07 消す"}]}}
+
+
+def permission_no(i):
+    return {"type": "system", "subtype": "permission_denied", "tool_use_id": i}
+
+
+def test_拒否は_hooks_と権限を足し_同じ呼び出しは_1_回(tmp_path):
+    lines = [json.dumps(x, ensure_ascii=False) for x in (hook_no("t1"), permission_no("t2"), permission_no("t3"))]
+    assert meter(lines).denied == 3, "途中でも数える"
+    end = stream(permission_denials=[{"tool_use_id": "t1"}, {"tool_use_id": "t2"}, {"tool_use_id": "t4"}])
+    assert meter(lines + end).denied == 4
+
+
+def test_tick_の途中で拒否が上限に達したら打ち切る(tmp_path):
+    root, reasons = project(tmp_path), []
+
+    def tick(cmd, cwd, env, timeout, stop_reason, log):
+        m = LR.Meter()
+        for i in range(5):
+            m.feed(json.dumps(permission_no(f"t{i}")))
+            reasons.append(stop_reason(m))
+        return m, -15, reasons[-1]
+
+    a = LR.parser().parse_args(["--root", str(root)])
+    done = LR.loop(root, LA.load(root), a, tick=tick, sleep=lambda s: None, clock=lambda: 0.0, labelled=lambda r: False,
+                   refresh=lambda r, t: None, fresh=lambda r: "", publish=lambda r: "")
+    assert reasons == [None] * 4 + ["denied"]
+    assert done["kind"] == "denied" and len(done["ticks"]) == 1 and record(root, done)["result"] == "止めた（人を呼ぶ）"
+
+
 def test_契約の上限の知らせは即止める(tmp_path):
     lines = stream("Claude AI usage limit reached", is_error=True, subtype="error")
     done, calls, _ = run_loop(project(tmp_path), [(lines, 1, None)])

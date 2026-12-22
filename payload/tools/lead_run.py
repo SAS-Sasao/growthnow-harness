@@ -58,7 +58,7 @@ class Meter:
     def __init__(self) -> None:
         self.rows: list[dict] = []
         self.result: dict | None = None
-        self.marked = 0
+        self.refused: set[str] = set()       # 止められた呼び出しの ID（hooks の拒否と権限の拒否）
         self.plan_limit = False
 
     def feed(self, line: str) -> None:
@@ -75,16 +75,26 @@ class Meter:
             if message.get("model") == "<synthetic>" and LIMIT_WORDS.search(json.dumps(content, ensure_ascii=False)):
                 self.plan_limit = True
         elif j.get("type") == "user" and isinstance(content, list):
-            self.marked += sum(1 for c in content if isinstance(c, dict) and c.get("type") == "tool_result"
-                               and c.get("is_error") and LEAD_MARK in json.dumps(c.get("content"), ensure_ascii=False))
+            for c in content:
+                if (isinstance(c, dict) and c.get("type") == "tool_result" and c.get("is_error")
+                        and LEAD_MARK in json.dumps(c.get("content"), ensure_ascii=False)):
+                    self.refuse(c.get("tool_use_id"))
+        elif j.get("type") == "system" and j.get("subtype") == "permission_denied":
+            self.refuse(j.get("tool_use_id"))
         elif j.get("type") == "result":
             self.result = j
+            for d in j.get("permission_denials") or []:
+                self.refuse((d if isinstance(d, dict) else {}).get("tool_use_id"))
             if j.get("is_error") and LIMIT_WORDS.search(str(j.get("result", ""))):
                 self.plan_limit = True
 
+    def refuse(self, call) -> None:
+        self.refused.add(str(call) if call else f"?{len(self.refused)}")
+
     @property
     def denied(self) -> int:
-        return max(self.marked, len((self.result or {}).get("permission_denials") or []))
+        """hooks の拒否と権限の拒否の和（同じ呼び出しは 1 回）。"""
+        return len(self.refused)
 
     @property
     def text(self) -> str:
@@ -350,6 +360,8 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
             return "signal"
         if meter.plan_limit:
             return "plan"
+        if denied + meter.denied >= limits["denied_calls"]:
+            return "denied"
         now = meter.cost(prices)
         return "cost" if now is not None and usd + now >= limits["cost_usd"] else None
 
@@ -385,9 +397,9 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
         (root / STATE).mkdir(parents=True, exist_ok=True)
         (root / STATE / "state.yaml").write_text(yaml.safe_dump(state, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
-        failed = failed + 1 if result == "失敗" and killed not in ("signal", "plan", "cost") else 0
+        failed = failed + 1 if result == "失敗" and killed not in ("signal", "plan", "cost", "denied") else 0
         waiting = waiting + 1 if result == "返事待ち" else 0
-        if result == "失敗" and item and item == last_failed:
+        if result == "失敗" and item and item == last_failed and killed != "denied":
             LB.add_inbox(root, "止まったこと", f"{item} の tick が 2 回続けて失敗した。次の作業へ移る", refs=[run_id], blocks=[item])
         last_failed = item if result == "失敗" else ""
         if unmet := check(root, env.get(LA.BASE_ENV, ""), trusted):

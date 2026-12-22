@@ -2,7 +2,7 @@
 name: infra-planner
 description: インフラ方針（要件定義チーム）とインフラ設計（設計チーム）を書く。環境・クラウドの選定・可用性・バックアップと DR・セキュリティ・運用と監視・コスト・IaC と変更管理を、非機能要件を根拠に決め、設計では環境ごとの値に落とす。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: cyan
 ---
 

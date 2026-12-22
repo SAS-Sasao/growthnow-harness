@@ -2,7 +2,7 @@
 name: test-writer
 description: 凍結した仕様からステップ定義と単体テストを先に書き、落ちることを確かめる。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: blue
 ---
 

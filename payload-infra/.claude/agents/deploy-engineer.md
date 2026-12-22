@@ -2,7 +2,7 @@
 name: deploy-engineer
 description: 反映の workflow を書き、反映の結果と疎通（ヘルスチェック）を確かめて記録する。反映そのものは Actions が行う。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: orange
 ---
 

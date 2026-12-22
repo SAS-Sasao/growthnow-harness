@@ -2,7 +2,7 @@
 name: scope-analyst
 description: 要望を対象・対象外・決まっていないこと（プレースホルダ）に分け、スコープ定義・未決の一覧を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: blue
 ---
 

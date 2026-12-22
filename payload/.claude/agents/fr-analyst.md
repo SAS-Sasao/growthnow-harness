@@ -2,7 +2,7 @@
 name: fr-analyst
 description: システム要件のうち機能要件（機能・帳票・データ・外部 IF）と想定の画面一覧を業務要件から取り出す。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: cyan
 ---
 

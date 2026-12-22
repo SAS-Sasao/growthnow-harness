@@ -20,13 +20,36 @@ import markdown
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
-# 目次に並べる順（無いものは飛ばす。ここに無い MD は末尾に名前順）
-ORDER = ["owner-decisions.md", "backlog.md", "lessons.md", "runbook.md", "guide-start.md", "guide-pj.md", "guide-req.md", "guide-design.md", "guide-build.md", "guide-infra.md", "guide-migration.md", "guide-ops.md", "rules.md", "deliverable-specs.md", "harness-design.md", "changelog.md"]
-# 検索の結果で先に出す頁（手順の頁。ほかは ORDER の順で後ろ）
-SEARCH_FIRST = ["runbook", "guide-start", "guide-pj", "guide-req", "guide-design", "guide-build", "guide-infra", "guide-migration", "guide-ops", "rules", "deliverable-specs", "harness-design"]
+# 頁の並び・区分・短い名前・入口の一言。トップ頁・左のメニュー・検索の順はこの表だけを読む。
+# 1 頁は (MD の名前, 短い名前, 一言)。表に無い MD は「作る人・オーナー向け」の末尾に題で並ぶ
+START = (
+    ("guide-start", "はじめに", "全体の流れ、準備、案件の作り方"),
+    ("runbook", "実行手順書", "PM 向け・担当者向けの手順と、止まった・エラーが出たときの対処"),
+)
+TEAMS = (
+    ("guide-pj", "PJ 管理（未実装）", "提案・PJ 計画・WBS と見積。今は案で、あるのは見積の算出などの一部"),
+    ("guide-req", "要件定義", "RFP・議事録・問合せの回答から、要件定義書一式を作る"),
+    ("guide-design", "設計", "技術スタックの確定、基本設計・詳細設計・テストの仕様"),
+    ("guide-build", "実装", "凍結した仕様をもとに実装のループを回す。PoC の手順もここ"),
+    ("guide-infra", "インフラ", "インフラのリポジトリで IaC を書き、plan のレビューから反映まで進める"),
+    ("guide-migration", "マイグレーション（未実装）", "現行資産の解析と移行の照合。今は案"),
+)
+LOOKUP = (
+    ("rules", "書き方の決まり", "AI のチームが成果物を作るときに守る決まり"),
+    ("deliverable-specs", "成果物の形", "成果物の置き場所・形式・列・図の決まり"),
+    ("guide-ops", "同期・困ったとき", "汎用版の直しを取り込む手順、Skill の一覧、困ったときの対処"),
+)
+MAKERS = (
+    ("harness-design", "ハーネスの設計", "汎用版が何を配り、案件でチームがどう動くかの設計"),
+    ("owner-decisions", "決定の一覧", "オーナーに判断してほしいことと、推奨の案"),
+    ("backlog", "後でやること", "残っている指摘と、次の進め方"),
+    ("lessons", "知見集", "作って試して分かった、すべきことと、してはいけないこと"),
+    ("changelog", "改版履歴", "版ごとの変更"),
+)
+# 使う人向けの頁（小見出しと頁）。並びは読む順
+USERS = (("最初に読む", START), ("チームごとの手順", TEAMS), ("手元で引く", LOOKUP))
+ORDER = [stem for _, pages in (*USERS, ("", MAKERS)) for stem, _, _ in pages]
 SNIPPET = 200  # 索引に入れる、節の本文の先頭の文字数
-# 目次に h3 まで出す頁（手順と引く頁）
-DEEP_TOC = {"runbook", "guide-req", "rules", "deliverable-specs"}
 # 部品の枠の見出し。MD では <div class="check" markdown="1"> のように書く
 BOXES = {"check": "人が確かめること", "auto": "AI が自動でやること"}
 
@@ -42,7 +65,10 @@ a{color:var(--accent);text-underline-offset:.2em}
 a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
 .side{position:sticky;top:1.5rem;align-self:start;min-width:0}
-nav{font-size:.875rem;line-height:1.55;border-left:3px solid var(--accent);padding-left:1rem;max-height:calc(100vh - 8rem);overflow-y:auto}
+nav{position:relative;font-size:.875rem;line-height:1.55;max-height:calc(100vh - 8rem);overflow-y:auto;overscroll-behavior:contain}
+.bar{display:none}
+.skip{position:absolute;left:-999rem;top:.5rem;z-index:30;background:var(--bg);border:2px solid var(--accent);border-radius:4px;padding:.4rem .9rem}
+.skip:focus{left:.5rem}
 .search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
 .search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
 .search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
@@ -60,14 +86,36 @@ nav{font-size:.875rem;line-height:1.55;border-left:3px solid var(--accent);paddi
 .search mark{background:var(--mark);color:inherit;font-weight:700}
 details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
 summary{cursor:pointer;font-weight:700}
-nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
+/* 左のメニュー。区分ごとの頁の一覧。今いる頁だけ開いて見出しを出す */
 nav ul{list-style:none;margin:0;padding:0}
-nav li{margin:.3rem 0}
-nav ul ul{padding-left:.9rem;font-size:.8125rem}
-nav a{text-decoration:none;color:var(--text)}
-nav ul ul a{color:var(--muted)}
-nav a:hover{color:var(--accent)}
+nav li{margin:0;max-width:none}
+nav a{display:block;text-decoration:none;color:var(--text);padding:.2rem .5rem .2rem .7rem;border-left:3px solid transparent}
+nav a:hover{color:var(--accent);background:var(--head)}
+nav a:focus-visible{outline-offset:-2px}
+nav .home{font-weight:700}
+nav .group{margin-top:.9rem}
+nav .group-name{margin:0;padding:0 0 .2rem;font-weight:700;color:var(--accent);border-bottom:2px solid var(--accent)}
+nav .sub{margin:.65rem 0 .1rem;padding-left:.7rem;font-size:.75rem;color:var(--muted)}
+nav .makers{margin-top:1.75rem}
+nav .makers .group-name{color:var(--muted);border-bottom-color:var(--rule);margin-bottom:.35rem}
+nav .makers a{color:var(--muted)}
+nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
+nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
+nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
+/* トップ頁の入口 */
+.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
+.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
+.pages a{font-weight:700;text-decoration:none}
+.pages a:hover{text-decoration:underline}
+.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
+.steps .entry{display:block;font-size:1.125rem;font-weight:700}
+.steps a.entry{text-decoration:none}
+.steps a.entry:hover{text-decoration:underline}
+.steps .pages{margin:.25rem 0 0}
+.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
 main{min-width:0}
+main:focus{outline:none}
 main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
 main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
 main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
@@ -90,10 +138,10 @@ pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55
 pre code{background:none;padding:0;overflow-wrap:normal}
 blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
 /* 手順。順番のある作業だけに番号の線を使う */
-.steps ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
-.steps li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
-.steps li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
-.steps li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+.steps>ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
 /* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
 .check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
 .check{border:2px solid var(--human);background:var(--human-bg)}
@@ -112,11 +160,25 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 .note pre,.note .term pre{font-size:.8125rem}
 .th-human{color:var(--human)}.th-ai{color:var(--ai)}
 .meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
-.docs{list-style:none;padding:0}
-.docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
-.docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
-.docs p{margin:.25rem 0 0;color:var(--muted)}
-@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding:1.25rem 1rem 4rem}.side{position:static}.search-panel{width:100%}nav{max-height:none}nav ul ul{display:none}}
+@media (max-width:52rem){
+.wrap{display:block;padding:0 1rem 4rem}
+.side{position:static;margin:0 -1rem 1.5rem;padding:0 1rem;background:var(--bg);border-bottom:1px solid var(--rule)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;height:3.25rem}
+.brand{font-weight:700;text-decoration:none;color:var(--text)}
+.menu-btn{display:none;font:inherit;font-size:.875rem;font-weight:700;color:var(--accent);background:var(--bg);border:1px solid var(--accent);border-radius:4px;padding:.3rem .9rem;min-height:2.5rem;cursor:pointer}
+.menu-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.search-panel{position:static;width:100%;max-height:none}
+nav{max-height:none;overflow:visible}
+nav .home{display:none}
+nav a{padding-top:.45rem;padding-bottom:.45rem}
+.pages li{grid-template-columns:minmax(0,1fr)}
+/* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
+.js{scroll-padding-top:4rem}
+.js .side{position:sticky;top:0;z-index:20}
+.js .menu-btn{display:block}
+.js .drawer{display:none;position:absolute;left:0;right:0;top:100%;max-height:calc(100vh - 3.25rem);max-height:calc(100dvh - 3.25rem);overflow-y:auto;overscroll-behavior:contain;padding:.75rem 1rem 1.5rem;background:var(--bg);border-bottom:2px solid var(--accent);box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.js .side.open .drawer{display:block}
+}
 /* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
 @media (max-width:40rem){
 .cw,.cw.xl{min-width:13em}
@@ -157,7 +219,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 .legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
 .legend .k-shell::before{background:#8fb8de}
 .legend .k-claude::before{background:#e3b866}
-@media print{.term-copy,.search{display:none}}
+@media print{.term-copy,.search,.side,.skip{display:none}.wrap{display:block}}
 """
 
 
@@ -174,6 +236,34 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
       document.execCommand('copy'); t.remove(); done(); }
   });
 });
+"""
+
+# 左のメニュー。今いる頁が見える位置まで動かし、狭い画面ではボタンで開け閉めする
+MENU_JS = """
+(function () {
+  var side = document.querySelector('.side'), btn = side.querySelector('.menu-btn'), nav = side.querySelector('nav');
+  var here = nav.querySelector('a[aria-current="page"]');
+  function show() {
+    if (!here) return;
+    var li = here.closest('li');
+    if (!li) return;
+    var bottom = li.offsetTop + li.offsetHeight;
+    if (bottom > nav.clientHeight) nav.scrollTop = Math.min(li.offsetTop - 8, bottom - nav.clientHeight + 8);
+  }
+  function set(open) {
+    side.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.textContent = open ? '閉じる' : 'メニュー・検索';
+  }
+  btn.addEventListener('click', function () { set(!side.classList.contains('open')); });
+  side.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !ev.defaultPrevented && side.classList.contains('open')) { set(false); btn.focus(); }
+  });
+  side.addEventListener('click', function (ev) { if (ev.target.closest('a')) set(false); });
+  side.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !side.contains(ev.relatedTarget)) set(false); });
+  document.addEventListener('click', function (ev) { if (!side.contains(ev.target)) set(false); });
+  show();
+})();
 """
 
 # 文書内検索。索引（search-index.json）は箱に触れたときに 1 回だけ読む。外部のライブラリは使わない
@@ -230,17 +320,19 @@ SEARCH_JS = r"""
       var rank = fold(e.h).indexOf(q) >= 0 ? 0 : fold(e.t).indexOf(q) >= 0 ? 1 : fold(e.x).indexOf(q) >= 0 ? 2 : -1;
       if (rank >= 0) hits.push({ e: e, rank: rank, n: n });
     });
-    hits.sort(function (a, b) { return a.rank - b.rank || a.n - b.n; });
-    hits.slice(0, MAX).forEach(function (h, i) {
+    // 使う人向けの頁（g が無い）を先に出す。作る人向けの当たりも 5 件までは残す
+    hits.sort(function (a, b) { return (a.e.g || 0) - (b.e.g || 0) || a.rank - b.rank || a.n - b.n; });
+    var users = hits.filter(function (h) { return !h.e.g; }), makers = hits.filter(function (h) { return h.e.g; });
+    users.slice(0, MAX - Math.min(makers.length, 5)).concat(makers).slice(0, MAX).forEach(function (h, i) {
       var li = document.createElement('li'), a = document.createElement('a');
       li.setAttribute('role', 'presentation');
       a.id = 'q-hit-' + i; a.setAttribute('role', 'option'); a.setAttribute('aria-selected', 'false');
       a.href = './' + h.e.p + '.html' + (h.e.a ? '#' + encodeURIComponent(h.e.a) : '');
-      a.append(span('search-page', h.e.t, q), span('search-head', h.e.h || '（頁の冒頭）', q), span('search-text', around(h.e.x, q), q));
+      a.append(span('search-page', h.e.t + (h.e.g ? '（作る人・オーナー向け）' : ''), q), span('search-head', h.e.h || '（頁の冒頭）', q), span('search-text', around(h.e.x, q), q));
       a.addEventListener('click', close);
       li.append(a); list.append(li);
     });
-    status.textContent = !hits.length ? '一致なし' : hits.length > MAX ? '一致 ' + hits.length + ' 件（上の ' + MAX + ' 件を表示）' : '一致 ' + hits.length + ' 件';
+    status.textContent = !hits.length ? '一致なし' : hits.length > MAX ? '一致 ' + hits.length + ' 件（' + MAX + ' 件を表示）' : '一致 ' + hits.length + ' 件';
     panel.hidden = false; input.setAttribute('aria-expanded', 'true');
   }
   input.addEventListener('focus', function () { load(); render(); });
@@ -250,7 +342,7 @@ SEARCH_JS = r"""
     if (ev.key === 'ArrowDown') { ev.preventDefault(); select(active + 1); }
     else if (ev.key === 'ArrowUp') { ev.preventDefault(); select(active < 0 ? -1 : active - 1); }
     else if (ev.key === 'Enter') { var links = list.querySelectorAll('a'); if (links.length) { ev.preventDefault(); links[active < 0 ? 0 : active].click(); } }
-    else if (ev.key === 'Escape') { close(); }
+    else if (ev.key === 'Escape') { if (!panel.hidden) ev.preventDefault(); close(); }
   });
   document.addEventListener('click', function (ev) { if (!box.contains(ev.target)) close(); });
   box.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !box.contains(ev.relatedTarget)) close(); });
@@ -371,23 +463,71 @@ def title_of(md: str, fallback: str) -> str:
     return m.group(1).strip() if m else fallback
 
 
-def lead_of(md: str) -> str:
-    """見出しと表の後の、最初の段落を一覧の説明に使う。"""
-    for block in re.split(r"\n\s*\n", md):
-        b = block.strip()
-        if b and not b.startswith(("#", "|", "```", "-", ">", "<")):
-            return re.sub(r"[`*]|\[([^\]]+)\]\([^)]+\)", r"\1", b.replace("\n", ""))[:120]
-    return ""
+def menu(current: str, toc: str, titles: dict[str, str]) -> str:
+    """左のメニュー。区分ごとの頁の一覧で、今いる頁の下にだけ大きな見出し（h2 の toc）を出す。titles は在る頁の題。"""
+    def item(stem: str, name: str) -> str:
+        here = stem == current
+        mark = ' aria-current="page"' if here else ""
+        return f'<li><a href="./{stem}.html"{mark}>{html.escape(name)}</a>{toc if here else ""}</li>'
+
+    def listed(pages) -> str:
+        items = "".join(item(stem, name) for stem, name, _ in pages if stem in titles)
+        return f"<ul>{items}</ul>" if items else ""
+
+    users = "".join(f'<p class="sub">{label}</p>{listed(pages)}' for label, pages in USERS if listed(pages))
+    rest = tuple((stem, t, "") for stem, t in titles.items() if stem not in ORDER)
+    makers = listed(MAKERS + rest)
+    home = ' aria-current="page"' if current == "index" else ""
+    out = f'<a class="home" href="./index.html"{home}>GrowthNow ハーネス</a>'
+    if users:
+        out += f'\n<div class="group"><p class="group-name">使う人向け</p>{users}</div>'
+    if makers:
+        out += f'\n<div class="group makers"><p class="group-name">作る人・オーナー向け</p>{makers}</div>'
+    return out
 
 
 def page(title: str, nav: str, body: str) -> str:
     return (
         '<!DOCTYPE html>\n<html lang="ja">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
-        f"<title>{html.escape(title)} — GrowthNow ハーネス</title>\n<style>{CSS}</style>\n</head>\n<body>\n"
-        f'<div class="wrap">\n<div class="side">\n{SEARCH_BOX}\n<nav aria-label="目次">\n<a class="home" href="./index.html">GrowthNow ハーネス</a>\n{nav}\n</nav>\n</div>\n'
-        f"<main>\n{body}\n</main>\n</div>\n<script>{JS}{SEARCH_JS}</script>\n</body>\n</html>\n"
+        f"<title>{html.escape(title)} — GrowthNow ハーネス</title>\n<style>{CSS}</style>\n"
+        "<script>document.documentElement.className='js'</script>\n</head>\n<body>\n"
+        '<a class="skip" href="#main">本文へ移る</a>\n'
+        '<div class="wrap">\n<div class="side">\n'
+        '<div class="bar"><a class="brand" href="./index.html">GrowthNow ハーネス</a>'
+        '<button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu">メニュー・検索</button></div>\n'
+        f'<div class="drawer" id="menu">\n{SEARCH_BOX}\n<nav aria-label="サイトの目次">\n{nav}\n</nav>\n</div>\n</div>\n'
+        f'<main id="main" tabindex="-1">\n{body}\n</main>\n</div>\n<script>{JS}{SEARCH_JS}{MENU_JS}</script>\n</body>\n</html>\n'
     )
+
+
+def entry_body(titles: dict[str, str]) -> str:
+    """トップ頁の本文。使う人の読む順を先に、作る人・オーナー向けは下に分けて出す。"""
+    def link(stem: str, name: str, cls: str = "") -> str:
+        attr = f' class="{cls}"' if cls else ""
+        return f'<a{attr} href="./{stem}.html">{html.escape(name)}</a>'
+
+    def listed(pages) -> str:
+        items = "".join(f"<li>{link(stem, name)}<span>{html.escape(note)}</span></li>\n" for stem, name, note in pages if stem in titles)
+        return f'<ul class="pages">\n{items}</ul>' if items else ""
+
+    steps = "".join(f'<li>{link(stem, name, "entry")}<span class="about">{html.escape(note)}</span></li>\n'
+                    for stem, name, note in START if stem in titles)
+    teams = listed(TEAMS)
+    if teams:
+        steps += f'<li><strong class="entry">担当するチームの手順</strong>\n{teams}</li>\n'
+    out = ['<h1>GrowthNow ハーネス</h1>',
+           '<p class="lead">AI のチームで要件定義・設計・実装・インフラを進めるハーネスの手順書。汎用版を案件のリポジトリに配って使う。</p>']
+    if steps:
+        out.append(f'<h2>使う人向け</h2>\n<p>案件を進める PM と担当者が読む。初めての人は上から順に読む。</p>\n<div class="steps"><ol>\n{steps}</ol></div>')
+    if listed(LOOKUP):
+        out.append(f"<h3>手元で引く</h3>\n{listed(LOOKUP)}")
+    rest = tuple((stem, t, "") for stem, t in titles.items() if stem not in ORDER)
+    makers = listed(MAKERS + rest)
+    if makers:
+        out.append(f'<div class="makers-entry">\n<h2>作る人・オーナー向け</h2>\n<p>汎用版そのものを直す人とオーナーが読む。使うだけなら読まなくてよい。</p>\n{makers}\n</div>')
+    out.append('<p class="meta">原本は <a href="https://github.com/SAS-Sasao/growthnow-harness">リポジトリ</a> の docs/*.md。</p>')
+    return "\n".join(out)
 
 
 # 節の区切り: h2・h3 と、id を持つ折りたたみ（details の summary を見出しとして扱う）
@@ -411,9 +551,10 @@ def sections(page_name: str, title: str, body: str) -> list[dict[str, str]]:
 
 
 def index_json(pages: dict[str, list[dict[str, str]]]) -> str:
-    """1 節 1 行の JSON（差分が読めるように）。手順の頁を先に並べる。"""
-    names = [n for n in SEARCH_FIRST if n in pages] + [n for n in pages if n not in SEARCH_FIRST]
-    rows = [json.dumps(e, ensure_ascii=False, separators=(",", ":")) for n in names for e in pages[n]]
+    """1 節 1 行の JSON（差分が読めるように）。使う人向けの頁を先に並べ、ほかの頁には g を付ける。"""
+    users = {stem for _, group in USERS for stem, _, _ in group}
+    names = [n for n in ORDER if n in pages] + [n for n in pages if n not in ORDER]
+    rows = [json.dumps(e if n in users else {**e, "g": 1}, ensure_ascii=False, separators=(",", ":")) for n in names for e in pages[n]]
     return "[\n" + ",\n".join(rows) + "\n]\n"
 
 
@@ -425,25 +566,20 @@ def md_files() -> list[pathlib.Path]:
 
 def build() -> dict[pathlib.Path, str]:
     out: dict[pathlib.Path, str] = {}
-    entries = []
     index: dict[str, list[dict[str, str]]] = {}
-    for p in md_files():
-        src = p.read_text(encoding="utf-8")
+    sources = {p: p.read_text(encoding="utf-8") for p in md_files()}
+    titles = {p.stem: title_of(src, p.stem) for p, src in sources.items()}
+    for p, src in sources.items():
         # MD 同士のリンクは HTML へ
         src_html = re.sub(r"\]\((\./)?([\w.-]+)\.md(#[^)]*)?\)", lambda m: f"]({m.group(1) or ''}{m.group(2)}.html{m.group(3) or ''})", src)
         conv = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists", "md_in_html"],
-                                 extension_configs={"toc": {"toc_depth": "2-3" if p.stem in DEEP_TOC else "2-2", "slugify": lambda v, s: "s-" + re.sub(r"\W+", "-", v).strip("-")}})
+                                 extension_configs={"toc": {"toc_depth": "2-2", "slugify": lambda v, s: "s-" + re.sub(r"\W+", "-", v).strip("-")}})
         body = decorate(conv.convert(FENCE.sub(fence_to_html, src_html)))
-        nav = conv.toc if "<li>" in conv.toc else ""
-        t = title_of(src, p.stem)
-        out[DOCS / f"{p.stem}.html"] = page(t, nav, body)
+        toc = conv.toc if "<li>" in conv.toc else ""
+        t = titles[p.stem]
+        out[DOCS / f"{p.stem}.html"] = page(t, menu(p.stem, toc, titles), body)
         index[p.stem] = sections(p.stem, t, body)
-        entries.append((p.stem, t, lead_of(src)))
-    items = "\n".join(f'<li><a href="./{s}.html">{html.escape(t)}</a><p>{html.escape(d)}</p></li>' for s, t, d in entries)
-    body = ('<h1>GrowthNow ハーネス</h1>\n<p class="meta">AI チーム（要件定義・設計・実装・インフラ）を案件のリポジトリに配る汎用版。'
-            '原本は <a href="https://github.com/SAS-Sasao/growthnow-harness">リポジトリ</a> の docs/*.md。</p>\n'
-            f'<ul class="docs">\n{items}\n</ul>')
-    out[DOCS / "index.html"] = page("文書の一覧", "", body)
+    out[DOCS / "index.html"] = page("手順書の入口", menu("index", "", titles), entry_body(titles))
     out[DOCS / "search-index.json"] = index_json(index)
     return out
 

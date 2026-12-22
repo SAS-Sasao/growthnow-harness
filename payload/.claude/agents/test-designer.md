@@ -2,7 +2,7 @@
 name: test-designer
 description: 結合テストのシナリオ（基本設計）と単体テスト仕様（詳細設計）のパターンと期待値を設計の YAML から書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: orange
 ---
 

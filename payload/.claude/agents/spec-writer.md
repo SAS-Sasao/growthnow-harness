@@ -2,7 +2,7 @@
 name: spec-writer
 description: AI 用の設計書: Gherkin のシナリオ（受け入れの条件）を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: orange
 ---
 

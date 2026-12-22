@@ -52,4 +52,5 @@ jobs:
             /build-loop ${{ github.event.issue.number }}
             Issue の本文に、入口・対象の feature・上限（分）・デプロイ先（local / poc / aws。無ければ local）が書いてある。足りなければ聞かずに止め、loop:blocked を付けて足りない項目を書く。
             リポジトリの CLAUDE.md と .claude/skills/build-loop/SKILL.md に従う。開始の時刻は `date` で残し、上限の残り 20 分で切り上げて PR を出す。
-          claude_args: "--max-turns 400"
+          # 統括は opus（templates/standards/agent-models.yaml）。担当は定義の model
+          claude_args: "--model opus --max-turns 400"

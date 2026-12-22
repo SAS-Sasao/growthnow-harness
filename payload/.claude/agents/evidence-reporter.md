@@ -2,7 +2,7 @@
 name: evidence-reporter
 description: テストの結果から、エビデンスの要約と、要件・シナリオ・テストの対応表を作って返す。
 tools: Read, Grep, Glob, Bash
-model: inherit
+model: sonnet
 color: cyan
 ---
 

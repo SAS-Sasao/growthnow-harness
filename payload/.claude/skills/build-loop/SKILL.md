@@ -3,11 +3,14 @@ name: build-loop
 description: 実装チームのオーケストレーター。凍結した仕様（spec/vN）の 1 つの feature について、環境を確かめ、テストを先に書き、実装し、レビューし、エビデンスをまとめる BDD のループを回す。デプロイのモード（local・poc・aws）で、ローカルで実施まで・Vercel + Neon の簡易デプロイまで・AWS へのデプロイまでを決める。仕様の改訂で直す feature にも使う。Issue のラベル loop:run で Actions が起動する。手元でも試せる。
 argument-hint: "[Issue 番号] [feature のファイル] [--mode 初回|改訂|続き] [--deploy local|poc|aws] [--limit 分]"
 disable-model-invocation: true
+model: opus
 ---
 
 # BDD のループ（オーケストレーター）
 
 あなたはオーケストレーター。**自分ではコード・テスト・仕様を書かない**（Actions では hooks が止める）。担当の Subagent を順に呼び、止める条件を判定する。
+
+**モデル**: 統括（あなた）は opus で回し、担当は定義の `model` のまま呼ぶ。同じ検査に 3 回落ちたら段を上げる（`.claude/HARNESS.md`「担当のモデルと段上げ」。`model` を上書きして呼ぶのはこのときだけ）。
 
 入力: `$ARGUMENTS`（Issue 番号と、対象の feature）
 

@@ -47,8 +47,11 @@ svg text{fill:var(--ink2);font-size:11px}
 .row{padding:.3rem .25rem;border-radius:6px}
 .row.go{cursor:pointer}
 .row.go:hover{background:var(--band)}
-.lab{display:flex;justify-content:space-between;gap:.75rem;align-items:baseline;flex-wrap:wrap}
-.lab .name{overflow-wrap:anywhere}
+.lab{display:flex;gap:0 .5rem;align-items:baseline;flex-wrap:wrap}
+.lab .name{overflow-wrap:anywhere;min-width:0}
+.lab .sub{color:var(--ink2);font-size:.85rem}
+.lab .sub::before{content:"— "}
+@media (max-width:640px){.lab .sub{order:2;flex-basis:100%}.lab .sub::before{content:""}}
 .lab .val{font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto}
 .crumbs{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-bottom:.5rem}
 .crumbs button{font-size:.85rem;padding:.15rem .55rem}
@@ -136,6 +139,7 @@ function color(team){return "var(--c"+(SLOT[team]||0)+")";}
 function runName(id){return hm(runs[id].start)+" "+teamName(runs[id].team);}
 function callName(r){return r.agent==="lead"?hm(r.t)+" リード":hm(r.t)+" "+r.agent+(r.call>1?"（出し直し "+(r.call-1)+" 回目）":"");}
 function agentName(a){return a==="lead"?"リード（メイン）":a;}
+function agentWork(a){return (DATA.agents||{})[a]||"概要なし";}
 function calls(list){var s={};list.forEach(function(r){if(r.agent!=="lead")s[r.run+"|"+r.agent+"|"+r.call+"|"+r.at]=1;});return Object.keys(s).length;}
 function uniq(list,f){var s={};list.forEach(function(r){s[f(r)]=1;});return Object.keys(s);}
 
@@ -182,7 +186,7 @@ function bars(host,items,prefix){host.textContent="";if(!items.length){host.appe
     var row=el("div",{class:"row"+(i.go?" go":""),tabindex:"0"});if(i.go)row.setAttribute("role","button");
     var lab=el("div",{class:"lab"}),name=el("span",{class:"name"});
     if(i.color){var k=el("span",{class:"key"});k.style.background=i.color;name.appendChild(k);}
-    name.appendChild(document.createTextNode(i.name));lab.appendChild(name);
+    name.appendChild(document.createTextNode(i.name));lab.appendChild(name);if(i.sub)lab.appendChild(el("span",{class:"sub"},i.sub));
     lab.appendChild(el("span",{class:"val"},money(i.value)+"（"+pct(i.value,total)+"）"));row.appendChild(lab);
     var s=svg("svg",{width:"100%",height:"12","aria-hidden":"true"}),bar=svg("rect",{x:0,y:0,height:12,rx:4}),base=svg("rect",{x:0,y:0,height:12});
     bar.style.fill=base.style.fill=i.color||"var(--c1)";s.appendChild(bar);s.appendChild(base);row.appendChild(s);
@@ -217,10 +221,12 @@ function drill(list){
   bars($("drill"),groups.map(function(g){var name=L.name(g.key),first=g.rows[0],tipText=describe(g.rows);
     if(depth===0){var x=runs[g.key];tipText+="\n経過 "+dur((x.end-x.start)/1000);}
     if(L.label==="呼び出し")tipText+="\n段: "+first.stage+" / "+(WORK[first.work]||first.work)+"\nモデル "+first.model+"・応答 "+first.n+" 回"+(first.est?"\n出力などは合計から割り当てた目安":"");
-    return {key:g.key,name:name,value:g.value,tip:name+"\n"+tipText,color:L.label==="回"||L.label==="チームと段"?color(first.team):null,
+    var sub=L.label==="担当"?agentWork(g.key):"";if(sub)tipText=sub+"\n"+tipText;
+    return {key:g.key,name:name,sub:sub,value:g.value,tip:name+"\n"+tipText,color:L.label==="回"||L.label==="チームと段"?color(first.team):null,
       go:depth<LEVELS.length-1?function(){state.path.push({key:String(g.key),name:name});render();var f=$("drill").querySelector(".row");if(f&&document.activeElement===document.body)f.focus({preventScroll:true});}:null};}),"d"+depth);
-  table($("drill-table"),[L.label,"費用","入力","出力","キャッシュ作成","キャッシュ読み","呼び出し","担当の作業"],groups.map(function(g){
-    return [L.name(g.key),money(g.value),num(sum(g.rows,function(r){return r.in;})),num(sum(g.rows,function(r){return r.out;})),num(sum(g.rows,function(r){return r.w5+r.w1;})),num(sum(g.rows,function(r){return r.read;})),String(calls(g.rows)),dur(sum(g.rows,function(r){return r.sec;}))];}));}
+  var who=L.label==="担当";
+  table($("drill-table"),[L.label].concat(who?["主な作業"]:[],["費用","入力","出力","キャッシュ作成","キャッシュ読み","呼び出し","担当の作業"]),groups.map(function(g){
+    return [L.name(g.key)].concat(who?[agentWork(g.key)]:[],[money(g.value),num(sum(g.rows,function(r){return r.in;})),num(sum(g.rows,function(r){return r.out;})),num(sum(g.rows,function(r){return r.w5+r.w1;})),num(sum(g.rows,function(r){return r.read;})),String(calls(g.rows)),dur(sum(g.rows,function(r){return r.sec;}))]);}));}
 
 /* ---- 日ごとの積み上げ ---- */
 function daily(){

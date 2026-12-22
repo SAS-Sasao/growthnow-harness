@@ -31,6 +31,7 @@ import yaml
 RECORDS = "docs/00-project/usage"
 PRICES = "templates/usage/pricing.yaml"
 PAGE = "templates/usage/page.html"
+SUMMARIES = "templates/usage/agents.yaml"
 KEYS = ("in", "out", "read", "w5", "w1")
 BIG_CONTEXT = 200_000
 BUILTIN_AGENTS = {"general-purpose", "Explore", "Plan", "claude"}
@@ -99,6 +100,29 @@ def _stage_table(text: str, agents: list[str]) -> dict[str, list[tuple[int, str]
                     out.setdefault(agent, []).append((num, label))
         return out
     return {}
+
+
+def description_mark(root: Path, agent: str) -> str | None:
+    """担当の定義の description の指紋。定義が無い・読めないときは None。"""
+    try:
+        text = (root / f".claude/agents/{agent}.md").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    m = re.search(r"^description:\s*(.+)$", _front(text), re.M)
+    return hashlib.sha256(m.group(1).strip().encode()).hexdigest()[:12] if m else None
+
+
+def agent_summaries(root: Path) -> dict[str, str]:
+    """担当 → 主な作業の概要。定義の description と指紋が合うものだけを出す（定義が変わった担当は概要なし）。"""
+    try:
+        data = yaml.safe_load((root / SUMMARIES).read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+    out = {a: v["summary"] for a, v in (data.get("agents") or {}).items()
+           if isinstance(v, dict) and v.get("summary") and v.get("from") == description_mark(root, a)}
+    if data.get("lead"):
+        out["lead"] = data["lead"]
+    return out
 
 
 def is_scorer(agent: str) -> bool:
@@ -637,7 +661,7 @@ def usd(tok: dict, model: str, prices: dict) -> float | None:
     return sum(tok.get(k, 0) * p[k] for k in KEYS) / 1e6
 
 
-def page_data(rows: list[dict], defs: dict, prices: dict) -> dict:
+def page_data(rows: list[dict], defs: dict, prices: dict, summaries: dict) -> dict:
     out = []
     for r in rows:
         x = {k: r.get(k) for k in ("run", "at", "team", "stage", "agent", "work", "call", "round", "model", "n", "sec", "n200")}
@@ -649,12 +673,13 @@ def page_data(rows: list[dict], defs: dict, prices: dict) -> dict:
         x["est"] = r.get("est", 0)
         out.append(x)
     return {"teams": {**defs["teams"], "other": "チーム外の作業"}, "rows": out,
+            "agents": {a: summaries[a] for a in sorted({r["agent"] for r in rows}) if a in summaries},
             "prices": {"source": prices["source"], "checked": prices["checked"],
                        "missing": sorted({r["model"] for r in rows if r["model"] not in prices["models"]})}}
 
 
 def build(records: Path, root: Path, prices_path: Path, template: Path, out: Path) -> dict:
-    data = page_data(load_records(records), load_definitions(root), load_prices(prices_path))
+    data = page_data(load_records(records), load_definitions(root), load_prices(prices_path), agent_summaries(root))
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(template.read_text(encoding="utf-8").replace("__DATA__", blob), encoding="utf-8")

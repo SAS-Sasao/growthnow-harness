@@ -109,6 +109,31 @@ def test_頁ができて数が合う(tmp_path):
     assert "__DATA__" not in html and not re.search(r"<(script|link|img)[^>]+(src|href)=", html)
 
 
+def test_担当の概要は定義と合っている():
+    summaries = ur.agent_summaries(ROOT)
+    for agent in ur.load_definitions(ROOT)["agents"]:
+        assert agent in summaries, (f"templates/usage/agents.yaml の {agent} が無いか、定義の description が変わった。"
+                                    f"summary を見直して from を {ur.description_mark(ROOT, agent)} にする")
+        assert len(summaries[agent]) <= 20, agent
+    assert summaries["lead"].startswith("統括")
+
+
+def test_定義が変わった担当や無い担当は概要を出さない(tmp_path):
+    (tmp_path / ".claude/agents").mkdir(parents=True)
+    (tmp_path / "templates/usage").mkdir(parents=True)
+    (tmp_path / ".claude/agents/a.md").write_text("---\nname: a\ndescription: 新しい役割\n---\n", encoding="utf-8")
+    (tmp_path / "templates/usage/agents.yaml").write_text(
+        "agents:\n  a: {summary: 古い概要, from: '000000000000'}\n  gone: {summary: 消えた担当, from: '000000000000'}\n",
+        encoding="utf-8")
+    assert ur.agent_summaries(tmp_path) == {}
+
+
+def test_頁に担当の概要を載せる(tmp_path):
+    transcript(tmp_path / "records")
+    html, data = page(tmp_path, tmp_path / "records")
+    assert data["agents"]["req-elicitor"] and data["agents"]["lead"].startswith("統括") and "概要なし" in html
+
+
 def test_単価の無いモデルは費用を出さない(tmp_path):
     transcript(tmp_path / "records")
     prices = tmp_path / "prices.yaml"

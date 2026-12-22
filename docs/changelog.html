@@ -142,6 +142,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
 <div class="toc">
 <ul>
+<li><a href="#s-0-4-9-の詳細">0.4.9 の詳細</a></li>
 <li><a href="#s-0-4-4-の詳細">0.4.4 の詳細</a></li>
 <li><a href="#s-0-4-3-の詳細">0.4.3 の詳細</a></li>
 <li><a href="#s-0-4-1-の詳細">0.4.1 の詳細</a></li>
@@ -166,6 +167,12 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.4.9</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">スライドの線の重なりの検査を、クラウドの構成図に加えて業務フローにも広げた。同じ手順から出る線の幹と、同じ手順へ入る線の合流は通す（下の「0.4.9 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.4.5</td>
 <td data-label="日付">2026-12-22</td>
@@ -247,6 +254,50 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
+<h2 id="s-0-4-9-の詳細">0.4.9 の詳細</h2>
+<p>線どうしの重なりの検査（<code class="nw">render_slides.line_overlaps</code>）は、クラウドの構成図の枚だけを見ていた。業務フローは、同じ手順から出る線を途中まで重ねるのが正しい描き方のため、重なり方を分けて見る。</p>
+<div class="tbl stack">
+<table class="n2 n3">
+<thead>
+<tr>
+<th>重なり方</th>
+<th>構成図</th>
+<th>業務フロー</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="重なり方">出る所も入る所も違う線どうし</td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">致命</td>
+</tr>
+<tr>
+<td data-label="重なり方">枝分かれの幹（同じ所から出て、分かれるまで）</td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">通す</td>
+</tr>
+<tr>
+<td data-label="重なり方">合流（同じ所へ入る、合流してから）</td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">通す</td>
+</tr>
+<tr>
+<td data-label="重なり方">一度分かれてから、また重なる</td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">警告</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>線の出る所・入る所は、線の名前（<code class="nw">線:元→先</code>・<code class="nw">戻る線:元→先</code>）から取る。直線を組み合わせた線は（i/n）の順につないで 1 本の道にする</li>
+<li>業務フローの枚は、手順・分岐・開始・終了・別の枚の箱がある枚である</li>
+<li>業務フローの致命は <code class="nw">project.yaml</code> の <code>checks.flow_line_overlap: warn</code> で警告に下げられる。キーが無ければ致命（既存の案件の <code class="nw">project.yaml</code> は同期の対象外なので、キーは足されない）</li>
+<li>試しの案件（業務フロー 12 枚）では致命 0 件・警告 0 件だった。新しい決めの前の形（全部の組を数える）で当たる 8 組は、すべて幹か合流だった</li>
+<li>致命の指摘が実際の案件の図で出た例はまだ無い。当たることはテストの小さな見本と、乱数で作った業務フローで確かめた</li>
+<li>分かっていること: 生成器は、分岐と差し戻しが入り組むと、ある箱に入る線と同じ箱から出る線を同じ辺に重ねて描くことがある。この場合は検査が致命にする。生成器の線の引き方は変えていない</li>
+<li>見ていないもの: 画面の遷移図・成果物の関連の図の線、HTML の業務フロー（SVG）の線</li>
+</ul>
 <h2 id="s-0-4-4-の詳細">0.4.4 の詳細</h2>
 <p>試しの案件の設計の PR（#6）で、見かけの検査が移行設計書の HTML を致命（T6。見出しに YAML の項目名）にした。</p>
 <ul>

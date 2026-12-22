@@ -6419,13 +6419,14 @@ def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path
     read = sorted(READ)
     cov = coverage(pathlib.Path(mapping_path), res["covers"])
     missing = sum(len(v["missing"]) for v in cov.values() if v["required"])
-    issues = check_pptx(out_file) + fit["issues"]
+    flow_fatal = flow_overlap_fatal(root)
+    issues = check_pptx(out_file, flow_fatal=flow_fatal) + fit["issues"]
     write_stamp(out_file, {"generator": generator_digest(mapping_path, template, variant), "missing": missing,
                            "revisions": revisions_digest(res.get("revisions")), "revisions_strict": revisions_digest(res.get("revisions"), True),
                            "map": map_digest(root, res.get("catalog") or {}),
                            "sources": {r: _sha(pathlib.Path(root) / r) for r in read if (pathlib.Path(root) / r).exists()}})
     return {"path": str(out_file), "slides": res["slides"], "coverage": cov, "missing": missing, "issues": issues, "fit": fit,
-            "warnings": pptx_warnings(out_file)}
+            "warnings": pptx_warnings(out_file, flow_fatal)}
 
 
 # ---------------------------------------------------------------- 網羅の検査
@@ -6573,37 +6574,149 @@ def line_crossings(slide) -> list[dict]:
 
 
 OVERLAP_NEAR_PT, OVERLAP_RUN_PT = 2.0, 3.0   # tools/cloud_figure.py の RUN_NEAR・RUN_MIN と同じ決め
+FLOW_NODES = ("手順:", "分岐:", "開始:", "終了:", "別の枚:")   # 業務フローの枚の箱（画面の遷移図・成果物の関連の図は含めない）
 
 
-def line_overlaps(slide, everywhere: bool = False) -> list[dict]:
-    """線どうしが重なって走る所（致命。visual_check の P5 の仲間）: 間 2pt 未満で並び、同じ線分を 3pt を超えて共有する。
-    同じ所から出る・同じ所へ入る線どうしも数える（束になると、どれがどこへ行くか追えない）。
-    クラウドの構成図の枚（「構成:」の箱がある枚）だけ見る。業務フローの線は、同じ手順から出る線を途中で合わせて描く決めなので
-    見ない（everywhere=True で全部の枚）。"""
-    if not everywhere and not any(x.name.startswith("構成:") for x in slide.shapes):
-        return []
-    lines: dict[str, list] = {}
+def flow_overlap_fatal(root) -> bool:
+    """業務フローの線の重なりを致命にするか。既定は致命で、project.yaml の checks.flow_line_overlap: warn のときだけ警告にする。"""
+    p = pathlib.Path(root) / "project.yaml"
+    if not p.is_file():
+        return True
+    d = yaml.safe_load(p.read_text(encoding="utf-8"))
+    checks = d.get("checks") if isinstance(d, dict) else None
+    return not (isinstance(checks, dict) and checks.get("flow_line_overlap") == "warn")
+
+
+def _paths(slide) -> dict[str, list[list]]:
+    """線の名前 → 出る所から入る所へ順に並べた道（点の列）のリスト。
+    直線を組み合わせた線は名前の後ろの（i/n）が 1 から始まる所で道を分ける（同じ名前の線が 2 本あっても混ぜない）。
+    同じ向きに続く線分は 1 本にする。"""
+    paths: dict[str, list[list]] = {}
     for c in slide.shapes:
-        if c.name.startswith(("線:", "戻る線:")) and hasattr(c, "begin_x"):
-            lines.setdefault(re.sub(r"（\d+/\d+）$", "", c.name), []).extend(_segments(c))
+        if not (c.name.startswith(("線:", "戻る線:")) and hasattr(c, "begin_x")):
+            continue
+        m = re.search(r"（(\d+)/\d+）$", c.name)
+        lst = paths.setdefault(c.name[:m.start()] if m else c.name, [])
+        if not lst or not m or m.group(1) == "1":
+            lst.append([])
+        for a, b in _segments(c):
+            pts = lst[-1]
+            if _length(a, b) < 1:
+                continue
+            if not pts:
+                pts.append(a)
+            if len(pts) > 1 and _heading(pts[-2], pts[-1]) == _heading(a, b):
+                pts[-1] = b
+            else:
+                pts.append(b)
+    return paths
+
+
+def _length(a, b) -> float:
+    return max(abs(b[0] - a[0]), abs(b[1] - a[1]))   # 線は縦か横（わずかな傾きは長い方の向き）
+
+
+def _heading(a, b) -> tuple[int, int]:
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    return ((dx > 0) - (dx < 0), 0) if abs(dx) >= abs(dy) else (0, (dy > 0) - (dy < 0))
+
+
+def _trunk(p: list, q: list, near: float) -> float:
+    """2 本の道が始まりの点から分かれずに一緒に走る長さ（始まりが離れていれば 0）。終わりの側は逆順にして渡す。"""
+    if len(p) < 2 or len(q) < 2 or abs(p[0][0] - q[0][0]) >= near or abs(p[0][1] - q[0][1]) >= near:
+        return 0.0
+    run = 0.0
+    for i in range(min(len(p), len(q)) - 1):
+        if _heading(p[i], p[i + 1]) != _heading(q[i], q[i + 1]):
+            break
+        l1, l2 = _length(p[i], p[i + 1]), _length(q[i], q[i + 1])
+        run += min(l1, l2)
+        if abs(l1 - l2) >= near:   # ここで片方だけが曲がる（分かれる）
+            break
+    return run
+
+
+def _shared_span(s1, s2, near: float):
+    """並んで走る 2 本の線分の共有する区間。返す: (軸 0=横・1=縦, 始まり, 終わり)。共有しなければ None。"""
+    (a, b), (c, d) = s1, s2
+    for k, o in ((0, 1), (1, 0)):
+        if abs(a[o] - b[o]) < 1 and abs(c[o] - d[o]) < 1 and abs(a[k] - b[k]) >= 1 and abs(c[k] - d[k]) >= 1 and abs(a[o] - c[o]) < near:
+            lo, hi = max(min(a[k], b[k]), min(c[k], d[k])), min(max(a[k], b[k]), max(c[k], d[k]))
+            return (k, lo, hi) if hi > lo else None
+    return None
+
+
+def _overlaps_outside(p: list, q: list, same_from: bool, same_to: bool, near: float, run: float) -> bool:
+    """道 p と q が、枝分かれの幹（同じ所から出るとき）と合流（同じ所へ入るとき）の外で run を超えて重なるか。"""
+    head = _trunk(p, q, near) if same_from else 0.0
+    tail = _trunk(p[::-1], q[::-1], near) if same_to else 0.0
+
+    def segs(path):
+        at = 0.0
+        for a, b in zip(path, path[1:]):
+            yield a, b, at
+            at += _length(a, b)
+    lp, lq = sum(_length(a, b) for a, b in zip(p, p[1:])), sum(_length(a, b) for a, b in zip(q, q[1:]))
+    for a, b, at1 in segs(p):
+        for c, d, at2 in segs(q):
+            span = _shared_span((a, b), (c, d), near)
+            if span is None:
+                continue
+            k, lo, hi = span
+            d1, d2 = 1 if b[k] > a[k] else -1, 1 if d[k] > c[k] else -1
+            # 道のりは区間の中で位置の一次式（at + (x - 端) * 向き）。幹・合流に入る x の範囲を出して、残りの長さを見る
+            excused = []
+            if head:   # 道のり <= 幹の長さ
+                x0, x1 = lo, hi
+                for start, at, sign in ((a, at1, d1), (c, at2, d2)):
+                    edge = start[k] + sign * (head + 1 - at)
+                    x0, x1 = (x0, min(x1, edge)) if sign > 0 else (max(x0, edge), x1)
+                excused.append((x0, x1))
+            if tail:   # 終わりまでの残り <= 合流の長さ
+                x0, x1 = lo, hi
+                for start, at, sign, total in ((a, at1, d1, lp), (c, at2, d2, lq)):
+                    edge = start[k] + sign * (total - tail - 1 - at)
+                    x0, x1 = (max(x0, edge), x1) if sign > 0 else (x0, min(x1, edge))
+                excused.append((x0, x1))
+            left, end = hi - lo, lo
+            for x0, x1 in sorted(e for e in excused if e[1] > e[0]):
+                left -= max(0.0, x1 - max(x0, end))
+                end = max(end, x1)
+            if left > run:
+                return True
+    return False
+
+
+def line_overlaps(slide, everywhere: bool = False, flow_fatal: bool = True) -> list[dict]:
+    """線どうしが重なって走る所（visual_check の P5 の仲間）: 間 2pt 未満で並び、同じ線分を 3pt を超えて共有する。
+    返す各件の fatal が True なら致命、False なら警告。
+    - クラウドの構成図の枚（「構成:」の箱がある枚）: すべて致命。同じ所から出る・入る線どうしも数える（束になると追えない）
+    - 業務フローの枚（手順・分岐・開始・終了・別の枚の箱がある枚）:
+        同じ所から出る線の分かれるまでの区間（枝分かれの幹）と、同じ所へ入る線の合流してからの区間は通す。
+        出る所か入る所が同じ線が、幹・合流の外でまた重なる: 警告。
+        出る所も入る所も違う線どうし: 致命（flow_fatal=False〈project.yaml の checks.flow_line_overlap: warn〉なら警告）
+    - 他の枚は見ない（everywhere=True で全部の枚を構成図と同じに見る）"""
+    cloud = everywhere or any(x.name.startswith("構成:") for x in slide.shapes)
+    if not cloud and not any(x.name.startswith(FLOW_NODES) for x in slide.shapes):
+        return []
     near, run = Pt(OVERLAP_NEAR_PT), Pt(OVERLAP_RUN_PT)
-
-    def shared(s1, s2) -> float:
-        (a, b), (c, d) = s1, s2
-        h1, h2 = abs(a[1] - b[1]) < 1, abs(c[1] - d[1]) < 1
-        v1, v2 = abs(a[0] - b[0]) < 1, abs(c[0] - d[0]) < 1
-        if h1 and h2 and not v1 and not v2 and abs(a[1] - c[1]) < near:
-            return min(max(a[0], b[0]), max(c[0], d[0])) - max(min(a[0], b[0]), min(c[0], d[0]))
-        if v1 and v2 and not h1 and not h2 and abs(a[0] - c[0]) < near:
-            return min(max(a[1], b[1]), max(c[1], d[1])) - max(min(a[1], b[1]), min(c[1], d[1]))
-        return 0
-
-    names = list(lines)
+    paths = _paths(slide)
+    names = list(paths)
     out = []
     for i, a in enumerate(names):
         for b in names[i + 1:]:
-            if any(shared(s1, s2) > run for s1 in lines[a] for s2 in lines[b]):
-                out.append({"kind": "線どうしが重なって走る", "shape": a, "text": b})
+            fa, _, ta = a.split(":", 1)[1].partition("→")
+            fb, _, tb = b.split(":", 1)[1].partition("→")
+            same_from, same_to = not cloud and bool(ta and tb) and fa == fb, not cloud and bool(ta) and ta == tb
+            if not any(_overlaps_outside(p, q, same_from, same_to, near, run) for p in paths[a] for q in paths[b]):
+                continue
+            if cloud:
+                kind, fatal = "線どうしが重なって走る", True
+            elif same_from or same_to:
+                kind, fatal = "同じ箱につながる線が分かれ目・合流の外で重なる（警告）", False
+            else:
+                kind, fatal = "線どうしが重なって走る" + ("" if flow_fatal else "（警告）"), flow_fatal
+            out.append({"kind": kind, "shape": a, "text": b, "fatal": fatal})
     return out
 
 
@@ -6669,10 +6782,11 @@ def bare_slides(prs) -> list[dict]:
     return out
 
 
-def pptx_warnings(path: pathlib.Path) -> list[dict]:
-    """失敗にしない見落とし: 線どうしの交わり・表の升に原本の項目名（原本の文に書かれた項目名。直すのは原本の側）。"""
+def pptx_warnings(path: pathlib.Path, flow_fatal: bool = True) -> list[dict]:
+    """失敗にしない見落とし: 線どうしの交わり・業務フローの線の重なりのうち警告のもの・表の升に原本の項目名（原本の文に書かれた項目名。直すのは原本の側）。"""
     prs = Presentation(str(path))
     out = [dict(w_, slide=n) for n, s in enumerate(prs.slides, 1) for w_ in line_cross_warnings(s)]
+    out += [dict(w_, slide=n) for n, s in enumerate(prs.slides, 1) for w_ in line_overlaps(s, flow_fatal=flow_fatal) if not w_["fatal"]]
     out += bare_slides(prs)
     for n, s in enumerate(prs.slides, 1):
         for shp in s.shapes:
@@ -6728,7 +6842,7 @@ def toc_mismatches(prs) -> list[dict]:
     return out
 
 
-def check_pptx(path: pathlib.Path, toc: bool = True) -> list[dict]:
+def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) -> list[dict]:
     """ファイルだけで見る崩れ: スライドの外・10pt 未満・文字のあふれ（見込み）・「…」で切った文字・表のはみ出し・3 行になる題・
     目次と見出しの不一致（toc=False は様式の型の見本だけ。見本は目次と本編を持たない）。"""
     prs = Presentation(str(path))
@@ -6736,7 +6850,7 @@ def check_pptx(path: pathlib.Path, toc: bool = True) -> list[dict]:
     out = toc_mismatches(prs) if toc else []
     for n, s in enumerate(prs.slides, 1):
         out += [dict(x, slide=n) for x in line_crossings(s)]
-        out += [dict(x, slide=n) for x in line_overlaps(s)]
+        out += [dict(x, slide=n) for x in line_overlaps(s, flow_fatal=flow_fatal) if x["fatal"]]
         band = next((x.top for x in s.shapes if x.name == "詳細と注記"), NOTE_TOP) - Pt(2)   # PowerPoint で測る検査と同じ限り
         pos = s.shapes.title is not None and s.shapes.title.text_frame.text.startswith("この文書の位置づけ")
         cloud = any(x.name.startswith("構成:") for x in s.shapes)   # クラウドの構成図の枚
@@ -6980,7 +7094,7 @@ def main(argv=None) -> int:
                 bad |= bool(v_["missing"] and v_["required"])
         return 1 if bad else 0
     if a.cmd == "check":
-        bad = check_pptx(pathlib.Path(a.pptx))
+        bad = check_pptx(pathlib.Path(a.pptx), flow_fatal=flow_overlap_fatal(pathlib.Path.cwd()))
         for b in bad:
             print(b)
         print(f"崩れ {len(bad)} 件")

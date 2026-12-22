@@ -379,5 +379,5 @@ def test_スライドの検査は構成図の線どうしが重なって走る�
     got = rs.line_overlaps(slide(True, 1))
     assert got and got[0]["kind"] == "線どうしが重なって走る"
     assert rs.line_overlaps(slide(True, 5)) == []            # 間 5pt は別の線
-    assert rs.line_overlaps(slide(False, 1)) == []           # 業務フローの枚は見ない（同じ手順から出る線は合わせて描く決め）
+    assert rs.line_overlaps(slide(False, 1)) == []           # 構成図でも業務フローでもない枚は見ない（業務フローの決めは test_line_overlaps.py）
     assert rs.line_overlaps(slide(False, 1), everywhere=True)

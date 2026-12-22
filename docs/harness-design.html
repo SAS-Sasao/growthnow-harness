@@ -633,6 +633,41 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </tbody>
 </table>
 </div>
+<p><strong>スライドの線の重なり。</strong> 線どうしが間 2pt 未満で並び、3pt を超えて共有する所を <code class="nw">render_slides.py</code> の検査と <code class="nw">visual_check</code>（P5）で見る。対象はクラウドの構成図の枚と業務フローの枚である。</p>
+<div class="tbl stack">
+<table class="n2 n3">
+<thead>
+<tr>
+<th>重なり方</th>
+<th>構成図</th>
+<th>業務フロー</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="重なり方"><div class="cw">出る所も入る所も違う線どうし</div></td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">致命</td>
+</tr>
+<tr>
+<td data-label="重なり方"><div class="cw">同じ所から出て、分かれるまでの共通の区間（枝分かれの幹）</div></td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">通す</td>
+</tr>
+<tr>
+<td data-label="重なり方"><div class="cw">同じ所へ入る、合流してからの区間</div></td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">通す</td>
+</tr>
+<tr>
+<td data-label="重なり方"><div class="cw">一度分かれてから、また重なる</div></td>
+<td data-label="構成図">致命</td>
+<td data-label="業務フロー">警告</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>業務フローの 1 行目の致命は、<code class="nw">project.yaml</code> の <code>checks.flow_line_overlap: warn</code> で警告に下げられる（キーが無ければ致命）。画面の遷移図・成果物の関連の図・HTML の図は見ない。</p>
 <h2 id="s-6-決定の記録と実行の記録">6. 決定の記録と実行の記録</h2>
 <p><strong>決定の記録</strong>（<code>docs/00-project/decisions.yaml</code>、<code class="nw">DC-NNN</code>）</p>
 <div class="tbl stack">
@@ -783,6 +818,10 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td><div class="cw">基本設計書の機能仕様・バックエンドの処理・画面の入出力</div></td>
 <td><div class="cw">2026-12-21</div></td>
+</tr>
+<tr>
+<td><div class="cw">線の重なりの検査を業務フローにも広げる（幹と合流は通す）</div></td>
+<td><div class="cw">2026-12-22</div></td>
 </tr>
 </tbody>
 </table>

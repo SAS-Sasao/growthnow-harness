@@ -8,6 +8,10 @@
 
 ヘッドレス（`claude -p --model opus`。モデルは「担当のモデルと段上げ」）で回すときは、案件のフォルダを一度対話の `claude` で開いて信頼しておくか、`--allowedTools` に `.claude/settings.json` の許可と同じもの（少なくとも `git add`・`git commit`・`git push`・`gh pr create`）を渡す。信頼していないフォルダでは許可が無視され（hooks は動く）、最後のコミットで権限の確認が出て止まる（2026-12-21 試しの案件の設計チームの初回。段とレビューは終わったが `git add` で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった）。
 
+## 作業を始める前に
+
+どの作業・どのチームから始める場合も、必ず main の最新を取り込んでから始める。手順は `.claude/rules/git-start.md`（いつも読み込まれる）。
+
 ## チームと触ってよい場所
 
 | チーム | 起動 | 書いてよい場所 |
@@ -20,7 +24,7 @@
 
 **インフラの方針と設計**（2026-12-20）: 要件定義チームの infra-planner が段 4 でインフラ方針（`docs/01-requirements/04-plan/infra-policy.yaml` → インフラ方針書 DOC-I01）を、設計チームの infra-planner がインフラ設計（`docs/02-design/07-infra/infra-design.yaml` → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12）を書く。インフラのリポジトリはインフラ設計を写して infra.yaml と IaC にする（二重に設計しない）。インフラ方針書の第 2 部には、方針の `cloud`・`components`・`flows` から**クラウドの構成図**（アカウント・地域・VPC・ゾーン・サブネットの中のサービスとサーバ、それぞれがしていること、通信の矢印）が出る。インフラ設計書の第 2 部には、設計の値を重ねた詳しい版が出る（2026-12-21。検査は spec_check の I4・I5）。
 
-**実装チームのデプロイのモード**（`/build-loop --deploy`・Issue の「デプロイ先」・`project.yaml` の `run.deploy`）: `local`（既定。ローカルで実施まで）・`poc`（Vercel + Neon の簡易デプロイまで）・`aws`（AWS へのデプロイ）。`poc`・`aws` は、インフラのチームが環境を用意して環境の記録（`docs/00-project/environments.yaml`。インフラのチームが PR で書く）が「反映済み」になるまで、フェーズゲート（`tools/deploy_gate.py`）が Skill の頭と Actions の `deploy` の job の両方で止め、足りないものと「先にインフラのリポジトリで `/infra-team --env poc|aws`」を出す。AI の判断で通さない
+**実装チームのデプロイのモード**（`/build-loop --deploy`・Issue の「デプロイ先」・`project.yaml` の `run.deploy`）: `local`（既定。ローカルで実施まで）・`poc`（Vercel + Neon の簡易デプロイまで）・`aws`（AWS へのデプロイ）。`poc`・`aws` は、インフラのチームが環境を用意して環境の記録（`docs/00-project/environments.yaml`。インフラのチームが PR で書く）が「反映済」になるまで、フェーズゲート（`tools/deploy_gate.py`）が Skill の頭と Actions の `deploy` の job の両方で止め、足りないものと「先にインフラのリポジトリで `/infra-team --env poc|aws`」を出す。AI の判断で通さない
 
 担当ごとの書き込みの範囲は `.claude/hooks/policy.json` が決め、hooks が止める。原本の YAML の置き場所と、どの文書の元か（`meta.renders_to`）は `docs/documents.yaml` と各 Skill の YAML の形に従う。
 
@@ -112,7 +116,7 @@ uv run python tools/gen_ddl.py --check          # DDL が YAML と合ってい�
 uv run python tools/data_std.py                 # データ設計の標準の検査だけ（spec_check の D9〜D15。共通カラム・履歴・名前・網羅・正規化・ER・規模）
 uv run python tools/render.py --office-fit off  # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する）。CI と自動の作業は必ず off（既定の auto は Windows の PowerPoint があると起動して高さを測る。auto は人が指定したときだけ）
 uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか（業務ごとの基本設計書と 1 件 1 ファイルの詳細設計書も）。スライドは無い・古い・網羅の残りもエラー（spec-check の workflow でも見る）
-uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check。スライドの改行の質 P6〜P9 も見る）
+uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check。スライドの改行と文末 P6〜P11、下の帯への重なり P3・字の重なり P12 も見る）
 uv run python tools/doc_import.py               # 人が手で直した文書（deliverables/_incoming/）の直しを原本に戻す案。--apply で書き戻して作り直す（Skill doc-import）
 uv run python tools/intake.py                   # 議事録（_incoming/minutes/）・回答の入った問合せ一覧の Excel（_incoming/inquiries/）を取り込む案。--apply で書いて作り直す（Skill doc-import）
 uv run python tools/impact.py                   # 改訂で変わった ID と影響する範囲（既定は前回の設計チームが読んだ要件の版。--from にコミットかタグ）
@@ -158,7 +162,7 @@ uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの�
 
 ## 詳細
 
-- 書き方の決まり: `.claude/rules/`（対象のパスを触ると読み込まれる）
+- 書き方の決まり: `.claude/rules/`（対象のパスを触ると読み込まれる。`git-start.md` と `security.md` はいつも）
 - YAML の形: `.claude/skills/req-docs/references/schemas.md`・`.claude/skills/design-docs/references/schemas.md`
 - Q&A と実行の記録の形: `.claude/skills/pj/references/qa.md`
 - 担当（Subagent）: `.claude/agents/`

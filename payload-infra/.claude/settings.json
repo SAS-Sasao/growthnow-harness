@@ -10,6 +10,9 @@
       "Bash(git status*)",
       "Bash(git diff*)",
       "Bash(git log*)",
+      "Bash(git fetch:*)",
+      "Bash(git pull --ff-only:*)",
+      "Bash(git merge origin/main:*)",
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git push origin *)",
@@ -39,7 +42,7 @@
     ]
   },
   "hooks": {
-    "SessionStart": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run.sh session_start.py"}]}],
+    "SessionStart": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run.sh session_start.py"}, {"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run.sh check_fresh.py", "timeout": 30}]}],
     "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run.sh prompt_guard.py"}]}],
     "PreToolUse": [
       {"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run.sh guard_write.py"}]},

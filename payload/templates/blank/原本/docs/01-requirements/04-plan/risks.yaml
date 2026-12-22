@@ -1,0 +1,18 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 課題・リスク
+  renders_to:
+  - doc: DOC-P01
+    part: '2'
+items:
+- id: RK-01   # status は任意（一覧 risk_status）
+  kind: リスク
+  text: ''
+  source:
+  - INQ-001
+  impact: 中
+  likelihood: 中
+  response: ''
+  due: TBD
+  owner: ここに担当を書く
+  status: 対応中

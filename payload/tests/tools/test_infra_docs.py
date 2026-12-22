@@ -200,7 +200,8 @@ def test_対応表の章とスライドの種類():
     assert "environments" in rs.RENDERERS and "environments" in dg.KINDS
     for f in ("i01.yaml", "i02.yaml"):
         m = yaml.safe_load((ROOT / "templates/slides" / f).read_text(encoding="utf-8"))
-        assert any(s.get("type") == "environments" for s in m["slides"])
+        # 環境の全体像の図は方針書だけに置く（オーナー指摘 146: 方針書と設計書の重なりを消す）
+        assert any(s.get("type") == "environments" for s in m["slides"]) == (f == "i01.yaml"), f
         for s in m["slides"]:
             assert s["type"] in rs.RENDERERS or s["type"] in ("chapter", "appendix"), s["type"]
     cov = rs.coverage(ROOT / "templates/slides/i01.yaml")
@@ -221,9 +222,25 @@ def test_スライドは崩れ_0_で環境の箱と線を描き_YAML_の項目�
         assert rs.check_pptx(pathlib.Path(res["path"])) == [], f
         prs = Presentation(res["path"])
         env = [s for s in prs.slides if any(sh.name.startswith("環境:") for sh in s.shapes)]
-        assert len(env) == 1
-        names = {sh.name for sh in env[0].shapes}
-        assert {f"環境:{e['name']}" for e in ENVS} <= names
-        assert "線:ENV-02→ENV-03" in names and "線:ENV-04→ENV-05" in names
+        assert len(env) == (1 if f == "i01.yaml" else 0), f
+        if env:
+            names = {sh.name for sh in env[0].shapes}
+            assert {f"環境:{e['name']}" for e in ENVS} <= names
+            assert "線:ENV-02→ENV-03" in names and "線:ENV-04→ENV-05" in names
         text = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)
         assert "deploy_mode" not in text and ".yaml" not in text
+
+
+def test_自分を指す行は線を引かず_枝分かれでも負の幅の図形を作らない():
+    from pptx import Presentation
+    from pptx.util import Inches
+    one = {"environments": [{"id": "ENV-01", "name": "開発", "promote_from": "ENV-01", "copies_from": "ENV-01"}]}
+    assert [(e["promote"], e["copies"]) for e in I.env_model(one)] == [("", "")]
+    branch = {"environments": [{"id": i, "name": i, **({"promote_from": p} if p else {})}
+                               for i, p in (("ENV-01", ""), ("ENV-02", "ENV-01"), ("ENV-03", "ENV-02"), ("ENV-04", "ENV-02"))]}
+    for pol in (one, branch):
+        prs = Presentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        placed, _ = I.slide_layout(I.env_model(pol), Inches(0.5), Inches(1.5), Inches(9), rs)
+        I.draw_environments(slide, placed, rs)
+        assert [s.name for s in slide.shapes if s.width < 0 or s.height < 0] == []

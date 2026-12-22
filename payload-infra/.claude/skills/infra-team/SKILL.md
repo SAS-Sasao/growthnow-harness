@@ -14,6 +14,10 @@ model: opus
 
 引数: `$ARGUMENTS`
 
+## 始める前に（必ず）
+
+`.claude/rules/git-start.md` の手順で main の最新を取り込む。`git fetch origin` → 作業中の変更が無ければ main は `git pull --ff-only`。作業のブランチは最新の `origin/main` から切り、作業中のブランチで続けるなら `origin/main` を取り込んでから始める。
+
 ## 0. 道具の確かめと用意（最初に。`tools/tool_check.py`）
 
 1. `python3 tools/tool_check.py check --env <環境>`（`poc`・`aws`・`all`）。道具と固定の版: AWS CLI v2（aws）・Terraform（両方）・Node.js 22 以上と Vercel CLI・Neon CLI（poc）
@@ -45,7 +49,7 @@ AskUserQuestion で 1 回に聞く。既定を先頭に置く。
 | 2 IaC | iac-engineer | `envs/{環境}/`・`modules/` | fmt・validate が通る |
 | 3 plan とレビュー | （PR を出して Actions の `infra-plan` を回す）→ infra-reviewer を観点（セキュリティ・コスト・壊す変更・設計との一致）ごとに | plan の差分・採点 | 4 観点とも 0.85 以上。壊す変更があれば止めて人に回す（`db:destructive`） |
 | 4 反映 | — | PoC: PR のマージで `infra-apply` が反映する（承認なし）。AWS: `production` の承認待ちで止める | 反映は Actions だけ |
-| 5 疎通と環境の記録 | deploy-engineer → リード | `docs/runs/` の反映の記録。リードは、その中の「環境の記録に書く行」で、アプリのリポジトリの `docs/00-project/environments.yaml` を直す PR を出す（`gh` でアプリのリポジトリのブランチ `infra/{YYYY-MM-DD}-env-{環境}` に）。マージは人 | 疎通が通る（URL・ヘルスチェック）。通っていなければ環境の記録の PR を出さない（アプリの実装チームのデプロイのフェーズゲートは、この記録が「反映済み」になるまで `poc`・`aws` を止める） |
+| 5 疎通と環境の記録 | deploy-engineer → リード | `docs/runs/` の反映の記録。リードは、その中の「環境の記録に書く行」で、アプリのリポジトリの `docs/00-project/environments.yaml` を直す PR を出す（`gh` でアプリのリポジトリのブランチ `infra/{YYYY-MM-DD}-env-{環境}` に）。マージは人 | 疎通が通る（URL・ヘルスチェック）。通っていなければ環境の記録の PR を出さない（アプリの実装チームのデプロイのフェーズゲートは、この記録が「反映済」になるまで `poc`・`aws` を止める） |
 
 - **このリポジトリでは人が読む設計書・構成図を作らない**（オーナー決定 2026-12-20）。インフラ方針書（DOC-I01）・インフラ設計書（DOC-I02）・環境一覧（DOC-I11）・パラメータシート（DOC-I12）は、アプリのリポジトリの要件定義チーム・設計チームが原本と人が読む形を作る。人に設計を見せるときは、アプリのリポジトリの `deliverables/60-infra/` を指す。このリポジトリに残す人が読むものは、plan のレビュー（Actions の `infra-plan` が PR に付けるコメントと、レビューの点を書いた PR の本文）と、実行・反映・疎通の記録（`docs/runs/`）だけ
 - 段の終わりごとに上限の残りを確かめる。残り 20 分を切ったら次の段に入らず、PR を出して `中断（上限）` で終える

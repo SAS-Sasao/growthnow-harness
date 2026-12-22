@@ -19,9 +19,9 @@ documents:
   - {id: DOC-P04, name: 提案書}
   - {id: DOC-P06, name: 移行手順書}
   - {id: DOC-P07, name: 移行結果の報告書}
-  - {id: DOC-D04, name: コード変換表}
-  - {id: DOC-D10, name: データ移行設計書}
-  - {id: DOC-D27, name: データ移行詳細設計書}
+  - {id: DOC-D04, name: 移行設計書}
+  - {id: DOC-D10, name: データ移行の対応表}
+  - {id: DOC-D27, name: 移行ツール詳細設計書}
   - {id: DOC-P90, name: 見積の内訳, audience: 社内}
   - {id: DOC-R01, name: 要件定義書, pages: 出さない}
 """
@@ -163,3 +163,87 @@ def test_マイグレの文書は種別とデータ移行の印で初期値が�
     got = values(mig_make(tmp_path / "g", "{project_type: standard}"))
     assert got["DOC-R14"]["reason"] == got["DOC-R16"]["reason"] == "マイグレのまとまりが無い"
     assert tailor.check(mig_make(tmp_path / "h", "{project_type: standard, data_migration: 無}"), render_forms.load_catalog(tmp_path / "h")[0]) == []
+
+
+def project(root: pathlib.Path, body: str):
+    (root / "project.yaml").write_text(f"project: {body}\n", encoding="utf-8")
+
+
+def test_init_の行は印を変えると今の初期値で評価する(tmp_path):
+    root = make(tmp_path, "{project_type: standard, data_migration: 無}")
+    tailor.init(root)
+    data = yaml.safe_load((root / tailor.FILE).read_text(encoding="utf-8"))
+    assert all(r["auto"] is True for r in data["items"] + data["activities"])
+    project(root, "{project_type: standard, data_migration: 有}")       # 無 → 有に戻す
+    got = values(root)
+    assert got["DOC-D10"]["create"] == "作成する" and got["DOC-D10"]["reason"] == "" and got["DOC-P03"]["only"] == []
+    assert {a["create"] for a in tailor.activity_rows(root)} == {"作成する"}
+    assert [c for _, c, _ in tailor.check(root, render_forms.load_catalog(root)[0])] == ["Q4.写し"]   # 写しが前の値のまま
+    assert tailor.init(root) == []                                      # init し直すと写しも今の値になる
+    assert tailor.check(root, render_forms.load_catalog(root)[0]) == []
+    by = {r["doc"]: r for r in yaml.safe_load((root / tailor.FILE).read_text(encoding="utf-8"))["items"]}
+    assert by["DOC-D10"]["create"] == "作成する" and "only" not in by["DOC-P03"]
+    project(root, "{project_type: standard, data_migration: 無}")       # 有 → 無
+    assert values(root)["DOC-D10"]["create"] == "作成しない"
+
+
+def test_set_は変えた列だけを持ち_初期値の節と理由を消さない(tmp_path):
+    root = make(tmp_path, "{project_type: standard, data_migration: 無}")
+    for started in (False, True):                                       # init の前でも後でも同じ
+        if started:
+            (root / tailor.FILE).unlink()
+            tailor.init(root)
+        tailor.set_values(root, "DOC-P03", {"顧客提示": "内部管理"}, today="2026-12-22")
+        tailor.set_values(root, "DOC-D10", {"pages": "出さない"})
+        got = values(root)
+        assert got["DOC-P03"]["only"] == ["cutover", "fallback"] and got["DOC-P03"]["show"] == "内部管理"
+        assert got["DOC-P03"]["reason"].startswith("データ移行が無い")
+        assert (got["DOC-D10"]["create"], got["DOC-D10"]["reason"], got["DOC-D10"]["pages"]) == ("作成しない", "データ移行が無い", "出さない")
+        row = next(r for r in yaml.safe_load((root / tailor.FILE).read_text(encoding="utf-8"))["items"] if r["doc"] == "DOC-D10")
+        assert row == {"doc": "DOC-D10", "pages": "出さない"}
+        assert tailor.check(root, render_forms.load_catalog(root)[0]) == []
+    project(root, "{project_type: standard, data_migration: 有}")       # 変えていない列は印に付いて行く
+    got = values(root)
+    assert got["DOC-D10"]["create"] == "作成する" and got["DOC-D10"]["pages"] == "出さない" and got["DOC-P03"]["only"] == []
+    tailor.set_values(root, "DOC-P03", {"作成": "作成する", "節": "cutover"})
+    assert values(root)["DOC-P03"]["only"] == ["cutover"]
+    tailor.set_values(root, "DOC-P03", {"節": ""})
+    assert values(root)["DOC-P03"]["only"] == []
+
+
+def test_人が決めた値が今の初期値と違えば知らせる(tmp_path):
+    root = make(tmp_path, "{project_type: standard, data_migration: 無}")
+    tailor.set_values(root, "DOC-D10", {"作成": "作成しない", "理由": "移すデータが無い"})
+    cat = render_forms.load_catalog(root)[0]
+    assert tailor.check(root, cat) == []
+    project(root, "{project_type: standard, data_migration: 有}")
+    got = tailor.check(root, render_forms.load_catalog(root)[0])
+    assert [c for _, c, _ in got] == ["Q4.初期値"] and "初期値は作成する" in got[0][2]
+    assert values(root)["DOC-D10"]["create"] == "作成しない"             # 人の値は変えない
+
+
+def test_auto_の行を手で書き換えたら知らせる(tmp_path):
+    root = make(tmp_path, "{project_type: standard}")
+    tailor.init(root)
+    cat = lambda: render_forms.load_catalog(root)[0]   # noqa: E731
+    assert tailor.check(root, cat()) == []
+    text = (root / tailor.FILE).read_text(encoding="utf-8")
+    data = yaml.safe_load(text)
+    by = {r["doc"]: r for r in data["items"]}
+    by["DOC-D10"]["create"] = "作成しない"
+    by["DOC-P01"]["show"] = "内部管理"
+    by["DOC-P03"]["only"] = ["cutover"]
+    data["activities"][0]["create"] = "作成しない"
+    (root / tailor.FILE).write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    assert values(root)["DOC-D10"]["create"] == "作成する"              # 効くのは初期値
+    got = tailor.check(root, cat())
+    assert [c for _, c, _ in got] == ["Q4.写し"]
+    for word in ("DOC-D10（作成の要否）", "DOC-P01（顧客提示）", "DOC-P03（節）", "データの照合（作成の要否）", "auto を消す", "init"):
+        assert word in got[0][2], word
+
+
+def test_作業は理由だけの_set_も効く(tmp_path):
+    root = make(tmp_path, "{project_type: standard, data_migration: 無}")
+    tailor.set_values(root, "データの照合", {"理由": "件数だけを手で確かめる"})
+    got = {a["activity"]: a for a in tailor.activity_rows(root)}["データの照合"]
+    assert (got["create"], got["reason"]) == ("作成しない", "件数だけを手で確かめる")

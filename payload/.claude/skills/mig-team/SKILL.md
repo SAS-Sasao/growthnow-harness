@@ -14,6 +14,10 @@ model: opus
 
 引数: `$ARGUMENTS`
 
+## 始める前に（必ず）
+
+`.claude/rules/git-start.md` の手順で main の最新を取り込む。`git fetch origin` → 作業中の変更が無ければ main は `git pull --ff-only`。作業のブランチは最新の `origin/main` から切り、作業中のブランチで続けるなら `origin/main` を取り込んでから始める。
+
 ## 0. 入口の確かめ（必ず最初に）
 
 `uv run python tools/mig_entry.py --source {現行資産のパス}`（パスが要らないモードは `--source` を省く）を回す。

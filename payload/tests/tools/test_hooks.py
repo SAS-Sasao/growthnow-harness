@@ -123,6 +123,18 @@ def test_クラウドへの反映と_main_への_push_は手元で止める():
     assert bash("", "neonctl branches delete poc-1") == "deny"
 
 
+def test_任意のコマンドが走る形の_fetch_と_pull_は止める():
+    for cmd in ("git fetch --upload-pack='touch x' origin", "git fetch --upl=x /tmp/r", "git pull --ff-only --upload-pack x origin main",
+                "git fetch -u origin", "git pull -qu origin main", "git fetch --receive-pack=x origin", "git fetch --config a=b origin",
+                "git -c core.sshCommand=x fetch origin", "git -C ../app -c a=b pull", "git --config-env=a=B fetch",
+                "git status && git fetch --upload-pack=x origin", "git fetch origin 2>&1 --upload-pack=x"):
+        assert bash("", cmd) == "deny", cmd
+    for cmd in ("git fetch origin", "git pull --ff-only origin main", "git fetch -q origin main", "git fetch --prune origin",
+                "git -C ../app fetch origin", "git pull --ff-only; ls -u", "git fetch origin && git push -u origin feat/x",
+                "git -c user.name=t commit -m x", "git commit -m 'git fetch --upload-pack を止める'", "git merge origin/main"):
+        assert bash("", cmd) == "allow", cmd
+
+
 def test_伏せ字():
     out = run("mask_mcp.py", {"hook_event_name": "PostToolUse", "tool_name": "mcp__slack__read",
                               "tool_response": {"messages": [{"text": "連絡は a.b@example.com か 03-1234-5678 へ"}]}})

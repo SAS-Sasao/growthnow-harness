@@ -1,0 +1,100 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 見積もり
+  renders_to:
+  - doc: DOC-P01
+    part: '3'
+items:
+- id: ES-01
+  wbs: '2.1'   # 任意。対応する WBS の番号
+  effort_days: TBD
+  basis: ''   # 出どころ
+  assumptions: []
+scope_basis:   # 見積の前提: 何画面・何機能分の見積か
+  sizes:
+  - unit: ここに単位を書く   # count は estimate.py sizes --update が画面一覧・機能要件から数える
+    count: 0
+    from: ここに元を書く
+    reason: ここに理由を書く
+  change_note: ここに変更の内容を書く
+rates:   # 単金（円・税抜）
+  unit: ここに単位を書く
+  days_per_month: 20
+  roles:
+  - role: ここに役割を書く   # 根拠は決定の記録（DC）。既定値（templates/estimate/defaults.yaml）は架空の目安
+    rate: 0
+    basis: DC-001
+work_days:   # 作業日数の標準（人日）
+  basis: ここに根拠を書く
+  steps:   # WBS の L6 と同じ名前・同じ並び
+  - ここに手順を書く
+  types:
+  - key: ここに鍵を書く   # 作業の種類（一意）
+    name: ここに名前を書く   # 人が読む面に出す名前
+    phase: ここにフェーズを書く   # WBS の L1 の名前（前方一致で突き合わせる）
+    size: ここに大きさを書く   # 規模の単位（scope_basis の unit）。式 = 規模に依らない
+    per_unit:   # 1 単位あたり（L6 ごと）。数 1 つでもよい
+      ここに項目の名前を書く: 0
+    role: ここに役割を書く
+    wbs:
+    - '3.1'
+    ratio: 0
+    roles:
+      PM: 0
+      PMO: 0
+calculated:   # estimate.py calc --write が書く。手で直さない。次の diff の「前回」
+  calculated_on: '2026-12-20'
+  days: 0
+  amount: 0   # 円・税抜。unit_price × quantity
+  by_phase:
+  - phase: ここにフェーズを書く
+    days: 0
+    amount: 0
+  by_type:
+  - key: ここに鍵を書く
+    days: 0
+    amount: 0
+  sizes:
+  - unit: ここに単位を書く
+    count: 0
+method:
+  common_assumptions:   # 客先向けの前提（PJ 計画書に出る）。単金・1 人日の単価・役割ごとの人月は書かない（spec_check K5）
+  - ここに共通の前提を書く
+  internal_notes:   # 社内だけの前提（単金・役割の組み合わせ・人数 × 期間の積み上げなど）
+  - ここに社内向けの注記を書く
+  day_rate: 0   # 任意。1 人日の単価（円・税抜）。あれば総額に開発の金額を入れる。無ければ総額に入れない。
+gap_reasons:   # 計画値（items × 1 人日の単価）と算出の差の理由。phase は工程の名前か WBS の番号、全体は 全体
+- phase: ここにフェーズを書く
+  reason: ここに理由を書く
+reserves:   # 予備費・リスクの積み。客先向けの金額に入れず、社内の見込みとして持つ
+- name: ここに名前を書く
+  kind: 予備費   # 初期（一度だけ）/ 月額 / 年額（図では 12 で割って月額にそろえる）
+  ratio: 0
+  basis: ここに根拠を書く
+  amount: 0
+  risks:
+  - RK-01
+cost_basis:
+  currency: 円（税抜）
+  fx:   # ドル建ての料金を円にした率と日付
+    usd_jpy: 0
+    as_of: '2026-12-19'
+    source: ここに出典を書く
+  years: 5   # 総額の年数（既定 5）
+  assumptions:
+  - ここに前提を書く
+costs:
+- id: CT-01
+  category: クラウド利用料   # クラウド利用料 / SaaS/ライセンス / 保守運用 / 回線/通信 / その他
+  item: ここに項目を書く   # 例: AWS の ECS・RDS・S3・データ転送、Vercel、Neon、監視のサービス
+  env: 本番   # 本番 / 検証 / 開発 / PoC
+  kind: 月額
+  unit_price: 0   # 円・税抜
+  quantity: 0
+  unit: ここに単位を書く
+  amount: 0
+  basis: ここに根拠を書く
+  status: 仮   # 仮 / 確定
+  ar:   # 関係する AR
+  - AR-01
+  inquiry: []   # 決まっていないなら INQ

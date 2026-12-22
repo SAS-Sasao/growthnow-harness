@@ -39,7 +39,7 @@ GENERATOR = "GrowthNow ハーネス（tools/render.py）"
 CATALOG = "docs/documents.yaml"
 LOCAL_CATALOG = "docs/templates/templates.yaml"
 NUM_RE = re.compile(r"\d+(\.\d+)*")
-VERSION_RE = re.compile(r"(?:req|spec)/v[\w.]+（承認済み）|作業中（[^）]*）")
+VERSION_RE = re.compile(r"(?:req|spec)/v[\w.]+（承認済み?）|作業中（[^）]*）")
 DATE_RES = (re.compile(r"((?:原本の日付|更新日)(?:</dt><dd>|: |：)?)(?:\d{4}-\d{2}-\d{2}|未コミット)"),
             re.compile(r"(?:\d{4}年\d{1,2}月\d{1,2}日|未コミット)(?=（\{版\}）)"))
 

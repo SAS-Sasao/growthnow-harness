@@ -1,0 +1,18 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 技術スタック（確定）
+  renders_to:
+  - doc: DOC-D01
+    part: '2'
+items:
+- id: TS-03   # 新しく決めたもの（新しい ID）
+  layer: ここに層を書く
+  choice: ここに選んだものを書く
+  status: 確定
+  version: '17'
+  decided_by:
+  - DC-001
+  nf:
+  - NF-01
+  inquiry:
+  - INQ-001

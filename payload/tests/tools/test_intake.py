@@ -29,11 +29,11 @@ items:
     blocks: []
     stage: 要件
     due: TBD
-    status: 送付済み
+    status: 送付済
   - id: INQ-003
     kind: 抜け
     question: 締めの日は？
-    status: 回答済み
+    status: 回答済
     answer:
       source: 発注元の回答
       text: "月末。SH-01 が確かめる"
@@ -147,10 +147,10 @@ def _book(root, answers: dict, extra_col=None, extra_row=None):
 
 def test_書き方_狙った値だけを置き換え_足し_コメントと他の行は変えない():
     text = INQ
-    new = IK.set_fields(text, "items", "INQ-001", {"status": "回答済み", "answer": {"source": "x", "text": "案のとおり", "answered_on": "2027-02-03", "by": "SH-06"}})
+    new = IK.set_fields(text, "items", "INQ-001", {"status": "回答済", "answer": {"source": "x", "text": "案のとおり", "answered_on": "2027-02-03", "by": "SH-06"}})
     assert "# 回答待ちの問合せ（コメントは残る）" in new
     got, want = yaml.safe_load(new), yaml.safe_load(text)
-    want["items"][0] |= {"status": "回答済み", "answer": {"source": "x", "text": "案のとおり", "answered_on": "2027-02-03", "by": "SH-06"}}
+    want["items"][0] |= {"status": "回答済", "answer": {"source": "x", "text": "案のとおり", "answered_on": "2027-02-03", "by": "SH-06"}}
     assert got == want
     assert new.split("\n")[new.split("\n").index("  - id: INQ-002"):] == text.split("\n")[text.split("\n").index("  - id: INQ-002"):]
     again = IK.set_fields(new, "items", "INQ-003", {"answer": {"source": "y", "text": "月末", "answered_on": "2027-02-05"}})
@@ -199,7 +199,7 @@ def test_議事録と回答の_Excel_から案を作り_影響は根拠のある
     assert IK.main(["--root", str(root), "--apply", "--plan", str(root / IK.PLAN_DIR / "plan.json"), "--no-render", "--today", "2027-02-06"]) == 0
     assert (root / T.R("functional-requirements.yaml")).read_bytes() == fr_before          # 要件の原本は書き換えない
     inq = {r["id"]: r for r in yaml.safe_load((root / IK.FILES["inq"]).read_text(encoding="utf-8"))["items"]}
-    assert inq["INQ-001"]["status"] == "回答済み" and inq["INQ-001"]["answer"]["by"] == "SH-06"
+    assert inq["INQ-001"]["status"] == "回答済" and inq["INQ-001"]["answer"]["by"] == "SH-06"
     assert inq["INQ-002"]["answer"]["source"].startswith("議事録")
     assert inq["INQ-003"]["answer"]["text"] == "月末。SH-01 が確かめる"                   # 人が確かめる回答は書かない
     new = [r for r in inq.values() if r.get("from_candidate", "").startswith("C-TK-")]
@@ -330,5 +330,16 @@ def test_短い名前を作れない長い課題と_取り込みの後に残る_
     md = (root / IK.PLAN_DIR / "plan.md").read_text(encoding="utf-8")
     assert "- label を足す: 文が 40 字を超え" in md
     pr = next(line for line in md.splitlines() if line.startswith("- 案のまま残したもの"))
-    assert "反映先（reflected_to）がまだ無い回答済みの問合せ INQ-001（spec_check C1" in pr
+    assert "反映先（reflected_to）がまだ無い回答済の問合せ INQ-001（spec_check C1" in pr
     assert f"影響先（affects）が空の決定 {plan['decisions'][0]['key']}（spec_check C2" in pr
+
+
+def test_作り直しの前後の比べは_Pages_に出さない文書も見る(tmp_path):
+    for rel in ("20-requirements/_DOC-R04_x.html", "_trace.html", "_incoming/a.txt", "10-pm/_review/b.xlsx"):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("1", encoding="utf-8")
+    before = IK.hashes(tmp_path)
+    assert list(before) == ["20-requirements/_DOC-R04_x.html"]
+    got = IK.compare(before, {}, {"DOC-R04": ["docs/a.yaml"]}, {"docs/a.yaml"})
+    assert "20-requirements/_DOC-R04_x.html" in str(got)

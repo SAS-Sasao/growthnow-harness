@@ -21,6 +21,8 @@ import pathlib
 import subprocess
 import tailor
 
+import naming
+
 REQ_DIR = "docs/01-requirements"
 INPUT_DIR = f"{REQ_DIR}/00-input/"
 NOT_REQUIRED = {"docs/00-project/decisions.yaml"}   # 決定の記録は要件の原本ではない（無くても要件定義は一通りできうる）
@@ -79,7 +81,7 @@ def check(root: pathlib.Path) -> dict:
             empty.append({"source": repo.rp(name), "docs": docs})
     open_inq = [{"id": str(it.get("id")), "stage": str(it.get("stage") or ""), "status": str(it.get("status") or ""),
                  "question": " ".join(str(it.get("question") or "").split())}
-                for it in SC.items_of(repo.r("inquiries.yaml")) if it.get("status") not in SC.DONE_INQ]
+                for it in SC.items_of(repo.r("inquiries.yaml")) if naming.sumi(it.get("status")) not in SC.DONE_INQ]
     seen = {(e["code"], e["where"], e["msg"]) for e in rep.errors}
     release_extra = [e for e in SC.run(root, "req", False).errors if e["code"] != "R6" and (e["code"], e["where"], e["msg"]) not in seen]
     ready = not missing and not empty and not rep.errors

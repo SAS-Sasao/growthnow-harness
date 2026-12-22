@@ -83,22 +83,28 @@ def test_遅れた実績と次の日の実績が線表の升に入り_印刷は�
     n = R.printed_slots(rows, 30, times)
     assert times[n - 1] < dt.datetime(2028, 1, 10, 18, 30) <= times[n]              # 最後の予定の終わり 15:30 の 3 時間後まで
     wb = build(tmp_path, doc)
-    ws = wb["1.タイムチャート"]
+    ws = wb["2.タイムチャート"]
     from openpyxl.utils import get_column_letter
     assert f"${get_column_letter(R.G0 + n - 1)}$" in ws.print_area
     doc["steps"][0].update(actual_start="2028-01-12 01:00", actual_end="2028-01-12 02:00")   # 原本の実績は日が離れても並ぶ
     assert R.slot_at(R.slots(R.rows_of(doc), 30), dt.datetime(2028, 1, 12, 1, 30), 30) is not None
 
 
-def test_Excel_は_2_シート_実績は手順の表を読み_目印の線を引く(tmp_path):
+def test_Excel_の線表の実績は手順の表を読み_目印の線を引く(tmp_path):
     doc = make(tmp_path)
     wb = build(tmp_path, doc)
-    assert wb.sheetnames[:3] == ["表紙", "1.タイムチャート", "2.手順"]
-    ws, sw = wb["1.タイムチャート"], wb["2.手順"]
+    assert wb.sheetnames[:6] == ["表紙", "1.作業のルール", "2.タイムチャート", "3.手順", "4.判定の時刻と戻る期限", "5.連絡先"]
+    assert wb["1.作業のルール"].cell(row=5, column=1).value == "判断の時刻に続けるか戻すかを決める"
+    jw = wb["4.判定の時刻と戻る期限"]
+    assert [jw.cell(row=5, column=c).value for c in (1, 2, 3, 6)] == ["MS-03", "2028-01-09 20:00", "判定の時刻", "差 0"]
+    assert jw.cell(row=6, column=1).value == "MS-04" and jw.cell(row=7, column=1).value is None
+    cw = wb["5.連絡先"]
+    assert [cw.cell(row=4, column=c).value for c in (1, 2, 3)] == ["呼び名", "役割", "連絡の手段"] and cw.cell(row=5, column=2).value == "移行の責任者"
+    ws, sw = wb["2.タイムチャート"], wb["3.手順"]
     assert [sw.cell(row=4, column=c).value for c in (1, 4, 9, 14)] == ["手順 ID", "内容", "実績の開始", "結果"]
     assert sw.cell(row=5, column=7).value == dt.datetime(2027, 12, 25, 9, 0) and sw.cell(row=5, column=9).value is None
     # (a) の実績の欄は (b) を読む式（人は (b) にだけ書く）。条件付き書式はその欄を読む
-    assert ws.cell(row=R.FIRST, column=6).value == "=IF('2.手順'!I5=\"\",\"\",'2.手順'!I5)"
+    assert ws.cell(row=R.FIRST, column=6).value == "=IF('3.手順'!I5=\"\",\"\",'3.手順'!I5)"
     assert ws.cell(row=R.FIRST + 4, column=1).value == "MR-01"
     rules = [r.formula[0] for cf in ws.conditional_formatting for r in cf.rules]
     assert any(f"ISNUMBER($F{R.FIRST})" in f for f in rules) and any("NOW()" in f for f in rules)
@@ -120,7 +126,7 @@ def test_条件の式は分の升で終了の時刻を含まない():
 def test_Excel_に書いた実績と結果は原本に書き戻し_作り直しても残る(tmp_path, capsys):
     doc = make(tmp_path)
     wb = build(tmp_path, doc)
-    sw = wb["2.手順"]
+    sw = wb["3.手順"]
     sw.cell(row=5, column=R.COL["actual_start"], value=dt.datetime(2027, 12, 25, 9, 4, 59, 999000))
     sw.cell(row=5, column=R.COL["actual_end"], value="2027/12/25 10:30")
     sw.cell(row=5, column=R.COL["result"], value="済")
@@ -137,6 +143,6 @@ def test_Excel_に書いた実績と結果は原本に書き戻し_作り直し�
     assert (first["actual_start"], first["actual_end"], first["result"]) == ("2027-12-25 09:05", "2027-12-25 10:30", "済")
     assert new["rollback"][0]["actual_start"] == "2028-01-10 16:00" and new["steps"][1]["result"] == ""
     assert (tmp_path / R.FILE).read_text(encoding="utf-8").startswith("# 移行手順書の原本")
-    sw = build(tmp_path, new)["2.手順"]                                                      # 作り直した Excel にも残る
+    sw = build(tmp_path, new)["3.手順"]                                                      # 作り直した Excel にも残る
     assert sw.cell(row=5, column=R.COL["result"]).value == "済"
     assert sw.cell(row=5, column=R.COL["actual_start"]).value == dt.datetime(2027, 12, 25, 9, 5)

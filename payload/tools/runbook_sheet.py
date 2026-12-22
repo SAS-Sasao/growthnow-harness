@@ -1,4 +1,5 @@
-"""移行手順書（DOC-P06）。原本（手順の行）から、(a) 時刻の線表と (b) 1 行 1 手順の 2 シートの Excel を作る。
+"""移行手順書（DOC-P06）。原本（手順の行）から、(a) 時刻の線表と (b) 1 行 1 手順のシートを持つ Excel を作る。
+ほかに作業のルール・判定の時刻と戻る期限・連絡先のシートがある（定義の 8 章の順）。
 
 原本は docs/01-requirements/04-plan/migration-runbook.yaml。(a) と (b) は同じ行（手順 ID）から作り、当日に人が書くのは
 (b) の実績の時刻と結果だけで、(a) の実績の段はその値を式で読む。線表の条件付き書式・色は WBS（wbs_sheet.py）と同じ定義を使う。
@@ -228,7 +229,8 @@ def chart(bk, ws, rows: list[dict], unit: int, step_sheet: str, names, lead: str
 
 
 def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "", project_name: str = "", names=_s) -> list[str]:
-    """移行手順書の Excel（表紙・タイムチャート・手順・改版履歴・出典と生成）。names は担当の ID → 呼び名。"""
+    """移行手順書の Excel（表紙・作業のルール・タイムチャート・手順・判定の時刻と戻る期限・連絡先・改版履歴・出典と生成）。
+    names は担当の ID → 呼び名。"""
     from openpyxl.utils import get_column_letter
     from openpyxl.worksheet.datavalidation import DataValidation
 
@@ -249,6 +251,9 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     unit = unit_of(doc)
     bk = DB.Book(d["name"], [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("版", ver), ("更新日", today)],
                  DB.about_pairs(d), "")
+    listed = lambda v: v if isinstance(v, list) else ([v] if v else [])   # noqa: E731
+    people = lambda v: "、".join(names(x) for x in listed(v))             # noqa: E731
+    bk.table("作業のルール", "当日の連絡・判断・記録の決まり。", [("作業のルール", 110, "text")], [[_s(x)] for x in listed(doc.get("rules"))])
     ws, lead = bk._new("タイムチャート", f"時刻の線表。1 升は {unit} 分。予定と実績のある日と、その次の日（遅れた実績が入る）を並べる。実績の時刻と結果は「手順」のシートに書く。")
     step_sheet = f"{len(bk.toc) + 1}.手順"
     body = []
@@ -258,9 +263,10 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
             v = r.get(k)
             if k in TIME_KEYS:
                 v = ""
-            elif k in ("who", "needs"):
-                items = v if isinstance(v, list) else ([v] if v else [])
-                v = "、".join((names(x) if k == "who" else _s(x)) for x in items)
+            elif k == "who":
+                v = people(v)
+            elif k == "needs":
+                v = "、".join(_s(x) for x in listed(v))
             out.append(_s(v))
         body.append(out)
     bk.table("手順", "1 行 = 1 手順。当日は実績の開始・終了（例 2028/1/9 8:05）と結果を書く。",
@@ -279,6 +285,15 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     sw.add_data_validation(tv)
     dv.add(f"{get_column_letter(COL['result'])}5:{get_column_letter(COL['result'])}{end}")
     tv.add(f"{get_column_letter(COL['actual_start'])}5:{get_column_letter(COL['actual_end'])}{end}")
+    marked = [r for r in rows if _s(r.get("mark"))]
+    bk.table("判定の時刻と戻る期限", "続けるか戻すかを判断する時刻と、戻すと決められる最後の時刻。",
+             [("手順 ID", 9, "id"), ("時刻", 16, "short"), ("目印", 20, "short"), ("判断すること", 46, "text"), ("判断する人", 16, "text"),
+              ("続ける条件", 30, "text")],
+             [[_s(r.get("id")), _s(r.get("plan_start")), _s(r.get("mark")), _s(r.get("content")), people(r.get("who")), _s(r.get("success"))]
+              for r in sorted(marked, key=lambda r: _s(r.get("plan_start")))])
+    bk.table("連絡先", "当日の連絡先。連絡の手段が空の行は、切り替えの前に書く。",
+             [("呼び名", 30, "text"), ("役割", 30, "text"), ("連絡の手段", 50, "text")],
+             [[people(c.get("who")), _s(c.get("role")), _s(c.get("means"))] for c in listed(doc.get("contacts")) if isinstance(c, dict)])
     chart(bk, ws, rows, unit, step_sheet, names, lead)
     DL.print_setup(ws, (DAY_ROW, HEAD), {"orientation": "landscape", "paper": "A3"}, freeze=ws.cell(row=FIRST, column=G0).coordinate)
     ws.print_title_cols = f"A:{get_column_letter(SHOWN)}"

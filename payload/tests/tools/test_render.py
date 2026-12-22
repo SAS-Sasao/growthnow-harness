@@ -543,7 +543,7 @@ def test_フェーズ完了台帳と移行手順書は原本から_Excel_と_HTM
     p16 = one(out, "DOC-P16", "html").read_text(encoding="utf-8")
     assert "未回答の問合せ" in p16 and "open_inquiries" not in p16 and "業務の区分" not in p16
     wb = openpyxl.load_workbook(one(out, "DOC-P06", "xlsx"))
-    assert wb.sheetnames[1:3] == ["1.タイムチャート", "2.手順"]
+    assert wb.sheetnames[1:6] == ["1.作業のルール", "2.タイムチャート", "3.手順", "4.判定の時刻と戻る期限", "5.連絡先"]
     p06 = one(out, "DOC-P06", "html").read_text(encoding="utf-8")
     for word in ("作業のルール", "判定の時刻と戻る期限", "切り戻しの手順", "連絡の手段", "前提の手順"):
         assert word in p06

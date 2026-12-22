@@ -175,3 +175,19 @@ def test_1_行だけで入らない表の行は_文の区切りで続きの行�
     assert len(out) >= 2 and "".join(r[1] for r in out) == row[1]
     assert out[1][0] == "排他（続き）" and all(rs.row_height(r, ws, rs.SIZES["table"]) <= avail for r in out)
     assert rs.split_tall_row(["a", "短い。"], ws, rs.SIZES["table"], avail) == [["a", "短い。"]]
+
+
+def test_PJ_の運営の節の冒頭の文は丸で終える(tmp_path):
+    import yaml
+    import render_slides as rs
+    from pptx import Presentation
+    tpl = rs.build_template(tmp_path / "t.pptx")
+    prs = Presentation(str(tpl))
+    deck = rs.Deck(prs, "DOC-X01", "試しの文書")
+    deck.front = False
+    (tmp_path / "docs").mkdir()
+    rows = [{"aspect": "納期", "goal": "期日に出す", "criteria": "遅れが無い", "measure": "日付を見る", "when": "受入の承認の時", "basis": "決定の記録 No.1"}]
+    (tmp_path / "docs/plan.yaml").write_text(yaml.safe_dump({"project_goals": {"items": rows}}, allow_unicode=True), encoding="utf-8")
+    rs.r_manage(deck, tmp_path, {"part": "project_goals", "source": "docs/plan.yaml"})
+    leads = [x.text_frame.text for d in deck.slides for x in d["slide"].shapes if x.has_text_frame and x.name == "冒頭の文"]
+    assert leads and all(t.rstrip().endswith("。") for t in leads), leads

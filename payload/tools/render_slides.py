@@ -5984,6 +5984,7 @@ def r_manage(deck, root, sec):
         parts = PM.section_parts(part, src)
     # 読み方の文: 対応表の節に lead があれば、それを冒頭の文として描く（render の with_lead）ので、ここでは描かない（二重にしない）
     lead = "" if sec.get("lead") else next((p[1] for p in parts if p[0] == "lead"), "")
+    lead = LB.end_maru(lead) if lead else ""   # 冒頭の文は「。」で終える（131）
     texts, tables, cur_h = [], [], None
     for p in parts:
         if p[0] in ("p", "note", "empty"):

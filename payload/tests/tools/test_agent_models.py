@@ -42,6 +42,15 @@ def test_agents_match_table():
     assert actual == EXPECTED
 
 
+def test_review_escalation_steps():
+    """レビューの段上げ: 同じ担当 1 回 → opus 2 回 → fable 1 回 → 方針の見直し。HARNESS の表と合わせる。"""
+    assert "lead" in TABLE["lead"]["skills"]
+    assert TABLE["escalation"]["review"] == [{"model": "same", "times": 1}, {"model": "opus", "times": 2},
+                                             {"model": "fable", "times": 1}, {"rethink": 1}]
+    harness = (ROOT / ".claude/HARNESS.md").read_text(encoding="utf-8")
+    assert "### レビューの段上げ" in harness and "方針の見直し" in harness
+
+
 def test_lead_skills_and_actions_use_lead_model():
     lead = TABLE["lead"]["model"]
     actual = {s: model_of(ROOT / ".claude/skills" / s / "SKILL.md") for s in TABLE["lead"]["skills"]}

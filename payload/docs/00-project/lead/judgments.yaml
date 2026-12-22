@@ -1,0 +1,13 @@
+# 案件リードの判断の記録（JD-NNNN）。書くのは案件リード。消さない。覆すときは undo の手順で戻し、戻した判断を足す。
+# 形:
+#   - id: JD-0001
+#     at: "YYYY-MM-DDTHH:MM:SS+09:00"
+#     run_id: 実行の記録の run_id
+#     op: N01                      # 権限の表の ID
+#     decided: 何に決めたか
+#     options: [選んだ案, 選ばなかった案]
+#     basis: [決まりのファイル・ID]
+#     affects: [影響を受ける ID]
+#     undo: 覆すときの戻し方
+#     inbox: IB-0001               # 知らせた受け箱の行
+items: []

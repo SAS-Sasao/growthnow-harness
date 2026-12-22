@@ -289,7 +289,7 @@ function warns(list){
   card("指示の出し直し",calls(again)+" 回","出し直した最初の応答のキャッシュの書き直し "+money(w),
     top(function(r){return r.agent;},function(r){return r.uw0;},function(z){return agentName(z.k)+" "+money(z.v);}));
   var over=group(list.filter(function(r){return r.round>=3;}),function(r){return r.run;});
-  card("採点の採り直しの超過（3 回目以降）",over.length+" 回分",over.length?"決まりは採り直し 1 回まで。3 回目の採点を始めた後の費用の合計 "+money(sum(over,function(g){return g.value;})):"採点が 3 回目に入った回は無い",
+  card("採点の採り直しの超過（3 回目以降）",over.length+" 回分",over.length?"2 回目の採り直しからは段上げ（HARNESS「レビューの段上げ」）。3 回目の採点を始めた後の費用の合計 "+money(sum(over,function(g){return g.value;})):"採点が 3 回目に入った回は無い",
     over.slice(0,5).map(function(g){return runName(g.key)+": 採点 "+Math.max.apply(null,g.rows.map(function(r){return r.round;}))+" 回・"+money(g.value);}));}
 
 function render(){

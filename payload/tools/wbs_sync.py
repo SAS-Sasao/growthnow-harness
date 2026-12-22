@@ -756,7 +756,8 @@ def run(root: pathlib.Path, do_apply: bool, prefer: str = "", choose: str = "", 
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)   # 省略形（--apply-d）で権限の表をすり抜けさせない
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--apply", action="store_true", help="plan.yaml に書く（無ければ案を見せるだけ）")
     ap.add_argument("--prefer", choices=["excel", "plan"], default="", help="衝突を全部この側にする")

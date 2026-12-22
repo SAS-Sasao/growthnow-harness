@@ -180,6 +180,21 @@ def test_dry_runは書かない(harness, tmp_path, capsys):
     assert yaml.safe_load((p / hl.LOCK).read_text(encoding="utf-8"))["harness_version"] == "0.1.0"
 
 
+def test_同期で入らないものを案内する(harness, tmp_path, capsys):
+    p = create(harness, tmp_path)
+    write(harness, "harness.yaml", MANIFEST.replace("- tools/**", "- tools/**\n      - .claude/skills/**"))
+    write(harness, "payload/.claude/skills/lead/SKILL.md", "lead\n")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "同期で入らないもの" in out and "lead-policy.yaml @" in out and "@.claude/HARNESS.md" in out and "lead/records" in out
+    write(p, ".github/CODEOWNERS", "/docs/00-project/lead-policy.yaml @pm\n")
+    write(p, "docs/00-project/lead-policy.yaml", "ops: {}\n")
+    write(p, "CLAUDE.md", "@.claude/HARNESS.md\n")
+    write(p, ".claude/skills/lead/SKILL.md", "lead\n")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--dry-run"]) == 0
+    assert "同期で入らないもの" not in capsys.readouterr().out
+
+
 FAKE_RENDER = """import pathlib, sys
 assert sys.argv[1:] == ["--office-fit", "off"]
 pathlib.Path("deliverables/a.html").write_text(pathlib.Path("tools/check.py").read_text(), encoding="utf-8")

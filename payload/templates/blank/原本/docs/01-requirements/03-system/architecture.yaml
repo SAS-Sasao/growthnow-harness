@@ -1,0 +1,29 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: アーキテクチャ全体図
+  renders_to:
+  - doc: DOC-R02
+    part: '4'
+diagram:
+  layers:   # 上から下へ並ぶ
+  - id: L1   # SS-NN（2 桁）。一度付けたら変えない。版の ID は DOC-R02-SS01 になる
+    name: ここに名前を書く   # 版の題「システム要件定義書（受注と出荷）」とファイル名になる
+    components:
+    - id: web
+      name: ここに名前を書く
+      tech: TS-01
+  flows:
+  - from: web
+    to: api
+    label: ここに短い名前を書く   # 図の箱の短い名前（20 字以内。無ければ name）
+items:
+- id: AR-01
+  layer: ここに層を書く
+  choice: ここに選んだものを書く
+  reason: ''
+  rejected: []
+  nf:
+  - NF-01
+  source:
+  - RFP-001
+  kind: db   # user / user_ext / screen / app / api / batch / db / storage / queue / document / external / auth / monitor / network

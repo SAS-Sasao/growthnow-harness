@@ -1,0 +1,9 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+items:
+- id: SC-01   # 種類は要件の想定の画面の type を引き継ぐ（type で上書き可）
+  name: ここに名前を書く
+  fn:
+  - FN-001
+  next: []
+  roles:
+  - SH-01

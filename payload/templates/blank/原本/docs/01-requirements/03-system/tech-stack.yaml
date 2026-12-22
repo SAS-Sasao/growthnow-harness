@@ -1,0 +1,22 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 技術スタックの案
+  renders_to:
+  - doc: DOC-R02
+    part: '5'
+items:
+- id: TS-01
+  layer: 開発の環境   # 開発の環境 / 言語 / 画面 / API / RDB / バッチ / 認証 / 帳票 / 監視 / 実行の基盤 など
+  choice: ここに選んだものを書く
+  status: 案   # 案 / 確定（確定は設計チーム）
+  default: true   # 既定のまま
+  candidates:
+  - ここに候補を書く
+  reason: ここに理由を書く
+  rejected:
+  - ここに捨てた案を書く
+  nf:
+  - NF-01
+  br: []
+  inquiry:   # 提供元・地域が未決なら問合せにつなぐ
+  - INQ-001

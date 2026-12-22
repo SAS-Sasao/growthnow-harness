@@ -1,0 +1,20 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+id: EN-001
+name: ここに名前を書く   # 明細を持つ表は「〜ヘッダ」。用語集の term は「受注」のまま
+concept: CE-001   # どの概念のエンティティ（要件定義のデータモデル（概念）DOC-R04）から来たか。分けたときは同じ CE を複数の EN が指す。無い ID は Y3
+table: ここにテーブル名を書く
+tenant: false   # テナントの表か（true なら tenant_id と RLS を付ける）
+attributes:
+- name: ここに名前を書く
+  column: ここに列の名前を書く
+  type: string(20)
+  pk: true
+  required: true
+  fk: EN-002.customer_code
+  0): null
+states:   # 状態の遷移（単体テスト仕様の網羅の出どころ）
+  field: ここに項目を書く
+  transitions:
+  - from: ここに元を書く
+    to: ここに行き先を書く
+    by: ここに誰がを書く

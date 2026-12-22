@@ -1,0 +1,84 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 移行計画
+  renders_to:
+  - doc: DOC-P03
+    part: '1'
+  - …
+  - doc: DOC-P03
+    part: '5'
+policy:
+  from: ここに元を書く   # 図の左の枠
+  to: ここに行き先を書く   # 図の右の枠
+  approach: ここに進め方を書く   # 一括 か 段階（Z3）
+  parallel_run: ここに並行稼働を書く   # 並行稼働の有無と期間
+  period: ここに期間を書く   # 移行の期間
+  downtime: ここに停止の時間を書く   # 止めてよい時間
+  steps: ''   # 段階のとき、段階の分け方
+  text: ここに本文を書く   # 方針の文
+  reasons:   # この方式にする理由
+  - ここに理由を書く
+targets:   # kind はデータ・業務・システム・利用者
+- kind: データ
+  what: ここに何をを書く
+  how: ここにどうを書く
+  note: ''
+data_policy: ここにデータの扱いの方針を書く
+data:   # 移すデータ（図の左右の箱）。id は設計の移行設計書（DOC-D04）のまとまりが指す（無いと Z5）
+- id: MP-01
+  name: ここに名前を書く
+  source: ここに出典を書く
+  count: ここに件数を書く
+  when: ここにいつを書く
+  owner:
+  - SH-01
+  transform: ここに変換の内容を書く   # クレンジングしないときは「しない」と理由
+  cleansing: ここにデータの整備を書く
+  verify: ここに検証の方法を書く
+rehearsals:
+- name: ここに名前を書く
+  date: ここに日付を書く
+  scope: ここに範囲を書く
+  purpose: ここに目的を書く
+  criteria: ここに基準を書く
+cutover:
+  policy: ここに方針を書く
+  steps:
+  - at: ここに日時を書く   # judge は図のひし形
+    what: ここに何をを書く
+    who:
+    - SH-01
+    judge: true
+    criteria: ここに基準を書く
+fallback:
+  policy: ''
+  deadline: ここに期限を書く
+  conditions:
+  - ここに条件を書く
+  steps:
+  - step: '1'
+    who: ここに誰を書く
+    what: ここに何をを書く
+    within: ここに期限を書く
+team:
+  roles:
+  - role: ここに役割を書く
+    who:
+    - SH-01
+    duty: ここに役目を書く
+  contacts:
+  - what: ここに何をを書く
+    to: ここに行き先を書く
+    means: メール
+    when: ここにいつを書く
+risks:
+- risk: ここにリスクを書く
+  impact: ここに影響を書く
+  response: ここに対応を書く
+  owner:
+  - SH-01
+after:
+- what: ここに何をを書く
+  how: ここにどうを書く
+  who: ここに誰を書く
+  when: ここにいつを書く

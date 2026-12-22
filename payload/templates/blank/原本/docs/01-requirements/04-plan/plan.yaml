@@ -1,0 +1,252 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: PJ 計画
+  renders_to:
+  - doc: DOC-P01   # 任意。成果物の文書の ID（deliverable が目録の名前や ID なら書かなくてよい）
+    part: '1'
+  - doc: DOC-P01
+    part: '4'
+project_goals:   # 開発側の PJ の目標と達成基準（下の「PJ の目標と運営」の節。PJ 計画書の最初の頁）
+  policy: ''   # なぜこの目標か（文）
+  items:   # 1 行 = 1 つの成果物（L5）
+  - aspect: ここに観点を書く   # 観点
+    goal: ここに目標を書く   # 目標
+    criteria: ここに基準を書く   # 達成の基準（何を満たせば達成か）
+    measure: ここに測り方を書く   # 測り方
+    when: ここにいつを書く   # 測る時
+    basis:   # 任意。根拠（決定・問合せ・RFP の ID）
+    - DC-001
+purpose: ''   # 発注元の業務の目的（RFP の写し）。project_goals とは別
+management:   # PJ の運営（品質管理〜文書管理の 8 節。PJ 計画書の第 4 部）
+  quality:   # 品質管理
+    policy: ''
+    goals:
+    - item: ここに項目を書く
+      target: ここに目標値を書く
+      measure: ここに測り方を書く
+      judge: ここに判定の方法を書く
+      when: ここにいつを書く
+    reviews:
+    - target: ここに目標値を書く
+      how: ここにどうを書く
+      who:
+      - SH-01
+      when: ここにいつを書く
+      record: ここに記録を書く
+    standards:
+    - target: ここに目標値を書く
+      standard: ここに基準を書く
+      where: ここにどこでを書く
+  incident:   # 障害管理
+    policy: ''
+    tool: ここに道具を書く   # 起票の場所
+    flow:   # 任意。書かなければ既定の 5 段（依頼 → 指摘 → 直して移す → 確かめて完了 → 改版）
+    - step: ここに手順を書く
+      who: ここに誰を書く
+      what: ここに何をを書く
+      within: ここに期限を書く
+    severity:
+    - level: ここにレベルを書く
+      definition: ここに定義を書く
+      report: ここに報告を書く
+      to:   # 表の最後の月
+      - SH-01
+      target: ここに目標値を書く
+  escalation:   # エスカレーション（図。体制図の並び = 左に発注元・右に開発側、上ほど決める人 に上げる道を重ねる）
+    policy: ''
+    levels:   # 下の段から順（図の矢印と表の「段」の番号 ①②…）。人は SH の ID で書くと側と段が関係者の一覧の役割から決まる（文字なら「開発側」を含むかで側）
+    - from: ここに元を書く   # 表の最初の月（YYYY-MM）。無ければフェーズの最初の月
+      to:
+      - SH-01
+      when: ここにいつを書く
+      within: ここに期限を書く
+  operations:   # 運用保守
+    policy: ''
+    team:
+    - role: ここに役割を書く
+      who:
+      - SH-01
+      duty: ここに役目を書く
+      period: ここに期間を書く
+    contact:
+    - name: ここに名前を書く
+      who:
+      - SH-01
+      hours: ここに時間を書く
+      means: メール
+    in_scope:   # 保守の範囲
+    - ここに対象を書く
+    out_of_scope:   # 対象外
+    - ここに対象外を書く
+    handover:
+    - what: ここに何をを書く
+      from: ここに元を書く
+      to: ここに行き先を書く
+      when: ここにいつを書く
+  issue_change:   # 変更管理（上の change_control の文もこの節に出す。課題の管理は下の issues）
+    policy: ''
+    flow:
+    - step: ここに手順を書く
+      who: ここに誰を書く
+      what: ここに何をを書く
+      within: ''
+    ledger:   # 文字だけでもよい
+      name: ここに名前を書く
+      where: ここにどこでを書く
+      owner:
+      - SH-01
+      columns:
+      - ここに列を書く
+      approve: ここに承認する人を書く
+  communication:   # コミュニケーション（会議体の外の連絡と報告。決める場は meetings）
+    policy: ''
+    channels:
+    - what: ここに何をを書く
+      means: メール
+      to:
+      - SH-01
+      when: ここにいつを書く
+  configuration:   # 構成管理
+    policy: ''
+    versioning: ここに版の管理を書く   # 版の付け方（文）
+    items:
+    - target: ここに目標値を書く
+      where: ここにどこでを書く
+      how: ここにどうを書く
+      who:
+      - SH-01
+  documents:   # 文書管理（図。レビューの流れ）
+    policy: ''
+    place:   # 文字だけでもよい
+      name: ここに名前を書く
+      where: ここにどこでを書く
+      how: ここにどうを書く
+      notify: ここに知らせる先を書く
+    folders:   # 任意。既定は下の 3 つ（キーは固定、名前を変えられる。並びで書いてもよい）
+      requesting: ここに依頼する側を書く
+      addressed: ここに対応したことを書く
+      done: ここに完了の条件を書く   # 何をもって完了とするか
+    roles:   # 任意。流れの「誰が」の既定
+      author: ここに作成者を書く
+      reviewer: ここにレビュー者を書く   # 任意。内部レビューの担当の既定（行の reviewer が勝つ）
+    versioning: ''
+    flow:
+    - who: ここに誰を書く
+      what: ここに何をを書く
+      folder: ここにフォルダを書く
+  issues:   # 任意。課題管理（第 2 部。図: 起票から完了までの流れ）。書かない項目は既定（tools/pj_manage.py の mgmt_default）
+    policy: ''
+    ledger:
+      name: ここに名前を書く
+      doc: DOC-P12-DS
+      where: ''
+      owner: ここに担当を書く
+      customer: ''
+      states: ''
+      columns: []
+    flow:
+    - step: ここに手順を書く
+      who: ここに誰を書く
+      what: ここに何をを書く
+      place: ここに置き場所を書く
+      within: ここに期限を書く
+    done:
+    - state: ここに状態を書く
+      condition: ここに条件を書く
+      who: ここに誰を書く
+    review: ''   # 見直しの頻度（文）
+  risks:   # 任意。リスク管理（第 2 部。図: 識別 → 評価 → 対応の方針 → 監視）。形は issues と同じ＋次の 2 つ
+    assess: ''   # 評価の仕方（影響度 × 発生確率）
+    responses:   # 対応の方針（既定: 回避・低減・移転・受容）
+    - name: ここに名前を書く
+      meaning: ここに意味を書く
+  findings:   # 任意。客先レビューの指摘（第 4 部。図: 起票 → 回答・修正 → 客先の確認 → 完了）。形は issues と同じ＋wbs
+    wbs: ''   # 詳細な WBS（L2〜L6 と予実。WBS の Excel DOC-P02）。下の「詳細な WBS」の節
+team:
+- role: ここに役割を書く
+  who: SH-01
+schedule:   # status は任意（一覧 wbs_status）。after は先に終わる行の WBS 番号（前の書き方の depends_on も読む。「作業の前後関係」の節）
+- wbs: '1.1'
+  task: ここに作業を書く   # L4 タスク
+  start: TBD   # 予定（L6 を自動で割り振る範囲）
+  end: TBD
+  after: []   # 任意。先に終わっていないと始められない行（wbs.items の key か schedule の WBS 番号）
+  deliverable: ''   # L5 成果物: 名前か成果物 ID（ID なら目録の名前で出す）
+  owner: ここに担当を書く
+  status: 未着手
+wbs:
+  items:
+  - phase: '2'   # L1: schedule の一番上の段の番号（か名前）
+    area: 共通   # 領域: アプリ・インフラ・共通（一覧 wbs_area）
+    scope: ここに範囲を書く   # L3 作業範囲: 機能の単位（受注・出荷…）。要件定義では「共通」が多い
+    task: ここに作業を書く
+    deliverable: DOC-R02
+    parts: ここに章を書く   # 任意。章の範囲（「3」「1-3」「1・4」）。目録の parts の番号
+    doc: DOC-R02
+    note: ''   # 任意。行のメモ（Excel の L5 のセルのコメントに出る。wbs_plan は観点の問いの文をここに書く）
+    by: SH-01   # チーム（作成と指摘の修正）。SH の ID か名前（Excel の「チーム」の列。ID は短い呼び名 label で出す）
+    person: ここに担当者を書く   # 任意。担当者（個人名）。作成と指摘の修正の作業に入る（作業の辞書の person が勝つ。レビューの作業は書いたときだけ）
+    reviewer: SH-01
+    start: '2027-04-05'
+    end: '2027-05-21'
+    key: ここに鍵を書く   # 任意。行の ID（after で指すため。wbs_plan が作った行は「impl:FN-001」の形で持つ）
+    after:
+    - ここに後を書く
+    not_after: []   # 任意。原本から導いた先行のうち、並行で始めてよいものを外す（key か WBS 番号）
+    steps:   # 任意。L6 の既定の並び（省略時もこの 5 つ）
+    - step: ここに手順を書く
+      actual_start: '2027-03-15'
+      actual_end: '2027-04-23'
+    actual_start: '2027-03-08'
+    from: ここに元を書く
+  steps:
+  - ここに手順を書く
+  split:   # 任意。L6 に割り振る期間の比
+    ここに項目の名前を書く: 0
+  reviewer: SH-01
+  approver: SH-01   # 任意。客先レビューの担当の既定（行の approver が勝つ）
+  delay_days: ここに遅れの日数を書く   # 任意。遅延の数え方（暦日・営業日。既定は暦日）。Excel の「休日」のシートでも切り替えられる
+  holidays:   # 任意。営業日で数えるときに除く休日と、線表の網（土日は常に除く）
+  - date: '2027-04-29'
+    name: ここに名前を書く
+  from: '2027-03-01'
+  to: '2028-04-30'
+  phase_kinds:   # 任意。フェーズが設計以降のどの工程か。無ければ名前から推す（「設計」は基本と詳細、「テスト」は結合と総合。単体・受入・運用テストは含めない）
+    ここに項目の名前を書く:
+    - ここにフェーズの種類を書く
+  kind_steps:   # 任意。工程ごとの L6 の既定（上の表の既定を変えるとき）
+    ここに項目の名前を書く:
+      steps:
+      - ここに手順を書く
+      split:
+        ここに項目の名前を書く: 0
+milestones:
+- name: ここに名前を書く
+  date: TBD
+  gate: ここにフェーズゲートを書く
+master_schedule:   # 大日程（フェーズ単位。月ごとの列に矢羽根で描く。PJ 計画書 DOC-P01 の 1 部の先頭）
+  from: 2027-03
+  to: 2028-03
+  phases:   # 上から順（左から右へ流れる）
+  - id: PH-1   # 決まっていない月は TBD（破線の矢羽根と「未決」の札）
+    name: ここに名前を書く
+    start: 2027-03
+    end: 2027-05
+    wbs:
+    - '2'
+    gate: ここにフェーズゲートを書く
+    status: 仮
+    inquiry: INQ-001
+meetings:
+- name: ここに名前を書く
+  cadence: ここに頻度を書く
+  members:
+  - SH-01
+  purpose: ここに目的を書く
+communication:
+  inquiries: ここに問合せを書く
+  minutes: ここに議事録を書く
+quality:
+  reviews: ここにレビューを書く
+change_control: ''
+assumptions: []

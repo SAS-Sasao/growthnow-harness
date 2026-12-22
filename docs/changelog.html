@@ -187,6 +187,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
 <li><a href="#s-0-5-0-の詳細">0.5.0 の詳細</a></li>
+<li><a href="#s-0-4-17-の詳細">0.4.17 の詳細</a></li>
+<li><a href="#s-0-4-16-の詳細">0.4.16 の詳細</a></li>
 <li><a href="#s-0-4-15-の詳細">0.4.15 の詳細</a></li>
 <li><a href="#s-0-4-13-の詳細">0.4.13 の詳細</a></li>
 <li><a href="#s-0-4-11-の詳細">0.4.11 の詳細</a></li>
@@ -225,6 +227,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">PJ 管理の土台を足した。案件種別・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の持ち方と検査（Q1〜Q3）・テーラリングの原本と道具・テーラリングの生成と検査と WBS（W8）への反映（下の「0.5.0 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.17</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">どの作業・どのチームから始める場合も、先に main の最新を取り込む決まりを足した（汎用版と案件の両方）。手元の main の遅れはセッションの始めに知らせる（下の「0.4.17 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.16</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">スライドの箇条書きを段落の箇条書きにし、句読点で改行し、文末を「。」にそろえた。インフラ方針書と設計書の重なりを消した（下の「0.4.16 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.15</td>
@@ -394,6 +408,62 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>データの照合・移行リハーサルを「作成しない」にしても、WBS の行・W8・WBS の初版の案（<code class="nw">wbs_plan</code>）には効かない。<code class="nw">wbs_plan</code> は外した文書の行も案に出す（WBS の段で直す）</li>
 <li>案件種別が混在（<code class="nw">scopes</code>）の案件を、試しの案件では通していない</li>
 <li>Pages に出さない文書の手直しの取り込みは、元の文書を探す所と作り直しの前後の比べをテストで確かめた。直したファイルを置いて原本に反映する一通りは通していない</li>
+</ul>
+<h2 id="s-0-4-17-の詳細">0.4.17 の詳細</h2>
+<p>オーナーの決定（backlog 157）: どの作業・どのチームから作業を始める場合も、必ず main から最新を pull してから始める。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>変更</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>案件（アプリ・インフラ）の決まり</td>
+<td><div class="cw xl"><code class="nw">.claude/rules/git-start.md</code> を足した。<code class="nw">paths</code> を付けないので、<code class="nw">CLAUDE.md</code> が <code class="nw">HARNESS.md</code> を読み込んでいない案件にも同期で届き、読み込まれる。<code class="nw">HARNESS.md</code> にも節を足した</div></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><div class="cw xl">作業を始める Skill（<code class="nw">pj</code>・<code class="nw">req-team</code>・<code class="nw">design-team</code>・<code class="nw">build-loop</code>・<code class="nw">env-setup</code>・<code class="nw">poc</code>・<code class="nw">estimate</code>・<code class="nw">doc-talk</code>・<code class="nw">doc-import</code>・<code class="nw">usage-report</code>・<code class="nw">review</code>・<code class="nw">infra-team</code>）の最初で手順を指した</div></td>
+</tr>
+<tr>
+<td>hook</td>
+<td><div class="cw xl"><code class="nw">check_fresh.py</code> を足し、<code class="nw">SessionStart</code> で回す。手元の <code class="nw">main</code> が <code class="nw">origin/main</code> より遅れていれば 1 行で知らせる。取得は 5 秒で打ち切り、失敗しても止めない。pull はしない</div></td>
+</tr>
+<tr>
+<td>同期</td>
+<td><div class="cw xl">案件の <code class="nw">CLAUDE.md</code> が <code class="nw">@.claude/HARNESS.md</code> を読み込んでいなければ、同期の PR の本文に足し方を出す</div></td>
+</tr>
+<tr>
+<td>許可</td>
+<td><div class="cw xl">作業の前の取り込みで確認の問いが出ないよう、<code class="nw">git fetch</code>・<code class="nw">git pull --ff-only</code>・<code class="nw">git merge origin/main</code> の 3 つを <code class="nw">settings.json</code> の許可に足した（アプリとインフラ。オーナー承認）</div></td>
+</tr>
+<tr>
+<td>hook</td>
+<td><div class="cw xl">許可した <code class="nw">git fetch</code>・<code class="nw">git pull</code> に、任意のコマンドが走る指定（<code class="nw">--upload-pack</code>・<code class="nw">-u</code>・<code class="nw">--receive-pack</code>・<code class="nw">-c</code>・<code class="nw">--config</code>）が付いていたら <code class="nw">guard_bash.py</code> で止める（アプリとインフラ）</div></td>
+</tr>
+<tr>
+<td>汎用版</td>
+<td><div class="cw xl">ルートの <code class="nw">CLAUDE.md</code>・<code class="nw">new-project</code>・<code class="nw">sync-projects</code> に同じ決まりを書いた。<code class="nw">sync_projects.py</code>・<code class="nw">new_project.py</code> は、手元の版が遅れていれば知らせる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-0-4-16-の詳細">0.4.16 の詳細</h2>
+<p>オーナーの指摘（backlog 131・146）への対応である。0.4.12 と 0.4.14 は欠番にした。</p>
+<ul>
+<li>箇条書き: 文字の「・」をやめ、PowerPoint の段落の箇条書きにした。折った行も印の右にそろう</li>
+<li>改行: 「。」の後は必ず改行し、「、」の後は 1 行に入らないときだけの改行の位置にした。括弧の中では必ず改行しない。題・下の帯の注記・構成図の凡例は対象にしない</li>
+<li>文末: 箇条書き・本文・冒頭の文は「。」で終える。表の升は文だけ「。」で終え、名前・値・体言止めには付けない</li>
+<li>検査: <code class="nw">visual_check</code> に P10（「。」の後の改行の漏れ）と P11（文末の「。」の漏れ）を足し、<code class="nw">check-levels.yaml</code> に VC.P9〜VC.P11（低）を足した。この 3 行は優先度の記録で、spec_check は出さない</li>
+<li>文が行ごとに増えるのに合わせ、1 行だけで 1 枚に入らない表の行は続きの行に分ける。位置づけの頁は冒頭の文を 4 行まで見込み、入らないときは図の線の引き方の文、まとまりの箱の説明の文、フェーズの文の順に省く</li>
+<li>インフラ: 環境の全体像の図は方針書（DOC-I01）だけにし、設計書（DOC-I02）は値の一覧にした。方針書のクラウドの構成図は図だけの頁にし、要素と通信に番号を振って次の枚の表と対応させた。番号や名前を置けなかった線が 5 本以上のときは、図が崩れないように本数だけを書く。設計書の詳しい版の題は「構成の設計図」にした</li>
+<li>収まり: 画面の集計表は続きの枚に分ける。体制図の下に入らない注記は次の枚の表の上へ、図の下に入らない構成図の凡例は続きの枚へ、下の帯の 2 行に入らない画面の遷移の行き先は次の枚へ送る。字は小さくしない</li>
+<li>収まりの検査: <code class="nw">visual_check</code> の P3（本文が下の帯や紙の外に届く。致命）を、PDF にした字の位置でどの描き手でも見るようにした。字の行どうしの重なりは P12（警告）にした</li>
+<li>案件への影響: 同期の後、PowerPoint が作り直しになり、枚数と改行の位置が変わる</li>
+<li>画像は LibreOffice で作って見た。PowerPoint の本物では確かめていない</li>
 </ul>
 <h2 id="s-0-4-15-の詳細">0.4.15 の詳細</h2>
 <p>オーナーの決定（2026-12-22）: ハーネス自身の台帳の状態の値も「済」にそろえる。</p>

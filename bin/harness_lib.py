@@ -162,6 +162,24 @@ def harness_commit(harness: pathlib.Path) -> str:
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else "unknown"
 
 
+def stale_warning(harness: pathlib.Path) -> str:
+    """手元の汎用版が origin/main より遅れていたら知らせる 1 行（手元の中身がそのまま配られるため）。分からなければ空。"""
+    def git(*a) -> str:
+        try:
+            r = subprocess.run(["git", *a], cwd=harness, capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        return r.stdout.strip() if r.returncode == 0 else ""
+
+    if not git("remote", "get-url", "origin"):
+        return ""
+    git("fetch", "--quiet", "origin", "main")   # 失敗しても、手元にある origin/main と比べる
+    n = git("rev-list", "--count", "HEAD..refs/remotes/origin/main")
+    if not (n.isdigit() and int(n)):
+        return ""
+    return f"注意: 手元の汎用版は origin/main より {n} コミット遅れている。取り込んでから回す（CLAUDE.md「作業を始める前に」）"
+
+
 def short(commit: str) -> str:
     return commit[:7] if commit and commit != "unknown" else "unknown"
 

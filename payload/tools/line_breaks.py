@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""スライドの文の改行の質（オーナー指摘 115、2026-12-20:「おかしい箇所で改行されていないか、1 行が長くなりすぎていないか」）。
+"""スライドの文の改行（オーナー指摘 115・131）と文末（131）。
+
+改行の決まりは 1 つ（131）: 「。」「、」の後で改行する。括弧の中では改行せず、直後の閉じ括弧は前の行に付ける。
+「。」「、」の間の文が 1 行に入らないときだけ、文節の区切りで折る（語の途中では折らない）。決めるのは wrap（描くのは render_slides）。
+文末の決まり: 箇条書き・本文・冒頭の文は「。」で終える（end_maru）。表の升は、文（。を含むか、用言で終わる 12 字以上）だけ
+「。」で終える（maru_if_sentence）。語句（名前・値・体言止め）には付けない。
 
 描いた結果（PDF。LibreOffice か本物の PowerPoint で変換）の行の位置から図形ごとの行を取り出し、次を見る。
   P6 語の途中の改行（カタカナ語・漢字の熟語・数と単位・ID・短い括弧の中・助詞の前。文節の区切りは budoux で見る）
-  P7 最後の行が語の切れ端だけ（1 字・3 字までの仮名だけ）・句読点だけの行
+  P7 最後の行が語の切れ端だけ（1 字・3 字までの仮名だけ）・句読点だけの行（「。」「、」の後で改行した行は除く）
   P8 行頭の禁則（、。）」ー など）
-  P9 1 行が長すぎる（全角で数える。本文 BODY_MAX・冒頭の文 LEAD_MAX・表のセル CELL_MAX・題 TITLE_MAX）
-直し（文節で改行の位置を決める）は render_slides.phrase_wrap。ここは検査だけ。
+  P9 1 行が横に長すぎる（全角で数える。本文 BODY_MAX・冒頭の文 LEAD_MAX・表のセル CELL_MAX・題 TITLE_MAX）
+  P10 必ず改行する字（BREAK_ALWAYS）の後で改行していない（題と下の帯の注記は見ない）
+  P11 箇条書き・本文・冒頭の文・表の文の升が「。」で終わっていない（ending_issues。文の中身だけで見る）
 
   uv run python tools/line_breaks.py DECK.pptx DECK.pdf     # 1 つのデッキを見る（行ごとに出す）
 """
@@ -61,6 +67,87 @@ def boundaries(text: str) -> frozenset[int]:
         if ch in AFTER_OK or (ch == " " and nxt[:1].isascii() and nxt[:1].isalpha() and k and text[k - 1].isascii() and text[k - 1].isalpha()):
             out.add(k + 1)
     return frozenset(out)
+
+
+BREAK_ALWAYS = "。"   # この字の後では必ず改行する。ここに無い「、」は、1 行に入らないときの改行の位置にする
+OPEN_BR = "（(「『【〔［[“"
+CLOSE_BR = "）)」』】〕］]”"
+
+
+def sentence_parts(text: str, seps: str = "、。") -> list[str]:
+    """seps（既定「。」「、」）の後で分ける（改行の決まり。オーナー指摘 131）。括弧の中は分けない。直後の閉じ括弧・句読点と空白は
+    前の行に付ける。つなぐと元の文に戻る。"""
+    out, depth, start, i, n = [], 0, 0, 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch in OPEN_BR:
+            depth += 1
+        elif ch in CLOSE_BR:
+            depth = max(0, depth - 1)
+        elif ch in seps and not depth:
+            j = i + 1
+            while j < n and text[j] in CLOSE_BR + "、。！？!?":
+                j += 1
+            while j < n and text[j] in " 　":
+                j += 1
+            if j < n:
+                out.append(text[start:j])
+                start = i = j
+                continue
+        i += 1
+    out.append(text[start:])
+    return out
+
+
+# ---------------------------------------------------------------- 文末（オーナー指摘 131:「。で終わるに揃えたい」）
+ENDED = ("。", "．", "！", "？", "!", "?", "：", ":", "…")
+# 用言の終わり（「つ」は「1 つ」、「い」は「扱い」「支払い」と紛れるので、語を並べる）
+YOGEN_END = re.compile(r"(?:[るうくぐすぬぶむた]|ない|しい|多い|少ない|高い|低い|長い|短い|良い|よい|です|である|[んい]だ|持つ|立つ|待つ|打つ|保つ)$")
+SENTENCE_MIN = 12   # 用言で終わっても、これより短い升は値・状態の名前（「要件にした」「上げる」）とみなす
+
+
+def _outside_brackets(t: str) -> str:
+    out, depth = [], 0
+    for ch in t:
+        if ch in OPEN_BR:
+            depth += 1
+        elif ch in CLOSE_BR:
+            depth = max(0, depth - 1)
+        elif not depth:
+            out.append(ch)
+    return "".join(out)
+
+
+def _ended(t: str) -> bool:
+    return t.rstrip(CLOSE_BR).endswith(ENDED)
+
+
+def end_maru(text) -> str:
+    """箇条書き・本文・冒頭の文: 「。」で終える（空・「—」はそのまま）。"""
+    t = str(text).rstrip()
+    if not t or t in ("—", "-") or _ended(t):
+        return t
+    return t + "。"
+
+
+def is_sentence(text) -> bool:
+    """語句でなく文か: 括弧の外に「。」があるか、（末尾の括弧書きを除いて）用言で終わる SENTENCE_MIN 字以上。"""
+    t = str(text).strip()
+    if "。" in _outside_brackets(t):
+        return True
+    core = t
+    while True:
+        cut = re.sub(r"\s*[（(][^（()）]*[）)]$", "", core)
+        if cut == core:
+            break
+        core = cut
+    return len(t) >= SENTENCE_MIN and bool(YOGEN_END.search(core))
+
+
+def maru_if_sentence(text) -> str:
+    """表の升: 文なら「。」で終える。"""
+    t = str(text)
+    return "\n".join(end_maru(x) if is_sentence(x) else x for x in t.split("\n"))
 
 
 def zen(s: str) -> float:
@@ -146,7 +233,8 @@ def break_kind(text: str, b: int, line_cap: float) -> str | None:
 
 
 def judge(lines: list[str], kind: str, line_cap: float | None = None, text: str | None = None) -> list[tuple[str, str]]:
-    """1 つの段落の描いた行（折り返しの順）を見る。kind: body / cell / title。text: 段落の元の文（空白を含む。無ければ行をつなぐ）。
+    """1 つの段落の描いた行（折り返しの順）を見る。kind: body / cell / title / lead / note（下の帯の注記・構成図の凡例）。
+    title と note は P10 を見ない。text: 段落の元の文（空白を含む。無ければ行をつなぐ）。
     返す: [(記号, 文)]。1 行 1 字の縦書き（畳んだ列の名前など）は見ない。"""
     out = []
     lines = [ln.strip() for ln in lines if ln.strip()]
@@ -179,14 +267,25 @@ def judge(lines: list[str], kind: str, line_cap: float | None = None, text: str 
             if ln[0] in LINE_START_NG:
                 out.append(("P8", f"行頭に「{ln[0]}」: 「{lines[k - 1][-6:]}⏎{ln[:8]}」"))
         if zen(ln) > lim:
-            out.append(("P9", f"1 行が長い（全角 {zen(ln):.0f} 字 > {lim}）: 「{ln[:14]}…{ln[-6:]}」"))
-    if len(lines) >= 2:
+            out.append(("P9", f"1 行が横に長い（全角 {zen(ln):.0f} 字 > {lim}）: 「{ln[:14]}…{ln[-6:]}」"))
+    if len(lines) >= 2 and not lines[-2].rstrip(CLOSE_BR).endswith(("、", "。")):   # 決まりの改行の後は短くてよい
         last = lines[-1]
         if all(ch in PUNCT for ch in last):
             out.append(("P7", f"句読点だけの行: 「{lines[-2][-8:]}⏎{last}」"))
         elif len(last) <= 1 or (len(last) <= SHORT_LAST and re.fullmatch(r"[ぁ-ゖー、。）」』]+", last)):
             # 語の切れ端（1 字・送り仮名や助詞だけ）。「会議」「定例」のように 1 つの語が最後の行に来るのはよい
             out.append(("P7", f"最後の行が {len(last)} 字だけ: 「{lines[-2][-8:]}⏎{last}」"))
+    if kind not in ("title", "note"):   # P10: 段落の全体で、必ず改行する所（括弧の外）が行の終わりになっているか
+        bare = lambda x: re.sub(r"\s", "", x)  # noqa: E731
+        ends, n = set(), 0
+        for ln in lines:
+            n += len(bare(ln))
+            ends.add(n)
+        parts, n = sentence_parts(bare("".join(lines)), BREAK_ALWAYS), 0
+        for a, b in zip(parts, parts[1:]):
+            n += len(a)
+            if n not in ends:
+                out.append(("P10", f"句読点の後で改行していない: 「{a[-8:]}▲{b[:8]}」"))
     return out
 
 
@@ -322,9 +421,11 @@ def _wrap(text: str, per: float, wkey: str) -> tuple[str, ...]:
 _WFN: dict = {"zen": zen}
 
 
-def wrap(text: str, per: float, wfn=None, key: str | None = None) -> list[str]:
-    """text（1 段落）を、1 行 per（wfn の単位）に収まるよう文節の区切りで折る。行の長さはならす。
-    wfn: 字の幅の関数（既定は全角で数える zen）。key: wfn の名前（結果を覚えておくため）。"""
+def wrap(text: str, per: float, wfn=None, key: str | None = None, breaks: str | None = None) -> list[str]:
+    """text（1 段落）を行にする。「。」「、」の後で改行し（sentence_parts）、その 1 つ分が 1 行 per（wfn の単位）に
+    入らないときだけ文節の区切りで折る（行の長さはならす）。
+    wfn: 字の幅の関数（既定は全角で数える zen）。key: wfn の名前（結果を覚えておくため）。
+    breaks: 必ず改行する字（既定 BREAK_ALWAYS）。"" は必ずの改行をしない（下の帯の注記。題と同じく決まりの外）。"""
     if wfn is not None:
         key = key or getattr(wfn, "__name__", "w")
         _WFN.setdefault(key, wfn)
@@ -332,7 +433,26 @@ def wrap(text: str, per: float, wfn=None, key: str | None = None) -> list[str]:
         key = "zen"
     if not str(text).strip():
         return [str(text)]
-    return list(_wrap(str(text), round(float(per), 3), key))
+    br = BREAK_ALWAYS if breaks is None else breaks
+    if not br:   # 決まりの外（題・下の帯の注記）: 文節の区切りだけで折る
+        return list(_wrap(str(text), round(float(per), 3), key))
+    out: list[str] = []
+    for part in sentence_parts(str(text), br):
+        out += _pack(part, round(float(per), 3), key)
+    return out
+
+
+def _pack(part: str, per: float, key: str) -> list[str]:
+    """必ず改行する字で分けた 1 つ分を行にする: 1 行に入ればそのまま。入らなければ「、」の後を改行の位置にして詰め、
+    「、」の間がまだ 1 行に入らないときだけ文節の区切りで折る。そうすると文節だけで折るより行が増える場合は、
+    文節だけで折る（行が増えると、表や箱からあふれる）。"""
+    wfn = _WFN[key]
+    if wfn(part.rstrip()) <= per:
+        return [part]
+    lines = _greedy(sentence_parts(part, "、"), per, wfn)
+    out = [x for ln in lines for x in _wrap(ln, per, key)]
+    plain = _wrap(part, per, key)
+    return out if len(out) <= len(plain) else list(plain)
 
 
 # ---------------------------------------------------------------- 描いた結果（PDF）から図形ごとの行を取り出す
@@ -403,7 +523,7 @@ def slide_texts(slide, page) -> list[dict]:
             continue
         if sh.has_text_frame and sh.text_frame.text.strip():
             ph = sh.is_placeholder and sh.placeholder_format.idx == 0
-            kind = "title" if ph else ("lead" if sh.name == "冒頭の文" else "body")
+            kind = "title" if ph else "lead" if sh.name == "冒頭の文" else "note" if sh.name in ("詳細と注記", "凡例") else "body"
             shapes.append({"shape": sh.name, "kind": kind, "box": (pt(sh.left), pt(sh.top), pt(sh.width), pt(sh.height)),
                            "paras": _paras(sh.text_frame), "cap": None})
         elif getattr(sh, "has_table", False) and sh.has_table:
@@ -436,6 +556,36 @@ def slide_texts(slide, page) -> list[dict]:
     return out
 
 
+PROSE_NAMES = ("冒頭の文", "箇条書き", "この文書について")
+
+
+def ending_issues(slide) -> list[tuple[str, str]]:
+    """[(図形の名前, 文末に「。」の無い文)]。見るのは箇条書き・本文の枠・冒頭の文と、表の文の升（is_sentence）。
+    表紙・目次・題・図の箱と札・下の帯の注記は見ない。見出しだけの段落（太字だけの段落）も見ない。"""
+    out = []
+    if slide.slide_layout.name in ("表紙", "目次"):
+        return out
+    for sh in slide.shapes:
+        if getattr(sh, "has_table", False) and sh.has_table:
+            for row in list(sh.table.rows)[1:]:
+                for cell in row.cells:
+                    for p in cell.text_frame.paragraphs:
+                        t = p.text.replace("\v", "").strip()
+                        if t and is_sentence(t) and not _ended(t):
+                            out.append((sh.name, t))
+        elif sh.has_text_frame and (sh.name in PROSE_NAMES or (sh.is_placeholder and sh.placeholder_format.idx != 0)):
+            for p in sh.text_frame.paragraphs:
+                if not p.text.strip() or all(r.font.bold for r in p.runs if r.text.strip()):
+                    continue
+                main = max((r.font.size or 0 for r in p.runs), default=0)   # 後ろに付けた小さな字の根拠は、文末に数えない
+                t = "".join(r.text for r in p.runs if (r.font.size or 0) >= main).strip()
+                if not t:
+                    continue
+                if not _ended(t) and not _ended(re.sub(r"\s*[（(][^（()）]*[）)]$", "", t)):   # 後ろに付けた根拠の ID は除く
+                    out.append((sh.name, t))
+    return out
+
+
 def check_deck(pptx_path, pdf_path) -> tuple[list[dict], dict]:
     """[{slide, shape, code, msg}] と数（図形・合わなかった図形）。"""
     import pymupdf as fitz
@@ -447,6 +597,8 @@ def check_deck(pptx_path, pdf_path) -> tuple[list[dict], dict]:
         if i >= doc.page_count:
             break
         stats["slides"] += 1
+        for name, t in ending_issues(slide):
+            issues.append({"slide": i + 1, "shape": name, "code": "P11", "msg": f"文末に「。」が無い: 「…{t[-16:]}」"})
         for s in slide_texts(slide, doc[i]):
             stats["shapes"] += 1
             for para, text in zip(s["paras"], s["texts"]):
@@ -464,7 +616,7 @@ def main(argv: list[str]) -> int:
         print(f"{it['code']} スライド {it['slide']}「{it['shape']}」: {it['msg']}")
     from collections import Counter
     c = Counter(it["code"] for it in issues)
-    print(f"line_breaks: {st['slides']} 枚・図形 {st['shapes']}・" + "・".join(f"{k} {c[k]}" for k in ("P6", "P7", "P8", "P9")))
+    print(f"line_breaks: {st['slides']} 枚・図形 {st['shapes']}・" + "・".join(f"{k} {c[k]}" for k in ("P6", "P7", "P8", "P9", "P10", "P11")))
     return 0
 
 

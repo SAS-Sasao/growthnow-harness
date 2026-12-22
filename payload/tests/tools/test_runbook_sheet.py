@@ -82,7 +82,8 @@ def test_遅れた実績と次の日の実績が線表の升に入り_印刷は�
         assert R.slot_at(times, late, 30) is not None
     areas = [(times[a], times[b]) for a, b in R.print_areas(rows, 30, times)]
     assert [a.date() for a, _ in areas] == [dt.date(2027, 12, 25), dt.date(2028, 1, 9), dt.date(2028, 1, 10)]   # 余りだけの日は刷らない
-    assert areas[-1][1] == dt.datetime(2028, 1, 10, 18, 0)                       # 最後の予定の終わり 15:30 の 3 時間後まで
+    assert [b for _, b in areas] == [dt.datetime(2027, 12, 26, 5, 30), dt.datetime(2028, 1, 9, 23, 30),   # 次の日に予定が無ければ 6 時まで
+                                     dt.datetime(2028, 1, 11, 5, 30)]           # 当日に書く日またぎの実績が入る
     ws = build(tmp_path, doc)["2.タイムチャート"]
     assert len(ws.print_area.split(",")) == 3 and ws.print_title_cols == "$A:$C"
     assert ws.page_setup.fitToWidth == 1 and ws.page_setup.fitToHeight == 0       # 日ごとのページを横 1 ページに収める

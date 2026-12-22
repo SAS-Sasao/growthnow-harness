@@ -26,7 +26,7 @@ SIDES = ["新", "旧", "共通"]
 RESULTS = ["済", "中断", "切り戻し"]
 JUDGE, DEADLINE = "判定の時刻", "戻る期限"
 MARKS = [JUDGE, DEADLINE, f"{JUDGE}と{DEADLINE}"]
-BEFORE, AFTER = 60, 180        # 升は予定の始まりの 1 時間前から、次の日の終わりまで（遅れた実績が入る）。印刷は日ごとのページ
+BEFORE, SPILL_HOURS = 60, 6     # 升は予定の始まりの 1 時間前から、次の日の終わりまで（遅れた実績が入る）。印刷は日ごとのページ
 RESULT_COLORS = [("済", W.STATUSES.index("完了")), ("中断", W.STATUSES.index("保留")), ("切り戻し", W.STATUSES.index("レビュー中"))]
 TIME_FMT = "m/d h:mm"
 # (b) の列: (見出し, 幅, 種類, 原本のキー)
@@ -108,17 +108,19 @@ def slots(rows: list[dict], unit: int) -> list[dt.datetime]:
 
 
 def print_areas(rows: list[dict], unit: int, times: list[dt.datetime]) -> list[tuple[int, int]]:
-    """印刷する升の範囲（最初と最後の番号）。予定か原本の実績のある日ごとに 1 つで、その日の終わりの 3 時間後まで（次の日の余りは画面だけ）。"""
-    ends: dict[dt.date, dt.datetime] = {}
+    """印刷する升の範囲（最初と最後の番号）。予定か原本の実績のある日ごとに 1 つで、その日の 24 時まで。次の日に予定が無ければ、
+    日をまたいだ実績が入るように次の日の 6 時まで（当日に Excel に書く分。それより後は画面だけ。backlog 159）。"""
+    days: set[dt.date] = set()
     for a, b in _spans(rows, unit):
         day = a.date()
         while day == a.date() or dt.datetime.combine(day, dt.time()) < b:
-            e = min(b, dt.datetime.combine(day + dt.timedelta(days=1), dt.time()))
-            ends[day] = max(ends.get(day, e), e)
+            days.add(day)
             day += dt.timedelta(days=1)
     out = []
-    for day in sorted(ends):
-        at = [i for i, t in enumerate(times) if t.date() == day and t < ends[day] + dt.timedelta(minutes=AFTER)]
+    for day in sorted(days):
+        nxt = day + dt.timedelta(days=1)
+        end = dt.datetime.combine(nxt, dt.time(0 if nxt in days else SPILL_HOURS))
+        at = [i for i, t in enumerate(times) if t.date() >= day and t < end]
         if at:
             out.append((at[0], at[-1]))
     return out

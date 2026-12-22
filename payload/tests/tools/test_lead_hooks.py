@@ -343,3 +343,21 @@ def test_PATH_の差し替えは止める(project, cmd):
 @pytest.mark.parametrize("cmd", ["echo $PATH", "grep -rn 'PATH=' tools", "env -u FOO uv run pytest -q tests"])
 def test_PATH_を読むだけの形は通す(project, cmd):
     assert bash(cmd, root=project) == "allow", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "git switch -C main", "git switch -C main origin/feat/x", "git switch -Cmain", "git switch --force-create main",
+    "git switch --force-create=main", "git switch -qC main", "git checkout -B main feat/x", "git branch -f main HEAD",
+    "git branch -M main", "git branch -m main old", "git branch -D main", "git branch --delete --force main",
+    "git -C . switch -C main", "git update-ref refs/heads/main HEAD", "bash -c 'git switch -C main'",
+])
+def test_手元の_main_を作り直す形は止める(project, cmd):
+    assert bash(cmd, root=project) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "git switch -c feat/z origin/main", "git switch -C feat/z origin/main", "git checkout -B feat/z main",
+    "git branch -f feat/z main", "git branch --list main", "git branch --contains main", "git switch main",
+])
+def test_作業の枝を作り直す形や_main_を読む形は通す(project, cmd):
+    assert bash(cmd, root=project) == "allow", cmd

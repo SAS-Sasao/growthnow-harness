@@ -19,6 +19,11 @@ def test_アプリとインフラで同じ中身を配る():
     assert "check_fresh.py" in (ROOT / "payload-infra/.claude/settings.json").read_text(encoding="utf-8")
 
 
+def test_インフラでもブランチを切る所で確認の問いが出ない():
+    allow = json.loads((ROOT / "payload-infra/.claude/settings.json").read_text(encoding="utf-8"))["permissions"]["allow"]
+    assert "Bash(git switch -c *)" in allow
+
+
 def test_インフラの_hook_も任意のコマンドが走る_fetch_を止める():
     def decision(cmd: str) -> str:
         inp = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": cmd}}

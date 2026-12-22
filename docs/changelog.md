@@ -44,6 +44,7 @@
 - **main を進める書き方**: `HEAD:refs/heads/main`、main へ切り替えてからの merge と push、引数なしの push も、今の枝まで解いて止める
 - **対話で任せるときの抜け道**: `gh` の別名と拡張、コメントや本文が付く `gh pr`・`gh issue` の形、設定を差し込んだ `git push`（`-c`・`GIT_CONFIG`）、環境を差し込んだ pytest・python、`python -c` を止める。python で走らせてよいのは `tools/` の道具と `tests/` の pytest だけ。`uv run --with`・`uvx`・`VIRTUAL_ENV=`・`PATH=` の差し替えと、`gh` の設定や記録を変える形（secret・variable・workflow の disable と enable・run の delete と cancel・label と cache の delete）も止める
 - **main の取り込み（0.4.17）との合わせ**: 案件リードの記録の変更は、作業中の変更に数えない（`git-start.md`。インフラの案件にも同じ 1 行）。開いたときの main の遅れは `check_fresh.py` がある案件では 1 回だけ出る
+- **インフラの案件の許可**: `git switch -c` を足す（main を取り込んだ後にブランチを切る所で確認の問いが出ない）。案件リードは、手元の main を作り直す・消す形（`git switch -C main` など）を止める
 - **同期の案内**: 同期の PR の本文に、同期で入らないもの（`CODEOWNERS` の 1 行・`lead-policy.yaml`・`CLAUDE.md` の `@.claude/HARNESS.md`・記録の枝）を出す
 - **読むだけの git tag**: `git tag --list 'spec/v*'` などは、人のセッションでもリードでも止めない（前は `spec/v` を含むと止まった）
 - **試し**: 試しの案件の写し（GitHub に向けない）で `claude -p` の tick を 2 回回した（定価の換算 0.74 USD）。守りの拒否と最後の行を確かめた。記録の PR・コメントの取り込み・マージは実際の GitHub では確かめていない

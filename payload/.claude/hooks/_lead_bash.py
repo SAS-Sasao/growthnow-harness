@@ -238,6 +238,30 @@ def merge_reason(git: Git, sub: str, args: list[str], where) -> str | None:
     return None
 
 
+def rewrite_reason(git: Git, sub: str, args: list[str], where) -> str | None:
+    """手元の main を作り直す・動かす・消す形（switch -C・checkout -B・branch -f/-M/-D・update-ref）。"""
+    mains, targets = git.mains(where), []
+    if sub in ("switch", "checkout"):
+        letter = "C" if sub == "switch" else "B"
+        for i, a in enumerate(args):
+            if a == "--force-create" or re.fullmatch(rf"-[a-z]*{letter}", a):
+                targets += args[i + 1:i + 2]
+            elif m := re.fullmatch(rf"(?:--force-create=|-[a-z]*{letter})(.+)", a):
+                targets.append(m[1])
+    elif sub == "branch":
+        flags = "".join(a[1:] for a in args if re.fullmatch(r"-[A-Za-z]+", a))
+        long = {a for a in args if a.startswith("--")}
+        names = [a for a in args if not a.startswith("-")]
+        if set(flags) & set("mMcCdD") or long & {"--move", "--copy", "--delete"}:
+            targets = names
+        elif "f" in flags or "--force" in long:
+            targets = names[:1]
+    elif sub == "update-ref":
+        targets = [a.removeprefix("refs/heads/") for a in args if a.startswith("refs/heads/")][:1]
+    hit = next((t for t in targets if t in mains), None)
+    return f"手元の {hit} を作り直す・動かす・消す形" if hit else None
+
+
 def main_git(cmd: str, cwd: pathlib.Path) -> str | None:
     """main を進める push・merge があれば、その理由。"""
     git, where = Git(), pathlib.Path(cwd).resolve()
@@ -250,6 +274,8 @@ def main_git(cmd: str, cwd: pathlib.Path) -> str | None:
             if sub == "push" and (any(w.startswith(("-c", "--config")) for w in words[1:words.index("push")])
                                   or any(e.startswith("GIT_CONFIG") for e in env)):
                 return "設定を差し込んだ git push（-c・GIT_CONFIG）は行き先が変わり得る"
+            elif reason := rewrite_reason(git, sub, args, at):
+                return reason
             if sub in ("checkout", "switch"):
                 switch(git, sub, args, at)
             elif sub == "push":

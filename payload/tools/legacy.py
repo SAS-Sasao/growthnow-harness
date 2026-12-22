@@ -130,10 +130,11 @@ def limits(root) -> dict:
 def wide_evidence(row: dict, by_id: dict[str, dict], lim: dict) -> dict[str, tuple[int, int]]:
     """1 行の根拠が広すぎる資産 → (引いた行数, 資産の行数)。
 
-    1 根拠が max_lines 行を超えるか、同じ資産の根拠を合わせて min_lines 行を超えて資産の max_percent % を超える。
+    行（業務ルール 1 つ）の根拠の行数を全部の資産で合わせて max_lines を超えれば、引いた資産の全部が広い。
+    超えなくても、同じ資産の根拠を合わせて min_lines 行を超えて資産の max_percent % を超えれば、その資産が広い。
+    別々の行（文）に分けて引く形は、ここでは分からない。
     """
     cited: dict[str, set[int]] = {}
-    longest: dict[str, int] = {}
     for e in evidences(row):
         aid, got = s(e.get("asset")), line_range(e.get("lines"))
         total = int((by_id.get(aid) or {}).get("lines") or 0)
@@ -141,11 +142,11 @@ def wide_evidence(row: dict, by_id: dict[str, dict], lim: dict) -> dict[str, tup
             continue
         a, b = got[0], min(got[1], total)   # ファイルの外は別の LG3
         cited.setdefault(aid, set()).update(range(a, b + 1))
-        longest[aid] = max(longest.get(aid, 0), b - a + 1)
+    every = sum(len(v) for v in cited.values()) > lim["max_lines"]
     out = {}
     for aid, lines in cited.items():
         total, n = int(by_id[aid]["lines"]), len(lines)
-        if longest[aid] > lim["max_lines"] or (n > lim["min_lines"] and n * 100 > total * lim["max_percent"]):
+        if every or (n > lim["min_lines"] and n * 100 > total * lim["max_percent"]):
             out[aid] = (n, total)
     return out
 
@@ -209,8 +210,10 @@ def check_spec(assets: dict, spec: dict, rep, lim: dict | None = None) -> None:
                     rep.err("LG3", SPEC, f"{label}: 根拠の行の範囲「{s(e.get('lines'))}」が読めない（例: 21-25）")
                 elif got[1] > int(asset.get("lines") or 0):
                     rep.err("LG3", SPEC, f"{label}: 根拠の行 {got[0]}-{got[1]} が {aid} の {asset.get('lines') or 0} 行の外")
-            for aid, (cnt, total) in wide_evidence(x, by_id, lim).items():
-                rep.warn("LG3.広い", SPEC, f"{label}: 根拠の行の範囲が広い（{aid} の {total} 行のうち {cnt} 行）。その文の元になる行だけを指す")
+            wide = wide_evidence(x, by_id, lim)
+            if wide:
+                where = "、".join(f"{aid} の {total} 行のうち {cnt} 行" for aid, (cnt, total) in wide.items())
+                rep.warn("LG3.広い", SPEC, f"{label}: 根拠の行の範囲が広い（{where}）。1 つの文の根拠は合わせて {lim['max_lines']} 行まで。その文の元になる行だけを指す")
     if not (spec_rows(spec) or rows(spec, "not_restored")):   # 仕様書を書き始める前は出さない
         return
     skip = excluded(spec) | deferred(spec)

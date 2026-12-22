@@ -63,7 +63,7 @@ not_restored:                  # 復元しない資産と理由
 ```
 
 - 行の範囲は、ソースを `cat -n` で読んだ行の番号。**その文の元になる行だけを指す**（手続きの全体のような広い範囲を引くと、復元していない率が低く出て、抜けが見えなくなる。無いことを言う文は、根拠なしにせず、調べた行を狭く引けないなら not_restored ではなく問合せに回す）
-- 広すぎる根拠は spec_check が知らせ（LG3）、覆った行にも数えない。目安は、1 根拠が 40 行超か、10 行を超えてファイルの半分超（`templates/standards/tailoring-defaults.yaml` の `legacy_evidence`）
+- 広すぎる根拠は spec_check が知らせ（LG3）、覆った行にも数えない。目安は、1 つの行の根拠を合わせて 40 行超か、同じファイルで 10 行を超えて半分超（`templates/standards/tailoring-defaults.yaml` の `legacy_evidence`）
 - 復元の対象は、資産一覧のプログラム・JCL・画面・種別不明のうち、一式にあって「移さない」でないもの。対象の全部が、どれかの行の根拠か `not_restored` に出ること（LG4）
 - 移さない・復元しないには、理由の区分（`reason_type`: 対象外・廃止・未使用・代替・次の回）と文（`reason`）の両方が要る。欠けると分母から外れない（LG4）。次の回は分母に残る
 - 復元していない行の率は `uv run python tools/legacy_scan.py --source {パス} --coverage --write` で数える（`legacy-coverage.yaml`。手で直さない）。PR の本文に全体の率を書く

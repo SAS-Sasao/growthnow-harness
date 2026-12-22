@@ -2,6 +2,8 @@
 import pathlib
 import sys
 
+import yaml
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import spec_check  # noqa: E402
@@ -132,3 +134,17 @@ def test_担当が書く名前も_LG2_で見る_道具が書く一覧の名前�
                                    "data:\n  - {name: 'SELECT ID FROM T'}\n"})
     lg2 = [m for c, m in got if c == "LG2"]
     assert len(lg2) == 2 and "data[1].name" in lg2[0] and "behaviors[1].name" in lg2[1]
+
+
+def test_根拠を細切れに並べても合計が広ければ_LG3_で率に数えない(tmp_path):
+    import legacy
+    assets = "items:\n  - {id: LA-001, type: プログラム, lines: 1000, business: x}\n  - {id: LA-002, type: プログラム, lines: 1000, business: x}\n"
+    many = ", ".join(f"{{asset: LA-001, lines: '{n}-{n + 38}'}}" for n in range(1, 480, 40))   # 39 行を 12 個
+    spec = (f"items:\n  - {{id: LS-001, statement: 細切れ, evidence: [{many}]}}\n"
+            "  - {id: LS-002, statement: 2 本に分けて 40 行超, evidence: [{asset: LA-001, lines: '1-30'}, {asset: LA-002, lines: '1-30'}]}\n"
+            "  - {id: LS-003, statement: 合わせて 40 行, evidence: [{asset: LA-001, lines: '1-20'}, {asset: LA-002, lines: '1-20'}]}\n")
+    got = codes(tmp_path, {ASSETS: assets, SPEC: spec})
+    assert [m.split(":")[0] for c, m in got if c == "LG3"] == ["LS-001", "LS-002"]
+    rows = yaml.safe_load(spec)["items"]
+    by_id = {x["id"]: x for x in yaml.safe_load(assets)["items"]}
+    assert [sorted(legacy.wide_evidence(x, by_id, legacy.WIDE)) for x in rows] == [["LA-001"], ["LA-001", "LA-002"], []]

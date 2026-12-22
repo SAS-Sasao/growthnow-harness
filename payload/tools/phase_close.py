@@ -7,6 +7,7 @@
   python tools/phase_close.py approve PH-2 --by 会議体 [--on YYYY-MM-DD]   # 人の承認を記録する（承認で基準を取る）
 
 承認するのは人である。approve は人が承認した後に、その記録として打つ（AI の判断で打たない）。
+approve は条件をその時点の原本で確かめ直す。基準の commit は main にあるもの（成果物の PR をマージし、main を取り込んでから打つ）。
 条件を満たさないまま承認した場合は --reason に理由を書く（台帳に残る）。
 確かめる条件（どれも原本を読むだけで、直さない）:
   ゲートの記録  大日程のフェーズゲート（req/vN・spec/vN など）が docs/00-project/gate-log.yaml にある
@@ -225,34 +226,39 @@ def _phase_of(plan: dict, row: dict) -> dict:
     return next((p for p in master_phases(plan) if _s(p["id"]) == _s(row.get("id"))), {"id": row.get("id"), "gate": row.get("gate")})
 
 
-def check(root: pathlib.Path, pid: str, pr: int | None, apply: bool) -> int:
-    row, conds = _rows(root, pid)
+def evaluate(root: pathlib.Path, row: dict, conds: list[dict], pr: int | None) -> tuple[dict, dict, dict, int | None]:
+    """条件を今の原本で確かめる。(大日程のフェーズ, assess の結果, {条件の ID: (条件, 結果, 根拠)}, PR の番号)。"""
     plan = _load(root, PLAN)
     phase = _phase_of(plan, row)
     pr = pr or (int(row["pr"]) if _s(row.get("pr")).isdigit() else None)
     a = assess(root, plan, phase, pr)
     results = {}
-    print(f"{pid} {row.get('name')}（状態: {row.get('status')}）")
-    print("| 条件 | 結果 | 根拠 |\n|---|---|---|")
     for c in conds:
         r, why = a["results"].get(_s(c.get("check")), (_s(c.get("result")) or UNKNOWN, _s(c.get("evidence")) or "人が確かめる"))
         results[_s(c.get("id"))] = (c, r, why)
+    return phase, a, results, pr
+
+
+def _show(pid: str, row: dict, a: dict, results: dict) -> list:
+    """確認の結果を表で出し、満たしていない・未確認の条件を返す。"""
+    print(f"{pid} {row.get('name')}（状態: {row.get('status')}）")
+    print("| 条件 | 結果 | 根拠 |\n|---|---|---|")
+    for c, r, why in results.values():
         print(f"| {c.get('text')} | {r} | {why} |")
     print(f"未回答の問合せ {a['open_inquiries']} 件・残る課題 {a['open_issues']} 件")
-    unmet = [c for c, r, _ in results.values() if r not in (MET, RESULTS[3])]
+    unmet = [(c, r) for c, r, _ in results.values() if r not in (MET, RESULTS[3])]
     print(f"満たしていない・未確認の条件: {len(unmet)} 件")
-    if not apply:
-        print("check: 台帳は書いていない（--apply で書く）")
-        return 0
-    if row.get("status") == "承認済":
-        print("承認済のフェーズは書き換えない")
-        return 1
+    return unmet
+
+
+def _record(root: pathlib.Path, pid: str, phase: dict, a: dict, results: dict, pr: int | None, fields: dict) -> None:
+    """条件の結果と、数・日付・fields を台帳に書く。"""
     text = (root / FILE).read_text(encoding="utf-8")
     for cid, (c, r, why) in results.items():
         if _s(c.get("check")) in a["results"]:
             text = set_fields(text, "conditions", cid, {"result": r, "evidence": why})
-    fields = {"status": "実施中" if unmet else "承認待ち", "open_inquiries": a["open_inquiries"], "open_issues": a["open_issues"],
-              "actual_start": a["actual_start"], "actual_end": a["actual_end"]}
+    fields = fields | {"open_inquiries": a["open_inquiries"], "open_issues": a["open_issues"],
+                       "actual_start": a["actual_start"], "actual_end": a["actual_end"]}
     if phase.get("start") or phase.get("end"):
         fields |= {"plan_start": _s(phase.get("start")), "plan_end": _s(phase.get("end"))}
     if pr:
@@ -260,8 +266,33 @@ def check(root: pathlib.Path, pid: str, pr: int | None, apply: bool) -> int:
     text = set_fields(text, "phases", pid, fields)
     yaml.safe_load(text)
     (root / FILE).write_text(text.rstrip("\n") + "\n", encoding="utf-8")
-    print(f"check: 台帳に書いた（状態: {fields['status']}）")
+
+
+def check(root: pathlib.Path, pid: str, pr: int | None, apply: bool) -> int:
+    row, conds = _rows(root, pid)
+    phase, a, results, pr = evaluate(root, row, conds, pr)
+    unmet = _show(pid, row, a, results)
+    if not apply:
+        print("check: 台帳は書いていない（--apply で書く）")
+        return 0
+    if row.get("status") == "承認済":
+        print("承認済のフェーズは書き換えない")
+        return 1
+    status = "実施中" if unmet else "承認待ち"
+    _record(root, pid, phase, a, results, pr, {"status": status})
+    print(f"check: 台帳に書いた（状態: {status}）")
     return 0
+
+
+def baseline_commit(root: pathlib.Path) -> str:
+    """基準の commit。PR を squash でマージしても残るように、ブランチの先頭でなく main にある commit を書く
+    （HEAD と main の分かれ目。main が無ければ空）。"""
+    git = lambda *a: subprocess.run(["git", *a], cwd=root, capture_output=True, text=True)
+    for ref in ("origin/HEAD", "origin/main", "main", "origin/master", "master"):
+        r = git("merge-base", "HEAD", ref)
+        if r.returncode == 0:
+            return git("rev-parse", "--short", r.stdout.strip()).stdout.strip()
+    return ""
 
 
 def approve(root: pathlib.Path, pid: str, by: str, on: str, reason: str) -> int:
@@ -269,21 +300,18 @@ def approve(root: pathlib.Path, pid: str, by: str, on: str, reason: str) -> int:
     if row.get("status") == "承認済":
         print(f"{pid} は承認済（{row.get('approved_on')}）")
         return 1
-    unmet = [c for c in conds if c.get("result") not in (MET, RESULTS[3])]
+    phase, a, results, pr = evaluate(root, row, conds, None)   # 台帳の古い結果でなく、承認の時点の原本で確かめ直す
+    unmet = _show(pid, row, a, results)
     if unmet and not reason:
-        print("満たしていない・未確認の条件がある。満たしてから check --apply をするか、承認した理由を --reason に書く:")
-        for c in unmet:
-            print(f"- {c.get('text')}（{c.get('result')}）")
+        print("満たしていない・未確認の条件がある。満たしてから打ち直すか、承認した理由を --reason に書く")
         return 1
-    head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True, text=True)
-    fields = {"status": "承認済", "approved_by": by, "approved_on": on, "baseline_on": on,
-              "baseline_commit": head.stdout.strip() if head.returncode == 0 else ""}
+    fields = {"status": "承認済", "approved_by": by, "approved_on": on, "baseline_on": on, "baseline_commit": baseline_commit(root)}
     if reason:
         fields["approve_reason"] = reason
-    text = set_fields((root / FILE).read_text(encoding="utf-8"), "phases", pid, fields)
-    yaml.safe_load(text)
-    (root / FILE).write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+    _record(root, pid, phase, a, results, pr, fields)
     print(f"approve: {pid} を承認済にし、{on} を基準を取った日にした。台帳を PR で main に入れると基準になる")
+    if not fields["baseline_commit"]:
+        print("approve: main の commit が分からず、基準の commit は空にした。成果物の PR の番号（pr）で追う")
     return 0
 
 

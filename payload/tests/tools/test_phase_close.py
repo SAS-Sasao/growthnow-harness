@@ -1,5 +1,6 @@
 """tools/phase_close.py（フェーズ完了の確認と台帳）と、台帳の Excel。"""
 import pathlib
+import subprocess
 import textwrap
 
 import pytest
@@ -130,6 +131,34 @@ def test_すべて満たせば承認待ち(tmp_path, monkeypatch):
     row = ledger(root)["phases"][1]
     assert row["status"] == "承認待ち" and row["pr"] == 7 and row["actual_end"] == "2027-05-10"
     assert PC.approve(root, "PH-2", "会議", "2027-05-28", "") == 0
+
+
+def test_承認の時点で確かめ直し_基準の_commit_は_main_にあるものを書く(tmp_path, monkeypatch):
+    root = make(tmp_path, gate_log=True)
+    (root / PC.INQUIRIES).write_text("items: []\n", encoding="utf-8")
+    plan = (root / PC.PLAN).read_text(encoding="utf-8").replace("status: 作業中", "status: 完了, actual_end: \"2027-05-10\"")
+    (root / PC.PLAN).write_text(plan, encoding="utf-8")
+    monkeypatch.setattr(PC, "pr_result", lambda r, n: (PC.MET, f"PR #{n} はマージされている"))
+    PC.init(root, False)
+    PC.check(root, "PH-2", 7, True)
+    assert ledger(root)["phases"][1]["status"] == "承認待ち"
+    git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *a],
+                                    cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q", "-b", "main")
+    git("add", "-A")
+    git("commit", "-qm", "main")
+    on_main = git("rev-parse", "--short", "HEAD")
+    git("switch", "-qc", "work")
+    git("commit", "-qm", "branch", "--allow-empty")
+    # check の後に問合せが増えた: 台帳の結果は古いので、承認の時点の原本で止める
+    (root / PC.INQUIRIES).write_text("items:\n  - {id: INQ-009, question: a, stage: 要件, status: 下書き}\n", encoding="utf-8")
+    assert PC.approve(root, "PH-2", "会議", "2027-05-28", "") == 1
+    assert ledger(root)["phases"][1]["status"] == "承認待ち"
+    assert PC.approve(root, "PH-2", "会議", "2027-05-28", "設計で答える") == 0
+    d = ledger(root)
+    row = d["phases"][1]
+    assert row["baseline_commit"] == on_main and row["open_inquiries"] == 1
+    assert next(c for c in d["conditions"] if c["phase"] == "PH-2" and c["check"] == "問合せ")["result"] == "満たさない"
 
 
 def test_台帳の_Excel_は表紙_フェーズ_条件_改版履歴(tmp_path):

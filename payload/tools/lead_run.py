@@ -42,6 +42,7 @@ STATE = ".claude/state/lead"
 STOP = f"{STATE}/stop"
 LEAD_MARK = "[lead-guard]"       # hooks/_common.py と同じ
 STOP_LABEL = "lead:stop"
+LABEL_EVERY = 300                # tick の途中でラベルを見る間隔（秒。gh を呼ぶので毎秒は見ない）
 LEAD_RECORDS = ("docs/00-project/lead", "docs/00-project/runs")
 FORBIDDEN = ("--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "bypassPermissions")
 TICK_LINE = re.compile(r"^LEAD_TICK:\s*(進んだ|待ちだけ|返事待ち|失敗)(?:[ \t]+(\S+))?", re.M)
@@ -333,6 +334,7 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
     start, usd, denied, failed, waiting = clock(), 0.0, 0, 0, 0
     ticks: list[dict] = []
     last_failed = ""
+    looked = start               # ラベルを最後に見た時刻
 
     def left() -> float:
         return limits["run_minutes"] * 60 - (clock() - start)
@@ -356,8 +358,13 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
         return None
 
     def while_running(meter: Meter) -> str | None:
+        nonlocal looked
         if signalled():
             return "signal"
+        if clock() - looked >= LABEL_EVERY:
+            looked = clock()
+            if labelled(root):
+                return "signal"
         if meter.plan_limit:
             return "plan"
         if denied + meter.denied >= limits["denied_calls"]:

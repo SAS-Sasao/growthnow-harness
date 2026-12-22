@@ -185,6 +185,26 @@ def test_tick_の途中で拒否が上限に達したら打ち切る(tmp_path):
     assert done["kind"] == "denied" and len(done["ticks"]) == 1 and record(root, done)["result"] == "止めた（人を呼ぶ）"
 
 
+def test_tick_の途中でも_5_分ごとに_止めるラベルを見る(tmp_path):
+    root, now, asked, reasons = project(tmp_path), [0.0], [], []
+
+    def labelled(r):
+        asked.append(now[0])
+        return now[0] >= 600
+
+    def tick(cmd, cwd, env, timeout, stop_reason, log):
+        for t in (1, 299, 300, 301, 599, 600):
+            now[0] = float(t)
+            reasons.append(stop_reason(LR.Meter()))
+        return LR.Meter(), -15, reasons[-1]
+
+    a = LR.parser().parse_args(["--root", str(root)])
+    done = LR.loop(root, LA.load(root), a, tick=tick, sleep=lambda s: None, clock=lambda: now[0], labelled=labelled,
+                   refresh=lambda r, t: None, fresh=lambda r: "", publish=lambda r: "")
+    assert asked == [0.0, 300.0, 600.0] and reasons == [None] * 5 + ["signal"]
+    assert done["kind"] == "signal" and len(done["ticks"]) == 1
+
+
 def test_契約の上限の知らせは即止める(tmp_path):
     lines = stream("Claude AI usage limit reached", is_error=True, subtype="error")
     done, calls, _ = run_loop(project(tmp_path), [(lines, 1, None)])

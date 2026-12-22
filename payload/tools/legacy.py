@@ -38,7 +38,7 @@ CODE_SHAPES = [re.compile(p, re.M) for p in (
 )]
 TOOL_KEYS = {"name", "file", "calls", "called_by", "auto_note"}   # 道具が名前とパスだけを書く項目
 EVIDENCE_KEYS = ("items", "dictionary", "behaviors")   # 現行仕様書の、根拠を持つ並び
-SCOPE_TYPES = ("プログラム", "JCL", "画面")   # 復元の対象にする資産の種類（コピー句と DDL はデータ項目の辞書の根拠に引く）
+SCOPE_TYPES = ("プログラム", "JCL", "画面", "種別不明")   # 復元の対象にする資産の種類（コピー句と DDL はデータ項目の辞書の根拠に引く）
 # 根拠の行の範囲の目安。テーラリングの初期値の表の legacy_evidence が勝つ
 WIDE = {"max_percent": 50, "max_lines": 40, "min_lines": 10}
 

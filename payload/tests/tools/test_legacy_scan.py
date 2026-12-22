@@ -174,3 +174,21 @@ def test_EBCDIC_は文字コード不明の印を付けて数えない(tmp_path)
     assert "文字コード不明" not in r["SJIS"]["auto_note"] and r["SJIS"]["lines"] == 2 and "SUB1" not in r
     got = legacy_scan.coverage(src, {"items": [{"id": "LA-001", "name": "HOSTPGM", "type": "プログラム", "file": "HOSTPGM.cbl"}]}, {})
     assert got[0]["unreadable"]
+
+
+def test_拡張子の無い_PROC_とコピー句_TSO_の呼び先_見分けられないものは種別不明(tmp_path):
+    src = tmp_path / "source"
+    src.mkdir()
+    (src / "NIGHT.jcl").write_text("//NIGHT  JOB\n//S1     EXEC DAILYPRC\n//S2     EXEC PGM=IKJEFT01\n//SYSTSIN DD *\n  DSN SYSTEM(DB2P)\n"
+                                   "  RUN PROGRAM(DB2PGM) PLAN(P1)\n/*\n", encoding="utf-8")
+    (src / "DAILYPRC").write_text("//DAILYPRC PROC\n//P1     EXEC PGM=MAIN01\n", encoding="utf-8")
+    (src / "MAIN01").write_text("       IDENTIFICATION DIVISION.\n       PROGRAM-ID. MAIN01.\n           COPY CUSTREC.\n           COPY GRPREC.\n", encoding="utf-8")
+    (src / "CUSTREC").write_text("       01  CUST-REC.\n           05  CUST-NO     PIC 9(7).\n", encoding="utf-8")
+    (src / "GRPREC").write_text("           05  FILLER-GROUP.\n", encoding="utf-8")
+    (src / "MEMO1").write_text("何かのメモ\n", encoding="utf-8")
+    r = by_name(legacy_scan.scan(src))
+    assert (r["DAILYPRC"]["type"], r["CUSTREC"]["type"], r["MAIN01"]["type"]) == ("JCL", "コピー句", "プログラム")
+    assert r["NIGHT"]["calls"] == ["DAILYPRC", "DB2PGM", "IKJEFT01"] and r["DB2PGM"]["missing"] and r["DAILYPRC"]["called_by"] == ["NIGHT"]
+    assert r["GRPREC"]["type"] == "コピー句" and "呼ぶ側から" in r["GRPREC"]["auto_note"] and not r["GRPREC"]["missing"]
+    assert r["MEMO1"]["type"] == "種別不明"
+    assert [x["id"] for x in legacy.in_scope({"items": [{"id": "LA-001", "type": r["MEMO1"]["type"]}]})] == ["LA-001"]

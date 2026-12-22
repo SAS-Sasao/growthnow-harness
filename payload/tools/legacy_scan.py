@@ -6,13 +6,15 @@
   python tools/legacy_scan.py --source 現行資産のパス --coverage [--write]   # 現行仕様書の根拠の行が覆っていない率
   python tools/legacy_scan.py --source 現行資産のパス --check              # 原本に一式の写しが無いかだけを確かめる
 
-- 資産の種類（プログラム・JCL・画面・コピー句・DDL・データ・文書・その他）・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS の
+- 資産の種類（プログラム・JCL・画面・コピー句・DDL・データ・文書・種別不明）・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS の
   LINK・XCTL・MAP、JCL の EXEC PGM・PROC）・どこからも呼ばれない資産の印・呼ばれているのに一式に無い資産の行を出す
 - 人と担当が書いた項目（業務の名前・移す／移さない・理由・備考）は、作り直しても残す。行は消さない
 - ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）。原本の文にソースの行・日本語の注記・文書の行・データの値が
   そのまま入っていたら、知らせて終わりの値 2 にする（LG2 の一式との突き合わせ。どの使い方でも回る）
 - EBCDIC らしいファイルと、UTF-8・Shift_JIS で読めないファイルは「文字コード不明」の印を付ける。EBCDIC は中身を数えない（ASCII 系に変換してから回し直す）
 - 一式の外を指すリンクは読まない。大きいファイル（MAX_BYTES 超）は行数だけを数え、呼び先・写し・覆っていない率は見ない
+- 拡張子の無いファイルは中身で見分ける（PROC・コピー句も）。見分けられないものは「種別不明」にして、復元の対象（分母）に残す。
+  呼ぶ側から種類が分かれば、その種類にする。TSO（IKJEFT01 など）の下で動くプログラムは RUN PROGRAM の指定で追う
 - 呼び先は名前で追うので、変数で呼ぶ CALL（動的な呼び出し）は追えない。その資産には備考に印を付ける
 - --coverage は、復元の対象の資産ごとに、注記と空の行を除いた行のうち、現行仕様書の根拠の行の範囲に入らない行の率を出す
   （--write で legacy-coverage.yaml に書く。復元しない理由のある資産は分母から外す）
@@ -40,6 +42,7 @@ MIN_JA = 12   # 日本語の注記は、空白を除いてこの字数から突�
 MIN_VALUE = 8   # データのファイルの行と、区切った値のうち数字か @ を含むものは、この字数から突き合わせる
 DATE = re.compile(r"\d{4}[-/]?\d{2}[-/]?\d{2}([ T].*)?")
 MAX_BYTES = 5_000_000   # 1 ファイルで中身を読む上限
+UNKNOWN = "種別不明"   # 見分けられないファイル。復元の対象（分母）に残す
 JA = re.compile(r"[ぁ-んァ-ヶ一-龠々]")
 # 注記の印の後ろ（固定の欄の COBOL の 7 桁目、JCL の //*、*>、//、--、/*、続きの *、VB の ' と REM、行の途中の印）
 COMMENTS = [re.compile(p, re.I) for p in (
@@ -132,11 +135,13 @@ def kind_of(p: pathlib.Path, text: str) -> str:
     head = text[:4000]
     if re.search(r"IDENTIFICATION\s+DIVISION|PROGRAM-ID\.", head, re.I):
         return "プログラム"
-    if re.search(r"(?m)^//\S+\s+JOB\b", head):
+    if re.search(r"(?m)^//\S*\s+(JOB|PROC|EXEC)\b", head):
         return "JCL"
     if re.search(r"\bCREATE\s+(TABLE|VIEW|INDEX)\b", head, re.I):
         return "DDL"
-    return "その他"
+    if re.search(r"(?m)^[0-9 ]{0,6}[ \t]+(0[1-9]|[1-4][0-9]|77|88)[ \t]+[A-Z0-9#@$-]+[^\n]*[ \t]PIC(TURE)?[ \t]", head, re.I):
+        return "コピー句"
+    return UNKNOWN
 
 
 def code_lines(text: str, kind: str) -> list[str]:
@@ -173,6 +178,8 @@ def refs(text: str, kind: str) -> tuple[list[tuple[str, str]], bool]:
             proc = re.match(r"(?:PROC=)?([A-Z#@$][A-Z0-9#@$]*)", rest, re.I)
             if proc and "=" not in proc.group(1):
                 found.append((proc.group(1).upper(), "JCL"))
+        for m in re.finditer(r"\bRUN\s+PROGRAM\s*\(\s*([A-Z0-9#@$]+)\s*\)", body, re.I):   # TSO の下で動く DB2 のプログラム
+            found.append((m.group(1).upper(), "プログラム"))
     elif kind in ("プログラム", "コピー句"):
         for m in re.finditer(r"\bCALL\s+(?:(['\"])([A-Z0-9#@$_-]+)\1|([A-Z][A-Z0-9-]*))", body, re.I):
             if m.group(2):
@@ -233,11 +240,25 @@ def scan(source: pathlib.Path) -> list[dict]:
         if dynamic:
             notes.insert(0, "変数で呼ぶ呼び出しがあり、呼び先の一覧は足りないことがある")
         rows.append({"name": name_of(p, text, kind) if readable else p.stem.upper(), "type": kind, "file": rel,
-                     "lines": lines, "_calls": calls, "auto_note": "。".join(notes),
+                     "lines": lines, "_calls": calls, "_text": text, "auto_note": "。".join(notes),
                      "online": bool(re.search(r"EXEC\s+CICS", text, re.I))})
     by_key: dict[tuple[str, str], dict] = {}
     for r in rows:
         by_key.setdefault((r["name"], r["type"]), r)
+    changed = True
+    while changed:   # 呼ぶ側から、種別不明のファイルの種類を決める
+        changed = False
+        for name, kind in [key for r in rows for key in r["_calls"]]:
+            hit = by_key.get((name, UNKNOWN))
+            if hit is None or (name, kind) in by_key:
+                continue
+            del by_key[(name, UNKNOWN)]
+            hit["type"] = kind
+            hit["_calls"], dynamic = refs(hit["_text"], kind)
+            hit["auto_note"] = "。".join(x for x in (hit["auto_note"], "呼ぶ側から種類を決めた",
+                                                    "変数で呼ぶ呼び出しがあり、呼び先の一覧は足りないことがある" if dynamic else "") if x)
+            by_key[(name, kind)] = hit
+            changed = True
     missing: dict[tuple[str, str], dict] = {}
     for r in rows:
         for name, kind in r["_calls"]:

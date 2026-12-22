@@ -525,23 +525,18 @@ INTRO = ("文書ごとの空の見本である。値の所は「ここに○○�
 
 
 def listing(result: dict, link) -> str:
-    """一覧の表（Markdown）。link(DEST からの相対パス) → リンク先。"""
-    out = ["| 文書 ID | 名前 | 工程 | 形式 | 使う場面 | 見本 |", "|---|---|---|---|---|---|"]
+    """一覧の表（Markdown）。link(DEST からの相対パス) → リンク先。見本のリンク（形式の名前）は、横に送らずに見える位置に置く。"""
+    out = ["| 文書 ID | 名前 | 工程 | 見本（形式） | 使う場面 |", "|---|---|---|---|---|"]
     for d, files, ok in result["documents"]:
-        main = [f for f in files if pathlib.PurePosixPath(f).suffix in FORMATS]
-        each = bool(d.get("each"))
         shown = []
         for suf, name in FORMATS.items():
-            hit = [f for f in main if f.endswith(suf)]
+            hit = [f for f in files if f.endswith(suf)]
             if hit:
-                n = f"（{len(hit)} 件）" if len(hit) > 1 else ""
-                shown.append(f"[{name}{n}]({link(hit[0])})")
+                shown.append(f'[{name}{f"（{len(hit)} 件）" if len(hit) > 1 else ""}]({link(hit[0])})')
         use = str(d.get("summary") or "").replace("|", "／").replace("\n", " ")
-        note = "" if ok else "（章立てだけ。原本の形が未定義）"
+        note = ("（1 件 1 ファイル）" if d.get("each") else "") + ("" if ok else "（章立てだけ。原本の形が未定義）")
         stage = "補足資料" if d.get("supplement") else stage_dir(d).split("-", 1)[1]
-        kinds = "・".join(dict.fromkeys(FORMATS[pathlib.PurePosixPath(f).suffix] for f in main))
-        out.append(f'| {d["id"]} | {d["name"]} | {stage} | {kinds}{"（1 件 1 ファイル）" if each else ""} | {use}{note} | '
-                   + ("・".join(shown) or "—") + " |")
+        out.append(f'| {d["id"]} | {d["name"]} | {stage} | {"・".join(shown) or "—"} | {use}{note} |')
     return "\n".join(out)
 
 

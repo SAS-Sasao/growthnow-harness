@@ -9,7 +9,7 @@ items:
     required: true
     from: ここに元を書く
   process:   # （RL-NN）はその手順の業務ルール
-  - ここに業務フローを書く
+  - ここに処理の手順を書く
   output:
   - name: ここに名前を書く
     to: ここに行き先を書く

@@ -320,7 +320,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">130</td>
 <td data-label="内容"><div class="cw xl">設計書の処理・確認・状態の呼び名を業務の漢語にする（販売許可確認・与信確認・請求確定）。名前の決まり（102）を状態の値と文中の処理の呼び名に広げる</div></td>
-<td data-label="状態"><div class="cw">未着手（下の 130 の節）</div></td>
+<td data-label="状態"><div class="cw">済み（汎用版 0.4.13。試しの案件の名前の直しは同期の後。下の 130 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">131</td>
@@ -335,7 +335,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">133</td>
 <td data-label="内容"><div class="cw xl">テーブル名をヘッダ・明細の形にする（受注 → 受注ヘッダ／受注明細）</div></td>
-<td data-label="状態"><div class="cw">未着手（130 と一緒に）</div></td>
+<td data-label="状態"><div class="cw">済み（汎用版 0.4.13。物理名は未決）</div></td>
 </tr>
 <tr>
 <td data-label="番号">134</td>
@@ -678,6 +678,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>状態の値（受注の「出荷の指示を送った・出荷した・請求した・返品した」、請求の「締めた・発行した」、連携の「受け取った・送り中」など）</li>
 <li>やること: req-docs の schemas.md「名前の決まり」に、状態の値（<code class="nw">〜確定</code>・<code class="nw">〜済み</code> など業務の名詞）と、文の中で処理を名詞で呼ぶとき（<code class="nw">〜確認</code>・<code class="nw">〜照合</code>・<code class="nw">〜登録</code>・<code class="nw">〜確定</code>）を足す。spec_check の T4 を状態の値（<code class="nw">states</code> と <code class="nw">enum</code> の状態の列）と、文の中の「〜の確かめ・〜の比べ・〜の当てはめ」に広げる。言い換えの対の表（確かめ → 確認、比べ → 照合・確認、当てはめ → 適用・確定、〜した（状態）→ 〜確定）を持つ。説明の文そのものは平易なままでよい</li>
 <li>試しの案件: 設計チームの改訂（2 回目）の後に、名前の直しの回を 1 回通す（状態の値を変えると決定表・遷移・テストの期待値・画面の文言まで連鎖する）</li>
+<li>2026-12-22: 決まりと検査は汎用版 0.4.13 で入った（<code>templates/standards/naming.yaml</code>・spec_check の T4.状態・T4.文・D11.ヘッダ）。試しの案件の直しは未着手。表の物理名（<code class="nw">table</code>）をヘッダ・明細の形にするかは決めていない</li>
 </ul>
 <h3 id="s-131-144-と-2026-12-21-の決定-オーナーとの話から">131〜144 と 2026-12-21 の決定（オーナーとの話から）</h3>
 <p>2026-12-21 にオーナーと話して決めたことの写し。原文はかぎ括弧で引く。進め方の順番は下の「次の進め方」。</p>

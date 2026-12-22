@@ -357,7 +357,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>汎用版のリポジトリで <code class="cc nw">/sync-projects</code> を打つ。</li>
 <li>版と遅れの表から、当てる案件を選ぶ。</li>
 <li>書き込まない形（dry-run）の結果で、件数と衝突のファイルを確かめて進める。</li>
-<li>案件ごとに出る PR を読み、衝突を決めて、マージする。</li>
+<li>案件ごとに出る PR を読み、衝突を決めて、マージする。PR の「成果物の作り直し」が「自動で作り直せなかった」なら、書かれた手順で作り直して PR に足してからマージする。</li>
 </ol>
 </div>
 <figure class="term term-claude" aria-label="Claude Code（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/sync-projects">/sync-projects</span></code></pre></figure>
@@ -368,12 +368,14 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>トピック <code class="nw">growthnow-project</code> の付いたリポジトリを、版と遅れの表で並べる</li>
 <li>当てる前に、リポジトリごとの「足す・上書き・消す・衝突」の件数と衝突のファイルを見せる</li>
 <li>案件にブランチ <code>chore/harness-sync-{版}-{コミット}</code> を作り、コミット・push・PR まで行う。マージはしない</li>
+<li>道具・様式・目録（<code class="nw">tools/</code>・<code class="nw">templates/</code>・<code class="nw">docs/documents.yaml</code>）が変わり、案件に <code class="nw">deliverables/</code> があれば、案件で <code class="nw">render.py --office-fit off</code> を回し、作り直した成果物を同じ PR の別のコミットにする（崩れのエラーが残っても、書けた分は入れて、エラーを PR に挙げる）</li>
 </ul>
 </div>
 <div class="check">
 <p class="box-title">人が確かめること</p>
 <ul>
 <li>dry-run の件数と、衝突のファイル</li>
+<li>成果物の作り直しは PowerPoint で高さを測らない。作り直されたスライドは、表の重なりを開いて見る</li>
 <li>衝突したファイルは、どちらを残すか。汎用版の版は <code class="nw">.harness/conflicts/</code> にあり、PR に含まれる</li>
 <li>汎用版の版を取り込むなら手で合わせ、<code class="nw">.harness/conflicts/</code> を消してからマージする</li>
 </ul>
@@ -383,6 +385,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <figure aria-label="ターミナル（汎用版のリポジトリ）で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
 <pre><code><span class="ln cmd" data-text="uv run python bin/sync_projects.py --list">uv run python bin/sync_projects.py --list                                 <span class="cm"> # 案件の一覧と版の遅れ</span></span><span class="ln cmd" data-text="uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run">uv run python bin/sync_projects.py --repo SAS-Sasao/<span class="ph">{name}</span> --dry-run      <span class="cm"> # 差分を見るだけ（書き込まない）</span></span><span class="ln cmd" data-text="uv run python bin/sync_projects.py --repo SAS-Sasao/{name}">uv run python bin/sync_projects.py --repo SAS-Sasao/<span class="ph">{name}</span>                <span class="cm"> # ブランチ・コミット・push・PR</span></span></code></pre>
+</figure>
+<figure aria-label="ターミナル（案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで））で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv run python tools/render.py --office-fit off">uv run python tools/render.py --office-fit off</span><span class="ln cmd" data-text="git add -A deliverables">git add -A deliverables</span><span class="ln cmd" data-text="git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;">git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;</span><span class="ln cmd" data-text="git push">git push</span></code></pre>
 </figure>
 </details>
 <h3 id="s-同期できる案件">同期できる案件</h3>
@@ -662,7 +668,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>チームを回した PC で、案件のリポジトリを開く（対話の記録はその PC の <code class="nw">~/.claude/projects/</code> にある）。</li>
 <li>費用を見せてよい相手を確かめる。Pages は誰でも開けることがある。出さないときは <code>gh variable set USAGE_PAGES --body off</code> を打つ。</li>
 <li><code class="cc nw">/usage-report</code> を打つ。</li>
-<li>出た PR の合計と「確かめていないこと」を読んで、マージする。</li>
+<li>出た PR の合計と「確かめていないこと」を読む。PR はドラフトなので、<code class="nw">gh pr ready {番号}</code> を打ってからマージする。</li>
 <li>手元の <code>docs/00-project/usage/index.html</code> か、Pages の <code class="nw">usage/</code> を開く。</li>
 </ol>
 </div>
@@ -690,7 +696,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <summary>補足: 手元で打つコマンドと、Actions で回した分</summary>
 <figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="uv run python tools/usage_report.py collect">uv run python tools/usage_report.py collect                       <span class="cm"> # 対話の記録を取り込む</span></span><span class="ln cmd" data-text="uv run python tools/usage_report.py collect --stream run.jsonl">uv run python tools/usage_report.py collect --stream run.jsonl    <span class="cm"> # ヘッドレスの stream-json を取り込む</span></span><span class="ln cmd" data-text="uv run python tools/usage_report.py build">uv run python tools/usage_report.py build                         <span class="cm"> # 頁を作る</span></span></code></pre>
+<pre><code><span class="ln cmd" data-text="uv run python tools/usage_report.py collect">uv run python tools/usage_report.py collect                       <span class="cm"> # 対話の記録を取り込む</span></span><span class="ln cmd" data-text="uv run python tools/usage_report.py collect --stream run.jsonl">uv run python tools/usage_report.py collect --stream run.jsonl    <span class="cm"> # ヘッドレスの stream-json を取り込む（対話の記録は読まないので、上も回す）</span></span><span class="ln cmd" data-text="uv run python tools/usage_report.py build">uv run python tools/usage_report.py build                         <span class="cm"> # 頁を作る</span></span></code></pre>
 </figure>
 <p>Actions で回したチーム（<code class="nw">build-loop</code> など）の記録は、自動では足されない。手順は Skill <code class="nw">usage-report</code> の「Actions で回した分」にある。</p>
 </details>

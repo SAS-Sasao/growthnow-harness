@@ -65,7 +65,7 @@ model: opus
 2. system-architect に `architecture.yaml` の `subsystems` を書かせる（形は schemas.md「サブシステム」）
 3. `uv run python tools/subsystems.py suggest` で割り当ての案を出し、PM と直す → `apply` で原本に書く
 4. 段 3 以降はサブシステムごとに fr-analyst を立てて並べてよい（担当はそのサブシステムの行だけを書く。共通の行は system-architect が持つ）
-5. `spec_check` の H1・H2・H3 を 0 にしてから `render.py`。全体の版とサブシステム別の版の両方を `visual-check` で見る。PR の本文にサブシステムごとの件数（`subsystems.py status`）を置く
+5. `spec_check` の H1・H2・H3 を 0 にしてから `render.py --office-fit off`。全体の版とサブシステム別の版の両方を `visual-check` で見る。PR の本文にサブシステムごとの件数（`subsystems.py status`）を置く
 
 ## 4. レビュー
 
@@ -73,7 +73,7 @@ model: opus
 
 ## 5. 終わり方（必ず PR まで出す）
 
-1. `uv run python tools/spec_check.py` と `uv run python tools/render.py`（人が読む形は `deliverables/` に出る。**Git で管理する**。様式との食い違いの警告（X1）が出たら PR に書く）
+1. `uv run python tools/spec_check.py` と `uv run python tools/render.py --office-fit off`（人が読む形は `deliverables/` に出る。**Git で管理する**。様式との食い違いの警告（X1）が出たら PR に書く）
    - 続けて Skill `visual-check`（`uv run python tools/visual_check.py`）。致命の PNG と各文書の 1 ページ目を見て、崩れは原本・`layout:`・`docs/lists.yaml` で直して作り直す（1 回まで）。残りは PR に書く
 2. ブランチ `req/{YYYY-MM-DD}-{要旨}` でなければ切る。`git add docs/01-requirements docs/00-project deliverables` → `git commit`（日本語の Conventional Commits）→ `git push origin <ブランチ>`
 3. `gh pr create --draft`。本文: 入口ときっかけ・書いた/直したファイルと件数・spec-check の結果・レビューの点・問合せと未決（ID と問い）・起こした決定・**確かめていないこと**・PM に決めてもらうこと

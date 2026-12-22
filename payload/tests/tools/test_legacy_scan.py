@@ -92,6 +92,7 @@ def test_復元していない行の率(tmp_path, capsys):
     assert set(got) == {"ORD001", "ORD002", "ORDJ01", "STKJ01"}   # 復元しない資産・足りない資産・コピー句は入れない
     assert got["ORD002"]["uncovered_rate"] == 0
     assert got["ORD001"]["total"] == 32 and got["ORD001"]["covered"] == 9   # 3 行目の注記は数えない
+    assert "分母から外した資産 1 件（未使用 1）" in out and f"- {ids['OLDRPT']} OLDRPT: 復元しない。未使用（使っていない）" in out
     assert got["ORDJ01"]["uncovered_rate"] == 0 and got["ORDJ01"]["total"] == 3   # //* の行は数えない。短いファイルは全部引いてよい
     assert got["STKJ01"]["uncovered_rate"] == 100   # ORD001 の 1-33 は広すぎるので、覆った行が 9 のまま
     assert "全体" in out

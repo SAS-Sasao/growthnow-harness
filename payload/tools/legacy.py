@@ -5,7 +5,8 @@
   tools/legacy_scan.py（--source）で行う。ここは形で見るので、ソースが無い所（CI）でも回る
 - LG3: 現行仕様書の行の根拠の誤り（根拠が無い・資産一覧に無い資産・行の範囲がファイルの外・根拠なしなのに問合せが無い）と、
   根拠の行の範囲が広すぎる行（LG3.広い。目安は templates/standards/tailoring-defaults.yaml の legacy_evidence）
-- LG4: 復元の対象の資産に、根拠に引く行も、復元しない理由も無い。移さない・復元しないの理由の区分か文が欠ける（LG4.理由）
+- LG4: 復元の対象の資産に、根拠に引く行も、復元しない理由も無い。移さない・復元しないの理由の区分か文が欠ける（LG4.理由）。
+  理由の区分が未使用なのに、呼ぶ元がある（LG4.未使用）
 - LG5: 原本にパスワード・接続文字列・鍵らしい文字列がある（値は知らせに出さない）
 """
 from __future__ import annotations
@@ -185,6 +186,25 @@ def deferred(spec: dict) -> dict[str, str]:
     return {s(x.get("asset")): reason_label(x) for x in rows(spec, "not_restored") if has_reason(x) and s(x.get("reason_type")) == LATER}
 
 
+def left_out(assets: dict, spec: dict) -> list[dict]:
+    """復元の分母から外した資産 [{asset, name, type, how, reason_type, reason}]。外した数と中身は、率の出力と現行仕様書の 5 章に出す。"""
+    skip = {s(x.get("asset")): x for x in rows(spec, "not_restored") if has_reason(x) and s(x.get("reason_type")) != LATER}
+    out = []
+    for x in rows(assets):
+        aid = s(x.get("id"))
+        if s(x.get("type")) not in SCOPE_TYPES or x.get("missing"):
+            continue
+        row, how = (x, "移さない") if dropped(x) else (skip.get(aid), "復元しない")
+        if row:
+            out.append({"asset": aid, "name": s(x.get("name")), "how": how, "reason_type": s(row.get("reason_type")), "reason": s(row.get("reason"))})
+    return out
+
+
+def by_reason(items: list[dict]) -> str:
+    """区分ごとの件数（「廃止 1・未使用 2」）。"""
+    return "・".join(f"{k} {n}" for k in REASON_TYPES if (n := sum(1 for x in items if x["reason_type"] == k)))
+
+
 def check_spec(assets: dict, spec: dict, rep, lim: dict | None = None) -> None:
     lim = lim or WIDE
     by_id = {s(x.get("id")): x for x in rows(assets)}
@@ -239,6 +259,13 @@ def check(repo, rep) -> None:
     for x in rows(assets):
         if s(x.get("decision")) == "移さない" and not has_reason(x):
             rep.warn("LG4.理由", ASSETS, f"{s(x.get('id'))}（{s(x.get('name'))}）は移さないのに、{how}")
+    unused = {s(x.get("id")) for x in rows(assets) if s(x.get("decision")) == "移さない" and s(x.get("reason_type")) == "未使用"}
+    unused |= {s(x.get("asset")) for x in rows(spec, "not_restored") if s(x.get("reason_type")) == "未使用"}
+    for x in rows(assets):
+        if s(x.get("id")) in unused and x.get("called_by"):
+            callers = x["called_by"] if isinstance(x["called_by"], list) else [x["called_by"]]
+            rep.warn("LG4.未使用", ASSETS, f"{s(x.get('id'))}（{s(x.get('name'))}）は理由の区分が未使用なのに、呼ぶ元がある（{'・'.join(map(s, callers))}）。"
+                                           "区分を直すか、呼ぶ元も移さないかを確かめる")
     for x in rows(spec, "not_restored"):
         if not has_reason(x):
             rep.warn("LG4.理由", SPEC, f"復元しない資産 {s(x.get('asset'))} に、{how}")

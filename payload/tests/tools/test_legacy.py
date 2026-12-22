@@ -148,3 +148,13 @@ def test_根拠を細切れに並べても合計が広ければ_LG3_で率に数
     rows = yaml.safe_load(spec)["items"]
     by_id = {x["id"]: x for x in yaml.safe_load(assets)["items"]}
     assert [sorted(legacy.wide_evidence(x, by_id, legacy.WIDE)) for x in rows] == [["LA-001"], ["LA-001", "LA-002"], []]
+
+
+def test_呼ぶ元がある資産を未使用にすると知らせる(tmp_path):
+    got = codes(tmp_path, {ASSETS: "items:\n  - {id: LA-001, name: USED, type: プログラム, lines: 9, business: x, decision: 移さない, reason_type: 未使用, reason: r, called_by: [MAIN]}\n"
+                                   "  - {id: LA-002, name: IDLE, type: プログラム, lines: 9, business: x, decision: 移さない, reason_type: 未使用, reason: r, called_by: []}\n"
+                                   "  - {id: LA-003, name: SUB, type: プログラム, lines: 9, business: x, called_by: [MAIN]}\n"
+                                   "  - {id: LA-004, name: GONE, type: プログラム, lines: 9, business: x, decision: 移さない, reason_type: 廃止, reason: r, called_by: [MAIN]}\n",
+                           SPEC: "not_restored:\n  - {asset: LA-003, reason_type: 未使用, reason: r}\n"})
+    msgs = [m for c, m in got if c == "LG4"]
+    assert [m.split("（")[0] for m in msgs] == ["LA-001", "LA-003"] and "呼ぶ元がある（MAIN）" in msgs[0]

@@ -109,6 +109,7 @@ def split_businesses(m) -> list[dict]:
     for key in ("dictionary", "behaviors"):
         names.update(dict.fromkeys(b for x in legacy.rows(spec, key) for b in _businesses_of(x, assets)))
     names.update(dict.fromkeys(assets.get(s(x.get("asset")), COMMON) for x in legacy.rows(spec, "not_restored")))
+    names.update(dict.fromkeys(assets.get(x["asset"], COMMON) for x in legacy.left_out(m.y.get("req:legacy-assets") or {}, spec)))
     return [{"id": n, "name": n} for n in sorted(names, key=lambda n: n == COMMON)]   # 共通は最後
 
 
@@ -122,7 +123,7 @@ def business_parts(m, d: dict, business: str):
     y = dict(m.y)
     if y.get("req:legacy-coverage"):
         y["req:legacy-coverage"] = {"items": [x for x in legacy.rows(y["req:legacy-coverage"]) if mine(x)]}
-    view_model = types.SimpleNamespace(y=y)
+    view_model = types.SimpleNamespace(y=y, only=mine)
     for p in d.get("parts") or []:
         view = str(p.get("view") or "")
         if view in SPEC_VIEWS and view != "legacy_businesses":
@@ -179,10 +180,19 @@ def _spec_rows(m, view: str, spec: dict) -> tuple[list[tuple[str, float, str]], 
             n = f"{int(x.get('total') or 0) - int(x.get('covered') or 0)} / {x.get('total')}"
             n = "一式にファイルが無い" if x.get("missing_file") else "読めないので数えていない" if x.get("unreadable") else n
             out.append([s(x.get("name")), "—" if rate is None else f"{rate}%", n, reasons.pop(s(x.get("asset")), ""), s(x.get("asset"))])
-        for aid, reason in reasons.items():   # 分母から外した資産（率の表に無いもの）
+        left = legacy.left_out(m.y.get("req:legacy-assets") or {}, spec)
+        only = getattr(m, "only", None)   # 業務ごとのファイルでは、その業務の資産だけ
+        if only is not None:
+            left = [x for x in left if only(x)]
+        for x in left:
+            if x["how"] == "移さない":   # 現行資産一覧で移さないと決めた資産（not_restored に行が無くても出す）
+                reasons[x["asset"]] = f"移さない: {legacy.reason_label(x)}"
+        for aid, reason in reasons.items():   # 率の表に無い資産
             out.append([names.get(aid, aid), "—", "—", reason or "理由が無い", aid])
-        note = "" if m.y.get("req:legacy-coverage") else "率はまだ数えていない（tools/legacy_scan.py --coverage --write）。"
-        return cols, out, note
+        notes = [] if m.y.get("req:legacy-coverage") else ["率はまだ数えていない（tools/legacy_scan.py --coverage --write）。"]
+        if left:
+            notes.append(f"率の分母から外した資産は {len(left)} 件（{legacy.by_reason(left)}）。")
+        return cols, out, "".join(notes)
     if view == "legacy_inquiries":
         cols = [("業務", 14, "text"), ("確かめること", 60, "text"), ("問合せ", 12, "short"), ("ID", 8, "short")]
         return cols, [[s(x.get("business")) or "—", s(x.get("statement")), s(x.get("inquiry")) or "—", s(x.get("id"))]

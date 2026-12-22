@@ -454,7 +454,7 @@ def run_coverage(root: pathlib.Path, source: pathlib.Path, write: bool) -> int:
         print(f"legacy_scan: {legacy.ASSETS} が無い。先に --write で現行資産一覧を作る", file=sys.stderr)
         return 1
     rows = coverage(source, assets, spec, legacy.limits(root))
-    print(f"legacy_scan: 復元していない行の率（注記と空の行・広すぎる根拠を除く）。全体 {overall(rows) if rows else 0}%・対象 {len(rows)} 資産・復元しない資産 {len(legacy.excluded(spec))} 件")
+    print(f"legacy_scan: 復元していない行の率（注記と空の行・広すぎる根拠を除く）。全体 {overall(rows) if rows else 0}%・対象 {len(rows)} 資産")
     for r in rows:
         if r.get("missing_file"):
             print(f"- {r['asset']} {r['name']}: 一式にファイルが無い")
@@ -462,6 +462,10 @@ def run_coverage(root: pathlib.Path, source: pathlib.Path, write: bool) -> int:
             print(f"- {r['asset']} {r['name']}: 文字として読めないか大きいので数えていない")
         else:
             print(f"- {r['asset']} {r['name']}: {r['uncovered_rate']}%（{r['total']} 行のうち {r['total'] - r['covered']} 行）")
+    out = legacy.left_out(assets, spec)
+    print(f"legacy_scan: 分母から外した資産 {len(out)} 件" + (f"（{legacy.by_reason(out)}）" if out else ""))
+    for x in out:
+        print(f"- {x['asset']} {x['name']}: {x['how']}。{x['reason_type']}（{x['reason']}）")
     code = report_copied(root, source)
     if write:
         path = root / COVERAGE

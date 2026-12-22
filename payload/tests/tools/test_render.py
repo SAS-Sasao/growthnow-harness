@@ -565,6 +565,7 @@ def test_現行仕様書は業務ルールを業務ごとのシートにする(t
             items:
               - {id: LA-001, name: ORD001, type: プログラム, lines: 33, business: 受注登録}
               - {id: LA-002, name: ORD002, type: プログラム, lines: 17, business: 在庫引当}
+              - {id: LA-003, name: OLDRPT, type: プログラム, lines: 7, business: 受注登録, decision: 移さない, reason_type: 廃止, reason: 帳票を作らない}
         """,
         "docs/01-requirements/00-input/legacy-spec.yaml": """
             meta: {title: 現行仕様書}
@@ -586,6 +587,7 @@ def test_現行仕様書は業務ルールを業務ごとのシートにする(t
     assert not res["errors"], res["errors"]
     page = one(out, "DOC-R05", "html").read_text(encoding="utf-8")
     assert "ORD001 27-29 行" in page and "根拠なし → C-LA-01" in page and "確認済（客先担当A 2026-12-22）" in page and "75%" in page and "次の回で復元する" in page
+    assert "OLDRPT" in page and "移さない: 廃止（帳票を作らない）" in page and "分母から外した資産は 1 件（廃止 1）" in page
     from openpyxl import load_workbook
     wb = load_workbook(one(out, "DOC-R05", "xlsx"))
     names = [s for s in wb.sheetnames if "." in s]
@@ -603,6 +605,7 @@ def test_現行仕様書は業務ルールが多ければ業務ごとに_1_フ�
               - {id: LA-001, name: ORD001, type: プログラム, lines: 33, business: 受注登録}
               - {id: LA-002, name: ORD002, type: プログラム, lines: 17, business: 在庫引当}
               - {id: LA-003, name: UTIL, type: プログラム, lines: 9, business: unknown}
+              - {id: LA-004, name: OLD2, type: プログラム, lines: 9, business: 在庫引当, decision: 移さない, reason_type: 廃止, reason: 使わない}
         """,
         "docs/01-requirements/00-input/legacy-spec.yaml": """
             items:
@@ -621,7 +624,8 @@ def test_現行仕様書は業務ルールが多ければ業務ごとに_1_フ�
     assert not list(out.rglob("DOC-R05_*.xlsx"))   # 1 冊の Excel は作らない
     from openpyxl import load_workbook
     sheets = lambda n: [s.split(".")[1] for s in load_workbook(folder / f"{n}.xlsx").sheetnames if "." in s]
-    assert sheets("受注登録") == ["業務ルール", "データ項目の辞書"] and sheets("在庫引当") == ["業務ルール"] and sheets("共通") == ["復元していない所"]
+    assert sheets("受注登録") == ["業務ルール", "データ項目の辞書"] and sheets("共通") == ["復元していない所"]
+    assert sheets("在庫引当") == ["業務ルール", "復元していない所"]   # 移さないと決めた資産も業務のファイルに出る
     page = one(out, "DOC-R05", "html").read_text(encoding="utf-8")
     assert "受注登録.xlsx" in page and "共通.xlsx" in page
     assert render.check(root, out) == [] and res["orphans"] == []

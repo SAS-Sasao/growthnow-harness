@@ -537,3 +537,27 @@ def test_データ移行は有が既定_無は理由を決定の記録に残す(
     got = case_check(tmp_path / "f", "project_type: migration\ndata_migration: 無\n"
                      "scopes: [{area: 受注, type: マイグレ, data_migration: 有, basis: [RFP-001]}]\n", dc)
     assert [i["code"] for i in got] == ["Q3"] and "有のまとまり" in got[0]["msg"]
+
+
+def test_テーラリングで作らない文書の欠けは言わず_原本の誤りは_Q4(tmp_path):
+    from test_plan_docs import MIG
+    plan = {R("plan.yaml"): "schedule:\n  - {task: 要件定義, start: 2027-01-05, end: 2027-02-26}\n"}
+
+    def run(name, project, files=None):
+        (tmp_path / name).mkdir()
+        root = make(tmp_path / name, {**OK_REQ, **plan, "project.yaml": project, **(files or {})})
+        return spec_check.run(root, None, False).items
+    std = "project: {business: main, project_type: standard}\n"
+    got = {i["code"].split(".")[0] for i in run("a", std)}
+    assert {"Z1", "Z3"} <= got
+    tail = {"docs/00-project/tailoring.yaml": "items:\n  - {doc: DOC-P03, create: 作成しない, reason: 移行が無い}\n"
+                                              "  - {doc: DOC-T01, create: ほかで代える}\n"}
+    items = run("b", std, tail)
+    got = {i["code"] for i in items}
+    assert not {c for c in got if c.split(".")[0] in ("Z1", "Z3")}
+    assert [(i["code"], i["priority"], "DOC-T01" in i["msg"]) for i in items if i["code"] == "Q4"] == [("Q4", "中", True)]
+    # データ移行が無の案件: 移行計画書は切り替えと切り戻しの記載事項だけを見る
+    part = {R("migration-plan.yaml"): yaml.safe_dump({"cutover": MIG["cutover"], "fallback": MIG["fallback"]}, allow_unicode=True)}
+    none = "project: {business: main, project_type: standard, data_migration: 無}\n"
+    assert not [i for i in run("c", none, part) if i["code"].split(".")[0] == "Z3"]
+    assert [i for i in run("d", std, part) if i["code"] == "Z3"]

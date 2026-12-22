@@ -473,3 +473,42 @@ def test_Pages_に出さない文書は_下線の名前で作り_公開する頁
     site = tmp_path / "_site"
     build_pages.build(out, [], site)
     assert not list(site.rglob("_DOC-R01_*")) and list(site.rglob("DOC-R02_*.html"))
+
+
+def test_作成しない文書は作らず_一覧に行と理由を残し_check_も止まらない(tmp_path):
+    root = make(tmp_path, LINKED)
+    out = root / "deliverables"
+    render.render(root, out)
+    assert sorted(out.rglob("DOC-R01_*.html"))
+    tailoring(root, "items:\n  - {doc: DOC-R01, create: ほかで代える, reason: 発注元の業務の説明書を使う}\n")
+    res = render.render(root, out)
+    assert not res["errors"] and res["orphans"] == []
+    assert not [p for p in out.rglob("*DOC-R01_*") if "_review" not in p.parts]   # 前に作ったものも消える（人が使うレビュー指摘表の雛形は残す）
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    row = idx[idx.index('id="id-DOC-R01"'):].split("</tbody>")[0]
+    assert "ほかで代える" in row and "発注元の業務の説明書を使う" in row and "未着手" not in row
+    for p in out.rglob("*.html"):
+        assert not re.findall(r'href="[^"]*DOC-R01_', p.read_text(encoding="utf-8")), p.name
+    assert render.check(root, out) == []
+
+
+def test_データ移行が無なら移行計画書は切り替えの章だけで_スライドも同じ節(tmp_path):
+    import render_slides as rs
+    from pptx import Presentation
+    from test_plan_docs import MIG
+    files = {**FILES, "docs/01-requirements/04-plan/migration-plan.yaml": yaml.safe_dump(MIG, allow_unicode=True, sort_keys=False)}
+    root = make(tmp_path, files, word=False)
+    (root / "project.yaml").write_text("project: {name: 試しの案件, business: main, project_type: standard, data_migration: 無}\n",
+                                       encoding="utf-8")
+    out = root / "deliverables"
+    res = render.render(root, out, office_fit="off")
+    assert not [e for e in res["errors"] if "DOC-P03" in e], res["errors"]
+    page = one(out, "DOC-P03", "html").read_text(encoding="utf-8")
+    heads = [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<h[234][^>]*>(.*?)</h[234]>", page)]
+    assert {"3.切り替え・切り戻し", "3-1-1切り替えの手順と日程", "3-1-2切り戻し"} <= set(heads), heads
+    assert not [h for h in heads if h.startswith(("1.", "2.", "4.", "5.")) or "移行リハーサル" in h], heads
+    deck = one(out, "DOC-P03", "pptx")
+    text = "\n".join(s.text_frame.text for sl in Presentation(str(deck)).slides for s in sl.shapes if s.has_text_frame)
+    assert "切り替えのタイムライン" in text and "移行リハーサル:" not in text and "データ移行:" not in text
+    assert res["slide_results"]["DOC-P03"]["missing"] == 0 and rs.read_stamp(deck)["sources"]
+    assert render.check(root, out) == []

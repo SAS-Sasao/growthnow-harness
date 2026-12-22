@@ -263,7 +263,7 @@ def expand(catalog: dict, parts: dict, srcs: dict) -> tuple[dict, dict, dict]:
     parts = dict(parts)
     for d in catalog.get("documents") or []:
         sp = d.get("split") if isinstance(d.get("split"), dict) else None
-        if not sp or d.get("status") == "廃止":
+        if not sp or d.get("status") == "廃止" or tailor.excluded(d):
             docs.append(d)
             continue
         row_parts = [str(x) for x in sp.get("rows") or []]

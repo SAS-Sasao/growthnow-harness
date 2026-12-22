@@ -11,4 +11,12 @@ rules:
   - {docs: [DOC-P04], pages: 出さない}                      # 提案書は提出の前に外に見せない
   - {when: {data_migration: 無}, docs: [DOC-D04, DOC-D10, DOC-D27, DOC-P07], create: 作成しない, reason: データ移行が無い}
   - {when: {data_migration: 無}, activities: [データの照合, 移行リハーサル], create: 作成しない, reason: データ移行が無い}
-  - {when: {data_migration: 無}, docs: [DOC-P03], only: [cutover, fallback], reason: データ移行が無いので切り替えと切り戻しの節だけ}
+  # parts: only で節を絞ったときに替える章の名前と冒頭の文（章の番号ごと）
+  - when: {data_migration: 無}
+    docs: [DOC-P03]
+    only: [cutover, fallback]
+    reason: データ移行が無いので切り替えと切り戻しの節だけ
+    parts:
+      "3":
+        name: 切り替え・切り戻し
+        lead: "切り替えの当日のタイムラインと判断の時刻、うまく行かないときに戻す条件と手順を示す。図で時刻の順と判断の時刻をつかみ、表で段ごとの担当と基準を確かめる。"

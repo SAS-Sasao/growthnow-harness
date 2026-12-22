@@ -15,7 +15,7 @@ CATALOG = """
 documents:
   - {id: DOC-X01, name: 成果物一覧, builtin: deliverables}
   - {id: DOC-P01, name: PJ 計画書}
-  - {id: DOC-P03, name: 移行計画書, parts: [{no: "1", sections: [policy]}, {no: "3", sections: [rehearsals, cutover, fallback]}]}
+  - {id: DOC-P03, name: 移行計画書, parts: [{part: "1", sections: [policy]}, {part: "3", sections: [rehearsals, cutover, fallback]}]}
   - {id: DOC-P04, name: 提案書}
   - {id: DOC-P06, name: 移行手順書}
   - {id: DOC-P07, name: 移行結果の報告書}
@@ -123,3 +123,15 @@ def test_原本の誤りと理由の無い値を指摘する(tmp_path):
     assert values(root)["DOC-P01"]["create"] == "作成する" and values(root)["DOC-P90"]["pages"] == "出さない"   # 誤りの値は効かせない
     p.write_text("items: [", encoding="utf-8")
     assert [(lv, c) for lv, c, _ in tailor.check(root, {})] == [("error", "Q4")]
+
+
+def test_節を絞る文書は章とスライドの枚だけ残す(tmp_path):
+    root = make(tmp_path, "{project_type: standard, data_migration: 無}")
+    cat, _ = render_forms.load_catalog(root)
+    p03 = next(d for d in cat["documents"] if d["id"] == "DOC-P03")
+    got = tailor.narrow(p03)
+    assert [(p["part"], p["sections"]) for p in got["parts"]] == [("3", ["cutover", "fallback"])]
+    assert len(p03["parts"]) == 2                                             # 目録は変えない
+    assert tailor.slide_variant(p03)["only"] == ["cutover", "fallback"]
+    other = next(d for d in cat["documents"] if d["id"] == "DOC-P01")
+    assert tailor.narrow(other) is other and tailor.slide_variant(other) is None

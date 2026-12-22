@@ -418,6 +418,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <ul>
+<li>作成しない・ほかで代える文書は、生成しない（前に作ったファイルは作り直しで消える。成果物一覧には行と理由が残る）。<code class="nw">spec_check</code> はその文書の原本の欠けを言わない。WBS にその文書の行があれば W8、内部管理の文書の行に客先の作業があっても W8</li>
+<li>移行計画書の節を絞る案件（<code class="nw">data_migration: 無</code>）は、切り替えと切り戻しの章・スライド・記載事項だけになる</li>
 <li>初期値の表は <code>templates/standards/tailoring-defaults.yaml</code>。テーラリングの原本が無い案件と、行の無い文書は初期値で扱う</li>
 <li>Pages の設定は、目録の文書の <code class="nw">pages:</code> が既定で、テーラリングの列が勝つ。目録の <code class="nw">audience: 社内</code>（見積の内訳 P90 など）は「出さない」で固定する</li>
 </ul>

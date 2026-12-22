@@ -1575,7 +1575,8 @@ def check_wbs(repo: "Repo", rep: Report):
     W2 抜けと食い違い（担当・成果物・予定の日付が無い・状況と実績が合わない・schedule と二重・フェーズの期間の外・フェーズの古い名前）/
     W3 Excel のチーム・担当者の呼び名が 8 字を超える（stakeholders.yaml の abbr に短い呼び名を書く）/
     W4 L1〜L5 の名前が長く、Excel の L6 の列を広げた（原本に短い名前 label を書く）/
-    W7 成果物の行の文書 ID・章の範囲が目録に無い / W8 作らない（廃止の）文書の行 / W9 作成が終わったのに生成したファイルが無い。
+    W7 成果物の行の文書 ID・章の範囲が目録に無い / W8 作らない文書（廃止・テーラリング）の行と内部管理の文書の客先の作業 /
+    W9 作成が終わったのに生成したファイルが無い。
     作業（L6）を既定で展開した後の作業ごとに見る（tools/wbs_sheet.py の check。Excel と同じ展開）。"""
     import wbs_sheet
     doc = repo.r("plan.yaml")
@@ -1971,6 +1972,7 @@ def check_tailoring(repo: "Repo", rep: Report):
     import tailor
     for level, code, msg in tailor.check(repo.root, repo.catalog or {}):
         (rep.err if level == "error" else rep.warn)(code, tailor.FILE, msg)
+    drop_excluded(repo, rep)
     out = repo.root / "deliverables"
     hidden = [str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
               if isinstance(d, dict) and not tailor.published(d) and not tailor.internal(d)]
@@ -1985,6 +1987,19 @@ def check_tailoring(repo: "Repo", rep: Report):
         if hits:
             rep.err("K5", f"deliverables/{p.relative_to(out).as_posix()}",
                     f"客先向けの文書に単金が出ている（{'・'.join(list(dict.fromkeys(hits))[:4])}）。原本の文を直して作り直す")
+
+
+# 文書を作らないと決めたときに外す、その文書の原本の欠けと中身の空きの番号
+MADE_BY = {"DOC-T01": ("Z1", "Z4"), "DOC-T02": ("Z2",), "DOC-P03": ("Z3",), "DOC-D04": ("Z5",), "DOC-I01": ("I1",), "DOC-I02": ("I2",)}
+
+
+def drop_excluded(repo: "Repo", rep: Report):
+    """テーラリングで作らない（作成しない・ほかで代える）文書の警告を外す（在る原本の誤り＝エラーは残す）。"""
+    import tailor
+    gone = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or [] if isinstance(d, dict) and tailor.excluded(d)}
+    codes = {c for did, cs in MADE_BY.items() if did in gone for c in cs}
+    if codes:
+        rep.items = [i for i in rep.items if not (i["level"] == "warn" and i["code"].split(".")[0] in codes)]
 
 
 if __name__ == "__main__":

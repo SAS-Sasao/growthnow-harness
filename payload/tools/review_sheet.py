@@ -43,6 +43,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import doc_layout as DL
 import doc_style as ST
+import tailor
 
 DOC_ID = "DOC-P15"
 FOLDER = "_review"
@@ -181,7 +182,7 @@ def is_target(d: dict) -> bool:
         return False
     if d.get("review") is not None:
         return bool(d["review"])
-    if d.get("builtin") or d.get("status") == "廃止" or d.get("audience") == "社内":
+    if d.get("builtin") or d.get("status") == "廃止" or d.get("audience") == "社内" or tailor.excluded(d):
         return False
     if re.fullmatch(r"DOC-[A-Z]\d{2}-.+", str(d["id"])):   # 様式違い（-DS・-IPA・-C1 …）
         return False

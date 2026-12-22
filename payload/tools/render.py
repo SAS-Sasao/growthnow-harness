@@ -2258,6 +2258,8 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
         rels = rels_of.get(did, [])
         if d.get("status"):
             status, approved = str(d["status"]), ""
+        elif tailor.excluded(d):   # 作らない文書は状態を持たない（作成の要否と理由の列で分かる）
+            status, approved = "", ""
         elif d.get("builtin") and (files or d.get("builtin") != "review"):
             status, approved = "作成中", ""
         elif not files:
@@ -2524,6 +2526,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     builtin = None
     review_doc = None   # レビュー指摘表（成果物ごとの Excel の台帳。tools/review_sheet.py。オーナー指摘 111）
     plan = []
+    trimmed: dict[str, dict] = {}   # テーラリングで節を絞る文書のスライドの作り方
     pages: dict[str, str] = {}
     base_data = diagrams.load_data(root)
     global DESIGN   # 設計の一覧と個別の設計書（tools/design_books.py。オーナー 2026-12-20）
@@ -2550,8 +2553,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         if d.get("builtin") == "review":
             review_doc = d
             continue
-        if not rels or d.get("status") == "廃止":
+        if not rels or d.get("status") == "廃止" or tailor.excluded(d):   # テーラリングで作らない文書は作らない（一覧には行と理由が残る）
             continue
+        if tailor.only(d):   # 作る節だけの章にする。スライドは同じ節の枚だけ（tools/tailor.py の slide_variant）
+            trimmed[d["id"]] = tailor.slide_variant(d)
+            d = tailor.narrow(d)
         ver, _, _ = doc_version(root, d, rels)
         folder = place(d)
         stem = f"{folder}/{file_stem(d, ver)}" if folder else file_stem(d, ver)
@@ -2707,7 +2713,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             if mp is None:
                 errors.append(f"{d['id']}: formats に pptx があるが、templates/slides/ に document.id が {d['id']} の対応表が無い")
             elif slides == "plan":
-                slide_plan.append((d["id"], name, mp, SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else None))
+                slide_plan.append((d["id"], name, mp, SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])))
                 slide_revs[d["id"]] = render_forms.REVISIONS
                 files.append(name)
             else:
@@ -2715,7 +2721,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                 lib.FRONT[d["id"]] = {"revisions": render_forms.REVISIONS,   # 改版履歴の枚（HTML・Excel と同じ行）
                                       "catalog": catalog}   # この文書について・位置づけは、サブシステムごとに分けた版を含む目録で作る
                 old_p = out / name
-                variant = SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else None   # サブシステムごとに分けた版
+                variant = SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])   # サブシステムごとに分けた版・節を絞る版
                 if old_p.exists() and not lib.stale_reasons(root, old_p, mp, revisions=render_forms.REVISIONS, strict=True, variant=variant,
                                                             catalog=catalog):
                     files.append(name)   # 原本・生成器が作った時のまま。作り直さない（バイナリの差分を出さない）
@@ -2825,12 +2831,13 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             continue
         m_ = yaml.safe_load(mp.read_text(encoding="utf-8")) or {}
         ids = {str(x.get("id")) for x in catalog.get("documents") or []}
+        skipped = {str(x.get("id")) for x in catalog.get("documents") or [] if tailor.excluded(x)}
         for c in m_.get("checklists") or []:
             if not c.get("owner"):
                 continue
             if c["owner"] not in ids:
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が目録に無い")
-            elif rels_of.get(c["owner"]) and not made.get(c["owner"]):   # 原本はあるのに作れていない（元の YAML がまだ無い「未着手」は対象外）
+            elif rels_of.get(c["owner"]) and not made.get(c["owner"]) and c["owner"] not in skipped:   # 原本はあるのに作れていない（元の YAML がまだ無い「未着手」は対象外）
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が作られていない")
     return {"documents": [(d["id"], fs) for d, fs in written], "sources": rels_of, "no_meta": sorted(no_meta), "orphans": orphans,
             "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "catalog": catalog,

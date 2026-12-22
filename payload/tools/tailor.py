@@ -84,7 +84,7 @@ def _match(rule: dict, project: dict) -> bool:
 
 def initial(key: str, name: str, project: dict, tbl: dict, internal: bool = False) -> dict:
     """初期値。key は docs か activities。"""
-    out = {"create": "作成する", "show": "顧客提示", "pages": "", "reason": "", "decided_on": "", "only": []}
+    out = {"create": "作成する", "show": "顧客提示", "pages": "", "reason": "", "decided_on": "", "only": [], "parts": {}}
     out.update({k: v for k, v in (tbl.get("base") or {}).items() if k in out})
     if internal:
         out["show"] = "内部管理"
@@ -115,6 +115,7 @@ def effective(d: dict, project: dict, tbl: dict, mine: dict | None) -> dict:
     if internal(d):
         out["pages"] = "出さない"
     out["pages"] = out["pages"] if out["pages"] in PAGES else "出す"
+    out["parts"] = base["parts"] if out["only"] == base["only"] else {}   # 章の名前の差し替えは、初期値と同じ節に絞るときだけ
     out["initial"] = base["create"]
     out["initial_reason"] = base["reason"]
     return out
@@ -146,6 +147,33 @@ def published(d: dict) -> bool:
 
 def only(d: dict) -> list[str]:
     return list(info(d).get("only") or [])
+
+
+def narrow(d: dict) -> dict:
+    """only（作る節）のある文書は、その節を持つ章だけにした写しを返す（章の番号はそのまま）。無ければ d のまま。"""
+    keep = set(only(d))
+    if not keep:
+        return d
+    names = info(d).get("parts") or {}
+    parts = []
+    for p in d.get("parts") or []:
+        have = [x for x in p.get("sections") or [] if x in keep]
+        if have:
+            parts.append({**p, "sections": have, **(names.get(str(p.get("part"))) or {})})
+    return {**d, "parts": parts}
+
+
+def slide_variant(d: dict) -> dict | None:
+    """only のある文書のスライドの作り方（render_slides.build の variant）。narrow する前の d を渡す。無ければ None。
+    節（対応表の part）が only に無い枚を除き、その枚が受け持つ記載事項は、理由つきの対象外にする。"""
+    keep = only(d)
+    if not keep:
+        return None
+    names = info(d).get("parts") or {}
+    rename = {str(p.get("name")): str(names[str(p.get("part"))]["name"]) for p in d.get("parts") or []
+              if (names.get(str(p.get("part"))) or {}).get("name")}
+    return {"key": f"{d['id']}:only:{','.join(keep)}", "doc": {}, "view": None, "reads": [], "skip": [], "prepend": [], "append": [],
+            "only": keep, "rename": rename, "reason": info(d).get("reason") or "テーラリングで作らない節", "doc_names": {}}
 
 
 def activity_rows(root: pathlib.Path) -> list[dict]:

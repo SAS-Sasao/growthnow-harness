@@ -1,8 +1,11 @@
 """汎用版の側の「始める前に main の最新を取り込む」（インフラ・ルートの Skill、管理コマンドの知らせ、同期の PR の案内）。"""
 from __future__ import annotations
 
+import json
+import os
 import pathlib
 import subprocess
+import sys
 
 import harness_lib as hl
 import sync_projects
@@ -14,6 +17,20 @@ def test_アプリとインフラで同じ中身を配る():
     for rel in (".claude/rules/git-start.md", ".claude/hooks/check_fresh.py"):
         assert (ROOT / "payload" / rel).read_bytes() == (ROOT / "payload-infra" / rel).read_bytes(), rel
     assert "check_fresh.py" in (ROOT / "payload-infra/.claude/settings.json").read_text(encoding="utf-8")
+
+
+def test_インフラの_hook_も任意のコマンドが走る_fetch_を止める():
+    def decision(cmd: str) -> str:
+        inp = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": cmd}}
+        p = subprocess.run([sys.executable, str(ROOT / "payload-infra/.claude/hooks/guard_bash.py")], input=json.dumps(inp),
+                           capture_output=True, text=True, env=dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT / "payload-infra")))
+        assert p.returncode == 0, p.stderr
+        return json.loads(p.stdout)["hookSpecificOutput"]["permissionDecision"] if p.stdout.strip() else "allow"
+
+    for cmd in ("git fetch --upload-pack=x origin", "git pull -u x", "git -c a=b fetch", "git fetch --receive-pack=x"):
+        assert decision(cmd) == "deny", cmd
+    for cmd in ("git fetch origin", "git pull --ff-only origin main", "git push -u origin chore/x"):
+        assert decision(cmd) == "allow", cmd
 
 
 def test_インフラとルートのSkillに始める前の段がある():

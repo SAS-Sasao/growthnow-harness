@@ -387,6 +387,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td><div class="cw xl">作業の前の取り込みで確認の問いが出ないよう、<code class="nw">git fetch</code>・<code class="nw">git pull --ff-only</code>・<code class="nw">git merge origin/main</code> の 3 つを <code class="nw">settings.json</code> の許可に足した（アプリとインフラ。オーナー承認）</div></td>
 </tr>
 <tr>
+<td>hook</td>
+<td><div class="cw xl">許可した <code class="nw">git fetch</code>・<code class="nw">git pull</code> に、任意のコマンドが走る指定（<code class="nw">--upload-pack</code>・<code class="nw">-u</code>・<code class="nw">--receive-pack</code>・<code class="nw">-c</code>・<code class="nw">--config</code>）が付いていたら <code class="nw">guard_bash.py</code> で止める（アプリとインフラ）</div></td>
+</tr>
+<tr>
 <td>汎用版</td>
 <td><div class="cw xl">ルートの <code class="nw">CLAUDE.md</code>・<code class="nw">new-project</code>・<code class="nw">sync-projects</code> に同じ決まりを書いた。<code class="nw">sync_projects.py</code>・<code class="nw">new_project.py</code> は、手元の版が遅れていれば知らせる</div></td>
 </tr>

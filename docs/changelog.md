@@ -38,6 +38,7 @@
 | hook | `check_fresh.py` を足し、`SessionStart` で回す。手元の `main` が `origin/main` より遅れていれば 1 行で知らせる。取得は 5 秒で打ち切り、失敗しても止めない。pull はしない |
 | 同期 | 案件の `CLAUDE.md` が `@.claude/HARNESS.md` を読み込んでいなければ、同期の PR の本文に足し方を出す |
 | 許可 | 作業の前の取り込みで確認の問いが出ないよう、`git fetch`・`git pull --ff-only`・`git merge origin/main` の 3 つを `settings.json` の許可に足した（アプリとインフラ。オーナー承認） |
+| hook | 許可した `git fetch`・`git pull` に、任意のコマンドが走る指定（`--upload-pack`・`-u`・`--receive-pack`・`-c`・`--config`）が付いていたら `guard_bash.py` で止める（アプリとインフラ） |
 | 汎用版 | ルートの `CLAUDE.md`・`new-project`・`sync-projects` に同じ決まりを書いた。`sync_projects.py`・`new_project.py` は、手元の版が遅れていれば知らせる |
 
 ## 0.4.15 の詳細

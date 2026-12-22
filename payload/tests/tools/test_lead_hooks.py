@@ -60,7 +60,7 @@ PASSED = [
     "git status", "git tag --list --sort=-v:refname", "git tag -l", "git tag --list 'spec/v*'", "git tag -n",
     "git tag --sort=-v:refname 2>/dev/null", "git tag --no-merged main", "gh pr list", "gh pr checks 3",
     "gh pr create --draft --fill", "git checkout -b lead/records", "git switch -c feat/x", "git push -u origin feat/x",
-    "gh workflow run poc-deploy", "gh run rerun 1 --failed", "gh run cancel 1", "gh issue edit 3 --add-label loop:run",
+    "gh workflow run poc-deploy", "gh run rerun 1 --failed", "gh issue edit 3 --add-label loop:run",
     "uv run python tools/lead_merge.py 3", "uv run python tools/spec_check.py 2>&1 | tail -3",
     "gh api repos/o/r/pulls/3/files --paginate", "echo x > .claude/state/tmp/a.txt", "rm -rf .claude/state/tmp/a",
     "git push origin lead/records", "git fetch origin", "git pull --ff-only origin main",
@@ -308,4 +308,23 @@ def test_tools_の外は走らせない(project, cmd):
     "uv run python -mpytest tests/unit", "uv run playwright install chromium", "uv sync", "uv run --frozen python tools/x.py",
 ])
 def test_tools_の道具と_tests_の_pytest_は通す(project, cmd):
+    assert bash(cmd, root=project) == "allow", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "gh workflow disable ci.yml", "gh workflow enable 3", "gh run delete 1", "gh run cancel 1", "gh label delete x --yes",
+    "gh cache delete --all", "gh secret set X -b y", "gh secret list", "gh variable set USAGE_PAGES --body off",
+    "gh -R o/r variable delete X", "gh --repo=o/r run cancel 1", "bash -c 'gh secret delete X'",
+    "uv run --with evil pytest", "uv run --with=x python tools/spec_check.py", "uv run --with-requirements a.txt pytest",
+    "VIRTUAL_ENV=.claude/state/tmp/v uv run pytest", "env VIRTUAL_ENV=x uv run python tools/spec_check.py",
+    "uvx ruff", "uv tool run ruff",
+])
+def test_設定や記録を変える_gh_と_外の道具を足す形は止める(project, cmd):
+    assert bash(cmd, root=project) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "gh workflow list", "gh workflow view ci.yml", "gh run list", "gh run view 1 --log-failed", "gh label list", "gh cache list",
+])
+def test_設定や記録を読むだけの_gh_は通す(project, cmd):
     assert bash(cmd, root=project) == "allow", cmd

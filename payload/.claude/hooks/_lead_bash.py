@@ -10,17 +10,20 @@ import subprocess
 
 SHELLS = ("bash", "sh", "zsh")
 PUSH_VALUE = ("-o", "--push-option", "--receive-pack", "--exec", "--repo")
-RUNNERS = ("uv", "pytest", "python", "python3")
+RUNNERS = ("uv", "uvx", "pytest", "python", "python3")
 SIGNALS = (".claude/state/lead/active", ".claude/state/lead/stop")   # 人がいない印と、止める合図
 REMOVERS = ("rm", "mv", "unlink", "truncate", "shred")
 PYTEST_VALUE = ("-k", "-m", "-W", "-n", "-r", "--maxfail", "--tb", "--durations", "--junitxml")
 PYTEST_DENIED = ("-p", "-c", "-o", "--rootdir", "--confcutdir", "--override-ini", "--pyargs")   # 回る中身を変える
 UV_VALUE = ("--with", "--with-editable", "--with-requirements", "--python", "-p", "--extra", "--group", "--env-file",
             "--directory", "--project", "--package", "--index", "--python-preference", "--color")
-UV_DENIED = ("--env-file", "--directory", "--project")             # 走る中身の場所を変える uv run の指定
-CODE_ENV = ("PYTHON", "PYTEST", "UV_")                                 # 走る中身を変える環境の指定の頭
+UV_DENIED = ("--env-file", "--directory", "--project", "--with")   # 走る中身や場所を変える uv run の指定
+CODE_ENV = ("PYTHON", "PYTEST", "UV_", "VIRTUAL_ENV=")                                 # 走る中身を変える環境の指定の頭
 GH_COMMANDS = ("pr", "issue", "run", "workflow", "repo", "api", "release", "label", "search", "status", "auth", "secret",
                "variable", "cache", "ruleset", "browse", "help", "version")   # これ以外は別名・拡張として止める
+GH_SETTINGS = ("secret", "variable")
+GH_CHANGES = (("workflow", "disable"), ("workflow", "enable"), ("run", "delete"), ("run", "cancel"),
+              ("label", "delete"), ("cache", "delete"))
 
 
 def segments(cmd: str) -> list[list[str]]:
@@ -296,7 +299,7 @@ def command_reason(words: list[str], where, root: pathlib.Path) -> str | None:
 
 
 def gh_reason(cmd: str) -> str | None:
-    """gh の別名・拡張と、承認者の名前のコメントが付く形。"""
+    """gh の別名・拡張、リポジトリと CI の設定や記録を変える形、承認者の名前のコメントが付く形。"""
     for _, words in expand(cmd):
         if words[0].rpartition("/")[2] != "gh":
             continue
@@ -309,6 +312,8 @@ def gh_reason(cmd: str) -> str | None:
                 names.append(a)
         if names and names[0] not in GH_COMMANDS:
             return f"gh {names[0]} は使わない（別名と拡張は中身が分からない）"
+        if names and (names[0] in GH_SETTINGS or tuple(names) in GH_CHANGES):
+            return f"gh {' '.join(names[:1] if names[0] in GH_SETTINGS else names)} は使わない（リポジトリと CI の設定・記録は人が変える）"
         if names[:1] in (["pr"], ["issue"]) and names[1:] and names[1] in ("reopen", "close", "review", "merge"):
             if any(re.match(r"-[cbF]|--comment|--body", w) for w in words[1:]):
                 return f"gh {' '.join(names)} にコメントや本文を付けない"
@@ -351,8 +356,12 @@ def run_targets(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
         if bad := [e.split("=")[0] for e in env if e.startswith(CODE_ENV)]:
             return f"{bad[0]} を付けて走らせない"
         inner = words
+        if head == "uvx":
+            return "uvx は使わない（外の道具を取ってきて走らせる）"
         if head == "uv":
             opts, sub, inner = uv_command(words)
+            if sub == "tool":
+                return "uv tool は使わない（外の道具を取ってきて走らせる）"
             if sub != "run":
                 continue
             if bad := [o for o in opts if o.startswith(UV_DENIED)]:

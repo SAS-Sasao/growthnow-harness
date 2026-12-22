@@ -4,6 +4,8 @@
 /docs/01-requirements/shared/glossary.yaml @SAS-Sasao
 # 決定の記録 → PM
 /docs/00-project/decisions.yaml           @SAS-Sasao
+# 案件リードの権限の案件の値 → PM
+/docs/00-project/lead-policy.yaml         @SAS-Sasao
 # 設計書・技術スタックの確定 → 設計の担当
 /docs/02-design/                          @SAS-Sasao
 # 受け入れの条件とその細部 → PM と業務の担当

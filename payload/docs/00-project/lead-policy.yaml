@@ -1,0 +1,11 @@
+# 案件リードの、この案件の値。PM が直す（CODEOWNERS）。案件リードは書けない。
+# 既定と固定の行は templates/standards/lead-authority.yaml（汎用版が持つ）。合わせた表は uv run python tools/lead_authority.py show
+#
+# 書くのは段を変える行だけ。固定の行は下げられない（上げるのはできる）。
+# 例:
+#   approvers: [owner-login]        # 受け箱に答えてよい GitHub のアカウント（ボットは不可）
+#   ops:
+#     W12: {level: notify, reason: CI 合格なら main へマージしてよい}
+#   limits: {cost_usd: 20}
+approvers: []
+ops: {}

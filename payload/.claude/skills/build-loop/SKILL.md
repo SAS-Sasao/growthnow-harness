@@ -20,7 +20,7 @@ model: opus
 
 ## 0. 実行のモード
 
-- 手元: `/pj` から渡された答えか、`.claude/skills/pj/references/qa.md` の Q&A（Q2 は「実装まで」で固定）
+- 手元: `/pj` から渡された答えか、`.claude/skills/lead/references/qa.md` の Q&A（Q2 は「実装まで」で固定）
 - Actions: Issue の本文の項目（入口・対象・上限）を読む。足りなければ聞かずに止め、`loop:blocked` を付けて足りない項目を書く
 - 実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-build.yaml` に、Issue・feature・`read_versions.spec`・`answers.deploy` を書く
 

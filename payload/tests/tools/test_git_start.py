@@ -107,3 +107,13 @@ def test_作業を始めるSkillは最初に最新を取り込む():
     for word in ("git fetch origin", "git pull --ff-only", "git merge origin/main", "--no-track origin/main"):
         assert word in rule
     assert "git-start.md" in (ROOT / ".claude/HARNESS.md").read_text(encoding="utf-8")
+
+
+def test_案件リードの記録は作業中の変更に数えない():
+    """リードの記録は tick のたびに変わる。数えると 2 回目の tick から取り込みで止まる。"""
+    rule = (ROOT / ".claude/rules/git-start.md").read_text(encoding="utf-8")
+    lead = (ROOT / ".claude/skills/lead/SKILL.md").read_text(encoding="utf-8")
+    for text in (rule, lead):
+        assert "docs/00-project/runs/*-lead.yaml" in text and ".claude/state/lead/" in text and "作業中の変更に数えない" in text
+        assert "`docs/00-project/runs/`" not in text.split("作業中の変更に数えない")[0].splitlines()[-1], "runs/ を丸ごと除かない"
+    assert "git-start.md" in lead

@@ -4,6 +4,7 @@
 
 | 版 | 日付 | PR | 変更の概要 |
 |---|---|---|---|
+| 0.6.0 | 2026-12-23 | — | 案件リード（人がいない間も判断して進める統括）を足した。開くと今やるべきことが出て「進めて」で対応する。権限の表と守り、回し方の道具、Skill `/lead`、レビューの段上げ（下の「0.6.0 の詳細」） |
 | 0.5.1 | 2026-12-23 | — | PJ 管理の道具。問合せの振り分け（回答の要る時期・回答する側。内部の問合せは社内用の別ファイル。複数シートの取り込み）・フェーズ完了の確認と台帳（DOC-P16）・移行手順書（DOC-P06）（下の「0.5.1 の詳細」） |
 | 0.5.0 | 2026-12-22 | — | PJ 管理の土台を足した。案件種別・`scopes`・`data_migration` の持ち方と検査（Q1〜Q3）・テーラリングの原本と道具・テーラリングの生成と検査と WBS（W8）への反映（下の「0.5.0 の詳細」） |
 | 0.4.18 | 2026-12-23 | — | 文書ごとの空の見本（雛形集）と、それを目録・原本の形・render の仕組みから作る道具 `tools/blank_templates.py` を足した（下の「0.4.18 の詳細」） |
@@ -30,6 +31,28 @@
 | 0.2.2 | 2026-12-19 | #3 | 自前の様式の文書（PJ 計画書・業務要件・システム要件・基本設計書）を Word から PowerPoint にした。名前が主で ID は従、人は呼び名、YAML を人が読む面に出さない。想定の画面一覧、状態遷移の条件分岐、縦の全体業務フロー（Excel）、成果物一覧の記載概要、部分の凍結を足した |
 | 0.2.1 | 2026-12-19 | #2 | README を足し、見た目の検査の誤検出を直した |
 | 0.2.0 | 2026-12-19 | #1 | 汎用版 0.2.0。作成・同期のコマンド、入口 `/pj`、技術選定とインフラのチーム、文書の様式 |
+
+## 0.6.0 の詳細
+
+案件のリポジトリのメインのセッションに「案件リード」を置いた。使い方は[案件リード](./guide-lead.md)。
+
+- **権限の表**: 既定は `templates/standards/lead-authority.yaml`（汎用版が持つ）、案件の値は `docs/00-project/lead-policy.yaml`。操作を「自分で決めて進める」「決めて進め記録して知らせる」「人を待つ」の 3 段に分け、固定の行は案件で下げられない。`tools/lead_authority.py`（show・check・verify）
+- **守り**: 人がいない間（`GROWTHNOW_LEAD=1`、または `.claude/state/lead/active` がある）だけ、「人を待つ」の操作を hooks で止める（`guard_bash`・`guard_write`・新しい `guard_mcp`）。担当（Subagent）にも当てる。終わるときは `stop_check` が記録と権限の表の合い方を確かめる。人と話しているふつうのセッションは今までどおり。コマンドの文字列で見分けるため漏れは残る
+- **記録と開いたときの表示**: 案件を開くと、`tools/lead_brief.py` がモデルを使わずに 15 行までの「今やるべきこと」を出す（人がお願いされることと、リードが進めること）。前の 6 行の状態の行はこの表示の中に入る。検査が 20 秒で終わらない案件では「未取得」か前の値を出し、`lead_brief.py refresh` で作り直す。判断の記録・受け箱・案件の値（`lead-policy.yaml`）の雛形と、`CODEOWNERS` の 1 行を足した。受け箱に答えとして取り込むのは、承認者の PR のコメントだけ
+- **HARNESS.md に頼らない形**: 古い `CLAUDE.md` の案件は HARNESS.md を読み込まないので、表示の最後の行で「『進めて』と言えば、このセッションが案件リードとして対応する」を必ず出す。手元が origin/main より遅れていれば 2 行目で知らせる
+- **回し方**: `tools/lead_run.py` が `claude -p` を tick ごとに回し（tick の前に main の最新を早送りで取り込む）、時間・費用（定価の換算）・失敗の回数・止められた回数・返事待ちの連続・契約の上限の知らせ・人の合図で、モデルの外から止める。分けていない作業の木では始めず、権限の確かめを飛ばす引数は渡せない。`tools/lead_merge.py` は、段・CI の結果・レビュー合格の記録・触ったファイルを確かめてからマージする（表と案件の値は既定の枝の中身を読む）。`--max-ticks` で tick の回数も限れる
+- **Skill `/lead`（opus）**: 進める・始める（Q&A）・任せる・tick・戻り・止める。呼ぶ順の表と Q&A は `.claude/skills/lead/references/` に移した。`/pj` は互換の入口として残し、中身は `/lead 始める` を呼ぶ
+- **レビューの段上げ**: 「直し 1 回」を、同じモデル 1 回 → opus 2 回 → fable 1 回 → 方針の見直し（`agent-models.yaml` の `escalation.review`、HARNESS「レビューの段上げ」）にした
+- **答えと合格の出どころ**: 人がいない間に増えた答えは、承認者の PR のコメントを GitHub から読み直して確かめる（`lead_authority.py verify` と、`lead_run.py` の tick の後）。main へのマージには承認者の合格（Approve か「レビュー合格 <head>」のコメント）が要る。`decisions.yaml` は人を待つファイルにした。案件リードは PR と Issue にコメントしない
+- **main を進める書き方**: `HEAD:refs/heads/main`、main へ切り替えてからの merge と push、引数なしの push も、今の枝まで解いて止める
+- **対話で任せるときの抜け道**: `gh` の別名と拡張、コメントや本文が付く `gh pr`・`gh issue` の形、設定を差し込んだ `git push`（`-c`・`GIT_CONFIG`）、環境を差し込んだ pytest・python、`python -c` を止める。python で走らせてよいのは `tools/` の道具と `tests/` の pytest だけ。`uv run --with`・`uvx`・`VIRTUAL_ENV=`・`PATH=` の差し替えと、`gh` の設定や記録を変える形（secret・variable・workflow の disable と enable・run の delete と cancel・label と cache の delete）も止める
+- **main の取り込み（0.4.17）との合わせ**: 案件リードの記録の変更は、作業中の変更に数えない（`git-start.md`。インフラの案件にも同じ 1 行）。開いたときの main の遅れは `check_fresh.py` がある案件では 1 回だけ出る
+- **インフラの案件の許可**: `git switch -c` を足す（main を取り込んだ後にブランチを切る所で確認の問いが出ない）。案件リードは、手元の main を作り直す・消す形（`git switch -C main` など）を止める
+- **作業中の変更を捨てる操作を止める（アプリとインフラ。いつも）**: `git switch`・`git checkout` の `--discard-changes`・`-f`、`git checkout -- <パス>`・`git checkout .`、`git restore`（`--staged` だけは通す）、`git clean -f`、`git reset --hard`。人が手で行う
+- **PJ 管理（0.5.0・0.5.1）との合わせ**: 案件リードは、フェーズの承認（`phase_close.py approve`）とテーラリングの確定（`tailor.py set`・`init --force`）を打たない。承認の材料をそろえる `check` は通す
+- **同期の案内**: 同期の PR の本文に、同期で入らないもの（`CODEOWNERS` の 1 行・`lead-policy.yaml`・`CLAUDE.md` の `@.claude/HARNESS.md`・記録の枝）を出す
+- **読むだけの git tag**: `git tag --list 'spec/v*'` などは、人のセッションでもリードでも止めない（前は `spec/v` を含むと止まった）
+- **試し**: 試しの案件の写し（GitHub に向けない）で `claude -p` の tick を 2 回回した（定価の換算 0.74 USD）。守りの拒否と最後の行を確かめた。記録の PR・コメントの取り込み・マージは実際の GitHub では確かめていない
 
 ## 0.5.1 の詳細
 

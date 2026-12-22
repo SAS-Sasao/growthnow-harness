@@ -136,6 +136,28 @@ def summary(plan: dict, repo: str) -> str:
     return "\n".join(lines)
 
 
+def hints(plan: dict, project: pathlib.Path) -> str:
+    """同期では入らないもの（template のファイル）の案内。案件の今の中身を見て、当たるものだけを出す。"""
+    if plan["payload"] != "app" or not (plan["pdir"] / ".claude/skills/lead/SKILL.md").is_file():
+        return ""
+
+    def text(rel: str) -> str:
+        p = project / rel
+        return p.read_text(encoding="utf-8") if p.is_file() else ""
+
+    out = []
+    if "lead-policy.yaml" not in text(".github/CODEOWNERS"):
+        out.append("- `.github/CODEOWNERS` に `/docs/00-project/lead-policy.yaml @{PM のアカウント}` を足す（案件リードの権限の値を守る）")
+    if not (project / "docs/00-project/lead-policy.yaml").is_file():
+        out.append("- 案件リードの権限を変える案件だけ、`docs/00-project/lead-policy.yaml` を置く"
+                   "（例: main へのマージを CI 合格なら任せる `W12: notify`。受け箱に PR のコメントで答えるなら `approvers`）。"
+                   "無ければ既定（main へのマージは人を待つ）")
+    if ".claude/skills/lead/SKILL.md" in plan["actions"]["add"]:
+        out.append("- 案件リードは判断の記録と受け箱を枝 `lead/records` に積み、ドラフトの PR を 1 本開いたままにする。"
+                   "読んだらマージする。枝の保護や自動の削除がある案件は、この枝を外す")
+    return "\n### 同期で入らないもの（人が足す）\n" + "\n".join(out) + "\n" if out else ""
+
+
 def changed(plan: dict) -> bool:
     a = plan["actions"]
     return bool(a["add"] or a["update"] or a["delete"] or a["conflict"]) or \
@@ -194,7 +216,7 @@ def rerender(project: pathlib.Path, version: str) -> str:
 
 def sync_one(harness: pathlib.Path, project: pathlib.Path, repo: str, dry_run: bool, no_pr: bool) -> str:
     plan = compute(harness, project)
-    text = summary(plan, repo) + import_note(project)
+    text = summary(plan, repo) + import_note(project) + hints(plan, project)
     if dry_run:
         if needs_render(plan, project):
             text += "\n実行すると、当てた後に成果物を作り直して（render.py --office-fit off）同じブランチに足す"

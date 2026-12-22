@@ -5,6 +5,7 @@
 
 1. `git fetch origin`
 2. `git status --porcelain --untracked-files=no` に行がある（作業中の変更がある）ときは、pull・merge・ブランチの切り替えをせず、変更を人に見せて決めてもらう。変更は消さない・隠さない（`git stash`・`git checkout -- ファイル`・`git reset --hard` をしない）
+   - 案件リードの記録（`docs/00-project/lead/`・`docs/00-project/runs/*-lead.yaml`・`.claude/state/lead/`）の変更は、作業中の変更に数えない（ほかのチームの実行の記録は数える）
 3. 新しく始めるとき:
    - 手元が main なら `git pull --ff-only origin main`
    - 作業のブランチは、最新の origin/main から切る: `git switch -c <ブランチ> --no-track origin/main`

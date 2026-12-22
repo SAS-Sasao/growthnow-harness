@@ -21,7 +21,7 @@ model: opus
 
 ## 0. 実行のモード
 
-`/pj` から渡された答えがあれば使う。無ければ `.claude/skills/pj/references/qa.md` の Q&A を出す（Q2 は「要件定義まで」で固定）。実行の記録を `docs/00-project/runs/YYYYMMDD-HHMM-req.yaml` に書き、段の終わりごとに `stages` を足す。
+`/pj` から渡された答えがあれば使う。無ければ `.claude/skills/lead/references/qa.md` の Q&A を出す（Q2 は「要件定義まで」で固定）。実行の記録を `docs/00-project/runs/YYYYMMDD-HHMM-req.yaml` に書き、段の終わりごとに `stages` を足す。
 
 ## 1. 初回
 

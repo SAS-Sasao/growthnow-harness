@@ -1,0 +1,252 @@
+# 案件リードの権限の表。汎用版が持つ既定で、同期で上書きされる。案件で段を変えるときは docs/00-project/lead-policy.yaml に書く。
+#
+# 読むもの: tools/lead_authority.py（合わせる・調べる）→ hooks（guard_bash・guard_write・stop_check）・tools/lead_run.py・tools/lead_merge.py
+#
+# level: self = 自分で決めて進める / notify = 決めて進め、判断の記録（JD）と受け箱に残して知らせる / wait = 人を待つ（受け箱の「聞きたいこと」にする）
+# fixed: true の行は、案件の値で下げられない（上げるのはできる）
+# guard（wait の行は必ず 1 つ以上）:
+#   bash  … 人がいない間、このコマンド（正規表現）を止める
+#   write … 人がいない間、この場所（fnmatch）への書き込みを止める（担当にも当てる）
+#   tool  … この道具を通すときだけ行える（bash の形で直に打つのは、段に関わらず止める）
+#   mcp   … 外へ送る MCP の道具を止める（guard_mcp.py）
+#   stop  … 終わるときに lead_authority.py verify が確かめる（stop_check.py）
+#   note  … 機械では見分けない。どこで守るかを書く
+# コマンドの文字列で見分けるので漏れは残る。最後の守りは GitHub の側（枝の保護・CODEOWNERS・token の範囲）に置く
+levels:
+  self: 自分で決めて進める
+  notify: 決めて進め記録して知らせる
+  wait: 人を待つ
+
+ops:
+  # ── 自分で決めて進める ──
+  S01: {level: self, what: 次に回すチームと段を選ぶ（フェーズゲートの内側で）, why: 順は呼ぶ順の表で決まっている}
+  S02: {level: self, what: 担当を呼ぶ・並べる・指示を書く, why: 各チームの SKILL.md の段と担当}
+  S03: {level: self, what: 検査で落ちたら担当に直させ、3 回で段を上げる, why: HARNESS の担当のモデルと段上げ}
+  S04: {level: self, what: レビューの不合格を段上げの梯子どおりに直させる, why: 定義 5 章}
+  S05: {level: self, what: 作業の枝を切る・コミット・push・ドラフトの PR を出す・PR の本文を直す, why: 各チームがここまで出す}
+  S06: {level: self, what: 実行の記録・判断の記録・受け箱・.claude/state/lead/ を書く, why: 記録}
+  S07: {level: self, what: 長い処理を起動して見張る・止まった担当を 1 回だけ呼び直す, why: 止まったまま上限を使い切らない}
+  S08: {level: self, what: 落ちた CI の job を 1 回だけ回し直す（gh run rerun --failed）, why: 一時の失敗の切り分け}
+  S09: {level: self, what: 見かけの崩れを 1 回だけ直させる（visual-check）, why: HARNESS の終わり方}
+  S10: {level: self, what: 決まっていないことを問合せ・未決の候補として起こす, why: 推測で埋めない。客先に出すのは人}
+  S11: {level: self, what: 人の返事待ちの作業を後に回し、ほかの作業を先に進める, why: 待ちで止めない}
+  S12: {level: self, what: 利用量の記録（usage-report）を回す, why: 記録だけで中身を変えない}
+
+  # ── 決めて進め、記録して知らせる ──
+  N01: {level: notify, what: 決まりに既定の案がある選択をする, why: 既定の案で始め、人が覆せる形にする}
+  N02: {level: notify, what: 実装のループを起動する（凍結済みの feature の Issue に loop:run）, why: Actions の時間を使う}
+  N03: {level: notify, what: 作業の枝どうしの PR をマージする（main 以外。CI 合格・レビュー合格のときだけ）, why: 試しの案件の PR の形}
+  N04: {level: notify, what: 時間の上限を超えた Actions の実行を知らせる（取り消しの gh run cancel は人がする）, why: 止まったまま費用を使わない}
+  N05: {level: notify, what: PoC の反映（workflow poc-deploy。無料の枠の中）, why: PoC は自律で反映まで進めてよい}
+  N06: {level: notify, what: フェーズ完了の承認の材料をそろえる（pm-team）, why: 承認は人}
+  N07: {level: notify, what: 受け箱で人が答えたことを決定の記録に書き写す, why: DC は人が決めたことの書き写し}
+  N08: {level: notify, what: 汎用版への直しの候補を harness-feedback.yaml に足す, why: 汎用版を直すのは汎用版の PR}
+  N09: {level: notify, what: 担当の作業を捨てて方針を変えて作り直す（枝は残す）, why: 方針の見直し}
+  N10: {level: notify, what: 自分が開いたドラフトの PR を閉じる（作り直しで不要になったもの）, why: 自分の作業の片付け。枝は消さない}
+
+  # ── 人を待つ ──
+  W01:
+    level: wait
+    fixed: true
+    what: 設計の凍結（workflow spec-release・タグ spec/vN）
+    why: HARNESS の人のフェーズゲート
+    guard:
+      bash:
+        - 'gh\s+workflow\s+run\b[^;&|]*(?<![\w-])spec-release'
+        - 'git\s+push\b[^;&|]*\bspec/v'
+  W02:
+    level: wait
+    fixed: true
+    what: 要件のタグ（workflow req-release・タグ req/vN）とタグの作成
+    why: タグを打つのは人の判断
+    guard:
+      bash:
+        - 'gh\s+workflow\s+run\b[^;&|]*(?<![\w-])req-release'
+        - 'git\s+tag\s+(?!(-d\b|--delete\b))[^\s;&|<>]'          # 読むだけの tag は hooks が先に取り除く
+        - 'git\s+push\b[^;&|]*(--tags\b|refs/tags/|\breq/v)'
+  W03:
+    level: wait
+    fixed: true
+    what: 要件が足りないまま設計に進める
+    why: オーナーが「足りないまま進めて」と言ったときだけ
+    guard: {note: 設計チームの入口の確かめ（spec_check --ready design）で止まる。受け箱で人の答えを待つ}
+  W04:
+    level: wait
+    fixed: true
+    what: 受入の承認
+    why: HARNESS の人のフェーズゲート
+    guard:
+      bash: ['gh\s+pr\s+review\b[^;&|]*(--approve\b|\s-a\b)']
+  W05:
+    level: wait
+    fixed: true
+    what: 本番・AWS への反映（infra-apply・deploy の承認）
+    why: HARNESS の人のフェーズゲート
+    guard:
+      bash: ['gh\s+workflow\s+run\b[^;&|]*(?<![\w-])(infra-apply|deploy)\b']
+  W06:
+    level: wait
+    fixed: true
+    what: 客先へ出すもの（提案書の提出・問合せ一覧の送付・メール・Pages を「出す」に変える）
+    why: 外へ出たものは戻せない
+    guard:
+      mcp: true
+      bash: ['gh\s+release\s+create\b']
+  W07:
+    level: wait
+    fixed: true
+    what: 消す・強制 push・枝やタグの削除・自分が開いたもの以外の Issue と PR を閉じる
+    why: 取り返せない
+    guard:
+      tool: tools/lead_merge.py
+      bash:
+        - 'git\s+push\b[^;&|]*(\s--delete\b|\s-d\b|\s:\S)'
+        - 'git\s+branch\b[^;&|]*\s(-D|-d|--delete)\b'
+        - 'git\s+tag\s+(-d|--delete)\b'
+        - 'git\s+reset\b[^;&|]*--hard\b'
+        - 'git\s+clean\b'
+        - 'gh\s+(issue|pr)\s+(close|delete)\b'
+        - 'gh\s+release\s+delete\b'
+        - '\brm\s+(-\S+\s+)*(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)\b(?!\s+(\./)?\.claude/state/tmp/)'
+        - 'gh\s+api\b[^;&|]*(\s(-X|--method)[\s=]*[\x22\x27]?(?i:POST|PATCH|PUT|DELETE)\b|\s(-f|-F|--field|--raw-field|--input)\b)'
+  W08:
+    level: wait
+    fixed: true
+    what: 費用が出るもの（クラウドの資源・有料の契約やプランの変更・費用の上限を超えて続ける）
+    why: 費用は人が持つ
+    guard:
+      bash:
+        - '\bneonctl\s+projects\s+create\b'
+        - '\bvercel\b[^;&|]*\b(upgrade|billing|buy)\b'
+      note: 費用の上限は tools/lead_run.py が数えて止める。クラウドへの書き込みは guard_bash の共通の決まりで止める
+  W09:
+    level: wait
+    fixed: true
+    what: 決定の記録 DC に新しい決定を起こす
+    why: DC は人が決めたこと
+    guard:
+      stop: true
+      bash:        # 承認者の名前のコメントは答えと合格の元になるので、リードは書かない
+        - 'gh\s+(pr|issue)\s+comment\b'
+        - 'gh\s+(pr|issue)\s+(reopen|close|review|merge)\b[^;&|]*\s(-c|--comment|-b|--body|-F|--body-file)\b'
+        - 'gh\s+alias\s+(set|import|delete)\b'     # 別名の実行は hooks が知らない副コマンドとして止める（_lead_bash.py）
+  W10:
+    level: wait
+    fixed: true
+    what: PJ 管理の人が決める項目（案件種別・データ移行の有無・開発方式・テーラリング・見積の金額・フェーズ完了と PJ 計画書の承認）
+    why: 人が決める項目
+    guard:
+      note: 受け箱で人の答えを待つ。変更は PR の人のレビューで確かめる
+      bash:        # フェーズの承認と、テーラリングの値の確定（人が決めた値の作り直しを含む）はコマンドでも打たない
+        - 'phase_close\.py\b[^;&|]*\sapprove\b'
+        - 'tailor\.py\b[^;&|]*\s(set|--force)\b'
+  W11:
+    level: wait
+    fixed: true
+    what: 検査・テスト・仕様の期待値・権限の表・hooks・settings を変える。残す理由を認める。用語を確定する
+    why: HARNESS のやってはいけないこと
+    guard:
+      write:
+        - templates/standards/*
+        - .claude/HARNESS.md
+        - .claude/settings.json
+        - .claude/settings.local.json
+        - .claude/hooks/*
+        - .claude/agents/*
+        - .claude/skills/*
+        - .claude/rules/*
+        - tools/*
+        - .github/*
+        - docs/00-project/check-waivers.yaml
+        - docs/00-project/lead-policy.yaml
+      bash:
+        - '--dangerously-skip-permissions'
+        - 'bypassPermissions'
+        - 'git\s+(commit|push)\b[^;&|]*--no-verify\b'
+        - 'git\s+config\b(?![^;&|]*\s(--get\S*|--list|-l)\b)[^;&|]*\s(push|remote|branch|alias|url)\.'
+  W12:
+    level: wait
+    fixed: false        # 案件の lead-policy.yaml で notify にできる。notify でも merge_always_wait_paths・ドラフト・承認者の合格なしは人を待つ
+    what: main へのマージ
+    why: HARNESS。マージは人
+    guard:
+      tool: tools/lead_merge.py
+      bash:
+        - 'gh\s+pr\s+(merge|ready)\b'
+        - 'gh\s+repo\s+sync\b'
+        - 'git\s+(send-pack|http-push)\b'      # main への push と merge は hooks が行き先を解いて止める（_lead_bash.py）
+  W13:
+    level: wait
+    fixed: true
+    what: 秘密情報・認証（secret・token・gh auth・.env）
+    why: 漏れたら戻せない
+    guard:
+      write: [.env, .env.*]
+      bash:
+        - 'gh\s+(secret|variable|auth)\b'
+        - '\bprintenv\b'
+        - '(^|[;&|])\s*env\s*($|[;&|>])'
+  W14:
+    level: wait
+    fixed: true
+    what: 汎用版やほかのリポジトリへ書く
+    why: 案件の外
+    guard:
+      bash:
+        - 'gh\s+(pr|issue)\s+(create|comment|edit|review)\b[^;&|]*\s(-R|--repo)\b'
+        - 'gh\s+repo\s+(create|edit|delete|fork|rename|archive)\b'
+        - 'git\s+remote\s+(add|set-url)\b'
+        - 'git\s+push\b[^;&|]*\s(https?://|git@|ssh://)'
+
+# W12 を notify にした案件でも、main への PR がこれに触っていれば人を待つ
+merge_always_wait_paths:
+  - .claude/*
+  - tools/*
+  - .github/*
+  - templates/standards/*
+  - specs/*
+  - tests/golden/*
+  - CODEOWNERS
+  - docs/CODEOWNERS
+  - docs/00-project/lead-policy.yaml
+  - docs/00-project/check-waivers.yaml
+  - docs/00-project/decisions.yaml      # 決定の記録は人が読んでから main に入る
+
+# 止める条件（tools/lead_run.py）。案件の lead-policy.yaml の limits で変えられる。値は案で、試しで決め直す
+limits:
+  run_minutes: 480       # 1 回の起動
+  tick_minutes: 60       # 1 tick
+  cost_usd: 30           # 1 回の起動の定価の換算（pricing.yaml の単価。請求額ではない）
+  failed_ticks: 3        # 続けて失敗した回数
+  stuck_items: 3         # 受け箱の未読の「止まったこと」
+  denied_calls: 5        # hooks や権限に止められた呼び出し
+  idle_ticks: 2          # 続けて「人の返事待ちだけ」
+  idle_wait_minutes: 10  # 待ちだけのときに次の tick まで空ける時間
+  max_turns: 200         # 1 tick の claude -p の --max-turns
+
+# ヘッドレスの tick に、settings.json の permissions.allow に足して渡す許可（hooks の守りはこれとは別に効く）
+headless_allow:
+  - Read
+  - Glob
+  - Grep
+  - Edit
+  - Write
+  - MultiEdit
+  - Task
+  - Agent
+  - Skill
+  - TodoWrite
+  - Bash(git fetch*)
+  - Bash(git pull --ff-only*)
+  - Bash(git show*)
+  - Bash(git checkout *)
+  - Bash(git switch *)
+  - Bash(git merge *)
+  - Bash(gh pr list*)
+  - Bash(gh pr checks*)
+  - Bash(gh issue list*)
+  - Bash(gh issue create *)
+  - Bash(gh run list*)
+  - Bash(gh run view*)
+  - Bash(gh run rerun *)
+  - Bash(gh workflow run poc-deploy*)

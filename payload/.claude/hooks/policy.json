@@ -34,6 +34,16 @@
     ".claude/state/*",
     "docs/00-project/runs/*"
   ],
+  "lead": [
+    "docs/00-project/runs/*",
+    "docs/00-project/lead/*",
+    "docs/00-project/decisions.yaml",
+    "docs/00-project/harness-feedback.yaml",
+    "docs/01-requirements/shared/inquiries.yaml",
+    ".claude/state/lead/*",
+    ".claude/state/tmp/*",
+    ".claude/state/tests-locked"
+  ],
   "agents": {
     "req-elicitor": [
       "docs/01-requirements/*",

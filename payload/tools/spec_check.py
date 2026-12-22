@@ -1749,29 +1749,13 @@ def field_of(row: dict, path: str):
     return cur
 
 
-LEDGERS = (("docs/01-requirements/shared/inquiries.yaml", "items"), ("docs/00-project/environments.yaml", "environments"))
-
-
 def check_old_states(repo: Repo, rep: Report):
-    """L1.旧 台帳の状態の値が前の書き方（「〜済み」）。読むのはどちらでもできる（低）。"""
-    for rel, key in LEDGERS:
-        if rel == LEDGERS[0][0]:
-            rel = repo.rp("inquiries.yaml")
-        p = repo.root / rel
-        if not p.exists():
-            continue
-        try:
-            doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
-        except yaml.YAMLError:
-            continue
-        rows = doc.get(key) if isinstance(doc, dict) else None
-        old: dict[str, list[str]] = {}
-        for r in rows if isinstance(rows, list) else []:
-            v = str(r.get("status") or "").strip() if isinstance(r, dict) else ""
-            if v.endswith("済み"):
-                old.setdefault(v, []).append(str(r.get("id") or r.get("name") or "?"))
-        for v, ids in old.items():
-            rep.warn("L1.旧", rel, f"状態の値「{v}」は前の書き方（{', '.join(ids[:5])}{' ほか' if len(ids) > 5 else ''}）。「{naming.sumi(v)}」にする")
+    """L1.旧 案件の台帳・一覧の状態の値と、レビューのフォルダが前の書き方（「〜済み」）。読むのはどちらでもできる（低）。"""
+    for rel, n in naming.migrate_sumi(repo.root, write=False):
+        rep.warn("L1.旧", rel, f"状態の値が前の書き方（「〜済み」が {n} 件）。`uv run python tools/naming.py migrate-sumi` で「〜済」に書き換える")
+    for rel, both in naming.old_folders(repo.root):
+        how = "新しい名前のフォルダもあるので、中身を移す" if both else "改名するか、plan.yaml の management.documents.folders に今の名前を書く"
+        rep.warn("L1.旧", rel, f"レビューのフォルダが前の既定の名前（今の既定は「{naming.OLD_FOLDER[:-1]}」）。{how}")
 
 
 def check_lists(repo: Repo, rep: Report):

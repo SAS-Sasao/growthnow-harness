@@ -20,9 +20,11 @@ spec_check の T4（警告）がこのモジュールを使う。誤検出を少
 末尾の括弧書き（「（見本）」「（2 回目）」）は外して見て、案の後ろに戻す。
 
   python tools/naming.py 受注の受け付け 出荷の指示     # 案を出す（確かめ用）
+  python tools/naming.py migrate-sumi [--check] [--root DIR]   # 案件が持つ台帳と一覧の「〜済み」を「〜済」に書き換える
 """
 from __future__ import annotations
 
+import os
 import pathlib
 import re
 import sys
@@ -148,6 +150,69 @@ def sumi(value) -> str:
     """状態の値の前の書き方（「回答済み」）を今の書き方（「回答済」）にそろえて比べる。案件の既存のデータを読めるようにする。"""
     v = "" if value is None else str(value).strip()
     return v[:-1] if v.endswith("済み") else v
+
+
+# 同期で配らない（案件が持つ）台帳と一覧。ここの状態の値だけを書き換える（説明の文は変えない。設計の状態の値は T4.状態 で直す）
+STATUS_FILES = ("docs/00-project/environments.yaml", "docs/00-project/harness-feedback.yaml")
+LISTS_FILE = "docs/lists.yaml"
+STATUS_RE = re.compile(r"""^([^#\n]*?\bstatus[ \t]*:[ \t]*["']?[一-龥ぁ-んァ-ヶ]{1,10}?済)み""", re.M)
+VALUE_RE = re.compile(r"""(済)み(?=["']?[ \t]*[,\]])""")
+OLD_FOLDER = "02.レビュー指摘対応済み"   # 前の既定のフォルダ名（今は「〜済」。pj_manage.DEFAULT_FOLDERS）
+
+
+def _sumi_lists(text: str) -> tuple[str, int]:
+    """lists.yaml の values の値（[a, b] の形と、- の並び）だけを直す。"""
+    out, total, indent = [], 0, None
+    for line in text.split("\n"):
+        code = line.split("#", 1)[0]
+        tail = line[len(code):]
+        depth = len(code) - len(code.lstrip(" "))
+        if indent is not None and code.strip() and not (code.lstrip().startswith("- ") and depth >= indent):
+            indent = None
+        n = 0
+        if "values:" in code:
+            head, vals = code.split("values:", 1)
+            vals, n = VALUE_RE.subn(r"\1", vals)
+            code = head + "values:" + vals
+            if not vals.strip():
+                indent = depth
+        elif indent is not None and code.lstrip().startswith("- "):
+            code, n = re.subn(r"""済み(?=["']?[ \t]*$)""", "済", code)
+        total += n
+        out.append(code + tail)
+    return "\n".join(out), total
+
+
+def migrate_sumi(root: pathlib.Path, write: bool = True) -> list[tuple[str, int]]:
+    """案件が持つ台帳（問合せ・環境の記録・汎用版への要望）と一覧（lists.yaml）の「〜済み」を「〜済」に。[(ファイル, 件数)]。"""
+    root = pathlib.Path(root)
+    base = root / "docs/01-requirements"
+    files = [root / f for f in (*STATUS_FILES, LISTS_FILE)] + (sorted(base.rglob("inquiries.yaml")) if base.is_dir() else [])
+    done = []
+    for p in files:
+        if not p.is_file():
+            continue
+        with open(p, encoding="utf-8", newline="") as f:   # 改行の形を変えない
+            text = f.read()
+        rel = p.relative_to(root).as_posix()
+        new, n = _sumi_lists(text) if rel == LISTS_FILE else STATUS_RE.subn(r"\1", text)
+        if n:
+            done.append((rel, n))
+            if write:
+                with open(p, "w", encoding="utf-8", newline="") as f:
+                    f.write(new)
+    return done
+
+
+def old_folders(root: pathlib.Path) -> list[tuple[str, bool]]:
+    """前の既定の名前のレビューのフォルダ。[(相対パス, 隣に新しい名前のフォルダもあるか)]。"""
+    root = pathlib.Path(root)
+    out = []
+    for here, dirs, _ in os.walk(root):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("node_modules", "out")]
+        if OLD_FOLDER in dirs:
+            out.append(((pathlib.Path(here) / OLD_FOLDER).relative_to(root).as_posix(), OLD_FOLDER[:-1] in dirs))
+    return out
 
 
 def split_tail(name: str) -> tuple[str, str]:
@@ -364,7 +429,20 @@ def check(repo, rep) -> None:
     check_text(repo, rep, rules)
 
 
+def _migrate(argv: list[str]) -> int:
+    check = "--check" in argv
+    root = pathlib.Path(argv[argv.index("--root") + 1]) if "--root" in argv else HERE
+    done = migrate_sumi(root, write=not check)
+    for rel, n in done:
+        print(f"{rel}: {n} 件")
+    total = sum(n for _, n in done)
+    print(f"migrate-sumi: {total} 件" + ("（書き換えていない。--check を外すと書き換える）" if check and total else "を書き換えた" if total else "（前の「済み」は無い）"))
+    return 1 if check and total else 0
+
+
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["migrate-sumi"]:
+        return _migrate(argv[1:])
     for n in argv:
         r = advise(n)
         print(f"{n}: " + ("合う" if r is None else f"{r[0]}" + (f" → {r[1]}" if r[1] else "")))

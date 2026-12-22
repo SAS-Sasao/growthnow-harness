@@ -12,6 +12,7 @@ def run(script, payload, env=None):
     import os
     e = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT))
     e.pop("GROWTHNOW_LOOP", None)
+    e.pop("GROWTHNOW_LEAD", None)
     e.update(env or {})
     p = subprocess.run([sys.executable, str(HOOKS / script)], input=json.dumps(payload), capture_output=True, text=True, env=e)
     return json.loads(p.stdout) if p.stdout.strip() else {}

@@ -31,6 +31,7 @@
 作業中（前半）。案件リードのうち、道具・守り・表示を入れた。Skill `/lead`・`/pj` の互換の入口への縮め・手順書（HARNESS・ガイド・runbook）・同期の案内・試しは、まだ入っていない。
 
 - **権限の表**: 既定は `templates/standards/lead-authority.yaml`（汎用版が持つ）、案件の値は `docs/00-project/lead-policy.yaml`。操作を「自分で決めて進める」「決めて進め記録して知らせる」「人を待つ」の 3 段に分け、固定の行は案件で下げられない。`tools/lead_authority.py`（show・check・verify）
+- **守り**: 人がいない間（`GROWTHNOW_LEAD=1`、または `.claude/state/lead/active` がある）だけ、「人を待つ」の操作を hooks で止める（`guard_bash`・`guard_write`・新しい `guard_mcp`）。担当（Subagent）にも当てる。終わるときは `stop_check` が記録と権限の表の合い方を確かめる。人と話しているふつうのセッションは今までどおり。コマンドの文字列で見分けるため漏れは残る
 
 ## 0.4.13 の詳細
 

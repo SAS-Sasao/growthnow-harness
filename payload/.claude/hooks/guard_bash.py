@@ -3,7 +3,7 @@
 コマンドの文字列で見分けるため漏れは残る。最後は CODEOWNERS と spec-check がマージの段で止める。"""
 import re
 
-from _common import deny, match, policy, read_input, rel, root, who
+from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, who
 
 inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -29,8 +29,9 @@ if re.search(r"\bneonctl\b[^;&|]*\b(delete|reset)\b", cmd):
 pol = policy()
 
 
-def written_paths(c: str) -> list[str]:
-    """コマンドが書き込む先（らしきもの）。読むだけのコマンド（pytest の 2>&1 など）は拾わない。"""
+def written_paths(c: str, branch_ok: bool = False) -> list[str]:
+    """コマンドが書き込む先（らしきもの）。読むだけのコマンド（pytest の 2>&1 など）は拾わない。
+    branch_ok: git checkout のブランチ名（feat/x）を書き込み先に数えない（案件リードは枝を切る）。"""
     out = []
     for part in re.split(r"[;&|]+", c):
         out += [m for m in re.findall(r"(?<![0-9&])>{1,2}\s*['\"]?([^\s'\";&|]+)", part) if not m.startswith("&") and m != "/dev/null"]
@@ -45,7 +46,15 @@ def written_paths(c: str) -> list[str]:
         if head in ("rm", "truncate") or (head == "sed" and any(t.startswith("-i") for t in toks[1:])):
             out += [t for t in toks[1:] if not t.startswith("-")]
         if head == "git" and len(toks) > 1 and toks[1] in ("checkout", "restore", "rm", "mv"):
-            out += [t for t in toks[2:] if "/" in t]
+            found = [t for t in toks[2:] if "/" in t]
+            if branch_ok and toks[1] == "checkout":
+                if "--" in toks:
+                    found = toks[toks.index("--") + 1:]
+                elif "-b" in toks or "-B" in toks:
+                    found = []
+                else:
+                    found = [t for t in found if (root(inp) / t).exists()]
+            out += found
     base = root(inp)
     res = []
     for o in out:
@@ -53,6 +62,25 @@ def written_paths(c: str) -> list[str]:
         res.append(r if r is not None else o)
     return res
 
+
+if lead_session(inp):   # 人がいない間の案件リード（担当にも当てる）
+    try:
+        LA, cfg = lead_config(inp)
+    except Exception as e:
+        deny(f"{LEAD_MARK} 権限の表が読めないので、人がいない間はコマンドを打たない（{type(e).__name__}）")
+    plain = re.sub(r"\bgit\s+(?:-[Cc]\s+\S+\s+)+", "git ", cmd)   # git -C x push も同じに見る
+    for op, what, pattern, tool in LA.bash_guards(cfg):
+        if re.search(pattern, plain):
+            deny(f"{LEAD_MARK} {op} {what}: " + (f"{tool} を通す（uv run python {tool}）" if tool else
+                 "人がいない間は止める。受け箱の「聞きたいこと」にして、ほかの作業を進める"))
+    mine = written_paths(plain, branch_ok=True)
+    for op, what, g in LA.write_guards(cfg):
+        if any(match(t, [g]) for t in mine):
+            deny(f"{LEAD_MARK} {op} {what}: Bash でも書かない（{g}）")
+    if agent == "lead" or (agent and agent not in pol["agents"]):
+        outside = [t for t in mine if not match(t, pol["lead"] + [".claude/state/tmp/*"])]
+        if outside:
+            deny(f"{LEAD_MARK} 案件リードは Bash でも書いてよい場所の外（{', '.join(outside)}）に書かない")
 
 targets = written_paths(cmd)
 if any(re.match(r"db/(schema\.sql|migrations/)", t) for t in targets):

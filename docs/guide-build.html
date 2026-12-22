@@ -335,12 +335,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="モード"><code class="nw">poc</code></td>
 <td data-label="どこまで">Vercel + Neon の簡易デプロイまで</td>
-<td data-label="用意が要るもの"><div class="cw">インフラのリポジトリの <code class="cc nw">/infra-team --env poc</code> で PoC の環境を作り、環境の記録が「反映済み」</div></td>
+<td data-label="用意が要るもの"><div class="cw">インフラのリポジトリの <code class="cc nw">/infra-team --env poc</code> で PoC の環境を作り、環境の記録が「反映済」</div></td>
 </tr>
 <tr>
 <td data-label="モード"><code class="nw">aws</code></td>
 <td data-label="どこまで">AWS へのデプロイ</td>
-<td data-label="用意が要るもの"><div class="cw">インフラのリポジトリの <code class="cc nw">/infra-team --env aws</code> で AWS の環境を作り、環境の記録が「反映済み」。<code class="nw">project.yaml</code> の <code class="nw">infra_repo</code></div></td>
+<td data-label="用意が要るもの"><div class="cw">インフラのリポジトリの <code class="cc nw">/infra-team --env aws</code> で AWS の環境を作り、環境の記録が「反映済」。<code class="nw">project.yaml</code> の <code class="nw">infra_repo</code></div></td>
 </tr>
 </tbody>
 </table>
@@ -359,7 +359,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </div>
 <details class="note">
 <summary>補足: <code class="nw">poc</code>・<code class="nw">aws</code> が止まる条件（デプロイのフェーズゲート）</summary>
-<p><code class="nw">poc</code>・<code class="nw">aws</code> は、環境の記録（<code>docs/00-project/environments.yaml</code>。<strong>インフラのチームが反映と疎通の後に PR で書く</strong>）を見るフェーズゲート（<code class="nw">tools/deploy_gate.py</code>）が、Skill の頭（ループに入る前）と Actions（<code class="nw">build-loop</code> の最初の step・<code class="nw">deploy</code> の <code class="nw">gate</code> の job と各 job の頭）の両方で止める。止まると、足りないもの（環境の記録が無い・状態が「反映済み」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで <code class="cc nw">/infra-team --env aws</code>」が出る。AI の判断で <code class="nw">local</code> に落として進めることはしない。</p>
+<p><code class="nw">poc</code>・<code class="nw">aws</code> は、環境の記録（<code>docs/00-project/environments.yaml</code>。<strong>インフラのチームが反映と疎通の後に PR で書く</strong>）を見るフェーズゲート（<code class="nw">tools/deploy_gate.py</code>）が、Skill の頭（ループに入る前）と Actions（<code class="nw">build-loop</code> の最初の step・<code class="nw">deploy</code> の <code class="nw">gate</code> の job と各 job の頭）の両方で止める。止まると、足りないもの（環境の記録が無い・状態が「反映済」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで <code class="cc nw">/infra-team --env aws</code>」が出る。AI の判断で <code class="nw">local</code> に落として進めることはしない。</p>
 <p><code class="nw">aws</code> の job は <code class="nw">deploy/aws.sh</code>（<code class="nw">release-engineer</code> が書く。中身は案件の技術スタックで決まる）を呼ぶ。無ければ止まる。</p>
 <p>Actions のフェーズゲート（<code class="nw">--ci</code>）は道具も見る: <code class="nw">poc</code> は Node.js 22 以上と npx（Vercel CLI は <code class="nw">vercel@69.5.1</code> に固定して npx で呼ぶ。トークンは環境変数 <code class="nw">VERCEL_TOKEN</code> で渡し、<code class="nw">--token</code> は使わない）、<code class="nw">aws</code> は AWS CLI v2（runner の image に入っている前提。無ければ止まる）。Vercel CLI の版はインフラのリポジトリの <code class="nw">tool_check.py</code> と同じにし、汎用版のテストが突き合わせる。</p>
 </details>

@@ -34,7 +34,7 @@ GOAL_COLS = [("aspect", "観点"), ("goal", "目標"), ("criteria", "達成の�
 GOAL_REQUIRED = ("aspect", "goal", "criteria", "measure")
 
 # 文書管理の既定（案件で名前・置き場所を変えられる。plan.yaml の management.documents）
-DEFAULT_FOLDERS = {"requesting": "01.レビュー依頼中", "addressed": "02.レビュー指摘対応済み", "done": "03.レビュー完了"}
+DEFAULT_FOLDERS = {"requesting": "01.レビュー依頼中", "addressed": "02.レビュー指摘対応済", "done": "03.レビュー完了"}
 FOLDER_MEANING = {"requesting": "作成者が置き、レビューを依頼している", "addressed": "指摘を直した（レビューアの確かめ待ち）",
                   "done": "レビューが済んだ（この版が正）"}
 DEFAULT_ROLES = {"author": "作成者", "reviewer": "レビューア"}
@@ -283,7 +283,7 @@ def folders(doc_conf: dict | None) -> dict:
     conf = (doc_conf or {}).get("folders")
     if isinstance(conf, dict):
         f.update({k: _s(v) for k, v in conf.items() if k in DEFAULT_FOLDERS and _s(v)})
-    elif isinstance(conf, list):   # 並びで書いたとき（依頼中・指摘対応済み・完了の順）
+    elif isinstance(conf, list):   # 並びで書いたとき（依頼中・指摘対応済・完了の順）
         for k, v in zip(DEFAULT_FOLDERS, conf):
             if _s(v):
                 f[k] = _s(v)

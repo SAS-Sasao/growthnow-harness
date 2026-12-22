@@ -106,7 +106,7 @@ def _root(tmp_path, fr=None, nf=None):
     files[T.R("functional-requirements.yaml")] = yaml.safe_dump(fr or _fr(), allow_unicode=True, sort_keys=False)
     if nf is not None:
         files[T.R("nonfunctional-requirements.yaml")] = yaml.safe_dump(nf, allow_unicode=True, sort_keys=False)
-    files[T.R("inquiries.yaml")] = "meta: {title: 問合せ一覧}\nitems:\n  - {id: INQ-001, kind: 抜け, question: 既存の問い？, status: 回答済み}\n"
+    files[T.R("inquiries.yaml")] = "meta: {title: 問合せ一覧}\nitems:\n  - {id: INQ-001, kind: 抜け, question: 既存の問い？, status: 回答済}\n"
     return T.make(tmp_path, files)
 
 
@@ -167,7 +167,7 @@ def test_問合せ一覧の_Excel_は提案があるときだけ代案と理由�
     pytest.importorskip("openpyxl")
     import openpyxl
     import render
-    base = {"items": [{"id": "INQ-001", "kind": "抜け", "question": "既存の問い？", "status": "回答済み"}]}
+    base = {"items": [{"id": "INQ-001", "kind": "抜け", "question": "既存の問い？", "status": "回答済"}]}
     render.inquiries_xlsx(base, tmp_path / "a.xlsx")
     head = [c.value for c in openpyxl.load_workbook(tmp_path / "a.xlsx")["問合せ一覧"][1]]
     assert "代案" not in head and "当てはまった理由" not in head

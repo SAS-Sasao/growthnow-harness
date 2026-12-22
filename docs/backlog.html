@@ -183,7 +183,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html" aria-current="page">後でやること</a><div class="toc">
 <ul>
 <li><a href="#s-1-決めてある改善">1. 決めてある改善</a></li>
@@ -461,6 +461,21 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">157</td>
 <td data-label="内容"><div class="cw xl">どの作業・どのチームも、main の最新を取り込んでから始める（汎用版と案件の両方）</div></td>
 <td data-label="状態"><div class="cw">済み（0.4.17。残りは下の「157」）</div></td>
+</tr>
+<tr>
+<td data-label="番号">158</td>
+<td data-label="内容"><div class="cw xl">客先向けの成果物への内部の問合せの混入の検査（Q5）は、問いの文の先頭 16 字と ID で見る。言い換えた文・短い問い・画像の中の文は拾えない</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">159</td>
+<td data-label="内容"><div class="cw xl">移行手順書の線表の印刷は、実績のある日と次の日の 6 時まで。当日に Excel に書いたそれより後の実績は画面には出るが印刷されない（原本に書き戻して作り直すと出る）</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">160</td>
+<td data-label="内容"><div class="cw xl">案件リードで後に回したもの（定期起動・実際の GitHub での確かめ・時間と費用の実測）</div></td>
+<td data-label="状態"><div class="cw">未着手（下の 160 の節）</div></td>
 </tr>
 </tbody>
 </table>
@@ -861,6 +876,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>機械は知らせるだけで、手順を飛ばしても止めない</li>
 <li><code class="nw">git fetch</code>・<code class="nw">git pull --ff-only</code>・<code class="nw">git merge origin/main</code> は <code class="nw">settings.json</code> の許可に足した（オーナー承認）。インフラの案件の許可には <code class="nw">git switch -c</code> が無い</li>
 <li>使っているセッションでの通し（Skill が段を実際に踏むか）は確かめていない</li>
+</ul>
+<h3 id="s-160-案件リードの残り-0-6-0-で後に回したもの">160 案件リードの残り（0.6.0 で後に回したもの）</h3>
+<ul>
+<li>GitHub Actions からの定期起動、Agent Teams を使う tick、汎用版の側のリード、受け箱の HTML の頁</li>
+<li>実際の GitHub で、記録の PR・コメントの取り込み・<code class="nw">lead:stop</code> のラベル・<code class="nw">lead_merge.py</code> のマージを確かめる</li>
+<li>担当を呼ぶ tick とチームの 1 段を丸ごと回す tick の時間と費用を測り、上限の既定を見直す</li>
 </ul>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>

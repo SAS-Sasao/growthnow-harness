@@ -12,6 +12,7 @@ def run(script, payload, env=None):
     import os
     e = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT))
     e.pop("GROWTHNOW_LOOP", None)
+    e.pop("GROWTHNOW_LEAD", None)
     e.update(env or {})
     p = subprocess.run([sys.executable, str(HOOKS / script)], input=json.dumps(payload), capture_output=True, text=True, env=e)
     return json.loads(p.stdout) if p.stdout.strip() else {}
@@ -85,6 +86,13 @@ def test_確定したテストは_test_writer_も書けない(tmp_path):
 def test_Bash_の守り():
     assert bash("", "git push --force origin main") == "deny"
     assert bash("", "git tag req/v1") == "deny"
+    for cmd in ("git tag --list 'spec/v*' --sort=-v:refname", "git tag -l \"req/v*\" | tail -1", "git tag -n5 spec/v1",
+                "git tag --contains HEAD 'spec/v*' 2>/dev/null"):
+        assert bash("", cmd) != "deny", cmd
+    for cmd in ("git tag -a spec/v2 -m x", "git tag spec/v2 --sort=-v:refname", "git tag -l; git tag spec/v2",
+                "git tag -d spec/v1", "git tag --list 'spec/v*' | xargs git tag -d", "git tag --sort=refname `echo spec/v2`",
+                "git tag --sort=refname $(echo spec/v2)", "git tag -l $(git tag spec/v2)"):
+        assert bash("", cmd) == "deny", cmd
     assert bash("", "cat .env") == "deny"
     assert bash("implementer", "sed -i 's/a/b/' specs/features/main/a.feature") == "deny"
     assert bash("implementer", "echo x > tests/unit/test_x.py") == "deny"

@@ -6,6 +6,7 @@ import re
 import subprocess
 import textwrap
 
+import pytest
 import render
 import yaml
 
@@ -629,6 +630,95 @@ def test_現行仕様書は業務ルールが多ければ業務ごとに_1_フ�
     page = one(out, "DOC-R05", "html").read_text(encoding="utf-8")
     assert "受注登録.xlsx" in page and "共通.xlsx" in page
     assert render.check(root, out) == [] and res["orphans"] == []
+
+
+def test_フェーズ完了台帳と移行手順書は原本から_Excel_と_HTML_を作る(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    root = make(tmp_path, {
+        "docs/00-project/phases.yaml": """
+            meta: {title: フェーズ完了台帳}
+            phases:
+              - {id: PH-2, name: 要件定義, status: 実施中, plan_end: "2027-05", open_inquiries: 3}
+            conditions:
+              - {id: PH-2-C1, phase: PH-2, text: 未回答の問合せが無い, result: 満たさない, evidence: 3 件}
+            """,
+        "docs/01-requirements/04-plan/migration-runbook.yaml": """
+            meta: {title: 移行手順書}
+            rules: [判断は移行の責任者が行う]
+            steps:
+              - {id: MS-01, stage: 作業, content: マスタを移す, plan_start: "2028-01-09 08:00", plan_end: "2028-01-09 12:00"}
+              - {id: MS-02, stage: 判断, content: 続けるか判断する, plan_start: "2028-01-09 12:00", plan_end: "2028-01-09 12:30", mark: 判定の時刻}
+            rollback:
+              - {id: MR-01, content: つなぎ先を戻す}
+            contacts:
+              - {role: 移行の責任者, means: 電話}
+            """,
+    })
+    out = tmp_path / "out"
+    render.render(root, out, today="2027-05-28")
+    assert openpyxl.load_workbook(one(out, "DOC-P16", "xlsx")).sheetnames[1] == "1.フェーズ"
+    p16 = one(out, "DOC-P16", "html").read_text(encoding="utf-8")
+    assert "未回答の問合せ" in p16 and "open_inquiries" not in p16 and "業務の区分" not in p16
+    wb = openpyxl.load_workbook(one(out, "DOC-P06", "xlsx"))
+    assert wb.sheetnames[1:6] == ["1.作業のルール", "2.タイムチャート", "3.手順", "4.判定の時刻と戻る期限", "5.連絡先"]
+    p06 = one(out, "DOC-P06", "html").read_text(encoding="utf-8")
+    for word in ("作業のルール", "判定の時刻と戻る期限", "切り戻しの手順", "連絡の手段", "前提の手順"):
+        assert word in p06
+    assert "plan_start" not in re.sub(r"<[^>]+>", " ", p06)
+    marked = p06[p06.index('<h2 id="p3">'):p06.index('<h2 id="p4">')]
+    assert "続けるか判断する" in marked and "マスタを移す" not in marked      # 目印のある手順だけ
+
+
+def test_内部の問合せは客先向けの成果物に出さず_社内用の別ファイルに出し_出ていれば検査がエラーにする(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    import spec_check
+    body = """
+        meta: {title: 問合せ一覧}
+        items:
+          - {id: INQ-001, question: 締め日は毎月の末日でよいでしょうか？, proposal: 末日, stage: 要件, status: 下書き}
+          - {id: INQ-002, question: 与信の残りはどの時点で計算するか開発側で決めます, proposal: 受注の登録, stage: 要件, status: 下書き,
+             answer_by: 内部}
+        """
+    root = make(tmp_path, {"docs/01-requirements/shared/inquiries.yaml": body,
+                           "docs/01-requirements/01-business/business-requirements.yaml": """
+                               meta: {title: 業務要件}
+                               items:
+                                 - {id: BR-001, category: 受注, title: 与信を確かめる, description: 扱いは INQ-001〜002 と INQ-002 で確かめる,
+                                    inquiry: [INQ-001, INQ-002]}
+                               """})
+    out = root / "deliverables"
+    render.render(root, out, today="2027-05-28")
+    inner = sorted(out.rglob("_DOC-P11_内部問合せ一覧.xlsx"))
+    assert len(inner) == 1 and openpyxl.load_workbook(inner[0]).sheetnames[0] == "内部回答"
+    wb = openpyxl.load_workbook(one(out, "DOC-P11", "xlsx"))
+    assert wb.sheetnames[0] == "問合せ一覧" and "内部回答" not in wb.sheetnames
+    secret = "与信の残りはどの時点で計算するか"
+    for p in out.rglob("*"):
+        if p.suffix == ".html" and not p.name.startswith("_"):
+            assert "INQ-002" not in p.read_text(encoding="utf-8"), p.name
+        if p.suffix in (".html", ".xlsx", ".pptx") and not p.name.startswith("_"):
+            assert secret not in spec_check._plain(spec_check._out_text(p)), p.name
+    r01 = " ".join(spec_check._out_text(p) for p in out.rglob("*") if "DOC-R01_業務要件" in p.name and p.suffix in (".html", ".pptx")
+                   and "_review" not in p.parts)
+    assert "INQ-002" not in r01 and "社内確認中" in r01                        # 他の文書から引いた内部の問合せの ID は出さない
+    repo = spec_check.Repo(root, spec_check.Report())
+    spec_check.check_internal_exposure(repo, repo.rep)
+    assert not repo.rep.errors
+    for body_ in ('<a title="INQ-001・INQ-002">No.2</a>', "<p>INQ-001〜003 を参照</p>"):   # 問いの文が無くても ID が残れば止める
+        (out / "leak.html").write_text(body_, encoding="utf-8")
+        repo = spec_check.Repo(root, spec_check.Report())
+        spec_check.check_internal_exposure(repo, repo.rep)
+        assert [i["code"] for i in repo.rep.errors] == ["Q5"] and "INQ-002" in repo.rep.errors[0]["msg"], body_
+    repo = spec_check.Repo(root, spec_check.Report())
+    (out / "leak.html").write_text(f"<p>{secret}開発側で決めます</p>", encoding="utf-8")
+    spec_check.check_internal_exposure(repo, repo.rep)
+    assert [(i["code"], i["where"]) for i in repo.rep.errors] == [("Q5", "deliverables/leak.html")]
+    # 内部の問合せが無くなれば社内用のファイルは消す
+    (root / "docs/01-requirements/shared/inquiries.yaml").write_text(textwrap.dedent(body).replace("answer_by: 内部", "answer_by: 顧客"),
+                                                                   encoding="utf-8")
+    (out / "leak.html").unlink()
+    render.render(root, out, today="2027-05-28")
+    assert not list(out.rglob("_DOC-P11_内部問合せ一覧.xlsx"))
 
 
 def test_作らない文書の中身の無いレビュー指摘表の雛形は消し_書いた台帳は残す(tmp_path):

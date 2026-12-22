@@ -228,6 +228,34 @@ gh workflow run spec-release -f version=1 -f features="order shipment"   # 部�
 
 </details>
 
+### 開いて「進めて」と言う・案件リードに任せる
+
+<p class="scene" markdown="1">場面: 次に何をするかを知りたい。夜間や外出中も進めたい。</p>
+
+<div class="steps" markdown="1">
+
+1. 案件のリポジトリで `claude` を起動し、表示の「あなたにお願いしたいこと」と「リードが進めること」を読む。
+2. 「進めて」と打つ。
+3. 席を離れるときは、別の作業の木で `uv run python tools/lead_run.py` を回す（[任せる](./guide-lead.md#s-任せる)）。
+4. 戻ったら、記録の PR を読むか `/lead 戻り` を打ち、受け箱に答える。
+
+</div>
+
+<div class="auto" markdown="1">
+
+状態を読んで次の作業を選び、チームを回す。人が決めるものは受け箱に溜め、ほかの作業を先に進める。
+
+</div>
+
+<div class="check" markdown="1">
+
+- 受け箱の「聞きたいこと」と「決めたこと」
+- 任せる前の上限（時間・費用）と `docs/00-project/lead-policy.yaml`
+
+</div>
+
+次へ: 受け箱の答えで止まっていた作業が進む。詳しくは[案件リード](./guide-lead.md)。
+
 ## 担当者向け
 
 打つ場所の指定が無い行は、案件（アプリ）のリポジトリで打つ。
@@ -412,6 +440,8 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 |---|---|---|
 | PoC や AWS の環境を作る | インフラのリポジトリで `/infra-team --env poc`（AWS は `aws`） | [インフラ](./guide-infra.md#s-インフラ-インフラのリポジトリ) |
 | 汎用版の直しを取り込む | 汎用版で `/sync-projects`。案件で PR をマージする | [汎用版を直したとき](./guide-ops.md#s-汎用版を直したとき-sync-projects) |
+| 今やることを知る・そのまま対応させる | `claude` を開く →「進めて」 | [開いて進める](./guide-lead.md#s-開いて進める) |
+| 任せた作業の結果を見て答える | `/lead 戻り` | [戻ったら答える](./guide-lead.md#s-戻ったら答える) |
 | 案件の状況を知る | `/status` | [入口のコマンド](./guide-ops.md#s-入口のコマンド) |
 | どの Skill を使うかを引く | — | [Skill の一覧](./guide-ops.md#s-Skill-の一覧) |
 
@@ -422,6 +452,7 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 | 症状 | コマンド・操作 | 読む節 |
 |---|---|---|
 | 時間切れで止まった | `/pj` の入口で「続き」 | [困ったとき](./guide-ops.md#s-困ったとき) |
+| 案件リードが止まった | 受け箱の「止まったこと」を読み、`/lead 戻り` | [案件リード](./guide-lead.md#s-戻ったら答える) |
 | ヘッドレスの実行が上限で止まった | `claude -p --model opus --resume {セッション ID}` | [時間切れからの再開](./guide-ops.md#s-時間切れからの再開-ヘッドレス) |
 | 検査（spec-check）のエラー・hooks の停止 | 表示された記号・理由を引く | [困ったとき](./guide-ops.md#s-困ったとき) |
 | `loop:blocked` が付いた | Issue のコメントを読む | [困ったとき](./guide-ops.md#s-困ったとき) |

@@ -9,4 +9,4 @@ description: 観点を分けた AI のレビュー（要件・設計・コード
 
 観点ごとに別のレビュアーを新しい文脈で呼ぶ（書いた担当には採点させない）。観点と JSON の形は [references/viewpoints.md](references/viewpoints.md)。
 
-判定: 致命の観点のどれかが 0.5 未満なら fail。それ以外は観点の点の平均が 0.85 以上で pass。直すのは 1 回まで。
+判定: 致命の観点のどれかが 0.5 未満なら fail。それ以外は観点の点の平均が 0.85 以上で pass。不合格のときの直しの回数と段は `.claude/HARNESS.md`「レビューの段上げ」。

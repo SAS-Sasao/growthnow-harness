@@ -194,7 +194,7 @@ ID_VALUE = re.compile(r"^(?:[A-Z]{1,6}(?:-[A-Z0-9]{1,8})+(?:[.#][^\s、。]*)?|[
 TYPE_VALUE = re.compile(r"^(?:string|decimal)\(\d+(?:,\d+)?\)$|^(?:string|integer|bigint|date|timestamp|boolean|text|int)$")
 FIXED_KEYS = {"kind", "status", "means", "op", "io", "currency", "technique", "stage"}   # 決まった値の項目は例の値を残す
 LIST_KEYS = {"type", "area", "category", "level", "impact", "likelihood", "handling"}   # docs/lists.yaml にある値なら残す項目
-KEEP_NUMBERS = {"order", "level", "no", "seq", "priority", "years", "days_per_month", "phase", "step"}
+KEEP_NUMBERS = {"order", "level", "no", "seq", "priority", "years", "days_per_month", "phase", "step", "step_minutes"}
 JA = {"abbr": "略称", "who": "誰", "column": "列の名前", "table": "テーブル名", "code": "コード", "message": "文言", "action": "処理",
       "what": "することの内容", "detail": "詳細", "when": "きっかけ", "then": "結果", "from": "元", "to": "行き先", "path": "パス",
       "check": "確認すること", "field": "項目", "function": "関数の名前", "input": "入力", "expected": "期待する結果",
@@ -219,8 +219,8 @@ lines=行の範囲 reason_type=理由の区分 retention=保持の期間 stateme
 """.split()))
 
 
-def label(key: str) -> str:
-    v = R.LABELS.get(key) or JA.get(key)
+def label(key: str, file: str = "") -> str:
+    v = R.FILE_LABELS.get(file, {}).get(key) or R.LABELS.get(key) or JA.get(key)
     return v if v else str(key)
 
 
@@ -230,17 +230,17 @@ def options(comment: str) -> set[str]:
     return {x.strip() for x in head.split("/")} if "/" in head else set()
 
 
-def blank(value, key: str, comments: dict, fixed: set[str]):
+def blank(value, key: str, comments: dict, fixed: set[str], file: str = ""):
     if isinstance(value, dict):
         if value and not any(re.match(r"^[A-Za-z_][\w-]*$", str(k)) for k in value):   # 項目名が日本語の対応（入力の値の組など）
             k, v = next(iter(value.items()))
-            return {"ここに項目の名前を書く": blank(v, key, comments, fixed)}
+            return {"ここに項目の名前を書く": blank(v, key, comments, fixed, file)}
         out = {}
         for k, v in value.items():
             if isinstance(k, bool):   # 例の「yes:」「no:」は YAML では真偽の鍵になる
                 k = "yes" if k else "no"
             if k not in SKIP_KEYS:
-                out[k] = v if k == "meta" else blank(v, str(k), comments, fixed)
+                out[k] = v if k == "meta" else blank(v, str(k), comments, fixed, file)
         return out
     if isinstance(value, list):
         if not value:
@@ -249,8 +249,8 @@ def blank(value, key: str, comments: dict, fixed: set[str]):
             rep: dict = {}
             for x in value:
                 rep = merge(rep, x)
-            return [blank(rep, key, comments, fixed)]
-        return [blank(value[0], key, comments, fixed)]
+            return [blank(rep, key, comments, fixed, file)]
+        return [blank(value[0], key, comments, fixed, file)]
     if isinstance(value, bool) or value is None:
         return value
     if isinstance(value, (int, float)):
@@ -266,7 +266,7 @@ def blank(value, key: str, comments: dict, fixed: set[str]):
         return "enum(区分1,区分2)"
     if key in FIXED_KEYS or (key in LIST_KEYS and t in fixed) or t in options(comments.get(key, "")):
         return value
-    return f"ここに{label(key)}を書く"
+    return f"ここに{label(key, file)}を書く"
 
 
 PREFIXED = re.compile(r"^([A-Z]{1,6}(?:-[A-Z]{1,4})?)-\d+$")
@@ -387,7 +387,7 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
     for rel, key in source_paths(catalog).items():
         s = shp.get(key)
         if s:
-            made[rel] = (blank(s["data"], "", s["comments"], fixed), s["comments"])
+            made[rel] = (blank(s["data"], "", s["comments"], fixed, pathlib.PurePosixPath(rel).name), s["comments"])
             defined_ids(made[rel][0], ids)
     for rel, (data, comments) in made.items():
         data = point_refs(data, ids)

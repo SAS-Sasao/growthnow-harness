@@ -1,0 +1,381 @@
+#!/usr/bin/env python3
+"""phase_close — フェーズ完了の確認と、フェーズ完了台帳（DOC-P16。原本は docs/00-project/phases.yaml）。
+
+  python tools/phase_close.py init                      # 大日程（plan.yaml の master_schedule）のフェーズを台帳に足す（ある行は変えない）
+  python tools/phase_close.py check PH-2 [--pr N]       # 完了の条件と、未回答の問合せ・残る課題の数を表で出す（書かない）
+  python tools/phase_close.py check PH-2 --apply        # 結果を台帳に書く（条件がすべて満たされれば状態は承認待ち）
+  python tools/phase_close.py approve PH-2 --by 会議体 [--on YYYY-MM-DD]   # 人の承認を記録する（承認で基準を取る）
+
+承認するのは人である。approve は人が承認した後に、その記録として打つ（AI の判断で打たない）。
+approve は条件をその時点の原本で確かめ直す。基準の commit は main にあるもの（成果物の PR をマージし、main を取り込んでから打つ）。
+条件を満たさないまま承認した場合は --reason に理由を書く（台帳に残る）。
+確かめる条件（どれも原本を読むだけで、直さない）:
+  ゲートの記録  大日程のフェーズゲート（req/vN・spec/vN など）が docs/00-project/gate-log.yaml にある
+  PR            --pr N か台帳の pr の PR がマージされている（gh pr view。gh が使えなければ未確認）
+  問合せ        このフェーズまでに答えが要る、答えがまだの問合せが 0 件（回答の要る時期 needed_by が先。無ければ段が要件・見積もりは
+                要件定義、ほかは設計。フェーズは、ゲートの種類、無ければ大日程の並びで 提案・要件定義・設計 に当てる）
+  課題          残る課題（課題管理簿の kind: 課題で、完了・取り下げでない）のすべてに担当と期限がある
+  WBS           このフェーズの WBS の作業がすべて完了
+check を書かない条件の行は人が確かめる（結果は手で書く）。
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import pathlib
+import subprocess
+import sys
+
+import yaml
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import inquiries as INQ  # noqa: E402
+import naming  # noqa: E402
+import spec_check  # noqa: E402
+from intake import append_rows, set_fields  # noqa: E402
+
+FILE = "docs/00-project/phases.yaml"
+PLAN = "docs/01-requirements/04-plan/plan.yaml"
+RISKS = "docs/01-requirements/04-plan/risks.yaml"
+INQUIRIES = "docs/01-requirements/shared/inquiries.yaml"
+GATE_LOG = "docs/00-project/gate-log.yaml"
+STATES = ["未着手", "実施中", "承認待ち", "承認済"]
+RESULTS = ["満たす", "満たさない", "未確認", "対象外"]
+MET, UNMET, UNKNOWN = RESULTS[0], RESULTS[1], RESULTS[2]
+LISTS = {"phase_state": {"label": "フェーズの状態", "values": STATES}, "condition_result": {"label": "条件の結果", "values": RESULTS}}
+CONDITIONS = {   # 大日程のフェーズごとに init が足す条件（check → 文）
+    "ゲートの記録": "フェーズゲートを通した記録がある",
+    "PR": "フェーズの成果物の PR がマージされている",
+    "問合せ": "このフェーズに関わる未回答の問合せが無い",
+    "課題": "残る課題のすべてに担当と期限がある",
+    "WBS": "このフェーズの WBS の作業がすべて完了している",
+}
+HEAD = """# フェーズ完了台帳の原本（DOC-P16）。tools/phase_close.py が作り、数と結果を書き込む。承認は人が行い、approve で記録する。
+# 承認する会議体（approver）・報告（report）と、check を書かない条件の行は人が書く。
+"""
+
+
+# ---------------------------------------------------------------- 読む
+def _load(root: pathlib.Path, rel: str) -> dict:
+    p = root / rel
+    d = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
+    return d if isinstance(d, dict) else {}
+
+
+def _s(v) -> str:
+    return str(v if v is not None else "").strip()
+
+
+def master_phases(plan: dict) -> list[dict]:
+    ms = plan.get("master_schedule") if isinstance(plan.get("master_schedule"), dict) else {}
+    return [p for p in ms.get("phases") or [] if isinstance(p, dict) and p.get("id") and p.get("name")]
+
+
+def _numbers(phase: dict) -> list[str]:
+    w = phase.get("wbs")
+    return [_s(x) for x in (w if isinstance(w, list) else [w]) if _s(x)]
+
+
+def wbs_leaves(plan: dict, numbers: list[str]) -> list[dict]:
+    """大日程のフェーズの WBS 番号（L1）に当たる L6 の作業の行。詳細な WBS が無ければ空。"""
+    import wbs_sheet
+    m = wbs_sheet.model(plan)
+    return [r for sh in m["sheets"] if sh["phase"] in numbers for r in sh["rows"] if r.get("level") == wbs_sheet.LEAF]
+
+
+def phase_level(plan: dict, phase: dict) -> int:
+    """フェーズが、回答の要る時期（提案・要件定義・設計）のどこに当たるか（0〜2）。フェーズゲートがあれば種類で、
+    無ければ大日程の並びで決める（要件のゲートより前は提案、要件と設計のゲートの間は要件定義、後は設計）。"""
+    kind = lambda p: {"req": 1, "spec": 2}.get(_s(p.get("gate")).split("/")[0])
+    if kind(phase) is not None:
+        return kind(phase)
+    rows = master_phases(plan)
+    at = next((i for i, p in enumerate(rows) if _s(p["id"]) == _s(phase.get("id"))), len(rows))
+    later = [kind(p) for p in rows[at + 1:] if kind(p) is not None]
+    if later:
+        return later[0] - 1
+    if any(kind(p) is not None for p in rows[:at]):
+        return 2
+    return next((i for i, w in enumerate(("提案", "要件")) if w in _s(phase.get("name"))), 2)   # ゲートが 1 つも無い大日程は名前で
+
+
+def needed_level(row: dict) -> int:
+    """問合せの答えがいつまでに要るか（0〜2）。回答の要る時期 needed_by が先で、書いていなければ段から。"""
+    if row.get("needed_by") in INQ.NEEDED_BY:
+        return INQ.NEEDED_BY.index(row["needed_by"])
+    return 1 if row.get("stage") in ("要件", "見積もり") else 2
+
+
+def open_inquiries(root: pathlib.Path, plan: dict, phase: dict) -> list[str]:
+    """このフェーズまでに答えが要る、答えがまだの問合せ。"""
+    level = phase_level(plan, phase)
+    return [str(r["id"]) for r in spec_check.items_of(_load(root, INQUIRIES)) if isinstance(r, dict) and r.get("id")
+            and naming.sumi(r.get("status")) not in spec_check.DONE_INQ and r.get("status") != "削除" and needed_level(r) <= level]
+
+
+def open_issues(root: pathlib.Path) -> list[dict]:
+    return [r for r in spec_check.items_of(_load(root, RISKS))
+            if isinstance(r, dict) and r.get("kind") == "課題" and r.get("status") not in ("完了", "取り下げ", "削除")]
+
+
+def pr_result(root: pathlib.Path, number: int) -> tuple[str, str]:
+    """PR の状態。gh が無い・読めないときは未確認。"""
+    try:
+        r = subprocess.run(["gh", "pr", "view", str(number), "--json", "state,reviewDecision"], cwd=root,
+                           capture_output=True, text=True, timeout=30)
+        d = json.loads(r.stdout) if r.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        d = None
+    if not d:
+        return UNKNOWN, f"PR #{number} を読めなかった（gh）"
+    state = d.get("state")
+    note = "マージされている" if state == "MERGED" else "閉じられている" if state == "CLOSED" else "マージされていない"
+    return (MET if state == "MERGED" else UNMET), f"PR #{number} は{note}"
+
+
+def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None) -> dict:
+    """フェーズ 1 つの確認。{results: {check: (結果, 根拠)}, open_inquiries, open_issues, actual_start, actual_end}。"""
+    gate = _s(phase.get("gate"))
+    res: dict[str, tuple[str, str]] = {}
+    if gate:
+        recorded = [r for r in _load(root, GATE_LOG).get("gates") or [] if isinstance(r, dict) and _s(r.get("version")) == gate]
+        res["ゲートの記録"] = (MET, f"フェーズゲートの記録に {gate} がある") if recorded else (UNMET, f"フェーズゲートの記録に {gate} が無い")
+    res["PR"] = pr_result(root, pr) if pr else (UNKNOWN, "PR の番号が無い（--pr で渡す）")
+    inq = open_inquiries(root, plan, phase)
+    res["問合せ"] = (MET, "未回答は 0 件") if not inq else (UNMET, f"未回答 {len(inq)} 件（{inq[0]} ほか）" if len(inq) > 1 else f"未回答 1 件（{inq[0]}）")
+    iss = open_issues(root)
+    bad = [_s(r.get("id")) for r in iss if not _s(r.get("owner")) or _s(r.get("due")) in ("", "TBD")]
+    res["課題"] = ((MET, f"残る課題 {len(iss)} 件。すべてに担当と期限がある") if not bad
+                  else (UNMET, f"残る課題 {len(iss)} 件のうち {len(bad)} 件に担当か期限が無い（{bad[0]} ほか）"))
+    leaves = wbs_leaves(plan, _numbers(phase))
+    left = [r for r in leaves if r["status"] != "完了"]
+    res["WBS"] = ((RESULTS[3], "詳細な WBS にこのフェーズの作業が無い") if not leaves
+                  else (MET, f"作業 {len(leaves)} 件がすべて完了") if not left else (UNMET, f"作業 {len(leaves)} 件のうち {len(left)} 件が未完了"))
+    starts = [r["as"] for r in leaves if r.get("as")]
+    ends = [r["ae"] for r in leaves if r.get("ae")]
+    return {"results": res, "open_inquiries": len(inq), "open_issues": len(iss),
+            "actual_start": min(starts).isoformat() if starts else "",
+            "actual_end": max(ends).isoformat() if ends and not left else ""}
+
+
+# ---------------------------------------------------------------- 書く
+def _new_rows(plan: dict, have: set[str]) -> tuple[list[dict], list[dict]]:
+    phases, conds = [], []
+    for p in master_phases(plan):
+        pid = _s(p["id"])
+        if pid in have:
+            continue
+        phases.append({"id": pid, "name": _s(p["name"]), "status": STATES[0], "gate": _s(p.get("gate")),
+                       "plan_start": _s(p.get("start")), "plan_end": _s(p.get("end")), "actual_start": "", "actual_end": "",
+                       "approver": "", "approved_by": "", "approved_on": "", "pr": "", "open_inquiries": "", "open_issues": "",
+                       "baseline_on": "", "baseline_commit": "", "report": ""})
+        n = 0
+        for check, text in CONDITIONS.items():
+            if check == "ゲートの記録" and not _s(p.get("gate")):
+                continue
+            n += 1
+            conds.append({"id": f"{pid}-C{n}", "phase": pid, "check": check, "text": text, "result": UNKNOWN, "evidence": ""})
+    return phases, conds
+
+
+def init(root: pathlib.Path, dry: bool) -> int:
+    plan = _load(root, PLAN)
+    if not master_phases(plan):
+        print("init: PJ 計画の大日程（master_schedule の phases に id と name）が無い")
+        return 1
+    path = root / FILE
+    old = _load(root, FILE)
+    have = {_s(r.get("id")) for r in old.get("phases") or [] if isinstance(r, dict)}
+    phases, conds = _new_rows(plan, have)
+    if not phases:
+        print("init: 足すフェーズは無い")
+        return 0
+    print("| ID | フェーズ | 完了の条件 |\n|---|---|---|")
+    for p in phases:
+        print(f"| {p['id']} | {p['name']} | {sum(1 for c in conds if c['phase'] == p['id'])} 件 |")
+    if dry:
+        print(f"init（dry-run）: {len(phases)} フェーズ。書いていない")
+        return 0
+    if old.get("phases"):
+        text = path.read_text(encoding="utf-8")
+        text = append_rows(text, "phases", phases)
+        text = append_rows(text, "conditions", conds) if old.get("conditions") else text + "\n" + _dump({"conditions": conds})
+    else:
+        meta = {"title": "フェーズ完了台帳", "renders_to": [{"doc": "DOC-P16", "part": "1"}, {"doc": "DOC-P16", "part": "2"}]}
+        text = HEAD + _dump({"meta": meta, "phases": phases, "conditions": conds})
+    yaml.safe_load(text)   # 壊していないか
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+    print(f"init: {len(phases)} フェーズを {FILE} に足した")
+    return 0
+
+
+def _dump(d: dict) -> str:
+    return yaml.safe_dump(d, allow_unicode=True, sort_keys=False, width=1000, default_flow_style=False)
+
+
+def _rows(root: pathlib.Path, pid: str) -> tuple[dict, list[dict]]:
+    doc = _load(root, FILE)
+    row = next((r for r in doc.get("phases") or [] if isinstance(r, dict) and _s(r.get("id")) == pid), None)
+    if row is None:
+        raise SystemExit(f"台帳に {pid} が無い（phase_close.py init で足す。ID は大日程のフェーズの ID）")
+    return row, [c for c in doc.get("conditions") or [] if isinstance(c, dict) and _s(c.get("phase")) == pid]
+
+
+def _phase_of(plan: dict, row: dict) -> dict:
+    return next((p for p in master_phases(plan) if _s(p["id"]) == _s(row.get("id"))), {"id": row.get("id"), "gate": row.get("gate")})
+
+
+def evaluate(root: pathlib.Path, row: dict, conds: list[dict], pr: int | None) -> tuple[dict, dict, dict, int | None]:
+    """条件を今の原本で確かめる。(大日程のフェーズ, assess の結果, {条件の ID: (条件, 結果, 根拠)}, PR の番号)。"""
+    plan = _load(root, PLAN)
+    phase = _phase_of(plan, row)
+    pr = pr or (int(row["pr"]) if _s(row.get("pr")).isdigit() else None)
+    a = assess(root, plan, phase, pr)
+    results = {}
+    for c in conds:
+        r, why = a["results"].get(_s(c.get("check")), (_s(c.get("result")) or UNKNOWN, _s(c.get("evidence")) or "人が確かめる"))
+        results[_s(c.get("id"))] = (c, r, why)
+    return phase, a, results, pr
+
+
+def _show(pid: str, row: dict, a: dict, results: dict) -> list:
+    """確認の結果を表で出し、満たしていない・未確認の条件を返す。"""
+    print(f"{pid} {row.get('name')}（状態: {row.get('status')}）")
+    print("| 条件 | 結果 | 根拠 |\n|---|---|---|")
+    for c, r, why in results.values():
+        print(f"| {c.get('text')} | {r} | {why} |")
+    print(f"未回答の問合せ {a['open_inquiries']} 件・残る課題 {a['open_issues']} 件")
+    unmet = [(c, r) for c, r, _ in results.values() if r not in (MET, RESULTS[3])]
+    print(f"満たしていない・未確認の条件: {len(unmet)} 件")
+    return unmet
+
+
+def _record(root: pathlib.Path, pid: str, phase: dict, a: dict, results: dict, pr: int | None, fields: dict) -> None:
+    """条件の結果と、数・日付・fields を台帳に書く。"""
+    text = (root / FILE).read_text(encoding="utf-8")
+    for cid, (c, r, why) in results.items():
+        if _s(c.get("check")) in a["results"]:
+            text = set_fields(text, "conditions", cid, {"result": r, "evidence": why})
+    fields = fields | {"open_inquiries": a["open_inquiries"], "open_issues": a["open_issues"],
+                       "actual_start": a["actual_start"], "actual_end": a["actual_end"]}
+    if phase.get("start") or phase.get("end"):
+        fields |= {"plan_start": _s(phase.get("start")), "plan_end": _s(phase.get("end"))}
+    if pr:
+        fields["pr"] = pr
+    text = set_fields(text, "phases", pid, fields)
+    yaml.safe_load(text)
+    (root / FILE).write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+
+
+def check(root: pathlib.Path, pid: str, pr: int | None, apply: bool) -> int:
+    row, conds = _rows(root, pid)
+    phase, a, results, pr = evaluate(root, row, conds, pr)
+    unmet = _show(pid, row, a, results)
+    if not apply:
+        print("check: 台帳は書いていない（--apply で書く）")
+        return 0
+    if row.get("status") == "承認済":
+        print("承認済のフェーズは書き換えない")
+        return 1
+    status = "実施中" if unmet else "承認待ち"
+    _record(root, pid, phase, a, results, pr, {"status": status})
+    print(f"check: 台帳に書いた（状態: {status}）")
+    return 0
+
+
+def baseline_commit(root: pathlib.Path) -> str:
+    """基準の commit。PR を squash でマージしても残るように、ブランチの先頭でなく main にある commit を書く
+    （HEAD と main の分かれ目。main が無ければ空）。"""
+    git = lambda *a: subprocess.run(["git", *a], cwd=root, capture_output=True, text=True)
+    for ref in ("origin/HEAD", "origin/main", "main", "origin/master", "master"):
+        r = git("merge-base", "HEAD", ref)
+        if r.returncode == 0:
+            return git("rev-parse", "--short", r.stdout.strip()).stdout.strip()
+    return ""
+
+
+def approve(root: pathlib.Path, pid: str, by: str, on: str, reason: str) -> int:
+    row, conds = _rows(root, pid)
+    if row.get("status") == "承認済":
+        print(f"{pid} は承認済（{row.get('approved_on')}）")
+        return 1
+    phase, a, results, pr = evaluate(root, row, conds, None)   # 台帳の古い結果でなく、承認の時点の原本で確かめ直す
+    unmet = _show(pid, row, a, results)
+    if unmet and not reason:
+        print("満たしていない・未確認の条件がある。満たしてから打ち直すか、承認した理由を --reason に書く")
+        return 1
+    fields = {"status": "承認済", "approved_by": by, "approved_on": on, "baseline_on": on, "baseline_commit": baseline_commit(root)}
+    if reason:
+        fields["approve_reason"] = reason
+    _record(root, pid, phase, a, results, pr, fields)
+    print(f"approve: {pid} を承認済にし、{on} を基準を取った日にした。台帳を PR で main に入れると基準になる")
+    if not fields["baseline_commit"]:
+        print("approve: main の commit が分からず、基準の commit は空にした。成果物の PR の番号（pr）で追う")
+    return 0
+
+
+# ---------------------------------------------------------------- Excel（render.py から）
+PHASE_COLS = [("ID", 8, "id"), ("フェーズ", 16, "label"), ("状態", 10, "short"), ("開始（予定）", 11, "short"), ("完了（予定）", 11, "short"),
+              ("開始（実績）", 11, "short"), ("完了（実績）", 11, "short"), ("承認する会議体", 18, "text"), ("承認した人", 14, "text"),
+              ("承認日", 11, "short"), ("未回答の問合せ", 9, "short"), ("残る課題", 9, "short"), ("基準を取った日", 12, "short"),
+              ("報告", 14, "text"), ("条件を満たさずに承認した理由", 30, "text")]
+PHASE_KEYS = ["id", "name", "status", "plan_start", "plan_end", "actual_start", "actual_end", "approver", "approved_by",
+              "approved_on", "open_inquiries", "open_issues", "baseline_on", "report", "approve_reason"]
+COND_COLS = [("ID", 10, "id"), ("フェーズ", 16, "label"), ("条件", 46, "text"), ("結果", 11, "short"), ("根拠", 56, "text")]
+
+
+def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "", project_name: str = "") -> list[str]:
+    """フェーズ完了台帳の Excel（表紙・フェーズ・完了の条件・改版履歴・出典と生成）。"""
+    import design_books as DB
+    doc = data.get("phases") if isinstance(data.get("phases"), dict) else {}
+    rows = [r for r in doc.get("phases") or [] if isinstance(r, dict)]
+    if not rows:
+        return ["フェーズ完了台帳: 原本にフェーズが無い（tools/phase_close.py init。作らなかった）"]
+    names = {_s(r.get("id")): _s(r.get("name")) for r in rows}
+    bk = DB.Book(d["name"], [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("版", ver), ("更新日", today)],
+                 DB.about_pairs(d), "")
+    parts = {str(p.get("part")): p for p in d.get("parts") or [] if isinstance(p, dict)}
+    bk.table(parts.get("1", {}).get("name") or "フェーズ", parts.get("1", {}).get("lead") or "", PHASE_COLS,
+             [[_s(r.get(k)) for k in PHASE_KEYS] for r in rows])
+    conds = [c for c in doc.get("conditions") or [] if isinstance(c, dict)]
+    bk.table(parts.get("2", {}).get("name") or "完了の条件", parts.get("2", {}).get("lead") or "", COND_COLS,
+             [[_s(c.get("id")), names.get(_s(c.get("phase")), _s(c.get("phase"))), _s(c.get("text")), _s(c.get("result")),
+               _s(c.get("evidence"))] for c in conds])
+    from openpyxl.worksheet.datavalidation import DataValidation
+    for sheet, col, values in ((bk.toc[0][1], 3, STATES), (bk.toc[1][1], 4, RESULTS)):   # 状態と結果はプルダウン
+        ws = bk.wb[sheet]
+        dv = DataValidation(type="list", formula1=f'"{",".join(values)}"', allow_blank=True)
+        ws.add_data_validation(dv)
+        dv.add(f"{ws.cell(row=5, column=col).coordinate}:{ws.cell(row=ws.max_row + 20, column=col).coordinate}")
+    bk.finish(path, today, "本表は PJ 管理のフェーズ完了台帳の原本から作った。数と条件の結果は、問合せ一覧・課題管理簿・WBS・フェーズゲートの記録から確かめた値である。")
+    return []
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["init", "check", "approve"])
+    ap.add_argument("phase", nargs="?")
+    ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
+    ap.add_argument("--pr", type=int)
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--by", default="")
+    ap.add_argument("--on", default=dt.date.today().isoformat())
+    ap.add_argument("--reason", default="")
+    a = ap.parse_args()
+    root = pathlib.Path(a.root)
+    if a.cmd == "init":
+        return init(root, a.dry_run)
+    if not a.phase:
+        ap.error("フェーズの ID（例 PH-2）が要る")
+    if a.cmd == "check":
+        return check(root, a.phase, a.pr, a.apply and not a.dry_run)
+    if not a.by:
+        ap.error("approve には承認した会議体か人（--by）が要る")
+    return approve(root, a.phase, a.by, a.on, a.reason)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

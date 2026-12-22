@@ -191,7 +191,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-止まった-エラーが出た">止まった・エラーが出た</a></li>
 </ul>
 </div>
-</li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+</li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -509,6 +509,28 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 </details>
+<h3 id="s-開いて-進めて-と言う-案件リードに任せる">開いて「進めて」と言う・案件リードに任せる</h3>
+<p class="scene">場面: 次に何をするかを知りたい。夜間や外出中も進めたい。</p>
+<div class="steps">
+<ol>
+<li>案件のリポジトリで <code class="nw">claude</code> を起動し、表示の「あなたにお願いしたいこと」と「リードが進めること」を読む。</li>
+<li>「進めて」と打つ。</li>
+<li>席を離れるときは、別の作業の木で <code>uv run python tools/lead_run.py</code> を回す（<a href="./guide-lead.html#s-任せる">任せる</a>）。</li>
+<li>戻ったら、記録の PR を読むか <code class="cc nw">/lead 戻り</code> を打ち、受け箱に答える。</li>
+</ol>
+</div>
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<p>状態を読んで次の作業を選び、チームを回す。人が決めるものは受け箱に溜め、ほかの作業を先に進める。</p>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>受け箱の「聞きたいこと」と「決めたこと」</li>
+<li>任せる前の上限（時間・費用）と <code>docs/00-project/lead-policy.yaml</code></li>
+</ul>
+</div>
+<p>次へ: 受け箱の答えで止まっていた作業が進む。詳しくは<a href="./guide-lead.html">案件リード</a>。</p>
 <h2 id="s-担当者向け">担当者向け</h2>
 <p>打つ場所の指定が無い行は、案件（アプリ）のリポジトリで打つ。</p>
 <h3 id="s-レビューの指摘を受けて-成果物を直す">レビューの指摘を受けて、成果物を直す</h3>
@@ -764,6 +786,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="読む節"><a href="./guide-ops.html#s-汎用版を直したとき-sync-projects">汎用版を直したとき</a></td>
 </tr>
 <tr>
+<td data-label="やりたいこと">今やることを知る・そのまま対応させる</td>
+<td data-label="コマンド・操作"><div class="cw"><code class="nw">claude</code> を開く →「進めて」</div></td>
+<td data-label="読む節"><a href="./guide-lead.html#s-開いて進める">開いて進める</a></td>
+</tr>
+<tr>
+<td data-label="やりたいこと">任せた作業の結果を見て答える</td>
+<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/lead 戻り</code></div></td>
+<td data-label="読む節"><a href="./guide-lead.html#s-戻ったら答える">戻ったら答える</a></td>
+</tr>
+<tr>
 <td data-label="やりたいこと">案件の状況を知る</td>
 <td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/status</code></div></td>
 <td data-label="読む節"><a href="./guide-ops.html#s-入口のコマンド">入口のコマンド</a></td>
@@ -792,6 +824,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="症状">時間切れで止まった</td>
 <td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/pj</code> の入口で「続き」</div></td>
 <td data-label="読む節"><a href="./guide-ops.html#s-困ったとき">困ったとき</a></td>
+</tr>
+<tr>
+<td data-label="症状">案件リードが止まった</td>
+<td data-label="コマンド・操作"><div class="cw">受け箱の「止まったこと」を読み、<code class="cc nw">/lead 戻り</code></div></td>
+<td data-label="読む節"><a href="./guide-lead.html#s-戻ったら答える">案件リード</a></td>
 </tr>
 <tr>
 <td data-label="症状">ヘッドレスの実行が上限で止まった</td>

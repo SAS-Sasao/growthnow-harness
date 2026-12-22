@@ -17,6 +17,7 @@ import re
 import yaml
 
 import tailor
+from inquiries import HIDDEN
 
 ID_RE = re.compile(r"^(?P<head>[A-Z]{1,4})-(?P<num>[A-Z]{0,3}\d{1,4}(?:-[A-Z0-9]{1,4})*)$")
 SEC_RE = re.compile(r"(§\s*\d+(?:\.\d+)*)")
@@ -43,6 +44,7 @@ class Refs:
         self.home: dict[str, tuple[str, str]] = {}  # 案件の中の ID → (文書 ID, 章)
         self.doc_names: dict[str, str] = {}
         self.html_docs: set[str] = set()
+        self.hidden: set[str] = set()           # 内部で答える問合せ（客先向けには番号を出さない）
         self.lists: set[str] = set()            # 章が 1 つだけの文書（問合せ一覧・用語集・決定の記録など。ID の定義の場所に優先する）
         for d in (catalog or {}).get("documents") or []:
             if isinstance(d, dict) and d.get("id"):
@@ -79,6 +81,9 @@ class Refs:
                 i = x.get("id")
                 if not isinstance(i, str) or not ID_RE.match(i):
                     return
+                if i.startswith("INQ-") and x.get("answer_by") == "内部":
+                    self.hidden.add(i)
+                    return
                 src = x.get("source")
                 head = i.split("-")[0]
                 if head in self.inputs and isinstance(src, dict) and src.get("loc"):
@@ -100,13 +105,15 @@ class Refs:
 
     def in_list(self, rid: str) -> bool:
         """入力の文書の項目か、一覧の文書（決定の記録・問合せ一覧など）に定義がある ID か。番号だけの列でも名前と番号で出せるもの。"""
-        return bool(self.section(rid)) or self.home.get(str(rid), ("",))[0] in self.lists
+        return str(rid) in self.hidden or bool(self.section(rid)) or self.home.get(str(rid), ("",))[0] in self.lists
 
     def is_ref(self, rid: str) -> bool:
-        return bool(ID_RE.match(str(rid))) and (str(rid).split("-")[0] in self.inputs or str(rid) in self.home)
+        return str(rid) in self.hidden or bool(ID_RE.match(str(rid))) and (str(rid).split("-")[0] in self.inputs or str(rid) in self.home)
 
     def place(self, rid: str) -> tuple[str, str]:
         """(文書の名前, 節・章・番号)。一覧の文書（決定の記録・問合せ一覧など章が 1 つの文書）は「No.27」（ID の番号）で示す。"""
+        if rid in self.hidden:
+            return HIDDEN, ""
         s = self.section(rid)
         if s:
             return s
@@ -145,6 +152,9 @@ class Refs:
         """HTML の文字。節・章を定義の行へのリンクに（#id-{ID}。どの頁かは resolve_links が張り直す）。"""
         out = []
         for key, secs, raw in self.groups(ids):
+            if key == HIDDEN:
+                out.append(HIDDEN)
+                continue
             first = {}
             for rid in raw:
                 first.setdefault(self.place(rid)[1], rid)

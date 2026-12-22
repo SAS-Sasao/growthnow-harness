@@ -272,8 +272,8 @@ uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibil
 <div class="steps" markdown="1">
 
 1. 案件のリポジトリを最新にして `claude --model opus` で起動する（起動済みなら `/model opus`。統括は opus で回す）。
-2. `/pj` を打つ。
-3. 下の問いに答える。
+2. 開いたときの表示を読む。そのまま対応させるなら「進めて」と打つ（[案件リード](./guide-lead.md)）。
+3. 回し方を決めて始めるなら `/pj` を打ち、下の問いに答える。
 
 </div>
 

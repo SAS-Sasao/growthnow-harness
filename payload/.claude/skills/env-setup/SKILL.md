@@ -19,7 +19,7 @@ model: opus
 ## 0. 前提
 
 - 確定した技術スタック `docs/02-design/00-architecture/tech-stack.yaml` が無ければ止める（設計の凍結を待つ）。PoC のときは要件の案（`docs/01-requirements/03-system/tech-stack.yaml`）でよい
-- 実行のモードは `/pj` から受け取るか `.claude/skills/pj/references/qa.md` の Q&A。実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-env.yaml`
+- 実行のモードは `/pj` から受け取るか `.claude/skills/lead/references/qa.md` の Q&A。実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-env.yaml`
 
 ## 1. 作るもの（env-engineer）
 

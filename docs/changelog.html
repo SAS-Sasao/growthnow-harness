@@ -183,10 +183,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
 <li><a href="#s-0-7-0-の詳細">0.7.0 の詳細</a></li>
+<li><a href="#s-0-6-0-の詳細">0.6.0 の詳細</a></li>
+<li><a href="#s-0-5-1-の詳細">0.5.1 の詳細</a></li>
 <li><a href="#s-0-5-0-の詳細">0.5.0 の詳細</a></li>
 <li><a href="#s-0-4-18-の詳細">0.4.18 の詳細</a></li>
 <li><a href="#s-0-4-17-の詳細">0.4.17 の詳細</a></li>
@@ -226,9 +228,21 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="版">0.7.0</td>
-<td data-label="日付">2026-12-22</td>
+<td data-label="日付">2026-12-23</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">マイグレーションチーム（<code class="cc nw">/mig-team</code>）の最初の版。担当 2 つと入口の確かめ、目録の 10 文書と作る・作らないの初期値、現行資産の解析と現行資産一覧、現行仕様の復元と現行仕様書を足した（下の「0.7.0 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.6.0</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">案件リード（人がいない間も判断して進める統括）を足した。開くと今やるべきことが出て「進めて」で対応する。権限の表と守り、回し方の道具、Skill <code class="cc nw">/lead</code>、レビューの段上げ（下の「0.6.0 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.5.1</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">PJ 管理の道具。問合せの振り分け（回答の要る時期・回答する側。内部の問合せは社内用の別ファイル。複数シートの取り込み）・フェーズ完了の確認と台帳（DOC-P16）・移行手順書（DOC-P06）（下の「0.5.1 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.5.0</td>
@@ -419,6 +433,56 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><code class="nw">legacy-coverage.yaml</code> は担当が書けない。現行の振る舞いとデータの名前も LG2 で見る。現行資産のパスに案件のリポジトリを含むディレクトリを渡したら止める</li>
 <li>業務ルールが 200 行を超える案件は、現行仕様書の Excel を業務ごとに 1 ファイルに分ける（<code class="nw">legacy_spec_split</code>）</li>
 <li>0.5.0 までの main と合わせて、<code class="cc nw">/mig-team</code> に始める前の取り込みの段を足し、雛形集に 10 文書の見本と現行資産一覧・現行仕様書の空の原本を足した。Excel の章の表をまだ作れない DOC-R15・R16・P17・D05・D06・T11 は、道具を足すまで形式を HTML だけにする（ステップ 4 以降で xlsx を戻す）</li>
+</ul>
+<h2 id="s-0-6-0-の詳細">0.6.0 の詳細</h2>
+<p>案件のリポジトリのメインのセッションに「案件リード」を置いた。使い方は<a href="./guide-lead.html">案件リード</a>。</p>
+<ul>
+<li><strong>権限の表</strong>: 既定は <code>templates/standards/lead-authority.yaml</code>（汎用版が持つ）、案件の値は <code>docs/00-project/lead-policy.yaml</code>。操作を「自分で決めて進める」「決めて進め記録して知らせる」「人を待つ」の 3 段に分け、固定の行は案件で下げられない。<code class="nw">tools/lead_authority.py</code>（show・check・verify）</li>
+<li><strong>守り</strong>: 人がいない間（<code class="nw">GROWTHNOW_LEAD=1</code>、または <code class="nw">.claude/state/lead/active</code> がある）だけ、「人を待つ」の操作を hooks で止める（<code class="nw">guard_bash</code>・<code class="nw">guard_write</code>・新しい <code class="nw">guard_mcp</code>）。担当（Subagent）にも当てる。終わるときは <code class="nw">stop_check</code> が記録と権限の表の合い方を確かめる。人と話しているふつうのセッションは今までどおり。コマンドの文字列で見分けるため漏れは残る</li>
+<li><strong>記録と開いたときの表示</strong>: 案件を開くと、<code class="nw">tools/lead_brief.py</code> がモデルを使わずに 15 行までの「今やるべきこと」を出す（人がお願いされることと、リードが進めること）。前の 6 行の状態の行はこの表示の中に入る。検査が 20 秒で終わらない案件では「未取得」か前の値を出し、<code class="nw">lead_brief.py refresh</code> で作り直す。判断の記録・受け箱・案件の値（<code class="nw">lead-policy.yaml</code>）の雛形と、<code class="nw">CODEOWNERS</code> の 1 行を足した。受け箱に答えとして取り込むのは、承認者の PR のコメントだけ</li>
+<li><strong>HARNESS.md に頼らない形</strong>: 古い <code class="nw">CLAUDE.md</code> の案件は HARNESS.md を読み込まないので、表示の最後の行で「『進めて』と言えば、このセッションが案件リードとして対応する」を必ず出す。手元が origin/main より遅れていれば 2 行目で知らせる</li>
+<li><strong>回し方</strong>: <code class="nw">tools/lead_run.py</code> が <code class="nw">claude -p</code> を tick ごとに回し（tick の前に main の最新を早送りで取り込む）、時間・費用（定価の換算）・失敗の回数・止められた回数・返事待ちの連続・契約の上限の知らせ・人の合図で、モデルの外から止める。分けていない作業の木では始めず、権限の確かめを飛ばす引数は渡せない。<code class="nw">tools/lead_merge.py</code> は、段・CI の結果・レビュー合格の記録・触ったファイルを確かめてからマージする（表と案件の値は既定の枝の中身を読む）。<code class="nw">--max-ticks</code> で tick の回数も限れる</li>
+<li><strong>Skill <code class="cc nw">/lead</code>（opus）</strong>: 進める・始める（Q&amp;A）・任せる・tick・戻り・止める。呼ぶ順の表と Q&amp;A は <code>.claude/skills/lead/references/</code> に移した。<code class="cc nw">/pj</code> は互換の入口として残し、中身は <code class="cc nw">/lead 始める</code> を呼ぶ</li>
+<li><strong>レビューの段上げ</strong>: 「直し 1 回」を、同じモデル 1 回 → opus 2 回 → fable 1 回 → 方針の見直し（<code class="nw">agent-models.yaml</code> の <code class="nw">escalation.review</code>、HARNESS「レビューの段上げ」）にした</li>
+<li><strong>答えと合格の出どころ</strong>: 人がいない間に増えた答えは、承認者の PR のコメントを GitHub から読み直して確かめる（<code class="nw">lead_authority.py verify</code> と、<code class="nw">lead_run.py</code> の tick の後）。main へのマージには承認者の合格（Approve か「レビュー合格 <head>」のコメント）が要る。<code class="nw">decisions.yaml</code> は人を待つファイルにした。案件リードは PR と Issue にコメントしない</li>
+<li><strong>main を進める書き方</strong>: <code class="nw">HEAD:refs/heads/main</code>、main へ切り替えてからの merge と push、引数なしの push も、今の枝まで解いて止める</li>
+<li><strong>対話で任せるときの抜け道</strong>: <code class="nw">gh</code> の別名と拡張、コメントや本文が付く <code class="nw">gh pr</code>・<code class="nw">gh issue</code> の形、設定を差し込んだ <code class="nw">git push</code>（<code class="nw">-c</code>・<code class="nw">GIT_CONFIG</code>）、環境を差し込んだ pytest・python、<code class="nw">python -c</code> を止める。python で走らせてよいのは <code class="nw">tools/</code> の道具と <code class="nw">tests/</code> の pytest だけ。<code class="nw">uv run --with</code>・<code class="nw">uvx</code>・<code class="nw">VIRTUAL_ENV=</code>・<code class="nw">PATH=</code> の差し替えと、<code class="nw">gh</code> の設定や記録を変える形（secret・variable・workflow の disable と enable・run の delete と cancel・label と cache の delete）も止める</li>
+<li><strong>main の取り込み（0.4.17）との合わせ</strong>: 案件リードの記録の変更は、作業中の変更に数えない（<code class="nw">git-start.md</code>。インフラの案件にも同じ 1 行）。開いたときの main の遅れは <code class="nw">check_fresh.py</code> がある案件では 1 回だけ出る</li>
+<li><strong>インフラの案件の許可</strong>: <code class="nw">git switch -c</code> を足す（main を取り込んだ後にブランチを切る所で確認の問いが出ない）。案件リードは、手元の main を作り直す・消す形（<code class="nw">git switch -C main</code> など）を止める</li>
+<li><strong>作業中の変更を捨てる操作を止める（アプリとインフラ。いつも）</strong>: <code class="nw">git switch</code>・<code class="nw">git checkout</code> の <code class="nw">--discard-changes</code>・<code class="nw">-f</code>、<code class="nw">git checkout -- &lt;パス&gt;</code>・<code class="nw">git checkout .</code>、<code class="nw">git restore</code>（<code class="nw">--staged</code> だけは通す）、<code class="nw">git clean -f</code>、<code class="nw">git reset --hard</code>。人が手で行う</li>
+<li><strong>PJ 管理（0.5.0・0.5.1）との合わせ</strong>: 案件リードは、フェーズの承認（<code class="nw">phase_close.py approve</code>）とテーラリングの確定（<code class="nw">tailor.py set</code>・<code class="nw">init --force</code>）を打たない。承認の材料をそろえる <code class="nw">check</code> は通す</li>
+<li><strong>同期の案内</strong>: 同期の PR の本文に、同期で入らないもの（<code class="nw">CODEOWNERS</code> の 1 行・<code class="nw">lead-policy.yaml</code>・<code class="nw">CLAUDE.md</code> の <code class="nw">@.claude/HARNESS.md</code>・記録の枝）を出す</li>
+<li><strong>読むだけの git tag</strong>: <code class="nw">git tag --list 'spec/v*'</code> などは、人のセッションでもリードでも止めない（前は <code class="nw">spec/v</code> を含むと止まった）</li>
+<li><strong>試し</strong>: 試しの案件の写し（GitHub に向けない）で <code class="nw">claude -p</code> の tick を 2 回回した（定価の換算 0.74 USD）。守りの拒否と最後の行を確かめた。記録の PR・コメントの取り込み・マージは実際の GitHub では確かめていない</li>
+</ul>
+<h2 id="s-0-5-1-の詳細">0.5.1 の詳細</h2>
+<p>PJ 管理チームの実装の続きである（定義の 7 章・8 章と、backlog 136・137）。0.5.2 は WBS の版が使う。</p>
+<h3 id="s-問合せの振り分け-backlog-136-137">問合せの振り分け（backlog 136・137）</h3>
+<ul>
+<li>問合せに、回答の要る時期 <code class="nw">needed_by</code>（提案 / 要件定義 / 設計）と回答する側 <code class="nw">answer_by</code>（内部 / 顧客）を持てる。一覧は <code class="nw">docs/lists.yaml</code> の <code class="nw">inquiry_needed_by</code>・<code class="nw">inquiry_answer_by</code></li>
+<li><code class="nw">tools/inquiries.py triage</code> が、答えがまだで書いていない問合せに初期値の案を出す（<code class="nw">--apply</code> で書く。人が書いた値は上書きしない）。段が要件・見積もりか、種類が矛盾・抜けなら「要件定義」、ほかは「設計」、回答する側は「顧客」。提案までに要る重大な未決と、内部で答えるものは人が直す</li>
+<li>内部の問合せは客先向けの成果物（問合せ一覧・業務要件・システム要件などの HTML・Excel・PowerPoint）に出さず、社内用の <code class="nw">_DOC-P11_内部問合せ一覧.xlsx</code> に出す（<code class="nw">_</code> で始まるので Pages に出ない）。客先向けの生成物では内部の問合せの ID も「社内確認中」にする。検査 Q5 が、客先向けの生成物に内部の問いか ID があればエラーにする</li>
+<li>取込（<code class="nw">tools/intake.py</code>）は、ID と回答の見出しを持つシートを全部読む。読まなかったシート・客先が足した列・原本と違う振り分けの列は知らせる（振り分けは Excel からは取り込まない）</li>
+</ul>
+<h3 id="s-フェーズ完了の確認と台帳-DOC-P16">フェーズ完了の確認と台帳（DOC-P16）</h3>
+<ul>
+<li>台帳の原本 <code class="nw">docs/00-project/phases.yaml</code> を、大日程のフェーズから <code class="nw">tools/phase_close.py init</code> が作る。DOC-P16 は Excel と HTML（フェーズの表と完了の条件の表）</li>
+<li><code>phase_close.py check PH-n --pr N --apply</code> が、フェーズゲートの記録・成果物の PR・未回答の問合せ・残る課題の担当と期限・WBS の作業を確かめて書く。すべて満たせば「承認待ち」にする</li>
+<li>承認は人が行い、<code class="nw">approve PH-n --by 会議体</code> で記録して基準を取る。条件を満たさないまま承認するときは理由が要る。承認済のフェーズは書き換えない。<code class="nw">approve</code> は条件を承認の時点の原本で確かめ直し、基準の commit には main にあるものを書く</li>
+<li>目録に文書が増えたので、すべての文書の「位置づけ」の図が変わる</li>
+<li>取込の道具で、数の値を原本に書き戻すと YAML が壊れる不具合を直した</li>
+</ul>
+<h3 id="s-移行手順書-DOC-P06">移行手順書（DOC-P06）</h3>
+<ul>
+<li>全種別で作る。原本 <code>docs/01-requirements/04-plan/migration-runbook.yaml</code> は、<code class="nw">tools/runbook_sheet.py init</code> が移行計画の切り替えと切り戻しから下書きを起こす（終了の予定は仮置き）</li>
+<li>Excel のシートは、作業のルール・タイムチャート・手順・判定の時刻と戻る期限・連絡先。「タイムチャート」は 1 行 1 手順の時刻の線表（1 升は 30 分。原本の <code class="nw">step_minutes</code> で 15・60 分）で、上の段が予定、下の段が実績。判定の時刻は ◆ と縦の線、戻る期限は赤の縦の線。「手順」は 1 行 1 手順の表で、当日の実績の時刻と結果はここにだけ書く</li>
+<li>HTML は、作業のルール・手順・判定の時刻と戻る期限・切り戻しの手順・連絡先</li>
+<li>線表の条件と色は WBS の Excel と同じ定義を使う（<code class="nw">wbs_sheet.py</code> の条件を切り出した。WBS の Excel の中身は変わらない）</li>
+<li>当日に Excel に書いた実績と結果は、<code>tools/runbook_sheet.py pull --from</code> で原本の <code class="nw">actual_start</code>・<code class="nw">actual_end</code>・<code class="nw">result</code> に書き戻す（作り直すと Excel は原本から作り直す）。線表は予定と実績のある日の次の日まで升を持ち、印刷は日ごとに 1 ページ（次の日に予定が無ければ 6 時まで）</li>
+</ul>
+<h3 id="s-雛形集">雛形集</h3>
+<ul>
+<li>空の見本に DOC-P06・DOC-P16 を足し、原本の「ここに○○を書く」の項目名を、その原本の日本語の見出しにした（<code class="nw">tools/blank_templates.py</code>）</li>
 </ul>
 <h2 id="s-0-5-0-の詳細">0.5.0 の詳細</h2>
 <p>PJ 管理チームの実装の最初の版である（定義は PJ 管理の定義書。案件種別の判定とデータ移行の印は 2026-12-22 の決定）。</p>

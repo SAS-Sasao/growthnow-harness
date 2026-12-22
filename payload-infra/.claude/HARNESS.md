@@ -6,6 +6,10 @@
 
 `claude` を起動して **`/infra-team`**。最初に道具（AWS CLI v2・Terraform・Node.js・Vercel CLI・Neon CLI）を `tools/tool_check.py` で確かめ、足りなければ何をどこへ入れるかを見せて承認を取ってから利用者の場所に入れる（sudo なし・版は固定・署名を確かめる。人がいない実行では入れずに止める）。Q&A で環境（PoC は Vercel + Neon / AWS）・実行時間の上限（既定 180 分）・読むアプリの版を決める。
 
+## 作業を始める前に
+
+どの作業を始める場合も、必ず main の最新を取り込んでから始める。手順は `.claude/rules/git-start.md`（いつも読み込まれる）。
+
 ## チーム
 
 | 担当 | 書いてよい場所 | やること |

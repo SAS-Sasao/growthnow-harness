@@ -104,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         harness = pathlib.Path(a.harness).resolve()
+        if warning := hl.stale_warning(harness):
+            print(warning, file=sys.stderr)
         p = plan(harness, a.payload, a.repo, parse_vars(a.var))
         dest = pathlib.Path(a.dest).expanduser().resolve() / p["name"]
         version, topic = p["manifest"].get("version", "unknown"), p["manifest"].get("topic", "")

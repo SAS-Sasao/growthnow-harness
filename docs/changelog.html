@@ -379,6 +379,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>現行仕様書（DOC-R05）の Excel（業務ルールは業務ごとに 1 シート）と HTML</li>
 <li><code class="nw">spec_check</code> に LG3（根拠の誤り）と LG4（対象の資産に根拠の行も復元しない理由も無い）を足した</li>
 </ul>
+<h3 id="s-4-出す前のレビューで直した所">4. 出す前のレビューで直した所</h3>
+<ul>
+<li>根拠の行の範囲が広すぎる行を知らせ（LG3）、復元していない率の覆った行に数えない。目安は <code class="nw">tailoring-defaults.yaml</code> の <code class="nw">legacy_evidence</code></li>
+<li>業務ルールの行が無い仕様書でも LG4 を出す</li>
+<li>原本に一式の中身（ソースの行・日本語の注記・文書の行・データの値）が写っていれば、<code class="nw">legacy_scan.py</code> の終わりの値を 2 にする。<code class="nw">--check</code> を足し、段 1・2 の終わりに回す</li>
+<li>担当の決まりに、接続文字列・パスワード・ホスト名・データの実際の値を写さないことを足し、原本の秘密らしい文字列を <code class="nw">spec_check</code> で止める（LG5）</li>
+<li>一式の読み方: 外を指すリンクは読まない。大きいファイルは上限まで読む。EBCDIC は「文字コード不明」の印を付けて数えない。拡張子の無い PROC・コピー句と TSO の呼び先（RUN PROGRAM）を拾い、見分けられないものは「種別不明」で復元の対象に残す</li>
+<li>移さない・復元しないには、理由の区分（対象外・廃止・未使用・代替・次の回）と文の両方を要る。次の回は分母から外さない</li>
+<li><code class="nw">legacy-coverage.yaml</code> は担当が書けない。現行の振る舞いとデータの名前も LG2 で見る。現行資産のパスに案件のリポジトリを含むディレクトリを渡したら止める</li>
+<li>業務ルールが 200 行を超える案件は、現行仕様書の Excel を業務ごとに 1 ファイルに分ける（<code class="nw">legacy_spec_split</code>）</li>
+</ul>
 <h2 id="s-0-5-0-の詳細">0.5.0 の詳細</h2>
 <p>PJ 管理チームの実装の最初の版である（定義は PJ 管理の定義書。案件種別の判定とデータ移行の印は 2026-12-22 の決定）。</p>
 <h3 id="s-案件種別-scopes-data_migration">案件種別・scopes・data_migration</h3>

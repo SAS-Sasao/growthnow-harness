@@ -191,3 +191,52 @@ def test_PJ_の運営の節の冒頭の文は丸で終える(tmp_path):
     rs.r_manage(deck, tmp_path, {"part": "project_goals", "source": "docs/plan.yaml"})
     leads = [x.text_frame.text for d in deck.slides for x in d["slide"].shapes if x.has_text_frame and x.name == "冒頭の文"]
     assert leads and all(t.rstrip().endswith("。") for t in leads), leads
+
+
+def _deck(tmp_path):
+    import render_slides as rs
+    from pptx import Presentation
+    prs = Presentation(str(rs.build_template(tmp_path / "t.pptx")))
+    deck = rs.Deck(prs, "DOC-X01", "試しの文書")
+    deck.front = False
+    return rs, prs, deck
+
+
+def test_描いた_PDF_で下の帯に届く字と重なる字を見つける(tmp_path):
+    import pymupdf
+    import visual_check as V
+    rs, prs, deck = _deck(tmp_path)
+    base = len(prs.slides)   # 様式に入っている見本の枚
+    for _ in range(2):
+        deck.add("図・表", "題", detail="DOC-R01 第 1 部")
+    pptx = tmp_path / "x.pptx"
+    prs.save(pptx)
+    doc = pymupdf.open()
+    w, h = prs.slide_width / 12700, prs.slide_height / 12700
+    band = rs.NOTE_TOP / 12700
+    for _ in range(base):
+        doc.new_page(width=w, height=h)
+    ok = doc.new_page(width=w, height=h)
+    ok.insert_text((40, 200), "本文の行", fontname="japan", fontsize=14)
+    ng = doc.new_page(width=w, height=h)
+    ng.insert_text((40, band + 20), "下まで伸びた行", fontname="japan", fontsize=14)
+    ng.insert_text((40, 200), "図の中の字", fontname="japan", fontsize=14)
+    ng.insert_text((60, 201), "重ねた凡例の字", fontname="japan", fontsize=14)
+    pdf = tmp_path / "x.pdf"
+    doc.save(pdf)
+    got = V.layout_issues(pptx, pdf)
+    assert {(c, n) for c, n, _ in got} == {("P3", base + 2), ("P12", base + 2)}, got
+
+
+def test_長い集計表は続きの枚に分け_合計の行だけを残さない(tmp_path):
+    rs, prs, deck = _deck(tmp_path)
+    avail = int((rs.TABLE_ROOM - rs.BODY_TOP - rs.HEAD_H) / rs.ROW_SCALE / rs.row_height(["使う人", "1"], [rs.Inches(3), rs.Inches(3)], rs.SIZES["table"]))
+    rows = [[f"使う人{i}", "1"] for i in range(avail)] + [["計", str(avail)]]
+    made = rs.paged_table(deck, "画面の数", ["使う人", "計"], rows, [3, 3], width=rs.Inches(6), strong_last=True)
+    assert len(made) == 2
+    last = next(x.table for x in made[-1].shapes if x.has_table)
+    assert len(last.rows) >= 3 and last.cell(len(last.rows) - 1, 0).text == "計"
+    for slide in made:
+        for x in slide.shapes:
+            if x.has_table:
+                assert x.top + x.height <= rs.TABLE_ROOM

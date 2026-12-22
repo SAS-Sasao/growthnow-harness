@@ -31,6 +31,7 @@ CI（Linux）には Office が無いので LibreOffice になる。どちらで�
 - PowerPoint: P1 文字の量が枠に収まらない / P2 図形がスライドの外に出る /
          P3 本物の PowerPoint で開いた後の大きさで、表・図が下の帯（「詳細と注記」）に重なる（engine が office のときだけ）/
          P4 線が箱の文字・条件の札・線の名前を横切る / P5 線どうしの交わり（警告）・線どうしが重なって走る（クラウドの構成図。致命）
+         P3 はどの描き手でも、PDF にした字の位置でも見る（本文の字が下の帯や紙の外に届く。致命）/ P12 字の行どうしが重なる（警告）
 - PowerPoint の文の改行と文末（改行は PDF にした行の位置で見る。tools/line_breaks.py。すべて警告。オーナー指摘 115・131）:
          P6 語の途中の改行（カタカナ語・漢字の熟語・数と単位・ID・短い括弧の中・助詞の前。文節は budoux）/
          P7 最後の行が 1〜3 字だけ・句読点だけの行 / P8 行頭の禁則（、。）」ー など）/
@@ -539,6 +540,7 @@ def pdf_stage(path: pathlib.Path, kind: str, rep: Rep, shots: pathlib.Path, offi
             check_pdf(pdf, rep, "文書", shots)
             if kind == "pptx":
                 check_line_breaks(path, pdf, rep)
+                check_layout(path, pdf, rep)
 
 
 def check_line_breaks(pptx: pathlib.Path, pdf: pathlib.Path, rep: Rep) -> None:
@@ -547,6 +549,51 @@ def check_line_breaks(pptx: pathlib.Path, pdf: pathlib.Path, rep: Rep) -> None:
     issues, _ = LB.check_deck(pptx, pdf)
     for it in issues:
         rep.warn(it["code"], f"スライド {it['slide']}「{it['shape']}」", it["msg"])
+
+
+BAND_NAMES = ("詳細と注記", "フッタ", "ページ")   # 下の帯の図形（render_slides が付ける名前）
+
+
+def layout_issues(pptx: pathlib.Path, pdf: pathlib.Path) -> list[tuple[str, int, str]]:
+    """描いた PDF の字の位置で見る。[(記号, 枚, 文)]。
+    P3: 本文・表の字が下の帯の上端より下か、紙の外に出る。P12: 字の行どうしが重なる（凡例が図に重なる等）。
+    ファイルの上の大きさの見積もり（render_slides.check_pptx）では、描き手が行や図を伸ばした分が分からないので、描いた結果で確かめる。"""
+    import pymupdf
+    from pptx import Presentation
+    squash = lambda s: re.sub(r"\s", "", s)  # noqa: E731
+    out = []
+    doc = pymupdf.open(str(pdf))
+    for n, (slide, page) in enumerate(zip(Presentation(str(pptx)).slides, doc), 1):
+        band = [s for s in slide.shapes if s.name in BAND_NAMES and s.has_text_frame]
+        own = squash("".join(s.text_frame.text for s in band))
+        limit = min((s.top / 12700 for s in band), default=page.rect.y1)
+        lines = []
+        for b in page.get_text("dict")["blocks"]:
+            for ln in b.get("lines", []):
+                t = squash("".join(sp["text"] for sp in ln["spans"]))
+                if t:
+                    lines.append((pymupdf.Rect(ln["bbox"]), t))
+        for r, t in lines:
+            if r.y1 > limit + 2 and t not in own:
+                out.append(("P3", n, f"下の帯に {r.y1 - limit:.0f}pt 届く: 「{t[:16]}」"))
+            elif r.x1 > page.rect.x1 + 1 or r.y1 > page.rect.y1 + 1:
+                out.append(("P3", n, f"紙の外に出る: 「{t[:16]}」"))
+        for i, (a, ta) in enumerate(lines):
+            for c, tc in lines[i + 1:]:
+                x, y = min(a.x1, c.x1) - max(a.x0, c.x0), min(a.y1, c.y1) - max(a.y0, c.y0)
+                if x > 3 and y > 0.35 * min(a.height, c.height):
+                    out.append(("P12", n, f"字が重なる: 「{ta[:12]}」と「{tc[:12]}」"))
+    doc.close()
+    return out
+
+
+def check_layout(pptx: pathlib.Path, pdf: pathlib.Path, rep: Rep) -> None:
+    """P3（致命）・P12（警告）を 1 枚につき 1 件ずつ出す。"""
+    seen = set()
+    for code, n, msg in layout_issues(pptx, pdf):
+        if (code, n) not in seen:
+            seen.add((code, n))
+            (rep.fatal if code == "P3" else rep.warn)(code, f"スライド {n}", msg)
 
 
 # ---------------------------------------------------------------- HTML（Playwright）

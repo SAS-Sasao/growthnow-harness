@@ -1680,7 +1680,6 @@ def r_cloud(deck, root, sec, RS=None):
         RS.missing_source_slide(deck, sec, [sec["source"]])
         return
     from pptx.util import Inches
-    s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
     x, w = RS.MARGIN, RS.W - 2 * RS.MARGIN
     y = RS.BODY_TOP + Inches(0.05)
     leg = legend_text(m)
@@ -1695,9 +1694,18 @@ def r_cloud(deck, root, sec, RS=None):
         extra = slide_notes_of(res, m)
     note_t = " ".join(x_ for x_ in (legend_text(m, res["lay"]["zmerge"]), "。".join(extra)) if x_)
     lh = size_of(note_t)   # 作り直しで注記が変わることがあるので、最後の文で測り直す
+    later = bool(note_t) and y + int(res["lay"]["h"] * 12700) > RS.BODY_BOTTOM - lh   # 図の下に入らない凡例は次の枚へ送る
+    if later:
+        res = slide_build(m, RS, w, RS.TABLE_ROOM - y)
+        note_t = " ".join(x_ for x_ in (legend_text(m, res["lay"]["zmerge"]), "。".join(slide_notes_of(res, m))) if x_)
+    s = deck.add("図・表", title + ("（1/2）" if later else ""), covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"),
+                 source=sec.get("source_label"))
     lay = res["lay"]
     x0 = x + max(0, (w - int(lay["w"] * 12700)) // 2)
     draw_slide(s, res, m, x0, y, RS)
-    if note_t:
+    if later:
+        s2 = deck.add("本文", re.split(r"[:：（(]", title)[0] + "の読み方（続き 2/2）", detail=sec.get("detail"), source=sec.get("source_label"))
+        RS.body_text(s2, [t.strip() for t in re.split("。", note_t) if t.strip()])
+    elif note_t:
         RS.textbox(s, x, min(y + int(lay["h"] * 12700) + Inches(0.08), RS.BODY_BOTTOM - lh), w, lh, note_t, pt=RS.SIZES["note"],
                    color=RS.MUTED, name="凡例", breaks="")

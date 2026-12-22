@@ -1285,27 +1285,40 @@ def split_tall_row(row, ws, pt, avail) -> list[list]:
     return out
 
 
-def paged_table(deck, title, cols, rows, widths=None, align=None, covers_of=None, detail=None, note=None, source=None, pt=SIZES["table"], emph_of=None):
-    """長い表は自動で分ける。2 枚目からは題に「（続き n/N）」を付け、見出しの行を繰り返す。"""
+def paged_table(deck, title, cols, rows, widths=None, align=None, covers_of=None, detail=None, note=None, source=None, pt=SIZES["table"], emph_of=None,
+                width=None, strong_last=False, top_note=None):
+    """長い表は自動で分ける。2 枚目からは題に「（続き n/N）」を付け、見出しの行を繰り返す。
+    width: 表の幅（既定は本文の幅）。strong_last: 最後の行（合計の行）を太字にする。合計の行だけを次の枚に残さない。
+    top_note: 1 枚目の表の上に置く文（前の枚の下に入らなかった注記を送る）。"""
     rows = [[human(c) if isinstance(c, str) else c for c in r] for r in rows]   # 文の列の ID は日本語に（ID だけの升はそのまま）
     widths = widths or [1] * len(cols)
-    ws = col_ws(W - 2 * MARGIN, widths, pt)
+    width = int(width or W - 2 * MARGIN)
+    ws = col_ws(width, widths, pt)
+    nw = min(width, cap_w(SIZES["note"]))
+    nh = text_h(top_note, nw, SIZES["note"], pad=Inches(0.04)) if top_note else 0
     avail = (TABLE_ROOM - BODY_TOP - HEAD_H) / ROW_SCALE
     pages, cur, used = [], [], 0
     for r in [x for r0 in rows for x in split_tall_row(r0, ws, pt, avail)]:
         h = row_height(r, ws, pt)
-        if cur and used + h > avail:
+        if cur and used + h > avail - (0 if pages else nh):
             pages.append(cur)
             cur, used = [], 0
         cur.append(r)
         used += h
     if cur or not pages:
         pages.append(cur)
+    if strong_last and len(pages) > 1 and len(pages[-1]) == 1 and len(pages[-2]) > 1:
+        pages[-1].insert(0, pages[-2].pop())
     made = []
     for k, chunk in enumerate(pages):
         t = title if len(pages) == 1 else (f"{title}（{k + 1}/{len(pages)}）" if k == 0 else f"{title}（続き {k + 1}/{len(pages)}）")
         s = deck.add("図・表", t, covers=covers_of(chunk) if covers_of else [], detail=detail, note=note, source=source)
-        table(s, MARGIN, BODY_TOP, W - 2 * MARGIN, cols, chunk, widths, align, pt, emph=emph_of(chunk) if emph_of else None)
+        top = BODY_TOP
+        if top_note and k == 0:
+            textbox(s, MARGIN, top, nw, nh, top_note, pt=SIZES["note"], color=MUTED, name="会議体の詳細の置き場所")
+            top += nh
+        table(s, MARGIN, top, width, cols, chunk, widths, align, pt, emph=emph_of(chunk) if emph_of else None,
+              strong_rows=[len(chunk) - 1] if strong_last and k == len(pages) - 1 else ())
         made.append(s)
     return made
 
@@ -3806,24 +3819,28 @@ def r_org(deck, root, sec):
     y += Inches(0.15)
     # 会議体は名前・目的・頻度の要約だけ。出る人・時期・ここで決めることなどの詳細は会議体一覧の Excel（DOC-R13。オーナー指摘 101。2026-12-20）。
     # 出る人は「会議体の出席」の枚（役割 × 会議体）でも見られる
+    carry = None   # 図の下に入らない注記は、次の枚（会議体の一覧）の表の上へ送る
     if sec.get("meetings_note") and meets:
         mw = min(W - 2 * MARGIN, cap_w(SIZES["note"]))   # 1 行 LB.BODY_MAX 字まで（オーナー指摘 115）
         hh = text_h(sec["meetings_note"], mw, SIZES["note"], pad=Inches(0.04))
-        textbox(s, MARGIN, y, mw, hh, sec["meetings_note"], pt=SIZES["note"], color=MUTED, name="会議体の詳細の置き場所")
-        y += hh
+        if y + hh <= TABLE_ROOM:
+            textbox(s, MARGIN, y, mw, hh, sec["meetings_note"], pt=SIZES["note"], color=MUTED, name="会議体の詳細の置き場所")
+            y += hh
+        else:
+            carry = sec["meetings_note"]
     heads = ["会議体", "目的", "頻度"]
     rows = [[x["name"], str(x.get("purpose", "—")), x.get("frequency", "—")] for x in meets]
     widths = [2.6, 6.2, 3.2]
     fit_rows = []
     for r in rows:
-        if y + table_height(fit_rows + [r], widths, W - 2 * MARGIN) * ROW_SCALE > TABLE_ROOM:
+        if carry or y + table_height(fit_rows + [r], widths, W - 2 * MARGIN) * ROW_SCALE > TABLE_ROOM:
             break
         fit_rows.append(r)
     if fit_rows:
         table(s, MARGIN, y, W - 2 * MARGIN, heads, fit_rows, widths)
     rest = rows[len(fit_rows):]
     if rest:
-        paged_table(deck, "体制: 会議体の一覧" + ("の残り" if fit_rows else ""), heads, rest, widths, detail=sec.get("detail"))
+        paged_table(deck, "体制: 会議体の一覧" + ("の残り" if fit_rows else ""), heads, rest, widths, detail=sec.get("detail"), top_note=carry)
 
 
 def id_span(ids):
@@ -5282,10 +5299,11 @@ def r_screens(deck, root, sec):
     rows.append(["計（画面の数）"] + [str(sum(1 for sc in scs if d_ in sc["devices"])) for d_ in devs] + [str(len(scs))])
     nf = sum(len(sc["fns"]) for sc in scs)
     title = _msg(sec, f"画面（想定）: {len(scs)} 画面に機能 {nf}。使う人 {len(users)}・端末 {len(devs)}")
-    s = deck.add("図・表", title, covers=covers, detail=sec.get("detail"), note=sec.get("note") or "同じ画面を複数の人・端末で使うと、行・列の数の和は画面の数より多い",
-                 source=sec.get("source_label"))
-    table(s, MARGIN, BODY_TOP, int(Inches(min(12.3, 3.2 + 1.5 * (len(devs) + 1)))), ["使う人 ＼ 端末"] + devs + ["計"], rows,
-          [3.2] + [1.5] * (len(devs) + 1), ["l"] + ["c"] * (len(devs) + 1), strong_rows=[len(rows) - 1])
+    first = human(rows[0][0])   # 成果物の印（covers）は 1 枚目だけに付ける
+    paged_table(deck, title, ["使う人 ＼ 端末"] + devs + ["計"], rows, [3.2] + [1.5] * (len(devs) + 1), ["l"] + ["c"] * (len(devs) + 1),
+                covers_of=lambda chunk: covers if chunk and chunk[0][0] == first else [], detail=sec.get("detail"),
+                note=sec.get("note") or "同じ画面を複数の人・端末で使うと、行・列の数の和は画面の数より多い", source=sec.get("source_label"),
+                width=int(Inches(min(12.3, 3.2 + 1.5 * (len(devs) + 1)))), strong_last=True)
     # 使う人のまとまりを、入るかぎり 1 枚に縦に積む（1 人で入らなければその人の画面を枚に分ける）
     blocks = []
     for u in users:
@@ -6208,7 +6226,12 @@ def r_screen_flow(deck, root, sec):
         outs = [e for e in edges if e["from"] in sel and e["to"] not in sel   # 枚をまたぐ遷移（行き先が別の枚）は注記に名前で書く
                 and RM.stype(by[e["from"]]) not in RM.HUB_TYPES]                # ログイン → 別のメニュー は枚ごとに描くので除く
         nm = lambda i: str(by[i].get("label") or by[i].get("name") or i)  # noqa: E731
-        pnote = note + ("。別の枚へ続く遷移: " + "、".join(f"{nm(e['from'])} → {nm(e['to'])}" for e in outs) if outs else "")
+        moves = [f"{nm(e['from'])} → {nm(e['to'])}" for e in outs]
+        pnote = note + ("。別の枚へ続く遷移: " + "、".join(moves) if moves else "")
+        band = (f"詳細: {detail_text(sec['detail'])}　｜　" if sec.get("detail") else "") + "未確認: " + pnote
+        later = moves and est_lines(band, W - 2 * MARGIN - Inches(0.08), SIZES["note"], "") > 2   # 下の帯は 2 行まで。入らなければ次の枚へ送る
+        if later:
+            pnote = note + "。別の枚へ続く遷移は次の枚に示す"
         s = deck.add("図・表", t, covers=sec.get("covers") if k == 0 else None, detail=sec.get("detail"), note=pnote, source=sec.get("source_label"))
         x0, y0 = MARGIN, BODY_TOP
         shapes = {}
@@ -6228,6 +6251,9 @@ def r_screen_flow(deck, root, sec):
                 _seg(s, pts[j], pts[j + 1], (shapes[r["from"]], "right") if j == 0 else None,
                      (shapes[r["to"]], "left") if j == n - 1 and mid else None,
                      arrow=j == n - 1, dash=r["inferred"], name=f"線:{r['from']}→{r['to']}（{j + 1}/{n}）")
+        if later:
+            s2 = deck.add("本文", f"画面の遷移（想定・続き）: 別の枚へ続く遷移 {len(moves)} 本", detail=sec.get("detail"), source=sec.get("source_label"))
+            body_text(s2, moves)
 
 
 RENDERERS = {"master_schedule": r_master_schedule, "tally": r_tally, "gates": r_gates, "wbs": r_wbs, "checklist_map": r_checklist_map, "org": r_org, "arch": r_arch, "table": r_table, "matrix": r_matrix, "compare": r_compare, "flow": r_flow,

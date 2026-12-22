@@ -49,6 +49,7 @@
 - **main の取り込み（0.4.17）との合わせ**: 案件リードの記録の変更は、作業中の変更に数えない（`git-start.md`。インフラの案件にも同じ 1 行）。開いたときの main の遅れは `check_fresh.py` がある案件では 1 回だけ出る
 - **インフラの案件の許可**: `git switch -c` を足す（main を取り込んだ後にブランチを切る所で確認の問いが出ない）。案件リードは、手元の main を作り直す・消す形（`git switch -C main` など）を止める
 - **作業中の変更を捨てる操作を止める（アプリとインフラ。いつも）**: `git switch`・`git checkout` の `--discard-changes`・`-f`、`git checkout -- <パス>`・`git checkout .`、`git restore`（`--staged` だけは通す）、`git clean -f`、`git reset --hard`。人が手で行う
+- **PJ 管理（0.5.0・0.5.1）との合わせ**: 案件リードは、フェーズの承認（`phase_close.py approve`）とテーラリングの確定（`tailor.py set`・`init --force`）を打たない。承認の材料をそろえる `check` は通す
 - **同期の案内**: 同期の PR の本文に、同期で入らないもの（`CODEOWNERS` の 1 行・`lead-policy.yaml`・`CLAUDE.md` の `@.claude/HARNESS.md`・記録の枝）を出す
 - **読むだけの git tag**: `git tag --list 'spec/v*'` などは、人のセッションでもリードでも止めない（前は `spec/v` を含むと止まった）
 - **試し**: 試しの案件の写し（GitHub に向けない）で `claude -p` の tick を 2 回回した（定価の換算 0.74 USD）。守りの拒否と最後の行を確かめた。記録の PR・コメントの取り込み・マージは実際の GitHub では確かめていない

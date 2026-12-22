@@ -135,7 +135,11 @@ ops:
     fixed: true
     what: PJ 管理の人が決める項目（案件種別・データ移行の有無・開発方式・テーラリング・見積の金額・フェーズ完了と PJ 計画書の承認）
     why: 人が決める項目
-    guard: {note: 受け箱で人の答えを待つ。変更は PR の人のレビューで確かめる}
+    guard:
+      note: 受け箱で人の答えを待つ。変更は PR の人のレビューで確かめる
+      bash:        # フェーズの承認と、テーラリングの値の確定（人が決めた値の作り直しを含む）はコマンドでも打たない
+        - 'phase_close\.py\b[^;&|]*\sapprove\b'
+        - 'tailor\.py\b[^;&|]*\s(set|--force)\b'
   W11:
     level: wait
     fixed: true

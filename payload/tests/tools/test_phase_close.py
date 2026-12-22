@@ -87,6 +87,23 @@ def test_確認は条件と数を出し_applyでだけ台帳に書く(tmp_path, 
     assert (root / PC.FILE).read_text(encoding="utf-8").startswith("# フェーズ完了台帳の原本")
 
 
+def test_問合せは回答の要る時期を先に見て_フェーズとの対応で数える(tmp_path):
+    root = make(tmp_path)
+    (root / PC.INQUIRIES).write_text(textwrap.dedent("""
+        items:
+          - {id: INQ-001, question: a, stage: 要件, status: 下書き, needed_by: 提案}
+          - {id: INQ-002, question: b, stage: 要件, status: 下書き}
+          - {id: INQ-003, question: c, stage: 要件, status: 下書き, needed_by: 設計}
+          - {id: INQ-004, question: d, stage: 設計, status: 下書き}
+        """), encoding="utf-8")
+    plan = yaml.safe_load((root / PC.PLAN).read_text(encoding="utf-8"))
+    plan["master_schedule"]["phases"] += [{"id": "PH-3", "name": "設計", "gate": "spec/v1"}, {"id": "PH-4", "name": "実装"}]
+    got = {p["id"]: PC.open_inquiries(root, plan, p) for p in PC.master_phases(plan)}
+    assert got["PH-1"] == ["INQ-001"]                                        # ゲートの無い提案のフェーズは、提案までに要るものだけ
+    assert got["PH-2"] == ["INQ-001", "INQ-002"]                             # 段が要件でも、設計までと決めたものは数えない
+    assert got["PH-3"] == got["PH-4"] == ["INQ-001", "INQ-002", "INQ-003", "INQ-004"]
+
+
 def test_承認は条件を満たすか理由があるときだけ記録し_基準を取る(tmp_path, capsys):
     root = make(tmp_path, gate_log=True)
     PC.init(root, False)

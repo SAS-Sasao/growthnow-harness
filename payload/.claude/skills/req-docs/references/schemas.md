@@ -80,7 +80,7 @@ items:
 
 ## phases.yaml（フェーズ完了台帳 DOC-P16。`docs/00-project/`）
 
-`tools/phase_close.py init` が大日程（`plan.yaml` の `master_schedule.phases` の `id`・`name`・`gate`）から作る。`check PH-n [--pr N] --apply` がフェーズゲートの記録・PR・未回答の問合せ・残る課題・WBS の作業を確かめて書き、すべて満たせば状態を承認待ちにする。承認は人が行い、`approve PH-n --by 会議体` で記録する（承認で基準を取る。AI の判断で打たない）。
+`tools/phase_close.py init` が大日程（`plan.yaml` の `master_schedule.phases` の `id`・`name`・`gate`）から作る。`check PH-n [--pr N] --apply` がフェーズゲートの記録・PR・未回答の問合せ・残る課題・WBS の作業を確かめて書き、すべて満たせば状態を承認待ちにする。数える問合せは、そのフェーズまでに答えが要るもの（`needed_by` が先。無ければ段が要件・見積もりは要件定義、ほかは設計。フェーズはゲートの種類、無ければ大日程の並びで当てる）。承認は人が行い、`approve PH-n --by 会議体` で記録する（承認で基準を取る。AI の判断で打たない）。
 
 ```yaml
 meta: {title: フェーズ完了台帳, renders_to: [{doc: DOC-P16, part: "1"}, {doc: DOC-P16, part: "2"}]}

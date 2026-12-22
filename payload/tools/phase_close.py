@@ -11,7 +11,8 @@
 確かめる条件（どれも原本を読むだけで、直さない）:
   ゲートの記録  大日程のフェーズゲート（req/vN・spec/vN など）が docs/00-project/gate-log.yaml にある
   PR            --pr N か台帳の pr の PR がマージされている（gh pr view。gh が使えなければ未確認）
-  問合せ        このフェーズに関わる答えがまだの問合せが 0 件（要件のゲートは段が要件・見積もりか、回答の要る時期が提案・要件定義）
+  問合せ        このフェーズまでに答えが要る、答えがまだの問合せが 0 件（回答の要る時期 needed_by が先。無ければ段が要件・見積もりは
+                要件定義、ほかは設計。フェーズは、ゲートの種類、無ければ大日程の並びで 提案・要件定義・設計 に当てる）
   課題          残る課題（課題管理簿の kind: 課題で、完了・取り下げでない）のすべてに担当と期限がある
   WBS           このフェーズの WBS の作業がすべて完了
 check を書かない条件の行は人が確かめる（結果は手で書く）。
@@ -28,6 +29,7 @@ import sys
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import inquiries as INQ  # noqa: E402
 import spec_check  # noqa: E402
 from intake import append_rows, set_fields  # noqa: E402
 
@@ -80,12 +82,34 @@ def wbs_leaves(plan: dict, numbers: list[str]) -> list[dict]:
     return [r for sh in m["sheets"] if sh["phase"] in numbers for r in sh["rows"] if r.get("level") == wbs_sheet.LEAF]
 
 
-def open_inquiries(root: pathlib.Path, gate: str) -> list[str]:
-    rows = [r for r in spec_check.items_of(_load(root, INQUIRIES)) if isinstance(r, dict) and r.get("id")
-            and r.get("status") not in spec_check.DONE_INQ and r.get("status") != "削除"]
-    if gate.startswith("req"):   # 要件のゲート: 要件定義までに要るもの
-        rows = [r for r in rows if r.get("stage") in ("要件", "見積もり") or r.get("needed_by") in ("提案", "要件定義")]
-    return [str(r["id"]) for r in rows]
+def phase_level(plan: dict, phase: dict) -> int:
+    """フェーズが、回答の要る時期（提案・要件定義・設計）のどこに当たるか（0〜2）。フェーズゲートがあれば種類で、
+    無ければ大日程の並びで決める（要件のゲートより前は提案、要件と設計のゲートの間は要件定義、後は設計）。"""
+    kind = lambda p: {"req": 1, "spec": 2}.get(_s(p.get("gate")).split("/")[0])
+    if kind(phase) is not None:
+        return kind(phase)
+    rows = master_phases(plan)
+    at = next((i for i, p in enumerate(rows) if _s(p["id"]) == _s(phase.get("id"))), len(rows))
+    later = [kind(p) for p in rows[at + 1:] if kind(p) is not None]
+    if later:
+        return later[0] - 1
+    if any(kind(p) is not None for p in rows[:at]):
+        return 2
+    return next((i for i, w in enumerate(("提案", "要件")) if w in _s(phase.get("name"))), 2)   # ゲートが 1 つも無い大日程は名前で
+
+
+def needed_level(row: dict) -> int:
+    """問合せの答えがいつまでに要るか（0〜2）。回答の要る時期 needed_by が先で、書いていなければ段から。"""
+    if row.get("needed_by") in INQ.NEEDED_BY:
+        return INQ.NEEDED_BY.index(row["needed_by"])
+    return 1 if row.get("stage") in ("要件", "見積もり") else 2
+
+
+def open_inquiries(root: pathlib.Path, plan: dict, phase: dict) -> list[str]:
+    """このフェーズまでに答えが要る、答えがまだの問合せ。"""
+    level = phase_level(plan, phase)
+    return [str(r["id"]) for r in spec_check.items_of(_load(root, INQUIRIES)) if isinstance(r, dict) and r.get("id")
+            and r.get("status") not in spec_check.DONE_INQ and r.get("status") != "削除" and needed_level(r) <= level]
 
 
 def open_issues(root: pathlib.Path) -> list[dict]:
@@ -116,7 +140,7 @@ def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None) -
         recorded = [r for r in _load(root, GATE_LOG).get("gates") or [] if isinstance(r, dict) and _s(r.get("version")) == gate]
         res["ゲートの記録"] = (MET, f"フェーズゲートの記録に {gate} がある") if recorded else (UNMET, f"フェーズゲートの記録に {gate} が無い")
     res["PR"] = pr_result(root, pr) if pr else (UNKNOWN, "PR の番号が無い（--pr で渡す）")
-    inq = open_inquiries(root, gate)
+    inq = open_inquiries(root, plan, phase)
     res["問合せ"] = (MET, "未回答は 0 件") if not inq else (UNMET, f"未回答 {len(inq)} 件（{inq[0]} ほか）" if len(inq) > 1 else f"未回答 1 件（{inq[0]}）")
     iss = open_issues(root)
     bad = [_s(r.get("id")) for r in iss if not _s(r.get("owner")) or _s(r.get("due")) in ("", "TBD")]

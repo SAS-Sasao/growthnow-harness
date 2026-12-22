@@ -577,9 +577,11 @@ def test_データ移行が無なのに移行計画にデータがある_理由�
 
     def dc(text):
         return {R2: f"items:\n  - {{id: DC-001, decision: {text}, decided_on: 2026-01-01, decided_by: PM, affects: [BR-001]}}\n"}
-    for n, text in enumerate(("データ移行は無し", "データ移行はしない", "データの移行は行わない", "データ移行は無。新規の業務のため")):
+    for n, text in enumerate(("データ移行は無し", "データ移行はしない", "データの移行は行わない", "データ移行は無。新規の業務のため",
+                              "データ移行の対象は無い", "データ移行は対象外", "移行するデータは無い", "データは移行しない", "旧のデータは移さない")):
         assert case_check(tmp_path / f"ok{n}", none, dc(text)) == [], text
-    for n, text in enumerate(("データ移行は無停止で行う", "データ移行は夜間に行う", "帳票の出力は無し")):
+    for n, text in enumerate(("データ移行は無停止で行う", "データ移行は夜間に行う", "帳票の出力は無し", "データ移行に問題はない",
+                              "データ移行の漏れが無いよう確認する", "移行するデータに漏れが無い", "データ移行は欠かせない")):
         got = case_check(tmp_path / f"ng{n}", none, dc(text))
         assert [(i["code"], i["priority"]) for i in got] == [("Q3", "中")], text
     files = {**dc("データ移行は無し"), R("migration-plan.yaml"): "data:\n  - {id: MP-01, name: 得意先}\n"}

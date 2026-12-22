@@ -196,15 +196,17 @@ def activity_rows(root: pathlib.Path) -> list[dict]:
     for name in tbl.get("activities") or []:
         v = initial("activities", name, project, tbl)
         m = decided(mine.get(name))
-        if m is not None and _s(m.get("create")) in CREATE:
-            same = _s(m["create"]) == v["create"]
-            v.update(create=_s(m["create"]), reason=_s(m.get("reason")) or (v["reason"] if same else ""), decided_on=_s(m.get("decided_on")))
+        if m is not None:   # 文書の行と同じく、書いてある列だけが勝つ（理由だけの行も効く）
+            create = _s(m.get("create")) if _s(m.get("create")) in CREATE else v["create"]
+            same = create == v["create"]
+            v.update(create=create, reason=_s(m.get("reason")) or (v["reason"] if same else ""), decided_on=_s(m.get("decided_on")))
         out.append({"activity": name, "create": v["create"], "reason": v["reason"], "decided_on": v["decided_on"]})
     return out
 
 
 def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
-    """[(level, code, msg)]。Q4 原本の形の誤り / Q4.理由 作らない・初期値から変えた文書に理由が無い。"""
+    """[(level, code, msg)]。Q4 原本の形の誤り / Q4.理由 作らない・初期値から変えた文書に理由が無い /
+    Q4.初期値 人が決めた値が今の初期値と違う / Q4.写し auto: true の行に書いてある値が今の初期値と違う。"""
     p = pathlib.Path(root) / FILE
     if not p.exists():
         return []
@@ -218,6 +220,7 @@ def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
     docs = {str(d.get("id")): d for d in catalog.get("documents") or [] if isinstance(d, dict) and d.get("id")}
     planned = {n for r in tbl.get("rules") or [] if isinstance(r, dict) for n in r.get("docs") or []}   # まだ目録に無い文書（P04 など）
     out: list[tuple[str, str, str]] = []
+    copies: list[str] = []
     for key, field in (("items", "doc"), ("activities", "activity")):
         v = data.get(key)
         if v in (None, []):
@@ -249,7 +252,10 @@ def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
                 bad = [_s(x) for x in r["only"] if _s(x) not in have] if isinstance(r["only"], list) else [_s(r["only"])]
                 if bad:
                     out.append(("warn", "Q4", f"{name} の only の {'・'.join(bad)} は、この文書の節に無い"))
-            if r.get("auto") is True:   # 初期値の写し。値は今の初期値で評価するので、理由と食い違いは見ない
+            if r.get("auto") is True:   # 初期値の写し。書いてある値は使わないので、今の初期値と違えば知らせる
+                diff = _copy_diff(key, name, d, r, project, tbl)
+                if diff:
+                    copies.append(f"{name}（{'・'.join(diff)}）")
                 continue
             base = initial("docs" if key == "items" else "activities", name, project, tbl, internal(d))
             want = base["create"]
@@ -266,7 +272,25 @@ def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
             if stale:
                 out.append(("warn", "Q4.初期値", f"{name} の{'、'.join(stale)}。いまの案件種別・データ移行の初期値と違う"
                                              "（印を変える前の値が残っていないかを確かめる。初期値に戻すには auto: true にする）"))
+    if copies:
+        out.append(("warn", "Q4.写し", f"auto: true の行に書いてある値が今の初期値と違う（効くのは初期値）: {'、'.join(copies)}。"
+                                    "人が決めたなら auto を消す。印を変えたなら tailor.py init で写し直す"))
     return out
+
+
+def _copy_diff(key: str, name: str, d: dict, r: dict, project: dict, tbl: dict) -> list[str]:
+    """auto の行に書いてある値のうち、今の初期値と違う列の名前。"""
+    if key == "items":
+        now = effective(d or {"id": name}, project, tbl, None)
+    else:
+        now = initial("activities", name, project, tbl)
+    diff = [label for k, label in (("create", "作成の要否"), ("show", "顧客提示"), ("pages", "Pages"), ("reason", "理由"))
+            if _s(r.get(k)) and _s(r.get(k)) != _s(now.get(k))]
+    if key == "items":
+        only = r.get("only") or []
+        if [_s(x) for x in (only if isinstance(only, list) else [only])] != now["only"]:
+            diff.append("節")
+    return diff
 
 
 # ---------------------------------------------------------------- 書く

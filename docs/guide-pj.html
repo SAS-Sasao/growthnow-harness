@@ -358,7 +358,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <p>原本は <code>docs/00-project/tailoring.yaml</code>。AI は案を出し、値を確定するのは人である。</p>
 <ul>
 <li><code class="nw">init</code> が書く行は <code class="nw">auto: true</code>（初期値の写し）である。写しの行は書いてある値を使わず、読むたびに今の案件種別・データ移行の初期値で扱う。印を「無」から「有」に戻せば、外した文書も戻る</li>
-<li><code class="nw">set</code> で値を変えると <code class="nw">auto</code> が外れ、変えた列だけが残る（ほかの列は初期値のまま）。原本を手で直すときは <code class="nw">auto</code> の行を消してから書く</li>
+<li><code class="nw">set</code> で値を変えると <code class="nw">auto</code> が外れ、変えた列だけが残る（ほかの列は初期値のまま）。原本を手で直すときは <code class="nw">auto</code> の行を消してから書く。<code class="nw">auto</code> の行に書いてある値が今の初期値と違うと、<code class="nw">spec_check</code> が Q4.写し（中）で知らせる（印を変えた後は <code class="nw">init</code> で写し直す）</li>
 <li>人が決めた値が今の初期値と違うと、<code class="nw">spec_check</code> が Q4.初期値（低）で知らせる（印を変える前の値が残っていないかを確かめる）</li>
 </ul>
 <div class="tbl stack">

@@ -370,7 +370,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><code>docs/00-project/tailoring.yaml</code>（作成の要否・顧客提示・Pages・理由・決めた日）と <code class="nw">tools/tailor.py</code>（<code class="nw">init</code>・<code class="nw">show</code>・<code class="nw">set</code>）を足した。<code class="nw">init</code> の行は <code class="nw">auto: true</code>（初期値の写し。読むたびに今の初期値で扱う）で、<code class="nw">set</code> は変えた列だけを残す。初期値の表は <code>templates/standards/tailoring-defaults.yaml</code>。移行手順書（P06）はどの案件も作成する。<code class="nw">data_migration</code> が無なら D04・D10・D27・P07・照合・リハーサルは作成しない、P03 は切り替えと切り戻しの節だけ</li>
 <li>目録の文書に <code class="nw">pages:</code>（出す / 出さない。書かなければ出す）を書ける。テーラリングの値が勝つ。出さない文書はファイル名の先頭が <code class="nw">_</code> で、公開する頁に載らず、公開する頁の ID のリンクと関連の図からも張らない。成果物一覧には残す。<code class="nw">audience: 社内</code> の文書は「出さない」で固定する。提案書（P04）の既定は出さない</li>
 <li>成果物一覧（Excel と <code class="nw">index.html</code>）に、作成の要否・顧客提示・Pages・理由・決めた日の列を足した</li>
-<li><code class="nw">spec_check</code> の Q4 はテーラリングの原本の形の誤り（高）と、作らない・初期値から変えた文書の理由の欠け（中）、人が決めた値と今の初期値の食い違い（低）。Pages に出さない客先向けの文書にも単金の検査（K5）をする</li>
+<li><code class="nw">spec_check</code> の Q4 はテーラリングの原本の形の誤り（高）と、作らない・初期値から変えた文書の理由の欠け（中）、人が決めた値と今の初期値の食い違い（低）、<code class="nw">auto: true</code> の行に書いてある値と今の初期値の食い違い（中。Q4.写し）。Pages に出さない客先向けの文書にも単金の検査（K5）をする</li>
 <li>顧客提示の初期値は、目録で社内向けの文書だけを内部管理にし、ほかの文書は顧客提示にしている（文書ごとの見直しは案件で行う）</li>
 </ul>
 <h3 id="s-テーラリングの生成-検査-WBS-への反映">テーラリングの生成・検査・WBS への反映</h3>

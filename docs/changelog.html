@@ -433,6 +433,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><code class="nw">legacy-coverage.yaml</code> は担当が書けない。現行の振る舞いとデータの名前も LG2 で見る。現行資産のパスに案件のリポジトリを含むディレクトリを渡したら止める</li>
 <li>業務ルールが 200 行を超える案件は、現行仕様書の Excel を業務ごとに 1 ファイルに分ける（<code class="nw">legacy_spec_split</code>）</li>
 <li>0.5.0 までの main と合わせて、<code class="cc nw">/mig-team</code> に始める前の取り込みの段を足し、雛形集に 10 文書の見本と現行資産一覧・現行仕様書の空の原本を足した。Excel の章の表をまだ作れない DOC-R15・R16・P17・D05・D06・T11 は、道具を足すまで形式を HTML だけにする（ステップ 4 以降で xlsx を戻す）</li>
+<li>案件リードの呼ぶ順の表に、移行のある案件だけの段として <code class="cc nw">/mig-team</code>（要件定義の前と、要件定義と設計の間）を入れた。案件の守りに合わせ、現行資産の一式は <code class="nw">..</code> の無い絶対パスで渡し、人がいない間の <code class="nw">tailor.py set</code> は受け箱に回す</li>
 </ul>
 <h2 id="s-0-6-0-の詳細">0.6.0 の詳細</h2>
 <p>案件のリポジトリのメインのセッションに「案件リード」を置いた。使い方は<a href="./guide-lead.html">案件リード</a>。</p>

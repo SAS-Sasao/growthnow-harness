@@ -20,7 +20,7 @@
                                                        # plan.yaml に書き、文書を作り直し、置いた台帳を _incoming/done/{日時}/review/ に移す
   uv run python tools/review_sheet.py new OUT.xlsx     # 空の台帳を 1 つ作る（試し）
 
-更新は影響のある所だけ（オーナー 2026-12-20）: WBS はその台帳の成果物に当たる行の「客先レビュー」「客先指摘の修正」の L5 だけで、
+更新は影響のある所だけ（オーナー 2026-12-20）: WBS はその台帳の成果物に当たる行の「客先レビュー」「客先指摘の修正」の L6 だけで、
 人が書いた実績・状況は上書きしない。書いた後に読み直し、狙った行の他が変わっていないことを確かめる（確かめられなければ書かない）。
 対応が要る指摘の一覧に付ける原本の項目の候補は、該当箇所から根拠を示せるもの（該当箇所の ID がその項目の id・章の番号が目録でその原本から作る章）だけ。
 
@@ -562,7 +562,7 @@ def guide_sheet(wb) -> None:
             "直して対応内容を書く（回答済）→ 発注元が確かめる（確認待ち）→ 発注元が完了にして閉じる。"
             "直さないと発注元が合意した指摘は「対応しない」で閉じる。全部を閉じたら、ヘッダの完了日を入れる。"),
             "成果物の客先レビューは、この台帳の残り（完了・対応しない以外の指摘）が 0 件で完了とする。",
-            ("WBS の L5「客先レビュー」は発注元が指摘を起こす期間（レビュー日・起票日）、「客先指摘の修正」は指摘を直して"
+            ("WBS の L6「客先レビュー」は発注元が指摘を起こす期間（レビュー日・起票日）、「客先指摘の修正」は指摘を直して"
             "対応内容を書く期間で、台帳の残りが 0 件になり完了日を入れたら完了にする。"),
             "欄の色: 濃い藍の欄は発注元（レビュー者）が、薄い藍の欄は開発側（指摘対応者）が書く。"]
     for i, t in enumerate(flow, 2):   # 段落ごとに 1 行（1 つのセルに長く折り返すと、行の高さの見積もりと描き手の折り返しがずれる）
@@ -1005,7 +1005,7 @@ def wbs_rows(plan: dict | None, d: dict) -> list[int]:
     name = _s(d.get("name"))
     for i, it in enumerate(items or []):
         v = _s(it.get("deliverable")) if isinstance(it, dict) else ""
-        if v and (v == d["id"] or v == name or (name and v.startswith(name + "（"))):
+        if (isinstance(it, dict) and _s(it.get("doc")) == d["id"]) or (v and (v == d["id"] or v == name or (name and v.startswith(name + "（")))):
             out.append(i)
     return out
 
@@ -1056,7 +1056,7 @@ def wbs_changes(plan: dict, idx: list[int], prop: dict[str, dict]) -> tuple[dict
     for i in idx:
         it = wbs["items"][i]
         if "steps" in it and it["steps"] == []:
-            log.append({"row": i, "task": _s(it.get("task")), "step": "—", "field": "—", "now": "L5 に分けない行（steps: []）", "new": "—", "act": "書かない"})
+            log.append({"row": i, "task": _s(it.get("task")), "step": "—", "field": "—", "now": "L6 に分けない行（steps: []）", "new": "—", "act": "書かない"})
             continue
         steps = copy.deepcopy(it.get("steps") if isinstance(it.get("steps"), list) else default)
         changed = False
@@ -1228,7 +1228,7 @@ def plan_md(p: dict) -> str:
         out.append("無い")
     out += ["", "## WBS の案（その成果物に当たる行の客先レビュー・客先指摘の修正だけ。--apply で「書く」の欄だけを書く）", ""]
     if p["wbs_log"]:
-        out += ["| 成果物 | WBS の行（L3 タスク） | 作業 | 欄 | いま | 案 | 扱い |", "|---|---|---|---|---|---|---|"]
+        out += ["| 成果物 | WBS の行（L4 タスク） | 作業 | 欄 | いま | 案 | 扱い |", "|---|---|---|---|---|---|---|"]
         out += [f"| {x.get('doc', '—')} | {x['task']} | {x['step']} | {x['field']} | {x['now']} | {x['new']} | {x['act']} |" for x in p["wbs_log"]]
     else:
         out.append("無い（指摘の無い台帳・WBS の無い案件は案を出さない）")

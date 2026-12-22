@@ -115,7 +115,7 @@ conditions:
 
 ## migration-runbook.yaml（移行手順書 DOC-P06。`docs/01-requirements/04-plan/`）
 
-全種別で作る（初期データの投入・本番の切り替え・リリースの手順）。`tools/runbook_sheet.py init` が移行計画の切り替え（`cutover`）と切り戻し（`fallback`）から下書きを起こす（移行計画が無ければ手で書く）。Excel の「タイムチャート」と「手順」は同じ行から作る。当日の実績の時刻と結果は Excel の「手順」のシートに書く（原本への取り込みは無い。作り直すと消えるので、残すなら原本の `actual_start`・`actual_end`・`result` に書き写す）。
+全種別で作る（初期データの投入・本番の切り替え・リリースの手順）。`tools/runbook_sheet.py init` が移行計画の切り替え（`cutover`）と切り戻し（`fallback`）から下書きを起こす（移行計画が無ければ手で書く）。Excel の「タイムチャート」と「手順」は同じ行から作る。線表は予定と実績のある日と、その次の日の升を持つ（予定より遅れた実績も線表に出る。それより後の日は原本に実績を書いて作り直すと出る）。当日の実績の時刻と結果は Excel の「手順」のシートに書く（原本への取り込みは無い。作り直すと消えるので、残すなら原本の `actual_start`・`actual_end`・`result` に書き写す）。
 
 ```yaml
 meta: {title: 移行手順書, renders_to: [{doc: DOC-P06, part: "1"}, {doc: DOC-P06, part: "2"}, {doc: DOC-P06, part: "3"}, {doc: DOC-P06, part: "4"}, {doc: DOC-P06, part: "5"}]}

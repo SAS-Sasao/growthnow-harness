@@ -24,7 +24,7 @@ SIDES = ["新", "旧", "共通"]
 RESULTS = ["済", "中断", "切り戻し"]
 JUDGE, DEADLINE = "判定の時刻", "戻る期限"
 MARKS = [JUDGE, DEADLINE, f"{JUDGE}と{DEADLINE}"]
-BEFORE, AFTER = 60, 180        # 升は、その日の予定の始まりの 1 時間前から終わりの 3 時間後まで（遅れた実績が入る余り）
+BEFORE, AFTER = 60, 180        # 升は予定の始まりの 1 時間前から、次の日の終わりまで（遅れた実績が入る）。印刷は終わりの 3 時間後まで
 RESULT_COLORS = [("済", W.STATUSES.index("完了")), ("中断", W.STATUSES.index("保留")), ("切り戻し", W.STATUSES.index("レビュー中"))]
 TIME_FMT = "m/d h:mm"
 # (b) の列: (見出し, 幅, 種類, 原本のキー)
@@ -75,32 +75,40 @@ def unit_of(doc: dict) -> int:
     return u if u in UNITS else 30
 
 
-def slots(rows: list[dict], unit: int) -> list[dt.datetime]:
-    """線表の升の始まりの時刻。予定（と実績）がある日だけを並べ、間の日は飛ばす。"""
-    spans: dict[dt.date, list[int]] = {}
+def _spans(rows: list[dict], unit: int) -> list[tuple[dt.datetime, dt.datetime]]:
+    """手順の予定と、原本に書いた実績の (始まり, 終わり)。終わりが無ければ始まりから 1 升。"""
+    out = []
     for r in rows:
         for a, b in ((when(r.get("plan_start")), when(r.get("plan_end"))), (when(r.get("actual_start")), when(r.get("actual_end")))):
             a = a or b
-            if a is None:
-                continue
-            b = max(b or a + dt.timedelta(minutes=unit), a)
-            day = a.date()
-            while day <= b.date():
-                base = dt.datetime.combine(day, dt.time())
-                lo = int((max(a, base) - base).total_seconds() // 60)
-                hi = int((min(b, base + dt.timedelta(days=1)) - base).total_seconds() // 60)
-                if hi > lo or day == a.date():
-                    cur = spans.setdefault(day, [lo, max(hi, lo)])
-                    cur[0], cur[1] = min(cur[0], lo), max(cur[1], hi)
-                day += dt.timedelta(days=1)
-    out = []
-    for day in sorted(spans):
-        lo, hi = spans[day]
-        lo = max(0, lo - BEFORE) // unit * unit
-        hi = min(24 * 60, hi + AFTER)
-        base = dt.datetime.combine(day, dt.time())
-        out += [base + dt.timedelta(minutes=m) for m in range(lo, hi, unit)]
+            if a is not None:
+                out.append((a, max(b or a + dt.timedelta(minutes=unit), a)))
     return out
+
+
+def slots(rows: list[dict], unit: int) -> list[dt.datetime]:
+    """線表の升の始まりの時刻。予定か実績のある日と、その次の日（当日に Excel に書く遅れた実績が入る）を並べ、ほかの日は飛ばす。
+    続く日の並びの最初の日は始まりの 1 時間前から、後の日は 0 時から。終わりは各日の 24 時。"""
+    first: dict[dt.date, int] = {}
+    for a, b in _spans(rows, unit):
+        day = a.date()
+        while day <= b.date():
+            lo = a.hour * 60 + a.minute if day == a.date() else 0
+            first[day] = min(first.get(day, lo), lo)
+            day += dt.timedelta(days=1)
+    days = set(first) | {d + dt.timedelta(days=1) for d in first}
+    out = []
+    for day in sorted(days):
+        lo = 0 if day - dt.timedelta(days=1) in days else max(0, first[day] - BEFORE) // unit * unit
+        base = dt.datetime.combine(day, dt.time())
+        out += [base + dt.timedelta(minutes=m) for m in range(lo, 24 * 60, unit)]
+    return out
+
+
+def printed_slots(rows: list[dict], unit: int, times: list[dt.datetime]) -> int:
+    """印刷する升の数。予定と原本の実績の終わりの 3 時間後まで（その後の余りの升は画面だけ）。"""
+    ends = [b for _, b in _spans(rows, unit)]
+    return sum(t < max(ends) + dt.timedelta(minutes=AFTER) for t in times) if ends else len(times)
 
 
 def slot_at(times: list[dt.datetime], t: dt.datetime, unit: int) -> int | None:
@@ -240,7 +248,7 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     unit = unit_of(doc)
     bk = DB.Book(d["name"], [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("版", ver), ("更新日", today)],
                  DB.about_pairs(d), "")
-    ws, lead = bk._new("タイムチャート", f"時刻の線表。1 升は {unit} 分。予定と実績のある日だけを並べる。実績の時刻と結果は「手順」のシートに書く。")
+    ws, lead = bk._new("タイムチャート", f"時刻の線表。1 升は {unit} 分。予定と実績のある日と、その次の日（遅れた実績が入る）を並べる。実績の時刻と結果は「手順」のシートに書く。")
     step_sheet = f"{len(bk.toc) + 1}.手順"
     body = []
     for r in rows:
@@ -273,6 +281,9 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     chart(bk, ws, rows, unit, step_sheet, names, lead)
     DL.print_setup(ws, (DAY_ROW, HEAD), {"orientation": "landscape", "paper": "A3"}, freeze=ws.cell(row=FIRST, column=G0).coordinate)
     ws.print_title_cols = f"A:{get_column_letter(SHOWN)}"
+    times = slots(rows, unit)
+    if times:
+        ws.print_area = f"A1:{get_column_letter(G0 + printed_slots(rows, unit, times) - 1)}{FIRST + len(rows) - 1}"
     bk.finish(path, today, "本表は移行手順書の原本（migration-runbook.yaml）から作った。当日に書いた実績は、この Excel が記録になる（作り直すと消える）。")
     return warns
 

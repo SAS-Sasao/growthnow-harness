@@ -63,13 +63,31 @@ def test_下書きは切り替えと切り戻しから起こし_ある原本は�
 
 
 @pytest.mark.parametrize("unit,per_hour", [(15, 4), (30, 2), (60, 1)])
-def test_升は予定のある日だけを_単位の分で並べる(tmp_path, unit, per_hour):
+def test_升は予定のある日と次の日を_単位の分で並べる(tmp_path, unit, per_hour):
     doc = make(tmp_path)
     times = R.slots(R.rows_of(doc), unit)
-    assert sorted({t.date() for t in times}) == [dt.date(2027, 12, 25), dt.date(2028, 1, 9), dt.date(2028, 1, 10)]
-    first = [t for t in times if t.date() == dt.date(2027, 12, 25)]
-    assert first[0] == dt.datetime(2027, 12, 25, 8, 0) and len(first) == 5 * per_hour   # 1 時間前から終わりの 3 時間後まで
-    assert all((b - a) == dt.timedelta(minutes=unit) for a, b in zip(first, first[1:]))
+    day = lambda *a: [t for t in times if t.date() == dt.date(*a)]   # noqa: E731
+    assert sorted({t.date() for t in times}) == [dt.date(2027, 12, 25), dt.date(2027, 12, 26),
+                                                 dt.date(2028, 1, 9), dt.date(2028, 1, 10), dt.date(2028, 1, 11)]
+    assert day(2027, 12, 25)[0] == dt.datetime(2027, 12, 25, 8, 0) and len(day(2027, 12, 25)) == 16 * per_hour   # 1 時間前から 24 時まで
+    assert len(day(2028, 1, 10)) == 24 * per_hour                                 # 続く日は 0 時から（日をまたぐ遅れが入る）
+    assert all((b - a) == dt.timedelta(minutes=unit) for a, b in zip(day(2027, 12, 25), day(2027, 12, 25)[1:]))
+
+
+def test_遅れた実績と次の日の実績が線表の升に入り_印刷は終わりの後までにする(tmp_path):
+    doc = make(tmp_path)
+    rows = R.rows_of(doc)
+    times = R.slots(rows, 30)
+    for late in (dt.datetime(2028, 1, 10, 23, 30), dt.datetime(2028, 1, 11, 9, 0)):   # 当日に Excel に書く（原本には無い）
+        assert R.slot_at(times, late, 30) is not None
+    n = R.printed_slots(rows, 30, times)
+    assert times[n - 1] < dt.datetime(2028, 1, 10, 18, 30) <= times[n]              # 最後の予定の終わり 15:30 の 3 時間後まで
+    wb = build(tmp_path, doc)
+    ws = wb["1.タイムチャート"]
+    from openpyxl.utils import get_column_letter
+    assert f"${get_column_letter(R.G0 + n - 1)}$" in ws.print_area
+    doc["steps"][0].update(actual_start="2028-01-12 01:00", actual_end="2028-01-12 02:00")   # 原本の実績は日が離れても並ぶ
+    assert R.slot_at(R.slots(R.rows_of(doc), 30), dt.datetime(2028, 1, 12, 1, 30), 30) is not None
 
 
 def test_Excel_は_2_シート_実績は手順の表を読み_目印の線を引く(tmp_path):

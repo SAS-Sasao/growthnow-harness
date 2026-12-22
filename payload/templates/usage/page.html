@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>AI のチームの利用量と費用</title>
+<style>
+:root{color-scheme:light;--plane:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--band:#eef4fd;
+--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--c7:#6a4ce2;--c8:#ec4647;--c0:#9a9a9a}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--plane:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--band:#17263a;
+--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;--c7:#9887ef;--c8:#eb6263;--c0:#777}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.75 "BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;font-kerning:normal}
+main{max-width:62rem;margin:0 auto;padding:1.25rem 1rem 4rem}
+h1{font-size:1.35rem;line-height:1.5;margin:0 0 .25rem}
+h1 span,h2 span{display:inline-block}
+h2{font-size:1.05rem;margin:0 0 .5rem}
+h3{font-size:.95rem;margin:.25rem 0 .5rem}
+p{margin:.25rem 0}
+.muted{color:var(--ink2);font-size:.85rem}
+a{color:var(--c1)}
+section,.tile{background:var(--surface);border:1px solid var(--grid);border-radius:10px}
+section{padding:1rem;margin-top:1rem;min-width:0}
+.filters{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.75rem}
+button,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:.3rem .7rem;max-width:100%}
+button{cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.seg{display:inline-flex;gap:.25rem}
+.period{font-weight:600;min-width:11em;text-align:center}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-top:.75rem}
+.tile{padding:.6rem .8rem;min-width:0}
+.tile b{display:block;font-size:1.35rem;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile.hero{grid-column:span 2}
+.tile.hero b{font-size:2rem}
+@media (max-width:640px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.legend{display:flex;flex-wrap:wrap;gap:.25rem 1rem;font-size:.85rem;margin:.25rem 0 .5rem}
+.key{display:inline-block;width:.75rem;height:.75rem;border-radius:3px;margin-right:.35rem;vertical-align:-1px}
+svg{display:block;overflow:visible}
+svg text{fill:var(--ink2);font-size:11px}
+.col{cursor:pointer}
+.col .hit{fill:transparent}
+.col:focus{outline:none}
+.col:focus-visible .hit{stroke:var(--c1);stroke-width:2}
+.row{padding:.3rem .25rem;border-radius:6px}
+.row.go{cursor:pointer}
+.row.go:hover{background:var(--band)}
+.lab{display:flex;gap:0 .5rem;align-items:baseline;flex-wrap:wrap}
+.lab .name{overflow-wrap:anywhere;min-width:0}
+.lab .sub{color:var(--ink2);font-size:.85rem}
+.lab .sub::before{content:"— "}
+@media (max-width:640px){.lab .sub{order:2;flex-basis:100%}.lab .sub::before{content:""}}
+.lab .val{font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto}
+.crumbs{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-bottom:.5rem}
+.crumbs button{font-size:.85rem;padding:.15rem .55rem}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}
+@media (max-width:760px){.two,.three{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+ul{margin:.25rem 0;padding-left:1.1rem;font-size:.9rem}
+details{margin-top:.6rem}
+summary{cursor:pointer;color:var(--ink2);font-size:.85rem}
+.scroll{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;font-size:.82rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--grid);padding:.25rem .55rem;text-align:right}
+th:first-child,td:first-child{text-align:left}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:var(--surface);border-radius:8px;padding:.45rem .65rem;font-size:.82rem;line-height:1.5;max-width:min(20rem,calc(100vw - 16px));white-space:pre-line;opacity:0}
+#tip.on{opacity:1}
+@media (prefers-reduced-motion:no-preference){#tip{transition:opacity .15s}section,.tile{animation:rise .35s ease both}@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<main>
+<h1><span>AI のチームの</span><span>利用量と費用</span></h1>
+<p class="muted" id="note"></p>
+<div class="filters" role="group" aria-label="絞り込み">
+  <span class="seg" id="gran"></span>
+  <span class="seg"><button id="prev" aria-label="前の期間">◀</button><span class="period" id="period"></span><button id="next" aria-label="次の期間">▶</button></span>
+  <select id="fteam" aria-label="チーム"></select>
+  <select id="fmodel" aria-label="モデル"></select>
+</div>
+<div class="tiles" id="tiles"></div>
+<section aria-labelledby="h-daily">
+  <h2 id="h-daily">日ごとの費用</h2>
+  <div class="legend" id="legend"></div>
+  <div id="daily"></div>
+  <details><summary>表で見る</summary><div class="scroll" id="daily-table"></div></details>
+</section>
+<section aria-labelledby="h-drill">
+  <h2 id="h-drill">内訳を掘り下げる</h2>
+  <p class="muted">回 → チームと段 → 担当 → 作業の種類 → モデル → 呼び出し。棒を押す（Enter）と 1 段下へ進む。</p>
+  <nav class="crumbs" id="crumbs" aria-label="掘り下げの位置"></nav>
+  <div id="drill"></div>
+  <details><summary>表で見る（トークン・回数・時間）</summary><div class="scroll" id="drill-table"></div></details>
+</section>
+<section aria-labelledby="h-kind">
+  <h2 id="h-kind">作業の種類とモデル</h2>
+  <p><span class="big" id="rework"></span> <span class="muted">がレビューと作り直し（レビュー・指摘の直し・検査の直し）の費用</span></p>
+  <div class="two"><div><h3>作業の種類</h3><div id="works"></div></div><div><h3>モデル</h3><div id="models"></div></div></div>
+  <details><summary>表で見る</summary><div class="scroll" id="kind-table"></div></details>
+</section>
+<section aria-labelledby="h-warn">
+  <h2 id="h-warn">注意</h2>
+  <div class="three" id="warns"></div>
+</section>
+</main>
+<div id="tip" role="tooltip"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function(){
+"use strict";
+var DATA=JSON.parse(document.getElementById("data").textContent);
+var JST=9*3600*1000,DAY=86400000;
+var KEYS=["in","out","read","w5","w1"];
+var WORK={create:"作成",review_fix:"指摘の直し",review:"レビュー",lead:"統括",check_fix:"検査の直し",unknown:"不明"};
+var SLOT={"req-team":1,"design-team":2,"build-loop":3,"poc":4,"env-setup":5,"doc-talk":6,"estimate":7,"doc-import":8};
+var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+var rows=DATA.rows;
+rows.forEach(function(r){r.t=Date.parse(r.at);r.day=Math.floor((r.t+JST)/DAY);});
+var runs={};
+rows.forEach(function(r){var x=runs[r.run]||(runs[r.run]={start:r.t,end:r.t,team:r.team});x.start=Math.min(x.start,r.t);x.end=Math.max(x.end,r.t+r.sec*1000);});
+
+function $(id){return document.getElementById(id);}
+function el(tag,attrs,text){var e=document.createElement(tag);for(var k in attrs||{})e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e;}
+function svg(tag,attrs,text){var e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(var k in attrs||{})e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e;}
+function sum(list,f){return list.reduce(function(a,r){return a+f(r);},0);}
+function cost(list){return sum(list,function(r){return r.usd||0;});}
+function money(v){return "$"+v.toLocaleString("ja-JP",{minimumFractionDigits:v<100?2:0,maximumFractionDigits:v<100?2:0});}
+function num(v){return v>=1e8?(v/1e8).toFixed(2)+"億":v>=1e4?(v/1e4).toLocaleString("ja-JP",{maximumFractionDigits:v<1e6?1:0})+"万":Math.round(v).toLocaleString("ja-JP");}
+function dur(s){if(s<60)return Math.round(s)+"秒";var m=Math.round(s/60);return m<60?m+"分":Math.floor(m/60)+"時間"+(m%60)+"分";}
+function pct(a,b){return b?Math.round(a/b*100)+"%":"-";}
+function jst(t){return new Date(t+JST);}
+function md(day){var d=new Date(day*DAY);return (d.getUTCMonth()+1)+"/"+d.getUTCDate();}
+function hm(t){var d=jst(t);return md(Math.floor((t+JST)/DAY))+" "+("0"+d.getUTCHours()).slice(-2)+":"+("0"+d.getUTCMinutes()).slice(-2);}
+function teamName(id){return DATA.teams[id]||id;}
+function color(team){return "var(--c"+(SLOT[team]||0)+")";}
+function runName(id){return hm(runs[id].start)+" "+teamName(runs[id].team);}
+function callName(r){return r.agent==="lead"?hm(r.t)+" リード":hm(r.t)+" "+r.agent+(r.call>1?"（出し直し "+(r.call-1)+" 回目）":"");}
+function agentName(a){return a==="lead"?"リード（メイン）":a;}
+function agentWork(a){return (DATA.agents||{})[a]||"概要なし";}
+function calls(list){var s={};list.forEach(function(r){if(r.agent!=="lead")s[r.run+"|"+r.agent+"|"+r.call+"|"+r.at]=1;});return Object.keys(s).length;}
+function uniq(list,f){var s={};list.forEach(function(r){s[f(r)]=1;});return Object.keys(s);}
+
+/* ---- tooltip（ポインタとキーボードの両方） ---- */
+var tip=$("tip"),tipFor=null,byKey=false;
+function showTip(node){var t=node.getAttribute("data-tip");if(!t)return;tipFor=node;tip.textContent=t;tip.classList.add("on");
+  var r=node.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+  var x=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2)),y=r.top-h-8;if(y<8)y=Math.min(innerHeight-h-8,r.bottom+8);
+  tip.style.left=x+"px";tip.style.top=y+"px";}
+function hideTip(){tipFor=null;byKey=false;tip.classList.remove("on");}
+function tipOn(node,text){node.setAttribute("data-tip",text);
+  node.addEventListener("pointerenter",function(){byKey=false;showTip(node);});
+  node.addEventListener("pointerleave",function(){if(tipFor===node&&!byKey)hideTip();});
+  node.addEventListener("focus",function(){byKey=node.matches(":focus-visible");showTip(node);});
+  node.addEventListener("blur",hideTip);}
+addEventListener("scroll",function(){if(tipFor&&byKey)showTip(tipFor);else hideTip();},{passive:true});
+addEventListener("keydown",function(e){if(e.key==="Escape")hideTip();});
+
+/* ---- 動き（前の値から今の値へ） ---- */
+var last={};
+function tween(key,to,apply){var from=last[key]||0;last[key]=to;if(reduce||from===to){apply(to);return;}
+  apply(from);var t0=null;requestAnimationFrame(function step(t){if(t0===null)t0=t;var p=Math.min(1,(t-t0)/500),e=1-Math.pow(1-p,3);apply(from+(to-from)*e);if(p<1)requestAnimationFrame(step);});}
+
+/* ---- 状態 ---- */
+var latest=rows.length?Math.max.apply(null,rows.map(function(r){return r.day;})):Math.floor((Date.now()+JST)/DAY);
+var state={gran:"week",day:latest,team:"",model:"",path:[]};
+function range(gran,day){
+  if(gran==="all"){var days=rows.map(function(r){return r.day;});return days.length?[Math.min.apply(null,days),Math.max.apply(null,days)]:[day,day];}
+  if(gran==="day")return [day,day];
+  if(gran==="week"){var mon=day-((day+3)%7);return [mon,mon+6];}
+  var d=new Date(day*DAY),y=d.getUTCFullYear(),m=d.getUTCMonth();return [Date.UTC(y,m,1)/DAY,Date.UTC(y,m+1,1)/DAY-1];}
+function match(r){return (!state.team||r.team===state.team)&&(!state.model||r.model===state.model);}
+function inRange(a){return rows.filter(function(r){return match(r)&&r.day>=a[0]&&r.day<=a[1];});}
+function periodLabel(a){if(state.gran==="all")return "全期間 "+md(a[0])+"〜"+md(a[1]);var y=new Date(a[0]*DAY).getUTCFullYear();
+  if(state.gran==="day")return y+"/"+md(a[0]);if(state.gran==="week")return y+"/"+md(a[0])+"〜"+md(a[1]);return y+"年"+(new Date(a[0]*DAY).getUTCMonth()+1)+"月";}
+
+function table(host,head,body){var t=el("table"),h=el("tr");head.forEach(function(x){h.appendChild(el("th",{scope:"col"},x));});t.appendChild(h);
+  body.forEach(function(line){var tr=el("tr");line.forEach(function(x){tr.appendChild(el("td",null,x));});t.appendChild(tr);});host.textContent="";host.appendChild(t);}
+
+/* ---- 横棒 ---- */
+function bars(host,items,prefix){host.textContent="";if(!items.length){host.appendChild(el("p",{class:"muted"},"この条件の記録は無い。"));return;}
+  var max=Math.max.apply(null,items.map(function(i){return i.value;}))||1,total=sum(items,function(i){return i.value;});
+  items.forEach(function(i){
+    var row=el("div",{class:"row"+(i.go?" go":""),tabindex:"0"});if(i.go)row.setAttribute("role","button");
+    var lab=el("div",{class:"lab"}),name=el("span",{class:"name"});
+    if(i.color){var k=el("span",{class:"key"});k.style.background=i.color;name.appendChild(k);}
+    name.appendChild(document.createTextNode(i.name));lab.appendChild(name);if(i.sub)lab.appendChild(el("span",{class:"sub"},i.sub));
+    lab.appendChild(el("span",{class:"val"},money(i.value)+"（"+pct(i.value,total)+"）"));row.appendChild(lab);
+    var s=svg("svg",{width:"100%",height:"12","aria-hidden":"true"}),bar=svg("rect",{x:0,y:0,height:12,rx:4}),base=svg("rect",{x:0,y:0,height:12});
+    bar.style.fill=base.style.fill=i.color||"var(--c1)";s.appendChild(bar);s.appendChild(base);row.appendChild(s);
+    tween(prefix+"|"+i.key,i.value/max*100,function(v){bar.setAttribute("width",v+"%");base.setAttribute("width",Math.min(v,.6)+"%");});
+    tipOn(row,i.tip);
+    if(i.go){row.addEventListener("click",i.go);row.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();i.go();}});}
+    row.addEventListener("keydown",function(e){if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;var n=e.key==="ArrowDown"?row.nextElementSibling:row.previousElementSibling;if(n){e.preventDefault();n.focus();}});
+    host.appendChild(row);});}
+function describe(list){return "費用 "+money(cost(list))+"\n出力 "+num(sum(list,function(r){return r.out;}))+" / 読み "+num(sum(list,function(r){return r.read;}))+
+  "\n呼び出し "+calls(list)+" 回・担当の作業 "+dur(sum(list,function(r){return r.sec;}));}
+function group(list,f){var g={},order=[];list.forEach(function(r){var k=f(r);if(!g[k]){g[k]=[];order.push(k);}g[k].push(r);});
+  return order.map(function(k){return {key:k,rows:g[k],value:cost(g[k])};}).sort(function(a,b){return b.value-a.value;});}
+
+/* ---- 掘り下げ ---- */
+var LEVELS=[
+ {label:"回",key:function(r){return r.run;},name:runName},
+ {label:"チームと段",key:function(r){return r.team+"\t"+r.stage;},name:function(k){var p=k.split("\t");return teamName(p[0])+" / "+p[1];}},
+ {label:"担当",key:function(r){return r.agent;},name:agentName},
+ {label:"作業の種類",key:function(r){return r.work;},name:function(k){return WORK[k]||k;}},
+ {label:"モデル",key:function(r){return r.model;},name:function(k){return k;}},
+ {label:"呼び出し",key:function(r){return r.i;},name:function(k){return callName(rows[k]);}}];
+rows.forEach(function(r,i){r.i=i;});
+function drill(list){
+  var depth=state.path.length;
+  state.path.forEach(function(p,d){list=list.filter(function(r){return String(LEVELS[d].key(r))===p.key;});});
+  if(depth&&!list.length){state.path=[];return drill(inRange(range(state.gran,state.day)));}
+  var crumbs=$("crumbs");crumbs.textContent="";
+  var home=el("button",null,"期間の全部");home.disabled=!depth;home.onclick=function(){state.path=[];render();};crumbs.appendChild(home);
+  state.path.forEach(function(p,d){crumbs.appendChild(el("span",{class:"muted"},"›"));var b=el("button",null,p.name);b.disabled=d===depth-1;b.onclick=function(){state.path=state.path.slice(0,d+1);render();};crumbs.appendChild(b);});
+  crumbs.appendChild(el("span",{class:"muted"},"｜"+(depth<LEVELS.length?LEVELS[depth].label+"ごと":"")));
+  var L=LEVELS[Math.min(depth,LEVELS.length-1)],groups=group(list,L.key);
+  bars($("drill"),groups.map(function(g){var name=L.name(g.key),first=g.rows[0],tipText=describe(g.rows);
+    if(depth===0){var x=runs[g.key];tipText+="\n経過 "+dur((x.end-x.start)/1000);}
+    if(L.label==="呼び出し")tipText+="\n段: "+first.stage+" / "+(WORK[first.work]||first.work)+"\nモデル "+first.model+"・応答 "+first.n+" 回"+(first.est?"\n出力などは合計から割り当てた目安":"");
+    var sub=L.label==="担当"?agentWork(g.key):"";if(sub)tipText=sub+"\n"+tipText;
+    return {key:g.key,name:name,sub:sub,value:g.value,tip:name+"\n"+tipText,color:L.label==="回"||L.label==="チームと段"?color(first.team):null,
+      go:depth<LEVELS.length-1?function(){state.path.push({key:String(g.key),name:name});render();var f=$("drill").querySelector(".row");if(f&&document.activeElement===document.body)f.focus({preventScroll:true});}:null};}),"d"+depth);
+  var who=L.label==="担当";
+  table($("drill-table"),[L.label].concat(who?["主な作業"]:[],["費用","入力","出力","キャッシュ作成","キャッシュ読み","呼び出し","担当の作業"]),groups.map(function(g){
+    return [L.name(g.key)].concat(who?[agentWork(g.key)]:[],[money(g.value),num(sum(g.rows,function(r){return r.in;})),num(sum(g.rows,function(r){return r.out;})),num(sum(g.rows,function(r){return r.w5+r.w1;})),num(sum(g.rows,function(r){return r.read;})),String(calls(g.rows)),dur(sum(g.rows,function(r){return r.sec;}))]);}));}
+
+/* ---- 日ごとの積み上げ ---- */
+function daily(){
+  var a=range(state.gran,state.day),from,to;
+  if(state.gran==="day"){from=state.day-13;to=state.day;}else if(state.gran==="week"){from=a[0]-21;to=a[1];}else{from=a[0];to=a[1];}
+  var list=inRange([from,to]),teams=uniq(list,function(r){return r.team;}).sort(function(x,y){return (SLOT[x]||99)-(SLOT[y]||99);});
+  var legend=$("legend");legend.textContent="";teams.forEach(function(t){var s=el("span"),k=el("span",{class:"key"});k.style.background=color(t);s.appendChild(k);s.appendChild(document.createTextNode(teamName(t)));legend.appendChild(s);});
+  var host=$("daily");host.textContent="";var W=Math.max(260,host.clientWidth),H=200,L=44,B=22,n=to-from+1,step=(W-L)/n,bw=Math.max(2,Math.min(24,step-2));
+  var days=[];for(var d=from;d<=to;d++)days.push(d);
+  var byDay=days.map(function(d){return list.filter(function(r){return r.day===d;});});
+  var top=Math.max.apply(null,byDay.map(cost))||1,mag=Math.pow(10,Math.floor(Math.log10(top))),nice=[1,2,2.5,5,10].map(function(m){return m*mag;}).filter(function(v){return v>=top;})[0];
+  var s=svg("svg",{width:W,height:H+B,role:"group","aria-label":"日ごとの費用"});
+  if(state.gran==="week")s.appendChild(svg("rect",{x:L+(a[0]-from)*step,y:0,width:7*step,height:H,style:"fill:var(--band)"}));
+  if(state.gran==="day")s.appendChild(svg("rect",{x:L+(state.day-from)*step,y:0,width:step,height:H,style:"fill:var(--band)"}));
+  [0,.5,1].forEach(function(f){var y=H-f*(H-10);s.appendChild(svg("line",{x1:L,x2:W,y1:y,y2:y,style:"stroke:var("+(f?"--grid":"--axis")+")"}));
+    s.appendChild(svg("text",{x:L-6,y:y+4,"text-anchor":"end"},"$"+(f*nice).toLocaleString("ja-JP",{maximumFractionDigits:2})));});
+  var every=Math.max(1,Math.ceil(46/step));
+  days.forEach(function(d,i){var x=L+i*step+(step-bw)/2,mine=byDay[i],total=cost(mine);
+    if(i%every===0)s.appendChild(svg("text",{x:x+bw/2,y:H+15,"text-anchor":"middle"},md(d)));
+    if(!mine.length)return;
+    var g=svg("g",{class:"col",tabindex:"0",role:"button","aria-label":md(d)+" "+money(total)});
+    g.appendChild(svg("rect",{class:"hit",x:L+i*step,y:0,width:step,height:H}));
+    var segs=teams.map(function(t){return {t:t,v:cost(mine.filter(function(r){return r.team===t;}))};}).filter(function(z){return z.v>0;});
+    var paths=segs.map(function(z){var p=svg("path",{});p.style.fill=color(z.t);g.appendChild(p);return p;});
+    tween("day|"+d,total,function(now){var base=H,k=total?now/total:0;segs.forEach(function(z,j){var h=z.v/nice*(H-10)*k,isTop=j===segs.length-1,gap=j?2:0,hh=Math.max(0,h-gap),y=base-h,r=isTop?Math.min(4,bw/2,hh):0;
+      paths[j].setAttribute("d","M"+x+","+(y+hh)+"V"+(y+r)+"q0,-"+r+" "+r+",-"+r+"H"+(x+bw-r)+"q"+r+",0 "+r+","+r+"V"+(y+hh)+"Z");base-=h;});});
+    tipOn(g,md(d)+"　"+money(total)+"\n"+group(mine,function(r){return r.run;}).map(function(z){return runName(z.key)+" "+money(z.value);}).join("\n"));
+    var pick=function(){hideTip();state.gran="day";state.day=d;state.path=[];render();};
+    g.addEventListener("click",pick);g.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}
+      if(e.key==="ArrowLeft"||e.key==="ArrowRight"){var c=Array.prototype.slice.call(s.querySelectorAll(".col")),m=c[c.indexOf(g)+(e.key==="ArrowRight"?1:-1)];if(m){e.preventDefault();m.focus();}}});
+    s.appendChild(g);});
+  host.appendChild(s);
+  table($("daily-table"),["日"].concat(teams.map(teamName),["合計"]),days.map(function(d,i){return byDay[i].length?[md(d)].concat(teams.map(function(t){return money(cost(byDay[i].filter(function(r){return r.team===t;})));}),[money(cost(byDay[i]))]):null;}).filter(Boolean));}
+
+/* ---- 合計・注意 ---- */
+function tiles(list,a){
+  var host=$("tiles");host.textContent="";
+  function tile(label,value,sub,hero){var t=el("div",{class:"tile"+(hero?" hero":"")});t.appendChild(el("span",{class:"muted"},label));t.appendChild(el("b",null,value));if(sub)t.appendChild(el("span",{class:"muted"},sub));host.appendChild(t);}
+  var sub="前の期間の記録は無い";
+  if(state.gran==="all")sub="全期間の合計";else{var prev=inRange(range(state.gran,a[0]-1));
+    if(prev.length){var d=cost(list)-cost(prev);sub="前の期間 "+money(cost(prev))+" との差 "+(d>=0?"+":"−")+money(Math.abs(d));}}
+  tile("費用（定価の換算）",money(cost(list)),sub,true);
+  tile("回数",uniq(list,function(r){return r.run;}).length+" 回","担当の呼び出し "+calls(list)+" 回");
+  tile("担当の作業時間の合計",dur(sum(list,function(r){return r.sec;})),"並行した分も足す。リードは含まない");
+  tile("入力トークン",num(sum(list,function(r){return r.in;})));
+  tile("出力トークン",num(sum(list,function(r){return r.out;})));
+  tile("キャッシュ作成",num(sum(list,function(r){return r.w5+r.w1;})));
+  tile("キャッシュ読み",num(sum(list,function(r){return r.read;})));}
+function warns(list){
+  var host=$("warns");host.textContent="";
+  function card(title,big,note,items){var c=el("div");c.appendChild(el("h3",null,title));c.appendChild(el("p",{class:"big"},big));c.appendChild(el("p",{class:"muted"},note));
+    if(items.length){var u=el("ul");items.forEach(function(x){u.appendChild(el("li",null,x));});c.appendChild(u);}host.appendChild(c);}
+  function top(f,value,fmt){return group(list,f).map(function(g){return {k:g.key,v:sum(g.rows,value)};}).filter(function(z){return z.v>0;}).sort(function(x,y){return y.v-x.v;}).slice(0,5).map(fmt);}
+  var u2=sum(list,function(r){return r.usd200;}),n2=sum(list,function(r){return r.n200;}),n=sum(list,function(r){return r.n;});
+  card("20 万トークン超の文脈の応答",money(u2),n2.toLocaleString("ja-JP")+" 回（応答の "+pct(n2,n)+"・費用の "+pct(u2,cost(list))+"）。会話を引き継いだまま長く回すと増える",
+    top(function(r){return r.agent;},function(r){return r.usd200;},function(z){return agentName(z.k)+" "+money(z.v);}));
+  var again=list.filter(function(r){return r.call>1&&r.agent!=="lead";}),w=sum(again,function(r){return r.uw0;});
+  card("指示の出し直し",calls(again)+" 回","出し直した最初の応答のキャッシュの書き直し "+money(w),
+    top(function(r){return r.agent;},function(r){return r.uw0;},function(z){return agentName(z.k)+" "+money(z.v);}));
+  var over=group(list.filter(function(r){return r.round>=3;}),function(r){return r.run;});
+  card("採点の採り直しの超過（3 回目以降）",over.length+" 回分",over.length?"決まりは採り直し 1 回まで。3 回目の採点を始めた後の費用の合計 "+money(sum(over,function(g){return g.value;})):"採点が 3 回目に入った回は無い",
+    over.slice(0,5).map(function(g){return runName(g.key)+": 採点 "+Math.max.apply(null,g.rows.map(function(r){return r.round;}))+" 回・"+money(g.value);}));}
+
+function render(){
+  hideTip();
+  var a=range(state.gran,state.day),list=inRange(a);
+  $("period").textContent=periodLabel(a);
+  var days=rows.filter(match).map(function(r){return r.day;});
+  $("prev").disabled=state.gran==="all"||!days.length||a[0]<=Math.min.apply(null,days);
+  $("next").disabled=state.gran==="all"||!days.length||a[1]>=Math.max.apply(null,days);
+  Array.prototype.forEach.call($("gran").children,function(b){b.setAttribute("aria-pressed",String(b.value===state.gran));});
+  tiles(list,a);daily();drill(list);
+  var works=group(list,function(r){return r.work;}),models=group(list,function(r){return r.model;});
+  $("rework").textContent=pct(cost(list.filter(function(r){return r.work==="review"||r.work==="review_fix"||r.work==="check_fix";})),cost(list));
+  bars($("works"),works.map(function(g){return {key:g.key,name:WORK[g.key]||g.key,value:g.value,tip:(WORK[g.key]||g.key)+"\n"+describe(g.rows)};}),"work");
+  bars($("models"),models.map(function(g){return {key:g.key,name:g.key,value:g.value,tip:g.key+"\n"+describe(g.rows)};}),"model");
+  table($("kind-table"),["区分","名前","費用","呼び出し"],works.map(function(g){return ["作業の種類",WORK[g.key]||g.key,money(g.value),String(calls(g.rows))];}).concat(models.map(function(g){return ["モデル",g.key,money(g.value),String(calls(g.rows))];})));
+  warns(list);}
+
+[["day","日"],["week","週"],["month","月"],["all","全期間"]].forEach(function(g){var b=el("button",{value:g[0],type:"button"},g[1]);b.onclick=function(){state.gran=g[0];state.path=[];render();};$("gran").appendChild(b);});
+$("prev").onclick=function(){state.day=range(state.gran,state.day)[0]-1;state.path=[];render();};
+$("next").onclick=function(){state.day=range(state.gran,state.day)[1]+1;state.path=[];render();};
+function options(sel,all,values,name){sel.appendChild(el("option",{value:""},all));values.forEach(function(v){sel.appendChild(el("option",{value:v},name(v)));});}
+options($("fteam"),"すべてのチーム",uniq(rows,function(r){return r.team;}),teamName);
+options($("fmodel"),"すべてのモデル",uniq(rows,function(r){return r.model;}),function(m){return m;});
+$("fteam").onchange=function(){state.team=this.value;state.path=[];render();};
+$("fmodel").onchange=function(){state.model=this.value;state.path=[];render();};
+var P=DATA.prices,note=$("note");
+note.appendChild(document.createTextNode("費用は定価（API の従量課金の単価）の換算で、請求額ではない。単価を確かめた日 "+P.checked+"（"));
+if(/^https:\/\//.test(P.source))note.appendChild(el("a",{href:P.source,rel:"noopener noreferrer"},"出典"));
+note.appendChild(document.createTextNode("）。日付と時刻は日本時間。"+(P.missing.length?"単価が無く合計に入れていないモデル: "+P.missing.join("、")+"。":"")+
+  (rows.some(function(r){return r.est;})?"ヘッドレス実行の記録だけから取り込んだ回は、担当ごとの出力の内訳が目安。":"")+(rows.length?"":"記録はまだ無い。")));
+var width=innerWidth;addEventListener("resize",function(){if(innerWidth!==width){width=innerWidth;daily();}});
+render();
+})();
+</script>
+</body>
+</html>

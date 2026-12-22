@@ -11,6 +11,7 @@
 ## この頁でできること
 
 - 汎用版を直したとき、案件のリポジトリへ PR で同期する（`/sync-projects`）
+- AI のチームが使ったトークンと費用を記録し、頁で見る（`/usage-report`）
 - どの Skill を人が起動するか・どの章に手順があるかを引く
 - 困ったときの症状から対処を引く。時間切れで止まったヘッドレスの実行を再開する
 
@@ -32,6 +33,7 @@
 | どの Skill を使うかを引く | — | [Skill の一覧](#s-Skill-の一覧) |
 | 案件の状況を知る | `/status` | [入口のコマンド](#s-入口のコマンド) |
 | 案件からの要望を集める | 汎用版で `collect_feedback.py` | [入口のコマンド](#s-入口のコマンド) |
+| AI の利用量と費用を見る | 案件で `/usage-report` | [AI の利用量と費用（/usage-report）](#s-AI-の利用量と費用-usage-report) |
 | 症状から対処を引く | — | [困ったとき](#s-困ったとき) |
 | 時間切れから再開する | `claude -p --resume {セッション ID}` | [時間切れからの再開（ヘッドレス）](#s-時間切れからの再開-ヘッドレス) |
 
@@ -163,6 +165,7 @@ uv run playwright install chromium
 | `/doc-import` | ○ | 取込の入口。`deliverables/_incoming/` に置いた手で直した文書・議事録・回答の入った問合せ一覧の Excel を原本の YAML に取り込み、全文書を作り直して PR に積む（マージの後でも） | [要件定義チーム](./guide-req.md) |
 | `/estimate` | ○ | 見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（前回との差を見せる） | [PJ 管理チーム](./guide-pj.md) |
 | `/status` | ○ | 案件の状態（フェーズゲート・問合せ・未決・検査・ループ）を答える | — |
+| `/usage-report` | ○ | AI のチームが使ったトークンと費用を記録に足し、頁を作って PR を出す | この頁 |
 | `/req-team` | ○（ふだんは `/pj` から） | 要件定義チームを編成し、要件定義書一式を作る・直す。大規模ではシステム要件定義書をサブシステムごとに分ける（`--mode 分割`） | [要件定義チーム](./guide-req.md) |
 | `/design-team` | ○（同上） | 設計チームを編成し、技術スタックの確定・業務ごとの基本設計書と一覧・詳細設計書・結合テストのシナリオ・AI 用の設計書・単体テスト仕様を作る | [設計チーム](./guide-design.md) |
 | `/env-setup` | ○（同上） | 確定した技術スタックから開発の環境（Docker・compose・devcontainer）を用意する | [実装チーム](./guide-build.md) |
@@ -182,6 +185,55 @@ uv run playwright install chromium
 | Skill | 人が起動 | 何をするか | 手順の頁 |
 |---|---|---|---|
 | `/infra-team` | ○ | インフラのチームを編成し、アプリのリポジトリのインフラ設計を写して IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで。反映と疎通の後にアプリのリポジトリの環境の記録を直す PR | [インフラ](./guide-infra.md) |
+
+## AI の利用量と費用（`/usage-report`）
+
+<p class="scene" markdown="1">場面: チームを回した。何にいくら掛かったかを残して、頁で見たい。</p>
+
+<div class="steps" markdown="1">
+
+1. チームを回した PC で、案件のリポジトリを開く（対話の記録はその PC の `~/.claude/projects/` にある）。
+2. 費用を見せてよい相手を確かめる。Pages は誰でも開けることがある。出さないときは `gh variable set USAGE_PAGES --body off` を打つ。
+3. `/usage-report` を打つ。
+4. 出た PR の合計と「確かめていないこと」を読んで、マージする。
+5. 手元の `docs/00-project/usage/index.html` か、Pages の `usage/` を開く。
+
+</div>
+
+```claude 案件のリポジトリ
+/usage-report
+```
+
+<div class="auto" markdown="1">
+
+- この PC の、このリポジトリの対話の記録を読み、呼び出し 1 回を 1 行の数にして `docs/00-project/usage/` に足す。同じ呼び出しは 2 度足さない
+- 会話の中身・指示の文・ファイルのパス・個人の情報は入れない
+- 期間の合計・日ごとの費用・回からの掘り下げ・作業の種類・注意の一覧を 1 つの頁にする
+- ブランチ `usage/{日付}` に記録と頁をコミットして、ドラフトの PR を出す。マージはしない
+- main にマージすると、workflow `docs-pages` が Pages の `usage/` に出す（毎日 6:30 にも組み直す）
+
+</div>
+
+<div class="check" markdown="1">
+
+- 費用は定価の換算で、請求額ではない。単価と確かめた日は `templates/usage/pricing.yaml` にある
+- 「単価が無い」モデルは合計に入っていない
+- ほかの人の PC で回した分は、その人が `/usage-report` を打つまで入らない
+
+</div>
+
+<details class="note" markdown="1">
+<summary>補足: 手元で打つコマンドと、Actions で回した分</summary>
+
+```bash 案件のリポジトリ
+uv run python tools/usage_report.py collect                        # 対話の記録を取り込む
+uv run python tools/usage_report.py collect --stream run.jsonl     # ヘッドレスの stream-json を取り込む
+uv run python tools/usage_report.py build                          # 頁を作る
+```
+
+Actions で回したチーム（`build-loop` など）の記録は、自動では足されない。手順は Skill `usage-report` の「Actions で回した分」にある。
+
+</details>
 
 ## 困ったとき
 

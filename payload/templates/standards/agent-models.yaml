@@ -40,3 +40,12 @@ agents:
     - test-planner
     - test-writer
     - ux-designer
+infra:                     # インフラのリポジトリ（payload-infra/）の分。汎用版のルートのテストだけが読む。統括のモデルは lead.model
+  lead_skills: [infra-team]
+  agents:
+    opus:                  # 方式の設計とレビュー
+    - infra-architect
+    - infra-reviewer
+    sonnet:                # 作る担当
+    - deploy-engineer
+    - iac-engineer

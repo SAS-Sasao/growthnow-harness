@@ -250,12 +250,12 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 
 ## 11. 担当のモデルと段上げ
 
-作業の計画とレビューを opus、実作業を sonnet にする。sonnet で通らない所だけを上の段に上げる。割り当ての表は `payload/templates/standards/agent-models.yaml` の 1 か所で、担当の定義の `model` と統括の Skill の `model` はこの表と同じにする（テストが確かめる）。段上げの手順は `payload/.claude/HARNESS.md`「担当のモデルと段上げ」。
+作業の計画とレビューを opus、実作業を sonnet にする。sonnet で通らない所だけを上の段に上げる。割り当ての表は `payload/templates/standards/agent-models.yaml` の 1 か所で、アプリとインフラの両方の担当の定義の `model` と統括の Skill の `model` は、この表と同じにする（テストが確かめる）。段上げの手順は、アプリは `payload/.claude/HARNESS.md`、インフラは `payload-infra/.claude/HARNESS.md` の「担当のモデルと段上げ」。
 
 | 役 | モデル |
 |---|---|
 | 統括（チームの Skill を回すメイン） | opus |
-| 方式の設計（`system-architect`）とレビューの担当 | opus |
+| 方式の設計（`system-architect`・`infra-architect`）とレビューの担当 | opus |
 | 作る担当（それ以外の全部） | sonnet |
 
 - 別名（`opus`・`sonnet`）で書き、版は固定しない。`inherit` は使わない（統括のモデルがそのまま全部の担当に移るため）

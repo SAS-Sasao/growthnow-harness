@@ -734,7 +734,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <h2 id="s-10-チームの終わり方">10. チームの終わり方</h2>
 <p>各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（<code class="nw">tools/render.py</code>）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージとフェーズゲートのタグは人。</p>
 <h2 id="s-11-担当のモデルと段上げ">11. 担当のモデルと段上げ</h2>
-<p>作業の計画とレビューを opus、実作業を sonnet にする。sonnet で通らない所だけを上の段に上げる。割り当ての表は <code>payload/templates/standards/agent-models.yaml</code> の 1 か所で、担当の定義の <code class="nw">model</code> と統括の Skill の <code class="nw">model</code> はこの表と同じにする（テストが確かめる）。段上げの手順は <code class="nw">payload/.claude/HARNESS.md</code>「担当のモデルと段上げ」。</p>
+<p>作業の計画とレビューを opus、実作業を sonnet にする。sonnet で通らない所だけを上の段に上げる。割り当ての表は <code>payload/templates/standards/agent-models.yaml</code> の 1 か所で、アプリとインフラの両方の担当の定義の <code class="nw">model</code> と統括の Skill の <code class="nw">model</code> は、この表と同じにする（テストが確かめる）。段上げの手順は、アプリは <code class="nw">payload/.claude/HARNESS.md</code>、インフラは <code>payload-infra/.claude/HARNESS.md</code> の「担当のモデルと段上げ」。</p>
 <div class="tbl stack">
 <table class="n2">
 <thead>
@@ -745,15 +745,15 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </thead>
 <tbody>
 <tr>
-<td>統括（チームの Skill を回すメイン）</td>
+<td><div class="cw">統括（チームの Skill を回すメイン）</div></td>
 <td>opus</td>
 </tr>
 <tr>
-<td>方式の設計（<code class="nw">system-architect</code>）とレビューの担当</td>
+<td><div class="cw">方式の設計（<code class="nw">system-architect</code>・<code class="nw">infra-architect</code>）とレビューの担当</div></td>
 <td>opus</td>
 </tr>
 <tr>
-<td>作る担当（それ以外の全部）</td>
+<td><div class="cw">作る担当（それ以外の全部）</div></td>
 <td>sonnet</td>
 </tr>
 </tbody>

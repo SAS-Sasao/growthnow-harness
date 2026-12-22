@@ -1,0 +1,95 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: インフラ設計
+  renders_to:
+  - doc: DOC-I02
+    part: '1'
+environments:   # 環境一覧。ID は方針と同じ（違うと I3）。必須: id・name・region・url
+- id: ENV-05
+  name: ここに名前を書く
+  purpose: ここに目的を書く
+  account: ここにアカウントを書く
+  region: ここにリージョンを書く
+  url: ここにURLを書く
+  deploy_mode: ここに実装のデプロイのモードを書く
+  iac_dir: ここにIaC の置き場所を書く
+  status: 決定
+network:   # 必須: env・name・cidr。サブネットの行に area（public・app・data）を書くと構成図の詳しい版にアドレスが出る
+- id: NW-01
+  env: ENV-01
+  name: ここに名前を書く
+  kind: VPC
+  cidr: ここにアドレスの範囲を書く
+  zone: ここにゾーンを書く
+  routing: ここに経路を書く
+traffic:   # 通信の許可。必須: env・from・to・port。表に無い通信は閉じる。flow（方針の FL-NN）を書くと構成図の詳しい版の線に ID とポートが出る
+- id: TR-01
+  env: ENV-01
+  from: ここに元を書く
+  to: ここに行き先を書く
+  port: '443'
+  protocol: ここにプロトコルを書く
+  purpose: ここに目的を書く
+  nf:
+  - NF-01
+services:   # 構成。必須: env・name・service・size・units。component（方針の CP-NN）を書くと構成図の詳しい版の箱に大きさと台数が出る
+- id: SV-01
+  env: ENV-01
+  name: ここに名前を書く
+  service: ここにサービスを書く
+  size: ここに大きさを書く
+  units: ここに台数を書く
+  settings: ここに設定を書く
+  nf:
+  - NF-01
+iam:   # 権限。必須: env・name・allows
+- id: IM-01
+  env: ENV-01
+  name: ここに名前を書く
+  who: ここに誰を書く
+  allows: ここに許すことを書く
+secrets:   # 秘密情報の置き場所（値は書かない）。必須: name・place
+- id: SK-01
+  name: ここに名前を書く
+  place: ここに置き場所を書く
+  who: ここに誰を書く
+  rotation: ここに入れ替えを書く
+encryption:   # 必須: of・method
+- id: EC-01
+  of: ここに対象を書く
+  method: ここに方法を書く
+  key: ここに鍵を書く
+monitoring:   # 必須: env・item・threshold・notify
+- id: MN-01
+  env: ENV-01
+  item: ここに項目を書く
+  threshold: ここに閾値を書く
+  notify: ここに知らせる先を書く
+  when: ここにいつを書く
+  nf:
+  - NF-01
+backup:   # 必須: env・of・frequency・keep
+- id: BK-01
+  env: ENV-01
+  of: ここに対象を書く
+  method: ここに方法を書く
+  frequency: ここに頻度を書く
+  keep: ここに残す期間を書く
+  rpo: ここに戻せる時点（RPO）を書く
+  rto: ここに再開までの時間（RTO）を書く
+  restore: ここに戻し方を書く
+  nf:
+  - NF-01
+deploy_flow:   # デプロイの流れ（CI/CD）。必須: step・action。env は ID・ID の並び・「—」
+- id: DF-01
+  step: ここに手順を書く
+  action: ここにやることを書く
+  approval: ここに反映の承認を書く
+  env: ENV-01
+costs:   # コストの見積。必須: env・item
+- id: CS-01
+  env: ENV-01
+  item: ここに項目を書く
+  monthly: ここに月額を書く
+  basis: ここに根拠を書く
+  status: 仮

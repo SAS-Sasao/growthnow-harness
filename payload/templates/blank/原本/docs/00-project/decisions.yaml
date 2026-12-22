@@ -1,0 +1,19 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 決定の記録
+  renders_to:
+  - doc: DOC-P14
+    part: '1'
+  - doc: DOC-R01
+    part: '7'
+items:
+- id: DC-001
+  decision: ここに決めたことを書く
+  decided_on: '2026-12-19'
+  decided_by: ここに決定を書く   # 役割で書く。名前は書かない
+  basis:   # 根拠: 問合せ・RFP・議事録の場所
+  - INQ-001
+  affects:   # 影響を受ける ID（tools/impact.py の起点になる）
+  - BR-001
+  supersedes: []
+  area: 業務   # 任意。分野（一覧 decision_area）。無ければ affects の ID の種類から推す（要約の表に「推定」と出す）

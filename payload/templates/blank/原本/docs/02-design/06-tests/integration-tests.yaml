@@ -1,0 +1,49 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 結合テスト
+  renders_to:
+  - doc: DOC-T03
+    part: '1'
+items:
+- id: IT-01
+  name: ここに名前を書く
+  kind: 画面   # 画面 / API
+  fn:
+  - FN-001
+  screens:
+  - SC-01
+  interfaces:
+  - IF-01
+  precondition: ここに前提条件を書く
+  scenarios:
+  - ここにシナリオを書く
+  patterns:
+  - id: P1
+    name: ここに名前を書く
+    steps:
+    - ここに手順を書く
+    input:
+    - ここに入力を書く
+    expected:
+    - ここに期待する結果を書く
+  migration:
+  - MIG-01
+patterns:
+- id: P2
+  name: ここに名前を書く
+  aspect: ここに観点を書く
+  error: ここにエラーを書く
+  precondition: ここに前提条件を書く
+  steps:
+  - ここに手順を書く
+  input:
+  - ここに入力を書く
+  expected:
+  - ここに期待する結果を書く
+  pending: INQ-001
+  000 円: null
+  target:
+    module: MD-01
+    function: ここに関数の名前を書く
+  fn:
+  - FN-001

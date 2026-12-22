@@ -183,9 +183,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-4-18-の詳細">0.4.18 の詳細</a></li>
 <li><a href="#s-0-4-17-の詳細">0.4.17 の詳細</a></li>
 <li><a href="#s-0-4-16-の詳細">0.4.16 の詳細</a></li>
 <li><a href="#s-0-4-15-の詳細">0.4.15 の詳細</a></li>
@@ -221,6 +222,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.4.18</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">文書ごとの空の見本（雛形集）と、それを目録・原本の形・render の仕組みから作る道具 <code class="nw">tools/blank_templates.py</code> を足した（下の「0.4.18 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.4.17</td>
 <td data-label="日付">2026-12-22</td>
@@ -362,6 +369,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-4-18-の詳細">0.4.18 の詳細</h2>
+<p>オーナーの依頼（backlog 139）:「各ドキュメント・成果物のテンプレートも用意しておいてほしい」。</p>
+<ul>
+<li>生成した雛形は <code>docs/templates/blank/{工程}/{ID}_{短い名前}/</code> に置き、GitHub Pages で見る・落とす（一覧は <a href="./templates.html">雛形集</a>）。原本の YAML の空の形は <code class="nw">payload/templates/blank/原本/</code> に、案件と同じパスで置く</li>
+<li>手で作らず <code class="nw">tools/blank_templates.py</code> が作る。原本の形は各 Skill の <code class="nw">references/schemas.md</code> の YAML の例から読み、値を「ここに○○を書く」に置き換える（ID・区分の値は残す。項目の説明は注記に写す）。表は 1 行の書き方の例、図は「ここに図（元の項目: …）」の枠（HTML とスライド）</li>
+<li>目録に文書が増えたら <code>uv run python tools/blank_templates.py</code> を回し直す。<code class="nw">--check</code> は文字の中身で照合する（Office のファイルは作るたびにバイトが変わるため）。原本の形がまだ無い文書は章立てだけの見本になり、テストで落ちる</li>
+<li>Excel の中の図（全体業務フロー・データモデルなど）は、空の値のまま描いてある。生成器の固定の説明文には、業務の例（受注など）が残る</li>
+<li>フォルダの名前は道具の中の表で持つ。構成の実装（<code class="nw">deliverable_paths</code>）が入ったら置き換える</li>
+<li>生成した雛形（バイナリ）は案件に配らない（同期のたびに差が膨らみ、PR が重くなるため）。案件に配るのは道具と空の原本だけで、案件で道具を回すと同じ雛形が <code class="nw">tmp/blank/</code>（Git に入れない所）にできる</li>
+<li>環境の全体像の図は、前の環境・写す元に自分を指す行の線を引かず、枝分かれで札の幅が負になるときは札を置かない（雛形の DOC-I01 のスライドで、幅が負の図形ができていた）</li>
+</ul>
 <h2 id="s-0-4-17-の詳細">0.4.17 の詳細</h2>
 <p>オーナーの決定（backlog 157）: どの作業・どのチームから作業を始める場合も、必ず main から最新を pull してから始める。</p>
 <div class="tbl stack">

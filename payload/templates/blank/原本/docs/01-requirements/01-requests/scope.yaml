@@ -1,0 +1,15 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+in_scope:
+- ここに対象を書く
+out_of_scope:
+- item: ここに項目を書く
+  reason: ここに理由を書く
+assumptions: []
+constraints: []
+items:   # 未決（プレースホルダ）
+- id: Q-01
+  question: ここに問いを書く   # 疑問形で書く
+  blocks:   # 止まるもの
+  - FN-001
+  owner: ここに担当を書く   # 決める人（役割）
+  due: TBD

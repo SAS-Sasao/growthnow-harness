@@ -108,3 +108,26 @@ def test_check_sees_missing_and_stale_index(docs, monkeypatch, capsys):
     index.unlink()
     assert run(monkeypatch, "--check") == 1
     assert not index.exists()  # --check は書かない
+
+
+def test_every_md_is_in_the_page_table():
+    """docs に頁を足したら、区分と短い名前の表にも足す。"""
+    assert sorted(build_docs.ORDER) == sorted(p.stem for p in build_docs.DOCS.glob("*.md"))
+
+
+def test_menu_splits_readers_and_opens_only_the_current_page(docs):
+    (docs / "guide-req.md").write_text("# 要件定義チーム\n\n## 手順\n\n本文。\n\n### 細かい手順\n\n本文。\n", encoding="utf-8")
+    (docs / "backlog.md").write_text("# 後でやること\n\n## 残り\n\n手順の残り。\n", encoding="utf-8")
+    files = build_docs.build()
+    page = files[docs / "guide-req.html"]
+    nav = page[page.index("<nav") : page.index("</nav>")]
+    assert nav.index("使う人向け") < nav.index("guide-req.html") < nav.index("作る人・オーナー向け") < nav.index("backlog.html")
+    assert nav.count('aria-current="page"') == 1 and 'href="./guide-req.html" aria-current="page"' in nav
+    assert "#s-手順" in nav and "#s-残り" not in nav
+    assert "#s-細かい手順" not in nav and '<h3 id="s-細かい手順">' in page  # メニューは h2 だけ
+    top = files[docs / "index.html"]
+    main = top[top.index("<main") : top.index("</main>")]
+    assert main.index("guide-req.html") < main.index("作る人・オーナー向け") < main.index("backlog.html")
+    got = entries(files)
+    assert [e["p"] for e in got if not e.get("g")] == ["guide-req"] * 3
+    assert [e["p"] for e in got][:3] == ["guide-req"] * 3

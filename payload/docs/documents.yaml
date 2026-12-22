@@ -117,7 +117,7 @@ layout:
   docs/00-project:
     .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml]
   docs/01-requirements:
-    00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml]
+    00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml, legacy-coverage.yaml]
     01-requests: [requests.yaml, scope.yaml]
     02-business: [stakeholders.yaml, business-requirements.yaml]
     03-system: [functional-requirements.yaml, nonfunctional-requirements.yaml, architecture.yaml, tech-stack.yaml, data-model.yaml, continuity-policy.yaml, traceability.yaml, fit-gap.yaml]
@@ -1086,40 +1086,47 @@ documents:
     file_name: 現行仕様書
     stage: 要件定義
     formats: [xlsx, html]
+    xlsx: design   # tools/mig_books.py の表（章の view）。業務ルールは業務ごとに 1 シート
     template: 自前の様式（原本は docs/01-requirements/00-input/legacy-spec.yaml。ソースの本文は写さない）
     parts:
       - part: "1"
         name: 業務の一覧
+        view: legacy_businesses
         lead: "現行の業務と、業務ごとに復元した仕様の範囲を示す。"
         expects: [docs/01-requirements/00-input/legacy-spec.yaml]
         figures: []
         no_figure: "業務ごとの一覧"
       - part: "2"
         name: 業務ルール
+        view: legacy_rules
         lead: "現行の決まりを 1 行 1 文で、条件・根拠・確かさと読み合わせの結果つきで示す。"
         expects: [docs/01-requirements/00-input/legacy-spec.yaml]
         figures: []
         no_figure: "ルールの一覧。業務の流れの図は次期の業務要件定義書にある"
       - part: "3"
         name: データ項目の辞書
+        view: legacy_dictionary
         lead: "現行のデータの項目の型・桁・意味と、使う資産・根拠を示す。"
         expects: [docs/01-requirements/00-input/legacy-spec.yaml]
         figures: []
         no_figure: "項目の一覧"
       - part: "4"
         name: 画面・帳票・外部 IF の現行の振る舞い
+        view: legacy_behaviors
         lead: "現行の画面・帳票・外部とのやり取りが、外から見てどう振る舞うかを示す。"
         expects: [docs/01-requirements/00-input/legacy-spec.yaml]
         figures: []
         no_figure: "振る舞いの一覧"
       - part: "5"
         name: 復元していない所
+        view: legacy_uncovered
         lead: "資産ごとに、復元した行が覆っていない所の率と、復元しない理由を示す。"
-        expects: [docs/01-requirements/00-input/legacy-spec.yaml]
+        expects: [docs/01-requirements/00-input/legacy-spec.yaml, docs/01-requirements/00-input/legacy-coverage.yaml]
         figures: []
         no_figure: "率と理由の一覧"
       - part: "6"
         name: 問合せに回したこと
+        view: legacy_inquiries
         lead: "根拠が見つからず推測になるため、現行を知る担当に確かめることを示す。"
         expects: [docs/01-requirements/00-input/legacy-spec.yaml]
         figures: []

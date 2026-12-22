@@ -3,6 +3,8 @@
 - LG1: 現行資産一覧の行に、業務の名前も unknown も無い
 - LG2: 原本にソースの本文（プログラム・JCL・SQL の行の形）が写っている。一式と突き合わせる確かめは
   tools/legacy_scan.py（--source）で行う。ここは形で見るので、ソースが無い所（CI）でも回る
+- LG3: 現行仕様書の行の根拠の誤り（根拠が無い・資産一覧に無い資産・行の範囲がファイルの外・根拠なしなのに問合せが無い）
+- LG4: 復元の対象の資産に、根拠に引く行も、復元しない理由も無い
 """
 from __future__ import annotations
 
@@ -25,6 +27,8 @@ CODE_SHAPES = [re.compile(p, re.M) for p in (
     r"\bSELECT\s+[A-Z_*][A-Z0-9_*, ]*\s+FROM\s+[A-Z]",
 )]
 TOOL_KEYS = {"name", "file", "calls", "called_by", "auto_note"}   # 道具が名前とパスだけを書く項目
+EVIDENCE_KEYS = ("items", "dictionary", "behaviors")   # 現行仕様書の、根拠を持つ並び
+SCOPE_TYPES = ("プログラム", "JCL", "画面")   # 復元の対象にする資産の種類（コピー句と DDL はデータ項目の辞書の根拠に引く）
 
 
 def load(root, rel: str) -> dict:
@@ -65,13 +69,76 @@ def looks_like_code(text: str) -> bool:
     return any(p.search(text) for p in CODE_SHAPES)
 
 
+def line_range(v) -> tuple[int, int] | None:
+    """「21-25」「21」→ (始まり, 終わり)。読めなければ None。"""
+    m = re.fullmatch(r"(\d+)(?:\s*[-〜~]\s*(\d+))?", s(v))
+    if not m:
+        return None
+    a, b = int(m.group(1)), int(m.group(2) or m.group(1))
+    return (a, b) if 1 <= a <= b else None
+
+
+def evidences(row: dict) -> list[dict]:
+    v = row.get("evidence")
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def spec_rows(spec: dict) -> list[dict]:
+    return [x for key in EVIDENCE_KEYS for x in rows(spec, key)]
+
+
+def in_scope(assets: dict) -> list[dict]:
+    """復元の対象の資産: プログラム・JCL・画面のうち、一式にあって、移さないと決めていないもの。"""
+    return [x for x in rows(assets) if s(x.get("type")) in SCOPE_TYPES and not x.get("missing") and s(x.get("decision")) != "移さない"]
+
+
+def excluded(spec: dict) -> dict[str, str]:
+    """復元しない資産 → 理由（理由の無い行は数えない）。"""
+    return {s(x.get("asset")): s(x.get("reason")) for x in rows(spec, "not_restored") if s(x.get("reason"))}
+
+
+def check_spec(assets: dict, spec: dict, rep) -> None:
+    by_id = {s(x.get("id")): x for x in rows(assets)}
+    seen: set[str] = set()
+    for key in EVIDENCE_KEYS:
+        for n, x in enumerate(rows(spec, key), 1):
+            label = s(x.get("id")) or f"{key} の {n} 行目"
+            ev = evidences(x)
+            if s(x.get("confidence")) == "根拠なし":
+                if not s(x.get("inquiry")):
+                    rep.err("LG3", SPEC, f"{label}: 根拠なしなのに問合せの番号（inquiry）が無い")
+            elif not ev:
+                rep.err("LG3", SPEC, f"{label}: 根拠（evidence）が無い。根拠が無いことは confidence: 根拠なし にして問合せに回す")
+            for e in ev:
+                aid = s(e.get("asset"))
+                seen.add(aid)
+                asset = by_id.get(aid)
+                if asset is None:
+                    rep.err("LG3", SPEC, f"{label}: 根拠の資産 {aid or '（空）'} が現行資産一覧に無い")
+                    continue
+                got = line_range(e.get("lines"))
+                if got is None:
+                    rep.err("LG3", SPEC, f"{label}: 根拠の行の範囲「{s(e.get('lines'))}」が読めない（例: 21-25）")
+                elif got[1] > int(asset.get("lines") or 0):
+                    rep.err("LG3", SPEC, f"{label}: 根拠の行 {got[0]}-{got[1]} が {aid} の {asset.get('lines') or 0} 行の外")
+    if not rows(spec):
+        return
+    skip = excluded(spec)
+    for x in in_scope(assets):
+        aid = s(x.get("id"))
+        if aid not in seen and aid not in skip:
+            rep.warn("LG4", SPEC, f"{aid}（{s(x.get('name'))}）を根拠に引く行も、復元しない理由（not_restored）も無い")
+
+
 def check(repo, rep) -> None:
-    """spec_check の LG1・LG2。原本が無ければ何もしない。"""
+    """spec_check の LG1〜LG4。原本が無ければ何もしない。"""
     assets = load(repo.root, ASSETS)
     for x in rows(assets):
         if not s(x.get("business")):
             rep.warn("LG1", ASSETS, f"{s(x.get('id'))}（{s(x.get('name'))}）に業務の名前も unknown も無い")
-    for rel, doc in ((ASSETS, assets), (SPEC, load(repo.root, SPEC))):
+    spec = load(repo.root, SPEC)
+    check_spec(assets, spec, rep)
+    for rel, doc in ((ASSETS, assets), (SPEC, spec)):
         for where, text in walk(doc):
             if looks_like_code(text):
                 rep.err("LG2", rel, f"{where} にソースの本文の形の行がある。業務の言葉の文にし、根拠は資産の ID と行の範囲で指す")

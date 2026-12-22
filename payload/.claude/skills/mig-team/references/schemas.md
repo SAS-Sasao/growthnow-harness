@@ -32,3 +32,31 @@ data:                        # 現行データの調査
 ```
 
 根拠（basis）は、資産の ID・聞き取りの日・文書の名前で指す。人は記号か役割で書く。
+
+## 現行仕様書（DOC-R05）`docs/01-requirements/00-input/legacy-spec.yaml`
+
+業務ごとに担当を並べるときは、担当ごとの下書きを作らず、リードが業務の順に 1 人ずつ書かせる（同じファイルに足すため）。
+
+```yaml
+meta: {title: 現行仕様書}
+items:                         # 業務ルール。1 行 1 文
+  - id: LS-001
+    business: 受注登録
+    function: 金額の計算
+    statement: 受注の金額が 10 万円以上なら 1,000 円を値引く
+    condition: 受注の明細を 1 件読んだとき
+    evidence: [{asset: LA-002, lines: "27-29"}]   # 資産一覧の ID と、ファイルの行の範囲（1 から）
+    confidence: 根拠あり          # 根拠あり・根拠なし（根拠なしは inquiry が必須で、evidence は無くてよい）
+    inquiry: ""                 # 問合せの候補の ID（C-LA-NN）か INQ-NNN
+    review: {by: "", date: "", result: 未確認}     # 読み合わせ（客先の担当）: 未確認・確認済・要修正
+dictionary:                    # データ項目の辞書
+  - {item: 受注数量, type: 数値, length: 5, meaning: 受注した個数, assets: [LA-004], evidence: [{asset: LA-004, lines: "4"}], confidence: 根拠あり}
+behaviors:                     # 画面・帳票・外部 IF の現行の振る舞い
+  - {kind: 帳票, name: 受注の一覧, behavior: 受注の順に 1 件 1 行で出す, evidence: [{asset: LA-002, lines: "20-26"}], confidence: 根拠あり}
+not_restored:                  # 復元しない資産と理由
+  - {asset: LA-001, reason: 移さないと決めた帳票}
+```
+
+- 行の範囲は、ソースを `cat -n` で読んだ行の番号
+- 復元の対象は、資産一覧のプログラム・JCL・画面のうち、一式にあって「移さない」でないもの。対象の全部が、どれかの行の根拠か `not_restored` に出ること（LG4）
+- 復元していない行の率は `uv run python tools/legacy_scan.py --source {パス} --coverage --write` で数える（`legacy-coverage.yaml`。手で直さない）。PR の本文に全体の率を書く

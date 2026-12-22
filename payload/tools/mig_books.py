@@ -3,10 +3,14 @@ from __future__ import annotations
 
 import legacy
 
-REQ_STEMS = ("legacy-assets", "legacy-spec")   # design_books の Model が読む要件の側の原本
-VIEW_SOURCES = {v: ((f"req:{stem}",), ()) for stem, views in
-                (("legacy-assets", ("legacy_assets", "legacy_survey", "legacy_data")),) for v in views}
+REQ_STEMS = ("legacy-assets", "legacy-spec", "legacy-coverage")   # design_books の Model が読む要件の側の原本
+VIEW_SOURCES = {
+    **{v: (("req:legacy-assets",), ()) for v in ("legacy_assets", "legacy_survey", "legacy_data")},
+    **{v: (("req:legacy-assets", "req:legacy-spec"), ()) for v in ("legacy_businesses", "legacy_rules", "legacy_dictionary", "legacy_behaviors", "legacy_inquiries")},
+    "legacy_uncovered": (("req:legacy-assets", "req:legacy-spec", "req:legacy-coverage"), ()),
+}
 s = legacy.s
+SPEC_VIEWS = ("legacy_businesses", "legacy_rules", "legacy_dictionary", "legacy_behaviors", "legacy_uncovered", "legacy_inquiries")
 
 
 def _join(v) -> str:
@@ -22,8 +26,113 @@ def _note(x: dict) -> str:
     return "\n".join(t for t in (reason, s(x.get("note")), s(x.get("auto_note"))) if t)
 
 
+def _asset_names(m) -> dict[str, str]:
+    return {s(x.get("id")): s(x.get("name")) for x in legacy.rows(m.y.get("req:legacy-assets") or {})}
+
+
+def _evidence(m, row: dict) -> tuple[str, str]:
+    """(根拠: 資産の名前と行の範囲, 資産の ID)。"""
+    names = _asset_names(m)
+    ev = legacy.evidences(row)
+    return ("\n".join(f"{names.get(s(e.get('asset')), s(e.get('asset')))} {s(e.get('lines'))} 行".strip() for e in ev),
+            "\n".join(dict.fromkeys(s(e.get("asset")) for e in ev)))
+
+
+def _sure(x: dict) -> str:
+    if s(x.get("confidence")) == "根拠なし":
+        return f"根拠なし → {s(x.get('inquiry')) or '問合せの番号が無い'}"
+    return "根拠あり"
+
+
+def _review(x: dict) -> str:
+    r = x.get("review") if isinstance(x.get("review"), dict) else {}
+    who = " ".join(t for t in (s(r.get("by")), s(r.get("date"))) if t)
+    result = s(r.get("result")) or "未確認"
+    return f"{result}（{who}）" if who else result
+
+
+RULE_COLS = [("業務", 14, "text"), ("機能", 16, "text"), ("ルール", 46, "text"), ("条件", 24, "text"), ("根拠", 20, "text"),
+             ("確かさ", 18, "text"), ("読み合わせ", 18, "text"), ("資産の ID", 9, "short"), ("ID", 8, "id")]
+
+
+def _by_business(spec: dict) -> dict[str, list[dict]]:
+    """業務 → 行。業務の順は原本に初めて出た順。"""
+    by: dict[str, list[dict]] = {}
+    for x in legacy.rows(spec):
+        by.setdefault(s(x.get("business")) or "—", []).append(x)
+    return by
+
+
+def _rules(m, spec: dict) -> list[list]:
+    out = []
+    for x in [x for xs in _by_business(spec).values() for x in xs]:
+        basis, asset = _evidence(m, x)
+        out.append([s(x.get("business")) or "—", s(x.get("function")), s(x.get("statement")), s(x.get("condition")), basis or "—",
+                    _sure(x), _review(x), asset or "—", s(x.get("id"))])
+    return out
+
+
+def _spec_rows(m, view: str, spec: dict) -> tuple[list[tuple[str, float, str]], list[list], str]:
+    if view == "legacy_rules":
+        return RULE_COLS, _rules(m, spec), ""
+    if view == "legacy_businesses":
+        cols = [("業務", 20, "text"), ("ルールの数", 10, "short"), ("確認済", 8, "short"), ("根拠なし", 8, "short"), ("根拠に引いた資産", 40, "text")]
+        by = _by_business(spec)
+        names = _asset_names(m)
+        out = []
+        for biz, xs in by.items():
+            used = dict.fromkeys(names.get(s(e.get("asset")), s(e.get("asset"))) for x in xs for e in legacy.evidences(x))
+            out.append([biz, str(len(xs)), str(sum(1 for x in xs if _review(x).startswith("確認済"))),
+                        str(sum(1 for x in xs if s(x.get("confidence")) == "根拠なし")), "・".join(used) or "—"])
+        return cols, out, ""
+    if view == "legacy_dictionary":
+        cols = [("項目", 20, "text"), ("型", 10, "text"), ("桁", 6, "short"), ("意味", 36, "text"), ("使う資産", 20, "text"), ("根拠", 22, "text"),
+                ("資産の ID", 9, "short")]
+        names = _asset_names(m)
+        out = []
+        for x in legacy.rows(spec, "dictionary"):
+            basis, asset = _evidence(m, x)
+            used = [names.get(s(a), s(a)) for a in x.get("assets") or []]
+            out.append([s(x.get("item")), s(x.get("type")), s(x.get("length")), s(x.get("meaning")), "・".join(used), basis or "—", asset or "—"])
+        return cols, out, ""
+    if view == "legacy_behaviors":
+        cols = [("種類", 10, "text"), ("名前", 20, "text"), ("現行の振る舞い", 56, "text"), ("根拠", 22, "text"), ("確かさ", 18, "text"), ("資産の ID", 9, "short")]
+        out = []
+        for x in legacy.rows(spec, "behaviors"):
+            basis, asset = _evidence(m, x)
+            out.append([s(x.get("kind")), s(x.get("name")), s(x.get("behavior")), basis or "—", _sure(x), asset or "—"])
+        return cols, out, ""
+    if view == "legacy_uncovered":
+        cols = [("資産", 18, "text"), ("覆っていない行の率", 12, "short"), ("覆っていない行 / 対象の行", 16, "short"), ("復元しない理由", 46, "text"), ("資産の ID", 9, "short")]
+        names = _asset_names(m)
+        out = []
+        for x in legacy.rows(m.y.get("req:legacy-coverage") or {}):
+            rate = x.get("uncovered_rate")
+            n = f"{int(x.get('total') or 0) - int(x.get('covered') or 0)} / {x.get('total')}"
+            out.append([s(x.get("name")), "—" if rate is None else f"{rate}%", "一式にファイルが無い" if x.get("missing_file") else n, "", s(x.get("asset"))])
+        for aid, reason in legacy.excluded(spec).items():
+            out.append([names.get(aid, aid), "—", "—", reason, aid])
+        note = "" if m.y.get("req:legacy-coverage") else "率はまだ数えていない（tools/legacy_scan.py --coverage --write）。"
+        return cols, out, note
+    if view == "legacy_inquiries":
+        cols = [("業務", 14, "text"), ("確かめること", 60, "text"), ("問合せ", 12, "short"), ("ID", 8, "short")]
+        return cols, [[s(x.get("business")) or "—", s(x.get("statement")), s(x.get("inquiry")) or "—", s(x.get("id"))]
+                      for x in legacy.rows(spec) if s(x.get("confidence")) == "根拠なし"], ""
+    return [], [], ""
+
+
+def rule_sheets(bk, m, part: dict, rel: str) -> bool:
+    """業務ルールの章は、業務ごとに 1 シートにする。行が無ければ False（呼ぶ側が空の表を出す）。"""
+    rows = _rules(m, m.y.get("req:legacy-spec") or {})
+    for biz in dict.fromkeys(r[0] for r in rows):
+        bk.table(f"{part['name']}（{biz}）", str(part.get("lead") or ""), RULE_COLS, [r for r in rows if r[0] == biz], base=rel)
+    return bool(rows)
+
+
 def view_rows(m, view: str) -> tuple[list[tuple[str, float, str]], list[list], str]:
     """(列 [(見出し, Excel の幅, 種類)], 行, 表の後ろの注記)。"""
+    if view in SPEC_VIEWS:
+        return _spec_rows(m, view, m.y.get("req:legacy-spec") or {})
     doc = m.y.get("req:legacy-assets") or {}
     if view == "legacy_assets":
         cols = [("資産の名前", 18, "text"), ("種類", 10, "text"), ("業務", 14, "text"), ("行数", 7, "short"), ("呼ぶ先", 20, "text"),

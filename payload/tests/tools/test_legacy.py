@@ -39,3 +39,40 @@ survey:
 
 def test_原本が無ければ何も出ない(tmp_path):
     assert codes(tmp_path, {}) == []
+
+
+SPEC = "docs/01-requirements/00-input/legacy-spec.yaml"
+THREE = """items:
+  - {id: LA-001, name: ORD001, type: プログラム, lines: 33, business: 受注登録, decision: 移す}
+  - {id: LA-002, name: ORD002, type: プログラム, lines: 17, business: 在庫引当, decision: 移す}
+  - {id: LA-003, name: OLDRPT, type: プログラム, lines: 7, business: unknown, decision: 移さない}
+  - {id: LA-004, name: ORDREC, type: コピー句, lines: 5, business: 受注登録}
+  - {id: LA-005, name: TAXCALC, type: プログラム, lines: 0, missing: true, business: unknown}
+"""
+
+
+def test_根拠の誤りは_LG3(tmp_path):
+    got = codes(tmp_path, {ASSETS: THREE, SPEC: """items:
+  - {id: LS-001, business: 受注登録, statement: 値引く, evidence: [{asset: LA-001, lines: "27-29"}], confidence: 根拠あり}
+  - {id: LS-002, business: 受注登録, statement: 根拠の無い文, confidence: 根拠あり}
+  - {id: LS-003, business: 受注登録, statement: 一覧に無い, evidence: [{asset: LA-099, lines: "1"}]}
+  - {id: LS-004, business: 受注登録, statement: 行の外, evidence: [{asset: LA-001, lines: "30-99"}]}
+  - {id: LS-005, business: 受注登録, statement: 問合せが無い, confidence: 根拠なし}
+  - {id: LS-006, business: 受注登録, statement: 問合せに回した, confidence: 根拠なし, inquiry: C-LA-01}
+dictionary:
+  - {item: 数量, evidence: [{asset: LA-002, lines: "1"}]}
+"""})
+    lg3 = [m for c, m in got if c == "LG3"]
+    assert [m.split(":")[0] for m in lg3] == ["LS-002", "LS-003", "LS-004", "LS-005"]
+    assert not [c for c, _ in got if c == "LG4"]   # LA-001・LA-002 は根拠に引かれ、LA-003 は移さない、コピー句と足りない資産は対象外
+
+
+def test_対象の資産に行も理由も無ければ_LG4_理由があれば出ない(tmp_path):
+    spec = "items:\n  - {id: LS-001, statement: 値引く, evidence: [{asset: LA-001, lines: '27'}]}\n"
+    (tmp_path / "a").mkdir()
+    got = codes(tmp_path / "a", {ASSETS: THREE, SPEC: spec})
+    assert [c for c, _ in got] == ["LG4"] and "LA-002" in got[0][1]
+    (tmp_path / "b").mkdir()
+    assert codes(tmp_path / "b", {ASSETS: THREE, SPEC: spec + "not_restored:\n  - {asset: LA-002, reason: 次の業務で復元する}\n"}) == []
+    (tmp_path / "c").mkdir()
+    assert codes(tmp_path / "c", {ASSETS: THREE}) == []   # 仕様書を書く前は LG4 を出さない

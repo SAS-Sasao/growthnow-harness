@@ -3,12 +3,15 @@
 
   python tools/legacy_scan.py --source 現行資産のパス            # 数えた結果を表示するだけ
   python tools/legacy_scan.py --source 現行資産のパス --write    # docs/01-requirements/00-input/legacy-assets.yaml に書く
+  python tools/legacy_scan.py --source 現行資産のパス --coverage [--write]   # 現行仕様書の根拠の行が覆っていない率
 
 - 資産の種類（プログラム・JCL・画面・コピー句・DDL・データ・文書・その他）・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS の
   LINK・XCTL・MAP、JCL の EXEC PGM・PROC）・どこからも呼ばれない資産の印・呼ばれているのに一式に無い資産の行を出す
 - 人と担当が書いた項目（業務の名前・移す／移さない・理由・備考）は、作り直しても残す。行は消さない
 - ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）
 - 呼び先は名前で追うので、変数で呼ぶ CALL（動的な呼び出し）は追えない。その資産には備考に印を付ける
+- --coverage は、復元の対象の資産ごとに、注記と空の行を除いた行のうち、現行仕様書の根拠の行の範囲に入らない行の率を出す
+  （--write で legacy-coverage.yaml に書く。復元しない理由のある資産は分母から外す）
 - 終わりの値: 0 = 作った / 1 = 一式のパスが使えない（tools/mig_entry.py と同じ確かめ）
 """
 from __future__ import annotations
@@ -21,10 +24,12 @@ import sys
 
 import yaml
 
+import legacy
 import mig_entry
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = "docs/01-requirements/00-input/legacy-assets.yaml"
+OUT = legacy.ASSETS
+COVERAGE = "docs/01-requirements/00-input/legacy-coverage.yaml"
 
 EXT_TYPES = {
     ".cbl": "プログラム", ".cob": "プログラム", ".pli": "プログラム", ".rpg": "プログラム", ".rpgle": "プログラム", ".vb": "プログラム",
@@ -208,6 +213,66 @@ def merge(old: dict, found: list[dict]) -> tuple[dict, list[str]]:
     return doc, gone
 
 
+def effective_lines(text: str, kind: str) -> set[int]:
+    """注記と空の行を除いた行の番号（1 から）。"""
+    out = set()
+    for n, ln in enumerate(text.splitlines(), 1):
+        if ln.strip() and code_lines(ln, kind):
+            out.add(n)
+    return out
+
+
+def coverage(source: pathlib.Path, assets: dict, spec: dict) -> list[dict]:
+    """復元の対象の資産ごとの {asset, name, total, covered, uncovered_rate, missing_file}。復元しない理由のある資産は入れない。"""
+    skip = legacy.excluded(spec)
+    ranges: dict[str, list[tuple[int, int]]] = {}
+    for row in legacy.spec_rows(spec):
+        for e in legacy.evidences(row):
+            got = legacy.line_range(e.get("lines"))
+            if got:
+                ranges.setdefault(legacy.s(e.get("asset")), []).append(got)
+    out = []
+    for x in legacy.in_scope(assets):
+        aid = legacy.s(x.get("id"))
+        if aid in skip:
+            continue
+        p = pathlib.Path(source) / legacy.s(x.get("file"))
+        if not legacy.s(x.get("file")) or not p.is_file():
+            out.append({"asset": aid, "name": legacy.s(x.get("name")), "total": 0, "covered": 0, "uncovered_rate": None, "missing_file": True})
+            continue
+        lines = effective_lines(read_text(p), legacy.s(x.get("type")))
+        hit = {n for n in lines if any(a <= n <= b for a, b in ranges.get(aid, []))}
+        rate = round(100 * (len(lines) - len(hit)) / len(lines)) if lines else 0
+        out.append({"asset": aid, "name": legacy.s(x.get("name")), "total": len(lines), "covered": len(hit), "uncovered_rate": rate})
+    return out
+
+
+def overall(rows: list[dict]) -> int | None:
+    total = sum(r["total"] for r in rows)
+    return round(100 * (total - sum(r["covered"] for r in rows)) / total) if total else None
+
+
+def run_coverage(root: pathlib.Path, source: pathlib.Path, write: bool) -> int:
+    assets, spec = legacy.load(root, legacy.ASSETS), legacy.load(root, legacy.SPEC)
+    if not legacy.rows(assets):
+        print(f"legacy_scan: {legacy.ASSETS} が無い。先に --write で現行資産一覧を作る", file=sys.stderr)
+        return 1
+    rows = coverage(source, assets, spec)
+    print(f"legacy_scan: 復元していない行の率（注記と空の行を除く）。全体 {overall(rows) if rows else 0}%・対象 {len(rows)} 資産・復元しない資産 {len(legacy.excluded(spec))} 件")
+    for r in rows:
+        if r.get("missing_file"):
+            print(f"- {r['asset']} {r['name']}: 一式にファイルが無い")
+        else:
+            print(f"- {r['asset']} {r['name']}: {r['uncovered_rate']}%（{r['total']} 行のうち {r['total'] - r['covered']} 行）")
+    if write:
+        path = root / COVERAGE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        doc = {"meta": {"title": "現行仕様の復元していない率", "scanned_on": datetime.date.today().isoformat()}, "items": rows}
+        path.write_text("# tools/legacy_scan.py --coverage が書く。手で直さない\n" + yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        print(f"legacy_scan: {COVERAGE} に書いた")
+    return 0
+
+
 HEADER = """# 現行資産一覧（DOC-R14）の原本。items の file・lines・calls・called_by・unused・missing・auto_note は
 # tools/legacy_scan.py が書き直す。業務の名前（business。分からなければ unknown）・移す／移さない（decision）・理由・備考は人と担当が書く。
 # ソースの本文は写さない
@@ -237,7 +302,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--source", required=True, help="現行資産を置いたディレクトリ（案件のリポジトリの外）")
-    ap.add_argument("--write", action="store_true", help=f"{OUT} に書く")
+    ap.add_argument("--coverage", action="store_true", help="現行仕様書の根拠の行が覆っていない率を出す")
+    ap.add_argument("--write", action="store_true", help=f"{OUT}（--coverage では {COVERAGE}）に書く")
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
     why = [w for w in mig_entry.check(root, a.source)[0] if "現行資産のパス" in w]   # 種別の確かめは mig_entry で行う
@@ -245,6 +311,8 @@ def main(argv=None) -> int:
         for w in why:
             print(f"legacy_scan: {w}", file=sys.stderr)
         return 1
+    if a.coverage:
+        return run_coverage(root, pathlib.Path(a.source).expanduser(), a.write)
     found = scan(pathlib.Path(a.source).expanduser())
     print("legacy_scan: 数えた結果")
     print(summary(found))

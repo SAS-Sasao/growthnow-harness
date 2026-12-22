@@ -1269,6 +1269,8 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
     bk = Book(d["name"], [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("版", ver), ("更新日", today)],
               about_pairs(d), position_of(m, d, map_model))
     for p in parts:
+        if p["view"] == "legacy_rules" and MIG.rule_sheets(bk, m, p, rel):   # 現行の業務ルールは業務ごとに 1 シート
+            continue
         cols, rows, note = view_rows(m, str(p["view"]))
         if p["view"] == "it_patterns":   # テストの時に記入する列
             cols = cols + [("結果", 8, "short"), ("確認日", 11, "short"), ("確認者", 12, "text")]

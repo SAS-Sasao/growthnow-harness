@@ -72,3 +72,22 @@ def test_一式が案件のリポジトリの中なら止める(tmp_path, capsys
     shutil.copytree(SAMPLE, root / "legacy")
     assert legacy_scan.main(["--root", str(root), "--source", str(root / "legacy"), "--write"]) == 1
     assert "リポジトリの中" in capsys.readouterr().err and not (root / legacy_scan.OUT).exists()
+
+
+def test_復元していない行の率(tmp_path, capsys):
+    root, src = project(tmp_path)
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--write"]) == 0
+    ids = {x["name"]: x["id"] for x in yaml.safe_load((root / legacy_scan.OUT).read_text(encoding="utf-8"))["items"]}
+    spec = {"items": [{"id": "LS-001", "statement": "値引く", "evidence": [{"asset": ids["ORD001"], "lines": "1-10"}]},
+                      {"id": "LS-002", "statement": "引き当てる", "evidence": [{"asset": ids["ORD002"], "lines": "1-17"}]}],
+            "not_restored": [{"asset": ids["OLDRPT"], "reason": "使っていない"}]}
+    (root / "docs/01-requirements/00-input/legacy-spec.yaml").write_text(yaml.safe_dump(spec, allow_unicode=True), encoding="utf-8")
+    capsys.readouterr()
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--coverage", "--write"]) == 0
+    out = capsys.readouterr().out
+    got = {x["name"]: x for x in yaml.safe_load((root / legacy_scan.COVERAGE).read_text(encoding="utf-8"))["items"]}
+    assert set(got) == {"ORD001", "ORD002", "ORDJ01", "STKJ01"}   # 復元しない資産・足りない資産・コピー句は入れない
+    assert got["ORD002"]["uncovered_rate"] == 0
+    assert got["ORD001"]["total"] == 32 and got["ORD001"]["covered"] == 9   # 3 行目の注記は数えない
+    assert got["ORDJ01"]["uncovered_rate"] == 100 and got["ORDJ01"]["total"] == 3   # //* の行は数えない
+    assert "全体" in out

@@ -61,7 +61,7 @@ model: opus
 |---|---|---|---|
 | 0 調査と方式の材料 | legacy-analyst | まとまりごとに方式の候補と根拠がある。人が方式を確定し `scopes` と決定の記録にある | `legacy_scan.py`・`legacy-assets.yaml` の survey・data |
 | 1 現行資産の解析 | legacy-analyst | 全行に業務の名前か unknown がある。ソースの本文を写していない（spec_check の LG1・LG2 が 0 件） | `legacy_scan.py`（数える）→ 担当が業務の名前と移す／移さないの案 |
-| 2 現行仕様の復元 | legacy-analyst（業務ごとに 3〜5 人まで並べる） | 対象の資産の全部に復元の行か「対象外の理由」がある。各文に根拠。復元していない所の率を PR に書く | 未実装（ステップ 3） |
+| 2 現行仕様の復元 | legacy-analyst（業務の順に 1 人ずつ。同じファイルに足す） | 対象の資産の全部に復元の行か復元しない理由がある。各文に根拠（spec_check の LG3・LG4 が 0 件）。復元していない所の率を PR に書く | `legacy-spec.yaml` → `legacy_scan.py --coverage --write`（率） |
 | 3 TM・踏襲の材料 | migration-mapper・legacy-analyst | 現行の機能の全部に対応の行がある。区分の空きは要件定義の残りとして見せる | 未実装（ステップ 4。現新比較方針は 7） |
 | 4 非互換と変換の材料 | migration-mapper | 対象の資産の全部に非互換の有無がある。直し方の空きは設計の残りとして見せる | 未実装（ステップ 5） |
 | 5 照合の旧の側の材料 | migration-mapper | 移すまとまりの全部に、旧の側の抜き出し方と合計・キーの取り方がある | 未実装（ステップ 6） |

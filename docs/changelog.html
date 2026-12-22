@@ -224,7 +224,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="版">0.7.0</td>
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">マイグレーションチーム（<code class="cc nw">/mig-team</code>）の最初の版。担当 2 つと入口の確かめ、目録の 10 文書と作る・作らないの初期値、現行資産の解析と現行資産一覧を足した（下の「0.7.0 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">マイグレーションチーム（<code class="cc nw">/mig-team</code>）の最初の版。担当 2 つと入口の確かめ、目録の 10 文書と作る・作らないの初期値、現行資産の解析と現行資産一覧、現行仕様の復元と現行仕様書を足した（下の「0.7.0 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.5.0</td>
@@ -371,6 +371,13 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><code class="nw">tools/legacy_scan.py</code>（AI を使わない）: 一式の資産の種類・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS、JCL の EXEC）・どこからも呼ばれない印・足りない資産の行を <code class="nw">legacy-assets.yaml</code> に書く。作り直しても人の書いた項目と ID は残り、行は消さない。ソースの本文は写さない</li>
 <li>現行資産一覧（DOC-R14）の Excel（プログラム一覧・現行システムの調査・現行データの調査）と HTML（<code class="nw">tools/mig_books.py</code>）。原本の形は <code>mig-team/references/schemas.md</code></li>
 <li><code class="nw">spec_check</code> に LG1（業務の名前も unknown も無い行）と LG2（原本にソースの本文の形の行）を足した</li>
+</ul>
+<h3 id="s-3-現行仕様の復元と現行仕様書">3. 現行仕様の復元と現行仕様書</h3>
+<ul>
+<li>原本 <code class="nw">legacy-spec.yaml</code>（業務ルール・データ項目の辞書・画面と帳票と外部 IF の振る舞い・復元しない資産）。行の根拠は、資産の ID とファイルの行の範囲で指す。根拠の無いことは問合せに回す</li>
+<li><code class="nw">legacy_scan.py --coverage</code>: 復元の対象の資産ごとに、注記と空の行を除いた行のうち、根拠の行の範囲に入らない行の率を数える</li>
+<li>現行仕様書（DOC-R05）の Excel（業務ルールは業務ごとに 1 シート）と HTML</li>
+<li><code class="nw">spec_check</code> に LG3（根拠の誤り）と LG4（対象の資産に根拠の行も復元しない理由も無い）を足した</li>
 </ul>
 <h2 id="s-0-5-0-の詳細">0.5.0 の詳細</h2>
 <p>PJ 管理チームの実装の最初の版である（定義は PJ 管理の定義書。案件種別の判定とデータ移行の印は 2026-12-22 の決定）。</p>

@@ -557,3 +557,39 @@ def test_現行資産一覧を_Excel_と_HTML_で出す(tmp_path):
     ws = wb["1.プログラム一覧"]
     assert [c.value for c in ws[4]][:3] == ["資産の名前", "種類", "業務"] and ws.cell(5, 1).value == "ORD001"
     assert render.check(root, out) == []
+
+
+def test_現行仕様書は業務ルールを業務ごとのシートにする(tmp_path):
+    root = make(tmp_path, {
+        "docs/01-requirements/00-input/legacy-assets.yaml": """
+            items:
+              - {id: LA-001, name: ORD001, type: プログラム, lines: 33, business: 受注登録}
+              - {id: LA-002, name: ORD002, type: プログラム, lines: 17, business: 在庫引当}
+        """,
+        "docs/01-requirements/00-input/legacy-spec.yaml": """
+            meta: {title: 現行仕様書}
+            items:
+              - {id: LS-001, business: 受注登録, function: 値引き, statement: 10 万円以上なら 1000 円を引く, evidence: [{asset: LA-001, lines: "27-29"}], confidence: 根拠あり,
+                 review: {by: 客先担当A, date: 2026-12-22, result: 確認済}}
+              - {id: LS-002, business: 在庫引当, function: 引当, statement: 足りないときは保留にする, confidence: 根拠なし, inquiry: C-LA-01}
+            dictionary:
+              - {item: 受注数量, type: 数値, length: 5, meaning: 受注した個数, assets: [LA-001], evidence: [{asset: LA-001, lines: "4"}]}
+            not_restored:
+              - {asset: LA-002, reason: 次の回で復元する}
+        """,
+        "docs/01-requirements/00-input/legacy-coverage.yaml": """
+            items:
+              - {asset: LA-001, name: ORD001, total: 32, covered: 8, uncovered_rate: 75}
+        """})
+    out = root / "deliverables"
+    res = render.render(root, out)
+    assert not res["errors"], res["errors"]
+    page = one(out, "DOC-R05", "html").read_text(encoding="utf-8")
+    assert "ORD001 27-29 行" in page and "根拠なし → C-LA-01" in page and "確認済（客先担当A 2026-12-22）" in page and "75%" in page and "次の回で復元する" in page
+    from openpyxl import load_workbook
+    wb = load_workbook(one(out, "DOC-R05", "xlsx"))
+    names = [s for s in wb.sheetnames if "." in s]
+    assert [n.split(".")[1] for n in names] == ["業務の一覧", "業務ルール（受注登録）", "業務ルール（在庫引当）", "データ項目の辞書",
+                                              "画面・帳票・外部 IF の現行の振る舞い", "復元していない所", "問合せに回したこと"], names
+    assert render.check(root, out) == []
+    assert res["orphans"] == []

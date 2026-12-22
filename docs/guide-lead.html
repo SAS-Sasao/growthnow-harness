@@ -405,9 +405,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </div>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/lead 戻り">/lead 戻り</span></code></pre></figure>
 
-<p>答えとして取り込むのは、対話で人が打ったものと、<code class="nw">lead-policy.yaml</code> の <code class="nw">approvers</code> のアカウントが書いた PR のコメントだけである。</p>
+<p>答えとして取り込むのは、対話で人が打ったものと、<code class="nw">lead-policy.yaml</code> の <code class="nw">approvers</code> のアカウントが書いた PR のコメントだけである。人がいない間に増えた答えは、道具が GitHub のコメントを読み直して確かめ、確かめられなければ未読に戻して止まる。</p>
 <h3 id="s-止める">止める</h3>
 <p>別の作業の木に <code class="nw">.claude/state/lead/stop</code> を作るか、記録の PR に <code class="nw">lead:stop</code> のラベルを付ける。対話では <code class="cc nw">/lead 止める</code>。</p>
+<p>同じセッションで任せていたときの印（<code class="nw">.claude/state/lead/active</code>）と、止める合図（<code class="nw">stop</code>）は、案件リードには消せない。人が <code>! rm .claude/state/lead/active</code> のように打つ。</p>
 <h3 id="s-権限を決める">権限を決める</h3>
 <div class="tbl stack">
 <table>
@@ -440,7 +441,29 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <p>表の全体は <code>uv run python tools/lead_authority.py show</code> で出る。案件で変えるのは <code>docs/00-project/lead-policy.yaml</code> だけで、固定の行は下げられない。</p>
 <figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="# docs/00-project/lead-policy.yaml（PM が直す。案件リードは書けない）"># docs/00-project/lead-policy.yaml（PM が直す。案件リードは書けない）</span><span class="ln" data-text="approvers: [owner-login]">approvers: [owner-login]</span><span class="ln" data-text="ops:">ops:</span><span class="ln" data-text="  W12: {level: notify, reason: CI 合格なら main へマージしてよい}">  W12: {level: notify, reason: CI 合格なら main へマージしてよい}</span><span class="ln" data-text="limits: {cost_usd: 20}">limits: {cost_usd: 20}</span></code></pre></figure>
 
-<p><code class="nw">W12</code> を <code class="nw">notify</code> にしても、ハーネス・仕様・権限の表に触る PR、ドラフトの PR、レビュー合格の記録が無い PR は人を待つ。</p>
+<p><code class="nw">W12</code> を <code class="nw">notify</code> にしても、ハーネス・仕様・権限の表・決定の記録に触る PR、ドラフトの PR、レビュー合格の記録が無い PR は人を待つ。</p>
+<p>main へのマージには、さらに承認者の合格が要る。案件リードは自分で書いた記録だけでは main へ入れられない。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>承認者の合格の出し方</th>
+<th>いつ使う</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PR を Approve する</td>
+<td><div class="cw">PR を作ったアカウントが承認者と別のとき</div></td>
+</tr>
+<tr>
+<td>PR に「レビュー合格 <head の先頭 7 桁>」とコメントする</td>
+<td><div class="cw">同じアカウントのとき（GitHub は自分の PR を Approve できない）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>合格は今の head にだけ効く。push が足されたら出し直す。</p>
 <h2 id="s-チームの構成図">チームの構成図</h2>
 <p class="fig"><a href="./img/team-lead.svg"><img src="./img/team-lead.svg" alt="案件リードの構成の図" style="width:100%;height:auto"></a></p>
 
@@ -572,8 +595,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td><div class="cw">写しは GitHub に向けていない。テストの偽の <code class="nw">gh</code> だけ</div></td>
 </tr>
 <tr>
-<td><div class="cw"><code class="nw">lead_merge.py</code> の実際のマージ</div></td>
-<td><div class="cw">テストだけ</div></td>
+<td><div class="cw"><code class="nw">lead_merge.py</code> の実際のマージ・承認者の合格の読み取り・答えのコメントの読み直し</div></td>
+<td><div class="cw">テストの偽の <code class="nw">gh</code> だけ</div></td>
 </tr>
 <tr>
 <td><div class="cw">担当（Subagent）を呼ぶ tick・チームの 1 段を丸ごと回す tick の時間と費用</div></td>

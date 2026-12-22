@@ -1,0 +1,157 @@
+"""Excel で直した WBS を plan.yaml に取り込む（tools/wbs_sync.py。定義 6.2）。"""
+import datetime as dt
+
+import yaml
+from openpyxl import load_workbook
+
+import render_forms
+import wbs_plan as W
+import wbs_sheet as WS
+import wbs_sync as S
+from test_render import make
+
+PLAN = """
+meta: {title: PJ 計画, renders_to: [{doc: DOC-P01, part: "1"}]}
+team:
+  - {role: 開発側の PM, who: SH-01}
+  - {role: 開発側の設計チーム, who: SH-01}
+schedule:
+  - {wbs: "1", label: 要件定義, start: 2027-03-01, end: 2027-05-31}
+wbs:
+  reviewer: SH-01
+  items:
+    # 人が書いた行
+    - {phase: "1", area: アプリ, scope: 受注, task: 業務要件, deliverable: 要件の整理, start: 2027-03-01, end: 2027-03-31, steps: [作成, 内部レビュー, 客先レビュー]}
+    - key: req:x
+      from: 目録
+      phase: "1"
+      area: 共通
+      scope: 共通
+      task: 用語
+      deliverable: 用語の整理
+      start: 2027-04-01
+      end: 2027-04-30
+    - {phase: "1", area: 共通, scope: 共通, task: 会議, deliverable: 会議の運営, start: 2027-04-01, end: 2027-04-30, steps: []}
+"""
+
+
+def _case(tmp_path):
+    return make(tmp_path, {"docs/01-requirements/04-plan/plan.yaml": PLAN})
+
+
+def _plan(root):
+    return yaml.safe_load((root / W.PLAN).read_text(encoding="utf-8"))
+
+
+def _excel(root):
+    """今の原本から WBS の Excel を作って取り込みの置き場所に置く。"""
+    path = root / S.INCOMING / "wbs.xlsx"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cat = render_forms.load_catalog(W.ROOT)[0]
+    assert WS.build(_plan(root), path, "2027-03-01", catalog=cat) == []
+    return path
+
+
+def _sheet(path):
+    wb = load_workbook(path)
+    return wb, wb["要件定義"]
+
+
+def _row(ws, l5, l6):
+    for r in range(WS.FIRST, ws.max_row + 1):
+        if ws.cell(r, WS.C["L5"]).value == l5 and ws.cell(r, WS.C["L6"]).value == l6:
+            return r
+    raise AssertionError((l5, l6))
+
+
+def test_直した状況と日付と実績だけが原本に入り_ほかの行とコメントはそのまま(tmp_path, capsys):
+    root = _case(tmp_path)
+    path = _excel(root)
+    wb, ws = _sheet(path)
+    r = _row(ws, "要件の整理", "作成")
+    ws.cell(r, WS.C["status"], value="完了")
+    ws.cell(r, WS.C["as"], value=dt.date(2027, 3, 2))
+    ws.cell(r, WS.C["ae"], value=dt.date(2027, 3, 19))
+    ws.cell(_row(ws, "用語の整理", "内部レビュー"), WS.C["pe"], value=dt.date(2027, 4, 28))
+    ws.cell(_row(ws, "会議の運営", "一括"), WS.C["status"], value="作業中")
+    wb.save(path)
+    before = (root / W.PLAN).read_text(encoding="utf-8")
+    assert S.run(root, False) == 0 and (root / W.PLAN).read_text(encoding="utf-8") == before   # 案は書かない
+    assert S.run(root, True, stamp="20270320-000000") == 0
+    plan = _plan(root)
+    first, term, meet = plan["wbs"]["items"]
+    assert first["steps"][0] == {"step": "作成", "actual_start": dt.date(2027, 3, 2), "actual_end": dt.date(2027, 3, 19)}
+    assert first["steps"][1:] == ["内部レビュー", "客先レビュー"]
+    assert term["steps"][1]["end"] == dt.date(2027, 4, 28) and term["steps"][1]["start"]
+    assert meet["status"] == "作業中"
+    text = (root / W.PLAN).read_text(encoding="utf-8")
+    assert "# 人が書いた行" in text and "- key: req:x\n      from: 目録\n      phase: \"1\"" in text   # 書き方は崩さない
+    assert 'deliverable: 要件の整理, start: 2027-03-01, end: 2027-03-31, steps: [{step: 作成, actual_start: 2027-03-02' in text
+    assert not path.exists() and (root / S.DONE / "20270320-000000/wbs/wbs.xlsx").exists()
+    # 取り込んだ後の原本から作り直した Excel を置いても、取り込むものは無い
+    _excel(root)
+    assert S.run(root, False) == 0 and "取り込むものは無い" in capsys.readouterr().out
+
+
+def test_行の追加と削除(tmp_path):
+    root = _case(tmp_path)
+    path = _excel(root)
+    wb, ws = _sheet(path)
+    # 作業を 1 つ消す
+    ws.delete_rows(_row(ws, "要件の整理", "内部レビュー"))
+    # 行を写して作業を足す（元の順は写しと同じ）
+    r = _row(ws, "用語の整理", "作成")
+    ws.insert_rows(r + 1)
+    for c in range(1, WS.C["order"] + 1):
+        ws.cell(r + 1, c, value=ws.cell(r, c).value)
+    ws.cell(r + 1, WS.C["L6"], value="突き合わせ")
+    # 新しい成果物の行を足す（段と元の順は空。上の段の名前は省く）
+    n = ws.max_row + 1
+    for k, v in (("L2", "共通"), ("L3", "共通"), ("L4", "会議"), ("L5", "議事録の型"), ("L6", "作成")):
+        ws.cell(n, WS.C[k], value=v)
+    ws.cell(n, WS.C["ps"], value=dt.date(2027, 5, 1))
+    ws.cell(n, WS.C["pe"], value=dt.date(2027, 5, 7))
+    # 成果物の行を丸ごと消す
+    for rr in range(ws.max_row, WS.FIRST - 1, -1):
+        if ws.cell(rr, WS.C["L5"]).value == "会議の運営":
+            ws.delete_rows(rr)
+    wb.save(path)
+    assert S.run(root, True) == 0
+    items = _plan(root)["wbs"]["items"]
+    assert [x["deliverable"] for x in items] == ["要件の整理", "用語の整理", "議事録の型"]
+    assert items[0]["steps"] == ["作成", "客先レビュー"]
+    assert [x if isinstance(x, str) else x["step"] for x in items[1]["steps"]][:2] == ["作成", "突き合わせ"]
+    new = items[2]
+    assert new["phase"] == "1" and new["task"] == "会議" and not new.get("key")
+    assert WS.to_date(new["start"]) == dt.date(2027, 5, 1) and new["steps"][0]["end"] == dt.date(2027, 5, 7)
+
+
+def test_同じ欄を原本でも直していたら選ばせ_選ぶまで書かない(tmp_path, capsys):
+    root = _case(tmp_path)
+    path = _excel(root)
+    wb, ws = _sheet(path)
+    r = _row(ws, "会議の運営", "一括")
+    ws.cell(r, WS.C["status"], value="完了")
+    ws.cell(r, WS.C["pe"], value=dt.date(2027, 4, 20))
+    wb.save(path)
+    p = root / W.PLAN
+    p.write_text(p.read_text(encoding="utf-8").replace("end: 2027-04-30, steps: []}", "end: 2027-04-25, status: 保留, steps: []}"),
+                 encoding="utf-8")
+    before = p.read_text(encoding="utf-8")
+    assert S.run(root, True) == 1 and p.read_text(encoding="utf-8") == before and path.exists()
+    out = capsys.readouterr().out
+    assert "衝突" in out and "1. " in out and "2. " in out
+    assert S.run(root, True, choose="1=excel,2=plan") == 0
+    meet = _plan(root)["wbs"]["items"][2]
+    assert meet["status"] == "完了" and meet["end"] == dt.date(2027, 4, 25)
+
+
+def test_前の版の_Excel_と_2_つ置いたときは止める(tmp_path, capsys):
+    root = _case(tmp_path)
+    path = _excel(root)
+    wb = load_workbook(path)
+    del wb[WS.BASE_SHEET]
+    wb.save(path)
+    assert S.run(root, False) == 1 and "取込の基準" in capsys.readouterr().out
+    (path.parent / "b.xlsx").write_bytes(path.read_bytes())
+    assert S.run(root, False) == 1 and "1 つだけ" in capsys.readouterr().out

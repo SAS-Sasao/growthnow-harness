@@ -82,7 +82,8 @@ DEFAULT_LISTS = {
 }
 # 汎用版で言い換えたフェーズの名前（古い名前 → 新しい名前）。案件の原本に古い名前が残っていても作れるが、spec_check の W2 で知らせる
 OLD_PHASE_NAMES = {"稼働後の支え": "運用保守"}   # 2026-12-20 オーナー指摘 107
-RESERVED = {"WBS 番号の一覧", "チームと担当者", "集計", "休日", "出典と生成", DL.LIST_SHEET}
+BASE_SHEET = "取込の基準"   # 隠したシート。Excel で直した WBS を原本に取り込むとき（tools/wbs_sync.py）の、作ったときの値
+RESERVED = {"WBS 番号の一覧", "チームと担当者", "集計", "休日", "出典と生成", DL.LIST_SHEET, BASE_SHEET}
 
 # 列（1 から）。見える左の表の列、並べ替えの戻しと集計の列（非表示）、線表の最初の列
 COLS = [("L1", "L1", 4.5), ("L2", "L2\n領域", 4.5), ("L3", "L3", 4.5), ("L4", "L4", 4.5), ("L5", "L5\n成果物", 6.5),
@@ -518,6 +519,7 @@ def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=No
     wbs = plan.get("wbs") if isinstance(plan, dict) and isinstance(plan.get("wbs"), dict) else {}
     phases = phases_of(plan)
     items = [x for x in wbs.get("items") or [] if isinstance(x, dict)]
+    at = {id(x): i for i, x in enumerate(wbs.get("items") or []) if isinstance(x, dict)}   # 原本の何番目の行か（取り込みの突き合わせ）
     groups: dict[str, dict] = {}
     order = {name: i for i, (_, name, _, _) in enumerate(phases)}
     for it in items:
@@ -553,8 +555,9 @@ def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=No
                             chapters = [f"{p.get('part')} {p.get('name')}" for p in ref["d"].get("parts") or []
                                         if str(p.get("part")) in ref["parts"]]
                             tips += (["章: " + "／".join(chapters)] if chapters else []) + ["ファイル: " + info["file"]]
-                        rows.append({"level": 5, **path, **info, **({"L5_full": "\n".join(tips)} if tips else {})})   # セルのコメント
-                        for lf in leaves:
+                        rows.append({"level": 5, **path, **info, "item": at[id(it)],
+                                     **({"L5_full": "\n".join(tips)} if tips else {})})   # セルのコメント
+                        for step_no, lf in enumerate(leaves):
                             raw_tm = leaf_team(lf, teams)
                             tm = team(raw_tm) or None
                             ps = who(lf.get("person")) or None
@@ -568,7 +571,9 @@ def model(plan: dict, doc_names: dict | None = None, who=None, say=None, team=No
                                 owners.append(tm)
                             if ps and ps not in people:
                                 people.append(ps)
-                            rows.append({"level": LEAF, **path, **info, "L6": lf["step"], "by": tm, "person": ps, **longer,
+                            rows.append({"level": LEAF, **path, **info, "item": at[id(it)], "step_no": step_no,
+                                         "raw_by": raw_tm, "raw_person": lf.get("person"),
+                                         "L6": lf["step"], "by": tm, "person": ps, **longer,
                                          "status": lf["status"],
                                          "ps": lf["start"], "pe": lf["end"], "as": lf["actual_start"], "ae": lf["actual_end"]})
                             dates += [x for x in (lf["start"], lf["end"], lf["actual_start"], lf["actual_end"]) if x]
@@ -1144,6 +1149,34 @@ def number_sheet(wb, sheets: list[tuple[str, dict]]) -> None:
     DL.print_setup(ws, (1, head), ST.excel_page({"orientation": "landscape", "paper": "A3"}), freeze=f"B{head + 1}")
 
 
+def item_signature(it: dict) -> list[str]:
+    """原本の行を見分ける値（key の無い手の行は、この並びで当てる）。"""
+    return [_s(it.get(k)) for k in ("phase", "area", "scope", "task", "deliverable")]
+
+
+def base_sheet(wb, plan: dict, sheets: list[tuple[str, dict]]) -> None:
+    """隠した「取込の基準」: フェーズのシートの L5・L6 の行ごとに 1 行（シート・元の順・その行の中身）。
+    人が Excel を直して戻したとき、作ったときの値・人の値・今の原本の値の 3 つを比べるのに使う（tools/wbs_sync.py）。"""
+    import json
+    items = (plan.get("wbs") or {}).get("items") or []
+    ws = wb.create_sheet(BASE_SHEET)
+    ws.append(["シート", "元の順", "行"])
+    for title, sh in sheets:
+        for i, row in enumerate(sh["rows"]):
+            if row["level"] < 5:
+                continue
+            it = items[row["item"]]
+            data = {"i": row["item"], "key": _s(it.get("key")), "sig": item_signature(it), "level": row["level"],
+                    "names": {k: row[k] for k in PATH_KEYS if row.get(k) not in (None, "")}}
+            if row["level"] == LEAF:
+                data.update({"n": row["step_no"], "step": row["L6"], "L6": l6_short(row["L6"]),
+                             "raw": {"by": row.get("raw_by"), "person": row.get("raw_person")},
+                             "v": {"status": row.get("status") or "未着手", "by": row.get("by") or "", "person": row.get("person") or "",
+                                   **{k: row[k].isoformat() if row.get(k) else "" for k in DATE_KEYS}}})
+            ws.append([title, i + 1, json.dumps(data, ensure_ascii=False, default=str)])
+    ws.sheet_state = "hidden"
+
+
 TEAM_SHEET = "チームと担当者"
 TEAM_HEAD = 4            # 一覧の見出しの行（値は次の行から）
 TEAM_ROOM = 30           # 一覧の下に罫だけ引いておく空きの行（足す所を見せる。名前つき範囲は値の数で伸び縮みする）
@@ -1703,6 +1736,7 @@ def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
         warns += [f"{t}: {w}" for w in phase_sheet(wb, ws, sh, m, lists, widths, DL.merged_layout(lay, t))]
     summary_sheet(wb, titles, ends, m)
     number_sheet(wb, [(t, sh) for (_, t), sh in zip(titles, m["sheets"])])
+    base_sheet(wb, plan, [(t, sh) for (_, t), sh in zip(titles, m["sheets"])])
     teams, persons = roster(plan, m, who, team, full)
     team_sheet(wb, teams, persons)
     for _, t in titles:   # チーム・担当者の列に一覧からの入力規則（行を足しても効くよう SPARE の行まで。109）

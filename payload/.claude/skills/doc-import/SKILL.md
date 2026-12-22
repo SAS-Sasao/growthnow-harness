@@ -1,6 +1,6 @@
 ---
 name: doc-import
-description: 取込の入口。deliverables/_incoming/ に置いたものを種類で振り分けて原本の YAML に取り込み、全文書を作り直して PR に積む。直下は手で直した文書（PowerPoint・Excel・HTML・Word）、minutes/ は議事録、inquiries/ は客先が回答を書いて返した問合せ一覧の Excel。要件定義の PR がマージされた後でも使える。「手で直した」「パワポを直したので反映して」「Excel を直した」「直した文書を取り込んで」「議事録を取り込んで」「問合せの回答が返ってきた」「_incoming に置いた」と言われたときに使う。
+description: 取込の入口。deliverables/_incoming/ に置いたものを種類で振り分けて原本の YAML に取り込み、全文書を作り直して PR に積む。直下は手で直した文書（PowerPoint・Excel・HTML・Word）、minutes/ は議事録、inquiries/ は客先が回答を書いて返した問合せ一覧の Excel、wbs/ は直した WBS の Excel。要件定義の PR がマージされた後でも使える。「手で直した」「パワポを直したので反映して」「Excel を直した」「直した文書を取り込んで」「WBS の Excel を直した」「議事録を取り込んで」「問合せの回答が返ってきた」「_incoming に置いた」と言われたときに使う。
 argument-hint: "[置いた文書のパス …] [--by 直した人]"
 disable-model-invocation: true
 ---
@@ -14,9 +14,10 @@ disable-model-invocation: true
 | `_incoming/`（直下） | 手で直した文書 | `tools/doc_import.py` | 下の 1〜4 |
 | `_incoming/minutes/` | 議事録（.md・.txt・.docx・.pdf） | `tools/intake.py` | 下の「議事録と問合せの回答」 |
 | `_incoming/inquiries/` | 客先が回答を書いて返した問合せ一覧の Excel | `tools/intake.py` | 同上 |
+| `_incoming/wbs/` | 状況・日付・実績・担当者を直し、行を足し引きした WBS の Excel（DOC-P02。1 つだけ） | `uv run python tools/wbs_sync.py` → `--apply`（衝突は `--choose`・`--prefer`） | 案を見せ、衝突（Excel と原本の両方が直した欄）は人に選ばせる。`--apply` の後は `tools/wbs_plan.py deps` で作業の前後関係を確かめ、`tools/render.py` で作り直す |
 | `_incoming/review/` | 客先のレビュー指摘表（成果物ごとの台帳。共有の場から落とした xlsx） | `uv run python tools/review_sheet.py check` → `import` → `import --apply` | 手順は `references/review-sheet.md` |
 
-取り込んだものは `_incoming/done/{日時}/`（議事録・問合せの回答・レビュー指摘表は `done/{日時}/{種類}/`。日時は `%Y%m%d-%H%M%S`）に、案と一緒に移る（誰が何を入れたかの記録）。案は `out/doc-import/`・`out/intake/`・`out/intake/review/` に出る。
+取り込んだものは `_incoming/done/{日時}/`（議事録・問合せの回答・WBS・レビュー指摘表は `done/{日時}/{種類}/`。日時は `%Y%m%d-%H%M%S`）に、案と一緒に移る（誰が何を入れたかの記録）。案は `out/doc-import/`・`out/intake/`・`out/intake/review/` に出る。
 
 **影響があるところだけを直す**（オーナー 2026-12-20「取込際に成果物を横断して確認してほしいものの、何でもかんでも更新すればいいわけではない。あくまでも影響がある個所を更新」）。確かめるのは全成果物を横断して行うが、書き換えるのは影響の根拠（どの直し・回答・発言 → どの項目、つながりの種類）を示せる項目だけ。関係しそうなだけのものは「確かめた（変えない）」に分けて出し、書き換えない。
 
@@ -38,7 +39,7 @@ deliverables/_incoming/done/{日時}/   取り込んだ文書と取り込みの�
 ```
 
 - 名前が `_` で始まるので Pages に出ない。render.py は生成物として扱わない（消さない・`--check` で比べない）。visual_check も見ない
-- 置き場所が無ければ `uv run python tools/doc_import.py --init` で作る（`minutes/`・`inquiries/` も作る）
+- 置き場所が無ければ `uv run python tools/doc_import.py --init` で作る（`minutes/`・`inquiries/`・`wbs/` も作る）
 - 取り込めるのは `.pptx`・`.xlsx`・`.html`・`.docx`。ファイル名の先頭の成果物 ID で、どの文書かを決める
 
 ## 1. 取り込みの案を作って見せる

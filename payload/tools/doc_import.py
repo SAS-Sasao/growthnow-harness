@@ -66,6 +66,7 @@ README = """# 取り込むものの置き場所
 | ここ（直下） | 手で直した文書（PowerPoint・Excel・HTML・Word。生成したときの名前のまま） | `tools/doc_import.py` |
 | `minutes/` | 議事録（.md・.txt・.docx・.pdf）。ファイル名は `{開催日}_{会議の名前}.md` がよい | `tools/intake.py` |
 | `inquiries/` | 客先が回答を書いて返した問合せ一覧の Excel（回答・回答日・回答者の列） | `tools/intake.py` |
+| `wbs/` | 直した WBS の Excel（DOC-P02。状況・日付・実績・担当者・行の足し引き。1 つだけ） | `tools/wbs_sync.py` |
 
 - 手で直した文書: ファイル名は生成したときのまま（`DOC-R02_システム要件定義書.pptx` のように成果物 ID で始まる）にする。
   直せるのは文字だけ。行・図形・枚を足す・消す直しは取り込めない（一覧に出る。原本の YAML で直す）
@@ -960,7 +961,7 @@ def main(argv=None) -> int:
     root = pathlib.Path(a.root).resolve()
     if a.init:
         d = root / INCOMING
-        for sub in ("", "minutes", "inquiries"):   # 議事録・問合せの回答は tools/intake.py が読む
+        for sub in ("", "minutes", "inquiries", "wbs"):   # 議事録・問合せの回答は tools/intake.py、WBS は tools/wbs_sync.py が読む
             (d / sub).mkdir(parents=True, exist_ok=True)
         if not (d / "README.md").exists() or "取り込むものの置き場所" not in (d / "README.md").read_text(encoding="utf-8"):
             (d / "README.md").write_text(README, encoding="utf-8")

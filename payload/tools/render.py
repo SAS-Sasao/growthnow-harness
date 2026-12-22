@@ -1341,7 +1341,8 @@ _WEB: dict[str, str | None] = {}
 
 
 def repo_web(root: pathlib.Path | None) -> str | None:
-    """原本の YAML を開く GitHub の URL の頭（https://github.com/{owner}/{repo}/blob/{ブランチ}）。分からなければ None。
+    """原本の YAML を開く GitHub の URL の頭（https://github.com/{owner}/{repo}/blob/{既定のブランチ}）。分からなければ None。
+    作ったときのブランチは指さない（マージの後に消すとリンクが切れる）。origin/HEAD が分からなければ main。
     --check ではブランチの部分を比べない（norm）。"""
     if root is None:
         return None
@@ -1349,7 +1350,8 @@ def repo_web(root: pathlib.Path | None) -> str | None:
     if key not in _WEB:
         url = ((git_lines(root, "remote", "get-url", "origin") or [""]) or [""])[0].strip()
         m = re.match(r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?/?$", url)
-        ref = ((git_lines(root, "rev-parse", "--abbrev-ref", "HEAD") or ["HEAD"]) or ["HEAD"])[0].strip() or "HEAD"
+        head = ((git_lines(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD") or [""]) or [""])[0].strip()
+        ref = head.removeprefix("origin/") or "main"
         _WEB[key] = f"https://github.com/{m.group(1)}/blob/{ref}" if m else None
     return _WEB[key]
 
@@ -2881,7 +2883,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=None)
     ap.add_argument("--check", action="store_true", help="作り直さず、deliverables/ が原本と合っているかだけ見る")
     ap.add_argument("--office-fit", choices=["auto", "off"], default="auto",
-                    help="スライド: auto は Windows の PowerPoint があれば実際の高さを測り、表が帯に重なれば作り直す（CI は Office が無いので off と同じ）")
+                    help="スライド: auto は Windows の PowerPoint があれば起動して実際の高さを測り、表が帯に重なれば作り直す（CI は Office が無いので off と同じ）。"
+                         "自動の作業（チーム・担当・同期）では off を指定する")
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
     out = pathlib.Path(a.out) if a.out else root / OUT
@@ -2892,7 +2895,7 @@ def main(argv=None) -> int:
         diffs = check(root, out)
         if diffs:
             print(f"render --check: {out.relative_to(root) if out.is_relative_to(root) else out} が原本と合わない（{len(diffs)} 件）。"
-                  "`uv run python tools/render.py` で作り直してコミットする")
+                  "`uv run python tools/render.py --office-fit off` で作り直してコミットする")
             for x in diffs:
                 print(f"  - {x}")
             return 1

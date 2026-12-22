@@ -287,14 +287,12 @@ def test_品質管理の節は客先の指摘の扱いを節_客先レビュー�
     assert not [x for x in empty if x[0] == "note"] and empty[-1][0] == "empty"
 
 
-def test_PJ_計画書のスライドは運営の文の生成器が変われば作り直す(monkeypatch):
+def test_PJ_計画書のスライドは運営の文の生成器が指紋に入る():
     pytest.importorskip("pptx")
+    import gen_fingerprint as fp
     import render_slides as rs
-    mp = rs.SLIDES_DIR / "p01.yaml"
-    before = rs.generator_digest(mp)
-    real = Path.read_bytes
-    monkeypatch.setattr(Path, "read_bytes", lambda self: real(self) + (b"#changed" if self.name == "pj_manage.py" else b""))
-    assert rs.generator_digest(mp) != before
+    used = fp.reachable(Path(rs.__file__).resolve().parent, "render_slides")
+    assert "def section_parts(" in used["pj_manage"]   # 変えると古くなるかは test_gen_fingerprint.py
 
 
 def test_客先レビューの指摘は成果物ごとのレビュー指摘表で管理し_計画書は管理の仕方だけ():

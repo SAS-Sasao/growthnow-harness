@@ -1,7 +1,7 @@
 """usage_report — AI のチームが使ったトークンと費用を、数だけの記録にして頁にする。
 
   uv run python tools/usage_report.py collect                       # この案件の対話の記録（~/.claude/projects/）を取り込む
-  uv run python tools/usage_report.py collect --stream run.jsonl    # ヘッドレス実行の stream-json を取り込む
+  uv run python tools/usage_report.py collect --stream run.jsonl    # ヘッドレス実行の stream-json を取り込む（対話の記録は読まない）
   uv run python tools/usage_report.py build                         # 記録から頁（1 つの HTML）を作る
 
 collect は `docs/00-project/usage/{開始の日時}-{セッションのハッシュ}.jsonl` に、呼び出し 1 回 = 1 行で足す。
@@ -751,7 +751,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--prices", type=Path, help=f"単価の YAML（既定 {PRICES}）")
     c, b = sub.choices["collect"], sub.choices["build"]
     c.add_argument("--transcripts", type=Path, nargs="+", help="対話の記録の .jsonl かフォルダ（既定はこの案件の分）")
-    c.add_argument("--stream", type=Path, nargs="+", help="ヘッドレス実行の stream-json")
+    c.add_argument("--stream", type=Path, nargs="+", help="ヘッドレス実行の stream-json。付けると対話の記録は読まない（両方入れるときは、付けずにもう一度 collect する）")
     c.add_argument("--claude-dir", type=Path, default=Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"))
     c.add_argument("--force", action="store_true", help="記録より応答が少なくても置き換える")
     b.add_argument("--template", type=Path, help=f"頁のひな形（既定 {PAGE}）")

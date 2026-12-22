@@ -380,7 +380,7 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 | 特定の成果物を話しながら直す | `/doc-talk DOC-R01` | [文書の壁打ち](./guide-req.md#s-文書の壁打ち-doc-talk) |
 | 手で直した文書を原本に戻す | `deliverables/_incoming/` に置いて `/doc-import` | [取り込み](./guide-req.md#s-手で直した文書-議事録-問合せの回答の取り込み-doc-import) |
 | 客先のレビュー指摘表を取り込む | `deliverables/_incoming/review/` に置いて `/doc-import` | [人が読む成果物](./guide-req.md#s-人が読む成果物-deliverables) |
-| 原本を直した後、文書を作り直す | `uv run python tools/render.py` | [人が読む成果物](./guide-req.md#s-人が読む成果物-deliverables) |
+| 原本を直した後、文書を作り直す | `uv run python tools/render.py --office-fit off` | [人が読む成果物](./guide-req.md#s-人が読む成果物-deliverables) |
 | 文書の見た目の崩れを確かめる | `uv run python tools/visual_check.py` | [人が読む成果物](./guide-req.md#s-人が読む成果物-deliverables) |
 | 見積を出し直す | `/estimate --mode 算出` | [見積の算出](./guide-pj.md#s-見積の単金-作業日数-算出-estimate) |
 | 提案書・PJ 運営ガイドラインを作る | **案（未実装）** | [PJ 管理の成果物](./guide-pj.md#s-作る成果物) |

@@ -45,6 +45,7 @@ from pptx.util import Emu, Inches, Pt
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import doc_style as DS  # noqa: E402  （templates/style.yaml の読み込み）
+import gen_fingerprint as FP  # noqa: E402  （指紋に入れる定義を絞る）
 import people as PPL  # noqa: E402  （人の ID を呼び名に。オーナー方針 2026-12-19「誰を ID で見せない」）
 import doc_map  # noqa: E402  （成果物の関連の図。位置づけの枚）
 import refs as REFS  # noqa: E402  （根拠の ID を文書の名前と節・頁に）
@@ -6510,7 +6511,9 @@ def _sha(path: pathlib.Path) -> str:
 
 def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLATE, variant: dict | None = None) -> str:
     """生成器の版: この生成器・様式の決め事・様式の pptx・対応表・記載事項の一覧の中身の指紋。どれかが変われば作り直しが要る。
-    分けた版（variant）は、分け方の生成器（tools/subsystems.py）と版の名前も入れる。"""
+    分けた版（variant）は、分け方の生成器（tools/subsystems.py）と版の名前も入れる。
+    ほかの生成器（.py）は丸ごとでなく、この生成器から届く定義だけを入れる（同じファイルの Excel・Word・HTML 向けの直しで古くしない。
+    tools/gen_fingerprint.py）。"""
     m = yaml.safe_load(pathlib.Path(mapping_path).read_text(encoding="utf-8"))
     files = [pathlib.Path(__file__).resolve(), pathlib.Path(DS.__file__).resolve(), DS.STYLE, pathlib.Path(template), pathlib.Path(mapping_path),
              pathlib.Path(doc_map.__file__).resolve(), pathlib.Path(REFS.__file__).resolve(), pathlib.Path(REV.__file__).resolve()]
@@ -6522,11 +6525,17 @@ def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLA
         files.append(pathlib.Path(__file__).resolve().parent / "pj_manage.py")   # PJ の運営の枚（PJ 計画書だけ。運営の文が変われば作り直す）
     if any(isinstance(sl, dict) and sl.get("type") == "environments" for sl in m.get("slides") or []):
         files.append(pathlib.Path(__file__).resolve().parent / "infra_docs.py")   # 環境の全体像の枚（インフラ方針書・インフラ設計書だけ）
+    me = pathlib.Path(__file__).resolve()
+    used = FP.reachable(me.parent, me.stem, (("subsystems", "slide_variant"),) if variant else ())
     h = hashlib.sha256()
     if variant:
         h.update(str(variant.get("key", "")).encode() + b"\0")
     for f in files:
-        h.update(f.name.encode() + b"\0" + (f.read_bytes() if f.exists() else b"(none)") + b"\0")
+        if f.suffix == ".py" and f.parent == me.parent and f.stem in used:
+            body = used[f.stem].encode()
+        else:
+            body = f.read_bytes() if f.exists() else b"(none)"
+        h.update(f.name.encode() + b"\0" + body + b"\0")
     return h.hexdigest()[:16]
 
 

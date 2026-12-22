@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pathlib
 import subprocess
+import sys
 import textwrap
 
 import pytest
@@ -177,3 +178,58 @@ def test_dry_runは書かない(harness, tmp_path, capsys):
     assert (p / ".claude/agents/a.md").read_text(encoding="utf-8") == "agent a v1\n"
     assert "上書き 1" in capsys.readouterr().out
     assert yaml.safe_load((p / hl.LOCK).read_text(encoding="utf-8"))["harness_version"] == "0.1.0"
+
+
+FAKE_RENDER = """import pathlib, sys
+assert sys.argv[1:] == ["--office-fit", "off"]
+pathlib.Path("deliverables/a.html").write_text(pathlib.Path("tools/check.py").read_text(), encoding="utf-8")
+"""
+
+
+def with_deliverables(harness, tmp_path, monkeypatch, render: str) -> pathlib.Path:
+    write(harness, "payload/tools/render.py", render)
+    p = create(harness, tmp_path)
+    write(p, "deliverables/a.html", "print('v1')\n")
+    git(p, "add", "-A")
+    git(p, "commit", "-q", "-m", "成果物")
+    monkeypatch.setattr(sync_projects, "RENDER", [sys.executable, *sync_projects.RENDER[3:]])
+    return p
+
+
+def test_道具が変わったら成果物を作り直して別のコミットにする(harness, tmp_path, capsys, monkeypatch):
+    p = with_deliverables(harness, tmp_path, monkeypatch, FAKE_RENDER)
+    write(harness, "payload/tools/check.py", "print('v2')\n")
+    sync_projects.main(["--harness", str(harness), "--path", str(p), "--dry-run"])
+    assert "render.py --office-fit off" in capsys.readouterr().out
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    assert (p / "deliverables/a.html").read_text(encoding="utf-8") == "print('v2')\n"
+    assert git(p, "status", "--porcelain") == ""
+    assert "成果物の作り直し" in git(p, "log", "-1", "--format=%B")
+    assert git(p, "show", "--name-only", "--format=", "HEAD") == "deliverables/a.html"
+    assert "1 ファイルを別のコミット" in capsys.readouterr().out
+
+
+def test_崩れのエラーがあっても書けた成果物はコミットしてエラーを出す(harness, tmp_path, capsys, monkeypatch):
+    render = FAKE_RENDER + "print('render: deliverables/ に 1 文書を書いた')\nprint('  エラー: DOC-R02: スライドの崩れ 2 件')\nsys.exit(1)\n"
+    p = with_deliverables(harness, tmp_path, monkeypatch, render)
+    write(harness, "payload/tools/check.py", "print('v2')\n")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    out = capsys.readouterr().out
+    assert "1 ファイルを別のコミット" in out and "- エラー: DOC-R02: スライドの崩れ 2 件" in out
+    assert git(p, "status", "--porcelain") == ""
+
+
+def test_作り直せなければ同期は進めて手の手順を出す(harness, tmp_path, capsys, monkeypatch):
+    p = with_deliverables(harness, tmp_path, monkeypatch, "raise SystemExit('依存が無い')\n")
+    write(harness, "payload/tools/check.py", "print('v2')\n")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    out = capsys.readouterr().out
+    assert "自動で作り直せなかった" in out and "依存が無い" in out and "git add -A deliverables" in out
+    assert "に同期" in git(p, "log", "-1", "--format=%B")
+
+
+def test_道具が変わらなければ作り直さない(harness, tmp_path, monkeypatch):
+    p = with_deliverables(harness, tmp_path, monkeypatch, "raise SystemExit('回してはいけない')\n")
+    write(harness, "payload/.claude/agents/a.md", "agent a v2\n")
+    plan = sync_projects.compute(harness, p)
+    assert not sync_projects.needs_render(plan, p)

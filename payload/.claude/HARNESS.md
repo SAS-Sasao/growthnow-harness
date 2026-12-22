@@ -109,7 +109,7 @@ uv run python tools/spec_check.py --release req # 要件のタグ（任意）を
 uv run pytest -q                                # テスト
 uv run python tools/gen_ddl.py --check          # DDL が YAML と合っているか
 uv run python tools/data_std.py                 # データ設計の標準の検査だけ（spec_check の D9〜D15。共通カラム・履歴・名前・網羅・正規化・ER・規模）
-uv run python tools/render.py                   # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する。--office-fit off で Office を使わない）
+uv run python tools/render.py --office-fit off  # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する）。CI と自動の作業は必ず off（既定の auto は Windows の PowerPoint があると起動して高さを測る。auto は人が指定したときだけ）
 uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか（業務ごとの基本設計書と 1 件 1 ファイルの詳細設計書も）。スライドは無い・古い・網羅の残りもエラー（spec-check の workflow でも見る）
 uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check。スライドの改行の質 P6〜P9 も見る）
 uv run python tools/doc_import.py               # 人が手で直した文書（deliverables/_incoming/）の直しを原本に戻す案。--apply で書き戻して作り直す（Skill doc-import）

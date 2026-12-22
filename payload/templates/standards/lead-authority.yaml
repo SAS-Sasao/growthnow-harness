@@ -62,7 +62,7 @@ ops:
     guard:
       bash:
         - 'gh\s+workflow\s+run\b[^;&|]*(?<![\w-])req-release'
-        - 'git\s+tag\s+(?!(-l\b|--list\b|-n\d*\b|--sort|--points-at|--contains|--merged|-d\b|--delete\b))[^\s;&|<>]'
+        - 'git\s+tag\s+(?!(-d\b|--delete\b))[^\s;&|<>]'          # 読むだけの tag は hooks が先に取り除く
         - 'git\s+push\b[^;&|]*(--tags\b|refs/tags/|\breq/v)'
   W03:
     level: wait

@@ -9,9 +9,27 @@ inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
 agent = who(inp)
 
+TAG_LIST = re.compile(r"-[linv]*[lnv]\d*|--(list|points-at|contains|no-contains|merged|no-merged|verify)(=.*)?")   # 一覧・確かめ
+TAG_SAFE = re.compile(r"-i|--(sort|format)=.*|--(column|no-column|ignore-case)(=.*)?")
+
+
+def drop_read_tags(c: str) -> str:
+    """読むだけの git tag（一覧）を取り除く。タグを作る・消すの止めに当てないため。一覧と言い切れないものは残す。"""
+    def repl(m: re.Match) -> str:
+        words, after = m[1].split(), m.string[m.end():m.end() + 1]
+        if after and after in "<>" and words and words[-1].isdigit():   # 2>/dev/null の 2
+            words = words[:-1]
+        listing = any(TAG_LIST.fullmatch(w) for w in words)
+        options = all(TAG_LIST.fullmatch(w) or TAG_SAFE.fullmatch(w) for w in words if w.startswith("-"))
+        bare = not any(not w.startswith("-") for w in words) and not (after and after in "(`")
+        return "git-tag-read " if options and (listing or bare) else m[0]
+
+    return re.sub(r"git\s+tag(?![\w-])([^;&|<>\n()`]*)", repl, c)
+
+
 if re.search(r"git\s+push\b.*(--force\b|--force-with-lease|\s-f\b|\s\+\S)", cmd):
     deny("force push は止めている")
-if re.search(r"git\s+tag\b.*\b(req|spec)/v", cmd) or re.search(r"git\s+push\b.*\b(req|spec)/v", cmd):
+if (re.search(r"git\s+tag\b.*\b(req|spec)/v", cmd) and re.search(r"git\s+tag(?![\w-])", drop_read_tags(cmd))) or re.search(r"git\s+push\b.*\b(req|spec)/v", cmd):
     deny("フェーズゲートのタグ（req/vN・spec/vN）は workflow（req-release・spec-release）だけが打つ")
 if re.search(r"(^|[\s;|&])(cat|less|head|tail|source|\.)\s+[^\s]*\.env\b", cmd):
     deny(".env などの秘密情報は読まない")
@@ -70,7 +88,7 @@ if lead_session(inp):   # 人がいない間の案件リード（担当にも当
         deny(f"{LEAD_MARK} 権限の表が読めないので、人がいない間はコマンドを打たない（{type(e).__name__}）")
     plain = re.sub(r"\bgit\s+(?:-[Cc]\s+\S+\s+)+", "git ", cmd)   # git -C x push も同じに見る
     for op, what, pattern, tool in LA.bash_guards(cfg):
-        if re.search(pattern, plain):
+        if re.search(pattern, drop_read_tags(plain)):
             deny(f"{LEAD_MARK} {op} {what}: " + (f"{tool} を通す（uv run python {tool}）" if tool else
                  "人がいない間は止める。受け箱の「聞きたいこと」にして、ほかの作業を進める"))
     mine = written_paths(plain, branch_ok=True)

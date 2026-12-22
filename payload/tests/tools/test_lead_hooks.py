@@ -56,7 +56,8 @@ STOPPED = [
     "sed -i s/a/b/ .claude/settings.json", "echo x > src/app/main.py",
 ]
 PASSED = [
-    "git status", "git tag --list --sort=-v:refname", "git tag -l", "gh pr list", "gh pr checks 3",
+    "git status", "git tag --list --sort=-v:refname", "git tag -l", "git tag --list 'spec/v*'", "git tag -n",
+    "git tag --sort=-v:refname 2>/dev/null", "git tag --no-merged main", "gh pr list", "gh pr checks 3",
     "gh pr create --draft --fill", "git checkout -b lead/records", "git switch -c feat/x", "git push -u origin feat/x",
     "gh workflow run poc-deploy", "gh run rerun 1 --failed", "gh run cancel 1", "gh issue edit 3 --add-label loop:run",
     "uv run python tools/lead_merge.py 3", "uv run python tools/spec_check.py 2>&1 | tail -3",

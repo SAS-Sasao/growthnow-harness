@@ -9,7 +9,7 @@ paths:
 - 形は `.claude/skills/req-docs/references/schemas.md`。1 ファイル 1 文書、`items:` に 1 行 1 件、各行に `id`
 - 置き場所は工程ごとのディレクトリ（`00-input`・`01-requests`・`02-business`・`03-system`・`04-plan`・`shared`。原本は `docs/documents.yaml` の `layout`）
 - 先頭に `meta` を置き、`renders_to` にどの文書のどの章の元かを書く（複数可）
-- 人が決めて変えた行は `decided_by: [DC-NNN]` で決定の記録（`docs/00-project/decisions.yaml`）を指す。問合せが回答済みになったら決定を起こす
+- 人が決めて変えた行は `decided_by: [DC-NNN]` で決定の記録（`docs/00-project/decisions.yaml`）を指す。問合せが回答済になったら決定を起こす
 - 技術スタックは**案**まで（`03-system/tech-stack.yaml`）。既定は Ubuntu + Docker・PostgreSQL。外すときは理由を書く
 - データモデル（概念）は `03-system/data-model.yaml`（data-architect）。属性は書かない（主な識別子だけ）。エンティティには根拠の要件（`br`・`fn`）と業務 × エンティティ（`uses`）を持たせる
 - 一度付けた ID は変えない・使い回さない。消すときは `status: 削除`

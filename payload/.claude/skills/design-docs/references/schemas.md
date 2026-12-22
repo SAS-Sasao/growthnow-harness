@@ -567,7 +567,7 @@ items:
 environments:
   - name: aws                         # デプロイのモードの名前（poc・aws）。local は記録が要らない
     label: AWS
-    status: 反映済み                  # 反映済み のときだけフェーズゲートを通す（未構築・構築中・止めた は止まる）
+    status: 反映済                  # 反映済 のときだけフェーズゲートを通す（未構築・構築中・止めた は止まる）
     env_id: ENV-02                    # インフラ設計の環境の ID（任意）
     url: "https://dev.example.jp"     # https。疎通は url + health
     health: /health
@@ -578,7 +578,7 @@ environments:
     github: {environment: production, vars: [AWS_DEPLOY_ROLE_ARN], secrets: []}   # Actions の deploy の job が要る値（中身は deploy_gate --ci が見る）
 ```
 
-- 必須（無いとフェーズゲートが止める）: status が「反映済み」・url（https）・applied_on・iac_version・infra_run。aws は project.yaml の `infra_repo` も要る
+- 必須（無いとフェーズゲートが止める）: status が「反映済」・url（https）・applied_on・iac_version・infra_run。aws は project.yaml の `infra_repo` も要る
 
 
 ## 名前の決まり（業務用語の複合名詞。オーナー指摘 102、2026-12-20 追記）
@@ -637,7 +637,7 @@ patterns:
 
 - 検査（spec_check の TC。`tools/test_trace.py`。設計の原本 functions.yaml がある案件だけ）: TC1 確かめるテストの段の抜け・TC2 異常系と境界値の抜け（機能のエラー・方式の横断を含む）・TC3 実行できる書き方か。どれも警告で、設計の承認（`--release spec`）ではエラー。知らない観点の種類はいつもエラー（TC2）
 - 期待値の確かさ（汎用版 0.4.3。試しの案件の独立レビュー R3-01・R3-03。どれも警告）:
-  - TC4 回答待ちの印: 期待する結果（総合テストは合否の基準）に「回答待ち」「INQ-NNN の回答」「INQ-NNN の推す案」「回答で見直す」があるのに `pending` が無い / `pending` の問合せが一覧に無い・もう回答済みか反映済み / 回答待ちのテストの一覧（問合せごと）。`pending` のテストは合否から外し、TC5・TC6 でも見ない
+  - TC4 回答待ちの印: 期待する結果（総合テストは合否の基準）に「回答待ち」「INQ-NNN の回答」「INQ-NNN の推す案」「回答で見直す」があるのに `pending` が無い / `pending` の問合せが一覧に無い・もう回答済か反映済 / 回答待ちのテストの一覧（問合せごと）。`pending` のテストは合否から外し、TC5・TC6 でも見ない
   - TC5 同じ決定表の規則を引く単体テストどうしで、期待する状態（その決定表の `then` に出る状態の名前と、エラーのコード）が重ならない。規則はケースの `from: RL-NN#Rn`。`from` が規則でないケースは、期待するエラーのコードの、機能の `errors` の `when` が、その機能の決定表の規則の `when` と語で重なれば（2 文字の組の半分以上）その規則を引くと見る（例: 画面の受注のマスタに無い商品は 422 で拒否 ／ 決定表は保留）
   - TC6 結合テストのパターンの `error` のコードが、シナリオの機能の `errors`・通る API の `x-error-codes`・バッチの `errors`・方式の横断（`crosscutting`）の共通のコードのどれにも無い / 異常系のパターンの名前がバッチの `errors` の `when` に当たるのに、そのバッチの `fn` の機能の `errors` に当たる `when` が無い（機能の設計から作ると結合テストで落ちる）
 - 点検表: `templates/checklists/test-design.yaml`（TD.N.N。`check: 人` の項目は機械で見ない。書いた人とレビューが読む）

@@ -517,7 +517,7 @@ def version(root: pathlib.Path, stage: str) -> str:
         return r.stdout.split() if r.returncode == 0 else []
     here = [t for t in git("tag", "--points-at", "HEAD") if t.split("/")[0] in prefixes]
     if here:
-        return f"{here[0]}（承認済み）"
+        return f"{here[0]}（承認済）"
     latest = []
     for pf in prefixes:
         latest += git("tag", "-l", f"{pf}/*", "--sort=-v:refname")[:1]

@@ -23,9 +23,9 @@ def record(tmp: Path, rows: list[dict]) -> None:
     p.write_text(yaml.safe_dump({"meta": {"title": "環境の記録"}, "environments": rows}, allow_unicode=True), encoding="utf-8")
 
 
-AWS_READY = {"name": "aws", "status": "反映済み", "url": "https://app.example.test", "health": "/health",
+AWS_READY = {"name": "aws", "status": "反映済", "url": "https://app.example.test", "health": "/health",
              "applied_on": "2026-12-20", "iac_version": "infra/v1", "infra_run": "docs/runs/20261220-1030-infra.yaml"}
-POC_READY = {"name": "poc", "status": "反映済み", "url": "https://poc.example.test", "applied_on": "2026-12-20",
+POC_READY = {"name": "poc", "status": "反映済", "url": "https://poc.example.test", "applied_on": "2026-12-20",
              "iac_version": "abc1234", "infra_run": "docs/runs/20261220-0900-infra.yaml"}
 
 
@@ -63,6 +63,12 @@ def test_aws_needs_infra_repo(tmp_path):
     assert not res["ok"] and any("インフラのリポジトリが無い" in m for m in res["missing"])
     project(tmp_path, infra_repo="{{INFRA_REPO}}")   # 置き換えていないひな形も無いとみなす
     assert not dg.check(tmp_path, "aws")["ok"]
+
+
+def test_前の反映済みの記録も通す(tmp_path):
+    project(tmp_path)
+    record(tmp_path, [{**AWS_READY, "status": "反映済み"}])
+    assert dg.check(tmp_path, "aws")["ok"]
 
 
 def test_aws_ready_passes_and_ci_checks_vars(tmp_path):

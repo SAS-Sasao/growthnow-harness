@@ -187,6 +187,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
 <li><a href="#s-0-6-0-の詳細">0.6.0 の詳細</a></li>
+<li><a href="#s-0-4-15-の詳細">0.4.15 の詳細</a></li>
 <li><a href="#s-0-4-13-の詳細">0.4.13 の詳細</a></li>
 <li><a href="#s-0-4-11-の詳細">0.4.11 の詳細</a></li>
 <li><a href="#s-0-4-10-の詳細">0.4.10 の詳細</a></li>
@@ -224,6 +225,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">案件リード（人がいない間も判断して進める統括）の土台。権限の表と守り、記録と開いたときの表示、回し方の道具（下の「0.6.0 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.15</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">ハーネス自身の台帳の状態の値も「済」にそろえた（回答済・反映済・送付済など）。前の「済み」も読める（下の「0.4.15 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.13</td>
@@ -356,6 +363,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><strong>記録と開いたときの表示</strong>: 案件を開くと、<code class="nw">tools/lead_brief.py</code> がモデルを使わずに 15 行までの「今やるべきこと」を出す（人がお願いされることと、リードが進めること）。前の 6 行の状態の行はこの表示の中に入る。検査が 20 秒で終わらない案件では「未取得」か前の値を出し、<code class="nw">lead_brief.py refresh</code> で作り直す。判断の記録・受け箱・案件の値（<code class="nw">lead-policy.yaml</code>）の雛形と、<code class="nw">CODEOWNERS</code> の 1 行を足した。受け箱に答えとして取り込むのは、承認者の PR のコメントだけ</li>
 <li><strong>HARNESS.md に頼らない形</strong>: 古い <code class="nw">CLAUDE.md</code> の案件は HARNESS.md を読み込まないので、表示の最後の行で「『進めて』と言えば、このセッションが案件リードとして対応する」を必ず出す。手元が origin/main より遅れていれば 2 行目で知らせる</li>
 <li><strong>回し方</strong>: <code class="nw">tools/lead_run.py</code> が <code class="nw">claude -p</code> を tick ごとに回し（tick の前に main の最新を早送りで取り込む）、時間・費用（定価の換算）・失敗の回数・止められた回数・返事待ちの連続・契約の上限の知らせ・人の合図で、モデルの外から止める。分けていない作業の木では始めず、権限の確かめを飛ばす引数は渡せない。<code class="nw">tools/lead_merge.py</code> は、段・CI の結果・レビュー合格の記録・触ったファイルを確かめてからマージする（表と案件の値は既定の枝の中身を読む）。どちらも実際の <code class="nw">claude -p</code> と GitHub への書き込みでは試していない</li>
+</ul>
+<h2 id="s-0-4-15-の詳細">0.4.15 の詳細</h2>
+<p>オーナーの決定（2026-12-22）: ハーネス自身の台帳の状態の値も「済」にそろえる。</p>
+<ul>
+<li>直した値: 問合せの状態（回答済・反映済・送付済）、環境の記録と汎用版への要望の状態（反映済）、版の表示（承認済）、壁打ちの結果（済）、業務フローの未決の判定（決定済・解消済）、レビューのフォルダの名前（02.レビュー指摘対応済）、手順書の状態の列（実装済）、欠陥の状態の案（受付済）。説明の文の「済み」は変えていない</li>
+<li>案件の既存のデータは、前の「済み」のまま読める（問合せの未回答の判定・一覧に無い値の L1・回答待ちのテスト・デプロイのフェーズゲート・session_start）。道具が書くときは「済」</li>
+<li><strong>L1.旧</strong>（低）: 案件の台帳（問合せ・環境の記録・汎用版への要望）と <code class="nw">docs/lists.yaml</code> の状態の値が前の書き方なら知らせる。前の既定の名前のレビューのフォルダがリポジトリにあるときも知らせる</li>
+<li><strong>案件で要ること</strong>: 同期の後に <code>uv run python tools/naming.py migrate-sumi</code> を回す（<code class="nw">--check</code> は見るだけ）。案件が持つ上のファイルの状態の値を「済」に書き換え、件数を出す。説明の文は変えない</li>
+<li>レビューのフォルダの名前は文書に書く名前で、道具は実際のフォルダを開かない。既定のまま使い、実際のフォルダが「02.レビュー指摘対応済み」の案件は、フォルダを改名するか <code class="nw">management.documents.folders</code> に今の名前を書く</li>
+<li>案件が持つファイル（<code class="nw">docs/lists.yaml</code>・<code>docs/00-project/environments.yaml</code> 等の雛形）は同期で配らない。直さなくても検査は通るが、Excel のプルダウンは前の値のままになる</li>
+<li>あわせて、同期した案件に <code>docs/00-project/check-waivers.yaml</code> が無いと <code>tests/tools/test_check_levels.py</code> が落ちるのを直した（後から足した雛形は同期で配らない）</li>
 </ul>
 <h2 id="s-0-4-13-の詳細">0.4.13 の詳細</h2>
 <p>オーナーの指摘（backlog 130・133）: 「契約単価の当てはめ → 契約単価登録もしくは契約単価確定」「販売許可の確かめ → 販売許可確認」「与信比べ → 与信確認」「請求した → 請求確定」「受注/受注明細となる場合などは受注ヘッダ/受注明細」。状態の値の「済み」は送り仮名なしの「済」にする（2026-12-22 の指示）。</p>

@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import copy
 import functools
 import pathlib
 import re
@@ -462,7 +463,9 @@ def excel_table(ws, head_row: int, first_col: int, last_row: int, last_col: int,
             excel_body(cell)
             if label_col and c == first_col:
                 excel_header(cell)
-                cell.border = cell.border.copy(top=None)
+                border = copy.copy(cell.border)  # Border.copy() is deprecated in openpyxl
+                border.top = None
+                cell.border = border
             elif c == id_col and tr.get("id_bold", True):
                 f = cell.font
                 cell.font = Font(name=f.name, sz=f.sz, color=f.color, bold=True, underline=f.underline)

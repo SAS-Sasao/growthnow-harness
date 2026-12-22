@@ -10,6 +10,10 @@ disable-model-invocation: true
 汎用版が持つファイル（`harness.yaml` の `sync`）だけを当てる。案件が持つファイル（`template`）は触らない。
 判定は `.harness/lock.yaml` を基準にした 3 方向（基準・案件の今・汎用版）。
 
+## 始める前に（必ず）
+
+汎用版の手元の中身がそのまま配られる。`git fetch origin` → 作業中の変更が無ければ main を `git pull --ff-only`（ルートの `CLAUDE.md`「作業を始める前に」）。作業中の変更があるか、main でないブランチから配ろうとしているときは、人に確かめる。
+
 ## 1. 一覧を見せる
 
 ```bash

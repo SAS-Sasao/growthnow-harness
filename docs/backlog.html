@@ -325,7 +325,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">131</td>
 <td data-label="内容"><div class="cw xl">パワポの直し: 箇条書きは段落の箇条書き・改行は句読点の 1 つの決まりと画像での確認・文末を「。」に揃える</div></td>
-<td data-label="状態"><div class="cw">未着手（下の 131〜144 の節）</div></td>
+<td data-label="状態"><div class="cw">対応済み（0.4.16）。改行は「。」の後は必ず、「、」の後は 1 行に入らないときだけ（オーナー決定 2026-12-22。下の 131〜144 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">132</td>
@@ -405,7 +405,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">146</td>
 <td data-label="内容"><div class="cw xl">インフラ方針書と設計書が 2 つできているように見えるのを、2 本のまま重なりを消して役割を書き分ける</div></td>
-<td data-label="状態"><div class="cw">決定済み・未着手（下の 146 の節）</div></td>
+<td data-label="状態"><div class="cw">対応済み（0.4.16）。試しの案件の同期は未実施（下の 146 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">147</td>
@@ -456,6 +456,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">156</td>
 <td data-label="内容"><div class="cw xl">同期した案件に <code class="nw">check-waivers.yaml</code> が無いと <code class="nw">test_check_levels.py</code> が落ちる（試しの PR #10）</div></td>
 <td data-label="状態"><div class="cw">済み（0.4.15）</div></td>
+</tr>
+<tr>
+<td data-label="番号">157</td>
+<td data-label="内容"><div class="cw xl">どの作業・どのチームも、main の最新を取り込んでから始める（汎用版と案件の両方）</div></td>
+<td data-label="状態"><div class="cw">済み（0.4.17。残りは下の「157」）</div></td>
+</tr>
+<tr>
+<td data-label="番号">158</td>
+<td data-label="内容"><div class="cw xl">案件リードで後に回したもの（定期起動・実際の GitHub での確かめ・時間と費用の実測）</div></td>
+<td data-label="状態"><div class="cw">未着手（下の 158 の節）</div></td>
 </tr>
 </tbody>
 </table>
@@ -734,6 +744,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h4 id="s-各項目の中身">各項目の中身</h4>
 <ul>
 <li><strong>131 パワポ</strong>: 「箇条書きの・はパワポの箇条書きを使用してほしい」「改行のルール入れたけどやっぱり変だわ　。や、が発生したら改行するとかルール統一して、最後キャプチャで横に長すぎる箇所がないかを確認するとかでちょうどいいかも」「文書が。で終わる箇所と。がないものの粒度がバラバラ。で終わるに揃えたい」。文字の「・」をやめて段落の箇条書きにする。115 の折り返しの決まりをやめ、句点・読点で改行する 1 つの決まりにし、画像で横に長すぎる行を見る。文末を「。」に揃え、検査にも足す</li>
+<li>2026-12-22 の決定: 「。」の後は必ず改行し、「、」の後は 1 行に入らないときだけそこで改行する。単語の途中では割らない。全部の場所で同じ決まりにする</li>
+<li>0.4.16 の対応: 「。」の後は必ず改行し、「、」の後は 1 行に入らないときの改行の位置にした。「、」でも必ず改行すると、試しの案件で表と冒頭の文があふれ、崩れの検査が 2 件から約 150 件に増えたためである。オーナーはこの扱いに決めた（2026-12-22。<code class="nw">tools/line_breaks.py</code> の <code class="nw">BREAK_ALWAYS</code>）</li>
 <li><strong>132</strong>: 「設計チーム回ったら作成して」。案件で実装する内容とアプリ・インフラのアーキテクチャ全体をつかむ入口の HTML（内部資料）。あわせて「要件定義や設計成果物の更新が発生したら影響箇所がないかを確認する仕組みが欲しい」。impact.py（中身の SHA を比べるだけで、試しで 699 件と粗い）を、ID のつながりで影響する原本・文書・この HTML を出す形に作り直す</li>
 <li><strong>133</strong>: 「受注/受注明細となる場合などは受注ヘッダ/受注明細としてほしい」</li>
 <li><strong>134</strong>: コーディング規約・命名規則表（テーブル・関数・変数・クラス・インスタンス・バッチなど）・プログラムのディレクトリ構成と作成ルール。「ここら辺はそのまま実装時にclaude codeが使用する実装ルールになるからね」。原本 1 つから、人向けの詳細設計の文書と、実装のリポジトリの CLAUDE.md・<code class="nw">.claude/rules/</code> の両方を作る</li>
@@ -771,6 +783,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>オーナー:「方針書の段階でAWSサービス（クラウドサービス）の全体図は確実に必要」。全体図は方針書に必ず残す（設計書は詳しい版の図にする形を検討する）</li>
 <li>オーナー:「クラウドサービス全体図は説明入れると1スライドで文字かぶってしまうから工夫しないとね」。決定（「案Aでよい」）: 図だけの頁にして各要素に番号を振り、説明は次の頁の表に回して番号で対応させる</li>
 <li>直す所: 汎用版の生成の側（<code class="nw">docs/documents.yaml</code>・インフラの生成器）。直したら試しの案件に同期する。131 の画像での確かめと一緒にする</li>
+<li>0.4.16 の対応: 環境の全体像の図は方針書だけにした。方針書の構成図は図だけの頁にして番号を振り、次の枚の表と対応させた。設計書の詳しい版は「構成の設計図」に改題した。HTML の文書の構成図は変えていない</li>
 </ul>
 <h3 id="s-147-移行設計書の章-3-の重なり">147 移行設計書の章 3 の重なり</h3>
 <ul>
@@ -841,7 +854,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>部分の凍結（<code class="nw">spec-release</code> の features）でも、承認の検査は全体にかかる。0.4.8 で止まる番号が増えたので、凍結しない feature の抜けでも止まりやすい</li>
 <li>案: 凍結する feature の分だけを検査する</li>
 </ul>
-<h3 id="s-157-案件リードの残り-0-6-0-で後に回したもの">157 案件リードの残り（0.6.0 で後に回したもの）</h3>
+<h3 id="s-157-作業の始めに-main-の最新を取り込む-2026-12-22">157 作業の始めに main の最新を取り込む（2026-12-22）</h3>
+<ul>
+<li>オーナー: どの作業・どのチームから作業を始める場合も、必ず main から最新を pull してから始める（汎用版と案件の両方）</li>
+<li><strong>対応（0.4.17）</strong>: 手順を <code class="nw">.claude/rules/git-start.md</code>（汎用版はルートの <code class="nw">CLAUDE.md</code>）に書き、始める Skill の最初の段から指した。遅れはセッション開始の hook と管理コマンドが知らせる</li>
+<li>残り（未着手）:</li>
+<li>機械は知らせるだけで、手順を飛ばしても止めない</li>
+<li><code class="nw">git fetch</code>・<code class="nw">git pull --ff-only</code>・<code class="nw">git merge origin/main</code> は <code class="nw">settings.json</code> の許可に足した（オーナー承認）。インフラの案件の許可には <code class="nw">git switch -c</code> が無い</li>
+<li>使っているセッションでの通し（Skill が段を実際に踏むか）は確かめていない</li>
+</ul>
+<h3 id="s-158-案件リードの残り-0-6-0-で後に回したもの">158 案件リードの残り（0.6.0 で後に回したもの）</h3>
 <ul>
 <li>GitHub Actions からの定期起動、Agent Teams を使う tick、汎用版の側のリード、受け箱の HTML の頁</li>
 <li>実際の GitHub で、記録の PR・コメントの取り込み・<code class="nw">lead:stop</code> のラベル・<code class="nw">lead_merge.py</code> のマージを確かめる</li>

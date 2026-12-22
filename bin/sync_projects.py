@@ -21,6 +21,7 @@ import base64
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,7 @@ import harness_lib as hl
 RENDER = ["uv", "run", "python", "tools/render.py", "--office-fit", "off"]
 RENDER_TRIGGERS = ("tools/", "templates/", "docs/documents.yaml")   # ここが変われば成果物が古くなり得る
 RENDER_TIMEOUT = 1800
+IMPORTS_HARNESS = re.compile(r"(?<![`\w])@(?:\./)?\.claude/HARNESS\.md")   # バッククォートの中は読み込みにならない
 MANUAL = ("このブランチで次を打ち、差分をこの PR に足す（`render.py --check` が落ちなければ足すものは無い）。\n\n"
           "```bash\nuv run python tools/render.py --office-fit off\ngit add -A deliverables\n"
           'git commit -m "docs: 同期の後の成果物の作り直し"\ngit push\n```')
@@ -150,10 +152,6 @@ def hints(plan: dict, project: pathlib.Path) -> str:
         out.append("- 案件リードの権限を変える案件だけ、`docs/00-project/lead-policy.yaml` を置く"
                    "（例: main へのマージを CI 合格なら任せる `W12: notify`。受け箱に PR のコメントで答えるなら `approvers`）。"
                    "無ければ既定（main へのマージは人を待つ）")
-    claude = text("CLAUDE.md")
-    if claude and "@.claude/HARNESS.md" not in claude:
-        out.append("- `CLAUDE.md` に `@.claude/HARNESS.md` の行が無い（古い雛形）。足さないと共通の決まりが会話に読み込まれない。"
-                   "案件リードは開いたときの表示の「進めて」で使える")
     if ".claude/skills/lead/SKILL.md" in plan["actions"]["add"]:
         out.append("- 案件リードは判断の記録と受け箱を枝 `lead/records` に積み、ドラフトの PR を 1 本開いたままにする。"
                    "読んだらマージする。枝の保護や自動の削除がある案件は、この枝を外す")
@@ -164,6 +162,17 @@ def changed(plan: dict) -> bool:
     a = plan["actions"]
     return bool(a["add"] or a["update"] or a["delete"] or a["conflict"]) or \
         plan["lock"].get("harness_commit") != plan["commit"]
+
+
+def import_note(project: pathlib.Path) -> str:
+    """CLAUDE.md（案件が持つので同期しない）が HARNESS.md を読み込んでいなければ、足すように案内する。"""
+    f = project / "CLAUDE.md"
+    if f.is_file() and IMPORTS_HARNESS.search(f.read_text(encoding="utf-8")):
+        return ""
+    return ("\n### CLAUDE.md の読み込み（人が足す）\n"
+            "案件の `CLAUDE.md` が `.claude/HARNESS.md` を読み込んでいないため、ハーネスの共通の決まりがセッションに入らない。"
+            "次の 1 行を `CLAUDE.md` に足す（`CLAUDE.md` は案件が持つので、同期は書き換えない）。\n\n"
+            "```\n@.claude/HARNESS.md\n```\n")
 
 
 def needs_render(plan: dict, project: pathlib.Path) -> bool:
@@ -207,7 +216,7 @@ def rerender(project: pathlib.Path, version: str) -> str:
 
 def sync_one(harness: pathlib.Path, project: pathlib.Path, repo: str, dry_run: bool, no_pr: bool) -> str:
     plan = compute(harness, project)
-    text = summary(plan, repo) + hints(plan, project)
+    text = summary(plan, repo) + import_note(project) + hints(plan, project)
     if dry_run:
         if needs_render(plan, project):
             text += "\n実行すると、当てた後に成果物を作り直して（render.py --office-fit off）同じブランチに足す"
@@ -280,6 +289,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-pr", action="store_true", help="コミットまで（push・PR をしない）")
     a = ap.parse_args(argv)
     harness = pathlib.Path(a.harness).resolve()
+    if warning := hl.stale_warning(harness):
+        print(warning, file=sys.stderr)
     try:
         if a.list:
             print(list_projects(harness, a.owner))

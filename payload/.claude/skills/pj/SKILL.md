@@ -16,3 +16,7 @@ model: opus
 - 呼ぶ順と越えてはいけないフェーズゲート: `.claude/skills/lead/references/order.md`
 - 実行の記録は `docs/00-project/runs/YYYYMMDD-HHMM-pj.yaml`（`team: pj`）
 - 終わりの報告: 実行の記録のパス、呼んだチームと結果、PR の URL、人のフェーズゲートで待っていること、**確かめていないこと**
+
+## 始める前に（必ず）
+
+`.claude/rules/git-start.md` の手順で main の最新を取り込む。`git fetch origin` → 作業中の変更が無ければ main は `git pull --ff-only`。作業のブランチは最新の `origin/main` から切り、作業中のブランチで続けるなら `origin/main` を取り込んでから始める。

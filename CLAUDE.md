@@ -10,6 +10,17 @@
 - `docs/lessons.md`: 知見集
 - `docs/notes/`: 日付ごとの控え（独立レビュー・調べものの案・オーナーが貼った提案の原文）
 
+## 作業を始める前に（必ず）
+
+どの作業・どの Skill・どの道具から始める場合も、先に main の最新を取り込む（オーナーの決定 2026-12-22）。案件に配る同じ決まりは `payload/.claude/rules/git-start.md`。
+
+1. `git fetch origin`
+2. 作業中の変更（追跡しているファイルの未コミット）があれば、pull・merge・切り替えをせず人に見せる。変更は消さない
+3. 手元が main なら `git pull --ff-only origin main`。作業のブランチは最新の origin/main から切る（`git switch -c <ブランチ> --no-track origin/main`）
+4. 作業中のブランチで続けるなら、`git merge origin/main` で取り込んでから始める。衝突は推して解かない
+
+`bin/sync_projects.py`・`bin/new_project.py` は手元の中身をそのまま配るので、回す前に必ず取り込む（遅れていれば道具が知らせる）。
+
 ## 言葉
 
 - オーナーへの返答・報告は日本語（です・ます）。文書（docs と payload の中）は である調
@@ -18,7 +29,7 @@
 
 ## 直すときの流れ
 
-1. `main` から作業のブランチを切る（`feat/` `fix/` `docs/` + 日付 + 内容）
+1. 最新の origin/main から作業のブランチを切る（`feat/` `fix/` `docs/` + 日付 + 内容。上の「作業を始める前に」）
 2. 直す。`payload/` の Skill・担当・道具・様式を直したら、関係するテストも直す・足す
 3. 手元でテストを回し、**出力の最後の「N passed」の行を自分で読む**
    - `cd payload && uv run pytest -q tests`（17 分前後。xdist は無い）

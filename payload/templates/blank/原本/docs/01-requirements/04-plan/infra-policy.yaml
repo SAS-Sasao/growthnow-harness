@@ -20,8 +20,8 @@ environments:   # 環境の方針（図「環境の全体像」の元）。ID �
   built_when: ここに作る時期を書く   # 作る時期
   data: ここに入れるデータを書く   # 入れるデータ
   deploy_mode: ここに実装のデプロイのモードを書く   # 実装チームのデプロイのモードの出す先（local・poc・aws）。poc・aws の出す先は 1 つずつ
-  promote_from: ENV-01   # 前の環境（ここで確かめてから上げる。図の実線の矢印）
-  copies_from: ENV-01   # 写す元（待機の環境。図の破線の矢印）
+  promote_from: ''   # 前の環境（ここで確かめてから上げる。図の実線の矢印）
+  copies_from: ''   # 写す元（待機の環境。図の破線の矢印）
   approval: ここに反映の承認を書く   # 反映の承認
   status: 決定
   nf:

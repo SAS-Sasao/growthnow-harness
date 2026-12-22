@@ -283,9 +283,18 @@ def defined_ids(value, out: dict[str, str]) -> None:
 
 
 def point_refs(value, ids: dict[str, str]):
-    """無い行を指す ID（人の SH-02 など）を、残した行の ID に向け直す。行の定義（id）は変えない。"""
+    """無い行を指す ID（人の SH-02 など）を、残した行の ID に向け直す。行の定義（id）は変えない。
+    向け直した結果が自分の行になる欄（上長・次の業務・前の環境など）は、空にする。"""
     if isinstance(value, dict):
-        return {k: (v if k in ("id", "meta") else point_refs(v, ids)) for k, v in value.items()}
+        out = {k: (v if k in ("id", "meta") else point_refs(v, ids)) for k, v in value.items()}
+        own = value.get("id")
+        if isinstance(own, str):
+            for k, v in out.items():
+                if k not in ("id", "meta") and v == own:
+                    out[k] = ""
+                elif isinstance(v, list) and own in v:
+                    out[k] = [x for x in v if x != own]
+        return out
     if isinstance(value, list):
         out = [point_refs(v, ids) for v in value]
         return list(dict.fromkeys(out)) if out and all(isinstance(x, str) for x in out) else out

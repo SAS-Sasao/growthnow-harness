@@ -35,9 +35,16 @@ def test_値は空にして_ID_と決まった値は残し_表は1行にする()
 
 def test_無い行を指す_ID_は残した行に向ける():
     ids: dict[str, str] = {}
-    data = {"items": [{"id": "SH-01", "meets": ["SH-01", "SH-16"]}]}
+    data = {"items": [{"id": "SH-01"}], "meetings": [{"id": "MT-01", "members": ["SH-01", "SH-16"], "owner": "SH-09"}]}
     B.defined_ids(data, ids)
-    assert B.point_refs(data, ids) == {"items": [{"id": "SH-01", "meets": ["SH-01"]}]}
+    out = B.point_refs(data, ids)
+    assert out["meetings"] == [{"id": "MT-01", "members": ["SH-01"], "owner": "SH-01"}]
+
+
+def test_自分の行を指すことになる欄は空にする():
+    ids = {"SH": "SH-01"}
+    data = {"items": [{"id": "SH-01", "reports_to": "SH-02", "next": ["SH-03"]}]}
+    assert B.point_refs(data, ids) == {"items": [{"id": "SH-01", "reports_to": "", "next": []}]}
 
 
 def test_案件では_tmp_の下に作り_Git_に入れない(tmp_path):

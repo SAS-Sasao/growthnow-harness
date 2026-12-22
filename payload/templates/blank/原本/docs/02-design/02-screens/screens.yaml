@@ -4,7 +4,6 @@ items:
   name: ここに名前を書く
   fn:
   - FN-001
-  next:
-  - SC-01
+  next: []
   roles:
   - SH-01

@@ -10,16 +10,19 @@ from __future__ import annotations
 
 import argparse
 import html
+import importlib.util
 import json
 import pathlib
 import re
 import sys
+import tempfile
 import unicodedata
 
 import markdown
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
+PAYLOAD = ROOT / "payload"  # 利用量の頁を作る道具・単価・ひな形・担当の定義の置き場
 # 頁の並び・区分・短い名前・入口の一言。トップ頁・左のメニュー・検索の順はこの表だけを読む。
 # 1 頁は (MD の名前, 短い名前, 一言)。表に無い MD は「作る人・オーナー向け」の末尾に題で並ぶ
 START = (
@@ -46,6 +49,11 @@ MAKERS = (
     ("lessons", "知見集", "作って試して分かった、すべきことと、してはいけないこと"),
     ("changelog", "改版履歴", "版ごとの変更"),
 )
+# MD ではなく記録から作る頁（作る人・オーナー向け）。試しの段階だけ出し、いずれ外す。
+# 外すときは docs/trial-usage/ を消して、このスクリプトを回し直す（記録が無ければ頁もメニューの行も出ない）
+TRIAL = "trial-usage/index"
+TRIAL_NAME = "試しの案件の利用量（試しの段階だけ）"
+TRIAL_NOTE = "架空の試しの案件で AI のチームが使ったトークンと費用。試しの段階だけ出し、いずれ外す"
 # 使う人向けの頁（小見出しと頁）。並びは読む順
 USERS = (("最初に読む", START), ("チームごとの手順", TEAMS), ("手元で引く", LOOKUP))
 ORDER = [stem for _, pages in (*USERS, ("", MAKERS)) for stem, _, _ in pages]
@@ -463,6 +471,25 @@ def title_of(md: str, fallback: str) -> str:
     return m.group(1).strip() if m else fallback
 
 
+def trial_usage_page() -> str | None:
+    """試しの案件の利用量の頁。payload の usage_report.py の build で作る。記録が無ければ None。"""
+    records = DOCS / "trial-usage" / "records"
+    if not any(records.glob("*.jsonl")):
+        return None
+    spec = importlib.util.spec_from_file_location("usage_report", PAYLOAD / "tools" / "usage_report.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    with tempfile.TemporaryDirectory() as tmp:
+        out = pathlib.Path(tmp) / "index.html"
+        tool.build(records, PAYLOAD, PAYLOAD / tool.PRICES, PAYLOAD / tool.PAGE, out)
+        text = out.read_text(encoding="utf-8")
+    banner = ('<main>\n<p class="muted"><a href="../index.html">GrowthNow ハーネスの手順書へ戻る</a></p>\n'
+              f'<p class="muted">{html.escape(TRIAL_NOTE)}。</p>\n')
+    if "<main>\n" not in text:
+        raise ValueError("利用量の頁のひな形に <main> が無い（戻る道と断りを入れられない）")
+    return text.replace("<main>\n", banner, 1)
+
+
 def menu(current: str, toc: str, titles: dict[str, str]) -> str:
     """左のメニュー。区分ごとの頁の一覧で、今いる頁の下にだけ大きな見出し（h2 の toc）を出す。titles は在る頁の題。"""
     def item(stem: str, name: str) -> str:
@@ -475,8 +502,8 @@ def menu(current: str, toc: str, titles: dict[str, str]) -> str:
         return f"<ul>{items}</ul>" if items else ""
 
     users = "".join(f'<p class="sub">{label}</p>{listed(pages)}' for label, pages in USERS if listed(pages))
-    rest = tuple((stem, t, "") for stem, t in titles.items() if stem not in ORDER)
-    makers = listed(MAKERS + rest)
+    rest = tuple((stem, t, "") for stem, t in titles.items() if stem not in ORDER and stem != TRIAL)
+    makers = listed(MAKERS + rest + ((TRIAL, TRIAL_NAME, TRIAL_NOTE),))
     home = ' aria-current="page"' if current == "index" else ""
     out = f'<a class="home" href="./index.html"{home}>GrowthNow ハーネス</a>'
     if users:
@@ -522,8 +549,8 @@ def entry_body(titles: dict[str, str]) -> str:
         out.append(f'<h2>使う人向け</h2>\n<p>案件を進める PM と担当者が読む。初めての人は上から順に読む。</p>\n<div class="steps"><ol>\n{steps}</ol></div>')
     if listed(LOOKUP):
         out.append(f"<h3>手元で引く</h3>\n{listed(LOOKUP)}")
-    rest = tuple((stem, t, "") for stem, t in titles.items() if stem not in ORDER)
-    makers = listed(MAKERS + rest)
+    rest = tuple((stem, t, "") for stem, t in titles.items() if stem not in ORDER and stem != TRIAL)
+    makers = listed(MAKERS + rest + ((TRIAL, TRIAL_NAME, TRIAL_NOTE),))
     if makers:
         out.append(f'<div class="makers-entry">\n<h2>作る人・オーナー向け</h2>\n<p>汎用版そのものを直す人とオーナーが読む。使うだけなら読まなくてよい。</p>\n{makers}\n</div>')
     out.append('<p class="meta">原本は <a href="https://github.com/SAS-Sasao/growthnow-harness">リポジトリ</a> の docs/*.md。</p>')
@@ -569,6 +596,11 @@ def build() -> dict[pathlib.Path, str]:
     index: dict[str, list[dict[str, str]]] = {}
     sources = {p: p.read_text(encoding="utf-8") for p in md_files()}
     titles = {p.stem: title_of(src, p.stem) for p, src in sources.items()}
+    usage = trial_usage_page()
+    if usage:
+        titles[TRIAL] = TRIAL_NAME
+        out[DOCS / f"{TRIAL}.html"] = usage
+        index[TRIAL] = [{"p": TRIAL, "t": TRIAL_NAME, "a": "", "h": "", "x": TRIAL_NOTE}]
     for p, src in sources.items():
         # MD 同士のリンクは HTML へ
         src_html = re.sub(r"\]\((\./)?([\w.-]+)\.md(#[^)]*)?\)", lambda m: f"]({m.group(1) or ''}{m.group(2)}.html{m.group(3) or ''})", src)

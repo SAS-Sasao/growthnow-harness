@@ -131,3 +131,27 @@ def test_menu_splits_readers_and_opens_only_the_current_page(docs):
     got = entries(files)
     assert [e["p"] for e in got if not e.get("g")] == ["guide-req"] * 3
     assert [e["p"] for e in got][:3] == ["guide-req"] * 3
+
+
+def test_trial_usage_page_appears_only_with_records(docs):
+    """試しの案件の利用量の頁は、記録のフォルダを消せばメニュー・入口・索引から外れる。"""
+    (docs / "backlog.md").write_text("# 後でやること\n\n本文。\n", encoding="utf-8")
+    link = "trial-usage/index.html"
+    files = build_docs.build()
+    assert docs / link not in files
+    assert all(link not in text for text in files.values())
+    records = docs / "trial-usage" / "records"
+    records.mkdir(parents=True)
+    row = {"k": "a", "s": "x", "run": "x-1", "at": "2026-01-05T00:00:00Z", "team": "req-team", "stage": "統括（リード）",
+           "agent": "lead", "work": "lead", "call": 1, "round": 0, "model": "claude-opus-5-5",
+           "n": 1, "sec": 0, "n200": 0, "compact": 0, "in": 1, "out": 1, "read": 1, "w5": 0, "w1": 0}
+    (records / "20260105-0000-x.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+    files = build_docs.build()
+    page = files[docs / link]
+    assert 'href="../index.html"' in page and "いずれ外す" in page and "__DATA__" not in page
+    top = files[docs / "index.html"]
+    assert top.index("作る人・オーナー向け") < top.index(f'href="./{link}"')
+    nav = files[docs / "backlog.html"]
+    nav = nav[nav.index("<nav") : nav.index("</nav>")]
+    assert nav.index("作る人・オーナー向け") < nav.index(f'href="./{link}"')
+    assert [e.get("g") for e in entries(files) if e["p"] == "trial-usage/index"] == [1]

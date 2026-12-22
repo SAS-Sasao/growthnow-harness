@@ -25,6 +25,7 @@ items:
 
 - 同じことは 2 度足さない（`未読` の行に同じ内容があれば直す）
 - 答え（`answer`・`回答済`）を書くのは、対話で人が打ったときと `lead_brief.py collect` だけ。自分で答えを作らない
+- 人がいない間に増えた答えは、`lead_authority.py verify` と `lead_run.py` が GitHub のコメントを読み直して確かめる。確かめられない答えは未読に戻り、起動が止まる
 
 ## 判断の記録（`docs/00-project/lead/judgments.yaml`）
 

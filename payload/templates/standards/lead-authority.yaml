@@ -124,7 +124,9 @@ ops:
     fixed: true
     what: 決定の記録 DC に新しい決定を起こす
     why: DC は人が決めたこと
-    guard: {stop: true}
+    guard:
+      stop: true
+      bash: ['gh\s+(pr|issue)\s+comment\b']      # 承認者の名前のコメントは答えと合格の元になるので、リードは書かない
   W10:
     level: wait
     fixed: true
@@ -157,7 +159,7 @@ ops:
         - 'git\s+config\b(?![^;&|]*\s(--get\S*|--list|-l)\b)[^;&|]*\s(push|remote|branch|alias|url)\.'
   W12:
     level: wait
-    fixed: false        # 案件の lead-policy.yaml で notify にできる。notify でも merge_always_wait_paths・ドラフト・レビューの記録なしは人を待つ
+    fixed: false        # 案件の lead-policy.yaml で notify にできる。notify でも merge_always_wait_paths・ドラフト・承認者の合格なしは人を待つ
     what: main へのマージ
     why: HARNESS。マージは人
     guard:
@@ -201,6 +203,7 @@ merge_always_wait_paths:
   - docs/CODEOWNERS
   - docs/00-project/lead-policy.yaml
   - docs/00-project/check-waivers.yaml
+  - docs/00-project/decisions.yaml      # 決定の記録は人が読んでから main に入る
 
 # 止める条件（tools/lead_run.py）。案件の lead-policy.yaml の limits で変えられる。値は案で、試しで決め直す
 limits:

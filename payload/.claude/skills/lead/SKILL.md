@@ -71,7 +71,7 @@ main の最新を取り込む。`.claude/rules/git-start.md` があればその�
 1. 任せる範囲（どのチーム・どこまで）と止める条件（`lead_authority.py show` の下の上限）を復唱し、人の同意を得る
 2. 回し方を選んでもらう
    - **推す: 別の作業の木で道具が回す**: `git worktree add ../<リポジトリ名>-lead -b lead/tree origin/main` → そのフォルダで `uv sync` → `uv run python tools/lead_run.py`。時間・費用・失敗の回数はモデルの外で止まる。打つのは人
-   - このセッションで続ける: `.claude/state/lead/active` を作る（守りの hooks が効き始める）。`references/tick.md` を 1 作業ずつ繰り返す。上限は外から強制されないと伝える
+   - このセッションで続ける: 変更中の記録をコミットし、`git rev-parse HEAD` の値を `.claude/state/lead/base` に書く（ここより後の答えは、承認者の PR のコメントで確かめる）。次に `.claude/state/lead/active` を作る（守りの hooks が効き始める）。`references/tick.md` を 1 作業ずつ繰り返す。上限は外から強制されないと伝える
 3. 記録の PR（枝 `lead/records`）が無ければ、`references/tick.md`「記録の枝」のとおりに開く
 
 ### 戻り

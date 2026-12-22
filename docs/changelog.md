@@ -38,6 +38,8 @@
 - **回し方**: `tools/lead_run.py` が `claude -p` を tick ごとに回し（tick の前に main の最新を早送りで取り込む）、時間・費用（定価の換算）・失敗の回数・止められた回数・返事待ちの連続・契約の上限の知らせ・人の合図で、モデルの外から止める。分けていない作業の木では始めず、権限の確かめを飛ばす引数は渡せない。`tools/lead_merge.py` は、段・CI の結果・レビュー合格の記録・触ったファイルを確かめてからマージする（表と案件の値は既定の枝の中身を読む）。`--max-ticks` で tick の回数も限れる
 - **Skill `/lead`（opus）**: 進める・始める（Q&A）・任せる・tick・戻り・止める。呼ぶ順の表と Q&A は `.claude/skills/lead/references/` に移した。`/pj` は互換の入口として残し、中身は `/lead 始める` を呼ぶ
 - **レビューの段上げ**: 「直し 1 回」を、同じモデル 1 回 → opus 2 回 → fable 1 回 → 方針の見直し（`agent-models.yaml` の `escalation.review`、HARNESS「レビューの段上げ」）にした
+- **答えと合格の出どころ**: 人がいない間に増えた答えは、承認者の PR のコメントを GitHub から読み直して確かめる（`lead_authority.py verify` と、`lead_run.py` の tick の後）。main へのマージには承認者の合格（Approve か「レビュー合格 <head>」のコメント）が要る。`decisions.yaml` は人を待つファイルにした。案件リードは PR と Issue にコメントしない
+- **main を進める書き方**: `HEAD:refs/heads/main`、main へ切り替えてからの merge と push、引数なしの push も、今の枝まで解いて止める
 - **同期の案内**: 同期の PR の本文に、同期で入らないもの（`CODEOWNERS` の 1 行・`lead-policy.yaml`・`CLAUDE.md` の `@.claude/HARNESS.md`・記録の枝）を出す
 - **読むだけの git tag**: `git tag --list 'spec/v*'` などは、人のセッションでもリードでも止めない（前は `spec/v` を含むと止まった）
 - **試し**: 試しの案件の写し（GitHub に向けない）で `claude -p` の tick を 2 回回した（定価の換算 0.74 USD）。守りの拒否と最後の行を確かめた。記録の PR・コメントの取り込み・マージは実際の GitHub では確かめていない

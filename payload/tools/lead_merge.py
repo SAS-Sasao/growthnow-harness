@@ -7,7 +7,8 @@
 
 マージの条件: 権限の表の段（main へは W12、作業の枝どうしは N03）が人を待つでない・ドラフトでない・
 CI の検査を先に読んで全部合格・レビュー合格の記録（PR が足した実行の記録の review が pass）。
-main へはさらに、merge_always_wait_paths（ハーネス・仕様・権限の表など）に触っていないこと。
+main へはさらに、承認者（lead-policy.yaml の approvers）の合格（PR の Approve か、コメント「レビュー合格 <head の 7 桁>」。
+実行の記録は案件リードが書けるので、それだけでは main へマージしない）と、merge_always_wait_paths（ハーネス・仕様・権限の表など）に触っていないこと。
 権限の表と案件の値は、作業中の枝でなく既定の枝（origin/main）の中身を読む。
 終了コード: 0 = マージした（閉じた） / 1 = 条件を満たさない（人を待つ）か失敗
 """
@@ -17,6 +18,7 @@ import argparse
 import fnmatch
 import json
 import pathlib
+import re
 import sys
 
 import yaml
@@ -28,6 +30,7 @@ import lead_brief as LB  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RECORDS = ("docs/00-project/lead/", "docs/00-project/runs/")
 PASSED = ("SUCCESS", "SKIPPED", "NEUTRAL")
+APPROVAL = re.compile(r"^\s*レビュー合格\s*[:：]?\s*`?([0-9a-f]{7,40})`?\s*$", re.M)
 
 
 class Refused(Exception):
@@ -92,6 +95,33 @@ def reviewed(root: pathlib.Path, run, files: list[str], head: str) -> bool:
     return False
 
 
+def rows_of(root: pathlib.Path, run, path: str) -> list[dict]:
+    out = ask(run, root, ["gh", "api", path, "--paginate", "--jq", ".[] | @json"])
+    return [json.loads(line) for line in out.split("\n") if line.strip()]
+
+
+def approved(root: pathlib.Path, run, pr: int, head: str, approvers: list[str]) -> bool:
+    """承認者が今の head を合格にしたか。GitHub の側の記録（案件リードは書けない）だけを読む。
+    承認者の誰かの最後のレビューが「変更を求める」なら、合格にしない。"""
+    people = {a.lower() for a in approvers}
+
+    def theirs(x: dict) -> str | None:
+        user = x.get("user") or {}
+        login = str(user.get("login", "")).lower()
+        return login if user.get("type") == "User" and login in people else None
+
+    last = {}
+    for r in rows_of(root, run, f"repos/{{owner}}/{{repo}}/pulls/{pr}/reviews"):
+        if (who := theirs(r)) and r.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+            last[who] = r
+    if any(r["state"] == "CHANGES_REQUESTED" for r in last.values()):
+        return False
+    if any(r["state"] == "APPROVED" and r.get("commit_id") == head for r in last.values()):
+        return True
+    return any(head.startswith(sha) for c in rows_of(root, run, f"repos/{{owner}}/{{repo}}/issues/{pr}/comments")
+               if theirs(c) for sha in APPROVAL.findall(str(c.get("body") or "").replace("\r", "")))
+
+
 def judge(root: pathlib.Path, run, pr: int) -> dict:
     """条件を確かめる。満たせば {op, head, base, title}。満たさなければ Refused（理由を全部並べる）。"""
     cfg, default = authority(root, run)
@@ -118,6 +148,9 @@ def judge(root: pathlib.Path, run, pr: int) -> dict:
         hit = [f for f in files if any(fnmatch.fnmatch(f, g) for g in cfg["merge_always_wait_paths"])]
         if hit:
             why.append("main へは人を待つファイルに触っている: " + ", ".join(hit[:5]))
+        if not approved(root, run, pr, info["headRefOid"], cfg["approvers"]):
+            why.append("承認者の合格が無い（PR の Approve か、コメント「レビュー合格 " + str(info["headRefOid"])[:7] + "」。"
+                       "承認者は lead-policy.yaml の approvers）")
     if not all(f.startswith(RECORDS) for f in files) or not any(f.startswith(RECORDS[0]) for f in files):
         if not reviewed(root, run, files, info["headRefOid"]):
             why.append("レビュー合格の記録が無い（PR の実行の記録の review が pass でない）")
@@ -132,7 +165,8 @@ def merge(root: pathlib.Path, run, pr: int, dry: bool = False) -> str:
         return f"PR #{pr} は条件を満たす（{ok['op']}）。--dry-run なのでマージしない"
     ask(run, root, ["gh", "pr", "merge", str(pr), "--merge", "--match-head-commit", ok["head"]])
     jd, ib = LB.add_judgment(root, ok["op"], f"PR #{pr} を {ok['base']} へマージした（{ok['title']}）",
-                             f"PR #{pr} を {ok['base']} へマージした", basis=["CI 合格", "レビュー合格の記録"],
+                             f"PR #{pr} を {ok['base']} へマージした",
+                             basis=["CI 合格", "承認者の合格" if ok["op"] == "W12" else "レビュー合格の記録"],
                              undo=f"PR #{pr} のマージを戻す PR を出す", refs=[f"PR #{pr}"])
     return f"PR #{pr} をマージした（{jd}・{ib} に残した）"
 

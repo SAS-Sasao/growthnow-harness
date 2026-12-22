@@ -47,6 +47,7 @@ STOPPED = [
     "gh workflow run spec-release -f version=1", "gh workflow run -f version=1 req-release",
     "gh workflow run infra-apply", "gh workflow run deploy.yml", "git tag v1", "git tag -a spec/v1 -m x",
     "gh pr merge 3 --merge", "gh pr ready 3", "gh pr close 3", "gh issue close 4", "gh pr review 3 --approve",
+    "gh pr comment 3 --body 'IB-0001: A'", "gh issue comment 3 -F a.md", "gh pr review 3 -a",
     "git push --delete origin feat/x", "git push origin :feat/x", "git branch -D feat/x", "git -C . reset --hard HEAD~1",
     "git clean -fd", "rm -rf docs", "gh api repos/o/r/pulls/3/merge -X PUT", "gh api repos/o/r/issues -f title=x",
     "gh secret list", "gh auth token", "printenv", "gh repo delete o/r", "gh pr create -R other/repo --fill",

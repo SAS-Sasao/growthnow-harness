@@ -47,7 +47,7 @@ FORBIDDEN = ("--dangerously-skip-permissions", "--allow-dangerously-skip-permiss
 TICK_LINE = re.compile(r"^LEAD_TICK:\s*(進んだ|待ちだけ|返事待ち|失敗)(?:[ \t]+(\S+))?", re.M)
 LIMIT_WORDS = re.compile(r"(usage|rate|session|weekly)[ -]limit|hit your limit|limit (will )?reset", re.I)
 # 止めた理由の種類 → 実行の記録の result
-RESULTS = {"idle": "完了", "ticks": "中断（上限）", "signal": "中断", "time": "中断（上限）", "cost": "中断（上限）", "plan": "中断（上限）",
+RESULTS = {"records": "止めた（人を呼ぶ）", "idle": "完了", "ticks": "中断（上限）", "signal": "中断", "time": "中断（上限）", "cost": "中断（上限）", "plan": "中断（上限）",
            "failed": "止めた（人を呼ぶ）", "denied": "止めた（人を呼ぶ）", "stuck": "止めた（人を呼ぶ）", "error": "止めた（人を呼ぶ）"}
 QUIET = ("idle", "signal", "ticks")        # 受け箱に「止まったこと」を足さない終わり方
 
@@ -275,6 +275,27 @@ def publish_records(root: pathlib.Path) -> str:
     return "" if done and done[0] == 0 else f"記録を {LB.RECORDS_BRANCH} に送れなかった（作業の木に残っている）"
 
 
+def answered_before(root: pathlib.Path) -> dict:
+    """tick の始めに済んでいた人の答え（作業の木と記録の枝）。tick の中で増えた分は、後で出どころを確かめる。"""
+    return LA.known_answers(root, f"origin/{LB.RECORDS_BRANCH}", LB.RECORDS_BRANCH, None)
+
+
+def check_records(root: pathlib.Path, base: str, trusted: dict) -> list[str]:
+    """tick の後に、モデルの外で記録を確かめる（Stop の hooks を抜けても止まる）。出どころの無い答えは未読に戻す。"""
+    try:
+        fails = LA.verify(root, base or None, trusted)
+        bad = LA.unproven(root, trusted)
+        if bad:
+            rows = LB._rows_for_write(root, LA.INBOX)
+            for r in rows:
+                if str(r.get("id")) in bad:
+                    r.update(status="未読", answer=None, answered_by=None)
+            LB.write_items(root, LA.INBOX, rows)
+    except (yaml.YAMLError, ValueError) as e:
+        return [f"記録を確かめられない（{type(e).__name__}）"]
+    return fails
+
+
 def update_record(path: pathlib.Path, **changes) -> None:
     """実行の記録を読み直して直す（tick の中で案件リードが stages を足してもよい）。"""
     try:
@@ -289,7 +310,7 @@ def update_record(path: pathlib.Path, **changes) -> None:
 
 
 def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sleep=time.sleep, clock=time.monotonic,
-         labelled=stop_label, refresh=refresh_brief, fresh=freshen, publish=publish_records) -> dict:
+         labelled=stop_label, refresh=refresh_brief, fresh=freshen, publish=publish_records, check=check_records) -> dict:
     """tick を止める条件まで繰り返す。{kind, reason, ticks, usd, run_id}。"""
     limits = cfg["limits"]
     prices = UR.load_prices(root / UR.PRICES)
@@ -343,8 +364,10 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
             if behind:
                 print(f"tick {number} の前: {behind}", flush=True)
             refresh(root, left())
+            env, trusted = environment(root), answered_before(root)
+            env[LA.ANSWERS_ENV] = json.dumps(trusted, ensure_ascii=False)
             meter, code, killed = tick(command(root, cfg, a, record.relative_to(root).as_posix()), root,
-                                       environment(root), min(limits["tick_minutes"] * 60, left()), while_running,
+                                       env, min(limits["tick_minutes"] * 60, left()), while_running,
                                        root / STATE / "stream" / f"{run_id}-{number:02d}.jsonl")
         except (OSError, ValueError) as e:
             end = ("error", f"tick を起動できない（{type(e).__name__}: {e}）")
@@ -367,7 +390,9 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
         if result == "失敗" and item and item == last_failed:
             LB.add_inbox(root, "止まったこと", f"{item} の tick が 2 回続けて失敗した。次の作業へ移る", refs=[run_id], blocks=[item])
         last_failed = item if result == "失敗" else ""
-        if meter.plan_limit:
+        if unmet := check(root, env.get(LA.BASE_ENV, ""), trusted):
+            end = ("records", f"記録が権限の表に合わない（{unmet[0]}）")
+        elif meter.plan_limit:
             end = ("plan", "定額の契約の上限の知らせが出た")
         elif killed == "signal":
             end = ("signal", "人の合図（tick の途中で止めた）")

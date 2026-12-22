@@ -1,4 +1,5 @@
 """案件リードの権限の表（templates/standards/lead-authority.yaml）と、案件の値の重ね方（tools/lead_authority.py）。"""
+import json
 import pathlib
 import re
 import shutil
@@ -115,3 +116,53 @@ def test_verify_は記録の抜けと人の答えに基づかない決定を出�
     put(root, LA.JUDGMENTS, {"items": [{"id": "JD-0001", "op": "N01"}]})
     assert LA.verify(root) == []
     assert LA.main(["verify", "--root", str(root)]) == 0
+
+
+def comment(login, body, kind="User"):
+    return lambda root, cmd: json.dumps({"user": {"type": kind, "login": login}, "body": body})
+
+
+BY = "PR のコメント https://github.com/o/r/pull/7#issuecomment-55"
+
+
+@pytest.mark.parametrize("by,run,ok", [
+    ("対話", comment("owner", "IB-0001: A"), False),
+    ("PR のコメント ", comment("owner", "IB-0001: A"), False),
+    (BY, comment("owner", "IB-0001: A"), True),
+    (BY, comment("Owner", "よろしく\r\nIB-0001： A\r\n"), True),
+    (BY, comment("other", "IB-0001: A"), False),
+    (BY, comment("owner", "IB-0001: A", "Bot"), False),
+    (BY, comment("owner", "IB-0001: B"), False),
+    (BY, lambda root, cmd: None, False),
+])
+def test_人がいない間に増えた答えは_承認者のコメントで確かめる(tmp_path, monkeypatch, by, run, ok):
+    monkeypatch.delenv(LA.BASE_ENV, raising=False)
+    monkeypatch.setenv("GROWTHNOW_LEAD", "1")
+    monkeypatch.setenv(LA.ANSWERS_ENV, "{}")
+    root = project(tmp_path, {"approvers": ["owner"]})
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "base")
+    put(root, LA.INBOX, {"items": [{"id": "IB-0001", "kind": "聞きたいこと", "status": "回答済", "answered_by": by, "answer": "A"}]})
+    put(root, LA.DECISIONS, {"items": [{"id": "DC-001", "basis": ["IB-0001"]}]})
+    fails = "\n".join(LA.verify(root, run=run))
+    assert (fails == "") == ok, fails
+    assert ok or ("IB-0001" in fails and "DC-001" in fails)
+
+
+def test_tick_の始めに済んでいた答えは確かめ直さず_人のセッションは今までどおり(tmp_path, monkeypatch):
+    monkeypatch.delenv(LA.BASE_ENV, raising=False)
+    monkeypatch.delenv("GROWTHNOW_LEAD", raising=False)
+    root = project(tmp_path)
+    put(root, LA.INBOX, {"items": [{"id": "IB-0001", "status": "回答済", "answered_by": "対話", "answer": "A"}]})
+    never = lambda root, cmd: pytest.fail("読み直さない")
+    assert LA.verify(root, run=never) == []
+    monkeypatch.setenv("GROWTHNOW_LEAD", "1")
+    monkeypatch.setenv(LA.ANSWERS_ENV, json.dumps({"IB-0001": ["対話", "A"]}))
+    assert LA.verify(root, run=never) == []
+    monkeypatch.setenv(LA.ANSWERS_ENV, json.dumps({"IB-0001": ["対話", "B"]}))
+    assert "IB-0001" in "\n".join(LA.verify(root, run=never))
+
+
+def test_決定の記録は人を待つファイル():
+    assert "docs/00-project/decisions.yaml" in TABLE["merge_always_wait_paths"]

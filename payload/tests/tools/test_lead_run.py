@@ -282,8 +282,15 @@ def test_起動の終わりに_記録の枝にいれば記録を送る(tmp_path)
 
 
 # ---------------------------------------------------------------- lead_merge
+def person(login, **kw):
+    return {"user": {"type": "User", "login": login}, **kw}
+
+
+OWNER_OK = (person("owner", state="APPROVED", commit_id="abcdef1234"),)
+
+
 def gh(root, *, base="main", draft=False, checks=(("spec-check", "SUCCESS"),), files=("src/a.py",), review="pass",
-       author="lead", calls=None):
+       author="lead", calls=None, reviews=OWNER_OK, comments=()):
     record_path = "docs/00-project/runs/20261223-0100-build.yaml"
     files = [*files, record_path] if review else list(files)
 
@@ -297,9 +304,11 @@ def gh(root, *, base="main", draft=False, checks=(("spec-check", "SUCCESS"),), f
             return 0, json.dumps({"defaultBranchRef": {"name": "main"}})
         if head == ["pr", "view"]:
             return 0, json.dumps({"number": 1, "title": "t", "state": "OPEN", "isDraft": draft, "isCrossRepository": False,
-                                  "baseRefName": base, "headRefName": "x", "headRefOid": "abc", "author": {"login": author}})
+                                  "baseRefName": base, "headRefName": "x", "headRefOid": "abcdef1234", "author": {"login": author}})
         if head == ["pr", "checks"]:
             return 1, json.dumps([{"name": n, "state": s} for n, s in checks])
+        if cmd[1] == "api" and cmd[2].endswith(("/reviews", "/comments")):
+            return 0, "\n".join(json.dumps(x) for x in (reviews if cmd[2].endswith("/reviews") else comments))
         if cmd[1] == "api" and cmd[2].endswith("/files"):
             return 0, "\n".join(files) + "\n"
         if cmd[1] == "api" and "/contents/" in cmd[2]:
@@ -320,7 +329,7 @@ def repo(tmp_path, policy=None):
     return root
 
 
-NOTIFY = {"ops": {"W12": {"level": "notify", "reason": "試し"}}}
+NOTIFY = {"approvers": ["Owner"], "ops": {"W12": {"level": "notify", "reason": "試し"}}}
 
 
 def merged(calls):
@@ -336,7 +345,7 @@ def test_main_へは既定では人を待つ(tmp_path, capsys):
 def test_条件を満たせばマージして記録する(tmp_path):
     root, calls = repo(tmp_path, NOTIFY), []
     assert LM.main(["1", "--root", str(root)], gh(root, calls=calls)) == 0
-    assert merged(calls) == [["gh", "pr", "merge", "1", "--merge", "--match-head-commit", "abc"]]
+    assert merged(calls) == [["gh", "pr", "merge", "1", "--merge", "--match-head-commit", "abcdef1234"]]
     names = [c[1:3] for c in calls]
     assert names.index(["pr", "checks"]) < names.index(["pr", "merge"]), "CI の結果を先に読む"
     judgments = LB.items_of(root / LA.JUDGMENTS)
@@ -384,3 +393,44 @@ def test_閉じるのは自分が開いたドラフトだけ(tmp_path):
         calls = []
         assert LM.main(["1", "--root", str(root), "--close"], gh(root, calls=calls, **kw)) == code
         assert bool([c for c in calls if c[1:3] == ["pr", "close"]]) is (code == 0)
+
+
+@pytest.mark.parametrize("given,ok", [
+    ({}, False),                                                                     # 記録の review だけ
+    ({"reviews": OWNER_OK}, True),
+    ({"reviews": (person("owner", state="APPROVED", commit_id="0000000"),)}, False),   # 前の head の Approve
+    ({"reviews": (person("other", state="APPROVED", commit_id="abcdef1234"),)}, False),
+    ({"reviews": OWNER_OK + (person("owner", state="CHANGES_REQUESTED", commit_id="abcdef1234"),)}, False),
+    ({"comments": (person("owner", body="確かめた。\r\nレビュー合格 abcdef1\r\n"),)}, True),
+    ({"comments": (person("owner", body="レビュー合格 1234567"),)}, False),
+    ({"comments": (person("owner", body="レビュー合格ではない"),)}, False),
+    ({"comments": (person("other", body="レビュー合格 abcdef1"),)}, False),
+])
+def test_main_へは承認者の合格が要る(tmp_path, capsys, given, ok):
+    root, calls = repo(tmp_path, NOTIFY), []
+    code = LM.main(["1", "--root", str(root)], gh(root, calls=calls, **{"reviews": (), **given}))
+    assert (code, bool(merged(calls))) == ((0, True) if ok else (1, False))
+    assert ok or "承認者の合格が無い" in capsys.readouterr().err
+
+
+def test_出どころの無い答えを_tick_の中で書いたら止めて未読に戻す(tmp_path):
+    root = project(tmp_path)
+    put(root, LA.INBOX, {"items": [{"id": "IB-0001", "kind": "聞きたいこと", "status": "回答済", "answered_by": "対話",
+                                    "answer": "前に人が答えた"},
+                                   {"id": "IB-0002", "kind": "聞きたいこと", "status": "未読"}]})
+    seen = []
+
+    def tick(cmd, cwd, env, timeout, stop_reason, log):
+        seen.append(json.loads(env[LA.ANSWERS_ENV]))
+        rows = LB.items_of(root / LA.INBOX)
+        rows[1].update(status="回答済", answered_by="対話", answer="A")
+        LB.write_items(root, LA.INBOX, rows)
+        return meter(OK[0]), 0, None
+
+    a = LR.parser().parse_args(["--root", str(root)])
+    done = LR.loop(root, LA.load(root), a, tick=tick, sleep=lambda s: None, clock=lambda: 0.0, labelled=lambda r: False,
+                   refresh=lambda r, t: None, fresh=lambda r: "", publish=lambda r: "")
+    assert done["kind"] == "records" and len(done["ticks"]) == 1 and seen == [{"IB-0001": ["対話", "前に人が答えた"]}]
+    rows = {r["id"]: r for r in LB.items_of(root / LA.INBOX)}
+    assert rows["IB-0001"]["status"] == "回答済" and rows["IB-0002"]["status"] == "未読" and rows["IB-0002"]["answer"] is None
+    assert record(root, done)["result"] == "止めた（人を呼ぶ）"

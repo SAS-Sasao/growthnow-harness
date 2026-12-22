@@ -11,8 +11,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -25,6 +27,10 @@ INBOX = "docs/00-project/lead/inbox.yaml"
 DECISIONS = "docs/00-project/decisions.yaml"
 BASE_ENV = "GROWTHNOW_LEAD_BASE"          # tick を始めたときのコミット（lead_run.py が渡す）
 BASE_FILE = ".claude/state/lead/base"     # 対話で任せるときの同じ値
+ANSWERS_ENV = "GROWTHNOW_LEAD_ANSWERS"   # tick の始めに済んでいた人の答え（lead_run.py が渡す。リードは変えられない）
+ACTIVE = ".claude/state/lead/active"     # hooks/_common.py の LEAD_ACTIVE と同じ
+RECORDS_BRANCH = "lead/records"
+COMMENT_BY = re.compile(r"PR のコメント \S+#issuecomment-(\d+)")
 ORDER = {"self": 0, "notify": 1, "wait": 2}
 ANSWERED = ("回答済", "反映済")
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -114,14 +120,83 @@ def write_guards(cfg: dict) -> list[tuple[str, str, str]]:
             for g in row["guard"].get("write") or []]
 
 
-# ---------------------------------------------------------------- verify
+# ---------------------------------------------------------------- 人の答えの出どころ
 def _items(text: str | None) -> list[dict]:
     doc = yaml.safe_load(text or "") or {}
     return [i for i in (doc.get("items") or []) if isinstance(i, dict)] if isinstance(doc, dict) else []
 
 
-def verify(root: pathlib.Path, base: str | None = None) -> list[str]:
-    """記録が権限の表に合わないところ。(1) notify の判断に受け箱の行がある (2) 新しい DC は人の答えに基づく (3) 表の外の操作が無い。"""
+def _gh(root: pathlib.Path, cmd: list[str]) -> str | None:
+    try:
+        p = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return p.stdout if p.returncode == 0 else None
+
+
+def default_ref(root: pathlib.Path) -> str | None:
+    got = _git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    return got.strip() if got else None
+
+
+def approvers_of(root: pathlib.Path) -> set[str]:
+    """承認者。作業中の枝で書き換えても効かないように、既定の枝の値を先に使う。"""
+    try:
+        cfg = load(root, default_ref(root))
+    except ValueError:
+        cfg = load(root)
+    return {a.lower() for a in cfg["approvers"]}
+
+
+def answers(rows: list[dict]) -> dict[str, list[str]]:
+    """人の答えが入った受け箱の行: {ID: [答えた人, 答え]}。"""
+    return {str(r.get("id")): [str(r.get("answered_by")), str(r.get("answer"))]
+            for r in rows if r.get("status") in ANSWERED and r.get("answered_by")}
+
+
+def known_answers(root: pathlib.Path, *refs: str | None) -> dict[str, list[str]]:
+    """作業の木（ref が None）と、各コミットの受け箱にある答え。"""
+    out = {}
+    for ref in refs:
+        text = _read(root, INBOX, None) if ref is None else _git(root, "show", f"{ref}:./{INBOX}")
+        out.update(answers(_items(text)))
+    return out
+
+
+def unproven(root: pathlib.Path, trusted: dict, run=_gh) -> dict[str, str]:
+    """trusted に無い（人がいない間に増えた・変わった）答えのうち、承認者の PR のコメントだと確かめられないもの: {ID: 理由}。
+    コメントは GitHub から読み直す（受け箱に書いてある名乗りは信じない）。"""
+    out, people = {}, None
+    for ib, (by, answer) in known_answers(root, None).items():
+        if trusted.get(ib) == [by, answer]:
+            continue
+        m = COMMENT_BY.fullmatch(by)
+        if not m:
+            out[ib] = f"answered_by が PR のコメントでない（{by}）"
+            continue
+        people = approvers_of(root) if people is None else people
+        got = run(root, ["gh", "api", f"repos/{{owner}}/{{repo}}/issues/comments/{m[1]}"])
+        try:
+            comment = json.loads(got) if got else None
+        except json.JSONDecodeError:
+            comment = None
+        if not isinstance(comment, dict):
+            out[ib] = "コメントを GitHub から読めない"
+            continue
+        user = comment.get("user") or {}
+        line = rf"^\s*{re.escape(ib)}\s*[:：]\s*{re.escape(answer)}\s*$"
+        if user.get("type") != "User" or str(user.get("login", "")).lower() not in people:
+            out[ib] = "承認者（lead-policy.yaml の approvers）のコメントでない"
+        elif not re.search(line, str(comment.get("body") or "").replace("\r", ""), re.M):
+            out[ib] = "コメントの中身と答えが違う"
+    return out
+
+
+# ---------------------------------------------------------------- verify
+
+def verify(root: pathlib.Path, base: str | None = None, trusted: dict | None = None, run=_gh) -> list[str]:
+    """記録が権限の表に合わないところ。(1) notify の判断に受け箱の行がある (2) 新しい DC は人の答えに基づく (3) 表の外の操作が無い。
+    (4) 人がいない間に増えた答えは、承認者の PR のコメントで確かめられる。"""
     cfg = load(root)
     try:
         judgments = _items(_read(root, JUDGMENTS, None))
@@ -140,10 +215,20 @@ def verify(root: pathlib.Path, base: str | None = None) -> list[str]:
             fails.append(f"{jid}: 記録して知らせる操作（{op}）なのに、受け箱（{INBOX}）に行が無い")
     state = root / BASE_FILE
     base = base or os.environ.get(BASE_ENV) or (state.read_text(encoding="utf-8").strip() if state.exists() else "") or "HEAD"
-    if _git(root, "rev-parse", "--verify", "--quiet", base + "^{commit}") is None:
+    committed = _git(root, "rev-parse", "--verify", "--quiet", base + "^{commit}") is not None
+    answered = set(answers(inbox))
+    if trusted is not None or os.environ.get("GROWTHNOW_LEAD") == "1" or (root / ACTIVE).exists():
+        if trusted is None:
+            given = os.environ.get(ANSWERS_ENV)
+            trusted = json.loads(given) if given else known_answers(root, base) if committed else {}
+        for ib, why in unproven(root, trusted, run).items():
+            answered.discard(ib)
+            fails.append(f"{ib}: 人の答えの出どころを確かめられない（{why}）。人がいない間に回答済にできるのは、"
+                         "lead_brief.py collect が取り込む承認者の PR のコメントだけ。未読に戻す")
+    if not committed:
         return fails   # コミットがまだ無い。どれが新しい決定かは分からない
-    old = {str(d.get("id")) for d in _items(_git(root, "show", f"{base}:./{DECISIONS}"))}
-    answered = {k for k, i in by_id.items() if i.get("status") in ANSWERED and i.get("answered_by")}
+    old = {str(d.get("id")) for ref in (base, default_ref(root)) if ref
+           for d in _items(_git(root, "show", f"{ref}:./{DECISIONS}"))}
     for d in decisions:
         if str(d.get("id")) in old:
             continue

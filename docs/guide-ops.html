@@ -229,47 +229,47 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <tbody>
 <tr>
 <td data-label="やりたいこと">汎用版の直しを案件に配る</td>
-<td data-label="コマンド・操作">汎用版で <code class="cc nw">/sync-projects</code></td>
+<td data-label="コマンド・操作"><div class="cw">汎用版で <code class="cc nw">/sync-projects</code></div></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-汎用版を直したとき-sync-projects">汎用版を直したとき（/sync-projects）</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">配る前に差分だけを見る</td>
-<td data-label="コマンド・操作"><code>sync_projects.py --repo … --dry-run</code></td>
+<td data-label="コマンド・操作"><div class="cw"><code>sync_projects.py --repo … --dry-run</code></div></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-汎用版を直したとき-sync-projects">汎用版を直したとき（/sync-projects）</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">増えた依存を入れる</td>
-<td data-label="コマンド・操作"><code class="nw">uv add</code>（案件で 1 回）</td>
+<td data-label="コマンド・操作"><div class="cw"><code class="nw">uv add</code>（案件で 1 回）</div></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-依存が増えたとき-pyproject-toml-は同期しない">依存が増えたとき（pyproject.toml は同期しない）</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">どの Skill を使うかを引く</td>
-<td data-label="コマンド・操作">—</td>
+<td data-label="コマンド・操作"><div class="cw">—</div></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-Skill-の一覧">Skill の一覧</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">案件の状況を知る</td>
-<td data-label="コマンド・操作"><code class="cc nw">/status</code></td>
+<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/status</code></div></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-入口のコマンド">入口のコマンド</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">案件からの要望を集める</td>
-<td data-label="コマンド・操作">汎用版で <code class="nw">collect_feedback.py</code></td>
+<td data-label="コマンド・操作"><div class="cw">汎用版で <code class="nw">collect_feedback.py</code></div></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-入口のコマンド">入口のコマンド</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">AI の利用量と費用を見る</td>
-<td data-label="コマンド・操作">案件で <code class="cc nw">/usage-report</code></td>
+<td data-label="コマンド・操作"><div class="cw">案件で <code class="cc nw">/usage-report</code></div></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-AI-の利用量と費用-usage-report">AI の利用量と費用（/usage-report）</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">症状から対処を引く</td>
-<td data-label="コマンド・操作">—</td>
+<td data-label="コマンド・操作"><div class="cw">—</div></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-困ったとき">困ったとき</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">時間切れから再開する</td>
-<td data-label="コマンド・操作"><code>claude -p --resume {セッション ID}</code></td>
+<td data-label="コマンド・操作"><div class="cw"><code>claude -p --model opus --resume {セッション ID}</code></div></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-時間切れからの再開-ヘッドレス">時間切れからの再開（ヘッドレス）</a></div></td>
 </tr>
 </tbody>
@@ -703,11 +703,11 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <div class="steps">
 <ol>
 <li>セッション ID を確かめる。実行の記録（<code class="nw">docs/00-project/runs/</code>）か、<code class="nw">~/.claude/projects/</code> の下のファイル名で分かる。</li>
-<li><code>claude -p --resume {セッション ID}</code> で再開する。</li>
+<li><code>claude -p --model opus --resume {セッション ID}</code> で再開する（統括は opus。対話で続けるときは <code class="cc nw">/model opus</code>）。</li>
 <li>信頼していないフォルダでは、<a href="./guide-start.html#s-手元">はじめに</a>の <code class="nw">--allowedTools</code> も付ける。</li>
 </ol>
 </div>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \">timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \</span><span class="ln cont" data-text="  --permission-mode acceptEdits --max-turns 400">  --permission-mode acceptEdits --max-turns 400</span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p --model opus --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \">timeout 10800 claude -p --model opus --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \</span><span class="ln cont" data-text="  --permission-mode acceptEdits --max-turns 400">  --permission-mode acceptEdits --max-turns 400</span></code></pre></figure>
 
 <h2 id="s-見本">見本</h2>
 <p>この頁の手順（同期・困ったとき）の見本の成果物は無い。同期の PR を実際の案件のリポジトリで出した実例は確かめていない。</p>

@@ -6,7 +6,7 @@
 #
 # どちらにも当たらないファイルは配らない（uv.lock は案件で uv sync したときに作られる。poc/・compose.yaml・Dockerfile・.devcontainer/ は案件の担当が作る）。sync と template の両方に当たるときは sync が勝つ。
 
-version: 0.4.6
+version: 0.4.7
 topic: growthnow-project        # 作った案件のリポジトリに付ける GitHub のトピック。/sync-projects の一覧はこれで引く
 
 placeholders:

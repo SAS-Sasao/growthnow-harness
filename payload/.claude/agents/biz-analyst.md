@@ -2,7 +2,7 @@
 name: biz-analyst
 description: 業務要件（誰の、どの業務を、どう変えたいか）と業務フロー（As-Is・To-Be）を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: cyan
 ---
 

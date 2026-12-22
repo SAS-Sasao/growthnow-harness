@@ -4,6 +4,7 @@
 
 | 版 | 日付 | PR | 変更の概要 |
 |---|---|---|---|
+| 0.4.7 | 2026-12-22 | — | 担当のモデルを決めた（オーナー承認。アプリとインフラの全部のチーム）。統括・方式の設計（`system-architect`・`infra-architect`）・レビューの担当は opus、ほかの担当は sonnet（`inherit` をやめ、別名で書く）。同じ検査に 3 回落ちたら sonnet → opus → fable → 人へ変更の提案、の順に上げる（下の「0.4.7 の詳細」） |
 | 0.4.6 | 2026-12-22 | — | AI のチームが使ったトークンと費用を記録と頁にする道具（`tools/usage_report.py`）と Skill `usage-report` を足した（下の「0.4.6 の詳細」） |
 | 0.4.5 | 2026-12-22 | #19 | Excel の罫線を整える所（doc_style.py）で、openpyxl の非推奨の `Border.copy()` を使っていたのを `copy.copy` に置き換えた。テストの警告 2,528 件はすべてこの 1 行から出ていた |
 | 0.4.4 | 2026-12-22 | #18 | 移行設計書の HTML の見出しに YAML の項目名（input・output・rerun・verify）が出ていたのを直した（試しの案件の visual_check T6 の致命として見つかった。下の「0.4.4 の詳細」） |
@@ -18,6 +19,17 @@
 | 0.2.2 | 2026-12-19 | #3 | 自前の様式の文書（PJ 計画書・業務要件・システム要件・基本設計書）を Word から PowerPoint にした。名前が主で ID は従、人は呼び名、YAML を人が読む面に出さない。想定の画面一覧、状態遷移の条件分岐、縦の全体業務フロー（Excel）、成果物一覧の記載概要、部分の凍結を足した |
 | 0.2.1 | 2026-12-19 | #2 | README を足し、見た目の検査の誤検出を直した |
 | 0.2.0 | 2026-12-19 | #1 | 汎用版 0.2.0。作成・同期のコマンド、入口 `/pj`、技術選定とインフラのチーム、文書の様式 |
+
+## 0.4.7 の詳細
+
+これまでは担当の多くが `inherit` で、統括を opus で回すと全部の担当が opus になっていた（試しの設計チームは初回も改訂も全部 opus）。
+
+- 割り当ての表を `payload/templates/standards/agent-models.yaml` に置いた。アプリは opus が 7 担当（`system-architect`・`design-reviewer`・`req-reviewer`・`review-quality`・`review-security`・`review-spec`・`spec-challenger`）、sonnet が 26 担当。インフラは opus が 2 担当（`infra-architect`・`infra-reviewer`）、sonnet が 2 担当（`iac-engineer`・`deploy-engineer`）。`data-architect` はデータモデルを作る実作業のため opus から sonnet に移した
+- 統括の Skill（`/pj`・`/req-team`・`/design-team`・`/build-loop`・`/env-setup`・`/poc`・インフラの `/infra-team`）に `model: opus` を書き、Actions の build-loop に `--model opus` を足した。Skill の指定は打ったターンにだけ効くので、対話では `/model opus` を手順にした（`HARNESS.md`）
+- 段上げの決まり（数え方・上げ方・渡すもの・記録・人への提案）を `HARNESS.md`「担当のモデルと段上げ」（アプリとインフラのそれぞれ）に置いた。上げた記録は実行の記録の `escalations` と PR の本文に残す
+- テストを足した。定義と表の一致（`payload/tests/tools/test_agent_models.py`。案件にも配る）と、汎用版の担当が表から漏れていないこと・インフラの側の一致（`tests/harness/test_agent_models.py`）
+- 手順の頁（ヘッドレスの起動と再開）に `--model opus` を足し、関連の図の ◆（`data-architect` を外した）と凡例を表に合わせた
+- 確かめていないこと: 実際の案件で表のモデルで動くこと、段上げが通ること（[汎用版ハーネスの設計](./harness-design.md)の 11 章）
 
 ## 0.4.6 の詳細
 

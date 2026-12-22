@@ -552,6 +552,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <div class="steps">
 <ol>
 <li>先に一度、対話で開いてフォルダを信頼しておく。</li>
+<li>統括は opus で回すので、<code class="nw">claude -p</code> に <code class="nw">--model opus</code> を付ける。担当のモデルは担当の定義のとおりで、指定しない。</li>
 <li>信頼していないフォルダで回すときは、<code class="nw">--allowedTools</code> に <code class="nw">.claude/settings.json</code> の許可と同じもの（少なくとも <code class="nw">git add</code>・<code class="nw">git commit</code>・<code class="nw">git push</code>・<code class="nw">gh pr create</code>）を渡す。</li>
 </ol>
 </div>
@@ -565,7 +566,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <summary>補足: 許可を渡して回すコマンド</summary>
 <figure aria-label="ターミナル（案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき））で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="timeout 10800 claude -p &quot;{頼むこと}&quot; --permission-mode acceptEdits --max-turns 400 \">timeout 10800 claude -p &quot;<span class="ph">{頼むこと}</span>&quot; --permission-mode acceptEdits --max-turns 400 \</span><span class="ln cont" data-text="  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;">  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;</span></code></pre>
+<pre><code><span class="ln cmd" data-text="timeout 10800 claude -p &quot;{頼むこと}&quot; --model opus --permission-mode acceptEdits --max-turns 400 \">timeout 10800 claude -p &quot;<span class="ph">{頼むこと}</span>&quot; --model opus --permission-mode acceptEdits --max-turns 400 \</span><span class="ln cont" data-text="  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;">  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;</span></code></pre>
 </figure>
 </details>
 <h3 id="s-Agent-Teams-使うときだけ">Agent Teams（使うときだけ）</h3>
@@ -721,7 +722,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <p class="scene">場面: 案件のリポジトリができた。ここからの作業は、すべて案件のリポジトリのチームで行う。</p>
 <div class="steps">
 <ol>
-<li>案件のリポジトリを最新にして <code class="nw">claude</code> を起動する。</li>
+<li>案件のリポジトリを最新にして <code class="nw">claude --model opus</code> で起動する（起動済みなら <code class="cc nw">/model opus</code>。統括は opus で回す）。</li>
 <li><code class="cc nw">/pj</code> を打つ。</li>
 <li>下の問いに答える。</li>
 </ol>

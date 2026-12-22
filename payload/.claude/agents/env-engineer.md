@@ -2,7 +2,7 @@
 name: env-engineer
 description: 確定した技術スタックから、開発の環境（Dockerfile・compose.yaml・.devcontainer）を作り、起動と疎通を確かめる。実装の前に使う。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: orange
 ---
 

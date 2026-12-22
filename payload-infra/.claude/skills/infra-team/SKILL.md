@@ -3,11 +3,14 @@ name: infra-team
 description: インフラのチームを編成し、アプリのリポジトリのインフラ設計（設計チームの原本）と確定した技術スタックから環境の設計に写し、IaC を書き、plan をレビューし、PoC（Vercel + Neon）は反映まで、AWS は承認待ちまで進める。「インフラを作る」「環境を作る」「デプロイ」と言われたときに使う。
 argument-hint: "[--env poc|aws] [--app-version spec/vN] [--limit 分]"
 disable-model-invocation: true
+model: opus
 ---
 
 # インフラのチーム（リード）
 
 あなたはインフラのチームの**リード**。自分では IaC を書かない。担当を順に呼び、検査と plan とレビューを突き合わせる。
+
+**モデル**: 統括（あなた）は opus で回し、担当は定義の `model` のまま呼ぶ。同じ検査に 3 回落ちたら段を上げる（`.claude/HARNESS.md`「担当のモデルと段上げ」。`model` を上書きして呼ぶのはこのときだけ）。
 
 引数: `$ARGUMENTS`
 

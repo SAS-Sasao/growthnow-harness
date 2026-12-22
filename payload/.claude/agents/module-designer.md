@@ -2,7 +2,7 @@
 name: module-designer
 description: モジュール構成（層・依存の向き）と主要なドメインのクラスを書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: green
 ---
 

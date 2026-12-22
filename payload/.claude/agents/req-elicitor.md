@@ -2,7 +2,7 @@
 name: req-elicitor
 description: 発注元の RFP・議事録・チケット・チャットを読み、RFP 項目一覧・入力の整理表・要望一覧にする。用語集の候補を出す。要件定義チームの入口。
 disallowedTools: NotebookEdit
-model: inherit
+model: sonnet
 color: blue
 ---
 

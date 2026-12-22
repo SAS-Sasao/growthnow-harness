@@ -395,7 +395,7 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 | 症状 | コマンド・操作 | 読む節 |
 |---|---|---|
 | 時間切れで止まった | `/pj` の入口で「続き」 | [困ったとき](./guide-ops.md#s-困ったとき) |
-| ヘッドレスの実行が上限で止まった | `claude -p --resume {セッション ID}` | [時間切れからの再開](./guide-ops.md#s-時間切れからの再開-ヘッドレス) |
+| ヘッドレスの実行が上限で止まった | `claude -p --model opus --resume {セッション ID}` | [時間切れからの再開](./guide-ops.md#s-時間切れからの再開-ヘッドレス) |
 | 検査（spec-check）のエラー・hooks の停止 | 表示された記号・理由を引く | [困ったとき](./guide-ops.md#s-困ったとき) |
 | `loop:blocked` が付いた | Issue のコメントを読む | [困ったとき](./guide-ops.md#s-困ったとき) |
 | 生成器・様式の不具合 | `docs/00-project/harness-feedback.yaml` に書く（案件では直さない） | [文書の壁打ち](./guide-req.md#s-文書の壁打ち-doc-talk) |

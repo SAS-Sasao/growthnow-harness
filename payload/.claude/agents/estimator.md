@@ -2,7 +2,7 @@
 name: estimator
 description: 工数・金額の見積もりの案を出す。金額を決めるのは人。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: yellow
 ---
 

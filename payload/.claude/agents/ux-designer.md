@@ -2,7 +2,7 @@
 name: ux-designer
 description: 画面一覧・画面遷移・画面詳細設計書（入力と出力の項目・入力チェック・検索条件と一覧・呼ぶ API）・帳票を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: green
 ---
 

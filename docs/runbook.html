@@ -336,21 +336,21 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <p class="scene">場面: 汎用版が直された。</p>
 <div class="steps">
 <ol>
-<li>汎用版のリポジトリで <code class="cc nw">/sync-projects</code> を打つ。</li>
+<li>汎用版のリポジトリを最新の <code class="nw">main</code> にして、<code class="cc nw">/sync-projects</code> を打つ。</li>
 <li>版と遅れの表から、当てる案件を選ぶ。</li>
-<li>dry-run の結果を確かめて進める。</li>
+<li>書き込まない形（dry-run）の結果で、件数と衝突のファイルを確かめて進める。</li>
 <li>案件の PR を読み、衝突を決めてマージする。</li>
 <li>依存が増えていたら、案件に足す。</li>
 </ol>
 </div>
 <div class="auto">
 <p class="box-title">AI が自動でやること</p>
-<p>配ったままのファイルは上書きする。案件で書き換えたファイルは上書きせず、<code class="nw">.harness/conflicts/</code> に置いて PR に挙げる。</p>
+<p>配ったままのファイルは上書きする。案件で書き換えたファイルは上書きせず、<code class="nw">.harness/conflicts/</code> に置いて PR に挙げる。PR までを作り、マージはしない。</p>
 </div>
 <div class="check">
 <p class="box-title">人が確かめること</p>
 <ul>
-<li>衝突したファイルは、どちらを残すか</li>
+<li>衝突したファイルは、どちらを残すか。取り込んだら <code class="nw">.harness/conflicts/</code> を消してからマージする</li>
 <li>依存の追加</li>
 </ul>
 </div>

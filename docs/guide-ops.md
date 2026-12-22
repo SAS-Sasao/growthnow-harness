@@ -27,6 +27,7 @@
 | やりたいこと | コマンド・操作 | この頁の節 |
 |---|---|---|
 | 汎用版の直しを案件に配る | 汎用版で `/sync-projects` | [汎用版を直したとき（/sync-projects）](#s-汎用版を直したとき-sync-projects) |
+| 配る前に差分だけを見る | `sync_projects.py --repo … --dry-run` | [汎用版を直したとき（/sync-projects）](#s-汎用版を直したとき-sync-projects) |
 | 増えた依存を入れる | `uv add`（案件で 1 回） | [依存が増えたとき（pyproject.toml は同期しない）](#s-依存が増えたとき-pyproject-toml-は同期しない) |
 | どの Skill を使うかを引く | — | [Skill の一覧](#s-Skill-の一覧) |
 | 案件の状況を知る | `/status` | [入口のコマンド](#s-入口のコマンド) |
@@ -48,10 +49,11 @@
 
 <div class="steps" markdown="1">
 
-1. 汎用版のリポジトリで `/sync-projects` を打つ。
-2. 版と遅れの表から、当てる案件を選ぶ。
-3. dry-run の結果を確かめて進める。
-4. 案件ごとに出る同期の PR を読み、衝突を決めてマージする。
+1. 汎用版のリポジトリを、配りたい状態（ふだんは最新の `main`）にする。手元の中身がそのまま配られる。
+2. 汎用版のリポジトリで `/sync-projects` を打つ。
+3. 版と遅れの表から、当てる案件を選ぶ。
+4. 書き込まない形（dry-run）の結果で、件数と衝突のファイルを確かめて進める。
+5. 案件ごとに出る PR を読み、衝突を決めて、マージする。
 
 </div>
 
@@ -61,21 +63,17 @@
 
 <div class="auto" markdown="1">
 
-トピック `growthnow-project` の付いたリポジトリを、版と遅れの表で並べる。選んだリポジトリごとに同期の PR を出す。扱いは下の表のとおり。
+- トピック `growthnow-project` の付いたリポジトリを、版と遅れの表で並べる
+- 当てる前に、リポジトリごとの「足す・上書き・消す・衝突」の件数と衝突のファイルを見せる
+- 案件にブランチ `chore/harness-sync-{版}-{コミット}` を作り、コミット・push・PR まで行う。マージはしない
 
 </div>
 
-| 案件の側のファイル | 同期での扱い |
-|---|---|
-| 配ったときのまま | 汎用版の新しい版で上書きする |
-| 案件で書き換えている | 上書きせず、汎用版の版を `.harness/conflicts/` に置き、PR に衝突として挙げる。どちらにするかは人が決める |
-| 汎用版で消えた（案件で変えていない） | 消す |
-| 作るときに 1 度だけコピーしたもの（`CLAUDE.md`・`project.yaml`・`docs/`・`src/` など） | 触らない |
-
 <div class="check" markdown="1">
 
-- 衝突したファイルは、どちらを残すか
-- マージは人が行う
+- dry-run の件数と、衝突のファイル
+- 衝突したファイルは、どちらを残すか。汎用版の版は `.harness/conflicts/` にあり、PR に含まれる
+- 汎用版の版を取り込むなら手で合わせ、`.harness/conflicts/` を消してからマージする
 
 </div>
 
@@ -83,11 +81,44 @@
 <summary>補足: 手元で打つコマンド</summary>
 
 ```bash 汎用版のリポジトリ
-uv run python bin/sync_projects.py --list
-uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run
+uv run python bin/sync_projects.py --list                                  # 案件の一覧と版の遅れ
+uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run       # 差分を見るだけ（書き込まない）
+uv run python bin/sync_projects.py --repo SAS-Sasao/{name}                 # ブランチ・コミット・push・PR
 ```
 
 </details>
+
+### 同期できる案件
+
+| 案件のリポジトリの状態 | 同期できるか |
+|---|---|
+| `.harness/lock.yaml` があり、トピック `growthnow-project` が付いている | 一覧（`--list`）に出る。選んで当てる |
+| `.harness/lock.yaml` はあるが、トピックが無い | 一覧に出ない。`/sync-projects {owner}/{name}`（コマンドなら `--repo`）で名指しすれば当てられる |
+| `.harness/lock.yaml` が無い | 同期できない。後から lock を作るコマンドは無い（未実装） |
+
+`/new-project` で作った案件には、lock とトピックの両方が付く。
+
+### ファイルごとの扱い
+
+lock には、写した汎用版の版・コミットと、同期の対象のファイルごとの sha256 がある（試しの案件で 311 件）。同期は、**前回（lock）・案件の今・汎用版の今** の 3 つを比べて決める。
+
+| ファイルの状態 | 同期での扱い |
+|---|---|
+| 汎用版で増えた | 足す |
+| 案件で変えていない（汎用版は変わった） | 上書きする |
+| 案件と汎用版が同じ | 何もしない |
+| 案件で書き換えた・消した。または同じ名前のファイルが先にある | 上書きしない（衝突）。汎用版の版を `.harness/conflicts/` に置き、PR に挙げる |
+| 汎用版で消え、案件では変えていない | 消す |
+| 汎用版で消えたが、案件で変えた | 残す（衝突）。PR に挙げる |
+| 作るときに 1 度だけコピーしたもの（`CLAUDE.md`・`project.yaml`・`src/` など） | 触らない |
+
+同期の対象は、汎用版の `harness.yaml` の `sync` に書いてある（`.claude/` の担当・Skill・hooks・rules、`tools/`、workflow、`templates/`、`docs/documents.yaml` など。インフラのリポジトリは一部だけ）。
+
+知っておくと迷わないこと。
+
+- 案件で書き換えたまま残したファイルは、次の同期でも衝突に出る
+- ファイルの差が 0 件でも、汎用版のコミットが進んでいれば、lock だけを直す PR が出る
+- 一覧の「遅れ」はコミットの数である。文書だけのコミットも数える
 
 ### 依存が増えたとき（`pyproject.toml` は同期しない）
 

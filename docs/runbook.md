@@ -157,9 +157,9 @@ gh workflow run spec-release -f version=1 -f features="order shipment"   # 部�
 
 <div class="steps" markdown="1">
 
-1. 汎用版のリポジトリで `/sync-projects` を打つ。
+1. 汎用版のリポジトリを最新の `main` にして、`/sync-projects` を打つ。
 2. 版と遅れの表から、当てる案件を選ぶ。
-3. dry-run の結果を確かめて進める。
+3. 書き込まない形（dry-run）の結果で、件数と衝突のファイルを確かめて進める。
 4. 案件の PR を読み、衝突を決めてマージする。
 5. 依存が増えていたら、案件に足す。
 
@@ -167,13 +167,13 @@ gh workflow run spec-release -f version=1 -f features="order shipment"   # 部�
 
 <div class="auto" markdown="1">
 
-配ったままのファイルは上書きする。案件で書き換えたファイルは上書きせず、`.harness/conflicts/` に置いて PR に挙げる。
+配ったままのファイルは上書きする。案件で書き換えたファイルは上書きせず、`.harness/conflicts/` に置いて PR に挙げる。PR までを作り、マージはしない。
 
 </div>
 
 <div class="check" markdown="1">
 
-- 衝突したファイルは、どちらを残すか
+- 衝突したファイルは、どちらを残すか。取り込んだら `.harness/conflicts/` を消してからマージする
 - 依存の追加
 
 </div>

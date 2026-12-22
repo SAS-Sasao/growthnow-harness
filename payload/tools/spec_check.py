@@ -67,13 +67,14 @@
   W  詳細な WBS（plan の wbs）: W1 フェーズ・タスクが無い・schedule に無いフェーズ・日付の前後が逆 /
      W2 担当・成果物・予定の日付が無い・状況と実績が合わない・schedule の下の段と二重・フェーズの期間の外
      W3 Excel のチーム・担当者に出す呼び名が 8 字を超える（stakeholders.yaml の abbr に略した呼び名を書く）/
-     W4 L1〜L4 の名前が長く、Excel の L5 の列を広げた（原本に短い名前 label を書く）/
+     W4 L1〜L5 の名前が長く、Excel の L6 の列を広げた（原本に短い名前 label を書く）/
+     W7 成果物の行の文書 ID・章の範囲が目録に無い / W8 作らない（廃止の）文書の行 / W9 作成が終わったのに生成したファイルが無い /
      W5 作業の前後関係（tools/wbs_deps.py。オーナー指摘 110）: 先に終わるはずの行の予定の終了が後の行の予定の開始より後・輪・
-     after の ID が無い・同じ key の行が 2 つ・L5 の作業の並びや日付が逆（エラー）/ 同じ領域で後の行が先の行より上（警告）。
+     after の ID が無い・同じ key の行が 2 つ・L6 の作業の並びや日付が逆（エラー）/ 同じ領域で後の行が先の行より上（警告）。
      先行は人が書いた after と、文書の目録の feeds・フェーズゲート・設計の CRUD と機能要件のデータ・テストの段から導いた先行（全部のフェーズ）/
      W6 同じフェーズ・同じ業務に人が書いた行と wbs_plan が作った行の両方がある（二重に数えている疑い。警告）
   K  費用（estimate の costs）: K1 単価 × 数量と金額が合わない・月額や年額に根拠が無い・為替の前提が無い・仮のままフェーズゲート /
-     見積の算出（tools/estimate.py の節）: K2 単金の無い役割 / K3 作業日数の無い作業の種類・WBS の L1・L5 と突き合わない /
+     見積の算出（tools/estimate.py の節）: K2 単金の無い役割 / K3 作業日数の無い作業の種類・WBS の L1・L6 と突き合わない /
      K4 見積の前提の規模（画面数・機能数など）が画面一覧・機能要件の件数と食い違う・承認の後に増えたときの扱いの文が無い /
      K5 客先向けの文書（見積の原本の客先に出る文・deliverables/ の社内向けでない生成物）に単金が出ている
   H  サブシステム（要件の architecture.yaml の subsystems。tools/subsystems.py）: H1 定義があるのに割り当て（subsystem）の無い機能要件・画面 /
@@ -1418,7 +1419,7 @@ def check_estimate_basis(repo: "Repo", rep: Report):
             rep.err("K3", where, f"作業の種類 {key} に作業日数（per_unit）が無い")
         for s in st:
             if s not in steps:
-                rep.warn("K3", where, f"作業の種類 {key} の内訳「{s}」が WBS の L5 の名前（{'・'.join(steps)}）に無い")
+                rep.warn("K3", where, f"作業の種類 {key} の内訳「{s}」が WBS の L6 の名前（{'・'.join(steps)}）に無い")
         size = _s(t.get("size")) or estimate.FIXED
         if size != estimate.FIXED:
             used_units.add(size)
@@ -1434,7 +1435,7 @@ def check_estimate_basis(repo: "Repo", rep: Report):
     l1_rows = [r for r in sched if "." not in _s(r.get("wbs")) and _s(r.get("wbs"))]
     l1 = [_s(r.get("task")) for r in l1_rows]
     l1_no = {_s(r.get("task")): _s(r.get("wbs")) for r in l1_rows}   # 作業の種類の phase は L1 の名前（前方一致）か番号で受ける
-    # WBS の L5 の名前: plan.yaml の wbs.steps と、成果物の行（wbs.items）の steps（文字か {step: …}）
+    # WBS の L6 の名前: plan.yaml の wbs.steps と、成果物の行（wbs.items）の steps（文字か {step: …}）
     wbs = plan.get("wbs") if isinstance(plan, dict) and isinstance(plan.get("wbs"), dict) else {}
     l5 = {_s(x) for x in wbs.get("steps") or [] if _s(x)}
     for it in wbs.get("items") or []:
@@ -1443,7 +1444,7 @@ def check_estimate_basis(repo: "Repo", rep: Report):
             if name:
                 l5.add(name)
     # 2 回目のレビューなどの括弧書き（「客先レビュー（2 回目）」）は外して数える（WBS の割り振りの比の引き方と同じ）。
-    # 「一括」は steps: [] の行（L5 に分けない）なので突き合わせない
+    # 「一括」は steps: [] の行（L6 に分けない）なので突き合わせない
     l5 = {re.split(r"[（(]", s, maxsplit=1)[0].strip() for s in l5} - {"一括", ""}
     phases = {_s(t.get("phase")) for t in types if _s(t.get("phase"))}
     if l1:
@@ -1454,7 +1455,7 @@ def check_estimate_basis(repo: "Repo", rep: Report):
             if phases and not any(name == ph or name.startswith(ph) or l1_no.get(name) == ph for ph in phases) and not re.search(r"提案|契約", name):
                 rep.warn("K3", where, f"WBS の L1「{name[:20]}」に当たる作業の種類が無い（作業日数が無いので算出に入らない）")
     for s in sorted(l5 - set(steps)):
-        rep.warn("K3", where, f"WBS の L5「{s}」に当たる作業日数の内訳が無い（作業日数の L5 の名前 work_days.steps に無い）")
+        rep.warn("K3", where, f"WBS の L6「{s}」に当たる作業日数の内訳が無い（作業日数の L6 の名前 work_days.steps に無い）")
     # K4 前提の規模と原本の件数
     counted = estimate.count_sizes(repo.r("functional-requirements.yaml"))
     sb = doc.get("scope_basis")
@@ -1573,8 +1574,9 @@ def check_wbs(repo: "Repo", rep: Report):
     """W1 詳細な WBS（plan.yaml の wbs）を作れない（フェーズ・タスクが無い・日付の前後が逆）/
     W2 抜けと食い違い（担当・成果物・予定の日付が無い・状況と実績が合わない・schedule と二重・フェーズの期間の外・フェーズの古い名前）/
     W3 Excel のチーム・担当者の呼び名が 8 字を超える（stakeholders.yaml の abbr に短い呼び名を書く）/
-    W4 L1〜L4 の名前が長く、Excel の L5 の列を広げた（原本に短い名前 label を書く）。
-    L5 を既定で展開した後の作業ごとに見る（tools/wbs_sheet.py の check。Excel と同じ展開）。"""
+    W4 L1〜L5 の名前が長く、Excel の L6 の列を広げた（原本に短い名前 label を書く）/
+    W7 成果物の行の文書 ID・章の範囲が目録に無い / W8 作らない（廃止の）文書の行 / W9 作成が終わったのに生成したファイルが無い。
+    作業（L6）を既定で展開した後の作業ごとに見る（tools/wbs_sheet.py の check。Excel と同じ展開）。"""
     import wbs_sheet
     doc = repo.r("plan.yaml")
     if not isinstance(doc, dict):
@@ -1606,12 +1608,16 @@ def check_wbs(repo: "Repo", rep: Report):
             else:
                 fix = "8 字までの名前にする（体制の role か、行の by・person）"
             rep.warn("W3", where, f"WBS の Excel のチーム・担当者に出す呼び名「{shown}」が 8 字を超える（{fix}。元の名前はセルのコメントに出る）")
-        # W4 L1〜L4 の名前が右の空いた列に入りきらず、L5 の列を広げた（線表が右へ押される。2026-12-20 リードの判断 70-r）
-        for sheet, chars, text in wbs_sheet.widened(doc, render_forms.flat_abbr, render_forms.say, render_forms.flat_abbr):
-            rep.warn("W4", where, f"WBS の Excel のシート「{sheet}」は名前が長く、L5 の列を広げた（全角 {chars} 字分）: 「{text}」。"
+        # W4 L1〜L5 の名前が右の空いた列に入りきらず、L6 の列を広げた（線表が右へ押される。2026-12-20 リードの判断 70-r）
+        catalog = repo.catalog or None
+        for sheet, chars, text in wbs_sheet.widened(doc, render_forms.flat_abbr, render_forms.say, render_forms.flat_abbr, catalog):
+            rep.warn("W4", where, f"WBS の Excel のシート「{sheet}」は名前が長く、L6 の列を広げた（全角 {chars} 字分）: 「{text}」。"
                                   "短い名前を原本に書く（総合テストの行は観点・要件の label。wbs_plan で行を作り直す）")
     finally:
         render_forms.PEOPLE, render_forms.NAMES = keep, keep_names
+    # W7〜W9 成果物の行の文書（目録と、生成したファイル。指摘 138 f）
+    for level, code, msg in wbs_sheet.check_docs(doc, repo.catalog or None, repo.root):
+        rep.warn(code, where, msg)
     # W5 作業の前後関係（人が書いた after と、原本から導いた先行）・W6 人の行と作った行の重なり（tools/wbs_deps.py。オーナー指摘 110）
     import wbs_deps
     for level, code, msg in wbs_deps.check(doc, repo.root):

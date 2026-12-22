@@ -82,7 +82,7 @@ def test_算出は_規模_x_単位あたりの日数_x_単金_管理は比率():
     res = estimate.calc(est)
     rows = {r["key"]: r for r in res["rows"]}
     assert rows["設計-画面"]["days"] == pytest.approx(15)          # 3 画面 × 5 日
-    assert rows["設計-画面"]["steps"]["作成"] == pytest.approx(9)  # L5 ごとにも数える
+    assert rows["設計-画面"]["steps"]["作成"] == pytest.approx(9)  # L6 ごとにも数える
     assert rows["設計-機能"]["days"] == pytest.approx(20)          # 上書きの 5 機能 × 4 日
     assert rows["基盤"]["days"] == pytest.approx(10)               # 式は規模に依らない
     assert rows["管理"]["days"] == pytest.approx(4.5)              # (15 + 20 + 10) × 0.1
@@ -134,7 +134,7 @@ def test_CLI_初期化_単金_作業日数_前提_算出_差(tmp_path, monkeypat
     t = next(x for x in est_of(root)["work_days"]["types"] if x["key"] == "設計-画面")
     assert t["per_unit"]["作成"] == 4 and list(t["per_unit"]) == estimate.STEPS
     with pytest.raises(SystemExit):
-        run(root, "days", "set", "設計-画面", "--step", "読み合わせ=1", monkeypatch=monkeypatch)   # L5 に無い名前
+        run(root, "days", "set", "設計-画面", "--step", "読み合わせ=1", monkeypatch=monkeypatch)   # L6 に無い名前
 
     assert run(root, "sizes", "set", "移行データ", "4", "--reason", "移すデータ 4 種", monkeypatch=monkeypatch) == 0
     assert run(root, "sizes", "set", "画面", "5", "--reason", "メニューが増える見込み", monkeypatch=monkeypatch) == 0
@@ -208,8 +208,8 @@ def test_K3_作業日数の無い作業の種類_前提に無い単位_WBS_と�
     assert any("「外部IF」を使う作業の種類が無い" in m for m in warns)
     assert any("フェーズ「移行」が WBS の L1" in m for m in warns)
     assert any("WBS の L1「要件定義」に当たる作業の種類が無い" in m for m in warns)
-    assert any("WBS の L5「読み合わせ」" in m for m in warns)
-    assert not any("2 回目" in m or "一括" in m for m in warns)   # 括弧書きは外す。一括（L5 に分けない行）は見ない
+    assert any("WBS の L6「読み合わせ」" in m for m in warns)
+    assert not any("2 回目" in m or "一括" in m for m in warns)   # 括弧書きは外す。一括（作業に分けない行）は見ない
 
 
 def test_K4_前提の画面数と画面一覧の件数の食い違い_フェーズゲートではエラー(tmp_path):

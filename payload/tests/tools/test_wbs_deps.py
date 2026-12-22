@@ -84,10 +84,10 @@ wbs:
     assert any("after「無い行」" in m for m in errs)
     assert any("輪になって" in m and "大日程 1.1" in m and "大日程 1.2" in m for m in errs)   # depends_on も after として読む
     # 日付の破れ: 後の行の名前・先の行の名前・なぜ先行か（人が書いた after）を出す
-    hit = next(m for m in errs if "1-1-1-1 受注 / ソース" in m and "予定の開始 2027-08-02" in m)
-    assert "1-2-1-1 マスタ / ソース" in hit and "人が書いた先行（after）" in hit and "deps --write" in hit
+    hit = next(m for m in errs if "1-1-1-1-1 受注 / ソース" in m and "予定の開始 2027-08-02" in m)
+    assert "1-1-2-1-1 マスタ / ソース" in hit and "人が書いた先行（after）" in hit and "deps --write" in hit
     # 並びの逆（Excel で後の行が上）は警告。輪の中の組は並びを言わない
-    assert any(m.startswith("「1-1-1-1 受注 / ソース」が、先に要る「1-2-1-1 マスタ / ソース」より上") for m in warns)
+    assert any(m.startswith("「1-1-1-1-1 受注 / ソース」が、先に要る「1-1-2-1-1 マスタ / ソース」より上") for m in warns)
     assert not any("大日程 1.1" in m for m in warns)
 
 
@@ -109,13 +109,13 @@ def test_原本から導く_受注の登録の実装は商品のマスタの管�
     plan = _plan(root)
     got = D.check(plan, root)
     errs = [m for lv, c, m in got if lv == "error" and c == "W5"]
-    hit = [m for m in errs if m.startswith("「3-1-1-1 受注の実装 / ソース（受注）」")]
+    hit = [m for m in errs if m.startswith("「3-1-1-1-1 受注の実装 / ソース（受注）」")]
     assert len(hit) == 1
     m = hit[0]
-    assert "「3-2-1-1 マスタの実装 / ソース（マスタ）」の予定の終了 2027-09-17" in m
+    assert "「3-1-2-1-1 マスタの実装 / ソース（マスタ）」の予定の終了 2027-09-17" in m
     assert "「受注の登録」は「商品のマスタ」を使う（機能要件のデータ「商品のマスタ」）" in m
     assert "作るのは「商品のマスタの管理」だけ" in m
-    assert any(lv == "warn" and "3-1-1-1 受注の実装" in x and "より上の行" in x for lv, _, x in got)
+    assert any(lv == "warn" and "3-1-1-1-1 受注の実装" in x and "より上の行" in x for lv, _, x in got)
     # 作り手が 2 つのデータ（売上のデータ）からは導かない。知らせだけ
     c = D.collect(plan, root)
     assert not any("売上" in e.why for e in c["edges"])
@@ -227,7 +227,7 @@ def test_wbs_plan_deps_は破れを見せ_write_で直す_spec_check_の_W5(tmp_
     assert W.main(["deps", "--root", str(root)]) == 0
 
 
-def test_番号と並びは_WBS_の_Excel_と同じ_領域ごとに_L2_をまとめる():
+def test_番号と並びは_WBS_の_Excel_と同じ_領域の段の下に作業範囲をまとめる():
     import wbs_sheet
     plan = yaml.safe_load("""
 schedule:
@@ -241,9 +241,9 @@ wbs:
 """)
     by_id, nodes, _ = D.nodes_of(plan)
     mine = [n.num for n in sorted((n for n in nodes if n.kind == "item"), key=lambda n: n.pos[1:])]
-    excel = [r["wbs"] for sh in wbs_sheet.model(plan)["sheets"] for r in sh["rows"] if r["level"] == 4]
-    assert mine == excel == ["4-1-1-1", "4-1-1-2", "4-2-1-1", "4-3-1-1"]
-    assert by_id["c"].num == "4-2-1-1" and by_id["b"].num == "4-3-1-1"
+    excel = [r["wbs"] for sh in wbs_sheet.model(plan)["sheets"] for r in sh["rows"] if r["level"] == 5]
+    assert mine == excel == ["4-1-1-1-1", "4-1-1-1-2", "4-1-2-1-1", "4-2-1-1-1"]
+    assert by_id["c"].num == "4-1-2-1-1" and by_id["b"].num == "4-2-1-1-1"
     # 領域をまたぐ先行（受注が基盤の後）は並びを見ない（並行に進む組）。同じ領域の中（受注がマスタの後）は作業範囲ごと上へ
     plan["wbs"]["items"][0]["after"] = ["b"]
     assert D.plan_fix(plan)["ops"] == [] and not [m for lv, _, m in D.check(plan) if lv == "warn"]

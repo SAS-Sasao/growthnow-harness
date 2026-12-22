@@ -144,11 +144,11 @@ def test_書くと既存の行は消さず_仮の行は設計で置き換え_二
     started = {**draft, "actual_start": "2027-08-02"}
     d2 = W.diff({"wbs": {"items": [started]}}, [new], "design")
     assert not d2["replace"] and d2["differ"]
-    # WBS の Excel の原本の形として読める（L3 = 画面・L4 = 機能・L5 = 実装の作業）
+    # WBS の Excel の原本の形として読める（L4 = 画面・L5 = 機能・L6 = 実装の作業）
     m = wbs_sheet.model(plan)
     sheet = next(sh for sh in m["sheets"] if sh["name"] == "実装")
-    l5 = [r for r in sheet["rows"] if r["level"] == 5 and r.get("L4") == "受注登録" and r.get("L3") == "受注登録（画面）"]
-    assert [r["L5"] for r in l5] == W.KIND_STEPS["実装"]["steps"]
+    l6 = [r for r in sheet["rows"] if r["level"] == 6 and r.get("L5") == "受注登録" and r.get("L4") == "受注登録（画面）"]
+    assert [r["L6"] for r in l6] == W.KIND_STEPS["実装"]["steps"]
     assert wbs_sheet.check(plan) == [] or all(c[0] != "W1" for c in wbs_sheet.check(plan))
 
 
@@ -176,7 +176,7 @@ def test_総合テストは_L3_が要件_L4_が観点で_key_は要件の_ID_か
     assert all(r["by"] == "SH-02" and r["person"] == "山田" for r in st)   # 体制にテストのチームが無ければ実装のチーム
 
 
-def test_総合テストの名前は観点と要件の_label_が先_問いの文は行の_note_から_L4_のコメントへ(tmp_path):
+def test_総合テストの名前は観点と要件の_label_が先_問いの文は行の_note_から_L5_のコメントへ(tmp_path):
     """リードの判断 2026-12-20（70-r）: 観点の問いの文（40 字前後）をそのまま L4 にすると WBS の Excel ではみ出す。"""
     files = dict(DESIGN)
     files["docs/01-requirements/04-plan/plan.yaml"] = PLAN
@@ -190,5 +190,5 @@ def test_総合テストの名前は観点と要件の_label_が先_問いの文
     plan = _plan(root)
     plan["wbs"]["items"] = [r for r in rows if r["key"].startswith("st:")]
     m = wbs_sheet.model(plan)
-    l4 = [r for sh in m["sheets"] for r in sh["rows"] if r["level"] == 4 and r.get("L4") == "誤りを登録の前に止める"]
-    assert l4 and l4[0]["L4_full"] == "誤りの注文を登録の前に止められるか"
+    l5 = [r for sh in m["sheets"] for r in sh["rows"] if r["level"] == 5 and r.get("L5") == "誤りを登録の前に止める"]
+    assert l5 and l5[0]["L5_full"] == "誤りの注文を登録の前に止められるか"

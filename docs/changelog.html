@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-4-11-の詳細">0.4.11 の詳細</a></li>
 <li><a href="#s-0-4-9-の詳細">0.4.9 の詳細</a></li>
 <li><a href="#s-0-4-8-の詳細">0.4.8 の詳細</a></li>
 <li><a href="#s-0-4-7-の詳細">0.4.7 の詳細</a></li>
@@ -215,6 +216,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.4.11</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">WBS の Excel（DOC-P02）を直した。段を L1〜L6 にし（領域を L2 にした）、日付と状況は L1 と L6 だけに持つ。段の開始の行に背景色、線表は状況ごとの色、凡例は 1 行 1 組。成果物の行に文書 ID・章の範囲・ファイルを出し、目録に無いものを検査で知らせる（下の「0.4.11 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.4.9</td>
 <td data-label="日付">2026-12-22</td>
@@ -320,6 +327,76 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-4-11-の詳細">0.4.11 の詳細</h2>
+<p>WBS の Excel へのオーナーの指摘（backlog 138）への対応である。</p>
+<p>段の対応は次のとおり。原本（<code class="nw">plan.yaml</code> の <code class="nw">wbs.items</code>）の項目は変えず、読み方と Excel の段を変えた。</p>
+<div class="tbl">
+<table class="n1 n2 n4 n5">
+<thead>
+<tr>
+<th>前の段</th>
+<th>今の段</th>
+<th>原本の項目</th>
+<th>日付・状況</th>
+<th>行の背景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1 フェーズ</td>
+<td>L1 フェーズ</td>
+<td><code class="nw">schedule</code> の一番上の段</td>
+<td>持つ（L6 のまとめ）</td>
+<td>一番濃い</td>
+</tr>
+<tr>
+<td>領域の行（番号なし）</td>
+<td>L2 領域</td>
+<td><code class="nw">area</code></td>
+<td>空欄</td>
+<td>薄い</td>
+</tr>
+<tr>
+<td>L2 作業範囲</td>
+<td>L3 作業範囲</td>
+<td><code class="nw">scope</code></td>
+<td>空欄</td>
+<td>さらに薄い</td>
+</tr>
+<tr>
+<td>L3 タスク</td>
+<td>L4 タスク</td>
+<td><code class="nw">task</code></td>
+<td>空欄</td>
+<td>一番薄い</td>
+</tr>
+<tr>
+<td>L4 成果物</td>
+<td>L5 成果物</td>
+<td><code class="nw">deliverable</code>・<code class="nw">doc</code>・<code class="nw">parts</code></td>
+<td>空欄</td>
+<td>L4 と同じ</td>
+</tr>
+<tr>
+<td>L5 作業</td>
+<td>L6 作業の段</td>
+<td><code class="nw">steps</code></td>
+<td>持つ</td>
+<td>L4 と同じ</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>WBS 番号は段が 1 つ増える（領域の分。例: 前の「4-2-1-3」は「4-1-2-1-3」の形になる）。人が番号で指していた所は読み替える</li>
+<li>原本は書き直さなくてよい。任意の項目 <code class="nw">doc</code>（文書の目録の ID）と <code class="nw">parts</code>（章の範囲）を足した。無ければ <code class="nw">key</code>（<code class="nw">{工程}:{文書 ID}#{章の範囲}</code>）か <code class="nw">deliverable</code> の名前から引く。移し替えの道具は無い（要らない）</li>
+<li>L5 の文書の行は「DOC-R01 業務要件定義書 1〜3 章」のように出る。章の名前とファイルの置き場所はセルのコメントに、文書 ID・章・ファイルは「WBS 番号の一覧」の列に出る</li>
+<li>線表は上の段が予定（淡い色）、下の段が実績（濃い色）で、色は状況（未着手・作業中・レビュー中・完了・保留）で変える。橙は保留だけになった（終わらずに予定を過ぎた日は薄い赤に変えた）</li>
+<li>spec_check に W7（文書 ID・章が目録に無い）・W8（廃止の文書の行）・W9（作成が終わったのに生成したファイルが無い）を足した。優先度はどれも中</li>
+<li>前の書き方の「業務要件定義書（受注の章）」のような行は、章に当たらないので W7 が出る。試しの案件の原本では 14 件出た。<code class="nw">doc</code> と <code class="nw">parts</code> を書くと消える</li>
+<li>案件ごとのテーラリング（作らない文書の指定。backlog 140）は、まだ W8 で読まない</li>
+<li>画像は LibreOffice で作って見た。Excel の本物では確かめていない</li>
+</ul>
 <h2 id="s-0-4-9-の詳細">0.4.9 の詳細</h2>
 <p>線どうしの重なりの検査（<code class="nw">render_slides.line_overlaps</code>）は、クラウドの構成図の枚だけを見ていた。業務フローは、同じ手順から出る線を途中まで重ねるのが正しい描き方のため、重なり方を分けて見る。</p>
 <div class="tbl stack">

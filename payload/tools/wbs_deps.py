@@ -20,14 +20,14 @@
    名前は「（…）」と末尾の「のマスタ」「マスタ」「のデータ」「データ」を除いて突き合わせる。作り手は設計の CRUD にあればそれだけ、
    無ければ機能要件から。作り手が 2 つ以上なら導かない。機能 → 行は wbs_plan が作った impl:FN-… の行。それが無い機能だけ、
    実装のフェーズの人の行のうち作業範囲が機能の業務と同じもの（無ければ頭が当たるもの）。両方を受け持つ行と、wbs_plan が作った
-   同じ L3 の行どうしは見ない
+   同じ L4 の行どうしは見ない
 5. テストの段（単体 → 結合 → 総合）: wbs_plan が作った結合テストの行（it:）は同じ作業範囲の実装の行（impl:。単体テストの実施まで）の後、
    総合テストの行（st:）は同じ作業範囲の結合テストの行の後（無ければ全部の結合テストの後）
-6. 行の中の作業（L5）の順: 作成 → 内部レビュー → 内部指摘の修正 → 客先レビュー → 客先指摘の修正（wbs.steps と、wbs_plan の工程ごとの並び）
+6. 行の中の作業（L6）の順: 作成 → 内部レビュー → 内部指摘の修正 → 客先レビュー → 客先指摘の修正（wbs.steps と、wbs_plan の工程ごとの並び）
 
 確かめ（spec_check の W5）:
 - エラー: 先行の予定の終了 > 後続の予定の開始（同じ日はよい）・前後関係の輪・after の ID が無い・同じ key の行が 2 つ・
-  L5 の作業の並びが逆・前の作業の予定の終了 > 次の作業の予定の開始（作業ごとに日付を書いた行）
+  L6 の作業の並びが逆・前の作業の予定の終了 > 次の作業の予定の開始（作業ごとに日付を書いた行）
 - 警告: 後続の行が先行の行より上にある（WBS の Excel の並び。wbs.items は Excel と同じ組み分けで同じ領域の中だけ、schedule は書いた順）
 
 直し（wbs_plan.py deps --write。from-design・from-requirements の --write の後にも自動で回し、作った行を最初から矛盾なく置く）:
@@ -111,13 +111,13 @@ def has_step_dates(it: dict) -> bool:
 
 
 def path_of(it: dict) -> tuple[str, str, str]:
-    """WBS の Excel の組み分け（wbs_sheet.model と同じ）: 領域 → L2 作業範囲 → L3 タスク。"""
+    """WBS の Excel の組み分け（wbs_sheet.model と同じ）: L2 領域 → L3 作業範囲 → L4 タスク。"""
     return s(it.get("area")), s(it.get("scope")), s(it.get("task"))
 
 
 def tree_keys(items: list[dict], phases) -> dict[int, tuple]:
-    """wbs.items の添字 → (フェーズ番号, 領域の位置, 領域の中の L2 の位置, L3 の位置, L4 の位置)。どれも親の中で初めて出た順
-    （WBS の Excel の行の順。領域は段ではないが、Excel は領域ごとに L2 をまとめる）。"""
+    """wbs.items の添字 → (フェーズ番号, L2 領域の位置, L3 作業範囲の位置, L4 タスクの位置, L5 成果物の位置)。どれも親の中で初めて出た順
+    （WBS の Excel の行の順）。"""
     out: dict[int, tuple] = {}
     seen: dict[tuple, dict] = {}
     for i, it in enumerate(items):
@@ -176,15 +176,8 @@ def nodes_of(plan: dict) -> tuple[dict[str, Node], list[Node], list[str]]:
 
 
 def number_items(items: list, pos: dict[int, tuple]) -> dict[int, str]:
-    """WBS の Excel の番号（「4-2-1-3」の形。wbs_sheet.number と同じ数え方: L2 は領域をまたいで通しで数える）。"""
-    l2s: dict[str, set] = {}
-    for p in pos.values():
-        l2s.setdefault(p[0], set()).add((p[1], p[2]))
-    out: dict[int, str] = {}
-    for i, (ph, a, b, c, d) in pos.items():
-        n2 = sorted(l2s[ph]).index((a, b)) + 1
-        out[i] = f"{ph}-{n2}-{c + 1}-{d + 1}"
-    return out
+    """WBS の Excel の L5（成果物）の番号（「4-2-1-1-3」の形。wbs_sheet.number と同じ数え方）。"""
+    return {i: "-".join([str(ph)] + [str(n + 1) for n in rest]) for i, (ph, *rest) in pos.items()}
 
 
 # ---------------------------------------------------------------- 前後関係
@@ -349,7 +342,9 @@ def same_scope(p: Node, q: Node) -> bool:
 
 
 def doc_of(it: dict, docs: list[tuple[str, str]]) -> str:
-    """行の成果物 → 文書の ID（ID そのもの・名前・「名前（…）」。長い名前が先）。当たらなければ空。"""
+    """行の成果物 → 文書の ID（行の doc・ID そのもの・名前・「名前（…）」。長い名前が先）。当たらなければ空。"""
+    if any(s(it.get("doc")) == did for did, _ in docs):
+        return s(it.get("doc"))
     d = s(it.get("deliverable"))
     if not d:
         return ""

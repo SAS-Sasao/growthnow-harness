@@ -106,5 +106,23 @@ def test_原本にソースの行が写っていれば知らせ_原本は_meta_�
     assert "LG2" not in capsys.readouterr().err
     doc["items"][0]["note"] = "元の行は 05  ORD-PRICE       PIC 9(7). である"
     path.write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
-    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--write"]) == 0
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--write"]) == 2
     assert "cpy/ORDREC.cpy 5 行と同じ" in capsys.readouterr().err
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--check"]) == 2
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--coverage"]) == 2
+
+
+def test_日本語の注記の丸写しも知らせる_言い換えた文は通る(tmp_path, capsys):
+    root, src = project(tmp_path)
+    (src / "cbl/NOTE.cbl").write_text("      * 受注金額が一定の額を超えたら値引きする\n"
+                                      "           DISPLAY X.            *> 在庫が足りないときは引き当てない\n", encoding="cp932")
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--write"]) == 0
+    spec = root / "docs/01-requirements/00-input/legacy-spec.yaml"
+    spec.write_text("items:\n  - {id: LS-001, statement: 金額が大きい受注は値引く}\n", encoding="utf-8")
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--check"]) == 0
+    capsys.readouterr()
+    spec.write_text("items:\n  - {id: LS-001, statement: 受注金額が一定の額を超えたら値引きする}\n"
+                    "  - {id: LS-002, statement: 在庫が足りないときは引き当てない}\n", encoding="utf-8")
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--check"]) == 2
+    err = capsys.readouterr().err
+    assert "LS-001" in err and "cbl/NOTE.cbl 1 行と同じ" in err and "cbl/NOTE.cbl 2 行と同じ" in err

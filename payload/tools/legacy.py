@@ -17,6 +17,12 @@ import tailor
 
 ASSETS = "docs/01-requirements/00-input/legacy-assets.yaml"
 SPEC = "docs/01-requirements/00-input/legacy-spec.yaml"
+# マイグレの担当が書く原本（policy.json の legacy-analyst・migration-mapper の書ける場所）。写しの確かめの対象
+DOCS = (ASSETS, SPEC, "docs/01-requirements/04-plan/compare-policy.yaml", "docs/00-project/legacy-changes.yaml",
+        "docs/00-project/migration-results.yaml", "docs/01-requirements/03-system/traceability.yaml",
+        "docs/01-requirements/03-system/fit-gap.yaml", "docs/02-design/08-migration/incompatibilities.yaml",
+        "docs/02-design/08-migration/conversion.yaml", "docs/01-requirements/shared/candidates/legacy-analyst.yaml",
+        "docs/01-requirements/shared/candidates/migration-mapper.yaml")
 # ソースの行の形。日本語の文には出ない並びだけを大文字で見る
 CODE_SHAPES = [re.compile(p, re.M) for p in (
     r"\b(?:MOVE|ADD|SUBTRACT)\s+\S+\s+(?:TO|FROM)\s+[A-Z]",

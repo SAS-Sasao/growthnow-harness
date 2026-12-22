@@ -38,6 +38,8 @@ model: opus
 
 段 1 の始めにリードが `uv run python tools/legacy_scan.py --source {現行資産のパス} --write` を回す（AI を使わない）。数えた結果（足りない資産・どこからも呼ばれない資産）を人に見せる。作り直しても人の書いた項目は残る。
 
+**段 1 と段 2 の終わりにもリードが回す**。段 1 は `uv run python tools/legacy_scan.py --source {現行資産のパス} --check`、段 2 は `--coverage --write`（写しの確かめを含む）。終わりの値 2 は原本にソースの行か注記が写っている。担当に直させて回し直し、0 になるまで段を終えない。
+
 ## 2. モードと段
 
 | モード | 回す段 |
@@ -60,8 +62,8 @@ model: opus
 | 段 | 担当 | 段の終わりに見ること | 道具 |
 |---|---|---|---|
 | 0 調査と方式の材料 | legacy-analyst | まとまりごとに方式の候補と根拠がある。人が方式を確定し `scopes` と決定の記録にある | `legacy_scan.py`・`legacy-assets.yaml` の survey・data |
-| 1 現行資産の解析 | legacy-analyst | 全行に業務の名前か unknown がある。ソースの本文を写していない（spec_check の LG1・LG2 が 0 件） | `legacy_scan.py`（数える）→ 担当が業務の名前と移す／移さないの案 |
-| 2 現行仕様の復元 | legacy-analyst（業務の順に 1 人ずつ。同じファイルに足す） | 対象の資産の全部に復元の行か復元しない理由がある。各文に根拠（spec_check の LG3・LG4 が 0 件）。復元していない所の率を PR に書く | `legacy-spec.yaml` → `legacy_scan.py --coverage --write`（率） |
+| 1 現行資産の解析 | legacy-analyst | 全行に業務の名前か unknown がある。ソースの本文を写していない（spec_check の LG1・LG2 が 0 件・`--check` の終わりの値が 0） | `legacy_scan.py`（数える）→ 担当が業務の名前と移す／移さないの案 |
+| 2 現行仕様の復元 | legacy-analyst（業務の順に 1 人ずつ。同じファイルに足す） | 対象の資産の全部に復元の行か復元しない理由がある。各文に根拠（spec_check の LG3・LG4 が 0 件）。`--coverage` の終わりの値が 0。復元していない所の率を PR に書く | `legacy-spec.yaml` → `legacy_scan.py --coverage --write`（率） |
 | 3 TM・踏襲の材料 | migration-mapper・legacy-analyst | 現行の機能の全部に対応の行がある。区分の空きは要件定義の残りとして見せる | 未実装（ステップ 4。現新比較方針は 7） |
 | 4 非互換と変換の材料 | migration-mapper | 対象の資産の全部に非互換の有無がある。直し方の空きは設計の残りとして見せる | 未実装（ステップ 5） |
 | 5 照合の旧の側の材料 | migration-mapper | 移すまとまりの全部に、旧の側の抜き出し方と合計・キーの取り方がある | 未実装（ステップ 6） |

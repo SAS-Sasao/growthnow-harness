@@ -4,15 +4,17 @@
   python tools/legacy_scan.py --source 現行資産のパス            # 数えた結果を表示するだけ
   python tools/legacy_scan.py --source 現行資産のパス --write    # docs/01-requirements/00-input/legacy-assets.yaml に書く
   python tools/legacy_scan.py --source 現行資産のパス --coverage [--write]   # 現行仕様書の根拠の行が覆っていない率
+  python tools/legacy_scan.py --source 現行資産のパス --check              # 原本に一式の写しが無いかだけを確かめる
 
 - 資産の種類（プログラム・JCL・画面・コピー句・DDL・データ・文書・その他）・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS の
   LINK・XCTL・MAP、JCL の EXEC PGM・PROC）・どこからも呼ばれない資産の印・呼ばれているのに一式に無い資産の行を出す
 - 人と担当が書いた項目（業務の名前・移す／移さない・理由・備考）は、作り直しても残す。行は消さない
-- ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）。原本の文にソースの行がそのまま入っていたら、知らせる（LG2 の一式との突き合わせ）
+- ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）。原本の文にソースの行や日本語の注記がそのまま入っていたら、
+  知らせて終わりの値 2 にする（LG2 の一式との突き合わせ。どの使い方でも回る）
 - 呼び先は名前で追うので、変数で呼ぶ CALL（動的な呼び出し）は追えない。その資産には備考に印を付ける
 - --coverage は、復元の対象の資産ごとに、注記と空の行を除いた行のうち、現行仕様書の根拠の行の範囲に入らない行の率を出す
   （--write で legacy-coverage.yaml に書く。復元しない理由のある資産は分母から外す）
-- 終わりの値: 0 = 作った / 1 = 一式のパスが使えない（tools/mig_entry.py と同じ確かめ）
+- 終わりの値: 0 = 済んだ / 1 = 一式のパスが使えない（tools/mig_entry.py と同じ確かめ） / 2 = 原本に写しがある（直してから回し直す）
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ import datetime
 import pathlib
 import re
 import sys
+import unicodedata
 
 import yaml
 
@@ -31,6 +34,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = legacy.ASSETS
 RENDERS = [{"doc": "DOC-R14", "part": p} for p in ("1", "2", "3")]
 MIN_COPY = 20   # これより短い行は、たまたま同じ語の並びになるので突き合わせない
+MIN_JA = 12   # 日本語の注記は、空白を除いてこの字数から突き合わせる
+JA = re.compile(r"[ぁ-んァ-ヶ一-龠々]")
+# 注記の印の後ろ（固定の欄の COBOL の 7 桁目、JCL の //*、*>、//、--、/*、続きの *、VB の ' と REM、行の途中の印）
+COMMENTS = [re.compile(p, re.I) for p in (
+    r"^[0-9 ]{6}[*/](.*)$", r"^\s*(?://\*|\*>|//|--|/\*|\*|'|REM\s)(.*)$", r"(?:\*>|--|//|/\*)(.*)$")]
 COVERAGE = "docs/01-requirements/00-input/legacy-coverage.yaml"
 
 EXT_TYPES = {
@@ -261,30 +269,62 @@ def overall(rows: list[dict]) -> int | None:
     return round(100 * (total - sum(r["covered"] for r in rows)) / total) if total else None
 
 
+def squeeze(t: str) -> str:
+    return " ".join(t.split())
+
+
+def flat(t: str) -> str:
+    """日本語の突き合わせ用（全角と半角をそろえて空白を除く）。"""
+    return "".join(unicodedata.normalize("NFKC", t).split())
+
+
+def comment_body(line: str) -> str:
+    """その行の注記の本文。注記でなければ空。"""
+    for p in COMMENTS:
+        m = p.search(line)
+        if m:
+            body = re.sub(r"\s{2,}[A-Z0-9-]{1,8}\s*$", "", m.group(1))   # 固定の欄の 73 桁目からの識別の欄
+            return body.strip().strip("*=-#/ 　").strip()
+    return ""
+
+
 def copied(source: pathlib.Path, docs: dict[str, dict]) -> list[str]:
-    """原本の文に、ソースの行（空白をそろえて MIN_COPY 字以上）がそのまま入っている所。[「原本の場所: 資産のファイル 行」]。"""
-    squeeze = lambda t: " ".join(t.split())
+    """原本の文に、一式の行がそのまま入っている所。[「原本の場所: 資産のファイル 行」]。
+
+    行は空白をそろえて MIN_COPY 字以上を見る。日本語の注記は、注記の印を除いた本文を MIN_JA 字以上で見る。
+    """
     lines: dict[str, str] = {}
+    notes: dict[str, str] = {}
     for p in sorted(x for x in pathlib.Path(source).rglob("*") if x.is_file()):
         if b"\0" in p.read_bytes()[:4096] or EXT_TYPES.get(p.suffix.lower()) in ("文書", "データ"):
             continue
         for n, ln in enumerate(read_text(p).splitlines(), 1):
+            at = f"{p.relative_to(source).as_posix()} {n} 行"
             if len(squeeze(ln)) >= MIN_COPY:
-                lines.setdefault(squeeze(ln), f"{p.relative_to(source).as_posix()} {n} 行")
+                lines.setdefault(squeeze(ln), at)
+            body = comment_body(ln)
+            if JA.search(body) and len(flat(body)) >= MIN_JA:
+                notes.setdefault(flat(body), at)
+            elif len(squeeze(body)) >= MIN_COPY:
+                lines.setdefault(squeeze(body), at)
     out = []
     for rel, doc in docs.items():
         for where, text in legacy.walk(doc):
-            t = squeeze(text)
+            t, f = squeeze(text), flat(text)
             hit = next((at for ln, at in lines.items() if ln in t), None) if len(t) >= MIN_COPY else None
+            if not hit and len(f) >= MIN_JA:
+                hit = next((at for ln, at in notes.items() if ln in f), None)
             if hit:
                 out.append(f"{rel} の {where}: {hit}と同じ")
     return out
 
 
-def report_copied(root: pathlib.Path, source: pathlib.Path) -> None:
-    hits = copied(source, {rel: legacy.load(root, rel) for rel in (legacy.ASSETS, legacy.SPEC)})
+def report_copied(root: pathlib.Path, source: pathlib.Path) -> int:
+    """写しを標準エラーに出し、終わりの値（0 = 無い / 2 = ある）を返す。"""
+    hits = copied(source, {rel: legacy.load(root, rel) for rel in legacy.DOCS})
     for h in hits:
         print(f"legacy_scan: LG2 ソースの行が写っている。{h}", file=sys.stderr)
+    return 2 if hits else 0
 
 
 def run_coverage(root: pathlib.Path, source: pathlib.Path, write: bool) -> int:
@@ -299,7 +339,7 @@ def run_coverage(root: pathlib.Path, source: pathlib.Path, write: bool) -> int:
             print(f"- {r['asset']} {r['name']}: 一式にファイルが無い")
         else:
             print(f"- {r['asset']} {r['name']}: {r['uncovered_rate']}%（{r['total']} 行のうち {r['total'] - r['covered']} 行）")
-    report_copied(root, source)
+    code = report_copied(root, source)
     if write:
         path = root / COVERAGE
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -307,7 +347,7 @@ def run_coverage(root: pathlib.Path, source: pathlib.Path, write: bool) -> int:
                         "renders_to": [{"doc": "DOC-R05", "part": "5"}]}, "items": rows}
         path.write_text("# tools/legacy_scan.py --coverage が書く。手で直さない\n" + yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
         print(f"legacy_scan: {COVERAGE} に書いた")
-    return 0
+    return code
 
 
 HEADER = """# 現行資産一覧（DOC-R14）の原本。items の file・lines・calls・called_by・unused・missing・auto_note は
@@ -340,6 +380,7 @@ def main(argv=None) -> int:
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--source", required=True, help="現行資産を置いたディレクトリ（案件のリポジトリの外）")
     ap.add_argument("--coverage", action="store_true", help="現行仕様書の根拠の行が覆っていない率を出す")
+    ap.add_argument("--check", action="store_true", help="原本に一式の写しが無いかだけを確かめる（何も書かない）")
     ap.add_argument("--write", action="store_true", help=f"{OUT}（--coverage では {COVERAGE}）に書く")
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
@@ -348,6 +389,10 @@ def main(argv=None) -> int:
         for w in why:
             print(f"legacy_scan: {w}", file=sys.stderr)
         return 1
+    if a.check:
+        code = report_copied(root, pathlib.Path(a.source).expanduser())
+        print("legacy_scan: 原本に写しは無い" if not code else "legacy_scan: 原本に写しがある。業務の言葉の文に直す")
+        return code
     if a.coverage:
         return run_coverage(root, pathlib.Path(a.source).expanduser(), a.write)
     found = scan(pathlib.Path(a.source).expanduser())
@@ -362,11 +407,11 @@ def main(argv=None) -> int:
     doc["meta"]["scanned_on"] = datetime.date.today().isoformat()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(dump(doc), encoding="utf-8")
-    report_copied(root, pathlib.Path(a.source).expanduser())
+    code = report_copied(root, pathlib.Path(a.source).expanduser())
     print(f"legacy_scan: {OUT} に {len(doc['items'])} 行を書いた")
     if gone:
         print(f"legacy_scan: 今回の一式に無い行が {len(gone)} 件ある（消していない）: {' '.join(gone)}")
-    return 0
+    return code
 
 
 if __name__ == "__main__":

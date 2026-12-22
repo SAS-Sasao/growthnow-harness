@@ -515,7 +515,7 @@ def test_データ移行が無なら移行計画書は切り替えの章だけ�
     assert render.check(root, out) == []
 
 
-def test_フェーズ完了台帳は原本から_Excel_と_HTML_を作る(tmp_path):
+def test_フェーズ完了台帳と移行手順書は原本から_Excel_と_HTML_を作る(tmp_path):
     openpyxl = pytest.importorskip("openpyxl")
     root = make(tmp_path, {
         "docs/00-project/phases.yaml": """
@@ -525,9 +525,28 @@ def test_フェーズ完了台帳は原本から_Excel_と_HTML_を作る(tmp_pa
             conditions:
               - {id: PH-2-C1, phase: PH-2, text: 未回答の問合せが無い, result: 満たさない, evidence: 3 件}
             """,
+        "docs/01-requirements/04-plan/migration-runbook.yaml": """
+            meta: {title: 移行手順書}
+            rules: [判断は移行の責任者が行う]
+            steps:
+              - {id: MS-01, stage: 作業, content: マスタを移す, plan_start: "2028-01-09 08:00", plan_end: "2028-01-09 12:00"}
+              - {id: MS-02, stage: 判断, content: 続けるか判断する, plan_start: "2028-01-09 12:00", plan_end: "2028-01-09 12:30", mark: 判定の時刻}
+            rollback:
+              - {id: MR-01, content: つなぎ先を戻す}
+            contacts:
+              - {role: 移行の責任者, means: 電話}
+            """,
     })
     out = tmp_path / "out"
     render.render(root, out, today="2027-05-28")
     assert openpyxl.load_workbook(one(out, "DOC-P16", "xlsx")).sheetnames[1] == "1.フェーズ"
     p16 = one(out, "DOC-P16", "html").read_text(encoding="utf-8")
     assert "未回答の問合せ" in p16 and "open_inquiries" not in p16 and "業務の区分" not in p16
+    wb = openpyxl.load_workbook(one(out, "DOC-P06", "xlsx"))
+    assert wb.sheetnames[1:3] == ["1.タイムチャート", "2.手順"]
+    p06 = one(out, "DOC-P06", "html").read_text(encoding="utf-8")
+    for word in ("作業のルール", "判定の時刻と戻る期限", "切り戻しの手順", "連絡の手段", "前提の手順"):
+        assert word in p06
+    assert "plan_start" not in re.sub(r"<[^>]+>", " ", p06)
+    marked = p06[p06.index('<h2 id="p3">'):p06.index('<h2 id="p4">')]
+    assert "続けるか判断する" in marked and "マスタを移す" not in marked      # 目印のある手順だけ

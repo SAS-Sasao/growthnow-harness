@@ -15,6 +15,9 @@ lists:
   inquiry_answer_by: {label: 回答する側, values: [内部, 顧客]}   # 内部があると問合せ一覧の Excel が顧客回答・内部回答のシートに分かれる
   phase_state: {label: フェーズの状態, values: [未着手, 実施中, 承認待ち, 承認済]}   # フェーズ完了台帳（tools/phase_close.py）
   condition_result: {label: 完了の条件の結果, values: [満たす, 満たさない, 未確認, 対象外]}
+  runbook_side: {label: 手順の区分, values: [新, 旧, 共通]}   # 移行手順書（tools/runbook_sheet.py）
+  runbook_result: {label: 手順の結果, values: [済, 中断, 切り戻し]}
+  runbook_mark: {label: 手順の目印, values: [判定の時刻, 戻る期限, 判定の時刻と戻る期限]}
   level3: {label: 高・中・低, values: [高, 中, 低]}
   risk_kind: {label: 課題・リスクの別, values: [リスク, 課題]}
   issue_class: {label: 課題分類（デジタル庁の様式）, values: [1. 問題, 2. リスク]}
@@ -56,4 +59,8 @@ checks:
   - {file: glossary.yaml, key: items, field: status, list: glossary_status}
   - {file: decisions.yaml, key: items, field: area, list: decision_area}
   - {file: phases.yaml, key: phases, field: status, list: phase_state}
+  - {file: migration-runbook.yaml, key: steps, field: side, list: runbook_side}
+  - {file: migration-runbook.yaml, key: steps, field: result, list: runbook_result}
+  - {file: migration-runbook.yaml, key: steps, field: mark, list: runbook_mark}
+  - {file: migration-runbook.yaml, key: rollback, field: result, list: runbook_result}
   - {file: phases.yaml, key: conditions, field: result, list: condition_result}

@@ -113,6 +113,35 @@ conditions:
   # result は 満たす / 満たさない / 未確認 / 対象外
 ```
 
+## migration-runbook.yaml（移行手順書 DOC-P06。`docs/01-requirements/04-plan/`）
+
+全種別で作る（初期データの投入・本番の切り替え・リリースの手順）。`tools/runbook_sheet.py init` が移行計画の切り替え（`cutover`）と切り戻し（`fallback`）から下書きを起こす（移行計画が無ければ手で書く）。Excel の「タイムチャート」と「手順」は同じ行から作る。当日の実績の時刻と結果は Excel の「手順」のシートに書く（原本への取り込みは無い。作り直すと消えるので、残すなら原本の `actual_start`・`actual_end`・`result` に書き写す）。
+
+```yaml
+meta: {title: 移行手順書, renders_to: [{doc: DOC-P06, part: "1"}, {doc: DOC-P06, part: "2"}, {doc: DOC-P06, part: "3"}, {doc: DOC-P06, part: "4"}, {doc: DOC-P06, part: "5"}]}
+step_minutes: 30             # 線表の 1 升の分（15 / 30 / 60）
+rules: [判断は移行の責任者が行う, 作業の始めと終わりをチャットに書く]   # 作業のルール（連絡・判断・記録）
+steps:
+  - id: MS-01
+    stage: 作業              # 段
+    side: 共通               # 新 / 旧 / 共通
+    content: 取り込みのジョブを流す（コマンド・画面まで具体的に）
+    who: [SH-18]
+    needs: []                # 前提の手順 ID
+    plan_start: "2028-01-09 08:00"   # "YYYY-MM-DD HH:MM"
+    plan_end: "2028-01-09 12:00"
+    actual_start: ""
+    actual_end: ""
+    success: 件数の差が 0    # 成功の条件
+    check: 取り込みの件数の一覧を見る   # 確かめ方（見る所）
+    on_fail: MR-01           # 失敗のときの対応（切り戻しの手順 ID）
+    result: ""               # 済 / 中断 / 切り戻し
+    mark: ""                 # 判定の時刻 / 戻る期限 / 判定の時刻と戻る期限
+rollback: []                 # 切り戻しの手順（steps と同じ欄）
+contacts:
+  - {who: [SH-16], role: 移行の責任者, means: 電話}
+```
+
 ## intake.yaml（入力の整理表）
 
 RFP 以外の入力（議事録・チケット・チャット・既存の資料）を、1 件 1 行に分けて種類を付ける。要望になったものは requests.yaml へ、決まったことは決定の記録へ、聞くことは問合せの候補へ回す。

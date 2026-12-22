@@ -1,0 +1,99 @@
+"""tools/runbook_sheet.py（移行手順書の原本の下書きと、時刻の線表・手順の Excel）。"""
+import datetime as dt
+import pathlib
+import textwrap
+
+import pytest
+import yaml
+
+import runbook_sheet as R
+import wbs_sheet as W
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+PLAN = """
+    meta: {title: 移行計画}
+    cutover:
+      policy: 判断の時刻に続けるか戻すかを決める
+      steps:
+        - {at: "2027-12-25 09:00", what: マスタを移す, who: [SH-18]}
+        - {at: "2028-01-09 08:00", what: 取り込む, who: [SH-18]}
+        - {at: "2028-01-09 20:00", what: 突き合わせて判断する, who: [SH-16], judge: true, criteria: 差 0}
+        - {at: "2028-01-10 15:00", what: 稼働の判断, who: [SH-16], judge: true, criteria: 承認がある}
+    fallback:
+      policy: 基準を満たさなければ戻す
+      deadline: "2028-01-10 15:00（稼働の判断）"
+      steps:
+        - {step: 戻すと決める, who: [SH-16], what: 知らせる, within: 30 分}
+    team:
+      roles:
+        - {role: 移行の責任者, who: [SH-16]}
+"""
+
+
+def make(tmp: pathlib.Path) -> dict:
+    p = tmp / R.PLAN
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(textwrap.dedent(PLAN).lstrip(), encoding="utf-8")
+    assert R.init(tmp, False) == 0
+    return yaml.safe_load((tmp / R.FILE).read_text(encoding="utf-8"))
+
+
+def doc_entry() -> dict:
+    return next(x for x in yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))["documents"] if x["id"] == "DOC-P06")
+
+
+def build(tmp, doc) -> "object":
+    openpyxl = pytest.importorskip("openpyxl")
+    out = tmp / "p06.xlsx"
+    assert R.build({"migration-runbook": doc}, doc_entry(), out, "2028-01-01", "v1案", "試し") == []
+    return openpyxl.load_workbook(out)
+
+
+def test_下書きは切り替えと切り戻しから起こし_ある原本は書き換えない(tmp_path, capsys):
+    doc = make(tmp_path)
+    s = doc["steps"]
+    assert [r["id"] for r in s] == ["MS-01", "MS-02", "MS-03", "MS-04"] and [r["id"] for r in doc["rollback"]] == ["MR-01"]
+    assert s[0]["plan_end"] == "2027-12-25 10:00" and s[1]["plan_end"] == "2028-01-09 20:00"    # 日をまたぐ次は 1 時間
+    assert s[2]["mark"] == "判定の時刻" and s[3]["mark"] == "判定の時刻と戻る期限" and s[2]["on_fail"] == "MR-01"
+    assert doc["rollback"][0]["content"] == "戻すと決める：知らせる（30 分）"
+    text = (tmp_path / R.FILE).read_text(encoding="utf-8")
+    assert R.init(tmp_path, False) == 0 and (tmp_path / R.FILE).read_text(encoding="utf-8") == text
+    assert "すでにある" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("unit,per_hour", [(15, 4), (30, 2), (60, 1)])
+def test_升は予定のある日だけを_単位の分で並べる(tmp_path, unit, per_hour):
+    doc = make(tmp_path)
+    times = R.slots(R.rows_of(doc), unit)
+    assert sorted({t.date() for t in times}) == [dt.date(2027, 12, 25), dt.date(2028, 1, 9), dt.date(2028, 1, 10)]
+    first = [t for t in times if t.date() == dt.date(2027, 12, 25)]
+    assert first[0] == dt.datetime(2027, 12, 25, 8, 0) and len(first) == 5 * per_hour   # 1 時間前から終わりの 3 時間後まで
+    assert all((b - a) == dt.timedelta(minutes=unit) for a, b in zip(first, first[1:]))
+
+
+def test_Excel_は_2_シート_実績は手順の表を読み_目印の線を引く(tmp_path):
+    doc = make(tmp_path)
+    wb = build(tmp_path, doc)
+    assert wb.sheetnames[:3] == ["表紙", "1.タイムチャート", "2.手順"]
+    ws, sw = wb["1.タイムチャート"], wb["2.手順"]
+    assert [sw.cell(row=4, column=c).value for c in (1, 4, 9, 14)] == ["手順 ID", "内容", "実績の開始", "結果"]
+    assert sw.cell(row=5, column=7).value == dt.datetime(2027, 12, 25, 9, 0) and sw.cell(row=5, column=9).value is None
+    # (a) の実績の欄は (b) を読む式（人は (b) にだけ書く）。条件付き書式はその欄を読む
+    assert ws.cell(row=R.FIRST, column=6).value == "=IF('2.手順'!I5=\"\",\"\",'2.手順'!I5)"
+    assert ws.cell(row=R.FIRST + 4, column=1).value == "MR-01"
+    rules = [r.formula[0] for cf in ws.conditional_formatting for r in cf.rules]
+    assert any(f"ISNUMBER($F{R.FIRST})" in f for f in rules) and any("NOW()" in f for f in rules)
+    cols = {ws.cell(row=R.DT_ROW, column=c).value: c for c in range(R.G0, ws.max_column + 1)}
+    judge, dead = cols[dt.datetime(2028, 1, 9, 20, 0)], cols[dt.datetime(2028, 1, 10, 15, 0)]
+    assert ws.cell(row=R.FIRST + 2, column=judge).value == "◆" and ws.cell(row=R.FIRST, column=judge).border.left.style == "medium"
+    assert ws.cell(row=R.FIRST, column=dead).border.left.style == "thick"
+    assert ws.cell(row=R.HEAD, column=judge).value == "00" and ws.column_dimensions["D"].hidden
+
+
+def test_条件の式は分の升で終了の時刻を含まない():
+    plan, act, late, over = W.timeline_exprs("H$5", "$D9", "$E9", "$F9", "$G9", 30)
+    assert plan == "AND(ISNUMBER($D9),ISNUMBER($E9),H$5<$E9-1/86400,(H$5+30/1440)>$D9+1/86400)"
+    assert "NOW()" in act and "H$5>=$E9" in late and "TODAY()" not in over
+    day = W.timeline_exprs("H$7", "$D9", "$E9", "$F9", "$G9")   # WBS（日の升）は今のまま
+    assert day[0] == "AND(ISNUMBER($D9),ISNUMBER($E9),H$7>=$D9,H$7<=$E9)"

@@ -78,7 +78,7 @@ TITLES = {
     "plan.yaml": "PJ 計画", "risks.yaml": "課題・リスク管理表", "estimate.yaml": "見積もり", "functions.yaml": "機能一覧",
     "screens.yaml": "画面一覧", "batches.yaml": "バッチ一覧", "reports.yaml": "帳票一覧", "interfaces.yaml": "外部 IF 一覧",
     "crud.yaml": "CRUD マトリックス", "modules.yaml": "モジュール構成", "decisions.yaml": "決定の記録",
-    "phases.yaml": "フェーズ完了台帳",
+    "phases.yaml": "フェーズ完了台帳", "migration-runbook.yaml": "移行手順書",
 }
 render_forms.YAML_TITLES.update(TITLES)   # 文の中の「…yaml」を文書の中の名前に置き換える（人が読む面に YAML を出さない）
 # 項目名の日本語の見出し（無いものはキーのまま出す）
@@ -137,6 +137,13 @@ FILE_LABELS["phases.yaml"] = {
     "open_inquiries": "未回答の問合せ", "open_issues": "残る課題", "baseline_on": "基準を取った日", "baseline_commit": "基準のコミット",
     "report": "報告", "approve_reason": "条件を満たさずに承認した理由", "check": "確かめる対象", "text": "条件",
     "result": "結果", "evidence": "根拠",
+}
+# 移行手順書（tools/runbook_sheet.py）
+FILE_LABELS["migration-runbook.yaml"] = {
+    "rules": "作業のルール", "steps": "手順", "rollback": "切り戻しの手順", "contacts": "連絡先", "id": "手順 ID", "stage": "段",
+    "side": "区分", "content": "内容", "who": "担当", "needs": "前提の手順", "plan_start": "予定の開始", "plan_end": "予定の終了",
+    "actual_start": "実績の開始", "actual_end": "実績の終了", "success": "成功の条件", "check": "確かめ方", "on_fail": "失敗のときの対応",
+    "result": "結果", "mark": "目印", "role": "役割", "means": "連絡の手段",
 }
 # 2026-12-20 画面の遷移・共通の画面の点検（オーナー指摘）
 LABELS.update({"screens_excluded": "要らないとした共通の画面", "fn_from": "機能の出どころ", "replaced_by": "置き換え先"})
@@ -1285,6 +1292,9 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
     for key, val in items:
         if key in ("meta", "diagram") or (only and key not in only) or key in skip:
             continue
+        with_ = ((part or {}).get("rows_with") or {}).get(key)   # {項目: 値のある行だけにする欄}
+        if with_ and isinstance(val, list):
+            val = [r for r in val if isinstance(r, dict) and r.get(with_)]
         if key in ("subsystems", "subsystems_common"):   # サブシステムの定義は全体の版の構成の章にだけ出す（tools/subsystems.py）
             if key == "subsystems" and (part or {}).get("subsystem_overview"):
                 out.append(SUBSYS.overview_html(SPLIT.get("srcs") or {rel: doc}, SPLIT.get("docs") or {}, esc,
@@ -2697,6 +2707,15 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             mdata = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels
                                      if isinstance(vs.get(r), dict) and not vs[r].get("_broken")}}
             w = DMX.build_xlsx(mdata, d, out / name, name, today, ver, MAP, project.get("name", ""))
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "runbook":   # 移行手順書の線表と手順（tools/runbook_sheet.py）
+            import runbook_sheet
+            name = f"{stem}.xlsx"
+            rdata = {pathlib.PurePosixPath(r).stem: srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}
+            w = runbook_sheet.build(rdata, d, out / name, today, ver, project.get("name", ""),
+                                    names=lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x))
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)

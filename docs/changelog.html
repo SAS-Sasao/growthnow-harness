@@ -224,7 +224,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="版">0.5.2</td>
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">PJ 管理の道具。問合せの振り分け（回答の要る時期・内部回答と顧客回答。問合せ一覧の Excel のシート分けと複数シートの取り込み）と、フェーズ完了の確認と台帳（DOC-P16）（下の「0.5.2 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">PJ 管理の道具。問合せの振り分け（回答の要る時期・内部回答と顧客回答。問合せ一覧の Excel のシート分けと複数シートの取り込み）・フェーズ完了の確認と台帳（DOC-P16）・移行手順書（DOC-P06）（下の「0.5.2 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.5.0</td>
@@ -371,6 +371,14 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>承認は人が行い、<code class="nw">approve PH-n --by 会議体</code> で記録して基準を取る。条件を満たさないまま承認するときは理由が要る。承認済のフェーズは書き換えない</li>
 <li>目録に文書が増えたので、すべての文書の「位置づけ」の図が変わる</li>
 <li>取込の道具で、数の値を原本に書き戻すと YAML が壊れる不具合を直した</li>
+</ul>
+<h3 id="s-移行手順書-DOC-P06">移行手順書（DOC-P06）</h3>
+<ul>
+<li>全種別で作る。原本 <code>docs/01-requirements/04-plan/migration-runbook.yaml</code> は、<code class="nw">tools/runbook_sheet.py init</code> が移行計画の切り替えと切り戻しから下書きを起こす（終了の予定は仮置き）</li>
+<li>Excel は 2 シート。「タイムチャート」は 1 行 1 手順の時刻の線表（1 升は 30 分。原本の <code class="nw">step_minutes</code> で 15・60 分）で、上の段が予定、下の段が実績。判定の時刻は ◆ と縦の線、戻る期限は赤の縦の線。「手順」は 1 行 1 手順の表で、当日の実績の時刻と結果はここにだけ書く</li>
+<li>HTML は、作業のルール・手順・判定の時刻と戻る期限・切り戻しの手順・連絡先</li>
+<li>線表の条件と色は WBS の Excel と同じ定義を使う（<code class="nw">wbs_sheet.py</code> の条件を切り出した。WBS の Excel の中身は変わらない）</li>
+<li>Excel に書いた実績を原本へ取り込む道具は無い（作り直すと消える）</li>
 </ul>
 <h2 id="s-0-5-0-の詳細">0.5.0 の詳細</h2>
 <p>PJ 管理チームの実装の最初の版である（定義は PJ 管理の定義書。案件種別の判定とデータ移行の印は 2026-12-22 の決定）。</p>

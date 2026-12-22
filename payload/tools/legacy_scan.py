@@ -9,8 +9,8 @@
 - 資産の種類（プログラム・JCL・画面・コピー句・DDL・データ・文書・その他）・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS の
   LINK・XCTL・MAP、JCL の EXEC PGM・PROC）・どこからも呼ばれない資産の印・呼ばれているのに一式に無い資産の行を出す
 - 人と担当が書いた項目（業務の名前・移す／移さない・理由・備考）は、作り直しても残す。行は消さない
-- ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）。原本の文にソースの行や日本語の注記がそのまま入っていたら、
-  知らせて終わりの値 2 にする（LG2 の一式との突き合わせ。どの使い方でも回る）
+- ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）。原本の文にソースの行・日本語の注記・文書の行・データの値が
+  そのまま入っていたら、知らせて終わりの値 2 にする（LG2 の一式との突き合わせ。どの使い方でも回る）
 - 呼び先は名前で追うので、変数で呼ぶ CALL（動的な呼び出し）は追えない。その資産には備考に印を付ける
 - --coverage は、復元の対象の資産ごとに、注記と空の行を除いた行のうち、現行仕様書の根拠の行の範囲に入らない行の率を出す
   （--write で legacy-coverage.yaml に書く。復元しない理由のある資産は分母から外す）
@@ -35,6 +35,8 @@ OUT = legacy.ASSETS
 RENDERS = [{"doc": "DOC-R14", "part": p} for p in ("1", "2", "3")]
 MIN_COPY = 20   # これより短い行は、たまたま同じ語の並びになるので突き合わせない
 MIN_JA = 12   # 日本語の注記は、空白を除いてこの字数から突き合わせる
+MIN_VALUE = 8   # データのファイルの行と、区切った値のうち数字か @ を含むものは、この字数から突き合わせる
+DATE = re.compile(r"\d{4}[-/]?\d{2}[-/]?\d{2}([ T].*)?")
 JA = re.compile(r"[ぁ-んァ-ヶ一-龠々]")
 # 注記の印の後ろ（固定の欄の COBOL の 7 桁目、JCL の //*、*>、//、--、/*、続きの *、VB の ' と REM、行の途中の印）
 COMMENTS = [re.compile(p, re.I) for p in (
@@ -288,21 +290,40 @@ def comment_body(line: str) -> str:
     return ""
 
 
-def copied(source: pathlib.Path, docs: dict[str, dict]) -> list[str]:
-    """原本の文に、一式の行がそのまま入っている所。[「原本の場所: 資産のファイル 行」]。
+def data_values(line: str) -> list[str]:
+    """データのファイルの 1 行から、写しを確かめる値（行そのものと、区切った値のうち番号・電話番号・メールアドレスの形）。"""
+    out = [squeeze(line)] if len(squeeze(line)) >= MIN_VALUE else []
+    for v in re.split(r"[,\t|;]", line):
+        v = v.strip().strip("\"'").strip()
+        if len(v) >= MIN_VALUE and re.search(r"[0-9@]", v) and not DATE.fullmatch(v):
+            out.append(v)
+    return out
 
-    行は空白をそろえて MIN_COPY 字以上を見る。日本語の注記は、注記の印を除いた本文を MIN_JA 字以上で見る。
+
+def copied(source: pathlib.Path, docs: dict[str, dict]) -> list[str]:
+    """原本の文に、一式の行や値がそのまま入っている所。[「原本の場所: 資産のファイル 行」]。
+
+    行は空白をそろえて MIN_COPY 字以上を見る。日本語の注記は、注記の印を除いた本文を MIN_JA 字以上で見る。データのファイルは
+    行と値を MIN_VALUE 字以上で見る。文書の行は、根拠（basis。文書の名前を書く）の欄には当てない。
     """
     lines: dict[str, str] = {}
     notes: dict[str, str] = {}
+    texts: dict[str, str] = {}   # 文書の行
+    values: dict[str, str] = {}   # データの行と値
     for p in sorted(x for x in pathlib.Path(source).rglob("*") if x.is_file()):
-        if b"\0" in p.read_bytes()[:4096] or EXT_TYPES.get(p.suffix.lower()) in ("文書", "データ"):
+        if b"\0" in p.read_bytes()[:4096]:
             continue
+        kind = EXT_TYPES.get(p.suffix.lower())
         for n, ln in enumerate(read_text(p).splitlines(), 1):
             at = f"{p.relative_to(source).as_posix()} {n} 行"
+            if kind == "データ":
+                for v in data_values(ln):
+                    values.setdefault(v, at)
+                continue
+            into = texts if kind == "文書" else lines
             if len(squeeze(ln)) >= MIN_COPY:
-                lines.setdefault(squeeze(ln), at)
-            body = comment_body(ln)
+                into.setdefault(squeeze(ln), at)
+            body = comment_body(ln) if kind != "文書" else ""
             if JA.search(body) and len(flat(body)) >= MIN_JA:
                 notes.setdefault(flat(body), at)
             elif len(squeeze(body)) >= MIN_COPY:
@@ -311,7 +332,11 @@ def copied(source: pathlib.Path, docs: dict[str, dict]) -> list[str]:
     for rel, doc in docs.items():
         for where, text in legacy.walk(doc):
             t, f = squeeze(text), flat(text)
-            hit = next((at for ln, at in lines.items() if ln in t), None) if len(t) >= MIN_COPY else None
+            hit = next((at for v, at in values.items() if v in t), None) if len(t) >= MIN_VALUE else None
+            if not hit and len(t) >= MIN_COPY:
+                hit = next((at for ln, at in lines.items() if ln in t), None)
+                if not hit and ".basis" not in where:
+                    hit = next((at for ln, at in texts.items() if ln in t), None)
             if not hit and len(f) >= MIN_JA:
                 hit = next((at for ln, at in notes.items() if ln in f), None)
             if hit:
@@ -323,7 +348,7 @@ def report_copied(root: pathlib.Path, source: pathlib.Path) -> int:
     """写しを標準エラーに出し、終わりの値（0 = 無い / 2 = ある）を返す。"""
     hits = copied(source, {rel: legacy.load(root, rel) for rel in legacy.DOCS})
     for h in hits:
-        print(f"legacy_scan: LG2 ソースの行が写っている。{h}", file=sys.stderr)
+        print(f"legacy_scan: LG2 一式の中身が写っている。{h}", file=sys.stderr)
     return 2 if hits else 0
 
 

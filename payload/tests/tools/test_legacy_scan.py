@@ -126,3 +126,20 @@ def test_日本語の注記の丸写しも知らせる_言い換えた文は通�
     assert legacy_scan.main(["--root", str(root), "--source", str(src), "--check"]) == 2
     err = capsys.readouterr().err
     assert "LS-001" in err and "cbl/NOTE.cbl 1 行と同じ" in err and "cbl/NOTE.cbl 2 行と同じ" in err
+
+
+def test_データの値と文書の行の写しも知らせる_根拠の欄の文書の名前は通る(tmp_path, capsys):
+    root, src = project(tmp_path)
+    (src / "data/CUST.csv").write_text("cust_no,name,tel,opened\nC0000001,架空太郎,000-0000-0000,2026-01-05\n", encoding="utf-8")
+    (src / "guide.txt").write_text("受注の締めの操作は毎日夕方に担当者が画面から行う\n", encoding="utf-8")
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--write"]) == 0
+    spec = root / "docs/01-requirements/00-input/legacy-spec.yaml"
+    spec.write_text("items:\n  - {id: LS-001, statement: 締めは日に 1 回, basis: [受注の締めの操作は毎日夕方に担当者が画面から行う]}\n"
+                    "  - {id: LS-002, statement: 顧客の番号は C と 7 桁の数字。開設の日は 2026-01-05 の形}\n", encoding="utf-8")
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--check"]) == 0
+    capsys.readouterr()
+    spec.write_text("items:\n  - {id: LS-001, statement: 電話番号は 000-0000-0000 の人}\n"
+                    "  - {id: LS-002, statement: 受注の締めの操作は毎日夕方に担当者が画面から行う}\n", encoding="utf-8")
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--check"]) == 2
+    err = capsys.readouterr().err
+    assert "data/CUST.csv 2 行と同じ" in err and "guide.txt 1 行と同じ" in err

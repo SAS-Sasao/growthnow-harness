@@ -6,6 +6,7 @@
 - LG3: 現行仕様書の行の根拠の誤り（根拠が無い・資産一覧に無い資産・行の範囲がファイルの外・根拠なしなのに問合せが無い）と、
   根拠の行の範囲が広すぎる行（LG3.広い。目安は templates/standards/tailoring-defaults.yaml の legacy_evidence）
 - LG4: 復元の対象の資産に、根拠に引く行も、復元しない理由も無い
+- LG5: 原本にパスワード・接続文字列・鍵らしい文字列がある（値は知らせに出さない）
 """
 from __future__ import annotations
 
@@ -40,6 +41,30 @@ EVIDENCE_KEYS = ("items", "dictionary", "behaviors")   # 現行仕様書の、�
 SCOPE_TYPES = ("プログラム", "JCL", "画面")   # 復元の対象にする資産の種類（コピー句と DDL はデータ項目の辞書の根拠に引く）
 # 根拠の行の範囲の目安。テーラリングの初期値の表の legacy_evidence が勝つ
 WIDE = {"max_percent": 50, "max_lines": 40, "min_lines": 10}
+
+
+# 秘密らしい文字列の形 → 呼び名。日本語の説明（パスワードは英数字で など）には当たらないように、値は半角の並びだけを見る
+SECRETS = [(re.compile(p, re.I), name) for p, name in (
+    (r"(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token)\s*=\s*[!-~]{3,}", "パスワード・鍵の指定"),
+    (r"(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|パスワード)\s*[:：＝]\s*[!-~]{4,}", "パスワード・鍵の指定"),
+    (r"パスワード\s*=\s*[!-~]{3,}", "パスワード・鍵の指定"),
+    (r"[a-z][a-z0-9+.-]*://[^\s/:@]+:[^\s/@]+@", "利用者とパスワードを含む接続先"),
+    (r"jdbc:[a-z0-9]+:[!-~]{6,}", "接続文字列"),
+    (r"(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqps?|sqlserver)://[!-~]{3,}", "接続文字列"),
+    (r"(?:data source|server|host)\s*=\s*[^;]+;.*(?:user id|uid|password|pwd)\s*=", "接続文字列"),
+    (r"(?:sqlplus|connect)\s+[!-.0-~]+/[!-?A-~]+@[!-~]+", "接続の指定"),
+    (r"AKIA[0-9A-Z]{16}", "アクセスキー"),
+    (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "秘密鍵"))]
+
+
+def secrets(text: str) -> list[tuple[int, str]]:
+    """(行の番号, 呼び名) の並び。1 行につき 1 件。"""
+    out = []
+    for n, ln in enumerate(text.splitlines(), 1):
+        name = next((name for p, name in SECRETS if p.search(ln)), None)
+        if name:
+            out.append((n, name))
+    return out
 
 
 def load(root, rel: str) -> dict:
@@ -173,7 +198,12 @@ def check_spec(assets: dict, spec: dict, rep, lim: dict | None = None) -> None:
 
 
 def check(repo, rep) -> None:
-    """spec_check の LG1〜LG4。原本が無ければ何もしない。"""
+    """spec_check の LG1〜LG5。原本が無ければ何もしない。"""
+    for rel in DOCS:
+        p = repo.root / rel
+        if p.is_file():
+            for n, name in secrets(p.read_text(encoding="utf-8", errors="replace")):
+                rep.err("LG5", rel, f"{n} 行目に{name}らしい文字列がある。値を写さず、役割の名前で書く")
     assets = load(repo.root, ASSETS)
     for x in rows(assets):
         if not s(x.get("business")):

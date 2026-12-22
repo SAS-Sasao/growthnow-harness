@@ -362,7 +362,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>担当は <code class="nw">legacy-analyst</code>（調査・資産の解析・仕様の復元・現新比較・追随）と <code class="nw">migration-mapper</code>（対応表の現行の列・非互換と変換の材料・照合の旧の側）。どちらも sonnet。書ける場所は <code class="nw">.claude/hooks/policy.json</code></li>
 <li>Skill <code class="nw">mig-team</code>（統括は opus。打ったときだけ動く）。段 0〜7・方式ごとの回し方・担当と終わりの条件を持つ。道具の無い段は「未実装」と知らせて飛ばす</li>
 <li>入口の確かめ <code class="nw">tools/mig_entry.py</code>。案件種別がスクラッチか未定なら理由を出して止め、混在は <code class="nw">type: マイグレ</code> のまとまりだけを対象にする。現行資産のパスは案件のリポジトリの外にあることを確かめる</li>
-<li>目録に 10 文書（DOC-R14・R05・R06・R15・R16・P17・D05・D06・T05・T11）を足した。位置づけの図は要件定義の列に箱を足すと 1 枚に入らないので、R14・R05・R06・R15・R16 はシステム要件定義書の箱、T05 は全体テスト計画書の箱、D05・D06 は移行設計書の箱にまとめる</li>
+<li>目録に 10 文書（DOC-R14・R05・R06・R15・R16・P17・D05・D06・T05・T11）を足した。位置づけの図は要件定義の列に箱を足すと 1 枚に入らないので、R14・R05・R06・R15・R16 はシステム要件定義書の箱、T05・T11 は全体テスト計画書の箱、D05・D06 は移行設計書の箱にまとめる</li>
 <li>作る・作らないの初期値（<code class="nw">tailoring-defaults.yaml</code>）: 現行の引き継ぎの 8 文書はマイグレのまとまりがあるとき、変換仕様書（D06）と結果台帳（T11）はデータ移行かマイグレのまとまりがあるとき。Fit&amp;Gap 表（R16）は全部の種別で作らない（製品への置き換えを確定したら <code class="nw">tailor.py set</code> で作るにする）。種別が未定のときは作るにしておく</li>
 <li>現行踏襲の方針書（R06）と現新比較方針書（T05）の PowerPoint は、スライドの対応表を足すときに出す（今は HTML）</li>
 </ul>

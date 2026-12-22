@@ -771,3 +771,14 @@ def test_同梱の目録は後ろ向きのつながりが無く_全体テスト�
     assert ("DOC-D04", "DOC-T03") in {(e["from"], e["to"]) for e in m["edges"]}
     t = "".join(doc_map.position_text(m, "DOC-T01", what=False))
     assert "移行計画書を受けて作る" in t and "移行設計書" not in t
+
+
+def test_入力の文書があるマイグレの案件でも位置づけの図は_1_枚に入る():
+    """案件の位置づけの図には、入力（RFP）の箱も足される。全部の文書を作る案件（マイグレ）で、下の帯に重ならないこと。"""
+    root = pathlib.Path(render.__file__).resolve().parents[1]
+    cat, _ = render_forms.load_catalog(root)
+    rfp = {"id": "RFP", "label": "RFP", "name": "提案依頼書", "file": "samples/rfp/a.md",
+           "feeds": [{"to": "DOC-X03", "what": "RFP の項目を写して行き先を決める"}, {"to": "DOC-P01", "what": "業務の目的・日程の期限・提案の範囲を受ける"}]}
+    cm = doc_map.compact(doc_map.model(cat, [rfp]))
+    sc, lay = rs.doc_map_scale(cm, (rs.W - 2 * rs.MARGIN) / rs.Pt(1), rs.doc_map_room(rs.DOC_MAP_LEAD_LINES))
+    assert lay["h"] * sc <= rs.doc_map_room(rs.DOC_MAP_LEAD_LINES) + 0.01

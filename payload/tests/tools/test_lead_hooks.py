@@ -61,7 +61,8 @@ PASSED = [
     "gh workflow run poc-deploy", "gh run rerun 1 --failed", "gh run cancel 1", "gh issue edit 3 --add-label loop:run",
     "uv run python tools/lead_merge.py 3", "uv run python tools/spec_check.py 2>&1 | tail -3",
     "gh api repos/o/r/pulls/3/files --paginate", "echo x > .claude/state/tmp/a.txt", "rm -rf .claude/state/tmp/a",
-    "git push origin lead/records",
+    "git push origin lead/records", "git fetch origin", "git pull --ff-only origin main",
+    "git switch -c req/x --no-track origin/main", "git merge origin/main", "git merge --abort",
 ]
 
 

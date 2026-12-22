@@ -223,6 +223,7 @@ headless_allow:
   - Skill
   - TodoWrite
   - Bash(git fetch*)
+  - Bash(git pull --ff-only*)
   - Bash(git show*)
   - Bash(git checkout *)
   - Bash(git switch *)

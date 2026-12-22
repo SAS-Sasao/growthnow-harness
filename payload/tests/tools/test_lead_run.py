@@ -70,7 +70,7 @@ def run_loop(root, ticks, limits=None, **kw):
 
     a = LR.parser().parse_args(["--root", str(root)])
     done = LR.loop(root, cfg, a, tick=tick, sleep=sleep, clock=lambda: now[0], labelled=lambda r: False,
-                   refresh=lambda r, t: None, **kw)
+                   refresh=lambda r, t: None, fresh=lambda r: "", **kw)
     return done, calls, now[0]
 
 
@@ -215,6 +215,38 @@ def test_tick_の実行と_時間や合図での停止(tmp_path):
     assert killed == "timeout" and code != 0 and LR.outcome(m, code, killed)[0] == "失敗"
     m, code, killed = go(60, 30, lambda m: "signal" if m.rows else None)
     assert killed == "signal"
+
+
+def git(cwd, *a):
+    return subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", *a], cwd=cwd,
+                          capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_tick_の前に_main_の最新を早送りで取り込む(tmp_path):
+    origin, mine, other = tmp_path / "origin.git", tmp_path / "mine", tmp_path / "other"
+
+    def push(name):
+        (other / name).write_text(name, encoding="utf-8")
+        git(other, "add", name)
+        git(other, "commit", "-qm", name)
+        git(other, "push", "-q", "origin", "main")
+
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    git(tmp_path, "clone", "-q", str(origin), str(other))
+    git(other, "checkout", "-q", "-B", "main")
+    push("a")
+    git(tmp_path, "clone", "-q", str(origin), str(mine))
+    git(mine, "switch", "-q", "-c", "lead-tree")          # 分けた作業の木の枝（独自のコミットは無い）
+    push("b")
+    assert LR.freshen(mine) == "" and (mine / "b").exists()
+    push("c")
+    (mine / "a").write_text("作業中", encoding="utf-8")
+    assert "作業中の変更" in LR.freshen(mine) and not (mine / "c").exists()
+    git(mine, "commit", "-qam", "x")                      # 独自のコミットがある枝は早送りできない
+    head = git(mine, "rev-parse", "HEAD")
+    assert "1 コミット遅れている" in LR.freshen(mine) and git(mine, "rev-parse", "HEAD") == head
+    git(mine, "remote", "set-url", "origin", str(tmp_path / "無い"))
+    assert "未確認" in LR.freshen(mine)
 
 
 # ---------------------------------------------------------------- lead_merge

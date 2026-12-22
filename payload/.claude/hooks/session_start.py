@@ -67,7 +67,8 @@ try:
     import lead_brief
     text = lead_brief.brief(base, facts)
 except Exception as e:
-    context("SessionStart", "\n".join(facts + [f"- 今やるべきことの表示は作れなかった（{type(e).__name__}）"]))
+    context("SessionStart", "\n".join(facts + [f"- 今やるべきことの表示は作れなかった（{type(e).__name__}）",
+                                             "「進めて」と言えば、このセッションが案件リードとして対応します（Skill lead）"]))
     raise SystemExit(0)
 # systemMessage は人の画面に出す分（出るかは確かめていない）。additionalContext は会話に入る分
 print(json.dumps({"systemMessage": text, "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}},

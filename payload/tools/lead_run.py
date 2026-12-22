@@ -225,6 +225,33 @@ def refresh_brief(root: pathlib.Path, timeout: float) -> None:
         LB.checks(root, wait=True)
 
 
+def freshen(root: pathlib.Path) -> str:
+    """tick の前に main の最新を取り込む（作業を始める前の決まり。早送りだけ）。知らせること（無ければ空）。
+
+    作業中の変更があれば何もしない。枝に独自のコミットがあるときの取り込み（merge）は、tick の中の案件リードが行う。"""
+    def git(*a: str) -> str | None:
+        got = LB.sh(["git", *a], root, 60)
+        return got[1].strip() if got and got[0] == 0 else None
+
+    if git("remote", "get-url", "origin") is None:
+        return ""
+    if not LB.fetch(root, 60):
+        return "origin を取得できなかった（手元が最新かは未確認）"
+    default = (git("symbolic-ref", "--short", "refs/remotes/origin/HEAD") or "origin/main").removeprefix("origin/")
+    if git("status", "--porcelain", "--untracked-files=no"):
+        skipped = "作業中の変更があるので取り込まない。"
+    else:
+        skipped = ""
+        branch = git("branch", "--show-current") or ""
+        for target in dict.fromkeys([f"origin/{branch or default}", f"origin/{default}"]):
+            if git("merge-base", "--is-ancestor", "HEAD", target) is not None:
+                git("merge", "--ff-only", "--quiet", target)
+    behind = git("rev-list", "--count", f"HEAD..origin/{default}")
+    if behind and behind != "0":
+        return f"{skipped}origin/{default} より {behind} コミット遅れている（.claude/rules/git-start.md の手順で取り込む）"
+    return ""
+
+
 def update_record(path: pathlib.Path, **changes) -> None:
     """実行の記録を読み直して直す（tick の中で案件リードが stages を足してもよい）。"""
     try:
@@ -239,7 +266,7 @@ def update_record(path: pathlib.Path, **changes) -> None:
 
 
 def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sleep=time.sleep, clock=time.monotonic,
-         labelled=stop_label, refresh=refresh_brief) -> dict:
+         labelled=stop_label, refresh=refresh_brief, fresh=freshen) -> dict:
     """tick を止める条件まで繰り返す。{kind, reason, ticks, usd, run_id}。"""
     limits = cfg["limits"]
     prices = UR.load_prices(root / UR.PRICES)
@@ -287,6 +314,9 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
             break
         number = len(ticks) + 1
         try:
+            behind = fresh(root)
+            if behind:
+                print(f"tick {number} の前: {behind}", flush=True)
             refresh(root, left())
             meter, code, killed = tick(command(root, cfg, a, record.relative_to(root).as_posix()), root,
                                        environment(root), min(limits["tick_minutes"] * 60, left()), while_running,
@@ -299,7 +329,7 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
         usd += spent or 0.0
         denied += meter.denied
         ticks.append({"n": number, "result": result, "item": item or None, "usd": None if spent is None else round(spent, 4),
-                      "denied": meter.denied, "note": why or None})
+                      "denied": meter.denied, "note": why or None, "main": behind or None})
         print(f"tick {number}: {result}" + (f"（{item}）" if item else "") + (f" {why}" if why else "")
               + f" 費用の累計 {usd:.2f} USD", flush=True)
         update_record(record, ticks=ticks, cost={"usd": round(usd, 4)})

@@ -19,8 +19,10 @@ import json
 import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 try:
@@ -41,6 +43,9 @@ PER_COLUMN = 3
 WIDTH = 90
 SPEC_TIMEOUT = 20
 GH_TIMEOUT = 5
+FETCH_TIMEOUT = 5
+# 表示の最後の行。古い CLAUDE.md の案件は HARNESS.md を読まないので、「進めて」の受け方はここで必ず伝える
+FOOTER = "「進めて」と言えば、このセッションが案件リードとして対応します（Skill lead。番号で選べる。詳しくは /status）"
 DONE_INQ = ("回答済み", "反映済み", "仮置き")   # spec_check.DONE_INQ と同じ
 KINDS = ("聞きたいこと", "決めたこと", "止まったこと")
 HEADERS = {
@@ -57,6 +62,39 @@ def sh(cmd: list[str], cwd: pathlib.Path, timeout: float = 10) -> tuple[int, str
     except (OSError, subprocess.TimeoutExpired):
         return None
     return p.returncode, p.stdout
+
+
+def net_git(root: pathlib.Path, args: list[str], timeout: float, out=subprocess.DEVNULL) -> bool:
+    """通信する git。時間切れは子のプロセスごと止める（残った子の出力を待たないため、出力はパイプにしない）。"""
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    env.setdefault("GIT_SSH_COMMAND", "ssh -oBatchMode=yes")
+    try:
+        p = subprocess.Popen(["git", *args], cwd=root, env=env, start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL)
+    except OSError:
+        return False
+    try:
+        return p.wait(timeout=timeout) == 0
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            p.kill()
+        p.wait()
+        return False
+
+
+def fetch(root: pathlib.Path, timeout: float = FETCH_TIMEOUT) -> bool:
+    return net_git(root, ["fetch", "--quiet", "origin"], timeout)
+
+
+def remote_head(root: pathlib.Path, branch: str, timeout: float = FETCH_TIMEOUT) -> str:
+    """origin の枝の今の先頭。fetch でなく ls-remote（同時に走る hook の fetch と参照を取り合わない）。取れなければ空。"""
+    with tempfile.TemporaryFile("w+") as out:
+        if not net_git(root, ["ls-remote", "origin", f"refs/heads/{branch}"], timeout, out):
+            return ""
+        out.seek(0)
+        return (out.read().split() or [""])[0]
 
 
 def now_local() -> dt.datetime:
@@ -392,6 +430,9 @@ def brief(root: pathlib.Path = ROOT, facts: list[str] | None = None, run=sh, now
     branch = git("branch", "--show-current") or "不明"
     sha = git("rev-parse", "--short=7", "HEAD")
     default = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD").removeprefix("origin/") or "main"
+    tip = remote_head(root, default) if git("remote", "get-url", "origin") else ""
+    behind = git("rev-list", "--count", f"HEAD..{tip or f'origin/{default}'}")
+    unfetched = bool(tip) and not behind      # origin の先頭がまだ手元に無い
     spec_tag = git("tag", "--list", "spec/v*", "--sort=-v:refname").split("\n")[0]
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         check_job = pool.submit(checks, root, run)
@@ -479,6 +520,9 @@ def brief(root: pathlib.Path = ROOT, facts: list[str] | None = None, run=sh, now
 
     lines = [f"案件リード  {branch}・{sha or 'コミットなし'}  {now:%Y-%m-%d %H:%M}",
              " ／ ".join([f"段階: {stage}（要件の確かめ {ready_word}）", *other])]
+    if unfetched or (behind.isdigit() and int(behind)):
+        how = "の最新がまだ手元に無い" if unfetched else f"より {behind} コミット"
+        lines.insert(1, f"main が遅れている: origin/{default} {how}。始める前に最新を取り込む")
     if unread:
         decided = sum(1 for r in unread if r.get("kind") == "決めたこと")
         stuck = sum(1 for r in unread if r.get("kind") == "止まったこと")
@@ -500,10 +544,9 @@ def brief(root: pathlib.Path = ROOT, facts: list[str] | None = None, run=sh, now
     if gh.get("prs") is None or gh.get("issues") is None:
         status.append("PR・CI: 未取得（オフライン）")
     lines.append(" ／ ".join(status))
-    lines.append("「進めて」で 1 から順に対応。番号で選べる。詳しくは /status")
-    if note:
+    if note and len(lines) + 2 <= MAX_LINES:
         lines.append(note)
-    return "\n".join(lines[:MAX_LINES])
+    return "\n".join([*lines[:MAX_LINES - 1], FOOTER])
 
 
 def main(argv: list[str] | None = None) -> int:

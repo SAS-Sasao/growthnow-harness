@@ -109,6 +109,58 @@ def test_main_へのマージは_段に合わせて人かリードに出る(tmp_
     assert "PR #38 のマージ" in LB.brief(root, [], run, NOW).split("リードが進めること")[1]
 
 
+def test_main_の遅れを出し_最後の行は進めての受け方(tmp_path):
+    root = project(tmp_path)
+
+    def git(*a):
+        subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", *a], cwd=root, check=True,
+                       capture_output=True)
+
+    git("init", "-q", "-b", "main")
+    git("add", "-A")
+    git("commit", "-qm", "a")
+    git("commit", "-qm", "b", "--allow-empty")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    assert "main が遅れている" not in LB.brief(root, FACTS, fake(), NOW)
+    git("reset", "-q", "--soft", "HEAD~1")
+    lines = LB.brief(root, FACTS, fake(), NOW).split("\n")
+    assert lines[1] == "main が遅れている: origin/main より 1 コミット。始める前に最新を取り込む"
+    assert lines[-1] == LB.FOOTER and "進めて" in lines[-1] and len(lines) <= 15
+
+
+def test_originが進んでいれば_fetch前でも遅れを出す(tmp_path):
+    root, origin = project(tmp_path / "mine"), tmp_path / "origin.git"
+
+    def git(cwd, *a):
+        return subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", *a], cwd=cwd,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "a")
+    git(root, "remote", "add", "origin", str(origin))
+    git(root, "push", "-q", "origin", "main")
+    assert "main が遅れている" not in LB.brief(root, FACTS, fake(), NOW)
+    git(tmp_path, "clone", "-q", str(origin), "other")
+    git(tmp_path / "other", "commit", "-qm", "b", "--allow-empty")
+    git(tmp_path / "other", "push", "-q", "origin", "main")
+    head = git(root, "rev-parse", "origin/main")
+    assert "の最新がまだ手元に無い" in LB.brief(root, FACTS, fake(), NOW)
+    assert git(root, "rev-parse", "origin/main") == head          # 表示は参照を動かさない
+    git(root, "fetch", "-q", "origin")
+    assert "より 1 コミット" in LB.brief(root, FACTS, fake(), NOW)
+
+
+def test_行が多くても_進めての行は残る(tmp_path):
+    root = project(tmp_path)
+    put(root, LA.INBOX, {"items": [{"id": f"IB-000{n}", "kind": "聞きたいこと", "summary": "x", "status": "未読"}
+                                   for n in range(1, 6)]})
+    facts = FACTS + ["- 足された行"]
+    text = LB.brief(root, facts, fake(prs=[pr(n, "FAILURE") for n in range(1, 6)]), NOW)
+    assert len(text.split("\n")) <= 15 and text.endswith(LB.FOOTER) and "足された行" in text
+
+
 def test_WBS_の今週と遅れ(tmp_path):
     root = project(tmp_path)
     put(root, "docs/01-requirements/04-plan/plan.yaml", {"wbs": {"items": [

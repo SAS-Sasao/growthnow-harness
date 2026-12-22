@@ -43,6 +43,7 @@ SOURCES = "原本"              # 空の原本のフォルダの名前（下は�
 TODAY = "YYYY-MM-DD"      # 雛形の日付の欄
 BIZ = "main"
 SCHEMAS = (("req", ".claude/skills/req-docs/references/schemas.md"),
+           ("req", ".claude/skills/mig-team/references/schemas.md"),
            ("design", ".claude/skills/design-docs/references/schemas.md"))
 
 # TODO: 構成の実装（tools/deliverable_paths.py）が入ったら、STAGES・doc_dir をそちらの関数に置き換える
@@ -213,6 +214,8 @@ period=期間 person=担当者 phase_kinds=フェーズの種類 precondition=�
 requesting=依頼する側 responsibility=責任 reviewer=レビュー者 risk=リスク rule=決まり run=実行の方法 scenarios=シナリオ scope=範囲 setup=準備
 standard=基準 state=状態 system=システム time=時間 tools=道具 topic=議題 transaction=トランザクションの範囲 transform=変換の内容 unmapped=対応しない項目
 used_by=次に読む担当 vars=変数 version=版 versioning=版の管理 viewpoint=観点 when_over=超えたときの扱い within=期限 yes=当てはまる例 no=当てはまらない例
+asked=聞いた相手 behavior=振る舞い called_by=呼ばれる元 calls=呼ぶ先 confidence=確かさ content=内容 encoding=文字コード layout=レイアウト
+lines=行の範囲 reason_type=理由の区分 retention=保持の期間 statement=ルール
 """.split()))
 
 
@@ -390,6 +393,8 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
         data = point_refs(data, ids)
         if rel.endswith("/functions.yaml"):   # process は業務要件では業務フロー、機能一覧では処理の手順
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに業務フローを書く", "ここに処理の手順を書く"))
+        if rel.endswith("/legacy-spec.yaml"):   # function は設計では関数、現行仕様書では機能
+            data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに関数の名前を書く", "ここに機能を書く"))
         if rel.startswith("docs/01"):
             data = rows_per_kind(pathlib.PurePosixPath(rel).stem, data)
         out[rel] = dump(data, comments)

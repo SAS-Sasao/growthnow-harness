@@ -1030,6 +1030,7 @@ documents:
   # D06・T11 は、データ移行の共通の部分（全種別）とマイグレの部分を 1 冊にして章を分ける。作る・作らないは
   # templates/standards/tailoring-defaults.yaml の「マイグレ（/mig-team）」の行
   - id: DOC-R14
+    phase: 要件定義
     map: false        # 位置づけの図は要件定義の列に箱を足すと 1 枚に入らないので、システム要件定義書（DOC-R02）の箱にまとめる
     map_with: DOC-R02
     name: 現行資産一覧
@@ -1046,7 +1047,7 @@ documents:
     stage: 要件定義
     formats: [xlsx, html]
     xlsx: design   # tools/mig_books.py の表（章の view）
-    template: 自前の様式（原本は docs/01-requirements/00-input/legacy-assets.yaml。ソースの本文は写さない）
+    template: 自前の様式（ソースの本文は写さない）
     parts:
       - part: "1"
         name: プログラム一覧
@@ -1071,6 +1072,7 @@ documents:
         no_figure: "ファイル・表ごとの値の一覧"
 
   - id: DOC-R05
+    phase: 要件定義
     map: false        # 位置づけの図は要件定義の列に箱を足すと 1 枚に入らないので、システム要件定義書（DOC-R02）の箱にまとめる
     map_with: DOC-R02
     name: 現行仕様書
@@ -1089,7 +1091,7 @@ documents:
     xlsx: design   # tools/mig_books.py の表（章の view）。業務ルールは業務ごとに 1 シート
     # 業務ルールの行が多い案件（tailoring-defaults.yaml の legacy_spec_split）は、業務ごとに 1 ファイル（deliverables/10-requirements/現行仕様書/）
     each: {of: legacy_businesses, folder: 現行仕様書, only_large: true}
-    template: 自前の様式（原本は docs/01-requirements/00-input/legacy-spec.yaml。ソースの本文は写さない）
+    template: 自前の様式（ソースの本文は写さない）
     parts:
       - part: "1"
         name: 業務の一覧
@@ -1135,6 +1137,7 @@ documents:
         no_figure: "問合せの一覧"
 
   - id: DOC-R06
+    phase: 要件定義
     map: false
     map_with: DOC-R02
     name: 現行踏襲の方針書
@@ -1148,7 +1151,7 @@ documents:
     file_name: 現行踏襲の方針書
     stage: 要件定義
     formats: [html]   # PowerPoint は templates/slides/ の対応表を足すときに formats に足す（原本だけがあって対応表が無いと render がエラーになる）
-    template: 自前の様式（原本は docs/01-requirements/03-system/continuity-policy.yaml）
+    template: 自前の様式
     parts:
       - part: "1"
         name: 方針の全体
@@ -1182,6 +1185,7 @@ documents:
         no_figure: "未決の一覧"
 
   - id: DOC-R15
+    phase: 要件定義
     map: false
     map_with: DOC-R02
     name: トレーサビリティマトリックス
@@ -1195,8 +1199,8 @@ documents:
       - {to: DOC-T05, what: 踏襲する機能を現新比較の範囲にする}
     file_name: トレーサビリティマトリックス
     stage: 要件定義
-    formats: [xlsx, html]
-    template: 自前の様式（原本は docs/01-requirements/03-system/traceability.yaml）
+    formats: [html]   # Excel の章の表を作る道具を足すときに xlsx を足す（今は作れない形式を書かない）
+    template: 自前の様式
     parts:
       - part: "1"
         name: 対応
@@ -1224,6 +1228,7 @@ documents:
         no_figure: "残りの行の一覧"
 
   - id: DOC-R16
+    phase: 要件定義
     map: false
     map_with: DOC-R02
     name: Fit&Gap 表
@@ -1236,8 +1241,8 @@ documents:
       - {to: DOC-R15, what: Gap の扱いを対応の行の区分にする}
     file_name: FitGap表
     stage: 要件定義
-    formats: [xlsx, html]
-    template: 自前の様式（原本は docs/01-requirements/03-system/fit-gap.yaml）
+    formats: [html]   # Excel の章の表を作る道具を足すときに xlsx を足す（今は作れない形式を書かない）
+    template: 自前の様式
     parts:
       - part: "1"
         name: Fit&Gap
@@ -1262,8 +1267,8 @@ documents:
     phase: 横断
     file_name: 現行の変更の追随台帳
     stage: 共通
-    formats: [xlsx, html]
-    template: 自前の様式（原本は docs/00-project/legacy-changes.yaml）
+    formats: [html]   # Excel の章の表を作る道具を足すときに xlsx を足す（今は作れない形式を書かない）
+    template: 自前の様式
     parts:
       - part: "1"
         name: 凍結の時点
@@ -1279,6 +1284,7 @@ documents:
         no_figure: "改修 1 件 1 行の台帳"
 
   - id: DOC-D05
+    phase: 基本設計
     map: false        # 位置づけの図を詰めないため、移行設計書（DOC-D04）の箱にまとめる
     map_with: DOC-D04
     name: 非互換の一覧
@@ -1291,8 +1297,8 @@ documents:
       - {to: DOC-D06, what: 直し方を変換の項目にする}
     file_name: 非互換の一覧
     stage: 設計
-    formats: [xlsx, html]
-    template: 自前の様式（原本は docs/02-design/08-migration/incompatibilities.yaml）
+    formats: [html]   # Excel の章の表を作る道具を足すときに xlsx を足す（今は作れない形式を書かない）
+    template: 自前の様式
     parts:
       - part: "1"
         name: 非互換
@@ -1314,6 +1320,7 @@ documents:
         no_figure: "回ごとの記録の一覧"
 
   - id: DOC-D06
+    phase: 基本設計
     map: false        # 位置づけの図を詰めないため、移行設計書（DOC-D04）の箱にまとめる
     map_with: DOC-D04
     name: 変換仕様書
@@ -1324,8 +1331,8 @@ documents:
       - {who: 発注元の情報システムの担当, why: データの変わり方を確かめ、承認する}
     file_name: 変換仕様書
     stage: 設計
-    formats: [xlsx, html]
-    template: 自前の様式（原本は docs/02-design/08-migration/conversion.yaml）
+    formats: [html]   # Excel の章の表を作る道具を足すときに xlsx を足す（今は作れない形式を書かない）
+    template: 自前の様式
     parts:
       - part: "1"
         name: データの変換
@@ -1355,7 +1362,7 @@ documents:
     file_name: 現新比較方針書
     stage: 要件定義
     formats: [html]   # PowerPoint は templates/slides/ の対応表を足すときに formats に足す
-    template: 自前の様式（原本は docs/01-requirements/04-plan/compare-policy.yaml）
+    template: 自前の様式
     parts:
       - part: "1"
         name: 比べる範囲と比べない項目
@@ -1400,8 +1407,8 @@ documents:
     phase: 移行
     file_name: 移行と現新比較の結果台帳
     stage: テスト
-    formats: [xlsx, html]
-    template: 自前の様式（原本は docs/00-project/migration-results.yaml）
+    formats: [html]   # Excel の章の表を作る道具を足すときに xlsx を足す（今は作れない形式を書かない）
+    template: 自前の様式
     parts:
       - part: "1"
         name: 回の一覧とデータの照合

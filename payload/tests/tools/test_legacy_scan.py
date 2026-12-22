@@ -91,3 +91,16 @@ def test_復元していない行の率(tmp_path, capsys):
     assert got["ORD001"]["total"] == 32 and got["ORD001"]["covered"] == 9   # 3 行目の注記は数えない
     assert got["ORDJ01"]["uncovered_rate"] == 100 and got["ORDJ01"]["total"] == 3   # //* の行は数えない
     assert "全体" in out
+
+
+def test_原本にソースの行が写っていれば知らせ_原本は_meta_を持つ(tmp_path, capsys):
+    root, src = project(tmp_path)
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--write"]) == 0
+    path = root / legacy_scan.OUT
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert [t["part"] for t in doc["meta"]["renders_to"]] == ["1", "2", "3"]
+    assert "LG2" not in capsys.readouterr().err
+    doc["items"][0]["note"] = "元の行は 05  ORD-PRICE       PIC 9(7). である"
+    path.write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--write"]) == 0
+    assert "cpy/ORDREC.cpy 5 行と同じ" in capsys.readouterr().err

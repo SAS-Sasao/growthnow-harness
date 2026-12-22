@@ -8,7 +8,7 @@
 `tools/legacy_scan.py --source {パス} --write` が items を作る。作り直しても、人と担当が書いた項目（business・decision・reason・note）と ID は残る。行は消さない（消すときは `status: 削除`）。
 
 ```yaml
-meta: {title: 現行資産一覧}
+meta: {title: 現行資産一覧, renders_to: [{doc: DOC-R14, part: "1"}, {doc: DOC-R14, part: "2"}, {doc: DOC-R14, part: "3"}]}   # 道具が足す
 items:
   - id: LA-001
     name: ORD001            # 道具（プログラム ID かファイルの名前）
@@ -38,7 +38,9 @@ data:                        # 現行データの調査
 業務ごとに担当を並べるときは、担当ごとの下書きを作らず、リードが業務の順に 1 人ずつ書かせる（同じファイルに足すため）。
 
 ```yaml
-meta: {title: 現行仕様書}
+meta:
+  title: 現行仕様書
+  renders_to: [{doc: DOC-R05, part: "1"}, {doc: DOC-R05, part: "2"}, {doc: DOC-R05, part: "3"}, {doc: DOC-R05, part: "4"}, {doc: DOC-R05, part: "6"}]
 items:                         # 業務ルール。1 行 1 文
   - id: LS-001
     business: 受注登録
@@ -57,6 +59,6 @@ not_restored:                  # 復元しない資産と理由
   - {asset: LA-001, reason: 移さないと決めた帳票}
 ```
 
-- 行の範囲は、ソースを `cat -n` で読んだ行の番号
+- 行の範囲は、ソースを `cat -n` で読んだ行の番号。**その文の元になる行だけを指す**（手続きの全体のような広い範囲を引くと、復元していない率が低く出て、抜けが見えなくなる。無いことを言う文は、根拠なしにせず、調べた行を狭く引けないなら not_restored ではなく問合せに回す）
 - 復元の対象は、資産一覧のプログラム・JCL・画面のうち、一式にあって「移さない」でないもの。対象の全部が、どれかの行の根拠か `not_restored` に出ること（LG4）
 - 復元していない行の率は `uv run python tools/legacy_scan.py --source {パス} --coverage --write` で数える（`legacy-coverage.yaml`。手で直さない）。PR の本文に全体の率を書く

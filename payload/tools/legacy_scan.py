@@ -8,7 +8,7 @@
 - 資産の種類（プログラム・JCL・画面・コピー句・DDL・データ・文書・その他）・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS の
   LINK・XCTL・MAP、JCL の EXEC PGM・PROC）・どこからも呼ばれない資産の印・呼ばれているのに一式に無い資産の行を出す
 - 人と担当が書いた項目（業務の名前・移す／移さない・理由・備考）は、作り直しても残す。行は消さない
-- ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）
+- ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）。原本の文にソースの行がそのまま入っていたら、知らせる（LG2 の一式との突き合わせ）
 - 呼び先は名前で追うので、変数で呼ぶ CALL（動的な呼び出し）は追えない。その資産には備考に印を付ける
 - --coverage は、復元の対象の資産ごとに、注記と空の行を除いた行のうち、現行仕様書の根拠の行の範囲に入らない行の率を出す
   （--write で legacy-coverage.yaml に書く。復元しない理由のある資産は分母から外す）
@@ -29,6 +29,8 @@ import mig_entry
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = legacy.ASSETS
+RENDERS = [{"doc": "DOC-R14", "part": p} for p in ("1", "2", "3")]
+MIN_COPY = 20   # これより短い行は、たまたま同じ語の並びになるので突き合わせない
 COVERAGE = "docs/01-requirements/00-input/legacy-coverage.yaml"
 
 EXT_TYPES = {
@@ -207,7 +209,9 @@ def merge(old: dict, found: list[dict]) -> tuple[dict, list[str]]:
         seen.add(id(row))
         row.update({k: f[k] for k in ("file", "lines", "calls", "called_by", "unused", "missing", "auto_note")})
     gone = [str(x.get("id")) for x in items if id(x) not in seen and str(x.get("status") or "") != "削除"]
-    doc = {"meta": old.get("meta") or {"title": "現行資産一覧"}, "items": out,
+    meta = dict(old.get("meta") or {"title": "現行資産一覧"})
+    meta.setdefault("renders_to", [dict(t) for t in RENDERS])
+    doc = {"meta": meta, "items": out,
            "survey": old.get("survey") or [], "data": old.get("data") or []}
     doc.update({k: v for k, v in old.items() if k not in doc})
     return doc, gone
@@ -252,6 +256,32 @@ def overall(rows: list[dict]) -> int | None:
     return round(100 * (total - sum(r["covered"] for r in rows)) / total) if total else None
 
 
+def copied(source: pathlib.Path, docs: dict[str, dict]) -> list[str]:
+    """原本の文に、ソースの行（空白をそろえて MIN_COPY 字以上）がそのまま入っている所。[「原本の場所: 資産のファイル 行」]。"""
+    squeeze = lambda t: " ".join(t.split())
+    lines: dict[str, str] = {}
+    for p in sorted(x for x in pathlib.Path(source).rglob("*") if x.is_file()):
+        if b"\0" in p.read_bytes()[:4096] or EXT_TYPES.get(p.suffix.lower()) in ("文書", "データ"):
+            continue
+        for n, ln in enumerate(read_text(p).splitlines(), 1):
+            if len(squeeze(ln)) >= MIN_COPY:
+                lines.setdefault(squeeze(ln), f"{p.relative_to(source).as_posix()} {n} 行")
+    out = []
+    for rel, doc in docs.items():
+        for where, text in legacy.walk(doc):
+            t = squeeze(text)
+            hit = next((at for ln, at in lines.items() if ln in t), None) if len(t) >= MIN_COPY else None
+            if hit:
+                out.append(f"{rel} の {where}: {hit}と同じ")
+    return out
+
+
+def report_copied(root: pathlib.Path, source: pathlib.Path) -> None:
+    hits = copied(source, {rel: legacy.load(root, rel) for rel in (legacy.ASSETS, legacy.SPEC)})
+    for h in hits:
+        print(f"legacy_scan: LG2 ソースの行が写っている。{h}", file=sys.stderr)
+
+
 def run_coverage(root: pathlib.Path, source: pathlib.Path, write: bool) -> int:
     assets, spec = legacy.load(root, legacy.ASSETS), legacy.load(root, legacy.SPEC)
     if not legacy.rows(assets):
@@ -264,10 +294,12 @@ def run_coverage(root: pathlib.Path, source: pathlib.Path, write: bool) -> int:
             print(f"- {r['asset']} {r['name']}: 一式にファイルが無い")
         else:
             print(f"- {r['asset']} {r['name']}: {r['uncovered_rate']}%（{r['total']} 行のうち {r['total'] - r['covered']} 行）")
+    report_copied(root, source)
     if write:
         path = root / COVERAGE
         path.parent.mkdir(parents=True, exist_ok=True)
-        doc = {"meta": {"title": "現行仕様の復元していない率", "scanned_on": datetime.date.today().isoformat()}, "items": rows}
+        doc = {"meta": {"title": "現行仕様の復元していない率", "scanned_on": datetime.date.today().isoformat(),
+                        "renders_to": [{"doc": "DOC-R05", "part": "5"}]}, "items": rows}
         path.write_text("# tools/legacy_scan.py --coverage が書く。手で直さない\n" + yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
         print(f"legacy_scan: {COVERAGE} に書いた")
     return 0
@@ -325,6 +357,7 @@ def main(argv=None) -> int:
     doc["meta"]["scanned_on"] = datetime.date.today().isoformat()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(dump(doc), encoding="utf-8")
+    report_copied(root, pathlib.Path(a.source).expanduser())
     print(f"legacy_scan: {OUT} に {len(doc['items'])} 行を書いた")
     if gone:
         print(f"legacy_scan: 今回の一式に無い行が {len(gone)} 件ある（消していない）: {' '.join(gone)}")

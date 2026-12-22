@@ -41,7 +41,7 @@
 - 現行踏襲の方針書（R06）と現新比較方針書（T05）の PowerPoint は、スライドの対応表を足すときに出す（今は HTML）
 ### 2. 現行資産の解析と現行資産一覧
 
-- `tools/legacy_scan.py`（AI を使わない）: 一式の資産の種類・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS、JCL の EXEC）・どこからも呼ばれない印・足りない資産の行を `legacy-assets.yaml` に書く。作り直しても人の書いた項目と ID は残り、行は消さない。ソースの本文は写さない
+- `tools/legacy_scan.py`（AI を使わない）: 一式の資産の種類・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS、JCL の EXEC）・どこからも呼ばれない印・足りない資産の行を `legacy-assets.yaml` に書く。作り直しても人の書いた項目と ID は残り、行は消さない。ソースの本文は写さない。原本の文にソースの行がそのまま入っていたら知らせる
 - 現行資産一覧（DOC-R14）の Excel（プログラム一覧・現行システムの調査・現行データの調査）と HTML（`tools/mig_books.py`）。原本の形は `mig-team/references/schemas.md`
 - `spec_check` に LG1（業務の名前も unknown も無い行）と LG2（原本にソースの本文の形の行）を足した
 ### 3. 現行仕様の復元と現行仕様書

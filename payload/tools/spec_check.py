@@ -1911,6 +1911,10 @@ def main() -> int:
     return 1 if rep.errors else 0
 
 
+# 「データ移行は無し」と決めた文（「データ移行」の少し後に、無い・行わないの言い方がある）
+NO_DATA_MIGRATION = re.compile(r"データ(?:の)?移行[^。\n]{0,12}?(?:無し|無い|なし|ない|不要|行わ|無(?=[。、）)\s]|$))")
+
+
 def check_project(repo: "Repo", rep: Report):
     """Q1 project_type が standard・migration でない / Q2 scopes（まとまりごとの種別）の形と project_type との食い違い /
     Q3 data_migration が有・無でない、無なのに決定の記録（DC）にデータ移行の理由が無い（tools/case_type.py。PJ 管理）。"""
@@ -1921,8 +1925,10 @@ def check_project(repo: "Repo", rep: Report):
     where = "project.yaml"
     raw = pr.get("project_type")
     ptype = CT.project_type(pr)
-    if "project_type" in pr and ptype not in CT.TYPES and not str(raw or "").startswith("{{"):
-        rep.warn("Q1", where, f"project_type が「{'' if raw is None else raw}」（standard か migration。混在は migration にして scopes を書く）")
+    if "project_type" in pr and not _s(raw):
+        rep.warn("Q1.未定", where, "project_type が未定のまま（standard か migration を人が決めて書く）")
+    elif "project_type" in pr and ptype not in CT.TYPES and not str(raw or "").startswith("{{"):
+        rep.warn("Q1", where, f"project_type が「{raw}」（standard か migration。混在は migration にして scopes を書く）")
     sc = pr.get("scopes")
     if sc not in (None, "", []) and not isinstance(sc, list):
         rep.warn("Q2", where, "scopes が並びでない（[{area, type, method, data_migration, basis}] の形にする）")
@@ -1961,8 +1967,15 @@ def check_project(repo: "Repo", rep: Report):
         return
     if any(_s(x.get("data_migration")) == "有" for x in CT.scopes(pr)):
         rep.warn("Q3", where, "data_migration は無なのに、scopes にデータ移行が有のまとまりがある")
+    plan = repo.r("migration-plan.yaml")
+    rows = plan.get("data") if isinstance(plan, dict) else None
+    groups = [_s(x.get("id") or x.get("name")) or "名前なし" for x in rows if isinstance(x, dict)] if isinstance(rows, list) else []
+    if groups:
+        rep.warn("Q3", repo.rp("migration-plan.yaml"), f"data_migration は無なのに、移行計画にデータのまとまりがある（{'・'.join(groups[:5])}"
+                 f"{f' ほか {len(groups) - 5} 件' if len(groups) > 5 else ''}）。data_migration を有にするか、行を消す")
     gone = {str(i) for d in items_of(repo.decisions) for i in as_list(d.get("supersedes"))}
-    if not any("データ移行" in f"{d.get('decision', '')} {d.get('reason', '')}" for d in items_of(repo.decisions) if str(d.get("id")) not in gone):
+    if not any(NO_DATA_MIGRATION.search(str(d.get(k) or "")) for d in items_of(repo.decisions) if str(d.get("id")) not in gone
+               for k in ("decision", "reason")):
         rep.warn("Q3.理由", where, "data_migration を無にした理由が決定の記録（DC）に無い（「データ移行は無し。…のため」の決定を足す）")
 
 

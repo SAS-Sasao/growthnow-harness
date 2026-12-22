@@ -348,14 +348,19 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </div>
 <ul>
 <li>種別（スクラッチ・マイグレ・混在・未定）は持たず、<code class="nw">project_type</code> と <code class="nw">scopes</code> から導く。セッションの始まりの表示に出る</li>
-<li><code class="nw">spec_check</code> の Q1（<code class="nw">project_type</code> の語）・Q2（<code class="nw">scopes</code> の形と <code class="nw">project_type</code> との食い違い）・Q3（<code class="nw">data_migration</code> の語と、無の理由の決定の記録）が見る</li>
+<li><code class="nw">spec_check</code> の Q1（<code class="nw">project_type</code> の語。空の「未定のまま」は情報で知らせる）・Q2（<code class="nw">scopes</code> の形と <code class="nw">project_type</code> との食い違い）・Q3（<code class="nw">data_migration</code> の語、無なのに移行計画にデータのまとまりがある食い違い、無の理由の決定の記録）が見る。理由は、決定の記録に「データ移行は無し」と読める文を書く</li>
 <li>AI は <code class="nw">data_migration</code> を「有」で読む。RFP に移すデータが無いと読める記述があれば知らせるだけで、無にするのは人である（RFP を読んで知らせる所は <code class="cc nw">/pm-team</code> の実装で入る）</li>
 </ul>
 <h3 id="s-テーラリング-作る文書-顧客提示-Pages">テーラリング（作る文書・顧客提示・Pages）</h3>
 <p class="scene">場面: 案件で作る文書・発注元に見せる文書・公開する頁に載せる文書を決める。成果物一覧の列と、生成・検査に効く。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/tailor.py init">uv run python tools/tailor.py init                    <span class="cm"> # 案件種別と data_migration から初期値を書く</span></span><span class="ln cmd" data-text="uv run python tools/tailor.py show">uv run python tools/tailor.py show                    <span class="cm"> # いま効いている値</span></span><span class="ln cmd" data-text="uv run python tools/tailor.py set DOC-D04 作成=作成しない 理由=&quot;コードの体系を変えない&quot;">uv run python tools/tailor.py set DOC-D04 作成=作成しない 理由=&quot;コードの体系を変えない&quot;</span><span class="ln cmd" data-text="uv run python tools/tailor.py set DOC-R01 pages=出さない">uv run python tools/tailor.py set DOC-R01 pages=出さない</span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/tailor.py init">uv run python tools/tailor.py init                    <span class="cm"> # 案件種別と data_migration から初期値を書く</span></span><span class="ln cmd" data-text="uv run python tools/tailor.py show">uv run python tools/tailor.py show                    <span class="cm"> # いま効いている値</span></span><span class="ln cmd" data-text="uv run python tools/tailor.py set DOC-P07 作成=ほかで代える 理由=&quot;結果は移行手順書の実施の記録に残す&quot;">uv run python tools/tailor.py set DOC-P07 作成=ほかで代える 理由=&quot;結果は移行手順書の実施の記録に残す&quot;</span><span class="ln cmd" data-text="uv run python tools/tailor.py set DOC-R01 pages=出さない">uv run python tools/tailor.py set DOC-R01 pages=出さない</span></code></pre></figure>
 
 <p>原本は <code>docs/00-project/tailoring.yaml</code>。AI は案を出し、値を確定するのは人である。</p>
+<ul>
+<li><code class="nw">init</code> が書く行は <code class="nw">auto: true</code>（初期値の写し）である。写しの行は書いてある値を使わず、読むたびに今の案件種別・データ移行の初期値で扱う。印を「無」から「有」に戻せば、外した文書も戻る</li>
+<li><code class="nw">set</code> で値を変えると <code class="nw">auto</code> が外れ、変えた列だけが残る（ほかの列は初期値のまま）。原本を手で直すときは <code class="nw">auto</code> の行を消してから書く</li>
+<li>人が決めた値が今の初期値と違うと、<code class="nw">spec_check</code> が Q4.初期値（低）で知らせる（印を変える前の値が残っていないかを確かめる）</li>
+</ul>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -412,13 +417,13 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td><code class="nw">data_migration: 無</code></td>
-<td><div class="cw xl">コード変換表（D04）・データ移行の設計書（D10・D27）・移行結果の報告書（P07）・データの照合・移行リハーサルは作成しない。移行計画書（P03）は切り替えと切り戻しの節だけ</div></td>
+<td><div class="cw xl">移行設計書（D04）・データ移行の対応表（D10）・移行ツール詳細設計書（D27）・移行結果の報告書（P07）・データの照合・移行リハーサルは作成しない。移行計画書（P03）は切り替えと切り戻しの節だけ</div></td>
 </tr>
 </tbody>
 </table>
 </div>
 <ul>
-<li>作成しない・ほかで代える文書は、生成しない（前に作ったファイルは作り直しで消える。成果物一覧には行と理由が残る）。<code class="nw">spec_check</code> はその文書の原本の欠けを言わない。WBS にその文書の行があれば W8、内部管理の文書の行に客先の作業があっても W8</li>
+<li>作成しない・ほかで代える文書は、生成しない（前に作ったファイルと、中身の無いレビュー指摘表の雛形は作り直しで消える。成果物一覧には行と理由が残る）。<code class="nw">spec_check</code> はその文書の原本の欠けを言わない。WBS にその文書の行があれば W8、内部管理の文書の行に客先の作業があっても W8</li>
 <li>移行計画書の節を絞る案件（<code class="nw">data_migration: 無</code>）は、切り替えと切り戻しの章・スライド・記載事項だけになる</li>
 <li>初期値の表は <code>templates/standards/tailoring-defaults.yaml</code>。テーラリングの原本が無い案件と、行の無い文書は初期値で扱う</li>
 <li>Pages の設定は、目録の文書の <code class="nw">pages:</code> が既定で、テーラリングの列が勝つ。目録の <code class="nw">audience: 社内</code>（見積の内訳 P90 など）は「出さない」で固定する</li>

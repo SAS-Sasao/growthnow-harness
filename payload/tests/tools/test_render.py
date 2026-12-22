@@ -512,3 +512,21 @@ def test_データ移行が無なら移行計画書は切り替えの章だけ�
     assert "切り替えのタイムライン" in text and "移行リハーサル:" not in text and "データ移行:" not in text
     assert res["slide_results"]["DOC-P03"]["missing"] == 0 and rs.read_stamp(deck)["sources"]
     assert render.check(root, out) == []
+
+
+def test_作らない文書の中身の無いレビュー指摘表の雛形は消し_書いた台帳は残す(tmp_path):
+    from openpyxl import load_workbook
+    root = make(tmp_path, LINKED)
+    out = root / "deliverables"
+    render.render(root, out)
+    ledger = lambda did: sorted(out.rglob(f"DOC-P15_レビュー指摘表_{did}_*.xlsx"))   # noqa: E731
+    assert ledger("DOC-R01") and ledger("DOC-R02")
+    wb = load_workbook(ledger("DOC-R02")[0])
+    ws = wb["指摘一覧"] if "指摘一覧" in wb.sheetnames else wb.worksheets[0]
+    head = next(r for r in ws.iter_rows() if any(str(c.value or "").replace("\n", "") == "指摘内容" for c in r))
+    col = next(c.column for c in head if str(c.value or "").replace("\n", "") == "指摘内容")
+    ws.cell(row=head[0].row + 1, column=col, value="人が書いた指摘")
+    wb.save(ledger("DOC-R02")[0])
+    tailoring(root, "items:\n  - {doc: DOC-R01, create: 作成しない, reason: r}\n  - {doc: DOC-R02, create: 作成しない, reason: r}\n")
+    render.render(root, out)
+    assert not ledger("DOC-R01") and ledger("DOC-R02")

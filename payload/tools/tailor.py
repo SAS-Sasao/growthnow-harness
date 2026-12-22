@@ -5,7 +5,9 @@
   python tools/tailor.py show                                  # いま効いている値
   python tools/tailor.py set DOC-P03 作成=作成しない 理由=…    # 作成・顧客提示・pages・理由・決めた日
 
-- 原本は docs/00-project/tailoring.yaml。items: [{doc, create, show, pages, reason, decided_on, only}]・activities: [{activity, create, reason, decided_on}]
+- 原本は docs/00-project/tailoring.yaml。items: [{doc, auto, create, show, pages, reason, decided_on, only}]・activities: [{activity, auto, create, reason, decided_on}]
+  - auto: true の行は init が書いた初期値の写しで、読むたびに今の案件種別・データ移行の初期値で評価する（書いてある値は使わない）。
+    set で値を変えると auto を外し、変えた列だけを持つ（書いていない列は今の初期値のまま）。手で直すときは auto を消す
   - create: 作成する / 作成しない / ほかで代える。show: 顧客提示 / 内部管理。pages: 出す / 出さない（書かなければ目録の pages、無ければ出す）
   - only: その文書で作る節（目録の章の sections）。空なら全部
 - 初期値の表は templates/standards/tailoring-defaults.yaml。行の無い文書は初期値で扱う（tailoring.yaml が無い案件も同じ）
@@ -36,6 +38,7 @@ CHOICES = {"create": CREATE, "show": SHOW, "pages": PAGES}
 ALIASES = {"作成": "create", "作成の要否": "create", "顧客提示": "show", "Pages": "pages", "理由": "reason", "決めた日": "decided_on",
            "節": "only", "create": "create", "show": "show", "pages": "pages", "reason": "reason", "decided_on": "decided_on", "only": "only"}
 HEAD = """# テーラリング（文書の作成の要否・顧客提示・Pages に出すか。tools/tailor.py が書く。人が確定する）
+# - auto: true の行は初期値の写し（印を変えると値も変わる。書いてある値は使わない）。手で直すときは auto を消す（tailor.py set は自分で消す）
 # - create: 作成する / 作成しない / ほかで代える。show: 顧客提示 / 内部管理。pages: 出す / 出さない（書かなければ目録の既定）
 # - reason: 理由（作成しない・ほかで代える・初期値から変えたときは書く）。decided_on: 決めた日。only: その文書で作る節
 """
@@ -98,20 +101,29 @@ def internal(d: dict) -> bool:
     return _s(d.get("audience")) == "社内"
 
 
+def decided(row: dict | None) -> dict | None:
+    """人が決めた行。行が無いか auto（初期値の写し）なら None。"""
+    return None if row is None or row.get("auto") is True else row
+
+
 def effective(d: dict, project: dict, tbl: dict, mine: dict | None) -> dict:
     """目録の 1 文書で効く値。mine は tailoring.yaml のその文書の行（無ければ None）。決まっていない語の値は初期値にする。"""
     base = initial("docs", _s(d.get("id")), project, tbl, internal(d))
     if _s(d.get("pages")):   # 目録の pages が既定（表より勝つ）
         base["pages"] = _s(d.get("pages"))
     out = dict(base)
-    if mine is not None:
+    mine = decided(mine)
+    if mine is not None:   # 書いてある列だけが勝つ（書いていない列は今の初期値）
         for k in ("create", "show", "pages"):
             if _s(mine.get(k)) in CHOICES[k]:
                 out[k] = _s(mine[k])
-        out["reason"] = _s(mine.get("reason"))
+        same = out["create"] == base["create"]   # 理由と節は初期値の「作成の要否」の説明なので、要否を変えたら引き継がない
+        out["reason"] = _s(mine.get("reason")) or (base["reason"] if same else "")
         out["decided_on"] = _s(mine.get("decided_on"))
-        only = mine.get("only")
-        out["only"] = [_s(x) for x in only] if isinstance(only, list) else []
+        if "only" in mine:
+            out["only"] = [_s(x) for x in mine["only"]] if isinstance(mine["only"], list) else []
+        else:
+            out["only"] = base["only"] if same else []
     if internal(d):
         out["pages"] = "出さない"
     out["pages"] = out["pages"] if out["pages"] in PAGES else "出す"
@@ -183,9 +195,10 @@ def activity_rows(root: pathlib.Path) -> list[dict]:
     out = []
     for name in tbl.get("activities") or []:
         v = initial("activities", name, project, tbl)
-        m = mine.get(name)
+        m = decided(mine.get(name))
         if m is not None and _s(m.get("create")) in CREATE:
-            v.update(create=_s(m["create"]), reason=_s(m.get("reason")), decided_on=_s(m.get("decided_on")))
+            same = _s(m["create"]) == v["create"]
+            v.update(create=_s(m["create"]), reason=_s(m.get("reason")) or (v["reason"] if same else ""), decided_on=_s(m.get("decided_on")))
         out.append({"activity": name, "create": v["create"], "reason": v["reason"], "decided_on": v["decided_on"]})
     return out
 
@@ -236,11 +249,23 @@ def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
                 bad = [_s(x) for x in r["only"] if _s(x) not in have] if isinstance(r["only"], list) else [_s(r["only"])]
                 if bad:
                     out.append(("warn", "Q4", f"{name} の only の {'・'.join(bad)} は、この文書の節に無い"))
-            want = initial("docs" if key == "items" else "activities", name, project, tbl, internal(d))["create"]
+            if r.get("auto") is True:   # 初期値の写し。値は今の初期値で評価するので、理由と食い違いは見ない
+                continue
+            base = initial("docs" if key == "items" else "activities", name, project, tbl, internal(d))
+            want = base["create"]
             got = _s(r.get("create")) or want
-            if got in CREATE and (got != "作成する" or got != want) and not _s(r.get("reason")):
+            reason = _s(r.get("reason")) or (base["reason"] if got == want else "")
+            if got in CREATE and (got != "作成する" or got != want) and not reason:
                 why = f"{got}" + (f"（初期値は{want}）" if got != want else "")
                 out.append(("warn", "Q4.理由", f"{name} は{why}なのに理由（reason）が無い"))
+            stale = []
+            if got in CREATE and got != want:
+                stale.append(f"作成の要否は{got}（初期値は{want}）")
+            if isinstance(r.get("only"), list) and [_s(x) for x in r["only"]] != base["only"]:
+                stale.append(f"節は{'・'.join(map(_s, r['only'])) or '全部'}（初期値は{'・'.join(base['only']) or '全部'}）")
+            if stale:
+                out.append(("warn", "Q4.初期値", f"{name} の{'、'.join(stale)}。いまの案件種別・データ移行の初期値と違う"
+                                             "（印を変える前の値が残っていないかを確かめる。初期値に戻すには auto: true にする）"))
     return out
 
 
@@ -269,30 +294,38 @@ def targets(catalog: dict) -> list[dict]:
 
 
 def init(root: pathlib.Path, force: bool = False) -> list[str]:
-    """テーラリングを作る（あれば、行の無い文書と作業だけ足す）。返すのは足した名前。"""
+    """テーラリングを作る（あれば、行の無い文書と作業を足し、auto の行の写しを今の初期値にする）。返すのは足した名前。"""
     root = pathlib.Path(root)
     catalog, project, tbl = _catalog(root), case_type.load(root), table(root)
     data = {} if force else load(root)
     if not force and (root / FILE).exists() and not data:
         raise SystemExit(f"tailor: {FILE} が読めない形。直すか --force で作り直す")
     items, acts = list(data.get("items") or []), list(data.get("activities") or [])
-    have = rows(data, "items", "doc")
-    added = []
-    for d in targets(catalog):
-        if str(d["id"]) in have:
-            continue
+
+    def doc_row(d: dict) -> dict:
         v = initial("docs", str(d["id"]), project, tbl, internal(d))
-        r = {"doc": str(d["id"]), "create": v["create"], "show": v["show"], "reason": v["reason"], "decided_on": ""}
+        r = {"doc": str(d["id"]), "auto": True, "create": v["create"], "show": v["show"], "reason": v["reason"], "decided_on": ""}
         if v["only"]:
             r["only"] = v["only"]
-        items.append(r)
-        added.append(str(d["id"]))
-    have = rows(data, "activities", "activity")
-    for name in tbl.get("activities") or []:
-        if name not in have:
-            v = initial("activities", name, project, tbl)
-            acts.append({"activity": name, "create": v["create"], "reason": v["reason"], "decided_on": ""})
-            added.append(name)
+        return r
+
+    def act_row(name: str) -> dict:
+        v = initial("activities", name, project, tbl)
+        return {"activity": name, "auto": True, "create": v["create"], "reason": v["reason"], "decided_on": ""}
+
+    added = []
+    for lst, field, names, make in ((items, "doc", {str(d["id"]): d for d in targets(catalog)}, doc_row),
+                                    (acts, "activity", {n: n for n in tbl.get("activities") or []}, act_row)):
+        have = set()
+        for i, r in enumerate(lst):
+            name = _s(r.get(field)) if isinstance(r, dict) else ""
+            have.add(name)
+            if name in names and r.get("auto") is True:
+                lst[i] = make(names[name])
+        for name, x in names.items():
+            if name not in have:
+                lst.append(make(x))
+                added.append(name)
     (root / FILE).parent.mkdir(parents=True, exist_ok=True)
     (root / FILE).write_text(dump({"items": items, "activities": acts}, _names(catalog)), encoding="utf-8")
     return added
@@ -334,9 +367,9 @@ def set_values(root: pathlib.Path, name: str, values: dict[str, str], today: str
     if row is None:
         row = {field: name}
         lst.append(row)
+    elif row.get("auto") is True:   # 初期値の写しの値は捨て、人が変えた列だけを持つ
+        lst[lst.index(row)] = row = {field: name}
     row.update(new)
-    if row.get("only") == []:
-        del row["only"]
     data[key] = lst
     (root / FILE).parent.mkdir(parents=True, exist_ok=True)
     (root / FILE).write_text(dump(data, _names(catalog)), encoding="utf-8")
@@ -353,7 +386,7 @@ def show_table(root: pathlib.Path) -> str:
         if v.get("only"):
             reason += f"（節: {'・'.join(v['only'])}）"
         out.append(f"| {d['id']} | {d.get('name', '')} | {v.get('create', '')} | {v.get('show', '')} | {v.get('pages', '')} | {reason} | "
-                   f"{v.get('decided_on', '')} | {'テーラリング' if str(d['id']) in mine else '初期値'} |")
+                   f"{v.get('decided_on', '')} | {'テーラリング' if decided(mine.get(str(d['id']))) else '初期値'} |")
     out += ["", "| 作業 | 作成の要否 | 理由 | 決めた日 |", "|---|---|---|---|"]
     out += [f"| {a['activity']} | {a['create']} | {a['reason']} | {a['decided_on']} |" for a in activity_rows(root)]
     return "\n".join(out)

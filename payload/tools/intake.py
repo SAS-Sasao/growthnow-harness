@@ -906,7 +906,9 @@ def hashes(d: pathlib.Path) -> dict[str, str]:
     if d.is_dir():
         for p in sorted(d.rglob("*")):
             rel = str(p.relative_to(d))
-            if p.is_file() and not rel.startswith("_") and "/_" not in rel:
+            folders, name = pathlib.PurePosixPath(rel).parts[:-1], p.name
+            # _ のフォルダ（_incoming など）と _trace.html は生成物でない。_DOC-… は Pages に出さない文書なので比べる
+            if p.is_file() and not any(x.startswith("_") for x in folders) and (not name.startswith("_") or name.startswith("_DOC-")):
                 out[rel] = hashlib.sha256(p.read_bytes()).hexdigest()
     return out
 
@@ -919,7 +921,7 @@ def compare(before: dict, after: dict, sources: dict[str, list[str]], written: s
     changed = sorted(f for f in set(before) | set(after) if before.get(f) != after.get(f))
     docs_changed, reasoned, unreasoned, rest = set(), [], [], []
     for f in changed:
-        m = DOC_OF.match(pathlib.PurePosixPath(f).name)
+        m = DOC_OF.match(pathlib.PurePosixPath(f).name.removeprefix("_"))
         used = set(sources.get(m.group(1)) or []) & written if m else set()
         if used:
             docs_changed.add(m.group(1))

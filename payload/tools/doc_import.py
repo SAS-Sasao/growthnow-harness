@@ -52,7 +52,7 @@ INCOMING = "deliverables/_incoming"
 DONE = "done"
 PLAN_DIR = "out/doc-import"
 KINDS = (".pptx", ".xlsx", ".html", ".docx")
-DOC_RE = re.compile(r"^(DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)_")
+DOC_RE = re.compile(r"^_?(DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)_")   # 先頭の _ は Pages に出さない文書（社内向け・テーラリング）
 ID_RE = re.compile(r"(?<![A-Za-z0-9_-])([A-Z]{1,4}-[A-Z]{0,3}\d{1,4}(?:-[A-Z0-9]{1,4})*)(?![A-Za-z0-9_])")
 SEP = set("\n、・→／/,，。（）()「」[]【】:：;； 　|｜")
 NIL = {"—", "-", "－"}
@@ -705,7 +705,7 @@ def find_base(fresh: pathlib.Path, f: pathlib.Path) -> pathlib.Path | None:
     m = DOC_RE.match(f.name)
     if not m:
         return None
-    hits = sorted(fresh.rglob(f"{m.group(1)}_*{f.suffix}"))
+    hits = sorted(x for head in ("", "_") for x in fresh.rglob(f"{head}{m.group(1)}_*{f.suffix}"))   # 出す・出さないを切り替えた後も探す
     hits = [h for h in hits if DOC_RE.match(h.name).group(1) == m.group(1)
             and not any(x.startswith("_") for x in h.relative_to(fresh).parts[:-1])]
     return hits[0] if len(hits) == 1 else None

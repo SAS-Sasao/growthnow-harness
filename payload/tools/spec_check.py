@@ -69,6 +69,7 @@
      W3 Excel のチーム・担当者に出す呼び名が 8 字を超える（stakeholders.yaml の abbr に略した呼び名を書く）/
      W4 L1〜L5 の名前が長く、Excel の L6 の列を広げた（原本に短い名前 label を書く）/
      W7 成果物の行の文書 ID・章の範囲が目録に無い / W8 作らない（廃止の）文書の行 / W9 作成が終わったのに生成したファイルが無い /
+     W10 章で分けた行が 3 行より多い / W11 業務・サブシステムで分かれる文書の行とファイルが 1 対 1 でない /
      W5 作業の前後関係（tools/wbs_deps.py。オーナー指摘 110）: 先に終わるはずの行の予定の終了が後の行の予定の開始より後・輪・
      after の ID が無い・同じ key の行が 2 つ・L6 の作業の並びや日付が逆（エラー）/ 同じ領域で後の行が先の行より上（警告）。
      先行は人が書いた after と、文書の目録の feeds・フェーズゲート・設計の CRUD と機能要件のデータ・テストの段から導いた先行（全部のフェーズ）/
@@ -1577,7 +1578,7 @@ def check_wbs(repo: "Repo", rep: Report):
     W3 Excel のチーム・担当者の呼び名が 8 字を超える（stakeholders.yaml の abbr に短い呼び名を書く）/
     W4 L1〜L5 の名前が長く、Excel の L6 の列を広げた（原本に短い名前 label を書く）/
     W7 成果物の行の文書 ID・章の範囲が目録に無い / W8 作らない文書（廃止・テーラリング）の行と内部管理の文書の客先の作業 /
-    W9 作成が終わったのに生成したファイルが無い。
+    W9 作成が終わったのに生成したファイルが無い / W10 章で分けた行が 3 行より多い / W11 分かれる文書の行とファイルが 1 対 1 でない。
     作業（L6）を既定で展開した後の作業ごとに見る（tools/wbs_sheet.py の check。Excel と同じ展開）。"""
     import wbs_sheet
     doc = repo.r("plan.yaml")
@@ -1617,7 +1618,7 @@ def check_wbs(repo: "Repo", rep: Report):
                                   "短い名前を原本に書く（総合テストの行は観点・要件の label。wbs_plan で行を作り直す）")
     finally:
         render_forms.PEOPLE, render_forms.NAMES = keep, keep_names
-    # W7〜W9 成果物の行の文書（目録と、生成したファイル。指摘 138 f）
+    # W7〜W11 成果物の行の文書（目録と、生成したファイル。指摘 138 f）
     for level, code, msg in wbs_sheet.check_docs(doc, repo.catalog or None, repo.root):
         rep.warn(code, where, msg)
     # W5 作業の前後関係（人が書いた after と、原本から導いた先行）・W6 人の行と作った行の重なり（tools/wbs_deps.py。オーナー指摘 110）

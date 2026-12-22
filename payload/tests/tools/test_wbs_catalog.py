@@ -157,3 +157,26 @@ def test_作らない文書と作業は設計の原本からの行にも出さ�
     assert W.main(["from-design", "--root", str(root), "--write"]) == 0
     keys = _keys(root)
     assert not any(k.startswith("mig:R") or k.endswith(("DOC-D04", "DOC-D10")) for k in keys)
+
+
+def test_手で足した章の行が_4_行以上なら_W10(tmp_path):
+    root = _root(tmp_path)
+    plan = {"wbs": {"items": [{"key": f"req:DOC-R01#{n}", "deliverable": f"DOC-R01 {n} 章"} for n in (1, 2, 3)]}}
+    assert not [x for x in wbs_sheet.check_docs(plan, _cat(root), root) if x[1] == "W10"]
+    plan["wbs"]["items"].append({"deliverable": "DOC-R01 4 章"})
+    hit = [x for x in wbs_sheet.check_docs(plan, _cat(root), root) if x[1] == "W10"]
+    assert len(hit) == 1 and "DOC-R01" in hit[0][2] and "4 行" in hit[0][2]
+
+
+def test_分かれるファイルと_WBS_の行が_1_対_1_でなければ_W11(tmp_path):
+    root = _root(tmp_path, arch=True)
+    cat = _cat(root)
+
+    def w11(*delivs):
+        plan = {"wbs": {"items": [{"deliverable": d} for d in delivs]}}
+        return [x[2] for x in wbs_sheet.check_docs(plan, cat, root) if x[1] == "W11"]
+
+    assert not w11("DOC-R02", "DOC-R02（受注）", "DOC-R02（在庫）")
+    assert any("行が無い: 在庫" in m for m in w11("DOC-R02", "DOC-R02（受注）"))   # ファイルだけ
+    assert any("「回収」が無い" in m for m in w11("DOC-R02（受注）", "DOC-R02（在庫）", "DOC-R02（回収）"))   # 行だけ
+    assert any("2 行ある" in m for m in w11("DOC-R02（受注）", "DOC-R02（受注）", "DOC-R02（在庫）"))

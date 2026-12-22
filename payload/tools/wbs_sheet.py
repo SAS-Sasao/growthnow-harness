@@ -354,6 +354,87 @@ def check_docs(plan: dict, catalog: dict | None = None, root: pathlib.Path | Non
             found = folder.is_dir() and (any(folder.glob(name)) or any(folder.glob("_" + name)))
         if not found:
             out.append(("warn", "W9", f"{where}: 作成は終わっているが、生成したファイルが無い（{shown}）。render で作り直すか、行を直す"))
+    return out + chapter_rows(wbs, docs) + (unit_rows(root, wbs, docs) if root else [])
+
+
+MAX_DOC_ROWS = 3   # 1 文書の章の行の上限（tools/wbs_catalog.py の分け方と同じ）
+
+
+def chapter_rows(wbs: dict, docs: dict[str, dict]) -> list[tuple[str, str, str]]:
+    """W10: 同じ文書を章の範囲で分けた行が上限より多い（手で足した行も数える）。"""
+    got: dict[str, list[str]] = {}
+    for it in wbs.get("items") or []:
+        if not isinstance(it, dict):
+            continue
+        ref = deliverable_ref(it, docs)
+        if ref["d"] is not None and ref["parts"] and not ref["unit"] and not tailor.excluded(ref["d"]):
+            got.setdefault(ref["doc"], []).append(parts_label(ref["parts"], ref["d"]))
+    return [("warn", "W10", f"WBS: {did} を章で分けた行が {len(x)} 行ある（上限 {MAX_DOC_ROWS} 行）: {'・'.join(x)}。章の範囲をまとめる")
+            for did, x in got.items() if len(x) > MAX_DOC_ROWS]
+
+
+def units_of(root: pathlib.Path, d: dict, cache: dict) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """業務かサブシステムでファイルが分かれる文書の単位 → (ファイルになる単位 [(ID, 名前)], 行が指してよい単位)。分かれない文書は空。"""
+    import yaml
+
+    if d.get("split"):
+        import subsystems
+        p = root / "docs/01-requirements/03-system/architecture.yaml"
+        arch = (yaml.safe_load(p.read_text(encoding="utf-8")) or {}) if p.is_file() else {}
+        units = [(_s(u.get("id")), _s(u.get("name")) or subsystems.label(u)) for u in subsystems.definitions({"architecture.yaml": arch})] \
+            if arch else []
+        return units, units
+    each = d.get("each") if isinstance(d.get("each"), dict) else {}
+    if each.get("of") == "businesses":
+        import design_books
+        if "biz" not in cache:
+            p = root / "project.yaml"
+            proj = (yaml.safe_load(p.read_text(encoding="utf-8")) or {}) if p.is_file() else {}
+            m = design_books.Model(root, cache.get("catalog"), proj.get("project") or {})
+            made = "design" if m.items("screens") or m.items("functions") else "req"   # 生成器がファイルにする方
+            cache["biz"] = [[(_s(g["id"]), _s(g["name"])) for g in m.businesses(x)] for x in (made, "design", "req")]
+        made, design, req = cache["biz"]
+        return made, made + design + req
+    return [], []
+
+
+def unit_rows(root: pathlib.Path, wbs: dict, docs: dict[str, dict]) -> list[tuple[str, str, str]]:
+    """W11: 業務・サブシステムで分かれる文書の行とファイルが 1 対 1 でない（単位に無い行・行の無いファイル・同じ単位の 2 行）。
+    業務で分かれる文書は、単位の行が 1 つでもあるときだけ見る（文書の行 1 本の段は分ける前）。"""
+    out: list[tuple[str, str, str]] = []
+    cache: dict = {"catalog": {"documents": list({id(d): d for d in docs.values()}.values())}}
+    rows: dict[str, list[tuple[dict, dict]]] = {}
+    for it in wbs.get("items") or []:
+        if isinstance(it, dict):
+            ref = deliverable_ref(it, docs)
+            if ref["d"] is not None and not tailor.excluded(ref["d"]) and _s(ref["d"].get("status")) != "廃止":
+                rows.setdefault(ref["doc"], []).append((it, ref))
+    for did, got in rows.items():
+        d = got[0][1]["d"]
+        if not (d.get("split") or d.get("each")):
+            continue
+        files, allowed = units_of(root, d, cache)
+        if not files:
+            continue
+        seen: dict[str, int] = {}
+        per_unit = 0
+        for it, ref in got:
+            word = ref["unit"] or ref["target"]
+            tail = _s(it.get("key")).partition(":")[2]
+            hit = next((uid for uid, name in allowed if word in (uid, name) or (not word and tail == uid)), "")
+            if hit:
+                per_unit += 1
+                if not ref["parts"]:
+                    seen[hit] = seen.get(hit, 0) + 1
+            elif word and not ref["parts"]:
+                per_unit += 1
+                out.append(("warn", "W11", f"WBS: {did} の行「{_s(it.get('deliverable'))}」に当たるファイルが無い（分ける単位に「{word}」が無い）"))
+        if not per_unit and not d.get("split"):
+            continue
+        out += [("warn", "W11", f"WBS: {did} の「{dict(files).get(u, u)}」の行が {n} 行ある（1 ファイルは 1 行）") for u, n in seen.items() if n > 1]
+        missing = [name for uid, name in files if uid not in seen]
+        if missing:
+            out.append(("warn", "W11", f"WBS: {did} はファイルがあるのに WBS の行が無い: {'・'.join(missing)}"))
     return out
 
 

@@ -389,6 +389,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>テーラリングで作る文書ごとに 1 行。要件定義の文書だけ、目次の自然な区切り（目録の <code class="nw">wbs_rows</code>。今は業務要件定義書とシステム要件定義書）で章の範囲に分ける（上限 3 行。案件は <code class="nw">plan.yaml</code> の <code class="nw">wbs.doc_rows</code> で変える）。サブシステムで分かれる文書はファイルの単位（<code class="nw">SS-NN</code>）ごとに 1 行</li>
 <li>移行のフェーズの行を全種別で置く。移行手順書は目録にまだ無いので仮の key（<code class="nw">mig:P06</code>）の行にし、目録に入ったら道具が key を引き継ぐ。データ移行が有る案件は、移行の設計の文書・照合・移行リハーサルの行もつける</li>
+<li>検査 W10（1 つの文書を章で分けた行が 3 行より多い。優先度は高）と W11（業務・サブシステムで分かれる文書の行とファイルが 1 対 1 でない）を足した</li>
 <li>既存の行は消さない・書き換えない。同じ文書の手の行・設計の行があれば足さない。設計の原本から 1 件ごとの行を作ると、実績の入っていない文書の粗い行は置き換える</li>
 <li>テーラリングで作らない作業（照合・移行リハーサル）と文書は、W8・<code class="nw">from-catalog</code>・<code class="nw">from-design</code>・<code class="nw">from-requirements</code> に効く。作業と WBS の行は <code>templates/standards/tailoring-defaults.yaml</code> の <code class="nw">activity_rows</code>（key の形）で当てる</li>
 <li><code class="nw">spec_check</code> は「移行しないと業務が止まる」のような条件の文を、データ移行を無にした理由と読まない</li>

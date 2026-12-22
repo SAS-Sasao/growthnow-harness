@@ -34,6 +34,7 @@
 - **残す理由**: `docs/00-project/check-waivers.yaml`。既にある案件には雛形が配られないので、要るときに作る
 - **ゲートの記録**: `spec_check.py --release … --record-gate` が `docs/00-project/gate-log.yaml` に足す。workflow の `req-release`・`spec-release` は `--gate-name` を渡す
 - **適用期間（D25）**: 見る名前は `templates/standards/data.yaml` の `time_varying`（税率・料率・単価・レート）。改定しない値は属性に `fixed_reason` を書く
+- 手順の頁（[設計](./guide-design.md)・[要件定義](./guide-req.md)・[回し方](./runbook.md)・[運用](./guide-ops.md)）に、承認の検査の直し方と残す理由の書き方を足した
 - **確かめていないこと**: workflow の `req-release`・`spec-release` は GitHub の上で動かしていない
 
 ## 0.4.7 の詳細

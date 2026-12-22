@@ -734,11 +734,79 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td><div class="cw">検査（spec-check）のエラー</div></td>
-<td><div class="cw xl">表の「検査」の記号を見る。R = 要件のつながり、M = meta と置き場所、C = 決定の記録、T = 用語、G = Gherkin、U = 単体テスト仕様、O = PJ の目標と運営</div></td>
+<td><div class="cw xl">表の「検査」の記号を見る。R = 要件のつながり、M = meta と置き場所、C = 決定の記録、T = 用語、G = Gherkin、U = 単体テスト仕様、O = PJ の目標と運営。承認の検査で止まったら<a href="#s-承認の検査で止まったとき">下の節</a></div></td>
 </tr>
 <tr>
 <td><div class="cw">ループが <code class="nw">loop:blocked</code> で止まった</div></td>
 <td><div class="cw xl">Issue のコメントの理由を読み、仕様の誤りなら設計に戻す（仕様は実装の側で直さない）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-承認の検査で止まったとき">承認の検査で止まったとき</h3>
+<p>出力の「優先度」の列で、することが決まる。どの番号がどれかは <code>templates/standards/check-levels.yaml</code> にある。</p>
+<div class="tbl stack">
+<table class="n1 n2">
+<thead>
+<tr>
+<th>優先度</th>
+<th>作業中</th>
+<th>承認の検査（<code class="nw">--release req</code>・<code class="nw">spec</code>）</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="優先度">高</td>
+<td data-label="作業中">警告</td>
+<td data-label="承認の検査（--release req・spec）">エラー</td>
+<td data-label="すること">直す</td>
+</tr>
+<tr>
+<td data-label="優先度">中</td>
+<td data-label="作業中">警告</td>
+<td data-label="承認の検査（--release req・spec）">残す理由が無ければエラー</td>
+<td data-label="すること">直すか、残す理由を書いて人が承認する（<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">書き方</a>）</td>
+</tr>
+<tr>
+<td data-label="優先度">低</td>
+<td data-label="作業中">情報</td>
+<td data-label="承認の検査（--release req・spec）">止めない</td>
+<td data-label="すること">直さなくてよい</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>「優先度」が — のエラーは、いつもエラーになるもので、直す。「格上げ」と出た警告は、高として直す。残す理由と記録の番号は次のとおり。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>意味</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">C3</td>
+<td data-label="意味"><div class="cw">残す理由の書き方の誤り（欠けた項目・日付の形・中でない番号）</div></td>
+<td data-label="すること"><code class="nw">check-waivers.yaml</code> を直す</td>
+</tr>
+<tr>
+<td data-label="番号">C4</td>
+<td data-label="意味"><div class="cw">残す理由の期限切れ</div></td>
+<td data-label="すること">指す警告を直すか、理由と期限を人が承認し直す</td>
+</tr>
+<tr>
+<td data-label="番号">C5</td>
+<td data-label="意味"><div class="cw">ゲートの記録の形の誤り</div></td>
+<td data-label="すること"><code class="nw">gate-log.yaml</code> を手で直した箇所を戻す</td>
+</tr>
+<tr>
+<td data-label="番号">C6</td>
+<td data-label="意味"><div class="cw">指定したゲートの記録がまだ無い（情報）</div></td>
+<td data-label="すること">承認の前に <code class="nw">--record-gate</code> で足す</td>
 </tr>
 </tbody>
 </table>

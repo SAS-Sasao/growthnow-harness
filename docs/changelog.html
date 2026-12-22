@@ -327,6 +327,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><strong>残す理由</strong>: <code>docs/00-project/check-waivers.yaml</code>。既にある案件には雛形が配られないので、要るときに作る</li>
 <li><strong>ゲートの記録</strong>: <code>spec_check.py --release … --record-gate</code> が <code>docs/00-project/gate-log.yaml</code> に足す。workflow の <code class="nw">req-release</code>・<code class="nw">spec-release</code> は <code class="nw">--gate-name</code> を渡す</li>
 <li><strong>適用期間（D25）</strong>: 見る名前は <code>templates/standards/data.yaml</code> の <code class="nw">time_varying</code>（税率・料率・単価・レート）。改定しない値は属性に <code class="nw">fixed_reason</code> を書く</li>
+<li>手順の頁（<a href="./guide-design.html">設計</a>・<a href="./guide-req.html">要件定義</a>・<a href="./runbook.html">回し方</a>・<a href="./guide-ops.html">運用</a>）に、承認の検査の直し方と残す理由の書き方を足した</li>
 <li><strong>確かめていないこと</strong>: workflow の <code class="nw">req-release</code>・<code class="nw">spec-release</code> は GitHub の上で動かしていない</li>
 </ul>
 <h2 id="s-0-4-7-の詳細">0.4.7 の詳細</h2>

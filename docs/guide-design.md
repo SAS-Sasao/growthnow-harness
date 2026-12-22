@@ -110,8 +110,10 @@
 <div class="steps" markdown="1">
 
 1. 凍結の範囲（全部か feature ごとか）を決める。
-2. Actions の `spec-release` を、版の番号を入れて実行する（タグ `spec/vN`）。
-3. 一部だけ先に凍結するときは、入力 `features` に、レビューを済ませた feature を空白区切りで書く（空なら全部）。
+2. 手元で `spec_check.py --release spec` を回し、エラーを 0 件にする。高は直す。中は直すか、[残す理由](./runbook.md#s-設計を承認して-仕様書を凍結する)を書いて人が承認する。
+3. 通ったら `--record-gate spec/vN` でゲートの記録を足し、PR で `main` に入れる。
+4. Actions の `spec-release` を、版の番号を入れて実行する（タグ `spec/vN`）。
+5. 一部だけ先に凍結するときは、入力 `features` に、レビューを済ませた feature を空白区切りで書く（空なら全部）。検査は、部分の凍結でも全体にかかる。
 
 </div>
 
@@ -131,6 +133,8 @@
 <summary>補足: ターミナルから打つコマンド</summary>
 
 ```bash 案件のリポジトリ
+uv run python tools/spec_check.py --release spec                              # 承認の検査
+uv run python tools/spec_check.py --release spec --record-gate spec/v1        # 通ったらゲートの記録を足す
 gh workflow run spec-release -f version=1                                  # 全部を凍結
 gh workflow run spec-release -f version=1 -f features="order shipment"   # 受注と出荷だけ先に凍結
 gh workflow run spec-release -f version=2                                  # 残りを含めて全部を凍結

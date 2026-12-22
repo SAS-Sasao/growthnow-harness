@@ -48,6 +48,8 @@ def check(root: pathlib.Path, source: str = "") -> tuple[list[str], list[dict]]:
             why.append(f"現行資産のパス {source} がディレクトリとして無い")
         elif p.resolve() == root.resolve() or root.resolve() in p.resolve().parents:
             why.append(f"現行資産のパス {source} が案件のリポジトリの中にある。現行のソースはリポジトリに入れず、外に置く")
+        elif p.resolve() in root.resolve().parents:
+            why.append(f"現行資産のパス {source} の中に案件のリポジトリがある。一式だけを置いたディレクトリを指す")
     return why, got
 
 

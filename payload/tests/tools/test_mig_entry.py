@@ -40,3 +40,4 @@ def test_現行資産のパスは在ってリポジトリの外(tmp_path):
     assert mig_entry.check(root, str(outside))[0] == []
     assert "リポジトリの中" in mig_entry.check(root, str(root / "legacy"))[0][0]
     assert "ディレクトリとして無い" in mig_entry.check(root, str(tmp_path / "none"))[0][0]
+    assert "中に案件のリポジトリがある" in mig_entry.check(root, str(tmp_path))[0][0]   # 親を渡す

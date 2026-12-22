@@ -180,3 +180,14 @@ def test_分かれるファイルと_WBS_の行が_1_対_1_でなければ_W11(t
     assert any("行が無い: 在庫" in m for m in w11("DOC-R02", "DOC-R02（受注）"))   # ファイルだけ
     assert any("「回収」が無い" in m for m in w11("DOC-R02（受注）", "DOC-R02（在庫）", "DOC-R02（回収）"))   # 行だけ
     assert any("2 行ある" in m for m in w11("DOC-R02（受注）", "DOC-R02（受注）", "DOC-R02（在庫）"))
+
+
+def test_移行の行の担当は文書の作るチーム(tmp_path):
+    root = _root(tmp_path, "有")
+    plan = _plan(root)
+    plan["team"] = [{"role": "開発側の要件定義チーム", "who": "SH-01"}, {"role": "開発側の設計チーム", "who": "SH-02"},
+                    {"role": "開発側の実装チーム", "who": "SH-03"}, {"role": "開発側のインフラチーム", "who": "SH-04"}]
+    by = {r["key"]: r.get("by") for r in C.proposals(root, plan, _cat(root))[0] if r["key"].startswith("mig:")}
+    assert by["mig:DOC-D04"] == by["mig:DOC-D10"] == by["mig:DOC-D27"] == "SH-02"
+    assert by["mig:DOC-P03"] == by["mig:P06"] == ["SH-01", "SH-04"]
+    assert by["mig:rehearsal"] == "SH-03"

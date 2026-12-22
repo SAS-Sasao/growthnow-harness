@@ -82,6 +82,22 @@ def planned(root: pathlib.Path, catalog: dict) -> list[dict]:
     return out
 
 
+def team_by_words(plan: dict, words) -> tuple[object, str]:
+    """担当のチーム: plan.yaml の team の役割に words の言葉と「チーム」を含む行の who（言葉ごとに先の 1 行。重ならない並び）と、
+    担当者（先に当たった行の person）。どれも当たらなければ ("", "")。"""
+    rows = [r for r in plan.get("team") or [] if isinstance(r, dict)]
+    ids: list[str] = []
+    person = ""
+    for w in words or []:
+        r = next((r for r in rows if s(w) in s(r.get("role")) and "チーム" in s(r.get("role"))), None)
+        if r is None:
+            continue
+        who = r.get("who")
+        ids += [s(x) for x in (who if isinstance(who, list) else [who]) if s(x) and s(x) not in ids]
+        person = person or s(r.get("person"))
+    return (ids[0] if len(ids) == 1 else ids) if ids else "", person
+
+
 def proposals(root: pathlib.Path, plan: dict, catalog: dict) -> tuple[list[dict], dict]:
     """行の案と、使う L6 の比。"""
     root = pathlib.Path(root)
@@ -93,9 +109,11 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict) -> tuple[list[dict]
     rows: list[dict] = []
     split_need: dict[str, float] = {}
 
-    def add(kind, key, area, scope, task, deliverable, show="", steps=None):
+    def add(kind, key, area, scope, task, deliverable, show="", steps=None, teams=None):
         ph = pk.get(kind) or {"phase": kind, "start": None, "end": None}
-        by, person = WP.team_of(plan, kind)
+        by, person = team_by_words(plan, teams)
+        if not by:
+            by, person = WP.team_of(plan, kind)
         if steps is None:
             if kind in (REQ, MIG):
                 steps = default_steps
@@ -116,15 +134,16 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict) -> tuple[list[dict]
         area = "インフラ" if did.startswith("DOC-I") else "共通" if did.startswith("DOC-P") else "アプリ"
         scope = MIG if kind == MIG else "共通"
         show = tailor.info(d).get("show", "")
+        teams = d.get("wbs_team")
         if d.get("wbs_key"):   # 目録にまだ無い文書は名前だけの行
-            add(kind, s(d["wbs_key"]), area, scope, f"{name}の作成", name, show)
+            add(kind, s(d["wbs_key"]), area, scope, f"{name}の作成", name, show, teams=teams)
             continue
         task = f"{name}の作成"
         if d.get("split") and units:   # ファイルの単位で 1 行ずつ（全体の版 + 単位ごと）
-            add(kind, did, area, scope, task, did, show)
+            add(kind, did, area, scope, task, did, show, teams=teams)
             for u in units:
                 label = s(u.get("name")) or subsystems.label(u)
-                add(kind, f"{did}#{s(u.get('id'))}", area, scope, f"{name}（{label}）の作成", f"{did}（{label}）", show)
+                add(kind, f"{did}#{s(u.get('id'))}", area, scope, f"{name}（{label}）の作成", f"{did}（{label}）", show, teams=teams)
             continue
         # テーラリングで節を絞る文書は、作る章の名前を行の名前に出す（データ移行が無い移行計画書の「切り替え・切り戻し」）
         cut = "・".join(s(p.get("name")) for p in tailor.narrow(d).get("parts") or []) if tailor.only(d) else ""
@@ -133,7 +152,7 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict) -> tuple[list[dict]
             label = r.replace("-", "〜")
             tail = f"（{cut}）" if cut else ""
             add(kind, f"{did}#{r}" if r else did, area, scope, task + (f"（{label} 章）" if r else "") + tail,
-                (f"{did} {label} 章" if r else did) + tail, show)
+                (f"{did} {label} 章" if r else did) + tail, show, teams=teams)
     for a in tailor.activity_rows(root):
         conf = (tailor.table(root).get("activity_rows") or {}).get(a["activity"]) or {}
         if a["create"] == "作成する" and conf.get("key"):

@@ -200,7 +200,8 @@ def test_対応表の章とスライドの種類():
     assert "environments" in rs.RENDERERS and "environments" in dg.KINDS
     for f in ("i01.yaml", "i02.yaml"):
         m = yaml.safe_load((ROOT / "templates/slides" / f).read_text(encoding="utf-8"))
-        assert any(s.get("type") == "environments" for s in m["slides"])
+        # 環境の全体像の図は方針書だけに置く（オーナー指摘 146: 方針書と設計書の重なりを消す）
+        assert any(s.get("type") == "environments" for s in m["slides"]) == (f == "i01.yaml"), f
         for s in m["slides"]:
             assert s["type"] in rs.RENDERERS or s["type"] in ("chapter", "appendix"), s["type"]
     cov = rs.coverage(ROOT / "templates/slides/i01.yaml")
@@ -221,9 +222,10 @@ def test_スライドは崩れ_0_で環境の箱と線を描き_YAML_の項目�
         assert rs.check_pptx(pathlib.Path(res["path"])) == [], f
         prs = Presentation(res["path"])
         env = [s for s in prs.slides if any(sh.name.startswith("環境:") for sh in s.shapes)]
-        assert len(env) == 1
-        names = {sh.name for sh in env[0].shapes}
-        assert {f"環境:{e['name']}" for e in ENVS} <= names
-        assert "線:ENV-02→ENV-03" in names and "線:ENV-04→ENV-05" in names
+        assert len(env) == (1 if f == "i01.yaml" else 0), f
+        if env:
+            names = {sh.name for sh in env[0].shapes}
+            assert {f"環境:{e['name']}" for e in ENVS} <= names
+            assert "線:ENV-02→ENV-03" in names and "線:ENV-04→ENV-05" in names
         text = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)
         assert "deploy_mode" not in text and ".yaml" not in text

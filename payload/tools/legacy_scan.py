@@ -11,6 +11,7 @@
 - 人と担当が書いた項目（業務の名前・移す／移さない・理由・備考）は、作り直しても残す。行は消さない
 - ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）。原本の文にソースの行・日本語の注記・文書の行・データの値が
   そのまま入っていたら、知らせて終わりの値 2 にする（LG2 の一式との突き合わせ。どの使い方でも回る）
+- 一式の外を指すリンクは読まない。大きいファイル（MAX_BYTES 超）は行数だけを数え、呼び先・写し・覆っていない率は見ない
 - 呼び先は名前で追うので、変数で呼ぶ CALL（動的な呼び出し）は追えない。その資産には備考に印を付ける
 - --coverage は、復元の対象の資産ごとに、注記と空の行を除いた行のうち、現行仕様書の根拠の行の範囲に入らない行の率を出す
   （--write で legacy-coverage.yaml に書く。復元しない理由のある資産は分母から外す）
@@ -37,6 +38,7 @@ MIN_COPY = 20   # これより短い行は、たまたま同じ語の並びに�
 MIN_JA = 12   # 日本語の注記は、空白を除いてこの字数から突き合わせる
 MIN_VALUE = 8   # データのファイルの行と、区切った値のうち数字か @ を含むものは、この字数から突き合わせる
 DATE = re.compile(r"\d{4}[-/]?\d{2}[-/]?\d{2}([ T].*)?")
+MAX_BYTES = 5_000_000   # 1 ファイルで中身を読む上限
 JA = re.compile(r"[ぁ-んァ-ヶ一-龠々]")
 # 注記の印の後ろ（固定の欄の COBOL の 7 桁目、JCL の //*、*>、//、--、/*、続きの *、VB の ' と REM、行の途中の印）
 COMMENTS = [re.compile(p, re.I) for p in (
@@ -61,8 +63,38 @@ BUILTINS = {"SQLCA", "SQLDA", "DFHAID", "DFHBMSCA", "CBLTDLI", "CEEDAYS", "CEE3A
 HUMAN_KEYS = ("business", "decision", "reason", "note")
 
 
-def read_text(p: pathlib.Path) -> str:
-    raw = p.read_bytes()
+def files_in(source: pathlib.Path) -> list[pathlib.Path]:
+    """一式のファイル（隠しの名前を除く。パスの順）。"""
+    return sorted(x for x in source.rglob("*")
+                  if (x.is_file() or x.is_symlink()) and not x.is_dir() and not any(part.startswith(".") for part in x.relative_to(source).parts))
+
+
+def inside(source: pathlib.Path, p: pathlib.Path) -> bool:
+    """リンクをたどった先が一式の中か。"""
+    return p.resolve().is_relative_to(source.resolve())
+
+
+def read_capped(p: pathlib.Path) -> tuple[bytes, bool]:
+    """(先頭から MAX_BYTES までの中身, 切ったか)。切るときは行の終わりで切る。"""
+    with p.open("rb") as f:
+        raw = f.read(MAX_BYTES + 1)
+    if len(raw) <= MAX_BYTES:
+        return raw, False
+    raw = raw[:MAX_BYTES]
+    return raw[:raw.rfind(b"\n") + 1] or raw, True
+
+
+def count_lines(p: pathlib.Path) -> int:
+    """大きいファイルの行数（流して数える）。"""
+    n, last = 0, b"\n"
+    with p.open("rb") as f:
+        while chunk := f.read(1 << 20):
+            n += chunk.count(b"\n")
+            last = chunk[-1:]
+    return n + (last != b"\n")
+
+
+def decode(raw: bytes) -> str:
     for enc in ("utf-8", "cp932"):
         try:
             return raw.decode(enc)
@@ -155,19 +187,28 @@ def scan(source: pathlib.Path) -> list[dict]:
     """一式を読んで資産の行を作る（呼び元・使っていない印・足りない資産の行を含む）。行の順は、パスの順の後に足りない資産。"""
     source = pathlib.Path(source)
     rows = []
-    for p in sorted(x for x in source.rglob("*") if x.is_file() and not any(part.startswith(".") for part in x.relative_to(source).parts)):
+    for p in files_in(source):
         rel = p.relative_to(source).as_posix()
-        binary = b"\0" in p.read_bytes()[:4096]
-        text = "" if binary else read_text(p)
+        notes, text, calls, lines, readable = [], "", [], 0, False
+        if not inside(source, p) or not p.is_file():
+            notes.append("一式の外を指すリンクか、先の無いリンクなので読んでいない")
+        else:
+            raw, cut = read_capped(p)
+            if b"\0" in raw[:4096]:
+                text_lines = len(raw.splitlines())
+                lines = count_lines(p) if cut else text_lines
+                notes.append("文字として読めないので、呼び先を数えていない")
+            else:
+                text, readable = decode(raw), True
+                lines = count_lines(p) if cut else len(text.splitlines())
+                if cut:
+                    notes.append("大きいので、呼び先は先頭だけを見た。写しと覆っていない率は見ていない")
         kind = kind_of(p, text)
         calls, dynamic = refs(text, kind)
-        notes = []
         if dynamic:
-            notes.append("変数で呼ぶ呼び出しがあり、呼び先の一覧は足りないことがある")
-        if binary:
-            notes.append("文字として読めないので、行数と呼び先を数えていない")
-        rows.append({"name": name_of(p, text, kind) if not binary else p.stem.upper(), "type": kind, "file": rel,
-                     "lines": len(text.splitlines()), "_calls": calls, "auto_note": "。".join(notes),
+            notes.insert(0, "変数で呼ぶ呼び出しがあり、呼び先の一覧は足りないことがある")
+        rows.append({"name": name_of(p, text, kind) if readable else p.stem.upper(), "type": kind, "file": rel,
+                     "lines": lines, "_calls": calls, "auto_note": "。".join(notes),
                      "online": bool(re.search(r"EXEC\s+CICS", text, re.I))})
     by_key: dict[tuple[str, str], dict] = {}
     for r in rows:
@@ -256,10 +297,15 @@ def coverage(source: pathlib.Path, assets: dict, spec: dict, lim: dict | None = 
         if aid in skip:
             continue
         p = pathlib.Path(source) / legacy.s(x.get("file"))
-        if not legacy.s(x.get("file")) or not p.is_file():
-            out.append({"asset": aid, "name": legacy.s(x.get("name")), "total": 0, "covered": 0, "uncovered_rate": None, "missing_file": True})
+        row = {"asset": aid, "name": legacy.s(x.get("name")), "total": 0, "covered": 0, "uncovered_rate": None}
+        if not legacy.s(x.get("file")) or not p.is_file() or not inside(pathlib.Path(source), p):
+            out.append({**row, "missing_file": True})
             continue
-        lines = effective_lines(read_text(p), legacy.s(x.get("type")))
+        raw, cut = read_capped(p)
+        if cut or b"\0" in raw[:4096]:
+            out.append({**row, "unreadable": True})
+            continue
+        lines = effective_lines(decode(raw), legacy.s(x.get("type")))
         hit = {n for n in lines if any(a <= n <= b for a, b in ranges.get(aid, []))}
         rate = round(100 * (len(lines) - len(hit)) / len(lines)) if lines else 0
         out.append({"asset": aid, "name": legacy.s(x.get("name")), "total": len(lines), "covered": len(hit), "uncovered_rate": rate})
@@ -310,11 +356,15 @@ def copied(source: pathlib.Path, docs: dict[str, dict]) -> list[str]:
     notes: dict[str, str] = {}
     texts: dict[str, str] = {}   # 文書の行
     values: dict[str, str] = {}   # データの行と値
-    for p in sorted(x for x in pathlib.Path(source).rglob("*") if x.is_file()):
-        if b"\0" in p.read_bytes()[:4096]:
+    source = pathlib.Path(source)
+    for p in files_in(source):
+        if not inside(source, p) or not p.is_file():
+            continue
+        raw, _ = read_capped(p)   # 大きいファイルは先頭だけを突き合わせる
+        if b"\0" in raw[:4096]:
             continue
         kind = EXT_TYPES.get(p.suffix.lower())
-        for n, ln in enumerate(read_text(p).splitlines(), 1):
+        for n, ln in enumerate(decode(raw).splitlines(), 1):
             at = f"{p.relative_to(source).as_posix()} {n} 行"
             if kind == "データ":
                 for v in data_values(ln):
@@ -362,6 +412,8 @@ def run_coverage(root: pathlib.Path, source: pathlib.Path, write: bool) -> int:
     for r in rows:
         if r.get("missing_file"):
             print(f"- {r['asset']} {r['name']}: 一式にファイルが無い")
+        elif r.get("unreadable"):
+            print(f"- {r['asset']} {r['name']}: 文字として読めないか大きいので数えていない")
         else:
             print(f"- {r['asset']} {r['name']}: {r['uncovered_rate']}%（{r['total']} 行のうち {r['total'] - r['covered']} 行）")
     code = report_copied(root, source)

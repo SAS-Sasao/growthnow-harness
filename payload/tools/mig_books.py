@@ -109,7 +109,7 @@ def _spec_rows(m, view: str, spec: dict) -> tuple[list[tuple[str, float, str]], 
         for x in legacy.rows(m.y.get("req:legacy-coverage") or {}):
             rate = x.get("uncovered_rate")
             n = f"{int(x.get('total') or 0) - int(x.get('covered') or 0)} / {x.get('total')}"
-            out.append([s(x.get("name")), "—" if rate is None else f"{rate}%", "一式にファイルが無い" if x.get("missing_file") else n, "", s(x.get("asset"))])
+            out.append([s(x.get("name")), "—" if rate is None else f"{rate}%", "一式にファイルが無い" if x.get("missing_file") else "読めないので数えていない" if x.get("unreadable") else n, "", s(x.get("asset"))])
         for aid, reason in legacy.excluded(spec).items():
             out.append([names.get(aid, aid), "—", "—", reason, aid])
         note = "" if m.y.get("req:legacy-coverage") else "率はまだ数えていない（tools/legacy_scan.py --coverage --write）。"

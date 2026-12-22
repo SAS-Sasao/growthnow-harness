@@ -143,3 +143,21 @@ def test_データの値と文書の行の写しも知らせる_根拠の欄の�
     assert legacy_scan.main(["--root", str(root), "--source", str(src), "--check"]) == 2
     err = capsys.readouterr().err
     assert "data/CUST.csv 2 行と同じ" in err and "guide.txt 1 行と同じ" in err
+
+
+def test_一式の外を指すリンクは読まない_大きいファイルは行数だけ(tmp_path, monkeypatch):
+    src = tmp_path / "source"
+    src.mkdir()
+    (tmp_path / "outside.cbl").write_text("       IDENTIFICATION DIVISION.\n       PROGRAM-ID. SECRET1.\n           CALL 'HIDDEN'.\n", encoding="utf-8")
+    (src / "LINK.cbl").symlink_to(tmp_path / "outside.cbl")
+    (src / "BIG.cbl").write_text("       IDENTIFICATION DIVISION.\n       PROGRAM-ID. BIG.\n" + "           CALL 'SUB1'.\n" * 100 +
+                                 "           CALL 'LAST'.", encoding="utf-8")
+    monkeypatch.setattr(legacy_scan, "MAX_BYTES", 200)
+    r = by_name(legacy_scan.scan(src))
+    assert r["LINK"]["lines"] == 0 and "読んでいない" in r["LINK"]["auto_note"] and "HIDDEN" not in r
+    assert r["BIG"]["lines"] == 103 and "大きい" in r["BIG"]["auto_note"] and r["BIG"]["calls"] == ["SUB1"]
+    assert legacy_scan.copied(src, {"x": {"a": "           CALL 'HIDDEN'."}}) == []
+    assets = {"items": [{"id": "LA-001", "name": "LINK", "type": "プログラム", "file": "LINK.cbl"},
+                        {"id": "LA-002", "name": "BIG", "type": "プログラム", "file": "BIG.cbl"}]}
+    got = legacy_scan.coverage(src, assets, {})
+    assert got[0]["missing_file"] and got[1]["unreadable"] and legacy_scan.overall(got) is None

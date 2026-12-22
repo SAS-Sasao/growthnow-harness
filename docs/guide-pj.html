@@ -207,7 +207,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <main id="main" tabindex="-1">
 <h1 id="s-PJ-管理チーム-一部実装-チームは未実装">PJ 管理チーム（一部実装。チームは未実装）</h1>
 <blockquote>
-<p><strong>チーム（<code class="cc nw">/pm-team</code>）は未実装。決まったことと決まっていないことを分けて書く。</strong> 今あるのは、案件種別とデータ移行の印（<code class="nw">project.yaml</code>）、見積の算出（<code class="cc nw">/estimate</code>）、要件定義チームの段 4（PJ 計画・課題とリスク・見積もり）が作る成果物である。</p>
+<p><strong>チーム（<code class="cc nw">/pm-team</code>）は未実装。決まったことと決まっていないことを分けて書く。</strong> 今あるのは、案件種別とデータ移行の印（<code class="nw">project.yaml</code>）、テーラリング（<code class="nw">tools/tailor.py</code>）、見積の算出（<code class="cc nw">/estimate</code>）、要件定義チームの段 4（PJ 計画・課題とリスク・見積もり）が作る成果物である。</p>
 </blockquote>
 <p>この頁は、提案・PJ 計画・WBS と見積・計画の見直しを受け持つ PJ 管理チームの頁である。チームは未実装で、頁の大半は backlog に書かれた案を写したものである。</p>
 <div class="tbl stack">
@@ -350,6 +350,76 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>種別（スクラッチ・マイグレ・混在・未定）は持たず、<code class="nw">project_type</code> と <code class="nw">scopes</code> から導く。セッションの始まりの表示に出る</li>
 <li><code class="nw">spec_check</code> の Q1（<code class="nw">project_type</code> の語）・Q2（<code class="nw">scopes</code> の形と <code class="nw">project_type</code> との食い違い）・Q3（<code class="nw">data_migration</code> の語と、無の理由の決定の記録）が見る</li>
 <li>AI は <code class="nw">data_migration</code> を「有」で読む。RFP に移すデータが無いと読める記述があれば知らせるだけで、無にするのは人である（RFP を読んで知らせる所は <code class="cc nw">/pm-team</code> の実装で入る）</li>
+</ul>
+<h3 id="s-テーラリング-作る文書-顧客提示-Pages">テーラリング（作る文書・顧客提示・Pages）</h3>
+<p class="scene">場面: 案件で作る文書・発注元に見せる文書・公開する頁に載せる文書を決める。成果物一覧の列と、生成・検査に効く。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/tailor.py init">uv run python tools/tailor.py init                    <span class="cm"> # 案件種別と data_migration から初期値を書く</span></span><span class="ln cmd" data-text="uv run python tools/tailor.py show">uv run python tools/tailor.py show                    <span class="cm"> # いま効いている値</span></span><span class="ln cmd" data-text="uv run python tools/tailor.py set DOC-D04 作成=作成しない 理由=&quot;コードの体系を変えない&quot;">uv run python tools/tailor.py set DOC-D04 作成=作成しない 理由=&quot;コードの体系を変えない&quot;</span><span class="ln cmd" data-text="uv run python tools/tailor.py set DOC-R01 pages=出さない">uv run python tools/tailor.py set DOC-R01 pages=出さない</span></code></pre></figure>
+
+<p>原本は <code>docs/00-project/tailoring.yaml</code>。AI は案を出し、値を確定するのは人である。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>列</th>
+<th>値</th>
+<th>効くこと</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="列">作成の要否</td>
+<td data-label="値">作成する / 作成しない / ほかで代える</td>
+<td data-label="効くこと"><div class="cw">成果物一覧に行と理由を残す</div></td>
+</tr>
+<tr>
+<td data-label="列">顧客提示</td>
+<td data-label="値">顧客提示 / 内部管理</td>
+<td data-label="効くこと"><div class="cw">発注元の確認を受ける文書かどうか</div></td>
+</tr>
+<tr>
+<td data-label="列">Pages</td>
+<td data-label="値">出す / 出さない</td>
+<td data-label="効くこと"><div class="cw">出さない文書はファイル名の先頭が <code class="nw">_</code> で、公開する頁に載らない（一覧には出す）</div></td>
+</tr>
+<tr>
+<td data-label="列">理由・決めた日</td>
+<td data-label="値">文・日付</td>
+<td data-label="効くこと"><div class="cw">作らない文書と、初期値から変えた文書は理由が要る（<code class="nw">spec_check</code> の Q4）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>初期値</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>どの案件も</td>
+<td><div class="cw xl">作成する・顧客提示。目録で社内向けの文書は内部管理</div></td>
+</tr>
+<tr>
+<td>移行手順書（P06）</td>
+<td><div class="cw xl">種別とデータ移行の有無に関わらず作成する</div></td>
+</tr>
+<tr>
+<td>提案書（P04）</td>
+<td><div class="cw xl">Pages は出さない</div></td>
+</tr>
+<tr>
+<td><code class="nw">data_migration: 無</code></td>
+<td><div class="cw xl">コード変換表（D04）・データ移行の設計書（D10・D27）・移行結果の報告書（P07）・データの照合・移行リハーサルは作成しない。移行計画書（P03）は切り替えと切り戻しの節だけ</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>初期値の表は <code>templates/standards/tailoring-defaults.yaml</code>。テーラリングの原本が無い案件と、行の無い文書は初期値で扱う</li>
+<li>Pages の設定は、目録の文書の <code class="nw">pages:</code> が既定で、テーラリングの列が勝つ。目録の <code class="nw">audience: 社内</code>（見積の内訳 P90 など）は「出さない」で固定する</li>
 </ul>
 <h3 id="s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（<code class="cc nw">/estimate</code>）</h3>
 <p class="scene">場面: 見積の費用を、規模（画面数・機能数・帳票数・外部 IF 数など）× 規模の単位あたりの日数 × 単金 で出し直す。</p>

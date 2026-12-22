@@ -52,6 +52,7 @@ import plan_docs
 import refs as REFS
 import revisions as REV
 import subsystems as SUBSYS
+import tailor
 import doc_layout as DL
 import doc_style as ST
 import render_forms
@@ -433,7 +434,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
         if base.exists():
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
-                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD):   # 実行の記録・改版の記録・環境の記録は文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む）
+                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE):   # 実行の記録・改版の記録・環境の記録・テーラリングは文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列）
                     out[rel] = load(p)
     return out
 
@@ -570,7 +571,7 @@ def file_stem(d: dict, ver: str) -> str:
     import re as _re
     name = str(d.get("file_name") or _re.sub(r"（.*?）|\(.*?\)", "", str(d.get("name", ""))))
     name = _re.sub(r'[\\/:*?"<>|\s]+', "", name) or "文書"
-    return f"{'_' if internal_doc(d) else ''}{d['id']}_{name}"
+    return f"{'_' if not tailor.published(d) else ''}{d['id']}_{name}"
 
 
 def internal_doc(d: dict) -> bool:
@@ -2219,6 +2220,8 @@ STAGE_ORDER = "XPRDTBI"
 LIST_COLS = [("id", "ID", 14), ("name", "名前", 30), ("summary", "記載概要", 56), ("stage", "工程", 9), ("formats", "形式", 10), ("template", "様式", 34),
              ("sources", "元の YAML", 40), ("status", "状態", 10), ("approved", "承認した版", 11), ("date", "最終の生成日", 12),
              ("refs", "外部の番号", 12), ("files", "ファイル", 44)]
+# テーラリングの列（tools/tailor.py。作成の要否・顧客提示・Pages に出すか・理由・決めた日）は状態の後ろに置く
+LIST_COLS[8:8] = [("create", "作成の要否", 12), ("show", "顧客提示", 10), ("pages", "Pages", 8), ("reason", "理由", 30), ("decided_on", "決めた日", 12)]
 # Excel の成果物一覧は発注元にも渡すので、社内の原本の場所（元の YAML）は出さない（オーナー指示 2026-12-19）。HTML の一覧には残す
 XLSX_HIDDEN = {"sources"}
 XLSX_LIST_COLS = [c for c in LIST_COLS if c[0] not in XLSX_HIDDEN]
@@ -2269,7 +2272,10 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             name = f"{name}（{sum(1 for f in files if not f.endswith('.html'))} 件）"   # 業務の一覧の HTML（DOC-D03）は数えない
             lst = made.get(str((d.get("each") or {}).get("list") or ""), [])
             files = [next((f for f in lst if f.endswith(".html")), lst[0] if lst else files[0])]
+        t = tailor.info(d)
         rows.append({
+            "create": t.get("create", ""), "show": t.get("show", ""), "pages": t.get("pages", ""),
+            "reason": t.get("reason", ""), "decided_on": t.get("decided_on", ""), "_published": tailor.published(d),
             "id": did, "name": name, "summary": doc_summary(d), "stage": str(stages.get(letter, d.get("stage", ""))).split("（")[0],
             "formats": "・".join(d.get("formats") or []), "template": render_forms.human(d.get("template", "")),
             "sources": "\n".join(rels) if rels else ("（Excel の台帳。人が書く）" if d.get("builtin") == "review"
@@ -2308,6 +2314,7 @@ def deliverables_xlsx(rows: list[dict], catalog: dict, d: dict, path: pathlib.Pa
     ST.excel_workbook(wb)
     ws = wb.active
     ws.title = "成果物一覧"
+    lists = {**tailor.LISTS, **lists}   # 案件の lists.yaml にテーラリングの一覧が無くても、プルダウンを付ける
     for j, (_, label, width) in enumerate(XLSX_LIST_COLS, 1):
         c = ws.cell(row=1, column=j, value=label)
         ws.column_dimensions[c.column_letter].width = width
@@ -2320,7 +2327,8 @@ def deliverables_xlsx(rows: list[dict], catalog: dict, d: dict, path: pathlib.Pa
     DL.fit_rows(ws, 1, last, None, lay)
     warns = DL.apply_col_widths(ws, lay, (1, 1))
     DL.print_setup(ws, (1, 1), ST.excel_page(lay), freeze="C2")
-    warns += render_forms.apply_lists(wb, ws, d.get("lists"), (1, 1), 2, last, {"lists": lists})
+    cols = {"作成の要否": "tailoring_create", "顧客提示": "tailoring_show", "Pages": "tailoring_pages"}
+    warns += render_forms.apply_lists(wb, ws, {**cols, **(d.get("lists") or {})}, (1, 1), 2, last, {"lists": lists})
     lg = wb.create_sheet("凡例")
     lg.column_dimensions["A"].width = 18
     lg.column_dimensions["B"].width = 80
@@ -2357,15 +2365,23 @@ A_ID = re.compile(r'<a(?P<pre>[^>]*?)\shref="(?P<path>[^"#]*)#id-(?P<rid>[^"]+)"
 ANCHOR = re.compile(r'\sid="id-([^"]+)"')
 
 
+def _public(name: str) -> bool:
+    """Pages に出す頁か（名前が _ で始まる頁は出さない）。"""
+    return not posixpath.basename(name).startswith("_")
+
+
 def resolve_links(pages: dict[str, str], order: list[str]) -> dict[str, int]:
     """文書の中の ID のリンク（#id-{ID}）を、実際にアンカーのある頁へ張り直す。
     同じ頁にあればその頁の中、無ければ目録の順で最初に定義している頁へ相対パスで、どこにも無ければリンクを外す。
     図（diagrams）は頁を知らずに #id-… で描くので、ここでまとめて直す。返すのは数（同じ頁・他の頁・外した）。"""
     have = {name: set(html.unescape(x) for x in ANCHOR.findall(text)) for name, text in pages.items()}
     first: dict[str, str] = {}
+    public: dict[str, str] = {}   # Pages に出す頁から張るときの行き先（出さない頁へは張らない）
     for name in order:
         for rid in sorted(have.get(name, ())):
             first.setdefault(rid, name)
+            if _public(name):
+                public.setdefault(rid, name)
     count = {"same": 0, "other": 0, "dropped": 0}
     for name, text in pages.items():
         def fix(m: re.Match) -> str:
@@ -2374,9 +2390,10 @@ def resolve_links(pages: dict[str, str], order: list[str]) -> dict[str, int]:
             if rid in have[name]:
                 count["same"] += 1
                 return f'<a{pre} href="#id-{esc(rid)}"{post}>'
-            if rid in first:
+            found = (public if _public(name) else first).get(rid)
+            if found:
                 count["other"] += 1
-                rel = posixpath.relpath(first[rid], posixpath.dirname(name) or ".")
+                rel = posixpath.relpath(found, posixpath.dirname(name) or ".")
                 return f'<a{pre} href="{esc(rel)}#id-{esc(rid)}"{post}>'
             count["dropped"] += 1
             return f'<a{pre}{post} title="この ID の定義の行は文書に無い">'
@@ -2385,11 +2402,13 @@ def resolve_links(pages: dict[str, str], order: list[str]) -> dict[str, int]:
 
 
 def deliverables_html(rows: list[dict], catalog: dict) -> str:
-    def files_cell(fs: str) -> str:
-        links = [f'<a href="{esc(f)}">{esc(posixpath.basename(f))}</a>' for f in fs.split("\n") if f]
+    def files_cell(fs: str, public: bool = True) -> str:
+        links = [f'<a href="{esc(f)}">{esc(posixpath.basename(f))}</a>' if public else f"{esc(posixpath.basename(f))}（Pages に出さない）"
+                 for f in fs.split("\n") if f]
         return "<br>".join(links) or NIL
     kinds = {"id": "id", "stage": "short", "formats": "short", "status": "short", "approved": "short", "date": "short",
-             "name": "mid", "summary": "text", "template": "text", "sources": "mid", "refs": "text", "files": "mid"}
+             "name": "mid", "summary": "text", "template": "text", "sources": "mid", "refs": "text", "files": "mid",
+             "create": "short", "show": "short", "pages": "short", "reason": "text", "decided_on": "short"}
     shown = [c for c in LIST_COLS if c[0] != "sources"]   # 元の YAML の列は出さない（社内の _trace.html にある）
     head = "".join(f'<th class="c-{kinds.get(k, "text")}" scope="col">{esc(label)}</th>' for k, label, _ in shown)
     body = []
@@ -2401,7 +2420,7 @@ def deliverables_html(rows: list[dict], catalog: dict) -> str:
             if k == "id":
                 tds.append(f'<td class="c-id" id="id-{esc(v)}">{esc(v)}</td>')
             elif k == "files":
-                tds.append(f'<td class="c-mid"{lab}>{files_cell(v)}</td>')
+                tds.append(f'<td class="c-mid"{lab}>{files_cell(v, r.get("_published", True))}</td>')
             elif k == "sources":
                 tds.append(f'<td class="c-mid"{lab}>' + ("<br>".join(f"<code>{esc(x)}</code>" for x in v.split("\n") if x)
                                                      if v and not v.startswith("（") else esc(v) or NIL) + "</td>")
@@ -2542,7 +2561,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     MAP = doc_map.model(catalog, inputs)
     REF = render_forms.REF = REFS.Refs(root, catalog, inputs)
     DOC_HTML.clear()
-    DOC_HTML.update({d["id"]: f"{stem}.html" for d, _, _, stem in plan if "html" in (d.get("formats") or ["html"])})
+    DOC_HTML.update({d["id"]: f"{stem}.html" for d, _, _, stem in plan if "html" in (d.get("formats") or ["html"])
+                     and tailor.published(d)})   # Pages に出さない文書へは、関連の図の箱から張らない
     try:   # 改版の記録が壊れていたらエラー（黙って空にしない）。文書は記録の無い行で作る
         rev_recs = REV.load(root)
     except REV.Broken as e:

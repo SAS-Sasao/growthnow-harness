@@ -1864,6 +1864,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_test_trace(repo, rep, release)
     if build:
         check_unit_tests(repo, rep)
+    check_tailoring(repo, rep)
     rep.items = check_levels.grade(rep.items, release, root, gate_name)   # 警告の重さはここで決める
     return rep
 
@@ -1961,6 +1962,29 @@ def check_project(repo: "Repo", rep: Report):
     gone = {str(i) for d in items_of(repo.decisions) for i in as_list(d.get("supersedes"))}
     if not any("データ移行" in f"{d.get('decision', '')} {d.get('reason', '')}" for d in items_of(repo.decisions) if str(d.get("id")) not in gone):
         rep.warn("Q3.理由", where, "data_migration を無にした理由が決定の記録（DC）に無い（「データ移行は無し。…のため」の決定を足す）")
+
+
+def check_tailoring(repo: "Repo", rep: Report):
+    """Q4 テーラリング（docs/00-project/tailoring.yaml）の形と理由（tools/tailor.py の check）。
+    Pages に出さない客先向けの文書（名前が _ で始まる）は、check_rate_exposure が飛ばすので、ここで単金（K5）を見る。"""
+    import estimate
+    import tailor
+    for level, code, msg in tailor.check(repo.root, repo.catalog or {}):
+        (rep.err if level == "error" else rep.warn)(code, tailor.FILE, msg)
+    out = repo.root / "deliverables"
+    hidden = [str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
+              if isinstance(d, dict) and not tailor.published(d) and not tailor.internal(d)]
+    if not (hidden and out.is_dir()):
+        return
+    doc = repo.r("estimate.yaml")
+    est = doc if isinstance(doc, dict) else {}
+    values = estimate.rate_values(est) - {round(v) for c in estimate.mask_costs(est.get("costs") or []) if isinstance(c, dict)
+                                          for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    for p in sorted(x for did in hidden for x in out.rglob(f"_{did}_*") if x.suffix in (".html", ".pptx", ".docx", ".xlsx")):
+        hits = estimate.rate_hits(_out_text(p), values)
+        if hits:
+            rep.err("K5", f"deliverables/{p.relative_to(out).as_posix()}",
+                    f"客先向けの文書に単金が出ている（{'・'.join(list(dict.fromkeys(hits))[:4])}）。原本の文を直して作り直す")
 
 
 if __name__ == "__main__":

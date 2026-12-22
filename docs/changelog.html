@@ -222,7 +222,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="版">0.5.0</td>
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">PJ 管理の土台を足した。案件種別・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の持ち方と検査（Q1〜Q3）（下の「0.5.0 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">PJ 管理の土台を足した。案件種別・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の持ち方と検査（Q1〜Q3）・テーラリングの原本と道具（下の「0.5.0 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.11</td>
@@ -350,6 +350,14 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><code class="nw">spec_check</code> に Q1〜Q3 を足した。<code class="nw">project_type</code>・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の語と食い違いは高、<code class="nw">scopes</code> の根拠の欠けと、データ移行を無にした理由が決定の記録に無いことは中。理由は、決定の記録の文に「データ移行」があるかで見る（中身が理由になっているかは人が見る）</li>
 <li>セッションの始まりの表示に、種別とデータ移行の印を出す</li>
 <li>案件の <code class="nw">project.yaml</code> は雛形（同期で上書きしない）のため、項目を足すのは案件の側でする</li>
+</ul>
+<h3 id="s-テーラリングの原本と道具">テーラリングの原本と道具</h3>
+<ul>
+<li><code>docs/00-project/tailoring.yaml</code>（作成の要否・顧客提示・Pages・理由・決めた日）と <code class="nw">tools/tailor.py</code>（<code class="nw">init</code>・<code class="nw">show</code>・<code class="nw">set</code>）を足した。初期値の表は <code>templates/standards/tailoring-defaults.yaml</code>。移行手順書（P06）はどの案件も作成する。<code class="nw">data_migration</code> が無なら D04・D10・D27・P07・照合・リハーサルは作成しない、P03 は切り替えと切り戻しの節だけ</li>
+<li>目録の文書に <code class="nw">pages:</code>（出す / 出さない。書かなければ出す）を書ける。テーラリングの値が勝つ。出さない文書はファイル名の先頭が <code class="nw">_</code> で、公開する頁に載らず、公開する頁の ID のリンクと関連の図からも張らない。成果物一覧には残す。<code class="nw">audience: 社内</code> の文書は「出さない」で固定する。提案書（P04）の既定は出さない</li>
+<li>成果物一覧（Excel と <code class="nw">index.html</code>）に、作成の要否・顧客提示・Pages・理由・決めた日の列を足した</li>
+<li><code class="nw">spec_check</code> の Q4 はテーラリングの原本の形の誤り（高）と、作らない・初期値から変えた文書の理由の欠け（中）。Pages に出さない客先向けの文書にも単金の検査（K5）をする</li>
+<li>顧客提示の初期値は、目録で社内向けの文書だけを内部管理にし、ほかの文書は顧客提示にしている（文書ごとの見直しは案件で行う）</li>
 </ul>
 <h2 id="s-0-4-11-の詳細">0.4.11 の詳細</h2>
 <p>WBS の Excel へのオーナーの指摘（backlog 138）への対応である。</p>

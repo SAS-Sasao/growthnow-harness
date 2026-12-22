@@ -74,7 +74,8 @@ def load_catalog(root: pathlib.Path) -> tuple[dict, list[str]]:
                 docs[idx[d["id"]]] = {**docs[idx[d["id"]]], **d}
             else:
                 docs.append({"stage": "共通", "formats": [d.get("form", {}).get("kind", "docx")], **d})
-    return {**base, "documents": docs}, notes
+    import tailor   # 案件ごとのテーラリング（作らない文書・顧客提示・Pages）を各文書に付ける
+    return tailor.annotate(root, {**base, "documents": docs}), notes
 
 
 def form_path(root: pathlib.Path, tool_root: pathlib.Path, rel: str) -> pathlib.Path | None:

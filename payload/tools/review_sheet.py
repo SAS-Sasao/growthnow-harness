@@ -823,7 +823,8 @@ class Context:
         """成果物の HTML の章の番号（「3」「3-1」）と本文の文字。HTML が無ければ None（章と ID の確認をしない）。"""
         if did not in self._html:
             base = self.root / "deliverables"
-            hs = [p for p in base.rglob(f"{did}_*.html") if not any(x.startswith("_") for x in p.relative_to(base).parts)] if base.exists() else []
+            hs = [p for pat in (f"{did}_*.html", f"_{did}_*.html") for p in base.rglob(pat)   # _ の名前は Pages に出さない文書
+                  if not any(x.startswith("_") for x in p.relative_to(base).parts[:-1])] if base.exists() else []
             if not hs:
                 self._html[did] = None
             else:

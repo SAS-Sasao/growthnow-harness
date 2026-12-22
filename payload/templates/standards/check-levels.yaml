@@ -131,3 +131,5 @@ levels:
   Q2.根拠: {level: 中, from: req, what: scopes のまとまりに根拠の RFP の ID が無い, why: 種別を決めた理由を読み手が確かめられない}
   Q3: {level: 高, from: req, what: data_migration の語の誤りと scopes との食い違い, why: データ移行の文書を作るかが決まらず、作り忘れる}
   Q3.理由: {level: 中, from: req, what: データ移行を無にした理由が決定の記録に無い, why: なぜ移行の文書を作らないかを読み手が追えない}
+  Q4: {level: 高, from: req, what: テーラリングの原本の形の誤り（語・知らない文書・社内向けを Pages に出す）, why: 作る文書と外に出す文書が決まらず、作り忘れる・出してはいけないものを出す}
+  Q4.理由: {level: 中, from: req, what: 作らない文書・初期値から変えた文書に理由が無い, why: なぜ作らないかを読み手が追えない}

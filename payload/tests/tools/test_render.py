@@ -422,3 +422,54 @@ def test_原本へのリンクは作ったときのブランチでなく既定�
     b = repo("b", ["update-ref", "refs/remotes/origin/trunk", "HEAD"],
              ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"])
     assert render.repo_web(b) == "https://github.com/o/r/blob/trunk"
+
+
+def tailoring(root: pathlib.Path, body: str):
+    p = root / "docs/00-project/tailoring.yaml"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(textwrap.dedent(body), encoding="utf-8")
+
+
+def test_成果物一覧にテーラリングの列を出す(tmp_path):
+    root = make(tmp_path, LINKED)
+    tailoring(root, """
+        items:
+          - {doc: DOC-R01, create: 作成する, show: 内部管理, reason: 社内の確認だけ, decided_on: 2026-12-22}
+    """)
+    out = root / "deliverables"
+    res = render.render(root, out, today="2026-12-22")
+    from openpyxl import load_workbook
+    wb = load_workbook(next(out.glob("DOC-X01_*.xlsx")))
+    ws = wb["成果物一覧"]
+    head = [c.value for c in ws[1]]
+    assert head[head.index("状態") + 1:][:5] == ["作成の要否", "顧客提示", "Pages", "理由", "決めた日"]
+    rows = {r[0]: dict(zip(head, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
+    assert rows["DOC-R01"]["顧客提示"] == "内部管理" and rows["DOC-R01"]["理由"] == "社内の確認だけ"
+    assert (rows["DOC-R02"]["作成の要否"], rows["DOC-R02"]["顧客提示"], rows["DOC-R02"]["Pages"]) == ("作成する", "顧客提示", "出す")
+    assert rows["DOC-P04"]["Pages"] == "出さない" if "DOC-P04" in rows else True
+    assert not [w for w in res["warnings"] if "lists:" in w]   # 3 つの列にプルダウン
+    assert len(ws.data_validations.dataValidation) >= 4
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    assert ">作成の要否</th>" in idx and "社内の確認だけ" in idx
+    assert not (out / "_trace.html").read_text(encoding="utf-8").count("tailoring.yaml")   # 原本の孤児にしない
+    assert res["orphans"] == []
+
+
+def test_Pages_に出さない文書は_下線の名前で作り_公開する頁から張らない(tmp_path):
+    import build_pages
+    root = make(tmp_path, LINKED)
+    out = root / "deliverables"
+    render.render(root, out, today="2026-12-22")
+    assert one(out, "DOC-R01", "html").name.startswith("DOC-R01_")
+    tailoring(root, "items:\n  - {doc: DOC-R01, pages: 出さない}\n")
+    render.render(root, out, today="2026-12-22")
+    hidden = sorted(out.rglob("_DOC-R01_*"))
+    assert any(p.suffix == ".html" for p in hidden) and not sorted(out.rglob("DOC-R01_*"))
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    assert 'id="id-DOC-R01"' in idx and "（Pages に出さない）" in idx        # 一覧には残す
+    for p in out.rglob("*.html"):
+        if not p.name.startswith("_"):
+            assert not re.findall(r'href="[^"]*_DOC-R01_', p.read_text(encoding="utf-8")), p.name
+    site = tmp_path / "_site"
+    build_pages.build(out, [], site)
+    assert not list(site.rglob("_DOC-R01_*")) and list(site.rglob("DOC-R02_*.html"))

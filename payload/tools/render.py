@@ -78,6 +78,7 @@ TITLES = {
     "plan.yaml": "PJ 計画", "risks.yaml": "課題・リスク管理表", "estimate.yaml": "見積もり", "functions.yaml": "機能一覧",
     "screens.yaml": "画面一覧", "batches.yaml": "バッチ一覧", "reports.yaml": "帳票一覧", "interfaces.yaml": "外部 IF 一覧",
     "crud.yaml": "CRUD マトリックス", "modules.yaml": "モジュール構成", "decisions.yaml": "決定の記録",
+    "phases.yaml": "フェーズ完了台帳",
 }
 render_forms.YAML_TITLES.update(TITLES)   # 文の中の「…yaml」を文書の中の名前に置き換える（人が読む面に YAML を出さない）
 # 項目名の日本語の見出し（無いものはキーのまま出す）
@@ -128,6 +129,15 @@ LABELS = {
 LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})
 # 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）
 FILE_LABELS = {"migration-tools.yaml": {"process": "処理の手順"}}
+# フェーズ完了台帳（tools/phase_close.py）。phases は業務要件では「業務の区分」なので、このファイルでは別の見出し
+FILE_LABELS["phases.yaml"] = {
+    "phases": "フェーズ", "conditions": "完了の条件", "phase": "フェーズ", "status": "状態", "gate": "フェーズゲート",
+    "plan_start": "開始（予定）", "plan_end": "完了（予定）", "actual_start": "開始（実績）", "actual_end": "完了（実績）",
+    "approver": "承認する会議体", "approved_by": "承認した人", "approved_on": "承認日", "pr": "PR",
+    "open_inquiries": "未回答の問合せ", "open_issues": "残る課題", "baseline_on": "基準を取った日", "baseline_commit": "基準のコミット",
+    "report": "報告", "approve_reason": "条件を満たさずに承認した理由", "check": "確かめる対象", "text": "条件",
+    "result": "結果", "evidence": "根拠",
+}
 # 2026-12-20 画面の遷移・共通の画面の点検（オーナー指摘）
 LABELS.update({"screens_excluded": "要らないとした共通の画面", "fn_from": "機能の出どころ", "replaced_by": "置き換え先"})
 # 2026-12-20 インフラ方針書・インフラ設計書（tools/infra_docs.py。前からある見出しは変えない）
@@ -1244,12 +1254,16 @@ def screen_flow_note(screens: list) -> str:
 def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = None) -> str:
     """原本の YAML の中身（詳細の層: 表と値）。old_figure は、章に figures が無いときの前の全体図（層ごとの箱）。"""
     over = FILE_LABELS.get(pathlib.PurePosixPath(rel).name, {})
-    saved = {k: LABELS[k] for k in over}
+    saved = {k: LABELS.get(k) for k in over}
     LABELS.update(over)
     try:
         return _body_html(rel, doc, old_figure, part)
     finally:
-        LABELS.update(saved)
+        for k, v in saved.items():
+            if v is None:
+                LABELS.pop(k, None)
+            else:
+                LABELS[k] = v
 
 
 def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
@@ -2683,6 +2697,14 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             mdata = {**base_data, **{pathlib.PurePosixPath(r).stem: vs[r] for r in rels
                                      if isinstance(vs.get(r), dict) and not vs[r].get("_broken")}}
             w = DMX.build_xlsx(mdata, d, out / name, name, today, ver, MAP, project.get("name", ""))
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "phases":   # フェーズ完了台帳（tools/phase_close.py）
+            import phase_close
+            name = f"{stem}.xlsx"
+            pdata = {pathlib.PurePosixPath(r).stem: srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}
+            w = phase_close.build(pdata, d, out / name, today, ver, project.get("name", ""))
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)

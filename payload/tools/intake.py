@@ -765,7 +765,7 @@ def _q(v) -> str:
         return json.dumps(v, ensure_ascii=False)
     if v is None:
         return "null"
-    return yaml.safe_dump(v, allow_unicode=True, default_flow_style=True, width=1 << 30).strip()
+    return yaml.safe_dump(v, allow_unicode=True, default_flow_style=True, width=1 << 30).strip().removesuffix("...").strip()   # 数は文書の終わりの印が付く
 
 
 def emit(key, v, ind: str) -> list[str]:

@@ -13,6 +13,8 @@ lists:
   inquiry_stage: {label: 問合せが止める段, values: [要件, 設計, 見積もり]}
   inquiry_needed_by: {label: 回答の要る時期, values: [提案, 要件定義, 設計]}   # 振り分け（tools/inquiries.py triage）
   inquiry_answer_by: {label: 回答する側, values: [内部, 顧客]}   # 内部があると問合せ一覧の Excel が顧客回答・内部回答のシートに分かれる
+  phase_state: {label: フェーズの状態, values: [未着手, 実施中, 承認待ち, 承認済]}   # フェーズ完了台帳（tools/phase_close.py）
+  condition_result: {label: 完了の条件の結果, values: [満たす, 満たさない, 未確認, 対象外]}
   level3: {label: 高・中・低, values: [高, 中, 低]}
   risk_kind: {label: 課題・リスクの別, values: [リスク, 課題]}
   issue_class: {label: 課題分類（デジタル庁の様式）, values: [1. 問題, 2. リスク]}
@@ -53,3 +55,5 @@ checks:
   - {file: functional-requirements.yaml, key: items, field: kind, list: fn_kind}
   - {file: glossary.yaml, key: items, field: status, list: glossary_status}
   - {file: decisions.yaml, key: items, field: area, list: decision_area}
+  - {file: phases.yaml, key: phases, field: status, list: phase_state}
+  - {file: phases.yaml, key: conditions, field: result, list: condition_result}

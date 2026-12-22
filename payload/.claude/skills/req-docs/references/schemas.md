@@ -78,6 +78,41 @@ items:
 - 検査の B1 は、両方向がそろっていない対応を警告する
 - 回答の要る時期と回答する側の振り分け: `uv run python tools/inquiries.py triage`（答えがまだの問合せの初期値の案。`--apply` で書いていない行にだけ書く）。決めるのは人で、提案までに要る重大な未決は `needed_by: 提案`、開発側の中で答えられるものは `answer_by: 内部` に直す。内部の問合せがあると、問合せ一覧の Excel は「顧客回答」「内部回答」の 2 シートになり、取込（`tools/intake.py`）はどのシートの回答も読む。**内部回答のシートも同じファイルに入る**ので、客先に渡す前にシートを外す
 
+## phases.yaml（フェーズ完了台帳 DOC-P16。`docs/00-project/`）
+
+`tools/phase_close.py init` が大日程（`plan.yaml` の `master_schedule.phases` の `id`・`name`・`gate`）から作る。`check PH-n [--pr N] --apply` がフェーズゲートの記録・PR・未回答の問合せ・残る課題・WBS の作業を確かめて書き、すべて満たせば状態を承認待ちにする。承認は人が行い、`approve PH-n --by 会議体` で記録する（承認で基準を取る。AI の判断で打たない）。
+
+```yaml
+meta: {title: フェーズ完了台帳, renders_to: [{doc: DOC-P16, part: "1"}, {doc: DOC-P16, part: "2"}]}
+phases:
+  - id: PH-2                 # 大日程のフェーズの ID
+    name: 要件定義
+    status: 実施中           # 未着手 / 実施中 / 承認待ち / 承認済
+    gate: req/v1             # フェーズゲート（無ければ空）
+    plan_start: "2027-03"    # 大日程の写し（check が更新する。承認の後は基準として変えない）
+    plan_end: "2027-05"
+    actual_start: ""         # WBS の作業の実績から
+    actual_end: ""
+    approver: ""             # 承認する会議体（人が書く）
+    approved_by: ""          # approve が書く
+    approved_on: ""
+    pr: ""
+    open_inquiries: ""       # check が書く数
+    open_issues: ""
+    baseline_on: ""          # 基準を取った日（approve が書く）
+    baseline_commit: ""
+    report: ""               # フェーズ完了の報告へのリンク（人が書く）
+conditions:
+  - id: PH-2-C1              # 行は複数行で書く（道具が値を書き換えるため）
+    phase: PH-2
+    check: ゲートの記録
+    text: フェーズゲートを通した記録がある
+    result: 未確認
+    evidence: ""
+  # check は ゲートの記録 / PR / 問合せ / 課題 / WBS。書かない行は人が確かめて result を書く
+  # result は 満たす / 満たさない / 未確認 / 対象外
+```
+
 ## intake.yaml（入力の整理表）
 
 RFP 以外の入力（議事録・チケット・チャット・既存の資料）を、1 件 1 行に分けて種類を付ける。要望になったものは requests.yaml へ、決まったことは決定の記録へ、聞くことは問合せの候補へ回す。

@@ -115,7 +115,7 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml]
+    .: [decisions.yaml, revisions.yaml, phases.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml]
     01-requests: [requests.yaml, scope.yaml]
@@ -1599,3 +1599,35 @@ documents:
       source_note: "本表は、独立行政法人情報処理推進機構（IPA）「非機能要求グレード 2018 活用シート」（https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/hikinou/ent03-b.html ）を改変したものである。改変: xls を xlsx に変換し、本案件の選択レベルの列と、グレードに対応していない NF のシートを足した。使用条件は「表紙・使用条件」のシートのとおり（原本の使用条件を添付している）。本表についての問い合わせは IPA ではなく、本リポジトリの管理者へ。"
     parts:
       - {part: "1", name: 非機能要件, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml]}
+
+  - id: DOC-P16
+    name: フェーズ完了台帳
+    summary: "フェーズごとの状態・開始と完了の予定と実績・承認と、完了の条件を確かめた結果"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "各フェーズを終えてよいかを確かめた結果と承認を 1 か所に残し、どのフェーズが実施中か、完了して変更管理に移ったかを見えるようにするための台帳である。"
+    readers:
+      - {who: 発注元の PM, why: フェーズの状態と、完了の条件・承認を確かめる}
+      - {who: 開発側の PM とチーム, why: 完了したフェーズの成果物と WBS は変更管理を通して直すことを確かめる}
+    phase: 横断
+    file_name: フェーズ完了台帳
+    stage: 要件定義
+    formats: [xlsx, html]
+    template: 仮の様式（1 行 1 フェーズの台帳と、1 行 1 条件の表）
+    xlsx: phases   # tools/phase_close.py
+    review: false   # 台帳（承認を書き込む）で、客先のレビュー指摘表（DOC-P15）は作らない
+    parts:
+      - part: "1"
+        name: フェーズ
+        lead: "フェーズごとの状態、開始と完了の予定と実績、承認する会議体と承認日を示す。承認で基準を取り、その後の変更は変更管理を通す。"
+        expects: [docs/00-project/phases.yaml]
+        keys: [phases]
+        key_cols: {phases: [id, name, status, plan_start, plan_end, actual_end, approver, approved_on, open_inquiries, open_issues]}
+        figures: []
+        no_figure: "1 行 1 フェーズの台帳。大日程の図は PJ 計画書（DOC-P01）の 1 部にある"
+      - part: "2"
+        name: 完了の条件
+        lead: "フェーズごとの完了の条件と、確かめた結果・根拠を示す。"
+        expects: [docs/00-project/phases.yaml]
+        keys: [conditions]
+        key_cols: {conditions: [id, phase, text, result, evidence]}
+        figures: []
+        no_figure: "1 行 1 条件の表"

@@ -6,6 +6,7 @@ import re
 import subprocess
 import textwrap
 
+import pytest
 import render
 import yaml
 
@@ -512,3 +513,21 @@ def test_データ移行が無なら移行計画書は切り替えの章だけ�
     assert "切り替えのタイムライン" in text and "移行リハーサル:" not in text and "データ移行:" not in text
     assert res["slide_results"]["DOC-P03"]["missing"] == 0 and rs.read_stamp(deck)["sources"]
     assert render.check(root, out) == []
+
+
+def test_フェーズ完了台帳は原本から_Excel_と_HTML_を作る(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    root = make(tmp_path, {
+        "docs/00-project/phases.yaml": """
+            meta: {title: フェーズ完了台帳}
+            phases:
+              - {id: PH-2, name: 要件定義, status: 実施中, plan_end: "2027-05", open_inquiries: 3}
+            conditions:
+              - {id: PH-2-C1, phase: PH-2, text: 未回答の問合せが無い, result: 満たさない, evidence: 3 件}
+            """,
+    })
+    out = tmp_path / "out"
+    render.render(root, out, today="2027-05-28")
+    assert openpyxl.load_workbook(one(out, "DOC-P16", "xlsx")).sheetnames[1] == "1.フェーズ"
+    p16 = one(out, "DOC-P16", "html").read_text(encoding="utf-8")
+    assert "未回答の問合せ" in p16 and "open_inquiries" not in p16 and "業務の区分" not in p16

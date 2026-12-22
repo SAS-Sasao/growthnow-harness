@@ -148,7 +148,7 @@ uv run python tools/estimate.py diff                  # 前回の算出・WBS �
 
 ## WBS の運用（決まっていること。一部は未実装）
 
-今できるのは、WBS の L5 の行を目録の文書から起こすこと（`wbs_plan.py from-catalog`）と、Excel で直した WBS を原本に取り込むこと（`deliverables/_incoming/wbs/` に置いて `/doc-import`。案を見せてから書き、両方が直した欄は人が選ぶ）である。
+今できるのは、WBS の L5 の行を目録の文書から起こすこと（`wbs_plan.py from-catalog`）と、Excel で直した WBS を原本に取り込むこと（`deliverables/_incoming/wbs/` に置いて `/doc-import`。案を見せてから書き、両方が直した欄は人が選ぶ。Excel で消した行は、人が確かめて指定したときだけ消し、実績のある行は消さない）である。
 
 | 決まっていること | 内容 |
 |---|---|

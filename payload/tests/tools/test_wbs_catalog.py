@@ -45,6 +45,8 @@ def test_データ移行が無い案件の移行のフェーズに移行の文�
     keys = _keys(root)
     assert [k for k in keys if k.startswith("mig:")] == ["mig:DOC-P03", "mig:P06"]   # 移行計画書は切り替えと戻しの章で残す
     assert not any(d in k for k in keys for d in ("DOC-D04", "DOC-D10", "DOC-D27", "DOC-P04", "DOC-P07"))
+    p03 = next(x for x in _items(root) if x.get("key") == "mig:DOC-P03")
+    assert p03["deliverable"] == "DOC-P03（切り替え・切り戻し）" and "切り替え・切り戻し" in p03["task"]
     # 1 文書 1 行。要件定義の業務要件定義書だけ章の範囲で 2 行。行の手直し（deps）はしないので人の行はそのまま先頭
     assert "req:DOC-R01#1-2" in keys and "req:DOC-R01#3-7" in keys and "req:DOC-R12" in keys and "dd:DOC-D23" in keys
     assert _items(root)[0]["task"] == "受注の実装"
@@ -65,6 +67,7 @@ def test_データ移行が有れば移行の文書と照合とリハーサル�
     mig = {x["key"]: x for x in _items(root) if x.get("key", "").startswith("mig:")}
     assert set(mig) == {"mig:P06", "mig:DOC-P03", "mig:DOC-D04", "mig:DOC-D10", "mig:DOC-D27", "mig:reconcile", "mig:rehearsal"}
     assert mig["mig:DOC-P03"]["scope"] == "移行" and mig["mig:DOC-P03"]["by"]
+    assert mig["mig:DOC-P03"]["deliverable"] == "DOC-P03"   # 節を絞らない案件は文書だけ
 
 
 def test_サブシステムで分かれる文書は単位ごとに_1_行(tmp_path):

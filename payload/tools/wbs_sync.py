@@ -7,9 +7,12 @@
   - 両方が同じ欄を違う値にした欄は衝突。--prefer か --choose で選ぶまで書かない
   - 行は隠した列「元の順」で突き合わせる。元の順の無い行と、同じ元の順の 2 本目より後は、足した行
   - L1〜L5 の名前の直しは取り込まない（知らせる。人が plan.yaml で直す）
+  - Excel で消した行は、うっかりでも起きるので既定では消さず、差として見せる。--apply-deletes のときだけ消し、実績（開始・終了の実績か、
+    未着手でない状況）のある行は消さない
 
   uv run python tools/wbs_sync.py                      # 案（out/intake/wbs/plan.md）。原本は変えない
   uv run python tools/wbs_sync.py --apply              # 取り込む（衝突があれば止める）。置いた Excel は _incoming/done/{日時}/wbs/ へ
+  uv run python tools/wbs_sync.py --apply --apply-deletes   # Excel で消した行も原本から消す（実績のある行があれば何も書かずに止める）
   uv run python tools/wbs_sync.py --apply --prefer excel|plan
   uv run python tools/wbs_sync.py --apply --choose 1=excel,3=plan
 取り込んだ後の Excel の作り直しは tools/render.py（DOC-P02）。
@@ -219,7 +222,8 @@ def compare(root: pathlib.Path, plan: dict, catalog: dict, base: list[dict], now
         at = find_item(items, head)
         if at is None:
             continue
-        entry = {"item": at, "label": label(head), "conflict": item_changed(i, at)}
+        entry = {"item": at, "label": label(head), "conflict": item_changed(i, at),
+                 "actual": actual_of([x["v"] for x in ours.get(at) or []], items[at])}
         out["remove_items"].append(entry)
     for b in base:
         if b["level"] < WS.LEAF or b["i"] in gone_items:
@@ -233,8 +237,9 @@ def compare(root: pathlib.Path, plan: dict, catalog: dict, base: list[dict], now
                 out["notes"].append(f"{label(b)}: 原本にこの行が無くなった（直しは取り込まない）")
             continue
         o = ours[at][j]["v"]
-        if r is None:   # 作業の行を消した
-            out["remove_steps"].append({"item": at, "step": j, "label": label(b),
+        if r is None:   # 作業の行を消した。一括の行は作業がその行そのものなので、行を消したことにする
+            whole = steps_of(items[at], plan.get("wbs") or {}) is None
+            out["remove_items" if whole else "remove_steps"].append({"item": at, "step": j, "label": label(b), "actual": actual_of([o]),
                                         "conflict": any(o[f] != b["v"][f] for f in b["v"])})
             continue
         if not theirs["status"]:
@@ -284,6 +289,19 @@ def compare(root: pathlib.Path, plan: dict, catalog: dict, base: list[dict], now
     return out
 
 
+def actual_of(rows: list[dict], item: dict | None = None) -> str:
+    """実績があれば理由の文。rows は Excel に出したときの作業の値（shown_leaves の v）、item は成果物の行。"""
+    got = []
+    for v in [{"as": (item or {}).get("actual_start"), "ae": (item or {}).get("actual_end"), "status": (item or {}).get("status")}, *rows]:
+        if v.get("as"):
+            got.append(f"実績の開始 {day(v['as'])}")
+        if v.get("ae"):
+            got.append(f"実績の終了 {day(v['ae'])}")
+        if s(v.get("status")) not in ("", "未着手"):
+            got.append(f"状況「{s(v['status'])}」")
+    return "・".join(dict.fromkeys(got))
+
+
 # ---------------------------------------------------------------- 原本の行を直す
 def steps_of(item: dict, wbs: dict) -> list[dict] | None:
     """行の L6 を直せる形（辞書の並び）に。一括（steps: []）は None。"""
@@ -318,7 +336,14 @@ def set_field(x: dict, f: str, value: str, raw: dict, both: tuple[str, str] | No
         x[f] = raw.get((f, value), value) if value else None
 
 
-def edited_items(plan: dict, diff: dict, choose: dict[int, str], raw: dict, root_leaves: dict[int, list[dict]]) -> tuple[dict[int, dict], set[int], list[dict]]:
+def chosen_removals(diff: dict, choose: dict[int, str]) -> tuple[list[dict], list[dict]]:
+    """消すことになる行と作業（衝突していないものと、Excel の側を選んだもの）。"""
+    return tuple([x for x in diff[kind] if not x["conflict"] or choose.get(x.get("no")) == "excel"]
+                 for kind in ("remove_items", "remove_steps"))
+
+
+def edited_items(plan: dict, diff: dict, choose: dict[int, str], raw: dict, root_leaves: dict[int, list[dict]],
+                 deletes: bool = False) -> tuple[dict[int, dict], set[int], list[dict]]:
     """原本の行の番号 → 直した行。消す行の番号。足す行。"""
     wbs = plan.get("wbs") or {}
     items = wbs.get("items") or []
@@ -344,11 +369,11 @@ def edited_items(plan: dict, diff: dict, choose: dict[int, str], raw: dict, root
         set_field(leaf(c["item"], c["step"]), c["field"], c["excel"], raw,
                   both=tuple(next((d["excel"] for d in applied if d["item"] == c["item"] and d["step"] == c["step"] and d["field"] == f), leaf_now[f])
                              for f in ("ps", "pe")))
-    drop = {x["item"] for x in diff["remove_items"] if not x["conflict"] or choose.get(x.get("no")) == "excel"}
+    gone_items, gone_steps = chosen_removals(diff, choose) if deletes else ([], [])
+    drop = {x["item"] for x in gone_items}
     removed: dict[int, set[int]] = {}
-    for x in diff["remove_steps"]:
-        if not x["conflict"] or choose.get(x.get("no")) == "excel":
-            removed.setdefault(x["item"], set()).add(x["step"])
+    for x in gone_steps:
+        removed.setdefault(x["item"], set()).add(x["step"])
     added: dict[int, list] = {}
     for x in diff["add_steps"]:
         item(x["item"])
@@ -547,11 +572,12 @@ def rewrite(text: str, items: list, changed: dict[int, dict], drop: set[int], ad
     return text
 
 
-def apply(root: pathlib.Path, plan: dict, diff: dict, choose: dict[int, str], base: list[dict], catalog: dict) -> list[str]:
+def apply(root: pathlib.Path, plan: dict, diff: dict, choose: dict[int, str], base: list[dict], catalog: dict,
+          deletes: bool = False) -> list[str]:
     path = root / WP.PLAN
     before = path.read_text(encoding="utf-8")
     raw = raw_values(root, base)
-    changed, drop, adds = edited_items(plan, diff, choose, raw, shown_leaves(root, plan, catalog))
+    changed, drop, adds = edited_items(plan, diff, choose, raw, shown_leaves(root, plan, catalog), deletes)
     items = (plan.get("wbs") or {}).get("items") or []
     path.write_text(rewrite(before, items, changed, drop, adds), encoding="utf-8")
     want = [changed.get(i, x) for i, x in enumerate(items) if i not in drop] + adds
@@ -603,8 +629,11 @@ def report(diff: dict, name: str, conflicts: list[str]) -> str:
     block("直す欄", [f"{c['label']} の{FIELDS[c['field']]}: 「{c['was']}」→「{c['excel']}」" for c in diff["changes"]])
     block("足す作業", [x["label"] for x in diff["add_steps"]])
     block("足す行", [f"{x['names']['L4']} / {x['names']['L5']}（{x['sheet']}。作業 {len(x['steps'])}）" for x in diff["add_items"]])
-    block("消す行", [x["label"] for x in diff["remove_items"] if not x["conflict"]])
-    block("消す作業", [x["label"] for x in diff["remove_steps"] if not x["conflict"]])
+    def gone(x):
+        return x["label"] + (f"。実績があるので消さない（{x['actual']}）" if x["actual"] else "")
+    how = "既定では消さない。消すなら --apply-deletes"
+    block(f"Excel で消した行（{how}）", [gone(x) for x in diff["remove_items"] if not x["conflict"]])
+    block(f"Excel で消した作業（{how}）", [gone(x) for x in diff["remove_steps"] if not x["conflict"]])
     block("衝突（--choose 番号=excel|plan か --prefer で選ぶ）", conflicts)
     block("知らせ", diff["notes"])
     if len(lines) == 2:
@@ -622,7 +651,7 @@ def parse_choose(text: str) -> dict[int, str]:
     return out
 
 
-def run(root: pathlib.Path, do_apply: bool, prefer: str = "", choose: str = "", stamp: str = "") -> int:
+def run(root: pathlib.Path, do_apply: bool, prefer: str = "", choose: str = "", stamp: str = "", deletes: bool = False) -> int:
     root = pathlib.Path(root)
     folder = root / INCOMING
     files = sorted(p for p in folder.glob("*.xlsx") if not p.name.startswith("~")) if folder.is_dir() else []
@@ -651,11 +680,25 @@ def run(root: pathlib.Path, do_apply: bool, prefer: str = "", choose: str = "", 
             return 0
         picked = {n: prefer for n in range(1, len(conflicts) + 1)} if prefer else {}
         picked.update(parse_choose(choose))
-        left = [n for n in range(1, len(conflicts) + 1) if n not in picked]
+        removals = diff["remove_items"] + diff["remove_steps"]
+        skip = set() if deletes else {x.get("no") for x in removals if x["conflict"]}   # 消さないなら選ばなくてよい
+        left = [n for n in range(1, len(conflicts) + 1) if n not in picked and n not in skip]
         if left:
             print(f"wbs_sync: 衝突 {'・'.join(map(str, left))} を選んでから取り込む（--choose 番号=excel|plan か --prefer excel|plan）。書かなかった")
             return 1
-        done = apply(root, plan, diff, picked, base, catalog)
+        if deletes:
+            kept = [x for group in chosen_removals(diff, picked) for x in group if x["actual"]]
+            if kept:
+                for x in kept:
+                    print(f"wbs_sync: 実績のある行は消さない: {x['label']}（{x['actual']}）")
+                print("wbs_sync: 何も書かなかった（Excel で行を戻すか、--apply-deletes を外す。実績のある行を消すときは plan.yaml で直す）")
+                return 1
+        pending = 0 if deletes else len(removals)
+        if pending and not (diff["changes"] or diff["add_steps"] or diff["add_items"]
+                            or any(picked.get(n) == "excel" for n in range(1, len(conflicts) + 1) if n not in skip)):
+            print(f"wbs_sync: 取り込むのは消した行 {pending} 件だけ。消すなら --apply --apply-deletes（書かなかった）")
+            return 0
+        done = apply(root, plan, diff, picked, base, catalog, deletes)
     except Error as e:
         print(f"wbs_sync: {e}")
         return 1
@@ -666,6 +709,8 @@ def run(root: pathlib.Path, do_apply: bool, prefer: str = "", choose: str = "", 
     shutil.copyfile(root / PLAN_DIR / "plan.md", dest / "plan.md")
     print(f"wbs_sync: {WP.PLAN} に取り込んだ（{done[0]}）。Excel は {DONE}/{stamp}/wbs/ に移した。"
           "DOC-P02 は tools/render.py で作り直す。作業の前後関係は tools/wbs_plan.py deps で確かめる")
+    if pending:
+        print(f"wbs_sync: Excel で消した行・作業 {pending} 件は消していない。消すなら、移した Excel を置き直して --apply --apply-deletes")
     return 0
 
 
@@ -675,8 +720,9 @@ def main(argv=None) -> int:
     ap.add_argument("--apply", action="store_true", help="plan.yaml に書く（無ければ案を見せるだけ）")
     ap.add_argument("--prefer", choices=["excel", "plan"], default="", help="衝突を全部この側にする")
     ap.add_argument("--choose", default="", help="衝突ごとに選ぶ（1=excel,2=plan）")
+    ap.add_argument("--apply-deletes", action="store_true", help="--apply で、Excel で消した行も原本から消す")
     a = ap.parse_args(argv)
-    return run(pathlib.Path(a.root), a.apply, a.prefer, a.choose)
+    return run(pathlib.Path(a.root), a.apply, a.prefer, a.choose, deletes=a.apply_deletes)
 
 
 if __name__ == "__main__":

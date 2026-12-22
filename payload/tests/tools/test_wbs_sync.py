@@ -116,7 +116,7 @@ def test_行の追加と削除(tmp_path):
         if ws.cell(rr, WS.C["L5"]).value == "会議の運営":
             ws.delete_rows(rr)
     wb.save(path)
-    assert S.run(root, True) == 0
+    assert S.run(root, True, deletes=True) == 0
     items = _plan(root)["wbs"]["items"]
     assert [x["deliverable"] for x in items] == ["要件の整理", "用語の整理", "議事録の型"]
     assert items[0]["steps"] == ["作成", "客先レビュー"]
@@ -155,3 +155,41 @@ def test_前の版の_Excel_と_2_つ置いたときは止める(tmp_path, capsy
     assert S.run(root, False) == 1 and "取込の基準" in capsys.readouterr().out
     (path.parent / "b.xlsx").write_bytes(path.read_bytes())
     assert S.run(root, False) == 1 and "1 つだけ" in capsys.readouterr().out
+
+
+def test_消した行は既定では消さず_apply_deletes_で消す(tmp_path, capsys):
+    root = _case(tmp_path)
+    path = _excel(root)
+    wb, ws = _sheet(path)
+    ws.delete_rows(_row(ws, "要件の整理", "内部レビュー"))
+    ws.delete_rows(_row(ws, "会議の運営", "一括"))
+    ws.cell(_row(ws, "用語の整理", "作成"), WS.C["status"], value="作業中")
+    wb.save(path)
+    saved = path.read_bytes()
+    assert S.run(root, True, stamp="20270320-000000") == 0
+    items = _plan(root)["wbs"]["items"]
+    assert len(items) == 3 and len(items[0]["steps"]) == 3   # 直しは入り、消した行は残る
+    assert items[1]["steps"][0]["status"] == "作業中"
+    assert "--apply-deletes" in capsys.readouterr().out and not path.exists()
+    # 消した行だけが残るときは Excel を動かさず、--apply-deletes を案内する
+    path.write_bytes(saved)
+    assert S.run(root, True) == 0 and path.exists() and "消した行" in capsys.readouterr().out
+    assert S.run(root, True, deletes=True) == 0
+    items = _plan(root)["wbs"]["items"]
+    assert [x["deliverable"] for x in items] == ["要件の整理", "用語の整理"] and items[0]["steps"] == ["作成", "客先レビュー"]
+
+
+def test_実績のある行は_apply_deletes_でも消さない(tmp_path, capsys):
+    root = _case(tmp_path)
+    p = root / W.PLAN
+    p.write_text(p.read_text(encoding="utf-8").replace("end: 2027-04-30, steps: []}", "end: 2027-04-30, actual_start: 2027-04-05, steps: []}"),
+                 encoding="utf-8")
+    path = _excel(root)
+    wb, ws = _sheet(path)
+    ws.delete_rows(_row(ws, "会議の運営", "一括"))
+    ws.cell(_row(ws, "用語の整理", "作成"), WS.C["status"], value="作業中")
+    wb.save(path)
+    before = p.read_text(encoding="utf-8")
+    assert S.run(root, True, deletes=True) == 1 and p.read_text(encoding="utf-8") == before and path.exists()
+    out = capsys.readouterr().out
+    assert "実績のある行は消さない" in out and "2027-04-05" in out

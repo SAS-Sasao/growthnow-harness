@@ -395,16 +395,17 @@ def assignee(lf: dict, item: dict, roles: set[str], known: set[str], others: set
     return ""
 
 
-def wbs_efforts(plan: dict) -> tuple[list[dict], int]:
-    """WBS の行の effort（人日）→ 作業ごと [{lf, step_effort, role, phase}] と、effort の無い行の数。
+def wbs_efforts(plan: dict) -> tuple[list[dict], int, int]:
+    """WBS の行の effort（人日）→ 作業ごと [{lf, step_effort, role, phase}] と、effort の無い行の数と行の数。
     作業に effort があればそれ、残りの行の値は effort の無い作業に L6 の比で割る。"""
     import wbs_sheet as WS
     wbs = plan.get("wbs") if isinstance(plan, dict) and isinstance(plan.get("wbs"), dict) else {}
     split = {**WS.DEFAULT_SPLIT, **(wbs.get("split") or {})}
-    out, missing = [], 0
+    out, missing, total_rows = [], 0, 0
     for it in wbs.get("items") or []:
         if not isinstance(it, dict):
             continue
+        total_rows += 1
         leaves = WS.expand(it, wbs)
         raw = it.get("steps")
         own = [num(x.get("effort")) if isinstance(x, dict) else None for x in raw] if isinstance(raw, list) and raw else [None] * len(leaves)
@@ -422,7 +423,11 @@ def wbs_efforts(plan: dict) -> tuple[list[dict], int]:
             if d:
                 out.append({"lf": lf, "item": it, "days": d, "role": str(step.get("role") or it.get("role") or ""),
                             "phase": str(it.get("phase") or "")})
-    return out, missing
+    return out, missing, total_rows
+
+
+SOURCES = {"wbs": "WBS の effort", "calc": "規模の算出"}
+GAP_WARN = 0.3   # WBS の effort と規模の算出の人日がこの割合を超えて違えば知らせる
 
 
 def contract_of(est: dict, phase: str, names: dict[str, str]) -> str:
@@ -438,14 +443,16 @@ def contract_of(est: dict, phase: str, names: dict[str, str]) -> str:
 
 
 def by_person(est: dict, plan: dict | None = None, others: set[str] | None = None) -> dict:
-    """人ごとの工数と金額。{rows: [{person, contract, role, days, months, rate, amount}], months, amount, source, warnings}。
-    others は開発側でない人（発注元など）の ID。"""
+    """人ごとの工数と金額。{rows: [{person, contract, role, days, months, rate, amount, source}], days, months, amount, source,
+    calc: {days, amount}, coverage, warnings}。others は開発側でない人（発注元など）の ID。"""
     import wbs_sheet as WS
     plan = plan if isinstance(plan, dict) else {}
     names = {no: name for no, name, _, _ in WS.phases_of(plan)}   # 大日程の番号 → 名前（label か task）
     mem, mrate = members(est), month_rates(est)
     roles = set(mrate) | {DEFAULT_ROLE}
-    efforts, missing = wbs_efforts(plan)
+    efforts, missing, total_rows = wbs_efforts(plan)
+    res = calc(est)
+    calc_days, calc_amount = sum(r["days"] for r in res["rows"]), sum(v["amount"] for v in res["by_phase"].values())
     agg: dict[tuple, float] = {}
     warnings = []
     source = "wbs"
@@ -460,13 +467,11 @@ def by_person(est: dict, plan: dict | None = None, others: set[str] | None = Non
                 unlisted.add(who)
             key = (who or f"未割当（{role}）", contract_of(est, e["phase"], names), role)
             agg[key] = agg.get(key, 0.0) + e["days"]
-        if missing:
-            warnings.append(f"WBS の {missing} 行に effort（人日）が無く、人ごとの集計に入っていない")
         if unlisted:
             warnings.append(f"役割を書いていない担当者は {DEFAULT_ROLE} の単価にした（estimate.yaml の members に書く）: {'・'.join(sorted(unlisted))}")
     else:   # WBS に人日が無ければ、規模からの算出の役割ごとの人日を未割当にする（見積は必ず出る）
         source = "calc"
-        for r in calc(est)["rows"]:
+        for r in res["rows"]:
             for role, sh in r["share"].items():
                 key = (f"未割当（{role}）", contract_of(est, r["phase"], names), role)
                 agg[key] = agg.get(key, 0.0) + r["days"] * sh
@@ -493,18 +498,35 @@ def by_person(est: dict, plan: dict | None = None, others: set[str] | None = Non
     if efforts and unassigned:
         warnings.append(f"担当者の無い工数が {d1(unassigned)} 人日あり、役割ごとの未割当にまとめた")
     rows.sort(key=lambda r: (r["contract"], r["person"].startswith("未割当"), r["person"]))
-    return {"rows": rows, "months": sum(r["months"] for r in rows), "amount": sum(r["amount"] or 0 for r in rows),
-            "source": source, "warnings": warnings}
+    for r in rows:
+        r["source"] = source
+    days = sum(r["days"] for r in rows)
+    coverage = None
+    if efforts and missing:
+        done = total_rows - missing
+        pct = done / total_rows * 100
+        coverage = (f"WBS の effort が入っている行の割合: {done} / {total_rows} 行（{'1% 未満' if pct < 1 else f'{pct:.0f}%'}）。"
+                    "残りの行は人ごとの集計に入っていない")
+    if efforts and calc_days and abs(days - calc_days) / calc_days > GAP_WARN:
+        warnings.append(f"WBS の effort の合計 {d1(days)} 人日は、規模の算出 {d1(calc_days)} 人日と "
+                        f"{(days - calc_days) / calc_days * 100:+.0f}% 違う（±{GAP_WARN * 100:.0f}% 超）。effort の抜けか規模を確かめる")
+    return {"rows": rows, "days": days, "months": sum(r["months"] for r in rows), "amount": sum(r["amount"] or 0 for r in rows),
+            "source": source, "calc": {"days": calc_days, "amount": calc_amount}, "coverage": coverage, "warnings": warnings}
 
 
 def show_by_person(res: dict, names: dict[str, str] | None = None) -> str:
     names = names or {}
     split = any(r["contract"] for r in res["rows"])
-    head = ["担当者"] + (["契約"] if split else []) + ["役割", "日数（人日）", "人月（0.5 単位で切り上げ）", "1 人月の単価", "金額（千円で切り上げ）"]
+    head = (["担当者"] + (["契約"] if split else [])
+            + ["役割", "人日の出どころ", "日数（人日）", "人月（0.5 単位で切り上げ）", "1 人月の単価", "金額（千円で切り上げ）"])
     rows = [[f"{r['person']} {names[r['person']]}" if r["person"] in names else r["person"]] + ([r["contract"]] if split else [])
-            + [r["role"], d1(r["days"]), f"{r['months']:g}", yen(r["rate"]), yen(r["amount"])] for r in res["rows"]]
+            + [r["role"], SOURCES[r["source"]], d1(r["days"]), f"{r['months']:g}", yen(r["rate"]), yen(r["amount"])] for r in res["rows"]]
     out = ["## 人ごと（" + ("WBS の担当者" if res["source"] == "wbs" else "規模からの算出") + "）", table(head, rows),
-           "", f"人ごとの合計: {res['months']:g} 人月・{yen(res['amount'])}"]
+           "", f"人ごとの合計（{SOURCES[res['source']]}）: {d1(res['days'])} 人日・{res['months']:g} 人月・{yen(res['amount'])}"]
+    if res["source"] == "wbs":
+        out.append(f"参考（{SOURCES['calc']}。人ごとの切り上げをする前）: {d1(res['calc']['days'])} 人日・{yen(res['calc']['amount'])}")
+    if res["coverage"]:
+        out.append(res["coverage"])
     out += [f"- {w}" for w in res["warnings"]]
     return "\n".join(out)
 

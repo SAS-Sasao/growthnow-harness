@@ -126,11 +126,14 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict) -> tuple[list[dict]
                 label = s(u.get("name")) or subsystems.label(u)
                 add(kind, f"{did}#{s(u.get('id'))}", area, scope, f"{name}（{label}）の作成", f"{did}（{label}）", show)
             continue
-        ranges = split_rows(plan, d)
+        # テーラリングで節を絞る文書は、作る章の名前を行の名前に出す（データ移行が無い移行計画書の「切り替え・切り戻し」）
+        cut = "・".join(s(p.get("name")) for p in tailor.narrow(d).get("parts") or []) if tailor.only(d) else ""
+        ranges = [] if cut else split_rows(plan, d)
         for r in ranges or [""]:
             label = r.replace("-", "〜")
-            add(kind, f"{did}#{r}" if r else did, area, scope, task + (f"（{label} 章）" if r else ""),
-                f"{did} {label} 章" if r else did, show)
+            tail = f"（{cut}）" if cut else ""
+            add(kind, f"{did}#{r}" if r else did, area, scope, task + (f"（{label} 章）" if r else "") + tail,
+                (f"{did} {label} 章" if r else did) + tail, show)
     for a in tailor.activity_rows(root):
         conf = (tailor.table(root).get("activity_rows") or {}).get(a["activity"]) or {}
         if a["create"] == "作成する" and conf.get("key"):

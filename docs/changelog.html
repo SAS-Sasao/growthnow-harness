@@ -396,6 +396,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h3 id="s-Excel-で直した-WBS-を原本に戻す-wbs_sync-py">Excel で直した WBS を原本に戻す（<code class="nw">wbs_sync.py</code>）</h3>
 <ul>
 <li>WBS の Excel に、作ったときの値を持つ隠しシート「取込の基準」を足した。状況・日付・実績・チーム・担当者・作業の名前の直しと、行の追加と削除を取り込む。L1〜L5 の名前の直しは取り込まず知らせる</li>
+<li>Excel で消した行は <code class="nw">--apply</code> では消さず差として見せ、<code class="nw">--apply-deletes</code> を付けたときだけ消す。実績のある行は消さずに止める</li>
 <li>作ったときの値・Excel・今の原本の 3 つを比べ、両方が直した欄は <code class="nw">--choose</code>・<code class="nw">--prefer</code> で選ぶまで書かない。<code class="nw">plan.yaml</code> の書き方とコメントは崩さず、変わった値の所だけを差し替える</li>
 <li>置き場所は <code class="nw">deliverables/_incoming/wbs/</code>。案を見せてから <code class="nw">--apply</code> する（<code class="cc nw">/doc-import</code> から）</li>
 </ul>
@@ -403,13 +404,14 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><code class="nw">estimate.py calc</code> が、WBS の行・作業の <code class="nw">effort</code>（人日）を担当者ごとに集めて出す。人ごとに全体で 1 回 0.5 人月の単位で切り上げ（契約を工程で分ける案件は <code class="nw">contracts</code> で人 × 契約）、金額は千円の単位で切り上げる</li>
 <li>担当者の無い分は役割ごとの「未割当」にまとめて知らせる。WBS に <code class="nw">effort</code> が無ければ、規模からの算出の役割ごとの人日を未割当にする。見積は止まらない</li>
+<li>表の行と合計に人日の出どころ（WBS の effort／規模の算出）を出す。<code class="nw">effort</code> の無い行があれば入っている行の割合を出し、WBS の合計が規模の算出と 30% を超えて違えば知らせる</li>
 <li>発注元など開発側でない人は数えない。<code class="nw">members</code>（役割と単価の上書き）は社内の節で、客先向けの文書に出さない（K5 が人の単価も探す）</li>
 </ul>
 <h3 id="s-定義との小さなずれ">定義との小さなずれ</h3>
 <ul>
 <li>定義の L5 の行は「文書と章の範囲」だが、章で分けるのは要件定義の 2 文書だけにした（ほかは 1 成果物 1 行。オーナー判断）</li>
-<li>データ移行が無い案件でも、移行計画書（切り替えと戻しの章）は移行のフェーズに出る（テーラリングが残すため）</li>
-<li>人日は WBS の行に書く <code class="nw">effort</code> から集める（定義は人日の出どころを決めていない。期間の日数からは推定しない）</li>
+<li>データ移行が無い案件でも、移行計画書（切り替えと戻しの章）は移行のフェーズに出る（テーラリングが残すため）。行の名前は「切り替え・切り戻し」</li>
+<li>人日は WBS の行に書く <code class="nw">effort</code> から集める（定義は人日の出どころを決めていない。期間の日数からは推定しない）。<code class="nw">effort</code> の無い行を規模の算出で埋めることはしない（算出は作業の種類ごとで、WBS の行に割り当てられないため）</li>
 </ul>
 <h3 id="s-確かめていないこと">確かめていないこと</h3>
 <ul>

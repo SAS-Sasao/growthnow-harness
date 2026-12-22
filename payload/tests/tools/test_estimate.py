@@ -377,8 +377,11 @@ def test_人ごとに集め_担当の無い分は役割ごとの未割当にし�
     assert rows["SH-01"]["days"] == 1 and rows["SH-01"]["months"] == 0.5
     assert rows["SE1"]["role"] == "SE" and rows["SE1"]["amount"] == 600000
     assert rows["未割当（SE）"]["days"] == 5
-    assert res["source"] == "wbs" and any("effort" in w for w in res["warnings"]) and any("未割当" in w for w in res["warnings"])
-    assert res["months"] == 2.0
+    assert res["source"] == "wbs" and any("未割当" in w for w in res["warnings"])
+    assert res["months"] == 2.0 and res["days"] == 26
+    assert "3 / 4 行（75%）" in res["coverage"]
+    text = estimate.show_by_person(res)
+    assert "人日の出どころ" in text and "人ごとの合計（WBS の effort）" in text and "参考（規模の算出" in text
 
 
 def test_契約を工程で分ける案件は人と契約ごとに切り上げる():
@@ -406,3 +409,12 @@ def test_発注元の人は数えず_客先レビューは行の担当に寄せ�
     plan = {"wbs": {"approver": "SH-07", "items": [{"phase": "2", "person": "SH-10", "effort": 6, "steps": ["作成", "客先レビュー"]}]}}
     rows = {r["person"]: r["days"] for r in estimate.by_person(_est(), plan, {"SH-07"})["rows"]}
     assert rows == {"SH-10": 6}
+
+
+def test_WBS_の人日が規模の算出と_3_割を超えて違えば知らせる():
+    est = _est(scope_basis={"sizes": [{"unit": "画面", "count": 4}]})
+    days = estimate.by_person(est, {})["calc"]["days"]
+    plan = lambda d: {"wbs": {"items": [{"phase": "3", "person": "SE1", "effort": d, "steps": []}]}}
+    near, far = estimate.by_person(est, plan(days * 1.25)), estimate.by_person(est, plan(days * 0.5))
+    assert not any("±30%" in w for w in near["warnings"]) and any("±30%" in w for w in far["warnings"])
+    assert near["coverage"] is None and far["rows"][0]["source"] == "wbs"

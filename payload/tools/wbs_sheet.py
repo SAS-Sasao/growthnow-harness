@@ -118,6 +118,7 @@ NAME_MODE = "遅延の数え方"
 DOC_ID = re.compile(r"DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?")
 KEY_DOC = re.compile(r"^[^:]+:(DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)(?:#(.*))?$")   # {工程}:{文書 ID}#{章の範囲}
 PART_NO = re.compile(r"\d+(?:\.\d+)*")
+MAX_DOC_ROWS = 3   # 1 つの文書を章の範囲で分ける行の上限（オーナー決定 2026-12-23）
 
 
 def default_catalog() -> dict:
@@ -173,8 +174,9 @@ def parts_label(nos: list[str], d: dict) -> str:
 
 def deliverable_ref(it: dict, docs: dict[str, dict]) -> dict:
     """成果物の行 → {doc: 文書の ID, d: 目録の文書, parts: 章の番号の並び, target: 対象（1 件 1 ファイルの文書の行など）,
-    problems: [目録と合わない所の文]}。原本の doc・parts → key → deliverable の順で引く。文書でなければ doc は空。"""
-    out = {"doc": "", "d": None, "parts": [], "target": "", "problems": []}
+    problems: [目録と合わない所の文], unit: 分ける単位の ID}。原本の doc・parts → key → deliverable の順で引く。文書でなければ doc は空。
+    ファイルを単位で分ける文書（目録の each・split）の key の # の後ろは、章の範囲でなく単位の ID（SS-01 など）。"""
+    out = {"doc": "", "d": None, "parts": [], "target": "", "problems": [], "unit": ""}
     doc, want = _s(it.get("doc")), it.get("parts")
     m = KEY_DOC.match(_s(it.get("key")))
     if m:
@@ -211,6 +213,8 @@ def deliverable_ref(it: dict, docs: dict[str, dict]) -> dict:
         out["target"] = paren
         return out
     out["d"], out["doc"] = d, str(d.get("id"))
+    if (d.get("each") or d.get("split")) and m and m[2] and want == m[2] and part_ranges(want) is None:
+        out["unit"], want = m[2], None
     ranges = None
     if want not in (None, "", []):
         ranges = part_ranges(want)
@@ -235,6 +239,19 @@ def deliverable_ref(it: dict, docs: dict[str, dict]) -> dict:
             continue
         out["parts"] += [n for n in order[order.index(a):order.index(b) + 1] if n not in out["parts"]]
     return out
+
+
+def unit_of(it: dict, docs: dict[str, dict]) -> str:
+    """行が指す単位（key の単位の ID。無ければ deliverable の括弧の名前）。単位を書いていなければ空。"""
+    ref = deliverable_ref(it, docs)
+    return ref["unit"] or ref["target"]
+
+
+def has_actual(it: dict) -> bool:
+    """行か作業の段に、実績か状況が入っている。"""
+    if any(it.get(k) for k in ("actual_start", "actual_end", "status")):
+        return True
+    return any(isinstance(x, dict) and (x.get("actual_start") or x.get("actual_end") or x.get("status")) for x in it.get("steps") or [])
 
 
 def deliverable_label(it: dict, ref: dict, say) -> str:

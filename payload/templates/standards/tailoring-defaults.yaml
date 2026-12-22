@@ -6,6 +6,14 @@
 # - create: 作成する / 作成しない / ほかで代える。only: その文書で作る節（目録の章の sections）。pages: 出す / 出さない
 base: {create: 作成する, show: 顧客提示}
 activities: [データの照合, 移行リハーサル]   # 文書を持たない移行の作業（WBS の行）
+# 作業に当たる WBS の行。key: from-catalog が起こす行の key（工程 mig:）。covers: この作業の行とみなす key の形（* は任意の並び）。
+# 案件で行を足すときは、テーラリングの作業の行に rows: [key] を書く
+activity_rows:
+  データの照合: {key: reconcile, covers: ["mig:reconcile"]}
+  移行リハーサル: {key: rehearsal, covers: ["mig:rehearsal", "mig:R[0-9]*"]}
+# 目録にまだ無い移行の文書（WBS には名前だけの行と仮の key で起こす。目録に入ったら from-catalog が key を直して引き継ぐ）
+planned:
+  DOC-P06: {name: 移行手順書, stage: 要件定義, wbs_phase: 移行, wbs_key: P06}
 rules:
   - {docs: [DOC-P06], create: 作成する}                     # 移行手順書は、種別にもデータ移行の有無にも関わらず作る
   - {docs: [DOC-P04], pages: 出さない}                      # 提案書は提出の前に外に見せない

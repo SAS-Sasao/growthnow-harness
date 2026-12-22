@@ -1,0 +1,131 @@
+"""目録の文書から WBS の L5 の行を起こす（tools/wbs_plan.py from-catalog。定義 6.2）。"""
+import re
+
+import yaml
+
+import render_forms
+import wbs_catalog as C
+import wbs_plan as W
+from test_wbs_plan import _case, _plan
+
+ARCH = """
+meta: {title: アーキテクチャ, renders_to: [{doc: DOC-R02, part: "6"}]}
+subsystems:
+  - {id: SS-01, name: 受注, processes: [BP-01]}
+  - {id: SS-02, name: 在庫, processes: [BP-02]}
+"""
+
+
+def _root(tmp_path, migration="無", arch=False):
+    root = _case(tmp_path)
+    (root / "project.yaml").write_text(f"project: {{project_type: standard, data_migration: {migration}}}\n", encoding="utf-8")
+    if arch:
+        (root / C.ARCH).parent.mkdir(parents=True, exist_ok=True)
+        (root / C.ARCH).write_text(ARCH, encoding="utf-8")
+    return root
+
+
+def _items(root):
+    return _plan(root)["wbs"]["items"]
+
+
+def _keys(root):
+    return [x["key"] for x in _items(root) if x.get("key")]
+
+
+def _cat(root):
+    return render_forms.load_catalog(root if (root / W.CATALOG).exists() else W.ROOT)[0]
+
+
+def test_データ移行が無い案件の移行のフェーズに移行の文書と作業の行を置かない(tmp_path):
+    root = _root(tmp_path)
+    assert W.main(["from-catalog", "--root", str(root)]) == 0 and len(_keys(root)) == 0   # 書かなければ原本はそのまま
+    assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
+    keys = _keys(root)
+    assert [k for k in keys if k.startswith("mig:")] == ["mig:DOC-P03", "mig:P06"]   # 移行計画書は切り替えと戻しの章で残す
+    assert not any(d in k for k in keys for d in ("DOC-D04", "DOC-D10", "DOC-D27", "DOC-P04", "DOC-P07"))
+    # 1 文書 1 行。要件定義の業務要件定義書だけ章の範囲で 2 行。行の手直し（deps）はしないので人の行はそのまま先頭
+    assert "req:DOC-R01#1-2" in keys and "req:DOC-R01#3-7" in keys and "req:DOC-R12" in keys and "dd:DOC-D23" in keys
+    assert _items(root)[0]["task"] == "受注の実装"
+    r1 = next(x for x in _items(root) if x.get("key") == "req:DOC-R01#1-2")
+    assert r1["deliverable"] == "DOC-R01 1〜2 章" and r1["from"] == "目録" and r1["phase"] == "1"
+    # 社内の文書の行に客先の作業は付けない
+    p90 = next(x for x in _items(root) if x.get("key") == "req:DOC-P90")
+    assert not any(s.startswith("客先") for s in p90["steps"])
+    # 二度目は足さない
+    before = (root / W.PLAN).read_text(encoding="utf-8")
+    assert W.main(["from-catalog", "--root", str(root), "--apply"]) == 0
+    assert (root / W.PLAN).read_text(encoding="utf-8") == before
+
+
+def test_データ移行が有れば移行の文書と照合とリハーサルの行を担当のチームつきで起こす(tmp_path):
+    root = _root(tmp_path, "有")
+    assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
+    mig = {x["key"]: x for x in _items(root) if x.get("key", "").startswith("mig:")}
+    assert set(mig) == {"mig:P06", "mig:DOC-P03", "mig:DOC-D04", "mig:DOC-D10", "mig:DOC-D27", "mig:reconcile", "mig:rehearsal"}
+    assert mig["mig:DOC-P03"]["scope"] == "移行" and mig["mig:DOC-P03"]["by"]
+
+
+def test_サブシステムで分かれる文書は単位ごとに_1_行(tmp_path):
+    root = _root(tmp_path, arch=True)
+    rows = C.proposals(root, _plan(root), _cat(root))[0]
+    r02 = {r["key"]: r for r in rows if "DOC-R02" in r["key"]}
+    assert set(r02) == {"req:DOC-R02", "req:DOC-R02#SS-01", "req:DOC-R02#SS-02"}
+    assert r02["req:DOC-R02#SS-02"]["deliverable"] == "DOC-R02（在庫）"
+    assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
+    assert not C.diff(root, _plan(root), _cat(root), rows)["add"]
+
+
+def test_章の分け方は案件の_doc_rows_で変え_4_行以上は止める(tmp_path, capsys):
+    root = _root(tmp_path)
+    plan = _plan(root)
+    plan["wbs"]["doc_rows"] = {"DOC-R01": [], "DOC-R04": ["1-2", "3", "4-5"]}
+    keys = [r["key"] for r in C.proposals(root, plan, _cat(root))[0]]
+    assert "req:DOC-R01" in keys and "req:DOC-R04#4-5" in keys
+    plan["wbs"]["doc_rows"] = {"DOC-R01": ["1", "2", "3", "4"]}
+    (root / W.PLAN).write_text(yaml.safe_dump(plan, allow_unicode=True), encoding="utf-8")
+    assert W.main(["from-catalog", "--root", str(root)]) == 1
+    assert "上限 3 行" in capsys.readouterr().out
+
+
+def test_手で書いた行がある文書には足さない(tmp_path):
+    root = _root(tmp_path)
+    p = root / W.PLAN
+    p.write_text(p.read_text(encoding="utf-8").replace(
+        "  items:\n", "  items:\n    - {phase: \"1\", area: アプリ, scope: 受注, task: 業務要件, deliverable: 業務要件定義書（受注の章）}\n"),
+        encoding="utf-8")
+    assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
+    assert not any("DOC-R01" in k for k in _keys(root))
+
+
+def test_仮の_key_の行は目録に入ったら引き継ぎ_実績があれば触らない(tmp_path):
+    root = _root(tmp_path)
+    assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
+    (root / "docs/templates").mkdir(parents=True, exist_ok=True)
+    (root / "docs/templates/templates.yaml").write_text(
+        "documents:\n  - {id: DOC-P06, name: 移行手順書, stage: 要件定義, wbs_phase: 移行, formats: [docx]}\n", encoding="utf-8")
+    n = len(_keys(root))
+    assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
+    assert "mig:DOC-P06" in _keys(root) and "mig:P06" not in _keys(root) and len(_keys(root)) == n
+    row = next(x for x in _items(root) if x.get("key") == "mig:DOC-P06")
+    assert row["deliverable"] == "DOC-P06"
+    # 実績の入った行は key を変えない（重ねて足さない）
+    p = root / W.PLAN
+    text, n = re.subn(r"key: '?mig:DOC-P06'?,", "key: mig:P06, actual_start: 2027-09-01,", p.read_text(encoding="utf-8"))
+    assert n == 1
+    p.write_text(text, encoding="utf-8")
+    assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
+    assert "mig:P06" in _keys(root) and "mig:DOC-P06" not in _keys(root)
+
+
+def test_設計の原本の_1_件ごとの行ができたら目録の粗い行と置き換える(tmp_path):
+    root = _root(tmp_path)
+    assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
+    assert "dd:DOC-D23" in _keys(root) and "bd:DOC-D01" in _keys(root)
+    assert W.main(["from-design", "--root", str(root), "--write"]) == 0
+    keys = _keys(root)
+    assert "dd:DOC-D23" not in keys and any(k.startswith("dd:SC-") for k in keys)
+    assert keys.count("bd:DOC-D01") == 1 and "bd:DOC-D11" in keys and keys.count("bd:DOC-D11") == 1
+    # 目録をもう一度起こしても、粗い行は戻らない
+    assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
+    assert "dd:DOC-D23" not in _keys(root)

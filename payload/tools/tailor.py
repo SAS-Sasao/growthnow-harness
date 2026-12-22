@@ -204,6 +204,13 @@ def activity_rows(root: pathlib.Path) -> list[dict]:
     return out
 
 
+def activity_keys(tbl: dict, name: str, mine: dict | None = None) -> list[str]:
+    """作業に当たる WBS の行の key の形（tailoring-defaults.yaml の activity_rows。案件の作業の行の rows で足せる）。"""
+    conf = (tbl.get("activity_rows") or {}).get(name) or {}
+    add = mine.get("rows") if isinstance(mine, dict) else None
+    return [_s(x) for x in (conf.get("covers") or []) + (add if isinstance(add, list) else []) if _s(x)]
+
+
 def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
     """[(level, code, msg)]。Q4 原本の形の誤り / Q4.理由 作らない・初期値から変えた文書に理由が無い /
     Q4.初期値 人が決めた値が今の初期値と違う / Q4.写し auto: true の行に書いてある値が今の初期値と違う。"""

@@ -36,10 +36,11 @@ levels:
   M2: {level: 高, from: file, what: meta.renders_to が空・目録に無い文書や章を指す, why: 参照先が無い}
   M3: {level: 低, from: file, what: 原本の置き場所が目録と違う, why: 置き方の揃い}
   M4: {level: 低, from: file, what: 前の成果物 ID を指している, why: 前の ID でも引けるので、書き方の揃い}
-  C1: {level: 中, from: req, what: 回答済みの問合せに決定の記録が無い, why: 何に決まったかを読み手が追えない}
+  C1: {level: 中, from: req, what: 回答済の問合せに決定の記録が無い, why: 何に決まったかを読み手が追えない}
   C2: {level: 中, from: req, what: 決定の記録に影響を受ける ID が無い, why: 決定がどこに効くかを読み手が追えない}
   X1: {level: 中, from: req, what: 様式と対応表の食い違い（流し込めない章がある）, why: 章が抜けた文書を客先が読むことになる}
   L1: {level: 中, from: file, what: 原本の値が選択肢の一覧（docs/lists.yaml）に無い, why: Excel のプルダウンで選べない値で、区分の意味が分からない}
+  L1.旧: {level: 低, from: file, what: 台帳の状態の値が前の書き方（〜済み）, why: 読むのはどちらでもできて、書き方の揃いだけの問題（オーナー指示 2026-12-22）}
   F1: {level: 中, from: req, what: HTML の文書の章に図も図が要らない理由も無い, why: 全体が見えず読み手が迷う}
   F2: {level: 低, from: req, what: 知らない図の種類, why: 目録の書き方の揃い}
   E1: {level: 中, from: req, what: 文書の目的か読む人が無い, why: なぜある文書か・誰が読むかが分からない}
@@ -124,7 +125,7 @@ levels:
   TC1: {level: 高, from: spec, what: 部品を確かめるテストの段の抜け, why: 確かめずに出す部品が残る}
   TC2: {level: 高, from: spec, what: 異常系・境界値・エラーのテストの抜け, why: 異常のときの作り間違いが見つからない}
   TC3: {level: 高, from: spec, what: テストが実行できる書き方でない（前提・入力・期待・呼ぶ所）, why: テストを作れない・合否を決められない}
-  TC4: {level: 中, from: spec, what: 回答待ちのテストの pending の抜け・回答済みの pending・知らない問合せ, why: 期待値が古いか決まっていないかが分からない}
+  TC4: {level: 中, from: spec, what: 回答待ちのテストの pending の抜け・回答済の pending・知らない問合せ, why: 期待値が古いか決まっていないかが分からない}
   TC4.待ち: {level: 低, from: spec, what: 回答待ちで合否から外しているテストの件数, why: 状況の知らせ（問合せが未回答なら R6 が止める）}
   TC5: {level: 中, from: spec, what: 同じ決定表の規則を引く単体テストどうしの期待の食い違い, why: 語の突き合わせで見るので、外れは理由を残せる}
   TC6: {level: 中, from: spec, what: 結合テストの期待するエラー・扱いが機能・API・バッチの errors に無い, why: 語の突き合わせで見るので、外れは理由を残せる}

@@ -22,6 +22,7 @@ import pathlib
 import diagrams as DG
 import doc_layout as DL
 import doc_style as ST
+import naming
 
 SYM = {"start": "▶", "end": "■", "decision": "◇"}
 
@@ -182,7 +183,7 @@ MIN_PT = 9.0           # 印刷で縮めても保つ字の大きさ
 LANE_W, FIXED_W = 13, {1: 12, 2: 10, "means": 22, "next": 16}   # 手段は機能の名前が入るので広め
 OTHER = {"user_ext": ("@other_ext", "その他の社外"), "user": ("@other_in", "その他の社内")}
 SYS_COL = {"system": ("@sys", "新しいシステム"), "external": ("@ext", "ほかのシステム")}
-DONE = {"回答済み", "反映済み", "決定済み", "取り下げ", "解消済み", "完了"}
+DONE = {"回答済", "反映済", "決定済", "取り下げ", "解消済", "完了"}
 
 
 def _usage(models: list) -> tuple[dict, dict]:
@@ -252,7 +253,7 @@ def _plan(models: list) -> tuple[dict, dict, dict]:
 
 
 def _status_index(data: dict) -> dict[str, str]:
-    """問合せ・論点の ID → 状態（回答済み・決定済み など）。"""
+    """問合せ・論点の ID → 状態（回答済・決定済 など）。"""
     out: dict[str, str] = {}
     stack = list((data or {}).values())
     while stack:
@@ -273,7 +274,7 @@ def _open_reasons(n: dict, row: dict | None, status: dict, in_tbd_col: bool) -> 
         out.append("担当が未定")
     if n.get("unknown"):
         out.append("記載が無い")
-    if row and any(i in status and status[i] not in DONE for i in (row.get("inquiry") or [])):
+    if row and any(i in status and naming.sumi(status[i]) not in DONE for i in (row.get("inquiry") or [])):
         out.append("問合せの答えが未着")
     return out
 

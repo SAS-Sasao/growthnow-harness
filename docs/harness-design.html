@@ -754,8 +754,8 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </div>
 <ul>
 <li>要件・設計の行は <code class="nw">decided_by: [DC-NNN]</code> で決定を指す</li>
-<li>問合せが「回答済み」になったら決定を 1 件起こし、問合せの <code class="nw">reflected_to</code> に DC を書く</li>
-<li>spec-check: DC の参照と <code class="nw">affects</code> の ID が実在するか。回答済みの問合せに決定が無ければ警告</li>
+<li>問合せが「回答済」になったら決定を 1 件起こし、問合せの <code class="nw">reflected_to</code> に DC を書く</li>
+<li>spec-check: DC の参照と <code class="nw">affects</code> の ID が実在するか。回答済の問合せに決定が無ければ警告</li>
 </ul>
 <p><strong>実行の記録</strong>（<code class="nw">docs/00-project/runs/</code>、Git に残す）: チーム・入口・Q&amp;A の答え・きっかけ・読んだ版（タグ）・直した ID・結果（検査とレビューの点）・PR。hooks の <code class="nw">.claude/run-log/</code> は手元だけの記録で、こちらとは別。</p>
 <h2 id="s-7-技術選定の段">7. 技術選定の段</h2>

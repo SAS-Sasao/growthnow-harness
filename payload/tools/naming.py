@@ -144,6 +144,12 @@ TAIL_RE = re.compile(r"\s*[（(][^（）()]*[）)]\s*$")
 WORD_RE = re.compile(r"^[一-龥々ァ-ヶーA-Za-zＡ-Ｚａ-ｚ0-9]{1,10}$")   # 1 語（漢字・カタカナ・英数だけ。「止まった受注」「営業事務による受注」のような句は見ない）
 
 
+def sumi(value) -> str:
+    """状態の値の前の書き方（「回答済み」）を今の書き方（「回答済」）にそろえて比べる。案件の既存のデータを読めるようにする。"""
+    v = "" if value is None else str(value).strip()
+    return v[:-1] if v.endswith("済み") else v
+
+
 def split_tail(name: str) -> tuple[str, str]:
     """末尾の括弧書きを外す（「受注の登録（見本）」→ 「受注の登録」「（見本）」）。"""
     m = TAIL_RE.search(name)

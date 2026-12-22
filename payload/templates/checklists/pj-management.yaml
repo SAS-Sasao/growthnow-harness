@@ -48,7 +48,7 @@ items:
   - {id: M.8.2, number: "8.2", level: 2, chapter: 構成管理, name: 版の付け方, key: management.configuration.versioning}
   - {id: M.9, number: "9", level: 1, chapter: 文書管理, name: 文書管理}
   - {id: M.9.1, number: "9.1", level: 2, chapter: 文書管理, name: レビューの依頼の場所, key: management.documents.place}
-  - {id: M.9.2, number: "9.2", level: 2, chapter: 文書管理, name: 文書ごとのフォルダ（依頼中・指摘対応済み・完了）, key: management.documents.folders, default: true}
+  - {id: M.9.2, number: "9.2", level: 2, chapter: 文書管理, name: 文書ごとのフォルダ（依頼中・指摘対応済・完了）, key: management.documents.folders, default: true}
   - {id: M.9.3, number: "9.3", level: 2, chapter: 文書管理, name: レビューの流れ, key: management.documents.flow, default: true}
   - {id: M.9.4, number: "9.4", level: 2, chapter: 文書管理, name: レビュー完了の後の改版, key: management.documents.versioning, default: true}
   # 課題とリスクの管理の仕方（PJ 計画書の第 2 部。オーナー指摘 98。2026-12-20）。default: true は既定の進め方（tools/pj_manage.py の

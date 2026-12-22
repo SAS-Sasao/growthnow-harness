@@ -115,3 +115,28 @@ def test_条件の式は分の升で終了の時刻を含まない():
     assert "NOW()" in act and "H$5>=$E9" in late and "TODAY()" not in over
     day = W.timeline_exprs("H$7", "$D9", "$E9", "$F9", "$G9")   # WBS（日の升）は今のまま
     assert day[0] == "AND(ISNUMBER($D9),ISNUMBER($E9),H$7>=$D9,H$7<=$E9)"
+
+
+def test_Excel_に書いた実績と結果は原本に書き戻し_作り直しても残る(tmp_path, capsys):
+    doc = make(tmp_path)
+    wb = build(tmp_path, doc)
+    sw = wb["2.手順"]
+    sw.cell(row=5, column=R.COL["actual_start"], value=dt.datetime(2027, 12, 25, 9, 4, 59, 999000))
+    sw.cell(row=5, column=R.COL["actual_end"], value="2027/12/25 10:30")
+    sw.cell(row=5, column=R.COL["result"], value="済")
+    sw.cell(row=9, column=R.COL["actual_start"], value=dt.datetime(2028, 1, 10, 16, 0))    # 切り戻し（MR-01）
+    sw.cell(row=6, column=R.COL["result"], value="だいたい済")
+    wb.save(tmp_path / "当日.xlsx")
+    before = (tmp_path / R.FILE).read_text(encoding="utf-8")
+    assert R.pull(tmp_path, tmp_path / "当日.xlsx", True) == 1 and (tmp_path / R.FILE).read_text(encoding="utf-8") == before
+    assert R.pull(tmp_path, tmp_path / "当日.xlsx", False) == 1                              # 読めない欄があれば 1（ほかは書く）
+    out = capsys.readouterr().out
+    assert "MS-02 の結果「だいたい済」" in out and "2 手順" in out
+    new = yaml.safe_load((tmp_path / R.FILE).read_text(encoding="utf-8"))
+    first = new["steps"][0]
+    assert (first["actual_start"], first["actual_end"], first["result"]) == ("2027-12-25 09:05", "2027-12-25 10:30", "済")
+    assert new["rollback"][0]["actual_start"] == "2028-01-10 16:00" and new["steps"][1]["result"] == ""
+    assert (tmp_path / R.FILE).read_text(encoding="utf-8").startswith("# 移行手順書の原本")
+    sw = build(tmp_path, new)["2.手順"]                                                      # 作り直した Excel にも残る
+    assert sw.cell(row=5, column=R.COL["result"]).value == "済"
+    assert sw.cell(row=5, column=R.COL["actual_start"]).value == dt.datetime(2027, 12, 25, 9, 5)

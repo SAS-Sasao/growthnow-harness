@@ -2,9 +2,10 @@
 
 原本は docs/01-requirements/04-plan/migration-runbook.yaml。(a) と (b) は同じ行（手順 ID）から作り、当日に人が書くのは
 (b) の実績の時刻と結果だけで、(a) の実績の段はその値を式で読む。線表の条件付き書式・色は WBS（wbs_sheet.py）と同じ定義を使う。
-Excel に書いた実績を原本へ取り込む道具は無い。
+当日に Excel に書いた実績と結果は、pull で原本の actual_start・actual_end・result に書き戻す（作り直すと Excel は原本から作り直される）。
 
   uv run python tools/runbook_sheet.py init [--dry-run]   # 移行計画の切り替え（cutover）と切り戻し（fallback）から原本を起こす
+  uv run python tools/runbook_sheet.py pull --from 当日の.xlsx [--dry-run]   # Excel の「手順」の実績と結果を原本に書き戻す
 """
 import argparse
 import datetime as dt
@@ -284,7 +285,7 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     times = slots(rows, unit)
     if times:
         ws.print_area = f"A1:{get_column_letter(G0 + printed_slots(rows, unit, times) - 1)}{FIRST + len(rows) - 1}"
-    bk.finish(path, today, "本表は移行手順書の原本（migration-runbook.yaml）から作った。当日に書いた実績は、この Excel が記録になる（作り直すと消える）。")
+    bk.finish(path, today, "本表は移行手順書の原本（migration-runbook.yaml）から作った。当日に書いた実績は runbook_sheet.py pull で原本に書き戻す（戻さずに作り直すと消える）。")
     return warns
 
 
@@ -359,12 +360,102 @@ def init(root: pathlib.Path, dry: bool) -> int:
     return 0
 
 
+def read_actuals(path: pathlib.Path) -> tuple[dict[str, dict], list[str]]:
+    """Excel の「手順」のシートの実績の開始・終了・結果。手順 ID → {原本のキー: 値}（空の欄は持たない）と、読めなかった欄。"""
+    from openpyxl import load_workbook
+    wb = load_workbook(path, data_only=True)
+    ws = next((wb[n] for n in wb.sheetnames if n.split(".", 1)[-1] == "手順"), None)
+    if ws is None:
+        raise ValueError(f"{path.name}: 「手順」のシートが無い")
+    heads = {"id": "手順 ID", "actual_start": "実績の開始", "actual_end": "実績の終了", "result": "結果"}
+    at = {}
+    for row in ws.iter_rows(min_row=1, max_row=10):
+        found = {k: c.column for c in row for k, h in heads.items() if c.value == h}
+        if len(found) == len(heads):
+            at, head_row = found, row[0].row
+            break
+    if not at:
+        raise ValueError(f"{path.name}: 「手順」のシートに見出し（{'・'.join(heads.values())}）が無い")
+    out, bad = {}, []
+    for n in range(head_row + 1, ws.max_row + 1):
+        rid = _s(ws.cell(row=n, column=at["id"]).value).strip()
+        if not rid:
+            continue
+        got = {}
+        for k in ("actual_start", "actual_end", "result"):
+            v = ws.cell(row=n, column=at[k]).value
+            if v is None or _s(v).strip() == "":
+                continue
+            if k == "result":
+                if _s(v).strip() in RESULTS:
+                    got[k] = _s(v).strip()
+                else:
+                    bad.append(f"{rid} の{heads[k]}「{v}」は {' / '.join(RESULTS)} でない")
+                continue
+            if isinstance(v, dt.datetime):
+                t = v + dt.timedelta(seconds=30)   # Excel の時刻の端数は分に丸める（_fmt が秒を落とす）
+            else:
+                t = when(_s(v).strip().replace("/", "-"))
+                if t is None:
+                    try:
+                        t = dt.datetime.strptime(_s(v).strip().replace("/", "-"), "%Y-%m-%d %H:%M")
+                    except ValueError:
+                        pass
+            if t is None:
+                bad.append(f"{rid} の{heads[k]}「{v}」は日付と時刻（2028-01-09 08:05）でない")
+            else:
+                got[k] = _fmt(t)
+        out[rid] = got
+    return out, bad
+
+
+def pull(root: pathlib.Path, src: pathlib.Path, dry: bool) -> int:
+    """Excel に書いた実績と結果を原本に書き戻す。空の欄は原本を消さない。他の項目と書き方は変えない。"""
+    from intake import set_fields
+    path = root / FILE
+    if not path.exists() or not src.exists():
+        print(f"pull: {FILE if not path.exists() else src} が無い", file=sys.stderr)
+        return 1
+    text = path.read_text(encoding="utf-8")
+    doc = yaml.safe_load(text) or {}
+    try:
+        got, bad = read_actuals(src)
+        rows = {_s(r.get("id")): (key, r) for key in ("steps", "rollback") for r in doc.get(key) or [] if isinstance(r, dict)}
+        new, changed = text, 0
+        for rid, fields in got.items():
+            if rid not in rows:
+                bad.append(f"{rid} は原本に無い（手順は原本に足してから書き戻す）")
+                continue
+            key, row = rows[rid]
+            diff = {k: v for k, v in fields.items() if _s(row.get(k)) != v}
+            if not diff:
+                continue
+            new = set_fields(new, key, rid, diff)
+            changed += 1
+            print(f"{rid}: " + "・".join(f"{k}={v}" for k, v in diff.items()))
+        yaml.safe_load(new)
+    except (ValueError, KeyError, yaml.YAMLError) as e:
+        print(f"pull: 書かなかった（{e}）", file=sys.stderr)
+        return 1
+    for w in bad:
+        print(f"取り込まなかった: {w}")
+    if changed and not dry:
+        path.write_text(new, encoding="utf-8")
+    print(f"pull: {changed} 手順の実績と結果" + ("（--dry-run。書いていない）" if dry else f"を {FILE} に書いた"))
+    return 1 if bad else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["init"])
+    ap.add_argument("cmd", choices=["init", "pull"])
+    ap.add_argument("--from", dest="src", help="pull で読む Excel")
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
+    if a.cmd == "pull":
+        if not a.src:
+            ap.error("pull には --from で Excel を渡す")
+        return pull(pathlib.Path(a.root), pathlib.Path(a.src), a.dry_run)
     return init(pathlib.Path(a.root), a.dry_run)
 
 

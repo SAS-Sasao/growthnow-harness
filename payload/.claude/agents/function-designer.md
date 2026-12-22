@@ -2,7 +2,7 @@
 name: function-designer
 description: 機能一覧・機能仕様（業務ごとの言葉の説明）・バックエンドの処理・機能詳細設計書（入力・処理・出力）・バッチ一覧・業務ルール（決定表）を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: green
 ---
 

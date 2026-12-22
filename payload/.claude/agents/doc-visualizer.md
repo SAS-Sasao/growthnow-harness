@@ -2,7 +2,7 @@
 name: doc-visualizer
 description: 図解の担当（要件定義・設計の両チーム）。章ごとに「図で見せる層」と「詳細の表」を対にし、図の元になる項目が YAML に揃っているかを見て、足りなければ書いた担当に返す。生成した図を画像で見て、詳細と食い違っていないかを確かめる。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: cyan
 ---
 

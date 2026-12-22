@@ -2,7 +2,7 @@
 name: interface-designer
 description: 外部 IF 一覧・IF 定義・API 定義（OpenAPI）・データの入出力を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: green
 ---
 

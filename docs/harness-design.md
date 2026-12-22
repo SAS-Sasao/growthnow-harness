@@ -264,7 +264,30 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 - **格上げ**: 中の警告が 2 回のゲートの記録に残ったか、後の記録で消えた後に再び出たら、高として扱い、出力に「格上げ」と書く。残す理由では通らない
 - 同じ警告かは、番号・場所（行番号を除く）・中身（かっこの中と件数を除く）で比べる。文の中の名前が変わると、別の警告として数え直す
 
-## 11. 確かめていないこと
+## 11. 担当のモデルと段上げ
+
+作業の計画とレビューを opus、実作業を sonnet にする。sonnet で通らない所だけを上の段に上げる。割り当ての表は `payload/templates/standards/agent-models.yaml` の 1 か所で、アプリとインフラの両方の担当の定義の `model` と統括の Skill の `model` は、この表と同じにする（テストが確かめる）。段上げの手順は、アプリは `payload/.claude/HARNESS.md`、インフラは `payload-infra/.claude/HARNESS.md` の「担当のモデルと段上げ」。
+
+| 役 | モデル |
+|---|---|
+| 統括（チームの Skill を回すメイン） | opus |
+| 方式の設計（`system-architect`・`infra-architect`）とレビューの担当 | opus |
+| 作る担当（それ以外の全部） | sonnet |
+
+- 別名（`opus`・`sonnet`）で書き、版は固定しない。`inherit` は使わない（統括のモデルがそのまま全部の担当に移るため）
+- 段上げは、同じ検査（検査の番号と対象が同じ）に 3 回落ちたら `sonnet` → `opus` → `fable` → 人への変更の提案の順。統括が数え、次の呼び出しで `model` を上書きする。上げた記録は実行の記録と PR の本文に残す
+- 統括のモデルは Skill を打ったセッションで決まる。指定できる所（統括の Skill の frontmatter・Actions の `claude_args`・ヘッドレスの `--model`）は opus にし、残りは手順に書く
+
+**Claude Code の仕様**（公式ドキュメントで確認）
+
+| 仕様 | 中身 |
+|---|---|
+| 担当のモデルが決まる順（[subagents](https://code.claude.com/docs/en/sub-agents)） | 呼び出しの `model` → 定義の `model` → 環境変数 `CLAUDE_CODE_SUBAGENT_MODEL` → 呼んだ側のモデル。呼び出しの `model` は別名だけ |
+| チームメイト（[agent teams](https://code.claude.com/docs/en/agent-teams)） | 立てるときの指示のモデル → 定義の `model` → 上の環境変数 → 統括のモデル |
+| 強制の上書き | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` があると、定義の `model` も段上げの指定も使われない |
+| Skill の `model`（[skills](https://code.claude.com/docs/en/skills)） | `/名前` で打ったターンにだけ効く。次の返事からはセッションのモデル。auto モード・plan モードなどでは効かないことがある |
+
+## 12. 確かめていないこと
 
 - Agent Teams でチームメイトとして動かしたとき、hooks の入力に `agent_type` が入るか
 - Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で `claude plugin install` を別に要するか（公式ドキュメントでは要る。手元では未実行）
@@ -272,6 +295,10 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 - `/sync-projects` で PR を出す経路（`--repo` の clone・push・PR）。次の 2 つは 2026-12-22 に架空の試しの案件で確かめた
     - 書き込まない形（dry-run。`--path`）: 足す 0・上書き 0・消す 0・衝突 0・変わらない 311
     - 3 方向の判定（使い捨ての写し）: 0.4.3 の状態に戻すと上書き 2（`git diff` と一致）。案件で 1 件変えると衝突 1
+- 11 章: 実際の案件で、担当が表のモデルで動くこと（`/tasks` の表示かセッションの記録で見る）と、`model` を上書きした段上げが通ること
+- `fable` が使えないプラン・組織の設定のときの動き
+- Actions の claude-code-action で `--model opus` が効くこと
+- sonnet に移した担当（`data-architect` を含む）の出力の質と、かかる費用の変わり方
 - `/doc-talk`（壁打ち）を人と実際に回したこと。`bin/collect_feedback.py` は要望 0 件の試しのリポジトリでだけ動かした
 - `/doc-import`（取り込み）で、人が本物の PowerPoint・Excel で直して保存した文書を取り込んだこと（試しは python-pptx・openpyxl で文字を書き換えた文書で回した。Office で保存すると図形の ID や段落の分かれ方が変わる可能性がある）
 
@@ -288,5 +315,7 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 | 方式設計書の 6 章に異常とデータの保護 | 2026-12-21 |
 | 基本設計書（DOC-D03）は業務ごとに 1 ファイル | 2026-12-20 オーナー指摘「1 業務レベルでまとめて」 |
 | 基本設計書の機能仕様・バックエンドの処理・画面の入出力 | 2026-12-21 |
+| 担当のモデルの割り当てと段上げ（11 章） | オーナー承認 2026-12-22 |
+| 11 章の Claude Code の仕様を公式ドキュメントで確認 | 2026-12-22 |
 
 </details>

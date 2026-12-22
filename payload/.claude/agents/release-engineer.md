@@ -2,7 +2,7 @@
 name: release-engineer
 description: GitHub Actions の workflow を直す。本番への反映は Actions だけが行う。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: yellow
 ---
 

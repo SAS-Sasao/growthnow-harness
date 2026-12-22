@@ -152,7 +152,8 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li><a href="#s-8-インフラのチーム-インフラのリポジトリ">8. インフラのチーム（インフラのリポジトリ）</a></li>
 <li><a href="#s-9-画面-UI-UX">9. 画面（UI/UX）</a></li>
 <li><a href="#s-10-チームの終わり方">10. チームの終わり方</a></li>
-<li><a href="#s-11-確かめていないこと">11. 確かめていないこと</a></li>
+<li><a href="#s-11-担当のモデルと段上げ">11. 担当のモデルと段上げ</a></li>
+<li><a href="#s-12-確かめていないこと">12. 確かめていないこと</a></li>
 </ul>
 </div>
 
@@ -773,7 +774,67 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li><strong>格上げ</strong>: 中の警告が 2 回のゲートの記録に残ったか、後の記録で消えた後に再び出たら、高として扱い、出力に「格上げ」と書く。残す理由では通らない</li>
 <li>同じ警告かは、番号・場所（行番号を除く）・中身（かっこの中と件数を除く）で比べる。文の中の名前が変わると、別の警告として数え直す</li>
 </ul>
-<h2 id="s-11-確かめていないこと">11. 確かめていないこと</h2>
+<h2 id="s-11-担当のモデルと段上げ">11. 担当のモデルと段上げ</h2>
+<p>作業の計画とレビューを opus、実作業を sonnet にする。sonnet で通らない所だけを上の段に上げる。割り当ての表は <code>payload/templates/standards/agent-models.yaml</code> の 1 か所で、アプリとインフラの両方の担当の定義の <code class="nw">model</code> と統括の Skill の <code class="nw">model</code> は、この表と同じにする（テストが確かめる）。段上げの手順は、アプリは <code class="nw">payload/.claude/HARNESS.md</code>、インフラは <code>payload-infra/.claude/HARNESS.md</code> の「担当のモデルと段上げ」。</p>
+<div class="tbl stack">
+<table class="n2">
+<thead>
+<tr>
+<th>役</th>
+<th>モデル</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">統括（チームの Skill を回すメイン）</div></td>
+<td>opus</td>
+</tr>
+<tr>
+<td><div class="cw">方式の設計（<code class="nw">system-architect</code>・<code class="nw">infra-architect</code>）とレビューの担当</div></td>
+<td>opus</td>
+</tr>
+<tr>
+<td><div class="cw">作る担当（それ以外の全部）</div></td>
+<td>sonnet</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>別名（<code class="nw">opus</code>・<code class="nw">sonnet</code>）で書き、版は固定しない。<code class="nw">inherit</code> は使わない（統括のモデルがそのまま全部の担当に移るため）</li>
+<li>段上げは、同じ検査（検査の番号と対象が同じ）に 3 回落ちたら <code class="nw">sonnet</code> → <code class="nw">opus</code> → <code class="nw">fable</code> → 人への変更の提案の順。統括が数え、次の呼び出しで <code class="nw">model</code> を上書きする。上げた記録は実行の記録と PR の本文に残す</li>
+<li>統括のモデルは Skill を打ったセッションで決まる。指定できる所（統括の Skill の frontmatter・Actions の <code class="nw">claude_args</code>・ヘッドレスの <code class="nw">--model</code>）は opus にし、残りは手順に書く</li>
+</ul>
+<p><strong>Claude Code の仕様</strong>（公式ドキュメントで確認）</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>仕様</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>担当のモデルが決まる順（<a href="https://code.claude.com/docs/en/sub-agents">subagents</a>）</td>
+<td><div class="cw">呼び出しの <code class="nw">model</code> → 定義の <code class="nw">model</code> → 環境変数 <code class="nw">CLAUDE_CODE_SUBAGENT_MODEL</code> → 呼んだ側のモデル。呼び出しの <code class="nw">model</code> は別名だけ</div></td>
+</tr>
+<tr>
+<td>チームメイト（<a href="https://code.claude.com/docs/en/agent-teams">agent teams</a>）</td>
+<td><div class="cw">立てるときの指示のモデル → 定義の <code class="nw">model</code> → 上の環境変数 → 統括のモデル</div></td>
+</tr>
+<tr>
+<td>強制の上書き</td>
+<td><div class="cw"><code>CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1</code> があると、定義の <code class="nw">model</code> も段上げの指定も使われない</div></td>
+</tr>
+<tr>
+<td>Skill の <code class="nw">model</code>（<a href="https://code.claude.com/docs/en/skills">skills</a>）</td>
+<td><div class="cw"><code class="nw">/名前</code> で打ったターンにだけ効く。次の返事からはセッションのモデル。auto モード・plan モードなどでは効かないことがある</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-12-確かめていないこと">12. 確かめていないこと</h2>
 <ul>
 <li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code class="nw">agent_type</code> が入るか</li>
 <li>Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で <code class="nw">claude plugin install</code> を別に要するか（公式ドキュメントでは要る。手元では未実行）</li>
@@ -783,6 +844,10 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>3 方向の判定（使い捨ての写し）: 0.4.3 の状態に戻すと上書き 2（<code class="nw">git diff</code> と一致）。案件で 1 件変えると衝突 1</li>
 </ul>
 </li>
+<li>11 章: 実際の案件で、担当が表のモデルで動くこと（<code class="cc nw">/tasks</code> の表示かセッションの記録で見る）と、<code class="nw">model</code> を上書きした段上げが通ること</li>
+<li><code class="nw">fable</code> が使えないプラン・組織の設定のときの動き</li>
+<li>Actions の claude-code-action で <code class="nw">--model opus</code> が効くこと</li>
+<li>sonnet に移した担当（<code class="nw">data-architect</code> を含む）の出力の質と、かかる費用の変わり方</li>
 <li><code class="cc nw">/doc-talk</code>（壁打ち）を人と実際に回したこと。<code class="nw">bin/collect_feedback.py</code> は要望 0 件の試しのリポジトリでだけ動かした</li>
 <li><code class="cc nw">/doc-import</code>（取り込み）で、人が本物の PowerPoint・Excel で直して保存した文書を取り込んだこと（試しは python-pptx・openpyxl で文字を書き換えた文書で回した。Office で保存すると図形の ID や段落の分かれ方が変わる可能性がある）</li>
 </ul>
@@ -828,6 +893,14 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td><div class="cw">基本設計書の機能仕様・バックエンドの処理・画面の入出力</div></td>
 <td><div class="cw">2026-12-21</div></td>
+</tr>
+<tr>
+<td><div class="cw">担当のモデルの割り当てと段上げ（11 章）</div></td>
+<td><div class="cw">オーナー承認 2026-12-22</div></td>
+</tr>
+<tr>
+<td><div class="cw">11 章の Claude Code の仕様を公式ドキュメントで確認</div></td>
+<td><div class="cw">2026-12-22</div></td>
 </tr>
 </tbody>
 </table>

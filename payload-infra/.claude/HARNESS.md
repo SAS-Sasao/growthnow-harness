@@ -24,6 +24,38 @@
 
 人が読む形のインフラの文書（成果物 ID が `DOC-I…`）は、アプリのリポジトリの `tools/render.py` が `deliverables/60-infra/` に出す。**この repo では人が読む設計書・構成図を作らない**。この repo に残す人が読むものは、plan のレビュー（PR のコメントと本文）と、実行・反映・疎通の記録（`docs/runs/`）だけ。
 
+## 担当のモデルと段上げ
+
+考え方は、作業の計画（統括と方式の設計）とレビューを opus、実作業を sonnet にして、sonnet で通らない所だけを上げる（全部のチームで同じ）。担当のモデルは担当の定義の `model`（`infra-architect`・`infra-reviewer` は opus、`iac-engineer`・`deploy-engineer` は sonnet）。別名で書き、版は固定しない。
+
+**統括のモデル**: 統括は、`/infra-team` を打ったセッションのモデルで動く。
+
+- Skill の frontmatter に `model: opus` を書いてある。効くのは `/infra-team` を打ったターンだけで、次の返事からはセッションのモデルに戻る（auto モードなどでは効かないことがある）
+- 対話で回すときは、`claude --model opus` で始めるか、打つ前に `/model opus` にする。ヘッドレスは `claude -p --model opus`
+
+**段上げ**: 同じ検査に 3 回落ちたら、その作業を `sonnet` → `opus` → `fable` → 人への変更の提案、の順に上げる。
+
+| 決まり | 中身 |
+|---|---|
+| 同じ検査 | 検査の名前（`infra_check.py` の指摘・`terraform fmt`・`validate`・workflow の失敗したステップ・レビューの観点）と、対象（ファイルか環境）の両方が同じもの |
+| 数え方 | 統括が数える。担当が返したものを検査して落ちるたびに 1 回（最初の 1 回も数える）。段を上げたら 0 から数え直す。定義が opus の担当は、次の段が fable |
+| 上げ方 | Subagent は Agent の呼び出しの `model` に `opus`・`fable` を指定する（定義の `model` より優先される。その作業の呼び出しのたびに付ける）。Agent Teams のチームメイトは、立てるときの指示にモデルの名前を書く |
+| 渡すもの | 落ちた検査の出力（そのまま）・前の試み（何をどう直したか。ファイルと差分）・対象・読むもの |
+| 人へ | fable でも 3 回落ちたら、その作業を止める。PR の本文かコメントに、落ちている検査と対象・試したこと・変更の提案（設計・検査のどれをどう変えるか）を書く。検査は、人の返事なしに変えない |
+| 記録 | 上げるたびに、実行の記録（`docs/runs/`）の `escalations` に 1 行足し、結果が出たら `result` を書く。PR の本文にも「段上げ」として同じ行を書く |
+| ほかの止める条件 | 壊す変更（`db:destructive`）・上限の残りが先に当たったら、そちらで止める（段上げで回数を延ばさない） |
+
+```yaml
+escalations:
+  - check: terraform validate
+    target: envs/poc
+    agent: iac-engineer
+    from: sonnet
+    to: opus
+    failures: 3
+    result: 通った        # 通った / 次の段へ / 人へ
+```
+
 ## フェーズゲート
 
 - **本番の反映**: GitHub の environment `production` の承認（人）。PoC の環境 `poc` は承認なし

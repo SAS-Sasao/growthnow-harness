@@ -14,7 +14,7 @@
 <rect x="14.0" y="140.0" width="5.0" height="18.0" rx="2" fill="#1f5c7a" stroke="#1f5c7a" stroke-width="0"/>
 <text x="26.0" y="154.0" font-size="14" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>流れ（段 → 担当 → 出すもの）</text>
 <text x="18.0" y="176.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>段</text>
-<text x="176.0" y="176.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>担当（◆ は opus。ほかは呼んだ側の model を継承）</text>
+<text x="176.0" y="176.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>担当（◆ は opus。ほかは sonnet）</text>
 <text x="584.0" y="176.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>出すもの</text>
 <rect x="14.0" y="184.0" width="150.0" height="36.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
 <text x="21.0" y="206.6" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>0 道具の確かめと用意</text>

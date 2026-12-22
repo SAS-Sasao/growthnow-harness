@@ -2,7 +2,7 @@
 name: stakeholder-analyst
 description: ステークホルダー一覧（誰が何を決め、何に関心があるか）・会議体・コミュニケーション計画を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: blue
 ---
 

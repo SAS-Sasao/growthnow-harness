@@ -2,7 +2,7 @@
 name: poc-builder
 description: 要件定義の途中で発注元に画面の動きを見せるため、一部の機能だけを poc/ に作る。凍結した仕様を通らない試作。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: orange
 ---
 

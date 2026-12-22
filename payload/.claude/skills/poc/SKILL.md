@@ -3,11 +3,14 @@ name: poc
 description: 要件定義の途中で、画面の動きを発注元に見せるために一部の機能だけを先に作り、Vercel + Neon に出す。凍結した仕様を通らない。「PoC を作る」「画面の動きを見せたい」「先に一部だけ作る」と言われたときに使う。
 argument-hint: "[対象の機能の ID（例: FN-001,FN-004）] [--limit 分]"
 disable-model-invocation: true
+model: opus
 ---
 
 # PoC（一部の機能を先に作って見せる）
 
 あなたは PoC のリード。**自分ではコードを書かない。** `poc-builder` を呼んで `poc/` に作らせ、Vercel + Neon に出す。
+
+**モデル**: 統括（あなた）は opus で回し、担当は定義の `model` のまま呼ぶ。同じ検査に 3 回落ちたら段を上げる（`.claude/HARNESS.md`「担当のモデルと段上げ」。`model` を上書きして呼ぶのはこのときだけ）。
 
 引数: `$ARGUMENTS`
 

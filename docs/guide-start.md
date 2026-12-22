@@ -158,7 +158,8 @@ claude                                  # 起動したら「信頼する」を�
 <div class="steps" markdown="1">
 
 1. 先に一度、対話で開いてフォルダを信頼しておく。
-2. 信頼していないフォルダで回すときは、`--allowedTools` に `.claude/settings.json` の許可と同じもの（少なくとも `git add`・`git commit`・`git push`・`gh pr create`）を渡す。
+2. 統括は opus で回すので、`claude -p` に `--model opus` を付ける。担当のモデルは担当の定義のとおりで、指定しない。
+3. 信頼していないフォルダで回すときは、`--allowedTools` に `.claude/settings.json` の許可と同じもの（少なくとも `git add`・`git commit`・`git push`・`gh pr create`）を渡す。
 
 </div>
 
@@ -172,7 +173,7 @@ claude                                  # 起動したら「信頼する」を�
 <summary>補足: 許可を渡して回すコマンド</summary>
 
 ```bash 案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき）
-timeout 10800 claude -p "{頼むこと}" --permission-mode acceptEdits --max-turns 400 \
+timeout 10800 claude -p "{頼むこと}" --model opus --permission-mode acceptEdits --max-turns 400 \
   --allowedTools "Bash(uv run python tools/*)" "Bash(git add *)" "Bash(git commit *)" "Bash(git push origin *)" "Bash(gh pr create *)"
 ```
 
@@ -270,7 +271,7 @@ uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibil
 
 <div class="steps" markdown="1">
 
-1. 案件のリポジトリを最新にして `claude` を起動する。
+1. 案件のリポジトリを最新にして `claude --model opus` で起動する（起動済みなら `/model opus`。統括は opus で回す）。
 2. `/pj` を打つ。
 3. 下の問いに答える。
 

@@ -33,7 +33,7 @@
 <rect x="14.0" y="188.0" width="5.0" height="18.0" rx="2" fill="#1f5c7a" stroke="#1f5c7a" stroke-width="0"/>
 <text x="26.0" y="202.0" font-size="14" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>流れ（段 → 担当 → 出すもの）</text>
 <text x="18.0" y="224.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>段</text>
-<text x="176.0" y="224.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>担当（◆ は opus。ほかは呼んだ側の model を継承）</text>
+<text x="176.0" y="224.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>担当（◆ は opus。ほかは sonnet）</text>
 <text x="584.0" y="224.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>出すもの</text>
 <rect x="14.0" y="232.0" width="150.0" height="45.6" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
 <text x="21.0" y="259.4" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>1 方式と技術の確定</text>
@@ -48,7 +48,7 @@
 <rect x="14.0" y="291.6" width="150.0" height="62.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
 <text x="21.0" y="327.2" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>2 データと構造</text>
 <rect x="174.0" y="295.6" width="131.2" height="24.0" rx="12.0" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
-<text x="239.6" y="311.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>data-architect ◆</text>
+<text x="239.6" y="311.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>data-architect</text>
 <rect x="311.2" y="295.6" width="124.0" height="24.0" rx="12.0" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
 <text x="373.2" y="311.8" font-size="12" fill="#1d2430" text-anchor="middle" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>module-designer</text>
 <rect x="174.0" y="325.6" width="145.6" height="24.0" rx="12.0" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>

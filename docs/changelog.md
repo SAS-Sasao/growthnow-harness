@@ -5,6 +5,7 @@
 | 版 | 日付 | PR | 変更の概要 |
 |---|---|---|---|
 | 0.4.8 | 2026-12-22 | — | 検査の警告を優先度（高・中・低）に分け、フェーズゲートでの扱いを 1 つの表にした。中は「残す理由」を書いたものだけ通し、2 回のゲートに残るか直した後に再び出ると高に格上げする。税率・単価のように時期で変わる値を持つマスタの適用期間の検査（D25）と、システムが送り直しを続ける状態に人が止める操作が無い検査（D23）を足した（下の「0.4.8 の詳細」） |
+| 0.4.7 | 2026-12-22 | — | 担当のモデルを決めた（オーナー承認。アプリとインフラの全部のチーム）。統括・方式の設計（`system-architect`・`infra-architect`）・レビューの担当は opus、ほかの担当は sonnet（`inherit` をやめ、別名で書く）。同じ検査に 3 回落ちたら sonnet → opus → fable → 人へ変更の提案、の順に上げる（下の「0.4.7 の詳細」） |
 | 0.4.6 | 2026-12-22 | — | AI のチームが使ったトークンと費用を記録と頁にする道具（`tools/usage_report.py`）と Skill `usage-report` を足した（下の「0.4.6 の詳細」） |
 | 0.4.5 | 2026-12-22 | #19 | Excel の罫線を整える所（doc_style.py）で、openpyxl の非推奨の `Border.copy()` を使っていたのを `copy.copy` に置き換えた。テストの警告 2,528 件はすべてこの 1 行から出ていた |
 | 0.4.4 | 2026-12-22 | #18 | 移行設計書の HTML の見出しに YAML の項目名（input・output・rerun・verify）が出ていたのを直した（試しの案件の visual_check T6 の致命として見つかった。下の「0.4.4 の詳細」） |
@@ -34,6 +35,17 @@
 - **ゲートの記録**: `spec_check.py --release … --record-gate` が `docs/00-project/gate-log.yaml` に足す。workflow の `req-release`・`spec-release` は `--gate-name` を渡す
 - **適用期間（D25）**: 見る名前は `templates/standards/data.yaml` の `time_varying`（税率・料率・単価・レート）。改定しない値は属性に `fixed_reason` を書く
 - **確かめていないこと**: workflow の `req-release`・`spec-release` は GitHub の上で動かしていない
+
+## 0.4.7 の詳細
+
+これまでは担当の多くが `inherit` で、統括を opus で回すと全部の担当が opus になっていた（試しの設計チームは初回も改訂も全部 opus）。
+
+- 割り当ての表を `payload/templates/standards/agent-models.yaml` に置いた。アプリは opus が 7 担当（`system-architect`・`design-reviewer`・`req-reviewer`・`review-quality`・`review-security`・`review-spec`・`spec-challenger`）、sonnet が 26 担当。インフラは opus が 2 担当（`infra-architect`・`infra-reviewer`）、sonnet が 2 担当（`iac-engineer`・`deploy-engineer`）。`data-architect` はデータモデルを作る実作業のため opus から sonnet に移した
+- 統括の Skill（`/pj`・`/req-team`・`/design-team`・`/build-loop`・`/env-setup`・`/poc`・インフラの `/infra-team`）に `model: opus` を書き、Actions の build-loop に `--model opus` を足した。Skill の指定は打ったターンにだけ効くので、対話では `/model opus` を手順にした（`HARNESS.md`）
+- 段上げの決まり（数え方・上げ方・渡すもの・記録・人への提案）を `HARNESS.md`「担当のモデルと段上げ」（アプリとインフラのそれぞれ）に置いた。上げた記録は実行の記録の `escalations` と PR の本文に残す
+- テストを足した。定義と表の一致（`payload/tests/tools/test_agent_models.py`。案件にも配る）と、汎用版の担当が表から漏れていないこと・インフラの側の一致（`tests/harness/test_agent_models.py`）
+- 手順の頁（ヘッドレスの起動と再開）に `--model opus` を足し、関連の図の ◆（`data-architect` を外した）と凡例を表に合わせた
+- 確かめていないこと: 実際の案件で表のモデルで動くこと、段上げが通ること（[汎用版ハーネスの設計](./harness-design.md)の 11 章）
 
 ## 0.4.6 の詳細
 

@@ -143,6 +143,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <div class="toc">
 <ul>
 <li><a href="#s-0-4-8-の詳細">0.4.8 の詳細</a></li>
+<li><a href="#s-0-4-7-の詳細">0.4.7 の詳細</a></li>
 <li><a href="#s-0-4-6-の詳細">0.4.6 の詳細</a></li>
 <li><a href="#s-0-4-4-の詳細">0.4.4 の詳細</a></li>
 <li><a href="#s-0-4-3-の詳細">0.4.3 の詳細</a></li>
@@ -173,6 +174,12 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">検査の警告を優先度（高・中・低）に分け、フェーズゲートでの扱いを 1 つの表にした。中は「残す理由」を書いたものだけ通し、2 回のゲートに残るか直した後に再び出ると高に格上げする。税率・単価のように時期で変わる値を持つマスタの適用期間の検査（D25）と、システムが送り直しを続ける状態に人が止める操作が無い検査（D23）を足した（下の「0.4.8 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.4.7</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">担当のモデルを決めた（オーナー承認。アプリとインフラの全部のチーム）。統括・方式の設計（<code class="nw">system-architect</code>・<code class="nw">infra-architect</code>）・レビューの担当は opus、ほかの担当は sonnet（<code class="nw">inherit</code> をやめ、別名で書く）。同じ検査に 3 回落ちたら sonnet → opus → fable → 人へ変更の提案、の順に上げる（下の「0.4.7 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.6</td>
@@ -276,6 +283,16 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li><strong>ゲートの記録</strong>: <code>spec_check.py --release … --record-gate</code> が <code>docs/00-project/gate-log.yaml</code> に足す。workflow の <code class="nw">req-release</code>・<code class="nw">spec-release</code> は <code class="nw">--gate-name</code> を渡す</li>
 <li><strong>適用期間（D25）</strong>: 見る名前は <code>templates/standards/data.yaml</code> の <code class="nw">time_varying</code>（税率・料率・単価・レート）。改定しない値は属性に <code class="nw">fixed_reason</code> を書く</li>
 <li><strong>確かめていないこと</strong>: workflow の <code class="nw">req-release</code>・<code class="nw">spec-release</code> は GitHub の上で動かしていない</li>
+</ul>
+<h2 id="s-0-4-7-の詳細">0.4.7 の詳細</h2>
+<p>これまでは担当の多くが <code class="nw">inherit</code> で、統括を opus で回すと全部の担当が opus になっていた（試しの設計チームは初回も改訂も全部 opus）。</p>
+<ul>
+<li>割り当ての表を <code>payload/templates/standards/agent-models.yaml</code> に置いた。アプリは opus が 7 担当（<code class="nw">system-architect</code>・<code class="nw">design-reviewer</code>・<code class="nw">req-reviewer</code>・<code class="nw">review-quality</code>・<code class="nw">review-security</code>・<code class="nw">review-spec</code>・<code class="nw">spec-challenger</code>）、sonnet が 26 担当。インフラは opus が 2 担当（<code class="nw">infra-architect</code>・<code class="nw">infra-reviewer</code>）、sonnet が 2 担当（<code class="nw">iac-engineer</code>・<code class="nw">deploy-engineer</code>）。<code class="nw">data-architect</code> はデータモデルを作る実作業のため opus から sonnet に移した</li>
+<li>統括の Skill（<code class="cc nw">/pj</code>・<code class="cc nw">/req-team</code>・<code class="cc nw">/design-team</code>・<code class="cc nw">/build-loop</code>・<code class="cc nw">/env-setup</code>・<code class="cc nw">/poc</code>・インフラの <code class="cc nw">/infra-team</code>）に <code class="nw">model: opus</code> を書き、Actions の build-loop に <code class="nw">--model opus</code> を足した。Skill の指定は打ったターンにだけ効くので、対話では <code class="cc nw">/model opus</code> を手順にした（<code class="nw">HARNESS.md</code>）</li>
+<li>段上げの決まり（数え方・上げ方・渡すもの・記録・人への提案）を <code class="nw">HARNESS.md</code>「担当のモデルと段上げ」（アプリとインフラのそれぞれ）に置いた。上げた記録は実行の記録の <code class="nw">escalations</code> と PR の本文に残す</li>
+<li>テストを足した。定義と表の一致（<code>payload/tests/tools/test_agent_models.py</code>。案件にも配る）と、汎用版の担当が表から漏れていないこと・インフラの側の一致（<code>tests/harness/test_agent_models.py</code>）</li>
+<li>手順の頁（ヘッドレスの起動と再開）に <code class="nw">--model opus</code> を足し、関連の図の ◆（<code class="nw">data-architect</code> を外した）と凡例を表に合わせた</li>
+<li>確かめていないこと: 実際の案件で表のモデルで動くこと、段上げが通ること（<a href="./harness-design.html">汎用版ハーネスの設計</a>の 11 章）</li>
 </ul>
 <h2 id="s-0-4-6-の詳細">0.4.6 の詳細</h2>
 <p>試しの案件でチームを回した費用が分からなかったため、記録から数だけを集めて頁にする道具を足した。</p>

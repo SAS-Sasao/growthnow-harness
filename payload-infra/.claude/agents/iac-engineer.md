@@ -2,7 +2,7 @@
 name: iac-engineer
 description: 環境の設計（infra.yaml）から IaC を書く（Terraform を仮置き）。手元は fmt・validate・plan まで。
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+model: sonnet
 color: green
 ---
 

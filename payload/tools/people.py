@@ -204,7 +204,7 @@ def load_names(root) -> Names:
             while stack:
                 x = stack.pop()
                 if isinstance(x, dict):
-                    if isinstance(x.get("id"), str):
+                    if isinstance(x.get("id"), str) and x.get("answer_by") != "内部":   # 内部の問合せの名前は客先向けに使わない
                         rows.append(x)
                     stack.extend(x.values())
                 elif isinstance(x, list):

@@ -550,3 +550,39 @@ def test_フェーズ完了台帳と移行手順書は原本から_Excel_と_HTM
     assert "plan_start" not in re.sub(r"<[^>]+>", " ", p06)
     marked = p06[p06.index('<h2 id="p3">'):p06.index('<h2 id="p4">')]
     assert "続けるか判断する" in marked and "マスタを移す" not in marked      # 目印のある手順だけ
+
+
+def test_内部の問合せは客先向けの成果物に出さず_社内用の別ファイルに出し_出ていれば検査がエラーにする(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    import spec_check
+    body = """
+        meta: {title: 問合せ一覧}
+        items:
+          - {id: INQ-001, question: 締め日は毎月の末日でよいでしょうか？, proposal: 末日, stage: 要件, status: 下書き}
+          - {id: INQ-002, question: 与信の残りはどの時点で計算するか開発側で決めます, proposal: 受注の登録, stage: 要件, status: 下書き,
+             answer_by: 内部}
+        """
+    root = make(tmp_path, {"docs/01-requirements/shared/inquiries.yaml": body,
+                           "docs/01-requirements/01-business/business-requirements.yaml": "meta: {title: 業務要件}\nitems: []\n"})
+    out = root / "deliverables"
+    render.render(root, out, today="2027-05-28")
+    inner = sorted(out.rglob("_DOC-P11_内部問合せ一覧.xlsx"))
+    assert len(inner) == 1 and openpyxl.load_workbook(inner[0]).sheetnames[0] == "内部回答"
+    wb = openpyxl.load_workbook(one(out, "DOC-P11", "xlsx"))
+    assert wb.sheetnames[0] == "問合せ一覧" and "内部回答" not in wb.sheetnames
+    secret = "与信の残りはどの時点で計算するか"
+    for p in out.rglob("*"):
+        if p.suffix in (".html", ".xlsx", ".pptx") and not p.name.startswith("_"):
+            assert secret not in spec_check._plain(spec_check._out_text(p)), p.name
+    repo = spec_check.Repo(root, spec_check.Report())
+    spec_check.check_internal_exposure(repo, repo.rep)
+    assert not repo.rep.errors
+    (out / "leak.html").write_text(f"<p>{secret}開発側で決めます</p>", encoding="utf-8")
+    spec_check.check_internal_exposure(repo, repo.rep)
+    assert [(i["code"], i["where"]) for i in repo.rep.errors] == [("Q5", "deliverables/leak.html")]
+    # 内部の問合せが無くなれば社内用のファイルは消す
+    (root / "docs/01-requirements/shared/inquiries.yaml").write_text(textwrap.dedent(body).replace("answer_by: 内部", "answer_by: 顧客"),
+                                                                   encoding="utf-8")
+    (out / "leak.html").unlink()
+    render.render(root, out, today="2027-05-28")
+    assert not list(out.rglob("_DOC-P11_内部問合せ一覧.xlsx"))

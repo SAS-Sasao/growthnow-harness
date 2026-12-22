@@ -209,6 +209,18 @@ def link(root: pathlib.Path, dry: bool) -> int:
 
 
 # ---------------------------------------------------------------- triage（回答の要る時期・回答する側の初期値）
+def is_internal(row) -> bool:
+    """回答する側が内部の問合せか。内部の問合せは客先向けの成果物に出さない（社内用の別ファイルに出す）。"""
+    return isinstance(row, dict) and row.get("answer_by") == INTERNAL
+
+
+def client_view(doc):
+    """客先向けの成果物に使う問合せ一覧（内部の問合せの行を除く）。"""
+    if isinstance(doc, dict) and isinstance(doc.get("items"), list):
+        return {**doc, "items": [r for r in doc["items"] if not is_internal(r)]}
+    return doc
+
+
 def initial_triage(row: dict) -> tuple[dict, str]:
     """問合せ 1 件の初期値の案と、needed_by の理由。"""
     why = []

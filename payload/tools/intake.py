@@ -531,9 +531,11 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
                 by = pp.match(by_text) if by_text else None
                 src = f"問合せ一覧の Excel への回答（{f.name}。{today} に取り込んだ）"
                 answer(rid, text, on or today, by, by_text, src, where, rel)
-            missing = sorted(i for i in set(inq_rows) - seen   # 内部回答のシートを外して渡した一覧では、内部の行は数えない
-                             if "内部回答" in sheets or inq_rows[i].get("answer_by") != INQ.INTERNAL)
-            if missing and len(missing) < len(inq_rows):
+            # 客先向けの一覧は内部の行を持たず、社内用（「内部回答」のシートだけ）は内部の行だけを持つ。持たない側は「Excel に無い行」に数えない
+            both = "内部回答" in sheets and len(sheets) > 1
+            expected = {i for i, x in inq_rows.items() if both or INQ.is_internal(x) == (sheets == ["内部回答"])}
+            missing = sorted(expected - seen)
+            if missing and len(missing) < len(expected):
                 plan["notices"].append(f"{f.name}: 問合せ一覧にあるのに Excel に無い行が {len(missing)} 件（{missing[0]} ほか）。客先が消したか、古い一覧")
         else:
             lines = minutes_lines(f)

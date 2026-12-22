@@ -46,6 +46,7 @@ import diagrams
 import doc_map
 import estimate
 import infra_docs
+import inquiries as INQ
 import people
 import pj_manage
 import plan_docs
@@ -2128,11 +2129,11 @@ def document_docx(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
 
 
 # ---------------------------------------------------------------- Excel（問合せ一覧）
-def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None = None, lists: dict | None = None) -> list[str]:
-    """問合せ一覧の Excel。回答する側（answer_by）が内部の問合せがあれば「顧客回答」「内部回答」の 2 シートに分ける（backlog 137）。"""
+def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None = None, lists: dict | None = None,
+                   title: str = "問合せ一覧") -> list[str]:
+    """問合せ一覧の Excel（1 シート）。客先向けは内部の問合せを除いた doc を渡す。内部の問合せは社内用の別ファイル（title「内部回答」）。"""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment
-    import inquiries as INQ
     cols = [("id", "ID", 10), ("kind", "種類", 12), ("question", "問い", 60), ("proposal", "推す案", 50),
             ("source", "出典", 14), ("blocks", "止まるもの", 14), ("stage", "段", 8), ("due", "回答期限", 12),
             ("status", "状態", 10), ("answer", "回答", 60), ("_answered_on", "回答日", 12), ("_answered_by", "回答者", 16),
@@ -2147,11 +2148,7 @@ def inquiries_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
         at = next(i for i, c in enumerate(cols) if c[0] == "stage") + 1
         cols = cols[:at] + triage + cols[at:]
     says = {"question", "proposal", "answer", "alternatives", "reason"}   # 文の列: 中の ID を日本語に、幅を広く（折り返しは残す）
-    if any(r.get("answer_by") == INQ.INTERNAL for r in rows_):
-        sheets = [("顧客回答", [r for r in rows_ if r.get("answer_by") != INQ.INTERNAL]),
-                  ("内部回答", [r for r in rows_ if r.get("answer_by") == INQ.INTERNAL])]
-    else:
-        sheets = [("問合せ一覧", rows_)]
+    sheets = [(title, rows_)]
     d = d or {}
     names = dict(d.get("lists") or {})
     for _, label, _w in triage:
@@ -2542,6 +2539,10 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     project = proj.get("project", {}) if isinstance(proj, dict) else {}
     lists, list_notes = DL.load_lists(root)
     srcs = sources(root)
+    internal_inq = [r for rel, v in srcs.items() if rel.endswith("inquiries.yaml") and isinstance(v, dict)
+                    for r in v.get("items") or [] if INQ.is_internal(r)]
+    internal_files: list[str] = []   # 社内用のファイル（一覧には出さないが、古い生成物として消さない）
+    srcs = {rel: INQ.client_view(v) if rel.endswith("inquiries.yaml") else v for rel, v in srcs.items()}   # 客先向けの成果物に内部の行を出さない
     parts, no_meta = assign(catalog, srcs)
     catalog, parts, views = SUBSYS.expand(catalog, parts, srcs)   # サブシステムごとに分ける（定義が無ければ 1 冊のまま）
     SPLIT.clear()
@@ -2571,6 +2572,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     trimmed: dict[str, dict] = {}   # テーラリングで節を絞る文書のスライドの作り方
     pages: dict[str, str] = {}
     base_data = diagrams.load_data(root)
+    if "inquiries" in base_data:
+        base_data["inquiries"] = INQ.client_view(base_data["inquiries"])
     global DESIGN   # 設計の一覧と個別の設計書（tools/design_books.py。オーナー 2026-12-20）
     DESIGN = DB.Model(root, catalog, project, place)
     base_data["_design"] = DESIGN   # 設計の図（画面遷移図・ER 図・データフロー）が読む
@@ -2760,6 +2763,12 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                     name = f"{stem}.xlsx"
                     warnings += [f"{d['id']}: {w}" for w in inquiries_xlsx(srcs[rel], out / name, today, d, lists)]
                     files.append(name)
+                    inner = (out / name).with_name(f"_{d['id']}_内部問合せ一覧.xlsx")   # 社内用（名前が _ で始まるので Pages に出ない。一覧にも出さない）
+                    if internal_inq:
+                        warnings += [f"{d['id']}: {w}" for w in inquiries_xlsx({"items": internal_inq}, inner, today, d, lists, title="内部回答")]
+                        internal_files.append(inner.relative_to(out).as_posix())
+                    else:
+                        inner.unlink(missing_ok=True)
                     break
                 if rel.endswith("decisions.yaml") and isinstance(srcs[rel], dict) and not srcs[rel].get("_broken"):
                     name = f"{stem}.xlsx"   # 決定の記録: 全件の一覧（他の文書は要約だけを出し、ここを参照させる）
@@ -2876,7 +2885,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     links = resolve_links(pages, [n for n in pages if n not in ("index.html", TRACE)] + ["index.html", TRACE])
     for name, text in pages.items():
         (out / name).write_text(text, encoding="utf-8")
-    keep = {"index.html", TRACE, "assets/doc.css", "assets/doc.js", *(f for _, fs in written for f in fs)}
+    keep = {"index.html", TRACE, "assets/doc.css", "assets/doc.js", *internal_files, *(f for _, fs in written for f in fs)}
     for old in generated_files(out):   # 目録から消えた文書・置き場所の変わった古い生成物を消す（Git で管理するため）
         if old.relative_to(out).as_posix() not in keep:
             old.unlink()

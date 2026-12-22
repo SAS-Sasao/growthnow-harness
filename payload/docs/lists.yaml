@@ -12,7 +12,7 @@ lists:
   inquiry_kind: {label: 問合せの種類, values: [不明確, 粒度の不足, 矛盾, 抜け, 提案]}   # 提案: 共通の機能・画面の点検の抜けを案つきで確かめる（tools/common_check.py。2026-12-20）
   inquiry_stage: {label: 問合せが止める段, values: [要件, 設計, 見積もり]}
   inquiry_needed_by: {label: 回答の要る時期, values: [提案, 要件定義, 設計]}   # 振り分け（tools/inquiries.py triage）
-  inquiry_answer_by: {label: 回答する側, values: [内部, 顧客]}   # 内部があると問合せ一覧の Excel が顧客回答・内部回答のシートに分かれる
+  inquiry_answer_by: {label: 回答する側, values: [内部, 顧客]}   # 内部の行は客先向けの成果物に出さず、社内用の別ファイルに出す
   phase_state: {label: フェーズの状態, values: [未着手, 実施中, 承認待ち, 承認済]}   # フェーズ完了台帳（tools/phase_close.py）
   condition_result: {label: 完了の条件の結果, values: [満たす, 満たさない, 未確認, 対象外]}
   runbook_side: {label: 手順の区分, values: [新, 旧, 共通]}   # 移行手順書（tools/runbook_sheet.py）

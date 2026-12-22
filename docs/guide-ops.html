@@ -169,10 +169,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </thead>
 <tbody>
 <tr>
-<td>作成日</td>
-<td>2026-12-21（旧 実行手順書から分割）</td>
-</tr>
-<tr>
 <td>対象</td>
 <td>汎用版（版は<a href="./changelog.html">改版履歴</a>）</td>
 </tr>
@@ -231,37 +227,37 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <tbody>
 <tr>
 <td data-label="やりたいこと">汎用版の直しを案件に配る</td>
-<td data-label="コマンド・操作"><div class="cw">汎用版で <code class="cc nw">/sync-projects</code></div></td>
+<td data-label="コマンド・操作">汎用版で <code class="cc nw">/sync-projects</code></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-汎用版を直したとき-sync-projects">汎用版を直したとき（/sync-projects）</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">増えた依存を入れる</td>
-<td data-label="コマンド・操作"><div class="cw"><code class="nw">uv add --dev {依存}</code></div></td>
+<td data-label="コマンド・操作"><code class="nw">uv add</code>（案件で 1 回）</td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-依存が増えたとき-pyproject-toml-は同期しない">依存が増えたとき（pyproject.toml は同期しない）</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">どの Skill を使うかを引く</td>
-<td data-label="コマンド・操作"><div class="cw">—</div></td>
+<td data-label="コマンド・操作">—</td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-Skill-の一覧">Skill の一覧</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">案件の状況を知る</td>
-<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/status</code></div></td>
+<td data-label="コマンド・操作"><code class="cc nw">/status</code></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-入口のコマンド">入口のコマンド</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">案件からの要望を集める</td>
-<td data-label="コマンド・操作"><div class="cw">汎用版で <code>uv run python bin/collect_feedback.py</code></div></td>
+<td data-label="コマンド・操作">汎用版で <code class="nw">collect_feedback.py</code></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-入口のコマンド">入口のコマンド</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">症状から対処を引く</td>
-<td data-label="コマンド・操作"><div class="cw">—</div></td>
+<td data-label="コマンド・操作">—</td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-困ったとき">困ったとき</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">時間切れから再開する</td>
-<td data-label="コマンド・操作"><div class="cw"><code>claude -p --resume {セッション ID}</code></div></td>
+<td data-label="コマンド・操作"><code>claude -p --resume {セッション ID}</code></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-時間切れからの再開-ヘッドレス">時間切れからの再開（ヘッドレス）</a></div></td>
 </tr>
 </tbody>
@@ -297,7 +293,21 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </table>
 </div>
 <h2 id="s-汎用版を直したとき-sync-projects">汎用版を直したとき（<code class="cc nw">/sync-projects</code>）</h2>
-<p>汎用版のリポジトリで <code class="cc nw">/sync-projects</code> を実行する。トピック <code class="nw">growthnow-project</code> の付いたリポジトリが、版と遅れの表で並ぶ。当てるものを選ぶと、まず dry-run の結果が出て、よければ選んだリポジトリごとに同期の PR が出る。マージは人が行う。</p>
+<p class="scene">場面: 汎用版を直した。案件のリポジトリへ配りたい。</p>
+<div class="steps">
+<ol>
+<li>汎用版のリポジトリで <code class="cc nw">/sync-projects</code> を打つ。</li>
+<li>版と遅れの表から、当てる案件を選ぶ。</li>
+<li>dry-run の結果を確かめて進める。</li>
+<li>案件ごとに出る同期の PR を読み、衝突を決めてマージする。</li>
+</ol>
+</div>
+<figure class="term term-claude" aria-label="Claude Code（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/sync-projects">/sync-projects</span></code></pre></figure>
+
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<p>トピック <code class="nw">growthnow-project</code> の付いたリポジトリを、版と遅れの表で並べる。選んだリポジトリごとに同期の PR を出す。扱いは下の表のとおり。</p>
+</div>
 <div class="tbl stack">
 <table>
 <thead>
@@ -326,15 +336,36 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
-<figure class="term term-claude" aria-label="Claude Code（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/sync-projects">/sync-projects</span></code></pre></figure>
-
-<figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python bin/sync_projects.py --list">uv run python bin/sync_projects.py --list</span><span class="ln cmd" data-text="uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run">uv run python bin/sync_projects.py --repo SAS-Sasao/<span class="ph">{name}</span> --dry-run</span></code></pre></figure>
-
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>衝突したファイルは、どちらを残すか</li>
+<li>マージは人が行う</li>
+</ul>
+</div>
+<details class="note">
+<summary>補足: 手元で打つコマンド</summary>
+<figure aria-label="ターミナル（汎用版のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv run python bin/sync_projects.py --list">uv run python bin/sync_projects.py --list</span><span class="ln cmd" data-text="uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run">uv run python bin/sync_projects.py --repo SAS-Sasao/<span class="ph">{name}</span> --dry-run</span></code></pre>
+</figure>
+</details>
 <h3 id="s-依存が増えたとき-pyproject-toml-は同期しない">依存が増えたとき（<code class="nw">pyproject.toml</code> は同期しない）</h3>
-<p><code class="nw">pyproject.toml</code> は作るときに 1 度だけコピーするので、汎用版で依存が増えても同期では入らない。同期の PR を入れた後、案件のリポジトリで次を打つ。版は汎用版の <code class="nw">payload/pyproject.toml</code> と同じにする。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2">uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2</span><span class="ln cmd" data-text="uv run playwright install chromium">uv run playwright install chromium</span></code></pre></figure>
-
-<p>同じく 1 度だけコピーする <code class="nw">docs/</code> のうち、新しく増えた設定（<code class="nw">docs/lists.yaml</code>・<code>docs/00-project/harness-feedback.yaml</code>）が案件に無ければ、汎用版の <code class="nw">payload/docs/</code> から写す。<code class="nw">docs/documents.yaml</code> は同期の対象なので写さなくてよい。</p>
+<p class="scene">場面: 汎用版で依存が増えた。<code class="nw">pyproject.toml</code> は作るときに 1 度だけコピーするので、同期では入らない。</p>
+<div class="steps">
+<ol>
+<li>同期の PR を入れた後、案件のリポジトリで依存を足す。版は汎用版の <code class="nw">payload/pyproject.toml</code> と同じにする。</li>
+<li>新しく増えた設定（<code class="nw">docs/lists.yaml</code>・<code>docs/00-project/harness-feedback.yaml</code>）が案件に無ければ、汎用版の <code class="nw">payload/docs/</code> から写す。</li>
+</ol>
+</div>
+<p><code class="nw">docs/documents.yaml</code> は同期の対象なので写さなくてよい。</p>
+<details class="note">
+<summary>補足: 依存を足すコマンド</summary>
+<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2">uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2</span><span class="ln cmd" data-text="uv run playwright install chromium">uv run playwright install chromium</span></code></pre>
+</figure>
+</details>
 <h2 id="s-Skill-の一覧">Skill の一覧</h2>
 <p>人が起動するのは「人が起動」の欄に ○ が付いたもの。それ以外は、チームのリードや担当が中で使う手順で、人が直接呼ぶことはふだん無い（呼んでも動く）。</p>
 <p><strong>汎用版のリポジトリ</strong></p>
@@ -558,10 +589,16 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </table>
 </div>
 <h3 id="s-時間切れからの再開-ヘッドレス">時間切れからの再開（ヘッドレス）</h3>
-<p>セッション ID は、実行の記録（<code class="nw">docs/00-project/runs/</code>）か、<code class="nw">~/.claude/projects/</code> の下のファイル名で分かる。</p>
+<p class="scene">場面: ヘッドレスの実行が、時間切れで止まった。</p>
+<div class="steps">
+<ol>
+<li>セッション ID を確かめる。実行の記録（<code class="nw">docs/00-project/runs/</code>）か、<code class="nw">~/.claude/projects/</code> の下のファイル名で分かる。</li>
+<li><code>claude -p --resume {セッション ID}</code> で再開する。</li>
+<li>信頼していないフォルダでは、<a href="./guide-start.html#s-手元">はじめに</a>の <code class="nw">--allowedTools</code> も付ける。</li>
+</ol>
+</div>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \">timeout 10800 claude -p --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \</span><span class="ln cont" data-text="  --permission-mode acceptEdits --max-turns 400">  --permission-mode acceptEdits --max-turns 400</span></code></pre></figure>
 
-<p>信頼していないフォルダでは、<a href="./guide-start.html">はじめに</a>の「手元」の <code class="nw">--allowedTools</code> も付ける。</p>
 <h2 id="s-見本">見本</h2>
 <p>この頁の手順（同期・困ったとき）の見本の成果物は無い。同期の PR を実際の案件のリポジトリで出した実例は確かめていない。</p>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
@@ -570,6 +607,12 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li><code class="cc nw">/sync-projects</code> の 3 方向の判定を、実際の案件のリポジトリで回したこと（<a href="./harness-design.html">ハーネスの設計</a>の「確かめていないこと」）</li>
 <li>ヘッドレスで <code class="nw">--allowedTools</code> を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）</li>
 </ul>
+<details class="history">
+<summary>経緯（いつ決めたか）</summary>
+<ul>
+<li>この頁は、旧 実行手順書から分割した（2026-12-21）</li>
+</ul>
+</details>
 </main>
 </div>
 <script>

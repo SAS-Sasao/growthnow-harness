@@ -150,6 +150,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li><a href="#s-段と担当">段と担当</a></li>
 <li><a href="#s-作る成果物">作る成果物</a></li>
 <li><a href="#s-手順">手順</a></li>
+<li><a href="#s-道具の版と確かめ方">道具の版と確かめ方</a></li>
 <li><a href="#s-見本">見本</a></li>
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
@@ -159,7 +160,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </div>
 <main>
 <h1 id="s-インフラ-インフラのリポジトリ">インフラ（インフラのリポジトリ）</h1>
-<p>インフラのチームは、インフラのリポジトリで、アプリのリポジトリのインフラ設計を IaC にして plan のレビューと反映まで進める。この頁は、そのチームの手順をまとめる。</p>
+<p>インフラのチームは、インフラのリポジトリで、アプリのリポジトリのインフラ設計を IaC にして plan のレビューと反映まで進める。この頁は、その手順をまとめる。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -169,10 +170,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tr>
 </thead>
 <tbody>
-<tr>
-<td>作成日</td>
-<td>2026-12-21（旧 実行手順書から分割）</td>
-</tr>
 <tr>
 <td>対象</td>
 <td>汎用版（版は<a href="./changelog.html">改版履歴</a>）</td>
@@ -234,12 +231,12 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <tbody>
 <tr>
 <td data-label="やりたいこと">道具を確かめる</td>
-<td data-label="コマンド・操作"><div class="cw"><code>python3 tools/tool_check.py check --env all</code></div></td>
+<td data-label="コマンド・操作"><div class="cw"><code>tool_check.py check --env all</code></div></td>
 <td data-label="この頁の節"><a href="#s-インフラ-インフラのリポジトリ">インフラ（インフラのリポジトリ）</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">足りない道具を入れる</td>
-<td data-label="コマンド・操作"><div class="cw"><code>python3 tools/tool_check.py install --tool aws --yes</code>（承認の後）</div></td>
+<td data-label="コマンド・操作"><div class="cw"><code>tool_check.py install --tool aws --yes</code>（承認の後）</div></td>
 <td data-label="この頁の節"><a href="#s-インフラ-インフラのリポジトリ">インフラ（インフラのリポジトリ）</a></td>
 </tr>
 <tr>
@@ -308,7 +305,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <tbody>
 <tr>
 <td><code class="nw">infra-architect</code></td>
-<td><div class="cw xl">アプリのリポジトリのインフラ設計（設計チームの原本。DOC-I02・I11・I12）を写して、環境の設計（<code class="nw">infra.yaml</code>。出典はインフラ設計の行の ID）を書く。値を新しく決めない。人が読む設計書は作らない（2026-12-20 オーナー決定）。PoC は Vercel + Neon、本番は AWS</div></td>
+<td><div class="cw xl">アプリのリポジトリのインフラ設計（設計チームの原本。DOC-I02・I11・I12）を写して、環境の設計（<code class="nw">infra.yaml</code>。出典はインフラ設計の行の ID）を書く。値を新しく決めない。人が読む設計書は作らない。PoC は Vercel + Neon、本番は AWS</div></td>
 </tr>
 <tr>
 <td><code class="nw">iac-engineer</code></td>
@@ -333,57 +330,15 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </ul>
 <h2 id="s-手順">手順</h2>
 <h3 id="s-インフラ-インフラのリポジトリ_1">インフラ（インフラのリポジトリ）</h3>
-<p>インフラのリポジトリで <code class="cc nw">/infra-team</code> を実行する。最初に道具を確かめ、そのあと環境（PoC は Vercel + Neon / AWS）と上限を聞かれる。</p>
-<p><strong>道具の確かめと用意</strong>（2026-12-20。<code class="nw">tools/tool_check.py</code>）: 足りない道具は、何を・どこから・どう確かめて・どこへ入れるかを見せて承認を求めてくる。承認したものだけ、sudo を使わずに利用者の場所（コマンドは <code class="nw">~/.local/bin</code>）へ入れる。人がいない実行（ヘッドレス）と Actions では入れずに止まる／版だけを見る。認証（<code class="nw">aws configure sso</code>・<code class="nw">vercel login</code>・<code class="nw">neon login</code>・トークン）は設定しないので、手元で要るときは人が用意する。</p>
-<div class="tbl">
-<table class="n3">
-<thead>
-<tr>
-<th>道具</th>
-<th>固定の版</th>
-<th>使う環境</th>
-<th>入れ方と確かめ方</th>
-<th>Actions</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><div class="cw">AWS CLI v2</div></td>
-<td>2.44.0</td>
-<td>aws</td>
-<td><div class="cw xl">版つきの zip（<code>awscli-exe-linux-{x86_64,aarch64}-2.44.0.zip</code>）の PGP の署名を、汎用版に入れた公開鍵（指紋 <code>FB5D B77F D5C1 18B8 0511 ADA8 A631 0ACC 4672 475C</code>。鍵の期限は 2027-07-01）で確かめ、<code>./aws/install -i ~/.local/aws-cli -b ~/.local/bin</code></div></td>
-<td><div class="cw">runner の image に入っている（入れずに版だけ見る）</div></td>
-</tr>
-<tr>
-<td><div class="cw">Terraform</div></td>
-<td>1.9.8（workflow の版と同じ）</td>
-<td>両方</td>
-<td><div class="cw xl"><code class="nw">SHA256SUMS</code> の PGP の署名（HashiCorp の鍵。指紋 <code>C874 011F 0AB4 0511 0D02 1055 3436 5D94 72D7 468F</code>）と checksum を確かめ、<code>~/.local/share/terraform/1.9.8/</code></div></td>
-<td><div class="cw">workflow の setup-terraform が入れる</div></td>
-</tr>
-<tr>
-<td><div class="cw">Node.js</div></td>
-<td>22 以上</td>
-<td>poc</td>
-<td><div class="cw xl">入れない（人が nvm などで入れる）。Vercel CLI が 22 以上を求める</div></td>
-<td><div class="cw">見ない（インフラの workflow では使わない）</div></td>
-</tr>
-<tr>
-<td><div class="cw">Vercel CLI（npm の <code class="nw">vercel</code>）・Neon CLI（npm の <code class="nw">neonctl</code>。<code class="nw">neon</code> の名前も入る）</div></td>
-<td>69.5.1・9.22.2</td>
-<td>poc</td>
-<td><div class="cw xl"><code>~/.local/share/infra-tools/npm</code> に npm で版を固定して入れ、<code class="nw">npm audit signatures</code>（registry の署名）が通ってから <code class="nw">~/.local/bin</code> につなぐ</div></td>
-<td><div class="cw">見ない（インフラの workflow では使わない）</div></td>
-</tr>
-</tbody>
-</table>
+<p class="scene">場面: デプロイのモード <code class="nw">poc</code>・<code class="nw">aws</code> を使う前。アプリのリポジトリにインフラ設計がある。</p>
+<div class="steps">
+<ol>
+<li>インフラのリポジトリで <code class="nw">claude</code> を起動し、<code class="cc nw">/infra-team</code> を打つ。</li>
+<li>足りない道具が出たら、何をどこへ入れるかを確かめて承認する。</li>
+<li>環境（PoC は Vercel + Neon / AWS）と上限を答える。</li>
+<li>PR を読む。下の表の「人がやること」をする。</li>
+</ol>
 </div>
-<figure class="term term-shell" aria-label="ターミナル（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="python3 tools/tool_check.py check --env all">python3 tools/tool_check.py check --env all           <span class="cm"> # 足りなければ終了コード 1</span></span><span class="ln cmd" data-text="python3 tools/tool_check.py plan --env aws">python3 tools/tool_check.py plan --env aws            <span class="cm"> # 何をどこへ入れるか</span></span><span class="ln cmd" data-text="python3 tools/tool_check.py install --tool aws --yes">python3 tools/tool_check.py install --tool aws --yes  <span class="cm"> # 人が承認した後だけ</span></span></code></pre></figure>
-
-<p>公式の手順（2026-12-20 に原文を curl で確かめた）: AWS CLI https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html ・ https://docs.aws.amazon.com/cli/latest/userguide/getting-started-version.html ／ Terraform の確かめ方 https://developer.hashicorp.com/well-architected-framework/operational-excellence/verify-hashicorp-binary ／ Vercel CLI https://vercel.com/docs/cli ・ https://vercel.com/docs/cli/global-options ／ Neon CLI https://neon.com/docs/reference/cli-install ／ npm の署名の確かめ https://docs.npmjs.com/cli/v11/commands/npm-audit ／ runner の image https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md</p>
-<p>人が読むインフラの設計書は、アプリのリポジトリの <code class="nw">deliverables/60-infra/</code>（設計チームが作る）。インフラのリポジトリには、plan のレビュー（PR）と実行・反映・疎通の記録（<code class="nw">docs/runs/</code>）だけが残る。</p>
-<figure class="term term-shell" aria-label="ターミナル（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="cd ~/{name}-infra">cd ~/<span class="ph">{name}</span>-infra</span><span class="ln cmd" data-text="claude">claude</span></code></pre></figure>
-
 <figure class="term term-claude" aria-label="Claude Code（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/infra-team">/infra-team</span></code></pre></figure>
 
 <div class="tbl stack">
@@ -409,7 +364,80 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
-<p><code class="nw">terraform apply</code>・<code class="nw">terraform destroy</code>・<code class="nw">vercel --prod</code> は、手元では hooks が止める。反映は Actions だけが行う。IaC を何で書くかは GrowthNow の N41 で未決のため、Terraform を仮置きにしている。</p>
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<p>最初に道具を確かめる。承認したものだけ、sudo を使わずに利用者の場所（コマンドは <code class="nw">~/.local/bin</code>）へ入れる。人がいない実行（ヘッドレス）と Actions では入れずに止まる／版だけを見る。</p>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>環境（PoC・AWS）・壊す変更の扱い・<code class="nw">production</code> の承認・費用の目安・環境の記録の PR のマージ</li>
+<li>認証（<code class="nw">aws configure sso</code>・<code class="nw">vercel login</code>・<code class="nw">neon login</code>・トークン）は設定しないので、手元で要るときは人が用意する</li>
+<li><code class="nw">terraform apply</code>・<code class="nw">terraform destroy</code>・<code class="nw">vercel --prod</code> は、手元では hooks が止める。反映は Actions だけが行う</li>
+</ul>
+</div>
+<details class="note">
+<summary>補足: 端末で打つコマンド（道具の確かめ）</summary>
+<figure aria-label="ターミナル（インフラのリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="cd ~/{name}-infra">cd ~/<span class="ph">{name}</span>-infra</span><span class="ln cmd" data-text="claude">claude</span></code></pre>
+</figure>
+<figure aria-label="ターミナル（インフラのリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="python3 tools/tool_check.py check --env all">python3 tools/tool_check.py check --env all           <span class="cm"> # 足りなければ終了コード 1</span></span><span class="ln cmd" data-text="python3 tools/tool_check.py plan --env aws">python3 tools/tool_check.py plan --env aws            <span class="cm"> # 何をどこへ入れるか</span></span><span class="ln cmd" data-text="python3 tools/tool_check.py install --tool aws --yes">python3 tools/tool_check.py install --tool aws --yes  <span class="cm"> # 人が承認した後だけ</span></span></code></pre>
+</figure>
+</details>
+<h2 id="s-道具の版と確かめ方">道具の版と確かめ方</h2>
+<p><code class="nw">tools/tool_check.py</code> が、足りない道具を次の版で入れる。何を・どこから・どう確かめて・どこへ入れるかを見せて承認を求める。IaC を何で書くかは GrowthNow の N41 で未決のため、Terraform を仮置きにしている。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>道具</th>
+<th>固定の版・使う環境</th>
+<th>入れ方と確かめ方</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="道具"><div class="cw">AWS CLI v2</div></td>
+<td data-label="固定の版・使う環境">2.44.0。使う環境は aws</td>
+<td data-label="入れ方と確かめ方"><div class="cw xl">版つきの zip（<code>awscli-exe-linux-{x86_64,aarch64}-2.44.0.zip</code>）の PGP の署名を、汎用版に入れた公開鍵（指紋 <code>FB5D B77F D5C1 18B8 0511 ADA8 A631 0ACC 4672 475C</code>。鍵の期限は 2027-07-01）で確かめ、<code>./aws/install -i ~/.local/aws-cli -b ~/.local/bin</code></div></td>
+<td data-label="Actions"><div class="cw">runner の image に入っている（入れずに版だけ見る）</div></td>
+</tr>
+<tr>
+<td data-label="道具"><div class="cw">Terraform</div></td>
+<td data-label="固定の版・使う環境">1.9.8（workflow の版と同じ）。使う環境は 両方</td>
+<td data-label="入れ方と確かめ方"><div class="cw xl"><code class="nw">SHA256SUMS</code> の PGP の署名（HashiCorp の鍵。指紋 <code>C874 011F 0AB4 0511 0D02 1055 3436 5D94 72D7 468F</code>）と checksum を確かめ、<code>~/.local/share/terraform/1.9.8/</code></div></td>
+<td data-label="Actions"><div class="cw">workflow の setup-terraform が入れる</div></td>
+</tr>
+<tr>
+<td data-label="道具"><div class="cw">Node.js</div></td>
+<td data-label="固定の版・使う環境">22 以上。使う環境は poc</td>
+<td data-label="入れ方と確かめ方"><div class="cw xl">入れない（人が nvm などで入れる）。Vercel CLI が 22 以上を求める</div></td>
+<td data-label="Actions"><div class="cw">見ない（インフラの workflow では使わない）</div></td>
+</tr>
+<tr>
+<td data-label="道具"><div class="cw">Vercel CLI（npm の <code class="nw">vercel</code>）・Neon CLI（npm の <code class="nw">neonctl</code>。<code class="nw">neon</code> の名前も入る）</div></td>
+<td data-label="固定の版・使う環境">69.5.1・9.22.2。使う環境は poc</td>
+<td data-label="入れ方と確かめ方"><div class="cw xl"><code>~/.local/share/infra-tools/npm</code> に npm で版を固定して入れ、<code class="nw">npm audit signatures</code>（registry の署名）が通ってから <code class="nw">~/.local/bin</code> につなぐ</div></td>
+<td data-label="Actions"><div class="cw">見ない（インフラの workflow では使わない）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<details class="note">
+<summary>補足: 公式の手順の URL</summary>
+<ul>
+<li>AWS CLI https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html ・ https://docs.aws.amazon.com/cli/latest/userguide/getting-started-version.html</li>
+<li>Terraform の確かめ方 https://developer.hashicorp.com/well-architected-framework/operational-excellence/verify-hashicorp-binary</li>
+<li>Vercel CLI https://vercel.com/docs/cli ・ https://vercel.com/docs/cli/global-options</li>
+<li>Neon CLI https://neon.com/docs/reference/cli-install</li>
+<li>npm の署名の確かめ https://docs.npmjs.com/cli/v11/commands/npm-audit</li>
+<li>runner の image https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md</li>
+</ul>
+</details>
 <h2 id="s-見本">見本</h2>
 <p>見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ <code class="nw">req/2026-12-19-medical-sales</code>、設計はブランチ <code class="nw">design/2026-12-21-first</code> にある。</p>
 <div class="tbl stack">
@@ -453,6 +481,14 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li>インフラ方針書・インフラ設計書・環境一覧・パラメータシートは、試しの案件の写しに架空の値を入れて描いただけ（LibreOffice と Chromium で見た。本物の PowerPoint・Excel では見ていない）。インフラのリポジトリがインフラ設計を写す手順と、環境の記録を直す PR を出す手順は動かしていない</li>
 <li>道具の用意（<code class="nw">tool_check.py install</code>）は、手元の仮の HOME（WSL の Ubuntu・x86_64）で 4 つとも入れて署名と版を確かめた。arm64・Mac・本物の HOME では試していない。Actions の <code class="nw">check --ci</code> は GitHub の上で動かしていない（setup-terraform の wrapper の出力で版を読めるかは未確認）</li>
 </ul>
+<details class="history">
+<summary>経緯（いつ決めたか）</summary>
+<ul>
+<li>この頁は、旧 実行手順書から分割した（2026-12-21）</li>
+<li>道具の確かめと用意: 2026-12-20。公式の手順は、同じ日に原文を curl で確かめた</li>
+<li>人が読むインフラの設計書は作らない（<code class="nw">infra-architect</code>）: 2026-12-20 オーナー決定</li>
+</ul>
+</details>
 </main>
 </div>
 <script>

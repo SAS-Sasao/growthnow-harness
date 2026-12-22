@@ -4,7 +4,6 @@
 
 | 項目 | 内容 |
 |---|---|
-| 作成日 | 2026-12-21（旧 実行手順書から分割） |
 | 対象 | 汎用版（版は[改版履歴](./changelog.md)） |
 | 読む人 | 汎用版の担当・案件の全員 |
 | 関連 | [はじめに](./guide-start.md)・[ハーネスの設計](./harness-design.md) |
@@ -28,10 +27,10 @@
 | やりたいこと | コマンド・操作 | この頁の節 |
 |---|---|---|
 | 汎用版の直しを案件に配る | 汎用版で `/sync-projects` | [汎用版を直したとき（/sync-projects）](#s-汎用版を直したとき-sync-projects) |
-| 増えた依存を入れる | `uv add --dev {依存}` | [依存が増えたとき（pyproject.toml は同期しない）](#s-依存が増えたとき-pyproject-toml-は同期しない) |
+| 増えた依存を入れる | `uv add`（案件で 1 回） | [依存が増えたとき（pyproject.toml は同期しない）](#s-依存が増えたとき-pyproject-toml-は同期しない) |
 | どの Skill を使うかを引く | — | [Skill の一覧](#s-Skill-の一覧) |
 | 案件の状況を知る | `/status` | [入口のコマンド](#s-入口のコマンド) |
-| 案件からの要望を集める | 汎用版で `uv run python bin/collect_feedback.py` | [入口のコマンド](#s-入口のコマンド) |
+| 案件からの要望を集める | 汎用版で `collect_feedback.py` | [入口のコマンド](#s-入口のコマンド) |
 | 症状から対処を引く | — | [困ったとき](#s-困ったとき) |
 | 時間切れから再開する | `claude -p --resume {セッション ID}` | [時間切れからの再開（ヘッドレス）](#s-時間切れからの再開-ヘッドレス) |
 
@@ -45,7 +44,26 @@
 
 ## 汎用版を直したとき（`/sync-projects`）
 
-汎用版のリポジトリで `/sync-projects` を実行する。トピック `growthnow-project` の付いたリポジトリが、版と遅れの表で並ぶ。当てるものを選ぶと、まず dry-run の結果が出て、よければ選んだリポジトリごとに同期の PR が出る。マージは人が行う。
+<p class="scene" markdown="1">場面: 汎用版を直した。案件のリポジトリへ配りたい。</p>
+
+<div class="steps" markdown="1">
+
+1. 汎用版のリポジトリで `/sync-projects` を打つ。
+2. 版と遅れの表から、当てる案件を選ぶ。
+3. dry-run の結果を確かめて進める。
+4. 案件ごとに出る同期の PR を読み、衝突を決めてマージする。
+
+</div>
+
+```claude 汎用版のリポジトリ
+/sync-projects
+```
+
+<div class="auto" markdown="1">
+
+トピック `growthnow-project` の付いたリポジトリを、版と遅れの表で並べる。選んだリポジトリごとに同期の PR を出す。扱いは下の表のとおり。
+
+</div>
 
 | 案件の側のファイル | 同期での扱い |
 |---|---|
@@ -54,25 +72,45 @@
 | 汎用版で消えた（案件で変えていない） | 消す |
 | 作るときに 1 度だけコピーしたもの（`CLAUDE.md`・`project.yaml`・`docs/`・`src/` など） | 触らない |
 
-```claude 汎用版のリポジトリ
-/sync-projects
-```
+<div class="check" markdown="1">
+
+- 衝突したファイルは、どちらを残すか
+- マージは人が行う
+
+</div>
+
+<details class="note" markdown="1">
+<summary>補足: 手元で打つコマンド</summary>
 
 ```bash 汎用版のリポジトリ
 uv run python bin/sync_projects.py --list
 uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run
 ```
 
+</details>
+
 ### 依存が増えたとき（`pyproject.toml` は同期しない）
 
-`pyproject.toml` は作るときに 1 度だけコピーするので、汎用版で依存が増えても同期では入らない。同期の PR を入れた後、案件のリポジトリで次を打つ。版は汎用版の `payload/pyproject.toml` と同じにする。
+<p class="scene" markdown="1">場面: 汎用版で依存が増えた。`pyproject.toml` は作るときに 1 度だけコピーするので、同期では入らない。</p>
+
+<div class="steps" markdown="1">
+
+1. 同期の PR を入れた後、案件のリポジトリで依存を足す。版は汎用版の `payload/pyproject.toml` と同じにする。
+2. 新しく増えた設定（`docs/lists.yaml`・`docs/00-project/harness-feedback.yaml`）が案件に無ければ、汎用版の `payload/docs/` から写す。
+
+</div>
+
+`docs/documents.yaml` は同期の対象なので写さなくてよい。
+
+<details class="note" markdown="1">
+<summary>補足: 依存を足すコマンド</summary>
 
 ```bash 案件のリポジトリ
 uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2
 uv run playwright install chromium
 ```
 
-同じく 1 度だけコピーする `docs/` のうち、新しく増えた設定（`docs/lists.yaml`・`docs/00-project/harness-feedback.yaml`）が案件に無ければ、汎用版の `payload/docs/` から写す。`docs/documents.yaml` は同期の対象なので写さなくてよい。
+</details>
 
 ## Skill の一覧
 
@@ -130,14 +168,20 @@ uv run playwright install chromium
 
 ### 時間切れからの再開（ヘッドレス）
 
-セッション ID は、実行の記録（`docs/00-project/runs/`）か、`~/.claude/projects/` の下のファイル名で分かる。
+<p class="scene" markdown="1">場面: ヘッドレスの実行が、時間切れで止まった。</p>
+
+<div class="steps" markdown="1">
+
+1. セッション ID を確かめる。実行の記録（`docs/00-project/runs/`）か、`~/.claude/projects/` の下のファイル名で分かる。
+2. `claude -p --resume {セッション ID}` で再開する。
+3. 信頼していないフォルダでは、[はじめに](./guide-start.md#s-手元)の `--allowedTools` も付ける。
+
+</div>
 
 ```bash 案件のリポジトリ
 timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で止まった。続きから再開する" \
   --permission-mode acceptEdits --max-turns 400
 ```
-
-信頼していないフォルダでは、[はじめに](./guide-start.md)の「手元」の `--allowedTools` も付ける。
 
 ## 見本
 
@@ -148,3 +192,10 @@ timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で�
 - GitHub を実際に使う経路（`/new-project` でリポジトリを作る・`/sync-projects` で PR を出す）は、手元の偽のリポジトリでしか試していない
 - `/sync-projects` の 3 方向の判定を、実際の案件のリポジトリで回したこと（[ハーネスの設計](./harness-design.md)の「確かめていないこと」）
 - ヘッドレスで `--allowedTools` を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）
+
+<details class="history" markdown="1">
+<summary>経緯（いつ決めたか）</summary>
+
+- この頁は、旧 実行手順書から分割した（2026-12-21）
+
+</details>

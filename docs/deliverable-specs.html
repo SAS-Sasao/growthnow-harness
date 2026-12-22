@@ -170,6 +170,9 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li><a href="#s-全体テスト計画書-総合テスト観点表-DOC-T01-DOC-T02">全体テスト計画書・総合テスト観点表（DOC-T01・DOC-T02）</a></li>
 <li><a href="#s-移行計画書-DOC-P03">移行計画書（DOC-P03）</a></li>
 <li><a href="#s-移行の設計の文書-設計チームが作る">移行の設計の文書（設計チームが作る）</a></li>
+<li><a href="#s-テストの点検">テストの点検</a></li>
+<li><a href="#s-インフラ設計の原本">インフラ設計の原本</a></li>
+<li><a href="#s-見積">見積</a></li>
 </ul>
 </div>
 
@@ -1113,12 +1116,11 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </div>
 <h2 id="s-移行の設計の文書-設計チームが作る">移行の設計の文書（設計チームが作る）</h2>
 <p>移行計画書（要件定義）の下に 3 つの文書を置き、ID でつなぐ。</p>
-<div class="tbl">
-<table class="n2">
+<div class="tbl stack">
+<table>
 <thead>
 <tr>
-<th>文書</th>
-<th>工程</th>
+<th>文書（工程）</th>
 <th>形式</th>
 <th>中身</th>
 <th>移行計画書とのつながり</th>
@@ -1126,25 +1128,22 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </thead>
 <tbody>
 <tr>
-<td>移行設計書（DOC-D04）</td>
-<td>基本設計</td>
-<td><div class="cw">HTML と PowerPoint</div></td>
-<td><div class="cw xl">移行の方式・移すまとまりと件数の見込み・入れる先のエンティティ・変換と洗い替えのルール・コードの読み替え・移行ツールの構成の図（抽出・変換・投入・照合）・手順と移行リハーサルの回数・検証（件数と金額の突き合わせ）・切り戻し</div></td>
-<td><div class="cw">移行計画のデータの行（<code class="nw">MP-NN</code>）をまとまり（<code class="nw">MS-NN</code>）が受け持つ。方式と移行リハーサルの回数が違えば警告</div></td>
+<td data-label="文書（工程）">移行設計書（DOC-D04・基本設計）</td>
+<td data-label="形式"><div class="cw">HTML と PowerPoint</div></td>
+<td data-label="中身"><div class="cw xl">移行の方式・移すまとまりと件数の見込み・入れる先のエンティティ・変換と洗い替えのルール・コードの読み替え・移行ツールの構成の図（抽出・変換・投入・照合）・手順と移行リハーサルの回数・検証（件数と金額の突き合わせ）・切り戻し</div></td>
+<td data-label="移行計画書とのつながり"><div class="cw">移行計画のデータの行（<code class="nw">MP-NN</code>）をまとまり（<code class="nw">MS-NN</code>）が受け持つ。方式と移行リハーサルの回数が違えば警告</div></td>
 </tr>
 <tr>
-<td>データ移行の対応表（DOC-D10）</td>
-<td>基本設計</td>
-<td><div class="cw">Excel と HTML</div></td>
-<td><div class="cw xl">いまの表と項目 → 新しいエンティティと属性・変換のルール・既定値・対応しない項目の扱い</div></td>
-<td><div class="cw">移行設計書のまとまりとエンティティ定義（<code class="nw">EN-NNN</code>）につなぐ</div></td>
+<td data-label="文書（工程）">データ移行の対応表（DOC-D10・基本設計）</td>
+<td data-label="形式"><div class="cw">Excel と HTML</div></td>
+<td data-label="中身"><div class="cw xl">いまの表と項目 → 新しいエンティティと属性・変換のルール・既定値・対応しない項目の扱い</div></td>
+<td data-label="移行計画書とのつながり"><div class="cw">移行設計書のまとまりとエンティティ定義（<code class="nw">EN-NNN</code>）につなぐ</div></td>
 </tr>
 <tr>
-<td>移行ツール詳細設計書（DOC-D27）</td>
-<td>詳細設計</td>
-<td><div class="cw">Excel（1 ツール 1 ファイル。バッチ詳細設計書の形）</div></td>
-<td><div class="cw xl">概要・入力・処理・出力・変換のルールと読み替え・エラーとやり直し・照合</div></td>
-<td><div class="cw">移行設計書の移行ツール（<code class="nw">MIG-NN</code>）を広げる</div></td>
+<td data-label="文書（工程）">移行ツール詳細設計書（DOC-D27・詳細設計）</td>
+<td data-label="形式"><div class="cw">Excel（1 ツール 1 ファイル。バッチ詳細設計書の形）</div></td>
+<td data-label="中身"><div class="cw xl">概要・入力・処理・出力・変換のルールと読み替え・エラーとやり直し・照合</div></td>
+<td data-label="移行計画書とのつながり"><div class="cw">移行設計書の移行ツール（<code class="nw">MIG-NN</code>）を広げる</div></td>
 </tr>
 </tbody>
 </table>
@@ -1177,6 +1176,138 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <tr>
 <td>検査 Z5</td>
 <td><div class="cw xl">原本が無い・まとまりの無い移行計画のデータ・ツールの 4 つの役割の欠け・対応表の行き先も理由も無い行・移行ツールを通す結合テストが無い、を警告し、設計の承認（<code class="nw">--release spec</code>）ではエラーにする。知らない ID はいつもエラー</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-テストの点検">テストの点検</h2>
+<p>設計チームが作るテストの文書の決まりである。要件と設計の部品が、どのテストで確かめられるかを部品の ID（機能・画面・API・バッチ・外部 IF・エンティティ・決定表）でつなぎ、抜けと書き方を見る。設計の側の点検（要件 → 設計の部品の落とし込み・実装できるか）とは別の表である。</p>
+<div class="tbl stack">
+<table class="n4">
+<thead>
+<tr>
+<th>見ること</th>
+<th>確かめる対象</th>
+<th>見る所</th>
+<th>検査</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="見ること">確かめるテストの段がある</td>
+<td data-label="確かめる対象"><div class="cw xl">機能・画面・API・バッチ（結合テスト）、機能（単体テスト。仕様を書き始めた後）、業務ルールのある業務要件（総合テストの観点）、業務の状態の移り（どれか）</div></td>
+<td data-label="見る所"><div class="cw">結合テストのシナリオの <code class="nw">fn</code>・<code class="nw">screens</code>・<code class="nw">apis</code>・<code class="nw">batches</code>、単体テストの <code class="nw">fn</code>・<code class="nw">from</code>、観点の <code class="nw">req</code></div></td>
+<td data-label="検査">TC1</td>
+</tr>
+<tr>
+<td data-label="見ること">異常系と境界値がある</td>
+<td data-label="確かめる対象"><div class="cw xl">入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの（設計の CRUD・項目の範囲・決定表の大小・バッチと外部 IF の失敗の扱い・方式の横断から導く）と、機能のエラーのコード</div></td>
+<td data-label="見る所"><div class="cw">パターンとケースの観点の種類（<code class="nw">aspect</code>）・<code class="nw">error</code></div></td>
+<td data-label="検査">TC2</td>
+</tr>
+<tr>
+<td data-label="見ること">そのまま実行できる</td>
+<td data-label="確かめる対象"><div class="cw xl">前提のデータ・入力の値・期待する結果（画面の表示・データの状態・外への送り）・合否の基準・単体テストの呼ぶ所</div></td>
+<td data-label="見る所"><div class="cw">パターン・ケース・観点</div></td>
+<td data-label="検査">TC3</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>検査</th>
+<th>扱い</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC1〜TC3</td>
+<td><div class="cw">警告。設計の承認（<code class="nw">spec_check --release spec</code>）ではエラーになる</div></td>
+</tr>
+<tr>
+<td>TC4〜TC6</td>
+<td><div class="cw">回答待ちの印・同じ規則の期待値の食い違い・設計に無い動きの期待。警告のまま</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-インフラ設計の原本">インフラ設計の原本</h2>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>位置づけ</td>
+<td><div class="cw">インフラ設計は<strong>インフラの値を決める唯一の原本</strong></div></td>
+</tr>
+<tr>
+<td>インフラのリポジトリ</td>
+<td><div class="cw"><code class="nw">infra-architect</code> はこれを写して <code class="nw">infra.yaml</code> と IaC にする（二重に設計しない）</div></td>
+</tr>
+<tr>
+<td>設計の承認</td>
+<td><div class="cw"><code class="nw">spec_check --release spec</code> では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる</div></td>
+</tr>
+<tr>
+<td>要件の承認</td>
+<td><div class="cw"><code class="nw">--release req</code> では、クラウドの構成図の原本（方針の構成の要素と通信の流れ）が無いと I4 のエラーになる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-見積">見積</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原本</td>
+<td><div class="cw xl"><code>docs/01-requirements/04-plan/estimate.yaml</code> の <code class="nw">scope_basis</code>（見積の前提）・<code class="nw">rates</code>（単金）・<code class="nw">work_days</code>（作業日数）・<code class="nw">calculated</code>（算出の結果）。形は <code class="nw">req-docs</code> の schemas.md「見積の算出」</div></td>
+</tr>
+<tr>
+<td>見積の前提</td>
+<td><div class="cw xl">何画面・何機能分の見積かを原本に持ち、PJ 計画書の見積の章に出す。「要件の承認の後に増える画面・機能は、会議体で認識を合わせたうえで変更管理台帳で管理する。前提の数を超える分は、追加の費用になる場合がある」の文も前提として持つ</div></td>
+</tr>
+<tr>
+<td>客先向けに出すもの</td>
+<td><div class="cw xl"><strong>単金は社内だけ</strong>。PJ 計画書（客先向け）の見積の章には、開発の金額（工程ごとの金額と合計）と前提だけを出す。人日・単金・作業日数・役割ごとの工数は出さない（人日と金額が並ぶと単金が割り出せる）</div></td>
+</tr>
+<tr>
+<td>社内用の内訳</td>
+<td><div class="cw xl">内訳と根拠は社内用の見積内訳（DOC-P90。PowerPoint。<code>deliverables/10-pm/_DOC-P90_見積内訳_社内用.pptx</code>）に出る。ファイル名が _ で始まるので Pages と成果物一覧には出ない（社内向けの <code class="nw">_trace.html</code> にだけ載る）</div></td>
+</tr>
+<tr>
+<td>単金を書いた前提の文</td>
+<td><div class="cw xl"><code class="nw">method.internal_notes</code> に置く</div></td>
+</tr>
+<tr>
+<td>既定値</td>
+<td><div class="cw xl"><strong>架空の目安</strong>。<code class="nw">estimate.py init</code> が足す単金と作業日数（<code>templates/estimate/defaults.yaml</code>）は、過去の案件の実績ではない。案件の値に直してから金額として出す</div></td>
+</tr>
+<tr>
+<td>WBS との関係</td>
+<td><div class="cw xl">算出は WBS ごとの工数（estimator の積み上げ）を書き換えない。差が大きいときは、規模に依らない作業（管理・稼働の後の支え）や規模の数え漏れを人と確かめる</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">spec_check の K2（単金の無い役割）・K3（作業日数の無い作業の種類、WBS の L1・L5 と突き合わない）・K4（前提の規模と画面一覧・機能要件の件数の食い違い）・K5（客先向けの文書に単金が出ている）</div></td>
+</tr>
+<tr>
+<td>検査で拾えないもの（<strong>確かめていないこと</strong>）</td>
+<td><div class="cw xl">客先向けの文の中に人月と金額が並んで書かれている場合（例「3 名・月 2 人月」と月額 2,400,000 円）は、単金の数そのものが無いので K5 では拾えない。原本の文を人が見る</div></td>
 </tr>
 </tbody>
 </table>
@@ -1287,6 +1418,18 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <tr>
 <td><div class="cw">移行の設計は設計チームが作る</div></td>
 <td><div class="cw xl">2026-12-20 オーナー指摘「設計の中に移行ツールの設計が入っていないかも」</div></td>
+</tr>
+<tr>
+<td><div class="cw">テストの点検は要件と設計の部品ごとに見る</div></td>
+<td><div class="cw xl">2026-12-21 オーナー指摘「テストも同様だよ！」</div></td>
+</tr>
+<tr>
+<td><div class="cw">クラウドの構成図の原本を要件の承認で求める（I4）</div></td>
+<td><div class="cw xl">2026-12-21</div></td>
+</tr>
+<tr>
+<td><div class="cw">単金は社内だけ</div></td>
+<td><div class="cw xl">オーナー指摘 2026-12-20・決定 96</div></td>
 </tr>
 </tbody>
 </table>

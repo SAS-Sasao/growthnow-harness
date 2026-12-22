@@ -145,11 +145,11 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li><a href="#s-このチームでできること">このチームでできること</a></li>
 <li><a href="#s-PM-が見る要点">PM が見る要点</a></li>
 <li><a href="#s-担当者の早見表">担当者の早見表</a></li>
+<li><a href="#s-手順">手順</a></li>
 <li><a href="#s-チームの構成図">チームの構成図</a></li>
 <li><a href="#s-入口のコマンド">入口のコマンド</a></li>
 <li><a href="#s-段と担当">段と担当</a></li>
 <li><a href="#s-作る成果物">作る成果物</a></li>
-<li><a href="#s-手順">手順</a></li>
 <li><a href="#s-見本">見本</a></li>
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
@@ -159,7 +159,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </div>
 <main>
 <h1 id="s-設計チーム">設計チーム</h1>
-<p>設計チームは、要件の原本を読んで、技術スタックの確定・基本設計・詳細設計・テストの仕様・AI が読む設計書を作る。この頁は、そのチームの手順と、問合せの回答が来たときの改訂の手順をまとめる。</p>
+<p>設計チームは、要件の原本を読んで、技術スタックの確定・基本設計・詳細設計・テストの仕様・AI が読む設計書を作る。この頁は、手順と、問合せの回答が来たときの改訂の手順をまとめる。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -170,20 +170,16 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </thead>
 <tbody>
 <tr>
-<td>作成日</td>
-<td>2026-12-21（旧 実行手順書から分割）</td>
-</tr>
-<tr>
 <td>対象</td>
-<td>汎用版（版は<a href="./changelog.html">改版履歴</a>）</td>
+<td><div class="cw">汎用版（版は<a href="./changelog.html">改版履歴</a>）</div></td>
 </tr>
 <tr>
 <td>読む人</td>
-<td>設計の担当・PM</td>
+<td><div class="cw">設計の担当・PM</div></td>
 </tr>
 <tr>
 <td>関連</td>
-<td><a href="./guide-req.html">要件定義チーム</a>・<a href="./guide-build.html">実装チーム</a>・<a href="./harness-design.html">ハーネスの設計</a></td>
+<td><div class="cw"><a href="./guide-req.html">要件定義チーム</a>・<a href="./guide-build.html">実装チーム</a>・<a href="./deliverable-specs.html">成果物の形</a>・<a href="./harness-design.html">ハーネスの設計</a></div></td>
 </tr>
 </tbody>
 </table>
@@ -239,18 +235,18 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tr>
 <tr>
 <td data-label="やりたいこと">テストの抜けを確かめる</td>
-<td data-label="コマンド・操作"><code>uv run python tools/test_trace.py --gaps</code></td>
-<td data-label="この頁の節"><a href="#s-設計">設計</a></td>
+<td data-label="コマンド・操作"><code class="nw">test_trace.py --gaps</code>（手元）</td>
+<td data-label="この頁の節"><a href="#s-テストの抜けを確かめる">テストの抜けを確かめる</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">仕様書を凍結する</td>
-<td data-label="コマンド・操作"><code>gh workflow run spec-release -f version=1</code></td>
-<td data-label="この頁の節"><a href="#s-設計">設計</a></td>
+<td data-label="コマンド・操作">Actions の <code class="nw">spec-release</code></td>
+<td data-label="この頁の節"><a href="#s-仕様書の承認と凍結">仕様書の承認と凍結</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">一部の feature だけ凍結する</td>
-<td data-label="コマンド・操作">上に <code class="nw">-f features="order shipment"</code> を足す</td>
-<td data-label="この頁の節"><a href="#s-設計">設計</a></td>
+<td data-label="コマンド・操作"><code class="nw">spec-release</code> の入力 <code class="nw">features</code></td>
+<td data-label="この頁の節"><a href="#s-仕様書の承認と凍結">仕様書の承認と凍結</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">回答・議事録を受けて直す</td>
@@ -259,7 +255,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tr>
 <tr>
 <td data-label="やりたいこと">影響の範囲を調べる</td>
-<td data-label="コマンド・操作"><code>uv run python tools/impact.py --ids FN-012</code></td>
+<td data-label="コマンド・操作"><code class="nw">impact.py --ids FN-012</code>（手元）</td>
 <td data-label="この頁の節"><a href="#s-2-回目以降-改訂">2 回目以降（改訂）</a></td>
 </tr>
 <tr>
@@ -270,6 +266,132 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
+<h2 id="s-手順">手順</h2>
+<h3 id="s-設計">設計</h3>
+<p class="scene">場面: 要件定義が一通りできた。</p>
+<div class="steps">
+<ol>
+<li><code class="cc nw">/pj --until design</code> を打つ。</li>
+<li>途中で要件の直しが要ると分かったら、要件の原本を直す（か要件定義のリードに渡す）。</li>
+<li>ドラフトの PR を読み、マージする。</li>
+</ol>
+</div>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --until design">/pj --until design</span></code></pre></figure>
+
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<p>要件の原本をそのまま読み、入口で要件定義が一通りできているかを確かめる（<a href="./guide-req.html#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認">要件定義チーム</a>）。読んだコミットは実行の記録（<code>docs/00-project/runs/*-design.yaml</code> の <code class="nw">read_versions.req</code>）に残る。設計に響く行は <code class="nw">impact.py</code> が前回読んだコミットからの差で出す。インフラ設計とテストの点検もこの中で行う（決まりは<a href="./deliverable-specs.html#s-インフラ設計の原本">成果物の形</a>）。</p>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>0.85 未満で残った観点</li>
+<li>設計の未決</li>
+<li>WBS の行の削除と移動</li>
+</ul>
+</div>
+<h3 id="s-テストの抜けを確かめる">テストの抜けを確かめる</h3>
+<p class="scene">場面: 要件と設計の部品が、どのテストで確かめられるかを見たい。</p>
+<div class="steps">
+<ol>
+<li>対象ごとの表を出し、足りない行を確かめる。</li>
+<li>点検表のうち機械で見ない項目は、書いた後に自分で読む。</li>
+</ol>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>点検表 <code>templates/checklists/test-design.yaml</code> のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）</li>
+</ul>
+</div>
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<p>機械で見ない項目は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。見る内容と検査の記号（TC1〜TC6）は<a href="./deliverable-specs.html#s-テストの点検">成果物の形</a>にある。</p>
+</div>
+<details class="note">
+<summary>補足: 表を出すコマンド</summary>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>コマンド</th>
+<th>出すもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uv run python tools/test_trace.py</code></td>
+<td><div class="cw">確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）</div></td>
+</tr>
+<tr>
+<td><code class="nw">--gaps</code></td>
+<td><div class="cw">足りない行だけ</div></td>
+</tr>
+<tr>
+<td><code class="nw">--check</code></td>
+<td><div class="cw">TC1〜TC6 だけ</div></td>
+</tr>
+<tr>
+<td><code class="nw">--pending</code></td>
+<td><div class="cw">回答待ちのテストの一覧</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+<h3 id="s-仕様書の承認と凍結">仕様書の承認と凍結</h3>
+<p class="scene">場面: 設計の PR がマージできる状態になった。</p>
+<div class="steps">
+<ol>
+<li>凍結の範囲（全部か feature ごとか）を決める。</li>
+<li>Actions の <code class="nw">spec-release</code> を、版の番号を入れて実行する（タグ <code class="nw">spec/vN</code>）。</li>
+<li>一部だけ先に凍結するときは、入力 <code class="nw">features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。</li>
+</ol>
+</div>
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<p>承認すると仕様書が凍結される。版は積み上げで、タグの本文の <code class="nw">features:</code> 行に凍結済みの feature が残る。実装のループは自分の feature が凍結済みの版しか読まず、無ければ止まる。</p>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>凍結の範囲。設計と実装を重ねる日程では、feature ごとに先に凍結してよい（部分の凍結）</li>
+</ul>
+</div>
+<details class="note">
+<summary>補足: ターミナルから打つコマンド</summary>
+<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1                                 <span class="cm"> # 全部を凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre>
+</figure>
+</details>
+<h3 id="s-2-回目以降-改訂">2 回目以降（改訂）</h3>
+<p class="scene">場面: 問合せの回答・議事録・上流の版の更新が来た。</p>
+<div class="steps">
+<ol>
+<li><code class="cc nw">/pj</code> の入口で「改訂」を選ぶ。</li>
+<li>回答のファイル（Excel）か議事録のパスを渡す。</li>
+<li>出た影響の範囲と PR を確かめ、マージする。</li>
+</ol>
+</div>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --mode 改訂 --input {問合せの回答のファイル}.xlsx">/pj --mode 改訂 --input <span class="ph">{問合せの回答のファイル}</span>.xlsx</span></code></pre></figure>
+
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<ol>
+<li>回答から決定の記録（<code>docs/00-project/decisions.yaml</code>、<code class="nw">DC-NNN</code>）を起こす</li>
+<li><code class="nw">tools/impact.py</code> で、変わった ID と影響する範囲を出す</li>
+<li>影響する範囲のチームだけを、要件 → 設計 → テスト → 実装 → インフラの順に回す</li>
+</ol>
+</div>
+<p>「FN-012 の扱いはいつ誰が何を根拠に決めたか」は、FN-012 の <code class="nw">decided_by</code> → DC → DC の <code class="nw">basis</code>（問合せの回答）の順にたどれる。</p>
+<details class="note">
+<summary>補足: 影響の範囲を手元で出すコマンド</summary>
+<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv run python tools/impact.py">uv run python tools/impact.py                        <span class="cm"> # 前回の設計チームが読んだ要件の版から何が変わり、どこに響くか</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --from req/v1">uv run python tools/impact.py --from req/v1          <span class="cm"> # タグかコミットを指定して比べる</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --ids FN-012 --json">uv run python tools/impact.py --ids FN-012 --json    <span class="cm"> # 指定した ID から下流をたどる</span></span></code></pre>
+</figure>
+</details>
 <h2 id="s-チームの構成図">チームの構成図</h2>
 <p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 12・Skill 9・hooks 9・道具 16。拾った元は、案件のリポジトリの雛形（<code class="nw">payload/</code>・<code class="nw">payload-infra/</code>）の <code class="nw">.claude/skills/</code>・<code class="nw">.claude/agents/</code>・<code class="nw">.claude/hooks/</code>・<code class="nw">tools/</code>。</p>
 <p class="fig"><a href="./img/team-design.svg"><img src="./img/team-design.svg" alt="設計チームの構成の図" style="width:100%;height:auto"></a></p>
@@ -310,7 +432,27 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </table>
 </div>
 <h2 id="s-段と担当">段と担当</h2>
-<p>この手順書は、設計チームの段と担当の表を持っていなかった。段・担当の定義は Skill <code class="cc nw">/design-team</code>（<code>payload/.claude/skills/design-team/SKILL.md</code>）にある。ここに写していない（確かめていない）。技術スタックの確定は <code class="nw">system-architect</code>（<a href="./harness-design.html">ハーネスの設計 7</a>）、インフラ設計は <code class="nw">infra-planner</code>（下の表）が受け持つ。</p>
+<p>段と担当の定義は Skill <code class="cc nw">/design-team</code>（<code>payload/.claude/skills/design-team/SKILL.md</code>）にある。この頁には写していない（確かめていない）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>担当</th>
+<th>受け持ち</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="nw">system-architect</code></td>
+<td>技術スタックの確定（<a href="./harness-design.html">ハーネスの設計 7</a>）</td>
+</tr>
+<tr>
+<td><code class="nw">infra-planner</code></td>
+<td>インフラ設計</td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-作る成果物">作る成果物</h2>
 <div class="tbl stack">
 <table>
@@ -397,65 +539,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
-<h2 id="s-手順">手順</h2>
-<h3 id="s-設計">設計</h3>
-<p><code class="cc nw">/pj</code> を起動し、範囲を「設計まで」にする。設計チームは要件の原本をそのまま読み、入口で要件定義が一通りできているかを確かめる（<a href="./guide-req.html">要件定義チーム</a>の「要件定義が一通りできたかの確かめ」）。読んだコミットは実行の記録（<code>docs/00-project/runs/*-design.yaml</code> の <code class="nw">read_versions.req</code>）に残る。設計の途中で要件の直しが要ると分かったら、要件の原本を直す（か要件定義のリードに渡す）。設計に響く行は <code class="nw">impact.py</code> が前回読んだコミットからの差で出す。</p>
-<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --until design">/pj --until design</span></code></pre></figure>
-
-<p>インフラ設計は<strong>インフラの値を決める唯一の原本</strong>。インフラのリポジトリの <code class="nw">infra-architect</code> はこれを写して <code class="nw">infra.yaml</code> と IaC にする（二重に設計しない）。設計の承認（<code class="nw">spec_check --release spec</code>）では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる。要件の承認（<code class="nw">--release req</code>）では、クラウドの構成図の原本（方針の構成の要素と通信の流れ）が無いと I4 のエラーになる（2026-12-21）。</p>
-<p><strong>テストの点検</strong>（2026-12-21 オーナー指摘「テストも同様だよ！」）。要件と設計の部品が、どのテストで確かめられるかを部品の ID でつなぎ、抜けと書き方を見る。設計の側の点検（要件 → 設計の部品の落とし込み・実装できるか）とは別の表で、部品の ID（機能・画面・API・バッチ・外部 IF・エンティティ・決定表）でつなぐ。</p>
-<div class="tbl stack">
-<table class="n4">
-<thead>
-<tr>
-<th>見ること</th>
-<th>確かめる対象</th>
-<th>見る所</th>
-<th>検査</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td data-label="見ること">確かめるテストの段がある</td>
-<td data-label="確かめる対象"><div class="cw xl">機能・画面・API・バッチ（結合テスト）、機能（単体テスト。仕様を書き始めた後）、業務ルールのある業務要件（総合テストの観点）、業務の状態の移り（どれか）</div></td>
-<td data-label="見る所"><div class="cw">結合テストのシナリオの <code class="nw">fn</code>・<code class="nw">screens</code>・<code class="nw">apis</code>・<code class="nw">batches</code>、単体テストの <code class="nw">fn</code>・<code class="nw">from</code>、観点の <code class="nw">req</code></div></td>
-<td data-label="検査">TC1</td>
-</tr>
-<tr>
-<td data-label="見ること">異常系と境界値がある</td>
-<td data-label="確かめる対象"><div class="cw xl">入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの（設計の CRUD・項目の範囲・決定表の大小・バッチと外部 IF の失敗の扱い・方式の横断から導く）と、機能のエラーのコード</div></td>
-<td data-label="見る所"><div class="cw">パターンとケースの観点の種類（<code class="nw">aspect</code>）・<code class="nw">error</code></div></td>
-<td data-label="検査">TC2</td>
-</tr>
-<tr>
-<td data-label="見ること">そのまま実行できる</td>
-<td data-label="確かめる対象"><div class="cw xl">前提のデータ・入力の値・期待する結果（画面の表示・データの状態・外への送り）・合否の基準・単体テストの呼ぶ所</div></td>
-<td data-label="見る所"><div class="cw">パターン・ケース・観点</div></td>
-<td data-label="検査">TC3</td>
-</tr>
-</tbody>
-</table>
-</div>
-<p><code>uv run python tools/test_trace.py</code> が確かめる対象ごとの表（総合・結合・単体のテストと足りないもの）を出す。<code class="nw">--gaps</code> で足りない行だけ、<code class="nw">--check</code> で TC1〜TC6 だけを、<code class="nw">--pending</code> で回答待ちのテストの一覧を出す。TC1〜TC3 は警告で、設計の承認（<code class="nw">spec_check --release spec</code>）ではエラーになる。TC4〜TC6（回答待ちの印・同じ規則の期待値の食い違い・設計に無い動きの期待）は警告のまま。点検表 <code>templates/checklists/test-design.yaml</code> のうち機械で見ない項目（組み合わせの抜け・画面の表示の期待・後片付け・期待値の承認）は、test-designer が書いた後に自分で読み、spec-challenger とレビューの「テストのしやすさ」の観点（致命）が攻める。</p>
-<p>承認は <code class="nw">spec-release</code>（タグ <code class="nw">spec/vN</code>）。これで仕様書が凍結される。</p>
-<p><strong>設計と実装を重ねる日程では、feature ごとに先に凍結してよい（部分の凍結）</strong>。<code class="nw">spec-release</code> の入力 <code class="nw">features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。版は積み上げで、タグの本文の <code class="nw">features:</code> 行に凍結済みの feature が残る。実装のループは自分の feature が凍結済みの版しか読まず、無ければ止まる。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre></figure>
-
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span></code></pre></figure>
-
-<h3 id="s-2-回目以降-改訂">2 回目以降（改訂）</h3>
-<p>問合せの回答・議事録・上流の版の更新が来たら、<code class="cc nw">/pj</code> の入口で「改訂」を選び、回答のファイル（Excel）か議事録のパスを渡す。</p>
-<ol>
-<li>回答から決定の記録（<code>docs/00-project/decisions.yaml</code>、<code class="nw">DC-NNN</code>）を起こす</li>
-<li><code class="nw">tools/impact.py</code> で、変わった ID と影響する範囲を出す</li>
-<li>影響する範囲のチームだけを、要件 → 設計 → テスト → 実装 → インフラの順に回す</li>
-</ol>
-<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --mode 改訂 --input {問合せの回答のファイル}.xlsx">/pj --mode 改訂 --input <span class="ph">{問合せの回答のファイル}</span>.xlsx</span></code></pre></figure>
-
-<p>影響の範囲は、手元でも出せる。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/impact.py">uv run python tools/impact.py                        <span class="cm"> # 前回の設計チームが読んだ要件の版から何が変わり、どこに響くか</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --from req/v1">uv run python tools/impact.py --from req/v1          <span class="cm"> # タグかコミットを指定して比べる</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --ids FN-012 --json">uv run python tools/impact.py --ids FN-012 --json    <span class="cm"> # 指定した ID から下流をたどる</span></span></code></pre></figure>
-
-<p>「FN-012 の扱いはいつ誰が何を根拠に決めたか」は、FN-012 の <code class="nw">decided_by</code> → DC → DC の <code class="nw">basis</code>（問合せの回答）の順にたどれる。</p>
 <h2 id="s-見本">見本</h2>
 <p>見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ <code class="nw">req/2026-12-19-medical-sales</code>、設計はブランチ <code class="nw">design/2026-12-21-first</code> にある。</p>
 <div class="tbl stack">
@@ -543,6 +626,14 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li>設計チームの段と担当の表をこの頁に写していない（Skill の定義が正）</li>
 <li>見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る</li>
 </ul>
+<details class="history">
+<summary>経緯（いつ、誰の指摘で決めたか）</summary>
+<ul>
+<li>この頁は、旧 実行手順書から分割した（2026-12-21）</li>
+<li>テストの点検: 2026-12-21 オーナー指摘「テストも同様だよ！」</li>
+<li>クラウドの構成図の原本が無いと I4 のエラーにする（2026-12-21）</li>
+</ul>
+</details>
 </main>
 </div>
 <script>

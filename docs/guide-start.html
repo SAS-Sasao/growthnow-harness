@@ -161,6 +161,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </div>
 <main>
 <h1 id="s-はじめに-全体の流れ-準備-案件の作り方">はじめに（全体の流れ・準備・案件の作り方）</h1>
+<p>汎用版から案件のリポジトリを作り、<code class="cc nw">/pj</code> で AI のチームを動かし始めるまでの手順である。チームごとの手順は、下の「チームの一覧と読む順」の各頁にある。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -170,10 +171,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tr>
 </thead>
 <tbody>
-<tr>
-<td>作成日</td>
-<td>2026-12-21（旧 実行手順書から分割）</td>
-</tr>
 <tr>
 <td>対象</td>
 <td>汎用版（版は<a href="./changelog.html">改版履歴</a>）</td>
@@ -189,8 +186,31 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
-<p>この頁は、汎用版から案件のリポジトリを作り、<code class="cc nw">/pj</code> で AI のチームを動かし始めるまでをまとめる。チームごとの手順は、下の「チームの一覧と読む順」の各頁に分けてある。</p>
-<p>打つ場所は枠の見出しで分ける。<strong>ターミナル</strong>は Ubuntu（WSL 可）のシェルで打つもの（行頭の <code class="nw">$</code> は打たない）。<strong>Claude Code</strong> は、ターミナルで <code class="nw">claude</code> を起動した後の入力欄で打つもの（行頭の <code class="nw">&gt;</code> は打たない）。枠の右上の「コピー」で、打つ文字だけを写せる。</p>
+<p>打つ場所は枠の見出しで分ける。</p>
+<div class="tbl stack">
+<table class="n1 n3">
+<thead>
+<tr>
+<th>枠の見出し</th>
+<th>打つ所</th>
+<th>行頭の記号（打たない）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="枠の見出し"><strong>ターミナル</strong></td>
+<td data-label="打つ所">Ubuntu（WSL 可）のシェル</td>
+<td data-label="行頭の記号（打たない）"><code class="nw">$</code></td>
+</tr>
+<tr>
+<td data-label="枠の見出し"><strong>Claude Code</strong></td>
+<td data-label="打つ所">ターミナルで <code class="nw">claude</code> を起動した後の入力欄</td>
+<td data-label="行頭の記号（打たない）"><code class="nw">&gt;</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>枠の右上の「コピー」で、打つ文字だけを写せる。</p>
 <h2 id="s-ハーネスの全体図">ハーネスの全体図</h2>
 <h3 id="s-全体の動き">全体の動き</h3>
 <p>案件の流れ（RFP の受け取りから移行・切り替えまで）に、チーム・入口のコマンド・主な成果物・人の確認を並べた。下の段は、汎用版のリポジトリと案件のリポジトリの行き来である。</p>
@@ -383,87 +403,76 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </table>
 </div>
 <h2 id="s-全体の流れ">全体の流れ</h2>
-<div class="tbl">
-<table class="n1 n2 n3">
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>#</th>
-<th>どこで</th>
-<th>誰が</th>
+<th>どこで・誰が</th>
 <th>何をする</th>
 <th>コマンド</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>1</td>
-<td>汎用版</td>
-<td>PM</td>
-<td><div class="cw">案件のリポジトリを作る</div></td>
-<td><div class="cw"><code class="cc nw">/new-project</code></div></td>
+<td data-label="#">1</td>
+<td data-label="どこで・誰が">汎用版・PM</td>
+<td data-label="何をする"><div class="cw">案件のリポジトリを作る</div></td>
+<td data-label="コマンド"><div class="cw"><code class="cc nw">/new-project</code></div></td>
 </tr>
 <tr>
-<td>2</td>
-<td>案件（アプリ）</td>
-<td>PM</td>
-<td><div class="cw">要件定義を回す</div></td>
-<td><div class="cw"><code class="cc nw">/pj</code>（入口: 初回、範囲: 要件定義まで）</div></td>
+<td data-label="#">2</td>
+<td data-label="どこで・誰が">案件（アプリ）・PM</td>
+<td data-label="何をする"><div class="cw">要件定義を回す</div></td>
+<td data-label="コマンド"><div class="cw"><code class="cc nw">/pj</code>（入口: 初回、範囲: 要件定義まで）</div></td>
 </tr>
 <tr>
-<td>3</td>
-<td>案件（アプリ）</td>
-<td>PM</td>
-<td><div class="cw">要件定義が一通りできたかを確かめる（足りなければ設計チームは止まる）。客先の承認の記録を残したいときだけタグ <code class="nw">req/vN</code> を打つ（任意）</div></td>
-<td><div class="cw"><code class="nw">spec_check.py --ready design</code>（タグは Actions の <code class="nw">req-release</code>）</div></td>
+<td data-label="#">3</td>
+<td data-label="どこで・誰が">案件（アプリ）・PM</td>
+<td data-label="何をする"><div class="cw">要件定義が一通りできたかを確かめる（足りなければ設計チームは止まる）。客先の承認の記録を残したいときだけタグ <code class="nw">req/vN</code> を打つ（任意）</div></td>
+<td data-label="コマンド"><div class="cw"><code class="nw">spec_check.py --ready design</code>（タグは Actions の <code class="nw">req-release</code>）</div></td>
 </tr>
 <tr>
-<td>4</td>
-<td>案件（アプリ）</td>
-<td>設計の担当</td>
-<td><div class="cw">設計を回す</div></td>
-<td><div class="cw"><code class="cc nw">/pj</code>（範囲: 設計まで）</div></td>
+<td data-label="#">4</td>
+<td data-label="どこで・誰が">案件（アプリ）・設計の担当</td>
+<td data-label="何をする"><div class="cw">設計を回す</div></td>
+<td data-label="コマンド"><div class="cw"><code class="cc nw">/pj</code>（範囲: 設計まで）</div></td>
 </tr>
 <tr>
-<td>5</td>
-<td>GitHub</td>
-<td>PM・業務の担当</td>
-<td><div class="cw">設計を承認し、仕様書を凍結する（タグ <code class="nw">spec/vN</code>）</div></td>
-<td><div class="cw">Actions の <code class="nw">spec-release</code></div></td>
+<td data-label="#">5</td>
+<td data-label="どこで・誰が">GitHub・PM・業務の担当</td>
+<td data-label="何をする"><div class="cw">設計を承認し、仕様書を凍結する（タグ <code class="nw">spec/vN</code>）</div></td>
+<td data-label="コマンド"><div class="cw">Actions の <code class="nw">spec-release</code></div></td>
 </tr>
 <tr>
-<td>6</td>
-<td>案件（アプリ）</td>
-<td>Actions</td>
-<td><div class="cw">環境を用意し、実装のループを回す</div></td>
-<td><div class="cw">Issue にラベル <code class="nw">loop:run</code></div></td>
+<td data-label="#">6</td>
+<td data-label="どこで・誰が">案件（アプリ）・Actions</td>
+<td data-label="何をする"><div class="cw">環境を用意し、実装のループを回す</div></td>
+<td data-label="コマンド"><div class="cw">Issue にラベル <code class="nw">loop:run</code></div></td>
 </tr>
 <tr>
-<td>7</td>
-<td>案件（インフラ）</td>
-<td>インフラの担当</td>
-<td><div class="cw">環境を作り、反映する</div></td>
-<td><div class="cw"><code class="cc nw">/infra-team</code></div></td>
+<td data-label="#">7</td>
+<td data-label="どこで・誰が">案件（インフラ）・インフラの担当</td>
+<td data-label="何をする"><div class="cw">環境を作り、反映する</div></td>
+<td data-label="コマンド"><div class="cw"><code class="cc nw">/infra-team</code></div></td>
 </tr>
 <tr>
-<td>8</td>
-<td>GitHub</td>
-<td>PM</td>
-<td><div class="cw">受入（E2E のエビデンスを見て PR を承認する）</div></td>
-<td><div class="cw">PR の承認</div></td>
+<td data-label="#">8</td>
+<td data-label="どこで・誰が">GitHub・PM</td>
+<td data-label="何をする"><div class="cw">受入（E2E のエビデンスを見て PR を承認する）</div></td>
+<td data-label="コマンド"><div class="cw">PR の承認</div></td>
 </tr>
 <tr>
-<td>9</td>
-<td>案件</td>
-<td>PM</td>
-<td><div class="cw">回答・議事録が来たら直す（2 回目以降）</div></td>
-<td><div class="cw"><code class="cc nw">/pj</code>（入口: 改訂）</div></td>
+<td data-label="#">9</td>
+<td data-label="どこで・誰が">案件・PM</td>
+<td data-label="何をする"><div class="cw">回答・議事録が来たら直す（2 回目以降）</div></td>
+<td data-label="コマンド"><div class="cw"><code class="cc nw">/pj</code>（入口: 改訂）</div></td>
 </tr>
 <tr>
-<td>10</td>
-<td>汎用版</td>
-<td>汎用版の担当</td>
-<td><div class="cw">汎用版の改善を案件へ配る</div></td>
-<td><div class="cw"><code class="cc nw">/sync-projects</code></div></td>
+<td data-label="#">10</td>
+<td data-label="どこで・誰が">汎用版・汎用版の担当</td>
+<td data-label="何をする"><div class="cw">汎用版の改善を案件へ配る</div></td>
+<td data-label="コマンド"><div class="cw"><code class="cc nw">/sync-projects</code></div></td>
 </tr>
 </tbody>
 </table>
@@ -471,6 +480,13 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <p>人のフェーズゲート（3・5・8）を越えないと、次のチームは動かない。タグを打てるのは workflow だけで、手で打つと hooks と設定が止める。</p>
 <h2 id="s-準備">準備</h2>
 <h3 id="s-手元">手元</h3>
+<div class="steps">
+<ol>
+<li>下の表の道具をそろえる。</li>
+<li>案件のリポジトリを clone するたびに、依存と Plugin <code class="nw">frontend-design</code> を入れる。</li>
+<li>対話の <code class="nw">claude</code> を 1 回起動し、フォルダを信頼するかの確認で「信頼する」を選ぶ。</li>
+</ol>
+</div>
 <div class="tbl stack">
 <table>
 <thead>
@@ -514,18 +530,44 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
-<p>道具が揃っているかは、まとめて次で確かめられる。</p>
-<figure class="term term-shell" aria-label="ターミナル（手元（どこでも））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">手元（どこでも）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uname -a">uname -a</span><span class="ln cmd" data-text="gh auth status">gh auth status</span><span class="ln cmd" data-text="uv --version">uv --version</span><span class="ln cmd" data-text="claude --version">claude --version</span><span class="ln cmd" data-text="docker compose version">docker compose version</span></code></pre></figure>
-
-<p>案件のリポジトリを初めて開くときは、対話の <code class="nw">claude</code> を 1 回起動し、フォルダを信頼するかの確認で「信頼する」を選ぶ。信頼していないフォルダでは、ヘッドレス（<code class="nw">claude -p</code>）のとき <code class="nw">.claude/settings.json</code> の許可が無視される。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（clone した直後に 1 回））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（clone した直後に 1 回）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="cd ~/{name}">cd ~/<span class="ph">{name}</span></span><span class="ln cmd" data-text="uv sync">uv sync</span><span class="ln cmd" data-text="claude plugin install frontend-design@claude-plugins-official --scope project">claude plugin install frontend-design@claude-plugins-official --scope project</span><span class="ln cmd" data-text="claude">claude                                 <span class="cm"> # 起動したら「信頼する」を選び、/exit で抜ける</span></span></code></pre></figure>
-
-<p><strong>ヘッドレス（<code class="nw">claude -p</code>）でチームを回すとき</strong>は、先に上の手順で一度対話で開いて信頼しておくか、<code class="nw">--allowedTools</code> に <code class="nw">.claude/settings.json</code> の許可と同じもの（少なくとも <code class="nw">git add</code>・<code class="nw">git commit</code>・<code class="nw">git push</code>・<code class="nw">gh pr create</code>）を渡す。信頼していないフォルダでは許可（<code class="nw">permissions.allow</code>）だけが無視され、hooks は動くので、検査や生成は進んでも最後のコミットで権限の確認が出て止まる。ヘッドレスでは答える人がいない。</p>
+<div class="check">
+<p class="box-title">人が確かめること</p>
 <ul>
-<li>実例（2026-12-21、試しの案件の設計チームの初回）: 段 1〜7 とレビューは終わったが、<code class="nw">git add</code> が権限の確認で止まり、実行の記録の結果が「止めた（人を呼ぶ）」・PR が無しになった（設計の中身で止まったのではない。コミット・push・draft の PR は後から別に出した）</li>
+<li>信頼していないフォルダでは、ヘッドレス（<code class="nw">claude -p</code>）のとき <code class="nw">.claude/settings.json</code> の許可が無視される</li>
 </ul>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p &quot;{頼むこと}&quot; --permission-mode acceptEdits --max-turns 400 \">timeout 10800 claude -p &quot;<span class="ph">{頼むこと}</span>&quot; --permission-mode acceptEdits --max-turns 400 \</span><span class="ln cont" data-text="  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;">  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;</span></code></pre></figure>
-
+</div>
+<details class="note">
+<summary>補足: まとめて確かめる・clone した直後のコマンド</summary>
+<figure aria-label="ターミナル（手元（どこでも））で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">手元（どこでも）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uname -a">uname -a</span><span class="ln cmd" data-text="gh auth status">gh auth status</span><span class="ln cmd" data-text="uv --version">uv --version</span><span class="ln cmd" data-text="claude --version">claude --version</span><span class="ln cmd" data-text="docker compose version">docker compose version</span></code></pre>
+</figure>
+<figure aria-label="ターミナル（案件のリポジトリ（clone した直後に 1 回））で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（clone した直後に 1 回）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="cd ~/{name}">cd ~/<span class="ph">{name}</span></span><span class="ln cmd" data-text="uv sync">uv sync</span><span class="ln cmd" data-text="claude plugin install frontend-design@claude-plugins-official --scope project">claude plugin install frontend-design@claude-plugins-official --scope project</span><span class="ln cmd" data-text="claude">claude                                 <span class="cm"> # 起動したら「信頼する」を選び、/exit で抜ける</span></span></code></pre>
+</figure>
+</details>
+<h3 id="s-ヘッドレス-claude-p-で回すとき">ヘッドレス（<code class="nw">claude -p</code>）で回すとき</h3>
+<p class="scene">場面: 画面で答えずに、チームを回したい。</p>
+<div class="steps">
+<ol>
+<li>先に一度、対話で開いてフォルダを信頼しておく。</li>
+<li>信頼していないフォルダで回すときは、<code class="nw">--allowedTools</code> に <code class="nw">.claude/settings.json</code> の許可と同じもの（少なくとも <code class="nw">git add</code>・<code class="nw">git commit</code>・<code class="nw">git push</code>・<code class="nw">gh pr create</code>）を渡す。</li>
+</ol>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>信頼していないフォルダでは許可（<code class="nw">permissions.allow</code>）だけが無視される。hooks は動くので、検査や生成は進んでも最後のコミットで権限の確認が出て止まる。ヘッドレスでは答える人がいない</li>
+</ul>
+</div>
+<details class="note">
+<summary>補足: 許可を渡して回すコマンド</summary>
+<figure aria-label="ターミナル（案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき））で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="timeout 10800 claude -p &quot;{頼むこと}&quot; --permission-mode acceptEdits --max-turns 400 \">timeout 10800 claude -p &quot;<span class="ph">{頼むこと}</span>&quot; --permission-mode acceptEdits --max-turns 400 \</span><span class="ln cont" data-text="  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;">  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot; &quot;Bash(gh pr create *)&quot;</span></code></pre>
+</figure>
+</details>
 <h3 id="s-Agent-Teams-使うときだけ">Agent Teams（使うときだけ）</h3>
 <p>手元だけの設定 <code class="nw">.claude/settings.local.json</code>（Git に入れない）に書く。</p>
 <figure class="file"><div class="file-bar"><span>.claude/settings.local.json</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="{ &quot;env&quot;: { &quot;CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS&quot;: &quot;1&quot; } }">{ &quot;env&quot;: { &quot;CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS&quot;: &quot;1&quot; } }</span></code></pre></figure>
@@ -601,9 +643,15 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </table>
 </div>
 <h2 id="s-案件のリポジトリを作る-new-project">案件のリポジトリを作る（<code class="cc nw">/new-project</code>）</h2>
-<p>汎用版のリポジトリで <code class="nw">claude</code> を起動し、<code class="cc nw">/new-project</code> を実行する。聞かれるのはメタ情報だけで、要件の中身は聞かれない（それは案件のリポジトリの <code class="cc nw">/pj</code> で聞かれる）。</p>
-<figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="git clone https://github.com/SAS-Sasao/growthnow-harness.git ~/growthnow-harness">git clone https://github.com/SAS-Sasao/growthnow-harness.git ~/growthnow-harness  <span class="cm"> # 初回だけ</span></span><span class="ln cmd" data-text="cd ~/growthnow-harness">cd ~/growthnow-harness</span><span class="ln cmd" data-text="git pull">git pull</span><span class="ln cmd" data-text="uv sync">uv sync</span><span class="ln cmd" data-text="claude">claude</span></code></pre></figure>
-
+<p class="scene">場面: 案件のリポジトリがまだ無い。</p>
+<div class="steps">
+<ol>
+<li>汎用版のリポジトリを最新にして <code class="nw">claude</code> を起動する。</li>
+<li><code class="cc nw">/new-project</code> を打つ。</li>
+<li>下の問いに答える。</li>
+<li>dry-run が見せる、作る場所・配るファイルの件数・置き換える値を確かめ、よければ実行する。</li>
+</ol>
+</div>
 <figure class="term term-claude" aria-label="Claude Code（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/new-project">/new-project</span></code></pre></figure>
 
 <div class="tbl stack">
@@ -621,7 +669,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tr>
 <tr>
 <td>公開範囲</td>
-<td><div class="cw">非公開 / 公開。公開なら、顧客名と実際の案件の情報は入れない</div></td>
+<td><div class="cw">非公開 / 公開</div></td>
 </tr>
 <tr>
 <td>案件の型</td>
@@ -633,7 +681,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tr>
 <tr>
 <td>文書を Pages に出すか</td>
-<td><div class="cw">出さない（非公開なら推す）/ 出す（公開なら推す）。非公開でも Pages のサイトは公開になることがある</div></td>
+<td><div class="cw">出さない（非公開なら推す）/ 出す（公開なら推す）</div></td>
 </tr>
 <tr>
 <td>案件の名前・発注元の呼び方・clone 先</td>
@@ -642,18 +690,42 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
-<p>答えを復唱したあと、まず dry-run で、作る場所・配るファイルの件数・置き換える値を見せる。よければ実行する。</p>
-<p>出来るもの:
-- GitHub のリポジトリ（トピック <code class="nw">growthnow-project</code> 付き）と、ラベル（<code class="nw">team:*</code>・<code class="nw">gate:*</code>・<code class="nw">loop:*</code> など）
-- 担当・Skill・hooks・検査・Actions 一式と、案件の情報を入れた <code class="nw">CLAUDE.md</code>・<code class="nw">project.yaml</code>
-- <code class="nw">.harness/lock.yaml</code>（どの版の汎用版から作ったかと、配ったファイルの記録。手で直さない）</p>
-<p>コマンドで直接作るときの形:</p>
-<figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibility private --pages off \">uv run python bin/new_project.py --payload app --repo SAS-Sasao/<span class="ph">{name}</span> --visibility private --pages off \</span><span class="ln cont" data-text="  --dest ~/ --var PROJECT_NAME={案件の名前} --var CUSTOMER={発注元の呼び方} \">  --dest ~/ --var PROJECT_NAME=<span class="ph">{案件の名前}</span> --var CUSTOMER=<span class="ph">{発注元の呼び方}</span> \</span><span class="ln cont" data-text="  --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run">  --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run</span></code></pre></figure>
-
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<p>答えを復唱し、dry-run を見せてから、次のものを作る。聞くのはメタ情報だけで、要件の中身は案件のリポジトリの <code class="cc nw">/pj</code> で聞く。</p>
+<ul>
+<li>GitHub のリポジトリ（トピック <code class="nw">growthnow-project</code> 付き）と、ラベル（<code class="nw">team:*</code>・<code class="nw">gate:*</code>・<code class="nw">loop:*</code> など）</li>
+<li>担当・Skill・hooks・検査・Actions 一式と、案件の情報を入れた <code class="nw">CLAUDE.md</code>・<code class="nw">project.yaml</code></li>
+<li><code class="nw">.harness/lock.yaml</code>（どの版の汎用版から作ったかと、配ったファイルの記録。手で直さない）</li>
+</ul>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>公開なら、顧客名と実際の案件の情報は入れない</li>
+<li>非公開でも Pages のサイトは公開になることがある</li>
+</ul>
+</div>
+<details class="note">
+<summary>補足: 汎用版の取得と、コマンドで直接作る形</summary>
+<figure aria-label="ターミナル（汎用版のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="git clone https://github.com/SAS-Sasao/growthnow-harness.git ~/growthnow-harness">git clone https://github.com/SAS-Sasao/growthnow-harness.git ~/growthnow-harness  <span class="cm"> # 初回だけ</span></span><span class="ln cmd" data-text="cd ~/growthnow-harness">cd ~/growthnow-harness</span><span class="ln cmd" data-text="git pull">git pull</span><span class="ln cmd" data-text="uv sync">uv sync</span><span class="ln cmd" data-text="claude">claude</span></code></pre>
+</figure>
+<figure aria-label="ターミナル（汎用版のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibility private --pages off \">uv run python bin/new_project.py --payload app --repo SAS-Sasao/<span class="ph">{name}</span> --visibility private --pages off \</span><span class="ln cont" data-text="  --dest ~/ --var PROJECT_NAME={案件の名前} --var CUSTOMER={発注元の呼び方} \">  --dest ~/ --var PROJECT_NAME=<span class="ph">{案件の名前}</span> --var CUSTOMER=<span class="ph">{発注元の呼び方}</span> \</span><span class="ln cont" data-text="  --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run">  --var PROJECT_TYPE=standard --var INFRA_REPO= --dry-run</span></code></pre>
+</figure>
+</details>
 <h2 id="s-案件を回す-pj">案件を回す（<code class="cc nw">/pj</code>）</h2>
-<p>案件のリポジトリで <code class="nw">claude</code> を起動し、<code class="cc nw">/pj</code> を実行する。ここからの作業は、すべて案件のリポジトリのチームで行う。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="cd ~/{name}">cd ~/<span class="ph">{name}</span></span><span class="ln cmd" data-text="git pull">git pull</span><span class="ln cmd" data-text="claude">claude</span></code></pre></figure>
-
+<p class="scene">場面: 案件のリポジトリができた。ここからの作業は、すべて案件のリポジトリのチームで行う。</p>
+<div class="steps">
+<ol>
+<li>案件のリポジトリを最新にして <code class="nw">claude</code> を起動する。</li>
+<li><code class="cc nw">/pj</code> を打つ。</li>
+<li>下の問いに答える。</li>
+</ol>
+</div>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj">/pj</span></code></pre></figure>
 
 <h3 id="s-聞かれること">聞かれること</h3>
@@ -690,9 +762,20 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
-<p>答えは <code class="nw">docs/00-project/runs/</code> に実行の記録として残り、次に起動したときの既定になる。引数で渡せば聞かれない。</p>
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<p>答えは <code class="nw">docs/00-project/runs/</code> に実行の記録として残り、次に起動したときの既定になる。</p>
+</div>
+<p>引数で渡せば聞かれない。</p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --mode 初回 --until req --input samples/rfp/xxx.md --limit 180">/pj --mode 初回 --until req --input samples/rfp/xxx.md --limit 180</span></code></pre></figure>
 
+<details class="note">
+<summary>補足: 端末で最新にするコマンド</summary>
+<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="cd ~/{name}">cd ~/<span class="ph">{name}</span></span><span class="ln cmd" data-text="git pull">git pull</span><span class="ln cmd" data-text="claude">claude</span></code></pre>
+</figure>
+</details>
 <h2 id="s-見本">見本</h2>
 <p>この頁の手順で作る案件の例が、試しの案件である。見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ <code class="nw">req/2026-12-19-medical-sales</code>、設計はブランチ <code class="nw">design/2026-12-21-first</code> にある。</p>
 <div class="tbl stack">
@@ -721,6 +804,13 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code class="nw">agent_type</code> が入るか</li>
 <li>見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る。試しの案件の Pages の公開 URL は確かめていない</li>
 </ul>
+<details class="history">
+<summary>経緯（いつ、何があって決めたか）</summary>
+<ul>
+<li>この頁は、旧 実行手順書から分割した（2026-12-21）</li>
+<li>実例（2026-12-21、試しの案件の設計チームの初回）: 段 1〜7 とレビューは終わったが、<code class="nw">git add</code> が権限の確認で止まり、実行の記録の結果が「止めた（人を呼ぶ）」・PR が無しになった（設計の中身で止まったのではない。コミット・push・draft の PR は後から別に出した）</li>
+</ul>
+</details>
 </main>
 </div>
 <script>

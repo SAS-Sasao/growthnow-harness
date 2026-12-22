@@ -145,11 +145,12 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li><a href="#s-このチームでできること">このチームでできること</a></li>
 <li><a href="#s-PM-が見る要点">PM が見る要点</a></li>
 <li><a href="#s-担当者の早見表">担当者の早見表</a></li>
+<li><a href="#s-手順">手順</a></li>
 <li><a href="#s-チームの構成図">チームの構成図</a></li>
 <li><a href="#s-入口のコマンド">入口のコマンド</a></li>
 <li><a href="#s-段と担当">段と担当</a></li>
 <li><a href="#s-作る成果物">作る成果物</a></li>
-<li><a href="#s-手順">手順</a></li>
+<li><a href="#s-決まっていないこと">決まっていないこと</a></li>
 <li><a href="#s-見本">見本</a></li>
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
@@ -162,6 +163,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <blockquote>
 <p><strong>現時点の案（未実装）。決まったことと決まっていないことを分けて書く。</strong> マイグレーションチームは作っていない。案件の型 <code class="nw">migration</code> を選べるが、チームの Skill・担当・道具は未実装である。</p>
 </blockquote>
+<p>この頁は、既存システムの置き換え案件で、現行資産の解析・移行の照合・トレーサビリティマトリックスを受け持つマイグレーションチームの頁である。チームは未実装で、頁の大半は backlog に書かれた案を写したものである。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -171,10 +173,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tr>
 </thead>
 <tbody>
-<tr>
-<td>作成日</td>
-<td><div class="cw">2026-12-21</div></td>
-</tr>
 <tr>
 <td>対象</td>
 <td><div class="cw">汎用版（版は<a href="./changelog.html">改版履歴</a>）</div></td>
@@ -190,7 +188,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
-<p>この頁は、既存システムの置き換え案件で、現行資産の解析・移行の照合・トレーサビリティマトリックスを受け持つマイグレーションチームの手順である。チームは未実装で、頁の大半は backlog に書かれた案を写したものである。</p>
 <h2 id="s-このチームでできること">このチームでできること</h2>
 <p>今ある（要件定義・設計チームが作る移行まわりの成果物）:</p>
 <ul>
@@ -272,6 +269,16 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
+<h2 id="s-手順">手順</h2>
+<p>手順は無い（未実装）。今できるのは、次の 1 本だけである。</p>
+<p class="scene">場面: 既存システムの置き換え案件で、移行まわりの文書を作る。</p>
+<div class="steps">
+<ol>
+<li><code class="cc nw">/new-project</code> で、案件の型を <code class="nw">migration</code> にする。</li>
+<li>移行計画書は<a href="./guide-req.html">要件定義チーム</a>の手順で作る。</li>
+<li>移行設計書・データ移行の対応表は<a href="./guide-design.html">設計チーム</a>の手順で作る。</li>
+</ol>
+</div>
 <h2 id="s-チームの構成図">チームの構成図</h2>
 <p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 2・Skill 1・hooks 9・道具 5（うち案 2）・案の担当 1・担当が未決の段 3。拾った元は、案件のリポジトリの雛形（<code class="nw">payload/</code>・<code class="nw">payload-infra/</code>）の <code class="nw">.claude/skills/</code>・<code class="nw">.claude/agents/</code>・<code class="nw">.claude/hooks/</code>・<code class="nw">tools/</code>。実線は今ある担当・道具、破線は作る予定のもの（案）。</p>
 <p class="fig"><a href="./img/team-migration.svg"><img src="./img/team-migration.svg" alt="マイグレーションチームの構成（今ある部分と案）の図" style="width:100%;height:auto"></a></p>
@@ -336,9 +343,7 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 </tbody>
 </table>
 </div>
-<h2 id="s-手順">手順</h2>
-<p>手順は無い（未実装）。今あるのは、案件の型を <code class="nw">migration</code> にして要件定義・設計チームを回すことだけである。移行計画書・移行設計書・データ移行の対応表は、それぞれ<a href="./guide-req.html">要件定義チーム</a>・<a href="./guide-design.html">設計チーム</a>の手順で作る。</p>
-<h3 id="s-決まっていないこと">決まっていないこと</h3>
+<h2 id="s-決まっていないこと">決まっていないこと</h2>
 <ul>
 <li>現行仕様の復元・現新比較・切り替えの判断の担当（未決）</li>
 <li>共同の成果物（例: コンペア方針）の、どちらのチームが主で何を出すか</li>
@@ -388,6 +393,12 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 <li>全体テスト計画・総合テストの観点・移行計画（<code class="nw">test-plan.yaml</code>・<code class="nw">migration-plan.yaml</code>）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（要件の承認では Z1・Z3 のエラーになる）。V 字・移行の全体像・切り替えのタイムラインの図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）。テストの記載事項の一覧は共通フレーム 2013・ISO/IEC/IEEE 29119-3 と照合していない。品質の目標の数値の目安は持たない（案件で出典を書くか「仮」にする）</li>
 <li>上の見本の移行は架空で、実在の現行システムでは試していない</li>
 </ul>
+<details class="history">
+<summary>経緯（いつ決めたか）</summary>
+<ul>
+<li>この頁は 2026-12-21 に作った</li>
+</ul>
+</details>
 </main>
 </div>
 <script>

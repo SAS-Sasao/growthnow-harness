@@ -52,7 +52,7 @@ def denial(n):
         {"type": "tool_result", "is_error": True, "content": f"{LR.LEAD_MARK} W07 消す"}]}} for _ in range(n)]
 
 
-def run_loop(root, ticks, limits=None, **kw):
+def run_loop(root, ticks, limits=None, argv=(), **kw):
     """ticks: tick ごとの (stream の行, 終了コード, 止めた理由)。尽きたら最後を繰り返す。時計は sleep と tick で進む。"""
     cfg = LA.load(root)
     cfg["limits"].update(limits or {})
@@ -68,7 +68,7 @@ def run_loop(root, ticks, limits=None, **kw):
     def sleep(s):
         now[0] += s
 
-    a = LR.parser().parse_args(["--root", str(root)])
+    a = LR.parser().parse_args(["--root", str(root), *argv])
     done = LR.loop(root, cfg, a, tick=tick, sleep=sleep, clock=lambda: now[0], labelled=lambda r: False,
                    refresh=lambda r, t: None, fresh=lambda r: "", publish=lambda r: "", **kw)
     return done, calls, now[0]
@@ -108,6 +108,13 @@ def test_CI_待ちは返事待ちに数えず_時間の上限で止まる(tmp_pa
     assert calls[-1]["timeout"] < calls[0]["timeout"], "残りの時間が tick の上限になる"
     assert record(root, done)["result"] == "中断（上限）"
     assert [r["kind"] for r in LB.items_of(root / LA.INBOX)] == ["止まったこと"]
+
+
+def test_tick_の回数を指定したら_その回数で止まる(tmp_path):
+    root = project(tmp_path)
+    done, calls, _ = run_loop(root, [OK], argv=["--max-ticks", "2"])
+    assert done["kind"] == "ticks" and len(calls) == 2
+    assert record(root, done)["result"] == "中断（上限）" and LB.items_of(root / LA.INBOX) == []
 
 
 def test_費用の上限で止まる(tmp_path):

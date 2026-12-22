@@ -3,6 +3,7 @@
 
   uv run python tools/lead_run.py                                   # 上限は権限の表の limits（案件の値を重ねたもの）
   uv run python tools/lead_run.py --run-minutes 60 --cost-usd 5
+  uv run python tools/lead_run.py --max-ticks 2                     # tick の回数を限る（試すとき）
   uv run python tools/lead_run.py --dry-run                         # 打つコマンドを見るだけ
 
 人の作業と同じフォルダで回さない。先に作業の木を分ける: git worktree add ../<名前>-lead
@@ -46,9 +47,9 @@ FORBIDDEN = ("--dangerously-skip-permissions", "--allow-dangerously-skip-permiss
 TICK_LINE = re.compile(r"^LEAD_TICK:\s*(進んだ|待ちだけ|返事待ち|失敗)(?:[ \t]+(\S+))?", re.M)
 LIMIT_WORDS = re.compile(r"(usage|rate|session|weekly)[ -]limit|hit your limit|limit (will )?reset", re.I)
 # 止めた理由の種類 → 実行の記録の result
-RESULTS = {"idle": "完了", "signal": "中断", "time": "中断（上限）", "cost": "中断（上限）", "plan": "中断（上限）",
+RESULTS = {"idle": "完了", "ticks": "中断（上限）", "signal": "中断", "time": "中断（上限）", "cost": "中断（上限）", "plan": "中断（上限）",
            "failed": "止めた（人を呼ぶ）", "denied": "止めた（人を呼ぶ）", "stuck": "止めた（人を呼ぶ）", "error": "止めた（人を呼ぶ）"}
-QUIET = ("idle", "signal")        # 受け箱に「止まったこと」を足さない終わり方
+QUIET = ("idle", "signal", "ticks")        # 受け箱に「止まったこと」を足さない終わり方
 
 
 class Meter:
@@ -309,6 +310,8 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
         return (root / STOP).exists()
 
     def before() -> tuple[str, str] | None:
+        if (most := getattr(a, "max_ticks", None)) and len(ticks) >= most:
+            return "ticks", f"指定した tick の回数（{most}）"
         if signalled():
             return "signal", f"人の合図（{STOP}）"
         if labelled(root):
@@ -396,6 +399,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--root", type=pathlib.Path, default=ROOT)
     for name in ("run-minutes", "tick-minutes", "cost-usd", "failed-ticks", "idle-ticks", "idle-wait-minutes", "max-turns"):
         ap.add_argument(f"--{name}", type=float, help="権限の表の limits を上書きする")
+    ap.add_argument("--max-ticks", type=int, help="tick の回数の上限（指定が無ければ回数では止めない）")
     ap.add_argument("--model", default="opus")
     ap.add_argument("--claude", default="claude", help="claude のコマンド")
     ap.add_argument("--claude-arg", action="append", help="claude へそのまま渡す引数（権限の確かめを飛ばすものは渡せない）")

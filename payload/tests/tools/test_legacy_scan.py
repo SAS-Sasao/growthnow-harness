@@ -1,0 +1,74 @@
+"""現行資産の数え上げ（tools/legacy_scan.py）。架空の見本 tests/tools/fixtures/legacy-mini/。"""
+import pathlib
+import shutil
+import sys
+
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import legacy  # noqa: E402
+import legacy_scan  # noqa: E402
+
+SAMPLE = pathlib.Path(__file__).resolve().parent / "fixtures/legacy-mini"
+
+
+def project(tmp: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
+    """(案件のリポジトリ, 外に置いた現行資産の一式)。"""
+    root, src = tmp / "repo", tmp / "source"
+    root.mkdir(parents=True)
+    (root / "project.yaml").write_text("project: {project_type: migration}\n", encoding="utf-8")
+    shutil.copytree(SAMPLE, src)
+    return root, src
+
+
+def by_name(rows):
+    return {r["name"]: r for r in rows}
+
+
+def test_種類と行数と呼び先と_足りない資産_呼ばれない資産(tmp_path):
+    _, src = project(tmp_path)
+    r = by_name(legacy_scan.scan(src))
+    assert {k: v["type"] for k, v in r.items()} == {
+        "ORD001": "プログラム", "ORD002": "プログラム", "OLDRPT": "プログラム", "ORDREC": "コピー句", "STKREC": "コピー句",
+        "ORDJ01": "JCL", "STKJ01": "JCL", "ORDERF": "データ", "TAXCALC": "プログラム"}
+    assert r["ORD001"]["calls"] == ["ORD002", "ORDREC", "TAXCALC"] and r["ORD001"]["called_by"] == ["ORDJ01"] and r["ORD001"]["lines"] == 33
+    assert r["ORD002"]["called_by"] == ["ORD001", "STKJ01"]
+    assert [n for n, v in r.items() if v["missing"]] == ["TAXCALC"] and r["TAXCALC"]["file"] == ""   # SORT は仕組みの道具なので数えない
+    assert [n for n, v in r.items() if v["unused"]] == ["OLDRPT"]   # ジョブ（JCL）は起こす側なので数えない
+
+
+def test_注記の行の呼び出しは拾わず_変数の呼び出しは印を付ける(tmp_path):
+    (tmp_path / "A.cbl").write_text("       IDENTIFICATION DIVISION.\n       PROGRAM-ID. A.\n      *    CALL 'COMMENTED'.\n"
+                                    "           CALL WS-PGM USING X.\n", encoding="utf-8")
+    got = legacy_scan.scan(tmp_path)
+    assert got[0]["calls"] == [] and "変数で呼ぶ" in got[0]["auto_note"] and len(got) == 1
+
+
+def test_作り直しても人の書いた項目と_ID_は残り_本文は写さない(tmp_path, capsys):
+    root, src = project(tmp_path)
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--write"]) == 0
+    path = root / legacy_scan.OUT
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    row = next(x for x in doc["items"] if x["name"] == "ORD001")
+    row.update({"business": "受注登録", "decision": "移す", "note": "夜間に回る"})
+    doc["survey"] = [{"item": "有識者", "content": "担当は 1 人"}]
+    path.write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
+    (src / "cbl/OLDRPT.cbl").unlink()
+    (src / "cbl/TAXCALC.cbl").write_text("       IDENTIFICATION DIVISION.\n       PROGRAM-ID. TAXCALC.\n", encoding="utf-8")
+    assert legacy_scan.main(["--root", str(root), "--source", str(src), "--write"]) == 0
+    assert "今回の一式に無い行が 1 件" in capsys.readouterr().out
+    after = yaml.safe_load(path.read_text(encoding="utf-8"))
+    r = by_name(after["items"])
+    assert r["ORD001"]["id"] == row["id"] and (r["ORD001"]["business"], r["ORD001"]["note"]) == ("受注登録", "夜間に回る")
+    assert r["TAXCALC"]["missing"] is False and r["TAXCALC"]["file"] == "cbl/TAXCALC.cbl" and "OLDRPT" in r   # 行は消さない
+    assert after["survey"] == doc["survey"]
+    text = path.read_text(encoding="utf-8")
+    assert "COMPUTE" not in text and "PIC " not in text and not [t for _, t in legacy.walk(after) if legacy.looks_like_code(t)]
+
+
+def test_一式が案件のリポジトリの中なら止める(tmp_path, capsys):
+    root, _ = project(tmp_path)
+    shutil.copytree(SAMPLE, root / "legacy")
+    assert legacy_scan.main(["--root", str(root), "--source", str(root / "legacy"), "--write"]) == 1
+    assert "リポジトリの中" in capsys.readouterr().err and not (root / legacy_scan.OUT).exists()

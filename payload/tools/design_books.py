@@ -30,6 +30,7 @@ import doc_layout as DL
 import doc_map
 import doc_style as ST
 import func_design as FD
+import mig_books as MIG
 import tailor
 import people
 
@@ -155,7 +156,7 @@ class Model:
             if isinstance(d, dict):
                 self.y.setdefault(p.stem, d)
                 self.paths.setdefault(p.stem, p.relative_to(root).as_posix())
-        for stem in ("functional-requirements", "business-requirements", "stakeholders", "glossary", "data-model"):
+        for stem in ("functional-requirements", "business-requirements", "stakeholders", "glossary", "data-model", *MIG.REQ_STEMS):
             for p in sorted((root / "docs/01-requirements").rglob(f"{stem}.yaml")) if (root / "docs/01-requirements").is_dir() else []:
                 d = self._yaml(p)
                 if isinstance(d, dict):
@@ -583,6 +584,7 @@ VIEW_SOURCES = {
     "each:migration_tools": (("migration-design", "migration-tools", "migration-mapping"), ()),
     "each:entities": (("crud", "functions"), ("entities",)), "each:units": (("functions", "modules"), ("units", "rules", "entities", "openapi")),
 }
+VIEW_SOURCES.update(MIG.VIEW_SOURCES)   # 現行の引き継ぎの章（tools/mig_books.py）
 
 
 def parse_feature(text: str, rel: str) -> list[dict]:
@@ -639,6 +641,8 @@ def _fk(a: dict) -> tuple[str, str]:
 
 def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[list], str]:
     """(列 [(見出し, Excel の幅, 種類 text/id/short/link/mark)], 行, 表の後ろの注記)。行が無ければ空の並び。"""
+    if view.startswith("legacy_"):
+        return MIG.view_rows(m, view)
     note = ""
     if view == "functions":
         cols = [("No.", 5, "short"), ("機能", 24, "text"), ("業務", 16, "link"), ("処理の概要", 46, "text"), ("使う画面", 24, "text"),

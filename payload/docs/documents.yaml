@@ -1045,22 +1045,26 @@ documents:
     file_name: 現行資産一覧
     stage: 要件定義
     formats: [xlsx, html]
+    xlsx: design   # tools/mig_books.py の表（章の view）
     template: 自前の様式（原本は docs/01-requirements/00-input/legacy-assets.yaml。ソースの本文は写さない）
     parts:
       - part: "1"
         name: プログラム一覧
+        view: legacy_assets
         lead: "現行の資産を 1 行ずつ示す。種類・業務・行数・呼ぶ先と呼ばれる元・使っていない印と足りない印・移すかどうかを確かめる。"
         expects: [docs/01-requirements/00-input/legacy-assets.yaml]
         figures: []
         no_figure: "資産を 1 行ずつ並べる一覧。呼び出しの関係は呼ぶ先の列で追う"
       - part: "2"
         name: 現行システムの調査
+        view: legacy_survey
         lead: "資産のほかに分かったこと（有識者・文書の有無・処理方式・非機能・保守の状況）を、根拠と聞いた相手つきで示す。"
         expects: [docs/01-requirements/00-input/legacy-assets.yaml]
         figures: []
         no_figure: "調査の項目と内容の一覧"
       - part: "3"
         name: 現行データの調査
+        view: legacy_data
         lead: "現行のファイルと表のレイアウト・件数・文字コード・保持の期間を示す。"
         expects: [docs/01-requirements/00-input/legacy-assets.yaml]
         figures: []

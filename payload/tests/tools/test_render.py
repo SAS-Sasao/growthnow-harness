@@ -534,3 +534,26 @@ def test_マイグレの文書は一覧に行が出て_作らない理由が残�
     assert rows["DOC-R14"]["作成の要否"] == "作成しない" and rows["DOC-R14"]["理由"] == "マイグレのまとまりが無い"
     assert rows["DOC-D06"]["作成の要否"] == rows["DOC-T11"]["作成の要否"] == "作成する"
     assert not list(out.rglob("DOC-R14_*"))
+
+
+def test_現行資産一覧を_Excel_と_HTML_で出す(tmp_path):
+    root = make(tmp_path, {
+        "docs/01-requirements/00-input/legacy-assets.yaml": """
+            meta: {title: 現行資産一覧}
+            items:
+              - {id: LA-001, name: ORD001, type: プログラム, lines: 33, calls: [ORD002, TAXCALC], called_by: [ORDJ01], business: 受注登録, decision: 移す}
+              - {id: LA-002, name: TAXCALC, type: プログラム, lines: 0, missing: true, called_by: [ORD001], business: unknown, decision: 未定}
+            survey:
+              - {item: 有識者, content: 受注の処理は 1 人が分かる, basis: [聞き取り 2026-12-22], asked: 客先担当A}
+        """})
+    out = root / "deliverables"
+    res = render.render(root, out)
+    assert not res["errors"], res["errors"]
+    page = one(out, "DOC-R14", "html").read_text(encoding="utf-8")
+    assert "ORD001" in page and "一式に無い（足りない）" in page and "足りない資産が 1 件ある" in page and "客先担当A" in page
+    from openpyxl import load_workbook
+    wb = load_workbook(one(out, "DOC-R14", "xlsx"))
+    assert [s for s in wb.sheetnames if "." in s] == ["1.プログラム一覧", "2.現行システムの調査", "3.現行データの調査"], wb.sheetnames
+    ws = wb["1.プログラム一覧"]
+    assert [c.value for c in ws[4]][:3] == ["資産の名前", "種類", "業務"] and ws.cell(5, 1).value == "ORD001"
+    assert render.check(root, out) == []

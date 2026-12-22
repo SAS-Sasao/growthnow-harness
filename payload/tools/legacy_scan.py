@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""legacy_scan — 現行資産の一式を数え、現行資産一覧（DOC-R14）の原本を作る。AI を使わない。
+
+  python tools/legacy_scan.py --source 現行資産のパス            # 数えた結果を表示するだけ
+  python tools/legacy_scan.py --source 現行資産のパス --write    # docs/01-requirements/00-input/legacy-assets.yaml に書く
+
+- 資産の種類（プログラム・JCL・画面・コピー句・DDL・データ・文書・その他）・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS の
+  LINK・XCTL・MAP、JCL の EXEC PGM・PROC）・どこからも呼ばれない資産の印・呼ばれているのに一式に無い資産の行を出す
+- 人と担当が書いた項目（業務の名前・移す／移さない・理由・備考）は、作り直しても残す。行は消さない
+- ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）
+- 呼び先は名前で追うので、変数で呼ぶ CALL（動的な呼び出し）は追えない。その資産には備考に印を付ける
+- 終わりの値: 0 = 作った / 1 = 一式のパスが使えない（tools/mig_entry.py と同じ確かめ）
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import pathlib
+import re
+import sys
+
+import yaml
+
+import mig_entry
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = "docs/01-requirements/00-input/legacy-assets.yaml"
+
+EXT_TYPES = {
+    ".cbl": "プログラム", ".cob": "プログラム", ".pli": "プログラム", ".rpg": "プログラム", ".rpgle": "プログラム", ".vb": "プログラム",
+    ".java": "プログラム", ".c": "プログラム", ".cs": "プログラム", ".asm": "プログラム",
+    ".cpy": "コピー句", ".copy": "コピー句",
+    ".jcl": "JCL", ".prc": "JCL", ".proc": "JCL",
+    ".bms": "画面", ".dds": "画面", ".map": "画面", ".mfs": "画面",
+    ".ddl": "DDL", ".sql": "DDL",
+    ".dat": "データ", ".csv": "データ",
+    ".md": "文書", ".txt": "文書", ".pdf": "文書", ".doc": "文書", ".docx": "文書", ".xls": "文書", ".xlsx": "文書",
+}
+# 呼び出し先が無くても「足りない」にしない、システムのユーティリティ
+UTILITIES = {"IEFBR14", "IEBGENER", "IEBCOPY", "IDCAMS", "SORT", "ICEMAN", "DFSORT", "SYNCSORT", "IKJEFT01", "IKJEFT1A", "IKJEFT1B",
+             "ADRDSSU", "IEBCOMPR", "IEBUPDTE", "DSNTIAD", "DSNUTILB", "FTP"}
+# 呼び出し先が無くても「足りない」にしない、言語・オンラインの側が用意する名前（CICS・DB2 の共通の取り込み）
+BUILTINS = {"SQLCA", "SQLDA", "DFHAID", "DFHBMSCA", "CBLTDLI", "CEEDAYS", "CEE3ABD", "CEESECS", "ILBOABN0"}
+HUMAN_KEYS = ("business", "decision", "reason", "note")
+
+
+def read_text(p: pathlib.Path) -> str:
+    raw = p.read_bytes()
+    for enc in ("utf-8", "cp932"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            pass
+    return raw.decode("latin-1")
+
+
+def kind_of(p: pathlib.Path, text: str) -> str:
+    t = EXT_TYPES.get(p.suffix.lower())
+    if t:
+        return t
+    head = text[:4000]
+    if re.search(r"IDENTIFICATION\s+DIVISION|PROGRAM-ID\.", head, re.I):
+        return "プログラム"
+    if re.search(r"(?m)^//\S+\s+JOB\b", head):
+        return "JCL"
+    if re.search(r"\bCREATE\s+(TABLE|VIEW|INDEX)\b", head, re.I):
+        return "DDL"
+    return "その他"
+
+
+def code_lines(text: str, kind: str) -> list[str]:
+    """呼び出しを探す行（注記の行を除く）。固定の欄の COBOL は 7 桁目の * と /、JCL は //* が注記。"""
+    out = []
+    for ln in text.splitlines():
+        if kind == "JCL":
+            if ln.startswith("//*"):
+                continue
+        elif len(ln) > 6 and ln[6] in "*/" and (ln[:6].strip() == "" or ln[:6].strip().isdigit()):
+            continue
+        elif ln.lstrip().startswith("*>") or ln.lstrip().startswith("*"):
+            continue
+        out.append(ln)
+    return out
+
+
+def refs(text: str, kind: str) -> tuple[list[tuple[str, str]], bool]:
+    """([(呼び先の名前, 呼び先の種類)], 動的な呼び出しがあるか)。名前は大文字にそろえる。"""
+    lines = code_lines(text, kind)
+    body = "\n".join(lines)
+    found: list[tuple[str, str]] = []
+    dynamic = False
+    if kind == "JCL":
+        for ln in lines:
+            m = re.match(r"^//\S*\s+EXEC\s+(.*)$", ln)
+            if not m:
+                continue
+            rest = m.group(1)
+            pgm = re.match(r"PGM=([A-Z0-9#@$]+)", rest, re.I)
+            if pgm:
+                found.append((pgm.group(1).upper(), "プログラム"))
+                continue
+            proc = re.match(r"(?:PROC=)?([A-Z#@$][A-Z0-9#@$]*)", rest, re.I)
+            if proc and "=" not in proc.group(1):
+                found.append((proc.group(1).upper(), "JCL"))
+    elif kind in ("プログラム", "コピー句"):
+        for m in re.finditer(r"\bCALL\s+(?:(['\"])([A-Z0-9#@$_-]+)\1|([A-Z][A-Z0-9-]*))", body, re.I):
+            if m.group(2):
+                found.append((m.group(2).upper(), "プログラム"))
+            else:
+                dynamic = True
+        for m in re.finditer(r"\bCOPY\s+(['\"]?)([A-Z0-9#@$_-]+)\1", body, re.I):
+            found.append((m.group(2).upper(), "コピー句"))
+        for m in re.finditer(r"EXEC\s+SQL\s+INCLUDE\s+([A-Z0-9#@$_-]+)", body, re.I):
+            found.append((m.group(1).upper(), "コピー句"))
+        for m in re.finditer(r"EXEC\s+CICS\s+(?:LINK|XCTL)\b(.*?)END-EXEC", body, re.I | re.S):
+            p = re.search(r"PROGRAM\s*\(\s*(['\"])([A-Z0-9#@$_-]+)\1\s*\)", m.group(1), re.I)
+            if p:
+                found.append((p.group(2).upper(), "プログラム"))
+            else:
+                dynamic = True
+        for m in re.finditer(r"EXEC\s+CICS\s+(?:SEND|RECEIVE)\s+MAP\b(.*?)END-EXEC", body, re.I | re.S):
+            p = re.search(r"MAPSET\s*\(\s*(['\"])([A-Z0-9#@$_-]+)\1\s*\)", m.group(1), re.I) \
+                or re.search(r"MAP\s*\(\s*(['\"])([A-Z0-9#@$_-]+)\1\s*\)", m.group(0), re.I)
+            if p:
+                found.append((p.group(2).upper(), "画面"))
+    return list(dict.fromkeys(found)), dynamic
+
+
+def name_of(p: pathlib.Path, text: str, kind: str) -> str:
+    if kind == "プログラム":
+        m = re.search(r"PROGRAM-ID\.\s*['\"]?([A-Z0-9#@$_-]+)", "\n".join(code_lines(text, kind)), re.I)
+        if m:
+            return m.group(1).upper()
+    return p.stem.upper()
+
+
+def scan(source: pathlib.Path) -> list[dict]:
+    """一式を読んで資産の行を作る（呼び元・使っていない印・足りない資産の行を含む）。行の順は、パスの順の後に足りない資産。"""
+    source = pathlib.Path(source)
+    rows = []
+    for p in sorted(x for x in source.rglob("*") if x.is_file() and not any(part.startswith(".") for part in x.relative_to(source).parts)):
+        rel = p.relative_to(source).as_posix()
+        binary = b"\0" in p.read_bytes()[:4096]
+        text = "" if binary else read_text(p)
+        kind = kind_of(p, text)
+        calls, dynamic = refs(text, kind)
+        notes = []
+        if dynamic:
+            notes.append("変数で呼ぶ呼び出しがあり、呼び先の一覧は足りないことがある")
+        if binary:
+            notes.append("文字として読めないので、行数と呼び先を数えていない")
+        rows.append({"name": name_of(p, text, kind) if not binary else p.stem.upper(), "type": kind, "file": rel,
+                     "lines": len(text.splitlines()), "_calls": calls, "auto_note": "。".join(notes),
+                     "online": bool(re.search(r"EXEC\s+CICS", text, re.I))})
+    by_key: dict[tuple[str, str], dict] = {}
+    for r in rows:
+        by_key.setdefault((r["name"], r["type"]), r)
+    missing: dict[tuple[str, str], dict] = {}
+    for r in rows:
+        for name, kind in r["_calls"]:
+            if (name, kind) in by_key:
+                continue
+            if name in UTILITIES or name in BUILTINS:
+                continue
+            missing.setdefault((name, kind), {"name": name, "type": kind, "file": "", "lines": 0, "_calls": [], "auto_note": "", "online": False,
+                                              "missing": True})
+    by_key.update(missing)
+    called: dict[tuple[str, str], list[str]] = {}
+    for r in rows:
+        for key in r["_calls"]:
+            if key in by_key:
+                called.setdefault(key, []).append(r["name"])
+    out = []
+    for r in rows + list(missing.values()):
+        key = (r["name"], r["type"])
+        called_by = sorted(set(called.get(key, [])))
+        unused = not r.get("missing") and r["type"] in ("プログラム", "コピー句", "画面") and not called_by
+        note = r["auto_note"]
+        if unused and r["online"]:
+            note = "。".join(x for x in (note, "オンライン（CICS）のプログラムは、取引から起こされることがある") if x)
+        out.append({"name": r["name"], "type": r["type"], "file": r["file"], "lines": r["lines"],
+                    "calls": sorted({n for n, _ in r["_calls"]}), "called_by": called_by,
+                    "unused": unused, "missing": bool(r.get("missing")), "auto_note": note})
+    return out
+
+
+def merge(old: dict, found: list[dict]) -> tuple[dict, list[str]]:
+    """前の原本に数えた結果を重ねる。人が書いた項目と ID は残す。(原本, 今回の一式に無い行の ID)。行は消さない。"""
+    old = old if isinstance(old, dict) else {}
+    items = [x for x in old.get("items") or [] if isinstance(x, dict)]
+    by_key = {(str(x.get("name") or "").upper(), str(x.get("type") or "")): x for x in items}
+    used = [int(m.group(1)) for x in items if (m := re.fullmatch(r"LA-(\d+)", str(x.get("id") or "")))]
+    seq = max(used, default=0)
+    seen: set[int] = set()
+    out = list(items)
+    for f in found:
+        row = by_key.get((f["name"], f["type"]))
+        if row is None:
+            seq += 1
+            row = {"id": f"LA-{seq:03d}", "name": f["name"], "type": f["type"], "business": "", "decision": "未定", "reason": "", "note": ""}
+            out.append(row)
+        seen.add(id(row))
+        row.update({k: f[k] for k in ("file", "lines", "calls", "called_by", "unused", "missing", "auto_note")})
+    gone = [str(x.get("id")) for x in items if id(x) not in seen and str(x.get("status") or "") != "削除"]
+    doc = {"meta": old.get("meta") or {"title": "現行資産一覧"}, "items": out,
+           "survey": old.get("survey") or [], "data": old.get("data") or []}
+    doc.update({k: v for k, v in old.items() if k not in doc})
+    return doc, gone
+
+
+HEADER = """# 現行資産一覧（DOC-R14）の原本。items の file・lines・calls・called_by・unused・missing・auto_note は
+# tools/legacy_scan.py が書き直す。業務の名前（business。分からなければ unknown）・移す／移さない（decision）・理由・備考は人と担当が書く。
+# ソースの本文は写さない
+"""
+
+
+def dump(doc: dict) -> str:
+    return HEADER + yaml.safe_dump(doc, allow_unicode=True, sort_keys=False, width=1000)
+
+
+def summary(found: list[dict]) -> str:
+    by: dict[str, list[int]] = {}
+    for f in found:
+        if not f["missing"]:
+            c = by.setdefault(f["type"], [0, 0])
+            c[0] += 1
+            c[1] += f["lines"]
+    out = [f"- {k}: {n} 件・{ln} 行" for k, (n, ln) in sorted(by.items())]
+    miss = [f["name"] for f in found if f["missing"]]
+    unused = [f["name"] for f in found if f["unused"]]
+    out.append(f"- 足りない資産（呼ばれているのに一式に無い）: {len(miss)} 件 {' '.join(miss)}".rstrip())
+    out.append(f"- どこからも呼ばれない資産: {len(unused)} 件 {' '.join(unused)}".rstrip())
+    return "\n".join(out)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", default=str(ROOT))
+    ap.add_argument("--source", required=True, help="現行資産を置いたディレクトリ（案件のリポジトリの外）")
+    ap.add_argument("--write", action="store_true", help=f"{OUT} に書く")
+    a = ap.parse_args(argv)
+    root = pathlib.Path(a.root)
+    why = [w for w in mig_entry.check(root, a.source)[0] if "現行資産のパス" in w]   # 種別の確かめは mig_entry で行う
+    if why:
+        for w in why:
+            print(f"legacy_scan: {w}", file=sys.stderr)
+        return 1
+    found = scan(pathlib.Path(a.source).expanduser())
+    print("legacy_scan: 数えた結果")
+    print(summary(found))
+    if not a.write:
+        print("（--write を付けると原本に書く）")
+        return 0
+    path = root / OUT
+    old = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    doc, gone = merge(old or {}, found)
+    doc["meta"]["scanned_on"] = datetime.date.today().isoformat()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dump(doc), encoding="utf-8")
+    print(f"legacy_scan: {OUT} に {len(doc['items'])} 行を書いた")
+    if gone:
+        print(f"legacy_scan: 今回の一式に無い行が {len(gone)} 件ある（消していない）: {' '.join(gone)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

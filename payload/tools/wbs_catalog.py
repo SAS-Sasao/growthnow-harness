@@ -23,8 +23,10 @@ import wbs_plan as WP
 import wbs_sheet
 
 FROM = WP.FROM_CATALOG
-REQ, MIG = "要件定義", "移行"
-PREFIX = {**WP.PREFIX, REQ: "req"}
+REQ, MIG, PM = "要件定義", "移行", "PJ管理"
+PREFIX = {**WP.PREFIX, REQ: "req", PM: "pm"}
+PM_PHASE = ("プロジェクト管理", "PJ 管理", "PJ管理")   # 大日程の PJ 管理のフェーズの名前
+PM_ROLE = ("PJ 管理", "PJ管理", "プロジェクト管理", "PM")   # 体制の役割の言葉（先に当たった行）
 KIND_OF_STAGE = {"要件定義": REQ, "設計": "基本設計", "テスト": "基本設計"}   # 目録の wbs_phase が勝つ
 MAX_ROWS = wbs_sheet.MAX_DOC_ROWS
 ARCH = f"{subsystems.DEF_DIR}/{subsystems.DEF_FILE}"
@@ -36,11 +38,13 @@ class Error(Exception):
 
 
 def phases(plan: dict) -> dict[str, dict]:
-    """工程 → {phase, start, end}。設計以降は wbs_plan と同じ。要件定義は大日程の「要件」を含むフェーズ。"""
+    """工程 → {phase, start, end}。設計以降は wbs_plan と同じ。要件定義は大日程の「要件」を含むフェーズ、PJ 管理は PJ 管理のフェーズ。"""
     out = dict(WP.phase_kinds(plan))
     for no, name, start, end in wbs_sheet.phases_of(plan):
         if "要件" in name:
             out.setdefault(REQ, {"phase": no, "name": name, "start": start, "end": end})
+        if any(w in name for w in PM_PHASE):
+            out.setdefault(PM, {"phase": no, "name": name, "start": start, "end": end})
     return out
 
 
@@ -108,6 +112,16 @@ def team_by_words(plan: dict, words) -> tuple[object, str]:
     return (ids[0] if len(ids) == 1 else ids) if ids else "", person
 
 
+def pm_team(plan: dict) -> tuple[object, str]:
+    """PJ 管理の担当: 体制の役割に PJ 管理・PM を含む先の行の who と person（チームの行でなくてよい）。"""
+    for r in plan.get("team") or []:
+        if isinstance(r, dict) and any(w in s(r.get("role")) for w in PM_ROLE):
+            who = r.get("who")
+            ids = [s(x) for x in (who if isinstance(who, list) else [who]) if s(x)]
+            return (ids[0] if len(ids) == 1 else ids) if ids else "", s(r.get("person"))
+    return "", ""
+
+
 def proposals(root: pathlib.Path, plan: dict, catalog: dict) -> tuple[list[dict], dict]:
     """行の案と、使う L6 の比。"""
     root = pathlib.Path(root)
@@ -123,9 +137,9 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict) -> tuple[list[dict]
         ph = pk.get(kind) or {"phase": kind, "start": None, "end": None}
         by, person = team_by_words(plan, teams)
         if not by:
-            by, person = WP.team_of(plan, kind)
+            by, person = pm_team(plan) if kind == PM else WP.team_of(plan, kind)
         if steps is None:
-            if kind in (REQ, MIG):
+            if kind in (REQ, MIG, PM):
                 steps = default_steps
             else:
                 steps, split = WP.kind_steps(plan, kind)
@@ -142,7 +156,7 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict) -> tuple[list[dict]
         did, name = s(d.get("id")), s(d.get("name"))
         kind = s(d.get("wbs_phase")) or KIND_OF_STAGE.get(s(d.get("stage")), REQ)
         area = "インフラ" if did.startswith("DOC-I") else "共通" if did.startswith("DOC-P") else "アプリ"
-        scope = MIG if kind == MIG else "共通"
+        scope = MIG if kind == MIG else "PJ 管理" if kind == PM else "共通"
         show = tailor.info(d).get("show", "")
         teams = d.get("wbs_team")
         if d.get("wbs_key"):   # 目録にまだ無い文書は名前だけの行

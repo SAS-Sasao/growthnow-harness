@@ -30,7 +30,7 @@
 # - formerly: 前の ID。原本の meta.renders_to が前の ID を指していても、この文書として読む（spec_check の M4 が書き換えを促す）
 # - pages: Pages に出すかの既定（出す / 出さない。書かなければ出す）。案件のテーラリング（docs/00-project/tailoring.yaml）の値があればそれが勝つ。
 #   出さない文書はファイル名を _ で始め、tools/build_pages.py が除く（成果物一覧と関連の図には出す）。audience: 社内 の文書は「出さない」で固定する。
-# - wbs_phase: WBS（wbs_plan.py from-catalog）で置く工程（要件定義 / 基本設計 / 詳細設計 / 移行）。書かなければ stage から（設計・テストは基本設計）
+# - wbs_phase: WBS（wbs_plan.py from-catalog）で置く工程（要件定義 / 基本設計 / 詳細設計 / 移行 / PJ管理。PJ管理は工程をまたぐ PJ 管理の文書で、大日程の PJ 管理のフェーズに置く）。書かなければ stage から（設計・テストは基本設計）
 # - wbs_rows: WBS の行を章の範囲で分ける並び（目次の自然な区切りがある要件定義の文書だけに書く。上限 3。書かなければ 1 行）。案件は plan.yaml の wbs.doc_rows で変える
 # - wbs_team: WBS の行の担当のチーム（plan.yaml の team の役割に含む言葉の並び。定義 1.2 の作るチーム）。書かなければ工程のチーム
 #   提案書（DOC-P04）は出さない（templates/standards/tailoring-defaults.yaml）
@@ -1631,6 +1631,7 @@ documents:
     phase: 横断
     file_name: フェーズ完了台帳
     stage: 要件定義
+    wbs_phase: PJ管理
     formats: [xlsx, html]
     template: 仮の様式（1 行 1 フェーズの台帳と、1 行 1 条件の表）
     xlsx: phases   # tools/phase_close.py

@@ -452,9 +452,9 @@ def test_残りは工程ごとに出し_ほかの工程の超過と相殺しな�
     assert any("要件定義の SE 30 人日（算出 0）" in w for w in res["warnings"])
 
 
-def test_役割不明の担当者の_effort_は知らせて残りから引かない():
+def test_役割不明の担当者の_effort_は知らせて_SE_に数え_SE_の残りから引く():
     est = _est(scope_basis={"sizes": [{"unit": "画面", "count": 4}]})
     res = estimate.by_person(est, _part(12, person="SH-09"))
     rows = {r["person"]: r for r in res["rows"]}
-    assert rows["未割当（SE）"]["days"] == 30 and rows["SH-09"]["unknown_role"] and res["days"] == 45
-    assert any("役割不明" in w and "SH-09" in w for w in res["warnings"]) and "役割不明（SE の単価）" in estimate.show_by_person(res)
+    assert rows["未割当（SE）"]["days"] == 18 and rows["SH-09"]["unknown_role"] and res["days"] == res["calc"]["days"] == 33
+    assert any("役割の分からない担当者 12 人日を SE として数えた" in w and "SH-09" in w for w in res["warnings"]) and "役割不明（SE の単価）" in estimate.show_by_person(res)

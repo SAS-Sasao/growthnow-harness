@@ -199,3 +199,13 @@ def test_要件定義でない文書の_wbs_rows_は使わず知らせる(tmp_pa
     assert any("DOC-P01" in x for x in C.stray_rows(cat))
     assert [r["key"] for r in C.proposals(root, _plan(root), cat)[0] if "DOC-P01" in r["key"]] == ["req:DOC-P01"]
     assert C.stray_rows(_cat(root)) == []
+
+
+def test_フェーズ完了台帳は要件定義でなく_PJ_管理の_1_行(tmp_path):
+    root = _root(tmp_path)
+    plan = _plan(root)
+    plan["schedule"] = [*plan["schedule"], {"wbs": "9", "label": "プロジェクト管理", "start": "2027-03-01", "end": "2028-03-31"}]
+    plan["team"] = [{"role": "開発側の PM", "who": "SH-01"}]
+    rows = [r for r in C.proposals(root, plan, _cat(root))[0] if "DOC-P16" in r["key"]]
+    assert len(rows) == 1 and rows[0]["key"] == "pm:DOC-P16"
+    assert (rows[0]["phase"], rows[0]["area"], rows[0]["scope"], rows[0]["by"]) == ("9", "共通", "PJ 管理", "SH-01")

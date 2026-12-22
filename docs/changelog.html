@@ -395,7 +395,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h3 id="s-WBS-の-L5-の行を目録から起こす-wbs_plan-py-from-catalog">WBS の L5 の行を目録から起こす（<code class="nw">wbs_plan.py from-catalog</code>）</h3>
 <ul>
 <li>テーラリングで作る文書ごとに 1 行。要件定義の文書だけ、目次の自然な区切り（目録の <code class="nw">wbs_rows</code>。今は業務要件定義書とシステム要件定義書）で章の範囲に分ける（上限 3 行。案件は <code class="nw">plan.yaml</code> の <code class="nw">wbs.doc_rows</code> で変える。要件定義でない文書の <code class="nw">wbs_rows</code> は使わず知らせる）。サブシステムで分かれる文書はファイルの単位（<code class="nw">SS-NN</code>）ごとに 1 行</li>
-<li>移行のフェーズの行を全種別で置く。移行手順書は目録にまだ無いので仮の key（<code class="nw">mig:P06</code>）の行にし、目録に入ったら道具が key を引き継ぐ。データ移行が有る案件は、移行の設計の文書・照合・移行リハーサルの行もつける。移行の文書の行の担当は作るチーム（移行の設計の文書は設計、移行計画書と移行手順書は要件定義とインフラ。目録の <code class="nw">wbs_team</code>）</li>
+<li>移行のフェーズの行を全種別で置く。移行手順書は目録にまだ無いので仮の key（<code class="nw">mig:P06</code>）の行にし、目録に入ったら道具が key を引き継ぐ。データ移行が有る案件は、移行の設計の文書・照合・移行リハーサルの行もつける。工程をまたぐフェーズ完了台帳は大日程の PJ 管理のフェーズの行にする。移行の文書の行の担当は作るチーム（移行の設計の文書は設計、移行計画書と移行手順書は要件定義とインフラ。目録の <code class="nw">wbs_team</code>）</li>
 <li>検査 W10（1 つの文書を章で分けた行が 3 行より多い。優先度は高）と W11（業務・サブシステムで分かれる文書の行とファイルが 1 対 1 でない）を足した</li>
 <li>既存の行は消さない・書き換えない。同じ文書の手の行・設計の行があれば足さない。設計の原本から 1 件ごとの行を作ると、実績の入っていない文書の粗い行は置き換える</li>
 <li>テーラリングで作らない作業（照合・移行リハーサル）と文書は、W8・<code class="nw">from-catalog</code>・<code class="nw">from-design</code>・<code class="nw">from-requirements</code> に効く。作業と WBS の行は <code>templates/standards/tailoring-defaults.yaml</code> の <code class="nw">activity_rows</code>（key の形）で当てる</li>
@@ -412,7 +412,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><code class="nw">estimate.py calc</code> が、WBS の行・作業の <code class="nw">effort</code>（人日）を担当者ごとに集めて出す。人ごとに全体で 1 回 0.5 人月の単位で切り上げ（契約を工程で分ける案件は <code class="nw">contracts</code> で人 × 契約）、金額は千円の単位で切り上げる</li>
 <li>担当者の無い分は役割ごとの「未割当」にまとめて知らせる。WBS に <code class="nw">effort</code> が無ければ、規模からの算出の役割ごとの人日を未割当にする。見積は止まらない</li>
-<li>表の行と合計に人日の出どころ（WBS の effort／規模の算出）を出す。<code class="nw">effort</code> の無い行があれば入っている行の割合を出し、工程と役割ごとの規模の算出の残りを未割当に足す（小さい見積を気づかず出さないように。WBS の方が多い所は 0 にして知らせる。役割の分からない担当者の分は残りから引かない）。WBS の合計が規模の算出と 30% を超えて違えば知らせる</li>
+<li>表の行と合計に人日の出どころ（WBS の effort／規模の算出）を出す。<code class="nw">effort</code> の無い行があれば入っている行の割合を出し、工程と役割ごとの規模の算出の残りを未割当に足す（小さい見積を気づかず出さないように。WBS の方が多い所は 0 にして知らせる。役割の分からない担当者の分は SE として数えて知らせる）。WBS の合計が規模の算出と 30% を超えて違えば知らせる</li>
 <li>発注元など開発側でない人は数えない。<code class="nw">members</code>（役割と単価の上書き）は社内の節で、客先向けの文書に出さない（K5 が人の単価も探す）</li>
 </ul>
 <h3 id="s-定義との小さなずれ">定義との小さなずれ</h3>

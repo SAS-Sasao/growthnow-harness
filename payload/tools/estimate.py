@@ -446,7 +446,7 @@ def by_person(est: dict, plan: dict | None = None, others: set[str] | None = Non
     """人ごとの工数と金額。{rows: [{person, contract, role, days, months, rate, amount, source}], days, months, amount, source,
     wbs_days, rest_days, calc: {days, amount}, coverage, warnings}。others は開発側でない人（発注元など）の ID。
     effort が一部の行にしか無いときは、契約・工程・役割ごとの「規模の算出の人日 − WBS の effort」の正の残りを未割当に足す（小さい
-    見積を気づかず出さないように。工程をまたいで相殺しない）。役割の分からない担当者の effort は残りから引かない。"""
+    見積を気づかず出さないように。工程をまたいで相殺しない）。役割の分からない担当者の effort は SE として数え、SE の残りから引く。"""
     import wbs_sheet as WS
     plan = plan if isinstance(plan, dict) else {}
     names = {no: name for no, name, _, _ in WS.phases_of(plan)}   # 大日程の番号 → 名前（label か task）
@@ -462,22 +462,23 @@ def by_person(est: dict, plan: dict | None = None, others: set[str] | None = Non
     source = "wbs"
     others = others or set()
     unlisted: set[str] = set()
+    unknown_days = 0.0   # 役割の分からない担当者の人日（SE として数える）
     if efforts:
         for e in efforts:
             who = assignee(e["lf"], e["item"], roles, set(mem), others)
             slot = re.fullmatch("(" + "|".join(map(re.escape, roles)) + r")(\d+)", who)
             role = e["role"] or (str(mem[who].get("role") or "") if who in mem else "") or (slot[1] if slot else "") or DEFAULT_ROLE
             contract = contract_of(est, e["phase"], names)
-            if who and not slot and not e["role"] and not str((mem.get(who) or {}).get("role") or ""):   # 役割不明。単価は SE
+            if who and not slot and not e["role"] and not str((mem.get(who) or {}).get("role") or ""):   # 役割不明。SE に数える
                 unlisted.add(who)
-            else:
-                k = (contract, phase_of(e["phase"]), role)
-                by_wbs[k] = by_wbs.get(k, 0.0) + e["days"]
+                unknown_days += e["days"]
+            k = (contract, phase_of(e["phase"]), role)
+            by_wbs[k] = by_wbs.get(k, 0.0) + e["days"]
             key = (who or f"未割当（{role}）", contract, role)
             agg[key] = agg.get(key, 0.0) + e["days"]
         if unlisted:
-            warnings.append(f"役割不明の担当者の effort は、単価を {DEFAULT_ROLE} にし、規模の算出の残りからは引いていない（合計は多めになる。"
-                            "estimate.yaml の members に役割を書く）: " + "・".join(sorted(unlisted)))
+            warnings.append(f"役割の分からない担当者 {d1(unknown_days)} 人日を {DEFAULT_ROLE} として数えた（{'・'.join(sorted(unlisted))}）。"
+                            "役割を estimate.yaml の members に書くと正しく割り振る")
     else:   # WBS に人日が無ければ、規模からの算出の役割ごとの人日を未割当にする（見積は必ず出る）
         source = "calc"
         for r in res["rows"]:

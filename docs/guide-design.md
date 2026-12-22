@@ -17,6 +17,26 @@
 - テストの点検（要件と設計の部品が、どのテストで確かめられるかの抜け）を機械で見る
 - 承認（`spec-release`、タグ `spec/vN`）で仕様書を凍結する。feature ごとの部分の凍結もできる
 
+## PM が見る要点
+
+| 見る点 | 内容 |
+|---|---|
+| いつ回すか | 要件定義が一通りできた後（`/pj --until design`）。回答・議事録が来たら改訂 |
+| 次へ進む条件 | `spec_check --release spec` が通り、人が承認して仕様書を凍結する（タグ `spec/vN`） |
+| PM が判断する所 | 0.85 未満で残った観点・設計の未決・凍結の範囲（全部か feature ごとか）・WBS の行の削除と移動 |
+
+## 担当者の早見表
+
+| やりたいこと | コマンド・操作 | この頁の節 |
+|---|---|---|
+| 設計を回す | `/pj --until design` | [設計](#s-設計) |
+| テストの抜けを確かめる | `uv run python tools/test_trace.py --gaps` | [設計](#s-設計) |
+| 仕様書を凍結する | `gh workflow run spec-release -f version=1` | [設計](#s-設計) |
+| 一部の feature だけ凍結する | 上に `-f features="order shipment"` を足す | [設計](#s-設計) |
+| 回答・議事録を受けて直す | `/pj --mode 改訂 --input {ファイル}` | [2 回目以降（改訂）](#s-2-回目以降-改訂) |
+| 影響の範囲を調べる | `uv run python tools/impact.py --ids FN-012` | [2 回目以降（改訂）](#s-2-回目以降-改訂) |
+| 特定の成果物の見た目を直す | `/doc-talk DOC-D01` | [要件定義チームの「文書の壁打ち」](./guide-req.md#s-文書の壁打ち-doc-talk) |
+
 ## チームの構成図
 
 入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 12・Skill 9・hooks 9・道具 16。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。

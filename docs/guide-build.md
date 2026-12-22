@@ -16,6 +16,25 @@
 - デプロイのモード（`local` 既定・`poc`・`aws`）を選んで、受入のエビデンスを出す
 - 要件定義の途中で画面の動きを見せたいとき、一部の機能だけ先に作る（PoC）
 
+## PM が見る要点
+
+| 見る点 | 内容 |
+|---|---|
+| いつ回すか | 仕様書の凍結（`spec/vN`）の後、feature ごと。PoC は要件定義の途中でも回せる |
+| 次へ進む条件 | ループの PR がそろう（テストが通る・レビュー 3 観点が 0.85 以上・エビデンス）。人が PR を承認する |
+| PM が判断する所 | デプロイのモード（`local`・`poc`・`aws`）・`loop:blocked` の対処・テストや検査の緩和（人だけ）・`production` の承認・PoC のコードを本体に使うか |
+
+## 担当者の早見表
+
+| やりたいこと | コマンド・操作 | この頁の節 |
+|---|---|---|
+| 特定の機能を実装・テストする | Issue にラベル `loop:run` | [実装](#s-実装) |
+| 手元でループを回す | `/build-loop {Issue 番号}` | [実装](#s-実装) |
+| 開発の環境を用意する | `/env-setup` | [入口のコマンド](#s-入口のコマンド) |
+| デプロイの用意を確かめる | `uv run python tools/deploy_gate.py check --target aws` | [実装](#s-実装) |
+| デプロイする | `gh workflow run deploy -f target=poc` | [実装](#s-実装) |
+| 一部の機能だけ先に作る | `/pj` の入口で「PoC」か `/poc` | [PoC](#s-PoC) |
+
 ## チームの構成図
 
 入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 9・Skill 6・hooks 7・道具 5。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。

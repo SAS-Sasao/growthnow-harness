@@ -1,0 +1,22 @@
+# テーラリングの初期値の表。tools/tailor.py が読む（docs/00-project/tailoring.yaml を作るときと、行の無い文書の値）。
+# 行を足すだけで増やせる。上から順に当て、後の行が勝つ。どの行にも当たらない文書は base の値（目録で社内向けの文書の顧客提示は内部管理）。
+#
+# - docs / activities: 対象の文書の ID / 文書でない作業の名前（activities の一覧にあるもの）
+# - when: この条件のときだけ当てる（data_migration: 有 / 無、kind: [スクラッチ, マイグレ, 混在, 未定]）。書かなければいつも
+# - create: 作成する / 作成しない / ほかで代える。only: その文書で作る節（目録の章の sections）。pages: 出す / 出さない
+base: {create: 作成する, show: 顧客提示}
+activities: [データの照合, 移行リハーサル]   # 文書を持たない移行の作業（WBS の行）
+rules:
+  - {docs: [DOC-P06], create: 作成する}                     # 移行手順書は、種別にもデータ移行の有無にも関わらず作る
+  - {docs: [DOC-P04], pages: 出さない}                      # 提案書は提出の前に外に見せない
+  - {when: {data_migration: 無}, docs: [DOC-D04, DOC-D10, DOC-D27, DOC-P07], create: 作成しない, reason: データ移行が無い}
+  - {when: {data_migration: 無}, activities: [データの照合, 移行リハーサル], create: 作成しない, reason: データ移行が無い}
+  # parts: only で節を絞ったときに替える章の名前と冒頭の文（章の番号ごと）
+  - when: {data_migration: 無}
+    docs: [DOC-P03]
+    only: [cutover, fallback]
+    reason: データ移行が無いので切り替えと切り戻しの節だけ
+    parts:
+      "3":
+        name: 切り替え・切り戻し
+        lead: "切り替えの当日のタイムラインと判断の時刻、うまく行かないときに戻す条件と手順を示す。図で時刻の順と判断の時刻をつかみ、表で段ごとの担当と基準を確かめる。"

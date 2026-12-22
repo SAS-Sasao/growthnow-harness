@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-5-0-の詳細">0.5.0 の詳細</a></li>
 <li><a href="#s-0-4-18-の詳細">0.4.18 の詳細</a></li>
 <li><a href="#s-0-4-17-の詳細">0.4.17 の詳細</a></li>
 <li><a href="#s-0-4-16-の詳細">0.4.16 の詳細</a></li>
@@ -222,6 +223,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.5.0</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">PJ 管理の土台を足した。案件種別・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の持ち方と検査（Q1〜Q3）・テーラリングの原本と道具・テーラリングの生成と検査と WBS（W8）への反映（下の「0.5.0 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.4.18</td>
 <td data-label="日付">2026-12-23</td>
@@ -369,6 +376,46 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-5-0-の詳細">0.5.0 の詳細</h2>
+<p>PJ 管理チームの実装の最初の版である（定義は PJ 管理の定義書。案件種別の判定とデータ移行の印は 2026-12-22 の決定）。</p>
+<h3 id="s-案件種別-scopes-data_migration">案件種別・scopes・data_migration</h3>
+<ul>
+<li><code class="nw">project.yaml</code> の <code class="nw">project_type</code> は 2 値（<code class="nw">standard</code> / <code class="nw">migration</code>）のまま。混在は <code class="nw">migration</code> にして、まとまりごとの <code class="nw">scopes</code>（<code class="nw">area</code>・<code class="nw">type</code>・<code class="nw">method</code>・<code class="nw">data_migration</code>・<code class="nw">basis</code>）を書く。<code class="nw">data_migration</code>（有 / 無。既定は有）は種別とは別の印である。どちらも書かない案件は今までどおり（有・混在でない）</li>
+<li>種別（スクラッチ・マイグレ・混在・未定）は持たず、<code class="nw">project_type</code> と <code class="nw">scopes</code> から導く（<code class="nw">tools/case_type.py</code>）</li>
+<li><code class="nw">spec_check</code> に Q1〜Q3 を足した。<code class="nw">project_type</code>・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の語と食い違い（無なのに移行計画にデータのまとまりがあるものを含む）は高、<code class="nw">scopes</code> の根拠の欠けと、データ移行を無にした理由が決定の記録に無いことは中。<code class="nw">project_type</code> が空（未定のまま）は情報（低）。理由は、決定の記録に「データ移行は無し」と読める文があるかで見る（中身が理由になっているかは人が見る）</li>
+<li>セッションの始まりの表示に、種別とデータ移行の印を出す</li>
+<li>案件の <code class="nw">project.yaml</code> は雛形（同期で上書きしない）のため、項目を足すのは案件の側でする</li>
+</ul>
+<h3 id="s-テーラリングの原本と道具">テーラリングの原本と道具</h3>
+<ul>
+<li><code>docs/00-project/tailoring.yaml</code>（作成の要否・顧客提示・Pages・理由・決めた日）と <code class="nw">tools/tailor.py</code>（<code class="nw">init</code>・<code class="nw">show</code>・<code class="nw">set</code>）を足した。<code class="nw">init</code> の行は <code class="nw">auto: true</code>（初期値の写し。読むたびに今の初期値で扱う）で、<code class="nw">set</code> は変えた列だけを残す。初期値の表は <code>templates/standards/tailoring-defaults.yaml</code>。移行手順書（P06）はどの案件も作成する。<code class="nw">data_migration</code> が無なら D04・D10・D27・P07・照合・リハーサルは作成しない、P03 は切り替えと切り戻しの節だけ</li>
+<li>目録の文書に <code class="nw">pages:</code>（出す / 出さない。書かなければ出す）を書ける。テーラリングの値が勝つ。出さない文書はファイル名の先頭が <code class="nw">_</code> で、公開する頁に載らず、公開する頁の ID のリンクと関連の図からも張らない。成果物一覧には残す。<code class="nw">audience: 社内</code> の文書は「出さない」で固定する。提案書（P04）の既定は出さない</li>
+<li>成果物一覧（Excel と <code class="nw">index.html</code>）に、作成の要否・顧客提示・Pages・理由・決めた日の列を足した</li>
+<li><code class="nw">spec_check</code> の Q4 はテーラリングの原本の形の誤り（高）と、作らない・初期値から変えた文書の理由の欠け（中）、人が決めた値と今の初期値の食い違い（低）、<code class="nw">auto: true</code> の行に書いてある値と今の初期値の食い違い（中。Q4.写し）。Pages に出さない客先向けの文書にも単金の検査（K5）をする</li>
+<li>顧客提示の初期値は、目録で社内向けの文書だけを内部管理にし、ほかの文書は顧客提示にしている（文書ごとの見直しは案件で行う）</li>
+</ul>
+<h3 id="s-テーラリングの生成-検査-WBS-への反映">テーラリングの生成・検査・WBS への反映</h3>
+<ul>
+<li>作成しない・ほかで代える文書は生成しない（前に作ったファイルと、中身の無いレビュー指摘表の雛形は作り直しで消える。人が書いた台帳は残る）。成果物一覧には行と理由を残す。関連の図・ID のリンク・レビュー指摘表の対象・設計に入る前の確かめ（<code class="nw">--ready design</code>）からも外す</li>
+<li><code class="nw">spec_check</code> は、作らない文書の原本の欠けと中身の空きの警告（Z1〜Z5・I1・I2）を出さない。在る原本の誤り（エラー）は残る</li>
+<li>節を絞る移行計画書は、切り替えと切り戻しの章（章の名前は「切り替え・切り戻し」）・同じ節のスライド・その節の記載事項だけになる</li>
+<li>WBS の W8 は、廃止の文書に加えて、テーラリングで作らない文書の行と、内部管理の文書の行にある客先の作業（客先レビュー・客先指摘の修正）を知らせる。社内向けの文書（P90 など）の行で既定の 5 段を使っている WBS には W8 が出るので、<code class="nw">steps</code> を直す</li>
+<li>データの照合・移行リハーサル（文書でない作業）の値は原本に持つだけで、WBS の行の作り分けはまだしない</li>
+<li><code class="nw">doc_import</code> と <code class="nw">intake</code> は、Pages に出さない文書（名前の先頭が <code class="nw">_</code>）も読む</li>
+</ul>
+<h3 id="s-定義との小さなずれ">定義との小さなずれ</h3>
+<ul>
+<li>提案書（P04）の「Pages は出さない」は、目録ではなく初期値の表（<code class="nw">tailoring-defaults.yaml</code>）に置いた。効き方は同じで、P04 を目録に足す段（ステップ 10）でどちらを正とするかを決める</li>
+<li><code class="nw">scopes</code> に、定義に無い項目 <code class="nw">data_migration</code> を足した。テーラリングはこれを読まず、<code class="nw">project.yaml</code> の表の上の印だけを読む</li>
+<li>定義で必須の <code class="nw">basis</code> の欠けは、エラーにせず Q2.根拠（中）の警告にした</li>
+<li>定義の「変換仕様書（D06）のデータの変換を作らない」は未対応（D06 がまだ目録に無いので、後のステップで入れる）</li>
+</ul>
+<h3 id="s-確かめていないこと">確かめていないこと</h3>
+<ul>
+<li>データの照合・移行リハーサルを「作成しない」にしても、WBS の行・W8・WBS の初版の案（<code class="nw">wbs_plan</code>）には効かない。<code class="nw">wbs_plan</code> は外した文書の行も案に出す（WBS の段で直す）</li>
+<li>案件種別が混在（<code class="nw">scopes</code>）の案件を、試しの案件では通していない</li>
+<li>Pages に出さない文書の手直しの取り込みは、元の文書を探す所と作り直しの前後の比べをテストで確かめた。直したファイルを置いて原本に反映する一通りは通していない</li>
+</ul>
 <h2 id="s-0-4-18-の詳細">0.4.18 の詳細</h2>
 <p>オーナーの依頼（backlog 139）:「各ドキュメント・成果物のテンプレートも用意しておいてほしい」。</p>
 <ul>

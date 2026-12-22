@@ -3256,6 +3256,24 @@ def checklist_ids(cl) -> list[str]:
 
 
 # ---------------------------------------------------------------- 見本を作る（対応表に従う）
+def only_excluded(m: dict, variant: dict | None) -> dict[str, list[dict]]:
+    """節を絞る版で、除いた枚だけが受け持つ記載事項を理由つきの対象外にする。{一覧のファイル: [{id, reason}]}。"""
+    only = set((variant or {}).get("only") or [])
+    if not only:
+        return {}
+    def covers(x):
+        return [str(c) for c in x.get("covers") or []]
+    slides = m.get("slides") or []
+    dropped = [c for x in slides if x.get("type") == "manage" and x.get("part") not in only for c in covers(x)]
+    out: dict[str, list[dict]] = {}
+    for spec in m.get("checklists") or []:
+        prefix = spec.get("prefix", "")
+        ids = [prefix + i for i in checklist_ids(load_checklist(spec["file"]))]
+        out[spec["file"]] = [{"id": i, "reason": str(variant.get("reason") or "テーラリングで作らない節")}
+                             for i in ids if any(fnmatch.fnmatchcase(i, p) for p in dropped)]
+    return out
+
+
 def variant_slides(root: pathlib.Path, m: dict, variant: dict) -> dict:
     """分けた版（tools/subsystems.py の slide_variant）の対応表: 文書の ID と題を替え、全体の版を参照する章の枚を除き、
     行の無い表・集計の枚を除き（絞った原本で 0 件）、中身の無くなった章の扉を除き、構成・範囲・参照の枚を足す。
@@ -3264,10 +3282,18 @@ def variant_slides(root: pathlib.Path, m: dict, variant: dict) -> dict:
     old_id = m["document"]["id"]
     m["document"] = {**m["document"], **{k: v for k, v in variant["doc"].items() if v}}
     skip = set(variant.get("skip") or [])
+    only = set(variant.get("only") or [])   # テーラリングで節を絞る版（tools/tailor.py の slide_variant）
+    gone = only_excluded(m, variant)
+    if gone:
+        m["checklists"] = [{**c, "excluded": list(c.get("excluded") or []) + gone.get(c["file"], [])} for c in m.get("checklists") or []]
     new_id = m["document"]["id"]
     out = []
     for sec in m["slides"]:
         sec = dict(sec)
+        if only and sec["type"] == "manage" and sec.get("part") not in only:
+            continue
+        if sec["type"] == "chapter" and sec.get("title") in (variant.get("rename") or {}):
+            sec["title"] = variant["rename"][sec["title"]]
         names = [pathlib.PurePosixPath(x).name for x in sec_sources(sec)]
         if sec["type"] != "chapter" and names and skip and all(n in skip for n in names):
             continue
@@ -3280,7 +3306,7 @@ def variant_slides(root: pathlib.Path, m: dict, variant: dict) -> dict:
     keep = []
     for i, sec in enumerate(out):   # 次が章の扉か付録か終わりなら、中身の無い章
         nxt = out[i + 1] if i + 1 < len(out) else None
-        if sec["type"] == "chapter" and (nxt is None or nxt["type"] in ("chapter", "appendix")):
+        if sec["type"] == "chapter" and (nxt is None or nxt["type"] in ("chapter", "appendix") or (only and nxt["type"] == "checklist_map")):
             continue
         keep.append(sec)
     at = next((i for i, x in enumerate(keep) if x["type"] == "appendix"), len(keep))

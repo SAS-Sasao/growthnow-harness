@@ -80,7 +80,7 @@ levels:
   W5: {level: 低, from: req, what: WBS で後の行が先の行より上にある, why: 並び順の揃い（日付の逆転は別のエラー）}
   W6: {level: 中, from: req, what: 同じ作業を人の行と作った行で二重に数えている疑い, why: 工数と進み具合を読み誤る}
   W7: {level: 中, from: req, what: WBS の成果物の行の文書 ID・章の範囲が目録に無い, why: 何を作る行かが読み手に分からない。実装の作り間違いには直結しないので中}
-  W8: {level: 中, from: req, what: WBS に作らない（廃止の）文書の行がある, why: 作らない成果物の工数と日程を数えて読み手が迷う}
+  W8: {level: 中, from: req, what: WBS に作らない文書（廃止・テーラリング）の行・内部管理の文書の客先の作業がある, why: 作らない成果物の工数と日程を数えて読み手が迷う}
   W9: {level: 中, from: req, what: WBS で作成が終わった成果物の生成ファイルが無い, why: 進み具合と実物が食い違い、読み手が迷う。render の作り直しで直るので中}
   V2: {level: 高, from: req, what: 画面一覧が無い・画面で使う機能が画面に無い・画面の種類と端末の語, why: 画面が決まらないと実装できない}
   V3: {level: 中, from: req, what: 種類「画面」の機能要件・共通の画面の抜け・除外の理由, why: 要る画面か要らない画面かの説明が足りない}
@@ -134,3 +134,14 @@ levels:
   TC4.待ち: {level: 低, from: spec, what: 回答待ちで合否から外しているテストの件数, why: 状況の知らせ（問合せが未回答なら R6 が止める）}
   TC5: {level: 中, from: spec, what: 同じ決定表の規則を引く単体テストどうしの期待の食い違い, why: 語の突き合わせで見るので、外れは理由を残せる}
   TC6: {level: 中, from: spec, what: 結合テストの期待するエラー・扱いが機能・API・バッチの errors に無い, why: 語の突き合わせで見るので、外れは理由を残せる}
+  # ── 案件の定義（案件種別・データ移行。PJ 管理） ──
+  Q1: {level: 高, from: req, what: project_type が standard・migration でない, why: 案件種別が決まらず、作る文書とチームを選べない・作り間違える}
+  Q1.未定: {level: 低, from: req, what: project_type が未定のまま, why: 案件の最初は決まっていないことがある。決まるまで情報として残す}
+  Q2: {level: 高, from: req, what: scopes（まとまりごとの種別）の形の誤りと project_type との食い違い, why: どのまとまりを移し替えるかが決まらず、作り間違える}
+  Q2.根拠: {level: 中, from: req, what: scopes のまとまりに根拠の RFP の ID が無い, why: 種別を決めた理由を読み手が確かめられない}
+  Q3: {level: 高, from: req, what: data_migration の語の誤りと scopes との食い違い, why: データ移行の文書を作るかが決まらず、作り忘れる}
+  Q3.理由: {level: 中, from: req, what: データ移行を無にした理由が決定の記録に無い, why: なぜ移行の文書を作らないかを読み手が追えない}
+  Q4: {level: 高, from: req, what: テーラリングの原本の形の誤り（語・知らない文書・社内向けを Pages に出す）, why: 作る文書と外に出す文書が決まらず、作り忘れる・出してはいけないものを出す}
+  Q4.初期値: {level: 低, from: req, what: 人が決めた値がいまの案件種別・データ移行の初期値と違う, why: 印を変える前の値が残り、作る文書がずれることがある}
+  Q4.写し: {level: 中, from: req, what: テーラリングの auto の行に書いてある値が今の初期値と違う, why: 効くのは初期値で、手で直した値は黙って使われず次の init で消える}
+  Q4.理由: {level: 中, from: req, what: 作らない文書・初期値から変えた文書に理由が無い, why: なぜ作らないかを読み手が追えない}

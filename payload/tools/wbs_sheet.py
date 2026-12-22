@@ -63,6 +63,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import doc_layout as DL  # noqa: E402
 import doc_style as ST  # noqa: E402
+import tailor  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 SAMPLE = HERE / "templates/sheets/sample-wbs.yaml"
@@ -270,7 +271,8 @@ def files_of(ref: dict) -> tuple[str, str]:
 
 
 def check_docs(plan: dict, catalog: dict | None = None, root: pathlib.Path | None = None) -> list[tuple[str, str, str]]:
-    """成果物の行の文書の検査: W7 文書 ID・章が目録に無い / W8 作らない（廃止の）文書の行 / W9 生成の後にファイルが無い。
+    """成果物の行の文書の検査: W7 文書 ID・章が目録に無い / W8 作らない文書（廃止・テーラリング）の行と、内部管理の文書の客先の作業 /
+    W9 生成の後にファイルが無い。
     W9 は、一度でも生成した案件（deliverables/ にファイルがある）で、作成の作業（最初の作業）が終わった行だけを見る。"""
     wbs = plan.get("wbs") if isinstance(plan, dict) else None
     if not isinstance(wbs, dict):
@@ -292,6 +294,14 @@ def check_docs(plan: dict, catalog: dict | None = None, root: pathlib.Path | Non
         if _s(d.get("status")) == "廃止":
             out.append(("warn", "W8", f"{where}: {ref['doc']} は作らない文書（目録で廃止）。行を消すか、作る文書に直す"))
             continue
+        if tailor.excluded(d):
+            out.append(("warn", "W8", f"{where}: {ref['doc']} はテーラリングで「{tailor.info(d)['create']}」とした文書。行を消すか、テーラリングを直す"))
+            continue
+        if tailor.info(d).get("show") == "内部管理":
+            customer = [x["step"] for x in expand(it, wbs) if x["step"].startswith("客先")]
+            if customer:
+                out.append(("warn", "W8", f"{where}: {ref['doc']} は内部管理の文書なのに、客先の作業（{'・'.join(customer)}）がある。"
+                                          "steps から外すか、テーラリングの顧客提示を直す"))
         if not rendered or ref["problems"]:
             continue
         leaves = expand(it, wbs)

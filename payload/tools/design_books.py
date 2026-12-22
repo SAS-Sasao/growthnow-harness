@@ -30,6 +30,7 @@ import doc_layout as DL
 import doc_map
 import doc_style as ST
 import func_design as FD
+import tailor
 import people
 
 DESIGN = "docs/02-design"
@@ -236,7 +237,7 @@ class Model:
         self.view_doc: dict[str, dict] = {}
         self.set_doc: dict[str, dict] = {}
         for d in self.catalog.get("documents") or []:
-            if not isinstance(d, dict) or d.get("status") == "廃止":
+            if not isinstance(d, dict) or d.get("status") == "廃止" or tailor.excluded(d):
                 continue
             for p in d.get("parts") or []:
                 if isinstance(p, dict) and p.get("view"):

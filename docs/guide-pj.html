@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PJ 管理チーム（未実装。現時点の案） — GrowthNow ハーネス</title>
+<title>PJ 管理チーム（一部実装。チームは未実装） — GrowthNow ハーネス</title>
 <style>
 :root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
 --human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
@@ -205,9 +205,9 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </div>
 </div>
 <main id="main" tabindex="-1">
-<h1 id="s-PJ-管理チーム-未実装-現時点の案">PJ 管理チーム（未実装。現時点の案）</h1>
+<h1 id="s-PJ-管理チーム-一部実装-チームは未実装">PJ 管理チーム（一部実装。チームは未実装）</h1>
 <blockquote>
-<p><strong>現時点の案（未実装）。決まったことと決まっていないことを分けて書く。</strong> 今あるのは、見積の算出（<code class="cc nw">/estimate</code>）と、要件定義チームの段 4（PJ 計画・課題とリスク・見積もり）が作る成果物だけである。</p>
+<p><strong>チーム（<code class="cc nw">/pm-team</code>）は未実装。決まったことと決まっていないことを分けて書く。</strong> 今あるのは、案件種別とデータ移行の印（<code class="nw">project.yaml</code>）、テーラリング（<code class="nw">tools/tailor.py</code>）、見積の算出（<code class="cc nw">/estimate</code>）、要件定義チームの段 4（PJ 計画・課題とリスク・見積もり）が作る成果物である。</p>
 </blockquote>
 <p>この頁は、提案・PJ 計画・WBS と見積・計画の見直しを受け持つ PJ 管理チームの頁である。チームは未実装で、頁の大半は backlog に書かれた案を写したものである。</p>
 <div class="tbl stack">
@@ -316,6 +316,118 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <h2 id="s-手順">手順</h2>
+<h3 id="s-案件種別とデータ移行-project-yaml">案件種別とデータ移行（<code class="nw">project.yaml</code>）</h3>
+<p class="scene">場面: 案件の最初に、スクラッチかマイグレか、移すデータがあるかを決めて書く。テーラリングの初期値と検査がこれを読む。</p>
+<div class="tbl stack">
+<table class="n1 n2">
+<thead>
+<tr>
+<th>項目</th>
+<th>値</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="項目"><code class="nw">project_type</code></td>
+<td data-label="値"><code class="nw">standard</code> / <code class="nw">migration</code></td>
+<td data-label="意味"><div class="cw">スクラッチは <code class="nw">standard</code>。マイグレと混在は <code class="nw">migration</code></div></td>
+</tr>
+<tr>
+<td data-label="項目"><code class="nw">scopes</code></td>
+<td data-label="値">混在のときだけ</td>
+<td data-label="意味"><div class="cw">まとまりごとの <code class="nw">area</code>・<code class="nw">type</code>（スクラッチ / マイグレ）・<code class="nw">method</code>（マイグレの段 0 の後に人が確定）・<code class="nw">data_migration</code>・<code class="nw">basis</code>（根拠の RFP の ID）</div></td>
+</tr>
+<tr>
+<td data-label="項目"><code class="nw">data_migration</code></td>
+<td data-label="値"><code class="nw">有</code>（既定）/ <code class="nw">無</code></td>
+<td data-label="意味"><div class="cw">種別とは別の印。無にするのは人だけで、理由を決定の記録（DC）に残す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>種別（スクラッチ・マイグレ・混在・未定）は持たず、<code class="nw">project_type</code> と <code class="nw">scopes</code> から導く。セッションの始まりの表示に出る</li>
+<li><code class="nw">spec_check</code> の Q1（<code class="nw">project_type</code> の語。空の「未定のまま」は情報で知らせる）・Q2（<code class="nw">scopes</code> の形と <code class="nw">project_type</code> との食い違い）・Q3（<code class="nw">data_migration</code> の語、無なのに移行計画にデータのまとまりがある食い違い、無の理由の決定の記録）が見る。理由は、決定の記録に「データ移行は無し」と読める文を書く</li>
+<li>AI は <code class="nw">data_migration</code> を「有」で読む。RFP に移すデータが無いと読める記述があれば知らせるだけで、無にするのは人である（RFP を読んで知らせる所は <code class="cc nw">/pm-team</code> の実装で入る）</li>
+</ul>
+<h3 id="s-テーラリング-作る文書-顧客提示-Pages">テーラリング（作る文書・顧客提示・Pages）</h3>
+<p class="scene">場面: 案件で作る文書・発注元に見せる文書・公開する頁に載せる文書を決める。成果物一覧の列と、生成・検査に効く。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/tailor.py init">uv run python tools/tailor.py init                    <span class="cm"> # 案件種別と data_migration から初期値を書く</span></span><span class="ln cmd" data-text="uv run python tools/tailor.py show">uv run python tools/tailor.py show                    <span class="cm"> # いま効いている値</span></span><span class="ln cmd" data-text="uv run python tools/tailor.py set DOC-P07 作成=ほかで代える 理由=&quot;結果は移行手順書の実施の記録に残す&quot;">uv run python tools/tailor.py set DOC-P07 作成=ほかで代える 理由=&quot;結果は移行手順書の実施の記録に残す&quot;</span><span class="ln cmd" data-text="uv run python tools/tailor.py set DOC-R01 pages=出さない">uv run python tools/tailor.py set DOC-R01 pages=出さない</span></code></pre></figure>
+
+<p>原本は <code>docs/00-project/tailoring.yaml</code>。AI は案を出し、値を確定するのは人である。</p>
+<ul>
+<li><code class="nw">init</code> が書く行は <code class="nw">auto: true</code>（初期値の写し）である。写しの行は書いてある値を使わず、読むたびに今の案件種別・データ移行の初期値で扱う。印を「無」から「有」に戻せば、外した文書も戻る</li>
+<li><code class="nw">set</code> で値を変えると <code class="nw">auto</code> が外れ、変えた列だけが残る（ほかの列は初期値のまま）。原本を手で直すときは <code class="nw">auto</code> の行を消してから書く。<code class="nw">auto</code> の行に書いてある値が今の初期値と違うと、<code class="nw">spec_check</code> が Q4.写し（中）で知らせる（印を変えた後は <code class="nw">init</code> で写し直す）</li>
+<li>人が決めた値が今の初期値と違うと、<code class="nw">spec_check</code> が Q4.初期値（低）で知らせる（印を変える前の値が残っていないかを確かめる）</li>
+</ul>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>列</th>
+<th>値</th>
+<th>効くこと</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="列">作成の要否</td>
+<td data-label="値">作成する / 作成しない / ほかで代える</td>
+<td data-label="効くこと"><div class="cw">成果物一覧に行と理由を残す</div></td>
+</tr>
+<tr>
+<td data-label="列">顧客提示</td>
+<td data-label="値">顧客提示 / 内部管理</td>
+<td data-label="効くこと"><div class="cw">発注元の確認を受ける文書かどうか</div></td>
+</tr>
+<tr>
+<td data-label="列">Pages</td>
+<td data-label="値">出す / 出さない</td>
+<td data-label="効くこと"><div class="cw">出さない文書はファイル名の先頭が <code class="nw">_</code> で、公開する頁に載らない（一覧には出す）</div></td>
+</tr>
+<tr>
+<td data-label="列">理由・決めた日</td>
+<td data-label="値">文・日付</td>
+<td data-label="効くこと"><div class="cw">作らない文書と、初期値から変えた文書は理由が要る（<code class="nw">spec_check</code> の Q4）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>初期値</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>どの案件も</td>
+<td><div class="cw xl">作成する・顧客提示。目録で社内向けの文書は内部管理</div></td>
+</tr>
+<tr>
+<td>移行手順書（P06）</td>
+<td><div class="cw xl">種別とデータ移行の有無に関わらず作成する</div></td>
+</tr>
+<tr>
+<td>提案書（P04）</td>
+<td><div class="cw xl">Pages は出さない</div></td>
+</tr>
+<tr>
+<td><code class="nw">data_migration: 無</code></td>
+<td><div class="cw xl">移行設計書（D04）・データ移行の対応表（D10）・移行ツール詳細設計書（D27）・移行結果の報告書（P07）・データの照合・移行リハーサルは作成しない。移行計画書（P03）は切り替えと切り戻しの節だけ</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>作成しない・ほかで代える文書は、生成しない（前に作ったファイルと、中身の無いレビュー指摘表の雛形は作り直しで消える。成果物一覧には行と理由が残る）。<code class="nw">spec_check</code> はその文書の原本の欠けを言わない。WBS にその文書の行があれば W8、内部管理の文書の行に客先の作業があっても W8</li>
+<li>移行計画書の節を絞る案件（<code class="nw">data_migration: 無</code>）は、切り替えと切り戻しの章・スライド・記載事項だけになる</li>
+<li>初期値の表は <code>templates/standards/tailoring-defaults.yaml</code>。テーラリングの原本が無い案件と、行の無い文書は初期値で扱う</li>
+<li>Pages の設定は、目録の文書の <code class="nw">pages:</code> が既定で、テーラリングの列が勝つ。目録の <code class="nw">audience: 社内</code>（見積の内訳 P90 など）は「出さない」で固定する</li>
+</ul>
 <h3 id="s-見積の単金-作業日数-算出-estimate">見積の単金・作業日数・算出（<code class="cc nw">/estimate</code>）</h3>
 <p class="scene">場面: 見積の費用を、規模（画面数・機能数・帳票数・外部 IF 数など）× 規模の単位あたりの日数 × 単金 で出し直す。</p>
 <div class="steps">

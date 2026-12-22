@@ -43,6 +43,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import doc_layout as DL
 import doc_style as ST
+import tailor
 
 DOC_ID = "DOC-P15"
 FOLDER = "_review"
@@ -181,7 +182,7 @@ def is_target(d: dict) -> bool:
         return False
     if d.get("review") is not None:
         return bool(d["review"])
-    if d.get("builtin") or d.get("status") == "廃止" or d.get("audience") == "社内":
+    if d.get("builtin") or d.get("status") == "廃止" or d.get("audience") == "社内" or tailor.excluded(d):
         return False
     if re.fullmatch(r"DOC-[A-Z]\d{2}-.+", str(d["id"])):   # 様式違い（-DS・-IPA・-C1 …）
         return False
@@ -233,6 +234,20 @@ def ensure(folder: pathlib.Path, docs: list[dict], people: list[tuple[str, str]]
             new.append(p)
         allp.append(p)
     return allp, new
+
+
+def drop_blank(folder: pathlib.Path, ids: list[str]) -> list[pathlib.Path]:
+    """作らないと決めた文書の台帳の雛形を消す。指摘の行もヘッダの値も無いものだけ（人が書いた台帳は残す）。消したファイル。"""
+    gone = []
+    for did in ids:
+        p = existing(folder, did)
+        if p is None:
+            continue
+        pr = parse(p)
+        if not pr["error"] and not pr["rows"] and not any(pr["fields"].values()):
+            p.unlink()
+            gone.append(p)
+    return gone
 
 
 def stale_template(p: pathlib.Path) -> bool:
@@ -823,7 +838,8 @@ class Context:
         """成果物の HTML の章の番号（「3」「3-1」）と本文の文字。HTML が無ければ None（章と ID の確認をしない）。"""
         if did not in self._html:
             base = self.root / "deliverables"
-            hs = [p for p in base.rglob(f"{did}_*.html") if not any(x.startswith("_") for x in p.relative_to(base).parts)] if base.exists() else []
+            hs = [p for pat in (f"{did}_*.html", f"_{did}_*.html") for p in base.rglob(pat)   # _ の名前は Pages に出さない文書
+                  if not any(x.startswith("_") for x in p.relative_to(base).parts[:-1])] if base.exists() else []
             if not hs:
                 self._html[did] = None
             else:

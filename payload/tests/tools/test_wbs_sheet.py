@@ -566,3 +566,22 @@ def test_spec_check_は成果物の行の文書を_W7_W8_で知らせる(tmp_pat
     root = make(tmp_path, plan)
     items = [i for i in spec_check.run(root, None, False).items if i["code"] in ("W7", "W8", "W9")]
     assert [(i["code"], i["level"]) for i in items] == [("W7", "warn")] and "DOC-Z99" in items[0]["msg"]
+
+
+def test_検査_W8_テーラリングで作らない文書の行と_内部管理の文書の客先の作業(tmp_path):
+    cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    by = {d["id"]: d for d in cat["documents"]}
+    by["DOC-R01"]["tailoring"] = {"create": "作成しない"}
+    by["DOC-R02"]["tailoring"] = {"create": "作成する", "show": "内部管理"}
+    by["DOC-P01"]["tailoring"] = {"create": "作成する", "show": "顧客提示"}
+    base = {"phase": "1", "area": "共通", "scope": "共通", "task": "作成", "by": "A", "start": "2027-01-04", "end": "2027-01-29"}
+    plan = {"wbs": {"items": [
+        {**base, "doc": "DOC-R01"},
+        {**base, "doc": "DOC-R02"},                               # 既定の 5 段には客先の作業がある
+        {**base, "doc": "DOC-R02", "steps": ["作成", "内部レビュー"]},
+        {**base, "doc": "DOC-P01"},
+    ]}}
+    got = [(c, m) for _, c, m in W.check_docs(plan, cat, None)]
+    assert [c for c, _ in got] == ["W8", "W8"]
+    assert "DOC-R01 はテーラリングで「作成しない」" in got[0][1]
+    assert "DOC-R02 は内部管理" in got[1][1] and "客先レビュー" in got[1][1]

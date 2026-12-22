@@ -422,3 +422,111 @@ def test_原本へのリンクは作ったときのブランチでなく既定�
     b = repo("b", ["update-ref", "refs/remotes/origin/trunk", "HEAD"],
              ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"])
     assert render.repo_web(b) == "https://github.com/o/r/blob/trunk"
+
+
+def tailoring(root: pathlib.Path, body: str):
+    p = root / "docs/00-project/tailoring.yaml"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(textwrap.dedent(body), encoding="utf-8")
+
+
+def test_成果物一覧にテーラリングの列を出す(tmp_path):
+    root = make(tmp_path, LINKED)
+    tailoring(root, """
+        items:
+          - {doc: DOC-R01, create: 作成する, show: 内部管理, reason: 社内の確認だけ, decided_on: 2026-12-22}
+    """)
+    out = root / "deliverables"
+    res = render.render(root, out, today="2026-12-22")
+    from openpyxl import load_workbook
+    wb = load_workbook(next(out.glob("DOC-X01_*.xlsx")))
+    ws = wb["成果物一覧"]
+    head = [c.value for c in ws[1]]
+    assert head[head.index("状態") + 1:][:5] == ["作成の要否", "顧客提示", "Pages", "理由", "決めた日"]
+    rows = {r[0]: dict(zip(head, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
+    assert rows["DOC-R01"]["顧客提示"] == "内部管理" and rows["DOC-R01"]["理由"] == "社内の確認だけ"
+    assert (rows["DOC-R02"]["作成の要否"], rows["DOC-R02"]["顧客提示"], rows["DOC-R02"]["Pages"]) == ("作成する", "顧客提示", "出す")
+    assert rows["DOC-P04"]["Pages"] == "出さない" if "DOC-P04" in rows else True
+    assert not [w for w in res["warnings"] if "lists:" in w]   # 3 つの列にプルダウン
+    assert len(ws.data_validations.dataValidation) >= 4
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    assert ">作成の要否</th>" in idx and "社内の確認だけ" in idx
+    assert not (out / "_trace.html").read_text(encoding="utf-8").count("tailoring.yaml")   # 原本の孤児にしない
+    assert res["orphans"] == []
+
+
+def test_Pages_に出さない文書は_下線の名前で作り_公開する頁から張らない(tmp_path):
+    import build_pages
+    root = make(tmp_path, LINKED)
+    out = root / "deliverables"
+    render.render(root, out, today="2026-12-22")
+    assert one(out, "DOC-R01", "html").name.startswith("DOC-R01_")
+    tailoring(root, "items:\n  - {doc: DOC-R01, pages: 出さない}\n")
+    render.render(root, out, today="2026-12-22")
+    hidden = sorted(out.rglob("_DOC-R01_*"))
+    assert any(p.suffix == ".html" for p in hidden) and not sorted(out.rglob("DOC-R01_*"))
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    assert 'id="id-DOC-R01"' in idx and "（Pages に出さない）" in idx        # 一覧には残す
+    for p in out.rglob("*.html"):
+        if not p.name.startswith("_"):
+            assert not re.findall(r'href="[^"]*_DOC-R01_', p.read_text(encoding="utf-8")), p.name
+    site = tmp_path / "_site"
+    build_pages.build(out, [], site)
+    assert not list(site.rglob("_DOC-R01_*")) and list(site.rglob("DOC-R02_*.html"))
+
+
+def test_作成しない文書は作らず_一覧に行と理由を残し_check_も止まらない(tmp_path):
+    root = make(tmp_path, LINKED)
+    out = root / "deliverables"
+    render.render(root, out)
+    assert sorted(out.rglob("DOC-R01_*.html"))
+    tailoring(root, "items:\n  - {doc: DOC-R01, create: ほかで代える, reason: 発注元の業務の説明書を使う}\n")
+    res = render.render(root, out)
+    assert not res["errors"] and res["orphans"] == []
+    assert not [p for p in out.rglob("*DOC-R01_*") if "_review" not in p.parts]   # 前に作ったものも消える（人が使うレビュー指摘表の雛形は残す）
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    row = idx[idx.index('id="id-DOC-R01"'):].split("</tbody>")[0]
+    assert "ほかで代える" in row and "発注元の業務の説明書を使う" in row and "未着手" not in row
+    for p in out.rglob("*.html"):
+        assert not re.findall(r'href="[^"]*DOC-R01_', p.read_text(encoding="utf-8")), p.name
+    assert render.check(root, out) == []
+
+
+def test_データ移行が無なら移行計画書は切り替えの章だけで_スライドも同じ節(tmp_path):
+    import render_slides as rs
+    from pptx import Presentation
+    from test_plan_docs import MIG
+    files = {**FILES, "docs/01-requirements/04-plan/migration-plan.yaml": yaml.safe_dump(MIG, allow_unicode=True, sort_keys=False)}
+    root = make(tmp_path, files, word=False)
+    (root / "project.yaml").write_text("project: {name: 試しの案件, business: main, project_type: standard, data_migration: 無}\n",
+                                       encoding="utf-8")
+    out = root / "deliverables"
+    res = render.render(root, out, office_fit="off")
+    assert not [e for e in res["errors"] if "DOC-P03" in e], res["errors"]
+    page = one(out, "DOC-P03", "html").read_text(encoding="utf-8")
+    heads = [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<h[234][^>]*>(.*?)</h[234]>", page)]
+    assert {"3.切り替え・切り戻し", "3-1-1切り替えの手順と日程", "3-1-2切り戻し"} <= set(heads), heads
+    assert not [h for h in heads if h.startswith(("1.", "2.", "4.", "5.")) or "移行リハーサル" in h], heads
+    deck = one(out, "DOC-P03", "pptx")
+    text = "\n".join(s.text_frame.text for sl in Presentation(str(deck)).slides for s in sl.shapes if s.has_text_frame)
+    assert "切り替えのタイムライン" in text and "移行リハーサル:" not in text and "データ移行:" not in text
+    assert res["slide_results"]["DOC-P03"]["missing"] == 0 and rs.read_stamp(deck)["sources"]
+    assert render.check(root, out) == []
+
+
+def test_作らない文書の中身の無いレビュー指摘表の雛形は消し_書いた台帳は残す(tmp_path):
+    from openpyxl import load_workbook
+    root = make(tmp_path, LINKED)
+    out = root / "deliverables"
+    render.render(root, out)
+    ledger = lambda did: sorted(out.rglob(f"DOC-P15_レビュー指摘表_{did}_*.xlsx"))   # noqa: E731
+    assert ledger("DOC-R01") and ledger("DOC-R02")
+    wb = load_workbook(ledger("DOC-R02")[0])
+    ws = wb["指摘一覧"] if "指摘一覧" in wb.sheetnames else wb.worksheets[0]
+    head = next(r for r in ws.iter_rows() if any(str(c.value or "").replace("\n", "") == "指摘内容" for c in r))
+    col = next(c.column for c in head if str(c.value or "").replace("\n", "") == "指摘内容")
+    ws.cell(row=head[0].row + 1, column=col, value="人が書いた指摘")
+    wb.save(ledger("DOC-R02")[0])
+    tailoring(root, "items:\n  - {doc: DOC-R01, create: 作成しない, reason: r}\n  - {doc: DOC-R02, create: 作成しない, reason: r}\n")
+    render.render(root, out)
+    assert not ledger("DOC-R01") and ledger("DOC-R02")

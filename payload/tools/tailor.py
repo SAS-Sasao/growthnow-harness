@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""tailor — 案件ごとのテーラリング（文書の作成の要否・顧客提示・Pages に出すか。backlog 140・PJ 管理）。
+
+  python tools/tailor.py init                                  # 案件種別とデータ移行の印から初期値を書く（あれば、行の無い文書だけ足す）
+  python tools/tailor.py show                                  # いま効いている値
+  python tools/tailor.py set DOC-P03 作成=作成しない 理由=…    # 作成・顧客提示・pages・理由・決めた日
+
+- 原本は docs/00-project/tailoring.yaml。items: [{doc, auto, create, show, pages, reason, decided_on, only}]・activities: [{activity, auto, create, reason, decided_on}]
+  - auto: true の行は init が書いた初期値の写しで、読むたびに今の案件種別・データ移行の初期値で評価する（書いてある値は使わない）。
+    set で値を変えると auto を外し、変えた列だけを持つ（書いていない列は今の初期値のまま）。手で直すときは auto を消す
+  - create: 作成する / 作成しない / ほかで代える。show: 顧客提示 / 内部管理。pages: 出す / 出さない（書かなければ目録の pages、無ければ出す）
+  - only: その文書で作る節（目録の章の sections）。空なら全部
+- 初期値の表は templates/standards/tailoring-defaults.yaml。行の無い文書は初期値で扱う（tailoring.yaml が無い案件も同じ）
+- 目録の audience: 社内 の文書は、Pages に「出さない」で固定する（単金が載る。テーラリングの値は効かない）
+- 読み手: tools/render_forms.load_catalog が、目録の各文書に tailoring（効いている値）を付ける。render・spec_check・成果物の関連の図が読む
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import pathlib
+import sys
+
+import yaml
+
+import case_type
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FILE = "docs/00-project/tailoring.yaml"
+DEFAULTS = "templates/standards/tailoring-defaults.yaml"
+CREATE = ("作成する", "作成しない", "ほかで代える")
+SHOW = ("顧客提示", "内部管理")
+PAGES = ("出す", "出さない")
+LISTS = {"tailoring_create": {"label": "作成の要否", "values": list(CREATE)},
+         "tailoring_show": {"label": "顧客提示", "values": list(SHOW)},
+         "tailoring_pages": {"label": "Pages に出す", "values": list(PAGES)}}
+CHOICES = {"create": CREATE, "show": SHOW, "pages": PAGES}
+ALIASES = {"作成": "create", "作成の要否": "create", "顧客提示": "show", "Pages": "pages", "理由": "reason", "決めた日": "decided_on",
+           "節": "only", "create": "create", "show": "show", "pages": "pages", "reason": "reason", "decided_on": "decided_on", "only": "only"}
+HEAD = """# テーラリング（文書の作成の要否・顧客提示・Pages に出すか。tools/tailor.py が書く。人が確定する）
+# - auto: true の行は初期値の写し（印を変えると値も変わる。書いてある値は使わない）。手で直すときは auto を消す（tailor.py set は自分で消す）
+# - create: 作成する / 作成しない / ほかで代える。show: 顧客提示 / 内部管理。pages: 出す / 出さない（書かなければ目録の既定）
+# - reason: 理由（作成しない・ほかで代える・初期値から変えたときは書く）。decided_on: 決めた日。only: その文書で作る節
+"""
+
+
+def _s(v) -> str:
+    return "" if v is None else str(v).strip()
+
+
+def _read(p: pathlib.Path):
+    try:
+        return yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
+    except (OSError, yaml.YAMLError):
+        return None
+
+
+def table(root: pathlib.Path) -> dict:
+    """初期値の表（案件に無ければ道具のあるリポジトリのもの）。"""
+    for base in (pathlib.Path(root), ROOT):
+        d = _read(base / DEFAULTS)
+        if isinstance(d, dict):
+            return d
+    return {}
+
+
+def load(root: pathlib.Path) -> dict:
+    d = _read(pathlib.Path(root) / FILE)
+    return d if isinstance(d, dict) else {}
+
+
+def rows(data: dict, key: str, field: str) -> dict[str, dict]:
+    v = data.get(key)
+    return {_s(r.get(field)): r for r in v if isinstance(r, dict) and r.get(field)} if isinstance(v, list) else {}
+
+
+def _match(rule: dict, project: dict) -> bool:
+    when = rule.get("when") or {}
+    if "data_migration" in when and case_type.data_migration(project) != _s(when["data_migration"]):
+        return False
+    if "kind" in when:
+        kinds = when["kind"] if isinstance(when["kind"], list) else [when["kind"]]
+        if case_type.kind(project) not in [_s(k) for k in kinds]:
+            return False
+    return True
+
+
+def initial(key: str, name: str, project: dict, tbl: dict, internal: bool = False) -> dict:
+    """初期値。key は docs か activities。"""
+    out = {"create": "作成する", "show": "顧客提示", "pages": "", "reason": "", "decided_on": "", "only": [], "parts": {}}
+    out.update({k: v for k, v in (tbl.get("base") or {}).items() if k in out})
+    if internal:
+        out["show"] = "内部管理"
+    for r in tbl.get("rules") or []:
+        if isinstance(r, dict) and name in (r.get(key) or []) and _match(r, project):
+            out.update({k: v for k, v in r.items() if k in out})
+    return out
+
+
+def internal(d: dict) -> bool:
+    return _s(d.get("audience")) == "社内"
+
+
+def decided(row: dict | None) -> dict | None:
+    """人が決めた行。行が無いか auto（初期値の写し）なら None。"""
+    return None if row is None or row.get("auto") is True else row
+
+
+def effective(d: dict, project: dict, tbl: dict, mine: dict | None) -> dict:
+    """目録の 1 文書で効く値。mine は tailoring.yaml のその文書の行（無ければ None）。決まっていない語の値は初期値にする。"""
+    base = initial("docs", _s(d.get("id")), project, tbl, internal(d))
+    if _s(d.get("pages")):   # 目録の pages が既定（表より勝つ）
+        base["pages"] = _s(d.get("pages"))
+    out = dict(base)
+    mine = decided(mine)
+    if mine is not None:   # 書いてある列だけが勝つ（書いていない列は今の初期値）
+        for k in ("create", "show", "pages"):
+            if _s(mine.get(k)) in CHOICES[k]:
+                out[k] = _s(mine[k])
+        same = out["create"] == base["create"]   # 理由と節は初期値の「作成の要否」の説明なので、要否を変えたら引き継がない
+        out["reason"] = _s(mine.get("reason")) or (base["reason"] if same else "")
+        out["decided_on"] = _s(mine.get("decided_on"))
+        if "only" in mine:
+            out["only"] = [_s(x) for x in mine["only"]] if isinstance(mine["only"], list) else []
+        else:
+            out["only"] = base["only"] if same else []
+    if internal(d):
+        out["pages"] = "出さない"
+    out["pages"] = out["pages"] if out["pages"] in PAGES else "出す"
+    out["parts"] = base["parts"] if out["only"] == base["only"] else {}   # 章の名前の差し替えは、初期値と同じ節に絞るときだけ
+    out["initial"] = base["create"]
+    out["initial_reason"] = base["reason"]
+    return out
+
+
+def annotate(root: pathlib.Path, catalog: dict) -> dict:
+    """目録の各文書に tailoring（効いている値）を付ける（render_forms.load_catalog が呼ぶ）。成果物一覧（builtin: deliverables）は対象外。"""
+    project, tbl = case_type.load(root), table(root)
+    mine = rows(load(root), "items", "doc")
+    for d in catalog.get("documents") or []:
+        if isinstance(d, dict) and d.get("id") and d.get("builtin") != "deliverables":
+            d["tailoring"] = effective(d, project, tbl, mine.get(str(d["id"])))
+    return catalog
+
+
+def info(d: dict) -> dict:
+    return d.get("tailoring") or {}
+
+
+def excluded(d: dict) -> bool:
+    """作らないと決めた（作成しない・ほかで代える）文書か。"""
+    return info(d).get("create") in CREATE[1:]
+
+
+def published(d: dict) -> bool:
+    """Pages に出す文書か（社内向けと pages: 出さない は出さない）。"""
+    return not internal(d) and (info(d).get("pages") or _s(d.get("pages"))) != "出さない"
+
+
+def only(d: dict) -> list[str]:
+    return list(info(d).get("only") or [])
+
+
+def narrow(d: dict) -> dict:
+    """only（作る節）のある文書は、その節を持つ章だけにした写しを返す（章の番号はそのまま）。無ければ d のまま。"""
+    keep = set(only(d))
+    if not keep:
+        return d
+    names = info(d).get("parts") or {}
+    parts = []
+    for p in d.get("parts") or []:
+        have = [x for x in p.get("sections") or [] if x in keep]
+        if have:
+            parts.append({**p, "sections": have, **(names.get(str(p.get("part"))) or {})})
+    return {**d, "parts": parts}
+
+
+def slide_variant(d: dict) -> dict | None:
+    """only のある文書のスライドの作り方（render_slides.build の variant）。narrow する前の d を渡す。無ければ None。
+    節（対応表の part）が only に無い枚を除き、その枚が受け持つ記載事項は、理由つきの対象外にする。"""
+    keep = only(d)
+    if not keep:
+        return None
+    names = info(d).get("parts") or {}
+    rename = {str(p.get("name")): str(names[str(p.get("part"))]["name"]) for p in d.get("parts") or []
+              if (names.get(str(p.get("part"))) or {}).get("name")}
+    return {"key": f"{d['id']}:only:{','.join(keep)}", "doc": {}, "view": None, "reads": [], "skip": [], "prepend": [], "append": [],
+            "only": keep, "rename": rename, "reason": info(d).get("reason") or "テーラリングで作らない節", "doc_names": {}}
+
+
+def activity_rows(root: pathlib.Path) -> list[dict]:
+    """文書でない移行の作業（データの照合・移行リハーサル）の効く値。"""
+    project, tbl = case_type.load(root), table(root)
+    mine = rows(load(root), "activities", "activity")
+    out = []
+    for name in tbl.get("activities") or []:
+        v = initial("activities", name, project, tbl)
+        m = decided(mine.get(name))
+        if m is not None:   # 文書の行と同じく、書いてある列だけが勝つ（理由だけの行も効く）
+            create = _s(m.get("create")) if _s(m.get("create")) in CREATE else v["create"]
+            same = create == v["create"]
+            v.update(create=create, reason=_s(m.get("reason")) or (v["reason"] if same else ""), decided_on=_s(m.get("decided_on")))
+        out.append({"activity": name, "create": v["create"], "reason": v["reason"], "decided_on": v["decided_on"]})
+    return out
+
+
+def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
+    """[(level, code, msg)]。Q4 原本の形の誤り / Q4.理由 作らない・初期値から変えた文書に理由が無い /
+    Q4.初期値 人が決めた値が今の初期値と違う / Q4.写し auto: true の行に書いてある値が今の初期値と違う。"""
+    p = pathlib.Path(root) / FILE
+    if not p.exists():
+        return []
+    try:
+        data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as e:
+        return [("error", "Q4", f"テーラリングを読めない: {str(e).splitlines()[0]}")]
+    if not isinstance(data, dict):
+        return [("warn", "Q4", "テーラリングが項目の形でない（items と activities を持つ）")]
+    project, tbl = case_type.load(root), table(root)
+    docs = {str(d.get("id")): d for d in catalog.get("documents") or [] if isinstance(d, dict) and d.get("id")}
+    planned = {n for r in tbl.get("rules") or [] if isinstance(r, dict) for n in r.get("docs") or []}   # まだ目録に無い文書（P04 など）
+    out: list[tuple[str, str, str]] = []
+    copies: list[str] = []
+    for key, field in (("items", "doc"), ("activities", "activity")):
+        v = data.get(key)
+        if v in (None, []):
+            continue
+        if not isinstance(v, list):
+            out.append(("warn", "Q4", f"{key} が並びでない"))
+            continue
+        seen: set[str] = set()
+        for i, r in enumerate(v, 1):
+            name = _s(r.get(field)) if isinstance(r, dict) else ""
+            if not name:
+                out.append(("warn", "Q4", f"{key} の {i} 件目に {field} が無い"))
+                continue
+            if name in seen:
+                out.append(("warn", "Q4", f"{name} の行が 2 つある"))
+            seen.add(name)
+            known = name in docs or name in planned if key == "items" else name in (tbl.get("activities") or [])
+            if not known:
+                out.append(("warn", "Q4", f"{name} は{'目録' if key == 'items' else '作業の一覧'}に無い"))
+                continue
+            for k, vals in CHOICES.items():
+                if r.get(k) is not None and _s(r.get(k)) not in vals:
+                    out.append(("warn", "Q4", f"{name} の {k} が「{_s(r.get(k))}」（{'・'.join(vals)}）"))
+            d = docs.get(name, {})
+            if internal(d) and _s(r.get("pages")) == "出す":
+                out.append(("warn", "Q4", f"{name} は社内向けの文書なので Pages に出せない（pages: 出さない で固定）"))
+            if r.get("only") is not None:
+                have = {s for part in d.get("parts") or [] for s in part.get("sections") or []}
+                bad = [_s(x) for x in r["only"] if _s(x) not in have] if isinstance(r["only"], list) else [_s(r["only"])]
+                if bad:
+                    out.append(("warn", "Q4", f"{name} の only の {'・'.join(bad)} は、この文書の節に無い"))
+            if r.get("auto") is True:   # 初期値の写し。書いてある値は使わないので、今の初期値と違えば知らせる
+                diff = _copy_diff(key, name, d, r, project, tbl)
+                if diff:
+                    copies.append(f"{name}（{'・'.join(diff)}）")
+                continue
+            base = initial("docs" if key == "items" else "activities", name, project, tbl, internal(d))
+            want = base["create"]
+            got = _s(r.get("create")) or want
+            reason = _s(r.get("reason")) or (base["reason"] if got == want else "")
+            if got in CREATE and (got != "作成する" or got != want) and not reason:
+                why = f"{got}" + (f"（初期値は{want}）" if got != want else "")
+                out.append(("warn", "Q4.理由", f"{name} は{why}なのに理由（reason）が無い"))
+            stale = []
+            if got in CREATE and got != want:
+                stale.append(f"作成の要否は{got}（初期値は{want}）")
+            if isinstance(r.get("only"), list) and [_s(x) for x in r["only"]] != base["only"]:
+                stale.append(f"節は{'・'.join(map(_s, r['only'])) or '全部'}（初期値は{'・'.join(base['only']) or '全部'}）")
+            if stale:
+                out.append(("warn", "Q4.初期値", f"{name} の{'、'.join(stale)}。いまの案件種別・データ移行の初期値と違う"
+                                             "（印を変える前の値が残っていないかを確かめる。初期値に戻すには auto: true にする）"))
+    if copies:
+        out.append(("warn", "Q4.写し", f"auto: true の行に書いてある値が今の初期値と違う（効くのは初期値）: {'、'.join(copies)}。"
+                                    "人が決めたなら auto を消す。印を変えたなら tailor.py init で写し直す"))
+    return out
+
+
+def _copy_diff(key: str, name: str, d: dict, r: dict, project: dict, tbl: dict) -> list[str]:
+    """auto の行に書いてある値のうち、今の初期値と違う列の名前。"""
+    if key == "items":
+        now = effective(d or {"id": name}, project, tbl, None)
+    else:
+        now = initial("activities", name, project, tbl)
+    diff = [label for k, label in (("create", "作成の要否"), ("show", "顧客提示"), ("pages", "Pages"), ("reason", "理由"))
+            if _s(r.get(k)) and _s(r.get(k)) != _s(now.get(k))]
+    if key == "items":
+        only = r.get("only") or []
+        if [_s(x) for x in (only if isinstance(only, list) else [only])] != now["only"]:
+            diff.append("節")
+    return diff
+
+
+# ---------------------------------------------------------------- 書く
+def dump(data: dict, names: dict[str, str]) -> str:
+    out = [HEAD.rstrip("\n")]
+    for key in ("items", "activities"):
+        v = data.get(key) or []
+        out.append(f"{key}:" if v else f"{key}: []")
+        for r in v:
+            flow = yaml.safe_dump(r, allow_unicode=True, sort_keys=False, default_flow_style=True, width=1 << 30).strip()
+            label = names.get(_s(r.get("doc")), "")
+            out.append(f"  - {flow}" + (f"  # {label}" if label else ""))
+    return "\n".join(out) + "\n"
+
+
+def _catalog(root: pathlib.Path) -> dict:
+    import render_forms
+    return render_forms.load_catalog(root)[0]
+
+
+def targets(catalog: dict) -> list[dict]:
+    """行を持つ文書（目録の順）。成果物一覧と廃止の文書は除く。"""
+    return [d for d in catalog.get("documents") or [] if isinstance(d, dict) and d.get("id")
+            and d.get("builtin") != "deliverables" and d.get("status") != "廃止"]
+
+
+def init(root: pathlib.Path, force: bool = False) -> list[str]:
+    """テーラリングを作る（あれば、行の無い文書と作業を足し、auto の行の写しを今の初期値にする）。返すのは足した名前。"""
+    root = pathlib.Path(root)
+    catalog, project, tbl = _catalog(root), case_type.load(root), table(root)
+    data = {} if force else load(root)
+    if not force and (root / FILE).exists() and not data:
+        raise SystemExit(f"tailor: {FILE} が読めない形。直すか --force で作り直す")
+    items, acts = list(data.get("items") or []), list(data.get("activities") or [])
+
+    def doc_row(d: dict) -> dict:
+        v = initial("docs", str(d["id"]), project, tbl, internal(d))
+        r = {"doc": str(d["id"]), "auto": True, "create": v["create"], "show": v["show"], "reason": v["reason"], "decided_on": ""}
+        if v["only"]:
+            r["only"] = v["only"]
+        return r
+
+    def act_row(name: str) -> dict:
+        v = initial("activities", name, project, tbl)
+        return {"activity": name, "auto": True, "create": v["create"], "reason": v["reason"], "decided_on": ""}
+
+    added = []
+    for lst, field, names, make in ((items, "doc", {str(d["id"]): d for d in targets(catalog)}, doc_row),
+                                    (acts, "activity", {n: n for n in tbl.get("activities") or []}, act_row)):
+        have = set()
+        for i, r in enumerate(lst):
+            name = _s(r.get(field)) if isinstance(r, dict) else ""
+            have.add(name)
+            if name in names and r.get("auto") is True:
+                lst[i] = make(names[name])
+        for name, x in names.items():
+            if name not in have:
+                lst.append(make(x))
+                added.append(name)
+    (root / FILE).parent.mkdir(parents=True, exist_ok=True)
+    (root / FILE).write_text(dump({"items": items, "activities": acts}, _names(catalog)), encoding="utf-8")
+    return added
+
+
+def _names(catalog: dict) -> dict[str, str]:
+    return {str(d["id"]): str(d.get("name", "")) for d in catalog.get("documents") or [] if isinstance(d, dict) and d.get("id")}
+
+
+def set_values(root: pathlib.Path, name: str, values: dict[str, str], today: str = "") -> dict:
+    """文書（DOC-…）か作業の 1 行を直す。無ければ足す。作成・顧客提示を変えたら決めた日を今日にする（指定があればそれ）。"""
+    root = pathlib.Path(root)
+    catalog, tbl = _catalog(root), table(root)
+    data = load(root)
+    if (root / FILE).exists() and not data:
+        raise ValueError(f"{FILE} が読めない形")
+    is_doc = name.startswith("DOC-")
+    key, field = ("items", "doc") if is_doc else ("activities", "activity")
+    docs = {str(d["id"]): d for d in targets(catalog)}
+    planned = {n for r in tbl.get("rules") or [] if isinstance(r, dict) for n in r.get("docs") or []}
+    if is_doc and name not in docs and name not in planned:
+        raise ValueError(f"{name} は目録に無い")
+    if not is_doc and name not in (tbl.get("activities") or []):
+        raise ValueError(f"作業「{name}」は無い（{'・'.join(tbl.get('activities') or [])}）")
+    new: dict = {}
+    for k, v in values.items():
+        k = ALIASES.get(k)
+        if k is None:
+            raise ValueError(f"知らない項目（使える項目: 作成・顧客提示・pages・理由・決めた日・節）")
+        if k in CHOICES and v not in CHOICES[k]:
+            raise ValueError(f"{k} は {'・'.join(CHOICES[k])} のどれか（{v}）")
+        if k == "pages" and v == "出す" and internal(docs.get(name, {})):
+            raise ValueError(f"{name} は社内向けの文書なので Pages に出せない")
+        new[k] = [x for x in v.split(",") if x] if k == "only" else v
+    if ("create" in new or "show" in new) and "decided_on" not in new:
+        new["decided_on"] = today or dt.date.today().isoformat()
+    lst = list(data.get(key) or [])
+    row = next((r for r in lst if isinstance(r, dict) and _s(r.get(field)) == name), None)
+    if row is None:
+        row = {field: name}
+        lst.append(row)
+    elif row.get("auto") is True:   # 初期値の写しの値は捨て、人が変えた列だけを持つ
+        lst[lst.index(row)] = row = {field: name}
+    row.update(new)
+    data[key] = lst
+    (root / FILE).parent.mkdir(parents=True, exist_ok=True)
+    (root / FILE).write_text(dump(data, _names(catalog)), encoding="utf-8")
+    return row
+
+
+def show_table(root: pathlib.Path) -> str:
+    catalog = _catalog(root)
+    mine = rows(load(root), "items", "doc")
+    out = ["| 文書 | 名前 | 作成の要否 | 顧客提示 | Pages | 理由 | 決めた日 | 値の元 |", "|---|---|---|---|---|---|---|---|"]
+    for d in targets(catalog):
+        v = info(d)
+        reason = v.get("reason") or ""
+        if v.get("only"):
+            reason += f"（節: {'・'.join(v['only'])}）"
+        out.append(f"| {d['id']} | {d.get('name', '')} | {v.get('create', '')} | {v.get('show', '')} | {v.get('pages', '')} | {reason} | "
+                   f"{v.get('decided_on', '')} | {'テーラリング' if decided(mine.get(str(d['id']))) else '初期値'} |")
+    out += ["", "| 作業 | 作成の要否 | 理由 | 決めた日 |", "|---|---|---|---|"]
+    out += [f"| {a['activity']} | {a['create']} | {a['reason']} | {a['decided_on']} |" for a in activity_rows(root)]
+    return "\n".join(out)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", default=str(ROOT))
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("init")
+    p.add_argument("--force", action="store_true", help="行を全部、初期値で作り直す（人が決めた値は消える）")
+    sub.add_parser("show")
+    p = sub.add_parser("set")
+    p.add_argument("target", help="文書 ID（DOC-…）か作業の名前")
+    p.add_argument("values", nargs="+", metavar="項目=値")
+    a = ap.parse_args(argv)
+    root = pathlib.Path(a.root)
+    case = case_type.load(root)
+    if a.cmd == "init":
+        added = init(root, a.force)
+        print(f"tailor: 種別 {case_type.kind(case)}・データ移行 {case_type.data_migration(case)}。{FILE} に {len(added)} 行を足した")
+    elif a.cmd == "set":
+        bad = [v for v in a.values if "=" not in v]
+        if bad:
+            ap.error(f"項目=値 の形にする（{bad[0]}）")
+        try:
+            row = set_values(root, a.target, dict(v.split("=", 1) for v in a.values))
+        except ValueError as e:
+            print(f"tailor: {e}", file=sys.stderr)
+            return 1
+        print(f"tailor: {a.target} を直した: {row}")
+    else:
+        print(show_table(root))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

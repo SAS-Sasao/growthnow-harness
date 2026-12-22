@@ -16,6 +16,8 @@ import re
 
 import yaml
 
+import tailor
+
 ID_RE = re.compile(r"^(?P<head>[A-Z]{1,4})-(?P<num>[A-Z]{0,3}\d{1,4}(?:-[A-Z0-9]{1,4})*)$")
 SEC_RE = re.compile(r"(§\s*\d+(?:\.\d+)*)")
 PAGE_OPEN, PAGE_CLOSE = "⟦", "⟧"   # スライドの頁の番号の入れ物（作った後に render_slides が番号にする）
@@ -45,7 +47,7 @@ class Refs:
         for d in (catalog or {}).get("documents") or []:
             if isinstance(d, dict) and d.get("id"):
                 self.doc_names[str(d["id"])] = short_doc_name(d)
-                if "html" in (d.get("formats") or []) and d.get("status") != "廃止":
+                if "html" in (d.get("formats") or []) and d.get("status") != "廃止" and not tailor.excluded(d):
                     self.html_docs.add(str(d["id"]))
                     if len(d.get("parts") or []) == 1:
                         self.lists.add(str(d["id"]))

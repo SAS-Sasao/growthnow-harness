@@ -272,3 +272,13 @@ def test_init_は置き場所と説明を作り_置いた文書が無ければ�
     assert (root / di.INCOMING / "README.md").exists()
     assert di.main(["--root", str(root)]) == 0
     assert not (root / di.PLAN_DIR).exists()
+
+
+def test_Pages_に出さない文書の名前_先頭の下線_も読む(tmp_path):
+    fresh = tmp_path / "fresh/20-requirements"
+    fresh.mkdir(parents=True)
+    (fresh / "_DOC-R04_データモデル.xlsx").write_bytes(b"x")
+    (fresh / "DOC-R01_業務要件定義書.xlsx").write_bytes(b"x")
+    for name in ("_DOC-R04_データモデル.xlsx", "DOC-R04_データモデル.xlsx"):      # 出す・出さないを切り替えた後も
+        assert di.find_base(tmp_path / "fresh", pathlib.Path(name)).name == "_DOC-R04_データモデル.xlsx"
+    assert di.find_base(tmp_path / "fresh", pathlib.Path("_DOC-R01_x.xlsx")).name == "DOC-R01_業務要件定義書.xlsx"

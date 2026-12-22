@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import pathlib
 import subprocess
+import tailor
 
 import naming
 
@@ -52,7 +53,8 @@ def required_sources(catalog: dict, has_input: bool) -> dict[str, list[str]]:
     """{目録の想定のパス: [使う文書の名前（ID）]}。"""
     out: dict[str, list[str]] = {}
     for d in catalog.get("documents") or []:
-        if d.get("stage") != "要件定義" or d.get("status") == "廃止" or d.get("supplement") or str(d.get("audience") or "") == "社内":
+        if d.get("stage") != "要件定義" or d.get("status") == "廃止" or d.get("supplement") or str(d.get("audience") or "") == "社内" \
+                or tailor.excluded(d):
             continue
         label = f"{d.get('name', '')}（{d.get('id', '')}）"
         for p in d.get("parts") or []:

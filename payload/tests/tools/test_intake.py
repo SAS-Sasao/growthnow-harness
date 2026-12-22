@@ -332,3 +332,14 @@ def test_短い名前を作れない長い課題と_取り込みの後に残る_
     pr = next(line for line in md.splitlines() if line.startswith("- 案のまま残したもの"))
     assert "反映先（reflected_to）がまだ無い回答済の問合せ INQ-001（spec_check C1" in pr
     assert f"影響先（affects）が空の決定 {plan['decisions'][0]['key']}（spec_check C2" in pr
+
+
+def test_作り直しの前後の比べは_Pages_に出さない文書も見る(tmp_path):
+    for rel in ("20-requirements/_DOC-R04_x.html", "_trace.html", "_incoming/a.txt", "10-pm/_review/b.xlsx"):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("1", encoding="utf-8")
+    before = IK.hashes(tmp_path)
+    assert list(before) == ["20-requirements/_DOC-R04_x.html"]
+    got = IK.compare(before, {}, {"DOC-R04": ["docs/a.yaml"]}, {"docs/a.yaml"})
+    assert "20-requirements/_DOC-R04_x.html" in str(got)

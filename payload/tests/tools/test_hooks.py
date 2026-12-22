@@ -127,3 +127,12 @@ def test_伏せ字():
                               "tool_response": {"messages": [{"text": "連絡は a.b@example.com か 03-1234-5678 へ"}]}})
     masked = out["hookSpecificOutput"]["updatedToolOutput"]["messages"][0]["text"]
     assert "[メール]" in masked and "[電話]" in masked and "example.com" not in masked
+
+
+def test_セッションの始まりに_案件の型と種別とデータ移行の印を出す(tmp_path):
+    (tmp_path / "project.yaml").write_text("project:\n  project_type: migration\n  data_migration: 無\n", encoding="utf-8")
+    out = run("session_start.py", {"hook_event_name": "SessionStart", "cwd": str(tmp_path)}, {"CLAUDE_PROJECT_DIR": str(tmp_path)})
+    assert "案件の型: migration（種別: マイグレ / データ移行: 無）" in json.dumps(out, ensure_ascii=False)
+    (tmp_path / "project.yaml").write_text("project:\n  project_type: standard\n", encoding="utf-8")   # 書かなければ有
+    out = run("session_start.py", {"hook_event_name": "SessionStart", "cwd": str(tmp_path)}, {"CLAUDE_PROJECT_DIR": str(tmp_path)})
+    assert "（種別: スクラッチ / データ移行: 有）" in json.dumps(out, ensure_ascii=False)

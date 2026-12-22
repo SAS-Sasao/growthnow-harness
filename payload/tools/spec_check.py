@@ -1576,7 +1576,8 @@ def check_wbs(repo: "Repo", rep: Report):
     W2 抜けと食い違い（担当・成果物・予定の日付が無い・状況と実績が合わない・schedule と二重・フェーズの期間の外・フェーズの古い名前）/
     W3 Excel のチーム・担当者の呼び名が 8 字を超える（stakeholders.yaml の abbr に短い呼び名を書く）/
     W4 L1〜L5 の名前が長く、Excel の L6 の列を広げた（原本に短い名前 label を書く）/
-    W7 成果物の行の文書 ID・章の範囲が目録に無い / W8 作らない（廃止の）文書の行 / W9 作成が終わったのに生成したファイルが無い。
+    W7 成果物の行の文書 ID・章の範囲が目録に無い / W8 作らない文書（廃止・テーラリング）の行と内部管理の文書の客先の作業 /
+    W9 作成が終わったのに生成したファイルが無い。
     作業（L6）を既定で展開した後の作業ごとに見る（tools/wbs_sheet.py の check。Excel と同じ展開）。"""
     import wbs_sheet
     doc = repo.r("plan.yaml")
@@ -1833,6 +1834,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     naming.check(repo, rep)
     check_meta(repo, rep)
     check_decisions(repo, rep)
+    check_project(repo, rep)
     check_backrefs(repo, rep)
     check_forms(repo, rep)
     check_doc_ids(repo, rep)
@@ -1874,6 +1876,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_test_trace(repo, rep, release)
     if build:
         check_unit_tests(repo, rep)
+    check_tailoring(repo, rep)
     rep.items = check_levels.grade(rep.items, release, root, gate_name)   # 警告の重さはここで決める
     return rep
 
@@ -1916,6 +1919,117 @@ def main() -> int:
     if a.record_gate and not rep.errors:
         print(check_levels.record_gate(pathlib.Path(a.root), a.release, a.record_gate, rep.items), file=sys.stderr)
     return 1 if rep.errors else 0
+
+
+# 「データ移行は無し」と決めた文。否定が「データ移行」か「移行するデータ」に直に付く形だけを読む
+# （「データ移行に問題はない」「データ移行の漏れが無いよう」は読まない）
+_NONE = (r"(?:無し|なし|無い|ない|無(?=[。、，,）)\s]|$)|ありません|不要|対象外|しない|しません|せず|行わない|行わず|行いません"
+         r"|実施しない|実施せず|実施しません|発生しない|発生せず|発生しません)")
+NO_DATA_MIGRATION = re.compile(
+    rf"データ(?:の)?移行(?:の対象|対象|の作業|作業)?(?:は|も|を|が|[:：])?[、 　]*{_NONE}"      # データ移行は無し・データ移行の対象は無い
+    rf"|(?:移行する|移行対象の|移行の対象となる|移行)データ(?:は|も|が)?[、 　]*{_NONE}"      # 移行するデータは無い
+    rf"|データ(?:は|も|を)[、 　]*(?:移行(?:しない|しません|せず)|移さ(?:ない|ず)|移しません)")   # データは移行しない
+
+
+def check_project(repo: "Repo", rep: Report):
+    """Q1 project_type が standard・migration でない / Q2 scopes（まとまりごとの種別）の形と project_type との食い違い /
+    Q3 data_migration が有・無でない、無なのに決定の記録（DC）にデータ移行の理由が無い（tools/case_type.py。PJ 管理）。"""
+    import case_type as CT
+    pr = repo.project
+    if not isinstance(pr, dict):
+        return
+    where = "project.yaml"
+    raw = pr.get("project_type")
+    ptype = CT.project_type(pr)
+    if "project_type" in pr and not _s(raw):
+        rep.warn("Q1.未定", where, "project_type が未定のまま（standard か migration を人が決めて書く）")
+    elif "project_type" in pr and ptype not in CT.TYPES and not str(raw or "").startswith("{{"):
+        rep.warn("Q1", where, f"project_type が「{raw}」（standard か migration。混在は migration にして scopes を書く）")
+    sc = pr.get("scopes")
+    if sc not in (None, "", []) and not isinstance(sc, list):
+        rep.warn("Q2", where, "scopes が並びでない（[{area, type, method, data_migration, basis}] の形にする）")
+    types = set()
+    for i, x in enumerate(sc if isinstance(sc, list) else [], 1):
+        if not isinstance(x, dict):
+            rep.warn("Q2", where, f"scopes の {i} 件目が項目の形でない")
+            continue
+        head = f"scopes の {i} 件目（{_s(x.get('area')) or '名前なし'}）"
+        if not _s(x.get("area")):
+            rep.warn("Q2", where, f"{head}に area（まとまりの名前）が無い")
+        t = _s(x.get("type"))
+        types.add(t)
+        if t not in CT.SCOPE_TYPES:
+            rep.warn("Q2", where, f"{head}の type が「{t}」（{'・'.join(CT.SCOPE_TYPES)}）")
+        if _s(x.get("method")) and _s(x.get("method")) not in CT.METHODS:
+            rep.warn("Q2", where, f"{head}の method が「{_s(x.get('method'))}」（{'・'.join(CT.METHODS)}）")
+        if x.get("data_migration") is not None and _s(x.get("data_migration")) not in CT.DATA_MIGRATION:
+            rep.warn("Q2", where, f"{head}の data_migration が「{_s(x.get('data_migration'))}」（{'・'.join(CT.DATA_MIGRATION)}）")
+        basis = [_s(b) for b in as_list(x.get("basis")) if _s(b)]
+        if not basis:
+            rep.warn("Q2.根拠", where, f"{head}に basis（根拠の RFP の ID）が無い")
+        elif "rfp-items.yaml" in repo.req:
+            gone = [b for b in basis if not repo.exists(b)]
+            if gone:
+                rep.warn("Q2", where, f"{head}の basis {'・'.join(gone)} が RFP の項目に無い")
+    if ptype == "standard" and "マイグレ" in types:
+        rep.warn("Q2", where, "project_type は standard なのに、scopes にマイグレのまとまりがある（migration にする）")
+    if ptype == "migration" and types and "マイグレ" not in types:
+        rep.warn("Q2", where, "project_type は migration なのに、scopes にマイグレのまとまりが無い（standard にする）")
+    dm = pr.get("data_migration")
+    if dm is not None and _s(dm) not in CT.DATA_MIGRATION:
+        rep.warn("Q3", where, f"data_migration が「{dm}」（{'・'.join(CT.DATA_MIGRATION)}。書かなければ有）")
+        return
+    if CT.data_migration(pr) != "無":
+        return
+    if any(_s(x.get("data_migration")) == "有" for x in CT.scopes(pr)):
+        rep.warn("Q3", where, "data_migration は無なのに、scopes にデータ移行が有のまとまりがある")
+    plan = repo.r("migration-plan.yaml")
+    rows = plan.get("data") if isinstance(plan, dict) else None
+    groups = [_s(x.get("id") or x.get("name")) or "名前なし" for x in rows if isinstance(x, dict)] if isinstance(rows, list) else []
+    if groups:
+        rep.warn("Q3", repo.rp("migration-plan.yaml"), f"data_migration は無なのに、移行計画にデータのまとまりがある（{'・'.join(groups[:5])}"
+                 f"{f' ほか {len(groups) - 5} 件' if len(groups) > 5 else ''}）。data_migration を有にするか、行を消す")
+    gone = {str(i) for d in items_of(repo.decisions) for i in as_list(d.get("supersedes"))}
+    if not any(NO_DATA_MIGRATION.search(str(d.get(k) or "")) for d in items_of(repo.decisions) if str(d.get("id")) not in gone
+               for k in ("decision", "reason")):
+        rep.warn("Q3.理由", where, "data_migration を無にした理由が決定の記録（DC）に無い（「データ移行は無し。…のため」の決定を足す）")
+
+
+def check_tailoring(repo: "Repo", rep: Report):
+    """Q4 テーラリング（docs/00-project/tailoring.yaml）の形と理由（tools/tailor.py の check）。
+    Pages に出さない客先向けの文書（名前が _ で始まる）は、check_rate_exposure が飛ばすので、ここで単金（K5）を見る。"""
+    import estimate
+    import tailor
+    for level, code, msg in tailor.check(repo.root, repo.catalog or {}):
+        (rep.err if level == "error" else rep.warn)(code, tailor.FILE, msg)
+    drop_excluded(repo, rep)
+    out = repo.root / "deliverables"
+    hidden = [str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
+              if isinstance(d, dict) and not tailor.published(d) and not tailor.internal(d)]
+    if not (hidden and out.is_dir()):
+        return
+    doc = repo.r("estimate.yaml")
+    est = doc if isinstance(doc, dict) else {}
+    values = estimate.rate_values(est) - {round(v) for c in estimate.mask_costs(est.get("costs") or []) if isinstance(c, dict)
+                                          for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    for p in sorted(x for did in hidden for x in out.rglob(f"_{did}_*") if x.suffix in (".html", ".pptx", ".docx", ".xlsx")):
+        hits = estimate.rate_hits(_out_text(p), values)
+        if hits:
+            rep.err("K5", f"deliverables/{p.relative_to(out).as_posix()}",
+                    f"客先向けの文書に単金が出ている（{'・'.join(list(dict.fromkeys(hits))[:4])}）。原本の文を直して作り直す")
+
+
+# 文書を作らないと決めたときに外す、その文書の原本の欠けと中身の空きの番号
+MADE_BY = {"DOC-T01": ("Z1", "Z4"), "DOC-T02": ("Z2",), "DOC-P03": ("Z3",), "DOC-D04": ("Z5",), "DOC-I01": ("I1",), "DOC-I02": ("I2",)}
+
+
+def drop_excluded(repo: "Repo", rep: Report):
+    """テーラリングで作らない（作成しない・ほかで代える）文書の警告を外す（在る原本の誤り＝エラーは残す）。"""
+    import tailor
+    gone = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or [] if isinstance(d, dict) and tailor.excluded(d)}
+    codes = {c for did, cs in MADE_BY.items() if did in gone for c in cs}
+    if codes:
+        rep.items = [i for i in rep.items if not (i["level"] == "warn" and i["code"].split(".")[0] in codes)]
 
 
 if __name__ == "__main__":

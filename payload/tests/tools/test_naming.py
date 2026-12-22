@@ -82,3 +82,64 @@ def test_汎用版の見本と雛形は名前の決まりに合う():
     cs = yaml.safe_load((ROOT / "templates/checklists/common-screens.yaml").read_text(encoding="utf-8"))
     names += [c["name"] for c in cs["items"]]
     assert [n for n in names if naming.advise(n)] == []
+
+
+# ---------------------------------------------------------------- 処理・確認・状態の呼び名（オーナー指摘 130。2026-12-21）
+def test_和語の名詞を含む名前は漢語を案に出す():
+    assert naming.advise("与信比べ") == ("処理・確認の呼び名が和語", "与信確認")
+    assert naming.advise("販売許可の確かめ")[1] == "販売許可確認"
+    assert naming.advise("契約単価の当てはめ（出荷）")[1] == "契約単価確定（出荷）"
+    assert naming.advise("与信の限度との比べ") == ("処理・確認の呼び名が和語", "")   # 句は案を作らない
+    assert naming.advise("与信確認") is None
+
+
+def test_文の中の呼び名は名詞だけを見て_動詞は見ない():
+    got = naming.text_hits("販売許可の確かめと与信比べを行う。確かめの結果を残し、後の突き合わせへ渡す。")
+    assert got == [("販売許可の確かめ", "販売許可確認"), ("与信比べ", "与信確認"), ("確かめ", "確認"), ("突き合わせ", "照合")]
+    for ok in ("与信を比べ、超えたら保留", "担当が確かめ、記録する", "毎朝突き合わせる", "件数を毎朝突き合わせ、ずれを出す",
+               "許可を確かめていない", "契約単価を当てはめた受注", "前の版と比べ、直す"):
+        assert naming.text_hits(ok) == [], ok
+
+
+def test_状態の値は動詞の形を業務の名詞にする():
+    assert naming.state_form("請求した") == ["請求確定", "請求済み"]
+    assert naming.state_form("出荷の指示を送った") == ["出荷指示確定", "出荷指示済み"]
+    assert naming.state_form("受け取った") == ["受信確定", "受信済み"]
+    assert naming.state_form("送り中") == ["送信中"]
+    assert naming.state_form("出せた") == []   # 案は作れないが、指摘する
+    assert naming.state_form("探している") == []
+    for ok in ("請求確定", "請求済み", "取り消し", "打ち切り", "未送信", "一部出荷", "（始まり）", "", None):
+        assert naming.state_form(ok) is None, ok
+
+
+def test_案件の表で例外にした値は指摘しない():
+    rules = {**naming.DEFAULT_RULES, "allow": ["出荷した", "与信比べ"]}
+    assert naming.state_form("出荷した", rules) is None
+    assert naming.text_hits("与信比べを行う", rules) == []
+    assert naming.advise("与信比べ", rules=rules) is None
+
+
+def test_spec_check_の_T4_状態と_T4_文は原本の場所ごとにまとめて出し_状態は中(tmp_path):
+    R = "docs/01-requirements"
+    root = make(tmp_path, {
+        f"{R}/02-business/business-requirements.yaml": {"processes": [
+            {"id": "BP-01", "name": "受注", "summary": "販売許可の確かめの後、与信比べをする",
+             "states": {"of": "受注", "order": ["登録", "請求した"], "transitions": [{"from": "登録", "to": "請求した"}]}}]},
+        "specs/design/main/entities/EN-001.yaml": {"id": "EN-001", "name": "受注", "attributes": [
+            {"name": "状態", "column": "status", "type": "enum(登録,出荷した,請求した)"}]},
+        "specs/design/main/screens/SC-01.yaml": {"id": "SC-01", "fields": [
+            {"name": "状態", "type": "enum(登録,出荷した)"}, {"name": "状況", "type": "enum(受け付けた)"}]},
+    })
+    rep = spec_check.run(root, None, False)
+    state = [i for i in rep.items if i.get("rule") == "T4.状態"]
+    assert [i["where"].split("/")[-1] for i in state] == ["business-requirements.yaml", "EN-001.yaml", "SC-01.yaml"]
+    assert all(i["level"] == "warn" and i["priority"] == "中" for i in state)
+    msg = "\n".join(i["msg"] for i in state)
+    assert "業務 BP-01（受注）の状態の値が動詞の形（請求した→請求確定・請求済み）" in msg
+    assert "EN-001（受注）の状態の値が動詞の形（出荷した→出荷確定・出荷済み、請求した→請求確定・請求済み）" in msg
+    assert "受け付けた→受付確定・受付済み" in msg and state[2]["msg"].count("出荷した") == 0   # 画面はほかに無い値だけ
+    text = [i for i in rep.items if i.get("rule") == "T4.文"]
+    assert len(text) == 1 and text[0]["level"] == "info"
+    assert "販売許可の確かめ→販売許可確認 1 か所" in text[0]["msg"] and "与信比べ→与信確認" in text[0]["msg"]
+    gate = spec_check.run(root, "req", False)
+    assert any(i["level"] == "error" and i.get("rule") == "T4.状態" and "business-requirements" in i["where"] for i in gate.items)

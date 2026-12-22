@@ -99,9 +99,15 @@ def history_table(e: dict, std: dict) -> dict | None:
             "tenant": e.get("tenant"), "attributes": head + body, "_common": common_columns(e, std), "_history_of": e}
 
 
+def base_name(name, suffix: str = "ヘッダ") -> str:
+    """業務の呼び名（「受注ヘッダ」→「受注」）。概念・業務・文の中の呼び名と突き合わせるときに使う。"""
+    n = _s(name)
+    return n[: -len(suffix)] if suffix and n.endswith(suffix) and len(n) > len(suffix) else n
+
+
 def concept_by_name(e: dict, concepts: dict) -> str:
     """concept を書いていないとき、名前が同じ（「の」を除いて）概念のエンティティの ID（案に出す・分類を引くため）。"""
-    nm = _norm(e.get("name"))
+    nm = _norm(base_name(e.get("name")))
     hit = [cid for cid, c in concepts.items() if _norm(c.get("name")) == nm]
     return hit[0] if len(hit) == 1 else ""
 
@@ -118,6 +124,28 @@ def entity_kind(e: dict, concepts: dict, areas: dict) -> str:
 
 
 # ---------------------------------------------------------------- 検査
+def _headers(ents: dict, detail_suffix: str, header_suffix: str) -> dict[str, str]:
+    """ヘッダの表の ID → その明細の ID。明細は名前が「〜明細」で、親の主キーを主キーに持つか、同じ名前（親 + 明細）の親を指すもの。
+    親そのものが明細（明細の内訳）なら数えない。"""
+    out: dict[str, str] = {}
+    for did, d in ents.items():
+        dn = _norm(d.get("name"))
+        if not dn.endswith(detail_suffix):
+            continue
+        p = _detail_parent(d, ents)
+        if p is None:
+            refs = {_s(a.get("fk")).split(".")[0] for a in attrs(d) if _s(a.get("fk"))}
+            p = next((ents[r] for r in sorted(refs) if r in ents and _norm(base_name(ents[r].get("name"), header_suffix)) + detail_suffix == dn), None)
+        if p is None or _norm(p.get("name")).endswith(detail_suffix):
+            continue
+        out.setdefault(next(k for k, v in ents.items() if v is p), did)
+    return out
+
+
+def _has_child(eid: str, ents: dict) -> bool:
+    return any((_detail_parent(e, ents) or {}) is ents[eid] for e in ents.values())
+
+
 def _norm(name: str) -> str:
     return _s(name).replace("の", "").replace(" ", "")
 
@@ -159,6 +187,7 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
     detail_suffix = _s((std.get("naming") or {}).get("detail_suffix") or "明細")
     header_suffix = _s((std.get("naming") or {}).get("header_suffix") or "ヘッダ")
     pointed: set[str] = set()
+    headers = _headers(ents, detail_suffix, header_suffix)
 
     for eid, e in ents.items():
         where = e.get("_file") or eid
@@ -208,12 +237,18 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
                                   + (f"（案: {cand}）" if cand else "（例: 受注明細・出荷指示・出荷実績・契約単価）"))
         parent = _detail_parent(e, by_id)
         if parent is not None:
-            base = _s(parent.get("name"))
-            base = base[: -len(header_suffix)] if base.endswith(header_suffix) else base
+            base = base_name(parent.get("name"), header_suffix)
             want = _norm(base) + detail_suffix
             if _norm(nm) != want:
                 out.warn("D11", where, f"{eid}（{nm}）は {parent.get('id')}（{parent.get('name')}）の明細（主キーが親の主キー + 行の番号）。"
                                        f"名前はヘッダの名前 + 「{detail_suffix}」にする（案: {want}）")
+        # D11 ヘッダと明細（オーナー指摘 133）: 明細を持つ表は「〜ヘッダ」。明細の無い表には付けない
+        if eid in headers and not nm.endswith(header_suffix):
+            child = ents[headers[eid]]
+            out.warn("D11.ヘッダ", where, f"{eid}（{nm}）は明細（{headers[eid]} {child.get('name')}）を持つ表。名前は「{nm}{header_suffix}」にする"
+                                          "（画面や CRUD の行き先の名前も直す。概念・業務の呼び名は変えない）")
+        elif nm.endswith(header_suffix) and eid not in headers and not _has_child(eid, ents):
+            out.warn("D11.ヘッダ", where, f"{eid}（{nm}）は明細の表が無いのに「{header_suffix}」が付いている。名前は「{base_name(nm, header_suffix)}」にする")
         for a in at:
             an = _s(a.get("name"))
             av = naming.advise(an, terms)
@@ -515,7 +550,7 @@ def named_tables(text: str) -> list[tuple[str, str, str]]:
 def _known_names(ents: dict) -> set[str]:
     names = set()
     for e in ents.values():
-        for n in [e.get("name"), e.get("table"), e.get("id")] + list(e.get("aliases") or []):
+        for n in [e.get("name"), base_name(e.get("name")), e.get("table"), e.get("id")] + list(e.get("aliases") or []):
             if _s(n):
                 names.add(_s(n))
                 names.add(_norm(n))
@@ -539,7 +574,7 @@ def _is_known(x: str, names: set[str], kind: str = "の表") -> bool:
 def _entity_by_ref(ents: dict, ref: str) -> dict | None:
     ref = _s(ref)
     for eid, e in ents.items():
-        if ref in (eid, _s(e.get("name")), _s(e.get("table"))) or ref in [_s(a) for a in e.get("aliases") or []]:
+        if ref in (eid, _s(e.get("name")), base_name(e.get("name")), _s(e.get("table"))) or ref in [_s(a) for a in e.get("aliases") or []]:
             return e
     return None
 
@@ -724,7 +759,7 @@ def _check_states(repo, out, ents: dict) -> None:
                 for key in _reason_gaps(when, then, eid, e, ts, states):
                     words.setdefault(key, []).append(f"{rid} {_s(rule.get('id'))}")
                     wpath.setdefault(key, where)
-                if _s(e.get("name")) and _s(e.get("name")) in when + then:
+                if _s(e.get("name")) and base_name(e.get("name")) in when + then:
                     _rule_pairs(out, where, f"{rid} {_s(rule.get('id'))}", when, then, eid, e, ts, states)
     for (eid, target, src, v), rules in words.items():
         e = ents[eid]
@@ -817,7 +852,7 @@ def _check_actors(out, ents: dict, std: dict) -> None:
         return
     user = _s(rule.get("entity"))
     sfx = [_s(x) for x in rule.get("suffixes") or [] if _s(x)]
-    ue = next((e for e in ents.values() if _s(e.get("name")) == user), None)
+    ue = next((e for e in ents.values() if base_name(e.get("name")) == user), None)
     if not (user and sfx and ue):
         return
     for eid, e in ents.items():

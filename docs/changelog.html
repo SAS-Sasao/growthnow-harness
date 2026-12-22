@@ -183,7 +183,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
 <li><a href="#s-0-6-0-の詳細">0.6.0 の詳細</a></li>
@@ -221,10 +221,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </thead>
 <tbody>
 <tr>
-<td data-label="版">0.6.0（作業中。前半）</td>
-<td data-label="日付">2026-12-22</td>
+<td data-label="版">0.6.0</td>
+<td data-label="日付">2026-12-23</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">案件リード（人がいない間も判断して進める統括）の土台。権限の表と守り、記録と開いたときの表示、回し方の道具（下の「0.6.0 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">案件リード（人がいない間も判断して進める統括）を足した。開くと今やるべきことが出て「進めて」で対応する。権限の表と守り、回し方の道具、Skill <code class="cc nw">/lead</code>、レビューの段上げ（下の「0.6.0 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.15</td>
@@ -356,13 +356,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <h2 id="s-0-6-0-の詳細">0.6.0 の詳細</h2>
-<p>作業中（前半）。案件リードのうち、道具・守り・表示を入れた。Skill <code class="cc nw">/lead</code>・<code class="cc nw">/pj</code> の互換の入口への縮め・手順書（HARNESS・ガイド・runbook）・同期の案内・試しは、まだ入っていない。</p>
+<p>案件のリポジトリのメインのセッションに「案件リード」を置いた。使い方は<a href="./guide-lead.html">案件リード</a>。</p>
 <ul>
 <li><strong>権限の表</strong>: 既定は <code>templates/standards/lead-authority.yaml</code>（汎用版が持つ）、案件の値は <code>docs/00-project/lead-policy.yaml</code>。操作を「自分で決めて進める」「決めて進め記録して知らせる」「人を待つ」の 3 段に分け、固定の行は案件で下げられない。<code class="nw">tools/lead_authority.py</code>（show・check・verify）</li>
 <li><strong>守り</strong>: 人がいない間（<code class="nw">GROWTHNOW_LEAD=1</code>、または <code class="nw">.claude/state/lead/active</code> がある）だけ、「人を待つ」の操作を hooks で止める（<code class="nw">guard_bash</code>・<code class="nw">guard_write</code>・新しい <code class="nw">guard_mcp</code>）。担当（Subagent）にも当てる。終わるときは <code class="nw">stop_check</code> が記録と権限の表の合い方を確かめる。人と話しているふつうのセッションは今までどおり。コマンドの文字列で見分けるため漏れは残る</li>
 <li><strong>記録と開いたときの表示</strong>: 案件を開くと、<code class="nw">tools/lead_brief.py</code> がモデルを使わずに 15 行までの「今やるべきこと」を出す（人がお願いされることと、リードが進めること）。前の 6 行の状態の行はこの表示の中に入る。検査が 20 秒で終わらない案件では「未取得」か前の値を出し、<code class="nw">lead_brief.py refresh</code> で作り直す。判断の記録・受け箱・案件の値（<code class="nw">lead-policy.yaml</code>）の雛形と、<code class="nw">CODEOWNERS</code> の 1 行を足した。受け箱に答えとして取り込むのは、承認者の PR のコメントだけ</li>
 <li><strong>HARNESS.md に頼らない形</strong>: 古い <code class="nw">CLAUDE.md</code> の案件は HARNESS.md を読み込まないので、表示の最後の行で「『進めて』と言えば、このセッションが案件リードとして対応する」を必ず出す。手元が origin/main より遅れていれば 2 行目で知らせる</li>
-<li><strong>回し方</strong>: <code class="nw">tools/lead_run.py</code> が <code class="nw">claude -p</code> を tick ごとに回し（tick の前に main の最新を早送りで取り込む）、時間・費用（定価の換算）・失敗の回数・止められた回数・返事待ちの連続・契約の上限の知らせ・人の合図で、モデルの外から止める。分けていない作業の木では始めず、権限の確かめを飛ばす引数は渡せない。<code class="nw">tools/lead_merge.py</code> は、段・CI の結果・レビュー合格の記録・触ったファイルを確かめてからマージする（表と案件の値は既定の枝の中身を読む）。どちらも実際の <code class="nw">claude -p</code> と GitHub への書き込みでは試していない</li>
+<li><strong>回し方</strong>: <code class="nw">tools/lead_run.py</code> が <code class="nw">claude -p</code> を tick ごとに回し（tick の前に main の最新を早送りで取り込む）、時間・費用（定価の換算）・失敗の回数・止められた回数・返事待ちの連続・契約の上限の知らせ・人の合図で、モデルの外から止める。分けていない作業の木では始めず、権限の確かめを飛ばす引数は渡せない。<code class="nw">tools/lead_merge.py</code> は、段・CI の結果・レビュー合格の記録・触ったファイルを確かめてからマージする（表と案件の値は既定の枝の中身を読む）。<code class="nw">--max-ticks</code> で tick の回数も限れる</li>
+<li><strong>Skill <code class="cc nw">/lead</code>（opus）</strong>: 進める・始める（Q&amp;A）・任せる・tick・戻り・止める。呼ぶ順の表と Q&amp;A は <code>.claude/skills/lead/references/</code> に移した。<code class="cc nw">/pj</code> は互換の入口として残し、中身は <code class="cc nw">/lead 始める</code> を呼ぶ</li>
+<li><strong>レビューの段上げ</strong>: 「直し 1 回」を、同じモデル 1 回 → opus 2 回 → fable 1 回 → 方針の見直し（<code class="nw">agent-models.yaml</code> の <code class="nw">escalation.review</code>、HARNESS「レビューの段上げ」）にした</li>
+<li><strong>同期の案内</strong>: 同期の PR の本文に、同期で入らないもの（<code class="nw">CODEOWNERS</code> の 1 行・<code class="nw">lead-policy.yaml</code>・<code class="nw">CLAUDE.md</code> の <code class="nw">@.claude/HARNESS.md</code>・記録の枝）を出す</li>
+<li><strong>読むだけの git tag</strong>: <code class="nw">git tag --list 'spec/v*'</code> などは、人のセッションでもリードでも止めない（前は <code class="nw">spec/v</code> を含むと止まった）</li>
+<li><strong>試し</strong>: 試しの案件の写し（GitHub に向けない）で <code class="nw">claude -p</code> の tick を 2 回回した（定価の換算 0.74 USD）。守りの拒否と最後の行を確かめた。記録の PR・コメントの取り込み・マージは実際の GitHub では確かめていない</li>
 </ul>
 <h2 id="s-0-4-15-の詳細">0.4.15 の詳細</h2>
 <p>オーナーの決定（2026-12-22）: ハーネス自身の台帳の状態の値も「済」にそろえる。</p>

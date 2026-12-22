@@ -74,18 +74,18 @@ def test_升は予定のある日と次の日を_単位の分で並べる(tmp_pa
     assert all((b - a) == dt.timedelta(minutes=unit) for a, b in zip(day(2027, 12, 25), day(2027, 12, 25)[1:]))
 
 
-def test_遅れた実績と次の日の実績が線表の升に入り_印刷は終わりの後までにする(tmp_path):
+def test_遅れた実績と次の日の実績が線表の升に入り_印刷は日ごとのページにする(tmp_path):
     doc = make(tmp_path)
     rows = R.rows_of(doc)
     times = R.slots(rows, 30)
     for late in (dt.datetime(2028, 1, 10, 23, 30), dt.datetime(2028, 1, 11, 9, 0)):   # 当日に Excel に書く（原本には無い）
         assert R.slot_at(times, late, 30) is not None
-    n = R.printed_slots(rows, 30, times)
-    assert times[n - 1] < dt.datetime(2028, 1, 10, 18, 30) <= times[n]              # 最後の予定の終わり 15:30 の 3 時間後まで
-    wb = build(tmp_path, doc)
-    ws = wb["2.タイムチャート"]
-    from openpyxl.utils import get_column_letter
-    assert f"${get_column_letter(R.G0 + n - 1)}$" in ws.print_area
+    areas = [(times[a], times[b]) for a, b in R.print_areas(rows, 30, times)]
+    assert [a.date() for a, _ in areas] == [dt.date(2027, 12, 25), dt.date(2028, 1, 9), dt.date(2028, 1, 10)]   # 余りだけの日は刷らない
+    assert areas[-1][1] == dt.datetime(2028, 1, 10, 18, 0)                       # 最後の予定の終わり 15:30 の 3 時間後まで
+    ws = build(tmp_path, doc)["2.タイムチャート"]
+    assert len(ws.print_area.split(",")) == 3 and ws.print_title_cols == "$A:$C"
+    assert ws.page_setup.fitToWidth == 1 and ws.page_setup.fitToHeight == 0       # 日ごとのページを横 1 ページに収める
     doc["steps"][0].update(actual_start="2028-01-12 01:00", actual_end="2028-01-12 02:00")   # 原本の実績は日が離れても並ぶ
     assert R.slot_at(R.slots(R.rows_of(doc), 30), dt.datetime(2028, 1, 12, 1, 30), 30) is not None
 

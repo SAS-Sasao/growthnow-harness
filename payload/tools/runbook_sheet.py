@@ -26,7 +26,7 @@ SIDES = ["新", "旧", "共通"]
 RESULTS = ["済", "中断", "切り戻し"]
 JUDGE, DEADLINE = "判定の時刻", "戻る期限"
 MARKS = [JUDGE, DEADLINE, f"{JUDGE}と{DEADLINE}"]
-BEFORE, AFTER = 60, 180        # 升は予定の始まりの 1 時間前から、次の日の終わりまで（遅れた実績が入る）。印刷は終わりの 3 時間後まで
+BEFORE, AFTER = 60, 180        # 升は予定の始まりの 1 時間前から、次の日の終わりまで（遅れた実績が入る）。印刷は日ごとのページ
 RESULT_COLORS = [("済", W.STATUSES.index("完了")), ("中断", W.STATUSES.index("保留")), ("切り戻し", W.STATUSES.index("レビュー中"))]
 TIME_FMT = "m/d h:mm"
 # (b) の列: (見出し, 幅, 種類, 原本のキー)
@@ -107,19 +107,31 @@ def slots(rows: list[dict], unit: int) -> list[dt.datetime]:
     return out
 
 
-def printed_slots(rows: list[dict], unit: int, times: list[dt.datetime]) -> int:
-    """印刷する升の数。予定と原本の実績の終わりの 3 時間後まで（その後の余りの升は画面だけ）。"""
-    ends = [b for _, b in _spans(rows, unit)]
-    return sum(t < max(ends) + dt.timedelta(minutes=AFTER) for t in times) if ends else len(times)
+def print_areas(rows: list[dict], unit: int, times: list[dt.datetime]) -> list[tuple[int, int]]:
+    """印刷する升の範囲（最初と最後の番号）。予定か原本の実績のある日ごとに 1 つで、その日の終わりの 3 時間後まで（次の日の余りは画面だけ）。"""
+    ends: dict[dt.date, dt.datetime] = {}
+    for a, b in _spans(rows, unit):
+        day = a.date()
+        while day == a.date() or dt.datetime.combine(day, dt.time()) < b:
+            e = min(b, dt.datetime.combine(day + dt.timedelta(days=1), dt.time()))
+            ends[day] = max(ends.get(day, e), e)
+            day += dt.timedelta(days=1)
+    out = []
+    for day in sorted(ends):
+        at = [i for i, t in enumerate(times) if t.date() == day and t < ends[day] + dt.timedelta(minutes=AFTER)]
+        if at:
+            out.append((at[0], at[-1]))
+    return out
 
 
 def slot_at(times: list[dt.datetime], t: dt.datetime, unit: int) -> int | None:
     return next((i for i, s in enumerate(times) if s <= t < s + dt.timedelta(minutes=unit)), None)
 
 
-def legend(ws, n_slots: int) -> None:
-    """色の凡例（3・4 行目）。左の列は幅が広いので、札は線表の升を何個かまとめて置く（WBS の legend は左の列に置く作り）。"""
+def legend(ws) -> int:
+    """色の凡例（3・4 行目）。最後に使った列を返す。左の列は幅が広いので、札は線表の升を何個かまとめて置く（WBS の legend は左の列に置く作り）。"""
     from openpyxl.styles import Alignment
+    end = G0
     for r, (group, items) in enumerate(LEGEND, 3):
         c = ws.cell(row=r, column=1, value=group)
         c.font = W._font(bold=True, color=ST.color("ink"), sz=ST.pt("note", "excel"))
@@ -134,10 +146,12 @@ def legend(ws, n_slots: int) -> None:
                     ws.cell(row=r, column=k).fill = W._fill(fill)
             ws.merge_cells(start_row=r, end_row=r, start_column=col, end_column=col + span - 1)
             col += span
+        end = max(end, col - 1)
+    return end
 
 
-def chart(bk, ws, rows: list[dict], unit: int, step_sheet: str, names, lead: str) -> None:
-    """(a) タイムチャート。1 行 = 1 手順。上の段 = 予定、下の段 = 実績。"""
+def chart(bk, ws, rows: list[dict], unit: int, step_sheet: str, names, lead: str) -> int:
+    """(a) タイムチャート。1 行 = 1 手順。上の段 = 予定、下の段 = 実績。凡例の最後の列を返す。"""
     from openpyxl.formatting.rule import Rule
     from openpyxl.styles import Alignment, Border, Side
     from openpyxl.utils import get_column_letter
@@ -151,7 +165,7 @@ def chart(bk, ws, rows: list[dict], unit: int, step_sheet: str, names, lead: str
         ws.cell(row=HEAD, column=j, value=label)
         if j > SHOWN:
             ws.column_dimensions[get_column_letter(j)].hidden = True
-    legend(ws, len(times))
+    legend_end = legend(ws)
     for i, r in enumerate(rows):
         n = FIRST + i
         who = r.get("who") or []
@@ -191,7 +205,7 @@ def chart(bk, ws, rows: list[dict], unit: int, step_sheet: str, names, lead: str
             if b > a:
                 ws.merge_cells(start_row=row, end_row=row, start_column=a, end_column=b)
     if not times:
-        return
+        return legend_end
     # ---- 升の色（WBS の線表と同じ条件。単位は分）
     g0, gz = get_column_letter(G0), get_column_letter(lastc)
     body = f"{g0}{FIRST}:{gz}{last}"
@@ -226,6 +240,21 @@ def chart(bk, ws, rows: list[dict], unit: int, step_sheet: str, names, lead: str
             c.border = Border(left=left, bottom=Side(style="thin", color=W._argb("rule")))
             if n > HEAD:
                 c.alignment = Alignment(horizontal="center", vertical="center")
+    return legend_end
+
+
+def setup_print(ws, rows: list[dict], unit: int, legend_end: int) -> None:
+    """タイムチャートの印刷: A3 横に日ごとに 1 ページ（日ごとの印刷範囲）。左の手順の列と時刻の見出しは各ページに出す。"""
+    import doc_layout as DL
+    from openpyxl.utils import get_column_letter
+    DL.print_setup(ws, (DAY_ROW, HEAD), {"orientation": "landscape", "paper": "A3"}, freeze=ws.cell(row=FIRST, column=G0).coordinate)
+    ws.print_title_cols = f"A:{get_column_letter(SHOWN)}"
+    times, last = slots(rows, unit), FIRST + len(rows) - 1
+    areas = print_areas(rows, unit, times)
+    if not areas:
+        return
+    refs = [f"A1:{get_column_letter(max(G0 + areas[0][1], legend_end))}{last}"]   # 1 ページ目は冒頭の文と凡例も
+    ws.print_area = refs + [f"{get_column_letter(G0 + a)}{FIRST}:{get_column_letter(G0 + b)}{last}" for a, b in areas[1:]]
 
 
 def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "", project_name: str = "", names=_s) -> list[str]:
@@ -235,7 +264,6 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     from openpyxl.worksheet.datavalidation import DataValidation
 
     import design_books as DB
-    import doc_layout as DL
     doc = data.get("migration-runbook") if isinstance(data.get("migration-runbook"), dict) else {}
     rows = rows_of(doc)
     if not rows:
@@ -253,8 +281,8 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
                  DB.about_pairs(d), "")
     listed = lambda v: v if isinstance(v, list) else ([v] if v else [])   # noqa: E731
     people = lambda v: "、".join(names(x) for x in listed(v))             # noqa: E731
-    bk.table("作業のルール", "当日の連絡・判断・記録の決まり。", [("作業のルール", 110, "text")], [[_s(x)] for x in listed(doc.get("rules"))])
-    ws, lead = bk._new("タイムチャート", f"時刻の線表。1 升は {unit} 分。予定と実績のある日と、その次の日（遅れた実績が入る）を並べる。実績の時刻と結果は「手順」のシートに書く。")
+    bk.table("作業のルール", "当日の連絡・判断・記録の決まり。", [("作業のルール", 80, "text")], [[_s(x)] for x in listed(doc.get("rules"))])
+    ws, lead = bk._new("タイムチャート", f"時刻の線表。1 升は {unit} 分。予定と実績のある日と、その次の日（遅れた実績が入る）を並べる。印刷は日ごとのページ。実績の時刻と結果は「手順」のシートに書く。")
     step_sheet = f"{len(bk.toc) + 1}.手順"
     body = []
     for r in rows:
@@ -294,12 +322,7 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     bk.table("連絡先", "当日の連絡先。連絡の手段が空の行は、切り替えの前に書く。",
              [("呼び名", 30, "text"), ("役割", 30, "text"), ("連絡の手段", 50, "text")],
              [[people(c.get("who")), _s(c.get("role")), _s(c.get("means"))] for c in listed(doc.get("contacts")) if isinstance(c, dict)])
-    chart(bk, ws, rows, unit, step_sheet, names, lead)
-    DL.print_setup(ws, (DAY_ROW, HEAD), {"orientation": "landscape", "paper": "A3"}, freeze=ws.cell(row=FIRST, column=G0).coordinate)
-    ws.print_title_cols = f"A:{get_column_letter(SHOWN)}"
-    times = slots(rows, unit)
-    if times:
-        ws.print_area = f"A1:{get_column_letter(G0 + printed_slots(rows, unit, times) - 1)}{FIRST + len(rows) - 1}"
+    setup_print(ws, rows, unit, chart(bk, ws, rows, unit, step_sheet, names, lead))
     bk.finish(path, today, "本表は移行手順書の原本（migration-runbook.yaml）から作った。当日に書いた実績は runbook_sheet.py pull で原本に書き戻す（戻さずに作り直すと消える）。")
     return warns
 

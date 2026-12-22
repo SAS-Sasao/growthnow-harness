@@ -115,7 +115,7 @@ conditions:
 
 ## migration-runbook.yaml（移行手順書 DOC-P06。`docs/01-requirements/04-plan/`）
 
-全種別で作る（初期データの投入・本番の切り替え・リリースの手順）。`tools/runbook_sheet.py init` が移行計画の切り替え（`cutover`）と切り戻し（`fallback`）から下書きを起こす（移行計画が無ければ手で書く）。Excel のシートは、作業のルール・タイムチャート・手順・判定の時刻と戻る期限・連絡先。「タイムチャート」と「手順」は同じ行から作る。線表は予定と実績のある日と、その次の日の升を持つ（予定より遅れた実績も線表に出る。それより後の日は原本に実績を書いて作り直すと出る）。当日の実績の時刻と結果は Excel の「手順」のシートに書く。Excel は作り直すと原本から作り直すので、作り直す前に `uv run python tools/runbook_sheet.py pull --from 当日の.xlsx`（`--dry-run` で確かめてから）で原本の `actual_start`・`actual_end`・`result` に書き戻す（空の欄は原本を消さない。当日の Excel は写しを取って書く）。
+全種別で作る（初期データの投入・本番の切り替え・リリースの手順）。`tools/runbook_sheet.py init` が移行計画の切り替え（`cutover`）と切り戻し（`fallback`）から下書きを起こす（移行計画が無ければ手で書く）。Excel のシートは、作業のルール・タイムチャート・手順・判定の時刻と戻る期限・連絡先。「タイムチャート」と「手順」は同じ行から作る。線表は予定と実績のある日と、その次の日の升を持つ（予定より遅れた実績も線表に出る。それより後の日は原本に実績を書いて作り直すと出る）。印刷は A3 横に、予定か原本の実績のある日ごとに 1 ページ。当日の実績の時刻と結果は Excel の「手順」のシートに書く。Excel は作り直すと原本から作り直すので、作り直す前に `uv run python tools/runbook_sheet.py pull --from 当日の.xlsx`（`--dry-run` で確かめてから）で原本の `actual_start`・`actual_end`・`result` に書き戻す（空の欄は原本を消さない。当日の Excel は写しを取って書く）。
 
 ```yaml
 meta: {title: 移行手順書, renders_to: [{doc: DOC-P06, part: "1"}, {doc: DOC-P06, part: "2"}, {doc: DOC-P06, part: "3"}, {doc: DOC-P06, part: "4"}, {doc: DOC-P06, part: "5"}]}

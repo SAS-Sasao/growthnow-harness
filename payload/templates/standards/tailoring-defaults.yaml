@@ -11,7 +11,8 @@ activities: [データの照合, 移行リハーサル]   # 文書を持たな�
 activity_rows:
   データの照合: {key: reconcile, covers: ["mig:reconcile"]}
   移行リハーサル: {key: rehearsal, covers: ["mig:rehearsal", "mig:R[0-9]*"]}
-# 目録にまだ無い移行の文書（WBS には名前だけの行と仮の key で起こす。目録に入ったら from-catalog が key を直して引き継ぐ）
+# 目録にまだ無い移行の文書（WBS には名前だけの行と仮の key で起こす。目録に入ったら from-catalog が key を直して引き継ぐ。DOC-P06 は目録に
+# 入ったので、仮の key の行を引き継ぐためだけに残す）
 planned:
   DOC-P06: {name: 移行手順書, stage: 要件定義, wbs_phase: 移行, wbs_key: P06, wbs_team: [要件, インフラ]}
 rules:

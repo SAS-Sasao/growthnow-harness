@@ -1,0 +1,40 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 移行手順書
+  renders_to:
+  - doc: DOC-P06
+    part: '1'
+  - doc: DOC-P06
+    part: '2'
+  - doc: DOC-P06
+    part: '3'
+  - doc: DOC-P06
+    part: '4'
+  - doc: DOC-P06
+    part: '5'
+step_minutes: 30   # 線表の 1 升の分（15 / 30 / 60）
+rules:   # 作業のルール（連絡・判断・記録）
+- ここに作業のルールを書く
+steps:
+- id: MS-01
+  stage: 作業   # 段
+  side: 共通   # 新 / 旧 / 共通
+  content: ここに内容を書く
+  who:
+  - SH-01
+  needs: []   # 前提の手順 ID
+  plan_start: ここに予定の開始を書く   # "YYYY-MM-DD HH:MM"
+  plan_end: ここに予定の終了を書く
+  actual_start: ''
+  actual_end: ''
+  success: ここに成功の条件を書く   # 成功の条件
+  check: ここに確かめ方を書く   # 確かめ方（見る所）
+  on_fail: MR-01   # 失敗のときの対応（切り戻しの手順 ID）
+  result: ''   # 済 / 中断 / 切り戻し
+  mark: ''   # 判定の時刻 / 戻る期限 / 判定の時刻と戻る期限
+rollback: []   # 切り戻しの手順（steps と同じ欄）
+contacts:
+- who:
+  - SH-01
+  role: ここに役割を書く
+  means: 電話

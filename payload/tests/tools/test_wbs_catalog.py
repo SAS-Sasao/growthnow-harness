@@ -43,7 +43,7 @@ def test_データ移行が無い案件の移行のフェーズに移行の文�
     assert W.main(["from-catalog", "--root", str(root)]) == 0 and len(_keys(root)) == 0   # 書かなければ原本はそのまま
     assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
     keys = _keys(root)
-    assert [k for k in keys if k.startswith("mig:")] == ["mig:DOC-P03", "mig:P06"]   # 移行計画書は切り替えと戻しの章で残す
+    assert [k for k in keys if k.startswith("mig:")] == ["mig:DOC-P03", "mig:DOC-P06"]   # 移行計画書は切り替えと戻しの章で残す
     assert not any(d in k for k in keys for d in ("DOC-D04", "DOC-D10", "DOC-D27", "DOC-P04", "DOC-P07"))
     p03 = next(x for x in _items(root) if x.get("key") == "mig:DOC-P03")
     assert p03["deliverable"] == "DOC-P03（切り替え・切り戻し）" and "切り替え・切り戻し" in p03["task"]
@@ -65,7 +65,7 @@ def test_データ移行が有れば移行の文書と照合とリハーサル�
     root = _root(tmp_path, "有")
     assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
     mig = {x["key"]: x for x in _items(root) if x.get("key", "").startswith("mig:")}
-    assert set(mig) == {"mig:P06", "mig:DOC-P03", "mig:DOC-D04", "mig:DOC-D10", "mig:DOC-D27", "mig:reconcile", "mig:rehearsal"}
+    assert set(mig) == {"mig:DOC-P06", "mig:DOC-P03", "mig:DOC-D04", "mig:DOC-D10", "mig:DOC-D27", "mig:reconcile", "mig:rehearsal"}
     assert mig["mig:DOC-P03"]["scope"] == "移行" and mig["mig:DOC-P03"]["by"]
     assert mig["mig:DOC-P03"]["deliverable"] == "DOC-P03"   # 節を絞らない案件は文書だけ
 
@@ -102,24 +102,23 @@ def test_手で書いた行がある文書には足さない(tmp_path):
     assert not any("DOC-R01" in k for k in _keys(root))
 
 
-def test_仮の_key_の行は目録に入ったら引き継ぎ_実績があれば触らない(tmp_path):
+def test_仮の_key_の行は目録の文書の_key_に引き継ぎ_実績があれば触らない(tmp_path):
     root = _root(tmp_path)
     assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
-    (root / "docs/templates").mkdir(parents=True, exist_ok=True)
-    (root / "docs/templates/templates.yaml").write_text(
-        "documents:\n  - {id: DOC-P06, name: 移行手順書, stage: 要件定義, wbs_phase: 移行, formats: [docx]}\n", encoding="utf-8")
-    n = len(_keys(root))
+    p, n = root / W.PLAN, len(_keys(root))
+
+    def old_key(extra=""):   # 目録に DOC-P06 が入る前に起こした行（仮の key）にする
+        text, hit = re.subn(r"key: '?mig:DOC-P06'?,", f"key: mig:P06,{extra}", p.read_text(encoding="utf-8"))
+        assert hit == 1
+        p.write_text(text, encoding="utf-8")
+
+    old_key()
     assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
     assert "mig:DOC-P06" in _keys(root) and "mig:P06" not in _keys(root) and len(_keys(root)) == n
-    row = next(x for x in _items(root) if x.get("key") == "mig:DOC-P06")
-    assert row["deliverable"] == "DOC-P06"
     # 実績の入った行は key を変えない（重ねて足さない）
-    p = root / W.PLAN
-    text, n = re.subn(r"key: '?mig:DOC-P06'?,", "key: mig:P06, actual_start: 2027-09-01,", p.read_text(encoding="utf-8"))
-    assert n == 1
-    p.write_text(text, encoding="utf-8")
+    old_key(" actual_start: 2027-09-01,")
     assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
-    assert "mig:P06" in _keys(root) and "mig:DOC-P06" not in _keys(root)
+    assert "mig:P06" in _keys(root) and "mig:DOC-P06" not in _keys(root) and len(_keys(root)) == n
 
 
 def test_設計の原本の_1_件ごとの行ができたら目録の粗い行と置き換える(tmp_path):
@@ -189,7 +188,7 @@ def test_移行の行の担当は文書の作るチーム(tmp_path):
                     {"role": "開発側の実装チーム", "who": "SH-03"}, {"role": "開発側のインフラチーム", "who": "SH-04"}]
     by = {r["key"]: r.get("by") for r in C.proposals(root, plan, _cat(root))[0] if r["key"].startswith("mig:")}
     assert by["mig:DOC-D04"] == by["mig:DOC-D10"] == by["mig:DOC-D27"] == "SH-02"
-    assert by["mig:DOC-P03"] == by["mig:P06"] == ["SH-01", "SH-04"]
+    assert by["mig:DOC-P03"] == by["mig:DOC-P06"] == ["SH-01", "SH-04"]
     assert by["mig:rehearsal"] == "SH-03"
 
 

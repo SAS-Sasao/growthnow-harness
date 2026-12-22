@@ -348,3 +348,61 @@ def test_社内用の見積内訳は_名前が_で始まり_成果物一覧に�
     assert "社内用" in text and "1,300,000" in text and "上からの見積" in text and "予備費・リスクの積み" in text
     import build_pages
     assert build_pages.INTERNAL(str(out / "10-pm"), ["_DOC-P90_見積内訳_社内用.pptx", "DOC-P01_PJ計画書.html"]) == {"_DOC-P90_見積内訳_社内用.pptx"}
+
+
+# ---------------------------------------------------------------- 人ごとの集計（指摘 141）
+PERSON_PLAN = {"schedule": [{"wbs": "2", "label": "要件定義"}, {"wbs": "3", "label": "設計"}], "wbs": {"reviewer": "SH-01", "items": [
+    {"phase": "2", "deliverable": "a", "person": "SH-10", "effort": 11, "steps": [{"step": "作成", "effort": 10}, {"step": "内部レビュー"}]},
+    {"phase": "3", "deliverable": "b", "person": "SE1", "effort": 10, "steps": []},
+    {"phase": "3", "deliverable": "c", "by": "開発チーム", "effort": 5, "steps": []},
+    {"phase": "3", "deliverable": "d"},
+]}}
+
+
+def _est(**kw):
+    return {"rates": RATES, "work_days": WORK, "members": [{"person": "SH-10", "role": "PM"}], **kw}
+
+
+def test_人月は_0_5_の単位で_金額は千円の単位で切り上げる():
+    assert estimate.round_up(0.5, 0.5) == 0.5 and estimate.round_up(0.51, 0.5) == 1.0 and estimate.round_up(1.0, 0.5) == 1.0
+    assert estimate.round_up(1200001, 1000) == 1201000
+
+
+def test_人ごとに集め_担当の無い分は役割ごとの未割当にして止めない():
+    res = estimate.by_person(_est(), PERSON_PLAN)
+    rows = {r["person"]: r for r in res["rows"]}
+    # SH-10 は作成 10 人日だけ（内部レビューは reviewer の SH-01）。役割は members の PM
+    assert rows["SH-10"]["days"] == 10 and rows["SH-10"]["role"] == "PM" and rows["SH-10"]["months"] == 0.5
+    assert rows["SH-10"]["amount"] == 800000
+    assert rows["SH-01"]["days"] == 1 and rows["SH-01"]["months"] == 0.5
+    assert rows["SE1"]["role"] == "SE" and rows["SE1"]["amount"] == 600000
+    assert rows["未割当（SE）"]["days"] == 5
+    assert res["source"] == "wbs" and any("effort" in w for w in res["warnings"]) and any("未割当" in w for w in res["warnings"])
+    assert res["months"] == 2.0
+
+
+def test_契約を工程で分ける案件は人と契約ごとに切り上げる():
+    plan = {**PERSON_PLAN, "wbs": {"items": [
+        {"phase": "2", "person": "SE1", "effort": 1, "steps": []}, {"phase": "3", "person": "SE1", "effort": 1, "steps": []}]}}
+    assert estimate.by_person(_est(), plan)["months"] == 0.5
+    split = estimate.by_person(_est(contracts=[{"name": "要件", "phases": ["2"]}, {"name": "設計", "phases": ["設計"]}]), plan)
+    assert [r["contract"] for r in split["rows"]] == ["要件", "設計"] and split["months"] == 1.0
+
+
+def test_WBS_に人日が無ければ規模の算出を未割当にして見積は出る():
+    est = _est(scope_basis={"sizes": [{"unit": "画面", "count": 4}, {"unit": "機能", "count": 2}]})
+    res = estimate.by_person(est, {"wbs": {"items": [{"phase": "3", "deliverable": "x"}]}})
+    assert res["source"] == "calc" and {r["person"] for r in res["rows"]} == {"未割当（SE）", "未割当（PM）"}
+    assert res["amount"] > 0
+
+
+def test_人の単金は客先向けに出さない数に入る():
+    values = estimate.rate_values(_est(members=[{"person": "SH-10", "role": "PM", "rate": 1700000}]))
+    assert {1700000, 85000} <= values
+    assert estimate.customer_parts("members", [], _est()) == []
+
+
+def test_発注元の人は数えず_客先レビューは行の担当に寄せる():
+    plan = {"wbs": {"approver": "SH-07", "items": [{"phase": "2", "person": "SH-10", "effort": 6, "steps": ["作成", "客先レビュー"]}]}}
+    rows = {r["person"]: r["days"] for r in estimate.by_person(_est(), plan, {"SH-07"})["rows"]}
+    assert rows == {"SH-10": 6}

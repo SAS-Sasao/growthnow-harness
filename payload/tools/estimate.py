@@ -21,7 +21,7 @@
   python tools/estimate.py sizes                         # 見積の前提の規模（持っている数と、原本から数えた数）
   python tools/estimate.py sizes --update                # 原本から数え直して前提に書く
   python tools/estimate.py sizes set 移行データ 9 --reason "移すデータ 9 種（3.8）"
-  python tools/estimate.py calc                          # 算出（内訳の表を出す）
+  python tools/estimate.py calc                          # 算出（内訳の表と、人ごとの工数・金額を出す）
   python tools/estimate.py calc --write                  # 算出して結果を原本の calculated に書く
   python tools/estimate.py diff                          # 前回の算出（calculated）・いまの工数の積み上げ（items）との差
 共通: --root 案件のリポジトリ（既定はこのファイルの 2 つ上）・--json
@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import pathlib
 import re
 import sys
@@ -359,6 +360,155 @@ def show_diff(est: dict, res: dict) -> str:
     return "\n".join(out)
 
 
+# ---------------------------------------------------------------- 人ごとの集計（指摘 141）
+# 人日は WBS の行（plan.yaml の wbs.items）と作業の effort。人ごとに全体で 1 回、0.5 人月の単位で切り上げる（契約を工程で分ける案件は
+# 人 × 契約）。金額 = 切り上げた人月 × その人の人月の単価を千円の単位で切り上げる
+MONTH_STEP = 0.5
+AMOUNT_STEP = 1000
+DEFAULT_ROLE = "SE"
+
+
+def round_up(v: float, step: float) -> float:
+    return math.ceil(v / step - 1e-9) * step
+
+
+def members(est: dict) -> dict[str, dict]:
+    """estimate.yaml の members: [{person, role, rate?}] → {人: 行}。"""
+    return {str(m.get("person")): m for m in est.get("members") or [] if isinstance(m, dict) and m.get("person")}
+
+
+def month_rates(est: dict) -> dict[str, float]:
+    dpm = num((est.get("rates") or {}).get("days_per_month")) or 20.0
+    return {role: v * dpm for role, v in rate_per_day(est).items()}
+
+
+def assignee(lf: dict, item: dict, roles: set[str], known: set[str], others: set[str]) -> str:
+    """作業の担当者（開発側の個人）。作業の person、無ければ by、どちらも開発側の個人でなければ行の person・by。
+    個人 = SH の ID・members の人・役割の枠「SE1」。発注元など開発側でない人（others）は数えない（客先レビューの作業は行の担当に寄せる）。"""
+    import people
+    for v in (lf.get("person"), lf.get("by"), item.get("person"), item.get("by")):
+        v = v[0] if isinstance(v, list) and v else v
+        v = "" if v is None else str(v).strip()
+        if v and v not in others and (people.SH_ID.fullmatch(v) or v in known
+                                      or re.fullmatch("(" + "|".join(map(re.escape, roles)) + r")\d+", v)):
+            return v
+    return ""
+
+
+def wbs_efforts(plan: dict) -> tuple[list[dict], int]:
+    """WBS の行の effort（人日）→ 作業ごと [{lf, step_effort, role, phase}] と、effort の無い行の数。
+    作業に effort があればそれ、残りの行の値は effort の無い作業に L6 の比で割る。"""
+    import wbs_sheet as WS
+    wbs = plan.get("wbs") if isinstance(plan, dict) and isinstance(plan.get("wbs"), dict) else {}
+    split = {**WS.DEFAULT_SPLIT, **(wbs.get("split") or {})}
+    out, missing = [], 0
+    for it in wbs.get("items") or []:
+        if not isinstance(it, dict):
+            continue
+        leaves = WS.expand(it, wbs)
+        raw = it.get("steps")
+        own = [num(x.get("effort")) if isinstance(x, dict) else None for x in raw] if isinstance(raw, list) and raw else [None] * len(leaves)
+        total = num(it.get("effort"))
+        if total is None and not any(v is not None for v in own):
+            missing += 1
+            continue
+        rest = max(0.0, (total or 0.0) - sum(v or 0.0 for v in own))
+        w = [float(split.get(x["step"], split.get(re.sub(r"[（(].*$", "", x["step"]), 1)) or 1) if own[i] is None else 0.0
+             for i, x in enumerate(leaves)]
+        tot = sum(w) or 1.0
+        for i, lf in enumerate(leaves):
+            d = own[i] if own[i] is not None else rest * w[i] / tot
+            step = raw[i] if isinstance(raw, list) and i < len(raw) and isinstance(raw[i], dict) else {}
+            if d:
+                out.append({"lf": lf, "item": it, "days": d, "role": str(step.get("role") or it.get("role") or ""),
+                            "phase": str(it.get("phase") or "")})
+    return out, missing
+
+
+def contract_of(est: dict, phase: str, names: dict[str, str]) -> str:
+    """契約を工程で分ける案件（contracts: [{name, phases: [番号か名前]}]）なら、工程が属する契約の名前。分けないなら空。"""
+    cs = [c for c in est.get("contracts") or [] if isinstance(c, dict)]
+    if not cs:
+        return ""
+    no = _phase_key(phase, names)
+    for c in cs:
+        if any(_phase_key(str(p), names) == no for p in c.get("phases") or []):
+            return str(c.get("name") or "")
+    return "契約の外"
+
+
+def by_person(est: dict, plan: dict | None = None, others: set[str] | None = None) -> dict:
+    """人ごとの工数と金額。{rows: [{person, contract, role, days, months, rate, amount}], months, amount, source, warnings}。
+    others は開発側でない人（発注元など）の ID。"""
+    import wbs_sheet as WS
+    plan = plan if isinstance(plan, dict) else {}
+    names = {no: name for no, name, _, _ in WS.phases_of(plan)}   # 大日程の番号 → 名前（label か task）
+    mem, mrate = members(est), month_rates(est)
+    roles = set(mrate) | {DEFAULT_ROLE}
+    efforts, missing = wbs_efforts(plan)
+    agg: dict[tuple, float] = {}
+    warnings = []
+    source = "wbs"
+    others = others or set()
+    unlisted: set[str] = set()
+    if efforts:
+        for e in efforts:
+            who = assignee(e["lf"], e["item"], roles, set(mem), others)
+            slot = re.fullmatch("(" + "|".join(map(re.escape, roles)) + r")(\d+)", who)
+            role = e["role"] or (str(mem[who].get("role") or "") if who in mem else "") or (slot[1] if slot else "") or DEFAULT_ROLE
+            if who and not slot and not e["role"] and not str((mem.get(who) or {}).get("role") or ""):
+                unlisted.add(who)
+            key = (who or f"未割当（{role}）", contract_of(est, e["phase"], names), role)
+            agg[key] = agg.get(key, 0.0) + e["days"]
+        if missing:
+            warnings.append(f"WBS の {missing} 行に effort（人日）が無く、人ごとの集計に入っていない")
+        if unlisted:
+            warnings.append(f"役割を書いていない担当者は {DEFAULT_ROLE} の単価にした（estimate.yaml の members に書く）: {'・'.join(sorted(unlisted))}")
+    else:   # WBS に人日が無ければ、規模からの算出の役割ごとの人日を未割当にする（見積は必ず出る）
+        source = "calc"
+        for r in calc(est)["rows"]:
+            for role, sh in r["share"].items():
+                key = (f"未割当（{role}）", contract_of(est, r["phase"], names), role)
+                agg[key] = agg.get(key, 0.0) + r["days"] * sh
+        warnings.append("WBS に effort（人日）が無いので、規模からの算出の役割ごとの人日を未割当にした（担当者ごとにするには plan.yaml の wbs の行に effort と担当者を書く）")
+    dpm = num((est.get("rates") or {}).get("days_per_month")) or 20.0
+    merged: dict[tuple, dict] = {}
+    for (who, contract, role), days in agg.items():
+        m = merged.setdefault((who, contract), {"person": who, "contract": contract, "role": role, "days": 0.0, "by_role": {}})
+        m["days"] += days
+        m["by_role"][role] = m["by_role"].get(role, 0.0) + days
+    rows = []
+    unassigned = 0.0
+    for m in merged.values():
+        who = m["person"]
+        role = str((mem.get(who) or {}).get("role") or max(m.pop("by_role").items(), key=lambda x: x[1])[0])
+        rate = num((mem.get(who) or {}).get("rate")) or mrate.get(role)
+        months = round_up(m["days"] / dpm, MONTH_STEP)
+        if who.startswith("未割当"):
+            unassigned += m["days"]
+        if rate is None:
+            warnings.append(f"{who} の役割「{role}」の単金が無く、金額に入っていない")
+        rows.append({**{k: v for k, v in m.items() if k != "by_role"}, "role": role, "months": months, "rate": rate,
+                     "amount": int(round_up(months * rate, AMOUNT_STEP)) if rate is not None else None})
+    if efforts and unassigned:
+        warnings.append(f"担当者の無い工数が {d1(unassigned)} 人日あり、役割ごとの未割当にまとめた")
+    rows.sort(key=lambda r: (r["contract"], r["person"].startswith("未割当"), r["person"]))
+    return {"rows": rows, "months": sum(r["months"] for r in rows), "amount": sum(r["amount"] or 0 for r in rows),
+            "source": source, "warnings": warnings}
+
+
+def show_by_person(res: dict, names: dict[str, str] | None = None) -> str:
+    names = names or {}
+    split = any(r["contract"] for r in res["rows"])
+    head = ["担当者"] + (["契約"] if split else []) + ["役割", "日数（人日）", "人月（0.5 単位で切り上げ）", "1 人月の単価", "金額（千円で切り上げ）"]
+    rows = [[f"{r['person']} {names[r['person']]}" if r["person"] in names else r["person"]] + ([r["contract"]] if split else [])
+            + [r["role"], d1(r["days"]), f"{r['months']:g}", yen(r["rate"]), yen(r["amount"])] for r in res["rows"]]
+    out = ["## 人ごと（" + ("WBS の担当者" if res["source"] == "wbs" else "規模からの算出") + "）", table(head, rows),
+           "", f"人ごとの合計: {res['months']:g} 人月・{yen(res['amount'])}"]
+    out += [f"- {w}" for w in res["warnings"]]
+    return "\n".join(out)
+
+
 # ---------------------------------------------------------------- コマンド
 def cmd_init(root, a) -> int:
     path = est_path(root)
@@ -545,10 +695,17 @@ def cmd_calc(root, a) -> int:
     res = calc(est)
     if a.write:
         write_sections(path, {"calculated": snapshot(res, a.on or dt.date.today().isoformat())})
+    import org_layout
+    import people
+    who = people.load(root).by_id
+    persons = by_person(est, load(find(root, "plan.yaml")), {k for k, v in who.items() if org_layout.side_of(v) != "開発側"})
     if a.json:
-        print(json.dumps({k: v for k, v in res.items()}, ensure_ascii=False, default=str))
+        print(json.dumps({**res, "by_person": persons}, ensure_ascii=False, default=str))
     else:
+        names = {k: str(v.get("abbr") or v.get("label") or v.get("name") or "") for k, v in who.items()}
         print(show_calc(res))
+        print()
+        print(show_by_person(persons, names))
     return 1 if res["problems"] else 0
 
 
@@ -641,7 +798,7 @@ def section_html(key: str, val, est: dict, esc, table=None) -> str:
 # ---------------------------------------------------------------- 客先向けの要約（PJ 計画書）と社内用の内訳（見積内訳）
 # オーナー指摘 2026-12-20: 単金は開発側の内部の管理。PJ 計画書には金額のサマリと前提だけを出し、単金・作業日数・役割ごとの人日は
 # 社内用の見積内訳（PowerPoint）に出す。原本は 1 つのまま、生成器がどこに何を出すかを決める。
-INTERNAL_KEYS = {"rates", "work_days", "calculated", "items", "reserves", "gap_reasons"}   # 客先向けの文書に出さない節
+INTERNAL_KEYS = {"rates", "work_days", "calculated", "items", "reserves", "gap_reasons", "members", "contracts"}   # 客先向けの文書に出さない節
 INTERNAL_METHOD = {"day_rate", "internal_notes"}   # method の中の社内だけの項目
 LABOR_UNITS = ("人月", "人日", "人時")              # 人の作業の費用（単価が単金になる）
 # 客先向けの文書に出てはいけない言い方（spec_check K5）。費用の表の「単価」（クラウドの料金など）は対象にしない
@@ -777,6 +934,10 @@ def rate_values(est: dict) -> set[float]:
     """単金とみなす数（円）: 役割ごとの単金とその日割り・1 人日の単価・人の作業の費用の単価。spec_check K5 が客先向けの文書で探す。"""
     vals = {num(r.get("rate")) for r in ((est.get("rates") or {}).get("roles") or []) if isinstance(r, dict)}
     vals |= set(rate_per_day(est).values())
+    dpm = num((est.get("rates") or {}).get("days_per_month")) or 20.0
+    for m_ in members(est).values():
+        if num(m_.get("rate")) is not None:
+            vals |= {num(m_["rate"]), num(m_["rate"]) / dpm}
     m = est.get("method") if isinstance(est.get("method"), dict) else {}
     vals.add(num(m.get("day_rate")))
     vals |= {num(c.get("unit_price")) for c in est.get("costs") or [] if isinstance(c, dict) and labor(c)}

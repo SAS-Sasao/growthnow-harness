@@ -32,6 +32,7 @@
 
 - **権限の表**: 既定は `templates/standards/lead-authority.yaml`（汎用版が持つ）、案件の値は `docs/00-project/lead-policy.yaml`。操作を「自分で決めて進める」「決めて進め記録して知らせる」「人を待つ」の 3 段に分け、固定の行は案件で下げられない。`tools/lead_authority.py`（show・check・verify）
 - **守り**: 人がいない間（`GROWTHNOW_LEAD=1`、または `.claude/state/lead/active` がある）だけ、「人を待つ」の操作を hooks で止める（`guard_bash`・`guard_write`・新しい `guard_mcp`）。担当（Subagent）にも当てる。終わるときは `stop_check` が記録と権限の表の合い方を確かめる。人と話しているふつうのセッションは今までどおり。コマンドの文字列で見分けるため漏れは残る
+- **記録と開いたときの表示**: 案件を開くと、`tools/lead_brief.py` がモデルを使わずに 15 行までの「今やるべきこと」を出す（人がお願いされることと、リードが進めること）。前の 6 行の状態の行はこの表示の中に入る。検査が 20 秒で終わらない案件では「未取得」か前の値を出し、`lead_brief.py refresh` で作り直す。判断の記録・受け箱・案件の値（`lead-policy.yaml`）の雛形と、`CODEOWNERS` の 1 行を足した。受け箱に答えとして取り込むのは、承認者の PR のコメントだけ
 
 ## 0.4.13 の詳細
 

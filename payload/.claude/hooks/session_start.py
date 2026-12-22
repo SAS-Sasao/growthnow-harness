@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""H1（SessionStart）— 状態を読んで渡す: ブランチ・フェーズゲートのタグ・未回答の問合せ・未決の数。"""
+"""H1（SessionStart）— 状態を読んで渡す: ブランチ・フェーズゲートのタグ・未回答の問合せ・未決の数。
+渡す形は tools/lead_brief.py の「今やるべきこと」（15 行まで）で、ここで数えた行はその中に入る。表示を作れないときは数えた行だけを渡す。
+--facts: 数えた行を JSON で出すだけ（lead_brief.py now が使う）。実装のループ（GROWTHNOW_LOOP=1）では何も渡さない。"""
+import json
+import os
 import re
 import subprocess
+import sys
 
-from _common import context, read_input, root
+from _common import HOOKS, context, read_input, root
 
 inp = read_input()
 base = root(inp)
@@ -43,11 +48,27 @@ inq_open = "不明" if inqs is None else sum(1 for r in inqs if r.get("status") 
 q = n_ids(items("scope.yaml"), "Q-")
 dc = n_ids(items("decisions.yaml", "docs/00-project"), "DC-")
 ptype = re.search(r"project_type:\s*[\"']?(\w+)", (base / "project.yaml").read_text(encoding="utf-8")) if (base / "project.yaml").exists() else None
-context("SessionStart", "\n".join([
+facts = [
     "## 案件の状態（hooks H1）",
     f"- ブランチ: {git('branch', '--show-current') or '不明'}",
     f"- 案件の型: {ptype.group(1) if ptype else '不明'}",
     f"- 要件の承認のタグ（任意）: {req_tag} / 設計の凍結: {spec_tag}",
     f"- 問合せ: {inq_all} 件（未回答 {inq_open} 件） / 未決（Q）: {q} 件 / 決定（DC）: {dc} 件",
     "- 設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む",
-]))
+
+]
+if "--facts" in sys.argv:
+    print(json.dumps(facts, ensure_ascii=False))
+    raise SystemExit(0)
+if os.environ.get("GROWTHNOW_LOOP") == "1":
+    raise SystemExit(0)
+try:
+    sys.path.insert(0, str(HOOKS.parent.parent / "tools"))
+    import lead_brief
+    text = lead_brief.brief(base, facts)
+except Exception as e:
+    context("SessionStart", "\n".join(facts + [f"- 今やるべきことの表示は作れなかった（{type(e).__name__}）"]))
+    raise SystemExit(0)
+# systemMessage は人の画面に出す分（出るかは確かめていない）。additionalContext は会話に入る分
+print(json.dumps({"systemMessage": text, "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}},
+                 ensure_ascii=False))

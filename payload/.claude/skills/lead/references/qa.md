@@ -1,6 +1,6 @@
 # 実行のモードを決める Q&A（全チーム共通）
 
-`/pj` と、チームの Skill（`/req-team`・`/design-team`・`/build-loop`・`/poc`・`/env-setup`）を直接起動したときに使う。
+`/pj`・`/lead 始める` と、チームの Skill（`/req-team`・`/design-team`・`/build-loop`・`/poc`・`/env-setup`）を直接起動したときに使う。
 **聞くのはメタ情報だけ**。中身（要件・設計）はここで聞かない。人の手間を増やさないため、1 回の AskUserQuestion で 4 問まで、既定を先頭に置く。
 
 ## 1. 先に既定を出す（聞く前に調べる）
@@ -51,7 +51,7 @@ Q3 を聞かないときは 3 問で出す。
 ```yaml
 run_id: 20261219-1830-req
 started: "2026-12-19T18:30:00+09:00"
-team: req                         # pj | req | design | build | poc | env | infra
+team: req                         # pj | lead | req | design | build | poc | env | infra
 answers:
   mode: 初回                       # 初回 | 改訂 | PoC | 続き
   until: req                      # req | design | build | infra

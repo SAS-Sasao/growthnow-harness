@@ -3,7 +3,7 @@
 # 段上げ（同じ検査に 3 回落ちたときの上げ方）の決まりは .claude/HARNESS.md「担当のモデルと段上げ」。
 lead:                      # 統括（チームの Skill を回すメイン）
   model: opus
-  skills: [pj, req-team, design-team, build-loop, env-setup, poc]
+  skills: [lead, pj, req-team, design-team, build-loop, env-setup, poc]
 agents:
   opus:                    # 方式の設計とレビュー
     - system-architect
@@ -40,6 +40,12 @@ agents:
     - test-planner
     - test-writer
     - ux-designer
+escalation:
+  review:                  # レビューの不合格の直し方（.claude/HARNESS.md「レビューの段上げ」と同じ）。same = 書いた担当の model
+    - {model: same, times: 1}
+    - {model: opus, times: 2}
+    - {model: fable, times: 1}
+    - {rethink: 1}
 infra:                     # インフラのリポジトリ（payload-infra/）の分。汎用版のルートのテストだけが読む。統括のモデルは lead.model
   lead_skills: [infra-team]
   agents:

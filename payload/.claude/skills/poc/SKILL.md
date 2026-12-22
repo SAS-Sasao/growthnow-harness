@@ -16,7 +16,7 @@ model: opus
 
 ## 0. 実行のモード
 
-`/pj` から渡された答えがあれば使う。無ければ `.claude/skills/pj/references/qa.md` の Q&A を出す（Q1 は PoC、Q3 の既定は Vercel + Neon）。対象の機能（FN の ID）が無ければ、機能要件の一覧を選択肢にして聞く。実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-poc.yaml` を書く。
+`/pj` から渡された答えがあれば使う。無ければ `.claude/skills/lead/references/qa.md` の Q&A を出す（Q1 は PoC、Q3 の既定は Vercel + Neon）。対象の機能（FN の ID）が無ければ、機能要件の一覧を選択肢にして聞く。実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-poc.yaml` を書く。
 
 ## 1. 決まりごと
 

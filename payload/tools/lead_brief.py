@@ -521,7 +521,8 @@ def brief(root: pathlib.Path = ROOT, facts: list[str] | None = None, run=sh, now
 
     lines = [f"案件リード  {branch}・{sha or 'コミットなし'}  {now:%Y-%m-%d %H:%M}",
              " ／ ".join([f"段階: {stage}（要件の確かめ {ready_word}）", *other])]
-    if unfetched or (behind.isdigit() and int(behind)):
+    # hooks の check_fresh.py がある案件は、遅れの知らせをそちらに任せる（開いたときに 2 回出さない）
+    if not (root / ".claude/hooks/check_fresh.py").is_file() and (unfetched or (behind.isdigit() and int(behind))):
         how = "の最新がまだ手元に無い" if unfetched else f"より {behind} コミット"
         lines.insert(1, f"main が遅れている: origin/{default} {how}。始める前に最新を取り込む")
     if unread:

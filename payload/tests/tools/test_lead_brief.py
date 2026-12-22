@@ -128,6 +128,9 @@ def test_main_の遅れを出し_最後の行は進めての受け方(tmp_path):
     lines = LB.brief(root, FACTS, fake(), NOW).split("\n")
     assert lines[1] == "main が遅れている: origin/main より 1 コミット。始める前に最新を取り込む"
     assert lines[-1] == LB.FOOTER and "進めて" in lines[-1] and len(lines) <= 15
+    (root / ".claude/hooks").mkdir(parents=True, exist_ok=True)
+    (root / ".claude/hooks/check_fresh.py").write_text("", encoding="utf-8")
+    assert "main が遅れている" not in LB.brief(root, FACTS, fake(), NOW), "遅れは check_fresh.py が知らせる（2 回出さない）"
 
 
 def test_originが進んでいれば_fetch前でも遅れを出す(tmp_path):

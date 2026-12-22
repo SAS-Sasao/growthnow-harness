@@ -41,7 +41,7 @@ processes:   # 業務フロー
     means: screen   # 何で: manual / screen / auto / external / paper / phone / fax / email
     next: ここに次を書く   # 次の手順（無ければ並びの次）。outcomes の ID も書ける
     outcome: OC-1
-    phase: PH-01
+    phase: PH-2
   trigger: ここにきっかけを書く   # 開始の端子に出る
   outcomes:   # 終了（複数可: 正常の終了・取り消し・差し戻しで終わる等）
   - id: OC-1

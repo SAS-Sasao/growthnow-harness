@@ -51,6 +51,7 @@ import doc_map  # noqa: E402  （成果物の関連の図。位置づけの枚�
 import refs as REFS  # noqa: E402  （根拠の ID を文書の名前と節・頁に）
 import revisions as REV  # noqa: E402  （改版履歴）
 import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
+import inquiries as INQ  # noqa: E402  （内部の問合せは客先向けのスライドに出さない）
 import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
@@ -3238,6 +3239,8 @@ def load_yaml(root: pathlib.Path, rel: str):
         key = str(p)
     READ.add(key)
     data = yaml.safe_load(p.read_text(encoding="utf-8"))
+    if p.name == "inquiries.yaml":   # 内部の問合せは客先向けのスライドに出さない
+        data = INQ.client_view(data)
     return VIEW(key, data) if VIEW else data
 
 

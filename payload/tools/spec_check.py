@@ -132,10 +132,12 @@
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import pathlib
 import re
 import sys
+import zipfile
 
 import yaml
 
@@ -1877,6 +1879,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     if build:
         check_unit_tests(repo, rep)
     check_tailoring(repo, rep)
+    check_internal_exposure(repo, rep)
     rep.items = check_levels.grade(rep.items, release, root, gate_name)   # 警告の重さはここで決める
     return rep
 
@@ -2030,6 +2033,51 @@ def drop_excluded(repo: "Repo", rep: Report):
     codes = {c for did, cs in MADE_BY.items() if did in gone for c in cs}
     if codes:
         rep.items = [i for i in rep.items if not (i["level"] == "warn" and i["code"].split(".")[0] in codes)]
+
+
+def _plain(s: str) -> str:
+    """文の突き合わせ用: 文字参照を戻し、空白と改行（文節の改行を含む）を除く。"""
+    return re.sub(r"[\s\u200b]+", "", html.unescape(s))
+
+
+def _probe(question) -> str:
+    """問いの文から、生成物を探す手がかり（ID で区切った一番長い部分の先頭 16 字。ID は呼び名に言い換えて出るため）。短ければ空。"""
+    parts = [_plain(x) for x in re.split(r"[（(]?[A-Z]{1,4}-\d{2,4}[）)]?", str(question or ""))]
+    best = max(parts, key=len, default="")
+    return best[:16] if len(best) >= 8 else ""
+
+
+def check_internal_exposure(repo: "Repo", rep: Report):
+    """Q5 内部で答える問合せ（answer_by: 内部）が客先向けの成果物に出ている。deliverables/ の生成物のうち、名前が _ で始まる
+    社内用のファイルとフォルダを除いたもの（Pages に出るもの）に、内部の問いの文・内部の問合せの ID・「内部回答」のシートがあればエラー。
+    問いの文は先頭 16 字で見る（言い換えた文は拾えない。backlog 158）。"""
+    import inquiries as INQ
+    out = repo.root / "deliverables"
+    rows = [r for r in items_of(repo.r("inquiries.yaml")) if r.get("answer_by") == "内部"]
+    if not (rows and out.is_dir()):
+        return
+    probes = {str(r.get("id")): _probe(r.get("question")) for r in rows}
+    numbers = INQ.numbers_of(rows)
+    for p in sorted(out.rglob("*")):
+        rel = p.relative_to(out)
+        if p.suffix not in (".html", ".pptx", ".docx", ".xlsx") or any(x.startswith(("_", "~$")) for x in rel.parts):
+            continue
+        raw = _out_text(p)
+        text = _plain(raw)
+        if p.suffix == ".html":   # ID は属性（リンクの説明）にも入る
+            raw = p.read_text(encoding="utf-8", errors="ignore")
+        hits = [i for i, q in probes.items() if q and q in text]
+        hits += [i for i in INQ.mentions(raw, numbers) if i not in hits]
+        if p.suffix == ".xlsx":
+            try:
+                with zipfile.ZipFile(p) as z:
+                    if 'name="内部回答"' in z.read("xl/workbook.xml").decode("utf-8", "ignore"):
+                        hits = hits or ["「内部回答」のシート"]
+            except (zipfile.BadZipFile, OSError, KeyError):
+                pass
+        if hits:
+            rep.err("Q5", f"deliverables/{rel.as_posix()}",
+                    f"内部で答える問合せが客先向けの成果物に出ている（{'・'.join(hits[:4])}）。render.py で作り直し、手で直した成果物は直す")
 
 
 if __name__ == "__main__":

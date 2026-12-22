@@ -7,7 +7,7 @@ items:
   output:
   - ここに出力を書く
   process:
-  - ここに業務フローを書く
+  - ここに処理の手順を書く
   errors:
   - when: ここにいつを書く
     action: ここにやることを書く

@@ -1,4 +1,4 @@
-"""tools/blank_templates.py（雛形集）のテスト。"""
+"""tools/blank_templates.py（雛形集）のテスト。道具と空の原本だけを見る（生成した見本は汎用版のルートのテストで見る）。"""
 import pathlib
 
 import pytest
@@ -7,7 +7,6 @@ import yaml
 import blank_templates as B
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-BLANK = B.places(ROOT)["blank"]
 SOURCES = B.places(ROOT)["sources"]
 # 案件のリポジトリでは目録の様式や選択肢を案件が変えるので、置いてある雛形との照合は汎用版でだけ行う
 GENERIC = pytest.mark.skipif(not (ROOT.parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する")
@@ -41,28 +40,18 @@ def test_無い行を指す_ID_は残した行に向ける():
     assert B.point_refs(data, ids) == {"items": [{"id": "SH-01", "meets": ["SH-01"]}]}
 
 
-def test_案件では_out_の下に作り_deliverables_と_templates_を書き換えない(tmp_path):
+def test_案件では_tmp_の下に作り_Git_に入れない(tmp_path):
     root = tmp_path / "project"
-    assert B.places(root) == {"blank": root / "out/blank", "sources": root / "out/blank" / B.SOURCES}
-    assert [p.relative_to(root).as_posix() for p in B.pages(root, {"documents": []})] == ["out/blank/README.md"]
+    assert B.places(root) == {"blank": root / "tmp/blank", "sources": root / "tmp/blank" / B.SOURCES}
+    pages = B.pages(root, {"documents": []})
+    assert sorted(p.relative_to(root).as_posix() for p in pages) == ["tmp/blank/.gitignore", "tmp/blank/README.md"]
+    assert pages[root / "tmp/blank/.gitignore"] == "*\n"
+    assert "/tmp/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
 
 
 @GENERIC
 def test_payload_には生成した雛形を置かない():
     assert {p.suffix for p in (ROOT / B.DEST).rglob("*") if p.is_file()} == {".yaml", ".md"}
-
-
-@GENERIC
-def test_目録の全部の文書に_形式ごとの雛形がある():
-    missing = []
-    for d in B.active(catalog()):
-        have = {p.suffix[1:] for p in files_of(d)}
-        want = set(d.get("formats") or ["html"])
-        if isinstance(d.get("form"), dict):
-            want = {str(d["form"].get("kind") or "docx")}
-        if want - have:
-            missing.append(f'{d["id"]}: {"・".join(sorted(want - have))}')
-    assert not missing, "雛形が無い。`uv run python tools/blank_templates.py` で作り直す: " + " / ".join(missing)
 
 
 @GENERIC
@@ -75,7 +64,9 @@ def test_空の原本は読める_YAML_で_案件の原本の置き場所の外�
 
 
 @GENERIC
-def test_置いてある雛形が目録と原本の形と生成器に合っている():
-    diffs, result = B.run(ROOT, write=False)
-    assert diffs == [], "`uv run python tools/blank_templates.py` で作り直してコミットする"
-    assert all(ok for _, _, ok in result["documents"]), "原本の形が無い文書がある（schemas.md に YAML の例を足す）"
+def test_置いてある空の原本が_目録と原本の形に合っている(tmp_path):
+    B.write_sources(ROOT, catalog(), tmp_path)
+    want = {n: p.read_text(encoding="utf-8") for n, p in B.files_under(tmp_path).items()}
+    have = {n: p.read_text(encoding="utf-8") for n, p in B.files_under(SOURCES).items()}
+    assert sorted(have) == sorted(want), "`uv run python tools/blank_templates.py` で作り直してコミットする"
+    assert [n for n in want if want[n] != have[n]] == [], "`uv run python tools/blank_templates.py` で作り直してコミットする"

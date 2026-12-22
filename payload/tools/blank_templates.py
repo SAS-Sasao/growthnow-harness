@@ -7,7 +7,7 @@
 出力先は、回す場所で決まる。
   - 汎用版: 雛形（pptx・xlsx・docx・html）は docs/templates/blank/（GitHub Pages に出る）、一覧は docs/templates.md、
     空の原本（YAML）は payload/templates/blank/原本/。payload には生成した雛形を置かない（同期で案件に配らないため）
-  - 案件: 全部を out/blank/（Git に入れない所）に作る。deliverables/ と templates/ は書き換えない
+  - 案件: 全部を tmp/blank/（Git に入れない所）に作る。deliverables/ と templates/ は書き換えない
 
 雛形は手で直さない。元は次の 3 つで、目録に文書が増えれば、道具を回し直すだけで雛形が増える。
   - 目録（docs/documents.yaml）: 文書の一覧・形式・章・原本の置き場所（layout）
@@ -37,7 +37,7 @@ import render as R
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEST = "templates/blank"      # payload の中。空の原本（YAML）と説明だけを置く
 PAGES = "templates/blank"     # 汎用版の docs/ の下。生成した雛形を置く（Pages に出る）
-LOCAL = "out/blank"           # 案件で回したときの出力先（.gitignore 済み）
+LOCAL = "tmp/blank"           # 案件で回したときの出力先（Git に入れない）
 SITE = "https://sas-sasao.github.io/growthnow-harness/templates.html"
 SOURCES = "原本"              # 空の原本のフォルダの名前（下は案件のリポジトリと同じパス）
 TODAY = "YYYY-MM-DD"      # 雛形の日付の欄
@@ -561,13 +561,15 @@ def listing(result: dict, link) -> str:
 
 
 def pages(root: pathlib.Path, result: dict) -> dict[pathlib.Path, str]:
-    """一覧の頁。汎用版: docs/templates.md（build_docs が HTML にする）と payload/templates/blank/README.md。案件: out/blank/README.md。"""
+    """一覧の頁。汎用版: docs/templates.md（build_docs が HTML にする）と payload/templates/blank/README.md。案件: tmp/blank/README.md と .gitignore。"""
     from urllib.parse import quote
     head = f"# 雛形集\n\n{INTRO}\n\n"
     if not generic(root):
         return {root / LOCAL / "README.md":
                 head + f"- 原本の YAML の空の形: [{SOURCES}/]({quote(SOURCES)}/)（項目の説明は注記）\n\n"
-                + listing(result, lambda f: quote(f)) + "\n"}
+                + listing(result, lambda f: quote(f)) + "\n",
+                # .gitignore を足す前に作った案件でも、出力が Git に入らないようにする
+                root / LOCAL / ".gitignore": "*\n"}
     source = "https://github.com/SAS-Sasao/growthnow-harness/tree/main/payload/" + DEST + "/" + quote(SOURCES)
     return {
         root.parent / "docs/templates.md":
@@ -576,9 +578,8 @@ def pages(root: pathlib.Path, result: dict) -> dict[pathlib.Path, str]:
             f"同じ雛形が `{LOCAL}/` にできる。\n\n" + listing(result, lambda f: f"./{PAGES}/{quote(f)}") + "\n",
         root / DEST / "README.md":
             f"# 雛形集（空の原本）\n\n`{SOURCES}/` は、原本の YAML の空の形である（案件のリポジトリと同じパス。項目の説明は注記。手で直さない）。\n\n"
-            "文書ごとの空の見本（HTML・PowerPoint・Excel・Word）は、ここには置かない。\n\n"
-            f"- 手元で作る: `uv run python tools/blank_templates.py`（`{LOCAL}/` にできる。Git に入れない）\n"
-            f"- 汎用版の頁で見る・落とす: <{SITE}>\n",
+            "文書ごとの空の見本（HTML・PowerPoint・Excel・Word）は、ここには置かない。\n"
+            f"雛形の見本は [Pages の雛形集の頁]({SITE})、手元で作るなら `uv run python tools/blank_templates.py`（出力は `{LOCAL}/`）。\n",
     }
 
 

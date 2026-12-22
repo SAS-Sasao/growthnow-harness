@@ -2,7 +2,7 @@
 
 文書ごとの空の見本である。値の所は「ここに○○を書く」、表は見出しと 1 行の書き方の例、図は「ここに図」の枠にしてある。tools/blank_templates.py が目録・原本の形・render の仕組みから作る（手で直さない）。
 
-リンクを押すと、HTML は開き、PowerPoint・Excel・Word は手元に落ちる。原本の YAML の空の形は [原本/](https://github.com/SAS-Sasao/growthnow-harness/tree/main/payload/templates/blank/%E5%8E%9F%E6%9C%AC) にある（項目の説明は注記）。案件のリポジトリでは `uv run python tools/blank_templates.py` を回すと、同じ雛形が `out/blank/` にできる。
+リンクを押すと、HTML は開き、PowerPoint・Excel・Word は手元に落ちる。原本の YAML の空の形は [原本/](https://github.com/SAS-Sasao/growthnow-harness/tree/main/payload/templates/blank/%E5%8E%9F%E6%9C%AC) にある（項目の説明は注記）。案件のリポジトリでは `uv run python tools/blank_templates.py` を回すと、同じ雛形が `tmp/blank/` にできる。
 
 | 文書 ID | 名前 | 工程 | 見本（形式） | 使う場面 |
 |---|---|---|---|---|

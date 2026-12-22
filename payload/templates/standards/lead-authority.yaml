@@ -133,13 +133,15 @@ ops:
   W10:
     level: wait
     fixed: true
-    what: PJ 管理の人が決める項目（案件種別・データ移行の有無・開発方式・テーラリング・見積の金額・フェーズ完了と PJ 計画書の承認）
+    what: PJ 管理の人が決める項目（案件種別・データ移行の有無・開発方式・テーラリング・単金と見積の金額・WBS の Excel の衝突と行の削除・フェーズ完了と PJ 計画書の承認）
     why: 人が決める項目
     guard:
       note: 受け箱で人の答えを待つ。変更は PR の人のレビューで確かめる
-      bash:        # フェーズの承認と、テーラリングの値の確定（人が決めた値の作り直しを含む）はコマンドでも打たない
+      bash:        # フェーズの承認、テーラリングの値の確定（人が決めた値の作り直しを含む）、単金、WBS の Excel の衝突の選択と行の削除はコマンドでも打たない
         - 'phase_close\.py\b[^;&|]*\sapprove\b'
         - 'tailor\.py\b[^;&|]*\s(set|--force)\b'
+        - 'estimate\.py\b[^;&|]*\srates\s+set\b'
+        - 'wbs_sync\.py\b[^;&|]*\s--(apply-deletes|choose|prefer)\b'
   W11:
     level: wait
     fixed: true

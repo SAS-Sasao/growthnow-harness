@@ -74,6 +74,13 @@ reserves:   # 予備費・リスクの積み。客先向けの金額に入れず
   amount: 0
   risks:
   - RK-01
+members:   # 担当者ごとの役割と単価（rate は 1 人月の単価の上書き。無ければ役割の単価）
+- person: SH-01
+  role: ここに役割を書く
+contracts:   # 契約を工程で分ける案件だけ。phases は大日程の番号か名前
+- name: ここに名前を書く
+  phases:
+  - '2'
 cost_basis:
   currency: 円（税抜）
   fx:   # ドル建ての料金を円にした率と日付

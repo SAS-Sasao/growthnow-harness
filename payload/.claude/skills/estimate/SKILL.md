@@ -43,6 +43,7 @@ disable-model-invocation: true
 ## 3. 算出
 
 1. 見積の前提（何画面・何機能分の見積か）を数え直す: `uv run python tools/estimate.py sizes --update`。画面一覧と機能要件から数えられない単位（移行データ等）は人に聞いて `sizes set {単位} {数} --reason "…"`。数えた数と違う数で見積もるときも `sizes set` で上書きし、理由を必ず書く
+   - 人ごとの工数と金額（`calc` の後に出る。指摘 141）: 担当者ごとにするには `plan.yaml` の `wbs` の行に `effort`（人日）と担当者を書き、役割が SE でない人は `estimate.yaml` の `members` に書く。書き方は `schemas.md`「人ごとの工数と金額」
    - 規模を WBS の行で見る（任意）: `uv run python tools/wbs_plan.py from-requirements` で、同じ数え方の画面・機能から設計以降の仮の行の案（実装は L4 = 画面・L5 = 機能名）を出す。書くのは要件の承認の後（`/pj`）
 2. 前提の文（`scope_basis.change_note`）を確かめる: 承認の後に増える画面・機能は会議体で認識を合わせたうえで変更管理台帳で管理し、追加の費用になる場合がある旨。言い回しを案件に合わせるときは会議体の名前（例: ステアリング会議）を入れてよい
 3. 算出: `uv run python tools/estimate.py calc` で内訳の表（作業の種類・フェーズ・役割・L6 ごと）を見せる。「算出できなかったもの」があれば先に直す

@@ -5,7 +5,7 @@
   python tools/tailor.py show                                  # いま効いている値
   python tools/tailor.py set DOC-P03 作成=作成しない 理由=…    # 作成・顧客提示・pages・理由・決めた日
 
-- 原本は docs/00-project/tailoring.yaml。items: [{doc, auto, create, show, pages, reason, decided_on, only}]・activities: [{activity, auto, create, reason, decided_on}]
+- 原本は docs/00-project/tailoring.yaml。items: [{doc, auto, create, show, pages, reason, decided_on, only}]・activities: [{activity, auto, create, reason, decided_on, rows（作業に当たる WBS の行の key を足すとき）}]
   - auto: true の行は init が書いた初期値の写しで、読むたびに今の案件種別・データ移行の初期値で評価する（書いてある値は使わない）。
     set で値を変えると auto を外し、変えた列だけを持つ（書いていない列は今の初期値のまま）。手で直すときは auto を消す
   - create: 作成する / 作成しない / ほかで代える。show: 顧客提示 / 内部管理。pages: 出す / 出さない（書かなければ目録の pages、無ければ出す）
@@ -202,6 +202,13 @@ def activity_rows(root: pathlib.Path) -> list[dict]:
             v.update(create=create, reason=_s(m.get("reason")) or (v["reason"] if same else ""), decided_on=_s(m.get("decided_on")))
         out.append({"activity": name, "create": v["create"], "reason": v["reason"], "decided_on": v["decided_on"]})
     return out
+
+
+def activity_keys(tbl: dict, name: str, mine: dict | None = None) -> list[str]:
+    """作業に当たる WBS の行の key の形（tailoring-defaults.yaml の activity_rows。案件の作業の行の rows で足せる）。"""
+    conf = (tbl.get("activity_rows") or {}).get(name) or {}
+    add = mine.get("rows") if isinstance(mine, dict) else None
+    return [_s(x) for x in (conf.get("covers") or []) + (add if isinstance(add, list) else []) if _s(x)]
 
 
 def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:

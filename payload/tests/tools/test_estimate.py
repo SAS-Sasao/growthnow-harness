@@ -348,3 +348,113 @@ def test_社内用の見積内訳は_名前が_で始まり_成果物一覧に�
     assert "社内用" in text and "1,300,000" in text and "上からの見積" in text and "予備費・リスクの積み" in text
     import build_pages
     assert build_pages.INTERNAL(str(out / "10-pm"), ["_DOC-P90_見積内訳_社内用.pptx", "DOC-P01_PJ計画書.html"]) == {"_DOC-P90_見積内訳_社内用.pptx"}
+
+
+# ---------------------------------------------------------------- 人ごとの集計（指摘 141）
+PERSON_PLAN = {"schedule": [{"wbs": "2", "label": "要件定義"}, {"wbs": "3", "label": "設計"}], "wbs": {"reviewer": "SH-01", "items": [
+    {"phase": "2", "deliverable": "a", "person": "SH-10", "effort": 11, "steps": [{"step": "作成", "effort": 10}, {"step": "内部レビュー"}]},
+    {"phase": "3", "deliverable": "b", "person": "SE1", "effort": 10, "steps": []},
+    {"phase": "3", "deliverable": "c", "by": "開発チーム", "effort": 5, "steps": []},
+    {"phase": "3", "deliverable": "d"},
+]}}
+
+
+def _est(**kw):
+    return {"rates": RATES, "work_days": WORK, "members": [{"person": "SH-10", "role": "PM"}], **kw}
+
+
+def test_人月は_0_5_の単位で_金額は千円の単位で切り上げる():
+    assert estimate.round_up(0.5, 0.5) == 0.5 and estimate.round_up(0.51, 0.5) == 1.0 and estimate.round_up(1.0, 0.5) == 1.0
+    assert estimate.round_up(1200001, 1000) == 1201000
+
+
+def test_人ごとに集め_担当の無い分は役割ごとの未割当にして止めない():
+    res = estimate.by_person(_est(work_days={"types": []}), PERSON_PLAN)   # 規模の算出が無い → 残りは足さない
+    rows = {r["person"]: r for r in res["rows"]}
+    # SH-10 は作成 10 人日だけ（内部レビューは reviewer の SH-01）。役割は members の PM
+    assert rows["SH-10"]["days"] == 10 and rows["SH-10"]["role"] == "PM" and rows["SH-10"]["months"] == 0.5
+    assert rows["SH-10"]["amount"] == 800000
+    assert rows["SH-01"]["days"] == 1 and rows["SH-01"]["months"] == 0.5
+    assert rows["SE1"]["role"] == "SE" and rows["SE1"]["amount"] == 600000
+    assert rows["未割当（SE）"]["days"] == 5
+    assert res["source"] == "wbs" and any("未割当" in w for w in res["warnings"])
+    assert res["months"] == 2.0 and res["days"] == 26
+    assert "3 / 4 行（75%）" in res["coverage"]
+    text = estimate.show_by_person(res)
+    assert "人日の出どころ" in text and "人ごとの合計（WBS の effort）" in text and "参考（規模の算出" in text
+
+
+def test_契約を工程で分ける案件は人と契約ごとに切り上げる():
+    plan = {**PERSON_PLAN, "wbs": {"items": [
+        {"phase": "2", "person": "SE1", "effort": 1, "steps": []}, {"phase": "3", "person": "SE1", "effort": 1, "steps": []}]}}
+    assert estimate.by_person(_est(), plan)["months"] == 0.5
+    split = estimate.by_person(_est(contracts=[{"name": "要件", "phases": ["2"]}, {"name": "設計", "phases": ["設計"]}]), plan)
+    assert [r["contract"] for r in split["rows"]] == ["要件", "設計"] and split["months"] == 1.0
+
+
+def test_WBS_に人日が無ければ規模の算出を未割当にして見積は出る():
+    est = _est(scope_basis={"sizes": [{"unit": "画面", "count": 4}, {"unit": "機能", "count": 2}]})
+    res = estimate.by_person(est, {"wbs": {"items": [{"phase": "3", "deliverable": "x"}]}})
+    assert res["source"] == "calc" and {r["person"] for r in res["rows"]} == {"未割当（SE）", "未割当（PM）"}
+    assert res["amount"] > 0
+
+
+def test_人の単金は客先向けに出さない数に入る():
+    values = estimate.rate_values(_est(members=[{"person": "SH-10", "role": "PM", "rate": 1700000}]))
+    assert {1700000, 85000} <= values
+    assert estimate.customer_parts("members", [], _est()) == []
+
+
+def test_発注元の人は数えず_客先レビューは行の担当に寄せる():
+    plan = {"wbs": {"approver": "SH-07", "items": [{"phase": "2", "person": "SH-10", "effort": 6, "steps": ["作成", "客先レビュー"]}]}}
+    rows = {r["person"]: r["days"] for r in estimate.by_person(_est(), plan, {"SH-07"})["rows"]}
+    assert rows == {"SH-10": 6}
+
+
+def test_WBS_の人日が規模の算出と_3_割を超えて違えば知らせる():
+    est = _est(scope_basis={"sizes": [{"unit": "画面", "count": 4}]})
+    days = estimate.by_person(est, {})["calc"]["days"]
+    plan = lambda d: {"wbs": {"items": [{"phase": "3", "person": "SE1", "effort": d, "steps": []}]}}
+    near, far = estimate.by_person(est, plan(days * 1.25)), estimate.by_person(est, plan(days * 0.5))
+    assert not any("±30%" in w for w in near["warnings"]) and any("±30%" in w for w in far["warnings"])
+    assert near["coverage"] is None and far["rows"][0]["source"] == "wbs"
+
+
+def _part(effort, person="SE1", extra=()):
+    return {"schedule": [{"wbs": "3", "label": "設計"}], "wbs": {"items": [{"phase": "3", "person": person, "effort": effort, "steps": []}, *extra,
+                              {"phase": "3", "deliverable": "effort の無い行"}]}}
+
+
+def test_effort_が一部の行だけなら役割ごとの規模の算出の残りを未割当に足す():
+    est = _est(scope_basis={"sizes": [{"unit": "画面", "count": 4}]})   # 規模の算出: SE 30・PM 3 人日
+    res = estimate.by_person(est, _part(12))
+    rows = {r["person"]: r for r in res["rows"]}
+    assert rows["SE1"]["source"] == "wbs" and rows["未割当（SE）"]["source"] == "rest" and rows["未割当（SE）"]["days"] == 18
+    assert rows["未割当（PM）"]["days"] == 3 and res["days"] == res["calc"]["days"] == 33 and res["source"] == "mix"
+    text = estimate.show_by_person(res)
+    assert "規模の算出の残り" in text and "うち WBS の effort 12 人日" in text
+    over = estimate.by_person(est, _part(40))
+    assert over["days"] == 43 and any("設計の SE 40 人日（算出 30）" in w for w in over["warnings"])
+    # 担当の無い effort と残りは 1 行にまとめ、切り上げは 1 回
+    merged = estimate.by_person(est, _part(12, extra=[{"phase": "3", "effort": 5, "steps": []}]))
+    row = next(r for r in merged["rows"] if r["person"] == "未割当（SE）")
+    assert row["days"] == 18 and row["source"] == "mix" and merged["days"] == 33
+    assert any("担当者の無い工数が 5 人日" in w for w in merged["warnings"]) and not any("担当者の無い" in w for w in res["warnings"])
+
+
+def test_残りは工程ごとに出し_ほかの工程の超過と相殺しない():
+    est = _est(scope_basis={"sizes": [{"unit": "画面", "count": 4}]})   # 設計の SE 30 人日
+    plan = {"schedule": [{"wbs": "2", "label": "要件定義"}, {"wbs": "3", "label": "設計"}], "wbs": {"items": [
+        {"phase": "2", "person": "SE1", "effort": 30, "steps": []}, {"phase": "3", "deliverable": "effort の無い行"}]}}
+    res = estimate.by_person(est, plan)
+    rows = {r["person"]: r["days"] for r in res["rows"]}
+    assert rows["SE1"] == 30 and rows["未割当（SE）"] == 30 and res["days"] == 63
+    assert any("要件定義の SE 30 人日（算出 0）" in w for w in res["warnings"])
+
+
+def test_役割不明の担当者の_effort_は知らせて_SE_に数え_SE_の残りから引く():
+    est = _est(scope_basis={"sizes": [{"unit": "画面", "count": 4}]})
+    res = estimate.by_person(est, _part(12, person="SH-09"))
+    rows = {r["person"]: r for r in res["rows"]}
+    assert rows["未割当（SE）"]["days"] == 18 and rows["SH-09"]["unknown_role"] and res["days"] == res["calc"]["days"] == 33
+    assert any("役割の分からない担当者 12 人日を SE として数えた" in w and "SH-09" in w for w in res["warnings"]) and "役割不明（SE の単価）" in estimate.show_by_person(res)

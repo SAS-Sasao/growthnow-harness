@@ -21,6 +21,7 @@ L6 は工程ごとの既定の並び（KIND_STEPS。plan.yaml の wbs.kind_steps
 - 人が書いた行・直した行は直さず、差だけを見せる。原本から無くなった行も見せるだけ（消すかは人が決める）
 
 使い方:
+  uv run python tools/wbs_plan.py from-catalog         # 目録の文書（テーラリングで作るもの）から L5 の粗い行と移行のフェーズ（tools/wbs_catalog.py）
   uv run python tools/wbs_plan.py from-design          # 設計の原本から。差を見せるだけ
   uv run python tools/wbs_plan.py from-design --write  # plan.yaml の wbs に書く
   uv run python tools/wbs_plan.py from-requirements    # 要件の想定の画面・機能要件から仮の行（要件の承認の後）
@@ -42,6 +43,7 @@ import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import design_books as DB  # noqa: E402
 import estimate  # noqa: E402
+import tailor  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLAN = "docs/01-requirements/04-plan/plan.yaml"
@@ -63,9 +65,9 @@ KIND_STEPS = {
     "移行": {"steps": ["リハーサルの準備", "リハーサルの実施", "照合と差の調べ", "手順の直し"],
              "split": {"リハーサルの準備": 1, "リハーサルの実施": 2, "照合と差の調べ": 2, "手順の直し": 1}},
 }
-TEAM_WORDS = {"基本設計": ("設計",), "詳細設計": ("設計", "実装"), "実装": ("実装", "開発", "製造"),
+TEAM_WORDS = {"要件定義": ("要件",), "基本設計": ("設計",), "詳細設計": ("設計", "実装"), "実装": ("実装", "開発", "製造"),
               "結合テスト": ("テスト", "実装", "開発"), "総合テスト": ("テスト", "実装", "開発"), "移行": ("移行", "テスト", "実装")}
-FROM_DESIGN, FROM_REQ = "設計", "要件の想定"
+FROM_DESIGN, FROM_REQ, FROM_CATALOG = "設計", "要件の想定", "目録"
 DRAFT = "（仮）"
 HUB = ("ログイン・認証", "メニュー", "ログイン", "認証")
 LISTS = ["DOC-D11", "DOC-D12", "DOC-D13", "DOC-D14", "DOC-D15", "DOC-D16", "DOC-D17", "DOC-D18"]
@@ -303,14 +305,18 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
     default_steps = [s(x) for x in wbs.get("steps") or DEFAULT_STEPS]
     origin = FROM_DESIGN if mode == "design" else FROM_REQ
     draft = "" if mode == "design" else DRAFT
-    docs = {s(d.get("id")): d for d in catalog.get("documents") or [] if isinstance(d, dict) and d.get("status") != "廃止"}
+    docs = {s(d.get("id")): d for d in catalog.get("documents") or [] if isinstance(d, dict) and d.get("status") != "廃止"
+            and not tailor.excluded(d)}
+    skip = {s((d.get("each") or {}).get("of")) for d in catalog.get("documents") or []   # テーラリングで作らない 1 件ごとの文書
+            if isinstance(d, dict) and d.get("each") and tailor.excluded(d)}
+    off = {a["activity"] for a in tailor.activity_rows(root) if a["create"] != "作成する"}   # テーラリングで作らない作業
     rows: list[dict] = []
     split_need: dict[str, float] = {}
     units = src.units()
     fname = {f["id"]: f["name"] for f in src.functions()}
 
-    def row(kind, key, area, scope, task, deliverable, note=None):
-        if kind not in pk:
+    def row(kind, key, area, scope, task, deliverable, note=None, each=""):
+        if kind not in pk or each in skip:
             return
         ph = pk[kind]
         steps, split = kind_steps(plan, kind)
@@ -342,7 +348,8 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
     if "DOC-D01" in docs:
         row("基本設計", "DOC-D01", "共通", "共通", "方式", "DOC-D01")
     for g in src.groups():
-        row("基本設計", g["id"], "アプリ", g["name"], f"{g['name']}の基本設計", f"{set_name['businesses'] or '基本設計書'}（{g['name']}）")
+        row("基本設計", g["id"], "アプリ", g["name"], f"{g['name']}の基本設計", f"{set_name['businesses'] or '基本設計書'}（{g['name']}）",
+            each="businesses")
     for did in LISTS:
         if did in docs:
             row("基本設計", did, "アプリ", "共通", "一覧", did)
@@ -363,21 +370,22 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
         if "DOC-D19" in docs and ents:
             row("詳細設計", f"ER:{aid or 'その他'}", "アプリ", "共通", task, f"物理 ER 図（{an}）" if an else "物理 ER 図")
         for eid, en in ents:
-            row("詳細設計", eid, "アプリ", "共通", task, f"{set_name['entities'] or 'テーブル定義書'}（{en}）")
+            row("詳細設計", eid, "アプリ", "共通", task, f"{set_name['entities'] or 'テーブル定義書'}（{en}）", each="entities")
     if groups:
         row("詳細設計", "DDL", "アプリ", "共通", "データ", "DDL（表の作成の文）")
     for t in tools:   # 移行ツール詳細設計書（1 ツール 1 ファイル）
-        row("詳細設計", s(t.get("id")), "アプリ", "共通", "移行ツール", f"{set_name['migration_tools'] or '移行ツール詳細設計書'}（{s(t.get('name'))}）")
+        row("詳細設計", s(t.get("id")), "アプリ", "共通", "移行ツール", f"{set_name['migration_tools'] or '移行ツール詳細設計書'}（{s(t.get('name'))}）",
+            each="migration_tools")
     for mid, mn in src.modules():
         row("詳細設計", mid, "アプリ", "共通", "モジュール設計書", f"モジュール設計書（{mn}）")
     for u in units:
         sc, task = scope_of(u), unit_label(u)
         if u["doc"]:
-            row("詳細設計", u["id"], "アプリ", sc, task, f"{set_name[u['doc']] or u['kind'] + '詳細設計書'}（{u['name']}）")
+            row("詳細設計", u["id"], "アプリ", sc, task, f"{set_name[u['doc']] or u['kind'] + '詳細設計書'}（{u['name']}）", each=u["doc"])
         # 機能の key: 単体テスト仕様書は前の版と同じ dd:FN-001、機能詳細設計書は dd:FD:FN-001（前の版の行の意味を変えない）
         for f in u["fns"]:
-            row("詳細設計", f"FD:{f}", "アプリ", sc, task, f"{set_name['functions'] or '機能詳細設計書'}（{fname[f]}）")
-            row("詳細設計", f, "アプリ", sc, task, f"{set_name['units'] or '単体テスト仕様書'}（{fname[f]}）")
+            row("詳細設計", f"FD:{f}", "アプリ", sc, task, f"{set_name['functions'] or '機能詳細設計書'}（{fname[f]}）", each="functions")
+            row("詳細設計", f, "アプリ", sc, task, f"{set_name['units'] or '単体テスト仕様書'}（{fname[f]}）", each="units")
     # 実装
     for u in units:
         sc, task = scope_of(u), unit_label(u)
@@ -392,9 +400,9 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
             row("実装", u["id"], "アプリ", sc, task, u["name"] if mode == "req" else "連携の送受信")
         for f in u["fns"]:
             row("実装", f, "アプリ", sc, task, fname[f])
-    for t in tools:   # 移行ツールの開発（抽出・変換・投入・照合）
+    for t in [] if "migration_tools" in skip else tools:   # 移行ツールの開発（抽出・変換・投入・照合）
         row("実装", s(t.get("id")), "アプリ", "共通", "移行ツール", s(t.get("name")))
-    if mig and not tools and mode != "design":   # 要件の想定: 移行ツールの中身はまだ無いので 1 行
+    if mig and not tools and mode != "design" and "migration_tools" not in skip:   # 要件の想定: 移行ツールの中身はまだ無いので 1 行
         row("実装", "MIG", "アプリ", "共通", "移行ツール", "移行ツール（抽出・変換・投入・照合）")
     # 結合テスト: L4 = シナリオ・L5 = パターン
     for it in src.scenarios():
@@ -421,7 +429,8 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
             s((src.m.br.get(r0) or {}).get("label")) or src.m.name(r0) or r0 or "要件", s(v.get("label")) or s(v.get("viewpoint")),
             s(v.get("viewpoint")) if s(v.get("label")) else None)
     # 移行のリハーサル: L4 = 移行のリハーサル・L5 = 回（移行計画書の rehearsals）
-    for i, r in enumerate([x for x in (mig.get("rehearsals") or []) if isinstance(x, dict)] if isinstance(mig, dict) else [], 1):
+    rehearsals = [x for x in (mig.get("rehearsals") or []) if isinstance(x, dict)] if isinstance(mig, dict) else []
+    for i, r in enumerate([] if "移行リハーサル" in off else rehearsals, 1):
         row("移行", f"R{i}", "共通", "移行", "移行のリハーサル", s(r.get("name")) or f"{i} 回目", s(r.get("purpose")) or None)
     return rows, split_need, src.sizes()
 
@@ -435,6 +444,8 @@ def docs_by_each(catalog: dict, kind: str) -> dict | None:
 
 # ---------------------------------------------------------------- 突き合わせ
 COMPARE = ("phase", "scope", "task", "deliverable")
+REHEARSAL = re.compile(r"^mig:R\d+$")   # 移行のリハーサルの回の行
+WHOLE_DOC = re.compile(r"^[a-z]+:(DOC-[A-Z]\d{2})$")   # 文書 1 つの行の key（単位・章の無いもの）
 
 
 def is_tool_line(it: dict) -> bool:
@@ -450,14 +461,30 @@ def replaceable(it: dict) -> bool:
     return not any(isinstance(x, dict) and (x.get("actual_start") or x.get("actual_end")) for x in it.get("steps") or [])
 
 
-def diff(plan: dict, rows: list[dict], mode: str) -> dict:
+def coarse_rows(have: dict[str, dict], rows: list[dict], catalog: dict) -> list[dict]:
+    """from-catalog の行のうち、細かい行に置き換わるもの（同じ文書の 1 件ごとの行・移行のリハーサルの回の行がある。実績も状況も入っていない）。"""
+    import wbs_sheet
+    docs = wbs_sheet.catalog_docs(catalog)
+    fine = {wbs_sheet.deliverable_ref(r, docs)["doc"] for r in rows if not WHOLE_DOC.match(r["key"])}
+    hit = [old for k, old in have.items() for m in [WHOLE_DOC.match(k)] if m and m[1] in fine]
+    if any(REHEARSAL.match(r["key"]) for r in rows):
+        hit += [x for x in [have.get(f"{PREFIX['移行']}:rehearsal")] if x]
+    return [x for x in hit if s(x.get("from")) == FROM_CATALOG and not wbs_sheet.has_actual(x)]
+
+
+def diff(plan: dict, rows: list[dict], mode: str, catalog: dict | None = None) -> dict:
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
     have = {s(x.get("key")): x for x in wbs.get("items") or [] if isinstance(x, dict) and s(x.get("key"))}
     new_keys = {r["key"] for r in rows}
-    out = {"add": [], "replace": [], "differ": [], "gone": [], "same": 0}
+    out = {"add": [], "replace": [], "drop": coarse_rows(have, rows, catalog) if catalog else [], "differ": [], "gone": [], "same": 0}
+    covered = {m[1]: x for k, x in have.items() for m in [WHOLE_DOC.match(k)] if m}   # 文書の行（key の工程が違ってもよい）
     for r in rows:
         old = have.get(r["key"])
         if old is None:
+            m = WHOLE_DOC.match(r["key"])
+            if m and m[1] in covered:   # 移行のフェーズに置いた文書の行などを、工程の行として重ねて足さない
+                out["same"] += 1
+                continue
             out["add"].append(r)
             continue
         ch = [(k, s(old.get(k)), s(r.get(k))) for k in COMPARE if s(old.get(k)) != s(r.get(k))]
@@ -488,7 +515,8 @@ def flow(r: dict) -> str:
 
 
 def write(path: pathlib.Path, d: dict, split_need: dict) -> tuple[int, int]:
-    """wbs.items の末尾に足し、置き換えてよい仮の行を 1 行ごと差し替え、wbs.split に無い名前の比を足す。(足した数, 置き換えた数)。"""
+    """wbs.items の末尾に足し、置き換えてよい仮の行を 1 行ごと差し替え、置き換わる目録の粗い行（drop）を除き、
+    wbs.split に無い名前の比を足す。(足した数, 置き換えた数)。"""
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
     tops = [i for i, ln in enumerate(lines) if TOP_RE.match(ln)]
@@ -511,6 +539,14 @@ def write(path: pathlib.Path, d: dict, split_need: dict) -> tuple[int, int]:
                 break
         else:
             d["differ"].append((old, new, [("書き方", "1 行の形でないため置き換えなかった", "")]))
+    for old in d.get("drop") or []:
+        pat = re.compile(r"^\s*- \{.*\bkey: (['\"]?)" + re.escape(old["key"]) + r"\1[,}].*\}\s*$")
+        hit = next((i for i in range(at, end) if pat.match(lines[i])), None)
+        if hit is None:
+            d["differ"].append((old, old, [("書き方", "1 行の形でないため除かなかった", "")]))
+        else:
+            del lines[hit]
+            end -= 1
     # items の行
     items_at = next((i for i in range(at + 1, end) if re.match(r"^  items:\s*(\[\])?\s*(#.*)?$", lines[i])), None)
     if items_at is None:
@@ -560,13 +596,14 @@ def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
     if not isinstance(plan, dict):
         print(f"wbs_plan: PJ 計画の原本が無い（{PLAN}）", file=sys.stderr)
         return 1
-    catalog = load(root / CATALOG) or load(ROOT / CATALOG) or {}
+    import render_forms   # 案件の様式の目録とテーラリングを重ねる（作らない文書の行は出さない）
+    catalog = render_forms.load_catalog(root if (root / CATALOG).exists() else ROOT)[0]
     pk = phase_kinds(plan)
     if not pk:
         print("wbs_plan: 大日程（schedule の一番上の段）に設計以降の工程が見つからない。wbs.phase_kinds で番号と工程を対応させる", file=sys.stderr)
         return 1
     rows, split_need, sizes = proposals(root, plan, catalog, mode)
-    d = diff(plan, rows, mode)
+    d = diff(plan, rows, mode, catalog)
     print(f"wbs_plan {'from-design' if mode == 'design' else 'from-requirements'}: 元 = {'設計の原本' if mode == 'design' else '要件の想定（仮の行）'}")
     print("  工程とフェーズ: " + "・".join(f"{k} → {v['phase']} {v['name']}" for k, v in pk.items()))
     print("  規模（見積の sizes と同じ数え方）: " + "・".join(f"{k} {v}" for k, v in sizes.items()))
@@ -578,6 +615,8 @@ def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
     print(f"  足す {len(d['add'])}・仮の行を置き換える {len(d['replace'])}・同じ {d['same']}・人の行と違う {len(d['differ'])}・原本に無くなった {len(d['gone'])}")
     for old, new, ch in d["differ"][:30]:
         print(f"  違う（直さない）: {old.get('key')}: " + "・".join(f"{k} 「{a}」→「{b}」" for k, a, b in ch))
+    for old in d["drop"]:
+        print(f"  目録の粗い行を置き換える: {old.get('key')} {s(old.get('deliverable'))}")
     if d["human"]:
         print(f"  人が書いた行が同じフェーズに {len(d['human'])} 行ある（細かい行と重なるなら、人が消すかまとめる）: "
               + "・".join(f"{s(x.get('task'))} / {s(x.get('deliverable'))}" for x in d["human"][:8]) + (f"（ほか {len(d['human']) - 8} 行）" if len(d["human"]) > 8 else ""))
@@ -598,14 +637,17 @@ def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["from-design", "from-requirements", "deps"])
+    ap.add_argument("cmd", choices=["from-catalog", "from-design", "from-requirements", "deps"])
     ap.add_argument("--root", default=str(ROOT))
-    ap.add_argument("--write", action="store_true", help="plan.yaml の wbs に書く（無ければ差を見せるだけ）")
+    ap.add_argument("--write", "--apply", action="store_true", help="plan.yaml の wbs に書く（無ければ差を見せるだけ）")
     ap.add_argument("--move-human", action="store_true", help="deps: 人が書いた日付の行も後ろへずらす（無ければ知らせるだけ）")
     a = ap.parse_args(argv)
     if a.cmd == "deps":   # 作業の前後関係を確かめて直す（tools/wbs_deps.py。オーナー指摘 110）
         import wbs_deps
         return wbs_deps.run(pathlib.Path(a.root), a.write, PLAN, a.move_human)
+    if a.cmd == "from-catalog":   # 目録の文書から粗い行（既存の行は並べ替えないので deps は呼ばない）
+        import wbs_catalog
+        return wbs_catalog.run(pathlib.Path(a.root), a.write)
     rc = run(pathlib.Path(a.root), "design" if a.cmd == "from-design" else "req", a.write)
     if rc == 0 and a.write:   # 作った行を最初から前後関係の矛盾なく並べ、日付を置く（オーナー指摘 110）
         import wbs_deps

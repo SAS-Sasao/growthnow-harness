@@ -400,6 +400,8 @@ def test_捨てない形は_人の会話では通す(project, cmd):
 @pytest.mark.parametrize("cmd", [
     "uv run python tools/phase_close.py approve PH-2 --by PM会議", "uv run python tools/phase_close.py --root . approve PH-1",
     "uv run python tools/tailor.py set DOC-P06 create=作成しない", "uv run python tools/tailor.py init --force",
+    "uv run python tools/estimate.py rates set SE 1200000 --basis x", "uv run python tools/wbs_sync.py --apply --apply-deletes",
+    "uv run python tools/wbs_sync.py --apply --choose=1=excel", "uv run python tools/wbs_sync.py --prefer excel --apply",
 ])
 def test_フェーズの承認とテーラリングの確定は_人を待つ(project, cmd):
     assert bash(cmd, root=project) == "deny", cmd
@@ -409,6 +411,8 @@ def test_フェーズの承認とテーラリングの確定は_人を待つ(pro
 @pytest.mark.parametrize("cmd", [
     "uv run python tools/phase_close.py check PH-2 --apply", "uv run python tools/phase_close.py init",
     "uv run python tools/tailor.py init", "uv run python tools/tailor.py show",
+    "uv run python tools/estimate.py rates", "uv run python tools/estimate.py calc --write",
+    "uv run python tools/wbs_sync.py", "uv run python tools/wbs_sync.py --apply",
 ])
 def test_承認の材料をそろえる形は通す(project, cmd):
     assert bash(cmd, root=project) == "allow", cmd

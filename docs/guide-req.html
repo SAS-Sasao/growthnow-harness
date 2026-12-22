@@ -491,7 +491,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <summary>補足: コマンド</summary>
 <figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="uv run python tools/wbs_plan.py from-requirements">uv run python tools/wbs_plan.py from-requirements  <span class="cm"> # 仮の行の差を見る（--write で書く）</span></span><span class="ln cmd" data-text="uv run python tools/wbs_plan.py from-design">uv run python tools/wbs_plan.py from-design        <span class="cm"> # 設計の原本の行の差を見る（--write で書く）</span></span><span class="ln cmd" data-text="uv run python tools/wbs_plan.py deps">uv run python tools/wbs_plan.py deps               <span class="cm"> # 前後関係の破れと直す案（--write で書く）</span></span></code></pre>
+<pre><code><span class="ln cmd" data-text="uv run python tools/wbs_plan.py from-catalog">uv run python tools/wbs_plan.py from-catalog       <span class="cm"> # 目録の文書から起こす行の差を見る（--write で書く）</span></span><span class="ln cmd" data-text="uv run python tools/wbs_plan.py from-requirements">uv run python tools/wbs_plan.py from-requirements  <span class="cm"> # 仮の行の差を見る（--write で書く）</span></span><span class="ln cmd" data-text="uv run python tools/wbs_plan.py from-design">uv run python tools/wbs_plan.py from-design        <span class="cm"> # 設計の原本の行の差を見る（--write で書く）</span></span><span class="ln cmd" data-text="uv run python tools/wbs_plan.py deps">uv run python tools/wbs_plan.py deps               <span class="cm"> # 前後関係の破れと直す案（--write で書く）</span></span></code></pre>
 </figure>
 <p>人の日付の行も書くときは <code class="nw">--move-human</code> を付ける。</p>
 </details>

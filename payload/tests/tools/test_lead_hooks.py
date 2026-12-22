@@ -328,3 +328,18 @@ def test_設定や記録を変える_gh_と_外の道具を足す形は止める
 ])
 def test_設定や記録を読むだけの_gh_は通す(project, cmd):
     assert bash(cmd, root=project) == "allow", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "PATH=.claude/state/tmp:$PATH git status", "PATH=.claude/state/tmp uv run pytest", "export PATH=.claude/state/tmp:$PATH",
+    "export PATH=x && git fetch origin", "env PATH=x git status", "env -i PATH=x uv run pytest", "PATH+=:x; git status",
+    "PATH=x; uv sync", "declare -x PATH=x", "bash -c 'export PATH=x; git status'", "timeout 5 env PATH=x ls",
+    "env -i PYTHONPATH=x uv run pytest",
+])
+def test_PATH_の差し替えは止める(project, cmd):
+    assert bash(cmd, root=project) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", ["echo $PATH", "grep -rn 'PATH=' tools", "env -u FOO uv run pytest -q tests"])
+def test_PATH_を読むだけの形は通す(project, cmd):
+    assert bash(cmd, root=project) == "allow", cmd

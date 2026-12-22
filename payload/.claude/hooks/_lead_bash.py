@@ -56,9 +56,14 @@ def unwrap(words: list[str]) -> tuple[list[str], list[str]]:
     """(前置きの環境の指定, 前置き（VAR=x・env・timeout N・nohup など）を外した語)。"""
     env, w = [], list(words)
     while w:
-        if re.match(r"[A-Za-z_]\w*=", w[0]):
+        if re.match(r"[A-Za-z_]\w*\+?=", w[0]):
             env.append(w.pop(0))
-        elif w[0] in ("env", "command", "nohup", "exec", "time"):
+        elif w[0] == "env":
+            w.pop(0)
+            while w and w[0].startswith("-"):
+                if w.pop(0) in ("-u", "--unset", "-C", "--chdir"):
+                    w = w[1:]
+        elif w[0] in ("command", "nohup", "exec", "time", "then", "do", "else", "{", "!"):
             w.pop(0)
         elif w[0] == "timeout":
             w.pop(0)
@@ -88,6 +93,21 @@ def expand(cmd: str, depth: int = 0, inherited: tuple = ()) -> list[tuple[list[s
                 if re.fullmatch(r"-\w*c", t):
                     out += expand(words[i + 1], depth + 1, tuple(env))
     return out
+
+
+def path_reason(cmd: str, depth: int = 0) -> str | None:
+    """PATH を差し替えるとき、その理由（書ける場所に置いた偽の git・uv を先に見つけさせられる）。"""
+    for part in segments(cmd):
+        env, words = unwrap(part)
+        if words and words[0] in ("export", "declare", "typeset", "readonly", "local"):
+            env += words[1:]
+        if any(re.match(r"PATH\+?=", e) for e in env):
+            return "PATH を差し替えない"
+        if words and words[0].rpartition("/")[2] in SHELLS and depth < 2:
+            for i, t in enumerate(words[1:-1], 1):
+                if re.fullmatch(r"-\w*c", t) and (reason := path_reason(words[i + 1], depth + 1)):
+                    return reason
+    return None
 
 
 def move(where: pathlib.Path | None, to: str) -> pathlib.Path | None:
@@ -344,6 +364,8 @@ def pytest_reason(args: list[str], where, root: pathlib.Path) -> str | None:
 def run_targets(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
     """uv run・python・pytest で走らせるものが、書ける場所の抜け道になるとき、その理由。"""
     where, root = pathlib.Path(cwd).resolve(), pathlib.Path(root).resolve()
+    if reason := path_reason(cmd):
+        return reason
     for env, words in expand(cmd):
         if words[0] in ("cd", "pushd"):
             where = move(where, words[1] if len(words) > 1 else "~")

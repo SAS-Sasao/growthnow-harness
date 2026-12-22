@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-4-10-の詳細">0.4.10 の詳細</a></li>
 <li><a href="#s-0-4-9-の詳細">0.4.9 の詳細</a></li>
 <li><a href="#s-0-4-8-の詳細">0.4.8 の詳細</a></li>
 <li><a href="#s-0-4-7-の詳細">0.4.7 の詳細</a></li>
@@ -215,6 +216,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.4.10</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">同期で道具が変わっただけなのに案件の PowerPoint が「古い」になるのを直し、同期が案件の成果物を作り直すようにした。同期で分かった手順の穴も直した（下の「0.4.10 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.4.9</td>
 <td data-label="日付">2026-12-22</td>
@@ -320,6 +327,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-4-10-の詳細">0.4.10 の詳細</h2>
+<p>試しの案件の同期（0.4.4 → 0.4.7）で、Excel の罫線だけを直した版なのに PowerPoint 10 件が「古い」になり、CI の <code class="nw">spec-check</code> が落ちた。指紋を生成器のファイル丸ごとで作っていたためである。</p>
+<ul>
+<li>PowerPoint の指紋は、<code class="nw">render_slides.py</code>（丸ごと）と、ほかの生成器（<code class="nw">doc_style.py</code>・<code class="nw">pj_manage.py</code> など）のうち <code class="nw">render_slides.py</code> から参照をたどって届く定義だけで作る（<code class="nw">tools/gen_fingerprint.py</code>）。手で保つ一覧は持たない。たどれない使い方（属性を文字列で引く等）があるモジュールは丸ごと入れる</li>
+<li>Excel・Word・HTML は、作り直して文字を比べる照合のため、生成器の指紋は無い（同じ穴は無い）</li>
+<li>指紋の作り方が変わるため、この版への同期では PowerPoint が 1 回だけ作り直しになる</li>
+<li><code class="cc nw">/sync-projects</code> は、<code class="nw">tools/</code>・<code class="nw">templates/</code>・<code class="nw">docs/documents.yaml</code> が変わり、案件に <code class="nw">deliverables/</code> があるとき、案件で <code class="nw">render.py --office-fit off</code> を回して、作り直した成果物を同じ PR の別のコミットにする。作った日だけが変わるファイル（Excel 等）も入る。回せないときは、手順を出力と PR の本文に書く</li>
+<li>CI と自動の作業（チーム・担当・Skill・同期）の <code class="nw">render.py</code> は <code class="nw">--office-fit off</code> を付ける。既定の <code class="nw">auto</code> は変えていない（人が手元で作るときに、PowerPoint で表の高さを測って直すのに使う）</li>
+<li><code class="nw">_trace.html</code> の原本へのリンクは、作ったときのブランチでなく、既定のブランチ（分からなければ main）を指す</li>
+<li><code class="cc nw">/usage-report</code> の手順に、PR はドラフトなのでマージの前に <code class="nw">gh pr ready</code> が要ることと、<code class="nw">collect --stream</code> を付けると対話の記録を読まないことを書いた</li>
+</ul>
 <h2 id="s-0-4-9-の詳細">0.4.9 の詳細</h2>
 <p>線どうしの重なりの検査（<code class="nw">render_slides.line_overlaps</code>）は、クラウドの構成図の枚だけを見ていた。業務フローは、同じ手順から出る線を途中まで重ねるのが正しい描き方のため、重なり方を分けて見る。</p>
 <div class="tbl stack">

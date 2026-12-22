@@ -39,7 +39,7 @@
 | 作業日数を設定する | `/estimate --mode 作業日数` | [見積の単金・作業日数・算出（/estimate）](#s-見積の単金-作業日数-算出-estimate) |
 | 費用を算出する | `/estimate --mode 算出` | [見積の単金・作業日数・算出（/estimate）](#s-見積の単金-作業日数-算出-estimate) |
 | 前回の算出との差を見る | `/estimate --mode 算出`（差を見せる） | [見積の単金・作業日数・算出（/estimate）](#s-見積の単金-作業日数-算出-estimate) |
-| WBS の運用の決まりを確かめる | **案（未実装）** | [WBS の運用（決まっていること。未実装）](#s-WBS-の運用-決まっていること-未実装) |
+| WBS の運用の決まりを確かめる | **案（未実装）** | [WBS の運用（決まっていること。一部は未実装）](#s-WBS-の運用-決まっていること-一部は未実装) |
 | 未決の事項を確かめる | — | [決まっていないこと](#s-決まっていないこと) |
 
 ## 手順
@@ -140,13 +140,15 @@ uv run python tools/tailor.py set DOC-R01 pages=出さない
 uv run python tools/estimate.py rates                 # 単金の一覧（rates set SE 1300000 --basis DC-011 で設定）
 uv run python tools/estimate.py days                  # 作業日数の一覧（days set 設計-画面 --step 作成=3 で設定）
 uv run python tools/estimate.py sizes --update        # 見積の前提の規模を数え直す
-uv run python tools/estimate.py calc                  # 算出（--write で結果を原本に残す）
+uv run python tools/estimate.py calc                  # 算出と、人ごとの工数・金額（--write で結果を原本に残す）
 uv run python tools/estimate.py diff                  # 前回の算出・WBS の積み上げとの差
 ```
 
 </details>
 
-## WBS の運用（決まっていること。未実装）
+## WBS の運用（決まっていること。一部は未実装）
+
+今できるのは、WBS の L5 の行を目録の文書から起こすこと（`wbs_plan.py from-catalog`）と、Excel で直した WBS を原本に取り込むこと（`deliverables/_incoming/wbs/` に置いて `/doc-import`。案を見せてから書き、両方が直した欄は人が選ぶ）である。
 
 | 決まっていること | 内容 |
 |---|---|

@@ -189,7 +189,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-PM-が見る要点">PM が見る要点</a></li>
 <li><a href="#s-担当者の早見表">担当者の早見表</a></li>
 <li><a href="#s-手順">手順</a></li>
-<li><a href="#s-WBS-の運用-決まっていること-未実装">WBS の運用（決まっていること。未実装）</a></li>
+<li><a href="#s-WBS-の運用-決まっていること-一部は未実装">WBS の運用（決まっていること。一部は未実装）</a></li>
 <li><a href="#s-チームの構成図">チームの構成図</a></li>
 <li><a href="#s-入口のコマンド">入口のコマンド</a></li>
 <li><a href="#s-段と担当">段と担当</a></li>
@@ -305,7 +305,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="やりたいこと">WBS の運用の決まりを確かめる</td>
 <td data-label="コマンド・操作"><strong>案（未実装）</strong></td>
-<td data-label="この頁の節"><a href="#s-WBS-の運用-決まっていること-未実装">WBS の運用（決まっていること。未実装）</a></td>
+<td data-label="この頁の節"><a href="#s-WBS-の運用-決まっていること-一部は未実装">WBS の運用（決まっていること。一部は未実装）</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">未決の事項を確かめる</td>
@@ -481,10 +481,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <summary>補足: 手元で打つコマンド</summary>
 <figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="uv run python tools/estimate.py rates">uv run python tools/estimate.py rates                <span class="cm"> # 単金の一覧（rates set SE 1300000 --basis DC-011 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py days">uv run python tools/estimate.py days                 <span class="cm"> # 作業日数の一覧（days set 設計-画面 --step 作成=3 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py sizes --update">uv run python tools/estimate.py sizes --update       <span class="cm"> # 見積の前提の規模を数え直す</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py calc">uv run python tools/estimate.py calc                 <span class="cm"> # 算出（--write で結果を原本に残す）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py diff">uv run python tools/estimate.py diff                 <span class="cm"> # 前回の算出・WBS の積み上げとの差</span></span></code></pre>
+<pre><code><span class="ln cmd" data-text="uv run python tools/estimate.py rates">uv run python tools/estimate.py rates                <span class="cm"> # 単金の一覧（rates set SE 1300000 --basis DC-011 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py days">uv run python tools/estimate.py days                 <span class="cm"> # 作業日数の一覧（days set 設計-画面 --step 作成=3 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py sizes --update">uv run python tools/estimate.py sizes --update       <span class="cm"> # 見積の前提の規模を数え直す</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py calc">uv run python tools/estimate.py calc                 <span class="cm"> # 算出と、人ごとの工数・金額（--write で結果を原本に残す）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py diff">uv run python tools/estimate.py diff                 <span class="cm"> # 前回の算出・WBS の積み上げとの差</span></span></code></pre>
 </figure>
 </details>
-<h2 id="s-WBS-の運用-決まっていること-未実装">WBS の運用（決まっていること。未実装）</h2>
+<h2 id="s-WBS-の運用-決まっていること-一部は未実装">WBS の運用（決まっていること。一部は未実装）</h2>
+<p>今できるのは、WBS の L5 の行を目録の文書から起こすこと（<code class="nw">wbs_plan.py from-catalog</code>）と、Excel で直した WBS を原本に取り込むこと（<code class="nw">deliverables/_incoming/wbs/</code> に置いて <code class="cc nw">/doc-import</code>。案を見せてから書き、両方が直した欄は人が選ぶ）である。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>

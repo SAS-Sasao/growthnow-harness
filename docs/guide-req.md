@@ -243,6 +243,7 @@ uv run python tools/review_sheet.py import --apply
 <summary>補足: コマンド</summary>
 
 ```bash 案件のリポジトリ
+uv run python tools/wbs_plan.py from-catalog        # 目録の文書から起こす行の差を見る（--write で書く）
 uv run python tools/wbs_plan.py from-requirements   # 仮の行の差を見る（--write で書く）
 uv run python tools/wbs_plan.py from-design         # 設計の原本の行の差を見る（--write で書く）
 uv run python tools/wbs_plan.py deps                # 前後関係の破れと直す案（--write で書く）

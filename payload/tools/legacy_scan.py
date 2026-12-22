@@ -8,7 +8,7 @@
 
 - 資産の種類（プログラム・JCL・画面・コピー句・DDL・データ・文書・種別不明）・行数・呼び先と呼び元（COBOL の CALL・COPY・CICS の
   LINK・XCTL・MAP、JCL の EXEC PGM・PROC）・どこからも呼ばれない資産の印・呼ばれているのに一式に無い資産の行を出す
-- 人と担当が書いた項目（業務の名前・移す／移さない・理由・備考）は、作り直しても残す。行は消さない
+- 人と担当が書いた項目（業務の名前・移す／移さない・理由の区分と文・備考）は、作り直しても残す。行は消さない
 - ソースの本文は原本に写さない（名前・パス・数・呼び先だけを書く）。原本の文にソースの行・日本語の注記・文書の行・データの値が
   そのまま入っていたら、知らせて終わりの値 2 にする（LG2 の一式との突き合わせ。どの使い方でも回る）
 - EBCDIC らしいファイルと、UTF-8・Shift_JIS で読めないファイルは「文字コード不明」の印を付ける。EBCDIC は中身を数えない（ASCII 系に変換してから回し直す）
@@ -17,7 +17,7 @@
   呼ぶ側から種類が分かれば、その種類にする。TSO（IKJEFT01 など）の下で動くプログラムは RUN PROGRAM の指定で追う
 - 呼び先は名前で追うので、変数で呼ぶ CALL（動的な呼び出し）は追えない。その資産には備考に印を付ける
 - --coverage は、復元の対象の資産ごとに、注記と空の行を除いた行のうち、現行仕様書の根拠の行の範囲に入らない行の率を出す
-  （--write で legacy-coverage.yaml に書く。復元しない理由のある資産は分母から外す）
+  （--write で legacy-coverage.yaml に書く。理由の区分と文のある復元しない資産は分母から外す。区分が次の回のものは外さない）
 - 終わりの値: 0 = 済んだ / 1 = 一式のパスが使えない（tools/mig_entry.py と同じ確かめ） / 2 = 原本に写しがある（直してから回し直す）
 """
 from __future__ import annotations
@@ -64,7 +64,7 @@ UTILITIES = {"IEFBR14", "IEBGENER", "IEBCOPY", "IDCAMS", "SORT", "ICEMAN", "DFSO
              "ADRDSSU", "IEBCOMPR", "IEBUPDTE", "DSNTIAD", "DSNUTILB", "FTP"}
 # 呼び出し先が無くても「足りない」にしない、言語・オンラインの側が用意する名前（CICS・DB2 の共通の取り込み）
 BUILTINS = {"SQLCA", "SQLDA", "DFHAID", "DFHBMSCA", "CBLTDLI", "CEEDAYS", "CEE3ABD", "CEESECS", "ILBOABN0"}
-HUMAN_KEYS = ("business", "decision", "reason", "note")
+HUMAN_KEYS = ("business", "decision", "reason_type", "reason", "note")
 
 
 def files_in(source: pathlib.Path) -> list[pathlib.Path]:
@@ -301,7 +301,7 @@ def merge(old: dict, found: list[dict]) -> tuple[dict, list[str]]:
         row = by_key.get((f["name"], f["type"]))
         if row is None:
             seq += 1
-            row = {"id": f"LA-{seq:03d}", "name": f["name"], "type": f["type"], "business": "", "decision": "未定", "reason": "", "note": ""}
+            row = {"id": f"LA-{seq:03d}", "name": f["name"], "type": f["type"], "business": "", "decision": "未定", "reason_type": "", "reason": "", "note": ""}
             out.append(row)
         seen.add(id(row))
         row.update({k: f[k] for k in ("file", "lines", "calls", "called_by", "unused", "missing", "auto_note")})

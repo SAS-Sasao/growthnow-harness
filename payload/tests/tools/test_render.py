@@ -575,7 +575,7 @@ def test_現行仕様書は業務ルールを業務ごとのシートにする(t
             dictionary:
               - {item: 受注数量, type: 数値, length: 5, meaning: 受注した個数, assets: [LA-001], evidence: [{asset: LA-001, lines: "4"}]}
             not_restored:
-              - {asset: LA-002, reason: 次の回で復元する}
+              - {asset: LA-002, reason_type: 次の回, reason: 次の回で復元する}
         """,
         "docs/01-requirements/00-input/legacy-coverage.yaml": """
             items:

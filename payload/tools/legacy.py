@@ -5,7 +5,7 @@
   tools/legacy_scan.py（--source）で行う。ここは形で見るので、ソースが無い所（CI）でも回る
 - LG3: 現行仕様書の行の根拠の誤り（根拠が無い・資産一覧に無い資産・行の範囲がファイルの外・根拠なしなのに問合せが無い）と、
   根拠の行の範囲が広すぎる行（LG3.広い。目安は templates/standards/tailoring-defaults.yaml の legacy_evidence）
-- LG4: 復元の対象の資産に、根拠に引く行も、復元しない理由も無い
+- LG4: 復元の対象の資産に、根拠に引く行も、復元しない理由も無い。移さない・復元しないの理由の区分か文が欠ける（LG4.理由）
 - LG5: 原本にパスワード・接続文字列・鍵らしい文字列がある（値は知らせに出さない）
 """
 from __future__ import annotations
@@ -39,6 +39,9 @@ CODE_SHAPES = [re.compile(p, re.M) for p in (
 TOOL_KEYS = {"name", "file", "calls", "called_by", "auto_note"}   # 道具が名前とパスだけを書く項目
 EVIDENCE_KEYS = ("items", "dictionary", "behaviors")   # 現行仕様書の、根拠を持つ並び
 SCOPE_TYPES = ("プログラム", "JCL", "画面", "種別不明")   # 復元の対象にする資産の種類（コピー句と DDL はデータ項目の辞書の根拠に引く）
+# 移さない・復元しないの理由の区分（reason_type）。文（reason）も要る。次の回は、後で復元するので分母から外さない
+REASON_TYPES = ("対象外", "廃止", "未使用", "代替", "次の回")
+LATER = "次の回"
 # 根拠の行の範囲の目安。テーラリングの初期値の表の legacy_evidence が勝つ
 WIDE = {"max_percent": 50, "max_lines": 40, "min_lines": 10}
 
@@ -151,14 +154,34 @@ def spec_rows(spec: dict) -> list[dict]:
     return [x for key in EVIDENCE_KEYS for x in rows(spec, key)]
 
 
+def has_reason(row: dict) -> bool:
+    """理由の区分が決まった値で、文もあるか。"""
+    return s(row.get("reason_type")) in REASON_TYPES and bool(s(row.get("reason")))
+
+
+def reason_label(row: dict) -> str:
+    kind, text = s(row.get("reason_type")), s(row.get("reason"))
+    return f"{kind}（{text}）" if kind and text else kind or text
+
+
+def dropped(asset: dict) -> bool:
+    """移さないと決めて、復元の分母から外す資産（理由の区分と文があり、次の回でない）。"""
+    return s(asset.get("decision")) == "移さない" and has_reason(asset) and s(asset.get("reason_type")) != LATER
+
+
 def in_scope(assets: dict) -> list[dict]:
-    """復元の対象の資産: プログラム・JCL・画面のうち、一式にあって、移さないと決めていないもの。"""
-    return [x for x in rows(assets) if s(x.get("type")) in SCOPE_TYPES and not x.get("missing") and s(x.get("decision")) != "移さない"]
+    """復元の対象の資産: プログラム・JCL・画面・種別不明のうち、一式にあって、理由つきで移さないと決めていないもの。"""
+    return [x for x in rows(assets) if s(x.get("type")) in SCOPE_TYPES and not x.get("missing") and not dropped(x)]
 
 
 def excluded(spec: dict) -> dict[str, str]:
-    """復元しない資産 → 理由（理由の無い行は数えない）。"""
-    return {s(x.get("asset")): s(x.get("reason")) for x in rows(spec, "not_restored") if s(x.get("reason"))}
+    """復元しない資産 → 理由。分母から外す（理由の区分と文があり、次の回でない行）。"""
+    return {s(x.get("asset")): reason_label(x) for x in rows(spec, "not_restored") if has_reason(x) and s(x.get("reason_type")) != LATER}
+
+
+def deferred(spec: dict) -> dict[str, str]:
+    """次の回に復元する資産 → 理由。LG4 は出さず、分母には残す。"""
+    return {s(x.get("asset")): reason_label(x) for x in rows(spec, "not_restored") if has_reason(x) and s(x.get("reason_type")) == LATER}
 
 
 def check_spec(assets: dict, spec: dict, rep, lim: dict | None = None) -> None:
@@ -190,7 +213,7 @@ def check_spec(assets: dict, spec: dict, rep, lim: dict | None = None) -> None:
                 rep.warn("LG3.広い", SPEC, f"{label}: 根拠の行の範囲が広い（{aid} の {total} 行のうち {cnt} 行）。その文の元になる行だけを指す")
     if not (spec_rows(spec) or rows(spec, "not_restored")):   # 仕様書を書き始める前は出さない
         return
-    skip = excluded(spec)
+    skip = excluded(spec) | deferred(spec)
     for x in in_scope(assets):
         aid = s(x.get("id"))
         if aid not in seen and aid not in skip:
@@ -209,6 +232,13 @@ def check(repo, rep) -> None:
         if not s(x.get("business")):
             rep.warn("LG1", ASSETS, f"{s(x.get('id'))}（{s(x.get('name'))}）に業務の名前も unknown も無い")
     spec = load(repo.root, SPEC)
+    how = f"理由の区分（reason_type: {'・'.join(REASON_TYPES)}）と理由の文（reason）が要る"
+    for x in rows(assets):
+        if s(x.get("decision")) == "移さない" and not has_reason(x):
+            rep.warn("LG4.理由", ASSETS, f"{s(x.get('id'))}（{s(x.get('name'))}）は移さないのに、{how}")
+    for x in rows(spec, "not_restored"):
+        if not has_reason(x):
+            rep.warn("LG4.理由", SPEC, f"復元しない資産 {s(x.get('asset'))} に、{how}")
     check_spec(assets, spec, rep, limits(repo.root))
     for rel, doc in ((ASSETS, assets), (SPEC, spec)):
         for where, text in walk(doc):

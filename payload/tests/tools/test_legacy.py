@@ -45,7 +45,7 @@ SPEC = "docs/01-requirements/00-input/legacy-spec.yaml"
 THREE = """items:
   - {id: LA-001, name: ORD001, type: プログラム, lines: 33, business: 受注登録, decision: 移す}
   - {id: LA-002, name: ORD002, type: プログラム, lines: 17, business: 在庫引当, decision: 移す}
-  - {id: LA-003, name: OLDRPT, type: プログラム, lines: 7, business: unknown, decision: 移さない}
+  - {id: LA-003, name: OLDRPT, type: プログラム, lines: 7, business: unknown, decision: 移さない, reason_type: 廃止, reason: 使わない帳票}
   - {id: LA-004, name: ORDREC, type: コピー句, lines: 5, business: 受注登録}
   - {id: LA-005, name: TAXCALC, type: プログラム, lines: 0, missing: true, business: unknown}
 """
@@ -90,12 +90,12 @@ def test_対象の資産に行も理由も無ければ_LG4_理由があれば出
     got = codes(tmp_path / "a", {ASSETS: THREE, SPEC: spec})
     assert [c for c, _ in got] == ["LG4"] and "LA-002" in got[0][1]
     (tmp_path / "b").mkdir()
-    assert codes(tmp_path / "b", {ASSETS: THREE, SPEC: spec + "not_restored:\n  - {asset: LA-002, reason: 次の業務で復元する}\n"}) == []
+    assert codes(tmp_path / "b", {ASSETS: THREE, SPEC: spec + "not_restored:\n  - {asset: LA-002, reason_type: 次の回, reason: 次の業務で復元する}\n"}) == []
     (tmp_path / "c").mkdir()
     assert codes(tmp_path / "c", {ASSETS: THREE}) == []   # 仕様書を書く前は LG4 を出さない
     for i, only in enumerate(("dictionary:\n  - {item: 数量, evidence: [{asset: LA-001, lines: '27'}]}\n",
                               "behaviors:\n  - {kind: 帳票, name: 受注の一覧, evidence: [{asset: LA-001, lines: '27'}]}\n",
-                              "not_restored:\n  - {asset: LA-001, reason: 次の回}\n")):
+                              "not_restored:\n  - {asset: LA-001, reason_type: 次の回, reason: 次の業務で復元する}\n")):
         (tmp_path / f"d{i}").mkdir()
         got = codes(tmp_path / f"d{i}", {ASSETS: THREE, SPEC: only})   # 業務ルールの行が無くても出す
         assert [c for c, _ in got] == ["LG4"] and "LA-002" in got[0][1]
@@ -111,3 +111,16 @@ def test_秘密らしい文字列は_LG5_で止め_値は出さない(tmp_path):
     lg5 = [m for c, m in got if c == "LG5"]
     assert [int(m.split()[0]) for m in lg5] == list(range(2, 2 + len(bad)))
     assert not any("Passw0rd" in m or "tiger" in m for m in lg5)
+
+
+def test_理由は区分と文の両方が要り_次の回は分母から外さない(tmp_path):
+    assets = THREE.replace("reason_type: 廃止, reason: 使わない帳票", "reason: 使わない帳票")
+    spec = ("items:\n  - {id: LS-001, statement: 値引く, evidence: [{asset: LA-001, lines: '27'}]}\n"
+            "not_restored:\n  - {asset: LA-002, reason: 区分が無い}\n  - {asset: LA-005, reason_type: あとで, reason: 区分が違う}\n")
+    got = codes(tmp_path, {ASSETS: assets, SPEC: spec})
+    msgs = [m for c, m in got if c == "LG4"]
+    assert sum("reason_type" in m for m in msgs) == 3   # LA-003（移さない）と not_restored の 2 行
+    assert any(m.startswith("LA-002") for m in msgs) and any(m.startswith("LA-003") for m in msgs)   # 理由が欠けると対象に残る
+    import legacy
+    later = {"not_restored": [{"asset": "LA-001", "reason_type": "次の回", "reason": "次に"}, {"asset": "LA-002", "reason_type": "廃止", "reason": "使わない"}]}
+    assert list(legacy.excluded(later)) == ["LA-002"] and list(legacy.deferred(later)) == ["LA-001"]

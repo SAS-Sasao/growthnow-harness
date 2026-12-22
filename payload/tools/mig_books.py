@@ -22,7 +22,7 @@ def _marks(x: dict) -> str:
 
 
 def _note(x: dict) -> str:
-    reason = f"移さない理由: {s(x.get('reason'))}" if s(x.get("reason")) else ""
+    reason = f"移さない理由: {legacy.reason_label(x)}" if legacy.reason_label(x) else ""
     return "\n".join(t for t in (reason, s(x.get("note")), s(x.get("auto_note"))) if t)
 
 
@@ -105,13 +105,15 @@ def _spec_rows(m, view: str, spec: dict) -> tuple[list[tuple[str, float, str]], 
     if view == "legacy_uncovered":
         cols = [("資産", 18, "text"), ("覆っていない行の率", 12, "short"), ("覆っていない行 / 対象の行", 16, "short"), ("復元しない理由", 46, "text"), ("資産の ID", 9, "short")]
         names = _asset_names(m)
+        reasons = {s(x.get("asset")): legacy.reason_label(x) for x in legacy.rows(spec, "not_restored")}
         out = []
         for x in legacy.rows(m.y.get("req:legacy-coverage") or {}):
             rate = x.get("uncovered_rate")
             n = f"{int(x.get('total') or 0) - int(x.get('covered') or 0)} / {x.get('total')}"
-            out.append([s(x.get("name")), "—" if rate is None else f"{rate}%", "一式にファイルが無い" if x.get("missing_file") else "読めないので数えていない" if x.get("unreadable") else n, "", s(x.get("asset"))])
-        for aid, reason in legacy.excluded(spec).items():
-            out.append([names.get(aid, aid), "—", "—", reason, aid])
+            n = "一式にファイルが無い" if x.get("missing_file") else "読めないので数えていない" if x.get("unreadable") else n
+            out.append([s(x.get("name")), "—" if rate is None else f"{rate}%", n, reasons.pop(s(x.get("asset")), ""), s(x.get("asset"))])
+        for aid, reason in reasons.items():   # 分母から外した資産（率の表に無いもの）
+            out.append([names.get(aid, aid), "—", "—", reason or "理由が無い", aid])
         note = "" if m.y.get("req:legacy-coverage") else "率はまだ数えていない（tools/legacy_scan.py --coverage --write）。"
         return cols, out, note
     if view == "legacy_inquiries":

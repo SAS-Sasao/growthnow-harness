@@ -83,7 +83,7 @@ def test_復元していない行の率(tmp_path, capsys):
                       {"id": "LS-003", "statement": "戻す", "evidence": [{"asset": ids["ORD002"], "lines": "9-17"}]},
                       {"id": "LS-004", "statement": "全体を引く", "evidence": [{"asset": ids["ORDJ01"], "lines": "1-4"},
                                                                           {"asset": ids["ORD001"], "lines": "1-33"}]}],
-            "not_restored": [{"asset": ids["OLDRPT"], "reason": "使っていない"}]}
+            "not_restored": [{"asset": ids["OLDRPT"], "reason_type": "未使用", "reason": "使っていない"}]}
     (root / "docs/01-requirements/00-input/legacy-spec.yaml").write_text(yaml.safe_dump(spec, allow_unicode=True), encoding="utf-8")
     capsys.readouterr()
     assert legacy_scan.main(["--root", str(root), "--source", str(src), "--coverage", "--write"]) == 0

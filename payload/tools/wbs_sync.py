@@ -6,7 +6,8 @@
   - 人だけが直した欄は取り込む。原本だけが変わった欄はそのまま
   - 両方が同じ欄を違う値にした欄は衝突。--prefer か --choose で選ぶまで書かない
   - 行は隠した列「元の順」で突き合わせる。元の順の無い行と、同じ元の順の 2 本目より後は、足した行
-  - L1〜L5 の名前の直しは取り込まない（知らせる。人が plan.yaml で直す）
+  - 突き合わせた行の L1〜L5 の名前が作ったときと違う・作業の名前が同じ成果物の中で入れ替わっている・「取込の基準」に無い元の順の行が
+    あるときは、並べ替えや基準の欠けとみて何も書かずに止める（名前は plan.yaml で直す）
   - Excel で消した行は、うっかりでも起きるので既定では消さず、差として見せる。--apply-deletes のときだけ消し、実績（開始・終了の実績か、
     未着手でない状況）のある行は消さない
 
@@ -48,6 +49,31 @@ class Error(Exception):
     pass
 
 
+REDO = "何も書かなかった。並べ替えや列の入れ替えをしたなら戻すか、render で Excel を作り直して直しを移す（L1〜L5 の名前は plan.yaml で直す）"
+
+
+def check_match(by_row: dict, matched: dict, now: list[dict]) -> None:
+    """突き合わせは隠した「元の順」だけなので、見える列との食い違いがあれば止める（見える列だけの並べ替え・基準の欠け）。"""
+    bad = []
+    for r in now:
+        b = by_row.get((r["sheet"], r["order"]))
+        if r["order"] and r["level"] >= 5 and (b is None or b["level"] != r["level"]):   # 基準は L5・L6 の行だけを持つ
+            bad.append(f"{r['sheet']} の {r['row']} 行目: 「{WS.BASE_SHEET}」に無い行（元の順 {r['order']}）")
+    for k, r in matched.items():
+        b = by_row[k]
+        for p in WS.PATH_KEYS:
+            if r[p] and b["names"].get(p) and r[p] != b["names"][p]:
+                bad.append(f"{r['sheet']} の {r['row']} 行目: {p} が作ったときの「{b['names'][p]}」でなく「{r[p]}」")
+                break
+        if b["level"] == WS.LEAF and r["L6"] and r["L6"] != b["L6"]:
+            if any(by_row[k2]["i"] == b["i"] and by_row[k2]["L6"] == r["L6"] and r2["L6"] != by_row[k2]["L6"]
+                   for k2, r2 in matched.items() if k2 != k and by_row[k2]["level"] == WS.LEAF):
+                bad.append(f"{r['sheet']} の {r['row']} 行目: 作業の名前「{b['L6']}」が同じ成果物の別の作業の「{r['L6']}」と入れ替わっている")
+    if bad:
+        more = f"\n  ほか {len(bad) - 5} 件" if len(bad) > 5 else ""
+        raise Error("作ったときの行と合わない。\n  " + "\n  ".join(bad[:5]) + more + f"\n{REDO}")
+
+
 # ---------------------------------------------------------------- 読む
 def day(v) -> str:
     """セルの値 → ISO の日付の文字（読めなければ元の文字）。"""
@@ -79,6 +105,14 @@ def read_book(path: pathlib.Path) -> tuple[list[dict], list[dict], list[str]]:
             sheets.append(row[0])
     notes, now = [], []
     labels = {k: s(label).replace("\n", "") for k, label, _ in WS.ALL}
+    for ws in wb.worksheets:   # 基準の行が 1 つも無いのに「元の順」の入った行があるシートは、基準が欠けている
+        if ws.title in sheets or ws.title == WS.BASE_SHEET:
+            continue
+        at = {k: c for c in range(1, ws.max_column + 1) for k in ("order", "level")
+              if s(ws.cell(row=WS.HEAD, column=c).value).replace("\n", "") == labels[k]}
+        if len(at) == 2 and any(s(ws.cell(row=r, column=at["order"]).value) and s(ws.cell(row=r, column=at["level"]).value) in ("5", str(WS.LEAF))
+                                for r in range(WS.FIRST, ws.max_row + 1)):
+            raise Error(f"{path.name} の「{ws.title}」: 「{WS.BASE_SHEET}」にこのシートの行が無い。{REDO}")
     for title in sheets:
         if title not in wb.sheetnames:
             notes.append(f"シート「{title}」が無い（消した・名前を変えた）。このシートの行は取り込まない")
@@ -182,6 +216,7 @@ def compare(root: pathlib.Path, plan: dict, catalog: dict, base: list[dict], now
         k = (r["sheet"], r["order"])
         if k not in original or score > original[k][0]:
             original[k] = (score, r["row"])
+    check_match(by_row, {k: r for r in now for k in [(r["sheet"], r["order"])] if k in original and original[k][1] == r["row"]}, now)
     extra: list[dict] = []
     last: dict[str, dict] = {}   # シートの直前の行（足した行の上の段の名前と、足す位置）
     for r in now:
@@ -253,11 +288,6 @@ def compare(root: pathlib.Path, plan: dict, catalog: dict, base: list[dict], now
                 continue
             entry = {"item": at, "step": j, "field": f, "label": label(b), "was": was, "excel": theirs[f], "plan": o[f]}
             out["changes" if o[f] == was else "conflicts"].append(entry)
-        for p in WS.PATH_KEYS:
-            if r[p] and b["names"].get(p) and r[p] != b["names"][p]:
-                note = f"名前の直し「{b['names'][p]}」→「{r[p]}」は取り込まない（plan.yaml の行で直す）"
-                if note not in out["notes"]:
-                    out["notes"].append(note)
     paths: dict[tuple, int] = {}
     for b in base:
         at = find_item(items, b)

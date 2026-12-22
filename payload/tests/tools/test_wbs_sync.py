@@ -193,3 +193,45 @@ def test_実績のある行は_apply_deletes_でも消さない(tmp_path, capsys
     assert S.run(root, True, deletes=True) == 1 and p.read_text(encoding="utf-8") == before and path.exists()
     out = capsys.readouterr().out
     assert "実績のある行は消さない" in out and "2027-04-05" in out
+
+
+def _swap(ws, a, b):
+    """見える列だけを入れ替える（隠した「元の順」「段」はそのまま）。"""
+    for c in range(1, WS.C["order"]):
+        if c in (WS.C["level"], WS.C["order"]):
+            continue
+        va, vb = ws.cell(a, c).value, ws.cell(b, c).value
+        ws.cell(a, c).value, ws.cell(b, c).value = vb, va
+
+
+def test_見える列だけを並べ替えた_Excel_は何も書かずに止める(tmp_path, capsys):
+    root = _case(tmp_path)
+    path = _excel(root)
+    before = (root / W.PLAN).read_text(encoding="utf-8")
+    for a, b in ((("要件の整理", "内部レビュー"), ("要件の整理", "客先レビュー")),   # 同じ成果物の中（作業の名前の入れ替え）
+                 (("用語の整理", "作成"), ("会議の運営", "一括"))):                 # 成果物をまたぐ
+        _excel(root)
+        wb, ws = _sheet(path)
+        _swap(ws, _row(ws, *a), _row(ws, *b))
+        wb.save(path)
+        assert S.run(root, True, deletes=True) == 1
+        assert (root / W.PLAN).read_text(encoding="utf-8") == before and path.exists()
+        assert "何も書かなかった" in capsys.readouterr().out
+
+
+def test_取込の基準の行が欠けていれば重複を足さずに止める(tmp_path, capsys):
+    root = _case(tmp_path)
+    path = _excel(root)
+    wb = load_workbook(path)
+    assert wb[WS.BASE_SHEET].sheet_state == "veryHidden"
+    wb[WS.BASE_SHEET].delete_rows(3)
+    wb.save(path)
+    before = (root / W.PLAN).read_text(encoding="utf-8")
+    assert S.run(root, True) == 1 and (root / W.PLAN).read_text(encoding="utf-8") == before
+    assert "に無い行" in capsys.readouterr().out
+    # シートの基準の行が全部欠けた
+    wb = load_workbook(path)
+    base = wb[WS.BASE_SHEET]
+    base.delete_rows(2, base.max_row)
+    wb.save(path)
+    assert S.run(root, True) == 1 and "このシートの行が無い" in capsys.readouterr().out

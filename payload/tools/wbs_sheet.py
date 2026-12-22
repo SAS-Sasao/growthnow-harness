@@ -1174,7 +1174,7 @@ def base_sheet(wb, plan: dict, sheets: list[tuple[str, dict]]) -> None:
                              "v": {"status": row.get("status") or "未着手", "by": row.get("by") or "", "person": row.get("person") or "",
                                    **{k: row[k].isoformat() if row.get(k) else "" for k in DATE_KEYS}}})
             ws.append([title, i + 1, json.dumps(data, ensure_ascii=False, default=str)])
-    ws.sheet_state = "hidden"
+    ws.sheet_state = "veryHidden"   # Excel の画面の「再表示」に出さない（基準を人が触らないように）
 
 
 TEAM_SHEET = "チームと担当者"

@@ -23,13 +23,7 @@ model: opus
 
 ## 始める前に（どのモードでも必ず）
 
-main の最新を取り込む。`.claude/rules/git-start.md` があればその手順、無ければ次のとおり。
-
-1. `git fetch origin`
-2. `git status --porcelain --untracked-files=no` に行があるとき（案件リードの記録 `docs/00-project/lead/`・`runs/` の行は除く）は、pull・merge・ブランチの切り替えをしない。人がいれば変更を見せて決めてもらい、いなければ受け箱の「止まったこと」にする。変更は消さない
-3. 手元が main なら `git pull --ff-only origin main`。新しい作業のブランチは `git switch -c <ブランチ> --no-track origin/main`
-4. 作業中のブランチで続けるときは、同じ名前が origin にあれば `git pull --ff-only`、次に `git merge origin/main`。衝突したら `git merge --abort` して人へ
-5. 取り込めなかったときは「最新は確かめていない」と実行の記録と PR に書く
+`.claude/rules/git-start.md` の手順で main の最新を取り込む。ただし案件リードの記録のファイル（`docs/00-project/lead/`・`docs/00-project/runs/`・`.claude/state/lead/`）は、作業中の変更に数えない。作業中の変更があって人がいなければ、受け箱の「止まったこと」にする。
 
 ## 権限の表（操作の前に必ず）
 

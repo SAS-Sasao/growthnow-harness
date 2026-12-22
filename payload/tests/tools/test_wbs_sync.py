@@ -246,3 +246,15 @@ def test_一括の行の作業の名前の直しは取り込まずに知らせ�
     before = (root / W.PLAN).read_text(encoding="utf-8")
     assert S.run(root, True) == 0 and (root / W.PLAN).read_text(encoding="utf-8") == before
     assert "一括の行の作業の名前の直し「運営」" in capsys.readouterr().out
+
+
+def test_まとめの行の日付の直しは取り込まない差として知らせる(tmp_path, capsys):
+    root = _case(tmp_path)
+    path = _excel(root)
+    wb, ws = _sheet(path)
+    top = next(r for r in range(WS.FIRST, ws.max_row + 1) if ws.cell(r, WS.C["level"]).value == 1)
+    ws.cell(top, WS.C["ps"], value=dt.date(2027, 3, 8))
+    wb.save(path)
+    before = (root / W.PLAN).read_text(encoding="utf-8")
+    assert S.run(root, True) == 0 and (root / W.PLAN).read_text(encoding="utf-8") == before
+    assert "取り込まない差" in (out := capsys.readouterr().out) and "L1 の行「要件定義」の予定の開始「2027-03-08」" in out

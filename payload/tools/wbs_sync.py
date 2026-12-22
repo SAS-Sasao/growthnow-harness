@@ -8,6 +8,7 @@
   - 行は隠した列「元の順」で突き合わせる。元の順の無い行と、同じ元の順の 2 本目より後は、足した行
   - 突き合わせた行の L1〜L5 の名前が作ったときと違う・作業の名前が同じ成果物の中で入れ替わっている・「取込の基準」に無い元の順の行が
     あるときは、並べ替えや基準の欠けとみて何も書かずに止める（名前は plan.yaml で直す）
+  - L1〜L5 の行（まとめの数式）の日付・状況を書き換えても取り込まない（知らせる）
   - Excel で消した行は、うっかりでも起きるので既定では消さず、差として見せる。--apply-deletes のときだけ消し、実績（開始・終了の実績か、
     未着手でない状況）のある行は消さない
 
@@ -260,6 +261,13 @@ def compare(root: pathlib.Path, plan: dict, catalog: dict, base: list[dict], now
         entry = {"item": at, "label": label(head), "conflict": item_changed(i, at),
                  "actual": actual_of([x["v"] for x in ours.get(at) or []], items[at])}
         out["remove_items"].append(entry)
+    for r in now:   # まとめの行（L1〜L5）は数式。値を書き込んでいたら、取り込まないことを知らせる
+        if not 0 < r["level"] < WS.LEAF:
+            continue
+        for f in ("ps", "pe", "as", "ae", "status"):
+            v = r["v"][f]
+            if v and not v.startswith("="):
+                out["notes"].append(f"取り込まない差: {r['sheet']} の L{r['level']} の行「{r.get('L' + str(r['level']), '')}」の{FIELDS[f]}「{v}」（下の作業の行を直す）")
     for b in base:
         if b["level"] < WS.LEAF or b["i"] in gone_items:
             continue

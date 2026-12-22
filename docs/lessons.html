@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>知見集（汎用版 0.2.0〜0.4.0 と試しの案件） — GrowthNow ハーネス</title>
 <style>
-:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
-@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
 *{box-sizing:border-box}
-html{font-size:16px}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
-a{color:var(--accent)}
-a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
 .side{position:sticky;top:1.5rem;align-self:start;min-width:0}
-nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav{font-size:.875rem;line-height:1.55;border-left:3px solid var(--accent);padding-left:1rem;max-height:calc(100vh - 8rem);overflow-y:auto}
 .search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
 .search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
 .search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
@@ -30,38 +32,78 @@ nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);paddin
 .search-head{display:block;font-weight:700;color:var(--accent)}
 .search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
 .search mark{background:var(--mark);color:inherit;font-weight:700}
-details{margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
 summary{cursor:pointer;font-weight:700}
 nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
 nav ul{list-style:none;margin:0;padding:0}
-nav li{margin:.35rem 0}
+nav li{margin:.3rem 0}
+nav ul ul{padding-left:.9rem;font-size:.8125rem}
 nav a{text-decoration:none;color:var(--text)}
+nav ul ul a{color:var(--muted)}
 nav a:hover{color:var(--accent)}
-main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
-main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
-main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
-p,li{max-width:40em}
-table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+main{min-width:0}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
 th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
-th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
-code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
 pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
-pre code{background:none;padding:0}
+pre code{background:none;padding:0;overflow-wrap:normal}
 blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
 .meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
 .docs{list-style:none;padding:0}
 .docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
 .docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
 .docs p{margin:.25rem 0 0;color:var(--muted)}
-main{min-width:0}
-@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}.side{position:static}.search-panel{width:100%}}
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
-/* 狭い画面では、入口の表（runbook）と各頁の早見の表だけを詰めて、右端の列が隠れないようにする */
-@media (max-width:52rem){
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table){font-size:.8125rem}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) :is(th,td){padding:.4rem .35rem;white-space:normal}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) code{overflow-wrap:anywhere}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding:1.25rem 1rem 4rem}.side{position:static}.search-panel{width:100%}nav{max-height:none}nav ul ul{display:none}}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
 }
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
@@ -75,7 +117,7 @@ main{min-width:0}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
 .term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
 .term code{background:none;padding:0;color:inherit;font-size:inherit}
-.term .ln{display:block;white-space:pre}
+.term .ln,.file .ln{display:block;white-space:pre}
 .term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
 .term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
 .term .cont{padding-left:1.15em}
@@ -115,7 +157,8 @@ main{min-width:0}
 </div>
 <main>
 <h1 id="s-知見集-汎用版-0-2-0-0-4-0-と試しの案件">知見集（汎用版 0.2.0〜0.4.0 と試しの案件）</h1>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>項目</th>
@@ -125,25 +168,26 @@ main{min-width:0}
 <tbody>
 <tr>
 <td>作成日</td>
-<td>2026-12-21</td>
+<td><div class="cw xl">2026-12-21</div></td>
 </tr>
 <tr>
 <td>読む人</td>
-<td>次の案件でハーネスを使う人・汎用版を直す担当・並列の担当を回すリード</td>
+<td><div class="cw xl">次の案件でハーネスを使う人・汎用版を直す担当・並列の担当を回すリード</div></td>
 </tr>
 <tr>
 <td>対象</td>
-<td>2026-12-19〜12-21 の汎用版 0.2.0〜0.4.0（PR #1〜#8）と、作業中の 0.4.1。試しの案件（架空の医療機器の卸の販売管理。BtoB・フルスクラッチ）の要件定義チームの試しと、設計の原本の一部（架空）</td>
+<td><div class="cw xl">2026-12-19〜12-21 の汎用版 0.2.0〜0.4.0（PR #1〜#8）と、作業中の 0.4.1。試しの案件（架空の医療機器の卸の販売管理。BtoB・フルスクラッチ）の要件定義チームの試しと、設計の原本の一部（架空）</div></td>
 </tr>
 <tr>
 <td>元にしたもの</td>
-<td><a href="./changelog.html">改版履歴</a>・<a href="./owner-decisions.html">オーナーに判断してほしいこと</a>・<a href="./backlog.html">後でやること</a>・夜間の担当の判断の記録・試しの案件のリポジトリの PR #2 とコミット・統合の担当の運営の記録</td>
+<td><div class="cw xl"><a href="./changelog.html">改版履歴</a>・<a href="./owner-decisions.html">オーナーに判断してほしいこと</a>・<a href="./backlog.html">後でやること</a>・夜間の担当の判断の記録・試しの案件のリポジトリの PR #2 とコミット・統合の担当の運営の記録</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>汎用版を作り、試しの案件で要件定義チームを回して分かったことを、<strong>次の案件と次の汎用版の改訂で何をすべきか、何をしてはいけないか</strong>の形にまとめた。</p>
 <ul>
-<li>1 項目は「知見」「根拠」「どう使う」の 3 つで書く。根拠には指摘の番号（オーナーの指摘の通し番号）・PR・コミット・版を書く。数を測ったものは「実測」と書く。</li>
+<li>1 項目は「知見」「根拠」「どう使う」の 3 つで書く。「根拠」は折りたたみの中にある。根拠には指摘の番号（オーナーの指摘の通し番号）・PR・コミット・版を書く。数を測ったものは「実測」と書く。</li>
 <li>「作業中・未マージ」と書いたものは 0.4.1 の作業のブランチにあり、main に入っていない。中身が変わることがある。</li>
 <li>確かめた範囲の外へ広げた一般化は書かない。確かめていないことは 7 章にまとめた。</li>
 </ul>
@@ -160,273 +204,405 @@ main{min-width:0}
 <h3 id="s-1-1-担当に検査を回させ-自分のエラーを-0-にしてから返させる">1-1 担当に検査を回させ、自分のエラーを 0 にしてから返させる</h3>
 <ul>
 <li><strong>知見</strong>: 担当が検査を回せないと、リードが毎回検査を回して差し戻す往復になる。</li>
-<li><strong>根拠</strong>: 0.2.0 の前の試しで、要件定義の担当に Bash が無く、終わりの条件の検査をリードが毎回回した（試しの案件 PR #2 の 1 回目）。0.2.0 で担当に検査を回させる形に直した。</li>
-<li><strong>どう使う</strong>: 担当を足すときは、検査の実行を許し、「自分のファイルのエラー 0」を返す条件に書く。一時のファイルの置き場所（<code>.claude/state/tmp/</code>）と実行時間の上限も担当に渡す（同じ試しで伝わっていなかった）。</li>
+<li><strong>どう使う</strong>: 担当を足すときは、検査の実行を許し、「自分のファイルのエラー 0」を返す条件に書く。一時のファイルの置き場所（<code class="nw">.claude/state/tmp/</code>）と実行時間の上限も担当に渡す（同じ試しで伝わっていなかった）。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.2.0 の前の試しで、要件定義の担当に Bash が無く、終わりの条件の検査をリードが毎回回した（試しの案件 PR #2 の 1 回目）。0.2.0 で担当に検査を回させる形に直した。</p>
+</details>
 <h3 id="s-1-2-複数の担当が作る-ID-は-候補を書かせて道具で番号を振る">1-2 複数の担当が作る ID は、候補を書かせて道具で番号を振る</h3>
 <ul>
-<li><strong>知見</strong>: 担当がそれぞれ番号を振ると二重になり、振り直しの往復が起きる。参照の両向き（問合せの <code>blocks</code> と各行の <code>inquiry</code>）も、検査が見なければずれる。</li>
-<li><strong>根拠</strong>: 同じ試しで、問合せの番号が二重になった。参照の両向きは 1 回目に 308 件ずれていた。0.2.0 で担当ごとの候補ファイルと <code>tools/inquiries.py merge</code>（番号を振って参照を置き換える）・<code>link</code>、検査 B1 を足した。</li>
+<li><strong>知見</strong>: 担当がそれぞれ番号を振ると二重になり、振り直しの往復が起きる。参照の両向き（問合せの <code class="nw">blocks</code> と各行の <code class="nw">inquiry</code>）も、検査が見なければずれる。</li>
 <li><strong>どう使う</strong>: 新しい ID の種類を足すときは、最初から候補ファイル → merge の形にする。両向きの参照を持つなら、両向きを突き合わせる検査を同時に足す。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>同じ試しで、問合せの番号が二重になった。参照の両向きは 1 回目に 308 件ずれていた。0.2.0 で担当ごとの候補ファイルと <code class="nw">tools/inquiries.py merge</code>（番号を振って参照を置き換える）・<code class="nw">link</code>、検査 B1 を足した。</p>
+</details>
 <h3 id="s-1-3-検査の記号は-並列に出す前にリードが担当ごとに割り振る">1-3 検査の記号は、並列に出す前にリードが担当ごとに割り振る</h3>
 <ul>
 <li><strong>知見</strong>: spec_check の記号（W5・D11 など）は担当の間で共有の名前で、各自が空きを選ぶとぶつかる。</li>
-<li><strong>根拠</strong>: 0.4.0 の WBS の前後関係（指摘 110）の担当は、記号の空きを他の担当に尋ねたが返事が無く、自分で W5 を選んだ。0.4.1 の作業中（未マージ）では、データ設計の担当（<code>wip/2026-12-21-design-data</code>）が D10＝履歴の持ち方・D11＝エンティティの名前、機能設計の担当（<code>wip/2026-12-21-design-func</code>）が D10＝画面の入出力・D11＝業務ごとの機能仕様と、同じ記号を別の意味で使っている（2026-12-21 に作業場所を grep して確かめた）。</li>
 <li><strong>どう使う</strong>: 並列に出す前に、記号の範囲（例: 担当 A は D9〜D15、担当 B は D16〜）を指示に書く。統合の前に、全部のブランチの記号の一覧を grep で突き合わせる。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.0 の WBS の前後関係（指摘 110）の担当は、記号の空きを他の担当に尋ねたが返事が無く、自分で W5 を選んだ。0.4.1 の作業中（未マージ）では、データ設計の担当（<code class="nw">wip/2026-12-21-design-data</code>）が D10＝履歴の持ち方・D11＝エンティティの名前、機能設計の担当（<code class="nw">wip/2026-12-21-design-func</code>）が D10＝画面の入出力・D11＝業務ごとの機能仕様と、同じ記号を別の意味で使っている（2026-12-21 に作業場所を grep して確かめた）。</p>
+</details>
 <h3 id="s-1-4-検査はプログラムで決まった結果にし-意味の判断はレビューに回す">1-4 検査はプログラムで決まった結果にし、意味の判断はレビューに回す</h3>
 <ul>
 <li><strong>知見</strong>: 検査を LLM の判定にすると、同じ入力で結果が変わり、テストできない。語の表や形で決まる検査にし、意味の抜けはレビューの担当に任せる。</li>
-<li><strong>根拠</strong>: 0.4.1 の作業中（未マージ）のテストの書き方の検査（TC3）は、LLM に読ませる案を採らず、曖昧な語の表にした。0.4.0 の議事録の取り込み（指摘 114）も、分け方を AI だけに任せる案を「再現できずテストできない」として採らず、書き方の決まり（「日時: 」の行など）で分け、分けられなかった発言だけを AI が補う形にした。</li>
 <li><strong>どう使う</strong>: 新しい検査を足すときは、決まった結果を出す部分（検査）と、意味を見る部分（レビューの観点）を分けて書く。語の表は粗く誤検出がありうるので、まず警告で入れ、フェーズゲートでだけエラーにする。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.1 の作業中（未マージ）のテストの書き方の検査（TC3）は、LLM に読ませる案を採らず、曖昧な語の表にした。0.4.0 の議事録の取り込み（指摘 114）も、分け方を AI だけに任せる案を「再現できずテストできない」として採らず、書き方の決まり（「日時: 」の行など）で分け、分けられなかった発言だけを AI が補う形にした。</p>
+</details>
 <h3 id="s-1-5-直した崩れは-直すと同時に検査に足す">1-5 直した崩れは、直すと同時に検査に足す</h3>
 <ul>
 <li><strong>知見</strong>: 致命にした検査は、次の版の退行を同期の段で拾う。</li>
-<li><strong>根拠</strong>: 0.2.3（PR #4）で「表の見出しに YAML の項目名が出たら致命」の検査を足した。0.3.0 で足した項目 <code>abbr</code> が関係者の表の見出しにそのまま出たのを、試しの案件への同期で visual_check の T6 が致命として拾い、0.3.1（PR #7）で直した。</li>
 <li><strong>どう使う</strong>: オーナーの指摘で直した崩れは、同じ PR で検査（visual_check か spec_check）にする。検査にできないものは、その理由を改版履歴か判断の記録に残す。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.2.3（PR #4）で「表の見出しに YAML の項目名が出たら致命」の検査を足した。0.3.0 で足した項目 <code class="nw">abbr</code> が関係者の表の見出しにそのまま出たのを、試しの案件への同期で visual_check の T6 が致命として拾い、0.3.1（PR #7）で直した。</p>
+</details>
 <h3 id="s-1-6-見た目の検査は-CI-でも回し-手元の結果だけで通さない">1-6 見た目の検査は CI でも回し、手元の結果だけで通さない</h3>
 <ul>
 <li><strong>知見</strong>: 手元と CI では、フォントと LibreOffice の違いで崩れ方が変わる。</li>
-<li><strong>根拠</strong>: 0.2.4（PR #5）で、CI（Linux のフォント・LibreOffice）でだけ出るスマホの横スクロールと、Excel の「出典と生成」のはみ出しを直した。同じ版で、ブランチ名に <code>/</code> が入ると <code>render --check</code> が社内向けの頁を「中身が違う」と誤って判定するのも直した。</li>
-<li><strong>どう使う</strong>: 見た目の検査は CI の workflow でも回し、PR では CI の結果を見る。ブランチ名・パスの形が変わる所（<code>/</code> を含む名前）は、検査のテストに入れる。</li>
+<li><strong>どう使う</strong>: 見た目の検査は CI の workflow でも回し、PR では CI の結果を見る。ブランチ名・パスの形が変わる所（<code class="nw">/</code> を含む名前）は、検査のテストに入れる。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.2.4（PR #5）で、CI（Linux のフォント・LibreOffice）でだけ出るスマホの横スクロールと、Excel の「出典と生成」のはみ出しを直した。同じ版で、ブランチ名に <code class="nw">/</code> が入ると <code class="nw">render --check</code> が社内向けの頁を「中身が違う」と誤って判定するのも直した。</p>
+</details>
 <h3 id="s-1-7-自動で直す道具は-入りきらないときに黙って伸ばさず止める">1-7 自動で直す道具は、入りきらないときに黙って伸ばさず止める</h3>
 <ul>
 <li><strong>知見</strong>: 自動の直しが「期間を保って後ろへずらす」だと、つながりが鎖になって日程が際限なく伸びる。</li>
-<li><strong>根拠</strong>: 0.4.0 の WBS の前後関係（指摘 110）の最初の作りで、試しの案件の人の実装の行が、出荷と回収で 2028-04〜08 まで伸び、フェーズの終わり（2027-10-29）を大きく越えた（試しの写しで実測。日付は架空の案件の値）。0.4.0 では、道具が仮に置いた行をフェーズの中で前後の順に割り付け直し、入りきらなければ書かずにエラーにした。人が書いた行は既定で動かさない。</li>
 <li><strong>どう使う</strong>: 原本を書き換える道具は、「直せない」を出力とエラーで返す。人の書いた行は既定で動かさない。黙って期間を縮めることもしない（工数を黙って減らすことになる）。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.0 の WBS の前後関係（指摘 110）の最初の作りで、試しの案件の人の実装の行が、出荷と回収で 2028-04〜08 まで伸び、フェーズの終わり（2027-10-29）を大きく越えた（試しの写しで実測。日付は架空の案件の値）。0.4.0 では、道具が仮に置いた行をフェーズの中で前後の順に割り付け直し、入りきらなければ書かずにエラーにした。人が書いた行は既定で動かさない。</p>
+</details>
 <h3 id="s-1-8-生成物を直接直させず-直しは取り込みで原本へ戻す">1-8 生成物を直接直させず、直しは取り込みで原本へ戻す</h3>
 <ul>
 <li><strong>知見</strong>: 人が Office の生成物を直すと、次の生成で消える。原本は 1 つに保ち、直しは取り込む。</li>
-<li><strong>根拠</strong>: 0.3.0 で <code>tools/doc_import.py</code>（手で直した文書の文字の直しを原本の YAML へ戻す案）を足し、0.4.0 で人が置くものを <code>deliverables/_incoming/</code> の下の 1 か所にまとめた（指摘 114）。取り込みの危うさが 3 つ残っている（<a href="./owner-decisions.html">判断の頁</a> 2.13: 同じ文字の箱と名前で候補が複数になる〈試しで 1 件〉・取り込んだ文書で Git が増える・古い文書を取り込むと直しを戻す案が出る）。</li>
 <li><strong>どう使う</strong>: 人が直す文書の流れ（どこに置き、誰が取り込み、いつ作り直すか）を案件の最初に決める。取り込める範囲（文字の直しだけ）を人に伝える。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.3.0 で <code class="nw">tools/doc_import.py</code>（手で直した文書の文字の直しを原本の YAML へ戻す案）を足し、0.4.0 で人が置くものを <code class="nw">deliverables/_incoming/</code> の下の 1 か所にまとめた（指摘 114）。取り込みの危うさが 3 つ残っている（<a href="./owner-decisions.html">判断の頁</a> 2.13: 同じ文字の箱と名前で候補が複数になる〈試しで 1 件〉・取り込んだ文書で Git が増える・古い文書を取り込むと直しを戻す案が出る）。</p>
+</details>
 <h3 id="s-1-9-案件の値と汎用版の決まりを分け-同期は-3-方向で比べる">1-9 案件の値と汎用版の決まりを分け、同期は 3 方向で比べる</h3>
 <ul>
 <li><strong>知見</strong>: 汎用版を直すたびに案件へ写すので、案件で変えたファイルを上書きしない仕組みが要る。汎用版の改版で道具が作る行の鍵が変わると、案件の原本に新旧の行が混ざる。</li>
-<li><strong>根拠</strong>: <code>/sync-projects</code> は <code>.harness/lock.yaml</code> を基準に 3 方向で比べ、案件で変えたファイルは衝突として PR に出す（0.2.0）。試しの案件への 0.4.0 の同期では、基本設計の行が業務単位にまとめ直されたため、前回道具が作った実績の無い行 160 行を消してから作り直した（134 行）。</li>
-<li><strong>どう使う</strong>: 改版履歴に「同期の後に案件でやること」（道具の作り直し・名前の置き換え表の適用など）を書く。道具が作った行には作った元（<code>from:</code>）を残し、消してよい行を機械で選べるようにする。</li>
+<li><strong>どう使う</strong>: 改版履歴に「同期の後に案件でやること」（道具の作り直し・名前の置き換え表の適用など）を書く。道具が作った行には作った元（<code class="nw">from:</code>）を残し、消してよい行を機械で選べるようにする。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p><code class="cc nw">/sync-projects</code> は <code class="nw">.harness/lock.yaml</code> を基準に 3 方向で比べ、案件で変えたファイルは衝突として PR に出す（0.2.0）。試しの案件への 0.4.0 の同期では、基本設計の行が業務単位にまとめ直されたため、前回道具が作った実績の無い行 160 行を消してから作り直した（134 行）。</p>
+</details>
 <h2 id="s-2-要件定義">2. 要件定義</h2>
 <h3 id="s-2-1-業務からだけ画面と機能を起こすと-共通の画面と機能が抜ける">2-1 業務からだけ画面と機能を起こすと、共通の画面と機能が抜ける</h3>
 <ul>
 <li><strong>知見</strong>: 要件定義の担当は業務の機能から画面を起こすので、どの業務にも付く画面（メニュー・検索と一覧など）と、アプリとして要る機能（パスワードの再設定など）が抜ける。</li>
-<li><strong>根拠</strong>: 指摘 64（画面一覧にメニューと検索・一覧の画面が無い）。0.3.0 で共通の画面の点検表（9 項目）を足し、試しの案件では警告 7 件が画面を 11 足して 0 件になった。0.4.0 で共通の機能の点検表（18 項目）を足し、抜けを種類「提案」の問合せの候補にした（指摘 112）。</li>
 <li><strong>どう使う</strong>: 要件定義の段に点検表を回す担当を置く。点検表はどちらも公的な出典と照合していない（7 章）。案件の最初に、点検表の項目で足りるかを確かめる。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>指摘 64（画面一覧にメニューと検索・一覧の画面が無い）。0.3.0 で共通の画面の点検表（9 項目）を足し、試しの案件では警告 7 件が画面を 11 足して 0 件になった。0.4.0 で共通の機能の点検表（18 項目）を足し、抜けを種類「提案」の問合せの候補にした（指摘 112）。</p>
+</details>
 <h3 id="s-2-2-機能要件と画面一覧を二重に持たない">2-2 機能要件と画面一覧を二重に持たない</h3>
 <ul>
 <li><strong>知見</strong>: 機能要件に種類「画面」を残すと、画面一覧と数が食い違って見える。</li>
-<li><strong>根拠</strong>: 指摘 65。システム要件定義書のスライドが「画面 4」と読め、画面一覧は 13 だった。0.3.0 で画面を画面一覧（<code>screens</code>）に一本化した。</li>
 <li><strong>どう使う</strong>: 同じものを 2 か所で数える原本の形を作らない。数を出す枚は、数の元の一覧を 1 つに決めてから作る。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>指摘 65。システム要件定義書のスライドが「画面 4」と読め、画面一覧は 13 だった。0.3.0 で画面を画面一覧（<code class="nw">screens</code>）に一本化した。</p>
+</details>
 <h3 id="s-2-3-技術を選ぶ段を要件定義の中に置く">2-3 技術を選ぶ段を要件定義の中に置く</h3>
 <ul>
 <li><strong>知見</strong>: 要件定義チームに技術を選ぶ段が無いと、設計チームが前提なしで始まる。</li>
-<li><strong>根拠</strong>: 試しの要件定義の後のオーナーの指摘（2026-12-19）。0.2.0 で、要件定義が構成と技術スタックの案、設計が確定、実装が開発の前に環境を用意する分担にした。</li>
 <li><strong>どう使う</strong>: 案件の最初の Q&amp;A で、決まっている技術（顧客の指定）を聞き、案の段に渡す。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>試しの要件定義の後のオーナーの指摘（2026-12-19）。0.2.0 で、要件定義が構成と技術スタックの案、設計が確定、実装が開発の前に環境を用意する分担にした。</p>
+</details>
 <h3 id="s-2-4-要件の承認の前に-人の作業-回答と用語の確定-を日程に置く">2-4 要件の承認の前に、人の作業（回答と用語の確定）を日程に置く</h3>
 <ul>
 <li><strong>知見</strong>: 要件定義チームが出し切っても、承認の検査は人の作業が終わるまで通らない。</li>
-<li><strong>根拠</strong>: 試しの要件定義チームの出力（RFP の項目 80 → 業務要件 24・機能要件 44・非機能要件 44・問合せ 101 など）で、承認の検査（<code>--release req</code>）はエラー 105 件（未回答の問合せ 78・候補のままの用語 27）だった（実測、試しの案件 PR #2）。設計で止まる問合せまで要件の承認を止めていたので、stage が「要件」の問合せだけで止めるように直した（0.2.0）。</li>
 <li><strong>どう使う</strong>: WBS に「問合せの回答待ち」と「用語の確定」を人の作業として置く。承認を止める問合せの範囲を、問合せの段（stage）で決める。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>試しの要件定義チームの出力（RFP の項目 80 → 業務要件 24・機能要件 44・非機能要件 44・問合せ 101 など）で、承認の検査（<code class="nw">--release req</code>）はエラー 105 件（未回答の問合せ 78・候補のままの用語 27）だった（実測、試しの案件 PR #2）。設計で止まる問合せまで要件の承認を止めていたので、stage が「要件」の問合せだけで止めるように直した（0.2.0）。</p>
+</details>
 <h3 id="s-2-5-回答と議事録は-影響のある所だけを原本に書く">2-5 回答と議事録は、影響のある所だけを原本に書く</h3>
 <ul>
 <li><strong>知見</strong>: 回答を受けて要件の値まで書き換えると、中身の判断を道具がしてしまう。</li>
-<li><strong>根拠</strong>: 0.4.0 の取り込み（指摘 114）は、問合せの回答・決定の記録・課題・問合せの候補だけを書き、要件の項目は「影響の候補（根拠あり）」に出すだけにした（オーナーの「何でもかんでも更新しない」）。</li>
 <li><strong>どう使う</strong>: 取り込みの後の要件の直しは、担当のチームか人がやる。影響の候補は根拠（問合せの ID・名指し）のあるものだけに絞る。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.0 の取り込み（指摘 114）は、問合せの回答・決定の記録・課題・問合せの候補だけを書き、要件の項目は「影響の候補（根拠あり）」に出すだけにした（オーナーの「何でもかんでも更新しない」）。</p>
+</details>
 <h3 id="s-2-6-名前は業務用語の複合名詞にし-検査で止める">2-6 名前は業務用語の複合名詞にし、検査で止める</h3>
 <ul>
 <li><strong>知見</strong>: 「受注の受け付け」のような言い換えは、文書ごとに揺れて曖昧になる。</li>
-<li><strong>根拠</strong>: 指摘 102。0.4.0 で名前の決まりと spec_check の T4 を足し、試しの案件には置き換え表 135 件を当てた（同期で全件当たった）。0.4.1 の作業中（未マージ）では、エンティティの名前の「の」をふだんからエラーにする案がある。</li>
 <li><strong>どう使う</strong>: 要件定義の最初に、名前の決まりを担当に渡す。後から直すと置き換え表と作り直しが要る。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>指摘 102。0.4.0 で名前の決まりと spec_check の T4 を足し、試しの案件には置き換え表 135 件を当てた（同期で全件当たった）。0.4.1 の作業中（未マージ）では、エンティティの名前の「の」をふだんからエラーにする案がある。</p>
+</details>
 <h3 id="s-2-7-設計できる粒度-は-1-回目のレビューで落ちる前提で組む">2-7 「設計できる粒度」は 1 回目のレビューで落ちる前提で組む</h3>
 <ul>
 <li><strong>知見</strong>: 4 観点のレビューのうち、設計できる粒度が一番低く出た。</li>
-<li><strong>根拠</strong>: 試しの要件定義のレビューは、網羅 0.94・整合 0.73 → 0.84 → 0.90・顧客の言葉との対応 0.84 → 0.89・設計できる粒度 0.49 → 0.80 → 0.86（実測、試しの案件 PR #2）。</li>
 <li><strong>どう使う</strong>: 要件定義の日程に、レビューの後の直しと再採点を 2 回分置く。設計できる粒度の観点を、担当の書き方の決まりにも入れる。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>試しの要件定義のレビューは、網羅 0.94・整合 0.73 → 0.84 → 0.90・顧客の言葉との対応 0.84 → 0.89・設計できる粒度 0.49 → 0.80 → 0.86（実測、試しの案件 PR #2）。</p>
+</details>
 <h3 id="s-2-8-実行時間の上限を-Q-A-で聞き-続きから再開できる形にする">2-8 実行時間の上限を Q&amp;A で聞き、続きから再開できる形にする</h3>
 <ul>
 <li><strong>知見</strong>: 要件定義チームを 1 回で回し切れないことがある。</li>
-<li><strong>根拠</strong>: 試しの 1 回目は上限 50 分で段 4 の途中で止まり、同じセッションを <code>--resume</code> で再開して 17 分で終えた（実測）。0.2.0 で上限を Q&amp;A で聞く形（既定 180 分）にした。</li>
 <li><strong>どう使う</strong>: 入口の Q&amp;A で上限を決め、止まったときの再開の手順を実行の記録に残す。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>試しの 1 回目は上限 50 分で段 4 の途中で止まり、同じセッションを <code class="nw">--resume</code> で再開して 17 分で終えた（実測）。0.2.0 で上限を Q&amp;A で聞く形（既定 180 分）にした。</p>
+</details>
 <h2 id="s-3-基本設計-詳細設計">3. 基本設計・詳細設計</h2>
 <p>設計チームは、試しの案件でまだ回していない。試しの案件の設計の原本は、受注を中心にした架空の一部である。この章の知見は、オーナーの指摘と生成物から得たもので、設計チームの動きの実測ではない。</p>
 <h3 id="s-3-1-基本設計は業務の単位でまとめ-1-件-1-ファイルは詳細設計にする">3-1 基本設計は業務の単位でまとめ、1 件 1 ファイルは詳細設計にする</h3>
 <ul>
 <li><strong>知見</strong>: 一覧と 1 件 1 ファイルの設計書を基本設計に置くと、詳細設計の粒度になる。</li>
-<li><strong>根拠</strong>: 0.3.0 で基本設計を一覧と個別の設計書に分けたところ、指摘 91（「1 業務レベルでまとめて。受注／在庫／○○マスタみたいな」）を受けた。0.4.0 で業務ごとの基本設計書（DOC-D03）にまとめ、1 件 1 ファイルの設計書を詳細設計へ移した。</li>
 <li><strong>どう使う</strong>: 設計書の単位は、発注元と何を合意するかで決める。基本設計は業務の単位、詳細設計は作る単位。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.3.0 で基本設計を一覧と個別の設計書に分けたところ、指摘 91（「1 業務レベルでまとめて。受注／在庫／○○マスタみたいな」）を受けた。0.4.0 で業務ごとの基本設計書（DOC-D03）にまとめ、1 件 1 ファイルの設計書を詳細設計へ移した。</p>
+</details>
 <h3 id="s-3-2-データの設計は-3-段に分け-段ごとの文書にする">3-2 データの設計は 3 段に分け、段ごとの文書にする</h3>
 <ul>
 <li><strong>知見</strong>: ER・DDL の手前に、機能全体を俯瞰するデータの図が要る。</li>
-<li><strong>根拠</strong>: 指摘 92。0.4.0 で、要件定義＝概念データモデル（DOC-R04）、基本設計＝論理（DOC-D17）、詳細設計＝物理（テーブル一覧と物理 ER、DOC-D19）に分けた。</li>
 <li><strong>どう使う</strong>: 要件定義の段でデータの担当を回す。設計のエンティティは概念のエンティティを指す形にし、抜けを検査で見る（0.4.1 の作業中・未マージの D12 の案）。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>指摘 92。0.4.0 で、要件定義＝概念データモデル（DOC-R04）、基本設計＝論理（DOC-D17）、詳細設計＝物理（テーブル一覧と物理 ER、DOC-D19）に分けた。</p>
+</details>
 <h3 id="s-3-3-移行は計画だけでなく-設計-ツール-テスト-WBS-までつなぐ">3-3 移行は計画だけでなく、設計・ツール・テスト・WBS までつなぐ</h3>
 <ul>
 <li><strong>知見</strong>: 移行計画だけ作ると、移行ツールの設計とテストが抜ける。</li>
-<li><strong>根拠</strong>: 指摘 105（「設計の中に移行ツールの設計が入っていないかも」）。0.4.0 で移行設計書（DOC-D04）・データ移行の対応表（DOC-D10）・移行ツール詳細設計書（DOC-D27）を足し、結合テスト仕様書と WBS までつないだ。</li>
 <li><strong>どう使う</strong>: 計画の文書を足したら、その下の設計・テスト・WBS の行まで目録でつながっているかを関連の図で確かめる。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>指摘 105（「設計の中に移行ツールの設計が入っていないかも」）。0.4.0 で移行設計書（DOC-D04）・データ移行の対応表（DOC-D10）・移行ツール詳細設計書（DOC-D27）を足し、結合テスト仕様書と WBS までつないだ。</p>
+</details>
 <h3 id="s-3-4-テストの文書は-V-字で上流から作る">3-4 テストの文書は V 字で上流から作る</h3>
 <ul>
 <li><strong>知見</strong>: テストの文書を後で作ると、要件と設計とのつながりが取れない。</li>
-<li><strong>根拠</strong>: 指摘 83。0.3.0 で、要件定義で全体テスト計画書と総合テストの観点表、基本設計で結合テスト仕様書（1 シナリオ＝1 業務の流れ）、詳細設計で単体テスト仕様書を作る形にした。</li>
 <li><strong>どう使う</strong>: 結合テストを業務の流れで切るか機能のペアで切るかは会社で違う（判断の頁 3 章）。案件の最初に決める。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>指摘 83。0.3.0 で、要件定義で全体テスト計画書と総合テストの観点表、基本設計で結合テスト仕様書（1 シナリオ＝1 業務の流れ）、詳細設計で単体テスト仕様書を作る形にした。</p>
+</details>
 <h3 id="s-3-5-データ設計の標準を-1-か所に持ち-生成器が全テーブルに足す-作業中-未マージ">3-5 データ設計の標準を 1 か所に持ち、生成器が全テーブルに足す（作業中・未マージ）</h3>
 <ul>
 <li><strong>知見</strong>: 共通の列（作成日時・更新者・版など）をエンティティごとに書かせると、書き忘れと名前・型の揺れが出る。</li>
-<li><strong>根拠</strong>: 0.4.1 の作業中（<code>wip/2026-12-21-design-data</code>）。標準を <code>templates/standards/data.yaml</code> に持ち、DDL・テーブル一覧・テーブル定義書が同じ列を足す。履歴の持ち方も全エンティティに必須にした。試しの写しでは、エラー 4・警告 55 が増える（担当の記録）。</li>
 <li><strong>どう使う</strong>: 案件の DB の標準が違えば、標準のファイル 1 つを直す。同期で上書きされるので、案件で変えるなら改版の記録に理由を書く。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.1 の作業中（<code class="nw">wip/2026-12-21-design-data</code>）。標準を <code>templates/standards/data.yaml</code> に持ち、DDL・テーブル一覧・テーブル定義書が同じ列を足す。履歴の持ち方も全エンティティに必須にした。試しの写しでは、エラー 4・警告 55 が増える（担当の記録）。</p>
+</details>
 <h3 id="s-3-6-テストの抜けは-要件と設計の部品ごとに突き合わせて見る-作業中-未マージ">3-6 テストの抜けは、要件と設計の部品ごとに突き合わせて見る（作業中・未マージ）</h3>
 <ul>
 <li><strong>知見</strong>: テストの仕様書があっても、異常系・境界値・排他の衝突などの観点が設計の部品ごとに足りているかは、表にしないと分からない。</li>
-<li><strong>根拠</strong>: 0.4.1 の作業中（<code>wip/2026-12-21-design-test</code>）。要件と設計の部品ごとに総合・結合・単体のテストを突き合わせる表（<code>tools/test_trace.py</code>）と検査 TC1〜TC3 を足した。要る観点は設計から導く（例: CRUD に更新か削除がある → 排他の衝突）。試しの写しで 53 件（TC1 23・TC2 21・TC3 9）。</li>
 <li><strong>どう使う</strong>: 設計チームの点検に入れる。観点の導き方の基準（権限を画面か API のある機能に限るなど）はオーナーに確かめていない。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.1 の作業中（<code class="nw">wip/2026-12-21-design-test</code>）。要件と設計の部品ごとに総合・結合・単体のテストを突き合わせる表（<code class="nw">tools/test_trace.py</code>）と検査 TC1〜TC3 を足した。要る観点は設計から導く（例: CRUD に更新か削除がある → 排他の衝突）。試しの写しで 53 件（TC1 23・TC2 21・TC3 9）。</p>
+</details>
 <h3 id="s-3-7-方式の既定-排他-処理の分担-は-点検表で必須にして中身は既定の案で始める-作業中-未マージ">3-7 方式の既定（排他・処理の分担）は、点検表で必須にして中身は既定の案で始める（作業中・未マージ）</h3>
 <ul>
 <li><strong>知見</strong>: トランザクションの境界・排他・途中で止まったときの戻しは、書かないと抜ける。</li>
-<li><strong>根拠</strong>: 0.4.1 の作業中（<code>wip/2026-12-21-design-func</code>）。方式設計書に「異常とデータの保護」の章と点検表 5 項目を足し、排他の既定の案を「人が画面で読んでから直す更新は楽観ロック、在庫の引当・採番などの短い処理は悲観ロック」にした。既定はオーナーに確かめていない。</li>
 <li><strong>どう使う</strong>: 点検表で「書いたか」を検査し、中身（どちらのロックか）は案件のレビューで決める。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.1 の作業中（<code class="nw">wip/2026-12-21-design-func</code>）。方式設計書に「異常とデータの保護」の章と点検表 5 項目を足し、排他の既定の案を「人が画面で読んでから直す更新は楽観ロック、在庫の引当・採番などの短い処理は悲観ロック」にした。既定はオーナーに確かめていない。</p>
+</details>
 <h2 id="s-4-人が読む文書">4. 人が読む文書</h2>
 <h3 id="s-4-1-図で見せる層と-詳細で決める層を対にする">4-1 図で見せる層と、詳細で決める層を対にする</h3>
 <ul>
 <li><strong>知見</strong>: 図だけでは細部で認識がずれ、表だけでは全体が掴めない。</li>
-<li><strong>根拠</strong>: 0.2.0 の前に、箱を並べただけの HTML と業務フローの無い要件定義書を見たオーナーの指摘（2026-12-19「何も絵にできていない」）。0.2.0 で、章ごとに図と表を同じ原本から出し、図の要素を ID で表の行へつなぐ決まりにした（<code>HARNESS.md</code>）。</li>
 <li><strong>どう使う</strong>: 文書を足すときは、章ごとに図と表のどちらも要るかを目録に書く。図が要らない章は理由を書く（spec_check F1）。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.2.0 の前に、箱を並べただけの HTML と業務フローの無い要件定義書を見たオーナーの指摘（2026-12-19「何も絵にできていない」）。0.2.0 で、章ごとに図と表を同じ原本から出し、図の要素を ID で表の行へつなぐ決まりにした（<code class="nw">HARNESS.md</code>）。</p>
+</details>
 <h3 id="s-4-2-人に見せる面に-内部の名前-YAML-の項目-ID-様式の名前-を出さない">4-2 人に見せる面に、内部の名前（YAML の項目・ID・様式の名前）を出さない</h3>
 <ul>
 <li><strong>知見</strong>: 読む人は、ID・YAML の項目名・様式の名前に関心が無い。</li>
-<li><strong>根拠</strong>: 0.2.2（PR #3）で、名前が主で ID は従、人は呼び名、YAML を人が読む面に出さない形にした。0.4.0 で人に見せる名前から様式の名前を外した（オーナー「客先はどんな様式なのかは興味ない」）。出典は「この文書について」に 1 文だけ残した。</li>
 <li><strong>どう使う</strong>: 新しい表と図は、名前を先に、ID を小さく添える。説明の文に ID を並べない。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.2.2（PR #3）で、名前が主で ID は従、人は呼び名、YAML を人が読む面に出さない形にした。0.4.0 で人に見せる名前から様式の名前を外した（オーナー「客先はどんな様式なのかは興味ない」）。出典は「この文書について」に 1 文だけ残した。</p>
+</details>
 <h3 id="s-4-3-自前の様式は-PowerPoint-にし-公的な様式は補足資料に下げる">4-3 自前の様式は PowerPoint にし、公的な様式は補足資料に下げる</h3>
 <ul>
 <li><strong>知見</strong>: 公的な様式を成果物の本体にすると、実際には使わない文書が成果物一覧と関連の図を占める。</li>
-<li><strong>根拠</strong>: 0.2.2 で自前の様式の文書を Word から PowerPoint にした。0.4.0 でデジタル庁の様式の文書を補足資料（<code>deliverables/99-補足資料/</code>）にし、成果物一覧と関連の図から外した（指摘 99）。</li>
 <li><strong>どう使う</strong>: 顧客の指定の様式があればそれを本体にし、無ければ自前の様式を本体にする。作る仕組みは残す。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.2.2 で自前の様式の文書を Word から PowerPoint にした。0.4.0 でデジタル庁の様式の文書を補足資料（<code class="nw">deliverables/99-補足資料/</code>）にし、成果物一覧と関連の図から外した（指摘 99）。</p>
+</details>
 <h3 id="s-4-4-頁は-文章-表-か-文章-図-で組む">4-4 頁は「文章＋表」か「文章＋図」で組む</h3>
 <ul>
 <li><strong>知見</strong>: 表だけ・図だけの頁は、何を言いたいかが伝わらない。</li>
-<li><strong>根拠</strong>: 指摘 79・57。0.3.0 で、頁を表だけ・図だけにしない決まりと、背景・目的を文章で書く形にした。</li>
 <li><strong>どう使う</strong>: 様式の頁ごとに、冒頭の文と表か図の組み合わせを決める。前提・方針など文で読む項目は表にしない。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>指摘 79・57。0.3.0 で、頁を表だけ・図だけにしない決まりと、背景・目的を文章で書く形にした。</p>
+</details>
 <h3 id="s-4-5-位置づけの図は全部の文書で同じ-1-枚にし-入る高さをテストで守る">4-5 位置づけの図は全部の文書で同じ 1 枚にし、入る高さをテストで守る</h3>
 <ul>
 <li><strong>知見</strong>: 文書ごとに別の位置づけの図を作ると管理できない。1 枚にすると、文書が増えたときに入らなくなる。</li>
-<li><strong>根拠</strong>: 指摘 103。0.4.0 で全部の文書で同じ 1 枚にし、違うのはこの文書の太い枠だけにした。入らなければ字を 8pt まで下げ、2 枚に分けない（オーナー決定）。近い文書を 1 つの箱にまとめる（<code>map_group</code>）とき、箱に札の行を足す作りでは高さがほとんど減らず、箱の字を入れ替える形に変えた。いまは 8pt で高さ 295pt（入る高さ 313pt）（実測）。</li>
 <li><strong>どう使う</strong>: 目録に文書を足すと、テストが「1 枚に入るか」を見る。落ちたら、まとめる箱を増やすか、オーナーに分け方を聞く。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>指摘 103。0.4.0 で全部の文書で同じ 1 枚にし、違うのはこの文書の太い枠だけにした。入らなければ字を 8pt まで下げ、2 枚に分けない（オーナー決定）。近い文書を 1 つの箱にまとめる（<code class="nw">map_group</code>）とき、箱に札の行を足す作りでは高さがほとんど減らず、箱の字を入れ替える形に変えた。いまは 8pt で高さ 295pt（入る高さ 313pt）（実測）。</p>
+</details>
 <h3 id="s-4-6-図の見た目のために-文書どうしの線を黙って落とさない">4-6 図の見た目のために、文書どうしの線を黙って落とさない</h3>
 <ul>
 <li><strong>知見</strong>: 線を消すと図はきれいになるが、文書のつながりという事実が消える。</li>
-<li><strong>根拠</strong>: 0.4.0 の関連の図（指摘 104）で、線を「右の辺 → 後の列の左の辺」と「同じ列の真下」だけにしたとき、後ろ向きのつながり（移行設計書 → 全体テスト計画書）が残った。統合の担当の決めで、線にせず出力に出し、つながりを外すかはオーナーに聞いた。オーナーが「外す」と決め、目録から外した。</li>
 <li><strong>どう使う</strong>: 図の作りで描けないつながりは、生成の出力と検査に出す。消すかどうかはオーナーが決める。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.0 の関連の図（指摘 104）で、線を「右の辺 → 後の列の左の辺」と「同じ列の真下」だけにしたとき、後ろ向きのつながり（移行設計書 → 全体テスト計画書）が残った。統合の担当の決めで、線にせず出力に出し、つながりを外すかはオーナーに聞いた。オーナーが「外す」と決め、目録から外した。</p>
+</details>
 <h3 id="s-4-7-スライドの改行は文節で固定し-置き換えは段落の単位で考える">4-7 スライドの改行は文節で固定し、置き換えは段落の単位で考える</h3>
 <ul>
 <li><strong>知見</strong>: 折り目を PowerPoint に任せると、LibreOffice と PowerPoint で位置が変わり直せない。改行を入れると 1 つの文が複数の run に分かれ、run の単位の置き換えが漏れる。</li>
-<li><strong>根拠</strong>: 0.4.0（指摘 115）で、文節の区切り（budoux）で改行を固定し、1 行の上限（本文 45 字・冒頭の文 55 字・表のセル 30 字・題 32 字）と検査 P6〜P9 を足した。その後、根拠の頁の入れ物（<code>p.⟦RQ_032⟧</code>）が別の run に分かれて番号にならない崩れが見つかった（cf8062c。0.4.1 の作業中・未マージ）。</li>
 <li><strong>どう使う</strong>: スライドの文を後から書き換える処理（番号の埋め込み・名前の置き換え）は、段落の全部の run をつないで探してから書き戻す。改行を入れる処理を変えたら、置き換えのテストを回す。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.0（指摘 115）で、文節の区切り（budoux）で改行を固定し、1 行の上限（本文 45 字・冒頭の文 55 字・表のセル 30 字・題 32 字）と検査 P6〜P9 を足した。その後、根拠の頁の入れ物（<code class="nw">p.⟦RQ_032⟧</code>）が別の run に分かれて番号にならない崩れが見つかった（cf8062c。0.4.1 の作業中・未マージ）。</p>
+</details>
 <h3 id="s-4-8-最後の見た目の確かめは本物の-Office-でやる">4-8 最後の見た目の確かめは本物の Office でやる</h3>
 <ul>
 <li><strong>知見</strong>: LibreOffice の画像では出ない崩れがある。</li>
-<li><strong>根拠</strong>: 体制図の折れ線のコネクタの飛び出しを、オーナーが PowerPoint で開いて見つけた（2026-12-19）。手元の Windows の PowerPoint・Excel を COM で動かして画像にできる。試しの案件の PR #2 では、本物の PowerPoint で 8 冊の崩れを測り 0 件だった（実測）。改行の位置が英数の幅で PowerPoint だけずれる見込みは確かめていない（7 章）。</li>
 <li><strong>どう使う</strong>: CI は LibreOffice で回し、PR を出す前の最後の 1 回を本物の Office で見る。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>体制図の折れ線のコネクタの飛び出しを、オーナーが PowerPoint で開いて見つけた（2026-12-19）。手元の Windows の PowerPoint・Excel を COM で動かして画像にできる。試しの案件の PR #2 では、本物の PowerPoint で 8 冊の崩れを測り 0 件だった（実測）。改行の位置が英数の幅で PowerPoint だけずれる見込みは確かめていない（7 章）。</p>
+</details>
 <h3 id="s-4-9-機械の検査が拾わない崩れは-全部の枚を目で見て検査に足す">4-9 機械の検査が拾わない崩れは、全部の枚を目で見て検査に足す</h3>
 <ul>
 <li><strong>知見</strong>: 崩れの検査が 0 件でも、目で見ると崩れが残っている。</li>
-<li><strong>根拠</strong>: 0.4.0（指摘 115）で、全デッキの全部の枚（直す前 327 枚）を 4 人に分けて 2 回見た。見積の前提の枚で文が下の帯とフッタに重なっていたのは前からあり、生成の崩れの検査は拾っていなかった。字の行どうしの重なりの検査 P10 を足した。</li>
 <li><strong>どう使う</strong>: 大きく見た目を変えた版では、全部の枚を目で見る。見つけた崩れの種類ごとに検査を足す。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.0（指摘 115）で、全デッキの全部の枚（直す前 327 枚）を 4 人に分けて 2 回見た。見積の前提の枚で文が下の帯とフッタに重なっていたのは前からあり、生成の崩れの検査は拾っていなかった。字の行どうしの重なりの検査 P10 を足した。</p>
+</details>
 <h3 id="s-4-10-Excel-の操作感は-作り込む前に見本-1-枚で合意する">4-10 Excel の操作感は、作り込む前に見本 1 枚で合意する</h3>
 <ul>
 <li><strong>知見</strong>: 行のグループ・列の幅・色の付け方は、オーナーの使い方で何度も変わる。</li>
-<li><strong>根拠</strong>: 0.3.0 で WBS の段を行のグループ（＋／−）で持たせたが、0.4.0 で「グループ化はいらない」（指摘 106）を受けて外し、WBS 番号を別紙にし、L1〜L4 を全部の行に入れる形（指摘 108）にした。</li>
 <li><strong>どう使う</strong>: Excel の様式を作り込む前に、試しの値で 1 枚出して見せ、操作の形を決めてから生成器を書く。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.3.0 で WBS の段を行のグループ（＋／−）で持たせたが、0.4.0 で「グループ化はいらない」（指摘 106）を受けて外し、WBS 番号を別紙にし、L1〜L4 を全部の行に入れる形（指摘 108）にした。</p>
+</details>
 <h2 id="s-5-エージェントの運営-並列-監視-止まり-統合">5. エージェントの運営（並列・監視・止まり・統合）</h2>
 <h3 id="s-5-1-待つときは知らせを待たず-出力と作業場所を自分で見に行く">5-1 待つときは知らせを待たず、出力と作業場所を自分で見に行く</h3>
 <ul>
 <li><strong>知見</strong>: 並列の担当は、テストや他の担当の返事の知らせを待って止まることがある。終わっても報告を出さないこともある。</li>
-<li><strong>根拠</strong>: 0.3.0 の作業中、インフラの担当が終わった後に報告を出さず、約 10 時間そのままだった（2026-12-20。統合の担当の記録）。統合の担当は、作業場所の最後の変更の時刻と未コミットの数を定点で見て、止まりを見つけた。</li>
-<li><strong>どう使う</strong>: 担当には、出力のファイルを自分で読みに行かせる。リードは作業場所（worktree）の最後の変更の時刻・未コミットの数・<code>git log</code> を数分おきに見る。</li>
+<li><strong>どう使う</strong>: 担当には、出力のファイルを自分で読みに行かせる。リードは作業場所（worktree）の最後の変更の時刻・未コミットの数・<code class="nw">git log</code> を数分おきに見る。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.3.0 の作業中、インフラの担当が終わった後に報告を出さず、約 10 時間そのままだった（2026-12-20。統合の担当の記録）。統合の担当は、作業場所の最後の変更の時刻と未コミットの数を定点で見て、止まりを見つけた。</p>
+</details>
 <h3 id="s-5-2-テストの結果は報告を信じず-出力の-N-passed-を読む">5-2 テストの結果は報告を信じず、出力の「N passed」を読む</h3>
 <ul>
 <li><strong>知見</strong>: 担当の「テストは通った」は、実行していない・一部だけ・別のブランチの結果のことがある。</li>
-<li><strong>根拠</strong>: 統合の担当の運営の記録（2026-12-20〜21）。件数は記録していない。</li>
-<li><strong>どう使う</strong>: 報告には、実行したコマンドと出力の最後の行（<code>N passed</code>）を貼らせる。統合の担当は自分でもう 1 回回す。</li>
+<li><strong>どう使う</strong>: 報告には、実行したコマンドと出力の最後の行（<code class="nw">N passed</code>）を貼らせる。統合の担当は自分でもう 1 回回す。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>統合の担当の運営の記録（2026-12-20〜21）。件数は記録していない。</p>
+</details>
 <h3 id="s-5-3-行き違いが起きたら-最終-と明記した-1-通で決め直す">5-3 行き違いが起きたら、「最終」と明記した 1 通で決め直す</h3>
 <ul>
 <li><strong>知見</strong>: 並列の担当と何通もやり取りすると、古い指示と新しい指示が混ざる。</li>
-<li><strong>根拠</strong>: 0.4.0 の WBS の前後関係で、「後の文書は前の文書の内部指摘の修正まで待つ」をいったん実装し、取り消して「客先の承認まで待つ」に戻した（判断の記録「110 再改」と「その訂正」）。レビュー指摘表の注記も、統合の担当の「最終の決め」で書き直した。</li>
 <li><strong>どう使う</strong>: 決め直すときは、前の指示を取り消すことと新しい決めを、「最終」と書いた 1 通にまとめる。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.0 の WBS の前後関係で、「後の文書は前の文書の内部指摘の修正まで待つ」をいったん実装し、取り消して「客先の承認まで待つ」に戻した（判断の記録「110 再改」と「その訂正」）。レビュー指摘表の注記も、統合の担当の「最終の決め」で書き直した。</p>
+</details>
 <h3 id="s-5-4-オーナーが止めた担当は-ほかの担当の言葉では再開しない">5-4 オーナーが止めた担当は、ほかの担当の言葉では再開しない</h3>
 <ul>
 <li><strong>知見</strong>: 止めたのはオーナーの判断で、他の担当には覆す権限が無い。</li>
-<li><strong>根拠</strong>: 統合の担当の運営の記録（2026-12-20〜21）。</li>
 <li><strong>どう使う</strong>: 止めた担当の一覧をリードが持ち、再開はオーナーの言葉だけで行う。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>統合の担当の運営の記録（2026-12-20〜21）。</p>
+</details>
 <h3 id="s-5-5-並列で書くと-文書の中身より先に-間-が壊れる-統合で機械的に突き合わせる">5-5 並列で書くと、文書の中身より先に「間」が壊れる。統合で機械的に突き合わせる</h3>
 <ul>
 <li><strong>知見</strong>: 各担当は自分の範囲では一貫しているが、他の担当の後からの変更に追随しない。</li>
-<li><strong>根拠</strong>: 0.4.0 は作業のブランチを 15 本以上並べて統合した（PR #8 の範囲で、マージのコミット 26、マージでないコミット 47。<code>git log 690a975..874d154</code> で実測）。統合で、業務ごとの基本設計（82-12）や前後関係の道具が他の担当の関数の消滅に当たらないよう寄せ直した。0.4.1 の作業中には検査の記号がぶつかっている（1-3）。</li>
 <li><strong>どう使う</strong>: 統合の前に、記号・ID の種類・ファイル名・関数名を全部のブランチで grep して突き合わせる。依存のある作業は段を分けて出し、先の段の出力を後の段の唯一の根拠として渡す。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.0 は作業のブランチを 15 本以上並べて統合した（PR #8 の範囲で、マージのコミット 26、マージでないコミット 47。<code class="nw">git log 690a975..874d154</code> で実測）。統合で、業務ごとの基本設計（82-12）や前後関係の道具が他の担当の関数の消滅に当たらないよう寄せ直した。0.4.1 の作業中には検査の記号がぶつかっている（1-3）。</p>
+</details>
 <h3 id="s-5-6-担当の判断は-1-つの記録に集め-オーナーへの確かめはそこから作る">5-6 担当の判断は 1 つの記録に集め、オーナーへの確かめはそこから作る</h3>
 <ul>
 <li><strong>知見</strong>: 夜間に担当が仮で決めたことは、記録が無いと後から追えない。</li>
-<li><strong>根拠</strong>: 夜間の担当は、判断ごとに「決めたこと・他の案・オーナーに確かめたい理由と変えた場合の影響・担当」を 1 つのファイルに書いた（2026-12-21 時点で 192 節）。<a href="./owner-decisions.html">判断の頁</a>の 0 章はここから作った。ただし全部は並べていない（判断の頁にもそう書いた）。</li>
 <li><strong>どう使う</strong>: 担当への指示に、判断の記録の形と置き場所を書く。オーナーへの確かめは「いまの形・推奨・止まるもの」で並べる。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>夜間の担当は、判断ごとに「決めたこと・他の案・オーナーに確かめたい理由と変えた場合の影響・担当」を 1 つのファイルに書いた（2026-12-21 時点で 192 節）。<a href="./owner-decisions.html">判断の頁</a>の 0 章はここから作った。ただし全部は並べていない（判断の頁にもそう書いた）。</p>
+</details>
 <h3 id="s-5-7-試しの案件は架空の値で先へ進め-公開の前に中身を確かめる">5-7 試しの案件は架空の値で先へ進め、公開の前に中身を確かめる</h3>
 <ul>
 <li><strong>知見</strong>: 客の回答が無いと止まる所は、架空の回答を入れて先の段を試せる。試しのリポジトリと Pages は公開なので、載せる値に注意が要る。</li>
-<li><strong>根拠</strong>: 試しの案件では問合せ 114 件に架空の回答を入れて先へ進めた（2026-12-20）。指摘 112 でオーナーが「試しの案件では架空の客の回答まで書いて先へ進める」とした。社内用見積内訳を Pages に載せる決め（指摘 121）には、「試しの案件の単金は架空だが、載せる前に確かめる」を付けた。</li>
 <li><strong>どう使う</strong>: 試しの値には「架空」と分かる印を付ける。実案件の Pages は社内向けに使う（オーナー決定。<a href="./backlog.html">後でやること</a>の 121）。実案件のリポジトリが非公開で Pages の閲覧を社内に限れるかは、使う前に確かめる。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>試しの案件では問合せ 114 件に架空の回答を入れて先へ進めた（2026-12-20）。指摘 112 でオーナーが「試しの案件では架空の客の回答まで書いて先へ進める」とした。社内用見積内訳を Pages に載せる決め（指摘 121）には、「試しの案件の単金は架空だが、載せる前に確かめる」を付けた。</p>
+</details>
 <h2 id="s-6-オーナーとのやり取り">6. オーナーとのやり取り</h2>
 <h3 id="s-6-1-オーナーの言葉は原文で残し-決めたことと決めていないことを分ける">6-1 オーナーの言葉は原文で残し、決めたことと決めていないことを分ける</h3>
 <ul>
 <li><strong>知見</strong>: 要約だけ残すと、後で解釈の範囲を確かめられない。</li>
-<li><strong>根拠</strong>: <a href="./backlog.html">後でやること</a>の各項目は、オーナーの指摘を原文で引き、「決めてあること」「決まっていないこと」に分けている。</li>
 <li><strong>どう使う</strong>: 指摘には通し番号を振り、状態と入れた版を残す（指摘 54〜121 をこの形で扱った）。決まっていないことは、手を付けるときに聞く。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p><a href="./backlog.html">後でやること</a>の各項目は、オーナーの指摘を原文で引き、「決めてあること」「決まっていないこと」に分けている。</p>
+</details>
 <h3 id="s-6-2-オーナーが寝ている間は-仮で決めて進め-変えた場合の影響を添えて並べる">6-2 オーナーが寝ている間は、仮で決めて進め、変えた場合の影響を添えて並べる</h3>
 <ul>
 <li><strong>知見</strong>: 判断を待って止めると夜間の時間が無駄になる。仮の決めは、覆しやすさが分かれば受け入れられる。</li>
-<li><strong>根拠</strong>: <a href="./owner-decisions.html">判断の頁</a>の 2 章（14 件）と 3 章（仮で決めて進めたこと）。翌日にオーナーが選んだ例: 位置づけの図は字を下げて 1 枚（103）、後ろ向きのつながりは外す（104 の追い）。</li>
 <li><strong>どう使う</strong>: 仮の決めには「変えると作り直しが要るか」を添える。作り直しが要らないものは並べない。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p><a href="./owner-decisions.html">判断の頁</a>の 2 章（14 件）と 3 章（仮で決めて進めたこと）。翌日にオーナーが選んだ例: 位置づけの図は字を下げて 1 枚（103）、後ろ向きのつながりは外す（104 の追い）。</p>
+</details>
 <h3 id="s-6-3-オーナーは見た目で判断する-言葉の案より-1-枚の見本を出す">6-3 オーナーは見た目で判断する。言葉の案より 1 枚の見本を出す</h3>
 <ul>
 <li><strong>知見</strong>: 文書の形の判断は、実物を見てから出ることが多い。</li>
-<li><strong>根拠</strong>: 0.4.0 の指摘 91〜115 の多くは、0.3.0 の生成物（試しの案件の PowerPoint・Excel・HTML）を見た後に出た（例: 95・103・104・106・115）。</li>
 <li><strong>どう使う</strong>: 形を変える提案は、試しの値で 1 枚出して見せる。</li>
 </ul>
+<details class="history">
+<summary>根拠</summary>
+<p>0.4.0 の指摘 91〜115 の多くは、0.3.0 の生成物（試しの案件の PowerPoint・Excel・HTML）を見た後に出た（例: 95・103・104・106・115）。</p>
+</details>
 <h2 id="s-7-確かめていないこと">7. 確かめていないこと</h2>
 <ul>
 <li>設計チームと実装チームを、試しの案件でまだ回していない。3 章は指摘と生成物から書いた。</li>
@@ -525,12 +701,17 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
 // 折りたたみ（details）の中を指すアンカーで来たら開く
 (function () {
   function openTarget() {
-    var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (el && el.tagName === 'DETAILS') { el.open = true; el.scrollIntoView(); }
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
   }
   window.addEventListener('hashchange', openTarget);
   openTarget();
 })();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
 </script>
 </body>
 </html>

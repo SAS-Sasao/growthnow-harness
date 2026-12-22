@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>マイグレーションチーム（未実装。現時点の案） — GrowthNow ハーネス</title>
 <style>
-:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
-@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
 *{box-sizing:border-box}
-html{font-size:16px}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
-a{color:var(--accent)}
-a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
 .side{position:sticky;top:1.5rem;align-self:start;min-width:0}
-nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav{font-size:.875rem;line-height:1.55;border-left:3px solid var(--accent);padding-left:1rem;max-height:calc(100vh - 8rem);overflow-y:auto}
 .search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
 .search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
 .search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
@@ -30,38 +32,78 @@ nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);paddin
 .search-head{display:block;font-weight:700;color:var(--accent)}
 .search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
 .search mark{background:var(--mark);color:inherit;font-weight:700}
-details{margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
 summary{cursor:pointer;font-weight:700}
 nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
 nav ul{list-style:none;margin:0;padding:0}
-nav li{margin:.35rem 0}
+nav li{margin:.3rem 0}
+nav ul ul{padding-left:.9rem;font-size:.8125rem}
 nav a{text-decoration:none;color:var(--text)}
+nav ul ul a{color:var(--muted)}
 nav a:hover{color:var(--accent)}
-main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
-main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
-main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
-p,li{max-width:40em}
-table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+main{min-width:0}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
 th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
-th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
-code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
 pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
-pre code{background:none;padding:0}
+pre code{background:none;padding:0;overflow-wrap:normal}
 blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
 .meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
 .docs{list-style:none;padding:0}
 .docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
 .docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
 .docs p{margin:.25rem 0 0;color:var(--muted)}
-main{min-width:0}
-@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}.side{position:static}.search-panel{width:100%}}
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
-/* 狭い画面では、入口の表（runbook）と各頁の早見の表だけを詰めて、右端の列が隠れないようにする */
-@media (max-width:52rem){
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table){font-size:.8125rem}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) :is(th,td){padding:.4rem .35rem;white-space:normal}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) code{overflow-wrap:anywhere}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding:1.25rem 1rem 4rem}.side{position:static}.search-panel{width:100%}nav{max-height:none}nav ul ul{display:none}}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
 }
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
@@ -75,7 +117,7 @@ main{min-width:0}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
 .term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
 .term code{background:none;padding:0;color:inherit;font-size:inherit}
-.term .ln{display:block;white-space:pre}
+.term .ln,.file .ln{display:block;white-space:pre}
 .term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
 .term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
 .term .cont{padding-left:1.15em}
@@ -103,11 +145,12 @@ main{min-width:0}
 <li><a href="#s-このチームでできること">このチームでできること</a></li>
 <li><a href="#s-PM-が見る要点">PM が見る要点</a></li>
 <li><a href="#s-担当者の早見表">担当者の早見表</a></li>
+<li><a href="#s-手順">手順</a></li>
 <li><a href="#s-チームの構成図">チームの構成図</a></li>
 <li><a href="#s-入口のコマンド">入口のコマンド</a></li>
 <li><a href="#s-段と担当">段と担当</a></li>
 <li><a href="#s-作る成果物">作る成果物</a></li>
-<li><a href="#s-手順">手順</a></li>
+<li><a href="#s-決まっていないこと">決まっていないこと</a></li>
 <li><a href="#s-見本">見本</a></li>
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
@@ -118,9 +161,11 @@ main{min-width:0}
 <main>
 <h1 id="s-マイグレーションチーム-未実装-現時点の案">マイグレーションチーム（未実装。現時点の案）</h1>
 <blockquote>
-<p><strong>現時点の案（未実装）。決まったことと決まっていないことを分けて書く。</strong> マイグレーションチームは作っていない。案件の型 <code>migration</code> を選べるが、チームの Skill・担当・道具は未実装である。</p>
+<p><strong>現時点の案（未実装）。決まったことと決まっていないことを分けて書く。</strong> マイグレーションチームは作っていない。案件の型 <code class="nw">migration</code> を選べるが、チームの Skill・担当・道具は未実装である。</p>
 </blockquote>
-<table>
+<p>この頁は、既存システムの置き換え案件で、現行資産の解析・移行の照合・トレーサビリティマトリックスを受け持つマイグレーションチームの頁である。チームは未実装で、頁の大半は backlog に書かれた案を写したものである。</p>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>項目</th>
@@ -129,38 +174,35 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>作成日</td>
-<td>2026-12-21</td>
-</tr>
-<tr>
 <td>対象</td>
-<td>汎用版（版は<a href="./changelog.html">改版履歴</a>）</td>
+<td><div class="cw">汎用版（版は<a href="./changelog.html">改版履歴</a>）</div></td>
 </tr>
 <tr>
 <td>読む人</td>
-<td>既存システムの置き換え案件（案件の型 migration）を始める PM</td>
+<td><div class="cw">既存システムの置き換え案件（案件の型 migration）を始める PM</div></td>
 </tr>
 <tr>
 <td>関連</td>
-<td><a href="./guide-req.html">要件定義チーム</a>・<a href="./guide-design.html">設計チーム</a>・<a href="./backlog.html">後でやることと決定</a></td>
+<td><div class="cw"><a href="./guide-req.html">要件定義チーム</a>・<a href="./guide-design.html">設計チーム</a>・<a href="./backlog.html">後でやることと決定</a></div></td>
 </tr>
 </tbody>
 </table>
-<p>この頁は、既存システムの置き換え案件で、現行資産の解析・移行の照合・トレーサビリティマトリックスを受け持つマイグレーションチームの手順である。チームは未実装で、頁の大半は backlog に書かれた案を写したものである。</p>
+</div>
 <h2 id="s-このチームでできること">このチームでできること</h2>
 <p>今ある（要件定義・設計チームが作る移行まわりの成果物）:</p>
 <ul>
-<li>移行計画書（<code>DOC-P03</code>）・移行設計書（<code>DOC-D04</code>）・データ移行の対応表（<code>DOC-D10</code>）・移行ツール詳細設計書（<code>DOC-D27</code>）</li>
+<li>移行計画書（<code class="nw">DOC-P03</code>）・移行設計書（<code class="nw">DOC-D04</code>）・データ移行の対応表（<code class="nw">DOC-D10</code>）・移行ツール詳細設計書（<code class="nw">DOC-D27</code>）</li>
 </ul>
 <p>決まっている案（未実装）:</p>
 <ul>
-<li>現行のソース・DDL・画面・バッチを数え、現行資産一覧（<code>legacy-assets.yaml</code>、<code>LA-NNN</code>）を作る（126）</li>
+<li>現行のソース・DDL・画面・バッチを数え、現行資産一覧（<code class="nw">legacy-assets.yaml</code>、<code class="nw">LA-NNN</code>）を作る（126）</li>
 <li>移行設計と対応表から、まとまりごとの件数・金額の合計・キーの突き合わせの SQL を作る（127）</li>
 <li>現行の機能 1 つにつき 1 行で、移す・変える・捨てる・足すを要件定義の段で決め、新しい要件・設計・テスト・データ移行の対応表まで ID でつなぐトレーサビリティマトリックスを作る（128）</li>
 <li>実装まで完了した時点でプログラム一覧を作る。マイグレーション案件では資産の読み込み時に作成しておく（135）</li>
 </ul>
 <h2 id="s-PM-が見る要点">PM が見る要点</h2>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>見る点</th>
@@ -170,20 +212,22 @@ main{min-width:0}
 <tbody>
 <tr>
 <td>いつ回すか</td>
-<td><strong>チームは案（未実装）</strong>。案件の型 <code>migration</code> でも、今は要件定義チームと設計チームを回す</td>
+<td><div class="cw"><strong>チームは案（未実装）</strong>。案件の型 <code class="nw">migration</code> でも、今は要件定義チームと設計チームを回す</div></td>
 </tr>
 <tr>
 <td>次へ進む条件</td>
-<td>案（未実装）。終わりの条件は決まっていない</td>
+<td><div class="cw">案（未実装）。終わりの条件は決まっていない</div></td>
 </tr>
 <tr>
 <td>PM が判断する所</td>
-<td>移行の方式（一括か段階か・並行稼働）。切り替えの判断の担当と試しの題材は未決</td>
+<td><div class="cw">移行の方式（一括か段階か・並行稼働）。切り替えの判断の担当と試しの題材は未決</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-担当者の早見表">担当者の早見表</h2>
-<table>
+<div class="tbl stack">
+<table class="n2 n3">
 <thead>
 <tr>
 <th>やりたいこと</th>
@@ -193,44 +237,56 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>移行計画書を作る</td>
-<td><code>/req-team</code></td>
-<td><a href="#s-このチームでできること">このチームでできること</a></td>
+<td data-label="やりたいこと">移行計画書を作る</td>
+<td data-label="コマンド・操作"><code class="cc nw">/req-team</code></td>
+<td data-label="この頁の節"><a href="#s-このチームでできること">このチームでできること</a></td>
 </tr>
 <tr>
-<td>移行設計書・データ移行の対応表を作る</td>
-<td><code>/design-team</code></td>
-<td><a href="#s-手順">手順</a></td>
+<td data-label="やりたいこと">移行設計書・データ移行の対応表を作る</td>
+<td data-label="コマンド・操作"><code class="cc nw">/design-team</code></td>
+<td data-label="この頁の節"><a href="#s-手順">手順</a></td>
 </tr>
 <tr>
-<td>現行資産を解析する</td>
-<td><strong>案（未実装）</strong></td>
-<td><a href="#s-段と担当">段と担当</a></td>
+<td data-label="やりたいこと">現行資産を解析する</td>
+<td data-label="コマンド・操作"><strong>案（未実装）</strong></td>
+<td data-label="この頁の節"><a href="#s-段と担当">段と担当</a></td>
 </tr>
 <tr>
-<td>移行を照合する SQL を作る</td>
-<td><strong>案（未実装）</strong></td>
-<td><a href="#s-作る成果物">作る成果物</a></td>
+<td data-label="やりたいこと">移行を照合する SQL を作る</td>
+<td data-label="コマンド・操作"><strong>案（未実装）</strong></td>
+<td data-label="この頁の節"><a href="#s-作る成果物">作る成果物</a></td>
 </tr>
 <tr>
-<td>トレーサビリティマトリックスを作る</td>
-<td><strong>案（未実装）</strong></td>
-<td><a href="#s-作る成果物">作る成果物</a></td>
+<td data-label="やりたいこと">トレーサビリティマトリックスを作る</td>
+<td data-label="コマンド・操作"><strong>案（未実装）</strong></td>
+<td data-label="この頁の節"><a href="#s-作る成果物">作る成果物</a></td>
 </tr>
 <tr>
-<td>未決の事項を確かめる</td>
-<td>—</td>
-<td><a href="#s-決まっていないこと">決まっていないこと</a></td>
+<td data-label="やりたいこと">未決の事項を確かめる</td>
+<td data-label="コマンド・操作">—</td>
+<td data-label="この頁の節"><a href="#s-決まっていないこと">決まっていないこと</a></td>
 </tr>
 </tbody>
 </table>
+</div>
+<h2 id="s-手順">手順</h2>
+<p>手順は無い（未実装）。今できるのは、次の 1 本だけである。</p>
+<p class="scene">場面: 既存システムの置き換え案件で、移行まわりの文書を作る。</p>
+<div class="steps">
+<ol>
+<li><code class="cc nw">/new-project</code> で、案件の型を <code class="nw">migration</code> にする。</li>
+<li>移行計画書は<a href="./guide-req.html">要件定義チーム</a>の手順で作る。</li>
+<li>移行設計書・データ移行の対応表は<a href="./guide-design.html">設計チーム</a>の手順で作る。</li>
+</ol>
+</div>
 <h2 id="s-チームの構成図">チームの構成図</h2>
-<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 2・Skill 1・hooks 9・道具 5（うち案 2）・案の担当 1・担当が未決の段 3。拾った元は、案件のリポジトリの雛形（<code>payload/</code>・<code>payload-infra/</code>）の <code>.claude/skills/</code>・<code>.claude/agents/</code>・<code>.claude/hooks/</code>・<code>tools/</code>。実線は今ある担当・道具、破線は作る予定のもの（案）。</p>
+<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 2・Skill 1・hooks 9・道具 5（うち案 2）・案の担当 1・担当が未決の段 3。拾った元は、案件のリポジトリの雛形（<code class="nw">payload/</code>・<code class="nw">payload-infra/</code>）の <code class="nw">.claude/skills/</code>・<code class="nw">.claude/agents/</code>・<code class="nw">.claude/hooks/</code>・<code class="nw">tools/</code>。実線は今ある担当・道具、破線は作る予定のもの（案）。</p>
 <p class="fig"><a href="./img/team-migration.svg"><img src="./img/team-migration.svg" alt="マイグレーションチームの構成（今ある部分と案）の図" style="width:100%;height:auto"></a></p>
 
 <p>色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。</p>
 <h2 id="s-入口のコマンド">入口のコマンド</h2>
-<table>
+<div class="tbl stack">
+<table class="n2">
 <thead>
 <tr>
 <th>コマンド</th>
@@ -243,21 +299,23 @@ main{min-width:0}
 <td><strong>未実装・未決</strong></td>
 </tr>
 <tr>
-<td><code>/new-project</code>（案件の型 <code>migration</code>）</td>
+<td><code class="cc nw">/new-project</code>（案件の型 <code class="nw">migration</code>）</td>
 <td>今ある。<a href="./guide-start.html">はじめに</a></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-段と担当">段と担当</h2>
 <p><strong>現時点の案（未実装）。</strong></p>
 <ul>
-<li>担当の案: <code>legacy-analyst</code>（126）。道具の案: <code>legacy_scan.py</code>（現行資産を数える。AI を使わない）・<code>mig_verify.py</code>（移行の照合の SQL を作る。AI を使わない）（127）</li>
+<li>担当の案: <code class="nw">legacy-analyst</code>（126）。道具の案: <code class="nw">legacy_scan.py</code>（現行資産を数える。AI を使わない）・<code class="nw">mig_verify.py</code>（移行の照合の SQL を作る。AI を使わない）（127）</li>
 <li>流れの案: 現行資産の解析 → 現行仕様の復元 → 要件との差分 → 移行設計 → 照合 → 現新比較 → 切り替えの判断。3 つ（126〜128）を単体で作らず、この流れを先に整理し、計画をオーナーに確かめてから作る</li>
 <li>受け持ち: マイグレチームは現行部分（現行資産・現行仕様）が主、要件定義チームは次期システムが主。マイグレ案件だけは 2 チームで共同のものも出る（例: コンペア方針）。共同の成果物は、どちらが主で何を出すかを定義の 1 枚に書く（オーナー決定）</li>
-<li>担当は要件定義チームから移さない（<code>migration-planner</code> は両方のチームで使う）</li>
+<li>担当は要件定義チームから移さない（<code class="nw">migration-planner</code> は両方のチームで使う）</li>
 </ul>
 <h2 id="s-作る成果物">作る成果物</h2>
 <p><strong>現時点の案（未実装）。</strong></p>
+<div class="tbl stack">
 <table>
 <thead>
 <tr>
@@ -267,37 +325,37 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>現行資産一覧（<code>legacy-assets.yaml</code>、<code>LA-NNN</code>）</td>
-<td>移行の対応表の旧の側を ID でつなぐ（126）</td>
+<td>現行資産一覧（<code class="nw">legacy-assets.yaml</code>、<code class="nw">LA-NNN</code>）</td>
+<td><div class="cw">移行の対応表の旧の側を ID でつなぐ（126）</div></td>
 </tr>
 <tr>
 <td>移行の照合の SQL</td>
-<td>まとまりごとの件数・金額の合計・キーの突き合わせ（127）</td>
+<td><div class="cw">まとまりごとの件数・金額の合計・キーの突き合わせ（127）</div></td>
 </tr>
 <tr>
 <td>トレーサビリティマトリックス</td>
-<td>現行の機能 1 行ごとに、移す・変える・捨てる・足す。新しい要件・設計・テスト・データ移行の対応表まで ID でつなぐ（128）</td>
+<td><div class="cw">現行の機能 1 行ごとに、移す・変える・捨てる・足す。新しい要件・設計・テスト・データ移行の対応表まで ID でつなぐ（128）</div></td>
 </tr>
 <tr>
 <td>プログラム一覧</td>
-<td>モジュールで集計できる形。プログラムファイル一覧と処理概要の記載、キロラインを測る（135）</td>
+<td><div class="cw">モジュールで集計できる形。プログラムファイル一覧と処理概要の記載、キロラインを測る（135）</div></td>
 </tr>
 </tbody>
 </table>
-<h2 id="s-手順">手順</h2>
-<p>手順は無い（未実装）。今あるのは、案件の型を <code>migration</code> にして要件定義・設計チームを回すことだけである。移行計画書・移行設計書・データ移行の対応表は、それぞれ<a href="./guide-req.html">要件定義チーム</a>・<a href="./guide-design.html">設計チーム</a>の手順で作る。</p>
-<h3 id="s-決まっていないこと">決まっていないこと</h3>
+</div>
+<h2 id="s-決まっていないこと">決まっていないこと</h2>
 <ul>
 <li>現行仕様の復元・現新比較・切り替えの判断の担当（未決）</li>
 <li>共同の成果物（例: コンペア方針）の、どちらのチームが主で何を出すか</li>
 <li>入口・段・担当・作る成果物・ほかのチームとの受け渡し・終わりの条件（定義の 1 枚を出して確認を取る）</li>
 <li>試しの題材: 候補は aws-samples/aws-mainframe-modernization-carddemo（Apache-2.0）。補欠は mybatis/jpetstore-6。決めていない</li>
-<li>上の道具（<code>legacy_scan.py</code>・<code>mig_verify.py</code>）の名前・形は、オーナーが貼った提案（<a href="./notes/2026-12-21/proposals-126-127.md">控え</a>）の案であり、作っていない</li>
+<li>上の道具（<code class="nw">legacy_scan.py</code>・<code class="nw">mig_verify.py</code>）の名前・形は、オーナーが貼った提案（<a href="./notes/2026-12-21/proposals-126-127.md">控え</a>）の案であり、作っていない</li>
 </ul>
 <p>詳しくは<a href="./backlog.html">後でやることと決定</a>の「126・127・128 マイグレーション案件で使う」と「マイグレーションチームの受け持ち（決定）」を見る。</p>
 <h2 id="s-見本">見本</h2>
-<p>マイグレーションチームそのものの見本は無い。下は、今の要件定義・設計チームが作った移行まわりの成果物である（試しの案件の移行は架空）。見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ <code>req/2026-12-19-medical-sales</code>、設計はブランチ <code>design/2026-12-21-first</code> にある。</p>
-<table>
+<p>マイグレーションチームそのものの見本は無い。下は、今の要件定義・設計チームが作った移行まわりの成果物である（試しの案件の移行は架空）。見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ <code class="nw">req/2026-12-19-medical-sales</code>、設計はブランチ <code class="nw">design/2026-12-21-first</code> にある。</p>
+<div class="tbl stack">
+<table class="n1 n3">
 <thead>
 <tr>
 <th>ID</th>
@@ -307,33 +365,40 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td><code>DOC-P03</code></td>
-<td>移行計画書</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a></td>
+<td data-label="ID"><code class="nw">DOC-P03</code></td>
+<td data-label="名前"><div class="cw">移行計画書</div></td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a></td>
 </tr>
 <tr>
-<td><code>DOC-D04</code></td>
-<td>移行設計書</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
+<td data-label="ID"><code class="nw">DOC-D04</code></td>
+<td data-label="名前"><div class="cw">移行設計書</div></td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
 </tr>
 <tr>
-<td><code>DOC-D10</code></td>
-<td>データ移行の対応表</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-D10</code></td>
+<td data-label="名前"><div class="cw">データ移行の対応表</div></td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D10_%E3%83%87%E3%83%BC%E3%82%BF%E7%A7%BB%E8%A1%8C%E3%81%AE%E5%AF%BE%E5%BF%9C%E8%A1%A8.xlsx">Excel</a></td>
 </tr>
 <tr>
-<td><code>DOC-D27</code></td>
-<td>移行ツール詳細設計書（取り込み用の置き場への読み込み）</td>
-<td><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/%E7%A7%BB%E8%A1%8C%E3%83%84%E3%83%BC%E3%83%AB%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/MIG-01_%E5%8F%96%E3%82%8A%E8%BE%BC%E3%81%BF%E7%94%A8%E3%81%AE%E7%BD%AE%E3%81%8D%E5%A0%B4%E3%81%B8%E3%81%AE%E8%AA%AD%E3%81%BF%E8%BE%BC%E3%81%BF.xlsx">Excel</a></td>
+<td data-label="ID"><code class="nw">DOC-D27</code></td>
+<td data-label="名前"><div class="cw">移行ツール詳細設計書（取り込み用の置き場への読み込み）</div></td>
+<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/%E7%A7%BB%E8%A1%8C%E3%83%84%E3%83%BC%E3%83%AB%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/MIG-01_%E5%8F%96%E3%82%8A%E8%BE%BC%E3%81%BF%E7%94%A8%E3%81%AE%E7%BD%AE%E3%81%8D%E5%A0%B4%E3%81%B8%E3%81%AE%E8%AA%AD%E3%81%BF%E8%BE%BC%E3%81%BF.xlsx">Excel</a></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
 <ul>
 <li>この頁の「現時点の案」は backlog の記述を写したもので、チーム・担当・道具はどれも作っていない。動かして確かめたものは無い</li>
-<li>全体テスト計画・総合テストの観点・移行計画（<code>test-plan.yaml</code>・<code>migration-plan.yaml</code>）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（要件の承認では Z1・Z3 のエラーになる）。V 字・移行の全体像・切り替えのタイムラインの図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）。テストの記載事項の一覧は共通フレーム 2013・ISO/IEC/IEEE 29119-3 と照合していない。品質の目標の数値の目安は持たない（案件で出典を書くか「仮」にする）</li>
+<li>全体テスト計画・総合テストの観点・移行計画（<code class="nw">test-plan.yaml</code>・<code class="nw">migration-plan.yaml</code>）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（要件の承認では Z1・Z3 のエラーになる）。V 字・移行の全体像・切り替えのタイムラインの図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）。テストの記載事項の一覧は共通フレーム 2013・ISO/IEC/IEEE 29119-3 と照合していない。品質の目標の数値の目安は持たない（案件で出典を書くか「仮」にする）</li>
 <li>上の見本の移行は架空で、実在の現行システムでは試していない</li>
 </ul>
+<details class="history">
+<summary>経緯（いつ決めたか）</summary>
+<ul>
+<li>この頁は 2026-12-21 に作った</li>
+</ul>
+</details>
 </main>
 </div>
 <script>
@@ -422,12 +487,17 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
 // 折りたたみ（details）の中を指すアンカーで来たら開く
 (function () {
   function openTarget() {
-    var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (el && el.tagName === 'DETAILS') { el.open = true; el.scrollIntoView(); }
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
   }
   window.addEventListener('hashchange', openTarget);
   openTarget();
 })();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
 </script>
 </body>
 </html>

@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>後でやること（設計チームを試しの案件で回した後） — GrowthNow ハーネス</title>
 <style>
-:root{--bg:#ffffff;--text:#1d2430;--muted:#5b6573;--rule:#d5dae1;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6}
-@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2c333d;--accent:#7fb6d3;--code:#1c222a;--mark:#3a3220}}
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
 *{box-sizing:border-box}
-html{font-size:16px}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.85}
-a{color:var(--accent)}
-a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{display:grid;grid-template-columns:15rem minmax(0,46rem);gap:3rem;max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
 .side{position:sticky;top:1.5rem;align-self:start;min-width:0}
-nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);padding-left:1rem}
+nav{font-size:.875rem;line-height:1.55;border-left:3px solid var(--accent);padding-left:1rem;max-height:calc(100vh - 8rem);overflow-y:auto}
 .search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
 .search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
 .search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
@@ -30,38 +32,78 @@ nav{font-size:.875rem;line-height:1.6;border-left:3px solid var(--accent);paddin
 .search-head{display:block;font-weight:700;color:var(--accent)}
 .search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
 .search mark{background:var(--mark);color:inherit;font-weight:700}
-details{margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
 summary{cursor:pointer;font-weight:700}
 nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
 nav ul{list-style:none;margin:0;padding:0}
-nav li{margin:.35rem 0}
+nav li{margin:.3rem 0}
+nav ul ul{padding-left:.9rem;font-size:.8125rem}
 nav a{text-decoration:none;color:var(--text)}
+nav ul ul a{color:var(--muted)}
 nav a:hover{color:var(--accent)}
-main h1{font-size:1.875rem;line-height:1.35;margin:0 0 1.5rem;font-weight:700}
-main h2{font-size:1.375rem;margin:3rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
-main h3{font-size:1.0625rem;margin:2rem 0 .5rem}
-p,li{max-width:40em}
-table{border-collapse:collapse;width:100%;margin:1rem 0 1.5rem;font-size:.9375rem;line-height:1.6;display:block;overflow-x:auto}
+main{min-width:0}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
 th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
-th{font-weight:700;border-bottom:2px solid var(--text);white-space:nowrap}
-code{font-family:"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
 pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
-pre code{background:none;padding:0}
+pre code{background:none;padding:0;overflow-wrap:normal}
 blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
 .meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
 .docs{list-style:none;padding:0}
 .docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
 .docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
 .docs p{margin:.25rem 0 0;color:var(--muted)}
-main{min-width:0}
-@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem}.side{position:static}.search-panel{width:100%}}
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
-/* 狭い画面では、入口の表（runbook）と各頁の早見の表だけを詰めて、右端の列が隠れないようにする */
-@media (max-width:52rem){
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table){font-size:.8125rem}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) :is(th,td){padding:.4rem .35rem;white-space:normal}
-:is([id="s-PM-向け"]~table,[id="s-PM-が見る要点"]+table,[id="s-担当者の早見表"]+table) code{overflow-wrap:anywhere}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding:1.25rem 1rem 4rem}.side{position:static}.search-panel{width:100%}nav{max-height:none}nav ul ul{display:none}}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
 }
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
@@ -75,7 +117,7 @@ main{min-width:0}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
 .term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
 .term code{background:none;padding:0;color:inherit;font-size:inherit}
-.term .ln{display:block;white-space:pre}
+.term .ln,.file .ln{display:block;white-space:pre}
 .term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
 .term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
 .term .cont{padding-left:1.15em}
@@ -110,7 +152,8 @@ main{min-width:0}
 </div>
 <main>
 <h1 id="s-後でやること-設計チームを試しの案件で回した後">後でやること（設計チームを試しの案件で回した後）</h1>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>項目</th>
@@ -120,22 +163,23 @@ main{min-width:0}
 <tbody>
 <tr>
 <td>作成日</td>
-<td>2026-12-20（2026-12-21 に 123〜127 を足した）</td>
+<td><div class="cw">2026-12-20（2026-12-21 に 123〜127 を足した）</div></td>
 </tr>
 <tr>
 <td>読む人</td>
-<td>オーナー・汎用版を直す担当</td>
+<td><div class="cw">オーナー・汎用版を直す担当</div></td>
 </tr>
 <tr>
 <td>対象</td>
-<td>汎用版（0.4.0 の後）</td>
+<td><div class="cw">汎用版（0.4.0 の後）</div></td>
 </tr>
 <tr>
 <td>元にしたもの</td>
-<td>オーナーの指摘（2026-12-20 夜）・<a href="./owner-decisions.html">オーナーに判断してほしいこと</a></td>
+<td><div class="cw">オーナーの指摘（2026-12-20 夜）・<a href="./owner-decisions.html">オーナーに判断してほしいこと</a></div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>オーナーの指摘のうち、「設計チームを試しの案件で回した後にやる」と決めたものの置き場所である。設計チームを回すと指摘がまとめて出る見込みなので、それを 2 章に足していき、1 章と合わせて順番を決めてから手を付ける。</p>
 <ul>
 <li>番号はオーナーの指摘の通し番号。</li>
@@ -143,7 +187,8 @@ main{min-width:0}
 <li>終わったものは消さず、状態を「済」にして、どの版で入れたかを書く（<a href="./changelog.html">改版の記録</a>）。</li>
 </ul>
 <h2 id="s-1-決めてある改善">1. 決めてある改善</h2>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>番号</th>
@@ -153,168 +198,169 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>113</td>
-<td>手順書の整理（チームごとの手順に分ける・見本で説明する）</td>
-<td>未着手</td>
+<td data-label="番号">113</td>
+<td data-label="内容"><div class="cw xl">手順書の整理（チームごとの手順に分ける・見本で説明する）</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>113-2</td>
-<td>様式の名前（IPA様式・デジタル庁様式）をファイル名から外す</td>
-<td>未着手</td>
+<td data-label="番号">113-2</td>
+<td data-label="内容"><div class="cw xl">様式の名前（IPA様式・デジタル庁様式）をファイル名から外す</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>116</td>
-<td>PJ 開始前のメタ情報をまとめるチーム</td>
-<td>未着手</td>
+<td data-label="番号">116</td>
+<td data-label="内容"><div class="cw xl">PJ 開始前のメタ情報をまとめるチーム</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>117</td>
-<td>成果物ごとに対面レビュー／机上レビューを選ぶ</td>
-<td>未着手</td>
+<td data-label="番号">117</td>
+<td data-label="内容"><div class="cw xl">成果物ごとに対面レビュー／机上レビューを選ぶ</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>118</td>
-<td>RFP から提案書（パワポ）を起こす</td>
-<td>未着手</td>
+<td data-label="番号">118</td>
+<td data-label="内容"><div class="cw xl">RFP から提案書（パワポ）を起こす</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>119</td>
-<td>WBS の作業を「顧客レビューあり」と「内部作業」の区分で分ける</td>
-<td>未着手</td>
+<td data-label="番号">119</td>
+<td data-label="内容"><div class="cw xl">WBS の作業を「顧客レビューあり」と「内部作業」の区分で分ける</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>120</td>
-<td>提案書を作るときに、フェーズごとの契約形態（準委任・請負）と客先に出す成果物を整理する</td>
-<td>未着手</td>
+<td data-label="番号">120</td>
+<td data-label="内容"><div class="cw xl">提案書を作るときに、フェーズごとの契約形態（準委任・請負）と客先に出す成果物を整理する</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>121</td>
-<td>PJ 管理のモードで PJ 運営ガイドラインを作る（文書の置き場所と格納のルールを含む）</td>
-<td>未着手</td>
+<td data-label="番号">121</td>
+<td data-label="内容"><div class="cw xl">PJ 管理のモードで PJ 運営ガイドラインを作る（文書の置き場所と格納のルールを含む）</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>86</td>
-<td>WBS・課題・リスク・障害を Issue × Projects で管理する</td>
-<td>未着手（障害管理は設計の案だけ。<a href="./owner-decisions.html">判断の頁 4.2</a>）</td>
+<td data-label="番号">86</td>
+<td data-label="内容"><div class="cw xl">WBS・課題・リスク・障害を Issue × Projects で管理する</div></td>
+<td data-label="状態"><div class="cw">未着手（障害管理は設計の案だけ。<a href="./owner-decisions.html">判断の頁 4.2</a>）</div></td>
 </tr>
 <tr>
-<td>123</td>
-<td>成果物のディレクトリ名を日本語にし、文書ごとのディレクトリに文書とレビュー指摘表を置く</td>
-<td>未着手（113-2・111・121 とまとめる）</td>
+<td data-label="番号">123</td>
+<td data-label="内容"><div class="cw xl">成果物のディレクトリ名を日本語にし、文書ごとのディレクトリに文書とレビュー指摘表を置く</div></td>
+<td data-label="状態"><div class="cw">未着手（113-2・111・121 とまとめる）</div></td>
 </tr>
 <tr>
-<td>124</td>
-<td>アジャイル開発のパターン（PJ 管理チームで開発方式を選び、以降の成果物を方式に合わせる）</td>
-<td>未着手（進め方の案は親が Web の一次情報から作る）</td>
+<td data-label="番号">124</td>
+<td data-label="内容"><div class="cw xl">アジャイル開発のパターン（PJ 管理チームで開発方式を選び、以降の成果物を方式に合わせる）</div></td>
+<td data-label="状態"><div class="cw">未着手（進め方の案は親が Web の一次情報から作る）</div></td>
 </tr>
 <tr>
-<td>125</td>
-<td>PJ 管理チームを最初に回し、PJ 管理に要る項目を壁打ちで漏れなく決める</td>
-<td>未着手（116・121・124 とつなぐ）</td>
+<td data-label="番号">125</td>
+<td data-label="内容"><div class="cw xl">PJ 管理チームを最初に回し、PJ 管理に要る項目を壁打ちで漏れなく決める</div></td>
+<td data-label="状態"><div class="cw">未着手（116・121・124 とつなぐ）</div></td>
 </tr>
 <tr>
-<td>126</td>
-<td>現行資産の解析チーム（マイグレーション案件。現行資産一覧を作る）</td>
-<td>未着手（127 と合わせ「マイグレーション案件で使う」整理の一部）</td>
+<td data-label="番号">126</td>
+<td data-label="内容"><div class="cw xl">現行資産の解析チーム（マイグレーション案件。現行資産一覧を作る）</div></td>
+<td data-label="状態"><div class="cw">未着手（127 と合わせ「マイグレーション案件で使う」整理の一部）</div></td>
 </tr>
 <tr>
-<td>127</td>
-<td>移行の照合（移行設計と対応表から照合の SQL を作る）</td>
-<td>未着手（126 と同じ整理の一部）</td>
+<td data-label="番号">127</td>
+<td data-label="内容"><div class="cw xl">移行の照合（移行設計と対応表から照合の SQL を作る）</div></td>
+<td data-label="状態"><div class="cw">未着手（126 と同じ整理の一部）</div></td>
 </tr>
 <tr>
-<td>128</td>
-<td>マイグレーション案件のトレーサビリティマトリックス（現行の機能ごとに 移す・変える・捨てる・足す を要件定義で決め、要件・設計・テスト・移行まで ID でつなぐ）</td>
-<td>未着手（126・127 と同じ整理の一部）</td>
+<td data-label="番号">128</td>
+<td data-label="内容"><div class="cw xl">マイグレーション案件のトレーサビリティマトリックス（現行の機能ごとに 移す・変える・捨てる・足す を要件定義で決め、要件・設計・テスト・移行まで ID でつなぐ）</div></td>
+<td data-label="状態"><div class="cw">未着手（126・127 と同じ整理の一部）</div></td>
 </tr>
 <tr>
-<td>130</td>
-<td>設計書の処理・確認・状態の呼び名を業務の漢語にする（販売許可確認・与信確認・請求確定）。名前の決まり（102）を状態の値と文中の処理の呼び名に広げる</td>
-<td>未着手（下の 130 の節）</td>
+<td data-label="番号">130</td>
+<td data-label="内容"><div class="cw xl">設計書の処理・確認・状態の呼び名を業務の漢語にする（販売許可確認・与信確認・請求確定）。名前の決まり（102）を状態の値と文中の処理の呼び名に広げる</div></td>
+<td data-label="状態"><div class="cw">未着手（下の 130 の節）</div></td>
 </tr>
 <tr>
-<td>131</td>
-<td>パワポの直し: 箇条書きは段落の箇条書き・改行は句読点の 1 つの決まりと画像での確認・文末を「。」に揃える</td>
-<td>未着手（下の 131〜144 の節）</td>
+<td data-label="番号">131</td>
+<td data-label="内容"><div class="cw xl">パワポの直し: 箇条書きは段落の箇条書き・改行は句読点の 1 つの決まりと画像での確認・文末を「。」に揃える</div></td>
+<td data-label="状態"><div class="cw">未着手（下の 131〜144 の節）</div></td>
 </tr>
 <tr>
-<td>132</td>
-<td>新規参画者向けの仕様理解の HTML（設計チームを回すたびに作る）と、要件・設計の原本が変わったときの影響の確かめ</td>
-<td>未着手</td>
+<td data-label="番号">132</td>
+<td data-label="内容"><div class="cw xl">新規参画者向けの仕様理解の HTML（設計チームを回すたびに作る）と、要件・設計の原本が変わったときの影響の確かめ</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>133</td>
-<td>テーブル名をヘッダ・明細の形にする（受注 → 受注ヘッダ／受注明細）</td>
-<td>未着手（130 と一緒に）</td>
+<td data-label="番号">133</td>
+<td data-label="内容"><div class="cw xl">テーブル名をヘッダ・明細の形にする（受注 → 受注ヘッダ／受注明細）</div></td>
+<td data-label="状態"><div class="cw">未着手（130 と一緒に）</div></td>
 </tr>
 <tr>
-<td>134</td>
-<td>詳細設計にコーディング規約・命名規則表・プログラムのディレクトリ構成と作成ルール（そのまま実装の Claude Code のルールになる）</td>
-<td>未着手</td>
+<td data-label="番号">134</td>
+<td data-label="内容"><div class="cw xl">詳細設計にコーディング規約・命名規則表・プログラムのディレクトリ構成と作成ルール（そのまま実装の Claude Code のルールになる）</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>135</td>
-<td>プログラム一覧（モジュールで集計・ファイル一覧・処理概要・キロライン）。移行案件では現行資産の読み込み時に作る</td>
-<td>未着手</td>
+<td data-label="番号">135</td>
+<td data-label="内容"><div class="cw xl">プログラム一覧（モジュールで集計・ファイル一覧・処理概要・キロライン）。移行案件では現行資産の読み込み時に作る</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>136</td>
-<td>RFP の回答の要る時期の振り分け（提案まで・要件定義まで・設計まで）</td>
-<td>未着手</td>
+<td data-label="番号">136</td>
+<td data-label="内容"><div class="cw xl">RFP の回答の要る時期の振り分け（提案まで・要件定義まで・設計まで）</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>137</td>
-<td>問合せ一覧を内部回答・顧客回答に人が振り分け、シートが複数でも取り込めるようにする</td>
-<td>未着手</td>
+<td data-label="番号">137</td>
+<td data-label="内容"><div class="cw xl">問合せ一覧を内部回答・顧客回答に人が振り分け、シートが複数でも取り込めるようにする</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>138</td>
-<td>WBS の直し（凡例・矢羽根の色・日付と状況は L1 と L5 だけ・L6 まで・階層の背景色・L4 を実在の成果物と目次に合わせる）</td>
-<td>未着手</td>
+<td data-label="番号">138</td>
+<td data-label="内容"><div class="cw xl">WBS の直し（凡例・矢羽根の色・日付と状況は L1 と L5 だけ・L6 まで・階層の背景色・L4 を実在の成果物と目次に合わせる）</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>139</td>
-<td>雛形集（試しの案件の中身を抜いた文書ごとの空の見本）</td>
-<td>未着手</td>
+<td data-label="番号">139</td>
+<td data-label="内容"><div class="cw xl">雛形集（試しの案件の中身を抜いた文書ごとの空の見本）</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>140</td>
-<td>成果物のテーラリングの道具（案件種別で初期値 → 人が確定。作成する／しない・顧客提示／内部管理）</td>
-<td>未着手</td>
+<td data-label="番号">140</td>
+<td data-label="内容"><div class="cw xl">成果物のテーラリングの道具（案件種別で初期値 → 人が確定。作成する／しない・顧客提示／内部管理）</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>141</td>
-<td>見積の単位（人日で積み上げ、人ごとに 0.5 人月単位で切り上げ、金額は千円単位で切り上げ）</td>
-<td>決定済み・未着手</td>
+<td data-label="番号">141</td>
+<td data-label="内容"><div class="cw xl">見積の単位（人日で積み上げ、人ごとに 0.5 人月単位で切り上げ、金額は千円単位で切り上げ）</div></td>
+<td data-label="状態"><div class="cw">決定済み・未着手</div></td>
 </tr>
 <tr>
-<td>142</td>
-<td>インデックス設計（基本設計で方針、詳細設計で個別。候補を検索条件・外部キーから出す）</td>
-<td>決定済み・未着手</td>
+<td data-label="番号">142</td>
+<td data-label="内容"><div class="cw xl">インデックス設計（基本設計で方針、詳細設計で個別。候補を検索条件・外部キーから出す）</div></td>
+<td data-label="状態"><div class="cw">決定済み・未着手</div></td>
 </tr>
 <tr>
-<td>143</td>
-<td>PJ 計画書の文書管理を、フォルダ構成・版数の付け方を主に書き直す（今の中身はレビュー管理へ）</td>
-<td>未着手</td>
+<td data-label="番号">143</td>
+<td data-label="内容"><div class="cw xl">PJ 計画書の文書管理を、フォルダ構成・版数の付け方を主に書き直す（今の中身はレビュー管理へ）</div></td>
+<td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
 <tr>
-<td>144</td>
-<td>特定の文書・実装を起点に作業させる入口（引数で渡す・Q&amp;A で選ぶ。名前でも受け、複数も選べる）</td>
-<td>方針は決定済み・優先ではない</td>
+<td data-label="番号">144</td>
+<td data-label="内容"><div class="cw xl">特定の文書・実装を起点に作業させる入口（引数で渡す・Q&amp;A で選ぶ。名前でも受け、複数も選べる）</div></td>
+<td data-label="状態"><div class="cw">方針は決定済み・優先ではない</div></td>
 </tr>
 <tr>
-<td>145</td>
-<td>Codex でもこのハーネスを使えるようにする設計書を、優先の対応が終わった後に同期する</td>
-<td>保留（オーナーが設計書を作成中）</td>
+<td data-label="番号">145</td>
+<td data-label="内容"><div class="cw xl">Codex でもこのハーネスを使えるようにする設計書を、優先の対応が終わった後に同期する</div></td>
+<td data-label="状態"><div class="cw">保留（オーナーが設計書を作成中）</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <h3 id="s-121-PJ-運営ガイドラインを作る">121 PJ 運営ガイドラインを作る</h3>
 <p>オーナーの指摘（原文、2026-12-20）:「PJ管理モードで1つ機能が欲しい 社内ルールとして作成したドキュメントのディレクトリ構成や格納先ルールの明確化 など正直PJ運営ガイドライン作成して欲しい。骨子としてはERPにあるPJ運営ガイドラインでよい 社内の文書はAIが編集するためにGit Hub/人間が管理するためにシェアポイントのようになるからそこらへん」</p>
 <ul>
 <li>決めてあること</li>
 <li>PJ 管理のチームが、案件ごとの PJ 運営ガイドラインを作る。</li>
-<li>骨子は、オーナーの社内の ERP 案件の PJ 運営ガイド（リポジトリ <code>cc-sier-organization</code> の <code>docs/erp/pj-operation-guide.md</code>）の章立てを使う。<ul>
+<li>骨子は、オーナーの社内の ERP 案件の PJ 運営ガイド（リポジトリ <code class="nw">cc-sier-organization</code> の <code>docs/erp/pj-operation-guide.md</code>）の章立てを使う。<ul>
 <li>立ち位置・アーキテクチャ全体図・体制と役割・進め方（フェーズとゲート）・進捗・変更とスコープ・文書管理・コミュニケーション・課題・障害・リスク・意思決定と未決・レビュー・品質・ツール・セキュリティと情報管理・コスト・運用保守への引き渡し</li>
 </ul>
 </li>
@@ -325,14 +371,14 @@ main{min-width:0}
 </ul>
 </li>
 <li>今あるもの</li>
-<li>リポジトリの中の置き場所: <code>deliverables/</code> の工程ごとのフォルダと、取り込みの置き場所（<code>deliverables/_incoming/</code>。指摘 114）。</li>
-<li>共有の場の名前と場所: <code>management.documents.place</code>（指摘 111）。</li>
-<li>PJ 計画書の文書管理の節（<code>M.9</code>）。</li>
+<li>リポジトリの中の置き場所: <code class="nw">deliverables/</code> の工程ごとのフォルダと、取り込みの置き場所（<code class="nw">deliverables/_incoming/</code>。指摘 114）。</li>
+<li>共有の場の名前と場所: <code class="nw">management.documents.place</code>（指摘 111）。</li>
+<li>PJ 計画書の文書管理の節（<code class="nw">M.9</code>）。</li>
 <li>オーナーの回答（同日）で決めたこと</li>
 <li>文書管理は PJ 計画書とガイドラインの<strong>両方に書く</strong>（片方を参照だけにしない）。</li>
 <li>ガイドラインは<strong>社内向けの HTML</strong> で作る。特に内部のルールをはっきりさせる。<strong>Pages には載せる</strong>（オーナー、同日「pagesには載せてほしい。そもそもpagesはじつあんけんでは内部向けに使用したい」）。客先向けの成果物一覧には出さない。</li>
 <li>前提: 実案件の Pages は社内向けに使う。客先とのやり取りは SharePoint などの共有の場で行う。</li>
-<li>社内用見積内訳（DOC-P90、<code>audience: 社内</code>）も Pages に載せてよい（オーナー、同日「これは入れてもよい」）。今は Pages から外している（ファイル名を <code>_</code> で始め、<code>build_pages.py</code> が除く）ので、この決まりを外す。<ul>
+<li>社内用見積内訳（DOC-P90、<code class="nw">audience: 社内</code>）も Pages に載せてよい（オーナー、同日「これは入れてもよい」）。今は Pages から外している（ファイル名を <code class="nw">_</code> で始め、<code class="nw">build_pages.py</code> が除く）ので、この決まりを外す。<ul>
 <li>注意: 試しの案件のリポジトリと Pages は公開されている。試しの案件の単金は架空の値だが、載せる前に確かめる。実案件のリポジトリが非公開で、Pages の閲覧を社内に限れることも、手を付けるときに確かめる</li>
 </ul>
 </li>
@@ -358,12 +404,13 @@ main{min-width:0}
 <h3 id="s-113-2-ファイル名から様式の名前を外す">113-2 ファイル名から様式の名前を外す</h3>
 <ul>
 <li>人に見せる名前からは 0.4.0 で外した（非機能要求グレード活用シート・課題管理簿・リスク管理簿）。</li>
-<li>ファイル名（<code>…_IPA様式.xlsx</code>・<code>…_デジタル庁様式.xlsx</code>）は残っている。</li>
+<li>ファイル名（<code class="nw">…_IPA様式.xlsx</code>・<code class="nw">…_デジタル庁様式.xlsx</code>）は残っている。</li>
 <li>ファイル名を変えるには、古い名前で出た生成物を掃除する処理が要る。そのため、113 の整理と一緒にやる。</li>
 </ul>
 <h3 id="s-116-PJ-開始前のメタ情報をまとめるチーム">116 PJ 開始前のメタ情報をまとめるチーム</h3>
 <p>PJ を始める前に、次の 8 項目を客先と確かめてまとめるチームを作る。</p>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>#</th>
@@ -374,57 +421,58 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>1</td>
-<td>PJ 管理ツール（Backlog・Redmine・SharePoint など）</td>
-<td>無い</td>
-<td>ツールの名前と使い方</td>
+<td data-label="#">1</td>
+<td data-label="項目"><div class="cw">PJ 管理ツール（Backlog・Redmine・SharePoint など）</div></td>
+<td data-label="今あるもの"><div class="cw">無い</div></td>
+<td data-label="足すもの"><div class="cw">ツールの名前と使い方</div></td>
 </tr>
 <tr>
-<td>2</td>
-<td>会議ツール（Teams・Google Meet・Zoom・対面など）</td>
-<td>無い</td>
-<td>会議体ごとのツール</td>
+<td data-label="#">2</td>
+<td data-label="項目"><div class="cw">会議ツール（Teams・Google Meet・Zoom・対面など）</div></td>
+<td data-label="今あるもの"><div class="cw">無い</div></td>
+<td data-label="足すもの"><div class="cw">会議体ごとのツール</div></td>
 </tr>
 <tr>
-<td>3</td>
-<td>文書管理ツール（SharePoint・WebDAV・Box など）</td>
-<td>レビューの依頼の場所の名前と置き場所（<code>management.documents.place</code>）</td>
-<td>ツールの種類</td>
+<td data-label="#">3</td>
+<td data-label="項目"><div class="cw">文書管理ツール（SharePoint・WebDAV・Box など）</div></td>
+<td data-label="今あるもの"><div class="cw">レビューの依頼の場所の名前と置き場所（<code class="nw">management.documents.place</code>）</div></td>
+<td data-label="足すもの"><div class="cw">ツールの種類</div></td>
 </tr>
 <tr>
-<td>4</td>
-<td>議事録の承認フロー</td>
-<td>無い</td>
-<td>例: 議事録を PJ 管理ツールのチケットに添付する。○営業日以内に確認し、問題なければ承認する。指摘があれば ○日以内に直して再提出する</td>
+<td data-label="#">4</td>
+<td data-label="項目"><div class="cw">議事録の承認フロー</div></td>
+<td data-label="今あるもの"><div class="cw">無い</div></td>
+<td data-label="足すもの"><div class="cw">例: 議事録を PJ 管理ツールのチケットに添付する。○営業日以内に確認し、問題なければ承認する。指摘があれば ○日以内に直して再提出する</div></td>
 </tr>
 <tr>
-<td>5</td>
-<td>成果物のレビュー期限</td>
-<td>客先レビューの指摘の流れ（指摘 111）</td>
-<td>例: 客見せの提出の連絡は PJ 管理ツールのチケットで行い、○日以内にレビューの指摘を返してもらう</td>
+<td data-label="#">5</td>
+<td data-label="項目"><div class="cw">成果物のレビュー期限</div></td>
+<td data-label="今あるもの"><div class="cw">客先レビューの指摘の流れ（指摘 111）</div></td>
+<td data-label="足すもの"><div class="cw">例: 客見せの提出の連絡は PJ 管理ツールのチケットで行い、○日以内にレビューの指摘を返してもらう</div></td>
 </tr>
 <tr>
-<td>6</td>
-<td>会議体の種類と頻度</td>
-<td>会議体一覧（DOC-R13）</td>
-<td>開始前に客先と確かめる段</td>
+<td data-label="#">6</td>
+<td data-label="項目"><div class="cw">会議体の種類と頻度</div></td>
+<td data-label="今あるもの"><div class="cw">会議体一覧（DOC-R13）</div></td>
+<td data-label="足すもの"><div class="cw">開始前に客先と確かめる段</div></td>
 </tr>
 <tr>
-<td>7</td>
-<td>体制の参画者（By ネーム）</td>
-<td>ステークホルダー一覧（DOC-R12）</td>
-<td>客先で名前が分からない人は所属部署で書く扱い</td>
+<td data-label="#">7</td>
+<td data-label="項目"><div class="cw">体制の参画者（By ネーム）</div></td>
+<td data-label="今あるもの"><div class="cw">ステークホルダー一覧（DOC-R12）</div></td>
+<td data-label="足すもの"><div class="cw">客先で名前が分からない人は所属部署で書く扱い</div></td>
 </tr>
 <tr>
-<td>8</td>
-<td>見積のリスク費用と利益率（社内向け）</td>
-<td>見積の予備費・リスクの積み（<code>reserves</code>）と社内用見積内訳（DOC-P90）</td>
-<td>原価から取る利益率の想定と、それを基にした見積の計算</td>
+<td data-label="#">8</td>
+<td data-label="項目"><div class="cw">見積のリスク費用と利益率（社内向け）</div></td>
+<td data-label="今あるもの"><div class="cw">見積の予備費・リスクの積み（<code class="nw">reserves</code>）と社内用見積内訳（DOC-P90）</div></td>
+<td data-label="足すもの"><div class="cw">原価から取る利益率の想定と、それを基にした見積の計算</div></td>
 </tr>
 </tbody>
 </table>
+</div>
 <ul>
-<li>案（決まっていない）: 案件の入口（<code>/pj</code>）の先頭に「PJ 開始前」の段を置き、要件定義チームより前に回す。Q&amp;A で 8 項目を埋め、PJ 計画書・会議体一覧・ステークホルダー一覧・見積の原本に入れる。</li>
+<li>案（決まっていない）: 案件の入口（<code class="cc nw">/pj</code>）の先頭に「PJ 開始前」の段を置き、要件定義チームより前に回す。Q&amp;A で 8 項目を埋め、PJ 計画書・会議体一覧・ステークホルダー一覧・見積の原本に入れる。</li>
 </ul>
 <h3 id="s-117-成果物ごとに対面レビュー-机上レビューを選ぶ">117 成果物ごとに対面レビュー／机上レビューを選ぶ</h3>
 <p>オーナーの指摘（原文）:「要件定義で成果物一覧出す時に対面レビュー/机上レビューを選択できるようにしておいてほしい」</p>
@@ -463,13 +511,13 @@ main{min-width:0}
 </li>
 <li>顧客側だけの作業は WBS の行にしない。</li>
 <li>顧客側の作業がこちらの作業に影響する場合（例: 客先の回答やデータの受け取りを待たないと始められない）は、影響を受けるこちらの行の備考に書けるようにする。</li>
-<li>備考に書いた顧客側の待ちは、前後関係の日付の検査（<code>wbs_deps</code>）には入れない。顧客側が予定どおり作業する前提で WBS を引く（オーナー、同日「これは要らないかな。但し作業してもらえる前提で要らない」）。</li>
+<li>備考に書いた顧客側の待ちは、前後関係の日付の検査（<code class="nw">wbs_deps</code>）には入れない。顧客側が予定どおり作業する前提で WBS を引く（オーナー、同日「これは要らないかな。但し作業してもらえる前提で要らない」）。</li>
 <li>顧客側の作業が遅れてこちらに影響が出たときは、課題管理簿（DOC-P12-DS）の課題として扱う（オーナー、同日「もし遅延などが発生する場合は課題管理として整理かな」）。</li>
 <li>今あるもの</li>
-<li>目録の <code>audience: 社内</code>。社内向けの文書（例: 社内用見積内訳 DOC-P90）を成果物一覧と Pages から外す仕組み。</li>
-<li>WBS の行の成果物（<code>deliverable</code>）。区分の列は無い。</li>
+<li>目録の <code class="nw">audience: 社内</code>。社内向けの文書（例: 社内用見積内訳 DOC-P90）を成果物一覧と Pages から外す仕組み。</li>
+<li>WBS の行の成果物（<code class="nw">deliverable</code>）。区分の列は無い。</li>
 <li>案（決まっていない）</li>
-<li>目録の文書ごとに「客に出す／出さない」を持つ（<code>audience</code> を広げる）。</li>
+<li>目録の文書ごとに「客に出す／出さない」を持つ（<code class="nw">audience</code> を広げる）。</li>
 <li>WBS の行の区分は、その行の成果物の文書から機械で決める。成果物の無い行（打合せなど）は手で書く。</li>
 <li>決まっていないこと</li>
 <li>単体テスト仕様書など、客に出さない文書を目録のどれにするか。120 で整理する「客先に出す成果物」と同じ情報なので、一緒に決める。</li>
@@ -533,7 +581,7 @@ main{min-width:0}
 <li>102 の名前の決まり（機能・画面・帳票・バッチ・外部 IF の名前と用語集）は入っているが、次の 2 つが平易な和語のまま残る:</li>
 <li>説明の文の中で処理・確認を名詞で呼ぶところ（「販売許可の確かめ」「与信の比べ」「確かめの結果」。試しの設計の原本と文書で約 990 か所）</li>
 <li>状態の値（受注の「出荷の指示を送った・出荷した・請求した・返品した」、請求の「締めた・発行した」、連携の「受け取った・送り中」など）</li>
-<li>やること: req-docs の schemas.md「名前の決まり」に、状態の値（<code>〜確定</code>・<code>〜済み</code> など業務の名詞）と、文の中で処理を名詞で呼ぶとき（<code>〜確認</code>・<code>〜照合</code>・<code>〜登録</code>・<code>〜確定</code>）を足す。spec_check の T4 を状態の値（<code>states</code> と <code>enum</code> の状態の列）と、文の中の「〜の確かめ・〜の比べ・〜の当てはめ」に広げる。言い換えの対の表（確かめ → 確認、比べ → 照合・確認、当てはめ → 適用・確定、〜した（状態）→ 〜確定）を持つ。説明の文そのものは平易なままでよい</li>
+<li>やること: req-docs の schemas.md「名前の決まり」に、状態の値（<code class="nw">〜確定</code>・<code class="nw">〜済み</code> など業務の名詞）と、文の中で処理を名詞で呼ぶとき（<code class="nw">〜確認</code>・<code class="nw">〜照合</code>・<code class="nw">〜登録</code>・<code class="nw">〜確定</code>）を足す。spec_check の T4 を状態の値（<code class="nw">states</code> と <code class="nw">enum</code> の状態の列）と、文の中の「〜の確かめ・〜の比べ・〜の当てはめ」に広げる。言い換えの対の表（確かめ → 確認、比べ → 照合・確認、当てはめ → 適用・確定、〜した（状態）→ 〜確定）を持つ。説明の文そのものは平易なままでよい</li>
 <li>試しの案件: 設計チームの改訂（2 回目）の後に、名前の直しの回を 1 回通す（状態の値を変えると決定表・遷移・テストの期待値・画面の文言まで連鎖する）</li>
 </ul>
 <h3 id="s-131-144-と-2026-12-21-の決定-オーナーとの話から">131〜144 と 2026-12-21 の決定（オーナーとの話から）</h3>
@@ -541,12 +589,12 @@ main{min-width:0}
 <h4 id="s-次の進め方-2026-12-21-決定">次の進め方（2026-12-21 決定）</h4>
 <ol>
 <li><strong>記憶をリポジトリに写す</strong>（この節と CLAUDE.md。オーナー「別のPCでも作業することあるかつ実際に案件が開始されたら growthnow-harness を起点にPJ用のリポジトリ用意して作業開始」）</li>
-<li><strong>残った設計チームの対応を終え、一度すべてマージする。</strong> 試しの案件の PR #2（要件 → main）・#6（設計 → 要件）もマージする（「試しの PR #2・#6も一度マージしたい」。それまでの「試しの PR はマージしない」はこれで解く）。順番は #6 → #2。マージの後の汎用版の適用は、試しの main から切った別のブランチ・別の PR で行う。このとき試しの案件に <code>.harness/lock.yaml</code> を作り、<code>/sync-projects</code> で同期できるようにする</li>
+<li><strong>残った設計チームの対応を終え、一度すべてマージする。</strong> 試しの案件の PR #2（要件 → main）・#6（設計 → 要件）もマージする（「試しの PR #2・#6も一度マージしたい」。それまでの「試しの PR はマージしない」はこれで解く）。順番は #6 → #2。マージの後の汎用版の適用は、試しの main から切った別のブランチ・別の PR で行う。このとき試しの案件に <code class="nw">.harness/lock.yaml</code> を作り、<code class="cc nw">/sync-projects</code> で同期できるようにする</li>
 <li><strong>最優先: モデルの割り当ての整理と見張り役の分離</strong>
    - 「作業の設計方針/レビューはFableもしくはOpus　実作業はsonnet　sonnetでどうしても実現できない時にフォロー役のOpusなど」
    - （オーナー補足 2026-12-22: 設計チームのことではなく、どのチームでも作業の計画（プラン）とレビューを Opus か Fable、実作業を Sonnet にするという意味）
    - 上げ方: 「同じ検査を3回実行しても無理ならOpusそれでも通らない場合はfableそれでも無理なら人間に変更案を出して確認にしようか」。上げた記録（どの検査・何回・どのモデルで通ったか）を残す
-   - 担当の定義の <code>model</code>・Skill の中で担当を呼ぶ所・ヘッドレスの起動の <code>--model</code> を見直す。根拠はトークンの使用のレポート（下）
+   - 担当の定義の <code class="nw">model</code>・Skill の中で担当を呼ぶ所・ヘッドレスの起動の <code class="nw">--model</code> を見直す。根拠はトークンの使用のレポート（下）
    - 見張り役: 「定点観測役もメイン以外にできないかな？※mainはOpusかFableで動かすため」。見張りは LLM を使わないスクリプトにし、止まっている疑い・実行の終了・CI の結果のときだけメインに知らせる。判断が要る見張り（催促の文・ログの要約）は Haiku か Sonnet に任せ、メインには 1 行だけ上げる</li>
 <li><strong>その次: PJ 管理チームとマイグレーションチームの作成、成果物の直し</strong>（「そもそもPJ管理やマイグレチーム作成/成果物への修正を優先したい」）。作る前に、2 チームの「やること」の定義（入口・段・担当・作る成果物・ほかのチームとの受け渡し・終わりの条件）を 1 枚ずつ出して確認を取る。中の順番はオーナーと決める
    - PJ 管理チーム = 125・124・140・138・141・143。マイグレーションチーム = 126〜128・135 の移行分
@@ -582,16 +630,16 @@ main{min-width:0}
 <li><strong>131 パワポ</strong>: 「箇条書きの・はパワポの箇条書きを使用してほしい」「改行のルール入れたけどやっぱり変だわ　。や、が発生したら改行するとかルール統一して、最後キャプチャで横に長すぎる箇所がないかを確認するとかでちょうどいいかも」「文書が。で終わる箇所と。がないものの粒度がバラバラ。で終わるに揃えたい」。文字の「・」をやめて段落の箇条書きにする。115 の折り返しの決まりをやめ、句点・読点で改行する 1 つの決まりにし、画像で横に長すぎる行を見る。文末を「。」に揃え、検査にも足す</li>
 <li><strong>132</strong>: 「設計チーム回ったら作成して」。案件で実装する内容とアプリ・インフラのアーキテクチャ全体をつかむ入口の HTML（内部資料）。あわせて「要件定義や設計成果物の更新が発生したら影響箇所がないかを確認する仕組みが欲しい」。impact.py（中身の SHA を比べるだけで、試しで 699 件と粗い）を、ID のつながりで影響する原本・文書・この HTML を出す形に作り直す</li>
 <li><strong>133</strong>: 「受注/受注明細となる場合などは受注ヘッダ/受注明細としてほしい」</li>
-<li><strong>134</strong>: コーディング規約・命名規則表（テーブル・関数・変数・クラス・インスタンス・バッチなど）・プログラムのディレクトリ構成と作成ルール。「ここら辺はそのまま実装時にclaude codeが使用する実装ルールになるからね」。原本 1 つから、人向けの詳細設計の文書と、実装のリポジトリの CLAUDE.md・<code>.claude/rules/</code> の両方を作る</li>
+<li><strong>134</strong>: コーディング規約・命名規則表（テーブル・関数・変数・クラス・インスタンス・バッチなど）・プログラムのディレクトリ構成と作成ルール。「ここら辺はそのまま実装時にclaude codeが使用する実装ルールになるからね」。原本 1 つから、人向けの詳細設計の文書と、実装のリポジトリの CLAUDE.md・<code class="nw">.claude/rules/</code> の両方を作る</li>
 <li><strong>135</strong>: 「実装まで完了した時点でプログラム一覧（モジュールで集計できる形。プログラムファイル一覧と処理概要の記載、キロラインを測る）など後から改修範囲や内容、今後追加案件での改修箇所/範囲を明確に出来るように　※マイグレーション案件の場合は資産の読み込み時に作成しておきたい」</li>
 <li><strong>136</strong>: 提案までに欲しい回答・要件定義までに欲しい回答・設計までに欲しい回答に振り分ける。基準は「各Rfpから各種ドキュメントを起こす際に重大な未決事項が発生してしまうかどうか」と、「工数の変更/要件の変更が発生してしまう場合は要件定義までに回答もらう」</li>
 <li><strong>137</strong>: 「AIが作成する問い合わせ一覧は開発者内部で回答可能か、客見せするかを人が判断し、振り分けしたい。後から問い合わせ一覧のシートが複数できても（内部回答/顧客回答など）取り込めるようにして欲しい」</li>
 <li><strong>138 WBS</strong>: 凡例を整える・矢羽根の色を状況ごとに変える・開始日／終了日と状況を持つのは L1（フェーズ全体）と L5（作業）だけで他は空欄・領域を L2 にして L6 まで・各階層の開始行に背景色（L1 が一番濃く下がるほど薄く、L5・L6 は L4 と同じ）。L4 は実在の成果物と目次に合わせる（試しの案件で「業務要件定義書（受注の章）」は実在しない章だった。設計の L4 は実ファイルに対応していたが WBS に文書 ID・ファイルが出ない）。例として「業務要件定義 1〜3 章（目的と範囲〜業務要件と業務フロー）」のように章の範囲で切る（必ずこの分け方という意味ではない）。WBS の行に文書 ID と章の範囲を持たせ、目次・実ファイルに無いものを検査で出す</li>
-<li><strong>139 雛形集</strong>: 文書ごとの空の見本を作って並べる。今の雛形は <code>payload/templates/slides</code>・<code>templates/public</code>・<code>templates/checklists</code>・<code>style.yaml</code> に分かれ、Excel の一覧と詳細設計書はコードの中にしかない</li>
+<li><strong>139 雛形集</strong>: 文書ごとの空の見本を作って並べる。今の雛形は <code class="nw">payload/templates/slides</code>・<code class="nw">templates/public</code>・<code class="nw">templates/checklists</code>・<code class="nw">style.yaml</code> に分かれ、Excel の一覧と詳細設計書はコードの中にしかない</li>
 <li><strong>140 テーラリング</strong>: 「成果物一覧で作成する/作成する中でも顧客提示/内部管理まで選択出来るといいね　理想は案件種別を選択すると一覧からある程度テーラリングされた状態で一覧を出せる。そこから人間が意思いれして最終版を確定みたいな」。外した文書は生成・検査・WBS から外れる。124 の開発方式の選択とつなぐ</li>
 <li><strong>141 見積</strong>: 「見積もりは金額（千円）段位で出したい」「工数は最低0.5人月単位かな人日出したうえで最終的には切り上げで0.5人月単位で換算したい」。切り上げは参画する人ごと（WBS の担当者ごとに人日を集める）、金額 = 切り上げた人月 × その人の人月単価、千円未満も切り上げ。作るときに決めて見せること: 担当者が決まっていない行の扱い、人ごと × フェーズごとか人ごとの全体か</li>
-<li><strong>142 インデックス</strong>: 今は履歴の表に機械的に付けるものと属性の unique だけ。基本設計でデータ設計の標準に方針、詳細設計でテーブルごとに決める（列・一意か・目的 = どの画面の検索・API の絞り込み・バッチの抽出・外部キーか・想定件数）。候補を検索条件・外部キーから出す。gen_ddl が <code>CREATE INDEX</code> を出し、テーブル定義書に索引のシートを足す。検査: 外部キーに索引が無い・検索に使う列に索引が無い・更新の多い表に索引が多すぎる</li>
-<li><strong>143 文書管理</strong>: 「記載されている内容どちらかというとレビュー管理だね　文書管理はどのフォルダに何の文書を配置/管理するか、版数の更新（メジャーバージョンとマイナーバージョンの管理方法）とかをメインで記載したいかな」。今の点検表 <code>pj-management.yaml</code> の M.9.1〜9.3 をレビュー管理の章へ移し、文書管理はフォルダ構成と配置・版数の付け方と改版履歴・ファイル名・保管と廃棄・アクセス権にする。構成管理（M.8、プログラムと環境の版）と書き分ける</li>
+<li><strong>142 インデックス</strong>: 今は履歴の表に機械的に付けるものと属性の unique だけ。基本設計でデータ設計の標準に方針、詳細設計でテーブルごとに決める（列・一意か・目的 = どの画面の検索・API の絞り込み・バッチの抽出・外部キーか・想定件数）。候補を検索条件・外部キーから出す。gen_ddl が <code class="nw">CREATE INDEX</code> を出し、テーブル定義書に索引のシートを足す。検査: 外部キーに索引が無い・検索に使う列に索引が無い・更新の多い表に索引が多すぎる</li>
+<li><strong>143 文書管理</strong>: 「記載されている内容どちらかというとレビュー管理だね　文書管理はどのフォルダに何の文書を配置/管理するか、版数の更新（メジャーバージョンとマイナーバージョンの管理方法）とかをメインで記載したいかな」。今の点検表 <code class="nw">pj-management.yaml</code> の M.9.1〜9.3 をレビュー管理の章へ移し、文書管理はフォルダ構成と配置・版数の付け方と改版履歴・ファイル名・保管と廃棄・アクセス権にする。構成管理（M.8、プログラムと環境の版）と書き分ける</li>
 <li><strong>144 起点の入口</strong>: 「特定のドキュメントや実装起点に作業させる入口側ほしいかな。特に実装は気を付けたい。関連する機能に矛盾や影響なく変更したいから」。入口は WBS の行でなく原本の ID（WBS が無い時期は RFP・要件の ID）。起点 → ID のつながりで影響の範囲（直す範囲と、触らないが確かめるもの）を先に出す → 作業 → 範囲の検査とテスト → 範囲の外を変えたら止める。入口は 2 つの形: 引数で渡す（ID だけでなく文書名・機能名・画面名・テーブル名・ファイル名でも受け、候補が複数なら一覧を出して選ばせる）と、引数なしの Q&amp;A。複数選択もでき、そのときは影響の範囲をまとめて出し、重なり・食い違いを先に示す</li>
 </ul>
 <h4 id="s-145-Codex-でも使えるようにする設計書の同期">145 Codex でも使えるようにする設計書の同期</h4>
@@ -611,7 +659,8 @@ main{min-width:0}
 </ul>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
-<table>
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>番号</th>
@@ -622,73 +671,74 @@ main{min-width:0}
 </thead>
 <tbody>
 <tr>
-<td>R1-01〜R4-05</td>
-<td>重い 10 件・軽い 15 件のうち、設計の原本の直しが要るもの（出し直しの売上仕訳・EDI の流し直し・受付の記録の表・採番・受注残の打ち切り・90 日の決まりの確かめ 等）</td>
-<td>独立レビュー</td>
-<td>試しの案件で設計チームを改訂のモードで回して直す</td>
+<td data-label="番号">R1-01〜R4-05</td>
+<td data-label="内容"><div class="cw xl">重い 10 件・軽い 15 件のうち、設計の原本の直しが要るもの（出し直しの売上仕訳・EDI の流し直し・受付の記録の表・採番・受注残の打ち切り・90 日の決まりの確かめ 等）</div></td>
+<td data-label="出どころ">独立レビュー</td>
+<td data-label="状態">試しの案件で設計チームを改訂のモードで回して直す</td>
 </tr>
 <tr>
-<td>—</td>
-<td>「〜の記録」を設計の承認でエラーにするか（今は警告。エラーにすると試しの案件で 5 件止まる）</td>
-<td>0.4.3 のデータの検査</td>
-<td>オーナーに聞く</td>
+<td data-label="番号">—</td>
+<td data-label="内容"><div class="cw xl">「〜の記録」を設計の承認でエラーにするか（今は警告。エラーにすると試しの案件で 5 件止まる）</div></td>
+<td data-label="出どころ">0.4.3 のデータの検査</td>
+<td data-label="状態">オーナーに聞く</td>
 </tr>
 <tr>
-<td>—</td>
-<td>送信エラーのように、システムが送り直しを続ける状態にも人が止める操作を置くか（D23 の行き止まり）</td>
-<td>0.4.3 のデータの検査</td>
-<td>オーナーに聞く</td>
+<td data-label="番号">—</td>
+<td data-label="内容"><div class="cw xl">送信エラーのように、システムが送り直しを続ける状態にも人が止める操作を置くか（D23 の行き止まり）</div></td>
+<td data-label="出どころ">0.4.3 のデータの検査</td>
+<td data-label="状態">オーナーに聞く</td>
 </tr>
 <tr>
-<td>—</td>
-<td>線の重なりの検査（<code>line_overlaps</code>）を構成図のほかの図に広げるか（広げると業務フロー・画面遷移・位置づけの図が試しの案件で約 25 枚致命）</td>
-<td>0.4.2 の構成図</td>
-<td>未着手</td>
+<td data-label="番号">—</td>
+<td data-label="内容"><div class="cw xl">線の重なりの検査（<code class="nw">line_overlaps</code>）を構成図のほかの図に広げるか（広げると業務フロー・画面遷移・位置づけの図が試しの案件で約 25 枚致命）</div></td>
+<td data-label="出どころ">0.4.2 の構成図</td>
+<td data-label="状態">未着手</td>
 </tr>
 <tr>
-<td>—</td>
-<td>試しの案件に <code>.harness/lock.yaml</code> が無く <code>/sync-projects</code> が使えない（同期は毎回 git archive で写している）</td>
-<td>試しの同期</td>
-<td>未着手</td>
+<td data-label="番号">—</td>
+<td data-label="内容"><div class="cw xl">試しの案件に <code class="nw">.harness/lock.yaml</code> が無く <code class="cc nw">/sync-projects</code> が使えない（同期は毎回 git archive で写している）</div></td>
+<td data-label="出どころ">試しの同期</td>
+<td data-label="状態">未着手</td>
 </tr>
 <tr>
-<td>—</td>
-<td>D20 で当たらなかった要件の例外 9 件が本物の抜けか（FN-003 の受注残・FN-008 の期限の知らせ・FN-009 の 2 営業日の知らせ 等）</td>
-<td>0.4.3 のテストの検査</td>
-<td>改訂の後に読む</td>
+<td data-label="番号">—</td>
+<td data-label="内容"><div class="cw xl">D20 で当たらなかった要件の例外 9 件が本物の抜けか（FN-003 の受注残・FN-008 の期限の知らせ・FN-009 の 2 営業日の知らせ 等）</div></td>
+<td data-label="出どころ">0.4.3 のテストの検査</td>
+<td data-label="状態">改訂の後に読む</td>
 </tr>
 <tr>
-<td>—</td>
-<td>独立レビューが読んでいない範囲（方式・インフラ・移行、SC-01 以外の画面、帳票、入金消込、OpenAPI の大部分、図）</td>
-<td>独立レビュー</td>
-<td>次のレビューで読む</td>
+<td data-label="番号">—</td>
+<td data-label="内容"><div class="cw xl">独立レビューが読んでいない範囲（方式・インフラ・移行、SC-01 以外の画面、帳票、入金消込、OpenAPI の大部分、図）</div></td>
+<td data-label="出どころ">独立レビュー</td>
+<td data-label="状態">次のレビューで読む</td>
 </tr>
 <tr>
-<td>—</td>
-<td>改訂（2 回目）の後の独立レビュー（観点は「RFP と要件定義から設計への落とし込み」）と、直す前と後の画像</td>
-<td>試しの設計の改訂</td>
-<td>週のリミットのため次の週</td>
+<td data-label="番号">—</td>
+<td data-label="内容"><div class="cw xl">改訂（2 回目）の後の独立レビュー（観点は「RFP と要件定義から設計への落とし込み」）と、直す前と後の画像</div></td>
+<td data-label="出どころ">試しの設計の改訂</td>
+<td data-label="状態">週のリミットのため次の週</td>
 </tr>
 <tr>
-<td>—</td>
-<td><code>design_trace.py --conflicts</code> を <code>--gaps --impl</code> と一緒に渡すと、食い違いの表だけを出して終わる（562 行目）</td>
-<td>試しの同期（0.4.3）</td>
-<td>未着手</td>
+<td data-label="番号">—</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">design_trace.py --conflicts</code> を <code class="nw">--gaps --impl</code> と一緒に渡すと、食い違いの表だけを出して終わる（562 行目）</div></td>
+<td data-label="出どころ">試しの同期（0.4.3）</td>
+<td data-label="状態">未着手</td>
 </tr>
 <tr>
-<td>—</td>
-<td><code>inquiries.py link</code> が足す行の字下げが違う（設計チームの改訂で見つかり、手で 5 行直した）</td>
-<td>設計チームの改訂</td>
-<td>未着手</td>
+<td data-label="番号">—</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">inquiries.py link</code> が足す行の字下げが違う（設計チームの改訂で見つかり、手で 5 行直した）</div></td>
+<td data-label="出どころ">設計チームの改訂</td>
+<td data-label="状態">未着手</td>
 </tr>
 <tr>
-<td>—</td>
-<td>税区分に税率の適用期間が無い（税率の改定のとき商品の付け替えが一斉に要り、改定日をまたぐ受注・出荷・請求の税率が決まらない）。データ設計の標準か点検表に「率・単価は適用期間で持つ」を足すか</td>
-<td>オーナーとの話（2026-12-21）</td>
-<td>未着手</td>
+<td data-label="番号">—</td>
+<td data-label="内容"><div class="cw xl">税区分に税率の適用期間が無い（税率の改定のとき商品の付け替えが一斉に要り、改定日をまたぐ受注・出荷・請求の税率が決まらない）。データ設計の標準か点検表に「率・単価は適用期間で持つ」を足すか</div></td>
+<td data-label="出どころ">オーナーとの話（2026-12-21）</td>
+<td data-label="状態">未着手</td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="s-3-確認していないこと">3. 確認していないこと</h2>
 <ul>
 <li>1 章の項目は、どれも作りを決めていない。手間の大きさも見積もっていない。</li>
@@ -782,12 +832,17 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
 // 折りたたみ（details）の中を指すアンカーで来たら開く
 (function () {
   function openTarget() {
-    var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (el && el.tagName === 'DETAILS') { el.open = true; el.scrollIntoView(); }
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
   }
   window.addEventListener('hashchange', openTarget);
   openTarget();
 })();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
 </script>
 </body>
 </html>

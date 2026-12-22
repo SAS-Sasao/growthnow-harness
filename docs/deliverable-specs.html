@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>成果物の形 — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
+*{box-sizing:border-box}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
+.side{position:sticky;top:1.5rem;align-self:start;min-width:0}
+nav{font-size:.875rem;line-height:1.55;border-left:3px solid var(--accent);padding-left:1rem;max-height:calc(100vh - 8rem);overflow-y:auto}
+.search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
+.search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
+.search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
+.search input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.search-panel{position:absolute;z-index:10;left:0;top:100%;width:min(28rem,calc(100vw - 3rem));max-height:70vh;overflow-y:auto;margin-top:.25rem;background:var(--bg);border:1px solid var(--muted);border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.search-status{margin:0;padding:.4rem .75rem;color:var(--muted);font-size:.75rem}
+.search-panel ul{list-style:none;margin:0;padding:0}
+.search-panel li{margin:0;max-width:none;border-top:1px solid var(--rule)}
+.search-panel a{display:block;padding:.5rem .75rem;text-decoration:none;color:var(--text)}
+.search-panel a:hover,.search-panel a[aria-selected="true"]{background:var(--code)}
+.search-panel a[aria-selected="true"]{box-shadow:inset 3px 0 0 var(--accent)}
+.search-page{display:block;color:var(--muted);font-size:.75rem}
+.search-head{display:block;font-weight:700;color:var(--accent)}
+.search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
+.search mark{background:var(--mark);color:inherit;font-weight:700}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:700}
+nav .home{display:block;color:var(--muted);text-decoration:none;margin-bottom:.75rem}
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:.3rem 0}
+nav ul ul{padding-left:.9rem;font-size:.8125rem}
+nav a{text-decoration:none;color:var(--text)}
+nav ul ul a{color:var(--muted)}
+nav a:hover{color:var(--accent)}
+main{min-width:0}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0;overflow-wrap:normal}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+.docs{list-style:none;padding:0}
+.docs li{padding:1rem 0;border-bottom:1px solid var(--rule)}
+.docs a{font-size:1.125rem;font-weight:700;text-decoration:none}
+.docs p{margin:.25rem 0 0;color:var(--muted)}
+@media (max-width:52rem){.wrap{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding:1.25rem 1rem 4rem}.side{position:static}.search-panel{width:100%}nav{max-height:none}nav ul ul{display:none}}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
+.term-kind{font-weight:700;letter-spacing:.02em}
+.term-shell .term-kind{color:#8fb8de}
+.term-claude .term-kind{color:#e3b866}
+.term-where{color:#8b96a3}
+.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy:hover{border-color:#8b96a3;color:#fff}
+.term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
+.term-copy.done{color:#9fd3a6;border-color:#5d8f66}
+.term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
+.term code{background:none;padding:0;color:inherit;font-size:inherit}
+.term .ln,.file .ln{display:block;white-space:pre}
+.term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
+.term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
+.term .cont{padding-left:1.15em}
+.term .cm{color:#7d8794}
+.term .ph{color:#f0c987}
+.file{margin:1.25rem 0 1.5rem;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.file-bar{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--muted);background:var(--code)}
+.file-bar .term-copy{color:var(--muted);border-color:var(--rule)}
+.file pre{margin:0;border-radius:0}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:var(--muted);margin:-.5rem 0 1.5rem}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.legend .k-shell::before{background:#8fb8de}
+.legend .k-claude::before{background:#e3b866}
+@media print{.term-copy,.search{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="side">
+<div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
+<nav aria-label="目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+<div class="toc">
+<ul>
+<li><a href="#s-置き場所とファイル名">置き場所とファイル名</a></li>
+<li><a href="#s-文書の種類ごとの形式">文書の種類ごとの形式</a></li>
+<li><a href="#s-公的な様式と発注元の様式">公的な様式と発注元の様式</a></li>
+<li><a href="#s-生成の検査">生成の検査</a></li>
+<li><a href="#s-文書の並び-自前の様式の-HTML-PowerPoint">文書の並び（自前の様式の HTML・PowerPoint）</a></li>
+<li><a href="#s-位置づけの図と成果物の関連の図">位置づけの図と成果物の関連の図</a></li>
+<li><a href="#s-改版履歴と根拠の-ID">改版履歴と根拠の ID</a></li>
+<li><a href="#s-業務要件定義書と関係者の一覧">業務要件定義書と関係者の一覧</a></li>
+<li><a href="#s-システム要件定義書">システム要件定義書</a><ul>
+<li><a href="#s-画面と機能">画面と機能</a></li>
+<li><a href="#s-Excel-のシート">Excel のシート</a></li>
+<li><a href="#s-アプリとして要る機能の抜けの-提案">アプリとして要る機能の抜けの「提案」</a></li>
+</ul>
+</li>
+<li><a href="#s-PJ-計画書-DOC-P01">PJ 計画書（DOC-P01）</a></li>
+<li><a href="#s-WBS-DOC-P02-の-Excel">WBS（DOC-P02 の Excel）</a><ul>
+<li><a href="#s-行と列">行と列</a></li>
+<li><a href="#s-文字の見せ方">文字の見せ方</a></li>
+<li><a href="#s-担当">担当</a></li>
+<li><a href="#s-色-遅延-線表-集計">色・遅延・線表・集計</a></li>
+<li><a href="#s-設計以降の行の段">設計以降の行の段</a></li>
+<li><a href="#s-行の作り方と前後関係">行の作り方と前後関係</a></li>
+</ul>
+</li>
+<li><a href="#s-レビュー指摘表-DOC-P15-の-Excel-の台帳">レビュー指摘表（DOC-P15 の Excel の台帳）</a></li>
+<li><a href="#s-全体テスト計画書-総合テスト観点表-DOC-T01-DOC-T02">全体テスト計画書・総合テスト観点表（DOC-T01・DOC-T02）</a></li>
+<li><a href="#s-移行計画書-DOC-P03">移行計画書（DOC-P03）</a></li>
+<li><a href="#s-移行の設計の文書-設計チームが作る">移行の設計の文書（設計チームが作る）</a></li>
+<li><a href="#s-テストの点検">テストの点検</a></li>
+<li><a href="#s-インフラ設計の原本">インフラ設計の原本</a></li>
+<li><a href="#s-見積">見積</a></li>
+</ul>
+</div>
+
+</nav>
+</div>
+<main>
+<h1 id="s-成果物の形">成果物の形</h1>
+<p>人が読む成果物の置き場所・形式・列・図の決まりである。手順は<a href="./guide-req.html">要件定義チーム</a>、文章の書き方は<a href="./rules.html">書き方の決まり</a>にある。</p>
+<h2 id="s-置き場所とファイル名">置き場所とファイル名</h2>
+<p>人が読む成果物は、原本の YAML（<code class="nw">docs/</code>）とは分けて <code class="nw">deliverables/</code> に出る。Git で管理し、GitHub Pages でブラウザから読む。生成した文書も Git で管理し、チームは原本の YAML と一緒にコミットする。</p>
+<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物。手で直さない）">deliverables/             人が読む成果物（生成物。手で直さない）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-common/              横断（用語集・RFP 対応表）">  00-common/              横断（用語集・RFP 対応表）</span><span class="ln" data-text="  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-requirements/        要件定義（業務要件・システム要件・IPA 活用シート）">  20-requirements/        要件定義（業務要件・システム要件・IPA 活用シート）</span><span class="ln" data-text="  30-design/              設計">  30-design/              設計</span><span class="ln" data-text="  40-test/                テスト">  40-test/                テスト</span><span class="ln" data-text="  50-build/               実装（受入のエビデンス）">  50-build/               実装（受入のエビデンス）</span><span class="ln" data-text="  60-infra/               インフラ">  60-infra/               インフラ</span><span class="ln" data-text="  99-補足資料/            補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）">  99-補足資料/            補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
+
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>フォルダ</td>
+<td><div class="cw xl">成果物 ID の工程の文字で決まる（<code class="nw">DOC-R…</code> は <code class="nw">20-requirements/</code>）。同じ文書の HTML・PowerPoint・Excel は同じフォルダに並ぶ</div></td>
+</tr>
+<tr>
+<td>ファイル名</td>
+<td><div class="cw xl"><code class="nw">{成果物 ID}_{名前}.{拡張子}</code>。版はファイル名に入れず、表紙と成果物一覧に出す</div></td>
+</tr>
+<tr>
+<td>補足資料</td>
+<td><div class="cw xl">目録で <code class="nw">supplement: true</code> の文書（デジタル庁様式の <code class="nw">DOC-R00-DS</code>・<code class="nw">DOC-P01-DS</code>・<code class="nw">DOC-P02-DS</code>）は <code class="nw">99-補足資料/</code> に出し、成果物一覧・関連の図・位置づけの図には出さない。作る仕組みは残す。前の置き場所に残った生成物は <code class="nw">render.py</code> が消し、<code class="nw">--check</code> は「原本に無い（古い）」と出す</div></td>
+</tr>
+<tr>
+<td>補足資料にしない台帳</td>
+<td><div class="cw xl">課題管理簿 <code class="nw">DOC-P12-DS</code>・リスク管理簿 <code class="nw">DOC-P13-DS</code> は、様式はデジタル庁でも実際に使う台帳なので <code class="nw">supplement</code> を付けず、<code class="nw">10-pm/</code> と一覧・図に出す</div></td>
+</tr>
+<tr>
+<td>成果物の一覧</td>
+<td><div class="cw xl"><code class="nw">DOC-X01_成果物一覧.xlsx</code> と <code class="nw">index.html</code> の先頭で見る。ID の付け方は凡例（同じブックの「凡例」シート、詳しくは<a href="./harness-design.html">ハーネスの設計</a>の 5.1）</div></td>
+</tr>
+<tr>
+<td>Excel のプルダウン</td>
+<td><div class="cw xl">ステータスなどはプルダウンで選ぶ（選択肢は <code class="nw">docs/lists.yaml</code>）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-文書の種類ごとの形式">文書の種類ごとの形式</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>文書の種類</th>
+<th>形式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw xl">自前の様式の文書（PJ 計画書・業務要件定義書・システム要件定義書・方式設計書）</div></td>
+<td><div class="cw xl">HTML と <strong>PowerPoint</strong>（対応表は <code>templates/slides/p01・r01・r02・d01.yaml</code>）。Word は作らない（案件で <code class="nw">formats</code> に <code class="nw">docx</code> を足せば出る）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">業務要件定義書の補足</div></td>
+<td><div class="cw xl">Excel（業務一覧〈A3 横〉と、縦の全体業務フロー〈A3 縦。人とシステムは 8 列以内にまとめる〉）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">データモデル（概念）（DOC-R04）</div></td>
+<td><div class="cw xl">HTML と Excel（主題領域の関係図・主題領域ごとの図〈Excel は画像のシート〉・主題領域の一覧・関連の一覧・エンティティ一覧・業務 × エンティティ・種類の分け方）。ER・DDL の前の段で、属性は持たない。基本設計のエンティティ一覧（DOC-D17）へ引き継ぐ</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">一覧・台帳（成果物一覧・問合せ一覧・WBS・課題・リスク）</div></td>
+<td><div class="cw xl">Excel（と HTML）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">業務ごとの基本設計書（基本設計。受注・在庫・○○マスタ・共通の単位）</div></td>
+<td><div class="cw xl">Excel（1 業務 1 ファイル。業務の概要・機能・画面・帳票・バッチ・外部 IF・データのシートで「何をするか」まで。該当の無いシートは作らない。<code>deliverables/30-design/基本設計書/BP-01_受注.xlsx</code> の形。成果物一覧には「基本設計書（N 件）」の 1 行で、業務の一覧の HTML へ）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">基本設計の一覧（機能・バッチ・画面・帳票・外部 IF・API・エンティティ・CRUD）と結合テスト仕様書</div></td>
+<td><div class="cw xl">HTML と Excel（表紙・目次・章ごとのシート。一覧の行から業務ごとの基本設計書と詳細設計書へリンク）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">詳細設計書（機能詳細設計書・バッチ詳細設計書・画面詳細設計書・帳票詳細設計書・IF 詳細設計書・テーブル定義書・移行ツール詳細設計書）と単体テスト仕様書</div></td>
+<td><div class="cw xl">Excel（詳細設計。1 件 1 ファイル。<code>deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx</code> の形。成果物一覧には「機能詳細設計書（N 件）」の 1 行）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">WBS（自前の様式。DOC-P02）</div></td>
+<td><div class="cw xl">Excel（フェーズごとのシートに L1〜L5 の段・予実・遅延・日単位の線表、別紙に集計とグラフ・休日）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">公的な様式（デジタル庁 DS-120・IPA 非機能要求グレード）</div></td>
+<td><div class="cw xl">様式どおりの Word・Excel</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-公的な様式と発注元の様式">公的な様式と発注元の様式</h2>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>公的な様式</td>
+<td><div class="cw xl">Word・Excel は、デジタル庁 DS-120 の要件定義書標準テンプレート・PJ 計画書・WBS・課題管理、IPA 非機能要求グレードの活用シートにも流し込む。様式は汎用版の <code class="nw">templates/public/</code>（出典と使用条件は同じ場所の <code class="nw">NOTICE.md</code>）</div></td>
+</tr>
+<tr>
+<td>顧客の指定の様式</td>
+<td><div class="cw xl">案件のリポジトリの <code class="nw">docs/templates/</code> に様式のファイルと対応表 <code class="nw">templates.yaml</code> を置く。置いた文書は公的な様式の代わりにそれを使い、様式にしか無い文書も足せる。書き方は <code class="nw">docs/templates/README.md</code></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-生成の検査">生成の検査</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="nw">render.py --check</code> がエラーにするもの</td>
+<td><div class="cw xl">目録の <code class="nw">formats</code> に書いた形式のファイルが無い。原本や生成器・様式・対応表が作った後に変わった。要件定義ガイドの記載事項に受け持ちの無いものがある（「パワポが作られていない」をここで止める）</div></td>
+</tr>
+<tr>
+<td>版と日付</td>
+<td><div class="cw xl"><code class="nw">render.py --check</code> は版と日付を比べないので、タグを打っても作り直しを求めない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-文書の並び-自前の様式の-HTML-PowerPoint">文書の並び（自前の様式の HTML・PowerPoint）</h2>
+<div class="tbl stack">
+<table class="n1 n2">
+<thead>
+<tr>
+<th>順</th>
+<th>頁</th>
+<th>中身と元</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="順">1</td>
+<td data-label="頁">表紙</td>
+<td data-label="中身と元"><div class="cw xl">文書の名前・版</div></td>
+</tr>
+<tr>
+<td data-label="順">2</td>
+<td data-label="頁">この文書について</td>
+<td data-label="中身と元"><div class="cw xl">目的・概要・読む人・根拠の表し方を文で。元は目録（<code class="nw">docs/documents.yaml</code>）の各文書の <code class="nw">purpose</code>・<code class="nw">summary</code>・<code class="nw">readers</code> と、<code class="nw">project.yaml</code> の <code class="nw">inputs</code>（RFP などの入力の文書）</div></td>
+</tr>
+<tr>
+<td data-label="順">3</td>
+<td data-label="頁">この文書の位置づけ</td>
+<td data-label="中身と元"><div class="cw xl">何を受けて作り、何を次へ渡すかを文で書き、成果物の関連の図でこの文書を太い枠にする。元は目録の <code class="nw">phase</code>・<code class="nw">feeds</code></div></td>
+</tr>
+<tr>
+<td data-label="順">4</td>
+<td data-label="頁">改版履歴</td>
+<td data-label="中身と元"><div class="cw xl">版・日付・変更の概要・承認者。元は <code>docs/00-project/revisions.yaml</code> と承認のタグ</div></td>
+</tr>
+<tr>
+<td data-label="順">5</td>
+<td data-label="頁">目次</td>
+<td data-label="中身と元"><div class="cw xl">章「1.」・節「1-1」・項「1-1-1」の 3 階層と頁（HTML は左の目次が同じ番号）</div></td>
+</tr>
+<tr>
+<td data-label="順">6〜</td>
+<td data-label="頁">本文</td>
+<td data-label="中身と元"><div class="cw xl">各枚の題の上に、その枚が属する目次の一番深い項目（番号と名前）を出す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-位置づけの図と成果物の関連の図">位置づけの図と成果物の関連の図</h2>
+<p>位置づけの図（各文書の 3 番目の頁）:</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>並びと線</td>
+<td><div class="cw xl">全部の文書で同じ 1 枚。成果物一覧の図と同じ並び・同じ線</div></td>
+</tr>
+<tr>
+<td>まとめた箱</td>
+<td><div class="cw xl">目録の <code class="nw">map_group</code> が同じ文書を 1 つの箱（「設計の一覧（12 種）」など。重ねた書類の形）にまとめる</div></td>
+</tr>
+<tr>
+<td>強調</td>
+<td><div class="cw xl">違うのはこの文書の箱の強調（と出入りする線を濃くすること）だけ。まとめた箱の中の文書では、その箱を強調し、箱の字をこの文書の名前に入れ替える（まとまりの名前は冒頭の文で言う。名前の行を足すと、まとめた箱のある行が全部の列で高くなり 1 枚に入らなかったため）</div></td>
+</tr>
+<tr>
+<td>冒頭の文</td>
+<td><div class="cw xl">全部の文書で同じ形（受けるもの・渡すもの・図の読み方）。図の字と配置は目録だけで決め、冒頭の文の長さでは変えない</div></td>
+</tr>
+<tr>
+<td>枚数</td>
+<td><div class="cw xl">スライドは全部の文書で 1 枚（2 枚には分けない）。HTML は 1 枚の図</div></td>
+</tr>
+<tr>
+<td>入らないとき</td>
+<td><div class="cw xl">図の字（箱・見出し・帯の名前）を 10pt から 0.5pt ずつ下げる。下限は <code class="nw">templates/style.yaml</code> の <code class="nw">size.doc_map.slide_min</code>（8pt。スライドの検査もこの枚の図だけはこの下限で見る）。下限でも入らなければ下げきった 1 枚を出し、検査が「図が下の帯に重なる」と出す（直し方は目録の <code class="nw">map_group</code> で箱をまとめる）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>成果物の関連の図（成果物一覧に出る。<code class="nw">index.html</code> と <code class="nw">DOC-X01_成果物一覧.xlsx</code> のシート「関連図」、矢印を表にした「関連の一覧」）:</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>横軸</td>
+<td><div class="cw xl">フェーズの名前（提案 → プロジェクト計画 → 要件定義 → 基本設計 → 詳細設計 → 実装 → テスト → 移行 → 運用保守。目録の <code class="nw">legend.phases</code> と各文書の <code class="nw">phase</code>）。文書の無いフェーズも見出しだけの細い列で出す</div></td>
+</tr>
+<tr>
+<td>特別な箱</td>
+<td><div class="cw xl">案件の入力〈RFP〉は「提案」の列に点線の箱。サブシステム別の版は要件定義の右の列に置き、見出しは要件定義と 1 つにまとめる</div></td>
+</tr>
+<tr>
+<td>箱と矢印</td>
+<td><div class="cw xl">矢印が「内容を引き継ぐ」。箱は書類の形（2 冊以上を含む箱は重ねた書類の形）</div></td>
+</tr>
+<tr>
+<td>線</td>
+<td><div class="cw xl">2 種類だけ。前のフェーズ → 後のフェーズは元の右の辺から先の左の辺へ（同じ行に並べて水平に結び、行が違えば列の間で折る）。同じフェーズの中は元の下の辺から真下の箱の上の辺へ</div></td>
+</tr>
+<tr>
+<td>箱の列</td>
+<td><div class="cw xl">箱は作る工程の列に置く（<code class="nw">phase</code> は作る工程。全体テスト計画書・移行計画書は要件定義）</div></td>
+</tr>
+<tr>
+<td>引かない線</td>
+<td><div class="cw xl">斜め・後ろ向き・真下でない同じ列の線は引かず、成果物一覧の「関連の一覧」の表と位置づけの文に書く。後ろ向きのつながりは目録の <code class="nw">phase</code> の誤りの印として、<code class="nw">render.py</code> が「関連の図: 線にしないつながり N 件・うち後ろ向き M 件（…）」と出す</div></td>
+</tr>
+<tr>
+<td>関連の書き方</td>
+<td><div class="cw xl">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含めて重ねた形にする）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-改版履歴と根拠の-ID">改版履歴と根拠の ID</h2>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>改版履歴の置き場所</td>
+<td><div class="cw xl">全部の成果物に出る。PowerPoint は目次の前の 1 枚、HTML は末尾、Excel はシート「改版履歴」、公的な様式は様式の改訂の欄（欄が無ければ末尾）</div></td>
+</tr>
+<tr>
+<td>版と日付</td>
+<td><div class="cw xl">承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）から作り、変更の概要と承認者は <code>docs/00-project/revisions.yaml</code> に書く。タグを打つ前は「v(N+1)案」の行になる</div></td>
+</tr>
+<tr>
+<td>根拠の ID の出し方</td>
+<td><div class="cw xl">文書の名前と場所で出す。RFP は「RFP §1.3」、決定の記録・問合せ一覧などの一覧は「決定の記録 No.4」「問合せ一覧 No.27」（ID の番号。根拠の列のほか、決定・問合せの番号だけの列と文の後ろの札も同じ形）、他の成果物は「業務要件定義書 4 章」、同じ文書の中は PowerPoint なら「本書 p.12」、HTML なら節の番号とリンク。短い名前（「RFP」）が何を指すかは「この文書について」に書く</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-業務要件定義書と関係者の一覧">業務要件定義書と関係者の一覧</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ステークホルダーの関係図</td>
+<td><div class="cw xl">体制図の配置で描く。左に発注元、右に開発側（発注元と開発側の 2 つの側の体制図と同じ）、上から決める人・窓口と PM・担当。社外の関係者（発注元の取引先・関係する外部）は 2 つの側の外の帯（下）に置く</div></td>
+</tr>
+<tr>
+<td>関係図の線</td>
+<td><div class="cw xl">組織の上下は配置で示す。会議は線でなく出る人の箱の番号の札。線はやり取りだけ（同じ組は 1 本、ある側の全員へは側の枠へ 1 本）。段は stakeholders の <code class="nw">level</code> で直せる</div></td>
+</tr>
+<tr>
+<td>2 章に出すもの</td>
+<td><div class="cw xl">体制図・関係図と要約の表（関係者は役割と決めること、会議体は名前・目的・頻度）だけ</div></td>
+</tr>
+<tr>
+<td>詳細の Excel</td>
+<td><div class="cw xl">部署・関心事・影響度などの一人ひとりの詳細はステークホルダー一覧（DOC-R12）。会議体の出る人・時期・ここで決めることなどは会議体一覧（DOC-R13）。原本は <code class="nw">stakeholders.yaml</code> のまま（Excel は生成物）</div></td>
+</tr>
+<tr>
+<td>「課題」の表記</td>
+<td><div class="cw xl">業務要件の <code class="nw">problem</code> は文書では「課題」と出る（項目名はそのまま）</div></td>
+</tr>
+<tr>
+<td>状態遷移図</td>
+<td><div class="cw xl">条件分岐を描く。遷移に <code class="nw">when</code>（条件）と <code class="nw">decision</code>（判断の問い）を書くと、判断のひし形と出口の条件が出る。開始は黒丸、終了は二重丸、戻りは破線</div></td>
+</tr>
+<tr>
+<td>第 7 部（決定の記録）</td>
+<td><div class="cw xl">要約（分野ごとの件数と影響の広い決定）だけを出す。全件は決定の記録（DOC-P14）の Excel</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-システム要件定義書">システム要件定義書</h2>
+<h3 id="s-画面と機能">画面と機能</h3>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>章「画面（想定）」</td>
+<td><div class="cw xl">想定の画面一覧を出す。原本は機能要件の <code class="nw">screens</code>（<code class="nw">SC-NN</code>・使う人・種類・端末・載る機能・状態は想定）。画面数（使う人ごと・端末ごと）の要約・図「使う人 → 画面 → 機能」・表が出る。設計の担当は SC の ID を引き継いで確定する</div></td>
+</tr>
+<tr>
+<td>画面の無い機能</td>
+<td><div class="cw xl">人が画面で使う機能がどの画面にも無ければ検査が警告する（V2）</div></td>
+</tr>
+<tr>
+<td>画面は画面一覧に一本化</td>
+<td><div class="cw xl">機能要件の種類に「画面」は書かない（残っていれば検査 V3 が移し方を出す。移した行は <code class="nw">status: 削除</code> と <code class="nw">replaced_by</code> で残す）。内訳は「機能要件 N 件: 機能・外部IF・データ・帳票。画面は想定 M（画面一覧）」と出る</div></td>
+</tr>
+<tr>
+<td>共通の画面</td>
+<td><div class="cw xl">業務の機能から起こした後に、点検表 <code>templates/checklists/common-screens.yaml</code>（メニュー・検索と一覧・詳細の照会・マスタの一覧と保守・利用者と権限・通知・ログイン・操作の記録・取り込みの結果・パスワードの再設定）で足す。要らないものは <code class="nw">screens_excluded</code> に理由を書く（無い画面と理由の無い除外は V3 の警告）</div></td>
+</tr>
+<tr>
+<td>画面の遷移図</td>
+<td><div class="cw xl">画面の <code class="nw">to</code>（遷移先）を書くと実線。書かない画面は種類から推した遷移が破線と「推定」で出る。左からログイン → メニュー → 検索と一覧 → 照会 → 登録・更新 の順。HTML は SVG（拡大できる）、スライドは図形（メニューごとに枚を分ける）、Excel は「画面の遷移」のシート。線は箱を横切らない</div></td>
+</tr>
+<tr>
+<td>機能要件の並び</td>
+<td><div class="cw xl">HTML・スライド・Excel の機能要件の表は 業務 → 機能 → 処理概要 の順。業務は 機能 → 根拠の業務要件 → 業務 でたどる</div></td>
+</tr>
+<tr>
+<td>複数の業務にまたがる機能</td>
+<td><div class="cw xl">業務の欄に全部の業務を書く。HTML の業務の絞り込みと Excel の業務ごとの ● の列のどれで絞っても出る</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-Excel-のシート">Excel のシート</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>シート</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>機能要件</td>
+<td><div class="cw xl">業務単位。業務ごとの ● の列</div></td>
+</tr>
+<tr>
+<td>画面一覧・画面の遷移</td>
+<td><div class="cw xl">画面と遷移</div></td>
+</tr>
+<tr>
+<td>状態</td>
+<td><div class="cw xl">業務・対象・遷移元・遷移先・きっかけ・判断・条件・誰が・関わる機能。業務と対象のプルダウン。関わる機能は遷移の <code class="nw">fn</code>、無ければ推したもの（「推定」）。状態の図は業務要件定義書に残し、その注記に「詳細は システム要件定義書（Excel）の状態のシート」と出る</div></td>
+</tr>
+<tr>
+<td>出典と生成</td>
+<td><div class="cw xl">元の原本と生成の情報</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-アプリとして要る機能の抜けの-提案">アプリとして要る機能の抜けの「提案」</h3>
+<p>業務の機能から起こした機能要件には、パスワードの再設定・変更・ロック・ログアウト・エラーの画面・同時に更新したときの扱い・一覧の出力・ヘルプなど、アプリとして要るのに業務に出てこない機能が抜ける。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>見る担当と点検表</td>
+<td><div class="cw xl">fr-analyst が段 3 で、点検表 <code>templates/checklists/common-functions.yaml</code> と共通の画面の点検表で抜けを見る</div></td>
+</tr>
+<tr>
+<td>出す先</td>
+<td><div class="cw xl">問合せ一覧の種類「提案」。推す案・代案・当てはまった理由が付く</div></td>
+</tr>
+<tr>
+<td>候補の文の形</td>
+<td><div class="cw xl">「パスワードを忘れた人が設定し直すと決めてありますが、そのための画面が画面一覧にありません。…画面を用意する案でよいですか？（代案: 管理者が仮のパスワードを発行し、画面は作らない）」</div></td>
+</tr>
+<tr>
+<td>回答の後</td>
+<td><div class="cw xl">採用したら機能要件・画面一覧（値は非機能要件）に足す。不採用なら <code class="nw">functions_excluded</code>（画面は <code class="nw">screens_excluded</code>）に理由と INQ の ID を書く。出した提案は二重に出ない</div></td>
+</tr>
+<tr>
+<td>残ったもの</td>
+<td><div class="cw xl">検査の V3・V4 が警告する。点検表に無い案件特有の抜けは、担当がふだんどおり問合せの候補に書く</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-PJ-計画書-DOC-P01">PJ 計画書（DOC-P01）</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>先頭の大日程</td>
+<td><div class="cw xl">フェーズ単位・1 か月 1 列・矢羽根。原本は <code class="nw">plan.yaml</code> の <code class="nw">master_schedule</code>（フェーズごとの始めと終わりの月・WBS・フェーズゲート・仮か）。無ければ WBS の一番上の階層から作り、その旨を注記する</div></td>
+</tr>
+<tr>
+<td>大日程の表示</td>
+<td><div class="cw xl">月が決まっていない端は破線と「未決」の札。里程標が多いときは月の列に◆と短い名前を 2 段まで置き、入らない分は「里程標の一覧」に出す。HTML の図・Excel の表（シート「大日程」）・スライドで同じものが出る</div></td>
+</tr>
+<tr>
+<td>最初の頁</td>
+<td><div class="cw xl">開発側の PJ の目標と達成基準。原本は <code class="nw">plan.yaml</code> の <code class="nw">project_goals</code>（なぜこの目標かの文と、納期・範囲・品質・費用の観点ごとの目標・達成の基準・測り方・測る時）。発注元の業務の目的（<code class="nw">purpose</code>。RFP の写し）とは分けて置く。無いと spec_check が O1 のエラーにする</div></td>
+</tr>
+<tr>
+<td>目標の表の下</td>
+<td><div class="cw xl">品質の目標の要約と、全体テスト計画書への参照の 1 文が付く</div></td>
+</tr>
+<tr>
+<td>WBS の章</td>
+<td><div class="cw xl">大日程（<code class="nw">schedule</code> の上の段）まで。一番上の段の作業だけを出し、下の段は「WBS（DOC-P02 の Excel）を参照」と書く。細かい作業は <code class="nw">plan.yaml</code> の <code class="nw">wbs</code> に書く（形は <code class="nw">schemas.md</code> の「詳細な WBS」）</div></td>
+</tr>
+<tr>
+<td>第 2 部「課題とリスク」</td>
+<td><div class="cw xl">管理の仕方だけ。個々の課題・リスクの一覧は載せず、課題管理簿・リスク管理簿（Excel。DOC-P12-DS・DOC-P13-DS）で管理すると書く</div></td>
+</tr>
+<tr>
+<td>課題管理の節</td>
+<td><div class="cw xl">台帳・起票から完了までの流れ（図）・連携の場（会議体・エスカレーション）・完了の条件・見直し</div></td>
+</tr>
+<tr>
+<td>リスク管理の節</td>
+<td><div class="cw xl">識別 → 評価（影響度 × 発生確率）→ 対応の方針（回避・低減・移転・受容）→ 監視 の流れ（図）・クローズの条件</div></td>
+</tr>
+<tr>
+<td>台帳の回し方</td>
+<td><div class="cw xl">発注元とのやり取りも Excel の台帳で行う（社内の管理の道具は書かない）。中身は <code class="nw">plan.yaml</code> の <code class="nw">management.issues</code>・<code class="nw">management.risks</code>（書かなければ既定の進め方）</div></td>
+</tr>
+<tr>
+<td>第 4 部「PJ の運営」</td>
+<td><div class="cw xl">品質管理・障害管理・エスカレーション・運用保守・変更管理（変更の決め事と変更管理台帳）・コミュニケーション（決める場は会議体）・構成管理・文書管理の 8 節。原本は <code class="nw">plan.yaml</code> の <code class="nw">management</code>（形は <code class="nw">schemas.md</code> の「PJ の目標と運営」。依頼の場所とフォルダの名前は案件で変えられる）</div></td>
+</tr>
+<tr>
+<td>エスカレーションの図</td>
+<td><div class="cw xl">体制図の並び（左に発注元・右に開発側、上ほど決める人）に、誰から誰へ上げるかを番号つきの矢印で重ね、判断の基準・上げるまでの時間を矢印の脇に置く</div></td>
+</tr>
+<tr>
+<td>文書管理の図</td>
+<td><div class="cw xl">レビューの依頼の場所・<code class="nw">01.レビュー依頼中</code>→<code class="nw">02.レビュー指摘対応済み</code>→<code class="nw">03.レビュー完了</code> のフォルダ・完了の後は版数を上げる</div></td>
+</tr>
+<tr>
+<td>決定の記録の要約</td>
+<td><div class="cw xl">第 4 部に件数・分野ごと・影響の広い 5 件が出る。全件は決定の記録（DOC-P14）の HTML と Excel（分野のプルダウン・フィルタ）</div></td>
+</tr>
+<tr>
+<td>問合せを載せる章</td>
+<td><div class="cw xl">「全量は問合せ一覧（DOC-P11）を参照」と出る</div></td>
+</tr>
+<tr>
+<td>記載事項の検査</td>
+<td><div class="cw xl">記載事項の一覧は <code>templates/checklists/pj-management.yaml</code>。スライドの網羅（<code class="nw">PM:</code>）と spec_check の O2 が使う</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-WBS-DOC-P02-の-Excel">WBS（DOC-P02 の Excel）</h2>
+<p>見本は <code>templates/sheets/sample-wbs.yaml</code>（<code>uv run python tools/wbs_sheet.py --sample out.xlsx</code>）。担当が日付・状況を直して使う台帳で、印刷は A3 横で幅 1 頁（線表は縮む）。</p>
+<h3 id="s-行と列">行と列</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 行</td>
+<td><div class="cw xl">1 つの成果物。L1 フェーズ・領域（アプリ・インフラ・共通）・L2 作業範囲・L3 タスク・L4 成果物</div></td>
+</tr>
+<tr>
+<td>L5 の作業</td>
+<td><div class="cw xl">作成・内部レビュー・内部指摘の修正・客先レビュー・客先指摘の修正。書かなければ自動で展開する</div></td>
+</tr>
+<tr>
+<td>シート</td>
+<td><div class="cw xl">フェーズごとのシートで、左端は L1 の列</div></td>
+</tr>
+<tr>
+<td>WBS 番号</td>
+<td><div class="cw xl">目次と同じ形の「2」「2-1」「2-1-1」…（会議で行を指す番号）。表に置かず、別紙「WBS 番号の一覧」に 1 行 1 件で出す（フェーズのシートの行とは「シート」と「元の順」でつながる）</div></td>
+</tr>
+<tr>
+<td>領域の行</td>
+<td><div class="cw xl">領域は L1 の行の下と領域が変わる所に挟んだ「領域の行」（下の作業のまとめを持つ）から始まる</div></td>
+</tr>
+<tr>
+<td>並べ替え</td>
+<td><div class="cw xl">行と列のグループ（＋／−）は付けない。段と元の順（並べ替えの後に戻すキー）は遅延の右の隠した列に持つ</div></td>
+</tr>
+<tr>
+<td>左の表の幅</td>
+<td><div class="cw xl">試しの案件で約 760〜870px（1920px の画面の 4 割強。日付の列は畳めない）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-文字の見せ方">文字の見せ方</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1〜L4 と領域の値</td>
+<td><div class="cw xl">その段の行と下の全部の行に値を入れる（絞り込みに使える）</div></td>
+</tr>
+<tr>
+<td>同じ値の並び</td>
+<td><div class="cw xl">かたまりの最初の行だけ黒字で、狭い幅の列から右の空いた列へはみ出して読ませる。2 行目からは字を背景の色にして見せない（条件付き書式。並べ替え・絞り込みの後も最初の見える行が黒になる）</div></td>
+</tr>
+<tr>
+<td>はみ出しの限り</td>
+<td><div class="cw xl">L1〜L4 の名前は担当者の列まで（状況から右はまとめの数式）しかはみ出せないので、入りきらないシートは L5 作業の列を広げる（略さない）。そのときは spec_check の W4 が原本に短い名前を書くよう促す</div></td>
+</tr>
+<tr>
+<td>文の列</td>
+<td><div class="cw xl">折り返さず 1 行</div></td>
+</tr>
+<tr>
+<td>総合テストの行</td>
+<td><div class="cw xl">要件と観点の短い名前（<code class="nw">label</code>）を先に使い、観点の問いの文は行の <code class="nw">note</code>（L4 のセルのコメント）に回す</div></td>
+</tr>
+<tr>
+<td>日付の 4 列</td>
+<td><div class="cw xl">短い形で見せる（セルの値は日付のまま）。そのシートの作業の日付が 1 つの年に収まれば <code class="nw">m/d</code> で見出しに年（「予定の開始（2027）」の形）、年をまたげば <code class="nw">yy/m/d</code></div></td>
+</tr>
+<tr>
+<td>L5 の長い名前</td>
+<td><div class="cw xl">既定の 5 つより長いときは「（2 回目）」を「 2」に縮め、元の名前はセルのコメントに入れる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-担当">担当</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2 つの列</td>
+<td><div class="cw xl">「チーム」（<code class="nw">by</code>・<code class="nw">reviewer</code>・<code class="nw">approver</code>）と「担当者」（<code class="nw">person</code>。個人名）</div></td>
+</tr>
+<tr>
+<td><code class="nw">by</code> が無い行</td>
+<td><div class="cw xl"><code class="nw">person</code> だけの行は PJ の体制（<code class="nw">team</code> の <code class="nw">who</code>）から担当者の所属を引く（引けなければ空で spec_check の W2）</div></td>
+</tr>
+<tr>
+<td>選び方</td>
+<td><div class="cw xl">チームと担当者は別紙「チームと担当者」の一覧から選ぶ（入力規則。増えたら一覧の下に足す）</div></td>
+</tr>
+<tr>
+<td>呼び名</td>
+<td><div class="cw xl">短い呼び名で出す。SH の ID なら <code class="nw">stakeholders.yaml</code> の <code class="nw">abbr</code> → <code class="nw">label</code> → <code class="nw">role</code> の順。<code class="nw">abbr</code> は WBS の狭い列だけに使う 8 字までの略した呼び名。元の呼び名と違えばセルのコメントに元の呼び名を入れる</div></td>
+</tr>
+<tr>
+<td>長い呼び名</td>
+<td><div class="cw xl">全角 8 字分を超えると spec_check が W3 の警告で <code class="nw">abbr</code> を書くよう促す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-色-遅延-線表-集計">色・遅延・線表・集計</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>凡例</td>
+<td><div class="cw xl">見出しの上に、本体と同じ塗りの見本のセル＋意味（線表の予定・実績・遅れ・土日と休日・今日、L1 の行の網、食い違いの印、遅延の赤字）</div></td>
+</tr>
+<tr>
+<td>まとめの行</td>
+<td><div class="cw xl">L1〜L4 の行は L5 のまとめの数式（遅延はまとめの予定の終了と実績の終了の差）</div></td>
+</tr>
+<tr>
+<td>遅延</td>
+<td><div class="cw xl">遅延（日）が 1 以上は赤字。既定で暦日、「休日」のシートで営業日に切り替えられる</div></td>
+</tr>
+<tr>
+<td>線表</td>
+<td><div class="cw xl">右にそのフェーズの期間の日単位の線表（上の段 = 予定・下の段 = 実績。日付を直せば伸び縮みし、予定の終了を過ぎた実績は赤）</div></td>
+</tr>
+<tr>
+<td>別紙「集計」</td>
+<td><div class="cw xl">状況・フェーズ・領域別の件数と完了の割合、チーム別と担当者別の件数と遅れ（遅れは赤字）、レビューと指摘の修正の件数、予定と実績の累計の線のグラフ</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-設計以降の行の段">設計以降の行の段</h3>
+<p>設計以降の WBS は設計の単位で細かくする。段の意味の表は <code class="nw">schemas.md</code> の「詳細な WBS」にある。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>工程</th>
+<th>L3</th>
+<th>L4・L5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="工程">実装</td>
+<td data-label="L3"><div class="cw">画面（画面の無い処理は帳票・バッチ・外部 IF・モジュール）</div></td>
+<td data-label="L4・L5"><div class="cw">L4 = 機能名。L5 = 実装・単体テスト作成・単体テスト実施・コードレビュー・指摘の修正</div></td>
+</tr>
+<tr>
+<td data-label="工程">詳細設計</td>
+<td data-label="L3"><div class="cw">実装と同じ L3 でつながる</div></td>
+<td data-label="L4・L5"><div class="cw">L4 = 画面詳細設計書・機能詳細設計書などと単体テスト仕様書</div></td>
+</tr>
+<tr>
+<td data-label="工程">基本設計</td>
+<td data-label="L3"><div class="cw">業務</div></td>
+<td data-label="L4・L5"><div class="cw">L4 = 業務ごとの基本設計書（共通は方式設計書・一覧・結合テスト仕様書）</div></td>
+</tr>
+<tr>
+<td data-label="工程">結合テスト</td>
+<td data-label="L3"><div class="cw">シナリオ</div></td>
+<td data-label="L4・L5"><div class="cw">L4 = パターン</div></td>
+</tr>
+<tr>
+<td data-label="工程">総合テスト</td>
+<td data-label="L3"><div class="cw">要件</div></td>
+<td data-label="L4・L5"><div class="cw">L4 = 観点</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-行の作り方と前後関係">行の作り方と前後関係</h3>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>仮の行</td>
+<td><div class="cw xl"><code>wbs_plan.py from-requirements</code>（要件の承認の後）が、想定の画面と機能要件から作る</div></td>
+</tr>
+<tr>
+<td>置き換え</td>
+<td><div class="cw xl"><code class="nw">from-design</code>（設計の終わり）が、設計の原本から作り、仮の行を置き換える</div></td>
+</tr>
+<tr>
+<td>書き込み</td>
+<td><div class="cw xl">どちらも差を見せるだけで、<code class="nw">--write</code> で <code class="nw">plan.yaml</code> の <code class="nw">wbs</code> に書く。既存の行は消さない</div></td>
+</tr>
+<tr>
+<td>前後関係の範囲</td>
+<td><div class="cw xl">先に終わっていないと始められない作業を、全部のフェーズの行とフェーズをまたぐ行どうしで確かめる</div></td>
+</tr>
+<tr>
+<td>集め方</td>
+<td><div class="cw xl">人が行に書く先行（<code class="nw">after</code>。外すときは <code class="nw">not_after</code>）と、原本から導く先行で集める</div></td>
+</tr>
+<tr>
+<td>導く先行: 文書のつながり</td>
+<td><div class="cw xl">目録の <code class="nw">feeds</code>。システム要件定義書 → 外部 IF 一覧のように、前の工程の元の文書の行が客先の承認まで終わってから</div></td>
+</tr>
+<tr>
+<td>導く先行: フェーズゲート</td>
+<td><div class="cw xl">承認の行の後</div></td>
+</tr>
+<tr>
+<td>導く先行: データ</td>
+<td><div class="cw xl">実装の行。使うデータを作る機能が 1 つだけなら、その機能の実装の後</div></td>
+</tr>
+<tr>
+<td>導く先行: テストの段</td>
+<td><div class="cw xl">単体 → 結合 → 総合。結合テストは同じ業務の実装と単体テストの後、総合テストは結合テストの後</div></td>
+</tr>
+<tr>
+<td>導く先行: 行の中の作業</td>
+<td><div class="cw xl">作成 → レビュー → 修正</div></td>
+</tr>
+<tr>
+<td>W5</td>
+<td><div class="cw xl">破れをエラーにし、同じ領域の中で後続が先行より上を警告にする</div></td>
+</tr>
+<tr>
+<td>W6</td>
+<td><div class="cw xl">同じフェーズ・同じ業務に人が書いた行と <code class="nw">wbs_plan</code> が作った行の両方があれば、二重に数えている疑いを警告する</div></td>
+</tr>
+<tr>
+<td>直す</td>
+<td><div class="cw xl"><code class="nw">wbs_plan.py deps</code> で破れと直す案を見せ、<code class="nw">--write</code> で同じ親の中の並べ替えと日付の後ろへのずらしを書く（<code class="nw">from-design</code>・<code class="nw">from-requirements</code> の <code class="nw">--write</code> の後にも自動で回る）</div></td>
+</tr>
+<tr>
+<td>仮に置いた行</td>
+<td><div class="cw xl">多くはフェーズ全体の期間なので期間を保たず、フェーズの窓の中で前後関係の順に割り付け直す（見積の作業日数の標準の比。見積が無ければ等分）</div></td>
+</tr>
+<tr>
+<td>人が日付を書いた行</td>
+<td><div class="cw xl">動かす案を知らせるだけで、<code class="nw">--move-human</code> を付けたときだけ書く</div></td>
+</tr>
+<tr>
+<td>入りきらないとき</td>
+<td><div class="cw xl">フェーズの終わりを越える行があれば、その行と後ろへ続く行は書かずに「計画がフェーズに入りきらない」とエラーで知らせる（フェーズの期間・作業の量・前後関係は人が決める）</div></td>
+</tr>
+<tr>
+<td>直さないもの</td>
+<td><div class="cw xl">大日程（<code class="nw">schedule</code>）・実績のある行は直さず知らせる</div></td>
+</tr>
+<tr>
+<td>目的</td>
+<td><div class="cw xl">直した後の WBS（原本と Excel）に前後関係の矛盾が無いこと。Excel に印や列は足さない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-レビュー指摘表-DOC-P15-の-Excel-の台帳">レビュー指摘表（DOC-P15 の Excel の台帳）</h2>
+<p>客先レビューの指摘は、成果物ごとの台帳で管理し、台帳は共有の場（SharePoint 等）で客先と回す。要件定義・基本設計の成果物ごとに 1 つである。取り込みの手順は<a href="./guide-req.html#s-客先のレビュー指摘を取り込む">要件定義チーム</a>にある。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>雛形</td>
+<td><div class="cw xl">リポジトリには空の雛形だけを置く（<code>deliverables/10-pm/_review/雛形/</code>。<code class="nw">render.py</code> が無いときだけ作り、上書きしない）</div></td>
+</tr>
+<tr>
+<td>取り込んだ台帳</td>
+<td><div class="cw xl">成果物ごとに最新の台帳が <code class="nw">_review/取り込んだ台帳/</code> に入る。置いた台帳は <code class="nw">_incoming/done/{日時}/review/</code> に移る</div></td>
+</tr>
+<tr>
+<td>全シート集計</td>
+<td><div class="cw xl">「レビュー指摘の集計」（<code class="nw">tools/review_summary.py</code>。成果物ごとの件数と状態ごとの件数・残り・日付・工数、人ごとの件数と残り、全指摘の一覧）を作り直す</div></td>
+</tr>
+<tr>
+<td>WBS への反映</td>
+<td><div class="cw xl">その成果物に当たる行が 1 本のときだけ「客先レビュー」「客先指摘の修正」の空いた欄を書く（人の値は上書きしない。章ごとの行に分かれているときは案だけ出す）</div></td>
+</tr>
+<tr>
+<td>閉じ方</td>
+<td><div class="cw xl">指摘は対応ステータスを完了か対応しない（客先が合意したもの）にして閉じる。全部を閉じたら客先がヘッダの完了日を入れる</div></td>
+</tr>
+<tr>
+<td>完了</td>
+<td><div class="cw xl">その成果物の台帳の残り（完了・対応しない以外）が 0 件で客先レビューは完了</div></td>
+</tr>
+<tr>
+<td>PJ 計画書の節</td>
+<td><div class="cw xl">第 4 部「客先レビューの指摘」の節は、課題管理と同じ書き方で管理の仕方だけを書く（台帳・起票 → 回答・修正 → 客先の確認 → 完了の流れの図と表・完了の条件・WBS とのつながり。台帳の置き場所は共有の場〈文書管理の <code class="nw">place</code> の名前〉）。個々の指摘は載せない。案件で変えるときは <code class="nw">plan.yaml</code> の <code class="nw">management.findings</code> に書く</div></td>
+</tr>
+<tr>
+<td>形</td>
+<td><div class="cw xl"><code class="nw">schemas.md</code> の「客先のレビュー指摘表」</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>台帳の欄:</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>置き場所</th>
+<th>欄</th>
+<th>書く側（見出しの色）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="置き場所">ヘッダ（表の上）</td>
+<td data-label="欄"><div class="cw">レビュー者（5 行）・起票日・レビュー日・完了日・レビュー工数（時間）</div></td>
+<td data-label="書く側（見出しの色）">発注元（濃い藍に白の字）</td>
+</tr>
+<tr>
+<td data-label="置き場所">ヘッダ（表の上）</td>
+<td data-label="欄"><div class="cw">指摘対応者（5 行）・対応工数（時間）</div></td>
+<td data-label="書く側（見出しの色）">開発側（薄い藍に墨の字）</td>
+</tr>
+<tr>
+<td data-label="置き場所">表（1 行 1 指摘）</td>
+<td data-label="欄"><div class="cw">No・指摘箇所・指摘内容・レビュー者</div></td>
+<td data-label="書く側（見出しの色）">発注元</td>
+</tr>
+<tr>
+<td data-label="置き場所">表（1 行 1 指摘）</td>
+<td data-label="欄"><div class="cw">対応内容・指摘対応者・対応ステータス</div></td>
+<td data-label="書く側（見出しの色）">開発側</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>工数はヘッダに人が入れる（行ごとの工数・日付・回答者・指摘ステータス・重要度・横展開は持たない）。前の形の台帳（19 列）も見出しの名前で読み、確認で「前の形」と知らせる。</p>
+<h2 id="s-全体テスト計画書-総合テスト観点表-DOC-T01-DOC-T02">全体テスト計画書・総合テスト観点表（DOC-T01・DOC-T02）</h2>
+<p>全体テスト計画書・総合テストの観点表・移行計画書は要件定義チームが作る。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V 字の順</td>
+<td><div class="cw xl">要件定義で全体テスト計画（DOC-T01。HTML と PowerPoint）と総合テスト計画、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書（設計チーム）</div></td>
+</tr>
+<tr>
+<td>総合テスト計画</td>
+<td><div class="cw xl">方針と要件ごとの観点の数は全体テスト計画書の最後の章。観点の全件は総合テストの観点表 DOC-T02 の Excel と HTML（1 行 = 1 つの観点で、要件の ID でつなぐ）</div></td>
+</tr>
+<tr>
+<td>全体テスト計画書の章</td>
+<td><div class="cw xl">全体方針・テストの段（単体・結合・総合・受入。要るときに運用テスト・移行リハーサル）と V 字の図・入る条件と出る条件（フェーズゲートとの関係）・環境とテストのデータ・道具と自動化（BDD のループの単体・API・E2E の層）・不具合の管理・品質の目標（数値は出典か「仮」）・日程（WBS の作業）・成果物</div></td>
+</tr>
+<tr>
+<td>品質の目標 1: 障害の割合と密度</td>
+<td><div class="cw xl">障害の件数 ÷ 実行したテストケースの数を、結合テスト・総合テストの段ごとに N% 以内。密度は障害の件数 ÷ 機能の数</div></td>
+</tr>
+<tr>
+<td>品質の目標 2: テストの合格率</td>
+<td><div class="cw xl">目標 100%・最低ライン 95%。最低ライン以上でも業務に影響のある不合格が 1 件でもあれば不合格。業務に影響の無い不合格と見なす重要度を決める。フェーズゲートの判定の表が出る</div></td>
+</tr>
+<tr>
+<td>品質の目標 3: 非機能の品質</td>
+<td><div class="cw xl">画面の応答の時間・バッチの処理の時間・稼働率・計画停止・RTO・RPO。目標は非機能要件の値を引き、総合テストの観点表の行につなぐ。要件に無い指標は「要件に無い」と出る</div></td>
+</tr>
+<tr>
+<td>原本</td>
+<td><div class="cw xl"><code class="nw">04-plan/test-plan.yaml</code>（test-planner）。形は <code class="nw">schemas.md</code> の「全体テスト計画と移行計画」</div></td>
+</tr>
+<tr>
+<td>記載事項</td>
+<td><div class="cw xl"><code>templates/checklists/test-plan.yaml</code>（<code class="nw">TP:</code>）</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">PJ 計画がある案件では spec_check の Z1〜Z3 が、原本が無い・記載事項の空き・観点の無い要件を警告し、要件の承認（<code class="nw">--release req</code>）ではエラーにする。Z4 は品質の目標の中身（結合・総合の段の障害の割合の %・合格率の目標と最低ライン・業務に影響の無い重要度と重要度の表の食い違い・非機能の指標と要件のつながり）を見る</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-移行計画書-DOC-P03">移行計画書（DOC-P03）</h2>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>形式</td>
+<td><div class="cw xl">HTML と PowerPoint</div></td>
+</tr>
+<tr>
+<td>章</td>
+<td><div class="cw xl">移行の方針（一括か段階か・並行稼働）と対象・移行の全体像の図・データ移行（移行元・件数・変換・クレンジング・検証）・移行リハーサル・切り替えのタイムラインの図（判断の時刻はひし形）・切り戻し・体制と連絡・リスク・移行の後の確かめ</div></td>
+</tr>
+<tr>
+<td>原本</td>
+<td><div class="cw xl"><code class="nw">04-plan/migration-plan.yaml</code>（migration-planner）。形は <code class="nw">schemas.md</code> の「全体テスト計画と移行計画」</div></td>
+</tr>
+<tr>
+<td>記載事項</td>
+<td><div class="cw xl"><code>templates/checklists/migration-plan.yaml</code>（<code class="nw">MG:</code>。非機能要求グレード 2018 の移行性と突き合わせた）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-移行の設計の文書-設計チームが作る">移行の設計の文書（設計チームが作る）</h2>
+<p>移行計画書（要件定義）の下に 3 つの文書を置き、ID でつなぐ。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>文書（工程）</th>
+<th>形式</th>
+<th>中身</th>
+<th>移行計画書とのつながり</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="文書（工程）">移行設計書（DOC-D04・基本設計）</td>
+<td data-label="形式"><div class="cw">HTML と PowerPoint</div></td>
+<td data-label="中身"><div class="cw xl">移行の方式・移すまとまりと件数の見込み・入れる先のエンティティ・変換と洗い替えのルール・コードの読み替え・移行ツールの構成の図（抽出・変換・投入・照合）・手順と移行リハーサルの回数・検証（件数と金額の突き合わせ）・切り戻し</div></td>
+<td data-label="移行計画書とのつながり"><div class="cw">移行計画のデータの行（<code class="nw">MP-NN</code>）をまとまり（<code class="nw">MS-NN</code>）が受け持つ。方式と移行リハーサルの回数が違えば警告</div></td>
+</tr>
+<tr>
+<td data-label="文書（工程）">データ移行の対応表（DOC-D10・基本設計）</td>
+<td data-label="形式"><div class="cw">Excel と HTML</div></td>
+<td data-label="中身"><div class="cw xl">いまの表と項目 → 新しいエンティティと属性・変換のルール・既定値・対応しない項目の扱い</div></td>
+<td data-label="移行計画書とのつながり"><div class="cw">移行設計書のまとまりとエンティティ定義（<code class="nw">EN-NNN</code>）につなぐ</div></td>
+</tr>
+<tr>
+<td data-label="文書（工程）">移行ツール詳細設計書（DOC-D27・詳細設計）</td>
+<td data-label="形式"><div class="cw">Excel（1 ツール 1 ファイル。バッチ詳細設計書の形）</div></td>
+<td data-label="中身"><div class="cw xl">概要・入力・処理・出力・変換のルールと読み替え・エラーとやり直し・照合</div></td>
+<td data-label="移行計画書とのつながり"><div class="cw">移行設計書の移行ツール（<code class="nw">MIG-NN</code>）を広げる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>テストと計画への置き方</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>移行リハーサル</td>
+<td><div class="cw xl">本番と同じ手順を通す。全体テスト計画書のテストの段の 1 つで、出る条件に件数と金額の差を書く</div></td>
+</tr>
+<tr>
+<td>結合テスト</td>
+<td><div class="cw xl">移行ツールのつなぎ（抽出から照合まで）は結合テスト仕様書の <code class="nw">kind: 移行</code> のシナリオにし、どの移行ツールもどれかのシナリオで通す</div></td>
+</tr>
+<tr>
+<td>単体テスト</td>
+<td><div class="cw xl">ツール単体のテストは単体テスト仕様に入れる</div></td>
+</tr>
+<tr>
+<td>WBS</td>
+<td><div class="cw xl"><code class="nw">wbs_plan.py from-design</code> で、基本設計に移行設計・データ移行の対応表、詳細設計に移行ツール詳細設計書、実装に移行ツール、移行のフェーズに移行リハーサル（回ごと）の行が出る</div></td>
+</tr>
+<tr>
+<td>検査 Z5</td>
+<td><div class="cw xl">原本が無い・まとまりの無い移行計画のデータ・ツールの 4 つの役割の欠け・対応表の行き先も理由も無い行・移行ツールを通す結合テストが無い、を警告し、設計の承認（<code class="nw">--release spec</code>）ではエラーにする。知らない ID はいつもエラー</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-テストの点検">テストの点検</h2>
+<p>設計チームが作るテストの文書の決まりである。要件と設計の部品が、どのテストで確かめられるかを部品の ID（機能・画面・API・バッチ・外部 IF・エンティティ・決定表）でつなぎ、抜けと書き方を見る。設計の側の点検（要件 → 設計の部品の落とし込み・実装できるか）とは別の表である。</p>
+<div class="tbl stack">
+<table class="n4">
+<thead>
+<tr>
+<th>見ること</th>
+<th>確かめる対象</th>
+<th>見る所</th>
+<th>検査</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="見ること">確かめるテストの段がある</td>
+<td data-label="確かめる対象"><div class="cw xl">機能・画面・API・バッチ（結合テスト）、機能（単体テスト。仕様を書き始めた後）、業務ルールのある業務要件（総合テストの観点）、業務の状態の移り（どれか）</div></td>
+<td data-label="見る所"><div class="cw">結合テストのシナリオの <code class="nw">fn</code>・<code class="nw">screens</code>・<code class="nw">apis</code>・<code class="nw">batches</code>、単体テストの <code class="nw">fn</code>・<code class="nw">from</code>、観点の <code class="nw">req</code></div></td>
+<td data-label="検査">TC1</td>
+</tr>
+<tr>
+<td data-label="見ること">異常系と境界値がある</td>
+<td data-label="確かめる対象"><div class="cw xl">入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの（設計の CRUD・項目の範囲・決定表の大小・バッチと外部 IF の失敗の扱い・方式の横断から導く）と、機能のエラーのコード</div></td>
+<td data-label="見る所"><div class="cw">パターンとケースの観点の種類（<code class="nw">aspect</code>）・<code class="nw">error</code></div></td>
+<td data-label="検査">TC2</td>
+</tr>
+<tr>
+<td data-label="見ること">そのまま実行できる</td>
+<td data-label="確かめる対象"><div class="cw xl">前提のデータ・入力の値・期待する結果（画面の表示・データの状態・外への送り）・合否の基準・単体テストの呼ぶ所</div></td>
+<td data-label="見る所"><div class="cw">パターン・ケース・観点</div></td>
+<td data-label="検査">TC3</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>検査</th>
+<th>扱い</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC1〜TC3</td>
+<td><div class="cw">警告。設計の承認（<code class="nw">spec_check --release spec</code>）ではエラーになる</div></td>
+</tr>
+<tr>
+<td>TC4〜TC6</td>
+<td><div class="cw">回答待ちの印・同じ規則の期待値の食い違い・設計に無い動きの期待。警告のまま</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-インフラ設計の原本">インフラ設計の原本</h2>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>位置づけ</td>
+<td><div class="cw">インフラ設計は<strong>インフラの値を決める唯一の原本</strong></div></td>
+</tr>
+<tr>
+<td>インフラのリポジトリ</td>
+<td><div class="cw"><code class="nw">infra-architect</code> はこれを写して <code class="nw">infra.yaml</code> と IaC にする（二重に設計しない）</div></td>
+</tr>
+<tr>
+<td>設計の承認</td>
+<td><div class="cw"><code class="nw">spec_check --release spec</code> では、インフラ設計が無い・節が空（I2）、インフラ方針と環境が食い違う（I3）とエラーになる</div></td>
+</tr>
+<tr>
+<td>要件の承認</td>
+<td><div class="cw"><code class="nw">--release req</code> では、クラウドの構成図の原本（方針の構成の要素と通信の流れ）が無いと I4 のエラーになる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-見積">見積</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原本</td>
+<td><div class="cw xl"><code>docs/01-requirements/04-plan/estimate.yaml</code> の <code class="nw">scope_basis</code>（見積の前提）・<code class="nw">rates</code>（単金）・<code class="nw">work_days</code>（作業日数）・<code class="nw">calculated</code>（算出の結果）。形は <code class="nw">req-docs</code> の schemas.md「見積の算出」</div></td>
+</tr>
+<tr>
+<td>見積の前提</td>
+<td><div class="cw xl">何画面・何機能分の見積かを原本に持ち、PJ 計画書の見積の章に出す。「要件の承認の後に増える画面・機能は、会議体で認識を合わせたうえで変更管理台帳で管理する。前提の数を超える分は、追加の費用になる場合がある」の文も前提として持つ</div></td>
+</tr>
+<tr>
+<td>客先向けに出すもの</td>
+<td><div class="cw xl"><strong>単金は社内だけ</strong>。PJ 計画書（客先向け）の見積の章には、開発の金額（工程ごとの金額と合計）と前提だけを出す。人日・単金・作業日数・役割ごとの工数は出さない（人日と金額が並ぶと単金が割り出せる）</div></td>
+</tr>
+<tr>
+<td>社内用の内訳</td>
+<td><div class="cw xl">内訳と根拠は社内用の見積内訳（DOC-P90。PowerPoint。<code>deliverables/10-pm/_DOC-P90_見積内訳_社内用.pptx</code>）に出る。ファイル名が _ で始まるので Pages と成果物一覧には出ない（社内向けの <code class="nw">_trace.html</code> にだけ載る）</div></td>
+</tr>
+<tr>
+<td>単金を書いた前提の文</td>
+<td><div class="cw xl"><code class="nw">method.internal_notes</code> に置く</div></td>
+</tr>
+<tr>
+<td>既定値</td>
+<td><div class="cw xl"><strong>架空の目安</strong>。<code class="nw">estimate.py init</code> が足す単金と作業日数（<code>templates/estimate/defaults.yaml</code>）は、過去の案件の実績ではない。案件の値に直してから金額として出す</div></td>
+</tr>
+<tr>
+<td>WBS との関係</td>
+<td><div class="cw xl">算出は WBS ごとの工数（estimator の積み上げ）を書き換えない。差が大きいときは、規模に依らない作業（管理・稼働の後の支え）や規模の数え漏れを人と確かめる</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">spec_check の K2（単金の無い役割）・K3（作業日数の無い作業の種類、WBS の L1・L5 と突き合わない）・K4（前提の規模と画面一覧・機能要件の件数の食い違い）・K5（客先向けの文書に単金が出ている）</div></td>
+</tr>
+<tr>
+<td>検査で拾えないもの（<strong>確かめていないこと</strong>）</td>
+<td><div class="cw xl">客先向けの文の中に人月と金額が並んで書かれている場合（例「3 名・月 2 人月」と月額 2,400,000 円）は、単金の数そのものが無いので K5 では拾えない。原本の文を人が見る</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<details class="history">
+<summary>経緯（いつ、誰の指摘で決めたか）</summary>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>決めたこと</th>
+<th>日付と指摘</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">補足資料（<code class="nw">99-補足資料/</code>）</div></td>
+<td><div class="cw xl">オーナー指摘 99</div></td>
+</tr>
+<tr>
+<td><div class="cw">関係図は体制図の配置</div></td>
+<td><div class="cw xl">2026-12-20 オーナー指摘</div></td>
+</tr>
+<tr>
+<td><div class="cw">文書の作り（並び・図）</div></td>
+<td><div class="cw xl">オーナー方針 2026-12-20</div></td>
+</tr>
+<tr>
+<td><div class="cw">位置づけの図は全部の文書で同じ 1 枚</div></td>
+<td><div class="cw xl">オーナー指摘 103。1 枚に固定するのはオーナーの決定 2026-12-20</div></td>
+</tr>
+<tr>
+<td><div class="cw">関連の図の線は 2 種類だけ</div></td>
+<td><div class="cw xl">オーナー指摘 104</div></td>
+</tr>
+<tr>
+<td><div class="cw">関係者と会議体の詳細は Excel</div></td>
+<td><div class="cw xl">2026-12-20、オーナー指摘 101</div></td>
+</tr>
+<tr>
+<td><div class="cw">「課題」の表記</div></td>
+<td><div class="cw xl">2026-12-20</div></td>
+</tr>
+<tr>
+<td><div class="cw">想定の画面一覧・画面の遷移図・機能要件の業務単位・Excel のシート</div></td>
+<td><div class="cw xl">2026-12-20</div></td>
+</tr>
+<tr>
+<td><div class="cw">画面は画面一覧に一本化し、点検表で足す</div></td>
+<td><div class="cw xl">2026-12-20</div></td>
+</tr>
+<tr>
+<td><div class="cw">抜けを「提案」で出す</div></td>
+<td><div class="cw xl">2026-12-20 夕。オーナー指摘「パスワードを忘れた人どうするのか記載がない」</div></td>
+</tr>
+<tr>
+<td><div class="cw">PJ 計画書の最初の頁は目標</div></td>
+<td><div class="cw xl">2026-12-20</div></td>
+</tr>
+<tr>
+<td><div class="cw">第 2 部は管理の仕方だけ</div></td>
+<td><div class="cw xl">2026-12-20、オーナー指摘 98</div></td>
+</tr>
+<tr>
+<td><div class="cw">第 4 部は PJ の運営</div></td>
+<td><div class="cw xl">2026-12-20</div></td>
+</tr>
+<tr>
+<td><div class="cw">詳細な WBS は Excel で持つ</div></td>
+<td><div class="cw xl">2026-12-20</div></td>
+</tr>
+<tr>
+<td><div class="cw">WBS 番号は別紙</div></td>
+<td><div class="cw xl">2026-12-20 オーナー指摘 106</div></td>
+</tr>
+<tr>
+<td><div class="cw">同じ値は最初の行だけ黒字</div></td>
+<td><div class="cw xl">オーナー指摘 108</div></td>
+</tr>
+<tr>
+<td><div class="cw">チームと担当者は一覧から選ぶ</div></td>
+<td><div class="cw xl">オーナー指摘 109</div></td>
+</tr>
+<tr>
+<td><div class="cw">設計以降の行を細かくする</div></td>
+<td><div class="cw xl">2026-12-20</div></td>
+</tr>
+<tr>
+<td><div class="cw">前後関係を確かめて直す</div></td>
+<td><div class="cw xl">2026-12-20 オーナー指摘 110</div></td>
+</tr>
+<tr>
+<td><div class="cw">指摘は成果物ごとの台帳で回す</div></td>
+<td><div class="cw xl">2026-12-20 オーナー指摘 111</div></td>
+</tr>
+<tr>
+<td><div class="cw">台帳の欄と見出しの色</div></td>
+<td><div class="cw xl">2026-12-21 オーナー指摘「ヘッダ項目として対応工数、レビュー指摘対応者、指摘対応者、レビュー日、完了日、起票日と工数を管理して、表は指摘箇所や指摘内容、レビュー者、指摘対応者に絞りたい」「レビュー者（発注元）と指摘対応者（開発側）で表のヘッダの色を分けてほしい」</div></td>
+</tr>
+<tr>
+<td><div class="cw">テスト計画・移行計画は要件定義チームが作る</div></td>
+<td><div class="cw xl">2026-12-20</div></td>
+</tr>
+<tr>
+<td><div class="cw">品質の目標は 3 つで決める</div></td>
+<td><div class="cw xl">オーナー 2026-12-20 昼</div></td>
+</tr>
+<tr>
+<td><div class="cw">移行の設計は設計チームが作る</div></td>
+<td><div class="cw xl">2026-12-20 オーナー指摘「設計の中に移行ツールの設計が入っていないかも」</div></td>
+</tr>
+<tr>
+<td><div class="cw">テストの点検は要件と設計の部品ごとに見る</div></td>
+<td><div class="cw xl">2026-12-21 オーナー指摘「テストも同様だよ！」</div></td>
+</tr>
+<tr>
+<td><div class="cw">クラウドの構成図の原本を要件の承認で求める（I4）</div></td>
+<td><div class="cw xl">2026-12-21</div></td>
+</tr>
+<tr>
+<td><div class="cw">単金は社内だけ</div></td>
+<td><div class="cw xl">オーナー指摘 2026-12-20・決定 96</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+</main>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.closest('.term, .file');
+    var lines = Array.prototype.map.call(box.querySelectorAll('.ln'), function (l) { return l.getAttribute('data-text'); });
+    var text = lines.filter(function (t) { return t !== null; }).join('\n');
+    var done = function () { b.textContent = 'コピーした'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('done'); }, 1600); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove(); done(); }
+  });
+});
+
+(function () {
+  var box = document.querySelector('.search');
+  if (!box) return;
+  var input = box.querySelector('input'), panel = box.querySelector('.search-panel');
+  var status = box.querySelector('.search-status'), list = box.querySelector('ul');
+  var index = null, loading = null, active = -1, MAX = 20;
+  function fold(s) { return s.normalize('NFKC').toLowerCase(); }
+  function load() {
+    if (!loading) loading = fetch('./search-index.json')
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { index = d; render(); })
+      .catch(function () { loading = null; panel.hidden = false; status.textContent = '索引を読めない。公開の頁か、HTTP で開いた頁で使う。'; });
+  }
+  // text を el に入れ、q に当たる所を <mark> にする
+  function put(el, text, q) {
+    var i = fold(text).indexOf(q);
+    if (i < 0 || fold(text).length !== text.length) { el.textContent = text; return el; }
+    var m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length);
+    el.append(text.slice(0, i), m, text.slice(i + q.length));
+    return el;
+  }
+  function span(cls, text, q) { var s = document.createElement('span'); s.className = cls; return put(s, text, q); }
+  function around(text, q) {
+    var i = fold(text).indexOf(q), from = i > 30 ? i - 30 : 0;
+    return (from ? '…' : '') + text.slice(from, from + 90) + (text.length > from + 90 ? '…' : '');
+  }
+  function close() { panel.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+  function select(n) {
+    var links = list.querySelectorAll('a');
+    if (!links.length) return;
+    active = (n + links.length) % links.length;
+    links.forEach(function (a, i) { a.setAttribute('aria-selected', i === active ? 'true' : 'false'); });
+    input.setAttribute('aria-activedescendant', links[active].id);
+    links[active].scrollIntoView({ block: 'nearest' });
+  }
+  function render() {
+    var q = fold(input.value.trim());
+    list.textContent = ''; active = -1;
+    if (!q || !index) { close(); return; }
+    var hits = [];
+    index.forEach(function (e, n) {
+      var rank = fold(e.h).indexOf(q) >= 0 ? 0 : fold(e.t).indexOf(q) >= 0 ? 1 : fold(e.x).indexOf(q) >= 0 ? 2 : -1;
+      if (rank >= 0) hits.push({ e: e, rank: rank, n: n });
+    });
+    hits.sort(function (a, b) { return a.rank - b.rank || a.n - b.n; });
+    hits.slice(0, MAX).forEach(function (h, i) {
+      var li = document.createElement('li'), a = document.createElement('a');
+      li.setAttribute('role', 'presentation');
+      a.id = 'q-hit-' + i; a.setAttribute('role', 'option'); a.setAttribute('aria-selected', 'false');
+      a.href = './' + h.e.p + '.html' + (h.e.a ? '#' + encodeURIComponent(h.e.a) : '');
+      a.append(span('search-page', h.e.t, q), span('search-head', h.e.h || '（頁の冒頭）', q), span('search-text', around(h.e.x, q), q));
+      a.addEventListener('click', close);
+      li.append(a); list.append(li);
+    });
+    status.textContent = !hits.length ? '一致なし' : hits.length > MAX ? '一致 ' + hits.length + ' 件（上の ' + MAX + ' 件を表示）' : '一致 ' + hits.length + ' 件';
+    panel.hidden = false; input.setAttribute('aria-expanded', 'true');
+  }
+  input.addEventListener('focus', function () { load(); render(); });
+  input.addEventListener('input', function () { load(); render(); });
+  input.addEventListener('keydown', function (ev) {
+    if (ev.isComposing || ev.keyCode === 229) return;  // 日本語の変換の確定では飛ばない
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); select(active + 1); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); select(active < 0 ? -1 : active - 1); }
+    else if (ev.key === 'Enter') { var links = list.querySelectorAll('a'); if (links.length) { ev.preventDefault(); links[active < 0 ? 0 : active].click(); } }
+    else if (ev.key === 'Escape') { close(); }
+  });
+  document.addEventListener('click', function (ev) { if (!box.contains(ev.target)) close(); });
+  box.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !box.contains(ev.relatedTarget)) close(); });
+})();
+// 折りたたみ（details）の中を指すアンカーで来たら開く
+(function () {
+  function openTarget() {
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
+  }
+  window.addEventListener('hashchange', openTarget);
+  openTarget();
+})();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
+</script>
+</body>
+</html>

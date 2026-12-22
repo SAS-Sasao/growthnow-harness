@@ -231,7 +231,6 @@ timeout 10800 claude -p --resume {セッション ID} "前の実行は上限で�
 ほかに確かめていないこと。
 
 - GitHub を実際に使う経路（`/new-project` でリポジトリを作る・`/sync-projects` で PR を出す）は、手元の偽のリポジトリでしか試していない
-- 同期で PR を出す経路（`--repo` で clone して、push して PR を出す）を、実際の案件のリポジトリで動かすこと（下の表の 3）
 - ヘッドレスで `--allowedTools` を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）
 
 <details class="history" markdown="1">

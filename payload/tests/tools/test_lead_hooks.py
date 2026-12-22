@@ -147,3 +147,59 @@ def test_hooks_の登録():
     settings = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
     mcp = [h for h in settings["hooks"]["PreToolUse"] if h["matcher"] == "mcp__.*"]
     assert "guard_mcp.py" in mcp[0]["hooks"][0]["command"]
+
+
+# ---------------------------------------------------------------- main を進める書き方
+def repo_on(tmp_path, project, branch):
+    """権限の表を持ち、branch にいる git の作業の木。"""
+    def git(*a):
+        subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", *a], cwd=project, check=True,
+                       capture_output=True)
+    git("init", "-q", "-b", "main")
+    git("add", "-A")
+    git("commit", "-qm", "base")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    if branch != "main":
+        git("switch", "-q", "-c", branch)
+    return project
+
+
+@pytest.mark.parametrize("cmd", [
+    "git push origin HEAD:refs/heads/main", "git push origin feat/x:heads/main", "git push origin 'HEAD:main'",
+    "git checkout main && git merge --ff-only feat/x && git push origin HEAD", "git switch main; git push",
+    "git checkout main\ngit merge --ff-only feat/x", "git switch main && git pull origin feat/x", "git push --all origin",
+    "git push --mirror", "git push origin 'refs/heads/*:refs/heads/*'", "git push origin \"$B\"",
+    "bash -c 'git push origin HEAD:refs/heads/main'", "git -c push.default=current push origin HEAD:refs/heads/main",
+    "git config push.default upstream", "git config alias.p push", "gh repo sync o/r --branch main",
+])
+def test_作業の枝にいても_main_を進める書き方は止める(tmp_path, project, cmd):
+    root = repo_on(tmp_path, project, "feat/x")
+    assert bash(cmd, root=root) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "git push", "git push origin", "git push origin HEAD", "git push -u origin @", "git push origin feat/x",
+    "git merge --ff-only feat/x", "git pull origin feat/x", "cd . && git push origin HEAD",
+])
+def test_main_にいるときは_枝の解決が要る書き方も止める(tmp_path, project, cmd):
+    root = repo_on(tmp_path, project, "main")
+    assert bash(cmd, root=root) == ("allow" if cmd == "git push origin feat/x" else "deny"), cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "git push", "git push origin HEAD", "git push -u origin HEAD 2>&1 | tail -3", "git push origin HEAD:refs/heads/feat/y",
+    "git push origin main-fix", "git merge origin/main", "git commit -m 'git switch main; git push'",
+    "git config --get remote.origin.url", "git switch -c feat/y --no-track origin/main && git push -u origin HEAD",
+])
+def test_作業の枝の_push_と取り込みは通す(tmp_path, project, cmd):
+    root = repo_on(tmp_path, project, "feat/x")
+    assert bash(cmd, root=root) == "allow", cmd
+
+
+def test_main_の取り込みは通し_人のセッションは絞らない(tmp_path, project):
+    root = repo_on(tmp_path, project, "main")
+    assert bash("git pull --ff-only origin main", root=root) == "allow"
+    assert bash("git merge --ff-only origin/main", root=root) == "allow"
+    assert bash("git push origin HEAD:refs/heads/x", root=root) == "allow"
+    assert bash("git push origin HEAD", env={}, root=root) == "allow", "人のセッションは今までどおり"

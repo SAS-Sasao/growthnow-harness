@@ -154,6 +154,7 @@ ops:
         - '--dangerously-skip-permissions'
         - 'bypassPermissions'
         - 'git\s+(commit|push)\b[^;&|]*--no-verify\b'
+        - 'git\s+config\b(?![^;&|]*\s(--get\S*|--list|-l)\b)[^;&|]*\s(push|remote|branch|alias|url)\.'
   W12:
     level: wait
     fixed: false        # 案件の lead-policy.yaml で notify にできる。notify でも merge_always_wait_paths・ドラフト・レビューの記録なしは人を待つ
@@ -161,7 +162,10 @@ ops:
     why: HARNESS。マージは人
     guard:
       tool: tools/lead_merge.py
-      bash: ['gh\s+pr\s+(merge|ready)\b']
+      bash:
+        - 'gh\s+pr\s+(merge|ready)\b'
+        - 'gh\s+repo\s+sync\b'
+        - 'git\s+(send-pack|http-push)\b'      # main への push と merge は hooks が行き先を解いて止める（_lead_bash.py）
   W13:
     level: wait
     fixed: true

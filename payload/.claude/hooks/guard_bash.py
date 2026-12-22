@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """H4（PreToolUse: Bash）— force push・main への push・フェーズゲートのタグ・秘密情報の読み出し・クラウドへの反映と削除・守るパスへの Bash での書き込みを止める。
 コマンドの文字列で見分けるため漏れは残る。最後は CODEOWNERS と spec-check がマージの段で止める。"""
+import pathlib
 import re
 
 from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, who
+from _lead_bash import main_git
 
 inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -91,6 +93,9 @@ if lead_session(inp):   # 人がいない間の案件リード（担当にも当
         if re.search(pattern, drop_read_tags(plain)):
             deny(f"{LEAD_MARK} {op} {what}: " + (f"{tool} を通す（uv run python {tool}）" if tool else
                  "人がいない間は止める。受け箱の「聞きたいこと」にして、ほかの作業を進める"))
+    # 行き先が main になる push・merge は、書き方に関わらず今の枝まで解いて止める（案件の値で W12 を下げても同じ）
+    if reason := main_git(cmd, pathlib.Path(inp.get("cwd") or root(inp))):
+        deny(f"{LEAD_MARK} W12 main へのマージ: {reason}。作業の枝に push して PR を出し、マージは tools/lead_merge.py を通す")
     mine = written_paths(plain, branch_ok=True)
     for op, what, g in LA.write_guards(cfg):
         if any(match(t, [g]) for t in mine):

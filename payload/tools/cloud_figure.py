@@ -172,8 +172,10 @@ def check_design_refs(policy: dict | None, design: dict | None) -> list[tuple[st
 
 
 # ---------------------------------------------------------------- 原本 → 図の中身
-def model(policy: dict | None, design: dict | None = None) -> dict | None:
-    """図の中身。components が無ければ None（図を描かない）。design を渡すと詳しい版。"""
+def model(policy: dict | None, design: dict | None = None, numbered: bool = False) -> dict | None:
+    """図の中身。components が無ければ None（図を描かない）。design を渡すと詳しい版。
+    numbered: 図だけの頁（オーナー決定 146）。箱は名前と番号だけ、線は F の番号にし、説明は次の頁の表に回す。
+    番号は原本の components・flows の並びの順（次の頁の表の行と同じ）。"""
     pol = policy if isinstance(policy, dict) else {}
     comps = _rows(pol.get("components"))
     if not comps:
@@ -183,7 +185,7 @@ def model(policy: dict | None, design: dict | None = None) -> dict | None:
     zones = [_s(z) for z in _list(cloud.get("zones")) if _s(z)]
     env = _s(cloud.get("env"))
     nodes, seen, guessed = [], set(), []
-    for c in comps:
+    for no, c in enumerate(comps, 1):
         cid = _s(c.get("id"))
         if not cid or cid in seen:
             continue
@@ -193,7 +195,8 @@ def model(policy: dict | None, design: dict | None = None) -> dict | None:
             guessed.append(f"{_s(c.get('name')) or cid} の区画（{area or '無し'}）を地域のサービスとした")
             area = "regional"
         nodes.append({"id": cid, "name": _s(c.get("name")) or cid, "tech": _s(c.get("tech")), "area": area,
-                      "does": _s(c.get("does")), "multi": _s(c.get("zones")) in ALL_ZONES and len(zones) > 1, "extra": ""})
+                      "does": "" if numbered else _s(c.get("does")), "multi": _s(c.get("zones")) in ALL_ZONES and len(zones) > 1,
+                      "extra": "", "mark": str(no) if numbered else cid})
     import diagrams as DG
     for n in nodes:
         ic = DG.find_tech(n["tech"]) if n["tech"] else []
@@ -203,7 +206,7 @@ def model(policy: dict | None, design: dict | None = None) -> dict | None:
     for i, f in enumerate(_rows(pol.get("flows")), 1):
         a, b = _s(f.get("from")), _s(f.get("to"))
         if a in ids and b in ids and a != b:
-            flows.append({"id": _s(f.get("id")) or f"#{i}", "from": a, "to": b, "label": _s(f.get("what"))})
+            flows.append({"id": _s(f.get("id")) or f"#{i}", "from": a, "to": b, "label": f"F{i}" if numbered else _s(f.get("what"))})
     heads = {a: "" for a in VPC_AREAS}
     if isinstance(design, dict):
         by = {n["id"]: n for n in nodes}
@@ -230,13 +233,13 @@ def model(policy: dict | None, design: dict | None = None) -> dict | None:
     aws = bool(re.match(r"(?i)\s*(aws|amazon)", provider))
     return {"provider": provider, "aws": aws, "account": _s(cloud.get("account")), "region": _s(cloud.get("region")),
             "zones": zones, "env": env, "nodes": nodes, "flows": flows, "heads": heads, "guessed": guessed,
-            "detail": isinstance(design, dict)}
+            "detail": isinstance(design, dict), "numbered": numbered}
 
 
 def node_lines(n: dict, copy: str = "", compact: bool = False) -> list[tuple[str, str]]:
     """箱の中の行（種類, 文字）。種類: name・sub・id。写し（2 つ目からのゾーン）は名前と ID だけ。"""
     if copy:
-        return [("name", n["name"]), ("id", f"{n['id']}（{copy}）")]
+        return [("name", n["name"]), ("id", f"{n.get('mark', n['id'])}（{copy}）")]
     out = [("name", n["name"])]
     if n["does"] and not compact:
         out.append(("sub", n["does"]))
@@ -579,7 +582,7 @@ def layout(m: dict, *, W: float, pt: float, measure, textw, icons: bool = True, 
             f["lab"] = (lab_x(f), f["y"] - lh / 2, lab_w(f["kind"]) if f["kind"] != "zone" else textw(f["label"], spt) + 10, lh)
     for b in boxes:   # ID の札: 箱の右上の角、上の線にまたがる（表の行の ID と同じ字。写しには付けない）
         if not b["copy"]:
-            tw = textw(b["node"]["id"], ipt) + 4
+            tw = max(textw(b["node"].get("mark", b["node"]["id"]), ipt) + 4, tag_h if b["node"].get("mark", "").isdigit() else 0)
             b["tag"] = (b["x"] + b["w"] - tw - 4, b["y"] - tag_h / 2, tw, tag_h)
     obstacles = [(b["x"], b["y"], b["w"] + (STACK if b.get("stack") else 0), b["h"] + (STACK if b.get("stack") else 0), b["id"]) for b in boxes]
     obstacles += [(*b["tag"], "札") for b in boxes if b.get("tag")]
@@ -587,7 +590,7 @@ def layout(m: dict, *, W: float, pt: float, measure, textw, icons: bool = True, 
     obstacles += [(h_["x"], h_["y"], h_["w"], h_["h"], "見出し") for h_ in heads]
     return {"it": it, "lh": lh, "w": width, "h": H, "pt": pt, "spt": spt, "ipt": ipt, "icon": IS, "pad": pad, "ip": ip, "g": g, "frames": frames,
             "heads": heads, "boxes": boxes, "obstacles": obstacles, "compact": compact, "rcols": rk, "split": split,
-            "zmerge": bool(vcols) and zmerge and len(m["zones"]) > 1, "words": words_ok}
+            "zmerge": bool(vcols) and zmerge and len(m["zones"]) > 1, "words": words_ok, "numbered": bool(m.get("numbered"))}
 
 
 # ---------------------------------------------------------------- 線の道（箱を避ける直角の道）
@@ -1210,6 +1213,7 @@ def place_labels(lay: dict, routes: list[dict], *, textw, size: float) -> tuple[
     solid = [(o[0], o[1], o[2], o[3]) for o in lay["obstacles"]]
     placed: list[dict] = []
     todo = [r for r in routes if r["flow"].get("label") and r["pts"]]
+    on_line = bool(lay.get("numbered"))
     # 1 回目は枠の線にもかからない所だけ。2 回目は、置けなかった線について枠の線（区画の線）にかかる所も許す
     # （名前は地の色で塗るので、区画の線の上でも読める。経路の線・箱・見出し・ほかの名前には重ねない）
     for allow_border in (False, True):
@@ -1222,7 +1226,37 @@ def place_labels(lay: dict, routes: list[dict], *, textw, size: float) -> tuple[
             else:
                 rest.append(r)
         todo = rest
+    if on_line:   # 番号は短いので、横に置けない線は線の上に置く（地の色で塗る。ほかの線・箱・名前には重ねない）
+        rest = []
+        for r in todo:
+            got = _place_on(r, lay, textw, size, lh, routes, solid, placed)
+            if got:
+                placed.append(got)
+            else:
+                rest.append(r)
+        todo = rest
     return placed, [r["flow"] for r in todo]
+
+
+def _place_on(r: dict, lay: dict, textw, size: float, lh: float, routes, solid, placed) -> dict | None:
+    """番号を自分の線の上に置く場所（線分の中ほどから）。見つからなければ None。"""
+    f = r["flow"]
+    lw = textw(f["label"], size) + 4
+    others = [s for o in routes if o is not r for s in segments(o["pts"])]
+    for side, ((x1, y1), (x2, y2)) in [(k, sg) for k in (0, -1, 1) for sg in segments(r["pts"])]:   # 線の真上 → 少し横へ
+        for fr in (0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88):
+            flat = abs(y1 - y2) < 1e-6
+            rect = (x1 + (x2 - x1) * fr - lw / 2 + (0 if flat else side * (lw / 2 - 2)),
+                    y1 + (y2 - y1) * fr - lh / 2 + (side * (lh / 2 - 2) if flat else 0), lw, lh)
+            if rect[0] < 0 or rect[1] < 0 or rect[0] + lw > lay["w"] or rect[1] + lh > lay["h"]:
+                continue
+            if any(_seg_hits_rect(s_, rect) for s_ in others):
+                continue
+            if any(_overlap(rect, o, 1.0) for o in solid) or any(_overlap(rect, (p["x"], p["y"], p["w"], p["h"]), 1) for p in placed):
+                continue
+            return {"flow": f["id"], "x": rect[0], "y": rect[1], "w": lw, "h": lh, "text": f["label"], "short": False,
+                    "on": f"{f['from']}→{f['to']}", "on_border": False}
+    return None
 
 
 def _place_one(r: dict, lay: dict, textw, size: float, lh: float, segs_all, borders, solid, placed) -> dict | None:
@@ -1317,6 +1351,20 @@ def build(m: dict, *, W: float, pts: list[float], room: float | None, measure, t
     return best[1]
 
 
+def slide_notes_of(res: dict, m: dict) -> list[str]:
+    """スライドの図の下の注記。図に重ならないよう短く（線の名前の一覧は並べない。次の頁の表にある）。"""
+    out = []
+    if res["dropped"]:
+        by = {n["id"]: n["name"] for n in m["nodes"]}
+        out.append(("番号を置けなかった線: " if m.get("numbered") else "名前を置けなかった線: ")
+                   + "、".join(f"{f['label'] if m.get('numbered') else f['id']}（{by.get(f['from'])} → {by.get(f['to'])}）" for f in res["dropped"]))
+    if res["problems"]["unrouted"]:
+        out.append("線を引けなかった流れ: " + "・".join(res["problems"]["unrouted"]))
+    if m["guessed"]:
+        out.append("推したもの（原本に無い）: " + "。".join(m["guessed"]))
+    return out
+
+
 def notes_of(res: dict, m: dict) -> list[str]:
     out = []
     if res["lay"]["compact"] and not m["detail"]:
@@ -1336,6 +1384,10 @@ def notes_of(res: dict, m: dict) -> list[str]:
 
 
 def legend_text(m: dict, zmerge: bool = False) -> str:
+    if m.get("numbered"):   # 図だけの頁（番号の読み方は冒頭の文。ここはゾーンの描き方だけ）
+        if len(m["zones"]) <= 1:
+            return ""
+        return "重ねた箱は、すべてのゾーンに置く要素である。" if zmerge else f"{m['zones'][1]}の帯は、複数のゾーンに置く要素の写しである。"
     t = "箱の左上はサービスのアイコン、右上は ID（表の ID と同じ）。矢印は通信の向き、線の名前は何をやり取りするか"
     if m["detail"]:
         t = ("箱の左上はサービスのアイコン、右上は ID。矢印は通信の向き、線の名前は通信の許可の ID とポート。箱の下の行は大きさと台数"
@@ -1581,8 +1633,10 @@ def draw_slide(slide, res: dict, m: dict, x0: int, y0: int, RS) -> None:
             top += h
         if b.get("tag"):
             tx, ty, tw, th = b["tag"]
-            RS.box(slide, X(tx), Y(ty), int(tw * E), int(th * E), [{"t": n["id"], "pt": ipt, "muted": True}], pt=ipt, fill=RS.PAPER,
-                   line=RS.RULE, line_w=0.5, name=f"構成の札:{b['id']}", inset=(0, 0, 0, 0))
+            num = m.get("numbered")   # 番号の札は塗って白い字（線の F の番号と見分ける）
+            RS.box(slide, X(tx), Y(ty), int(tw * E), int(th * E), [{"t": n.get("mark", n["id"]), "pt": ipt, "muted": not num}], pt=ipt,
+                   fill=RS.AI if num else RS.PAPER, line=RS.AI if num else RS.RULE, line_w=0.5, bold=bool(num),
+                   color=RS.PAPER if num else RS.INK, name=f"構成の札:{b['id']}", inset=(0, 0, 0, 0))
         ic = n.get("icon")
         png = _png(ic["file"]) if isz and ic and ic.get("file") else None
         if png:
@@ -1600,7 +1654,8 @@ def draw_slide(slide, res: dict, m: dict, x0: int, y0: int, RS) -> None:
                     name=f"線:{f['from']}→{f['to']}" + (f"（{i + 1}/{len(segs)}）" if len(segs) > 1 else ""))
     for lb in res["labels"]:   # 白い地の上に置く（区画の線にかかる名前でも読める）。字の枠そのものを塗る
         tb = RS.textbox(slide, X(lb["x"]), Y(lb["y"]), int(lb["w"] * E), int(lb["h"] * E), lb["text"], pt=lay["ipt"], color=RS.INK,
-                        align=RS.PP_ALIGN.CENTER, anchor=RS.MSO_ANCHOR.MIDDLE, name=f"流れの名前:{lb['flow']}")
+                        align=RS.PP_ALIGN.CENTER, anchor=RS.MSO_ANCHOR.MIDDLE,
+                        name=f"流れの名前:{lb['flow']}" + (f"@{lb['on']}" if lb.get("on") else ""))
         sh = tb if tb is not None else slide.shapes[-1]
         sh.fill.solid()
         sh.fill.fore_color.rgb = RS.PAPER
@@ -1613,7 +1668,7 @@ def r_cloud(deck, root, sec, RS=None):
     RS = RS or _RS
     pol = RS.load_yaml(root, sec["source"]) or {}
     des = RS.load_yaml(root, sec["design"]) if sec.get("design") else None
-    m = model(pol, des)
+    m = model(pol, des, numbered=not des)
     n_el = len(m["nodes"]) if m else 0
     title = RS._fill_title(sec.get("title", "クラウドの構成図"), [[]] * n_el, n_el)
     if not m:
@@ -1626,16 +1681,17 @@ def r_cloud(deck, root, sec, RS=None):
     leg = legend_text(m)
     lh = RS.text_h(leg, w, RS.SIZES["note"])
     res = slide_build(m, RS, w, RS.BODY_BOTTOM - lh - Inches(0.1) - y)
-    extra = notes_of(res, m)
+    extra = slide_notes_of(res, m)
     if extra:   # 注記が増えた分だけ、図の高さを詰めて作り直す
         note_t = leg + " " + "。".join(extra)
         lh = RS.text_h(note_t, w, RS.SIZES["note"])
         res = slide_build(m, RS, w, RS.BODY_BOTTOM - lh - Inches(0.1) - y)
-        extra = notes_of(res, m)
-    note_t = legend_text(m, res["lay"]["zmerge"]) + ("" if not extra else " " + "。".join(extra))
+        extra = slide_notes_of(res, m)
+    note_t = " ".join(x_ for x_ in (legend_text(m, res["lay"]["zmerge"]), "。".join(extra)) if x_)
     lh = RS.text_h(note_t, w, RS.SIZES["note"])   # 作り直しで注記が変わることがあるので、最後の文で測り直す
     lay = res["lay"]
     x0 = x + max(0, (w - int(lay["w"] * 12700)) // 2)
     draw_slide(s, res, m, x0, y, RS)
-    RS.textbox(s, x, min(y + int(lay["h"] * 12700) + Inches(0.08), RS.BODY_BOTTOM - lh), w, lh, note_t, pt=RS.SIZES["note"],
-               color=RS.MUTED, name="凡例")
+    if note_t:
+        RS.textbox(s, x, min(y + int(lay["h"] * 12700) + Inches(0.08), RS.BODY_BOTTOM - lh), w, lh, note_t, pt=RS.SIZES["note"],
+                   color=RS.MUTED, name="凡例")

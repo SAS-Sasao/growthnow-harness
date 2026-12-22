@@ -541,7 +541,8 @@ def pdf_stage(path: pathlib.Path, kind: str, rep: Rep, shots: pathlib.Path, offi
 
 
 def check_line_breaks(pptx: pathlib.Path, pdf: pathlib.Path, rep: Rep) -> None:
-    """P6〜P9: 描いた行から、語の途中の改行・短すぎる最後の行・行頭の禁則・長すぎる行を見る（警告）。"""
+    """P6〜P11: 描いた行から、語の途中の改行・短すぎる最後の行・行頭の禁則・横に長すぎる行・句読点の後の改行の漏れと、
+    文末の「。」の漏れを見る（警告。優先度は templates/standards/check-levels.yaml の VC.P6〜VC.P11）。"""
     issues, _ = LB.check_deck(pptx, pdf)
     for it in issues:
         rep.warn(it["code"], f"スライド {it['slide']}「{it['shape']}」", it["msg"])

@@ -61,8 +61,9 @@ slides:
   - type: chapter
     title: 選定と守り方
 
+  # 図だけの頁（オーナー 2026-12-22「案A」）。要素と通信に番号を振り、説明は次の頁の表に回す
   - type: cloud_overview
-    lead: クラウドの中のどこに、どのサービスとサーバを置き、それぞれが何をしているかを示す。矢印は利用者から入口・アプリ・データと外部への通信である。箱の右上の ID で次の表とつなぐ。
+    lead: 箱の番号と線の F の番号は、次の頁からの表の番号と対応する。
     title: "クラウドの構成図: {n} の要素と通信の流れ"
     label: クラウドの構成図
     source: docs/01-requirements/04-plan/infra-policy.yaml
@@ -71,12 +72,13 @@ slides:
     covers: ["INFRA:IP.2.2", "INFRA:IP.2.3"]
 
   - type: table
-    lead: 構成図の箱ごとに、置き場所・使うサービス・していることを示す。ID は構成図の箱の右上の ID と同じである。
+    lead: 構成図の箱ごとに、置き場所・使うサービス・していることを示す。番号は構成図の箱の右上の番号と同じである。
     title: "構成の要素 {n} 個"
     label: 構成の要素
     source: docs/01-requirements/04-plan/infra-policy.yaml
     path: components
     columns:
+      - {key: _no, label: 番号, width: 0.6, align: c}
       - {key: id, label: ID, width: 0.8}
       - {key: name, label: 名前, width: 1.9}
       - {key: area, label: 置き場所の区画, width: 1.9}
@@ -88,12 +90,13 @@ slides:
     covers: ["INFRA:IP.2.2"]
 
   - type: table
-    lead: 構成図の矢印ごとに、どこからどこへ何をやり取りするかを示す。線の名前が入らなかった矢印には、この表の ID を置いている。
+    lead: 構成図の矢印ごとに、どこからどこへ何をやり取りするかを示す。番号は構成図の線の番号と同じである。
     title: "通信の流れ {n} 本"
     label: 通信の流れ
     source: docs/01-requirements/04-plan/infra-policy.yaml
     path: flows
     columns:
+      - {key: _fno, label: 番号, width: 0.6, align: c}
       - {key: id, label: ID, width: 0.8}
       - {key: from, label: 元, width: 2.8}
       - {key: to, label: 行き先, width: 2.8}

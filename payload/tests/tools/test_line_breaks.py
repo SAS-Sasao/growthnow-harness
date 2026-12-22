@@ -1,4 +1,4 @@
-"""スライドの文の改行の質（オーナー指摘 115）: 文節で折る・検査 P6〜P9。"""
+"""スライドの文の改行の質（オーナー指摘 115・131）: 句読点で改行する・文節で折る・文末・検査 P6〜P11。"""
 import pymupdf
 import pytest
 from pptx import Presentation
@@ -30,7 +30,7 @@ def test_行の長さをならして最後の行だけ短く残さない():
 def test_検査は語の途中_短い最後の行_行頭の禁則_長い行を拾う():
     codes = lambda lines, kind="body", text=None: [c for c, _ in LB.judge(lines, kind, None, text)]  # noqa: E731
     assert codes(["要件定義の期間中に発注", "元へ送る"]) == ["P6"]                  # 熟語の途中
-    assert codes(["新しいシステムに切り替え、データを移", "す"]) == ["P6", "P7"]    # 1 字だけの最後の行
+    assert codes(["新しいシステムに切り替えてデータを移", "す"]) == ["P6", "P7"]    # 1 字だけの最後の行
     assert "P8" in codes(["請求の単価を確かめる", "、そのあとで送る"])              # 行頭の読点
     assert codes(["あ" * 46]) == ["P9"] and codes(["あ" * 46], "lead") == []        # 本文 45 字・冒頭の文 55 字
     assert codes(["あ" * 31], "cell") == ["P9"] and codes(["あ" * 33], "title") == ["P9"]
@@ -92,3 +92,80 @@ def test_1_行に入らない語は字の数をそろえて分け_英語は語�
     assert LB.wrap("スマートフォン", 6.5) == ["スマート", "フォン"]
     assert LB.wrap("フェーズゲート", 6) == ["フェーズ", "ゲート"]
     assert LB.judge(["と OpenID", "Connect で"], "cell", 10, "と OpenID Connect で") == []
+
+
+# ---------------------------------------------------------------- 改行の決まり・箇条書き・文末（オーナー指摘 131）
+def test_句点の後で改行し_括弧の中では改行せず_閉じ括弧は前の行に付ける():
+    assert LB.wrap("受注を受ける。出荷を指示する。", 40) == ["受注を受ける。", "出荷を指示する。"]
+    assert LB.wrap("状態を変える（戻さない。消さない。）。次へ進む。", 60) == ["状態を変える（戻さない。消さない。）。", "次へ進む。"]
+    t = "決めた。」と記録する。残りは次の回。"
+    assert "".join(LB.wrap(t, 60)) == t and not any(x.startswith(("」", "）", "。")) for x in LB.wrap(t, 60))
+
+
+def test_読点は_1_行に入らないときの改行の位置にする():
+    t = "受注の内容を確かめ、在庫を引き当て、倉庫へ出荷を指示する。"
+    lines = LB.wrap(t, 20)
+    assert "".join(lines) == t and all(x.endswith(("、", "。")) for x in lines) and all(LB.zen(x) <= 20 for x in lines)
+    for ch in LB.BREAK_ALWAYS:          # 必ず改行する字は、1 行に入るときも改行する
+        assert LB.wrap(f"あい{ch}うえ", 40) == [f"あい{ch}", "うえ"]
+
+
+def test_改行の決まりの検査は_題と下の帯の注記を見ない():
+    ch = LB.BREAK_ALWAYS[0]
+    line = [f"受注を受ける{ch}出荷を指示する"]
+    assert [c for c, _ in LB.judge(line, "body", None)] == ["P10"]
+    assert LB.judge(line, "title", None) == [] and LB.judge(line, "note", None) == []
+    assert LB.wrap(line[0], 40, breaks="") == line
+
+
+def test_文末は_箇条書きと文の升を句点にそろえ_語句には付けない():
+    assert LB.end_maru("出荷を指示する") == "出荷を指示する。"
+    for x in ("済んでいる。", "対象は次のとおり：", "—", "", "よいか？", "決めた（DS-01。）"):
+        assert LB.end_maru(x) == x
+    assert LB.maru_if_sentence("在庫が足りないときは出荷を止める") == "在庫が足りないときは出荷を止める。"
+    assert LB.maru_if_sentence("締めの後は訂正できない（DP-04）") == "締めの後は訂正できない（DP-04）。"
+    for x in ("受注の登録", "AWS 東京", "上げる", "要件にした", "1,200", "—", "情報システム部"):
+        assert LB.maru_if_sentence(x) == x
+
+
+def test_箇条書きは_文字の印でなく段落の箇条書きにし_文末をそろえる(tmp_path):
+    import yaml
+    from pptx.oxml.ns import qn
+    root = tmp_path / "case"
+    (root / "docs").mkdir(parents=True)
+    (root / "docs/points.yaml").write_text(yaml.safe_dump(
+        {"items": [{"id": "PT-01", "text": "受注は画面から登録する"}, {"id": "PT-02", "text": "出荷は倉庫の指示に合わせる。"}]},
+        allow_unicode=True), encoding="utf-8")
+    prs = Presentation(rs.build_template(tmp_path / "t.pptx"))
+    deck = rs.Deck(prs, "DOC-X01", "試しの文書")
+    rs.r_points(deck, root, {"type": "points", "source": "docs/points.yaml", "title": "決めたこと {n} 件", "key": "text"})
+    boxes = [sh for s in prs.slides for sh in s.shapes if sh.name == "箇条書き"]
+    paras = [p for b in boxes for p in b.text_frame.paragraphs if p.text.strip()]
+    assert len(paras) == 2
+    for p in paras:
+        assert p._p.pPr.find(qn("a:buChar")).get("char") == "・"
+        assert int(p._p.pPr.get("marL")) == -int(p._p.pPr.get("indent")) > 0
+        assert not p.text.startswith("・") and "。" in p.text
+    assert [c for s in prs.slides for c, _ in LB.ending_issues(s)] == []
+
+
+def test_文末の漏れの検査は_箇条書きと表の文の升を拾う():
+    prs = Presentation()
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    tb = rs.textbox(s, 0, 0, Inches(4), Inches(1), "受注は画面から登録する", pt=12, name="箇条書き")
+    g = s.shapes.add_table(3, 2, 0, Inches(2), Inches(6), Inches(1))
+    for (i, j), v in {(0, 0): "項目", (0, 1): "決め事", (1, 0): "在庫", (1, 1): "在庫が足りないときは出荷を止める",
+                      (2, 0): "締め", (2, 1): "月末"}.items():
+        g.table.cell(i, j).text = v
+    got = LB.ending_issues(s)
+    assert [t for _, t in got] == ["受注は画面から登録する", "在庫が足りないときは出荷を止める"] and tb is not None
+
+
+def test_1_行だけで入らない表の行は_文の区切りで続きの行に分ける():
+    ws = rs.col_ws(rs.W - 2 * rs.MARGIN, [1, 3], rs.SIZES["table"])
+    row = ["排他", "対象の行を先に取る。" * 60]
+    avail = (rs.TABLE_ROOM - rs.BODY_TOP - rs.HEAD_H) / rs.ROW_SCALE
+    out = rs.split_tall_row(row, ws, rs.SIZES["table"], avail)
+    assert len(out) >= 2 and "".join(r[1] for r in out) == row[1]
+    assert out[1][0] == "排他（続き）" and all(rs.row_height(r, ws, rs.SIZES["table"]) <= avail for r in out)
+    assert rs.split_tall_row(["a", "短い。"], ws, rs.SIZES["table"], avail) == [["a", "短い。"]]

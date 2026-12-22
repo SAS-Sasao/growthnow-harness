@@ -1,7 +1,8 @@
 # インフラ設計書（DOC-I02）のスライドの対応表（オーナー指示 2026-12-20）
 #
 # 章立ては目録の DOC-I02 の parts に合わせる。原本は docs/02-design/07-infra/infra-design.yaml（形は design-docs の schemas.md「インフラ設計」）。
-# 環境の全体像の図は type: environments（tools/infra_docs.py。design を渡すとリージョン・アカウントを箱に足す）。
+# 役割の分け方（オーナー指摘 146）: 方針書（DOC-I01）は「なぜそうするか」、この設計書は「どう作るか」。環境の全体像の図と反映の流れ・
+# 環境の役割は方針書に置き、ここには値（アカウント・リージョン・URL）を置く。
 # 値の全件は Excel の環境一覧（DOC-I11）とパラメータシート（DOC-I12）にある。スライドは章ごとの表を出す
 document:
   id: DOC-I02
@@ -12,28 +13,18 @@ slides:
   - type: chapter
     title: 環境
 
-  - type: environments
-    lead: 環境ごとのリージョンとアカウント、反映の流れを示す。環境の ID と流れはインフラ方針書と同じである。
-    title: "環境の全体像: {n} つの環境"
-    label: 環境の全体像
-    source: docs/01-requirements/04-plan/infra-policy.yaml
-    design: docs/02-design/07-infra/infra-design.yaml
-    detail: DOC-I02 第 1 部（環境一覧）・環境一覧（DOC-I11）
-    source_label: infra-policy.yaml の environments と infra-design.yaml の environments
-
   - type: table
-    lead: 環境ごとのアカウント・リージョン・URL・用途を示す。
+    lead: 環境ごとのアカウント・リージョン・URL を示す。環境の役割と反映の流れはインフラ方針書（DOC-I01）にある。
     title: "環境一覧 {n} つ"
     label: 環境一覧
     source: docs/02-design/07-infra/infra-design.yaml
     path: environments
     columns:
-      - {key: name, label: 環境, width: 1.4}
-      - {key: purpose, label: 用途, width: 2.8}
-      - {key: account, label: アカウント, width: 2.0}
-      - {key: region, label: リージョン, width: 1.6}
-      - {key: url, label: URL, width: 3.0}
-      - {key: deploy_mode, label: デプロイのモード, width: 1.4}
+      - {key: id, label: ID, width: 0.9}
+      - {key: name, label: 環境, width: 1.6}
+      - {key: account, label: アカウント, width: 3.6}
+      - {key: region, label: リージョン, width: 2.2}
+      - {key: url, label: URL, width: 4.0}
     detail: DOC-I02 第 1 部（環境一覧）・環境一覧（DOC-I11）
     source_label: infra-design.yaml の environments
 
@@ -41,9 +32,9 @@ slides:
     title: ネットワークと構成
 
   - type: cloud_overview
-    lead: インフラ方針書のクラウドの構成図に、本番の環境のサブネットのアドレス、通信の許可（ID とポート）、サービスの大きさと台数を重ねて示す。線の名前の ID は次の通信の許可の表の ID である。
-    title: "クラウドの構成図（詳しい版）: {n} の要素"
-    label: クラウドの構成図（詳しい版）
+    lead: 本番の環境を、サブネットのアドレス・通信の許可（ID とポート）・大きさと台数まで決めた図である。
+    title: "構成の設計図: サブネット・通信の許可・大きさ（{n} の要素）"
+    label: 構成の設計図
     source: docs/01-requirements/04-plan/infra-policy.yaml
     design: docs/02-design/07-infra/infra-design.yaml
     detail: DOC-I02 第 2 部（ネットワーク）

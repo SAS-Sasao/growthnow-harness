@@ -291,11 +291,13 @@ def neighbors(m: dict, doc_id: str) -> tuple[list[dict], list[dict]]:
     return prev, nxt
 
 
-def position_text(m: dict, doc_id: str, what: bool = True, names: bool = True, phase: bool = True) -> list[str]:
+def position_text(m: dict, doc_id: str, what: bool = True, names: bool = True, phase: bool = True, lines: bool = True,
+                  group: bool = True) -> list[str]:
     """位置づけの頁の文（3〜6 文）。何を受けて何に渡すか（線を引かないつながりも含む）と、図の読み方。m は詳しい図のモデル。
     what=False は引き継ぐものを省く（スライドは図の高さを空けるため）。
     names=False は 3 つ以上の相手を名前で並べず数で言う（それでも図が入らないスライドのため）。
-    phase=False はフェーズの文を省く（フェーズは図の見出しで分かる。それでも入らないスライドのため）。"""
+    phase=False はフェーズの文を省く（フェーズは図の見出しで分かる。それでも入らないスライドのため）。
+    lines=False は図の線の引き方の文、group=False はまとまりの箱の説明の文を省く（文ごとに改行すると図が下の帯に重なるため。131）。"""
     d = m["docs"].get(doc_id)
     if not d:
         return []
@@ -313,7 +315,8 @@ def position_text(m: dict, doc_id: str, what: bool = True, names: bool = True, p
     out.append(("内容は、" + say(nxt, "へ引き継ぐ。")) if nxt else "この文書の内容を受ける次の成果物は、目録にまだ無い。")
     cm = compact(m)
     box = cm["box_of"].get(doc_id, doc_id)
-    return out + figure_note("この文書", box_label(cm, box) if box != doc_id else "")
+    note = figure_note("この文書", box_label(cm, box) if group and box != doc_id else "")
+    return out + (note if lines else note[:-1])
 
 
 def figure_note(subject: str, group: str = "") -> list[str]:

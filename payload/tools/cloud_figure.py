@@ -1351,13 +1351,18 @@ def build(m: dict, *, W: float, pts: list[float], room: float | None, measure, t
     return best[1]
 
 
+NOTE_LIST_MAX = 4   # 番号を置けなかった線を、名前で並べる上限
+
+
 def slide_notes_of(res: dict, m: dict) -> list[str]:
     """スライドの図の下の注記。図に重ならないよう短く（線の名前の一覧は並べない。次の頁の表にある）。"""
     out = []
     if res["dropped"]:
-        by = {n["id"]: n["name"] for n in m["nodes"]}
-        out.append(("番号を置けなかった線: " if m.get("numbered") else "名前を置けなかった線: ")
-                   + "、".join(f"{f['label'] if m.get('numbered') else f['id']}（{by.get(f['from'])} → {by.get(f['to'])}）" for f in res["dropped"]))
+        if m.get("numbered") and len(res["dropped"]) <= NOTE_LIST_MAX:   # 多いと注記が図に重なるので、数だけにする
+            by = {n["id"]: n["name"] for n in m["nodes"]}
+            out.append("番号を置けなかった線: " + "、".join(f"{f['label']}（{by.get(f['from'])} → {by.get(f['to'])}）" for f in res["dropped"]))
+        else:
+            out.append(f"{'番号' if m.get('numbered') else '名前'}を置けなかった線が {len(res['dropped'])} 本ある。通信の表で確かめる。")
     if res["problems"]["unrouted"]:
         out.append("線を引けなかった流れ: " + "・".join(res["problems"]["unrouted"]))
     if m["guessed"]:
@@ -1679,19 +1684,20 @@ def r_cloud(deck, root, sec, RS=None):
     x, w = RS.MARGIN, RS.W - 2 * RS.MARGIN
     y = RS.BODY_TOP + Inches(0.05)
     leg = legend_text(m)
-    lh = RS.text_h(leg, w, RS.SIZES["note"])
+    size_of = lambda t: RS.text_h(t, w, RS.SIZES["note"], breaks="")  # noqa: E731  （凡例は下の帯の注記と同じく、句読点で改行しない）
+    lh = size_of(leg)
     res = slide_build(m, RS, w, RS.BODY_BOTTOM - lh - Inches(0.1) - y)
     extra = slide_notes_of(res, m)
     if extra:   # 注記が増えた分だけ、図の高さを詰めて作り直す
         note_t = leg + " " + "。".join(extra)
-        lh = RS.text_h(note_t, w, RS.SIZES["note"])
+        lh = size_of(note_t)
         res = slide_build(m, RS, w, RS.BODY_BOTTOM - lh - Inches(0.1) - y)
         extra = slide_notes_of(res, m)
     note_t = " ".join(x_ for x_ in (legend_text(m, res["lay"]["zmerge"]), "。".join(extra)) if x_)
-    lh = RS.text_h(note_t, w, RS.SIZES["note"])   # 作り直しで注記が変わることがあるので、最後の文で測り直す
+    lh = size_of(note_t)   # 作り直しで注記が変わることがあるので、最後の文で測り直す
     lay = res["lay"]
     x0 = x + max(0, (w - int(lay["w"] * 12700)) // 2)
     draw_slide(s, res, m, x0, y, RS)
     if note_t:
         RS.textbox(s, x, min(y + int(lay["h"] * 12700) + Inches(0.08), RS.BODY_BOTTOM - lh), w, lh, note_t, pt=RS.SIZES["note"],
-                   color=RS.MUTED, name="凡例")
+                   color=RS.MUTED, name="凡例", breaks="")

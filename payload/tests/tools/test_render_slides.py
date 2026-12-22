@@ -75,8 +75,9 @@ def _deck_text(path):
     prs = Presentation(str(path))
     titles = [s.shapes.title.text for s in prs.slides if s.shapes.title is not None]
     names = {sh.name for s in prs.slides for sh in s.shapes}
-    texts = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)
-    cells = " ".join(c.text for s in prs.slides for sh in s.shapes if sh.has_table for r in sh.table.rows for c in r.cells)
+    # 文の中の改行（\v。「。」の後などで固定する。131）は除いてつなぐ
+    texts = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame).replace("\v", "")
+    cells = " ".join(c.text for s in prs.slides for sh in s.shapes if sh.has_table for r in sh.table.rows for c in r.cells).replace("\v", "")
     return titles, names, texts, cells
 
 

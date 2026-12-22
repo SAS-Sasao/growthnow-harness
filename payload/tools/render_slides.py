@@ -284,10 +284,10 @@ def label_w(text, pt) -> int:
     return int(Inches(0.2) + Pt(pt) * text_width_em(text) * 1.12)
 
 
-def text_h(text, width_emu, pt, pad=None) -> int:
+def text_h(text, width_emu, pt, pad=None, breaks=None) -> int:
     """全文が収まる高さ（EMU）。字は縮めず「…」で切らず、箱の高さで受ける。"""
     pad = Inches(0.14) if pad is None else pad
-    return int(Pt(pt * 1.3) * est_lines(text, max(int(width_emu), Inches(0.3)), pt) + pad)
+    return int(Pt(pt * 1.3) * est_lines(text, max(int(width_emu), Inches(0.3)), pt, breaks) + pad)
 
 
 # ---------------------------------------------------------------- 描画の部品
@@ -3398,16 +3398,17 @@ def front_pages(deck, root, cat, doc_id, revs):
     m = doc_map.model(cat, REFS.load_inputs(root))
     if doc_id in m["docs"]:
         # 図は全部の文書で同じ 1 枚（まとめた図 doc_map.compact。成果物一覧の図と同じ並び・同じ線）で、違うのは太い枠だけ（オーナー指摘 103）。
-        # 冒頭の文は引き継ぐものまで書き、図が入らなければ文書の名前だけ、相手の数だけ、フェーズの文を省く、の順に短くする。
+        # 冒頭の文は引き継ぐものまで書き、図が入らなければ文書の名前だけ、相手の数だけ、図の線の文、まとまりの箱の文、フェーズの文の順に省く。
         # 図が 1 枚に入らなければ、図の字を DOC_MAP_PTS の順に下げて入れる（2 枚には分けない。オーナーの決定 2026-12-20。下限は
         # style.yaml の size.doc_map.slide_min）。下限でも入らなければ下げきった図を出し、検査が「図が下の帯に重なる」と出す
         # （直し方は目録の map_group で箱をまとめる）。図の下端は表と同じ限り（TABLE_ROOM: 下の帯との間を 0.1in 以上空ける）
         cm = doc_map.compact(m)
         focus = cm["box_of"].get(doc_id, doc_id)
         tag = doc_map.tag_lines(cm, focus, doc_id, 0) and doc_id
-        texts = ["".join(doc_map.position_text(m, doc_id, what=w_, names=n_, phase=p_, lines=l_))
-                 for w_, n_, p_, l_ in ((True, True, True, True), (False, True, True, True), (False, False, True, True),
-                                        (False, False, False, True), (False, False, False, False))]
+        texts = ["".join(doc_map.position_text(m, doc_id, what=w_, names=n_, phase=p_, lines=l_, group=g_))
+                 for w_, n_, p_, l_, g_ in ((True, True, True, True, True), (False, True, True, True, True), (False, False, True, True, True),
+                                            (False, False, True, False, True), (False, False, True, False, False),
+                                            (False, False, False, False, False))]
         sc, lay = doc_map_scale(cm, (W - 2 * MARGIN) / Pt(1), doc_map_room(DOC_MAP_LEAD_LINES))   # 字と配置は目録だけで決める（全部の文書で同じ図）
         text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_, wide=True) + LEAD_GAP + Pt(lay["h"] * sc) <= TABLE_ROOM), texts[-1])
         with with_lead(deck, text, wide=True):   # 位置づけの枚だけ冒頭の文を本文の幅いっぱいに置く（115 の文の幅の上限を当てると図が入らない）
@@ -3419,7 +3420,7 @@ def front_pages(deck, root, cat, doc_id, revs):
 
 
 DOC_MAP_GAPS = (doc_map.V_GAP, 6.0)             # 関連の図の行の間（pt）。縦に入らなければ詰める（真下の矢印の長さが要るので 6pt まで）
-DOC_MAP_LEAD_LINES = 4   # 図の字と配置を決めるときに見込む冒頭の文の行数（文ごとに改行する。入らない文書はフェーズの文・図の線の文を省く。131）
+DOC_MAP_LEAD_LINES = 4   # 図の字と配置を決めるときに見込む冒頭の文の行数（文ごとに改行する。入らない文書は文を省く。131）
 DOC_MAP_MIN_PT = float(((_STYLE.get("size") or {}).get("doc_map") or {}).get("slide_min", MIN_PT))   # 位置づけの図の字の下限
 CLOUD_MIN_PT = float(((_STYLE.get("size") or {}).get("cloud_overview") or {}).get("slide_min", MIN_PT))   # クラウドの構成図の字の下限
 DOC_MAP_PTS = tuple(x / 2 for x in range(int(doc_map.FONT * 2), int(DOC_MAP_MIN_PT * 2) - 1, -1))   # 図の字（pt）。10 → 9.5 → … → 下限
@@ -7147,7 +7148,7 @@ def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) ->
                     iw, ih = _inner(shp)
                     need = 0
                     # 題と下の帯の注記は「。」「、」で必ず改行する決まりの外（描くときと同じ数え方。131）
-                    br = "" if shp.name == "詳細と注記" or (shp.is_placeholder and shp.placeholder_format.idx == 0) else None
+                    br = "" if shp.name in ("詳細と注記", "凡例") or (shp.is_placeholder and shp.placeholder_format.idx == 0) else None
                     for p in shp.text_frame.paragraphs:
                         pt = max([r.font.size.pt for r in p.runs if r.font.size] or [SIZES["body"]])
                         need += Pt(pt * 1.25) * est_lines(p.text or " ", iw, pt, br)

@@ -233,7 +233,8 @@ def break_kind(text: str, b: int, line_cap: float) -> str | None:
 
 
 def judge(lines: list[str], kind: str, line_cap: float | None = None, text: str | None = None) -> list[tuple[str, str]]:
-    """1 つの段落の描いた行（折り返しの順）を見る。kind: body / cell / title。text: 段落の元の文（空白を含む。無ければ行をつなぐ）。
+    """1 つの段落の描いた行（折り返しの順）を見る。kind: body / cell / title / lead / note（下の帯の注記・構成図の凡例）。
+    title と note は P10 を見ない。text: 段落の元の文（空白を含む。無ければ行をつなぐ）。
     返す: [(記号, 文)]。1 行 1 字の縦書き（畳んだ列の名前など）は見ない。"""
     out = []
     lines = [ln.strip() for ln in lines if ln.strip()]
@@ -267,9 +268,6 @@ def judge(lines: list[str], kind: str, line_cap: float | None = None, text: str 
                 out.append(("P8", f"行頭に「{ln[0]}」: 「{lines[k - 1][-6:]}⏎{ln[:8]}」"))
         if zen(ln) > lim:
             out.append(("P9", f"1 行が横に長い（全角 {zen(ln):.0f} 字 > {lim}）: 「{ln[:14]}…{ln[-6:]}」"))
-        rest = sentence_parts(ln, BREAK_ALWAYS)
-        if kind not in ("title", "note") and len(rest) > 1:
-            out.append(("P10", f"句読点の後で改行していない: 「{rest[0][-8:]}▲{rest[1][:8]}」"))
     if len(lines) >= 2 and not lines[-2].rstrip(CLOSE_BR).endswith(("、", "。")):   # 決まりの改行の後は短くてよい
         last = lines[-1]
         if all(ch in PUNCT for ch in last):
@@ -277,6 +275,17 @@ def judge(lines: list[str], kind: str, line_cap: float | None = None, text: str 
         elif len(last) <= 1 or (len(last) <= SHORT_LAST and re.fullmatch(r"[ぁ-ゖー、。）」』]+", last)):
             # 語の切れ端（1 字・送り仮名や助詞だけ）。「会議」「定例」のように 1 つの語が最後の行に来るのはよい
             out.append(("P7", f"最後の行が {len(last)} 字だけ: 「{lines[-2][-8:]}⏎{last}」"))
+    if kind not in ("title", "note"):   # P10: 段落の全体で、必ず改行する所（括弧の外）が行の終わりになっているか
+        bare = lambda x: re.sub(r"\s", "", x)  # noqa: E731
+        ends, n = set(), 0
+        for ln in lines:
+            n += len(bare(ln))
+            ends.add(n)
+        parts, n = sentence_parts(bare("".join(lines)), BREAK_ALWAYS), 0
+        for a, b in zip(parts, parts[1:]):
+            n += len(a)
+            if n not in ends:
+                out.append(("P10", f"句読点の後で改行していない: 「{a[-8:]}▲{b[:8]}」"))
     return out
 
 
@@ -514,7 +523,7 @@ def slide_texts(slide, page) -> list[dict]:
             continue
         if sh.has_text_frame and sh.text_frame.text.strip():
             ph = sh.is_placeholder and sh.placeholder_format.idx == 0
-            kind = "title" if ph else "lead" if sh.name == "冒頭の文" else "note" if sh.name == "詳細と注記" else "body"
+            kind = "title" if ph else "lead" if sh.name == "冒頭の文" else "note" if sh.name in ("詳細と注記", "凡例") else "body"
             shapes.append({"shape": sh.name, "kind": kind, "box": (pt(sh.left), pt(sh.top), pt(sh.width), pt(sh.height)),
                            "paras": _paras(sh.text_frame), "cap": None})
         elif getattr(sh, "has_table", False) and sh.has_table:
@@ -566,8 +575,11 @@ def ending_issues(slide) -> list[tuple[str, str]]:
                             out.append((sh.name, t))
         elif sh.has_text_frame and (sh.name in PROSE_NAMES or (sh.is_placeholder and sh.placeholder_format.idx != 0)):
             for p in sh.text_frame.paragraphs:
-                t = p.text.replace("\v", "").strip()
-                if not t or all(r.font.bold for r in p.runs if r.text.strip()):
+                if not p.text.strip() or all(r.font.bold for r in p.runs if r.text.strip()):
+                    continue
+                main = max((r.font.size or 0 for r in p.runs), default=0)   # 後ろに付けた小さな字の根拠は、文末に数えない
+                t = "".join(r.text for r in p.runs if (r.font.size or 0) >= main).strip()
+                if not t:
                     continue
                 if not _ended(t) and not _ended(re.sub(r"\s*[（(][^（()）]*[）)]$", "", t)):   # 後ろに付けた根拠の ID は除く
                     out.append((sh.name, t))

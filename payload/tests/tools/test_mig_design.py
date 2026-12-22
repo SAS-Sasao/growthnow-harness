@@ -12,6 +12,7 @@ from pathlib import Path
 import design_books as DB
 import diagrams as dg
 import mig_design as MD
+from conftest import graded
 import plan_docs as pd
 import pytest
 import wbs_plan as W
@@ -87,7 +88,7 @@ def test_そろった移行設計は_Z5_が何も言わない():
 def test_原本が無いのは設計に入った後だけ言い_release_spec_ではエラー():
     assert MD.check(None, data(), exists=False) == []
     assert codes(MD.check(None, data(), exists=False, design_started=True), "warn")
-    assert codes(MD.check(None, data(), "spec", exists=False), "error")
+    assert codes(graded(MD.check(None, data(), "spec", exists=False), "spec"), "error")
 
 
 def test_移行計画のデータの行を受け持つまとまりが無ければ言い_知らない_ID_はエラー():

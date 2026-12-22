@@ -841,7 +841,7 @@ def checks(data: dict, release: str | None = None) -> list[tuple[str, str, str]]
     エンティティ・どのエンティティも使わない業務）/ DM3 関連（関連が 1 本も無いエンティティ）。"""
     dm = data.get("data-model") if isinstance(data.get("data-model"), dict) else None
     out: list[tuple[str, str, str]] = []
-    rel_err = "error" if release == "req" else "warn"
+    rel_err = "warn"   # 重さは優先度の表（check_levels）
     if dm is None:
         if release == "req":
             out.append(("error", "DM1", "データモデル（概念）が無い（業務が扱うデータの全体が見えない）"))

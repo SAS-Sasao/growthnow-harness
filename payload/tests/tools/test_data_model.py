@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 import data_model as DM
+from conftest import graded
 import diagrams as dg
 
 BR = {"processes": [{"id": "BP-01", "name": "受注"}, {"id": "BP-02", "name": "請求"}, {"id": "BP-03", "name": "マスタの管理"},
@@ -212,11 +213,11 @@ def test_検査_形と業務とのつながりと関連():
     assert any(c == "DM2" and "作る業務" in m for _, c, m in msgs)       # C の無いイベント
     assert any(c == "DM3" and "CE-003" in m for _, c, m in msgs)        # 関連の無いエンティティ
     assert all(lv == "warn" for lv, c, _ in msgs if c in ("DM2", "DM3"))
-    rel = DM.checks(_data(bad), "req")
+    rel = graded(DM.checks(_data(bad), "req"), "req")
     assert any(lv == "error" and c == "DM2" for lv, c, _ in rel) and any(lv == "error" and "マスター" in m for lv, _, m in rel)
     assert [(lv, c, m.split("「")[0]) for lv, c, m in DM.checks(_data())] == [("warn", "DM2", "業務 BP-04"), ("warn", "DM3", "エンティティ CE-006")]
     assert DM.checks({"business-requirements": BR}) == []
-    assert DM.checks({"business-requirements": BR}, "req")[0][:2] == ("error", "DM1")   # 要件の承認では原本が無いとエラー
+    assert graded(DM.checks({"business-requirements": BR}, "req"), "req")[0][:2] == ("error", "DM1")   # 要件の承認では原本が無いとエラー
 
 
 def test_spec_check_は_DM_と主題領域の_ID_を読み_関連の相手が無いと_Y3(tmp_path):

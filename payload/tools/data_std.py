@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""data_std — データ設計の標準（templates/standards/data.yaml）と、その検査（spec_check の D9〜D15）。
+"""data_std — データ設計の標準（templates/standards/data.yaml）と、その検査（spec_check の D9〜D15・D25）。
 
 オーナー指摘 2026-12-21（設計チームを回す前）:「設計で作成されるエンティティやカラムが明らかに少ない。受注のステータスは何で管理するの？」
 「共通のカラム（作成日時・更新日時・作成者・更新者・作成プログラム・更新プログラム）はどのテーブルでも持つべき」
@@ -9,7 +9,7 @@
 ここで決めること（gen_ddl・design_books・spec_check が同じ読み方をする）:
   - 共通カラム: エンティティには書かず、物理の列（physical_attributes）で全テーブルに足す。DDL・テーブル一覧・テーブル定義書が同じ列を出す
   - 履歴: history.way が「履歴テーブル」なら {table}_history を足す（history_table）。「版の行」は適用開始・終了の列を持つ。「持たない」は理由
-検査（Dn。警告は設計の承認 --release spec ではエラー。形の誤りはいつもエラー）:
+検査（Dn。警告の重さは templates/standards/check-levels.yaml。形の誤りはいつもエラー）:
   D9  共通カラム: エンティティの属性に共通カラムと同じ列がある（二重になる。警告）・外す列に理由が無い・知らない列を外す（エラー）
   D10 履歴の持ち方: history が無い（警告）・way が 3 つのどれでもない・版の行に適用開始と終了の列が無い・持たないに理由が無い（エラー）
   D11 エンティティの名前: 「の」で繋いだ名前・文の形（エラー。tools/naming.py の案を添える）/ 明細の名前がヘッダの名前 + 「明細」でない・
@@ -20,9 +20,10 @@
       写すのが正しいとき〈受注の時点の単価など〉は属性に snapshot: 理由）（警告）
   D14 ER: 主キーが無い・外部キーの先のエンティティか列が無い（エラー）/ どのエンティティとも外部キーでつながらない（警告。理由は standalone）
   D15 規模の目安: 属性（共通カラムを除く）が目安より少ない・業務が使う概念のエンティティより論理のエンティティが少ない（警告。目安の根拠は標準のファイル）
+  D25 時期で変わる値: 税率・単価のような値を持つマスタに適用期間（開始日・終了日）が無い（警告。見る名前は標準の time_varying）
 
 check_refs(repo, rep) は設計の文とデータの突き合わせ（汎用版 0.4.3）: D18 の続き（文に出る表・番号の採り方・CRUD の先送り）・
-  D23 状態の遷移（行き止まり・決定表との語の食い違い）・D24 操作した人の列の参照先。spec_check が check の後に呼ぶ。
+  D23 状態の遷移（行き止まり・送り直しを人が止められない・決定表との語の食い違い）・D24 操作した人の列の参照先。spec_check が check の後に呼ぶ。
 
 data_rows(repo) は要件 → データの落とし込みの行（概念のエンティティ → 論理のエンティティ、業務の状態 → 状態の列）を返す。
 設計チームの「要件が設計の部品のどれに落ちたか」の点検の表（night-design の担当）のデータの側で、D12 も同じ行から出す。
@@ -117,20 +118,6 @@ def entity_kind(e: dict, concepts: dict, areas: dict) -> str:
 
 
 # ---------------------------------------------------------------- 検査
-class _Out:
-    def __init__(self, rep, strict: bool):
-        self.rep, self.strict = rep, strict
-
-    def soft(self, code, where, msg):   # 警告（設計の承認ではエラー）
-        (self.rep.err if self.strict else self.rep.warn)(code, where, msg)
-
-    def err(self, code, where, msg):
-        self.rep.err(code, where, msg)
-
-    def warn(self, code, where, msg):
-        self.rep.warn(code, where, msg)
-
-
 def _norm(name: str) -> str:
     return _s(name).replace("の", "").replace(" ", "")
 
@@ -153,12 +140,12 @@ def _detail_parent(e: dict, by_id: dict) -> dict | None:
 
 
 def check(repo, rep, release: str | None = None, std: dict | None = None) -> None:
-    """spec_check の D9〜D15。repo は spec_check.Repo（entities・r()・rp()・d()・dp()）。"""
+    """spec_check の D9〜D15・D25。repo は spec_check.Repo（entities・r()・rp()・d()・dp()）。"""
     ents = repo.entities
     if not ents:
         return
     std = std or load_standard()
-    out = _Out(rep, release == "spec")
+    out = rep   # 重さは check_levels（優先度の表）が決める
     by_id = {eid: e for eid, e in ents.items()}
     by_name = {_s(e.get("name")): e for e in ents.values()}
     dm = repo.r("data-model.yaml") if hasattr(repo, "r") else {}
@@ -181,7 +168,7 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
         # D9 共通カラム
         dup = [c for c in cols if c in common]
         if dup:
-            out.soft("D9", where, f"{eid}（{nm}）の属性に共通カラムと同じ列 {'・'.join(dup)} がある。共通カラムは生成器が全テーブルに足すので、属性から消す"
+            out.warn("D9", where, f"{eid}（{nm}）の属性に共通カラムと同じ列 {'・'.join(dup)} がある。共通カラムは生成器が全テーブルに足すので、属性から消す"
                                   "（業務の意味が違うなら列の名前を変える。例 受注日時 ordered_at）")
         omit = [_s(x) for x in e.get("common_omit") or []]
         for c in omit:
@@ -198,7 +185,7 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
             need = {"トランザクション": "トランザクションは作った後に直すので、ふつうは履歴テーブル",
                     "マスタ": "マスタは、過去の時点の値を引くなら版の行、直した記録だけ要るなら履歴テーブル"}.get(
                 kind, "トランザクションはふつう履歴テーブル、マスタは版の行か履歴テーブル")
-            out.soft("D10", where, f"{eid}（{nm}）に履歴の持ち方（history: 履歴テーブル・版の行・持たない＋理由）が無い。{need}。"
+            out.warn("D10", where, f"{eid}（{nm}）に履歴の持ち方（history: 履歴テーブル・版の行・持たない＋理由）が無い。{need}。"
                                    "無いと、いつ誰がどう直したかを追えない")
         else:
             way = _s(h.get("way"))
@@ -232,6 +219,8 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
             av = naming.advise(an, terms)
             if av and av[1]:
                 out.warn("D11", where, f"{eid}（{nm}）の属性「{an}」は{av[0]}（案: {av[1]}）")
+        # D25 時期で変わる値を持つマスタの適用期間
+        _check_period(rep, where, e, kind, std)
         # D14 ER（主キー・外部キー）
         if not any(a.get("pk") for a in at):
             out.err("D14", where, f"{eid}（{nm}）に主キー（pk）が無い（ER 図とテーブルの定義が書けない）")
@@ -259,7 +248,7 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
                     break
         for base, members in groups.items():
             if len(members) >= 2:
-                out.soft("D13", where, f"{eid}（{nm}）に番号だけ違う繰り返しの列 {'・'.join(members)} がある（第 1 正規形でない）。"
+                out.warn("D13", where, f"{eid}（{nm}）に番号だけ違う繰り返しの列 {'・'.join(members)} がある（第 1 正規形でない）。"
                                        f"明細のエンティティ（{_norm(nm)}{detail_suffix} など）に分ける")
         # D13 正規化: マスタの属性の写し（推移的な従属）
         for a in at:
@@ -279,7 +268,7 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
                     if x is a or x.get("snapshot"):
                         continue
                     if _s(x.get("name")) in names or _s(x.get("column")) in colnames:
-                        out.soft("D13", where, f"{eid}（{nm}）の属性「{x.get('name')}」は、外部キー「{a.get('name')}」で引ける {tgt.get('id')}（{tn}）の"
+                        out.warn("D13", where, f"{eid}（{nm}）の属性「{x.get('name')}」は、外部キー「{a.get('name')}」で引ける {tgt.get('id')}（{tn}）の"
                                                f"「{bn}」の写し（第 3 正規形でない。推移的な従属）。写さずに引くか、その時点の値を残すなら属性に snapshot: 理由 を書く")
         # D15 規模の目安
         lim = ((std.get("size") or {}).get("min_attributes") or {}).get(kind) if kind else None
@@ -290,9 +279,33 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
     if len(ents) > 1:
         for eid, e in ents.items():
             if eid not in pointed and not _s(e.get("standalone")):
-                out.soft("D14", e.get("_file") or eid, f"{eid}（{_s(e.get('name'))}）がどのエンティティとも外部キーでつながらない（ER 図で孤立する）。"
+                out.warn("D14", e.get("_file") or eid, f"{eid}（{_s(e.get('name'))}）がどのエンティティとも外部キーでつながらない（ER 図で孤立する）。"
                                                        "つながりを足すか、単独で置く理由を standalone に書く")
     _check_coverage(repo, out, ents, by_name, concepts, std)
+
+
+def _check_period(rep, where: str, e: dict, kind: str, std: dict) -> None:
+    """D25: 税率・単価のような時期で変わる値を持つマスタに、適用期間（開始日・終了日）が無い。"""
+    rule = std.get("time_varying") or {}
+    if not rule or kind not in (rule.get("kinds") or []):
+        return
+    types = tuple(_s(t) for t in rule.get("value_types") or [])
+    words = [_s(w) for w in rule.get("name_words") or []]
+    at = attrs(e)
+    values = [_s(a.get("name")) for a in at
+              if any(w in _s(a.get("name")) for w in words) and _s(a.get("type")).lower().startswith(types)
+              and not (a.get("fk") or a.get("snapshot") or a.get("fixed_reason"))]
+    if not values:
+        return
+    h = history_of(e)
+    if _s(h.get("way")) == "版の行" and len(h.get("columns") or []) == 2:
+        return
+    dates = [_s(a.get("name")) for a in at if _s(a.get("type")).lower().startswith(("date", "timestamp"))]
+    if all(any(_s(w) in n for n in dates for w in rule.get(k) or []) for k in ("start_words", "end_words")):
+        return
+    rep.warn("D25", where, f"{e.get('id')}（{_s(e.get('name'))}。{kind}）は時期で変わる値（{'・'.join(values)}）を持つのに、適用期間（開始日と終了日）が無い。"
+                           "版の行（history: {way: 版の行, columns: [適用開始の列, 適用終了の列]}）にするか、適用開始日と適用終了日の属性を足す。"
+                           "改定しない値なら属性に fixed_reason を書く")
 
 
 def _state_values(st) -> tuple[str, list[str], str]:
@@ -413,23 +426,23 @@ def data_rows(repo, ents: dict | None = None) -> list[dict]:
     return rows
 
 
-def _check_coverage(repo, out: _Out, ents: dict, by_name: dict, concepts: dict, std: dict) -> None:
+def _check_coverage(repo, out, ents: dict, by_name: dict, concepts: dict, std: dict) -> None:
     """D12・D15: 要件の原本（概念データモデル・業務の状態）から要るはずのエンティティと状態の列（data_rows と同じ行）。"""
     excluded = _excluded(repo)
     cwhere = repo.dp("crud.yaml") if hasattr(repo, "dp") else "crud.yaml"
     for cid, why in excluded.items():
         if not why:
-            out.soft("D12", cwhere, f"概念のエンティティ {cid} を論理のエンティティにしない理由（concepts_excluded の reason）が無い")
+            out.warn("D12", cwhere, f"概念のエンティティ {cid} を論理のエンティティにしない理由（concepts_excluded の reason）が無い")
     covered = _covered(ents)
     for eid, e in ents.items():
         if concepts and not e.get("concept"):
             guess = concept_by_name(e, concepts)
-            out.soft("D12", e.get("_file") or eid, f"{eid}（{_s(e.get('name'))}）に元の概念のエンティティ（concept: CE-NNN）が無い"
+            out.warn("D12", e.get("_file") or eid, f"{eid}（{_s(e.get('name'))}）に元の概念のエンティティ（concept: CE-NNN）が無い"
                                                    "（要件定義のデータモデル（概念）から何が来たかを追えない）" + (f"。名前の同じ概念のエンティティ: {guess}" if guess else ""))
     rows = data_rows(repo, ents)
     for r in rows:
         if not r["ok"]:
-            out.soft("D12", r["where"], r["msg"])
+            out.warn("D12", r["where"], r["msg"])
     # D15 業務ごと: 業務が使う概念のエンティティ → 論理のエンティティ
     dmw = repo.rp("data-model.yaml") if hasattr(repo, "rp") else "data-model.yaml"
     use: dict[str, set[str]] = {}
@@ -452,7 +465,8 @@ def _check_coverage(repo, out: _Out, ents: dict, by_name: dict, concepts: dict, 
 # - D18 機能のバックエンドの処理・バッチの手順・方式の異常とデータの保護の文に出る「〜の表」「〜の記録」がエンティティに無い /
 #   段の entity がエンティティに無い / 文で「シーケンス」「採番」と書いた番号の属性に numbering（番号の採り方）が無い /
 #   CRUD の注記で表を先送りしている（「この回では置いていない」など）
-# - D23 状態の遷移: 終わりの状態でないのに人が動かす遷移が無い（行き止まり）/ 決定表の then の状態と理由が遷移と合わない
+# - D23 状態の遷移: 終わりの状態でないのに人が動かす遷移が無い（行き止まり）/ システムが送り直しを続けて人が止められない /
+#   決定表の then の状態と理由が遷移と合わない
 # - D24 操作した人の列の参照先（標準の actor の規則）
 NUMBERING_WAYS = ("シーケンス", "採番の表")
 NUMBER_NAME_RE = re.compile(r"(番号|番|ID|Id|No|NO|コード)$")
@@ -462,6 +476,9 @@ _PARTICLES = set("をはがにとでもへやのかたっだなるて、。・�
 GENERIC_TAIL = {"記録", "結果", "情報", "履歴", "一覧", "状態", "番号"}   # 「受付の記録の表」は「受付の記録」で見る
 NOT_NAMES = {"本番", "元", "先", "親", "子", "各", "同じ", "この", "その", "別"}
 DEFER_RE = re.compile(r"この回では置いていない|いまは置かない|今は置かない|詳細設計で足す|後で足す|あとで足す")
+# 限りの無い送り直し（置けるまで再送・送り直し続ける など）と、送り直しの限り（3 回・上限）
+ENDLESS_RE = re.compile(r"まで(再送|送り直|再試行|リトライ)|(再送|送り直し?|再試行|リトライ)(し)?(続け|つづけ)|(何度でも|無制限に?)(再送|送り直|再試行|リトライ)")
+BOUND_RE = re.compile(r"\d+\s*回|上限|回まで")
 NEG_RE = re.compile(r"受けない|できない|せない|しない|拒否|ず[、。]|ない（")
 
 
@@ -570,14 +587,14 @@ def check_refs(repo, rep, release: str | None = None, std: dict | None = None) -
     if not ents:
         return
     std = std or load_standard()
-    out = _Out(rep, release == "spec")
+    out = rep   # 重さは check_levels（優先度の表）が決める
     _check_named(repo, out, ents)
     _check_numbering(repo, out, ents, tuple(_s(w) for w in (std.get("numbering") or {}).get("ways") or NUMBERING_WAYS))
     _check_states(repo, out, ents)
     _check_actors(out, ents, std)
 
 
-def _check_named(repo, out: _Out, ents: dict) -> None:
+def _check_named(repo, out, ents: dict) -> None:
     names = _known_names(ents)
     cdoc = repo.d("crud.yaml") if hasattr(repo, "d") else {}
     cdoc = cdoc if isinstance(cdoc, dict) else {}
@@ -595,7 +612,7 @@ def _check_named(repo, out: _Out, ents: dict) -> None:
     for (x, kind), wheres in seen.items():
         msg = (f"「{x}{kind}」がエンティティに無い（出てくる所: {'・'.join(dict.fromkeys(wheres))}）。"
                "表ならエンティティにして列・キー・一意の制約を決め、CRUD に足す。表でない（文書・ログ）なら言い換えるか、crud.yaml の not_tables に名前と理由を書く")
-        (out.soft if kind == "の表" else out.warn)("D18", paths[(x, kind)], msg)
+        out.warn("D18", paths[(x, kind)], msg)
     # 段の entity
     fdoc = repo.d("functions.yaml") if hasattr(repo, "d") else {}
     fpath = repo.dp("functions.yaml") if hasattr(repo, "dp") else "functions.yaml"
@@ -604,7 +621,7 @@ def _check_named(repo, out: _Out, ents: dict) -> None:
             continue
         for st in f["backend"].get("steps") or []:
             if isinstance(st, dict) and _s(st.get("entity")) and not _entity_by_ref(ents, st.get("entity")):
-                out.soft("D18", fpath, f"{_s(f.get('id'))} のバックエンドの処理の段が使う「{_s(st.get('entity'))}」がエンティティに無い（DDL に表ができない）")
+                out.warn("D18", fpath, f"{_s(f.get('id'))} のバックエンドの処理の段が使う「{_s(st.get('entity'))}」がエンティティに無い（DDL に表ができない）")
     # CRUD の注記の先送り（コメントも読む）
     cpath = repo.dp("crud.yaml") if hasattr(repo, "dp") else ""
     p = getattr(repo, "root", None)
@@ -616,7 +633,7 @@ def _check_named(repo, out: _Out, ents: dict) -> None:
                                                  "詳細設計の後に表を足す段は無い。エンティティにするか、決めるのに要る問合せを起こして未決にする")
 
 
-def _check_numbering(repo, out: _Out, ents: dict, ways: tuple = NUMBERING_WAYS) -> None:
+def _check_numbering(repo, out, ents: dict, ways: tuple = NUMBERING_WAYS) -> None:
     attrs_by_name: dict[str, list[tuple[dict, dict]]] = {}
     for e in ents.values():
         for a in attrs(e):
@@ -651,7 +668,7 @@ def _check_numbering(repo, out: _Out, ents: dict, ways: tuple = NUMBERING_WAYS) 
     for nm, wheres in hits.items():
         e, _a = attrs_by_name[nm][0]
         way = "採番の表" if nm in gapless else "シーケンス"
-        out.soft("D18", paths[nm], f"「{nm}」を文で{way}から取ると書いたが（{'・'.join(dict.fromkeys(wheres))}）、エンティティ {_s(e.get('id'))}（{_s(e.get('name'))}）の属性に"
+        out.warn("D18", paths[nm], f"「{nm}」を文で{way}から取ると書いたが（{'・'.join(dict.fromkeys(wheres))}）、エンティティ {_s(e.get('id'))}（{_s(e.get('name'))}）の属性に"
                                    f"番号の採り方（numbering: {way}）が無い。DDL にシーケンスも採番の表も出ない")
 
 
@@ -665,7 +682,8 @@ def _transitions(e: dict) -> list[dict]:
     return [t for t in (st.get("transitions") or []) if isinstance(t, dict)] if isinstance(st, dict) else []
 
 
-def _check_states(repo, out: _Out, ents: dict) -> None:
+def _check_states(repo, out, ents: dict) -> None:
+    stuck: set[tuple[str, str]] = set()   # 行き止まりと言った状態（送り直しの点検で重ねて言わない）
     for eid, e in ents.items():
         ts = _transitions(e)
         if not ts:
@@ -684,9 +702,11 @@ def _check_states(repo, out: _Out, ents: dict) -> None:
                 continue
             if all(not _person(t.get("by")) for t in os_):
                 to = "・".join(dict.fromkeys(_s(t.get("to")) for t in os_))
-                out.soft("D23", where, f"{eid}（{_s(e.get('name'))}）の状態「{s0}」は終わりの状態でないのに、出る遷移がシステムの {len(os_)} 本（{to}）だけで、"
+                stuck.add((eid, s0))
+                out.warn("D23", where, f"{eid}（{_s(e.get('name'))}）の状態「{s0}」は終わりの状態でないのに、出る遷移がシステムの {len(os_)} 本（{to}）だけで、"
                                        "人が終わらせる（取り消す・打ち切る）遷移が無い。相手の応答が来ないと、この状態に残り続ける。"
                                        "人の遷移（誰が・いつ・理由）を足すか、足さない理由を states.no_manual_end に書く")
+    _check_resend(out, ents, stuck)
     # 決定表の then と遷移
     words: dict[tuple, list[str]] = {}     # (エンティティ, 状態, 移る前, 理由の値) → [決定表 規則]
     wpath: dict[tuple, str] = {}
@@ -709,8 +729,57 @@ def _check_states(repo, out: _Out, ents: dict) -> None:
     for (eid, target, src, v), rules in words.items():
         e = ents[eid]
         nm = next((_s(a.get("name")) for a in attrs(e) if _s(a.get("name")) == target + "理由"), target + "理由")
-        out.warn("D23", wpath[(eid, target, src, v)], f"{'・'.join(dict.fromkeys(rules))} は{_s(e.get('name'))}を「{target}」（{nm} {v}）にするが、{eid} の遷移（{src} → {target}）の"
+        out.warn("D23.決定表", wpath[(eid, target, src, v)], f"{'・'.join(dict.fromkeys(rules))} は{_s(e.get('name'))}を「{target}」（{nm} {v}）にするが、{eid} の遷移（{src} → {target}）の"
                                                       f"いつ（when）に「{v}」が無い（決定表と状態の遷移で語が食い違う。単体テストの仕様は遷移から作るので、ここが抜けるとテストも抜ける）")
+
+
+def _check_resend(out, ents: dict, stuck: set) -> None:
+    """D23: システムが送り直しを続ける状態に、人が止める操作が無い（始まりの状態でも言う）。
+    送り直しを続ける = システムの遷移が同じ状態へ戻る・システムの遷移だけで元の状態へ戻る・遷移の文が限りの無い送り直し。
+    その行き来できる状態のどこからも、人の遷移で外へ出られないものを言う。回数の限り（3 回・上限）が書いてあり、
+    あきらめた先の状態に人の遷移があるものは言わない。"""
+    for eid, e in ents.items():
+        ts = _transitions(e)
+        if not ts:
+            continue
+        st = e["states"]
+        waived = {_s(x.get("state")) for x in st.get("no_manual_end") or [] if isinstance(x, dict) and _s(x.get("reason"))}
+        auto = [t for t in ts if not _person(t.get("by"))]
+
+        def reach(start: str, a: str, b: str) -> set[str]:
+            seen, todo = set(), [start]
+            while todo:
+                cur = todo.pop()
+                for t in auto:
+                    n = _s(t.get(b))
+                    if _s(t.get(a)) == cur and n not in seen and n not in STATE_EDGE:
+                        seen.add(n)
+                        todo.append(n)
+            return seen
+
+        def text(t: dict) -> str:
+            return " ".join(_s(t.get(k)) for k in ("when", "what", "action"))
+
+        said: set[str] = set()
+        for t in auto:
+            s0 = _s(t.get("from"))
+            if s0 in said or s0 in STATE_EDGE or s0 in waived or (eid, s0) in stuck:
+                continue
+            after = reach(s0, "from", "to")
+            if s0 not in after and not ENDLESS_RE.search(text(t)):   # 同じ状態へ戻る道も、限りの無い送り直しの文も無い
+                continue
+            loop = {s0} | (after & reach(s0, "to", "from"))
+            exits = [x for x in ts if _s(x.get("from")) in loop and _s(x.get("to")) not in loop]
+            if any(_person(x.get("by")) for x in exits):
+                continue
+            inside = [x for x in auto if _s(x.get("from")) in loop]
+            if any(BOUND_RE.search(text(x)) for x in inside) and any(
+                    _person(y.get("by")) and _s(y.get("from")) == _s(x.get("to")) for x in exits for y in ts):
+                continue
+            said |= loop
+            out.warn("D23", e.get("_file") or eid, f"{eid}（{_s(e.get('name'))}）の状態「{s0}」はシステムが送り直しを続けるのに、人が止める操作が無い"
+                                                   "（相手が受け取らないと送り続ける）。人の遷移（誰が・いつ・理由。送るのをやめる・取り消す）を足すか、"
+                                                   "足さない理由を states.no_manual_end に書く")
 
 
 def _reason_gaps(when, then, eid, e, ts, states) -> list[tuple]:
@@ -739,10 +808,10 @@ def _rule_pairs(out, where, label, when, then, eid, e, ts, states) -> None:
     for s0 in froms:
         for s1 in tos:
             if s0 != s1 and (s0, s1) not in pairs:
-                out.warn("D23", where, f"{label} は「{s0}」の{_s(e.get('name'))}を「{s1}」にすると読めるが、{eid} の状態の遷移に {s0} → {s1} が無い")
+                out.warn("D23.決定表", where, f"{label} は「{s0}」の{_s(e.get('name'))}を「{s1}」にすると読めるが、{eid} の状態の遷移に {s0} → {s1} が無い")
 
 
-def _check_actors(out: _Out, ents: dict, std: dict) -> None:
+def _check_actors(out, ents: dict, std: dict) -> None:
     rule = std.get("actor_columns") or {}
     if not isinstance(rule, dict):
         return
@@ -773,11 +842,13 @@ def main() -> int:
     ap.add_argument("--root", default=str(HERE))
     ap.add_argument("--release", choices=["spec"])
     a = ap.parse_args()
+    import check_levels
     import spec_check
     rep = spec_check.Report()
     check(spec_check.Repo(pathlib.Path(a.root), rep), rep, a.release)
+    rep.items = check_levels.grade(rep.items, a.release, pathlib.Path(a.root))
     for i in sorted(rep.items, key=lambda x: (x["code"], x["level"] != "error")):
-        print(f"| {'エラー' if i['level'] == 'error' else '警告'} | {i['code']} | {i['where']} | {i['msg']} |")
+        print(f"| { {'error': 'エラー', 'warn': '警告', 'info': '情報'}[i['level']]} | {i['code']} | {i['where']} | {i['msg']} |")
     print(f"data_std: エラー {len(rep.errors)} 件 / 警告 {len(rep.warnings)} 件")
     return 1 if rep.errors else 0
 

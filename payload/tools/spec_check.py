@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """spec_check — 要件・設計・仕様の検査（AI を使わないプログラム）。
 
+警告の重さ（オーナー承認 2026-12-22。tools/check_levels.py）: 下の各検査の「警告」は、番号ごとの優先度
+（templates/standards/check-levels.yaml の高・中・低）で重さが決まる。
+  高 = 作業中は警告・フェーズゲート（--release req / spec）はエラー / 中 = 作業中は警告・フェーズゲートは
+  docs/00-project/check-waivers.yaml に残す理由を書いたものだけ通す / 低 = 情報（止めない）
+  中は、ゲートの記録（docs/00-project/gate-log.yaml。--record-gate）に 2 回残るか、直した後に再び出ると高に格上げする。
+  C3 残す理由の形の誤り / C4 期限切れ / C5 ゲートの記録の形の誤り（エラー）/ C6 ゲートの記録がまだ無い（情報）
+
 見るもの（cc-sier インプリメント設計「エージェントチームとハーネス」の節）:
   R  要件のつながり（§4.5 RFP の行き先・§4.8 業務要件 ⇔ システム要件）
   A  問合せの候補（§4.6 設計に要る項目の欠け・曖昧な言葉）
@@ -12,23 +19,22 @@
      D8 業務ごとの基本設計書の分け方（業務に入らず共通に落ちる機能・画面）/
      データ設計の標準（templates/standards/data.yaml。tools/data_std.py。オーナー指摘 2026-12-21）: D9 共通カラム / D10 履歴の持ち方 /
      D11 エンティティの名前（「の」はエラー・明細の名前）/ D12 網羅（概念のエンティティ・業務の状態 → 状態の列）/
-     D13 正規化（繰り返しの列・マスタの属性の写し）/ D14 ER（主キー・外部キーの先・孤立）/ D15 規模の目安。
-     形の誤りはエラー、ほかは警告（設計の承認 --release spec ではエラー）/
+     D13 正規化（繰り返しの列・マスタの属性の写し）/ D14 ER（主キー・外部キーの先・孤立）/ D15 規模の目安 / D25 時期で変わる値（税率・単価など）を持つマスタの適用期間。
+     形の誤りはエラー、ほかは警告 /
      D16〜D18（オーナー指摘 2026-12-21。tools/func_design.py）: D16 異常とデータの保護（方式設計書のトランザクションの境界・
      排他（楽観ロックか悲観ロックか）・途中で止まったとき・バッチの再開・二重登録の防止）/ D17 画面の入出力（検索条件が
      番号 1 つだけ・日付の範囲が無い・一覧の列・並び順・件数・呼ぶ API）/ D18 業務ごとの機能仕様（言葉の説明）と
      機能ごとのバックエンドの処理（検査 → 業務ルール → 計算 → 更新 → 外部 IF → 返す・トランザクションの範囲・保護の方式）/
      D19〜D21（オーナー指摘 2026-12-21。tools/design_trace.py）: D19 要件が設計の部品に落ちていない / D20 落とし込みが粗い
      （要件の入出力の項目・例外が設計に無い・要件の文を写しただけ）/ D21 機能ごとの実装できるかの点検（型・入力の検査・
-     決定表の中身・エラー・API の要求と応答・権限。API と機能の入力の必須・行数・上限・選べる値の一致は警告のまま）。
+     決定表の中身・エラー・API の要求と応答・権限。API と機能の入力の必須・行数・上限・選べる値の一致は重さが中）。
      D22（2026-12-21 設計の独立レビュー。tools/design_conflicts.py）: 同じ機能を受け持つ機能・バッチ・結合テストの食い違い
      （同じエラーコードで違う状態にする・トランザクションの単位が違う）と、段の排他のやり方が引く DP の決めに無い・「待つ」のに行を取らない・
-     DP が出すエラーのコードなのにその DP を引かない（警告。--release spec ではエラー）
+     DP が出すエラーのコードなのにその DP を引かない（警告）
      汎用版 0.4.3: 削除にした機能要件は置き換え先を見る（D19）・要件の例外は 1 件ずつ語で当てる（D20）
      設計の文とデータ（汎用版 0.4.3。tools/data_std.py の check_refs）: D18 機能の段・バッチの手順・方式の異常とデータの保護に出る
-     「〜の表」（警告。--release spec でエラー）「〜の記録」（警告）がエンティティに無い・段の entity が無い・「シーケンス」「採番」と書いた番号に
-     番号の採り方が無い・CRUD の注記で表を先送りしている / D23 状態の遷移の行き止まり（終わりでない状態から人が動かす遷移が無い。
-     --release spec でエラー）・決定表の then の状態と理由が遷移と合わない（警告）/ D24 操作した人の列が利用者でなく社員などを指し、理由が無い（警告）
+     「〜の表」（警告）「〜の記録」（警告）がエンティティに無い・段の entity が無い・「シーケンス」「採番」と書いた番号に
+     番号の採り方が無い・CRUD の注記で表を先送りしている / D23 状態の遷移の行き止まり・システムが送り直しを続けて人が止められない（終わりでない状態から人が動かす遷移が無い）・決定表の then の状態と理由が遷移と合わない（警告）/ D24 操作した人の列が利用者でなく社員などを指し、理由が無い（警告）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
   TC テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」。設計の原本 functions.yaml がある案件だけ）:
@@ -37,10 +43,10 @@
      TC2 異常系と境界値の抜け（入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限のうち部品に要るもの・
      機能のエラーのコード・データの保護〔DP〕と方式の横断の排他と異常時の戻し。決めそのものの無さは D16・D21 が言う）/
      TC3 実行できる書き方か（前提のデータ・入力の値・「正しく動くこと」の形の期待と合否の基準・データを書く機能の DB の状態の期待・
-     外部 IF の外への送りの期待・単体テストの呼ぶ所）。どれも警告で、設計の承認 --release spec ではエラー。知らない観点の種類はエラー（TC2）
+     外部 IF の外への送りの期待・単体テストの呼ぶ所）。どれも警告。知らない観点の種類はエラー（TC2）
      TC4 回答待ちのテスト（期待値が回答待ちなのに pending が無い・pending の問合せが無いか回答済み・回答待ちの一覧）/
      TC5 同じ決定表の規則を引く単体テストどうしの期待する状態の食い違い / TC6 結合テストの期待するエラーが通る機能・API・バッチの
-     errors に無い・バッチだけにある（TC4〜TC6 は警告のまま。汎用版 0.4.3）
+     errors に無い・バッチだけにある（TC4〜TC6 の重さは中か低。汎用版 0.4.3）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
   C  決定の記録（docs/00-project/decisions.yaml）
   B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
@@ -71,32 +77,32 @@
      K4 見積の前提の規模（画面数・機能数など）が画面一覧・機能要件の件数と食い違う・承認の後に増えたときの扱いの文が無い /
      K5 客先向けの文書（見積の原本の客先に出る文・deliverables/ の社内向けでない生成物）に単金が出ている
   H  サブシステム（要件の architecture.yaml の subsystems。tools/subsystems.py）: H1 定義があるのに割り当て（subsystem）の無い機能要件・画面 /
-     H2 定義に無いサブシステムを指す行・定義が無いのに subsystem を持つ行・「共通」とサブシステムの両方を指す行（どれも警告。フェーズゲートの要件の承認 --release req ではエラー）/
-     H3 定義の形（ID の形・重複・空はエラー。名前・範囲・持ち主の欠け・知らない業務・つながりの先は警告。--release req ではエラー）
+     H2 定義に無いサブシステムを指す行・定義が無いのに subsystem を持つ行・「共通」とサブシステムの両方を指す行（どれも警告）/
+     H3 定義の形（ID の形・重複・空はエラー。名前・範囲・持ち主の欠け・知らない業務・つながりの先は警告）
   O  PJ の目標と運営（plan の project_goals・management。tools/pj_manage.py）: O1 PJ の目標と達成基準が無い・目標・達成の基準・測り方の無い行（エラー）、
-     測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告。--release req ではエラー）/
-     O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告。--release req ではエラー）・知らない節の名前（エラー）
+     測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告）/
+     O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告）・知らない節の名前（エラー）
   Z  要件定義チームが作るテストと移行の計画（test-plan・migration-plan。tools/plan_docs.py）。PJ 計画（plan.yaml）がある案件だけ見る:
-     Z1 全体テスト計画が無い・記載事項（templates/checklists/test-plan.yaml）の空き・単体・結合・総合・受入の段の欠け（警告。--release req ではエラー）・
+     Z1 全体テスト計画が無い・記載事項（templates/checklists/test-plan.yaml）の空き・単体・結合・総合・受入の段の欠け（警告）・
      知らない項目・段の名前の無い行（エラー）・品質の目標の数値に根拠も「仮」も無い（警告）/
      Z2 総合テストの観点が要件の原本に無い ID を指す（エラー）・観点の無いシステムの要件・観点の要件・観点・合否の基準の欠け・
-     確かめない理由の無い行（警告。--release req ではエラー）/
-     Z3 移行計画が無い・記載事項（templates/checklists/migration-plan.yaml）の空き・判断の段とその基準の欠け（警告。--release req ではエラー）・
+     確かめない理由の無い行（警告）/
+     Z3 移行計画が無い・記載事項（templates/checklists/migration-plan.yaml）の空き・判断の段とその基準の欠け（警告）・
      切り替えの時刻の前後が逆・知らない項目（エラー）・方式が一括でも段階でもない（警告）
   DM データモデル（概念）（要件の data-model.yaml。tools/data_model.py。オーナー指示 2026-12-20）: DM1 形（ID の形・重複・名前・知らない主題領域・
-     業務はエラー。種類・区分・多重度が決まった語でない・主題領域が無いは警告。--release req ではエラー。--release req で原本が無いとエラー）/
-     DM2 どの業務も使わず根拠の要件も無いエンティティ（警告。--release req ではエラー）・使う業務・作る業務の無いエンティティ・
+     業務はエラー。種類・区分・多重度が決まった語でない・主題領域が無いは警告。--release req で原本が無いとエラー）/
+     DM2 どの業務も使わず根拠の要件も無いエンティティ（警告）・使う業務・作る業務の無いエンティティ・
      どのエンティティも使わない業務（警告）/ DM3 関連が 1 本も無いエンティティ・自分を指す関連（警告）。関連の相手が無いのは Y3（エラー） /
      Z4 品質の目標の中身（案件の記載事項の写しが古いときは、3 つの節が無いことも）: 障害の割合に結合・総合の段の行が無い・上限に % が無い・合格率の目標か最低ラインの % が無い・
-     業務に影響の無い不合格と見なす重要度が無い（警告。--release req ではエラー）・最低ラインが目標より高い・
+     業務に影響の無い不合格と見なす重要度が無い（警告）・最低ラインが目標より高い・
      その重要度が重要度の表に無いか「フェーズゲートを通さない」になっている・非機能の指標が要件の原本に無い ID を指す（エラー）・
      密度・根拠の欠け・標準の非機能の指標（画面の応答・バッチ・稼働率・計画停止・RTO・RPO）の欠け・要件に無い指標・
      総合テストの観点の無い指標（警告）/
-     Z5 移行設計（docs/02-design/08-migration/。tools/mig_design.py）: 原本が無い（ほかの設計の原本があるとき警告。--release spec ではエラー）・
+     Z5 移行設計（docs/02-design/08-migration/。tools/mig_design.py）: 原本が無い（ほかの設計の原本があるとき警告）・
      移行計画のデータの行に ID（MP-NN）が無いか、受け持つ移行のまとまりが無い・まとまりに件数の見込みか抽出・変換・投入・照合のツールが無い・
-     検証か切り戻しが無い・対応表に行き先も対応しない理由も無い行・移行ツールの設計の欠け（警告。--release spec ではエラー）・
+     検証か切り戻しが無い・対応表に行き先も対応しない理由も無い行・移行ツールの設計の欠け（警告）・
      知らない ID（移行計画・エンティティ・属性・まとまり・ルール・コード・ツール）・移行ツールの役割が 4 つのどれでもない（エラー）・
-     全体テスト計画に移行リハーサルの段が無い・移行ツールを通す結合テストのシナリオ（migration）が無い（警告。--release spec ではエラー）・
+     全体テスト計画に移行リハーサルの段が無い・移行ツールを通す結合テストのシナリオ（migration）が無い（警告）・
      方式やリハーサルの回数が移行計画と違う・エンティティの必須の属性に対応表の行が無い・移行リハーサルの終わりの条件に件数・金額が無い（警告）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
@@ -105,11 +111,11 @@
      Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）
   I  インフラ（tools/infra_docs.py。オーナー指示 2026-12-20）: I1 インフラ方針書（要件の infra-policy.yaml）が無い・記載事項
      （templates/checklists/infra-policy.yaml）の空き・セキュリティの観点（認証・権限・暗号・ネットワーク・ログ）の欠け・環境の欄の欠け
-     （警告。フェーズゲートの要件の承認 --release req ではエラー）、方針の行に項目・方針が無い・知らないデプロイのモード・無い環境を指す（エラー）/
-     I2 インフラ設計書（設計の infra-design.yaml）が無い・節が空・行の欄の欠け（警告。設計の承認 --release spec ではエラー）、
-     無い環境を指す・知らないデプロイのモード（エラー）/ I3 方針と設計の環境の食い違い（警告。--release spec ではエラー）、
+     （警告）、方針の行に項目・方針が無い・知らないデプロイのモード・無い環境を指す（エラー）/
+     I2 インフラ設計書（設計の infra-design.yaml）が無い・節が空・行の欄の欠け（警告）、
+     無い環境を指す・知らないデプロイのモード（エラー）/ I3 方針と設計の環境の食い違い（警告）、
      設計の行が当てる構成図の区画・通信の流れ・要素が方針に無い（エラー）/ I4 クラウドの構成図の原本（方針の cloud・components・flows）
-     が無い・提供元が無い（警告。--release req ではエラー）、ID の重なり・知らない区画・無い要素を指す流れ（エラー。tools/cloud_figure.py。
+     が無い・提供元が無い（警告）、ID の重なり・知らない区画・無い要素を指す流れ（エラー。tools/cloud_figure.py。
      オーナー指示 2026-12-21）/ I5 構成図の要素の技術が根拠の方式（AR）の挙げる技術と違う・方式設計か技術スタックのクラウドが構成図の
      提供元と違う（警告）
 
@@ -118,6 +124,7 @@
   python tools/spec_check.py --ready design  # 設計チームの入口: 要件定義が一通りできているか（tools/req_ready.py。足りなければ 1）
   python tools/spec_check.py --release req   # 要件のタグ（req/vN。任意。客先の承認の記録を残したいときに打つ）を打てるか
   python tools/spec_check.py --release spec  # 設計のタグ（spec/vN）を打てるか
+  python tools/spec_check.py --release spec --record-gate spec/v1   # 通ったゲートに残る中の警告を記録する（承認の前にコミット）
   python tools/spec_check.py --json          # hooks 用
 終了コード: エラーが 1 件でもあれば 1。
 """
@@ -137,7 +144,8 @@ import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・�
 import subsystems  # noqa: E402  （サブシステムごとに分けて作るときの割り当て。文書と同じ判定）
 import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）
-import data_std  # noqa: E402  （データ設計の標準。D9〜D15。オーナー指摘 2026-12-21）
+import data_std  # noqa: E402  （データ設計の標準。D9〜D15・D25。オーナー指摘 2026-12-21）
+import check_levels  # noqa: E402  （警告の優先度・残す理由・ゲートの記録と格上げ。オーナー承認 2026-12-22）
 
 ID_RE = re.compile(
     r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
@@ -175,7 +183,8 @@ class Report:
         self.items: list[dict] = []
 
     def add(self, level: str, code: str, where: str, msg: str) -> None:
-        self.items.append({"level": level, "code": code, "where": where, "msg": msg})
+        # 番号の「.名前」は、同じ番号の中で重さの違う出し方（check-levels.yaml の行）
+        self.items.append({"level": level, "code": code.split(".")[0], "rule": code, "where": where, "msg": msg})
 
     def err(self, code, where, msg):
         self.add("error", code, where, msg)
@@ -190,6 +199,10 @@ class Report:
     @property
     def warnings(self):
         return [i for i in self.items if i["level"] == "warn"]
+
+    @property
+    def infos(self):
+        return [i for i in self.items if i["level"] == "info"]
 
 
 def load_yaml(path: pathlib.Path, rep: Report):
@@ -517,7 +530,7 @@ def check_terms(repo: Repo, rep: Report, release: str | None):
     hits = sorted(used & cand)
     if release == "req":
         for tid in hits:
-            rep.err("T2", repo.rp("glossary.yaml"), f"{tid} は候補のまま要件で使われている（確定は人）")
+            rep.warn("T2", repo.rp("glossary.yaml"), f"{tid} は候補のまま要件で使われている（確定は人）")
     elif hits:
         more = "…" if len(hits) > 8 else ""
         rep.warn("T2", repo.rp("glossary.yaml"), f"候補のまま要件で使われている用語が {len(hits)} 件（{', '.join(hits[:8])}{more}）。要件のタグの前に人が確定する")
@@ -672,13 +685,13 @@ def check_screen_details(repo: Repo, rep: Report):
                 rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」のメッセージ {e['message']} が messages に無い")
 
 
-def check_interface_details(repo: Repo, rep: Report, release: str | None = None):
+def check_interface_details(repo: Repo, rep: Report):
     """D5 IF 詳細設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。
-    入出力の項目（fields）は必須（オーナー指摘 2026-12-21「IF 情報足りなくね？」）: 無ければ設計の承認 --release spec ではエラー。"""
+    入出力の項目（fields）は必須（オーナー指摘 2026-12-21「IF 情報足りなくね？」）。"""
     for itf in items_of(repo.d("interfaces.yaml")):
         iid = itf.get("id")
         if not itf.get("fields"):
-            (rep.err if release == "spec" else rep.warn)("D5", repo.dp("interfaces.yaml"), f"{iid} に入出力の項目の対応（fields）が無い（相手の項目・型・桁・必須・こちらの項目）")
+            rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} に入出力の項目の対応（fields）が無い（相手の項目・型・桁・必須・こちらの項目）")
         for f in itf.get("fields") or []:
             if isinstance(f, dict) and not (f.get("to") or f.get("from")):
                 rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} の項目「{f.get('name')}」にこちらの項目（to / from）が無い")
@@ -846,7 +859,7 @@ def check_gherkin(repo: Repo, rep: Report, release: str | None):
             rep.err("G5", rel, f"シナリオ「{name}」が @wip のまま")
     for x in items_of(repo.r("functional-requirements.yaml")) + items_of(repo.r("nonfunctional-requirements.yaml")):
         if x.get("id") not in tagged:
-            (rep.err if release == "spec" else rep.warn)("G3", "specs/features/", f"{x.get('id')} に受け入れのシナリオが無い")
+            rep.warn("G3", "specs/features/", f"{x.get('id')} に受け入れのシナリオが無い")
 
 
 def required_patterns(repo: Repo) -> dict[str, int]:
@@ -873,7 +886,7 @@ def required_patterns(repo: Repo) -> dict[str, int]:
     return need
 
 
-def check_unit_spec(repo: Repo, rep: Report, release: str | None):
+def check_unit_spec(repo: Repo, rep: Report):
     need = required_patterns(repo)
     if not need and not repo.units:
         return
@@ -887,7 +900,7 @@ def check_unit_spec(repo: Repo, rep: Report, release: str | None):
             rep.err("U2", where, f"{ut.get('id')} に期待値が無い")
     for src, n in sorted(need.items()):
         if have.get(src, 0) < n:
-            (rep.err if release == "spec" or repo.units else rep.warn)(
+            (rep.err if repo.units else rep.warn)(
                 "U1", "specs/unit/", f"{src} の単体テストのパターンが足りない（要る {n} / ある {have.get(src, 0)}）")
 
 
@@ -928,7 +941,7 @@ def doc_files(repo: Repo):
         yield "project", "decisions.yaml", DECISIONS, repo.decisions
 
 
-def check_meta(repo: Repo, rep: Report, release: str | None):
+def check_meta(repo: Repo, rep: Report):
     """M1 meta が無い / M2 renders_to が空・目録に無い文書や章 / M3 置き場所が目録と違う。"""
     files = list(doc_files(repo))
     if not files:
@@ -940,8 +953,6 @@ def check_meta(repo: Repo, rep: Report, release: str | None):
     alias = {str(o): d.get("id") for d in repo.catalog.get("documents") or [] for o in d.get("formerly") or []}
     bases = {"req": REQ_DIR, "design": DESIGN_DIR, "project": "docs/00-project"}
     for area, name, rel, doc in files:
-        strict = (release == "req" and area in ("req", "project")) or (release == "spec" and area in ("design", "project"))
-        add = rep.err if strict else rep.warn
         exp = repo.expected_dir(bases[area], name)
         if exp is None:
             rep.warn("M3", rel, f"{name} は目録（{CATALOG}）の layout に無いファイル")
@@ -949,19 +960,19 @@ def check_meta(repo: Repo, rep: Report, release: str | None):
             rep.warn("M3", rel, f"置き場所が目録と違う（{exp}/ に置く）")
         meta = doc.get("meta") if isinstance(doc, dict) else None
         if not isinstance(meta, dict):
-            add("M1", rel, "meta（どの文書の元か）が無い")
+            rep.warn("M1", rel, "meta（どの文書の元か）が無い")
             continue
         targets = as_list(meta.get("renders_to"))
         if not targets:
-            add("M2", rel, "meta.renders_to が空")
+            rep.warn("M2", rel, "meta.renders_to が空")
         for t in targets:
             if isinstance(t, dict) and t.get("doc") in alias:
                 rep.warn("M4", rel, f"前の成果物 ID {t['doc']} を指している（{alias[t['doc']]} に書き換える）")
                 t = {**t, "doc": alias[t["doc"]]}
             if not isinstance(t, dict) or t.get("doc") not in docs:
-                add("M2", rel, f"目録に無い文書を指している: {t}")
+                rep.warn("M2", rel, f"目録に無い文書を指している: {t}")
             elif str(t.get("part")) not in docs[t["doc"]]:
-                add("M2", rel, f"{t['doc']} に章 {t.get('part')} が無い")
+                rep.warn("M2", rel, f"{t['doc']} に章 {t.get('part')} が無い")
 
 
 def check_decisions(repo: Repo, rep: Report):
@@ -1366,7 +1377,7 @@ def check_rate_exposure(repo: "Repo", rep: Report):
                                                            "原本の文を直して作り直す（単金は社内用の見積内訳 DOC-P90 にだけ出す）")
 
 
-def check_estimate_basis(repo: "Repo", rep: Report, release: str | None):
+def check_estimate_basis(repo: "Repo", rep: Report):
     """K2 単金の無い役割 / K3 作業日数の無い作業の種類 / K4 見積の前提の規模と原本の件数の食い違い。
     estimate.yaml に rates・work_days・scope_basis（tools/estimate.py の節）があるときだけ見る。"""
     import estimate   # tools/estimate.py（算出と同じ数え方で見る）
@@ -1458,7 +1469,7 @@ def check_estimate_basis(repo: "Repo", rep: Report, release: str | None):
         u = _s(r.get("unit"))
         held = estimate.num(r.get("count"))
         if u in counted and held is not None and held != counted[u][0]:
-            (rep.err if release == "req" else rep.warn)(
+            rep.warn(
                 "K4", where, f"見積の前提の{u}の数 {held:g} が、{counted[u][1]}の件数 {counted[u][0]} と食い違う（estimate.py sizes --update で数え直す）")
         if r.get("override") is not None and empty(r.get("reason")):
             rep.warn("K4", where, f"見積の前提の{u}の数を手で上書きしている（{r.get('override')}）が、理由（reason）が無い")
@@ -1512,8 +1523,8 @@ def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
 
 def check_plan_docs(repo: "Repo", rep: Report, release: str | None):
     """Z1・Z2 全体テスト計画と総合テストの観点 / Z3 移行計画 / Z4 品質の目標 / Z5 移行設計（tools/plan_docs.py の check）。
-    PJ 計画（plan.yaml）が無い案件（要件定義の前の段）は見ない。原本が無ければ警告（--release req ではエラー）。
-    移行設計（設計の原本）が無いのは、ほかの設計の原本があるときだけ警告（--release spec ではエラー）。"""
+    PJ 計画（plan.yaml）が無い案件（要件定義の前の段）は見ない。原本が無ければ警告。
+    移行設計（設計の原本）が無いのは、ほかの設計の原本があるときだけ警告。"""
     import plan_docs
     plan = repo.r("plan.yaml")
     if not isinstance(plan, dict) or not plan:
@@ -1611,9 +1622,9 @@ SCREEN_TYPES = req_model.SCREEN_TYPES + tuple(req_model.OLD_TYPES)   # 「一覧
 SCREEN_DEVICES = ("PC", "スマートフォン", "タブレット")
 
 
-def check_screens(repo: "Repo", rep: Report, release: str | None):
+def check_screens(repo: "Repo", rep: Report):
     """V1 想定の画面（functional-requirements の screens）が原本に無い機能・人・業務・遷移先を指す（エラー）/
-    V2 人が画面で使う機能がどの画面にも無い・screens が無い（警告。--release req では screens が無いとエラー）/
+    V2 人が画面で使う機能がどの画面にも無い・screens が無い（警告）/
     V3 種類「画面」の機能要件が残っている・共通の画面の点検表の画面が無い（警告。オーナー指摘 2026-12-20）。"""
     where = repo.rp("functional-requirements.yaml")
     doc = repo.r("functional-requirements.yaml")
@@ -1629,7 +1640,7 @@ def check_screens(repo: "Repo", rep: Report, release: str | None):
         rep.warn("V3", where, f"機能要件 {mv['fn']}「{mv['name']}」の種類が「画面」。画面は画面一覧（screens）に一本化した。案: {mv['proposal']}")
     if not screens:
         msg = "想定の画面一覧（screens）が無い（システム要件で何がどう作られるかが見えない）"
-        (rep.err if release == "req" else rep.warn)("V2", where, msg)
+        rep.warn("V2", where, msg)
         return
     on_screen: set[str] = set()
     seen: set[str] = set()
@@ -1731,7 +1742,7 @@ def field_of(row: dict, path: str):
     return cur
 
 
-def check_lists(repo: Repo, rep: Report, release: str | None):
+def check_lists(repo: Repo, rep: Report):
     """L1 原本の YAML の値が、docs/lists.yaml の一覧に無い。"""
     p = repo.root / "docs/lists.yaml"
     if not p.exists():
@@ -1770,9 +1781,8 @@ def check_lists(repo: Repo, rep: Report, release: str | None):
                     continue
                 if str(v) not in lists[c["list"]]:
                     bad.setdefault(str(v), []).append(str(row.get("id") or row.get("wbs") or row.get("task") or "?"))
-            strict = release == "req" and rel.startswith(REQ_DIR) or release == "spec" and rel.startswith(DESIGN_DIR)
             for v, ids in bad.items():
-                (rep.err if strict else rep.warn)(
+                rep.warn(
                     "L1", rel, f"{c.get('field')} の値「{v}」が一覧 {c['list']} に無い（{', '.join(ids[:5])}"
                                f"{' ほか' if len(ids) > 5 else ''}）。docs/lists.yaml に足すか、値を直す")
 
@@ -1783,21 +1793,21 @@ def check_forms(repo: Repo, rep: Report):
         rep.warn("X1", where, msg)
 
 
-def check_subsystems(repo: "Repo", rep: Report, release: str | None):
-    """H1・H2・H3（tools/subsystems.py の check）。"gate" はフェーズゲートの要件の承認（--release req）でエラー。"""
+def check_subsystems(repo: "Repo", rep: Report):
+    """H1・H2・H3（tools/subsystems.py の check）。"error" のほかは警告（重さは優先度の表）。"""
     names = [*subsystems.ROW_KEYS]
     req = {n: repo.r(n) for n in names}
     paths = {n: repo.rp(n) for n in names}
     br = repo.r("business-requirements.yaml")
     bps = {_s(b.get("id")) for b in (br.get("processes") or [] if isinstance(br, dict) else []) if isinstance(b, dict)}
     for level, code, where, msg in subsystems.check(req, paths, bps):
-        if level == "error" or (level == "gate" and release == "req"):
+        if level == "error":
             rep.err(code, where, msg)
-        else:
-            rep.warn(code, where, msg)
+        else:   # "warn" は短い名前の長さだけ（重さの低い行）
+            rep.warn("H3.短名" if level == "warn" and code == "H3" else code, where, msg)
 
 
-def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
+def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None) -> Report:
     rep = Report()
     repo = Repo(root, rep)
     check_refs(repo, rep)
@@ -1805,7 +1815,7 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_inquiry_candidates(repo, rep)
     check_terms(repo, rep, release)
     naming.check(repo, rep)
-    check_meta(repo, rep, release)
+    check_meta(repo, rep)
     check_decisions(repo, rep)
     check_backrefs(repo, rep)
     check_forms(repo, rep)
@@ -1816,24 +1826,24 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_states(repo, rep)
     check_labels(repo, rep)
     check_costs(repo, rep, release)
-    check_estimate_basis(repo, rep, release)
+    check_estimate_basis(repo, rep)
     check_rate_exposure(repo, rep)
     check_master_schedule(repo, rep)
     check_pj_manage(repo, rep, release)
     check_plan_docs(repo, rep, release)
     check_infra(repo, rep, release)
     check_wbs(repo, rep)
-    check_screens(repo, rep, release)
-    check_subsystems(repo, rep, release)
+    check_screens(repo, rep)
+    check_subsystems(repo, rep)
     check_data_model(repo, rep, release)
-    check_lists(repo, rep, release)
+    check_lists(repo, rep)
     if release == "req":
         check_release_req(repo, rep)
     if release == "spec":
         check_release_spec_inquiries(repo, rep)
     check_design(repo, rep)
     check_screen_details(repo, rep)
-    check_interface_details(repo, rep, release)
+    check_interface_details(repo, rep)
     check_integration_tests(repo, rep)
     check_function_details(repo, rep)
     check_business_groups(repo, rep)
@@ -1843,10 +1853,11 @@ def run(root: pathlib.Path, release: str | None, build: bool) -> Report:
     check_design_trace(repo, rep, release)
     check_design_conflicts(repo, rep, release)
     check_gherkin(repo, rep, release)
-    check_unit_spec(repo, rep, release)
+    check_unit_spec(repo, rep)
     check_test_trace(repo, rep, release)
     if build:
         check_unit_tests(repo, rep)
+    rep.items = check_levels.grade(rep.items, release, root, gate_name)   # 警告の重さはここで決める
     return rep
 
 
@@ -1857,23 +1868,36 @@ def main() -> int:
     ap.add_argument("--build", action="store_true", help="単体テストと単体テスト仕様の対応も見る")
     ap.add_argument("--ready", choices=["design"], help="設計チームの入口で、要件定義が一通りできているかを確かめる（tools/req_ready.py）")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--gate-name", help="いま確かめているフェーズゲートの名前（req/vN・spec/vN）。このゲートの記録は格上げに数えない")
+    ap.add_argument("--record-gate", metavar="NAME", help="--release と一緒に使う。エラーが 0 件なら、残った中の警告を "
+                                                          "docs/00-project/gate-log.yaml に NAME のゲートとして記録する")
     a = ap.parse_args()
+    if a.record_gate and not a.release:
+        ap.error("--record-gate は --release req か spec と一緒に使う")
+    name = a.record_gate or a.gate_name
+    if name and a.release and not (check_levels.GATE_NAME_RE.fullmatch(name) and name.startswith(a.release + "/")):
+        ap.error(f"ゲートの名前は {a.release}/vN の形にする（{name}）")
     if a.ready:
         import req_ready
         res = req_ready.check(pathlib.Path(a.root))
         print(json.dumps(res, ensure_ascii=False, indent=1) if a.json else req_ready.to_markdown(res))
         return 0 if res["ready"] else 1
-    rep = run(pathlib.Path(a.root), a.release, a.build)
+    rep = run(pathlib.Path(a.root), a.release, a.build, name)
+    if a.record_gate:   # いま記録するので「記録がまだ無い」は言わない
+        rep.items = [i for i in rep.items if i["code"] != "C6"]
     if a.json:
-        print(json.dumps({"errors": rep.errors, "warnings": rep.warnings}, ensure_ascii=False))
+        print(json.dumps({"errors": rep.errors, "warnings": rep.warnings, "infos": rep.infos}, ensure_ascii=False))
     else:
         if rep.items:
-            print("| 重さ | 検査 | 場所 | 中身 |\n|---|---|---|---|")
-            for i in sorted(rep.items, key=lambda x: (x["level"] != "error", x["code"])):
-                lv = "エラー" if i["level"] == "error" else "警告"
-                print(f"| {lv} | {i['code']} | {i['where']} | {i['msg']} |")
+            order = {"error": 0, "warn": 1, "info": 2}
+            label = {"error": "エラー", "warn": "警告", "info": "情報"}
+            print("| 重さ | 検査 | 優先度 | 場所 | 中身 |\n|---|---|---|---|---|")
+            for i in sorted(rep.items, key=lambda x: (order[x["level"]], x["code"])):
+                print(f"| {label[i['level']]} | {i['code']} | {i.get('priority') or '—'} | {i['where']} | {i['msg']} |")
             print()
-        print(f"spec-check: エラー {len(rep.errors)} 件 / 警告 {len(rep.warnings)} 件")
+        print(f"spec-check: エラー {len(rep.errors)} 件 / 警告 {len(rep.warnings)} 件 / 情報 {len(rep.infos)} 件")
+    if a.record_gate and not rep.errors:
+        print(check_levels.record_gate(pathlib.Path(a.root), a.release, a.record_gate, rep.items), file=sys.stderr)
     return 1 if rep.errors else 0
 
 

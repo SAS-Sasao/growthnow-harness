@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-4-8-の詳細">0.4.8 の詳細</a></li>
 <li><a href="#s-0-4-7-の詳細">0.4.7 の詳細</a></li>
 <li><a href="#s-0-4-6-の詳細">0.4.6 の詳細</a></li>
 <li><a href="#s-0-4-4-の詳細">0.4.4 の詳細</a></li>
@@ -213,6 +214,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.4.8</td>
+<td data-label="日付">2026-12-22</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">検査の警告を優先度（高・中・低）に分け、フェーズゲートでの扱いを 1 つの表にした。中は「残す理由」を書いたものだけ通し、2 回のゲートに残るか直した後に再び出ると高に格上げする。税率・単価のように時期で変わる値を持つマスタの適用期間の検査（D25）と、システムが送り直しを続ける状態に人が止める操作が無い検査（D23）を足した（下の「0.4.8 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.4.7</td>
 <td data-label="日付">2026-12-22</td>
@@ -306,6 +313,23 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-4-8-の詳細">0.4.8 の詳細</h2>
+<p>警告は件数が多く、どれを直すべきかが出力から分からなかった。承認の検査でエラーにするかは、道具ごとの <code class="nw">release</code> の分岐で決めていて、番号どうしで揃っていなかった。</p>
+<ul>
+<li>重さは <code>templates/standards/check-levels.yaml</code> の表で決める（<code class="nw">tools/check_levels.py</code>）。道具の中の <code class="nw">release</code> の分岐は無くした。決まりは<a href="./harness-design.html">ハーネスの設計</a>の 10.1</li>
+<li><strong>前と重さが変わるもの</strong><ul>
+<li>これまで承認の検査でも警告だったもので、高として止まる: 要件の項目の欠け（A1）・機能一覧の抜け（D1）・画面と IF の行き先や詳細の欠け（D3・D4）・処理の欠け（D7）・操作した人の列（D24）・「〜の記録」とだけ書いて表が無い（D18）・システムが送り直しを続けて人が止められない（D23）・適用期間（D25）など</li>
+<li>同じく中として、残す理由が無ければ止まる: 曖昧な言葉（A2）・作る機能の無いエンティティ（D2）・画面の入出力（D17）・要件の落とし込みの粗さ（D20）・見積の根拠（K1・K3）・業務の流れ（P2）・画面と機能の抜け（V3・V4）・WBS（W2・W6）など</li>
+<li>要件の段の警告は、設計の承認（<code class="nw">--release spec</code>）でも止まる</li>
+<li>低の警告は「情報」になり、件数を分けて出す（<code>spec-check: エラー N 件 / 警告 N 件 / 情報 N 件</code>）</li>
+</ul>
+</li>
+<li><strong>残す理由</strong>: <code>docs/00-project/check-waivers.yaml</code>。既にある案件には雛形が配られないので、要るときに作る</li>
+<li><strong>ゲートの記録</strong>: <code>spec_check.py --release … --record-gate</code> が <code>docs/00-project/gate-log.yaml</code> に足す。workflow の <code class="nw">req-release</code>・<code class="nw">spec-release</code> は <code class="nw">--gate-name</code> を渡す</li>
+<li><strong>適用期間（D25）</strong>: 見る名前は <code>templates/standards/data.yaml</code> の <code class="nw">time_varying</code>（税率・料率・単価・レート）。改定しない値は属性に <code class="nw">fixed_reason</code> を書く</li>
+<li>手順の頁（<a href="./guide-design.html">設計</a>・<a href="./guide-req.html">要件定義</a>・<a href="./runbook.html">回し方</a>・<a href="./guide-ops.html">運用</a>）に、承認の検査の直し方と残す理由の書き方を足した</li>
+<li><strong>確かめていないこと</strong>: workflow の <code class="nw">req-release</code>・<code class="nw">spec-release</code> は GitHub の上で動かしていない</li>
+</ul>
 <h2 id="s-0-4-7-の詳細">0.4.7 の詳細</h2>
 <p>これまでは担当の多くが <code class="nw">inherit</code> で、統括を opus で回すと全部の担当が opus になっていた（試しの設計チームは初回も改訂も全部 opus）。</p>
 <ul>

@@ -150,7 +150,7 @@ def test_D11_の_で繋いだテーブル名は止め_明細はヘッダの名�
     (tmp_path / "b").mkdir()
     root = _root(tmp_path / "b", [_swap(ORDER, name="受注ヘッダ"), _swap(LINE, name="受注行"), CUSTOMER, ITEM, PRICE])
     d11 = [i for i in _d(root) if i["code"] == "D11"]
-    assert [i["level"] for i in d11] == ["warn"] and "案: 受注明細" in d11[0]["msg"]   # ヘッダが「受注ヘッダ」でも明細は「受注明細」
+    assert [i["level"] for i in d11] == ["info"] and "案: 受注明細" in d11[0]["msg"]   # ヘッダが「受注ヘッダ」でも明細は「受注明細」
     assert DS._detail_parent(PRICE, {e["id"]: e for e in GOOD}) is None             # 2 つのマスタを結ぶ表は明細でない
 
 
@@ -198,12 +198,12 @@ def test_D14_主キー_外部キーの先_孤立(tmp_path):
     assert ok == []
 
 
-def test_D15_属性の少ないトランザクションは仮の目安で警告(tmp_path):
+def test_D15_属性の少ないトランザクションは仮の目安で情報(tmp_path):
     ship = {"id": "EN-007", "name": "出荷実績", "table": "shipments", "kind": "トランザクション", "history": {"way": "履歴テーブル"},
             "attributes": [{"name": "受注番号", "column": "order_no", "type": "string(20)", "pk": True, "fk": "EN-001.order_no"},
                            {"name": "出荷日", "column": "ship_date", "type": "date", "required": True}]}
     d15 = [i for i in _d(_root(tmp_path, GOOD + [ship])) if i["code"] == "D15"]
-    assert len(d15) == 1 and d15[0]["level"] == "warn" and "2 個" in d15[0]["msg"] and "仮。" in d15[0]["msg"]
+    assert len(d15) == 1 and d15[0]["level"] == "info" and "2 個" in d15[0]["msg"] and "仮。" in d15[0]["msg"]
 
 
 def test_ER_図は論理も物理も描け_物理の表と定義書に共通の列と履歴テーブルが出る(tmp_path):
@@ -245,3 +245,42 @@ def test_data_rows_は要件からデータへの落とし込みの行を返し_
     rep = spec_check.Report()
     DS.check(repo, rep)
     assert {i["msg"] for i in rep.items if i["code"] == "D12"} >= {r["msg"] for r in bad.values()}
+
+
+# ---------------------------------------------------------------- D25 時期で変わる値の適用期間（オーナー承認 2026-12-22）
+TAX = {"id": "EN-009", "name": "税区分", "table": "tax_classes", "kind": "コード", "history": {"way": "持たない", "reason": "行は直さない"},
+       "standalone": "試し", "attributes": [{"name": "税区分コード", "column": "tax_code", "type": "string(4)", "pk": True},
+                                          {"name": "税率", "column": "tax_rate", "type": "decimal(4,1)", "required": True}]}
+
+
+def _d25(tmp_path, e, release=None):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    rep = spec_check.run(_root(tmp_path, GOOD + [e]), release, False)
+    return [i for i in rep.items if i["code"] == "D25" and i["where"].endswith("EN-009.yaml")]   # 雛形の商品の標準単価は別に出る
+
+
+def test_D25_税率を持つマスタに適用期間が無いと設計の承認で止める(tmp_path):
+    got = _d25(tmp_path / "a", TAX)
+    assert len(got) == 1 and got[0]["level"] == "warn" and "税率" in got[0]["msg"] and "適用期間" in got[0]["msg"]
+    assert _d25(tmp_path / "b", TAX, "spec")[0]["level"] == "error"
+
+
+def test_D25_版の行_開始日と終了日_改定しない理由があれば言わない(tmp_path):
+    ver = _swap(TAX, history={"way": "版の行", "columns": ["valid_from", "valid_to"]},
+                attributes=TAX["attributes"] + [{"name": "適用開始日", "column": "valid_from", "type": "date", "pk": True},
+                                                {"name": "適用終了日", "column": "valid_to", "type": "date"}])
+    assert _d25(tmp_path / "a", ver) == []
+    dated = _swap(TAX, attributes=TAX["attributes"] + [{"name": "適用開始日", "column": "valid_from", "type": "date"},
+                                                       {"name": "適用終了日", "column": "valid_to", "type": "date"}])
+    assert _d25(tmp_path / "b", dated) == []
+    one = _swap(TAX, attributes=TAX["attributes"] + [{"name": "適用開始日", "column": "valid_from", "type": "date"}])
+    assert len(_d25(tmp_path / "c", one)) == 1                                  # 終了日が無い
+    fixed = _swap(TAX, attributes=[TAX["attributes"][0], {**TAX["attributes"][1], "fixed_reason": "試しで改定しない"}])
+    assert _d25(tmp_path / "d", fixed) == []
+
+
+def test_D25_伝票の写しと取引の単価は見ない(tmp_path):
+    tran = _swap(TAX, kind="トランザクション")
+    assert _d25(tmp_path / "a", tran) == []
+    snap = _swap(TAX, attributes=[TAX["attributes"][0], {**TAX["attributes"][1], "snapshot": "取引の時点の率"}])
+    assert _d25(tmp_path / "b", snap) == []

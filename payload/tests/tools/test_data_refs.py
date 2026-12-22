@@ -8,6 +8,7 @@ import copy
 
 import yaml
 
+import check_levels
 import data_std as DS
 import gen_ddl
 import spec_check
@@ -51,7 +52,7 @@ def _repo(tmp_path, ents=None, funcs=FUNCS, arch=ARCH, crud_text=None, rules=Non
 def _items(tmp_path, release=None, **kw):
     repo, rep, n = _repo(tmp_path, **kw)
     DS.check_refs(repo, rep, release)
-    return [i for i in rep.items[n:]]
+    return check_levels.grade(rep.items[n:], release, repo.root)   # spec_check と同じ表で重さにする
 
 
 def _with(e, **attrs_by_col):
@@ -73,7 +74,7 @@ def test_table_named_in_protection_but_no_entity_is_d18(tmp_path):
     hit = [i for i in items if i["code"] == "D18" and "受付の記録の表" in i["msg"]]
     assert hit and hit[0]["level"] == "error" and "DP-09" in hit[0]["msg"]
     weak = [i for i in items if i["code"] == "D18" and "「受付の記録」" in i["msg"]]
-    assert weak and weak[0]["level"] == "warn" and "FN-001 の段 1" in weak[0]["msg"]
+    assert weak and weak[0]["level"] == "error" and "FN-001 の段 1" in weak[0]["msg"]   # 「〜の記録」とだけ書いて表が無いのも高
     # 設計の承認でなければ警告
     assert all(i["level"] == "warn" for i in _items(tmp_path / "x", release=None) if "受付の記録の表" in i["msg"])
 
@@ -230,7 +231,7 @@ def test_actor_column_pointing_to_employee_needs_a_reason(tmp_path):
                             {"name": "確認者", "column": "checked_by", "type": "string(10)"}]
     items = [i for i in _items(tmp_path, ents=[order] + TD.GOOD[1:] + [user, emp], release="spec") if i["code"] == "D24"]
     assert sorted(i["msg"].split("（")[0] for i in items) == ["EN-001.checked_by", "EN-001.credit_approved_by"]
-    assert all(i["level"] == "warn" for i in items)
+    assert all(i["level"] == "error" for i in items)   # 重さは高: 設計の承認では止める
     order["attributes"][-2]["actor_reason"] = "承認は人事の社員として記録する（利用者を消しても残す）"
     order["attributes"][-1]["fk"] = "EN-007.user_id"
     assert not [i for i in _items(tmp_path / "b", ents=[order] + TD.GOOD[1:] + [user, emp]) if i["code"] == "D24"]
@@ -247,3 +248,38 @@ def test_spec_check_runs_check_refs(tmp_path):
     (root / "docs/02-design/00-architecture/architecture.yaml").write_text(ARCH, encoding="utf-8")
     rep = spec_check.run(root, "spec", False)
     assert [i for i in rep.items if i["code"] == "D18" and "受付の記録の表" in i["msg"]]
+
+
+# ---------------------------------------------------------------- D23 システムが送り直しを続けて人が止められない（オーナー承認 2026-12-22）
+def _resend(tmp_path, transitions, **states):
+    send = {"id": "EN-006", "name": "送信依頼", "table": "send_requests", "concept": "CE-012", "history": {"way": "履歴テーブル"},
+            "standalone": "方式の共通部品", "attributes": [{"name": "依頼番号", "column": "request_no", "type": "string(20)", "pk": True},
+                                                  {"name": "状態", "column": "status", "type": "enum(未送信,送信済み,送信エラー,送信中止)"}],
+            "states": {"field": "状態", "transitions": transitions, **states}}
+    items = _items(tmp_path, ents=TD.GOOD + [send], release="spec")
+    return [i for i in items if i["code"] == "D23" and "送り直し" in i["msg"]]
+
+
+SENT = {"from": "未送信", "to": "送信済み", "by": "システム", "when": "置けた"}
+
+
+def test_始まりの状態でもシステムが送り直し続けて人が止められなければ_D23(tmp_path):
+    loop = [SENT, {"from": "未送信", "to": "未送信", "by": "システム", "when": "置けないときは 5 分おきに送る"}]
+    got = _resend(tmp_path / "a", loop)
+    assert len(got) == 1 and got[0]["level"] == "error" and "「未送信」" in got[0]["msg"]
+    endless = [SENT, {"from": "未送信", "to": "送信済み", "by": "システム", "when": "置けるまで再送し続ける"}]
+    assert len(_resend(tmp_path / "b", endless)) == 1
+    two = [SENT, {"from": "未送信", "to": "送信エラー", "by": "システム", "when": "置けない"},
+           {"from": "送信エラー", "to": "未送信", "by": "システム", "when": "次の回に送る"}]
+    assert len(_resend(tmp_path / "c", two)) == 1
+
+
+def test_人が止める操作_回数の限りと人の後始末_理由があれば言わない(tmp_path):
+    loop = [SENT, {"from": "未送信", "to": "未送信", "by": "システム", "when": "置けないときは送り直す"}]
+    stop = loop + [{"from": "未送信", "to": "送信中止", "by": "SH-01", "when": "送るのをやめる"}]
+    assert _resend(tmp_path / "a", stop) == []
+    bounded = [SENT, {"from": "未送信", "to": "送信エラー", "by": "システム", "when": "5 分おきに 3 回送り直しても置けない"},
+               {"from": "送信エラー", "to": "送信中止", "by": "SH-01", "when": "送らないと決めた"}]
+    assert _resend(tmp_path / "b", bounded) == []
+    reason = [{"state": "未送信", "reason": "相手は社内で、止めずに直す（試し）"}]
+    assert _resend(tmp_path / "c", loop, no_manual_end=reason) == []

@@ -8,6 +8,7 @@ import yaml
 
 import diagrams as dg
 import plan_docs as pd
+from conftest import graded
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -84,7 +85,7 @@ def _cl(kind):
 
 
 def _codes(kind, doc, release=None, data=REQS, exists=True, level=None):
-    out = pd.check(kind, doc, release, _cl(kind), data, exists=exists)
+    out = graded(pd.check(kind, doc, release, _cl(kind), data, exists=exists), release)
     return [(lv, c, m) for lv, c, m in out if level is None or lv == level]
 
 
@@ -138,7 +139,7 @@ def test_品質の目標の_3_つが無いと記載事項の空き_要件の承�
     old = {"items": [x for x in _cl("test")["items"] if not str(x.get("key", "")).startswith("quality.") or x["key"] == "quality.targets"]}
     z = [(lv, m) for lv, c, m in pd.check("test", t, None, old, REQS) if c == "Z4"]   # 案件の記載事項の写しが古いときは Z4 が言う
     assert len([m for _, m in z if "書く所" in m]) == 3 and {lv for lv, _ in z} == {"warn"}
-    assert {lv for lv, c, _ in pd.check("test", t, "req", old, REQS) if c == "Z4"} == {"error"}
+    assert {lv for lv, c, _ in graded(pd.check("test", t, "req", old, REQS), "req") if c == "Z4"} == {"error"}
 
 
 def test_障害の割合は結合と総合の段ごとに百分率の上限を置く():

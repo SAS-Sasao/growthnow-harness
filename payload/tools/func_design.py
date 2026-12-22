@@ -15,15 +15,15 @@
   - 画面の入出力: 画面の詳細（specs/design/{業務}/screens/*.yaml）の search・list・fields の io・events の api / fn
     → 画面詳細設計書（DOC-D23）の「検索条件」「一覧」と、基本設計書の「画面」
 
-spec_check の検査（このモジュールの checks が返す。どれも警告で、設計の承認 --release spec ではエラーになるものを明記）:
+spec_check の検査（このモジュールの checks が返す。警告の重さは templates/standards/check-levels.yaml）:
   D16  異常とデータの保護: 方式設計書に節が無い・点検表（templates/checklists/data-protection.yaml）の項目の欠け
-      （--release spec ではエラー）・排他の方式が楽観ロックでも悲観ロックでもない（エラー）・使う基準（when）が無い・
+      ・排他の方式が楽観ロックでも悲観ロックでもない（エラー）・使う基準（when）が無い・
       楽観ロックを使う機能が更新するエンティティに版の列が無い
   D17 画面の入出力: 検索の画面（検索と一覧・マスタの保守）に検索条件が無い・検索条件が番号 1 つだけ（番号・コードだけ）・
       日付の範囲が無い・一覧の列・並び順・件数（ページ）が無い・画面が呼ぶ API・機能が無い（どれも警告。オーナーの指摘どおり）。
       候補は画面の機能が読むエンティティの属性（日付・ほかのエンティティを指す項目・状態）から出す
   D18 機能仕様とバックエンドの処理: 業務に機能仕様が無い・7 つの項目の欠け / 機能にバックエンドの処理が無い・
-      トランザクションの範囲・保護の方式が無い（更新のある機能）・CRUD と更新の段の食い違い（--release spec ではエラー）/
+      トランザクションの範囲・保護の方式が無い（更新のある機能）・CRUD と更新の段の食い違い /
       知らない段の種類・方式設計書に無い DP・外部 IF 一覧に無い IF（エラー）
 """
 from __future__ import annotations
@@ -227,7 +227,6 @@ def suggest_conditions(m, sc: dict) -> list[str]:
 def checks(m, release: str | None = None, protection_path=None, screens_path=None, standard_path=None) -> list[tuple[str, str, str, str]]:
     """返す: [(level error|warn, code, 原本のパス, 文)]。m は design_books.Model。"""
     out: list[tuple[str, str, str, str]] = []
-    gate = "error" if release == "spec" else "warn"
     fns = m.items("functions")
     if not fns:
         return out
@@ -239,13 +238,13 @@ def checks(m, release: str | None = None, protection_path=None, screens_path=Non
     dps = protections(m)
     dp_ids = {s(x.get("id")): x for x in dps}
     if not dps:
-        out.append((gate, "D16", apath, "方式設計書に異常とデータの保護（data_protection: トランザクションの境界・排他（楽観ロックか悲観ロックか）・"
+        out.append(("warn", "D16", apath, "方式設計書に異常とデータの保護（data_protection: トランザクションの境界・排他（楽観ロックか悲観ロックか）・"
                                        "途中で止まったときの戻し方・バッチの再開・二重登録の防止）が無い"))
     else:
         have = {s(x.get("topic")) for x in dps}
         for t in protection_topics(protection_path):
             if s(t.get("topic")) not in have:
-                out.append((gate, "D16", apath, f"異常とデータの保護に「{s(t.get('topic'))}」の決め事が無い（{s(t.get('why'))}）"))
+                out.append(("warn", "D16", apath, f"異常とデータの保護に「{s(t.get('topic'))}」の決め事が無い（{s(t.get('why'))}）"))
         for x in dps:
             if s(x.get("topic")) == "排他":
                 if s(x.get("method")) not in LOCKS:
@@ -266,7 +265,7 @@ def checks(m, release: str | None = None, protection_path=None, screens_path=Non
         writes = {e for e, o in crud.get(fid, {}).items() if set(o) & set("CUD")}
         b = backend_of(f)
         if not b:
-            out.append((gate, "D18", fpath, f"{fid}（{s(f.get('name'))}）にバックエンドの処理（backend: 入力の検査 → 業務ルール → 計算 → "
+            out.append(("warn", "D18", fpath, f"{fid}（{s(f.get('name'))}）にバックエンドの処理（backend: 入力の検査 → 業務ルール → 計算 → "
                                             "データの更新 → 外部 IF → 結果の返し方と、トランザクションの範囲・保護の方式）が無い"))
             continue
         steps = steps_of(f)
@@ -279,16 +278,16 @@ def checks(m, release: str | None = None, protection_path=None, screens_path=Non
             out.append(("warn", "D18", fpath, f"{fid} のバックエンドの処理に{'・'.join(lack)}の段が無い"))
         upd = {s(x.get("entity")) for x in steps if s(x.get("kind")) == "更新" and s(x.get("entity"))}
         if writes - upd:
-            out.append((gate, "D18", fpath, f"{fid} は CRUD で {'・'.join(sorted(writes - upd))} を作る・更新する・消すが、"
+            out.append(("warn", "D18", fpath, f"{fid} は CRUD で {'・'.join(sorted(writes - upd))} を作る・更新する・消すが、"
                                             "バックエンドの処理に更新の段が無い（どのテーブルをどの順で更新するか）"))
         if crud.get(fid) is not None and upd - set(crud.get(fid, {})):
             out.append(("warn", "D18", fpath, f"{fid} のバックエンドの処理が更新する {'・'.join(sorted(upd - set(crud.get(fid, {}))))} が CRUD マトリックスに無い"))
         if upd or writes:
             if empty(b.get("transaction")):
-                out.append((gate, "D18", fpath, f"{fid} はデータを更新するが、トランザクションの範囲（transaction）が無い"))
+                out.append(("warn", "D18", fpath, f"{fid} はデータを更新するが、トランザクションの範囲（transaction）が無い"))
             prot = [s(x) for x in as_list(b.get("protection"))] + [s(x) for st in steps for x in as_list(st.get("protection"))]
             if not any(s((dp_ids.get(p) or {}).get("topic")) == "排他" for p in prot):
-                out.append((gate, "D18", fpath, f"{fid} はデータを更新するが、方式設計書の排他の決め事（楽観ロック・悲観ロックの DP）を引いていない"))
+                out.append(("warn", "D18", fpath, f"{fid} はデータを更新するが、方式設計書の排他の決め事（楽観ロック・悲観ロックの DP）を引いていない"))
             if set(prot) & optimistic:
                 for en in sorted(upd | writes):
                     e = m.entity(en)
@@ -315,12 +314,12 @@ def checks(m, release: str | None = None, protection_path=None, screens_path=Non
             continue
         sp = spec_of(m, g)
         if not sp:
-            out.append((gate, "D18", spath, f"業務「{g['name']}」に機能仕様（目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・"
+            out.append(("warn", "D18", spath, f"業務「{g['name']}」に機能仕様（目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・"
                                             "他の機能との関わり・例外を言葉で説明する節）が無い"))
             continue
         lack = [n for k, n in SPEC_ITEMS if empty(sp.get(k))]
         if lack:
-            out.append(("warn", "D18", spath, f"業務「{g['name']}」の機能仕様に{'・'.join(lack)}が無い"))
+            out.append(("warn", "D18.仕様", spath, f"業務「{g['name']}」の機能仕様に{'・'.join(lack)}が無い"))
 
     # D17 画面の入出力
     rule = search_rule(screens_path)

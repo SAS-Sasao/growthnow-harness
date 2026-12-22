@@ -12,7 +12,7 @@
 図: V 字（v_model）・移行の全体像（migration）・切り替えのタイムライン（cutover）。HTML は tools/diagrams.py、PowerPoint は図形。
 
 記載事項の網羅は templates/checklists/test-plan.yaml・migration-plan.yaml。各項目の key が原本のどこに書くかを持ち、
-spec_check の Z1（全体テスト計画）・Z3（移行計画）が空の項目を見る（警告。--release req ではエラー）。
+spec_check の Z1（全体テスト計画）・Z3（移行計画）が空の項目を見る（警告）。
 Z2 は総合テストの観点と要件のつながり（観点の無い要件・知らない要件を指す観点）。
 Z4 は品質の目標の中身（障害の割合の段と %・テストの合格率の目標と最低ラインと業務に影響の無い重要度・非機能の指標と要件のつながり）。
 
@@ -636,15 +636,15 @@ QUALITY_PARTS = (("quality.defect_rate", "障害の割合と密度"), ("quality.
                  ("quality.nonfunctional", "非機能の品質"))
 
 
-def check_quality(doc: dict, data: dict | None, soft: str, listed: set | None = None) -> list[tuple[str, str, str]]:
+def check_quality(doc: dict, data: dict | None, listed: set | None = None) -> list[tuple[str, str, str]]:
     """Z4: 品質の目標の中身（障害の割合・テストの合格率・非機能の品質）。節が空かどうかは記載事項（Z1）が見る。
     案件の記載事項の写しが古く、その項目を持たないとき（listed に無いとき）は、空かどうかも Z4 が言う。
-    soft は --release req でエラー、ほかは警告。"""
+    警告の重さは優先度の表（check_levels）。"""
     out: list[tuple[str, str, str]] = []
     q = doc.get("quality") if isinstance(doc.get("quality"), dict) else {}
     for key, lab in QUALITY_PARTS:
         if key not in (listed or set()) and empty(at(doc, key)):
-            out.append((soft, "Z4", f"品質の目標に{lab}が無い。書く所: {key}（形は schemas.md の「全体テスト計画と移行計画」）"))
+            out.append(("warn", "Z4", f"品質の目標に{lab}が無い。書く所: {key}（形は schemas.md の「全体テスト計画と移行計画」）"))
     if not q:
         return out
     have_levels = {_s(lv.get("name")) for lv in _rows(doc.get("levels"))}
@@ -653,13 +653,13 @@ def check_quality(doc: dict, data: dict | None, soft: str, listed: set | None = 
         got = {_s(r.get("level")) for r in rows}
         miss = [lv for lv in RATE_LEVELS if lv in have_levels and lv not in got]
         if miss:
-            out.append((soft, "Z4", f"障害の割合に {'・'.join(miss)} の行が無い（段ごとに上限を置く）"))
+            out.append(("warn", "Z4", f"障害の割合に {'・'.join(miss)} の行が無い（段ごとに上限を置く）"))
         for r in rows:
             lv = _s(r.get("level")) or "?"
             if have_levels and lv not in have_levels:
                 out.append(("warn", "Z4", f"障害の割合の段「{lv}」がテストの段に無い"))
             if pct(r.get("rate")) is None:
-                out.append((soft, "Z4", f"障害の割合（{lv}）の上限に % の数値が無い（例: 5% 以内）"))
+                out.append(("warn", "Z4", f"障害の割合（{lv}）の上限に % の数値が無い（例: 5% 以内）"))
             if empty(r.get("density")):
                 out.append(("warn", "Z4", f"障害の割合（{lv}）に密度の上限（件／機能）が無い"))
             if empty(r.get("basis")) and _s(r.get("status")) != "仮":
@@ -669,13 +669,13 @@ def check_quality(doc: dict, data: dict | None, soft: str, listed: set | None = 
         t, f = pct(pr.get("target")), pct(pr.get("floor"))
         if t is None or f is None:
             lack = [lab for v, lab in ((t, "目標"), (f, "最低ライン")) if v is None]
-            out.append((soft, "Z4", f"テストの合格率に{'と'.join(lack)}の % が無い（例: 目標 100%・最低ライン 95%）"))
+            out.append(("warn", "Z4", f"テストの合格率に{'と'.join(lack)}の % が無い（例: 目標 100%・最低ライン 95%）"))
         elif f > t:
             out.append(("error", "Z4", f"テストの合格率の最低ライン（{f:g}%）が目標（{t:g}%）より高い"))
         ni = _ids(pr.get("no_impact"))
         sev = {_s(r.get("level")): r for r in severity_rows(doc)}
         if not ni:
-            out.append((soft, "Z4", "テストの合格率に、業務に影響の無い不合格と見なす重要度（no_impact）が無い。最低ライン以上の残りの不合格をどう判定するかが決まらない"))
+            out.append(("warn", "Z4", "テストの合格率に、業務に影響の無い不合格と見なす重要度（no_impact）が無い。最低ライン以上の残りの不合格をどう判定するかが決まらない"))
         for lv in ni:
             if sev and lv not in sev:
                 out.append(("error", "Z4", f"業務に影響の無い不合格と見なす重要度「{lv}」が、不具合の管理の重要度の表に無い"))
@@ -716,23 +716,20 @@ def _cutover_key(v) -> tuple | None:
 def check(kind: str, doc, release: str | None = None, checklist: dict | None = None, data: dict | None = None,
           exists: bool = True, design_started: bool = False) -> list[tuple[str, str, str]]:
     """[(level, code, msg)]。kind は test（Z1・Z2・Z4）か migration（Z3）か migdesign（Z5。移行設計）。
-    exists=False は原本が無い（警告。--release req ではエラー。移行設計は設計の原本があるときだけ言い、--release spec でエラー）。"""
+    exists=False は原本が無い（番号は Z1.原本・Z3.原本。移行設計は設計の原本があるか --release spec のときだけ言う）。"""
     k = KINDS[kind]
     if kind == "migdesign":
         out = MD.check(doc, data, release, exists=exists, design_started=design_started)
         if exists and isinstance(doc, dict) and doc:
-            soft = "error" if release == "spec" else "warn"
             for it in (checklist or {}).get("items") or []:
                 if int(it.get("level", 1)) >= 2 and (it.get("key") or it.get("keys")) and not item_filled(doc, it):
                     extra = f"（全行に「{it.get('field_label') or it['field']}」）" if it.get("field") else ""
-                    out.append((soft, MD.CODE, f"移行設計の記載事項「{it.get('chapter', '')} {it['name']}」が空{extra}。書く所: {it.get('key') or '・'.join(it.get('keys'))}"))
+                    out.append(("warn", MD.CODE, f"移行設計の記載事項「{it.get('chapter', '')} {it['name']}」が空{extra}。書く所: {it.get('key') or '・'.join(it.get('keys'))}"))
         return out
     code, title = k["code"], k["title"]
-    strict = release == "req"
-    soft = "error" if strict else "warn"
     out: list[tuple[str, str, str]] = []
     if not exists or not isinstance(doc, dict) or not doc:
-        out.append((soft, code, f"{title}の原本（{k['file']}）が無い。設計に入る前に書く（設計チームの入口の確かめ spec_check --ready design が見る）"))
+        out.append(("warn", f"{code}.原本", f"{title}の原本（{k['file']}）が無い。設計に入る前に書く（設計チームの入口の確かめ spec_check --ready design が見る）"))
         return out
     for key in doc:
         if key not in k["keys"]:
@@ -743,7 +740,7 @@ def check(kind: str, doc, release: str | None = None, checklist: dict | None = N
         if not item_filled(doc, it):
             where = it.get("key") or "・".join(it.get("keys") or [])
             extra = f"（全行に「{it.get('field_label') or it['field']}」）" if it.get("field") else ""
-            out.append((soft, code, f"{title}の記載事項「{it.get('chapter', '')} {it['name']}」が空{extra}。書く所: {where}"))
+            out.append(("warn", code, f"{title}の記載事項「{it.get('chapter', '')} {it['name']}」が空{extra}。書く所: {where}"))
     if kind == "test":
         levels = _rows(doc.get("levels"))
         for i, lv in enumerate(levels, 1):
@@ -752,29 +749,29 @@ def check(kind: str, doc, release: str | None = None, checklist: dict | None = N
         have = {_s(lv.get("name")) for lv in levels}
         miss = [n for n in STD_LEVELS if n not in have]
         if levels and miss:
-            out.append((soft, code, f"テストの段に {'・'.join(miss)} が無い（無くてよい理由があれば、その段の行を置いて scope に書く）"))
+            out.append(("warn", code, f"テストの段に {'・'.join(miss)} が無い（無くてよい理由があれば、その段の行を置いて scope に書く）"))
         for t in _rows(at(doc, "quality.targets")):
             if empty(t.get("basis")) and _s(t.get("status")) != "仮":
                 out.append(("warn", code, f"品質の目標「{_s(t.get('metric')) or '?'}」に根拠（出典）が無い。出典が無ければ status を「仮」にする"))
         listed = {kk for it in (checklist or {}).get("items") or [] for kk in (it.get("keys") or [it.get("key")]) if kk}
-        out += check_quality(doc, data, soft, listed)
+        out += check_quality(doc, data, listed)
         cov = coverage(doc, data)
         for n, i in cov["unknown"]:
             out.append(("error", "Z2", f"総合テストの観点 {n} 件目が、要件の原本に無い {i} を指す"))
         for x in _rows(at(doc, "system_test.not_tested")):
             if empty(x.get("reason")):
-                out.append((soft, "Z2", f"総合テストで確かめない要件 {_s(x.get('req')) or '?'} に理由（reason）が無い"))
+                out.append(("warn", "Z2", f"総合テストで確かめない要件 {_s(x.get('req')) or '?'} に理由（reason）が無い"))
             elif data and req_index(data) and _s(x.get("req")) not in req_index(data):
                 out.append(("error", "Z2", f"総合テストで確かめない要件に、要件の原本に無い {_s(x.get('req'))} がある"))
         for n, v in enumerate(viewpoints(doc), 1):
             lack = [lab for f_, lab in (("req", "要件"), ("viewpoint", "確かめる観点"), ("criteria", "合否の基準")) if empty(v.get(f_))]
             if lack:
-                out.append((soft, "Z2", f"総合テストの観点 {n} 件目に {'・'.join(lack)} が無い"))
+                out.append(("warn", "Z2", f"総合テストの観点 {n} 件目に {'・'.join(lack)} が無い"))
         if viewpoints(doc):
             for kk, nreq, _, miss in cov["kinds"]:
                 if miss:
                     head = "・".join(miss[:8]) + (f" ほか {len(miss) - 8} 件" if len(miss) > 8 else "")
-                    out.append((soft, "Z2", f"総合テストの観点の無い{kk}が {len(miss)} 件（{head}）。観点を足すか、確かめない理由を not_tested に書く"))
+                    out.append(("warn", "Z2", f"総合テストの観点の無い{kk}が {len(miss)} 件（{head}）。観点を足すか、確かめない理由を not_tested に書く"))
     if kind == "migration":
         steps = _rows(at(doc, "cutover.steps"))
         keys = [_cutover_key(s.get("at")) for s in steps]
@@ -782,10 +779,10 @@ def check(kind: str, doc, release: str | None = None, checklist: dict | None = N
             if keys[i] and keys[i - 1] and keys[i] < keys[i - 1]:
                 out.append(("error", code, f"切り替えの手順の時刻が前の段より前になっている（{_s(steps[i].get('at'))}）"))
         if steps and not any(s.get("judge") for s in steps):
-            out.append((soft, code, "切り替えの手順に、続けるか戻すかを判断する段（judge: true）が無い"))
+            out.append(("warn", code, "切り替えの手順に、続けるか戻すかを判断する段（judge: true）が無い"))
         for s in steps:
             if s.get("judge") and empty(s.get("criteria")):
-                out.append((soft, code, f"切り替えの判断の段「{_s(s.get('what'))}」に判断の基準（criteria）が無い"))
+                out.append(("warn", code, f"切り替えの判断の段「{_s(s.get('what'))}」に判断の基準（criteria）が無い"))
         p = doc.get("policy") if isinstance(doc.get("policy"), dict) else {}
         if _s(p.get("approach")) and _s(p.get("approach")) not in ("一括", "段階"):
             out.append(("warn", code, f"移行の方式「{_s(p.get('approach'))}」は 一括・段階 のどちらでもない（どちらかにして、細かい分け方は steps に書く）"))
@@ -834,8 +831,10 @@ def main(argv=None) -> int:
         for kind in ([a.kind] if a.kind else list(KINDS)):
             doc = _load(root, KINDS[kind]["file"])
             res += check(kind, doc or {}, a.release, load_checklist(root, kind), data, exists=doc is not None, design_started=started)
+        import check_levels
+        res = check_levels.grade_results(res, a.release, root)
         for lv, code, msg in res:
-            print(f"{'エラー' if lv == 'error' else '警告'} {code} {msg}")
+            print(f"{ {'error': 'エラー', 'warn': '警告', 'info': '情報'}[lv]} {code} {msg}")
         return 1 if any(lv == "error" for lv, _, _ in res) else 0
     kind = a.kind or "test"
     doc = _load(root, KINDS[kind]["file"]) or {}

@@ -109,7 +109,7 @@ uv run python tools/inquiries.py merge        # リードが INQ を振る
 
 - `uv run python tools/subsystems.py survey` で業務ごとの機能・画面の数と使う人を見る
 - `uv run python tools/subsystems.py suggest` が案を出し、`apply` で原本に書く
-- 検査の H は、割り当て漏れ H1・知らないサブシステム H2・定義の形 H3。ふだんは警告、要件の承認（`--release req`）ではエラー
+- 検査の H は、割り当て漏れ H1・知らないサブシステム H2・定義の形 H3。ふだんは警告。承認の検査（`--release req`）では、H2 は高（直す）、H1・H3 は中（直すか残す理由を書く）
 - `subsystems` の形は req-docs の `schemas.md`「サブシステム」。詳しい手順は `/req-team` の `references/subsystems.md`
 
 </details>
@@ -261,7 +261,7 @@ uv run python tools/wbs_plan.py deps                # 前後関係の破れと�
 1. PM がドラフトの PR を読む。問合せ一覧（`deliverables/10-pm/` の Excel）を顧客に出し、用語の候補を確定する。
 2. 設計に入れるかを確かめる。目録の要件定義の文書の原本がそろい、中身が空でなく、検査のエラーが 0 件であること。通ったら PR をマージする。
 3. 足りないまま設計に入りたいときは、オーナーが「足りないまま進めて」と言う。
-4. 任意: 客先の承認を残すときは、`docs/00-project/revisions.yaml` に `summary`（その版で何を変えたか）と `approved_by`（承認者）を書き、Actions の `req-release` を版の番号を入れて実行する。
+4. 任意: 客先の承認を残すときは、`docs/00-project/revisions.yaml` に `summary`（その版で何を変えたか）と `approved_by`（承認者）を書く。手元で `spec_check.py --release req` のエラーを 0 件にし（高は直す。中は直すか[残す理由](./runbook.md#s-設計を承認して-仕様書を凍結する)を書く）、`--record-gate req/vN` でゲートの記録を足して `main` に入れてから、Actions の `req-release` を版の番号を入れて実行する。
 
 </div>
 
@@ -277,6 +277,7 @@ uv run python tools/wbs_plan.py deps                # 前後関係の破れと�
 ```bash 案件のリポジトリ
 uv run python tools/spec_check.py --ready design  # 設計に入れるか（足りなければ終了コード 1 と足りないもの）
 uv run python tools/spec_check.py --release req   # 任意: 要件のタグを打てるかを手元で見る
+uv run python tools/spec_check.py --release req --record-gate req/v1   # 任意: 通ったらゲートの記録を足す
 gh workflow run req-release -f version=1          # 任意: 承認の記録（タグは workflow だけが打つ）
 gh run list --workflow req-release --limit 1      # 結果を見る
 ```

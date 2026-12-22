@@ -702,13 +702,12 @@ def item_filled(plan: dict, it: dict) -> bool:
 
 def check(plan: dict, release: str | None = None, checklist: dict | None = None) -> list[tuple[str, str, str]]:
     """[(level, code, msg)]。O1 PJ の目標と達成基準 / O2 PJ の運営（記載事項の一覧の空き）。
-    O1: 目標が無い・行に目標・達成の基準・測り方が無いはエラー（いつも）。測る時が無い・観点の欠け・TBD は警告（--release req ではエラー）。
-    O2: 運営の節が無い・記載事項の項目が空は警告（--release req ではエラー）。知らない節の名前はエラー。"""
+    O1: 目標が無い・行に目標・達成の基準・測り方が無いはエラー（いつも）。測る時が無い・観点の欠け・TBD は警告。
+    O2: 運営の節が無い・記載事項の項目が空は警告。知らない節の名前はエラー。"""
     out: list[tuple[str, str, str]] = []
     if not isinstance(plan, dict):
         return out
-    strict = release == "req"
-    soft = "error" if strict else "warn"
+    soft = "warn"   # 重さは優先度の表（check_levels）
     policy, rows = goals_of(plan)
     if not rows:
         out.append(("error", "O1", "PJ の目標と達成基準（project_goals）が無い。納期・範囲・品質・費用の観点ごとに、目標・達成の基準・測り方・測る時を書く"))
@@ -791,9 +790,10 @@ def main(argv=None) -> int:
     p = root / PLAN
     plan = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else {}
     if a.check:
-        res = check(plan or {}, a.release, load_checklist(root))
+        import check_levels
+        res = check_levels.grade_results(check(plan or {}, a.release, load_checklist(root)), a.release, root)
         for lv, code, msg in res:
-            print(f"{'エラー' if lv == 'error' else '警告'} {code} {msg}")
+            print(f"{ {'error': 'エラー', 'warn': '警告', 'info': '情報'}[lv]} {code} {msg}")
         return 1 if any(lv == "error" for lv, _, _ in res) else 0
     print("### PJ の目標と達成基準\n")
     print(_md(goal_parts(plan or {})))

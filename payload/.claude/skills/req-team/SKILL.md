@@ -85,7 +85,7 @@ model: opus
 
 1. `uv run python tools/spec_check.py --ready design` で、要件定義が一通りできているか（目録の要件定義の文書の原本がそろっている・中身が空でない・spec-check のエラーが 0 件。答えの出ていない問合せの一覧）を PM に見せる。足りないものは PR に書く
 2. PM が `deliverables/` の文書（HTML・Word・Excel・PowerPoint。公的な様式・発注元の様式のものを含む）と問合せ一覧の Excel を見る。送るのは PM（AI はメールを送らない）
-3. **要件の承認のタグは任意**: 客先の承認の記録を残したいときだけ、PM が Actions の `req-release` を起動する（`gh workflow run req-release -f version=N`）。**タグは手で打たない**。そのときは `spec_check.py --release req` が通らないと（設計できない粒度の問合せが未回答のまま。仮置きを除く など）タグは打たれない
+3. **要件の承認のタグは任意**: 客先の承認の記録を残したいときだけ、PM が Actions の `req-release` を起動する（`gh workflow run req-release -f version=N`）。**タグは手で打たない**。打つ前に `spec_check.py --release req --record-gate req/vN` でゲートの記録（`docs/00-project/gate-log.yaml`）を足して main にマージする。中の警告を直さずに通すなら `docs/00-project/check-waivers.yaml` に残す理由を書く（重さは `templates/standards/check-levels.yaml`）。そのときは `spec_check.py --release req` が通らないと（設計できない粒度の問合せが未回答のまま。仮置きを除く など）タグは打たれない
 
 ## しないこと
 

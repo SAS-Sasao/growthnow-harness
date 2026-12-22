@@ -183,9 +183,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-7-1-の詳細">0.7.1 の詳細</a></li>
 <li><a href="#s-0-7-0-の詳細">0.7.0 の詳細</a></li>
 <li><a href="#s-0-6-1-の詳細">0.6.1 の詳細</a></li>
 <li><a href="#s-0-6-0-の詳細">0.6.0 の詳細</a></li>
@@ -227,6 +228,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.1</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">0.4.16〜0.7.0 の手引きと記録をそろえた（文書だけの版。下の「0.7.1 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.0</td>
 <td data-label="日付">2026-12-23</td>
@@ -400,6 +407,44 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-19</td>
 <td data-label="PR">#1</td>
 <td data-label="変更の概要"><div class="cw xl">汎用版 0.2.0。作成・同期のコマンド、入口 <code class="cc nw">/pj</code>、技術選定とインフラのチーム、文書の様式</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-0-7-1-の詳細">0.7.1 の詳細</h2>
+<p>文書だけの版である。案件に配る道具・様式・目録は変えていない。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>文書</th>
+<th>変更</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="./backlog.html">後でやること</a></td>
+<td><div class="cw">1 章の状態を 0.7.0 の時点にそろえ、161〜170 を足した</div></td>
+</tr>
+<tr>
+<td><a href="./owner-decisions.html">判断の頁</a></td>
+<td><div class="cw">2026-12-23 の決定（WBS の L5 の切り方・試しの案件の main の枝の保護・インフラの案件の許可）を 6 章に足した</div></td>
+</tr>
+<tr>
+<td><a href="./guide-pj.html">PJ 管理</a></td>
+<td><div class="cw">WBS の初版の案・Excel の取り込み・人ごとの見積の手順を足した</div></td>
+</tr>
+<tr>
+<td><a href="./guide-lead.html">案件リード</a></td>
+<td><div class="cw">守りの限界と、枝の保護の値を書き足した</div></td>
+</tr>
+<tr>
+<td><a href="./guide-ops.html">同期・困ったとき</a></td>
+<td><div class="cw">同期の後の画像の確かめと、<code class="nw">visual_check</code> の <code class="nw">--engine</code> を足した</div></td>
+</tr>
+<tr>
+<td><a href="./guide-migration.html">マイグレーション</a>・<a href="./runbook.html">実行手順書</a>・README・頁の一覧</td>
+<td><div class="cw">「未実装」の記述を 0.7.0 の実装に合わせた</div></td>
 </tr>
 </tbody>
 </table>

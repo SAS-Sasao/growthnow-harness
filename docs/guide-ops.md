@@ -89,6 +89,7 @@
 
 - dry-run の件数と、衝突のファイル
 - 成果物の作り直しは PowerPoint で高さを測らない。作り直されたスライドは、表の重なりを開いて見る
+- 画像で確かめるときは、`visual_check` に `--engine` を必ず付ける。付けないと、手元に Office があれば本物の Office が動く。道具が変わる同期では全部の文書が対象になり、時間がかかる（[後でやることの 169](./backlog.md)）
 - 衝突したファイルは、どちらを残すか。汎用版の版は `.harness/conflicts/` にあり、PR に含まれる
 - 汎用版の版を取り込むなら手で合わせ、`.harness/conflicts/` を消してからマージする
 
@@ -108,6 +109,10 @@ uv run python tools/render.py --office-fit off
 git add -A deliverables
 git commit -m "docs: 同期の後の成果物の作り直し"
 git push
+```
+
+```bash 案件のリポジトリ（同期のブランチで、画像の確かめ）
+uv run python tools/visual_check.py --changed-from origin/main --engine libreoffice
 ```
 
 </details>

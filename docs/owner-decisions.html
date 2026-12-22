@@ -183,7 +183,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html" aria-current="page">決定の一覧</a><div class="toc">
 <ul>
 <li><a href="#s-0-0-4-0-指摘-91-115-で確かめてほしいこと">0. 0.4.0（指摘 91〜115）で確かめてほしいこと</a></li>
@@ -192,6 +192,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-3-仮で決めて進めたこと">3. 仮で決めて進めたこと</a></li>
 <li><a href="#s-4-次の検討">4. 次の検討</a></li>
 <li><a href="#s-5-確かめていないこと">5. 確かめていないこと</a></li>
+<li><a href="#s-6-決まったこと-2026-12-23">6. 決まったこと（2026-12-23）</a></li>
 </ul>
 </div>
 </li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
@@ -211,7 +212,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td>作成日</td>
-<td><div class="cw">2026-12-20（夜）。0 章を 2026-12-21 に足した</div></td>
+<td><div class="cw">2026-12-20（夜）。0 章を 2026-12-21 に、6 章を 2026-12-23 に足した</div></td>
 </tr>
 <tr>
 <td>読む人</td>
@@ -219,7 +220,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>対象</td>
-<td><div class="cw">汎用版 0.4.0（0 章）・0.3.0（1〜5 章）と試しの案件</div></td>
+<td><div class="cw">汎用版 0.4.0（0 章）・0.3.0（1〜5 章）・0.6.0〜0.7.0（6 章）と試しの案件</div></td>
 </tr>
 <tr>
 <td>元にしたもの</td>
@@ -633,6 +634,77 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>障害管理の設計は案だけで、汎用版でも試していない。数字（項目 24・状態 9・区分 10）が運用で多すぎないかも分からない</li>
 <li>共通の画面とテスト・インフラの点検表は、公的な出典と照合していない（2.8〜2.10）</li>
 </ul>
+<h2 id="s-6-決まったこと-2026-12-23">6. 決まったこと（2026-12-23）</h2>
+<h3 id="s-6-1-WBS-の-L5-の切り方">6.1 WBS の L5 の切り方</h3>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>決まり</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>要件定義の文書（番号が R の文書）</td>
+<td><div class="cw">目次の自然な区切りで最大 3 行。区切りが無ければ 1 行。無理に分けない。付録は近い章の行に入れる</div></td>
+</tr>
+<tr>
+<td>設計以降の文書と計画の文書</td>
+<td><div class="cw">1 成果物 1 行</div></td>
+</tr>
+<tr>
+<td>業務・サブシステムでファイルが分かれる文書</td>
+<td><div class="cw">その単位で 1 行（行とファイルが 1 対 1）。単位は目録の定義から取る</div></td>
+</tr>
+<tr>
+<td>人が <code class="nw">plan.yaml</code> で分けるとき</td>
+<td><div class="cw">最大 3 行</div></td>
+</tr>
+<tr>
+<td>日付と状況</td>
+<td><div class="cw">L6 に持つ</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>0.6.1 の <code class="nw">wbs_plan.py from-catalog</code> と検査 W10・W11 に入っている（<a href="./changelog.html">改版の記録</a>の 0.6.1 の詳細）。章の範囲で分けているのは、今は業務要件定義書とシステム要件定義書だけである。</p>
+<h3 id="s-6-2-試しの案件の-main-の枝の保護">6.2 試しの案件の main の枝の保護</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>値</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PR</td>
+<td><div class="cw">必須</div></td>
+</tr>
+<tr>
+<td>承認の数</td>
+<td><div class="cw">0（PR を作るアカウントと承認者が同じで、自分の PR は承認できないため）</div></td>
+</tr>
+<tr>
+<td>必須の検査</td>
+<td><div class="cw"><code class="nw">test</code>・<code class="nw">spec-check</code></div></td>
+</tr>
+<tr>
+<td>管理者</td>
+<td><div class="cw">例外にしない</div></td>
+</tr>
+<tr>
+<td>force push・枝の削除</td>
+<td><div class="cw">禁止</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="nw">visual-check</code> は変わったファイルの経路で絞って回るので、必須の検査にしない（回らない PR がマージできなくなる）。上の表の値は、2026-12-23 に GitHub の設定を読んで確かめた。</p>
+<h3 id="s-6-3-インフラの案件の許可">6.3 インフラの案件の許可</h3>
+<p><code class="nw">git switch -c</code> を足す（main を取り込んだ後に作業のブランチを切る所で、確認の問いを出さないため）。0.6.0 で入れた。</p>
 </main>
 </div>
 <script>

@@ -197,7 +197,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
 </div>
-</li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション（未実装）</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+</li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -465,7 +465,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </div>
 <p>合格は今の head にだけ効く。push が足されたら出し直す。</p>
 <h3 id="s-守りの限界">守りの限界</h3>
-<p>守りはコマンドの文字列で見るので限界がある。担当が <code class="nw">tests/</code> に書いたものは、案件リードが走らせ得る。最後の守りは GitHub の枝の保護である（PR を必須にし、承認を必須にし、管理者も例外にしない）。</p>
+<p>守りはコマンドの文字列で見るので限界がある。ヘッドレスで回すときも同じで、<code class="nw">tools/</code> の道具を通した書き込みや、<code class="nw">--</code> を付けない <code class="nw">git checkout &lt;ファイル&gt;</code> は見分けられない（<a href="./backlog.html">後でやることの 161・162</a>）。担当が <code class="nw">tests/</code> に書いたものは、案件リードが走らせ得る。</p>
+<p>最後の守りは GitHub の枝の保護である。PR を必須にし、必須の検査（<code class="nw">test</code>・<code class="nw">spec-check</code>）を置き、管理者も例外にせず、force push と削除を禁じる。承認は、PR を作るアカウントと別の承認者がいれば必須にする。同じ 1 つのアカウントで回すときは、自分の PR を承認できないので 0 にする（試しの案件の値は<a href="./owner-decisions.html">判断の頁の 6.2</a>）。</p>
 <h2 id="s-チームの構成図">チームの構成図</h2>
 <p class="fig"><a href="./img/team-lead.svg"><img src="./img/team-lead.svg" alt="案件リードの構成の図" style="width:100%;height:auto"></a></p>
 

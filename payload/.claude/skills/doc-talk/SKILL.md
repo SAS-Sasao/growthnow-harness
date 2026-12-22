@@ -43,7 +43,7 @@ disable-model-invocation: true
 2. `uv run python tools/render.py --office-fit off` → `uv run python tools/visual_check.py --files <直した文書>`
 3. **直した箇所の画像を自分で Read で見てから**、人に前と後の画像のパスを示す。Word・Excel・PowerPoint は、手元に Office があれば本物の Office で画像にしたものも見る（LibreOffice では出ない崩れがある）
 4. 人の「OK」「もう少し」を待つ。もう少しなら 1. に戻る。同じ箇所で 3 回往復したら、選択肢を 2〜3 個の画像で並べて選んでもらう
-5. 記録の `items` に、指摘・直した場所（ファイルと ID）・決定（DC）・結果（済み / 保留 / 汎用版へ）を足す
+5. 記録の `items` に、指摘・直した場所（ファイルと ID）・決定（DC）・結果（済 / 保留 / 汎用版へ）を足す
 
 ## 3. 区切りでコミットする
 

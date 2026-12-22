@@ -1087,6 +1087,8 @@ documents:
     stage: 要件定義
     formats: [xlsx, html]
     xlsx: design   # tools/mig_books.py の表（章の view）。業務ルールは業務ごとに 1 シート
+    # 業務ルールの行が多い案件（tailoring-defaults.yaml の legacy_spec_split）は、業務ごとに 1 ファイル（deliverables/10-requirements/現行仕様書/）
+    each: {of: legacy_businesses, folder: 現行仕様書, only_large: true}
     template: 自前の様式（原本は docs/01-requirements/00-input/legacy-spec.yaml。ソースの本文は写さない）
     parts:
       - part: "1"

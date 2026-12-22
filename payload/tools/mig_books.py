@@ -1,7 +1,14 @@
-"""mig_books — 現行の引き継ぎの文書（現行資産一覧など）の章の表。design_books の view_rows から呼ぶ（view は legacy_ で始まる）。"""
+"""mig_books — 現行の引き継ぎの文書（現行資産一覧など）の章の表。design_books の view_rows から呼ぶ（view は legacy_ で始まる）。
+
+現行仕様書（DOC-R05）は 1 冊の Excel に業務ルールを業務ごとのシートで持つ。業務ルールの行が多い案件（目安は
+templates/standards/tailoring-defaults.yaml の legacy_spec_split）は、業務ごとに 1 ファイルに分ける。
+"""
 from __future__ import annotations
 
+import types
+
 import legacy
+import tailor
 
 REQ_STEMS = ("legacy-assets", "legacy-spec", "legacy-coverage")   # design_books の Model が読む要件の側の原本
 VIEW_SOURCES = {
@@ -10,6 +17,8 @@ VIEW_SOURCES = {
     "legacy_uncovered": (("req:legacy-assets", "req:legacy-spec", "req:legacy-coverage"), ()),
 }
 s = legacy.s
+SPLIT = {"max_rules": 200}   # 業務ルールの行がこれを超えたら、業務ごとのファイルに分ける
+COMMON = "共通"   # 分けるときに、どの業務とも言えない行を入れる業務
 SPEC_VIEWS = ("legacy_businesses", "legacy_rules", "legacy_dictionary", "legacy_behaviors", "legacy_uncovered", "legacy_inquiries")
 
 
@@ -72,6 +81,56 @@ def _rules(m, spec: dict) -> list[list]:
     return out
 
 
+def _asset_business(m) -> dict[str, str]:
+    """資産の ID → 業務の名前（分からない資産は共通）。"""
+    out = {}
+    for x in legacy.rows(m.y.get("req:legacy-assets") or {}):
+        biz = s(x.get("business"))
+        out[s(x.get("id"))] = biz if biz and biz != "unknown" else COMMON
+    return out
+
+
+def _businesses_of(row: dict, assets: dict[str, str]) -> list[str]:
+    """その行が入る業務。行に書いた業務が勝ち、無ければ根拠の資産の業務。"""
+    if s(row.get("business")):
+        return [s(row.get("business"))]
+    got = dict.fromkeys(assets.get(s(e.get("asset")), COMMON) for e in legacy.evidences(row))
+    return list(got) or [COMMON]
+
+
+def split_businesses(m) -> list[dict]:
+    """業務ごとのファイルに分けるときの業務 [{id, name}]。分けない（行が目安以下）なら空。"""
+    spec = m.y.get("req:legacy-spec") or {}
+    over = tailor.table(m.root).get("legacy_spec_split") if m.root else None
+    if len(legacy.rows(spec)) <= {**SPLIT, **(over or {})}["max_rules"]:
+        return []
+    assets = _asset_business(m)
+    names = dict.fromkeys(s(x.get("business")) or COMMON for x in legacy.rows(spec))
+    for key in ("dictionary", "behaviors"):
+        names.update(dict.fromkeys(b for x in legacy.rows(spec, key) for b in _businesses_of(x, assets)))
+    names.update(dict.fromkeys(assets.get(s(x.get("asset")), COMMON) for x in legacy.rows(spec, "not_restored")))
+    return [{"id": n, "name": n} for n in sorted(names, key=lambda n: n == COMMON)]   # 共通は最後
+
+
+def business_parts(m, d: dict, business: str):
+    """業務ごとのファイルの章: (章, 列, 行, 注記) の並び。その業務の行が無い章は出さない。"""
+    spec, assets = m.y.get("req:legacy-spec") or {}, _asset_business(m)
+    sub = {k: [x for x in legacy.rows(spec, k) if business in _businesses_of(x, assets)] for k in ("dictionary", "behaviors")}
+    sub["items"] = [x for x in legacy.rows(spec) if (s(x.get("business")) or COMMON) == business]
+    mine = lambda x: assets.get(s(x.get("asset")), COMMON) == business
+    sub["not_restored"] = [x for x in legacy.rows(spec, "not_restored") if mine(x)]
+    y = dict(m.y)
+    if y.get("req:legacy-coverage"):
+        y["req:legacy-coverage"] = {"items": [x for x in legacy.rows(y["req:legacy-coverage"]) if mine(x)]}
+    view_model = types.SimpleNamespace(y=y)
+    for p in d.get("parts") or []:
+        view = str(p.get("view") or "")
+        if view in SPEC_VIEWS and view != "legacy_businesses":
+            cols, rows, note = _spec_rows(view_model, view, sub)
+            if rows:
+                yield p, cols, rows, note
+
+
 def _spec_rows(m, view: str, spec: dict) -> tuple[list[tuple[str, float, str]], list[list], str]:
     if view == "legacy_rules":
         return RULE_COLS, _rules(m, spec), ""
@@ -84,6 +143,14 @@ def _spec_rows(m, view: str, spec: dict) -> tuple[list[tuple[str, float, str]], 
             used = dict.fromkeys(names.get(s(e.get("asset")), s(e.get("asset"))) for x in xs for e in legacy.evidences(x))
             out.append([biz, str(len(xs)), str(sum(1 for x in xs if _review(x).startswith("確認済"))),
                         str(sum(1 for x in xs if s(x.get("confidence")) == "根拠なし")), "・".join(used) or "—"])
+        split = split_businesses(m) if hasattr(m, "item_file") else []
+        if split:   # 業務ごとのファイルへのリンク。業務ルールの無い業務（辞書だけ・復元しない資産だけ）も行にする
+            from design_books import Link
+            out += [[g["name"], "0", "0", "0", "—"] for g in split if g["name"] not in {r[0] for r in out}]
+            cols = cols + [("業務ごとのファイル", 30, "link")]
+            for r in out:
+                rel = m.item_file("legacy_businesses", COMMON if r[0] == "—" else r[0])
+                r.append(Link(rel.rsplit("/", 1)[-1], rel) if rel else "—")
         return cols, out, ""
     if view == "legacy_dictionary":
         cols = [("項目", 20, "text"), ("型", 10, "text"), ("桁", 6, "short"), ("意味", 36, "text"), ("使う資産", 20, "text"), ("根拠", 22, "text"),

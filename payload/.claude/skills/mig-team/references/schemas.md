@@ -37,6 +37,7 @@ data:                        # 現行データの調査
 ## 現行仕様書（DOC-R05）`docs/01-requirements/00-input/legacy-spec.yaml`
 
 業務ごとに担当を並べるときは、担当ごとの下書きを作らず、リードが業務の順に 1 人ずつ書かせる（同じファイルに足すため）。
+Excel は 1 冊に業務ルールを業務ごとのシートで持つ。業務ルールが 200 行を超える案件は、業務ごとに 1 ファイルになる（`templates/standards/tailoring-defaults.yaml` の `legacy_spec_split`。どの業務とも言えない行は「共通」のファイル）。
 
 ```yaml
 meta:

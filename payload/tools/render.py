@@ -2270,7 +2270,9 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
         name = d.get("name", "")
         if d.get("builtin") == "review":   # レビュー指摘表は台帳の数だけを出す（台帳は Pages に出さないフォルダにあり、リンクしない）
             name, files = f"{name}（{len(files)} 件）" if files else name, []
-        if d.get("each") and files:   # 個別の設計書は 1 行にまとめ、一覧へリンクする（ファイルを 1 行ずつ並べない。オーナー 2026-12-20）
+        ea = d.get("each") if isinstance(d.get("each"), dict) else {}
+        split = not ea.get("only_large") or any(f"/{ea.get('folder')}/" in f for f in files)   # only_large は分けたときだけ
+        if ea and files and split:   # 個別の設計書は 1 行にまとめ、一覧へリンクする（ファイルを 1 行ずつ並べない。オーナー 2026-12-20）
             name = f"{name}（{sum(1 for f in files if not f.endswith('.html'))} 件）"   # 業務の一覧の HTML（DOC-D03）は数えない
             lst = made.get(str((d.get("each") or {}).get("list") or ""), [])
             files = [next((f for f in lst if f.endswith(".html")), lst[0] if lst else files[0])]
@@ -2611,10 +2613,13 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             name = f"{stem}.docx"
             document_docx(d, parts, srcs, no_meta, project, version(root, d.get("stage", "")), today, out / name)
             files.append(name)
+        per = []
         if d.get("each"):   # 個別の設計書（1 件 1 ファイルの Excel。tools/design_books.py）
-            fs, w = DB.build_each(DESIGN, d, out, today, ver, MAP, project.get("name", ""))
-            files += fs
+            per, w = DB.build_each(DESIGN, d, out, today, ver, MAP, project.get("name", ""))
+            files += per
             warnings += w
+        if d.get("each") and (per or not d["each"].get("only_large")):   # only_large は、分けないときは 1 冊で作る
+            pass
         elif "xlsx" in fmts and not form and d.get("xlsx") == "design":   # 設計の一覧・結合テスト仕様書（表紙と章ごとのシート）
             name = f"{stem}.xlsx"
             w = DB.list_book(DESIGN, d, out / name, name, today, ver, MAP, project.get("name", ""))

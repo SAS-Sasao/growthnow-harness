@@ -593,3 +593,35 @@ def test_現行仕様書は業務ルールを業務ごとのシートにする(t
                                               "画面・帳票・外部 IF の現行の振る舞い", "復元していない所", "問合せに回したこと"], names
     assert render.check(root, out) == []
     assert res["orphans"] == []
+
+
+def test_現行仕様書は業務ルールが多ければ業務ごとに_1_ファイルにする(tmp_path):
+    root = make(tmp_path, {
+        "templates/standards/tailoring-defaults.yaml": "legacy_spec_split: {max_rules: 1}\n",
+        "docs/01-requirements/00-input/legacy-assets.yaml": """
+            items:
+              - {id: LA-001, name: ORD001, type: プログラム, lines: 33, business: 受注登録}
+              - {id: LA-002, name: ORD002, type: プログラム, lines: 17, business: 在庫引当}
+              - {id: LA-003, name: UTIL, type: プログラム, lines: 9, business: unknown}
+        """,
+        "docs/01-requirements/00-input/legacy-spec.yaml": """
+            items:
+              - {id: LS-001, business: 受注登録, statement: 値引く, evidence: [{asset: LA-001, lines: "27-29"}]}
+              - {id: LS-002, business: 在庫引当, statement: 保留にする, evidence: [{asset: LA-002, lines: "3"}]}
+            dictionary:
+              - {item: 受注数量, meaning: 個数, evidence: [{asset: LA-001, lines: "4"}]}
+            not_restored:
+              - {asset: LA-003, reason_type: 対象外, reason: 仕組みの部品}
+        """})
+    out = root / "deliverables"
+    res = render.render(root, out)
+    assert not res["errors"], res["errors"]
+    folder = next(out.rglob("現行仕様書"))
+    assert sorted(p.name for p in folder.iterdir()) == ["共通.xlsx", "受注登録.xlsx", "在庫引当.xlsx"]
+    assert not list(out.rglob("DOC-R05_*.xlsx"))   # 1 冊の Excel は作らない
+    from openpyxl import load_workbook
+    sheets = lambda n: [s.split(".")[1] for s in load_workbook(folder / f"{n}.xlsx").sheetnames if "." in s]
+    assert sheets("受注登録") == ["業務ルール", "データ項目の辞書"] and sheets("在庫引当") == ["業務ルール"] and sheets("共通") == ["復元していない所"]
+    page = one(out, "DOC-R05", "html").read_text(encoding="utf-8")
+    assert "受注登録.xlsx" in page and "共通.xlsx" in page
+    assert render.check(root, out) == [] and res["orphans"] == []

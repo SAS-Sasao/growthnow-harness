@@ -333,6 +333,8 @@ class Model:
             return self.unit_groups()
         if kind == "businesses":
             return self.businesses()
+        if kind == "legacy_businesses":
+            return MIG.split_businesses(self)
         if kind == "migration_tools":
             return self.mig_tools()
         return self.items(kind)
@@ -1251,7 +1253,7 @@ def position_of(m: Model, d: dict, map_model: dict | None) -> str:
     lst = next((x for x in m.catalog.get("documents") or [] if isinstance(x, dict) and x.get("id") == lid), None)
     if not lst:
         return ""
-    head = (f"この文書は、{d.get('phase') or lst.get('phase') or ''}で{lst['name']}の 1 行ごとに作る個別の設計書である（1 件 1 ファイル）。" if ea else
+    head = (f"この文書は、{d.get('phase') or lst.get('phase') or ''}で{lst['name']}の 1 行ごとに作る個別の設計書である（1 件 1 ファイル）。" if ea.get("list") else
             f"この文書は、{lst['name']}と組で使う{d.get('phase') or lst.get('phase') or ''}の成果物である。成果物一覧の関連の図では{lst['name']}の箱にまとめて示す。")
     # 一覧の位置づけの文は一覧を主語にする（「この文書」のままだと個別の設計書のことに読める）
     rest = [t.replace("この文書", lst["name"]).replace("内容は、", f"{lst['name']}の内容は、") for t in doc_map.position_text(mm, lst["id"]) if not t.startswith("図の")] \
@@ -1831,7 +1833,16 @@ def mig_tool_book(m: Model, t: dict, path, rel, today, ver, d, map_model, projec
     bk.finish(path, today, "本表は移行設計と移行ツールの設計の原本から作った。")
 
 
-BUILDERS = {"businesses": business_book, "functions": fn_book, "batches": batch_book, "screens": screen_book, "reports": report_book,
+def legacy_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_name) -> None:
+    """現行仕様書の業務ごとの 1 ファイル（業務ルールの行が多い案件だけ。tools/mig_books.py の split_businesses）。"""
+    bk = Book(f"{d['name']}　{g['name']}", [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("業務", g["name"]),
+                                             ("版", ver), ("更新日", today)], about_pairs(d), position_of(m, d, map_model))
+    for p, cols, rows, note in MIG.business_parts(m, d, g["id"]):
+        bk.table(str(p["name"]), str(p.get("lead") or ""), cols, rows, note=note, base=rel)
+    bk.finish(path, today, f"本表は{d['name']}の原本から、業務「{g['name']}」の行を抜き出して作った。")
+
+
+BUILDERS = {"legacy_businesses": legacy_book, "businesses": business_book, "functions": fn_book, "batches": batch_book, "screens": screen_book, "reports": report_book,
             "interfaces": if_book, "entities": entity_book, "units": unit_book, "migration_tools": mig_tool_book}
 
 

@@ -494,14 +494,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td><div class="cw xl"><code class="nw">contract_plugin.py</code> が、走り方の主な関数の差し替えと、モジュールにあるのに集められていないテストの関数を見る（U4）。作業の木の pyc は読まない</div></td>
 </tr>
 <tr>
-<td><div class="cw xl">確定の一覧を消した PR は、CI が U6 の警告だけで通った</div></td>
-<td><div class="cw xl">案件の CI が <code>tools/test_lock.py check --base</code> で、main にあった一覧が消えていないかを見る</div></td>
+<td><div class="cw xl">確定の一覧を消した PR は、CI が U6 の警告だけで通った。テストと一覧の指紋を両方書き換えた PR は、何も出ずに通った</div></td>
+<td><div class="cw xl">案件の CI が <code>tools/test_lock.py check --base</code> で、main の一覧から、消えた・指紋が変わった分が無いかを見る</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">確定したテストが <code class="nw">tests/data/</code>・<code class="nw">tests/helpers.py</code>・<code class="nw">tests/golden/</code> から期待値を読むと、後から書き換えられた</div></td>
+<td><div class="cw xl">確定の時点で <code class="nw">tests/</code> の下にあったファイルの全部に指紋を取る。新しいファイルは今までどおり足せる</div></td>
 </tr>
 </tbody>
 </table>
 </div>
 <div class="tbl stack">
-<table class="n1">
+<table>
 <thead>
 <tr>
 <th>項目</th>
@@ -522,6 +526,14 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td><div class="cw xl">統括だけが打つ（担当の Subagent は hooks が止める）。解除は、確定した版より後の凍結の版で <code class="nw">specs/</code> が変わったときだけできる。それ以外で期待値を直すのは人で、一覧を消してから直す</div></td>
 </tr>
 <tr>
+<td>指紋を取らないもの</td>
+<td><div class="cw xl"><code class="nw">tests/unit/internal/</code>（実装者の細部のテスト）・<code class="nw">tests/tools/</code>（汎用版の道具のテスト。test-writer は書けない）・隠しファイル・Git が無視する実行の出力</div></td>
+</tr>
+<tr>
+<td>PR の CI を通る書き換え</td>
+<td><div class="cw xl">仕様の改訂で解いて確定し直した一覧（凍結の版が新しくなり <code class="nw">specs/</code> に差がある）と、汎用版の同期が直した <code class="nw">tests/conftest.py</code>。人が期待値を直した PR は赤になるので、人が差分を確かめてマージする（案件リードは赤の PR をマージしない）</div></td>
+</tr>
+<tr>
 <td>一覧を書く所</td>
 <td><div class="cw xl">一覧のファイルは道具だけが書く（担当・ループの統括・案件リードは直接書けない）</div></td>
 </tr>
@@ -539,7 +551,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>残る穴</td>
-<td><div class="cw xl">同じプロセスで動くコードによる書き換えは全部は拾えない、<code class="nw">python -c</code> でテストと一覧を両方書き換えると PR の差分で見るしかない、など（<a href="./backlog.html">後でやること</a> の 171）</div></td>
+<td><div class="cw xl">同じプロセスで動くコードによる書き換えは全部は拾えない、依存を足すコマンドを hooks が止めていない、など（<a href="./backlog.html">後でやること</a> の 171）</div></td>
 </tr>
 </tbody>
 </table>

@@ -140,8 +140,8 @@ uv run python tools/deploy_gate.py smoke --target poc --md  # 手元で疎通と
 
 - 環境の用意: `env-engineer`（Dockerfile・`compose.yaml`）。確定した技術スタックだけを読む（[ハーネスの設計 7](./harness-design.md)）
 - feature ごとのループ: テストを書く → 確定する → 実装する → レビュー。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる
-- テストの確定: 統括が `tools/test_lock.py lock` で feature ごとの一覧（`docs/00-project/test-locks/`）に残し、Git に入れる。載ったファイルは担当が書き換えられない。仕様の改訂（新しい凍結の版で `specs/` が変わった）のときは統括が `unlock` してから直す。それ以外で期待値を直すのは人で、一覧を消してからテストを直す
-- 契約のテスト（`tests/unit/` の internal 以外と `tests/steps/`）は、飛ばし・除外・収集の失敗があると `spec_check.py --build`（U4）が落ちる。一覧がある案件では、一覧に無い契約のテスト（U6）も落ちる。PR の CI は、main にあった一覧が消えていると落ちる
+- テストの確定: 統括が `tools/test_lock.py lock` で feature ごとの一覧（`docs/00-project/test-locks/`）に残し、Git に入れる。確定の時点で `tests/` の下にあったデータ・補助のモジュールも載る。載ったファイルは担当が書き換えられない。仕様の改訂（新しい凍結の版で `specs/` が変わった）のときは統括が `unlock` してから直す。それ以外で期待値を直すのは人で、一覧を消してからテストを直す
+- 契約のテスト（`tests/unit/` の internal 以外と `tests/steps/`）は、飛ばし・除外・収集の失敗があると `spec_check.py --build`（U4）が落ちる。一覧がある案件では、一覧に無い契約のテスト（U6）も落ちる。PR の CI は、main にあった一覧が消えるか、載っていたファイルの指紋が変わると落ちる（仕様の改訂で確定し直した分と、同期が直した分は通る）。人が期待値を直した PR も落ちるので、人が差分を確かめてマージする
 - デプロイ: `release-engineer` が `deploy/aws.sh` を書く（モード `aws`）
 - PoC: `poc-builder`
 

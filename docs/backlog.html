@@ -1098,15 +1098,39 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td><div class="cw"><code class="nw">src/</code>・テスト・conftest のコードによる pytest の書き換え</div></td>
-<td><div class="cw xl">見るのは走り方の主な関数とテストの中身の差し替えだけ。同じプロセスで動くので、見張り（<code class="nw">contract_plugin.py</code>）そのもの・pytest-bdd の内側・ほかの関数の書き換えや、モジュールから関数そのものを消す形は止まらない</div></td>
+<td><div class="cw xl">見るのは走り方の主な関数とテストの中身の差し替えだけ。同じプロセスで動くので、見張り（<code class="nw">contract_plugin.py</code>）そのもの・pytest-bdd の内側・ほかの関数の書き換え、plugin の登録、モジュールから関数そのものを消す形は止まらない</div></td>
 </tr>
 <tr>
-<td><div class="cw"><code class="nw">python -c</code>・<code class="nw">perl -pi</code> などでの書き換え</div></td>
-<td><div class="cw xl">hooks は通す。テストだけなら U5 が見つける。テストと一覧を両方書き換えると、PR の差分で見るしかない（CI の <code class="nw">check --base</code> は一覧が消えたことだけを見る）</div></td>
+<td><div class="cw">見張りを広げる（案）</div></td>
+<td><div class="cw xl">必ず落ちる合成のテストを足す・hookimpl を持つ plugin が既知のものだけかを見る・plugin の自動の読み込みを止める</div></td>
 </tr>
 <tr>
-<td><div class="cw"><code class="nw">src/</code> の下の <code class="nw">setup.py</code> に <code class="nw">pytest11</code> の entry point を書き、手元の <code class="nw">.venv</code> に入れる</div></td>
-<td><div class="cw xl">理屈だけで試していない。CI は新しい環境なので入らない</div></td>
+<td><div class="cw">依存を足すコマンド</div></td>
+<td><div class="cw xl">implementer の <code class="nw">uv add</code>・<code class="nw">uv remove</code>・<code class="nw">uv lock</code>・<code class="nw">uv pip install</code>・<code class="nw">pip install</code> を hooks が通す。依存を足すのは人の承認が要る扱いにして止める（案）。<code class="nw">uv add</code> で <code class="nw">uv.lock</code> に <code class="nw">pytest11</code> の plugin が入れば、CI にも入る（理屈。試していない）</div></td>
+</tr>
+<tr>
+<td><div class="cw">引用符で包んだ <code class="nw">lock</code>・<code class="nw">unlock</code></div></td>
+<td><div class="cw xl">担当が <code class="nw">'unlock'</code> のように打つと hooks が通す。コマンドを語に割って見る（案）</div></td>
+</tr>
+<tr>
+<td><div class="cw">走りの間だけの書き換え</div></td>
+<td><div class="cw xl">先に走る一覧のテストが、走りの間だけファイルを変えて戻すと U5 は出ない。走らせた後にもう一度比べる（案。戻す時刻を合わせる形は残る）</div></td>
+</tr>
+<tr>
+<td><div class="cw">確定したテストが <code class="nw">tests/unit/internal/</code>・<code class="nw">src/</code> から期待値を読む形</div></td>
+<td><div class="cw xl">実装者が後から変えられる（指紋を取らない所）。レビューで見るしかない</div></td>
+</tr>
+<tr>
+<td><div class="cw">PR の CI の指紋の確かめ</div></td>
+<td><div class="cw xl">PR でだけ走る。<code class="nw">tools/test_lock.py</code>・<code class="nw">ci.yml</code>・<code class="nw">.harness/lock.yaml</code> まで書き換えた PR は、差分で見るしかない</div></td>
+</tr>
+<tr>
+<td><div class="cw">組み替え 3（成果物の置き場の移し替え）との順</div></td>
+<td><div class="cw xl">移し替えが <code class="nw">tests/unit</code>・<code class="nw">tests/steps</code> の下の <code class="nw">.json</code>・<code class="nw">.yaml</code> の中のパスを書き換えると U5 になる。後から入る側で、書き換えの外にするか指紋を直す</div></td>
+</tr>
+<tr>
+<td><div class="cw">案件リードの下の作業の枝</div></td>
+<td><div class="cw xl"><code class="nw">lock</code>・commit・push が通ることのテストが <code class="nw">test_lead_hooks.py</code> に無い（手で確かめただけ）</div></td>
 </tr>
 <tr>
 <td><div class="cw"><code class="nw">src/</code> が <code class="nw">pytest</code>・<code class="nw">_pytest</code> を読み込むことの検査</div></td>

@@ -2447,7 +2447,7 @@ def _find_path(route, others, boxes, frame, used, rects, labels=()):
             straight = nd == d and not at_start
             c = cost + seg_cost(u, v) + (DETOUR_BEND if nd != d else 0) + DETOUR_CROSS * sum(
                 (_passes(u, v, p_, q_) if o["from"] != route["from"] and o["to"] != route["to"]
-                 else 0.1 * _passes_same(u, v, p_, q_, straight)) for o, (p_, q_) in osegs)
+                 else 0.5 * _passes_same(u, v, p_, q_, straight)) for o, (p_, q_) in osegs)
             if nd != d and any(nd == (-_OUT[s_][0], -_OUT[s_][1]) and (abs(u[0] - q[0]) < 1 or abs(u[1] - q[1]) < 1) and _length(u, q) < NUDGE_TIP
                                for s_, q in goals.items()):
                 c += DETOUR_SHORT

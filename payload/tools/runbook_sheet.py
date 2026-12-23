@@ -325,7 +325,7 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
              [("呼び名", 30, "text"), ("役割", 30, "text"), ("連絡の手段", 50, "text")],
              [[people(c.get("who")), _s(c.get("role")), _s(c.get("means"))] for c in listed(doc.get("contacts")) if isinstance(c, dict)])
     setup_print(ws, rows, unit, chart(bk, ws, rows, unit, step_sheet, names, lead))
-    bk.finish(path, today, "本表は移行手順書の原本（migration-runbook.yaml）から作った。当日に書いた実績は runbook_sheet.py pull で原本に書き戻す（戻さずに作り直すと消える）。")
+    bk.finish(path, today, "本表は移行手順書の内容から作った。当日に記入した実績は、開発側が取り込んでから作り直す（取り込む前に作り直すと消える）。")
     return warns
 
 

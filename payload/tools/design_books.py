@@ -1278,7 +1278,7 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
             cols = cols + [("結果", 8, "short"), ("確認日", 11, "short"), ("確認者", 12, "text")]
             rows = [r + ["", "", ""] for r in rows]
         bk.table(str(p["name"]), str(p.get("lead") or ""), cols, rows, note=note, base=rel)
-    bk.finish(path, today, f"本表は{d['name']}の原本（基本設計の YAML と詳細の設計書）から作った。個別の設計書はリンクの列から開く。")
+    bk.finish(path, today, f"本表（{d['name']}）は、基本設計と詳細の設計の内容から作った。個別の設計書はリンクの列から開く。")
     return []
 
 

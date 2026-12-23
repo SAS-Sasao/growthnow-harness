@@ -32,10 +32,11 @@ import doc_layout as DL
 import doc_style as ST
 import estimate
 import people
+import revisions as REV
 
 FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 LIST_SPARE = 200    # プルダウンを付ける行: 表の最終行 + この行数（後から行を足しても選べるように）
-GENERATOR = "GrowthNow ハーネス（tools/render.py）"
+GENERATOR = "GrowthNow ハーネス"
 CATALOG = "docs/documents.yaml"
 LOCAL_CATALOG = "docs/templates/templates.yaml"
 NUM_RE = re.compile(r"\d+(\.\d+)*")
@@ -935,7 +936,7 @@ def revision_sheet(wb, rows: list[list[str]]):
     ST.excel_title(ws.cell(row=1, column=1, value="改版履歴"))
     for j, h in enumerate(REV_HEAD, 1):
         ws.cell(row=3, column=j, value=h)
-    body = rows or [["—", "—", "まだ版が無い（承認のタグを打つか、改版の記録に版を書くと行が出る）", "—"]]
+    body = rows or [["—", "—", REV.NONE_YET, "—"]]
     for i, r in enumerate(body, 4):
         for j, v in enumerate(r, 1):
             ws.cell(row=i, column=j, value=v).alignment = Alignment(vertical="top", wrap_text=True)
@@ -998,7 +999,7 @@ def _fill_revision_table(doc, rows: list[list[str]]) -> bool:
         tr0 = tb.rows[1]._tr if len(tb.rows) > 1 else None
         for r_ in list(tb.rows)[1:]:
             r_._tr.getparent().remove(r_._tr)
-        for vals in rows or [["—", "—", "まだ版が無い", "—"]]:
+        for vals in rows or [["—", "—", REV.NONE_YET, "—"]]:
             if tr0 is not None:
                 tr = copy.deepcopy(tr0)
                 tb._tbl.append(tr)
@@ -1024,7 +1025,7 @@ def _append_revisions(doc, rows: list[list[str]], h: dict) -> None:
     """様式に改版履歴の欄が無いときは、末尾（出典と生成の前）に見出しと表を足す。"""
     p = doc.add_paragraph()
     p.add_run("改版履歴").bold = True
-    body = rows or [["—", "—", "まだ版が無い", "—"]]
+    body = rows or [["—", "—", REV.NONE_YET, "—"]]
     tb = doc.add_table(rows=1 + len(body), cols=4)
     try:
         tb.style = "Table Grid"

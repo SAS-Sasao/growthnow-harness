@@ -245,7 +245,7 @@ def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
     wf.auto_filter.ref = f"A{h}:{get_column_letter(len(fc))}{last}"
     DL.print_setup(wf, (h, h), ST.excel_page({"orientation": "landscape"}), freeze=f"C{h + 1}")
     files = "・".join(data["files"]) or "無い"
-    render_forms.source_sheet(wb, f"本表は取り込んだレビュー指摘表（{files}）の値を数えて作った（tools/review_summary.py）。"
+    render_forms.source_sheet(wb, f"本表は取り込んだレビュー指摘表（{files}）の値を数えて作った。"
                                   f"台帳の指紋 {data['fingerprint']}。", {"date": today or "—", "revisions": None})
     render_forms.finish_book(wb, {})
     wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR

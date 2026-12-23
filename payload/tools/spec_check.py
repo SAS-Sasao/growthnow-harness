@@ -57,6 +57,7 @@
      N3 生成した成果物一覧（DOC-X01）で作成する顧客提示の成果物と、成果物定義書（DOC-X04）の一覧表の成果物が食い違う（エラー。
      render.py で作り直す） / N4 成果物定義書の記載の定義（docs/00-project/deliverable-definitions.yaml）が目録に無い成果物・章を指す、
      形が違う（エラー）、定義書に載る成果物の章に定義が無い（警告）
+     N5 客先向けの生成物に道具の操作の語がある（tools/customer_words.py。内部管理と _ で始まるファイルは見ない）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
      （図で見せる層 ＋ 表で押さえる詳細の層。tools/diagrams.py の KINDS）
   P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
@@ -1917,6 +1918,18 @@ def check_subsystems(repo: "Repo", rep: Report):
             rep.warn("H3.短名" if level == "warn" and code == "H3" else code, where, msg)
 
 
+def check_customer_words(repo: Repo, rep: Report):
+    """N5 客先向けの生成物に道具の操作の語がある（tools/customer_words.py）。"""
+    out = repo.root / DP.OUT
+    if not out.is_dir():
+        return
+    import customer_words
+    import tailor
+    internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or [] if tailor.info(d).get("show") == "内部管理"}
+    for rel, words in customer_words.scan(out, internal).items():
+        rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に道具の操作の語がある（{'・'.join(words)}）。原本の文を、文書の状態や中身の言葉に直す")
+
+
 def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None) -> Report:
     rep = Report()
     repo = Repo(root, rep)
@@ -1933,6 +1946,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_doc_ids(repo, rep)
     check_definition_list(repo, rep)
     check_definitions(repo, rep)
+    check_customer_words(repo, rep)
     check_figures(repo, rep)
     check_doc_structure(repo, rep)
     check_flows(repo, rep)

@@ -4,6 +4,7 @@
 """
 import re
 
+import customer_words
 import pytest
 import relayout_case as C
 import render
@@ -82,6 +83,10 @@ def built(tmp_path_factory):
 
 def test_生成の木(built):
     assert C.tree(built / "deliverables") == sorted(EXPECTED)
+
+
+def test_生成した客先向けの文書に道具の操作の語が無い(built):
+    assert customer_words.scan(built / "deliverables") == {}
 
 
 def test_生成した頁と_Excel_のリンクは切れていない(built):

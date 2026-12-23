@@ -34,6 +34,8 @@ TITLE_PARTS = (0.24, 0.3, 0.46)   # 上の見出しの 3 つの幅の割合   # 
 MAX_W = 888.0                  # 図の幅の上限（pt。スライドの本文の幅）
 NAMES_MAX = 3                  # 箱に並べる名前の数（残りは「ほか N」。全部は表）
 OTHER = {"user_ext": ("@other_ext", "その他の社外"), "user": ("@other_in", "その他の社内")}
+ALL_OTHER = {"@other_ext": "社外の担当", "@other_in": "社内の担当"}   # 同じ側の担当を全部まとめた列（「その他」と呼ぶ相手が無い）
+FIT = 0.5                      # 幅の比べの許し（pt）。スライドの幅は EMU の丸めで 888 にわずかに足りない
 SYS = "SYS"
 
 
@@ -351,7 +353,7 @@ def group_lanes(m: dict, avail: float) -> dict:
     has_data = any(n["data"] for n in m["nodes"])
     for few in range(1, max(use.values() or [0]) + 1):
         keys = _order(lanes, {k for k in _used(m["nodes"]) if k in lanes or k == SYS})
-        if _width(lanes, keys, has_data) <= avail:
+        if _width(lanes, keys, has_data) <= avail + FIT:
             break
         for typ, (okey, oname) in OTHER.items():
             mem = [k for k in list(lanes) if k != okey and lanes[k]["type"] == typ and use.get(k, 0) <= few]
@@ -365,8 +367,16 @@ def group_lanes(m: dict, avail: float) -> dict:
                     use[okey] = use.get(okey, 0) + 1
             for k in mem:
                 lanes.pop(k)
-    m["lanes"] = lanes
+    m["lanes"] = _name_others(lanes)
     return m
+
+
+def _name_others(lanes: dict) -> dict:
+    """同じ側の名前の列が残らないまとめの列は、「その他の社内／社外」でなく「社内／社外の担当」と呼ぶ。"""
+    for typ, (okey, _) in OTHER.items():
+        if okey in lanes and not any(k != okey and v["type"] == typ for k, v in lanes.items()):
+            lanes[okey] = {**lanes[okey], "role": ALL_OTHER[okey]}
+    return lanes
 
 
 def _forward(m: dict) -> tuple[list[str], list[tuple]]:
@@ -630,7 +640,7 @@ def _o_group(m: dict, avail: float) -> dict:
     lanes = dict(m["lanes"])
     for few in range(1, max(use.values() or [0]) + 1):
         m["lanes"] = lanes
-        if _o_width(m, _order(lanes, {n["lane"] for n in m["nodes"]} | {SYS} | {e for n in m["nodes"] for e in n["ext"]})) <= avail:
+        if _o_width(m, _order(lanes, {n["lane"] for n in m["nodes"]} | {SYS} | {e for n in m["nodes"] for e in n["ext"]})) <= avail + FIT:
             break
         for typ, (okey, oname) in OTHER.items():
             mem = [k for k in list(lanes) if k != okey and lanes[k]["type"] == typ and use.get(k, 0) <= few]
@@ -654,7 +664,7 @@ def _o_group(m: dict, avail: float) -> dict:
             g[k] = _uniq(g.get(k, []) + n.get(k, []))
         g["mail"] = g["mail"] or n["mail"]
     m["nodes"] = list(merged.values())
-    m["lanes"] = lanes
+    m["lanes"] = _name_others(lanes)
     return m
 
 

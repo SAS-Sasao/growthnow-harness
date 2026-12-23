@@ -390,3 +390,34 @@ def test_システム化業務フローの道具が変わればスライドは�
         return used
     monkeypatch.setattr(rs.FP, "reachable", changed)
     assert rs.generator_digest(mp) != base
+
+
+def _people(n_in: int, n_ext: int, main_steps: int = 3) -> dict:
+    """社内の担当 n_in 人・社外の担当 n_ext 人。社内の 1 人目は 3 つの業務に出る。"""
+    persons = [(f"IN{i}", f"社内{i}", "社内") for i in range(n_in)] + [(f"EX{i}", f"社外{i}", "関係する外部") for i in range(n_ext)]
+    procs = [{"id": f"BP-{i:02d}", "name": f"業務{i}", "flow": []} for i in range(1, main_steps + 1)]
+    for p in procs:
+        p["flow"].append({"id": p["id"] + "-S01", "actor": "IN0", "step": "登録する"})
+    for i, (sid, _, _) in enumerate(persons[1:], 2):
+        procs[0]["flow"].append({"id": f"BP-01-S{i:02d}", "actor": sid, "step": "確認する"})
+    return {"business-requirements": {"processes": procs},
+            "stakeholders": {"items": [{"id": s, "role": r, "side": side} for s, r, side in persons]}}
+
+
+def _heads(data: dict, max_w: float) -> list:
+    dg.set_people(data)
+    m = sf.overview_model(data, sf.Refs(data, "req"))
+    return [h[2] for h in sf.layout(m, 345.0, max_w)[0]["heads"]]
+
+
+def test_幅がEMUの丸めでわずかに足りなくても担当の列をまとめすぎない():
+    data = _people(n_in=6, n_ext=4)
+    dg.set_people(data)
+    w = sf.layout(sf.overview_model(data, sf.Refs(data, "req")), 345.0, sf.MAX_W)[0]["w"]   # ちょうど収まる幅
+    assert _heads(data, w - 0.03) == _heads(data, w)
+
+
+def test_同じ側に名前の列が無いまとめ列はその他と呼ばない():
+    heads = _heads(_people(n_in=6, n_ext=4), sf.MAX_W)
+    assert "社内0" in heads and "その他の社内" in heads      # 社内は名前の列が残る
+    assert "社外の担当" in heads and "その他の社外" not in heads   # 社外は全部まとめた

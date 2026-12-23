@@ -1748,6 +1748,8 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
     data = {"business-requirements": m.y.get("req:business-requirements"), "stakeholders": m.y.get("req:stakeholders"),
             "functional-requirements": m.y.get("req:functional-requirements"), "data-model": m.y.get("req:data-model"),
             "functions": m.y.get("functions"), "screens": m.y.get("screens"), "crud": m.y.get("crud")}
+    found = sorted((m.root / "docs/01-requirements").rglob("architecture.yaml")) if m.root else []
+    data["architecture"] = m._yaml(found[0]) if found else None   # 担当が AR（新しいシステム・外部の部品）の手順の列を決める
     diagrams.set_people(data)
     fns = set(g["functions"]) if bp != g["id"] else None   # ○○マスタに分けた業務は、その機能を使う手順だけ
     mm = SF.detail_model(data, SF.Refs(data, "design", m.entities), bp, fns)

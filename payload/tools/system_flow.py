@@ -28,7 +28,6 @@ PAD = 6.0                      # 列の左右の余白
 DATA_GAP = 22.0                # 機能とデータの間
 STACK_GAP = 16.0               # 画面・機能を縦に並べる間
 ROW_GAP = 26.0                 # 行の間（線の通り道）
-BAND_W = 46.0                  # 全体の図の左の業務の名前の列
 LEG_W = 112.0                  # 右の凡例
 TITLE_H, HEAD_H = 32.0, 34.0   # 上の見出し（業務・部署・範囲）と列の見出し
 MAX_W = 888.0                  # 図の幅の上限（pt。スライドの本文の幅）
@@ -314,8 +313,10 @@ def _box(key, shape, x, w, text="", extra=0.0, text_w=None, min_h=28.0) -> dict:
 
 
 def _order(lanes: dict, keys: set) -> list[str]:
+    at = {k: i for i, k in enumerate(lanes)}
+
     def rank(k):
-        return (DG.LANE_ORDER["system"] if k == SYS else DG.LANE_ORDER.get(lanes[k]["type"], 9), list(lanes).index(k))
+        return (DG.LANE_ORDER["system"] if k == SYS else DG.LANE_ORDER.get(lanes[k]["type"], 9), at.get(k, len(at)))
     return sorted(keys, key=rank)
 
 
@@ -564,8 +565,7 @@ def _head_h(heads: list) -> float:
     return max([HEAD_H] + [(len(_wrap(role, w - 6)) + (len(_wrap(sub, w - 6)) if sub else 0)) * LH + 8 for _, w, role, sub in heads])
 
 
-def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, bottom: float, band_w: float, p: int, n: int,
-          extra: set = frozenset()) -> dict:
+def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, bottom: float, p: int, n: int) -> dict:
     head_h = _head_h(heads)
     dy = head_h - HEAD_H
     if dy:
@@ -574,13 +574,13 @@ def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, b
         bottom += dy
     _route(shapes, lines, 0.0, right, TITLE_H + head_h + 2, bottom)
     labels = _labels(shapes, lines)
-    kinds = {s["shape"] for s in shapes.values()} | {("flow" if x["kind"] == "work" else x["kind"]) for x in lines} | set(extra)
+    kinds = {s["shape"] for s in shapes.values()} | {("flow" if x["kind"] == "work" else x["kind"]) for x in lines}
     if any(x["mail"] for x in lines):
         kinds.add("mail")
     legend = [(k, t) for k, t in LEGEND if k in kinds]
     h = max(bottom, TITLE_H + 4 + 18 * len(legend) + 30)
-    return {"w": right + LEG_W, "h": h, "right": right, "band_w": band_w, "title": m["title"], "heads": heads, "head_h": head_h,
-            "shapes": list(shapes.values()), "lines": lines, "labels": labels, "legend": legend, "page": p + 1, "pages": n, "bands": []}
+    return {"w": right + LEG_W, "h": h, "right": right, "title": m["title"], "heads": heads, "head_h": head_h,
+            "shapes": list(shapes.values()), "lines": lines, "labels": labels, "legend": legend, "page": p + 1, "pages": n}
 
 
 def _line(a, b, fs, ts, kind, when="", mail=False) -> dict:
@@ -665,16 +665,14 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
         if target in shapes:
             lines.append(_line(n["key"], target, "right", "left", "work", mail=n["mail"]))
     for e in _uniq(x for n in mine for x in n["ext"]):
-        key = f"{bp}-ext-{e}"
-        if e not in lx or any(n["lane"] == e for n in mine):
-            if e not in lx:
-                continue
-            key = next(n["key"] for n in mine if n["lane"] == e)
-        else:
+        if e not in lx:
+            continue
+        key = next((n["key"] for n in mine if n["lane"] == e), None)
+        if key is None:
+            key = f"{bp}-ext-{e}"
             shapes[key] = _box(key, "ext", lx[e] + lw[e] / 2 - O_EXT / 2, O_EXT, "データの受け渡し")
-        src = f"{bp}-func" if f"{bp}-func" in shapes else None
-        if src:
-            lines.append(_line(src, key, "right", "left", "info"))
+        if f"{bp}-func" in shapes:
+            lines.append(_line(f"{bp}-func", key, "right", "left", "info"))
     shapes[f"biz-{bp}"] = _box(f"biz-{bp}", "biz", 10.0, O_BAND - 18, name)
     h = max(s["h"] for s in shapes.values())
     for s in shapes.values():
@@ -742,8 +740,7 @@ def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
             lines.append(_line(f"biz-{last}", "end", "bottom", "top", "work"))
             bottom = max(bottom, shapes["end"]["y"] + 24)
         heads = [(0.0, O_BAND, "業務", "")] + _heads(m, keys, lx, lw)
-        page = _page(m, shapes, lines, heads, right, bottom, O_BAND, p, len(pages))
-        out.append(page)
+        out.append(_page(m, shapes, lines, heads, right, bottom, p, len(pages)))
     return out
 
 
@@ -816,7 +813,7 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
                 cid = f"{sb}-from-{letters[(a, b, w)]}"
                 conn(cid, shapes[sb], TITLE_H + HEAD_H + 6, letters[(a, b, w)])
                 lines.append(_line(cid, sb, "bottom", "top", "work"))
-        out.append(_page(m, shapes, lines, _heads(m, keys, lx, lw), right, bottom, 0.0, p, len(pages)))
+        out.append(_page(m, shapes, lines, _heads(m, keys, lx, lw), right, bottom, p, len(pages)))
     return out
 
 

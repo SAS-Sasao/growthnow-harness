@@ -52,6 +52,7 @@ slides:
       - docs/01-requirements/02-business/stakeholders.yaml
       - docs/01-requirements/03-system/functional-requirements.yaml
       - docs/01-requirements/03-system/data-model.yaml
+      - docs/01-requirements/03-system/architecture.yaml   # 担当が AR（新しいシステム）の手順の列を決める
     detail: DOC-R02 第 1 部（システム化業務フロー）
 
   - type: chapter

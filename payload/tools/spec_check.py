@@ -1121,6 +1121,9 @@ def check_flows(repo: "Repo", rep: Report):
     doc = repo.r("business-requirements.yaml")
     procs = [b for b in (doc.get("processes") or [] if isinstance(doc, dict) else []) if isinstance(b, dict)]
     exts = external_names(repo)
+    fr_doc = repo.r("functional-requirements.yaml")
+    screen_ids = {_s(x.get("id")) for x in (fr_doc.get("screens") or [] if isinstance(fr_doc, dict) else []) if isinstance(x, dict)}
+    data_ids = {_s(x.get("id")) for x in items_of(repo.r("data-model.yaml"))}
     for bp in procs:
         flow = [s for s in (bp.get("flow") or []) if isinstance(s, dict)] if isinstance(bp.get("flow"), list) else []
         bid = _s(bp.get("id"))
@@ -1181,6 +1184,12 @@ def check_flows(repo: "Repo", rep: Report):
             means = _s(st.get("means")).lower()
             if means and means not in FLOW_MEANS:
                 rep.err("P1", where, f"{key} の means「{st.get('means')}」を知らない（{' / '.join(sorted(FLOW_MEANS))}）")
+            for field, known, word in (("screen", screen_ids, "画面（機能要件の screens）"), ("data", data_ids, "データ（データモデル）")):
+                for v in st.get(field) if isinstance(st.get(field), list) else [st[field]] if st.get(field) else []:
+                    if re.fullmatch(r"(SC|CE)-\d+", _s(v)) and _s(v) not in known:   # data は名前でも書ける
+                        rep.err("P1", where, f"{key} の {field}「{v}」が{word}に無い")
+                    elif field == "screen" and not re.fullmatch(r"SC-\d+", _s(v)):
+                        rep.err("P1", where, f"{key} の screen は画面の ID（SC-NN）で書く（「{v}」）")
             if means in ("screen", "auto") and empty(st.get("fn")):
                 rep.err("P1", where, f"{key} は means が {means} だが、どの機能か（fn）が無い")
             branches = [b for b in (st.get("branch") or []) if isinstance(b, dict)] if isinstance(st.get("branch"), list) else []

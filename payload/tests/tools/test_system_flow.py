@@ -258,3 +258,13 @@ def test_基本設計書のExcelに図形と対の表のシートがある(tmp_p
     xml = "".join(z.read(n).decode("utf-8") for n in z.namelist() if n.startswith("xl/drawings/drawing"))
     assert 'name="線:' in xml and "受注登録" in xml
     assert DB.toc_mismatches(book) == []
+
+
+def test_手順の画面とデータの参照を検査する(tmp_path):
+    import spec_check
+    root = make(tmp_path, {**FILES, f"{BR_PATH}/business-requirements.yaml": BUSINESS.replace(
+        "means: screen, fn: [FN-002], next: S05}", "means: screen, fn: [FN-002], next: S05, screen: [SC-09], data: [CE-001, 受注票]}")})
+    rep = spec_check.Report()
+    spec_check.check_flows(spec_check.Repo(root, rep), rep)
+    msgs = [str(x) for x in rep.errors if "screen" in str(x) or "data" in str(x)]
+    assert len(msgs) == 1 and "SC-09" in msgs[0]

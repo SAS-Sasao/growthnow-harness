@@ -3,6 +3,7 @@ import pathlib
 import textwrap
 
 import inquiries
+import pytest
 import refs
 import spec_check
 import yaml
@@ -130,3 +131,47 @@ def test_内部の問合せの参照は番号もリンクも出さない(tmp_pat
     assert ref.slide_text(ids) == "問合せ一覧 No.1・社内確認中"
     out = ref.html(ids)
     assert "INQ-002" not in out and "No.2" not in out and "社内確認中" in out and "No.1" in out
+
+
+@pytest.mark.parametrize("pad", ["", "  "])
+def test_link_は今ある並びの字下げにそろえて足す(tmp_path, pad):
+    """merge が書く行は「- 」がキーと同じ字下げになる。深く足すと前の値につながって 1 つの文字列になる。"""
+    p = tmp_path / "a.yaml"
+    p.write_text(f"items:\n  - id: INQ-003\n    question: q\n    blocks:\n    {pad}- FN-001\n    {pad}- FN-002   # 後から\n    stage: 要件\n",
+                 encoding="utf-8")
+    assert inquiries.add_ref(p, "INQ-003", "blocks", "FN-003")
+    assert yaml.safe_load(p.read_text(encoding="utf-8"))["items"][0]["blocks"] == ["FN-001", "FN-002", "FN-003"]
+    assert f"\n    {pad}- FN-003\n    stage: 要件\n" in p.read_text(encoding="utf-8")
+    assert not inquiries.add_ref(p, "INQ-003", "blocks", "FN-002")     # 注記が付いた値も、もうある
+
+
+def test_link_は_merge_が書いた行の並びにも足せる(tmp_path):
+    root = make(tmp_path, {
+        R + "shared/inquiries.yaml": "items:\n",
+        R + "shared/candidates/fr-analyst.yaml": "items:\n  - {id: C-FR-01, question: 締めは？, blocks: [FN-001], stage: 要件}\n",
+        R + "03-system/functional-requirements.yaml": """
+            items:
+              - id: FN-001
+                name: 請求を締める
+                inquiry: [C-FR-01]
+              - id: FN-002
+                name: 端数を丸める
+                inquiry: [C-FR-01]
+        """,
+    })
+    assert inquiries.merge(root, dry=False) == 0 and inquiries.link(root, dry=False) == 0
+    inq = yaml.safe_load((root / R / "shared/inquiries.yaml").read_text(encoding="utf-8"))["items"]
+    assert inq[0]["blocks"] == ["FN-001", "FN-002"]
+
+
+@pytest.mark.parametrize("empty", ["items: []\n", "items: []   \n\n", "# 注記\nitems: []\n"])
+def test_merge_は原本の行が空の並びでも足せる(tmp_path, empty):
+    """「items: []」の後の改行が消えると、足す行が items: の同じ行につながって落ちる。"""
+    root = make(tmp_path, {
+        R + "shared/candidates/fr-analyst.yaml": "items:\n  - {id: C-FR-01, question: 締めは？, blocks: [], stage: 要件}\n",
+    })
+    (root / R / "shared/inquiries.yaml").write_text(empty, encoding="utf-8")
+    assert inquiries.merge(root, dry=False) == 0
+    text = (root / R / "shared/inquiries.yaml").read_text(encoding="utf-8")
+    assert [i["id"] for i in yaml.safe_load(text)["items"]] == ["INQ-001"]
+    assert text.startswith("# 注記\n") == empty.startswith("# 注記")

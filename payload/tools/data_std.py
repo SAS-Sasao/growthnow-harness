@@ -13,7 +13,8 @@
   D9  共通カラム: エンティティの属性に共通カラムと同じ列がある（二重になる。警告）・外す列に理由が無い・知らない列を外す（エラー）
   D10 履歴の持ち方: history が無い（警告）・way が 3 つのどれでもない・版の行に適用開始と終了の列が無い・持たないに理由が無い（エラー）
   D11 エンティティの名前: 「の」で繋いだ名前・文の形（エラー。tools/naming.py の案を添える）/ 明細の名前がヘッダの名前 + 「明細」でない・
-      属性の名前が「の」で繋いである（警告）
+      属性の名前が「の」で繋いである（警告）/ D11.物理名: テーブルの物理名（table）が命名規則表（標準の naming.table）に
+      合わない・ヘッダと明細の物理名が対でない（警告）・2 つの表の物理名が同じ・DB に作る名前が 63 バイトを越える（エラー）
   D12 網羅: 概念データモデルの概念のエンティティに論理のエンティティが無い（除外は crud.yaml の concepts_excluded に理由つき）・
       元の概念のエンティティ（concept）が無い・業務の状態（業務要件の states）を持つエンティティが無いか、状態の列の値が業務の状態の並びを覆わない（警告）
   D13 正規化: 番号だけ違う繰り返しの列（第 1 正規形。明細に分ける）・外部キーで引けるマスタの属性の写し（第 3 正規形。
@@ -167,6 +168,170 @@ def _detail_parent(e: dict, by_id: dict) -> dict | None:
     return None
 
 
+# ---------------------------------------------------------------- テーブルの物理名（D11.物理名）
+def _singular(word: str, rule: dict) -> str:
+    """複数形に見える英単語の単数形。単数形ならそのまま返す。"""
+    irregular = rule.get("plurals") or {}
+    if word in irregular:
+        return _s(irregular[word])
+    if not word.endswith("s") or word.endswith(("ss", "is", "us", "ics")) or word in (rule.get("singular_words") or []):
+        return word
+    if word.endswith("ies") and len(word) > 4:
+        return word[:-3] + "y"
+    if word.endswith(("sses", "xes", "ches", "shes")):   # addresses・boxes・batches
+        return word[:-2]
+    return word[:-1]
+
+
+def _table_name_advice(table: str, want: str, rule: dict, logical: str = "", header: str = "ヘッダ") -> tuple[list[str], str]:
+    """物理名の決まりに合わない理由と、直した名前の案（作れなければ空）。
+    want はこの表に要る接尾（_header・_detail・無しは空）、logical は論理名。"""
+    why: list[str] = []
+    h_suf, d_suf = _s(rule.get("header_suffix") or "_header"), _s(rule.get("detail_suffix") or "_detail")
+    pattern = _s(rule.get("pattern"))
+    if not re.fullmatch(pattern, table):
+        why.append("英小文字・数字を _ で区切った形（スネークケース）でない")
+    flat = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", table)        # orderHeader → order_Header
+    words = [w for w in re.split(r"[^a-z0-9]+", flat.lower()) if w]
+    if not words or not flat.isascii():                          # 日本語などは案を作れない
+        return why, ""
+    abbr = rule.get("abbreviations") or {}
+    short = [w for w in words if w in abbr]
+    if short:   # 先に綴ってから接尾を見る（order_hdr は order_header）
+        why.append("英単語は略さない（" + "・".join(f"{w} → {abbr[w]}" if abbr[w] else f"{w} は付けない" for w in short) + "）")
+        words = [x for w in words if (x := _s(abbr.get(w, w)))]
+    tail = next((x for x in (h_suf, d_suf) if len(words) > 1 and words[-1] == x.lstrip("_")), "")
+    stem = words[:-1] if tail else list(words)
+    if want and tail != want:
+        why.append(f"{'明細を持つ表' if want == h_suf else '明細の表'}は末尾を {want} にする")
+    elif tail and not want:
+        if tail == h_suf and logical.endswith(header):
+            why.append(f"明細が無いので {tail} を付けない（論理名の直しは D11.ヘッダ）")
+        else:
+            why.append(f"論理名がヘッダでも明細でもない表に {tail} を付けない")
+    if want == d_suf and tail != want and len(stem) > 1 and stem[-1] in (rule.get("detail_synonyms") or []):
+        stem = stem[:-1]
+    if len(stem) > 1 and stem[0] in (rule.get("type_prefixes") or []):
+        why.append(f"表の種類の接頭辞 {stem[0]}_ を付けない")
+        stem = stem[1:]
+    if stem:
+        single = _singular(stem[-1], rule)                       # 単数かは最後の語だけで判定する
+        if single != stem[-1]:
+            why.append(f"単数形でない（{stem[-1]} → {single}）")
+            stem[-1] = single
+        base = base_name(logical, header)
+        key, word = next(((k, _s(v)) for k, v in (rule.get("name_words") or {}).items() if base.endswith(k)), ("", ""))
+        if word and stem[-1] != word:
+            why.append(f"「{key}」の表は末尾の語を {word} にする")
+            if stem[-1] in (rule.get("replaceable_words") or []):
+                stem = stem[:-1]
+            stem = stem + [word]
+    name = "_".join(stem) + want if stem else ""
+    reserved = rule.get("reserved_words") or []
+    if table.lower() in reserved or (not tail and name in reserved):
+        why.append("DB の予約語なので業務の語を足す")
+    if name in reserved or not re.fullmatch(pattern, name) or {h_suf.lstrip("_"), d_suf.lstrip("_")} & set(stem):
+        name = ""                                                # 足す語・直し方を決められないので案を出さない
+    return why, name if name != table else ""
+
+
+def _db_names(e: dict, std: dict) -> list[str]:
+    """このエンティティの表から DB に作る名前（表・履歴テーブル・制約・索引・シーケンス。gen_ddl の付け方）。"""
+    t = _s(e.get("table"))
+    out = [t, f"{t}_pk"] + ([f"{t}_tenant"] if e.get("tenant") else [])
+    for a in physical_attributes(e, std):
+        col = col_of(a)
+        if a.get("unique"):
+            out.append(f"{t}_{col}_uq")
+        if _s(a.get("type")).startswith("enum("):
+            out.append(f"{t}_{col}_ck")
+        if a.get("fk"):
+            out.append(f"{t}_{col}_fk")
+        if numbering_of(a).get("way") == "シーケンス":
+            out.append(sequence_name(e, a))
+    h = history_table(e, std)
+    if h:
+        ht = h["table"]
+        out += [ht, f"{ht}_pk", f"{ht}_key"]
+        out += [f"{ht}_{col_of(a)}_ck" for a in h["attributes"] + h["_common"] if _s(a.get("type")).startswith("enum(")]
+    return out
+
+
+def _check_table_names(out, ents: dict, headers: dict, std: dict) -> None:
+    """D11.物理名: 論理名と 1 対 1 の物理名か。table の無いエンティティ（基本設計の段）は見ない。"""
+    nm_rule = std.get("naming") or {}
+    rule = nm_rule.get("table") or {}
+    if not rule:
+        return
+    detail = _s(nm_rule.get("detail_suffix") or "明細")
+    header = _s(nm_rule.get("header_suffix") or "ヘッダ")
+    h_suf, d_suf = _s(rule.get("header_suffix") or "_header"), _s(rule.get("detail_suffix") or "_detail")
+    found: dict[str, tuple[list[str], str]] = {}
+    pairs: dict[str, str] = {}   # 明細の ID → ヘッダの ID（論理名が「ヘッダの呼び名 + 明細」のもの）
+    for eid, e in ents.items():
+        nm = _s(e.get("name"))
+        # 明細の接尾は論理名に合わせる（主キーの形だけで明細と決めると、版の行のマスタや受付記録まで _detail を求める。
+        # 論理名の直しは D11 が言う）。ヘッダは明細を持つかで決める（論理名を直す前でも _header）
+        if nm.endswith(detail):
+            want = d_suf
+            parent = _detail_parent(e, ents)
+            refs = [parent] if parent is not None else [ents.get(_s(a.get("fk")).split(".")[0]) for a in attrs(e) if a.get("fk")]
+            for p in refs:
+                if p is not None and p is not e and _norm(base_name(p.get("name"), header)) + detail == _norm(nm):
+                    pairs[eid] = next(k for k, v in ents.items() if v is p)
+                    break
+        elif eid in headers or (nm.endswith(header) and _has_child(eid, ents)):
+            want = h_suf
+        elif _s(e.get("table")).endswith(d_suf) and _detail_parent(e, ents) is not None:
+            want = d_suf                                 # 「受注行」の order_detail。直すのは論理名（D11 が言う）
+        else:
+            want = ""
+        if _s(e.get("table")):
+            found[eid] = _table_name_advice(_s(e.get("table")), want, rule, nm, header)
+    # ヘッダと明細の対: 接尾の前をそろえる
+    for did, pid in pairs.items():
+        if did not in found or pid not in found:
+            continue
+        why, want_name = found[did]
+        ptable = _s(ents[pid].get("table"))
+        pname = found[pid][1] or ptable
+        if not pname.endswith(h_suf):
+            continue
+        pair = pname[: -len(h_suf)] + d_suf
+        if _s(ents[did].get("table")) == pair:
+            continue
+        if ptable.endswith(h_suf) and _s(ents[did].get("table")).endswith(d_suf):
+            why = why + [f"ヘッダ（{pid}。{ptable}）と対の名前でない"]
+        if why:
+            found[did] = (why, pair)
+    # 重なり（履歴テーブルの名前も含む。DB は引用符の無い名前の大文字小文字を区別しない）
+    used: dict[str, str] = {}
+    for eid, e in ents.items():
+        h = history_table(e, std)
+        if h:
+            used.setdefault(h["table"].lower(), f"{eid} の履歴テーブル")
+    limit = int(rule.get("max_bytes") or 63)
+    for eid, e in ents.items():
+        table = _s(e.get("table"))
+        if not table:
+            continue
+        where = e.get("_file") or eid
+        head = f"{eid}（{_s(e.get('name'))}）の物理名「{table}」"
+        if table.lower() in used:
+            out.err("D11.物理名", where, f"{head}は {used[table.lower()]} と同じ（大文字小文字だけの違いも同じ）。"
+                                         "論理名 1 つに物理名 1 つにする（DDL が作れない）")
+        used.setdefault(table.lower(), eid)
+        longest = max(_db_names(e, std), key=lambda n: len(n.encode("utf-8")))
+        size = len(longest.encode("utf-8"))
+        if size > limit:
+            out.err("D11.物理名", where, f"{head}から DB に作る名前「{longest}」が {size} バイトで、{limit} バイトを越える"
+                                         "（越えた分は切り捨てられて重なる）。物理名か列の名前を短くする")
+        why, cand = found[eid]
+        if why:
+            out.warn("D11.物理名", where, f"{head}は命名の決まりに合わない: {'。'.join(why)}" + (f"（案: {cand}）" if cand else "")
+                                          + "。決まりは templates/standards/data.yaml の naming.table")
+
+
 def check(repo, rep, release: str | None = None, std: dict | None = None) -> None:
     """spec_check の D9〜D15・D25。repo は spec_check.Repo（entities・r()・rp()・d()・dp()）。"""
     ents = repo.entities
@@ -310,6 +475,7 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
         if isinstance(lim, dict) and len(at) < int(lim.get("value") or 0):
             out.warn("D15", where, f"{eid}（{nm}。{kind}）の属性が {len(at)} 個（共通カラムを除く）で、目安の {lim.get('value')} 個より少ない"
                                    f"（目安の根拠: {_s(lim.get('basis'))}）。要件の機能・業務の状態・帳票の項目から足りない属性を確かめる")
+    _check_table_names(out, ents, headers, std)
     # D14 孤立
     if len(ents) > 1:
         for eid, e in ents.items():
@@ -717,6 +883,28 @@ def _transitions(e: dict) -> list[dict]:
     return [t for t in (st.get("transitions") or []) if isinstance(t, dict)] if isinstance(st, dict) else []
 
 
+# 状態の値は、文の中で別の語の一部にも出る（「出荷確定」の「確定」）。前後が漢字・片仮名・英数なら数えない。
+_WORD_CH = re.compile(r"[一-龥々〆ヵヶァ-ヴーA-Za-z0-9Ａ-Ｚａ-ｚ０-９]")
+STATE_HEADS = ("全部", "全件", "再", "仮")                                              # 状態の値のすぐ前にあっても、その状態を指す語
+STATE_TAILS = ("状態", "中", "済", "後", "前", "時", "分", "以", "又", "及")   # すぐ後ろにあっても指す語
+
+
+def state_in(state: str, text: str, states, own: tuple = ()) -> bool:
+    """文が状態の値 state を指すか。ほかの長い状態の値（引き当て確定）や複合語（出荷確定・未確定）の一部は数えない。
+    own はそのエンティティの呼び名で、前後に付いていても指す（「受注確定」）。"""
+    if not state:
+        return False
+    for longer in sorted((x for x in states if x != state and state in x), key=len, reverse=True):
+        text = text.replace(longer, "　")
+    for m in re.finditer(re.escape(state), text):
+        head, tail = text[:m.start()], text[m.end():]
+        before = not _WORD_CH.match(head[-1:]) or head.endswith(STATE_HEADS + own)
+        after = not _WORD_CH.match(tail[:1]) or tail.startswith(STATE_TAILS + own)
+        if before and after:
+            return True
+    return False
+
+
 def _check_states(repo, out, ents: dict) -> None:
     stuck: set[tuple[str, str]] = set()   # 行き止まりと言った状態（送り直しの点検で重ねて言わない）
     for eid, e in ents.items():
@@ -743,6 +931,7 @@ def _check_states(repo, out, ents: dict) -> None:
                                        "人の遷移（誰が・いつ・理由）を足すか、足さない理由を states.no_manual_end に書く")
     _check_resend(out, ents, stuck)
     # 決定表の then と遷移
+    every = {_s(t.get(k)) for e in ents.values() for t in _transitions(e) for k in ("from", "to")}   # 全エンティティの状態の値
     words: dict[tuple, list[str]] = {}     # (エンティティ, 状態, 移る前, 理由の値) → [決定表 規則]
     wpath: dict[tuple, str] = {}
     for rid, r in (getattr(repo, "rules", None) or {}).items():
@@ -756,11 +945,12 @@ def _check_states(repo, out, ents: dict) -> None:
                 if not ts:
                     continue
                 states = list(dict.fromkeys([_s(t.get("from")) for t in ts] + [_s(t.get("to")) for t in ts]))
-                for key in _reason_gaps(when, then, eid, e, ts, states):
+                own = tuple(n for n in {base_name(e.get("name")), _s(e.get("name"))} if n)
+                for key in _reason_gaps(when, then, eid, e, ts, states, every, own):
                     words.setdefault(key, []).append(f"{rid} {_s(rule.get('id'))}")
                     wpath.setdefault(key, where)
                 if _s(e.get("name")) and base_name(e.get("name")) in when + then:
-                    _rule_pairs(out, where, f"{rid} {_s(rule.get('id'))}", when, then, eid, e, ts, states)
+                    _rule_pairs(out, where, f"{rid} {_s(rule.get('id'))}", when, then, eid, e, ts, states, every, own)
     for (eid, target, src, v), rules in words.items():
         e = ents[eid]
         nm = next((_s(a.get("name")) for a in attrs(e) if _s(a.get("name")) == target + "理由"), target + "理由")
@@ -817,15 +1007,15 @@ def _check_resend(out, ents: dict, stuck: set) -> None:
                                                    "足さない理由を states.no_manual_end に書く")
 
 
-def _reason_gaps(when, then, eid, e, ts, states) -> list[tuple]:
+def _reason_gaps(when, then, eid, e, ts, states, every, own) -> list[tuple]:
     """「{状態}理由」の属性の値が then に出たら、その状態へ入る遷移の when に同じ語があるか。返す: [(エンティティ, 状態, 移る前, 値)]。"""
     out = []
     for a in attrs(e):
         nm = _s(a.get("name"))
         target = nm[:-2] if nm.endswith("理由") else ""
-        if not target or target not in states or target not in then:
+        if not target or target not in states or not (nm in then or state_in(target, then, every, own)):
             continue
-        froms = [s0 for s0 in states if s0 != target and s0 in when]
+        froms = [s0 for s0 in states if s0 != target and state_in(s0, when, every, own)]
         into = [t for t in ts if _s(t.get("to")) == target and (not froms or _s(t.get("from")) in froms)]
         for v in _enum_values(a):
             if v and v in then and into and not any(v in _s(t.get("when")) for t in into):
@@ -833,13 +1023,13 @@ def _reason_gaps(when, then, eid, e, ts, states) -> list[tuple]:
     return out
 
 
-def _rule_pairs(out, where, label, when, then, eid, e, ts, states) -> None:
+def _rule_pairs(out, where, label, when, then, eid, e, ts, states, every, own) -> None:
     """今の状態（when）→ 移る先（then）の遷移があるか。決定表がそのエンティティの名前を出すときだけ・否定の then は見ない。"""
     if NEG_RE.search(then):
         return
     pairs = {(_s(t.get("from")), _s(t.get("to"))) for t in ts}
-    froms = [s0 for s0 in states if s0 in when and not any(s0 != x and s0 in x and x in when for x in states)]
-    tos = [s1 for s1 in states if s1 in then]
+    froms = [s0 for s0 in states if state_in(s0, when, every, own)]
+    tos = [s1 for s1 in states if state_in(s1, then, every, own)]
     for s0 in froms:
         for s1 in tos:
             if s0 != s1 and (s0, s1) not in pairs:

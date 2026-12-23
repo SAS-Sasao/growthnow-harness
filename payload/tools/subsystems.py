@@ -33,6 +33,7 @@ import sys
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import deliverable_paths as DP  # noqa: E402
 import req_model as RM  # noqa: E402
 import tailor  # noqa: E402
 
@@ -241,10 +242,8 @@ def multi_rows(srcs: dict) -> list[tuple[str, str, list[str]]]:
 
 # ---------------------------------------------------------------- 目録を分ける（render.py）
 def html_name(d: dict) -> str:
-    """render.file_stem と同じ規則のファイル名（同じ工程のフォルダの中なので名前だけで張れる）。"""
-    name = _s(d.get("file_name") or re.sub(r"（.*?）|\(.*?\)", "", _s(d.get("name"))))
-    name = re.sub(r'[\\/:*?"<>|\s]+', "", name) or "文書"
-    return f"{'' if tailor.published(d) else '_'}{d['id']}_{name}.html"
+    """その版の HTML のファイル名（同じフォルダの中なので名前だけで張れる）。"""
+    return f"{DP.file_stem(d)}.html"
 
 
 def _link(d: dict, text: str, part: str | None = None) -> str:

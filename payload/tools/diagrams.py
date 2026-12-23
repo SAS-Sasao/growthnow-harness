@@ -2087,7 +2087,7 @@ def business_overview_notes(m: dict, g: dict | None = None) -> list[str]:
     if any(not ln["stated"] for ln in m["links"]):
         notes.append("破線は、業務の担当に社外の人か外のシステムがいるが、渡すものと向きの記載が無いつながり")
     if m["unknown_if"]:
-        notes.append(f"相手の記載が無い外部の連携は描いていない: {keep_ids(m['unknown_if'])}")
+        notes.append("相手の記載が無い外部の連携は描いていない: " + "・".join(nid(n, i) for n, i in m["unknown_if"]))
     if m["unresolved"]:
         notes.append("やり取りの端が見つからないので描いていない: " + "・".join(m["unresolved"]))
     if not m["named"]:

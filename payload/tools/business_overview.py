@@ -86,8 +86,8 @@ def processes(data: dict) -> tuple[list[dict], list[dict]]:
     return [b for b in bps if b.get("on_overview") is not False], off
 
 
-def fn_externals(data: dict) -> tuple[list[dict], list[str]]:
-    """機能要件の外部IF から (やり取り, 相手の分からない FN の ID)。やり取り: {system, procs, dir, what, fn}。"""
+def fn_externals(data: dict) -> tuple[list[dict], list[tuple[str, str]]]:
+    """機能要件の外部IF から (やり取り, 相手の分からない FN の (名前, ID))。やり取り: {system, procs, dir, what, fn}。"""
     brp = {norm(b.get("id")): norm(b.get("process")) for b in _rows(data.get("business-requirements"))}
     out, unknown = [], []
     for fn in _rows(data.get("functional-requirements")):
@@ -101,7 +101,7 @@ def fn_externals(data: dict) -> tuple[list[dict], list[str]]:
             d = d or {"からの": "in", "への": "out", "との": "both"}[m.group(2)]
             rest = m.group(3)
         if not cp:
-            unknown.append(norm(fn.get("id")))
+            unknown.append((name, norm(fn.get("id"))))
             continue
         short = norm(fn.get("label")) or re.sub(r"（[^（）]*）$", "", rest).strip()
         what = _IF_SUFFIX.sub("", short).strip() or short or name   # 札は渡すもの（「出荷の指示の連携」→「出荷の指示」）

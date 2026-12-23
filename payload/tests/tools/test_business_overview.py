@@ -79,7 +79,7 @@ def test_社外の組織と外のシステムとやり取りを組み立てる()
     assert ("医療機関", "受注", "注文") in got and ("請求", "医療機関", "請求書") in got
     assert ("出荷", "倉庫管理のシステム", "出荷の指示") in got and ("銀行", "請求", "入金の明細") in got
     assert ("受注", "出荷", "") in got
-    assert m["unknown_if"] == ["FN-003"] and m["unresolved"] == []
+    assert m["unknown_if"] == [("相手の書いていない連携", "FN-003")] and m["unresolved"] == []
 
 
 def test_渡すものの記載が無い社外の担当は向きを作らない():
@@ -197,7 +197,8 @@ def test_HTML_の図は業務全体図の要素をそろえる():
         assert w in text, w
     assert 'stroke-dasharray="9 5"' in html and 'href="#id-BP-01"' in html
     assert "全体図に描かない業務: 移行（日々の業務ではない）" in html
-    assert "相手の記載が無い外部の連携は描いていない" in html and "…" not in html
+    note = re.search(r"相手の記載が無い外部の連携は描いていない.*?</p>", html, re.S).group(0)
+    assert "相手の書いていない連携（" in re.sub(r"<[^>]+>", "", note) and "…" not in html   # ID だけを並べない
 
 
 def test_業務が無ければ1行の理由():

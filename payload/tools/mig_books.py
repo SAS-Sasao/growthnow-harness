@@ -228,13 +228,13 @@ def _names_of(m, row: dict, key: str) -> str:
 
 
 def _spec_text(row: dict, spec: dict) -> str:
-    """現行仕様の 1 文目の頭（20 字）と件数。"""
+    """現行仕様の 1 文目の頭（20 字）と、次の行に件数。"""
     ids = mig_check.refs(row, "spec")
     if not ids:
         return "—"
     by = {s(x.get("id")): s(x.get("statement")) for x in legacy.rows(spec)}
     text = by.get(ids[0]) or ids[0]
-    return f"{text[:20]}{'…' if len(text) > 20 else ''}（{len(ids)} 件）"
+    return f"{text[:20]}{'…' if len(text) > 20 else ''}\n（{len(ids)} 件）"
 
 
 def _tm_rows(m, view: str) -> tuple[list[tuple[str, float, str]], list[list], str]:
@@ -245,12 +245,12 @@ def _tm_rows(m, view: str) -> tuple[list[tuple[str, float, str]], list[list], st
     items, new = ordered(legacy.rows(trace)), ordered(legacy.rows(trace, "new"))
     note = ""
     if view == "tm_map":
-        cols = [("業務", 14, "text"), ("現行の機能", 18, "text"), ("現行仕様", 28, "text"), ("区分", 12, "short"), ("理由", 30, "text"),
+        cols = [("業務", 14, "text"), ("現行の機能", 18, "text"), ("現行仕様", 40, "text"), ("区分", 12, "short"), ("理由", 30, "text"),
                 ("新しい要件", 28, "text"), ("移し方", 12, "short"), ("決定", 9, "short"), ("ID", 8, "id")]
         rows = [[_tm_business(x), s(x.get("function")), _spec_text(x, spec), s(x.get("class")) or mig_check.UNDECIDED, s(x.get("reason")) or "—",
                  _names_of(m, x, "req") or "—", s(x.get("how")) or "—", "・".join(mig_check.refs(x, "decided")) or "—", s(x.get("id"))]
                 for x in items]
-        n = sum(1 for x in items if not s(x.get("class")))
+        n = sum(1 for x in items if "区分" in mig_check.lacking(x))
         note = f"区分が未決の行が {n} 件ある。要件定義の担当が区分を決め、決定の記録に残す。" if n else ""
     elif view == "tm_new":
         cols = [("業務", 16, "text"), ("新しい要件", 40, "text"), ("理由", 46, "text"), ("ID", 8, "id")]
@@ -267,7 +267,7 @@ def _tm_rows(m, view: str) -> tuple[list[tuple[str, float, str]], list[list], st
         counted = [(b, c) for b, c in tally.items() if any(c.values())]
         total = {h: sum(c[h] for _, c in counted) for h in heads}
         rows = [[b, *[str(c[h]) for h in heads], str(sum(c.values()))] for b, c in counted + ([("計", total)] if counted else [])]
-        note = "件数は機能の数。新規は現行に無い要件の行、未決は区分がまだ空の行。"
+        note = "件数は機能の数。新規は現行に無い要件の行、未決は区分がまだ決まっていない行。"
     else:
         cols = [("業務", 16, "text"), ("現行の機能", 30, "text"), ("足りないもの", 30, "text"), ("ID", 8, "id")]
         rows = [[_tm_business(x), s(x.get("function")), "・".join(mig_check.lacking(x)), s(x.get("id"))]

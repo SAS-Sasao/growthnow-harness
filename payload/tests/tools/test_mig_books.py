@@ -61,10 +61,10 @@ def test_対応の行は現行仕様の頭と件数と要件の名前を出す()
     by = {r[-1]: dict(zip(heads(cols), r)) for r in rows}
     assert [r[-1] for r in rows] == ["TL-001", "TL-002", "TL-003"]   # 削除の行は出さない
     one = by["TL-001"]
-    assert one["現行仕様"] == "受注の金額が 10 万円以上なら 100…（2 件）"
+    assert one["現行仕様"] == "受注の金額が 10 万円以上なら 100…\n（2 件）"
     assert one["新しい要件"] == "受注登録\n受注を当日に締める" and one["移し方"] == "道具で変換" and one["決定"] == "DC-001"
     assert by["TL-002"]["理由"] == "帳票を作らない" and by["TL-002"]["新しい要件"] == "—" and by["TL-002"]["移し方"] == "—"
-    assert by["TL-003"]["区分"] == "変更" and by["TL-003"]["現行仕様"] == "足りないときは保留にする（1 件）"
+    assert by["TL-003"]["区分"] == "変更" and by["TL-003"]["現行仕様"] == "足りないときは保留にする\n（1 件）"
     assert "未決" not in note
 
 
@@ -121,3 +121,13 @@ def test_Excel_の_4_シートと_HTML_を出す(tmp_path):
     ws = wb["1.対応"]
     assert [c.value for c in ws[4]][:3] == ["業務", "現行の機能", "現行仕様"] and ws.cell(5, 9).value == "TL-001"
     assert render.check(root, out) == []
+
+
+def test_決まった語でない区分は未決として_表と件数と検査でそろえる():
+    m = model("items:\n  - {id: TL-001, business: 受注登録, function: 金額の計算, class: 継続}\n",
+              "items:\n  - {id: LS-001, business: 受注登録, function: 金額の計算, statement: x}\n")
+    assert DB.view_rows(m, "tm_open")[1] == [["受注登録", "金額の計算", "区分", "TL-001"]]
+    cols, rows, _ = DB.view_rows(m, "tm_counts")
+    assert dict(zip(heads(cols), rows[0]))["未決"] == "1"
+    cols, rows, note = DB.view_rows(m, "tm_map")
+    assert dict(zip(heads(cols), rows[0]))["区分"] == "継続" and "未決の行が 1 件" in note

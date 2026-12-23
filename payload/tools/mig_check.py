@@ -1,7 +1,7 @@
 """mig_check — 現行の引き継ぎの対応の原本の検査。spec_check から呼ぶ。原本が無ければ何もしない。
 
 - MG1（トレーサビリティマトリックス。docs/01-requirements/03-system/traceability.yaml）:
-  現行仕様書の業務ルールの機能（業務 × 機能）に対応の行が無い / 区分が空（MG1.区分。要件定義の残りとして件数）/
+  現行仕様書の業務ルールの機能（業務 × 機能）に対応の行が無い / 区分が未決（空か決まった語でない。MG1.区分。要件定義の残りとして件数）/
   踏襲・変更なのに新しい要件が無い（MG1.要件）/ 廃止なのに理由か決定の記録が無い（MG1.廃止）/
   新しい要件・現行仕様・資産・非互換・決定の ID が原本に無い（エラー）
 
@@ -44,7 +44,7 @@ def missing_pairs(spec: dict, trace: dict) -> list[tuple[str, str]]:
 def lacking(row: dict) -> list[str]:
     """対応の行に足りないもの（区分・要件）。"""
     kind = s(row.get("class"))
-    if not kind:
+    if kind not in CLASSES:   # 空か、決まった語でない値は未決（案件の lists.yaml に tm_class が無くても見落とさない）
         return ["区分"]
     return ["要件"] if kind in NEED_REQ and not refs(row, "req") else []
 
@@ -61,7 +61,7 @@ def check(repo, rep) -> None:
     items, new = legacy.rows(trace), legacy.rows(trace, "new")
     for biz, fn in missing_pairs(legacy.load(repo.root, legacy.SPEC), trace):
         rep.warn("MG1", TRACE, f"現行仕様書の機能「{biz or '—'}・{fn}」に対応の行（items の business と function）が無い")
-    undecided = [_label(x, "items", n) for n, x in enumerate(items, 1) if not s(x.get("class"))]
+    undecided = [_label(x, "items", n) for n, x in enumerate(items, 1) if "区分" in lacking(x)]
     if undecided:
         rep.warn("MG1.区分", TRACE, f"区分が未決の行が {len(undecided)} 件ある（要件定義の残り）: {'・'.join(undecided)}")
     for n, x in enumerate(items, 1):

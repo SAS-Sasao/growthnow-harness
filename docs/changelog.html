@@ -186,8 +186,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
-<li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-7-の詳細">0.7.7 の詳細</a></li>
 <li><a href="#s-0-7-6-の詳細">0.7.6 の詳細</a></li>
 <li><a href="#s-0-7-5-の詳細">0.7.5 の詳細</a></li>
 <li><a href="#s-0-7-4-の詳細">0.7.4 の詳細</a></li>
@@ -224,12 +224,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <main id="main" tabindex="-1">
 <h1 id="s-改版履歴">改版履歴</h1>
 <p>汎用版（growthnow-harness）の変更の記録である。新しい版を上に書く。案件のリポジトリへは <code class="cc nw">/sync-projects</code> で配る。0.2.1〜0.2.4 は、改版履歴を始めた 2026-12-20 に後から振った番号である（その時点の harness.yaml は 0.2.0 のままだった）。</p>
-<h2 id="s-未リリースの変更">未リリースの変更</h2>
-<p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
-<ul>
-<li>汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は <code class="nw">payload</code> のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る</li>
-<li><code class="nw">payload/tests</code> の環境に依るテストに目印（<code class="nw">needs_libreoffice</code>・<code class="nw">needs_chromium</code>・<code class="nw">needs_office</code>・<code class="nw">needs_trial</code>）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの <code class="nw">growthnow-trial-app</code> に変えた</li>
-</ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
 <table class="n1 n2 n3">
@@ -242,6 +236,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.7</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">トレーサビリティマトリックス（DOC-R15）の原本と Excel 4 シート、検査 MG1 を足した（マイグレーションチームの段 3 の最初）。汎用版の CI の見直しも載せる（下の「0.7.7 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.6</td>
 <td data-label="日付">2026-12-23</td>
@@ -455,6 +455,46 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-7-の詳細">0.7.7 の詳細</h2>
+<p>現行の機能が次のシステムでどうなるかをつなぐトレーサビリティマトリックス（DOC-R15）を、Excel で出せるようにした版である（backlog 128 の最初の部分）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原本</td>
+<td><div class="cw xl"><code>docs/01-requirements/03-system/traceability.yaml</code>。1 行 = 現行仕様書の業務ルールの「業務 × 機能」（TL-NNN）。<code class="nw">items</code> は現行の機能、<code class="nw">new</code> は現行に無い要件。形と、列ごとの持ち主（マイグレ・要件定義・設計）は <code>mig-team/references/schemas.md</code></div></td>
+</tr>
+<tr>
+<td>Excel・HTML</td>
+<td><div class="cw xl">4 シート。1.対応（現行仕様の文の頭と件数・区分・理由・新しい要件の名前・移し方・決定・ID）/ 2.新規 / 3.区分ごとの件数（業務 × 区分。件数は道具が数える）/ 4.対応の無い行（区分・要件・対応の行の足りないもの）。目録の DOC-R15 の形式を <code class="nw">[xlsx, html]</code> にした</div></td>
+</tr>
+<tr>
+<td>選択肢</td>
+<td><div class="cw xl"><code class="nw">docs/lists.yaml</code> に <code class="nw">tm_class</code>（踏襲・変更・非互換による変更・廃止・新規。空は未決）と <code class="nw">tm_how</code>（流用・道具で変換・手で直す・作り直し）</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">spec_check の MG1（<code class="nw">tools/mig_check.py</code>）。対応の行が無い機能（中）・区分の空きの件数（低）・踏襲と変更に新しい要件が無い（高）・廃止に理由か決定が無い（中）・指す ID が原本に無い（エラー）</div></td>
+</tr>
+<tr>
+<td>まだ無いもの</td>
+<td><div class="cw xl">設計の部品・テスト・移すデータの列と、そこまでつながるかの検査（MG7）。<code class="cc nw">/mig-team</code> の段 3 と要件定義・設計のチームが区分や移し方を埋める段</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: 案件の <code class="nw">docs/lists.yaml</code> は案件が持つファイルなので、同期では <code class="nw">tm_class</code>・<code class="nw">tm_how</code> が足されない。原本の区分の語の確かめ（L1）を使うには、手で足す。</p>
+<p>あわせて、前の版から載せていなかった変更を記録する。</p>
+<ul>
+<li>汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は <code class="nw">payload</code> のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る</li>
+<li><code class="nw">payload/tests</code> の環境に依るテストに目印（<code class="nw">needs_libreoffice</code>・<code class="nw">needs_chromium</code>・<code class="nw">needs_office</code>・<code class="nw">needs_trial</code>）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの <code class="nw">growthnow-trial-app</code> に変えた</li>
+</ul>
 <h2 id="s-0-7-6-の詳細">0.7.6 の詳細</h2>
 <p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>
 <div class="tbl stack">

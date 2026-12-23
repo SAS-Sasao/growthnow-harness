@@ -461,3 +461,11 @@ def test_個人の書き手は番号で別々かを数える(tmp_path):
     led["sources"][2]["writer"] = "個人-01"
     ctx = M.Ctx(make(tmp_path / "2", led))
     assert M.article_uses(ctx, led["customs"][0]["seen_in"]) == (2, 1)
+
+
+def test_頁は本文と照らした一文と担当の要約のままを分けて出す(tmp_path):
+    led = ledger()
+    led["customs"][0]["seen_in"][0]["quote"] = "週に一度の定例で共有する。"
+    page = M.methods_page(M.Ctx(make(tmp_path, led)))
+    assert "本文: 「週に一度の定例で共有する。」" in page
+    assert page.count("担当の要約のまま（本文の一文とは照らしていない）") == 2   # 慣習のもう 1 本と方法の 1 本

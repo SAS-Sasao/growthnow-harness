@@ -751,7 +751,8 @@ def methods_page(ctx: Ctx) -> str:
         out.append("")
     out += ["## 実務の記事が言っていること", "",
             "方法と慣習ごとに、実務の人の記事（Zenn・Qiita・はてなブックマーク経由の記事・note・会社の技術ブログ）が言っていることと数。"
-            "どれも 1 社・1 人の実例で、数は目安にしない。題・書き手・URL は [出典の一覧](./sources.md)。", ""]
+            "どれも 1 社・1 人の実例で、数は目安にしない。題・書き手・URL は [出典の一覧](./sources.md)。"
+            "「本文:」は台帳を作る側が本文を取り直して照らした一文。付いていないものは記事を読んだ担当の要約のまま。", ""]
     owners = [(m["id"], m.get("name"), (m.get("practice") or {}).get("articles")) for m in ctx.methods]
     owners += [(c.get("id"), c.get("text"), c.get("seen_in")) for c in cus]
     for oid, name, uses in owners:
@@ -762,7 +763,8 @@ def methods_page(ctx: Ctx) -> str:
             s = ctx.sources.get(u.get("ref")) or {}
             mark = {"supports": "【同じ】", "differs": "【別】", "related": "【関係】"}.get(u.get("stance"), "")
             nums = "。数: " + "・".join(f"{_cell(n.get('value'))}（{_cell(n.get('context'))}）" for n in _list(u.get("numbers"))) if u.get("numbers") else ""
-            out.append(f"- {mark}{_cell(u.get('says'))}{nums}（{u.get('ref')}: [{_cell(s.get('title'))}]({s.get('url')})、{_cell(s.get('author_kind'))}、{_cell(s.get('edition'))}）")
+            body = f"。本文: 「{_cell(u.get('quote'))}」" if u.get("quote") else "。担当の要約のまま（本文の一文とは照らしていない）"
+            out.append(f"- {mark}{_cell(u.get('says'))}{nums}{body}（{u.get('ref')}: [{_cell(s.get('title'))}]({s.get('url')})、{_cell(s.get('author_kind'))}、{_cell(s.get('edition'))}）")
         out.append("")
     return "\n".join(out)
 

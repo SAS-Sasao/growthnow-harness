@@ -9,6 +9,7 @@
 # not_bound は照らしたが結ばなかった検査と理由（同じ照らしをくり返さないため）。
 # 実務の記事の書き手: 会社の技術ブログは publisher に会社名だけ。個人の記事は publisher: 個人 と writer: 個人-NN（本名・ハンドルは載せない。
 # URL から辿れる。番号は別々の書き手を数えるためだけのもの）。題に付くブログ名の中のハンドルも外す。
+# 記事の quote は、台帳を作る側が本文を取り直して照らした一文（言っていること says の根拠）。quote の無い記事は、読んだ担当の要約のまま。
 # 検査: uv run python tools/methods.py --check（ME1〜ME9）。頁と担当の節: uv run python tools/methods.py sync
 meta:
   version: 1
@@ -2571,18 +2572,21 @@ methods:
     articles:
     - ref: SRC-A-pm-04
       says: 概算は 画面数×過去実績の1画面あたり工数。数え方を固定し、三点見積で幅を出し、約束は8割の線
+      quote: "1画面あたりの工数は過去案件の実績の平均を使います。"
       numbers:
       - value: 8/10/18人月で期待11、8割線12.7
         context: 計算の説明用の例。実績ではない
       kind: practice
     - ref: SRC-A-pm-05
       says: 平均と最悪の2点を見積もり、差の2乗和平方根でバッファを決める。差の大きい作業から着手する
+      quote: "そのために2乗和平方根法（SRSS法:Square Root Sum of Squares）という手法を用いてみます。"
       numbers:
       - value: 14.6人日を15人日
         context: 方法の説明の例
       kind: practice
     - ref: SRC-A-pm-06
       says: 見積は幅で出す。段階が進むと幅が狭まる。スケジュールバッファとフィーチャーバッファを分ける
+      quote: "初期コンセプトの段階では0.25倍から4倍、見積もりにばらつきが発生します。"
       numbers:
       - value: 初期0.25〜4倍、UI設計完了で0.8〜1.25倍
         context: 不確実性コーンの引用値
@@ -4162,12 +4166,14 @@ methods:
     articles:
     - ref: SRC-A-ts-12
       says: 「テスト計画書がコピペになる」のは戦略（方針・リスク分析・終了条件）と計画（今回の段取り）の混在。戦略を分けて使い回し、計画は毎回書く。
+      quote: "毎回のテスト計画は「今回の段取り」だけに集中でき、 5ページで済む ようになります。"
       numbers:
       - value: 30ページ→5ページ
         context: 戦略を分けた後の計画の分量。記事の書き手の例示で、実測の範囲は未確認
       kind: failure
     - ref: SRC-A-ts-13
       says: 29119-3 を参考に計画書を作成。テスト環境は「いつからどの環境を使うか」を明記し、テストの完了条件を定義した。
+      quote: "そこで、テスト計画書に「いつからどの環境を使うか」を明確に記載しました。"
       kind: practice
   applied_to:
   - kind: agent
@@ -4284,6 +4290,7 @@ methods:
     articles:
     - ref: SRC-A-ts-11
       says: 境界値は「>= を == にした」誤りを2値で見逃し3値で拾う。代表値だけでは多く見逃す。自作コードの実験で、AI支援の執筆と宣伝の付記あり。
+      quote: "2値が見逃したのは、 = を == と書いてしまったバグです。"
       numbers:
       - value: 代表値16/28・2値28/28・3値28/28
         context: 仕込んだ比較の誤り28個の検出数（1人の自作実験）
@@ -6952,6 +6959,7 @@ customs:
   seen_in:
   - ref: SRC-A-pm-13
     says: 客先とチームリーダーへ週1回の定例報告
+    quote: "クライアントへの15min/wでの定例報告 チームリーダーへの15min/wでの定例報告"
     numbers:
     - value: 週1回15分
       context: 1社の1人の運用
@@ -6959,6 +6967,7 @@ customs:
     stance: supports
   - ref: SRC-A-pm-41
     says: 週1回の定例で全チームが同じ粒度で状況を共有する。確認したい事は口頭で割り込まず書く
+    quote: "「全員が、全チームの状況を、同じ粒度で認識している」という状態を週に一度つくること。"
     numbers:
     - value: 週1回30分、6チーム、各2〜3分
       context: 1社の社内定例
@@ -6966,6 +6975,7 @@ customs:
     stance: supports
   - ref: SRC-A-pm-42
     says: 進捗は週1回の定例で足りるので、朝会の進捗報告をやめて余力の申告だけにした
+    quote: "プロジェクトの進捗は週に1回の進捗共有の定例でカバーできていました。"
     numbers:
     - value: 週1回
       context: 1社の1チーム。朝会は45分かかっていた
@@ -6979,14 +6989,17 @@ customs:
   seen_in:
   - ref: SRC-A-pm-09
     says: 日々のSPIに色を付け、黄色信号・赤信号が一目で分かるようにする（閾値の値は書いていない）
+    quote: "例えば、下表のようにSPIに条件付き書式で色を付けておくと、黄色信号、赤信号ということが視覚的に分かりやすくなります。"
     kind: custom
     stance: supports
   - ref: SRC-A-pm-43
     says: 客先への進捗は数値でなく天気の記号3段で示し、悪い時は理由と挽回策を添える
+    quote: "文字よりも、☀、☁、☔のような天気記号で表現します。"
     kind: custom
     stance: supports
   - ref: SRC-A-pm-44
     says: 報告は完了・現在地と障害・今後の見通しの3点。障害の過小評価と見通しの曖昧さが失敗
+    quote: "「①完了したこと」「②現在地と障害」「③今後の見通し（地図の更新）」の3点セットで報告する"
     kind: failure
     stance: related
 - id: CU-03
@@ -7014,18 +7027,22 @@ customs:
   seen_in:
   - ref: SRC-A-pm-45
     says: 指摘を重要度（軽微・重大・どちらでもない）と内容（正常系・異常系・非機能）に分けて記録する
+    quote: "指摘重要度の分類（軽微、重大、どちらでもない） 指摘内容の分類（正常系、異常系、非機能）"
     kind: practice
     stance: supports
   - ref: SRC-A-pm-46
     says: 一定ページあたりのレビュー時間・指摘件数・記述量を組み合わせて上流の品質を見る
+    quote: "（1）一定ページ当たりのレビュー時間 （2）一定ページ当たりのレビュー指摘件数 （3）仕様書の量"
     kind: practice
     stance: related
   - ref: SRC-A-pm-10
     says: 設計レビューの指摘件数を規模・工数・ページあたりにし、基準値と比べて妥当性を見る
+    quote: "SLOC 規模/工数あたり/ページあたりの数値がIPAデータ白書にあるので、その基準値を元にレビュー指摘件数が妥当であるか、管理図を使って検査できる。"
     kind: practice
     stance: related
   - ref: SRC-A-ds-28
     says: レビューに[MUST][NITS][IMO]の重要度ラベル。分類は「何が問題か」の種類を先に一覧で決め、対象(ファイル種別)は別に数える。全体とMUSTだけでは多い種類が変わる
+    quote: "種類は「不具合」「命名」のような 何が問題か だけで19種類に分け、RSpec や CSS のような どこの話か は、ファイルの種類で別に数えています。"
     numbers:
     - value: 19種類、再分類の一致92%（約1割を抽出）
       context: 1社の半年分の指摘をAIで分類
@@ -7035,10 +7052,12 @@ customs:
     stance: supports
   - ref: SRC-A-ds-29
     says: 分類が「指摘・質問・Typo」だけだと多い少ないしか分からない。指摘分類にJIS品質特性を使い、原因分類(上位文書の漏れ・曖昧・認識誤り、設計の誤り・抜け、誤記)を別に持つ
+    quote: "上位文書の漏れ 上位文書が曖昧 上位文書の認識誤り 設計の誤り 設計の抜け 誤記"
     kind: failure
     stance: supports
   - ref: SRC-A-ds-09
     says: レビュー記録票に指摘分類・原因分類・原因工程の列を持ち、選択肢は案件に合わせて設定シートで決める
+    quote: "指摘分類や原因分類、原因工程は記入するのが面倒ではありますが、品質を分析する際に必要になる項目です。"
     kind: practice
     stance: supports
 - id: CU-05
@@ -7064,6 +7083,7 @@ customs:
   seen_in:
   - ref: SRC-A-pm-09
     says: 個々の作業でなく全体にバッファを積み管理者が別に持つ。量は過去の生産性から出す
+    quote: "バッファは個々のタスクにではなく、プロジェクト全体に積む"
     numbers:
     - value: 10MM/0.8=12.5MM（25%増）
       context: 算出の例
@@ -7071,6 +7091,7 @@ customs:
     stance: supports
   - ref: SRC-A-pm-01
     says: 見積の後に全体へ予備を積み、最後の段階まで予定は元の工数で立てる
+    quote: "ぼくの場合は、上記の見積をした後にだいたい**20%**をバッファとして積むようにしています。"
     numbers:
     - value: 約20%
       context: 1人の運用
@@ -7078,6 +7099,7 @@ customs:
     stance: supports
   - ref: SRC-A-pm-47
     says: 予備がほぼ無く3週間遅れた反省。次回は予備を明示して積む
+    quote: "工数の25%程度の期間をバッファとして上乗せすることを検討しています。"
     numbers:
     - value: 25%（次回の方針）、1日の実働は約6時間
       context: 1社の1件
@@ -7191,14 +7213,17 @@ customs:
   seen_in:
   - ref: SRC-A-ds-33
     says: 基本設計の作成物に「メッセージ一覧」(入力チェックや成功の表示など画面に出す文言の一覧)を置く
+    quote: "メッセージ一覧 バリデーションによるメッセージや、成功メッセージなど、アプリケーションで登場するメッセージをまとめたものです。"
     kind: practice
     stance: supports
   - ref: SRC-A-ds-39
     says: 開発の資材の一覧に「メッセージ一覧」を置き、文言とコードを管理する
+    quote: "メッセージ一覧 メッセージ文言とコードの管理"
     kind: practice
     stance: supports
   - ref: SRC-A-ds-40
     says: 各エラーメッセージにIDを付けて共通の部品(MessageUtil)にまとめ、番号付きのメッセージ一覧を付録にする方法を例示
+    quote: "システム内で表示する各メッセージにエラーコードNo.を付与し、一覧にしたものをメッセージ一覧として付録の扱いにする等。"
     kind: practice
     stance: supports
 - id: CU-14
@@ -7281,6 +7306,7 @@ customs:
   seen_in:
   - ref: SRC-A-op-10
     says: 「リハーサルは絶対に実施する。できれば複数回」。チーム別の後に、本番と同じ流れ・同じ時間で総合リハーサル
+    quote: "関係チームが全員集まって本番と同じ流れ・同じメンテナンス時間で総合リハーサルも行いました。"
     numbers:
     - value: 総合リハーサルは2週間前、本番は約6時間停止で1時間ほど早く完了
       context: 1社の実例
@@ -7288,6 +7314,7 @@ customs:
     stance: supports
   - ref: SRC-A-op-12
     says: リハーサルは手順の検証・時間の計測・作業の慣らし。本番を実施する人が行う。初回は時間超過し、並列化とスクリプト化をして再実施
+    quote: "手順検証 計画・準備した移行手順が実用に耐えるか 時間計測 時間内に移行処理、手順を完了できるか 作業の慣らし"
     numbers:
     - value: 切替の作業枠9時間
       context: 1社の実例
@@ -7295,6 +7322,7 @@ customs:
     stance: supports
   - ref: SRC-A-op-13
     says: データ移行を繰り返し流して当日は手順書どおり叩くだけにした。別に現場の業務リハーサルも実施
+    quote: "データ移行のリハーサルを、29回やった"
     numbers:
     - value: データ移行29回と業務リハーサル2回
       context: 1社の実例
@@ -7308,14 +7336,17 @@ customs:
   seen_in:
   - ref: SRC-A-op-14
     says: 戻すか直して進むかを判断するため、移行当日のタイムリミット（Check Point）を事前に合意しておくことが不可欠
+    quote: "この判断を下すためには、移行当日のタイムリミット（Check Point）を事前に合意しておくことが不可欠です。"
     kind: custom
     stance: supports
   - ref: SRC-A-op-15
     says: '戻す判断の基準（例: ○時間以内に解決しなければ戻す）、判断する人と時刻の目安を事前に決め、戻す手順はリハーサルする'
+    quote: "手順をリハーサル済みで、戻す判断の基準（例：○時間以内に解決しなければ戻す）が決まっている"
     kind: custom
     stance: supports
   - ref: SRC-A-op-10
     says: 切り戻しの判断の基準を事前に決めた（実際に戻す事態は起きていない）。交代の人を含む体制、縮退の案、連絡先も準備
+    quote: "切り戻しの判断について基準が設けられていた。"
     kind: custom
     stance: supports
 - id: CU-20
@@ -7368,6 +7399,7 @@ customs:
   seen_in:
   - ref: SRC-A-ds-41
     says: 1スライド1メッセージ。言いたいことは一番目立つタイトルに文で書く。強調は絞る
+    quote: "1スライド1メッセージ、伝えたいことは一番目立つタイトルで言語化する"
     numbers:
     - value: 1枚105字以内・1文40〜60字・見出し13字
       context: 書き手が勧める値。105字は他の調査の引用で原典は未確認
@@ -7377,6 +7409,7 @@ customs:
     stance: supports
   - ref: SRC-A-ds-42
     says: 1スライド1メッセージで作り、詰め込むと読み物になる。見終わった人に思ってほしいことを1つ伝える。色は3色程度
+    quote: "スライドは「1スライド1メッセージ」で作ります。"
     numbers:
     - value: 3色程度
       context: 書き手の目安
@@ -7390,14 +7423,17 @@ customs:
   seen_in:
   - ref: SRC-A-ts-08
     says: テストはランダムなseedで実行順を制御し、seedを変えて再現と修正の確認をする。
+    quote: "複数のテストファイルに渡ってランダムな順番でテストが実行されるようにしたい"
     kind: practice
     stance: supports
   - ref: SRC-A-ts-09
     says: 並列数の増加と実行順のランダム化で、新しいflakyが見つかった。
+    quote: "並列数を増やしたり、RSpecの実行順をランダムにしたりすることで、新たにFlaky Testとなるケースが現れました。"
     kind: practice
     stance: supports
   - ref: SRC-A-ts-07
     says: flakyの原因の一つにテストの順序依存やデータの競合がある。
+    quote: "| 順序依存 | DBクエリ結果の順序が不定 |"
     kind: failure
     stance: related
 no_method: []

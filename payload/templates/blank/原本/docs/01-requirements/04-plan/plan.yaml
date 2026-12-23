@@ -110,9 +110,9 @@ management:   # PJ の運営（品質管理〜文書管理の 8 節。PJ 計画�
     deciders:   # 判断者と会議体
     - size: ここに大きさを書く
       who: ここに誰を書く
-      meeting: ここにmeetingを書く
+      meeting: ここに会議体を書く
     contract:   # 契約の扱い
-    - case: ここにcaseを書く
+    - case: ここに場合を書く
       handling: ここに扱いを書く
   communication:   # コミュニケーション（会議体の外の連絡と報告。決める場は meetings）
     policy: ''

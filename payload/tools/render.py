@@ -91,7 +91,7 @@ LABELS = {
     "target": "目標値", "measure": "測り方", "layer": "層", "choice": "選んだもの", "rejected": "捨てた案",
     "candidates": "候補", "question": "問い", "proposal": "推す案", "blocks": "止まるもの", "stage": "段",
     "due": "期限", "status": "状態", "answer": "回答", "reflected_to": "反映先", "term": "用語",
-    "needed_by": "回答の要る時期", "answer_by": "回答する側", "scope_change": "範囲か費用が変わる", "cr": "変更管理の番号",
+    "needed_by": "回答の要る時期", "answer_by": "回答する側", "scope_change": "範囲か費用が変わる", "cr": "変更管理の番号", "case": "場合", "meeting": "会議体",
     "definition": "定義", "avoid": "避ける言い方", "customer_terms": "発注元の言い方", "maps_to": "対応するもの",
     "role": "役割", "inquiry": "問合せ", "decided_by": "決定", "decision": "決めたこと", "decided_on": "決めた日",
     "basis": "根拠", "affects": "影響する ID", "supersedes": "置き換えた決定", "owner": "担当", "response": "対応",

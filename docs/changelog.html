@@ -186,6 +186,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-未リリースの変更">未リリースの変更</a></li>
+<li><a href="#s-版の一覧">版の一覧</a></li>
 <li><a href="#s-0-7-3-の詳細">0.7.3 の詳細</a></li>
 <li><a href="#s-0-7-2-の詳細">0.7.2 の詳細</a></li>
 <li><a href="#s-0-7-1-の詳細">0.7.1 の詳細</a></li>
@@ -219,6 +221,13 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <main id="main" tabindex="-1">
 <h1 id="s-改版履歴">改版履歴</h1>
 <p>汎用版（growthnow-harness）の変更の記録である。新しい版を上に書く。案件のリポジトリへは <code class="cc nw">/sync-projects</code> で配る。0.2.1〜0.2.4 は、改版履歴を始めた 2026-12-20 に後から振った番号である（その時点の harness.yaml は 0.2.0 のままだった）。</p>
+<h2 id="s-未リリースの変更">未リリースの変更</h2>
+<p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
+<ul>
+<li>汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は <code class="nw">payload</code> のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る</li>
+<li><code class="nw">payload/tests</code> の環境に依るテストに目印（<code class="nw">needs_libreoffice</code>・<code class="nw">needs_chromium</code>・<code class="nw">needs_office</code>・<code class="nw">needs_trial</code>）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの <code class="nw">growthnow-trial-app</code> に変えた</li>
+</ul>
+<h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
 <table class="n1 n2 n3">
 <thead>

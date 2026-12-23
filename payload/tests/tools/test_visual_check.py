@@ -238,6 +238,7 @@ def test_spec_check_成果物_ID_の形と重複_前の_ID_と選択肢(tmp_path
 
 
 # ---------------------------------------------------------------- LibreOffice で描く（無ければ飛ばす）
+@pytest.mark.needs_libreoffice
 @pytest.mark.skipif(V.soffice() is None or V.jp_fonts() == 0, reason="LibreOffice か日本語のフォントが無い")
 def test_LibreOffice_で_PDF_にして撮り_ページ数を見る(tmp_path):
     wb = Workbook()
@@ -273,7 +274,8 @@ def test_Office_が無ければ_auto_は_LibreOffice_を選ぶ(monkeypatch):
     assert V.engine_for("docx", "libreoffice", "/usr/bin/soffice") == "libreoffice"
 
 
-@pytest.mark.skipif(not (_office("docx") and _office("xlsx")) or V.jp_fonts() == 0, reason="Windows の Word・Excel か日本語のフォントが無い")
+@pytest.mark.needs_office
+@pytest.mark.skipif(not (_office("docx") and _office("xlsx")) or V.jp_fonts() == 0, reason="Windows の Word・Excel か日本語のフォントが無い（本物の Office が要るものは手元だけ。CI では飛ぶ）")
 def test_Office_で_Word_と_Excel_を_PDF_にして撮る(tmp_path):
     d = Document()
     d.add_heading("見出し", 1)
@@ -293,7 +295,8 @@ def test_Office_で_Word_と_Excel_を_PDF_にして撮る(tmp_path):
     assert rep["summary"]["shots"] >= 2 and rep["summary"]["fatal"] == 0
 
 
-@pytest.mark.skipif(not _office("pptx"), reason="Windows の PowerPoint が無い")
+@pytest.mark.needs_office
+@pytest.mark.skipif(not _office("pptx"), reason="Windows の PowerPoint が無い（本物の Office が要るものは手元だけ。CI では飛ぶ）")
 def test_Office_の_PowerPoint_で測って下の帯に重なる表を_P3(tmp_path):
     from pptx import Presentation
     from pptx.util import Inches
@@ -337,6 +340,7 @@ def _chromium() -> bool:
         return False
 
 
+@pytest.mark.needs_chromium
 @pytest.mark.skipif(not _chromium(), reason="Playwright の Chromium が無い")
 def test_HTML_の細すぎる列_固定されない見出し_薄い文字を見つけ_render_の出力は致命が出ない(tmp_path):
     rows = "".join(f"<tr><td>ID-{i}</td><td>{'長い説明の文章です。' * 3}</td>" + "<td>x</td>" * 14 + "</tr>" for i in range(20))
@@ -358,6 +362,7 @@ def test_HTML_の細すぎる列_固定されない見出し_薄い文字を見�
     assert fatal == []
 
 
+@pytest.mark.needs_chromium
 @pytest.mark.skipif(not _chromium(), reason="Playwright の Chromium が無い")
 def test_HTML_の見出しやカードの項目名に_YAML_の項目名が出ると_T6_自分の行の_ID_は_T5_にしない(tmp_path):
     bad = tmp_path / "bad.html"
@@ -497,6 +502,7 @@ def test_visual_check_の_workflow_は_PR_で絞り_60_分で_打ち切りを_PR
     assert "always()" in post["if"] and "打ち切り" in post["run"] and "visual.exit" in post["run"] and "^致命" in post["run"]
 
 
+@pytest.mark.needs_chromium
 @pytest.mark.skipif(not _chromium(), reason="Playwright の Chromium が無い")
 def test_スマホのカードの欄で区切りの無い長い値も折り_頁が横に送られない(tmp_path):
     """2026-12-21 試しの案件の設計の PR（API 一覧）: 操作の欄の長い path（/api/internal/institutions/{…}/licenses/{…}/{…}）が

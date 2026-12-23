@@ -54,7 +54,8 @@ def test_並びは成果物一覧と同じ(tmp_path):
     assert DS.STAGE_ORDER == render.STAGE_ORDER
     cat = catalog(make(tmp_path, TAILOR))
     rows = render.deliverable_rows(tmp_path, cat, {}, {}, "2026-12-24")
-    listed = [r["id"] for r in rows if r["create"] == "作成する" and r["status"] != "廃止"]
+    # 要否の欄が空の行（成果物一覧そのもの）は、いつも作る
+    listed = [r["id"] for r in rows if r["create"] not in ("作成しない", "ほかで代える") and r["status"] != "廃止"]
     assert [d["id"] for d in DS.targets(cat)] == listed
 
 
@@ -117,8 +118,8 @@ def test_一覧表の成果物は成果物一覧の作成する成果物と同�
     wb = openpyxl.load_workbook(next(out.glob("DOC-X01_*.xlsx")), read_only=True)
     rows = [[str(c or "") for c in r] for r in wb["成果物一覧"].iter_rows(values_only=True)]
     head = next(r for r in rows if "ID" in r and "作成の要否" in r)
-    listed = [r[head.index("ID")] for r in rows if r[head.index("ID")].startswith("DOC-") and r[head.index("作成の要否")] == "作成する"
-              and r[head.index("状態")] != "廃止"]
+    listed = [r[head.index("ID")] for r in rows if r[head.index("ID")].startswith("DOC-")
+              and r[head.index("作成の要否")] not in ("作成しない", "ほかで代える") and r[head.index("状態")] != "廃止"]
     assert overview_ids(deck(out)) == listed and "DOC-X02" not in listed
 
 

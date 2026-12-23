@@ -1039,12 +1039,13 @@ def check_definition_list(repo: Repo, rep: Report):
         import openpyxl
         from pptx import Presentation
         import deliverable_spec as DS_
+        import tailor
         wb = openpyxl.load_workbook(books[0], read_only=True, data_only=True)
         rows = [[str(c) if c is not None else "" for c in r] for r in wb["成果物一覧"].iter_rows(values_only=True)]
         head = next(i for i, r in enumerate(rows) if "ID" in r and "作成の要否" in r)
         at = {name: rows[head].index(name) for name in ("ID", "作成の要否", "状態")}
-        listed = {r[at["ID"]] for r in rows[head + 1:]
-                  if r[at["ID"]].startswith("DOC-") and r[at["作成の要否"]] == "作成する" and r[at["状態"]] != "廃止"}
+        listed = {r[at["ID"]] for r in rows[head + 1:]   # 要否の欄が空の行（成果物一覧そのもの）は、いつも作る
+                  if r[at["ID"]].startswith("DOC-") and r[at["作成の要否"]] not in tailor.CREATE[1:] and r[at["状態"]] != "廃止"}
         defined = {sh.table.cell(i, 0).text.strip()
                    for sl in Presentation(str(decks[0])).slides for sh in sl.shapes if sh.name == DS_.OVERVIEW_TABLE
                    for i in range(1, len(sh.table.rows))}

@@ -13,7 +13,7 @@
 使い方（python-pptx は pyproject の dev の依存）:
   uv run python tools/render.py                                    # 普段はこちら（HTML・Excel と一緒にスライドも作る）
   uv run python tools/render_slides.py template
-  uv run python tools/render_slides.py render --root <案件> [--mapping <対応表>] [--out <dir>]   # 省略時は全部・<案件>/deliverables/{工程}/
+  uv run python tools/render_slides.py render --root <案件> [--mapping <対応表>] [--out <dir>]   # 省略時は全部・<案件>/deliverables/{工程}/{文書のフォルダ}/
   uv run python tools/render_slides.py coverage
   uv run python tools/render_slides.py check <pptx>
   uv run python tools/render_slides.py visual <pptx> --out <dir>
@@ -7368,7 +7368,7 @@ def main(argv=None) -> int:
     t.add_argument("--office-fit", choices=["auto", "off"], default="off", help="auto: PowerPoint（本物の Office）があれば実際の高さを測り、表が帯に重なれば作り直す（既定は off）")
     r = sub.add_parser("render")
     r.add_argument("--root", default=".")
-    r.add_argument("--out", default=None, help="出力先。省略すると <root>/deliverables/{工程}/（文書 ID の工程の文字で決める）")
+    r.add_argument("--out", default=None, help="出力先。省略すると <root>/deliverables/{工程}/{文書のフォルダ}/（文書 ID の工程の文字で決める）")
     r.add_argument("--mapping", default=None, help="対応表を 1 つだけ回す。省略すると templates/slides/ の対応表（document.id を持つもの）を全部")
     r.add_argument("--office-fit", choices=["auto", "off"], default="off", help="auto: PowerPoint（本物の Office）があれば実際の高さを測り、表が帯に重なれば作り直す（既定は off）")
     c = sub.add_parser("coverage")

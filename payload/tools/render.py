@@ -12,7 +12,8 @@
 - どの YAML がどの文書のどの章になるかは、各 YAML の meta.renders_to が決める（harness-design §5）
 - meta の無い YAML は、目録の expects（想定）で章に入れ、目次に「meta なし」と出す
 - 置き場所: deliverables/ の直下に入口（index.html = 成果物一覧）と DOC-X01 の Excel。各文書は成果物 ID の工程の文字で
-  00-common（X）・10-pm（P）・20-requirements（R）・30-design（D）・40-test（T）・50-build（B）・60-infra（I）に置く。
+  00-共通（X）・10-PJ管理（P）・20-要件定義（R）・30-設計（D）・40-テスト（T）・50-実装（B）・60-インフラ（I）の下の
+  文書ごとのフォルダ {成果物 ID}_{短い名前}/ に置く（決まりは tools/deliverable_paths.py）。
   補足資料（目録の `supplement: true`。デジタル庁の様式に流し込んだ文書）は 99-補足資料 に置き、成果物一覧と関連の図には出さない（オーナー指摘 99）
   同じ文書の HTML・Word・Excel は同じフォルダ。共通の CSS・JS は deliverables/assets/
 - 入口（deliverables/index.html）には、成果物一覧と逆向きの目次（文書 → 章 → 元の YAML）を出す
@@ -2999,6 +3000,8 @@ def main(argv=None) -> int:
             print(f"render --check: {OUT}/ がまだ無い（各チームの最後の段で render.py を回してコミットする）。照合しない")
             return 0
         diffs = check(root, out)
+        for x in DP.leftovers(out):   # 知らせるだけ（人が置いた物なので、失敗にはしない）
+            print(f"  警告: {DP.LEFTOVERS_HEAD}: {OUT}/{x}")
         if diffs:
             print(f"render --check: {out.relative_to(root) if out.is_relative_to(root) else out} が原本と合わない（{len(diffs)} 件）。"
                   "`uv run python tools/render.py --office-fit off` で作り直してコミットする")

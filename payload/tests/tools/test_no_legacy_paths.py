@@ -2,7 +2,8 @@
 
 範囲ごとに、前の構成の名前と（道具では）新しい構成の名前の直書きを探す。ENFORCED にある範囲は見つかれば失敗し、
 ほかの範囲は一覧を警告に出すだけ（その範囲を直す PR で ENFORCED に足す）。
-道具のコードは、docstring と注記を除いた文字列の値を見る。ほかは行を見る。汎用版と、同期した後の案件の両方で回る。
+道具のコードは、文字列の値（前の名前と新しい名前）と docstring（前の名前だけ。--help に出て担当のエージェントが読む）を見て、
+注記は見ない。ほかは行を見る。汎用版と、同期した後の案件の両方で回る。
 """
 import ast
 import pathlib
@@ -76,6 +77,14 @@ def code_strings(path: pathlib.Path) -> list[tuple[int, str]]:
             if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs]
 
 
+def docstring_lines(path: pathlib.Path) -> list[tuple[int, str]]:
+    """.py の docstring の行と行番号。"""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return [(n.body[0].lineno + i, line) for n in ast.walk(tree)
+            if isinstance(n, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) and ast.get_docstring(n)
+            for i, line in enumerate(n.body[0].value.value.split("\n"))]
+
+
 def scan(scope: str, paths: list[pathlib.Path], patterns: list[str]) -> list[str]:
     rx = re.compile("|".join(patterns))
     out = []
@@ -85,18 +94,19 @@ def scan(scope: str, paths: list[pathlib.Path], patterns: list[str]) -> list[str
                 or (scope == "guide" and GUIDE_SKIP.search(rel)):
             continue
         if scope == "tools" and path.suffix == ".py":
-            lines = code_strings(path)
+            old = re.compile("|".join(LEGACY))   # docstring は新しい名前を説明に書いてよい
+            lines = [(n, t, rx) for n, t in code_strings(path)] + [(n, t, old) for n, t in docstring_lines(path)]
         else:
-            lines = list(enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1))
-        out += [f"{rel}:{n}: {m.group(0)}" for n, text in sorted(lines) for m in [rx.search(text)] if m]
+            lines = [(n, t, rx) for n, t in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1)]
+        out += [f"{rel}:{n}: {m.group(0)}" for n, text, x in sorted(lines, key=lambda y: y[:2]) for m in [x.search(text)] if m]
     return out
 
 
-def test_探し方は識別子の一部を数えず_docstring_を除く(tmp_path):
+def test_探し方は識別子の一部を数えず_docstring_は前の名前だけを見る(tmp_path):
     p = tmp_path / "x.py"
     p.write_text('"""deliverables/10-pm/_review の説明"""\nFIG = "doc_review"\nA = "deliverables/10-pm"\n'
                  'def f():\n    """_incoming/"""\n    return f"{A}/_incoming/x"\n', encoding="utf-8")
-    assert scan("tools", [p], LEGACY + NEW) == ["x.py:3: 10-pm", "x.py:6: _incoming"]
+    assert scan("tools", [p], LEGACY + NEW) == ["x.py:1: 10-pm", "x.py:3: 10-pm", "x.py:6: _incoming"]
 
 
 @pytest.mark.parametrize("scope", sorted(scopes()))

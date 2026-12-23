@@ -4,19 +4,19 @@
 台帳は Excel で、客先とは共有の場（SharePoint 等）で回す（オーナー 2026-12-20 夜）。リポジトリに置くのは空の雛形だけで、
 共有の場から落とした台帳を取込の置き場所に置くと、このハーネスで「確認」と「取込」ができる。
 
-置き場所（deliverables/10-pm/_review/。名前が _ で始まるので render.py の作り直し・--check・Pages の外）:
-- 雛形/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物のファイル名}.xlsx: 空の雛形。render.py が無いときだけ作る（上書きしない）。
+置き場所（名前が _ で始まるフォルダは Pages の外。決まりは tools/deliverable_paths.py）:
+- 各文書のフォルダの _レビュー/雛形/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物のファイル名}.xlsx: 空の雛形。render.py が無いときだけ作る（上書きしない）。
   これを共有の場に置いて客先と回す。台帳自身の ID で始める（「DOC-R01*」で成果物のファイルを探す道具や人が拾わないように）
-- 取り込んだ台帳/: import --apply が置く、成果物ごとに最新の台帳（人は直さない。直すのは共有の場の台帳）
-- DOC-P15_レビュー指摘の集計.xlsx: 全シート集計（tools/review_summary.py）。import --apply と render.py が取り込んだ台帳から作り直す
-- README.md: 上の説明
+- 各文書のフォルダの _レビュー/: import --apply が置く、成果物ごとに最新の台帳（人は直さない。直すのは共有の場の台帳）
+- 10-PJ管理/DOC-P15_レビュー指摘表/_集計/DOC-P15_レビュー指摘の集計.xlsx: 全シート集計（tools/review_summary.py）。
+  import --apply と render.py が取り込んだ台帳から作り直す。同じフォルダの README.md は上の説明
 
 取込の置き場所: deliverables/_incoming/review/ に、共有の場から落とした台帳（成果物ごとの xlsx）を置く。
 台帳の成果物は、ファイル名の成果物 ID か、指摘のシートの「対象の成果物」の欄の（DOC-…）で決める。
 
   uv run python tools/review_sheet.py check            # 確認: 置いた台帳を検査して一覧を出す（out/intake/review/check.md）
   uv run python tools/review_sheet.py import           # 取込の案: 集計・WBS の案・対応が要る指摘の一覧（out/intake/review/plan.md・pr.md）
-  uv run python tools/review_sheet.py import --apply   # 取込: 台帳を「取り込んだ台帳」に置き、集計を作り直し、WBS の当たる行だけを
+  uv run python tools/review_sheet.py import --apply   # 取込: 台帳を文書のフォルダの _レビュー/ に置き、集計を作り直し、WBS の当たる行だけを
                                                        # plan.yaml に書き、文書を作り直し、置いた台帳を _incoming/done/{日時}/review/ に移す
   uv run python tools/review_sheet.py new OUT.xlsx     # 空の台帳を 1 つ作る（試し）
 
@@ -1273,7 +1273,7 @@ def pr_md(p: dict) -> str:
 
 
 def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: bool = True, keep: bool = False) -> dict:
-    """取込: 台帳を「取り込んだ台帳」に置く（同じ成果物の前の台帳と入れ替え）・集計を作り直す・WBS の狙った行を書く・作り直す・
+    """取込: 台帳を文書のフォルダの _レビュー/ に置く（同じ成果物の前の台帳と入れ替え）・集計を作り直す・WBS の狙った行を書く・作り直す・
     置いた台帳を done/{日時}/review/ に移す。雛形は変えない。"""
     import datetime as dt
     import shutil

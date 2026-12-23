@@ -213,7 +213,7 @@ def moved_note(project: pathlib.Path, before: int, env: dict) -> str:
     r = subprocess.run(REFS, cwd=project, env=env, capture_output=True, text=True, timeout=RENDER_TIMEOUT)
     refs = r.stdout.strip() if r.returncode == 0 else f"前のパスを指す所を調べられなかった（{(r.stderr or r.stdout).strip()[-300:]}）"
     return (f"\n\n### 成果物の置き場所を変えた（backlog 123）\n{n} 件を移した（記録は `deliverables/_移動の記録.yaml`）。Git の差分は大半が移動。"
-            "案件の文書のうち前のパスを指していた所は、記録のファイルを除いて書き換えた。\n\n"
+            "案件の文書のうち前のファイルのパスを指していた所は、記録のファイルを除いて書き換えた。工程のフォルダだけを指す所と、前のフォルダに残ったファイルがあれば、下の一覧に出る（どちらも人が直す）。\n\n"
             f"```\n{refs[:4000]}\n```\n\n人がすること:\n"
             "1. 共有の場（SharePoint 等）のフォルダを同じ構成（工程 → 文書）にする\n"
             "2. 開いている文書の PR があれば、その枝で main を取り込み、`deliverables/` の衝突は main の側を採ってから作り直す（枝にだけある取り込んだレビュー指摘表は、先に退避して、文書のフォルダのレビュー指摘表の置き場所へ移す）\n"

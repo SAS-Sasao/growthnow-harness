@@ -62,6 +62,7 @@ LEGACY_NAMES = {"DOC-R00-DS": "要件定義書_デジタル庁様式", "DOC-P01-
                 "DOC-R11-IPA": "非機能要求グレード活用シート_IPA様式"}
 
 MOVED = "_移動の記録.yaml"
+LIST_MAX = 30   # 一覧に出す件数の上限
 # 前のパスを書き換えない記録（そのときの名前として正しい）
 RECORDS = ("docs/00-project/runs/", "docs/00-project/gate-log.yaml", "docs/00-project/revisions.yaml",
            "docs/00-project/harness-feedback.yaml")
@@ -344,7 +345,7 @@ def _run(out: pathlib.Path, rows: list[dict]) -> None:
 
 def harness_version(root: pathlib.Path) -> str:
     p = root / ".harness/lock.yaml"
-    return str((yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("version") or "") if p.is_file() else ""
+    return str((yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("harness_version") or "") if p.is_file() else ""
 
 
 def load_catalog(root: pathlib.Path) -> dict:
@@ -431,6 +432,28 @@ def pending(root_out: pathlib.Path, catalog: dict) -> str:
     return f"前の構成のまま（{n} 件。render.py を回すと移る）" if n else ""
 
 
+def leftovers(base: pathlib.Path) -> list[str]:
+    """base（deliverables/）の前の構成の場所に残る、移す対象でないファイル（人が置いた図・前の構成の _ で始まるフォルダの中など）。"""
+    base = pathlib.Path(base)
+    found = [p for stage in (*STAGES_V1.values(), OTHER_V1) for p in (base / stage).rglob("*")]
+    # 補足資料のフォルダは名前が変わらないので、文書のフォルダの外だけを見る
+    found += [p for p in (base / SUPPLEMENT).rglob("*") if not p.relative_to(base / SUPPLEMENT).parts[0].startswith("DOC-")]
+    return sorted(p.relative_to(base).as_posix() for p in found if p.is_file() and not p.name.startswith(("~$", ".")))
+
+
+LEFTOVERS_HEAD = "前の構成のフォルダに、移さないファイルが残っている（目録の文書でないもの。要るものは新しいフォルダへ人が移し、空のフォルダは消す）"
+
+
+def _print_leftovers(root: pathlib.Path) -> None:
+    left = leftovers(root / OUT)
+    if left:
+        print(f"{LEFTOVERS_HEAD}: {len(left)} 件")
+        for x in left[:LIST_MAX]:
+            print(f"  - {OUT}/{x}")
+        if len(left) > LIST_MAX:
+            print(f"  - ほか {len(left) - LIST_MAX} 件")
+
+
 # ---------------------------------------------------------------- 前のパスを指している所
 def _project_files(root: pathlib.Path) -> list[pathlib.Path]:
     r = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)
@@ -442,10 +465,8 @@ def _project_files(root: pathlib.Path) -> list[pathlib.Path]:
             and pathlib.PurePosixPath(x).suffix in (".md", ".yaml", ".yml", ".html", ".txt", ".json")]
 
 
-def refs(root: pathlib.Path, apply: bool = False) -> tuple[list[str], list[str]]:
-    """案件の Git 管理の文書（汎用版が配るファイルは除く）で、移した前のパスを指している所。(直す所, 記録なので残す所)。
-    apply なら直す所を新しいパスに書き換える。"""
-    root = pathlib.Path(root)
+def _moved_table(root: pathlib.Path) -> dict[str, str]:
+    """移し替えの記録からの {前のパス: 後のパス}。"""
     table: dict[str, str] = {}
     for item in _records(root / OUT):
         if item.get("status") != "済":
@@ -455,9 +476,45 @@ def refs(root: pathlib.Path, apply: bool = False) -> tuple[list[str], list[str]]
             old, new = r["from"].rsplit("/", 1)[0], r["to"].rsplit("/", 1)[0]
             if old.count("/") == 1 and not old.startswith(REVIEW_V1):   # 1 件 1 ファイルのフォルダ（フォルダで指す書き方）
                 table[f"{old}/"] = f"{new}/"
+    return table
+
+
+def _table_rx(table: dict[str, str]) -> re.Pattern:
+    return re.compile("|".join(re.escape(k) for k in sorted(table, key=len, reverse=True)))
+
+
+def folder_refs(root: pathlib.Path) -> list[str]:
+    """前の工程のフォルダの名前だけを指している所（ファイルまでは決まらないので、一覧に出すだけで書き換えない）。
+    移し替えの記録が無ければ空。"""
+    root = pathlib.Path(root)
+    table = _moved_table(root)
+    if not table:
+        return []
+    rx = _table_rx(table)
+    old = re.compile(r"(?<![A-Za-z0-9_\-])(?:" + "|".join(map(re.escape, (*STAGES_V1.values(), OTHER_V1))) + r")/[^\s`'\")\]|]*")
+    found = []
+    for p in _project_files(root):
+        rel = p.relative_to(root).as_posix()
+        if rel.startswith(RECORDS):
+            continue
+        try:
+            text = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        # ファイルまで分かるパス（refs が直す）を除いてから探す
+        found += [f"{rel}:{n}: {m.group(0)}" for n, line in enumerate(text.splitlines(), 1)
+                  for m in old.finditer(rx.sub(lambda x: table[x.group(0)], line))]
+    return found
+
+
+def refs(root: pathlib.Path, apply: bool = False) -> tuple[list[str], list[str]]:
+    """案件の Git 管理の文書（汎用版が配るファイルは除く）で、移した前のパスを指している所。(直す所, 記録なので残す所)。
+    apply なら直す所を新しいパスに書き換える。"""
+    root = pathlib.Path(root)
+    table = _moved_table(root)
     if not table:
         return [], []
-    rx = re.compile("|".join(re.escape(k) for k in sorted(table, key=len, reverse=True)))
+    rx = _table_rx(table)
     hits, kept = [], []
     for p in _project_files(root):
         try:
@@ -490,6 +547,14 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root).resolve()
     if a.cmd == "refs":
+        _print_leftovers(root)   # 先に出す（同期の PR の本文は長いと後ろが切れる）
+        folders = folder_refs(root)
+        if folders:
+            print(f"前の工程のフォルダを指している所（書き換えない。人が直す）: {len(folders)} 件")
+            for x in folders[:LIST_MAX]:
+                print(f"  - {x}")
+            if len(folders) > LIST_MAX:
+                print(f"  - ほか {len(folders) - LIST_MAX} 件")
         hits, kept = refs(root, a.apply)
         print(f"前のパスを指している所: {len(hits)} 件" + ("（書き換えた）" if a.apply and hits else ""))
         for x in hits:
@@ -504,6 +569,7 @@ def main(argv=None) -> int:
             print(f"deliverable_paths: {undo(root)} 件を前の置き場所に戻した")
         else:
             print(f"deliverable_paths: {migrate(root)} 件を移した")
+            _print_leftovers(root)
     except MigrationError as e:
         print(f"deliverable_paths: {e}")
         return 1

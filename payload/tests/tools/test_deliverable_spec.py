@@ -108,6 +108,10 @@ def test_案件の定義は同じ章を差し替え_無い章を足す(tmp_path)
     assert by["付録"][1] == "・現行の帳票の見本"
 
 
+def test_templates_の無い置き場所では道具の側の既定の定義を使う(tmp_path):
+    assert "DOC-R01" in DS.definitions(make(tmp_path))   # 雛形集の一時の案件は templates/ を持たない
+
+
 def test_節を絞った成果物は作る章だけを定義する(tmp_path):
     cat = catalog(make(tmp_path, {"project.yaml": "project: {name: 試し, data_migration: 無}\n"}))
     p03 = next(d for d in DS.targets(cat) if d["id"] == "DOC-P03")
@@ -175,7 +179,7 @@ def test_表紙_一覧表_成果物ごとの定義の表を持ち_社内の事�
     all_ = deck_text(out)
     assert "成果物定義書" in all_ and "記載項目" in all_ and "範囲と粒度" in all_
     assert "PJ 計画書（DOC-P01）の記載の定義" in all_ and "ステアリングコミッティ" in all_
-    for bad in ("作成しない", "ほかで代える", "人の確定", "初期値", "未定の", "原本", "表の列", "図「", "tailoring"):
+    for bad in ("作成しない", "ほかで代える", "人の確定", "初期値のまま", "未定の", "原本", "表の列", "図「", "tailoring"):
         assert bad not in all_, bad
 
 

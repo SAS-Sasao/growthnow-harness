@@ -247,7 +247,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="版">0.7.7</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">成果物定義書（DOC-X04・PowerPoint）を足した。成果物一覧で作成する成果物ごとに、何をどのように書くかを一覧表で示す。中身は目録から組み立てる（下の「0.7.7 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">成果物定義書（DOC-X04・PowerPoint）を足した。成果物一覧で作成する顧客提示の成果物の章ごとに、記載項目と範囲・粒度を一覧表で示す。spec_check の N3・N4（下の「0.7.7 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.6</td>
@@ -463,7 +463,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <h2 id="s-0-7-7-の詳細">0.7.7 の詳細</h2>
-<p>成果物定義書を足した版である（オーナー指摘 2026-12-24）。成果物一覧と同じ流れで作る。</p>
+<p>成果物定義書を足した版である（オーナー指摘 2026-12-24）。成果物一覧と同じ流れで作る。発注元と合意する文書なので、作らないもの・社内の事情は出さない。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -479,27 +479,23 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>対象</td>
-<td><div class="cw xl">成果物一覧で「作成する」成果物だけ（作成しない・ほかで代える、廃止、社内向け、補足資料は載せない）。件数と、作成の要否が初期値のまま（人の確定前）の件数は一覧の枚の上に出す</div></td>
+<td><div class="cw xl">成果物一覧で「作成する」顧客提示の成果物だけ（作成しない・ほかで代える、内部管理、廃止、社内向け、補足資料は載せない。件数も出さない）</div></td>
 </tr>
 <tr>
 <td>全体の一覧表</td>
-<td><div class="cw xl">ID・名前・工程・形式・目的・読み手・主な中身・承認する人</div></td>
+<td><div class="cw xl">ID・名前・工程・形式・目的・読み手。承認する人は、分かる成果物があるときだけ列を出す</div></td>
 </tr>
 <tr>
 <td>成果物ごとの表</td>
-<td><div class="cw xl">章・何を書くか（目録の <code class="nw">lead</code>）・どのように書くか（図の種類と目的、表の列、粒度）・元にする原本。上に形式・様式・記載の粒度・次に渡す先</div></td>
+<td><div class="cw xl">章・記載項目・範囲と粒度。上に目的・形式・作成の単位</div></td>
 </tr>
 <tr>
 <td>原本</td>
-<td><div class="cw xl">目録・テーラリング・フェーズ完了台帳（承認する会議体）・生成器の表の見出し・雛形集の空の原本。手で書き写さない（<code class="nw">tools/deliverable_spec.py</code>、対応表は <code class="nw">templates/slides/x04.yaml</code>）</div></td>
-</tr>
-<tr>
-<td>目録の任意のキー</td>
-<td><div class="cw xl"><code class="nw">approver</code>（承認する人）・<code class="nw">grain</code>（記載の粒度。章にも書ける）。無ければ「未定」か、承認する人はフェーズの承認の会議体</div></td>
+<td><div class="cw xl">汎用版の既定 <code>templates/standards/deliverable-definitions.yaml</code> と、案件の差分 <code>docs/00-project/deliverable-definitions.yaml</code>（同じ章は差し替え、無い章は足す）。章の名前と並びは目録</div></td>
 </tr>
 <tr>
 <td>検査</td>
-<td><div class="cw xl">spec_check の N3（エラー）。生成した成果物一覧の「作成する」成果物と、定義書の一覧表の ID が食い違う</div></td>
+<td><div class="cw xl">spec_check の N3（生成した成果物一覧と定義書の一覧表の ID が食い違う。エラー）・N4（案件の定義の形や指す先の誤りはエラー、定義の無い章と道具や原本の言葉は警告。優先度は中）</div></td>
 </tr>
 </tbody>
 </table>
@@ -509,7 +505,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>スライドの表の升に改行のある文を入れると、2 行目より後の字の大きさが既定に戻って下へはみ出すことがあった。升の中の改行を段落の中の改行にした</li>
 <li>表が下へはみ出す見込みの検査が、小さい字の表も本文の表の字の大きさで見積もっていた。表の実際の字の大きさで見積もる</li>
 </ul>
-<p><strong>同期した案件への影響</strong>: 案件で <code class="nw">render.py --office-fit off</code> を回すと、<code>deliverables/00-common/DOC-X04_成果物定義書.pptx</code> が増える。作らないときは、テーラリングで <code class="nw">DOC-X04</code> を「作成しない」にする（理由を書く）。</p>
+<p><strong>同期した案件への影響</strong>: 案件で <code class="nw">render.py --office-fit off</code> を回すと、<code>deliverables/00-common/DOC-X04_成果物定義書.pptx</code> が増える。作らないときは、テーラリングで <code class="nw">DOC-X04</code> を「作成しない」にする（理由を書く）。案件の定義の差分は任意（無ければ汎用版の既定で作る）。</p>
 <h2 id="s-0-7-6-の詳細">0.7.6 の詳細</h2>
 <p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>
 <div class="tbl stack">

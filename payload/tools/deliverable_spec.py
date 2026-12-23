@@ -19,6 +19,7 @@ import yaml
 
 import tailor
 
+HERE = pathlib.Path(__file__).resolve().parent.parent
 DOC_ID = "DOC-X04"
 DEFAULT_FILE = "templates/standards/deliverable-definitions.yaml"
 PROJECT_FILE = "docs/00-project/deliverable-definitions.yaml"
@@ -115,7 +116,9 @@ def merge(*sources: dict) -> dict[str, dict]:
 
 
 def definitions(root: pathlib.Path) -> dict[str, dict]:
-    return merge(read_file(root, DEFAULT_FILE), read_file(root, PROJECT_FILE))
+    """既定（案件の templates/ に無ければ道具のある側のもの。tools/tailor.py の初期値の表と同じ）に、案件の差分を重ねる。"""
+    base = read_file(root, DEFAULT_FILE) or read_file(HERE, DEFAULT_FILE)
+    return merge(base, read_file(root, PROJECT_FILE))
 
 
 def items_text(row: dict) -> str:

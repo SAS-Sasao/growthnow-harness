@@ -206,7 +206,7 @@ JA.update(dict(x.split("=", 1) for x in """
 address=住所 addressed=対応したこと applies=当てはめる先 approach=進め方 approver=承認者 approve=承認する人 aspect=観点 attr=属性
 at=日時 author=作成者 card=カードの見出し change_note=変更の内容 cleansing=データの整備 columns=列 conditions=条件 condition=条件 convert=変換の方法
 data_policy=データの扱いの方針 deadline=期限 delay_days=遅れの日数 density=密度 done=完了の条件 downtime=停止の時間 entry=開始の条件 error=エラー
-exit=終了の条件 fix_by=直す期限 floor=下限 folder=フォルダ format=形式 gate_rule=ゲートの条件 goal=目標 hours=時間 iac_version=インフラのコードの版
+exit=終了の条件 fix_by=直す期限 floor=下限 folder=フォルダ format=形式 gate_rule=ゲートの条件 goal=目標 grain=作成の単位 hours=時間 iac_version=インフラのコードの版
 idempotency=二重登録の防止 infra_run=反映の記録 inquiries=問合せ internal_notes=社内向けの注記 interval=間隔 judge=判定の方法 levels=段 load=取り込みの方法
 made_in=作る場所 materials=資料 meaning=意味 metric=指標 new=新しい値 no_impact=影響が無い理由 old_field=現行の項目 old_name=現行の名前
 old_table=現行のテーブル old=現行の値 on_error=失敗したときの処理 ops=操作 pairs_with=対になる段 paper=紙の扱い parallel_run=並行稼働 partner=相手先

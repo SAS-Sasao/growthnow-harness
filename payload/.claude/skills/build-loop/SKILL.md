@@ -44,7 +44,7 @@ model: opus
 
 1. 最新の凍結の版を確かめる: `git tag --list 'spec/v*' --sort=-v:refname | head -1`。**無ければ止める**（設計の凍結を待つ）。部分の凍結のとき、版の本文の feature の一覧を見る: `git tag -l --format='%(contents)' <タグ> | sed -n 's/^features: //p'`。`all` でなく、この feature が一覧に無ければ**止める**（その feature の設計のレビューと凍結を待つ。loop:blocked）
 2. 凍結した版と作業のブランチで `specs/` に差が無いことを確かめる: `git diff <タグ> -- specs/`。差があれば止める
-3. 改訂のとき: `uv run python tools/impact.py --from <前の spec/vN>` で、この feature で変わったシナリオと UT を出す。直すのはそこだけ
+3. 改訂のとき: `uv run python tools/impact.py --from <前の spec/vN>` で、この feature で変わったシナリオと UT を出す。直すのはそこだけ。前に確定した一覧は、段 1 の前に `uv run python tools/test_lock.py unlock --feature <名前>` で解き（新しい凍結の版で `specs/` が変わったときだけ解ける）、段 1 の終わりに lock し直す。「続き」で一覧がすでにあるテストは書き直させない（新しいテストだけ足して lock する）
 4. 作業の計画（対象のシナリオ・単体テスト仕様の UT）を PR の本文の表に書く
 
 ## 2. 環境（最初の 1 回）
@@ -57,7 +57,7 @@ model: opus
 
 | # | 段 | 呼ぶ担当 | 終わりの条件 |
 |---|---|---|---|
-| 1 | テストを先に書く | test-writer | 新しいテストが落ちる（赤）。終わったら `mkdir -p .claude/state && touch .claude/state/tests-locked`（期待値の確定。以降は hooks が test-writer を止める） |
+| 1 | テストを先に書く | test-writer | `uv run python tools/red_check.py <この周で書いた・直したテストのファイル>` の終了コードが 0（テストの誤り 0 件・未確認 0 件・実装の前から通るテスト 0 件。未確認は、足りない名前が設計と合いきらないものと、テストの側の物で設計の名前を読んだもので、打ち間違いなら test-writer が直す。通ってよい理由があるもの・未確認のうち設計に無い呼び方で正しいと確かめたものは、実行の記録の `red_allow: [{test, reason}]` に書き `--allow <実行の記録>` を付ける。改訂では `-k` で変わった UT・シナリオに絞る）。終わったら期待値を確定する: `uv run python tools/test_lock.py lock --feature <feature の名前>` → 作業のブランチを切り、テストと一覧（`docs/00-project/test-locks/`）を一緒に commit して `git push origin <ブランチ>`（途中で止まっても確定が残る。「続き」はこのブランチで始める。載ったファイルは hooks が test-writer に書かせない） |
 | 2 | 実装する | implementer | `uv run pytest -q` と `uv run python tools/spec_check.py --build` が通る。画面を作るときは Skill `frontend-design` に従う（`.claude/rules/ui.md`） |
 | 3 | レビュー | review-spec・review-security・review-quality | 3 つとも 0.85 以上。指摘があれば 2 へ戻る |
 | 4 | エビデンス | evidence-reporter | 要件 ↔ シナリオ ↔ テストの対応表に全ての要件がある |
@@ -78,7 +78,7 @@ model: opus
 
 ## 5. 終わり
 
-1. `uv run pytest -q`・`uv run python tools/spec_check.py --build`
+1. `uv run pytest -q`・`uv run python tools/spec_check.py --build`（U4: 契約のテストの飛ばし・除外・収集の失敗が 0 件。U5・U6: 確定の一覧と合っていて、漏れが無い）
 2. ブランチ `build/{YYYY-MM-DD}-{feature}` で commit → `git push origin <ブランチ>` → `gh pr create --draft`（マージは人）
 3. 本文: 仕様のタグとコミット・入口・**デプロイのモード**・周の数・テストの結果・レビューの点・エビデンスの対応表・見かけの検査の結果（残った崩れ）・**デプロイのエビデンス**（`poc`・`aws`: URL・アプリの版・インフラの版・疎通の結果。`local`: 「ローカルで実施まで」と、手元のテストのエビデンスの置き場所）・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する

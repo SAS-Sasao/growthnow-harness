@@ -20,15 +20,9 @@
       "review-spec"
     ]
   },
-  "locked_tests": {
-    "state_file": ".claude/state/tests-locked",
-    "paths": [
-      "tests/steps/*",
-      "tests/unit/*"
-    ],
-    "except": [
-      "tests/unit/internal/*"
-    ]
+  "test_config": {
+    "implementer": ["conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "pyproject.toml"],
+    "test-writer": ["pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "pyproject.toml"]
   },
   "dependencies": {
     "paths": [
@@ -59,8 +53,7 @@
     "docs/00-project/harness-feedback.yaml",
     "docs/01-requirements/shared/inquiries.yaml",
     ".claude/state/lead/*",
-    ".claude/state/tmp/*",
-    ".claude/state/tests-locked"
+    ".claude/state/tmp/*"
   ],
   "agents": {
     "req-elicitor": [

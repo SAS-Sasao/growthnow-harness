@@ -5,7 +5,8 @@ import pathlib
 import re
 import shlex
 
-from _common import LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, policy, read_input, rel, root, who
+from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, policy,
+                     read_input, rel, root, test_locks, who)
 from _lead_bash import (PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, gh_reason, main_git, move, moved, plan_reason,
                         root_reason, run_targets, shell_args, signal_reason, tool_outputs, unread_reason, unwrap)
 from _project_guards import (approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
@@ -225,12 +226,23 @@ def sed_files(args: list[str]) -> list[str]:
     return files if given else files[1:]
 
 
+def git_plain(toks: list[str]) -> list[str]:
+    """git -C x mv … は git mv … と同じに見る。"""
+    if not toks or toks[0].rpartition("/")[2] != "git":
+        return toks
+    i = 1
+    while i < len(toks) and toks[i] in ("-C", "-c"):
+        i += 2
+    return [toks[0], *toks[i:]]
+
+
 def word_writes(toks: list[str], branch_ok: bool) -> list[str]:
     """1 つのコマンドの語が、書き換える・消す先（らしきもの）。"""
     if not toks:
         return []
+    toks = git_plain(toks)
     head, out = toks[0].rpartition("/")[2], []
-    if head in ("mv", "cp") and len(toks) >= 3:
+    if head in ("mv", "cp", "ln") and len(toks) >= 3:
         out.append(toks[-1])
     if head in ("rm", "truncate"):
         out += [t for t in toks[1:] if not t.startswith("-")]
@@ -362,6 +374,47 @@ if agent in deps["agents"]:
     changed = dependency_reason(cmd) or next((t for t in targets if match(t, deps["paths"])), None)
     if changed:
         deny(f"{agent} は依存の定義と lock を変えない（{changed}）。{deps['hint']}")
+if bad := [t for t in targets if pathlib.PurePosixPath(t).name in pol["test_config"].get(agent, [])]:
+    deny(f"{agent} は pytest の集め方・飛ばし方を変えるファイル（{', '.join(bad)}）を Bash でも書けない")
+
+
+def covers(target: str, path: str) -> bool:
+    """target を書く・消すと path が変わるか（target が path か、その上のディレクトリ）。"""
+    return path == target or path.startswith(target.rstrip("/") + "/")
+
+
+def move_sources(c: str) -> list[str]:
+    """mv は動かす元も変わる（ln は同じ中身に 2 つ目の名前が付く）。"""
+    out = []
+    for _, words in expand(c):
+        words = git_plain(words)
+        head = words[0].rpartition("/")[2]
+        if head in ("mv", "ln") or (head == "git" and words[1:2] == ["mv"]):
+            out += [rel(w, root(inp)) for w in words[2 if head == "git" else 1:] if not w.startswith("-")]
+    return [r for r in out if r]
+
+
+# テストの確定の一覧は tools/test_lock.py だけが書く
+if agent in pol["agents"] or agent in ("loop-main", "lead"):
+    locks = test_locks().LOCKS
+    if any(t == locks or t.startswith(locks + "/") for t in targets) or (
+            re.search(r"(^|[\s;&|])(rm|mv)\s", cmd) and any(covers(t, locks) for t in targets)):
+        deny(f"{locks}/（テストの確定の一覧）は tools/test_lock.py だけが書く")
+if agent in pol["agents"] and re.search(r"\btest_lock\b[^;&|\n]*\s(lock|unlock)(\s|$)", cmd):
+    deny(f"{agent} はテストの確定・解除をしない（統括が行う）")
+if agent in pol["agents"] and (bad := [t for t in targets if t in test_locks().OUTER]):
+    deny(f"{agent} は契約のテスト全部に効くファイル（{', '.join(bad)}）を Bash でも書けない")
+if agent == "test-writer" and any(t.startswith(test_locks().HARNESS_TESTS) for t in targets):
+    deny(f"{agent} は汎用版の道具のテスト（{test_locks().HARNESS_TESTS}）を Bash でも書けない")
+if agent == "test-writer" and targets:
+    try:
+        held = test_locks().locked(root(inp))
+    except ValueError as e:
+        deny(f"テストの確定の一覧が読めないので、test-writer は書かない（{e}）")
+    if hit := sorted(f for f in held if any(covers(t, f) for t in targets + move_sources(cmd))):
+        deny(f"テストの期待値は確定している。{', '.join(hit[:3])} を Bash でも変えられない（loop:blocked）")
+    if hit := [t for t in targets if any(test_locks().affects(t, f) for f in held)]:
+        deny(f"{', '.join(hit)} は確定したテストに効く。下の階層の新しいディレクトリに置く")
 # 担当は Bash でも、書いてよい場所（policy.json）と一時のファイルの置き場所（.claude/state/tmp/）にしか書かない
 if agent in pol["agents"] and targets:
     allowed = list(pol["agents"][agent]) + TMP

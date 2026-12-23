@@ -530,7 +530,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">171</td>
 <td data-label="内容"><div class="cw xl">実装チームに superpowers（Claude Code のプラグイン）の思想と実行論を取り入れる。BDD と同居させる</div></td>
-<td data-label="状態"><div class="cw xl">未着手（優先度 高。2026-12-23 オーナー依頼。下の 171 の節）</div></td>
+<td data-label="状態"><div class="cw xl">一部済（0.7.12 で期待値の守りの穴を塞いだ。0.7.14 で赤の確かめの道具 <code class="nw">tools/red_check.py</code> を足した。残りの担当と Skill の文の追加は未着手。優先度 高。2026-12-23 オーナー依頼。下の 171 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">172</td>
@@ -550,6 +550,41 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">175</td>
 <td data-label="内容"><div class="cw xl">業務フローの線の引き直しに残る崩れ。(1) 段・枚をまたぐ印（「2 枚目から」等）から出る線が、行き先の手順の箱の中を横切ることがある（前からある。乱数の図 300 本で、引き直しを入れる前は 41 か所、入れた後は 20 か所。検査は線の両端の箱を数えないので出ない）。(2) 線を区分の帯に通さない代わりに、交わりの警告が 541 → 584 か所（引き直しを入れる前との比べ）、端の同じ線の重なりの警告が 6 → 21 件（帯を通していた途中の版との比べ。引き直しを入れる前は 27 件）に増えた。直す方法の候補: 交わりと重なりの数を目的にして通り道を選び直す（引き直す線をまとめて順を変えて試す）、一番上と下のレーンに回り道の余白を取る</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">176</td>
+<td data-label="内容"><div class="cw xl">期待値の守りの見張り（<code class="nw">tools/contract_plugin.py</code>）は、走り方の主な関数とテストの中身の差し替えだけを見る。同じプロセスで動くので、ほかの関数の書き換え・plugin の登録・entry point の plugin・見張りそのものの書き換えは止まらない（案: 必ず落ちる合成のテストを足す・hookimpl を持つ plugin が既知のものだけかを見る・plugin の自動の読み込みを止める）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">177</td>
+<td data-label="内容"><div class="cw xl">依存を足すのは人の承認が要るが、implementer の <code class="nw">uv add</code>・<code class="nw">uv remove</code>・<code class="nw">uv lock</code>・<code class="nw">uv pip install</code>・<code class="nw">pip install</code> を hooks が通す（止める）。<code class="nw">uv add</code> で <code class="nw">uv.lock</code> に <code class="nw">pytest11</code> の plugin が入れば CI にも入る（理屈。試していない）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">178</td>
+<td data-label="内容"><div class="cw xl">担当が <code class="nw">'unlock'</code> のように引用符で包んで打つと、<code class="nw">lock</code>・<code class="nw">unlock</code> の守りを通る（案: コマンドを語に割って見る）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">179</td>
+<td data-label="内容"><div class="cw xl">先に走る一覧のテストが、走りの間だけファイルを変えて戻すと U5 は出ない（案: 走らせた後にもう一度比べる。戻す時刻を合わせる形は残る）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">180</td>
+<td data-label="内容"><div class="cw xl">組み替え 3（成果物の置き場の移し替え）が <code class="nw">tests/unit</code>・<code class="nw">tests/steps</code> の下の <code class="nw">.json</code>・<code class="nw">.yaml</code> の中のパスを書き換えると U5 になる。後から入る側で、書き換えの外にするか指紋を直す</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">181</td>
+<td data-label="内容"><div class="cw xl">案件リードの下の作業の枝で <code class="nw">lock</code>・commit・push が通ることのテストが <code class="nw">test_lead_hooks.py</code> に無い（手で確かめただけ）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">182</td>
+<td data-label="内容"><div class="cw xl">期待値の守りのほかの残り: (1) <code class="nw">tests/unit/internal/</code>・<code class="nw">src/</code> に置いた期待値は指紋を取らないので実装者が変えられる (2) CI の指紋の確かめは PR でだけ走り、<code class="nw">tools/test_lock.py</code>・<code class="nw">ci.yml</code>・<code class="nw">.harness/lock.yaml</code> まで書き換えた PR と、赤のまま人がマージする形は止まらない (3) <code class="nw">src/</code> が <code class="nw">pytest</code>・<code class="nw">_pytest</code> を読み込むことの検査が無い (4) <code class="nw">specs/</code> のどこかが変われば、どの feature の一覧も解ける (5) 一覧の数だけ pytest を起こす（全体の上限 360 秒。feature が増えた案件では測っていない） (6) <code class="nw">tests/unit/&lt;名前&gt;/__init__.py</code> が <code class="nw">src/</code> の同じ名前のパッケージを横取りする形は見ない</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
@@ -1275,32 +1310,32 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="見出し">赤の質</td>
 <td data-label="superpowers の考え"><div class="cw">正しい理由で落ちるのを見る（エラーでなく失敗・未実装のため）</div></td>
-<td data-label="汎用版の今"><div class="cw">test-writer は「実装の無い所で落ちる」まで。落ちた理由は分けない</div></td>
+<td data-label="汎用版の今"><div class="cw xl">済み（0.7.14。<code class="nw">tools/red_check.py</code> が理由を分ける）。残り: 許しの一覧 <code class="nw">red_allow</code> を実行の記録の形（<code class="nw">lead/references/qa.md</code>）に載せる。統括が実行の記録を <code class="nw">--allow</code> に渡して自分で走らせる決まりにする。設計に例外のクラスが無いと、例外の型を正しく指すテストは未確認になり、<code class="nw">pytest.raises(Exception)</code> に弱めると未確認が消える（期待が弱くなる。今は test-writer の文の決まりだけ。<code class="nw">red_check</code> が <code class="nw">pytest.raises(Exception)</code> をテストの誤りにすれば仕組みで止まる）</div></td>
 </tr>
 <tr>
 <td data-label="見出し">1 件ずつ緑と最小の実装</td>
 <td data-label="superpowers の考え"><div class="cw">1 本ずつ通し、毎回テスト全体を回す。頼まれていないものを作らない</div></td>
-<td data-label="汎用版の今"><div class="cw">まとめて通す。作りすぎの決まりとレビューの観点が無い</div></td>
+<td data-label="汎用版の今"><div class="cw xl">まとめて通す。作りすぎの決まりとレビューの観点が無い</div></td>
 </tr>
 <tr>
 <td data-label="見出し">原因を調べてから直す</td>
 <td data-label="superpowers の考え"><div class="cw">仮説を立てて最小の変更で試す。3 回直して駄目なら作りを疑う</div></td>
-<td data-label="汎用版の今"><div class="cw">3 回でモデルを上げる・5 周で人を呼ぶ。原因の調べの手順は無い</div></td>
+<td data-label="汎用版の今"><div class="cw xl">3 回でモデルを上げる・5 周で人を呼ぶ。原因の調べの手順は無い</div></td>
 </tr>
 <tr>
 <td data-label="見出し">統括が自分で確かめる</td>
 <td data-label="superpowers の考え"><div class="cw">担当の「済んだ」は差分と今回の実行で確かめる</div></td>
-<td data-label="汎用版の今"><div class="cw">担当の返答の書き方はあるが、統括が確かめ直す決まりは無い</div></td>
+<td data-label="汎用版の今"><div class="cw xl">担当の返答の書き方はあるが、統括が確かめ直す決まりは無い</div></td>
 </tr>
 <tr>
 <td data-label="見出し">計画の粒度</td>
 <td data-label="superpowers の考え"><div class="cw">タスクごとにファイル・確かめのコマンド・期待する出力。テストが当たらない入力も挙げる</div></td>
-<td data-label="汎用版の今"><div class="cw">PR の本文に対象のシナリオと UT の表</div></td>
+<td data-label="汎用版の今"><div class="cw xl">PR の本文に対象のシナリオと UT の表</div></td>
 </tr>
 <tr>
 <td data-label="見出し">指摘の受け方</td>
 <td data-label="superpowers の考え"><div class="cw">指摘は検証してから直し、誤りは根拠で返す。黙って捨てない</div></td>
-<td data-label="汎用版の今"><div class="cw">「指摘があれば実装へ戻る」だけ</div></td>
+<td data-label="汎用版の今"><div class="cw xl">「指摘があれば実装へ戻る」だけ</div></td>
 </tr>
 </tbody>
 </table>
@@ -1323,6 +1358,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>未確認: 実装チームを試しの案件で回した記録は無く、今の振る舞いは観測していない。pytest-bdd で対象のモジュールが無いときに失敗になるかエラーになるかは動かしていない。手間と費用は見積もっていない</li>
 </ul>
+<p><strong>期待値の守り（0.7.12）に残る穴</strong>: 上の表の 176〜182 に 1 行ずつ書いた。</p>
 <h3 id="s-190-227-SIer-の目での点検から-2026-12-24">190〜227 SIer の目での点検から（2026-12-24）</h3>
 <p>受託開発の PM 兼アーキテクトの目で、汎用版（0.7.6）の成果物・チーム・進め方の不足を点検した結果である。全文は <a href="./notes/2026-12-24/sier-gap-review.md">点検の本文</a>（「点検」の列の番号は本文の 3〜5 章の番号）。オーナーの決定（2026-12-24、<a href="./owner-decisions.html">判断の頁 7 章</a>）で、次の 4 段の順に進める。</p>
 <div class="tbl stack">
@@ -1849,12 +1885,46 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">172</td>
 <td data-label="確かめたこと"><div class="cw xl">人がいない間の印を付けて <code class="nw">guard_bash.py</code> に文字列を入れると、<code class="nw">cp a .claude/settings.json</code> は止まり、前に <code class="nw">nice</code>・<code class="nw">stdbuf -o0</code>・<code class="nw">ionice -c3</code> を付けた形は通る。前置きを外す <code class="nw">unwrap</code>（<code class="nw">_lead_bash.py</code>）がこの 3 つを外さない</div></td>
-<td data-label="未確認・案"><div class="cw xl">済み（0.7.7）。見ない形: 対象を後から渡す形（<code class="nw">xargs -a</code>・<code>git ls-files … \| xargs sed -i</code> など）、git の alias（<code class="nw">git co</code>）、<code class="nw">rsync</code>・<code class="nw">install</code>・<code class="nw">ln</code>・<code class="nw">dd of=</code> の書き先、道具が自分で開く書き先（<code class="nw">sort -o</code>・<code class="nw">curl -o</code>・<code class="nw">patch</code>・<code class="nw">tar -x</code>・sed の <code class="nw">w</code> など）、<code class="nw">1&gt;</code> のように番号を付けた書き込み先、逆引用符の中、<code class="nw">bash x.sh</code>・<code class="nw">./x.sh</code>・<code class="nw">source</code>・<code class="nw">node</code> で走らせるスクリプトの中身、<code class="nw">find -delete</code>（人がいない印の上から探す形は止める）、前置きの道具の指定のうち表に無いもの、表に無いシェル（<code class="nw">fish</code>・<code class="nw">csh</code> など）や道具（<code class="nw">tmux</code>・<code class="nw">screen</code> など）に渡すコマンド。人がいるときは、3 段以上の入れ子の <code class="nw">bash -c</code>・<code class="nw">eval</code> の中と、<code class="nw">echo … \| bash</code>・<code class="nw">bash &lt;&lt;&lt;</code>・<code class="nw">bash &lt;(…)</code>・<code class="nw">bash -c "$X"</code> で渡すコマンドも見ない（人がいない間は止める）。前からの誤りで残るもの: 担当の <code class="nw">cp x src/</code> のように、書いてよい場所の一番上のフォルダを行き先にすると場所の外と読む（一時の置き場所は直した）。人がいない間は、heredoc の本文の行がシェルの名前だけ（<code class="nw">bash</code> だけの行）でも、標準入力で渡す形として止める（本文の行をコマンドとして読むのは前からの扱い。本文を引用符の中に入れれば通る）</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.7）。見ない形: 対象を後から渡す形（<code class="nw">xargs -a</code>・<code>git ls-files … \| xargs sed -i</code> など）、git の alias（<code class="nw">git co</code>）、<code class="nw">rsync</code>・<code class="nw">install</code>・<code class="nw">dd of=</code> の書き先（<code class="nw">ln</code> は 0.7.12 で見る）、道具が自分で開く書き先（<code class="nw">sort -o</code>・<code class="nw">curl -o</code>・<code class="nw">patch</code>・<code class="nw">tar -x</code>・sed の <code class="nw">w</code> など）、<code class="nw">1&gt;</code> のように番号を付けた書き込み先、逆引用符の中、<code class="nw">bash x.sh</code>・<code class="nw">./x.sh</code>・<code class="nw">source</code>・<code class="nw">node</code> で走らせるスクリプトの中身、<code class="nw">find -delete</code>（人がいない印の上から探す形は止める）、前置きの道具の指定のうち表に無いもの、表に無いシェル（<code class="nw">fish</code>・<code class="nw">csh</code> など）や道具（<code class="nw">tmux</code>・<code class="nw">screen</code> など）に渡すコマンド。人がいるときは、3 段以上の入れ子の <code class="nw">bash -c</code>・<code class="nw">eval</code> の中と、<code class="nw">echo … \| bash</code>・<code class="nw">bash &lt;&lt;&lt;</code>・<code class="nw">bash &lt;(…)</code>・<code class="nw">bash -c "$X"</code> で渡すコマンドも見ない（人がいない間は止める）。前からの誤りで残るもの: 担当の <code class="nw">cp x src/</code> のように、書いてよい場所の一番上のフォルダを行き先にすると場所の外と読む（一時の置き場所は直した）。人がいない間は、heredoc の本文の行がシェルの名前だけ（<code class="nw">bash</code> だけの行）でも、標準入力で渡す形として止める（本文の行をコマンドとして読むのは前からの扱い。本文を引用符の中に入れれば通る）</div></td>
 </tr>
 <tr>
 <td data-label="番号">173</td>
 <td data-label="確かめたこと"><div class="cw xl"><code>echo README.md \| xargs git checkout</code> は通る。<code class="nw">git co &lt;ファイル&gt;</code>（alias）は、守りが alias を引かないので通る</div></td>
 <td data-label="未確認・案"><div class="cw xl">対象が文字列に出ない形・別名は、文字列を見る守りでは限りがある。最後の守りは main の枝の保護で、作業の木の未コミットの変更は守れない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-186-280-282-原本の-YAML-の読み違い-検査の時間-決まりの重なり-2026-12-24-Y5-を足したときに分かった">186・280〜282 原本の YAML の読み違い・検査の時間・決まりの重なり（2026-12-24。Y5 を足したときに分かった）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">186</td>
+<td data-label="確かめたこと"><div class="cw xl">Y5 は、切れた残りが値の無いキー・桁区切り・閉じ括弧・「。」を含むキーになる形を拾う。次の形は拾えない。<code class="nw">{text: はい, ID: 3}</code>（残りが普通の「キー: 値」）、<code class="nw">{1,000件: x}</code>（キーが切れる）、<code class="nw">[在庫が足りません, 確認してください]</code>（並びの中の文。2 つの値の並びと区別できないので、拾わないと決めた）。逆に、<code class="nw">{k: v, l}</code>（<code class="nw">l</code> の値が空の、YAML として正しい形）は切れたと読み、<code class="nw">quote_cuts.py</code> は <code class="nw">'v, l'</code> に書き換える（原本では使わない形）</div></td>
+<td data-label="未確認・案"><div class="cw xl">案: 原本の形ごとに知っているキーを持ち、知らないキーを出す（<code class="nw">schemas.md</code> から作る）。起きた件数は確かめていない</div></td>
+</tr>
+<tr>
+<td data-label="番号">280</td>
+<td data-label="確かめたこと"><div class="cw xl"><code class="nw">#</code> の後はコメントになり、ブロックの書き方でも値が黙って切れる（<code class="nw">text: 番号 #123</code> は「番号」）</div></td>
+<td data-label="未確認・案"><div class="cw xl">案: 引用符の無い値の直後のコメントで、<code class="nw">#</code> の後に空白の無いものを出す。原本に何件あるかは数えていない</div></td>
+</tr>
+<tr>
+<td data-label="番号">281</td>
+<td data-label="確かめたこと"><div class="cw xl"><code class="nw">spec_check</code> が試しの案件で 1 回 90 秒ほどかかる（作業の途中で担当が何度も回す）。プロファイルを取った 1 回では、時間の約 8 割が <code class="nw">yaml.safe_load</code>（999 回。同じファイルを何度も読む）だった</div></td>
+<td data-label="未確認・案"><div class="cw xl">libyaml（<code class="nw">CSafeLoader</code>）で読み、読んだ結果を使い回せば 10 分の 1 の見込み（未確認）</div></td>
+</tr>
+<tr>
+<td data-label="番号">282</td>
+<td data-label="確かめたこと"><div class="cw xl">「流れの書き方の値は引用符で包む」の 1 行が、担当の定義と決まりの 26 ファイルに重なって入っている。直すときは全部を直すことになる</div></td>
+<td data-label="未確認・案"><div class="cw xl">案: YAML の書き方の決まりを rules の 1 ファイル（<code class="nw">paths</code> に <code class="nw">project.yaml</code>・<code class="nw">docs/**</code>・<code class="nw">specs/**</code>）にまとめ、担当の定義からは参照する。同じ行の重なりを数える検査も候補</div></td>
 </tr>
 </tbody>
 </table>

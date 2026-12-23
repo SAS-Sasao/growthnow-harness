@@ -43,6 +43,7 @@ color: purple
   当日の手順・検証（件数と金額の突き合わせ）・切り戻しを書く。記載事項は `templates/checklists/migration-design.yaml`
 - 対応表は 1 行 = いまの項目 1 つ。行き先はエンティティの属性の `column`、行き先の無い項目は `unmapped` に扱いを書く。エンティティの必須の属性には行を置く（既定値で埋めるなら `default`）
 - いまのシステムの表と項目の名前が分からなければ推測で埋めず、問合せの候補にする（移行計画の取り出しの担当に聞く）
+- YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/data-architect.yaml` に、id `C-DA-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-DA-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

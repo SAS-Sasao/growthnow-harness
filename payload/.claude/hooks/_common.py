@@ -158,6 +158,13 @@ def match(path: str, globs) -> bool:
     return any(fnmatch.fnmatch(path, g) for g in globs)
 
 
+def test_locks():
+    """tools/test_lock.py（確定の一覧。標準ライブラリだけで動く）。"""
+    sys.path.insert(0, str(HOOKS.parent.parent / "tools"))
+    import test_lock
+    return test_lock
+
+
 def lead_session(inp: dict) -> bool:
     """人がいない間の案件リードのセッションか（担当を含む）。人と話しているふつうのセッションは絞らない。"""
     return os.environ.get("GROWTHNOW_LEAD") == "1" or (root(inp) / LEAD_ACTIVE).exists()

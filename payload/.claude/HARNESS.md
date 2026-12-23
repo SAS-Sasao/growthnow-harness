@@ -163,11 +163,13 @@ escalations:
 ```bash
 uv sync                                         # 初回
 uv run python tools/spec_check.py               # ID のつながり・用語・タグ・網羅・置き場所と meta
+uv run python tools/quote_cuts.py               # spec_check の Y5（流れの書き方でカンマに切られた値）を引用符で包んで直す。差分を出すだけ。--write で書く
 uv run python tools/spec_check.py --ready design # 設計チームの入口: 要件定義が一通りできているか（足りなければ終了コード 1 と足りないもの）
 uv run python tools/spec_check.py --release req # 要件のタグ（任意）を打てるか
 # 警告の重さは番号ごとの優先度（templates/standards/check-levels.yaml）: 高 = ゲートでエラー / 中 = docs/00-project/check-waivers.yaml に残す理由を書いたものだけ通す / 低 = 情報
 # 通ったゲートは --release … --record-gate req/vN|spec/vN で記録する（中の警告が 2 回のゲートに残るか、直した後に再び出ると高に格上げ）
 uv run pytest -q                                # テスト
+uv run python tools/red_check.py <テストのファイル> # 実装より先のテストが正しい理由で落ちたか（テストの誤り・未確認・実装の前から通るテストがあれば終了コード 1。build-loop の段 1）
 uv run python tools/gen_ddl.py --check          # DDL が YAML と合っているか
 uv run python tools/data_std.py                 # データ設計の標準の検査だけ（spec_check の D9〜D15。共通カラム・履歴・名前・網羅・正規化・ER・規模）
 uv run python tools/render.py --office-fit off  # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する）。既定は off。`--office-fit auto` は Windows の PowerPoint があると起動して高さを測るので、人が指定したときだけ

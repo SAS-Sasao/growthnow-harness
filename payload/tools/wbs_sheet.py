@@ -62,6 +62,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import deliverable_paths as DP  # noqa: E402
 import doc_layout as DL  # noqa: E402
 import doc_style as ST  # noqa: E402
 import tailor  # noqa: E402
@@ -276,17 +277,15 @@ def files_of(ref: dict) -> tuple[str, str]:
     if d is None:
         return "", ""
     import design_books
-    import render
-    stage = render.SUPPLEMENT_DIR if d.get("supplement") else render.STAGE_DIRS.get(str(d.get("id"))[4:5], "")
+    stage = DP.stage_dir(d)
     if d.get("each") and (ref["target"] or not d["each"].get("only_large")):
-        ea = d.get("each") if isinstance(d.get("each"), dict) else {}
-        folder = str(ea.get("folder") or d.get("file_name") or d.get("name"))
+        folder = DP.join(stage, DP.item_folder(d))
         target = design_books.safe_file(ref["target"]) if ref["target"] else ""
-        shown = f"deliverables/{stage}/{folder}/" + (f"（{ref['target']}）.xlsx" if target else "")
-        return shown, f"{stage}/{folder}/*{target}.xlsx"
-    stem = render.file_stem(d, "")
+        shown = f"{DP.OUT}/{folder}/" + (f"（{ref['target']}）.xlsx" if target else "")
+        return shown, f"{folder}/*{target}.xlsx"
+    stem = DP.file_stem(d)
     kinds = [str((d.get("form") or {}).get("kind", "docx"))] if d.get("form") else [str(x) for x in d.get("formats") or []]
-    return f"deliverables/{stage}/{stem}（{'・'.join(kinds)}）", f"{stage}/{stem}.*"
+    return f"{DP.join(DP.OUT, stage, stem)}（{'・'.join(kinds)}）", DP.join(stage, f"{stem}.*")
 
 
 def off_activities(root: pathlib.Path) -> list[tuple[str, list[str]]]:
@@ -305,7 +304,7 @@ def check_docs(plan: dict, catalog: dict | None = None, root: pathlib.Path | Non
     if not isinstance(wbs, dict):
         return []
     docs = catalog_docs(catalog if catalog is not None else default_catalog())
-    base = root / "deliverables" if root else None
+    base = root / DP.OUT if root else None
     rendered = bool(base and base.is_dir() and any(p.is_file() for p in base.rglob("*.*")))
     out: list[tuple[str, str, str]] = []
     seen: set[str] = set()

@@ -133,7 +133,7 @@ def test_デジタル庁様式は補足資料のフォルダに出し_成果物�
     cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
     sup = {d["id"] for d in cat["documents"] if d.get("supplement")}
     assert sup >= {"DOC-R00-DS", "DOC-P01-DS", "DOC-P02-DS"} and not sup & {"DOC-P12-DS", "DOC-P13-DS"}
-    assert ds and all(x.startswith(render.SUPPLEMENT_DIR + "/") == (x.split("/")[1].split("_")[0] in sup) for x in ds), ds
+    assert ds and all(x.startswith(render.DP.SUPPLEMENT + "/") == (x.split("/")[1].split("_")[0] in sup) for x in ds), ds
     assert any(x.startswith("10-pm/DOC-P12-DS") for x in ds) and any(x.startswith("10-pm/DOC-P13-DS") for x in ds)
     assert not old.exists()
     index = re.sub(r'(?s)<details class="legend-box">.*?</details>', "", (out / "index.html").read_text(encoding="utf-8"))   # 凡例の ID の例は除く

@@ -102,6 +102,16 @@ def test_前の構成と新しい構成は_1_対_1():
     assert all(o != n for o, n in pairs)
 
 
+# 切り替え（PR-3）の前だけの確かめ。今の構成のパスは、表の legacy（前の構成）と同じ
+@pytest.mark.parametrize("did", ENTRIES)
+def test_今の構成のパスは表の前の構成と同じ(did):
+    have_dp()
+    m, d, x = dp(), DOCS[did], TABLE[did]
+    assert [m.doc_file(d, e) for e in x["formats"]] == [f"{x['legacy']}.{e}" for e in x["formats"]]
+    if d.get("each"):
+        assert m.item_file(d, "A") == f"{x['items']}/A.xlsx"
+
+
 def test_成果物一覧は直下():
     have_dp()
     d = DOCS["DOC-X01"]

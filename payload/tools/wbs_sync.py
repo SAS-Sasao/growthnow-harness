@@ -33,12 +33,13 @@ import sys
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import deliverable_paths as DP  # noqa: E402
 import wbs_plan as WP  # noqa: E402
 import wbs_sheet as WS  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-INCOMING = "deliverables/_incoming/wbs"
-DONE = "deliverables/_incoming/done"
+INCOMING = f"{DP.OUT}/{DP.INCOMING}/wbs"
+DONE = f"{DP.OUT}/{DP.INCOMING}/{DP.DONE}"
 PLAN_DIR = "out/intake/wbs"
 FIELDS = {"status": "状況", "ps": "予定の開始", "pe": "予定の終了", "as": "実績の開始", "ae": "実績の終了",
           "by": "チーム", "person": "担当者", "L6": "作業の名前"}

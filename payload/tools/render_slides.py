@@ -44,6 +44,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import deliverable_paths as DP  # noqa: E402
 import doc_style as DS  # noqa: E402  （templates/style.yaml の読み込み）
 import gen_fingerprint as FP  # noqa: E402  （指紋に入れる定義を絞る）
 import people as PPL  # noqa: E402  （人の ID を呼び名に。オーナー方針 2026-12-19「誰を ID で見せない」）
@@ -6574,15 +6575,12 @@ RENDERERS.update({"subsystems": r_subsystems, "subsystem_card": r_subsystem_card
 TYPE_LABEL.update({"subsystems": "サブシステムの構成", "subsystem_card": "サブシステムの範囲", "subsystem_refs": "共通の部分の参照"})
 
 # ---------------------------------------------------------------- 人が読む成果物の置き場（オーナーの指示 2026-12-19）
-STAGE_DIRS = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test", "B": "50-build", "I": "60-infra"}
-
-
 def deliverable_dir(root: pathlib.Path, doc_id: str) -> pathlib.Path:
     """成果物 ID の工程の文字（DOC-R01 なら R）から deliverables/{工程}/ を返す。docs/rendered は使わない。"""
     m = re.match(r"^DOC-([A-Z])\d", doc_id)
-    if not m or m.group(1) not in STAGE_DIRS:
+    if not m or m.group(1) not in DP.STAGES:
         raise ValueError(f"工程の文字が分からない文書 ID: {doc_id}")
-    return root / "deliverables" / STAGE_DIRS[m.group(1)]
+    return root / DP.OUT / DP.STAGES[m.group(1)]
 
 
 # ---------------------------------------------------------------- 対応表を全部回す・作った元の指紋（render.py の入口と --check が使う）

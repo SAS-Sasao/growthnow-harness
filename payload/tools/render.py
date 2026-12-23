@@ -54,6 +54,7 @@ import refs as REFS
 import revisions as REV
 import subsystems as SUBSYS
 import tailor
+import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
 import render_forms
@@ -62,12 +63,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE_DIRS = ("docs/00-project", "docs/01-requirements", "docs/02-design")
 CATALOG = "docs/documents.yaml"
 TRACE = "_trace.html"   # 社内向け: 文書 → 章 → 元の YAML（人が読む面には原本の YAML を出さない）
-OUT = "deliverables"
+OUT = DP.OUT
 ENV_RECORD = "docs/00-project/environments.yaml"   # 環境の記録（インフラのチームが書き、tools/deploy_gate.py が読む）
 OLD_OUTS = ("docs/rendered",)   # 前の置き場所。残っていれば render が消す（移した旨を出す）
-STAGE_DIRS = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test",
-              "B": "50-build", "I": "60-infra"}
-SUPPLEMENT_DIR = "99-補足資料"   # 補足資料（目録の supplement: true）の置き場所。工程のフォルダと同じ「番号-名前」の形
 GENERATED = (".html", ".docx", ".xlsx", ".pptx", ".css", ".js")
 VER_RE = __import__("re").compile(r"_v\d+案?(?=[.\s<\"]|$)")
 
@@ -583,14 +581,8 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
 
 
 def file_stem(d: dict, ver: str) -> str:
-    """{成果物 ID}_{名前}。名前は目録の file_name（無ければ name から括弧を除いたもの）。
-
-    版はファイル名に入れない（承認のたびに名前が変わると Git の履歴と Pages のリンクが切れる）。
-    版は表紙と成果物一覧に出す。引数 ver は互換のために残す。"""
-    import re as _re
-    name = str(d.get("file_name") or _re.sub(r"（.*?）|\(.*?\)", "", str(d.get("name", ""))))
-    name = _re.sub(r'[\\/:*?"<>|\s]+', "", name) or "文書"
-    return f"{'_' if not tailor.published(d) else ''}{d['id']}_{name}"
+    """{成果物 ID}_{名前}（決まりは tools/deliverable_paths.py の file_stem）。引数 ver は互換のために残す。"""
+    return DP.file_stem(d)
 
 
 def internal_doc(d: dict) -> bool:
@@ -2486,14 +2478,8 @@ def deliverables_html(rows: list[dict], catalog: dict) -> str:
 
 # ---------------------------------------------------------------- 全体
 def place(d: dict) -> str:
-    """成果物 ID の工程の文字から、deliverables/ の下のフォルダを決める（DOC-X01 の成果物一覧だけは直下）。"""
-    did = str(d.get("id", ""))
-    if d.get("builtin") == "deliverables":
-        return ""
-    if d.get("supplement"):
-        return SUPPLEMENT_DIR
-    m = re.match(r"DOC-([A-Z])\d{2}", did)
-    return STAGE_DIRS.get(m.group(1), "90-other") if m else "90-other"
+    """文書を置く deliverables/ の下のフォルダ（tools/deliverable_paths.py）。雛形の道具はここを差し替える。"""
+    return DP.doc_dir(d)
 
 
 def internal_dir(out: pathlib.Path, p: pathlib.Path) -> bool:
@@ -2607,7 +2593,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             d = tailor.narrow(d)
         ver, _, _ = doc_version(root, d, rels)
         folder = place(d)
-        stem = f"{folder}/{file_stem(d, ver)}" if folder else file_stem(d, ver)
+        stem = DP.join(folder, file_stem(d, ver))
         plan.append((d, rels, ver, stem))
     global MAP, REF   # 成果物の関連の図と根拠の表し方（目録と project.yaml の inputs から。オーナー 2026-12-20）
     inputs = REFS.load_inputs(root)
@@ -2827,7 +2813,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         # Pages に出さない）。全シート集計（tools/review_summary.py）は、取り込んだ台帳があり、集計が台帳と合っていないときだけ作り直す
         import review_sheet
         import review_summary
-        rdir = out / place(review_doc) / review_sheet.FOLDER
+        rdir = out / place(review_doc) / DP.REVIEW_FOLDER
         tg = review_sheet.targets(catalog, made)
         doc_of = lambda name: next((x for r, x in srcs.items() if r.endswith(name) and isinstance(x, dict)), None)   # noqa: E731
         review_sheet.drop_blank(rdir / review_sheet.TEMPLATE_DIR,   # 作らない文書の、中身の無い雛形は残さない

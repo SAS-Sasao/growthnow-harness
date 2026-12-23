@@ -26,6 +26,7 @@ import urllib.parse
 import yaml
 
 import data_std  # データ設計の標準（共通カラム・履歴テーブル。オーナー指摘 2026-12-21）
+import deliverable_paths as DP
 import doc_layout as DL
 import doc_map
 import doc_style as ST
@@ -35,8 +36,6 @@ import tailor
 import people
 
 DESIGN = "docs/02-design"
-STAGE_DIRS = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test",
-              "B": "50-build", "I": "60-infra"}   # render.STAGE_DIRS と同じ（render が setup で渡す）
 EMPTY = "（原本にまだ無い）"
 TOC_SHEET = "表紙"
 NUM_RE = re.compile(r"-(?:[A-Z]{0,3})?(\d+)$")
@@ -127,7 +126,7 @@ class Model:
         self.catalog = catalog or {}
         self.project = project or {}
         self.biz = str(self.project.get("business") or "main")
-        self.place = place or (lambda d: STAGE_DIRS.get(str(d.get("id", ""))[4:5], "90-other"))
+        self.place = place or DP.doc_dir   # render は自分の place を渡す（雛形の道具が差し替える）
         self.y: dict[str, dict] = {}        # 原本のファイル名（拡張子なし）→ 中身（docs/02-design と要件の一部）
         self.paths: dict[str, str] = {}     # 同じ → 相対パス
         self.entities: list[dict] = []
@@ -363,11 +362,12 @@ class Model:
         it = next((x for x in self.kind_items(kind) if s(x.get("id")) == rid), None)
         if it is None:
             return None
-        folder = str((d.get("each") or {}).get("folder") or d.get("file_name") or d.get("name"))
         if rid == s(it.get("name")):   # 行に書いた業務・共通（ID の無い業務）は名前だけ
-            return f"{self.place(d)}/{folder}/{safe_file(rid)}.xlsx"
-        head = s(it.get("code")) or rid   # 業務は業務の ID（○○マスタは親の業務の ID の枝番）
-        return f"{self.place(d)}/{folder}/{safe_file(head, 20)}_{safe_file(it.get('name'))}.xlsx"
+            name = safe_file(rid)
+        else:
+            head = s(it.get("code")) or rid   # 業務は業務の ID（○○マスタは親の業務の ID の枝番）
+            name = f"{safe_file(head, 20)}_{safe_file(it.get('name'))}"
+        return DP.join(self.place(d), DP.item_folder(d), f"{name}.xlsx")
 
     def set_name(self, kind: str, default: str) -> str:
         """個別の設計書の種類 → 目録の文書の名前（列の見出し・リンクの先の名前。目録が変わっても合う）。"""

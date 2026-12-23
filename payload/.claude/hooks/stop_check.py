@@ -22,10 +22,17 @@ if os.environ.get("GROWTHNOW_LOOP") != "1":
             print(json.dumps({"systemMessage": "lead_authority verify を回せなかった: " + p.stderr[-300:]}, ensure_ascii=False))
     raise SystemExit(0)
 fails = []
-for name, cmd in [("単体テスト", [sys.executable, "-m", "pytest", "-q", "tests/unit", "-x"]),
-                  ("spec-check", [sys.executable, "tools/spec_check.py", "--build"])]:
-    p = subprocess.run(cmd, cwd=base, capture_output=True, text=True, timeout=300)
+for name, cmd, limit in [("単体テスト", [sys.executable, "-m", "pytest", "-q", "tests/unit", "-x"], 150),
+                         ("テストの確定", [sys.executable, "tools/test_lock.py", "check", "--require-all"], 30),
+                         ("spec-check", [sys.executable, "tools/spec_check.py", "--build"], 400)]:
+    try:
+        p = subprocess.run(cmd, cwd=base, capture_output=True, text=True, timeout=limit)
+    except subprocess.TimeoutExpired:     # 時間切れは「通った」にしない
+        fails.append(f"{name} が {limit} 秒で終わらない")
+        continue
     if p.returncode not in (0, 5):  # pytest の 5 はテストが 1 本も無い
-        fails.append(f"{name} が落ちている:\n{(p.stdout + p.stderr)[-1500:]}")
+        out = p.stdout + p.stderr
+        rows = "\n".join(x for x in out.splitlines() if x.startswith("| エラー"))[:1500]   # 表は後ろを切ると重い行が落ちる
+        fails.append(f"{name} が落ちている:\n{rows or out[-1500:]}")
 if fails:
     print(json.dumps({"decision": "block", "reason": "\n\n".join(fails) + "\n\n直してから終える。テストと仕様は直さない（直したくなったら loop:blocked で人を呼ぶ）"}, ensure_ascii=False))

@@ -209,6 +209,21 @@ def test_物理名の決まりが入る同期は_直すか残す理由を案内�
     assert "D11（物理名）" not in capsys.readouterr().out
 
 
+def test_確定の一覧が入る同期は_今あるテストの一覧を人が作るように案内する(harness, tmp_path, capsys):
+    p = create(harness, tmp_path)
+    write(harness, "payload/tools/test_lock.py", "lock\n")
+    args = ["--harness", str(harness), "--path", str(p), "--dry-run"]
+    assert sync_projects.main(args) == 0
+    assert "テストの確定の一覧" not in capsys.readouterr().out          # テストがまだ無い案件には出さない
+    write(p, "tests/unit/test_a.py", "def test_UT_001_x():\n    pass\n")
+    assert sync_projects.main(args) == 0
+    out = capsys.readouterr().out
+    assert "テストの確定の一覧" in out and "test_lock.py lock --feature" in out
+    write(p, "docs/00-project/runs/test-locks/a.json", "{}")            # もう一覧がある案件には出さない
+    assert sync_projects.main(args) == 0
+    assert "テストの確定の一覧" not in capsys.readouterr().out
+
+
 FAKE_RENDER = """import pathlib, sys
 assert sys.argv[1:] == ["--office-fit", "off"]
 pathlib.Path("deliverables/a.html").write_text(pathlib.Path("tools/check.py").read_text(), encoding="utf-8")

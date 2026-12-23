@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """H3・H12（PreToolUse: Edit|Write|MultiEdit|NotebookEdit）— 合格の条件を守り、担当ごとに書いてよい場所を絞る。"""
-from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, who
+import pathlib
+
+from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, test_locks, who
 
 inp = read_input()
 base = root(inp)
@@ -14,6 +16,9 @@ agent = who(inp)
 
 if r is not None and match(r, pol["generated"]):
     deny(f"{r} は生成物。手で書かない（tools/gen_ddl.py がエンティティ定義の YAML から作る）")
+
+if r is not None and (agent in pol["agents"] or agent in ("loop-main", "lead")) and match(r, [test_locks().LOCKS + "/*"]):
+    deny(f"{r}（テストの確定の一覧）は tools/test_lock.py だけが書く。人が期待値を直すときは人が一覧を消す")
 
 if lead_session(inp):
     try:
@@ -41,9 +46,15 @@ if r is None:
     deny(f"{agent} はプロジェクトの外（{path}）を書けない")
 if agent in pol["protected"]["agents"] and match(r, pol["protected"]["paths"]):
     deny(f"{agent} は仕様書・golden master（{r}）を書き換えられない。仕様が誤っていそうなら止めて人を呼ぶ（loop:blocked）")
-lock = pol["locked_tests"]
-if agent == "test-writer" and (base / lock["state_file"]).exists() and match(r, lock["paths"]) and not match(r, lock["except"]):
-    deny(f"テストの期待値は確定している（{lock['state_file']}）。{r} を変えるには人の承認が要る（loop:blocked）")
+if pathlib.PurePosixPath(r).name in pol["test_config"].get(agent, []):
+    deny(f"{agent} は pytest の集め方・飛ばし方を変えるファイル（{r}）を書けない")
+if agent == "test-writer":
+    try:
+        locked = test_locks().locked(base)
+    except ValueError as e:
+        deny(f"テストの確定の一覧が読めないので、test-writer は書かない（{e}）")
+    if r in locked:
+        deny(f"テストの期待値は確定している（{test_locks().LOCKS}/）。{r} を変えるには人の承認が要る（loop:blocked）")
 allowed = pol["agents"][agent]
 if not match(r, allowed):
     deny(f"{agent} が書いてよいのは {', '.join(allowed) or '（無し。読むだけ）'}。{r} は書けない")

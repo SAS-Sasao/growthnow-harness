@@ -939,6 +939,25 @@ def check_unit_tests(repo: Repo, rep: Report):
         rep.err("U3", "tests/unit/", f"{i} のテストが無い")
 
 
+def check_contract_tests(repo: Repo, rep: Report):
+    """U4 契約のテストの飛ばし・除外・収集の失敗・失敗（tools/contract_tests.py）/ U5 確定の一覧との食い違い /
+    U6 確定していない契約のテスト（tools/test_lock.py）。"""
+    import contract_tests
+    import test_lock
+    for where, msg in test_lock.problems(repo.root):
+        rep.err("U5", where, msg)
+    rest = test_lock.unlisted(repo.root)
+    if rest:
+        old = "。前の形の印 .claude/state/tests-locked は使わない" if (repo.root / ".claude/state/tests-locked").exists() else ""
+        rep.warn("U6", "tests/", f"確定の一覧に無い契約のテストが {len(rest)} 件（{', '.join(rest[:3])}{' ほか' if len(rest) > 3 else ''}）。"
+                                 f"期待値が決まったら test_lock.py lock --feature <名前>{old}")
+    bad = contract_tests.run(repo.root)
+    for where, msg in bad[:20]:
+        rep.err("U4", where, msg)
+    if len(bad) > 20:
+        rep.err("U4", "tests/", f"ほか {len(bad) - 20} 件")
+
+
 def doc_files(repo: Repo):
     """原本の YAML（領域・ファイル名・相対パス・中身）。"""
     for n, d in repo.req.items():
@@ -1883,6 +1902,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_test_trace(repo, rep, release)
     if build:
         check_unit_tests(repo, rep)
+        check_contract_tests(repo, rep)
     check_tailoring(repo, rep)
     check_internal_exposure(repo, rep)
     rep.items = check_levels.grade(rep.items, release, root, gate_name)   # 警告の重さはここで決める
@@ -1893,7 +1913,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--release", choices=["req", "spec"])
-    ap.add_argument("--build", action="store_true", help="単体テストと単体テスト仕様の対応も見る")
+    ap.add_argument("--build", action="store_true", help="テストの側も見る（単体テスト仕様との対応・契約のテストの飛ばしと除外・確定の一覧）")
     ap.add_argument("--ready", choices=["design"], help="設計チームの入口で、要件定義が一通りできているかを確かめる（tools/req_ready.py）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--gate-name", help="いま確かめているフェーズゲートの名前（req/vN・spec/vN）。このゲートの記録は格上げに数えない")

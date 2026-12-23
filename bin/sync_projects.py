@@ -174,6 +174,23 @@ def naming_note(plan: dict, project: pathlib.Path) -> str:
             "改訂で直すか、残す理由（`docs/00-project/check-waivers.yaml` に `code: D11`・`about: 物理名`。エンティティのファイルごと）を書く。\n")
 
 
+def lock_note(plan: dict, project: pathlib.Path) -> str:
+    """テストの確定の一覧（0.7.11）が入る同期で、案件にもう契約のテストがあれば、一覧を作るように知らせる。
+    どの feature の期待値として確定するかは人が決めるので、同期では作らない。"""
+    rel = "tools/test_lock.py"
+    if rel not in plan["actions"]["add"] or any(project.glob("docs/00-project/runs/test-locks/*.json")):
+        return ""
+    if not any(f.is_file() and "internal" not in f.parts
+               for d in ("tests/unit", "tests/steps") for f in (project / d).rglob("*.py")):
+        return ""
+    return ("\n### テストの確定の一覧（人が作る）\n"
+            "期待値の確定が、手元の印 `.claude/state/tests-locked` から、Git に残す feature ごとの一覧に変わる。"
+            "今あるテストは一覧に無いので、hooks は書き換えを止めず、`spec_check.py --build` が U6 の警告を出す。"
+            "期待値が決まっているものは、このブランチで次を打って PR に足す。\n\n"
+            "```bash\nuv run python tools/test_lock.py lock --feature <feature の名前>\n"
+            "git add docs/00-project/runs/test-locks && git commit -m \"test: テストの期待値を確定\"\n```\n")
+
+
 def changed(plan: dict) -> bool:
     a = plan["actions"]
     return bool(a["add"] or a["update"] or a["delete"] or a["conflict"]) or \
@@ -232,7 +249,7 @@ def rerender(project: pathlib.Path, version: str) -> str:
 
 def sync_one(harness: pathlib.Path, project: pathlib.Path, repo: str, dry_run: bool, no_pr: bool) -> str:
     plan = compute(harness, project)
-    text = summary(plan, repo) + import_note(project) + hints(plan, project) + naming_note(plan, project)
+    text = summary(plan, repo) + import_note(project) + hints(plan, project) + naming_note(plan, project) + lock_note(plan, project)
     if dry_run:
         if needs_render(plan, project):
             text += "\n実行すると、当てた後に成果物を作り直して（render.py --office-fit off）同じブランチに足す"

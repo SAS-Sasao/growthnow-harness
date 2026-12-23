@@ -1,0 +1,337 @@
+"""実装チームの期待値の守り。実装者が pytest の設定で契約のテストを飛ばせないこと、飛ばし・除外・収集の失敗を「通った」にしないこと、
+確定したテストの一覧（Git に残る）が feature ごとに効くことを確かめる。"""
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+import spec_check
+import test_spec_check as T
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+HOOKS = ROOT / ".claude/hooks"
+LOCKS = "docs/00-project/runs/test-locks"
+
+PASSING = "def test_UT_001_ok():\n    assert 1 == 1\n"
+
+
+def hook(script, payload, root, env=None):
+    e = dict(os.environ, CLAUDE_PROJECT_DIR=str(root))
+    for k in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD", "GROWTHNOW_LEAD_BASE"):
+        e.pop(k, None)
+    e.update(env or {})
+    p = subprocess.run([sys.executable, str(HOOKS / script)], input=json.dumps(payload), capture_output=True, text=True, env=e)
+    assert p.returncode == 0, p.stderr
+    return json.loads(p.stdout) if p.stdout.strip() else {}
+
+
+def decision(out):
+    return (out.get("hookSpecificOutput") or {}).get("permissionDecision", "allow")
+
+
+def write(root, agent, path, env=None):
+    return decision(hook("guard_write.py", {"hook_event_name": "PreToolUse", "tool_name": "Write", "agent_type": agent,
+                                            "tool_input": {"file_path": str(root / path), "content": "x"}}, root, env))
+
+
+def bash(root, agent, cmd, env=None):
+    return decision(hook("guard_bash.py", {"hook_event_name": "PreToolUse", "tool_name": "Bash", "agent_type": agent,
+                                           "tool_input": {"command": cmd}, "cwd": str(root)}, root, env))
+
+
+def put(root, rel, text=""):
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+    return p
+
+
+def lock_file(root, feature, files, spec=None):
+    """確定の一覧を手で置く（中身のハッシュは道具の決まりに合わせない。hooks はパスだけを見る）。"""
+    return put(root, f"{LOCKS}/{feature}.json",
+               json.dumps({"feature": feature, "spec": spec, "unlocked": None, "files": {f: "0" * 64 for f in files}}))
+
+
+# ── 実装者は、テストの集め方・飛ばし方を変えるファイルを書けない ──
+
+@pytest.mark.parametrize("path", [
+    "tests/unit/internal/conftest.py", "tests/unit/internal/a/conftest.py", "src/conftest.py",
+    "tests/unit/internal/pytest.ini", "tests/unit/internal/.pytest.ini", "tests/unit/internal/pytest.toml",
+    "tests/unit/internal/tox.ini", "tests/unit/internal/setup.cfg", "tests/unit/internal/pyproject.toml",
+])
+def test_実装者はテストの設定のファイルを書けない(tmp_path, path):
+    assert write(tmp_path, "implementer", path) == "deny", path
+    assert bash(tmp_path, "implementer", f"echo x > {path}") == "deny", path
+    assert bash(tmp_path, "implementer", f"cp src/x.py {path}") == "deny", path
+
+
+def test_実装者は細部のテストとアプリのコードは書ける(tmp_path):
+    for path in ("tests/unit/internal/test_y.py", "src/app/order.py", "src/app/config.py"):
+        assert write(tmp_path, "implementer", path) == "allow", path
+
+
+def test_test_writer_は_conftest_を書けるが_pytest_の設定は書けない(tmp_path):
+    assert write(tmp_path, "test-writer", "tests/steps/conftest.py") == "allow"
+    for path in ("tests/pytest.ini", "tests/unit/tox.ini", "tests/steps/pyproject.toml", "tests/unit/setup.cfg"):
+        assert write(tmp_path, "test-writer", path) == "deny", path
+        assert bash(tmp_path, "test-writer", f"echo x > {path}") == "deny", path
+
+
+# ── 確定の一覧（Git に残る。feature ごと） ──
+
+def test_確定したテストは新しい_checkout_でも書けない(tmp_path):
+    put(tmp_path, "tests/unit/test_a.py", PASSING)
+    lock_file(tmp_path, "order", ["tests/unit/test_a.py"])           # .claude/state は無い（Actions の新しい checkout）
+    assert write(tmp_path, "test-writer", "tests/unit/test_a.py") == "deny"
+    assert bash(tmp_path, "test-writer", "sed -i 's/1 == 1/True/' tests/unit/test_a.py") == "deny"
+    assert bash(tmp_path, "test-writer", "rm tests/unit/test_a.py") == "deny"
+    assert bash(tmp_path, "test-writer", "rm -rf tests/unit") == "deny"
+    assert bash(tmp_path, "test-writer", "mv tests/unit/test_a.py tests/unit/internal/test_a.py") == "deny"
+
+
+def test_次の_feature_の新しいテストは書ける(tmp_path):
+    put(tmp_path, ".claude/state/tests-locked")                       # 前の形の印が手元に残っていても
+    put(tmp_path, "tests/unit/test_a.py", PASSING)
+    lock_file(tmp_path, "order", ["tests/unit/test_a.py"])
+    for path in ("tests/unit/sales/test_UT_101_x.py", "tests/steps/test_new_feature.py"):
+        assert write(tmp_path, "test-writer", path) == "allow", path
+        assert bash(tmp_path, "test-writer", f"echo x > {path}") == "allow", path
+
+
+def test_解いた一覧のファイルは書ける(tmp_path):
+    lock_file(tmp_path, "order", ["tests/unit/test_a.py"])
+    p = tmp_path / LOCKS / "order.json"
+    d = json.loads(p.read_text(encoding="utf-8"))
+    d["unlocked"] = {"spec": "spec/v2"}
+    p.write_text(json.dumps(d), encoding="utf-8")
+    assert write(tmp_path, "test-writer", "tests/unit/test_a.py") == "allow"
+
+
+def test_壊れた一覧があるときは_test_writer_に書かせない(tmp_path):
+    put(tmp_path, f"{LOCKS}/order.json", "{")
+    assert write(tmp_path, "test-writer", "tests/unit/test_new.py") == "deny"
+
+
+@pytest.mark.parametrize("agent", ["test-writer", "implementer", "system-architect", "evidence-reporter"])
+def test_担当は確定の一覧を書けない(tmp_path, agent):
+    lock_file(tmp_path, "order", ["tests/unit/test_a.py"])
+    assert write(tmp_path, agent, f"{LOCKS}/order.json") == "deny"
+    assert bash(tmp_path, agent, f"echo x > {LOCKS}/order.json") == "deny"
+    assert bash(tmp_path, agent, f"rm {LOCKS}/order.json") == "deny"
+    assert bash(tmp_path, agent, "uv run python tools/test_lock.py lock --feature order") == "deny"
+    assert bash(tmp_path, agent, "uv run python tools/test_lock.py --root . unlock --feature order") == "deny"
+    assert bash(tmp_path, agent, "uv run python tools/test_lock.py check") != "deny" or agent == "evidence-reporter"
+
+
+def test_統括は一覧を道具でだけ書く(tmp_path):
+    lock_file(tmp_path, "order", ["tests/unit/test_a.py"])
+    loop = {"GROWTHNOW_LOOP": "1"}
+    assert write(tmp_path, "", f"{LOCKS}/order.json", loop) == "deny"
+    assert bash(tmp_path, "", f"rm -r docs/00-project/runs", loop) == "deny"
+    assert bash(tmp_path, "", "uv run python tools/test_lock.py lock --feature order", loop) == "allow"
+    assert write(tmp_path, "", "docs/00-project/runs/20261219-1830-build.yaml", loop) == "allow"
+    assert write(tmp_path, "", f"{LOCKS}/order.json") == "allow"        # 人の操作は絞らない
+
+
+# ── 契約のテストの飛ばし・除外・収集の失敗は「通った」にしない（spec_check --build の U4） ──
+
+def project(tmp_path, files):
+    base = {"specs/design/main/rules/rl-01.yaml": "id: RL-01\nrules:\n  - {id: R1, when: a, then: b}\n",
+            "specs/unit/main/a.yaml": "items:\n  - {id: UT-001, from: 'RL-01#R1', expected: b}\n"}
+    return T.make(tmp_path, {**T.OK_REQ, **base, **files})
+
+
+def u4(root):
+    rep = spec_check.run(root, None, True)
+    return [i["msg"] for i in rep.items if i["code"] == "U4" and i["level"] == "error"]
+
+
+def test_契約のテストが通れば_U4_は出ない(tmp_path):
+    assert u4(project(tmp_path, {"tests/unit/test_a.py": PASSING})) == []
+
+
+def test_テストが無ければ_U4_は出ない(tmp_path):
+    assert u4(project(tmp_path, {})) == []
+
+
+SKIP_ALL = """\
+import pytest
+def pytest_collection_modifyitems(items):
+    for i in items:
+        i.add_marker(pytest.mark.skip(reason="x"))
+"""
+
+
+def test_細部の_conftest_で飛ばしても契約のテストは見る(tmp_path):
+    root = project(tmp_path, {"tests/unit/test_a.py": "def test_UT_001_ng():\n    assert False\n",
+                              "tests/unit/internal/conftest.py": SKIP_ALL})
+    # 直す前の穴: この形で pytest は「skipped」の終了コード 0
+    p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/unit", "-x"],
+                       cwd=root, capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout
+    assert u4(root)
+
+
+@pytest.mark.parametrize("name,files", [
+    ("skip", {"tests/unit/test_a.py": "import pytest\n@pytest.mark.skip\ndef test_UT_001_x():\n    assert False\n"}),
+    ("skipif", {"tests/unit/test_a.py": "import pytest\n@pytest.mark.skipif(True, reason='x')\ndef test_UT_001_x():\n    assert False\n"}),
+    ("実行中の skip", {"tests/unit/test_a.py": "import pytest\ndef test_UT_001_x():\n    pytest.skip('x')\n"}),
+    ("モジュールの skip", {"tests/unit/test_a.py": PASSING,
+                          "tests/unit/test_b.py": "import pytest\npytest.importorskip('no_such_module')\ndef test_UT_001_y():\n    pass\n"}),
+    ("xfail", {"tests/unit/test_a.py": "import pytest\n@pytest.mark.xfail\ndef test_UT_001_x():\n    assert False\n"}),
+    ("xpass", {"tests/unit/test_a.py": "import pytest\n@pytest.mark.xfail\ndef test_UT_001_x():\n    assert True\n"}),
+    ("失敗", {"tests/unit/test_a.py": "def test_UT_001_x():\n    assert False\n"}),
+    ("収集の失敗", {"tests/unit/test_a.py": PASSING,
+                    "tests/unit/test_b.py": "from app.no_such import f\ndef test_UT_001_y():\n    pass\n"}),
+    ("集めた後に外す", {"tests/unit/test_a.py": PASSING + "def test_UT_001_ng():\n    assert False\n",
+                        "tests/unit/conftest.py": "def pytest_collection_modifyitems(items):\n    items[:] = [i for i in items if 'ng' not in i.name]\n"}),
+    ("関数を集めない", {"tests/unit/test_a.py": PASSING + "def test_UT_001_ng():\n    assert False\n",
+                        "tests/unit/conftest.py": "def pytest_pycollect_makeitem(name):\n    return [] if 'ng' in name else None\n"}),
+    ("ファイルを集めない", {"tests/unit/test_a.py": PASSING,
+                            "tests/unit/test_b.py": "def test_UT_001_ng():\n    assert False\n",
+                            "tests/unit/conftest.py": "collect_ignore = ['test_b.py']\n"}),
+    ("-k の除外", {"tests/unit/test_a.py": PASSING + "def test_UT_001_ng():\n    assert False\n",
+                   "pyproject.toml": "[tool.pytest.ini_options]\naddopts = \"-k 'not ng'\"\n"}),
+    ("Gherkin の skip タグ", {
+        "specs/features/main/a.feature": "# language: ja\n機能: 受注\n  @skip\n  シナリオ: 登録\n    もし 受注を登録する\n",
+        "tests/steps/test_a.py": "from pytest_bdd import scenarios, when\nscenarios('main/a.feature')\n@when('受注を登録する')\ndef _():\n    pass\n",
+        "pyproject.toml": "[tool.pytest.ini_options]\nbdd_features_base_dir = 'specs/features'\n"}),
+])
+def test_契約のテストの飛ばしと除外は_U4(tmp_path, name, files):
+    assert u4(project(tmp_path, files)), name
+
+
+def test_ステップのシナリオが通れば_U4_は出ない(tmp_path):
+    files = {
+        "specs/features/main/a.feature": "# language: ja\n機能: 受注\n  シナリオ: 登録\n    もし 受注を登録する\n",
+        "tests/steps/test_a.py": "from pytest_bdd import scenarios, when\nscenarios('main/a.feature')\n@when('受注を登録する')\ndef _():\n    pass\n",
+        "pyproject.toml": "[tool.pytest.ini_options]\nbdd_features_base_dir = 'specs/features'\n"}
+    assert u4(project(tmp_path, files)) == []
+
+
+def loop_project(tmp_path, files):
+    root = project(tmp_path, files)
+    for d in ("tools", "templates"):
+        shutil.copytree(ROOT / d, root / d, ignore=shutil.ignore_patterns("__pycache__"))
+    return root
+
+
+def test_ループの_Stop_は_skip_した契約のテストで終わらせない(tmp_path):
+    root = loop_project(tmp_path, {"tests/unit/test_a.py": "import pytest\n@pytest.mark.skip\ndef test_UT_001_x():\n    assert False\n"})
+    out = hook("stop_check.py", {}, root, {"GROWTHNOW_LOOP": "1"})
+    assert out.get("decision") == "block"
+    assert "U4" in out["reason"]
+
+
+def test_ループの_Stop_は確定していない契約のテストで終わらせない(tmp_path):
+    root = loop_project(tmp_path, {"tests/unit/test_a.py": PASSING})
+    out = hook("stop_check.py", {}, root, {"GROWTHNOW_LOOP": "1"})
+    assert out.get("decision") == "block"
+    assert "確定" in out["reason"]
+    lock(root, "order")
+    assert hook("stop_check.py", {}, root, {"GROWTHNOW_LOOP": "1"}) == {}
+
+
+# ── 道具 tools/test_lock.py ──
+
+def tool(root, *args):
+    return subprocess.run([sys.executable, str(ROOT / "tools/test_lock.py"), "--root", str(root), *args],
+                          capture_output=True, text=True)
+
+
+def lock(root, feature, ok=True):
+    p = tool(root, "lock", "--feature", feature)
+    assert (p.returncode == 0) is ok, p.stdout + p.stderr
+    return p
+
+
+def read(root, feature):
+    return json.loads((root / LOCKS / f"{feature}.json").read_text(encoding="utf-8"))
+
+
+def lock_codes(root, level):
+    rep = spec_check.run(root, None, True)
+    return sorted({i["code"] for i in rep.items if i["level"] == level and i["code"] in ("U5", "U6")})
+
+
+def test_確定は_feature_ごとで_前の_feature_のファイルは変えない(tmp_path):
+    put(tmp_path, "tests/unit/test_a.py", PASSING)
+    put(tmp_path, "tests/steps/conftest.py", "")
+    put(tmp_path, "tests/unit/internal/test_i.py", PASSING)
+    put(tmp_path, "tests/unit/__pycache__/x.pyc", "")
+    put(tmp_path, "tests/steps/.gitkeep")                        # ひな形の空のディレクトリの印は数えない
+    lock(tmp_path, "order")
+    assert sorted(read(tmp_path, "order")["files"]) == ["tests/steps/conftest.py", "tests/unit/test_a.py"]
+    put(tmp_path, "tests/unit/test_b.py", PASSING)
+    lock(tmp_path, "sales")
+    assert sorted(read(tmp_path, "sales")["files"]) == ["tests/unit/test_b.py"]
+    put(tmp_path, "tests/unit/test_c.py", PASSING)            # 続きの回で足したテスト
+    lock(tmp_path, "sales")
+    assert sorted(read(tmp_path, "sales")["files"]) == ["tests/unit/test_b.py", "tests/unit/test_c.py"]
+
+
+def test_確定したテストの書き換えは道具でも確定し直せず_検査が落ちる(tmp_path):
+    root = project(tmp_path, {"tests/unit/test_a.py": PASSING})
+    lock(root, "order")
+    assert lock_codes(root, "error") == [] and lock_codes(root, "warn") == []
+    before = read(root, "order")["files"]
+    put(root, "tests/unit/test_a.py", PASSING.replace("1 == 1", "True"))
+    assert "U5" in lock_codes(root, "error")
+    lock(root, "order", ok=False)
+    assert read(root, "order")["files"] == before
+    assert tool(root, "check").returncode == 1
+    (root / "tests/unit/test_a.py").unlink()
+    assert "U5" in lock_codes(root, "error")
+
+
+def test_改行の違いだけでは食い違いにしない(tmp_path):
+    p = put(tmp_path, "tests/unit/test_a.py", PASSING)
+    lock(tmp_path, "order")
+    p.write_bytes(PASSING.replace("\n", "\r\n").encode())
+    assert tool(tmp_path, "check").returncode == 0
+
+
+def test_確定していないテストは_U6_の警告(tmp_path):
+    root = project(tmp_path, {"tests/unit/test_a.py": PASSING})
+    put(root, ".claude/state/tests-locked")
+    assert lock_codes(root, "warn") == ["U6"]
+    assert tool(root, "check").returncode == 0
+    assert tool(root, "check", "--require-all").returncode == 1
+
+
+def test_解くのは凍結した仕様の版が変わったときだけ(tmp_path):
+    def git(*a):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.com", *a],
+                       check=True, capture_output=True)
+
+    git("init", "-q")
+    put(tmp_path, "specs/unit/a.yaml", "items: []\n")
+    put(tmp_path, "tests/unit/test_a.py", PASSING)
+    git("add", "-A")
+    git("commit", "-qm", "1")
+    git("tag", "spec/v1")
+    lock(tmp_path, "order")
+    assert read(tmp_path, "order")["spec"] == "spec/v1"
+    assert tool(tmp_path, "unlock", "--feature", "order").returncode == 1        # 版が同じ
+    put(tmp_path, "README.md", "x")
+    git("add", "-A")
+    git("commit", "-qm", "2")
+    git("tag", "spec/v2")
+    assert tool(tmp_path, "unlock", "--feature", "order").returncode == 1        # specs/ に差が無い
+    put(tmp_path, "specs/unit/a.yaml", "items: [1]\n")
+    git("add", "-A")
+    git("commit", "-qm", "3")
+    git("tag", "spec/v10")
+    p = tool(tmp_path, "unlock", "--feature", "order")
+    assert p.returncode == 0, p.stderr
+    assert read(tmp_path, "order")["unlocked"]["spec"] == "spec/v10"
+    assert tool(tmp_path, "check").returncode == 1                                # 解いたまま終われない
+    put(tmp_path, "tests/unit/test_a.py", PASSING.replace("1 == 1", "2 == 2"))
+    lock(tmp_path, "order")
+    d = read(tmp_path, "order")
+    assert d["spec"] == "spec/v10" and d["unlocked"] is None
+    assert tool(tmp_path, "check").returncode == 0

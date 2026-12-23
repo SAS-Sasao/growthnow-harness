@@ -5,7 +5,7 @@ import pathlib
 import re
 import shlex
 
-from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, who
+from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, test_locks, who
 from _lead_bash import UNREADABLE, Git, gh_reason, main_git, move, run_targets, signal_reason, tool_outputs, unwrap
 
 inp = read_input()
@@ -284,6 +284,32 @@ if guarded and any(re.match(r"(specs|tests/golden)/", t) for t in targets):
     deny(f"{agent} は仕様書・golden master を Bash でも書き換えられない")
 if agent == "implementer" and any(re.match(r"tests/(steps|unit)/", t) and not t.startswith("tests/unit/internal/") for t in targets):
     deny("implementer はテストを書き換えられない")
+if bad := [t for t in targets if pathlib.PurePosixPath(t).name in pol["test_config"].get(agent, [])]:
+    deny(f"{agent} は pytest の集め方・飛ばし方を変えるファイル（{', '.join(bad)}）を Bash でも書けない")
+
+
+def covers(target: str, path: str) -> bool:
+    """target を書く・消すと path が変わるか（target が path か、その上のディレクトリ）。"""
+    return path == target or path.startswith(target.rstrip("/") + "/")
+
+
+# テストの確定の一覧は tools/test_lock.py だけが書く
+if agent in pol["agents"] or agent in ("loop-main", "lead"):
+    locks = test_locks().LOCKS
+    if any(t == locks or t.startswith(locks + "/") for t in targets) or (
+            re.search(r"(^|[\s;&|])(rm|mv)\s", cmd) and any(covers(t, locks) for t in targets)):
+        deny(f"{locks}/（テストの確定の一覧）は tools/test_lock.py だけが書く")
+if agent in pol["agents"] and re.search(r"\btest_lock\b[^;&|\n]*\s(lock|unlock)(\s|$)", cmd):
+    deny(f"{agent} はテストの確定・解除をしない（統括が行う）")
+if agent == "test-writer" and targets:
+    try:
+        held = test_locks().locked(root(inp))
+    except ValueError as e:
+        deny(f"テストの確定の一覧が読めないので、test-writer は書かない（{e}）")
+    moved = [rel(w, root(inp)) for part in re.split(r"[;&|]+", cmd) if re.match(r"\s*(git\s+)?mv\s", part)
+             for w in part.split()[1:] if w != "mv" and not w.startswith("-")]       # mv は動かす元も変わる
+    if hit := sorted(f for f in held if any(covers(t, f) for t in targets + [m for m in moved if m])):
+        deny(f"テストの期待値は確定している。{', '.join(hit[:3])} を Bash でも変えられない（loop:blocked）")
 # 担当は Bash でも、書いてよい場所（policy.json）と一時のファイルの置き場所（.claude/state/tmp/）にしか書かない
 if agent in pol["agents"] and targets:
     allowed = list(pol["agents"][agent]) + [".claude/state/tmp/*"]

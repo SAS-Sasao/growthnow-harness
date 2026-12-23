@@ -129,6 +129,7 @@ levels:
   # ── テスト ──
   G3: {level: 高, from: spec, what: 要件に受け入れのシナリオが無い, why: 作ったものが要件に合うかを確かめられない}
   G4: {level: 低, from: spec, what: 1 つのシナリオに「もし」が 2 つ以上, why: シナリオの書き方の揃い}
+  U6: {level: 中, from: file, what: 確定の一覧に無い契約のテストがある, why: 一覧に無いテストは後から書き換えられても検査で分からない}
   U1: {level: 高, from: spec, what: 単体テストのパターンの不足, why: 決定表・状態・しきい値の片側を作り間違えても見つからない}
   TC1: {level: 高, from: spec, what: 部品を確かめるテストの段の抜け, why: 確かめずに出す部品が残る}
   TC2: {level: 高, from: spec, what: 異常系・境界値・エラーのテストの抜け, why: 異常のときの作り間違いが見つからない}

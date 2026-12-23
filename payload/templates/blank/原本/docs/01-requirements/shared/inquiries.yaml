@@ -19,3 +19,5 @@ items:
     answered_on: ''
     by: ''
   reflected_to: []   # 反映した要件の ID
+  scope_change: false   # 任意。回答で範囲か費用が変わるなら true（tools/change_log.py draft が変更管理台帳の起票の案を出す）
+  cr: ''   # 任意。起こした変更の番号（CR-NNN。draft --apply が書く）

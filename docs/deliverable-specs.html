@@ -197,6 +197,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-PJ-計画書-DOC-P01">PJ 計画書（DOC-P01）</a></li>
 <li><a href="#s-WBS-DOC-P02-の-Excel">WBS（DOC-P02 の Excel）</a></li>
 <li><a href="#s-レビュー指摘表-DOC-P15-の-Excel-の台帳">レビュー指摘表（DOC-P15 の Excel の台帳）</a></li>
+<li><a href="#s-変更管理台帳-DOC-P18-の-Excel">変更管理台帳（DOC-P18 の Excel）</a></li>
 <li><a href="#s-全体テスト計画書-総合テスト観点表-DOC-T01-DOC-T02">全体テスト計画書・総合テスト観点表（DOC-T01・DOC-T02）</a></li>
 <li><a href="#s-移行計画書-DOC-P03">移行計画書（DOC-P03）</a></li>
 <li><a href="#s-移行の設計の文書-設計チームが作る">移行の設計の文書（設計チームが作る）</a></li>
@@ -1093,6 +1094,44 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <p>作り込み工程・仕組みで止められたか・再発防止の行き先は客先の台帳に出さず、社内の記録（<code>docs/00-project/review-analysis.yaml</code>）に持つ。前の形の台帳（2026-12-21 の形・19 列の形）も見出しの名前で読み、無い欄は「分からない」と数えて「前の形」と知らせる。</p>
+<h2 id="s-変更管理台帳-DOC-P18-の-Excel">変更管理台帳（DOC-P18 の Excel）</h2>
+<p>合意した後に範囲・日程・費用を変える依頼を 1 件ずつ残す台帳である。原本は <code class="nw">docs/00-project/changes.yaml</code>。台帳で決めることは、承認するか・誰がどの会議体で決めたか・追加の費用になるか・どの版で直したかである。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>シート</td>
+<td><div class="cw xl">変更の一覧（1 行 1 件）・判断ごとのまとめ（件数・工数・追加費用の件数）</div></td>
+</tr>
+<tr>
+<td>欄</td>
+<td><div class="cw xl">番号（CR-NNN）・起票日・依頼元・件名と内容・理由・種類（追加・変更・削除）・影響（要件・成果物・工数・日程・費用）・判断（承認・却下・保留）・判断者・判断日・会議体・契約の扱い（範囲内・追加費用）・反映した版・起票の元</div></td>
+</tr>
+<tr>
+<td>起票の元</td>
+<td><div class="cw xl">レビュー指摘表の区分「要望」と、回答で範囲か費用が変わる問合せから、<code>tools/change_log.py draft --apply</code> が案を足す。影響と判断は人が書く</div></td>
+</tr>
+<tr>
+<td>確認</td>
+<td><div class="cw xl"><code class="nw">tools/change_log.py check</code>（記入の欠け・一覧に無い値・判断の記録の欠け・14 日を超える判断の前・起票の漏れ）</div></td>
+</tr>
+<tr>
+<td>PJ 計画書の節</td>
+<td><div class="cw xl">第 4 部「変更管理」の節に、台帳・依頼から反映までの流れの図と表・判断者と会議体・契約の扱いを出す。案件で変えるときは <code class="nw">plan.yaml</code> の <code class="nw">management.issue_change</code> に書く</div></td>
+</tr>
+<tr>
+<td>形</td>
+<td><div class="cw xl"><code class="nw">schemas.md</code> の「changes.yaml」</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-全体テスト計画書-総合テスト観点表-DOC-T01-DOC-T02">全体テスト計画書・総合テスト観点表（DOC-T01・DOC-T02）</h2>
 <p>全体テスト計画書・総合テストの観点表・移行計画書は要件定義チームが作る。</p>
 <div class="tbl stack">

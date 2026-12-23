@@ -298,8 +298,9 @@ slides:
 
   - type: manage
     part: issue_change
-    title: "変更管理: 変更の依頼は {n} 段で判断し、変更管理台帳に残す"
+    title: "変更管理: 一覧は変更管理台帳（Excel）。依頼から反映までの流れ・判断者・契約の扱い"
     source: docs/01-requirements/04-plan/plan.yaml
+    figure: change_flow
     detail: DOC-P01 第 4 部（PJ の運営）
     source_label: plan.yaml の management
     covers: ["PM:M.6", "PM:M.6.*"]

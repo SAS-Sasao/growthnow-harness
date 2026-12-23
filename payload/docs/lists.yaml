@@ -35,6 +35,9 @@ lists:
   tailoring_show: {label: 顧客提示, values: [顧客提示, 内部管理]}
   tailoring_pages: {label: Pages に出す, values: [出す, 出さない]}
   review_status: {label: レビュー指摘の状態, values: [未着手, 対応中, 回答済, 確認待ち, 再指摘, 完了, 対応しない]}   # レビュー指摘表の選ぶ値は道具（tools/review_sheet.py の FIXED_LISTS）が決める。集計と判定がこの値に依るため
+  change_kind: {label: 変更の種類, values: [追加, 変更, 削除]}   # 変更管理台帳（tools/change_log.py）
+  change_decision: {label: 変更の判断, values: [承認, 却下, 保留]}
+  change_contract: {label: 契約の扱い, values: [範囲内, 追加費用]}
   # 前の形のレビュー指摘表（2026-12-20 の 19 列）の確認だけに使う。2026-12-21 のオーナー指摘で台帳の列から外した
   review_kind: {label: 指摘ステータス（指摘の区分）, values: [修正依頼, 質問, 要望, 確認]}
   review_spread: {label: 横展開の有無, values: [有, 無]}

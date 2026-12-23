@@ -77,7 +77,7 @@ TITLES = {
     "plan.yaml": "PJ 計画", "risks.yaml": "課題・リスク管理表", "estimate.yaml": "見積もり", "functions.yaml": "機能一覧",
     "screens.yaml": "画面一覧", "batches.yaml": "バッチ一覧", "reports.yaml": "帳票一覧", "interfaces.yaml": "外部 IF 一覧",
     "crud.yaml": "CRUD マトリックス", "modules.yaml": "モジュール構成", "decisions.yaml": "決定の記録",
-    "phases.yaml": "フェーズ完了台帳", "migration-runbook.yaml": "移行手順書",
+    "phases.yaml": "フェーズ完了台帳", "migration-runbook.yaml": "移行手順書", "changes.yaml": "変更管理台帳",
 }
 render_forms.YAML_TITLES.update(TITLES)   # 文の中の「…yaml」を文書の中の名前に置き換える（人が読む面に YAML を出さない）
 # 項目名の日本語の見出し（無いものはキーのまま出す）
@@ -91,7 +91,7 @@ LABELS = {
     "target": "目標値", "measure": "測り方", "layer": "層", "choice": "選んだもの", "rejected": "捨てた案",
     "candidates": "候補", "question": "問い", "proposal": "推す案", "blocks": "止まるもの", "stage": "段",
     "due": "期限", "status": "状態", "answer": "回答", "reflected_to": "反映先", "term": "用語",
-    "needed_by": "回答の要る時期", "answer_by": "回答する側",
+    "needed_by": "回答の要る時期", "answer_by": "回答する側", "scope_change": "範囲か費用が変わる", "cr": "変更管理の番号",
     "definition": "定義", "avoid": "避ける言い方", "customer_terms": "発注元の言い方", "maps_to": "対応するもの",
     "role": "役割", "inquiry": "問合せ", "decided_by": "決定", "decision": "決めたこと", "decided_on": "決めた日",
     "basis": "根拠", "affects": "影響する ID", "supersedes": "置き換えた決定", "owner": "担当", "response": "対応",
@@ -2721,6 +2721,14 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             name = f"{stem}.xlsx"
             pdata = {pathlib.PurePosixPath(r).stem: srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}
             w = phase_close.build(pdata, d, out / name, today, ver, project.get("name", ""))
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "changes":   # 変更管理台帳（tools/change_log.py）
+            import change_log
+            name = f"{stem}.xlsx"
+            cdata = {pathlib.PurePosixPath(r).stem: srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}
+            w = change_log.build(cdata, d, out / name, today, ver, project.get("name", ""), root=root)
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)

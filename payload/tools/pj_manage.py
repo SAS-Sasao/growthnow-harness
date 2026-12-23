@@ -72,10 +72,14 @@ SECTIONS: list[dict] = [
                 ("_scope", "保守の範囲と対象外", [("_kind", "区分"), ("_text", "内容")]),
                 ("handover", "引き継ぎ", [("what", "何を"), ("from", "誰から"), ("to", "誰へ"), ("when", "いつ")])]},
     {"key": "issue_change", "title": "変更管理",   # 課題の管理は第 2 部「課題とリスク」の課題管理へ移した（オーナー指摘 98。2026-12-20）
-     "read": "範囲・日程・費用を変える依頼をどう判断して記録するかを決める。変更は全件を変更管理台帳に残す。課題の管理は「課題とリスク」の章",
-     "texts": [("policy", None)],
-     "tables": [("flow", "変更の流れ", [("step", "段"), ("who", "誰が"), ("what", "すること"), ("within", "期限")]),
-                ("_ledger", "変更管理台帳", [("_item", "項目"), ("_text", "内容")])]},
+     "read": "範囲・日程・費用を変える依頼を、どの台帳に起こし、誰がどの会議体で判断し、契約でどう扱うかを決める。"
+             "個々の変更はこの計画書に載せず、変更管理台帳で管理する。図は依頼から反映までの流れ。課題の管理は「課題とリスク」の章",
+     "texts": [("policy", None), ("review", "見直し")],
+     "tables": [("_mledger", "台帳", [("_item", "項目"), ("_text", "内容")]),
+                ("flow", "依頼から反映まで", [("_no", "順"), ("step", "段"), ("who", "誰が"), ("what", "すること"), ("place", "連携の場"), ("within", "期限")]),
+                ("deciders", "判断者と会議体", [("size", "変更の大きさ"), ("who", "判断する人"), ("meeting", "会議体")]),
+                ("contract", "契約の扱い", [("case", "場合"), ("handling", "扱い")])],
+     "figure": "change_flow"},
     {"key": "communication", "title": "コミュニケーション",
      "read": "会議体の外で、何を誰へどの手段で伝えるかを決める。決める場は会議体（体制と会議体の章）で、ここは連絡と報告の道筋",
      "texts": [("policy", None)],
@@ -131,6 +135,7 @@ GROUPS = {None: [s["key"] for s in SECTIONS if not s.get("group")], "issue_risk"
 
 # 台帳の既定。名前と文書は管理簿の Excel（デジタル庁の様式。DOC-P12-DS・DOC-P13-DS）。状態は台帳の対応状況の選択肢（docs/lists.yaml の risk_status）
 LEDGERS = {"issues": ("課題管理簿（Excel）", "DOC-P12-DS"), "risks": ("リスク管理簿（Excel）", "DOC-P13-DS"),
+           "issue_change": ("変更管理台帳（Excel）", "DOC-P18"),
            "findings": ("レビュー指摘表（Excel）", "DOC-P15")}
 STATES = ("未着手", "対応中", "完了", "取り下げ")
 # レビュー指摘表の状態（tools/review_sheet.py の STATUSES と同じ。閉じた状態は 完了・対応しない）
@@ -160,6 +165,36 @@ def mgmt_default(skey: str, plan: dict) -> dict:
     ledger = {"name": name, "doc": doc, "where": where, "owner": "開発側の PM",
               "customer": "発注元からの起票の受け付け・状況の共有・完了の確認は、この台帳で行う",
               "states": "・".join(STATES)}
+    if skey == "issue_change":
+        return {
+            "policy": "合意した範囲・日程・費用を変える依頼は、全件を変更管理台帳に番号（CR）で起こし、影響を調べてから判断する。"
+                      "承認の前には手を付けない",
+            "review": f"{reg}で、判断の前と反映の前の変更を毎回見る。工数・日程・費用が変わる変更は{steer}で判断する",
+            "ledger": {**ledger, "states": "判断の欄で表す（空きは判断の前・承認・却下・保留）。承認した変更は、反映した版を書いて終える",
+                       "columns": ["番号", "起票日", "依頼元", "件名と内容", "理由", "種類（追加・変更・削除）", "影響（要件・成果物・工数・日程・費用）",
+                                   "判断・判断者・判断日・会議体", "契約の扱い（範囲内・追加費用）", "反映した版", "起票の元"],
+                       "customer": "依頼の受け付け・影響の説明・判断の記録は、この台帳で発注元と共有する",
+                       "intake": "レビュー指摘表の区分「要望」と、回答で範囲か費用が変わる問合せから、ハーネスが起票の案を出す"},
+            "flow": [
+                {"step": "起票", "who": "依頼を受けた人（開発側）", "what": "依頼の中身と理由を台帳に起こす（指摘や問合せから来たときは元を書く）",
+                 "place": "台帳", "within": "受けた日のうち"},
+                {"step": "影響の調査", "who": "開発側の PM と担当", "what": "影響する要件と成果物、工数、日程、費用を調べて台帳に書く",
+                 "place": reg, "within": "起票から 1 週間"},
+                {"step": "判断", "who": "判断者（下の表）", "what": "承認・却下・保留を決め、判断者・判断日・会議体・契約の扱いを書く",
+                 "place": steer, "within": "影響の調査の後の最初の会議"},
+                {"step": "反映", "who": "開発側の担当", "what": "承認した変更の要件と成果物を直し、WBS と見積もりを直す", "place": reg, "within": "合意した日まで"},
+                {"step": "完了", "who": "開発側の PM", "what": "直した成果物のレビューが終わったら、反映した版を書く", "place": "台帳", "within": "—"},
+            ],
+            "deciders": [
+                {"size": "工数・日程・費用が変わらない", "who": "開発側の PM と発注の窓口", "meeting": reg},
+                {"size": "工数・日程・費用のどれかが変わる", "who": "発注元の PM と開発側の PM", "meeting": steer},
+            ],
+            "contract": [
+                {"case": "合意した範囲の中（誤りの直し・解釈の明確化）", "handling": "範囲内。追加の費用なし"},
+                {"case": "範囲の追加・変更で工数が増える", "handling": "追加費用。見積もりを出し、合意してから手を付ける"},
+                {"case": "範囲の削除・差し替え", "handling": "減る工数と増える工数を示し、相殺するかを協議する"},
+            ],
+        }
     if skey == "findings":
         return {
             "policy": f"レビューの指摘は、成果物ごとの{name}で 1 行 1 指摘で管理する。誰がいつ何時間レビューしたかは台帳の「レビューの記録」に書く。"
@@ -259,6 +294,8 @@ def mgmt_conf(skey: str, plan: dict) -> dict:
     out = {**base, **{k: v for k, v in sec.items() if not empty(v)}}
     if isinstance(sec.get("ledger"), dict):
         out["ledger"] = {**base["ledger"], **{k: v for k, v in sec["ledger"].items() if not empty(v)}}
+    elif _s(sec.get("ledger")):   # 前の書き方（台帳の説明を 1 つの文で）は補足の行にする
+        out["ledger"] = {**base["ledger"], "note": sec["ledger"]}
     return out
 TITLES = {s["key"]: s["title"] for s in SECTIONS}
 
@@ -423,18 +460,6 @@ def _derived_rows(key: str, sec: dict, plan: dict) -> list[dict]:
         ins = [_s(x) for x in sec.get("in_scope") or [] if _s(x)]
         outs = [_s(x) for x in sec.get("out_of_scope") or [] if _s(x)]
         return ([{"_kind": "保守の範囲", "_text": ins}] if ins else []) + ([{"_kind": "対象外", "_text": outs}] if outs else [])
-    if key == "_ledger":
-        lg = sec.get("ledger")
-        if isinstance(lg, str):
-            return [{"_item": "台帳", "_text": lg}] if _s(lg) else []
-        if not isinstance(lg, dict):
-            return []
-        out = []
-        for k, lab in (("name", "名前"), ("where", "置き場所"), ("owner", "持ち主"), ("columns", "記録する項目"), ("approve", "承認する場")):
-            v = lg.get(k)
-            if not empty(v):
-                out.append({"_item": lab, "_text": "・".join(_s(x) for x in v) if isinstance(v, list) else v})
-        return out
     if key in ("_categories", "_severities"):   # 指摘の区分と重要度の定義（レビュー指摘表と同じもの）
         import review_sheet as RS
         if key == "_categories":
@@ -456,7 +481,7 @@ def _derived_rows(key: str, sec: dict, plan: dict) -> list[dict]:
         out = []
         for k, lab, v in (("name", "台帳", None), ("doc", "成果物", None), ("where", "置き場所", None), ("owner", "管理する人", None),
                           ("header", "ヘッダの欄（表の上）", None), ("columns", "記載する項目", None), ("sides", "書く側の色", None),
-                          ("states", "状態", None), ("customer", "発注元とのやり取り", None),
+                          ("states", "状態", None), ("approve", "承認する場", None), ("note", "補足", None), ("customer", "発注元とのやり取り", None),
                           ("intake", "リポジトリと取り込み", None)):
             v = v if v is not None else lg.get(k)
             if not empty(v):

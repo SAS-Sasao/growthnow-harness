@@ -1234,6 +1234,21 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="確かめたこと・足りないこと"><div class="cw">台帳の数式（役割・ヘッダの工数・集計）とプルダウンは、本物の Excel では確かめていない</div></td>
 <td data-label="未確認・案"><div class="cw">LibreOffice の画像だけで見た</div></td>
 </tr>
+<tr>
+<td data-label="番号">235</td>
+<td data-label="確かめたこと・足りないこと"><div class="cw">変更管理台帳の影響（工数・日程・費用）は人が調べて書く。要件 ID から影響する成果物を自動で引く道は無い</div></td>
+<td data-label="未確認・案"><div class="cw">案: <code class="nw">design_trace</code> の対応で影響する成果物の候補を <code class="nw">change_log.py draft</code> が入れる</div></td>
+</tr>
+<tr>
+<td data-label="番号">236</td>
+<td data-label="確かめたこと・足りないこと"><div class="cw">変更の承認の後、WBS・見積もり・要件の直しが済んだかは台帳の「反映した版」だけで見る</div></td>
+<td data-label="未確認・案"><div class="cw">案: 承認して反映した版が空きのフェーズは締め（<code class="nw">phase_close</code>）の条件で止める</div></td>
+</tr>
+<tr>
+<td data-label="番号">237</td>
+<td data-label="確かめたこと・足りないこと"><div class="cw">変更管理台帳は客先の Excel を取り込む道が無い（正は原本の YAML）</div></td>
+<td data-label="未確認・案"><div class="cw">客先が直接書く運用にするかはオーナーに聞く</div></td>
+</tr>
 </tbody>
 </table>
 </div>

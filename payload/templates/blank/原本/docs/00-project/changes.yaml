@@ -1,0 +1,29 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 変更管理台帳   # 件名
+  renders_to:
+  - doc: DOC-P18
+    part: '1'
+items:
+- id: CR-001
+  raised_on: YYYY-MM-DD   # 起票日
+  requested_by: SH-01   # 依頼元（SH の ID か言葉）
+  title: ここに題名を書く
+  content: ''   # 依頼の内容
+  reason: ''   # 変える理由
+  kind: 追加   # 追加 / 変更 / 削除
+  impact:
+    requirements:
+    - FN-001
+    documents:
+    - DOC-R01
+    effort_days: 0
+    schedule: ここに日程を書く
+    cost: ここにコストの方針を書く
+  decision: ''   # 承認 / 却下 / 保留（空きは判断の前）
+  decided_by: ''   # 判断者
+  decided_on: ''   # 判断日
+  meeting: ''   # 会議体
+  contract: ''   # 範囲内 / 追加費用
+  fixed_version: ''   # 反映した版（承認した変更だけ）
+  source: ''   # 起票の元（指摘表の指摘・問合せ）

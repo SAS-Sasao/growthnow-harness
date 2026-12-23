@@ -118,7 +118,7 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml]
+    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml, legacy-coverage.yaml]
     01-requests: [requests.yaml, scope.yaml]
@@ -524,6 +524,7 @@ documents:
         figures:   # inline: 節の中（エスカレーション・文書管理・客先レビューの指摘の節）に描く
           - {kind: escalation, inline: true, purpose: "誰から誰へ、どの基準で、どれだけの時間のうちに上げるか", detail: "エスカレーションの上げる段の表"}
           - {kind: doc_review, inline: true, purpose: "文書がどのフォルダを通ってレビューを終えるか", detail: "文書管理のレビューの流れの表"}
+          - {kind: change_flow, inline: true, purpose: "範囲・日程・費用を変える依頼を起票してから反映するまでの流れと、段ごとの連携の場", detail: "変更管理の依頼から反映までの表と、変更管理台帳 DOC-P18"}
           - {kind: review_flow, inline: true, purpose: "客先の指摘を起票してから閉じるまでの流れと、段ごとの連携の場", detail: "客先レビューの指摘の起票から完了までの表と、レビュー指摘表 DOC-P15"}
 
   - id: DOC-P90
@@ -2024,6 +2025,30 @@ documents:
       source_note: "本表は、独立行政法人情報処理推進機構（IPA）「非機能要求グレード 2018 活用シート」（https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/hikinou/ent03-b.html ）を改変したものである。改変: xls を xlsx に変換し、本案件の選択レベルの列と、グレードに対応していない NF のシートを足した。使用条件は「表紙・使用条件」のシートのとおり（原本の使用条件を添付している）。本表についての問い合わせは IPA ではなく、本リポジトリの管理者へ。"
     parts:
       - {part: "1", name: 非機能要件, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml]}
+
+  - id: DOC-P18
+    name: 変更管理台帳
+    summary: "範囲・日程・費用を変える依頼 1 件ずつの、依頼の中身・影響・判断（判断者・判断日・会議体）・契約の扱い・反映した版"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "合意した後の変更の依頼を漏れなく残し、影響を調べてから誰がどの会議体で判断したか、追加の費用になるかを後から確かめるための台帳である。"
+    readers:
+      - {who: 発注元の PM, why: 変更の影響と費用を確かめて、承認・却下・保留を判断する}
+      - {who: 開発側の PM とチーム, why: 承認した変更だけに手を付け、反映した版を追う}
+    phase: 横断
+    file_name: 変更管理台帳
+    stage: 要件定義
+    wbs_phase: PJ管理
+    formats: [xlsx]
+    template: 自前の様式（1 行 1 件の台帳と、判断ごとのまとめ）
+    xlsx: changes   # tools/change_log.py
+    review: false   # 台帳（判断を書き込む）で、客先のレビュー指摘表（DOC-P15）は作らない
+    parts:
+      - part: "1"
+        name: 変更の一覧
+        lead: "範囲・日程・費用を変える依頼ごとに、依頼の中身、影響、判断と契約の扱い、反映した版を示す。"
+        expects: [docs/00-project/changes.yaml]
+        keys: [items]
+        figures: []
+        no_figure: "1 行 1 件の台帳。依頼から反映までの流れの図は PJ 計画書（DOC-P01）の第 4 部の変更管理にある"
 
   - id: DOC-P16
     name: フェーズ完了台帳

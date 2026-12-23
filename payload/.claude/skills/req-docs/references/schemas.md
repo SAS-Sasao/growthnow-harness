@@ -257,7 +257,35 @@ items:
     status: 下書き                   # 下書き / 送付済 / 回答済 / 反映済 / 仮置き
     answer: {source: "", text: "", answered_on: "", by: ""}   # by: 回答者（SH の ID か言葉）。問合せ一覧の Excel の回答日・回答者の列。客先が Excel に書いて返したものは /doc-import（tools/intake.py）が戻す
     reflected_to: []                 # 反映した要件の ID
+    scope_change: false              # 任意。回答で範囲か費用が変わるなら true（tools/change_log.py draft が変更管理台帳の起票の案を出す）
+    cr: ""                           # 任意。起こした変更の番号（CR-NNN。draft --apply が書く）
 ```
+
+## changes.yaml（変更管理台帳。`docs/00-project/`。DOC-P18。2026-12-24）
+
+合意した後に範囲・日程・費用を変える依頼を 1 件ずつ残す。`tools/change_log.py draft --apply` がレビュー指摘表の「要望」と、`scope_change: true` の問合せから起票の案を足す。判断は人が書く。
+
+```yaml
+meta: {title: 変更管理台帳, renders_to: [{doc: DOC-P18, part: "1"}]}
+items:
+  - id: CR-001
+    raised_on: YYYY-MM-DD            # 起票日
+    requested_by: SH-06              # 依頼元（SH の ID か言葉）
+    title: 返品の受付を画面から行う     # 件名
+    content: ""                      # 依頼の内容
+    reason: ""                       # 変える理由
+    kind: 追加                        # 追加 / 変更 / 削除
+    impact: {requirements: [FN-003], documents: [DOC-R01], effort_days: 3, schedule: 結合テストが 1 週遅れる, cost: 追加の見積もりが要る}
+    decision: ""                     # 承認 / 却下 / 保留（空きは判断の前）
+    decided_by: ""                   # 判断者
+    decided_on: ""                   # 判断日
+    meeting: ""                      # 会議体
+    contract: ""                     # 範囲内 / 追加費用
+    fixed_version: ""                # 反映した版（承認した変更だけ）
+    source: ""                       # 起票の元（指摘表の指摘・問合せ）
+```
+
+確認（`tools/change_log.py check`）: CH1 番号・起票日・依頼元・件名・種類の欠け（理由の欠けは警告）・CH2 番号の形と重なり・CH3 一覧に無い値と日付でない値・CH4 判断の記録（判断者・判断日・会議体。承認は影響と契約の扱いも）の欠け・CH5 起票から 14 日たつのに判断が無い・CH6 承認していないのに反映した版がある・CH7 指摘表の要望と範囲を変える問合せの起票の漏れ。
 
 ## business-requirements.yaml（業務要件）
 
@@ -1301,10 +1329,12 @@ management:
     in_scope: [障害の対応]           # 保守の範囲
     out_of_scope: [機能の追加]       # 対象外
     handover: [{what: 運用の手順書, from: 設計のチーム, to: 保守の担当, when: 稼働の 1 か月前}]
-  issue_change:                      # 変更管理（上の change_control の文もこの節に出す。課題の管理は下の issues）
+  issue_change:                      # 変更管理（第 4 部。図: 起票 → 影響の調査 → 判断 → 反映 → 完了。書かない項目は既定。上の change_control の文もこの節に出す）
     policy: ""
-    flow: [{step: 依頼, who: 依頼する人, what: 変更管理台帳に起こす, within: ""}]
-    ledger: {name: 変更管理台帳, where: SharePoint, owner: [SH-03], columns: [番号, 内容, 影響, 判断], approve: ステアリング会議}   # 文字だけでもよい
+    flow: [{step: 起票, who: 依頼を受けた人, what: 変更管理台帳に起こす, place: 台帳, within: 受けた日のうち}]
+    ledger: {name: 変更管理台帳（Excel）, where: SharePoint, owner: 開発側の PM, columns: [番号, 内容, 影響, 判断], approve: ステアリング会議}   # 文字だけでもよい
+    deciders: [{size: 工数・日程・費用が変わる, who: 発注元の PM と開発側の PM, meeting: ステアリング会議}]   # 判断者と会議体
+    contract: [{case: 範囲の追加・変更で工数が増える, handling: 追加費用。見積もりを出して合意してから手を付ける}]   # 契約の扱い
   communication:                     # コミュニケーション（会議体の外の連絡と報告。決める場は meetings）
     policy: ""
     channels: [{what: 週次の進み具合, means: メール, to: [SH-06], when: 毎週金曜}]

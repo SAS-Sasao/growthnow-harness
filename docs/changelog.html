@@ -234,6 +234,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>手で直した文書（<code class="nw">doc_import.py</code>）と議事録・問合せの回答（<code class="nw">intake.py</code>）の <code class="nw">--apply</code> は、文書を作った時・案を作った時の原本が今と違う、または記録が無い・読めないときに、何も書かずに止まる。上書きは人が <code class="nw">--accept-changed-base</code> を付けたときだけで、記録に残る（backlog 185）。この版より前に作った Excel・HTML・Word には記録が無いので、作り直してから直す</li>
 <li>WBS の雛形の見本（<code class="nw">DOC-P02_WBS.xlsx</code>）が取込の基準の値の無い古い形のままだったので作り直した。置いてある見本が今の道具と合っているかを CI で確かめる（backlog 185）</li>
+<li>配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">

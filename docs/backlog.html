@@ -440,7 +440,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">153</td>
 <td data-label="内容"><div class="cw xl">部分の凍結（<code class="nw">spec-release</code> の features）でも、承認の検査が全体にかかる</div></td>
-<td data-label="状態"><div class="cw">未着手（下の 153 の節）</div></td>
+<td data-label="状態"><div class="cw">済み（0.7.10。下の 153 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">154</td>
@@ -465,7 +465,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">158</td>
 <td data-label="内容"><div class="cw xl">客先向けの成果物への内部の問合せの混入の検査（Q5）は、問いの文の先頭 16 字と ID で見る。言い換えた文・短い問い・画像の中の文は拾えない</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">一部済み（0.7.10。大きく言い換えた文・短い語・画像の中の文は拾えない）</div></td>
 </tr>
 <tr>
 <td data-label="番号">159</td>
@@ -937,6 +937,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>部分の凍結（<code class="nw">spec-release</code> の features）でも、承認の検査は全体にかかる。0.4.8 で止まる番号が増えたので、凍結しない feature の抜けでも止まりやすい</li>
 <li>案: 凍結する feature の分だけを検査する</li>
+<li><strong>対応（0.7.10）</strong>: <code class="nw">tools/freeze_scope.py</code> が指摘を機能へたどり、凍結する feature に関わらないものを警告に下げる</li>
+<li>残り: GitHub の上で <code class="nw">spec-release</code> の部分の凍結を動かしていない。<code class="nw">@FN</code> からたどる範囲の取りこぼしは本物の案件で確かめていない</li>
 </ul>
 <h3 id="s-157-作業の始めに-main-の最新を取り込む-2026-12-22">157 作業の始めに main の最新を取り込む（2026-12-22）</h3>
 <ul>

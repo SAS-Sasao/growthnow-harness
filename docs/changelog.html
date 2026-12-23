@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-10-の詳細">0.7.10 の詳細</a></li>
 <li><a href="#s-0-7-6-の詳細">0.7.6 の詳細</a></li>
 <li><a href="#s-0-7-5-の詳細">0.7.5 の詳細</a></li>
 <li><a href="#s-0-7-4-の詳細">0.7.4 の詳細</a></li>
@@ -242,6 +243,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.10</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">承認の検査を 2 件直した。部分の凍結は凍結する feature に関わる指摘だけで止める（backlog 153）。内部の問合せの混入（Q5）は短い問い・語尾や全角半角の違い・内部だけの語も拾う（backlog 158。下の「0.7.10 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.6</td>
 <td data-label="日付">2026-12-23</td>
@@ -455,6 +462,83 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-10-の詳細">0.7.10 の詳細</h2>
+<p>承認の検査を 2 件直した版である。</p>
+<h3 id="s-部分の凍結は凍結する-feature-の分だけを止める-backlog-153">部分の凍結は凍結する feature の分だけを止める（backlog 153）</h3>
+<p><code>spec_check --release spec --features …</code>（<code class="nw">spec-release</code> の入力 <code class="nw">features</code>。前の版で凍結した feature を含む）は、指摘を機能（<code class="nw">@FN</code>）へたどり、凍結する機能に関わらないものを「部分の凍結の対象外」の警告に下げる（<code class="nw">tools/freeze_scope.py</code>）。検査そのものと、全部の凍結の結果は変えない。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>指摘の種類</th>
+<th>部分の凍結での扱い</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">相手の ID・エンティティ名から機能へたどれる</div></td>
+<td>凍結する機能に関われば止める。関わらなければ警告</td>
+</tr>
+<tr>
+<td><div class="cw">feature のファイルの指摘</div></td>
+<td>凍結するファイルの分だけ止める</td>
+</tr>
+<tr>
+<td><div class="cw">PJ の管理（W・J・O・K1〜K4）</div></td>
+<td>止めない</td>
+</tr>
+<tr>
+<td><div class="cw">文書と計画の検査（Z・I・E・F・N・X・M・L・S・H・V3・V4）の警告で、相手が分からないもの</div></td>
+<td>止めない</td>
+</tr>
+<tr>
+<td><div class="cw">原本が読めない・ID の重なり・残す理由とゲートの記録の形・客先向けの成果物への漏れ（Y1・Y2・C3〜C5・Q5・K5）</div></td>
+<td>いつも止める</td>
+</tr>
+<tr>
+<td><div class="cw">ほかで相手が分からないもの（指す先が無い・blocks の無い問合せなど）</div></td>
+<td>止める</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>対象外の指摘は、ゲートの記録（<code class="nw">gate-log.yaml</code>）に残さない。凍結する feature に <code class="nw">@FN</code> のタグが無いときは、範囲を決められないので全部を止める対象にする。</p>
+<h3 id="s-内部の問合せの混入の検査を広げる-backlog-158">内部の問合せの混入の検査を広げる（backlog 158）</h3>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>前</th>
+<th>後</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="項目">短い問い</td>
+<td data-label="前">ID で区切った一番長い部分が 8 字未満なら見ない</td>
+<td data-label="後"><div class="cw">句読点を残して全文で比べる（5 字以上。公開の原本にもある言い方は除く）</div></td>
+</tr>
+<tr>
+<td data-label="項目">比べ方</td>
+<td data-label="前">空白を除くだけ</td>
+<td data-label="後"><div class="cw">句読点・記号・空白・全角半角・語尾（ですか／でしょうか／ますか）をそろえる</div></td>
+</tr>
+<tr>
+<td data-label="項目">顧客の問合せと同じ書き出し</td>
+<td data-label="前">エラー（直しようが無い）</td>
+<td data-label="後"><div class="cw">全文で比べる。全文も同じなら ID だけを見る</div></td>
+</tr>
+<tr>
+<td data-label="項目">内部だけの語</td>
+<td data-label="前">見ない</td>
+<td data-label="後"><div class="cw">内部の問合せ（問い・案・理由・回答）にだけある 4 字以上の片仮名・漢字・英字の語が出れば警告（<code class="nw">Q5.語</code>。中。残す理由で通せる）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>限界</strong>: 大きく言い換えた文・3 字以下の語・平仮名の語・画像の中の文は拾えない。</p>
+<p><strong>同期した案件への影響</strong>: 内部の問合せがある案件は、<code class="nw">Q5.語</code> の警告が出ることがある。<code class="nw">--release</code> では中の警告なので、直すか <code class="nw">check-waivers.yaml</code> に残す理由を書く。</p>
 <h2 id="s-0-7-6-の詳細">0.7.6 の詳細</h2>
 <p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>
 <div class="tbl stack">

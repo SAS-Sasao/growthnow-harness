@@ -1,6 +1,7 @@
-"""ローカル限定の案件の守り（project.yaml の run.local_only）と、アプリの依存の定義を書ける担当。
+"""デプロイのモードが local の案件の守り（project.yaml の run.deploy）と、アプリの依存の定義を書ける担当。
 
-ローカル限定 = アプリを localhost でだけ動かす。push・PR・CI・マージはふだんどおり。外へ公開・反映するコマンドは止める。"""
+モードが local（未設定も同じ）= アプリを localhost でだけ動かす。push・PR・CI・マージはふだんどおり。外へ公開・反映するコマンドは止める。
+poc・aws の案件では、この止めは当たらない（今までの守りのまま）。"""
 import json
 import os
 import pathlib
@@ -14,7 +15,7 @@ import deploy_gate as dg
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = ROOT / ".claude/hooks"
-MESSAGE = "ローカル限定の案件。公開・反映は project.yaml の設定を変えてから（人の判断）"
+MESSAGE = "デプロイのモードが local の案件。公開・反映はモードを変えてから（人が原本の値を変えて PR）"
 
 
 def make(tmp: pathlib.Path, run_block: str) -> pathlib.Path:
@@ -22,14 +23,28 @@ def make(tmp: pathlib.Path, run_block: str) -> pathlib.Path:
     return tmp
 
 
+def project(tmp_path_factory, name, run_block):
+    return make(tmp_path_factory.mktemp(name), run_block)
+
+
 @pytest.fixture(scope="module")
 def local(tmp_path_factory):
-    return make(tmp_path_factory.mktemp("local"), "run:\n  limit_minutes: 180\n# 外へ出さない\n  local_only: true   # ローカル限定\n")
+    return project(tmp_path_factory, "local", "run:\n  limit_minutes: 180\n# 外へ出さない段階\n  deploy: local   # ローカルで実施まで\n")
 
 
 @pytest.fixture(scope="module")
-def open_project(tmp_path_factory):
-    return make(tmp_path_factory.mktemp("open"), "run:\n  limit_minutes: 180\n  local_only: false\n")
+def unset(tmp_path_factory):
+    return project(tmp_path_factory, "unset", "run:\n  limit_minutes: 180\n")
+
+
+@pytest.fixture(scope="module")
+def poc(tmp_path_factory):
+    return project(tmp_path_factory, "poc", "run:\n  limit_minutes: 180\n  deploy: poc\n")
+
+
+@pytest.fixture(scope="module")
+def aws(tmp_path_factory):
+    return project(tmp_path_factory, "aws", "run:\n  deploy: aws\n")
 
 
 def hook(script, payload, root, env=None):
@@ -55,7 +70,7 @@ def write(agent, path, root=ROOT, env=None) -> tuple[str, str]:
     return out.get("permissionDecision", "allow"), out.get("permissionDecisionReason", "")
 
 
-# ---------------------------------------------------------------- ローカル限定: 止まるもの
+# ---------------------------------------------------------------- local: 止まるもの
 OUTWARD = {
     "vercel": ["vercel", "vercel deploy", "vercel --prod", "vercel deploy --prebuilt", "vercel promote https://x.vercel.app",
                "vercel redeploy abc", "vercel rollback", "vercel alias set a b", "vercel env add X production", "vercel --yes",
@@ -92,7 +107,7 @@ CASES = [(k, c) for k, v in OUTWARD.items() for c in v]
 
 
 @pytest.mark.parametrize("kind, cmd", CASES, ids=[c for _, c in CASES])
-def test_ローカル限定は外へ公開_反映するコマンドを止める(local, kind, cmd):
+def test_local_は外へ公開_反映するコマンドを止める(local, kind, cmd):
     decision, reason = bash(cmd, local)
     assert decision == "deny" and MESSAGE in reason, (cmd, decision, reason)
 
@@ -102,6 +117,8 @@ def test_ローカル限定は外へ公開_反映するコマンドを止める(
     "exec docker push x", "time cdk deploy", "X=1 fly deploy", "cd src/web && npx vercel", "true; vercel deploy",
     "bash -c 'vercel deploy'", "sh -lc 'cd src && docker push x'", "true\nvercel deploy", "echo $(vercel deploy)",
     "url=\"$(vercel deploy)\"", "uv run vercel deploy", "uvx --from awscli aws s3 sync d s3://b",
+    "timeout -s KILL 60 vercel deploy", "timeout -k 5 60 docker push x", "timeout 5m vercel deploy",
+    "if true; then vercel deploy; fi", "(cd a && vercel deploy)",
 ])
 def test_前置きや入れ子を付けても止まる(local, cmd):
     decision, reason = bash(cmd, local)
@@ -110,22 +127,22 @@ def test_前置きや入れ子を付けても止まる(local, cmd):
 
 @pytest.mark.parametrize("cmd", [
     "nice vercel deploy", "nice -n 5 docker push x", "stdbuf -oL vercel deploy", "ionice -c3 cdk deploy", "setsid ngrok http 8000",
-    "sudo -E fly deploy", "xargs -I{} docker push {}", "nice timeout 5 env vercel deploy", "eval 'vercel deploy'",
+    "sudo -E fly deploy", "sudo -u app docker push x", "xargs -I{} docker push {}", "nice timeout 5 env vercel deploy",
+    "eval 'vercel deploy'", "uv run nice vercel deploy",
 ])
-def test_守りの穴をふさいだ後の前置きでも止まる(local, cmd):
-    """unwrap が nice・stdbuf などを外す版（backlog 172）が入ると通る。"""
+def test_nice_や_sudo_などの前置きでも止まる(local, cmd):
     decision, reason = bash(cmd, local)
     assert decision == "deny" and MESSAGE in reason, (cmd, decision, reason)
 
 
 @pytest.mark.parametrize("agent, env", [("implementer", None), ("env-engineer", None), ("", {"GROWTHNOW_LOOP": "1"}),
                                         ("", {"GROWTHNOW_LEAD": "1"})])
-def test_どの担当でもローカル限定は止まる(local, agent, env):
+def test_どの担当でも_local_は止まる(local, agent, env):
     decision, reason = bash("vercel deploy", local, agent, env)
     assert decision == "deny" and MESSAGE in reason, (agent, reason)
 
 
-# ---------------------------------------------------------------- ローカル限定: 通るもの
+# ---------------------------------------------------------------- local: 通るもの
 @pytest.mark.parametrize("cmd", [
     "docker compose up -d --build --wait", "docker compose down", "docker compose config", "docker build -t app .", "docker compose build",
     "docker pull postgres:17", "docker compose logs api", "uv run pytest -q", "uv run python tools/spec_check.py --build",
@@ -142,44 +159,64 @@ def test_どの担当でもローカル限定は止まる(local, agent, env):
     "aws --endpoint-url http://localhost:4566 s3 sync dist s3://b", "terraform plan", "terraform -chdir=infra validate",
     "cdk synth", "cdk diff", "cdk ls", "fly version", "fly status", "railway logs", "neonctl --version",
     "uv run python tools/deploy_gate.py check --target local", "cat deploy/aws.sh", "git diff deploy/aws.sh",
+    "nice -n 5 uv run pytest -q", "timeout -s KILL 60 uv run pytest -q", "xargs -I{} echo {}", "gh workflow run req-release -f version=1",
 ])
-def test_ローカル限定でも手元の開発と_git_は通る(local, cmd):
+def test_local_でも手元の開発と_git_は通る(local, cmd):
     decision, reason = bash(cmd, local)
     assert MESSAGE not in reason and decision == "allow", (cmd, decision, reason)
 
 
-def test_ローカル限定でない案件は今までどおり(open_project, tmp_path):
-    for root in (open_project, tmp_path):                       # false と、project.yaml が無い
-        for cmd in ("vercel deploy", "docker push x", "ngrok http 8000", "gh workflow run deploy", "cdk deploy",
-                    "aws s3 sync d s3://b"):
-            assert bash(cmd, root) == ("allow", ""), (root, cmd)
+# ---------------------------------------------------------------- モードごと（local・未設定・poc・aws）
+SAMPLES = ["vercel deploy", "docker push x", "ngrok http 8000", "gh workflow run deploy", "cdk deploy", "fly deploy",
+           "aws s3 sync d s3://b", "tailscale funnel 8000"]
+
+
+@pytest.mark.parametrize("cmd", SAMPLES)
+def test_モード未設定は_local_と同じに止める(unset, tmp_path, cmd):
+    make(tmp_path, "")                                              # run: ごと無い
+    for root in (unset, tmp_path, tmp_path / "none"):               # 最後は project.yaml が無い
+        root.mkdir(exist_ok=True)
+        decision, reason = bash(cmd, root)
+        assert decision == "deny" and MESSAGE in reason, (root, cmd, decision, reason)
+
+
+@pytest.mark.parametrize("kind, cmd", CASES, ids=[c for _, c in CASES])
+def test_poc_と_aws_にはこの止めが当たらない(poc, aws, kind, cmd):
+    for root in (poc, aws):
+        assert MESSAGE not in bash(cmd, root)[1], (root.name, cmd)
+
+
+@pytest.mark.parametrize("cmd", SAMPLES)
+def test_poc_と_aws_は今までの守りのまま(poc, aws, cmd):
+    for root in (poc, aws):
+        assert bash(cmd, root) == ("allow", ""), (root.name, cmd)
+
+
+@pytest.mark.parametrize("cmd, word", [("vercel --prod", "Vercel の本番"), ("terraform apply", "terraform"),
+                                       ("aws cloudformation deploy --stack-name s", "AWS への書き込み")])
+def test_poc_と_aws_でも今ある止めは残る(poc, aws, cmd, word):
+    for root in (poc, aws):
+        decision, reason = bash(cmd, root)
+        assert decision == "deny" and word in reason, (root.name, cmd, reason)
 
 
 @pytest.mark.parametrize("block, on", [
-    ("run:\n  local_only: true\n", True), ("run:\n  local_only: True\n", True), ("run:\n  local_only: \"yes\"\n", True),
-    ("run: {limit_minutes: 1, local_only: true}\n", True), ("run:\n  local_only: ture\n", True),     # 読めない値は止める側
-    ("run:\n  local_only: false\n", False), ("run:\n  local_only:\n", False), ("run:\n  # local_only: true\n  deploy: local\n", False),
-    ("run:\n  deploy: local\nother:\n  local_only: true\n", False), ("", False),
+    ("run:\n  deploy: local\n", True), ("run:\n  deploy: \"local\"\n", True), ("run:\n  deploy: LOCAL\n", True),
+    ("run: {limit_minutes: 1, deploy: poc}\n", False), ("run:\n  deploy: POC\n", False), ("run:\n  deploy: 'aws'\n", False),
+    ("run:\n  deploy: locl\n", True), ("run:\n  deploy:\n", True), ("run:\n  # deploy: aws\n", True),
+    ("run:\n  pre-deploy: aws\n", True), ("run:\n  limit_minutes: 1\nother:\n  deploy: aws\n", True), ("", True),
 ])
-def test_設定の読み方(tmp_path, block, on):
+def test_モードの読み方はフェーズゲートと同じ(tmp_path, block, on):
     make(tmp_path, block)
+    assert (dg.default_mode(tmp_path) == "local") is on, block
     assert (bash("vercel deploy", tmp_path)[0] == "deny") is on, block
 
 
-def test_フェーズゲートもローカル限定は_local_だけ通す(tmp_path, capsys):
-    make(tmp_path, "run:\n  local_only: true\n")
-    assert dg.check(tmp_path, "local")["ok"]
-    for target in ("poc", "aws"):
-        res = dg.check(tmp_path, target)
-        assert not res["ok"] and MESSAGE in "\n".join(res["missing"])
-        assert dg.main(["--root", str(tmp_path), "check", "--target", target]) == 1
-        out = capsys.readouterr().out
-        assert out.startswith("止めた") and MESSAGE in out and "/infra-team" not in out
-
-
-def test_ひな形の設定はローカル限定でない():
-    d = yaml.safe_load((ROOT / "project.yaml").read_text(encoding="utf-8").replace('"{{', '"').replace('}}"', '"'))
-    assert "local_only" in d["run"]
+def test_ひな形の設定はモードが_local_で_新しい旗は無い():
+    text = (ROOT / "project.yaml").read_text(encoding="utf-8")
+    d = yaml.safe_load(text.replace('"{{', '"').replace('}}"', '"'))
+    assert d["run"]["deploy"] == "local"
+    assert "local_only" not in text
 
 
 # ---------------------------------------------------------------- 依存の定義と lock
@@ -208,25 +245,25 @@ def test_依存のほかの書き込みの範囲は変わらない():
     "cd src/web && npm add zod", "pnpm add zod", "yarn add zod", "timeout 60 uv add x", "bash -c 'npm install x'",
     "echo x > pyproject.toml", "echo '{}' > src/web/package.json", "sed -i s/a/b/ uv.lock", "cp a src/web/package-lock.json",
 ])
-def test_implementer_は_Bash_でも依存を変えられない(open_project, cmd):
+def test_implementer_は_Bash_でも依存を変えられない(poc, cmd):
     for agent in ("implementer", "test-writer"):
-        decision, reason = bash(cmd, open_project, agent)
+        decision, reason = bash(cmd, poc, agent)
         assert decision == "deny", (agent, cmd, reason)
-    assert "env-engineer" in bash(cmd, open_project, "implementer")[1], cmd
+    assert "env-engineer" in bash(cmd, poc, "implementer")[1], cmd
 
 
 @pytest.mark.parametrize("cmd", [
     "uv sync", "uv lock", "uv run pytest -q", "uv run --with pytest-xdist pytest -q", "npm ci", "npm install", "npm run build",
     "cd src/web && npm ci && npm run dev", "cat pyproject.toml", "git diff src/web/package.json", "uv tree", "npm ls",
 ])
-def test_implementer_は依存を読んで入れるだけならできる(open_project, cmd):
-    assert bash(cmd, open_project, "implementer") == ("allow", ""), cmd
+def test_implementer_は依存を読んで入れるだけならできる(poc, cmd):
+    assert bash(cmd, poc, "implementer") == ("allow", ""), cmd
 
 
-def test_env_engineer_と人は依存を変えられる(open_project):
+def test_env_engineer_と人は依存を変えられる(poc):
     for cmd in ("uv add fastapi", "cd src/web && npm install react", "uv lock --upgrade"):
         for agent in ("env-engineer", ""):
-            assert bash(cmd, open_project, agent) == ("allow", ""), (agent, cmd)
+            assert bash(cmd, poc, agent) == ("allow", ""), (agent, cmd)
 
 
 def test_担当の文に依存を足す流れがある():
@@ -235,4 +272,4 @@ def test_担当の文に依存を足す流れがある():
     loop = (ROOT / ".claude/skills/build-loop/SKILL.md").read_text(encoding="utf-8")
     assert "env-engineer" in implementer and "package.json" in implementer
     assert "package.json" in env and "uv.lock" in env
-    assert "依存" in loop and "local_only" in loop
+    assert "依存" in loop and "run.deploy" in loop and "local_only" not in loop

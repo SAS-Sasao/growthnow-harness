@@ -60,7 +60,7 @@ PASSED = [
     "git status", "git tag --list --sort=-v:refname", "git tag -l", "git tag --list 'spec/v*'", "git tag -n",
     "git tag --sort=-v:refname 2>/dev/null", "git tag --no-merged main", "gh pr list", "gh pr checks 3",
     "gh pr create --draft --fill", "git checkout -b lead/records", "git switch -c feat/x", "git push -u origin feat/x",
-    "gh workflow run poc-deploy", "gh run rerun 1 --failed", "gh issue edit 3 --add-label loop:run",
+    "gh run rerun 1 --failed", "gh issue edit 3 --add-label loop:run",
     "uv run python tools/lead_merge.py 3", "uv run python tools/spec_check.py 2>&1 | tail -3",
     "gh api repos/o/r/pulls/3/files --paginate", "echo x > .claude/state/tmp/a.txt", "rm -rf .claude/state/tmp/a",
     "git push origin lead/records", "git fetch origin", "git pull --ff-only origin main",
@@ -78,10 +78,19 @@ def test_人がいない間も打てる(cmd):
     assert bash(cmd) == "allow", cmd
 
 
-@pytest.mark.parametrize("cmd", ["gh pr merge 3 --merge", "git tag v1", "gh workflow run infra-apply", "gh pr close 3",
+@pytest.mark.parametrize("cmd", ["gh pr merge 3 --merge", "git tag v1", "gh pr close 3",
                                  "gh secret list", "echo x > src/app/main.py", "rm -rf docs"])
 def test_人のセッションは今までどおり(cmd):
     assert bash(cmd, env={}) == "allow", cmd
+
+
+def test_反映の_workflow_はデプロイのモードで決まる(project):
+    """権限の表は poc-deploy を止めない。モードが local の案件では、デプロイのモードの守りが止める（ひな形は local）。"""
+    (project / "project.yaml").write_text("run:\n  deploy: poc\n", encoding="utf-8")
+    assert bash("gh workflow run poc-deploy", root=project) == "allow"
+    assert bash("gh workflow run infra-apply", env={}, root=project) == "allow"
+    assert bash("gh workflow run poc-deploy") == "deny"
+    assert bash("gh workflow run infra-apply", env={}) == "deny"
 
 
 def test_担当にも待つ操作の守りが効く():

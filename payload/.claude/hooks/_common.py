@@ -26,19 +26,21 @@ def policy() -> dict:
     return json.loads((HOOKS / "policy.json").read_text(encoding="utf-8"))
 
 
-LOCAL_ONLY = "ローカル限定の案件。公開・反映は project.yaml の設定を変えてから（人の判断）"
+LOCAL_MODE = "デプロイのモードが local の案件。公開・反映はモードを変えてから（人が原本の値を変えて PR）"
 
 
-def local_only(base: pathlib.Path) -> bool:
-    """project.yaml の run.local_only。無い・false・空なら絞らない。ほかの値（書き損じ）は止める側に倒す。"""
+def deploy_mode(base: pathlib.Path) -> str:
+    """project.yaml の run.deploy（local・poc・aws）。tools/deploy_gate.default_mode と同じ読み方で、
+    ファイルが無い・未設定・知らない値は local（hooks は標準ライブラリだけで読む）。"""
     try:
         text = (base / "project.yaml").read_text(encoding="utf-8")
     except OSError:
-        return False
+        return "local"
     text = re.sub(r"(?m)(^|\s)#.*", "", text)
     block = re.search(r"(?ms)^run:(.*?)(?=^\S|\Z)", text)
-    value = block and re.search(r"\blocal_only[ \t]*:[ \t]*['\"]?([^\s'\",}]*)", block[1])
-    return bool(value) and value[1].lower() not in ("", "false", "no", "off", "null", "~")
+    value = block and re.search(r"(?<![\w-])deploy[ \t]*:[ \t]*['\"]?([^\s'\",}]*)", block[1])
+    mode = value[1].lower() if value else ""
+    return mode if mode in ("poc", "aws") else "local"
 
 
 def rel(path: str, base: pathlib.Path) -> str | None:

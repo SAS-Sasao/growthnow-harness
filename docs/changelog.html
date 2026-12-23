@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-7-の詳細">0.7.7 の詳細</a></li>
 <li><a href="#s-0-7-6-の詳細">0.7.6 の詳細</a></li>
 <li><a href="#s-0-7-5-の詳細">0.7.5 の詳細</a></li>
 <li><a href="#s-0-7-4-の詳細">0.7.4 の詳細</a></li>
@@ -242,6 +243,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.7</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">デプロイのモードが <code class="nw">local</code> の案件では、AI が外へ公開・反映するコマンドを守りが止める。アプリの依存の定義と lock は <code class="nw">env-engineer</code> だけが書く（下の「0.7.7 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.6</td>
 <td data-label="日付">2026-12-23</td>
@@ -455,6 +462,34 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-7-の詳細">0.7.7 の詳細</h2>
+<p>アプリ全体を実装チームに任せる前の備えを 2 つ足した版である。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>デプロイのモードが <code class="nw">local</code> の案件</td>
+<td><div class="cw xl"><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code>（未設定・知らない値・ファイル無しも <code class="nw">deploy_gate.py</code> と同じで <code class="nw">local</code>）のとき、<code class="nw">guard_bash.py</code> が外へ公開・反映するコマンドを止める。<code class="nw">vercel</code>・<code class="nw">netlify deploy</code>・<code class="nw">gh workflow run</code>／<code class="nw">enable</code>（反映しない workflow を除く）・<code class="nw">gh api</code> の dispatches・トンネル（<code class="nw">ngrok</code>・<code class="nw">cloudflared</code>・<code class="nw">lt</code>・<code class="nw">tailscale funnel</code>・<code class="nw">ssh -R</code>）・<code class="nw">aws</code> の書き込み・<code class="nw">cdk deploy</code>・<code class="nw">terraform apply</code>・<code class="nw">docker push</code>・<code class="nw">fly</code>・<code class="nw">railway</code> など。前置き（<code class="nw">env</code>・<code class="nw">timeout</code>・<code class="nw">nice</code>・<code class="nw">sudo</code>）・<code class="nw">bash -c</code>・<code class="nw">npx</code> の後ろも見る。push・PR・CI・マージと、手元の <code class="nw">docker compose</code>・<code class="nw">uv run</code>・<code class="nw">npm run dev</code>・<code class="nw">curl localhost</code> は通る</div></td>
+</tr>
+<tr>
+<td><code class="nw">poc</code>・<code class="nw">aws</code> の案件</td>
+<td><div class="cw xl">この止めは当たらない。今までの守り（<code class="nw">vercel --prod</code>・<code class="nw">terraform apply</code>・<code class="nw">aws</code> の書き込みなど）とフェーズゲートのまま</div></td>
+</tr>
+<tr>
+<td>アプリの依存</td>
+<td><div class="cw xl"><code class="nw">pyproject.toml</code>・<code class="nw">uv.lock</code>・<code class="nw">package.json</code>・<code class="nw">package-lock.json</code> は <code class="nw">env-engineer</code> だけが書く。<code class="nw">implementer</code>・<code class="nw">test-writer</code> は Edit・Write も <code class="nw">uv add</code>・<code class="nw">npm install &lt;名前&gt;</code> も止まり、足したいときは <code class="nw">env-engineer</code> に頼む</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: ひな形の <code class="nw">run.deploy</code> は <code class="nw">local</code> なので、同期すると、これまで通っていた AI の <code class="nw">vercel deploy</code>（本番でない反映）・<code class="nw">docker push</code>・<code class="nw">ngrok</code>・<code class="nw">gh workflow run deploy</code> などが止まる。出す段階の案件は、人が <code class="nw">run.deploy</code> を <code class="nw">poc</code>・<code class="nw">aws</code> に変えて PR にする。</p>
+<p><strong>守れないもの</strong>: コマンドの文字列で見るので、シェルのスクリプトの中身・MCP の道具・<code class="nw">project.yaml</code> を AI が書き換える形は見ない（書き換えないことは文の決まり）。</p>
 <h2 id="s-0-7-6-の詳細">0.7.6 の詳細</h2>
 <p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>
 <div class="tbl stack">

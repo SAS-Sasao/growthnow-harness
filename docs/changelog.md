@@ -13,6 +13,7 @@
 
 | 版 | 日付 | PR | 変更の概要 |
 |---|---|---|---|
+| 0.7.7 | 2026-12-24 | — | デプロイのモードが `local` の案件では、AI が外へ公開・反映するコマンドを守りが止める。アプリの依存の定義と lock は `env-engineer` だけが書く（下の「0.7.7 の詳細」） |
 | 0.7.6 | 2026-12-23 | — | テーブル名の決まり（命名規則表のテーブル名の部）と、物理名の検査 D11.物理名を足した。設計の承認で止まる（残す理由を書けば通る）（下の「0.7.6 の詳細」） |
 | 0.7.5 | 2026-12-23 | — | 小さな不具合の直し。守りが道具の出力先の指定と `--` の無い `git checkout <ファイル>` を見る。`visual_check`・`render.py`・`render_slides.py` は、指定が無ければ本物の Office を使わない。D23 の誤検知・`design_trace.py --conflicts`・`inquiries.py` の `link` の字下げと空の原本への `merge` を直す（下の「0.7.5 の詳細」） |
 | 0.7.4 | 2026-12-23 | — | 様式の名前（IPA様式・デジタル庁様式）をファイル名から外した（6 文書。下の「0.7.4 の詳細」） |
@@ -48,6 +49,20 @@
 | 0.2.2 | 2026-12-19 | #3 | 自前の様式の文書（PJ 計画書・業務要件・システム要件・基本設計書）を Word から PowerPoint にした。名前が主で ID は従、人は呼び名、YAML を人が読む面に出さない。想定の画面一覧、状態遷移の条件分岐、縦の全体業務フロー（Excel）、成果物一覧の記載概要、部分の凍結を足した |
 | 0.2.1 | 2026-12-19 | #2 | README を足し、見た目の検査の誤検出を直した |
 | 0.2.0 | 2026-12-19 | #1 | 汎用版 0.2.0。作成・同期のコマンド、入口 `/pj`、技術選定とインフラのチーム、文書の様式 |
+
+## 0.7.7 の詳細
+
+アプリ全体を実装チームに任せる前の備えを 2 つ足した版である。
+
+| 対象 | 内容 |
+|---|---|
+| デプロイのモードが `local` の案件 | `project.yaml` の `run.deploy` が `local`（未設定・知らない値・ファイル無しも `deploy_gate.py` と同じで `local`）のとき、`guard_bash.py` が外へ公開・反映するコマンドを止める。`vercel`・`netlify deploy`・`gh workflow run`／`enable`（反映しない workflow を除く）・`gh api` の dispatches・トンネル（`ngrok`・`cloudflared`・`lt`・`tailscale funnel`・`ssh -R`）・`aws` の書き込み・`cdk deploy`・`terraform apply`・`docker push`・`fly`・`railway` など。前置き（`env`・`timeout`・`nice`・`sudo`）・`bash -c`・`npx` の後ろも見る。push・PR・CI・マージと、手元の `docker compose`・`uv run`・`npm run dev`・`curl localhost` は通る |
+| `poc`・`aws` の案件 | この止めは当たらない。今までの守り（`vercel --prod`・`terraform apply`・`aws` の書き込みなど）とフェーズゲートのまま |
+| アプリの依存 | `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json` は `env-engineer` だけが書く。`implementer`・`test-writer` は Edit・Write も `uv add`・`npm install <名前>` も止まり、足したいときは `env-engineer` に頼む |
+
+**同期した案件への影響**: ひな形の `run.deploy` は `local` なので、同期すると、これまで通っていた AI の `vercel deploy`（本番でない反映）・`docker push`・`ngrok`・`gh workflow run deploy` などが止まる。出す段階の案件は、人が `run.deploy` を `poc`・`aws` に変えて PR にする。
+
+**守れないもの**: コマンドの文字列で見るので、シェルのスクリプトの中身・MCP の道具・`project.yaml` を AI が書き換える形は見ない（書き換えないことは文の決まり）。
 
 ## 0.7.6 の詳細
 

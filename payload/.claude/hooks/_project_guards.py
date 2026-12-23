@@ -1,6 +1,6 @@
 """案件の設定と担当で決まる Bash の守りの判定（guard_bash が使う。標準ライブラリだけで動く）。
 
-- local_only_reason: ローカル限定の案件で、外へ公開・反映するコマンド
+- publish_reason: 外へ公開・反映するコマンド（デプロイのモードが local の案件で止める）
 - dependency_reason: アプリの依存の定義と lock を書き換えるコマンド
 コマンドの文字列で見分けるため漏れは残る（シェルのスクリプトの中身・MCP の道具は見ない）。"""
 import re
@@ -55,6 +55,10 @@ LOCAL_URL = re.compile(r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/|$)")
 PUBLISH_URL = re.compile(r"api\.github\.com/\S*dispatches|api\.vercel\.com/v1/integrations/deploy|api\.netlify\.com/build_hooks")
 SSH_VALUE = "bcDEeFIiJLlmOoPpSWw"
 DEPLOY_SCRIPT = re.compile(r"(^|/)deploy/[^/]+\.sh$")
+# unwrap が外さない前置きと、その値を次の語に取る指定（unwrap 側が外すようになれば、ここは素通りになる）
+PREFIXES = {"nice": ("-n", "--adjustment"), "ionice": ("-c", "-n", "-p"), "stdbuf": ("-i", "-o", "-e"), "setsid": (),
+            "sudo": ("-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U"), "doas": ("-u", "-C"),
+            "xargs": ("-I", "-n", "-P", "-L", "-d", "-E", "-a", "-s")}
 
 
 def tool_name(word: str) -> str:
@@ -125,6 +129,28 @@ def runner_target(words: list[str]) -> list[str] | None:
     return rest or None
 
 
+def bare(words: list[str]) -> list[str]:
+    """前置き（nice・sudo など。重ね書きも）と、timeout の指定の残りの秒数を外した語。eval は sh -c の形にする。"""
+    words = list(words)
+    while words:
+        name = words[0].rpartition("/")[2]
+        if name in PREFIXES:
+            takes, words = PREFIXES[name], words[1:]
+            while words and words[0].startswith("-"):
+                if words.pop(0) in takes and words:
+                    words.pop(0)
+        elif re.fullmatch(r"\d+(\.\d+)?[smhd]?", name):        # timeout -s KILL 60 の 60（コマンドの名前は数だけにならない）
+            words = words[1:]
+        elif name == "eval" and len(words) > 1:
+            return ["sh", "-c", " ".join(words[1:])]
+        else:
+            rest = unwrap(words)[1]
+            if rest == words:
+                return words
+            words = rest
+    return words
+
+
 def commands(cmd: str, depth: int = 0):
     """コマンドの中で走らせる語の並び。前置き・bash -c の中・$( ) の中・npx などの後ろまで。"""
     text = cmd.replace("`", " ; ")
@@ -134,17 +160,17 @@ def commands(cmd: str, depth: int = 0):
             if "<<" not in inner:
                 yield from commands(inner, depth + 1)
     for words in found:
+        words = bare(words)
         for _ in range(4):
-            yield words
-            target = runner_target(words)
-            if not target:
-                break
-            _, words = unwrap(target)
             if not words:
                 break
-            if tool_name(words[0]) in SHELLS and len(words) > 2 and depth < 2:
-                yield from commands(words[2], depth + 1)
-                break
+            yield words
+            if tool_name(words[0]) in SHELLS and depth < 2:
+                for i, a in enumerate(words[1:-1], 1):
+                    if re.fullmatch(r"-\w*c", a):
+                        yield from commands(words[i + 1], depth + 1)
+            target = runner_target(words)
+            words = bare(target) if target else []
 
 
 def reverse_forward(args: list[str]) -> bool:
@@ -244,7 +270,7 @@ def publishes(words: list[str]) -> str | None:
     return shown if sub in PUBLISHING.get(head, ()) else None
 
 
-def local_only_reason(cmd: str) -> str | None:
+def publish_reason(cmd: str) -> str | None:
     return next((what for words in commands(cmd) if (what := publishes(words))), None)
 
 

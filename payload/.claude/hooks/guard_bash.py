@@ -5,9 +5,9 @@ import pathlib
 import re
 import shlex
 
-from _common import LEAD_MARK, LOCAL_ONLY, deny, lead_config, lead_session, local_only, match, policy, read_input, rel, root, who
+from _common import LEAD_MARK, LOCAL_MODE, deny, deploy_mode, lead_config, lead_session, match, policy, read_input, rel, root, who
 from _lead_bash import UNREADABLE, Git, gh_reason, main_git, move, run_targets, signal_reason, tool_outputs, unwrap
-from _project_guards import dependency_reason, local_only_reason
+from _project_guards import dependency_reason, publish_reason
 
 inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -182,8 +182,8 @@ if (re.search(r"git\s+tag\b.*\b(req|spec)/v", cmd) and re.search(r"git\s+tag(?![
     deny("フェーズゲートのタグ（req/vN・spec/vN）は workflow（req-release・spec-release）だけが打つ")
 if re.search(r"(^|[\s;|&])(cat|less|head|tail|source|\.)\s+[^\s]*\.env\b", cmd):
     deny(".env などの秘密情報は読まない")
-if local_only(root(inp)) and (what := local_only_reason(cmd)):     # 下の反映の止めより先（理由を分かるようにする）
-    deny(f"{LOCAL_ONLY}: {what}（project.yaml の run.local_only が true）")
+if deploy_mode(root(inp)) == "local" and (what := publish_reason(cmd)):     # 下の反映の止めより先（理由を分かるようにする）
+    deny(f"{LOCAL_MODE}: {what}（project.yaml の run.deploy。未設定も local）")
 if re.search(r"\baws\s+\S+\s+(create|delete|put|update|terminate|run|deploy|start|stop)", cmd):
     deny("AWS への書き込みのコマンドは止めている（反映は Actions だけ）")
 if re.search(r"git\s+push\b[^;&|]*\s(\S+:)?main(?![\w/.-])", cmd):

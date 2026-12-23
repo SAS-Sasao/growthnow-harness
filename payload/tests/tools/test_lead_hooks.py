@@ -452,6 +452,8 @@ def worktree(tmp_path, project):
     "cd docs && git checkout a.md", "git -C docs checkout a.md", "git checkout README.md 2>/dev/null",
     "bash -c 'git checkout README.md'", "git checkout \"$F\"", "git checkout -p", "git checkout --patch main",
     "git checkout --ours docs/a.md", "git checkout --pathspec-from-file=list.txt", "cd \"$D\" && git checkout feat/y",
+    # git は長い指定の省略形も受ける。-p はまとめ書きでも同じ
+    "git checkout --pathspec-fr=list.txt", "git checkout --pathspec-from list.txt", "git checkout --patc main", "git checkout -pq main",
 ])
 def test_ダッシュ2つの無い_checkout_でファイルを戻す形は止める(worktree, cmd):
     assert bash(cmd, root=worktree) == "deny", cmd          # 人がいない間
@@ -530,3 +532,12 @@ def test_道具の書き先が置き場所の中なら通す(project, cmd):
 ])
 def test_道具の書き先は担当の場所にも当てる(project, cmd, agent, want):
     assert bash(cmd, agent, env={}, root=project) == want, cmd
+
+
+@pytest.mark.parametrize("cmd,agent", [
+    ("uv run python tools/diagrams.py --out \"$OUT\"", ""), ("uv run python tools/diagrams.py --out \"$OUT\"", "implementer"),
+])
+def test_読めない書き先は_変数で読めないと出す(project, cmd, agent):
+    out = run("guard_bash.py", {"agent_type": agent, "tool_input": {"command": cmd}}, LEAD if not agent else {}, project)
+    reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+    assert "書き先が変数で読めない: $OUT" in reason and "?/" not in reason

@@ -532,6 +532,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="内容"><div class="cw xl">実装チームに superpowers（Claude Code のプラグイン）の思想と実行論を取り入れる。BDD と同居させる</div></td>
 <td data-label="状態"><div class="cw">未着手（優先度 高。2026-12-23 オーナー依頼。下の 171 の節）</div></td>
 </tr>
+<tr>
+<td data-label="番号">172</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> を前に付けた書き込みは、守りが見ない（守りの穴）</div></td>
+<td data-label="状態"><div class="cw">未着手（下の「172〜173」の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">173</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">xargs git checkout</code> と git の alias を通した打ち方は、作業中の変更を捨てる操作の守りを通る</div></td>
+<td data-label="状態"><div class="cw">限界として <code class="nw">HARNESS.md</code> に書いた（下の「172〜173」の節）</div></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -1158,6 +1168,31 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>1 章の項目は、どれも作りを決めていない。手間の大きさも見積もっていない。</li>
 <li>116 の「今あるもの」は、コードと原本を検索して見た範囲である。動かして確かめてはいない。</li>
 </ul>
+<h3 id="s-172-173-守りに残っている穴-2026-12-23-0-7-5-のレビューで分かった">172〜173 守りに残っている穴（2026-12-23。0.7.5 のレビューで分かった）</h3>
+<p>どちらも前からの穴で、直し方は決めていない。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">172</td>
+<td data-label="確かめたこと"><div class="cw xl">人がいない間の印を付けて <code class="nw">guard_bash.py</code> に文字列を入れると、<code class="nw">cp a .claude/settings.json</code> は止まり、前に <code class="nw">nice</code>・<code class="nw">stdbuf -o0</code>・<code class="nw">ionice -c3</code> を付けた形は通る。前置きを外す <code class="nw">unwrap</code>（<code class="nw">_lead_bash.py</code>）がこの 3 つを外さない</div></td>
+<td data-label="未確認・案"><div class="cw">案: <code class="nw">unwrap</code> の前置きに足す。ほかの前置き（<code class="nw">setsid</code>・<code class="nw">chrt</code> など）は調べていない</div></td>
+</tr>
+<tr>
+<td data-label="番号">173</td>
+<td data-label="確かめたこと"><div class="cw xl"><code>echo README.md \| xargs git checkout</code> は通る。<code class="nw">git co &lt;ファイル&gt;</code>（alias）は、守りが alias を引かないので通る</div></td>
+<td data-label="未確認・案"><div class="cw">対象が文字列に出ない形・別名は、文字列を見る守りでは限りがある。最後の守りは main の枝の保護で、作業の木の未コミットの変更は守れない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 </main>
 </div>
 <script>

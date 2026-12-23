@@ -6,7 +6,7 @@ import re
 import shlex
 
 from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, who
-from _lead_bash import Git, gh_reason, main_git, move, run_targets, signal_reason, tool_outputs, unwrap
+from _lead_bash import UNREADABLE, Git, gh_reason, main_git, move, run_targets, signal_reason, tool_outputs, unwrap
 
 inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -118,24 +118,24 @@ def git_calls(c: str, where, depth: int = 0):
 DISCARDS = "作業中の変更を捨てる操作は人が手で行う（git の --discard-changes・-f・checkout --・checkout <ファイル>・restore・clean -f・reset --hard）"
 
 
+SWITCH_HINT = "。枝を切り替えるだけなら git switch <枝> を使う"
+
+
 def checkout_paths(args: list[str], flags: list[str], end: int, where) -> str | None:
     """-- を付けない git checkout が、ファイルを戻し得るときの理由。枝の切り替えと言い切れれば None。"""
-    hint = "。枝を切り替えるだけなら git switch <枝> を使う"
-    if any(f == "--patch" or f.startswith("--pathspec-from-file") or re.fullmatch(r"-[qmtl]*p", f) for f in flags):
-        return DISCARDS + hint
     if any(f == "--orphan" or re.fullmatch(r"-[qfmtl]*[bB].*", f) for f in flags):     # 枝を作る形はパスを取らない
         return None
     names = [a for a in args[:end] if a == "-" or not a.startswith("-")]
     if not names or names in (["-"], ["@{-1}"]):
         return None
     if len(names) > 1:
-        return f"git checkout に「{' '.join(names)}」と並べるとファイルを書き戻して、{DISCARDS}{hint}"
+        return f"git checkout に「{' '.join(names)}」と並べるとファイルを書き戻して、{DISCARDS}{SWITCH_HINT}"
     name = names[0]
     if where is None or "$" in name:
-        return f"git checkout の「{name}」が枝かファイルか読めないので、{DISCARDS}{hint}"
+        return f"git checkout の「{name}」が枝かファイルか読めないので、{DISCARDS}{SWITCH_HINT}"
     # 消したファイル（追跡の一覧にある）も、戻すと変更を捨てる。枝と同じ名前のファイルがある形も見分けられないので止める
     if (where / name).exists() or Git.read(where, "ls-files", "--", name):
-        return f"git checkout の「{name}」はファイルを指すので、{DISCARDS}{hint}"
+        return f"git checkout の「{name}」はファイルを指すので、{DISCARDS}{SWITCH_HINT}"
     return None
 
 
@@ -158,6 +158,8 @@ def discards_changes(c: str, cwd) -> str | None:
             if sub == "checkout":
                 if args[end + 1:] or any(a in (".", "./", ":/", "*") for a in args):
                     return DISCARDS
+                if short("p", "bB") or long("--patch") or long("--pathspec-from-file"):     # ファイルを戻す指定（省略形も）
+                    return DISCARDS + SWITCH_HINT
                 if reason := checkout_paths(args, flags, end, where):
                     return reason
         elif sub == "restore" and not (short("h") or long("--help")):
@@ -232,11 +234,15 @@ def tool_written(c: str) -> list[str]:
     base = root(inp)
     res = []
     for path, is_dir in tool_outputs(c, pathlib.Path(inp.get("cwd") or base)):
-        r = None if path.startswith("?/") else rel(path, base)
+        r = None if path.startswith(UNREADABLE) else rel(path, base)
         r = path if r is None else r
         if r != ".claude/state/visual" and not r.startswith(".claude/state/visual/"):     # 撮った画像の置き場
             res.append(f"{r}/_" if is_dir else r)
     return res
+
+
+def shown(paths: list[str]) -> str:
+    return ", ".join(f"書き先が変数で読めない: {t[len(UNREADABLE):]}" if t.startswith(UNREADABLE) else t for t in paths)
 
 
 if lead_session(inp):   # 人がいない間の案件リード（担当にも当てる）
@@ -265,7 +271,7 @@ if lead_session(inp):   # 人がいない間の案件リード（担当にも当
     if agent == "lead" or (agent and agent not in pol["agents"]):
         outside = [t for t in mine if not match(t, pol["lead"] + [".claude/state/tmp/*"])]
         if outside:
-            deny(f"{LEAD_MARK} 案件リードは Bash でも書いてよい場所の外（{', '.join(outside)}）に書かない")
+            deny(f"{LEAD_MARK} 案件リードは Bash でも書いてよい場所の外（{shown(outside)}）に書かない")
 
 if reason := discards_changes(cmd, pathlib.Path(inp.get("cwd") or root(inp))):     # 案件リードかどうかに関わらず
     deny(f"{LEAD_MARK} {reason}" if lead_session(inp) else reason)
@@ -283,4 +289,4 @@ if agent in pol["agents"] and targets:
     allowed = list(pol["agents"][agent]) + [".claude/state/tmp/*"]
     outside = [t for t in targets if not match(t, allowed)]
     if outside:
-        deny(f"{agent} は Bash でも書いてよい場所の外（{', '.join(outside)}）に書けない。一時のファイルは .claude/state/tmp/ に置く")
+        deny(f"{agent} は Bash でも書いてよい場所の外（{shown(outside)}）に書けない。一時のファイルは .claude/state/tmp/ に置く")

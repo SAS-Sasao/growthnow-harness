@@ -243,7 +243,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="版">0.7.5</td>
 <td data-label="日付">2026-12-23</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">小さな不具合の直し。守りが道具の出力先の指定と <code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code> を見る。<code class="nw">visual_check</code> の既定の描き手を LibreOffice にする。D23 の誤検知・<code class="nw">design_trace.py --conflicts</code>・<code class="nw">inquiries.py</code> の <code class="nw">link</code> の字下げと空の原本への <code class="nw">merge</code> を直す（下の「0.7.5 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">小さな不具合の直し。守りが道具の出力先の指定と <code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code> を見る。<code class="nw">visual_check</code>・<code class="nw">render.py</code>・<code class="nw">render_slides.py</code> は、指定が無ければ本物の Office を使わない。D23 の誤検知・<code class="nw">design_trace.py --conflicts</code>・<code class="nw">inquiries.py</code> の <code class="nw">link</code> の字下げと空の原本への <code class="nw">merge</code> を直す（下の「0.7.5 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.2</td>
@@ -445,31 +445,39 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </thead>
 <tbody>
 <tr>
-<td>守り（<code class="nw">guard_bash.py</code>。backlog 161）</td>
+<td><div class="cw">守り（<code class="nw">guard_bash.py</code>。backlog 161）</div></td>
 <td><div class="cw xl"><code class="nw">tools/</code> の道具に書き先を指定する形（<code class="nw">--out</code>・<code class="nw">--records</code>、<code class="nw">convert_xls.py</code>・<code class="nw">wbs_sheet.py</code>・<code class="nw">review_sheet.py new</code> の位置の引数）の指した先も、書き込み先として見る。撮った画像の置き場 <code class="nw">.claude/state/visual/</code> は除く</div></td>
 </tr>
 <tr>
-<td>守り（backlog 162）</td>
-<td><div class="cw xl"><code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code>・<code class="nw">git checkout HEAD &lt;ファイル&gt;</code>・<code class="nw">-p</code>・<code class="nw">--pathspec-from-file</code> を止める。追跡しているかファイルがある名前、読めない名前、読めない場所（<code class="nw">cd "$X"</code>）は、止める側に倒して理由と <code class="nw">git switch</code> を出す。枝の切り替えは通す</div></td>
+<td><div class="cw">守り（backlog 162）</div></td>
+<td><div class="cw xl"><code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code>・<code class="nw">git checkout HEAD &lt;ファイル&gt;</code>・<code class="nw">-p</code>・<code class="nw">--patch</code>・<code class="nw">--pathspec-from-file</code>（<code class="nw">--patc</code>・<code class="nw">--pathspec-fr=</code> のような省略形も）を止める。追跡しているかファイルがある名前、読めない名前、読めない場所（<code class="nw">cd "$X"</code>）は、止める側に倒して理由と <code class="nw">git switch</code> を出す。枝の切り替えは通す</div></td>
 </tr>
 <tr>
-<td><code class="nw">visual_check.py</code>（backlog 163）</td>
+<td><div class="cw"><code class="nw">visual_check.py</code>（backlog 163）</div></td>
 <td><div class="cw xl"><code class="nw">--engine</code> の既定を <code class="nw">libreoffice</code> にした。本物の Office は <code class="nw">--engine office</code> か <code class="nw">auto</code> を指定したときだけ使う</div></td>
 </tr>
 <tr>
-<td><code class="nw">data_std.py</code> の D23</td>
-<td><div class="cw xl">状態の値を、値の全体で比べる。「出荷確定」の中の「確定」、「未確定」、ほかの長い状態の値の一部は数えない</div></td>
+<td><div class="cw"><code class="nw">render.py</code>・<code class="nw">render_slides.py</code> の既定（backlog 163）</div></td>
+<td><div class="cw xl"><code class="nw">--office-fit</code> の既定を <code class="nw">off</code>、<code class="nw">render_slides.py visual</code> の <code class="nw">--engine</code> の既定を <code class="nw">libreoffice</code> にした（関数の既定も同じ）。PowerPoint で高さを測るには <code class="nw">--office-fit auto</code> を指定する</div></td>
 </tr>
 <tr>
-<td><code class="nw">design_trace.py</code></td>
+<td><div class="cw">守りの拒否の文</div></td>
+<td><div class="cw xl">書き先が変数で読めないときは「書き先が変数で読めない: $OUT」と出す</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">data_std.py</code> の D23</div></td>
+<td><div class="cw xl">状態の値を、値の全体で比べる。「出荷確定」の中の「確定」、「未確定」、ほかの長い状態の値の一部は数えない。「再確定」「仮確定」は「確定」に数える（状態の値に「仮確定」があるときは、そちらを指す）</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">design_trace.py</code></div></td>
 <td><div class="cw xl"><code class="nw">--conflicts</code> を <code class="nw">--gaps</code>・<code class="nw">--impl</code> と一緒に渡すと、その指定の表の後に食い違いの表も出す</div></td>
 </tr>
 <tr>
-<td><code class="nw">inquiries.py link</code></td>
+<td><div class="cw"><code class="nw">inquiries.py link</code></div></td>
 <td><div class="cw xl">次の行からの並びに足すとき、今ある並びの字下げにそろえる。深く足すと前の値につながって 1 つの文字列になっていた</div></td>
 </tr>
 <tr>
-<td><code class="nw">inquiries.py merge</code></td>
+<td><div class="cw"><code class="nw">inquiries.py merge</code></div></td>
 <td><div class="cw xl">問合せの原本が <code class="nw">items: []</code> だと、改行が消えて YAML が壊れて落ちていたのを直した</div></td>
 </tr>
 </tbody>
@@ -479,8 +487,9 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>道具がファイルの中で指す書き先は、コマンドの文字列に出ないので守りでは見えない。<code class="nw">doc_import.py --apply --plan</code> は、<code class="nw">plan.json</code> が指すファイルへ書き戻す（コードを読んで確かめた。動かしてはいない）。<code class="nw">intake.py --apply --plan</code> は、<code class="nw">plan.json</code> が指すファイルを <code class="nw">done/</code> へ移す</li>
 <li><code class="nw">--root</code> で別の場所を指す形は見ない（道具が書くのは、その下の決まった名前のファイル）</li>
+<li><code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> を前に付けた形と、<code class="nw">xargs git checkout</code>・git の alias は通る（backlog 172・173）</li>
 </ul>
-<p>D23 の語の境目は、前後が漢字・片仮名・英数かで決める。「一括確定」のように状態を指す複合語は、数えない側になる。</p>
+<p>D23 の語の境目は、前後が漢字・片仮名・英数かで決める（前の「全部」「全件」「再」「仮」と、エンティティの名前は除く）。「一括確定」のように状態を指す複合語は、数えない側になる。</p>
 <h2 id="s-0-7-2-の詳細">0.7.2 の詳細</h2>
 <p>成果物のディレクトリの組み替え（backlog 123・113-2・111・121）の 1 本目である。案件の成果物の置き場所はまだ変えていない。</p>
 <ul>

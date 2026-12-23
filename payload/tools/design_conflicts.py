@@ -19,7 +19,8 @@
 
 使い方:
   uv run python tools/design_trace.py --conflicts         # 機能ごとに並べた表（Markdown）
-  uv run python tools/design_trace.py --conflicts --gaps  # 食い違いのある機能だけ
+  uv run python tools/design_trace.py --conflicts --gaps  # 要件の表の足りない行と、食い違いのある機能だけの表
+  uv run python tools/design_trace.py --conflicts --impl  # 実装できるかの点検の表と、並べた表
 """
 from __future__ import annotations
 

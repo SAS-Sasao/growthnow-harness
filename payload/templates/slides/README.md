@@ -97,7 +97,7 @@ PowerPoint の様式と、原本の YAML からスライドを作る仕組み。
 | 業務フローは 1 枚に詰める順: 余白を詰める（見出し 1.3in・隙間 0.1in・帯は 1 行）→ 列の幅を中身で決める（字は 10pt 以上）→ 同じ枚で 2 段に折り返す（右端と左端を「下の段へ／上の段から」の印でつなぐ）→ 最後に枚を分ける（帯は「受注（続き）」） | 枚が増えると流れが追えない（オーナーの方針 2026-12-19） |
 | 業務の区分の帯は BP の `phases: [{id, name}]`（並び = 左から）と手順の `phase`。`phase` の無い手順は前の手順の区分、`phases` が無ければ BP の名前を全幅に | 見積・受注・出荷などの区切りを横軸で見せる |
 | 担当（レーン）は手順の `actor`、無ければ手順の `source: [RFP-NNN]` の RFP の `who`・`means`。どちらも無く文の書き出しから推した担当は「推定」と出す | 推した担当を確かめたものと取り違えない（仮の扱い。RFP・議事録・回答で確かめる） |
-| 収まるかは本物の PowerPoint で開いた大きさで決める（`--office-fit auto`）。表は行の伸び（最大 1.094 倍を実測）を見込んで 1.12 倍で分け、開いた後に下の帯に重なれば作り直す | ファイルの上の高さと PowerPoint で開いた高さが違う（ランニングの費用の表が帯に重なった） |
+| 本物の PowerPoint で開いた大きさで収まるかを決められる（`--office-fit auto` を指定したとき。既定は off）。表は行の伸び（最大 1.094 倍を実測）を見込んで 1.12 倍で分け、開いた後に下の帯に重なれば作り直す | ファイルの上の高さと PowerPoint で開いた高さが違う（ランニングの費用の表が帯に重なった） |
 | 題の下に罫線と短い藍の印、フッタの上に罫線 | 題・本文・フッタの境目を線 1 本で示し、飾りを増やさない |
 | 下の帯（6.56in）に「詳細・未確認」をまとめる（出典の YAML は出さない） | 細部の置き場所と、確かめていないことを毎回同じ場所に書く |
 | 図・表の下端は下の帯の 0.16in 手前（6.4in。`TABLE_ROOM`・`FIG_BOTTOM`）まで。業務の全体の流れ・業務フロー・全体図・画面の一覧・画面遷移・状態の遷移・総額の棒・運営の図も同じ限りで描く。全体図の凡例は行を低くした形（業務フローと同じ）にして、区画の高さを保つ。凡例の形・アイコンは行の中に収める | 本物の PowerPoint は字が LibreOffice の見積もりより 1 割ほど広く、図の中の字の枠や表の行が伸びる（帯まで描いた図が PowerPoint で帯に重なった） |
@@ -143,12 +143,12 @@ uv run python tools/render_slides.py template                            # 様�
 uv run python tools/render_slides.py render --root <案件> [--mapping templates/slides/p01.yaml]   # 省くと全部の対応表
 uv run python tools/render_slides.py coverage [--mapping …]
 uv run python tools/render_slides.py check <pptx>
-uv run python tools/render_slides.py visual <pptx> --out <dir> [--engine office|libreoffice]
+uv run python tools/render_slides.py visual <pptx> --out <dir> [--engine libreoffice|office|auto]
 uv run python tools/office_export.py --check                     # Windows の Office が使えるか
 uv run python tools/office_export.py <pptx|docx|xlsx> --out <dir>  # 本物の Office で PNG と PDF
 ```
 
-`visual` の `--engine` の既定は `auto`（Windows の PowerPoint が使えれば office、無ければ LibreOffice）。PowerPoint は WSL のパスを開けないので、`office_export.py` が Windows の `%TEMP%` に写して動かし、終われば消す。
+`visual` の `--engine` の既定は `libreoffice`。本物の PowerPoint は `--engine office` か `auto` を指定したときだけ使う（`auto` は Windows の PowerPoint が使えれば office、無ければ LibreOffice）。PowerPoint は WSL のパスを開けないので、`office_export.py` が Windows の `%TEMP%` に写して動かし、終われば消す。
 
 出力先の既定は `<案件>/deliverables/{工程}/`。工程は文書 ID の文字で決める（X 00-common・P 10-pm・R 20-requirements・D 30-design・T 40-test・B 50-build・I 60-infra）。
 

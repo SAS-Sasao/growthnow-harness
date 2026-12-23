@@ -244,6 +244,11 @@ def test_状態の値そのものを指す文は_D23_にする(tmp_path, when):
     assert len(hits) == 1 and "確定 → 登録" in hits[0]["msg"], hits
 
 
+def test_再確定するは_確定に移すと読む(tmp_path):
+    hits = _pairs(tmp_path, "出荷した受注明細の数量を直した", "受注明細を再確定する")
+    assert len(hits) == 1 and "出荷した → 確定" in hits[0]["msg"], hits
+
+
 def test_理由の食い違いの今の状態も別の語の一部を数えない(tmp_path):
     rule = {"id": "RL-09", "name": "判定", "rules": [
         {"id": "R1", "when": "出荷確定を受けた受注明細で単価を当てられない", "then": "受注明細を保留（保留理由は単価なし）にする"}]}
@@ -257,6 +262,8 @@ def test_state_in_は長い状態の値の一部を数えない():
     assert not DS.state_in("確定", "引き当て確定を受けた", states)
     assert not DS.state_in("確定", "確定済の受注", states)
     assert DS.state_in("確定", "引き当て確定の後に確定にする", states)
+    assert DS.state_in("確定", "受注明細を再確定する", states) and DS.state_in("確定", "いったん仮確定にする", states)
+    assert not DS.state_in("確定", "仮確定にする", states | {"仮確定"})     # 仮確定が状態の値なら、そちらを指す
     assert DS.state_in("確定", "受注確定にする", states, own=("受注",))
     assert not DS.state_in("確定", "受注確定にする", states)
 

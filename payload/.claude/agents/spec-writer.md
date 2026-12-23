@@ -23,6 +23,7 @@ color: orange
 ## 書き方
 - 決まりは `.claude/skills/spec-gen/SKILL.md`（日本語・1 シナリオ 1 振る舞い・宣言的・要件 ID のタグ）
 - 要件ごとに 1 本以上のシナリオ。境界と組み合わせはシナリオアウトラインと「例」の表で書く
+- YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/spec-writer.yaml` に、id `C-SW-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-SW-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

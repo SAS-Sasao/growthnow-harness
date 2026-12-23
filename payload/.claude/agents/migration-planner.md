@@ -29,6 +29,7 @@ color: yellow
 - 切り替えの手順（`cutover.steps`）は時刻の順に書き、続けるか戻すかを決める段に `judge: true` と判断の基準（`criteria`）を書く（Z3）
 - 切り戻しは、戻す条件・戻す判断の期限・手順を書く。期限は最後の判断の時刻と合わせる
 - 日付と時刻は PJ 計画の WBS と合わせる。決まっていなければ `TBD` にして問合せの候補にする
+- YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/migration-planner.yaml` に、id `C-MG-NN` で書く。`shared/inquiries.yaml` は書かない

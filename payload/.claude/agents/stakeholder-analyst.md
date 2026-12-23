@@ -26,6 +26,7 @@ color: blue
 - 立場（`side`: 発注元・開発側・発注元の取引先・関係する外部）・影響度（`influence`）・関心度（`interest`）・上下の関係（`reports_to`）を書く。ステークホルダーの関係図と影響度 × 関心度の地図はここから出る
 - 会議（`meetings`）とやり取り（`communication`）には ID（`MT-NN`・`CM-NN`）を付け、出席者・誰から誰へを SH の ID で書く
 - 図の箱になる行（手順・AR・SH・会議・リスク・WBS など）で文が 20 字を超えるときは、図に出す短い名前 `label`（20 字まで）も書く。全文は元の項目に残す（図では文字を切らない。長い文は図が読みにくくなる）
+- YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/stakeholder-analyst.yaml` に、id `C-SH-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-SH-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

@@ -23,6 +23,7 @@ color: blue
 ## 書き方
 - 対象外には必ず理由を書く
 - 未決は「〜の検討」ではなく疑問形で書く。決める人と期限を空にしない（分からなければ `TBD` と書き、リードに回す）
+- YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/scope-analyst.yaml` に、id `C-SC-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-SC-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

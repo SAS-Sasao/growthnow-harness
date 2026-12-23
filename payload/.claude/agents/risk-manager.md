@@ -23,6 +23,7 @@ color: yellow
 ## 書き方
 - 仮置きの問合せ（`status: 仮置き`）ごとにリスクを 1 つ立てる。仮置きが 0 件ならこの手順は飛ばし、未回答の問合せのうち止まるものが大きいものをリスクにする
 - 全ての行に `source`（何から見つけたか。INQ・Q・RFP・BR の ID）を付ける
+- YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/risk-manager.yaml` に、id `C-RM-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-RM-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

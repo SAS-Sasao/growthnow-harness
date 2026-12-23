@@ -16,7 +16,7 @@ color: green
 - `specs/`（凍結した版）・`tests/`・`docs/02-design/05-modules/modules.yaml`
 
 ## 書くもの
-- `src/`（細部のテストは `tests/unit/internal/`）
+- `src/`（細部のテストは `tests/unit/internal/`。`conftest.py`・pytest の設定のファイルは置けない）
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 

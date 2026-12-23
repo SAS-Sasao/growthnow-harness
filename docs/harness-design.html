@@ -198,6 +198,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-10-チームの終わり方">10. チームの終わり方</a></li>
 <li><a href="#s-11-担当のモデルと段上げ">11. 担当のモデルと段上げ</a></li>
 <li><a href="#s-12-確かめていないこと">12. 確かめていないこと</a></li>
+<li><a href="#s-13-汎用版のテスト-CI">13. 汎用版のテスト（CI）</a></li>
 </ul>
 </div>
 </li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
@@ -990,6 +991,81 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </table>
 </div>
 </details>
+<h2 id="s-13-汎用版のテスト-CI">13. 汎用版のテスト（CI）</h2>
+<p>目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、<code class="nw">--durations</code> の出力で重いテストを直すか、<code class="nw">bin/ci_shard.py</code> の目安の秒と組の数を見直す。</p>
+<div class="tbl stack">
+<table class="n2">
+<thead>
+<tr>
+<th>いつ</th>
+<th>workflow</th>
+<th>回すもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="いつ">PR（コードを含む）</td>
+<td data-label="workflow"><code class="nw">ci.yml</code></td>
+<td data-label="回すもの"><div class="cw">根の tests・手順書の HTML の確かめ・<code class="nw">payload/tests</code>（3 組に分けて同時に）・<code class="nw">spec_check</code></div></td>
+</tr>
+<tr>
+<td data-label="いつ">PR（md と docs/ だけ）</td>
+<td data-label="workflow"><code class="nw">ci.yml</code></td>
+<td data-label="回すもの"><div class="cw">根の tests と手順書の HTML の確かめ。<code class="nw">payload/tests</code> は飛ばす。<code class="nw">payload</code>・<code class="nw">payload-infra</code>・<code class="nw">bin</code>・<code class="nw">tests</code>・<code class="nw">.github</code> の下を変えた PR は全部を回す</div></td>
+</tr>
+<tr>
+<td data-label="いつ">毎晩（JST 2:37）と手で起動</td>
+<td data-label="workflow"><code class="nw">nightly.yml</code></td>
+<td data-label="回すもの"><div class="cw">全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント）</div></td>
+</tr>
+<tr>
+<td data-label="いつ">置き場所に関わる道具を触る PR と手で起動</td>
+<td data-label="workflow"><code class="nw">relayout-e2e.yml</code></td>
+<td data-label="回すもの"><div class="cw">案件の写しに当てる E2E</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><code class="nw">ci.yml</code> のまとめの job <code class="nw">test</code> は、テストを飛ばしたときも結果を返す。枝の保護の必須の検査を指定する場合は <code class="nw">test</code> を指定する（汎用版の main には枝の保護を付けていない）</li>
+<li>PR に積み直すと、同じ PR の古い実行は打ち切る。<code class="nw">nightly.yml</code> は打ち切らない</li>
+<li>main への push では <code class="nw">ci.yml</code> を回さない。main で落ちるものは nightly で分かる</li>
+</ul>
+<h3 id="s-13-1-環境に依るテスト">13.1 環境に依るテスト</h3>
+<p><code class="nw">payload/tests</code> の目印と、回る場所は次のとおりである。飛んだ理由は <code class="nw">pytest -rs</code> で出る。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>目印</th>
+<th>要るもの</th>
+<th>回る場所</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="目印"><code class="nw">needs_libreoffice</code></td>
+<td data-label="要るもの"><div class="cw">LibreOffice と日本語のフォント</div></td>
+<td data-label="回る場所">nightly・手元</td>
+</tr>
+<tr>
+<td data-label="目印"><code class="nw">needs_chromium</code></td>
+<td data-label="要るもの"><div class="cw">Playwright の Chromium</div></td>
+<td data-label="回る場所">nightly・手元</td>
+</tr>
+<tr>
+<td data-label="目印"><code class="nw">needs_trial</code></td>
+<td data-label="要るもの"><div class="cw">公開の試しの案件の clone（ホームの <code class="nw">growthnow-trial-app</code>）</div></td>
+<td data-label="回る場所">nightly・手元</td>
+</tr>
+<tr>
+<td data-label="目印"><code class="nw">needs_office</code></td>
+<td data-label="要るもの"><div class="cw">Windows の本物の Office（PowerPoint・Word・Excel）</div></td>
+<td data-label="回る場所">手元だけ（CI と nightly では回らない）</td>
+</tr>
+</tbody>
+</table>
+</div>
 </main>
 </div>
 <script>

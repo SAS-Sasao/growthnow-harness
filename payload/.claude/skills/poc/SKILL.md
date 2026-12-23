@@ -35,7 +35,7 @@ model: opus
 1. 対象の FN と、その画面・業務フロー（BR・BP）を読み、見せる操作の筋書きを 3〜5 本に絞る（PoC の範囲を PR の本文に書く）
 2. `poc-builder` を呼んで `poc/` に作らせる。`poc/README.md` に起動の手順と、見せる筋書きを書かせる
 3. 手元で起動して筋書きを通す（Docker の PostgreSQL か Neon のブランチ）。筋書きの画面を Playwright で撮り、Skill `visual-check` の手順で見る（見せる前に崩れを直す。1 回まで）
-4. Vercel + Neon への反映は Actions の `poc-deploy`（手で起動する workflow）。秘密情報は workflow の secret だけにあり、AI は触らない。URL を PR に書く
+4. Vercel + Neon への反映は Actions の `poc-deploy`（手で起動する workflow）。秘密情報は workflow の secret だけにあり、AI は触らない。URL を PR に書く。`run.deploy` が `local`（ひな形の既定）の間は守りが止めるので、手元の確認と PR までで終える。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする。切り替えた後は、権限の表の N05 のとおり反映まで進めて知らせる
 5. 発注元の反応は、要望（`RQ`）と決定の候補として要件定義のリードに返す（実行の記録の `notes` にも書く）
 
 ## 3. 終わり方

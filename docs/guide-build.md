@@ -12,7 +12,7 @@
 
 - 凍結した仕様（タグ `spec/vN`）の feature ごとに、テストを書く → 確定する → 実装する → レビューのループを回す（`build-loop`）
 - 環境（Dockerfile・`compose.yaml`・`.devcontainer/`）と、アプリの依存の定義・lock を用意する（`env-engineer`。実装の担当は依存を書けず、足したいときは `env-engineer` に頼む）
-- `project.yaml` の `run.deploy` が `local`（既定。未設定も同じ）の間は、AI が外へ公開・反映するコマンドを守りが止める（push・PR・CI・マージはふだんどおり。`poc`・`aws` に変えるのは人で、PR にする）
+- `project.yaml` の `run.deploy` が `local`（既定。未設定も同じ）の間は、AI が外へ公開・反映するコマンドを守りが止める（push・PR・CI・マージはふだんどおり。`poc`・`aws` に変えるのは人で、main にマージする。守りは作業中の値と main の値の両方を読む）
 - デプロイのモード（`local` 既定・`poc`・`aws`）を選んで、受入のエビデンスを出す
 - 要件定義の途中で画面の動きを見せたいとき、一部の機能だけ先に作る（PoC）
 

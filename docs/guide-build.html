@@ -233,7 +233,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>凍結した仕様（タグ <code class="nw">spec/vN</code>）の feature ごとに、テストを書く → 確定する → 実装する → レビューのループを回す（<code class="nw">build-loop</code>）</li>
 <li>環境（Dockerfile・<code class="nw">compose.yaml</code>・<code class="nw">.devcontainer/</code>）と、アプリの依存の定義・lock を用意する（<code class="nw">env-engineer</code>。実装の担当は依存を書けず、足したいときは <code class="nw">env-engineer</code> に頼む）</li>
-<li><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code>（既定。未設定も同じ）の間は、AI が外へ公開・反映するコマンドを守りが止める（push・PR・CI・マージはふだんどおり。<code class="nw">poc</code>・<code class="nw">aws</code> に変えるのは人で、PR にする）</li>
+<li><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code>（既定。未設定も同じ）の間は、AI が外へ公開・反映するコマンドを守りが止める（push・PR・CI・マージはふだんどおり。<code class="nw">poc</code>・<code class="nw">aws</code> に変えるのは人で、main にマージする。守りは作業中の値と main の値の両方を読む）</li>
 <li>デプロイのモード（<code class="nw">local</code> 既定・<code class="nw">poc</code>・<code class="nw">aws</code>）を選んで、受入のエビデンスを出す</li>
 <li>要件定義の途中で画面の動きを見せたいとき、一部の機能だけ先に作る（PoC）</li>
 </ul>

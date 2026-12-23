@@ -5,9 +5,9 @@ import pathlib
 import re
 import shlex
 
-from _common import LEAD_MARK, LOCAL_MODE, deny, deploy_mode, lead_config, lead_session, match, policy, read_input, rel, root, who
+from _common import LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, policy, read_input, rel, root, who
 from _lead_bash import UNREADABLE, Git, gh_reason, main_git, move, run_targets, signal_reason, tool_outputs, unwrap
-from _project_guards import dependency_reason, publish_reason
+from _project_guards import dependency_reason, mode_file_write, moves_remote_record, publish_reason
 
 inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -182,8 +182,8 @@ if (re.search(r"git\s+tag\b.*\b(req|spec)/v", cmd) and re.search(r"git\s+tag(?![
     deny("フェーズゲートのタグ（req/vN・spec/vN）は workflow（req-release・spec-release）だけが打つ")
 if re.search(r"(^|[\s;|&])(cat|less|head|tail|source|\.)\s+[^\s]*\.env\b", cmd):
     deny(".env などの秘密情報は読まない")
-if deploy_mode(root(inp)) == "local" and (what := publish_reason(cmd)):     # 下の反映の止めより先（理由を分かるようにする）
-    deny(f"{LOCAL_MODE}: {what}（project.yaml の run.deploy。未設定も local）")
+if (what := publish_reason(cmd)) and (source := local_source(root(inp))):     # 下の反映の止めより先（理由を分かるようにする）
+    deny(f"{LOCAL_MODE}: {what}（{source}）。{SWITCH}")
 if re.search(r"\baws\s+\S+\s+(create|delete|put|update|terminate|run|deploy|start|stop)", cmd):
     deny("AWS への書き込みのコマンドは止めている（反映は Actions だけ）")
 if re.search(r"git\s+push\b[^;&|]*\s(\S+:)?main(?![\w/.-])", cmd):
@@ -280,6 +280,14 @@ if reason := discards_changes(cmd, pathlib.Path(inp.get("cwd") or root(inp))):  
     deny(f"{LEAD_MARK} {reason}" if lead_session(inp) else reason)
 
 targets = written_paths(cmd) + tool_written(cmd)
+# 反映の守りが読む値（project.yaml の run.deploy と origin/main の記録）は、守られる側が緩められないようにする
+changed = mode_file_write(cmd, root(inp)) or ("project.yaml への書き込み" if "project.yaml" in targets else None)
+if changed and (source := local_source(root(inp))):
+    deny(f"デプロイのモードが local の間は、コマンドで project.yaml を書き換えない（{changed}。{source}）。"
+         f"直すときは Edit・Write を使う（run.deploy を緩めるのは人。{SWITCH}）")
+if any(moves_remote_record(sub, args) for sub, args, _ in git_calls(cmd, pathlib.Path(inp.get("cwd") or root(inp)))) \
+        or any(re.match(r"\.git/(refs/|packed-refs$|config$)", t) for t in targets):
+    deny("origin/main の記録（remote の設定と refs/remotes）は手で動かさない（反映の守りが読む）。更新は git fetch origin で行う")
 if any(re.match(r"db/(schema\.sql|migrations/)", t) for t in targets):
     deny("db/schema.sql・db/migrations/ は生成物。tools/gen_ddl.py で作る")
 guarded = agent in pol["protected"]["agents"] or agent == "loop-main"

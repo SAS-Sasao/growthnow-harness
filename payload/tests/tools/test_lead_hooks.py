@@ -13,6 +13,13 @@ HOOKS = ROOT / ".claude/hooks"
 LEAD = {"GROWTHNOW_LEAD": "1"}
 
 
+def merge_to_main(root):
+    """project.yaml が main に入った形にする（反映の守りは origin/main の版も読む）。"""
+    for a in (["init", "-q"], ["add", "project.yaml"], ["commit", "-qm", "x"], ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
+                       check=True, capture_output=True)
+
+
 def run(script, payload, env=None, root=ROOT):
     e = dict(os.environ, CLAUDE_PROJECT_DIR=str(root))
     for k in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD", "GROWTHNOW_LEAD_BASE"):
@@ -87,6 +94,7 @@ def test_人のセッションは今までどおり(cmd):
 def test_反映の_workflow_はデプロイのモードで決まる(project):
     """権限の表は poc-deploy を止めない。モードが local の案件では、デプロイのモードの守りが止める（ひな形は local）。"""
     (project / "project.yaml").write_text("run:\n  deploy: poc\n", encoding="utf-8")
+    merge_to_main(project)
     assert bash("gh workflow run poc-deploy", root=project) == "allow"
     assert bash("gh workflow run infra-apply", env={}, root=project) == "allow"
     assert bash("gh workflow run poc-deploy") == "deny"

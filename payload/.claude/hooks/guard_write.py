@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """H3・H12（PreToolUse: Edit|Write|MultiEdit|NotebookEdit）— 合格の条件を守り、担当ごとに書いてよい場所を絞る。"""
-from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, who
+import re
+
+from _common import LEAD_MARK, SWITCH, deny, deploy_mode, lead_config, lead_session, match, mode_in, policy, read_input, rel, root, who
 
 inp = read_input()
 base = root(inp)
@@ -11,6 +13,32 @@ if not path:
 r = rel(path, base)
 pol = policy()
 agent = who(inp)
+
+
+
+def after_edit(path) -> str | None:
+    """Edit・MultiEdit・Write の後の本文。再現できなければ None。"""
+    if "content" in ti:
+        return str(ti["content"])
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    for e in ti.get("edits") or [ti]:
+        old, new = str(e.get("old_string") or ""), str(e.get("new_string") or "")
+        if not old or old not in text:
+            return None
+        text = text.replace(old, new) if e.get("replace_all") else text.replace(old, new, 1)
+    return text
+
+
+# 反映の守りが読む値は、守られる側（AI。どのセッションも）が緩められないようにする
+if re.search(r"(^|/)\.git/(refs/|packed-refs$|config$)", str(path)):
+    deny("origin/main の記録（.git の参照と設定）は手で書かない（反映の守りが読む）")
+if r == "project.yaml" and deploy_mode(base) == "local":
+    after = after_edit(base / r)
+    if after is None or mode_in(after) != "local":
+        deny(f"run.deploy を local から緩めるのは人だけ（AI は書き換えない）。{SWITCH}")
 
 if r is not None and match(r, pol["generated"]):
     deny(f"{r} は生成物。手で書かない（tools/gen_ddl.py がエンティティ定義の YAML から作る）")

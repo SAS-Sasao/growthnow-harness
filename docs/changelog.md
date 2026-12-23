@@ -56,13 +56,14 @@
 
 | 対象 | 内容 |
 |---|---|
-| デプロイのモードが `local` の案件 | `project.yaml` の `run.deploy` が `local`（未設定・知らない値・ファイル無しも `deploy_gate.py` と同じで `local`）のとき、`guard_bash.py` が外へ公開・反映するコマンドを止める。`vercel`・`netlify deploy`・`gh workflow run`／`enable`（反映しない workflow を除く）・`gh api` の dispatches・トンネル（`ngrok`・`cloudflared`・`lt`・`tailscale funnel`・`ssh -R`）・`aws` の書き込み・`cdk deploy`・`terraform apply`・`docker push`・`fly`・`railway` など。前置き（`env`・`timeout`・`nice`・`sudo`）・`bash -c`・`npx` の後ろも見る。push・PR・CI・マージと、手元の `docker compose`・`uv run`・`npm run dev`・`curl localhost` は通る |
+| デプロイのモードが `local` の案件 | `project.yaml` の `run.deploy` が `local`（未設定・知らない値・ファイル無しも `deploy_gate.py` と同じで `local`）のとき、`guard_bash.py` が外へ公開・反映するコマンドを止める。守りは作業中の値と main に入った値（`origin/main`。読めなければ `local`）の両方を読み、どちらかが `local` なら止める。`vercel`・`netlify deploy`・`gh workflow run`／`enable`（反映しない workflow を除く）・`gh api` の dispatches・トンネル（`ngrok`・`cloudflared`・`lt`・`tailscale funnel`・`ssh -R`）・`aws` の書き込み・`cdk deploy`・`terraform apply`・`docker push`・`fly`・`railway` など。前置き（`env`・`timeout`・`nice`・`sudo`）・`bash -c`・`npx` の後ろも見る。push・PR・CI・マージと、手元の `docker compose`・`uv run`・`npm run dev`・`curl localhost` は通る |
+| 緩める書き換え | `run.deploy` を `local` から `poc`・`aws` に変える Edit・Write は、どのセッションでも止まる。`local` の間は `project.yaml` に書くコマンド（`sed -i`・`yq -i`・`python -c`・`cp`・リダイレクトなど）も止まる（読むコマンドは通る）。`origin/main` の記録を手で動かす操作（`git update-ref`・`git remote set-url`・`.git/` への書き込みなど）も止まる。`project.yaml` に触る main への PR は、案件リードはマージせず人を待つ（CODEOWNERS にも足した） |
 | `poc`・`aws` の案件 | この止めは当たらない。今までの守り（`vercel --prod`・`terraform apply`・`aws` の書き込みなど）とフェーズゲートのまま |
 | アプリの依存 | `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json` は `env-engineer` だけが書く。`implementer`・`test-writer` は Edit・Write も `uv add`・`npm install <名前>` も止まり、足したいときは `env-engineer` に頼む |
 
-**同期した案件への影響**: ひな形の `run.deploy` は `local` なので、同期すると、これまで通っていた AI の `vercel deploy`（本番でない反映）・`docker push`・`ngrok`・`gh workflow run deploy` などが止まる。出す段階の案件は、人が `run.deploy` を `poc`・`aws` に変えて PR にする。
+**同期した案件への影響**: ひな形の `run.deploy` は `local` なので、同期すると、これまで通っていた AI の `vercel deploy`（本番でない反映）・`docker push`・`ngrok`・`gh workflow run deploy` などが止まる。権限の表で打てる `poc-deploy`（N05）と `/poc` の反映も同じ（要件の途中の PoC も「今回はローカル」のうちは出さない）。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。切り替えた後は N05 のとおり AI が反映まで進める。反映の守りは `origin/main` を読むので、remote の無い手元だけの案件は `local` 扱いになる。
 
-**守れないもの**: コマンドの文字列で見るので、シェルのスクリプトの中身・MCP の道具・`project.yaml` を AI が書き換える形は見ない（書き換えないことは文の決まり）。
+**守れないもの**: コマンドの文字列で見るので、シェルのスクリプトの中身・MCP の道具は見ない。守りのファイル（`.claude/hooks/`・`settings.json`）を人と話すセッションの AI が書き換える形も、この版では止めていない（最後の守りは main の枝の保護と CODEOWNERS）。
 
 ## 0.7.6 の詳細
 

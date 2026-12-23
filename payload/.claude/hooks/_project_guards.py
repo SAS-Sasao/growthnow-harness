@@ -1,8 +1,11 @@
 """案件の設定と担当で決まる Bash の守りの判定（guard_bash が使う。標準ライブラリだけで動く）。
 
 - publish_reason: 外へ公開・反映するコマンド（デプロイのモードが local の案件で止める）
+- mode_file_write: project.yaml（反映の守りが読む値）を書き換え得るコマンド
+- moves_remote_record: origin/main の記録を手で動かす git の操作
 - dependency_reason: アプリの依存の定義と lock を書き換えるコマンド
 コマンドの文字列で見分けるため漏れは残る（シェルのスクリプトの中身・MCP の道具は見ない）。"""
+import pathlib
 import re
 
 from _lead_bash import SHELLS, expand, unwrap, uv_command
@@ -294,3 +297,76 @@ def changes_dependencies(words: list[str]) -> str | None:
 
 def dependency_reason(cmd: str) -> str | None:
     return next((what for words in commands(cmd) if (what := changes_dependencies(words))), None)
+
+
+MODE_FILE = "project.yaml"
+INTERPRETER = re.compile(r"python[\d.]*|node(js)?|deno|bun|ruby|perl|php")
+WRITERS = ("tee", "truncate", "rm", "unlink", "shred", "sponge", "patch", "ed", "ex", "vi", "vim", "nvim", "nano", "emacs", "mv")
+COPIERS = ("cp", "install", "rsync", "ln")
+
+
+def is_mode_file(word: str) -> bool:
+    return word.rstrip("/").rpartition("/")[2] == MODE_FILE
+
+
+def runs_tool(args: list[str]) -> bool:
+    """python などが、案件の道具（tools/）か pytest を走らせているだけか。"""
+    for i, a in enumerate(args):
+        if a == "-m":
+            return args[i + 1:i + 2] == ["pytest"]
+        if a == "-" or re.fullmatch(r"-[a-zA-Z]*[ce]", a):
+            return False
+        if not a.startswith("-"):
+            return a.startswith(("tools/", "./tools/")) or "/tools/" in a
+    return False
+
+
+def writes_mode_file(words: list[str], mentioned: bool, base: pathlib.Path) -> str | None:
+    head, args = words[0].rpartition("/")[2], words[1:]
+    if INTERPRETER.fullmatch(head):
+        return head if mentioned and not runs_tool(args) else None
+    if head == "dd":
+        return head if any(a.startswith("of=") and is_mode_file(a[3:]) for a in args) else None
+    if not any(is_mode_file(a) for a in args):
+        return None
+    flags = [a for a in args if a.startswith("-")]
+    if head in WRITERS:
+        return head
+    if head in ("sed", "gsed") and any(a.startswith("--in-place") or re.match(r"-[a-zA-Z]*i", a) for a in flags):
+        return "sed -i"
+    if head == "yq" and any(a == "--inplace" or re.match(r"-[a-zA-Z]*i", a) for a in flags):
+        return "yq -i"
+    if head in ("awk", "gawk") and "inplace" in args:
+        return "awk -i inplace"
+    if head in COPIERS:
+        found = [a for a in args if not a.startswith("-")]
+        dest = option_value(args, "-t", "--target-directory") or (found[-1] if found else "")
+        return head if is_mode_file(dest) or (base / dest).resolve() == base else None      # 根へ同じ名前で写す形も
+    if head == "git" and next((a for a in args if a in ("checkout", "restore", "rm", "mv")), None):
+        return "git checkout・restore・rm・mv"
+    return None
+
+
+def mode_file_write(cmd: str, base: pathlib.Path) -> str | None:
+    """project.yaml（か git の参照のファイル）を書き換え得るコマンドがあれば、その呼び名。読むだけのコマンドは None。"""
+    mentioned = any(x in cmd for x in (MODE_FILE, ".git/refs", "packed-refs"))
+    return next((what for words in commands(cmd) if (what := writes_mode_file(words, mentioned, base))), None)
+
+
+def moves_remote_record(sub: str, args: list[str]) -> bool:
+    """origin/main の記録（remote の設定と refs/remotes）を、fetch の通常の動きでなく手で動かす git の操作か。"""
+    found = [a for a in args if not a.startswith("-")]
+    if sub == "update-ref":
+        return "--stdin" in args or any("remotes/" in a for a in args)
+    if sub == "symbolic-ref":
+        return any("remotes/" in a for a in found) and (len(found) > 1 or "-d" in args or "--delete" in args)
+    if sub == "remote":
+        return found[:1] != [] and found[0] in ("add", "set-url", "remove", "rm", "rename")
+    if sub == "config":
+        keys = [a for a in found if a.startswith(("remote.", "url."))]
+        writing = len(found) > 1 and found[0] != "get"
+        return bool(keys) and (writing or any(a.startswith(("--unset", "--add", "--replace-all", "--remove-section",
+                                                           "--rename-section")) for a in args))
+    if sub in ("fetch", "pull", "push"):
+        return any(":" in a and re.match(r"(refs/)?remotes/", a.partition(":")[2]) for a in args)
+    return False

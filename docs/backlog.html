@@ -547,6 +547,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="内容"><div class="cw xl">D11 の明細の判定（主キーが親の主キー + ほかの列）が、版の行のマスタ（標準単価 = 商品のキー + 適用開始日）と受付の記録（キー + 利用者 + API）まで明細と見て、「名前はヘッダの名前 + 明細」と言う（0.7.6 で試しの案件に当てて分かった。重さは低。D11.物理名は論理名に合わせるので出ない）</div></td>
 <td data-label="状態"><div class="cw">未着手</div></td>
 </tr>
+<tr>
+<td data-label="番号">189</td>
+<td data-label="内容"><div class="cw xl">公開・反映の守り（0.7.7）に残るすり抜け: 道具の名前を変数にする形（<code class="nw">$x deploy</code>）・<code class="nw">node node_modules/…</code> の直呼び・<code class="nw">gh run rerun</code>・Vercel と Netlify の REST・<code class="nw">@aws-amplify/cli</code>・<code class="nw">npm run</code> の deploy で始まらない名前。読み方も、YAML の別の所が壊れた <code class="nw">project.yaml</code> は守りと <code class="nw">deploy_gate</code> でずれ得る</div></td>
+<td data-label="状態"><div class="cw">未着手（<code class="nw">PUBLISH_URL</code>・<code class="nw">ALIASES</code> に足す、<code class="nw">npm run</code> は <code class="nw">package.json</code> の中身を見る案）</div></td>
+</tr>
 </tbody>
 </table>
 </div>

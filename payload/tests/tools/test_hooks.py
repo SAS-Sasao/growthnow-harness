@@ -8,6 +8,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = ROOT / ".claude/hooks"
 
 
+def poc_project(root):
+    """main に deploy: poc が入った案件（反映の守りは origin/main の版も読む）。"""
+    (root / "project.yaml").write_text("run:\n  deploy: poc\n", encoding="utf-8")
+    for a in (["init", "-q"], ["add", "project.yaml"], ["commit", "-qm", "x"], ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
+                       check=True, capture_output=True)
+
+
 def run(script, payload, env=None):
     import os
     e = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT))
@@ -119,7 +127,7 @@ def test_技術選定と環境と_PoC_の書き込みの範囲():
 
 
 def test_クラウドへの反映と_main_への_push_は手元で止める(tmp_path):
-    (tmp_path / "project.yaml").write_text("run:\n  deploy: poc\n", encoding="utf-8")
+    poc_project(tmp_path)
     assert bash("", "git push origin main") == "deny"
     assert bash("", "git push origin HEAD:main") == "deny"
     assert bash("", "git push origin req/2026-12-19-main-flow") == "allow"

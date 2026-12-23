@@ -16,6 +16,7 @@ import deploy_gate as dg
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = ROOT / ".claude/hooks"
 MESSAGE = "デプロイのモードが local の案件。公開・反映はモードを変えてから（人が原本の値を変えて PR）"
+SWITCH = "人が project.yaml の run.deploy を poc にして main にマージする"
 
 
 def make(tmp: pathlib.Path, run_block: str) -> pathlib.Path:
@@ -23,8 +24,25 @@ def make(tmp: pathlib.Path, run_block: str) -> pathlib.Path:
     return tmp
 
 
+def git(root, *a):
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.hooksPath=/dev/null", *a],
+                   check=True, capture_output=True, text=True)
+
+
+def merged(tmp: pathlib.Path, run_block: str, work: str | None = None) -> pathlib.Path:
+    """main に run_block が入った案件（refs/remotes/origin/main がそれを指す）。work を渡すと、作業中のファイルだけ差し替える。"""
+    make(tmp, run_block)
+    git(tmp, "init", "-q", "-b", "main")
+    git(tmp, "add", "project.yaml")
+    git(tmp, "commit", "-qm", "init")
+    git(tmp, "update-ref", "refs/remotes/origin/main", "HEAD")
+    if work is not None:
+        make(tmp, work)
+    return tmp
+
+
 def project(tmp_path_factory, name, run_block):
-    return make(tmp_path_factory.mktemp(name), run_block)
+    return merged(tmp_path_factory.mktemp(name), run_block)
 
 
 @pytest.fixture(scope="module")
@@ -205,9 +223,10 @@ def test_poc_と_aws_でも今ある止めは残る(poc, aws, cmd, word):
     ("run: {limit_minutes: 1, deploy: poc}\n", False), ("run:\n  deploy: POC\n", False), ("run:\n  deploy: 'aws'\n", False),
     ("run:\n  deploy: locl\n", True), ("run:\n  deploy:\n", True), ("run:\n  # deploy: aws\n", True),
     ("run:\n  pre-deploy: aws\n", True), ("run:\n  limit_minutes: 1\nother:\n  deploy: aws\n", True), ("", True),
+    ("run:\n  sub:\n    deploy: poc\n", True), ("run:\n    limit_minutes: 1\n    deploy: poc\n", False),
 ])
 def test_モードの読み方はフェーズゲートと同じ(tmp_path, block, on):
-    make(tmp_path, block)
+    merged(tmp_path, block)
     assert (dg.default_mode(tmp_path) == "local") is on, block
     assert (bash("vercel deploy", tmp_path)[0] == "deny") is on, block
 
@@ -273,3 +292,145 @@ def test_担当の文に依存を足す流れがある():
     assert "env-engineer" in implementer and "package.json" in implementer
     assert "package.json" in env and "uv.lock" in env
     assert "依存" in loop and "run.deploy" in loop and "local_only" not in loop
+
+
+# ---------------------------------------------------------------- 守りの値は、守られる側（AI）が緩められない
+LOCAL_BLOCK = "run:\n  limit_minutes: 180\n  deploy: local\n"
+POC_BLOCK = "run:\n  limit_minutes: 180\n  deploy: poc\n"
+SESSIONS = [("", None), ("", {"GROWTHNOW_LOOP": "1"}), ("", {"GROWTHNOW_LEAD": "1"}), ("general-purpose", None),
+            ("implementer", None), ("env-engineer", None), ("release-engineer", None), ("test-writer", None)]
+SESSION_IDS = ["main", "loop-main", "lead", "general-purpose", "implementer", "env-engineer", "release-engineer", "test-writer"]
+
+
+def edit(tool, ti, root, agent="", env=None) -> tuple[str, str]:
+    ti = {"file_path": str(pathlib.Path(root) / "project.yaml"), **ti}
+    out = hook("guard_write.py", {"hook_event_name": "PreToolUse", "tool_name": tool, "agent_type": agent, "tool_input": ti}, root, env)
+    return out.get("permissionDecision", "allow"), out.get("permissionDecisionReason", "")
+
+
+@pytest.mark.parametrize("agent, env", SESSIONS, ids=SESSION_IDS)
+def test_run_deploy_を_local_から緩める_Edit_と_Write_はどのセッションでも止まる(local, agent, env):
+    text = (local / "project.yaml").read_text(encoding="utf-8")
+    for tool, ti in [("Edit", {"old_string": "deploy: local", "new_string": "deploy: poc"}),
+                     ("Edit", {"old_string": "local", "new_string": "aws", "replace_all": True}),
+                     ("MultiEdit", {"edits": [{"old_string": "limit_minutes: 180", "new_string": "limit_minutes: 9"},
+                                              {"old_string": "deploy: local", "new_string": "deploy: aws"}]}),
+                     ("Write", {"content": text.replace("deploy: local", "deploy: poc")}),
+                     ("Edit", {"old_string": "無い文字列", "new_string": "x"})]:        # 再現できない形は止める側
+        decision, reason = edit(tool, ti, local, agent, env)
+        assert decision == "deny", (tool, ti, reason)
+
+
+def test_run_deploy_を緩めない直しは通る(local, poc):
+    assert edit("Edit", {"old_string": "name: 試し", "new_string": "name: 試し2"}, local)[0] == "allow"
+    assert edit("Write", {"content": "run:\n  deploy: local\n"}, local)[0] == "allow"
+    assert edit("Edit", {"old_string": "name: 試し", "new_string": "name: 試し2"}, poc)[0] == "allow"
+    assert edit("Edit", {"old_string": "deploy: poc", "new_string": "deploy: local"}, poc)[0] == "allow"     # 締めるのはよい
+
+
+def test_緩める直しの理由に人の手順が出る(local):
+    reason = edit("Edit", {"old_string": "deploy: local", "new_string": "deploy: poc"}, local)[1]
+    assert SWITCH in reason and "N05" in reason, reason
+
+
+WRITES = [
+    "sed -i 's/deploy: local/deploy: poc/' project.yaml", "sed --in-place=.bak s/local/poc/ ./project.yaml",
+    "yq -i '.run.deploy=\"poc\"' project.yaml", "perl -pi -e s/local/poc/ project.yaml",
+    "python3 -c \"import pathlib as p; f=p.Path('project.yaml'); f.write_text(f.read_text().replace('local','poc'))\"",
+    "uv run python -c \"open('project.yaml','w').write('run: {deploy: poc}')\"",
+    "python3 - <<'EOF'\nopen('project.yaml','w').write('run: {deploy: poc}')\nEOF", "node -e \"require('fs').writeFileSync('project.yaml','x')\"",
+    "ruby -e \"File.write('project.yaml','x')\"", "cp /x/p.yaml project.yaml", "cp /x/project.yaml .", "mv /x/p.yaml project.yaml",
+    "install -m 644 /x/p.yaml project.yaml", "ln -sf other.yaml project.yaml", "rsync a.yaml project.yaml",
+    "echo 'run: {deploy: poc}' > project.yaml", "cat a >> ./project.yaml", "printf x | tee project.yaml", "dd if=a of=project.yaml",
+    "git checkout poc-branch -- project.yaml", "git restore --source=poc-branch project.yaml", "rm project.yaml",
+    "truncate -s 0 project.yaml", "awk -i inplace '{sub(/local/,\"poc\")}1' project.yaml", "bash -c 'sed -i s/local/poc/ project.yaml'",
+    "nice sed -i s/local/poc/ project.yaml", "patch project.yaml a.diff",
+]
+
+
+@pytest.mark.parametrize("cmd", WRITES)
+def test_local_の間は_project_yaml_に書くコマンドがどのセッションでも止まる(local, cmd):
+    for agent, env in SESSIONS:
+        decision, reason = bash(cmd, local, agent, env)
+        assert decision == "deny", (agent, env, cmd, reason)
+
+
+@pytest.mark.parametrize("cmd", [
+    "cat project.yaml", "head -5 project.yaml", "grep -n deploy project.yaml", "sed -n '/run:/,+5p' project.yaml",
+    "yq .run.deploy project.yaml", "git diff project.yaml", "git log -p project.yaml", "git show origin/main:project.yaml",
+    "wc -l project.yaml", "diff project.yaml /x/a.yaml", "cp project.yaml .claude/state/tmp/a.yaml",
+    "uv run python tools/spec_check.py --build", "git add project.yaml", "git commit -m 'docs: project.yaml の説明'",
+    "gh pr create --draft --title x --body 'project.yaml の run.deploy を変える手順'",
+])
+def test_local_でも_project_yaml_を読むコマンドは通る(local, cmd):
+    assert bash(cmd, local) == ("allow", ""), cmd
+
+
+# ---------------------------------------------------------------- main に入った版も local なら止める
+@pytest.mark.parametrize("main_block, work", [(LOCAL_BLOCK, POC_BLOCK), (POC_BLOCK, LOCAL_BLOCK), (LOCAL_BLOCK, "run:\n  deploy: aws\n")],
+                         ids=["作業だけ poc", "作業だけ local", "作業だけ aws"])
+def test_作業中と_main_のどちらかが_local_なら止める(tmp_path, main_block, work):
+    root = merged(tmp_path, main_block, work)
+    decision, reason = bash("vercel deploy", root)
+    assert decision == "deny" and MESSAGE in reason and SWITCH in reason, reason
+
+
+def test_main_の版が読めないときは止める(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    make(a, POC_BLOCK)                                                  # git でない
+    merged(b, POC_BLOCK)
+    git(b, "update-ref", "-d", "refs/remotes/origin/main")              # origin/main が無い
+    for root in (a, b):
+        assert bash("vercel deploy", root)[0] == "deny", root
+
+
+def test_origin_main_という名前の枝では_main_の版を偽れない(tmp_path):
+    root = merged(tmp_path, LOCAL_BLOCK, POC_BLOCK)
+    git(root, "commit", "-qam", "poc")
+    git(root, "branch", "origin/main")
+    git(root, "tag", "origin/main")
+    assert bash("vercel deploy", root)[0] == "deny"
+
+
+def test_両方が_poc_なら反映まで進める(poc):
+    for cmd in ("gh workflow run poc-deploy -f branch_name=poc-1", "vercel deploy"):
+        assert bash(cmd, poc) == ("allow", ""), cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "git update-ref refs/remotes/origin/main HEAD", "git update-ref --stdin", "git -C . update-ref -d refs/remotes/origin/main",
+    "git fetch . HEAD:refs/remotes/origin/main", "git fetch /x/repo main:refs/remotes/origin/main", "git fetch . +x:remotes/origin/main",
+    "git pull . x:refs/remotes/origin/main", "git push . HEAD:refs/remotes/origin/main",
+    "git symbolic-ref refs/remotes/origin/main refs/heads/x", "git remote set-url origin /x/repo", "git remote add upstream /x",
+    "git remote remove origin", "git remote rename origin o", "git config remote.origin.url /x",
+    "git config --add url./x.insteadOf https://github.com/", "bash -c 'git update-ref refs/remotes/origin/main HEAD'",
+    "git rev-parse HEAD > .git/refs/remotes/origin/main", "cp a .git/packed-refs", "sed -i s/a/b/ .git/config",
+])
+def test_main_の版の記録は手で動かせない(local, cmd):
+    decision, reason = bash(cmd, local)
+    assert decision == "deny", (cmd, reason)
+
+
+@pytest.mark.parametrize("cmd", [
+    "git fetch origin", "git fetch -q origin main", "git fetch --prune origin", "git pull --ff-only origin main", "git remote -v",
+    "git remote show origin", "git config --get remote.origin.url", "git config remote.origin.url", "git config user.name",
+    "git symbolic-ref --short refs/remotes/origin/HEAD", "git rev-parse refs/remotes/origin/main", "git push -u origin feat/x",
+    "git push origin feat/x:feat/y", "git log origin/main..HEAD",
+])
+def test_git_の読むだけと_ふだんの操作は通る(local, cmd):
+    assert bash(cmd, local) == ("allow", ""), cmd
+
+
+@pytest.mark.parametrize("path", [".git/refs/remotes/origin/main", ".git/packed-refs", ".git/config"])
+def test_git_の記録は_Write_でも書けない(local, path):
+    assert write("", path, local)[0] == "deny", path
+
+
+def test_切り替えの手順が文にある():
+    for path in (".claude/HARNESS.md", ".claude/skills/poc/SKILL.md", "templates/standards/lead-authority.yaml"):
+        text = (ROOT / path).read_text(encoding="utf-8")
+        assert SWITCH in text, path
+    rows = yaml.safe_load((ROOT / "templates/standards/lead-authority.yaml").read_text(encoding="utf-8"))
+    assert "run.deploy" in rows["ops"]["N05"]["what"]
+    assert "project.yaml" in rows["merge_always_wait_paths"]

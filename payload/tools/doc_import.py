@@ -907,8 +907,26 @@ def set_values(text: str, edits: list[tuple[list, object]]) -> str:
     return text
 
 
+def check_plan(root: pathlib.Path, plan: dict) -> None:
+    """案（plan.json は人が手で直せる）の書き先が原本の YAML で、移すファイルが .. で受け口から出ないことを確かめる。
+    違えば ValueError（何も書かない）。原本の範囲は、案を作るときに読むもの（render.sources）と同じ。"""
+    import render
+    root = root.resolve()
+    sources = set(render.sources(root))
+    again = "案を作り直す: uv run python tools/doc_import.py"
+    for ent in plan["files"]:
+        if ".." in pathlib.PurePosixPath(str(ent["file"])).parts:
+            raise ValueError(f"案の file が受け口の外へ出る形: {ent['file']}（{again}）")
+        for ch in ent["changes"]:
+            for c in ch.get("candidates") or []:
+                rel = str(c.get("file"))
+                if rel not in sources or not (root / rel).resolve().is_relative_to(root):
+                    raise ValueError(f"案の書き先が原本でない: {rel}（{again}）")
+
+
 def apply_plan(root: pathlib.Path, plan: dict) -> list[dict]:
     """取り込める差（と、人が choose で選んだ候補）を原本に書き戻す。返す: 書いた直しの一覧。"""
+    check_plan(root, plan)
     by_file: dict[str, dict] = {}
     for ent in plan["files"]:
         for ch in ent["changes"]:
@@ -1003,7 +1021,7 @@ def main(argv=None) -> int:
         dd = root / INCOMING / DONE / stamp
         dd.mkdir(parents=True, exist_ok=True)
         for f in files:
-            if f.exists() and f.is_relative_to(root / INCOMING):
+            if f.exists() and DP.in_inbox(root, str(f), ("",)):
                 shutil.move(str(f), str(dd / f.name))
         (dd / "plan.md").write_text(md, encoding="utf-8")
         (dd / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2, default=str), encoding="utf-8")

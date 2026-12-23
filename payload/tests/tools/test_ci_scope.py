@@ -1,7 +1,10 @@
 """案件の CI の範囲（tools/ci_scope.py）のテスト。全部を回す条件を守る。
 workflow の形は、汎用版の tests/harness/test_project_ci.py が見る（案件が自分の workflow を足したり直したりしても落ちないように）。"""
 import json
+import os
 import pathlib
+import subprocess
+import sys
 
 import pytest
 
@@ -94,3 +97,27 @@ def test_変わったファイルは_PR_は_base_との差_push_は前との差(
     assert S.changed_files(tmp_path, "push", {"before": first}) == ["b", "日本語.txt"]
     assert S.changed_files(tmp_path, "push", {"before": "0" * 40}) is None                     # 新しい枝
     assert S.changed_files(tmp_path, "push", {}) is None
+
+
+@pytest.mark.parametrize("skip", ["1", ""])
+def test_CI_SKIP_E2E_があれば_e2e_のシナリオと_tests_e2e_を理由つきで飛ばす(tmp_path, skip):
+    """案件の CI は画面を通す結合を回さない。手元（CI_SKIP_E2E が無い）では回る。"""
+    files = {
+        "tests/conftest.py": (REPO / "tests/conftest.py").read_text(encoding="utf-8"),
+        "pytest.ini": "[pytest]\nmarkers =\n  e2e\n  api\nbdd_features_base_dir = .\n",
+        "a.feature": "Feature: f\n\n  @e2e\n  Scenario: screen\n    Given x\n\n  @api\n  Scenario: api\n    Given x\n",
+        "tests/steps/test_steps.py": "from pytest_bdd import given, scenarios\nscenarios('a.feature')\n\n@given('x')\ndef x():\n    pass\n",
+        "tests/e2e/test_screen.py": "def test_screen():\n    pass\n",
+        "tests/unit/test_logic.py": "def test_logic():\n    pass\n",
+    }
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text, encoding="utf-8")
+    env = {**os.environ, "CI_SKIP_E2E": skip}
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider", "tests"], cwd=tmp_path, env=env,
+                       capture_output=True, text=True, encoding="utf-8", check=False)
+    assert r.returncode == 0, r.stdout + r.stderr
+    if skip:
+        assert "2 passed, 2 skipped" in r.stdout and "画面を通す結合" in r.stdout
+    else:
+        assert "4 passed" in r.stdout

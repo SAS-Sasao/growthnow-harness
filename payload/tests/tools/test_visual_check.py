@@ -510,36 +510,6 @@ def test_changed_from_は_git_の差で文書を選び_消した文書と_all_�
         V.main()
 
 
-def test_visual_check_の_workflow_は_PR_で絞り_60_分で_打ち切りを_PR_に書く():
-    import yaml
-    wf = yaml.safe_load((REPO / ".github/workflows/visual-check.yml").read_text(encoding="utf-8"))
-    job = wf["jobs"]["shot"]
-    assert job["timeout-minutes"] == 60 and job["strategy"]["fail-fast"] is False
-    steps = {s.get("name") or s.get("uses"): s for s in job["steps"]}
-    assert steps["actions/checkout@v4"]["with"]["fetch-depth"] == 2
-    run = steps["見かけの検査"]["run"]
-    assert "--changed-from HEAD^1" in run and "--all" in run and ".exit" in run
-    assert "--kind ${{ matrix.kinds }}" in run
-    total = wf["jobs"]["visual-check"]
-    assert total["needs"] == "shot" and total["if"] == "always()" and total["timeout-minutes"] <= 10
-    steps = {s.get("name") or s.get("uses"): s for s in total["steps"]}
-    post = steps["結果を PR に書く"]
-    assert "always()" in post["if"] and "打ち切り" in post["run"] and ".exit" in post["run"] and "^致命" in post["run"]
-    for group in wf["jobs"]["shot"]["strategy"]["matrix"]["include"]:
-        assert group["group"] in post["run"]                    # 組が 1 つ欠けても打ち切りとして書く
-    last = total["steps"][-1]
-    assert last["env"]["SHOT"] == "${{ needs.shot.result }}" and 'test "$SHOT" = success' in last["run"]
-
-
-def test_workflow_の組を合わせると全部の形式を_1_回ずつ見る():
-    import yaml
-    wf = yaml.safe_load((REPO / ".github/workflows/visual-check.yml").read_text(encoding="utf-8"))
-    groups = wf["jobs"]["shot"]["strategy"]["matrix"]["include"]
-    assert [g["group"] for g in groups] == ["xlsx", "pptx", "html"]
-    kinds = [k for g in groups for k in g["kinds"].split()]
-    assert sorted(kinds) == sorted(set(V.KINDS.values()))
-
-
 def test_kind_で形式を絞ると_組の件数の和が全部の件数になる(tmp_path, monkeypatch, capsys):
     d = tmp_path / "deliverables/30-design"
     d.mkdir(parents=True)
@@ -554,6 +524,43 @@ def test_kind_で形式を絞ると_組の件数の和が全部の件数にな�
                         {"fonts_ja": 1, "files": [], "notes": [], "summary": {"files": 0, "fatal": 0, "warn": 0, "shots": 0}})
     monkeypatch.setattr("sys.argv", ["visual_check.py", "--root", str(tmp_path), "--kind", "pptx", "docx"])
     assert V.main() == 0 and seen[-1] == (None, ["pptx", "docx"])
+
+
+def test_shard_は名前の並びで分け_合わせると全部を_1_回ずつ見る(tmp_path, monkeypatch, capsys):
+    d = tmp_path / "deliverables/30-design"
+    d.mkdir(parents=True)
+    for i in range(8):
+        (d / f"{i}.xlsx").write_bytes(b"x")
+    (d / "z.html").write_bytes(b"x")
+    every = V.targets(tmp_path, None, ["xlsx"])
+    parts = [V.targets(tmp_path, None, ["xlsx"], (i, 3)) for i in (1, 2, 3)]   # 形式で絞ってから分ける
+    assert [[p.name for p in x] for x in parts] == [["0.xlsx", "3.xlsx", "6.xlsx"], ["1.xlsx", "4.xlsx", "7.xlsx"], ["2.xlsx", "5.xlsx"]]
+    assert sorted(x for p in parts for x in p) == every and len(every) == 8
+    # 変わった文書だけを見るとき（files を渡す）も、渡す順に関係なく名前の並びで分ける
+    files = ["deliverables/30-design/5.xlsx", "deliverables/30-design/1.xlsx"]
+    assert [[p.name for p in V.targets(tmp_path, files, None, (i, 3))] for i in (1, 2, 3)] == [["1.xlsx"], ["5.xlsx"], []]
+
+    seen = []
+    monkeypatch.setattr(V, "run", lambda root, files, out, **k: seen.append(k.get("shard")) or
+                        {"fonts_ja": 1, "files": [], "notes": [], "summary": {"files": 0, "fatal": 0, "warn": 0, "shots": 0}})
+    base = ["visual_check.py", "--root", str(tmp_path), "--kind", "xlsx"]
+    monkeypatch.setattr("sys.argv", base + ["--shard", "2/3"])
+    assert V.main() == 0 and seen[-1] == (2, 3)
+    for bad in ("0/3", "4/3", "3", "a/b"):
+        monkeypatch.setattr("sys.argv", base + ["--shard", bad])
+        with pytest.raises(SystemExit):
+            V.main()
+
+
+def test_shard_に当たる文書が無くても_0_で終わる(tmp_path, monkeypatch, capsys):
+    d = tmp_path / "deliverables"
+    d.mkdir()
+    wb = Workbook()
+    wb.active["A1"] = "1 件だけ"
+    wb.save(d / "a.xlsx")
+    monkeypatch.setattr("sys.argv", ["visual_check.py", "--root", str(tmp_path), "--out", str(tmp_path / "out"), "--no-pdf", "--no-html",
+                                     "--shard", "2/3"])
+    assert V.main() == 0 and "0 ファイル" in capsys.readouterr().out
 
 
 @pytest.mark.needs_chromium

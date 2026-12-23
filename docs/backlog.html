@@ -1008,7 +1008,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">169</td>
 <td data-label="確かめたこと"><div class="cw xl">2026-12-23 の同期の作業では 283 ファイルになり、手元 1 本で 90 分を超えた。workflow <code class="nw">visual-check</code> の上限は 60 分</div></td>
-<td data-label="未確認・案"><div class="cw xl">0.7.7 で CI を形式の組ごとの job に分けた。試しの案件は 283 ファイル中 xlsx が 241 で、分ける前の 1 回の撮影の記録（PNG の時刻）では約 27 分のうち約 24 分が xlsx。xlsx の job はあまり短くならない。xlsx をさらに分けるか見る範囲を絞るかは決めていない。手元の 1 本は変わらない</div></td>
+<td data-label="未確認・案"><div class="cw xl">0.7.7 で CI を形式の組ごとの job に分けた。試しの案件は 283 ファイル中 xlsx が 241 で、分ける前の 1 回の撮影の記録（PNG の時刻）では約 27 分のうち約 24 分が xlsx。xlsx はさらに名前の並びで 3 つに分けた（<code class="nw">--shard I/3</code>）。同じ記録を分け方に当てると撮影は組ごとに約 8・10・7 分で、一番長い job は準備を入れて 11〜12 分の見込み（分けた形では未測定。WBS の 1 ファイルだけで約 3 分かかる）。手元の 1 本は変わらない</div></td>
 </tr>
 <tr>
 <td data-label="番号">170</td>

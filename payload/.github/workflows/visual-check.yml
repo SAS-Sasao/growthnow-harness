@@ -7,7 +7,9 @@ name: visual-check
 # 全部を見たいときは Actions から手で起動する（workflow_dispatch。--all）。
 # 2026-12-21: 設計で文書が 279 に増え、全部を撮ると 29 分かかり 30 分の上限で cancelled になった（試しの案件の PR #6）。
 # 時間を分けるため、形式の組（xlsx / pptx と docx / html）ごとの job で回し、結果は visual-check の job が 1 つにまとめて PR に書く。
-# 組を合わせると全部の形式になる（tests/tools/test_visual_check.py が確かめる）。2026-12-23: 全部が 283 ファイルになり、1 本では上限の 60 分に近づいた。
+# 2026-12-23: 全部が 283 ファイルになり、1 本では上限の 60 分に近づいた。
+# 2026-12-24: xlsx が件数（241）も時間もほとんどなので、名前の並びで 3 つに分ける（--shard I/3）。
+# 組を足す・分け方を変えるときは、結果をまとめる job の組の一覧も直す。
 on:
   workflow_dispatch:
   pull_request:
@@ -31,9 +33,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {group: xlsx, kinds: xlsx}
-          - {group: pptx, kinds: pptx docx}
-          - {group: html, kinds: html}
+          - {group: xlsx-1, kinds: xlsx, shard: 1/3}
+          - {group: xlsx-2, kinds: xlsx, shard: 2/3}
+          - {group: xlsx-3, kinds: xlsx, shard: 3/3}
+          - {group: pptx, kinds: pptx docx, shard: 1/1}
+          - {group: html, kinds: html, shard: 1/1}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,7 +62,7 @@ jobs:
           else
             scope=(--all)
           fi
-          uv run python tools/visual_check.py "${scope[@]}" --kind ${{ matrix.kinds }} --out .claude/state/visual/ci 2>&1 | tee "visual-$GROUP.txt"
+          uv run python tools/visual_check.py "${scope[@]}" --kind ${{ matrix.kinds }} --shard ${{ matrix.shard }} --out .claude/state/visual/ci 2>&1 | tee "visual-$GROUP.txt"
           code=${PIPESTATUS[0]}
           echo "$code" > "visual-$GROUP.exit"   # 最後まで回った印。無ければ時間の上限で打ち切られた
           exit "$code"
@@ -104,7 +108,7 @@ jobs:
           set -euo pipefail
           {
             echo "### visual-check"
-            for group in xlsx pptx html; do
+            for group in xlsx-1 xlsx-2 xlsx-3 pptx html; do
               echo
               echo "#### $group"
               echo
@@ -127,10 +131,10 @@ jobs:
               fi
             done
             echo
-            echo "PNG はこの実行の Artifacts の \`visual-check-xlsx\`・\`visual-check-pptx\`・\`visual-check-html\`（HTML の表は \`__rows\`・\`__cols\` の名前のもの）。"
+            echo "PNG はこの実行の Artifacts の \`visual-check-xlsx-1\`・\`visual-check-xlsx-2\`・\`visual-check-xlsx-3\`・\`visual-check-pptx\`・\`visual-check-html\`（HTML の表は \`__rows\`・\`__cols\` の名前のもの）。"
           } > body.md
           gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file body.md
-      - name: 3 つの組が全部通ったか
+      - name: 組が全部通ったか
         env:
           SHOT: ${{ needs.shot.result }}
         run: test "$SHOT" = success

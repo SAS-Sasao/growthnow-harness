@@ -46,6 +46,60 @@ def test_CI_のテストは範囲を道具に聞き_飛んだ理由と時間を�
     assert any("spec_check.py --build" in s.get("run", "") for s in job["steps"])
 
 
+def test_必須の検査の_job_は_PostgreSQL_17_を立てて接続先を_PG_の環境変数で渡し_e2e_を飛ばす():
+    job = load("ci.yml")["jobs"]["test"]
+    db = job["services"]["db"]
+    assert db["image"] == "postgres:17" and db["ports"] == ["5432:5432"] and "pg_isready" in db["options"]
+    env = job["env"]
+    assert env["PGHOST"] == "127.0.0.1" and env["PGPORT"] == "5432" and env["CI_SKIP_E2E"] == "1"
+    assert (env["PGUSER"], env["PGPASSWORD"], env["PGDATABASE"]) == tuple(
+        db["env"][k] for k in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"))
+    assert "secrets." not in yaml.safe_dump(job)              # パスワードは CI の中だけの値
+    names = [s.get("name") for s in job["steps"]]
+    assert names.index("DB に表を作る") < names.index("テスト")
+    run = job["steps"][names.index("DB に表を作る")]["run"]
+    # PGHOST の無い所（汎用版の E2E が run を手元で回すとき）では何もしない
+    assert "${PGHOST:-}" in run and "-f db/schema.sql" in run and "ON_ERROR_STOP=1" in run and "${{" not in run
+
+
+def test_visual_check_の_workflow_は_PR_で絞り_60_分で_打ち切りを_PR_に書く():
+    wf = load("visual-check.yml")
+    job = wf["jobs"]["shot"]
+    assert job["timeout-minutes"] == 60 and job["strategy"]["fail-fast"] is False
+    steps = {s.get("name") or s.get("uses"): s for s in job["steps"]}
+    assert steps["actions/checkout@v4"]["with"]["fetch-depth"] == 2
+    run = steps["見かけの検査"]["run"]
+    assert "--changed-from HEAD^1" in run and "--all" in run and ".exit" in run
+    assert "--kind ${{ matrix.kinds }}" in run and "--shard ${{ matrix.shard }}" in run
+    total = wf["jobs"]["visual-check"]
+    assert total["needs"] == "shot" and total["if"] == "always()" and total["timeout-minutes"] <= 10
+    steps = {s.get("name") or s.get("uses"): s for s in total["steps"]}
+    post = steps["結果を PR に書く"]
+    assert "always()" in post["if"] and "打ち切り" in post["run"] and ".exit" in post["run"] and "^致命" in post["run"]
+    groups = [g["group"] for g in job["strategy"]["matrix"]["include"]]
+    assert "for group in " + " ".join(groups) + "; do" in post["run"]          # 組が 1 つ欠けても打ち切りとして書く
+    for group in groups:
+        assert f"`visual-check-{group}\\`" in post["run"]                      # PNG の置き場所を全部書く
+    last = total["steps"][-1]
+    assert last["env"]["SHOT"] == "${{ needs.shot.result }}" and 'test "$SHOT" = success' in last["run"]
+
+
+def test_visual_check_の組は全部の形式を_1_回ずつ見て_xlsx_は_3_つに分ける():
+    spec = importlib.util.spec_from_file_location("visual_check", ROOT / "payload/tools/visual_check.py")
+    V = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(V)
+    groups = load("visual-check.yml")["jobs"]["shot"]["strategy"]["matrix"]["include"]
+    assert [g["group"] for g in groups] == ["xlsx-1", "xlsx-2", "xlsx-3", "pptx", "html"]
+    shards: dict[str, list[str]] = {}
+    for g in groups:
+        for kind in g["kinds"].split():
+            shards.setdefault(kind, []).append(g["shard"])
+    assert sorted(shards) == sorted(set(V.KINDS.values()))
+    for kind, got in shards.items():
+        assert got == [f"{i}/{len(got)}" for i in range(1, len(got) + 1)], kind   # 抜けも重なりも無い
+    assert len(shards["xlsx"]) == 3
+
+
 def test_案件の_CI_が全部を回す同期の枝の名前は_sync_projects_の切る枝と同じ():
     spec = importlib.util.spec_from_file_location("ci_scope", ROOT / "payload/tools/ci_scope.py")
     ci_scope = importlib.util.module_from_spec(spec)

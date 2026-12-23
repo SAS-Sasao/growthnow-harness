@@ -476,8 +476,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td><div class="cw xl">名前は <code class="nw">test</code>・<code class="nw">spec-check</code> のまま。パスで絞らないので、文書だけの PR でも結果が返る</div></td>
 </tr>
 <tr>
+<td>DB</td>
+<td><div class="cw xl"><code class="nw">test</code> に PostgreSQL 17 のサービスを足し、接続先を <code class="nw">PGHOST</code>・<code class="nw">PGPORT</code>・<code class="nw">PGUSER</code>・<code class="nw">PGPASSWORD</code>・<code class="nw">PGDATABASE</code> で渡す（パスワードは CI の中だけの値）。<code class="nw">db/schema.sql</code> があれば表を作る（オーナー決定 2026-12-24）</div></td>
+</tr>
+<tr>
+<td>画面を通す結合</td>
+<td><div class="cw xl"><code class="nw">@e2e</code> のシナリオと <code class="nw">tests/e2e/</code> は CI では理由つきで飛ばし、手元だけで回す</div></td>
+</tr>
+<tr>
 <td><code class="nw">visual-check</code></td>
-<td><div class="cw xl">形式の組（xlsx・pptx と docx・html）ごとの job で同時に回し、<code class="nw">visual-check</code> の job が結果をまとめて PR に書く。<code class="nw">visual_check.py</code> に <code class="nw">--kind</code> を足した（backlog 169。試しの案件は 283 ファイル中 241 が xlsx で、一番長い job はあまり短くならない）</div></td>
+<td><div class="cw xl">形式の組（xlsx・pptx と docx・html）ごとの job で同時に回し、<code class="nw">visual-check</code> の job が結果をまとめて PR に書く。xlsx はさらに名前の並びで 3 つに分ける（<code class="nw">--shard 1/3</code>）。<code class="nw">visual_check.py</code> に <code class="nw">--kind</code> と <code class="nw">--shard</code> を足した（backlog 169。試しの案件は 283 ファイル中 241 が xlsx。分けた後の一番長い job は 11〜12 分の見込みで、実測はしていない）</div></td>
 </tr>
 <tr>
 <td>時間</td>
@@ -491,7 +499,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>md と docs/ だけを変えた PR は <code class="nw">payload</code> のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る</li>
 <li><code class="nw">payload/tests</code> の環境に依るテストに目印（<code class="nw">needs_libreoffice</code>・<code class="nw">needs_chromium</code>・<code class="nw">needs_office</code>・<code class="nw">needs_trial</code>）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの <code class="nw">growthnow-trial-app</code> に変えた</li>
 </ul>
-<p><strong>同期した案件への影響</strong>: <code class="nw">visual-check</code> の PNG の Artifacts の名前が <code class="nw">visual-check-xlsx</code>・<code class="nw">visual-check-pptx</code>・<code class="nw">visual-check-html</code> になる。<code class="nw">test</code> は PR にラベルを付けるたびに回り直す。</p>
+<p><strong>同期した案件への影響</strong>: <code class="nw">visual-check</code> の PNG の Artifacts の名前が <code class="nw">visual-check-xlsx-1</code>〜<code class="nw">visual-check-xlsx-3</code>・<code class="nw">visual-check-pptx</code>・<code class="nw">visual-check-html</code> になる。<code class="nw">test</code> は PR にラベルを付けるたびに回り直す。</p>
 <h2 id="s-0-7-6-の詳細">0.7.6 の詳細</h2>
 <p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>
 <div class="tbl stack">

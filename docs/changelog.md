@@ -53,7 +53,9 @@ CI を見直した版である（オーナー決定 2026-12-23）。道具の出
 |---|---|
 | `test` | 汎用版の道具のテスト（`tests/tools`）は、同期の PR（枝が `chore/harness-sync-`）・ラベル `full-test`・`harness-sync`・手で起動・道具の側のファイルが変わったときに全部を回す。ほかは重いファイルを外す。案件のテストはいつも全部を回す。決めるのは `tools/ci_scope.py` で、道具のテストは pytest-xdist で並べる |
 | 必須の検査 | 名前は `test`・`spec-check` のまま。パスで絞らないので、文書だけの PR でも結果が返る |
-| `visual-check` | 形式の組（xlsx・pptx と docx・html）ごとの job で同時に回し、`visual-check` の job が結果をまとめて PR に書く。`visual_check.py` に `--kind` を足した（backlog 169。試しの案件は 283 ファイル中 241 が xlsx で、一番長い job はあまり短くならない） |
+| DB | `test` に PostgreSQL 17 のサービスを足し、接続先を `PGHOST`・`PGPORT`・`PGUSER`・`PGPASSWORD`・`PGDATABASE` で渡す（パスワードは CI の中だけの値）。`db/schema.sql` があれば表を作る（オーナー決定 2026-12-24） |
+| 画面を通す結合 | `@e2e` のシナリオと `tests/e2e/` は CI では理由つきで飛ばし、手元だけで回す |
+| `visual-check` | 形式の組（xlsx・pptx と docx・html）ごとの job で同時に回し、`visual-check` の job が結果をまとめて PR に書く。xlsx はさらに名前の並びで 3 つに分ける（`--shard 1/3`）。`visual_check.py` に `--kind` と `--shard` を足した（backlog 169。試しの案件は 283 ファイル中 241 が xlsx。分けた後の一番長い job は 11〜12 分の見込みで、実測はしていない） |
 | 時間 | 目安はふだんの PR 10 分・同期の PR 30 分。全部の job に `timeout-minutes` を置き、テストは `--durations` で重いものと `-rs` で飛ばした理由を出す |
 
 汎用版の CI（配らない）。
@@ -61,7 +63,7 @@ CI を見直した版である（オーナー決定 2026-12-23）。道具の出
 - md と docs/ だけを変えた PR は `payload` のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る
 - `payload/tests` の環境に依るテストに目印（`needs_libreoffice`・`needs_chromium`・`needs_office`・`needs_trial`）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの `growthnow-trial-app` に変えた
 
-**同期した案件への影響**: `visual-check` の PNG の Artifacts の名前が `visual-check-xlsx`・`visual-check-pptx`・`visual-check-html` になる。`test` は PR にラベルを付けるたびに回り直す。
+**同期した案件への影響**: `visual-check` の PNG の Artifacts の名前が `visual-check-xlsx-1`〜`visual-check-xlsx-3`・`visual-check-pptx`・`visual-check-html` になる。`test` は PR にラベルを付けるたびに回り直す。
 
 ## 0.7.6 の詳細
 

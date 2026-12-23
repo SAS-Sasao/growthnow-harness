@@ -921,6 +921,8 @@ processes:
         actor: SH-02
         means: screen                # 何で: manual / screen / auto / external / paper / phone / fax / email
         fn: FN-001                   # screen・auto のときは必須（画面・処理の機能）
+        screen: [SC-01]              # 任意。システム化業務フローで使う画面（SC の ID）。fn からたどれないときだけ。[] は画面を使わない
+        data: [CE-001]               # 任意。使うデータ（CE の ID か名前）。fn からたどれないときだけ。[] はデータを使わない
         step: 注文を受注として画面から登録する
         next: S08                    # 次の手順（無ければ並びの次）。outcomes の ID も書ける
       - id: BP-01-S11
@@ -943,23 +945,16 @@ processes:
 - `actor` の無い手順は「未定」のレーンに置き、図の下に数を出す
 - **`actor` は RFP に書いてあればそこから取る**（オーナー指示 2026-12-19）。RFP 項目一覧（`rfp-items.yaml`）の項目に、書かれた担当 `who`・手段 `means` を写しておき、手順には出典 `source: [RFP-NNN]` を付ける。RFP にも議事録・回答にも無い担当は推さず `TBD`（問合せの候補）。外部のシステムは ID が無ければ RFP の名前のまま書いてよい（オーナー了承 2026-12-19）
 - 前の書き方（`by`・`kind: 作業/判断/帳票/連携`・文の `branch`）も読める（`by` は `actor` の代わり。文の `branch` は表の「例外・分岐・次」に出るが、図の矢印にはならない）
+- spec_check で見る条件（検査は別の担当）: `decision` の `branch` が 2 本未満 → エラー。`start` から辿れない手順がある → エラー。`end`（outcomes）へ辿り着けない手順がある → エラー。`next`・`branch.to` の行き先が無い → エラー。`means` が screen・auto なのに `fn` が無い → エラー。`actor` が SH・AR に無い（外部のシステムの名前でもない）→ 警告。`flow` があるのに `trigger`・`outcomes` が無い → 警告
+
 ### システム化業務フロー（誰が・どのシステムを使うか。2026-12-24 追記）
 
 システム要件定義書 1.1 章（業務の全体。1 業務 1 段）と、業務ごとの基本設計書のシート（手順の粒度）は、`flow` から描く（`tools/system_flow.py`）。列は担当（`actor`）と「新しいシステム」「外部のシステム」。手順の使う画面・機能・データは、手順の `fn` から画面の `functions`（基本設計は画面一覧の `fn`）と、データモデル（基本設計は CRUD）の `fn` をたどって決める。たどって決まらない・違うときだけ、手順に書く。
 
-```yaml
-      - id: BP-01-S04
-        actor: SH-02
-        means: screen
-        fn: [FN-001]
-        screen: [SC-03]          # 使う画面（SC の ID）。[] は画面を使わない
-        data: [CE-001, 受注票]   # 使うデータ（CE の ID か名前）。[] はデータを使わない
-```
+手順に書くのは `screen: [SC-NN]`・`data: [CE-NN かデータの名前]`（上の `flow` の例）。
 
 - 業務の名前に「全体」「横断」「共通」を含む業務（つなぎの要約）と、業務に `in_overview: false` を書いた業務は、1.1 章の全体の図に出さない
 - 業務の間の矢印は業務の `next_process`
-
-- spec_check で見る条件（検査は別の担当）: `decision` の `branch` が 2 本未満 → エラー。`start` から辿れない手順がある → エラー。`end`（outcomes）へ辿り着けない手順がある → エラー。`next`・`branch.to` の行き先が無い → エラー。`means` が screen・auto なのに `fn` が無い → エラー。`actor` が SH・AR に無い（外部のシステムの名前でもない）→ 警告。`flow` があるのに `trigger`・`outcomes` が無い → 警告
 
 ### AR の形（`kind`。2026-12-19 追記）
 

@@ -28,6 +28,7 @@ color: blue
 - 同じ話をまとめ、言い方の割れと決まっていないことを分ける
 - 発注元の言葉を用語集に当て、無い言葉・割れる言葉を出典つきで候補に足す。意味が分からないものは問合せの候補（種類「不明確」）にする
 - 用語集の用語（`term`）は業務で使う用語の複合名詞で書く（出荷指示・契約単価・与信限度）。RFP の言い方（「出荷の指示」）が違えば `customer_terms` か `avoid` に残す。業務・機能・画面の名前に使う複合名詞は用語集に候補で足す（オーナー指摘 102、spec_check の T4）
+- YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/req-elicitor.yaml` に、id `C-EL-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-EL-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

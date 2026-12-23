@@ -63,11 +63,24 @@ def test_全部の_job_に時間の上限がある(workflow):
     (["payload/CLAUDE.md"], False),
     (["payload-infra/README.md"], False),
     ([".github/workflows/ci.yml"], False),
-    (["docs/templates/blank/README.md"], False),
     (["harness.yaml"], False),
 ])
 def test_テストを飛ばすのは_md_と_docs_だけを変えたとき(paths, expected):
     assert ci_changes.docs_only(paths) is expected
+
+
+@pytest.mark.parametrize("path", ["CLAUDE.md", ".claude/skills/new-project/SKILL.md",
+                                  ".claude/skills/sync-projects/SKILL.md", "docs/zz-probe.md"])
+def test_CLAUDE_md_や_Skill_や_docs_だけを変えても根のテストは回る(path):
+    assert ci_changes.docs_only([path])   # payload の組は飛ぶ
+    docs_runs = [s.get("run", "") for s in WORKFLOW["jobs"]["test"]["steps"]
+                 if s.get("if") == "needs.changes.outputs.docs_only == 'true'"]
+    assert any("uv run pytest -q -rs tests" in r for r in docs_runs)
+
+
+def test_組を回すときは_1_組目が根のテストを回す():
+    steps = WORKFLOW["jobs"]["shard"]["steps"]
+    assert any("uv run pytest -q -rs tests" in s.get("run", "") and s.get("if") == "matrix.shard == 1" for s in steps)
 
 
 @pytest.mark.parametrize("argv", [["0", "3"], ["4", "3"]])

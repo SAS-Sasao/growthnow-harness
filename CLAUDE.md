@@ -35,7 +35,7 @@
    - `cd payload && uv run pytest -q tests`（17 分前後。xdist は無い）
    - ルート: `uv run pytest -q tests`
    - `uv run python bin/build_docs.py --check`（docs/*.md と HTML の食い違い）
-   - PR の CI は md と docs/ だけの変更ならテストを飛ばす。全件は毎晩の nightly が回す（目標は普段の PR が 10 分以内。[設計の 13 章](docs/harness-design.md)）
+   - PR の CI は md と docs/ だけの変更なら payload のテストを飛ばす（根の tests は回す）。全件は毎晩の nightly が回す（目標は普段の PR が 10 分以内。[設計の 13 章](docs/harness-design.md)）
 4. 版を上げる: `harness.yaml` の `version` と、`docs/changelog.md` の表の行と詳細の節。ハーネスの中身を変えない変更（`docs/backlog.md` だけ等）は版を上げない
 5. PR を出す。本文に「確かめていないこと」を書く。末尾に `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
 6. **CI の結果を読んでからマージする。** `gh pr checks` で状態を取り、SUCCESS のときだけ `gh pr merge --merge`。確かめとマージを 1 つのコマンドに並べない（0.4.1 で CI の失敗のままマージした）

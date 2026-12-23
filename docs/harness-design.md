@@ -339,11 +339,11 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 | いつ | workflow | 回すもの |
 |---|---|---|
 | PR（コードを含む） | `ci.yml` | 根の tests・手順書の HTML の確かめ・`payload/tests`（3 組に分けて同時に）・`spec_check` |
-| PR（md と docs/ だけ） | `ci.yml` | 手順書の HTML の確かめだけ。`payload`・`payload-infra`・`bin`・`tests`・`.github`・`docs/templates` の下を変えた PR は全部を回す |
-| 毎晩（JST 2:37）と手で起動 | `nightly.yml` | 全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる |
+| PR（md と docs/ だけ） | `ci.yml` | 根の tests と手順書の HTML の確かめ。`payload/tests` は飛ばす。`payload`・`payload-infra`・`bin`・`tests`・`.github` の下を変えた PR は全部を回す |
+| 毎晩（JST 2:37）と手で起動 | `nightly.yml` | 全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント） |
 | 置き場所に関わる道具を触る PR と手で起動 | `relayout-e2e.yml` | 案件の写しに当てる E2E |
 
-- `ci.yml` のまとめの job `test` は、テストを飛ばしたときも結果を返す。枝の保護の必須の検査には `test` を指定する
+- `ci.yml` のまとめの job `test` は、テストを飛ばしたときも結果を返す。枝の保護の必須の検査を指定する場合は `test` を指定する（汎用版の main には枝の保護を付けていない）
 - PR に積み直すと、同じ PR の古い実行は打ち切る。`nightly.yml` は打ち切らない
 - main への push では `ci.yml` を回さない。main で落ちるものは nightly で分かる
 

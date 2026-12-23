@@ -1011,12 +1011,12 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td data-label="いつ">PR（md と docs/ だけ）</td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw">手順書の HTML の確かめだけ。<code class="nw">payload</code>・<code class="nw">payload-infra</code>・<code class="nw">bin</code>・<code class="nw">tests</code>・<code class="nw">.github</code>・<code class="nw">docs/templates</code> の下を変えた PR は全部を回す</div></td>
+<td data-label="回すもの"><div class="cw">根の tests と手順書の HTML の確かめ。<code class="nw">payload/tests</code> は飛ばす。<code class="nw">payload</code>・<code class="nw">payload-infra</code>・<code class="nw">bin</code>・<code class="nw">tests</code>・<code class="nw">.github</code> の下を変えた PR は全部を回す</div></td>
 </tr>
 <tr>
 <td data-label="いつ">毎晩（JST 2:37）と手で起動</td>
 <td data-label="workflow"><code class="nw">nightly.yml</code></td>
-<td data-label="回すもの"><div class="cw">全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる</div></td>
+<td data-label="回すもの"><div class="cw">全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント）</div></td>
 </tr>
 <tr>
 <td data-label="いつ">置き場所に関わる道具を触る PR と手で起動</td>
@@ -1027,7 +1027,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </table>
 </div>
 <ul>
-<li><code class="nw">ci.yml</code> のまとめの job <code class="nw">test</code> は、テストを飛ばしたときも結果を返す。枝の保護の必須の検査には <code class="nw">test</code> を指定する</li>
+<li><code class="nw">ci.yml</code> のまとめの job <code class="nw">test</code> は、テストを飛ばしたときも結果を返す。枝の保護の必須の検査を指定する場合は <code class="nw">test</code> を指定する（汎用版の main には枝の保護を付けていない）</li>
 <li>PR に積み直すと、同じ PR の古い実行は打ち切る。<code class="nw">nightly.yml</code> は打ち切らない</li>
 <li>main への push では <code class="nw">ci.yml</code> を回さない。main で落ちるものは nightly で分かる</li>
 </ul>

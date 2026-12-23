@@ -39,15 +39,16 @@ TAILOR = {"docs/00-project/tailoring.yaml": """
     """}
 
 
-def test_対象は作成する成果物だけで_社内向けと補足資料と廃止は載せない(tmp_path):
-    cat = catalog(make(tmp_path, TAILOR))
+def test_対象は作成する顧客提示の成果物だけで_社内向けと補足資料と廃止は載せない(tmp_path):
+    cat = catalog(make(tmp_path, {"docs/00-project/tailoring.yaml": """
+        items:
+          - {doc: DOC-X02, create: 作成しない, reason: 用語は少ないので作らない}
+          - {doc: DOC-P14, show: 内部管理}
+        """}))
     ids = [d["id"] for d in DS.targets(cat)]
     assert "DOC-X04" in ids and "DOC-X01" in ids and "DOC-P01" in ids
-    for gone in ("DOC-X02", "DOC-P90", "DOC-R00-DS", "DOC-R03"):   # 作らない・社内向け・補足資料・廃止
+    for gone in ("DOC-X02", "DOC-P14", "DOC-P90", "DOC-R00-DS", "DOC-R03"):   # 作らない・内部管理・社内向け・補足資料・廃止
         assert gone not in ids, gone
-    n = DS.counts(tmp_path, cat)
-    assert n["targets"] == len(ids) and n["excluded"] >= 1
-    assert n["unconfirmed"] >= 1   # テーラリングが初期値のままの成果物（人の確定前）を一行で出す
 
 
 def test_並びは成果物一覧と同じ(tmp_path):
@@ -55,41 +56,76 @@ def test_並びは成果物一覧と同じ(tmp_path):
     cat = catalog(make(tmp_path, TAILOR))
     rows = render.deliverable_rows(tmp_path, cat, {}, {}, "2026-12-24")
     # 要否の欄が空の行（成果物一覧そのもの）は、いつも作る
-    listed = [r["id"] for r in rows if r["create"] not in ("作成しない", "ほかで代える") and r["status"] != "廃止"]
+    listed = [r["id"] for r in rows if r["create"] not in ("作成しない", "ほかで代える") and r["show"] != "内部管理"
+              and r["status"] != "廃止"]
     assert [d["id"] for d in DS.targets(cat)] == listed
 
 
-def test_定義の表は目録から組み立て_道具の場所と原本のファイル名を出さない(tmp_path):
+def test_汎用版の定義は目録の全成果物の全章にあり_道具の名前や図表の形の説明を書かない(tmp_path):
     cat = catalog(make(tmp_path))
-    src = DS.Source()
-    for d in DS.targets(cat):
-        for chapter, what, way, origin in DS.part_rows(src, cat, d):
-            assert chapter and what and way and origin, d["id"]
-            text = "\n".join((what, way, origin, DS.header_text(d, cat)))
-            assert not re.search(r"tools/|templates/|\.ya?ml|\b(meta|key_cols|no_figure)\b", text), (d["id"], text)
-    r01 = next(d for d in DS.targets(cat) if d["id"] == "DOC-R01")
-    rows = {r[0].split(" ", 1)[0]: r for r in DS.part_rows(src, cat, r01)}
-    assert rows["3"][1].startswith("業務の全体の流れ")   # 章の lead
-    assert "図「業務フロー（スイムレーン）」" in rows["3"][2] and "この業務で誰が何をし" in rows["3"][2]
-    assert "図は使わない" in rows["1"][2] and "表の列" in rows["2"][2].replace("「ステークホルダー」", "")
-    d11 = next(d for d in DS.targets(cat) if d["id"] == "DOC-D11")
-    assert "処理の概要" in DS.part_rows(src, cat, d11)[0][2]   # 生成器の表の見出し
-    d21 = next(d for d in DS.targets(cat) if d["id"] == "DOC-D21")
-    assert "機能一覧の 1 行ごとに 1 ファイル" in DS.header_text(d21, cat)
-    assert DS.part_rows(src, cat, d21)[0][0] == "全体"
+    defs = DS.definitions(ROOT)
+    for d in DS.documents(cat):
+        if not DS.listed(d) or d.get("status") == "廃止":
+            continue
+        mine = defs.get(d["id"])
+        assert mine and mine["grain"], d["id"]
+        chapters = [str(p["part"]) for p in d.get("parts") or []]
+        assert not [c for c in chapters if c not in mine["parts"]], d["id"]
+        assert mine["parts"], d["id"]
+        for key, row in mine["parts"].items():
+            assert DS.items_text(row) and row.get("scope"), (d["id"], key)
+            assert key.startswith("name:") or key in chapters, (d["id"], key)
+            text = DS.items_text(row) + str(row["scope"]) + mine["grain"]
+            assert not DS.INTERNAL_WORDS.search(text) and not re.search(r"表の列|図「|図で|表で|未定", text), (d["id"], text)
 
 
-def test_承認する人はフェーズの承認の会議体で_分からなければ未定(tmp_path):
+def test_定義の表は章と記載項目と範囲と粒度を出す(tmp_path):
+    cat = catalog(make(tmp_path))
+    defs = DS.definitions(ROOT)
+    docs = {d["id"]: d for d in DS.targets(cat)}
+    assert DS.PART_COLS == ["章", "記載項目", "範囲と粒度"]
+    rows = {r[0].split(" ", 1)[0]: r for r in DS.part_rows(defs, docs["DOC-R01"])}
+    assert rows["3"][0].endswith("業務要件と業務フロー") and "・業務ごとの手順と担当と分岐" in rows["3"][1] and rows["3"][2]
+    d21 = [r[0] for r in DS.part_rows(defs, docs["DOC-D21"])]
+    assert d21[0] == "概要" and "処理の手順と業務ルール" in d21
+    assert "作成の単位: 機能ごとに 1 ファイル" in DS.header_text(defs, docs["DOC-D21"])
+
+
+def test_案件の定義は同じ章を差し替え_無い章を足す(tmp_path):
+    root = make(tmp_path, {
+        DS.DEFAULT_FILE: (ROOT / DS.DEFAULT_FILE).read_text(encoding="utf-8"),
+        DS.PROJECT_FILE: """
+            documents:
+              - id: DOC-R01
+                parts:
+                  - {part: "5", items: [医療機器の業界の言葉の意味]}
+                  - {name: 付録, items: [現行の帳票の見本], scope: 現行の帳票の全部}
+            """})
+    cat = catalog(root)
+    rows = DS.part_rows(DS.definitions(root), next(d for d in DS.targets(cat) if d["id"] == "DOC-R01"))
+    by = {r[0].split(" ", 1)[0]: r for r in rows}
+    assert by["5"][1] == "・医療機器の業界の言葉の意味" and by["5"][2] == "この文書で使う言葉"   # 書いた項目だけを差し替える
+    assert by["付録"][1] == "・現行の帳票の見本"
+
+
+def test_節を絞った成果物は作る章だけを定義する(tmp_path):
+    cat = catalog(make(tmp_path, {"project.yaml": "project: {name: 試し, data_migration: 無}\n"}))
+    p03 = next(d for d in DS.targets(cat) if d["id"] == "DOC-P03")
+    rows = DS.part_rows(DS.definitions(ROOT), p03)
+    assert [r[0] for r in rows] == ["3 切り替え・切り戻し"]
+
+
+def test_承認する人は分かるときだけ列を出す(tmp_path):
     cat = catalog(make(tmp_path))
     docs = {d["id"]: d for d in DS.targets(cat)}
-    phases = {"phases": [{"id": "PH-2", "name": "要件定義", "approver": "ステアリングコミッティ"},
-                         {"id": "PH-3", "name": "基本設計", "approver": ""}]}
-    ap = DS.phase_approvers(phases)
+    ap = DS.phase_approvers({"phases": [{"id": "PH-2", "name": "要件定義", "approver": "ステアリングコミッティ"},
+                                        {"id": "PH-3", "name": "基本設計", "approver": ""}]})
     assert DS.approver(docs["DOC-R01"], ap) == "ステアリングコミッティ"
-    assert DS.approver(docs["DOC-D01"], ap) == "未定"      # 会議体が空
-    assert DS.approver(docs["DOC-X04"], ap) == "未定"      # 工程をまたぐ文書
-    assert DS.approver({**docs["DOC-D01"], "approver": "発注元の情報システムの責任者"}, ap) == "発注元の情報システムの責任者"
-    assert DS.phase_approvers({}) == {}
+    assert DS.approver(docs["DOC-D01"], ap) == "" and DS.approver(docs["DOC-X04"], ap) == ""
+    cols, rows, widths = DS.overview(cat, ap)
+    assert cols[-1] == "承認する人" and len(cols) == len(widths) == len(rows[0])
+    assert {r[-1] for r in rows} == {"ステアリングコミッティ", DS.NONE}
+    assert "承認する人" not in DS.overview(cat, {})[0]
 
 
 @pytest.fixture(scope="module")
@@ -123,8 +159,7 @@ def test_一覧表の成果物は成果物一覧の作成する成果物と同�
     assert overview_ids(deck(out)) == listed and "DOC-X02" not in listed
 
 
-def test_表紙_一覧表_成果物ごとの定義の表を持つ(rendered):
-    _, out, _ = rendered
+def deck_text(out: pathlib.Path) -> str:
     texts = []
     for sl in deck(out).slides:
         for sh in sl.shapes:
@@ -132,10 +167,16 @@ def test_表紙_一覧表_成果物ごとの定義の表を持つ(rendered):
                 texts.append(sh.text_frame.text)
             if getattr(sh, "has_table", False) and sh.has_table:
                 texts += [c.text for row in sh.table.rows for c in row.cells]
-    all_ = "\n".join(texts).replace("\x0b", "")
-    assert "成果物定義書" in all_ and "何を書くか" in all_ and "どのように書くか" in all_
+    return "\n".join(texts).replace("\x0b", "")
+
+
+def test_表紙_一覧表_成果物ごとの定義の表を持ち_社内の事情を出さない(rendered):
+    _, out, _ = rendered
+    all_ = deck_text(out)
+    assert "成果物定義書" in all_ and "記載項目" in all_ and "範囲と粒度" in all_
     assert "PJ 計画書（DOC-P01）の記載の定義" in all_ and "ステアリングコミッティ" in all_
-    assert "作成しない・ほかで代える" in all_ and "人の確定が要る" in all_
+    for bad in ("作成しない", "ほかで代える", "人の確定", "初期値", "未定の", "原本", "表の列", "図「", "tailoring"):
+        assert bad not in all_, bad
 
 
 def test_spec_check_の_N3_は成果物一覧と定義書の食い違いを止める(rendered):
@@ -156,3 +197,36 @@ def test_spec_check_の_N3_は成果物一覧と定義書の食い違いを止�
     wb.save(path)
     got = n3()
     assert got and "DOC-R01" in got[0]["msg"]
+
+
+def test_spec_check_の_N4_は案件の定義の誤りと抜けを知らせる(tmp_path):
+    def n4(files):
+        sub = tmp_path / str(len(list(tmp_path.iterdir())))
+        sub.mkdir()
+        root = make(sub, {
+            DS.DEFAULT_FILE: (ROOT / DS.DEFAULT_FILE).read_text(encoding="utf-8"), **files})
+        rep = spec_check.Report()
+        spec_check.check_definitions(spec_check.Repo(root, rep), rep)
+        return [i for i in rep.items if i["code"] == "N4"]
+    assert n4({}) == []
+    got = n4({DS.PROJECT_FILE: """
+        documents:
+          - {id: DOC-ZZ9, parts: []}
+          - id: DOC-R01
+            parts:
+              - {part: "99", items: [x]}
+              - {items: [y]}
+        """})
+    text = "".join(i["msg"] for i in got)
+    assert len(got) == 3 and "DOC-ZZ9" in text and "99" in text and "name も無い" in text
+    got = n4({DS.PROJECT_FILE: """
+        documents:
+          - {id: DOC-R01, parts: [{part: "5", items: [原本の YAML に書く内容]}]}
+        """})
+    assert len(got) == 1 and "道具や原本の言葉" in got[0]["msg"]
+    short = """
+        documents:
+          - {id: DOC-X02, parts: [{part: "1", items: [用語], scope: 全部}]}
+        """
+    got = n4({DS.DEFAULT_FILE: short})
+    assert got and any("DOC-R01" in i["msg"] for i in got)

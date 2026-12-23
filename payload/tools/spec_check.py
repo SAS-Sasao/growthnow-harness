@@ -54,7 +54,9 @@
   X  様式（templates/public/・docs/templates/）と対応表（documents.yaml・docs/templates/templates.yaml）の食い違い
   L  選択肢（docs/lists.yaml）: 原本の YAML の値が一覧に無い（Excel のプルダウンで選べない値になる）
   N  成果物 ID（目録の id）: 形が DOC-{工程}{番号}[-{様式}] でない・重複する（目録の legend）/
-     N3 生成した成果物一覧（DOC-X01）で作成する成果物と、成果物定義書（DOC-X04）の一覧表の成果物が食い違う（エラー。render.py で作り直す）
+     N3 生成した成果物一覧（DOC-X01）で作成する顧客提示の成果物と、成果物定義書（DOC-X04）の一覧表の成果物が食い違う（エラー。
+     render.py で作り直す） / N4 成果物定義書の記載の定義（docs/00-project/deliverable-definitions.yaml）が目録に無い成果物・章を指す、
+     形が違う（エラー）、定義書に載る成果物の章に定義が無い（警告）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
      （図で見せる層 ＋ 表で押さえる詳細の層。tools/diagrams.py の KINDS）
   P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
@@ -1026,7 +1028,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 
 
 def check_definition_list(repo: Repo, rep: Report):
-    """N3 成果物一覧（DOC-X01 の Excel）で「作成する」成果物と、成果物定義書（DOC-X04 の pptx）の一覧表の ID が食い違う。
+    """N3 成果物一覧（DOC-X01 の Excel）で「作成する」顧客提示の成果物と、成果物定義書（DOC-X04 の pptx）の一覧表の ID が食い違う。
     どちらか一方がまだ無い（作らないと決めた・まだ生成していない）ときは見ない。"""
     out = repo.root / DP.OUT
     def made(pattern):   # 工程のフォルダの下も見る。名前が _ で始まるフォルダ（取込・社内向け）は見ない
@@ -1043,9 +1045,10 @@ def check_definition_list(repo: Repo, rep: Report):
         wb = openpyxl.load_workbook(books[0], read_only=True, data_only=True)
         rows = [[str(c) if c is not None else "" for c in r] for r in wb["成果物一覧"].iter_rows(values_only=True)]
         head = next(i for i, r in enumerate(rows) if "ID" in r and "作成の要否" in r)
-        at = {name: rows[head].index(name) for name in ("ID", "作成の要否", "状態")}
+        at = {name: rows[head].index(name) for name in ("ID", "作成の要否", "顧客提示", "状態")}
         listed = {r[at["ID"]] for r in rows[head + 1:]   # 要否の欄が空の行（成果物一覧そのもの）は、いつも作る
-                  if r[at["ID"]].startswith("DOC-") and r[at["作成の要否"]] not in tailor.CREATE[1:] and r[at["状態"]] != "廃止"}
+                  if r[at["ID"]].startswith("DOC-") and r[at["作成の要否"]] not in tailor.CREATE[1:] and r[at["顧客提示"]] != "内部管理"
+                  and r[at["状態"]] != "廃止"}
         defined = {sh.table.cell(i, 0).text.strip()
                    for sl in Presentation(str(decks[0])).slides for sh in sl.shapes if sh.name == DS_.OVERVIEW_TABLE
                    for i in range(1, len(sh.table.rows))}
@@ -1058,6 +1061,54 @@ def check_definition_list(repo: Repo, rep: Report):
             rep.err("N3", f"{DP.OUT}/{decks[0].name}", f"成果物一覧で作成する成果物が定義書に無い（{'・'.join(missing[:6])}）。render.py で作り直す")
         if extra:
             rep.err("N3", f"{DP.OUT}/{decks[0].name}", f"定義書にある成果物を成果物一覧は作成するとしていない（{'・'.join(extra[:6])}）。render.py で作り直す")
+
+
+def check_definitions(repo: Repo, rep: Report):
+    """N4 成果物定義書の記載の定義: 案件の原本の形と指す先、定義書に載る成果物の章の定義の抜け。"""
+    import deliverable_spec as DS_
+    import render_forms
+    import tailor
+    rel = DS_.PROJECT_FILE
+    catalog = render_forms.load_catalog(repo.root)[0]
+    docs = {str(d.get("id")): d for d in DS_.documents(catalog)}
+    if DS_.DOC_ID not in docs:
+        return
+    path = repo.root / rel
+    if path.is_file():
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError) as ex:
+            rep.err("N4", rel, f"読めない（{type(ex).__name__}）")
+            return
+        rows = data.get("documents") if isinstance(data, dict) else None
+        if data is not None and not isinstance(rows, list):
+            rep.err("N4", rel, "documents の並びが無い")
+        for n, row in enumerate(rows if isinstance(rows, list) else [], 1):
+            did = str(row.get("id") or "") if isinstance(row, dict) else ""
+            if did not in docs:
+                rep.err("N4", rel, f"documents の {n} 件目の id が目録に無い（{did or '空'}）")
+                continue
+            word = DS_.INTERNAL_WORDS.search(yaml.safe_dump(row, allow_unicode=True))
+            if word:
+                rep.warn("N4", rel, f"{did} に道具や原本の言葉がある（{word.group(0)}）。定義書は発注元と合意する文書なので中身の言葉で書く")
+            numbers = {str(p.get("part")) for p in docs[did].get("parts") or [] if isinstance(p, dict)}
+            for p in row.get("parts") or []:
+                if not isinstance(p, dict) or not (p.get("part") or p.get("name")):
+                    rep.err("N4", rel, f"{did} の章に part（章の番号）も name も無い")
+                elif p.get("part") and str(p["part"]) not in numbers:
+                    rep.err("N4", rel, f"{did} の章 {p['part']} は目録に無い（足す章は name だけを書く）")
+    if docs[DS_.DOC_ID] not in DS_.targets(catalog):
+        return
+    defs = DS_.definitions(repo.root)
+    for d in DS_.targets(catalog):
+        did = str(d.get("id"))
+        mine = (defs.get(did) or {}).get("parts") or {}
+        chapters = [str(p.get("part")) for p in tailor.narrow(d).get("parts") or [] if isinstance(p, dict)]
+        missing = [c for c in chapters if not (mine.get(c) or {}).get("items")]
+        if missing:
+            rep.warn("N4", rel, f"{did} の章 {'・'.join(missing[:6])} に記載の定義が無い（定義書は章の冒頭の文だけになる）")
+        elif not chapters and not mine:
+            rep.warn("N4", rel, f"{did} に記載の定義が無い（定義書は概要だけになる）")
 
 
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
@@ -1881,6 +1932,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_forms(repo, rep)
     check_doc_ids(repo, rep)
     check_definition_list(repo, rep)
+    check_definitions(repo, rep)
     check_figures(repo, rep)
     check_doc_structure(repo, rep)
     check_flows(repo, rep)

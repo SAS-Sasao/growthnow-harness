@@ -8,6 +8,7 @@ description: 人が読む形（deliverables/ の HTML・Word・Excel・PowerPoin
 ```bash
 uv run python tools/visual_check.py                       # deliverables/ と docs/**/*.html を全部
 uv run python tools/visual_check.py --files deliverables/10-pm/DOC-P02-DS_*.xlsx   # 一部だけ
+uv run python tools/visual_check.py --kind pptx docx      # 形式で絞る（html・docx・xlsx・pptx。CI は形式の組ごとに分けて回す）
 uv run python tools/visual_check.py --no-pdf              # PDF にする描き手が無いとき（ファイルの中身の検査だけ）
 uv run python tools/visual_check.py --engine office       # 本物の Office（Windows の Word・Excel・PowerPoint）で描く（オーナーの指定があるときだけ）
 ```

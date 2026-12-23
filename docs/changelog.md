@@ -2,17 +2,11 @@
 
 汎用版（growthnow-harness）の変更の記録である。新しい版を上に書く。案件のリポジトリへは `/sync-projects` で配る。0.2.1〜0.2.4 は、改版履歴を始めた 2026-12-20 に後から振った番号である（その時点の harness.yaml は 0.2.0 のままだった）。
 
-## 未リリースの変更
-
-版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。
-
-- 汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は `payload` のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る
-- `payload/tests` の環境に依るテストに目印（`needs_libreoffice`・`needs_chromium`・`needs_office`・`needs_trial`）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの `growthnow-trial-app` に変えた
-
 ## 版の一覧
 
 | 版 | 日付 | PR | 変更の概要 |
 |---|---|---|---|
+| 0.7.7 | 2026-12-23 | — | CI を見直した。案件の CI は同期の PR でだけ道具のテストを全部回し、ふだんの PR は重いものを外す。`visual-check` は形式の組ごとの job に分けた。汎用版の CI は文書だけの PR でテストを飛ばし、全件は毎晩回す（下の「0.7.7 の詳細」） |
 | 0.7.6 | 2026-12-23 | — | テーブル名の決まり（命名規則表のテーブル名の部）と、物理名の検査 D11.物理名を足した。設計の承認で止まる（残す理由を書けば通る）（下の「0.7.6 の詳細」） |
 | 0.7.5 | 2026-12-23 | — | 小さな不具合の直し。守りが道具の出力先の指定と `--` の無い `git checkout <ファイル>` を見る。`visual_check`・`render.py`・`render_slides.py` は、指定が無ければ本物の Office を使わない。D23 の誤検知・`design_trace.py --conflicts`・`inquiries.py` の `link` の字下げと空の原本への `merge` を直す（下の「0.7.5 の詳細」） |
 | 0.7.4 | 2026-12-23 | — | 様式の名前（IPA様式・デジタル庁様式）をファイル名から外した（6 文書。下の「0.7.4 の詳細」） |
@@ -48,6 +42,26 @@
 | 0.2.2 | 2026-12-19 | #3 | 自前の様式の文書（PJ 計画書・業務要件・システム要件・基本設計書）を Word から PowerPoint にした。名前が主で ID は従、人は呼び名、YAML を人が読む面に出さない。想定の画面一覧、状態遷移の条件分岐、縦の全体業務フロー（Excel）、成果物一覧の記載概要、部分の凍結を足した |
 | 0.2.1 | 2026-12-19 | #2 | README を足し、見た目の検査の誤検出を直した |
 | 0.2.0 | 2026-12-19 | #1 | 汎用版 0.2.0。作成・同期のコマンド、入口 `/pj`、技術選定とインフラのチーム、文書の様式 |
+
+## 0.7.7 の詳細
+
+CI を見直した版である（オーナー決定 2026-12-23）。道具の出力は変えない。
+
+案件の CI（`payload/.github/workflows/`。同期で配る）。
+
+| 項目 | 内容 |
+|---|---|
+| `test` | 汎用版の道具のテスト（`tests/tools`）は、同期の PR（枝が `chore/harness-sync-`）・ラベル `full-test`・`harness-sync`・手で起動・道具の側のファイルが変わったときに全部を回す。ほかは重いファイルを外す。案件のテストはいつも全部を回す。決めるのは `tools/ci_scope.py` で、道具のテストは pytest-xdist で並べる |
+| 必須の検査 | 名前は `test`・`spec-check` のまま。パスで絞らないので、文書だけの PR でも結果が返る |
+| `visual-check` | 形式の組（xlsx・pptx と docx・html）ごとの job で同時に回し、`visual-check` の job が結果をまとめて PR に書く。`visual_check.py` に `--kind` を足した（backlog 169。試しの案件は 283 ファイル中 241 が xlsx で、一番長い job はあまり短くならない） |
+| 時間 | 目安はふだんの PR 10 分・同期の PR 30 分。全部の job に `timeout-minutes` を置き、テストは `--durations` で重いものと `-rs` で飛ばした理由を出す |
+
+汎用版の CI（配らない）。
+
+- md と docs/ だけを変えた PR は `payload` のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る
+- `payload/tests` の環境に依るテストに目印（`needs_libreoffice`・`needs_chromium`・`needs_office`・`needs_trial`）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの `growthnow-trial-app` に変えた
+
+**同期した案件への影響**: `visual-check` の PNG の Artifacts の名前が `visual-check-xlsx`・`visual-check-pptx`・`visual-check-html` になる。`test` は PR にラベルを付けるたびに回り直す。
 
 ## 0.7.6 の詳細
 

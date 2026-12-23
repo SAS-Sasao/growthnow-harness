@@ -89,7 +89,8 @@
 
 - dry-run の件数と、衝突のファイル
 - 成果物の作り直しは PowerPoint で高さを測らない。作り直されたスライドは、表の重なりを開いて見る
-- 画像で確かめる `visual_check` の既定は LibreOffice である（本物の Office は `--engine office` を指定したときだけ）。道具が変わる同期では全部の文書が対象になり、時間がかかる（[後でやることの 169](./backlog.md)）
+- 画像で確かめる `visual_check` の既定は LibreOffice である（本物の Office は `--engine office` を指定したときだけ）。道具が変わる同期では全部の文書が対象になり、時間がかかる。案件の CI は形式の組ごとの job に分けて回す（[後でやることの 169](./backlog.md)）
+- 案件の CI の `test` は、同期の PR（枝が `chore/harness-sync-`）では汎用版の道具のテストを全部回す。ふだんの PR は重いファイルを外す（案件のテストはいつも全部）。全部を回したい PR にはラベル `full-test` を付ける
 - 衝突したファイルは、どちらを残すか。汎用版の版は `.harness/conflicts/` にあり、PR に含まれる
 - 汎用版の版を取り込むなら手で合わせ、`.harness/conflicts/` を消してからマージする
 

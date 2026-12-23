@@ -404,7 +404,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>dry-run の件数と、衝突のファイル</li>
 <li>成果物の作り直しは PowerPoint で高さを測らない。作り直されたスライドは、表の重なりを開いて見る</li>
-<li>画像で確かめる <code class="nw">visual_check</code> の既定は LibreOffice である（本物の Office は <code class="nw">--engine office</code> を指定したときだけ）。道具が変わる同期では全部の文書が対象になり、時間がかかる（<a href="./backlog.html">後でやることの 169</a>）</li>
+<li>画像で確かめる <code class="nw">visual_check</code> の既定は LibreOffice である（本物の Office は <code class="nw">--engine office</code> を指定したときだけ）。道具が変わる同期では全部の文書が対象になり、時間がかかる。案件の CI は形式の組ごとの job に分けて回す（<a href="./backlog.html">後でやることの 169</a>）</li>
+<li>案件の CI の <code class="nw">test</code> は、同期の PR（枝が <code class="nw">chore/harness-sync-</code>）では汎用版の道具のテストを全部回す。ふだんの PR は重いファイルを外す（案件のテストはいつも全部）。全部を回したい PR にはラベル <code class="nw">full-test</code> を付ける</li>
 <li>衝突したファイルは、どちらを残すか。汎用版の版は <code class="nw">.harness/conflicts/</code> にあり、PR に含まれる</li>
 <li>汎用版の版を取り込むなら手で合わせ、<code class="nw">.harness/conflicts/</code> を消してからマージする</li>
 </ul>

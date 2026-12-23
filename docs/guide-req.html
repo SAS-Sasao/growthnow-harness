@@ -429,7 +429,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </details>
 <details class="note">
 <summary>補足: PR の CI が見る範囲</summary>
-<p>PR の CI（workflow <code class="nw">visual-check</code>）は、変わった <code class="nw">deliverables/</code> の文書だけを見る。見る側の道具（<code class="nw">visual_check</code>・文の改行・レイアウト・<code class="nw">render</code>・図）・<code class="nw">templates/</code>・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から <code class="nw">visual-check</code> を手で起動する。上限は 60 分。最後まで回らなかったときは、PR の書き込みの先頭に「打ち切り」と出る。</p>
+<p>PR の CI（workflow <code class="nw">visual-check</code>）は、変わった <code class="nw">deliverables/</code> の文書だけを見る。見る側の道具（<code class="nw">visual_check</code>・文の改行・レイアウト・<code class="nw">render</code>・図）・<code class="nw">templates/</code>・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から <code class="nw">visual-check</code> を手で起動する。形式の組（xlsx・pptx と docx・html）ごとの job に分けて同時に回し、結果は <code class="nw">visual-check</code> の job が 1 つにまとめて PR に書く。上限は組ごとに 60 分。最後まで回らなかった組は、書き込みのその組の所に「打ち切り」と出る。</p>
 </details>
 <details class="note">
 <summary>補足: 画像にする道具（Office・LibreOffice）</summary>
@@ -906,7 +906,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>Mac の手元で Office を使った画像化（<code class="nw">tools/office_export.py</code> は Windows の Office を WSL から動かす形だけ。Mac では LibreOffice で描く）</li>
 <li>本物の Word・Excel の画像化は、試しの Word 1 つ・Excel 1 つでだけ確かめた</li>
-<li>workflow <code class="nw">visual-check</code> の変わった文書だけの絞り込みと「打ち切り」の書き込みを GitHub の上で動かすこと（全部を見る形は試しの案件の PR で動いた。2026-12-21）</li>
+<li>workflow <code class="nw">visual-check</code> の形式の組ごとの job と「打ち切り」の書き込みを GitHub の上で動かすこと（分ける前の 1 本の形は試しの案件の PR で動いた）</li>
 <li>技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、配る形（汎用版から案件へ写す）に当てはめてよいか</li>
 <li>文書の様式（<code class="nw">docs/documents.yaml</code>）と IPA などの原典との照合</li>
 <li>状態遷移の判断のひし形・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない</li>

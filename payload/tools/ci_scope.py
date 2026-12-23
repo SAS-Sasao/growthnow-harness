@@ -24,7 +24,8 @@ FULL_LABELS = ("full-test", "harness-sync")
 # 道具のテストの結果が変わりうる側。原本・成果物・仕様・実装など、案件の中身はここに入れない
 TOOL_SIDE = ("tools/", "tests/tools/", "tests/conftest.py", "templates/", ".claude/", ".github/", ".harness/", "pyproject.toml", "uv.lock",
              "docs/documents.yaml", "docs/lists.yaml")
-# 重いテストのファイル（汎用版の CI の --durations で 10 秒以上。2026-12-23）。ここに無いファイルはいつも回る
+# 重いテストのファイル（汎用版の CI の --durations で時間の大半を占めるもの。2026-12-23 は 1 秒以上の記録の合計 1,251 秒のうち 1,144 秒）。
+# ここに無いファイルはいつも回る
 HEAVY = (
     "test_render.py", "test_spec_check.py", "test_roundtrip.py", "test_design_books.py", "test_cloud_figure.py",
     "test_render_forms.py", "test_func_design.py", "test_diagrams.py", "test_subsystems.py", "test_data_std.py",

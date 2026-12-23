@@ -1,20 +1,13 @@
-"""案件の CI の範囲（tools/ci_scope.py と .github/workflows）のテスト。必須の検査の名前と、全部を回す条件を守る。"""
+"""案件の CI の範囲（tools/ci_scope.py）のテスト。全部を回す条件を守る。
+workflow の形は、汎用版の tests/harness/test_project_ci.py が見る（案件が自分の workflow を足したり直したりしても落ちないように）。"""
 import json
 import pathlib
 
 import pytest
-import yaml
 
 import ci_scope as S
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-WORKFLOWS = REPO / ".github/workflows"
-
-
-def load(name: str) -> dict:
-    wf = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
-    wf["on"] = wf.pop(True, wf.get("on"))   # YAML 1.1 では on が真偽値になる
-    return wf
 
 
 @pytest.mark.parametrize("changed, head, labels, event", [
@@ -101,32 +94,3 @@ def test_変わったファイルは_PR_は_base_との差_push_は前との差(
     assert S.changed_files(tmp_path, "push", {"before": first}) == ["b", "日本語.txt"]
     assert S.changed_files(tmp_path, "push", {"before": "0" * 40}) is None                     # 新しい枝
     assert S.changed_files(tmp_path, "push", {}) is None
-
-
-@pytest.mark.parametrize("name, job", [("ci.yml", "test"), ("spec-check.yml", "spec-check")])
-def test_必須の検査は_どの_PR_でも必ず結果を返す(name, job):
-    wf = load(name)
-    on = wf["on"]["pull_request"] or {}
-    assert not set(on) & {"paths", "paths-ignore", "branches", "branches-ignore"}
-    assert job in wf["jobs"] and "if" not in wf["jobs"][job] and "name" not in wf["jobs"][job] and "needs" not in wf["jobs"][job]
-
-
-def test_全部の_job_に時間の上限がある():
-    missing = [f"{p.name}:{k}" for p in sorted(WORKFLOWS.glob("*.yml"))
-               for k, j in yaml.safe_load(p.read_text(encoding="utf-8"))["jobs"].items() if not j.get("timeout-minutes")]
-    assert not missing, missing
-
-
-def test_CI_のテストは範囲を道具に聞き_飛んだ理由と時間を出し_案件のテストは全部回す():
-    job = load("ci.yml")["jobs"]["test"]
-    assert job["timeout-minutes"] == 30
-    steps = {s.get("name") or s.get("uses") or s.get("run"): s for s in job["steps"]}
-    assert steps["actions/checkout@v4"]["with"]["fetch-depth"] == 0
-    step = steps["テスト"]
-    assert step["env"] == {"CI_SCOPE": "auto"}                  # ${{ }} を使わない（汎用版の E2E が run をそのまま回せる）
-    run = step["run"]
-    assert "${{" not in run and "tools/ci_scope.py" in run
-    assert run.count("-rs") == 2 and run.count("--durations=0") == 2
-    assert "pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 tests/tools $args" in run
-    assert "--ignore=tests/tools || [ $? -eq 5 ]" in run        # 案件のテストは並べずに全部（無ければ 5）
-    assert any("spec_check.py --build" in s.get("run", "") for s in job["steps"])

@@ -186,8 +186,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
-<li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-7-の詳細">0.7.7 の詳細</a></li>
 <li><a href="#s-0-7-6-の詳細">0.7.6 の詳細</a></li>
 <li><a href="#s-0-7-5-の詳細">0.7.5 の詳細</a></li>
 <li><a href="#s-0-7-4-の詳細">0.7.4 の詳細</a></li>
@@ -224,12 +224,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <main id="main" tabindex="-1">
 <h1 id="s-改版履歴">改版履歴</h1>
 <p>汎用版（growthnow-harness）の変更の記録である。新しい版を上に書く。案件のリポジトリへは <code class="cc nw">/sync-projects</code> で配る。0.2.1〜0.2.4 は、改版履歴を始めた 2026-12-20 に後から振った番号である（その時点の harness.yaml は 0.2.0 のままだった）。</p>
-<h2 id="s-未リリースの変更">未リリースの変更</h2>
-<p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
-<ul>
-<li>汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は <code class="nw">payload</code> のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る</li>
-<li><code class="nw">payload/tests</code> の環境に依るテストに目印（<code class="nw">needs_libreoffice</code>・<code class="nw">needs_chromium</code>・<code class="nw">needs_office</code>・<code class="nw">needs_trial</code>）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの <code class="nw">growthnow-trial-app</code> に変えた</li>
-</ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
 <table class="n1 n2 n3">
@@ -242,6 +236,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.7</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">CI を見直した。案件の CI は同期の PR でだけ道具のテストを全部回し、ふだんの PR は重いものを外す。<code class="nw">visual-check</code> は形式の組ごとの job に分けた。汎用版の CI は文書だけの PR でテストを飛ばし、全件は毎晩回す（下の「0.7.7 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.6</td>
 <td data-label="日付">2026-12-23</td>
@@ -455,6 +455,43 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-7-の詳細">0.7.7 の詳細</h2>
+<p>CI を見直した版である（オーナー決定 2026-12-23）。道具の出力は変えない。</p>
+<p>案件の CI（<code class="nw">payload/.github/workflows/</code>。同期で配る）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="nw">test</code></td>
+<td><div class="cw xl">汎用版の道具のテスト（<code class="nw">tests/tools</code>）は、同期の PR（枝が <code class="nw">chore/harness-sync-</code>）・ラベル <code class="nw">full-test</code>・<code class="nw">harness-sync</code>・手で起動・道具の側のファイルが変わったときに全部を回す。ほかは重いファイルを外す。案件のテストはいつも全部を回す。決めるのは <code class="nw">tools/ci_scope.py</code> で、道具のテストは pytest-xdist で並べる</div></td>
+</tr>
+<tr>
+<td>必須の検査</td>
+<td><div class="cw xl">名前は <code class="nw">test</code>・<code class="nw">spec-check</code> のまま。パスで絞らないので、文書だけの PR でも結果が返る</div></td>
+</tr>
+<tr>
+<td><code class="nw">visual-check</code></td>
+<td><div class="cw xl">形式の組（xlsx・pptx と docx・html）ごとの job で同時に回し、<code class="nw">visual-check</code> の job が結果をまとめて PR に書く。<code class="nw">visual_check.py</code> に <code class="nw">--kind</code> を足した（backlog 169。試しの案件は 283 ファイル中 241 が xlsx で、一番長い job はあまり短くならない）</div></td>
+</tr>
+<tr>
+<td>時間</td>
+<td><div class="cw xl">目安はふだんの PR 10 分・同期の PR 30 分。全部の job に <code class="nw">timeout-minutes</code> を置き、テストは <code class="nw">--durations</code> で重いものと <code class="nw">-rs</code> で飛ばした理由を出す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>汎用版の CI（配らない）。</p>
+<ul>
+<li>md と docs/ だけを変えた PR は <code class="nw">payload</code> のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る</li>
+<li><code class="nw">payload/tests</code> の環境に依るテストに目印（<code class="nw">needs_libreoffice</code>・<code class="nw">needs_chromium</code>・<code class="nw">needs_office</code>・<code class="nw">needs_trial</code>）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの <code class="nw">growthnow-trial-app</code> に変えた</li>
+</ul>
+<p><strong>同期した案件への影響</strong>: <code class="nw">visual-check</code> の PNG の Artifacts の名前が <code class="nw">visual-check-xlsx</code>・<code class="nw">visual-check-pptx</code>・<code class="nw">visual-check-html</code> になる。<code class="nw">test</code> は PR にラベルを付けるたびに回り直す。</p>
 <h2 id="s-0-7-6-の詳細">0.7.6 の詳細</h2>
 <p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>
 <div class="tbl stack">

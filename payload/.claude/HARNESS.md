@@ -129,6 +129,7 @@ escalations:
 ```bash
 uv sync                                         # 初回
 uv run python tools/spec_check.py               # ID のつながり・用語・タグ・網羅・置き場所と meta
+uv run python tools/quote_cuts.py               # spec_check の Y5（流れの書き方でカンマに切られた値）を引用符で包んで直す。差分を出すだけ。--write で書く
 uv run python tools/spec_check.py --ready design # 設計チームの入口: 要件定義が一通りできているか（足りなければ終了コード 1 と足りないもの）
 uv run python tools/spec_check.py --release req # 要件のタグ（任意）を打てるか
 # 警告の重さは番号ごとの優先度（templates/standards/check-levels.yaml）: 高 = ゲートでエラー / 中 = docs/00-project/check-waivers.yaml に残す理由を書いたものだけ通す / 低 = 情報

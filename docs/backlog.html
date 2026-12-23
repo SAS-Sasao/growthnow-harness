@@ -1825,7 +1825,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="番号">186</td>
-<td data-label="確かめたこと"><div class="cw xl">Y5 は、切れた残りが値の無いキー・桁区切り・閉じ括弧・「。」を含むキーになる形を拾う。<code class="nw">{text: はい, ID: 3}</code> のように、残りが普通の「キー: 値」になる形は拾えない</div></td>
+<td data-label="確かめたこと"><div class="cw xl">Y5 は、切れた残りが値の無いキー・桁区切り・閉じ括弧・「。」を含むキーになる形を拾う。次の形は拾えない。<code class="nw">{text: はい, ID: 3}</code>（残りが普通の「キー: 値」）、<code class="nw">{1,000件: x}</code>（キーが切れる）、<code class="nw">[在庫が足りません, 確認してください]</code>（並びの中の文。2 つの値の並びと区別できないので、拾わないと決めた）</div></td>
 <td data-label="未確認・案"><div class="cw">案: 原本の形ごとに知っているキーを持ち、知らないキーを出す（<code class="nw">schemas.md</code> から作る）。起きた件数は確かめていない</div></td>
 </tr>
 <tr>

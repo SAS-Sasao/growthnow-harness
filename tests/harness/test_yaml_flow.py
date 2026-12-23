@@ -28,8 +28,8 @@ def test_no_value_is_cut_by_comma_in_harness_yaml():
         if f.endswith(".md"):
             blocks = [(text[:m.start(1)].count("\n"), textwrap.dedent(m.group(1))) for m in FENCE.finditer(text)]
             fences += len(blocks)
-        found += [f"{f}: {offset + line} 行: {head!r} ← {whole!r}" for offset, block in blocks
-                  for line, _key, head, whole in spec_check.flow_cuts(block)]
+        found += [f"{f}: {offset + c.line} 行: {c.head!r} ← {c.value!r}" for offset, block in blocks
+                  for c in spec_check.flow_cuts(block)]
     assert fences > 10 and found == []
 
 

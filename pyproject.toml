@@ -18,3 +18,4 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["bin"]
+markers = ["e2e: 試しの案件の写しに当てる長いテスト（GROWTHNOW_E2E=1 か GROWTHNOW_TRIAL_PATH で回す）"]

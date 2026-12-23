@@ -1,0 +1,48 @@
+# 成果物の置き場所の組み替え（backlog 123）の E2E。公開の試しの案件を clone し、基準の版と PR の版を順に当てて比べる
+# （tests/harness/test_relayout_e2e.py）。長いので、置き場所に関わる道具を触る PR と手で起動したときだけ回す。push はしない
+name: relayout-e2e
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "payload/tools/deliverable_paths.py"
+      - "payload/tools/render.py"
+      - "payload/tools/build_pages.py"
+      - "bin/sync_projects.py"
+      - "tests/harness/test_relayout_e2e.py"
+      - ".github/workflows/relayout-e2e.yml"
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - name: LibreOffice と日本語のフォント
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libreoffice-writer libreoffice-calc libreoffice-impress fonts-noto-cjk
+      - name: Chromium（Playwright）
+        run: |
+          set -euo pipefail
+          cd payload
+          uv sync
+          uv run playwright install --with-deps chromium
+      - name: E2E
+        env:
+          GROWTHNOW_E2E: "1"
+          GROWTHNOW_BASE_REF: origin/${{ github.base_ref || 'main' }}
+          GROWTHNOW_E2E_REPORT: e2e-report.md
+        run: |
+          set -euo pipefail
+          uv sync
+          uv run pytest -q -s tests/harness/test_relayout_e2e.py
+      - name: 結果を残す
+        if: always()
+        run: cat e2e-report.md >> "$GITHUB_STEP_SUMMARY" || true

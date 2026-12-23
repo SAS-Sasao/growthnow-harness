@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-7-2-の詳細">0.7.2 の詳細</a></li>
 <li><a href="#s-0-7-1-の詳細">0.7.1 の詳細</a></li>
 <li><a href="#s-0-7-0-の詳細">0.7.0 の詳細</a></li>
 <li><a href="#s-0-6-1-の詳細">0.6.1 の詳細</a></li>
@@ -228,6 +229,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.2</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">成果物のディレクトリの組み替え（backlog 123）の準備。今の構成の動きを固定するテストと新しい構成の期待を先に足し、リンク切れの検査 <code class="nw">tools/site_links.py</code> と試しの案件の写しの E2E を足した。道具の出力は変えない（下の「0.7.2 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.1</td>
 <td data-label="日付">2026-12-23</td>
@@ -411,6 +418,15 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-2-の詳細">0.7.2 の詳細</h2>
+<p>成果物のディレクトリの組み替え（backlog 123・113-2・111・121）の 1 本目である。案件の成果物の置き場所はまだ変えていない。</p>
+<ul>
+<li>今の構成を固定するテスト: 小さな案件の生成の木・リンク・<code class="nw">render --check</code>（<code class="nw">test_relayout.py</code>）、生成から手で直した文書・問合せの回答・議事録・レビュー指摘表の取り込みまでの往復（<code class="nw">test_roundtrip.py</code>）、移し替えのテストの土台（<code class="nw">relayout_case.py</code>）</li>
+<li>新しい構成の期待: 全部の文書の置き場所の表（<code>tests/tools/data/deliverable_paths_expected.yaml</code>）と、往復・移し替えの新しい構成の版を、strict の xfail で入れた。切り替える PR で xfail を外す</li>
+<li>置き場所の直書きの検査（<code class="nw">test_no_legacy_paths.py</code>）。この版では一覧を出すだけで、失敗にはしない</li>
+<li>リンク切れを見る道具 <code class="nw">tools/site_links.py</code>（HTML の相対のリンクとアンカー、Excel の相対のハイパーリンク）</li>
+<li>汎用版: 試しの案件の写しに基準の版と手元の版を順に当てて比べる E2E（<code>tests/harness/test_relayout_e2e.py</code>・workflow <code class="nw">relayout-e2e.yml</code>）。通常の CI では回さない</li>
+</ul>
 <h2 id="s-0-7-1-の詳細">0.7.1 の詳細</h2>
 <p>文書だけの版である。案件に配る道具・様式・目録は変えていない。</p>
 <div class="tbl stack">

@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-11-の詳細">0.7.11 の詳細</a></li>
 <li><a href="#s-0-7-10-の詳細">0.7.10 の詳細</a></li>
 <li><a href="#s-0-7-9-の詳細">0.7.9 の詳細</a></li>
 <li><a href="#s-0-7-8-の詳細">0.7.8 の詳細</a></li>
@@ -234,6 +235,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>画面の共通部品を、設計の段で AI が自分で決める仕組みを足した（オーナー指摘 2026-12-24）。案件の原本 <code>docs/02-design/02-screens/ui-parts.yaml</code>（雛形 <code>templates/standards/ui-parts.yaml</code>: 型 12・部品 14 と使いやすさの決まり〈WCAG 2.2 の番号〉・色と寸法のトークンと対比の組・書式・共通メッセージ 11）が画面一覧（DOC-D13）の 3 章「画面の型と共通部品」・4 章「共通メッセージ一覧」になる。画面の詳細に型（<code class="nw">pattern</code>）・操作（<code class="nw">actions</code>）・共通メッセージの参照（<code class="nw">ref</code>）を書き、画面詳細設計書は共通の文言を引く</li>
 <li>繰り返しを数える道具 <code class="nw">tools/common_scan.py</code> を足した。<code class="nw">scan</code> は画面と API の繰り返しと、点検表 <code>templates/standards/common-parts.yaml</code>（方式・帳票・バッチ・テストの共通）から共通の候補を出し、採否を <code>docs/02-design/common-candidates.yaml</code> に残す（閾値 3 か所は仮の値）。<code class="nw">uses</code> は型・部品・共通メッセージを直すときに使う画面と API を出す。検査 UI1〜UI8（画面の揃い）・UI10（候補の採否）・UI11（トークンと文字の対比）・UI12（部品の使いやすさの決まり）を足した。既存の案件は、原本が無いと UI1 の警告が 1 件、原本があると採否の無い候補の UI10 の警告が出る（設計の承認では残す理由が要る）</li>
 <li>画面の設計の回し方を直した: 型ごとに 1 本を先に書いて数え、型と共通の文言を決めてから残りの画面を並べる。実装のループは最初に共通部品と見本の画面を作り、社内向け・社外向けの画面は共有の部品だけで組む。レビューの観点に「画面の揃い」を足した。画面の組み立ての道具は雛形と測り方（<code class="nw">templates/ui/</code>）だけを置いた</li>
+<li>配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
@@ -247,6 +249,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.11</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">トレーサビリティマトリックス（DOC-R15）の原本と Excel 4 シート、検査 MG1 を足した（マイグレーションチームの段 3 の最初。下の「0.7.11 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.10</td>
 <td data-label="日付">2026-12-24</td>
@@ -484,6 +492,41 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-11-の詳細">0.7.11 の詳細</h2>
+<p>現行の機能が次のシステムでどうなるかをつなぐトレーサビリティマトリックス（DOC-R15）を、Excel で出せるようにした版である（backlog 128 の最初の部分）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原本</td>
+<td><div class="cw xl"><code>docs/01-requirements/03-system/traceability.yaml</code>。1 行 = 現行仕様書の業務ルールの「業務 × 機能」（TL-NNN）。<code class="nw">items</code> は現行の機能、<code class="nw">new</code> は現行に無い要件。形と、列ごとの持ち主（マイグレ・要件定義・設計）は <code>mig-team/references/schemas.md</code></div></td>
+</tr>
+<tr>
+<td>Excel・HTML</td>
+<td><div class="cw xl">4 シート。1.対応（現行仕様の文の頭と件数・区分・理由・新しい要件の名前・移し方・決定の 1 文目と ID・ID）/ 2.新規 / 3.区分ごとの件数（業務 × 区分。件数は道具が数える）/ 4.対応の無い行（区分・要件・対応の行の足りないもの）。目録の DOC-R15 の形式を <code class="nw">[xlsx, html]</code> にした</div></td>
+</tr>
+<tr>
+<td>選択肢</td>
+<td><div class="cw xl"><code class="nw">docs/lists.yaml</code> に <code class="nw">tm_class</code>（踏襲・変更・非互換による変更・廃止・新規。空は未決）と <code class="nw">tm_how</code>（流用・自動変換・手修正・再作成）</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">spec_check の MG1（<code class="nw">tools/mig_check.py</code>）。対応の行が無い機能（中）・区分の空きの件数（低）・踏襲と変更に新しい要件が無い（高）・廃止に理由か決定が無い（中）・指す ID が原本に無い（エラー）。削除にした行を指すのは Y4（置き換え先を出す警告）。<code class="nw">incompat</code> は非互換の一覧（DOC-D05）の原本ができるまで見ない</div></td>
+</tr>
+<tr>
+<td>まだ無いもの</td>
+<td><div class="cw xl">設計の部品・テスト・移すデータの列と、そこまでつながるかの検査（MG7）。<code class="cc nw">/mig-team</code> の段 3 と要件定義・設計のチームが区分や移し方を埋める段</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: 案件の <code class="nw">docs/lists.yaml</code> は案件が持つファイルなので、同期では <code class="nw">tm_class</code>・<code class="nw">tm_how</code> が足されない。原本の区分の語の確かめ（L1）を使うには、手で足す。</p>
 <h2 id="s-0-7-10-の詳細">0.7.10 の詳細</h2>
 <p>業務フローのスライドで、「線が箱の文字を横切る」致命が乱数で作った図に多く出ていた（backlog 152）。原因は、別のレーンへ出る線を、右 → 左・下 → 左などの決まった形（折れが 2 回まで）の中から選ぶだけで、どれも箱を通るときはそのまま引いていたことである。戻る線と、段・枚をまたぐ印への線も同じだった。</p>
 <ul>

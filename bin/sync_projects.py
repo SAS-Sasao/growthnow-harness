@@ -159,6 +159,22 @@ def hints(plan: dict, project: pathlib.Path) -> str:
     return "\n### 同期で入らないもの（人が足す）\n" + "\n".join(out) + "\n" if out else ""
 
 
+def naming_note(plan: dict, project: pathlib.Path) -> str:
+    """物理名の決まり（spec_check の D11.物理名。0.7.6）が入る同期は、設計の承認が止まることを知らせる。"""
+    rel = "templates/standards/data.yaml"
+    a = plan["actions"]
+    src, mine = plan["pdir"] / rel, project / rel
+    if rel not in a["add"] + a["update"] or "reserved_words" not in src.read_text(encoding="utf-8"):
+        return ""
+    if mine.is_file() and "reserved_words" in mine.read_text(encoding="utf-8"):
+        return ""
+    if not any(project.glob("specs/design/*/entities/*.yaml")):
+        return ""
+    return ("\n### 設計の承認に効く変更\n"
+            "テーブルの物理名の決まりが入る。合わない表があると設計の承認（`spec_check --release spec`）で D11（物理名）が出るので、"
+            "改訂で直すか、残す理由（`docs/00-project/check-waivers.yaml` に `code: D11`・`about: 物理名`。エンティティのファイルごと）を書く。\n")
+
+
 def changed(plan: dict) -> bool:
     a = plan["actions"]
     return bool(a["add"] or a["update"] or a["delete"] or a["conflict"]) or \
@@ -243,7 +259,7 @@ def rerender(project: pathlib.Path, version: str) -> str:
 
 def sync_one(harness: pathlib.Path, project: pathlib.Path, repo: str, dry_run: bool, no_pr: bool) -> str:
     plan = compute(harness, project)
-    text = summary(plan, repo) + import_note(project) + hints(plan, project)
+    text = summary(plan, repo) + import_note(project) + hints(plan, project) + naming_note(plan, project)
     if dry_run:
         if needs_render(plan, project):
             text += "\n実行すると、当てた後に成果物を作り直して（render.py --office-fit off）同じブランチに足す"

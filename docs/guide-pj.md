@@ -176,6 +176,7 @@ uv run python tools/estimate.py calc                   # 人ごとの工数と�
 
 - 行の切り方（[判断の頁の 6.1](./owner-decisions.md)）。`from-catalog` は今ある行を消さず、書き換えない
 - 衝突した欄（Excel と原本の両方が直した欄）はどちらを使うか。Excel で消した行は、`--apply-deletes` を付けたときだけ消える（実績のある行は消えない）
+- 「確かめの値が無い」で止まったときは、作り直した Excel に直しを手で入れ直す。前の版で作った Excel だと確かめたときだけ、`--accept-unverified-base` を付ける
 - 担当の無い分は役割ごとの「未割当」になる。`effort` の無い行があると、規模の算出の残りを未割当に足す
 
 </div>

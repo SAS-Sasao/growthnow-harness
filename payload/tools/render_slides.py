@@ -3780,7 +3780,11 @@ def front_pages(deck, root, cat, doc_id, revs):
                  for w_, n_, p_, l_, g_ in ((True, True, True, True, True), (False, True, True, True, True), (False, False, True, True, True),
                                             (False, False, True, False, True), (False, False, True, False, False),
                                             (False, False, False, False, False))]
-        sc, lay = doc_map_scale(cm, (W - 2 * MARGIN) / Pt(1), doc_map_room(DOC_MAP_LEAD_LINES))   # 字と配置は目録だけで決める（全部の文書で同じ図）
+        sc, lay = doc_map_plan(cm, (W - 2 * MARGIN) / Pt(1))   # 字と配置は目録だけで決める（全部の文書で同じ図）
+        cm = dict(cm, pad=lay["pad"])   # 箱の余白を詰めた配置なら、この文書の名前の行も同じ余白で折る
+        # 図が高いときの短い文: 受ける元と引き継ぐ先の 2 行（太い枠の文を省く）、それも入らなければ太い枠の文の 1 行
+        texts += ["".join(doc_map.position_text(m, doc_id, what=False, names=False, phase=False, lines=False, group=False)[:-1]),
+                  doc_map.figure_note("この文書")[0]]
         text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_, wide=True) + LEAD_GAP + Pt(lay["h"] * sc) <= TABLE_ROOM), texts[-1])
         with with_lead(deck, text, wide=True):   # 位置づけの枚だけ冒頭の文を本文の幅いっぱいに置く（115 の文の幅の上限を当てると図が入らない）
             s = deck.add("図・表", "この文書の位置づけ")
@@ -3792,6 +3796,7 @@ def front_pages(deck, root, cat, doc_id, revs):
 
 DOC_MAP_GAPS = (doc_map.V_GAP, 6.0)             # 関連の図の行の間（pt）。縦に入らなければ詰める（真下の矢印の長さが要るので 6pt まで）
 DOC_MAP_LEAD_LINES = 4   # 図の字と配置を決めるときに見込む冒頭の文の行数（文ごとに改行する。入らない文書は文を省く。131）
+DOC_MAP_DENSE_PAD = 3.0   # 下限の字でも 1 枚に入らないときに詰める、箱の中の余白（pt。いつもは doc_map.PAD。backlog 167）
 DOC_MAP_MIN_PT = float(((_STYLE.get("size") or {}).get("doc_map") or {}).get("slide_min", MIN_PT))   # 位置づけの図の字の下限
 CLOUD_MIN_PT = float(((_STYLE.get("size") or {}).get("cloud_overview") or {}).get("slide_min", MIN_PT))   # クラウドの構成図の字の下限
 DOC_MAP_PTS = tuple(x / 2 for x in range(int(doc_map.FONT * 2), int(DOC_MAP_MIN_PT * 2) - 1, -1))   # 図の字（pt）。10 → 9.5 → … → 下限
@@ -3844,6 +3849,30 @@ def doc_map_scale(cm, avail, room):
     return sc, lay
 
 
+def doc_map_fits(sc, lay, avail, room) -> bool:
+    return lay["w"] * sc <= avail + 0.01 and lay["h"] * sc <= room + 0.01
+
+
+_DOC_MAP_PLANS: dict = {}   # 図は目録だけで決まるので、同じ目録の 2 冊目からは計算し直さない（入らない目録の試しは時間がかかる）
+
+
+def doc_map_plan(cm, avail):
+    """位置づけの図を 1 枚に入れる形（2 枚には分けない。字は下限より下げない。backlog 167）。返り値は (倍率, 配置)。
+    いつもの形（字を下げるだけ）が、冒頭の文を 1 行にした高さにも入らなければ、箱の中の余白を詰める（DOC_MAP_DENSE_PAD）。
+    それでも入らなければ いつもの形の下限の字の配置を返し、検査（check_pptx）が「図が下の帯に重なる」と出して render が失敗する
+    （直し方は目録の map_group・map_with で箱をまとめる）。冒頭の文は、呼ぶ側が図の高さの残りに入るものを選ぶ。"""
+    key = (json.dumps(cm, ensure_ascii=False, sort_keys=True, default=str), avail)
+    if key not in _DOC_MAP_PLANS:
+        room, most = doc_map_room(DOC_MAP_LEAD_LINES), doc_map_room(1)
+        got = doc_map_scale(cm, avail, room)
+        if not doc_map_fits(*got, avail, most):
+            dense = doc_map_scale(dict(cm, pad=DOC_MAP_DENSE_PAD), avail, room)
+            if doc_map_fits(*dense, avail, most):
+                got = dense
+        _DOC_MAP_PLANS[key] = got
+    return _DOC_MAP_PLANS[key]
+
+
 def draw_doc_map(slide, m, lay, focus, tag, x0, y0, w, scale=1.0):
     """成果物の関連の図（doc_map.layout の配置）を描く（pt で配置して EMU に）。scale: 図全体（位置・大きさ・字）を掛ける倍率
     （位置づけの枚を 1 枚に入れるために字を下げるとき。doc_map_scale。線の太さは変えない）。
@@ -3874,12 +3903,13 @@ def draw_doc_map(slide, m, lay, focus, tag, x0, y0, w, scale=1.0):
         if extra:
             lines = [{"t": t_, "pt": doc_map.FONT * S, "bold": True} for t_ in extra]   # 箱の字をこの文書の名前に入れ替える（doc_map.tag_lines）
         px, py = P(b["x"], b["y"])
-        pad = Q(doc_map.PAD)
+        pad = Q(lay.get("pad", doc_map.PAD))
         multi = b["shape"] == "multi"
         box(slide, px, py, Q(b["w"]), Q(b["h"]), lines, fill=AI_TINT if hot else PAPER,
             shape=MSO_SHAPE.FLOWCHART_MULTIDOCUMENT if multi else MSO_SHAPE.FLOWCHART_DOCUMENT,
             line=AI if (hot or i in near) else RULE, line_w=2.25 if hot else 1.0, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP,
-            inset=(pad - int(Inches(0.02) * S), pad - int(Inches(0.03) * S), int(Inches(0.02) * S), int(Inches(0.01) * S)), name=f"文書:{i}",
+            inset=(max(pad - int(Inches(0.02) * S), Pt(3)), max(pad - int(Inches(0.03) * S), Q(1.8)), int(Inches(0.02) * S), int(Inches(0.01) * S)),   # 左は 3pt・上は 1.8pt 以上（余白を詰めた配置で字が枠の線に寄らないように）
+            name=f"文書:{i}",
             dash=bool(m["docs"][i].get("input")))
     for i, b in lay["boxes"].items():
         draw_box(i, b)
@@ -7494,6 +7524,9 @@ def toc_mismatches(prs) -> list[dict]:
     return out
 
 
+DOC_MAP_HINT = "位置づけの図が 1 枚に入らない。目録（docs/documents.yaml）の map_group か map_with で同じフェーズの箱をまとめる"
+
+
 def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) -> list[dict]:
     """ファイルだけで見る崩れ: スライドの外・10pt 未満・文字のあふれ（見込み）・「…」で切った文字・表のはみ出し・3 行になる題・
     目次と見出しの不一致（toc=False は様式の型の見本だけ。見本は目次と本編を持たない）。"""
@@ -7511,7 +7544,8 @@ def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) ->
                 continue
             if ":" in shp.name and not shp.has_table and shp.top < band < shp.top + shp.height:
                 out.append({"slide": n, "kind": "図が下の帯に重なる", "shape": shp.name,
-                            "over_pt": round((shp.top + shp.height - band) / 12700, 1)})
+                            "over_pt": round((shp.top + shp.height - band) / 12700, 1),
+                            **({"hint": DOC_MAP_HINT} if pos and is_doc_map_shape(shp.name) else {})})
             if shp.left < 0 or shp.top < 0 or shp.left + shp.width > sw + 1 or shp.top + shp.height > sh + 1:
                 out.append({"slide": n, "kind": "スライドの外", "shape": shp.name})
             if shp.has_text_frame:

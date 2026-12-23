@@ -63,7 +63,7 @@ model: opus
 | 4 | エビデンス | evidence-reporter | 要件 ↔ シナリオ ↔ テストの対応表に全ての要件がある |
 | 5 | 見かけ | （自分で）Skill `visual-check` | 画面のある feature: Playwright の E2E で画面ごとにスクリーンショット（ライト・ダーク・スマホ幅）を撮り、`tools/visual_check.py --files <HTML か URL を保存したもの>` と PNG を Read で見る。見る観点は Skill `frontend-design`（文字の詰まり・揃え・余白・色の対比・はみ出し）。崩れは 2 へ戻す（この段のやり直しは 1 回まで。残りは PR に書く） |
 
-| 6 | デプロイと疎通（`poc`・`aws` のときだけ。全部の周が終わった後に 1 回） | （自分で）workflow `deploy` | 人が `gh workflow run deploy -f target=<モード>` で起動する（AI は起動しない。`aws` は environment `production` の承認がある）。終わったら `gh run view` で結果と、成果物 `deploy-evidence-<モード>` のエビデンス（URL・アプリの版・インフラの版・応答）を読み、PR の本文のエビデンスの表に足す。workflow を待たずに終えるときは「デプロイは未実施」と書く。手元で確かめるときは `uv run python tools/deploy_gate.py smoke --target <モード> --md` |
+| 6 | デプロイと疎通（`poc`・`aws` のときだけ。全部の周が終わった後に 1 回） | （自分で）workflow `deploy` | 人が `gh workflow run deploy -f target=<モード>` で起動する（AI は起動しない。environment `poc`・`production` の人の承認がある。起動の前に `uv run python tools/publish_keys.py` で承認の設定を確かめる）。終わったら `gh run view` で結果と、成果物 `deploy-evidence-<モード>` のエビデンス（URL・アプリの版・インフラの版・応答）を読み、PR の本文のエビデンスの表に足す。workflow を待たずに終えるときは「デプロイは未実施」と書く。手元で確かめるときは `uv run python tools/deploy_gate.py smoke --target <モード> --md` |
 
 各周の結果（何周目・残りのシナリオ・失敗の内容）を PR の本文の表とコメントに書き、実行の記録の `stages` に足す（状態はランナーの外に置く）。**周の終わりごとに上限の残りを確かめる**（`qa.md` §6）。
 

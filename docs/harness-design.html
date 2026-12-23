@@ -805,6 +805,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </li>
 <li>PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す</li>
 <li>手元で <code class="nw">terraform apply</code>・<code class="nw">terraform destroy</code>・<code class="nw">vercel --prod</code> は hooks が止める</li>
+<li>手元の hooks は誤りを止める層で、壁は鍵の置き場（GitHub の environment の secret）と人の承認である（<code class="nw">.claude/HARNESS.md</code>「脅威の見方」、<code class="nw">tools/publish_keys.py</code>）</li>
 </ul>
 <h2 id="s-9-画面-UI-UX">9. 画面（UI/UX）</h2>
 <ul>

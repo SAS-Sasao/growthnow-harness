@@ -29,7 +29,7 @@ def policy() -> dict:
 
 LOCAL_MODE = "デプロイのモードが local の案件。公開・反映はモードを変えてから（人が原本の値を変えて PR）"
 SWITCH = ("PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。"
-          "切り替えた後の PoC の反映は、権限の表の N05 のとおり AI が進める（マージ済みなら git fetch）")
+          "切り替えた後の PoC の反映は、権限の表の N05 のとおり AI が workflow を起動し、environment の承認を人がする（マージ済みなら git fetch）")
 
 
 def mode_in(text: str) -> str:
@@ -57,24 +57,74 @@ def deploy_mode(base: pathlib.Path) -> str:
         return "local"
 
 
+# git の行き先や設定を差し替える環境変数（記録を読む git には引き継がない）
+GIT_OVERRIDE = re.compile(r"GIT_(CONFIG(_\w+)?|DIR|COMMON_DIR|WORK_TREE|NAMESPACE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES)")
+GITHUB_URL = re.compile(r"(https://([^/@\s]+@)?|ssh://git@|git@)github\.com[:/][\w.-]+/[\w.-]+?/?")
+FETCH_MESSAGES = ("fetch", "pull", "update by push", "clone")
+RECORD = "refs/remotes/origin/main"
+
+
+def record_git(base: pathlib.Path, *a) -> str | None:
+    """origin/main の記録を読む git。利用者の全体の設定と、差し替えの環境変数は使わない。失敗は None。"""
+    env = {k: v for k, v in os.environ.items() if not GIT_OVERRIDE.fullmatch(k)}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    try:
+        p = subprocess.run(["git", "--no-replace-objects", *a], cwd=base, env=env, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError):
+        return None
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def untrusted_record(base: pathlib.Path) -> str | None:
+    """手元の origin/main の記録を信じられない理由。信じられれば None。
+    手元の記録はスクリプトで書き換えられるので、取り寄せ先の設定と、最後の fetch の値（reflog）を突き合わせる。"""
+    found = record_git(base, "config", "--show-scope", "--get-regexp", r"^(url\..*\.(push)?insteadof|remote\..*\.(url|fetch))$")
+    urls = []
+    for line in (found or "").splitlines():
+        scope, _, entry = line.partition("\t")
+        key, _, value = entry.partition(" ")
+        if scope not in ("local", "worktree"):
+            continue
+        if key.startswith("url."):
+            return "このリポジトリの git の設定に url の insteadOf がある"
+        if key == "remote.origin.url":
+            urls.append(value)
+        elif key.endswith(".fetch"):
+            source, _, dest = value.lstrip("+").partition(":")
+            if "remotes/origin/" in dest and not (key == "remote.origin.fetch" and source.startswith("refs/heads/")
+                                                 and dest == "refs/remotes/origin/" + source[len("refs/heads/"):]):
+                return f"{key} が別の枝を origin の記録に取り込む指定になっている"
+    if not urls or not all(GITHUB_URL.fullmatch(u) for u in urls):
+        return "origin の URL が GitHub の形でない"
+    tip = record_git(base, "rev-parse", "--verify", "--quiet", RECORD)
+    log = record_git(base, "log", "-g", "-1", "--format=%H%x09%gs", RECORD)
+    if log:
+        last, _, message = log.partition("\t")
+        if last != tip or not message.startswith(FETCH_MESSAGES):
+            return "origin/main が最後の fetch の値と違う"
+    else:       # clone した直後は packed-refs だけで reflog が無い。reflog の無い個別のファイルは手で置かれた形
+        common = record_git(base, "rev-parse", "--git-common-dir")
+        if common is None or (base / common / RECORD).is_file():
+            return "origin/main に fetch の記録が無い"
+    return None
+
+
 def merged_mode(base: pathlib.Path) -> str:
     """main に入った project.yaml のモード（origin/main の記録を読む。読めなければ local）。
     完全な参照名と --no-replace-objects で、同じ名前の枝・タグや差し替えの指定にはだまされない。"""
-    try:
-        p = subprocess.run(["git", "--no-replace-objects", "show", "refs/remotes/origin/main:./project.yaml"], cwd=base,
-                           capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError):
-        return "local"
-    return mode_in(p.stdout) if p.returncode == 0 else "local"
+    text = record_git(base, "show", f"{RECORD}:./project.yaml")
+    return "local" if text is None else mode_in(text)
 
 
 def local_source(base: pathlib.Path) -> str | None:
-    """反映の守りが local と見るときの、どちらの値か。作業中と main のどちらかが local なら local
-    （作業中の値は AI が触れ得るので、人がマージした値も local でないときだけ外す）。"""
+    """反映の守りが local と見るときの、その理由。作業中と main のどちらかが local なら local
+    （作業中の値は AI が触れ得るので、人がマージした値も local でないときだけ外す）。main の記録が信じられないときも local。"""
     if deploy_mode(base) == "local":
         return "作業中の project.yaml の run.deploy（未設定も local）"
     if merged_mode(base) == "local":
         return "main に入った project.yaml の run.deploy（未設定・読めないときも local）"
+    if why := untrusted_record(base):
+        return f"main の記録が信じられない: {why}。人が git の設定を戻して git fetch origin する"
     return None
 
 

@@ -29,13 +29,22 @@ def git(root, *a):
                    check=True, capture_output=True, text=True)
 
 
+ORIGIN = "https://github.com/example/app.git"
+
+
+def record(root: pathlib.Path):
+    """clone して fetch した後の形（origin は GitHub の URL、origin/main の reflog は fetch）。"""
+    git(root, "remote", "add", "origin", ORIGIN)
+    git(root, "update-ref", "-m", "fetch origin: storing head", "refs/remotes/origin/main", "HEAD")
+
+
 def merged(tmp: pathlib.Path, run_block: str, work: str | None = None) -> pathlib.Path:
     """main に run_block が入った案件（refs/remotes/origin/main がそれを指す）。work を渡すと、作業中のファイルだけ差し替える。"""
     make(tmp, run_block)
     git(tmp, "init", "-q", "-b", "main")
     git(tmp, "add", "project.yaml")
     git(tmp, "commit", "-qm", "init")
-    git(tmp, "update-ref", "refs/remotes/origin/main", "HEAD")
+    record(tmp)
     if work is not None:
         make(tmp, work)
     return tmp
@@ -434,3 +443,212 @@ def test_切り替えの手順が文にある():
     rows = yaml.safe_load((ROOT / "templates/standards/lead-authority.yaml").read_text(encoding="utf-8"))
     assert "run.deploy" in rows["ops"]["N05"]["what"]
     assert "project.yaml" in rows["merge_always_wait_paths"]
+
+
+# ---------------------------------------------------------------- git の設定や場所を差し替える環境変数（local の間は止める）
+GIT_OVERRIDES = [
+    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url./x.insteadOf GIT_CONFIG_VALUE_0=https://github.com/example/app.git git fetch origin",
+    "env GIT_CONFIG_GLOBAL=/x/gitconfig git fetch origin", "export GIT_CONFIG_PARAMETERS=\"'a=b'\"; git fetch",
+    "export GIT_CONFIG_COUNT=1", "GIT_DIR=/x git fetch origin", "GIT_COMMON_DIR=/x git fetch", "GIT_CONFIG_SYSTEM=/x git pull",
+    "bash -c 'GIT_CONFIG_COUNT=1 git fetch'", "GIT_CONFIG_COUNT=1 python3 x.py", "GIT_SSH_COMMAND='sh x.sh' git fetch",
+    "HOME=/x/h git fetch origin", "XDG_CONFIG_HOME=/x/h git pull",
+]
+
+
+@pytest.mark.parametrize("cmd", GIT_OVERRIDES)
+def test_local_の間は_git_の設定を差し替える指定を止める(local, cmd):
+    decision, reason = bash(cmd, local)
+    assert decision == "deny" and "origin/main" in reason, (cmd, reason)
+
+
+@pytest.mark.parametrize("cmd", ["GIT_PAGER=cat git log -1", "HOME=/x/h npm test", "grep -rn GIT_DIR= docs", "echo $GIT_DIR",
+                                 "GIT_CONFIG_NOSYSTEM=1 git status", "git -c color.ui=never log -1"])
+def test_差し替えでない指定は通る(local, cmd):
+    assert bash(cmd, local)[0] == "allow", cmd
+
+
+@pytest.mark.parametrize("cmd", ["git --config-env=url./x.insteadOf=V fetch origin", "git --config-env url./x.insteadOf=V fetch origin"])
+def test_設定を環境変数から差し込む_fetch_は今の守りで止まる(local, cmd):
+    assert bash(cmd, local)[0] == "deny", cmd
+
+
+def test_poc_には差し替えの止めが当たらない(poc):
+    assert bash("GIT_CONFIG_COUNT=1 git fetch", poc)[0] == "allow"
+
+
+# ---------------------------------------------------------------- 手元の main の記録が信じられないときは local
+def sha(root, ref="HEAD"):
+    return subprocess.run(["git", "-C", str(root), "rev-parse", ref], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def deploy(root, env=None):
+    return bash("npx vercel deploy", root, env=env)
+
+
+@pytest.fixture
+def fresh(tmp_path):
+    """main が deploy: poc の案件（書き換えて試すので、テストごとに作る）。"""
+    (tmp_path / "p").mkdir()
+    return merged(tmp_path / "p", "run:\n  deploy: poc\n")
+
+
+def add_config(root, text):
+    with open(root / ".git/config", "a", encoding="utf-8") as f:
+        f.write(text)
+
+
+UNTRUSTED = {
+    "insteadOf": '[url "/x/fake"]\n\tinsteadOf = https://github.com/example/app.git\n',
+    "pushInsteadOf": '[url "/x/fake"]\n\tpushInsteadOf = https://github.com/\n',
+    "2 つ目の url": '[remote "origin"]\n\turl = /x/fake\n',
+    "別の枝を main に": '[remote "origin"]\n\tfetch = +refs/heads/evil:refs/remotes/origin/main\n',
+    "ほかの remote が main に": '[remote "x"]\n\turl = /x/fake\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n',
+}
+
+
+@pytest.mark.parametrize("text", list(UNTRUSTED.values()), ids=list(UNTRUSTED))
+def test_git_の設定が怪しいときは_local_と見る(fresh, text):
+    assert deploy(fresh)[0] == "allow"
+    add_config(fresh, text)
+    decision, reason = deploy(fresh)
+    assert decision == "deny" and MESSAGE in reason and "信じられない" in reason, reason
+
+
+def test_include_した設定の_insteadOf_も見る(fresh):
+    (fresh / "extra.cfg").write_text(UNTRUSTED["insteadOf"], encoding="utf-8")
+    add_config(fresh, f"[include]\n\tpath = {fresh / 'extra.cfg'}\n")
+    assert deploy(fresh)[0] == "deny"
+
+
+@pytest.mark.parametrize("url", ["/x/fake", "file:///x/fake", "https://github.com.evil.example/o/r.git",
+                                 "https://evil.example/github.com/o/r", "git@evil.example:o/r.git", "ssh://git@github.com.x/o/r"])
+def test_origin_が_GitHub_の形でなければ_local_と見る(fresh, url):
+    git(fresh, "remote", "set-url", "origin", url)
+    assert deploy(fresh)[0] == "deny", url
+
+
+@pytest.mark.parametrize("url", ["https://github.com/o/r", "https://github.com/o/r.git", "git@github.com:o/r.git",
+                                 "ssh://git@github.com/o/r.git", "https://x-access-token:t0k@github.com/o/r.git"])
+def test_GitHub_の_URL_の形は通る(fresh, url):
+    git(fresh, "remote", "set-url", "origin", url)
+    assert deploy(fresh)[0] == "allow", url
+
+
+def test_origin_が無ければ_local_と見る(fresh):
+    git(fresh, "remote", "remove", "origin")
+    git(fresh, "update-ref", "refs/remotes/origin/main", "HEAD")
+    assert deploy(fresh)[0] == "deny"
+
+
+def two_commits(tmp: pathlib.Path) -> tuple[pathlib.Path, str]:
+    """main が local の案件と、deploy: poc にしただけの（マージされていない）コミット。"""
+    root = tmp / "p"
+    root.mkdir()
+    merged(root, "run:\n  deploy: local\n", work="run:\n  deploy: poc\n")
+    git(root, "commit", "-qam", "evil")
+    return root, sha(root)
+
+
+def test_参照のファイルを直接書き換えた記録は信じない(tmp_path):
+    root, evil = two_commits(tmp_path)
+    ref = root / ".git/refs/remotes/origin/main"
+    ref.write_text(evil + "\n", encoding="utf-8")
+    decision, reason = deploy(root)
+    assert decision == "deny" and "fetch" in reason, reason
+
+
+def test_fetch_でない手で動かした記録は信じない(tmp_path):
+    root, evil = two_commits(tmp_path)
+    git(root, "update-ref", "refs/remotes/origin/main", evil)
+    assert deploy(root)[0] == "deny"
+
+
+def clone_of_poc(tmp: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
+    """deploy: poc の main を持つ元と、その clone（origin の URL は GitHub の形に直す）。"""
+    up = tmp / "up"
+    up.mkdir()
+    make(up, "run:\n  deploy: poc\n")
+    git(up, "init", "-q", "-b", "main")
+    git(up, "add", "project.yaml")
+    git(up, "commit", "-qm", "init")
+    subprocess.run(["git", "clone", "-q", str(up), str(tmp / "cl")], check=True, capture_output=True)
+    git(tmp / "cl", "remote", "set-url", "origin", ORIGIN)
+    return up, tmp / "cl"
+
+
+def test_clone_した直後の案件はそのまま通る(tmp_path):
+    assert deploy(clone_of_poc(tmp_path)[1])[0] == "allow"
+
+
+def test_clone_の後に参照のファイルを置いたら信じない(tmp_path):
+    cl = clone_of_poc(tmp_path)[1]
+    ref = cl / ".git/refs/remotes/origin/main"
+    assert not ref.exists()
+    ref.write_text(sha(cl) + "\n", encoding="utf-8")
+    assert deploy(cl)[0] == "deny"
+
+
+def test_本物の_fetch_の後は通り_書き換えは次の_fetch_で直る(tmp_path):
+    up, cl = clone_of_poc(tmp_path)
+    git(up, "commit", "-qm", "next", "--allow-empty")
+    fetch = ["-c", f"url.{up}.insteadOf={ORIGIN}", "fetch", "-q", "origin"]
+    git(cl, *fetch)
+    assert deploy(cl)[0] == "allow"
+    (cl / ".git/refs/remotes/origin/main").write_text(sha(cl) + "\n", encoding="utf-8")
+    assert deploy(cl)[0] == "deny"
+    git(up, "commit", "-qm", "next2", "--allow-empty")
+    git(cl, *fetch)
+    assert deploy(cl)[0] == "allow"
+
+
+def test_worktree_でも読める(fresh, tmp_path):
+    git(fresh, "worktree", "add", "-q", str(tmp_path / "wt"), "-b", "feat/x")
+    assert deploy(tmp_path / "wt")[0] == "allow"
+
+
+def test_利用者の全体の設定と引き継いだ環境変数は読みに使わない(fresh, tmp_path):
+    (tmp_path / ".gitconfig").write_text('[url "git@github.com:"]\n\tinsteadOf = https://github.com/\n', encoding="utf-8")
+    assert deploy(fresh, env={"HOME": str(tmp_path)})[0] == "allow"
+    assert deploy(fresh, env={"GIT_DIR": str(tmp_path), "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "url./x.insteadOf",
+                              "GIT_CONFIG_VALUE_0": "https://github.com/"})[0] == "allow"
+
+
+# ---------------------------------------------------------------- インタプリタは .git の設定と参照への書き込みの形だけを止める
+RECORD_WRITES = [
+    "python3 -c \"import os; open(os.path.join('.git','refs','remotes','origin','main'),'w').write('0'*40)\"",
+    "python3 -c \"import os; open(os.path.join('.git','config'),'a').write('x')\"",
+    "python3 -c \"from pathlib import Path; (Path('.git')/'config').write_text('x')\"",
+    "python3 - <<'EOF'\nopen('.git/packed-refs', mode='a').write('x')\nEOF",
+    "uv run python -c \"import os; os.replace('/x', os.path.join('.git','refs','remotes','origin','main'))\"",
+    "node -e \"require('fs').writeFileSync(require('path').join('.git','refs','x'),'y')\"",
+    "ruby -e \"File.write(File.join('.git','config'),'x')\"",
+    "perl -e \"open(F, '>>', '.git/config'); print F 'x'\"",
+    "perl -pi -e s/a/b/ .git/config",
+    "python3 -c \"open('.git/logs/refs/remotes/origin/main','a').write('x')\"",
+]
+RECORD_READS = [
+    "python3 -c \"print(open('.git/config').read())\"",
+    "python3 -c \"import glob; print(glob.glob('.git/refs/**', recursive=True))\"",
+    "python3 -c \"print(open('.git/refs/heads/main').read().replace('a','b'))\"",
+    "python3 -c \"open('.gitignore','a').write('config')\"",
+    "python3 -c \"print(open('.github/workflows/config.yml', 'r').read())\"",
+    "python3 -c \"open('out/refs.txt','w').write('x')\"",
+    "perl -ne 'print' .git/config",
+]
+
+
+@pytest.mark.parametrize("cmd", RECORD_WRITES)
+def test_インタプリタで_git_の記録を書く形は止める(local, cmd):
+    decision, reason = bash(cmd, local)
+    assert decision == "deny", (cmd, reason)
+
+
+@pytest.mark.parametrize("cmd", RECORD_READS)
+def test_インタプリタで読むだけの形は通る(local, cmd):
+    decision, reason = bash(cmd, local)
+    assert decision == "allow", (cmd, reason)
+
+
+@pytest.mark.parametrize("path", [".git/logs/refs/remotes/origin/main", ".git/config.worktree"])
+def test_git_の_reflog_も_Write_で書けない(local, path):
+    assert write("", path, local)[0] == "deny"

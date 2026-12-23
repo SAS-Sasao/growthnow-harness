@@ -248,6 +248,7 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 - 反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）
 - PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す
 - 手元で `terraform apply`・`terraform destroy`・`vercel --prod` は hooks が止める
+- 手元の hooks は誤りを止める層で、壁は鍵の置き場（GitHub の environment の secret）と人の承認である（`.claude/HARNESS.md`「脅威の見方」、`tools/publish_keys.py`）
 
 ## 9. 画面（UI/UX）
 

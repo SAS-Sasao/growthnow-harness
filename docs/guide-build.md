@@ -75,7 +75,7 @@
 <details class="note" markdown="1">
 <summary>補足: <code>poc</code>・<code>aws</code> が止まる条件（デプロイのフェーズゲート）</summary>
 
-`poc`・`aws` は、環境の記録（`docs/00-project/environments.yaml`。**インフラのチームが反映と疎通の後に PR で書く**）を見るフェーズゲート（`tools/deploy_gate.py`）が、Skill の頭（ループに入る前）と Actions（`build-loop` の最初の step・`deploy` の `gate` の job と各 job の頭）の両方で止める。止まると、足りないもの（環境の記録が無い・状態が「反映済」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで `/infra-team --env aws`」が出る。AI の判断で `local` に落として進めることはしない。
+`poc`・`aws` は、環境の記録（`docs/00-project/environments.yaml`。**インフラのチームが反映と疎通の後に PR で書く**）を見るフェーズゲート（`tools/deploy_gate.py`）が、Skill の頭（ループに入る前）と Actions（`build-loop` の最初の step・`deploy` の `gate` の job と各 job の頭）の両方で止める（`gate` の job は secret を読まず、secret は environment を使う job の頭で見る）。外に出す job は environment（`poc`・`production`）を使い、人の承認を待つ（設定の手順は `.claude/HARNESS.md`「脅威の見方」、確かめは `tools/publish_keys.py`）。止まると、足りないもの（環境の記録が無い・状態が「反映済」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで `/infra-team --env aws`」が出る。AI の判断で `local` に落として進めることはしない。
 
 `aws` の job は `deploy/aws.sh`（`release-engineer` が書く。中身は案件の技術スタックで決まる）を呼ぶ。無ければ止まる。
 

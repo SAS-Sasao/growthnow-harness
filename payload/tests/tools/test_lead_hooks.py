@@ -15,7 +15,9 @@ LEAD = {"GROWTHNOW_LEAD": "1"}
 
 def merge_to_main(root):
     """project.yaml が main に入った形にする（反映の守りは origin/main の版も読む）。"""
-    for a in (["init", "-q"], ["add", "project.yaml"], ["commit", "-qm", "x"], ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+    for a in (["init", "-q"], ["add", "project.yaml"], ["commit", "-qm", "x"],
+              ["remote", "add", "origin", "https://github.com/example/app.git"],
+              ["update-ref", "-m", "fetch origin: storing head", "refs/remotes/origin/main", "HEAD"]):
         subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
                        check=True, capture_output=True)
 

@@ -11,7 +11,8 @@ HOOKS = ROOT / ".claude/hooks"
 def poc_project(root):
     """main に deploy: poc が入った案件（反映の守りは origin/main の版も読む）。"""
     (root / "project.yaml").write_text("run:\n  deploy: poc\n", encoding="utf-8")
-    for a in (["init", "-q"], ["add", "project.yaml"], ["commit", "-qm", "x"], ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+    for a in (["init", "-q"], ["add", "project.yaml"], ["commit", "-qm", "x"], ["remote", "add", "origin", "https://github.com/example/app.git"],
+              ["update-ref", "-m", "fetch origin: storing head", "refs/remotes/origin/main", "HEAD"]):
         subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
                        check=True, capture_output=True)
 

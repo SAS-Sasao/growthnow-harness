@@ -256,11 +256,20 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td>アプリの依存</td>
 <td><div class="cw xl"><code class="nw">pyproject.toml</code>・<code class="nw">uv.lock</code>・<code class="nw">package.json</code>・<code class="nw">package-lock.json</code> は <code class="nw">env-engineer</code> だけが書く。<code class="nw">implementer</code>・<code class="nw">test-writer</code> は Edit・Write も <code class="nw">uv add</code>・<code class="nw">npm install &lt;名前&gt;</code> も止まり、足したいときは <code class="nw">env-engineer</code> に頼む</div></td>
 </tr>
+<tr>
+<td>記録を偽る形（<code class="nw">local</code> の間）</td>
+<td><div class="cw xl"><code class="nw">GIT_CONFIG_*</code>・<code class="nw">GIT_DIR</code>・<code class="nw">GIT_SSH_COMMAND</code> などの指定と、git を打つときの <code class="nw">HOME</code> の差し替えを止める。インタプリタが <code class="nw">.git</code> の設定・参照を書く形も止める（読むだけは通る）。守りは、利用者の全体の設定を使わずに記録を読み、<code class="nw">.git/config</code> の insteadOf・origin の URL が GitHub の形でない・別の枝を origin の記録に取り込む指定・最後の fetch（reflog）と違う、のどれかなら <code class="nw">local</code> と見る</div></td>
+</tr>
+<tr>
+<td>外に出す操作の壁（鍵と人の承認）</td>
+<td><div class="cw xl">HARNESS.md に「脅威の見方」を足した（手元の守りは誤りを止める層で、壁は鍵の置き場と environment の人の承認。人が始めるときに GitHub で設定する手順）。<code class="nw">tools/publish_keys.py</code> が、手元の公開の鍵（値は出さない）と、environment の承認・枝の絞り・リポジトリの secret を確かめる（読めなければ「未確認」）。SessionStart も問題があるときに知らせる。<code class="nw">deploy</code> の <code class="nw">gate</code> の job は secret を読まない（<code class="nw">deploy_gate.py --no-secrets</code>）。どのモードでも、AI の承認の API・environment と secret の書き込みは止める</div></td>
+</tr>
 </tbody>
 </table>
 </div>
-<p><strong>同期した案件への影響</strong>: ひな形の <code class="nw">run.deploy</code> は <code class="nw">local</code> なので、同期すると、これまで通っていた AI の <code class="nw">vercel deploy</code>（本番でない反映）・<code class="nw">docker push</code>・<code class="nw">ngrok</code>・<code class="nw">gh workflow run deploy</code> などが止まる。権限の表で打てる <code class="nw">poc-deploy</code>（N05）と <code class="cc nw">/poc</code> の反映も同じ（要件の途中の PoC も「今回はローカル」のうちは出さない）。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。切り替えた後は N05 のとおり AI が反映まで進める。反映の守りは <code class="nw">origin/main</code> を読むので、remote の無い手元だけの案件は <code class="nw">local</code> 扱いになる。</p>
-<p><strong>守れないもの</strong>: コマンドの文字列で見るので、シェルのスクリプトの中身・MCP の道具は見ない。守りのファイル（<code class="nw">.claude/hooks/</code>・<code class="nw">settings.json</code>）を人と話すセッションの AI が書き換える形も、この版では止めていない（最後の守りは main の枝の保護と CODEOWNERS）。</p>
+<p><strong>同期した案件への影響</strong>: ひな形の <code class="nw">run.deploy</code> は <code class="nw">local</code> なので、同期すると、これまで通っていた AI の <code class="nw">vercel deploy</code>（本番でない反映）・<code class="nw">docker push</code>・<code class="nw">ngrok</code>・<code class="nw">gh workflow run deploy</code> などが止まる。権限の表で打てる <code class="nw">poc-deploy</code>（N05）と <code class="cc nw">/poc</code> の反映も同じ（要件の途中の PoC も「今回はローカル」のうちは出さない）。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。切り替えた後は N05 のとおり AI が workflow を起動し、environment の承認は人がする。反映の守りは <code class="nw">origin/main</code> を読むので、remote の無い手元だけの案件と、origin が github.com でない案件（GitHub Enterprise Server・SSH の別名）は <code class="nw">local</code> 扱いになる。</p>
+<p><strong>同期した後に人がすること</strong>: HARNESS.md「脅威の見方」の手順で、environment <code class="nw">poc</code>・<code class="nw">production</code> の承認と枝の絞りを設定し、<code class="nw">VERCEL_TOKEN</code>・<code class="nw">NEON_API_KEY</code> を environment の secret に移してリポジトリの secret から消す。非公開のリポジトリで Required reviewers が使えるのは GitHub Enterprise だけである。</p>
+<p><strong>守れないもの</strong>: 手元の守りはコマンドの文字列で見るので、わざと抜けようとする動き（置いたスクリプトが記録と reflog の両方を偽る・守りのファイル <code class="nw">.claude/hooks/</code>・<code class="nw">settings.json</code> を書き換える）と MCP の道具は止めきれない。そのための壁が鍵の置き場と人の承認で、人が GitHub で設定するまで効かない。</p>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
 <table class="n1 n2 n3">

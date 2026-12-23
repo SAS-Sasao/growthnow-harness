@@ -33,7 +33,7 @@ def after_edit(path) -> str | None:
 
 
 # 反映の守りが読む値は、守られる側（AI。どのセッションも）が緩められないようにする
-if re.search(r"(^|/)\.git/(refs/|packed-refs$|config$)", str(path)):
+if re.search(r"(^|/)\.git/(refs/|logs/|packed-refs$|config(\.worktree)?$)", str(path)):
     deny("origin/main の記録（.git の参照と設定）は手で書かない（反映の守りが読む）")
 if r == "project.yaml" and deploy_mode(base) == "local":
     after = after_edit(base / r)

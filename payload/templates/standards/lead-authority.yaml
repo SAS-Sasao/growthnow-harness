@@ -37,7 +37,7 @@ ops:
   N02: {level: notify, what: 実装のループを起動する（凍結済みの feature の Issue に loop:run）, why: Actions の時間を使う}
   N03: {level: notify, what: 作業の枝どうしの PR をマージする（main 以外。CI 合格・レビュー合格のときだけ）, why: 試しの案件の PR の形}
   N04: {level: notify, what: 時間の上限を超えた Actions の実行を知らせる（取り消しの gh run cancel は人がする）, why: 止まったまま費用を使わない}
-  N05: {level: notify, what: PoC の反映（workflow poc-deploy。無料の枠の中。run.deploy が local の間は守りが止める。人が project.yaml の run.deploy を poc にして main にマージするまで待つ）, why: PoC は自律で反映まで進めてよい}
+  N05: {level: notify, what: PoC の反映（workflow poc-deploy の起動。environment poc の承認は人。無料の枠の中。run.deploy が local の間は守りが止める。人が project.yaml の run.deploy を poc にして main にマージするまで待つ）, why: PoC は自律で反映まで進めてよい}
   N06: {level: notify, what: フェーズ完了の承認の材料をそろえる（pm-team）, why: 承認は人}
   N07: {level: notify, what: 受け箱で人が答えたことを決定の記録に書き写す, why: DC は人が決めたことの書き写し}
   N08: {level: notify, what: 汎用版への直しの候補を harness-feedback.yaml に足す, why: 汎用版を直すのは汎用版の PR}

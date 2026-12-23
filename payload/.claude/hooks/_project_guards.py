@@ -8,7 +8,7 @@
 import pathlib
 import re
 
-from _lead_bash import SHELLS, expand, unwrap, uv_command
+from _lead_bash import SHELLS, expand, segments, unwrap, uv_command
 
 # 道具の別の名前（npm のパッケージ名・短い名前）→ 表で引く名前
 ALIASES = {"vc": "vercel", "netlify-cli": "netlify", "ntl": "netlify", "aws-cdk": "cdk", "firebase-tools": "firebase",
@@ -277,6 +277,42 @@ def publish_reason(cmd: str) -> str | None:
     return next((what for words in commands(cmd) if (what := publishes(words))), None)
 
 
+# 人の承認と鍵の設定（environment・承認の待ち・secret）。AI は読むだけ
+APPROVAL_PATH = re.compile(r"pending_deployments|/environments(/|\?|$)|actions/secrets|deployment_protection_rule")
+APPROVAL_GRAPHQL = re.compile(r"approveDeployments|rejectDeployments|(create|update|delete)Environment")
+BODY_FLAGS = ("-f", "-F", "-d", "--field", "--raw-field", "--input", "--data", "--data-raw", "--data-binary", "--form", "--post-data")
+
+
+def sends_write(args: list[str]) -> bool:
+    """gh api・curl の指定が、読み取りでない形か。"""
+    method = option_value(args, "-X", "--method", "--request") \
+        or next((a[2:] for a in args if a.startswith("-X") and len(a) > 2), None)
+    if method:
+        return method.upper() not in ("GET", "HEAD")
+    return any(a.partition("=")[0] in BODY_FLAGS or (a[:2] in ("-f", "-F", "-d") and len(a) > 2) for a in args)
+
+
+def approves(words: list[str]) -> str | None:
+    head, args = tool_name(words[0]), words[1:]
+    if head == "gh":
+        found = positionals("gh", args)
+        if found[:1] == ["secret"] and found[1:2] and found[1] in ("set", "delete", "remove"):
+            return f"gh secret {found[1]}"
+        if found[:1] == ["api"]:
+            if "graphql" in found[1:2] and any(APPROVAL_GRAPHQL.search(a) for a in args):
+                return "gh api graphql（承認・environment の変更）"
+            if any(APPROVAL_PATH.search(a) for a in args) and sends_write(args):
+                return "gh api（承認・environment・secret への書き込み）"
+    if head in ("curl", "wget", "http", "https") and sends_write(args) \
+            and any("api.github.com" in a and APPROVAL_PATH.search(a) for a in args):
+        return f"{head}（承認・environment・secret への書き込み）"
+    return None
+
+
+def approval_reason(cmd: str) -> str | None:
+    return next((what for words in commands(cmd) if (what := approves(words))), None)
+
+
 def changes_dependencies(words: list[str]) -> str | None:
     head, args = tool_name(words[0]), words[1:]
     if head == "uv":
@@ -347,10 +383,54 @@ def writes_mode_file(words: list[str], mentioned: bool, base: pathlib.Path) -> s
     return None
 
 
+# インタプリタのコードが .git の設定・参照を「書く」形（読むだけは止めない）。.git と、記録のどれかと、書く呼び出しがそろうもの
+GIT_FOLDER = re.compile(r"\.git(?![\w.-])")
+RECORD_NAME = re.compile(r"(?<![\w.-])(config(\.worktree)?|refs|packed-refs|logs)(?![\w-])")
+MODE_ARG = r"""(['"])[rbt]*[wax+][rwaxbt+]*"""          # open の書く指定（'w'・'a'・'r+' など）
+WRITE_CALL = re.compile(rf"""(,|\bopen\()\s*(mode\s*=\s*)?{MODE_ARG}\3|['"]\+?>>?['"]|>>\s*\S*\.git/"""
+                        r"""|write_text|write_bytes|\.write\(|writeFile|appendFile|createWriteStream|os\.(replace|rename)|\.rename(Sync)?\("""
+                        r"""|shutil\.|copyFile|symlink|hardlink_to|File\.write|file_put_contents""")
+
+
+def writes_git_record(cmd: str) -> str | None:
+    """インタプリタで .git の設定か参照を書き換える形があれば、その呼び名。"""
+    if not (GIT_FOLDER.search(cmd) and RECORD_NAME.search(cmd)):
+        return None
+    for words in commands(cmd):
+        head = words[0].rpartition("/")[2]
+        if INTERPRETER.fullmatch(head) and (WRITE_CALL.search(cmd) or (head in ("perl", "ruby") and any(
+                re.match(r"-[a-zA-Z]*i", a) for a in words[1:]))):
+            return head
+    return None
+
+
 def mode_file_write(cmd: str, base: pathlib.Path) -> str | None:
     """project.yaml（か git の参照のファイル）を書き換え得るコマンドがあれば、その呼び名。読むだけのコマンドは None。"""
-    mentioned = any(x in cmd for x in (MODE_FILE, ".git/refs", "packed-refs"))
+    mentioned = MODE_FILE in cmd
     return next((what for words in commands(cmd) if (what := writes_mode_file(words, mentioned, base))), None)
+
+
+# git の行き先や設定を差し替える指定（origin/main の記録を偽れる）
+GIT_ENV = re.compile(r"(GIT_CONFIG(_(?!NOSYSTEM)\w+)?|GIT_DIR|GIT_COMMON_DIR|GIT_SSH(_COMMAND)?|GIT_PROXY_COMMAND|GIT_EXEC_PATH)\+?=")
+HOME_ENV = re.compile(r"(HOME|XDG_CONFIG_HOME)\+?=")
+DECLARES = ("export", "declare", "typeset", "readonly", "local")
+
+
+def git_override(cmd: str) -> str | None:
+    """git の設定や場所を差し替える指定があれば、その名前。HOME の差し替えは git を打つときだけ見る。"""
+    for part in segments(cmd):
+        env, words = unwrap(part)
+        if words[:1] and words[0] in DECLARES:
+            env = env + words[1:]
+        if found := next((e for e in env if GIT_ENV.match(e)), None):
+            return found.partition("=")[0]
+    for env, words in expand(cmd):
+        if words[:1] and words[0].rpartition("/")[2] == "git":
+            if found := next((e for e in env if GIT_ENV.match(e) or HOME_ENV.match(e)), None):
+                return found.partition("=")[0]
+        elif found := next((e for e in env if GIT_ENV.match(e)), None):     # bash -c の中
+            return found.partition("=")[0]
+    return None
 
 
 def moves_remote_record(sub: str, args: list[str]) -> bool:

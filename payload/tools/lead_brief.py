@@ -515,12 +515,13 @@ def brief(root: pathlib.Path = ROOT, facts: list[str] | None = None, run=sh, now
             do.append(f"要件の足りないところを埋める（/req-team。{ready['lacking']} 件）")
 
     counts = next((f[2:] for f in facts if f.startswith("- 問合せ")), "")
-    other = [f[2:] for f in facts if f.startswith("- ") and not f.startswith(("- ブランチ", "- 問合せ", "- 設計チームは"))]
+    other = [f[2:] for f in facts if f.startswith("- ") and not f.startswith(("- ブランチ", "- 問合せ", "- 設計チームは", "- 注意:"))]
     note = next((f[2:] for f in facts if f.startswith("- 設計チームは")), "")
     ready_word = "未取得" if ready is None else "通過" if ready["ok"] else f"足りない {ready['lacking']} 件"
 
     lines = [f"案件リード  {branch}・{sha or 'コミットなし'}  {now:%Y-%m-%d %H:%M}",
              " ／ ".join([f"段階: {stage}（要件の確かめ {ready_word}）", *other])]
+    lines += [f[2:] for f in facts if f.startswith("- 注意:")]          # 鍵と承認の設定の知らせは 1 行ずつ
     # hooks の check_fresh.py がある案件は、遅れの知らせをそちらに任せる（開いたときに 2 回出さない）
     if not (root / ".claude/hooks/check_fresh.py").is_file() and (unfetched or (behind.isdigit() and int(behind))):
         how = "の最新がまだ手元に無い" if unfetched else f"より {behind} コミット"

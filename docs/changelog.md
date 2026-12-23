@@ -16,10 +16,14 @@
 | 緩める書き換え | `run.deploy` を `local` から `poc`・`aws` に変える Edit・Write は、どのセッションでも止まる。`local` の間は `project.yaml` に書くコマンド（`sed -i`・`yq -i`・`python -c`・`cp`・リダイレクトなど）も止まる（読むコマンドは通る）。`origin/main` の記録を手で動かす操作（`git update-ref`・`git remote set-url`・`.git/` への書き込みなど）も止まる。`project.yaml` に触る main への PR は、案件リードはマージせず人を待つ（CODEOWNERS にも足した） |
 | `poc`・`aws` の案件 | この止めは当たらない。今までの守り（`vercel --prod`・`terraform apply`・`aws` の書き込みなど）とフェーズゲートのまま |
 | アプリの依存 | `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json` は `env-engineer` だけが書く。`implementer`・`test-writer` は Edit・Write も `uv add`・`npm install <名前>` も止まり、足したいときは `env-engineer` に頼む |
+| 記録を偽る形（`local` の間） | `GIT_CONFIG_*`・`GIT_DIR`・`GIT_SSH_COMMAND` などの指定と、git を打つときの `HOME` の差し替えを止める。インタプリタが `.git` の設定・参照を書く形も止める（読むだけは通る）。守りは、利用者の全体の設定を使わずに記録を読み、`.git/config` の insteadOf・origin の URL が GitHub の形でない・別の枝を origin の記録に取り込む指定・最後の fetch（reflog）と違う、のどれかなら `local` と見る |
+| 外に出す操作の壁（鍵と人の承認） | HARNESS.md に「脅威の見方」を足した（手元の守りは誤りを止める層で、壁は鍵の置き場と environment の人の承認。人が始めるときに GitHub で設定する手順）。`tools/publish_keys.py` が、手元の公開の鍵（値は出さない）と、environment の承認・枝の絞り・リポジトリの secret を確かめる（読めなければ「未確認」）。SessionStart も問題があるときに知らせる。`deploy` の `gate` の job は secret を読まない（`deploy_gate.py --no-secrets`）。どのモードでも、AI の承認の API・environment と secret の書き込みは止める |
 
-**同期した案件への影響**: ひな形の `run.deploy` は `local` なので、同期すると、これまで通っていた AI の `vercel deploy`（本番でない反映）・`docker push`・`ngrok`・`gh workflow run deploy` などが止まる。権限の表で打てる `poc-deploy`（N05）と `/poc` の反映も同じ（要件の途中の PoC も「今回はローカル」のうちは出さない）。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。切り替えた後は N05 のとおり AI が反映まで進める。反映の守りは `origin/main` を読むので、remote の無い手元だけの案件は `local` 扱いになる。
+**同期した案件への影響**: ひな形の `run.deploy` は `local` なので、同期すると、これまで通っていた AI の `vercel deploy`（本番でない反映）・`docker push`・`ngrok`・`gh workflow run deploy` などが止まる。権限の表で打てる `poc-deploy`（N05）と `/poc` の反映も同じ（要件の途中の PoC も「今回はローカル」のうちは出さない）。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。切り替えた後は N05 のとおり AI が workflow を起動し、environment の承認は人がする。反映の守りは `origin/main` を読むので、remote の無い手元だけの案件と、origin が github.com でない案件（GitHub Enterprise Server・SSH の別名）は `local` 扱いになる。
 
-**守れないもの**: コマンドの文字列で見るので、シェルのスクリプトの中身・MCP の道具は見ない。守りのファイル（`.claude/hooks/`・`settings.json`）を人と話すセッションの AI が書き換える形も、この版では止めていない（最後の守りは main の枝の保護と CODEOWNERS）。
+**同期した後に人がすること**: HARNESS.md「脅威の見方」の手順で、environment `poc`・`production` の承認と枝の絞りを設定し、`VERCEL_TOKEN`・`NEON_API_KEY` を environment の secret に移してリポジトリの secret から消す。非公開のリポジトリで Required reviewers が使えるのは GitHub Enterprise だけである。
+
+**守れないもの**: 手元の守りはコマンドの文字列で見るので、わざと抜けようとする動き（置いたスクリプトが記録と reflog の両方を偽る・守りのファイル `.claude/hooks/`・`settings.json` を書き換える）と MCP の道具は止めきれない。そのための壁が鍵の置き場と人の承認で、人が GitHub で設定するまで効かない。
 
 ## 版の一覧
 

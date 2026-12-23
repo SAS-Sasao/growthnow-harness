@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """review_summary — レビュー指摘表の全シート集計（オーナー 2026-12-21「全シート集計用 py プログラムと全シート集計用のエクセルもほしい」）。
 
-取り込んだ成果物ごとのレビュー指摘表（deliverables/10-pm/_review/取り込んだ台帳/ の全部。新しい形も前の形の 19 列も
+取り込んだ成果物ごとのレビュー指摘表（deliverables/10-pm/_review/取り込んだ台帳/ の全部。今の形も前の形も
 tools/review_sheet.py の parse で読む）から、1 つの集計の Excel を作る。人は書かない（作り直すと上書きする生成物）。
 
   uv run python tools/review_summary.py            # 集計の Excel を作り直す
@@ -13,10 +13,13 @@ render.py の --check でも比べない。古いかはこの道具の --check �
 
 シート:
 - 成果物ごと: 1 成果物 1 行（成果物・ヘッダの起票日・レビュー日・完了日・レビュー者・指摘対応者・レビュー工数・対応工数・
-  指摘の件数・対応ステータスごとの件数・残り）と合計の行（件数・工数）。台帳をまだ取り込んでいない成果物は 0 件の行
+  指摘の件数・状態ごとの件数・残り）と合計の行（件数・工数）。台帳をまだ取り込んでいない成果物は 0 件の行
 - 人ごと: レビュー者ごとの指摘の件数と成果物の数・指摘対応者ごとの担当件数と残り（表の行の人。ヘッダにだけ書いた人は 0 件）
 - 全指摘: 全部の台帳の行を 1 つの表に（成果物の列を足す。絞り込みができる）
-- 出典と生成: 読んだ台帳と、その中身の指紋（--check はこの指紋と今の台帳を比べる）
+- 完了と品質: 取り込んだ成果物ごとの完了の判定と品質の指標・打つ手と、使った基準値（仮かどうか）
+- 回と工数: 成果物・回ごとの人数と工数と指摘の件数、人ごとのレビューと対応の工数
+- 区分と原因: 区分 × 重要度の件数と、原因ごとの直した件数（全成果物）
+- 出典と生成: 読んだ台帳と、その中身の指紋（--check はこの指紋と今の台帳・社内の記録・基準値を比べる）
 """
 from __future__ import annotations
 
@@ -29,9 +32,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
+import review_metrics as RM
 import review_sheet as RS
 
-SHEETS = ["成果物ごと", "人ごと", "全指摘"]
+SHEETS = ["成果物ごと", "人ごと", "全指摘", "完了と品質", "回と工数", "区分と原因"]
 UNSET = "（未記入）"
 
 
@@ -41,18 +45,23 @@ def ledgers(folder: pathlib.Path) -> list[pathlib.Path]:
     return sorted(p for p in folder.glob(f"{RS.PREFIX}*.xlsx") if not p.name.startswith("~$"))
 
 
-def fingerprint(paths: list[pathlib.Path]) -> str:
-    """読む台帳の名前と中身の指紋（台帳が変わる・増える・減ると変わる）。"""
+def fingerprint(paths: list[pathlib.Path], root: pathlib.Path | None = None) -> str:
+    """読む台帳の名前と中身の指紋（台帳が変わる・増える・減ると変わる）。root があれば社内の記録と基準値も入れる。"""
     h = hashlib.sha256()
+    if root is not None:
+        rec = pathlib.Path(root) / RM.ANALYSIS
+        h.update(rec.read_bytes() if rec.exists() else b"")
+        h.update(repr(sorted(RM.criteria(RM.plan_of(root))[0].items())).encode("utf-8"))
     for p in sorted(paths, key=lambda x: x.name):
         h.update(p.name.encode("utf-8"))
         h.update(hashlib.sha256(p.read_bytes()).digest())
     return h.hexdigest()[:16]
 
 
-def collect(folder: pathlib.Path, docs: list[dict]) -> dict:
-    """台帳を読んで集計の中身を作る: {docs: [成果物ごと], total, reviewers, handlers, findings: [全指摘], files, errors}。
-    docs は台帳を作る成果物（目録の順）。目録に無い成果物の台帳は、成果物 ID だけの行として後ろに足す。"""
+def collect(folder: pathlib.Path, docs: list[dict], root: pathlib.Path | None = None, today=None) -> dict:
+    """台帳を読んで集計の中身を作る: {docs: [成果物ごと], total, reviewers, handlers, findings: [全指摘], quality, rounds, hours,
+    criteria, provisional, files, errors}。docs は台帳を作る成果物（目録の順）。目録に無い成果物の台帳は、成果物 ID だけの行として後ろに足す。
+    root は案件の原本（基準値・社内の記録・成果物の規模）。無ければ基準値は仮、規模はレビューの記録の値だけ。"""
     import re
     paths = ledgers(folder)
     by_id: dict[str, pathlib.Path] = {}
@@ -64,7 +73,10 @@ def collect(folder: pathlib.Path, docs: list[dict]) -> dict:
         else:
             errors.append(f"{p.name}: どの成果物の台帳か分からない（読まない）")
     order = [d for d in docs] + [{"id": i, "name": i} for i in by_id if i not in {str(d["id"]) for d in docs}]
-    out_docs, findings = [], []
+    out_docs, findings, quality, rounds = [], [], [], []
+    hours: dict[str, dict] = {}
+    crit, provisional = RM.criteria(RM.plan_of(root))
+    record = RM.load_analysis(root)
     reviewers: dict[str, dict] = {}
     handlers: dict[str, dict] = {}
     for d in order:
@@ -74,6 +86,12 @@ def collect(folder: pathlib.Path, docs: list[dict]) -> dict:
         if pr.get("error"):
             errors.append(f"{p.name}: {pr['error']}（0 件として数える）")
         live = [r for r in pr["rows"] if RS._s(r.get("what"))]
+        if p and not pr.get("error"):
+            size = RM.size_of(pr, record, did, root)
+            verdict, conds = RM.completion(pr, record, did)
+            quality.append({"name": d.get("name") or did, "did": did, "verdict": verdict, "conditions": conds,
+                            **RM.metrics(pr, size, crit, today)})
+            rounds += _rounds(d.get("name") or did, did, pr.get("log") or [], live, hours)
         f = pr.get("fields") or {}
         c = RS.counts(live, f)
         revs = list(dict.fromkeys(f.get("reviewers") or [])) or list(dict.fromkeys(RS._s(r.get("by")) for r in live if RS._s(r.get("by"))))
@@ -93,13 +111,41 @@ def collect(folder: pathlib.Path, docs: list[dict]) -> dict:
             handlers.setdefault(hd, {"count": 0, "open": 0})
             handlers[hd]["count"] += 1
             handlers[hd]["open"] += st not in RS.CLOSED
-            findings.append({"name": d.get("name") or did, "did": did, "no": r.get("no"), "where": RS._s(r.get("where")),
-                             "what": RS._s(r.get("what")), "by": RS._s(r.get("by")), "answer": RS._s(r.get("answer")),
-                             "handler": RS._s(r.get("handler")), "status": st, "open": st not in RS.CLOSED})
+            row = {"name": d.get("name") or did, "did": did, "open": st not in RS.CLOSED}
+            for k, _, _, kind in RS.COLS:
+                row[k] = RS._date(r.get(k)) if kind == "date" else r.get(k) if kind == "int" else RS._s(r.get(k))
+            findings.append(row)
     total = {k: sum(x[k] for x in out_docs) for k in ("total", "open", "closed", "review_h", "fix_h")}
     total["statuses"] = {s: sum(x["statuses"][s] for x in out_docs) for s in RS.STATUSES}
     return {"docs": out_docs, "total": total, "reviewers": reviewers, "handlers": handlers, "findings": findings,
-            "files": [p.name for p in paths], "fingerprint": fingerprint(paths), "errors": errors}
+            "quality": quality, "rounds": rounds, "hours": hours, "criteria": crit, "provisional": sorted(provisional),
+            "files": [p.name for p in paths], "fingerprint": fingerprint(paths, root), "errors": errors}
+
+
+def _rounds(name: str, did: str, log: list[dict], live: list[dict], hours: dict) -> list[dict]:
+    """成果物の回ごとの行。人ごとの工数は hours に足し込む。"""
+    nums = sorted({RS._round(x.get("round")) for x in log} - {None})
+    out = []
+    types = RS.rtype_of(log)
+    for n in nums:
+        mine = [x for x in log if RS._round(x.get("round")) == n]
+        rows = [r for r in live if RS._round(r.get("round")) == n]
+        days = [d for d in (RS._date(x.get("date")) for x in mine) if d]
+        out.append({"name": name, "did": did, "round": n, "rtype": types.get(n, ""),
+                    "version": next((RS._s(x.get("version")) for x in mine if RS._s(x.get("version"))), ""),
+                    "date": min(days) if days else None,
+                    "people": len({RS._s(x.get("person")) for x in mine if RS._s(x.get("work")) == RS.WORK_REVIEW and RS._s(x.get("person"))}),
+                    "review_h": sum(RS._num(x.get("hours")) for x in mine if RS._s(x.get("work")) == RS.WORK_REVIEW),
+                    "fix_h": sum(RS._num(x.get("hours")) for x in mine if RS._s(x.get("work")) == RS.WORK_FIX),
+                    "count": len(rows), "fixed": sum(1 for r in rows if RS._s(r.get("policy")) == "修正する")})
+    for x in log:
+        who = RS._s(x.get("person"))
+        if who:
+            box = hours.setdefault(who, {"role": RS._s(x.get("role")), "review_h": 0.0, "fix_h": 0.0})
+            box["role"] = box["role"] or RS._s(x.get("role"))
+            key = "review_h" if RS._s(x.get("work")) == RS.WORK_REVIEW else "fix_h"
+            box[key] += RS._num(x.get("hours"))
+    return out
 
 
 def _heads(ws, r: int, heads: list[str], widths: list[float], start: int = 1) -> None:
@@ -123,6 +169,12 @@ def _fmt(c, kind: str) -> None:
     elif kind == "int":
         c.number_format = "0"
         c.alignment = Alignment(horizontal="right", vertical="top")
+    elif kind == "ratio":
+        c.number_format = "0.00"
+        c.alignment = Alignment(horizontal="right", vertical="top")
+    elif kind == "percent":
+        c.number_format = "0%"
+        c.alignment = Alignment(horizontal="right", vertical="top")
     else:
         c.alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
 
@@ -134,7 +186,123 @@ def _kinds(ws, first: int, last: int, col: int, kinds: list[str]) -> None:
             _fmt(ws.cell(row=r, column=j), k)
 
 
-def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
+def _table(ws, h: int, cols: list[tuple[str, float, str]], rows: list[list], start: int = 1) -> int:
+    """見出しの行 h から表を書く。最後の行の番号。"""
+    _heads(ws, h, [t for t, _, _ in cols], [w for _, w, _ in cols], start=start)
+    r = h
+    for vals in rows:
+        r += 1
+        for j, v in enumerate(vals, start):
+            ws.cell(row=r, column=j, value=v if v != "" else None)
+    ST.excel_table(ws, h, start, max(r, h + 1), start + len(cols) - 1, id_col=None)
+    _kinds(ws, h + 1, max(r, h + 1), start, [k for _, _, k in cols])
+    DL.fit_rows(ws, h + 1, max(r, h + 1), [start + j for j, (_, _, k) in enumerate(cols) if k == "text"])
+    return max(r, h + 1)
+
+
+def _title(ws, r: int, title: str, text: str, widths: list[float]) -> None:
+    from openpyxl.utils import get_column_letter
+    for j, w in enumerate(widths, 1):
+        ws.column_dimensions[get_column_letter(j)].width = w
+    ST.excel_title(ws.cell(row=r, column=1, value=title))
+    ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=len(widths))
+    RS.note(ws, r + 1, text, len(widths), sum(widths))
+
+
+def _quality_sheet(ws, data: dict) -> None:
+    from openpyxl.utils import get_column_letter
+    cols = [("成果物", 24, "text"), ("成果物 ID", 10, "text"), ("完了の判定", 14, "text"), ("満たしていない条件", 30, "text"),
+            ("規模", 6, "int"), ("単位", 5, "center"), ("指摘の密度", 8, "ratio"), ("レビューの密度", 8, "ratio"), ("重要度「高」", 7, "int"),
+            ("内部で取れた割合", 8, "percent"), ("原因の偏り", 16, "text"), ("回答の超過", 16, "text"), ("打つ手", 30, "text")]
+    _title(ws, 1, "完了の判定と品質の指標", "成果物の客先レビューの完了の条件は、残り 0 件・重要度「高」は次の回の再レビューで確認済み・"
+           "要望は変更管理台帳に起票済み・確認の依頼は問合せ一覧に起票済み・横展開先の直しが済、の全部を満たすこと。"
+           "指標の基準値は PJ 計画書の品質管理で決め、決めていない値は下の表に「仮」と出す。", [w for _, w, _ in cols])
+    rows = [[q["name"], q["did"], q["verdict"], "\n".join(f"{n}（{why}）" for n, ok, why in q["conditions"] if ok is not True),
+             q["size"], q["unit"], q["finding_density"], q["review_density"], q["high"], q["internal_ratio"],
+             "\n".join(f"{c} {v:.0%}" for c, v in q["bias"]), "\n".join(f"No {n}: {d} 日" for n, d in q["late"][:10]),
+             "\n".join(q["actions"])] for q in data["quality"]]
+    last = _table(ws, 4, cols, rows)
+    r = last + 2
+    ST.excel_title(ws.cell(row=r, column=1, value="基準値"))
+    crit, prov = data["criteria"], set(data["provisional"])
+    out = []
+    for k, lb, how, side, act in RM.CRITERIA:
+        v = crit[k]
+        text = "・".join(f"{u} {x:g}" for u, x in v.items()) if isinstance(v, dict) else f"{v:g}"
+        out.append([lb, how, f"{side} {text}", "仮" if k in prov else "決定", act])
+    from openpyxl.styles import Alignment
+    spans = [(1, 1), (2, 4), (5, 8), (9, 9), (10, 13)]   # 幅は上の表と共通なので、列を結合して書く
+    block = [["指標", "出し方", "基準値", "状況", "超えた（下回った）ときの打つ手"], *out]
+    for i, vals in enumerate(block, r + 1):
+        for (c0, _), v in zip(spans, vals, strict=True):
+            ws.cell(row=i, column=c0, value=v)
+    ST.excel_table(ws, r + 1, 1, r + len(block), len(cols), id_col=None)
+    for i, vals in enumerate(block, r + 1):
+        widths = []
+        for (c0, c1), v in zip(spans, vals, strict=True):
+            ws.cell(row=i, column=c0).alignment = Alignment(horizontal="center" if i == r + 1 else "left", vertical="top", wrap_text=True)
+            if c1 > c0:
+                ws.merge_cells(start_row=i, end_row=i, start_column=c0, end_column=c1)
+            widths.append((str(v), sum(ws.column_dimensions[get_column_letter(j)].width for j in range(c0, c1 + 1))))
+        ws.row_dimensions[i].height = DL.row_height_pt(max(DL.lines_needed(v, w) for v, w in widths), ST.pt("table", "excel"))
+    DL.print_setup(ws, (4, 4), ST.excel_page({"orientation": "landscape", "paper": "A3"}), freeze="C5")
+
+
+def _rounds_sheet(ws, data: dict) -> None:
+    cols = [("成果物", 24, "text"), ("成果物 ID", 10, "text"), ("回", 5, "int"), ("種類", 7, "center"), ("対象の版", 9, "text"),
+            ("実施日", 11, "date"), ("レビューした人数", 9, "int"), ("レビュー（時間）", 9, "hours"), ("対応（時間）", 9, "hours"),
+            ("指摘の件数", 9, "int"), ("直した件数", 9, "int")]
+    _title(ws, 1, "回と工数", "取り込んだ台帳の「レビューの記録」と指摘の表を、成果物と回ごとに数えた。下は人ごとのレビューと指摘の対応の工数。",
+           [w for _, w, _ in cols])
+    keys = ("name", "did", "round", "rtype", "version", "date", "people", "review_h", "fix_h", "count", "fixed")
+    last = _table(ws, 4, cols, [[x[k] for k in keys] for x in data["rounds"]])
+    r = last + 2
+    ST.excel_title(ws.cell(row=r, column=1, value="人ごとの工数"))
+    hrs = sorted(data["hours"].items(), key=lambda kv: (kv[1]["role"], kv[0]))
+    from openpyxl.styles import Alignment
+    heads = ["人", "役割", "レビュー（時間）", "対応（時間）"]
+    for j, t_ in enumerate(heads, 1):
+        c = ws.cell(row=r + 1, column=j, value=t_)
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    for i, (who, v) in enumerate(hrs, r + 2):
+        for j, (x, kind) in enumerate(((who, "text"), (v["role"] or None, "text"), (v["review_h"], "hours"), (v["fix_h"], "hours")), 1):
+            ws.cell(row=i, column=j, value=x)
+    end = max(r + 2, r + 1 + len(hrs))
+    ST.excel_table(ws, r + 1, 1, end, 4, id_col=None)
+    _kinds(ws, r + 2, end, 1, ["text", "text", "hours", "hours"])
+    DL.print_setup(ws, (4, 4), ST.excel_page({"orientation": "landscape"}), freeze="C5")
+
+
+def _category_sheet(ws, data: dict) -> None:
+    cols = [("区分", 26, "text")] + [(f"重要度「{s}」", 9, "int") for s in RS.SEVERITIES] + [("未記入", 9, "int"), ("計", 9, "int")]
+    _title(ws, 1, "区分と原因", "上は区分ごと・重要度ごとの指摘の件数、下は直した指摘（対応方針が「修正する」）の原因ごとの件数。全部の台帳を足した。",
+           [w for _, w, _ in cols])
+    finds = data["findings"]
+
+    def line(label_: str, mine: list[dict]) -> list:
+        n = [sum(1 for f in mine if f["severity"] == s) for s in RS.SEVERITIES]
+        return [label_, *n, len(mine) - sum(n), len(mine)]
+    rows = [line(c, [f for f in finds if f["category"] == c]) for c in RS.CATEGORIES]
+    rows.append(line(UNSET, [f for f in finds if f["category"] not in RS.CATEGORIES]))
+    rows.append(line("計", finds))
+    last = _table(ws, 4, cols, rows)
+    r = last + 2
+    ST.excel_title(ws.cell(row=r, column=1, value="原因（直した指摘）"))
+    fixed = [f for f in finds if f["policy"] == "修正する"]
+    out = [[c, RS.ORIGIN[c], sum(1 for f in fixed if f["cause"] == c)] for c in RS.CAUSES]
+    out.append([UNSET, "", sum(1 for f in fixed if f["cause"] not in RS.CAUSES)])
+    from openpyxl.styles import Alignment
+    for j, t_ in enumerate(["原因", "起因", "件数"], 1):
+        ws.cell(row=r + 1, column=j, value=t_).alignment = Alignment(horizontal="center", vertical="center")
+    for i, vals in enumerate(out, r + 2):
+        for j, v in enumerate(vals, 1):
+            ws.cell(row=i, column=j, value=v if v != "" else None)
+    ST.excel_table(ws, r + 1, 1, r + 1 + len(out), 3, id_col=None)
+    _kinds(ws, r + 2, r + 1 + len(out), 1, ["text", "center", "int"])
+    DL.print_setup(ws, (4, 4), ST.excel_page({"orientation": "portrait"}), freeze="A5")
+
+
+def build(data: dict, path: pathlib.Path, today: str = "", root: pathlib.Path | None = None) -> pathlib.Path:
     import render_forms
     from openpyxl import Workbook
     from openpyxl.utils import get_column_letter
@@ -152,8 +320,8 @@ def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
     RS.ST.excel_title(ws.cell(row=1, column=1, value="レビュー指摘の集計（全成果物）"))
     ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(cols))
     RS.note(ws, 2, "取り込んだ成果物ごとのレビュー指摘表を数えた（台帳をまだ取り込んでいない成果物は 0 件）。指摘の件数は指摘内容のある行、"
-                   "残りは対応ステータスが完了・対応しない以外の件数。日付・レビュー者・指摘対応者・工数は台帳のヘッダの欄の値"
-                   "（前の形の台帳はヘッダが無いので、人は行の値、工数は行の合計）。この表は生成物で、取り込むたびに作り直す。", len(cols), sum(widths))
+                   "残りは状態が完了・対応しない以外の件数。日付・レビュー者・指摘対応者・工数は台帳のヘッダの欄の値（レビューの記録から出す値）"
+                   "（19 列の形の台帳はヘッダが無いので、人は行の値、工数は行の合計）。この表は生成物で、取り込むたびに作り直す。", len(cols), sum(widths))
     h = 4
     _heads(ws, h, [t for t, _, _ in cols], widths)
     r = h + 1
@@ -214,7 +382,7 @@ def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
     # 全指摘
     wf = wb.create_sheet(SHEETS[2])
     fc = [("成果物", 22, "text", None), ("成果物 ID", 10, "text", None)] + \
-         [(lb, w, "center" if kind == "int" else "text", k) for k, lb, w, kind in RS.COLS]
+         [(lb, w, "center" if kind == "int" else "date" if kind == "date" else "text", k) for k, lb, w, kind in RS.COLS]
     for j, (_, w, _, _) in enumerate(fc, 1):
         wf.column_dimensions[get_column_letter(j)].width = w
     RS.ST.excel_title(wf.cell(row=1, column=1, value="全指摘の一覧"))
@@ -244,6 +412,9 @@ def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
     DL.fit_rows(wf, h + 1, last, [j for j, (_, _, k, _) in enumerate(fc, 1) if k == "text"])
     wf.auto_filter.ref = f"A{h}:{get_column_letter(len(fc))}{last}"
     DL.print_setup(wf, (h, h), ST.excel_page({"orientation": "landscape"}), freeze=f"C{h + 1}")
+    _quality_sheet(wb.create_sheet(SHEETS[3]), data)
+    _rounds_sheet(wb.create_sheet(SHEETS[4]), data)
+    _category_sheet(wb.create_sheet(SHEETS[5]), data)
     files = "・".join(data["files"]) or "無い"
     render_forms.source_sheet(wb, f"本表は取り込んだレビュー指摘表（{files}）の値を数えて作った（tools/review_summary.py）。"
                                   f"台帳の指紋 {data['fingerprint']}。", {"date": today or "—", "revisions": None})
@@ -267,7 +438,7 @@ def make(root: pathlib.Path, docs: list[dict], today: str = "", folder: pathlib.
          dest: pathlib.Path | None = None) -> pathlib.Path:
     recv, out = paths(root)
     folder, dest = folder or recv, dest or out
-    return build(collect(folder, docs), dest, today)
+    return build(collect(folder, docs, root), dest, today)
 
 
 def current(dest: pathlib.Path) -> str:
@@ -278,12 +449,13 @@ def current(dest: pathlib.Path) -> str:
     return (load_workbook(dest, read_only=True).properties.subject or "").removeprefix("review-ledgers:")
 
 
-def refresh(folder: pathlib.Path, dest: pathlib.Path, docs: list[dict], today: str = "") -> pathlib.Path | None:
+def refresh(folder: pathlib.Path, dest: pathlib.Path, docs: list[dict], today: str = "",
+            root: pathlib.Path | None = None) -> pathlib.Path | None:
     """台帳があり、集計が無いか台帳と指紋が違うときだけ作り直す（render.py が呼ぶ。同じ台帳なら書かない）。"""
     ps = ledgers(folder)
-    if not ps or current(dest) == fingerprint(ps):
+    if not ps or current(dest) == fingerprint(ps, root):
         return None
-    return build(collect(folder, docs), dest, today)
+    return build(collect(folder, docs, root), dest, today)
 
 
 def stale(root: pathlib.Path) -> str:
@@ -295,7 +467,7 @@ def stale(root: pathlib.Path) -> str:
     if not out.exists():
         return f"集計が無い（取り込んだ台帳 {len(ps)} 個）"
     got = current(out)
-    want = fingerprint(ps)
+    want = fingerprint(ps, root)
     return "" if got == want else f"集計が台帳より古い（集計の指紋 {got or '無し'}・今の台帳 {want}）"
 
 
@@ -318,7 +490,7 @@ def main(argv=None) -> int:
         print(f"review_summary: 取り込んだ台帳が無い（{recv.relative_to(root)}）。review_sheet.py import --apply で取り込む")
         return 0
     catalog, _ = render_forms.load_catalog(root)
-    data = collect(recv, RS.targets(catalog))
+    data = collect(recv, RS.targets(catalog), root)
     build(data, out, a.today or dt.date.today().isoformat())
     for e in data["errors"]:
         print(f"review_summary: 警告 {e}")

@@ -51,7 +51,8 @@ SECTIONS: list[dict] = [
      "texts": [("policy", None)],
      "tables": [("goals", "品質の目標と判定の基準", [("item", "指標"), ("target", "目標"), ("measure", "測り方"), ("judge", "判定の基準"), ("when", "いつ")]),
                 ("reviews", "レビューの仕方", [("target", "対象"), ("how", "やり方"), ("who", "誰が"), ("when", "いつ"), ("record", "記録")]),
-                ("standards", "開発と運用保守の標準", [("target", "対象"), ("standard", "標準・規約"), ("where", "置き場所")])]},
+                ("standards", "開発と運用保守の標準", [("target", "対象"), ("standard", "標準・規約"), ("where", "置き場所")]),
+                ("_criteria", "レビューの指標と基準値", [("_item", "指標"), ("_text", "出し方"), ("_value", "基準値"), ("_state", "状況"), ("_act", "超えた（下回った）ときに打つ手")])]},
     {"key": "incident", "title": "障害管理",
      "read": "障害を見つけてから閉じるまでの段と、重要度ごとの報告の期限を決める。重要度の表の上の行ほど早く、上の人へ知らせる",
      "texts": [("policy", None), ("tool", "起票の場所")],
@@ -98,6 +99,8 @@ SECTIONS: list[dict] = [
      "texts": [("policy", None), ("wbs", "WBS とのつながり"), ("review", "見直し")],
      "tables": [("_mledger", "台帳", [("_item", "項目"), ("_text", "内容")]),
                 ("flow", "起票から完了まで", [("_no", "順"), ("step", "段"), ("who", "誰が"), ("what", "すること"), ("place", "連携の場"), ("within", "期限")]),
+                ("_categories", "指摘の区分と扱い", [("_item", "区分"), ("_text", "当てはまるもの"), ("_act", "扱い")]),
+                ("_severities", "指摘の重要度", [("_item", "重要度"), ("_text", "当てはまるもの"), ("_act", "扱い")]),
                 ("done", "完了の条件", [("state", "状態"), ("condition", "何をもって"), ("who", "誰が確かめる")])],
      "figure": "review_flow"},
 ]
@@ -130,10 +133,11 @@ GROUPS = {None: [s["key"] for s in SECTIONS if not s.get("group")], "issue_risk"
 LEDGERS = {"issues": ("課題管理簿（Excel）", "DOC-P12-DS"), "risks": ("リスク管理簿（Excel）", "DOC-P13-DS"),
            "findings": ("レビュー指摘表（Excel）", "DOC-P15")}
 STATES = ("未着手", "対応中", "完了", "取り下げ")
-# レビュー指摘表の対応ステータス（tools/review_sheet.py の STATUSES と同じ。閉じた状態は 完了・対応しない）
-FINDING_STATES = ("未着手", "対応中", "回答済", "確認待ち", "完了", "対応しない")
-# review_sheet.COLS の見出し（表）と HEAD_FIELDS の見出し（表の上のヘッダの欄）。2026-12-21 オーナー指摘で形を変えた
-FINDING_COLUMNS = ["No", "指摘箇所", "指摘内容", "レビュー者", "対応内容", "指摘対応者", "対応ステータス"]
+# レビュー指摘表の状態（tools/review_sheet.py の STATUSES と同じ。閉じた状態は 完了・対応しない）
+FINDING_STATES = ("未着手", "対応中", "回答済", "確認待ち", "再指摘", "完了", "対応しない")
+# review_sheet.COLS の見出し（表）と HEAD_FIELDS の見出し（表の上のヘッダの欄）。管理の台帳の設計 2026-12-24
+FINDING_COLUMNS = ["No", "回", "指摘箇所", "区分", "重要度", "指摘内容", "レビュー者", "起票日", "対応方針", "対応内容", "原因", "反映した版",
+                   "横展開", "横展開先", "対応者", "回答日", "状態", "確認日"]
 FINDING_HEADER = ["レビュー者（発注元）", "起票日", "レビュー日", "完了日", "レビュー工数（時間）", "指摘対応者（開発側）", "対応工数（時間）"]
 
 
@@ -158,37 +162,38 @@ def mgmt_default(skey: str, plan: dict) -> dict:
               "states": "・".join(STATES)}
     if skey == "findings":
         return {
-            "policy": f"客先レビューの指摘は、成果物ごとの{name}で 1 行 1 指摘で管理する。客先が指摘を書き、開発側が回答して直し、客先が確かめて閉じる",
-            "wbs": "WBS の L6「客先レビュー」は客先が指摘を起こす期間（台帳のレビュー日・起票日）、「客先指摘の修正」は台帳の指摘を直して"
-                   "対応内容を書く期間で、その成果物の台帳の残りが 0 件になり完了日を入れたら完了",
-            "review": f"{reg}で、成果物ごとの台帳の残り（完了・対応しない以外）の件数と、台帳のヘッダのレビュー工数・対応工数を見る",
+            "policy": f"レビューの指摘は、成果物ごとの{name}で 1 行 1 指摘で管理する。誰がいつ何時間レビューしたかは台帳の「レビューの記録」に書く。"
+                      "客先が指摘を書き、開発側が回答して直し、客先が確かめて閉じる",
+            "wbs": "WBS の L6「内部レビュー」「内部指摘の修正」「客先レビュー」「客先指摘の修正」の実績の工数は、台帳の「レビューの記録」の人ごと・"
+                   "回ごとの時間から出す。客先の 2 作業の日付は台帳のレビュー日・起票日・完了日から出し、残りが 0 件で完了日を入れたら完了",
+            "review": f"{reg}で、成果物ごとの台帳の残り（完了・対応しない以外）の件数と完了の条件、指摘の密度などの指標（節「品質管理」の基準値）を見る",
             # 台帳は共有の場（SharePoint 等）で発注元と回す（オーナーの決め 2026-12-20 夜）。共有の場は文書管理のレビューの依頼の場所と同じと見なす
             # 取り込みの置き場所は固定のパス（deliverables/_incoming/review/。原本に持たない）、確認は review_sheet の「台帳の確認」（night-wbs）
             "ledger": {**ledger, "where": "成果物ごとに 1 ファイル。共有の場（"
                                           + ("。".join(x for x in (_s(place.get("name")), _s(place.get("where"))) if x) or "SharePoint 等")
                                           + "）で発注元と回す",
                        "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、ハーネスが"
-                                 "台帳の確認（記入の欠け・回答の遅れ・雛形との列のずれなど）と、レビュー指摘の集計をする",
+                                 "台帳の確認（記入の欠け・回答の遅れ・起票の漏れ・雛形との列のずれなど）と、完了の条件と指標の判定、レビュー指摘の集計をする",
                        "customer": "指摘の受け付け・回答・直しの確認は、この台帳で発注元とやり取りする",
                        "states": "・".join(FINDING_STATES), "header": FINDING_HEADER, "columns": FINDING_COLUMNS,
                        "sides": "表の見出しとヘッダの欄は、発注元（レビュー者）が書く欄と開発側（指摘対応者）が書く欄で色を分ける"},
             "flow": [
-                {"step": "起票", "who": "発注元のレビューする人", "what": "成果物の台帳に指摘を書く（指摘箇所・指摘内容・レビュー者）。"
-                 "ヘッダにレビュー者・起票日・レビュー日・レビュー工数を書く", "place": "台帳",
-                 "within": "WBS の「客先レビュー」の期間"},
-                {"step": "回答・修正", "who": "開発側の担当", "what": "対応内容を書き、直す（直さないものは理由を対応内容に書く）。対応ステータスを回答済にする。"
-                 "ヘッダに指摘対応者と対応工数を書く",
+                {"step": "起票", "who": "発注元のレビューする人", "what": "成果物の台帳に指摘を書く（回・指摘箇所・区分・重要度・指摘内容・レビュー者・起票日）。"
+                 "レビューの記録に実施日とかけた時間を書く", "place": "台帳", "within": "WBS の「客先レビュー」の期間"},
+                {"step": "回答・修正", "who": "開発側の担当", "what": "対応方針を決めて対応内容を書き、直す（原因と反映した版も書く）。要望は変更管理台帳に、"
+                 "確認の依頼は問合せ一覧に起こして番号を対応内容に書く。状態を回答済にする",
                  "place": reg, "within": "WBS の「客先指摘の修正」の期間"},
-                {"step": "客先の確認", "who": "発注元のレビューする人", "what": "回答と直しを確かめる（足りなければ対応中に戻す）。確かめる間は確認待ち",
-                 "place": reg, "within": "回答の後の最初の定例"},
-                {"step": "完了", "who": "発注元のレビューする人", "what": "完了か対応しない（直さないと合意したもの）にして閉じる。全部を閉じたらヘッダの完了日を入れる",
+                {"step": "客先の確認", "who": "発注元のレビューする人", "what": "回答と直しを確かめて確認日を書く。足りなければ再指摘にする（対応中に戻る）。"
+                 "重要度「高」は次の回の再レビューで確かめる", "place": reg, "within": "回答の後の最初の定例"},
+                {"step": "完了", "who": "発注元のレビューする人", "what": "完了か対応しない（直さないと合意したもの）にして閉じる。完了の条件を満たしたらヘッダの完了日を入れる",
                  "place": "台帳", "within": "—"},
             ],
             "done": [
-                {"state": "完了", "condition": "直しを客先が確かめ、対応ステータスを完了にした", "who": "発注元のレビューする人"},
-                {"state": "対応しない", "condition": "直さないことを客先と合意し（理由は対応内容に書く）、対応ステータスを対応しないにした",
+                {"state": "完了", "condition": "直しを客先が確かめ、状態を完了にした", "who": "発注元のレビューする人"},
+                {"state": "対応しない", "condition": "直さないことを客先と合意し（理由は対応内容に書く）、状態を対応しないにした",
                  "who": "発注元のレビューする人"},
-                {"state": "成果物の客先レビューの完了", "condition": "その成果物の台帳の残り（完了・対応しない以外の指摘）が 0 件で、ヘッダの完了日を入れた。"
+                {"state": "成果物の客先レビューの完了", "condition": "残り（完了・対応しない以外の指摘）が 0 件で、重要度「高」は次の回の再レビューで確認済み、"
+                              "要望は変更管理台帳に・確認の依頼は問合せ一覧に起票済み、横展開先の直しが済。満たしたらヘッダの完了日を入れる。"
                               "品質の目標「文書の指摘の残り」の測り方",
                  "who": "開発側の PM・発注の窓口"},
             ],
@@ -429,6 +434,22 @@ def _derived_rows(key: str, sec: dict, plan: dict) -> list[dict]:
             v = lg.get(k)
             if not empty(v):
                 out.append({"_item": lab, "_text": "・".join(_s(x) for x in v) if isinstance(v, list) else v})
+        return out
+    if key in ("_categories", "_severities"):   # 指摘の区分と重要度の定義（レビュー指摘表と同じもの）
+        import review_sheet as RS
+        if key == "_categories":
+            return [{"_item": c, "_text": d, "_act": a} for c, d, a in RS.CATEGORY_DEFS]
+        return [{"_item": c, "_text": d, "_act": a} for c, d, a in RS.SEVERITY_DEFS]
+    if key == "_criteria":   # 品質管理の節に書いた案件だけ、レビューの指標の基準値（決めていない値は仮）
+        if not sec:
+            return []
+        import review_metrics as RM
+        crit, provisional = RM.criteria(plan)
+        out = []
+        for k, lab, how, side, act in RM.CRITERIA:
+            v = crit[k]
+            text = "・".join(f"{u} {x:g}" for u, x in v.items()) if isinstance(v, dict) else f"{v:g}"
+            out.append({"_item": lab, "_text": how, "_value": f"{side} {text}", "_state": "仮" if k in provisional else "決定", "_act": act})
         return out
     if key == "_mledger":   # 課題管理簿・リスク管理簿
         lg = sec.get("ledger") if isinstance(sec.get("ledger"), dict) else {}

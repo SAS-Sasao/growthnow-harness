@@ -118,7 +118,7 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml]
+    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml, legacy-coverage.yaml]
     01-requests: [requests.yaml, scope.yaml]
@@ -558,8 +558,8 @@ documents:
 
   - id: DOC-P15
     name: レビュー指摘表
-    summary: "客先レビューの指摘の台帳。要件定義・基本設計の成果物ごとに 1 ファイル（Excel。共有の場で客先と回す）。上にレビュー者・指摘対応者・起票日・レビュー日・完了日・レビュー工数・対応工数のヘッダ、下に指摘箇所・指摘内容・レビュー者・対応内容・指摘対応者・対応ステータスの表と、件数と工数の集計"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "成果物ごとに客先レビューの指摘と対応を 1 行ずつ残し、指摘が閉じたか（残りが 0 件か）と、レビューと修正にかけた工数を確かめるための台帳である。"
+    summary: "客先レビューの指摘の台帳。要件定義・基本設計の成果物ごとに 1 ファイル（Excel。共有の場で客先と回す）。人ごと・回ごとの工数を書くレビューの記録と、区分・重要度・原因・状態を持つ指摘の表、完了の判定と集計"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "成果物ごとに客先レビューの指摘と対応を 1 行ずつ残し、客先レビューを完了してよいか、品質が足りるか、レビューと修正にかけた工数はどれだけかを確かめるための台帳である。"
     readers:
       - {who: 発注元のレビューする人, why: 指摘を書き、対応と直しを確かめて閉じる}
       - {who: 開発側の PM と担当, why: 指摘に対応して直し、残りと工数を定例で報告する}
@@ -573,7 +573,7 @@ documents:
     # 落とした台帳は deliverables/_incoming/review/ に置いて review_sheet.py check・import で確認と取込をする。
     # 対象は要件定義・基本設計の成果物（review_sheet.is_target。文書に review: true / false を書けば個別に決められる）
     builtin: review
-    template: 自前の様式（指摘・集計・記入のしかた・関係者のシート）。台帳は共有の場で客先と回し、リポジトリには空の雛形だけを置く（PJ 管理のフォルダの下の _review。Pages には出さない）。取り込んだ台帳と全成果物を並べた「レビュー指摘の集計」も同じ所に置く
+    template: 自前の様式（レビューの記録・指摘・集計・記入のしかた・関係者のシート）。台帳は共有の場で客先と回し、リポジトリには空の雛形だけを置く（PJ 管理のフォルダの下の _review。Pages には出さない）。取り込んだ台帳と全成果物を並べた「レビュー指摘の集計」も同じ所に置く
 
   # ---------------------------------------------------------------- 基本設計・詳細設計の成果物（オーナー指摘 2026-12-20「基本設計書 1 冊だけは誤り」
   # 「基本設計は 1 業務レベルでまとめて。受注／在庫／○○マスタみたいな。詳細設計書は記載の粒度でいい」）

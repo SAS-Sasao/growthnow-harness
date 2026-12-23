@@ -229,6 +229,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は <code class="nw">payload</code> のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る</li>
 <li><code class="nw">payload/tests</code> の環境に依るテストに目印（<code class="nw">needs_libreoffice</code>・<code class="nw">needs_chromium</code>・<code class="nw">needs_office</code>・<code class="nw">needs_trial</code>）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの <code class="nw">growthnow-trial-app</code> に変えた</li>
+<li>レビュー指摘表（DOC-P15）を作り直した（管理の台帳の設計 2026-12-24）。「レビューの記録」のシート（1 行 = 1 人 × 1 回の工数）を足し、指摘の行に回・区分・重要度・起票日・対応方針・原因・反映した版・横展開・回答日・確認日を持つ。状態に「再指摘」を足した。取込と全シート集計は、成果物ごとの完了の条件（4 つ）と品質の指標を判定する。基準値は <code class="nw">plan.yaml</code> の <code>management.quality.review_criteria</code>（決めていない値は仮）。作り込み工程・仕組みで止められたか・再発防止の行き先は、客先に出さない社内の記録 <code>docs/00-project/review-analysis.yaml</code> に持つ。WBS の内部と客先のレビューの 4 作業に、人ごと・回ごとの工数を足す。前の 2 つの形の台帳は読み続ける。案件の台帳の直しは要らない（生成器が作ったままの空の雛形は、今の形に作り直す）</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">

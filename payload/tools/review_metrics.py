@@ -1,0 +1,324 @@
+"""レビューの完了の判定と品質の指標（管理の台帳の設計 2026-12-24）。
+
+レビュー指摘表（tools/review_sheet.py の parse）の値と、次の 2 つから出す:
+  基準値       docs/01-requirements/04-plan/plan.yaml の management.quality.review_criteria（無い値は下の仮の値。「仮」と出す）
+  社内の記録   docs/00-project/review-analysis.yaml（客先の台帳に出さない欄: 作り込み工程・仕組みで止められたか・
+               再発防止の行き先・横展開の済み。規模もここに残す）
+"""
+from __future__ import annotations
+
+import pathlib
+import re
+
+import yaml
+
+import review_sheet as RS
+
+ANALYSIS = "docs/00-project/review-analysis.yaml"
+DEFAULTS = {   # 案件の PJ 計画書の品質管理で決めるまでの仮の値
+    "finding_density_max": {"枚": 1.0, "行": 0.1, "節": 1.0},
+    "review_density_min": {"枚": 0.1, "行": 0.02, "節": 0.1},
+    "internal_ratio_min": 0.5,
+    "cause_share_max": 0.4,
+    "cause_min_count": 5,
+    "answer_days": 5,
+}
+CRITERIA = [   # (キー, 指標, 出し方, 基準の向き, 超えた（下回った）ときに打つ手)
+    ("finding_density_max", "指摘の密度", "直した指摘のうち起因が開発側の件数 ÷ 規模", "上限", "成果物の作り直しと再レビュー"),
+    ("review_density_min", "レビューの密度", "レビューの工数（時間） ÷ 規模", "下限", "指摘の密度も低ければ、レビューの不足の疑いとして見直す"),
+    ("internal_ratio_min", "内部で取れた割合", "内部の指摘 ÷（内部の指摘＋客先の指摘）", "下限", "内部レビューの観点と時間を見直す"),
+    ("cause_share_max", "原因の偏り", "直した指摘のうち、同じ原因の割合", "上限", "再発防止を決める"),
+    ("cause_min_count", "原因の偏りを見る件数", "直した指摘がこの件数以上のときに、原因の偏りを見る", "下限", "—"),
+    ("answer_days", "回答の日数", "起票日から回答日まで", "目安", "超えた指摘を一覧にして、対応者と期限を決める"),
+]
+INTERNAL_FIELDS = [   # (キー, 見出し, 書くこと)
+    ("injected_phase", "作り込み工程", "当工程 か 前工程"),
+    ("caught_by", "仕組みで止められたか", "止められた（どの検査・観点で）か 止められない"),
+    ("prevention", "再発防止の行き先", "backlog の番号・観点の ID"),
+    ("spread_done", "横展開の直し", "横展開が「有」の指摘だけ。横展開先を直したら 済"),
+]
+HEADER = ("# レビューの指摘の社内の記録。客先と回す台帳には出さない（管理の台帳の設計 2026-12-24）。\n"
+          "# 取込（tools/review_sheet.py import --apply）が行の枠と規模を足す。欄は人かハーネスが埋める。\n"
+          "#   injected_phase: 当工程 / 前工程   caught_by: 止められた（検査・観点） / 止められない\n"
+          "#   prevention: backlog の番号・観点の ID   spread_done: 済（横展開先を直した）\n")
+
+
+def _given(x) -> bool:
+    """書いた基準値か。0 や空は、雛形の空の見本を写しただけと見て、書いていないのと同じにする。"""
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0
+
+
+def criteria(plan: dict | None) -> tuple[dict, set[str]]:
+    """基準値と、仮の値を使ったキー。"""
+    m = (plan or {}).get("management") if isinstance(plan, dict) else None
+    q = (m or {}).get("quality") if isinstance(m, dict) else None
+    mine = (q or {}).get("review_criteria") if isinstance(q, dict) else None
+    mine = mine if isinstance(mine, dict) else {}
+    out, provisional = {}, set()
+    for k, v in DEFAULTS.items():
+        w = mine.get(k)
+        if isinstance(v, dict):
+            mine_ = {u: x for u, x in w.items() if u in v and _given(x)} if isinstance(w, dict) else {}
+            out[k] = {**v, **mine_}
+            if not mine_:
+                provisional.add(k)
+        elif _given(w):
+            out[k] = w
+        else:
+            out[k] = v
+            provisional.add(k)
+    return out, provisional
+
+
+def plan_of(root: pathlib.Path | None) -> dict:
+    if root is None:
+        return {}
+    for p in sorted((pathlib.Path(root) / "docs/01-requirements").rglob("plan.yaml")):
+        try:
+            return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        except yaml.YAMLError:
+            return {}
+    return {}
+
+
+# ---------------------------------------------------------------- 社内の記録
+def load_analysis(root: pathlib.Path | None) -> dict:
+    p = pathlib.Path(root) / ANALYSIS if root is not None else None
+    data = {}
+    if p is not None and p.exists():
+        try:
+            data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        except yaml.YAMLError:
+            data = {"_broken": True}
+    data.setdefault("sizes", {})
+    data.setdefault("items", [])
+    data["sizes"] = data["sizes"] or {}
+    data["items"] = data["items"] or []
+    return data
+
+
+def item_key(doc: str, row: dict) -> tuple[str, str, str]:
+    return doc, RS._s(row.get("round")), RS._s(row.get("no"))
+
+
+def items_of(data: dict) -> dict[tuple[str, str, str], dict]:
+    return {(RS._s(x.get("doc")), RS._s(x.get("round")), RS._s(x.get("no"))): x for x in data.get("items") or [] if isinstance(x, dict)}
+
+
+def needs_analysis(row: dict) -> bool:
+    """社内の記録が要る指摘: 直すもの（原因を持つ）と、横展開があるもの。"""
+    return bool(RS._s(row.get("what"))) and (RS._s(row.get("policy")) == "修正する" or RS._s(row.get("spread")) == "有")
+
+
+def gaps(data: dict, infos: list[dict]) -> list[dict]:
+    """社内の記録の空き: [{doc, round, no, missing: [見出し]}]。"""
+    have = items_of(data)
+    out = []
+    for i in infos:
+        for r in i.get("rows") or []:
+            if not needs_analysis(r) or "policy" not in r:
+                continue
+            x = have.get(item_key(i["did"], r)) or {}
+            miss = [lb for k, lb, _ in INTERNAL_FIELDS
+                    if not RS._s(x.get(k)) and (k != "spread_done" or RS._s(r.get("spread")) == "有")]
+            if miss:
+                out.append({"doc": i["did"], "round": RS._s(r.get("round")), "no": RS._s(r.get("no")), "missing": miss})
+    return out
+
+
+def sync_analysis(root: pathlib.Path, infos: list[dict], sizes: dict[str, tuple[float, str]]) -> int:
+    """取り込んだ指摘の行の枠と、規模を社内の記録に足す（ある値は変えない）。足した行の数。"""
+    data = load_analysis(root)
+    if data.get("_broken"):
+        raise ValueError(f"{ANALYSIS} が YAML として読めない（直してから取り込む）")
+    have = items_of(data)
+    new = []
+    for i in infos:
+        for r in i.get("rows") or []:
+            key = item_key(i["did"], r)
+            if needs_analysis(r) and key not in have:
+                row = {"doc": key[0], "round": _int(key[1]), "no": _int(key[2]), **{k: None for k, _, _ in INTERNAL_FIELDS}}
+                have[key] = row
+                new.append(row)
+    grown = {did: {"size": n, "unit": u} for did, (n, u) in sizes.items() if did not in data["sizes"]}
+    if not new and not grown:
+        return 0
+    path = pathlib.Path(root) / ANALYSIS
+    out = {"sizes": {**data["sizes"], **grown}, "items": [*data["items"], *new]}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = path.read_text(encoding="utf-8") if path.exists() else HEADER
+    keep = [x for x in text.splitlines() if x.startswith("#")]   # 頭の説明は残す
+    body = yaml.safe_dump(out, allow_unicode=True, sort_keys=False, width=1000)
+    path.write_text("\n".join(keep) + "\n" + body, encoding="utf-8")
+    return len(new)
+
+
+def _int(v: str):
+    return int(v) if re.fullmatch(r"\d+", v) else v
+
+
+# ---------------------------------------------------------------- 規模
+SKIP_SHEETS = ("表紙", "目次", "改版履歴", "出典と生成", "記入のしかた", "凡例", "リスト")
+
+
+def doc_size(root: pathlib.Path, did: str) -> tuple[float, str] | None:
+    """成果物の規模: PowerPoint があればスライドの枚数、無ければ Excel の表の行の数、無ければ HTML の章と節の数。"""
+    base = pathlib.Path(root) / RS.DP.OUT
+    try:
+        for p in RS.DP.find_files(base, did, "pptx")[:1]:
+            from pptx import Presentation
+            return float(len(Presentation(str(p)).slides)), "枚"
+        for p in RS.DP.find_files(base, did, "xlsx")[:1]:
+            from openpyxl import load_workbook
+            wb = load_workbook(p, read_only=True, data_only=True)
+            n = sum(max(0, sum(1 for r in wb[s].iter_rows(values_only=True) if r and any(v not in (None, "") for v in r)) - 1)
+                    for s in wb.sheetnames if s not in SKIP_SHEETS)
+            return (float(n), "行") if n else None
+        for p in RS.DP.find_files(base, did, "html")[:1]:
+            n = len(re.findall(r"<h[23][\s>]", p.read_text(encoding="utf-8", errors="ignore")))
+            return (float(n), "節") if n else None
+    except Exception:   # noqa: BLE001  壊れた成果物は規模なし
+        return None
+    return None
+
+
+def size_of(pr: dict, data: dict, did: str, root: pathlib.Path | None = None) -> tuple[float, str] | None:
+    """規模: レビューの記録の規模（いちばん大きい値）→ 社内の記録 → 成果物から数える。"""
+    logged = [(RS._num(x.get("size")), RS._s(x.get("unit"))) for x in pr.get("log") or [] if RS._num(x.get("size")) > 0]
+    if logged:
+        n, u = max(logged)
+        if u:
+            return n, u
+    kept = (data.get("sizes") or {}).get(did)
+    if isinstance(kept, dict) and RS._num(kept.get("size")) > 0:
+        return (logged[0][0] if logged else RS._num(kept["size"])), RS._s(kept.get("unit"))
+    return doc_size(root, did) if root is not None else None
+
+
+# ---------------------------------------------------------------- 完了の判定
+def _live(pr: dict) -> list[dict]:
+    return [r for r in pr.get("rows") or [] if RS._s(r.get("what"))]
+
+
+def unconfirmed_high(pr: dict) -> list[dict]:
+    """重要度「高」で完了なのに、後の回の再レビュー（客先の指摘は客先の回）が無い指摘。レビューの記録が無い台帳は空。"""
+    log = pr.get("log") or []
+    if not log:
+        return []
+    types = RS.rtype_of(log)
+    out = []
+    for r in _live(pr):
+        if RS._s(r.get("severity")) != "高" or RS._s(r.get("status")) != "完了":
+            continue
+        n = RS._round(r.get("round"))
+        internal = types.get(n) == RS.INTERNAL_TYPE
+        if n is None or not any((RS._round(x.get("round")) or 0) > n and (internal or RS._s(x.get("rtype")) == RS.CUSTOMER_TYPE)
+                                for x in log):
+            out.append(r)
+    return out
+
+
+def unregistered(pr: dict) -> list[dict]:
+    """区分「要望」「確認の依頼」で、対応内容に CR・INQ の番号が無い指摘。"""
+    out = []
+    for r in _live(pr):
+        cat, pol, ans = RS._s(r.get("category")), RS._s(r.get("policy")), RS._s(r.get("answer"))
+        if (cat == "要望" or pol == "変更管理へ") and not RS.CR_RE.search(ans):
+            out.append({**r, "_need": "CR"})
+        elif (cat == "確認の依頼" or pol == "問合せへ") and not RS.INQ_RE.search(ans):
+            out.append({**r, "_need": "INQ"})
+    return out
+
+
+def completion(pr: dict, data: dict, did: str) -> tuple[str, list[tuple[str, bool | None, str]]]:
+    """成果物の客先レビューの完了の条件（設計 1.3）。返す: (判定, [(条件, 満たす・満たさない・分からない, 理由)])。"""
+    live = _live(pr)
+    if not live and not pr.get("log"):
+        return "レビュー前", []
+    have = set(pr.get("keys") or [])
+    done = items_of(data)
+    conds: list[tuple[str, bool | None, str]] = []
+    left = [r for r in live if RS._s(r.get("status")) not in RS.CLOSED]
+    conds.append(("指摘の残りが 0 件", not left, f"残り {len(left)} 件" if left else "残り 0 件"))
+    if "severity" in have and pr.get("log"):
+        high = unconfirmed_high(pr)
+        open_high = [r for r in left if RS._s(r.get("severity")) == "高"]
+        conds.append(("重要度「高」は次の回の再レビューで確認済み", not high and not open_high,
+                      f"再レビューの前に完了 {len(high)} 件・残り {len(open_high)} 件" if high or open_high else "該当なし・確認済み"))
+    else:
+        conds.append(("重要度「高」は次の回の再レビューで確認済み", None, "前の形の台帳で分からない"))
+    if "category" in have:
+        miss = unregistered(pr)
+        conds.append(("要望と確認の依頼は起票済み", not miss, f"番号の無い指摘 {len(miss)} 件" if miss else "該当なし・起票済み"))
+    else:
+        conds.append(("要望と確認の依頼は起票済み", None, "前の形の台帳で分からない"))
+    if "spread" in have:
+        sp = [r for r in live if RS._s(r.get("spread")) == "有"]
+        miss = [r for r in sp if not RS._s(r.get("spread_to"))
+                or RS._s((done.get(item_key(did, r)) or {}).get("spread_done")) != "済"]
+        conds.append(("横展開先の直しが済", not miss, f"済でない指摘 {len(miss)} 件" if miss else "該当なし・済"))
+    else:
+        conds.append(("横展開先の直しが済", None, "前の形の台帳で分からない"))
+    if any(ok is False for _, ok, _ in conds):
+        return "満たさない", conds
+    if any(ok is None for _, ok, _ in conds):
+        return "分からない（前の形）", conds
+    return "満たす", conds
+
+
+# ---------------------------------------------------------------- 品質の指標
+def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None) -> dict:
+    """品質の指標（設計 1.3）。出せない値は None。actions は打つ手。"""
+    import datetime as dt
+    today = today or dt.date.today()
+    live = _live(pr)
+    have = set(pr.get("keys") or [])
+    log = pr.get("log") or []
+    n, unit = size if size else (None, "")
+    fixed = [r for r in live if RS._s(r.get("policy")) == "修正する"]
+    dev = [r for r in fixed if RS.ORIGIN.get(RS._s(r.get("cause"))) == "開発側"]
+    out = {"size": n, "unit": unit, "fixed": len(fixed), "fixed_dev": len(dev) if {"policy", "cause"} <= have else None,
+           "finding_density": None, "review_density": None, "high": None, "internal_ratio": None, "causes": {}, "bias": [],
+           "late": [], "actions": []}
+    if n and out["fixed_dev"] is not None and live:
+        out["finding_density"] = len(dev) / n
+    hours = sum(RS._num(x.get("hours")) for x in log if RS._s(x.get("work")) == RS.WORK_REVIEW)
+    if n and hours:
+        out["review_density"] = hours / n
+    if "severity" in have:
+        out["high"] = sum(1 for r in live if RS._s(r.get("severity")) == "高")
+    types = RS.rtype_of(log)
+    kinds = [types.get(RS._round(r.get("round"))) for r in live]
+    inner, outer = kinds.count(RS.INTERNAL_TYPE), kinds.count(RS.CUSTOMER_TYPE)
+    if inner + outer:
+        out["internal_ratio"] = inner / (inner + outer)
+    causes: dict[str, int] = {}
+    for r in fixed:
+        c = RS._s(r.get("cause"))
+        if c:
+            causes[c] = causes.get(c, 0) + 1
+    out["causes"] = causes
+    total = sum(causes.values())
+    if total >= crit["cause_min_count"]:
+        out["bias"] = [(c, v / total) for c, v in causes.items() if v / total > crit["cause_share_max"]]
+    for r in live:
+        start = RS._date(r.get("raised"))
+        end = RS._date(r.get("answered")) or (today if RS._s(r.get("status")) not in RS.CLOSED else None)
+        if start and end and (end - start).days > crit["answer_days"]:
+            out["late"].append((RS._s(r.get("no")), (end - start).days))
+    hi = crit["finding_density_max"].get(unit)
+    lo = crit["review_density_min"].get(unit)
+    over = out["finding_density"] is not None and hi is not None and out["finding_density"] > hi
+    if over:
+        out["actions"].append("成果物の作り直しと再レビュー")
+    if out["review_density"] is not None and lo is not None and out["review_density"] < lo and not over:
+        out["actions"].append("レビューの不足の疑い")
+    if out["high"]:
+        out["actions"].append("再レビュー（重要度「高」あり）")
+    if out["internal_ratio"] is not None and out["internal_ratio"] < crit["internal_ratio_min"]:
+        out["actions"].append("内部レビューの見直し")
+    if out["bias"]:
+        out["actions"].append("再発防止（原因: " + "・".join(c for c, _ in out["bias"]) + "）")
+    if out["late"]:
+        out["actions"].append("回答の遅れの解消")
+    return out

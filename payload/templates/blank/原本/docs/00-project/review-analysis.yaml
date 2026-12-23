@@ -1,0 +1,13 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+sizes:   # 成果物ごとの規模（取込が成果物から数える）
+  DOC-R01:
+    size: 0
+    unit: ここに単位を書く
+items:
+- doc: DOC-R01
+  round: 0
+  'no': 3
+  injected_phase: 当工程   # 当工程 / 前工程
+  caught_by: ここにcaught_byを書く   # 止められた（どの検査・観点で）/ 止められない
+  prevention: ''   # backlog の番号・観点の ID
+  spread_done: ここにspread_doneを書く   # 横展開が「有」の指摘だけ。横展開先を直したら 済

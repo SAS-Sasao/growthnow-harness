@@ -437,6 +437,9 @@ document.querySelectorAll('[data-pfilter]').forEach(function (bar) {
 
 
 # ---------------------------------------------------------------- 読み込み
+REVIEW_ANALYSIS = "docs/00-project/review-analysis.yaml"   # tools/review_metrics.py の ANALYSIS と同じ（tests で突き合わせる）
+
+
 def load(path: pathlib.Path):
     try:
         return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -451,7 +454,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
         if base.exists():
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
-                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE):   # 実行の記録・改版の記録・環境の記録・テーラリングは文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列）
+                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, REVIEW_ANALYSIS):   # 実行の記録・改版の記録・環境の記録・テーラリング・レビュー指摘の社内の記録は文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列）
                     out[rel] = load(p)
     return out
 
@@ -2819,10 +2822,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         review_sheet.drop_blank(rdir / review_sheet.TEMPLATE_DIR,   # 作らない文書の、中身の無い雛形は残さない
                                 [str(d["id"]) for d in catalog.get("documents") or [] if tailor.excluded(d)])
         allp, _ = review_sheet.ensure(rdir / review_sheet.TEMPLATE_DIR, tg,
-                                      review_sheet.people_list(doc_of("stakeholders.yaml"), doc_of("/plan.yaml")), lists, today)
+                                      review_sheet.people_list(doc_of("stakeholders.yaml"), doc_of("/plan.yaml")), lists, today,
+                                      review_sheet.people_sides(doc_of("stakeholders.yaml"), doc_of("/plan.yaml")))
         if tg and not (rdir / "README.md").exists():
             (rdir / "README.md").write_text(review_sheet.README, encoding="utf-8")
-        review_summary.refresh(rdir / review_sheet.RECEIVED_DIR, rdir / review_sheet.SUMMARY_FILE, review_sheet.targets(catalog), today)
+        review_summary.refresh(rdir / review_sheet.RECEIVED_DIR, rdir / review_sheet.SUMMARY_FILE, review_sheet.targets(catalog), today, root=root)
         made[review_doc["id"]] = [x.relative_to(out).as_posix() for x in allp]
     dl_rows = []
     if builtin is not None:

@@ -34,7 +34,7 @@ lists:
   tailoring_create: {label: 作成の要否, values: [作成する, 作成しない, ほかで代える]}   # テーラリング（docs/00-project/tailoring.yaml。tools/tailor.py）
   tailoring_show: {label: 顧客提示, values: [顧客提示, 内部管理]}
   tailoring_pages: {label: Pages に出す, values: [出す, 出さない]}
-  review_status: {label: レビュー指摘の対応ステータス, values: [未着手, 対応中, 回答済, 確認待ち, 完了, 対応しない]}   # レビュー指摘表（tools/review_sheet.py。オーナー指摘 111）
+  review_status: {label: レビュー指摘の状態, values: [未着手, 対応中, 回答済, 確認待ち, 再指摘, 完了, 対応しない]}   # レビュー指摘表の選ぶ値は道具（tools/review_sheet.py の FIXED_LISTS）が決める。集計と判定がこの値に依るため
   # 前の形のレビュー指摘表（2026-12-20 の 19 列）の確認だけに使う。2026-12-21 のオーナー指摘で台帳の列から外した
   review_kind: {label: 指摘ステータス（指摘の区分）, values: [修正依頼, 質問, 要望, 確認]}
   review_spread: {label: 横展開の有無, values: [有, 無]}

@@ -10,7 +10,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import review_sheet as RS
 import review_summary as SM
 import visual_check as V
-from test_review_sheet import _fill, _old_ledger
+from test_review_sheet import _fill, _log, _old_ledger
 
 PEOPLE = [("情シス", ""), ("物流部", ""), ("要件定義チーム", ""), ("佐藤", "")]
 DOCS = [{"id": "DOC-R01", "name": "業務要件定義書"}, {"id": "DOC-R02", "name": "システム要件定義書"}, {"id": "DOC-D11", "name": "機能一覧"}]
@@ -59,24 +59,50 @@ def test_成果物ごと_合計_人ごと_全指摘が台帳の値と合う(tmp_
     # Excel
     p = SM.build(data, tmp_path / RS.SUMMARY_FILE, "2026-12-21")
     wb = load_workbook(p)
-    assert wb.sheetnames[:4] == ["成果物ごと", "人ごと", "全指摘", "出典と生成"]
+    assert wb.sheetnames[:7] == ["成果物ごと", "人ごと", "全指摘", "完了と品質", "回と工数", "区分と原因", "出典と生成"]
     ws = wb["成果物ごと"]
-    heads = [ws.cell(row=4, column=j).value.replace("\n", "") for j in range(1, 18)]
+    heads = [ws.cell(row=4, column=j).value.replace("\n", "") for j in range(1, 19)]
     assert heads[:10] == ["成果物", "成果物 ID", "起票日", "レビュー日", "完了日", "レビュー者", "指摘対応者", "レビュー工数（時間）",
-                          "対応工数（時間）", "指摘の件数"] and heads[10:16] == RS.STATUSES and heads[16] == "残り"
-    tot = [ws.cell(row=8, column=j).value for j in range(1, 18)]
-    assert tot[0] == "合計" and tot[7:10] == [4.5, 8.5, 5] and tot[16] == 3 and sum(tot[10:16]) == 5
-    assert ws.auto_filter.ref == "A4:Q7"
+                          "対応工数（時間）", "指摘の件数"] and heads[10:17] == RS.STATUSES and heads[17] == "残り"
+    tot = [ws.cell(row=8, column=j).value for j in range(1, 19)]
+    assert tot[0] == "合計" and tot[7:10] == [4.5, 8.5, 5] and tot[17] == 3 and sum(tot[10:17]) == 5
+    assert ws.auto_filter.ref == "A4:R7"
     wp = wb["人ごと"]
     assert [wp.cell(row=r, column=1).value for r in (5, 6, 7, 8)] == ["情シス", "物流部", SM.UNSET, "合計"] and wp["B8"].value == 5
     assert [wp.cell(row=r, column=5).value for r in (5, 6, 7, 8)] == ["佐藤", "要件定義チーム", SM.UNSET, "合計"]
     assert wp["F8"].value == 5 and wp["G8"].value == 3
     wf = wb["全指摘"]
-    assert [wf.cell(row=4, column=j).value.replace("\n", "") for j in range(1, 10)] == ["成果物", "成果物 ID"] + [c[1] for c in RS.COLS]
-    assert [wf.cell(row=r, column=2).value for r in range(5, 10)] == ["DOC-R01"] * 3 + ["DOC-R02"] * 2 and wf.auto_filter.ref == "A4:I9"
-    assert wf.cell(row=8, column=4).value == "2" and wf.cell(row=8, column=8).value == "佐藤"   # 前の形の列も新しい列に入る
+    n = len(RS.COLS) + 2
+    assert [wf.cell(row=4, column=j).value.replace("\n", "") for j in range(1, n + 1)] == ["成果物", "成果物 ID"] + [c[1] for c in RS.COLS]
+    from openpyxl.utils import get_column_letter
+    assert [wf.cell(row=r, column=2).value for r in range(5, 10)] == ["DOC-R01"] * 3 + ["DOC-R02"] * 2
+    assert wf.auto_filter.ref == f"A4:{get_column_letter(n)}9"
+    assert wf.cell(row=8, column=2 + RS.C["where"]).value == "2" and wf.cell(row=8, column=2 + RS.C["handler"]).value == "佐藤"   # 前の形の列も今の列に入る
+    wq = wb["完了と品質"]
+    got = {wq.cell(row=r, column=2).value: wq.cell(row=r, column=3).value for r in (5, 6)}
+    assert got == {"DOC-R01": "満たさない", "DOC-R02": "満たさない"}   # どちらも残りがある
     r = V.Rep(p, tmp_path)
     V.check_xlsx(p, r)
+    assert not [i for i in r.issues if i["level"] == "fatal"]
+
+
+def test_回と工数と区分と原因は台帳の記録と指摘を数える(tmp_path):
+    f = tmp_path / "取り込んだ台帳"
+    f.mkdir()
+    p = _new(f, DOCS[0], {}, [{"no": 1, "round": 1, "category": "不足", "severity": "高", "what": "a", "policy": "修正する", "cause": "考慮の漏れ",
+                               "status": "完了"},
+                              {"no": 2, "round": 1, "category": "質問", "severity": "低", "what": "b", "status": "対応中"}])
+    _log(p, [{"round": 1, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 2, "date": "2027-04-12"},
+             {"round": 1, "rtype": "客先", "person": "佐藤", "work": "指摘の対応", "hours": 3}])
+    data = SM.collect(f, DOCS[:1])
+    assert [(x["round"], x["review_h"], x["fix_h"], x["count"], x["fixed"]) for x in data["rounds"]] == [(1, 2.0, 3.0, 2, 1)]
+    assert data["hours"]["佐藤"]["fix_h"] == 3.0
+    wb = load_workbook(SM.build(data, tmp_path / "s.xlsx"))
+    ca = wb["区分と原因"]
+    rows = {ca.cell(row=r, column=1).value: [ca.cell(row=r, column=j).value for j in range(2, 7)] for r in range(5, 40) if ca.cell(row=r, column=1).value}
+    assert rows["不足"] == [1, 0, 0, 0, 1] and rows["質問"] == [0, 0, 1, 0, 1] and rows["考慮の漏れ"][:2] == ["開発側", 1]
+    r = V.Rep(tmp_path / "s.xlsx", tmp_path)
+    V.check_xlsx(tmp_path / "s.xlsx", r)
     assert not [i for i in r.issues if i["level"] == "fatal"]
 
 
@@ -97,10 +123,10 @@ def test_古いかを指紋で見て_同じ台帳なら作り直さない(tmp_pa
     assert SM.stale(root) == ""   # 台帳が無ければ集計も要らない
     _new(recv, DOCS[0], {"raised": "2027-04-13"}, [{"no": 1, "what": "a", "status": "未着手"}])
     assert "集計が無い" in SM.stale(root)
-    assert SM.refresh(recv, out, DOCS) == out and SM.stale(root) == ""
+    assert SM.refresh(recv, out, DOCS, root=root) == out and SM.stale(root) == ""
     before = out.read_bytes()
-    assert SM.refresh(recv, out, DOCS) is None and out.read_bytes() == before   # 同じ台帳なら書かない
+    assert SM.refresh(recv, out, DOCS, root=root) is None and out.read_bytes() == before   # 同じ台帳なら書かない
     _fill(recv / RS.file_name(DOCS[0]), {}, [{"no": 1, "what": "a", "status": "完了"}])
     assert "古い" in SM.stale(root) and SM.main(["--root", str(root), "--check"]) == 1
-    SM.refresh(recv, out, DOCS)
+    SM.refresh(recv, out, DOCS, root=root)
     assert SM.stale(root) == "" and SM.main(["--root", str(root), "--check"]) == 0

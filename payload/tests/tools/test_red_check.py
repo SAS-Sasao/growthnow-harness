@@ -363,6 +363,13 @@ UNSURE = [
                  "from app.credit import CreditLimit\n    CreditLimit().remain_amount()", "remain_amount", id="設計に無いメソッド名"),
     pytest.param({}, "from myapp.credit import check_credit", "myapp", id="src_が空で知らないパッケージ名"),
     pytest.param({}, "from app.credti import check_credit", "credti", id="src_が空でモジュール名の打ち間違い"),
+    pytest.param(APP, "from types import SimpleNamespace\n    SimpleNamespace().check_credit(1, 1)", "check_credit",
+                 id="テストの側の_SimpleNamespace_に設計の名前"),
+    pytest.param(APP, "class FakeRepo:\n        pass\n    FakeRepo().register_order(1, 2)", "register_order",
+                 id="テストの中の_Fake_に設計の名前"),
+    pytest.param({**APP, "src/app/credit.py": "def check_credit(a, b):\n    return None\n"},
+                 "from app.credit import check_credit\n    check_credit(1, 1).register_order", "register_order",
+                 id="None_の返り値に設計の名前"),
 ]
 
 
@@ -373,6 +380,41 @@ def test_設計の名前に合わないものは_未確認_で_終了コード�
     t = "tests/unit/test_a.py::test_UT_001"
     assert (code, kinds(res)[t]) == (1, "未確認"), reason(res, t)
     assert name in reason(res, t)
+
+
+def test_BDD_の文脈の_dict_を設計の名前の属性で読むのは_未確認(tmp_path):
+    root = make(tmp_path, {
+        **APP,
+        "specs/features/a.feature": "# language: ja\n機能: 受注\n  シナリオ: 登録\n    前提 受注がある\n    もし 受注を登録する\n",
+        "tests/steps/test_a.py": """
+            from pytest_bdd import scenarios, given, when
+            scenarios('a.feature')
+
+            @given('受注がある', target_fixture='ctx')
+            def ctx():
+                return {'order': 1}
+
+            @when('受注を登録する')
+            def reg(ctx):
+                from app.order import register_order
+                register_order(ctx.order, 2)
+        """,
+    })
+    code, res = run(root)
+    assert code == 1 and res["counts"]["未確認"] == 1 and res["counts"]["未実装"] == 0, res
+
+
+@pytest.mark.parametrize("read", ["_Repo().find(a)", "None.register_order(a)"])
+def test_src_の中で無い属性を読んだ未確認は_テストでは直せないと言う(tmp_path, read):
+    root = make(tmp_path, {
+        **APP,
+        "src/app/credit.py": f"class _Repo:\n    pass\n\ndef check_credit(a):\n    return {read}\n",
+        "tests/unit/test_a.py": "def test_UT_001():\n    from app.credit import check_credit\n    check_credit(1)\n",
+    })
+    code, res = run(root)
+    t = "tests/unit/test_a.py::test_UT_001"
+    assert (code, kinds(res)[t]) == (1, "未確認"), res
+    assert "テストでは直せない" in reason(res, t)
 
 
 def test_未確認は_理由を書いた許しで通せて_表にも数える(tmp_path):
@@ -398,11 +440,28 @@ def test_設計の層_クラス_点つきの_target_と_パッケージ名の指
 
             def test_UT_003_クラスの名前のファイル():
                 from shop.credit.credit_limit import CreditLimit
+        """,
+    })
+    code, res = run(root)
+    assert code == 0 and res["counts"]["未実装"] == 2, res
 
+
+def test_src_のモジュール_クラス_パッケージに_設計の名前が無いのは_未実装(tmp_path):
+    root = make(tmp_path, {
+        "specs/unit/main/order.yaml": "items:\n  - {id: UT-003, target: {module: MD-02, function: Order.confirm}}\n",
+        "src/app/order.py": "class Order:\n    pass\n",      # src/app に __init__.py が無いパッケージ
+        "tests/unit/test_a.py": """
             def test_UT_003_点つきの_target_のメソッド():
-                class Fake:
-                    pass
-                Fake.confirm()
+                from app.order import Order
+                Order().confirm()
+
+            def test_UT_001_モジュールの関数():
+                from app import order
+                order.check_credit(1, 1)
+
+            def test_UT_001_パッケージの関数():
+                import app
+                app.check_credit(1, 1)
         """,
     })
     code, res = run(root)

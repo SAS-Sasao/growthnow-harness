@@ -475,7 +475,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td>未実装</td>
-<td><div class="cw xl">足りないモジュール・関数・メソッドの名前が設計の名前と合う、<code class="nw">src/</code> の中の NotImplementedError、期待の値と違う、期待の例外が上がらない、対象のコード（<code class="nw">src/</code>）が例外を上げる（<code class="nw">src/</code> の中の NameError・<code class="nw">assert False</code> も）</div></td>
+<td><div class="cw xl">足りないモジュール・関数・メソッドの名前が設計の名前と合う（属性は、読んだ物が <code class="nw">src/</code> の物のときだけ）、<code class="nw">src/</code> の中の NotImplementedError、期待の値と違う、期待の例外が上がらない、対象のコード（<code class="nw">src/</code>）が例外を上げる（<code class="nw">src/</code> の中の NameError・<code class="nw">assert False</code> も）</div></td>
 </tr>
 <tr>
 <td>テストの誤り</td>
@@ -483,7 +483,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>未確認</td>
-<td><div class="cw xl">足りない名前の一部だけが設計と合う（設計に無い関数名・メソッド名・モジュール名・パッケージ名）。打ち間違いか、設計に無い呼び方かを人が確かめる</div></td>
+<td><div class="cw xl">足りない名前の一部だけが設計と合う（設計に無い関数名・メソッド名・モジュール名・パッケージ名）、<code class="nw">src/</code> の物でない物（dict・テストの中の Fake・None）で設計の名前の属性を読んだ。打ち間違いか、設計に無い呼び方かを人が確かめる</div></td>
 </tr>
 <tr>
 <td>通る</td>

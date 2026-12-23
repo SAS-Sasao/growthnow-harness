@@ -7,11 +7,12 @@
   uv run python tools/red_check.py <対象> --json
 
 分け:
-- 未実装        足りないモジュール・関数・メソッドの名前が設計（modules.yaml の名前とクラス・単体テスト仕様の target.function）と合う・
-                NotImplementedError（src/ の中で）・期待の値と違う・対象のコード（src/）が例外を上げた
+- 未実装        足りないモジュール・関数・メソッドの名前が設計（modules.yaml の名前とクラス・単体テスト仕様の target.function）と合う
+                （属性は、読んだ物が src/ の物のときだけ）・NotImplementedError（src/ の中で）・期待の値と違う・対象のコード（src/）が例外を上げた
 - テストの誤り  NameError・打ち間違い・ステップ定義の抜け・fixture や構文の誤り・skip・xfail・収集のエラー・
                 集めた後に外された・テストの側の例外・足りない名前が設計と何も合わない
-- 未確認        足りない名前の一部だけが設計と合う（設計に無い関数名・メソッド名・モジュール名・パッケージ名）。人が確かめる
+- 未確認        足りない名前の一部だけが設計と合う（設計に無い関数名・メソッド名・モジュール名・パッケージ名）・
+                src/ の物でない物（dict・テストの中の Fake・None）で設計の名前の属性を読んだ。人が確かめる
 - 通る          実装の前から通る（何も確かめていない疑い）
 
 import のパッケージ名（一番上の名前）は src/ にあるもの。src/ がまだ空なら app
@@ -59,7 +60,7 @@ def _attr_origin(obj) -> str | None:
     if obj is None:
         return None
     mod = obj if hasattr(obj, "__file__") else sys.modules.get(getattr(obj, "__module__", None) or type(obj).__module__)
-    return getattr(mod, "__file__", None)
+    return getattr(mod, "__file__", None) or next(iter(getattr(mod, "__path__", [])), None)  # __init__.py の無いパッケージ
 
 
 def _facts(exc: BaseException) -> dict:
@@ -264,10 +265,17 @@ def classify_failure(root: pathlib.Path, exc: dict, when: str, tg: dict) -> tupl
         typo = typo_of({name}, tg["symbols"] | tg["paths"])
         if typo:
             return BROKEN, f"{typo[0]} は {typo[1]} の打ち間違いの疑い"
-        if name in tg["symbols"]:
+        ours = origin.startswith("src/")          # 読まれた物が src/ の物か。dict・テストの中の Fake などは違う
+        if ours and name in tg["symbols"]:
             return MISSING, f"対象に {name} がまだ無い（AttributeError）"
-        if origin.startswith("src/"):
-            return UNSURE, f"対象に無い {name} が、設計にも単体テスト仕様にも無い（打ち間違いか、設計に無い呼び方）"
+        if ours or name in tg["symbols"]:
+            if in_src:
+                return UNSURE, (f"src/ の中で、読んだ物に {name} が無い（{where}）。テストでは直せない（設計か実装を見る）。"
+                                "実装の途中の形なら理由を書いて許す")
+            if ours:
+                return UNSURE, f"対象に無い {name} が、設計にも単体テスト仕様にも無い（打ち間違いか、設計に無い呼び方）"
+            return UNSURE, (f"{name} は設計の名前だが、読んだ物が src/ の物でない（{where}。"
+                            "テストの側の物の読み方の誤りか、返り値の形の違い。先に assert で確かめる）")
     if "NotImplementedError" in mro:
         if in_src:
             return MISSING, f"NotImplementedError（{where}）"

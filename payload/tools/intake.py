@@ -864,7 +864,7 @@ def write_checked(path: pathlib.Path, text: str, new: str, want) -> None:
     got = yaml.safe_load(new)
     if got != want:
         raise ValueError(f"{path.name}: 書いた後の YAML が、狙った項目以外も変わっている（書かなかった）")
-    path.write_text(new, encoding="utf-8")
+    IB.swap(path, text, new)
 
 
 def _drop(refs, dropped: set[str]):

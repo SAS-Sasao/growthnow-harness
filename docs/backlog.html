@@ -565,7 +565,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">185</td>
 <td data-label="内容"><div class="cw xl">人がいない間の取り込みが、新しい値を黙って古い値に戻さないように、原本に書き戻す道具は共通の確かめ（<code class="nw">tools/import_base.py</code>）を使う。文書を作った時・案を作った時の原本の指紋が今と違う・無い・読めないときは何も書かず、<code class="nw">--accept-changed-base</code>（人の指定。権限の表 W10）でだけ通して記録に残す。新しい取り込みの道具を足すときもこれを使う</div></td>
-<td data-label="状態"><div class="cw xl">済（<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>）。残り: <code class="nw">review_sheet.py import</code>、問合せの問いの文が変わった行への回答、plan.json の <code class="nw">base</code> を書き換える改ざん、原本のファイル単位で比べるため関係の無い直しでも止まる（値ごとの 3 方向の突き合わせは案）</div></td>
+<td data-label="状態"><div class="cw xl">済（<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>。方法は楽観的な排他で、返し方は RFC 9110 の If-Match と RFC 6585 の 428 に合わせた）。あわせて、WBS の雛形の見本が古いまま（取込の基準の値が空）だったのを作り直し、見本の中身の照合を CI で回すようにした。残り: <code class="nw">review_sheet.py import</code>、比べてから置き換える瞬間と 2 つ目以降の原本で止まったときの先に書いた分、問合せの問いの文が変わった行への回答、plan.json の <code class="nw">base</code> を書き換える改ざん、原本のファイル単位で比べるため関係の無い直しでも止まる（値ごとの 3 方向の突き合わせは案）</div></td>
 </tr>
 <tr>
 <td data-label="番号">190</td>

@@ -943,15 +943,15 @@ def apply_plan(root: pathlib.Path, plan: dict, accept: bool = False) -> list[dic
         for path, c in items.items():
             IB.same(get_at(cur, path), c["old"], f"{rel} の {c['path_text']}")
             edits.append((list(path), c["new"]))
-        writes.append((p, set_values(text, edits), list(items.values())))
+        writes.append((p, text, set_values(text, edits), list(items.values())))
     notes: list[str] = []
     if writes:   # 値の確かめが全部通ってから、基準を確かめ、全部通ってから書く
         notes += IB.require(root, plan.get("base"), by_file, accept, "案を作った後")
         for entry, targets in sorted(sources_of.items()):
             notes += IB.require(root, IB.read_stamp(root / entry), targets, accept, f"{entry} を作った後")
     done = []
-    for p, text, items in writes:
-        p.write_text(text, encoding="utf-8")
+    for p, read, new, items in writes:
+        IB.swap(p, read, new)
         done += items
     plan["accepted"] = notes
     return done

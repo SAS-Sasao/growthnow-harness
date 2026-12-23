@@ -477,3 +477,24 @@ def test_刻印は文書の説明の注記を消さずに後ろに足す(tmp_pat
     IB.write_stamp(p, {"docs/old.yaml": "0"})
     IB.write_stamp(p, base)   # 書き直しても注記も刻印も 1 つ
     assert read().startswith(note) and read().count("growthnow-base") == 1 and IB.read_stamp(p) == base
+
+
+def test_比べてから書くまでの間に保存が入れば_消さずに止める(built, tmp_path, capsys, monkeypatch):
+    """比較と書き込みが別の操作だと、間に入った保存が消える。書く直前にもう一度比べる（compare-and-swap）。"""
+    import import_base as IB
+    root = fresh_copy(built, tmp_path)
+    _edit_doc(root, "xlsx")
+    require, calls = IB.require, []
+
+    def late(*a):   # 2 回の確かめ（案の後・文書を作った後）が通った直後に、ほかの人が保存する
+        got = require(*a)
+        calls.append(1)
+        if len(calls) == 2:
+            _swap(root, INQ_REL, "締めは月末ですか？", "締めは 25 日ですか？")
+        return got
+
+    monkeypatch.setattr(IB, "require", late)
+    assert di.main(["--root", str(root), "--apply", "--no-render"]) == 1
+    text = (root / INQ_REL).read_text(encoding="utf-8")
+    assert "締めは 25 日ですか？" in text and "返品と交換" not in text
+    assert "書く直前に変わった" in capsys.readouterr().out

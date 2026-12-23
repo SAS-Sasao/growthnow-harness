@@ -4,6 +4,12 @@
 新しい値を古い値に戻しうるので、何も書かない。基準が無い・読めないときも同じにする。
 上書きは、人が確かめて ACCEPT を付けたときだけで、通した理由を記録に残す（人がいない間は、権限の表の W10 が止める）。
 
+使っている方法は楽観的な排他（Fowler「Optimistic Offline Lock」）で、返し方は HTTP の条件つきの更新に合わせる。
+- 比べるのは中身の指紋（RFC 9110 13.1.1 If-Match の強い比較に当たる）。時刻は使わない
+- 違えば何も書かない（同 13.1.1。HTTP の 412 に当たる）。基準の無い書き込みは受けない（RFC 6585 3 の 428 に当たる）。どちらもやり直し方を返す
+- 比較と書き込みを離さない（swap）
+守るのは、うっかりの上書きである。plan.json や文書の中の記録を書き換える相手は対象にしない。
+
 - 指紋: {原本のパス（root から）: sha256 の先頭 16 字}。無いファイルは None
 - 文書の刻印: 作った時の指紋を、生成物の中に書く。xlsx・docx は文書のプロパティ（説明。今ある注記の後ろに足す）、html は meta、
   pptx はスライドの生成器が書く記録（render_slides の作った元）を読む
@@ -15,8 +21,10 @@ from __future__ import annotations
 import hashlib
 import html as H
 import json
+import os
 import pathlib
 import re
+import shutil
 import zipfile
 
 ACCEPT = "--accept-changed-base"
@@ -67,6 +75,19 @@ def same(now, then, what: str) -> None:
     """書き換える値そのものが、案を作った時のままか。違えば、別の人の直しを消すので、指定があっても書かない。"""
     if now != then:
         raise ValueError(f"{what} が案を作った後に変わった（案を作り直す）")
+
+
+def swap(path: pathlib.Path, read: str, new: str) -> None:
+    """読んだ時の中身のままなら new に入れ替える（compare-and-swap）。比べた後に入った別の保存を消さないために、書く直前にもう一度比べる。
+    別の名前に書いてから置き換えるので、書きかけは残らない。比べると置き換えるの間の瞬間は、ファイルでは塞げない。"""
+    path = pathlib.Path(path)
+    tmp = path.with_name(path.name + ".importing")
+    tmp.write_text(new, encoding="utf-8")
+    shutil.copymode(path, tmp)
+    if path.read_text(encoding="utf-8") != read:
+        tmp.unlink()
+        raise ValueError(f"{path.name} が書く直前に変わったので書かなかった。案を作り直す（先に書いた原本があれば git diff で確かめる）")
+    os.replace(tmp, path)
 
 
 def how_to_fix(redo: str) -> str:

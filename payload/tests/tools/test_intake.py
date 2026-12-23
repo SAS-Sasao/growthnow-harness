@@ -499,3 +499,19 @@ def test_指定を付けても_案の番号がもう使われていれば書か�
 def test_指定の省略形は受けない(tmp_path, flag):
     with pytest.raises(SystemExit):
         IK.main(["--root", str(_root(tmp_path)), flag])
+
+
+def test_読んでから書くまでの間に保存が入れば_消さずに止める(tmp_path, capsys, monkeypatch):
+    root, _, args = _planned_book(tmp_path)
+    inq, set_fields = root / IK.FILES["inq"], IK.set_fields
+
+    def late(*a):
+        got = set_fields(*a)
+        inq.write_text(inq.read_text(encoding="utf-8") + "# ほかの人の保存\n", encoding="utf-8")
+        return got
+
+    monkeypatch.setattr(IK, "set_fields", late)
+    assert IK.main(args + [ACCEPT]) == 1
+    text = inq.read_text(encoding="utf-8")
+    assert "# ほかの人の保存" in text and "案のとおりでよい" not in text
+    assert "書く直前に変わった" in capsys.readouterr().out

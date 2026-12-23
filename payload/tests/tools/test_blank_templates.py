@@ -77,3 +77,10 @@ def test_置いてある空の原本が_目録と原本の形に合っている(
     have = {n: p.read_text(encoding="utf-8") for n, p in B.files_under(SOURCES).items()}
     assert sorted(have) == sorted(want), "`uv run python tools/blank_templates.py` で作り直してコミットする"
     assert [n for n in want if want[n] != have[n]] == [], "`uv run python tools/blank_templates.py` で作り直してコミットする"
+
+
+@GENERIC
+def test_置いてある見本が_今の道具で作り直したものと合っている():
+    """render や WBS の道具を直して見本を作り直し忘れると、古い形の見本が配られ続ける（backlog 185。WBS の取込の基準の値が抜けた）。"""
+    diffs, _ = B.run(ROOT, write=False)
+    assert diffs == [], "`uv run python tools/blank_templates.py` で作り直してコミットする"

@@ -350,7 +350,7 @@ OWNER_OK = (person("owner", state="APPROVED", commit_id="abcdef1234"),)
 
 
 def gh(root, *, base="main", draft=False, checks=(("spec-check", "SUCCESS"),), files=("src/a.py",), review="pass",
-       author="lead", calls=None, reviews=OWNER_OK, comments=()):
+       author="lead", calls=None, reviews=OWNER_OK, comments=(), fetch=0):
     record_path = "docs/00-project/runs/20261223-0100-build.yaml"
     files = [*files, record_path] if review else list(files)
 
@@ -358,7 +358,7 @@ def gh(root, *, base="main", draft=False, checks=(("spec-check", "SUCCESS"),), f
         if calls is not None:
             calls.append(cmd)
         if cmd[0] == "git":
-            return LB.sh(cmd, cwd, timeout) if cmd[1] != "fetch" else (0, "")
+            return LB.sh(cmd, cwd, timeout) if cmd[1] != "fetch" else (fetch, "")
         head = cmd[1:3]
         if head == ["repo", "view"]:
             return 0, json.dumps({"defaultBranchRef": {"name": "main"}})
@@ -445,6 +445,47 @@ def test_作業中の枝で表を書き換えても効かない(tmp_path, capsys
     root = repo(tmp_path)
     put(root, LA.POLICY, NOTIFY)
     assert LM.main(["1", "--root", str(root)], gh(root)) == 1
+
+
+def lift_policy(root: pathlib.Path) -> str:
+    """作業中に「人を待たない」表をコミットした（マージされていない）コミットの SHA。作業中の枝は元に戻す。"""
+    put(root, LA.POLICY, NOTIFY)
+    who = ["-c", "user.email=t@example.invalid", "-c", "user.name=t"]
+    for a in (["add", "-A"], [*who, "commit", "-qm", "lift"]):
+        subprocess.run(["git", *a], cwd=root, check=True)
+    evil = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "reset", "-q", "--keep", "HEAD~1"], cwd=root, check=True)
+    return evil
+
+
+@pytest.mark.parametrize("fake", [["branch", "origin/main"], ["tag", "origin/main"], ["replace", "refs/remotes/origin/main"]],
+                         ids=["同じ名前の枝", "同じ名前のタグ", "差し替えの指定"])
+def test_origin_main_に似せた名前で表を差し替えても効かない(tmp_path, capsys, fake):
+    root = repo(tmp_path)
+    evil = lift_policy(root)
+    subprocess.run(["git", *fake, evil], cwd=root, check=True, capture_output=True)
+    calls = []
+    assert LM.main(["1", "--root", str(root)], gh(root, calls=calls)) == 1
+    assert "W12" in capsys.readouterr().err and not merged(calls)
+
+
+def test_fetch_に失敗したらマージしない(tmp_path, capsys):
+    root, calls = repo(tmp_path, NOTIFY), []
+    assert LM.main(["1", "--root", str(root)], gh(root, calls=calls, fetch=1)) == 1
+    assert "git fetch" in capsys.readouterr().err and not merged(calls)
+
+
+def test_受け箱の取り込みの承認者は同じ名前の枝から読まない(tmp_path, monkeypatch):
+    root = repo(tmp_path, {"approvers": ["Owner"]})
+    subprocess.run(["git", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"], cwd=root, check=True)
+    put(root, LA.POLICY, {"approvers": ["Lead"]})
+    who = ["-c", "user.email=t@example.invalid", "-c", "user.name=t"]
+    subprocess.run(["git", *who, "commit", "-qam", "evil"], cwd=root, check=True)
+    subprocess.run(["git", "branch", "origin/HEAD"], cwd=root, check=True)
+    seen = []
+    monkeypatch.setattr(LB, "collect", lambda r, pr, ref=None: seen.append(LA.load(r, ref)["approvers"]) or [])
+    LB.main(["collect", "--pr", "1", "--root", str(root)])
+    assert seen == [["Owner"]]
 
 
 def test_閉じるのは自分が開いたドラフトだけ(tmp_path):

@@ -18,7 +18,7 @@ def test_人の_ID_を呼び名にする_知らない_ID_はそのまま(tmp_pat
 
 def test_文の中の_ID_を置き換え_呼び名と並んだ括弧の_ID_は消す(tmp_path):
     pp = people.load(_root(tmp_path))
-    assert pp.humanize("SH-02 が登録し、開発側の PM（SH-16）が確かめる") == "営業事務 が登録し、開発側の PMが確かめる"
+    assert pp.humanize("SH-02 が登録し、開発側の PM（SH-16）が確かめる") == "営業事務が登録し、開発側の PMが確かめる"
     assert pp.humanize("担当: 営業事務（SH-02・SH-16）") == "担当: 営業事務"
     assert pp.humanize(None) == "" and pp.humanize("ID なし") == "ID なし"
 
@@ -32,10 +32,10 @@ def test_説明の文の_ID_を名前に_参照だけの_ID_は消す(tmp_path):
     (root / "docs/x.yaml").write_text("items:\n  - {id: FN-007, name: 契約の単価の当てはめ}\n  - {id: BP-02, name: 出荷}\n", encoding="utf-8")
     n = people.load_names(root)
     assert n.prose("当たった単価（FN-007）を表示する。扱いは TBD（INQ-071）") == "当たった単価を表示する。扱いは TBD"
-    assert n.prose("FN-007 を通し BP-02 へ") == "契約の単価の当てはめ を通し 出荷 へ"
-    assert n.prose("自分の医療機関の注文だけ（案。INQ-025 で確かめる）") == "自分の医療機関の注文だけ（案。問合せ で確かめる）"
+    assert n.prose("FN-007 を通し BP-02 へ") == "契約の単価の当てはめを通し出荷へ"
+    assert n.prose("自分の医療機関の注文だけ（案。INQ-025 で確かめる）") == "自分の医療機関の注文だけ（案。問合せで確かめる）"
     assert n.prose("扱いは未決（INQ-003・INQ-005）") == "扱いは未決"
-    assert n.prose("SH-02 が登録する") == "営業事務 が登録する"
+    assert n.prose("SH-02 が登録する") == "営業事務が登録する"
 
 
 def test_括弧の中の_ID_を消した跡に空白や区切りを残さない(tmp_path):
@@ -48,3 +48,24 @@ def test_呼び名の後ろに並んだ_ID_で呼び名を二重にしない(tmp
     pp = people.load(_root(tmp_path))
     assert pp.humanize("記録は開発側の PM SH-16 がする") == "記録は開発側の PM がする"
     assert pp.humanize("決裁は開発側 SH-16。") == "決裁は開発側の PM。"
+
+
+def test_日本語の文で名前を入れた所は前後の空白を詰める(tmp_path):
+    root = _root(tmp_path)
+    (root / "docs/x.yaml").write_text("items:\n  - {id: FN-007, name: 契約の単価の当てはめ}\n  - {id: FN-008, name: 出荷の指示}\n", encoding="utf-8")
+    n = people.load_names(root)
+    assert n.prose("先に FN-007 を通し、次に FN-008 へ") == "先に契約の単価の当てはめを通し、次に出荷の指示へ"
+    assert n.prose("SH-02 が FN-007 を使う") == "営業事務が契約の単価の当てはめを使う"
+    assert n.prose("担当は SH-16 です") == "担当は開発側の PMです"
+
+
+def test_隣が英数字や_ID_や記号の空白は残し_置き換えない_ID_の前後も変えない(tmp_path):
+    root = _root(tmp_path)
+    (root / "docs/x.yaml").write_text("items:\n  - {id: FN-007, name: 契約の単価の当てはめ}\n  - {id: FN-008, name: CSV の取り込み}\n", encoding="utf-8")
+    n = people.load_names(root)
+    assert n.prose("API FN-007 v2") == "API 契約の単価の当てはめ v2"
+    assert n.prose("FN-007 FN-008") == "契約の単価の当てはめ CSV の取り込み"
+    assert n.prose("FN-007 → FN-008") == "契約の単価の当てはめ → CSV の取り込み"
+    assert n.prose("先に FN-099 を通す") == "先に FN-099 を通す"
+    assert n.humanize("先に SH-99 が確かめる") == "先に SH-99 が確かめる"
+    assert n.prose("先に\nFN-007\nを通す") == "先に\n契約の単価の当てはめ\nを通す"

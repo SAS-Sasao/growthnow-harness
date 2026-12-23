@@ -22,6 +22,28 @@ import yaml
 PEOPLE_FILE = "docs/01-requirements/02-business/stakeholders.yaml"
 SH_ID = re.compile(r"\bSH-\d{2,3}\b")
 # ID の後ろに付く読み手に不要な札（「SH-08・推定」の「推定」は呼び名の後ろの小さな札で出すので、ここでは消さない）
+JP_CHAR = re.compile(r"[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff01-\uff60]")   # 日本語の字（かな・漢字・全角の記号）
+
+
+def put_names(s: str, pattern: re.Pattern, repl) -> str:
+    """pattern に当たる所を repl(m) に置き換える。repl は (置き換えた文字, 名前を差し込んだか) を返す。
+    名前を差し込んだ所は、元の文で隣が日本語の字なら、間の半角の空白を詰める（隣が英数字・他の ID・半角の記号なら残す）。
+    「FN-007 を通す」の空白は ID が英数字だから入れたもので、名前にすると余るため。置き換えない所はそのまま。"""
+    out, last = [], 0
+    for m in pattern.finditer(s):
+        new, named = repl(m)
+        pre, end = s[last:m.start()], m.end()
+        if named:
+            body = pre.rstrip(" ")
+            if body and JP_CHAR.match(body[-1]):
+                pre = body
+            rest = s[end:].lstrip(" ")
+            if rest and JP_CHAR.match(rest[0]):
+                end = len(s) - len(rest)
+        out.append(pre + new)
+        last = end
+    out.append(s[last:])
+    return "".join(out)
 
 
 class People:
@@ -76,14 +98,23 @@ class People:
         out, last = [], 0
         for m in SH_ID.finditer(s):
             name = self.name(m.group(0), short)
-            pre = s[last:m.start()]
+            pre, end = s[last:m.start()], m.end()
             body = pre.rstrip()
-            if name != m.group(0) and body.endswith(name):
-                out.append(body)
-            else:
+            written = name != m.group(0) and body.endswith(name)   # 呼び名は書いてあるので、ID を消すだけ
+            if written:
+                pre = body
+            elif name != m.group(0):
                 k = next((k for k in range(len(name) - 1, 1, -1) if body.endswith(name[:k])), 0)
-                out.append(body[: len(body) - k] + name if k else pre + name)
-            last = m.end()
+                if k:
+                    pre = body[: len(body) - k]
+                if pre.rstrip(" ") and JP_CHAR.match(pre.rstrip(" ")[-1]):
+                    pre = pre.rstrip(" ")
+            # 名前を差し込んだ（または呼び名が日本語で終わる）所は、日本語の字との間の空白を詰める
+            rest = s[end:].lstrip(" ")
+            if name != m.group(0) and rest and JP_CHAR.match(rest[0]) and (not written or JP_CHAR.match(name[-1])):
+                end = len(s) - len(rest)
+            out.append(pre if written else pre + name)
+            last = end
         out.append(s[last:])
         return "".join(out)
 
@@ -182,9 +213,11 @@ class Names(People):
             i = m.group(0)
             if self.is_ref(i):             # 助詞が続く（「INQ-025 で確かめる」）なら種類の言葉に、そうでなければ消す
                 after = s[m.end():m.end() + 3].lstrip()
-                return REF_WORD.get(self.prefix(i), "") if after[:1] in PARTICLES else ""
-            return self.name(i)
-        s = ANY_ID.sub(one, s)
+                word = REF_WORD.get(self.prefix(i), "") if after[:1] in PARTICLES else ""
+                return word, bool(word)
+            name = self.name(i)
+            return name, name != i
+        s = put_names(s, ANY_ID, one)
         s = re.sub(r"(?:" + _SEP + r")+(?=[。、）)\s]|$)", "", s)      # 消した後に残った区切り
         s = re.sub(r"(?<=[（(])(?:" + _SEP + r")+", "", s)
         s = re.sub(r"[・、]\s*(?=[・、])", "", s)

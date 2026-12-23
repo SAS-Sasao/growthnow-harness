@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-8-0-の詳細">0.8.0 の詳細</a></li>
 <li><a href="#s-0-7-2-の詳細">0.7.2 の詳細</a></li>
 <li><a href="#s-0-7-1-の詳細">0.7.1 の詳細</a></li>
 <li><a href="#s-0-7-0-の詳細">0.7.0 の詳細</a></li>
@@ -238,6 +239,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.8.0</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">テーブル名の決まり（命名規則表のテーブル名の部）と、物理名の検査 D11.物理名を足した。設計の承認で止まる（残す理由を書けば通る）（下の「0.8.0 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.2</td>
 <td data-label="日付">2026-12-23</td>
@@ -427,6 +434,37 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-8-0-の詳細">0.8.0 の詳細</h2>
+<p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>論理名（<code class="nw">name</code>）</td>
+<td><div class="cw xl">ヘッダ・明細の形（受注 → 受注ヘッダ／受注明細。0.4.13 の D11.ヘッダのまま）</div></td>
+</tr>
+<tr>
+<td>物理名（<code class="nw">table</code>）</td>
+<td><div class="cw xl">英小文字のスネークケース・単数形。ヘッダは <code class="nw">_header</code>、明細は <code class="nw">_detail</code> でそろえる（<code class="nw">order_header</code>・<code class="nw">order_detail</code>）。略さない・<code class="nw">m_</code> <code class="nw">t_</code> を付けない・DB の予約語 1 語にしない・論理名と 1 対 1</div></td>
+</tr>
+<tr>
+<td>原本</td>
+<td><div class="cw xl"><code>payload/templates/standards/data.yaml</code> の <code class="nw">naming.table</code>（命名規則表の行と、検査が読む略語・予約語の一覧）。論理名の接尾（ヘッダ・明細）が同じ <code class="nw">naming</code> にあるので、別のファイルにしなかった</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">spec_check の D11.物理名（<code class="nw">tools/data_std.py</code>）。決まりに合わない・ヘッダと明細が対でない = 中（<code class="nw">--release spec</code> では、残す理由を書いたものだけ通る）。2 つの表の物理名が同じ（履歴テーブルを含む）= エラー。<code class="nw">table</code> を書いていないエンティティは見ない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: 物理名が複数形などの案件は、設計の承認（<code class="nw">spec_check --release spec</code>）が通らなくなる。物理名を直すか、<code>docs/00-project/check-waivers.yaml</code> に残す理由を書く。試しの案件は 51 のエンティティのうち 49 が当たる（直しは設計の改訂で行う）。</p>
 <h2 id="s-0-7-2-の詳細">0.7.2 の詳細</h2>
 <p>成果物のディレクトリの組み替え（backlog 123・113-2・111・121）の 1 本目である。案件の成果物の置き場所はまだ変えていない。</p>
 <ul>

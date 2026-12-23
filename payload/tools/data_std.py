@@ -13,7 +13,8 @@
   D9  共通カラム: エンティティの属性に共通カラムと同じ列がある（二重になる。警告）・外す列に理由が無い・知らない列を外す（エラー）
   D10 履歴の持ち方: history が無い（警告）・way が 3 つのどれでもない・版の行に適用開始と終了の列が無い・持たないに理由が無い（エラー）
   D11 エンティティの名前: 「の」で繋いだ名前・文の形（エラー。tools/naming.py の案を添える）/ 明細の名前がヘッダの名前 + 「明細」でない・
-      属性の名前が「の」で繋いである（警告）
+      属性の名前が「の」で繋いである（警告）/ D11.物理名: テーブルの物理名（table）が命名規則表（標準の naming.table）に
+      合わない・ヘッダと明細の物理名が対でない（警告）・2 つの表の物理名が同じ（エラー）
   D12 網羅: 概念データモデルの概念のエンティティに論理のエンティティが無い（除外は crud.yaml の concepts_excluded に理由つき）・
       元の概念のエンティティ（concept）が無い・業務の状態（業務要件の states）を持つエンティティが無いか、状態の列の値が業務の状態の並びを覆わない（警告）
   D13 正規化: 番号だけ違う繰り返しの列（第 1 正規形。明細に分ける）・外部キーで引けるマスタの属性の写し（第 3 正規形。
@@ -167,6 +168,124 @@ def _detail_parent(e: dict, by_id: dict) -> dict | None:
     return None
 
 
+# ---------------------------------------------------------------- テーブルの物理名（D11.物理名）
+def _singular(word: str, rule: dict) -> str:
+    """複数形に見える英単語の単数形。単数形ならそのまま返す。"""
+    if not word.endswith("s") or word.endswith("ss") or word in (rule.get("singular_words") or []):
+        return word
+    if word.endswith("ies") and len(word) > 4:
+        return word[:-3] + "y"
+    for tail in ("sses", "uses", "xes", "ches", "shes"):   # addresses・statuses・boxes・batches
+        if word.endswith(tail) and (tail != "uses" or word[:-2] in (rule.get("singular_words") or [])):
+            return word[:-2]
+    return word[:-1]
+
+
+def _table_name_advice(table: str, want: str, rule: dict) -> tuple[list[str], str]:
+    """物理名の決まりに合わない理由と、直した名前の案。want はこの表に要る接尾（_header・_detail・無しは空）。"""
+    why: list[str] = []
+    suffixes = [_s(rule.get("header_suffix") or "_header"), _s(rule.get("detail_suffix") or "_detail")]
+    if not re.fullmatch(_s(rule.get("pattern")), table):
+        why.append("英小文字・数字を _ で区切った形（スネークケース）でない")
+    flat = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", table)        # orderHeader → order_Header
+    words = [w for w in re.split(r"[^a-z0-9]+", flat.lower()) if w]
+    if not words or not flat.isascii():                          # 日本語などは案を作れない
+        return why, ""
+    tail = next((x for x in suffixes if len(words) > 1 and words[-1] == x.lstrip("_")), "")
+    stem = words[:-1] if tail else list(words)
+    if want and tail != want:
+        why.append(f"{'明細を持つ表' if want == suffixes[0] else '明細の表'}は末尾を {want} にする")
+    elif tail and not want:
+        why.append(f"論理名がヘッダでも明細でもない表に {tail} を付けない")
+    if want and tail != want and len(stem) > 1 and stem[-1] in (rule.get("detail_synonyms") or []):
+        stem = stem[:-1]
+    if len(stem) > 1 and stem[0] in (rule.get("type_prefixes") or []):
+        why.append(f"表の種類の接頭辞 {stem[0]}_ を付けない")
+        stem = stem[1:]
+    abbr = rule.get("abbreviations") or {}
+    short = [w for w in stem if w in abbr]
+    if short:
+        why.append("英単語は略さない（" + "・".join(f"{w} → {abbr[w]}" if abbr[w] else f"{w} は付けない" for w in short) + "）")
+        stem = [abbr.get(w, w) for w in stem if abbr.get(w, w)]
+    if stem and _singular(stem[-1], rule) != stem[-1]:
+        why.append(f"単数形でない（{stem[-1]} → {_singular(stem[-1], rule)}）")
+        stem[-1] = _singular(stem[-1], rule)
+    name = "_".join(stem) + want if stem else ""
+    if table in (rule.get("reserved_words") or []) or name in (rule.get("reserved_words") or []):
+        why.append("DB の予約語なので業務の語を足す")
+        if name in (rule.get("reserved_words") or []):
+            name = ""                                            # 足す語は決められないので案を出さない
+    return why, name if name != table else ""
+
+
+def _check_table_names(out, ents: dict, headers: dict, std: dict) -> None:
+    """D11.物理名: 論理名と 1 対 1 の物理名か。table の無いエンティティ（基本設計の段）は見ない。"""
+    nm_rule = std.get("naming") or {}
+    rule = nm_rule.get("table") or {}
+    if not rule:
+        return
+    detail = _s(nm_rule.get("detail_suffix") or "明細")
+    header = _s(nm_rule.get("header_suffix") or "ヘッダ")
+    h_suf, d_suf = _s(rule.get("header_suffix") or "_header"), _s(rule.get("detail_suffix") or "_detail")
+    found: dict[str, tuple[list[str], str]] = {}
+    pairs: dict[str, str] = {}   # 明細の ID → ヘッダの ID（論理名が「ヘッダの呼び名 + 明細」のもの）
+    for eid, e in ents.items():
+        nm = _s(e.get("name"))
+        # 明細の接尾は論理名に合わせる（主キーの形だけで明細と決めると、版の行のマスタや受付記録まで _detail を求める。
+        # 論理名の直しは D11 が言う）。ヘッダは明細を持つかで決める（論理名を直す前でも _header）
+        if nm.endswith(detail):
+            want = d_suf
+            parent = _detail_parent(e, ents)
+            refs = [parent] if parent is not None else [ents.get(_s(a.get("fk")).split(".")[0]) for a in attrs(e) if a.get("fk")]
+            for p in refs:
+                if p is not None and p is not e and _norm(base_name(p.get("name"), header)) + detail == _norm(nm):
+                    pairs[eid] = next(k for k, v in ents.items() if v is p)
+                    break
+        elif eid in headers or (nm.endswith(header) and _has_child(eid, ents)):
+            want = h_suf
+        elif _s(e.get("table")).endswith(d_suf) and _detail_parent(e, ents) is not None:
+            want = d_suf                                 # 「受注行」の order_detail。直すのは論理名（D11 が言う）
+        else:
+            want = ""
+        if _s(e.get("table")):
+            found[eid] = _table_name_advice(_s(e.get("table")), want, rule)
+    # ヘッダと明細の対: 接尾の前をそろえる
+    for did, pid in pairs.items():
+        if did not in found or pid not in found:
+            continue
+        why, want_name = found[did]
+        ptable = _s(ents[pid].get("table"))
+        pname = found[pid][1] or ptable
+        if not pname.endswith(h_suf):
+            continue
+        pair = pname[: -len(h_suf)] + d_suf
+        if _s(ents[did].get("table")) == pair:
+            continue
+        if ptable.endswith(h_suf) and _s(ents[did].get("table")).endswith(d_suf):
+            why = why + [f"ヘッダ（{pid}。{ptable}）と対の名前でない"]
+        if why:
+            found[did] = (why, pair)
+    # 重なり（履歴テーブルの名前も含む）
+    used: dict[str, str] = {}
+    for eid, e in ents.items():
+        h = history_table(e, std)
+        if h:
+            used.setdefault(h["table"], f"{eid} の履歴テーブル")
+    for eid, e in ents.items():
+        table = _s(e.get("table"))
+        if not table:
+            continue
+        where = e.get("_file") or eid
+        head = f"{eid}（{_s(e.get('name'))}）の物理名「{table}」"
+        if table in used:
+            out.err("D11.物理名", where, f"{head}は {used[table]} と同じ。論理名 1 つに物理名 1 つにする（DDL が作れない）")
+        used.setdefault(table, eid)
+        why, cand = found[eid]
+        if why:
+            out.warn("D11.物理名", where, f"{head}は命名の決まりに合わない: {'。'.join(why)}" + (f"（案: {cand}）" if cand else "")
+                                          + "。決まりは templates/standards/data.yaml の naming.table")
+
+
 def check(repo, rep, release: str | None = None, std: dict | None = None) -> None:
     """spec_check の D9〜D15・D25。repo は spec_check.Repo（entities・r()・rp()・d()・dp()）。"""
     ents = repo.entities
@@ -310,6 +429,7 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
         if isinstance(lim, dict) and len(at) < int(lim.get("value") or 0):
             out.warn("D15", where, f"{eid}（{nm}。{kind}）の属性が {len(at)} 個（共通カラムを除く）で、目安の {lim.get('value')} 個より少ない"
                                    f"（目安の根拠: {_s(lim.get('basis'))}）。要件の機能・業務の状態・帳票の項目から足りない属性を確かめる")
+    _check_table_names(out, ents, headers, std)
     # D14 孤立
     if len(ents) > 1:
         for eid, e in ents.items():

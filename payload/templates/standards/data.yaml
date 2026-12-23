@@ -49,6 +49,30 @@ kinds: [マスタ, トランザクション, コード]
 naming:
   detail_suffix: 明細
   header_suffix: ヘッダ
+  # 命名規則表（テーブル名の部。オーナー決定 2026-12-23。backlog 134 のうちテーブル名だけを先に入れた）。
+  # rules が人の読む表、ほかの項目が検査（tools/data_std.py。spec_check の D11.物理名）の読む値。
+  # エンティティの name が論理名、table が物理名。table を書いていないエンティティ（基本設計の段）は見ない。
+  table:
+    pattern: "[a-z][a-z0-9]*(_[a-z0-9]+)*"   # 全体がこの形
+    header_suffix: _header
+    detail_suffix: _detail
+    rules:
+      - {item: 論理名, rule: "業務の用語の複合名詞。「の」で繋がない。明細を持つ表は「〜ヘッダ」、明細は「〜明細」。明細の無い表に「ヘッダ」を付けない", example: "受注 → 受注ヘッダ／受注明細。契約単価（明細が無いのでそのまま）"}
+      - {item: 文字種, rule: "半角の英小文字・数字・_ だけ。英字で始める。大文字・ハイフン・空白・日本語を使わない", example: "order_header（OrderHeader・order-header は使わない）"}
+      - {item: 区切り, rule: "語の区切りは _ 1 つ（スネークケース）。先頭・末尾の _ と __ を使わない", example: "shipping_instruction_header"}
+      - {item: 単数, rule: "英単語は単数形。表は複数の行を持つが、名前は 1 行が表すものにする", example: "product（products は使わない）。status・address のように単数が s で終わる語はそのまま"}
+      - {item: ヘッダと明細, rule: "論理名の「ヘッダ」は _header、「明細」は _detail。対になる 2 つは接尾の前をそろえる。lines・items・rows で明細を表さない", example: "受注ヘッダ = order_header・受注明細 = order_detail、請求ヘッダ = invoice_header・請求明細 = invoice_detail"}
+      - {item: 略語, rule: "英単語は略さず綴る。表の種類を表す接頭辞・接尾辞（m_・t_・tbl・mst）を付けない", example: "customer・product・quantity（cust・prod・qty は使わない）"}
+      - {item: 予約語, rule: "DB（PostgreSQL）の予約語 1 語だけの名前にしない。業務の語を足す。ヘッダ・明細の接尾が付けば予約語でなくなる", example: "受注ヘッダ = order_header、利用者 = app_user（order・user は使わない）"}
+      - {item: 論理名との対応, rule: "論理名 1 つに物理名 1 つ。論理名を業務の語に分け、同じ業務の語にはいつも同じ英単語を当て、英語の語順（修飾する語が前、主の語が後ろ）に並べる。違う業務の語に同じ英単語を当てない。用語集の語の英語を決めたらそれに寄せる。同じ物理名を 2 つの表に使わない（履歴テーブル {table}_history を含む）", example: "出荷指示ヘッダ = shipping_instruction_header、出荷実績ヘッダ = shipment_header"}
+    # 検査が止める略語（値は綴った形。空は「付けない」）
+    abbreviations: {hdr: header, dtl: detail, det: detail, mst: "", tbl: "", cust: customer, prod: product, qty: quantity, amt: amount, trn: transaction, txn: transaction}
+    type_prefixes: [m, t]                        # 先頭の m_・t_
+    detail_synonyms: [line, lines, details]      # 明細の表で _detail の代わりに使われがちな語（案を作るときに置き換える）
+    # 単数形でも s で終わる語（ほかに ss で終わる語は単数とみなす）
+    singular_words: [status, bonus, bus, campus, analysis, basis, axis, news, series, sales]
+    # PostgreSQL 17 の予約語（公式の付録「SQL Key Words」の reserved と reserved〈関数名・型名には使える〉の 101 語）
+    reserved_words: [all, analyse, analyze, and, any, array, as, asc, asymmetric, authorization, binary, both, case, cast, check, collate, collation, column, concurrently, constraint, create, cross, current_catalog, current_date, current_role, current_schema, current_time, current_timestamp, current_user, default, deferrable, desc, distinct, do, else, end, except, "false", fetch, for, foreign, freeze, from, full, grant, group, having, ilike, in, initially, inner, intersect, into, is, isnull, join, lateral, leading, left, like, limit, localtime, localtimestamp, natural, not, notnull, "null", offset, "on", only, or, order, outer, overlaps, placing, primary, references, returning, right, select, session_user, similar, some, symmetric, system_user, table, tablesample, then, to, trailing, "true", union, unique, user, using, variadic, verbose, when, where, window, with]
 
 # 規模の目安（D15。警告だけ）。根拠の無い数字は「仮」と書く。
 size:

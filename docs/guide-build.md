@@ -59,7 +59,7 @@
 
 <div class="auto" markdown="1">
 
-環境の用意（`env-engineer`：Dockerfile・`compose.yaml`）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる。
+環境の用意（`env-engineer`：Dockerfile・`compose.yaml`）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。確定の前に、テストが落ちた理由を `tools/red_check.py` で分け、テストの誤り・未確認（足りない名前が設計と合いきらないもの）・実装の前から通るテストが無いことを確かめる。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる。
 
 </div>
 

@@ -530,7 +530,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">171</td>
 <td data-label="内容"><div class="cw xl">実装チームに superpowers（Claude Code のプラグイン）の思想と実行論を取り入れる。BDD と同居させる</div></td>
-<td data-label="状態"><div class="cw xl">一部済（0.7.12 で期待値の守りの穴を塞いだ。赤の確かめの道具と、担当と Skill の文の追加は未着手。優先度 高。2026-12-23 オーナー依頼。下の 171 の節）</div></td>
+<td data-label="状態"><div class="cw xl">一部済（0.7.12 で期待値の守りの穴を塞いだ。0.7.14 で赤の確かめの道具 <code class="nw">tools/red_check.py</code> を足した。残りの担当と Skill の文の追加は未着手。優先度 高。2026-12-23 オーナー依頼。下の 171 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">172</td>
@@ -1324,32 +1324,32 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="見出し">赤の質</td>
 <td data-label="superpowers の考え"><div class="cw">正しい理由で落ちるのを見る（エラーでなく失敗・未実装のため）</div></td>
-<td data-label="汎用版の今"><div class="cw">test-writer は「実装の無い所で落ちる」まで。落ちた理由は分けない</div></td>
+<td data-label="汎用版の今"><div class="cw xl">済み（0.7.14。<code class="nw">tools/red_check.py</code> が理由を分ける）。残り: 許しの一覧 <code class="nw">red_allow</code> を実行の記録の形（<code class="nw">lead/references/qa.md</code>）に載せる。統括が実行の記録を <code class="nw">--allow</code> に渡して自分で走らせる決まりにする。設計に例外のクラスが無いと、例外の型を正しく指すテストは未確認になり、<code class="nw">pytest.raises(Exception)</code> に弱めると未確認が消える（期待が弱くなる。今は test-writer の文の決まりだけ。<code class="nw">red_check</code> が <code class="nw">pytest.raises(Exception)</code> をテストの誤りにすれば仕組みで止まる）</div></td>
 </tr>
 <tr>
 <td data-label="見出し">1 件ずつ緑と最小の実装</td>
 <td data-label="superpowers の考え"><div class="cw">1 本ずつ通し、毎回テスト全体を回す。頼まれていないものを作らない</div></td>
-<td data-label="汎用版の今"><div class="cw">まとめて通す。作りすぎの決まりとレビューの観点が無い</div></td>
+<td data-label="汎用版の今"><div class="cw xl">まとめて通す。作りすぎの決まりとレビューの観点が無い</div></td>
 </tr>
 <tr>
 <td data-label="見出し">原因を調べてから直す</td>
 <td data-label="superpowers の考え"><div class="cw">仮説を立てて最小の変更で試す。3 回直して駄目なら作りを疑う</div></td>
-<td data-label="汎用版の今"><div class="cw">3 回でモデルを上げる・5 周で人を呼ぶ。原因の調べの手順は無い</div></td>
+<td data-label="汎用版の今"><div class="cw xl">3 回でモデルを上げる・5 周で人を呼ぶ。原因の調べの手順は無い</div></td>
 </tr>
 <tr>
 <td data-label="見出し">統括が自分で確かめる</td>
 <td data-label="superpowers の考え"><div class="cw">担当の「済んだ」は差分と今回の実行で確かめる</div></td>
-<td data-label="汎用版の今"><div class="cw">担当の返答の書き方はあるが、統括が確かめ直す決まりは無い</div></td>
+<td data-label="汎用版の今"><div class="cw xl">担当の返答の書き方はあるが、統括が確かめ直す決まりは無い</div></td>
 </tr>
 <tr>
 <td data-label="見出し">計画の粒度</td>
 <td data-label="superpowers の考え"><div class="cw">タスクごとにファイル・確かめのコマンド・期待する出力。テストが当たらない入力も挙げる</div></td>
-<td data-label="汎用版の今"><div class="cw">PR の本文に対象のシナリオと UT の表</div></td>
+<td data-label="汎用版の今"><div class="cw xl">PR の本文に対象のシナリオと UT の表</div></td>
 </tr>
 <tr>
 <td data-label="見出し">指摘の受け方</td>
 <td data-label="superpowers の考え"><div class="cw">指摘は検証してから直し、誤りは根拠で返す。黙って捨てない</div></td>
-<td data-label="汎用版の今"><div class="cw">「指摘があれば実装へ戻る」だけ</div></td>
+<td data-label="汎用版の今"><div class="cw xl">「指摘があれば実装へ戻る」だけ</div></td>
 </tr>
 </tbody>
 </table>

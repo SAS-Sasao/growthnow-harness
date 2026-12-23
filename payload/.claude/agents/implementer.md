@@ -24,6 +24,8 @@ color: green
 - テストを通すために期待値をコードに埋め込まない（固定の値を返さない）
 - 通らないテストがテストの誤りに見えても直さず、理由を返す
 - 画面を作るときは Skill `frontend-design` の指針と `.claude/rules/ui.md` に従う。画面の項目と動きは `specs/design/{業務}/screens/` が原本
+- **画面は共通部品で組む**（`docs/02-design/02-screens/ui-parts.yaml` の型と部品）。`src/web/shared/` が無い・部品が足りないときは、画面の中で作らず、先に共有の部品（と見本の画面 `src/web/shared/catalog`）に足す。型そのものが足りない・決め事と合わないときは、止めて理由を返す（型を直すのは設計の担当）
+- 共通のメッセージの文言は共有の表から引き、画面に書き写さない。社内向けと社外向けは互いに読み込まない
 - 言語・フレームワークは確定した技術スタック（`docs/02-design/00-architecture/tech-stack.yaml`）に従い、`compose.yaml` の環境で動かす
 
 ## しないこと

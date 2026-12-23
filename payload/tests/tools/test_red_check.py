@@ -267,7 +267,7 @@ def test_通ってしまうものは_通る_に分け_internal_は対象にし�
               STEP + "通ってしまう"):
         assert k[t] == "通る"
     assert not [t for t in k if "internal" in t]
-    assert res["counts"] == {"未実装": 9, "テストの誤り": 12, "通る": 3, "許した": 0}
+    assert res["counts"] == {"未実装": 9, "テストの誤り": 12, "未確認": 0, "通る": 3, "許した": 0}
 
 
 def test_表にも出る(big):
@@ -275,7 +275,7 @@ def test_表にも出る(big):
     p = subprocess.run([sys.executable, str(TOOL), "--root", str(root)], capture_output=True, text=True)
     assert p.returncode == 1
     assert "| 分け | テスト | 理由 |" in p.stdout
-    assert "未実装 9・テストの誤り 12・通る 3" in p.stdout
+    assert "未実装 9・テストの誤り 12・未確認 0・通る 3" in p.stdout
 
 
 # ---------------------------------------------------------------- 最初の失敗より後ろの誤り
@@ -348,6 +348,139 @@ def test_引数が合わない_TypeError_は_誤りのまま_確かめ方を示�
     t = "tests/unit/test_a.py::test_UT_002_引数が増えた"
     assert code == 1 and kinds(res)[t] == "テストの誤り"
     assert "inspect.signature" in reason(res, t)
+
+
+# ---------------------------------------------------------------- 設計の名前に合わないものは、未実装に入れない
+APP = {"src/app/__init__.py": "", "src/app/order.py": """
+    def register_order(a, b):
+        raise NotImplementedError
+"""}
+UNSURE = [
+    pytest.param(APP, "from app import order\n    order.order_register(1, 2)", "order_register", id="語順の入れ替えを属性で"),
+    pytest.param(APP, "from app.order import order_register", "order_register", id="設計に無い関数名を_from_import"),
+    pytest.param(APP, "from app.kredit_rules import check_credit", "kredit_rules", id="設計に無いモジュール名"),
+    pytest.param({**APP, "src/app/credit.py": "class CreditLimit:\n    pass\n"},
+                 "from app.credit import CreditLimit\n    CreditLimit().remain_amount()", "remain_amount", id="設計に無いメソッド名"),
+    pytest.param({}, "from myapp.credit import check_credit", "myapp", id="src_が空で知らないパッケージ名"),
+    pytest.param({}, "from app.credti import check_credit", "credti", id="src_が空でモジュール名の打ち間違い"),
+]
+
+
+@pytest.mark.parametrize("src, body, name", UNSURE)
+def test_設計の名前に合わないものは_未確認_で_終了コードは_0_でない(tmp_path, src, body, name):
+    root = make(tmp_path, {**src, "tests/unit/test_a.py": f"def test_UT_001():\n    {body}\n"})
+    code, res = run(root)
+    t = "tests/unit/test_a.py::test_UT_001"
+    assert (code, kinds(res)[t]) == (1, "未確認"), reason(res, t)
+    assert name in reason(res, t)
+
+
+def test_未確認は_理由を書いた許しで通せて_表にも数える(tmp_path):
+    root = make(tmp_path, {**APP, "tests/unit/test_a.py": "def test_UT_001():\n    from app.order import order_register\n"})
+    p = subprocess.run([sys.executable, str(TOOL), "--root", str(root)], capture_output=True, text=True)
+    assert p.returncode == 1 and "未確認 1" in p.stdout
+    allow = root / "allow.yaml"
+    allow.write_text("red_allow:\n  - {test: 'tests/unit/test_a.py::test_UT_001', reason: 仕様の外の補助の関数}\n", encoding="utf-8")
+    code, res = run(root, "--allow", str(allow))
+    assert code == 0 and res["counts"]["許した"] == 1
+
+
+def test_設計の層_クラス_点つきの_target_と_パッケージ名の指定は_未実装(tmp_path):
+    root = make(tmp_path, {
+        "pyproject.toml": PYPROJECT + """
+    [tool.red_check]
+    package = "shop"
+""",
+        "specs/unit/main/order.yaml": "items:\n  - {id: UT-003, target: {module: MD-02, function: Order.confirm}}\n",
+        "tests/unit/test_a.py": """
+            def test_UT_003_層の下():
+                from shop.domain.order import Order
+
+            def test_UT_003_クラスの名前のファイル():
+                from shop.credit.credit_limit import CreditLimit
+
+            def test_UT_003_点つきの_target_のメソッド():
+                class Fake:
+                    pass
+                Fake.confirm()
+        """,
+    })
+    code, res = run(root)
+    assert code == 0 and res["counts"]["未実装"] == 3, res
+
+
+def test_src_の中の_NameError_と_assert_False_は_未実装(tmp_path):
+    root = make(tmp_path, {
+        "src/app/__init__.py": "",
+        "src/app/credit.py": """
+            def check_credit(a):
+                return _calc(a)
+
+            def apply_price():
+                assert False
+        """,
+        "tests/unit/test_a.py": """
+            def test_UT_001_NameError():
+                from app.credit import check_credit
+                check_credit(1)
+
+            def test_UT_001_assert():
+                from app.credit import apply_price
+                apply_price()
+        """,
+    })
+    code, res = run(root)
+    assert code == 0 and res["counts"]["未実装"] == 2, res
+
+
+def test_conftest_が外したテストは_消さずに_誤りにする(tmp_path):
+    root = make(tmp_path, {
+        "tests/unit/conftest.py": """
+            def pytest_collection_modifyitems(config, items):
+                gone = [i for i in items if "UT_002" in i.nodeid]
+                config.hook.pytest_deselected(items=gone)
+                items[:] = [i for i in items if i not in gone]
+        """,
+        "tests/unit/test_a.py": """
+            def test_UT_001_red():
+                from app.credit import check_credit
+
+            def test_UT_002_green():
+                pass
+        """,
+    })
+    code, res = run(root)
+    t = "tests/unit/test_a.py::test_UT_002_green"
+    assert code == 1 and kinds(res)[t] == "テストの誤り"
+    assert "外された" in reason(res, t)
+    code, res = run(root, "-k", "UT_00")     # -k で絞っても、-k に当たるのに外されたものは残す
+    assert code == 1 and kinds(res)[t] == "テストの誤り"
+    code, res = run(root, "-k", "UT_001")    # -k に当たらないものは対象の外
+    assert code == 0 and t not in kinds(res)
+
+
+def test_時間切れは_止まっていたテストを出す(tmp_path):
+    root = make(tmp_path, {
+        "tests/unit/test_a.py": """
+            import time
+
+            def test_UT_001_止まる():
+                time.sleep(60)
+        """,
+    })
+    p = subprocess.run([sys.executable, str(TOOL), "--root", str(root), "--timeout", "8"], capture_output=True, text=True)
+    assert p.returncode == 2
+    assert "test_UT_001_止まる" in p.stderr
+
+
+def test_収集のエラーの理由に_絶対パスを残さない(tmp_path):
+    root = make(tmp_path, {
+        "tests/steps/test_a.py": "from pytest_bdd import scenarios\nscenarios('nothing.feature')\n",
+    })
+    code, res = run(root)
+    assert code == 1
+    assert "nothing.feature" in reason(res, "tests/steps/test_a.py")
+    assert str(tmp_path) not in json.dumps(res, ensure_ascii=False)
 
 
 # ---------------------------------------------------------------- 許す一覧・対象の指定・終了コード

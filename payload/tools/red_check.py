@@ -7,13 +7,17 @@
   uv run python tools/red_check.py <対象> --json
 
 分け:
-- 未実装        対象のモジュール・関数が無い・NotImplementedError（src/ の中で）・期待の値と違う・対象のコードが例外を上げた
+- 未実装        足りないモジュール・関数・メソッドの名前が設計（modules.yaml の名前とクラス・単体テスト仕様の target.function）と合う・
+                NotImplementedError（src/ の中で）・期待の値と違う・対象のコード（src/）が例外を上げた
 - テストの誤り  NameError・打ち間違い・ステップ定義の抜け・fixture や構文の誤り・skip・xfail・収集のエラー・
-                テストの側の例外・足りない名前が設計の名前と照らせない
+                集めた後に外された・テストの側の例外・足りない名前が設計と何も合わない
+- 未確認        足りない名前の一部だけが設計と合う（設計に無い関数名・メソッド名・モジュール名・パッケージ名）。人が確かめる
 - 通る          実装の前から通る（何も確かめていない疑い）
 
-許す一覧（--allow の YAML の red_allow: [{test, reason}]）で許せるのは「通る」だけで、reason が空の行は数えない。
-終了コード: 0 = テストの誤り 0・許していない「通る」0・対象 1 件以上 / 1 = それ以外 / 2 = 走らせられない。
+import のパッケージ名（一番上の名前）は src/ にあるもの。src/ がまだ空なら app
+（別の名前は pyproject.toml の [tool.red_check] package）。
+許す一覧（--allow の YAML の red_allow: [{test, reason}]）で許せるのは「通る」と「未確認」で、reason が空の行は数えない。
+終了コード: 0 = テストの誤り 0・許していない「通る」「未確認」0・対象 1 件以上 / 1 = それ以外 / 2 = 走らせられない。
 分けは例外の種類と名前からの推定なので、合わないと思ったら出力の理由を読んで人が判断する。
 シナリオの手順の定義の抜けは全部の手順で見るが、ほかの誤りは最初の失敗より後ろのものが見えない（実装の段で出る）。
 """
@@ -29,17 +33,25 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 DIRS = ("tests/unit", "tests/steps")
 INTERNAL = "tests/unit/internal"
 TIMEOUT = 360
-MISSING, BROKEN, GREEN, ALLOWED = "未実装", "テストの誤り", "通る", "許した"
+PACKAGE = "app"
+MISSING, BROKEN, UNSURE, GREEN, ALLOWED = "未実装", "テストの誤り", "未確認", "通る", "許した"
 
 
 # ---------------------------------------------------------------- pytest の中で動く部分（-p red_check）
 _DATA: dict = {"tests": {}, "collect": [], "collected": []}
+_CWD = os.getcwd() + os.sep      # pytest は案件の根で起きる。テストが chdir しても変わらないように先に持つ
+
+
+def _short(text: str) -> str:
+    """案件の根の絶対パスを消してから切る（表は PR や実行の記録に貼る）。"""
+    return text.replace(_CWD, "")[:300]
 
 
 def _attr_origin(obj) -> str | None:
@@ -56,7 +68,7 @@ def _facts(exc: BaseException) -> dict:
         frames.append([tb.tb_frame.f_code.co_filename, tb.tb_lineno])
         tb = tb.tb_next
     is_attr = isinstance(exc, AttributeError)
-    return {"type": type(exc).__name__, "mro": [c.__name__ for c in type(exc).__mro__], "msg": str(exc)[:300],
+    return {"type": type(exc).__name__, "mro": [c.__name__ for c in type(exc).__mro__], "msg": _short(str(exc)),
             "name": getattr(exc, "name", None) if isinstance(exc, (ImportError, AttributeError, NameError)) else None,
             "name_from": getattr(exc, "name_from", None), "argname": getattr(exc, "argname", None),
             "origin": _attr_origin(getattr(exc, "obj", None)) if is_attr else None,
@@ -68,9 +80,28 @@ def pytest_itemcollected(item):
     _DATA["tests"][item.nodeid] = {"outcome": None}
 
 
+def _outside_k(item) -> bool:
+    """-k に当たらないテストか（pytest の -k と同じ当て方。版は pyproject.toml で固定している）。"""
+    kexpr = item.config.option.keyword.lstrip()
+    if not kexpr:
+        return False
+    from _pytest.mark import KeywordMatcher
+    from _pytest.mark.expression import Expression
+    return not Expression.compile(kexpr).evaluate(KeywordMatcher.from_item(item))
+
+
 def pytest_deselected(items):
     for i in items:
-        _DATA["tests"].pop(i.nodeid, None)
+        if _outside_k(i):                     # -k で絞った分は対象にしない
+            _DATA["tests"].pop(i.nodeid, None)
+        elif i.nodeid in _DATA["tests"]:      # それ以外で外された分は、黙って消さない
+            _DATA["tests"][i.nodeid]["deselected"] = True
+
+
+def pytest_runtest_logstart(nodeid):
+    path = os.environ.get("RED_CHECK_REPORT")
+    if path:                                  # 時間切れのときに、止まっていたテストを言えるようにする
+        pathlib.Path(path + ".now").write_text(nodeid, encoding="utf-8")
 
 
 def pytest_collection_finish(session):
@@ -95,7 +126,7 @@ def pytest_collectreport(report):
         text = str(report.longrepr)
         lines = [x[1:].strip() for x in text.splitlines() if x.startswith("E ")] or text.strip().splitlines()[-1:]
         lines = [x for x in lines if x.strip("^ ~")]
-        _DATA["collect"].append([report.nodeid, "ファイルごと skip" if report.skipped else " / ".join(lines[-2:])[:300]])
+        _DATA["collect"].append([report.nodeid, "ファイルごと skip" if report.skipped else _short(" / ".join(lines[-2:]))])
 
 
 def pytest_runtest_makereport(item, call):
@@ -124,16 +155,17 @@ def pytest_sessionfinish(session):
 
 # ---------------------------------------------------------------- 分ける
 def targets(root: pathlib.Path) -> dict[str, set[str]]:
-    """対象の側の名前: 設計のモジュール構成・単体テスト仕様の target・src/ の下。"""
-    design: set[str] = set()
-    functions: set[str] = set()
+    """対象の側の名前。symbols = 足りないと言える名前、paths = import の道筋に出てよい名前、tops = パッケージ名。"""
+    modules, classes, functions, layers = set(), set(), set(), set()
     try:
         import spec_check
         repo = spec_check.Repo(root, spec_check.Report())
         for m in (repo.design.get("modules.yaml") or {}).get("items") or []:
-            design.add(str(m.get("name") or ""))
-            design.update(str(c.get("name") or "") for c in m.get("classes") or [] if isinstance(c, dict))
-        functions.update(str((u.get("target") or {}).get("function") or "") for _, u in repo.units)
+            modules.add(str(m.get("name") or ""))
+            layers.add(str(m.get("layer") or ""))
+            classes.update(str(c.get("name") or "") for c in m.get("classes") or [] if isinstance(c, dict))
+        for _, u in repo.units:      # target.function は「クラス.メソッド」の形もある
+            functions.update(str((u.get("target") or {}).get("function") or "").split("."))
     except Exception as e:  # 原本が読めなくても src/ の名前だけで分ける
         print(f"red_check: 設計の名前を読めない（{e}）", file=sys.stderr)
     src, top = set(), set()
@@ -143,7 +175,12 @@ def targets(root: pathlib.Path) -> dict[str, set[str]]:
             src.add(p.stem)
             if p.parent == base:
                 top.add(p.stem)
-    return {"design": design - {""}, "functions": functions - {""}, "src": src - {"__init__"}, "top": top}
+    conf, package = root / "pyproject.toml", PACKAGE
+    if conf.is_file():
+        package = tomllib.loads(conf.read_text(encoding="utf-8")).get("tool", {}).get("red_check", {}).get("package") or PACKAGE
+    snake = {re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", c).lower() for c in classes}     # CreditCheck → credit_check.py
+    return {"symbols": (modules | classes | functions) - {""}, "paths": (modules | layers | snake | src) - {"", "__init__"},
+            "tops": (top - {"__init__"}) or {package}}
 
 
 def rel_of(root: pathlib.Path, path: str | None) -> str | None:
@@ -179,22 +216,27 @@ def typo_of(names: set[str], known: set[str]) -> tuple[str, str] | None:
 
 
 def classify_import(root, exc, frame, tg) -> tuple[str, str]:
-    wanted = set((exc["name"] or "").split(".")) | {exc["name_from"] or ""}
-    tops = {(exc["name"] or "").split(".")[0]}
+    """足りないモジュール・名前が、設計と src/ の名前に全部合えば未実装。一部だけなら未確認。"""
     stmt = node_at(root / frame[0], frame[1], (ast.Import, ast.ImportFrom)) if frame else None
     if isinstance(stmt, ast.ImportFrom) and not stmt.level:
-        wanted |= set((stmt.module or "").split(".")) | {a.name for a in stmt.names}
+        path, names = (stmt.module or "").split("."), {a.name for a in stmt.names} - {"*"}
     elif isinstance(stmt, ast.Import):
-        for a in stmt.names:
-            wanted |= set(a.name.split("."))
-    wanted -= {"", "*"}
-    known = tg["design"] | tg["functions"] | tg["src"]
-    typo = typo_of(wanted, known)
+        dotted = [a.name for a in stmt.names]
+        path = next((d for d in dotted if (d + ".").startswith((exc["name"] or "") + ".")), dotted[0]).split(".")
+        names = set()
+    else:
+        path, names = (exc["name"] or "").split("."), {exc["name_from"]} - {None}
+    known = tg["symbols"] | tg["paths"] | tg["tops"]
+    typo = typo_of(set(path) | names, known)
     if typo:
         return BROKEN, f"{typo[0]} は {typo[1]} の打ち間違いの疑い"
     what = exc["name_from"] or exc["name"]
-    if tops & tg["top"] or wanted & (tg["design"] | tg["functions"]):
+    top, below = path[0], set(path[1:])
+    odd = sorted(({top} - tg["tops"]) | (below - tg["paths"]) | (names - tg["symbols"] - tg["paths"]))
+    if not odd and (below or names):
         return MISSING, f"まだ無い: {what}（{exc['type']}）"
+    if top in tg["tops"] or (below | names) & (tg["symbols"] | tg["paths"]):
+        return UNSURE, f"まだ無い {what} のうち {', '.join(odd) or top} が設計の名前に合わない（打ち間違いか、設計に無い呼び方）"
     return BROKEN, f"足りない名前 {what} が設計の名前と照らせない（打ち間違い・依存の入れ忘れ・設計との食い違い）: {exc['msg']}"
 
 
@@ -212,23 +254,25 @@ def classify_failure(root: pathlib.Path, exc: dict, when: str, tg: dict) -> tupl
         return BROKEN, f"後始末（teardown）で {kind}: {msg}"
     if "ImportError" in mro:
         return classify_import(root, exc, frame, tg)
-    if "NameError" in mro:
+    if "NameError" in mro and not in_src:
         return BROKEN, f"NameError（打ち間違いか import の抜け）: {msg}（{where}）"
     if "SyntaxError" in mro:
         return BROKEN, f"SyntaxError: {msg}"
     if "AttributeError" in mro:
         name = exc["name"] or next(iter(re.findall(r"has no attribute '(\w+)'", exc["msg"])), "")
         origin = rel_of(root, exc["origin"]) or ""
-        typo = typo_of({name}, tg["design"] | tg["functions"] | tg["src"])
+        typo = typo_of({name}, tg["symbols"] | tg["paths"])
         if typo:
             return BROKEN, f"{typo[0]} は {typo[1]} の打ち間違いの疑い"
-        if origin.startswith("src/") or name in tg["functions"]:
+        if name in tg["symbols"]:
             return MISSING, f"対象に {name} がまだ無い（AttributeError）"
+        if origin.startswith("src/"):
+            return UNSURE, f"対象に無い {name} が、設計にも単体テスト仕様にも無い（打ち間違いか、設計に無い呼び方）"
     if "NotImplementedError" in mro:
         if in_src:
             return MISSING, f"NotImplementedError（{where}）"
         return BROKEN, f"テストの側の NotImplementedError（手順の中身が書かれていない）: {where}"
-    if "AssertionError" in mro:
+    if "AssertionError" in mro and not in_src:
         stmt = node_at(root / frame[0], frame[1], ast.Assert) if frame else None
         if stmt and not any(isinstance(n, (ast.Name, ast.Attribute, ast.Call)) for n in ast.walk(stmt.test)):
             return BROKEN, f"中身の無い assert（{where}）"
@@ -250,6 +294,8 @@ def classify_failure(root: pathlib.Path, exc: dict, when: str, tg: dict) -> tupl
 
 def classify(root: pathlib.Path, t: dict, tg: dict) -> tuple[str, str]:
     o = t["outcome"]
+    if t.get("deselected"):
+        return BROKEN, "集めた後に外された（conftest の pytest_collection_modifyitems や addopts。走っていない）"
     if t.get("nostep"):
         return BROKEN, "ステップ定義が無い: " + " / ".join(t["nostep"])
     if o == "passed":
@@ -278,7 +324,7 @@ def test_files(root: pathlib.Path, paths: list[str]) -> list[str]:
     return out
 
 
-def run_pytest(root: pathlib.Path, paths: list[str], kexpr: str | None) -> tuple[dict | None, int, str]:
+def run_pytest(root: pathlib.Path, paths: list[str], kexpr: str | None, timeout: int) -> tuple[dict | None, int, str]:
     cmd = [sys.executable, "-m", "pytest", "-q", "-p", "red_check", "-p", "no:cacheprovider",
            "--continue-on-collection-errors", "--maxfail=0", f"--rootdir={root}"]
     conf = root / "pyproject.toml"
@@ -294,9 +340,11 @@ def run_pytest(root: pathlib.Path, paths: list[str], kexpr: str | None) -> tuple
         env = dict(os.environ, RED_CHECK_REPORT=str(report),
                    PYTHONPATH=os.pathsep.join(p for p in (str(TOOLS), os.environ.get("PYTHONPATH")) if p))
         try:
-            p = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, timeout=TIMEOUT)
+            p = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
-            return None, 2, f"テストが {TIMEOUT} 秒で終わらない"
+            now = pathlib.Path(f"{report}.now")
+            at = f"止まっていたテスト: {now.read_text(encoding='utf-8')}" if now.is_file() else "テストを集めている途中"
+            raise RuntimeError(f"テストが {timeout} 秒で終わらない（{at}）") from None
         data = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else None
     return data, p.returncode, p.stdout + p.stderr
 
@@ -307,9 +355,10 @@ def read_allow(path: pathlib.Path) -> list[dict]:
     return [x for x in doc.get("red_allow") or [] if isinstance(x, dict) and str(x.get("reason") or "").strip()]
 
 
-def check(root: pathlib.Path, paths: list[str], kexpr: str | None = None, allow: list[dict] | None = None) -> dict:
+def check(root: pathlib.Path, paths: list[str], kexpr: str | None = None, allow: list[dict] | None = None,
+          timeout: int = TIMEOUT) -> dict:
     """走らせて分ける。走らせられなければ RuntimeError。"""
-    data, code, out = run_pytest(root, paths, kexpr)
+    data, code, out = run_pytest(root, paths, kexpr, timeout)
     tail = " / ".join(out.strip().splitlines()[-4:])[-400:]
     rows: list[dict] = []
     if data is None:
@@ -324,7 +373,7 @@ def check(root: pathlib.Path, paths: list[str], kexpr: str | None = None, allow:
             rows.append({"test": nodeid or "tests/", "kind": BROKEN, "reason": f"収集のエラー: {msg}{hint}"})
         for nodeid, t in sorted(data["tests"].items()):
             kind, reason = classify(root, t, tg)
-            rows.append({"test": nodeid, "kind": kind, "reason": reason.replace(f"{root}{os.sep}", "")})
+            rows.append({"test": nodeid, "kind": kind, "reason": reason})
         if not kexpr:
             seen = {n.split("::")[0] for n in data["collected"]} | {n for n, _ in data["collect"]}
             rows += [{"test": f, "kind": BROKEN, "reason": "テストが 1 本も集まらない（scenarios() の抜けか、名前の決まりに合わない）"}
@@ -333,7 +382,8 @@ def check(root: pathlib.Path, paths: list[str], kexpr: str | None = None, allow:
             raise RuntimeError(f"pytest の終了コードが {code}: {tail}")
     used = set()
     for row in rows:
-        if row["kind"] != GREEN:
+        row["reason"] = row["reason"].replace(f"{root}{os.sep}", "")
+        if row["kind"] not in (GREEN, UNSURE):
             continue
         for a in allow or []:
             name = str(a.get("test") or "")
@@ -341,16 +391,16 @@ def check(root: pathlib.Path, paths: list[str], kexpr: str | None = None, allow:
                 row.update(kind=ALLOWED, reason=f"許した理由: {a['reason']}")
                 used.add(name)
                 break
-    counts = {k: sum(r["kind"] == k for r in rows) for k in (MISSING, BROKEN, GREEN, ALLOWED)}
-    return {"ok": bool(rows) and not counts[BROKEN] and not counts[GREEN], "counts": counts, "rows": rows,
+    counts = {k: sum(r["kind"] == k for r in rows) for k in (MISSING, BROKEN, UNSURE, GREEN, ALLOWED)}
+    return {"ok": bool(rows) and not (counts[BROKEN] or counts[UNSURE] or counts[GREEN]), "counts": counts, "rows": rows,
             "unused_allow": sorted({str(a.get("test")) for a in allow or []} - used)}
 
 
 def to_markdown(res: dict) -> str:
-    c, order = res["counts"], {BROKEN: 0, GREEN: 1, ALLOWED: 2, MISSING: 3}
+    c, order = res["counts"], {BROKEN: 0, UNSURE: 1, GREEN: 2, ALLOWED: 3, MISSING: 4}
     cell = lambda s: s.replace("|", "\\|").replace("\n", " ")  # noqa: E731
     lines = [f"## 赤の確かめ: {'確かめた' if res['ok'] else '確定しない'}", "",
-             f"対象 {len(res['rows'])} 件: 未実装 {c[MISSING]}・テストの誤り {c[BROKEN]}・通る {c[GREEN]}（ほかに理由を書いて許した {c[ALLOWED]}）", ""]
+             f"対象 {len(res['rows'])} 件: 未実装 {c[MISSING]}・テストの誤り {c[BROKEN]}・未確認 {c[UNSURE]}・通る {c[GREEN]}（ほかに理由を書いて許した {c[ALLOWED]}）", ""]
     if not res["rows"]:
         return "\n".join(lines + ["テストが 1 本も無い。"])
     lines += ["| 分け | テスト | 理由 |", "|---|---|---|"]
@@ -365,6 +415,7 @@ def main() -> int:
     ap.add_argument("paths", nargs="*", metavar="対象")
     ap.add_argument("-k", dest="kexpr", help="pytest の -k")
     ap.add_argument("--allow", type=pathlib.Path, help="red_allow を書いた YAML（実行の記録）")
+    ap.add_argument("--timeout", type=int, default=TIMEOUT, help="テスト全体の上限の秒（既定 %(default)s）")
     ap.add_argument("--root", type=pathlib.Path, default=ROOT)
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
@@ -374,7 +425,7 @@ def main() -> int:
         gone = [p for p in paths if not (root / p.split("::")[0]).exists()]
         if gone or not paths:
             raise RuntimeError(f"対象が無い: {', '.join(gone) or ', '.join(DIRS)}")
-        res = check(root, paths, a.kexpr, read_allow(a.allow) if a.allow else None)
+        res = check(root, paths, a.kexpr, read_allow(a.allow) if a.allow else None, a.timeout)
     except (RuntimeError, OSError, ValueError) as e:
         print(f"red_check: {e}", file=sys.stderr)
         return 2

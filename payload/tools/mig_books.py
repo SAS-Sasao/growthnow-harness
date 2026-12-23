@@ -5,14 +5,17 @@ templates/standards/tailoring-defaults.yaml の legacy_spec_split）は、業務
 """
 from __future__ import annotations
 
+import re
 import types
 
 import legacy
+import line_breaks
 import mig_check
 import tailor
 
 REQ_STEMS = ("legacy-assets", "legacy-spec", "legacy-coverage", "traceability")   # design_books の Model が読む要件の側の原本
 TM_VIEWS = ("tm_map", "tm_new", "tm_counts", "tm_open")   # トレーサビリティマトリックス（DOC-R15）の章
+SPEC_HEAD, DECISION_HEAD = 20, 30   # 表に出す現行仕様と決定の文の頭の字数
 VIEW_SOURCES = {
     **{v: (("req:legacy-assets",), ()) for v in ("legacy_assets", "legacy_survey", "legacy_data")},
     **{v: (("req:legacy-assets", "req:legacy-spec"), ()) for v in ("legacy_businesses", "legacy_rules", "legacy_dictionary", "legacy_behaviors", "legacy_inquiries")},
@@ -20,7 +23,9 @@ VIEW_SOURCES = {
     **{v: (("req:traceability",), ()) for v in TM_VIEWS},
 }
 # 主の原本があるときだけ元に数える原本（名前の引き当てと対応の無い行の判定に使う）。主の原本が無い案件で、空の文書を作らない
-AUX_SOURCES = {"req:traceability": ("req:legacy-spec", "req:functional-requirements", "req:business-requirements")}
+AUX_SOURCES = {"req:traceability": ("req:legacy-spec", "req:functional-requirements", "req:business-requirements", "pj:decisions")}
+DECISIONS = "docs/00-project/decisions.yaml"   # design_books の Model が pj:decisions として読む（決定の名前を出す）
+REQ_REFS = ("req:functional-requirements", "req:business-requirements")   # 新しい要件の名前を引く原本
 VIEWS = frozenset(VIEW_SOURCES)   # design_books がこの道具に渡す view
 s = legacy.s
 SPLIT = {"max_rules": 200}   # 業務ルールの行がこれを超えたら、業務ごとのファイルに分ける
@@ -225,18 +230,52 @@ def _tm_order(spec: dict, trace: dict) -> list[str]:
     return list(dict.fromkeys(names))
 
 
-def _names_of(m, row: dict, key: str) -> str:
-    return "\n".join(m.name(i) for i in mig_check.refs(row, key))
+def head(text: str, limit: int) -> str:
+    """文の頭 limit 字まで。切る位置はスライドの改行と同じ決まり（文節の区切り。数の途中では切らない）。区切りが無ければ字数で切る。"""
+    if len(text) <= limit:
+        return text
+    cut = max((b for b in line_breaks.boundaries(text)
+               if 0 < b <= limit and line_breaks.break_kind(text, b, limit) is None
+               and not (re.search(r"\d[,.，．]?$", text[:b]) and re.match(r"[,.，．]?\d", text[b:]))), default=limit)
+    return text[:cut].rstrip("、。 ") + "…"
+
+
+def _raw(m, stem: str) -> dict:
+    """ID → 行。削除にした行も含む（指したままの行を、ID でなく名前で出すため）。"""
+    doc = m.y.get(stem) or {}
+    return {s(x.get("id")): x for key in ("items", "screens") for x in doc.get(key) or [] if isinstance(x, dict)}
+
+
+def _req_names(m, row: dict) -> str:
+    raw = {k: v for stem in REQ_REFS for k, v in _raw(m, stem).items()}
+    out = []
+    for i in mig_check.refs(row, "req"):
+        x = raw.get(i) or {}
+        if s(x.get("status")) == "削除":
+            name = next((s(x[k]) for k in ("label", "name", "title", "requirement") if s(x.get(k))), "名前の無い要件")
+            out.append(f"{name}（削除）")
+        else:
+            out.append(m.name(i))
+    return "\n".join(out)
+
+
+def _decisions(m, row: dict) -> str:
+    """「決定の頭（DC-001）」。決定の記録に無い ID は ID のまま。"""
+    raw = _raw(m, "pj:decisions")
+    out = []
+    for i in mig_check.refs(row, "decided"):
+        text = s((raw.get(i) or {}).get("decision"))
+        out.append(f"{head(text, DECISION_HEAD)}（{i}）" if text else i)
+    return "\n".join(out)
 
 
 def _spec_text(row: dict, spec: dict) -> str:
-    """現行仕様の 1 文目の頭（20 字）と、次の行に件数。"""
+    """現行仕様の 1 文目の頭（20 字まで）と、次の行に件数。"""
     ids = mig_check.refs(row, "spec")
     if not ids:
         return "—"
     by = {s(x.get("id")): s(x.get("statement")) for x in legacy.rows(spec)}
-    text = by.get(ids[0]) or ids[0]
-    return f"{text[:20]}{'…' if len(text) > 20 else ''}\n（{len(ids)} 件）"
+    return f"{head(by.get(ids[0]) or ids[0], SPEC_HEAD)}\n（{len(ids)} 件）"
 
 
 def _tm_rows(m, view: str) -> tuple[list[tuple[str, float, str]], list[list], str]:
@@ -248,18 +287,18 @@ def _tm_rows(m, view: str) -> tuple[list[tuple[str, float, str]], list[list], st
     note = ""
     if view == "tm_map":
         cols = [("業務", 14, "text"), ("現行の機能", 18, "text"), ("現行仕様", 40, "text"), ("区分", 12, "short"), ("理由", 30, "text"),
-                ("新しい要件", 28, "text"), ("移し方", 12, "short"), ("決定", 9, "short"), ("ID", 8, "id")]
+                ("新しい要件", 28, "text"), ("移し方", 12, "short"), ("決定", 28, "text"), ("ID", 8, "id")]
         rows = [[_tm_business(x), s(x.get("function")), _spec_text(x, spec), s(x.get("class")) or mig_check.UNDECIDED, s(x.get("reason")) or "—",
-                 _names_of(m, x, "req") or "—", s(x.get("how")) or "—", "・".join(mig_check.refs(x, "decided")) or "—", s(x.get("id"))]
+                 _req_names(m, x) or "—", s(x.get("how")) or "—", _decisions(m, x) or "—", s(x.get("id"))]
                 for x in items]
         n = sum(1 for x in items if "区分" in mig_check.lacking(x))
         note = f"区分が未決の行が {n} 件ある。要件定義の担当が区分を決め、決定の記録に残す。" if n else ""
     elif view == "tm_new":
         cols = [("業務", 16, "text"), ("新しい要件", 40, "text"), ("理由", 46, "text"), ("ID", 8, "id")]
-        rows = [[_tm_business(x), _names_of(m, x, "req") or "—", s(x.get("reason")) or "—", s(x.get("id"))] for x in new]
+        rows = [[_tm_business(x), _req_names(m, x) or "—", s(x.get("reason")) or "—", s(x.get("id"))] for x in new]
     elif view == "tm_counts":
         heads = (*mig_check.CLASSES, mig_check.UNDECIDED)
-        cols = [("業務", 18, "text"), *[(h, 18 if len(h) > 4 else 10, "short") for h in heads], ("計", 8, "short")]
+        cols = [("業務", 18, "text"), *[(h, 18 if len(h) > 4 else 10, "num") for h in heads], ("計", 8, "num")]
         tally = {b: dict.fromkeys(heads, 0) for b in order}
         for x in items:
             kind = s(x.get("class"))

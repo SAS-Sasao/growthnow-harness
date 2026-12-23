@@ -3,7 +3,8 @@
 - MG1（トレーサビリティマトリックス。docs/01-requirements/03-system/traceability.yaml）:
   現行仕様書の業務ルールの機能（業務 × 機能）に対応の行が無い / 区分が未決（空か決まった語でない。MG1.区分。要件定義の残りとして件数）/
   踏襲・変更なのに新しい要件が無い（MG1.要件）/ 廃止なのに理由か決定の記録が無い（MG1.廃止）/
-  新しい要件・現行仕様・資産・非互換・決定の ID が原本に無い（エラー）
+  新しい要件・現行仕様・資産・非互換・決定の ID が原本に無い（エラー）/ 削除にした行の ID を指す（Y4。ほかの原本と同じ警告）。
+  非互換の ID は、非互換の一覧（DOC-D05）の原本ができるまで見ない（知らせだけ）
 
 どの行が足りないかの判定はここに置き、表（tools/mig_books.py の対応の無い行）も同じ判定を使う。
 """
@@ -12,6 +13,7 @@ from __future__ import annotations
 import legacy
 
 TRACE = "docs/01-requirements/03-system/traceability.yaml"
+INCOMPAT = "docs/02-design/08-migration/incompatibilities.yaml"   # 非互換の一覧（DOC-D05）の原本
 CLASSES = ("踏襲", "変更", "非互換による変更", "廃止", "新規")
 NEED_REQ = ("踏襲", "変更")          # 新しい要件が要る区分
 UNDECIDED = "未決"                   # 区分が空の行の呼び名
@@ -72,9 +74,18 @@ def check(repo, rep) -> None:
             miss = [name for key, name in (("reason", "理由（reason）"), ("decided", "決定の記録（decided）")) if not refs(x, key)]
             if miss:
                 rep.warn("MG1.廃止", TRACE, f"{label}（{s(x.get('function'))}）は廃止なのに、{'と'.join(miss)}が無い")
+    keys = REF_KEYS
+    if not (repo.root / INCOMPAT).is_file():   # ID を定義する原本がまだ無いので、直しようのないエラーを出さない
+        keys = tuple(k for k in REF_KEYS if k != "incompat")
+        if any(refs(x, "incompat") for x in items):
+            rep.add("info", "MG1", TRACE, f"非互換の一覧（DOC-D05）の原本 {INCOMPAT} が無いので、incompat の ID は見ない")
     for where, rows in (("items", items), ("new", new)):
         for n, x in enumerate(rows, 1):
-            for key in REF_KEYS:
+            for key in keys:
                 for i in refs(x, key):
-                    if i not in repo.ids or i in repo.deleted:
+                    if i in repo.deleted:
+                        to = repo.deleted[i]
+                        rep.warn("Y4", TRACE, f"{_label(x, where, n)} の {key} が、削除にした {i} を指している"
+                                              + (f"（置き換え先は {to}。指す先を直すか、外す）" if to else "（指す先を直すか、外す）"))
+                    elif i not in repo.ids:
                         rep.err("MG1", TRACE, f"{_label(x, where, n)}: {key} の {i} が原本に無い")

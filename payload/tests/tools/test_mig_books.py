@@ -5,6 +5,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import design_books as DB  # noqa: E402
+import mig_books as MB  # noqa: E402
 import render  # noqa: E402
 import test_render as TR  # noqa: E402
 import yaml  # noqa: E402
@@ -21,7 +22,7 @@ items:
 """
 TM = """
 items:
-  - {id: TL-001, business: 受注登録, function: 金額の計算, spec: [LS-001, LS-002], class: 踏襲, req: [FN-001, BR-001], how: 道具で変換, decided: DC-001}
+  - {id: TL-001, business: 受注登録, function: 金額の計算, spec: [LS-001, LS-002], class: 踏襲, req: [FN-001, BR-001], how: 自動変換, decided: DC-001}
   - {id: TL-002, business: 受注登録, function: 受注の一覧, spec: [LS-003], class: 廃止, reason: 帳票を作らない, decided: DC-002}
   - {id: TL-003, business: 在庫引当, function: 引当, spec: [LS-004], class: 変更}
   - {id: TL-004, business: 受注登録, function: 消し込み, class: '', status: 削除}
@@ -36,6 +37,8 @@ def model(tm: str = TM, spec: str = SPEC) -> DB.Model:
     m.y["req:legacy-spec"] = yaml.safe_load(spec)
     m.y["req:functional-requirements"] = {"items": [{"id": "FN-001", "name": "受注登録"}, {"id": "FN-002", "name": "Web の受注"}]}
     m.y["req:business-requirements"] = {"items": [{"id": "BR-001", "title": "受注を当日に締める"}]}
+    m.y["pj:decisions"] = {"items": [{"id": "DC-001", "decision": "帳票は作らない"},
+                                     {"id": "DC-002", "decision": "受注の締めは翌営業日の 9 時にする。締めの後の訂正は翌月の伝票で行い、当月の請求には含めない"}]}
     m.index()
     return m
 
@@ -61,11 +64,43 @@ def test_対応の行は現行仕様の頭と件数と要件の名前を出す()
     by = {r[-1]: dict(zip(heads(cols), r)) for r in rows}
     assert [r[-1] for r in rows] == ["TL-001", "TL-002", "TL-003"]   # 削除の行は出さない
     one = by["TL-001"]
-    assert one["現行仕様"] == "受注の金額が 10 万円以上なら 100…\n（2 件）"
-    assert one["新しい要件"] == "受注登録\n受注を当日に締める" and one["移し方"] == "道具で変換" and one["決定"] == "DC-001"
+    assert one["現行仕様"] == "受注の金額が 10 万円以上なら…\n（2 件）"
+    assert one["新しい要件"] == "受注登録\n受注を当日に締める" and one["移し方"] == "自動変換" and one["決定"] == "帳票は作らない（DC-001）"
     assert by["TL-002"]["理由"] == "帳票を作らない" and by["TL-002"]["新しい要件"] == "—" and by["TL-002"]["移し方"] == "—"
     assert by["TL-003"]["区分"] == "変更" and by["TL-003"]["現行仕様"] == "足りないときは保留にする\n（1 件）"
     assert "未決" not in note
+
+
+def test_決定は名前を添え_長い決定は文節で切る():
+    cols, rows, _ = DB.view_rows(model(), "tm_map")
+    two = dict(zip(heads(cols), rows[1]))["決定"]
+    assert two.endswith("…（DC-002）") and two.startswith("受注の締めは翌営業日の 9 時にする") and len(two) <= 40
+    m = model("items:\n  - {id: TL-001, business: 受注登録, function: 金額の計算, decided: DC-009}\n")
+    cols, rows, _ = DB.view_rows(m, "tm_map")
+    assert dict(zip(heads(cols), rows[0]))["決定"] == "DC-009"   # 記録が無い ID はそのまま（MG1 がエラーにする）
+
+
+def test_現行仕様の頭は数と語の途中で切らない():
+    text = "受注の金額が 10 万円以上なら 1,000 円を値引いてから受注の明細に記録する"
+    assert MB.head(text, 20) == "受注の金額が 10 万円以上なら…"
+    assert MB.head("端数は切り捨てる", 20) == "端数は切り捨てる"
+    assert MB.head("A" * 30, 20) == "A" * 20 + "…"   # 区切りが無ければ字数で切る
+
+
+def test_削除にした要件は_ID_でなく名前と削除を出す():
+    m = model("items:\n  - {id: TL-001, business: 受注登録, function: 金額の計算, class: 踏襲, req: [FN-003]}\n"
+              "new:\n  - {id: TL-101, business: 受注登録, req: [BR-002], reason: x}\n")
+    m.y["req:functional-requirements"]["items"].append({"id": "FN-003", "name": "旧の受注の画面", "status": "削除"})
+    m.y["req:business-requirements"]["items"].append({"id": "BR-002", "title": "紙で締める", "status": "削除"})
+    m.index()
+    cols, rows, _ = DB.view_rows(m, "tm_map")
+    assert dict(zip(heads(cols), rows[0]))["新しい要件"] == "旧の受注の画面（削除）"
+    assert DB.view_rows(m, "tm_new")[1][0][1] == "紙で締める（削除）"
+
+
+def test_件数の列は数の列():
+    cols = DB.view_rows(model(), "tm_counts")[0]
+    assert [c[2] for c in cols[1:]] == ["num"] * 7
 
 
 def test_区分の空きは未決と出して注記に件数を書く():
@@ -108,6 +143,7 @@ def test_Excel_の_4_シートと_HTML_を出す(tmp_path):
         "docs/01-requirements/03-system/functional-requirements.yaml": "items:\n  - {id: FN-001, name: 受注登録}\n  - {id: FN-002, name: Web の受注}\n",
         "docs/01-requirements/00-input/legacy-spec.yaml": SPEC,
         "docs/01-requirements/03-system/traceability.yaml": "meta: {title: トレーサビリティマトリックス}\n" + TM,
+        "docs/00-project/decisions.yaml": "items:\n  - {id: DC-001, decision: 帳票は作らない, decided_on: 2026-12-01, decided_by: 会議}\n",
     })
     out = root / "deliverables"
     res = render.render(root, out)
@@ -120,6 +156,11 @@ def test_Excel_の_4_シートと_HTML_を出す(tmp_path):
     assert names == ["1.対応", "2.新規", "3.区分ごとの件数", "4.対応の無い行"], names
     ws = wb["1.対応"]
     assert [c.value for c in ws[4]][:3] == ["業務", "現行の機能", "現行仕様"] and ws.cell(5, 9).value == "TL-001"
+    assert "帳票は作らない（DC-001）" in page and '<th class="c-num" scope="col">踏襲</th>' in page
+    assert ws.cell(5, 8).value == "帳票は作らない（DC-001）"
+    ws = wb["3.区分ごとの件数"]
+    for col in range(2, 9):   # 数の列は、見出しも値も右寄せ
+        assert ws.cell(4, col).alignment.horizontal == "right" and ws.cell(5, col).alignment.horizontal == "right", col
     assert render.check(root, out) == []
 
 
@@ -137,7 +178,8 @@ def test_対応表の原本が無ければ作らない_あれば現行仕様と�
     cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
     d = next(x for x in cat["documents"] if x["id"] == "DOC-R15")
     m = model()
-    m.paths = {"req:legacy-spec": "s.yaml", "req:functional-requirements": "f.yaml", "req:business-requirements": "b.yaml"}
+    m.paths = {"req:legacy-spec": "s.yaml", "req:functional-requirements": "f.yaml", "req:business-requirements": "b.yaml",
+               "pj:decisions": "d.yaml"}
     assert m.sources_of(d) == []   # 要件と現行仕様だけの案件で、空の対応表を作らない
     m.paths["req:traceability"] = "t.yaml"
-    assert sorted(m.sources_of(d)) == ["b.yaml", "f.yaml", "s.yaml", "t.yaml"]
+    assert sorted(m.sources_of(d)) == ["b.yaml", "d.yaml", "f.yaml", "s.yaml", "t.yaml"]

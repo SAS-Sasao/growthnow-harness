@@ -161,6 +161,10 @@ class Model:
                 if isinstance(d, dict):
                     self.y.setdefault("req:" + stem, d)
                     self.paths.setdefault("req:" + stem, p.relative_to(root).as_posix())
+        d = self._yaml(root / MIG.DECISIONS)
+        if isinstance(d, dict):   # 決定の名前を出す表（トレーサビリティマトリックス）が使う
+            self.y["pj:decisions"] = d
+            self.paths["pj:decisions"] = MIG.DECISIONS
         sd = root / "specs/design" / self.biz
         for kind in ("entities", "screens", "rules"):
             files = sorted((sd / kind).glob("*.yaml")) if (sd / kind).is_dir() else []
@@ -643,7 +647,7 @@ def _fk(a: dict) -> tuple[str, str]:
 
 
 def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[list], str]:
-    """(列 [(見出し, Excel の幅, 種類 text/id/short/link/mark)], 行, 表の後ろの注記)。行が無ければ空の並び。"""
+    """(列 [(見出し, Excel の幅, 種類 text/id/short/link/mark/num)], 行, 表の後ろの注記)。行が無ければ空の並び。"""
     if view in MIG.VIEWS:
         return MIG.view_rows(m, view)
     note = ""
@@ -932,7 +936,7 @@ def view_html(m: Model, view: str, at: str) -> str:
     esc = html.escape
     if not rows:
         return '<p class="empty">この章はまだ書いていない</p>'
-    kinds = {"text": "c-text", "id": "c-id", "short": "c-short", "link": "c-mid", "mark": "c-short"}
+    kinds = {"text": "c-text", "id": "c-id", "short": "c-short", "link": "c-mid", "mark": "c-short", "num": "c-num"}
     head = "".join(f'<th class="{kinds.get(k, "c-text")}" scope="col">{esc(h)}</th>' for h, _, k in cols)
     body = []
     for r in rows:
@@ -1012,6 +1016,10 @@ class Book:
         last = 4 + len(rows)
         id_col = next((j for j, c in enumerate(cols, 1) if c[2] == "id"), None)
         ST.excel_table(ws, 4, 1, last, len(cols), id_col=id_col)
+        for j, (_, _, kind) in enumerate(cols, 1):   # 数の列は、見出しも値（右寄せ）に揃える
+            if kind == "num":
+                c = ws.cell(row=4, column=j)
+                c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="right")
         for i in range(5, last + 1):   # リンクは藍の下線（表の体裁の後で）
             for j, v in enumerate(rows[i - 5], 1):
                 if isinstance(v, Link) and v.target:

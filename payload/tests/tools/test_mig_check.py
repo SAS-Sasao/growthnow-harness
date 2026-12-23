@@ -11,6 +11,7 @@ ASSETS = "docs/01-requirements/00-input/legacy-assets.yaml"
 SPEC = "docs/01-requirements/00-input/legacy-spec.yaml"
 FR = "docs/01-requirements/03-system/functional-requirements.yaml"
 DEC = "docs/00-project/decisions.yaml"
+D05 = "docs/02-design/08-migration/incompatibilities.yaml"
 
 BASE = {
     ASSETS: "items:\n  - {id: LA-001, name: ORD001, type: プログラム, lines: 33, business: 受注登録}\n",
@@ -25,14 +26,14 @@ BASE = {
 
 
 def check(tmp: pathlib.Path, files: dict[str, str], release: str | None = None) -> list[tuple[str, str, str]]:
-    """(重さ, 番号の細目, 文) の並び。MG の番号だけ。"""
+    """(重さ, 番号の細目, 文) の並び。MG の番号と、削除にした行を指す Y4 だけ。"""
     (tmp / "project.yaml").write_text("project: {project_type: migration, business: main}\n", encoding="utf-8")
     for rel, body in {**BASE, **files}.items():
         p = tmp / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(body, encoding="utf-8")
     rep = spec_check.run(tmp, release, False)
-    return [(i["level"], i.get("rule") or i["code"], i["msg"]) for i in rep.items if i["code"].startswith("MG")]
+    return [(i["level"], i.get("rule") or i["code"], i["msg"]) for i in rep.items if i["code"].startswith("MG") or i["code"] == "Y4"]
 
 
 def rules(got) -> list[str]:
@@ -40,7 +41,7 @@ def rules(got) -> list[str]:
 
 
 FULL = """items:
-  - {id: TL-001, business: 受注登録, function: 金額の計算, spec: [LS-001, LS-002], assets: [LA-001], class: 踏襲, req: [FN-001], how: 道具で変換, decided: DC-001}
+  - {id: TL-001, business: 受注登録, function: 金額の計算, spec: [LS-001, LS-002], assets: [LA-001], class: 踏襲, req: [FN-001], how: 自動変換, decided: DC-001}
   - {id: TL-002, business: 受注登録, function: 受注の一覧, spec: [LS-003], class: 廃止, reason: 帳票を作らない, decided: DC-001}
 new:
   - {id: TL-101, business: 受注登録, req: [FN-001], reason: 取引先の Web からの受注を足す}
@@ -99,7 +100,7 @@ def test_原本に無い_ID_を指せばエラー(tmp_path):
 new:
   - {id: TL-101, business: 受注登録, req: [BR-050], reason: 足す}
 """
-    got = check(tmp_path, {TM: body})
+    got = check(tmp_path, {TM: body, D05: "items:\n  - {id: IC-001}\n"})
     assert {x[0] for x in got} == {"error"} and set(rules(got)) == {"MG1"}
     text = "\n".join(x[2] for x in got)
     for i in ("LS-099", "FN-099", "IC-009", "DC-099", "LA-099", "BR-050"):
@@ -107,11 +108,27 @@ new:
     assert len(got) == 6 and "TL-101" in text
 
 
-def test_削除にした行を指せばエラー(tmp_path):
-    body = "items:\n  - {id: TL-001, business: 受注登録, function: 金額の計算, class: 踏襲, req: [FN-002]}\n" \
-           "  - {id: TL-002, business: 受注登録, function: 受注の一覧, class: 踏襲, req: [FN-001]}\n"
-    got = check(tmp_path, {TM: body, FR: "items:\n  - {id: FN-001, name: 受注登録}\n  - {id: FN-002, name: 旧, status: 削除}\n"})
-    assert rules(got) == ["MG1"] and "FN-002" in got[0][2]
+def test_削除にした行を指せば_Y4_と同じ警告で置き換え先を出す(tmp_path):
+    fr = "items:\n  - {id: FN-001, name: 受注登録}\n  - {id: FN-002, name: 旧の受注の画面, status: 削除, replaced_by: FN-001}\n"
+    body = ("items:\n  - {id: TL-001, business: 受注登録, function: 金額の計算, class: 踏襲, req: [FN-002]}\n"
+            "  - {id: TL-002, business: 受注登録, function: 受注の一覧, class: 踏襲, req: [FN-001]}\n")
+    got = check(tmp_path, {FR: fr, TM: body})
+    assert [(x[0], x[1]) for x in got] == [("warn", "Y4")]
+    assert "TL-001" in got[0][2] and "削除にした FN-002" in got[0][2] and "置き換え先は FN-001" in got[0][2]
+
+
+WITH_IC = ("items:\n  - {id: TL-001, business: 受注登録, function: 金額の計算, class: 非互換による変更, incompat: [IC-001]}\n"
+           "  - {id: TL-002, business: 受注登録, function: 受注の一覧, class: 非互換による変更, incompat: [IC-002]}\n")
+
+
+def test_D05_の原本が無いあいだは_incompat_を見ない(tmp_path):
+    got = check(tmp_path, {TM: WITH_IC}, "req")
+    assert [(x[0], x[1]) for x in got] == [("info", "MG1")] and "D05" in got[0][2] and "incompat" in got[0][2]
+
+
+def test_D05_の原本があれば_incompat_の_ID_を見る(tmp_path):
+    got = check(tmp_path, {TM: WITH_IC, D05: "items:\n  - {id: IC-001, old: 並び順}\n"})
+    assert [(x[0], x[1]) for x in got] == [("error", "MG1")] and "IC-002" in got[0][2]
 
 
 def test_区分と移し方の語は_L1_で見る(tmp_path):
@@ -123,3 +140,13 @@ def test_区分と移し方の語は_L1_で見る(tmp_path):
     rep = spec_check.run(tmp_path, None, False)
     msgs = [i["msg"] for i in rep.items if i["code"] == "L1"]
     assert len(msgs) == 2 and any("継続" in m and "tm_class" in m for m in msgs) and any("自動" in m and "tm_how" in m for m in msgs)
+
+
+def test_移し方の語は業務の漢語(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/lists.yaml").write_text((ROOT / "docs/lists.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    body = "items:\n" + "".join(f"  - {{id: TL-00{n}, business: 受注登録, function: f{n}, class: 踏襲, req: [FN-001], how: {h}}}\n"
+                                for n, h in enumerate(("流用", "自動変換", "手修正", "再作成"), 1))
+    check(tmp_path, {TM: body})
+    assert [i["msg"] for i in spec_check.run(tmp_path, None, False).items if i["code"] == "L1"] == []
+

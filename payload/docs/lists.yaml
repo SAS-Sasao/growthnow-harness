@@ -39,7 +39,7 @@ lists:
   review_kind: {label: 指摘ステータス（指摘の区分）, values: [修正依頼, 質問, 要望, 確認]}
   review_spread: {label: 横展開の有無, values: [有, 無]}
   tm_class: {label: 現行の機能の区分, values: [踏襲, 変更, 非互換による変更, 廃止, 新規]}   # トレーサビリティマトリックス（DOC-R15。空は未決）
-  tm_how: {label: 移し方, values: [流用, 道具で変換, 手で直す, 作り直し]}
+  tm_how: {label: 移し方, values: [流用, 自動変換, 手修正, 再作成]}
   decision_area: {label: 決定の分野, values: [日程, 範囲・要望, 業務, 機能, 非機能, 方式, 見積・費用, リスク・課題, 体制・会議体, 移行, その他]}
 
 checks:

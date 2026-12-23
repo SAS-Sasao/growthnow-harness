@@ -485,15 +485,15 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>Excel・HTML</td>
-<td><div class="cw xl">4 シート。1.対応（現行仕様の文の頭と件数・区分・理由・新しい要件の名前・移し方・決定・ID）/ 2.新規 / 3.区分ごとの件数（業務 × 区分。件数は道具が数える）/ 4.対応の無い行（区分・要件・対応の行の足りないもの）。目録の DOC-R15 の形式を <code class="nw">[xlsx, html]</code> にした</div></td>
+<td><div class="cw xl">4 シート。1.対応（現行仕様の文の頭と件数・区分・理由・新しい要件の名前・移し方・決定の頭と ID・ID）/ 2.新規 / 3.区分ごとの件数（業務 × 区分。件数は道具が数える）/ 4.対応の無い行（区分・要件・対応の行の足りないもの）。目録の DOC-R15 の形式を <code class="nw">[xlsx, html]</code> にした</div></td>
 </tr>
 <tr>
 <td>選択肢</td>
-<td><div class="cw xl"><code class="nw">docs/lists.yaml</code> に <code class="nw">tm_class</code>（踏襲・変更・非互換による変更・廃止・新規。空は未決）と <code class="nw">tm_how</code>（流用・道具で変換・手で直す・作り直し）</div></td>
+<td><div class="cw xl"><code class="nw">docs/lists.yaml</code> に <code class="nw">tm_class</code>（踏襲・変更・非互換による変更・廃止・新規。空は未決）と <code class="nw">tm_how</code>（流用・自動変換・手修正・再作成）</div></td>
 </tr>
 <tr>
 <td>検査</td>
-<td><div class="cw xl">spec_check の MG1（<code class="nw">tools/mig_check.py</code>）。対応の行が無い機能（中）・区分の空きの件数（低）・踏襲と変更に新しい要件が無い（高）・廃止に理由か決定が無い（中）・指す ID が原本に無い（エラー）</div></td>
+<td><div class="cw xl">spec_check の MG1（<code class="nw">tools/mig_check.py</code>）。対応の行が無い機能（中）・区分の空きの件数（低）・踏襲と変更に新しい要件が無い（高）・廃止に理由か決定が無い（中）・指す ID が原本に無い（エラー）。削除にした行を指すのは Y4（置き換え先を出す警告）。<code class="nw">incompat</code> は非互換の一覧（DOC-D05）の原本ができるまで見ない</div></td>
 </tr>
 <tr>
 <td>まだ無いもの</td>

@@ -78,6 +78,7 @@ def test_現行の引き継ぎの原本の_function_は機能と書く(tmp_path)
         assert "ここに機能を書く" in body and "関数" not in body, name
 
 
+@GENERIC
 def test_置いてある空の原本が_目録と原本の形に合っている(tmp_path):
     B.write_sources(ROOT, catalog(), tmp_path)
     want = {n: p.read_text(encoding="utf-8") for n, p in B.files_under(tmp_path).items()}

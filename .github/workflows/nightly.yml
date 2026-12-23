@@ -8,6 +8,8 @@ on:
   schedule:
     - cron: "37 17 * * *"   # 毎日 02:37（JST）
   workflow_dispatch:
+  push:   # 一時的。マージの前に 1 回回すためで、次のコミットで消す（新しい workflow は main に無いと手で起動できない）
+    branches: [ci/2026-12-23-ci-redesign]
 
 permissions:
   contents: read

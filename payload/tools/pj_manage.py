@@ -462,8 +462,9 @@ def doc_control_default(plan: dict) -> dict:
     docs = CATALOG if CATALOG is not None else catalog_docs()
     sample = next((d for d in docs if isinstance(d, dict) and d.get("id") == "DOC-P01"), {"id": "DOC-P01", "name": "PJ 計画書"})
     path = DP.join(DP.OUT, DP.doc_file(sample, "html"))
+    unit = "工程のフォルダの下の、文書ごとのフォルダ" if hasattr(DP, "REVIEW") else "工程ごとのフォルダ"   # 1 文書 1 フォルダの組み替えの後
     return {
-        "structure_policy": "成果物は工程ごとのフォルダに置き、最新の版は 1 か所だけに置く。内容を直すときは原本（成果物の元のデータ）を直して"
+        "structure_policy": f"成果物は{unit}に置き、最新の版は 1 か所だけに置く。内容を直すときは原本（成果物の元のデータ）を直して"
                             f"成果物を作り直す。置き方の例: {path}",
         "history": "版・日付・変更の概要・承認者を、各文書の末尾と Excel の「改版履歴」のシートに載せる。マイナーの直しは、その版の変更の概要に書く。"
                    "承認の版から原本が変わった文書は、次の承認まで「v2案」のように案を付けて示す",

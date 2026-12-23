@@ -216,7 +216,7 @@ standard=基準 state=状態 system=システム time=時間 tools=道具 topic=
 used_by=次に読む担当 vars=変数 version=版 versioning=版の管理 viewpoint=観点 when_over=超えたときの扱い within=期限 yes=当てはまる例 no=当てはまらない例
 asked=聞いた相手 behavior=振る舞い called_by=呼ばれる元 calls=呼ぶ先 confidence=確かさ content=内容 encoding=文字コード layout=レイアウト
 lines=行の範囲 reason_type=理由の区分 retention=保持の期間 statement=ルール
-work=作業 ai=AIがすること human=人がすること decide=決める人 use=用途 deploy=反映の仕方
+work=作業 maker=作る担当がすること checker=確認する担当がすること decide=決める人 use=用途 deploy=反映の仕方
 """.split()))
 
 

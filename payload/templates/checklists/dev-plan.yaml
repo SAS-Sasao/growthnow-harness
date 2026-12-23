@@ -1,24 +1,24 @@
 # 開発計画（PJ 計画書 DOC-P01 の第 5 部）の記載事項
-# 作り方: デジタル庁の「設計・開発実施計画書」「設計・開発実施要領」テンプレート例（DS-120 の様式一式の 7 章）の見出しと
-#   「AI 駆動開発実践ガイドブック」（2026-12-17）の品質・成果物管理の決まりを参考に、このハーネスの決め事にした。公的な一覧ではない
+# 作り方: デジタル庁の「設計・開発実施計画書」「設計・開発実施要領」テンプレート例（DS-120 の様式一式の 7 章）の見出しを参考に、
+#   このハーネスの決め事にした。公的な一覧ではない
 # 使い方:
 # - templates/slides/p01.yaml の checklists に prefix「DEV:」で載せ、スライドの covers で網羅を見る（残り 0）
 # - key は原本 plan.yaml の書く所。spec_check の O3 が空の項目を警告する。field は「全行にその欄があること」
 #   default: true は書かなくても既定の進め方（tools/pj_manage.py の dev_default）が出る項目
 meta:
   title: 開発計画の記載事項
-  source: DS-120 の設計・開発実施計画書／実施要領テンプレート例の見出しと AI 駆動開発実践ガイドブック
+  source: DS-120 の設計・開発実施計画書／実施要領テンプレート例の見出し
   status: 採用
   status_note: 'PJ 計画書のスライド（templates/slides/p01.yaml、DOC-P01）の網羅の対象（required: true）'
 items:
   - {id: D.1, number: "1", level: 1, chapter: 開発の方針, name: 開発の方針}
-  - {id: D.1.1, number: "1.1", level: 2, chapter: 開発の方針, name: 開発の方式と手法・AI の使い方, key: development.approach.items, field: choice, field_label: 選んだもの}
+  - {id: D.1.1, number: "1.1", level: 2, chapter: 開発の方針, name: 開発の方式と手法, key: development.approach.items, field: choice, field_label: 選んだもの}
   - {id: D.1.2, number: "1.2", level: 2, chapter: 開発の方針, name: 選んだ理由, key: development.approach.items, field: reason, field_label: 理由}
   - {id: D.2, number: "2", level: 1, chapter: 工程と入口・出口, name: 工程と入口・出口}
   - {id: D.2.1, number: "2.1", level: 2, chapter: 工程と入口・出口, name: 工程ごとの入口と出口・承認, key: development.stages.items, default: true}
   - {id: D.3, number: "3", level: 1, chapter: 開発の体制と役割, name: 開発の体制と役割}
   - {id: D.3.1, number: "3.1", level: 2, chapter: 開発の体制と役割, name: 開発の役割, key: development.team.roles, default: true}
-  - {id: D.3.2, number: "3.2", level: 2, chapter: 開発の体制と役割, name: AI と人の分担, key: development.team.split, default: true}
+  - {id: D.3.2, number: "3.2", level: 2, chapter: 開発の体制と役割, name: 作業の分担と決める人, key: development.team.split, default: true}
   - {id: D.4, number: "4", level: 1, chapter: 開発の標準, name: 開発の標準}
   - {id: D.4.1, number: "4.1", level: 2, chapter: 開発の標準, name: 守る決まりと守らせ方, key: development.standards.items, default: true}
   - {id: D.5, number: "5", level: 1, chapter: 開発環境とツール, name: 開発環境とツール}

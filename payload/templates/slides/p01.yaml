@@ -357,7 +357,7 @@ slides:
 
   - type: manage
     part: dev_approach
-    title: "開発の方針: 方式と手法、AI の使い方と、選んだ理由"
+    title: "開発の方針: 方式と手法と、選んだ理由"
     source: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 5 部（開発計画）
     source_label: plan.yaml の development
@@ -374,7 +374,7 @@ slides:
 
   - type: manage
     part: dev_team
-    title: "開発の体制と役割: {n} の役割と、AI と人の分担"
+    title: "開発の体制と役割: {n} の役割と、作業の分担"
     source: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 5 部（開発計画）
     source_label: plan.yaml の development

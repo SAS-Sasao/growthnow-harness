@@ -275,8 +275,8 @@ development:
       duty: ここに役目を書く
     split:
     - work: ここに作業を書く
-      ai: ここにAIがすることを書く
-      human: ここに人がすることを書く
+      maker: ここに作る担当がすることを書く
+      checker: ここに確認する担当がすることを書く
       decide: ここに決める人を書く
   standards:
     policy: ''

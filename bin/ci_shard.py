@@ -15,13 +15,14 @@ import sys
 
 PAYLOAD = pathlib.Path(__file__).resolve().parents[1] / "payload"
 PATTERNS = ("test_*.py", "*_test.py")   # pytest の既定の python_files
-DEFAULT = 5
-SECONDS = {   # 目安（10 秒以上のファイル）
-    "test_render.py": 135, "test_design_books.py": 80, "test_data_std.py": 65, "test_subsystems.py": 64,
-    "test_estimate.py": 40, "test_spec_check.py": 36, "test_data_refs.py": 34, "test_render_forms.py": 34,
-    "test_docstruct.py": 32, "test_infra_docs.py": 25, "test_wbs_sheet.py": 21, "test_render_prose.py": 21,
+DEFAULT = 3
+SECONDS = {   # 目安（10 秒以上のファイル。2026-12-23 の CI の --durations の合計）
+    "test_spec_check.py": 202, "test_render.py": 141, "test_design_books.py": 138, "test_roundtrip.py": 105,
+    "test_cloud_figure.py": 90, "test_func_design.py": 86, "test_render_forms.py": 60, "test_subsystems.py": 40,
+    "test_data_std.py": 39, "test_doc_import.py": 38, "test_estimate.py": 36, "test_migrate.py": 29,
+    "test_wbs_sheet.py": 28, "test_render_slides.py": 27, "test_relayout.py": 26, "test_design_trace.py": 24,
+    "test_docstruct.py": 21, "test_render_human.py": 13, "test_infra_docs.py": 11,
 }
-
 
 def files(payload: pathlib.Path = PAYLOAD) -> list[str]:
     """payload のテストのファイル（payload からの相対パス）。"""

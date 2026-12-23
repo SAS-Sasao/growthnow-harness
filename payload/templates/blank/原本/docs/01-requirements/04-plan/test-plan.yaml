@@ -35,18 +35,18 @@ test_data:
 - what: ここに何をを書く
   used_by: ここに次に読む担当を書く
   how: ここにどうを書く
-  privacy: ここに個人の情報の扱いを書く
+  privacy: ここに個人情報の扱いを書く
 automation:
   policy: ここに方針を書く
   layers:   # BDD のループの単体・API・E2E の層
   - layer: ここに層を書く
     level: ここにレベルを書く
-    tools: ここに道具を書く
+    tools: ここにツールを書く
     scope: ここに範囲を書く
-    run: ここに実行の方法を書く
+    run: ここに実行方法を書く
 defects:
   policy: ''
-  tool: ここに道具を書く   # 起票の場所
+  tool: ここにツールを書く   # 起票の場所
   flow:
   - step: ここに手順を書く
     who: ここに誰を書く
@@ -55,7 +55,7 @@ defects:
   severity:
   - level: ここにレベルを書く
     definition: ここに定義を書く
-    fix_by: ここに直す期限を書く
+    fix_by: ここに是正期限を書く
     gate_rule: ここにゲートの条件を書く
 quality:   # 品質の目標（障害の割合・テストの合格率・非機能の品質の 3 つ ＋ そのほかの指標）
   policy: ここに方針を書く
@@ -69,7 +69,7 @@ quality:   # 品質の目標（障害の割合・テストの合格率・非機�
   - level: ここにレベルを書く
     rate: ここに単価を書く
     density: ここに密度を書く
-    when_over: ここに超えたときの扱いを書く
+    when_over: ここに超過時の扱いを書く
     basis: ここに根拠を書く
     status: 仮
   counting: []   # 任意。数え方を変えるとき [{metric, numerator, denominator, unit}]。無ければ既定
@@ -89,7 +89,7 @@ quality:   # 品質の目標（障害の割合・テストの合格率・非機�
 deliverables:
 - level: ここにレベルを書く
   doc: ここに文書を書く
-  made_in: ここに作る場所を書く
+  made_in: ここに作成工程を書く
   author: ここに作成者を書く
   approver: ''
 system_test:   # 総合テスト計画

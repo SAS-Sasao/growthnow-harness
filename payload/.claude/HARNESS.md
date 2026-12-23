@@ -51,7 +51,7 @@ HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ
 ## 人のフェーズゲート
 
 1. **要件定義が一通りできたかの確かめ** — 設計チームの入口で `spec_check.py --ready design`（目録の要件定義の文書の原本がそろっている・中身が空でない・spec-check のエラーが 0 件。答えの出ていない問合せは一覧に出す）。足りなければ設計チームは止まり、オーナーが「足りないまま進めて」と言ったときだけ進めて実行の記録に残す。設計チームは要件の原本をそのまま読み、読んだコミットの SHA を実行の記録（`read_versions.req`）に残す。設計の途中で要件に戻るのはふつうのことで、直した差は `impact.py` が前回読んだ SHA から出す（2026-12-21 オーナー決定）。**要件の承認のタグ `req/vN` は任意**（客先の承認の記録を残したいときに打つ。打つのは workflow `req-release` だけ）
-2. **設計の承認（仕様書の凍結）** — タグ `spec/vN`。打つのは workflow `spec-release` だけ。実装は凍結した版しか読まない。**部分の凍結**（2026-12-19 オーナー決定）: 設計と実装を重ねる日程では、レビューを済ませた feature だけを先に凍結してよい（`spec-release` の入力 `features`。版は積み上げで、タグの本文の `features:` 行に凍結済みの feature が残る。`all` は全部）。実装は自分の feature が凍結済みの版しか読まない。後の版で凍結済みの feature の仕様が変わったら、改訂として `impact.py` で直す
+2. **設計の承認（仕様書の凍結）** — タグ `spec/vN`。打つのは workflow `spec-release` だけ。実装は凍結した版しか読まない。**部分の凍結**（2026-12-19 オーナー決定）: 設計と実装を重ねる日程では、レビューを済ませた feature だけを先に凍結してよい（`spec-release` の入力 `features`。版は積み上げで、タグの本文の `features:` 行に凍結済みの feature が残る。`all` は全部）。実装は自分の feature が凍結済みの版しか読まない。部分の凍結の検査は、凍結する feature（前の版の分を含む）に関わる指摘だけで止める（`spec_check --release spec --features …`。`tools/freeze_scope.py`）。範囲は feature の `@FN` のタグから、画面・API・決定表・エンティティ・問合せへたどる。ほかの feature の指摘と、PJ の管理（WBS・見積もり・目標）の指摘は警告に下げる。どの機能にも結びつかない不備（指す先が無い・blocks の無い問合せなど）は止める。後の版で凍結済みの feature の仕様が変わったら、改訂として `impact.py` で直す
 3. **受入** — 人が E2E のエビデンスを見て PR を承認する
 4. **本番の反映** — インフラのリポジトリで、環境ごとの承認（GitHub の environment）を通す
 
@@ -131,6 +131,7 @@ uv sync                                         # 初回
 uv run python tools/spec_check.py               # ID のつながり・用語・タグ・網羅・置き場所と meta
 uv run python tools/spec_check.py --ready design # 設計チームの入口: 要件定義が一通りできているか（足りなければ終了コード 1 と足りないもの）
 uv run python tools/spec_check.py --release req # 要件のタグ（任意）を打てるか
+uv run python tools/spec_check.py --release spec --features sales/order # 部分の凍結: その feature に関わる指摘だけで止める
 # 警告の重さは番号ごとの優先度（templates/standards/check-levels.yaml）: 高 = ゲートでエラー / 中 = docs/00-project/check-waivers.yaml に残す理由を書いたものだけ通す / 低 = 情報
 # 通ったゲートは --release … --record-gate req/vN|spec/vN で記録する（中の警告が 2 回のゲートに残るか、直した後に再び出ると高に格上げ）
 uv run pytest -q                                # テスト

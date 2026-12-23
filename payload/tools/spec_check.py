@@ -127,6 +127,8 @@
   python tools/spec_check.py --ready design  # 設計チームの入口: 要件定義が一通りできているか（tools/req_ready.py。足りなければ 1）
   python tools/spec_check.py --release req   # 要件のタグ（req/vN。任意。客先の承認の記録を残したいときに打つ）を打てるか
   python tools/spec_check.py --release spec  # 設計のタグ（spec/vN）を打てるか
+  python tools/spec_check.py --release spec --features sales/order   # 部分の凍結: その feature に関わる指摘だけで止める
+                                                                    # （tools/freeze_scope.py）
   python tools/spec_check.py --release spec --record-gate spec/v1   # 通ったゲートに残る中の警告を記録する（承認の前にコミット）
   python tools/spec_check.py --json          # hooks 用
 終了コード: エラーが 1 件でもあれば 1。
@@ -1830,7 +1832,8 @@ def check_subsystems(repo: "Repo", rep: Report):
             rep.warn("H3.短名" if level == "warn" and code == "H3" else code, where, msg)
 
 
-def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None) -> Report:
+def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None,
+        features: list[str] | None = None) -> Report:
     rep = Report()
     repo = Repo(root, rep)
     check_refs(repo, rep)
@@ -1886,6 +1889,9 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_tailoring(repo, rep)
     check_internal_exposure(repo, rep)
     rep.items = check_levels.grade(rep.items, release, root, gate_name)   # 警告の重さはここで決める
+    if features:   # 部分の凍結は、凍結する feature に関わる指摘だけで止める（backlog 153）
+        import freeze_scope
+        rep.items = freeze_scope.apply(repo, rep.items, features)
     return rep
 
 
@@ -1893,6 +1899,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--release", choices=["req", "spec"])
+    ap.add_argument("--features", nargs="+", metavar="名前", help="部分の凍結: --release spec と一緒に使う。凍結する feature"
+                                                                "（specs/features からの名前）に関わる指摘だけで止める")
     ap.add_argument("--build", action="store_true", help="単体テストと単体テスト仕様の対応も見る")
     ap.add_argument("--ready", choices=["design"], help="設計チームの入口で、要件定義が一通りできているかを確かめる（tools/req_ready.py）")
     ap.add_argument("--json", action="store_true")
@@ -1902,6 +1910,8 @@ def main() -> int:
     a = ap.parse_args()
     if a.record_gate and not a.release:
         ap.error("--record-gate は --release req か spec と一緒に使う")
+    if a.features and a.release != "spec":
+        ap.error("--features は --release spec と一緒に使う")
     name = a.record_gate or a.gate_name
     if name and a.release and not (check_levels.GATE_NAME_RE.fullmatch(name) and name.startswith(a.release + "/")):
         ap.error(f"ゲートの名前は {a.release}/vN の形にする（{name}）")
@@ -1910,7 +1920,10 @@ def main() -> int:
         res = req_ready.check(pathlib.Path(a.root))
         print(json.dumps(res, ensure_ascii=False, indent=1) if a.json else req_ready.to_markdown(res))
         return 0 if res["ready"] else 1
-    rep = run(pathlib.Path(a.root), a.release, a.build, name)
+    try:
+        rep = run(pathlib.Path(a.root), a.release, a.build, name, a.features)
+    except ValueError as e:
+        ap.error(str(e))
     if a.record_gate:   # いま記録するので「記録がまだ無い」は言わない
         rep.items = [i for i in rep.items if i["code"] != "C6"]
     if a.json:

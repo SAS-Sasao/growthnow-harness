@@ -1,21 +1,67 @@
 name: ci
 # 単体テスト・ステップ定義・検査のスクリプトのテストと、単体テスト仕様（UT）との対応
+# 目安: ふだんの PR は 10 分以内、汎用版の同期の PR は 30 分以内。超えてきたら --durations の重いものを直すか、tools/ci_scope.py の HEAVY を見直す。
+# 汎用版の道具のテスト（tests/tools）は、同期の PR（枝 chore/harness-sync-）・ラベル full-test・手で起動・道具の側のファイルが変わったときは全部を回し、
+# ほかは重いものを外す（決め方は tools/ci_scope.py）。案件のテスト（tests/tools の外）はいつも全部を回す。
+# test は必須の検査の名前なので変えない。paths で絞らない（絞ると結果が返らず、PR が待ち続ける）
+# DB: PostgreSQL 17 をサービスで立て、接続先は PG* の環境変数で渡す（手元の compose.yaml の api と同じ名前）。表は db/schema.sql があれば流す。
+# 画面を通す結合（@e2e と tests/e2e/）はここでは回さず手元だけ（CI_SKIP_E2E。飛ばした理由は -rs で出る）
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]   # labeled: full-test を付けたら回し直す
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: ci-only-password   # CI の中だけの値（この job の間だけある DB）
+          POSTGRES_DB: growthnow
+          TZ: Asia/Tokyo
+          PGTZ: Asia/Tokyo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U app -d growthnow"
+          --health-interval 3s --health-timeout 3s --health-retries 30
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: app
+      PGPASSWORD: ci-only-password
+      PGDATABASE: growthnow
+      PGTZ: Asia/Tokyo
+      CI_SKIP_E2E: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 変わったファイルを base（push は前の先端）と比べるため
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen || uv sync
-      - name: テスト
+      - name: DB に表を作る
         run: |
-          set -o pipefail
-          uv run pytest -q
+          set -euo pipefail
+          if [ -n "${PGHOST:-}" ] && [ -f db/schema.sql ]; then
+            psql -X -q -v ON_ERROR_STOP=1 -f db/schema.sql
+          fi
+      - name: テスト
+        env:
+          CI_SCOPE: auto
+        run: |
+          set -euo pipefail
+          args=$(uv run python tools/ci_scope.py)
+          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 tests/tools $args
+          uv run pytest -q -rs --durations=0 --durations-min=1 --ignore=tests/tools || [ $? -eq 5 ]   # 5 は案件のテストが無いとき
       - name: 単体テストと単体テスト仕様の対応
         run: uv run python tools/spec_check.py --build

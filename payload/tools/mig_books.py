@@ -1,4 +1,4 @@
-"""mig_books — 現行の引き継ぎの文書（現行資産一覧など）の章の表。design_books の view_rows から呼ぶ（view は legacy_ で始まる）。
+"""mig_books — 現行の引き継ぎの文書（現行資産一覧など）の章の表。design_books の view_rows から呼ぶ（view は VIEWS にある名前）。
 
 現行仕様書（DOC-R05）は 1 冊の Excel に業務ルールを業務ごとのシートで持つ。業務ルールの行が多い案件（目安は
 templates/standards/tailoring-defaults.yaml の legacy_spec_split）は、業務ごとに 1 ファイルに分ける。
@@ -8,14 +8,18 @@ from __future__ import annotations
 import types
 
 import legacy
+import mig_check
 import tailor
 
-REQ_STEMS = ("legacy-assets", "legacy-spec", "legacy-coverage")   # design_books の Model が読む要件の側の原本
+REQ_STEMS = ("legacy-assets", "legacy-spec", "legacy-coverage", "traceability")   # design_books の Model が読む要件の側の原本
+TM_VIEWS = ("tm_map", "tm_new", "tm_counts", "tm_open")   # トレーサビリティマトリックス（DOC-R15）の章
 VIEW_SOURCES = {
     **{v: (("req:legacy-assets",), ()) for v in ("legacy_assets", "legacy_survey", "legacy_data")},
     **{v: (("req:legacy-assets", "req:legacy-spec"), ()) for v in ("legacy_businesses", "legacy_rules", "legacy_dictionary", "legacy_behaviors", "legacy_inquiries")},
     "legacy_uncovered": (("req:legacy-assets", "req:legacy-spec", "req:legacy-coverage"), ()),
+    **{v: (("req:traceability", "req:legacy-spec", "req:functional-requirements", "req:business-requirements"), ()) for v in TM_VIEWS},
 }
+VIEWS = frozenset(VIEW_SOURCES)   # design_books がこの道具に渡す view
 s = legacy.s
 SPLIT = {"max_rules": 200}   # 業務ルールの行がこれを超えたら、業務ごとのファイルに分ける
 COMMON = "共通"   # 分けるときに、どの業務とも言えない行を入れる業務
@@ -208,8 +212,78 @@ def rule_sheets(bk, m, part: dict, rel: str) -> bool:
     return bool(rows)
 
 
+def _tm_business(row: dict) -> str:
+    return s(row.get("business")) or "—"
+
+
+def _tm_order(spec: dict, trace: dict) -> list[str]:
+    """業務の順: 現行仕様書に初めて出た順。仕様書に無い業務は対応表に出た順で後ろ。"""
+    names = [b or "—" for b, _ in mig_check.function_pairs(spec)]
+    names += [_tm_business(x) for key in ("items", "new") for x in legacy.rows(trace, key)]
+    return list(dict.fromkeys(names))
+
+
+def _names_of(m, row: dict, key: str) -> str:
+    return "\n".join(m.name(i) for i in mig_check.refs(row, key))
+
+
+def _spec_text(row: dict, spec: dict) -> str:
+    """現行仕様の 1 文目の頭（20 字）と件数。"""
+    ids = mig_check.refs(row, "spec")
+    if not ids:
+        return "—"
+    by = {s(x.get("id")): s(x.get("statement")) for x in legacy.rows(spec)}
+    text = by.get(ids[0]) or ids[0]
+    return f"{text[:20]}{'…' if len(text) > 20 else ''}（{len(ids)} 件）"
+
+
+def _tm_rows(m, view: str) -> tuple[list[tuple[str, float, str]], list[list], str]:
+    trace, spec = m.y.get("req:traceability") or {}, m.y.get("req:legacy-spec") or {}
+    order = _tm_order(spec, trace)
+    rank = {b: n for n, b in enumerate(order)}
+    ordered = lambda rows: sorted(rows, key=lambda x: rank[_tm_business(x)])
+    items, new = ordered(legacy.rows(trace)), ordered(legacy.rows(trace, "new"))
+    note = ""
+    if view == "tm_map":
+        cols = [("業務", 14, "text"), ("現行の機能", 18, "text"), ("現行仕様", 28, "text"), ("区分", 12, "short"), ("理由", 30, "text"),
+                ("新しい要件", 28, "text"), ("移し方", 12, "short"), ("決定", 9, "short"), ("ID", 8, "id")]
+        rows = [[_tm_business(x), s(x.get("function")), _spec_text(x, spec), s(x.get("class")) or mig_check.UNDECIDED, s(x.get("reason")) or "—",
+                 _names_of(m, x, "req") or "—", s(x.get("how")) or "—", "・".join(mig_check.refs(x, "decided")) or "—", s(x.get("id"))]
+                for x in items]
+        n = sum(1 for x in items if not s(x.get("class")))
+        note = f"区分が未決の行が {n} 件ある。要件定義の担当が区分を決め、決定の記録に残す。" if n else ""
+    elif view == "tm_new":
+        cols = [("業務", 16, "text"), ("新しい要件", 40, "text"), ("理由", 46, "text"), ("ID", 8, "id")]
+        rows = [[_tm_business(x), _names_of(m, x, "req") or "—", s(x.get("reason")) or "—", s(x.get("id"))] for x in new]
+    elif view == "tm_counts":
+        heads = (*mig_check.CLASSES, mig_check.UNDECIDED)
+        cols = [("業務", 18, "text"), *[(h, 18 if len(h) > 4 else 10, "short") for h in heads], ("計", 8, "short")]
+        tally = {b: dict.fromkeys(heads, 0) for b in order}
+        for x in items:
+            kind = s(x.get("class"))
+            tally[_tm_business(x)][kind if kind in mig_check.CLASSES else mig_check.UNDECIDED] += 1
+        for x in new:
+            tally[_tm_business(x)]["新規"] += 1
+        counted = [(b, c) for b, c in tally.items() if any(c.values())]
+        total = {h: sum(c[h] for _, c in counted) for h in heads}
+        rows = [[b, *[str(c[h]) for h in heads], str(sum(c.values()))] for b, c in counted + ([("計", total)] if counted else [])]
+        note = "件数は機能の数。新規は現行に無い要件の行、未決は区分がまだ空の行。"
+    else:
+        cols = [("業務", 16, "text"), ("現行の機能", 30, "text"), ("足りないもの", 30, "text"), ("ID", 8, "id")]
+        rows = [[_tm_business(x), s(x.get("function")), "・".join(mig_check.lacking(x)), s(x.get("id"))]
+                for x in items if mig_check.lacking(x)]
+        rows += [[b or "—", fn, "対応の行", "—"] for b, fn in mig_check.missing_pairs(spec, trace)]
+        rows.sort(key=lambda r: rank.get(r[0], len(rank)))
+        rows = rows or [["—", "対応の無い行は無い", "—", "—"]]
+    if not mig_check.has_rows(trace):   # 対応表を書き始める前は、空の章にする
+        rows, note = [], ""
+    return cols, rows, note
+
+
 def view_rows(m, view: str) -> tuple[list[tuple[str, float, str]], list[list], str]:
     """(列 [(見出し, Excel の幅, 種類)], 行, 表の後ろの注記)。"""
+    if view in TM_VIEWS:
+        return _tm_rows(m, view)
     if view in SPEC_VIEWS:
         return _spec_rows(m, view, m.y.get("req:legacy-spec") or {})
     doc = m.y.get("req:legacy-assets") or {}

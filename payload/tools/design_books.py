@@ -643,7 +643,7 @@ def _fk(a: dict) -> tuple[str, str]:
 
 def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[list], str]:
     """(列 [(見出し, Excel の幅, 種類 text/id/short/link/mark)], 行, 表の後ろの注記)。行が無ければ空の並び。"""
-    if view.startswith("legacy_"):
+    if view in MIG.VIEWS:
         return MIG.view_rows(m, view)
     note = ""
     if view == "functions":

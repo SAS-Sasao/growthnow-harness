@@ -67,3 +67,39 @@ not_restored:                  # 復元しない資産と理由
 - 復元の対象は、資産一覧のプログラム・JCL・画面・種別不明のうち、一式にあって「移さない」でないもの。対象の全部が、どれかの行の根拠か `not_restored` に出ること（LG4）
 - 移さない・復元しないには、理由の区分（`reason_type`: 対象外・廃止・未使用・代替・次の回）と文（`reason`）の両方が要る。欠けると分母から外れない（LG4）。次の回は分母に残る。外した資産は、区分ごとの件数と一覧が率の出力と現行仕様書の「復元していない所」に出る。呼ぶ元がある資産を未使用にすると知らせる（LG4）
 - 復元していない行の率は `uv run python tools/legacy_scan.py --source {パス} --coverage --write` で数える（`legacy-coverage.yaml`。手で直さない）。PR の本文に全体の率を書く
+
+## トレーサビリティマトリックス（DOC-R15）`docs/01-requirements/03-system/traceability.yaml`
+
+現行の機能 1 つにつき 1 行で、次のシステムでどうなるかをつなぐ。「現行の機能」は現行仕様書の業務ルールの `business`・`function` の組を単位にする（資産は 1 本が複数の機能を持つので、行の単位にしない）。
+
+```yaml
+meta:
+  title: トレーサビリティマトリックス
+  renders_to: [{doc: DOC-R15, part: "1"}, {doc: DOC-R15, part: "2"}, {doc: DOC-R15, part: "3"}, {doc: DOC-R15, part: "4"}]
+items:                         # 1 行 = 現行の機能 1 つ
+  - id: TL-001
+    business: 受注登録            # 現行仕様書の business と同じ語
+    function: 金額の計算          # 現行仕様書の function と同じ語
+    spec: [LS-001, LS-002]       # 根拠の現行仕様の行
+    assets: [LA-002]             # 根拠の資産
+    class: 踏襲                   # 踏襲 / 変更 / 非互換による変更 / 廃止 / 新規（要件定義が書く。空は未決）
+    reason: ""                   # 廃止・変更・非互換による変更の理由
+    decided: DC-012              # 区分を人が決めた決定の記録
+    req: [FN-003, BR-010]        # 新しい要件（廃止は空）
+    how: 道具で変換                # 流用 / 道具で変換 / 手で直す / 作り直し（設計が書く）
+    incompat: [IC-003]           # 非互換による変更の元（設計が書く）
+new:                           # 現行に無い要件（新規）
+  - {id: TL-101, business: 受注登録, req: [FN-020], reason: 取引先の Web からの受注を足す}
+```
+
+行は担当ごとに分けず、**列の持ち主**を分ける。持ち主でない列は書き換えない。
+
+| 列 | 持ち主 |
+|---|---|
+| `id`・`business`・`function`・`spec`・`assets` | マイグレ（migration-mapper） |
+| `class`・`reason`・`decided`・`req`・`new` の行 | 要件定義 |
+| `how`・`incompat` | 設計 |
+
+- 区分は人が決める。AI は空のままにする（`decided` の無い区分を書かない）
+- 検査は MG1（`tools/mig_check.py`）: 現行仕様書の機能に対応の行が無い（中）・区分の空き（低。要件定義の残りとして件数）・踏襲・変更なのに `req` が無い（高）・廃止なのに `reason` か `decided` が無い（中）・`req`・`spec`・`assets`・`incompat`・`decided` が原本に無い ID を指す（エラー）
+- Excel は 4 シート（対応・新規・区分ごとの件数・対応の無い行）。件数は道具が数える。原本に件数を書かない

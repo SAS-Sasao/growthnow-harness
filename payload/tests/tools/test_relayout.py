@@ -2,6 +2,8 @@
 
 構成を切り替える PR では、EXPECTED を新しい木に書き換える（差分で何が変わったかが分かるようにする）。
 """
+import re
+
 import pytest
 import relayout_case as C
 import render
@@ -13,8 +15,8 @@ EXPECTED = """
 10-pm/DOC-P01_PJ計画書.xlsx
 10-pm/DOC-P11_問合せ一覧.html
 10-pm/DOC-P11_問合せ一覧.xlsx
-10-pm/DOC-P12-DS_課題管理簿_デジタル庁様式.xlsx
-10-pm/DOC-P13-DS_リスク管理簿_デジタル庁様式.xlsx
+10-pm/DOC-P12-DS_課題管理簿.xlsx
+10-pm/DOC-P13-DS_リスク管理簿.xlsx
 10-pm/_DOC-P90_見積内訳_社内用.pptx
 10-pm/_review/README.md
 10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-D03_基本設計書_業務の一覧.xlsx
@@ -38,7 +40,7 @@ EXPECTED = """
 20-requirements/DOC-R02-SS02_システム要件定義書_請求.xlsx
 20-requirements/DOC-R02_システム要件定義書_全体.html
 20-requirements/DOC-R02_システム要件定義書_全体.pptx
-20-requirements/DOC-R11-IPA_非機能要求グレード活用シート_IPA様式.xlsx
+20-requirements/DOC-R11-IPA_非機能要求グレード活用シート.xlsx
 20-requirements/DOC-R12_ステークホルダー一覧.xlsx
 30-design/DOC-D02_モジュール設計書.html
 30-design/DOC-D03_基本設計書_業務の一覧.html
@@ -57,9 +59,9 @@ EXPECTED = """
 30-design/機能詳細設計書/FN-001_受注登録.xlsx
 30-design/画面詳細設計書/SC-01_受注登録.xlsx
 40-test/単体テスト仕様書/FN-001_受注登録.xlsx
-99-補足資料/DOC-P01-DS_PJ計画書_デジタル庁様式.docx
-99-補足資料/DOC-P02-DS_WBS_デジタル庁様式.xlsx
-99-補足資料/DOC-R00-DS_要件定義書_デジタル庁様式.docx
+99-補足資料/DOC-P01-DS_PJ計画書.docx
+99-補足資料/DOC-P02-DS_WBS.xlsx
+99-補足資料/DOC-R00-DS_要件定義書.docx
 DOC-X01_成果物一覧.xlsx
 _trace.html
 assets/doc.css
@@ -115,4 +117,5 @@ def test_リンクの検査は_先の無いファイルとアンカーを見つ�
 def test_移し替えの土台の前の構成は_生成の木と同じ():
     """relayout_case.MOVES に固定した前の構成が、実際の生成と食い違わないこと（取り込んだ台帳・集計・_incoming は生成しない）。"""
     made = {p for p in [*C.MOVES, *C.STAYS] if "取り込んだ台帳" not in p and "集計" not in p and not p.startswith("_incoming/")}
-    assert made == set(EXPECTED)
+    # 前の構成（0.7.3 まで）のファイル名は様式の名前を含む。0.7.4 で名前から外した（backlog 113-2）
+    assert {re.sub(r"_(デジタル庁|IPA)様式(?=\.)", "", p) for p in made} == set(EXPECTED)

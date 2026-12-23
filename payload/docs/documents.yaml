@@ -22,7 +22,7 @@
 #   - form のある文書は、原本の meta.renders_to ではなく expects で章に入れる（同じ原本の別の見せ方のため）
 # - formats の pptx: tools/render.py が tools/render_slides.py を呼んで作る。対応表は templates/slides/ の YAML（document.id が文書の ID）。
 #   pptx の文書のプロパティに元にした原本の指紋と生成器の版を書き、render.py --check が今の原本と比べる（無い・古い・網羅の残り → エラー）
-# - file_name: 生成するファイルの短い名前。ファイルは {id}_{file_name}.{拡張子}（例 DOC-R00-DS_要件定義書_デジタル庁様式.docx）
+# - file_name: 生成するファイルの短い名前。ファイルは {id}_{file_name}.{拡張子}（例 DOC-R00-DS_要件定義書.docx。どの様式かは ID の -DS・-IPA で分かる）
 # - refs: 外部の成果物番号（任意。例 発注元の成果物一覧の B-1）。成果物一覧の列に出す
 # - lists: Excel の列 → 選択肢の名前（docs/lists.yaml）。その列にプルダウン（入力規則）を付ける。sheets[] の中にも書ける
 # - layout: 体裁（tools/doc_layout.py の先頭のとおり）。案件で変えるときは docs/templates/templates.yaml に同じ id で layout を書く
@@ -1809,7 +1809,7 @@ documents:
     purpose: "業務要件定義書とシステム要件定義書の内容を、デジタル庁の要件定義書標準テンプレートの様式で出したものである。様式の指定がある発注元に渡す。"
     readers:
       - {who: 公的な様式で受け取る発注元, why: 要件定義の内容を指定の様式で確かめる}
-    file_name: 要件定義書_デジタル庁様式
+    file_name: 要件定義書
     stage: 要件定義
     formats: [docx]
     template: 公的な様式（デジタル庁 DS-120 の「要件定義書標準テンプレート」。行政機関向けの節は未記入にする）
@@ -1860,7 +1860,7 @@ documents:
     purpose: "PJ 計画書の内容を、デジタル庁のプロジェクト計画書テンプレート例の様式で出したものである。様式の指定がある発注元に渡す。"
     readers:
       - {who: 公的な様式で受け取る発注元, why: 計画の内容を指定の様式で確かめる}
-    file_name: PJ計画書_デジタル庁様式
+    file_name: PJ計画書
     stage: 要件定義
     formats: [docx]
     template: 公的な様式（デジタル庁 DS-120 の「プロジェクト計画書テンプレート例」。行政機関向けの節は未記入にする）
@@ -1925,7 +1925,7 @@ documents:
     purpose: "作業の分解と日程を、デジタル庁の WBS 例の様式で出したものである。"
     readers:
       - {who: 発注元の PM・開発側の PM, why: 作業と日程を指定の様式で確かめる}
-    file_name: WBS_デジタル庁様式
+    file_name: WBS
     stage: 要件定義
     formats: [xlsx]
     template: 公的な様式（デジタル庁 DS-120 の「WBS例」。ステークホルダーの列は担当と日程の列に置き換える）
@@ -1947,7 +1947,7 @@ documents:
     purpose: "課題の一覧と対応の状況を追うための管理簿である。様式はデジタル庁 DS-120 の課題管理の書式例を使う。"
     readers:
       - {who: 発注元の PM・開発側の PM, why: 課題の対応の状況を会議で確かめる}
-    file_name: 課題管理簿_デジタル庁様式
+    file_name: 課題管理簿
     stage: 要件定義
     formats: [xlsx]
     template: 公的な様式（デジタル庁 DS-120 の「プロジェクト管理要領 別紙2-A02 課題管理の書式例」）
@@ -1983,7 +1983,7 @@ documents:
     purpose: "リスクの一覧と対策を追うための管理簿である。様式はデジタル庁 DS-120 のリスク分析の検討事項を使う。"
     readers:
       - {who: 発注元の PM・開発側の PM, why: リスクの評価と対策を会議で確かめる}
-    file_name: リスク管理簿_デジタル庁様式
+    file_name: リスク管理簿
     stage: 要件定義
     formats: [xlsx]
     template: 公的な様式（デジタル庁 DS-120 の「プロジェクト管理要領 別紙2-A01 リスク分析の検討事項」）
@@ -2012,7 +2012,7 @@ documents:
     purpose: "非機能要件の全件を、項目ごとに確かめるためのシートである。様式は IPA の非機能要求グレード 2018 の活用シートを使う。"
     readers:
       - {who: 発注元の情報システムの担当・開発側の方式の担当, why: 非機能の各項目の選んだレベルを確かめる}
-    file_name: 非機能要求グレード活用シート_IPA様式
+    file_name: 非機能要求グレード活用シート
     stage: 要件定義
     formats: [xlsx]
     template: 公的な様式（IPA 非機能要求グレード 2018 の活用シート。NF の grade（項番とレベル）で行を選ぶ）

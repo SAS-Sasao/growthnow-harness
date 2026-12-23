@@ -1,5 +1,6 @@
 # 汎用版のテスト: 管理コマンド・配るもの（payload）・手順書の HTML。payload のテストはファイル単位で 3 組に分けて同時に回す
-# （分け方は bin/ci_shard.py）。結果は test の job にまとめる
+# （分け方は bin/ci_shard.py）。組の中でも pytest-xdist で
+# ファイル単位に並べる（同じファイルのテストは同じプロセス）。結果は test の job にまとめる
 name: ci
 on:
   pull_request:
@@ -31,7 +32,7 @@ jobs:
           set -euo pipefail
           uv sync
           files=$(python3 ../bin/ci_shard.py ${{ matrix.shard }} 3)
-          uv run pytest -q --durations=0 --durations-min=1 $files
+          uv run --with pytest-xdist==3.8.0 pytest -q -n auto --dist loadfile --durations=0 --durations-min=1 $files
       - name: 配るもの（payload）の検査
         if: matrix.shard == 1
         working-directory: payload

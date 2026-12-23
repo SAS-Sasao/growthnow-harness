@@ -2297,7 +2297,7 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             status, approved = "未着手", ""
         else:
             _, status, tag = doc_version(root, d, rels)
-            approved = tag if status == "承認済" else ""
+            approved = tag.split("/")[-1] if status == "承認済" else ""   # 客先に出すので版の番号だけ（タグの名前は出さない）
         name = d.get("name", "")
         if d.get("builtin") == "review":   # レビュー指摘表は台帳の数だけを出す（台帳は Pages に出さないフォルダにあり、リンクしない）
             name, files = f"{name}（{len(files)} 件）" if files else name, []

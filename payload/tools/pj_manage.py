@@ -167,7 +167,7 @@ def mgmt_default(skey: str, plan: dict) -> dict:
             "ledger": {**ledger, "where": "成果物ごとに 1 ファイル。共有の場（"
                                           + ("。".join(x for x in (_s(place.get("name")), _s(place.get("where"))) if x) or "SharePoint 等")
                                           + "）で発注元と回す",
-                       "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、ハーネスが"
+                       "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、開発側が"
                                  "台帳の確認（記入の欠け・回答の遅れ・雛形との列のずれなど）と、レビュー指摘の集計をする",
                        "customer": "指摘の受け付け・回答・直しの確認は、この台帳で発注元とやり取りする",
                        "states": "・".join(FINDING_STATES), "header": FINDING_HEADER, "columns": FINDING_COLUMNS,

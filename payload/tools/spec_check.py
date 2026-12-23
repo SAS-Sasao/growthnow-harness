@@ -61,7 +61,7 @@
      N3 生成した成果物一覧（DOC-X01）で作成する顧客提示の成果物と、成果物定義書（DOC-X04）の一覧表の成果物が食い違う（エラー。
      render.py で作り直す） / N4 成果物定義書の記載の定義（docs/00-project/deliverable-definitions.yaml）が目録に無い成果物・章を指す、
      形が違う（エラー）、定義書に載る成果物の章に定義が無い（警告）
-     N5 客先向けの生成物に道具の操作の語がある（tools/customer_words.py。内部管理と _ で始まるファイルは見ない）
+     N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml。内部管理と _ で始まるファイルは見ない）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
      （図で見せる層 ＋ 表で押さえる詳細の層。tools/diagrams.py の KINDS）
   P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
@@ -1075,10 +1075,18 @@ def check_definition_list(repo: Repo, rep: Report):
         listed = {r[at["ID"]] for r in rows[head + 1:]   # 要否の欄が空の行（成果物一覧そのもの）は、いつも作る
                   if r[at["ID"]].startswith("DOC-") and r[at["作成の要否"]] not in tailor.CREATE[1:] and r[at["顧客提示"]] != "内部管理"
                   and r[at["状態"]] != "廃止"}
-        defined = {sh.table.cell(i, 0).text.strip()
-                   for sl in Presentation(str(decks[0])).slides for sh in sl.shapes if sh.name == DS_.OVERVIEW_TABLE
-                   for i in range(1, len(sh.table.rows))}
-        defined = {x for x in defined if x.startswith("DOC-")}   # 行が次の枚へ続くときの空の ID の升を除く
+        sure, waiting = set(), set()   # 決まった成果物の一覧と、確定待ちのうち案が「作成する」の成果物
+        for sl in Presentation(str(decks[0])).slides:
+            for sh in sl.shapes:
+                if sh.name in (DS_.OVERVIEW_TABLE, DS_.PENDING_TABLE):
+                    plan = [c.text.strip() for c in sh.table.rows[0].cells].index(DS_.PLAN_COL) if sh.name == DS_.PENDING_TABLE else 0
+                    for i in range(1, len(sh.table.rows)):
+                        did = sh.table.cell(i, 0).text.strip()
+                        if sh.name == DS_.OVERVIEW_TABLE:
+                            sure.add(did)
+                        elif sh.table.cell(i, plan).text.strip() == tailor.CREATE[0]:
+                            waiting.add(did)
+        defined = {x for x in sure | waiting if x.startswith("DOC-")}   # 行が次の枚へ続くときの空の ID の升を除く
     except Exception as ex:   # 読めない生成物は黙って通さない
         rep.err("N3", f"{DP.OUT}/{decks[0].name}", f"成果物一覧と成果物定義書を読めない（{type(ex).__name__}: {ex}）。render.py で作り直す")
         return
@@ -1089,8 +1097,25 @@ def check_definition_list(repo: Repo, rep: Report):
             rep.err("N3", f"{DP.OUT}/{decks[0].name}", f"定義書にある成果物を成果物一覧は作成するとしていない（{'・'.join(extra[:6])}）。render.py で作り直す")
 
 
+def check_definition_decisions(repo: Repo, rep: Report):
+    """N6 作成の要否を人が決めていない顧客提示の成果物（成果物定義書の確定待ち）。承認のゲートではエラー。"""
+    import deliverable_spec as DS_
+    import render_forms
+    try:
+        cat = render_forms.load_catalog(repo.root)[0]
+    except Exception:   # 目録が読めないことは N1・N2 が知らせる
+        return
+    if not any(str(d.get("id")) == DS_.DOC_ID for d in DS_.documents(cat)):
+        return
+    ids = [str(d["id"]) for d in DS_.pending(cat)]
+    if ids:
+        rep.warn("N6", "docs/00-project/tailoring.yaml", f"作成の要否を人が決めていない成果物が {len(ids)} 件ある（{'・'.join(ids[:6])}）。"
+                 "発注元と決め、tools/tailor.py set で記録する")
+
+
 def check_definitions(repo: Repo, rep: Report):
     """N4 成果物定義書の記載の定義: 案件の原本の形と指す先、定義書に載る成果物の章の定義の抜け。"""
+    import customer_words
     import deliverable_spec as DS_
     import render_forms
     import tailor
@@ -1114,9 +1139,9 @@ def check_definitions(repo: Repo, rep: Report):
             if did not in docs:
                 rep.err("N4", rel, f"documents の {n} 件目の id が目録に無い（{did or '空'}）")
                 continue
-            word = DS_.INTERNAL_WORDS.search(yaml.safe_dump(row, allow_unicode=True))
-            if word:
-                rep.warn("N4", rel, f"{did} に道具や原本の言葉がある（{word.group(0)}）。定義書は発注元と合意する文書なので中身の言葉で書く")
+            words = customer_words.find(yaml.safe_dump(row, allow_unicode=True), repo.root, definition=True)
+            if words:
+                rep.warn("N4", rel, f"{did} に社内の語がある（{'・'.join(words[:8])}）。定義書は発注元と合意する文書なので中身の言葉で書く")
             numbers = {str(p.get("part")) for p in docs[did].get("parts") or [] if isinstance(p, dict)}
             for p in row.get("parts") or []:
                 if not isinstance(p, dict) or not (p.get("part") or p.get("name")):
@@ -1944,15 +1969,15 @@ def check_subsystems(repo: "Repo", rep: Report):
 
 
 def check_customer_words(repo: Repo, rep: Report):
-    """N5 客先向けの生成物に道具の操作の語がある（tools/customer_words.py）。"""
+    """N5 客先向けの生成物に社内の語がある（tools/customer_words.py）。"""
     out = repo.root / DP.OUT
     if not out.is_dir():
         return
     import customer_words
     import tailor
     internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or [] if tailor.info(d).get("show") == "内部管理"}
-    for rel, words in customer_words.scan(out, internal).items():
-        rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に道具の操作の語がある（{'・'.join(words)}）。原本の文を、文書の状態や中身の言葉に直す")
+    for rel, words in customer_words.scan(out, internal, repo.root).items():
+        rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に社内の語がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す")
 
 
 def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None) -> Report:
@@ -1971,6 +1996,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_doc_ids(repo, rep)
     check_definition_list(repo, rep)
     check_definitions(repo, rep)
+    check_definition_decisions(repo, rep)
     check_customer_words(repo, rep)
     check_figures(repo, rep)
     check_doc_structure(repo, rep)

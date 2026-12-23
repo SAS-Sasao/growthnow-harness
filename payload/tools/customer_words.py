@@ -1,25 +1,38 @@
-"""客先が読む文書に出てはいけない、道具の操作の語を探す（spec_check の N5）。
+"""客先が読む文書に出てはいけない社内の語を探す（spec_check の N4・N5）。語の原本は templates/standards/customer-words.yaml。
 
-- 止めるもの: 客先向けの文書に、うっかり道具の操作の語が載ること（道具が書く固定の文と、担当が原本に書いた文の両方）
+- 止めるもの: 客先向けの文書に、うっかり社内の語（AI・担当の呼び名・道具の名前と操作・版の管理の語）が載ること（道具が書く固定の文と、担当が原本に書いた文の両方）
 - 壁: 生成した文書の文字の照合だけ。言い換えて抜けようとする書き方は対象にしない
 - 見ないもの: 名前が _ で始まるファイルとフォルダ（作る側の頁・社内向け・取込）と、内部管理の成果物
 """
+import functools
 import html
 import pathlib
 import re
 import zipfile
 from xml.etree import ElementTree
 
-# 設計の文書に正しく出る語（openapi.yaml などのファイル名・リリースのタグ）には当たらない形にする
-PATTERN = re.compile(r"タグを打(?:つ|って|った)|render\.py|tools/render|spec_check|sync-projects"
-                     r"|(?<![\w.])YAML(?!\w)|\w+\.py (?:pull|push|init|import)\b")
+import yaml
+
+HERE = pathlib.Path(__file__).resolve().parent.parent
+FILE = "templates/standards/customer-words.yaml"   # 語の原本。案件に無ければ道具のある側のもの
+DEFINITION_DOC = "DOC-X04"   # この文書（成果物定義書）には definition の語も当てる
 PARTS = {".docx": ("word/document.xml",), ".pptx": ("ppt/slides/slide",),
          ".xlsx": ("xl/sharedStrings.xml", "xl/worksheets/sheet")}
 BLOCKS = ("p", "si", "is")   # 1 つながりの文字の単位（段落・共有の文字列・升の中の文字列）
 
 
-def find(text: str) -> list[str]:
-    return sorted(set(PATTERN.findall(text)))
+@functools.lru_cache(maxsize=None)
+def _patterns(path: pathlib.Path) -> dict[str, re.Pattern]:
+    groups = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return {k: re.compile("|".join(f"(?:{w})" for ws in groups[k].values() for w in ws)) for k in ("all", "definition")}
+
+
+def find(text: str, root: pathlib.Path | None = None, definition: bool = False) -> list[str]:
+    """text にある社内の語（重複なし・並び順）。definition: 成果物定義書の追加の語も当てる。"""
+    path = pathlib.Path(root) / FILE if root else HERE / FILE
+    pats = _patterns(path if path.is_file() else HERE / FILE)
+    hits = {m.group(0) for k in ("all",) + (("definition",) if definition else ()) for m in pats[k].finditer(str(text))}
+    return sorted(hits)
 
 
 def text_of(path: pathlib.Path) -> str:
@@ -38,7 +51,7 @@ def text_of(path: pathlib.Path) -> str:
     return "\n".join(out)
 
 
-def scan(out: pathlib.Path, internal: set[str] = frozenset()) -> dict[str, list[str]]:
+def scan(out: pathlib.Path, internal: set[str] = frozenset(), root: pathlib.Path | None = None) -> dict[str, list[str]]:
     """deliverables/ の客先向けの文書で見つかった語（相対パス → 語）。internal は内部管理の成果物の ID。"""
     hits = {}
     for path in sorted(out.rglob("*")):
@@ -46,7 +59,7 @@ def scan(out: pathlib.Path, internal: set[str] = frozenset()) -> dict[str, list[
         if path.suffix not in (".html", *PARTS) or any(x.startswith("_") for x in rel.parts) \
                 or path.name.split("_")[0] in internal:
             continue
-        words = find(text_of(path))
+        words = find(text_of(path), root, path.name.split("_")[0] == DEFINITION_DOC)
         if words:
             hits[rel.as_posix()] = words
     return hits

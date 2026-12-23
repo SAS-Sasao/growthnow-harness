@@ -3517,7 +3517,7 @@ def fig_phases(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -
             dmax = max(dmax, dy - y)
         y += dmax + 20
     H = y
-    H += f.legend(0, H, [("diamond", "フェーズゲート（承認のタグ）"), ("box", "成果物（plan の deliverables）")])
+    H += f.legend(0, H, [("diamond", "フェーズゲート（承認の節目）"), ("box", "成果物（plan の deliverables）")])
     return f.wrap(W, H, "工程の流れ。" + "、".join(f"{p['wbs']} {label_of(p, 'task')}" for p in phases)
                   + " の順に進み、フェーズゲートと成果物を工程の下に示す。", purpose=purpose, detail=detail, fig_id="fig-phases")
 

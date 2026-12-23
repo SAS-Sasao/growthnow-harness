@@ -917,10 +917,11 @@ def build_template(path: pathlib.Path = TEMPLATE) -> pathlib.Path:
 
 
 def _fix_props(prs, title):
+    import render_forms
     cp = prs.core_properties
     cp.title = title
-    cp.author = "GrowthNow ハーネス"
-    cp.last_modified_by = "GrowthNow ハーネス"
+    cp.author = render_forms.GENERATOR
+    cp.last_modified_by = render_forms.GENERATOR
     fixed = datetime.datetime(2026, 12, 19, 0, 0, 0)
     cp.created = cp.modified = fixed
     cp.revision = 1
@@ -5384,7 +5385,7 @@ def r_gates(deck, root, sec):
     n_ms = sum(1 for r in rows if r[0] == "里程標")
     known = sum(1 for r in rows if _ym(r[1]) is not None)
     title = _msg(sec, f"里程標 {n_ms}・フェーズゲート {len(rows) - n_ms}。月が決まっているのは {known}、残り {len(rows) - known} は TBD")
-    paged_table(deck, title, ["種類", "時期", "名前", "承認のタグ・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
+    paged_table(deck, title, ["種類", "時期", "名前", "承認の版・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
                 ["c", "l", "l", "l", "l"], covers_of=lambda ch: sec.get("covers", []), detail=sec.get("detail"), note=sec.get("note"),
                 source=sec.get("source_label"), emph_of=lambda ch: {(ri, 1) for ri, r in enumerate(ch) if "TBD" in r[1]})
 
@@ -6948,7 +6949,7 @@ RENDERERS.update({"subsystems": r_subsystems, "subsystem_card": r_subsystem_card
 
 # ---------------------------------------------------------------- 成果物定義書（DOC-X04。中身は tools/deliverable_spec.py）
 def _definition_inputs(root):
-    """目録（render.py は分けた版を含むテーラリング済みの目録を渡す）・記載の定義・承認する人。読んだ原本は指紋に残る。"""
+    """目録（render.py は分けた版を含むテーラリング済みの目録を渡す）・記載の定義・承認する人・作成の時期。読んだ原本は指紋に残る。"""
     import deliverable_spec as DS_
     import render_forms
     import tailor
@@ -6956,34 +6957,118 @@ def _definition_inputs(root):
     for rel in ("docs/documents.yaml", "docs/templates/templates.yaml", tailor.FILE, "project.yaml", DS_.DEFAULT_FILE, DS_.PROJECT_FILE):
         if source_exists(root, rel):
             load_yaml(root, rel)
-    approvers = DS_.phase_approvers(load_yaml(root, "docs/00-project/phases.yaml") or {})
-    return DS_, cat, {k: PEOPLE.humanize(v) if SH_RE.search(v) else v for k, v in approvers.items()}
+    phases = load_yaml(root, "docs/00-project/phases.yaml") or {}
+    approvers = DS_.phase_approvers(phases)
+    return (DS_, cat, {k: PEOPLE.humanize(v) if SH_RE.search(v) else v for k, v in approvers.items()},
+            DS_.definitions(root), DS_.phase_dates(phases))
 
 
-def r_deliverable_overview(deck, root, sec):
-    DS_, cat, approvers = _definition_inputs(root)
-    cols, rows, widths = DS_.overview(cat, approvers)
-    made = paged_table(deck, str(sec.get("title") or "作成する成果物の一覧"), cols, rows, widths, ["l"] * len(cols),
-                       detail=sec.get("detail"), pt=MIN_PT)
+def _named_table(made, name):
     for s in made:   # 成果物一覧との突き合わせ（spec_check の N3）が読む目印
         for shp in s.shapes:
             if shp.name == "表":
-                shp.name = DS_.OVERVIEW_TABLE
+                shp.name = name
+
+
+def r_deliverable_overview(deck, root, sec):
+    DS_, cat, approvers, defs, dates = _definition_inputs(root)
+    cols, rows, widths = DS_.overview(cat, approvers, defs, dates)
+    made = paged_table(deck, str(sec.get("title") or "作成する成果物の一覧"), cols, rows, widths, ["l"] * len(cols),
+                       detail=sec.get("detail"), pt=MIN_PT, top_note="\n".join(DS_.COMMON_NOTES))
+    _named_table(made, DS_.OVERVIEW_TABLE)
+
+
+def _block_table(slide, y, blocks, ws, pt):
+    """[(見出し, 章の行)] を 1 つの表にする。見出しの行は列をつないで太字にする。"""
+    rows, heads = [], []
+    for head, parts in blocks:
+        heads.append(len(rows))
+        rows.append([head] + [""] * (len(ws) - 1))
+        rows += parts
+    gs = table(slide, MARGIN, y, sum(ws), PART_COLS_SHOWN, rows, ws, ["l"] * len(ws), pt, strong_rows=heads)
+    t = gs.table
+    for i, (head, _) in zip(heads, blocks):
+        t.rows[i + 1].height = row_height([head], [sum(ws)], pt)
+        cell = t.cell(i + 1, 0)
+        cell.merge(t.cell(i + 1, len(ws) - 1))
+        cell.text = ""
+        tf = cell.text_frame
+        p = tf.paragraphs[0]
+        p.alignment = PP_ALIGN.LEFT
+        for k, line in enumerate(head.split("\n")):
+            if k:
+                p = tf.add_paragraph()
+                p.alignment = PP_ALIGN.LEFT
+            _put_runs(p, line, sum(ws) - Inches(0.14), pt, bold=k == 0, color=INK)
+        cell.fill.solid()
+        cell.fill.fore_color.rgb = AI_TINT
+    return gs
+
+
+def _packed_blocks(deck, title, blocks, sec, pt=MIN_PT):
+    """成果物ごとの塊（見出しの行 + 章の行）を、1 枚に入るだけ詰めて枚に分ける。塊が 1 枚に入らないときだけ章の行で分ける。"""
+    ws = col_ws(int(W - 2 * MARGIN), PART_WIDTHS_SHOWN, pt)
+    avail = (TABLE_ROOM - BODY_TOP - HEAD_H) / ROW_SCALE
+    hh = lambda head: row_height([head], [sum(ws)], pt)  # noqa: E731
+    pages, cur, used = [], [], 0
+    for head, parts in blocks:
+        rows = [[LB.maru_if_sentence(human(c)) for c in r] for r in parts]
+        rows = [x for r0 in rows for x in split_tall_row(r0, ws, pt, avail - hh(head))]
+        need = hh(head) + sum(row_height(r, ws, pt) for r in rows)
+        if cur and used + need > avail:
+            pages.append(cur)
+            cur, used = [], 0
+        take, size = [], hh(head)
+        for r in rows:
+            h = row_height(r, ws, pt)
+            if take and used + size + h > avail:   # 1 枚に入らない塊は、見出しを繰り返して次の枚へ
+                cur.append((head, take))
+                pages.append(cur)
+                cur, used = [], 0
+                head = head if head.startswith("（続き）") else f"（続き）{head}"
+                take, size = [], hh(head)
+            take.append(r)
+            size += h
+        cur.append((head, take))
+        used += size
+    if cur:
+        pages.append(cur)
+    for k, chunk in enumerate(pages):
+        t = title if len(pages) == 1 else f"{title}（{k + 1}/{len(pages)}）"
+        s = deck.add("図・表", t, detail=sec.get("detail"))
+        _block_table(s, BODY_TOP, chunk, ws, pt).name = PARTS_NAME
+
+
+def _definition_pages(deck, DS_, cat, defs, docs, suffix, sec):
+    by_stage: dict[str, list] = {}
+    for d in docs:
+        by_stage.setdefault(DS_.stage_name(d, cat), []).append(d)
+    for stage, ds in by_stage.items():
+        deck.section(f"{stage}の成果物{suffix}")
+        _packed_blocks(deck, f"{stage}の成果物の記載の定義{suffix}",
+                       [(DS_.block_head(defs, d), DS_.part_rows(defs, d)) for d in ds], sec)
 
 
 def r_deliverable_parts(deck, root, sec):
-    DS_, cat, _ = _definition_inputs(root)
-    defs = DS_.definitions(root)
-    stage = None
-    for d in DS_.targets(cat):
-        name = f"{d.get('name')}（{d.get('id')}）"
-        now = DS_.stage_name(d, cat)
-        if now != stage:
-            stage = now
-            deck.section(f"{stage}の成果物")
-        deck.sub(name)
-        paged_table(deck, f"{name}の記載の定義", DS_.PART_COLS, DS_.part_rows(defs, d), DS_.PART_WIDTHS, ["l"] * len(DS_.PART_COLS),
-                    pt=MIN_PT, top_note=DS_.header_text(defs, d), detail=sec.get("detail"))
+    """作成することが決まった成果物の定義。続けて、確定待ちの節（一覧と、案が作成するの成果物の定義）。"""
+    DS_, cat, approvers, defs, dates = _definition_inputs(root)
+    global PART_COLS_SHOWN, PART_WIDTHS_SHOWN, PARTS_NAME
+    PART_COLS_SHOWN, PART_WIDTHS_SHOWN, PARTS_NAME = DS_.PART_COLS, DS_.PART_WIDTHS, DS_.PARTS_TABLE
+    _definition_pages(deck, DS_, cat, defs, DS_.confirmed(cat), "", sec)
+    cols, rows, widths = DS_.pending_rows(cat, approvers, defs, dates)
+    if not rows:
+        return
+    deck.chapter_slide("作成の要否の確定待ち", "作成の要否がまだ決まっていない成果物である。現時点の案を発注元と確認して決める。")
+    deck.section("確定待ちの一覧")
+    made = paged_table(deck, "作成の要否の確定待ちの一覧", cols, rows, widths, ["l"] * len(cols), detail=sec.get("detail"), pt=MIN_PT)
+    _named_table(made, DS_.PENDING_TABLE)
+    waiting = [d for d in DS_.pending(cat) if d in DS_.targets(cat)]
+    _definition_pages(deck, DS_, cat, defs, waiting, "（確定待ち・案は作成する）", sec)
+
+
+PART_COLS_SHOWN: list = []
+PART_WIDTHS_SHOWN: list = []
+PARTS_NAME = ""
 
 
 RENDERERS.update({"deliverable_overview": r_deliverable_overview, "deliverable_parts": r_deliverable_parts})

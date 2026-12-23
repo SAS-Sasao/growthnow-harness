@@ -1,6 +1,9 @@
 """客先が読む文書に、道具の操作の語が出ない（tools/customer_words.py・spec_check の N5）。"""
 import pathlib
 
+import pytest
+import yaml
+
 import customer_words as CW
 import openpyxl
 import render_forms
@@ -8,6 +11,8 @@ import revisions as REV
 import spec_check
 from pptx import Presentation
 from pptx.util import Inches
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def broken(root: pathlib.Path) -> pathlib.Path:
@@ -32,7 +37,7 @@ def broken(root: pathlib.Path) -> pathlib.Path:
 def test_崩した見本の道具の語を見つける(tmp_path):
     got = CW.scan(broken(tmp_path) / "deliverables")
     assert sorted(got) == ["10-pm/DOC-P14_決定の記録.html", "DOC-R01_業務要件定義書.pptx", "DOC-X01_成果物一覧.xlsx"]
-    assert got["10-pm/DOC-P14_決定の記録.html"] == ["タグを打つ"]
+    assert got["10-pm/DOC-P14_決定の記録.html"] == ["承認のタグ"]
 
 
 def test_内部管理の成果物は見ない(tmp_path):
@@ -53,3 +58,32 @@ def test_道具が書く固定の文に道具の語が無い():
     texts = [REV.lead([]), render_forms.GENERATOR] + [str(c.value) for row in ws.iter_rows() for c in row if c.value]
     assert [t for t in texts if CW.find(t)] == []
     assert REV.lead([]) == "初版の承認前のため、改版の記録はまだ無い。"
+
+
+@pytest.mark.parametrize("text", [
+    "設計の前提を AI エージェントがそろえる", "設計チームの Claude", "AI が下書きし、人が直す",
+    "LLM で分類する", "生成: GrowthNow ハーネス", "PR を main に取り込み CI を通す", "版は spec/v1 から", "承認の後は req/vN とそろえる",
+    "pm-planner が作る", "PJ 管理チームが書く"])
+def test_社内の語を見つける(text):
+    assert CW.find(text), text
+
+
+@pytest.mark.parametrize("text", [
+    "開発側の PM とチーム", "インフラの担当", "openapi.yaml に API を書く", "CI/CD の流れ", "テストハーネス",
+    "ユーザーエージェントごとの表示", "リリースのタグを打ち検証へ出す", "PRIMARY KEY", "AIM という略号"])
+def test_客先の言葉と設計の言葉は当てない(text):
+    assert CW.find(text) == [], text
+
+
+def test_担当の呼び名は_全部の担当の定義の名前を表が受け持つ():
+    agents = sorted(p.stem for p in (ROOT / ".claude/agents").glob("*.md"))
+    assert agents and [a for a in agents if not CW.find(f"{a} が作る")] == []
+
+
+def test_定義書だけは道具や原本の名前も当てる(tmp_path):
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    for name in ("DOC-X04_成果物定義書.html", "DOC-D01_方式設計書.html"):
+        (out / name).write_text("<p>原本の YAML は templates/standards/x.yaml</p>", encoding="utf-8")
+    got = CW.scan(out)
+    assert "原本" in got["DOC-X04_成果物定義書.html"] and "原本" not in got["DOC-D01_方式設計書.html"]

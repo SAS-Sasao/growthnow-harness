@@ -36,7 +36,7 @@ import revisions as REV
 
 FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 LIST_SPARE = 200    # プルダウンを付ける行: 表の最終行 + この行数（後から行を足しても選べるように）
-GENERATOR = "GrowthNow ハーネス"
+GENERATOR = "開発側"   # 文書のプロパティの作成者（客先も見られるので、道具の名前にしない）
 CATALOG = "docs/documents.yaml"
 LOCAL_CATALOG = "docs/templates/templates.yaml"
 NUM_RE = re.compile(r"\d+(\.\d+)*")
@@ -650,7 +650,7 @@ def fill_docx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, n
     p.add_run("出典と生成").bold = True
     if note:
         doc.add_paragraph(note)
-    doc.add_paragraph(f"生成: {GENERATOR}。更新日: {ctx['date']}。")
+    doc.add_paragraph(f"更新日: {ctx['date']}。")
 
     cp = doc.core_properties
     when = stamp(ctx["date"])
@@ -955,7 +955,7 @@ def source_sheet(wb, note: str, ctx: dict):
     ws = wb.create_sheet("出典と生成")
     width = 88
     ws.column_dimensions["A"].width = width
-    for i, t in enumerate(["出典と生成", human(note), f"生成: {GENERATOR}。更新日: {ctx['date']}。"], 1):
+    for i, t in enumerate(["出典と生成", human(note), f"更新日: {ctx['date']}。"], 1):
         # 行は先に切っておく（字体の無い環境の LibreOffice で折り返しが紙の外へ出るため）。字の幅の違いに 2 割の余裕を見る
         c = ws.cell(row=i, column=1, value=DL.hard_wrap(t, width * 0.8) if t and i > 1 else (t or None))
         if i == 1:

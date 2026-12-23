@@ -118,7 +118,7 @@ slides:
 
   - type: gates
     toc: 里程標とフェーズゲート
-    lead: 里程標ごとに、通るフェーズゲート（承認のタグ）と、そこで承認するものを示す。
+    lead: 里程標ごとに、通るフェーズゲートと、そこで承認するものを示す。
     source:
       plan: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 1 部（計画と WBS）
@@ -144,7 +144,7 @@ slides:
     columns:
       - {key: what, label: 成果物, width: 7.4}
       - {key: wbs, label: WBS, width: 0.9, align: c}
-      - {key: gate, label: フェーズゲート（承認のタグ）, width: 2.0}
+      - {key: gate, label: フェーズゲート, width: 2.0}
       - {key: note, label: 注, width: 1.7}
     detail: DOC-P01 第 1 部（計画と WBS）・成果物一覧（DOC-X01）
     source_label: plan.yaml の deliverables

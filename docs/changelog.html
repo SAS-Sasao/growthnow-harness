@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-9-の詳細">0.7.9 の詳細</a></li>
 <li><a href="#s-0-7-8-の詳細">0.7.8 の詳細</a></li>
 <li><a href="#s-0-7-7-の詳細">0.7.7 の詳細</a></li>
 <li><a href="#s-0-7-6-の詳細">0.7.6 の詳細</a></li>
@@ -380,6 +381,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.9</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">案件の CI を見直した。道具のテストは同期の PR でだけ全部を回し、ふだんの PR は重いものを外す。<code class="nw">test</code> に PostgreSQL 17 を足した。<code class="nw">visual-check</code> は形式の組ごとの job に分けた（下の「0.7.9 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.8</td>
 <td data-label="日付">2026-12-24</td>
@@ -605,6 +612,49 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-9-の詳細">0.7.9 の詳細</h2>
+<p>案件の CI（<code class="nw">payload/.github/workflows/</code>。同期で配る）を見直した版である（オーナー決定 2026-12-23・24）。道具の出力は変えない。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="nw">test</code></td>
+<td><div class="cw xl">汎用版の道具のテスト（<code class="nw">tests/tools</code>）は、同期の PR（枝が <code class="nw">chore/harness-sync-</code>）・ラベル <code class="nw">full-test</code>・<code class="nw">harness-sync</code>・手で起動・道具の側のファイルが変わったときに全部を回す。ほかは重いファイルを外す。案件のテストはいつも全部を回す。決めるのは <code class="nw">tools/ci_scope.py</code> で、道具のテストは pytest-xdist で並べる</div></td>
+</tr>
+<tr>
+<td>必須の検査</td>
+<td><div class="cw xl">名前は <code class="nw">test</code>・<code class="nw">spec-check</code> のまま。パスで絞らないので、文書だけの PR でも結果が返る</div></td>
+</tr>
+<tr>
+<td>DB</td>
+<td><div class="cw xl"><code class="nw">test</code> に PostgreSQL 17 のサービスを足し、接続先を <code class="nw">PGHOST</code>・<code class="nw">PGPORT</code>・<code class="nw">PGUSER</code>・<code class="nw">PGPASSWORD</code>・<code class="nw">PGDATABASE</code> で渡す（パスワードは CI の中だけの値）。<code class="nw">db/schema.sql</code> があれば表を作る（オーナー決定 2026-12-24）</div></td>
+</tr>
+<tr>
+<td>画面を通す結合</td>
+<td><div class="cw xl"><code class="nw">@e2e</code> のシナリオと <code class="nw">tests/e2e/</code> は CI では理由つきで飛ばし、手元だけで回す</div></td>
+</tr>
+<tr>
+<td><code class="nw">visual-check</code></td>
+<td><div class="cw xl">形式の組（xlsx・pptx と docx・html）ごとの job で同時に回し、<code class="nw">visual-check</code> の job が結果をまとめて PR に書く。xlsx はさらに名前の並びで 3 つに分ける（<code class="nw">--shard 1/3</code>）。<code class="nw">visual_check.py</code> に <code class="nw">--kind</code> と <code class="nw">--shard</code> を足した（backlog 169。試しの案件は 283 ファイル中 241 が xlsx。分けた後の一番長い job は 11〜12 分の見込みで、実測はしていない）</div></td>
+</tr>
+<tr>
+<td>手引き</td>
+<td><div class="cw xl">案件の <code class="nw">HARNESS.md</code> に、どの変更でどの job が走るか・<code class="nw">full-test</code>・<code class="nw">@e2e</code> が CI で飛ぶことを書いた</div></td>
+</tr>
+<tr>
+<td>時間</td>
+<td><div class="cw xl">目安はふだんの PR 10 分・同期の PR 30 分。全部の job に <code class="nw">timeout-minutes</code> を置き、テストは <code class="nw">--durations</code> で重いものと <code class="nw">-rs</code> で飛ばした理由を出す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: <code class="nw">visual-check</code> の PNG の Artifacts の名前が <code class="nw">visual-check-xlsx-1</code>〜<code class="nw">visual-check-xlsx-3</code>・<code class="nw">visual-check-pptx</code>・<code class="nw">visual-check-html</code> になる。<code class="nw">test</code> は PR にラベルを付けるたびに回り直す。<code class="nw">db/schema.sql</code> を PostgreSQL 17 が受け付けなければ <code class="nw">test</code> が落ちる。</p>
 <h2 id="s-0-7-8-の詳細">0.7.8 の詳細</h2>
 <p>backlog 164 と 167 の直し。</p>
 <p><strong>164 WBS の取り込みの基準</strong>。取り込み（<code class="nw">tools/wbs_sync.py</code>）は、作ったときの値（隠した「取込の基準」）と Excel の値が同じ欄を「人は直していない」と読む。基準を直しと同じ値に書き換えると、直しが黙って落ちていた。</p>

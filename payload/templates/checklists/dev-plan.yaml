@@ -1,0 +1,35 @@
+# 開発計画（PJ 計画書 DOC-P01 の第 5 部）の記載事項
+# 作り方: デジタル庁の「設計・開発実施計画書」「設計・開発実施要領」テンプレート例（DS-120 の様式一式の 7 章）の見出しと
+#   「AI 駆動開発実践ガイドブック」（2026-12-17）の品質・成果物管理の決まりを参考に、このハーネスの決め事にした。公的な一覧ではない
+# 使い方:
+# - templates/slides/p01.yaml の checklists に prefix「DEV:」で載せ、スライドの covers で網羅を見る（残り 0）
+# - key は原本 plan.yaml の書く所。spec_check の O3 が空の項目を警告する。field は「全行にその欄があること」
+#   default: true は書かなくても既定の進め方（tools/pj_manage.py の dev_default）が出る項目
+meta:
+  title: 開発計画の記載事項
+  source: DS-120 の設計・開発実施計画書／実施要領テンプレート例の見出しと AI 駆動開発実践ガイドブック
+  status: 採用
+  status_note: 'PJ 計画書のスライド（templates/slides/p01.yaml、DOC-P01）の網羅の対象（required: true）'
+items:
+  - {id: D.1, number: "1", level: 1, chapter: 開発の方針, name: 開発の方針}
+  - {id: D.1.1, number: "1.1", level: 2, chapter: 開発の方針, name: 開発の方式と手法・AI の使い方, key: development.approach.items, field: choice, field_label: 選んだもの}
+  - {id: D.1.2, number: "1.2", level: 2, chapter: 開発の方針, name: 選んだ理由, key: development.approach.items, field: reason, field_label: 理由}
+  - {id: D.2, number: "2", level: 1, chapter: 工程と入口・出口, name: 工程と入口・出口}
+  - {id: D.2.1, number: "2.1", level: 2, chapter: 工程と入口・出口, name: 工程ごとの入口と出口・承認, key: development.stages.items, default: true}
+  - {id: D.3, number: "3", level: 1, chapter: 開発の体制と役割, name: 開発の体制と役割}
+  - {id: D.3.1, number: "3.1", level: 2, chapter: 開発の体制と役割, name: 開発の役割, key: development.team.roles, default: true}
+  - {id: D.3.2, number: "3.2", level: 2, chapter: 開発の体制と役割, name: AI と人の分担, key: development.team.split, default: true}
+  - {id: D.4, number: "4", level: 1, chapter: 開発の標準, name: 開発の標準}
+  - {id: D.4.1, number: "4.1", level: 2, chapter: 開発の標準, name: 守る決まりと守らせ方, key: development.standards.items, default: true}
+  - {id: D.5, number: "5", level: 1, chapter: 開発環境とツール, name: 開発環境とツール}
+  - {id: D.5.1, number: "5.1", level: 2, chapter: 開発環境とツール, name: 環境の分け方とデータ・反映, key: development.environments.items, default: true}
+  - {id: D.5.2, number: "5.2", level: 2, chapter: 開発環境とツール, name: 使うツールと版, key: development.environments.tools, default: true}
+  - {id: D.6, number: "6", level: 1, chapter: ソースの構成管理と変更の流れ, name: ソースの構成管理と変更の流れ}
+  - {id: D.6.1, number: "6.1", level: 2, chapter: ソースの構成管理と変更の流れ, name: ブランチと変更の流れ, key: development.source.flow, default: true}
+  - {id: D.6.2, number: "6.2", level: 2, chapter: ソースの構成管理と変更の流れ, name: main に反映する条件, key: development.source.merge, default: true}
+  - {id: D.7, number: "7", level: 1, chapter: 進捗管理, name: 進捗管理}
+  - {id: D.7.1, number: "7.1", level: 2, chapter: 進捗管理, name: 進み具合の見方と遅れの扱い, key: development.progress.items, default: true}
+  - {id: D.8, number: "8", level: 1, chapter: 開発の品質管理, name: 開発の品質管理}
+  - {id: D.8.1, number: "8.1", level: 2, chapter: 開発の品質管理, name: 指標と合格の基準, key: development.quality.goals, default: true}
+  - {id: D.9, number: "9", level: 1, chapter: リリースと移行への引き渡し, name: リリースと移行への引き渡し}
+  - {id: D.9.1, number: "9.1", level: 2, chapter: リリースと移行への引き渡し, name: 引き渡すものと条件, key: development.release.handover, default: true}

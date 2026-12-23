@@ -4,6 +4,8 @@
 原本は docs/01-requirements/04-plan/plan.yaml の 2 つの節（形は req-docs の schemas.md「PJ の目標と運営」）:
   project_goals  受託側（開発側）の PJ の目標と達成基準。納期・範囲・品質・費用（＋案件で足す観点）ごとに、
                  目標・達成の基準・測り方・測る時。客先の業務の目的（purpose。RFP の写し）とは別に持つ
+  development    作る作業の進め方（第 5 部「開発計画」）。開発の方針・工程と入口出口・体制と役割・標準・環境・変更の流れ・
+                 進捗・品質・引き渡し。方針のほかは既定の進め方が出る（dev_default）。検査は spec_check の O3
   management     PJ 全体の運営。品質管理・障害管理・エスカレーション・運用保守・変更管理・
                  コミュニケーション・構成管理・文書管理の 8 つ（第 4 部）。課題管理（issues）・リスク管理（risks）は第 2 部
                  「課題とリスク」に出す（一覧は台帳の Excel。オーナー指摘 98。2026-12-20）
@@ -16,7 +18,7 @@ spec_check の O2 が空の項目を見る（tools/render_slides.py の網羅の
 
 使い方（手元で中身を見る）:
   python tools/pj_manage.py --root .           # 節ごとの文と表を Markdown で出す
-  python tools/pj_manage.py --root . --check   # spec_check の O1・O2 と同じ検査だけ
+  python tools/pj_manage.py --root . --check   # spec_check の O1〜O3 と同じ検査だけ
 """
 from __future__ import annotations
 
@@ -28,6 +30,7 @@ import yaml
 
 PLAN = "docs/01-requirements/04-plan/plan.yaml"
 CHECKLIST = "templates/checklists/pj-management.yaml"
+DEV_CHECKLIST = "templates/checklists/dev-plan.yaml"   # 開発計画の記載事項（O3）
 GOAL_ASPECTS = ("納期", "範囲", "品質", "費用")   # これが欠けると O1 の警告（案件で「体制」「安全」などを足してよい）
 GOAL_COLS = [("aspect", "観点"), ("goal", "目標"), ("criteria", "達成の基準"), ("measure", "測り方"), ("when", "測る時"),
              ("basis", "根拠")]
@@ -123,8 +126,67 @@ SECTIONS += [
                 ("done", "完了（クローズ）の条件", [("state", "状態"), ("condition", "何をもって"), ("who", "誰が確かめる")])],
      "figure": "risk_flow"},
 ]
-SECTION_KEYS = [s["key"] for s in SECTIONS]
-GROUPS = {None: [s["key"] for s in SECTIONS if not s.get("group")], "issue_risk": ["issues", "risks"]}
+# 第 5 部「開発計画」: 作る作業の進め方（開発の方針・工程・体制・標準・環境・変更の流れ・進捗・品質・引き渡し）。原本は plan.yaml の development。
+# 章立てと粒度は、デジタル庁の設計・開発の実施計画書／実施要領のテンプレート例と AI 駆動開発実践ガイドブックを参考にした。
+# PJ 全体の管理（品質・構成・変更など）は第 4 部（management）にあり、重なる所は文で参照する。
+# 開発の方針（approach）は案件が決める。ほかの節は、このハーネスが実際に行う進め方を既定にする（dev_default。書いた項目が勝つ）
+DEV_ROOT = "development"
+SECTIONS += [
+    {"key": "dev_approach", "conf": "approach", "title": "開発の方針", "group": "development",
+     "read": "どの方式と手法で作り、AI をどう使うかを決める。表は、選んだものと、その理由と、適用する範囲",
+     "texts": [("policy", None)],
+     "tables": [("items", "開発の方式と手法", [("item", "項目"), ("choice", "選んだもの"), ("reason", "理由"), ("scope", "適用する範囲")])]},
+    {"key": "dev_stages", "conf": "stages", "title": "工程と入口・出口", "group": "development",
+     "read": "作る作業を工程に分け、工程ごとに始めてよい条件（入口）と終わったとする条件（出口）、承認を決める。図は工程の順で、番号は下の表の順",
+     "texts": [("policy", None)],
+     "tables": [("items", "工程ごとの入口と出口", [("_no", "順"), ("stage", "工程"), ("work", "すること"), ("entry", "入口の条件"), ("exit", "出口の条件"),
+                                             ("outputs", "成果物"), ("approve", "承認")])],
+     "figure": "dev_stages"},
+    {"key": "dev_team", "conf": "team", "title": "開発の体制と役割", "group": "development",
+     "read": "開発の役割と、作業ごとに AI がすること・人がすること・決める人を決める。承認・受入・期待値の変更は人が判断する",
+     "texts": [("policy", None)],
+     "tables": [("roles", "開発の役割", [("role", "役割"), ("who", "担当"), ("duty", "すること")]),
+                ("split", "AI と人の分担", [("work", "作業"), ("ai", "AI がすること"), ("human", "人がすること"), ("decide", "決める人")])],
+     "note": "PJ 全体の体制と会議体は「計画と WBS」の章の体制の表"},
+    {"key": "dev_standards", "conf": "standards", "title": "開発の標準", "group": "development",
+     "read": "作るときに守る決まりと、その置き場所と、守らせ方（自動の検査かレビュー）を決める",
+     "texts": [("policy", None)],
+     "tables": [("items", "守る決まり", [("target", "対象"), ("standard", "決まり"), ("where", "置き場所"), ("check", "守らせ方")])],
+     "note": "文書の様式と運用保守の標準は、「PJ の運営」の章の品質管理の表"},
+    {"key": "dev_environments", "conf": "environments", "title": "開発環境とツール", "group": "development",
+     "read": "どの環境を何に使い、どのデータを置き、何で反映するかを決める。図は反映が進む順に左から並べる（破線は必要なときだけ使う環境）",
+     "texts": [("policy", None)],
+     "tables": [("items", "環境の分け方", [("env", "環境"), ("use", "用途"), ("tools", "使うもの"), ("data", "データ"), ("deploy", "反映の仕方")]),
+                ("tools", "使うツール", [("use", "用途"), ("tool", "ツール"), ("version", "版")])],
+     "figure": "dev_environments",
+     "note": "検証の環境を分けるときは、インフラ方針書（DOC-I01）で決める"},
+    {"key": "dev_source", "conf": "source", "title": "ソースの構成管理と変更の流れ", "group": "development",
+     "read": "コードと仕様を、どのブランチで直し、何を満たせば main に反映するかを決める。図は変更の流れで、番号は下の表の順",
+     "texts": [("policy", None), ("branch", "ブランチの決まり")],
+     "tables": [("flow", "変更の流れ", [("_no", "順"), ("step", "段"), ("who", "誰が"), ("what", "すること"), ("condition", "次へ進む条件")]),
+                ("merge", "main に反映する条件", [("condition", "条件"), ("how", "確認の仕方")])],
+     "figure": "dev_change_flow",
+     "note": "版の付け方と置き場所は「PJ の運営」の章の構成管理。範囲・日程・費用に影響する変更は、変更管理で判断する"},
+    {"key": "dev_progress", "conf": "progress", "title": "進捗管理", "group": "development",
+     "read": "開発の進み具合を、何で、誰が、いつ見るかを決める",
+     "texts": [("policy", None), ("delay", "遅れと行き詰まりの扱い")],
+     "tables": [("items", "見るもの", [("what", "見るもの"), ("content", "中身"), ("tool", "道具"), ("who", "誰が"), ("when", "いつ")])],
+     "note": "作業の分け方と日程は「計画と WBS」の章と WBS（DOC-P02）"},
+    {"key": "dev_quality", "conf": "quality", "title": "開発の品質管理", "group": "development",
+     "read": "開発の段ごとに、何を測り、何を満たせば次へ進むかを決める",
+     "texts": [("policy", None)],
+     "tables": [("goals", "指標と合格の基準", [("stage", "段"), ("metric", "指標"), ("target", "目標"), ("measure", "測り方"), ("judge", "合格の基準")])],
+     "note": "テストの段・観点・合格の基準は全体テスト計画書（DOC-T01）。文書のレビューは「PJ の運営」の章の品質管理"},
+    {"key": "dev_release", "conf": "release", "title": "リリースと移行への引き渡し", "group": "development",
+     "read": "作ったものを、いつ、どの条件で、誰から誰へ渡すかを決める",
+     "texts": [("policy", None)],
+     "tables": [("handover", "引き渡し", [("what", "何を"), ("when", "いつ"), ("condition", "条件"), ("from", "誰から"), ("to", "誰へ")])],
+     "note": "移行の手順は移行計画書（DOC-P03）。稼働の後の体制は「PJ の運営」の章の運用保守"},
+]
+SECTION_KEYS = [s["key"] for s in SECTIONS if s.get("group") != "development"]   # management（PJ の運営・課題とリスク）の節
+DEV_KEYS = [s["conf"] for s in SECTIONS if s.get("group") == "development"]     # development（開発計画）の節
+GROUPS = {None: [s["key"] for s in SECTIONS if not s.get("group")], "issue_risk": ["issues", "risks"],
+          "development": [s["key"] for s in SECTIONS if s.get("group") == "development"]}
 
 # 台帳の既定。名前と文書は管理簿の Excel（デジタル庁の様式。DOC-P12-DS・DOC-P13-DS）。状態は台帳の対応状況の選択肢（docs/lists.yaml の risk_status）
 LEDGERS = {"issues": ("課題管理簿（Excel）", "DOC-P12-DS"), "risks": ("リスク管理簿（Excel）", "DOC-P13-DS"),
@@ -243,8 +305,121 @@ def mgmt_default(skey: str, plan: dict) -> dict:
     }
 
 
+def dev_default(conf: str, plan: dict) -> dict:
+    """開発計画の節の既定（このハーネスが実際に行う進め方）。開発の方針（approach）は案件が決めるので既定を持たない。"""
+    reg = _meeting(plan, "定例", "定例の会議")
+    freq = next((_s(m.get("frequency") or m.get("cadence")) for m in _rows(plan.get("meetings") if isinstance(plan, dict) else None)
+                 if _s(m.get("name")) == reg), "")
+    if conf == "stages":
+        rows = [("要件定義", "業務要件・機能要件・非機能要件・PJ の計画を決める", "発注元の要望（RFP・議事録など）がそろう",
+                 "原本がそろい、検査のエラーが 0 件", "要件定義書・PJ 計画書", "発注元の確認"),
+                ("基本設計", "業務ごとの機能・画面・帳票・外部 IF・データを決める", "要件定義の入口の確認を通る",
+                 "レビューの指摘が完了し、要件との対応に抜けが無い", "基本設計書・結合テスト仕様書", "発注元の確認"),
+                ("詳細設計", "実装できる粒度まで決め、仕様にする", "対象の業務の基本設計が確認済",
+                 "設計のレビューを通り、仕様を凍結できる", "詳細設計書・単体テスト仕様書・仕様", "仕様の凍結（spec/vN）"),
+                ("実装・単体テスト", "テストを先に作り、実装してレビューする", "対象の機能の仕様が凍結済で、開発の環境がある",
+                 "テストが全て成功し、レビューが基準以上", "ソースコード・テスト・エビデンス", "PR の承認"),
+                ("結合・総合テストと受入", "機能どうしのつながりと業務の流れを通して確認する", "対象の機能が main に反映済",
+                 "全体テスト計画の合格の基準を満たす", "テストの結果・E2E のエビデンス", "発注元の受入"),
+                ("移行・リリース", "移行リハーサル・本番への反映・切り替え", "受入と移行リハーサルが完了",
+                 "本番の疎通と移行データの照合を確認", "移行の結果・反映の記録", "環境ごとの反映の承認")]
+        keys = ("stage", "work", "entry", "exit", "outputs", "approve")
+        return {"policy": "前の工程の出口を満たしてから次の工程に進む。仕様の凍結の後に変えるときは、版を上げて影響する範囲を直す",
+                "items": [dict(zip(keys, r)) for r in rows]}
+    if conf == "team":
+        return {
+            "policy": "AI は案の作成と検査を受け持ち、人は重要な判断・受入・承認を受け持つ",
+            "roles": [{"role": "開発の統括", "who": "開発側の PM", "duty": "進め方と範囲の判断、発注元との合意、止まった作業の判断"},
+                      {"role": "要件定義のチーム", "who": "AI（起動と判断は開発側の PM）", "duty": "要件の原本の下書き・検査・独立レビュー"},
+                      {"role": "設計のチーム", "who": "AI（起動と判断は開発側の設計の担当）", "duty": "設計の原本と仕様の作成・検査・レビュー"},
+                      {"role": "実装のチーム", "who": "AI（開発側の担当が PR を確認する）", "duty": "テストの作成・実装・レビュー・エビデンスの作成"},
+                      {"role": "インフラのチーム", "who": "AI（開発側のインフラの担当が承認する）", "duty": "環境の定義と構築の手順の作成"}],
+            "split": [
+                {"work": "要件と設計の原本を書く", "ai": "下書きし、検査と独立レビューを行う", "human": "聞き取り、問合せの回答、中身の確認", "decide": "開発側の PM・発注の窓口"},
+                {"work": "テストとコードを書く", "ai": "テストを先に作り、実装して検査を行う", "human": "PR の差分とエビデンスを確認する", "decide": "開発側の担当"},
+                {"work": "レビュー", "ai": "書いた担当と別の担当が観点ごとに採点する", "human": "指摘と点を確認し、要る判断をする", "decide": "開発側の担当"},
+                {"work": "検査・テストの期待値の変更", "ai": "理由と変更の案を出すまで", "human": "変えるかどうかを判断する", "decide": "開発側の PM"},
+                {"work": "承認・main への反映・本番への反映", "ai": "行わない", "human": "確認して承認する", "decide": "開発側の担当・発注元"},
+            ],
+        }
+    if conf == "standards":
+        rows = [("名前の付け方", "業務・機能・画面の名前は業務の用語の複合名詞。テーブルの物理名は英小文字のスネークケース・単数形",
+                 "templates/standards/naming.yaml・data.yaml", "自動の検査"),
+                ("データ設計", "共通のカラム・履歴の持ち方・第 3 正規形", "templates/standards/data.yaml", "自動の検査とレビュー"),
+                ("コード", "設計のモジュール構成の層と依存の向きに従い、確定していない技術を使わない", ".claude/rules/coding.md", "レビュー"),
+                ("画面", "携帯の幅・キーボードの操作・色の対比に対応する", ".claude/rules/ui.md", "画面の見かけの検査とレビュー"),
+                ("テスト", "単体テスト仕様の 1 パターンを 1 テストにし、期待値は仕様から写す", ".claude/rules/testing.md",
+                 "仕様との対応の自動検査。確定した期待値は変えられない仕組み"),
+                ("秘密情報と個人情報", "認証情報と個人の情報をリポジトリに置かない。本番への反映は自動の流れだけが行う", ".claude/rules/security.md",
+                 "操作を止める仕組みとレビュー"),
+                ("技術スタック", "開発の環境は Ubuntu と Docker、データベースは PostgreSQL。ほかは要件に合わせて選び、版を固定する",
+                 "設計の技術スタック", "レビューと決定の記録")]
+        return {"policy": "決まりはリポジトリで版を管理し、自動で判定できるものは検査で守らせる",
+                "items": [dict(zip(("target", "standard", "where", "check"), r)) for r in rows]}
+    if conf == "environments":
+        return {
+            "policy": "開発はローカル（手元の環境）で完結させ、外へ出すのは人が選んで承認したときだけにする。本番のデータは開発と検査に使わない",
+            "items": [{"env": "手元（開発）", "use": "実装と単体テスト", "tools": "Ubuntu・Docker（compose・devcontainer）", "data": "架空のテストデータ",
+                       "deploy": "ブランチで作業し、PR で反映する"},
+                      {"env": "CI", "use": "PR と main の自動テストと検査", "tools": "GitHub Actions", "data": "架空のテストデータ",
+                       "deploy": "PR と main への反映のたびに自動で実行"},
+                      {"env": "PoC（簡易の公開）", "use": "発注元との早い確認", "tools": "Vercel（アプリ）・Neon（PostgreSQL）", "data": "架空のデータ",
+                       "deploy": "環境の準備を確認してから、人が反映を起動する", "optional": True},
+                      {"env": "本番", "use": "稼働", "tools": "AWS（構成の定義はインフラのリポジトリ）", "data": "本番のデータ（移行したデータ）",
+                       "deploy": "人が起動し、環境の承認の後に自動で反映する"}],
+            "tools": [{"use": "ソースと PR の管理", "tool": "GitHub", "version": "—"},
+                      {"use": "自動テストと検査", "tool": "GitHub Actions・pytest・pytest-bdd・Playwright（画面の通し）", "version": "設計の技術スタックで固定する"},
+                      {"use": "開発の支援", "tool": "Claude Code（AI）", "version": "—"}],
+        }
+    if conf == "source":
+        rows = [("ブランチ作成", "開発側の担当", "最新の main から作業のブランチを分ける", "—"),
+                ("テストと実装", "実装の担当（AI）", "テストを先に作り、実装する", "新しいテストの失敗を確認してから実装する"),
+                ("自動検査", "手元と CI", "テストと、仕様との対応を検査する", "全て成功"),
+                ("レビュー", "書いた担当と別の担当（AI）", "仕様・セキュリティ・品質の 3 観点で採点する", "各観点 0.85 以上"),
+                ("PR の確認と承認", "開発側の担当（人）", "差分とエビデンスを確認する", "承認 1 件以上"),
+                ("main への反映", "開発側の担当（人）", "マージする", "下の表の条件を満たす")]
+        return {"policy": "原本・コード・仕様は版を管理するリポジトリに置き、変更は全てブランチと PR を通す。main へ直接反映しない",
+                "branch": "作業は最新の main から分けたブランチで行う。ブランチの名前は作業の種類・日付・内容（例 build/2027-06-01-order）",
+                "flow": [dict(zip(("step", "who", "what", "condition"), r)) for r in rows],
+                "merge": [{"condition": "CI のテストと検査が全て成功している", "how": "CI の結果"},
+                          {"condition": "3 観点のレビューが各 0.85 以上である", "how": "PR の本文の点数"},
+                          {"condition": "人の承認が 1 件以上ある", "how": "リポジトリの保護の設定"},
+                          {"condition": "仕様とテストの期待値を実装に合わせて変えていない", "how": "差分の確認（確定した期待値は仕組みで止める）"},
+                          {"condition": "秘密情報と個人情報を含まない", "how": "操作を止める仕組みとレビュー"}]}
+    if conf == "progress":
+        rows = [("予定と実績", "作業ごとの予定・実績・遅れ", "WBS（DOC-P02）", "担当が記入し、開発側の PM が確認する", "毎週"),
+                ("機能ごとの開発の状況", "やり直しの回数・残る項目・失敗の内容", "PR と作業の票", "実装の担当", "作業の区切りごと"),
+                ("問合せと課題", "回答待ちと対応の状況", "問合せ一覧・課題管理簿", "開発側の PM", reg),
+                ("進み具合の報告", "予定との差、遅れの理由と対策", reg, "開発側の PM から発注元の PM へ", freq or reg)]
+        return {"policy": "進み具合は WBS の予定と実績で管理し、定例の会議で報告する",
+                "delay": "予定より遅れる見込みは、エスカレーションの段の基準で上げる。同じ検査に 3 回失敗した作業は担当の段を上げ、"
+                         "それでも通らないときは止めて人が判断する",
+                "items": [dict(zip(("what", "content", "tool", "who", "when"), r)) for r in rows]}
+    if conf == "quality":
+        rows = [("単体テスト", "テストの成功率", "100%", "CI の自動テスト", "失敗が 0 件"),
+                ("単体テスト", "単体テスト仕様との対応", "全てのパターンにテスト", "自動の対応の検査", "対応の無いパターンが 0 件"),
+                ("レビュー", "仕様・セキュリティ・品質の点", "各 0.85 以上", "書いた担当と別の担当が採点", "基準に満たないものは直して採点し直す"),
+                ("受入", "要件とテストの対応", "全ての要件にテスト", "エビデンスの対応表", "対応の無い要件が 0 件")]
+        return {"policy": "作る手段と確認する手段を分ける。テストの期待値は要件と仕様から決め、実装の担当は変えない。AI の出力は検証の対象とし、受入は人が判断する",
+                "goals": [dict(zip(("stage", "metric", "target", "measure", "judge"), r)) for r in rows]}
+    if conf == "release":
+        rows = [("アプリ（受入した版）", "受入の完了の後", "受入のエビデンスがそろう", "開発の担当", "本番への反映の流れ"),
+                ("環境と構成の定義", "本番への反映の前", "環境の準備が反映済である", "インフラの担当", "開発の担当"),
+                ("移行ツールと移行の手順", "移行リハーサルの前", "移行の手順と照合の方法が決まっている", "開発の担当", "移行の担当"),
+                ("運用の手順と保守の体制", "稼働の前", "引き継ぎの内容を保守の担当が確認済", "開発の担当", "保守の担当")]
+        return {"policy": "本番に反映するのは受入を終えた版だけにし、反映は自動の流れが行い、環境ごとに人が承認する",
+                "handover": [dict(zip(("what", "when", "condition", "from", "to"), r)) for r in rows]}
+    return {}
+
+
 def mgmt_conf(skey: str, plan: dict) -> dict:
-    """節の中身。課題管理・リスク管理は既定に原本（management.issues・risks）を重ねる（書いた項目が勝つ。台帳は項目ごと）。"""
+    """節の中身。課題管理・リスク管理と開発計画は既定に原本（management.issues・risks、development.*）を重ねる（書いた項目が勝つ。台帳は項目ごと）。"""
+    spec = next((s for s in SECTIONS if s["key"] == skey), None)
+    if spec is not None and spec.get("group") == "development":
+        d = plan.get(DEV_ROOT) if isinstance(plan, dict) else None
+        sec = (d or {}).get(spec["conf"]) if isinstance(d, dict) else None
+        sec = sec if isinstance(sec, dict) else {}
+        return {**dev_default(spec["conf"], plan), **{k: v for k, v in sec.items() if not empty(v)}}
     m = plan.get("management") if isinstance(plan, dict) else None
     sec = (m or {}).get(skey) if isinstance(m, dict) else None
     sec = sec if isinstance(sec, dict) else {}
@@ -470,6 +645,8 @@ def section_rows(skey: str, tkey: str, plan: dict) -> list[dict]:
         return [{**r, "_no": circled(i)} for i, r in enumerate(_rows(sec.get(tkey)), 1)]
     if skey == "escalation" and tkey == "levels":   # 段の番号（図の矢印の番号と同じ）
         return [{**r, "_no": circled(i)} for i, r in enumerate(_rows(sec.get(tkey)), 1)]
+    if (skey, tkey) in (("dev_stages", "items"), ("dev_source", "flow")):   # 順の番号（図の箱の番号と同じ）
+        return [{**r, "_no": circled(i)} for i, r in enumerate(_rows(sec.get(tkey)), 1)]
     return _rows(sec.get(tkey))
 
 
@@ -500,7 +677,7 @@ def goal_parts(plan: dict) -> list[tuple]:
     return out
 
 
-PERSON_COLS = {"who", "from", "to", "_who"}   # 人の列（表の升では呼び名の文字にする。リンクの札は長い名前で隣の列にはみ出す）
+PERSON_COLS = {"who", "from", "to", "_who", "decide"}   # 人の列（表の升では呼び名の文字にする。リンクの札は長い名前で隣の列にはみ出す）
 
 
 def section_parts(skey: str, plan: dict, *, with_read: bool = True, name=None) -> list[tuple]:
@@ -541,6 +718,8 @@ def section_parts(skey: str, plan: dict, *, with_read: bool = True, name=None) -
                     [[name(r.get(k)) if name and k in PERSON_COLS and not empty(r.get(k)) else r.get(k) for k, _ in cols_] for r in rows]))
     if skey == "quality" and len(out) > (1 if with_read else 0):   # 書いてあるときだけ（空の節の「まだ書いていない」を消さない）
         out.append(("note", QUALITY_FINDINGS_NOTE))
+    if spec.get("note") and len(out) > (1 if with_read else 0):
+        out.append(("note", spec["note"]))
     if len(out) == (1 if with_read else 0):
         out.append(("empty", f"{spec['title']}はまだ書いていない"))
     return out
@@ -553,7 +732,7 @@ def has_management(plan: dict) -> bool:
 
 # ---------------------------------------------------------------- HTML
 def section_html(key: str, plan: dict, esc, table, figure=None, name=None, group: str | None = None) -> str:
-    """HTML の節。key は project_goals か management。table は render.py の表（値の ID はリンク・人は呼び名）。
+    """HTML の節。key は project_goals か management か development。table は render.py の表（値の ID はリンク・人は呼び名）。
     figure(kind) は図の HTML（tools/diagrams.py の render_figure）。group は出す節の組（None: PJ の運営、issue_risk: 課題とリスク。
     documents.yaml の部の sections）。"""
     def emit(parts) -> str:
@@ -576,10 +755,11 @@ def section_html(key: str, plan: dict, esc, table, figure=None, name=None, group
         return "".join(o)
     if key == "project_goals":
         return '<h4 id="pj-goals">PJ の目標と達成基準（開発側）</h4>' + emit(goal_parts(plan))
-    if key == "management":
+    if key in ("management", DEV_ROOT):
         out = []
+        group = "development" if key == DEV_ROOT else group
         for i, s in enumerate([s for s in SECTIONS if s.get("group") == group], 1):
-            out.append(f'<h4 id="pj-{esc(s["key"])}">{i}. {esc(s["title"])}</h4>')
+            out.append(f'<h4 id="pj-{esc(s["key"].replace("_", "-"))}">{i}. {esc(s["title"])}</h4>')
             parts = section_parts(s["key"], plan, name=name)
             out.append(emit(parts[:1]))
             if s.get("figure") and figure is not None and not any(p[0] == "empty" for p in parts):
@@ -589,7 +769,77 @@ def section_html(key: str, plan: dict, esc, table, figure=None, name=None, group
     return ""
 
 
-HTML_KEYS = {"project_goals", "management"}
+HTML_KEYS = {"project_goals", "management", DEV_ROOT}
+
+
+# ---------------------------------------------------------------- 開発計画の図（工程・環境・変更の流れ。HTML と PowerPoint で同じ並び）
+DEV_FIGS = {"dev_stages": "dev_stages", "dev_environments": "dev_environments", "dev_change_flow": "dev_source"}
+
+
+def dev_flow(kind: str, plan: dict, name=None) -> dict:
+    """図の中身。{"title", "desc", "boxes": [{"head", "sub", "under": [文], "dashed"}], "legend": [(種類, 説明)]}。箱は左から右へ進む順。
+    name は人の列（who）の呼び名にする関数。"""
+    name = name or _join
+    skey = DEV_FIGS[kind]
+    tkey = "flow" if kind == "dev_change_flow" else "items"
+    boxes, legend = [], []
+    for r in section_rows(skey, tkey, plan):
+        if kind == "dev_stages":
+            under = [f"出口: {_join(r.get('exit'))}" if not empty(r.get("exit")) else "出口: 未定",
+                     f"承認: {_join(r.get('approve'))}" if not empty(r.get("approve")) else "承認: 未定"]
+            boxes.append({"head": f"{r.get('_no', '')} {_join(r.get('stage'))}", "sub": "", "under": under, "dashed": False})
+        elif kind == "dev_environments":
+            under = [f"{lab}: {_join(r.get(k))}" for k, lab in (("data", "データ"), ("deploy", "反映")) if not empty(r.get(k))]
+            boxes.append({"head": _join(r.get("env")), "sub": _join(r.get("use")), "under": under, "dashed": bool(r.get("optional"))})
+        else:
+            who = r.get("who")
+            under = [f"条件: {_join(r.get('condition'))}"] if not empty(r.get("condition")) and _join(r.get("condition")) != "—" else []
+            boxes.append({"head": f"{r.get('_no', '')} {_join(r.get('step'))}", "sub": "" if empty(who) else str(name(who)),
+                          "under": under, "dashed": False})
+    n = len(boxes)
+    if kind == "dev_stages":
+        title, desc = "工程の流れと、各工程の出口と承認", f"開発の工程の流れ。{n} 工程。工程ごとの出口の条件と承認を箱の下に書く。"
+        legend = [("box", "工程（番号は下の表の順）"), ("line", "出口と承認を満たして次の工程へ")]
+    elif kind == "dev_environments":
+        title, desc = "環境の分け方と反映の順", f"開発の環境の分け方。{n} 環境。環境ごとの用途・データ・反映の仕方。"
+        legend = [("box", "環境"), ("line", "反映が進む順")] + ([("out", "必要なときだけ使う環境")] if any(b["dashed"] for b in boxes) else [])
+    else:
+        title, desc = "変更の流れ（ブランチから main への反映まで）", f"変更の流れ。{n} 段。段ごとの担当と、次へ進む条件。"
+        legend = [("box", "段（番号は下の表の順）"), ("line", "条件を満たして次の段へ")]
+    return {"title": title, "desc": desc, "boxes": boxes, "legend": legend}
+
+
+def has_development(plan: dict) -> bool:
+    return isinstance(plan, dict) and isinstance(plan.get(DEV_ROOT), dict) and any(not empty(v) for v in plan[DEV_ROOT].values())
+
+
+def check_dev(plan: dict, release: str | None = None, checklist: dict | None = None) -> list[tuple[str, str, str]]:
+    """[(level, code, msg)]。O3 開発計画（plan.yaml の development）。無い・開発の方針の空き・理由の無い行は警告。知らない節の名前はエラー。"""
+    out: list[tuple[str, str, str]] = []
+    if not isinstance(plan, dict):
+        return out
+    d = plan.get(DEV_ROOT)
+    if d is None or d == {}:
+        return [("warn", "O3", "開発計画（development）が無い。開発の方針（方式・手法）を書く。ほかの節は既定の進め方が出るので、案件で変える所を書く")]
+    if not isinstance(d, dict):
+        return [("error", "O3", "開発計画（development）の形が違う（節の名前 → 中身 の辞書にする）")]
+    for k, v in d.items():
+        if k not in DEV_KEYS:
+            out.append(("error", "O3", f"開発計画に知らない節「{k}」がある（使える節: {'・'.join(DEV_KEYS)}）"))
+        elif not empty(v) and not isinstance(v, dict):
+            out.append(("error", "O3", f"開発計画の節「{k}」の形が違う（項目の名前 → 中身 の辞書にする）"))
+    for it in (checklist or {}).get("items") or []:
+        if int(it.get("level", 1)) < 2 or not (it.get("key") or it.get("keys")):
+            continue
+        if not item_filled(plan, it):
+            where = it.get("key") or "・".join(it.get("keys") or [])
+            extra = f"（全行に「{it.get('field_label') or it['field']}」）" if it.get("field") else ""
+            out.append(("warn", "O3", f"開発計画の記載事項「{it.get('chapter', '')} {it['name']}」が空{extra}。書く所: {where}"))
+    return out
+
+
+def load_dev_checklist(root: pathlib.Path) -> dict:
+    return load_checklist(root, DEV_CHECKLIST)
 
 
 # ---------------------------------------------------------------- 決定の記録の要約（詳細は決定の記録 DOC-P14 の Excel）
@@ -669,9 +919,9 @@ def decision_summary_parts(dec: dict | None) -> list[tuple]:
 
 
 # ---------------------------------------------------------------- 検査（spec_check の O1・O2）
-def load_checklist(root: pathlib.Path) -> dict:
+def load_checklist(root: pathlib.Path, rel: str = CHECKLIST) -> dict:
     for base in (root, pathlib.Path(__file__).resolve().parent.parent):
-        p = base / CHECKLIST
+        p = base / rel
         if p.exists():
             return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
     return {}
@@ -791,7 +1041,8 @@ def main(argv=None) -> int:
     plan = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else {}
     if a.check:
         import check_levels
-        res = check_levels.grade_results(check(plan or {}, a.release, load_checklist(root)), a.release, root)
+        raw = check(plan or {}, a.release, load_checklist(root)) + check_dev(plan or {}, a.release, load_dev_checklist(root))
+        res = check_levels.grade_results(raw, a.release, root)
         for lv, code, msg in res:
             print(f"{ {'error': 'エラー', 'warn': '警告', 'info': '情報'}[lv]} {code} {msg}")
         return 1 if any(lv == "error" for lv, _, _ in res) else 0

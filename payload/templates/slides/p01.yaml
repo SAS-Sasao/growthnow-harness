@@ -29,6 +29,10 @@ checklists:
     prefix: "PM:"
     required: true
     excluded: []
+  - file: dev-plan.yaml   # 開発計画の記載事項（開発の方針・工程・体制・標準・環境・変更の流れ・進捗・品質・引き渡し）
+    prefix: "DEV:"
+    required: true
+    excluded: []
 
 slides:
   - type: chapter
@@ -348,6 +352,84 @@ slides:
     detail: 全件は決定の記録 DOC-P14
     source_label: decisions.yaml
 
+  - type: chapter
+    title: 開発計画
+
+  - type: manage
+    part: dev_approach
+    title: "開発の方針: 方式と手法、AI の使い方と、選んだ理由"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 5 部（開発計画）
+    source_label: plan.yaml の development
+    covers: ["DEV:D.1", "DEV:D.1.*"]
+
+  - type: manage
+    part: dev_stages
+    title: "工程と入口・出口: {n} 工程の順と、始める条件・終える条件"
+    source: docs/01-requirements/04-plan/plan.yaml
+    figure: dev_stages
+    detail: DOC-P01 第 5 部（開発計画）
+    source_label: plan.yaml の development
+    covers: ["DEV:D.2", "DEV:D.2.*"]
+
+  - type: manage
+    part: dev_team
+    title: "開発の体制と役割: {n} の役割と、AI と人の分担"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 5 部（開発計画）
+    source_label: plan.yaml の development
+    covers: ["DEV:D.3", "DEV:D.3.*"]
+
+  - type: manage
+    part: dev_standards
+    title: "開発の標準: 守る決まり {n} 件と守らせ方"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 5 部（開発計画）
+    source_label: plan.yaml の development
+    covers: ["DEV:D.4", "DEV:D.4.*"]
+
+  - type: manage
+    part: dev_environments
+    title: "開発環境とツール: 環境 {n} つの分け方と反映の順"
+    source: docs/01-requirements/04-plan/plan.yaml
+    figure: dev_environments
+    detail: DOC-P01 第 5 部（開発計画）
+    source_label: plan.yaml の development
+    covers: ["DEV:D.5", "DEV:D.5.*"]
+
+  - type: manage
+    part: dev_source
+    title: "構成管理と変更の流れ: {n} 段と、main に反映する条件"
+    source: docs/01-requirements/04-plan/plan.yaml
+    figure: dev_change_flow
+    detail: DOC-P01 第 5 部（開発計画）
+    source_label: plan.yaml の development
+    covers: ["DEV:D.6", "DEV:D.6.*"]
+
+  - type: manage
+    part: dev_progress
+    title: "進捗管理: 見るもの {n} 件と遅れの扱い"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 5 部（開発計画）
+    source_label: plan.yaml の development
+    covers: ["DEV:D.7", "DEV:D.7.*"]
+
+  - type: manage
+    part: dev_quality
+    title: "開発の品質管理: 指標と合格の基準 {n} 件"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 5 部（開発計画）
+    source_label: plan.yaml の development
+    covers: ["DEV:D.8", "DEV:D.8.*"]
+
+  - type: manage
+    part: dev_release
+    title: "リリースと移行への引き渡し: {n} 件の渡し先と条件"
+    source: docs/01-requirements/04-plan/plan.yaml
+    detail: DOC-P01 第 5 部（開発計画）
+    source_label: plan.yaml の development
+    covers: ["DEV:D.9", "DEV:D.9.*"]
+
   - type: table
     title: "未決の問い {n} 件（発注元と開発側で決めること）"
     label: 未決の問い
@@ -387,6 +469,11 @@ slides:
     title: PJ 運営の記載事項と置き場所
     checklist: pj-management.yaml
     prefix: "PM:"
+
+  - type: checklist_map
+    title: 開発計画の記載事項と置き場所
+    checklist: dev-plan.yaml
+    prefix: "DEV:"
 
   - type: appendix
     lead: 本編の図・表の元になった詳細の表である。本編では件数や要点に絞ったものを、ここでは全件で示す。

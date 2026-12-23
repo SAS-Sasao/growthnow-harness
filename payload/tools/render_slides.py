@@ -6000,6 +6000,60 @@ PLAN_FIGS = {   # 対応表の figure → (要る高さ, 描く)。tools/plan_do
 }
 
 
+def dflow_layout(plan, kind, w, pt):
+    """開発計画の図（工程の流れ・環境の分け方・変更の流れ。HTML の diagrams._fig_dev と同じ並び）の寸法。"""
+    import pj_manage as PM
+    d = PM.dev_flow(kind, plan, name=lambda v: fmt_cell(named(v)))
+    boxes = d["boxes"]
+    n = max(1, len(boxes))
+    gap = Inches(0.32 if n <= 5 else 0.24)
+    bw = int((w - gap * (n - 1)) / n)
+    spt = max(MIN_PT, pt - 2)
+    h = max([text_h(b["head"], bw - Inches(0.1), pt) + (text_h(b["sub"], bw - Inches(0.1), spt) if b["sub"] else 0) + Inches(0.08)
+             for b in boxes] or [0])
+    h = max(h, Inches(0.6))
+    under = ["\n".join(b["under"]) for b in boxes]
+    uh = max([text_h(u, bw, spt) for u in under if u] or [0])
+    skip = Inches(0.26) if any(b["dashed"] for b in boxes) else 0
+    return {"boxes": boxes, "gap": gap, "bw": bw, "h": h, "under": under, "uh": uh, "spt": spt, "skip": skip}
+
+
+def dflow_need(plan, kind, w, pt):
+    m = dflow_layout(plan, kind, w, pt)
+    return (m["skip"] + m["h"] + Inches(0.06) + m["uh"]) if m["boxes"] else 0
+
+
+def draw_dflow(slide, plan, kind, x, y, w, pt):
+    """箱を左から右へ。必要なときだけ使う箱（破線）は本線から外し、本線の矢印はその上を通す。"""
+    m = dflow_layout(plan, kind, w, pt)
+    if not m["boxes"]:
+        return 0
+    top = y + m["skip"]
+    shapes = []
+    for i, b in enumerate(m["boxes"]):
+        bx = x + i * (m["bw"] + m["gap"])
+        body = [{"t": b["head"], "pt": pt, "bold": True}] + ([{"t": b["sub"], "pt": m["spt"]}] if b["sub"] else [])
+        shapes.append(box(slide, bx, top, m["bw"], m["h"], body, pt=pt, fill=PAPER, line=MUTED if b["dashed"] else AI,
+                          dash=b["dashed"], line_w=1.5, name=f"開発の箱:{i + 1}"))
+        if m["under"][i]:
+            textbox(slide, bx, top + m["h"] + Inches(0.06), m["bw"], m["uh"], m["under"][i], pt=m["spt"], color=INK, name="箱の下の文")
+    main = [i for i, b in enumerate(m["boxes"]) if not b["dashed"]]
+    for a, b in zip(main, main[1:]):
+        if b == a + 1:
+            _seg(slide, _site(shapes[a], "right"), _site(shapes[b], "left"), begin=(shapes[a], "right"), end=(shapes[b], "left"),
+                 arrow=True, name="次の箱へ")
+        else:
+            xa, xb = x + a * (m["bw"] + m["gap"]) + m["bw"] // 2, x + b * (m["bw"] + m["gap"]) + m["bw"] // 2
+            _seg(slide, (xa, top), (xa, y + Inches(0.06)), name="次の箱へ")
+            _seg(slide, (xa, y + Inches(0.06)), (xb, y + Inches(0.06)), name="次の箱へ")
+            _seg(slide, (xb, y + Inches(0.06)), (xb, top), arrow=True, name="次の箱へ")
+    for i, b in enumerate(m["boxes"]):
+        if b["dashed"] and i:
+            _seg(slide, _site(shapes[i - 1], "right"), _site(shapes[i], "left"), begin=(shapes[i - 1], "right"), end=(shapes[i], "left"),
+                 arrow=True, dash=True, color=MUTED, name="必要なときの道")
+    return m["skip"] + m["h"] + Inches(0.06) + m["uh"]
+
+
 def r_manage(deck, root, sec):
     """PJ の目標と達成基準・PJ の運営の 1 つの節・決定の記録の要約を、文＋表（＋図）の枚にする。
     各枚の上に「何を言いたいか・どう読むか」の文（節の lead）を置く。入らない表は次の枚へ（続き）。"""
@@ -6084,6 +6138,8 @@ def r_manage(deck, root, sec):
         fh = doc_need(width, SIZES["box"]) if PM.has_management(src) else 0
     elif fig in ("issue_flow", "risk_flow", "review_flow"):   # 課題管理・リスク管理の流れ（オーナー指摘 98）
         fh = mflow_need(src, part, width, SIZES["box"])
+    elif fig in PM.DEV_FIGS:   # 開発計画の図（工程・環境・変更の流れ）
+        fh = dflow_need(src, fig, width, SIZES["box"])
     elif fig in PLAN_FIGS and PD:
         fh = PLAN_FIGS[fig][0](PD, src, width, SIZES["box"])
     else:
@@ -6142,6 +6198,8 @@ def r_manage(deck, root, sec):
                     draw_doc_review(s, src, MARGIN, yy, width, SIZES["box"])
                 elif fig in ("issue_flow", "risk_flow", "review_flow"):
                     draw_mflow(s, src, part, MARGIN, yy, width, SIZES["box"])
+                elif fig in PM.DEV_FIGS:
+                    draw_dflow(s, src, fig, MARGIN, yy, width, SIZES["box"])
                 elif fig in PLAN_FIGS and PD:
                     PLAN_FIGS[fig][1](PD, s, src, MARGIN, yy, width, SIZES["box"])
             elif el[1] == "table":

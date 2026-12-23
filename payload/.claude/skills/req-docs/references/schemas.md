@@ -20,7 +20,7 @@ ID は他の文書から外部キーとして引かれるので、**一度付け
 | `03-system/` | `architecture.yaml` | アーキテクチャ全体図・構成の案・サブシステムの定義（任意） | `AR-NN`・`SS-NN` | system-architect | DOC-R02 4（サブシステムは DOC-R02 0） |
 | `03-system/` | `tech-stack.yaml` | 技術スタックの**案** | `TS-NN` | system-architect | DOC-R02 5 |
 | `03-system/` | `data-model.yaml` | データモデル（概念）（主題領域・エンティティ・関連・業務 × エンティティ） | `DA-NN`・`CE-NNN` | data-architect | DOC-R04 1〜5 |
-| `04-plan/` | `plan.yaml` | PJ 計画書・WBS（大日程は `schedule`、詳細は `wbs`） | WBS 番号 | pm-planner（scope-analyst は読むだけ） | DOC-P01 1・DOC-P02 1（`wbs`） |
+| `04-plan/` | `plan.yaml` | PJ 計画書・WBS（大日程は `schedule`、詳細は `wbs`） | WBS 番号 | pm-planner（scope-analyst は読むだけ） | DOC-P01 1・4・5、DOC-P02 1（`wbs`） |
 | `04-plan/` | `risks.yaml` | 課題・リスク管理表 | `IS-NN`・`RK-NN` | risk-manager | DOC-P01 2 |
 | `04-plan/` | `estimate.yaml` | 見積もり | `ES-NN` | estimator | DOC-P01 3 |
 | `04-plan/` | `test-plan.yaml` | 全体テスト計画・総合テスト計画（要件ごとの観点） | 段の名前・観点は要件の ID でつなぐ | test-planner | DOC-T01 1〜5・DOC-T02 1 |
@@ -1340,6 +1340,54 @@ management:
   - O1（エラー）: `project_goals` が無い・行に目標・達成の基準・測り方が無い。（警告。`--release req` ではエラー）: 測る時が無い・必須の観点（納期・範囲・品質・費用）の欠け・TBD。なぜこの目標かの文が無い（警告）
   - O2（警告。`--release req` ではエラー）: `management` が無い・PJ 運営の記載事項の空き。（エラー）: 知らない節の名前・エスカレーションの段の誰から・誰へが無い・文書管理の流れの置く先が `requesting`・`addressed`・`done` でない
 - 見本: 試しの案件に入れる案は持たない（汎用版の `templates/` には置かない）。`tests/tools/test_pj_manage.py` の `MANAGEMENT` が最小の例
+
+### 開発計画（`development`）
+
+`plan.yaml` の節。PJ 計画書（DOC-P01）の第 5 部「開発計画」とスライドの章「開発計画」に出す（`tools/pj_manage.py`）。**作る作業をどう進め、どう管理するか**を書く。PJ 全体の管理（品質・構成・変更など）は `management` にあり、同じことを 2 か所に書かない。
+
+- 節: 開発の方針（`approach`）・工程と入口・出口（`stages`）・開発の体制と役割（`team`）・開発の標準（`standards`）・開発環境とツール（`environments`）・ソースの構成管理と変更の流れ（`source`）・進捗管理（`progress`）・開発の品質管理（`quality`）・リリースと移行への引き渡し（`release`）
+- **`approach` は案件が書く**（方式・手法・AI の使い方と、理由・適用範囲）。ほかの節は書かなくても、このハーネスが実際に行う進め方が出る。案件で変える項目だけを書く（書いた項目が勝つ。表は表ごとに丸ごと置き換わる）
+- 章立てと粒度の参考: デジタル庁の「設計・開発実施計画書」「設計・開発実施要領」テンプレート例、「AI 駆動開発実践ガイドブック」
+- 記載事項の一覧は `templates/checklists/dev-plan.yaml`。スライドの網羅の検査（`DEV:`）と spec_check の O3 が使う
+
+```yaml
+# plan.yaml
+development:
+  approach:                          # 開発の方針（案件が書く）
+    policy: ""                       # 全体の考え方（文）
+    items: [{item: 開発手法, choice: ウォーターフォール, reason: 業務の範囲が決まっている, scope: 全体}]
+  stages:                            # 工程と入口・出口（図: 工程の流れ）。任意。既定は 6 工程
+    policy: ""
+    items: [{stage: 要件定義, work: 要件を決める, entry: 要望がそろう, exit: 検査のエラーが 0 件, outputs: 要件定義書, approve: 発注元の確認}]
+  team:                              # 開発の体制と役割。任意
+    policy: ""
+    roles: [{role: 開発の統括, who: 開発側の PM, duty: 進め方と範囲の判断}]
+    split: [{work: テストとコードを書く, ai: テストを先に作り実装する, human: 差分を確認する, decide: 開発側の担当}]
+  standards:                         # 開発の標準。任意
+    policy: ""
+    items: [{target: コード, standard: 層と依存の向きに従う, where: .claude/rules/coding.md, check: レビュー}]
+  environments:                      # 開発環境とツール（図: 環境の分け方）。任意
+    policy: ""
+    items: [{env: 本番, use: 稼働, tools: AWS, data: 本番のデータ, deploy: 承認の後に自動で反映, optional: false}]   # optional: 必要なときだけ使う環境（図では破線）
+    tools: [{use: 自動テスト, tool: pytest, version: 8.3}]
+  source:                            # ソースの構成管理と変更の流れ（図: 変更の流れ）。任意
+    policy: ""
+    branch: ""                       # ブランチの決まり（文）
+    flow: [{step: テストと実装, who: 実装の担当, what: テストを先に作り実装する, condition: テストの失敗を確認してから}]
+    merge: [{condition: テストが全て成功, how: CI の結果}]
+  progress:                          # 進捗管理。任意
+    policy: ""
+    delay: ""                        # 遅れと行き詰まりの扱い（文）
+    items: [{what: 予定と実績, content: 作業ごとの遅れ, tool: WBS, who: 開発側の PM, when: 毎週}]
+  quality:                           # 開発の品質管理。任意
+    policy: ""
+    goals: [{stage: 単体テスト, metric: テストの成功率, target: 100%, measure: CI, judge: 失敗が 0 件}]
+  release:                           # リリースと移行への引き渡し。任意
+    policy: ""
+    handover: [{what: アプリ, when: 受入の後, condition: 受入のエビデンス, from: 開発の担当, to: 本番への反映の流れ}]
+```
+
+- spec_check（O3）: （警告。`--release req` ではエラー）`development` が無い・開発の方針の方式や理由の無い行。（エラー）知らない節の名前・節の形の違い
 
 #### 客先のレビュー指摘表（DOC-P15。2026-12-20 オーナー指摘 111）
 

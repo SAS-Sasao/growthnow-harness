@@ -4443,6 +4443,62 @@ def fig_review_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=No
     return _fig_mgmt_flow("findings", data, doc_id=doc_id, purpose=purpose, detail=detail)
 
 
+def _fig_dev(kind: str, data: dict, *, doc_id: str, purpose=None, detail=None) -> str:
+    """開発計画の図（工程の流れ・環境の分け方・変更の流れ）。箱を左から右へ並べ、箱の下に出口や条件を書く。
+    必要なときだけ使う箱（破線）は本線から外し、本線の矢印はその上を通す。"""
+    import pj_manage as PM
+    d = PM.dev_flow(kind, data.get("plan") or {}, name=_who)
+    boxes = d["boxes"]
+    if not boxes:
+        return missing(d["title"], "開発計画の表に行が無い")
+    short = {"dev_stages": "dev-stages", "dev_environments": "dev-env", "dev_change_flow": "dev-change"}[kind]
+    f = Fig(short.replace("-", ""), doc_id)
+    W = 980
+    n = len(boxes)
+    GAP = 30 if n <= 5 else 22
+    BW = (W - GAP * (n - 1)) / n
+    f.text(0, 4, d["title"], size=14, weight=700)
+    skip = any(b["dashed"] for b in boxes)
+    top = 58 if skip else 38
+    h = max(box_need(b["head"], BW - 8, size=12.5, sub=b["sub"] or None) for b in boxes) + 8
+    xs = [i * (BW + GAP) for i in range(n)]
+    main = [i for i, b in enumerate(boxes) if not b["dashed"]]
+    for i, b in enumerate(boxes):
+        f.box(xs[i], top, BW, h, b["head"], sub=b["sub"] or None, size=12.5, fill=BG if b["dashed"] else BG2,
+              stroke=M if b["dashed"] else AC, sw=1.6, dash=b["dashed"], shadow=False)
+    mid = top + h / 2
+    for a, b in zip(main, main[1:]):
+        if b == a + 1:
+            f.arrow([(xs[a] + BW, mid), (xs[b] - 2, mid)], color=AC, marker="aA", sw=1.8)
+        else:   # 間の破線の箱の上を通す
+            f.arrow([(xs[a] + BW / 2, top), (xs[a] + BW / 2, top - 16), (xs[b] + BW / 2, top - 16), (xs[b] + BW / 2, top - 2)],
+                    color=AC, marker="aA", sw=1.8)
+    for i, b in enumerate(boxes):   # 破線の箱へは手前の箱から破線
+        if b["dashed"] and i:
+            f.arrow([(xs[i - 1] + BW, mid), (xs[i] - 2, mid)], color=M, marker="aA", dash=True, sw=1.4)
+    bottom = top + h
+    for i, b in enumerate(boxes):
+        yy = top + h + 10
+        for t in b["under"]:
+            yy += f.text(xs[i] + 2, yy, t, size=10.5, width=BW - 4) + 4
+        bottom = max(bottom, yy)
+    H = bottom + 12
+    H += f.legend(0, H, d["legend"], width=W)
+    return f.wrap(W, H + 6, d["desc"], purpose=purpose, detail=detail, fig_id=f"fig-{short}")
+
+
+def fig_dev_stages(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_dev("dev_stages", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def fig_dev_environments(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_dev("dev_environments", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def fig_dev_change_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_dev("dev_change_flow", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
 def fig_doc_review(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
     import pj_manage as PM
     plan = data.get("plan") or {}
@@ -4607,6 +4663,9 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "risk_flow": ("リスク管理の流れ", fig_risk_flow, ("plan",)),
     "review_flow": ("客先レビューの指摘の流れ", fig_review_flow, ("plan",)),
     "subsystems": ("サブシステムの構成", fig_subsystems, ("architecture",)),
+    "dev_stages": ("開発の工程の流れ", fig_dev_stages, ("plan",)),
+    "dev_environments": ("開発の環境の分け方", fig_dev_environments, ("plan",)),
+    "dev_change_flow": ("変更の流れ", fig_dev_change_flow, ("plan",)),
 }
 # 基本設計の一覧の図（画面遷移図・ER 図・データフロー。tools/design_figs.py。オーナー 2026-12-20）
 from design_figs import KINDS as _DESIGN_KINDS  # noqa: E402

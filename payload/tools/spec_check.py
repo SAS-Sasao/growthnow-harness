@@ -85,6 +85,7 @@
   O  PJ の目標と運営（plan の project_goals・management。tools/pj_manage.py）: O1 PJ の目標と達成基準が無い・目標・達成の基準・測り方の無い行（エラー）、
      測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告）/
      O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告）・知らない節の名前（エラー）
+     O3 開発計画（plan の development）が無い・開発の方針の空き（templates/checklists/dev-plan.yaml）（警告）・知らない節の名前（エラー）
   Z  要件定義チームが作るテストと移行の計画（test-plan・migration-plan。tools/plan_docs.py）。PJ 計画（plan.yaml）がある案件だけ見る:
      Z1 全体テスト計画が無い・記載事項（templates/checklists/test-plan.yaml）の空き・単体・結合・総合・受入の段の欠け（警告）・
      知らない項目・段の名前の無い行（エラー）・品質の目標の数値に根拠も「仮」も無い（警告）/
@@ -1025,7 +1026,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 
 
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
-             "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "issue_flow", "risk_flow", "review_flow", "subsystems",
+             "phases", "master_schedule", "gantt", "dev_stages", "dev_environments", "dev_change_flow", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "issue_flow", "risk_flow", "review_flow", "subsystems",
              "v_model", "migration", "cutover", "design_screen_flow", "er", "er_physical", "data_flow",
              "environments", "data_areas", "data_area", "mig_tools", "cloud_overview")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
@@ -1519,13 +1520,16 @@ def check_master_schedule(repo: "Repo", rep: Report):
 
 
 def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
-    """O1 PJ の目標と達成基準 / O2 PJ の運営（tools/pj_manage.py の check。記載事項の一覧の key で空きを見る）。plan.yaml が無ければ見ない。"""
+    """O1 PJ の目標と達成基準 / O2 PJ の運営 / O3 開発計画（tools/pj_manage.py の check・check_dev。記載事項の一覧の key で空きを見る）。
+    plan.yaml が無ければ見ない。"""
     import pj_manage
     doc = repo.r("plan.yaml")
     if not isinstance(doc, dict) or not doc:
         return
     where = repo.rp("plan.yaml")
-    for level, code, msg in pj_manage.check(doc, release, pj_manage.load_checklist(repo.root)):
+    res = pj_manage.check(doc, release, pj_manage.load_checklist(repo.root))
+    res += pj_manage.check_dev(doc, release, pj_manage.load_dev_checklist(repo.root))
+    for level, code, msg in res:
         (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 

@@ -505,7 +505,7 @@ def assign(catalog: dict, srcs: dict[str, dict]) -> tuple[dict, set[str]]:
             for e in p.get("expects") or []:
                 rel = real(e)
                 doc = srcs.get(rel) if rel else None
-                if isinstance(doc, dict) and any(doc.get(k) for k in p["keys"]):
+                if isinstance(doc, dict) and (p.get("always") or any(doc.get(k) for k in p["keys"])):   # always: 項目が無くても既定が出る章
                     lst = parts.setdefault((d["id"], str(p["part"])), [])
                     if rel not in lst:
                         lst.append(rel)
@@ -1282,6 +1282,8 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
     keep = (part or {}).get("key_cols") or {}      # {項目: [出す列]}。詳細の列は別の文書（Excel）で管理するとき（オーナー指摘 101）
     is_plan = pathlib.PurePosixPath(rel).name == "plan.yaml"
     items = sorted(doc.items(), key=lambda kv: kv[0] != "project_goals") if is_plan else doc.items()   # PJ の目標を最初に（業務の目的より前）
+    if (part or {}).get("always"):   # 原本に項目が無くても出す章（開発計画の既定の節）
+        items = list(items) + [(k, None) for k in (part.get("keys") or []) if k not in doc]
     for key, val in items:
         if key in ("meta", "diagram") or (only and key not in only) or key in skip:
             continue

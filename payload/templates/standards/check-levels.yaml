@@ -60,6 +60,7 @@ levels:
   J2: {level: 中, from: req, what: 大日程の表の範囲の外・TBD に問合せが無い, why: 日程のどこが未定かを読み手が追えない}
   O1: {level: 中, from: req, what: PJ の目標の測る時・観点の欠け・TBD・目標の理由, why: 達成の判断の仕方が分からない}
   O2: {level: 中, from: req, what: PJ の運営の記載事項の空き, why: 進め方の説明が足りない}
+  O3: {level: 中, from: req, what: 開発計画が無い・開発の方針の空き, why: どう作るかの方針が読み手に分からない}
   Z1: {level: 中, from: req, what: 全体テスト計画の記載事項・段の欠け・品質の目標の根拠, why: テストの進め方の説明が足りない}
   Z1.原本: {level: 高, from: req, what: 全体テスト計画の原本が無い, why: テストの段と合否が決まらず、何を作れば通るかが分からない}
   Z2: {level: 中, from: req, what: 総合テストの観点の欠け・確かめない理由, why: どの要件をどう確かめるかが分からない}

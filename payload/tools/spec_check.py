@@ -116,6 +116,7 @@
      E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
   Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
      Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
+     Y6 参照の項目の値が ID の形でない（SC-01a・SC01・SC－01・sc-01。どの検査も読まないので警告）/
      Y5 流れの書き方（{…}・[…]）で、引用符の無い値がカンマで切れている（{text: 1,000 件} は「1」になる。エラー。
      project.yaml・docs/・specs/ の YAML の全部）
   I  インフラ（tools/infra_docs.py。オーナー指示 2026-12-20）: I1 インフラ方針書（要件の infra-policy.yaml）が無い・記載事項
@@ -151,6 +152,7 @@ from typing import NamedTuple
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import render_forms  # noqa: E402
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
@@ -162,12 +164,9 @@ import mig_check  # noqa: E402  （現行の引き継ぎの対応の原本の検
 import data_std  # noqa: E402  （データ設計の標準。D9〜D15・D25。オーナー指摘 2026-12-21）
 import check_levels  # noqa: E402  （警告の優先度・残す理由・ゲートの記録と格上げ。オーナー承認 2026-12-22）
 
-# 参照として読む ID の接頭。桁は決めない。桁を書くと、合わない参照（桁の違う書き間違い・桁あふれ・桁の思い違い）が
-# 検査されずに黙って通る（画面の ID を 3 桁と書いていて、SC-NN の参照がすべて素通りした）。無い ID は Y3 が見つける。
-# 問合せの候補の番号（C-SC-NN）は画面の ID と読まない。
-ID_KINDS = ("RFP", "IN", "RQ", "TM", "SH", "Q", "INQ", "BR", "BP", "FN", "NF", "AR", "IS", "RK", "ES", "BT", "SC", "RP",
-            "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "CE", "DA", "TL")
-ID_RE = re.compile(rf"\b(?<!\bC-)((?:{'|'.join(ID_KINDS)})-\d+)\b")
+# 参照として読む ID の形（定義は tools/id_shapes.py の 1 か所。桁は決めない。無い ID は Y3 が見つける）
+ID_KINDS = id_shapes.CHECKED_KINDS
+ID_RE = id_shapes.REF_RE
 # 外部キーとして ID を持つ項目の名前
 REF_KEYS = {
     "to", "source", "requests", "target_roles", "process", "context", "blocks", "reflected_to",
@@ -182,6 +181,9 @@ TEXT_KEYS = {
     "as_is", "to_be",
 }
 SKIP_TEXT_FILES = {"rfp-items.yaml", "requests.yaml", "intake.yaml", "inquiries.yaml", "glossary.yaml"}
+# 地の文を書かず ID だけを書く項目。ID を 1 つも含まない値は Y6（ほかの項目は、ID の書き損じに見える値だけ）
+ID_ONLY_KEYS = {"apis", "batches", "br", "depends_on", "fn", "inquiry", "interfaces", "module", "nf", "reflected_to", "requests",
+                "screens", "supersedes", "target_roles", "terms", "x-fn"}
 ALWAYS_EXISTS = {"BR-000"}
 REQ_DIR = "docs/01-requirements"
 DESIGN_DIR = "docs/02-design"
@@ -543,6 +545,8 @@ def check_refs(repo: Repo, rep: Report):
             for i in ID_RE.findall(val):
                 if not repo.exists(i):
                     rep.err("Y3", where, f"{key} の {i} が見つからない")
+            if id_shapes.malformed(val, key in ID_ONLY_KEYS):
+                rep.warn("Y6", where, f"{key} の「{val.strip()[:40]}」は ID の形でない（接頭-番号。例 SC-01）。参照として読まないので実在を確かめない")
     check_deleted_refs(repo, rep)
 
 
@@ -748,12 +752,12 @@ def inquiry_links(repo: Repo):
             iid = it.get("id")
             if not iid:
                 continue
-            if own and re.match(r"(INQ|Q)-\d+$", str(iid)):
+            if own and re.match(rf"{id_shapes.of('INQ', 'Q')}$", str(iid)):
                 targets[iid] = (where, set(ID_RE.findall(" ".join(map(str, as_list(it.get("blocks")))))))
             refs = set()
             for key, val in walk({k: v for k, v in it.items() if not (own and k == "question")}):
                 if key in ("inquiry", "question"):
-                    refs |= {x for x in ID_RE.findall(val) if re.match(r"(INQ|Q)-\d+$", x)}
+                    refs |= {x for x in ID_RE.findall(val) if re.match(rf"{id_shapes.of('INQ', 'Q')}$", x)}
             if refs and iid not in rows:
                 rows[iid] = (where, refs)
             elif refs:
@@ -1386,7 +1390,7 @@ def check_flows(repo: "Repo", rep: Report):
             out[key] = nxt
             actor = _s(st.get("actor") or st.get("by"))
             if actor:
-                if re.fullmatch(r"(SH|AR)-\d+", actor):
+                if re.fullmatch(id_shapes.of("SH", "AR"), actor):
                     if not repo.exists(actor):
                         rep.warn("P2", where, f"{key} の actor {actor} が、ステークホルダー一覧・全体図に無い")
                 elif not any(actor in n or n in actor for n in exts):
@@ -2228,7 +2232,7 @@ def _plain(s: str) -> str:
 
 def _probe(question) -> str:
     """問いの文から、生成物を探す手がかり（ID で区切った一番長い部分の先頭 16 字。ID は呼び名に言い換えて出るため）。短ければ空。"""
-    parts = [_plain(x) for x in re.split(r"[（(]?[A-Z]{1,4}-\d{2,4}[）)]?", str(question or ""))]
+    parts = [_plain(x) for x in id_shapes.PAREN_ID_RE.split(str(question or ""))]
     best = max(parts, key=len, default="")
     return best[:16] if len(best) >= 8 else ""
 

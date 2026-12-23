@@ -1924,7 +1924,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<h3 id="s-271-273-参照の検査が読まない-ID-2026-12-24-案件からの要望-12-件の突き合わせで分かった">271〜273 参照の検査が読まない ID（2026-12-24。案件からの要望 12 件の突き合わせで分かった）</h3>
+<h3 id="s-271-276-参照の検査が読まない-ID-2026-12-24-案件からの要望-12-件の突き合わせで分かった">271〜276 参照の検査が読まない ID（2026-12-24。案件からの要望 12 件の突き合わせで分かった）</h3>
 <p>無い画面 <code class="nw">SC-99</code> を指してもエラーにならなかった。公開の試しの案件の写しで、参照の項目に出る ID の接頭 37 種類に、無い番号を 1 件ずつ差し込んで <code class="nw">spec_check</code> が見つけるかを測った（直す前は見つけない種類が 4、直した後は 3）。</p>
 <div class="tbl stack">
 <table class="n1">
@@ -1938,18 +1938,33 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="番号">271</td>
-<td data-label="確かめたこと"><div class="cw xl">ID の形（<code class="nw">spec_check.py</code> の <code class="nw">ID_RE</code>）が画面を 3 桁としていて、<code class="nw">SC-NN</code> の参照がどれも検査されていなかった。<code class="nw">impact.py</code> の波及の調べと <code class="nw">inquiries.py link</code> も同じ形を使うため、画面を読んでいなかった。案件からの要望の「<code class="nw">link --dry-run</code> が SC-30 を毎回出す」もこれが原因</div></td>
-<td data-label="状態・案"><div class="cw xl">済み（未リリース。桁を決めない形にし、<code>tests/tools/test_id_shapes.py</code> が雛形の ID と照らす。後から入った追跡表の <code class="nw">TL-NN</code> はこのテストが止め、同じ形で足した）</div></td>
+<td data-label="確かめたこと"><div class="cw xl">ID の形（<code class="nw">spec_check.py</code> の <code class="nw">ID_RE</code>）が画面を 3 桁としていて、<code class="nw">SC-NN</code> の参照がどれも検査されていなかった。<code class="nw">impact.py</code> の波及の調べと <code class="nw">inquiries.py link</code> も同じ形を使うため、画面を読んでいなかった。案件からの要望の「<code class="nw">link --dry-run</code> が SC-30 を毎回出す」（試しの案件の HF-004）もこれが原因</div></td>
+<td data-label="状態・案"><div class="cw xl">済み（未リリース）。桁を決めない形にし、形の定義を <code class="nw">tools/id_shapes.py</code> の 1 か所にまとめた（<code>tests/tools/test_id_shapes.py</code> が、ほかの道具の自前の形と雛形の ID の漏れを落とす）。形の違う書き方は Y6（警告・中）で出す。案件の HF-004 の状態は、同期の後に反映済みへ直す</div></td>
 </tr>
 <tr>
 <td data-label="番号">272</td>
-<td data-label="確かめたこと"><div class="cw xl"><code class="nw">ID_RE</code> に入れていない種類（<code class="nw">ENV</code>・<code class="nw">IP</code>・<code class="nw">SV</code> など）は、無い番号を指しても見つけない（<code class="nw">ENV</code>・<code class="nw">IP</code>・<code class="nw">SV</code> は差し込みで確かめた）。定義の場所が ID の登録簿に入っていないので、<code class="nw">ID_RE</code> に接頭を足すだけでは足りない。一覧は同じテストの <code class="nw">NOT_IN_ID_RE</code></div></td>
-<td data-label="状態・案"><div class="cw xl">未着手。定義の場所を登録してから接頭を足す。専用の検査（移行の Z5、インフラの I4 など）で見ている種類の範囲は未確認</div></td>
+<td data-label="確かめたこと"><div class="cw xl">実在を Y3 が見ない接頭（<code class="nw">id_shapes.py</code> の <code class="nw">UNCHECKED_KINDS</code>。<code class="nw">ENV</code>・<code class="nw">IP</code>・<code class="nw">SV</code> など）は、無い番号を指しても見つけない（<code class="nw">ENV</code>・<code class="nw">IP</code>・<code class="nw">SV</code> は差し込みで確かめた）。定義の場所が ID の登録簿に入っていないので、<code class="nw">CHECKED_KINDS</code> に移すだけでは足りない</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。定義の場所を登録してから移す。専用の検査（移行の Z5、インフラの I4 など）で見ている種類の範囲は未確認</div></td>
 </tr>
 <tr>
 <td data-label="番号">273</td>
 <td data-label="確かめたこと"><div class="cw xl">参照の実在を見る項目の名前の一覧（<code class="nw">REF_KEYS</code>）に無いキー（<code class="nw">by</code>・<code class="nw">protection</code>・<code class="nw">api</code>・<code class="nw">decision</code>・<code class="nw">env</code> など）の ID は、Y3 が見ない。試しの案件の写しでは <code class="nw">ID_RE</code> の種類の ID がこうしたキーに 3220 件あり、定義の無いものは 0 件だった</div></td>
 <td data-label="状態・案"><div class="cw xl">未着手。原本の形（schemas.md）から ID を持つキーを集めて <code class="nw">REF_KEYS</code> と突き合わせる。専用の検査で見ているキーの範囲は未確認</div></td>
+</tr>
+<tr>
+<td data-label="番号">274</td>
+<td data-label="確かめたこと"><div class="cw xl">画面をまたぐ方式の問合せ（試しの案件の INQ-121 の同時の更新、INQ-177 の一覧の件数の型）は、<code class="nw">link</code> でそろえると同じ問合せが 8 画面の <code class="nw">inquiry</code> に入る。誤りではないが、画面の一覧が問合せの番号で埋まる</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。画面の側は方式の決定（ADR）を 1 か所指せば足りる、という扱いを B1 に入れるかを設計の側で決める</div></td>
+</tr>
+<tr>
+<td data-label="番号">275</td>
+<td data-label="確かめたこと"><div class="cw xl">画面が波及に入ったことで、画面を起点にした <code class="nw">impact.py</code> の下流は 0 件から約 1,900 件（試しの案件のほぼ全部）になった。推移的にたどりすぎる性質は前からあり、「影響範囲（impact.py）」の行と同じである。<code class="nw">build-loop</code> の「改訂で直すのは impact の出した所だけ」は、画面を変えたとき実質「全部」になる</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。たどる深さか関係の種類を絞る案を、影響範囲の行と合わせて決める</div></td>
+</tr>
+<tr>
+<td data-label="番号">276</td>
+<td data-label="確かめたこと"><div class="cw xl">地の文も書く項目（<code class="nw">blocks</code>・<code class="nw">rules</code>・<code class="nw">to</code> など）は、値の全体が ID の書き損じに見えるものだけを Y6 にする。文の中の書き損じ（「SC01 の画面」）と、区切りが無く 1 桁のもの（<code class="nw">SC1</code>）は出ない</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。地の文と ID を分けて書く項目に原本の形を変えるかを決める</div></td>
 </tr>
 </tbody>
 </table>

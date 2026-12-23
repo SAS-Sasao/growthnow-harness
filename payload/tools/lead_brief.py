@@ -31,6 +31,7 @@ except ImportError:   # 案件の .venv が無い環境
     yaml = None
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import lead_authority as LA  # noqa: E402
 import naming  # noqa: E402
 
@@ -209,7 +210,7 @@ def collect(root: pathlib.Path, pr: int, run=sh, ref: str | None = None) -> list
         user = c.get("user") or {}
         if user.get("type") != "User" or str(user.get("login", "")).lower() not in approvers:
             continue
-        for ib, answer in re.findall(r"^\s*(IB-\d{4,})\s*[:：]\s*(\S.*?)\s*$", c.get("body") or "", re.M):
+        for ib, answer in re.findall(rf"^\s*({id_shapes.FORMAT['IB']})\s*[:：]\s*(\S.*?)\s*$", c.get("body") or "", re.M):
             row = by_id.get(ib)
             if row is None or row.get("status") != "未読":
                 continue

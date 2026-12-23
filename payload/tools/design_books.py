@@ -22,6 +22,7 @@ import pathlib
 import posixpath
 import re
 import urllib.parse
+import id_shapes
 
 import yaml
 
@@ -948,7 +949,7 @@ def view_html(m: Model, view: str, at: str) -> str:
             else:
                 t = cell_text(v)
                 inner = esc(t).replace("\n", "<br>") if t else '<span class="nil">—</span>'
-            ida = f' id="id-{esc(cell_text(v))}"' if k == "id" and re.fullmatch(r"[A-Z]{1,4}-\w+", cell_text(v)) else ""
+            ida = f' id="id-{esc(cell_text(v))}"' if k == "id" and id_shapes.WORDED_RE.fullmatch(cell_text(v)) else ""
             tds.append(f'<td class="{kinds.get(k, "c-text")}"{ida}{lab}>{inner}</td>')
         body.append('<tbody class="rec"><tr>' + "".join(tds) + "</tr></tbody>")
     n = len(rows)
@@ -1308,7 +1309,7 @@ def _io_rows(v) -> list[list]:
     return out
 
 
-RULE_RE = re.compile(r"RL-\d+")
+RULE_RE = re.compile(id_shapes.of("RL"))
 
 
 def fn_book(m: Model, f: dict, path, rel, today, ver, d, map_model, project_name) -> None:
@@ -1323,7 +1324,7 @@ def fn_book(m: Model, f: dict, path, rel, today, ver, d, map_model, project_name
     for k, x in enumerate(as_list(f.get("process")), 1):
         t = s(x.get("step") if isinstance(x, dict) else x)
         rl = RULE_RE.findall(t) + ([s(x.get("rule"))] if isinstance(x, dict) and x.get("rule") else [])
-        steps.append([str(k), re.sub(r"（RL-\d+）|\(RL-\d+\)", "", t), "\n".join(m.ref(r) for r in dict.fromkeys(rl)) or "—"])
+        steps.append([str(k), re.sub(rf"（{id_shapes.of('RL')}）|\({id_shapes.of('RL')}\)", "", t), "\n".join(m.ref(r) for r in dict.fromkeys(rl)) or "—"])
     bk.table("処理", "この機能が行う手順を順に示す。業務ルールの列は、その手順で当てはめる決まり（詳しくはシート「5. 業務ルール」）である。",
              [("No.", 5, "short"), ("手順", 60, "text"), ("業務ルール", 30, "text")], steps, base=rel)
     bk.table("出力", "この機能が作るもの・返すものを示す。", io_cols, _io_rows(f.get("output")), base=rel)

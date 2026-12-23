@@ -42,6 +42,7 @@ import re
 import shutil
 import sys
 import tempfile
+import id_shapes
 
 import yaml
 
@@ -54,7 +55,7 @@ DONE = DP.DONE
 PLAN_DIR = "out/doc-import"
 KINDS = (".pptx", ".xlsx", ".html", ".docx")
 DOC_RE = re.compile(r"^_?(DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)_")   # 先頭の _ は Pages に出さない文書（社内向け・テーラリング）
-ID_RE = re.compile(r"(?<![A-Za-z0-9_-])([A-Z]{1,4}-[A-Z]{0,3}\d{1,4}(?:-[A-Z0-9]{1,4})*)(?![A-Za-z0-9_])")
+ID_RE = id_shapes.TEXT_RE
 SEP = set("\n、・→／/,，。（）()「」[]【】:：;； 　|｜")
 NIL = {"—", "-", "－"}
 HARNESS = "GrowthNow ハーネス"

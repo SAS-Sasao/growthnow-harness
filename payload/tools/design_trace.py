@@ -39,8 +39,9 @@ import argparse
 import pathlib
 import re
 import sys
+import id_shapes
 
-ID_IN = re.compile(r"\b(?:NF-\d{2,3})\b")
+ID_IN = re.compile(rf"\b{id_shapes.of('NF')}\b")
 WRITE_METHODS = ("post", "put", "patch")
 TERM = re.compile(r"[一-龥々ァ-ヶーA-Za-z0-9]{2,}")   # 例外の照合に使う語（漢字・片仮名・英数の 2 文字以上の並び）
 EXC_HIT = 0.5   # 例外の語（出にくい語ほど重い）のうち、設計の側の文にある割合がこれ以上なら当たったと見る
@@ -283,7 +284,7 @@ def rows(repo) -> list[dict]:
         for key, v in (doc.items() if isinstance(doc, dict) else []):
             for x in v if isinstance(v, list) else []:
                 if isinstance(x, dict):
-                    for n in set(re.findall(r"\bBR-\d{3}\b", _texts(x))):
+                    for n in set(re.findall(rf"\b{id_shapes.of('BR')}\b", _texts(x))):
                         arch_by.setdefault(n, set()).add(_s(x.get("id")) or _s(x.get("topic") or x.get("item") or key))
     for b in _items(repo.r("business-requirements.yaml")):
         if not [r for r in _list(b.get("rules")) if _s(r)]:

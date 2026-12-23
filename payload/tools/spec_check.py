@@ -119,7 +119,9 @@
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
      E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
   Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
-     Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）
+     Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
+     Y5 流れの書き方（{…}・[…]）で、引用符の無い値がカンマで切れている（{text: 1,000 件} は「1」になる。エラー。
+     project.yaml・docs/・specs/ の YAML の全部）
   I  インフラ（tools/infra_docs.py。オーナー指示 2026-12-20）: I1 インフラ方針書（要件の infra-policy.yaml）が無い・記載事項
      （templates/checklists/infra-policy.yaml）の空き・セキュリティの観点（認証・権限・暗号・ネットワーク・ログ）の欠け・環境の欄の欠け
      （警告）、方針の行に項目・方針が無い・知らないデプロイのモード・無い環境を指す（エラー）/
@@ -148,6 +150,7 @@ import pathlib
 import re
 import sys
 import zipfile
+from typing import NamedTuple
 
 import yaml
 
@@ -380,6 +383,146 @@ class Repo:
 
     def d(self, name):
         return self.design.get(name, {})
+
+
+# ---------------------------------------------------------------- Y5 流れの書き方で切れた値
+FLOW_GLOBS = ("project.yaml", "docs/**/*.yaml", "docs/**/*.yml", "specs/**/*.yaml", "specs/**/*.yml")
+PAIRS = (("（", "）"), ("(", ")"), ("「", "」"), ("『", "』"), ("【", "】"))
+NUMBER_RE = re.compile(r"[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?")
+THOUSANDS_HEAD_RE = re.compile(r"(?<![A-Za-z\d.])\d{1,3}$")   # 桁区切りの前の 1〜3 桁（v1・A1 は番号なので数えない）
+
+
+class Cut(NamedTuple):
+    line: int
+    key: str
+    head: str     # 切れた後に残った値
+    value: str    # 元の値の全体（引用符で包むべき文）
+    start: int    # 元の値の始まりと終わり（文字の位置）
+    end: int
+    events: tuple[int, int]   # 元の値が割れてできた、YAML の出来事の番号の範囲
+    manual: str   # 機械で直せない理由。直せるなら空
+
+
+def quoted(value: str) -> str:
+    """一重引用符で包んだ YAML の書き方（一重引用符の中は \\ を解かない。' だけ '' にする）。"""
+    return "'" + value.replace("'", "''") + "'"
+
+
+def yaml_events(text: str):
+    return yaml.parse(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))   # libyaml があれば 10 倍速い
+
+
+def _flow_collections(text: str):
+    """流れの書き方（{…}・[…]）の (並びか, 直下の要素) を返す。引用符の無い値は plain。"""
+    stack: list[dict] = []
+    for n, ev in enumerate(yaml_events(text)):
+        if isinstance(ev, yaml.CollectionStartEvent):
+            node = {"flow": bool(ev.flow_style), "seq": isinstance(ev, yaml.SequenceStartEvent), "kids": [], "n": n,
+                    "start": ev.start_mark, "value": None, "plain": False, "scalar": False}
+            if stack:
+                stack[-1]["kids"].append(node)
+            stack.append(node)
+        elif isinstance(ev, yaml.CollectionEndEvent):
+            node = stack.pop()
+            node["end"] = ev.end_mark
+            if node["flow"]:
+                yield node["seq"], node["kids"]
+        elif isinstance(ev, yaml.NodeEvent) and stack:
+            stack[-1]["kids"].append({"value": getattr(ev, "value", None), "start": ev.start_mark, "end": ev.end_mark, "n": n,
+                                      "plain": isinstance(ev, yaml.ScalarEvent) and not ev.style,   # libyaml の plain は style が空文字
+                                      "scalar": isinstance(ev, yaml.ScalarEvent)})
+
+
+def _empty(node: dict) -> bool:
+    """書かれていない値（「:」の無いキーの値・「k:」の後）。"""
+    return node["plain"] and node["value"] == ""
+
+
+def _cut_here(text: str, seq: bool, kids: list, i: int, head: int | None) -> bool:
+    """kids[i] が、直前の引用符の無い値をカンマで切った残りか。head は切れた値の始まり（続きを見ているとき）。"""
+    a, b = kids[i - 1], kids[i]
+    gap = text[a["end"].index:b["start"].index]
+    if "," not in gap or not b["plain"]:
+        return False
+    if not seq and i % 2:   # キーと値の間はカンマで区切られない
+        return False
+    if head is None and _empty(a):   # 値の無いキーの並び（{a, b}）は、値が切れたのではない
+        return False
+    # 1 「:」の無いキー（値の無い項目）が出来た
+    if not seq and _empty(kids[i + 1]) and ":" not in text[b["end"].index:kids[i + 1]["start"].index]:
+        return True
+    if not a["plain"]:
+        return False
+    # 2 桁区切り（1,000）。数の並び（[0.01,999.99]・[001,002]・[1,200]）は拾わない
+    if (gap == "," and THOUSANDS_HEAD_RE.search(a["value"]) and re.match(r"\d{3}(?!\d)", b["value"])
+            and (not b["value"].isdigit() or b["value"].startswith("0"))
+            and not (NUMBER_RE.fullmatch(a["value"]) and NUMBER_RE.fullmatch(b["value"]))):
+        return True
+    # 3 開いた括弧がカンマの後で閉じる（2 つ以上のカンマをまたいでも、閉じる所まで）
+    before = text[kids[i - 1 if head is None else head]["start"].index:a["end"].index]
+    for o, c in PAIRS:
+        if before.count(o) > before.count(c) and any(k["plain"] and k["value"].count(c) > k["value"].count(o)
+                                                     for k in kids[i:]):
+            return True
+    # 4 「。」を含む長い文がキーになった
+    return not seq and "。" in b["value"]
+
+
+def flow_cuts(text: str) -> list[Cut]:
+    """流れの書き方で、引用符の無い値がカンマで切れた所。読めない YAML は空（Y1）。"""
+    if "{" not in text and "[" not in text:
+        return []
+    out = []
+    try:
+        for seq, kids in _flow_collections(text):
+            step = 1 if seq else 2
+            head = last = None   # 切れた値の始まりの位置と、残りの終わりの位置（カンマが 2 つ以上でも 1 件にする）
+            for i in range(step, len(kids), step):
+                if _cut_here(text, seq, kids, i, head):
+                    if head is None:
+                        head = i - 1
+                    last = i if seq else i + 1
+                elif head is not None:
+                    out.append(_cut(text, seq, kids, head, last))
+                    head = None
+            if head is not None:
+                out.append(_cut(text, seq, kids, head, last))
+    except yaml.YAMLError:
+        return []
+    return sorted(out)
+
+
+def _cut(text: str, seq: bool, kids: list, head: int, last: int) -> Cut:
+    a = kids[head]
+    key = "" if seq or not head % 2 else str(kids[head - 1]["value"] or "")
+    end = kids[last - 1 if _empty(kids[last]) else last]["end"].index   # 空の値の位置は次の区切りを指す
+    span = text[a["start"].index:end]
+    value = re.sub(r"[ \t]*\r?\n[ \t]*", " ", span)   # 行をまたぐ値は、YAML の読み方どおり空白 1 つにつなぐ
+    parts = kids[head:last + 1]
+    if not all(k["scalar"] and k["plain"] for k in parts):
+        manual = "引用符の付いた値や入れ子が混じる"
+    elif re.search(r"(^|\s)#", span):
+        manual = "途中にコメントがある"
+    elif span.startswith(("&", "!")):
+        manual = "アンカーかタグが付いている"
+    elif re.search(r"\n[ \t]*\r?\n", span):
+        manual = "途中に空行がある"
+    else:
+        manual = ""
+    return Cut(a["start"].line + 1, key, str(a["value"] or ""), value, a["start"].index, end,
+               (a["n"], kids[last]["n"]), manual)
+
+
+def check_flow_cuts(repo: "Repo", rep: Report):
+    """Y5（エラー）: 原本の YAML の流れの書き方で、引用符の無い値がカンマで切れている。"""
+    for p in sorted({p for g in FLOW_GLOBS for p in repo.root.glob(g)}):
+        for c in flow_cuts(p.read_text(encoding="utf-8-sig", errors="replace")):
+            name = f"{c.key} の値" if c.key else "値"
+            fixed = f"{c.key}: {quoted(c.value)}" if c.key else quoted(c.value)
+            how = (f"{c.manual}ので、手で直す" if c.manual else
+                   f"値の全体を引用符で包む（{fixed}）。tools/quote_cuts.py でまとめて直せる")
+            rep.err("Y5", p.relative_to(repo.root).as_posix(),
+                    f"{c.line} 行: 引用符の無い値がカンマで切れている。{name}が「{c.head}」で切れ、残りは別の項目になっている。{how}")
 
 
 # ---------------------------------------------------------------- 検査
@@ -1983,6 +2126,7 @@ def check_customer_words(repo: Repo, rep: Report):
 def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None) -> Report:
     rep = Report()
     repo = Repo(root, rep)
+    check_flow_cuts(repo, rep)
     check_refs(repo, rep)
     check_requirements(repo, rep)
     check_inquiry_candidates(repo, rep)
@@ -2077,7 +2221,8 @@ def main() -> int:
             label = {"error": "エラー", "warn": "警告", "info": "情報"}
             print("| 重さ | 検査 | 優先度 | 場所 | 中身 |\n|---|---|---|---|---|")
             for i in sorted(rep.items, key=lambda x: (order[x["level"]], x["code"])):
-                print(f"| {label[i['level']]} | {i['code']} | {i.get('priority') or '—'} | {i['where']} | {i['msg']} |")
+                msg = i["msg"].replace("|", "\\|")   # 表の中の縦棒は逃がす（直し方の文は中身を変えない）
+                print(f"| {label[i['level']]} | {i['code']} | {i.get('priority') or '—'} | {i['where']} | {msg} |")
             print()
         print(f"spec-check: エラー {len(rep.errors)} 件 / 警告 {len(rep.warnings)} 件 / 情報 {len(rep.infos)} 件")
     if a.record_gate and not rep.errors:

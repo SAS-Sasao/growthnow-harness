@@ -188,6 +188,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-14-の詳細">0.7.14 の詳細</a></li>
+<li><a href="#s-0-7-13-の詳細">0.7.13 の詳細</a></li>
 <li><a href="#s-0-7-12-の詳細">0.7.12 の詳細</a></li>
 <li><a href="#s-0-7-11-の詳細">0.7.11 の詳細</a></li>
 <li><a href="#s-0-7-10-の詳細">0.7.10 の詳細</a></li>
@@ -310,6 +312,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.14</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">実装チームの「赤」を、落ちた理由で分けて確かめる道具 <code class="nw">tools/red_check.py</code> を足した。build-loop の段 1 は、テストの誤り・未確認・実装の前から通るテストが 0 件でないと確定しない（下の「0.7.14 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.13</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">原本の YAML で、流れの書き方の値がカンマで切れて読まれる誤りを <code class="nw">spec_check</code> の Y5（エラー）にし、直す道具 <code class="nw">tools/quote_cuts.py</code> を足した。見本と空の原本の雛形も直した（下の「0.7.13 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.12</td>
 <td data-label="日付">2026-12-24</td>
@@ -559,6 +573,57 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-14-の詳細">0.7.14 の詳細</h2>
+<p>実装より先に書いたテストが、正しい理由で落ちたかを確かめる版である（backlog 171 の「赤の質」）。これまでの段 1 の条件は「<code class="nw">pytest -q</code> が落ちる」で、ファイルの頭で対象を import すると 1 本も走らずに満たされ、テストの誤りも未実装と同じ「失敗」になっていた。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>分け</th>
+<th>当てはまる形</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>未実装</td>
+<td><div class="cw xl">足りないモジュール・関数・メソッドの名前が設計の名前と合う（属性は、読んだ物が <code class="nw">src/</code> の物のときだけ）、<code class="nw">src/</code> の中の NotImplementedError、期待の値と違う、期待の例外が上がらない、対象のコード（<code class="nw">src/</code>）が例外を上げる（<code class="nw">src/</code> の中の NameError・<code class="nw">assert False</code> も）</div></td>
+</tr>
+<tr>
+<td>テストの誤り</td>
+<td><div class="cw xl">テストの側の NameError、名前の打ち間違い、ステップ定義の抜け（最初の失敗より後ろの手順も見る）、fixture や構文の誤り、skip・xfail、収集のエラー（ファイルごと）、集めた後に外されたテスト（conftest の <code>pytest_collection_modifyitems</code> など）、テストの側の例外、中身の無い assert、足りない名前が設計と何も合わない</div></td>
+</tr>
+<tr>
+<td>未確認</td>
+<td><div class="cw xl">足りない名前の一部だけが設計と合う（設計に無い関数名・メソッド名・モジュール名・パッケージ名）、<code class="nw">src/</code> の物でない物（dict・テストの中の Fake・None）で設計の名前の属性を読んだ。打ち間違いか、設計に無い呼び方かを人が確かめる</div></td>
+</tr>
+<tr>
+<td>通る</td>
+<td><div class="cw xl">実装の前から通る（何も確かめていない疑い）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>打ち方は <code>uv run python tools/red_check.py &lt;テストのファイル&gt;</code>。表を出し、<code class="nw">--json</code> で JSON を出す。終了コードは 0（テストの誤り 0・許していない「通る」「未確認」0・対象 1 件以上）・1・2（走らせられない）</li>
+<li>「設計の名前」は、設計のモジュール構成（<code class="nw">modules.yaml</code>）の名前とクラス名・単体テスト仕様の <code class="nw">target.function</code> である。import の道筋には、層の名前と <code class="nw">src/</code> の下の名前も使ってよい。パッケージ名は <code class="nw">src/</code> の一番上の名前で、<code class="nw">src/</code> がまだ空なら <code class="nw">app</code>（別の名前は <code class="nw">pyproject.toml</code> の <code class="nw">[tool.red_check] package</code>）</li>
+<li>許せるのは「通る」と「未確認」で、実行の記録に <code class="nw">red_allow: [{test, reason}]</code> を書き、<code class="nw">--allow</code> で渡す。「テストの誤り」は許せない</li>
+<li>build-loop の段 1 の終わりの条件と、test-writer の終わりの条件を、この道具に変えた（通った後の期待値の確定は、0.7.12 の <code class="nw">test_lock.py lock</code> のまま）</li>
+<li>test-writer は、未確認を消すために期待を弱めない（例外の型を <code class="nw">Exception</code> などにしない）。今は文の決まりだけで、道具では止まらない</li>
+<li>テスト全体が上限（既定 360 秒。<code class="nw">--timeout</code> で変える）を超えると、止まっていたテストの名前を出して終了コード 2 で終わる</li>
+<li>理由の文の案件の根の絶対パスは消す</li>
+<li>ステップ定義の抜けのほかは、最初の失敗より後ろの誤りが見えない（例: まだ無いモジュールの import で落ちるテストの、後ろの行の名前の打ち間違い）。実装の段で出る</li>
+<li>改訂で対象の関数の引数が増えた・減ったとき、今のコードを呼ぶと TypeError になり「テストの誤り」に分かれる（呼び方の誤りと区別できないため）。test-writer は、呼ぶ前に <code class="nw">inspect.signature</code> で引数を assert する</li>
+</ul>
+<p><strong>分けは推定である</strong>: 例外の種類と名前から分けている。仕様に名前の無い正しい呼び方（補助のメソッドなど）も「未確認」になる。合わないときは理由の文を読み、正しい呼び方なら理由を書いて許し、直せなければ build-loop の止める条件で人を呼ぶ。</p>
+<p><strong>同期した案件への影響</strong>: 段 1 が通らなくなることがある。まだ無いモジュールをファイルの頭で import しているテストは、関数の中の import に直す。<code class="nw">src/</code> がまだ空で、パッケージ名が <code class="nw">app</code> でない案件は、<code class="nw">[tool.red_check] package</code> を書く。</p>
+<h2 id="s-0-7-13-の詳細">0.7.13 の詳細</h2>
+<p>原本の YAML の読み違いを検査で止めるようにした版である（backlog 186 のうちカンマで切れる分）。</p>
+<ul>
+<li>原本の YAML で、流れの書き方（<code class="nw">{…}</code>・<code class="nw">[…]</code>）の引用符の無い値がカンマで切れる誤りを <code class="nw">spec_check</code> の Y5（エラー。フェーズゲートでも止まる）にした。<code class="nw">{text: 1,000 件を超えました}</code> は「1」、<code class="nw">{type: decimal(12,0)}</code> は「decimal(12」と読まれ、今までは通っていた。<code class="nw">project.yaml</code>・<code class="nw">docs/</code>・<code class="nw">specs/</code> の YAML を見て、行・切れた後の値・一重引用符で包んだ形を出す。数だけの並び（<code class="nw">[0.01,999.99]</code>）は拾わない</li>
+<li>Y5 を機械で直す道具 <code class="nw">tools/quote_cuts.py</code> を足した。指定が無ければ差分を出すだけで、<code class="nw">--write</code> で書き換える。包む所のほかの読み方が変わらないことを確かめてから書き、コメント・引用符の付いた値・アンカーが混じる所は「手で直す」と知らせる。案件を運営する人は、同期のあと <code class="nw">spec_check</code> が Y5 で落ちたら <code>uv run python tools/quote_cuts.py</code> で差分を確かめ、<code class="nw">--write</code> で直す</li>
+<li>YAML の形の見本（<code class="nw">design-docs</code> の <code class="nw">schemas.md</code> の <code class="nw">decimal(12,0)</code>・<code class="nw">300,000 円</code>、<code class="nw">req-docs</code> の <code class="nw">schemas.md</code> の <code class="nw">:</code> で読めなかった 1 行）を直し、そこから作る空の原本の雛形（<code class="nw">templates/blank/</code>）を作り直した。原本を書く担当と決まりに、引用符で包むことを 1 行足した</li>
+<li>汎用版のテストに、追跡しているファイルにマージの衝突の印が残っていたら落ちる検査を足した（<code>tests/harness/test_conflict_markers.py</code>）。印が残った改版履歴が、生成物の鮮度の検査と CI を通ったことがあった</li>
+</ul>
 <h2 id="s-0-7-12-の詳細">0.7.12 の詳細</h2>
 <p>実装チームの期待値の守りの穴を塞いだ版である（backlog 171 のうち守りの部分）。</p>
 <div class="tbl stack">

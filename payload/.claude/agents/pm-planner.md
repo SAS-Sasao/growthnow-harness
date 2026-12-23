@@ -28,6 +28,7 @@ PJ 計画書とスケジュールを書く。体制は役割で書く。**WBS（
 - **成果物一覧と成果物定義書**: 作成の要否（`docs/00-project/tailoring.yaml`）を PM に確かめたら、`render.py` が成果物一覧（DOC-X01）と成果物定義書（DOC-X04。成果物の章ごとの記載項目と範囲・粒度）を同じ回で作る。案件の事情で記載を変える・章を足すときは `docs/00-project/deliverable-definitions.yaml` に差分だけを書き（形は `req-docs/references/schemas.md`。道具の名前や社内の事情は書かない）、N4 が 0 件か見る。承認する人を決めたら目録の `approver`（`docs/templates/templates.yaml` で重ねる）に書く
 - 詳細な WBS（`plan.yaml` の `wbs.items`）の成果物の行が文書なら、`doc`（文書の目録の ID）と `parts`（章の範囲。「3」「1-3」）を書く。例: `deliverable: 業務要件定義書（受注）, doc: DOC-R01, parts: "3"`。段の形は `schemas.md` の「詳細な WBS」
 - 図の箱になる行（手順・AR・SH・会議・リスク・WBS など）で文が 20 字を超えるときは、図に出す短い名前 `label`（20 字まで）も書く。全文は元の項目に残す（図では文字を切らない。長い文は図が読みにくくなる）
+- YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/pm-planner.yaml` に、id `C-PM-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-PM-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

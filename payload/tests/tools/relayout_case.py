@@ -5,6 +5,7 @@
 他のテストの原本を借りると、そのテストを直したときに期待する木が変わるので、ここに 1 組を持つ。
 """
 import pathlib
+import re
 import textwrap
 
 PAYLOAD = pathlib.Path(__file__).resolve().parents[2]
@@ -174,11 +175,15 @@ STAYS = ["DOC-X01_成果物一覧.xlsx", "_trace.html", "assets/doc.css", "asset
          "_incoming/minutes/2027-01-01_定例.md", "_incoming/done/20270101-000000/plan.md"]
 
 
-def legacy_case(tmp: pathlib.Path) -> pathlib.Path:
+# 0.7.4 で作り直した案件は、前の構成のフォルダに、様式の名前を外した名前のファイルを持つ
+MOVES_074 = {re.sub(r"_(?:デジタル庁|IPA)様式(?=\.[a-z]+$)", "", k): v for k, v in MOVES.items()}
+
+
+def legacy_case(tmp: pathlib.Path, moves: dict[str, str] = MOVES) -> pathlib.Path:
     """原本と、前の構成の deliverables/（MOVES の前のパスと STAYS）を持つ案件。"""
     import review_sheet
     root = make(tmp)
-    for rel in [*MOVES, *STAYS]:
+    for rel in [*moves, *STAYS]:
         p = root / "deliverables" / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         if rel.startswith("10-pm/_review/") and rel.endswith(".xlsx") and "集計" not in rel:

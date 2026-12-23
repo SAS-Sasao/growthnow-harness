@@ -47,6 +47,15 @@ def test_全部を新しい置き場所に移し_中身は変えない(tmp_path)
     assert (out / "_移動の記録.yaml").is_file()
 
 
+def test_様式の名前を外した版で作り直した案件も_同じ置き場所に移す(tmp_path):
+    root = C.legacy_case(tmp_path, C.MOVES_074)
+    out = root / "deliverables"
+    before = snapshot(out)
+    assert set(C.MOVES_074) != set(C.MOVES) and sorted(C.MOVES_074.values()) == sorted(C.MOVES.values())
+    assert migrate(root) == 0
+    assert after(out) == {C.MOVES_074.get(k, k): v for k, v in before.items()}
+
+
 def test_2_回目は何もしない(tmp_path):
     root = C.legacy_case(tmp_path)
     assert migrate(root) == 0

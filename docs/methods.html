@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方法の台帳 — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
+*{box-sizing:border-box}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
+.side{position:sticky;top:1.5rem;align-self:start;min-width:0}
+nav{position:relative;font-size:.875rem;line-height:1.55;max-height:calc(100vh - 8rem);overflow-y:auto;overscroll-behavior:contain}
+.bar{display:none}
+.skip{position:absolute;left:-999rem;top:.5rem;z-index:30;background:var(--bg);border:2px solid var(--accent);border-radius:4px;padding:.4rem .9rem}
+.skip:focus{left:.5rem}
+.search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
+.search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
+.search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
+.search input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.search-panel{position:absolute;z-index:10;left:0;top:100%;width:min(28rem,calc(100vw - 3rem));max-height:70vh;overflow-y:auto;margin-top:.25rem;background:var(--bg);border:1px solid var(--muted);border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.search-status{margin:0;padding:.4rem .75rem;color:var(--muted);font-size:.75rem}
+.search-panel ul{list-style:none;margin:0;padding:0}
+.search-panel li{margin:0;max-width:none;border-top:1px solid var(--rule)}
+.search-panel a{display:block;padding:.5rem .75rem;text-decoration:none;color:var(--text)}
+.search-panel a:hover,.search-panel a[aria-selected="true"]{background:var(--code)}
+.search-panel a[aria-selected="true"]{box-shadow:inset 3px 0 0 var(--accent)}
+.search-page{display:block;color:var(--muted);font-size:.75rem}
+.search-head{display:block;font-weight:700;color:var(--accent)}
+.search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
+.search mark{background:var(--mark);color:inherit;font-weight:700}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:700}
+/* 左のメニュー。区分ごとの頁の一覧。今いる頁だけ開いて見出しを出す */
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:0;max-width:none}
+nav a{display:block;text-decoration:none;color:var(--text);padding:.2rem .5rem .2rem .7rem;border-left:3px solid transparent}
+nav a:hover{color:var(--accent);background:var(--head)}
+nav a:focus-visible{outline-offset:-2px}
+nav .home{font-weight:700}
+nav .group{margin-top:.9rem}
+nav .group-name{margin:0;padding:0 0 .2rem;font-weight:700;color:var(--accent);border-bottom:2px solid var(--accent)}
+nav .sub{margin:.65rem 0 .1rem;padding-left:.7rem;font-size:.75rem;color:var(--muted)}
+nav .makers{margin-top:1.75rem}
+nav .makers .group-name{color:var(--muted);border-bottom-color:var(--rule);margin-bottom:.35rem}
+nav .makers a{color:var(--muted)}
+nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
+nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
+nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
+/* トップ頁の入口 */
+.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
+.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
+.pages a{font-weight:700;text-decoration:none}
+.pages a:hover{text-decoration:underline}
+.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
+.steps .entry{display:block;font-size:1.125rem;font-weight:700}
+.steps a.entry{text-decoration:none}
+.steps a.entry:hover{text-decoration:underline}
+.steps .pages{margin:.25rem 0 0}
+.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
+main{min-width:0}
+main:focus{outline:none}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0;overflow-wrap:normal}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps>ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+@media (max-width:52rem){
+.wrap{display:block;padding:0 1rem 4rem}
+.side{position:static;margin:0 -1rem 1.5rem;padding:0 1rem;background:var(--bg);border-bottom:1px solid var(--rule)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;height:3.25rem}
+.brand{font-weight:700;text-decoration:none;color:var(--text)}
+.menu-btn{display:none;font:inherit;font-size:.875rem;font-weight:700;color:var(--accent);background:var(--bg);border:1px solid var(--accent);border-radius:4px;padding:.3rem .9rem;min-height:2.5rem;cursor:pointer}
+.menu-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.search-panel{position:static;width:100%;max-height:none}
+nav{max-height:none;overflow:visible}
+nav .home{display:none}
+nav a{padding-top:.45rem;padding-bottom:.45rem}
+.pages li{grid-template-columns:minmax(0,1fr)}
+/* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
+.js{scroll-padding-top:4rem}
+.js .side{position:sticky;top:0;z-index:20}
+.js .menu-btn{display:block}
+.js .drawer{display:none;position:absolute;left:0;right:0;top:100%;max-height:calc(100vh - 3.25rem);max-height:calc(100dvh - 3.25rem);overflow-y:auto;overscroll-behavior:contain;padding:.75rem 1rem 1.5rem;background:var(--bg);border-bottom:2px solid var(--accent);box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.js .side.open .drawer{display:block}
+}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
+.term-kind{font-weight:700;letter-spacing:.02em}
+.term-shell .term-kind{color:#8fb8de}
+.term-claude .term-kind{color:#e3b866}
+.term-where{color:#8b96a3}
+.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy:hover{border-color:#8b96a3;color:#fff}
+.term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
+.term-copy.done{color:#9fd3a6;border-color:#5d8f66}
+.term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
+.term code{background:none;padding:0;color:inherit;font-size:inherit}
+.term .ln,.file .ln{display:block;white-space:pre}
+.term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
+.term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
+.term .cont{padding-left:1.15em}
+.term .cm{color:#7d8794}
+.term .ph{color:#f0c987}
+.file{margin:1.25rem 0 1.5rem;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.file-bar{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--muted);background:var(--code)}
+.file-bar .term-copy{color:var(--muted);border-color:var(--rule)}
+.file pre{margin:0;border-radius:0}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:var(--muted);margin:-.5rem 0 1.5rem}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.legend .k-shell::before{background:#8fb8de}
+.legend .k-claude::before{background:#e3b866}
+@media print{.term-copy,.search,.side,.skip{display:none}.wrap{display:block}}
+</style>
+<script>document.documentElement.className='js'</script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移る</a>
+<div class="wrap">
+<div class="side">
+<div class="bar"><a class="brand" href="./index.html">GrowthNow ハーネス</a><button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu">メニュー・検索</button></div>
+<div class="drawer" id="menu">
+<div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
+<nav aria-label="サイトの目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./methods.html" aria-current="page">方法の台帳</a><div class="toc">
+<ul>
+<li><a href="#s-PM-PJ-管理">PM PJ 管理</a></li>
+<li><a href="#s-RQ-要件定義">RQ 要件定義</a></li>
+<li><a href="#s-DS-設計">DS 設計</a></li>
+<li><a href="#s-IM-実装">IM 実装</a></li>
+<li><a href="#s-TS-テスト">TS テスト</a></li>
+<li><a href="#s-RV-レビュー">RV レビュー</a></li>
+<li><a href="#s-SC-インフラ-セキュリティ">SC インフラ・セキュリティ</a></li>
+<li><a href="#s-MG-移行">MG 移行</a></li>
+<li><a href="#s-OP-運用-保守">OP 運用・保守</a></li>
+<li><a href="#s-WR-文書の読みやすさ">WR 文書の読みやすさ</a></li>
+<li><a href="#s-UI-UI">UI UI</a></li>
+<li><a href="#s-KZ-改善の回し方">KZ 改善の回し方</a></li>
+<li><a href="#s-CI-CI-とテストの速さ">CI CI とテストの速さ</a></li>
+<li><a href="#s-出典の無い慣習">出典の無い慣習</a></li>
+</ul>
+</div>
+</li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+</nav>
+</div>
+</div>
+<main id="main" tabindex="-1">
+<h1 id="s-方法の台帳">方法の台帳</h1>
+<p>AI のチームが成果物を作るときに照らす、分野の実務の方法の一覧である。原本は <code>payload/templates/standards/methods.yaml</code>、この頁は <code>payload/tools/methods.py sync</code> が台帳から作る（手で直さない）。</p>
+<p>状態は宣言しない。方法の「求めること」の項目ごとに、確かめる検査と、その検査の番号がわざと崩した見本で出ることを確かめる単体テストがあるかから、道具が計算する（全部の項目 → 当てた、1 つ以上 → 一部、0 → 未）。出典の本文を確かめていない方法と、出典が第三者の転載だけの方法は、当てた にしない。出典の題・版・URL は <a href="./sources.html">出典の一覧</a>。</p>
+<ul>
+<li>当て率: <strong>1 / 106</strong>（当てた か 一部 の方法 ÷ 当てない・置き換え を除いた方法）</li>
+<li>状態の内訳: 当てた 0・一部 1・未 105・当てない 3・置き換え 0</li>
+<li>本文を確かめていない出典に依る方法: MT-RQ-02、MT-RQ-04、MT-RV-01、MT-MG-01、MT-UI-04</li>
+</ul>
+<h2 id="s-PM-PJ-管理">PM PJ 管理</h2>
+<div class="tbl">
+<table class="n1 n5 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-PM-01</td>
+<td><div class="cw">日程の 10 の点検（論理・クリティカルパス・全余裕・基準日程）</div></td>
+<td><div class="cw xl">Schedule Assessment Guide（GAO-16-89G）（GAO「Schedule Assessment Guide」GAO-16-89G（2015-12）Ten Best Practices p.17-18（◎ 要約の節。各章は未読））</div></td>
+<td><div class="cw xl">a. 最長の経路を出す。 / b. 「Unreasonably high total float … indicates that schedule logic might be missing」。 / c. 基準の日程を持ち予測との差を見る。 / d. 発注者側の作業も入れる</div></td>
+<td>未（0/4）</td>
+<td>—</td>
+<td>252</td>
+</tr>
+<tr>
+<td>MT-PM-02</td>
+<td><div class="cw">見積の 4 特性（網羅・文書化・正確・信頼できる）と感度</div></td>
+<td><div class="cw xl">Cost Estimating and Assessment Guide（GAO-20-195G）（GAO「Cost Estimating and Assessment Guide」GAO-20-195G（2020-03）3 章 p.43-44（◎））</div></td>
+<td><div class="cw xl">a. 前提と除外の明示、方法と出典をたどれる、実績との差を説明、感度分析と不確かさの幅で信頼の度合いを出す</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>253</td>
+</tr>
+<tr>
+<td>MT-PM-03</td>
+<td><div class="cw">出来高管理（EVM。0/100）</div></td>
+<td><div class="cw xl">Cost Estimating and Assessment Guide（GAO-20-195G）（GAO-20-195G 17 章 p.228・p.243-245 表 21（◎ 一部））</div></td>
+<td><div class="cw xl">a. 完了の測り方を作業の前に決め、計画の価値・出来高・実績の費用を比べる。 / b. 短い作業は 0/100</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>196</td>
+</tr>
+<tr>
+<td>MT-PM-04</td>
+<td><div class="cw">工程別の工数比率の目安</div></td>
+<td><div class="cw xl">ソフトウェア開発データ白書 2018-2019（IPA「ソフトウェア開発データ白書 2018-2019」7.1.4 図表 7-1-16 p.182（◎））</div></td>
+<td><div class="cw xl">a. 計画の工程比を実績の分布と比べる（新規開発の中央値 詳細設計 0.167・製作 0.326・結合テスト 0.199・総合テスト 0.116。 / b. 基本設計の行は読み落とし）</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>198</td>
+</tr>
+<tr>
+<td>MT-PM-05</td>
+<td><div class="cw">プロジェクト管理要領の 9 項目</div></td>
+<td><div class="cw xl">DS-100 デジタル・ガバメント推進標準ガイドライン（デジタル庁 DS-100（2026-06-12）第 3 編第 2 章 2) p.49-52（◎））</div></td>
+<td><div class="cw xl">a. ステークホルダー・コミュニケーション・工程・指標・リスク・課題・変更・品質・記録の管理を書く。 / b. 工程は報告の先・内容・頻度、指標は取得の目的・手法・頻度と変動の対応まで</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>255</td>
+</tr>
+<tr>
+<td>MT-PM-06</td>
+<td><div class="cw">合意・契約の変更管理</div></td>
+<td><div class="cw xl">共通フレーム 2013 第 3 部（共通フレームとガイダンス）（IPA「共通フレーム 2013」第 3 部 1.3 のガイダンス（◎ 抜粋））</div></td>
+<td><div class="cw xl">a. 変更の要求を二者が合意できる契約条件へ導く手続きと協議の場。 / b. 「ステークホルダ間の合意を得ないまま，次工程に入らない」</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>193</td>
+</tr>
+<tr>
+<td>MT-PM-07</td>
+<td><div class="cw">リスク管理（識別・評価・対応・監視）</div></td>
+<td><div class="cw xl">DS-100 デジタル・ガバメント推進標準ガイドライン（DS-100 第 3 編第 2 章 2) オ p.51（◎）。ISO 31000・IEEE 16085 は要約だけ（×））</div></td>
+<td><div class="cw xl">a. 顕在時の報告の先・内容・手法を決め、リスクごとに評価・対応を持ち監視する</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>204</td>
+</tr>
+<tr>
+<td>MT-PM-08</td>
+<td><div class="cw">課題管理（起票・報告先・原因・完了の基準）</div></td>
+<td><div class="cw xl">DS-100 デジタル・ガバメント推進標準ガイドライン（DS-100 第 3 編第 2 章 2) カ p.51、共通フレーム第 3 部 4.7（◎））</div></td>
+<td><div class="cw xl">a. 報告の先・内容・手法を決める。 / b. 記録票は原因の調査・分析・解決の欄と横断の傾向を持つ</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>204</td>
+</tr>
+<tr>
+<td>MT-PM-09</td>
+<td><div class="cw">規模の変わり方と規模からの目安で計画を点検する</div></td>
+<td><div class="cw xl">工程レビュー実施手順書（1.3 版）・別紙 実施フロー・チェックシート①〜③・工程レビュー結果シート（デジタル庁「工程レビュー実施手順書」（1.3 版、2023-03）チェックシート② 頭の表・行 3・13・23（◎）、白書 6.2.1（◎））</div></td>
+<td><div class="cw xl">a. 機能・画面・帳票の数を前の工程レビューの時（A）と今（B）で並べ、変動率 B÷A を出す。 / b. 大きく変われば原因・WBS と日程の変更の要否を確かめ課題として管理する。 / c. 最新の数で JUAS の工数と工期を出し直して比べる</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>193・198・253</td>
+</tr>
+<tr>
+<td>MT-PM-10</td>
+<td><div class="cw">会議体の機能の漏れを確かめ、重い課題の意思決定の道筋を先に決める</div></td>
+<td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 第 3 編 第 2 章 Step.3-2-A p.66-68・第 7 章 Step3-2-B p.327（◎））</div></td>
+<td><div class="cw xl">a. 会議の機能（仕様検討・進捗報告・課題調整・変更管理・PJMO 情報共有）が漏れていないか（1 つの会議に集めてよい）。 / b. 課題の影響範囲・優先度の基準を計画で決め、超える課題には定例と別の集中検討の会議と参加者を決めておく</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>190・255</td>
+</tr>
+<tr>
+<td>MT-PM-11</td>
+<td><div class="cw">未確定事項を書面にする（確定の予定の時期と、確定した時の条件の変更）</div></td>
+<td><div class="cw xl">情報システム・モデル取引・契約書（第二版）（IPA「情報システム・モデル取引・契約書 第二版」（2025-04 更新）第 36・37 条と解説（◎））</div></td>
+<td><div class="cw xl">a. 確定できない事項の内容・確定の予定の時期・確定した時に委託料・期間・納期が変わりうることを、双方が記名押印した書面にする。 / b. 確定したら書面で示し、変更は第 37 条の手続で</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>192・269</td>
+</tr>
+<tr>
+<td>MT-PM-12</td>
+<td><div class="cw">検収（検査仕様書・検査期間・合否の書面・みなし合格）と受入の区別</div></td>
+<td><div class="cw xl">情報システム・モデル取引・契約書（第二版）（IPA「情報システム・モデル取引・契約書 第二版」第 26〜28 条の条文と解説（◎ 条文と該当の段落）、DS-120 第 3 編第 6 章 Step.6 p.301-302（◎））</div></td>
+<td><div class="cw xl">a. 甲（発注者）が乙と協議して検査仕様書（テスト項目・テストデータ・テスト方法・テスト期間）を作り、検査期間内に検査する。 / b. 合格なら検査合格書、不合格なら「不合格となった具体的な理由を明示した書面」を出し、乙は期限内に無償で直す。 / c. 期間内に書面で異議が無ければみなし合格。 / d. 「検収と受入れは異なるもの」</div></td>
+<td>未（0/4）</td>
+<td>—</td>
+<td>220・225</td>
+</tr>
+<tr>
+<td>MT-PM-13</td>
+<td><div class="cw">多段階契約と再見積り（工程ごとの個別契約と、全体工程の管理）</div></td>
+<td><div class="cw xl">情報システム・モデル取引・契約書（第二版）（モデル契約 第二版の解説（モデル契約の特徴・多段階契約・多段階契約モデルの汎用性・基本契約の委託料と納期の段）（◎ 該当の段落））</div></td>
+<td><div class="cw xl">a. 「多段階契約（工程ごとに個別契約を締結する。）と再見積り（曖昧さがある段階の見積りを、要件が明確になった段階で見積りなおす。）」。 / b. 前工程の結果で後工程の見積の前提が変われば、工程の開始の時に見積り直す。 / c. 「契約単位はもちろん全体工程（完成まで）管理をすることが必要」</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>198・253</td>
+</tr>
+<tr>
+<td>MT-PM-14</td>
+<td><div class="cw">構成管理（合意した基準線と差異の管理・構成の記録）</div></td>
+<td><div class="cw xl">共通フレーム 2013 第 3 部（共通フレームとガイダンス）（共通フレーム 2013 第 3 部 1.2.3.4・5.5.1.1・5.6（◎ その段）、DS-100 第 3 編第 7 章 キ システム構成管理 p.79 と第 9 章の運用・保守の同じ項（◎）、DS-120 第 9 章 p.415-416（◎））</div></td>
+<td><div class="cw xl">a. 「共同レビューで相互に合意したベースライン」に対する差異を管理する。 / b. 構成（ハードウェア・ソフトウェア製品・アプリケーションプログラム・ネットワーク・外部サービス・施設・区域・公開ドメイン等）の管理手法を設計・開発、運用、保守の計画に書く。 / c. 識別とトレーサビリティ（ISO 10007 の定義の引用）</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>193・255</td>
+</tr>
+<tr>
+<td>MT-PM-15</td>
+<td><div class="cw">再委託の管理（制限・承認・同等の義務・履行の報告）</div></td>
+<td><div class="cw xl">情報システム・モデル取引・契約書（第二版）（モデル契約 第二版 第 7 条の条文と解説（◎）、DS-100 第 3 編第 6 章 ケ 再委託に関する事項 p.74・2) 再委託の審査 p.77（◎））</div></td>
+<td><div class="cw xl">a. 調達・契約に、再委託（再々委託を含む）の制限、認める条件、承認の手続、監査、再委託先の違反の責任を書く。 / b. 承認では「再委託を行う合理的理由」「履行する能力」などを審査し、再委託先に受注者と同等の義務を負わせ、履行の状況を報告させる。 / c. 個人情報の扱いの再委託は事前の承諾</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>209・255</td>
+</tr>
+<tr>
+<td>MT-PM-16</td>
+<td><div class="cw">規模をファンクションポイントか SLOC で測り、業界の分布と比べる前提をそろえる</div></td>
+<td><div class="cw xl">ソフトウェア開発データ白書 2018-2019（白書 2018-2019 3.2.2「FP 規模」「SLOC 規模」p.22-23（◎）。JIS X 0135-1:2010 は ×）</div></td>
+<td><div class="cw xl">a. 業界の分布（FP 生産性・FP 発生不具合密度など）と比べるには、規模を FP（調整前。 / b. 計測の手法を明らかに）か SLOC（コメントと空行を除く。 / c. 主な開発言語を明らかに）で測る。 / d. 改良開発は母体を含めない</div></td>
+<td>未（0/4）</td>
+<td>—</td>
+<td>253・268</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-RQ-要件定義">RQ 要件定義</h2>
+<div class="tbl">
+<table class="n1 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-RQ-01</td>
+<td><div class="cw">要件定義の記載項目の網羅</div></td>
+<td><div class="cw xl">ユーザのための要件定義ガイド 第 2 版（2 刷）（IPA「ユーザのための要件定義ガイド 第2版」（2019-12）表 3.2 と 7 章（◎ 汎用版の作者が全件突き合わせ済み。今回は目次と 4.2.3））</div></td>
+<td><div class="cw xl">a. 成果物ごとの「主な記載項目」を埋める</div></td>
+<td><div class="cw xl">未（0/1）</div></td>
+<td>—</td>
+<td>199・200</td>
+</tr>
+<tr>
+<td>MT-RQ-02</td>
+<td><div class="cw">非機能要求グレード 2018</div></td>
+<td><div class="cw xl">非機能要求グレード（紹介の頁）（IPA 活用シート（汎用版の抜き出し。238 メトリクス全件一致の記録））</div></td>
+<td><div class="cw xl">a. 大項目ごとにレベルを選び、重要項目を埋める</div></td>
+<td><div class="cw xl">未（0/1）</div></td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>MT-RQ-03</td>
+<td><div class="cw">要求の優先順位付け（6 つの基準・MoSCoW）</div></td>
+<td><div class="cw xl">ユーザのための要件定義ガイド 第 2 版（2 刷）（要件定義ガイド 4.2.3 p.153-154（◎）、DSDM「MoSCoW Prioritisation」（◎））</div></td>
+<td><div class="cw xl">a. 「有効性・必要性・緊急性・費用・実現性・新たな問題」で優先度を付ける。 / b. Must の工数は 60% 以下、Could を予備に、Won't は理由を残す</div></td>
+<td><div class="cw xl">未（0/2）</div></td>
+<td>—</td>
+<td>254</td>
+</tr>
+<tr>
+<td>MT-RQ-04</td>
+<td><div class="cw">よい要件の品質特性</div></td>
+<td><div class="cw xl">IEEE/ISO/IEC 29148-2018（要約）（IEEE「29148-2018」IEEE SA の要約（× 本文未確認））</div></td>
+<td><div class="cw xl">a. 要件ごとに品質の特性を満たす（特性の一覧は本文で未確認）</div></td>
+<td><div class="cw xl">未（0/1）</div></td>
+<td>—</td>
+<td>268</td>
+</tr>
+<tr>
+<td>MT-RQ-05</td>
+<td><div class="cw">要件の文型（EARS）</div></td>
+<td><div class="cw xl">EARS Official Guide（Mavin「EARS Official Guide」（◎ 著者の頁。原論文は未確認））</div></td>
+<td><div class="cw xl">a. 「While …, when …, the … shall …」の決まった順で書く</div></td>
+<td><div class="cw xl">当てない。当てない。客先が読む日本語の要件書に英語の型を持ち込むと読みにくく、欄で同じ情報を持っている。「1 要件のきっかけは 1 つ」は Gherkin の 1 When に既にある</div></td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>MT-RQ-06</td>
+<td><div class="cw">合意の成熟度の 3 段と 4 つの作業（外部設計の合意形成）</div></td>
+<td><div class="cw xl">機能要件の合意形成ガイド ver.1.0 概要編（IPA SEC「機能要件の合意形成ガイド 概要編」（2010）1.1・表 3.1-5・3.1.3（◎））</div></td>
+<td><div class="cw xl">a. 仕掛（範囲と概要を言い切る・聞き尽くす）・充実（詳細と成果物の間の整合）・完成（相互に確認。 / b. 承認はこの後）の 3 段で、段ごとにレビューの対象の成果物と、完成（F）か部分（P）かを決める。 / c. 各段で言い切る／聞き切る・図表に書く・もれと矛盾を見る・一緒にレビューの 4 つを回す</div></td>
+<td><div class="cw xl">未（0/3）</div></td>
+<td>—</td>
+<td>192・269</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-DS-設計">DS 設計</h2>
+<div class="tbl">
+<table class="n1 n5 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-DS-01</td>
+<td><div class="cw">C4 の図の段と図の点検表</div></td>
+<td><div class="cw xl">The C4 model（Diagrams・Container・Review checklist）（Simon Brown「The C4 model」Diagrams・Review checklist（◎））</div></td>
+<td><div class="cw xl">a. 図を段で描き分け、凡例・要素の名前と種類と技術・「Does every arrow have a label」を点検する</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>257</td>
+</tr>
+<tr>
+<td>MT-DS-02</td>
+<td><div class="cw">ADR の形（状態と置き換え）</div></td>
+<td><div class="cw xl">Documenting Architecture Decisions（Nygard「Documenting Architecture Decisions」2011（◎））</div></td>
+<td><div class="cw xl">a. 1 件 1 記録で Context・Decision・Status・Consequences。 / b. 番号は使い回さない。 / c. 覆した決定は「superseded」と後継を指す。 / d. 結果は悪い面も</div></td>
+<td>未（0/4）</td>
+<td>—</td>
+<td>205・257</td>
+</tr>
+<tr>
+<td>MT-DS-03</td>
+<td><div class="cw">arc42 の 12 節による方式書の網羅</div></td>
+<td><div class="cw xl">arc42 Documentation（arc42 テンプレートの目次（△ 目次と 1 行の説明だけ））</div></td>
+<td><div class="cw xl">a. 方式の文書に 12 節。 / b. とくに実行時の見方・品質の要求・リスクと技術的な負債</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>257</td>
+</tr>
+<tr>
+<td>MT-DS-04</td>
+<td><div class="cw">ATAM の品質特性のシナリオ・感度点・トレードオフ点</div></td>
+<td><div class="cw xl">ATAM: Method for Architecture Evaluation（CMU/SEI-2000-TR-004）（SEI CMU/SEI-2000-TR-004 4 章・6 章・7 章（◎ 該当の章））</div></td>
+<td><div class="cw xl">a. 品質特性をシナリオ（刺激と応答）まで落とし、優先の高いシナリオごとにリスク・感度点・トレードオフ点を記録する</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>212</td>
+</tr>
+<tr>
+<td>MT-DS-05</td>
+<td><div class="cw">IDEF1X のキーの規則と正規形</div></td>
+<td><div class="cw xl">FIPS PUB 184 Integration Definition for Information Modeling（IDEF1X）（NIST FIPS PUB 184（1993）2.43・3.4・3.8 p.22・33・45（◎））</div></td>
+<td><div class="cw xl">a. 繰り返しを持たない・キーは最小・非キーは主キー全体に従属・非キーどうしに従属が無い</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>258</td>
+</tr>
+<tr>
+<td>MT-DS-06</td>
+<td><div class="cw">OpenAPI 3.1 への適合</div></td>
+<td><div class="cw xl">OpenAPI Specification v3.1.0（OpenAPI Initiative「OAS v3.1.0」4.8・4.9（◎ 該当の節））</div></td>
+<td><div class="cw xl">a. <code class="nw">openapi</code> の欄に版、<code class="nw">operationId</code> は一意、拡張は <code class="nw">x-</code></div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>258</td>
+</tr>
+<tr>
+<td>MT-DS-07</td>
+<td><div class="cw">エラーの応答の形（RFC 9457）</div></td>
+<td><div class="cw xl">RFC 9457 Problem Details for HTTP APIs（IETF RFC 9457（2023-07）3 章（◎））</div></td>
+<td><div class="cw xl">a. エラーの本文を <code class="nw">application/problem+json</code> の 1 つの形（type・status・title・detail・instance）に</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>258</td>
+</tr>
+<tr>
+<td>MT-DS-08</td>
+<td><div class="cw">HTTP のメソッドの安全と冪等</div></td>
+<td><div class="cw xl">RFC 9110 HTTP Semantics（IETF RFC 9110 9.2.1・9.2.2（◎））</div></td>
+<td><div class="cw xl">a. GET・HEAD は状態を変えない。 / b. PUT・DELETE は冪等。 / c. POST の再送は別の手立てで二重を防ぐ</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>258</td>
+</tr>
+<tr>
+<td>MT-DS-09</td>
+<td><div class="cw">機能要件の合意形成の画面・バッチの成果物とコツ</div></td>
+<td><div class="cw xl">機能要件の合意形成ガイド ver.1.0 概要編（IPA SEC「機能要件の合意形成ガイド ver.1.0」概要編・画面編・バッチ編（2010）（△ コツの一覧の頁だけ））</div></td>
+<td><div class="cw xl">a. 画面は 6 成果物（画面一覧・遷移・レイアウト・入出力項目一覧・アクション明細・遷移とレイアウトの共通ルール）、バッチは 3 成果物（処理一覧・処理フロー・処理定義）で、3 段で合意する</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>269</td>
+</tr>
+<tr>
+<td>MT-DS-10</td>
+<td><div class="cw">基本設計書の構成例と設計・開発時のチェックリスト 17 項</div></td>
+<td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 第 3 編 第 1 章 Point.2 p.30・第 7 章 表 7-5 p.322-323・表 7-6 p.324（◎ その頁だけ））</div></td>
+<td><div class="cw xl">a. 全体編（全体図・データの流れと機能構成・機能分割）・機能編（一覧・画面帳票フロー〔バッチはジョブフロー〕・機能別処理内容）・データ編（モデル・定義・CRUD）で組む。 / b. チェックリスト 17 項（事前準備 3・設計開発 5・テスト 5・移行とリハーサル 3・計画書 1）で確かめる</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>257</td>
+</tr>
+<tr>
+<td>MT-DS-11</td>
+<td><div class="cw">設計レビューの定量管理（指摘件数・未対応数・指摘密度）</div></td>
+<td><div class="cw xl">IT プロジェクトの「見える化」 中流工程編（IPA SEC「IT プロジェクトの見える化 中流工程編」（2008）第 4 章・測定分析データ一覧表 p.141-142（◎）、高信頼化 p.34（◎））</div></td>
+<td><div class="cw xl">a. 測定の目的 → 導出尺度 → ベース尺度で一覧表にする。 / b. 「未対応数＝指摘件数累計−指摘対応数累計」が残っていないか確かめる。 / c. 「レビュー指摘密度＝レビュー指摘件数÷生産物量」</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>207</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-IM-実装">IM 実装</h2>
+<div class="tbl">
+<table class="n1 n5 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-IM-01</td>
+<td><div class="cw">言語の公式のスタイルガイドと、整形・リンタで強制</div></td>
+<td><div class="cw xl">PEP 8 – Style Guide for Python Code（PEP 8（Introduction・A Foolish Consistency）（◎ 該当の節））</div></td>
+<td><div class="cw xl">a. 「consistency within a project is more important」。 / b. 案件で 1 つの規約を決める</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>134・215</td>
+</tr>
+<tr>
+<td>MT-IM-02</td>
+<td><div class="cw">コードレビューで見ることと承認の基準</div></td>
+<td><div class="cw xl">Google Engineering Practices（What to look for・The Standard of Code Review）（Google「Engineering Practices」What to look for・The Standard of Code Review（◎））</div></td>
+<td><div class="cw xl">a. 設計・機能・複雑さ・テスト・名前・コメント・スタイル・文書。 / b. 「review every line」。 / c. 承認は「definitely improves the overall code health」、磨きは「Nit:」</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>218・259</td>
+</tr>
+<tr>
+<td>MT-IM-03</td>
+<td><div class="cw">ウェブの脆弱性 11 種類とチェックリスト</div></td>
+<td><div class="cw xl">安全なウェブサイトの作り方 改訂第 7 版（IPA「安全なウェブサイトの作り方 改訂第 7 版」目次・1 章の見出し・巻末の位置（△））</div></td>
+<td><div class="cw xl">a. 11 種類ごとに根本的な解決策と保険的な対策を実装し、巻末のチェックリストで確かめる</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>209・211・260</td>
+</tr>
+<tr>
+<td>MT-IM-04</td>
+<td><div class="cw">インスペクションの 7 つの手順（終了・中断の条件と統計の記録）</div></td>
+<td><div class="cw xl">高信頼化ソフトウェアのための開発手法ガイドブック（高信頼化 第 1 部 3.2.2・図 3-6 p.35-44（◎））</div></td>
+<td><div class="cw xl">a. 対象を選ぶ（影響の大きいもの）→ 計画（「終了条件や中断条件を定義」）→ キックオフ → 個人チェック → ロギングミーティング → 修正の確認（「新たな欠陥の混入には注意」）→ 「欠陥と作業時間に関する統計情報を記録」</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>207・218</td>
+</tr>
+<tr>
+<td>MT-IM-05</td>
+<td><div class="cw">AI 生成コードのレビュー必須項目と AI 駆動開発の定量把握</div></td>
+<td><div class="cw xl">DS-930 AI駆動開発実践ガイドブック（デジタル庁「DS-930 AI駆動開発実践ガイドブック」1.0（2026-12-17）1.6.4・2.3.7・2.4（◎ その頁））</div></td>
+<td><div class="cw xl">a. 9 観点（機能正確性・セキュリティ〔SAST も〕・性能〔N+1・メモリリーク〕・可読性・依存〔ライセンス・脆弱性〕・データ構造と移行・ハードコーディング・LLM の組込み・運用性）。 / b. リードタイム・レビュー工数・手戻り・流出不具合・AI の利用費用を継続して取る。 / c. ブランチ保護・SAST・シークレットと依存のスキャン・カバレッジ・SBOM の自動生成</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>213・216・217・218・259・266</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-TS-テスト">TS テスト</h2>
+<div class="tbl">
+<table class="n1 n5 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-TS-01</td>
+<td><div class="cw">テスト計画書の記載事項</div></td>
+<td><div class="cw xl">テスト技術者資格制度 Foundation Level シラバス（JSTQB「Foundation Level シラバス」2023V4.0.J02 5.1.1 p.49（◎）。29119-3 は ×）</div></td>
+<td><div class="cw xl">a. リスクレジスター・テストレベル・タイプ・技法・開始と終了の基準・独立性・メトリクス・データ・環境・体制・日程</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>263</td>
+</tr>
+<tr>
+<td>MT-TS-02</td>
+<td><div class="cw">段ごとの開始・終了の基準と、徹底度での判定</div></td>
+<td><div class="cw xl">テスト技術者資格制度 Foundation Level シラバス（5.1.3 p.50（◎））</div></td>
+<td><div class="cw xl">a. 基準は段ごと。 / b. 終了はカバレッジ・未解決の欠陥・欠陥の密度などで。 / c. 満たさずに終えるときはリスクを受け入れた記録</div></td>
+<td>一部（1/3）</td>
+<td>Z1</td>
+<td>219</td>
+</tr>
+<tr>
+<td>MT-TS-03</td>
+<td><div class="cw">同値分割・境界値・決定表・状態遷移とカバレッジ</div></td>
+<td><div class="cw xl">テスト技術者資格制度 Foundation Level シラバス（4.1・4.2.1-4.2.4 p.39-42（◎））</div></td>
+<td><div class="cw xl">a. 区分ごとに 1、境界ごとに 2 値、決定表は規則ごと、状態遷移は有効と無効。 / b. カバレッジの率で十分さを測る</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>264</td>
+</tr>
+<tr>
+<td>MT-TS-04</td>
+<td><div class="cw">リスクベースドテスト</div></td>
+<td><div class="cw xl">テスト技術者資格制度 Foundation Level シラバス（5.2 p.52-54・5.1.5 p.51（◎））</div></td>
+<td><div class="cw xl">a. プロダクトリスクを可能性と影響でレベル付けし、範囲・技法・順・工数を決める</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>263</td>
+</tr>
+<tr>
+<td>MT-TS-05</td>
+<td><div class="cw">進捗・完了のレポートと、密度のゾーンでの判定</div></td>
+<td><div class="cw xl">テスト技術者資格制度 Foundation Level シラバス（5.3.1-5.3.2 p.55-56（◎）、IPA/SEC「ソフトウェア開発データが語るメッセージ 2015」p.5-7（◎））</div></td>
+<td><div class="cw xl">a. 完了レポートは計画の目的と終了基準に照らした評価・未解決のリスク・直さない欠陥・教訓。 / b. テスト密度 × 検出不具合密度を中央値で 4 区分に分けて判定</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>206・219</td>
+</tr>
+<tr>
+<td>MT-TS-06</td>
+<td><div class="cw">欠陥マネジメントと欠陥レポートの項目</div></td>
+<td><div class="cw xl">テスト技術者資格制度 Foundation Level シラバス（5.5 p.57-58（◎））</div></td>
+<td><div class="cw xl">a. 発見から終結までの流れと分類の規則。 / b. レポートは ID・テストの文脈・再現の手順・期待と実際・重要度・優先度・状態。 / c. 偽陽性・変更要求もある</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>86・204</td>
+</tr>
+<tr>
+<td>MT-TS-07</td>
+<td><div class="cw">受け入れ基準と ATDD</div></td>
+<td><div class="cw xl">テスト技術者資格制度 Foundation Level シラバス（4.5.2-4.5.3 p.46（◎））</div></td>
+<td><div class="cw xl">a. 受け入れ基準を Given/When/Then で書き、テストを実装より先に作る</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>MT-TS-08</td>
+<td><div class="cw">確認テストと回帰テスト（影響分析で範囲）</div></td>
+<td><div class="cw xl">テスト技術者資格制度 Foundation Level シラバス（2.2.3・2.3 p.31（◎））</div></td>
+<td><div class="cw xl">a. 修正に確認テスト、変更に回帰テスト、保守は影響分析で範囲を決める</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>86・226</td>
+</tr>
+<tr>
+<td>MT-TS-09</td>
+<td><div class="cw">信頼度成長曲線で障害の収束を見る</div></td>
+<td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 第 7 章 Step.4 2 A p.349-351（◎）、見える化 下流編 p.51-53（◎）、IPA SEC「定量的品質予測のススメ」（2008）3.2.6-3.2.7（◎）、続ススメ 6.3（◎））</div></td>
+<td><div class="cw xl">a. 累積の障害を近似して最終と残りを予測する。 / b. ケース残・見込残・障害累計・見込・解決累計を 1 つの図に描く。 / c. 見るのは「ムラなく消化」「滞留せずに消化」「終盤に障害累計曲線が寝ている」。 / d. 曲線で問題が無いとは言えない</div></td>
+<td>未（0/4）</td>
+<td>—</td>
+<td>86・206・219</td>
+</tr>
+<tr>
+<td>MT-TS-10</td>
+<td><div class="cw">テスト項目密度と不良密度を機能ごとに散らし、範囲の外だけ説明を求める</div></td>
+<td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 p.350・354-355（◎）、ススメ（2008）p.70（◎））</div></td>
+<td><div class="cw xl">a. 機能ごとに 2 つの密度を散布図にする。 / b. 「許容範囲に収まっている分には『敢えて説明を求めない』」。 / c. 目標水準は算出元の事例と案件の類似性が無いと信頼できない</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>219・263</td>
+</tr>
+<tr>
+<td>MT-TS-11</td>
+<td><div class="cw">障害を真因まで掘り、横展開を追検証できる形で残す</div></td>
+<td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 p.351-352・358（◎））</div></td>
+<td><div class="cw xl">a. 一覧表で継続管理し、原因は表層でなく真因まで掘る。 / b. 横展開は「どの範囲に対してどのように対象を抽出したのかを追検証できるエビデンス」を残す。 / c. 回避策で蓋をしない</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>86・204</td>
+</tr>
+<tr>
+<td>MT-TS-12</td>
+<td><div class="cw">受入テストは発注者が業務の目線で、本番に近いデータ・環境・人で行う</div></td>
+<td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 第 7 章 Step.4 5 p.358-360・Step.5 3 p.368-369（◎ ひな形の別紙は未確認））</div></td>
+<td><div class="cw xl">a. 職員が主体で業務の現場の担当を入れる。 / b. できるだけ本番データ・本番環境・実際の利用者・実際の運用者で。 / c. 総合テストのなぞりで終わらせない。 / d. 異常系も行う。 / e. テストのデータを本番に残さない。操作マニュアルを受入テストで一緒に確かめる</div></td>
+<td>未（0/5）</td>
+<td>—</td>
+<td>220・225</td>
+</tr>
+<tr>
+<td>MT-TS-13</td>
+<td><div class="cw">単体と結合の結果を画面・バッチの単位に束ね、「バグ 0」と「網羅 100%」を疑う</div></td>
+<td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 p.339・352-354（◎））</div></td>
+<td><div class="cw xl">a. 静的解析・規模・カバレッジの結果を次の結合の単位（画面・バッチ）に束ねて評価する。 / b. 「『バグゼロ』は高品質ではなく、テスト不十分と考えるべき」。 / c. 100% も一旦疑い、ツールの出力の証跡を求める。 / d. カバレッジは費用対効果で目標を決める</div></td>
+<td>未（0/4）</td>
+<td>—</td>
+<td>215・219・221</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-RV-レビュー">RV レビュー</h2>
+<div class="tbl">
+<table class="n1 n5 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-RV-01</td>
+<td><div class="cw">レビューの種類と手順</div></td>
+<td><div class="cw xl">IEEE 1028-2008（要約）（IEEE 1028-2008 の IEEE SA の要約（× 本文未確認）。ISO/IEC 20246 は取れず）</div></td>
+<td><div class="cw xl">a. 種類（管理・技術・インスペクション・ウォークスルー・監査）ごとの手順で行う</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>207</td>
+</tr>
+<tr>
+<td>MT-RV-02</td>
+<td><div class="cw">指摘密度・工数密度・指摘効率</div></td>
+<td><div class="cw xl">続 定量的品質予測のススメ（IPA SEC「続 定量的品質予測のススメ」（2011-03）表 1 p.12-13（◎））</div></td>
+<td><div class="cw xl">a. 各レビューアの時間・対象の規模（A4 換算のページ）・指摘の件数を取り、密度と効率を出す</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>207</td>
+</tr>
+<tr>
+<td>MT-RV-03</td>
+<td><div class="cw">管理図とゾーン分析</div></td>
+<td><div class="cw xl">続 定量的品質予測のススメ（図 3 p.13-14（◎ 概要））</div></td>
+<td><div class="cw xl">a. 指摘密度が管理の上限と下限の内か。 / b. 工数密度 × 指摘密度のゾーンで打ち手を決める</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>207・214</td>
+</tr>
+<tr>
+<td>MT-RV-04</td>
+<td><div class="cw">チェックリストのレビュー（網羅・整合・了解性）</div></td>
+<td><div class="cw xl">続 定量的品質予測のススメ（p.14 の例（◎ 図の例））</div></td>
+<td><div class="cw xl">a. 観点を項目にし、項目ごとに評価する。 / b. 了解性（主語が明確か・事実と推測の分離）</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>197</td>
+</tr>
+<tr>
+<td>MT-RV-05</td>
+<td><div class="cw">欠陥の直交分類（ODC）</div></td>
+<td><div class="cw xl">ODC（Orthogonal Defect Classification）の紹介と Concept Paper（Chillarege ほか IEEE TSE 1992（著者の頁）（◎ 一部））</div></td>
+<td><div class="cw xl">a. 少数の直交する区分で付け、区分を工程に結び付けて進み方を測る。 / b. 作り手に「どこで作り込んだか」を勘で選ばせない</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>86・207</td>
+</tr>
+<tr>
+<td>MT-RV-06</td>
+<td><div class="cw">共同レビュー（成果物と進捗の合意）</div></td>
+<td><div class="cw xl">共通フレーム 2013 第 3 部（共通フレームとガイダンス）（共通フレーム第 3 部 4.5（◎ 抜粋））</div></td>
+<td><div class="cw xl">a. 取得者と供給者が各段の成果物と進捗に同意する。 / b. 進捗は進捗状況報告書等で</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>206</td>
+</tr>
+<tr>
+<td>MT-RV-07</td>
+<td><div class="cw">工程レビュー（完了見込みの自己点検 → 独立の点検 → 3 区分の判断 → 条件の管理 → 完了の自己点検）</div></td>
+<td><div class="cw xl">工程レビュー実施手順書（1.3 版）・別紙 実施フロー・チェックシート①〜③・工程レビュー結果シート（デジタル庁「工程レビュー実施手順書」（1.3 版、2023-03）・結果シート・チェックシート①〜③（◎ ①③は列だけ））</div></td>
+<td><div class="cw xl">a. 第一次（調達仕様書に添える要件定義書の終了前）・第二次（要件定義の確定の前）・第三次（総合テスト計画書の確定の前）で、PJMO が完了の見込みの時に自己点検し、PMO がレビューし、責任者が「了承」「条件付き了承」「要改善」を判断する。 / b. 対応を要する課題を責任者・期限・チェックシートの行で管理し、工程の最後にもう一度自己点検する</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>191・201・256</td>
+</tr>
+<tr>
+<td>MT-RV-08</td>
+<td><div class="cw">回避すべきリスクから引く点検項目（目的・リスク・観点・証跡）</div></td>
+<td><div class="cw xl">工程レビュー実施手順書（1.3 版）・別紙 実施フロー・チェックシート①〜③・工程レビュー結果シート（チェックシート② の列と行 1〜23（◎））</div></td>
+<td><div class="cw xl">a. 項目ごとに「点検の目的」「回避すべきリスク」「点検の観点」「自己点検の結果」「証跡」「具体的な点検の方法の例」を持つ。 / b. 別の目的にも効くときは「行番号 N の再掲」。 / c. PJ の規模・リスクで項目を足す</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>197・198</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-SC-インフラ-セキュリティ">SC インフラ・セキュリティ</h2>
+<div class="tbl">
+<table class="n1 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-SC-01</td>
+<td><div class="cw">ASVS の検証のレベルと要求の ID</div></td>
+<td><div class="cw xl">OWASP ASVS 5.0.0（OWASP「ASVS 5.0.0」（2025-05）Level evaluation・Forking（◎ 該当の章。要求の本文は未読））</div></td>
+<td><div class="cw xl">a. リスクから L1〜L3 を選び、要求を <code class="nw">章.節.要求</code> の ID で引いて確かめる。 / b. 外した版も追跡を保つ</div></td>
+<td><div class="cw xl">未（0/2）</div></td>
+<td>—</td>
+<td>209・211・260</td>
+</tr>
+<tr>
+<td>MT-SC-02</td>
+<td><div class="cw">OWASP Top 10:2025</div></td>
+<td><div class="cw xl">OWASP Top 10:2025（2021 も）（OWASP Top 10:2025 の一覧（△ 題だけ））</div></td>
+<td><div class="cw xl">a. よくある危険の上位 10 を設計とレビューの観点にする</div></td>
+<td><div class="cw xl">未（0/1）</div></td>
+<td>—</td>
+<td>216・217・260</td>
+</tr>
+<tr>
+<td>MT-SC-03</td>
+<td><div class="cw">STRIDE で脅威を洗い出す</div></td>
+<td><div class="cw xl">Threats - Microsoft Threat Modeling Tool（STRIDE）（Microsoft Learn「Threat Modeling Tool threats」STRIDE model（◎））</div></td>
+<td><div class="cw xl">a. データの流れの要素ごとに 6 種類で脅威を挙げ対策を当てる</div></td>
+<td><div class="cw xl">未（0/1）</div></td>
+<td>—</td>
+<td>209</td>
+</tr>
+<tr>
+<td>MT-SC-04</td>
+<td><div class="cw">Well-Architected のセキュリティと信頼性の柱</div></td>
+<td><div class="cw xl">AWS Well-Architected Framework の Security・Reliability の柱（AWS docs の 2 つの柱の導入の頁（△ 設問は未読））</div></td>
+<td><div class="cw xl">a. 柱の領域と設問でクラウドの構成を点検する</div></td>
+<td><div class="cw xl">未（0/1）</div></td>
+<td>—</td>
+<td>208・261</td>
+</tr>
+<tr>
+<td>MT-SC-05</td>
+<td><div class="cw">NIST CSF 2.0 の 6 つの機能</div></td>
+<td><div class="cw xl">The NIST Cybersecurity Framework 2.0（CSWP 29）（NIST CSWP 29（2024-02）2 章（◎））</div></td>
+<td><div class="cw xl">a. 組織のリスク管理を GOVERN〜RECOVER で整理し、今と目指す姿の差を見る</div></td>
+<td><div class="cw xl">当てない。当てない。組織の管理の枠組みで、受託の 1 システムの点検には粗い。ASVS・STRIDE・Well-Architected で足りる。発注元が CSF を持つ案件は RFP の参照文書として取り込む</div></td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>MT-SC-06</td>
+<td><div class="cw">セキュリティ・バイ・デザインの 8 工程</div></td>
+<td><div class="cw xl">DS-200 政府情報システムにおけるセキュリティ・バイ・デザインガイドライン（デジタル庁「DS-200 セキュリティ・バイ・デザインガイドライン」第二版（2024-01）4.1・4.2（◎ 別紙は未読））</div></td>
+<td><div class="cw xl">a. リスク分析 → 要件定義 → セキュア調達 → 設計 → 実装 → テスト → 運用準備 → 運用 を、工程ごとの要求事項と実施内容で進める。 / b. 設計はアプリ・OS・ミドルウェア・NW・クラウド・物理・運用の 7 つ</div></td>
+<td><div class="cw xl">未（0/2）</div></td>
+<td>—</td>
+<td>209・211</td>
+</tr>
+<tr>
+<td>MT-SC-07</td>
+<td><div class="cw">セキュリティリスク分析の手順（ベースラインと事業被害ベースの組み合わせ）</div></td>
+<td><div class="cw xl">DS-201 政府情報システムにおけるセキュリティリスク分析ガイドライン（デジタル庁「DS-201 セキュリティリスク分析ガイドライン」（2023-03）2.4・3.1（◎ 3.2 以降と参考資料は未読））</div></td>
+<td><div class="cw xl">a. 事業への影響度の定義 → システム・プロファイル → ベースラインと事業被害ベースの分析 → 取りまとめ → 対応。 / b. 事業被害ベースは「回避したい事業被害を定義し…攻撃シナリオによりリスク分析」</div></td>
+<td><div class="cw xl">未（0/2）</div></td>
+<td>—</td>
+<td>209</td>
+</tr>
+<tr>
+<td>MT-SC-08</td>
+<td><div class="cw">脆弱性診断の構築時診断と定期診断</div></td>
+<td><div class="cw xl">DS-221 政府情報システムにおける脆弱性診断導入ガイドライン（デジタル庁「DS-221 脆弱性診断導入ガイドライン」（2024-02）3 章の始め（◎ 他は未読）、DS-200 p.23（◎））</div></td>
+<td><div class="cw xl">a. 運用に移る前に構築時診断（調達仕様書に診断要件）、定期に定期診断。 / b. 種類は Web アプリ・プラットフォーム・スマホ・高度（ペネトレーションテスト等）、検出したものはリスクベースで是正</div></td>
+<td><div class="cw xl">未（0/2）</div></td>
+<td>—</td>
+<td>222・263</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-MG-移行">MG 移行</h2>
+<div class="tbl">
+<table class="n1 n5 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-MG-01</td>
+<td><div class="cw">非機能要求グレードの移行性 18 件の網羅</div></td>
+<td><div class="cw">非機能要求グレード（紹介の頁）（IPA 非機能要求グレード 2018（汎用版の抜き出しで読んだ））</div></td>
+<td><div class="cw xl">a. D.1.1.1〜D.5.3.1 にレベルと中身を決める</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>MT-MG-02</td>
+<td><div class="cw">移行リハーサルと結果の確かめ</div></td>
+<td><div class="cw">DS-100 デジタル・ガバメント推進標準ガイドライン（DS-100 第 3 編第 7 章 1)-2) p.84（◎））</div></td>
+<td><div class="cw xl">a. リハーサルで移行シナリオと日程の適切さを確かめ、結果を移行判定の条件にする</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>222</td>
+</tr>
+<tr>
+<td>MT-MG-03</td>
+<td><div class="cw">移行判定と稼働判定</div></td>
+<td><div class="cw">DS-100 デジタル・ガバメント推進標準ガイドライン（DS-100 第 3 編第 7 章 3)・5) p.84（◎））</div></td>
+<td><div class="cw xl">a. 受入テストの品質基準を全て満たす・第三次工程レビュー・計画とリハーサルの結果が適正、を「全て満たす場合に限り」移行する。 / b. 支障が無いと判断して稼働</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>222</td>
+</tr>
+<tr>
+<td>MT-MG-04</td>
+<td><div class="cw">移行後のデータの品質（例外データを含む）</div></td>
+<td><div class="cw">DS-100 デジタル・ガバメント推進標準ガイドライン（DS-100 第 3 編第 7 章 4) p.84（◎））</div></td>
+<td><div class="cw xl">a. 「移行後のデータだけでなく、例外データ等についても確認」</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>265</td>
+</tr>
+<tr>
+<td>MT-MG-05</td>
+<td><div class="cw">教育訓練計画と業務の移行計画</div></td>
+<td><div class="cw">共通フレーム 2013 第 3 部（共通フレームとガイダンス）（共通フレーム第 3 部 2.1.2.2.8（◎ 抜粋））</div></td>
+<td><div class="cw xl">a. 目的・範囲・体制・設備・日程を決め、利用部門を含めた教育訓練計画と業務移行計画を文書化</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>200</td>
+</tr>
+<tr>
+<td>MT-MG-06</td>
+<td><div class="cw">現行システムを 5 つの観点で調べる</div></td>
+<td><div class="cw">システム再構築を成功に導くユーザガイド 第 2 版（IPA SEC「システム再構築を成功に導くユーザガイド 第 2 版」（2018）2.2 p.44-47（◎））</div></td>
+<td><div class="cw xl">a. 資産（規模・言語・定義体・構成・文字コード・外字・複雑度・稼動の区分）・業務知識の保有状況・方式・非機能（運用時間・バックアップ・稼働率・性能の比較元）・業務データの 5 つ。 / b. テーマで絞る（老朽化なら構成、維持費なら運用保守の状況）</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>126</td>
+</tr>
+<tr>
+<td>MT-MG-07</td>
+<td><div class="cw">現行踏襲は要件ごとに「変える・変えない」と期待する状態まで書く</div></td>
+<td><div class="cw">システム再構築を成功に導くユーザガイド 第 2 版（3.3 p.91-95（◎））</div></td>
+<td><div class="cw xl">a. 「何を」「どのような状態に」を明確に。 / b. 設計書とソースが食い違えばどちらが正か見極める。 / c. 非機能も必ず含める。 / d. 観点（表 3.1）: 業務フロー・画面（タブ順・IME・初期位置）・帳票（印字位置・印刷時間）・データ（外字）・外部 IF（文字コード・時間帯）・性能・信頼性</div></td>
+<td>未（0/4）</td>
+<td>—</td>
+<td>128・205</td>
+</tr>
+<tr>
+<td>MT-MG-08</td>
+<td><div class="cw">現行業務知識の不足を計画で埋める（有識者の範囲と質）</div></td>
+<td><div class="cw">システム再構築を成功に導くユーザガイド 第 2 版（3.5 p.103-106（◎））</div></td>
+<td><div class="cw xl">a. 知識は文書と有識者（担当範囲の要件定義や検証シナリオを自律して作れる人）。 / b. 企画で不足の整備計画と、整備できない所を意思決定のプロセスで決める方針を決めておく</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>126</td>
+</tr>
+<tr>
+<td>MT-MG-09</td>
+<td><div class="cw">再構築の方式でテストの種類を決め、現新比較の完了基準を定量で先に合意する</div></td>
+<td><div class="cw">システム再構築を成功に導くユーザガイド 第 2 版（3.6 (2) ③ p.116-119（◎））</div></td>
+<td><div class="cw xl">a. 方式ごとに要るテストを決める（表 3.6: リホストは非互換パターン・現新比較・サイクル など）。 / b. 現新比較は「網羅性を保証することはできない」「新規開発の品質評価基準は使えない」。 / c. 完了基準は定量で、実施の前に合意。 / d. 非機能は新規と同じテストで</div></td>
+<td>未（0/4）</td>
+<td>—</td>
+<td>126・128・219</td>
+</tr>
+<tr>
+<td>MT-MG-10</td>
+<td><div class="cw">データ移行の観点を早く出し、試験の前に移行データをそろえる</div></td>
+<td><div class="cw">システム再構築を成功に導くユーザガイド 第 2 版（3.8 p.124-126（◎））</div></td>
+<td><div class="cw xl">a. 観点（表 3.11: 送る範囲を絞る・レイアウトを双方で確かめる・クレンジング）を早く出し、開発と並べて計画し、解消の期間も入れる。 / b. 「サンプルデータではなく、実際の業務データでテスト」するので試験の前にそろえる</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>127・265</td>
+</tr>
+<tr>
+<td>MT-MG-11</td>
+<td><div class="cw">稼働後の潜在バグへの備え（並行稼働・故障対応の体制・段階リリース）を先に合意する</div></td>
+<td><div class="cw">システム再構築を成功に導くユーザガイド 第 2 版（3.6 (2) ④ p.120（◎））</div></td>
+<td><div class="cw xl">a. 試験で確かめていない処理や特定のデータでだけ出る不具合に備え、対策を決めて合意する。 / b. 並行稼働は利用部門の負担と現行の EOL・EOS の期限内か、故障対応は運用担当を試験に入れ開発要員を残す、段階リリース</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>200・222・265</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-OP-運用-保守">OP 運用・保守</h2>
+<div class="tbl">
+<table class="n1 n5 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-OP-01</td>
+<td><div class="cw">運用計画書と運用実施要領の記載事項</div></td>
+<td><div class="cw xl">DS-100 デジタル・ガバメント推進標準ガイドライン（DS-100 第 3 編第 9 章 2)-3) p.90-91（◎））</div></td>
+<td><div class="cw xl">a. 計画書はア〜カ（定常の監視・維持・ユーザサポート・データの収集と報告・障害時の維持ほか）と附属の監視項目・運用業務フロー。 / b. 要領は 8 項目</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>208</td>
+</tr>
+<tr>
+<td>MT-OP-02</td>
+<td><div class="cw">保守計画書と保守の種類</div></td>
+<td><div class="cw xl">DS-100 デジタル・ガバメント推進標準ガイドライン（DS-100 第 3 編第 9 章 4) p.92-93、共通フレーム 2.3・2.6（◎）。ISO/IEC 14764 は ×）</div></td>
+<td><div class="cw xl">a. 契約不適合責任の範囲の作業との分担。 / b. 附属に定期保守項目と保守業務フロー。 / c. 是正・予防・適応・完全化の 4 種</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>193・226</td>
+</tr>
+<tr>
+<td>MT-OP-03</td>
+<td><div class="cw">SLI・SLO・SLA を分け、エラーバジェットで決める</div></td>
+<td><div class="cw xl">Site Reliability Engineering（3 章 Embracing Risk・4 章 SLO・5 章 Toil・15 章 Postmortem Culture）（Google「Site Reliability Engineering」3 章・4 章（◎ 該当の節））</div></td>
+<td><div class="cw xl">a. SLI は集計の窓と百分位まで決めた量、SLO は目標、SLA は約束。 / b. 予算が残る限りリリースできる</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>199・226</td>
+</tr>
+<tr>
+<td>MT-OP-04</td>
+<td><div class="cw">月次の運用報告 8 項目</div></td>
+<td><div class="cw xl">DS-100 デジタル・ガバメント推進標準ガイドライン（DS-100 第 3 編第 9 章 p.95（◎））</div></td>
+<td><div class="cw xl">a. 成果指標とサービスレベルの達成・実績の分析と対策・セキュリティ・作業の予実・リスクと課題・構成管理・教育の 8 項目。 / b. 未達は分析と対策</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>206・226</td>
+</tr>
+<tr>
+<td>MT-OP-05</td>
+<td><div class="cw">障害の事後レビュー（ポストモーテム）</div></td>
+<td><div class="cw xl">Site Reliability Engineering（3 章 Embracing Risk・4 章 SLO・5 章 Toil・15 章 Postmortem Culture）（SRE book 15 章（◎））</div></td>
+<td><div class="cw xl">a. 書く条件を事前に決め、影響・対処・根本原因・再発防止を人を責めずに書き、レビューして追う</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>225</td>
+</tr>
+<tr>
+<td>MT-OP-06</td>
+<td><div class="cw">運用・保守への引継ぎ</div></td>
+<td><div class="cw xl">DS-100 デジタル・ガバメント推進標準ガイドライン（DS-100 第 3 編第 7 章 p.85（◎））</div></td>
+<td><div class="cw xl">a. 設計書・作業経緯・残存課題を確実に引き継ぐ</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>225</td>
+</tr>
+<tr>
+<td>MT-OP-07</td>
+<td><div class="cw">トイル（人の手作業）を測って上限を置く</div></td>
+<td><div class="cw xl">Site Reliability Engineering（3 章 Embracing Risk・4 章 SLO・5 章 Toil・15 章 Postmortem Culture）（SRE book 5 章（◎））</div></td>
+<td><div class="cw xl">a. 手作業・繰り返し・自動化できる作業を測り、各人の時間の 50% 未満に保つ</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>208・213</td>
+</tr>
+<tr>
+<td>MT-OP-08</td>
+<td><div class="cw">運用保守定例会議で事実をつかむ（基準・見込み・推移・粒度・「問題なし」の根拠）</div></td>
+<td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 第 9 章 Step.4 1 p.430-433（◎））</div></td>
+<td><div class="cw xl">a. 決めた様式で毎回同じ項目を受け、根拠の不明なものは再提出を求める。 / b. 「基準を満たしているのか…今後どうなる見込みなのか」「特筆すべき事項を事業者から引き出す」「定点観測だけでは問題を見落とす…時間軸を変えたり、集計の仕方を変えたり」</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>206・226</td>
+</tr>
+<tr>
+<td>MT-OP-09</td>
+<td><div class="cw">運用で指標値を取れるように、設計の段で取り方と工数を決める</div></td>
+<td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 第 7 章 Step.5 2 A p.364-365・第 9 章 p.436（◎））</div></td>
+<td><div class="cw xl">a. 「指標値や関連するデータをどのように取得し集計するか？作業にどれくらいの工数がかかるか？を確認し、必要な機能や運用作業を検討」する。 / b. ログとトランザクションに改善の検討の情報も残す</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>199・208</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-WR-文書の読みやすさ">WR 文書の読みやすさ</h2>
+<div class="tbl">
+<table class="n1 n5 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-WR-01</td>
+<td><div class="cw">一文を短く、一文の論点は一つ</div></td>
+<td><div class="cw xl">公用文作成の考え方（建議）と解説（文化審議会「公用文作成の考え方（建議）」令和 4 年 1 月 Ⅲ 3 p.10、解説 p.44（◎））</div></td>
+<td><div class="cw xl">a. 「一文を短くする」「一文の論点は、一つにする」。 / b. 「50～60 字ほどになってきたら読みにくくなっていないか意識する」</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>197</td>
+</tr>
+<tr>
+<td>MT-WR-02</td>
+<td><div class="cw">結論を先に、読み手の視点で構成</div></td>
+<td><div class="cw xl">公用文作成の考え方（建議）と解説（Ⅰ 1・Ⅲ 4 p.3・p.10（◎））</div></td>
+<td><div class="cw xl">a. 「結論は早めに示し、続けて理由や詳細を説明する」「分量の限度を決めておく」</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>197</td>
+</tr>
+<tr>
+<td>MT-WR-03</td>
+<td><div class="cw">略語・専門用語・外来語は初めに元の語か説明</div></td>
+<td><div class="cw xl">公用文作成の考え方（建議）と解説（Ⅰ 4 ク・Ⅱ 2-4 p.7（◎）、W3C WCAG 2.2 3.1.3-3.1.5（◎））</div></td>
+<td><div class="cw xl">a. 「略語は、元になった用語を示してから用い」。 / b. 専門用語は言い換えるか説明を添える</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>166・197</td>
+</tr>
+<tr>
+<td>MT-WR-04</td>
+<td><div class="cw">二重否定・受身の多用・曖昧な係り方を避ける</div></td>
+<td><div class="cw xl">公用文作成の考え方（建議）と解説（Ⅲ 3 カ〜ス p.10（◎））</div></td>
+<td><div class="cw xl">a. 「受身形をむやみに使わない」「二重否定はどうしても必要なとき以外には使わない」「複数の意味に取れることがないように」</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>197</td>
+</tr>
+<tr>
+<td>MT-WR-05</td>
+<td><div class="cw">図表・PDF・スライドは説明を本文に書き、読み上げの順と代替テキストを整える</div></td>
+<td><div class="cw xl">DS-672.1 ウェブアクセシビリティ広報向けガイドブック（デジタル庁「DS-672.1 ウェブアクセシビリティ広報向けガイドブック」（2026-06）2.4.4・2.5.1（◎））</div></td>
+<td><div class="cw xl">a. HTML の頁が最もアクセシビリティが高い。 / b. PDF・スライドの前に HTML にできないか確かめ、するなら読み上げの順と代替テキストを整える。 / c. 複雑な図表は「本文中に十分な説明を記載した上で、代替テキスト内では説明の記載箇所を示す」</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>197</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-UI-UI">UI UI</h2>
+<div class="tbl">
+<table class="n1 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-UI-01</td>
+<td>ヒューリスティック評価（Nielsen の 10 の原則）</td>
+<td><div class="cw">10 Usability Heuristics for User Interface Design（Nielsen「10 Usability Heuristics」（nngroup。1994・2020 更新）（◎））</div></td>
+<td><div class="cw">a. 状態が見える・実世界の言葉・やり直せる・一貫性・誤りの防止・選べる・近道・余計なものが無い・回復・助け、で画面を評価</div></td>
+<td><div class="cw">未（0/1）</div></td>
+<td>—</td>
+<td>224・262</td>
+</tr>
+<tr>
+<td>MT-UI-02</td>
+<td>WCAG 2.2 の達成基準（AA）</td>
+<td><div class="cw">WCAG 2.2（W3C 勧告 2024-12-12 Conformance・1.4.3・2.1.1・2.4.7・2.5.8・3.3.1（◎））</div></td>
+<td><div class="cw">a. 適合のレベルを決め達成基準ごとに確かめる（対比 4.5:1・キーボード・フォーカス・押す所 24×24 px・誤りを文字で）</div></td>
+<td><div class="cw">未（0/1）</div></td>
+<td>—</td>
+<td>224・262</td>
+</tr>
+<tr>
+<td>MT-UI-03</td>
+<td>デジタル庁デザインシステム</td>
+<td><div class="cw">デジタル庁デザインシステム β版（デジタル庁「デザインシステムβ版」v2.18.5 入口の頁（△））</div></td>
+<td><div class="cw">a. デザイントークンとコンポーネントで画面を組み、使い方の決まりに従う</div></td>
+<td><div class="cw">未（0/1）</div></td>
+<td>—</td>
+<td>224</td>
+</tr>
+<tr>
+<td>MT-UI-04</td>
+<td>ISO 9241-110 の対話の原則</td>
+<td><div class="cw">ISO 9241-110:2020 Ergonomics of human-system interaction — Interaction principles（ISO 9241-110:2020（× 要約も取れず））</div></td>
+<td><div class="cw">a. 未確認</div></td>
+<td><div class="cw">当てない。当てない（今は）。原文も要約も読めていない。対話の原則の評価は UI-01 で当てる。発注元が求める案件で買って照合する</div></td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>MT-UI-05</td>
+<td>利用時品質の目標と評価の計画</td>
+<td><div class="cw">DS-670.1 ユーザビリティガイドライン（デジタル庁「DS-670.1 ユーザビリティガイドライン」（2026-06）3.1.1・3.4.1（◎ その頁））</div></td>
+<td><div class="cw">a. 主要手続ごとに有効性（●% が完了）・効率性（平均 ● 秒以内）・満足性（●% がスムーズと感じる）の目標を置き、評価の方法を先に計画する</div></td>
+<td><div class="cw">未（0/1）</div></td>
+<td>—</td>
+<td>224・262</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-KZ-改善の回し方">KZ 改善の回し方</h2>
+<div class="tbl">
+<table class="n1 n5 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-KZ-01</td>
+<td><div class="cw">問題解決と予防処置</div></td>
+<td><div class="cw xl">共通フレーム 2013 第 3 部（共通フレームとガイダンス）（共通フレーム第 3 部 4.7（◎）。ISO 9001:2015 10.2 は ×）</div></td>
+<td><div class="cw xl">a. 記録票に原因の調査・分析・解決と横断の傾向。 / b. 「再発を防止するための予防処置」。 / c. 報告を標準化にフィードバック</div></td>
+<td>未（0/3）</td>
+<td>—</td>
+<td>213</td>
+</tr>
+<tr>
+<td>MT-KZ-02</td>
+<td><div class="cw">責めない事後検証</div></td>
+<td><div class="cw xl">Site Reliability Engineering（3 章 Embracing Risk・4 章 SLO・5 章 Toil・15 章 Postmortem Culture）（SRE book 15 章（◎））</div></td>
+<td><div class="cw xl">a. 起こす条件を事前に決め、根本原因と対応をレビューする。 / b. 「An unreviewed postmortem might as well never have existed」</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>190・213</td>
+</tr>
+<tr>
+<td>MT-KZ-03</td>
+<td><div class="cw">区切りごとの振り返り</div></td>
+<td><div class="cw xl">The Scrum Guide（Schwaber・Sutherland「The Scrum Guide」2020-11 Sprint Retrospective p.11（◎））</div></td>
+<td><div class="cw xl">a. 区切りの終わりに人・やり取り・手順・道具・完了の定義を点検し、最も効く改善を次の区切りの作業に入れる</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>256</td>
+</tr>
+<tr>
+<td>MT-KZ-04</td>
+<td><div class="cw">目的から測るものを決める（GQM）</div></td>
+<td><div class="cw xl">The Goal Question Metric Approach（Basili ほか「The Goal Question Metric Approach」1994 1-2 章（◎））</div></td>
+<td><div class="cw xl">a. 測定は目的 → 問い → 測るものの順で決め、目的に効かない測定はしない</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>204・213</td>
+</tr>
+<tr>
+<td>MT-KZ-05</td>
+<td><div class="cw">自律改善の 9 段（気づき → 因果 → 原因 → 比べる → 改善計画 → 知識の蓄積）</div></td>
+<td><div class="cw xl">プロセス改善ナビゲーションガイド 自律改善編（IPA SEC「プロセス改善ナビゲーションガイド 自律改善編」（2013-03）第 1 章 4（◎ 第 2 章以降のシートは未読））</div></td>
+<td><div class="cw xl">a. 問題気づきシートで事実を捉え、因果で本来の原因と重要な問題に絞り、良い所・悪い所を書き、良い事例・他の組織と比べ、技法とツールを調べ、改善計画にまとめて共有し、シートの中身を知識として蓄積する</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>213</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-CI-CI-とテストの速さ">CI CI とテストの速さ</h2>
+<div class="tbl">
+<table class="n1 n5 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>方法</th>
+<th>出典（読んだ所）</th>
+<th>求めること</th>
+<th>状態</th>
+<th>確かめ方</th>
+<th>backlog</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MT-CI-01</td>
+<td>コミットのビルドを 10 分以内に保つ</td>
+<td><div class="cw xl">Continuous Integration（Fowler「Continuous Integration」2024-01 Keep the Build Fast（◎）、DORA「Continuous integration」（◎））</div></td>
+<td><div class="cw">a. 「a ten minute build is perfectly within reason」。 / b. DORA は「upper limit of about 10 minutes」</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>266</td>
+</tr>
+<tr>
+<td>MT-CI-02</td>
+<td>段に分けたパイプライン</td>
+<td><div class="cw xl">Continuous Integration（Fowler 同 Deployment Pipeline の段落（◎））</div></td>
+<td><div class="cw">a. 最初の段は速い単体テストだけ、遅いテストは後の段</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>266</td>
+</tr>
+<tr>
+<td>MT-CI-03</td>
+<td>テストを大きさ（使ってよい資源）で分ける</td>
+<td><div class="cw xl">Software Engineering at Google 11 章 Testing Overview（14 章 Larger Testing も）（Winters ほか「Software Engineering at Google」11 章 Test Size（◎）、JSTQB 5.1.6（◎））</div></td>
+<td><div class="cw">a. small は 1 プロセス・I/O しない、medium は localhost まで。 / b. 「write the smallest possible test」</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>267</td>
+</tr>
+<tr>
+<td>MT-CI-04</td>
+<td>不安定なテスト（flaky）を数えて直す</td>
+<td><div class="cw xl">Software Engineering at Google 11 章 Testing Overview（14 章 Larger Testing も）（11 章 Case Study: Flaky Tests Are Expensive（◎））</div></td>
+<td><div class="cw">a. 自動の再実行は「only delaying the need to address the root cause」。 / b. 原因を切り離して直す</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>267</td>
+</tr>
+<tr>
+<td>MT-CI-05</td>
+<td>並列にし、分け方の偏りを測る</td>
+<td><div class="cw xl">pytest-xdist: Running tests across multiple CPUs（pytest-xdist の文書 --dist（◎）、GitHub Docs matrix（◎））</div></td>
+<td><div class="cw">a. 所要の差が大きいテストは worksteal。 / b. matrix で複数の実行</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>266</td>
+</tr>
+<tr>
+<td>MT-CI-06</td>
+<td>変わった所に関わるテストだけ回す</td>
+<td><div class="cw xl">GitHub Docs（matrix・workflow syntax の paths・dependency caching）（GitHub Docs paths（◎）、JSTQB 2.3（◎））</div></td>
+<td><div class="cw">a. 変わったパスで回すかを決める。 / b. 保守のテストは影響分析で範囲</div></td>
+<td>未（0/2）</td>
+<td>—</td>
+<td>267</td>
+</tr>
+<tr>
+<td>MT-CI-07</td>
+<td>壊れたビルドはすぐ直すか戻す</td>
+<td><div class="cw xl">Continuous Integration（Fowler Fix Broken Builds Immediately（◎）、DORA（◎））</div></td>
+<td><div class="cw">a. 「If the build can't be fixed in a few minutes … reverted」</div></td>
+<td>未（0/1）</td>
+<td>—</td>
+<td>266</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-出典の無い慣習">出典の無い慣習</h2>
+<p>業界でよく言われるが、公的な手引きに出典を見つけられなかったもの。既定の値にしない。</p>
+<div class="tbl">
+<table class="n1 n3">
+<thead>
+<tr>
+<th>ID</th>
+<th>慣習</th>
+<th>分野</th>
+<th>探した所</th>
+<th>当てるなら</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CU-01</td>
+<td><div class="cw">週次の定例で進捗を報告する</div></td>
+<td>PM</td>
+<td><div class="cw">DS-120 は「事業者ごとに月 1 回程度」が基本</div></td>
+<td><div class="cw">pj_manage の会議体の既定の頻度と進捗報告（206）</div></td>
+</tr>
+<tr>
+<td>CU-02</td>
+<td><div class="cw">遅れが一定の日数・割合を超えたら赤・黄・緑で示す</div></td>
+<td>PM</td>
+<td><div class="cw">DS-120・見える化に値は無い</div></td>
+<td><div class="cw">190 の閾値の表</div></td>
+</tr>
+<tr>
+<td>CU-03</td>
+<td><div class="cw">SPI・CPI が 0.9 を下回ったら手を打つ</div></td>
+<td>PM</td>
+<td><div class="cw">DS-120 の EVM の節に値は無い。GAO は第 17 章の一部だけ読み閾値は見ていない</div></td>
+<td><div class="cw">196 の進み具合の測り方</div></td>
+</tr>
+<tr>
+<td>CU-04</td>
+<td><div class="cw">レビューの指摘を重要度（大・中・小）と区分（誤り・漏れ・曖昧・表記・改善の提案など）で分けて数える</div></td>
+<td>PM・DS</td>
+<td><div class="cw">高信頼化は密度の式だけ。区分の別の方法は ODC（RV-05）</div></td>
+<td><div class="cw">207 のレビュー記録表、DS-11 の集計</div></td>
+</tr>
+<tr>
+<td>CU-05</td>
+<td><div class="cw">設計の指摘密度に「1 頁あたり何件」の社内の目安を持つ</div></td>
+<td>DS</td>
+<td><div class="cw">値は無い</div></td>
+<td><div class="cw">DS-11 の集計（値は PJ の実績から）</div></td>
+</tr>
+<tr>
+<td>CU-06</td>
+<td><div class="cw">見積にリスクの予備（コンティンジェンシー）を一定の割合で積む</div></td>
+<td>PM</td>
+<td><div class="cw">DS-120 の見積りの精査・GAO の読んだ範囲に割合は無い</div></td>
+<td><div class="cw">estimate の別紙（PM-02）</div></td>
+</tr>
+<tr>
+<td>CU-07</td>
+<td><div class="cw">議事録を会議の翌営業日までに出し、相手の確認を取る</div></td>
+<td>PM</td>
+<td><div class="cw">モデル契約 第 12 条は「○日以内」の空欄と、異議が無ければ承認とみなすことだけ</div></td>
+<td><div class="cw">会議体一覧（DOC-R13）の決め</div></td>
+</tr>
+<tr>
+<td>CU-08</td>
+<td><div class="cw">課題・問合せの回答の期限を起票から一律の日数（1 週間など）にする</div></td>
+<td>PM</td>
+<td><div class="cw">無い</div></td>
+<td><div class="cw">inquiries の needed_by の初期値（PM-11）</div></td>
+</tr>
+<tr>
+<td>CU-09</td>
+<td><div class="cw">文書の表紙の次に改版履歴（版・日付・内容・変更者）の表を置く</div></td>
+<td>DS・WR</td>
+<td><div class="cw">公用文・読んだ手引きに無い。汎用版の Excel の成果物は改版履歴のシートを既に持つ（<code>payload/tools/people_sheet.py</code>）</div></td>
+<td><div class="cw">目録の各文書の共通の部（render の表紙）</div></td>
+</tr>
+<tr>
+<td>CU-10</td>
+<td><div class="cw">設計書の表紙に承認欄（作成・確認・承認の名前と日付）</div></td>
+<td>DS</td>
+<td><div class="cw">無い</div></td>
+<td><div class="cw">文書の表紙と客先の承認の記録（指摘表の完了日）</div></td>
+</tr>
+<tr>
+<td>CU-11</td>
+<td><div class="cw">設計書は社内レビューを通してから客先レビューに出す（2 段）</div></td>
+<td>DS</td>
+<td><div class="cw">無い（合意ガイドは開発者だけの点検の後に共同レビューとする。RQ-04 で当たる）</div></td>
+<td><div class="cw">review の Skill の順（社内 → 客先の指摘表 DOC-P15）</div></td>
+</tr>
+<tr>
+<td>CU-12</td>
+<td><div class="cw">画面のレイアウトを Excel の方眼紙で描く</div></td>
+<td>DS</td>
+<td><div class="cw">無い</div></td>
+<td><div class="cw">当てない案もある（合意ガイド 03R202 は操作できる画面で確かめるとする）</div></td>
+</tr>
+<tr>
+<td>CU-13</td>
+<td><div class="cw">メッセージ一覧（ID・種別・文言）を全画面で共通に持つ</div></td>
+<td>DS</td>
+<td><div class="cw">読んだ範囲に無い</div></td>
+<td><div class="cw">共通部品の定義と DS-07 のエラーの形</div></td>
+</tr>
+<tr>
+<td>CU-14</td>
+<td><div class="cw">テストの期間中、毎日の朝会でケースの消化数と障害の残りを見る</div></td>
+<td>TS</td>
+<td><div class="cw">DS-120 は定例会議と曲線の見方まで</div></td>
+<td><div class="cw">206 の進捗の型と TS-09 の図</div></td>
+</tr>
+<tr>
+<td>CU-15</td>
+<td><div class="cw">テストの全ケースにキャプチャなどの証跡を残し、実施者と確認者の 2 人が署名する</div></td>
+<td>TS</td>
+<td><div class="cw">DS-120 はツールの出力を証跡として求めるだけ（p.352）</div></td>
+<td><div class="cw">219 の報告と実行の記録の形</div></td>
+</tr>
+<tr>
+<td>CU-16</td>
+<td><div class="cw">障害の重要度を A・B・C の 3 段（または 4 段）にする</div></td>
+<td>TS</td>
+<td><div class="cw">JSTQB は重要度の欄があることだけ、DS-120 は段の数を書いていない</div></td>
+<td><div class="cw">86 の台帳の値</div></td>
+</tr>
+<tr>
+<td>CU-17</td>
+<td><div class="cw">原因の分析を「なぜ」を 5 回くり返して行う</div></td>
+<td>TS・KZ</td>
+<td><div class="cw">DS-120 は「真因まで深掘り」だけで回数は無い</div></td>
+<td><div class="cw">TS-11 の真因の欄の書き方の例（数を決まりにしない）</div></td>
+</tr>
+<tr>
+<td>CU-18</td>
+<td><div class="cw">移行リハーサルを複数回（1 回目で手順を直し、次で時間を測る）</div></td>
+<td>MG</td>
+<td><div class="cw">DS-100・DS-120・再構築ガイドに回数は無い</div></td>
+<td><div class="cw">移行計画 G.4.1 の既定の値（<code class="nw">status: 仮</code>）</div></td>
+</tr>
+<tr>
+<td>CU-19</td>
+<td><div class="cw">移行の当日に時刻を決めた複数の判断の点で続けるか戻すかを決める</div></td>
+<td>MG</td>
+<td><div class="cw">DS-120 は移行判定と稼働判定の 2 段まで</div></td>
+<td><div class="cw">移行計画 G.5.2（汎用版は判断の時刻の項目を既に持つ）</div></td>
+</tr>
+<tr>
+<td>CU-20</td>
+<td><div class="cw">リリースの前に変更の凍結の期間（コードフリーズ）を置く</div></td>
+<td>TS・CI</td>
+<td><div class="cw">無い</div></td>
+<td><div class="cw">総合テストの入る条件か、変更管理台帳（193）の受付の決まり</div></td>
+</tr>
+<tr>
+<td>CU-21</td>
+<td><div class="cw">稼働直後の一定期間を手厚い体制（ハイパーケア）にする</div></td>
+<td>OP</td>
+<td><div class="cw">DS-120 は「手厚い…体制をとることがしばしば」と書くが期間の値は無い（p.421）</div></td>
+<td><div class="cw">208 の運用計画書の体制の節</div></td>
+</tr>
+<tr>
+<td>CU-22</td>
+<td><div class="cw">障害の第一報を決めた時間の内に関係者に入れる</div></td>
+<td>OP</td>
+<td><div class="cw">DS-100 は連絡の手段と報告の要領を書くとするだけ</div></td>
+<td><div class="cw">225 の運用手順書（非定常）と 199 の値</div></td>
+</tr>
+<tr>
+<td>CU-23</td>
+<td><div class="cw">1 枚のスライドに伝えることを 1 つにする</div></td>
+<td>WR</td>
+<td><div class="cw">公用文の「一文の論点は一つ」は文の話</div></td>
+<td><div class="cw">汎用版は「題 = 結論の一文」を既に型にしている（<code>payload/tools/render_slides.py</code>）</div></td>
+</tr>
+<tr>
+<td>CU-24</td>
+<td><div class="cw">テストの実行の順をランダムにして、順に頼るテストを見つける</div></td>
+<td>CI</td>
+<td><div class="cw">SWE book 11 章・xdist の文書に無い</div></td>
+<td><div class="cw">CI-04 の不安定なテストの見つけ方</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+</main>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.closest('.term, .file');
+    var lines = Array.prototype.map.call(box.querySelectorAll('.ln'), function (l) { return l.getAttribute('data-text'); });
+    var text = lines.filter(function (t) { return t !== null; }).join('\n');
+    var done = function () { b.textContent = 'コピーした'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('done'); }, 1600); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove(); done(); }
+  });
+});
+
+(function () {
+  var box = document.querySelector('.search');
+  if (!box) return;
+  var input = box.querySelector('input'), panel = box.querySelector('.search-panel');
+  var status = box.querySelector('.search-status'), list = box.querySelector('ul');
+  var index = null, loading = null, active = -1, MAX = 20;
+  function fold(s) { return s.normalize('NFKC').toLowerCase(); }
+  function load() {
+    if (!loading) loading = fetch('./search-index.json')
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { index = d; render(); })
+      .catch(function () { loading = null; panel.hidden = false; status.textContent = '索引を読めない。公開の頁か、HTTP で開いた頁で使う。'; });
+  }
+  // text を el に入れ、q に当たる所を <mark> にする
+  function put(el, text, q) {
+    var i = fold(text).indexOf(q);
+    if (i < 0 || fold(text).length !== text.length) { el.textContent = text; return el; }
+    var m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length);
+    el.append(text.slice(0, i), m, text.slice(i + q.length));
+    return el;
+  }
+  function span(cls, text, q) { var s = document.createElement('span'); s.className = cls; return put(s, text, q); }
+  function around(text, q) {
+    var i = fold(text).indexOf(q), from = i > 30 ? i - 30 : 0;
+    return (from ? '…' : '') + text.slice(from, from + 90) + (text.length > from + 90 ? '…' : '');
+  }
+  function close() { panel.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+  function select(n) {
+    var links = list.querySelectorAll('a');
+    if (!links.length) return;
+    active = (n + links.length) % links.length;
+    links.forEach(function (a, i) { a.setAttribute('aria-selected', i === active ? 'true' : 'false'); });
+    input.setAttribute('aria-activedescendant', links[active].id);
+    links[active].scrollIntoView({ block: 'nearest' });
+  }
+  function render() {
+    var q = fold(input.value.trim());
+    list.textContent = ''; active = -1;
+    if (!q || !index) { close(); return; }
+    var hits = [];
+    index.forEach(function (e, n) {
+      var rank = fold(e.h).indexOf(q) >= 0 ? 0 : fold(e.t).indexOf(q) >= 0 ? 1 : fold(e.x).indexOf(q) >= 0 ? 2 : -1;
+      if (rank >= 0) hits.push({ e: e, rank: rank, n: n });
+    });
+    // 使う人向けの頁（g が無い）を先に出す。作る人向けの当たりも 5 件までは残す
+    hits.sort(function (a, b) { return (a.e.g || 0) - (b.e.g || 0) || a.rank - b.rank || a.n - b.n; });
+    var users = hits.filter(function (h) { return !h.e.g; }), makers = hits.filter(function (h) { return h.e.g; });
+    users.slice(0, MAX - Math.min(makers.length, 5)).concat(makers).slice(0, MAX).forEach(function (h, i) {
+      var li = document.createElement('li'), a = document.createElement('a');
+      li.setAttribute('role', 'presentation');
+      a.id = 'q-hit-' + i; a.setAttribute('role', 'option'); a.setAttribute('aria-selected', 'false');
+      a.href = './' + h.e.p + '.html' + (h.e.a ? '#' + encodeURIComponent(h.e.a) : '');
+      a.append(span('search-page', h.e.t + (h.e.g ? '（作る人・オーナー向け）' : ''), q), span('search-head', h.e.h || '（頁の冒頭）', q), span('search-text', around(h.e.x, q), q));
+      a.addEventListener('click', close);
+      li.append(a); list.append(li);
+    });
+    status.textContent = !hits.length ? '一致なし' : hits.length > MAX ? '一致 ' + hits.length + ' 件（' + MAX + ' 件を表示）' : '一致 ' + hits.length + ' 件';
+    panel.hidden = false; input.setAttribute('aria-expanded', 'true');
+  }
+  input.addEventListener('focus', function () { load(); render(); });
+  input.addEventListener('input', function () { load(); render(); });
+  input.addEventListener('keydown', function (ev) {
+    if (ev.isComposing || ev.keyCode === 229) return;  // 日本語の変換の確定では飛ばない
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); select(active + 1); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); select(active < 0 ? -1 : active - 1); }
+    else if (ev.key === 'Enter') { var links = list.querySelectorAll('a'); if (links.length) { ev.preventDefault(); links[active < 0 ? 0 : active].click(); } }
+    else if (ev.key === 'Escape') { if (!panel.hidden) ev.preventDefault(); close(); }
+  });
+  document.addEventListener('click', function (ev) { if (!box.contains(ev.target)) close(); });
+  box.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !box.contains(ev.relatedTarget)) close(); });
+})();
+// 折りたたみ（details）の中を指すアンカーで来たら開く
+(function () {
+  function openTarget() {
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
+  }
+  window.addEventListener('hashchange', openTarget);
+  openTarget();
+})();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
+
+(function () {
+  var side = document.querySelector('.side'), btn = side.querySelector('.menu-btn'), nav = side.querySelector('nav');
+  var here = nav.querySelector('a[aria-current="page"]');
+  function show() {
+    if (!here) return;
+    var li = here.closest('li');
+    if (!li) return;
+    var bottom = li.offsetTop + li.offsetHeight;
+    if (bottom > nav.clientHeight) nav.scrollTop = Math.min(li.offsetTop - 8, bottom - nav.clientHeight + 8);
+  }
+  function set(open) {
+    side.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.textContent = open ? '閉じる' : 'メニュー・検索';
+  }
+  btn.addEventListener('click', function () { set(!side.classList.contains('open')); });
+  side.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !ev.defaultPrevented && side.classList.contains('open')) { set(false); btn.focus(); }
+  });
+  side.addEventListener('click', function (ev) { if (ev.target.closest('a')) set(false); });
+  side.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !side.contains(ev.relatedTarget)) set(false); });
+  document.addEventListener('click', function (ev) { if (!side.contains(ev.target)) set(false); });
+  show();
+})();
+</script>
+</body>
+</html>

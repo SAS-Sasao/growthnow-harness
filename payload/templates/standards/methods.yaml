@@ -1,0 +1,4266 @@
+# 方法の台帳（MT-）。分野の実務の方法を出典つきで持ち、担当・様式・検査がこの ID を引く（backlog 250）。
+# 状態（当てた・一部・未）は書かない。tools/methods.py が requires の項目ごとの verified_by から計算する。
+# 書くのは 当てない・置き換え のときだけ（理由か後継の ID と一緒に）。
+# verified_by の check には sample（その番号が出ることを確かめる単体テスト。tests/…py::test_名前）が要る。
+# 見本の無い check は数えない。出典は sources の ID で引く（題・版・URL・取得日）。手元の写しの置き場は書かない。
+# 検査: uv run python tools/methods.py --check（ME1〜ME9）。頁: uv run python tools/methods.py page
+meta:
+  version: 1
+  updated: 2026-12-24
+sources:
+- id: SRC-J1
+  title: DS-100 デジタル・ガバメント推進標準ガイドライン
+  publisher: デジタル社会推進会議（デジタル庁）
+  edition: '2026-06-12'
+  url: https://www.digital.go.jp/resources/standard_guidelines
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 一覧の頁から PDF。PDF の URL は控えていない
+- id: SRC-J2
+  title: DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック
+  publisher: デジタル庁
+  edition: 2026-06-12（PDF の表紙。URL のファイル名は 20260715）
+  url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/0af5ce68/20260715_resources_standard_guidelines_guideline_05.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J4
+  title: 工程レビュー実施手順書（1.3 版）・別紙 実施フロー・チェックシート①〜③・工程レビュー結果シート
+  publisher: デジタル庁
+  edition: '2023-03-31'
+  url: https://www.digital.go.jp/resources/standard_guidelines
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 上の一覧の頁の「工程レビュー実施手順書一式」の ZIP
+- id: SRC-J5
+  title: DS-200 政府情報システムにおけるセキュリティ・バイ・デザインガイドライン
+  publisher: デジタル庁
+  edition: 第二版 2024-01-31
+  url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/7e3e30b9/20240131_resources_standard_guidelines_guidelines_01.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J6
+  title: DS-201 政府情報システムにおけるセキュリティリスク分析ガイドライン
+  publisher: デジタル庁
+  edition: '2023-03-31'
+  url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/1b65a1dc/20230411_resources_standard_guidelines_guideline_01.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J7
+  title: DS-221 政府情報システムにおける脆弱性診断導入ガイドライン
+  publisher: デジタル庁
+  edition: '2024-02-06'
+  url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/7fefc9ee/20240206_resources_standard_guidelines_guidelines_01.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J8
+  title: DS-930 AI駆動開発実践ガイドブック
+  publisher: デジタル庁 戦略・組織グループ
+  edition: 1.0 2026-12-17
+  url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/d6556305/20261217_resources_standard_guidelines_guideline_01.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J9
+  title: DS-670.1 ユーザビリティガイドライン
+  publisher: デジタル社会推進会議幹事会
+  edition: '2026-06-12'
+  url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/a0942cf4/20260612_usability_guidelines.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J10
+  title: DS-672.1 ウェブアクセシビリティ広報向けガイドブック
+  publisher: デジタル庁
+  edition: '2026-06-01'
+  url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/6090aefa/20260601_web_accessibility_guide_for_public_relations.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J11
+  title: デジタル庁デザインシステム β版
+  publisher: デジタル庁
+  edition: v2.18.5（入口の頁の表示）
+  url: https://design.digital.go.jp/dads/
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J12
+  title: 共通フレーム 2013 第 3 部（共通フレームとガイダンス）
+  publisher: IPA SEC
+  edition: '2013'
+  url: https://www.ipa.go.jp/publish/secbooks20130304.html
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J13
+  title: ユーザのための要件定義ガイド 第 2 版（2 刷）
+  publisher: IPA
+  edition: 2019-12
+  url: https://www.ipa.go.jp/archive/publish/qv6pgp0000000wrt-att/000079352.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J14
+  title: 非機能要求グレード（紹介の頁）
+  publisher: IPA
+  edition: —
+  url: https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/hikinou/ent03-b.html
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J15
+  title: 機能要件の合意形成ガイド ver.1.0 概要編
+  publisher: IPA SEC
+  edition: '2010'
+  url: https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/ent03-a.html
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 000004517.pdf
+- id: SRC-J16
+  title: 機能要件の合意形成ガイド ver.1.0 画面編
+  publisher: IPA SEC
+  edition: '2010'
+  url: https://www.ipa.go.jp/archive/files/000004521.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J17
+  title: 機能要件の合意形成ガイド ver.1.0 バッチ編
+  publisher: IPA SEC
+  edition: '2010'
+  url: ''
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: URL は控えていない（J15 の入口の頁から
+  unreachable: URL を控えていない
+- id: SRC-J19
+  title: IT プロジェクトの「見える化」下流工程編
+  publisher: IPA SEC
+  edition: '2006'
+  url: https://www.ipa.go.jp/archive/publish/qv6pgp0000000xha-att/000005111.pdf
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 案内 secbooks20060619
+- id: SRC-J20
+  title: IT プロジェクトの「見える化」 上流工程編
+  publisher: IPA SEC
+  edition: '2007'
+  url: https://www.ipa.go.jp/archive/publish/secbooks20070501.html
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J21
+  title: IT プロジェクトの「見える化」 中流工程編
+  publisher: IPA SEC
+  edition: 2008-08
+  url: https://www.ipa.go.jp/archive/publish/qv6pgp0000000ylb-att/000005134.pdf
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 案内 secbooks20081006
+- id: SRC-J22
+  title: IT プロジェクトの「見える化」 総集編
+  publisher: IPA SEC
+  edition: '2008'
+  url: https://www.ipa.go.jp/archive/publish/secbooks20081020.html
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J23
+  title: 定量的品質予測のススメ
+  publisher: IPA SEC
+  edition: '2008'
+  url: https://www.ipa.go.jp/archive/publish/qv6pgp0000000yw8-att/000005133.pdf
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 案内 secbooks20081117
+- id: SRC-J24
+  title: 続 定量的品質予測のススメ
+  publisher: IPA SEC
+  edition: 2011-03
+  url: https://www.ipa.go.jp/archive/publish/qv6pgp0000000zi2-att/000005143.pdf
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 案内 secbooks20110315
+- id: SRC-J25
+  title: ソフトウェア開発データ白書 2018-2019
+  publisher: IPA 社会基盤センター
+  edition: '2018'
+  url: https://www.ipa.go.jp/archive/publish/wp-sd/qv6pgp0000000vv2-att/000069381.pdf
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 案内 wp-sd/sd2018.html
+- id: SRC-J26
+  title: ソフトウェア開発データが語るメッセージ 2015
+  publisher: IPA SEC
+  edition: 2015-09
+  url: https://www.ipa.go.jp/archive/files/000047951.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J27
+  title: 高信頼化ソフトウェアのための開発手法ガイドブック
+  publisher: IPA SEC
+  edition: 2011-03
+  url: https://www.ipa.go.jp/archive/publish/qv6pgp0000000zlp-att/000005144.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J28
+  title: プロセス改善ナビゲーションガイド 自律改善編
+  publisher: IPA SEC
+  edition: 2013-03
+  url: https://www.ipa.go.jp/archive/publish/secbooks20130315.html
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 000027628.pdf
+- id: SRC-J30
+  title: システム再構築を成功に導くユーザガイド 第 2 版
+  publisher: IPA SEC
+  edition: '2018'
+  url: https://www.ipa.go.jp/archive/publish/qv6pgp000000117x-att/000057294.pdf
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 案内 secbooks20180223
+- id: SRC-J32
+  title: 情報システム・モデル取引・契約書（第二版）
+  publisher: IPA
+  edition: 2025-04-08 更新（Word）
+  url: https://www.ipa.go.jp/digital/model/model20201222.html
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J33
+  title: 安全なウェブサイトの作り方 改訂第 7 版
+  publisher: IPA
+  edition: 2021-03
+  url: https://www.ipa.go.jp/security/vuln/websecurity/ug65p900000196e2-att/000017316.pdf
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 案内 websecurity/about.html
+- id: SRC-J34
+  title: セキュリティ・バイ・デザイン導入指南書
+  publisher: IPA 産業サイバーセキュリティセンター 中核人材育成プログラム 5 期生の「システム開発のセキュリティ向上」プロジェクト
+  edition: 2022-08。本書に「有効期限は、発行日から２年間」とあり、今は期限切れ
+  url: ''
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: URL は控えていない
+  unreachable: URL を控えていない
+- id: SRC-J35
+  title: 公用文作成の考え方（建議）と解説
+  publisher: 文化審議会
+  edition: '2022-01-07'
+  url: https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/93651301_01.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-J36
+  title: JUAS「ソフトウェアメトリックス調査」の工数・工期の式
+  publisher: 日本情報システム・ユーザー協会
+  edition: 未確認
+  url: ''
+  fetched: 2026-12-24
+  copy: 第三者の転載
+  url_note: 取っていない
+  unreachable: 原本を取っていない（工程レビューのチェックシート②が引いた式だけ）
+  via: SRC-J4
+- id: SRC-G1
+  title: Schedule Assessment Guide（GAO-16-89G）
+  publisher: 米国 GAO
+  edition: 2015-12
+  url: https://www.gao.gov/assets/gao-16-89g.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G2
+  title: Cost Estimating and Assessment Guide（GAO-20-195G）
+  publisher: 米国 GAO
+  edition: 2020-03
+  url: https://www.gao.gov/assets/gao-20-195g.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G3
+  title: IEEE/ISO/IEC 29148-2018（要約）
+  publisher: IEEE SA
+  edition: '2018'
+  url: https://standards.ieee.org/ieee/29148/6937/
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G4
+  title: IEEE 1028-2008（要約）
+  publisher: IEEE SA
+  edition: '2008'
+  url: https://standards.ieee.org/ieee/1028/4402/
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G5
+  title: EARS Official Guide
+  publisher: Alistair Mavin
+  edition: 未確認
+  url: https://alistairmavin.com/ears/
+  fetched: 2026-12-24
+  copy: 著者の頁
+- id: SRC-G6
+  title: MoSCoW Prioritisation
+  publisher: Agile Business Consortium（DSDM）
+  edition: 未確認
+  url: https://www.agilebusiness.org/dsdm-project-framework/moscow-prioritisation.html
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 転送先 resource/what-is-moscow-prioritization/
+- id: SRC-G7
+  title: ODC（Orthogonal Defect Classification）の紹介と Concept Paper
+  publisher: Chillarege Inc
+  edition: 未確認
+  url: https://www.chillarege.com/docs/Papers/concept
+  fetched: 2026-12-24
+  copy: 著者の頁
+- id: SRC-G8
+  title: The C4 model（Diagrams・Container・Review checklist）
+  publisher: Simon Brown
+  edition: 未確認
+  url: https://c4model.com/diagrams
+  fetched: 2026-12-24
+  copy: 著者の頁
+  url_note: 、/diagrams/container 、/diagrams/checklist
+- id: SRC-G9
+  title: Documenting Architecture Decisions
+  publisher: Michael Nygard（Cognitect の blog）
+  edition: '2011-11-15'
+  url: https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions
+  fetched: 2026-12-24
+  copy: 著者の頁
+- id: SRC-G10
+  title: arc42 Documentation
+  publisher: arc42
+  edition: 未確認
+  url: https://docs.arc42.org/
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 取得したのはこの入口の下の home の頁
+- id: SRC-G11
+  title: 'ATAM: Method for Architecture Evaluation（CMU/SEI-2000-TR-004）'
+  publisher: CMU SEI
+  edition: 2000-08
+  url: https://insights.sei.cmu.edu/documents/629/2000_005_001_13706.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G12
+  title: FIPS PUB 184 Integration Definition for Information Modeling（IDEF1X）
+  publisher: NIST
+  edition: '1993'
+  url: https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub184.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G13
+  title: OpenAPI Specification v3.1.0
+  publisher: OpenAPI Initiative
+  edition: 3.1.0
+  url: https://spec.openapis.org/oas/v3.1.0.html
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G14
+  title: RFC 9457 Problem Details for HTTP APIs
+  publisher: IETF
+  edition: 2023-07
+  url: https://www.rfc-editor.org/rfc/rfc9457.txt
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G15
+  title: RFC 9110 HTTP Semantics
+  publisher: IETF
+  edition: 2022-06
+  url: https://www.rfc-editor.org/rfc/rfc9110.txt
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G16
+  title: PEP 8 – Style Guide for Python Code
+  publisher: Python
+  edition: 未確認
+  url: https://peps.python.org/pep-0008/
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G17
+  title: Google Engineering Practices（What to look for・The Standard of Code Review）
+  publisher: Google
+  edition: 未確認
+  url: https://google.github.io/eng-practices/review/reviewer/looking-for.html
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 、/standard.html
+- id: SRC-G18
+  title: OWASP ASVS 5.0.0
+  publisher: OWASP
+  edition: 2025-05
+  url: https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/OWASP_Application_Security_Verification_Standard_5.0.0_en.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G19
+  title: OWASP Top 10:2025（2021 も）
+  publisher: OWASP
+  edition: '2025'
+  url: https://owasp.org/Top10/2025/
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G20
+  title: Threats - Microsoft Threat Modeling Tool（STRIDE）
+  publisher: Microsoft Learn
+  edition: 未確認
+  url: https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G21
+  title: AWS Well-Architected Framework の Security・Reliability の柱
+  publisher: AWS
+  edition: 未確認
+  url: https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: 、/reliability.html
+- id: SRC-G22
+  title: The NIST Cybersecurity Framework 2.0（CSWP 29）
+  publisher: NIST
+  edition: 2024-02
+  url: https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G23
+  title: 10 Usability Heuristics for User Interface Design
+  publisher: Nielsen Norman Group
+  edition: 1994・2020 更新
+  url: https://www.nngroup.com/articles/ten-usability-heuristics/
+  fetched: 2026-12-24
+  copy: 著者の頁
+- id: SRC-G24
+  title: WCAG 2.2
+  publisher: W3C
+  edition: W3C 勧告 2024-12-12
+  url: https://www.w3.org/TR/WCAG22/
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G25
+  title: テスト技術者資格制度 Foundation Level シラバス
+  publisher: JSTQB（ISTQB CTFL v4.0 の日本語版）
+  edition: 2023V4.0.J02（2023-04-12）
+  url: https://www.jstqb.jp/wordpress/wp-content/uploads/2026/02/CORE-FOUNDATION-FLシラバスCTFL.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G27
+  title: Site Reliability Engineering（3 章 Embracing Risk・4 章 SLO・5 章 Toil・15 章 Postmortem Culture）
+  publisher: Google
+  edition: 2016（Web 版）
+  url: https://sre.google/sre-book/embracing-risk/
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: ほか 3 頁
+- id: SRC-G28
+  title: Continuous Integration
+  publisher: Martin Fowler
+  edition: 2024-01
+  url: https://martinfowler.com/articles/continuousIntegration.html
+  fetched: 2026-12-24
+  copy: 著者の頁
+- id: SRC-G29
+  title: 'DORA Capabilities: Continuous integration・Test automation'
+  publisher: DORA（Google Cloud）
+  edition: 未確認
+  url: https://dora.dev/capabilities/continuous-integration/
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G30
+  title: Software Engineering at Google 11 章 Testing Overview（14 章 Larger Testing も）
+  publisher: Winters ほか（O'Reilly。著者が Web で公開）
+  edition: 2020（Web 版）
+  url: https://abseil.io/resources/swe-book/html/ch11.html
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G31
+  title: 'pytest-xdist: Running tests across multiple CPUs'
+  publisher: pytest-dev
+  edition: 未確認
+  url: https://pytest-xdist.readthedocs.io/en/stable/distribution.html
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G32
+  title: GitHub Docs（matrix・workflow syntax の paths・dependency caching）
+  publisher: GitHub
+  edition: 未確認
+  url: ''
+  fetched: 2026-12-24
+  copy: 原本
+  url_note: docs.github.com の 3 頁（URL は控えていない
+  unreachable: URL を控えていない
+- id: SRC-G33
+  title: The Scrum Guide
+  publisher: Schwaber・Sutherland
+  edition: 2020-11
+  url: https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-US.pdf
+  fetched: 2026-12-24
+  copy: 原本
+- id: SRC-G34
+  title: The Goal Question Metric Approach
+  publisher: Basili・Caldiera・Rombach（Encyclopedia of Software Engineering, Wiley）
+  edition: '1994'
+  url: https://www.cs.umd.edu/~mvz/handouts/gqm.pdf
+  fetched: 2026-12-24
+  copy: 第三者の転載
+  via: 大学の講義資料の置き場にある写し。発行元の版ではない
+- id: SRC-ISO9241-110
+  title: ISO 9241-110:2020 Ergonomics of human-system interaction — Interaction principles
+  publisher: ISO
+  edition: '2020'
+  url: ''
+  fetched: 2026-12-24
+  copy: 原本
+  unreachable: ISO の頁がボットの確かめの頁しか返さない（2026-12-24）
+methods:
+- id: MT-PM-01
+  domain: PM
+  name: 日程の 10 の点検（論理・クリティカルパス・全余裕・基準日程）
+  kind: 方法
+  source:
+    ref: SRC-G1
+    also:
+    - SRC-J2
+    - SRC-J25
+    read: GAO「Schedule Assessment Guide」GAO-16-89G（2015-12）Ten Best Practices p.17-18（◎ 要約の節。各章は未読）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 最長の経路を出す。
+    verified_by: []
+  - id: b
+    text: 「Unreasonably high total float … indicates that schedule logic might be missing」。
+    verified_by: []
+  - id: c
+    text: 基準の日程を持ち予測との差を見る。
+    verified_by: []
+  - id: d
+    text: 発注者側の作業も入れる
+    verified_by: []
+  practice:
+    text: 3 段で立てる（マイルストーン → 概略の日程 → 作業ごとの時間と依存）。点検も同じ順で、クリティカル・パスを問う。進捗率は定量の基準を先に決める（値は無い）。工期の目安は白書の式 工期（月）＝0.48×工数（人時）^0.32（N=388）、95% の下限が短縮の限界の目安。失敗「進捗 90% で止まる作業が大量」（DS-120 p.66-68・328-329、白書 6.2.1）
+    source:
+    - SRC-J25
+    - SRC-J2
+    values:
+    - value: 工期（月）＝0.48×工数（人時）^0.32、95% の下限が短縮の限界の目安
+      from: 出典
+      ref: SRC-J25
+      nature: 回帰式（使う上の注意事項の 3.4 は未読）
+  applied_to:
+  - kind: agent
+    ref: pm-planner
+  - kind: tool
+    ref: wbs_deps.py#check
+  gap: 前後関係の破れ・輪は W5 がエラー（`payload/tools/wbs_deps.py`）。クリティカルパス・全余裕・基準日程は 0 件（`wbs_deps.py`・`wbs_plan.py`・`wbs_sheet.py` を critical・余裕で grep）
+  plan: '`wbs_deps.py` に最長の経路と全余裕を足し、WBS の Excel の集計に出す。`plan.yaml` に `baseline` を持ち承認で取る。pm-planner が ID で引く（新規 252。198 の観点「クリティカルパスと余裕」もこれで当てる）'
+  check_plan: 'WB1（案）: 終わりの行へつながらない宙の行・全余裕がフェーズの半分を超える行の件数。測定: 基準からの予測の差（日）'
+  backlog:
+  - 252
+  reviewed_on: 2026-12-24
+- id: MT-PM-02
+  domain: PM
+  name: 見積の 4 特性（網羅・文書化・正確・信頼できる）と感度
+  kind: 方法
+  source:
+    ref: SRC-G2
+    also:
+    - SRC-J2
+    - SRC-J4
+    - SRC-J36
+    read: GAO「Cost Estimating and Assessment Guide」GAO-20-195G（2020-03）3 章 p.43-44（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 前提と除外の明示、方法と出典をたどれる、実績との差を説明、感度分析と不確かさの幅で信頼の度合いを出す
+    verified_by: []
+    partial:
+    - ref: K4
+      sample: tests/tools/test_estimate.py::test_K4_前提の画面数と画面一覧の件数の食い違い_フェーズゲートではエラー
+      covers: 前提の規模（画面数など）と増減の扱いの明示
+      missing: 除外の明示・方法と出典・実績との差・感度と幅
+  practice:
+    text: 一式の工数を機能・作業の単位の内訳に分けさせ、前提と選択肢を確かめる。20 人日＝1 人月が標準。規模の目安 JUAS 工数（人月）＝112.97＋0.81×画面数＋0.42×帳票数、工期＝2.5×工数の立方根（**転載**。当てはまる規模は未確認）。失敗「工程別の内訳で詳細に見える見積を通す」（DS-120 p.109-112、工程レビュー ② 行 23）
+    source:
+    - SRC-J36
+    - SRC-J2
+    - SRC-J4
+    values:
+    - value: 全体工数（人月）＝112.97＋0.81×画面数＋0.42×帳票数、標準工期＝2.5×全体工数の立方根
+      from: 転載
+      ref: SRC-J36
+      nature: '**第三者の転載**。原本・当てはまる規模は未確認。切片 112.97 人月のため小さな PJ には合わない見込み'
+    - value: 20 人日＝1 人月
+      from: 出典
+      ref: SRC-J2
+      nature: 標準的な換算
+  applied_to:
+  - kind: agent
+    ref: estimator
+  - kind: tool
+    ref: spec_check.py#check_estimate_basis
+  gap: 前提の文と K4・積み上げとの差はある（`payload/.claude/agents/estimator.md`）。幅・感度は 0 件（`payload/tools/estimate.py`）
+  plan: '`estimate.yaml` に `uncertainty`（主な前提ごとの低・中・高と合計の幅）。規模・単金・作業日数を動かした差を `estimate.py` が出す（新規 253）'
+  check_plan: 'K6（案）: 金額の行で前提が空・合計に幅が無い。測定: 稼働後の実績と見積の差（196 の実績が前提）'
+  backlog:
+  - 253
+  reviewed_on: 2026-12-24
+- id: MT-PM-03
+  domain: PM
+  name: 出来高管理（EVM。0/100）
+  kind: 方法
+  source:
+    ref: SRC-G2
+    also:
+    - SRC-J2
+    read: GAO-20-195G 17 章 p.228・p.243-245 表 21（◎ 一部）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 完了の測り方を作業の前に決め、計画の価値・出来高・実績の費用を比べる。
+    verified_by: []
+  - id: b
+    text: 短い作業は 0/100
+    verified_by: []
+  practice:
+    text: PV の合計を BAC と一致させ、EV の計上（0:100・30:70・50:50）を先に決め、SPI・CPI で傾向を見る。帳票 EVM 進捗管理表。手を打つ値は無い。失敗「PV どおりに進めることだけを意識する」（DS-120 p.324・329-330）
+    source:
+    - SRC-J2
+    values:
+    - value: EV の計上 0:100・30:70・50:50
+      from: 出典
+      ref: SRC-J2
+      nature: 計上の型
+  applied_to:
+  - kind: agent
+    ref: estimator
+  gap: WBS は予定と実績の日付だけ（`payload/tools/wbs_sheet.py`）、工数は計画の人日だけ
+  plan: L6 の計画の工数を計画の価値、完了の測り方は 0/100 を既定に。実績の工数が入れば SPI・CPI を集計に出す（既存 196 にこの方法で当てる）
+  check_plan: '測定: 週ごとの SPI・CPI を進捗報告（206）に。検査: 完了の L6 に実績の工数が無い件数'
+  backlog:
+  - 196
+  reviewed_on: 2026-12-24
+- id: MT-PM-04
+  domain: PM
+  name: 工程別の工数比率の目安
+  kind: 方法
+  source:
+    ref: SRC-J25
+    read: IPA「ソフトウェア開発データ白書 2018-2019」7.1.4 図表 7-1-16 p.182（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 計画の工程比を実績の分布と比べる（新規開発の中央値 詳細設計 0.167・製作 0.326・結合テスト 0.199・総合テスト 0.116。
+    verified_by: []
+  - id: b
+    text: 基本設計の行は読み落とし）
+    verified_by: []
+  practice:
+    text: 点検での使い方の手順は出典に無い。値は白書の中央値だけ。規模の変わり方からの点検は PM-09（白書 7.1.4）
+    source:
+    - SRC-J25
+    values:
+    - value: 工程別の工数比の中央値（詳細設計 0.167・製作 0.326・結合 0.199・総合 0.116）
+      from: 出典
+      ref: SRC-J25
+      nature: 分布の中央値
+  applied_to:
+  - kind: agent
+    ref: estimator
+  gap: 既定値は「架空の目安」（`payload/templates/estimate/defaults.yaml`）
+  plan: '白書の P25〜P75 を出典つき `status: 仮` で `defaults.yaml` の `benchmarks` に置き、外れた工程を知らせる（既存 198 の目安の値をこの出典で置く）'
+  check_plan: 'K7（案）: 工程比が範囲の外の工程の件数（警告。理由を書けば残せる）'
+  backlog:
+  - 198
+  reviewed_on: 2026-12-24
+- id: MT-PM-05
+  domain: PM
+  name: プロジェクト管理要領の 9 項目
+  kind: 方法
+  source:
+    ref: SRC-J1
+    also:
+    - SRC-J2
+    read: デジタル庁 DS-100（2026-06-12）第 3 編第 2 章 2) p.49-52（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: ステークホルダー・コミュニケーション・工程・指標・リスク・課題・変更・品質・記録の管理を書く。
+    verified_by: []
+    partial:
+    - ref: O2
+      sample: tests/tools/test_pj_manage.py::test_運営の記載事項の空きは警告でフェーズゲートではエラー_知らない節はエラー
+      covers: 品質・変更・コミュニケーション・文書の管理の空き（見本は management が丸ごと無い場合）
+      missing: 'ステークホルダー・工程・指標の管理。課題・リスクは default: true で空でも O2 が出ない'
+  - id: b
+    text: 工程は報告の先・内容・頻度、指標は取得の目的・手法・頻度と変動の対応まで
+    verified_by: []
+  practice:
+    text: 計画の時に管理要領（様式例 2-2）を作り、会議体の機能の漏れを見る（1 つの会議に集めてよい）。頻度の値は進捗報告の「月 1 回程度」だけ。失敗「業務実施部門の職員が会議に出ない」（DS-120 p.66-68）
+    source:
+    - SRC-J2
+    values:
+    - value: 進捗報告は事業者ごとに月 1 回程度
+      from: 出典
+      ref: SRC-J2
+      nature: 基本の頻度
+  applied_to:
+  - kind: agent
+    ref: pm-planner
+  - kind: agent
+    ref: stakeholder-analyst
+  - kind: checklist
+    ref: pj-management.yaml#M.2.1
+  - kind: checklist
+    ref: pj-management.yaml#M.6.2
+  - kind: checklist
+    ref: pj-management.yaml#M.7.1
+  - kind: checklist
+    ref: pj-management.yaml#M.9.1
+  - kind: checklist
+    ref: pj-management.yaml#M.10.1
+  - kind: checklist
+    ref: pj-management.yaml#M.11.1
+  - kind: tool
+    ref: pj_manage.py#check
+  gap: 記載事項 `pj-management.yaml` と O2・スライドの網羅。工程管理の報告の頻度と指標管理は無い（`pj-management.yaml` の目標と指標だけ）
+  plan: '`pj-management.yaml` に M.13 工程管理・M.14 指標管理を足し、出典を「DS-100 第 3 編第 2 章 2) と突き合わせた」に改める（新規 255。閾値は 190、報告は 206）'
+  check_plan: 既存の O2 とスライドの網羅（残り 0）が新しい 2 項目を見る
+  backlog:
+  - 255
+  reviewed_on: 2026-12-24
+- id: MT-PM-06
+  domain: PM
+  name: 合意・契約の変更管理
+  kind: 方法
+  source:
+    ref: SRC-J12
+    also:
+    - SRC-J32
+    read: IPA「共通フレーム 2013」第 3 部 1.3 のガイダンス（◎ 抜粋）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 変更の要求を二者が合意できる契約条件へ導く手続きと協議の場。
+    verified_by: []
+  - id: b
+    text: 「ステークホルダ間の合意を得ないまま，次工程に入らない」
+    verified_by: []
+  practice:
+    text: 変更提案書 → ○日以内に変更管理書（名称・責任者・日・理由・詳細・費用・日程・契約の条件への影響の 8 項目）→ 連絡協議会で協議 → 双方が記名押印。条件に響けば変更契約で確定。協議中は今の条件で作業。日数は契約ごとの空欄。失敗「口頭の合意」（モデル契約 34〜37 条、DS-120 p.68）
+    source:
+    - SRC-J32
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: pm-planner
+  gap: PJ 計画書の変更の流れと台帳の欄（`payload/tools/pj_manage.py`）・M.6。台帳の実物は無い
+  plan: 193 の台帳に合意の場（会議体の ID）・合意日・契約の扱いの列を必ず入れ、DC とつなぐ（既存 193 にこの方法で当てる）
+  check_plan: 'K4.変更（案）: 承認の後に増えた画面・機能のうち変更の ID を持たない件数'
+  backlog:
+  - 193
+  reviewed_on: 2026-12-24
+- id: MT-PM-07
+  domain: PM
+  name: リスク管理（識別・評価・対応・監視）
+  kind: 方法
+  source:
+    ref: SRC-J1
+    also:
+    - SRC-J20
+    - SRC-J22
+    read: DS-100 第 3 編第 2 章 2) オ p.51（◎）。ISO 31000・IEEE 16085 は要約だけ（×）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 顕在時の報告の先・内容・手法を決め、リスクごとに評価・対応を持ち監視する
+    verified_by: []
+  practice:
+    text: 識別 → 分析 → 評価。評点＝発生確率（高 1.0・普通 0.5・低 0.3）×影響度（大 1.0・中 0.6・小 0.3）、ほかに緊急度・対応策・状況を掛ける型。**企業の事例の値で標準ではない**（見える化 上流編 図表 6-9）
+    source:
+    - SRC-J20
+    values:
+    - value: リスクの評点の係数（発生確率 1.0・0.5・0.3 ほか）
+      from: 事例
+      ref: SRC-J20
+      nature: '**企業の事例**'
+  applied_to:
+  - kind: agent
+    ref: risk-manager
+  gap: 記載事項に評価と対応の方針（`pj-management.yaml`）、行は影響・確からしさ・対応・期限・持ち主（`risk-manager.md`）。対応の区分・兆し・見直した日が無く、対応の空きの検査は 0 件
+  plan: 行に `strategy`（回避・低減・移転・受容）・`trigger`・`reviewed_on`（既存 204 にこの方法で当てる）
+  check_plan: 'LD1（案）: 影響と確からしさが高・中の行で対応・期限の空き。LD2: 見直しが頻度より古い'
+  backlog:
+  - 204
+  reviewed_on: 2026-12-24
+- id: MT-PM-08
+  domain: PM
+  name: 課題管理（起票・報告先・原因・完了の基準）
+  kind: 方法
+  source:
+    ref: SRC-J1
+    also:
+    - SRC-J12
+    - SRC-J2
+    read: DS-100 第 3 編第 2 章 2) カ p.51、共通フレーム第 3 部 4.7（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 報告の先・内容・手法を決める。
+    verified_by: []
+  - id: b
+    text: 記録票は原因の調査・分析・解決の欄と横断の傾向を持つ
+    verified_by: []
+  practice:
+    text: 課題管理表で停滞を見て事業者の進捗を確かめる。計画の時に影響範囲・優先度の基準と、超えたら開く集中検討の会議と参加者を決める（値は無い）。失敗「重い課題を定例会だけで回し全体が遅れる」（DS-120 p.68・327）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: risk-manager
+  gap: 担当・期限・状態と、フェーズ完了で残る課題の担当と期限（`payload/tools/phase_close.py`）。原因の欄は無い
+  plan: 課題の行に `cause`（RV-05 と同じ区分）。完了の行は原因を必須（既存 204）
+  check_plan: 'LD3（案）: 完了の課題に原因が無い（phase_close の条件）'
+  backlog:
+  - 204
+  reviewed_on: 2026-12-24
+- id: MT-PM-09
+  domain: PM
+  name: 規模の変わり方と規模からの目安で計画を点検する
+  kind: 方法
+  source:
+    ref: SRC-J4
+    also:
+    - SRC-J25
+    - SRC-J36
+    read: デジタル庁「工程レビュー実施手順書」（1.3 版、2023-03）チェックシート② 頭の表・行 3・13・23（◎）、白書 6.2.1（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 機能・画面・帳票の数を前の工程レビューの時（A）と今（B）で並べ、変動率 B÷A を出す。
+    verified_by: []
+  - id: b
+    text: 大きく変われば原因・WBS と日程の変更の要否を確かめ課題として管理する。
+    verified_by: []
+  - id: c
+    text: 最新の数で JUAS の工数と工期を出し直して比べる
+    verified_by: []
+  practice:
+    text: 要件定義の確定の前に表を埋め、第二次工程レビュー（PJMO の自己点検 → PMO）で見る。証跡は課題管理表と見直し前後の WBS。「大幅な」の値は無い。式は PM-02 の JUAS（転載）と白書の式。失敗「規模が増えたのに日程に入れないまま次の工程へ」
+    source:
+    - SRC-J4
+    - SRC-J36
+    - SRC-J25
+    values:
+    - value: 工期（月）＝0.48×工数（人時）^0.32、95% の下限が短縮の限界の目安
+      from: 出典
+      ref: SRC-J25
+      nature: 回帰式（使う上の注意事項の 3.4 は未読）
+    - value: 全体工数（人月）＝112.97＋0.81×画面数＋0.42×帳票数、標準工期＝2.5×全体工数の立方根
+      from: 転載
+      ref: SRC-J36
+      nature: '**第三者の転載**。原本・当てはまる規模は未確認。切片 112.97 人月のため小さな PJ には合わない見込み'
+  applied_to:
+  - kind: agent
+    ref: pm-planner
+  - kind: agent
+    ref: estimator
+  gap: 規模は原本から数える（`payload/tools/estimate.py`）、承認の後に増える画面・機能は変更管理台帳と注記。前の関門の数を残すこと・式との比較は 0 件（JUAS・標準工期）
+  plan: '`estimate.py sizes` に承認の関門で取った規模（基準）を残し変動率を出す。見積の別紙に JUAS と白書の式の値を並べ、式の範囲が未確認と書く（新規 253 に入れる。既存 198・193）'
+  check_plan: 'K8（案）: 変動率が PJ で決めた閾値を超えたのに変更管理台帳に行が無い。K8.工期（案・情報）: 計画の工期が白書の回帰の線より短い'
+  backlog:
+  - 193
+  - 198
+  - 253
+  reviewed_on: 2026-12-24
+- id: MT-PM-10
+  domain: PM
+  name: 会議体の機能の漏れを確かめ、重い課題の意思決定の道筋を先に決める
+  kind: 方法
+  source:
+    ref: SRC-J2
+    read: DS-120 第 3 編 第 2 章 Step.3-2-A p.66-68・第 7 章 Step3-2-B p.327（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 会議の機能（仕様検討・進捗報告・課題調整・変更管理・PJMO 情報共有）が漏れていないか（1 つの会議に集めてよい）。
+    verified_by: []
+  - id: b
+    text: 課題の影響範囲・優先度の基準を計画で決め、超える課題には定例と別の集中検討の会議と参加者を決めておく
+    verified_by: []
+  practice:
+    text: 仕様検討会議は業務実施部門の職員が自ら仕様を決める。進捗報告は事業者ごとに月 1 回程度、事業者が多ければ全体の定例も。重い課題の基準の値は無い。失敗「業務部門のいない会議で仕様を決める」「重い問題を定例だけで回す」
+    source: []
+    values:
+    - value: 進捗報告は事業者ごとに月 1 回程度
+      from: 出典
+      ref: SRC-J2
+      nature: 基本の頻度
+  applied_to:
+  - kind: agent
+    ref: pm-planner
+  - kind: agent
+    ref: stakeholder-analyst
+  gap: 会議体一覧（DOC-R13）を原本から作る（`payload/tools/people_sheet.py`）、一覧に無い会議を知らせる（`payload/tools/intake.py`）、エスカレーションの章（`pj-management.yaml`）。機能の網羅の検査と重い課題の基準の欄は無い
+  plan: '`stakeholders.yaml` の meetings に `functions`。PJ 計画書の会議体の頁に機能の表（新規 255 に入れる。重い課題の基準は既存 190）'
+  check_plan: 'O3（案）: どの会議にも当たらない機能（DS-120 の 5 つを既定、PJ で足し引き）が 0 件'
+  backlog:
+  - 190
+  - 255
+  reviewed_on: 2026-12-24
+- id: MT-PM-11
+  domain: PM
+  name: 未確定事項を書面にする（確定の予定の時期と、確定した時の条件の変更）
+  kind: 方法
+  source:
+    ref: SRC-J32
+    read: IPA「情報システム・モデル取引・契約書 第二版」（2025-04 更新）第 36・37 条と解説（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 確定できない事項の内容・確定の予定の時期・確定した時に委託料・期間・納期が変わりうることを、双方が記名押印した書面にする。
+    verified_by: []
+  - id: b
+    text: 確定したら書面で示し、変更は第 37 条の手続で
+    verified_by: []
+  practice:
+    text: 要件定義書・外部設計書の確定の時に洗い出す → 書面 → 確定を書面で示す → 変更提案書から変更管理へ。会議は連絡協議会。値は無い。失敗「積み残しを残して次の工程に進み、扱いが曖昧になる」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: scope-analyst
+  - kind: agent
+    ref: req-elicitor
+  - kind: agent
+    ref: biz-analyst
+  - kind: agent
+    ref: fr-analyst
+  gap: 問合せに回答の要る時期（`needed_by`）と回答する側（`payload/tools/inquiries.py`）、設計の未決を問合せの候補に（`payload/tools/design_trace.py`）。確定の予定の日・条件が変わりうることの合意・関門で書面を添えることは 0 件（確定予定）
+  plan: 問合せに `confirm_by`（確定の予定の日）と `impact_on_terms`（変わりうる条件）。要件の承認で未決の残りを 1 枚にして承認の記録に添える（新規 269。既存 192）
+  check_plan: 'R9（案）: 承認の時に確定の予定の日が無い未決。測定: 予定の日を過ぎた未決の件数を進捗の報告に'
+  backlog:
+  - 192
+  - 269
+  reviewed_on: 2026-12-24
+- id: MT-PM-12
+  domain: PM
+  name: 検収（検査仕様書・検査期間・合否の書面・みなし合格）と受入の区別
+  kind: 方法
+  source:
+    ref: SRC-J32
+    also:
+    - SRC-J2
+    read: IPA「情報システム・モデル取引・契約書 第二版」第 26〜28 条の条文と解説（◎ 条文と該当の段落）、DS-120 第 3 編第 6 章 Step.6 p.301-302（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 甲（発注者）が乙と協議して検査仕様書（テスト項目・テストデータ・テスト方法・テスト期間）を作り、検査期間内に検査する。
+    verified_by: []
+  - id: b
+    text: 合格なら検査合格書、不合格なら「不合格となった具体的な理由を明示した書面」を出し、乙は期限内に無償で直す。
+    verified_by: []
+  - id: c
+    text: 期間内に書面で異議が無ければみなし合格。
+    verified_by: []
+  - id: d
+    text: 「検収と受入れは異なるもの」
+    verified_by: []
+  practice:
+    text: 納入（検収依頼書 兼 納品書）→ 検査仕様書で検査 → 合格書か、理由を書いた不合格の書面 → 修正と再検査。帳票 検収依頼書・検査仕様書・検査合格書（モデル契約の参考文書 9・10）。検査期間・点検期間は個別契約で決める「○日」で、値は無い。失敗「検収を儀式にして、職員が受入に十分に関わらない」「軽微な不具合を残したまま契約が終わり、直す時期が不明確」→ 不具合ごとに「いつまでに」「誰が」「どのように」の改修計画を契約の終了前に合意する（DS-120 p.301-302）
+    source:
+    - SRC-J32
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  gap: （`payload` で 検収・検査仕様書・検査合格 は 0 件。受入の段と出る条件は `test-planner.md` と点検表 `test-plan.yaml` の T.2.5・T.3.3 にある）
+  plan: 目録に検査仕様書と検収の記録（検査期間・合否・不合格の理由・残る不具合の改修計画）を足し、受入テスト計画とは別の文書にする。検査期間は PJ の値の欄（既存 220・225）
+  check_plan: 'AC1（案）: 検収の記録で、不合格の行に理由が無いか、残る不具合に改修計画（期限・担当・方法）が無い'
+  backlog:
+  - 220
+  - 225
+  reviewed_on: 2026-12-24
+- id: MT-PM-13
+  domain: PM
+  name: 多段階契約と再見積り（工程ごとの個別契約と、全体工程の管理）
+  kind: 方法
+  source:
+    ref: SRC-J32
+    read: モデル契約 第二版の解説（モデル契約の特徴・多段階契約・多段階契約モデルの汎用性・基本契約の委託料と納期の段）（◎ 該当の段落）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「多段階契約（工程ごとに個別契約を締結する。）と再見積り（曖昧さがある段階の見積りを、要件が明確になった段階で見積りなおす。）」。
+    verified_by: []
+  - id: b
+    text: 前工程の結果で後工程の見積の前提が変われば、工程の開始の時に見積り直す。
+    verified_by: []
+  - id: c
+    text: 「契約単位はもちろん全体工程（完成まで）管理をすることが必要」
+    verified_by: []
+  practice:
+    text: 要件定義（準委任で支援）→ 外部設計 → 内部設計〜結合 → テストと、工程ごとに契約の型（準委任・請負）と委託料を決め、次の工程の開始の時に再見積りする。値は無い。失敗「前工程と後工程の間に空白期間ができ、全体の工期が事実上短くなる」「能力の合うベンダを選べない」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: pm-planner
+  - kind: agent
+    ref: estimator
+  gap: （`payload` に 多段階契約・再見積り・契約の型 は 0 件。「多段階」は非機能要求グレードの展開方式の意味だけ。見積の前提の規模は `estimate.py` の `sizes` が数える）
+  plan: 見積の別紙に「どの工程の契約か・確定か概算か・次に見積り直す時点と前提」を持たせ、PM-09 の変動率を再見積りの入力にする。全体工程の日程は契約の単位をまたいで 1 本で持つ（新規 253 に入れる。既存 198）
+  check_plan: 'K10（案）: 概算のままの工程が、開始の関門で見積り直されていない'
+  backlog:
+  - 198
+  - 253
+  reviewed_on: 2026-12-24
+- id: MT-PM-14
+  domain: PM
+  name: 構成管理（合意した基準線と差異の管理・構成の記録）
+  kind: 方法
+  source:
+    ref: SRC-J12
+    also:
+    - SRC-J1
+    - SRC-J2
+    read: 共通フレーム 2013 第 3 部 1.2.3.4・5.5.1.1・5.6（◎ その段）、DS-100 第 3 編第 7 章 キ システム構成管理 p.79 と第 9 章の運用・保守の同じ項（◎）、DS-120 第 9 章 p.415-416（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「共同レビューで相互に合意したベースライン」に対する差異を管理する。
+    verified_by: []
+  - id: b
+    text: 構成（ハードウェア・ソフトウェア製品・アプリケーションプログラム・ネットワーク・外部サービス・施設・区域・公開ドメイン等）の管理手法を設計・開発、運用、保守の計画に書く。
+    verified_by: []
+  - id: c
+    text: 識別とトレーサビリティ（ISO 10007 の定義の引用）
+    verified_by: []
+  practice:
+    text: 運用では「アプリケーション構成管理情報の最新化」を定期の作業に入れる。「構成管理については運用を積み重ねる中で、ドキュメント間の不整合が発生しがち」→ 大規模ではライブラリアンを置く、用語辞書を作り更新の体制を保つ。値は無い
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: pm-planner
+  gap: PJ 計画書の運営に構成管理（管理する対象・置き場所・版の付け方。点検表 `pj-management.yaml` の M.8.1・M.8.2、原本 `plan.yaml` の `management.configuration`。見本は「フェーズゲートの版は req/vN のタグ」）。基準線と変更管理台帳を結ぶ所・インフラの構成（外部サービス・ドメイン）・記録と実物の突き合わせは無い
+  plan: フェーズ完了の記録に基準線（タグと成果物の版の一覧）を残し、変更管理台帳の行が基準線を指すようにする。管理する対象に DS-100 の 7 区分を点検表で持つ（新規 255 に入れる。既存 193）
+  check_plan: 'CM1（案）: 承認済みのフェーズに基準線の記録が無い。変更管理台帳の行が基準線を指していない'
+  backlog:
+  - 193
+  - 255
+  reviewed_on: 2026-12-24
+- id: MT-PM-15
+  domain: PM
+  name: 再委託の管理（制限・承認・同等の義務・履行の報告）
+  kind: 方法
+  source:
+    ref: SRC-J32
+    also:
+    - SRC-J1
+    read: モデル契約 第二版 第 7 条の条文と解説（◎）、DS-100 第 3 編第 6 章 ケ 再委託に関する事項 p.74・2) 再委託の審査 p.77（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 調達・契約に、再委託（再々委託を含む）の制限、認める条件、承認の手続、監査、再委託先の違反の責任を書く。
+    verified_by: []
+  - id: b
+    text: 承認では「再委託を行う合理的理由」「履行する能力」などを審査し、再委託先に受注者と同等の義務を負わせ、履行の状況を報告させる。
+    verified_by: []
+  - id: c
+    text: 個人情報の扱いの再委託は事前の承諾
+    verified_by: []
+  practice:
+    text: 事前承諾（A 案）かベンダの裁量で中止請求あり（B 案）かを選ぶ → 再委託の開始の「○日前」に名称・住所を書いた承諾の申請 → 「○日以内」に理由つきの拒否が無ければみなし承諾 → 同等の義務の契約。日数は空欄で、値は無い。失敗の型として出典が挙げるのは多重下請・丸投げ・再委託先のセキュリティ
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: stakeholder-analyst
+  gap: （`payload` に 再委託・委託先 は 0 件。体制は `stakeholders.yaml` と会議体一覧）
+  plan: 体制の表に組織の区分（元請・再委託先・再々委託先）、承認の記録、同等の義務の契約の有無、個人情報を扱うかを持たせる（新規 255 に入れる。既存 209）
+  check_plan: 'SB1（案）: 再委託先の行で承認の記録が無いか、個人情報を扱うのに事前承諾が無い'
+  backlog:
+  - 209
+  - 255
+  reviewed_on: 2026-12-24
+- id: MT-PM-16
+  domain: PM
+  name: 規模をファンクションポイントか SLOC で測り、業界の分布と比べる前提をそろえる
+  kind: 方法
+  source:
+    ref: SRC-J25
+    read: 白書 2018-2019 3.2.2「FP 規模」「SLOC 規模」p.22-23（◎）。JIS X 0135-1:2010 は ×
+    body: 読んだ
+  requires:
+  - id: a
+    text: 業界の分布（FP 生産性・FP 発生不具合密度など）と比べるには、規模を FP（調整前。
+    verified_by: []
+  - id: b
+    text: 計測の手法を明らかに）か SLOC（コメントと空行を除く。
+    verified_by: []
+  - id: c
+    text: 主な開発言語を明らかに）で測る。
+    verified_by: []
+  - id: d
+    text: 改良開発は母体を含めない
+    verified_by: []
+  practice:
+    text: 白書の分析は「計測手法が明確であること」を前提にし、手法の違う規模を混ぜない。値は白書の分布（6〜8 章。今回は読んでいない）。FP の数え方の本文（JIS）は有料で読んでいない
+    source:
+    - SRC-J25
+    values: []
+  applied_to:
+  - kind: agent
+    ref: estimator
+  gap: （`payload` に ファンクションポイント・IFPUG は 0 件。規模は画面・機能・帳票などを原本から数える `estimate.py` の `sizes`）
+  plan: 見積の前提に「規模の単位と測り方」を必須にし、白書の分布と比べる行は単位が FP か SLOC のときだけ出す。画面数で比べる行には「単位が違う」と書く。FP の計測を既定にするかは決めない（JIS の本文が未確認。D2 の範囲）（新規 253・268）
+  check_plan: 'FP1（案・情報）: 白書の値と比べた行で、規模の単位が FP・SLOC でない'
+  backlog:
+  - 253
+  - 268
+  reviewed_on: 2026-12-24
+- id: MT-RQ-01
+  domain: RQ
+  name: 要件定義の記載項目の網羅
+  kind: 方法
+  source:
+    ref: SRC-J13
+    also:
+    - SRC-J4
+    read: IPA「ユーザのための要件定義ガイド 第2版」（2019-12）表 3.2 と 7 章（◎ 汎用版の作者が全件突き合わせ済み。今回は目次と 4.2.3）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 成果物ごとの「主な記載項目」を埋める
+    verified_by: []
+  practice:
+    text: 確定の前に PJMO が自己点検（改革の内容との整合・法令に照らした網羅・会議体を経た確定と経緯・ユーザ部門と情報システム部門の合意）→ PMO レビュー。点検は有無と証跡で、数の基準は無い（工程レビュー ② 行 6・11・16・18）
+    source:
+    - SRC-J4
+    values: []
+  applied_to:
+  - kind: agent
+    ref: req-elicitor
+  - kind: agent
+    ref: biz-analyst
+  - kind: agent
+    ref: fr-analyst
+  gap: '`ipa-requirements-guide-2.yaml` をスライドが `GUIDE:` で網羅（`payload/tools/render_slides.py`）。運用要件・教育はワイルドカードの受け持ち'
+  plan: 済。担当（biz-analyst・fr-analyst・nfr-analyst・req-elicitor）から ID で引く（ワイルドカードは既存 199・200）
+  check_plan: 既存の網羅の検査（残り 0）
+  backlog:
+  - 199
+  - 200
+  reviewed_on: 2026-12-24
+- id: MT-RQ-02
+  domain: RQ
+  name: 非機能要求グレード 2018
+  kind: 方法
+  source:
+    ref: SRC-J14
+    also:
+    - SRC-J4
+    read: IPA 活用シート（汎用版の抜き出し。238 メトリクス全件一致の記録）
+    body: 未確認
+  requires:
+  - id: a
+    text: 大項目ごとにレベルを選び、重要項目を埋める
+    verified_by: []
+  practice:
+    text: 確定の前に、他システムとの整合・移行データ量の見積りと合意・運用保守の方針を点検（工程レビュー ② 行 7〜9）
+    source:
+    - SRC-J4
+    values: []
+  applied_to:
+  - kind: agent
+    ref: nfr-analyst
+  - kind: schema
+    ref: nonfunctional-requirements.yaml#items.grade.level
+  gap: '`grade: {id, level}`（`nfr-analyst.md`）・L1・`NFR:` の網羅（`render_slides.py`）'
+  plan: 済。ID で引くだけ
+  check_plan: 既存
+  reviewed_on: 2026-12-24
+- id: MT-RQ-03
+  domain: RQ
+  name: 要求の優先順位付け（6 つの基準・MoSCoW）
+  kind: 方法
+  source:
+    ref: SRC-J13
+    also:
+    - SRC-G6
+    read: 要件定義ガイド 4.2.3 p.153-154（◎）、DSDM「MoSCoW Prioritisation」（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「有効性・必要性・緊急性・費用・実現性・新たな問題」で優先度を付ける。
+    verified_by: []
+  - id: b
+    text: Must の工数は 60% 以下、Could を予備に、Won't は理由を残す
+    verified_by: []
+  practice:
+    text: 出典に無い（DS-120 Step2-2-B は目次だけ見た）
+    source:
+    - SRC-J2
+    values:
+    - value: Must の工数は全体の 60% 以下
+      from: 出典
+      ref: SRC-G6
+      nature: 枠組みの決まり
+  applied_to:
+  - kind: agent
+    ref: scope-analyst
+  - kind: tool
+    ref: spec_check.py#check_requirements
+  gap: Won't にあたる対象外の理由は R2（`payload/tools/spec_check.py`）。優先度の欄は 0 件
+  plan: 要望と機能要件に `priority`・`priority_basis`。見積で Must の工数比を出す。190 の範囲の変更の判断の材料にする（新規 254）
+  check_plan: 'R8（案）: 機能要件で優先度が空。測定: Must の工数比（60% 超で知らせる）'
+  backlog:
+  - 254
+  reviewed_on: 2026-12-24
+- id: MT-RQ-04
+  domain: RQ
+  name: よい要件の品質特性
+  kind: 方法
+  source:
+    ref: SRC-G3
+    also:
+    - SRC-J15
+    read: IEEE「29148-2018」IEEE SA の要約（× 本文未確認）
+    body: 未確認
+  requires:
+  - id: a
+    text: 要件ごとに品質の特性を満たす（特性の一覧は本文で未確認）
+    verified_by: []
+    partial:
+    - ref: A2
+      sample: tests/tools/test_spec_check.py::test_曖昧な言葉は警告
+      covers: 曖昧な言葉（曖昧でないという特性の一部）
+      missing: 品質の特性の一覧が本文で未確認。設計の文書は結ぶ予定（ME6 で状態は一部に留まる）なので、統括が決めれば verified_by へ移せる
+  practice:
+    text: 共同レビューの前に開発者だけで、共通ルール自体 → 成果物が共通ルールに沿うか → 他の領域の成果物との整合、の順にもれ・矛盾を確かめる（合意ガイド 概要編 3.1.3(3)）
+    source:
+    - SRC-J15
+    values: []
+  applied_to:
+  - kind: agent
+    ref: req-elicitor
+  - kind: agent
+    ref: biz-analyst
+  - kind: agent
+    ref: fr-analyst
+  - kind: agent
+    ref: req-reviewer
+  - kind: agent
+    ref: spec-challenger
+  - kind: tool
+    ref: spec_check.py#check_inquiry_candidates
+  - kind: tool
+    ref: spec_check.py#check_requirements
+  gap: A1（欠け）・A2（曖昧）・R4・R5（つながり）が当たる（`spec_check.py`）。単一（1 行 1 要件）の検査は未確認
+  plan: 本文を確かめるまで検査は足さない。A1・A2・R4・R5 を ID で結ぶだけ（新規 268 の本文の確かめに入れる）
+  check_plan: 既存の A1・A2・R4・R5（ME6 により状態は「一部」のまま）
+  backlog:
+  - 268
+  reviewed_on: 2026-12-24
+- id: MT-RQ-05
+  domain: RQ
+  name: 要件の文型（EARS）
+  kind: 方法
+  source:
+    ref: SRC-G5
+    also:
+    - SRC-J15
+    read: Mavin「EARS Official Guide」（◎ 著者の頁。原論文は未確認）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「While …, when …, the … shall …」の決まった順で書く
+    verified_by: []
+  practice:
+    text: 発注者が言い切り開発者が聞き切る → 共通ルールに沿って書く → 分かりにくければ補助図表（合意ガイド 1.1・3.1.3(2)）
+    source:
+    - SRC-J15
+    values: []
+  status: 当てない
+  reason: 当てない。客先が読む日本語の要件書に英語の型を持ち込むと読みにくく、欄で同じ情報を持っている。「1 要件のきっかけは 1 つ」は Gherkin の 1 When に既にある
+  gap: 文型でなく欄（入力・出力・ルール・例外）で同じ情報を持ち A1 が見る。受け入れは Gherkin
+  plan: 当てない。客先が読む日本語の要件書に英語の型を持ち込むと読みにくく、欄で同じ情報を持っている。「1 要件のきっかけは 1 つ」は Gherkin の 1 When に既にある
+  check_plan: —
+  reviewed_on: 2026-12-24
+- id: MT-RQ-06
+  domain: RQ
+  name: 合意の成熟度の 3 段と 4 つの作業（外部設計の合意形成）
+  kind: 方法
+  source:
+    ref: SRC-J15
+    read: IPA SEC「機能要件の合意形成ガイド 概要編」（2010）1.1・表 3.1-5・3.1.3（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 仕掛（範囲と概要を言い切る・聞き尽くす）・充実（詳細と成果物の間の整合）・完成（相互に確認。
+    verified_by: []
+  - id: b
+    text: 承認はこの後）の 3 段で、段ごとにレビューの対象の成果物と、完成（F）か部分（P）かを決める。
+    verified_by: []
+  - id: c
+    text: 各段で言い切る／聞き切る・図表に書く・もれと矛盾を見る・一緒にレビューの 4 つを回す
+    verified_by: []
+  practice:
+    text: 段ごとに聞く → 書く → 自分で点検 → 発注者と共同レビュー。帳票 共通ルール・工程成果物・補助図表。値は無い。「下流の手痛い手戻りは、上流での不十分な合意に起因」
+    source:
+    - SRC-J19
+    - SRC-J20
+    values: []
+  applied_to:
+  - kind: agent
+    ref: req-elicitor
+  - kind: agent
+    ref: biz-analyst
+  - kind: agent
+    ref: fr-analyst
+  gap: WBS に客先レビューと指摘の修正（`payload/tools/wbs_deps.py`）、客先に出す前の AI レビュー（`viewpoints.md`）、A1・A2・R4・R5。合意の段の考え方は 0 件（仕掛・合意成熟度）
+  plan: 要件定義・外部設計の客先レビューを 3 回に分け、回ごとの成果物と F／P を表 3.1-5 から引く。レビューの記録に段を持たせる（新規 269。既存 192 の前の段）
+  check_plan: '段ごとに表で決めた成果物が出ているかを検査。測定: 完成の段で出た指摘の件数（多ければ前の段が足りない）'
+  backlog:
+  - 192
+  - 269
+  reviewed_on: 2026-12-24
+- id: MT-DS-01
+  domain: DS
+  name: C4 の図の段と図の点検表
+  kind: 方法
+  source:
+    ref: SRC-G8
+    also:
+    - SRC-J2
+    read: Simon Brown「The C4 model」Diagrams・Review checklist（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 図を段で描き分け、凡例・要素の名前と種類と技術・「Does every arrow have a label」を点検する
+    verified_by: []
+  practice:
+    text: 基本設計書の全体編の先頭に「システム全体図」、次にデータの流れと機能構成、機能分割。図の点検の値は無い（DS-120 表 7-5 p.322-323）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: system-architect
+  - kind: agent
+    ref: design-reviewer
+  - kind: agent
+    ref: doc-visualizer
+  gap: 方式の原本は C4 のコンテナを表で持つ（`design-docs/references/schemas.md`）。流れのラベルは担当の文だけ（`system-architect.md`）で、方式の図の流れを見る検査は無い（`spec_check.py` は業務フローだけ）
+  plan: 方式の全体図と構成図に、機械で見られる 4 項目（凡例・名前と種類・矢印のラベル・技術）の検査。残りは design-reviewer の観点「図と詳細」に ID で（新規 257）
+  check_plan: 'F3（案）: ラベルの無い流れ・種類の無い要素・コンテナの表に当たらない要素が 0 件'
+  backlog:
+  - 257
+  reviewed_on: 2026-12-24
+- id: MT-DS-02
+  domain: DS
+  name: ADR の形（状態と置き換え）
+  kind: 方法
+  source:
+    ref: SRC-G9
+    also:
+    - SRC-J2
+    read: Nygard「Documenting Architecture Decisions」2011（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 1 件 1 記録で Context・Decision・Status・Consequences。
+    verified_by: []
+  - id: b
+    text: 番号は使い回さない。
+    verified_by: []
+  - id: c
+    text: 覆した決定は「superseded」と後継を指す。
+    verified_by: []
+  - id: d
+    text: 結果は悪い面も
+    verified_by: []
+  practice:
+    text: 記録の形は出典に無い。DS-120 のチェックリスト 6「事業者任せではなく自分で理解して判断しているか」（p.30）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: system-architect
+  gap: ADR は context・options・decision・consequences を持つ（`schemas.md`）が、**状態と後継の欄が無く**、中身の空きの検査も無い（`spec_check.py` は ID の形だけ）
+  plan: ADR に `status`・`superseded_by`、値は `lists.yaml`（L1 が効く）。system-architect に ID で（新規 257。ADR と DC の対応は既存 205）
+  check_plan: 'D26（案）: ADR の context・decision・consequences・status の空き、後継の先が無い、設計の承認に「提案」の ADR が残る'
+  backlog:
+  - 205
+  - 257
+  reviewed_on: 2026-12-24
+- id: MT-DS-03
+  domain: DS
+  name: arc42 の 12 節による方式書の網羅
+  kind: 方法
+  source:
+    ref: SRC-G10
+    also:
+    - SRC-J2
+    read: arc42 テンプレートの目次（△ 目次と 1 行の説明だけ）
+    body: 一部
+  requires:
+  - id: a
+    text: 方式の文書に 12 節。
+    verified_by: []
+  - id: b
+    text: とくに実行時の見方・品質の要求・リスクと技術的な負債
+    verified_by: []
+  practice:
+    text: 基本設計書を全体編 → 機能編 → データ編で組み、チェックリスト 3「構成、内容は確認したか」。構成は「メンテナンス性を考慮」（DS-120 p.30・322）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: system-architect
+  - kind: agent
+    ref: module-designer
+  gap: 方式設計書 DOC-D01 に実行時の見方・品質のシナリオ・技術的な負債の章が無い。方式の点検表は無い
+  plan: 点検表 `templates/checklists/architecture.yaml` を arc42 を出典に作り、DOC-D01・DOC-I02・用語集・リスク管理表の置き場所を対応させる（新規 257。212 と同じ PR でよい）
+  check_plan: 'D27（案）: 方式の記載事項の空きが 0 件（I1・Z1 と同じ扱い）'
+  backlog:
+  - 257
+  reviewed_on: 2026-12-24
+- id: MT-DS-04
+  domain: DS
+  name: ATAM の品質特性のシナリオ・感度点・トレードオフ点
+  kind: 方法
+  source:
+    ref: SRC-G11
+    also:
+    - SRC-J27
+    read: SEI CMU/SEI-2000-TR-004 4 章・6 章・7 章（◎ 該当の章）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 品質特性をシナリオ（刺激と応答）まで落とし、優先の高いシナリオごとにリスク・感度点・トレードオフ点を記録する
+    verified_by: []
+  practice:
+    text: 実務の手引きに無い（DS-120・高信頼化の目次の範囲）
+    source:
+    - SRC-J2
+    - SRC-J27
+    values: []
+  applied_to:
+  - kind: agent
+    ref: system-architect
+  - kind: agent
+    ref: design-reviewer
+  gap: 非機能は目標値、ADR は選択肢と結果。シナリオ・感度点の欄は 0 件
+  plan: 方式の原本に `quality_scenarios`（NF の ID・刺激・応答と測り方・効く ADR・感度点・トレードオフ点）。評価の会議（ATAM の全手順）は当てない（発注元を交えた数日の会議が前提で、受託の設計の段に合わない）（既存 212 にこの方法で当てる）
+  check_plan: 'D28（案）: 重要項目の NF にシナリオが無い・応答に数値か測り方が無い'
+  backlog:
+  - 212
+  reviewed_on: 2026-12-24
+- id: MT-DS-05
+  domain: DS
+  name: IDEF1X のキーの規則と正規形
+  kind: 方法
+  source:
+    ref: SRC-G12
+    also:
+    - SRC-J2
+    read: NIST FIPS PUB 184（1993）2.43・3.4・3.8 p.22・33・45（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 繰り返しを持たない・キーは最小・非キーは主キー全体に従属・非キーどうしに従属が無い
+    verified_by: []
+    partial:
+    - ref: D13
+      sample: tests/tools/test_data_std.py::test_D13_繰り返しの列とマスタの属性の写し
+      covers: 番号だけ違う繰り返しの列と、外部キーで引けるマスタの属性の写し
+      missing: キーの最小性・部分従属（第 2 正規形）・写し以外の非キー間の従属
+  practice:
+    text: データ編をデータモデル → データ一覧・定義（「全てのデータ項目（コード含む）の意味定義」）→ CRUD の順に（DS-120 表 7-5 p.323）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: data-architect
+  - kind: tool
+    ref: data_std.py#check
+  gap: 第 3 正規形を担当が書き（`data-architect.md`）、D13 が繰り返しとマスタの写し、D14 が主キーと外部キーを見る（`payload/tools/data_std.py`）。第 2 正規形（部分従属）は機械で見ていない
+  plan: D13 を主キーの一部の外部キーにも広げる。方法の ID を `templates/standards/data.yaml` の正規化の節に（新規 258）
+  check_plan: D13.部分（案）。わざと作った見本（明細に受注日）で出ることを単体テストで
+  backlog:
+  - 258
+  reviewed_on: 2026-12-24
+- id: MT-DS-06
+  domain: DS
+  name: OpenAPI 3.1 への適合
+  kind: 方法
+  source:
+    ref: SRC-G13
+    also:
+    - SRC-J2
+    read: OpenAPI Initiative「OAS v3.1.0」4.8・4.9（◎ 該当の節）
+    body: 読んだ
+  requires:
+  - id: a
+    text: '`openapi` の欄に版、`operationId` は一意、拡張は `x-`'
+    verified_by: []
+  practice:
+    text: 機能編の「各機能別処理内容」でオンライン・バッチ・「共通機能（API 等）」を分けて書く（DS-120 表 7-5）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: interface-designer
+  gap: 担当と形は 3.1（`interface-designer.md`・`schemas.md`）だが**空の見本は 3.0.3**（`payload/tools/blank_templates.py`）。仕様への適合の検査は無い
+  plan: 見本を 3.1.0 にそろえる。必須の欄・`$ref` の先・`x-id` の一意を見る検査（新規 258）
+  check_plan: 'D29（案）: 版が 3.1 でない・`$ref` の先が無い・`x-id` の重なりが 0 件'
+  backlog:
+  - 258
+  reviewed_on: 2026-12-24
+- id: MT-DS-07
+  domain: DS
+  name: エラーの応答の形（RFC 9457）
+  kind: 方法
+  source:
+    ref: SRC-G14
+    read: IETF RFC 9457（2023-07）3 章（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: エラーの本文を `application/problem+json` の 1 つの形（type・status・title・detail・instance）に
+    verified_by: []
+  practice:
+    text: 実務の手引きに無い
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: interface-designer
+  gap: （9457・7807・problem で 0 件）。試しの案件は方式で選んでいるが汎用版の既定ではない
+  plan: 共通部品の定義（`defs/common-parts-design.md` の「エラーの形」）に当てる。`components` に共通の応答を置き各操作が `$ref` で引く見本（新規 258）
+  check_plan: 'D29 に含める: 4xx・5xx が共通の応答を引かない操作が 0 件'
+  backlog:
+  - 258
+  reviewed_on: 2026-12-24
+- id: MT-DS-08
+  domain: DS
+  name: HTTP のメソッドの安全と冪等
+  kind: 方法
+  source:
+    ref: SRC-G15
+    also:
+    - SRC-J2
+    read: IETF RFC 9110 9.2.1・9.2.2（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: GET・HEAD は状態を変えない。
+    verified_by: []
+  - id: b
+    text: PUT・DELETE は冪等。
+    verified_by: []
+  - id: c
+    text: POST の再送は別の手立てで二重を防ぐ
+    verified_by: []
+  practice:
+    text: DS-120 のチェックリスト 8「他システム連携の内容に細心の注意を払ったか」（中身の頁は未読）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: interface-designer
+  - kind: agent
+    ref: function-designer
+  gap: 二重登録の防止と再送の冪等はデータの保護に（`schemas.md`）。GET の操作が C・U・D の機能に当たっていないかの検査は無い
+  plan: API のメソッドと `x-fn` の CRUD を突き合わせる。POST の登録に DP の ID を引く欄（新規 258）
+  check_plan: 'D30（案）: 安全のメソッドで書く操作が 0 件・POST の登録で保護の無い件数'
+  backlog:
+  - 258
+  reviewed_on: 2026-12-24
+- id: MT-DS-09
+  domain: DS
+  name: 機能要件の合意形成の画面・バッチの成果物とコツ
+  kind: 方法
+  source:
+    ref: SRC-J15
+    also:
+    - SRC-J16
+    - SRC-J17
+    read: IPA SEC「機能要件の合意形成ガイド ver.1.0」概要編・画面編・バッチ編（2010）（△ コツの一覧の頁だけ）
+    body: 一部
+  requires:
+  - id: a
+    text: 画面は 6 成果物（画面一覧・遷移・レイアウト・入出力項目一覧・アクション明細・遷移とレイアウトの共通ルール）、バッチは 3 成果物（処理一覧・処理フロー・処理定義）で、3 段で合意する
+    verified_by: []
+  practice:
+    text: 画面一覧で抜けと重なりを先に（03R201）。レビューは遷移全体を見てから詳細（03R104）、影響の大きいものを先に（03R107）、例外条件は表で網羅（03R108）、継続検討の箇所と完了の時期をレビューで確かめる（03R105）、操作性は発注者が操作できる画面で（03R202）。値は無い
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: function-designer
+  - kind: agent
+    ref: ux-designer
+  - kind: agent
+    ref: design-reviewer
+  gap: 画面（SC-NN）とバッチ（BT-NN）の原本（`design-docs/references/schemas.md`）、遷移先の検査 V1（`spec_check.py`）。合意の段・継続検討の完了の時期・バッチ処理フローは無い
+  plan: 画面とバッチの行に「合意の段」、継続検討に「完了の予定日」（ux-designer・function-designer）。観点に 03R104・03R107・03R108（新規 269。フローの図は DS-10）
+  check_plan: 'V5（案）: 継続検討で予定日の無い項目・基本設計の締めに「完成」でない画面。V6（案）: 入口以外でどこからも来ない画面が 0 件'
+  backlog:
+  - 269
+  reviewed_on: 2026-12-24
+- id: MT-DS-10
+  domain: DS
+  name: 基本設計書の構成例と設計・開発時のチェックリスト 17 項
+  kind: 方法
+  source:
+    ref: SRC-J2
+    read: DS-120 第 3 編 第 1 章 Point.2 p.30・第 7 章 表 7-5 p.322-323・表 7-6 p.324（◎ その頁だけ）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 全体編（全体図・データの流れと機能構成・機能分割）・機能編（一覧・画面帳票フロー〔バッチはジョブフロー〕・機能別処理内容）・データ編（モデル・定義・CRUD）で組む。
+    verified_by: []
+  - id: b
+    text: チェックリスト 17 項（事前準備 3・設計開発 5・テスト 5・移行とリハーサル 3・計画書 1）で確かめる
+    verified_by: []
+  practice:
+    text: 設計は SPI・CPI・信頼度成長曲線で「適切なレビューが安定的に行えているか」を定点観測。定例は「説明をただ聞くだけになりがち」なので管理の要点で引き出す。閾値は無い。失敗「事業者の活動がブラックボックスになる」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: system-architect
+  - kind: agent
+    ref: design-reviewer
+  gap: 一覧と CRUD は原本にある（`schemas.md`、`payload/tools/data_model.py`）。ジョブフロー・EVM・信頼度成長は 0 件、17 項の点検表は無い
+  plan: 17 項を点検表に `meta.source` つきで置き、項目ごとに当たる成果物と検査を書く。ジョブフローを図の種類（`payload/tools/design_figs.py`）に足す（新規 257 に入れる。EVM は PM-03）
+  check_plan: '17 項のうち成果物か検査が書いてある項の数（17/17）。D32（案）: ジョブフローの図に載らないバッチが 0 件'
+  backlog:
+  - 257
+  reviewed_on: 2026-12-24
+- id: MT-DS-11
+  domain: DS
+  name: 設計レビューの定量管理（指摘件数・未対応数・指摘密度）
+  kind: 方法
+  source:
+    ref: SRC-J21
+    also:
+    - SRC-J27
+    read: IPA SEC「IT プロジェクトの見える化 中流工程編」（2008）第 4 章・測定分析データ一覧表 p.141-142（◎）、高信頼化 p.34（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 測定の目的 → 導出尺度 → ベース尺度で一覧表にする。
+    verified_by: []
+  - id: b
+    text: 「未対応数＝指摘件数累計−指摘対応数累計」が残っていないか確かめる。
+    verified_by: []
+  - id: c
+    text: 「レビュー指摘密度＝レビュー指摘件数÷生産物量」
+    verified_by: []
+  practice:
+    text: PM・PMO が見る。値は式だけ。詳細設計の進捗が計画より早いのも「設計すべき機能を見落としている可能性」。失敗「遅れを設計の加速で取り戻し詳細設計が不十分に」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: design-reviewer
+  gap: 客先の指摘表の 6 つの状態（`payload/tools/review_sheet.py`）、残りと工数の集計（`payload/tools/review_summary.py`）、5 日の確認（`review_sheet.py`）。量で割る密度は 0 件
+  plan: 集計に成果物の量（原本の行数）と密度・未対応数の推移の列。外れの幅は PJ の実績から（既存 207。RV-02 と同じ PR）
+  check_plan: 集計に密度と推移の列がある。PJ の中央値から外れた成果物の一覧が出る
+  backlog:
+  - 207
+  reviewed_on: 2026-12-24
+- id: MT-IM-01
+  domain: IM
+  name: 言語の公式のスタイルガイドと、整形・リンタで強制
+  kind: 方法
+  source:
+    ref: SRC-G16
+    also:
+    - SRC-J8
+    read: PEP 8（Introduction・A Foolish Consistency）（◎ 該当の節）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「consistency within a project is more important」。
+    verified_by: []
+  - id: b
+    text: 案件で 1 つの規約を決める
+    verified_by: []
+  practice:
+    text: DS-930 の AI 生成コードのレビュー必須項目 4「コーディング規約への準拠、適切な命名・コメント」（p.78）。道具の名は無い
+    source:
+    - SRC-J8
+    values: []
+  applied_to:
+  - kind: agent
+    ref: implementer
+  - kind: agent
+    ref: review-quality
+  - kind: agent
+    ref: env-engineer
+  gap: '`payload/.claude/rules/coding.md` に規約の指定が無く、整形・リンタの設定は 0 件'
+  plan: 技術スタックの言語の行に「規約・整形・リンタ」の欄を足し確定で必須に。env-engineer が環境と CI に入れる（既存 215・134 にこの方法で当てる）
+  check_plan: 'D31（案）: 言語の行の 3 欄の空き。案件の CI のリンタの job（215）'
+  backlog:
+  - 134
+  - 215
+  reviewed_on: 2026-12-24
+- id: MT-IM-02
+  domain: IM
+  name: コードレビューで見ることと承認の基準
+  kind: 方法
+  source:
+    ref: SRC-G17
+    also:
+    - SRC-J8
+    - SRC-J27
+    read: Google「Engineering Practices」What to look for・The Standard of Code Review（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 設計・機能・複雑さ・テスト・名前・コメント・スタイル・文書。
+    verified_by: []
+  - id: b
+    text: 「review every line」。
+    verified_by: []
+  - id: c
+    text: 承認は「definitely improves the overall code health」、磨きは「Nit:」
+    verified_by: []
+  practice:
+    text: レビューを公式さで 8 つに分け、目的（欠陥の発見か知識の共有か）で選ぶ（高信頼化 3.2.2）。密度＝指摘件数÷生産物量（式だけ）。AI のコードは「存在しないAPI・ライブラリの使用、例外の握りつぶし、テストを通すための仕様の改変」が生じやすいので必ず見る（DS-930 p.78）
+    source:
+    - SRC-J27
+    - SRC-J8
+    values: []
+  applied_to:
+  - kind: agent
+    ref: review-spec
+  - kind: agent
+    ref: review-quality
+  gap: 3 観点の採点（`review/references/viewpoints.md`）。保守性は依存の向き・名前・重複だけ。複雑さ・テストの作り・コメントと、磨きの区分は無い
+  plan: review-quality の観点を Google の項目から ID つきで書き直し、重さに「磨き（通す）」を足す（新規 259。抜き取りの範囲は既存 218）
+  check_plan: hooks H7 に「scores のキーが観点の定義と 1 対 1」を足す。磨きの割合を数える
+  backlog:
+  - 218
+  - 259
+  reviewed_on: 2026-12-24
+- id: MT-IM-03
+  domain: IM
+  name: ウェブの脆弱性 11 種類とチェックリスト
+  kind: 方法
+  source:
+    ref: SRC-J33
+    read: IPA「安全なウェブサイトの作り方 改訂第 7 版」目次・1 章の見出し・巻末の位置（△）
+    body: 一部
+  requires:
+  - id: a
+    text: 11 種類ごとに根本的な解決策と保険的な対策を実装し、巻末のチェックリストで確かめる
+    verified_by: []
+  practice:
+    text: 実装の後、巻末のチェックリストの全項目に「対応済」「未対策」「対応不要」を付ける（安全なウェブサイトの作り方 p.108）
+    source:
+    - SRC-J33
+    values: []
+  applied_to:
+  - kind: agent
+    ref: implementer
+  - kind: agent
+    ref: review-security
+  gap: セキュリティの観点は入力の検査・権限・秘密・ログの 4 つ（`viewpoints.md`）。インジェクション・CSRF は 0 件
+  plan: 点検表 `templates/checklists/web-security.yaml`（項目の名前と出典の頁だけ。説明の文は写さない）。review-security と implementer が ID で引く（新規 260。既存 209・211 とつなぐ）
+  check_plan: 'SC3（案）: review-security の findings に点検表の ID が無い。PR に未確認の項目の件数'
+  backlog:
+  - 209
+  - 211
+  - 260
+  reviewed_on: 2026-12-24
+- id: MT-IM-04
+  domain: IM
+  name: インスペクションの 7 つの手順（終了・中断の条件と統計の記録）
+  kind: 方法
+  source:
+    ref: SRC-J27
+    read: 高信頼化 第 1 部 3.2.2・図 3-6 p.35-44（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 対象を選ぶ（影響の大きいもの）→ 計画（「終了条件や中断条件を定義」）→ キックオフ → 個人チェック → ロギングミーティング → 修正の確認（「新たな欠陥の混入には注意」）→ 「欠陥と作業時間に関する統計情報を記録」
+    verified_by: []
+  practice:
+    text: 進行役が計画し、ロギングミーティングで指摘を集める。値は無い。失敗「字句や形式の指摘に偏る」→ 後で除きにくい欠陥と要求への不適合を先に
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: design-reviewer
+  - kind: agent
+    ref: review-quality
+  gap: 独立のレビューの終了の条件（`payload/.claude/skills/review/SKILL.md`）。中断の条件（0 件）・直した所の周りを見る手順・社内レビューの欠陥と時間の記録は無い
+  plan: review の Skill に中断の条件（入力が未承認・前の検査が不合格なら始めない）と、直した版で「直した所の周り」を見る観点。社内レビューの記録を客先の指摘表と同じ形で（既存 218・207）
+  check_plan: '社内レビューの記録で指摘数と時間の空きが 0。測定: 再レビューで前の回に無かった箇所の指摘の数'
+  backlog:
+  - 207
+  - 218
+  reviewed_on: 2026-12-24
+- id: MT-IM-05
+  domain: IM
+  name: AI 生成コードのレビュー必須項目と AI 駆動開発の定量把握
+  kind: 方法
+  source:
+    ref: SRC-J8
+    read: デジタル庁「DS-930 AI駆動開発実践ガイドブック」1.0（2026-12-17）1.6.4・2.3.7・2.4（◎ その頁）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 9 観点（機能正確性・セキュリティ〔SAST も〕・性能〔N+1・メモリリーク〕・可読性・依存〔ライセンス・脆弱性〕・データ構造と移行・ハードコーディング・LLM の組込み・運用性）。
+    verified_by: []
+  - id: b
+    text: リードタイム・レビュー工数・手戻り・流出不具合・AI の利用費用を継続して取る。
+    verified_by: []
+  - id: c
+    text: ブランチ保護・SAST・シークレットと依存のスキャン・カバレッジ・SBOM の自動生成
+    verified_by: []
+  practice:
+    text: 開始前チェックリスト → 工程ごとの活用 → 必須項目 → リリース前チェックリスト（チェックリスト A〜E）。PM が開始前に行う。「生成に要した時間又は生成件数のみで効果を判定しない」。記録は CI で自動で。「人間による確認作業に要する時間」は品質保証が人の負担になっていないかの指標
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: review-security
+  - kind: agent
+    ref: review-quality
+  - kind: agent
+    ref: release-engineer
+  gap: コードのレビューの観点（`viewpoints.md`）に N+1・ライセンス・ハードコーディングは 0 件。案件の CI にスキャンと SBOM は 0 件（`payload/.github/workflows/` で SAST・gitleaks・semgrep・SBOM・pip-audit・trivy・codeql）。人の確認の時間の記録は未確認
+  plan: 9 観点を出典つきで観点の表に（新規 259 に入れる。既存 218）。スキャンと SBOM は案件の CI の雛形（新規 266。既存 216・217）。5 指標は PJ の管理の台帳に（既存 213）
+  check_plan: 観点の表に 9 観点が各 1 行以上（9/9）。5 指標が週ごとに出る。案件の CI にスキャンの job がある
+  backlog:
+  - 213
+  - 216
+  - 217
+  - 218
+  - 259
+  - 266
+  reviewed_on: 2026-12-24
+- id: MT-TS-01
+  domain: TS
+  name: テスト計画書の記載事項
+  kind: 方法
+  source:
+    ref: SRC-G25
+    also:
+    - SRC-J2
+    read: JSTQB「Foundation Level シラバス」2023V4.0.J02 5.1.1 p.49（◎）。29119-3 は ×
+    body: 読んだ
+  requires:
+  - id: a
+    text: リスクレジスター・テストレベル・タイプ・技法・開始と終了の基準・独立性・メトリクス・データ・環境・体制・日程
+    verified_by: []
+    partial:
+    - ref: Z1
+      sample: tests/tools/test_plan_docs.py::test_記載事項の空きは警告_要件の承認ではエラー
+      covers: 開始と終了の基準（見本は出る条件の空き）。点検表は段・データ・環境・担当・日程も持つ
+      missing: リスクレジスター・タイプ・技法・独立性・メトリクス。レベル・データ・環境・日程の空きで Z1 を assert する見本
+  practice:
+    text: 全体テスト計画で想定リスクと重視する要件から方針を決め、工程別に下ろす。データを誰が作るか・連携テストの環境と時期を決める。改修は利用者・運用者・ヘルプデスクに聞く。失敗「期間と資源の不足」（DS-120 p.336-342）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  - kind: checklist
+    ref: test-plan.yaml#T.2.1
+  - kind: checklist
+    ref: test-plan.yaml#T.3.1
+  - kind: checklist
+    ref: test-plan.yaml#T.3.2
+  - kind: checklist
+    ref: test-plan.yaml#T.4.1
+  - kind: checklist
+    ref: test-plan.yaml#T.4.2
+  - kind: checklist
+    ref: test-plan.yaml#T.8.1
+  - kind: tool
+    ref: plan_docs.py#check
+  gap: 記載事項 10 章 27 項目と Z1（`payload/templates/checklists/test-plan.yaml`）。プロダクトリスク・段ごとの技法・独立性・メトリクスは 0 件。README は「未照合」（`checklists/README.md`）
+  plan: 4 項目を足し各項目に出典の ID。README の出典を「JSTQB FL 5.1.1 と照合」に（新規 263）
+  check_plan: Z1 が新しい項目の空きを見る。テスト「点検表の全項目に出典がある」
+  backlog:
+  - 263
+  reviewed_on: 2026-12-24
+- id: MT-TS-02
+  domain: TS
+  name: 段ごとの開始・終了の基準と、徹底度での判定
+  kind: 方法
+  source:
+    ref: SRC-G25
+    also:
+    - SRC-J2
+    - SRC-J30
+    read: 5.1.3 p.50（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 基準は段ごと。
+    verified_by:
+    - kind: check
+      ref: Z1
+      sample: tests/tools/test_plan_docs.py::test_記載事項の空きは警告_要件の承認ではエラー
+  - id: b
+    text: 終了はカバレッジ・未解決の欠陥・欠陥の密度などで。
+    verified_by: []
+    partial:
+    - ref: Z4
+      sample: tests/tools/test_plan_docs.py::test_障害の割合は結合と総合の段ごとに百分率の上限を置く
+      covers: 結合・総合の障害の割合と密度の上限（合格率も Z4 が見る）
+      missing: カバレッジの基準・出る条件が数かどうか・単体と受入の段
+  - id: c
+    text: 満たさずに終えるときはリスクを受け入れた記録
+    verified_by: []
+  practice:
+    text: 完了基準を先に決め関係者と合意。移行判定は「計画した全てのテストケースを消化し…障害…が除去」（残るなら対処方針）。数の閾値は無い。失敗「判定の直前に重要度を『軽』にする交渉」→ 否認条件を先に並べる（DS-120 p.370-371、再構築ガイド 3.6）
+    source:
+    - SRC-J2
+    - SRC-J30
+    values: []
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  - kind: checklist
+    ref: test-plan.yaml#T.3.1
+  - kind: checklist
+    ref: test-plan.yaml#T.3.2
+  - kind: checklist
+    ref: test-plan.yaml#T.7.2
+  - kind: checklist
+    ref: test-plan.yaml#T.7.3
+  - kind: tool
+    ref: plan_docs.py#check
+  - kind: tool
+    ref: plan_docs.py#check_quality
+  - kind: schema
+    ref: test-plan.yaml#levels.entry
+  - kind: schema
+    ref: test-plan.yaml#levels.exit
+  gap: 段ごとの entry・exit・gate と Z1・Z4（`payload/tools/plan_docs.py`）。出る条件が数か、実績と比べて閉じる記録、リスクの受け入れの記録は無い
+  plan: 出る条件に数か承認者が無いと警告。段の完了の記録は 219 の報告書で、満たさない条件に「受け入れた人・日」を必須（既存 219 にこの方法で当てる）
+  check_plan: Z4.出る条件（案）。報告書の生成器が exit の各条件を 1 行ずつ出し、空きで落とす
+  backlog:
+  - 219
+  reviewed_on: 2026-12-24
+- id: MT-TS-03
+  domain: TS
+  name: 同値分割・境界値・決定表・状態遷移とカバレッジ
+  kind: 方法
+  source:
+    ref: SRC-G25
+    also:
+    - SRC-J2
+    read: 4.1・4.2.1-4.2.4 p.39-42（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 区分ごとに 1、境界ごとに 2 値、決定表は規則ごと、状態遷移は有効と無効。
+    verified_by: []
+    partial:
+    - ref: U1
+      sample: tests/tools/test_spec_check.py::test_単体テスト仕様の網羅
+      covers: 決定表は規則ごと（見本は規則 R2 の欠け）
+      missing: 区分ごと 1（数えない）・境界ごと 2 値（min と max があっても要る数は 2）・状態遷移は数えるが崩した見本が無い
+  - id: b
+    text: カバレッジの率で十分さを測る
+    verified_by: []
+  practice:
+    text: 結合テストは正常・異常・特殊（例外・縮退）まで設計し、全組合せでなく見落としを防ぐケースにする。「多くのバグは…エラー・異常系の周辺に偏在」。総合は月次・年次・稀なデータを含む。技法ごとの数の目安は無い（DS-120 p.353・356）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: function-designer
+  - kind: agent
+    ref: spec-challenger
+  - kind: agent
+    ref: test-designer
+  - kind: tool
+    ref: spec_check.py#required_patterns
+  - kind: tool
+    ref: spec_check.py#check_unit_spec
+  gap: 決定表と状態遷移は当たっている（U1。`spec_check.py`）。境界値は min と max の両方があっても 2 件で通る（`spec_check.py`）。同値分割は数えない。率は出していない
+  plan: 境界値を「min と max それぞれに 2」に、大小の比べの閾値にも 2。入力に `partitions` を任意で。test_trace に技法ごとの率（新規 264）
+  check_plan: 'U1 の要る数のテストに「両方 → 4」。TC7（案）: 設計の承認で率が 100% でない技法に理由が無い'
+  backlog:
+  - 264
+  reviewed_on: 2026-12-24
+- id: MT-TS-04
+  domain: TS
+  name: リスクベースドテスト
+  kind: 方法
+  source:
+    ref: SRC-G25
+    also:
+    - SRC-J2
+    read: 5.2 p.52-54・5.1.5 p.51（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: プロダクトリスクを可能性と影響でレベル付けし、範囲・技法・順・工数を決める
+    verified_by: []
+  practice:
+    text: 改修は聞き取りでリスクを特定。延ばせない案件はユースケースで濃淡を付け、付け方を計画書に書いて事前に合意。失敗「事業者に丸投げ」（DS-120 p.340）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  - kind: agent
+    ref: test-designer
+  gap: '`test-plan.yaml` に「リスク」0 件。リスク管理表は PJ のリスクで、テストとつながらない'
+  plan: 全体テスト計画に `product_risks`。レベル高の部品は技法 2 つ以上、結合テストのシナリオに `priority`（新規 263）
+  check_plan: 'Z6（案）: レベル高の部品で技法が 1 つ・シナリオが無い'
+  backlog:
+  - 263
+  reviewed_on: 2026-12-24
+- id: MT-TS-05
+  domain: TS
+  name: 進捗・完了のレポートと、密度のゾーンでの判定
+  kind: 方法
+  source:
+    ref: SRC-G25
+    also:
+    - SRC-J26
+    - SRC-J19
+    - SRC-J23
+    read: 5.3.1-5.3.2 p.55-56（◎）、IPA/SEC「ソフトウェア開発データが語るメッセージ 2015」p.5-7（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 完了レポートは計画の目的と終了基準に照らした評価・未解決のリスク・直さない欠陥・教訓。
+    verified_by: []
+  - id: b
+    text: テスト密度 × 検出不具合密度を中央値で 4 区分に分けて判定
+    verified_by: []
+  practice:
+    text: 測る項目を決め、管理帳票・ツール・期間・責任者を決めて測る。今の報告書から測れる数を先に洗う。帳票 測定項目リスト（日ごとの完了・残・合否・1 人あたりの消化）。失敗「測る負荷」→ どこまで測るかを状況で決める（見える化 下流編 3.4・付録 4・5）
+    source:
+    - SRC-J19
+    values:
+    - value: ゾーンの基準（テスト密度 × 不良密度の中央値）
+      from: 出典
+      ref: SRC-J26
+      nature: 業界の中央値
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  - kind: agent
+    ref: evidence-reporter
+  gap: 記載事項が報告書を求めるだけ（`test-plan.yaml`）、目録に報告書が無い
+  plan: '219 の報告書を FL 5.3.2 の項目で作り、TS-02 の判定・TS-03 の率・TS-04 の残りとゾーン（基準値は SEC の中央値で `status: 仮`）を載せる（既存 219・206 にこの方法で当てる）'
+  check_plan: '生成器のテスト: exit の全条件に行がある・ゾーンの根拠と出典が出る・手で書いた数が無い'
+  backlog:
+  - 206
+  - 219
+  reviewed_on: 2026-12-24
+- id: MT-TS-06
+  domain: TS
+  name: 欠陥マネジメントと欠陥レポートの項目
+  kind: 方法
+  source:
+    ref: SRC-G25
+    also:
+    - SRC-J2
+    read: 5.5 p.57-58（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 発見から終結までの流れと分類の規則。
+    verified_by: []
+  - id: b
+    text: レポートは ID・テストの文脈・再現の手順・期待と実際・重要度・優先度・状態。
+    verified_by: []
+  - id: c
+    text: 偽陽性・変更要求もある
+    verified_by: []
+  practice:
+    text: 障害は一回きりの報告書でなく継続管理の一覧表（発生日・件名・内容・対処・原因〈真因〉・状況）。失敗「一度クローズした障害の再発」（DS-120 p.351 図 7-17）。真因と横展開は TS-11
+    source:
+    - SRC-J2
+    values: []
+  gap: 計画に起票の場所・流れ・重要度（`test-plan.yaml`）。台帳は未着手（86）
+  plan: 86 の障害管理表の列を FL 5.5 と突き合わせて足す。「変更要求だった」は 193 へ（既存 86・204 にこの方法で当てる）
+  check_plan: 204 の台帳の形の検査で必須の列。テストケースの ID の実在を参照の検査で
+  backlog:
+  - 86
+  - 204
+  reviewed_on: 2026-12-24
+- id: MT-TS-07
+  domain: TS
+  name: 受け入れ基準と ATDD
+  kind: 方法
+  source:
+    ref: SRC-G25
+    also:
+    - SRC-J2
+    read: 4.5.2-4.5.3 p.46（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 受け入れ基準を Given/When/Then で書き、テストを実装より先に作る
+    verified_by: []
+    partial:
+    - ref: G3
+      sample: tests/tools/test_spec_check.py::test_シナリオのタグと要件のシナリオ
+      covers: 要件ごとの受け入れのシナリオの有無（設計の承認でエラー）
+      missing: Given/When/Then の中身（手順が空でも通る）・テストを実装より先に作ること。境目の判断
+  practice:
+    text: 受入テスト仕様を目的・シナリオ・組合せ・項目に分け、目的とシナリオは発注者が書く（DS-120 p.360）。詳しくは TS-12
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: spec-writer
+  - kind: agent
+    ref: test-writer
+  - kind: agent
+    ref: review-spec
+  - kind: tool
+    ref: spec_check.py#check_gherkin
+  gap: Gherkin（`spec-writer.md`）・先に書いて落ちることを確かめる（`test-writer.md`）・G3
+  plan: 足さない。ID で引くだけ
+  check_plan: 既存の G3 とテストの固定（hooks）
+  reviewed_on: 2026-12-24
+- id: MT-TS-08
+  domain: TS
+  name: 確認テストと回帰テスト（影響分析で範囲）
+  kind: 方法
+  source:
+    ref: SRC-G25
+    also:
+    - SRC-J2
+    read: 2.2.3・2.3 p.31（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 修正に確認テスト、変更に回帰テスト、保守は影響分析で範囲を決める
+    verified_by: []
+  practice:
+    text: 障害を氷山の一角と見て類似の誤りを横展開。性能はチューニングの繰り返しを見込む。改修の前に設計書が最新かを変更管理の記録で確かめる。失敗「回避策で蓋をし稼働後に再発」（DS-120 p.357-358・434）
+    source:
+    - SRC-J2
+    values: []
+  gap: ID の差から下流をたどる `payload/tools/impact.py`。テストを選ぶ・範囲を残す仕組みは無い
+  plan: '`impact.py` の出力から PR と 219 に範囲を出す。保守の修正 PR に再現のテストと回帰の範囲を必須（既存 86・226 にこの方法で当てる。速さの面は CI-06）'
+  check_plan: 障害の ID を持つ PR に再現のテストの追加が無ければ落とす
+  backlog:
+  - 86
+  - 226
+  reviewed_on: 2026-12-24
+- id: MT-TS-09
+  domain: TS
+  name: 信頼度成長曲線で障害の収束を見る
+  kind: 方法
+  source:
+    ref: SRC-J2
+    also:
+    - SRC-J19
+    - SRC-J23
+    - SRC-J24
+    read: DS-120 第 7 章 Step.4 2 A p.349-351（◎）、見える化 下流編 p.51-53（◎）、IPA SEC「定量的品質予測のススメ」（2008）3.2.6-3.2.7（◎）、続ススメ 6.3（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 累積の障害を近似して最終と残りを予測する。
+    verified_by: []
+  - id: b
+    text: ケース残・見込残・障害累計・見込・解決累計を 1 つの図に描く。
+    verified_by: []
+  - id: c
+    text: 見るのは「ムラなく消化」「滞留せずに消化」「終盤に障害累計曲線が寝ている」。
+    verified_by: []
+  - id: d
+    text: 曲線で問題が無いとは言えない
+    verified_by: []
+  practice:
+    text: 見込み件数を過去の摘出（件／KStep）× 規模で置き、日々描き、離れたらやり方を見直す。品質収束率＝摘出数÷（摘出数＋残存予測）、事例 14→31→72→86%。閾値は無い。失敗「最後の 1 週の駆け込み」「全体の合計だけを見る」「少ない障害を良い品質と決めつける」「未解決の滞留日数が伸び続ける」
+    source: []
+    values:
+    - value: 品質収束率の推移 14→31→72→86%
+      from: 事例
+      ref: SRC-J23
+      nature: '**1 つの事例**'
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  - kind: agent
+    ref: evidence-reporter
+  gap: 日ごとの障害の台帳が無く（`docs/backlog.md` の 86 は未着手）、曲線を描く道具も 0 件（収束・成長曲線）。品質の目標は率と密度の上限だけ（`payload/.claude/agents/test-planner.md`）
+  plan: '86 の台帳の日次の集計と実行の記録から 5 本の線を 219 と 206 に出す。判定は自動にせず、直近 1 週の消化の割合・未解決の平均滞留日数・直近の新規の件数の 3 つの数を出して人に見せる。見込み件数は実績が無いうち `status: 仮`（既存 219・206・86）'
+  check_plan: 報告の生成器のテストで 5 本の線と 3 つの数が出る。数の元が台帳と実行の記録だけ
+  backlog:
+  - 86
+  - 206
+  - 219
+  reviewed_on: 2026-12-24
+- id: MT-TS-10
+  domain: TS
+  name: テスト項目密度と不良密度を機能ごとに散らし、範囲の外だけ説明を求める
+  kind: 方法
+  source:
+    ref: SRC-J2
+    also:
+    - SRC-J23
+    read: DS-120 p.350・354-355（◎）、ススメ（2008）p.70（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 機能ごとに 2 つの密度を散布図にする。
+    verified_by: []
+  - id: b
+    text: 「許容範囲に収まっている分には『敢えて説明を求めない』」。
+    verified_by: []
+  - id: c
+    text: 目標水準は算出元の事例と案件の類似性が無いと信頼できない
+    verified_by: []
+  practice:
+    text: テスト品質メトリクス一覧表（縦は機能、横は単体・結合・総合）→ 散布図 → 範囲の外を事業者の PM と品質管理者に説明させ横展開まで聞く。上下限は中央値の ±20〜25% か 25〜75 パーセンタイル。不良密度は段ごとに 4 分の 1〜5 分の 1。新規と改修で 5〜10 倍違う。事例の目標ガイド（結合）テスト密度 80〜100 件／KLOC・欠陥密度 9〜12 件／KLOC（1 事例）。失敗「水準内なら問題なしと断定」「事業者の指標は幅を大きめにしている」
+    source: []
+    values:
+    - value: テスト密度・不良密度の上下限は中央値の ±20〜25% か 25〜75 パーセンタイル、段ごとに不良密度 4 分の 1〜5 分の 1、新規と改修で 5〜10 倍
+      from: 出典
+      ref: SRC-J2
+      nature: 見方の目安
+    - value: 結合テストのテスト密度 80〜100 件／KLOC・欠陥密度 9〜12 件／KLOC
+      from: 事例
+      ref: SRC-J23
+      nature: '**1 つの事例**'
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  - kind: agent
+    ref: evidence-reporter
+  gap: 結合と総合の障害の割合と密度の上限と超えたときの扱い（`payload/templates/blank/原本/docs/01-requirements/04-plan/test-plan.yaml`、点検表 T.7.2）。下限・テストの密度の範囲・機能ごとの散布・段の間の比は無い
+  plan: '`defect_rate` に `lower`、品質の目標に `test_density`（上下）。既定は案件の中央値の ±25% を `status: 仮`。219 に機能ごとの散布と範囲の外の説明の欄、段の間の比（新規 263 に入れる。既存 219。TS-05 のゾーンと同じ表）'
+  check_plan: 範囲の外の機能で説明が空なら報告の生成で落とす。段の間の比が 4〜5 分の 1 から外れたら情報
+  backlog:
+  - 219
+  - 263
+  reviewed_on: 2026-12-24
+- id: MT-TS-11
+  domain: TS
+  name: 障害を真因まで掘り、横展開を追検証できる形で残す
+  kind: 方法
+  source:
+    ref: SRC-J2
+    read: DS-120 p.351-352・358（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 一覧表で継続管理し、原因は表層でなく真因まで掘る。
+    verified_by: []
+  - id: b
+    text: 横展開は「どの範囲に対してどのように対象を抽出したのかを追検証できるエビデンス」を残す。
+    verified_by: []
+  - id: c
+    text: 回避策で蓋をしない
+    verified_by: []
+  practice:
+    text: 起票 → 一覧 → 真因の調査（アプリと思った事象が OS・DB・基盤に広がる。事業者をまたぐ調査を発注者が調整）→ 横展開 → クローズは慎重に。収束していない間は横展開を先、制御できる数になってから深掘り（数の値は無い）。失敗「再発」「形だけの横展開」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  gap: 障害の設計の案に作り込み工程の分類と横展開（AI が候補を探し範囲を書き人が判定。`docs/owner-decisions.md`）。台帳は未着手（86）。表層と真因の分け・横展開と深掘りの順の決まりは無い
+  plan: 86 の台帳に「表層の原因」「真因」「真因の領域」、横展開の行に「抽出の条件・件数・結果」を必須に。未解決が閾値（仮）を超える間は報告に「横展開を先」（既存 86・204）
+  check_plan: 204 の台帳の形の検査で、重大以上の完了の行に真因と抽出の条件が無ければ落とす。同じ真因の 2 件目を数える
+  backlog:
+  - 86
+  - 204
+  reviewed_on: 2026-12-24
+- id: MT-TS-12
+  domain: TS
+  name: 受入テストは発注者が業務の目線で、本番に近いデータ・環境・人で行う
+  kind: 方法
+  source:
+    ref: SRC-J2
+    read: DS-120 第 7 章 Step.4 5 p.358-360・Step.5 3 p.368-369（◎ ひな形の別紙は未確認）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 職員が主体で業務の現場の担当を入れる。
+    verified_by: []
+  - id: b
+    text: できるだけ本番データ・本番環境・実際の利用者・実際の運用者で。
+    verified_by: []
+  - id: c
+    text: 総合テストのなぞりで終わらせない。
+    verified_by: []
+  - id: d
+    text: 異常系も行う。
+    verified_by: []
+  - id: e
+    text: テストのデータを本番に残さない。操作マニュアルを受入テストで一緒に確かめる
+    verified_by: []
+  practice:
+    text: 目的とシナリオは発注者、組合せと項目は支援事業者と分けて書く → 準備 → 実施。帳票 受入テスト計画書（様式例 7-2）・4 つに分けた仕様書。値は無い。失敗「事業者の案をうのみにする」「テストのデータが本番に残り障害」「使う部門が確かめないマニュアル」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  gap: 受入の段・段の担当・受入の出る条件とゲートの項目（`test-planner.md`、点検表 T.2.5・T.3.3）。計画書と仕様書は未着手（220）。データ・環境・人・マニュアルの項目は無い
+  plan: 220 の計画書に「データ（本番か・マスキング）・環境・実施する人・確かめるマニュアル・データの後始末」、仕様書は 4 つに分けた形（目的とシナリオは発注元の欄）。225 の操作マニュアルの完成を受入の入る条件に（既存 220・225）
+  check_plan: 受入テスト計画の空きの警告。目的の無いシナリオの行を落とす
+  backlog:
+  - 220
+  - 225
+  reviewed_on: 2026-12-24
+- id: MT-TS-13
+  domain: TS
+  name: 単体と結合の結果を画面・バッチの単位に束ね、「バグ 0」と「網羅 100%」を疑う
+  kind: 方法
+  source:
+    ref: SRC-J2
+    read: DS-120 p.339・352-354（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 静的解析・規模・カバレッジの結果を次の結合の単位（画面・バッチ）に束ねて評価する。
+    verified_by: []
+  - id: b
+    text: 「『バグゼロ』は高品質ではなく、テスト不十分と考えるべき」。
+    verified_by: []
+  - id: c
+    text: 100% も一旦疑い、ツールの出力の証跡を求める。
+    verified_by: []
+  - id: d
+    text: カバレッジは費用対効果で目標を決める
+    verified_by: []
+  practice:
+    text: 結合の粒度は 5〜20 の単体モジュール、超えたら段を区切る。「ワースト順に全体の１割に該当するモジュールは品質強化テスト」を先に決めておく例。失敗「改修で単体を飛ばし、組み込んで『単体テスト』と称する」「不具合の過少報告（報告を責めない）」「『問題なし』が一番心配」
+    source: []
+    values:
+    - value: 結合テストの粒度 5〜20 の単体モジュール、ワースト 1 割に強化テスト
+      from: 出典
+      ref: SRC-J2
+      nature: 例
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  - kind: agent
+    ref: test-designer
+  - kind: agent
+    ref: evidence-reporter
+  - kind: tool
+    ref: spec_check.py#check_unit_spec
+  gap: 単体テストは仕様から書き要る数を U1 が見る（`spec_check.py`）。画面・バッチに束ねる道具・0 件と 100% の証跡・ワースト 1 割の決まりは無い（静的解析は 215 で未着手）
+  plan: '219 に単体の数を画面 ID・バッチ ID ごとに束ねた表、0 件か 100% の行に証跡の欄を必須に。結合の計画に「ワースト 1 割の部品に強化テスト」を既定（`status: 仮`）（既存 219・221・215）'
+  check_plan: 報告の生成で 0 件・100% の行の証跡が空なら落とす。強化の対象の一覧が自動で出る
+  backlog:
+  - 215
+  - 219
+  - 221
+  reviewed_on: 2026-12-24
+- id: MT-RV-01
+  domain: RV
+  name: レビューの種類と手順
+  kind: 方法
+  source:
+    ref: SRC-G4
+    also:
+    - SRC-J4
+    read: IEEE 1028-2008 の IEEE SA の要約（× 本文未確認）。ISO/IEC 20246 は取れず
+    body: 未確認
+  requires:
+  - id: a
+    text: 種類（管理・技術・インスペクション・ウォークスルー・監査）ごとの手順で行う
+    verified_by: []
+  practice:
+    text: 区切りのレビューの実務は RV-07。種類ごとの手順の公的な手引きは見つけていない
+    source: []
+    values: []
+  applied_to:
+  - kind: tool
+    ref: review_sheet.py#main
+  gap: AI の観点レビュー（`viewpoints.md`）と客先レビュー（DOC-P15）。種類・入る条件・出る条件の定義は未確認
+  plan: 段ごとに「種類・入る条件・出る条件・記録」の表を review の references に。本文を確かめるまで名前だけ使う（既存 207 にこの方法で当てる）
+  check_plan: 'L1: レビュー記録表の「種類」の値が表にある'
+  backlog:
+  - 207
+  reviewed_on: 2026-12-24
+- id: MT-RV-02
+  domain: RV
+  name: 指摘密度・工数密度・指摘効率
+  kind: 方法
+  source:
+    ref: SRC-J24
+    also:
+    - SRC-J20
+    - SRC-J22
+    read: IPA SEC「続 定量的品質予測のススメ」（2011-03）表 1 p.12-13（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 各レビューアの時間・対象の規模（A4 換算のページ）・指摘の件数を取り、密度と効率を出す
+    verified_by: []
+  practice:
+    text: 開始の時に測る範囲を決めて測定計画にし、コストを入れる。例 レビュー進捗率＝実績時間÷計画時間、指摘率＝指摘数÷ページ数。帳票 レビュー計画書・レビュー記録票。判定の値は続ススメの表だけ。失敗「測るデータが多くコストがかかる」（見える化 総集編 4.1・上流編 p.63）
+    source:
+    - SRC-J24
+    - SRC-J22
+    - SRC-J20
+    values: []
+  gap: 集計は件数と合計の工数（`payload/tools/review_summary.py`）。規模・人ごとの時間・密度は 0 件
+  plan: 207 の作り直しで規模を A4 換算に、表 1 の 3 つの導出量を集計に（既存 207。担当 ledgers に方法の ID つきで渡す）
+  check_plan: '`review_summary.py --check` に規模か人ごとの時間が空の回。測定: 種類ごとの密度の分布'
+  backlog:
+  - 207
+  reviewed_on: 2026-12-24
+- id: MT-RV-03
+  domain: RV
+  name: 管理図とゾーン分析
+  kind: 方法
+  source:
+    ref: SRC-J24
+    also:
+    - SRC-J2
+    read: 図 3 p.13-14（◎ 概要）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 指摘密度が管理の上限と下限の内か。
+    verified_by: []
+  - id: b
+    text: 工数密度 × 指摘密度のゾーンで打ち手を決める
+    verified_by: []
+  practice:
+    text: テストの工程で信頼度成長曲線を見る。「用いれば品質に問題がないと言えるわけではない」。収束の値は無い（DS-120 p.349）。詳しくは TS-09
+    source:
+    - SRC-J2
+    values: []
+  gap: （管理図・ゾーンは 0 件）
+  plan: 207 の集計で 4 区分（中央値。基準は「仮」）を出し、「工数少・指摘少」を 214 の抜き取りに回す（既存 207・214）
+  check_plan: '測定: 区分ごとの成果物の数と、その後の客先の指摘の件数（区分が当たったか）'
+  backlog:
+  - 207
+  - 214
+  reviewed_on: 2026-12-24
+- id: MT-RV-04
+  domain: RV
+  name: チェックリストのレビュー（網羅・整合・了解性）
+  kind: 方法
+  source:
+    ref: SRC-J24
+    also:
+    - SRC-J4
+    read: p.14 の例（◎ 図の例）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 観点を項目にし、項目ごとに評価する。
+    verified_by: []
+  - id: b
+    text: 了解性（主語が明確か・事実と推測の分離）
+    verified_by: []
+  practice:
+    text: 点検項目の作り（目的・回避すべきリスク・観点・方法の例・証跡）は RV-08（工程レビュー ② の列）
+    source:
+    - SRC-J4
+    values: []
+  applied_to:
+  - kind: agent
+    ref: req-reviewer
+  gap: 網羅・整合はある。了解性（読み手が分かるか）は無い
+  plan: 197 の読み手の観点に、機械で見られない項目（主語・事実と推測の分離）を入れる。重みは入れない（今の composite と二重になる）（既存 197）
+  check_plan: レビューの JSON に観点「了解性」が出た件数
+  backlog:
+  - 197
+  reviewed_on: 2026-12-24
+- id: MT-RV-05
+  domain: RV
+  name: 欠陥の直交分類（ODC）
+  kind: 方法
+  source:
+    ref: SRC-G7
+    read: Chillarege ほか IEEE TSE 1992（著者の頁）（◎ 一部）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 少数の直交する区分で付け、区分を工程に結び付けて進み方を測る。
+    verified_by: []
+  - id: b
+    text: 作り手に「どこで作り込んだか」を勘で選ばせない
+    verified_by: []
+  practice:
+    text: 公的な手引きで手順を見つけていない
+    source: []
+    values: []
+  gap: （区分は 207 で設計中・障害は 86 で未着手）
+  plan: 207 の修正の原因と 86 の障害で同じ区分の一覧を `lists.yaml` に 1 つ。文書向けに「抜け・誤り」×「業務の規則・データ・画面と帳票・外部 IF・書き方」に絞る（既存 207・86）
+  check_plan: 'L1。測定: 区分ごとの件数の工程ごとの推移'
+  backlog:
+  - 86
+  - 207
+  reviewed_on: 2026-12-24
+- id: MT-RV-06
+  domain: RV
+  name: 共同レビュー（成果物と進捗の合意）
+  kind: 方法
+  source:
+    ref: SRC-J12
+    also:
+    - SRC-J15
+    - SRC-J32
+    read: 共通フレーム第 3 部 4.5（◎ 抜粋）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 取得者と供給者が各段の成果物と進捗に同意する。
+    verified_by: []
+  - id: b
+    text: 進捗は進捗状況報告書等で
+    verified_by: []
+  practice:
+    text: 開発者が成果物で説明し、発注者が要件との齟齬と想定外の前提を見る。対象は合意の段（RQ-06）に合わせる。中間資料は点検期間（○日以内）に記名押印、拒否は理由を書く、怠るとみなし承認（モデル契約 35 条、合意ガイド 3.1.3(4)）
+    source:
+    - SRC-J32
+    - SRC-J15
+    values: []
+  gap: 成果物は客先レビュー指摘表とフェーズ完了台帳で当たる。進捗の材料は無い
+  plan: 206 の進捗報告書を会議体の入力として定義（既存 206）
+  check_plan: 進捗の確認を目的とする会議体に入力の文書がつながっている
+  backlog:
+  - 206
+  reviewed_on: 2026-12-24
+- id: MT-RV-07
+  domain: RV
+  name: 工程レビュー（完了見込みの自己点検 → 独立の点検 → 3 区分の判断 → 条件の管理 → 完了の自己点検）
+  kind: 方法
+  source:
+    ref: SRC-J4
+    read: デジタル庁「工程レビュー実施手順書」（1.3 版、2023-03）・結果シート・チェックシート①〜③（◎ ①③は列だけ）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 第一次（調達仕様書に添える要件定義書の終了前）・第二次（要件定義の確定の前）・第三次（総合テスト計画書の確定の前）で、PJMO が完了の見込みの時に自己点検し、PMO がレビューし、責任者が「了承」「条件付き了承」「要改善」を判断する。
+    verified_by: []
+  - id: b
+    text: 対応を要する課題を責任者・期限・チェックシートの行で管理し、工程の最後にもう一度自己点検する
+    verified_by: []
+  practice:
+    text: 計画の時に日程を決める。PMO レビューの原則 10 日前に準備し出席を依頼。過去にその業務に関わった人をレビュアーにすると有効。証跡は新しく作らず既存の成果物。失敗「PMO レビューを待ってから点検する」→ 工程に入る時に点検すべきことを先に確かめる
+    source: []
+    values:
+    - value: PMO レビューの準備は原則 10 日前
+      from: 出典
+      ref: SRC-J4
+      nature: 段取りの目安
+  applied_to:
+  - kind: agent
+    ref: pm-planner
+  - kind: agent
+    ref: req-reviewer
+  gap: フェーズの完了の条件・結果・根拠・承認の会議体と日を 1 か所に（`payload/docs/documents.yaml`）、記録が無ければ未達（`payload/tools/phase_close.py`）。見込みの時の前倒しの点検・独立の点検者・条件付き了承と期限の管理は 0 件（自己点検・要改善）
+  plan: gate-log に `verdict`（3 区分）と `conditions`（課題・責任者・期限・点検項目の ID）。phase_close に「工程完了見込み」の点検を足し完了の数日前に回す。PMO の役は作った担当と別の担当か fresh の AI レビュー（新規 256 に入れる。既存 191・201）
+  check_plan: 'PC1（案）: 条件付き了承の条件で期限切れの未完があれば次の関門を未達。測定: 関門ごとの条件の件数と期限内の完了率'
+  backlog:
+  - 191
+  - 201
+  - 256
+  reviewed_on: 2026-12-24
+- id: MT-RV-08
+  domain: RV
+  name: 回避すべきリスクから引く点検項目（目的・リスク・観点・証跡）
+  kind: 方法
+  source:
+    ref: SRC-J4
+    read: チェックシート② の列と行 1〜23（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 項目ごとに「点検の目的」「回避すべきリスク」「点検の観点」「自己点検の結果」「証跡」「具体的な点検の方法の例」を持つ。
+    verified_by: []
+  - id: b
+    text: 別の目的にも効くときは「行番号 N の再掲」。
+    verified_by: []
+  - id: c
+    text: PJ の規模・リスクで項目を足す
+    verified_by: []
+  practice:
+    text: 既定のシートを取る → PJ の懸念やリスクで足す → 結果と証跡（既存の成果物）を書く。失敗「点検のために証跡を新しく作る」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: req-reviewer
+  - kind: agent
+    ref: design-reviewer
+  gap: 点検表は出典と項目の ID と原本のキーを持つ（`pj-management.yaml`）。項目ごとのリスクと証跡の欄は無い
+  plan: 点検表の項目に `risk` と `evidence`（成果物の ID）。指摘に外れた項目の ID とリスクを書かせる（既存 197・198）
+  check_plan: 'CK1（案）: `evidence` の ID が成果物一覧に無い。測定: 項目ごとの外れの件数'
+  backlog:
+  - 197
+  - 198
+  reviewed_on: 2026-12-24
+- id: MT-SC-01
+  domain: SC
+  name: ASVS の検証のレベルと要求の ID
+  kind: 方法
+  source:
+    ref: SRC-G18
+    also:
+    - SRC-J5
+    - SRC-J6
+    read: OWASP「ASVS 5.0.0」（2025-05）Level evaluation・Forking（◎ 該当の章。要求の本文は未読）
+    body: 読んだ
+  requires:
+  - id: a
+    text: リスクから L1〜L3 を選び、要求を `章.節.要求` の ID で引いて確かめる。
+    verified_by: []
+  - id: b
+    text: 外した版も追跡を保つ
+    verified_by: []
+  practice:
+    text: 要件定義で DS-201 のベースラインで管理策をチェックしてセキュリティ要件を出し、分析の段ごとにレビュー（DS-200 表 4-1、DS-201 2.4）
+    source:
+    - SRC-J6
+    - SRC-J5
+    values: []
+  applied_to:
+  - kind: agent
+    ref: nfr-analyst
+  - kind: agent
+    ref: review-security
+  gap: （ASVS 0 件）。非機能要求グレード E と方針の 5 項目だけ（`payload/templates/checklists/infra-policy.yaml`）
+  plan: 非機能要件にレベルの行（nfr-analyst）。点検表 `asvs-5.yaml`（ID と章の名前だけ。ライセンスを確かめてから）。209 の表と 211 の試験が同じ ID を引く（新規 260。既存 209・211）
+  check_plan: 'SC1（案）: 選んだレベルの要求で、設計の表に行も当たらない理由も無いものが 0 件。測定: 合格の割合'
+  backlog:
+  - 209
+  - 211
+  - 260
+  reviewed_on: 2026-12-24
+- id: MT-SC-02
+  domain: SC
+  name: OWASP Top 10:2025
+  kind: 方法
+  source:
+    ref: SRC-G19
+    also:
+    - SRC-J5
+    - SRC-J8
+    read: OWASP Top 10:2025 の一覧（△ 題だけ）
+    body: 一部
+  requires:
+  - id: a
+    text: よくある危険の上位 10 を設計とレビューの観点にする
+    verified_by: []
+  practice:
+    text: 設計で攻撃面を減らす（不要な機能を使わない・初期設定のまま使わない・外部 I/F の入力は必ず検証・過剰な権限を与えない・管理者は多要素）。レビューで OWASP Top 10 準拠と SAST の結果を見る（DS-200 p.20-21、DS-930 p.78）
+    source:
+    - SRC-G19
+    - SRC-J5
+    - SRC-J8
+    values: []
+  applied_to:
+  - kind: agent
+    ref: review-security
+  gap: 観点が A01・A05・A09 の一部に当たる。A03 供給網は 216、A02 設定の誤りは 217 で未着手
+  plan: MT-IM-03 の点検表に 10 項目を足し IPA と対応させる。合否の基準は ASVS に置く（新規 260。既存 216・217）
+  check_plan: MT-IM-03 と同じ
+  backlog:
+  - 216
+  - 217
+  - 260
+  reviewed_on: 2026-12-24
+- id: MT-SC-03
+  domain: SC
+  name: STRIDE で脅威を洗い出す
+  kind: 方法
+  source:
+    ref: SRC-G20
+    also:
+    - SRC-J6
+    - SRC-J34
+    read: Microsoft Learn「Threat Modeling Tool threats」STRIDE model（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: データの流れの要素ごとに 6 種類で脅威を挙げ対策を当てる
+    verified_by: []
+  practice:
+    text: 枠組み（STRIDE・攻撃ツリー・EBIOS ほか）を挙げ、EBIOS の 5 つの Workshop で進める。影響度は「ビジネス／リスクオーナーが事業視点で評価」。**IPA の指南書は発行から 2 年の期限で、今は期限切れ**（IPA SbD 導入指南書 2 章、DS-201 2.4・3.1）
+    source:
+    - SRC-G20
+    - SRC-J34
+    - SRC-J6
+    values: []
+  applied_to:
+  - kind: agent
+    ref: system-architect
+  - kind: agent
+    ref: design-reviewer
+  gap: （STRIDE・脅威の表は 0 件）。非機能要求グレード E.2 で範囲のレベルは選べる。データフローの図はある（`payload/tools/design_figs.py`）
+  plan: 209 の表を「データフローの要素 × 6 種類」で道具が枠を起こし、対策・NF・ASVS・テストの ID を持たせる（既存 209 にこの方法で当てる）
+  check_plan: 'SC2（案）: 外とつながる要素ごとに 6 行（対策か当たらない理由）。対策にテストの ID が無い件数'
+  backlog:
+  - 209
+  reviewed_on: 2026-12-24
+- id: MT-SC-04
+  domain: SC
+  name: Well-Architected のセキュリティと信頼性の柱
+  kind: 方法
+  source:
+    ref: SRC-G21
+    also:
+    - SRC-J5
+    read: AWS docs の 2 つの柱の導入の頁（△ 設問は未読）
+    body: 一部
+  requires:
+  - id: a
+    text: 柱の領域と設問でクラウドの構成を点検する
+    verified_by: []
+  practice:
+    text: DS-200 別紙 5（クラウドのセキュリティ要件・審査の手順）に当たる見込み。未読
+    source:
+    - SRC-J5
+    values: []
+  applied_to:
+  - kind: agent
+    ref: infra-planner
+  gap: 方針の記載事項はある（`infra-policy.yaml`）が、自分で「Well-Architected とは未照合」（同 ）。インシデントの対応・変更の管理が無い
+  plan: 方針の点検表の項目に設問の ID（SEC・REL）を `wa` の欄で。設問の本文を読んでから付ける（新規 261。インシデントは既存 208）
+  check_plan: 'I6（案）: `wa` の欄の空き。どの項目にも当たらない設問が 0 件か理由'
+  backlog:
+  - 208
+  - 261
+  reviewed_on: 2026-12-24
+- id: MT-SC-05
+  domain: SC
+  name: NIST CSF 2.0 の 6 つの機能
+  kind: 方法
+  source:
+    ref: SRC-G22
+    also:
+    - SRC-J5
+    read: NIST CSWP 29（2024-02）2 章（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 組織のリスク管理を GOVERN〜RECOVER で整理し、今と目指す姿の差を見る
+    verified_by: []
+  practice:
+    text: DS-200 の工程の 7・8 がセキュリティ運用準備と運用（表 4-1）。ほかは出典に無い
+    source:
+    - SRC-J5
+    values: []
+  status: 当てない
+  reason: 当てない。組織の管理の枠組みで、受託の 1 システムの点検には粗い。ASVS・STRIDE・Well-Architected で足りる。発注元が CSF を持つ案件は RFP の参照文書として取り込む
+  gap: （守る・検知・復旧は方針に）
+  plan: 当てない。組織の管理の枠組みで、受託の 1 システムの点検には粗い。ASVS・STRIDE・Well-Architected で足りる。発注元が CSF を持つ案件は RFP の参照文書として取り込む
+  check_plan: —
+  reviewed_on: 2026-12-24
+- id: MT-SC-06
+  domain: SC
+  name: セキュリティ・バイ・デザインの 8 工程
+  kind: 方法
+  source:
+    ref: SRC-J5
+    read: デジタル庁「DS-200 セキュリティ・バイ・デザインガイドライン」第二版（2024-01）4.1・4.2（◎ 別紙は未読）
+    body: 読んだ
+  requires:
+  - id: a
+    text: リスク分析 → 要件定義 → セキュア調達 → 設計 → 実装 → テスト → 運用準備 → 運用 を、工程ごとの要求事項と実施内容で進める。
+    verified_by: []
+  - id: b
+    text: 設計はアプリ・OS・ミドルウェア・NW・クラウド・物理・運用の 7 つ
+    verified_by: []
+  practice:
+    text: 工程ごとの実施項目は別紙 2（未読）。値は無い。陥りやすい留意点は 4.2 の各「ウ」（設計の分は SC-02 の列）
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: system-architect
+  - kind: agent
+    ref: review-security
+  - kind: agent
+    ref: infra-planner
+  gap: 非機能要求グレードの「セキュリティリスク分析」の項目（`ipa-nfr-grade-2018.yaml`）。工程ごとのセキュリティの成果物は目録に無い（担当の定義でリスク分析 0 件・脆弱性診断 0 件）
+  plan: 目録に工程ごとの成果物（リスク分析の結果とセキュリティ要件・7 区分の設計・診断の結果）。security の規則と system-architect・infra-planner に。別紙 2 を読んで点検表にする（既存 209・211）
+  check_plan: 'SC4（案）: 設計の段で 7 区分のうち書いていない区分（「該当なし」と理由も可）'
+  backlog:
+  - 209
+  - 211
+  reviewed_on: 2026-12-24
+- id: MT-SC-07
+  domain: SC
+  name: セキュリティリスク分析の手順（ベースラインと事業被害ベースの組み合わせ）
+  kind: 方法
+  source:
+    ref: SRC-J6
+    read: デジタル庁「DS-201 セキュリティリスク分析ガイドライン」（2023-03）2.4・3.1（◎ 3.2 以降と参考資料は未読）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 事業への影響度の定義 → システム・プロファイル → ベースラインと事業被害ベースの分析 → 取りまとめ → 対応。
+    verified_by: []
+  - id: b
+    text: 事業被害ベースは「回避したい事業被害を定義し…攻撃シナリオによりリスク分析」
+    verified_by: []
+  practice:
+    text: 企画（要件定義）の段で行い、影響度の定義とプロファイルはアセスメントの前に作る。影響度は「ビジネス／リスクオーナーが事業視点で評価」し評価者が検証、分析の段ごとにレビュー。様式は参考資料 D・E（未読）。失敗「開発の都合で影響度を決める」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: nfr-analyst
+  - kind: agent
+    ref: system-architect
+  gap: '非機能要求グレードの E.2.1.1「セキュリティリスク分析」が重要項目（`important: true`）として在り、分析の範囲のレベルを選ばせる（点検表 `ipa-nfr-grade-2018.yaml`。独立の確かめで分かった。どの検査の番号が見ているかは未確認）。事業被害ベースの手順・影響度の定義・システム・プロファイルは 0 件'
+  plan: 要件定義のセキュリティ要件の前に 1 つの成果物にする。影響度は発注元が決める欄にし AI は案だけ出す（最終の確認を人に残す所）（既存 209。SC-03 と合わせる）
+  check_plan: 'SC5（案）: リスク分析の行に紐づかないセキュリティ要件が 0 件。影響度が発注元の承認なしで要件定義の締めに残れば一覧'
+  backlog:
+  - 209
+  reviewed_on: 2026-12-24
+- id: MT-SC-08
+  domain: SC
+  name: 脆弱性診断の構築時診断と定期診断
+  kind: 方法
+  source:
+    ref: SRC-J7
+    also:
+    - SRC-J5
+    read: デジタル庁「DS-221 脆弱性診断導入ガイドライン」（2024-02）3 章の始め（◎ 他は未読）、DS-200 p.23（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 運用に移る前に構築時診断（調達仕様書に診断要件）、定期に定期診断。
+    verified_by: []
+  - id: b
+    text: 種類は Web アプリ・プラットフォーム・スマホ・高度（ペネトレーションテスト等）、検出したものはリスクベースで是正
+    verified_by: []
+  practice:
+    text: 調達仕様に要件 → 構築時診断 → 是正 → 運用移行 → 定期診断。値は無い（CVSS は版の指定を廃止）。攻撃面に「漏れなく」範囲を決める
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  - kind: agent
+    ref: release-engineer
+  gap: 非機能要求グレードの E.3.1.1 ネットワーク診断・E.3.1.2 Web 診断が重要項目として在り、運用開始前と運用中の定期の実施を説明に持つ（点検表 `ipa-nfr-grade-2018.yaml`。独立の確かめで分かった。初めは「脆弱性診断」の語で探して 0 件としていた）。テストの計画の行・リリースの判定の条件・CI のスキャンは無い
+  plan: テストの計画に構築時診断の行（範囲・種類・時期・是正の基準）を足し、リリースの判定の条件にする（新規 263 に入れる。既存 222）
+  check_plan: 'SC6（案）: 本番前のリリースで構築時診断の行が無いか、是正の済んでいない高が残れば不合格'
+  backlog:
+  - 222
+  - 263
+  reviewed_on: 2026-12-24
+- id: MT-MG-01
+  domain: MG
+  name: 非機能要求グレードの移行性 18 件の網羅
+  kind: 方法
+  source:
+    ref: SRC-J14
+    also:
+    - SRC-J2
+    read: IPA 非機能要求グレード 2018（汎用版の抜き出しで読んだ）
+    body: 未確認
+  requires:
+  - id: a
+    text: D.1.1.1〜D.5.3.1 にレベルと中身を決める
+    verified_by: []
+    partial:
+    - ref: Z3
+      sample: tests/tools/test_plan_docs.py::test_原本が無いと警告_要件の承認ではエラー
+      covers: 移行計画の記載事項（中身）の空き。見本は原本が丸ごと無い場合
+      missing: レベルの決定の有無・D.5.2.2（移行計画・移行設計の点検表に無い）・D の項目を 1 つ空けた見本
+  practice:
+    text: 移行をシステム・データ・業務の 3 つに分け、業務移行は発注者が設計・開発の早い段階から。失敗「業務移行が遅れて後から新しい制約」（DS-120 p.362-363）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: migration-planner
+  - kind: checklist
+    ref: migration-plan.yaml#G.1.1
+  - kind: checklist
+    ref: migration-plan.yaml#G.1.2
+  - kind: checklist
+    ref: migration-plan.yaml#G.1.3
+  - kind: checklist
+    ref: migration-plan.yaml#G.1.4
+  - kind: checklist
+    ref: migration-plan.yaml#G.3.2
+  - kind: checklist
+    ref: migration-plan.yaml#G.3.3
+  - kind: checklist
+    ref: migration-plan.yaml#G.6.1
+  - kind: checklist
+    ref: migration-plan.yaml#G.7.1
+  - kind: checklist
+    ref: migration-design.yaml#W.2.2
+  - kind: checklist
+    ref: migration-design.yaml#W.2.3
+  - kind: checklist
+    ref: migration-design.yaml#W.4.1
+  - kind: tool
+    ref: plan_docs.py#check
+  - kind: tool
+    ref: mig_design.py#check
+  gap: 18 件が移行計画・移行設計の記載事項の `nfr` に全部対応（今回数えた）。Z3・Z5
+  plan: 足さない。migration-planner から ID で引く
+  check_plan: 既存の Z3・Z5。対応の一致を確かめるテストがあるかは未確認（無ければ足す）
+  reviewed_on: 2026-12-24
+- id: MT-MG-02
+  domain: MG
+  name: 移行リハーサルと結果の確かめ
+  kind: 方法
+  source:
+    ref: SRC-J1
+    also:
+    - SRC-J2
+    read: DS-100 第 3 編第 7 章 1)-2) p.84（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: リハーサルで移行シナリオと日程の適切さを確かめ、結果を移行判定の条件にする
+    verified_by: []
+  practice:
+    text: 手順書でリハーサル。シナリオは月次・年次・例外・繁忙期・他システム連携を含める。回数の目安は無い（DS-120 p.363-364 図 7-21）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: migration-planner
+  gap: 回数・日・範囲・合格の基準はある（`migration-plan.yaml`）。結果（時間・件数の差・課題・合否）の形は無い
+  plan: '`rehearsals` に `result` を足し、219 の報告書の型をリハーサルの段にも使う（既存 222 にこの方法で当てる）'
+  check_plan: 'Z3.結果（案）: 日を過ぎた行に結果が無い。判定で結果が全部合でなければ判定を出さない'
+  backlog:
+  - 222
+  reviewed_on: 2026-12-24
+- id: MT-MG-03
+  domain: MG
+  name: 移行判定と稼働判定
+  kind: 方法
+  source:
+    ref: SRC-J1
+    also:
+    - SRC-J2
+    read: DS-100 第 3 編第 7 章 3)・5) p.84（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 受入テストの品質基準を全て満たす・第三次工程レビュー・計画とリハーサルの結果が適正、を「全て満たす場合に限り」移行する。
+    verified_by: []
+  - id: b
+    text: 支障が無いと判断して稼働
+    verified_by: []
+  practice:
+    text: 移行判定と稼働判定の 2 段で「いつ・誰が・何を・どの条件で・どう」を先に合意。否認条件を並べ、1 つでも当たれば否認と事業者に先に知らせる。稼働判定は正しさ・切替えの確からしさ・運用準備の 3 観点。データは件数・ハッシュの機械チェック。失敗「シャンシャン会議」「ワークアラウンドで次回へ」（DS-120 p.370-372）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: migration-planner
+  gap: 当日の判断の時刻と基準・戻す条件はある（`migration-plan.yaml`）。事前に条件をそろえる判定の文書は無い
+  plan: 222 の判定を 3 条件 ＋ 稼働の 1 条件で作り、条件ごとに根拠の文書・合否・残すもの。人の承認は 201 の一枚で（既存 222）
+  check_plan: '生成器のテスト: 4 条件の行が必ずあり、根拠の無い行は「未」で判定が「可」にならない'
+  backlog:
+  - 222
+  reviewed_on: 2026-12-24
+- id: MT-MG-04
+  domain: MG
+  name: 移行後のデータの品質（例外データを含む）
+  kind: 方法
+  source:
+    ref: SRC-J1
+    also:
+    - SRC-J2
+    - SRC-J30
+    read: DS-100 第 3 編第 7 章 4) p.84（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「移行後のデータだけでなく、例外データ等についても確認」
+    verified_by: []
+  practice:
+    text: 項目の対応と変換・クレンジングを決め、件数・ハッシュで確かめる。送る範囲を絞り、レイアウトを双方で確かめる。失敗「レイアウトを確かめずに文字コードを変換」（DS-120 p.363・371、再構築ガイド 3.8）
+    source:
+    - SRC-J2
+    - SRC-J30
+    values: []
+  applied_to:
+  - kind: agent
+    ref: migration-mapper
+  - kind: agent
+    ref: migration-planner
+  - kind: checklist
+    ref: migration-plan.yaml#G.3.5
+  - kind: checklist
+    ref: migration-plan.yaml#G.9.1
+  - kind: tool
+    ref: mig_design.py#check
+  gap: 照合（件数・金額）は Z5。通らなかった行の件数・置き場・扱いの項目は 0 件
+  plan: 移行設計の `verify` に例外データの行（上限・置き場・扱い・決める人）を必須に（新規 265）
+  check_plan: 'Z5.例外（案）: 例外データの行が無い'
+  backlog:
+  - 265
+  reviewed_on: 2026-12-24
+- id: MT-MG-05
+  domain: MG
+  name: 教育訓練計画と業務の移行計画
+  kind: 方法
+  source:
+    ref: SRC-J12
+    also:
+    - SRC-J2
+    read: 共通フレーム第 3 部 2.1.2.2.8（◎ 抜粋）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 目的・範囲・体制・設備・日程を決め、利用部門を含めた教育訓練計画と業務移行計画を文書化
+    verified_by: []
+  practice:
+    text: 移行時と並行稼働中の特殊な作業（URL・端末・ID の変更）を洗い出す。業務マニュアルと操作マニュアルを分ける。失敗「詳細を指定せずに操作マニュアルを頼む」「研修 1 回では定着しない」（DS-120 p.363・367-368）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: migration-planner
+  gap: （教育・訓練は 0 件。ワイルドカードの受け持ち）
+  plan: 移行計画の記載事項に教育訓練。稼働判定の条件に教育の完了（既存 200 にこの方法で当てる）
+  check_plan: Z3 が新しい項目の空きを見る。判定に教育の行
+  backlog:
+  - 200
+  reviewed_on: 2026-12-24
+- id: MT-MG-06
+  domain: MG
+  name: 現行システムを 5 つの観点で調べる
+  kind: 方法
+  source:
+    ref: SRC-J30
+    read: IPA SEC「システム再構築を成功に導くユーザガイド 第 2 版」（2018）2.2 p.44-47（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 資産（規模・言語・定義体・構成・文字コード・外字・複雑度・稼動の区分）・業務知識の保有状況・方式・非機能（運用時間・バックアップ・稼働率・性能の比較元）・業務データの 5 つ。
+    verified_by: []
+  - id: b
+    text: テーマで絞る（老朽化なら構成、維持費なら運用保守の状況）
+    verified_by: []
+  practice:
+    text: テーマを決める → 運用保守の情報・文書・資産を読む → 足りなければ有識者に聞く。帳票 調査の観点と項目の表（表 2.2）。値は無い。失敗「現行の仕様の認識違いで、再構築に入ってから手戻り」
+    source:
+    - SRC-J30
+    values: []
+  applied_to:
+  - kind: agent
+    ref: legacy-analyst
+  - kind: tool
+    ref: legacy_scan.py#scan
+  - kind: tool
+    ref: legacy.py#check
+  gap: 段 0 の現行の調査（`payload/.claude/skills/mig-team/references/stages.md`）、資産は道具が数える（`payload/tools/legacy_scan.py`）。調査の欄は自由な行で（`mig-team/references/schemas.md`）観点の抜けの検査は無い（LG1〜LG5 は資産の行・根拠・写し。`payload/tools/legacy.py`）
+  plan: 段 0 の調査を 5 観点の点検表（`legacy-survey.yaml`、出典 再構築ガイド 2.2）にし、legacy-analyst の `survey` に観点の ID。非機能の行は要件の比較元に渡す（既存 126）
+  check_plan: 'LG6（案）: 観点の行が無い'
+  backlog:
+  - 126
+  reviewed_on: 2026-12-24
+- id: MT-MG-07
+  domain: MG
+  name: 現行踏襲は要件ごとに「変える・変えない」と期待する状態まで書く
+  kind: 方法
+  source:
+    ref: SRC-J30
+    read: 3.3 p.91-95（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「何を」「どのような状態に」を明確に。
+    verified_by: []
+  - id: b
+    text: 設計書とソースが食い違えばどちらが正か見極める。
+    verified_by: []
+  - id: c
+    text: 非機能も必ず含める。
+    verified_by: []
+  - id: d
+    text: '観点（表 3.1）: 業務フロー・画面（タブ順・IME・初期位置）・帳票（印字位置・印刷時間）・データ（外字）・外部 IF（文字コード・時間帯）・性能・信頼性'
+    verified_by: []
+  practice:
+    text: 企画で要件ごとに決めて RFP に → 要件定義で事業者と現行仕様を調べて書く → 追加の費用が要る所は意思決定のプロセス（利用部門を入れる）。失敗「試験で初めて踏襲できていないと分かる」→ 影響の大きい「変えない」所の現新比較のデータとケースを早く渡す
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: legacy-analyst
+  gap: 対応表の区分（`stages.md`）、現行踏襲の方針書 DOC-R06 はステップ 4 の予定。表 3.1 の観点で抜けを見る仕組みは無い
+  plan: DOC-R06 の記載事項を表 3.1 の観点で点検表に。踏襲の行に「変える・変えない」「期待する状態」「正とするもの」を必須、非機能を最低 1 行。費用が要る行は決定の記録へ（既存 128・205）
+  check_plan: 踏襲の行で期待する状態か正とするものが空なら警告。非機能の行が 0 なら警告
+  backlog:
+  - 128
+  - 205
+  reviewed_on: 2026-12-24
+- id: MT-MG-08
+  domain: MG
+  name: 現行業務知識の不足を計画で埋める（有識者の範囲と質）
+  kind: 方法
+  source:
+    ref: SRC-J30
+    read: 3.5 p.103-106（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 知識は文書と有識者（担当範囲の要件定義や検証シナリオを自律して作れる人）。
+    verified_by: []
+  - id: b
+    text: 企画で不足の整備計画と、整備できない所を意思決定のプロセスで決める方針を決めておく
+    verified_by: []
+  practice:
+    text: 足りない範囲を確かめる → 文書の整備と有識者の割り当て → 埋まらない所は意思決定のプロセス。帳票 有識者のカバー範囲の図（業務 × 有識者）。値は無い。失敗「有識者の質を確かめない」「1 人の担当範囲が大きすぎる」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: legacy-analyst
+  gap: 根拠の無いことは `unknown` で問合せへ（`payload/.claude/agents/legacy-analyst.md`）。有識者は自由な文（`schemas.md`）。範囲・質・1 人への集中を見る形と、現新比較で正解が分からないときの決め方は無い
+  plan: 調査に `experts`（業務のまとまり × 役割 × 範囲 × 質を確かめた日と方法）。0 人・1 人の所を出す。DOC-T05 の差の分類に「現行の要件が不明」と決める人（既存 126）
+  check_plan: 'LG7（案）: 有識者 0 人の業務のまとまり。1 人は情報で出しリスク台帳の行を見る'
+  backlog:
+  - 126
+  reviewed_on: 2026-12-24
+- id: MT-MG-09
+  domain: MG
+  name: 再構築の方式でテストの種類を決め、現新比較の完了基準を定量で先に合意する
+  kind: 方法
+  source:
+    ref: SRC-J30
+    read: 3.6 (2) ③ p.116-119（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: '方式ごとに要るテストを決める（表 3.6: リホストは非互換パターン・現新比較・サイクル など）。'
+    verified_by: []
+  - id: b
+    text: 現新比較は「網羅性を保証することはできない」「新規開発の品質評価基準は使えない」。
+    verified_by: []
+  - id: c
+    text: 完了基準は定量で、実施の前に合意。
+    verified_by: []
+  - id: d
+    text: 非機能は新規と同じテストで
+    verified_by: []
+  practice:
+    text: 方式からテストの種類を表で選ぶ → 現新比較の範囲・内容・検収の条件 → 完了基準を定量で合意 → 実施。設計の段でパイロット検証。完了基準の値は無い。失敗「完了基準が曖昧で際限なくテスト」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: test-planner
+  - kind: agent
+    ref: migration-planner
+  gap: 現新比較方針書 DOC-T05 は目録に完了の基準の部がある（`payload/docs/documents.yaml`）が、原本と検査はステップ 7 の予定（`stages.md`）。方式から非互換パターン・サイクルを置く決まりは無い（`test-planner.md`）
+  plan: DOC-T05 の完了の基準を、数（一致率・残りの件数と扱い）と合意した人が無ければ落とす形に。全体テスト計画に「方式 → 要るテストの種類」の表。現新比較の報告に「網羅は保証しない」の注を固定（既存 126・128・219）
+  check_plan: 'Z8（案）: リホスト・リライトのまとまりがあるのに非互換パターンかサイクルの段が無い'
+  backlog:
+  - 126
+  - 128
+  - 219
+  reviewed_on: 2026-12-24
+- id: MT-MG-10
+  domain: MG
+  name: データ移行の観点を早く出し、試験の前に移行データをそろえる
+  kind: 方法
+  source:
+    ref: SRC-J30
+    read: 3.8 p.124-126（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: '観点（表 3.11: 送る範囲を絞る・レイアウトを双方で確かめる・クレンジング）を早く出し、開発と並べて計画し、解消の期間も入れる。'
+    verified_by: []
+  - id: b
+    text: 「サンプルデータではなく、実際の業務データでテスト」するので試験の前にそろえる
+    verified_by: []
+  practice:
+    text: 観点 → ベンダの協力の合意 → 解消の期間を入れた実施計画 → 試験の前にそろえる。帳票 データ移行実施計画書。値は無い。失敗「問題が開発の終盤で表に出る」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: migration-planner
+  - kind: agent
+    ref: migration-mapper
+  gap: データの行に移行元・件数・変換・クレンジング・検証・時期（`migration-plan.yaml`）、現行データの調査（`stages.md`）。試験の前にそろえる日と解消の期間は無い
+  plan: データの行に「試験で使う移行データの用意の日」と「解消の期間」、総合テストの入る条件の日と照らす（新規 265 に入れる。既存 127）
+  check_plan: 'Z3.用意（案）: 用意の日が総合テストの開始より後か空'
+  backlog:
+  - 127
+  - 265
+  reviewed_on: 2026-12-24
+- id: MT-MG-11
+  domain: MG
+  name: 稼働後の潜在バグへの備え（並行稼働・故障対応の体制・段階リリース）を先に合意する
+  kind: 方法
+  source:
+    ref: SRC-J30
+    read: 3.6 (2) ④ p.120（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 試験で確かめていない処理や特定のデータでだけ出る不具合に備え、対策を決めて合意する。
+    verified_by: []
+  - id: b
+    text: 並行稼働は利用部門の負担と現行の EOL・EOS の期限内か、故障対応は運用担当を試験に入れ開発要員を残す、段階リリース
+    verified_by: []
+  practice:
+    text: 対策を選ぶ → 負担・期限・体制を確かめる → 意思決定のプロセスで合意。帳票 リスク対策の表（表 3.9）。値は無い
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: migration-planner
+  gap: 移行の方式と並行稼働の有無（`migration-plan.yaml`）、現新比較の回に並行稼働（`stages.md`）。負担と期限の確かめ・稼働後の体制の項目は無い
+  plan: 移行計画に「稼働後のリスク対策」（対策・確かめの結果・合意した人と日）、並行稼働なら負担の見込みと現行の保守の期限を必須（新規 265 に入れる。既存 222・200）
+  check_plan: 'Z3.並行（案）: 並行稼働「有」で負担か期限が空'
+  backlog:
+  - 200
+  - 222
+  - 265
+  reviewed_on: 2026-12-24
+- id: MT-OP-01
+  domain: OP
+  name: 運用計画書と運用実施要領の記載事項
+  kind: 方法
+  source:
+    ref: SRC-J1
+    also:
+    - SRC-J2
+    read: DS-100 第 3 編第 9 章 2)-3) p.90-91（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 計画書はア〜カ（定常の監視・維持・ユーザサポート・データの収集と報告・障害時の維持ほか）と附属の監視項目・運用業務フロー。
+    verified_by: []
+  - id: b
+    text: 要領は 8 項目
+    verified_by: []
+  practice:
+    text: 計画の案を開発と並行で作り、運用保守の調達の付属資料に。経験者に「最初から見込んでおけば良かった作業」を聞く。稼働直後は手厚い体制が多い（期間の値は無い）。失敗「運用を考えずに作り、指標値の取得すら困難」（DS-120 p.364-366・420-421）
+    source:
+    - SRC-J2
+    values: []
+  gap: 目録の運用保守の列に文書が無い（`payload/docs/documents.yaml`）
+  plan: 点検表 `ops-plan.yaml`（出典 DS-100 p.90-91）。要領は PJ 計画書の M.5 と対応を付け足りない項目だけ（既存 208 にこの方法で当てる）
+  check_plan: 'Z7（案）: 記載事項の空き。運用計画書のスライドの網羅（残り 0）'
+  backlog:
+  - 208
+  reviewed_on: 2026-12-24
+- id: MT-OP-02
+  domain: OP
+  name: 保守計画書と保守の種類
+  kind: 方法
+  source:
+    ref: SRC-J1
+    also:
+    - SRC-J12
+    - SRC-J2
+    read: DS-100 第 3 編第 9 章 4) p.92-93、共通フレーム 2.3・2.6（◎）。ISO/IEC 14764 は ×
+    body: 読んだ
+  requires:
+  - id: a
+    text: 契約不適合責任の範囲の作業との分担。
+    verified_by: []
+  - id: b
+    text: 附属に定期保守項目と保守業務フロー。
+    verified_by: []
+  - id: c
+    text: 是正・予防・適応・完全化の 4 種
+    verified_by: []
+  practice:
+    text: 設計書・ソースの版を変更管理ツールで一元管理。機能の利用状況を 3 段で調べ利用ログと合わせて廃止・改善の候補に。失敗「契約更新・機器交換の時期を逃す」「担当の交代で作業が漏れる」（DS-120 p.434-440）
+    source:
+    - SRC-J2
+    values: []
+  gap: （是正保守・適応保守は 0 件）
+  plan: 保守計画書の記載事項を点検表に。変更管理台帳の行に「保守の種類」「契約不適合責任の範囲か」（既存 226・193）
+  check_plan: 稼働後の台帳の行に 2 列の空きが無い
+  backlog:
+  - 193
+  - 226
+  reviewed_on: 2026-12-24
+- id: MT-OP-03
+  domain: OP
+  name: SLI・SLO・SLA を分け、エラーバジェットで決める
+  kind: 方法
+  source:
+    ref: SRC-G27
+    also:
+    - SRC-J2
+    read: Google「Site Reliability Engineering」3 章・4 章（◎ 該当の節）
+    body: 読んだ
+  requires:
+  - id: a
+    text: SLI は集計の窓と百分位まで決めた量、SLO は目標、SLA は約束。
+    verified_by: []
+  - id: b
+    text: 予算が残る限りリリースできる
+    verified_by: []
+  practice:
+    text: 定例で指標の基準・達成・見込みを確かめ、集計の粒度を変えて見る（日の平均とピークで高く見えた CPU が 1 分単位では一瞬だった事例）。SLO の値の目安は無い。失敗「定点観測だけで見落とす」（DS-120 p.430-433）
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: nfr-analyst
+  - kind: agent
+    ref: infra-planner
+  gap: 非機能は目標値と測り方つき（`nfr-analyst.md`）、監視は閾値と通知（`schemas.md`）。SLI の定義・区別・予算は 0 件
+  plan: 運用要件書の原本に `service_levels`（SLI の定義・SLO・SLA の有無・NF の ID）。監視の行を SLI に結ぶ。予算を使い切ったときの決めを保守計画に（既存 199・226）
+  check_plan: 'SV1（案）: 可用性・性能の NF に SLI の定義が無い・どの SLI にもつながらない監視の行'
+  backlog:
+  - 199
+  - 226
+  reviewed_on: 2026-12-24
+- id: MT-OP-04
+  domain: OP
+  name: 月次の運用報告 8 項目
+  kind: 方法
+  source:
+    ref: SRC-J1
+    also:
+    - SRC-J2
+    read: DS-100 第 3 編第 9 章 p.95（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 成果指標とサービスレベルの達成・実績の分析と対策・セキュリティ・作業の予実・リスクと課題・構成管理・教育の 8 項目。
+    verified_by: []
+  - id: b
+    text: 未達は分析と対策
+    verified_by: []
+  practice:
+    text: 計画で決めた様式で毎回同じ項目の報告を受け、根拠の不明なものは再提出を求め、長い推移を見る。業務実施部門の出席も勧める。失敗「状況を把握していないための『問題なし』」（DS-120 p.418・430）
+    source:
+    - SRC-J2
+    values: []
+  gap: （運用の文書が無い）
+  plan: 206 の報告の型に運用の月次報告を足し、8 項目を固定の章に。[1]〜[3] は SLI の実績から（既存 206・226）
+  check_plan: '生成器のテスト: 8 章があり、SLO を割った指標の対策の欄が空でない'
+  backlog:
+  - 206
+  - 226
+  reviewed_on: 2026-12-24
+- id: MT-OP-05
+  domain: OP
+  name: 障害の事後レビュー（ポストモーテム）
+  kind: 方法
+  source:
+    ref: SRC-G27
+    also:
+    - SRC-J2
+    read: SRE book 15 章（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 書く条件を事前に決め、影響・対処・根本原因・再発防止を人を責めずに書き、レビューして追う
+    verified_by: []
+  practice:
+    text: 真因まで掘り、事業者をまたぐ調査を発注者が調整（テストの工程の記述）。稼働後の事後レビューの公的な手引きは見つからない（DS-120 p.351-352・358）
+    source:
+    - SRC-J2
+    values: []
+  gap: （ポストモーテム・事後は 0 件）
+  plan: 運用手順書（非定常）に起こす条件と型。行動は課題管理表へ。KZ-02 と同じ型（既存 225）
+  check_plan: 条件に当たる障害に事後レビューのリンクが無い。行動の期限切れを 204 の検査で
+  backlog:
+  - 225
+  reviewed_on: 2026-12-24
+- id: MT-OP-06
+  domain: OP
+  name: 運用・保守への引継ぎ
+  kind: 方法
+  source:
+    ref: SRC-J1
+    also:
+    - SRC-J2
+    read: DS-100 第 3 編第 7 章 p.85（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 設計書・作業経緯・残存課題を確実に引き継ぐ
+    verified_by: []
+  practice:
+    text: 成果物だけでなく「課題」を経緯・決定の理由つきで引き継ぐ。開発と運用の両方が出る会議体と共通の連絡の道具。期間は「1 か月程度を設定するのが一般的ですが、十分ではないケースが多く」3 か月の事例。失敗「キーマンの異動」「障害の時だけ集まり押し付け合い」（DS-120 p.372-373）
+    source:
+    - SRC-J2
+    values:
+    - value: 引継ぎの期間 1 か月が一般的・十分でないことが多い・3 か月の事例
+      from: 事例
+      ref: SRC-J2
+      nature: 実情と事例
+  gap: （M.5.4 の文だけ）
+  plan: 引継ぎの一覧を 3 区分で原本から生成（既存 225）
+  check_plan: '生成器のテスト: 開いている課題・障害の全件が残存課題に出る'
+  backlog:
+  - 225
+  reviewed_on: 2026-12-24
+- id: MT-OP-07
+  domain: OP
+  name: トイル（人の手作業）を測って上限を置く
+  kind: 方法
+  source:
+    ref: SRC-G27
+    also:
+    - SRC-J2
+    read: SRE book 5 章（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 手作業・繰り返し・自動化できる作業を測り、各人の時間の 50% 未満に保つ
+    verified_by: []
+  practice:
+    text: 設計の段で指標値の取り方と運用の工数を確かめ、要る機能を決める（OP-09）。上限の値（50%）は SRE book だけで DS-120 に無い（DS-120 p.364-365）
+    source:
+    - SRC-G27
+    - SRC-J2
+    values:
+    - value: トイルは各人の時間の 50% 未満
+      from: 出典
+      ref: SRC-G27
+      nature: Google の運用の値
+  gap: （案件にも汎用版自身にも測り方が無い）
+  plan: '(1) 運用設計の定常の作業に「手作業か・頻度・時間・自動化の予定」（既存 208）。(2) 汎用版自身: 人の手が要った作業の時間を PR ごとに記録し、人は最終の確認だけ、の進み具合を測る（既存 213）'
+  check_plan: (1) 4 列の空き。(2) 人の手の時間 ÷ 全体の時間を週ごとに
+  backlog:
+  - 208
+  - 213
+  reviewed_on: 2026-12-24
+- id: MT-OP-08
+  domain: OP
+  name: 運用保守定例会議で事実をつかむ（基準・見込み・推移・粒度・「問題なし」の根拠）
+  kind: 方法
+  source:
+    ref: SRC-J2
+    read: DS-120 第 9 章 Step.4 1 p.430-433（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 決めた様式で毎回同じ項目を受け、根拠の不明なものは再提出を求める。
+    verified_by: []
+  - id: b
+    text: 「基準を満たしているのか…今後どうなる見込みなのか」「特筆すべき事項を事業者から引き出す」「定点観測だけでは問題を見落とす…時間軸を変えたり、集計の仕方を変えたり」
+    verified_by: []
+  practice:
+    text: 報告 → 長い推移 → 粒度や軸を変える → 疑問は説明を求める。業務実施部門の出席も勧める。値は無い。失敗「漫然と聞くだけ」「状況を把握していない『問題なし』」「平均とピークだけで過剰な構成を続ける」
+    source: []
+    values: []
+  gap: PJ 計画書に会議体の項目（`pj-management.yaml` の M.7.1）はあるが、運用保守の定例の報告の項目と確かめの点は無い。運用の文書も無い（`documents.yaml`）
+  plan: 226 の月次報告の型に指標ごとの「基準・実績・判定・見込み」と推移と「特筆すべき事項」。「問題なし」の行に根拠を必須、粒度を変えた図を 1 つ以上（既存 226・206）
+  check_plan: 報告の生成器のテストで「問題なし」の根拠が空なら落ちる。見込みの空きを数える
+  backlog:
+  - 206
+  - 226
+  reviewed_on: 2026-12-24
+- id: MT-OP-09
+  domain: OP
+  name: 運用で指標値を取れるように、設計の段で取り方と工数を決める
+  kind: 方法
+  source:
+    ref: SRC-J2
+    read: DS-120 第 7 章 Step.5 2 A p.364-365・第 9 章 p.436（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「指標値や関連するデータをどのように取得し集計するか？作業にどれくらいの工数がかかるか？を確認し、必要な機能や運用作業を検討」する。
+    verified_by: []
+  - id: b
+    text: ログとトランザクションに改善の検討の情報も残す
+    verified_by: []
+  practice:
+    text: 目標と指標 → 取り方・集計・工数を設計で → 要る機能（抽出・レポート）と運用作業を足す。運用保守の経験者に聞く。値は無い。失敗「評価のたびに大きな工数で、取得と集計の機能を追加開発」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: nfr-analyst
+  gap: 非機能は目標値と測り方つき（`nfr-analyst.md`）。業務の指標（KPI）の取り方・集計の工数・ログに残す項目の決まりは無い
+  plan: 199 の運用要件書に `kpi_collection`（指標・元のデータ・集計の方法と頻度・工数・要る機能の ID）、PJ 計画書の目標の指標の全件に行（既存 199・208）
+  check_plan: 目標の指標で取り方の行が無いもの・要る機能の ID が要件に無いものを警告
+  backlog:
+  - 199
+  - 208
+  reviewed_on: 2026-12-24
+- id: MT-WR-01
+  domain: WR
+  name: 一文を短く、一文の論点は一つ
+  kind: 方法
+  source:
+    ref: SRC-J35
+    read: 文化審議会「公用文作成の考え方（建議）」令和 4 年 1 月 Ⅲ 3 p.10、解説 p.44（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「一文を短くする」「一文の論点は、一つにする」。
+    verified_by: []
+  - id: b
+    text: 「50～60 字ほどになってきたら読みにくくなっていないか意識する」
+    verified_by: []
+  practice:
+    text: 文書の目的と相手で常体・敬体を選び統一し、一文を短く。目安 50〜60 字（公用文 解説 p.42・44）
+    source:
+    - SRC-J35
+    values:
+    - value: 一文 50〜60 字で読みにくくなっていないか意識する
+      from: 出典
+      ref: SRC-J35
+      nature: 目安
+  gap: スライドの 1 行の上限（P9。`payload/tools/visual_check.py`）は 1 行の字数で一文の字数ではない。HTML・Excel の文の長さの検査は無い
+  plan: 原本の文の項目の一文の字数を数える。60 字超で警告、90 字（仮）超で客先への提出の関門でエラー。読点 3 つ以上も警告（既存 197 の機械で見る部分の基準値。#55 の 165・166 と同じ PR の担当に方法の ID つきで渡す）
+  check_plan: RD1（案）の件数を版ごとに数え、213 の「読みやすさ」の指摘の件数と並べて効いたかを見る
+  backlog:
+  - 197
+  reviewed_on: 2026-12-24
+- id: MT-WR-02
+  domain: WR
+  name: 結論を先に、読み手の視点で構成
+  kind: 方法
+  source:
+    ref: SRC-J35
+    read: Ⅰ 1・Ⅲ 4 p.3・p.10（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「結論は早めに示し、続けて理由や詳細を説明する」「分量の限度を決めておく」
+    verified_by: []
+  practice:
+    text: 書く前に「何を・目的・根拠・誰に向けて」を整理。標題に主題と性格（報告・提案など）を入れ 1 行に。定期の文書は同じ構成に。失敗「最後まで読まないと分からない」（公用文 解説 p.43・46）
+    source:
+    - SRC-J35
+    values: []
+  applied_to:
+  - kind: agent
+    ref: req-reviewer
+  - kind: agent
+    ref: doc-visualizer
+  - kind: tool
+    ref: spec_check.py#check_doc_structure
+  gap: スライドは「題 = 結論の一文」（`render_slides.py`）、冒頭の文と読む人は E1・E2。冒頭が結論かと、読み手ごとの書き分けは見ていない
+  plan: 197 の読み手の観点に「冒頭の文が結論か」「分量の限度」を公用文の番号つきで。目録の `readers` ごとに使ってよい語を基準に（既存 197）
+  check_plan: '読み手のレビューの観点の点を版ごとに。RD4（案・情報）: 冒頭が「〜のため」「〜の経緯で」で始まる'
+  backlog:
+  - 197
+  reviewed_on: 2026-12-24
+- id: MT-WR-03
+  domain: WR
+  name: 略語・専門用語・外来語は初めに元の語か説明
+  kind: 方法
+  source:
+    ref: SRC-J35
+    also:
+    - SRC-G24
+    - SRC-J10
+    read: Ⅰ 4 ク・Ⅱ 2-4 p.7（◎）、W3C WCAG 2.2 3.1.3-3.1.5（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「略語は、元になった用語を示してから用い」。
+    verified_by: []
+  - id: b
+    text: 専門用語は言い換えるか説明を添える
+    verified_by: []
+  practice:
+    text: 聞いて分かりにくい漢語は和語に、重さが要るときは述部に漢語。配信の文字起こしは用語を前もって用意（公用文 解説 p.41、DS-672.1 p.17）
+    source:
+    - SRC-J35
+    - SRC-J10
+    values: []
+  applied_to:
+  - kind: tool
+    ref: spec_check.py#check_terms
+  gap: 用語集と T1・T2。略語の初出の展開の検査は無い。英字の項目名は 166 で未着手
+  plan: 英字の略語が初出に説明が無く用語集にも無いものを数える。用語集に `abbr`・`plain` の欄（既存 197・166）
+  check_plan: 'RD2（案）: 客先への提出の関門で 0 件'
+  backlog:
+  - 166
+  - 197
+  reviewed_on: 2026-12-24
+- id: MT-WR-04
+  domain: WR
+  name: 二重否定・受身の多用・曖昧な係り方を避ける
+  kind: 方法
+  source:
+    ref: SRC-J35
+    read: Ⅲ 3 カ〜ス p.10（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「受身形をむやみに使わない」「二重否定はどうしても必要なとき以外には使わない」「複数の意味に取れることがないように」
+    verified_by: []
+    partial:
+    - ref: A2
+      sample: tests/tools/test_spec_check.py::test_曖昧な言葉は警告
+      covers: 決めた曖昧な言葉の一覧に当たる文
+      missing: 受身の多用・二重否定・曖昧な係り方
+  practice:
+    text: 例文の書き換えのほかは出典に無い（公用文 解説 p.45）
+    source:
+    - SRC-J35
+    values: []
+  applied_to:
+  - kind: tool
+    ref: spec_check.py#check_inquiry_candidates
+  gap: 曖昧な言葉は A2（`spec_check.py`）。文の形は見ていない
+  plan: A2 の語の隣に文の形の一覧（〜ないわけではない・1 文に「〜され」2 つ以上・連用中止 3 つ以上）（既存 197）
+  check_plan: 'RD3（案）: 低の警告から始め、オーナーの指摘と照らして重さを決める'
+  backlog:
+  - 197
+  reviewed_on: 2026-12-24
+- id: MT-WR-05
+  domain: WR
+  name: 図表・PDF・スライドは説明を本文に書き、読み上げの順と代替テキストを整える
+  kind: 方法
+  source:
+    ref: SRC-J10
+    read: デジタル庁「DS-672.1 ウェブアクセシビリティ広報向けガイドブック」（2026-06）2.4.4・2.5.1（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: HTML の頁が最もアクセシビリティが高い。
+    verified_by: []
+  - id: b
+    text: PDF・スライドの前に HTML にできないか確かめ、するなら読み上げの順と代替テキストを整える。
+    verified_by: []
+  - id: c
+    text: 複雑な図表は「本文中に十分な説明を記載した上で、代替テキスト内では説明の記載箇所を示す」
+    verified_by: []
+  practice:
+    text: HTML にできるか → PDF・スライドなら順と代替テキスト → 図表の説明は本文に。値は無い。失敗「非常に長い代替テキストが要る図表を作る」
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: doc-visualizer
+  gap: 主の形は HTML（`documents.yaml` の `formats`）、図の SVG に `role="img"` と `aria-label`（`payload/tools/diagrams.py`）。図の説明が本文にあるか・PowerPoint の読み上げの順の検査は無い
+  plan: 197 の機械の部分に「図の前後に図の ID を指す説明の文か表」。PowerPoint は図形の読み上げの順（題 → 冒頭の文 → 本文）を render でそろえ visual_check で確かめる（既存 197）
+  check_plan: 'RD5（案）: 説明の無い図の件数が客先への提出の前の関門で 0'
+  backlog:
+  - 197
+  reviewed_on: 2026-12-24
+- id: MT-UI-01
+  domain: UI
+  name: ヒューリスティック評価（Nielsen の 10 の原則）
+  kind: 方法
+  source:
+    ref: SRC-G23
+    also:
+    - SRC-J9
+    read: Nielsen「10 Usability Heuristics」（nngroup。1994・2020 更新）（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 状態が見える・実世界の言葉・やり直せる・一貫性・誤りの防止・選べる・近道・余計なものが無い・回復・助け、で画面を評価
+    verified_by: []
+  practice:
+    text: 利用ニーズを決めるときに評価の方法（ユーザビリティテスト・ヒューリスティック評価・チェックツール）を計画する（DS-670.1 3.1.1）
+    source:
+    - SRC-J9
+    values: []
+  applied_to:
+  - kind: agent
+    ref: ux-designer
+  - kind: agent
+    ref: design-reviewer
+  - kind: agent
+    ref: poc-builder
+  gap: （0 件）。個々の原則の一部は用語集・画面のメッセージ・共通部品（設計中）に当たる
+  plan: design-reviewer に観点「使いやすさ」を ID で。画面詳細設計と PoC の画面、build-loop の段 5 のスクリーンショットを 10 の原則で採点。原則 3・5・9 の既定は共通部品の定義に（新規 262。既存 224）
+  check_plan: レビューの JSON の scores に 10 のキー。原則ごとの指摘の件数が共通部品の後に減るか
+  backlog:
+  - 224
+  - 262
+  reviewed_on: 2026-12-24
+- id: MT-UI-02
+  domain: UI
+  name: WCAG 2.2 の達成基準（AA）
+  kind: 方法
+  source:
+    ref: SRC-G24
+    also:
+    - SRC-J9
+    - SRC-J16
+    read: W3C 勧告 2024-12-12 Conformance・1.4.3・2.1.1・2.4.7・2.5.8・3.3.1（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 適合のレベルを決め達成基準ごとに確かめる（対比 4.5:1・キーボード・フォーカス・押す所 24×24 px・誤りを文字で）
+    verified_by: []
+  practice:
+    text: アクセシビリティのニーズ（利用者の種類と特性・端末と支援機器・感覚モダリティ）を決める（DS-670.1 3.2 は見出しだけ）。発注者が画面操作性の標準を作って説明する（合意ガイド 画面編 03T001）
+    source:
+    - SRC-J9
+    - SRC-J15
+    - SRC-J16
+    values: []
+  applied_to:
+  - kind: agent
+    ref: nfr-analyst
+  - kind: agent
+    ref: ux-designer
+  gap: 決まりの文（`payload/.claude/rules/ui.md`）と H5 の対比（`visual_check.py`）。レベルの欄・キーボード・フォーカス・大きさの確かめは無い
+  plan: 非機能要件にアクセシビリティのレベルの行。build-loop の段 5 の E2E に機械で見られる達成基準の検査（新規 262。既存 224）
+  check_plan: 'AX1（案）: 選んだレベルの機械で見られる達成基準の違反が 0 件'
+  backlog:
+  - 224
+  - 262
+  reviewed_on: 2026-12-24
+- id: MT-UI-03
+  domain: UI
+  name: デジタル庁デザインシステム
+  kind: 方法
+  source:
+    ref: SRC-J11
+    also:
+    - SRC-J16
+    read: デジタル庁「デザインシステムβ版」v2.18.5 入口の頁（△）
+    body: 一部
+  requires:
+  - id: a
+    text: デザイントークンとコンポーネントで画面を組み、使い方の決まりに従う
+    verified_by: []
+  practice:
+    text: 合意ガイド 画面編の成果物「画面遷移・レイアウト共通ルール」。ボタンを入力系・承認系に分けて体裁とアクションをそろえる（03T002）
+    source:
+    - SRC-J15
+    - SRC-J16
+    values: []
+  applied_to:
+  - kind: agent
+    ref: ux-designer
+  gap: （0 件）。見た目は Skill `frontend-design` に任せ「どの案件でも同じ配色」を避けている（`ui.md`）
+  plan: 共通部品の定義に当てる（部品の一覧をコンポーネントの一覧と照合）。行政の案件で既定にするかは人の判断（5 章 D3）（既存 224）
+  check_plan: 共通部品の雛形の各部品に照合したコンポーネント名か「当たる物が無い」
+  backlog:
+  - 224
+  reviewed_on: 2026-12-24
+- id: MT-UI-04
+  domain: UI
+  name: ISO 9241-110 の対話の原則
+  kind: 方法
+  source:
+    ref: SRC-ISO9241-110
+    also:
+    - SRC-J9
+    read: ISO 9241-110:2020（× 要約も取れず）
+    body: 未確認
+  requires:
+  - id: a
+    text: 未確認
+    verified_by: []
+  practice:
+    text: 出典に無い（DS-670.1 の利用時品質は UI-05）
+    source:
+    - SRC-J9
+    values: []
+  status: 当てない
+  reason: 当てない（今は）。原文も要約も読めていない。対話の原則の評価は UI-01 で当てる。発注元が求める案件で買って照合する
+  gap: —
+  plan: 当てない（今は）。原文も要約も読めていない。対話の原則の評価は UI-01 で当てる。発注元が求める案件で買って照合する
+  check_plan: —
+  reviewed_on: 2026-12-24
+- id: MT-UI-05
+  domain: UI
+  name: 利用時品質の目標と評価の計画
+  kind: 方法
+  source:
+    ref: SRC-J9
+    read: デジタル庁「DS-670.1 ユーザビリティガイドライン」（2026-06）3.1.1・3.4.1（◎ その頁）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 主要手続ごとに有効性（●% が完了）・効率性（平均 ● 秒以内）・満足性（●% がスムーズと感じる）の目標を置き、評価の方法を先に計画する
+    verified_by: []
+  practice:
+    text: 利用ニーズ → アクセシビリティのニーズ → 実態調査 → 目標 → 要件 → 試作 → 評価 → 改善（目次の順）。目標の値は「●」の空欄で出典の値は無い。詳しい版 DS-671.1 は未取得
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: nfr-analyst
+  - kind: agent
+    ref: ux-designer
+  gap: （利用時品質 0 件・ユーザビリティテスト 0 件。要件の点検表の「操作手順」はある `ipa-requirements-guide-2.yaml`）
+  plan: 非機能要件に主要手続ごとの 3 指標の目標（値は発注元と決める）と評価の方法。テストの計画に評価の行（新規 262 に入れる。既存 224）
+  check_plan: 'UX1（案）: 主要手続ごとに 3 指標の目標と評価の方法の空きが 0 件'
+  backlog:
+  - 224
+  - 262
+  reviewed_on: 2026-12-24
+- id: MT-KZ-01
+  domain: KZ
+  name: 問題解決と予防処置
+  kind: 方法
+  source:
+    ref: SRC-J12
+    also:
+    - SRC-J4
+    read: 共通フレーム第 3 部 4.7（◎）。ISO 9001:2015 10.2 は ×
+    body: 読んだ
+  requires:
+  - id: a
+    text: 記録票に原因の調査・分析・解決と横断の傾向。
+    verified_by: []
+  - id: b
+    text: 「再発を防止するための予防処置」。
+    verified_by: []
+  - id: c
+    text: 報告を標準化にフィードバック
+    verified_by: []
+  practice:
+    text: 「条件付き了承」「要改善」なら統括責任者が対応策を指示 → 担当が報告 → 改善計画を PMO へ → PMO が確かめ後の工程に反映。帳票 結果シートの「対応を要する課題」（課題・責任者・期限・チェックシートの行）（工程レビュー 手順書 2(2)）
+    source:
+    - SRC-J4
+    values: []
+  gap: 案件から汎用版への要望の記録（`harness-feedback.yaml`）と「直した崩れは検査に足す」（`docs/lessons.md`）。原因の区分・予防処置・効果の確かめの欄は未確認
+  plan: 要望の記録に `cause`・`prevention`（どの検査・観点・担当の文に変えたか）・`verified_by`。同じ原因が 2 回で「効いていない」と知らせる（既存 213）
+  check_plan: 'HF1（案）: 完了の行で prevention が空。測定: 同じ原因の再発の件数'
+  backlog:
+  - 213
+  reviewed_on: 2026-12-24
+- id: MT-KZ-02
+  domain: KZ
+  name: 責めない事後検証
+  kind: 方法
+  source:
+    ref: SRC-G27
+    read: SRE book 15 章（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 起こす条件を事前に決め、根本原因と対応をレビューする。
+    verified_by: []
+  - id: b
+    text: 「An unreviewed postmortem might as well never have existed」
+    verified_by: []
+  practice:
+    text: 公的な手引きで手順を見つけていない（稼働後の障害は OP-05）
+    source: []
+    values: []
+  gap: 障害の重さと報告の期限は記載事項に。AI の作業の失敗の事後検証の条件・型は 0 件
+  plan: 起こす条件を 190 の閾値の表に（ゲートで差し戻し・客先の指摘で重さ高・同じ検査の格上げ）。型は KZ-01 の行 ＋ 影響・時系列。新しい文脈のレビューを通す（既存 213・190）
+  check_plan: '条件に当たった件数と記録の件数の差が 0。HF2（案）: 対応が「気をつける」の形（検査・観点・担当の文を指さない）'
+  backlog:
+  - 190
+  - 213
+  reviewed_on: 2026-12-24
+- id: MT-KZ-03
+  domain: KZ
+  name: 区切りごとの振り返り
+  kind: 方法
+  source:
+    ref: SRC-G33
+    also:
+    - SRC-J4
+    read: Schwaber・Sutherland「The Scrum Guide」2020-11 Sprint Retrospective p.11（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 区切りの終わりに人・やり取り・手順・道具・完了の定義を点検し、最も効く改善を次の区切りの作業に入れる
+    verified_by: []
+  practice:
+    text: 工程の最後に PJMO が再び自己点検（対応策の実施・次の工程に響くリスクの残り）→ PMO が確かめる。帳票 チェックシートの「工程完了時 自己点検結果記入欄」（工程レビュー 手順書 2(3)）
+    source:
+    - SRC-J4
+    values: []
+  applied_to:
+  - kind: agent
+    ref: pm-planner
+  gap: （振り返りは 0 件。`payload/tools/phase_close.py` に段が無い）
+  plan: phase_close の条件に振り返りの記録（外れた前提・効いた改善・次のフェーズの WBS に入れた行）。材料は 207・196・213 から AI が作る（新規 256）
+  check_plan: 'phase_close の条件: 記録があり、改善が次のフェーズの WBS の行を 1 つ以上指す'
+  backlog:
+  - 256
+  reviewed_on: 2026-12-24
+- id: MT-KZ-04
+  domain: KZ
+  name: 目的から測るものを決める（GQM）
+  kind: 方法
+  source:
+    ref: SRC-G34
+    also:
+    - SRC-J22
+    read: Basili ほか「The Goal Question Metric Approach」1994 1-2 章（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 測定は目的 → 問い → 測るものの順で決め、目的に効かない測定はしない
+    verified_by: []
+  practice:
+    text: 開始の時に範囲を決め、知識エリアごとに測定の目的と導出尺度・ベース尺度を決める。帳票 測定分析データ一覧表。管理帳票から集め、ツールで自動で集めてもよい（見える化 総集編 4.1）
+    source:
+    - SRC-J22
+    values: []
+  gap: （main）。統括の台帳の設計の J1〜J5 は同じ考え（未マージ）
+  plan: 方法の台帳の「確かめ方」と、台帳の列（204）の定義に 3 段を必須に（既存 204・213。この定義の 2 章にも当てた）
+  check_plan: 'ME3: どの方法も確かめ方が検査の番号か測定の式を持つ'
+  backlog:
+  - 204
+  - 213
+  reviewed_on: 2026-12-24
+- id: MT-KZ-05
+  domain: KZ
+  name: 自律改善の 9 段（気づき → 因果 → 原因 → 比べる → 改善計画 → 知識の蓄積）
+  kind: 方法
+  source:
+    ref: SRC-J28
+    read: IPA SEC「プロセス改善ナビゲーションガイド 自律改善編」（2013-03）第 1 章 4（◎ 第 2 章以降のシートは未読）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 問題気づきシートで事実を捉え、因果で本来の原因と重要な問題に絞り、良い所・悪い所を書き、良い事例・他の組織と比べ、技法とツールを調べ、改善計画にまとめて共有し、シートの中身を知識として蓄積する
+    verified_by: []
+  practice:
+    text: 上の 9 段の順。値は無い。「他者からの指示・指摘より自らの気づきの方が効果的に実践できる」→ 当事者が自分で書き出す
+    source: []
+    values: []
+  gap: 直せない指摘を原文・対象・期待・証拠・回避策・優先度・状態で集める（`payload/docs/00-project/harness-feedback.yaml`）、直した崩れを検査に足す（`docs/lessons.md`）。原因の欄・原因で束ねる段・改善計画の段は無い
+  plan: '`harness-feedback.yaml` に `cause`・`group`。collect_feedback で原因ごとに数え、同じ原因 2 回で改善計画の候補（既存 213。KZ-01 の HF1 と同じ PR）'
+  check_plan: '原因が空の指摘の件数を集計に出す。測定: 原因ごとの再発の件数'
+  backlog:
+  - 213
+  reviewed_on: 2026-12-24
+- id: MT-CI-01
+  domain: CI
+  name: コミットのビルドを 10 分以内に保つ
+  kind: 方法
+  source:
+    ref: SRC-G28
+    also:
+    - SRC-G29
+    - SRC-J2
+    read: Fowler「Continuous Integration」2024-01 Keep the Build Fast（◎）、DORA「Continuous integration」（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「a ten minute build is perfectly within reason」。
+    verified_by: []
+  - id: b
+    text: DORA は「upper limit of about 10 minutes」
+    verified_by: []
+  practice:
+    text: 自動テストの初期費用・維持費・結果の分析の作業の増を理解して導入を決める。維持できないと見合わない（DS-120 p.341-342）。所要の目安は Fowler・DORA の 10 分だけ
+    source:
+    - SRC-J2
+    - SRC-G28
+    - SRC-G29
+    values:
+    - value: コミットのビルド 10 分
+      from: 出典
+      ref: SRC-G28
+      nature: 目安
+  applied_to:
+  - kind: agent
+    ref: release-engineer
+  gap: 汎用版の CI は 10 分を目標に書く（`.github/workflows/ci.yml`）。案件の雛形は目標も上限も無い 1 本の job（`payload/.github/workflows/ci.yml`）。試しの案件は 17〜31 分（speedup-plan の実測）
+  plan: 雛形に段ごとの `timeout-minutes` と所要を要約に書く段。実行の記録から週ごとの中央値と 90 パーセンタイルを出し、10 分を超えたら改善の台帳に行を足す道具（新規 266。speedup の S2・S3 の効果の測り方を兼ねる）
+  check_plan: '測定: 週ごとの中央値・90 パーセンタイル、10 分を超えた週の数'
+  backlog:
+  - 266
+  reviewed_on: 2026-12-24
+- id: MT-CI-02
+  domain: CI
+  name: 段に分けたパイプライン
+  kind: 方法
+  source:
+    ref: SRC-G28
+    read: Fowler 同 Deployment Pipeline の段落（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 最初の段は速い単体テストだけ、遅いテストは後の段
+    verified_by: []
+  practice:
+    text: 公的な手引きに無い
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: release-engineer
+  gap: 汎用版は PR と毎晩に分ける（`.github/workflows/nightly.yml`）。案件はテストが 1 本の job
+  plan: '雛形を「段 1: 単体と spec_check --build」「段 2: ステップ定義・API（並列）」「段 3: E2E・全部の見かけの検査（毎晩とゲート）」に（新規 266）'
+  check_plan: CI-01 の測定を段ごとに
+  backlog:
+  - 266
+  reviewed_on: 2026-12-24
+- id: MT-CI-03
+  domain: CI
+  name: テストを大きさ（使ってよい資源）で分ける
+  kind: 方法
+  source:
+    ref: SRC-G30
+    also:
+    - SRC-G25
+    - SRC-J2
+    read: Winters ほか「Software Engineering at Google」11 章 Test Size（◎）、JSTQB 5.1.6（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: small は 1 プロセス・I/O しない、medium は localhost まで。
+    verified_by: []
+  - id: b
+    text: 「write the smallest possible test」
+    verified_by: []
+  practice:
+    text: カバレッジは 100% に近づくほど費用が等比級数的に増えるので適切に定める（DS-120 p.339）。大きさの分け方は出典に無い
+    source:
+    - SRC-J2
+    values: []
+  applied_to:
+  - kind: agent
+    ref: test-writer
+  gap: 汎用版は資源の印で分ける（`payload/tests/conftest.py`）。案件のテストの決まりは層だけ（`payload/.claude/rules/testing.md`）
+  plan: 案件のテストの決まりに層ごとの制約と印。conftest で単体の層の I/O・外部プロセスを止める（新規 267）
+  check_plan: 単体の層で I/O を呼ぶテストが 0 件（機械で落ちる）。単体の所要の 90 パーセンタイル
+  backlog:
+  - 267
+  reviewed_on: 2026-12-24
+- id: MT-CI-04
+  domain: CI
+  name: 不安定なテスト（flaky）を数えて直す
+  kind: 方法
+  source:
+    ref: SRC-G30
+    read: '11 章 Case Study: Flaky Tests Are Expensive（◎）'
+    body: 読んだ
+  requires:
+  - id: a
+    text: 自動の再実行は「only delaying the need to address the root cause」。
+    verified_by: []
+  - id: b
+    text: 原因を切り離して直す
+    verified_by: []
+  practice:
+    text: 公的な手引きに無い
+    source: []
+    values: []
+  gap: （flaky・不安定は 0 件）
+  plan: 毎晩の全件で落ちたテストを同じコミットでもう 1 回回し、通ったものを不安定として記録し印を付ける（新規 267）
+  check_plan: 週ごとの不安定の件数と直すまでの日数
+  backlog:
+  - 267
+  reviewed_on: 2026-12-24
+- id: MT-CI-05
+  domain: CI
+  name: 並列にし、分け方の偏りを測る
+  kind: 方法
+  source:
+    ref: SRC-G31
+    also:
+    - SRC-G32
+    read: pytest-xdist の文書 --dist（◎）、GitHub Docs matrix（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 所要の差が大きいテストは worksteal。
+    verified_by: []
+  - id: b
+    text: matrix で複数の実行
+    verified_by: []
+  practice:
+    text: 公的な手引きに無い
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: env-engineer
+  gap: 汎用版は 3 組 ＋ loadfile、目安の秒は手で写した値（`bin/ci_shard.py`）。案件の雛形は並列が無い
+  plan: 雛形に汎用版と同じ分け方（S2）。目安の秒を毎晩の --durations から自動で書き直す（新規 266）
+  check_plan: 組ごとの所要の最大 ÷ 最小（1.5 倍〈仮〉を超えたら分け直す）
+  backlog:
+  - 266
+  reviewed_on: 2026-12-24
+- id: MT-CI-06
+  domain: CI
+  name: 変わった所に関わるテストだけ回す
+  kind: 方法
+  source:
+    ref: SRC-G32
+    also:
+    - SRC-G25
+    - SRC-J2
+    read: GitHub Docs paths（◎）、JSTQB 2.3（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 変わったパスで回すかを決める。
+    verified_by: []
+  - id: b
+    text: 保守のテストは影響分析で範囲
+    verified_by: []
+  practice:
+    text: 運用中の変更は変更管理の記録で設計書とソースの版を追う（DS-120 p.434）。テストを選ぶ手順は出典に無い
+    source:
+    - SRC-J2
+    values: []
+  gap: 汎用版は md だけなら飛ばす（`bin/ci_changes.py`）。案件の visual-check は paths で変わった文書だけ。案件のテストは常に全件
+  plan: 段 1 で `impact.py` の下流の単体テスト仕様の ID からテストを選び、全件は段 3 に（新規 267。S1・S3 を案件のテストへ）
+  check_plan: 毎晩の全件で落ちたのに PR の選んだ範囲で回らなかった件数（取りこぼし）が 0
+  backlog:
+  - 267
+  reviewed_on: 2026-12-24
+- id: MT-CI-07
+  domain: CI
+  name: 壊れたビルドはすぐ直すか戻す
+  kind: 方法
+  source:
+    ref: SRC-G28
+    also:
+    - SRC-G29
+    read: Fowler Fix Broken Builds Immediately（◎）、DORA（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「If the build can't be fixed in a few minutes … reverted」
+    verified_by: []
+  practice:
+    text: 公的な手引きに無い
+    source: []
+    values: []
+  applied_to:
+  - kind: agent
+    ref: release-engineer
+  gap: 毎晩の全件が落ちると Issue（`.github/workflows/nightly.yml`）。直すまでの目標・戻す判断・案件の毎晩は無い
+  plan: 毎晩の Issue に壊したコミットの範囲を出す。案件リードの決まりに「main の CI が落ちたら次の作業の前に直すか戻す（戻すのは人の承認）」。雛形に毎晩の段（新規 266）
+  check_plan: 毎晩の Issue が開いてから閉じるまでの時間
+  backlog:
+  - 266
+  reviewed_on: 2026-12-24
+customs:
+- id: CU-01
+  text: 週次の定例で進捗を報告する
+  domain: PM
+  searched: DS-120 は「事業者ごとに月 1 回程度」が基本
+  where: pj_manage の会議体の既定の頻度と進捗報告（206）
+- id: CU-02
+  text: 遅れが一定の日数・割合を超えたら赤・黄・緑で示す
+  domain: PM
+  searched: DS-120・見える化に値は無い
+  where: 190 の閾値の表
+- id: CU-03
+  text: SPI・CPI が 0.9 を下回ったら手を打つ
+  domain: PM
+  searched: DS-120 の EVM の節に値は無い。GAO は第 17 章の一部だけ読み閾値は見ていない
+  where: 196 の進み具合の測り方
+- id: CU-04
+  text: レビューの指摘を重要度（大・中・小）と区分（誤り・漏れ・曖昧・表記・改善の提案など）で分けて数える
+  domain: PM・DS
+  searched: 高信頼化は密度の式だけ。区分の別の方法は ODC（RV-05）
+  where: 207 のレビュー記録表、DS-11 の集計
+- id: CU-05
+  text: 設計の指摘密度に「1 頁あたり何件」の社内の目安を持つ
+  domain: DS
+  searched: 値は無い
+  where: DS-11 の集計（値は PJ の実績から）
+- id: CU-06
+  text: 見積にリスクの予備（コンティンジェンシー）を一定の割合で積む
+  domain: PM
+  searched: DS-120 の見積りの精査・GAO の読んだ範囲に割合は無い
+  where: estimate の別紙（PM-02）
+- id: CU-07
+  text: 議事録を会議の翌営業日までに出し、相手の確認を取る
+  domain: PM
+  searched: モデル契約 第 12 条は「○日以内」の空欄と、異議が無ければ承認とみなすことだけ
+  where: 会議体一覧（DOC-R13）の決め
+- id: CU-08
+  text: 課題・問合せの回答の期限を起票から一律の日数（1 週間など）にする
+  domain: PM
+  searched: 無い
+  where: inquiries の needed_by の初期値（PM-11）
+- id: CU-09
+  text: 文書の表紙の次に改版履歴（版・日付・内容・変更者）の表を置く
+  domain: DS・WR
+  searched: 公用文・読んだ手引きに無い。汎用版の Excel の成果物は改版履歴のシートを既に持つ（`payload/tools/people_sheet.py`）
+  where: 目録の各文書の共通の部（render の表紙）
+- id: CU-10
+  text: 設計書の表紙に承認欄（作成・確認・承認の名前と日付）
+  domain: DS
+  searched: 無い
+  where: 文書の表紙と客先の承認の記録（指摘表の完了日）
+- id: CU-11
+  text: 設計書は社内レビューを通してから客先レビューに出す（2 段）
+  domain: DS
+  searched: 無い（合意ガイドは開発者だけの点検の後に共同レビューとする。RQ-04 で当たる）
+  where: review の Skill の順（社内 → 客先の指摘表 DOC-P15）
+- id: CU-12
+  text: 画面のレイアウトを Excel の方眼紙で描く
+  domain: DS
+  searched: 無い
+  where: 当てない案もある（合意ガイド 03R202 は操作できる画面で確かめるとする）
+- id: CU-13
+  text: メッセージ一覧（ID・種別・文言）を全画面で共通に持つ
+  domain: DS
+  searched: 読んだ範囲に無い
+  where: 共通部品の定義と DS-07 のエラーの形
+- id: CU-14
+  text: テストの期間中、毎日の朝会でケースの消化数と障害の残りを見る
+  domain: TS
+  searched: DS-120 は定例会議と曲線の見方まで
+  where: 206 の進捗の型と TS-09 の図
+- id: CU-15
+  text: テストの全ケースにキャプチャなどの証跡を残し、実施者と確認者の 2 人が署名する
+  domain: TS
+  searched: DS-120 はツールの出力を証跡として求めるだけ（p.352）
+  where: 219 の報告と実行の記録の形
+- id: CU-16
+  text: 障害の重要度を A・B・C の 3 段（または 4 段）にする
+  domain: TS
+  searched: JSTQB は重要度の欄があることだけ、DS-120 は段の数を書いていない
+  where: 86 の台帳の値
+- id: CU-17
+  text: 原因の分析を「なぜ」を 5 回くり返して行う
+  domain: TS・KZ
+  searched: DS-120 は「真因まで深掘り」だけで回数は無い
+  where: TS-11 の真因の欄の書き方の例（数を決まりにしない）
+- id: CU-18
+  text: 移行リハーサルを複数回（1 回目で手順を直し、次で時間を測る）
+  domain: MG
+  searched: DS-100・DS-120・再構築ガイドに回数は無い
+  where: '移行計画 G.4.1 の既定の値（`status: 仮`）'
+- id: CU-19
+  text: 移行の当日に時刻を決めた複数の判断の点で続けるか戻すかを決める
+  domain: MG
+  searched: DS-120 は移行判定と稼働判定の 2 段まで
+  where: 移行計画 G.5.2（汎用版は判断の時刻の項目を既に持つ）
+- id: CU-20
+  text: リリースの前に変更の凍結の期間（コードフリーズ）を置く
+  domain: TS・CI
+  searched: 無い
+  where: 総合テストの入る条件か、変更管理台帳（193）の受付の決まり
+- id: CU-21
+  text: 稼働直後の一定期間を手厚い体制（ハイパーケア）にする
+  domain: OP
+  searched: DS-120 は「手厚い…体制をとることがしばしば」と書くが期間の値は無い（p.421）
+  where: 208 の運用計画書の体制の節
+- id: CU-22
+  text: 障害の第一報を決めた時間の内に関係者に入れる
+  domain: OP
+  searched: DS-100 は連絡の手段と報告の要領を書くとするだけ
+  where: 225 の運用手順書（非定常）と 199 の値
+- id: CU-23
+  text: 1 枚のスライドに伝えることを 1 つにする
+  domain: WR
+  searched: 公用文の「一文の論点は一つ」は文の話
+  where: 汎用版は「題 = 結論の一文」を既に型にしている（`payload/tools/render_slides.py`）
+- id: CU-24
+  text: テストの実行の順をランダムにして、順に頼るテストを見つける
+  domain: CI
+  searched: SWE book 11 章・xdist の文書に無い
+  where: CI-04 の不安定なテストの見つけ方
+no_method: []

@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>出典の一覧 — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
+*{box-sizing:border-box}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
+.side{position:sticky;top:1.5rem;align-self:start;min-width:0}
+nav{position:relative;font-size:.875rem;line-height:1.55;max-height:calc(100vh - 8rem);overflow-y:auto;overscroll-behavior:contain}
+.bar{display:none}
+.skip{position:absolute;left:-999rem;top:.5rem;z-index:30;background:var(--bg);border:2px solid var(--accent);border-radius:4px;padding:.4rem .9rem}
+.skip:focus{left:.5rem}
+.search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
+.search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
+.search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
+.search input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.search-panel{position:absolute;z-index:10;left:0;top:100%;width:min(28rem,calc(100vw - 3rem));max-height:70vh;overflow-y:auto;margin-top:.25rem;background:var(--bg);border:1px solid var(--muted);border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.search-status{margin:0;padding:.4rem .75rem;color:var(--muted);font-size:.75rem}
+.search-panel ul{list-style:none;margin:0;padding:0}
+.search-panel li{margin:0;max-width:none;border-top:1px solid var(--rule)}
+.search-panel a{display:block;padding:.5rem .75rem;text-decoration:none;color:var(--text)}
+.search-panel a:hover,.search-panel a[aria-selected="true"]{background:var(--code)}
+.search-panel a[aria-selected="true"]{box-shadow:inset 3px 0 0 var(--accent)}
+.search-page{display:block;color:var(--muted);font-size:.75rem}
+.search-head{display:block;font-weight:700;color:var(--accent)}
+.search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
+.search mark{background:var(--mark);color:inherit;font-weight:700}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:700}
+/* 左のメニュー。区分ごとの頁の一覧。今いる頁だけ開いて見出しを出す */
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:0;max-width:none}
+nav a{display:block;text-decoration:none;color:var(--text);padding:.2rem .5rem .2rem .7rem;border-left:3px solid transparent}
+nav a:hover{color:var(--accent);background:var(--head)}
+nav a:focus-visible{outline-offset:-2px}
+nav .home{font-weight:700}
+nav .group{margin-top:.9rem}
+nav .group-name{margin:0;padding:0 0 .2rem;font-weight:700;color:var(--accent);border-bottom:2px solid var(--accent)}
+nav .sub{margin:.65rem 0 .1rem;padding-left:.7rem;font-size:.75rem;color:var(--muted)}
+nav .makers{margin-top:1.75rem}
+nav .makers .group-name{color:var(--muted);border-bottom-color:var(--rule);margin-bottom:.35rem}
+nav .makers a{color:var(--muted)}
+nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
+nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
+nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
+/* トップ頁の入口 */
+.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
+.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
+.pages a{font-weight:700;text-decoration:none}
+.pages a:hover{text-decoration:underline}
+.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
+.steps .entry{display:block;font-size:1.125rem;font-weight:700}
+.steps a.entry{text-decoration:none}
+.steps a.entry:hover{text-decoration:underline}
+.steps .pages{margin:.25rem 0 0}
+.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
+main{min-width:0}
+main:focus{outline:none}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0;overflow-wrap:normal}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps>ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+@media (max-width:52rem){
+.wrap{display:block;padding:0 1rem 4rem}
+.side{position:static;margin:0 -1rem 1.5rem;padding:0 1rem;background:var(--bg);border-bottom:1px solid var(--rule)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;height:3.25rem}
+.brand{font-weight:700;text-decoration:none;color:var(--text)}
+.menu-btn{display:none;font:inherit;font-size:.875rem;font-weight:700;color:var(--accent);background:var(--bg);border:1px solid var(--accent);border-radius:4px;padding:.3rem .9rem;min-height:2.5rem;cursor:pointer}
+.menu-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.search-panel{position:static;width:100%;max-height:none}
+nav{max-height:none;overflow:visible}
+nav .home{display:none}
+nav a{padding-top:.45rem;padding-bottom:.45rem}
+.pages li{grid-template-columns:minmax(0,1fr)}
+/* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
+.js{scroll-padding-top:4rem}
+.js .side{position:sticky;top:0;z-index:20}
+.js .menu-btn{display:block}
+.js .drawer{display:none;position:absolute;left:0;right:0;top:100%;max-height:calc(100vh - 3.25rem);max-height:calc(100dvh - 3.25rem);overflow-y:auto;overscroll-behavior:contain;padding:.75rem 1rem 1.5rem;background:var(--bg);border-bottom:2px solid var(--accent);box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.js .side.open .drawer{display:block}
+}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
+.term-kind{font-weight:700;letter-spacing:.02em}
+.term-shell .term-kind{color:#8fb8de}
+.term-claude .term-kind{color:#e3b866}
+.term-where{color:#8b96a3}
+.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy:hover{border-color:#8b96a3;color:#fff}
+.term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
+.term-copy.done{color:#9fd3a6;border-color:#5d8f66}
+.term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
+.term code{background:none;padding:0;color:inherit;font-size:inherit}
+.term .ln,.file .ln{display:block;white-space:pre}
+.term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
+.term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
+.term .cont{padding-left:1.15em}
+.term .cm{color:#7d8794}
+.term .ph{color:#f0c987}
+.file{margin:1.25rem 0 1.5rem;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.file-bar{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--muted);background:var(--code)}
+.file-bar .term-copy{color:var(--muted);border-color:var(--rule)}
+.file pre{margin:0;border-radius:0}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:var(--muted);margin:-.5rem 0 1.5rem}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.legend .k-shell::before{background:#8fb8de}
+.legend .k-claude::before{background:#e3b866}
+@media print{.term-copy,.search,.side,.skip{display:none}.wrap{display:block}}
+</style>
+<script>document.documentElement.className='js'</script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移る</a>
+<div class="wrap">
+<div class="side">
+<div class="bar"><a class="brand" href="./index.html">GrowthNow ハーネス</a><button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu">メニュー・検索</button></div>
+<div class="drawer" id="menu">
+<div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
+<nav aria-label="サイトの目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html" aria-current="page">出典の一覧</a></li></ul></div>
+<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+</nav>
+</div>
+</div>
+<main id="main" tabindex="-1">
+<h1 id="s-出典の一覧">出典の一覧</h1>
+<p><a href="./methods.html">方法の台帳</a> が引く出典である。原本は <code>payload/templates/standards/methods.yaml</code> の <code class="nw">sources:</code>、この頁は <code>payload/tools/methods.py sync</code> が作る（手で直さない）。原文はリポジトリに置かない。取り直すときは URL と取得日で取る。</p>
+<p>「原本か転載か」: 原本 = 発行元が公開している版。著者の頁 = 著者が自分で置いた版。第三者の転載 = 発行元でない所の写し、またはほかの文書が引いた値（原本と照らすまで、その値を既定にしない）。</p>
+<div class="tbl">
+<table class="n1 n6">
+<thead>
+<tr>
+<th>ID</th>
+<th>題</th>
+<th>版</th>
+<th>発行元</th>
+<th>URL</th>
+<th>取得日</th>
+<th>原本か転載か</th>
+<th>引いている方法</th>
+<th>取れなかった理由・注記</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SRC-J1</td>
+<td><div class="cw">DS-100 デジタル・ガバメント推進標準ガイドライン</div></td>
+<td><div class="cw">2026-06-12</div></td>
+<td><div class="cw">デジタル社会推進会議（デジタル庁）</div></td>
+<td><div class="cw xl"><a href="https://www.digital.go.jp/resources/standard_guidelines">https://www.digital.go.jp/resources/standard_guidelines</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-MG-02・MT-MG-03・MT-MG-04・MT-OP-01・MT-OP-02・MT-OP-04・MT-OP-06・MT-PM-05・MT-PM-07・MT-PM-08・MT-PM-14・MT-PM-15</div></td>
+<td><div class="cw">一覧の頁から PDF。PDF の URL は控えていない</div></td>
+</tr>
+<tr>
+<td>SRC-J2</td>
+<td><div class="cw">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック</div></td>
+<td><div class="cw">2026-06-12（PDF の表紙。URL のファイル名は 20260715）</div></td>
+<td><div class="cw">デジタル庁</div></td>
+<td><div class="cw xl"><a href="https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/0af5ce68/20260715_resources_standard_guidelines_guideline_05.pdf">https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/0af5ce68/20260715_resources_standard_guidelines_guideline_05.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-CI-01・MT-CI-03・MT-CI-06・MT-DS-01・MT-DS-02・MT-DS-03・MT-DS-04・MT-DS-05・MT-DS-06・MT-DS-08・MT-DS-10・MT-MG-01・MT-MG-02・MT-MG-03・MT-MG-04・MT-MG-05・MT-OP-01・MT-OP-02・MT-OP-03・MT-OP-04・MT-OP-05・MT-OP-06・MT-OP-07・MT-OP-08・MT-OP-09・MT-PM-01・MT-PM-02・MT-PM-03・MT-PM-05・MT-PM-06・MT-PM-08・MT-PM-10・MT-PM-12・MT-PM-14・MT-RQ-03・MT-RV-03・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-06・MT-TS-07・MT-TS-08・MT-TS-09・MT-TS-10・MT-TS-11・MT-TS-12・MT-TS-13</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J4</td>
+<td><div class="cw">工程レビュー実施手順書（1.3 版）・別紙 実施フロー・チェックシート①〜③・工程レビュー結果シート</div></td>
+<td><div class="cw">2023-03-31</div></td>
+<td><div class="cw">デジタル庁</div></td>
+<td><div class="cw xl"><a href="https://www.digital.go.jp/resources/standard_guidelines">https://www.digital.go.jp/resources/standard_guidelines</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-KZ-01・MT-KZ-03・MT-PM-02・MT-PM-09・MT-RQ-01・MT-RQ-02・MT-RV-01・MT-RV-04・MT-RV-07・MT-RV-08</div></td>
+<td><div class="cw">上の一覧の頁の「工程レビュー実施手順書一式」の ZIP</div></td>
+</tr>
+<tr>
+<td>SRC-J5</td>
+<td><div class="cw">DS-200 政府情報システムにおけるセキュリティ・バイ・デザインガイドライン</div></td>
+<td><div class="cw">第二版 2024-01-31</div></td>
+<td><div class="cw">デジタル庁</div></td>
+<td><div class="cw xl"><a href="https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/7e3e30b9/20240131_resources_standard_guidelines_guidelines_01.pdf">https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/7e3e30b9/20240131_resources_standard_guidelines_guidelines_01.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-SC-01・MT-SC-02・MT-SC-04・MT-SC-05・MT-SC-06・MT-SC-08</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J6</td>
+<td><div class="cw">DS-201 政府情報システムにおけるセキュリティリスク分析ガイドライン</div></td>
+<td><div class="cw">2023-03-31</div></td>
+<td><div class="cw">デジタル庁</div></td>
+<td><div class="cw xl"><a href="https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/1b65a1dc/20230411_resources_standard_guidelines_guideline_01.pdf">https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/1b65a1dc/20230411_resources_standard_guidelines_guideline_01.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-SC-01・MT-SC-03・MT-SC-07</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J7</td>
+<td><div class="cw">DS-221 政府情報システムにおける脆弱性診断導入ガイドライン</div></td>
+<td><div class="cw">2024-02-06</div></td>
+<td><div class="cw">デジタル庁</div></td>
+<td><div class="cw xl"><a href="https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/7fefc9ee/20240206_resources_standard_guidelines_guidelines_01.pdf">https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/7fefc9ee/20240206_resources_standard_guidelines_guidelines_01.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-SC-08</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J8</td>
+<td><div class="cw">DS-930 AI駆動開発実践ガイドブック</div></td>
+<td><div class="cw">1.0 2026-12-17</div></td>
+<td><div class="cw">デジタル庁 戦略・組織グループ</div></td>
+<td><div class="cw xl"><a href="https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/d6556305/20261217_resources_standard_guidelines_guideline_01.pdf">https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/d6556305/20261217_resources_standard_guidelines_guideline_01.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-IM-01・MT-IM-02・MT-IM-05・MT-SC-02</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J9</td>
+<td><div class="cw">DS-670.1 ユーザビリティガイドライン</div></td>
+<td><div class="cw">2026-06-12</div></td>
+<td><div class="cw">デジタル社会推進会議幹事会</div></td>
+<td><div class="cw xl"><a href="https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/a0942cf4/20260612_usability_guidelines.pdf">https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/a0942cf4/20260612_usability_guidelines.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-UI-01・MT-UI-02・MT-UI-04・MT-UI-05</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J10</td>
+<td><div class="cw">DS-672.1 ウェブアクセシビリティ広報向けガイドブック</div></td>
+<td><div class="cw">2026-06-01</div></td>
+<td><div class="cw">デジタル庁</div></td>
+<td><div class="cw xl"><a href="https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/6090aefa/20260601_web_accessibility_guide_for_public_relations.pdf">https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/6090aefa/20260601_web_accessibility_guide_for_public_relations.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-WR-03・MT-WR-05</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J11</td>
+<td><div class="cw">デジタル庁デザインシステム β版</div></td>
+<td><div class="cw">v2.18.5（入口の頁の表示）</div></td>
+<td><div class="cw">デジタル庁</div></td>
+<td><div class="cw xl"><a href="https://design.digital.go.jp/dads/">https://design.digital.go.jp/dads/</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-UI-03</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J12</td>
+<td><div class="cw">共通フレーム 2013 第 3 部（共通フレームとガイダンス）</div></td>
+<td><div class="cw">2013</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/publish/secbooks20130304.html">https://www.ipa.go.jp/publish/secbooks20130304.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-KZ-01・MT-MG-05・MT-OP-02・MT-PM-06・MT-PM-08・MT-PM-14・MT-RV-06</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J13</td>
+<td><div class="cw">ユーザのための要件定義ガイド 第 2 版（2 刷）</div></td>
+<td><div class="cw">2019-12</div></td>
+<td><div class="cw">IPA</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/publish/qv6pgp0000000wrt-att/000079352.pdf">https://www.ipa.go.jp/archive/publish/qv6pgp0000000wrt-att/000079352.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-RQ-01・MT-RQ-03</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J14</td>
+<td><div class="cw">非機能要求グレード（紹介の頁）</div></td>
+<td><div class="cw">—</div></td>
+<td><div class="cw">IPA</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/hikinou/ent03-b.html">https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/hikinou/ent03-b.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-MG-01・MT-RQ-02</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J15</td>
+<td><div class="cw">機能要件の合意形成ガイド ver.1.0 概要編</div></td>
+<td><div class="cw">2010</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/ent03-a.html">https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/ent03-a.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-DS-09・MT-RQ-04・MT-RQ-05・MT-RQ-06・MT-RV-06・MT-UI-02・MT-UI-03</div></td>
+<td><div class="cw">000004517.pdf</div></td>
+</tr>
+<tr>
+<td>SRC-J16</td>
+<td><div class="cw">機能要件の合意形成ガイド ver.1.0 画面編</div></td>
+<td><div class="cw">2010</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/files/000004521.pdf">https://www.ipa.go.jp/archive/files/000004521.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-DS-09・MT-UI-02・MT-UI-03</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J17</td>
+<td><div class="cw">機能要件の合意形成ガイド ver.1.0 バッチ編</div></td>
+<td><div class="cw">2010</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl">—</div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-DS-09</div></td>
+<td><div class="cw">URL を控えていない。URL は控えていない（J15 の入口の頁から</div></td>
+</tr>
+<tr>
+<td>SRC-J19</td>
+<td><div class="cw">IT プロジェクトの「見える化」下流工程編</div></td>
+<td><div class="cw">2006</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/publish/qv6pgp0000000xha-att/000005111.pdf">https://www.ipa.go.jp/archive/publish/qv6pgp0000000xha-att/000005111.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-RQ-06・MT-TS-05・MT-TS-09</div></td>
+<td><div class="cw">案内 secbooks20060619</div></td>
+</tr>
+<tr>
+<td>SRC-J20</td>
+<td><div class="cw">IT プロジェクトの「見える化」 上流工程編</div></td>
+<td><div class="cw">2007</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/publish/secbooks20070501.html">https://www.ipa.go.jp/archive/publish/secbooks20070501.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-PM-07・MT-RQ-06・MT-RV-02</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J21</td>
+<td><div class="cw">IT プロジェクトの「見える化」 中流工程編</div></td>
+<td><div class="cw">2008-08</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/publish/qv6pgp0000000ylb-att/000005134.pdf">https://www.ipa.go.jp/archive/publish/qv6pgp0000000ylb-att/000005134.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-DS-11</div></td>
+<td><div class="cw">案内 secbooks20081006</div></td>
+</tr>
+<tr>
+<td>SRC-J22</td>
+<td><div class="cw">IT プロジェクトの「見える化」 総集編</div></td>
+<td><div class="cw">2008</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/publish/secbooks20081020.html">https://www.ipa.go.jp/archive/publish/secbooks20081020.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-KZ-04・MT-PM-07・MT-RV-02</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J23</td>
+<td><div class="cw">定量的品質予測のススメ</div></td>
+<td><div class="cw">2008</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/publish/qv6pgp0000000yw8-att/000005133.pdf">https://www.ipa.go.jp/archive/publish/qv6pgp0000000yw8-att/000005133.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-TS-05・MT-TS-09・MT-TS-10</div></td>
+<td><div class="cw">案内 secbooks20081117</div></td>
+</tr>
+<tr>
+<td>SRC-J24</td>
+<td><div class="cw">続 定量的品質予測のススメ</div></td>
+<td><div class="cw">2011-03</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/publish/qv6pgp0000000zi2-att/000005143.pdf">https://www.ipa.go.jp/archive/publish/qv6pgp0000000zi2-att/000005143.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-RV-02・MT-RV-03・MT-RV-04・MT-TS-09</div></td>
+<td><div class="cw">案内 secbooks20110315</div></td>
+</tr>
+<tr>
+<td>SRC-J25</td>
+<td><div class="cw">ソフトウェア開発データ白書 2018-2019</div></td>
+<td><div class="cw">2018</div></td>
+<td><div class="cw">IPA 社会基盤センター</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/publish/wp-sd/qv6pgp0000000vv2-att/000069381.pdf">https://www.ipa.go.jp/archive/publish/wp-sd/qv6pgp0000000vv2-att/000069381.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-PM-01・MT-PM-04・MT-PM-09・MT-PM-16</div></td>
+<td><div class="cw">案内 wp-sd/sd2018.html</div></td>
+</tr>
+<tr>
+<td>SRC-J26</td>
+<td><div class="cw">ソフトウェア開発データが語るメッセージ 2015</div></td>
+<td><div class="cw">2015-09</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/files/000047951.pdf">https://www.ipa.go.jp/archive/files/000047951.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-TS-05</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J27</td>
+<td><div class="cw">高信頼化ソフトウェアのための開発手法ガイドブック</div></td>
+<td><div class="cw">2011-03</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/publish/qv6pgp0000000zlp-att/000005144.pdf">https://www.ipa.go.jp/archive/publish/qv6pgp0000000zlp-att/000005144.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-DS-04・MT-DS-11・MT-IM-02・MT-IM-04</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J28</td>
+<td><div class="cw">プロセス改善ナビゲーションガイド 自律改善編</div></td>
+<td><div class="cw">2013-03</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/publish/secbooks20130315.html">https://www.ipa.go.jp/archive/publish/secbooks20130315.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-KZ-05</div></td>
+<td><div class="cw">000027628.pdf</div></td>
+</tr>
+<tr>
+<td>SRC-J30</td>
+<td><div class="cw">システム再構築を成功に導くユーザガイド 第 2 版</div></td>
+<td><div class="cw">2018</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/publish/qv6pgp000000117x-att/000057294.pdf">https://www.ipa.go.jp/archive/publish/qv6pgp000000117x-att/000057294.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-MG-04・MT-MG-06・MT-MG-07・MT-MG-08・MT-MG-09・MT-MG-10・MT-MG-11・MT-TS-02</div></td>
+<td><div class="cw">案内 secbooks20180223</div></td>
+</tr>
+<tr>
+<td>SRC-J32</td>
+<td><div class="cw">情報システム・モデル取引・契約書（第二版）</div></td>
+<td><div class="cw">2025-04-08 更新（Word）</div></td>
+<td><div class="cw">IPA</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/digital/model/model20201222.html">https://www.ipa.go.jp/digital/model/model20201222.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-PM-06・MT-PM-11・MT-PM-12・MT-PM-13・MT-PM-15・MT-RV-06</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J33</td>
+<td><div class="cw">安全なウェブサイトの作り方 改訂第 7 版</div></td>
+<td><div class="cw">2021-03</div></td>
+<td><div class="cw">IPA</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/security/vuln/websecurity/ug65p900000196e2-att/000017316.pdf">https://www.ipa.go.jp/security/vuln/websecurity/ug65p900000196e2-att/000017316.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-IM-03</div></td>
+<td><div class="cw">案内 websecurity/about.html</div></td>
+</tr>
+<tr>
+<td>SRC-J34</td>
+<td><div class="cw">セキュリティ・バイ・デザイン導入指南書</div></td>
+<td><div class="cw">2022-08。本書に「有効期限は、発行日から２年間」とあり、今は期限切れ</div></td>
+<td><div class="cw">IPA 産業サイバーセキュリティセンター 中核人材育成プログラム 5 期生の「システム開発のセキュリティ向上」プロジェクト</div></td>
+<td><div class="cw xl">—</div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-SC-03</div></td>
+<td><div class="cw">URL を控えていない。URL は控えていない</div></td>
+</tr>
+<tr>
+<td>SRC-J35</td>
+<td><div class="cw">公用文作成の考え方（建議）と解説</div></td>
+<td><div class="cw">2022-01-07</div></td>
+<td><div class="cw">文化審議会</div></td>
+<td><div class="cw xl"><a href="https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/93651301_01.pdf">https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/93651301_01.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-WR-01・MT-WR-02・MT-WR-03・MT-WR-04</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-J36</td>
+<td><div class="cw">JUAS「ソフトウェアメトリックス調査」の工数・工期の式</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">日本情報システム・ユーザー協会</div></td>
+<td><div class="cw xl">—</div></td>
+<td>2026-12-24</td>
+<td>第三者の転載</td>
+<td><div class="cw xl">MT-PM-02・MT-PM-09</div></td>
+<td><div class="cw">原本を取っていない（工程レビューのチェックシート②が引いた式だけ）。取っていない。転載の元: SRC-J4</div></td>
+</tr>
+<tr>
+<td>SRC-G1</td>
+<td><div class="cw">Schedule Assessment Guide（GAO-16-89G）</div></td>
+<td><div class="cw">2015-12</div></td>
+<td><div class="cw">米国 GAO</div></td>
+<td><div class="cw xl"><a href="https://www.gao.gov/assets/gao-16-89g.pdf">https://www.gao.gov/assets/gao-16-89g.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-PM-01</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G2</td>
+<td><div class="cw">Cost Estimating and Assessment Guide（GAO-20-195G）</div></td>
+<td><div class="cw">2020-03</div></td>
+<td><div class="cw">米国 GAO</div></td>
+<td><div class="cw xl"><a href="https://www.gao.gov/assets/gao-20-195g.pdf">https://www.gao.gov/assets/gao-20-195g.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-PM-02・MT-PM-03</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G3</td>
+<td><div class="cw">IEEE/ISO/IEC 29148-2018（要約）</div></td>
+<td><div class="cw">2018</div></td>
+<td><div class="cw">IEEE SA</div></td>
+<td><div class="cw xl"><a href="https://standards.ieee.org/ieee/29148/6937/">https://standards.ieee.org/ieee/29148/6937/</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-RQ-04</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G4</td>
+<td><div class="cw">IEEE 1028-2008（要約）</div></td>
+<td><div class="cw">2008</div></td>
+<td><div class="cw">IEEE SA</div></td>
+<td><div class="cw xl"><a href="https://standards.ieee.org/ieee/1028/4402/">https://standards.ieee.org/ieee/1028/4402/</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-RV-01</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G5</td>
+<td><div class="cw">EARS Official Guide</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">Alistair Mavin</div></td>
+<td><div class="cw xl"><a href="https://alistairmavin.com/ears/">https://alistairmavin.com/ears/</a></div></td>
+<td>2026-12-24</td>
+<td>著者の頁</td>
+<td><div class="cw xl">MT-RQ-05</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G6</td>
+<td><div class="cw">MoSCoW Prioritisation</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">Agile Business Consortium（DSDM）</div></td>
+<td><div class="cw xl"><a href="https://www.agilebusiness.org/dsdm-project-framework/moscow-prioritisation.html">https://www.agilebusiness.org/dsdm-project-framework/moscow-prioritisation.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-RQ-03</div></td>
+<td><div class="cw">転送先 resource/what-is-moscow-prioritization/</div></td>
+</tr>
+<tr>
+<td>SRC-G7</td>
+<td><div class="cw">ODC（Orthogonal Defect Classification）の紹介と Concept Paper</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">Chillarege Inc</div></td>
+<td><div class="cw xl"><a href="https://www.chillarege.com/docs/Papers/concept">https://www.chillarege.com/docs/Papers/concept</a></div></td>
+<td>2026-12-24</td>
+<td>著者の頁</td>
+<td><div class="cw xl">MT-RV-05</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G8</td>
+<td><div class="cw">The C4 model（Diagrams・Container・Review checklist）</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">Simon Brown</div></td>
+<td><div class="cw xl"><a href="https://c4model.com/diagrams">https://c4model.com/diagrams</a></div></td>
+<td>2026-12-24</td>
+<td>著者の頁</td>
+<td><div class="cw xl">MT-DS-01</div></td>
+<td><div class="cw">、/diagrams/container 、/diagrams/checklist</div></td>
+</tr>
+<tr>
+<td>SRC-G9</td>
+<td><div class="cw">Documenting Architecture Decisions</div></td>
+<td><div class="cw">2011-11-15</div></td>
+<td><div class="cw">Michael Nygard（Cognitect の blog）</div></td>
+<td><div class="cw xl"><a href="https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions">https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions</a></div></td>
+<td>2026-12-24</td>
+<td>著者の頁</td>
+<td><div class="cw xl">MT-DS-02</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G10</td>
+<td><div class="cw">arc42 Documentation</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">arc42</div></td>
+<td><div class="cw xl"><a href="https://docs.arc42.org/">https://docs.arc42.org/</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-DS-03</div></td>
+<td><div class="cw">取得したのはこの入口の下の home の頁</div></td>
+</tr>
+<tr>
+<td>SRC-G11</td>
+<td><div class="cw">ATAM: Method for Architecture Evaluation（CMU/SEI-2000-TR-004）</div></td>
+<td><div class="cw">2000-08</div></td>
+<td><div class="cw">CMU SEI</div></td>
+<td><div class="cw xl"><a href="https://insights.sei.cmu.edu/documents/629/2000_005_001_13706.pdf">https://insights.sei.cmu.edu/documents/629/2000_005_001_13706.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-DS-04</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G12</td>
+<td><div class="cw">FIPS PUB 184 Integration Definition for Information Modeling（IDEF1X）</div></td>
+<td><div class="cw">1993</div></td>
+<td><div class="cw">NIST</div></td>
+<td><div class="cw xl"><a href="https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub184.pdf">https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub184.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-DS-05</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G13</td>
+<td><div class="cw">OpenAPI Specification v3.1.0</div></td>
+<td><div class="cw">3.1.0</div></td>
+<td><div class="cw">OpenAPI Initiative</div></td>
+<td><div class="cw xl"><a href="https://spec.openapis.org/oas/v3.1.0.html">https://spec.openapis.org/oas/v3.1.0.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-DS-06</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G14</td>
+<td><div class="cw">RFC 9457 Problem Details for HTTP APIs</div></td>
+<td><div class="cw">2023-07</div></td>
+<td><div class="cw">IETF</div></td>
+<td><div class="cw xl"><a href="https://www.rfc-editor.org/rfc/rfc9457.txt">https://www.rfc-editor.org/rfc/rfc9457.txt</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-DS-07</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G15</td>
+<td><div class="cw">RFC 9110 HTTP Semantics</div></td>
+<td><div class="cw">2022-06</div></td>
+<td><div class="cw">IETF</div></td>
+<td><div class="cw xl"><a href="https://www.rfc-editor.org/rfc/rfc9110.txt">https://www.rfc-editor.org/rfc/rfc9110.txt</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-DS-08</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G16</td>
+<td><div class="cw">PEP 8 – Style Guide for Python Code</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">Python</div></td>
+<td><div class="cw xl"><a href="https://peps.python.org/pep-0008/">https://peps.python.org/pep-0008/</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-IM-01</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G17</td>
+<td><div class="cw">Google Engineering Practices（What to look for・The Standard of Code Review）</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">Google</div></td>
+<td><div class="cw xl"><a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">https://google.github.io/eng-practices/review/reviewer/looking-for.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-IM-02</div></td>
+<td><div class="cw">、/standard.html</div></td>
+</tr>
+<tr>
+<td>SRC-G18</td>
+<td><div class="cw">OWASP ASVS 5.0.0</div></td>
+<td><div class="cw">2025-05</div></td>
+<td><div class="cw">OWASP</div></td>
+<td><div class="cw xl"><a href="https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/OWASP_Application_Security_Verification_Standard_5.0.0_en.pdf">https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/OWASP_Application_Security_Verification_Standard_5.0.0_en.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-SC-01</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G19</td>
+<td><div class="cw">OWASP Top 10:2025（2021 も）</div></td>
+<td><div class="cw">2025</div></td>
+<td><div class="cw">OWASP</div></td>
+<td><div class="cw xl"><a href="https://owasp.org/Top10/2025/">https://owasp.org/Top10/2025/</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-SC-02</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G20</td>
+<td><div class="cw">Threats - Microsoft Threat Modeling Tool（STRIDE）</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">Microsoft Learn</div></td>
+<td><div class="cw xl"><a href="https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats">https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-SC-03</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G21</td>
+<td><div class="cw">AWS Well-Architected Framework の Security・Reliability の柱</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">AWS</div></td>
+<td><div class="cw xl"><a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-SC-04</div></td>
+<td><div class="cw">、/reliability.html</div></td>
+</tr>
+<tr>
+<td>SRC-G22</td>
+<td><div class="cw">The NIST Cybersecurity Framework 2.0（CSWP 29）</div></td>
+<td><div class="cw">2024-02</div></td>
+<td><div class="cw">NIST</div></td>
+<td><div class="cw xl"><a href="https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf">https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-SC-05</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G23</td>
+<td><div class="cw">10 Usability Heuristics for User Interface Design</div></td>
+<td><div class="cw">1994・2020 更新</div></td>
+<td><div class="cw">Nielsen Norman Group</div></td>
+<td><div class="cw xl"><a href="https://www.nngroup.com/articles/ten-usability-heuristics/">https://www.nngroup.com/articles/ten-usability-heuristics/</a></div></td>
+<td>2026-12-24</td>
+<td>著者の頁</td>
+<td><div class="cw xl">MT-UI-01</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G24</td>
+<td><div class="cw">WCAG 2.2</div></td>
+<td><div class="cw">W3C 勧告 2024-12-12</div></td>
+<td><div class="cw">W3C</div></td>
+<td><div class="cw xl"><a href="https://www.w3.org/TR/WCAG22/">https://www.w3.org/TR/WCAG22/</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-UI-02・MT-WR-03</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G25</td>
+<td><div class="cw">テスト技術者資格制度 Foundation Level シラバス</div></td>
+<td><div class="cw">2023V4.0.J02（2023-04-12）</div></td>
+<td><div class="cw">JSTQB（ISTQB CTFL v4.0 の日本語版）</div></td>
+<td><div class="cw xl"><a href="https://www.jstqb.jp/wordpress/wp-content/uploads/2026/02/CORE-FOUNDATION-FLシラバスCTFL.pdf">https://www.jstqb.jp/wordpress/wp-content/uploads/2026/02/CORE-FOUNDATION-FLシラバスCTFL.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-CI-03・MT-CI-06・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-05・MT-TS-06・MT-TS-07・MT-TS-08</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G27</td>
+<td><div class="cw">Site Reliability Engineering（3 章 Embracing Risk・4 章 SLO・5 章 Toil・15 章 Postmortem Culture）</div></td>
+<td><div class="cw">2016（Web 版）</div></td>
+<td><div class="cw">Google</div></td>
+<td><div class="cw xl"><a href="https://sre.google/sre-book/embracing-risk/">https://sre.google/sre-book/embracing-risk/</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-KZ-02・MT-OP-03・MT-OP-05・MT-OP-07</div></td>
+<td><div class="cw">ほか 3 頁</div></td>
+</tr>
+<tr>
+<td>SRC-G28</td>
+<td><div class="cw">Continuous Integration</div></td>
+<td><div class="cw">2024-01</div></td>
+<td><div class="cw">Martin Fowler</div></td>
+<td><div class="cw xl"><a href="https://martinfowler.com/articles/continuousIntegration.html">https://martinfowler.com/articles/continuousIntegration.html</a></div></td>
+<td>2026-12-24</td>
+<td>著者の頁</td>
+<td><div class="cw xl">MT-CI-01・MT-CI-02・MT-CI-07</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G29</td>
+<td><div class="cw">DORA Capabilities: Continuous integration・Test automation</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">DORA（Google Cloud）</div></td>
+<td><div class="cw xl"><a href="https://dora.dev/capabilities/continuous-integration/">https://dora.dev/capabilities/continuous-integration/</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-CI-01・MT-CI-07</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G30</td>
+<td><div class="cw">Software Engineering at Google 11 章 Testing Overview（14 章 Larger Testing も）</div></td>
+<td><div class="cw">2020（Web 版）</div></td>
+<td><div class="cw">Winters ほか（O'Reilly。著者が Web で公開）</div></td>
+<td><div class="cw xl"><a href="https://abseil.io/resources/swe-book/html/ch11.html">https://abseil.io/resources/swe-book/html/ch11.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-CI-03・MT-CI-04</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G31</td>
+<td><div class="cw">pytest-xdist: Running tests across multiple CPUs</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">pytest-dev</div></td>
+<td><div class="cw xl"><a href="https://pytest-xdist.readthedocs.io/en/stable/distribution.html">https://pytest-xdist.readthedocs.io/en/stable/distribution.html</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-CI-05</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G32</td>
+<td><div class="cw">GitHub Docs（matrix・workflow syntax の paths・dependency caching）</div></td>
+<td><div class="cw">未確認</div></td>
+<td><div class="cw">GitHub</div></td>
+<td><div class="cw xl">—</div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-CI-05・MT-CI-06</div></td>
+<td><div class="cw">URL を控えていない。docs.github.com の 3 頁（URL は控えていない</div></td>
+</tr>
+<tr>
+<td>SRC-G33</td>
+<td><div class="cw">The Scrum Guide</div></td>
+<td><div class="cw">2020-11</div></td>
+<td><div class="cw">Schwaber・Sutherland</div></td>
+<td><div class="cw xl"><a href="https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-US.pdf">https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-US.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-KZ-03</div></td>
+<td><div class="cw">—</div></td>
+</tr>
+<tr>
+<td>SRC-G34</td>
+<td><div class="cw">The Goal Question Metric Approach</div></td>
+<td><div class="cw">1994</div></td>
+<td><div class="cw">Basili・Caldiera・Rombach（Encyclopedia of Software Engineering, Wiley）</div></td>
+<td><div class="cw xl"><a href="https://www.cs.umd.edu/~mvz/handouts/gqm.pdf">https://www.cs.umd.edu/~mvz/handouts/gqm.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>第三者の転載</td>
+<td><div class="cw xl">MT-KZ-04</div></td>
+<td><div class="cw">転載の元: 大学の講義資料の置き場にある写し。発行元の版ではない</div></td>
+</tr>
+<tr>
+<td>SRC-ISO9241-110</td>
+<td><div class="cw">ISO 9241-110:2020 Ergonomics of human-system interaction — Interaction principles</div></td>
+<td><div class="cw">2020</div></td>
+<td><div class="cw">ISO</div></td>
+<td><div class="cw xl">—</div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td><div class="cw xl">MT-UI-04</div></td>
+<td><div class="cw">ISO の頁がボットの確かめの頁しか返さない（2026-12-24）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+</main>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.closest('.term, .file');
+    var lines = Array.prototype.map.call(box.querySelectorAll('.ln'), function (l) { return l.getAttribute('data-text'); });
+    var text = lines.filter(function (t) { return t !== null; }).join('\n');
+    var done = function () { b.textContent = 'コピーした'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('done'); }, 1600); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove(); done(); }
+  });
+});
+
+(function () {
+  var box = document.querySelector('.search');
+  if (!box) return;
+  var input = box.querySelector('input'), panel = box.querySelector('.search-panel');
+  var status = box.querySelector('.search-status'), list = box.querySelector('ul');
+  var index = null, loading = null, active = -1, MAX = 20;
+  function fold(s) { return s.normalize('NFKC').toLowerCase(); }
+  function load() {
+    if (!loading) loading = fetch('./search-index.json')
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { index = d; render(); })
+      .catch(function () { loading = null; panel.hidden = false; status.textContent = '索引を読めない。公開の頁か、HTTP で開いた頁で使う。'; });
+  }
+  // text を el に入れ、q に当たる所を <mark> にする
+  function put(el, text, q) {
+    var i = fold(text).indexOf(q);
+    if (i < 0 || fold(text).length !== text.length) { el.textContent = text; return el; }
+    var m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length);
+    el.append(text.slice(0, i), m, text.slice(i + q.length));
+    return el;
+  }
+  function span(cls, text, q) { var s = document.createElement('span'); s.className = cls; return put(s, text, q); }
+  function around(text, q) {
+    var i = fold(text).indexOf(q), from = i > 30 ? i - 30 : 0;
+    return (from ? '…' : '') + text.slice(from, from + 90) + (text.length > from + 90 ? '…' : '');
+  }
+  function close() { panel.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+  function select(n) {
+    var links = list.querySelectorAll('a');
+    if (!links.length) return;
+    active = (n + links.length) % links.length;
+    links.forEach(function (a, i) { a.setAttribute('aria-selected', i === active ? 'true' : 'false'); });
+    input.setAttribute('aria-activedescendant', links[active].id);
+    links[active].scrollIntoView({ block: 'nearest' });
+  }
+  function render() {
+    var q = fold(input.value.trim());
+    list.textContent = ''; active = -1;
+    if (!q || !index) { close(); return; }
+    var hits = [];
+    index.forEach(function (e, n) {
+      var rank = fold(e.h).indexOf(q) >= 0 ? 0 : fold(e.t).indexOf(q) >= 0 ? 1 : fold(e.x).indexOf(q) >= 0 ? 2 : -1;
+      if (rank >= 0) hits.push({ e: e, rank: rank, n: n });
+    });
+    // 使う人向けの頁（g が無い）を先に出す。作る人向けの当たりも 5 件までは残す
+    hits.sort(function (a, b) { return (a.e.g || 0) - (b.e.g || 0) || a.rank - b.rank || a.n - b.n; });
+    var users = hits.filter(function (h) { return !h.e.g; }), makers = hits.filter(function (h) { return h.e.g; });
+    users.slice(0, MAX - Math.min(makers.length, 5)).concat(makers).slice(0, MAX).forEach(function (h, i) {
+      var li = document.createElement('li'), a = document.createElement('a');
+      li.setAttribute('role', 'presentation');
+      a.id = 'q-hit-' + i; a.setAttribute('role', 'option'); a.setAttribute('aria-selected', 'false');
+      a.href = './' + h.e.p + '.html' + (h.e.a ? '#' + encodeURIComponent(h.e.a) : '');
+      a.append(span('search-page', h.e.t + (h.e.g ? '（作る人・オーナー向け）' : ''), q), span('search-head', h.e.h || '（頁の冒頭）', q), span('search-text', around(h.e.x, q), q));
+      a.addEventListener('click', close);
+      li.append(a); list.append(li);
+    });
+    status.textContent = !hits.length ? '一致なし' : hits.length > MAX ? '一致 ' + hits.length + ' 件（' + MAX + ' 件を表示）' : '一致 ' + hits.length + ' 件';
+    panel.hidden = false; input.setAttribute('aria-expanded', 'true');
+  }
+  input.addEventListener('focus', function () { load(); render(); });
+  input.addEventListener('input', function () { load(); render(); });
+  input.addEventListener('keydown', function (ev) {
+    if (ev.isComposing || ev.keyCode === 229) return;  // 日本語の変換の確定では飛ばない
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); select(active + 1); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); select(active < 0 ? -1 : active - 1); }
+    else if (ev.key === 'Enter') { var links = list.querySelectorAll('a'); if (links.length) { ev.preventDefault(); links[active < 0 ? 0 : active].click(); } }
+    else if (ev.key === 'Escape') { if (!panel.hidden) ev.preventDefault(); close(); }
+  });
+  document.addEventListener('click', function (ev) { if (!box.contains(ev.target)) close(); });
+  box.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !box.contains(ev.relatedTarget)) close(); });
+})();
+// 折りたたみ（details）の中を指すアンカーで来たら開く
+(function () {
+  function openTarget() {
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
+  }
+  window.addEventListener('hashchange', openTarget);
+  openTarget();
+})();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
+
+(function () {
+  var side = document.querySelector('.side'), btn = side.querySelector('.menu-btn'), nav = side.querySelector('nav');
+  var here = nav.querySelector('a[aria-current="page"]');
+  function show() {
+    if (!here) return;
+    var li = here.closest('li');
+    if (!li) return;
+    var bottom = li.offsetTop + li.offsetHeight;
+    if (bottom > nav.clientHeight) nav.scrollTop = Math.min(li.offsetTop - 8, bottom - nav.clientHeight + 8);
+  }
+  function set(open) {
+    side.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.textContent = open ? '閉じる' : 'メニュー・検索';
+  }
+  btn.addEventListener('click', function () { set(!side.classList.contains('open')); });
+  side.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !ev.defaultPrevented && side.classList.contains('open')) { set(false); btn.focus(); }
+  });
+  side.addEventListener('click', function (ev) { if (ev.target.closest('a')) set(false); });
+  side.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !side.contains(ev.relatedTarget)) set(false); });
+  document.addEventListener('click', function (ev) { if (!side.contains(ev.target)) set(false); });
+  show();
+})();
+</script>
+</body>
+</html>

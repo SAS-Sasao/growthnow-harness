@@ -41,3 +41,13 @@ color: green
 ## 返し方
 - 何をどこに書いたか（ファイルと ID）、実行した検査のコマンドと結果、**確かめていないこと**を分けて返す
 - 問合せ・未決の候補は、出典・問い・推す案・止まるものを添えて返す
+
+## 方法（tools/methods.py sync が台帳から作る。手で直さない）
+
+作業はこの方法に照らして進める。求めることは台帳（`templates/standards/methods.yaml`）の requires、確かめ方の「まだ無い」は検査が無く、自分で照らして結果に書く。
+
+| ID | 方法 | 求めること | 状態（確かめた項目） | 確かめ方 |
+|---|---|---|---|---|
+| MT-DS-06 | OpenAPI 3.1 への適合 | a. `openapi` の欄に版、`operationId` は一意、拡張は `x-` | 未（0/1） | まだ無い |
+| MT-DS-07 | エラーの応答の形（RFC 9457） | a. エラーの本文を `application/problem+json` の 1 つの形（type・status・title・detail・instance）に | 未（0/1） | まだ無い |
+| MT-DS-08 | HTTP のメソッドの安全と冪等 | a. GET・HEAD は状態を変えない。 / b. PUT・DELETE は冪等。 / c. POST の再送は別の手立てで二重を防ぐ | 未（0/3） | まだ無い |

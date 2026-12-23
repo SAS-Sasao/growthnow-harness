@@ -1,0 +1,677 @@
+"""methods — 方法の台帳（MT-）の検査・状態の計算・頁と担当の定義の節の生成（backlog 250）。
+
+分野の実務の方法を出典つきで 1 か所に持ち、担当の定義・点検表・検査がその ID を引く。方法が当たっているかは
+人が宣言せず、方法の「求めること」の項目ごとに、確かめる検査（check-levels.yaml の番号）と、その番号が出ることを
+わざと崩した見本で確かめる単体テスト（sample）があるかから、この道具が計算する。
+
+  台帳      templates/standards/methods.yaml（sources: 出典の一覧 / methods: 方法 / customs: 出典の無い慣習 / no_method）
+  凍結      templates/standards/methods-baseline.yaml（台帳を入れた時点の担当・点検表・観点・検査の番号。ME4 を掛けない）
+  頁        汎用版の docs/methods.md と docs/sources.md（このファイルから作る。手で直さない）
+  担当の節  .claude/agents/*.md の「## 方法（…）」の節（このファイルから作る。手で直さない）
+
+  uv run python tools/methods.py --check [--json]   # ME1〜ME9（エラーがあれば 1 で終わる）
+  uv run python tools/methods.py sync              # 頁と担当の定義の節を作り直す
+  uv run python tools/methods.py status [MT-…]     # 計算した状態
+
+状態の計算: 項目のすべてが数えられる確かめを持てば 当てた、1 つ以上なら 一部、0 なら 未。台帳に書けるのは
+当てない（reason）と 置き換え（superseded_by）だけ。数えられる確かめ = check なら番号が表に在り、sample のテストが在って
+その番号と assert を持つ（テスト自体は CI が回すので、番号が出なければ CI が落ちる）。field を持つ項目は、その欄が空の原本に
+在るときだけ数える（ME8 のうち「欄が無ければ数えない」の側。欄を足す PR で残りを入れる）。
+
+  ME1 台帳の形（必須の項目・ID の形・重なり・消した ID・状態を手で書いた）        エラー
+  ME2 applied_to の先が無い・行番号で指している                                  エラー
+  ME3 verified_by の先が無い・sample が無いかその番号を確かめていない              エラー
+  ME4 凍結の後に足した担当・点検表・観点・検査が、方法の ID も no_method の区分も持たない  エラー
+  ME5 担当の定義の節が台帳から作ったものと違う・台帳に無い MT- の ID を書いた        エラー
+  ME6 本文未確認か転載だけの出典に依る方法を 一部 に留めた                          情報
+  ME7 見直しの日が 1 年より前・出典の期限切れ                                        警告
+  ME8 転載・事例の値を既定にした・慣習に既定の値がある（エラー）／欄が無く数えない（情報）
+  ME9 出典の一覧の形・引かれない出典・無い出典を引いた・頁が台帳と違う               エラー
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import datetime
+import functools
+import json
+import pathlib
+import re
+import sys
+
+import yaml
+
+HERE = pathlib.Path(__file__).resolve().parent.parent
+LEDGER = "templates/standards/methods.yaml"
+BASELINE = "templates/standards/methods-baseline.yaml"
+LEVELS = "templates/standards/check-levels.yaml"
+AGENTS = ".claude/agents"
+CHECKLISTS = "templates/checklists"
+VIEWPOINTS = ".claude/skills/review/references/viewpoints.md"
+BLANK = "templates/blank/原本"
+
+DOMAINS = ("PM", "RQ", "DS", "IM", "TS", "RV", "SC", "MG", "OP", "WR", "UI", "KZ", "CI")
+ID_RE = re.compile(r"MT-(%s)-\d{2}$" % "|".join(DOMAINS))
+ANY_ID_RE = re.compile(r"\bMT-[A-Z]{2}-\d{2}\b")
+SRC_RE = re.compile(r"SRC-[A-Za-z0-9-]+$")
+CUSTOM_RE = re.compile(r"CU-\d{2}$")
+APPLIED, PARTLY, NOT_YET, NOT_APPLIED, SUPERSEDED = "当てた", "一部", "未", "当てない", "置き換え"
+COMPUTED = (APPLIED, PARTLY, NOT_YET)
+BODY = ("読んだ", "一部", "未確認")
+COPY = ("原本", "著者の頁", "第三者の転載")
+TARGET_KINDS = ("agent", "checklist", "schema", "viewpoint", "tool")
+VERIFY_KINDS = ("check", "test", "measure")
+VALUE_FROM = ("出典", "転載", "事例", "PJ")
+NO_METHOD = ("内部の整合", "汎用版の作りの決め", "オーナー指摘")
+LINE_REF = re.compile(r"(:\d+(-\d+)?$|#L\d+|\bline\s*\d+|\d+\s*行目)")
+SECTION = "## 方法（tools/methods.py sync が台帳から作る。手で直さない）"
+STALE_DAYS = 365
+
+
+class Report:
+    def __init__(self) -> None:
+        self.items: list[dict] = []
+
+    def add(self, level: str, code: str, where: str, msg: str) -> None:
+        self.items.append({"level": level, "code": code, "where": where, "msg": msg})
+
+    def err(self, code, where, msg):
+        self.add("error", code, where, msg)
+
+    def warn(self, code, where, msg):
+        self.add("warn", code, where, msg)
+
+    def info(self, code, where, msg):
+        self.add("info", code, where, msg)
+
+    @property
+    def errors(self):
+        return [i for i in self.items if i["level"] == "error"]
+
+    def codes(self, level: str | None = None) -> set[str]:
+        return {i["code"] for i in self.items if level is None or i["level"] == level}
+
+
+_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)   # 台帳は大きいので、在れば C の読み手を使う（結果は同じ）
+
+
+def _yaml(p: pathlib.Path):
+    return yaml.load(p.read_text(encoding="utf-8"), Loader=_LOADER) if p.exists() else None
+
+
+def _list(v) -> list:
+    return v if isinstance(v, list) else ([] if v in (None, "") else [v])
+
+
+def _date(v):
+    if isinstance(v, datetime.date):
+        return v
+    try:
+        return datetime.date.fromisoformat(str(v))
+    except ValueError:
+        return None
+
+
+def generic(root: pathlib.Path) -> bool:
+    """汎用版のリポジトリの payload/ で回しているか（案件のリポジトリには bin/ が無い）。"""
+    return root.name == "payload" and (root.parent / "bin/sync_projects.py").exists()
+
+
+# ---------------------------------------------------------------- 読む
+class Ctx:
+    """台帳と、台帳が指す先（検査の表・担当・点検表・観点・テスト）を読んだもの。"""
+
+    def __init__(self, root: pathlib.Path) -> None:
+        self.root = pathlib.Path(root)
+        self.ledger = _yaml(self.root / LEDGER) or {}
+        self.baseline = _yaml(self.root / BASELINE) or {}
+        self.level_rows = (_yaml(self.root / LEVELS) or {}).get("levels") or {}
+        self.levels = set(self.level_rows)
+        self.methods = [m for m in _list(self.ledger.get("methods")) if isinstance(m, dict)]
+        self.by_id = {m.get("id"): m for m in self.methods}
+        self.sources = {s.get("id"): s for s in _list(self.ledger.get("sources")) if isinstance(s, dict)}
+        self._tests: dict[str, dict[str, str]] = {}
+
+    # 先の在る・無い（1 回の検査の中では変わらないので覚えておく）
+    def agents(self) -> set[str]:
+        return {p.stem for p in (self.root / AGENTS).glob("*.md")}
+
+    @functools.cached_property
+    def _checklists(self) -> dict[str, set[str]]:
+        out = {}
+        for p in sorted((self.root / CHECKLISTS).glob("*.yaml")):
+            d = _yaml(p) or {}
+            out[p.stem] = {str(i.get("id")) for i in _list(d.get("items")) if isinstance(i, dict)}
+        return out
+
+    def checklists(self) -> dict[str, set[str]]:
+        return self._checklists
+
+    def viewpoints(self) -> set[str]:
+        p = self.root / VIEWPOINTS
+        out, who = set(), None
+        if not p.exists():
+            return out
+        for line in p.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"## .*（(.+)）", line)
+            if m:
+                who = [w.strip() for w in m.group(1).split("・")]
+                continue
+            m = re.match(r"\| ([^|]+?) \|", line)
+            if m and who and m.group(1) not in ("観点",) and not m.group(1).startswith("---"):
+                out |= {f"{w}#{m.group(1)}" for w in who}
+        return out
+
+    def test_funcs(self, rel: str) -> dict[str, str]:
+        """テストのファイルの関数の名前 → 本文。"""
+        if rel not in self._tests:
+            p = self.root / rel
+            funcs = {}
+            if p.suffix == ".py" and p.exists():
+                src = p.read_text(encoding="utf-8")
+                for n in ast.walk(ast.parse(src)):
+                    if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        funcs[n.name] = ast.get_source_segment(src, n) or ""
+            self._tests[rel] = funcs
+        return self._tests[rel]
+
+    def has_level(self, code: str) -> bool:
+        return code in self.levels or code.split(".")[0] in self.levels
+
+
+def _schema_has(doc, path: list[str]) -> bool:
+    if not path:
+        return True
+    if isinstance(doc, dict):
+        return path[0] in doc and _schema_has(doc[path[0]], path[1:])
+    if isinstance(doc, list):
+        return any(_schema_has(x, path) for x in doc)
+    return False
+
+
+def blank_has(root: pathlib.Path, ref: str) -> bool:
+    """`file.yaml#a.b`（空の原本のファイルの名前とキーのパス）が在るか。"""
+    name, _, key = ref.partition("#")
+    for p in (root / BLANK).rglob(name.rsplit("/", 1)[-1]):
+        if name in p.as_posix() and _schema_has(_yaml(p), [k for k in key.split(".") if k]):
+            return True
+    return False
+
+
+def target_exists(ctx: Ctx, kind: str, ref: str) -> bool:
+    if kind == "agent":
+        return ref in ctx.agents()
+    if kind == "checklist":
+        f, _, i = ref.partition("#")
+        items = ctx.checklists().get(f.removesuffix(".yaml"))
+        return items is not None and (not i or i in items)
+    if kind == "viewpoint":
+        return ref in ctx.viewpoints()
+    if kind == "schema":
+        return blank_has(ctx.root, ref)
+    if kind == "tool":
+        f, _, fn = ref.partition("#")
+        p = ctx.root / "tools" / f
+        if not p.exists():
+            return False
+        if not fn:
+            return True
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        return any(isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name == fn for n in tree.body)
+    return False
+
+
+# ---------------------------------------------------------------- 状態の計算
+def sample_ok(ctx: Ctx, code: str, sample) -> str | None:
+    """見本のテストが、その番号を崩した入力で確かめているか。問題があれば理由を返す。"""
+    if not sample:
+        return "sample（その番号が出ることを確かめるテスト）が無い"
+    rel, _, name = str(sample).partition("::")
+    if not name or not rel.startswith("tests/"):
+        return f"sample の形が `tests/…py::テストの名前` でない（{sample}）"
+    body = ctx.test_funcs(rel).get(name)
+    if body is None:
+        return f"sample のテストが無い（{sample}）"
+    if not re.search(r"""["']%s(\.[^"']*)?["']""" % re.escape(code), body) or "assert" not in body:
+        return f"sample のテストが {code} を assert していない（{sample}）"
+    return None
+
+
+def verify_ok(ctx: Ctx, v: dict) -> str | None:
+    kind, ref = v.get("kind"), str(v.get("ref") or "")
+    if kind == "check":
+        if not ctx.has_level(ref):
+            return f"検査の番号 {ref} が check-levels.yaml に無い"
+        return sample_ok(ctx, ref, v.get("sample"))
+    if kind == "test":
+        rel, _, name = ref.partition("::")
+        return None if name and name in ctx.test_funcs(rel) else f"テストが無い（{ref}）"
+    if kind == "measure":
+        return f"測定（{ref}）の置き場がまだ無い（数えない）"
+    return f"確かめの種類 {kind} を知らない（{', '.join(VERIFY_KINDS)}）"
+
+
+def item_counts(ctx: Ctx, item: dict) -> bool:
+    vs = [v for v in _list(item.get("verified_by")) if isinstance(v, dict)]
+    if not any(verify_ok(ctx, v) is None for v in vs):
+        return False
+    field = item.get("field")
+    if field:
+        return blank_has(ctx.root, str(field)) and any(v.get("kind") == "check" and verify_ok(ctx, v) is None for v in vs)
+    return True
+
+
+def cited(m: dict) -> list[str]:
+    s = m.get("source") or {}
+    return [s.get("ref")] + _list(s.get("also"))
+
+
+def capped(ctx: Ctx, m: dict) -> str | None:
+    """ME6: 当てたにしない理由（本文未確認・転載だけ）。"""
+    if (m.get("source") or {}).get("body") == "未確認":
+        return "出典の本文を確かめていない"
+    copies = {(ctx.sources.get(r) or {}).get("copy") for r in cited(m) if r}
+    if copies and copies <= {"第三者の転載"}:
+        return "出典が第三者の転載だけ"
+    return None
+
+
+def status(ctx: Ctx, m: dict) -> tuple[str, int, int, str | None]:
+    """（状態・数えた項目・項目の数・当てたにしなかった理由）。"""
+    if m.get("status") in (NOT_APPLIED, SUPERSEDED):
+        return m["status"], 0, 0, None
+    items = [i for i in _list(m.get("requires")) if isinstance(i, dict)]
+    n = sum(item_counts(ctx, i) for i in items)
+    st = APPLIED if items and n == len(items) else (PARTLY if n else NOT_YET)
+    why = capped(ctx, m) if st == APPLIED else None
+    return (PARTLY if why else st), n, len(items), why
+
+
+def coverage(ctx: Ctx) -> tuple[int, int]:
+    sts = [status(ctx, m)[0] for m in ctx.methods]
+    return sum(s in (APPLIED, PARTLY) for s in sts), sum(s in COMPUTED for s in sts)
+
+
+# ---------------------------------------------------------------- 検査
+def check_form(ctx: Ctx, rep: Report) -> None:
+    """ME1"""
+    led = ctx.ledger
+    for k in ("sources", "methods"):
+        if not isinstance(led.get(k), list) or not led.get(k):
+            rep.err("ME1", LEDGER, f"`{k}:` の並びが無い")
+    seen = set()
+    for n, m in enumerate(_list(led.get("methods"))):
+        mid = (m or {}).get("id") if isinstance(m, dict) else None
+        where = f"{LEDGER}#{mid or n}"
+        if not isinstance(m, dict) or not mid or not ID_RE.match(str(mid)):
+            rep.err("ME1", where, "ID が `MT-{分野}-{2 桁}` でない")
+            continue
+        if mid in seen:
+            rep.err("ME1", where, "ID が重なっている")
+        seen.add(mid)
+        if m.get("domain") != mid.split("-")[1]:
+            rep.err("ME1", where, "domain が ID の分野と違う")
+        for k in ("name", "kind", "source", "requires", "reviewed_on"):
+            if m.get(k) in (None, "", [], {}):
+                rep.err("ME1", where, f"`{k}` が無い")
+        if m.get("kind") not in (None, "方法"):
+            rep.err("ME1", where, "kind は 方法（出典の無い慣習は customs: に置く）")
+        src = m.get("source") or {}
+        if not src.get("ref") or not src.get("read") or src.get("body") not in BODY:
+            rep.err("ME1", where, f"source に ref・read・body（{'・'.join(BODY)}）が要る")
+        items = _list(m.get("requires"))
+        if not 1 <= len(items) <= 5:
+            rep.err("ME1", where, "requires の項目は 1〜5 つ")
+        ids = [i.get("id") for i in items if isinstance(i, dict)]
+        if len(ids) != len(items) or len(set(ids)) != len(ids) or any(not re.fullmatch(r"[a-e]", str(i)) for i in ids):
+            rep.err("ME1", where, "requires の各項目に重ならない id（a〜e）が要る")
+        for i in items:
+            if isinstance(i, dict) and (not i.get("text") or not isinstance(i.get("verified_by", []), list)):
+                rep.err("ME1", f"{where}.{i.get('id')}", "項目に text と verified_by の並びが要る")
+        st = m.get("status")
+        if st in COMPUTED:
+            rep.err("ME1", where, f"状態 {st} は書かない（道具が項目の確かめから計算する）")
+        elif st == NOT_APPLIED and not m.get("reason"):
+            rep.err("ME1", where, "当てない には reason が要る")
+        elif st == SUPERSEDED and m.get("superseded_by") not in ctx.by_id:
+            rep.err("ME1", where, "置き換え には在る ID の superseded_by が要る")
+        elif st not in (None, NOT_APPLIED, SUPERSEDED):
+            rep.err("ME1", where, f"状態に書けるのは {NOT_APPLIED}・{SUPERSEDED} だけ")
+        if _date(m.get("reviewed_on")) is None:
+            rep.err("ME1", where, "reviewed_on が日付でない")
+    for gone in sorted(set(_list(ctx.baseline.get("method_ids"))) - seen):
+        rep.err("ME1", f"{LEDGER}#{gone}", "凍結の一覧にある ID が台帳から消えた（行は消さず 置き換え にする。番号は使い回さない）")
+    cseen = set()
+    for c in _list(led.get("customs")):
+        cid = (c or {}).get("id") if isinstance(c, dict) else None
+        if not cid or not CUSTOM_RE.match(str(cid)) or cid in cseen or not c.get("text"):
+            rep.err("ME1", f"{LEDGER}#customs", f"慣習の行に重ならない ID（CU-NN）と text が要る（{cid}）")
+        cseen.add(cid)
+    for e in _list(led.get("no_method")):
+        if not isinstance(e, dict) or e.get("category") not in NO_METHOD or not e.get("ref") or not e.get("target"):
+            rep.err("ME1", f"{LEDGER}#no_method", f"no_method の行に target・category（{'・'.join(NO_METHOD)}）・ref が要る（{e}）")
+
+
+def check_applied(ctx: Ctx, rep: Report) -> None:
+    """ME2"""
+    for m in ctx.methods:
+        for t in _list(m.get("applied_to")):
+            kind, ref = (t or {}).get("kind"), str((t or {}).get("ref") or "")
+            where = f"{LEDGER}#{m.get('id')}.applied_to"
+            if LINE_REF.search(ref):
+                rep.err("ME2", where, f"行番号で指している（{ref}）。ファイルとキー・関数の名前で書く")
+            elif kind not in TARGET_KINDS:
+                rep.err("ME2", where, f"applied_to の種類 {kind} を知らない（{', '.join(TARGET_KINDS)}）")
+            elif not target_exists(ctx, kind, ref):
+                rep.err("ME2", where, f"{kind} の先が無い（{ref}）")
+
+
+def check_verified(ctx: Ctx, rep: Report) -> None:
+    """ME3"""
+    for m in ctx.methods:
+        for i in _list(m.get("requires")):
+            for v in _list((i or {}).get("verified_by")):
+                why = verify_ok(ctx, v or {})
+                if why:
+                    rep.err("ME3", f"{LEDGER}#{m.get('id')}.{i.get('id')}", why + "（この項目は数えない）")
+
+
+def inventory(ctx: Ctx) -> dict[str, set[str]]:
+    return {"agents": ctx.agents(), "checklists": set(ctx.checklists()), "viewpoints": ctx.viewpoints(), "check_levels": set(ctx.levels)}
+
+
+def check_new(ctx: Ctx, rep: Report) -> None:
+    """ME4: 凍結の後に足したものだけ。"""
+    if not ctx.baseline:
+        rep.err("ME4", BASELINE, "凍結の一覧が無い")
+        return
+    excused = {(e.get("target_kind"), e.get("target")) for e in _list(ctx.ledger.get("no_method")) if isinstance(e, dict)}
+    cited_by = {"agents": set(), "checklists": set(), "viewpoints": set(), "check_levels": set()}
+    for m in ctx.methods:
+        for t in _list(m.get("applied_to")):
+            k = {"agent": "agents", "checklist": "checklists", "viewpoint": "viewpoints"}.get((t or {}).get("kind"))
+            if k:
+                ref = str(t.get("ref"))
+                cited_by[k].add(ref.partition("#")[0].removesuffix(".yaml") if k == "checklists" else ref)
+        for i in _list(m.get("requires")):
+            for v in _list((i or {}).get("verified_by")):
+                if (v or {}).get("kind") == "check":
+                    cited_by["check_levels"].add(str(v.get("ref")))
+    for code, row in ctx.level_rows.items():
+        if isinstance(row, dict) and row.get("method") in ctx.by_id:
+            cited_by["check_levels"].add(code)
+    for c in ctx.checklists():
+        meta = (_yaml(ctx.root / CHECKLISTS / f"{c}.yaml") or {}).get("meta") or {}
+        if any(x in ctx.by_id for x in _list(meta.get("method"))):
+            cited_by["checklists"].add(c)
+    kinds = {"agents": "agent", "checklists": "checklist", "viewpoints": "viewpoint", "check_levels": "check"}
+    for k, now in inventory(ctx).items():
+        for name in sorted(now - set(_list(ctx.baseline.get(k)))):
+            if name not in cited_by[k] and (kinds[k], name) not in excused:
+                rep.err("ME4", f"{k}#{name}", "新しく足したのに、方法の ID を引いていない（台帳の applied_to・verified_by か、"
+                        f"no_method に区分 {'・'.join(NO_METHOD)} と参照を書く）")
+
+
+def agent_section(ctx: Ctx, agent: str) -> str:
+    rows = []
+    for m in ctx.methods:
+        if any((t or {}).get("kind") == "agent" and t.get("ref") == agent for t in _list(m.get("applied_to"))):
+            st, n, total, _ = status(ctx, m)
+            how = sorted({str(v.get("ref")) for i in _list(m.get("requires")) if item_counts(ctx, i)
+                          for v in _list(i.get("verified_by")) if verify_ok(ctx, v) is None})
+            req = " / ".join(f"{i.get('id')}. {i.get('text')}" for i in _list(m.get("requires")))
+            rows.append(f"| {m['id']} | {m.get('name')} | {req} | {st}（{n}/{total}） | {'・'.join(how) or 'まだ無い'} |")
+    out = [SECTION, ""]
+    if not rows:
+        out.append("台帳で引く方法はまだ無い。")
+    else:
+        out += ["作業はこの方法に照らして進める。求めることは台帳（`templates/standards/methods.yaml`）の requires、"
+                "確かめ方の「まだ無い」は検査が無く、自分で照らして結果に書く。", "",
+                "| ID | 方法 | 求めること | 状態（確かめた項目） | 確かめ方 |", "|---|---|---|---|---|", *rows]
+    return "\n".join(out) + "\n"
+
+
+def split_section(text: str) -> tuple[str, str | None]:
+    """（節の前の本文・節）。節は SECTION から終わりまで（いつも本文の最後に置く）。"""
+    i = text.find(SECTION)
+    return (text, None) if i < 0 else (text[:i], text[i:])
+
+
+def check_agents(ctx: Ctx, rep: Report) -> None:
+    """ME5"""
+    for p in sorted((ctx.root / AGENTS).glob("*.md")):
+        body, sec = split_section(p.read_text(encoding="utf-8"))
+        rel = f"{AGENTS}/{p.name}"
+        if sec is None:
+            rep.err("ME5", rel, "方法の節が無い（`uv run python tools/methods.py sync` で作る）")
+        elif sec != agent_section(ctx, p.stem):
+            rep.err("ME5", rel, "方法の節が台帳から作ったものと違う（手で直さず台帳を直して sync）")
+        for x in sorted(set(ANY_ID_RE.findall(body)) - set(ctx.by_id)):
+            rep.err("ME5", rel, f"台帳に無い方法の ID {x} を書いている")
+    for p in sorted((ctx.root / CHECKLISTS).glob("*.yaml")):
+        for x in sorted(set(ANY_ID_RE.findall(p.read_text(encoding="utf-8"))) - set(ctx.by_id)):
+            rep.err("ME5", f"{CHECKLISTS}/{p.name}", f"台帳に無い方法の ID {x} を書いている")
+
+
+def check_caps(ctx: Ctx, rep: Report) -> None:
+    """ME6"""
+    for m in ctx.methods:
+        st, n, total, why = status(ctx, m)
+        if why:
+            rep.info("ME6", f"{LEDGER}#{m['id']}", f"項目 {n}/{total} を確かめたが、{why}ので 一部 に留めた")
+
+
+def check_age(ctx: Ctx, rep: Report, today: datetime.date) -> None:
+    """ME7"""
+    for m in ctx.methods:
+        d = _date(m.get("reviewed_on"))
+        if d and (today - d).days > STALE_DAYS:
+            rep.warn("ME7", f"{LEDGER}#{m['id']}", f"出典と当て方の見直しが {d} から 1 年を過ぎた")
+        for r in cited(m):
+            e = _date((ctx.sources.get(r) or {}).get("expires"))
+            if e and e < today:
+                rep.warn("ME7", f"{LEDGER}#{m['id']}", f"出典 {r} の期限（{e}）を過ぎた")
+
+
+def check_values(ctx: Ctx, rep: Report) -> None:
+    """ME8（PR-1 の分: 既定にしない側と、欄が無ければ数えない側）"""
+    for m in ctx.methods:
+        for v in _list((m.get("practice") or {}).get("values")):
+            if not isinstance(v, dict) or v.get("from") not in VALUE_FROM:
+                rep.err("ME8", f"{LEDGER}#{m.get('id')}", f"値の出どころ from は {'・'.join(VALUE_FROM)}（{v}）")
+            elif v.get("default") and v.get("from") in ("転載", "事例"):
+                rep.err("ME8", f"{LEDGER}#{m.get('id')}", f"{v.get('from')}の値を汎用版の既定にしている（{v.get('value')}）")
+        for i in _list(m.get("requires")):
+            f = (i or {}).get("field")
+            if f and not blank_has(ctx.root, str(f)):
+                rep.info("ME8", f"{LEDGER}#{m.get('id')}.{i.get('id')}", f"PJ で決める欄 {f} が空の原本に無いので、この項目は数えない")
+    for c in _list(ctx.ledger.get("customs")):
+        if isinstance(c, dict) and ("default" in c or "values" in c):
+            rep.err("ME8", f"{LEDGER}#{c.get('id')}", "出典の無い慣習に既定の値を持たせている")
+
+
+def check_sources(ctx: Ctx, rep: Report) -> None:
+    """ME9（頁の食い違いは check_pages）"""
+    for sid, s in ctx.sources.items():
+        where = f"{LEDGER}#{sid}"
+        if not sid or not SRC_RE.match(str(sid)):
+            rep.err("ME9", where, "出典の ID が `SRC-…` でない")
+        for k in ("title", "publisher", "edition", "fetched"):
+            if not s.get(k):
+                rep.err("ME9", where, f"`{k}` が無い")
+        if not s.get("url") and not s.get("unreachable"):
+            rep.err("ME9", where, "url が無い（取れなかったなら unreachable に理由）")
+        if s.get("copy") not in COPY:
+            rep.err("ME9", where, f"copy は {'・'.join(COPY)}")
+        if s.get("copy") == "第三者の転載" and not s.get("via"):
+            rep.err("ME9", where, "第三者の転載には via（どこに載っていた写しか）が要る")
+    used = set()
+    for m in ctx.methods:
+        refs = cited(m) + _list((m.get("practice") or {}).get("source"))
+        refs += [v.get("ref") for v in _list((m.get("practice") or {}).get("values")) if isinstance(v, dict) and v.get("ref")]
+        for r in refs:
+            if r and r not in ctx.sources:
+                rep.err("ME9", f"{LEDGER}#{m.get('id')}", f"出典 {r} が sources: に無い")
+            used.add(r)
+    used |= {s.get("via") for s in ctx.sources.values()}
+    for sid in sorted(set(ctx.sources) - used):
+        rep.err("ME9", f"{LEDGER}#{sid}", "どの方法からも引かれていない出典")
+
+
+def check_pages(ctx: Ctx, rep: Report) -> None:
+    """ME9: 汎用版の頁が台帳から作ったものと同じか。"""
+    if not generic(ctx.root):
+        return
+    for p, text in pages(ctx).items():
+        if not p.exists() or p.read_text(encoding="utf-8") != text:
+            rep.err("ME9", p.relative_to(ctx.root.parent).as_posix(), "頁が台帳から作ったものと違う（`uv run python tools/methods.py sync`）")
+
+
+def check(root: pathlib.Path, today: datetime.date | None = None) -> Report:
+    ctx, rep = Ctx(root), Report()
+    if not ctx.ledger:
+        rep.err("ME1", LEDGER, "台帳が無い")
+        return rep
+    check_form(ctx, rep)
+    check_applied(ctx, rep)
+    check_verified(ctx, rep)
+    check_new(ctx, rep)
+    check_agents(ctx, rep)
+    check_caps(ctx, rep)
+    check_age(ctx, rep, today or datetime.date.today())
+    check_values(ctx, rep)
+    check_sources(ctx, rep)
+    check_pages(ctx, rep)
+    return rep
+
+
+# ---------------------------------------------------------------- 頁と節
+def _cell(v) -> str:
+    return re.sub(r"\s+", " ", str(v if v is not None else "")).replace("|", "｜").strip()
+
+
+DOMAIN_NAMES = {"PM": "PJ 管理", "RQ": "要件定義", "DS": "設計", "IM": "実装", "TS": "テスト", "RV": "レビュー",
+                "SC": "インフラ・セキュリティ", "MG": "移行", "OP": "運用・保守", "WR": "文書の読みやすさ", "UI": "UI",
+                "KZ": "改善の回し方", "CI": "CI とテストの速さ"}
+
+
+def methods_page(ctx: Ctx) -> str:
+    got, total = coverage(ctx)
+    counts = {}
+    for m in ctx.methods:
+        counts[status(ctx, m)[0]] = counts.get(status(ctx, m)[0], 0) + 1
+    out = ["# 方法の台帳", "",
+           "AI のチームが成果物を作るときに照らす、分野の実務の方法の一覧である。原本は `payload/templates/standards/methods.yaml`、"
+           "この頁は `payload/tools/methods.py sync` が台帳から作る（手で直さない）。",
+           "", "状態は宣言しない。方法の「求めること」の項目ごとに、確かめる検査と、その検査の番号がわざと崩した見本で出ることを"
+           "確かめる単体テストがあるかから、道具が計算する（全部の項目 → 当てた、1 つ以上 → 一部、0 → 未）。"
+           "出典の本文を確かめていない方法と、出典が第三者の転載だけの方法は、当てた にしない。出典の題・版・URL は [出典の一覧](./sources.md)。",
+           "", f"- 当て率: **{got} / {total}**（当てた か 一部 の方法 ÷ 当てない・置き換え を除いた方法）",
+           "- 状態の内訳: " + "・".join(f"{k} {counts.get(k, 0)}" for k in (APPLIED, PARTLY, NOT_YET, NOT_APPLIED, SUPERSEDED)),
+           "- 本文を確かめていない出典に依る方法: " + ("、".join(m["id"] for m in ctx.methods if (m.get("source") or {}).get("body") == "未確認") or "無い"),
+           ""]
+    for dom in DOMAINS:
+        ms = [m for m in ctx.methods if m.get("domain") == dom]
+        if not ms:
+            continue
+        out += [f"## {dom} {DOMAIN_NAMES[dom]}", "", "| ID | 方法 | 出典（読んだ所） | 求めること | 状態 | 確かめ方 | backlog |", "|---|---|---|---|---|---|---|"]
+        for m in ms:
+            st, n, t, why = status(ctx, m)
+            src = m.get("source") or {}
+            title = (ctx.sources.get(src.get("ref")) or {}).get("title", src.get("ref"))
+            how = sorted({str(v.get("ref")) for i in _list(m.get("requires")) if item_counts(ctx, i)
+                          for v in _list(i.get("verified_by")) if verify_ok(ctx, v) is None})
+            req = " / ".join(f"{i.get('id')}. {i.get('text')}" for i in _list(m.get("requires")))
+            stc = st if st not in COMPUTED else f"{st}（{n}/{t}）" + (f"。{why}" if why else "")
+            if st == NOT_APPLIED:
+                stc += f"。{m.get('reason')}"
+            out.append(f"| {m['id']} | {_cell(m.get('name'))} | {_cell(title)}（{_cell(src.get('read'))}） | {_cell(req)} | {_cell(stc)} | "
+                       f"{'・'.join(how) or '—'} | {'・'.join(str(b) for b in _list(m.get('backlog'))) or '—'} |")
+        out.append("")
+    cus = _list(ctx.ledger.get("customs"))
+    if cus:
+        out += ["## 出典の無い慣習", "", "業界でよく言われるが、公的な手引きに出典を見つけられなかったもの。既定の値にしない。", "",
+                "| ID | 慣習 | 分野 | 探した所 | 当てるなら |", "|---|---|---|---|---|"]
+        out += [f"| {c.get('id')} | {_cell(c.get('text'))} | {_cell(c.get('domain'))} | {_cell(c.get('searched'))} | {_cell(c.get('where'))} |" for c in cus]
+        out.append("")
+    return "\n".join(out)
+
+
+def sources_page(ctx: Ctx) -> str:
+    users: dict[str, list[str]] = {}
+    for m in ctx.methods:
+        for r in set(cited(m) + _list((m.get("practice") or {}).get("source"))):
+            users.setdefault(r, []).append(m["id"])
+    out = ["# 出典の一覧", "",
+           "[方法の台帳](./methods.md) が引く出典である。原本は `payload/templates/standards/methods.yaml` の `sources:`、"
+           "この頁は `payload/tools/methods.py sync` が作る（手で直さない）。原文はリポジトリに置かない。取り直すときは URL と取得日で取る。",
+           "", "「原本か転載か」: 原本 = 発行元が公開している版。著者の頁 = 著者が自分で置いた版。第三者の転載 = 発行元でない所の写し、"
+           "またはほかの文書が引いた値（原本と照らすまで、その値を既定にしない）。", "",
+           "| ID | 題 | 版 | 発行元 | URL | 取得日 | 原本か転載か | 引いている方法 | 取れなかった理由・注記 |", "|---|---|---|---|---|---|---|---|---|"]
+    for sid, s in ctx.sources.items():
+        url = s.get("url")
+        note = "。".join(_cell(x) for x in (s.get("unreachable"), s.get("url_note"), s.get("via") and f"転載の元: {s.get('via')}") if x)
+        out.append(f"| {sid} | {_cell(s.get('title'))} | {_cell(s.get('edition'))} | {_cell(s.get('publisher'))} | "
+                   f"{f'<{url}>' if url else '—'} | {s.get('fetched')} | {_cell(s.get('copy'))} | "
+                   f"{'・'.join(sorted(users.get(sid, []))) or '—'} | {note or '—'} |")
+    return "\n".join(out) + "\n"
+
+
+def pages(ctx: Ctx) -> dict[pathlib.Path, str]:
+    docs = ctx.root.parent / "docs"
+    return {docs / "methods.md": methods_page(ctx), docs / "sources.md": sources_page(ctx)}
+
+
+def sync(root: pathlib.Path) -> list[pathlib.Path]:
+    ctx, wrote = Ctx(root), []
+    for p in sorted((ctx.root / AGENTS).glob("*.md")):
+        text = p.read_text(encoding="utf-8")
+        body, _ = split_section(text)
+        new = body.rstrip("\n") + "\n\n" + agent_section(ctx, p.stem)
+        if new != text:
+            p.write_text(new, encoding="utf-8")
+            wrote.append(p)
+    if generic(ctx.root):
+        for p, t in pages(ctx).items():
+            if not p.exists() or p.read_text(encoding="utf-8") != t:
+                p.write_text(t, encoding="utf-8")
+                wrote.append(p)
+    return wrote
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", nargs="?", choices=["sync", "status"])
+    ap.add_argument("ids", nargs="*")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--root", default=str(HERE))
+    ap.add_argument("--today", help="ME7 の基準の日（テスト用。既定は今日）")
+    a = ap.parse_args()
+    root = pathlib.Path(a.root)
+    if a.cmd == "sync":
+        for p in sync(root):
+            print(f"書いた: {p}")
+        return 0
+    if a.cmd == "status":
+        ctx = Ctx(root)
+        for m in ctx.methods:
+            if not a.ids or m["id"] in a.ids:
+                st, n, t, why = status(ctx, m)
+                print(f"{m['id']}\t{st}\t{n}/{t}\t{why or ''}")
+        got, total = coverage(ctx)
+        print(f"当て率 {got} / {total}")
+        return 0
+    rep = check(root, _date(a.today) if a.today else None)
+    if a.json:
+        print(json.dumps(rep.items, ensure_ascii=False, indent=1))
+    else:
+        for i in sorted(rep.items, key=lambda x: (x["code"], x["level"] != "error")):
+            print(f"| { {'error': 'エラー', 'warn': '警告', 'info': '情報'}[i['level']]} | {i['code']} | {i['where']} | {i['msg']} |")
+        got, total = coverage(Ctx(root))
+        print(f"methods: エラー {len(rep.errors)} 件 / 警告 {sum(i['level'] == 'warn' for i in rep.items)} 件 / 当て率 {got} / {total}")
+    return 1 if rep.errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

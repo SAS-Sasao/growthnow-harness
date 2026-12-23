@@ -393,7 +393,7 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
         data = point_refs(data, ids)
         if rel.endswith("/functions.yaml"):   # process は業務要件では業務フロー、機能一覧では処理の手順
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに業務フローを書く", "ここに処理の手順を書く"))
-        if rel.endswith("/legacy-spec.yaml"):   # function は設計では関数、現行仕様書では機能
+        if rel.endswith(("/legacy-spec.yaml", "/traceability.yaml")):   # function は設計では関数、現行の引き継ぎの原本では機能
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに関数の名前を書く", "ここに機能を書く"))
         if rel.startswith("docs/01"):
             data = rows_per_kind(pathlib.PurePosixPath(rel).stem, data)

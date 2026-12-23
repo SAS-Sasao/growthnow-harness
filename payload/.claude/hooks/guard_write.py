@@ -50,6 +50,8 @@ if pathlib.PurePosixPath(r).name in pol["test_config"].get(agent, []):
     deny(f"{agent} は pytest の集め方・飛ばし方を変えるファイル（{r}）を書けない")
 if agent in pol["agents"] and r in test_locks().OUTER:
     deny(f"{agent} は契約のテスト全部に効くファイル（{r}）を書けない")
+if agent == "test-writer" and r.startswith(test_locks().HARNESS_TESTS):
+    deny(f"{agent} は汎用版の道具のテスト（{r}）を書けない")
 if agent == "test-writer":
     try:
         locked = test_locks().locked(base)

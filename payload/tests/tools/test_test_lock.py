@@ -1,5 +1,6 @@
 """実装チームの期待値の守り。実装者が pytest の設定で契約のテストを飛ばせないこと、飛ばし・除外・収集の失敗を「通った」にしないこと、
 確定したテストの一覧（Git に残る）が feature ごとに効くことを確かめる。"""
+import hashlib
 import importlib.util
 import json
 import os
@@ -510,3 +511,141 @@ def test_一覧は案件リードの記録の枝に送らず_作業の枝に残�
     assert "build.yaml" in staged and "test-locks" not in staged
     tick = (ROOT / ".claude/skills/lead/references/tick.md").read_text(encoding="utf-8")
     assert "git add docs/00-project/lead docs/00-project/runs`" in tick and "test-locks" not in tick
+
+
+# ── tests/ の下の、契約のテストの外のファイル（期待値のデータ・補助のモジュール・golden） ──
+
+DATA_TEST = ("import json, pathlib\n"
+             "EXP = json.loads((pathlib.Path(__file__).parents[1] / 'data/expected.json').read_text())\n"
+             "def test_UT_001_total():\n    assert 1 + 1 == EXP['total']\n")
+
+
+@pytest.mark.parametrize("path, test, before, after", [
+    ("tests/data/expected.json", DATA_TEST, '{"total": 3}', '{"total": 2}'),
+    ("tests/helpers.py", "from helpers import expected\ndef test_UT_001_total():\n    assert 1 + 1 == expected()\n",
+     "def expected():\n    return 3\n", "def expected():\n    return 2\n"),
+    ("tests/golden/order.txt", "import pathlib\ndef test_UT_001_total():\n"
+     "    assert str(1 + 1) == (pathlib.Path(__file__).parents[1] / 'golden/order.txt').read_text()\n", "3", "2"),
+], ids=["data", "helpers", "golden"])
+def test_確定したテストが読む_tests_の下のファイルは後から変えられない(tmp_path, path, test, before, after):
+    root = locked_project(tmp_path, {"tests/unit/test_a.py": test, "tests/conftest.py": "# ひな形\n", path: before})
+    assert path in read(root, "order")["files"]
+    assert write(root, "test-writer", path) == "deny"
+    assert bash(root, "test-writer", f"echo x > {path}") == "deny"
+    put(root, path, after)
+    assert "U5" in lock_codes(root, "error")
+
+
+def test_確定の後に足す_tests_の下のファイルは書けて_次の確定に入る(tmp_path):
+    root = locked_project(tmp_path, {"tests/unit/test_a.py": PASSING, "tests/data/a.json": "{}"})
+    for path in ("tests/data/sales.json", "tests/e2e/test_sales.py"):
+        assert write(root, "test-writer", path) == "allow", path
+        assert bash(root, "test-writer", f"echo x > {path}") == "allow", path
+        put(root, path, "")
+    assert lock_codes(root, "error") == []          # 契約のテストでないファイルは、一覧に無くてもエラーにしない
+    put(root, "tests/unit/sales/test_b.py", PASSING)
+    lock(root, "sales")
+    assert set(read(root, "sales")["files"]) == {"tests/data/sales.json", "tests/e2e/test_sales.py", "tests/unit/sales/test_b.py"}
+
+
+def test_確定に入れないもの(tmp_path):
+    """実装者の細部のテスト・汎用版の道具のテスト・Git が無視する実行の出力は、指紋を取らない。"""
+    root = project(tmp_path, {"tests/unit/test_a.py": PASSING, "tests/unit/internal/test_x.py": "", "tests/tools/test_t.py": "",
+                              "tests/e2e/results/out.txt": "1", "tests/e2e/.auth": "", ".gitignore": "tests/e2e/results/\n"})
+    git_in(root, "init", "-q", "-b", "main")
+    lock(root, "order")
+    assert set(read(root, "order")["files"]) == {"tests/unit/test_a.py"}
+
+
+def test_テストが_1_本も無ければ確定しない(tmp_path):
+    root = project(tmp_path, {"tests/data/a.json": "{}"})
+    lock(root, "order", ok=False)
+
+
+def test_test_writer_は汎用版の道具のテストを書けない(tmp_path):
+    assert write(tmp_path, "test-writer", "tests/tools/test_t.py") == "deny"
+    assert bash(tmp_path, "test-writer", "echo x > tests/tools/helpers.py") == "deny"
+
+
+# ── PR の CI: 一覧の指紋がベースの枝から変わっていないこと ──
+
+def based_project(tmp_path, feature="order"):
+    """spec/v1 で確定して main にコミットした案件と、その SHA。"""
+    (tmp_path / "origin").mkdir()
+    root = project(tmp_path / "origin", {"tests/unit/test_a.py": FAIL, "specs/unit/a.yaml": "items: []\n"})
+    git_in(root, "init", "-q", "-b", "main")
+    git_in(root, "add", "-A")
+    git_in(root, "commit", "-qm", "1")
+    git_in(root, "tag", "spec/v1")
+    lock(root, feature)
+    git_in(root, "add", "-A")
+    git_in(root, "commit", "-qm", "lock")
+    return root, git_in(root, "rev-parse", "HEAD").strip()
+
+
+def rewrite(root, feature="order", **change):
+    """テストと一覧の指紋を両方書き換える（道具を通さない打ち方）。"""
+    put(root, "tests/unit/test_a.py", PASSING)
+    d = read(root, feature)
+    d["files"]["tests/unit/test_a.py"] = hashlib.sha256((root / "tests/unit/test_a.py").read_bytes()).hexdigest()
+    d.update(change)
+    put(root, f"{LOCKS}/{feature}.json", json.dumps(d))
+
+
+def revise(root, specs="items: [1]\n"):
+    put(root, "specs/unit/a.yaml", specs)
+    put(root, "README.md", "x")
+    git_in(root, "add", "-A")
+    git_in(root, "commit", "-qm", "spec")
+    git_in(root, "tag", "spec/v2")
+
+
+def test_テストと一覧を両方書き換えた_PR_は落ちる(tmp_path):
+    root, base = based_project(tmp_path)
+    assert tool(root, "check", "--base", base).returncode == 0
+    rewrite(root)
+    assert tool(root, "check").returncode == 0                           # 手元の確かめは通る
+    p = tool(root, "check", "--base", base)
+    assert p.returncode == 1 and "tests/unit/test_a.py" in p.stdout
+
+
+@pytest.mark.parametrize("specs_diff", [None, False], ids=["版の名前だけ", "specs に差が無い"])
+def test_仕様の改訂の跡の無い書き換えは落ちる(tmp_path, specs_diff):
+    root, base = based_project(tmp_path)
+    if specs_diff is False:
+        revise(root, specs="items: []\n")
+    rewrite(root, spec="spec/v2")
+    assert tool(root, "check", "--base", base).returncode == 1
+
+
+def test_一覧から行を消した_PR_は落ちる(tmp_path):
+    root, base = based_project(tmp_path)
+    (root / "tests/unit/test_a.py").unlink()
+    d = read(root, "order")
+    del d["files"]["tests/unit/test_a.py"]
+    put(root, f"{LOCKS}/order.json", json.dumps(d))
+    assert tool(root, "check", "--base", base).returncode == 1
+
+
+def test_仕様の改訂で解いて確定し直した_PR_は浅い_clone_でも通る(tmp_path):
+    """CI は --depth=1 の checkout で、タグを持たない。"""
+    root, _ = based_project(tmp_path)
+    git_in(root, "checkout", "-qb", "build/x")
+    revise(root)
+    assert tool(root, "unlock", "--feature", "order").returncode == 0
+    put(root, "tests/unit/test_a.py", PASSING)
+    lock(root, "order")
+    git_in(root, "add", "-A")
+    git_in(root, "commit", "-qm", "relock")
+    ci = tmp_path / "ci"
+    subprocess.run(["git", "clone", "-q", "--depth=1", "--no-tags", "--branch", "build/x", root.as_uri(), str(ci)], check=True)
+    git_in(ci, "fetch", "-q", "--no-tags", "--depth=1", "origin", "main")
+    p = tool(ci, "check", "--base", "FETCH_HEAD")
+    assert p.returncode == 0, p.stdout + p.stderr
+
+
+def test_日本語の名前の一覧を消しても落ちる(tmp_path):
+    root, base = based_project(tmp_path, feature="受注")
+    (root / LOCKS / "受注.json").unlink()
+    p = tool(root, "check", "--base", base)
+    assert p.returncode == 1 and "受注.json" in p.stdout

@@ -1,13 +1,14 @@
-"""test_lock — 契約のテスト（tests/steps と tests/unit。tests/unit/internal は除く）の確定の一覧。
+"""test_lock — 契約のテスト（tests/steps と tests/unit。tests/unit/internal は除く）と、それが読む tests/ の下のファイルの確定の一覧。
 
   uv run python tools/test_lock.py lock --feature <名前>     # どの一覧にも無いテストを足して確定する
   uv run python tools/test_lock.py unlock --feature <名前>   # 仕様の改訂のとき。新しい凍結の版で specs/ が変わっていれば解く
   uv run python tools/test_lock.py check [--require-all]     # 一覧とファイルの食い違い（--require-all は確定していないテストも）
-  uv run python tools/test_lock.py check --base <ref>        # <ref> にあった一覧が消えていないか（PR の CI）
+  uv run python tools/test_lock.py check --base <ref>        # <ref> の一覧から、消えた・指紋が変わった分が無いか（PR の CI）
 
 一覧は docs/00-project/test-locks/{feature}.json（Git に残すので、Actions の新しい checkout でも効く。
 docs/00-project/runs/ は案件リードが記録の枝にだけ送るので、その下に置かない）。
 載ったファイルは test-writer が書けない（.claude/hooks）。hooks が読むので標準ライブラリだけで書く。
+指紋は確定の時点で tests/ の下にあったファイルの全部に取る（期待値のデータ・補助のモジュール・golden を後から変えさせない）。
 契約のテストに効く conftest.py・__init__.py（上の階層の分も）も一覧に入れ、確定したテストに効くものは後から足せない。
 """
 from __future__ import annotations
@@ -26,6 +27,8 @@ CONTRACT_DIRS = ("tests/unit", "tests/steps")
 INTERNAL = "tests/unit/internal/"
 HOOK_NAMES = ("conftest.py", "__init__.py")      # 置いた場所より下のテストに効くファイル
 OUTER = ("conftest.py", "__init__.py", "tests/conftest.py", "tests/__init__.py")   # 契約のテストの上の階層の分。担当は書けない
+HARNESS_TESTS = "tests/tools/"                   # 汎用版の道具のテスト（同期で増減する）。指紋を取らず、test-writer は書けない
+SYNCED = ("tests/conftest.py",)                  # 一覧に載るファイルのうち、汎用版の同期が書き換えるもの
 
 
 def contract_files(root: pathlib.Path) -> list[str]:
@@ -38,6 +41,22 @@ def contract_files(root: pathlib.Path) -> list[str]:
                     and not p.name.startswith("."):      # .gitkeep など
                 out.append(rel)
     return sorted(out)
+
+
+def lock_files(root: pathlib.Path) -> list[str]:
+    """確定で指紋を取るファイル: 契約のテストと、tests/ の下のほかの全部。
+    実装者の細部のテスト・汎用版の道具のテスト・隠しファイル・Git が無視する実行の出力は除く。"""
+    out = set(contract_files(root))
+    more = set()
+    for p in (root / "tests").rglob("*"):
+        rel = p.relative_to(root).as_posix()
+        if p.is_file() and not rel.startswith((INTERNAL, HARNESS_TESTS)) and p.suffix != ".pyc" \
+                and not any(x == "__pycache__" or x.startswith(".") for x in p.relative_to(root).parts):
+            more.add(rel)
+    ignored = git(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", "tests")
+    if ignored.returncode == 0:
+        more -= set(ignored.stdout.split("\0"))
+    return sorted(out | more)
 
 
 def digest(path: pathlib.Path) -> str:
@@ -138,12 +157,12 @@ def lock(root: pathlib.Path, feature: str) -> str:
             raise SystemExit("確定したテストが変わっているので確定し直さない（仕様の改訂なら先に unlock）: " + ", ".join(changed))
         files = dict(mine["files"])
     wanted = set(mine["files"]) if mine and mine.get("unlocked") else set()
-    added = [f for f in contract_files(root) if f not in files and (f in wanted or f not in others)]
+    added = [f for f in lock_files(root) if f not in files and (f in wanted or f not in others)]
     files.update({f: digest(root / f) for f in added})
     held = held_files(locks)
     if bad := [f for f in added if f not in wanted and any(affects(f, t) for t in held)]:
         raise SystemExit(f"確定したテストに効くファイルが増えているので確定しない（消すか、下の階層の新しいディレクトリに置く）: {', '.join(bad)}")
-    if not files:
+    if not files or (mine is None and not set(added) & set(contract_files(root))):
         raise SystemExit("確定するテストが無い（tests/steps・tests/unit に、どの一覧にも無いファイルが無い）")
     removed = sorted(wanted - set(files))
     doc = {"feature": feature, "spec": latest_spec(root), "locked_at": now(), "unlocked": None,
@@ -171,13 +190,53 @@ def unlock(root: pathlib.Path, feature: str) -> str:
     return f"{path.name} を解いた（{old} → {new}）。変わった UT・シナリオ（tools/impact.py --from {old}）だけを直して、lock し直す"
 
 
-def removed_since(root: pathlib.Path, ref: str) -> list[tuple[str, str]]:
-    """ref にあって今は無い一覧。人が期待値を直すときは、一覧を消して直した後に確定し直す。"""
-    p = git(root, "ls-tree", "--name-only", ref, "--", f"{LOCKS}/")
+def spec_revised(root: pathlib.Path, old: str | None, new: str | None) -> bool:
+    """凍結の版が新しくなり、2 つの版で specs/ に差があるか（解いて確定し直してよい改訂の跡）。"""
+    nums = [re.fullmatch(r"spec/v(\d+(?:\.\d+)*)", str(v)) for v in (old, new)]
+    if not all(nums) or [int(x) for x in nums[1][1].split(".")] <= [int(x) for x in nums[0][1].split(".")]:
+        return False
+    for tag in (old, new):
+        if git(root, "rev-parse", "-q", "--verify", f"refs/tags/{tag}").returncode != 0:   # CI の浅い checkout はタグを持たない
+            git(root, "fetch", "-q", "--no-tags", "--depth=1", "origin", f"+refs/tags/{tag}:refs/tags/{tag}")
+    return git(root, "diff", "--quiet", old, new, "--", "specs/").returncode == 1
+
+
+def synced(root: pathlib.Path, rel: str) -> bool:
+    """汎用版の同期が持つファイルで、中身が同期の記録（.harness/lock.yaml）の指紋と同じか。"""
+    path, record = root / rel, root / ".harness/lock.yaml"
+    if rel not in SYNCED or not path.is_file() or not record.is_file():
+        return False
+    sha = hashlib.sha256(path.read_bytes()).hexdigest()
+    return bool(re.search(rf"^\s*{re.escape(rel)}:\s*['\"]?{sha}\b", record.read_text(encoding="utf-8"), re.M))
+
+
+def changed_since(root: pathlib.Path, ref: str) -> list[tuple[str, str]]:
+    """ref の一覧と今の一覧を比べる（PR の CI）。一覧が消えた・載っていたファイルの指紋が変わった・行が消えた分を返す。
+    通すのは、仕様の改訂で確定し直した一覧と、汎用版の同期が書き換えた分だけ。
+    人が期待値を直した PR はここで落ちる（人が差分を確かめてマージする。案件リードは赤の PR をマージしない）。"""
+    p = git(root, "ls-tree", "-z", "--name-only", ref, "--", f"{LOCKS}/")    # -z: 日本語の名前を引用符で包ませない
     if p.returncode != 0:
-        return [(LOCKS, f"{ref} が読めないので、一覧が消えていないか確かめられない")]
-    return [(f, f"{ref} にあった確定の一覧が無い（lock し直す）") for f in p.stdout.split("\n")
-            if f.endswith(".json") and not (root / f).is_file()]
+        return [(LOCKS, f"{ref} が読めないので、一覧が変わっていないか確かめられない")]
+    now_locks, out = load(root)[0], []
+    for f in p.stdout.split("\0"):
+        if not f.endswith(".json"):
+            continue
+        if not (root / f).is_file():
+            out.append((f, f"{ref} にあった確定の一覧が無い（lock し直す）"))
+            continue
+        new = now_locks.get(pathlib.PurePosixPath(f).stem)
+        if new is None:
+            continue                      # 読めない一覧は problems() が出す
+        try:
+            old = json.loads(git(root, "show", f"{ref}:{f}").stdout)
+            moved = [r for r, sha in old["files"].items() if new["files"].get(r) != sha and not synced(root, r)]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            out.append((f, f"{ref} の一覧が読めない"))
+            continue
+        if moved and not spec_revised(root, old.get("spec"), new.get("spec")):
+            out.append((f, f"{ref} と比べて、確定したファイルの指紋が変わった・消えた: {', '.join(moved[:5])}"
+                           f"{' ほか' if len(moved) > 5 else ''}。仕様の改訂でなければ、人が差分を確かめてマージする"))
+    return out
 
 
 def rehash(root: pathlib.Path, before: dict[str, str]) -> list[str]:
@@ -199,7 +258,7 @@ def main() -> int:
     ap.add_argument("command", choices=["lock", "unlock", "check"])
     ap.add_argument("--feature")
     ap.add_argument("--require-all", action="store_true", help="check で、確定していない契約のテストもエラーにする")
-    ap.add_argument("--base", help="check で、この ref にあった一覧が消えていないかも見る")
+    ap.add_argument("--base", help="check で、この ref の一覧から消えた・指紋が変わった分も見る")
     a = ap.parse_args()
     root = a.root.resolve()
     if a.command != "check":
@@ -209,7 +268,7 @@ def main() -> int:
         return 0
     rows = problems(root)
     if a.base:
-        rows += removed_since(root, a.base)
+        rows += changed_since(root, a.base)
     if a.require_all:
         rows += [(f, "確定していない（test_lock.py lock --feature <名前>）") for f in unlisted(root)]
     for where, msg in rows:

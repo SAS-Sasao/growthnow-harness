@@ -1,6 +1,7 @@
 """汎用版の管理コマンド（new_project・sync_projects）のテスト。gh は呼ばない（--local・--path）。"""
 from __future__ import annotations
 
+import hashlib
 import json
 import pathlib
 import subprocess
@@ -239,12 +240,19 @@ def test_同期が汎用版の_conftest_を直したら_確定の一覧の指紋
     before = json.loads(lock_path.read_text(encoding="utf-8"))["files"]
     subprocess.run(["git", "-C", str(p), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(p), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "lock"], check=True)
+    base = subprocess.run(["git", "-C", str(p), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
     write(harness, "payload/tests/conftest.py", "# v2\n")
     assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
     after = json.loads(lock_path.read_text(encoding="utf-8"))["files"]
     assert after["tests/conftest.py"] != before["tests/conftest.py"]
     assert after["tests/unit/test_a.py"] == before["tests/unit/test_a.py"]
-    assert subprocess.run([sys.executable, str(p / "tools/test_lock.py"), "--root", str(p), "check"]).returncode == 0
+    check = [sys.executable, str(p / "tools/test_lock.py"), "--root", str(p), "check", "--base", base]
+    assert subprocess.run(check).returncode == 0          # 同期の PR は CI の指紋の確かめも通る
+    write(p, "tests/conftest.py", "# 書き換え\n")            # 汎用版の記録と違う中身は通さない
+    d = json.loads(lock_path.read_text(encoding="utf-8"))
+    d["files"]["tests/conftest.py"] = hashlib.sha256(b"# \xe6\x9b\xb8\xe3\x81\x8d\xe6\x8f\x9b\xe3\x81\x88\n").hexdigest()
+    write(p, "docs/00-project/test-locks/a.json", json.dumps(d))
+    assert subprocess.run(check).returncode == 1
 
 
 FAKE_RENDER = """import pathlib, sys

@@ -19,7 +19,7 @@ jobs:
           uv run pytest -q
       - name: 単体テストと単体テスト仕様の対応
         run: uv run python tools/spec_check.py --build
-      - name: 確定したテストの一覧が消えていないこと
+      - name: 確定したテストの一覧と指紋が変わっていないこと
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail

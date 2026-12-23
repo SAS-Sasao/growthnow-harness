@@ -304,6 +304,8 @@ if agent in pol["agents"] and re.search(r"\btest_lock\b[^;&|\n]*\s(lock|unlock)(
     deny(f"{agent} はテストの確定・解除をしない（統括が行う）")
 if agent in pol["agents"] and (bad := [t for t in targets if t in test_locks().OUTER]):
     deny(f"{agent} は契約のテスト全部に効くファイル（{', '.join(bad)}）を Bash でも書けない")
+if agent == "test-writer" and any(t.startswith(test_locks().HARNESS_TESTS) for t in targets):
+    deny(f"{agent} は汎用版の道具のテスト（{test_locks().HARNESS_TESTS}）を Bash でも書けない")
 if agent == "test-writer" and targets:
     try:
         held = test_locks().locked(root(inp))

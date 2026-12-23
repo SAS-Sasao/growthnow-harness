@@ -1,0 +1,164 @@
+"""守りの穴（backlog 172・161）: コマンドの前に付ける語と、取り込みの案（plan.json）の中の書き先。
+
+人がいない間（案件リード）・人と話しているセッション・担当の 3 通りで、止まるものと通るものを確かめる。"""
+import json
+
+import pytest
+
+from test_lead_hooks import bash, project  # noqa: F401  同じ守りの呼び方を使う
+
+HUMAN: dict = {}
+W = "cp a .claude/settings.json"     # 人がいない間だけ止める書き込み
+
+# (前置き, その後ろに W を置く形)。引数の付き方の形ごと
+PREFIXES = [
+    "nice", "nice -n 5", "nice -n5", "nice -5", "nice --adjustment=5", "nice --adjustment 5", "nice --", "/usr/bin/nice",
+    "stdbuf -o0", "stdbuf -o 0", "stdbuf -oL -eL", "stdbuf -i0", "stdbuf --output=0", "stdbuf --output 0", "stdbuf --input=0 --error L",
+    "ionice -c3", "ionice -c 3", "ionice --class=idle", "ionice --class idle", "ionice -c 2 -n 7 -t",
+    "chrt 10", "chrt -f 10", "chrt -d -T 1 -P 2 0", "taskset 0x3", "taskset -c 0,1", "taskset --cpu-list 0",
+    "setsid", "setsid -f", "setsid --wait", "time", "time -p", "command", "command -p", "builtin", "exec", "exec -a x", "nohup",
+    "sudo", "sudo -u root", "sudo -E --", "sudo --user=root", "sudo X=1", "doas -u root",
+    "timeout 5", "timeout -s KILL 5", "timeout --signal=KILL 5", "timeout -k 1 5", "timeout --preserve-status 5",
+    "env", "env -i", "env -u X", "env --unset=X", "env X=1", "flock .claude/state/tmp/l", "flock -w 5 .claude/state/tmp/l",
+    "xargs", "xargs -0", "xargs -I{}", "xargs -n 1", "strace -f", "strace -o .claude/state/tmp/s", "ltrace -f", "unbuffer", "chronic",
+    "nice nice", "nice timeout 5 stdbuf -o0",
+]
+
+
+@pytest.mark.parametrize("prefix", PREFIXES)
+def test_前置きを付けた書き込みも人がいない間は止める(prefix):
+    assert bash(f"{prefix} {W}") == "deny", prefix
+
+
+@pytest.mark.parametrize("cmd", [
+    "nice python3 /tmp/x.py", "stdbuf -o0 uv run python tools/diagrams.py --out .claude/settings.json", "ionice -c3 rm -rf x",
+    "xargs python3 /tmp/x.py", "eval 'cp a .claude/settings.json'", "watch -n 1 'cp a .claude/settings.json'",
+    "if cp a .claude/settings.json; then :; fi", "while nice cp a .claude/settings.json; do :; done",
+    "bash -c 'cp a .claude/settings.json'", "true\ncp a .claude/settings.json", "/bin/cp a .claude/settings.json",
+    "env -S 'cp a .claude/settings.json'", "env --split-string='cp a .claude/settings.json'",
+    "flock .claude/state/tmp/l -c 'cp a .claude/settings.json'", "time -o .claude/settings.json git status",
+    "strace -o .claude/settings.json git status", "env -C .claude cp a settings.json", "sudo -D .claude cp a settings.json",
+    "env --chdir=.claude cp a settings.json", "env -C /tmp uv run python tools/spec_check.py", "nice rm .claude/state/lead/active",
+    "env -C .claude rm state/lead/active",
+])
+def test_書き方を変えた書き込みと走らせ方も人がいない間は止める(cmd):
+    assert bash(cmd) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "nice uv run pytest -q", "nice -n 5 uv run python tools/spec_check.py", "stdbuf -oL uv run pytest tests/tools",
+    "ionice -c3 git status", "timeout -s KILL 60 uv run pytest", "command -v uv", "command -V rm", "time git log",
+    "nohup uv run pytest", "setsid git diff", "taskset -c 0 uv run pytest", "chrt -f 10 git status", "nice cp a .claude/state/tmp/x",
+    "env -C docs git status", "flock .claude/state/tmp/l uv run pytest", "git ls-files | xargs grep foo", "xargs -0 wc -l",
+    "watch -n 1 git status", "echo 'nice cp a .claude/settings.json'", "if git diff --quiet; then git status; fi",
+    "time -o .claude/state/tmp/t git status", "eval 'git status'",
+])
+def test_前置きを付けた読むだけのコマンドは通る(cmd):
+    assert bash(cmd) == "allow", cmd
+
+
+def test_人のセッションは前置きを付けても今までどおり():
+    assert bash(f"nice {W}", env=HUMAN) == "allow"
+    assert bash("ionice -c3 rm -rf x", env=HUMAN) == "allow"
+    assert bash("nice uv run pytest", env=HUMAN) == "allow"
+    for cmd in ("nice cp a db/schema.sql", "sudo -u root cp a db/migrations/1.sql", "timeout -s KILL 5 cp a db/schema.sql",
+                "env -C db cp a schema.sql", "bash -c 'cp a db/schema.sql'"):
+        assert bash(cmd, env=HUMAN) == "deny", cmd
+
+
+def test_担当も前置きを付けて書いてよい場所の外に書けない():
+    for cmd in ("nice cp a specs/features/x.feature", "stdbuf -o0 cp a tests/steps/x.py", "ionice -c3 rm tests/golden/x",
+                "nice -n 5 bash -c 'cp a specs/features/x.feature'", "xargs -I{} cp {} specs/features/x.feature"):
+        assert bash(cmd, "implementer", HUMAN) == "deny", cmd
+    for cmd in ("nice cp a src/app/x.py", "nice uv run pytest", "stdbuf -oL git status", "timeout -k 1 60 uv run pytest tests/unit"):
+        assert bash(cmd, "implementer", HUMAN) == "allow", cmd
+
+
+# ---------------------------------------------------------------- 取り込みの案（plan.json）と --root
+def _plan(root, name, data):
+    p = root / f"out/{name}/plan.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def _doc(target, entry="deliverables/_incoming/a.pptx"):
+    return {"files": [{"file": entry, "changes": [{"status": "ok", "candidates": [{"file": target}]}]}]}
+
+
+DOC = "uv run python tools/doc_import.py --apply --plan out/doc-import/plan.json"
+INTAKE = "uv run python tools/intake.py --apply --plan out/intake/plan.json"
+SRC = "docs/01-requirements/03-system/functional-requirements.yaml"
+
+
+def test_案の書き先が原本なら人がいない間も打てる(project):
+    _plan(project, "doc-import", _doc(SRC))
+    _plan(project, "intake", {"files": [{"file": "deliverables/_incoming/minutes/m.md"}]})
+    assert bash(DOC, root=project) == "allow"
+    assert bash(INTAKE, root=project) == "allow"
+
+
+@pytest.mark.parametrize("target", [".claude/settings.json", "/etc/passwd", "../outside.yaml", "docs/../.claude/settings.json",
+                                    "templates/standards/naming.yaml", "docs/00-project/lead-policy.yaml",
+                                    "docs/00-project/check-waivers.yaml", "src/app/main.py"])
+def test_案の書き先が範囲の外なら人がいない間は止める(project, target):
+    _plan(project, "doc-import", _doc(target))
+    assert bash(DOC, root=project) == "deny", target
+    assert bash(DOC, env=HUMAN, root=project) == "allow", "人のセッションは今までどおり（道具の側が拒否する）"
+
+
+@pytest.mark.parametrize("name, data, cmd", [
+    ("doc-import", _doc(SRC, "deliverables/_incoming/../../.claude/settings.json"), DOC),
+    ("intake", {"files": [{"file": "deliverables/_incoming/minutes/../../../.claude/state/lead/active"}]}, INTAKE),
+    ("intake", {"files": [{"file": ".claude/settings.json"}]}, INTAKE),
+])
+def test_案で移すファイルが受け口の外なら止める(project, name, data, cmd):
+    _plan(project, name, data)
+    assert bash(cmd, root=project) == "deny", cmd
+
+
+def test_案が読めなければ人がいない間は止める(project):
+    assert bash(DOC, root=project) == "deny"                                   # まだ無い
+    assert bash("uv run python tools/intake.py --apply --pl=x.json", root=project) == "deny"
+    _plan(project, "doc-import", {"files": "こわれた"})
+    assert bash(DOC, root=project) == "deny"
+    assert bash("uv run python tools/doc_import.py --apply", root=project) == "allow"    # 案を使わない形は今までどおり
+    assert bash("uv run python tools/intake.py --plan out/intake/plan.json", root=project) == "allow"   # 書かない
+
+
+def test_省略形と_cd_でも案を読む(project):
+    _plan(project, "doc-import", _doc(".claude/settings.json"))
+    for cmd in ("uv run python tools/doc_import.py --appl --pl out/doc-import/plan.json",
+                "cd out && uv run python ../tools/doc_import.py --apply --plan=doc-import/plan.json",
+                "nice uv run python -m tools.doc_import --apply --plan out/doc-import/plan.json"):
+        assert bash(cmd, root=project) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "uv run python tools/doc_import.py --root /tmp/x --apply", "uv run python tools/intake.py --root=.. --apply",
+    "uv run python tools/intake.py --ro /tmp/x", "uv run python tools/inquiries.py merge --root /tmp/x",
+    "uv run python tools/doc_import.py --root \"$D\" --apply", "cd /tmp && uv run python {root}/tools/doc_import.py --root . --apply",
+])
+def test_案件の外を指す_root_は人がいない間は止める(project, cmd):
+    assert bash(cmd.format(root=project), root=project) == "deny", cmd
+
+
+def test_案件の中を指す_root_は通り_担当は取り込みの道具で外を指せない(project):
+    assert bash("uv run python tools/doc_import.py --root . --apply", root=project) == "allow"
+    assert bash("uv run python tools/spec_check.py --root .claude/state/tmp/copy", root=project) == "allow"
+    assert bash("uv run python tools/intake.py --root /tmp/x --apply", "biz-analyst", HUMAN, project) == "deny"
+    assert bash("uv run python tools/intake.py --root . --apply", "biz-analyst", HUMAN, project) == "allow"
+    assert bash("uv run python tools/intake.py --root /tmp/x --apply", env=HUMAN, root=project) == "allow"
+
+
+# ---------------------------------------------------------------- コメントの行（前に 1 行あるだけで後ろが読まれなかった）
+@pytest.mark.parametrize("cmd", [
+    "# memo\ncp a .claude/settings.json", "git status # 状態\nnice python3 /tmp/x.py", "git status # x\nrm .claude/state/lead/active",
+    "git status; # x\ngit push origin HEAD:refs/heads/main", "cp '#a' .claude/settings.json", "cp \"a #b\" .claude/settings.json",
+])
+def test_コメントの行があっても後ろを読む(cmd):
+    assert bash(cmd) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", ["git status # cp a .claude/settings.json", "# cp a .claude/settings.json は打たない\ngit status", "git log --format='%h # %s'"])
+def test_コメントの中の文は実行に数えない(cmd):
+    assert bash(cmd) == "allow", cmd

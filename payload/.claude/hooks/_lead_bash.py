@@ -3,6 +3,7 @@
 コマンドを引用符と区切りで分け、cd・git -C・直前の git switch を追って、git push と merge の行き先を今の枝まで解く。
 読み切れない形（変数の展開・今の枝が分からない）は止める側に倒す。"""
 import fnmatch
+import json
 import pathlib
 import re
 import shlex
@@ -24,14 +25,62 @@ GH_COMMANDS = ("pr", "issue", "run", "workflow", "repo", "api", "release", "labe
 GH_SETTINGS = ("secret", "variable")
 GH_CHANGES = (("workflow", "disable"), ("workflow", "enable"), ("run", "delete"), ("run", "cancel"),
               ("label", "delete"), ("cache", "delete"))
+# 後ろのコマンドをそのまま走らせる前置き: (値を取る短い指定の字, 値を取る長い指定, コマンドの前に並ぶ位置の引数の数)
+PREFIXES = {
+    "nice": ("n", ("--adjustment",), 0),
+    "ionice": ("cnpPu", ("--class", "--classdata", "--pid", "--pgid", "--uid"), 0),
+    "stdbuf": ("ioe", ("--input", "--output", "--error"), 0),
+    "chrt": ("TPD", ("--sched-runtime", "--sched-period", "--sched-deadline"), 1),        # 位置の引数は優先度
+    "taskset": ("", (), 1),                                                              # 位置の引数は CPU の並び
+    "timeout": ("sk", ("--signal", "--kill-after"), 1),                                  # 位置の引数は時間
+    "flock": ("wE", ("--timeout", "--wait", "--conflict-exit-code"), 1),                 # 位置の引数は鍵のファイル
+    "setsid": ("", (), 0), "nohup": ("", (), 0), "builtin": ("", (), 0), "command": ("", (), 0),
+    "unbuffer": ("", (), 0), "chronic": ("", (), 0),
+    "exec": ("a", (), 0),
+    "time": ("of", ("--output", "--format"), 0),
+    "sudo": ("ugCDhprtTUR", ("--user", "--group", "--close-from", "--chdir", "--host", "--prompt", "--role", "--type",
+                             "--command-timeout", "--other-user", "--chroot"), 0),
+    "doas": ("uaC", (), 0),
+    "env": ("uCS", ("--unset", "--chdir", "--split-string"), 0),
+    "xargs": ("adEILnPs", ("--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-chars", "--process-slot-var"), 0),
+    "strace": ("abeoEpPsSuXI", ("--output",), 0),
+    "ltrace": ("aeolnpsuwF", ("--output",), 0),
+    "watch": ("nq", ("--interval", "--equexit"), 0),
+}
+KEYWORDS = ("then", "do", "else", "elif", "if", "while", "until", "coproc", "{", "!")   # 後ろにコマンドが来る語
+# 前置きの指定のうち、働く場所を変えるもの（@cd=）と、ファイルに書くもの（@out=）。印は環境の指定の並びに混ぜて返す
+PREFIX_CHDIR = {"env": ("-C", "--chdir"), "sudo": ("-D", "--chdir")}
+PREFIX_OUTPUT = {"time": ("-o", "--output"), "strace": ("-o", "--output"), "ltrace": ("-o", "--output")}
+
+
+def strip_comments(text: str) -> str:
+    """引用符の外で、語の頭にある # から行の終わりまでを除く。改行をつないで読むと、コメントより後の行が全部消えるため。"""
+    out, quote, i = [], "", 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            out.append(text[i:i + 2])
+            i += 2
+            continue
+        if quote:
+            quote = "" if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|()"):
+            end = text.find("\n", i)
+            i = len(text) if end < 0 else end
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
 
 
 def segments(cmd: str) -> list[list[str]]:
     """区切り（; && || | 括弧・改行）で分けた語の並び。行き先の指定（> < と、その先）は除く。"""
-    text = cmd.replace("\\\n", " ").replace("\n", " ; ")
+    text = strip_comments(cmd).replace("\\\n", " ").replace("\n", " ; ")
     try:
         lex = shlex.shlex(text, posix=True, punctuation_chars=True)
-        lex.whitespace_split = True
+        lex.whitespace_split, lex.commenters = True, ""
         tokens = list(lex)
     except ValueError:                      # 引用符が閉じていない（heredoc など）
         tokens = re.findall(r"[;&|()<>]+|[^\s;&|()<>]+", text)
@@ -52,27 +101,74 @@ def segments(cmd: str) -> list[list[str]]:
     return [s for s in out if s]
 
 
+def split_words(text: str) -> list[str]:
+    try:
+        return shlex.split(text)
+    except ValueError:
+        return text.split()
+
+
+def strip_prefix(name: str, w: list[str], marks: list[str]) -> list[str]:
+    """前置き name の指定と位置の引数を外した残り。指定が場所・書き先を持てば marks に印を足す。長い指定は省略形も見る。"""
+    short, long, positionals = PREFIXES[name]
+    while w and w[0].startswith("-") and (w[0] != "-" or name == "env"):
+        a = w.pop(0)
+        if a == "--":
+            break
+        key = value = None
+        if a.startswith("--"):
+            key, eq, value = a.partition("=")
+            full = next((o for o in long if o.startswith(key)), None)
+            key = full or key
+            if not eq:
+                value = w.pop(0) if full and w else None
+        else:
+            for i, c in enumerate(a[1:], 1):
+                if c in short:                      # 値は同じ語の残りか、次の語
+                    key, value = "-" + c, a[i + 1:] or (w.pop(0) if w else None)
+                    break
+        if value is None:
+            continue
+        if key in PREFIX_CHDIR.get(name, ()):
+            marks.append("@cd=" + value)
+        elif key in PREFIX_OUTPUT.get(name, ()):
+            marks.append("@out=" + value)
+        elif name == "env" and key in ("-S", "--split-string"):
+            w[:0] = split_words(value)
+    return w[positionals:]
+
+
 def unwrap(words: list[str]) -> tuple[list[str], list[str]]:
-    """(前置きの環境の指定, 前置き（VAR=x・env・timeout N・nohup など）を外した語)。"""
+    """(前置きの環境の指定, 前置き（VAR=x・env・nice・timeout N・sudo など）を外した語)。
+    前置きの指定が場所やファイルを持てば、環境の指定の並びに @cd=・@out= の印が混じる。eval と watch は sh -c の形にする。"""
     env, w = [], list(words)
     while w:
+        name = w[0].rpartition("/")[2]
         if re.match(r"[A-Za-z_]\w*\+?=", w[0]):
             env.append(w.pop(0))
-        elif w[0] == "env":
+        elif w[0] in KEYWORDS:
             w.pop(0)
-            while w and w[0].startswith("-"):
-                if w.pop(0) in ("-u", "--unset", "-C", "--chdir"):
-                    w = w[1:]
-        elif w[0] in ("command", "nohup", "exec", "time", "then", "do", "else", "{", "!"):
-            w.pop(0)
-        elif w[0] == "timeout":
-            w.pop(0)
-            while w and w[0].startswith("-"):
-                w.pop(0)
-            w = w[1:]
+        elif name == "command" and any(re.fullmatch(r"-p*[vV]p*", a) for a in w[1:2]):
+            break                                   # command -v は在りかを出すだけで走らせない
+        elif name in PREFIXES:
+            w = strip_prefix(name, w[1:], env)
+            if name == "flock" and w[:1] == ["-c"]:
+                w = ["sh", "-c", *w[1:2]]
+            elif name == "watch" and len(w) == 1 and " " in w[0]:
+                w = ["sh", "-c", w[0]]
+        elif name == "eval" and w[1:]:
+            w = ["sh", "-c", " ".join(w[1:])]
         else:
             break
     return env, w
+
+
+def moved(env: list[str], where: pathlib.Path | None) -> pathlib.Path | None:
+    """env -C・sudo -D の分だけ移した、働く場所。"""
+    for e in env:
+        if e.startswith("@cd="):
+            where = move(where, e[4:])
+    return where
 
 
 def expand(cmd: str, depth: int = 0, inherited: tuple = ()) -> list[tuple[list[str], list[str]]]:
@@ -81,7 +177,7 @@ def expand(cmd: str, depth: int = 0, inherited: tuple = ()) -> list[tuple[list[s
     for part in segments(cmd):
         env, words = unwrap(part)
         if not words:                       # VAR=x だけの区切り（後で export され得る）
-            exported += env
+            exported += [e for e in env if not e.startswith("@")]
             continue
         if words[0] == "export":
             exported += [w for w in words[1:] if "=" in w]
@@ -269,7 +365,7 @@ def main_git(cmd: str, cwd: pathlib.Path) -> str | None:
         if words[0] in ("cd", "pushd"):
             where = move(where, words[1] if len(words) > 1 else "~")
         elif words[0] == "git":
-            sub, args, at = parse_git(words, where)
+            sub, args, at = parse_git(words, moved(env, where))
             reason = None
             if sub == "push" and (any(w.startswith(("-c", "--config")) for w in words[1:words.index("push")])
                                   or any(e.startswith("GIT_CONFIG") for e in env)):
@@ -401,6 +497,8 @@ def run_targets(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
             continue
         if any(re.search(r"(^|[/=])\.\.(/|$)", w) for w in words):
             return "パスに .. を書かない"
+        if any(e.startswith("@cd=") for e in env):
+            return "env -C・sudo -D で場所を変えて走らせない"
         if bad := [e.split("=")[0] for e in env if e.startswith(CODE_ENV)]:
             return f"{bad[0]} を付けて走らせない"
         inner = words
@@ -449,37 +547,56 @@ def script_name(word: str) -> str:
     return word.rpartition("/")[2]
 
 
-def tool_outputs(cmd: str, cwd: pathlib.Path) -> list[tuple[str, bool]]:
-    """tools/ の道具が、引数で指した先に書くもの。[(絶対パス。読めなければ ?/ の形, ディレクトリか)]。
-    コマンドに書いた指定と位置の引数だけを見る。plan.json などのファイルの中で指す先は、ここでは分からない。"""
-    out, where = [], pathlib.Path(cwd).resolve()
-    for _, words in expand(cmd):
+def tool_calls(cmd: str, cwd: pathlib.Path):
+    """tools/ の道具（.py・-m tools.x）の呼び出しを (ファイル名, 引数, 働く場所) で返す。"""
+    where = pathlib.Path(cwd).resolve()
+    for env, words in expand(cmd):
         head = words[0].rpartition("/")[2]
         if head in ("cd", "pushd"):
             where = move(where, words[1] if len(words) > 1 else "~")
             continue
-        runner = head in ("uv", "uvx", "xargs") or re.fullmatch(r"python[\d.]*", head)
-        at = next((i for i, w in enumerate(words) if (i == 0 or runner)
-                   and (script_name(w) in OPTION_OUT or script_name(w) in POSITIONAL_OUT)), None)
+        runner = head in ("uv", "uvx") or re.fullmatch(r"python[\d.]*", head)
+        at = next((i for i, w in enumerate(words) if (i == 0 or runner) and script_name(w).endswith(".py")), None)
         if at is None:
             continue
-        name, args, base = script_name(words[at]), words[at + 1:], where
+        base = moved(env, where)
         if "--directory" in words[:at]:
             base = move(base, words[words.index("--directory") + 1])
+        yield script_name(words[at]), words[at + 1:], base
+
+
+def option_values(args: list[str], full: str) -> list[str]:
+    """--name の値（次の語か =）。argparse は省略形（--na）も受ける。値が無ければ空。"""
+    out = []
+    for i, a in enumerate(args):
+        option, eq, value = a.partition("=")
+        if len(option) > 2 and option.startswith("--") and full.startswith(option) and (eq or i + 1 < len(args)):
+            out.append(value if eq else args[i + 1])
+    return out
+
+
+def resolved(value: str, base: pathlib.Path | None) -> pathlib.Path | None:
+    """コマンドに書いた場所の絶対パス。変数の展開などで読めなければ None。"""
+    if "$" in value or "`" in value or base is None:
+        return None
+    return (base / pathlib.Path(value).expanduser()).resolve()
+
+
+def tool_outputs(cmd: str, cwd: pathlib.Path) -> list[tuple[str, bool]]:
+    """tools/ の道具が、引数で指した先に書くもの。[(絶対パス。読めなければ ?/ の形, ディレクトリか)]。
+    コマンドに書いた指定と位置の引数だけを見る。plan.json などのファイルの中で指す先は plan_reason で見る。"""
+    out = []
+    for name, args, base in tool_calls(cmd, cwd):
+        if name not in OPTION_OUT and name not in POSITIONAL_OUT:
+            continue
 
         def add(value: str, is_dir: bool) -> None:
-            if "$" in value or "`" in value or base is None:
-                out.append((UNREADABLE + value, False))
-            else:
-                out.append(((base / pathlib.Path(value).expanduser()).resolve().as_posix(), is_dir))
+            path = resolved(value, base)
+            out.append((UNREADABLE + value, False) if path is None else (path.as_posix(), is_dir))
 
-        for i, a in enumerate(args):
-            option, eq, value = a.partition("=")
-            if len(option) <= 2 or not option.startswith("--"):
-                continue
-            for full, is_dir in OPTION_OUT.get(name, {}).items():
-                if full.startswith(option) and (eq or i + 1 < len(args)):      # argparse は省略形（--ou）も受ける
-                    add(value if eq else args[i + 1], is_dir and not (name == "render_slides.py" and "template" in args))
+        for full, is_dir in OPTION_OUT.get(name, {}).items():
+            for value in option_values(args, full):
+                add(value, is_dir and not (name == "render_slides.py" and "template" in args))
         if name in POSITIONAL_OUT:
             index, takes, sub = POSITIONAL_OUT[name]
             found, rest = [], list(args)
@@ -498,17 +615,18 @@ def tool_outputs(cmd: str, cwd: pathlib.Path) -> list[tuple[str, bool]]:
 def signal_reason(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
     """人がいない印・止める合図を消す（移す）コマンドなら、その理由。"""
     where, root = pathlib.Path(cwd).resolve(), pathlib.Path(root).resolve()
-    for _, words in expand(cmd):
+    for env, words in expand(cmd):
         head = words[0].rpartition("/")[2]
         if head in ("cd", "pushd"):
             where = move(where, words[1] if len(words) > 1 else "~")
             continue
+        here = moved(env, where)
         if not (head in REMOVERS or (head == "find" and "-delete" in words) or words[:2] == ["git", "clean"]):
             continue
         for w in words[1:]:
-            if w.startswith("-") or where is None:
+            if w.startswith("-") or here is None:
                 continue
-            path = (where / w).resolve()
+            path = (here / w).resolve()
             if not path.is_relative_to(root):
                 continue
             rel = path.relative_to(root).as_posix()
@@ -516,3 +634,69 @@ def signal_reason(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None
             if hit:
                 return f"{hit[0]} を消す（移す）"
     return None
+
+
+# ---------------------------------------------------------------- 取り込みの道具（案の中の書き先・--root）
+PLAN_TOOLS = ("doc_import.py", "intake.py")     # --apply --plan で、案（plan.json）の中で指すファイルを書く・移す
+
+
+def root_reason(cmd: str, cwd: pathlib.Path, root: pathlib.Path, names: tuple | None = None) -> str | None:
+    """tools/ の道具の --root が案件の外を指すとき、その理由。names を渡せば、その道具だけを見る。"""
+    root = pathlib.Path(root).resolve()
+    for name, args, base in tool_calls(cmd, cwd):
+        if names is not None and name not in names:
+            continue
+        for value in option_values(args, "--root"):
+            path = resolved(value, base)
+            if path is None or not path.is_relative_to(root):
+                return (f"{name} の --root が案件の外（または読めない場所）を指す（{value}）。"
+                        "--root を付けずに、案件の場所で実行する")
+    return None
+
+
+def plan_entries(name: str, data) -> tuple[list[str], list[str]]:
+    """案の (書き先のファイル, done/ に移すファイル)。形が違えば例外。"""
+    moves = [str(e["file"]) for e in data["files"]]
+    writes = []
+    if name == "doc_import.py":
+        writes = [str(c["file"]) for e in data["files"] for ch in e["changes"] for c in ch["candidates"]]
+    return writes, moves
+
+
+def plan_reason(cmd: str, cwd: pathlib.Path, root: pathlib.Path, guards: list[tuple[str, str, str]]) -> str | None:
+    """取り込みの道具の --apply --plan が、案の中で案件の原本・受け口の外を指すとき（読めないときも）、その理由。
+    道具の側（doc_import・intake）でも同じ範囲で拒否する。ここは人がいない間の二重の守り。"""
+    root = pathlib.Path(root).resolve()
+    for name, args, base in tool_calls(cmd, cwd):
+        if name not in PLAN_TOOLS or not any(len(a) > 2 and "--apply".startswith(a.partition("=")[0]) and a.startswith("--")
+                                             for a in args):
+            continue
+        for value in option_values(args, "--plan"):
+            again = f"案を作り直す（uv run python tools/{name}）"
+            plan = resolved(value, base)
+            try:
+                writes, moves = plan_entries(name, json.loads(plan.read_text(encoding="utf-8")))
+            except (AttributeError, OSError, ValueError, KeyError, TypeError):
+                return f"{name} の案（{value}）が読めないので書き先を確かめられない。{again}"
+            roots = option_values(args, "--root")
+            case = resolved(roots[-1], base) if roots else root
+            for target in writes:
+                path = resolved(target, case) if case else None
+                if path is None or not path.is_relative_to(root / "docs") or path.suffix != ".yaml":
+                    return f"{name} の案（{value}）の書き先が原本（docs/ の YAML）でない: {target}。{again}"
+                rel = path.relative_to(root).as_posix()
+                if hit := next((f"{op} {what}" for op, what, g in guards if fnmatch.fnmatch(rel, g)), None):
+                    return f"{name} の案（{value}）が人を待つ所に書く（{hit}）: {target}。受け箱の「聞きたいこと」にする"
+            for target in moves:
+                if not movable(name, target, case):
+                    return f"{name} の案（{value}）が受け口の外のファイルを移す: {target}。{again}"
+    return None
+
+
+def movable(name: str, target: str, case: pathlib.Path | None) -> bool:
+    """案の files に書けるファイルか（置き場所は tools/deliverable_paths.py から取る）。
+    doc_import は受け口の外の文書も比べられる（移さない）ので、.. で受け口から出る形だけを止める。"""
+    if name == "doc_import.py":
+        return ".." not in pathlib.PurePosixPath(target).parts
+    import deliverable_paths as DP
+    return case is not None and DP.in_inbox(case, target, ("minutes", "inquiries"))

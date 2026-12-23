@@ -4616,6 +4616,15 @@ from data_model import KINDS as _DM_KINDS  # noqa: E402
 KINDS.update(_DM_KINDS)
 
 
+def fig_system_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """システム化業務フロー（誰が・どのシステムを使うか。tools/system_flow.py）。of が無ければ業務の全体。"""
+    import system_flow
+    return system_flow.figure(data, doc_id=doc_id, of=of, purpose=purpose, detail=detail)
+
+
+KINDS["system_flow"] = ("システム化業務フロー", fig_system_flow, ("business-requirements",))
+
+
 
 # ---------------------------------------------------------------- 全体テスト計画・移行計画の図（tools/plan_docs.py。オーナー 2026-12-20）
 def fig_v_model(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:

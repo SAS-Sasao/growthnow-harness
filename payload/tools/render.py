@@ -1403,6 +1403,9 @@ def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
             out.append(fig)
             if f.get("table") == "flow" and of:
                 out.append(diagrams.flow_table_html(data, str(of)))
+            elif f.get("table") == "system_flow":
+                import system_flow
+                out.append(system_flow.table_html(data, of))
     return "".join(out), n
 
 
@@ -1462,6 +1465,10 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
             out.append(DB.view_html(DESIGN, str(p["view"]), at))
             continue
         if p.get("see_only"):     # 全サブシステムに共通の章: 注記（冒頭の文の代わり）だけ
+            continue
+        if p.get("flow_view"):   # システム化業務フロー: 図と対の表だけ（原本の項目は他の章に出る。tools/system_flow.py）
+            figs, n = figures_html(p, data or {}, d["id"]) if (data or {}).get("business-requirements") else ("", 0)
+            out.append(f'<div class="figs">{figs}</div>' if n else '<p class="empty">この章はまだ書いていない</p>')
             continue
         if p.get("dm_view"):   # データモデル（概念）の章: 図と、生成器が組む表（tools/data_model.py。オーナー 2026-12-20）
             import data_model as DMX

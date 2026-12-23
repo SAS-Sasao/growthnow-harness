@@ -36,8 +36,8 @@ def ledger() -> dict:
              "fetched": TODAY, "copy": "原本", "kind": "standard"},
             {"id": "SRC-A-x-01", "title": "現場の記事 1", "publisher": "会社 X", "edition": "2025-06-01", "url": "https://example.org/x1",
              "fetched": TODAY, "copy": "著者の頁", "kind": "practitioner", "author_kind": "会社の技術ブログ", "site": "会社の技術ブログ"},
-            {"id": "SRC-A-x-02", "title": "現場の記事 2", "publisher": "個人 Y", "edition": "2025-07-01", "url": "https://example.org/x2",
-             "fetched": TODAY, "copy": "著者の頁", "kind": "practitioner", "author_kind": "個人", "site": "Zenn"},
+            {"id": "SRC-A-x-02", "title": "現場の記事 2", "publisher": "個人", "writer": "個人-01", "edition": "2025-07-01",
+             "url": "https://example.org/x2", "fetched": TODAY, "copy": "著者の頁", "kind": "practitioner", "author_kind": "個人", "site": "Zenn"},
         ],
         "methods": [
             {"id": "MT-TS-01", "domain": "TS", "name": "計画の記載事項", "kind": "方法",
@@ -358,7 +358,7 @@ def test_慣習は同じことを言う別々の書き手が2人以上で広く�
     led = ledger()
     ctx = M.Ctx(make(tmp_path, led))
     assert M.breadth(ctx, led["customs"][0]["seen_in"]).startswith("実務で広く見られる（同じことを言う記事 2 本・書き手 2")
-    led["sources"][3]["publisher"] = "会社 X"          # 同じ書き手の 2 本は 1 と数える
+    led["sources"][3].update(author_kind="会社の技術ブログ", publisher="会社 X")   # 同じ書き手の 2 本は 1 と数える
     ctx = M.Ctx(make(tmp_path, led))
     assert M.breadth(ctx, led["customs"][0]["seen_in"]).startswith("実例 1 社・1 人")
     led["customs"][0]["seen_in"][0]["stance"] = "differs"
@@ -420,7 +420,7 @@ def test_ME8_案は別々の書き手2本以上の数から幅で出し既定に
     lambda d: d["customs"][0]["ask_hint"]["refs"].append("SRC-B"),                         # 慣習の記事でない出典
     lambda d: d["customs"][0]["seen_in"][1].update(stance="differs"),                      # 立場が混ざる
     lambda d: d["customs"][0]["ask_hint"].update(refs=["SRC-A-x-01"]),                     # 1 本だけ
-    lambda d: d["sources"][3].update(publisher=d["sources"][2]["publisher"]),              # 2 本でも同じ書き手
+    lambda d: d["sources"][2].update(author_kind="個人", publisher="個人", writer="個人-01"),  # 2 本でも同じ書き手
     lambda d: d["customs"][0].update(ask_hint="週 1 回"),                                  # 形が違う
 ])
 def test_ME8_案が1本の記事や混ざった立場や既定になっていると出る(tmp_path, broken):
@@ -437,3 +437,27 @@ def test_ME8_違う値を言う記事の案は慣習と違うと示す(tmp_path)
     assert "ME8" not in codes(root, "error")
     ctx = M.Ctx(root)
     assert M.ask_hint(ctx, ctx.ledger["customs"][0]).endswith("（台帳の慣習の値と違う）")
+
+
+# ---------------------------------------------------------------- ME9 書き手の名前を載せない
+@pytest.mark.parametrize("broken", [
+    lambda d: d["sources"][3].update(publisher="山田 太郎"),                 # 個人の記事に名前
+    lambda d: d["sources"][3].update(publisher="個人（yamada_t）"),          # 括弧でハンドル
+    lambda d: d["sources"][3].pop("writer"),                                 # 番号が無いと別々の書き手を数えられない
+    lambda d: d["sources"][3].update(writer="yamada_t"),                     # 番号の代わりにハンドル
+    lambda d: d["sources"][2].update(publisher="会社 X（yamada_t）"),        # 会社の記事に人の名前を足した
+])
+def test_ME9_記事の書き手の本名やハンドルを載せると出る(tmp_path, broken):
+    led = ledger()
+    broken(led)
+    assert "ME9" in codes(make(tmp_path, led), "error")
+
+
+def test_個人の書き手は番号で別々かを数える(tmp_path):
+    led = ledger()
+    led["sources"][2].update(author_kind="個人", publisher="個人", writer="個人-02")
+    ctx = M.Ctx(make(tmp_path, led))
+    assert M.article_uses(ctx, led["customs"][0]["seen_in"]) == (2, 2)
+    led["sources"][2]["writer"] = "個人-01"
+    ctx = M.Ctx(make(tmp_path / "2", led))
+    assert M.article_uses(ctx, led["customs"][0]["seen_in"]) == (2, 1)

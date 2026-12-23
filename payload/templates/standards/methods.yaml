@@ -7,6 +7,8 @@
 # 実務の記事は方法の practice.articles と慣習の seen_in から引く（数は実例で、既定にしない）。慣習の記事は stance（supports・differs・related）を持ち、
 # supports の書き手が 2 人以上なら頁に「実務で広く見られる」と出る（道具が数える）。partial は項目の一部だけを確かめる検査（数えない）、
 # not_bound は照らしたが結ばなかった検査と理由（同じ照らしをくり返さないため）。
+# 実務の記事の書き手: 会社の技術ブログは publisher に会社名だけ。個人の記事は publisher: 個人 と writer: 個人-NN（本名・ハンドルは載せない。
+# URL から辿れる。番号は別々の書き手を数えるためだけのもの）。題に付くブログ名の中のハンドルも外す。
 # 検査: uv run python tools/methods.py --check（ME1〜ME9）。頁と担当の節: uv run python tools/methods.py sync
 meta:
   version: 1
@@ -571,7 +573,8 @@ sources:
   kind: standard
 - id: SRC-A-pm-01
   title: プロジェクトリーダーというお仕事
-  publisher: br_branch
+  publisher: 個人
+  writer: 個人-01
   edition: '2020-03-08'
   url: https://qiita.com/br_branch/items/bbbaba835b45e79efa5b
   fetched: 2026-12-24
@@ -582,7 +585,8 @@ sources:
   chars: 27977
 - id: SRC-A-pm-02
   title: 炎上案件に突如ディレクターとして投入されたときにやってみたこと
-  publisher: t_saeko
+  publisher: 個人
+  writer: 個人-02
   edition: '2015-04-23'
   url: https://qiita.com/t_saeko/items/2b475b8657c826abc114
   fetched: 2026-12-24
@@ -593,18 +597,20 @@ sources:
   chars: 5776
 - id: SRC-A-pm-03
   title: ガントチャートはなぜプロジェクトで使えないのか
-  publisher: マンモスプロジェクト（書き手の名は未確認）
+  publisher: 個人
+  writer: 個人-03
   edition: '2020-03-16'
   url: https://mmth.pro/ja?p=1402
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（mmth.pro）
+  site: はてブ経由（個人ブログ）
   chars: 6724
 - id: SRC-A-pm-04
   title: 「ざっくり工数どのくらい？」に「ざっくり工数このくらい」で答えてはいけない
-  publisher: tsutorm（エイチームライフデザイン）
+  publisher: 個人
+  writer: 個人-04
   edition: '2026-11-13'
   url: https://qiita.com/tsutorm/items/c9ab1e1c64474c341d77
   fetched: 2026-12-24
@@ -615,7 +621,8 @@ sources:
   chars: 5487
 - id: SRC-A-pm-05
   title: 不安とストレスから解放される見積りとスケジュール方法
-  publisher: hirokidaichi（広木大地）
+  publisher: 個人
+  writer: 個人-05
   edition: '2016-09-09'
   url: https://qiita.com/hirokidaichi/items/5a204a57a200569f755d
   fetched: 2026-12-24
@@ -626,18 +633,20 @@ sources:
   chars: 5880
 - id: SRC-A-pm-06
   title: エンジニアが知っておきたい工数見積もり術！ 無理ゲー進行から脱するために大切なコト
-  publisher: 池田惇（@jun_ikd）
+  publisher: 個人
+  writer: 個人-06
   edition: '2017-08-28'
   url: https://en-ambi.com/itcontents/entry/2017/08/28/110000/
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（en-ambi の記事）
+  site: はてブ経由（個人ブログ）
   chars: 7459
 - id: SRC-A-pm-07
   title: 「順調です」は進捗報告じゃない。EVM実況とボールの回し方
-  publisher: kuri_cmd
+  publisher: 個人
+  writer: 個人-07
   edition: '2026-12-20'
   url: https://zenn.dev/kuri_cmd/articles/evm-live-progress-reporting
   fetched: 2026-12-24
@@ -648,7 +657,8 @@ sources:
   chars: 3472
 - id: SRC-A-pm-08
   title: 組織全体でのEVMによるプロジェクト進捗管理(3/3)
-  publisher: Masahiro Kawasaki（所属はパナソニック アドバンストテクノロジー）
+  publisher: 個人
+  writer: 個人-08
   edition: '2023-11-08'
   url: https://qiita.com/Masahiro_Kawasaki/items/9b670f6f9b62f847e959
   fetched: 2026-12-24
@@ -659,7 +669,8 @@ sources:
   chars: 2721
 - id: SRC-A-pm-09
   title: なぜ、プロジェクトは予定どおりに進まないのか？―進捗管理で意識している5つのこと
-  publisher: nakawodayo
+  publisher: 個人
+  writer: 個人-09
   edition: '2024-12-25'
   url: https://qiita.com/nakawodayo/items/c17828ca70a605723567
   fetched: 2026-12-24
@@ -670,18 +681,20 @@ sources:
   chars: 6527
 - id: SRC-A-pm-10
   title: 初中級プロマネはIPAデータ白書の統計情報を見積り、生産性、品質の観点で活用せよ
-  publisher: akipii
+  publisher: 個人
+  writer: 個人-10
   edition: '2022-04-18'
   url: https://forza.cocolog-nifty.com/blog/2022/04/post-3f3460.html
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（個人ブログ cocolog）
+  site: はてブ経由（個人ブログ）
   chars: 17266
 - id: SRC-A-pm-11
   title: 「画面数×人月」はもう通じない？見積もり単位の変遷と、バイブコーディング時代の見積もり書
-  publisher: TH_stickey（株式会社Hatch-IT）
+  publisher: 個人
+  writer: 個人-11
   edition: '2026-11-07'
   url: https://qiita.com/TH_stickey/items/f55fb76055988cf9d0ad
   fetched: 2026-12-24
@@ -692,7 +705,8 @@ sources:
   chars: 5373
 - id: SRC-A-pm-12
   title: プロジェクト計画書の作り方
-  publisher: atsushi_0000
+  publisher: 個人
+  writer: 個人-12
   edition: '2025-12-14'
   url: https://qiita.com/atsushi_0000/items/9ca95002f7c9754d63bf
   fetched: 2026-12-24
@@ -703,7 +717,7 @@ sources:
   chars: 13963
 - id: SRC-A-pm-13
   title: PjMのルーティンとテンプレ
-  publisher: レバテック開発部（mconfjp もりた）
+  publisher: レバテック開発部
   edition: '2026-05-17'
   url: https://zenn.dev/mconfjp/articles/pjm-rutine-and-template
   fetched: 2026-12-24
@@ -714,7 +728,8 @@ sources:
   chars: 2425
 - id: SRC-A-pm-14
   title: 組織全体でのEVMによるプロジェクト進捗管理(1/3)
-  publisher: Masahiro Kawasaki（所属はパナソニック アドバンストテクノロジー）
+  publisher: 個人
+  writer: 個人-08
   edition: '2023-11-08'
   url: https://qiita.com/Masahiro_Kawasaki/items/d52c985e13f6cc3ef33a
   fetched: 2026-12-24
@@ -725,7 +740,7 @@ sources:
   chars: 2065
 - id: SRC-A-pm-15
   title: 不確実性に立ち向かう一つのTips〜リスク管理に取り組んだ話〜
-  publisher: BASE株式会社（植田）
+  publisher: BASE株式会社
   edition: '2022-06-07'
   url: https://devblog.thebase.in/entry/2022/06/07/131355
   fetched: 2026-12-24
@@ -736,7 +751,7 @@ sources:
   chars: 3975
 - id: SRC-A-pm-16
   title: わかりやすいリスクマネジメント～転ばぬ先の杖
-  publisher: 日本総合システム（NSS_FS_ENG）
+  publisher: 日本総合システム
   edition: '2025-01-13'
   url: https://qiita.com/NSS_FS_ENG/items/5199aca2fb22d1b8d1d6
   fetched: 2026-12-24
@@ -747,7 +762,8 @@ sources:
   chars: 3726
 - id: SRC-A-pm-17
   title: なぜ、ウォーターフォールPMが書くリスク管理表ほど無駄なドキュメントは無いのか？
-  publisher: pdfractal
+  publisher: 個人
+  writer: 個人-13
   edition: '2026-12-19'
   url: https://zenn.dev/pdfractal/articles/06a528fd4790c6
   fetched: 2026-12-24
@@ -758,7 +774,8 @@ sources:
   chars: 5345
 - id: SRC-A-pm-18
   title: 課題管理とは何か。私たちは何を課題とし、管理していくべきか。
-  publisher: piguolabo
+  publisher: 個人
+  writer: 個人-14
   edition: '2026-09-13'
   url: https://zenn.dev/piguolabo/articles/3ddc26e6e91f47
   fetched: 2026-12-24
@@ -769,7 +786,8 @@ sources:
   chars: 10473
 - id: SRC-A-pm-19
   title: 課題管理表に入れるべき項目まとめ
-  publisher: platinadata
+  publisher: 個人
+  writer: 個人-15
   edition: '2025-09-04'
   url: https://zenn.dev/platinadata/articles/16af8eeedb5544
   fetched: 2026-12-24
@@ -780,18 +798,20 @@ sources:
   chars: 1346
 - id: SRC-A-pm-20
   title: 「リスク、課題、ToDo」の使い分けを今更ながら、あるいは課題のメタモルフォーゼ
-  publisher: プロジェクトマジックの書き手（名は未確認）
+  publisher: 個人
+  writer: 個人-16
   edition: '2015-06-24'
   url: https://blogs.itmedia.co.jp/magic/2015/06/todo.html
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（ITmedia オルタナティブ・ブログ）
+  site: はてブ経由（ITmedia）
   chars: 3346
 - id: SRC-A-pm-21
   title: WBSでは測れない上流工程の進捗
-  publisher: id774
+  publisher: 個人
+  writer: 個人-17
   edition: '2026-07-24'
   url: https://zenn.dev/id774/articles/753f3a9acd861d
   fetched: 2026-12-24
@@ -802,7 +822,7 @@ sources:
   chars: 8949
 - id: SRC-A-pm-22
   title: なぜリリース計画は遅延するの？「後ろめたくないバッファ」で解決する方法
-  publisher: ログラス（little_hand_s）
+  publisher: ログラス
   edition: '2025-11-19'
   url: https://zenn.dev/loglass/articles/7dfe1fb0aa1086
   fetched: 2026-12-24
@@ -813,29 +833,32 @@ sources:
   chars: 5312
 - id: SRC-A-pm-23
   title: 要件を知る人、決める人、契約する人——全部バラバラだったプロジェクトの末路：国民健康保険組合事件
-  publisher: dain（わたしが知らないスゴ本は…）
+  publisher: 個人
+  writer: 個人-18
   edition: '2026-08-10'
   url: https://dain.cocolog-nifty.com/myblog/2026/08/post-0261e8.html
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（個人ブログ cocolog）
+  site: はてブ経由（個人ブログ）
   chars: 13820
 - id: SRC-A-pm-24
   title: 要件が決まるまで、テコでも動きません！
-  publisher: '@IT 連載「美人弁護士 有栖川塔子のIT事件簿」（書き手は未確認）'
+  publisher: 個人
+  writer: 個人-19
   edition: '2014-01-24'
   url: https://atmarkit.itmedia.co.jp/ait/articles/1401/24/news152.html
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（@IT 連載 1/2 頁）
+  site: はてブ経由（@IT）
   chars: 3093
 - id: SRC-A-pm-25
   title: 要件定義書のレビュー観点を、チェックリストにしてみた
-  publisher: vaonvn
+  publisher: 個人
+  writer: 個人-20
   edition: '2026-11-24'
   url: https://zenn.dev/vaonvn/articles/395e38023ae063
   fetched: 2026-12-24
@@ -846,7 +869,8 @@ sources:
   chars: 8652
 - id: SRC-A-pm-26
   title: 見積・提案書に書いておくと不幸を減らせる前提条件
-  publisher: nuits_jp
+  publisher: 個人
+  writer: 個人-21
   edition: '2022-07-31'
   url: https://zenn.dev/nuits_jp/articles/2022-07-31-estimate-assumptions
   fetched: 2026-12-24
@@ -857,7 +881,8 @@ sources:
   chars: 2023
 - id: SRC-A-pm-27
   title: 納入したソフトの検収を速やかに終えてもらう方法：プロジェクトはなぜ失敗するのか（14）
-  publisher: 落合和雄
+  publisher: 個人
+  writer: 個人-22
   edition: '2009-01-06'
   url: https://atmarkit.itmedia.co.jp/ait/articles/0901/06/news144.html
   fetched: 2026-12-24
@@ -868,7 +893,8 @@ sources:
   chars: 4339
 - id: SRC-A-pm-28
   title: 「とりあえず触ってみてください」で受入テストを始めていませんか？要件定義で決める受入基準の書き方
-  publisher: TH_stickey（株式会社Hatch-IT）
+  publisher: 個人
+  writer: 個人-11
   edition: '2026-11-12'
   url: https://qiita.com/TH_stickey/items/23d26568962034b72cf8
   fetched: 2026-12-24
@@ -879,40 +905,43 @@ sources:
   chars: 4821
 - id: SRC-A-pm-29
   title: システム開発に欠かせない契約の基礎知識まとめ
-  publisher: gothedistance
+  publisher: 個人
+  writer: 個人-23
   edition: '2009-06-07'
   url: https://gothedistance.hatenadiary.jp/entry/20090607/1244388792
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（はてなブログ）
+  site: はてブ経由（個人ブログ）
   chars: 3776
 - id: SRC-A-pm-30
   title: 野村vsIBM事件控訴審 東京高判令3.4.21（平31ネ1616）
-  publisher: IT・システム判例メモの弁護士
+  publisher: 個人
+  writer: 個人-24
   edition: '2021-06-20'
   url: https://itlaw.hatenablog.com/entry/2021/06/20/020351
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（IT・システム判例メモ）
+  site: はてブ経由（個人ブログ）
   chars: 7561
 - id: SRC-A-pm-31
   title: 基本設計書は納品前ですが、システム作っちゃいました：IT訴訟 徹底解説（95）
-  publisher: 細川義洋
+  publisher: 個人
+  writer: 個人-25
   edition: '2022-03-07'
   url: https://atmarkit.itmedia.co.jp/ait/articles/2203/07/news010.html
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（@IT 1/3 頁）
+  site: はてブ経由（@IT）
   chars: 2941
 - id: SRC-A-pm-32
   title: 【準委任契約ってマジ？】受託アジャイル開発をやって感じた"開発以外"について考える
-  publisher: 有限会社テイク（takanari_dev）
+  publisher: 有限会社テイク
   edition: '2026-04-20'
   url: https://zenn.dev/bussystem_take/articles/2026-03-18-beyond-code-in-contract-agile
   fetched: 2026-12-24
@@ -923,18 +952,20 @@ sources:
   chars: 5999
 - id: SRC-A-pm-33
   title: 業務委託契約書を作成する時の弁護士からの５つのアドバイス
-  publisher: houmu-bu.com の弁護士（名は未確認）
+  publisher: 個人
+  writer: 個人-26
   edition: 未確認
   url: https://houmu-bu.com/outsourcing-agreement-370
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（houmu-bu.com）
+  site: はてブ経由（個人ブログ）
   chars: 7328
 - id: SRC-A-pm-34
   title: 開発生産性について議論する前に知っておきたいこと
-  publisher: hirokidaichi（広木大地）
+  publisher: 個人
+  writer: 個人-05
   edition: '2022-12-22'
   url: https://qiita.com/hirokidaichi/items/53f0865398829bdebef1
   fetched: 2026-12-24
@@ -945,7 +976,8 @@ sources:
   chars: 17738
 - id: SRC-A-pm-35
   title: ファンクションポイントって何？ざっくりだけど役立つ規模見積もり
-  publisher: hiruma_devlog
+  publisher: 個人
+  writer: 個人-27
   edition: '2025-09-28'
   url: https://zenn.dev/hiruma_devlog/articles/4563ea75c85c7c
   fetched: 2026-12-24
@@ -956,7 +988,7 @@ sources:
   chars: 1601
 - id: SRC-A-pm-36
   title: 要件定義書の成果物を1枚ずつ解説する記事がなかったので、架空のプロジェクトで自分でつくって解説します
-  publisher: 株式会社Digeon（h4gi）
+  publisher: 株式会社Digeon
   edition: '2026-04-15'
   url: https://zenn.dev/digeon/articles/612cff3d96b3c0
   fetched: 2026-12-24
@@ -967,7 +999,7 @@ sources:
   chars: 8261
 - id: SRC-A-pm-37
   title: 要件定義のレビュースキルの育成をはじめました
-  publisher: TOKIUM（m_nishikawa）
+  publisher: TOKIUM
   edition: '2026-06-30'
   url: https://zenn.dev/tokium_dev/articles/0825ac4ddd69fb
   fetched: 2026-12-24
@@ -978,7 +1010,7 @@ sources:
   chars: 2914
 - id: SRC-A-pm-38
   title: 自治体向けAIサービスに寄せられた約100件の要望をどう優先順位付けしたか
-  publisher: GovTech東京（sekimoto_gtt）
+  publisher: GovTech東京
   edition: '2026-12-22'
   url: https://zenn.dev/govtechtokyo/articles/65fd7016821cd0
   fetched: 2026-12-24
@@ -989,7 +1021,8 @@ sources:
   chars: 5235
 - id: SRC-A-pm-39
   title: 「要件定義」のまえに、「要求定義」
-  publisher: しょーてぃー（shoty_k2）
+  publisher: 個人
+  writer: 個人-28
   edition: '2020-05-30'
   url: https://note.com/shoty/n/n821006286f0e
   fetched: 2026-12-24
@@ -1000,7 +1033,8 @@ sources:
   chars: 3704
 - id: SRC-A-pm-40
   title: 納得感ある開発優先順位の付け方
-  publisher: kaa_a_zu（株式会社Gaudiy の PdM）
+  publisher: 個人
+  writer: 個人-29
   edition: '2024-12-14'
   url: https://zenn.dev/kaa_a_zu/articles/c087b8711ab934
   fetched: 2026-12-24
@@ -1011,7 +1045,7 @@ sources:
   chars: 7213
 - id: SRC-A-pm-41
   title: 6チーム30分の定例会議で、僕らが本当に守りたいこと
-  publisher: TOKIUM（taichiterada）
+  publisher: TOKIUM
   edition: '2026-02-25'
   url: https://zenn.dev/tokium_dev/articles/8570a0c9f143da
   fetched: 2026-12-24
@@ -1022,7 +1056,7 @@ sources:
   chars: 3754
 - id: SRC-A-pm-42
   title: 朝会で「キャパい」と言うようにしたら、進捗報告が要らなくなった
-  publisher: kubell（ohyama4z）
+  publisher: kubell
   edition: '2026-12-21'
   url: https://zenn.dev/kubell/articles/fce79b5d009d83
   fetched: 2026-12-24
@@ -1033,7 +1067,8 @@ sources:
   chars: 2431
 - id: SRC-A-pm-43
   title: クライアントは進捗に興味がない。でも不安がっている。この不条理を解決する
-  publisher: ampersand
+  publisher: 個人
+  writer: 個人-30
   edition: '2022-09-22'
   url: https://zenn.dev/ampersand/articles/3adb50015c24ee
   fetched: 2026-12-24
@@ -1044,7 +1079,7 @@ sources:
   chars: 2207
 - id: SRC-A-pm-44
   title: 進捗報告リファクタリング
-  publisher: ココナラ（K）
+  publisher: ココナラ
   edition: '2025-07-04'
   url: https://zenn.dev/coconala/articles/progress-report-refactoring
   fetched: 2026-12-24
@@ -1055,18 +1090,20 @@ sources:
   chars: 5006
 - id: SRC-A-pm-45
   title: 設計レビューをどうはかるか
-  publisher: 森崎修司
+  publisher: 個人
+  writer: 個人-31
   edition: '2007-06-26'
   url: https://blogs.itmedia.co.jp/morisaki/2007/06/post_de05.html
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（ITmedia オルタナティブ・ブログ）
+  site: はてブ経由（ITmedia）
   chars: 1332
 - id: SRC-A-pm-46
   title: 上流工程のバグは、下流工程で増幅する：プロジェクトはなぜ失敗するのか（13）
-  publisher: 落合和雄
+  publisher: 個人
+  writer: 個人-22
   edition: '2008-12-15'
   url: https://atmarkit.itmedia.co.jp/ait/articles/0812/15/news140.html
   fetched: 2026-12-24
@@ -1077,7 +1114,7 @@ sources:
   chars: 4180
 - id: SRC-A-pm-47
   title: 【反省】初リードを務めたプロジェクトを3週間遅延させた話
-  publisher: ラッコ株式会社（maya）
+  publisher: ラッコ株式会社
   edition: '2025-04-26'
   url: https://zenn.dev/rakko_inc/articles/e5166ab3e0fb2c
   fetched: 2026-12-24
@@ -1088,18 +1125,19 @@ sources:
   chars: 4539
 - id: SRC-A-pm-48
   title: エンジニアのための「ミーティング・メモ」入門
-  publisher: shinyorke（中川伸一）
+  publisher: 個人
+  writer: 個人-32
   edition: '2021-12-03'
   url: https://shinyorke.hatenablog.com/entry/meeting-memo
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（はてなブログ Lean Baseball）
+  site: はてブ経由（個人ブログ）
   chars: 7016
 - id: SRC-A-pm-49
   title: 議事録の書き方 基礎講座
-  publisher: ライブドア（櫛井）
+  publisher: ライブドア
   edition: '2008-04-24'
   url: https://directorblog.jp/archives/50986750.html
   fetched: 2026-12-24
@@ -1110,7 +1148,8 @@ sources:
   chars: 2678
 - id: SRC-A-pm-50
   title: コンサルティング会社完全サバイバルマニュアル（アナリスト編）
-  publisher: uudaiy
+  publisher: 個人
+  writer: 個人-33
   edition: '2022-01-02'
   url: https://note.com/uudaiy/n/n2e934be9a200
   fetched: 2026-12-24
@@ -1132,7 +1171,8 @@ sources:
   chars: 8050
 - id: SRC-A-ds-01
   title: システム構造をどう決めるか ── アーキテクチャ設計の意思決定プロセス
-  publisher: ryucciarati
+  publisher: 個人
+  writer: 個人-34
   edition: '2026-04-28'
   url: https://qiita.com/ryucciarati/items/ba691da29e8d012dfe55
   fetched: '2026-12-24'
@@ -1143,7 +1183,8 @@ sources:
   chars: 17874
 - id: SRC-A-ds-02
   title: エラーレスポンス設計の現在地2026
-  publisher: tatsuya582
+  publisher: 個人
+  writer: 個人-35
   edition: '2026-08-14'
   url: https://qiita.com/tatsuya582/items/e5c56a2f7b976cfc17ea
   fetched: '2026-12-24'
@@ -1154,7 +1195,8 @@ sources:
   chars: 13751
 - id: SRC-A-ds-03
   title: APIエラーレスポンスを標準化する - RFC9457移行で得られる5つのメリット
-  publisher: horin0211
+  publisher: 個人
+  writer: 個人-36
   edition: '2025-12-08'
   url: https://qiita.com/horin0211/items/38ece47b8465763c25a7
   fetched: '2026-12-24'
@@ -1165,7 +1207,8 @@ sources:
   chars: 14410
 - id: SRC-A-ds-04
   title: RFC 9457 Problem DetailsをGoでClean Architectureで実装する
-  publisher: okamyuji
+  publisher: 個人
+  writer: 個人-37
   edition: '2026-01-27'
   url: https://zenn.dev/okamyuji/articles/rfc9457-go-clean-architecture
   fetched: '2026-12-24'
@@ -1209,7 +1252,8 @@ sources:
   chars: 4415
 - id: SRC-A-ds-08
   title: AI時代の品質分析って既存指標だけではもう評価できないのではと思った話
-  publisher: ike_s_muramatsu
+  publisher: 個人
+  writer: 個人-38
   edition: '2026-10-05'
   url: https://qiita.com/ike_s_muramatsu/items/96fb44388a84c2464416
   fetched: '2026-12-24'
@@ -1220,7 +1264,8 @@ sources:
   chars: 11558
 - id: SRC-A-ds-09
   title: TISのレビュー記録表テンプレ＆サンプルが役立ちそうなので紹介しておく
-  publisher: otomaru97
+  publisher: 個人
+  writer: 個人-39
   edition: '2024-09-15'
   url: https://qiita.com/otomaru97/items/a5beb2a11f04e40ecb42
   fetched: '2026-12-24'
@@ -1231,14 +1276,15 @@ sources:
   chars: 2016
 - id: SRC-A-ds-10
   title: 品質保証部門の陳腐化。そして陳腐化した品質保証は品質を悪化させる
-  publisher: goyoki
+  publisher: 個人
+  writer: 個人-40
   edition: '2024-01-10'
   url: https://goyoki.hatenablog.com/entry/2024/01/10/225015
   fetched: '2026-12-24'
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（個人ブログ 千里霧中）
+  site: はてブ経由（個人ブログ）
   chars: 5113
 - id: SRC-A-ds-12
   title: 「テストケース数やバグ検出数は妥当？」こんな悩みをゾーン分析で解決してみた
@@ -1264,7 +1310,8 @@ sources:
   chars: 11113
 - id: SRC-A-ds-14
   title: AIでODC分析を多軸化：不具合を開発プロセス改善のセンサーにする
-  publisher: mura_beng
+  publisher: 個人
+  writer: 個人-41
   edition: '2026-09-17'
   url: https://qiita.com/mura_beng/items/8c5c9657cc50b7279347
   fetched: '2026-12-24'
@@ -1275,7 +1322,8 @@ sources:
   chars: 14945
 - id: SRC-A-ds-15
   title: 元ミュージシャンが転職しODC分析を活用してみた件
-  publisher: jpg
+  publisher: 個人
+  writer: 個人-42
   edition: '2022-12-13'
   url: https://qiita.com/jpg/items/ac65dd86135aaae86cc0
   fetched: '2026-12-24'
@@ -1286,7 +1334,8 @@ sources:
   chars: 5104
 - id: SRC-A-ds-16
   title: AI駆動開発の品質管理 ― 確かめる工程にも品質をつくり込む
-  publisher: masa-see
+  publisher: 個人
+  writer: 個人-43
   edition: '2026-12-07'
   url: https://qiita.com/masa-see/items/c712f806097f7e8939cb
   fetched: '2026-12-24'
@@ -1319,7 +1368,8 @@ sources:
   chars: 3199
 - id: SRC-A-ds-19
   title: テクニカルライティング【短い文章】
-  publisher: MRIkaito
+  publisher: 個人
+  writer: 個人-44
   edition: '2025-07-19'
   url: https://qiita.com/MRIkaito/items/fa287df960539646383e
   fetched: '2026-12-24'
@@ -1330,7 +1380,8 @@ sources:
   chars: 1151
 - id: SRC-A-ds-20
   title: ヒューリスティック評価でUIをレビューできるようになる
-  publisher: yagita-29
+  publisher: 個人
+  writer: 個人-45
   edition: '2026-12-02'
   url: https://qiita.com/yagita-29/items/63c350eff2b981ff36d9
   fetched: '2026-12-24'
@@ -1352,7 +1403,8 @@ sources:
   chars: 3017
 - id: SRC-A-ds-22
   title: ヒューリスティック評価をゲームQAでやってみた
-  publisher: mountainQ
+  publisher: 個人
+  writer: 個人-46
   edition: '2024-12-05'
   url: https://qiita.com/mountainQ/items/aa06705069a5efb64ec0
   fetched: '2026-12-24'
@@ -1363,7 +1415,8 @@ sources:
   chars: 4822
 - id: SRC-A-ds-23
   title: デジタル庁デザインシステムは導入先のローカル仕様を定義してから使う
-  publisher: suwash
+  publisher: 個人
+  writer: 個人-47
   edition: '2026-11-28'
   url: https://zenn.dev/suwash/articles/digital-agency-go-jp-2026-p9_20261127
   fetched: '2026-12-24'
@@ -1429,7 +1482,8 @@ sources:
   chars: 4443
 - id: SRC-A-ds-29
   title: 幅広い範囲に適応可能なレビュー記録表の指摘分類について検討
-  publisher: _Nanagin
+  publisher: 個人
+  writer: 個人-48
   edition: '2016-09-14'
   url: https://qiita.com/_Nanagin/items/df0896f50deda47874ee
   fetched: '2026-12-24'
@@ -1440,7 +1494,8 @@ sources:
   chars: 1085
 - id: SRC-A-ds-30
   title: コードレビュー指摘300件を3ヶ月分類したら効いていたのは2種類だけだった
-  publisher: kenimo49
+  publisher: 個人
+  writer: 個人-49
   edition: '2026-07-04'
   url: https://zenn.dev/kenimo49/articles/code-review-300-comments-2-effective-categories
   fetched: '2026-12-24'
@@ -1462,7 +1517,8 @@ sources:
   chars: 5532
 - id: SRC-A-ds-32
   title: 'ソフトウェアテストの品質を測るためのメトリクス '
-  publisher: momotar47279337
+  publisher: 個人
+  writer: 個人-50
   edition: '2021-12-01'
   url: https://qiita.com/momotar47279337/items/e608f80d0faf862c64e1
   fetched: '2026-12-24'
@@ -1473,7 +1529,8 @@ sources:
   chars: 3555
 - id: SRC-A-ds-33
   title: 基本設計について
-  publisher: hukuryo
+  publisher: 個人
+  writer: 個人-51
   edition: '2023-01-14'
   url: https://qiita.com/hukuryo/items/97797a91d7e2ee0bcabc
   fetched: '2026-12-24'
@@ -1484,7 +1541,8 @@ sources:
   chars: 3423
 - id: SRC-A-ds-34
   title: 【実践5】画面・帳票と、27点の設計書 — 実装から起こして顧客の様式に束ねる
-  publisher: SeckeyJP
+  publisher: 個人
+  writer: 個人-52
   edition: '2026-10-22'
   url: https://qiita.com/SeckeyJP/items/4d016d2dc52c4074189c
   fetched: '2026-12-24'
@@ -1495,7 +1553,8 @@ sources:
   chars: 6574
 - id: SRC-A-ds-35
   title: Markdownで「お客さんに出せる仕様書」を作る ― VS Code + MPE + MkDocs + AI活用の工夫
-  publisher: mosyawo
+  publisher: 個人
+  writer: 個人-53
   edition: '2026-10-08'
   url: https://qiita.com/mosyawo/items/f68ac5956a901160747f
   fetched: '2026-12-24'
@@ -1506,7 +1565,7 @@ sources:
   chars: 4568
 - id: SRC-A-ds-36
   title: 【Claude Code】Excel方眼紙の詳細設計書とどう向き合うか
-  publisher: Accenture Japan（有志）
+  publisher: Accenture Japan
   edition: '2026-03-05'
   url: https://zenn.dev/acntechjp/articles/35b8608e72dd4f
   fetched: '2026-12-24'
@@ -1517,7 +1576,8 @@ sources:
   chars: 8251
 - id: SRC-A-ds-37
   title: 僕はこうやって画面設計書を作ってる（Webシステムにおける簡潔な画面設計書の例）
-  publisher: usugita_san
+  publisher: 個人
+  writer: 個人-54
   edition: '2015-06-23'
   url: https://qiita.com/usugita_san/items/80da897afb4c7edab8a5
   fetched: '2026-12-24'
@@ -1528,7 +1588,8 @@ sources:
   chars: 1525
 - id: SRC-A-ds-38
   title: 我々はいつまでExcel方眼紙のメンテで疲弊し続けるのか
-  publisher: mrin
+  publisher: 個人
+  writer: 個人-55
   edition: '2021-02-27'
   url: https://qiita.com/mrin/items/a6a49eb5d871d8581cc6
   fetched: '2026-12-24'
@@ -1539,7 +1600,8 @@ sources:
   chars: 9423
 - id: SRC-A-ds-39
   title: システム開発に必要な資材について
-  publisher: emarfkrow
+  publisher: 個人
+  writer: 個人-56
   edition: '2026-08-08'
   url: https://qiita.com/emarfkrow/items/4dd28e3a34ae7efc9b39
   fetched: '2026-12-24'
@@ -1550,7 +1612,8 @@ sources:
   chars: 6046
 - id: SRC-A-ds-40
   title: 詳細設計書って何をどう書くの？
-  publisher: pickles1413
+  publisher: 個人
+  writer: 個人-57
   edition: '2020-01-05'
   url: https://qiita.com/pickles1413/items/38d650fc29bb6a6c070d
   fetched: '2026-12-24'
@@ -1561,18 +1624,20 @@ sources:
   chars: 4357
 - id: SRC-A-ds-41
   title: パワポ資料で「つい、やってしまう失敗」から学ぶ！ガチ改善テクニック14選
-  publisher: TomoyukiArasuna
+  publisher: 個人
+  writer: 個人-58
   edition: '2023-06-15'
   url: http://tomoyukiarasuna.com/tsuitsui14/
   fetched: '2026-12-24'
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（個人サイト tomoyukiarasuna.com）
+  site: はてブ経由（個人ブログ）
   chars: 13679
 - id: SRC-A-ds-42
   title: 「技術力」を「価値」に変えるエンジニアのプレゼン方法
-  publisher: SpaceCatDev
+  publisher: 個人
+  writer: 個人-59
   edition: '2025-11-29'
   url: https://qiita.com/SpaceCatDev/items/c903a6e01edb0f66bbd3
   fetched: '2026-12-24'
@@ -1594,7 +1659,8 @@ sources:
   chars: 5925
 - id: SRC-A-ds-44
   title: ADRをregoでlintする
-  publisher: babarot
+  publisher: 個人
+  writer: 個人-60
   edition: '2026-11-03'
   url: https://zenn.dev/babarot/articles/regomark-adr-checker
   fetched: '2026-12-24'
@@ -1638,7 +1704,7 @@ sources:
   chars: 7062
 - id: SRC-A-ts-01
   title: AI時代のUATにリスクベースドテストを適用する
-  publisher: PIVOT（ケイスケ）
+  publisher: PIVOT
   edition: '2026-11-12'
   url: https://zenn.dev/pivotmedia/articles/risk-based-testing-for-uat
   fetched: '2026-12-24'
@@ -1649,7 +1715,7 @@ sources:
   chars: 5728
 - id: SRC-A-ts-02
   title: リスクベースドテストのアプローチを使って重篤なバグを早期に検出しホットフィックスを防いだ話
-  publisher: カカクコム（食べログ）
+  publisher: カカクコム
   edition: '2025-05-26'
   url: https://tech-blog.tabelog.com/entry/risk-based-testing
   fetched: '2026-12-24'
@@ -1660,7 +1726,8 @@ sources:
   chars: 4537
 - id: SRC-A-ts-03
   title: 開発組織に導入した「リスクベースドテスト」の活動まとめと今後の課題
-  publisher: koki.maeda
+  publisher: 個人
+  writer: 個人-61
   edition: '2024-03-13'
   url: https://zenn.dev/zef_etc/articles/257bb9e54de6d4
   fetched: '2026-12-24'
@@ -1671,7 +1738,8 @@ sources:
   chars: 3682
 - id: SRC-A-ts-06
   title: バグ密度を通してバグとの向き合い方を変えた話
-  publisher: mon（HRBrain の QA）
+  publisher: 個人
+  writer: 個人-62
   edition: 未確認
   url: https://qiita.com/aya_mon/items/826b96e40ae23e38cbc0
   fetched: '2026-12-24'
@@ -1704,7 +1772,7 @@ sources:
   chars: 7576
 - id: SRC-A-ts-09
   title: AIを活用したFlaky Testの原因分析と効率化：大規模サービスを支えるテスト安定化への取り組み
-  publisher: カカクコム（食べログ）
+  publisher: カカクコム
   edition: '2025-10-30'
   url: https://tech-blog.tabelog.com/entry/expand-thinking-with-ai-through-flaky-tests
   fetched: '2026-12-24'
@@ -1726,7 +1794,8 @@ sources:
   chars: 4818
 - id: SRC-A-ts-11
   title: 境界値分析は本当に効くのか。28個のバグを仕込んで数えてみた
-  publisher: 須田貴之
+  publisher: 個人
+  writer: 個人-63
   edition: '2026-12-23'
   url: https://zenn.dev/suda_worklab/articles/7384243e5623f7
   fetched: '2026-12-24'
@@ -1737,7 +1806,7 @@ sources:
   chars: 5508
 - id: SRC-A-ts-12
   title: テスト計画書がコピペになる本当の理由
-  publisher: ビットキー（93ch）
+  publisher: ビットキー
   edition: '2026-07-17'
   url: https://zenn.dev/bitkey_dev/articles/test-plan-vs-strategy
   fetched: '2026-12-24'
@@ -1803,7 +1872,7 @@ sources:
   chars: 5199
 - id: SRC-A-ts-18
   title: コード行数を測ることは無意味か？AI時代に振り返る「開発指標の向き合い方」【九州大学・亀井教授】
-  publisher: レバテック（話し手は亀井靖高教授）
+  publisher: レバテック
   edition: '2026-07-27'
   url: https://levtech.jp/media/detail_898/
   fetched: '2026-12-24'
@@ -1836,14 +1905,15 @@ sources:
   chars: 5579
 - id: SRC-A-ts-21
   title: テスト報告書・信頼度成長曲線による潜在バグの推定
-  publisher: グータラ親父
+  publisher: 個人
+  writer: 個人-64
   edition: '2021-07-14'
   url: https://qa-kobe.com/software-test/softwar-reliability-growth-model
   fetched: '2026-12-24'
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（個人サイト「ソフト品質よもやま話」）
+  site: はてブ経由（個人ブログ）
   chars: 4294
 - id: SRC-A-ts-22
   title: 15分かかっていたCIを数分に — 内訳を測り、ランナーは同じコミットで並べて比べ、テストを3シャードに分けた
@@ -1880,7 +1950,8 @@ sources:
   chars: 6867
 - id: SRC-A-ts-25
   title: ユニットテストってもう言わない！ CI/CD時代のテスト分類に最適なテストサイズという考え方
-  publisher: koduki
+  publisher: 個人
+  writer: 個人-65
   edition: '2024-06-05'
   url: https://zenn.dev/koduki/articles/e0f8824adbe0e9
   fetched: '2026-12-24'
@@ -1924,7 +1995,7 @@ sources:
   chars: 4769
 - id: SRC-A-ts-29
   title: テストはどこまで書けば十分か？分岐カバレッジ × ミューテーションテストで定義した「条件付き100%」という完了基準
-  publisher: カカクコム（食べログ）
+  publisher: カカクコム
   edition: '2026-12-15'
   url: https://tech-blog.tabelog.com/entry/advent-calendar-20261215
   fetched: '2026-12-24'
@@ -1935,7 +2006,8 @@ sources:
   chars: 15018
 - id: SRC-A-ts-30
   title: テストカバレッジ100%を実践した結果、100%を目指さない方がいいと理解した
-  publisher: Hideki Ikemoto
+  publisher: 個人
+  writer: 個人-66
   edition: '2021-06-13'
   url: https://zenn.dev/ikemo/articles/test-coverage-100-percent
   fetched: '2026-12-24'
@@ -1946,7 +2018,8 @@ sources:
   chars: 3998
 - id: SRC-A-ts-31
   title: QA不要論に、エビデンス文化のほうから返事をする
-  publisher: yuden（Skillnote）
+  publisher: 個人
+  writer: 個人-67
   edition: '2026-05-21'
   url: https://zenn.dev/yuden/articles/qa-not-needed-reply
   fetched: '2026-12-24'
@@ -1957,7 +2030,8 @@ sources:
   chars: 4119
 - id: SRC-A-ts-32
   title: AIにE2Eテストのエビデンス収集を任せて5回やり直した話
-  publisher: あたに
+  publisher: 個人
+  writer: 個人-68
   edition: '2026-02-18'
   url: https://zenn.dev/atani/articles/claude-code-e2e-evidence-difficulty
   fetched: '2026-12-24'
@@ -1979,14 +2053,15 @@ sources:
   chars: 2052
 - id: SRC-A-ts-34
   title: ソフトウェア開発で「なぜなぜ分析」はアンチパターン
-  publisher: agnozingdays
+  publisher: 個人
+  writer: 個人-69
   edition: '2026-01-24'
   url: https://agnozingdays.hatenablog.com/entry/2026/01/24/170000
   fetched: '2026-12-24'
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（個人ブログ「勘と経験と読経」）
+  site: はてブ経由（個人ブログ）
   chars: 2118
 - id: SRC-A-ts-35
   title: 「Ask What, not Why」 失敗したときに自信を失いかけたら実行しているメンタル転落回避術
@@ -2001,7 +2076,8 @@ sources:
   chars: 4204
 - id: SRC-A-op-01
   title: 'AI 診断で出た緊急・高21件中6件は OWASP ASVS の1項目だった。せめて L1 は要件に入れたい話（2026年版） #AWS - Qiita'
-  publisher: ntaka329（GMOコネクト）
+  publisher: 個人
+  writer: 個人-70
   edition: '2026-11-12'
   url: https://qiita.com/ntaka329/items/012ad27328ecaae1c469
   fetched: 2026-12-24
@@ -2012,7 +2088,8 @@ sources:
   chars: 17024
 - id: SRC-A-op-02
   title: 個人開発でOWASP ASVS L1の全70件を評価した。「適合」と言うまでが難しかった
-  publisher: suna
+  publisher: 個人
+  writer: 個人-71
   edition: '2026-12-23'
   url: https://zenn.dev/suna/articles/4b1a0c3009efbc
   fetched: 2026-12-24
@@ -2023,7 +2100,7 @@ sources:
   chars: 7324
 - id: SRC-A-op-03
   title: AIエージェントにセキュリティ要件をどこまで任せられるか — ASVSで仕分けたら3種類しかなかった
-  publisher: クロステック・マネジメント（k_k_p）
+  publisher: クロステック・マネジメント
   edition: '2026-09-09'
   url: https://zenn.dev/xtm_blog/articles/asvs-agent-security-decision-triage
   fetched: 2026-12-24
@@ -2034,7 +2111,7 @@ sources:
   chars: 6728
 - id: SRC-A-op-04
   title: チームではじめる脅威モデリング
-  publisher: DMM.com（DMM Data Blog）
+  publisher: DMM.com
   edition: '2026-12-09'
   url: https://zenn.dev/dmmdata/articles/a4e16cd3abb93f
   fetched: 2026-12-24
@@ -2056,7 +2133,8 @@ sources:
   chars: 5737
 - id: SRC-A-op-06
   title: SaaS向け脅威モデリングの実践方法
-  publisher: 12ban
+  publisher: 個人
+  writer: 個人-72
   edition: '2025-11-01'
   url: https://zenn.dev/12ban/articles/e91584e1e70bdd
   fetched: 2026-12-24
@@ -2067,7 +2145,7 @@ sources:
   chars: 5135
 - id: SRC-A-op-07
   title: 脆弱性診断を外部委託したときの手順をまとめてみる
-  publisher: MICIN（mimusalon）
+  publisher: MICIN
   edition: '2024-12-13'
   url: https://zenn.dev/micin/articles/f8b71a59d9cab5
   fetched: 2026-12-24
@@ -2111,7 +2189,7 @@ sources:
   chars: 4781
 - id: SRC-A-op-11
   title: 食べログの大規模販売管理システムを財務会計SaaSシステムに置き換えた話 - Tabelog Tech Blog
-  publisher: カカクコム（食べログ）
+  publisher: カカクコム
   edition: '2024-07-08'
   url: https://tech-blog.tabelog.com/entry/zuora-project-path-to-subscription-model
   fetched: 2026-12-24
@@ -2133,7 +2211,8 @@ sources:
   chars: 18041
 - id: SRC-A-op-13
   title: もう二度とやりたくない。でも、絶対にやったほうがいい｜基幹システムを切り替えて2週間、開発速度は約38倍になった
-  publisher: かわぐちこうへい（chankawa919）
+  publisher: 個人
+  writer: 個人-73
   edition: '2026-09-28'
   url: https://note.com/chankawa919/n/n4f6ed975202d
   fetched: 2026-12-24
@@ -2144,7 +2223,8 @@ sources:
   chars: 14077
 - id: SRC-A-op-14
   title: DB移行の最終工程：切り戻し（Rollback）設計の「3つのシナリオ」
-  publisher: henry
+  publisher: 個人
+  writer: 個人-74
   edition: '2026-01-23'
   url: https://zenn.dev/henry/articles/69d3df44a62171
   fetched: 2026-12-24
@@ -2155,7 +2235,8 @@ sources:
   chars: 1347
 - id: SRC-A-op-15
   title: '不具合ゼロのシステムは存在しない──「残っていても出す」を決めるリリース判定基準とGo/No-Go判定表 #テスト - Qiita'
-  publisher: TH_stickey
+  publisher: 個人
+  writer: 個人-75
   edition: '2026-12-16'
   url: https://qiita.com/TH_stickey/items/9aab980ae2b0388a3d03
   fetched: 2026-12-24
@@ -2166,7 +2247,8 @@ sources:
   chars: 9266
 - id: SRC-A-op-16
   title: '現新比較の「流していない入力」を SMT ソルバーで調べる ― COBOL→Java リライトの検証 #spring - Qiita'
-  publisher: k7-goto
+  publisher: 個人
+  writer: 個人-76
   edition: '2026-12-03'
   url: https://qiita.com/k7-goto/items/588295996f96381b31b6
   fetched: 2026-12-24
@@ -2177,7 +2259,7 @@ sources:
   chars: 12913
 - id: SRC-A-op-17
   title: 【COBOL現新移行検証①】マニュアルに書いていない非互換とどう向き合うか
-  publisher: NTTデータ（sajiking）
+  publisher: NTTデータ
   edition: '2026-02-20'
   url: https://zenn.dev/nttdata_tech/articles/f0610fa39d5bb8
   fetched: 2026-12-24
@@ -2188,7 +2270,8 @@ sources:
   chars: 1908
 - id: SRC-A-op-18
   title: 『毎月保守費を払ってるのに、なぜ別見積もりなの？』レセコン・ネットワーク保守契約で確認したい5つの線引き
-  publisher: Shintaro Tamura（shintar0_pm）
+  publisher: 個人
+  writer: 個人-77
   edition: '2026-12-18'
   url: https://note.com/shintar0_pm/n/nc4750fdd2525
   fetched: 2026-12-24
@@ -2199,7 +2282,8 @@ sources:
   chars: 3773
 - id: SRC-A-op-19
   title: 故障がなくても保守費は見直せる。必要な対応範囲を確認する
-  publisher: 進撃の事業再生屋
+  publisher: 個人
+  writer: 個人-78
   edition: '2026-11-18'
   url: https://note.com/shingeki_saisei/n/n257cbfa3e3f0
   fetched: 2026-12-24
@@ -2243,7 +2327,7 @@ sources:
   chars: 3444
 - id: SRC-A-op-23
   title: エラーバジェット枯渇時のプロダクションフリーズ運用マニュアル
-  publisher: LAPRAS（yktakaha4）
+  publisher: LAPRAS
   edition: '2022-02-28'
   url: https://zenn.dev/lapras_inc/articles/production_freeze_manual
   fetched: 2026-12-24
@@ -2330,15 +2414,16 @@ sources:
   site: 会社の技術ブログ
   chars: 3918
 - id: SRC-A-op-31
-  title: 開発と保守・運用の分業は個別ミッションの遂行手段にコンフリクトを生じさせやすい - mtx2s’s blog
-  publisher: mtx2s
+  title: 開発と保守・運用の分業は個別ミッションの遂行手段にコンフリクトを生じさせやすい
+  publisher: 個人
+  writer: 個人-79
   edition: '2023-11-27'
   url: https://mtx2s.hatenablog.com/entry/2023/11/27/211814
   fetched: 2026-12-24
   copy: 著者の頁
   kind: practitioner
   author_kind: 個人
-  site: はてブ経由（はてなブログ）
+  site: はてブ経由（個人ブログ）
   chars: 5086
 - id: SRC-A-op-32
   title: GCPの権限追加に関するトイル削減事例について、課題解決の一連の流れを紹介 - Speee DEVELOPER BLOG

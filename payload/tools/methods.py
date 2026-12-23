@@ -30,7 +30,7 @@
   ME9 出典の一覧の形（種別・実務の記事の書き手）・引かれない出典・無い出典を引いた・頁が台帳と違う  エラー
 
 実務の記事（kind: practitioner）は方法の practice.articles と慣習の seen_in から引く。1 本を決まりにしない。
-別々の書き手（publisher）の記事が 2 本以上あれば、頁に「実務で広く見られる」と出す（道具が数える）。
+別々の書き手（会社は publisher、個人は writer の番号）の記事が 2 本以上あれば、頁に「実務で広く見られる」と出す（道具が数える）。
 """
 from __future__ import annotations
 
@@ -66,6 +66,7 @@ COPY = ("原本", "著者の頁", "第三者の転載")
 # 出典の種別: 規格 / 公的な手引き・方法の原典 / 実務の記事（1 社・1 人の実例）/ 慣習（出典なし）
 KINDS = ("standard", "public-guide", "practitioner", "custom")
 AUTHOR_KINDS = ("会社の技術ブログ", "個人")
+WRITER_RE = re.compile(r"個人-\d{2,3}$")   # 個人の書き手は名前・ハンドルを載せず、台帳の中の番号で別々かを数える
 STANCES = ("supports", "differs", "related")   # 慣習と同じことを言う / 別のやり方・別の値 / 関係するだけ
 WIDE = 2   # 別々の書き手の記事がこの数以上同じことを言えば「実務で広く見られる」
 TARGET_KINDS = ("agent", "checklist", "schema", "viewpoint", "tool")
@@ -291,7 +292,12 @@ def capped(ctx: Ctx, m: dict) -> str | None:
 def article_uses(ctx: Ctx, uses, stance: str | None = None) -> tuple[int, int]:
     """（記事の数・別々の書き手の数）。stance を渡せば、その立場の記事だけ数える。"""
     refs = {u.get("ref") for u in _list(uses) if isinstance(u, dict) and (stance is None or u.get("stance") == stance)}
-    return len(refs), len({(ctx.sources.get(r) or {}).get("publisher") or r for r in refs})
+    return len(refs), len({writer(ctx.sources.get(r) or {}) or r for r in refs})
+
+
+def writer(s: dict) -> str | None:
+    """書き手の数え方の鍵。個人は writer の番号、会社は会社名。"""
+    return s.get("writer") if s.get("author_kind") == "個人" else s.get("publisher")
 
 
 def breadth(ctx: Ctx, uses) -> str:
@@ -631,6 +637,12 @@ def check_sources(ctx: Ctx, rep: Report) -> None:
             rep.err("ME9", where, f"種別 kind が無いか知らない値（{'・'.join(KINDS)}）")
         if s.get("kind") == "practitioner" and (s.get("author_kind") not in AUTHOR_KINDS or not s.get("site")):
             rep.err("ME9", where, f"実務の記事には書き手の種別 author_kind（{'・'.join(AUTHOR_KINDS)}）と site が要る")
+        # 公開のリポジトリに個人の情報を載せない。止めるのは、個人の記事の publisher に名前・ハンドルを書くことと、
+        # 会社の記事の publisher に括弧で人の名前を足すこと。題・言っていること・URL の中の名前は道具では分からない（レビューに残る）
+        if s.get("kind") == "practitioner" and s.get("author_kind") == "個人" and (s.get("publisher") != "個人" or not WRITER_RE.match(str(s.get("writer") or ""))):
+            rep.err("ME9", where, "個人の記事は publisher: 個人 と writer: 個人-NN にする（本名・ハンドルは載せない。URL から辿れる）")
+        if s.get("kind") == "practitioner" and s.get("author_kind") == "会社の技術ブログ" and re.search(r"[（(]", str(s.get("publisher") or "")):
+            rep.err("ME9", where, "会社の記事の publisher は会社名だけにする（括弧で人の名前を足さない）")
     used = set()
     for m in ctx.methods:
         refs = cited(m) + _list((m.get("practice") or {}).get("source"))
@@ -789,10 +801,11 @@ def sources_page(ctx: Ctx) -> str:
                    f"{who(sid)} | {note or '—'} |")
     arts = [(sid, s) for sid, s in ctx.sources.items() if s.get("kind") == "practitioner"]
     if arts:
-        out += ["", "## 実務の記事", "", "「公開日」は記事の日付、「書き手」は会社か、記事に出ている公開の名前。", "",
+        out += ["", "## 実務の記事", "", "「公開日」は記事の日付。「書き手」は会社の技術ブログなら会社名、個人の記事なら台帳の中の番号"
+                "（本名・ハンドルは載せない。同じ番号は同じ書き手で、別々の書き手の数を数えるのに使う）。", "",
                 "| ID | 題 | 公開日 | 書き手 | 書き手の種別 | 載っている所 | URL | 取得日 | 引いている方法・慣習 |", "|---|---|---|---|---|---|---|---|---|"]
         for sid, s in arts:
-            out.append(f"| {sid} | {_cell(s.get('title'))} | {_cell(s.get('edition'))} | {_cell(s.get('publisher'))} | {_cell(s.get('author_kind'))} | "
+            out.append(f"| {sid} | {_cell(s.get('title'))} | {_cell(s.get('edition'))} | {_cell(writer(s))} | {_cell(s.get('author_kind'))} | "
                        f"{_cell(s.get('site'))} | <{s.get('url')}> | {s.get('fetched')} | {who(sid)} |")
     return "\n".join(out) + "\n"
 

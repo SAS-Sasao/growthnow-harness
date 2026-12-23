@@ -495,7 +495,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">164</td>
 <td data-label="内容"><div class="cw xl">WBS の Excel の「取込の基準」の値を、Excel の直しと同じ値に書き換えると、その直しが取り込まれずに黙って落ちる</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済み（0.7.7）</div></td>
 </tr>
 <tr>
 <td data-label="番号">165</td>
@@ -510,7 +510,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">167</td>
 <td data-label="内容"><div class="cw xl">位置づけの図に入る文書の数の限り（文書の構成の検査 <code class="nw">test_docstruct</code>）</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済み（0.7.7）</div></td>
 </tr>
 <tr>
 <td data-label="番号">168</td>
@@ -968,52 +968,52 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">161</td>
 <td data-label="確かめたこと"><div class="cw xl">出力先を引数で指す形は 0.7.5 で止めた。<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code> の <code class="nw">--apply --plan</code> は、<code class="nw">plan.json</code> の中で指すファイルへ書くか移すので、コマンドの文字列では見えない</div></td>
-<td data-label="未確認・案"><div class="cw">道具の側で書き先を原本の場所に限れば塞げる（案）。最後の守りは main の枝の保護</div></td>
+<td data-label="未確認・案"><div class="cw xl">道具の側で書き先を原本の場所に限れば塞げる（案）。最後の守りは main の枝の保護</div></td>
 </tr>
 <tr>
 <td data-label="番号">162</td>
 <td data-label="確かめたこと"><div class="cw xl"><code class="nw">git checkout README.md</code> と <code class="nw">git checkout HEAD README.md</code> の文字列は守りを通る。<code class="nw">git checkout -- README.md</code> は止まる。守りが見ているのは <code class="nw">-f</code>・<code class="nw">--</code> の後ろ・<code class="nw">.</code> などの指定</div></td>
-<td data-label="未確認・案"><div class="cw">済み（0.7.5）。追跡しているかファイルがある名前は止め、読めない形も止める側に倒す</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.5）。追跡しているかファイルがある名前は止め、読めない形も止める側に倒す</div></td>
 </tr>
 <tr>
 <td data-label="番号">163</td>
 <td data-label="確かめたこと"><div class="cw xl">担当が <code class="nw">--engine</code> を付け忘れ、本物の Excel が動いた（2026-12-23）。「本物の Office をオーナーの指定なしに使わない」の決まりと既定が食い違う</div></td>
-<td data-label="未確認・案"><div class="cw">済み（0.7.5）。既定を <code class="nw">libreoffice</code> にした</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.5）。既定を <code class="nw">libreoffice</code> にした</div></td>
 </tr>
 <tr>
 <td data-label="番号">164</td>
 <td data-label="確かめたこと"><div class="cw xl">取り込みは「作ったときの値」と Excel の値が同じなら、人の直しは無いと読む。基準のシートは画面の「再表示」に出ない（veryHidden）ので、起きる見込みは小さい</div></td>
-<td data-label="未確認・案"><div class="cw">案: 基準の値のハッシュを持ち、合わなければ止める。本物の Excel での再現はしていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.7）。基準の値の確かめの値（sha256）を持ち、合わなければ止める。前の版の Excel は知らせて取り込む。本物の Excel で保存し直した確かめはしていない</div></td>
 </tr>
 <tr>
 <td data-label="番号">165</td>
 <td data-label="確かめたこと"><div class="cw xl">例: 「FN-007 を通す」は ID の所が名前になり、前後の空白は残る（<code class="nw">tools/people.py</code> の <code class="nw">prose</code>）</div></td>
-<td data-label="未確認・案"><div class="cw">出る所の件数は数えていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">出る所の件数は数えていない</div></td>
 </tr>
 <tr>
 <td data-label="番号">166</td>
 <td data-label="確かめたこと"><div class="cw xl">139 の節で挙げた <code class="nw">functions_excluded</code>・<code class="nw">rule</code>・<code class="nw">system</code>・<code class="nw">usd_jpy</code>・<code class="nw">as_of</code> などは、<code class="nw">render.py</code> の見出しの表に無い</div></td>
-<td data-label="未確認・案"><div class="cw">案件の HTML に項目名のまま出るかは確かめていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">案件の HTML に項目名のまま出るかは確かめていない</div></td>
 </tr>
 <tr>
 <td data-label="番号">167</td>
 <td data-label="確かめたこと"><div class="cw xl">位置づけの図は 1 枚と決めていて、入らなければ図の字を下げる（下限は <code class="nw">style.yaml</code> の <code class="nw">size.doc_map.slide_min</code>）。0.7.0 の文書は要件定義の列に箱を足すと入らないので、<code class="nw">map_with</code> で今ある箱にまとめた</div></td>
-<td data-label="未確認・案"><div class="cw">あと何件で下限に届くかは測っていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.7）。入らなければ冒頭の文を短くし、次に箱の余白を詰める。要件定義の列にあと 4 箱まで足せる（<a href="./changelog.html">改版の記録</a>の 0.7.7 の詳細）</div></td>
 </tr>
 <tr>
 <td data-label="番号">168</td>
 <td data-label="確かめたこと"><div class="cw xl">テストは見本のファイルの有無と、空の原本の形を見る。中身を照合する <code class="nw">blank_templates.py --check</code> は CI で回していない</div></td>
-<td data-label="未確認・案"><div class="cw">—</div></td>
+<td data-label="未確認・案"><div class="cw xl">—</div></td>
 </tr>
 <tr>
 <td data-label="番号">169</td>
 <td data-label="確かめたこと"><div class="cw xl">2026-12-23 の同期の作業では 283 ファイルになり、手元 1 本で 90 分を超えた。workflow <code class="nw">visual-check</code> の上限は 60 分</div></td>
-<td data-label="未確認・案"><div class="cw">CI の見直しの材料。分けて回すか、見る範囲を絞るかは決めていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">CI の見直しの材料。分けて回すか、見る範囲を絞るかは決めていない</div></td>
 </tr>
 <tr>
 <td data-label="番号">170</td>
 <td data-label="確かめたこと"><div class="cw xl">根拠の行を別々の文に分けて広く引く形と、数字だけ・英字だけのパスワードは当たらない（<a href="./changelog.html">改版の記録</a>の 0.7.0 の詳細）</div></td>
-<td data-label="未確認・案"><div class="cw">人が読んで確かめる</div></td>
+<td data-label="未確認・案"><div class="cw xl">人が読んで確かめる</div></td>
 </tr>
 </tbody>
 </table>

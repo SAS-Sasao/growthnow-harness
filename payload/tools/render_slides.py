@@ -3454,7 +3454,9 @@ def front_pages(deck, root, cat, doc_id, revs):
                                             (False, False, False, False, False))]
         sc, lay = doc_map_plan(cm, (W - 2 * MARGIN) / Pt(1))   # 字と配置は目録だけで決める（全部の文書で同じ図）
         cm = dict(cm, pad=lay["pad"])   # 箱の余白を詰めた配置なら、この文書の名前の行も同じ余白で折る
-        texts.append(doc_map.figure_note("この文書")[0])   # 図を大きく取るために冒頭の文を 1 行にするときの文
+        # 図が高いときの短い文: 受ける元と引き継ぐ先の 2 行（太い枠の文を省く）、それも入らなければ太い枠の文の 1 行
+        texts += ["".join(doc_map.position_text(m, doc_id, what=False, names=False, phase=False, lines=False, group=False)[:-1]),
+                  doc_map.figure_note("この文書")[0]]
         text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_, wide=True) + LEAD_GAP + Pt(lay["h"] * sc) <= TABLE_ROOM), texts[-1])
         with with_lead(deck, text, wide=True):   # 位置づけの枚だけ冒頭の文を本文の幅いっぱいに置く（115 の文の幅の上限を当てると図が入らない）
             s = deck.add("図・表", "この文書の位置づけ")
@@ -3578,7 +3580,8 @@ def draw_doc_map(slide, m, lay, focus, tag, x0, y0, w, scale=1.0):
         box(slide, px, py, Q(b["w"]), Q(b["h"]), lines, fill=AI_TINT if hot else PAPER,
             shape=MSO_SHAPE.FLOWCHART_MULTIDOCUMENT if multi else MSO_SHAPE.FLOWCHART_DOCUMENT,
             line=AI if (hot or i in near) else RULE, line_w=2.25 if hot else 1.0, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP,
-            inset=(pad - int(Inches(0.02) * S), pad - int(Inches(0.03) * S), int(Inches(0.02) * S), int(Inches(0.01) * S)), name=f"文書:{i}",
+            inset=(pad - int(Inches(0.02) * S), max(pad - int(Inches(0.03) * S), Q(1.8)), int(Inches(0.02) * S), int(Inches(0.01) * S)),   # 上は 1.8pt 以上（余白を詰めた配置で字が上の線に重ならないように）
+            name=f"文書:{i}",
             dash=bool(m["docs"][i].get("input")))
     for i, b in lay["boxes"].items():
         draw_box(i, b)

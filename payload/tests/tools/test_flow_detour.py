@@ -121,3 +121,82 @@ def test_引き直した図の条件の札は_区分の帯の上とレーン名�
         top = min(sh.top for sh in s.shapes if sh.name.startswith("レーン:"))
         out = [(sh.left, sh.top) for sh in s.shapes if sh.name == "条件" and (sh.left + rs.Inches(0.03) < head or sh.top + rs.Inches(0.03) < top)]
         assert out == []
+
+
+def detoured_on_page(monkeypatch, seed):
+    """引き直した線の、出来上がった枚の上の道。返す: (枚, [(線の名前, 点の列)])。"""
+    names = set()
+    orig = rs.detour_lines
+
+    def spy(*args):
+        out = orig(*args)
+        names.update(f"{r['from']}→{r['to']}" for r in out if r.get("detoured"))
+        return out
+    monkeypatch.setattr(rs, "detour_lines", spy)
+    lanes, nodes, edges, _ = rs.parse_flow(random_flow(seed), SHS, None)
+    prs = Presentation()
+    for items, _, _ in rs.flow_pages(lanes, nodes, edges, rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, rs.FIG_BOTTOM - rs.BODY_TOP):
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        rs.draw_layout(s, items)
+        yield s, [(n, p) for n, ps in rs._paths(s).items() for p in ps if len(p) > 1 and n.split(":", 1)[1] in names]
+        names.clear()
+
+
+@pytest.mark.parametrize("seed", [53, 20])
+def test_線は一番上のレーンの上の縁より上_区分の帯_に出ない(seed):
+    for s in slides(seed):
+        top = min(sh.top for sh in s.shapes if sh.name.startswith("レーン:"))
+        above = [(n, p) for n, ps in rs._paths(s).items() for p in ps if min(y for _, y in p) < top - rs.Pt(1)]
+        assert above == []
+
+
+def test_引き直した線は_出来上がった枚で図の枠と箱の縁に沿わず_矢じりより長い線分で入る(monkeypatch):
+    seen = 0
+    for seed in [*SEEDS[:5], 20]:
+        for s, lines in detoured_on_page(monkeypatch, seed):
+            left = max(sh.left + sh.width for sh in s.shapes if sh.name.startswith("レーン名:"))
+            top = min(sh.top for sh in s.shapes if sh.name.startswith("レーン:"))
+            boxes = [{"x": sh.left, "y": sh.top, "w": sh.width, "h": sh.height}
+                     for sh in s.shapes if sh.name.startswith(rs.FLOW_BOX) and sh.width]
+            for name, p in lines:
+                seen += 1
+                assert rs._length(p[-2], p[-1]) >= rs.NUDGE_TIP - 1, (seed, name)
+                for u, v in zip(p, p[1:]):
+                    assert not any(rs._hug(u, v, bx) > rs.Pt(3) for bx in boxes), (seed, name, u, v)
+                    across = abs(u[1] - v[1]) < 100
+                    d = abs(u[1] - top) if across else abs(u[0] - left)
+                    assert not (d < rs.Pt(2) and rs._length(u, v) > rs.Pt(6)), (seed, name, u, v)
+    assert seen > 0
+
+
+def test_矢じりの長さが取れない辺には入らず別の辺を選ぶ():
+    boxes = {"A": _box(10, 80), "B": _box(150, 80), "C": _box(290, 2)}   # C の上は図の枠まで 2pt
+    got = rs.detour_lines([_route([(90, 100), (290, 100), (290, 22)])], boxes, FRAME)
+    assert got[0]["detoured"] and got[0]["to_side"] != "top"
+    assert min(y for _, y in got[0]["pts"]) >= rs.DETOUR_INSET_Y
+
+
+def test_端の同じ線との交わりは通り抜けだけを数える():
+    p, q = (50, 0), (50, 100)
+    assert rs._passes_same((0, 40), (100, 40), p, q, False)        # 線分の途中で通り抜ける
+    assert not rs._passes_same((0, 40), (50, 40), p, q, True)      # 合流（線の上で止まる）
+    assert rs._passes_same((50, 40), (100, 40), p, q, True)        # 線の上の点をまっすぐ抜ける
+    assert not rs._passes_same((50, 40), (100, 40), p, q, False)   # 線から分かれる
+
+
+def test_引き直した手順の条件の札は分かれ目より先に置く():
+    routes = [dict(_route([(0, 0), (100, 0), (100, 50)], to="B"), detoured=True), _route([(0, 0), (100, 0), (200, 0)], to="C")]
+    spots = [(20 * E, -10 * E), (105 * E, 20 * E)]   # 幹の上（手前）と、分かれた先
+    lb = {"name": "条件", "_own": ("A", "B"), "_alts": list(spots), "w": 10 * E, "h": 8 * E, "x": spots[0][0], "y": spots[0][1]}
+    rs._labels_past_fork([lb], routes)
+    assert (lb["x"], lb["y"]) == spots[1]
+
+
+def test_重なりをずらすときも図の枠の外へは出さない():
+    boxes = {"A": _box(10, 140), "B": _box(120, 130), "C": _box(290, 140), "D": _box(210, 130)}
+    routes = [_route([(50, 180), (50, 196), (330, 196), (330, 180)], to="C", fs="bottom", ts="bottom"),
+              _route([(160, 170), (160, 196), (250, 196), (250, 170)], frm="B", to="D", fs="bottom", ts="bottom")]
+    low = lambda out: max(y for r in out for _, y in r["pts"])
+    assert low(rs.separate_lines(routes, boxes)) > FRAME[3] - rs.DETOUR_INSET_Y   # 枠を渡さなければ下へずらす並び
+    out = rs.separate_lines(routes, boxes, FRAME)
+    assert any(r.get("moved") for r in out) and low(out) <= FRAME[3] - rs.DETOUR_INSET_Y

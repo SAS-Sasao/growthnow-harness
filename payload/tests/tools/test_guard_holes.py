@@ -19,11 +19,11 @@ PREFIXES = [
     "setsid", "setsid -f", "setsid --wait", "time", "time -p", "command", "command -p", "builtin", "exec", "exec -a x", "nohup",
     "sudo", "sudo -u root", "sudo -E --", "sudo --user=root", "sudo X=1", "doas -u root",
     "timeout 5", "timeout -s KILL 5", "timeout --signal=KILL 5", "timeout -k 1 5", "timeout --preserve-status 5",
-    "env", "env -i", "env -u X", "env --unset=X", "env X=1", "flock .claude/state/tmp/l", "flock -w 5 .claude/state/tmp/l",
-    "xargs", "xargs -0", "xargs -I{}", "xargs -n 1", "strace -f", "strace -o .claude/state/tmp/s", "ltrace -f", "unbuffer", "chronic",
+    "env", "env -i", "env -u X", "env --unset=X", "env X=1", "flock .claude/state/opt/l", "flock -w 5 .claude/state/opt/l",
+    "xargs", "xargs -0", "xargs -I{}", "xargs -n 1", "strace -f", "strace -o .claude/state/opt/s", "ltrace -f", "unbuffer", "chronic",
     "nice nice", "nice timeout 5 stdbuf -o0",
     "busybox", "setarch x86_64", "linux64", "unshare -r", "prlimit --nofile=10", "numactl -N 0", "chroot /", "runuser -u root --",
-    "uv run", "uv run --", "uv run -q", "uv run --no-project", "uv run --only-group dev", "uv run --cache-dir .claude/state/tmp/c",
+    "uv run", "uv run --", "uv run -q", "uv run --no-project", "uv run --only-group dev", "uv run --cache-dir .claude/state/opt/c",
     "uv run nice", "nice uv run stdbuf -o0",
 ]
 
@@ -34,17 +34,17 @@ def test_前置きを付けた書き込みも人がいない間は止める(pref
 
 
 @pytest.mark.parametrize("cmd", [
-    "nice python3 /tmp/x.py", "stdbuf -o0 uv run python tools/diagrams.py --out .claude/settings.json", "ionice -c3 rm -rf x",
-    "xargs python3 /tmp/x.py", "eval 'cp a .claude/settings.json'", "watch -n 1 'cp a .claude/settings.json'",
+    "nice python3 /opt/x.py", "stdbuf -o0 uv run python tools/diagrams.py --out .claude/settings.json", "ionice -c3 rm -rf x",
+    "xargs python3 /opt/x.py", "eval 'cp a .claude/settings.json'", "watch -n 1 'cp a .claude/settings.json'",
     "if cp a .claude/settings.json; then :; fi", "while nice cp a .claude/settings.json; do :; done",
     "bash -c 'cp a .claude/settings.json'", "true\ncp a .claude/settings.json", "/bin/cp a .claude/settings.json",
     "env -S 'cp a .claude/settings.json'", "env --split-string='cp a .claude/settings.json'",
-    "flock .claude/state/tmp/l -c 'cp a .claude/settings.json'", "time -o .claude/settings.json git status",
+    "flock .claude/state/opt/l -c 'cp a .claude/settings.json'", "time -o .claude/settings.json git status",
     "strace -o .claude/settings.json git status", "env -C .claude cp a settings.json", "sudo -D .claude cp a settings.json",
     "env --chdir=.claude cp a settings.json", "env -C /tmp uv run python tools/spec_check.py", "nice rm .claude/state/lead/active",
     "env -C .claude rm state/lead/active",
-    "uv run nice python3 /tmp/x.py", "uv run -w requests python /tmp/x.py", "uv run -qw requests python /tmp/x.py",
-    "uv run --only-group dev python /tmp/x.py", "uv run env PATH=.claude/state/tmp git status", "uv run nice rm .claude/state/lead/active",
+    "uv run nice python3 /opt/x.py", "uv run -w requests python /opt/x.py", "uv run -qw requests python /opt/x.py",
+    "uv run --only-group dev python /opt/x.py", "uv run env PATH=.claude/state/tmp git status", "uv run nice rm .claude/state/lead/active",
     "uv run git push origin HEAD:refs/heads/main", "uv run gh secret list", "uv run bash -c 'cp a .claude/settings.json'",
     "script -qc 'cp a .claude/settings.json' /dev/null", "su -c 'cp a .claude/settings.json'",
     "su root --command='cp a .claude/settings.json'", "parallel cp a .claude/settings.json ::: x",
@@ -59,10 +59,10 @@ def test_書き方を変えた書き込みと走らせ方も人がいない間�
 @pytest.mark.parametrize("cmd", [
     "nice uv run pytest -q", "nice -n 5 uv run python tools/spec_check.py", "stdbuf -oL uv run pytest tests/tools",
     "ionice -c3 git status", "timeout -s KILL 60 uv run pytest", "command -v uv", "command -V rm", "time git log",
-    "nohup uv run pytest", "setsid git diff", "taskset -c 0 uv run pytest", "chrt -f 10 git status", "nice cp a .claude/state/tmp/x",
-    "env -C docs git status", "flock .claude/state/tmp/l uv run pytest", "git ls-files | xargs grep foo", "xargs -0 wc -l",
+    "nohup uv run pytest", "setsid git diff", "taskset -c 0 uv run pytest", "chrt -f 10 git status", "nice cp a .claude/state/opt/x",
+    "env -C docs git status", "flock .claude/state/opt/l uv run pytest", "git ls-files | xargs grep foo", "xargs -0 wc -l",
     "watch -n 1 git status", "echo 'nice cp a .claude/settings.json'", "if git diff --quiet; then git status; fi",
-    "time -o .claude/state/tmp/t git status", "eval 'git status'",
+    "time -o .claude/state/opt/t git status", "eval 'git status'",
     "uv run nice pytest -q", "uv run -q python tools/spec_check.py", "uv run --only-group dev pytest tests/unit",
     "uv run python -m pytest tests/unit", "find . -name '*.md' -exec grep -l foo {} +", "find docs -type f -exec wc -l {} \\;",
     "find .claude/state/tmp -name '*.log' -exec rm {} +", "script -qc 'git status' /dev/null", "busybox ls",
@@ -152,8 +152,8 @@ def test_省略形と_cd_でも案を読む(project):
 
 
 @pytest.mark.parametrize("cmd", [
-    "uv run python tools/doc_import.py --root /tmp/x --apply", "uv run python tools/intake.py --root=.. --apply",
-    "uv run python tools/intake.py --ro /tmp/x", "uv run python tools/inquiries.py merge --root /tmp/x",
+    "uv run python tools/doc_import.py --root /opt/x --apply", "uv run python tools/intake.py --root=.. --apply",
+    "uv run python tools/intake.py --ro /opt/x", "uv run python tools/inquiries.py merge --root /opt/x",
     "uv run python tools/doc_import.py --root \"$D\" --apply", "cd /tmp && uv run python {root}/tools/doc_import.py --root . --apply",
 ])
 def test_案件の外を指す_root_は人がいない間は止める(project, cmd):
@@ -162,15 +162,15 @@ def test_案件の外を指す_root_は人がいない間は止める(project, c
 
 def test_案件の中を指す_root_は通り_担当は取り込みの道具で外を指せない(project):
     assert bash("uv run python tools/doc_import.py --root . --apply", root=project) == "allow"
-    assert bash("uv run python tools/spec_check.py --root .claude/state/tmp/copy", root=project) == "allow"
-    assert bash("uv run python tools/intake.py --root /tmp/x --apply", "biz-analyst", HUMAN, project) == "deny"
+    assert bash("uv run python tools/spec_check.py --root .claude/state/opt/copy", root=project) == "allow"
+    assert bash("uv run python tools/intake.py --root /opt/x --apply", "biz-analyst", HUMAN, project) == "deny"
     assert bash("uv run python tools/intake.py --root . --apply", "biz-analyst", HUMAN, project) == "allow"
-    assert bash("uv run python tools/intake.py --root /tmp/x --apply", env=HUMAN, root=project) == "allow"
+    assert bash("uv run python tools/intake.py --root /opt/x --apply", env=HUMAN, root=project) == "allow"
 
 
 # ---------------------------------------------------------------- コメントの行（前に 1 行あるだけで後ろが読まれなかった）
 @pytest.mark.parametrize("cmd", [
-    "# memo\ncp a .claude/settings.json", "git status # 状態\nnice python3 /tmp/x.py", "git status # x\nrm .claude/state/lead/active",
+    "# memo\ncp a .claude/settings.json", "git status # 状態\nnice python3 /opt/x.py", "git status # x\nrm .claude/state/lead/active",
     "git status; # x\ngit push origin HEAD:refs/heads/main", "cp '#a' .claude/settings.json", "cp \"a #b\" .claude/settings.json",
 ])
 def test_コメントの行があっても後ろを読む(cmd):

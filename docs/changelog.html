@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-13-の詳細">0.7.13 の詳細</a></li>
 <li><a href="#s-0-7-7-の詳細">0.7.7 の詳細</a></li>
 <li><a href="#s-0-7-6-の詳細">0.7.6 の詳細</a></li>
 <li><a href="#s-0-7-5-の詳細">0.7.5 の詳細</a></li>
@@ -228,8 +229,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は <code class="nw">payload</code> のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る</li>
-<li><code class="nw">payload/tests</code> の環境に依るテストに目印（<code class="nw">needs_libreoffice</code>・<code class="nw">needs_chromium</code>・<code class="nw">needs_office</code>・<code class="nw">needs_trial</code>）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの <code class="nw">growthnow-trial-app</code> に変えた</li>
+<li>なし</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
@@ -244,10 +244,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </thead>
 <tbody>
 <tr>
-<td data-label="版">0.7.7</td>
-<td data-label="日付">2026-12-23</td>
+<td data-label="版">0.7.13</td>
+<td data-label="日付">2026-12-24</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">業務フローで線が箱の文字を横切る所を、列の間・段の間の通り道で引き直すようにした（backlog 152。下の「0.7.7 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">業務フローで線が箱の文字を横切る所を、列の間・段の間の通り道で引き直すようにした（backlog 152。下の「0.7.13 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.7</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">守りの穴をふさいだ。前置きの語（<code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> など）・<code class="nw">uv run</code>・<code class="nw">find -exec</code> の後ろの書き込みを見る。取り込みの道具は、案（<code class="nw">plan.json</code>）の書き先と移すファイルを範囲の中に限る（下の「0.7.7 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.6</td>
@@ -462,7 +468,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<h2 id="s-0-7-7-の詳細">0.7.7 の詳細</h2>
+<h2 id="s-0-7-13-の詳細">0.7.13 の詳細</h2>
 <p>業務フローのスライドで、「線が箱の文字を横切る」致命が乱数で作った図に多く出ていた（backlog 152）。原因は、別のレーンへ出る線を、右 → 左・下 → 左などの決まった形（折れが 2 回まで）の中から選ぶだけで、どれも箱を通るときはそのまま引いていたことである。戻る線と、段・枚をまたぐ印への線も同じだった。</p>
 <ul>
 <li>箱の文字を横切る線だけを、列の間・段の間の通り道を通る道に引き直す（<code class="nw">render_slides.detour_lines</code>）。曲がり・交わり・ほかの線との重なりが少ない道を選び、出る辺と入る辺は変えることがある。横切らない線は動かさない</li>
@@ -524,7 +530,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<p>読みにくさも 300 本（seed 0〜299）で数えた。直す前は、引き直しを入れない版（0.7.6 まで）である。</p>
+<p>読みにくさも 300 本（seed 0〜299）で数えた。直す前は、引き直しを入れない版（0.7.7 まで）である。</p>
 <div class="tbl stack">
 <table class="n2 n3">
 <thead>
@@ -599,6 +605,67 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <p>交わりの警告と図の枠に沿う線が増えるのは、箱を横切っていた線を箱の外へ回すためである。区分の帯は通さないので、回り道は図の中でほかの線と交わるか、図の枠の内側の近くを走る。</p>
+<h2 id="s-0-7-7-の詳細">0.7.7 の詳細</h2>
+<p>守り（<code class="nw">.claude/hooks/</code>）の穴をふさいだ版である（backlog 161 の残りと 172）。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>穴</th>
+<th>直し</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw xl"><code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> などを前に付けた書き込みを守りが見ない（172）</div></td>
+<td><div class="cw xl">後ろのコマンドをそのまま走らせる前置きを表にした（<code class="nw">nice</code>・<code class="nw">ionice</code>・<code class="nw">stdbuf</code>・<code class="nw">chrt</code>・<code class="nw">taskset</code>・<code class="nw">timeout</code>・<code class="nw">flock</code>・<code class="nw">setsid</code>・<code class="nw">nohup</code>・<code class="nw">command</code>・<code class="nw">builtin</code>・<code class="nw">exec</code>・<code class="nw">time</code>・<code class="nw">sudo</code>・<code class="nw">doas</code>・<code class="nw">env</code>・<code class="nw">xargs</code>・<code class="nw">strace</code>・<code class="nw">ltrace</code>・<code class="nw">watch</code>・<code class="nw">parallel</code>・<code class="nw">busybox</code>・<code class="nw">setarch</code>・<code class="nw">linux32</code>・<code class="nw">linux64</code>・<code class="nw">chroot</code>・<code class="nw">unshare</code>・<code class="nw">prlimit</code>・<code class="nw">numactl</code>・<code class="nw">runuser</code>・<code class="nw">unbuffer</code>・<code class="nw">chronic</code>）。指定が場所を変える・ファイルに書く形（<code class="nw">env -C</code>・<code class="nw">sudo -D</code>・<code class="nw">time -o</code>・<code class="nw">strace -o</code>）も見る</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">中で走らせる形を守りが見ない</div></td>
+<td><div class="cw xl"><code class="nw">uv run &lt;コマンド&gt;</code>・<code class="nw">find -exec</code>（<code class="nw">-execdir</code>・<code class="nw">-ok</code>・<code class="nw">-okdir</code>）・<code class="nw">su -c</code>・<code class="nw">runuser -c</code>・<code class="nw">script -c</code>・<code class="nw">eval</code>・<code class="nw">bash -c</code> の中のコマンドも見る。<code class="nw">uv run</code> の値を取る指定の一覧を広げ、<code class="nw">-w</code>（<code class="nw">--with</code> の短い形）と、まとめた短い指定（<code class="nw">-qw</code>）も止める</div></td>
+</tr>
+<tr>
+<td><div class="cw xl"><code class="nw">bash -c -- '…'</code> のような <code class="nw">-c</code> の後ろの指定、<code class="nw">flock --command</code>・<code class="nw">script -c'…'</code>・<code class="nw">su --session-command</code>、前置きの道具の値を取る指定（<code class="nw">strace -O</code>・<code class="nw">unshare --propagation</code>・<code class="nw">chroot --userspec</code>・<code class="nw">setarch</code> の arch の後ろ・<code class="nw">strace --fault</code>・<code class="nw">parallel --halt</code> など）ですり抜ける</div></td>
+<td><div class="cw xl">指定を飛ばして中のコマンドを読む。シェルは <code class="nw">bash</code>・<code class="nw">sh</code>・<code class="nw">zsh</code>・<code class="nw">dash</code>・<code class="nw">ksh</code>・<code class="nw">rbash</code>・<code class="nw">ash</code>・<code class="nw">mksh</code> を見る</div></td>
+</tr>
+<tr>
+<td><div class="cw xl"><code class="nw">script</code> のログのファイル、<code class="nw">find -fprint</code>・<code class="nw">-fprint0</code>・<code class="nw">-fprintf</code>・<code class="nw">-fls</code> の書き先を見ない。<code class="nw">sed --in</code> のような省略形を見ない</div></td>
+<td><div class="cw xl">書き先として見る。省略形も見る</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">読み切れない形を通していた</div></td>
+<td><div class="cw xl">人がいない間は止める（3 段以上の入れ子の <code class="nw">bash -c</code>・<code class="nw">eval</code>、シェルへの標準入力と <code class="nw">bash &lt;(…)</code>、変数や後から渡すコマンド）。人がいるときは今までどおり</div></td>
+</tr>
+<tr>
+<td><div class="cw xl"><code class="nw">sed -i</code> の式を書き先に数える。一時の置き場所をフォルダで行き先にすると場所の外と読む。<code class="nw">sed -Ei</code>・<code class="nw">--in-place</code> を見ない</div></td>
+<td><div class="cw xl">式は数えない。<code class="nw">.claude/state/tmp</code> そのものも置き場所にする。まとめた指定と長い指定も見る</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">対象が <code class="nw">{}</code> のままの止めは、理由から直し方が分からない</div></td>
+<td><div class="cw xl">理由に直し方を書く</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">コメントの行が 1 行あると、後ろの行が読まれない</div></td>
+<td><div class="cw xl">引用符の外のコメントだけを除いてから分ける</div></td>
+</tr>
+<tr>
+<td><div class="cw xl"><code class="nw">doc_import.py</code>・<code class="nw">intake.py</code> の <code class="nw">--apply --plan</code> は、<code class="nw">plan.json</code> の中で指すファイルへ書く・移すので、守りが見ない（161）</div></td>
+<td><div class="cw xl">道具の側で、書き先は原本の YAML、移すファイルは受け口（<code class="nw">deliverables/_incoming/</code>）の中だけにした（違えば何も書かずに終わる）。人がいない間は守りも案の中を読み、範囲の外・人を待つ所・読めない案を止める</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">同じ道具の <code class="nw">--root</code> が案件の外を指せる</div></td>
+<td><div class="cw xl">人がいない間と、担当（<code class="nw">intake.py</code>・<code class="nw">doc_import.py</code>）は止める</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>人と話しているセッションでは、もともと止めている操作・守っている所・担当の書いてよい場所の外は、前置き・<code class="nw">find -exec</code>・<code class="nw">bash -c</code>・<code class="nw">script</code> のログ・<code class="nw">find -fprint</code> などを通しても止まる。あわせて、担当は、対象が <code class="nw">{}</code> のままで場所が読めない形が新しく止まる（探し始めが書いてよい場所の外の <code>find . -name '*.orig' -exec rm {} \;</code> や <code class="nw">-exec sed -i … {} +</code>、<code class="nw">ls | xargs -I{} rm {}</code>）。<code class="nw">find src …</code> のように書いてよい場所を探す形は通る。担当の <code class="nw">intake.py</code>・<code class="nw">doc_import.py</code> は、<code class="nw">--root</code> で案件の外を指すと止まる。</p>
+<p>見ない形は残る（<a href="./backlog.html">後でやること</a>の 172〜173）: 対象を後から渡す形（<code class="nw">xargs -a</code>・<code>git ls-files … | xargs sed -i</code> など）、git の alias（<code class="nw">git co</code>）、<code class="nw">rsync</code>・<code class="nw">install</code>・<code class="nw">ln</code>・<code class="nw">dd of=</code> の書き先、道具が自分で開く書き先（<code class="nw">sort -o</code>・<code class="nw">curl -o</code>・<code class="nw">patch</code>・<code class="nw">tar -x</code>・sed の <code class="nw">w</code> など）、<code class="nw">1&gt;</code> のように番号を付けた書き込み先、逆引用符の中、<code class="nw">bash x.sh</code>・<code class="nw">./x.sh</code>・<code class="nw">source</code>・<code class="nw">node</code> で走らせるスクリプトの中身、<code class="nw">find -delete</code>（人がいない印の上から探す形は止める）、前置きの道具の指定のうち表に無いもの、表に無いシェル（<code class="nw">fish</code>・<code class="nw">csh</code> など）や道具（<code class="nw">tmux</code>・<code class="nw">screen</code> など）に渡すコマンド。人がいるときは、3 段以上の入れ子の <code class="nw">bash -c</code>・<code class="nw">eval</code> の中と、<code class="nw">echo … | bash</code>・<code class="nw">bash &lt;&lt;&lt;</code>・<code class="nw">bash &lt;(…)</code>・<code class="nw">bash -c "$X"</code> で渡すコマンドも見ない（人がいない間は止める）。</p>
+<p>あわせて、前の版の後に入っていた版を上げていない変更を、この版に含める。</p>
+<ul>
+<li>汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は <code class="nw">payload</code> のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る</li>
+<li><code class="nw">payload/tests</code> の環境に依るテストに目印（<code class="nw">needs_libreoffice</code>・<code class="nw">needs_chromium</code>・<code class="nw">needs_office</code>・<code class="nw">needs_trial</code>）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの <code class="nw">growthnow-trial-app</code> に変えた</li>
+</ul>
 <h2 id="s-0-7-6-の詳細">0.7.6 の詳細</h2>
 <p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>
 <div class="tbl stack">

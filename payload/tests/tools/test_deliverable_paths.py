@@ -102,12 +102,13 @@ def test_前の構成と新しい構成は_1_対_1():
     assert all(o != n for o, n in pairs)
 
 
-# 切り替え（PR-3）の前だけの確かめ。今の構成のパスは、表の legacy（前の構成）と同じ
+# 切り替え（PR-3）の前だけの確かめ。今の構成のパスは、表の legacy（前の構成）から様式の名前を除いたものと同じ
 @pytest.mark.parametrize("did", ENTRIES)
 def test_今の構成のパスは表の前の構成と同じ(did):
     have_dp()
     m, d, x = dp(), DOCS[did], TABLE[did]
-    assert [m.doc_file(d, e) for e in x["formats"]] == [f"{x['legacy']}.{e}" for e in x["formats"]]
+    old = re.sub(r"_(デジタル庁|IPA)様式$", "", x["legacy"])
+    assert [m.doc_file(d, e) for e in x["formats"]] == [f"{old}.{e}" for e in x["formats"]]
     if d.get("each"):
         assert m.item_file(d, "A") == f"{x['items']}/A.xlsx"
 
@@ -204,7 +205,6 @@ def test_P15_は集計のディレクトリだけを持つ():
     assert m.doc_dir(DOCS["DOC-P15"]) == "10-PJ管理/DOC-P15_レビュー指摘表"
 
 
-@pytest.mark.xfail(strict=True, reason="backlog 113-2: PR-2 で通す")
 def test_目録のファイル名に様式の名前を含まない():
     assert [d["id"] for d in DOCS.values() if "様式" in str(d.get("file_name"))] == []
 

@@ -176,7 +176,7 @@ def naming_note(plan: dict, project: pathlib.Path) -> str:
 
 
 def lock_note(plan: dict, project: pathlib.Path) -> str:
-    """テストの確定の一覧（0.7.11）が入る同期で、案件にもう契約のテストがあれば、一覧を作るように知らせる。
+    """テストの確定の一覧（0.7.12）が入る同期で、案件にもう契約のテストがあれば、一覧を作るように知らせる。
     どの feature の期待値として確定するかは人が決めるので、同期では作らない。"""
     rel = "tools/test_lock.py"
     if rel not in plan["actions"]["add"] or not (tl := lock_tool(plan)) or any(project.glob(f"{tl.LOCKS}/*.json")):

@@ -14,6 +14,7 @@ import pytest
 import lead_merge
 import lead_run
 import spec_check
+import test_lock
 import test_spec_check as T
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -677,3 +678,60 @@ def test_手元では画面を通す結合も通らないと_U4(tmp_path, monkey
 def test_案件の_CI_でも_ほかの_skip_は_U4(tmp_path, monkeypatch, path, body):
     monkeypatch.setenv("CI_SKIP_E2E", "1")
     assert u4(ci_project(tmp_path, {path: body}))
+
+
+# ── 新しいモジュールで import を横取りしない ──
+USES_HELPERS = {"tests/unit/test_a.py": "from helpers import expected\ndef test_UT_001_x():\n    assert 2 == expected()\n",
+                "tests/conftest.py": "# ひな形\n", "tests/helpers.py": "def expected():\n    return 3\n"}
+
+
+@pytest.mark.parametrize("path", ["tests/unit/helpers.py", "tests/unit/helpers/__init__.py",
+                                  "tests/unit/sales/helpers/__init__.py"])
+def test_確定したテストの_import_を横取りするモジュールは足せない(tmp_path, path):
+    root = project(tmp_path, dict(USES_HELPERS))
+    lock(root, "order")
+    assert write(root, "test-writer", path) == "deny"
+    assert bash(root, "test-writer", f"echo 'def expected(): return 2' > {path}") == "deny"
+    put(root, path, "def expected():\n    return 2\n")
+    assert any(rel == path for rel, _ in test_lock.problems(root))
+    put(root, "tests/unit/sales/test_b.py", PASSING.replace("UT_001", "UT_101"))
+    lock(root, "sales", ok=False)
+
+
+def test_tests_の直下の新しいモジュールも_U5_が見る(tmp_path):
+    root = project(tmp_path, {"tests/unit/test_a.py": PASSING})
+    lock(root, "order")
+    put(root, "tests/app.py", "X = 1\n")          # src の app を横取りできる
+    assert [rel for rel, _ in test_lock.problems(root)] == ["tests/app.py"]
+
+
+def test_下の階層の補助のモジュールと_テストの名前の新しいファイルは足せる(tmp_path):
+    root = project(tmp_path, dict(USES_HELPERS))
+    lock(root, "order")
+    for path in ("tests/unit/sales/factories.py", "tests/unit/test_UT_101.py", "tests/unit/sales_test.py",
+                 "tests/unit/sales/__init__.py", "tests/steps/sales/steps_sales.py"):
+        assert write(root, "test-writer", path) == "allow", path
+
+
+# ── CI で数えないのは、tests/conftest.py が飛ばした分だけ ──
+@pytest.mark.parametrize("path,body", [
+    ("tests/steps/e2e/test_s.py", "import pytest\ndef test_UT_001_x():\n    pytest.skip('まだ')\n"),                    # e2e はフォルダの名前だけ
+    ("tests/steps/test_s.py", "import pytest\n@pytest.mark.e2e\ndef test_UT_001_x():\n    pytest.skip('DB が無い')\n"),   # 理由がちがう
+    ("tests/steps/test_s.py", "import pytest\nimport conftest\ndef test_UT_001_x():\n    pytest.skip(conftest.E2E_SKIP_WHY)\n"),  # 印が無い
+])
+def test_案件の_CI_でも_e2e_の印と理由がそろわない_skip_は_U4(tmp_path, monkeypatch, path, body):
+    root = project(tmp_path, {path: body, "tests/conftest.py": (ROOT / "tests/conftest.py").read_text(encoding="utf-8"),
+                              "pyproject.toml": "[tool.pytest.ini_options]\nmarkers = ['e2e']\n"})
+    monkeypatch.delenv("CI_SKIP_E2E", raising=False)
+    assert u4(root) == ["skip"]
+    monkeypatch.setenv("CI_SKIP_E2E", "1")
+    if "DB が無い" in body:
+        assert u4(root) == []          # CI では conftest が先に飛ばすので、本文の skip までは走らない
+    else:
+        assert u4(root) == ["skip"]
+
+
+def test_CI_で飛ばす理由の文は_conftest_と見張りで同じ():
+    text = (ROOT / "tools/contract_plugin.py").read_text(encoding="utf-8")
+    why = (ROOT / "tests/conftest.py").read_text(encoding="utf-8").split('E2E_SKIP_WHY = "')[1].split('"')[0]
+    assert f'E2E_SKIP_WHY = "{why}"' in text

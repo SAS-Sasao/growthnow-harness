@@ -87,9 +87,16 @@ def locked(root: pathlib.Path) -> set[str]:
 
 
 def affects(path: str, test: str) -> bool:
-    """path が test の走り方を変えられる conftest.py・__init__.py か（同じディレクトリかその上）。"""
-    d = pathlib.PurePosixPath(path)
-    return d.name in HOOK_NAMES and (str(d.parent) == "." or test.startswith(f"{d.parent}/"))
+    """path を新しく置くと、test の走り方か import の先が変わるか。
+    conftest.py・__init__.py と、テストの名前でない .py（同じ名前の補助のモジュールや src を横取りする）は、同じディレクトリかその上。
+    確定した .py と同じ名前のパッケージは、どこに置いても当たる。"""
+    d, t = pathlib.PurePosixPath(path), pathlib.PurePosixPath(test)
+    above = str(d.parent) == "." or test.startswith(f"{d.parent}/")
+    if d.name == "__init__.py" and d.parent.name == t.stem and t.suffix == ".py":
+        return True
+    if d.name in HOOK_NAMES:
+        return above
+    return above and d.suffix == t.suffix == ".py" and not d.name.startswith("test_") and not d.stem.endswith("_test")
 
 
 def held_files(locks: dict[str, dict]) -> set[str]:
@@ -113,7 +120,7 @@ def problems(root: pathlib.Path) -> list[tuple[str, str]]:
                 out.append((rel, f"確定したテストが変わっている（{where}）。期待値を変えるのは人だけが決める"))
     held, listed = held_files(locks), {f for d in locks.values() for f in d["files"]}
     out += [(f, "確定したテストに効くファイルが後から増えている（消すか、下の階層の新しいディレクトリに置く）")
-            for f in contract_files(root) if f not in listed and any(affects(f, t) for t in held)]
+            for f in lock_files(root) if f not in listed and any(affects(f, t) for t in held)]
     return out
 
 

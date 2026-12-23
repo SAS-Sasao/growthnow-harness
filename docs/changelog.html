@@ -188,7 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
-<li><a href="#s-0-7-11-の詳細">0.7.11 の詳細</a></li>
+<li><a href="#s-0-7-12-の詳細">0.7.12 の詳細</a></li>
 <li><a href="#s-0-7-10-の詳細">0.7.10 の詳細</a></li>
 <li><a href="#s-0-7-9-の詳細">0.7.9 の詳細</a></li>
 <li><a href="#s-0-7-8-の詳細">0.7.8 の詳細</a></li>
@@ -247,10 +247,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </thead>
 <tbody>
 <tr>
-<td data-label="版">0.7.11</td>
-<td data-label="日付">2026-12-23</td>
+<td data-label="版">0.7.12</td>
+<td data-label="日付">2026-12-24</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">実装チームの期待値の守りの穴を塞いだ。実装者は <code class="nw">conftest.py</code> と pytest の設定のファイルを書けない。契約のテストの飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code> が落ちる。テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.11 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">実装チームの期待値の守りの穴を塞いだ。実装者は <code class="nw">conftest.py</code> と pytest の設定のファイルを書けない。契約のテストの飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code> が落ちる。テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.12 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.10</td>
@@ -489,7 +489,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<h2 id="s-0-7-11-の詳細">0.7.11 の詳細</h2>
+<h2 id="s-0-7-12-の詳細">0.7.12 の詳細</h2>
 <p>実装チームの期待値の守りの穴を 3 つ塞いだ版である（backlog 171 のうち守りの部分）。</p>
 <div class="tbl stack">
 <table>
@@ -542,7 +542,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td>画面を通す結合</td>
-<td><div class="cw xl">0.7.9 で案件の CI が <code class="nw">@e2e</code> を飛ばすようになったので、CI（<code class="nw">CI_SKIP_E2E</code>）では <code class="nw">tests/steps/</code> の <code class="nw">@e2e</code> の skip を U4 に数えない。手元の検査では通ることが要る</div></td>
+<td><div class="cw xl">0.7.9 で案件の CI が <code class="nw">@e2e</code> を飛ばすようになったので、CI（<code class="nw">CI_SKIP_E2E</code>）では <code class="nw">tests/steps/</code> の <code class="nw">@e2e</code> の skip を U4 に数えない（e2e の印があり、<code class="nw">tests/conftest.py</code> の理由で飛んだものだけ）。手元の検査では通ることが要る</div></td>
+</tr>
+<tr>
+<td>後から置くモジュール</td>
+<td><div class="cw xl">テストの名前でない <code class="nw">.py</code> は <code class="nw">conftest.py</code> と同じに扱い、確定したテストがあるディレクトリとその上には足せない（<code class="nw">tests/unit/helpers.py</code> を置くと、確定したテストの <code class="nw">from helpers import …</code> が横取りされた）。確定した補助のモジュールと同じ名前のパッケージも足せない</div></td>
 </tr>
 <tr>
 <td>除外の見つけ方</td>

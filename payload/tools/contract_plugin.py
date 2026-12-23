@@ -8,6 +8,8 @@ import os
 import pytest
 from _pytest import python, reports, runner
 
+E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は手元だけで回す（案件の CI はアプリの起動とブラウザを用意しない）"   # tests/conftest.py と同じ文
+E2E: set[str] = set()               # e2e の印が付いた nodeid
 COLLECTED: dict[str, str] = {}      # nodeid → 結果（"" は走っていない）
 BROKEN: list[list[str]] = []        # 収集の失敗・モジュールごとの skip・走り方の書き換え
 ITEMS: list = []
@@ -30,6 +32,8 @@ ORIGINAL = {(owner, name): _snap(owner, name) for owner, name in (
 def pytest_itemcollected(item):
     COLLECTED[item.nodeid] = ""
     ITEMS.append(item)
+    if item.get_closest_marker("e2e"):
+        E2E.add(item.nodeid)
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -48,7 +52,8 @@ def pytest_collectreport(report):
 
 def e2e_in_ci(report) -> bool:
     """案件の CI（CI_SKIP_E2E）は画面を通す結合を tests/conftest.py が飛ばす。手元では飛ばないので、そこで通ることを見る。"""
-    return bool(os.environ.get("CI_SKIP_E2E")) and report.nodeid.startswith("tests/steps/") and "e2e" in report.keywords
+    return bool(os.environ.get("CI_SKIP_E2E")) and report.nodeid.startswith("tests/steps/") and report.nodeid in E2E \
+        and isinstance(report.longrepr, tuple) and report.longrepr[2] == f"Skipped: {E2E_SKIP_WHY}"
 
 
 def pytest_runtest_logreport(report):

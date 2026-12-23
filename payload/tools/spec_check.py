@@ -2079,7 +2079,7 @@ def _width(s) -> str:
 
 def _loose(s) -> str:
     """長い問いの比べ方: 句読点と記号も除き、語尾（ですか・でしょうか・ますか）をそろえる。"""
-    text = "".join(c for c in _width(s) if unicodedata.category(c)[0] not in "PSC")
+    text = re.sub(r"[\W_]+", "", _width(s))
     return re.sub(r"ます(?:でしょう)?か", "ます", re.sub(r"の?(?:でしょうか|ですか)", "", text))
 
 
@@ -2093,26 +2093,27 @@ def _public_text(repo: "Repo", client: list[dict]) -> str:
     parts = [v for r in client for _, v in walk(r)]
     files = [repo.root / "project.yaml"] + [f for d in _SOURCE_DIRS for f in sorted((repo.root / d).rglob("*"))]
     for f in files:
-        if f.is_file() and f.suffix in _SOURCE_SUFFIX and f.name not in _NOT_PUBLIC and "candidates" not in f.parts:
+        if f.is_file() and f.suffix in _SOURCE_SUFFIX and f.name not in _NOT_PUBLIC and "candidates" not in f.relative_to(repo.root).parts:
             parts.append(f.read_text(encoding="utf-8", errors="ignore"))
     return " ".join(parts)
 
 
 def _probe(question, asked: list[str], public: str) -> "tuple[str, re.Pattern] | None":
     """問いの文から、生成物を探す手がかり（比べ方と正規表現）。ID は呼び名に言い換えて出るので、長い問いは ID で区切った一番長い
-    部分を見る。顧客の問合せ（asked）と区別できない・短すぎる問いは None（ID の有無だけを見る）。"""
+    部分を見る。顧客の問合せ（asked。_loose 済み）と区別できない・短すぎる問い・公開の言葉（public。_strict 済み）にある短い問いは
+    None（ID の有無だけを見る）。"""
     parts = _ID_IN_Q.split(str(question or ""))
     best = max((_loose(x) for x in parts), key=len, default="")
     if len(best) >= _LOOSE_MIN:
         for probe in (best[:_PROBE_LEN], best):   # 書き出しが顧客の問合せと同じなら、全文で見る
-            if not any(probe in _loose(q) for q in asked):
+            if not any(probe in q for q in asked):
                 return "loose", re.compile(re.escape(probe))
         return None
     texts = [_strict(x) for x in parts]
     if sum(map(len, texts)) < _STRICT_MIN:
         return None
     rx = re.compile(".{0,40}?".join(map(re.escape, texts)))   # ID の所は呼び名でもよい
-    return None if rx.search(_strict(public)) else ("strict", rx)
+    return None if rx.search(public) else ("strict", rx)
 
 
 def _internal_words(rows: list[dict], public: str) -> list[str]:
@@ -2139,8 +2140,8 @@ def check_internal_exposure(repo: "Repo", rep: Report):
         return
     client = [r for r in all_rows if r.get("answer_by") != "内部"]
     public = _public_text(repo, client)
-    asked = [str(r.get("question") or "") for r in client]
-    probes = {str(r.get("id")): _probe(r.get("question"), asked, public) for r in rows}
+    asked, strict = [_loose(r.get("question")) for r in client], _strict(public)
+    probes = {str(r.get("id")): _probe(r.get("question"), asked, strict) for r in rows}
     words = _internal_words(rows, public)
     numbers = INQ.numbers_of(rows)
     for p in sorted(out.rglob("*")):

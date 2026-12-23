@@ -20,6 +20,8 @@ import math
 import re
 from typing import Any, Callable
 
+from naming import external_if
+
 PLACE_KINDS = (   # 拠点の名前 → 印の種類（上から順に当てる。templates/icons/shapes.yaml の places と同じ）
     ("warehouse", r"倉庫|物流|センター|配送|デポ"),
     ("hospital", r"病院|医療|診療|薬局|クリニック"),
@@ -30,7 +32,7 @@ PLACE_KINDS = (   # 拠点の名前 → 印の種類（上から順に当てる�
 MIN_TEXT = 10   # これより小さい字は使わない（スライドの字の下限 style.yaml の size.min と同じ）
 BY_GLYPH = {"data": "data", "paper": "paper", "phone": "phone", "fax": "fax", "email": "email", "goods": "goods"}
 BY_NAME = {"data": "データ", "paper": "紙の書類", "phone": "電話", "fax": "FAX", "email": "メール", "goods": "物"}
-_IF_SUFFIX = re.compile(r"(の)?(連携|受信|送信|取込|取り込み|受け取り|送り)$")
+_IF_SUFFIX = re.compile(r"(の)?(連携|受信|送信|取込|取り込み|受け取り|送り)(・[^・]*)?$")   # 「入金明細取込・消込」→「入金明細」
 
 
 def norm(s: Any) -> str:
@@ -87,27 +89,22 @@ def processes(data: dict) -> tuple[list[dict], list[dict]]:
 
 
 def fn_externals(data: dict) -> tuple[list[dict], list[tuple[str, str]]]:
-    """機能要件の外部IF から (やり取り, 相手の分からない FN の (名前, ID))。やり取り: {system, procs, dir, what, fn}。"""
+    """機能要件の外部IF から (やり取り, 相手の分からない FN の (名前, ID))。
+    やり取り: {system, procs, dir（書いていなければ None）, what, fn, name}。渡すものは名前から取る（業務の漢語）。"""
     brp = {norm(b.get("id")): norm(b.get("process")) for b in _rows(data.get("business-requirements"))}
+    parties = tuple(norm(r.get("name")) for r in _rows(config(data), "parties"))
     out, unknown = [], []
     for fn in _rows(data.get("functional-requirements")):
         if norm(fn.get("kind")) != "外部IF" or norm(fn.get("status")) == "削除":
             continue
-        name = norm(fn.get("name"))
-        cp, d, rest = norm(fn.get("counterpart")), norm(fn.get("direction")).lower(), name
-        m = re.match(r"^(.+?)\s*(からの|への|との)\s*(.+)$", name)
-        if m:
-            cp = cp or m.group(1).strip()
-            d = d or {"からの": "in", "への": "out", "との": "both"}[m.group(2)]
-            rest = m.group(3)
-        if not cp:
-            unknown.append((name, norm(fn.get("id"))))
+        name, fid = norm(fn.get("name")), norm(fn.get("id"))
+        e = external_if(fn, parties)
+        if not e["party"]:
+            unknown.append((name, fid))
             continue
-        short = norm(fn.get("label")) or re.sub(r"（[^（）]*）$", "", rest).strip()
-        what = _IF_SUFFIX.sub("", short).strip() or short or name   # 札は渡すもの（「出荷の指示の連携」→「出荷の指示」）
+        what = _IF_SUFFIX.sub("", e["rest"]).strip() or e["rest"] or norm(fn.get("label")) or name
         procs = _uniq(brp.get(norm(b)) for b in _list(fn.get("br")))
-        out.append({"system": cp, "procs": procs, "dir": d if d in ("in", "out") else "both", "what": what,
-                    "fn": norm(fn.get("id"))})
+        out.append({"system": norm(e["party"]), "procs": procs, "dir": e["dir"], "what": what, "fn": fid, "name": name})
     return out, unknown
 
 
@@ -124,7 +121,7 @@ def model(data: dict, flow_model: Callable[[dict, str], dict | None]) -> dict | 
     org_of_sh: dict[str, str] = {}
 
     def skey(name: str) -> str:
-        return "sys:" + name.replace(" ", "")
+        return "sys:" + re.sub(r"[\sの]", "", name)
 
     declared = {norm(r.get("name")): r for r in _rows(cfg, "parties") if norm(r.get("name"))}
 
@@ -137,7 +134,9 @@ def model(data: dict, flow_model: Callable[[dict, str], dict | None]) -> dict | 
             orgs[k]["places"] = _uniq(orgs[k]["places"] + [norm(x) for x in _list(declared[name].get("places"))])
             return k
         k = skey(name)
-        syss.setdefault(k, {"key": k, "name": name, "places": []})
+        row = syss.setdefault(k, {"key": k, "name": name, "places": []})
+        if len(name) < len(row["name"]):
+            row["name"] = name
         return k
 
     def org(name: str) -> str:
@@ -184,27 +183,33 @@ def model(data: dict, flow_model: Callable[[dict, str], dict | None]) -> dict | 
 
     ids = {p["id"] for p in procs}
     off_ids = {norm(b.get("id")) for b in off}
-    links: dict[tuple[str, str], dict] = {}
+    links: dict[tuple[str, str, bool], dict] = {}
 
-    def link(a: str, b: str, what: str = "", by: str = "", stated: bool = True):
-        ln = links.setdefault((a, b), {"a": a, "b": b, "what": [], "by": "", "stated": False})
+    def link(a: str, b: str, what: str = "", by: str = "", stated: bool = True, directed: bool = True):
+        """stated: 渡すものの記載がある。directed: 向きの記載がある（無いものは矢じりを付けない）。"""
+        ln = links.setdefault((a, b, directed), {"a": a, "b": b, "what": [], "by": "", "stated": False, "directed": directed})
         if what and what not in ln["what"]:
             ln["what"].append(what)
         ln["by"] = ln["by"] or by
         ln["stated"] = ln["stated"] or stated
 
+    def linked(a: str, b: str) -> bool:
+        return any((x, y, d) in links for x, y in ((a, b), (b, a)) for d in (True, False))
+
     fx, unknown_if = fn_externals(data)
+    no_dir: list[tuple[str, str]] = []
     for e in fx:
         k = system(e["system"])
         for p in e["procs"]:
             if p not in ids:
                 continue
-            if e["dir"] == "in":
+            if e["dir"] in ("in", "both"):
                 link(k, p, e["what"], "data")
-            else:
+            if e["dir"] in ("out", "both"):
                 link(p, k, e["what"], "data")
-                if e["dir"] == "both":
-                    link(k, p, e["what"], "data")
+            if e["dir"] is None:   # 向きを推して描かない
+                link(k, p, e["what"], "data", directed=False)
+                no_dir.append((e["name"], e["fn"]))
 
     bad: list[str] = []
 
@@ -239,8 +244,13 @@ def model(data: dict, flow_model: Callable[[dict, str], dict | None]) -> dict | 
             if t in ids and t != p["id"]:
                 link(p["id"], t)
     for k, bid in flow_rel:   # 担当として出る社外の相手で、やり取りの記載が無いもの（向きも中身も作らない）
-        if (k, bid) not in links and (bid, k) not in links:
-            link(k, bid, stated=False)
+        if not linked(k, bid):
+            link(k, bid, stated=False, directed=False)
+    for key in [key for key, ln in links.items() if not ln["directed"]]:   # 向きの分かる線に同じ中身があれば、向きの無い線は描かない
+        ln = links[key]
+        known = [w for (x, y, d), o in links.items() if d and {x, y} == {ln["a"], ln["b"]} for w in o["what"]]
+        if ln["stated"] and ln["what"] and set(ln["what"]) <= set(known):
+            del links[key]
 
     used = {x for ln in links.values() for x in (ln["a"], ln["b"])}
     system_name = norm(cfg.get("system")) or "この案件で作るシステム"
@@ -248,12 +258,31 @@ def model(data: dict, flow_model: Callable[[dict, str], dict | None]) -> dict | 
             "orgs": [o for k, o in orgs.items() if k in used], "systems": [s for k, s in syss.items() if k in used],
             "links": list(links.values()),
             "excluded": [(norm(b.get("name") or b.get("id")), norm(b.get("on_overview_note"))) for b in off],
-            "unknown_if": unknown_if, "unresolved": _uniq(bad)}
+            "unknown_if": unknown_if, "no_dir": _uniq(no_dir), "unresolved": _uniq(bad)}
 
 
 def names(m: dict) -> dict[str, str]:
     return {**{p["id"]: p["name"] for p in m["procs"]}, **{o["key"]: o["name"] for o in m["orgs"]},
             **{s["key"]: s["name"] for s in m["systems"]}}
+
+
+def gaps(m: dict) -> list[tuple[str, str, list[tuple[str, str]]]]:
+    """原本に記載が無くて、描けない・向きや中身を示せないもの: (種類, 説明, [(名前, ID)])。
+    図の下の注記（diagrams.business_overview_notes）と spec_check の BO1 が同じ判定を使う。"""
+    nm = names(m)
+    out = []
+    if not m["named"]:
+        out.append(("name", "作るシステムの呼び名の記載が無い", []))
+    if m["unknown_if"]:
+        out.append(("party", "相手の記載が無い外部の連携は描いていない", list(m["unknown_if"])))
+    if m["no_dir"]:
+        out.append(("dir", "向きの記載が無い外部の連携（線に矢じりを付けていない）", list(m["no_dir"])))
+    silent = [(f"{nm.get(x['a'], x['a'])}と{nm.get(x['b'], x['b'])}", "") for x in m["links"] if not x["stated"]]
+    if silent:
+        out.append(("what", "渡すものの記載が無いつながり（破線）", silent))
+    if m["unresolved"]:
+        out.append(("end", "やり取りの端が見つからないので描いていない", [(x, "") for x in m["unresolved"]]))
+    return out
 
 
 def table_rows(m: dict) -> list[dict]:
@@ -275,6 +304,8 @@ def table_rows(m: dict) -> list[dict]:
             what = "・".join(ln["what"])
             if not ln["stated"]:
                 ex.append(f"{nm[other]}（渡すものの記載が無い）")
+            elif not ln["directed"]:
+                ex.append(f"{nm[other]}: {what}（向きの記載が無い）")
             else:
                 ex.append(f"{arrow} {nm[other]}" + (f": {what}" if what else ""))
         rows.append({"id": p["id"], "name": p["name"], "actors": p["actors"], "places": p["places"],
@@ -308,10 +339,13 @@ def _wrap(s: str, width: float, size: float, measure) -> list[str]:
 
 
 def _org_place(place: str, org: str) -> str:
-    """組織の箱の場所の行: 「医療機関（600 機関）」→ 組織が医療機関なら「600 機関」、違えば「病院 85 か所」の形（折れる所を作る）。"""
+    """組織の箱の場所の行: 「医療機関（600 機関）」→ 組織が医療機関なら「600 機関」、違えば「病院 85 か所」の形（折れる所を作る）。
+    括弧の中が数でなく長い説明のときは、図には場所の名前だけを出す（説明は原本と表にある）。"""
     m = re.match(r"^(.*?)（(.+)）$", place)
     if not m:
         return place
+    if len(m.group(2)) > 12:
+        return "" if m.group(1) == org else m.group(1)
     return m.group(2) if m.group(1) == org else f"{m.group(1)} {m.group(2)}"
 
 
@@ -712,7 +746,8 @@ def layout(m: dict, *, W: float, fs: float, measure, cols: int, gap_x: float | N
         router.occupy(pts)
         used_ports.add((a, sp[si][0], sp[si][1]))
         used_ports.add((b, gp[gi][0], gp[gi][1]))
-        routes.append({"a": a, "b": b, "pts": _simplify(pts), "stated": ln["stated"], "by": ln["by"], "text": "・".join(ln["what"])})
+        routes.append({"a": a, "b": b, "pts": _simplify(pts), "stated": ln["stated"], "directed": ln["directed"], "by": ln["by"],
+                       "text": "・".join(ln["what"])})
 
     # 札: 自分の線のそばで、箱・ほかの札・どの線にも重ならない所
     lines = []

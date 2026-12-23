@@ -691,6 +691,9 @@ def legend_items(entries, x, y, w, pt=10, compact=False):
                       if it["type"] == "node"]
         elif how == "icon":
             items += icon_items(kind, cx, cy + Inches(0.02), min(sw, rowh - Inches(0.04)), f"凡例:{kind}")
+        elif how == "rule":   # 矢じりの無い線（kind: solid・dash）
+            items.append({"type": "rule", "x1": cx, "y1": cy + rowh // 2, "x2": cx + sw, "y2": cy + rowh // 2, "dash": kind == "dash",
+                          "color": "muted", "w": 1.25, "name": f"凡例:{label}"})
         elif how == "shape":
             shape, style = kind
             items.append({"type": "node", "id": f"凡例:{label}", "role": "凡例", "shape": shape, "style": style,
@@ -4574,7 +4577,7 @@ def _bo_items(m, g, x0, y0) -> list[dict]:
             yy += fs * 0.2
     for r in g["routes"]:
         items.append({"type": "edge", "from": r["a"], "to": r["b"], "pts": [(X(a), Y(b_)) for a, b_ in r["pts"]],
-                      "arrow": r["stated"], "dash": not r["stated"], "name": f"線:{r['a']}→{r['b']}"})
+                      "arrow": r["directed"], "dash": not r["stated"], "name": f"線:{r['a']}→{r['b']}"})
     for i, lb in enumerate(g["labels"]):
         ix = 0.0
         icon = BO.BY_GLYPH.get(lb["by"])
@@ -4587,39 +4590,69 @@ def _bo_items(m, g, x0, y0) -> list[dict]:
     return items
 
 
-def _bo_legend(m, g, x, y, w) -> tuple[list[dict], int]:
+def _bo_legend(m, x, y, w) -> tuple[list[dict], int]:
     import business_overview as BO
     entries = [(("round", "node_strong"), "業務", "shape"), (("rect", "system"), "作るシステム", "shape"),
                (("external", "system"), "外のシステム", "shape"), ("user_ext", "社外の組織・人", "icon"), ("user", "担当", "icon"),
-               ("office", "拠点（形は場所の種類）", "icon"), (("rect", "scope"), "この案件の範囲", "shape")]
-    entries += [(BO.BY_GLYPH[k], BO.BY_NAME[k], "icon") for k in BO.BY_GLYPH if any(r["by"] == k and r["text"] for r in g["routes"])]
+               ("office", "拠点", "icon")]   # 範囲の枠は図の中の名札で示すので、凡例に重ねない
+    if any(ln["stated"] and not ln["directed"] for ln in m["links"]):
+        entries.append(("solid", "向き未記載", "rule"))
+    if any(not ln["stated"] for ln in m["links"]):
+        entries.append(("dash", "渡すもの未記載", "rule"))
+    entries += [(BO.BY_GLYPH[k], BO.BY_NAME[k], "icon") for k in BO.BY_GLYPH if any(ln["by"] == k and ln["what"] for ln in m["links"])]
     return legend_items(entries, x, y, w, pt=MIN_PT, compact=True)
 
 
 def _bo_layout(m, W_pt, H_pt, fs):
-    """スライドの幅に合わせた配置（外の組織・システムの列と線の隙間を HTML より詰める）。"""
+    """スライドの幅に合わせた配置（外の組織・システムの列と線の隙間を HTML より詰める）。隙間は広い方から試す（枚の高さを使う）。"""
     import business_overview as BO
     n = len(m["procs"])
     cols = [2] if n <= 4 else [3, 4] if n <= 9 else [4, 5]
-    return BO.best_layout(m, W=W_pt, fs=fs, measure=_bo_width, cols_list=cols, max_h=H_pt, gaps=(3.4, 2.8),
+    return BO.best_layout(m, W=W_pt, fs=fs, measure=_bo_width, cols_list=cols, max_h=H_pt, gaps=(6.0, 4.4, 3.4, 2.8, 2.2, 1.8),
                           ext_w=94, channel=58, gap_x=48)
 
 
+def _bo_under(m, g) -> list[str]:
+    """図と凡例の下に置く文（番号にした札・引けなかったつながり・描かない業務）。"""
+    import business_overview as BO
+    nm = BO.names(m)
+    out = []
+    if g["marks"]:
+        out.append("番号の渡すもの: " + "／".join(f"{k} {v}" for k, v in g["marks"]))
+    if g["missed"]:
+        out.append("図に引けなかったつながり（表にはある）: " + "／".join(f"{nm.get(x['a'], x['a'])} → {nm.get(x['b'], x['b'])}" for x in g["missed"]))
+    if m.get("excluded") and (m.get("page") or (1, 1))[0] == 1:
+        out.append("全体図に描かない業務: " + "、".join(n for n, _ in m["excluded"]))
+    return out
+
+
+def _bo_under_h(m, g, W_pt) -> float:
+    text = "　".join(_bo_under(m, g))
+    return math.ceil(_bo_width(text, MIN_PT) / W_pt) * MIN_PT * 1.45 if text else 0.0
+
+
 def _bo_fit(m, W_pt, H_pt):
-    """1 枚に入る配置。字は 11pt と下限の 2 通りを比べ、番号にした札が少ない方（同じなら大きい字）。入らなければ None。"""
+    """図と下の文が高さに入る配置（引けない線と番号の札が少ない方、同じなら大きい字）。入らなければ None。
+    引けない線は図の下の文に回すので、それだけでは分けない（全体図は 1 枚で書く）。"""
     best = None
-    for fs in (11, MIN_PT):
-        g = _bo_layout(m, W_pt, H_pt, fs)
-        if g["H"] + (18 if g["marks"] or m["excluded"] else 0) <= H_pt and not g["missed"] and (best is None or len(g["marks"]) < len(best["marks"])):
-            best = g
-            if not g["marks"]:
-                break
-    return best
+    for fs in (12, 11, MIN_PT):
+        for spare in (0, 1, 2):   # 下の文に使う行の分だけ、図の高さを詰めて組み直す
+            g = _bo_layout(m, W_pt, H_pt - spare * MIN_PT * 1.45, fs)
+            if g["H"] + _bo_under_h(m, g, W_pt) > H_pt:
+                continue
+            key = (len(g["missed"]), len(g["marks"]))
+            if best is None or key < best[0]:
+                best = (key, g)
+            break
+        if best and best[0] == (0, 0):
+            break
+    return best[1] if best else None
 
 
 def r_business_overview(deck, root, sec):
-    """業務全体図の枚。業務が多くて下限の字でも 1 枚に入らないときは、業務を並び順に 2 枚、3 枚… に分ける
-    （別の枚の業務は名前だけの破線の箱で残す）。担当・拠点・使うシステム・相手の表は付録に出す。"""
+    """業務全体図の枚。業務が多くて下限の字でも高さに入らないときだけ、業務を並び順に 2 枚、3 枚… に分ける
+    （別の枚の業務は名前だけの破線の箱で残す）。担当・拠点・使うシステム・相手の表は付録に出す。
+    原本に記載が無くて描けない・向きや中身を示せない項目は、枚の下の帯の「未確認」に出す（長ければ件数だけにして、全文は付録）。"""
     import business_overview as BO
     import diagrams as DG
     src = sec["source"]
@@ -4633,10 +4666,15 @@ def r_business_overview(deck, root, sec):
     if not m or not m["procs"]:
         missing_source_slide(deck, sec, sec_sources(sec))
         return
-    title = _msg(sec, f"業務全体図: {m['system']}で扱う業務 {len(m['procs'])} つと、社内外とのやり取り")
+    title = _msg(sec, f"業務全体図: {m['system'] + 'で扱う' if m['named'] else ''}業務 {len(m['procs'])} つと、社内外とのやり取り")
     W_pt = (W - 2 * MARGIN) / Pt(1)
-    legend_h = Inches(0.26)
-    H_pt = (FIG_BOTTOM - BODY_TOP - legend_h) / Pt(1)
+    gaps = BO.gaps(m)
+    full = "　".join(head + (": " + "・".join(f"{n}（{i}）" if i else n for n, i in items) if items else "") for _, head, items in gaps)
+    half = (W - 2 * MARGIN - Inches(0.3)) // 2 - Inches(0.08)   # 下の帯の半分（詳細と並ぶ幅）に 2 行まで
+    long = bool(full) and est_lines("未確認: " + full, half, SIZES["note"], "") > 2
+    note = "　".join(head + (f" {len(items)} 件" if items else "") for _, head, items in gaps) + "（内容は付録）" if long else full
+    legend_h = _bo_legend(m, MARGIN, BODY_TOP, W - 2 * MARGIN)[1]
+    H_pt = (FIG_BOTTOM - BODY_TOP - legend_h - Inches(0.04)) / Pt(1)
     g = _bo_fit(m, W_pt, H_pt)
     pages = [(m, g)] if g else []
     k = 2
@@ -4650,19 +4688,19 @@ def r_business_overview(deck, root, sec):
         k += 1
     for i, (pm_, g_) in enumerate(pages):
         s = deck.add("図・表", title + (f"（{i + 1}/{len(pages)}）" if len(pages) > 1 else ""), covers=sec.get("covers"),
-                     detail=sec.get("detail"), source=sec.get("source_label"))
+                     detail=sec.get("detail"), source=sec.get("source_label"), note=(note or None) if i == 0 else None)
         items = _bo_items(pm_, g_, MARGIN, BODY_TOP)
         ly = BODY_TOP + int(Pt(g_["H"])) + Inches(0.04)
-        leg, lh_ = _bo_legend(pm_, g_, MARGIN, ly, W - 2 * MARGIN)
-        under = []
-        if g_["marks"]:   # 札が入らず番号にした分
-            under.append("番号の渡すもの: " + "／".join(f"{k_} {v}" for k_, v in g_["marks"]))
-        if m["excluded"]:
-            under.append("全体図に描かない業務: " + "、".join(n for n, _ in m["excluded"]))
-        if under:
-            leg.append({"type": "text", "x": MARGIN, "y": ly + lh_, "w": W - 2 * MARGIN, "h": Inches(0.24),
-                        "text": "　".join(under), "pt": MIN_PT})
+        leg, lh_ = _bo_legend(pm_, MARGIN, ly, W - 2 * MARGIN)
+        text = "　".join(_bo_under(pm_, g_))
+        if text:
+            leg.append({"type": "text", "x": MARGIN, "y": ly + lh_, "w": W - 2 * MARGIN, "h": int(Pt(_bo_under_h(pm_, g_, W_pt))),
+                        "text": text, "pt": MIN_PT})
         draw_layout(s, items + leg)
+    if long:
+        deck.appendix.append(("業務全体図で原本に記載が無い項目", ["内容"],
+                              [[head + (": " + "・".join(f"{n}（{i}）" if i else n for n, i in items) if items else "")] for _, head, items in gaps],
+                              [12.2], ["l"]))
     deck.appendix.append(("業務ごとの担当・拠点・使うシステム・やり取り（← は受け取る、→ は渡す）",
                           ["業務", "担当", "拠点", "使うシステム", "やり取りの相手と渡すもの"],
                           [[r["name"], "・".join(r["actors"]) or ("システム処理" if r["systems"] else "—"), "・".join(r["places"]) or "—", "・".join(r["systems"]) or "—",

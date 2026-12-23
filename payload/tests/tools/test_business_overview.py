@@ -273,3 +273,119 @@ def test_スライドの対応表は業務フローの前に業務全体図を�
 def test_図の種類は目録の検査と同じ():
     assert "business_overview" in spec_check.FIG_KINDS and "business_overview" in dg.KINDS
     assert "business_overview" in rs.RENDERERS
+
+
+# ── 独立レビューの指摘（原本が薄いときに黙って薄くしない・推して描かない） ──
+
+def _slide(tmp_path, data):
+    """スライドの枚を作る。返り値は (枚の一覧, 付録)。"""
+    from pptx import Presentation
+    src = _write(tmp_path, data)
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    pages, notes = [], []
+
+    class Deck:
+        appendix: list = []
+        missing: list = []
+
+        def add(self, *a, **k):
+            pages.append(prs.slides.add_slide(prs.slide_layouts[6]))
+            notes.append(k.get("note") or "")   # 下の帯の「未確認」
+            return pages[-1]
+
+    rs.r_business_overview(Deck(), tmp_path, {"type": "business_overview", "source": src})
+    return pages, notes
+
+
+def _texts(s):
+    return " ".join(sh.text_frame.text for sh in s.shapes if sh.has_text_frame)
+
+
+def test_スライドでも記載が無くて描けない項目を知らせる(tmp_path):
+    d = _data()
+    d["business-requirements"]["overview"] = {}   # 呼び名も渡すものも無い → 破線と注記
+    pages, notes = _slide(tmp_path, d)
+    assert "相手の記載が無い" in notes[0] and "呼び名" in notes[0], notes
+    t = _texts(pages[0])
+    assert "渡すもの未記載" in t, t                                     # 破線の凡例
+    for s in pages:
+        for sh in s.shapes:
+            assert sh.left + sh.width <= rs.W and sh.top + sh.height <= rs.H, sh.name
+
+
+def test_引けない線があっても1枚のままにする(monkeypatch):
+    """分けるのは箱が高さに入らないときだけ。引けない線は注記に回す。"""
+    fake = {"H": 100.0, "missed": [{"a": "x", "b": "y", "what": []}], "marks": []}
+    monkeypatch.setattr(BO, "best_layout", lambda *a, **k: dict(fake))
+    assert rs._bo_fit(_model(), 900.0, 350.0) is not None
+    fake["H"] = 400.0
+    assert rs._bo_fit(_model(), 900.0, 350.0) is None
+
+
+def test_分けた枚は高さの半分以上を使う():
+    W_pt, H_pt = (rs.W - 2 * rs.MARGIN) / rs.Pt(1), (rs.FIG_BOTTOM - rs.BODY_TOP - rs.Inches(0.26)) / rs.Pt(1)
+    m = _model(_many(24))
+    assert rs._bo_fit(m, W_pt, H_pt) is None   # 1 枚には入らない
+    k = 2
+    while True:
+        fits = [rs._bo_fit(p, W_pt, H_pt) for p in BO.split_pages(m, k)]
+        if all(fits):
+            break
+        k += 1
+    assert all(f["H"] >= H_pt * 0.5 for f in fits), [round(f["H"]) for f in fits]
+
+
+def test_向きの記載が無い外部IFは矢じりの無い線にする():
+    d = _data()
+    d["functional-requirements"]["items"][0].pop("direction")
+    m = _model(d)
+    nm = BO.names(m)
+    got = [x for x in m["links"] if "倉庫管理のシステム" in (nm[x["a"]], nm[x["b"]])]
+    assert len(got) == 1 and got[0]["stated"] and not got[0]["directed"], got
+    rows = {r["id"]: r for r in BO.table_rows(m)}
+    assert any("向きの記載が無い" in x and x.startswith("倉庫管理のシステム") for x in rows["BP-02"]["exchanges"]), rows["BP-02"]
+    html = dg.render_figure("business_overview", d, doc_id="DOC-R01")
+    assert "向き未記載" in html and "向きの記載が無い外部の連携" in html
+
+
+def test_HTML_の凡例の破線は図と同じで矢じりが無い():
+    d = _data()
+    d["business-requirements"]["overview"]["links"] = []   # 破線が出る
+    html = dg.render_figure("business_overview", d, doc_id="DOC-R01")
+    dashed = [x for x in re.findall(r"<(?:line|path|polyline)\b[^>]*>", html) if "stroke-dasharray=\"4 3\"" in x or "stroke-dasharray=\"5 4\"" in x]
+    assert dashed and not any("marker-end" in x for x in dashed), dashed
+
+
+def test_名前の末尾の括弧を相手として読み_渡すものは名前から取る():
+    d = _data()
+    d["functional-requirements"]["items"][0] = {"id": "FN-001", "kind": "外部IF", "br": ["BR-002"], "direction": "out",
+                                                "name": "出荷指示連携（倉庫管理システム）", "label": "出荷の指示の連携"}
+    d["functional-requirements"]["items"][1] = {"id": "FN-002", "kind": "外部IF", "br": ["BR-003"], "direction": "in",
+                                                "name": "入金明細取込・消込", "counterpart": "銀行", "label": "入金の明細の取り込み"}
+    d["business-requirements"]["processes"][1]["flow"].append({"id": "S02", "actor": "倉庫管理のシステム", "action": "出荷する"})
+    m = _model(d)
+    assert [s["name"] for s in m["systems"]] == ["倉庫管理システム"]     # 「の」の有無で 2 つにしない
+    got = _links(m)
+    assert ("出荷", "倉庫管理システム", "出荷指示") in got and ("銀行", "請求", "入金明細") in got, got
+    ex = dg.externals(d)
+    assert "倉庫管理システム" in ex, list(ex)
+
+
+def test_spec_check_は業務全体図に要る項目の欠けを知らせる(tmp_path):
+    d = _data()
+    d["business-requirements"]["overview"] = {"links": [{"from": "BP-01", "to": "どこかの相手", "what": "出荷の指示"},
+                                                        {"from": "SH-99", "to": "BP-01", "what": "x"}]}
+    d["functional-requirements"]["items"][0].pop("direction")
+    _write(tmp_path, d)
+    rep = spec_check.run(tmp_path, None, False)
+    bo = " ".join(i["msg"] for i in rep.items if i["code"] == "BO1")
+    for w in ("呼び名", "相手の書いていない連携", "向き", "渡すもの", "どこかの相手"):
+        assert w in bo, (w, bo)
+    assert any(i["code"] == "Y3" and "SH-99" in i["msg"] for i in rep.items)
+    assert any(i["code"] == "T4" and "出荷の指示" in i["msg"] for i in rep.items), [i["msg"] for i in rep.items if i["code"] == "T4"]
+
+
+def test_組織の箱の場所は長い説明を出さない():
+    assert BO._org_place("保守の会社の事務所（遠隔で対応し、移行の 3 日間は 1 名が本社に詰める）", "外部の会社") == "保守の会社の事務所"
+    assert BO._org_place("医療機関（600 機関）", "医療機関") == "600 機関"

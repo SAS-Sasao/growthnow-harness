@@ -44,6 +44,7 @@ from typing import Any, Callable
 import yaml
 
 import org_layout as _org
+from naming import external_if
 import people as _people
 
 import doc_style as ST
@@ -498,6 +499,9 @@ def legend(x, y, items: list[tuple[str, str]], uid: str, *, size=10.5, width: fl
         elif kind == "dline":
             o.append(f'<line x1="{cx}" y1="{cy + 6.5}" x2="{cx + 22}" y2="{cy + 6.5}" stroke="{INFO}" '
                      f'stroke-width="1.4" stroke-dasharray="4 3"/>')
+        elif kind in ("line_na", "dash_na"):   # 矢じりの無い線（業務全体図: 向き未記載・渡すものの記載が無い）
+            dash = ' stroke-dasharray="5 4"' if kind == "dash_na" else ""
+            o.append(f'<line x1="{cx}" y1="{cy + 6.5}" x2="{cx + 22}" y2="{cy + 6.5}" stroke="{M}" stroke-width="1.4"{dash}/>')
         elif kind == "proc":      # 業務（業務全体図の角の丸い箱）
             o.append(rect(cx, cy - 1, 22, 15, fill=BG, stroke=AC, rx=7))
         elif kind == "scope":     # 範囲の破線
@@ -694,27 +698,18 @@ def icon_svg(ic: dict, x: float, y: float, size: float, *, dim: bool = False) ->
 # ════════════════════════════════════════════════════════════
 # 外部のシステム（外部 IF の機能の名前から相手と向きを取る）
 # ════════════════════════════════════════════════════════════
-_DIR_WORD = {"からの": "in", "への": "out", "との": "both"}
-
-
 def externals(data: dict) -> dict[str, dict]:
     """外部のシステムの名前 → {fns: [{id, what, dir, tbd}], ars: [AR の行]}。
 
-    FN（kind: 外部IF）の `counterpart`（相手）・`direction`（in/out/both）があればそれを使う。
-    無ければ名前「{相手}からの{もの}」「{相手}への{もの}」から読む（試しの YAML はこの形）。
+    相手と向きの読み方は naming.external_if（counterpart・direction、名前の「からの／への」、末尾の括弧）。
     """
     ex: dict[str, dict] = {}
     for fn in _items(data.get("functional-requirements")):
         if str(fn.get("kind")) != "外部IF":
             continue
+        e = external_if(fn)
         nm = re.sub(r"\s+", " ", str(fn.get("name", ""))).strip()
-        cp, d, rest = fn.get("counterpart"), fn.get("direction"), nm
-        m = re.match(r"^(.+?)\s*(からの|への|との)\s*(.+)$", nm)
-        if m:
-            cp = cp or m.group(1).strip()
-            d = d or _DIR_WORD[m.group(2)]
-            rest = m.group(3)
-        cp = cp or nm
+        cp, d, rest = e["party"] or nm, e["dir"], e["rest"]
         rest = re.sub(r"の(連携|受け取り|送り|送信|受信)$", "", rest)
         ex.setdefault(cp, {"fns": [], "ars": []})["fns"].append(
             {"id": fn.get("id"), "what": rest, "dir": d or "both",
@@ -722,9 +717,9 @@ def externals(data: dict) -> dict[str, dict]:
     for ar in _items(data.get("architecture")):
         if "外部" not in str(ar.get("layer", "")):
             continue
-        txt = re.sub(r"\s+", " ", str(ar.get("choice", "")))
+        txt = re.sub(r"[\sの]", "", str(ar.get("choice", "")))
         for name in ex:
-            if name.replace(" ", "") in txt.replace(" ", ""):
+            if re.sub(r"[\sの]", "", name) in txt:
                 ex[name]["ars"].append(ar)
     return ex
 
@@ -2002,7 +1997,7 @@ def fig_business_overview(data: dict, *, doc_id: str, of=None, purpose=None, det
     for r in g["routes"]:   # 線は箱の下に敷く（箱の中は通らないが、端の印が箱の縁に乗る）
         inner = r["a"] in proc_ids and r["b"] in proc_ids
         col, mk = (T, "aT") if inner else (M, "a")
-        f.arrow(r["pts"], color=col, marker=mk if r["stated"] else "", dash=not r["stated"], sw=1.5 if inner else 1.3)
+        f.arrow(r["pts"], color=col, marker=mk if r["directed"] else "", dash=not r["stated"], sw=1.5 if inner else 1.3)
     for b in g["boxes"]:
         x, y, w, h, kind, node = b["x"], b["y"], b["w"], b["h"], b["kind"], b["node"]
         if kind == "proc":
@@ -2033,8 +2028,10 @@ def fig_business_overview(data: dict, *, doc_id: str, of=None, purpose=None, det
     lg = [("proc", "業務（押すとその業務の節へ）"), ("sys", "作るシステム"), ("shape:external", "外のシステム"),
           ("glyph:user_ext", "社外の組織・人"), ("glyph:user", "担当"), ("glyph:office", "拠点（建物の形は場所の種類）"),
           ("line", "やり取りと業務のつながり（札は渡すもの）")]
+    if any(r["stated"] and not r["directed"] for r in g["routes"]):
+        lg.append(("line_na", "向き未記載"))
     if any(not r["stated"] for r in g["routes"]):
-        lg.append(("dashline", "渡すものの記載が無いつながり"))
+        lg.append(("dash_na", "渡すもの未記載"))
     lg.append(("scope", "この案件の範囲"))
     used = [k for k in BO.BY_GLYPH if any(r["by"] == k and r["text"] for r in g["routes"])]
     lg += [(f"glyph:{BO.BY_GLYPH[k]}", BO.BY_NAME[k]) for k in used]
@@ -2073,25 +2070,20 @@ def _bo_rows(f: "Fig", b: dict, FS: float) -> None:
 
 
 def business_overview_notes(m: dict, g: dict | None = None) -> list[str]:
-    """図の下に出す注記（番号にした札・記載が無いもの・描かない業務）。"""
+    """図の下に出す注記（番号にした札・引けなかった線・描かない業務・記載が無いもの）。記載が無いものの判定はスライドと BO1 と同じ。"""
     import business_overview as BO
     nm = BO.names(m)
     notes = []
     if g and g["marks"]:
         notes.append("図で番号にした渡すもの: " + "／".join(f"{k} {v}" for k, v in g["marks"]))
     if g and g["missed"]:
-        notes.append("図に引けなかったつながり・札（直後の表にはある）: "
+        notes.append("図に引けなかったつながり・札（表にはある）: "
                      + "／".join(f"{nm.get(x['a'], x['a'])} → {nm.get(x['b'], x['b'])}" for x in g["missed"]))
     if m["excluded"]:
-        notes.append("全体図に描かない業務: " + "、".join(f"{n}（{why}）" if why else n for n, why in m["excluded"]))
-    if any(not ln["stated"] for ln in m["links"]):
-        notes.append("破線は、業務の担当に社外の人か外のシステムがいるが、渡すものと向きの記載が無いつながり")
-    if m["unknown_if"]:
-        notes.append("相手の記載が無い外部の連携は描いていない: " + "・".join(nid(n, i) for n, i in m["unknown_if"]))
-    if m["unresolved"]:
-        notes.append("やり取りの端が見つからないので描いていない: " + "・".join(m["unresolved"]))
-    if not m["named"]:
-        notes.append("作るシステムの呼び名の記載が無い")
+        notes.append("全体図に描かない業務: " + "、".join(
+            (f"{n}: {why}" if "（" in n else f"{n}（{why}）") if why else n for n, why in m["excluded"]))
+    for _, head, items in BO.gaps(m):
+        notes.append(head + (": " + "・".join(nid(n, i) if i else n for n, i in items) if items else ""))
     return notes
 
 

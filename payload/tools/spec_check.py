@@ -51,6 +51,7 @@
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
   C  決定の記録（docs/00-project/decisions.yaml）
   B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
+  BO 業務全体図: BO1 呼び名・外部 IF の相手と向き・渡すものが原本に無い（図の下の注記と同じ判定）
   X  様式（templates/public/・docs/templates/）と対応表（documents.yaml・docs/templates/templates.yaml）の食い違い
   L  選択肢（docs/lists.yaml）: 原本の YAML の値が一覧に無い（Excel のプルダウンで選べない値になる）
   N  成果物 ID（目録の id）: 形が DOC-{工程}{番号}[-{様式}] でない・重複する（目録の legend）
@@ -1070,6 +1071,33 @@ def _s(v) -> str:
     return re.sub(r"\s+", " ", str(v if v is not None else "")).strip()
 
 
+BO_HOW = {
+    "name": "business-requirements.yaml の overview.system に呼び名を書く",
+    "party": "機能要件の counterpart に相手を書く",
+    "dir": "機能要件の direction（in・out・both）を書く",
+    "what": "overview.links に渡すもの（what）を書く。分からなければ問合せにする（推して書かない）",
+    "end": "overview.links の端を ID か、parties・外のシステムの名前にそろえる",
+}
+
+
+def check_overview(repo: "Repo", rep: Report):
+    """BO1 業務全体図（DOC-R01 の 3 章の最初の図）に要る項目が原本に無い（警告）。判定は図の下の注記と同じ business_overview.gaps。"""
+    doc = repo.r("business-requirements.yaml")
+    if not isinstance(doc, dict) or not doc.get("processes"):
+        return
+    import business_overview as BO
+    import diagrams as DG
+    data = {k[:-5]: v for k, v in repo.req.items()}
+    DG.set_people(data)
+    m = BO.model(data, DG.flow_model)
+    if not m or not m["procs"]:
+        return
+    where = repo.rp("business-requirements.yaml")
+    for kind, head, items in BO.gaps(m):
+        shown = "・".join(f"{n}（{i}）" if i else n for n, i in items[:8]) + ("、ほか" if len(items) > 8 else "")
+        rep.warn("BO1", where, f"業務全体図: {head}" + (f"（{len(items)} 件: {shown}）" if items else "") + f"。{BO_HOW[kind]}")
+
+
 def external_names(repo: "Repo") -> set[str]:
     """外部のシステムの名前（業務の流れの actor に ID でなく名前で書かれたときに照らす）。"""
     names: set[str] = set()
@@ -1079,6 +1107,9 @@ def external_names(repo: "Repo") -> set[str]:
         nm = _s(fn.get("counterpart")) or _s(re.split(r"からの|への|との", _s(fn.get("name")))[0])
         if nm:
             names.add(nm)
+        party = naming.external_if(fn)["party"]
+        if party:
+            names.add(party)
     for name in ("architecture.yaml",):
         for doc in (repo.r(name), repo.d(name)):
             for ar in items_of(doc):
@@ -1852,6 +1883,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_figures(repo, rep)
     check_doc_structure(repo, rep)
     check_flows(repo, rep)
+    check_overview(repo, rep)
     check_states(repo, rep)
     check_labels(repo, rep)
     check_costs(repo, rep, release)

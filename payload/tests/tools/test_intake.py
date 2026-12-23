@@ -409,3 +409,25 @@ def test_作り直しの前後の比べは_Pages_に出さない文書も見る(
     assert list(before) == ["20-requirements/_DOC-R04_x.html"]
     got = IK.compare(before, {}, {"DOC-R04": ["docs/a.yaml"]}, {"docs/a.yaml"})
     assert "20-requirements/_DOC-R04_x.html" in str(got)
+
+
+@pytest.mark.parametrize("entry", [".claude/state/lead/active", "{inc}/minutes/../../../.claude/state/lead/active",
+                                   "{inc}/done/old/minutes/m.md", "{inc}/m.md", "../outside.md"])
+def test_案の移すファイルが受け口の外なら何も書かない(tmp_path, entry):
+    """backlog 161: plan.json の files は、--apply の後に done/ へ移すファイルを指す。受け口の中だけを受ける。"""
+    root = _root(tmp_path)
+    entry = entry.format(inc=IK.INCOMING)
+    target = root / entry
+    target.parent.mkdir(parents=True, exist_ok=True)
+    (root / IK.INCOMING / "minutes").mkdir(parents=True, exist_ok=True)
+    target.write_text("x\n", encoding="utf-8")
+    dec = (root / IK.FILES["dec"]).read_bytes()
+    row = {"id": "DC-009", "decision": "x", "decided_on": "2027-02-05", "basis": [], "affects": [], "supersedes": []}
+    plan = {"made": "-", "people": {}, "files": [{"file": entry, "kind": "minutes"}], "answers": [], "candidates": [],
+            "decisions": [{"key": "DC-009", "status": "ok", "row": row, "from": {"file": entry, "where": "1 行目"}}],
+            "issues": [], "records": [], "requirements": [], "notices": [], "unsorted": [], "unchanged": [], "taken": []}
+    p = tmp_path / "plan.json"
+    p.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    assert IK.main(["--root", str(root), "--apply", "--plan", str(p), "--no-render"]) == 1
+    assert target.exists() and (root / IK.FILES["dec"]).read_bytes() == dec
+    assert not (root / IK.INCOMING / IK.DONE / "x").exists()

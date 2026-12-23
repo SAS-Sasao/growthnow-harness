@@ -163,12 +163,13 @@ def add_ref(path: pathlib.Path, item_id: str, key: str, value: str) -> bool:
                         return False
                     lines[found] = " " * ind + f"{key}: [{rest}, {value}]\n"
                 else:    # 次の行からのリスト
-                    k = found + 1
+                    k, pad = found + 1, ind + 2
                     while k < len(lines) and re.match(rf"^\s{{{ind},}}-\s", lines[k]):
-                        if lines[k].split("-", 1)[1].strip() == value:
+                        if lines[k].split("-", 1)[1].split(" #")[0].strip() == value:
                             return False
+                        pad = len(lines[k]) - len(lines[k].lstrip())   # 今ある並びの字下げにそろえる（キーと同じ深さの書き方もある）
                         k += 1
-                    lines.insert(k, " " * (ind + 2) + f"- {value}\n")
+                    lines.insert(k, " " * pad + f"- {value}\n")
         new = "".join(lines)
         yaml.safe_load(new)  # 壊していないか
         path.write_text(new, encoding="utf-8")

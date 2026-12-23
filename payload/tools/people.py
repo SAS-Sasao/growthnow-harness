@@ -23,19 +23,33 @@ PEOPLE_FILE = "docs/01-requirements/02-business/stakeholders.yaml"
 SH_ID = re.compile(r"\bSH-\d{2,3}\b")
 # ID の後ろに付く読み手に不要な札（「SH-08・推定」の「推定」は呼び名の後ろの小さな札で出すので、ここでは消さない）
 
-JP_CHAR = re.compile(r"[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff01-\uff60]")   # 日本語の字（かな・漢字・全角の記号）
-# 後ろに名前が続く種類の言葉（「詳細 業務要件定義書」「機能 契約の単価の当てはめ」）。この後の空白は区切りなので残す
-KIND_WORD = re.compile(r"(?:詳細|画面|帳票|バッチ|ジョブ|機能|業務ルール|テーブル|エンティティ|決定表|担当|承認者)$")
+# 名前を差し込んだ所の空白を詰める条件に使う字。詰めるのは、ID が英数字だから入れた空白だけ
+JP_CHAR = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff々]")   # かな・漢字
+HIRAGANA = re.compile(r"[\u3041-\u309f]")
+ZEN_MARK = "、。，．・：；？！…‥（）「」『』［］【】〈〉《》〔〕｛｝〜～／｜＝"   # 全角の記号
+PARTICLE_END = "はがをにへとでのやもからてばずど"   # 助詞・接続で終わる平仮名（「り」「み」「せ」「い」で終わるのは名詞が多い）
 
 
-def joins(body: str) -> bool:
-    """body（空白を落とした前の文）と、続けて差し込む名前の間の空白を詰めるか。"""
-    return bool(body) and bool(JP_CHAR.match(body[-1])) and not KIND_WORD.search(body)
+def jp_edge(ch: str) -> bool:
+    """名前の端の字が、前後の日本語と空白なしで並べられる字か（英数字・半角の記号なら False）。"""
+    return bool(JP_CHAR.match(ch)) or ch in ZEN_MARK
+
+
+def joins_left(body: str, name: str) -> bool:
+    """body（空白を落とした前の文）と、続けて差し込む name の間の空白を詰めるか。
+    名詞（漢字・カタカナ・平仮名で終わる名詞）の後ろの空白は区切り（「詳細 業務要件定義書」）なので残す。"""
+    return bool(body) and bool(name) and jp_edge(name[0]) and (body[-1] in PARTICLE_END or body[-1] in ZEN_MARK)
+
+
+def joins_right(name: str, rest: str) -> bool:
+    """差し込んだ name と、rest（空白を落とした後ろの文）の間の空白を詰めるか。
+    後ろが漢字・カタカナなら区切り（「受注の確定 ロット番号の読み取り」）なので残す。"""
+    return bool(name) and bool(rest) and jp_edge(name[-1]) and (bool(HIRAGANA.match(rest[0])) or rest[0] in ZEN_MARK)
 
 
 def put_names(s: str, pattern: re.Pattern, repl) -> str:
     """pattern に当たる所を repl(m) に置き換える。repl は (置き換えた文字, 名前を差し込んだか) を返す。
-    名前を差し込んだ所は、元の文で隣が日本語の字なら、間の半角の空白を詰める（隣が英数字・他の ID・半角の記号なら残す）。
+    名前を差し込んだ所は、前後の半角の空白が ID のためだけのもの（joins_left・joins_right）なら詰める。
     「FN-007 を通す」の空白は ID が英数字だから入れたもので、名前にすると余るため。置き換えない所はそのまま。"""
     out, last = [], 0
     for m in pattern.finditer(s):
@@ -43,10 +57,10 @@ def put_names(s: str, pattern: re.Pattern, repl) -> str:
         pre, end = s[last:m.start()], m.end()
         if named:
             body = pre.rstrip(" ")
-            if joins(body):
+            if joins_left(body, new):
                 pre = body
             rest = s[end:].lstrip(" ")
-            if rest and JP_CHAR.match(rest[0]):
+            if joins_right(new, rest):
                 end = len(s) - len(rest)
         out.append(pre + new)
         last = end
@@ -115,11 +129,10 @@ class People:
                 k = next((k for k in range(len(name) - 1, 1, -1) if body.endswith(name[:k])), 0)
                 if k:
                     pre = body[: len(body) - k]
-                if joins(pre.rstrip(" ")):
+                if joins_left(pre.rstrip(" "), name):
                     pre = pre.rstrip(" ")
-            # 名前を差し込んだ（または呼び名が日本語で終わる）所は、日本語の字との間の空白を詰める
             rest = s[end:].lstrip(" ")
-            if name != m.group(0) and rest and JP_CHAR.match(rest[0]) and (not written or JP_CHAR.match(name[-1])):
+            if name != m.group(0) and joins_right(name, rest):
                 end = len(s) - len(rest)
             out.append(pre if written else pre + name)
             last = end

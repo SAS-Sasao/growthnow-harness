@@ -536,7 +536,7 @@ def test_人の_ID_と_YAML_の名前は人が読む面に出さない_出たら
     import people
     rs.PEOPLE = people.People([{"id": "SH-16", "role": "開発側の PM"}, {"id": "SH-02", "role": "営業事務"}])
     assert rs.named("SH-16") == "開発側の PM" and rs.fmt_cell(["SH-16"]) == "開発側の PM"
-    assert rs.human("SH-16 が plan.yaml に書く") == "開発側の PMが PJ 計画 に書く"
+    assert rs.human("SH-16 が plan.yaml に書く") == "開発側の PM が PJ 計画 に書く"
     assert rs.human("docs/x/unknown.yaml") == "元の記録"
     prs = Presentation(str(rs.TEMPLATE))
     d = rs.Deck(prs, "DOC-T", "試し")

@@ -2272,6 +2272,8 @@ DETOUR_SIDE = 10.0          # 　出る辺・入る辺を元と変える
 DETOUR_MIXED = 300.0        # 　ほかの線が逆向きに使う辺（入る線のある辺から出る・出る線のある辺へ入る）
 DETOUR_HUG = 20.0           # 　箱の縁に DETOUR_NEAR より近く沿って走る長さ 1pt
 DETOUR_NEAR = Pt(3)         # 線と箱の縁の間がこれより狭いと、縁に沿って見える
+DETOUR_BESIDE = 3.0         # 　出る所か入る所が同じ線と、重ならずに 4pt 未満の間で並んで走る長さ 1pt（1 本の線に見えて行き先が読めない）
+DETOUR_SHORT = 40.0         # 　入る辺への最後の線分が、矢じりの長さ（NUDGE_TIP）より短い
 _OUT = {"top": (0, -1), "bottom": (0, 1), "left": (-1, 0), "right": (1, 0)}
 
 
@@ -2297,6 +2299,15 @@ def _hug(u, v, box) -> float:
     return max(0, min(max(u[k], v[k]), at[k] + size[k]) - max(min(u[k], v[k]), at[k]))
 
 
+def _passes(u, v, p, q) -> bool:
+    """線分 u→v が、直角に向き合う線分 p-q を通り抜けるか（通り道の点の上で交わるときも、着いた側で 1 回だけ数える）。"""
+    k = 0 if abs(u[1] - v[1]) < 1 else 1   # 進む向きの軸
+    o = 1 - k
+    if abs(p[k] - q[k]) >= 1 or abs(p[o] - q[o]) < 1 or not min(p[o], q[o]) < u[o] < max(p[o], q[o]):
+        return False
+    return min(u[k], v[k]) < p[k] < max(u[k], v[k]) or p[k] == v[k]
+
+
 def _find_path(route, others, boxes, frame, used, rects, labels=()):
     """route の両端の箱を結ぶ、rects（id → 通れない矩形）を通らない一番よい道。frame: (左, 上, 右, 下, レーンの境の y)。
     used: (出る辺の使用, 入る辺の使用)。返す: (点の列, 出る辺, 入る辺)。道が無ければ None。"""
@@ -2307,8 +2318,9 @@ def _find_path(route, others, boxes, frame, used, rects, labels=()):
     goals = {s: _site_d(b, s) for s in _OUT}
     xs = set(_corridors([(c["x"], c["x"] + c["w"]) for c in boxes.values()], left, right))
     ys = set(_corridors([(c["y"], c["y"] + c["h"]) for c in boxes.values()], top, bottom))
-    xs = sorted(xs | {p[0] for p in (*starts.values(), *goals.values())})
-    ys = sorted(ys | {p[1] for p in (*starts.values(), *goals.values())})
+    tip = NUDGE_TIP + Pt(0.1)   # 入る辺の手前で、矢じりの長さを残して曲がれる通り道
+    xs = sorted(xs | {p[0] for p in (*starts.values(), *goals.values())} | {goals["left"][0] - tip, goals["right"][0] + tip})
+    ys = sorted(ys | {p[1] for p in (*starts.values(), *goals.values())} | {goals["top"][1] - tip, goals["bottom"][1] + tip})
     ix = {v: i for i, v in enumerate(xs)}
     iy = {v: i for i, v in enumerate(ys)}
     osegs = [(o, seg) for o in others for seg in zip(o["pts"], o["pts"][1:])]
@@ -2334,14 +2346,17 @@ def _find_path(route, others, boxes, frame, used, rects, labels=()):
             c += DETOUR_HUG * sum(_hug(u, v, bx) for bx in boxes.values()) / pt_
             for o, (p_, q_) in osegs:
                 same = o["from"] == route["from"] or o["to"] == route["to"]
-                sp = _shared_span((u, v), (p_, q_), near)
+                sp = _shared_span((u, v), (p_, q_), Pt(4))
                 if sp and sp[2] - sp[1] > 100:
-                    if not same:
+                    off = 1 - sp[0]
+                    apart = abs(u[off] - p_[off])
+                    if same:   # 幹・合流は同じ所を走ってよい。ずれて並ぶと 1 本の線に見える
+                        if apart >= 100:
+                            c += DETOUR_BESIDE * (sp[2] - sp[1]) / pt_
+                    elif apart < near:
                         c += DETOUR_OVERLAP
-                elif not same and _segs_cross((u, v), (p_, q_)):
-                    c += DETOUR_CROSS
-                elif s2 := _shared_span((u, v), (p_, q_), Pt(4)):   # すぐ脇を並んで走らない（幹・合流の線は、並ばずに同じ所を走る）
-                    c += 0.5 * (s2[2] - s2[1]) / pt_
+                    else:
+                        c += 0.5 * (sp[2] - sp[1]) / pt_
             c += DETOUR_CROSS * sum(_cross((u, v), r) for r in labels)
             memo[k] = c
         return memo[k]
@@ -2392,7 +2407,11 @@ def _find_path(route, others, boxes, frame, used, rects, labels=()):
                     break
             if blocked:
                 continue
-            c = cost + seg_cost(u, v) + (DETOUR_BEND if nd != d else 0)
+            c = cost + seg_cost(u, v) + (DETOUR_BEND if nd != d else 0) + DETOUR_CROSS * sum(
+                _passes(u, v, p_, q_) for o, (p_, q_) in osegs if o["from"] != route["from"] and o["to"] != route["to"])
+            if nd != d and any(nd == (-_OUT[s_][0], -_OUT[s_][1]) and (abs(u[0] - q[0]) < 1 or abs(u[1] - q[1]) < 1) and _length(u, q) < NUDGE_TIP
+                               for s_, q in goals.items()):
+                c += DETOUR_SHORT
             nst = (ni, nj, nd, fs)
             if nst not in best or c < best[nst][0]:
                 best[nst] = (c, st)
@@ -2418,7 +2437,7 @@ def detour_lines(routes, boxes, frame, labels=()):
     pending = set(bad)
     wide = {k: (b["x"] - DETOUR_MARGIN, b["y"] - DETOUR_MARGIN, b["x"] + b["w"] + DETOUR_MARGIN, b["y"] + b["h"] + DETOUR_MARGIN) for k, b in boxes.items()}
     narrow = {k: _box_rect_d(b) for k, b in boxes.items()}
-    for i in bad:
+    for i in bad * 2:   # 2 回目は、引き直した道が出そろった所で選び直す
         r = routes[i]
         others = [o for j, o in enumerate(routes) if j != i and j not in pending]
         rest = [o for j, o in enumerate(routes) if j != i]
@@ -2455,6 +2474,33 @@ def _label_spots(pts, lw, h):
             fine += both(v, g)
             tight += both(v, -Inches(0.02))
     return first + fine + tight
+
+
+def _labels_past_fork(items, routes):
+    """引き直した線の出る手順では、条件の札の候補を、同じ幹を走る線との分かれ目より先の所から試す（手前に置くと、どの線の条件か読めない）。"""
+    moved = {r["from"] for r in routes if r.get("detoured")}
+    for lb in items:
+        if lb.get("name") != "条件" or "_own" not in lb or lb["_own"][0] not in moved:
+            continue
+        own = next((r for r in routes if (r["from"], r["to"]) == lb["_own"]), None)
+        if own is None:
+            continue
+        fork = max([_trunk(own["pts"], r["pts"], Pt(OVERLAP_NEAR_PT)) for r in routes if r is not own and r["from"] == own["from"]] or [0])
+        if not fork:
+            continue
+
+        def before(spot):
+            c = (spot[0] + lb["w"] // 2, spot[1] + lb["h"] // 2)
+            best, at = None, 0
+            for a, b in zip(own["pts"], own["pts"][1:]):
+                q = tuple(min(max(c[k], min(a[k], b[k])), max(a[k], b[k])) for k in (0, 1))
+                d = math.hypot(c[0] - q[0], c[1] - q[1])
+                if best is None or d < best[0]:
+                    best = (d, at + _length(a, q))
+                at += _length(a, b)
+            return best[1] < fork
+        lb["_alts"] = sorted(lb["_alts"], key=before)
+        lb["x"], lb["y"] = lb["_alts"][0]
 
 
 def flow_sides(nodes, edges, keys):
@@ -2751,6 +2797,7 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
                     lb["_alts"] = lb["_alts"] + spots
         if r.get("moved") or r.get("detoured"):
             it["pts"] = r["pts"]
+    _labels_past_fork(items, routes)
     placed_segs = [((r["from"], r["to"]), g) for r in routes for g in zip(r["pts"], r["pts"][1:])]
     # 札の置き直し: 線（全部引いた後）・箱の文字の所・先に置いた札に重ならない最初の所
     boxes_all = list(nodeit.values())

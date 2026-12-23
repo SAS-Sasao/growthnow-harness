@@ -231,8 +231,9 @@ sources:
   url: ''
   fetched: 2026-12-24
   copy: 原本
-  url_note: URL は控えていない
+  url_note: URL は控えていない。本書に「有効期限は、発行日から２年間」とある。発行の日は 2022-08 で日は未確認のため、期限は 2024-08-01 とした
   unreachable: URL を控えていない
+  expires: 2024-08-01
 - id: SRC-J35
   title: 公用文作成の考え方（建議）と解説
   publisher: 文化審議会

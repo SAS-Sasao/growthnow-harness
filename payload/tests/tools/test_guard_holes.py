@@ -22,6 +22,9 @@ PREFIXES = [
     "env", "env -i", "env -u X", "env --unset=X", "env X=1", "flock .claude/state/tmp/l", "flock -w 5 .claude/state/tmp/l",
     "xargs", "xargs -0", "xargs -I{}", "xargs -n 1", "strace -f", "strace -o .claude/state/tmp/s", "ltrace -f", "unbuffer", "chronic",
     "nice nice", "nice timeout 5 stdbuf -o0",
+    "busybox", "setarch x86_64", "linux64", "unshare -r", "prlimit --nofile=10", "numactl -N 0", "chroot /", "runuser -u root --",
+    "uv run", "uv run --", "uv run -q", "uv run --no-project", "uv run --only-group dev", "uv run --cache-dir .claude/state/tmp/c",
+    "uv run nice", "nice uv run stdbuf -o0",
 ]
 
 
@@ -40,6 +43,14 @@ def test_前置きを付けた書き込みも人がいない間は止める(pref
     "strace -o .claude/settings.json git status", "env -C .claude cp a settings.json", "sudo -D .claude cp a settings.json",
     "env --chdir=.claude cp a settings.json", "env -C /tmp uv run python tools/spec_check.py", "nice rm .claude/state/lead/active",
     "env -C .claude rm state/lead/active",
+    "uv run nice python3 /tmp/x.py", "uv run -w requests python /tmp/x.py", "uv run -qw requests python /tmp/x.py",
+    "uv run --only-group dev python /tmp/x.py", "uv run env PATH=.claude/state/tmp git status", "uv run nice rm .claude/state/lead/active",
+    "uv run git push origin HEAD:refs/heads/main", "uv run gh secret list", "uv run bash -c 'cp a .claude/settings.json'",
+    "script -qc 'cp a .claude/settings.json' /dev/null", "su -c 'cp a .claude/settings.json'",
+    "su root --command='cp a .claude/settings.json'", "parallel cp a .claude/settings.json ::: x",
+    "find . -maxdepth 0 -exec cp a .claude/settings.json \\;", "find . -name a -execdir rm .claude/settings.json {} +",
+    "find . -name '*.json' -exec rm {} \\;", "find . -ok nice cp a .claude/settings.json \\;",
+    "find . -name '*.py' -exec python3 {} \\;", "find . \\( -name a -o -name b \\) -exec rm {} \\;",
 ])
 def test_書き方を変えた書き込みと走らせ方も人がいない間は止める(cmd):
     assert bash(cmd) == "deny", cmd
@@ -52,6 +63,10 @@ def test_書き方を変えた書き込みと走らせ方も人がいない間�
     "env -C docs git status", "flock .claude/state/tmp/l uv run pytest", "git ls-files | xargs grep foo", "xargs -0 wc -l",
     "watch -n 1 git status", "echo 'nice cp a .claude/settings.json'", "if git diff --quiet; then git status; fi",
     "time -o .claude/state/tmp/t git status", "eval 'git status'",
+    "uv run nice pytest -q", "uv run -q python tools/spec_check.py", "uv run --only-group dev pytest tests/unit",
+    "uv run python -m pytest tests/unit", "find . -name '*.md' -exec grep -l foo {} +", "find docs -type f -exec wc -l {} \\;",
+    "find .claude/state/tmp -name '*.log' -exec rm {} +", "script -qc 'git status' /dev/null", "busybox ls",
+    "find .claude/state/tmp \\( -name a -o -name b \\) -exec rm {} +",
 ])
 def test_前置きを付けた読むだけのコマンドは通る(cmd):
     assert bash(cmd) == "allow", cmd
@@ -68,9 +83,12 @@ def test_人のセッションは前置きを付けても今までどおり():
 
 def test_担当も前置きを付けて書いてよい場所の外に書けない():
     for cmd in ("nice cp a specs/features/x.feature", "stdbuf -o0 cp a tests/steps/x.py", "ionice -c3 rm tests/golden/x",
-                "nice -n 5 bash -c 'cp a specs/features/x.feature'", "xargs -I{} cp {} specs/features/x.feature"):
+                "nice -n 5 bash -c 'cp a specs/features/x.feature'", "xargs -I{} cp {} specs/features/x.feature",
+                "uv run cp a specs/features/x.feature", "uv run bash -c 'cp a specs/features/x.feature'",
+                "find specs -name '*.feature' -exec rm {} +", "find . -exec rm {} \\;"):
         assert bash(cmd, "implementer", HUMAN) == "deny", cmd
-    for cmd in ("nice cp a src/app/x.py", "nice uv run pytest", "stdbuf -oL git status", "timeout -k 1 60 uv run pytest tests/unit"):
+    for cmd in ("nice cp a src/app/x.py", "nice uv run pytest", "stdbuf -oL git status", "timeout -k 1 60 uv run pytest tests/unit",
+                "uv run cp a src/app/x.py", "find src -name '*.orig' -exec rm {} +", "find . -name '*.py' -exec grep -n x {} +"):
         assert bash(cmd, "implementer", HUMAN) == "allow", cmd
 
 

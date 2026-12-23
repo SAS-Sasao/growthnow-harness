@@ -3,6 +3,7 @@
 コマンドを引用符と区切りで分け、cd・git -C・直前の git switch を追って、git push と merge の行き先を今の枝まで解く。
 読み切れない形（変数の展開・今の枝が分からない）は止める側に倒す。"""
 import fnmatch
+import itertools
 import json
 import pathlib
 import re
@@ -16,9 +17,15 @@ SIGNALS = (".claude/state/lead/active", ".claude/state/lead/stop")   # 人がい
 REMOVERS = ("rm", "mv", "unlink", "truncate", "shred")
 PYTEST_VALUE = ("-k", "-m", "-W", "-n", "-r", "--maxfail", "--tb", "--durations", "--junitxml")
 PYTEST_DENIED = ("-p", "-c", "-o", "--rootdir", "--confcutdir", "--override-ini", "--pyargs")   # 回る中身を変える
-UV_VALUE = ("--with", "--with-editable", "--with-requirements", "--python", "-p", "--extra", "--group", "--env-file",
-            "--directory", "--project", "--package", "--index", "--python-preference", "--color")
-UV_DENIED = ("--env-file", "--directory", "--project", "--with")   # 走る中身や場所を変える uv run の指定
+UV_VALUE = ("--with", "-w", "--with-editable", "--with-requirements", "--python", "-p", "--python-platform", "--python-preference",
+            "--extra", "--no-extra", "--group", "--no-group", "--only-group", "--package", "--env-file", "--directory", "--project",
+            "--config-file", "--config-setting", "-C", "--config-settings-package", "--cache-dir", "--color", "--link-mode",
+            "--index", "--default-index", "--index-url", "-i", "--extra-index-url", "--find-links", "-f", "--index-strategy",
+            "--keyring-provider", "--allow-insecure-host", "--upgrade-package", "-P", "--upgrade-group", "--reinstall-package",
+            "--refresh-package", "--resolution", "--prerelease", "--fork-strategy", "--exclude-newer", "--exclude-newer-package",
+            "--no-editable-package", "--no-sources-package", "--no-build-isolation-package", "--no-build-package",
+            "--no-binary-package")
+UV_DENIED = ("--env-file", "--directory", "--project", "--with", "-w")   # 走る中身や場所を変える uv run の指定
 CODE_ENV = ("PYTHON", "PYTEST", "UV_", "VIRTUAL_ENV=")                                 # 走る中身を変える環境の指定の頭
 GH_COMMANDS = ("pr", "issue", "run", "workflow", "repo", "api", "release", "label", "search", "status", "auth", "secret",
                "variable", "cache", "ruleset", "browse", "help", "version")   # これ以外は別名・拡張として止める
@@ -46,7 +53,17 @@ PREFIXES = {
     "strace": ("abeoEpPsSuXI", ("--output",), 0),
     "ltrace": ("aeolnpsuwF", ("--output",), 0),
     "watch": ("nq", ("--interval", "--equexit"), 0),
+    "parallel": ("aIjnPS", ("--arg-file", "--jobs", "--max-args", "--sshlogin"), 0),
+    "busybox": ("", (), 0), "linux32": ("", (), 0), "linux64": ("", (), 0),
+    "setarch": ("", (), 1),                                                              # 位置の引数は arch
+    "chroot": ("", (), 1),                                                               # 位置の引数は新しい根
+    "unshare": ("RSGw", ("--root", "--wd", "--setuid", "--setgid", "--map-user", "--map-group"), 0),
+    "prlimit": ("po", ("--pid", "--output"), 0),
+    "numactl": ("CimNpPw", ("--physcpubind", "--interleave", "--membind", "--cpunodebind", "--preferred"), 0),
+    "runuser": ("gGsuw", ("--group", "--supp-group", "--shell", "--user", "--whitelist-environment"), 0),
 }
+SHELL_STRING = ("su", "runuser", "script")     # -c の文字列をシェルで走らせる
+FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")
 KEYWORDS = ("then", "do", "else", "elif", "if", "while", "until", "coproc", "{", "!")   # 後ろにコマンドが来る語
 # 前置きの指定のうち、働く場所を変えるもの（@cd=）と、ファイルに書くもの（@out=）。印は環境の指定の並びに混ぜて返す
 PREFIX_CHDIR = {"env": ("-C", "--chdir"), "sudo": ("-D", "--chdir")}
@@ -75,9 +92,13 @@ def strip_comments(text: str) -> str:
     return "".join(out)
 
 
+FIND_GROUP = re.compile(r"""(?<=\s)(\\[()]|'[()]'|"[()]")(?=\s|$)""")
+
+
 def segments(cmd: str) -> list[list[str]]:
     """区切り（; && || | 括弧・改行）で分けた語の並び。行き先の指定（> < と、その先）は除く。"""
     text = strip_comments(cmd).replace("\\\n", " ").replace("\n", " ; ")
+    text = FIND_GROUP.sub(" ", text)                       # find の \( … \) は区切りではない（後ろの -exec が切れる）
     try:
         lex = shlex.shlex(text, posix=True, punctuation_chars=True)
         lex.whitespace_split, lex.commenters = True, ""
@@ -99,6 +120,19 @@ def segments(cmd: str) -> list[list[str]]:
             cur.append(t)
     out.append(cur)
     return [s for s in out if s]
+
+
+def shell_string(args: list[str]) -> str | None:
+    """su・runuser・script の -c（--command）に渡した文字列。無ければ None。"""
+    for i, a in enumerate(args):
+        if a == "--":
+            break
+        option, eq, value = a.partition("=")
+        if eq and option == "--command":
+            return value
+        if (a == "--command" or re.fullmatch(r"-[A-Za-z]*c", a)) and i + 1 < len(args):
+            return args[i + 1]
+    return None
 
 
 def split_words(text: str) -> list[str]:
@@ -150,11 +184,15 @@ def unwrap(words: list[str]) -> tuple[list[str], list[str]]:
             w.pop(0)
         elif name == "command" and any(re.fullmatch(r"-p*[vV]p*", a) for a in w[1:2]):
             break                                   # command -v は在りかを出すだけで走らせない
+        elif name in SHELL_STRING and (text := shell_string(w[1:])) is not None:
+            w = ["sh", "-c", text]
         elif name in PREFIXES:
             w = strip_prefix(name, w[1:], env)
             if name == "flock" and w[:1] == ["-c"]:
                 w = ["sh", "-c", *w[1:2]]
-            elif name == "watch" and len(w) == 1 and " " in w[0]:
+            elif name == "parallel":
+                w = list(itertools.takewhile(lambda x: not x.startswith(":::"), w))
+            if name in ("watch", "parallel") and len(w) == 1 and " " in w[0]:
                 w = ["sh", "-c", w[0]]
         elif name == "eval" and w[1:]:
             w = ["sh", "-c", " ".join(w[1:])]
@@ -171,8 +209,52 @@ def moved(env: list[str], where: pathlib.Path | None) -> pathlib.Path | None:
     return where
 
 
+def uv_inner(words: list[str]) -> tuple[list[str], list[str]]:
+    """uv run の後ろで走らせる (環境の指定, 語)。前置きと同じに見る。uv run でなければ空。"""
+    if words[0].rpartition("/")[2] != "uv":
+        return [], []
+    _, sub, inner = uv_command(words)
+    if sub != "run" or not inner:
+        return [], []
+    env, w = unwrap(inner)
+    to = option_values(words[1:len(words) - len(inner)], "--directory")
+    return ["@cd=" + v for v in to] + env, w
+
+
+def found_commands(words: list[str]):
+    """find の -exec などで走らせる語の並び。{} は探し始める場所を付けた形（src/{}）にする。"""
+    rest = words[1:] if words[0] not in FIND_RUNS else []
+    while rest and re.fullmatch(r"-[HLPD]|-O\d?", rest[0]):
+        rest = rest[2 if rest[0] == "-D" else 1:]
+    starts = list(itertools.takewhile(lambda x: not x.startswith(("-", "!")), rest)) or ["."]
+    for i, a in enumerate(words):
+        if a in FIND_RUNS:
+            found = list(itertools.takewhile(lambda x: x not in (";", "+", *FIND_RUNS), words[i + 1:]))
+            for start in starts:
+                yield [x.replace("{}", start.rstrip("/") + "/{}") for x in found]
+
+
+def inside(env: list[str], words: list[str], depth: int) -> list[tuple[list[str], list[str]]]:
+    """1 つのコマンドと、その中で走らせるもの（uv run の後ろ・bash -c の中身・find -exec の先）。"""
+    out, head = [(env, words)], words[0].rpartition("/")[2]
+    if head == "uv":
+        more, inner = uv_inner(words)
+        if inner:
+            out += inside(env + more, inner, depth)
+    elif head == "find" or words[0] in FIND_RUNS:
+        for found in found_commands(words):
+            more, inner = unwrap(found)
+            if inner:
+                out += inside(env + more, inner, depth)
+    elif head in SHELLS and depth < 2:
+        for i, t in enumerate(words[1:-1], 1):
+            if re.fullmatch(r"-\w*c", t):
+                out += expand(words[i + 1], depth + 1, tuple(env))
+    return out
+
+
 def expand(cmd: str, depth: int = 0, inherited: tuple = ()) -> list[tuple[list[str], list[str]]]:
-    """区切りごとの (効いている環境の指定, 語)。export した分は後の区切りにも効く。bash -c "…" の中身も続けて足す。"""
+    """区切りごとの (効いている環境の指定, 語)。export した分は後の区切りにも効く。中で走らせるものも続けて足す（inside）。"""
     out, exported = [], list(inherited)
     for part in segments(cmd):
         env, words = unwrap(part)
@@ -182,12 +264,7 @@ def expand(cmd: str, depth: int = 0, inherited: tuple = ()) -> list[tuple[list[s
         if words[0] == "export":
             exported += [w for w in words[1:] if "=" in w]
             continue
-        env = exported + env
-        out.append((env, words))
-        if words[0].rpartition("/")[2] in SHELLS and depth < 2:
-            for i, t in enumerate(words[1:-1], 1):
-                if re.fullmatch(r"-\w*c", t):
-                    out += expand(words[i + 1], depth + 1, tuple(env))
+        out += inside(exported + env, words, depth)
     return out
 
 
@@ -195,6 +272,9 @@ def path_reason(cmd: str, depth: int = 0) -> str | None:
     """PATH を差し替えるとき、その理由（書ける場所に置いた偽の git・uv を先に見つけさせられる）。"""
     for part in segments(cmd):
         env, words = unwrap(part)
+        while words and uv_inner(words)[1]:          # uv run env PATH=… の形
+            more, words = uv_inner(words)
+            env += more
         if words and words[0] in ("export", "declare", "typeset", "readonly", "local"):
             env += words[1:]
         if any(re.match(r"PATH\+?=", e) for e in env):
@@ -413,7 +493,13 @@ def uv_command(words: list[str]) -> tuple[list[str], str | None, list[str]]:
         a = rest.pop(0)
         if a.startswith("-") and a != "-":
             opts.append(a)
-            if a in UV_VALUE and rest:
+            if re.fullmatch(r"-[A-Za-z]{2,}", a):               # まとめた短い指定（-qw x）。値を取る字で切る
+                at = next((i for i, c in enumerate(a[1:], 1) if "-" + c in UV_VALUE), 0)
+                if at:
+                    opts.append("-" + a[at])
+                    if at == len(a) - 1 and rest:
+                        rest.pop(0)
+            elif a in UV_VALUE and rest:
                 rest.pop(0)
         elif sub is None:
             sub = a

@@ -111,7 +111,9 @@
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
      E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
   Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
-     Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）
+     Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
+     Y5 流れの書き方（{…}・[…]）で、引用符の無い値がカンマで切れている（{text: 1,000 件} は「1」になる。エラー。
+     project.yaml・docs/・specs/ の YAML の全部）
   I  インフラ（tools/infra_docs.py。オーナー指示 2026-12-20）: I1 インフラ方針書（要件の infra-policy.yaml）が無い・記載事項
      （templates/checklists/infra-policy.yaml）の空き・セキュリティの観点（認証・権限・暗号・ネットワーク・ログ）の欠け・環境の欄の欠け
      （警告）、方針の行に項目・方針が無い・知らないデプロイのモード・無い環境を指す（エラー）/
@@ -371,6 +373,103 @@ class Repo:
 
     def d(self, name):
         return self.design.get(name, {})
+
+
+# ---------------------------------------------------------------- Y5 流れの書き方で切れた値
+FLOW_GLOBS = ("project.yaml", "docs/**/*.yaml", "docs/**/*.yml", "specs/**/*.yaml", "specs/**/*.yml")
+PAIRS = (("（", "）"), ("(", ")"), ("「", "」"), ("『", "』"), ("【", "】"))
+
+
+def _flow_collections(text: str):
+    """流れの書き方（{…}・[…]）の (並びか, 直下の要素) を返す。引用符の無い値は plain。"""
+    stack: list[dict] = []
+    for ev in yaml.parse(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)):   # libyaml があれば 10 倍速い
+        if isinstance(ev, yaml.CollectionStartEvent):
+            node = {"flow": bool(ev.flow_style), "seq": isinstance(ev, yaml.SequenceStartEvent), "kids": [],
+                    "start": ev.start_mark, "value": None, "plain": False}
+            if stack:
+                stack[-1]["kids"].append(node)
+            stack.append(node)
+        elif isinstance(ev, yaml.CollectionEndEvent):
+            node = stack.pop()
+            node["end"] = ev.end_mark
+            if node["flow"]:
+                yield node["seq"], node["kids"]
+        elif isinstance(ev, yaml.NodeEvent) and stack:
+            stack[-1]["kids"].append({"value": getattr(ev, "value", None), "start": ev.start_mark, "end": ev.end_mark,
+                                      "plain": isinstance(ev, yaml.ScalarEvent) and not ev.style})   # libyaml の plain は style が空文字
+
+
+def _cut_here(text: str, seq: bool, kids: list, i: int) -> bool:
+    """kids[i] が、直前の引用符の無い値をカンマで切った残りか。"""
+    a, b = kids[i - 1], kids[i]
+    gap = text[a["end"].index:b["start"].index]
+    if "," not in gap or not b["plain"]:
+        return False
+    if not seq and i % 2:   # キーと値の間はカンマで区切られない
+        return False
+    # 1 「:」の無いキー（値の無い項目）が出来た
+    if not seq and ":" not in text[b["end"].index:kids[i + 1]["start"].index] and kids[i + 1]["value"] == "":
+        return True
+    if not a["plain"]:
+        return False
+    # 2 桁区切り（1,000）。数字だけの並び（[1,200]）は拾わない
+    if (gap == "," and a["value"][-1:].isdigit() and re.match(r"\d{3}(?!\d)", b["value"])
+            and (not b["value"].isdigit() or b["value"].startswith("0"))):
+        return True
+    # 3 開いた括弧がカンマの後で閉じる
+    for o, c in PAIRS:
+        if a["value"].count(o) > a["value"].count(c) and any(
+                k["plain"] and k["value"].count(c) > k["value"].count(o) for k in kids[i:]):
+            return True
+    # 4 「。」を含む長い文がキーになった
+    return not seq and "。" in b["value"]
+
+
+def flow_cuts(text: str) -> list[tuple[int, str, str, str]]:
+    """流れの書き方で、引用符の無い値がカンマで切れた所。(行, キー, 切れた後の値, 元の値の全体)。読めない YAML は空（Y1）。"""
+    if "{" not in text and "[" not in text:
+        return []
+    out = []
+    try:
+        for seq, kids in _flow_collections(text):
+            step = 1 if seq else 2
+            head = last = None   # 切れた値の始まりの位置と、残りの終わりの位置（カンマが 2 つ以上でも 1 件にする）
+            for i in range(step, len(kids), step):
+                if _cut_here(text, seq, kids, i):
+                    if head is None:
+                        head = i - 1
+                    last = i if seq else i + 1
+                elif head is not None:
+                    out.append(_cut(text, seq, kids, head, last))
+                    head = None
+            if head is not None:
+                out.append(_cut(text, seq, kids, head, last))
+    except yaml.YAMLError:
+        return []
+    return sorted(out)
+
+
+def _cut(text: str, seq: bool, kids: list, head: int, last: int) -> tuple[int, str, str, str]:
+    a = kids[head]
+    key = "" if seq or not head % 2 else str(kids[head - 1]["value"] or "")
+    end = kids[last]["end"].index
+    if end <= kids[last - 1]["end"].index:   # 値の無いキー: 空の値の位置は次の区切りを指す
+        end = kids[last - 1]["end"].index
+    whole = " ".join(text[a["start"].index:end].split())
+    return a["start"].line + 1, key, str(a["value"] or ""), whole
+
+
+def check_flow_cuts(repo: "Repo", rep: Report):
+    """Y5（エラー）: 原本の YAML の流れの書き方で、引用符の無い値がカンマで切れている。"""
+    for p in sorted({p for g in FLOW_GLOBS for p in repo.root.glob(g)}):
+        for line, key, head, whole in flow_cuts(p.read_text(encoding="utf-8-sig", errors="replace")):
+            q = "'" if '"' in whole else '"'
+            fixed = f"{key}: {q}{whole}{q}" if key else f"{q}{whole}{q}"
+            name = f"{key} の値" if key else "値"
+            rep.err("Y5", p.relative_to(repo.root).as_posix(),
+                    f"{line} 行: 引用符の無い値がカンマで切れている。{name}が「{head}」で切れ、残りは別の項目になっている。"
+                    f"値の全体を引用符で包む（{fixed}）".replace("|", "｜"))
 
 
 # ---------------------------------------------------------------- 検査
@@ -1833,6 +1932,7 @@ def check_subsystems(repo: "Repo", rep: Report):
 def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None) -> Report:
     rep = Report()
     repo = Repo(root, rep)
+    check_flow_cuts(repo, rep)
     check_refs(repo, rep)
     check_requirements(repo, rep)
     check_inquiry_candidates(repo, rep)

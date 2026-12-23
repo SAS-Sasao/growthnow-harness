@@ -2,6 +2,7 @@
 import pathlib
 import textwrap
 
+import pytest
 import spec_check
 import yaml
 
@@ -588,3 +589,63 @@ def test_データ移行が無なのに移行計画にデータがある_理由�
     got = case_check(tmp_path / "plan", none, files)
     assert [(i["code"], i["priority"]) for i in got] == [("Q3", "高")] and "MP-01" in got[0]["msg"]
     assert case_check(tmp_path / "yes", "project_type: standard\n", files) == []
+
+
+# ---------------------------------------------------------------- Y5 流れの書き方でカンマに切られた値
+SCREEN = "specs/design/main/screens/SC-01.yaml"
+
+
+def y5(tmp_path, body: str, rel: str = SCREEN):
+    root = make(tmp_path, {**OK_REQ, rel: body})
+    return [i for i in spec_check.run(root, None, False).items if i["code"] == "Y5"]
+
+
+@pytest.mark.parametrize("line,key,head,whole", [
+    ("- {id: MSG-01, text: 1,000 件を超えました}", "text", "1", "1,000 件を超えました"),
+    ("- {when: 数量の欄を離れた・1〜9,999 の外, id: MSG-02}", "when", "数量の欄を離れた・1〜9", "数量の欄を離れた・1〜9,999 の外"),
+    ("- {type: decimal(12,0)}", "type", "decimal(12", "decimal(12,0)"),
+    ("- {text: 在庫が足りません（引当, 取消）}", "text", "在庫が足りません（引当", "在庫が足りません（引当, 取消）"),
+    ("- {text: 在庫（引当, 理由: 欠品）}", "text", "在庫（引当", "在庫（引当, 理由: 欠品）"),
+    ("- {text: 保存しました, 続きは一覧で。例: 受注}", "text", "保存しました", "保存しました, 続きは一覧で。例: 受注"),
+    ("- {text: 合計は 1,000,000 円まで}", "text", "合計は 1", "合計は 1,000,000 円まで"),
+    ("- {text: Saved, please reload}", "text", "Saved", "Saved, please reload"),
+])
+def test_流れの書き方でカンマに切られた値は_Y5(tmp_path, line, key, head, whole):
+    found = y5(tmp_path, f"messages:\n  {line}\n")
+    assert [i["level"] for i in found] == ["error"]   # 1 つの値は 1 件（カンマが 2 つでも）
+    assert found[0]["where"] == SCREEN
+    msg = found[0]["msg"]
+    assert msg.startswith("2 行:") and f"{key} の値が「{head}」で切れ" in msg and f'{key}: "{whole}"' in msg
+
+
+@pytest.mark.parametrize("line", [
+    "- [明細は 1,000 件まで]",
+    "- [在庫（引当, 取消）, 出荷]",
+])
+def test_流れの並びで切れた値も_Y5(tmp_path, line):
+    found = y5(tmp_path, f"notes:\n  {line}\n")
+    assert len(found) == 1 and '"' in found[0]["msg"]
+
+
+def test_流れの書き方の正しい書き方は_Y5_にしない(tmp_path):
+    body = """
+    a:
+      - {text: "1,000 件を超えました", when: '在庫（引当, 取消）', id: MSG-01}
+      - {inputs: [受注, 出荷], sizes: [1,200,300], range: [0,100], ratio: {min: 1, max: 1000}}
+      - {empty: , other: null, k: x,}
+      - {time: 09:00, url: "https://example.invalid/?a=1,000"}
+      - {rows: [{no: 1, qty: 100}, {no: 2, qty: 200}], name: {{PROJECT}}}
+      - {id: MSG-02,   # 注, 1,000
+         text: 条件を絞る}
+    b:
+      text: 条件に合う受注が 1,000 件を超えました, 条件を絞ってください
+      note: |
+        {text: 1,000 件}
+    """.replace(", name: {{PROJECT}}", "")
+    assert y5(tmp_path, body) == []
+
+
+@pytest.mark.parametrize("rel", ["specs/unit/main/FN-001.yaml", "docs/02-design/03-interfaces/interfaces.yaml",
+                                 "specs/design/main/openapi.yaml", "docs/00-project/lead-policy.yaml"])
+def test_Y5_は原本の置き場所のどこでも見る(tmp_path, rel):
+    assert [i["where"] for i in y5(tmp_path, "x:\n  - {text: 1,000 件}\n", rel)] == [rel]

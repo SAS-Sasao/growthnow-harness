@@ -229,6 +229,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は <code class="nw">payload</code> のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る</li>
 <li><code class="nw">payload/tests</code> の環境に依るテストに目印（<code class="nw">needs_libreoffice</code>・<code class="nw">needs_chromium</code>・<code class="nw">needs_office</code>・<code class="nw">needs_trial</code>）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの <code class="nw">growthnow-trial-app</code> に変えた</li>
+<li>原本の YAML で、流れの書き方（<code class="nw">{…}</code>・<code class="nw">[…]</code>）の引用符の無い値がカンマで切れる誤りを <code class="nw">spec_check</code> の Y5（エラー。フェーズゲートでも止まる）にした。<code class="nw">{text: 1,000 件を超えました}</code> は「1」、<code class="nw">{type: decimal(12,0)}</code> は「decimal(12」と読まれ、今までは通っていた。<code class="nw">project.yaml</code>・<code class="nw">docs/</code>・<code class="nw">specs/</code> の YAML を見て、行・切れた後の値・引用符で包んだ形を出す。案件で同期すると、原本に同じ誤りがあれば直すまで <code class="nw">spec_check</code> が落ちる。YAML の形の見本（<code class="nw">design-docs</code> の <code class="nw">schemas.md</code>）にあった同じ誤りを直し、原本を書く担当と決まりに、引用符で包むことを 1 行足した</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">

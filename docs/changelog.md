@@ -8,6 +8,7 @@
 
 - 汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は `payload` のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る
 - `payload/tests` の環境に依るテストに目印（`needs_libreoffice`・`needs_chromium`・`needs_office`・`needs_trial`）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの `growthnow-trial-app` に変えた
+- 原本の YAML で、流れの書き方（`{…}`・`[…]`）の引用符の無い値がカンマで切れる誤りを `spec_check` の Y5（エラー。フェーズゲートでも止まる）にした。`{text: 1,000 件を超えました}` は「1」、`{type: decimal(12,0)}` は「decimal(12」と読まれ、今までは通っていた。`project.yaml`・`docs/`・`specs/` の YAML を見て、行・切れた後の値・引用符で包んだ形を出す。案件で同期すると、原本に同じ誤りがあれば直すまで `spec_check` が落ちる。YAML の形の見本（`design-docs` の `schemas.md`）にあった同じ誤りを直し、原本を書く担当と決まりに、引用符で包むことを 1 行足した
 
 ## 版の一覧
 

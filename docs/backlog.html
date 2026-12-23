@@ -1198,6 +1198,35 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h3 id="s-186-188-原本の-YAML-の読み違い-2026-12-24-Y5-を足したときに分かった">186〜188 原本の YAML の読み違い（2026-12-24。Y5 を足したときに分かった）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">186</td>
+<td data-label="確かめたこと"><div class="cw xl">Y5 は、切れた残りが値の無いキー・桁区切り・閉じ括弧・「。」を含むキーになる形を拾う。<code class="nw">{text: はい, ID: 3}</code> のように、残りが普通の「キー: 値」になる形は拾えない</div></td>
+<td data-label="未確認・案"><div class="cw">案: 原本の形ごとに知っているキーを持ち、知らないキーを出す（<code class="nw">schemas.md</code> から作る）。起きた件数は確かめていない</div></td>
+</tr>
+<tr>
+<td data-label="番号">187</td>
+<td data-label="確かめたこと"><div class="cw xl"><code class="nw">#</code> の後はコメントになり、ブロックの書き方でも値が黙って切れる（<code class="nw">text: 番号 #123</code> は「番号」）</div></td>
+<td data-label="未確認・案"><div class="cw">案: 引用符の無い値の直後のコメントで、<code class="nw">#</code> の後に空白の無いものを出す。原本に何件あるかは数えていない</div></td>
+</tr>
+<tr>
+<td data-label="番号">188</td>
+<td data-label="確かめたこと"><div class="cw xl"><code class="nw">spec_check</code> が試しの案件で 1 回 90 秒ほどかかる（作業の途中で担当が何度も回す）。プロファイルを取った 1 回では、時間の約 8 割が <code class="nw">yaml.safe_load</code>（999 回。同じファイルを何度も読む）だった</div></td>
+<td data-label="未確認・案"><div class="cw">libyaml（<code class="nw">CSafeLoader</code>）で読み、読んだ結果を使い回せば 10 分の 1 の見込み（未確認）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 </main>
 </div>
 <script>

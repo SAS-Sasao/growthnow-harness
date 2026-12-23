@@ -432,8 +432,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>環境の用意: <code class="nw">env-engineer</code>（Dockerfile・<code class="nw">compose.yaml</code>）。確定した技術スタックだけを読む（<a href="./harness-design.html">ハーネスの設計 7</a>）</li>
 <li>feature ごとのループ: テストを書く → 確定する → 実装する → レビュー。止まったときはラベル <code class="nw">loop:blocked</code> が付き、Issue に理由が書かれる</li>
-<li>テストの確定: 統括が <code class="nw">tools/test_lock.py lock</code> で feature ごとの一覧（<code>docs/00-project/runs/test-locks/</code>）に残し、Git に入れる。載ったファイルは担当が書き換えられない。仕様の改訂（新しい凍結の版で <code class="nw">specs/</code> が変わった）のときは統括が <code class="nw">unlock</code> してから直す。それ以外で期待値を直すのは人で、一覧を消してからテストを直す</li>
-<li>契約のテスト（<code class="nw">tests/unit/</code> の internal 以外と <code class="nw">tests/steps/</code>）は、飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code>（U4）が落ちる</li>
+<li>テストの確定: 統括が <code class="nw">tools/test_lock.py lock</code> で feature ごとの一覧（<code class="nw">docs/00-project/test-locks/</code>）に残し、Git に入れる。載ったファイルは担当が書き換えられない。仕様の改訂（新しい凍結の版で <code class="nw">specs/</code> が変わった）のときは統括が <code class="nw">unlock</code> してから直す。それ以外で期待値を直すのは人で、一覧を消してからテストを直す</li>
+<li>契約のテスト（<code class="nw">tests/unit/</code> の internal 以外と <code class="nw">tests/steps/</code>）は、飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code>（U4）が落ちる。一覧がある案件では、一覧に無い契約のテスト（U6）も落ちる。PR の CI は、main にあった一覧が消えていると落ちる</li>
 <li>デプロイ: <code class="nw">release-engineer</code> が <code class="nw">deploy/aws.sh</code> を書く（モード <code class="nw">aws</code>）</li>
 <li>PoC: <code class="nw">poc-builder</code></li>
 </ul>

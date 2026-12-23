@@ -1086,6 +1086,43 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>未確認: 実装チームを試しの案件で回した記録は無く、今の振る舞いは観測していない。pytest-bdd で対象のモジュールが無いときに失敗になるかエラーになるかは動かしていない。手間と費用は見積もっていない</li>
 </ul>
+<p><strong>期待値の守り（0.7.11）に残る穴</strong></p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>穴</th>
+<th>今どうなるか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw"><code class="nw">src/</code>・テスト・conftest のコードによる pytest の書き換え</div></td>
+<td><div class="cw xl">見るのは走り方の主な関数とテストの中身の差し替えだけ。同じプロセスで動くので、見張り（<code class="nw">contract_plugin.py</code>）そのもの・pytest-bdd の内側・ほかの関数の書き換えや、モジュールから関数そのものを消す形は止まらない</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">python -c</code>・<code class="nw">perl -pi</code> などでの書き換え</div></td>
+<td><div class="cw xl">hooks は通す。テストだけなら U5 が見つける。テストと一覧を両方書き換えると、PR の差分で見るしかない（CI の <code class="nw">check --base</code> は一覧が消えたことだけを見る）</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">src/</code> の下の <code class="nw">setup.py</code> に <code class="nw">pytest11</code> の entry point を書き、手元の <code class="nw">.venv</code> に入れる</div></td>
+<td><div class="cw xl">理屈だけで試していない。CI は新しい環境なので入らない</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">src/</code> が <code class="nw">pytest</code>・<code class="nw">_pytest</code> を読み込むことの検査</div></td>
+<td><div class="cw xl">無い（警告にする案）</div></td>
+</tr>
+<tr>
+<td><div class="cw">解除の範囲</div></td>
+<td><div class="cw xl"><code class="nw">specs/</code> のどこかが変われば、どの feature の一覧も解ける（その feature の仕様が変わったかで絞る案）</div></td>
+</tr>
+<tr>
+<td><div class="cw">走らせる時間</div></td>
+<td><div class="cw xl">一覧の数だけ pytest を起こす。全体の上限は 360 秒で、feature が増えた案件では測っていない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
 <div class="tbl stack">

@@ -58,16 +58,21 @@
 |---|---|
 | 実装者が `tests/unit/internal/conftest.py` を書けて、そこから全部のテストに skip を付けると、`pytest` は終了コード 0 で通った | 実装者は `conftest.py`・`pytest.ini`・`pytest.toml`・`tox.ini`・`setup.cfg`・`pyproject.toml` を、test-writer は `conftest.py` 以外の設定のファイルを書けない（`.claude/hooks/policy.json` の `test_config`） |
 | 契約のテスト（`tests/unit/` の internal 以外と `tests/steps/`）が飛ばされても、検査は通った | `spec_check.py --build` に U4 を足した。`tools/contract_tests.py` が契約のテストだけを走らせ、skip・xfail・xpass・除外・収集の失敗・失敗が 1 件でもあればエラーにする。`tests/unit/internal/` は読まない |
-| 確定の印 `.claude/state/tests-locked` は Git に入らない 1 個のファイルで、Actions の新しい checkout には無く、手元では次の feature の新しいテストまで止めた | `tools/test_lock.py` が feature ごとの一覧（`docs/00-project/runs/test-locks/{feature}.json`。ファイルと sha256・凍結の版）を書く。載ったファイルは test-writer が書けず、載っていない新しいテストは書ける。`spec_check.py --build` の U5 がファイルとの一致を、U6（警告）が一覧に無いテストを見る |
+| 確定の印 `.claude/state/tests-locked` は Git に入らない 1 個のファイルで、Actions の新しい checkout には無く、手元では次の feature の新しいテストまで止めた | `tools/test_lock.py` が feature ごとの一覧（`docs/00-project/test-locks/{feature}.json`。ファイルと sha256・凍結の版）を書く。載ったファイルは test-writer が書けず、載っていない新しいテストは書ける。`spec_check.py --build` の U5 がファイルとの一致を、U6 が一覧に無いテストを見る（一覧が 1 つでもある案件ではエラー、無い案件では警告） |
+| test-writer がひな形の `tests/conftest.py` を 2 行書き換えるだけで、確定したテストが全部空振りになった。次の feature で新しく置いた `conftest.py`・テストのファイルからも同じことができた | 契約のテストに効く `conftest.py`・`__init__.py`（上の階層の分も）を一覧に入れた。上の階層の分は担当が書けず、確定したテストに効くものは後から足せない（hooks が止め、道具も確定しない。U5 がエラー）。契約のテストは feature の一覧ごとに別のプロセスで走らせる |
+| `src/` のモジュールが import のときに pytest の走り方を書き換えると、落ちるテストが通った。シナリオの一部だけを集めないこともできた | `contract_plugin.py` が、走り方の主な関数の差し替えと、モジュールにあるのに集められていないテストの関数を見る（U4）。作業の木の pyc は読まない |
+| 確定の一覧を消した PR は、CI が U6 の警告だけで通った | 案件の CI が `tools/test_lock.py check --base` で、main にあった一覧が消えていないかを見る |
 
 | 項目 | 内容 |
 |---|---|
 | 除外の見つけ方 | junitxml には除外や集めた後に外した分が出ないため、pytest の plugin（`tools/contract_plugin.py`）で集めた時点から追い、ファイルに書いてあるテストの関数が集められていないかも見る |
+| 一覧の置き場 | `docs/00-project/runs/` は案件リードが記録の枝にだけ送るので、その外に置く。作業の枝にテストと一緒に入る |
 | 確定と解除 | 統括だけが打つ（担当の Subagent は hooks が止める）。解除は、確定した版より後の凍結の版で `specs/` が変わったときだけできる。それ以外で期待値を直すのは人で、一覧を消してから直す |
 | 一覧を書く所 | 一覧のファイルは道具だけが書く（担当・ループの統括・案件リードは直接書けない） |
 | Stop の検査 | 実装のループでは、確定していない契約のテストがあると終わらせない。時間切れも「通った」にしない。時間の上限を 600 秒から 900 秒にした |
 | 速さ | `spec_check.py --build` は契約のテストを走らせる分だけ時間がかかる。案件の CI では `pytest -q` と合わせて 2 回走る |
-| 既存の案件 | 同期の後、今ある契約のテストは一覧に無い。期待値が決まっているものは `uv run python tools/test_lock.py lock --feature <名前>` で確定する（同期の案内に出る。U6 の警告）。前の印 `.claude/state/tests-locked` は使わない（残っていても効かない） |
+| 既存の案件 | 同期の後、今ある契約のテストは一覧に無い。期待値が決まっているものは `uv run python tools/test_lock.py lock --feature <名前>` で確定する（同期の案内に出る。U6 の警告）。前の印 `.claude/state/tests-locked` は使わない（残っていても効かない）。`tests/conftest.py` は最初に確定した feature の一覧に入る（同期が汎用版の分を直したときは指紋も直す） |
+| 残る穴 | 同じプロセスで動くコードによる書き換えは全部は拾えない、`python -c` でテストと一覧を両方書き換えると PR の差分で見るしかない、など（[後でやること](./backlog.md) の 171） |
 
 ## 0.7.6 の詳細
 

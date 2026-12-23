@@ -2,6 +2,7 @@
 import re
 from pathlib import Path
 
+import pytest
 import yaml
 
 import deliverable_paths as DP
@@ -10,6 +11,12 @@ import pj_manage as pm
 
 ROOT = Path(__file__).resolve().parents[2]
 PLAN = {"meta": {"title": "PJ 計画"}, "management": {"documents": {"place": {"name": "SharePoint"}}}}
+
+
+@pytest.fixture(autouse=True)
+def _default_catalog(monkeypatch):
+    """render・render_slides は案件の目録を pj_manage.CATALOG に残す。同じプロセスで先に走ったテストの目録を引き継がない。"""
+    monkeypatch.setattr(pm, "CATALOG", None)
 
 
 def _catalog():

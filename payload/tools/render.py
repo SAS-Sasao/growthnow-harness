@@ -2534,7 +2534,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     internal_files: list[str] = []   # 社内用のファイル（一覧には出さないが、古い生成物として消さない）
     srcs = {rel: INQ.client_view(v) if rel.endswith("inquiries.yaml") else v for rel, v in srcs.items()}   # 客先向けの成果物に内部の行を出さない
     parts, no_meta = assign(catalog, srcs)
-    pj_manage.CATALOG = catalog.get("documents") or []   # PJ 計画書の文書管理のフォルダ構成（分ける前の目録）
+    pj_manage.CATALOG = catalog.get("documents") or None   # PJ 計画書の文書管理のフォルダ構成（分ける前の目録）
     catalog, parts, views = SUBSYS.expand(catalog, parts, srcs)   # サブシステムごとに分ける（定義が無ければ 1 冊のまま）
     SPLIT.clear()
     if views:

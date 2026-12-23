@@ -25,7 +25,7 @@ ROWS = 500
 COLS = [   # (キー, 見出し, 幅, 種類)
     ("did", "成果物 ID", 12, "list:review_doc"),
     ("round", "回", 5, "int"),
-    ("rtype", "レビューの種類", 9, "list:review_type"),
+    ("rtype", "レビューの種類", 12, "list:review_type"),
     ("person", "人", 16, "person"),
     ("role", "役割", 9, "auto"),
     ("work", "作業", 11, "list:review_work"),

@@ -235,7 +235,7 @@ def _completion_sheet(ws, data: dict) -> None:
 def _quality_sheet(ws, data: dict) -> None:
     from openpyxl.utils import get_column_letter
     cols = [("成果物", 24, "text"), ("成果物 ID", 10, "text"), ("規模", 6, "int"), ("単位", 5, "center"), ("レビュー（時間）", 10, "hours"),
-            ("指摘の密度", 8, "ratio"), ("レビューの密度", 9, "ratio"), ("指摘効率", 9, "ratio"), ("内部で取れた割合", 9, "percent"),
+            ("指摘の密度", 8, "ratio"), ("レビューの密度", 11, "ratio"), ("指摘効率", 9, "ratio"), ("内部で取れた割合", 9, "percent"),
             ("原因の偏り", 18, "text"), ("回答の超過", 18, "text"), ("打つ手", 30, "text")]
     _title(ws, 1, "品質の指標（社内だけ）", "指摘の密度は直した指摘のうち起因が開発側の件数 ÷ 規模、レビューの密度はレビューの時間 ÷ 規模、"
            "指摘効率は指摘の件数 ÷ レビューの時間（件/時間）。基準値は PJ 計画書の品質管理で決め、決めていない値は下の表に「仮」と出す。",
@@ -272,7 +272,7 @@ def _quality_sheet(ws, data: dict) -> None:
 
 def _rounds_sheet(ws, data: dict) -> None:
     cols = [("成果物", 24, "text"), ("成果物 ID", 10, "text"), ("回", 5, "int"), ("種類", 7, "center"), ("対象の版", 9, "text"),
-            ("実施日", 11, "date"), ("レビューした人数", 10, "int"), ("レビュー（時間）", 17, "hours"), ("対応（時間）", 14, "hours"),
+            ("実施日", 11, "date"), ("レビューした人数", 14, "int"), ("レビュー（時間）", 17, "hours"), ("対応（時間）", 14, "hours"),
             ("指摘の件数", 10, "int"), ("直した件数", 10, "int")]
     _title(ws, 1, "回と工数（社内だけ）", "社内の工数の記録と、取り込んだ台帳のレビューの記録・指摘の表を、成果物と回ごとに数えた。",
            [w for _, w, _ in cols])

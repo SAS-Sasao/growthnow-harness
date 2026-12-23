@@ -70,6 +70,10 @@ PREFIXES = {
 }
 # -c の文字列をシェルで走らせる道具: 値を取る短い指定の字（-c 以外）
 SHELL_STRING = {"su": "gGsw", "runuser": "gGsuw", "script": "BEIOTmo"}
+# bash が - 1 本でも受ける長い指定（1 字ずつの指定と読み違えない）
+BASH_LONG = ("debug", "debugger", "dump-po-strings", "dump-strings", "help", "init-file", "login", "noediting", "noprofile", "norc",
+             "posix", "pretty-print", "rcfile", "restricted", "verbose", "version")
+STDIN_PATH = re.compile(r"/dev/stdin|/dev/fd/0|/proc/[^/]+/fd/0")
 # 値を取らない長い指定のうち、値を取る指定の省略形にも見えるもの
 FLAGS = ("--summary", "--tag")
 FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")
@@ -134,9 +138,12 @@ def segments(cmd: str) -> list[list[str]]:
 def shell_string(name: str, args: list[str]) -> str | None:
     """su・runuser・script の -c（--command・--session-command。省略形とくっつけた形も）に渡した文字列。無ければ None。"""
     i = 0
-    while i < len(args) and args[i] != "--":
+    while i < len(args):
         a = args[i]
-        if a.startswith("--"):
+        if a == "--":       # su root -- -c 文 は指定がシェルに渡る。-- の後ろがコマンド（runuser -u root -- sed -c）なら読まない
+            if name == "script" or not next(iter(args[i + 1:]), "").startswith("-"):
+                break
+        elif a.startswith("--"):
             key, eq, value = a.partition("=")
             if len(key) > 3 and ("--command".startswith(key) or "--session-command".startswith(key)):
                 return value if eq else next(iter(args[i + 1:]), None)
@@ -157,6 +164,8 @@ def shell_args(words: list[str]) -> tuple[str | None, bool]:
     rest, i, given, stdin = words[1:], 0, False, False
     while i < len(rest):
         a = rest[i]
+        if a[:1] == "-" and a[1:] in BASH_LONG:
+            a = "-" + a
         if a in ("--", "-"):
             i += 1
             break
@@ -167,12 +176,15 @@ def shell_args(words: list[str]) -> tuple[str | None, bool]:
         elif len(a) > 1 and a[0] in "-+":
             given = given or (a[0] == "-" and "c" in a)
             stdin = stdin or (a[0] == "-" and "s" in a)
-            i += 2 if a[-1] in "oO" else 1
+            i += 1
+            for _ in range(a.count("o") + a.count("O")):     # -oc pipefail のまとめ書き。値は字の数だけ後ろに並ぶ
+                if i < len(rest) and not rest[i].startswith(("-", "+")):
+                    i += 1
         else:
             break
     if given:
         return rest[i] if i < len(rest) else "", False
-    return None, stdin or i >= len(rest) or rest[i] in ("/dev/stdin", "/proc/self/fd/0")
+    return None, stdin or i >= len(rest) or bool(STDIN_PATH.fullmatch(rest[i]))
 
 
 def split_words(text: str) -> list[str]:
@@ -226,6 +238,8 @@ def unwrap(words: list[str]) -> tuple[list[str], list[str]]:
             break                                   # command -v は在りかを出すだけで走らせない
         elif name in SHELL_STRING and (text := shell_string(name, w[1:])) is not None:
             w = ["sh", "-c", "--", text]
+        elif name == "setarch" and w[1:2] and w[1].startswith("-"):     # arch を省いた形
+            w = strip_prefix("linux64", w[1:], env)
         elif name in PREFIXES:
             w = strip_prefix(name, w[1:], env)
             if name == "setarch":                   # arch の後ろにも指定が並ぶ

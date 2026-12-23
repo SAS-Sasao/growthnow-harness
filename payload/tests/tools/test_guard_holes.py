@@ -197,6 +197,11 @@ def test_コメントの中の文は実行に数えない(cmd):
     "setarch x86_64 -R cp a .claude/settings.json", "env -a name cp a .claude/settings.json", "ionice -P 1 cp a .claude/settings.json",
     "sed --in-place s/a/b/ .claude/settings.json", "sed -Ei s/a/b/ .claude/settings.json", "sed -i -e s/a/b/ .claude/settings.json",
     "cp docs/00-project/x/lead-policy.yaml docs/00-project/",
+    "bash -oc pipefail 'cp a .claude/settings.json'", "bash -ooc errexit pipefail 'cp a .claude/settings.json'",
+    "bash -Oc extglob 'cp a .claude/settings.json'", "bash -posix -c 'cp a .claude/settings.json'",
+    "bash -rcfile /dev/null -c 'cp a .claude/settings.json'", "zsh -onomatch -c 'cp a .claude/settings.json'",
+    "setarch -R cp a .claude/settings.json", "su root -- -c 'cp a .claude/settings.json'",
+    "runuser -u root -- sed -i -c s/a/b/ .claude/settings.json",
 ])
 def test_指摘のすり抜けは人がいない間は止める(cmd):
     assert bash(cmd) == "deny", cmd
@@ -208,7 +213,7 @@ def test_指摘のすり抜けは人がいない間は止める(cmd):
     "bash -c \"sh -c \\\"eval 'git status'\\\"\"",
     "echo 'cp a .claude/settings.json' | bash", "bash <<< 'cp a .claude/settings.json'", "bash < x.sh", "bash -s -- a <<< x",
     "echo x | sh -", "bash /dev/stdin <<< x", "X='cp a b'; bash -c \"$X\"", "eval \"$X\"", "xargs -I{} bash -c {}", "xargs -0 sh -c",
-    "uv run nice bash -c \"$X\"",
+    "uv run nice bash -c \"$X\"", "bash /dev/fd/0 < x.sh", "bash /proc/self/fd/0 < x.sh",
 ])
 def test_読み切れない形は人がいない間は止める(cmd):
     assert bash(cmd) == "deny", cmd
@@ -218,6 +223,7 @@ def test_読み切れない形は人がいない間は止める(cmd):
     "bash -c -- 'git status'", "bash -c \"sh -c 'git status'\"", "bash -c 'for f in a b; do echo $f; done'",
     "bash -c 'echo $(date)'", "bash --version", "sh --help", "script -qc 'git status' /dev/null", "strace -O 1 git status",
     "strace --trace all git status", "setarch x86_64 -R git status", "sed -i s/a/b/ .claude/state/tmp/x",
+    "bash -oc pipefail 'git status'", "bash -posix -c 'git status'", "setarch -R git status",
     "cp a .claude/state/tmp/", "mv .claude/state/tmp/a .claude/state/tmp", "find .claude/state/tmp -name x -exec mv {} .claude/state/tmp/ \\;",
 ])
 def test_読み切れる形は今までどおり通る(cmd):

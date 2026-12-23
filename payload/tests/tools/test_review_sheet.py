@@ -230,7 +230,7 @@ def _case(tmp_path):
         "docs/01-requirements/02-business/business-requirements.yaml": yaml.safe_dump(
             {"meta": {"title": "業務要件", "renders_to": [{"doc": "DOC-R01", "part": "3"}]},
              "items": [{"id": "BR-001", "name": "受注の登録"}]}, allow_unicode=True),
-        "deliverables/20-requirements/DOC-R01_業務要件定義書.html": HTML,
+        "deliverables/20-要件定義/DOC-R01_業務要件定義書/DOC-R01_業務要件定義書.html": HTML,
     }
     for rel, t in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -304,7 +304,7 @@ def test_確認は台帳_行_欄を示して欠けと食い違いを知らせる
 def test_取込は成果物に当たる行の客先レビューと修正だけを書き_人の値と他の行は変えない(tmp_path):
     import datetime as dt
     root = _case(tmp_path)
-    tpl = root / "deliverables/10-pm/_review/雛形"
+    tpl = root / "deliverables/20-要件定義/DOC-R01_業務要件定義書/_レビュー/雛形"
     tpl.mkdir(parents=True)
     t = tpl / "DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx"
     RS.build(t, {"id": "DOC-R01", "name": "業務要件定義書"}, [], None, "2026-12-20")
@@ -356,7 +356,7 @@ def test_取込は成果物に当たる行の客先レビューと修正だけ�
     assert r02[3] == before["wbs"]["items"][2]["steps"][3]
     assert r02[4] == {"step": "客先指摘の修正", "actual_start": dt.date(2027, 4, 20), "actual_end": dt.date(2027, 4, 22)}   # 起票日〜完了日
     assert t.read_bytes() == t_bytes   # 雛形は変えない
-    recv = root / "deliverables/10-pm/_review/取り込んだ台帳/DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx"
+    recv = root / "deliverables/20-要件定義/DOC-R01_業務要件定義書/_レビュー/DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx"
     assert recv.exists() and not f.exists() and res["moved"].parent.parent.name == "done" and (res["moved"] / f.name).exists()
     sw = load_workbook(res["summary"])["成果物ごと"]
     row = next(r for r in range(5, 60) if sw.cell(row=r, column=2).value == "DOC-R01")

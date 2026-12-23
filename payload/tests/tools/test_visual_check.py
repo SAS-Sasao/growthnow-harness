@@ -209,7 +209,7 @@ def test_成果物一覧とファイルの名前と前の_ID(tmp_path):
     idx = (out / "index.html").read_text(encoding="utf-8")
     assert idx.index("成果物一覧") < idx.index("凡例") < idx.index("DOC-P11_問合せ一覧.xlsx")
     # 問合せ一覧の Excel の状態の列はプルダウン
-    q = load_workbook(out / "10-pm/DOC-P11_問合せ一覧.xlsx").active
+    q = load_workbook(out / "10-PJ管理/DOC-P11_問合せ一覧/DOC-P11_問合せ一覧.xlsx").active
     assert any(dv.formula1 == "L_inquiry_status" for dv in q.data_validations.dataValidation)
     assert res["deliverables"]
 
@@ -423,14 +423,14 @@ def test_字の色が背景と同じセルは隠れても_E1_にしない_背景
 def test_変わった文書だけを見て_見る側の道具か_templates_が変わったら全部():
     files, why = V.select_changed([
         "docs/02-design/01-functions/functions.yaml",                  # 原本は見ない（生成した文書で見る）
-        "deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx",
-        "deliverables/30-design/DOC-D11_機能一覧.html",
-        "deliverables/30-design/_incoming/手で直した.xlsx",             # _ で始まるフォルダは生成物ではない
-        "deliverables/30-design/~$開いている.xlsx",
-        "deliverables/30-design/図/構成図.png",                          # 文書の種類でない
+        "deliverables/30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx",
+        "deliverables/30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html",
+        "deliverables/30-設計/_incoming/手で直した.xlsx",             # _ で始まるフォルダは生成物ではない
+        "deliverables/30-設計/~$開いている.xlsx",
+        "deliverables/30-設計/図/構成図.png",                          # 文書の種類でない
         "tools/spec_check.py",                                          # 見る側の道具ではない
     ])
-    assert files == ["deliverables/30-design/DOC-D11_機能一覧.html", "deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx"]
+    assert files == ["deliverables/30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html", "deliverables/30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx"]
     assert "2 件" in why
     assert V.select_changed(["docs/02-design/x.yaml"])[0] == []                 # 変わった文書が無い
     for full in ("tools/visual_check.py", "tools/render_slides.py", "tools/line_breaks.py", "templates/slides/i01.yaml",

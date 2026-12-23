@@ -81,8 +81,7 @@ def list_no(rid) -> str:
 
 def safe_file(name: str, n: int = 40) -> str:
     """ファイル名に使えない字と空白を除く（Windows でも開ける名前）。"""
-    t = re.sub(r'[\\/:*?"<>|\s]+', "", str(name or ""))
-    return t[:n] or "名前なし"
+    return DP.safe_name(name)[:n].rstrip(".") or "名前なし"
 
 
 def type_parts(t) -> tuple[str, str, str]:
@@ -367,7 +366,7 @@ class Model:
         else:
             head = s(it.get("code")) or rid   # 業務は業務の ID（○○マスタは親の業務の ID の枝番）
             name = f"{safe_file(head, 20)}_{safe_file(it.get('name'))}"
-        return DP.join(self.place(d), DP.item_folder(d), f"{name}.xlsx")
+        return DP.join(self.place(d), f"{name}.xlsx")
 
     def set_name(self, kind: str, default: str) -> str:
         """個別の設計書の種類 → 目録の文書の名前（列の見出し・リンクの先の名前。目録が変わっても合う）。"""

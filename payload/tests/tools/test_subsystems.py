@@ -186,11 +186,11 @@ def test_render_は全体の版とサブシステム別の版の_HTML_Excel_を�
     docs = dict(res["documents"])
     for did in ("DOC-R02", "DOC-R02-SS01", "DOC-R02-SS02", "DOC-R02-SS03"):
         assert any(f.endswith(".html") for f in docs[did]) and any(f.endswith(".xlsx") for f in docs[did]), (did, docs.get(did))
-    whole = (out / "20-requirements/DOC-R02_システム要件定義書_全体.html").read_text(encoding="utf-8")
+    whole = (out / "20-要件定義/DOC-R02_システム要件定義書/DOC-R02_システム要件定義書_全体.html").read_text(encoding="utf-8")
     assert "サブシステムの構成" in whole and 'id="fig-subsystems"' in whole
     assert 'href="DOC-R02-SS01_システム要件定義書_受注.html"' in whole
     assert "id-FN-004" in whole and 'id="id-FN-001"' not in whole   # 全体の版は共通の行だけ
-    ss1 = (out / "20-requirements/DOC-R02-SS01_システム要件定義書_受注.html").read_text(encoding="utf-8")
+    ss1 = (out / "20-要件定義/DOC-R02_システム要件定義書/DOC-R02-SS01_システム要件定義書_受注.html").read_text(encoding="utf-8")
     assert 'id="id-FN-001"' in ss1 and 'id="id-FN-003"' in ss1 and 'id="id-FN-002"' not in ss1
     assert "この章は全サブシステムに共通" in ss1 and "<dt>subsystem</dt>" not in ss1
     # 文書の作り（この文書について・位置づけ・改版履歴・目次の番号）が分けた版にも付く
@@ -201,9 +201,9 @@ def test_render_は全体の版とサブシステム別の版の_HTML_Excel_を�
     idx = (out / "index.html").read_text(encoding="utf-8")
     assert all(x in idx for x in ("DOC-R02-SS01", "DOC-R02-SS02", "DOC-R02-SS03"))
     from openpyxl import load_workbook
-    wb = load_workbook(out / "20-requirements/DOC-R02_システム要件定義書_全体.xlsx")
+    wb = load_workbook(out / "20-要件定義/DOC-R02_システム要件定義書/DOC-R02_システム要件定義書_全体.xlsx")
     assert wb.sheetnames[0] == "サブシステム" and wb["サブシステム"]["A2"].value == "受注"
-    wb1 = load_workbook(out / "20-requirements/DOC-R02-SS01_システム要件定義書_受注.xlsx")
+    wb1 = load_workbook(out / "20-要件定義/DOC-R02_システム要件定義書/DOC-R02-SS01_システム要件定義書_受注.xlsx")
     assert "サブシステム" not in wb1.sheetnames and {c.value for c in wb1["機能要件"]["K"][1:3]} == {"FN-001", "FN-003"}
     assert any("改版履歴" in n for n in wb1.sheetnames), wb1.sheetnames
     assert render.check(root, out) == []
@@ -232,7 +232,7 @@ def test_スライドは版ごとに作り_崩れ0_全体の版を参照する�
     # 割り当てを変えると、その版のスライドは古い
     p = root / "docs/01-requirements/03-system/functional-requirements.yaml"
     p.write_text(p.read_text(encoding="utf-8").replace("subsystem: [SS-01, SS-03]", "subsystem: SS-03"), encoding="utf-8")
-    assert any(d.startswith("古い: 20-requirements/DOC-R02-SS01_") for d in render.check(root, out))
+    assert any(d.startswith("古い: 20-要件定義/DOC-R02_システム要件定義書/DOC-R02-SS01_") for d in render.check(root, out))
     assert rs.VIEW is None   # 絞る関数は作った後に外す（次の文書に持ち越さない）
 
 

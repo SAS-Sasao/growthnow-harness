@@ -50,7 +50,6 @@ DOC_ID = "DOC-P15"
 PREFIX = DP.REVIEW_PREFIX
 SUMMARY_FILE = f"{DOC_ID}_レビュー指摘の集計.xlsx"
 TEMPLATE_DIR = DP.REVIEW_TEMPLATE
-RECEIVED_DIR = DP.REVIEW_LEDGERS
 INCOMING = f"{DP.OUT}/{DP.INCOMING}/review"
 DONE = f"{DP.OUT}/{DP.INCOMING}/{DP.DONE}"   # 取り込んだ後は done/{日時}/review/（doc_import・議事録・問合せの回答と同じ形）
 PLAN_DIR = "out/intake/review"
@@ -59,11 +58,11 @@ README = f"""# 客先のレビュー指摘表（DOC-P15）
 
 この下は、生成器と取込の道具（`tools/review_sheet.py`）が置くフォルダである。人はここを直さない。
 
-| 置き場所 | 中身 |
+| 置き場所（`{DP.OUT}/` の下） | 中身 |
 |---|---|
-| `{TEMPLATE_DIR}/` | **空の雛形**（成果物ごと）。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す |
-| `{RECEIVED_DIR}/` | 共有の場から落として取り込んだ、成果物ごとに最新の台帳（`review_sheet.py import --apply` が置く） |
-| `DOC-P15_レビュー指摘の集計.xlsx` | 全シート集計（成果物ごと・人ごと・全指摘）。取り込むたびに作り直す（`tools/review_summary.py`。古いかは `--check`） |
+| `{{工程}}/{{文書のフォルダ}}/{DP.REVIEW}/{TEMPLATE_DIR}/` | **空の雛形**。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す |
+| `{{工程}}/{{文書のフォルダ}}/{DP.REVIEW}/` | 共有の場から落として取り込んだ、その文書の最新の台帳（`review_sheet.py import --apply` が置く） |
+| `{DP.REVIEW_SUMMARY_DIR}/{SUMMARY_FILE}` | 全シート集計（成果物ごと・人ごと・全指摘）。取り込むたびに作り直す（`tools/review_summary.py`。古いかは `--check`） |
 
 **実際の台帳は共有の場で回す。** ここの雛形に指摘を書いても、どこにも反映されない。
 
@@ -1279,17 +1278,18 @@ def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: boo
     import datetime as dt
     import shutil
     ctx: Context = p["_ctx"]
-    rdir = root / DP.OUT / DP.REVIEW_DIR
-    recv = rdir / RECEIVED_DIR
-    recv.mkdir(parents=True, exist_ok=True)
+    rdir = root / DP.OUT / DP.REVIEW_SUMMARY_DIR
     for i in p["_infos"]:
+        recv = root / DP.OUT / DP.review_dir(i["doc"])
+        recv.mkdir(parents=True, exist_ok=True)
         old = existing(recv, i["did"])
         if old is not None:
             old.unlink()
         shutil.copy2(i["path"], recv / file_name(i["doc"]))
+    rdir.mkdir(parents=True, exist_ok=True)
     if not (rdir / "README.md").exists():
         (rdir / "README.md").write_text(README, encoding="utf-8")
-    summary = summarize(recv, targets(ctx.catalog), today, dest=rdir) if p["_infos"] else None
+    summary = summarize(root / DP.OUT, targets(ctx.catalog), today, dest=rdir) if p["_infos"] else None
     wrote = 0
     if p["wbs_items"] and p["plan_rel"]:
         f = root / p["plan_rel"]

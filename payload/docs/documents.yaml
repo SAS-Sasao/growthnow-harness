@@ -5,7 +5,8 @@
 #   - expects: その章の元になると想定している YAML。meta が無い YAML を流し込むときと、目次の「元が無い章」を出すときに使う
 #   - 様式（template）に「仮」と書いたものは、出典の様式と照合していない。照合したら書き換える
 # - tools/render.py がこの目録の章の順に文書を作り、逆向きの目次（文書 → 章 → 元の YAML）を出す
-#   （出力は deliverables/{工程のフォルダ}/。工程のフォルダは成果物 ID の工程の文字で決まる。Git で管理し、Pages で公開する）
+#   （出力は deliverables/{工程のフォルダ}/{成果物 ID}_{短い名前}/。工程のフォルダは成果物 ID の工程の文字で決まる（legend.folders）。
+#   成果物一覧だけは直下。Git で管理し、Pages で公開する）
 # - figures: HTML の章に載せる図（図で全体を掴ませる層。詳細は同じ章の表で押さえる）。tools/diagrams.py の render_figure に渡す
 #   - {kind: 図の種類, of: 対象の ID（省略可）, purpose: この図で分かること, detail: 省いたものの行き先, table: flow}
 #   - kind: swimlane・process_map・states・architecture・org・stakeholders・influence・scope・interfaces・phases・gantt・estimate・risks・rfp
@@ -85,6 +86,16 @@ legend:
     レビュー中: 人の読み合わせ・発注元の確認に出している（目録か案件の対応表の status で手で決める）
     承認済: 元の YAML が最新の承認のタグのままで変わっていない
     廃止: やめた文書（ID は使い回さない）
+  folders:   # deliverables/ の下の工程のフォルダ（tools/deliverable_paths.py の STAGES と同じ。テストで確かめる）
+    X: 00-共通
+    P: 10-PJ管理
+    R: 20-要件定義
+    D: 30-設計
+    T: 40-テスト
+    B: 50-実装
+    I: 60-インフラ
+    supplement: 99-補足資料
+    other: 90-その他
   columns:
     ID: 成果物 ID（上の付け方）
     名前: 文書の名前
@@ -97,7 +108,7 @@ legend:
     承認した版: その工程の最新の承認のタグ
     最終の生成日: 元の YAML の最終の変更日（コミット前は今日）
     外部の番号: refs（発注元の成果物一覧の番号など）
-    ファイル: deliverables/ の下のファイル（工程のフォルダ 00-common・10-pm・20-requirements・30-design・40-test・50-build・60-infra）
+    ファイル: deliverables/ の下のファイル（工程のフォルダ 00-共通・10-PJ管理・20-要件定義・30-設計・40-テスト・50-実装・60-インフラ の下の、文書ごとのフォルダ）
     作成の要否: 作成する / 作成しない / ほかで代える（案件のテーラリングの値。作らない文書は行と理由を残し、ファイルは作らない）
     顧客提示: 顧客提示（発注元に見せて確認を受ける）/ 内部管理（開発側の中で使う）
     Pages: 出す / 出さない（公開する頁に載せるか。出さない文書はファイル名の先頭が _）
@@ -569,17 +580,17 @@ documents:
     stage: 共通
     formats: [xlsx]
     # tools/review_sheet.py。台帳は共有の場（SharePoint 等）で客先と回す。render.py は台帳の空の雛形を、雛形が無い成果物にだけ
-    # deliverables/10-pm/_review/雛形/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物の名前}.xlsx に作る（上書きしない。_ のフォルダは比べず Pages に出さない）。
+    # deliverables/{工程}/{成果物のフォルダ}/_レビュー/雛形/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物の名前}.xlsx に作る（上書きしない。_ のフォルダは比べず Pages に出さない）。
     # 落とした台帳は deliverables/_incoming/review/ に置いて review_sheet.py check・import で確認と取込をする。
     # 対象は要件定義・基本設計の成果物（review_sheet.is_target。文書に review: true / false を書けば個別に決められる）
     builtin: review
-    template: 自前の様式（指摘・集計・記入のしかた・関係者のシート）。台帳は共有の場で客先と回し、リポジトリには空の雛形だけを置く（PJ 管理のフォルダの下の _review。Pages には出さない）。取り込んだ台帳と全成果物を並べた「レビュー指摘の集計」も同じ所に置く
+    template: 自前の様式（指摘・集計・記入のしかた・関係者のシート）。台帳は共有の場で客先と回し、リポジトリには空の雛形だけを置く（成果物のフォルダの下の _レビュー。Pages には出さない）。取り込んだ台帳も同じ所に置き、全成果物を並べた「レビュー指摘の集計」はレビュー指摘表（DOC-P15）のフォルダの _集計 に置く
 
   # ---------------------------------------------------------------- 基本設計・詳細設計の成果物（オーナー指摘 2026-12-20「基本設計書 1 冊だけは誤り」
   # 「基本設計は 1 業務レベルでまとめて。受注／在庫／○○マスタみたいな。詳細設計書は記載の粒度でいい」）
   # 基本設計: 方式設計書（DOC-D01）・業務ごとの基本設計書（DOC-D03。1 業務 1 ファイルの Excel）・一覧（DOC-D11〜D18。HTML と Excel）・移行設計書（DOC-D04）とデータ移行の対応表（DOC-D10）・結合テスト仕様書（DOC-T03）。
   # 詳細設計: モジュール設計書（DOC-D02）・1 件 1 ファイルの詳細設計書（DOC-D21〜D27。D27 は移行ツール詳細設計書）・テーブル一覧（DOC-D19）・単体テスト仕様書（DOC-T04）（each。tools/design_books.py）。
-  # each: {of: 一覧の種類, list: 一覧の文書, folder: deliverables/{工程}/ の下のフォルダ}。ファイルは {行の ID}_{名前}.xlsx。
+  # each: {of: 一覧の種類, list: 一覧の文書, folder: 文書のフォルダの短い名前}。ファイルは文書のフォルダに {行の ID}_{名前}.xlsx。
   # 成果物一覧には個別のファイルを 1 行ずつ並べず「機能詳細設計書（26 件）」の 1 行にまとめ、一覧へリンクする。
   # 章の view: 生成器が組む表（tools/design_books.py の VIEWS）。原本の YAML をそのまま並べず、名前を主にし、個別の設計書へのリンクを付ける。
   - id: DOC-D01
@@ -646,7 +657,7 @@ documents:
     file_name: 基本設計書_業務の一覧
     map_name: 基本設計書（業務ごと）
     stage: 設計
-    formats: [html, xlsx]   # html は業務の一覧（各業務の基本設計書へのリンク）。xlsx は業務ごとに 1 ファイル（deliverables/30-design/基本設計書/{業務の ID}_{業務}.xlsx）
+    formats: [html, xlsx]   # html は業務の一覧（各業務の基本設計書へのリンク）。xlsx は業務ごとに 1 ファイル（deliverables/30-設計/DOC-D03_基本設計書/{業務の ID}_{業務}.xlsx）
     template: 自前の様式（Excel。1 業務 1 ファイル。業務は要件の業務の単位で、名前に「マスタ」を含む業務は画面ごと（医療機関マスタ・商品マスタなど）に分ける。ログイン・メニュー・業務をまたぐものは「共通」）
     parts:
       - {part: "1", name: 業務の一覧, lead: "業務ごとの基本設計書の一覧を示す。行の業務に入る機能・画面・帳票・バッチ・外部 IF と使うデータを確かめ、基本設計書の列から各業務の Excel を開く。", view: businesses, figures: [], no_figure: "業務と設計の単位の一覧。業務の流れの図は業務要件定義書"}
@@ -1109,7 +1120,7 @@ documents:
     stage: 要件定義
     formats: [xlsx, html]
     xlsx: design   # tools/mig_books.py の表（章の view）。業務ルールは業務ごとに 1 シート
-    # 業務ルールの行が多い案件（tailoring-defaults.yaml の legacy_spec_split）は、業務ごとに 1 ファイル（deliverables/10-requirements/現行仕様書/）
+    # 業務ルールの行が多い案件（tailoring-defaults.yaml の legacy_spec_split）は、業務ごとに 1 ファイル（deliverables/20-要件定義/DOC-R05_現行仕様書/）
     each: {of: legacy_businesses, folder: 現行仕様書, only_large: true}
     template: 自前の様式（ソースの本文は写さない）
     parts:

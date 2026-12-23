@@ -251,10 +251,12 @@ def test_Office_が無ければ使えないと返す(monkeypatch):
 
 
 def test_出力先は工程の置き場(tmp_path):
-    assert rs.deliverable_dir(tmp_path, "DOC-R03") == tmp_path / "deliverables/20-requirements"
-    assert rs.deliverable_dir(tmp_path, "DOC-P01-DS") == tmp_path / "deliverables/10-pm"
+    doc = {"id": "DOC-R03", "file_name": "業務の定義"}
+    assert rs.deliverable_dir(tmp_path, doc) == tmp_path / "deliverables" / rs.DP.doc_dir(doc)
+    assert rs.deliverable_dir(tmp_path, {"id": "DOC-P01-DS", "supplement": True, "file_name": "PJ計画書"}) == \
+        tmp_path / "deliverables" / rs.DP.SUPPLEMENT / "DOC-P01-DS_PJ計画書"
     with pytest.raises(ValueError):
-        rs.deliverable_dir(tmp_path, "DOC-Z01")
+        rs.deliverable_dir(tmp_path, {"id": "DOC-Z01"})
 
 
 def test_要件定義ガイドの記載項目は全て置き場所がある():

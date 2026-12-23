@@ -6575,12 +6575,12 @@ RENDERERS.update({"subsystems": r_subsystems, "subsystem_card": r_subsystem_card
 TYPE_LABEL.update({"subsystems": "サブシステムの構成", "subsystem_card": "サブシステムの範囲", "subsystem_refs": "共通の部分の参照"})
 
 # ---------------------------------------------------------------- 人が読む成果物の置き場（オーナーの指示 2026-12-19）
-def deliverable_dir(root: pathlib.Path, doc_id: str) -> pathlib.Path:
-    """成果物 ID の工程の文字（DOC-R01 なら R）から deliverables/{工程}/ を返す。docs/rendered は使わない。"""
-    m = re.match(r"^DOC-([A-Z])\d", doc_id)
+def deliverable_dir(root: pathlib.Path, doc: dict) -> pathlib.Path:
+    """文書（id と file_name を持つ項目）のフォルダ（tools/deliverable_paths.py の doc_dir）。"""
+    m = re.match(r"^DOC-([A-Z])\d", str(doc.get("id", "")))
     if not m or m.group(1) not in DP.STAGES:
-        raise ValueError(f"工程の文字が分からない文書 ID: {doc_id}")
-    return root / DP.OUT / DP.STAGES[m.group(1)]
+        raise ValueError(f"工程の文字が分からない文書 ID: {doc.get('id')}")
+    return root / DP.OUT / DP.doc_dir(doc)
 
 
 # ---------------------------------------------------------------- 対応表を全部回す・作った元の指紋（render.py の入口と --check が使う）
@@ -7392,12 +7392,14 @@ def main(argv=None) -> int:
             print("  ", b)
         return 1 if bad else 0
     if a.cmd == "render":
+        import render_forms
         root = pathlib.Path(a.root).resolve()
         maps = [pathlib.Path(a.mapping)] if a.mapping else list(mappings().values())   # 省略すると templates/slides/ の対応表を全部
         fail = 0
         for mp in maps:
             doc = yaml.safe_load(mp.read_text(encoding="utf-8"))["document"]
-            out = pathlib.Path(a.out) if a.out else deliverable_dir(root, doc["id"])
+            entry = next((d for d in render_forms.load_catalog(root)[0].get("documents") or [] if d.get("id") == doc["id"]), doc)
+            out = pathlib.Path(a.out) if a.out else deliverable_dir(root, entry)
             res = build(root, out / f"{doc['id']}_{doc.get('file_name', 'slides')}.pptx", mp, a.office_fit)
             _print_fit(res["fit"])
             print(f"見本: {res['path']}（{res['slides']} 枚・対応表 {mp.name}）")

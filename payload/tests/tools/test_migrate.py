@@ -10,9 +10,6 @@ import pathlib
 import pytest
 import relayout_case as C
 
-later = pytest.mark.xfail(strict=True, reason="backlog 123: PR-3 で通す")
-
-
 def dp():
     return importlib.import_module("deliverable_paths")
 
@@ -40,7 +37,6 @@ def test_土台は前の構成の全部のファイルを作り_移す先は_1_�
     assert len(set(C.MOVES.values())) == len(C.MOVES) and not set(C.MOVES) & set(C.MOVES.values())
 
 
-@later
 def test_全部を新しい置き場所に移し_中身は変えない(tmp_path):
     root = C.legacy_case(tmp_path)
     out = root / "deliverables"
@@ -51,7 +47,6 @@ def test_全部を新しい置き場所に移し_中身は変えない(tmp_path)
     assert (out / "_移動の記録.yaml").is_file()
 
 
-@later
 def test_2_回目は何もしない(tmp_path):
     root = C.legacy_case(tmp_path)
     assert migrate(root) == 0
@@ -60,7 +55,6 @@ def test_2_回目は何もしない(tmp_path):
     assert snapshot(root / "deliverables") == first
 
 
-@later
 def test_移す先に別の中身があれば_1_件も動かさず止まる(tmp_path, capsys):
     root = C.legacy_case(tmp_path)
     out = root / "deliverables"
@@ -74,7 +68,6 @@ def test_移す先に別の中身があれば_1_件も動かさず止まる(tmp_
     assert old in msg and C.MOVES[old] in msg
 
 
-@later
 @pytest.mark.parametrize("stop", [1, len(C.MOVES) // 2, len(C.MOVES) - 1])
 def test_途中で止まったら_続きから移すか_戻せる(tmp_path, monkeypatch, stop):
     import os

@@ -16,16 +16,16 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 GENERIC = ROOT.name == "payload" and (ROOT.parent / "bin/sync_projects.py").is_file()   # 汎用版か、案件か
 REPO = ROOT.parent if GENERIC else ROOT
 
-# 見つかれば失敗にする範囲。PR-1 で tools、PR-3 で texts・workflows・templates・tests、PR-6 で guide を足す
-ENFORCED: set[str] = {"tools"}
+# 見つかれば失敗にする範囲。guide（手順書のサイト）は PR-6 で足す
+ENFORCED: set[str] = {"tools", "texts", "workflows", "templates", "tests"}
 
 _W = r"(?<![A-Za-z0-9])"   # doc_review・review_flow のような識別子の一部は数えない
 LEGACY = [r"(?<![0-9])(?:00-common|10-pm|20-requirements|30-design|40-test|50-build|60-infra|90-other)(?![A-Za-z])",
           _W + r"_review(?![A-Za-z0-9_])", r"取り込んだ台帳(?=[/`]|$)", "_IPA様式", "_デジタル庁様式"]   # 台帳は、フォルダの名前だけ
 NEW = ["00-共通", "10-PJ管理", "20-要件定義", "30-設計", "40-テスト", "50-実装", "60-インフラ", "90-その他", "99-補足資料",
        r"_レビュー(?!指摘)", "_取込", r"_集計(?!\.)", _W + r"_incoming(?![A-Za-z0-9_])"]   # レビュー指摘表というファイル名は数えない
-# 道具で直書きしてよいファイル（置き場所を決める所）。blank_templates.py は PR-3 で deliverable_paths を使うように直す
-TOOL_ALLOW = {"deliverable_paths.py", "blank_templates.py"}
+# 道具で直書きしてよいファイル（置き場所を決める所）
+TOOL_ALLOW = {"deliverable_paths.py"}
 
 
 def scopes() -> dict[str, tuple[list[str], list[str]]]:

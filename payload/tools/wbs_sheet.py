@@ -277,15 +277,14 @@ def files_of(ref: dict) -> tuple[str, str]:
     if d is None:
         return "", ""
     import design_books
-    stage = DP.stage_dir(d)
+    folder = DP.doc_dir(d)
     if d.get("each") and (ref["target"] or not d["each"].get("only_large")):
-        folder = DP.join(stage, DP.item_folder(d))
         target = design_books.safe_file(ref["target"]) if ref["target"] else ""
         shown = f"{DP.OUT}/{folder}/" + (f"（{ref['target']}）.xlsx" if target else "")
         return shown, f"{folder}/*{target}.xlsx"
     stem = DP.file_stem(d)
     kinds = [str((d.get("form") or {}).get("kind", "docx"))] if d.get("form") else [str(x) for x in d.get("formats") or []]
-    return f"{DP.join(DP.OUT, stage, stem)}（{'・'.join(kinds)}）", DP.join(stage, f"{stem}.*")
+    return f"{DP.join(DP.OUT, folder, stem)}（{'・'.join(kinds)}）", DP.join(folder, f"{stem}.*")
 
 
 def off_activities(root: pathlib.Path) -> list[tuple[str, list[str]]]:

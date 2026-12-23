@@ -240,13 +240,13 @@ def test_置いた人が_skip_にした行と当てる問合せを書いた回�
 
 
 def test_作り直しの前後_変わったのは書いた原本を使う文書だけかを数える():
-    before = {"10-pm/DOC-P11_問合せ一覧.xlsx": "a", "10-pm/DOC-P14_決定の記録.html": "b", "20-requirements/DOC-R04_データモデル.html": "c", "index.html": "d"}
-    after = before | {"10-pm/DOC-P11_問合せ一覧.xlsx": "a2", "index.html": "d2"}
+    before = {"10-PJ管理/DOC-P11_問合せ一覧/DOC-P11_問合せ一覧.xlsx": "a", "10-PJ管理/DOC-P14_決定の記録/DOC-P14_決定の記録.html": "b", "20-要件定義/DOC-R04_データモデル_概念/DOC-R04_データモデル.html": "c", "index.html": "d"}
+    after = before | {"10-PJ管理/DOC-P11_問合せ一覧/DOC-P11_問合せ一覧.xlsx": "a2", "index.html": "d2"}
     src = {"DOC-P11": ["docs/01-requirements/shared/inquiries.yaml"], "DOC-R04": ["docs/01-requirements/03-system/data-model.yaml"]}
     res = IK.compare(before, after, src, {"docs/01-requirements/shared/inquiries.yaml"})
     assert res["docs"] == ["DOC-P11"] and res["unreasoned"] == [] and res["changed"] == 2
-    res = IK.compare(before, after | {"20-requirements/DOC-R04_データモデル.html": "c2"}, src, {"docs/01-requirements/shared/inquiries.yaml"})
-    assert res["unreasoned"] == ["20-requirements/DOC-R04_データモデル.html"]               # 書いていない原本の文書が変わった
+    res = IK.compare(before, after | {"20-要件定義/DOC-R04_データモデル_概念/DOC-R04_データモデル.html": "c2"}, src, {"docs/01-requirements/shared/inquiries.yaml"})
+    assert res["unreasoned"] == ["20-要件定義/DOC-R04_データモデル_概念/DOC-R04_データモデル.html"]               # 書いていない原本の文書が変わった
 
 
 def test_置き場所の説明と_init(tmp_path):
@@ -401,11 +401,11 @@ def test_2_つのシートに同じ_ID_の回答があれば_2_件目は確か�
 
 
 def test_作り直しの前後の比べは_Pages_に出さない文書も見る(tmp_path):
-    for rel in ("20-requirements/_DOC-R04_x.html", "_trace.html", "_incoming/a.txt", "10-pm/_review/b.xlsx"):
+    for rel in ("20-要件定義/DOC-R04_データモデル_概念/_DOC-R04_x.html", "_trace.html", "_incoming/a.txt", "10-PJ管理/DOC-P01_PJ計画書/_レビュー/b.xlsx"):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("1", encoding="utf-8")
     before = IK.hashes(tmp_path)
-    assert list(before) == ["20-requirements/_DOC-R04_x.html"]
+    assert list(before) == ["20-要件定義/DOC-R04_データモデル_概念/_DOC-R04_x.html"]
     got = IK.compare(before, {}, {"DOC-R04": ["docs/a.yaml"]}, {"docs/a.yaml"})
-    assert "20-requirements/_DOC-R04_x.html" in str(got)
+    assert "20-要件定義/DOC-R04_データモデル_概念/_DOC-R04_x.html" in str(got)

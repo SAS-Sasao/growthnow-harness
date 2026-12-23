@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """review_summary — レビュー指摘表の全シート集計（オーナー 2026-12-21「全シート集計用 py プログラムと全シート集計用のエクセルもほしい」）。
 
-取り込んだ成果物ごとのレビュー指摘表（deliverables/10-pm/_review/取り込んだ台帳/ の全部。新しい形も前の形の 19 列も
+取り込んだ成果物ごとのレビュー指摘表（各文書のフォルダの _レビュー/ の直下の全部。新しい形も前の形の 19 列も
 tools/review_sheet.py の parse で読む）から、1 つの集計の Excel を作る。人は書かない（作り直すと上書きする生成物）。
 
   uv run python tools/review_summary.py            # 集計の Excel を作り直す
   uv run python tools/review_summary.py --check    # 集計が台帳より古いか（作り直しが要れば終了コード 1）
 
-出力: deliverables/10-pm/_review/DOC-P15_レビュー指摘の集計.xlsx（レビュー指摘表と同じ _review の下。Pages に出さず、
+出力: DOC-P15 の文書のフォルダの _集計/DOC-P15_レビュー指摘の集計.xlsx（名前が _ で始まるフォルダなので Pages に出さず、
 render.py の --check でも比べない。古いかはこの道具の --check で見る）。
 作るとき: review_sheet.py import --apply（取り込むたび）と render.py（取り込んだ台帳があるとき）。
 
@@ -35,9 +35,10 @@ UNSET = "（未記入）"
 
 
 def ledgers(folder: pathlib.Path) -> list[pathlib.Path]:
+    """folder が deliverables/ なら各文書の取り込んだ台帳を、台帳を直に並べたフォルダならその中の台帳を返す。"""
     if not folder.is_dir():
         return []
-    return sorted(p for p in folder.glob(f"{RS.PREFIX}*.xlsx") if not p.name.startswith("~$"))
+    return RS.DP.review_ledgers(folder) or sorted(p for p in folder.glob(f"{RS.PREFIX}*.xlsx") if not p.name.startswith("~$"))
 
 
 def fingerprint(paths: list[pathlib.Path]) -> str:
@@ -257,9 +258,8 @@ def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
 
 
 def paths(root: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
-    """(取り込んだ台帳のフォルダ, 集計の Excel)。"""
-    rdir = root / RS.DP.OUT / RS.DP.REVIEW_DIR
-    return rdir / RS.RECEIVED_DIR, rdir / RS.SUMMARY_FILE
+    """(取り込んだ台帳を探すフォルダ, 集計の Excel)。"""
+    return root / RS.DP.OUT, root / RS.DP.OUT / RS.DP.REVIEW_SUMMARY_DIR / RS.SUMMARY_FILE
 
 
 def make(root: pathlib.Path, docs: list[dict], today: str = "", folder: pathlib.Path | None = None,

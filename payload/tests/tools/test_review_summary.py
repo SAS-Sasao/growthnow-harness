@@ -24,7 +24,7 @@ def _new(folder, d, fields, rows):
 
 
 def _case(tmp_path):
-    f = tmp_path / "取り込んだ台帳"
+    f = tmp_path / "台帳"
     f.mkdir()
     _new(f, DOCS[0], {"reviewers": ["情シス", "物流部"], "handlers": ["要件定義チーム", "佐藤"], "raised": "2027-04-13",
                       "reviewed": "2027-04-12", "review_h": 3, "fix_h": 6.5},
@@ -81,7 +81,7 @@ def test_成果物ごと_合計_人ごと_全指摘が台帳の値と合う(tmp_
 
 
 def test_台帳が空でも作れる(tmp_path):
-    f = tmp_path / "取り込んだ台帳"
+    f = tmp_path / "台帳"
     f.mkdir()
     RS.build(f / RS.file_name(DOCS[0]), DOCS[0], PEOPLE, None, "2026-12-21")
     data = SM.collect(f, DOCS[:1])

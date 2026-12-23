@@ -2523,6 +2523,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     plan（作らずに置き場所だけ決める。--check が使う）。office_fit: auto（PowerPoint があれば測って直す）・off。"""
     today = today or source_date(root)
     catalog, notes = render_forms.load_catalog(root)
+    if slides != "plan" and out.resolve() == (root / OUT).resolve():   # 前の構成の案件は、作る前に移す（tools/deliverable_paths.py）
+        DP.migrate(root, catalog)
     proj = load(root / "project.yaml") if (root / "project.yaml").exists() else {}
     project = proj.get("project", {}) if isinstance(proj, dict) else {}
     lists, list_notes = DL.load_lists(root)
@@ -2813,16 +2815,22 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         # Pages に出さない）。全シート集計（tools/review_summary.py）は、取り込んだ台帳があり、集計が台帳と合っていないときだけ作り直す
         import review_sheet
         import review_summary
-        rdir = out / place(review_doc) / DP.REVIEW_FOLDER
         tg = review_sheet.targets(catalog, made)
         doc_of = lambda name: next((x for r, x in srcs.items() if r.endswith(name) and isinstance(x, dict)), None)   # noqa: E731
-        review_sheet.drop_blank(rdir / review_sheet.TEMPLATE_DIR,   # 作らない文書の、中身の無い雛形は残さない
-                                [str(d["id"]) for d in catalog.get("documents") or [] if tailor.excluded(d)])
-        allp, _ = review_sheet.ensure(rdir / review_sheet.TEMPLATE_DIR, tg,
-                                      review_sheet.people_list(doc_of("stakeholders.yaml"), doc_of("/plan.yaml")), lists, today)
-        if tg and not (rdir / "README.md").exists():
-            (rdir / "README.md").write_text(review_sheet.README, encoding="utf-8")
-        review_summary.refresh(rdir / review_sheet.RECEIVED_DIR, rdir / review_sheet.SUMMARY_FILE, review_sheet.targets(catalog), today)
+        folder_of = lambda d: out / DP.join(place(d), DP.REVIEW, DP.REVIEW_TEMPLATE)   # noqa: E731  文書のフォルダの下の雛形
+        for d in catalog.get("documents") or []:   # 作らない文書の、中身の無い雛形は残さない
+            if tailor.excluded(d):
+                review_sheet.drop_blank(folder_of(d), [str(d["id"])])
+                for x in (folder_of(d), folder_of(d).parent, folder_of(d).parent.parent):
+                    if x.is_dir() and x != out and not any(x.iterdir()):
+                        x.rmdir()
+        ppl = review_sheet.people_list(doc_of("stakeholders.yaml"), doc_of("/plan.yaml"))
+        allp = [p for d in tg for p in review_sheet.ensure(folder_of(d), [d], ppl, lists, today)[0]]
+        summary_dir = out / place(review_doc) / DP.SUMMARY
+        if tg and not (summary_dir / "README.md").exists():
+            summary_dir.mkdir(parents=True, exist_ok=True)
+            (summary_dir / "README.md").write_text(review_sheet.README, encoding="utf-8")
+        review_summary.refresh(out, summary_dir / review_sheet.SUMMARY_FILE, review_sheet.targets(catalog), today)
         made[review_doc["id"]] = [x.relative_to(out).as_posix() for x in allp]
     dl_rows = []
     if builtin is not None:
@@ -2943,6 +2951,10 @@ def check(root: pathlib.Path, out: pathlib.Path) -> list[str]:
         res = render(root, fresh, slides="plan")
         if not out.exists():   # まだ 1 度も作っていない（作ったばかりの案件）。チームの最後の段で作ってコミットする
             return []
+        if out.resolve() == (root / OUT).resolve():
+            why = DP.pending(out, res["catalog"])
+            if why:
+                return [why]
         # フォルダの下まで、deliverables/ からの相対パスで突き合わせる（共通の CSS・JS も比べる）
         want = {p.relative_to(fresh).as_posix(): p for p in generated_files(fresh)}
         have = {p.relative_to(out).as_posix(): p for p in generated_files(out) if p.suffix != ".pptx"}
@@ -2995,7 +3007,11 @@ def main(argv=None) -> int:
             return 1
         print("render --check: 生成物は原本と合っている")
         return 0
-    res = render(root, out, office_fit=a.office_fit)
+    try:
+        res = render(root, out, office_fit=a.office_fit)
+    except DP.MigrationError as e:
+        print(f"成果物の置き場所の移し替えで止まった: {e}")   # 「render: 」で始めない（同期が書けたと見なさないように）
+        return 1
     n = sum(len(fs) for _, fs in res["documents"])
     print(f"render: {out.relative_to(root) if out.is_relative_to(root) else out}/ に {len(res['documents'])} 文書（{n} ファイル）と成果物一覧（index.html）を書いた"
           f"・meta なし {len(res['no_meta'])} 件・どの文書にも入らない YAML {len(res['orphans'])} 件・様式との食い違い {len(res['warnings'])} 件")

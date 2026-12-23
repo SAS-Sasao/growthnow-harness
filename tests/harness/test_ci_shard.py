@@ -86,4 +86,3 @@ def test_組を回すときは_1_組目が根のテストを回す():
 @pytest.mark.parametrize("argv", [["0", "3"], ["4", "3"]])
 def test_無い組を指せば失敗にする(argv, capsys):
     assert ci_shard.main(argv) == 1 and not capsys.readouterr().out
-

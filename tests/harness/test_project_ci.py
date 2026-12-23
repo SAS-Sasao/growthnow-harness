@@ -100,6 +100,17 @@ def test_visual_check_の組は全部の形式を_1_回ずつ見て_xlsx_は_3_�
     assert len(shards["xlsx"]) == 3
 
 
+def test_HARNESS_に_CI_の範囲と_full_test_と_e2e_が飛ぶことを書く():
+    """案件の側の AI が最初に読むのは HARNESS.md（rules/testing.md は tests の下を触るときにしか読まれない）。道具の条件と文を合わせる。"""
+    spec = importlib.util.spec_from_file_location("ci_scope", ROOT / "payload/tools/ci_scope.py")
+    ci_scope = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ci_scope)
+    text = (ROOT / "payload/.claude/HARNESS.md").read_text(encoding="utf-8")
+    section = text.split("### 案件の CI", 1)[1].split("\n## ", 1)[0]
+    for word in (ci_scope.SYNC_PREFIX, *ci_scope.FULL_LABELS, "`test`", "`spec-check`", "`visual-check`", "@e2e", "tests/e2e/"):
+        assert word in section, word
+
+
 def test_案件の_CI_が全部を回す同期の枝の名前は_sync_projects_の切る枝と同じ():
     spec = importlib.util.spec_from_file_location("ci_scope", ROOT / "payload/tools/ci_scope.py")
     ci_scope = importlib.util.module_from_spec(spec)

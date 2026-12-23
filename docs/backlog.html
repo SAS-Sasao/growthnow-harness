@@ -208,7 +208,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td>作成日</td>
-<td><div class="cw xl">2026-12-20（2026-12-21 に 123〜127 を足した。2026-12-23 に 1 章の状態をそろえ、161〜171 を足した。2026-12-24 に SIer の目での点検から 190〜227 を足した）</div></td>
+<td><div class="cw xl">2026-12-20（2026-12-21 に 123〜127 を足した。2026-12-23 に 1 章の状態をそろえ、161〜171 を足した。2026-12-24 に SIer の目での点検から 190〜227 を、道具の不具合 228・229 を足した）</div></td>
 </tr>
 <tr>
 <td>読む人</td>
@@ -315,7 +315,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">128</td>
 <td data-label="内容"><div class="cw xl">マイグレーション案件のトレーサビリティマトリックス（現行の機能ごとに 移す・変える・捨てる・足す を要件定義で決め、要件・設計・テスト・移行まで ID でつなぐ）</div></td>
-<td data-label="状態"><div class="cw xl">未着手（126・127 と同じ整理の一部）</div></td>
+<td data-label="状態"><div class="cw xl">一部済（0.7.11。原本・Excel 4 シート・検査 MG1。設計・テスト・移すデータの列と MG7 は未着手）</div></td>
 </tr>
 <tr>
 <td data-label="番号">130</td>
@@ -568,6 +568,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">済（<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>。方法は楽観的な排他で、返し方は RFC 9110 の If-Match と RFC 6585 の 428 に合わせた）。あわせて、WBS の雛形の見本が古いまま（取込の基準の値が空）だったのを作り直し、見本の中身の照合を CI で回すようにした。残り: <code class="nw">review_sheet.py import</code>、比べてから置き換える瞬間と 2 つ目以降の原本で止まったときの先に書いた分、問合せの問いの文が変わった行への回答、plan.json の <code class="nw">base</code> を書き換える改ざん、原本のファイル単位で比べるため関係の無い直しでも止まる（値ごとの 3 方向の突き合わせは案）</div></td>
 </tr>
 <tr>
+<td data-label="番号">188</td>
+<td data-label="内容"><div class="cw xl">検査 MG1（トレーサビリティマトリックス）が見ない形が 12 件ある（指す ID の種類違い・決定の無い区分・非互換による変更の要件の欠け・変更の理由の欠け・廃止なのに要件あり・<code class="nw">items</code> の区分の新規・<code class="nw">new</code> の要件の欠けと ID の重なり・同じ業務 × 機能の 2 行・現行仕様に無い機能の行・機能名の空き・移し方の一覧に無い値・<code class="nw">req</code> の形の誤り）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（#58 のレビューで分かった分）</div></td>
+</tr>
+<tr>
 <td data-label="番号">190</td>
 <td data-label="内容"><div class="cw xl">PJ 管理の判断の閾値と、人に上げる条件の表</div></td>
 <td data-label="状態"><div class="cw xl">未着手（段 1。下の「190〜227」の節）</div></td>
@@ -756,6 +761,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">227</td>
 <td data-label="内容"><div class="cw xl">災害の復旧の手順と復旧の試験</div></td>
 <td data-label="状態"><div class="cw xl">未着手（4 段の後。下の「190〜227」の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">228</td>
+<td data-label="内容"><div class="cw xl">構成図の箱の印を、技術スタックの自由な文から推さない</div></td>
+<td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">229</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">visual_check.py</code> の案内を、PC 全体に入れない手順に直す</div></td>
+<td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">270</td>
@@ -1033,7 +1048,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>マイグレチームは現行部分（現行資産・現行仕様）が主、要件定義チームは次期システムが主。マイグレ案件だけは 2 チームで共同のものも出る（例: コンペア方針）。共同の成果物は、どちらが主で何を出すかを定義の 1 枚に書く</li>
 <li>未決: 現行仕様の復元・現新比較・切り替えの判断の担当</li>
-<li>ステップ 4 以降で xlsx を戻す（0.7.0 では Excel の章の表をまだ作れない DOC-R15・R16・P17・D05・D06・T11 の形式を HTML だけにした）</li>
+<li>ステップ 4 以降で xlsx を戻す（0.7.0 では Excel の章の表をまだ作れない DOC-R15・R16・P17・D05・D06・T11 の形式を HTML だけにした。DOC-R15 は 0.7.11 で戻した）</li>
 <li>試しの題材の候補: aws-samples/aws-mainframe-modernization-carddemo（Apache-2.0）。補欠 mybatis/jpetstore-6</li>
 <li>オーナーが貼った 126・127 の提案の全文は <code>docs/notes/2026-12-21/proposals-126-127.md</code></li>
 </ul>
@@ -1705,6 +1720,33 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>未確認: どの項目も作りを決めていない。手間の大きさは見積もっていない。外部の基準はデジタル庁 DS-100 の本文と IPA 共通フレーム 2013 の第 3 部の抜粋だけを照らした（本文の 2 章・8 章）</li>
 </ul>
+<h3 id="s-228-229-道具の案内と図の不具合-2026-12-24">228・229 道具の案内と図の不具合（2026-12-24）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>見つけた所</th>
+<th>起きること</th>
+<th>直し方の案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">228</td>
+<td data-label="見つけた所"><div class="cw">試しの案件の PR #14（2026-12-24）。文を直して避けた</div></td>
+<td data-label="起きること"><div class="cw xl">図の道具（<code class="nw">tools/diagrams.py</code>）は、技術スタックの選んだ値の自由な文（<code class="nw">choice</code>）から、構成図の箱の印（アイコン）を推す。「Ubuntu の」と書いた文から別の箱に Ubuntu の印が付き、KMS の印が隠れた</div></td>
+<td data-label="直し方の案"><div class="cw">印は自由な文から推さず、技術スタックの原本の決まった項目（製品の ID）から引く。推す場合は推した根拠を出し、図の検査で知らせる</div></td>
+</tr>
+<tr>
+<td data-label="番号">229</td>
+<td data-label="見つけた所"><div class="cw"><code class="nw">tools/visual_check.py</code> の案内の文（2026-12-24）</div></td>
+<td data-label="起きること"><div class="cw xl">日本語のフォントや LibreOffice が無いときの案内が、<code class="nw">sudo apt-get</code> で PC 全体に入れる形になっている。案件は開発の PC の全体には何も入れない決まりである</div></td>
+<td data-label="直し方の案"><div class="cw">案内を、案件の Docker のイメージか uv の <code class="nw">.venv</code> の中で用意する手順に直す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
 <div class="tbl stack">

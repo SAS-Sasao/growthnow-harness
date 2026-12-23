@@ -38,6 +38,8 @@ lists:
   # 前の形のレビュー指摘表（2026-12-20 の 19 列）の確認だけに使う。2026-12-21 のオーナー指摘で台帳の列から外した
   review_kind: {label: 指摘ステータス（指摘の区分）, values: [修正依頼, 質問, 要望, 確認]}
   review_spread: {label: 横展開の有無, values: [有, 無]}
+  tm_class: {label: 現行の機能の区分, values: [踏襲, 変更, 非互換による変更, 廃止, 新規]}   # トレーサビリティマトリックス（DOC-R15。空は未決）
+  tm_how: {label: 移し方, values: [流用, 自動変換, 手修正, 再作成]}
   decision_area: {label: 決定の分野, values: [日程, 範囲・要望, 業務, 機能, 非機能, 方式, 見積・費用, リスク・課題, 体制・会議体, 移行, その他]}
 
 checks:
@@ -58,6 +60,8 @@ checks:
   - {file: functional-requirements.yaml, key: items, field: kind, list: fn_kind}
   - {file: glossary.yaml, key: items, field: status, list: glossary_status}
   - {file: decisions.yaml, key: items, field: area, list: decision_area}
+  - {file: traceability.yaml, key: items, field: class, list: tm_class}
+  - {file: traceability.yaml, key: items, field: how, list: tm_how}
   - {file: phases.yaml, key: phases, field: status, list: phase_state}
   - {file: migration-runbook.yaml, key: steps, field: side, list: runbook_side}
   - {file: migration-runbook.yaml, key: steps, field: result, list: runbook_result}

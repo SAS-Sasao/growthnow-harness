@@ -107,3 +107,14 @@ def inboxes(root: pathlib.Path, catalog: dict, kind: str = "") -> list[pathlib.P
     """取り込むものを読むフォルダ。kind は ""（手で直した文書）・minutes・inquiries・review・wbs。"""
     base = pathlib.Path(root) / OUT / INCOMING
     return [base / kind if kind else base]
+
+
+def in_inbox(root: pathlib.Path, target: str, kinds: tuple[str, ...]) -> bool:
+    """target（root からの相対か絶対のファイル）が、受け口（kinds のフォルダ）の下にあるか。
+
+    取り込みの道具が done/ へ移してよいものを決める。.. を含む形は受けず、フォルダの symlink は解いて比べる。"""
+    path = pathlib.Path(root) / target
+    if ".." in pathlib.Path(target).parts or not path.name:
+        return False
+    path = path.parent.resolve() / path.name
+    return any(path.is_relative_to(d.resolve()) and path != d.resolve() for k in kinds for d in inboxes(root, {}, k))

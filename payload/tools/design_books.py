@@ -33,6 +33,7 @@ import doc_style as ST
 import func_design as FD
 import mig_books as MIG
 import tailor
+import ui_parts as UIP  # 画面の型と共通部品（DOC-D13 の 3・4 章・画面詳細設計書）
 import people
 
 DESIGN = "docs/02-design"
@@ -567,6 +568,7 @@ class Model:
 VIEW_SOURCES = {
     "functions": (("functions",), ()), "batches": (("batches",), ()), "screens": (("screens",), ("screens",)),
     "transitions": (("screens",), ("screens",)), "reports": (("reports",), ()), "interfaces": (("interfaces",), ()),
+    "ui_design": (("ui-parts", "screens"), ("screens",)), "ui_messages": (("ui-parts", "screens"), ("screens", "openapi")),
     "dataflow": (("interfaces",), ()), "apis": ((), ("openapi",)), "api_defs": ((), ("openapi",)),
     "entities": (("crud",), ("entities",)), "relations": ((), ("entities",)), "tables": ((), ("entities",)), "crud": (("crud",), ("entities",)),
     "modules": (("modules", "functions"), ()), "classes": (("modules",), ()),
@@ -609,6 +611,72 @@ def parse_feature(text: str, rel: str) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- 画面の型と共通部品（DOC-D13 の 3・4 章。原本は ui-parts.yaml）
+SLOT_NAMES = {"extra": "追加の区画", "detail": "選んだ 1 件の区画", "bulk": "一括の操作の区画", "tabs": "切り替えの区画",
+              "report": "帳票の選択", "preview": "見本", "header": "伝票の見出し", "lines": "明細", "summary": "合計と確認の結果",
+              "sections": "区画ごとの入力", "notices": "知らせ", "menu": "業務の入口", "entry": "入口", "result": "結果", "reason": "理由と直し"}
+DEFAULT_NAMES = {"size": "1 ページの件数", "max": "画面の上限", "csv_max": "CSV の上限", "row_height": "行の高さ"}
+STYLE_NAMES = {"color": "配色", "colour": "配色", "concept": "考え方", "device": "端末ごとの扱い", "keyboard": "キーボードの操作",
+               "layout": "配置", "motion": "動き", "type": "文字", "font": "文字", "typography": "文字", "words": "文言",
+               "spacing": "余白", "density": "詰め方", "accessibility": "見やすさへの配慮"}
+
+
+def ui_model(m: Model) -> UIP.UI:
+    return UIP.UI(m.y.get(UIP.STEM))
+
+
+def _screen_names(m: Model, ids) -> str:
+    return "\n".join(m.name(i) for i in ids) or "—"
+
+
+def _style_rows(m: Model) -> list[list]:
+    style = (m.y.get("screens") or {}).get("style")
+    if isinstance(style, dict):
+        rows = []
+        for k, v in style.items():
+            key = s(k)
+            label = STYLE_NAMES.get(key.lower(), "方針" if key.isascii() else key)
+            rows.append([label, "\n".join(s(x) for x in as_list(v))])
+        return rows
+    return [["方針", s(v)] for v in as_list(style)]
+
+
+def _default_text(d: dict) -> str:
+    return "\n".join(f"{DEFAULT_NAMES.get(s(k), '値')}: {f'{v:,}' if isinstance(v, int) and not isinstance(v, bool) else s(v)}"
+                     for k, v in (d or {}).items()) or "—"
+
+
+def ui_blocks(m: Model) -> list[tuple[str, list[tuple[str, float, str]], list[list]]]:
+    """画面の型・共通部品・書式・見た目の方針の表。[(見出し, 列, 行)]。行の無い表は出さない。"""
+    ui = ui_model(m)
+    if not ui.exists:
+        return []
+    used = {r["id"]: r["screens"] for r in UIP.uses(m.screen_details, ui.doc, m.openapi)}
+    out = []
+    pats = []
+    for pid, p in ui.patterns.items():
+        areas = " → ".join(s(a) for a in as_list(p.get("areas")))
+        slots = "・".join(SLOT_NAMES.get(s(x), "追加の区画") for x in as_list(p.get("slots")))
+        parts = "・".join(s(x.get("name")) for x in ui.pattern_parts(pid))
+        pats.append([s(p.get("name")), "\n".join(x for x in (areas, slots and f"差し込む区画: {slots}", s(p.get("use"))) if x) or "—",
+                     parts or "—", _screen_names(m, used.get(pid, [])), pid])
+    out.append(("画面の型", [("型", 22, "text"), ("区画の並びと使う場面", 46, "text"), ("使う部品", 30, "text"), ("使う画面", 24, "text"), ("ID", 8, "id")], pats))
+    parts = [[s(p.get("name")), "\n".join(s(r) for r in as_list(p.get("rules"))) or "—", _default_text(p.get("defaults") or {}),
+              _screen_names(m, used.get(pid, [])), pid] for pid, p in ui.parts.items()]
+    out.append(("共通部品", [("部品", 22, "text"), ("決め事", 46, "text"), ("既定の値", 30, "text"), ("使う画面", 24, "text"), ("ID", 8, "id")], parts))
+    fmts = [[s(f.get("name")), s(f.get("format"))] for f in as_list(ui.doc.get("formats")) if isinstance(f, dict)]
+    out.append(("書式", [("項目の種類", 22, "text"), ("表し方", 100, "text")], fmts))
+    out.append(("見た目の方針", [("項目", 22, "text"), ("方針", 100, "text")], _style_rows(m)))
+    return [b for b in out if b[2]]
+
+
+def ui_message_rows(m: Model) -> list[list]:
+    ui = ui_model(m)
+    used = {r["id"]: r["screens"] for r in UIP.uses(m.screen_details, ui.doc, m.openapi)}
+    return [[str(k), s(x.get("text")), s(x.get("kind")), s(x.get("when")) or "—", s(x.get("code")) or "—",
+             _screen_names(m, used.get(cid, [])), cid] for k, (cid, x) in enumerate(ui.messages.items(), 1)]
+
+
 # ---------------------------------------------------------------- 一覧の表（HTML と Excel で同じ列）
 def _fn_summary(m: Model, f: dict) -> str:
     fr = m.fr.get(s(f.get("id"))) or {}
@@ -646,6 +714,16 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
     if view.startswith("legacy_"):
         return MIG.view_rows(m, view)
     note = ""
+    if view == "ui_messages":
+        cols = [("No.", 5, "short"), ("文言", 50, "text"), ("種類", 8, "short"), ("出る場面", 28, "text"), ("エラーのコード", 24, "text"),
+                ("使う画面", 24, "text"), ("ID", 10, "id")]
+        rows = ui_message_rows(m)
+        note = ("同じ場面の知らせは、この一覧の文言を全部の画面で使う。「{…}」の所は画面ごとの言葉を入れる。"
+                "画面だけの文言は画面詳細設計書のメッセージにある。")
+        return cols, rows, note if rows else ""
+    if view == "ui_design":
+        cols = [("区分", 14, "text"), ("名前", 22, "text"), ("内容", 80, "text")]
+        return cols, [[t, r[0], r[1]] for t, _, rows_ in ui_blocks(m) for r in rows_], ""
     if view == "functions":
         cols = [("No.", 5, "short"), ("機能", 24, "text"), ("業務", 16, "link"), ("処理の概要", 46, "text"), ("使う画面", 24, "text"),
                 ("バッチ・API", 22, "text"), ("業務ルール", 20, "text"), (m.set_name("functions", "機能詳細設計書"), 26, "link"),
@@ -927,10 +1005,22 @@ def _href(target: str, at: str) -> str:
 
 def view_html(m: Model, view: str, at: str) -> str:
     """一覧の章の表。名前が主で、ID は右端の細い列。個別の設計書はファイルへのリンク。ID のセルに id="id-…" を付ける。"""
+    if view == "ui_design":   # 型・部品・書式・見た目の方針の 4 つの表
+        blocks = ui_blocks(m)
+        if not blocks:
+            return '<p class="empty">この章はまだ書いていない</p>'
+        return "".join(f"<h3>{html.escape(t)}</h3>" + _table_html(cols, rows, f"v-{view}-{k}", t, at) for k, (t, cols, rows) in enumerate(blocks, 1))
     cols, rows, note = view_rows(m, view)
-    esc = html.escape
     if not rows:
         return '<p class="empty">この章はまだ書いていない</p>'
+    out = _table_html(cols, rows, f"v-{view}", view_title(m, view), at)
+    if note:
+        out += f'<p class="fig-note">{html.escape(note)}</p>'
+    return out
+
+
+def _table_html(cols, rows, tid: str, title: str, at: str) -> str:
+    esc = html.escape
     kinds = {"text": "c-text", "id": "c-id", "short": "c-short", "link": "c-mid", "mark": "c-short"}
     head = "".join(f'<th class="{kinds.get(k, "c-text")}" scope="col">{esc(h)}</th>' for h, _, k in cols)
     body = []
@@ -949,13 +1039,10 @@ def view_html(m: Model, view: str, at: str) -> str:
     n = len(rows)
     filt = ""
     if n > 12:
-        filt = (f'<div class="tbar"><label>表の中を絞り込む <input type="search" data-filter="v-{esc(view)}" placeholder="名前・ID"></label>'
-                f'<span class="count" id="v-{esc(view)}-n" aria-live="polite">{n} 件</span></div>')
-    out = (f'{filt}<div class="table-wrap{" tall" if n > 12 else ""}" tabindex="0" role="region" aria-label="{esc(view_title(m, view))}（{n} 件）">'
-           f'<table class="rt" id="v-{esc(view)}"><thead><tr>{head}</tr></thead>{"".join(body)}</table></div>')
-    if note:
-        out += f'<p class="fig-note">{esc(note)}</p>'
-    return out
+        filt = (f'<div class="tbar"><label>表の中を絞り込む <input type="search" data-filter="{esc(tid)}" placeholder="名前・ID"></label>'
+                f'<span class="count" id="{esc(tid)}-n" aria-live="polite">{n} 件</span></div>')
+    return (f'{filt}<div class="table-wrap{" tall" if n > 12 else ""}" tabindex="0" role="region" aria-label="{esc(title)}（{n} 件）">'
+            f'<table class="rt" id="{esc(tid)}"><thead><tr>{head}</tr></thead>{"".join(body)}</table></div>')
 
 
 def view_title(m: Model, view: str) -> str:
@@ -1024,6 +1111,38 @@ class Book:
             ws.merge_cells(start_row=last + 2, end_row=last + 2, start_column=1, end_column=min(len(cols), 8))
             ws.row_dimensions[last + 2].height = DL.row_height_pt(nc.value.count("\n") + 1, ST.pt("note", "excel"))
         DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5" if freeze else None)
+
+    def stacked(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, float, str]], list[list]]]) -> None:
+        """1 枚のシートに、見出しの付いた表を縦に並べる（画面の型と共通部品の章）。列の幅はいちばん列の多い表で決め、
+        列の少ない表は最後の列を右端まで結合する。"""
+        from openpyxl.styles import Alignment, Font
+        from openpyxl.utils import get_column_letter
+        ws, lead = self._new(name, lead)
+        ncol = max((len(c) for _, c, _ in blocks), default=1)
+        widest = next((c for _, c, _ in blocks if len(c) == ncol), [("", 40, "text")])
+        for j, (_, w, _) in enumerate(widest, 1):
+            ws.column_dimensions[get_column_letter(j)].width = w
+        ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=ncol)
+        self._lead(ws, lead, ncol)
+        r = 4
+        for title, cols, rows in blocks or [("", [("内容", 40, "text")], [])]:
+            c = ws.cell(row=r, column=1, value=title or None)
+            c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
+            ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=ncol)
+            head = r + 1
+            for i, row in enumerate([[h for h, _, _ in cols]] + (rows or [[EMPTY] + [""] * (len(cols) - 1)])):
+                y = head + i
+                for j, v in enumerate(row, 1):
+                    cell = ws.cell(row=y, column=j, value=cell_text(v) or None)
+                    cell.alignment = Alignment(wrap_text=True, vertical="top")
+            last = head + max(len(rows), 1)
+            ST.excel_table(ws, head, 1, last, ncol, id_col=ncol if cols[-1][2] == "id" else None)
+            if len(cols) < ncol:
+                for y in range(head, last + 1):
+                    ws.merge_cells(start_row=y, end_row=y, start_column=len(cols), end_column=ncol)
+            DL.fit_rows(ws, head, last)
+            r = last + 2
+        DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True}, freeze="A4")
 
     def kv(self, name: str, lead: str, pairs: list[tuple[str, object]], base: str = "") -> None:
         """項目と内容の 2 列のシート（概要など。文で読む項目）。"""
@@ -1273,6 +1392,9 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
     for p in parts:
         if p["view"] == "legacy_rules" and MIG.rule_sheets(bk, m, p, rel):   # 現行の業務ルールは業務ごとに 1 シート
             continue
+        if p["view"] == "ui_design":   # 型・部品・書式・見た目の方針を 1 枚に縦に並べる
+            bk.stacked(str(p["name"]), str(p.get("lead") or ""), ui_blocks(m))
+            continue
         cols, rows, note = view_rows(m, str(p["view"]))
         if p["view"] == "it_patterns":   # テストの時に記入する列
             cols = cols + [("結果", 8, "short"), ("確認日", 11, "short"), ("確認者", 12, "text")]
@@ -1400,11 +1522,14 @@ def batch_book(m: Model, b: dict, path, rel, today, ver, d, map_model, project_n
 def screen_book(m: Model, sc: dict, path, rel, today, ver, d, map_model, project_name) -> None:
     sid = s(sc.get("id"))
     det = m.screen_details.get(sid) or {}
+    ui = ui_model(m)
+    pat = ui.patterns.get(s(det.get("pattern"))) or {}
     bk = Book(f"{d['name']}　{s(sc.get('name'))}", [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"),
                                                    ("対象", m.ref(sid)), ("版", ver), ("更新日", today)],
               about_pairs(d), position_of(m, d, map_model))
     bk.kv("概要", "この画面を誰が何のために使い、どの画面から来てどの画面へ行くかを示す。",
-          [("画面", s(sc.get("name"))), ("業務", m.business_link(sid)), ("種類", _screen_type(m, sc) or "—"), ("使う人", m.who(sc.get("roles") or sc.get("users")) or "—"),
+          [("画面", s(sc.get("name"))), ("業務", m.business_link(sid)), ("種類", _screen_type(m, sc) or "—")]
+          + ([("画面の型", s(pat.get("name")))] if pat else []) + [("使う人", m.who(sc.get("roles") or sc.get("users")) or "—"),
            ("目的", s(det.get("purpose") or sc.get("purpose")) or "—"), ("載る機能", m.refs(sc.get("fn")) or "—"),
            ("前の画面", m.refs(_prev_screens(m, sid)) or "—"), ("次の画面", m.refs(sc.get("next")) or "—")], base=rel)
     lay = det.get("layout") if isinstance(det.get("layout"), dict) else {}
@@ -1425,6 +1550,8 @@ def screen_book(m: Model, sc: dict, path, rel, today, ver, d, map_model, project
     frows = []
     for k, fld in enumerate([x for x in det.get("fields") or [] if isinstance(x, dict)], 1):
         tname, digits, values = type_parts(fld.get("type"))
+        if not values and s(fld.get("type")).lower() == "enum":   # 値の並びは写さず、エンティティの属性から引く
+            values = "・".join(UIP.attr_values(m.ent_by_name, s(fld.get("maps_to"))))
         checks = [s(fld.get("check"))] if s(fld.get("check")) else []
         if "min" in fld or "max" in fld:
             checks.append(f"{s(fld.get('min')) or '—'} 〜 {s(fld.get('max')) or '—'}")
@@ -1436,7 +1563,7 @@ def screen_book(m: Model, sc: dict, path, rel, today, ver, d, map_model, project
              [("No.", 5, "short"), ("項目", 20, "text"), ("入出力", 8, "short"), ("型", 10, "text"), ("桁", 6, "short"), ("必須", 6, "short"), ("初期値", 12, "short"),
               ("入力のチェック", 30, "text"), ("エンティティの属性", 24, "text")], frows, base=rel)
     conds = FD.conditions(det)
-    lst = FD.list_spec(det)
+    lst = UIP.effective_list(det, ui)
     if conds or lst or FD.is_search_screen(m, sc):   # 検索の画面（オーナー指摘 2026-12-21「受注番号だけでは利用しづらい」）
         bk.table("検索条件", "この画面で探すときの条件と、探し方（一致・部分一致・範囲・選択）・初期値・照らすエンティティの属性を示す。"
                  "番号だけでなく、日付の範囲・担当者・取引先・商品・状態でも探せるようにする。",
@@ -1446,8 +1573,17 @@ def screen_book(m: Model, sc: dict, path, rel, today, ver, d, map_model, project
                    s(c.get("maps_to")) or "—", s(c.get("note")) or "—"] for k, c in enumerate(conds, 1)], base=rel)
         bk.kv("一覧", "検索の結果を出す一覧の列（出力の項目）・並び順・件数（1 ページの件数と出せる上限）を示す。",
               [("一覧の列", "・".join(s(x) for x in as_list(lst.get("columns"))) or EMPTY), ("並び順", FD.sort_text(lst) or EMPTY),
-               ("件数", FD.page_text(lst) or EMPTY), ("一覧から移る先", s(lst.get("next") and m.name(lst.get("next"))) or "—")], base=rel)
-    msgs = {s(x.get("id")): x for x in det.get("messages") or [] if isinstance(x, dict)}
+               ("件数", FD.page_text(lst) or EMPTY)]
+              + ([("並べ替えできる列", s(lst.get("sortable")))] if as_list(lst.get("sortable")) else [])
+              + [("一覧から移る先", s(lst.get("next") and m.name(lst.get("next"))) or "—")], base=rel)
+    msgs = {x["id"]: x for x in UIP.resolve_messages(det, ui)}
+    confirms = {cid: s(x.get("text")) for cid, x in ui.messages.items()} | {k: x["text"] for k, x in msgs.items()}
+    acts = [a for a in as_list(det.get("actions")) if isinstance(a, dict)]
+    if acts:
+        bk.table("操作の帯", "この画面の操作を、主な操作・通常の操作・取り返せない操作・戻るに分けて示す。取り返せない操作は確認の窓を通す。",
+                 [("No.", 5, "short"), ("操作", 26, "text"), ("種類", 14, "short"), ("確認の文言", 46, "text"), ("補足", 26, "text")],
+                 [[str(k), s(a.get("label")), s(a.get("kind")), confirms.get(s(a.get("confirm")), s(a.get("confirm"))) or "—",
+                   s(a.get("note")) or "—"] for k, a in enumerate(acts, 1)], base=rel)
     erows = []
     for k, e in enumerate([x for x in det.get("events") or [] if isinstance(x, dict)], 1):
         mm = msgs.get(s(e.get("message")))
@@ -1457,9 +1593,13 @@ def screen_book(m: Model, sc: dict, path, rel, today, ver, d, map_model, project
     bk.table("動き", "ボタンを押したとき・画面を開いたときなどに、何をして（呼ぶ API・機能）どの画面へ移るかを示す。",
              [("No.", 5, "short"), ("きっかけ", 20, "text"), ("処理", 34, "text"), ("呼ぶ API・機能", 22, "text"), ("移る先", 22, "text"),
               ("メッセージ", 28, "text")], erows, base=rel)
-    bk.table("メッセージ", "この画面が出すメッセージの文言と、出す時を示す。",
-             [("No.", 5, "short"), ("種類", 10, "short"), ("文言", 50, "text"), ("出す時", 34, "text")],
-             [[list_no(x.get("id")) if s(x.get("id")) else str(k), s(x.get("kind")), s(x.get("text")), s(x.get("when")) or "—"]
+    shared = any(x["common"] for x in msgs.values())   # 共通の文言を使う画面だけ、どちらの文言かの列を足す
+    bk.table("メッセージ", "この画面が出すメッセージの文言と、出す時を示す。"
+             + ("区分が「共通」の文言は、画面一覧の共通メッセージ一覧の文言である。" if shared else ""),
+             [("No.", 5, "short"), ("種類", 10, "short"), ("文言", 50, "text"), ("出す時", 34, "text")]
+             + ([("区分", 10, "short")] if shared else []),
+             [[list_no(x["id"]) if x["id"] else str(k), x["kind"], x["text"], x["when"] or "—"]
+              + (["共通" if x["common"] else "この画面"] if shared else [])
               for k, x in enumerate(msgs.values(), 1)], base=rel)
     bk.table("関わる機能", "この画面に載る機能を示す。", [("機能", 44, "text"), (m.set_name("functions", "機能詳細設計書"), 40, "link")],
              [[m.ref(x), _link(m, "functions", x)] for x in as_list(sc.get("fn"))], base=rel)
@@ -1676,7 +1816,7 @@ def screen_io_pairs(m: Model, sc: dict) -> list[tuple[str, object]]:
     flds = [f for f in det.get("fields") or [] if isinstance(f, dict)]
     ins = [s(f.get("name")) for f in flds if s(f.get("io")) != "表示"]
     outs = [s(f.get("name")) for f in flds if s(f.get("io")) in ("表示", "入力と表示")]
-    lst = FD.list_spec(det)
+    lst = UIP.effective_list(det, ui_model(m))
     pairs: list[tuple[str, object]] = [
         ("目的", s(det.get("purpose") or sc.get("purpose")) or (f"{_names_inline(m, sc.get('fn'))}を行う" if as_list(sc.get("fn")) else "—")),
         ("使う人", m.who(sc.get("roles") or sc.get("users")) or "—"),

@@ -1,0 +1,168 @@
+# 画面の型と共通部品の雛形（汎用版が持つ。業務によらない分だけ）。
+#
+# 使い方: ux-designer が設計の段 3 の最初に、このファイルを docs/02-design/02-screens/ui-parts.yaml へ写し、案件の業務の言葉に直す。
+#   画面の詳細（specs/design/{業務}/screens/*.yaml）を書く担当を並べて立てる前に、1 人でここを書き終える。
+# 読むもの: tools/ui_parts.py（spec_check の UI1〜UI11・繰り返しの数え方）・tools/design_books.py（画面一覧 DOC-D13 の 3・4 章）。
+# 型・部品・共通メッセージを足すときは、ここでなく案件の原本に足す。案件をまたいで効く決まりは汎用版に戻す。
+meta: {title: 画面の型と共通部品, renders_to: [{doc: DOC-D13, part: "3"}, {doc: DOC-D13, part: "4"}]}
+
+# 文言の中の差し込みは、この書き方の 1 つに決める
+placeholder: "{項目名}"
+
+# 言い方の決め
+wording:
+  back: ["一覧へ戻る", "メニューに戻る", "開いた画面へ戻る", "入力を捨てて戻る"]
+  suru: 付けない          # ボタンの文言の語尾の「する」: 付けない（受注を登録）/ 付ける（受注を登録する）
+
+# 画面に扱いが要る、方式の共通のエラーのコード（方式設計書の共通のエラーに合わせて直す）
+common_codes:
+  - VERSION_CONFLICT
+  - LOCK_TIMEOUT
+  - DUPLICATE_REQUEST
+  - IDEMPOTENCY_KEY_MISMATCH
+  - FORBIDDEN
+  - UNAUTHENTICATED
+  - OPERATION_LOG_FAILED
+  - RESULT_LIMIT_OVER
+  - VALIDATION_ERROR
+
+# 画面の型（PT-NN）。areas は型が持つ区画、slots は業務ごとの区画を差し込む口の名前
+patterns:
+  - {id: PT-01, name: 検索と一覧, areas: ["見出し", "検索条件", "一覧", "操作"], slots: [extra], parts: [PA-01, PA-02, PA-03, PA-07, PA-08, PA-09, PA-10, PA-11, PA-12, PA-14], use: "条件で探し、一覧で見る"}
+  - {id: PT-02, name: 検索と一覧と選んだ 1 件, areas: ["見出し", "検索条件", "一覧", "操作"], slots: [detail], parts: [PA-01, PA-02, PA-03, PA-07, PA-08, PA-09, PA-10, PA-11, PA-12, PA-14], use: "一覧で選んだ 1 件の中身を、下か右の区画で見て直す"}
+  - {id: PT-03, name: 検索と一覧と一括の操作, areas: ["見出し", "検索条件", "一覧", "操作"], slots: [bulk], parts: [PA-01, PA-02, PA-03, PA-07, PA-08, PA-09, PA-10, PA-11, PA-12, PA-14], use: "一覧で行を選び、まとめて操作する"}
+  - {id: PT-04, name: 対象を切り替える一覧, areas: ["見出し", "検索条件", "一覧", "操作"], slots: [tabs], parts: [PA-01, PA-02, PA-03, PA-07, PA-09, PA-10, PA-11, PA-12, PA-14], use: "タブで対象を切り替え、条件と列が替わる"}
+  - {id: PT-05, name: 帳票の出力, areas: ["見出し", "検索条件", "操作"], slots: [report, preview], parts: [PA-01, PA-03, PA-07, PA-09, PA-11, PA-12, PA-13, PA-14], use: "帳票を選び、条件を指定して、見本を確認して出す"}
+  - {id: PT-06, name: 伝票型の登録, areas: ["見出し", "操作"], slots: [header, lines, summary], parts: [PA-01, PA-04, PA-05, PA-06, PA-07, PA-08, PA-09, PA-10, PA-11, PA-12, PA-14], use: "伝票の見出しと明細の表を入れて登録する"}
+  - {id: PT-07, name: 照会, areas: ["見出し", "操作"], slots: [header, lines], parts: [PA-01, PA-07, PA-08, PA-09, PA-10, PA-11, PA-12, PA-14], use: "伝票の形で表示し、取消などの操作を持つ"}
+  - {id: PT-08, name: マスタの登録, areas: ["見出し", "操作"], slots: [sections], parts: [PA-01, PA-05, PA-06, PA-07, PA-08, PA-09, PA-10, PA-11, PA-12, PA-14], use: "区画ごとに入力して保存する"}
+  - {id: PT-09, name: メニュー, areas: ["見出し"], slots: [notices, menu], parts: [PA-07, PA-11, PA-12, PA-14], use: "知らせの件数と、業務ごとの入口"}
+  - {id: PT-10, name: ログイン, areas: [], slots: [entry, result], parts: [PA-07, PA-11], use: "利用者を確認して入る"}
+  - {id: PT-11, name: 取込エラーの再処理, areas: ["見出し", "検索条件", "一覧", "操作"], slots: [detail, reason], parts: [PA-01, PA-02, PA-03, PA-07, PA-08, PA-09, PA-10, PA-11, PA-12, PA-14], use: "取り込めなかった行の理由を見て、直す・取り消す・送り直す"}
+  - {id: PT-12, name: 承認, areas: ["見出し", "検索条件", "一覧", "操作"], slots: [detail], parts: [PA-01, PA-02, PA-03, PA-07, PA-08, PA-09, PA-10, PA-11, PA-12, PA-14], use: "一覧から 1 件を選び、承認か差し戻しを決める"}
+
+# 共通部品（PA-NN）。rules は決め事、defaults は画面が書かなければ使う値、handles はその部品が扱う共通のエラーのコード
+parts:
+  - id: PA-01
+    name: 操作の帯
+    rules:
+      - 位置は一覧や明細の下に固定する
+      - "並びは、主な操作・通常の操作・取り返せない操作・戻るの順"
+      - 主な操作は 1 つだけにし、色で区別する
+      - 取り返せない操作は別の見た目にし、必ず確認の窓を通す
+      - 押せないときは、理由を添えて見せる
+      - "主な操作は Ctrl と Enter、戻るは Esc のキーでも動かせる"
+      - ボタンが多いときは、区画の中に置くものと帯に残すものを決める
+  - id: PA-02
+    name: 一覧の表
+    defaults: {size: 50, max: 1000, csv_max: 10000}
+    handles: [RESULT_LIMIT_OVER]
+    rules:
+      - 見出しの行を固定し、列の幅を変えられる
+      - 数値と金額は右に寄せる
+      - 0 件のときと上限を超えたときは、共通のメッセージを出す
+      - ページ送りは、件数・今のページ・前と次を出す
+      - 列の見出しで並べ替えるのは、並べ替えてよいと決めた列だけ
+      - 行は Enter のキーでも選べる
+  - id: PA-03
+    name: 検索条件
+    rules:
+      - 範囲は「から」と「まで」で入れ、今日・今週・今月を 1 押しで選べる
+      - 既定の条件を画面ごとに決め、「条件を消す」で既定に戻す
+      - Enter のキーで探す
+      - 画面を戻ったときも条件を残す
+  - id: PA-04
+    name: 明細の入力の表
+    rules:
+      - "矢印のキーで動き、最後の行で Enter を押すと行を足す"
+      - 行を消せる。行の上限を画面ごとに決める
+      - 行ごとの確認の結果と印を出す
+      - 合計の行を出す
+  - id: PA-05
+    name: コードで名前を引く欄
+    rules:
+      - コードを入れて Enter を押すと名前を引き、隣に出す
+      - 引けないときは、その場で印を付ける
+      - 名前とカナの一部でも引ける
+  - id: PA-06
+    name: 探して選ぶ小窓
+    rules:
+      - 何を探すかごとに、条件と一覧の列を決める
+      - 選ぶと元の欄に戻す
+      - キーボードで閉じられる
+  - id: PA-07
+    name: メッセージ
+    handles: [VALIDATION_ERROR, OPERATION_LOG_FAILED]
+    rules:
+      - "完了は短い時間だけ出し、注意とエラーは消すまで残す"
+      - 確認は窓で出し、欄の誤りは欄の下に出す
+      - 色だけに頼らず、記号と文字を並べる
+      - エラーの文言は、何が起きたかと次にすることを書く
+  - id: PA-08
+    name: 同時に操作したときの扱い
+    handles: [VERSION_CONFLICT, LOCK_TIMEOUT, DUPLICATE_REQUEST, IDEMPOTENCY_KEY_MISMATCH]
+    rules:
+      - ほかの人が先に変えたときは保存せず、読み直す操作を出し、入力は残す
+      - 混み合っているときは、もう一度操作できる
+      - 同じ操作を 2 回受け付けないように、受付の番号を画面を開いたときに作る
+  - id: PA-09
+    name: 書式
+    rules:
+      - 項目の型ごとの表し方は、書式の表のとおりにそろえる
+  - id: PA-10
+    name: 区分の値
+    rules:
+      - 区分の値の並びは、エンティティを正にし、画面は写さない
+      - 状態の印は、色・記号・文字をそろえる
+  - id: PA-11
+    name: 読み込み中
+    rules:
+      - 読み込みの間は、表の形の骨組みを出す
+      - 処理の途中は、ボタンを二度押せないようにする
+      - 時間のかかる出力は、進み具合を出し、取り消せる
+  - id: PA-12
+    name: 権限での出し分け
+    handles: [FORBIDDEN]
+    rules:
+      - 使えない操作は出さない
+      - 出し分けは見た目だけで守らず、API でも確認する
+  - id: PA-13
+    name: CSV と PDF の出力
+    rules:
+      - 今の条件で出す。画面の上限と CSV の上限は分ける
+      - 出力は操作の記録に残す
+      - 作れなかったときは、共通のメッセージを出す
+  - id: PA-14
+    name: 見出しとメニュー
+    handles: [UNAUTHENTICATED]
+    rules:
+      - 画面の名前・ログインした人・役割・知らせを出す
+      - 戻る先は、決めた言い方で同じ場所に置く
+
+# 書式（項目の型ごとの表し方）
+formats:
+  - {name: 金額, match: "decimal", format: "3 桁ごとのカンマと円を付け、右に寄せ、桁のそろう字で出す"}
+  - {name: 数量, match: "integer", format: "単位を付けて右に寄せる"}
+  - {name: 日付, match: "date", format: "年月日（西暦 4 桁・月 2 桁・日 2 桁）で出す"}
+  - {name: 日時, match: "timestamp", format: "日本時間の年月日と時分で出す"}
+  - {name: 状態の印, match: "enum", format: "色・記号・文字をそろえて出す"}
+  - {name: 真偽, match: "boolean", format: "当てはまるときだけ、意味の言葉で出す"}
+  - {name: 空の値, match: "none", format: "値が無い欄は横線で出し、0 は 0 と出す"}
+
+# 共通メッセージ（MSG-CNN）。code は API のエラーのコード、words は画面の「出る場面」に含まれると当たる言葉。
+# each: true は、欄ごと・場面ごとの文言を画面が持ってよいコード（共通の文言はまとめの知らせに使う）
+messages:
+  - {id: MSG-C01, kind: エラー, code: VERSION_CONFLICT, words: ["版が合わない"], when: "ほかの人が先に変えた", text: "ほかの人が先に変えました。最新の内容を読み直してから、もう一度直してください。"}
+  - {id: MSG-C02, kind: エラー, code: LOCK_TIMEOUT, words: ["混み合"], when: "混み合っていて処理できない", text: "混み合っています。もう一度操作してください。"}
+  - {id: MSG-C03, kind: 注意, code: DUPLICATE_REQUEST, words: [], when: "同じ操作を 2 回受け付けた", text: "同じ操作を受け付けています。結果を一覧で確認してください。"}
+  - {id: MSG-C04, kind: エラー, code: IDEMPOTENCY_KEY_MISMATCH, words: [], when: "受付の番号と中身が合わない", text: "操作をやり直してください。画面を開き直してから、もう一度入力してください。"}
+  - {id: MSG-C05, kind: エラー, code: FORBIDDEN, words: [], when: "使う権限が無い", text: "この操作をする権限がありません。"}
+  - {id: MSG-C06, kind: エラー, code: UNAUTHENTICATED, words: ["セッション切れ", "ログインの期限"], when: "ログインの期限が切れた", text: "ログインの期限が切れました。もう一度ログインしてください。"}
+  - {id: MSG-C07, kind: エラー, code: OPERATION_LOG_FAILED, words: [], when: "操作の記録を残せない", text: "記録を残せなかったため、処理を中止しました。もう一度操作してください。"}
+  - {id: MSG-C08, kind: 注意, code: RESULT_LIMIT_OVER, words: [], when: "出せる上限を超えた", text: "条件に合う{対象}が{上限}件を超えました。条件を絞ってください。"}
+  - {id: MSG-C09, kind: エラー, code: VALIDATION_ERROR, each: true, words: [], when: "入力に誤りがある", text: "入力に誤りがあります。印の付いた欄を直してください。"}
+  - {id: MSG-C10, kind: 情報, words: ["0 件"], when: "探した結果が 0 件", text: "条件に合う{対象}はありません。"}
+  - {id: MSG-C11, kind: 確認, words: [], when: "取り返せない操作の前", text: "{操作}を行います。よろしいですか。"}
+
+# 繰り返しの候補（tools/ui_parts.py scan）の採否。共通にしないと決めたものは理由を書く
+decided: []

@@ -107,6 +107,10 @@
      知らない ID（移行計画・エンティティ・属性・まとまり・ルール・コード・ツール）・移行ツールの役割が 4 つのどれでもない（エラー）・
      全体テスト計画に移行リハーサルの段が無い・移行ツールを通す結合テストのシナリオ（migration）が無い（警告）・
      方式やリハーサルの回数が移行計画と違う・エンティティの必須の属性に対応表の行が無い・移行リハーサルの終わりの条件に件数・金額が無い（警告）
+  UI 画面の型と共通部品（オーナー指摘 2026-12-24。原本は docs/02-design/02-screens/ui-parts.yaml。tools/ui_parts.py）:
+     UI1 型が無い・区画が型に無い / UI2 共通メッセージの場面に文言を書いている・無い ref（エラー）/ UI3 一覧の上限と API の件数・並べ替えの引数 /
+     UI4 呼ぶ API の共通のエラーの扱い / UI5 操作の帯と取り返せない操作の確認 / UI6 差し込みの書き方 / UI7 区分の値の写し /
+     UI8 戻ると語尾の言い方 / UI10 繰り返しの候補の採否 / UI11 実装（src/web）で共有の部品の外に作り直す・社内向けと社外向けの読み込み（エラー）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
      E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
@@ -152,6 +156,7 @@ import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）
 import legacy  # noqa: E402  （現行の引き継ぎの原本の検査。LG1〜LG5）
 import data_std  # noqa: E402  （データ設計の標準。D9〜D15・D25。オーナー指摘 2026-12-21）
+import ui_parts  # noqa: E402  （画面の型と共通部品。UI1〜UI11。オーナー指摘 2026-12-24）
 import check_levels  # noqa: E402  （警告の優先度・残す理由・ゲートの記録と格上げ。オーナー承認 2026-12-22）
 
 ID_RE = re.compile(
@@ -683,7 +688,7 @@ def check_screen_details(repo: Repo, rep: Report):
                 rep.warn("D4", where, f"{sid} の項目「{f.get('name')}」に型が無い")
         if not det.get("events"):
             rep.warn("D4", where, f"{sid} に動き（events: ボタン・イベント → 処理・行き先）が無い")
-        msgs = {m.get("id") for m in det.get("messages") or [] if isinstance(m, dict)}
+        msgs = ui_parts.message_ids(det)   # 共通メッセージを ref で指す行も含む
         for e in det.get("events") or []:
             if not isinstance(e, dict):
                 continue
@@ -691,6 +696,15 @@ def check_screen_details(repo: Repo, rep: Report):
                 rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」の行き先 {e['next']} が画面一覧に無い")
             if e.get("message") and e["message"] not in msgs:
                 rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」のメッセージ {e['message']} が messages に無い")
+
+
+def check_ui_parts(repo: Repo, rep: Report):
+    """UI1〜UI11 画面の型と共通部品（docs/02-design/02-screens/ui-parts.yaml。tools/ui_parts.py）。"""
+    ui_doc = repo.d("ui-parts.yaml")
+    found = ui_parts.check(repo.screens, ui_doc, repo.openapi, list(repo.entities.values()))
+    found += ui_parts.code_check(repo.root, ui_doc)
+    for level, code, where, msg in found:
+        (rep.err if level == "error" else rep.warn)(code, where or repo.dp(ui_parts.STEM + ".yaml"), msg)
 
 
 def check_interface_details(repo: Repo, rep: Report):
@@ -1868,6 +1882,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
         check_release_spec_inquiries(repo, rep)
     check_design(repo, rep)
     check_screen_details(repo, rep)
+    check_ui_parts(repo, rep)
     check_interface_details(repo, rep)
     check_integration_tests(repo, rep)
     check_function_details(repo, rep)

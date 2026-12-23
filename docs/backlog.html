@@ -208,7 +208,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td>作成日</td>
-<td><div class="cw">2026-12-20（2026-12-21 に 123〜127 を足した。2026-12-23 に 1 章の状態をそろえ、161〜170 を足した）</div></td>
+<td><div class="cw">2026-12-20（2026-12-21 に 123〜127 を足した。2026-12-23 に 1 章の状態をそろえ、161〜171 を足した）</div></td>
 </tr>
 <tr>
 <td>読む人</td>
@@ -526,6 +526,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">170</td>
 <td data-label="内容"><div class="cw xl">マイグレの原本の検査で、機械で止められない残り（細切れの根拠・数字だけや英字だけのパスワード）</div></td>
 <td data-label="状態"><div class="cw">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">171</td>
+<td data-label="内容"><div class="cw xl">実装チームに superpowers（Claude Code のプラグイン）の思想と実行論を取り入れる。BDD と同居させる</div></td>
+<td data-label="状態"><div class="cw">未着手（優先度 高。2026-12-23 オーナー依頼。下の 171 の節）</div></td>
 </tr>
 </tbody>
 </table>
@@ -997,6 +1002,74 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h3 id="s-171-実装チームに-superpowers-の思想を取り入れる-優先度-高-2026-12-23">171 実装チームに superpowers の思想を取り入れる（優先度 高。2026-12-23）</h3>
+<ul>
+<li>オーナー:「実装チームについての依頼※後で対応の中に優先度高めに入れてほしい / https://github.com/obra/superpowers / 上記のプラグインの思想を実装チームにも踏襲したい※実装チームで不足している思想や実行論があれば入れてほしい / ※BDDの考え方と同居できることを前提としている / 参考記事 https://qiita.com/nogataka/items/c2e73515e65533986421」</li>
+<li>読んだもの: superpowers の main（commit <code class="nw">522986d</code>、2026-12-12）の README と skill 15 本、参考記事。ライセンスは MIT。記事は 2026 年 1 月時点の版で、レビューの段・計画の粒度の書き方が今の版と違う</li>
+<li>汎用版の実装チーム（<code class="nw">build-loop</code>・implementer・test-writer・3 つのレビュー・hooks）に<strong>ある</strong>もの: 設計の承認まで作らない（凍結の版）・テストを先に書く・期待値を実装で変えない・主張でなく証拠・作業の隔離とドラフトの PR</li>
+</ul>
+<p><strong>足りない思想・実行論</strong>（どれも作りは決めていない）</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>見出し</th>
+<th>superpowers の考え</th>
+<th>汎用版の今</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="見出し">赤の質</td>
+<td data-label="superpowers の考え"><div class="cw">正しい理由で落ちるのを見る（エラーでなく失敗・未実装のため）</div></td>
+<td data-label="汎用版の今"><div class="cw">test-writer は「実装の無い所で落ちる」まで。落ちた理由は分けない</div></td>
+</tr>
+<tr>
+<td data-label="見出し">1 件ずつ緑と最小の実装</td>
+<td data-label="superpowers の考え"><div class="cw">1 本ずつ通し、毎回テスト全体を回す。頼まれていないものを作らない</div></td>
+<td data-label="汎用版の今"><div class="cw">まとめて通す。作りすぎの決まりとレビューの観点が無い</div></td>
+</tr>
+<tr>
+<td data-label="見出し">原因を調べてから直す</td>
+<td data-label="superpowers の考え"><div class="cw">仮説を立てて最小の変更で試す。3 回直して駄目なら作りを疑う</div></td>
+<td data-label="汎用版の今"><div class="cw">3 回でモデルを上げる・5 周で人を呼ぶ。原因の調べの手順は無い</div></td>
+</tr>
+<tr>
+<td data-label="見出し">統括が自分で確かめる</td>
+<td data-label="superpowers の考え"><div class="cw">担当の「済んだ」は差分と今回の実行で確かめる</div></td>
+<td data-label="汎用版の今"><div class="cw">担当の返答の書き方はあるが、統括が確かめ直す決まりは無い</div></td>
+</tr>
+<tr>
+<td data-label="見出し">計画の粒度</td>
+<td data-label="superpowers の考え"><div class="cw">タスクごとにファイル・確かめのコマンド・期待する出力。テストが当たらない入力も挙げる</div></td>
+<td data-label="汎用版の今"><div class="cw">PR の本文に対象のシナリオと UT の表</div></td>
+</tr>
+<tr>
+<td data-label="見出し">指摘の受け方</td>
+<td data-label="superpowers の考え"><div class="cw">指摘は検証してから直し、誤りは根拠で返す。黙って捨てない</div></td>
+<td data-label="汎用版の今"><div class="cw">「指摘があれば実装へ戻る」だけ</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>BDD との同居の方針の案</strong></p>
+<ul>
+<li>仕様から写すテスト（ステップ定義・UT）は契約として、今のまま test-writer が先にまとめて書いて確定する。TDD の「赤を見る」は test-writer が全件で、「緑を見る」は implementer が 1 件ずつ担う</li>
+<li>実装の順は「1 シナリオ → それが呼ぶ UT」のまとまりごとに、緑 → テスト全体 → コミット。仕様の外の細部（<code class="nw">tests/unit/internal/</code>）だけは implementer が自分で赤 → 緑を回す</li>
+<li>仕様・期待値・技術スタックに関わることは今のとおり止めて人を呼ぶ。実装の内側の選択だけを「判断」として記録して進む</li>
+</ul>
+<p><strong>オーナーに決めてもらうこと</strong></p>
+<ol>
+<li>取り入れ方: 考え方だけを汎用版の言葉で書き起こす（推す）か、原文の訳を置く（MIT の表示を同梱）か</li>
+<li>契約のテストは test-writer が書いて確定、の形を残す（推す）か、実装者が 1 件ずつ書く形に寄せるか</li>
+<li>赤の確かめ方: テストごとに落ちた理由を返させる（推す）か、名前だけの骨組みを先に置くか</li>
+<li>止まらずに決める範囲: 実装の内側だけ（推す）か、今のとおり全部止めるか</li>
+<li>タスクごとのレビュー: 足さずに周のレビューの渡し方を直す（推す）か、大きな feature だけ足すか</li>
+<li>テストの出力の警告: 指摘に数えるか</li>
+</ol>
+<ul>
+<li>未確認: 実装チームを試しの案件で回した記録は無く、今の振る舞いは観測していない。pytest-bdd で対象のモジュールが無いときに失敗になるかエラーになるかは動かしていない。手間と費用は見積もっていない</li>
+</ul>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
 <div class="tbl stack">

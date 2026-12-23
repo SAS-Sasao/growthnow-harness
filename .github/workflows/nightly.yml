@@ -1,0 +1,85 @@
+# 汎用版の全件のテスト（毎晩 1 回と手で起動）。PR の ci.yml で飛ぶもの（LibreOffice と日本語のフォント・Chromium・公開の試しの案件が
+# 要るテスト）もここで回す。
+# ここでも回らないもの: Windows の本物の Office（PowerPoint・Word・Excel）が要るテストは手元だけ。案件の写しの E2E
+# （tests/harness/test_relayout_e2e.py）は基準の版と PR の版を比べるので、main だけのここでは回さず relayout-e2e.yml が回す
+# 落ちたら report の job が Issue を立てる（同じ題の open の Issue があればコメントを足す）
+name: nightly
+
+on:
+  schedule:
+    - cron: "37 17 * * *"   # 毎日 02:37（JST）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: LibreOffice と日本語のフォント
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libreoffice-writer libreoffice-calc libreoffice-impress fonts-noto-cjk
+          soffice --version | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 公開の試しの案件（テストはホームの growthnow-trial-app を読む）
+        run: |
+          set -euo pipefail
+          git clone -q https://github.com/SAS-Sasao/growthnow-trial-app.git "$HOME/growthnow-trial-app"
+          git -C "$HOME/growthnow-trial-app" log -1 --format='試しの案件: %H（%cs）' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Chromium（Playwright）
+        working-directory: payload
+        run: |
+          set -euo pipefail
+          uv sync
+          uv run playwright install --with-deps chromium
+      - name: 管理コマンドのテストと手順書の HTML
+        if: matrix.shard == 1
+        run: |
+          set -euo pipefail
+          uv sync
+          uv run pytest -q -rs tests
+          uv run python bin/build_docs.py --check
+      - name: 配るもの（payload）のテスト
+        working-directory: payload
+        run: |
+          set -euo pipefail
+          files=$(python3 ../bin/ci_shard.py ${{ matrix.shard }} 3)
+          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 $files
+      - name: 配るもの（payload）の検査
+        if: matrix.shard == 1
+        working-directory: payload
+        run: uv run python tools/spec_check.py
+
+  report:
+    needs: full
+    if: ${{ !cancelled() && needs.full.result != 'success' }}   # 時間の上限で止まった場合も含める
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Issue を立てる（同じ題の open があればコメント）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: nightly のテストが落ちた
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          body="$RUN_URL（ブランチ $GITHUB_REF_NAME・コミット $GITHUB_SHA）"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
+            --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"
+          fi

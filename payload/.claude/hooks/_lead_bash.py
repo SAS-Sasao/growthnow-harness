@@ -421,6 +421,80 @@ def run_targets(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
     return None
 
 
+# tools/ の道具のうち、コマンドに書いた先へ書くもの。指定 → (値がディレクトリか)。位置の引数で指すものは POSITIONAL_OUT
+OPTION_OUT = {
+    "build_pages.py": {"--out": False},          # 先を消してから作り直すので、rm と同じくディレクトリそのものを見る
+    "deploy_gate.py": {"--out": False},
+    "diagrams.py": {"--out": False},
+    "flow_sheet.py": {"--out": False},
+    "office_export.py": {"--out": True},
+    "render.py": {"--out": True},
+    "render_slides.py": {"--out": True},         # template だけはファイル
+    "usage_report.py": {"--out": False, "--records": True},
+    "visual_check.py": {"--out": True},
+}
+# 道具 → (書き先になる位置の引数の番号, 値を取る指定, その引数を読む前に要る副コマンド)
+POSITIONAL_OUT = {
+    "convert_xls.py": (1, (), None),
+    "review_sheet.py": (1, ("--name", "--id", "--root", "--days", "--today"), "new"),
+    "wbs_sheet.py": (0, ("--plan",), None),
+}
+UNREADABLE = "?/"     # 変数の展開や行き先の分からない cd で、書き先が読めない印（どの置き場所にも当たらない）
+
+
+def script_name(word: str) -> str:
+    """走らせる道具のファイル名（tools/x.py・x.py・-m tools.x の形）。"""
+    if word.startswith("tools.") and "/" not in word:
+        return word.split(".")[1] + ".py"
+    return word.rpartition("/")[2]
+
+
+def tool_outputs(cmd: str, cwd: pathlib.Path) -> list[tuple[str, bool]]:
+    """tools/ の道具が、引数で指した先に書くもの。[(絶対パス。読めなければ ?/ の形, ディレクトリか)]。
+    コマンドに書いた指定と位置の引数だけを見る。plan.json などのファイルの中で指す先は、ここでは分からない。"""
+    out, where = [], pathlib.Path(cwd).resolve()
+    for _, words in expand(cmd):
+        head = words[0].rpartition("/")[2]
+        if head in ("cd", "pushd"):
+            where = move(where, words[1] if len(words) > 1 else "~")
+            continue
+        runner = head in ("uv", "uvx", "xargs") or re.fullmatch(r"python[\d.]*", head)
+        at = next((i for i, w in enumerate(words) if (i == 0 or runner)
+                   and (script_name(w) in OPTION_OUT or script_name(w) in POSITIONAL_OUT)), None)
+        if at is None:
+            continue
+        name, args, base = script_name(words[at]), words[at + 1:], where
+        if "--directory" in words[:at]:
+            base = move(base, words[words.index("--directory") + 1])
+
+        def add(value: str, is_dir: bool) -> None:
+            if "$" in value or "`" in value or base is None:
+                out.append((UNREADABLE + value, False))
+            else:
+                out.append(((base / pathlib.Path(value).expanduser()).resolve().as_posix(), is_dir))
+
+        for i, a in enumerate(args):
+            option, eq, value = a.partition("=")
+            if len(option) <= 2 or not option.startswith("--"):
+                continue
+            for full, is_dir in OPTION_OUT.get(name, {}).items():
+                if full.startswith(option) and (eq or i + 1 < len(args)):      # argparse は省略形（--ou）も受ける
+                    add(value if eq else args[i + 1], is_dir and not (name == "render_slides.py" and "template" in args))
+        if name in POSITIONAL_OUT:
+            index, takes, sub = POSITIONAL_OUT[name]
+            found, rest = [], list(args)
+            while rest:
+                a = rest.pop(0)
+                if a.startswith("-") and a != "-":
+                    if "=" not in a and len(a) > 2 and any(t.startswith(a) for t in takes):
+                        rest = rest[1:]
+                else:
+                    found.append(a)
+            if (sub is None or found[:1] == [sub]) and len(found) > index:
+                add(found[index], False)
+    return out
+
+
 def signal_reason(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
     """人がいない印・止める合図を消す（移す）コマンドなら、その理由。"""
     where, root = pathlib.Path(cwd).resolve(), pathlib.Path(root).resolve()

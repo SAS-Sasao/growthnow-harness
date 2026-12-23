@@ -189,6 +189,9 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
 <li><a href="#s-0-7-6-の詳細">0.7.6 の詳細</a></li>
+<li><a href="#s-0-7-5-の詳細">0.7.5 の詳細</a></li>
+<li><a href="#s-0-7-4-の詳細">0.7.4 の詳細</a></li>
+<li><a href="#s-0-7-3-の詳細">0.7.3 の詳細</a></li>
 <li><a href="#s-0-7-2-の詳細">0.7.2 の詳細</a></li>
 <li><a href="#s-0-7-1-の詳細">0.7.1 の詳細</a></li>
 <li><a href="#s-0-7-0-の詳細">0.7.0 の詳細</a></li>
@@ -244,6 +247,24 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-23</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">テーブル名の決まり（命名規則表のテーブル名の部）と、物理名の検査 D11.物理名を足した。設計の承認で止まる（残す理由を書けば通る）（下の「0.7.6 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.5</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">小さな不具合の直し。守りが道具の出力先の指定と <code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code> を見る。<code class="nw">visual_check</code>・<code class="nw">render.py</code>・<code class="nw">render_slides.py</code> は、指定が無ければ本物の Office を使わない。D23 の誤検知・<code class="nw">design_trace.py --conflicts</code>・<code class="nw">inquiries.py</code> の <code class="nw">link</code> の字下げと空の原本への <code class="nw">merge</code> を直す（下の「0.7.5 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.4</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">様式の名前（IPA様式・デジタル庁様式）をファイル名から外した（6 文書。下の「0.7.4 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.3</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">成果物の置き場所（工程のフォルダ・レビュー指摘表・取り込みの置き場所）を道具 <code class="nw">tools/deliverable_paths.py</code> の 1 か所で決めるようにした。出力は変えていない（下の「0.7.3 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.2</td>
@@ -475,6 +496,80 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>フェーズゲートの記録（<code class="nw">gate-log.yaml</code>）に 2 回残ると高に上がり、残す理由では通らなくなる</li>
 </ul>
 <p>試しの案件は 51 のエンティティのうち 49 が当たる（直しは設計の改訂で行う）。</p>
+<h2 id="s-0-7-5-の詳細">0.7.5 の詳細</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>直したこと</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">守り（<code class="nw">guard_bash.py</code>。backlog 161）</div></td>
+<td><div class="cw xl"><code class="nw">tools/</code> の道具に書き先を指定する形（<code class="nw">--out</code>・<code class="nw">--records</code>、<code class="nw">convert_xls.py</code>・<code class="nw">wbs_sheet.py</code>・<code class="nw">review_sheet.py new</code> の位置の引数）の指した先も、書き込み先として見る。撮った画像の置き場 <code class="nw">.claude/state/visual/</code> は除く</div></td>
+</tr>
+<tr>
+<td><div class="cw">守り（backlog 162）</div></td>
+<td><div class="cw xl"><code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code>・<code class="nw">git checkout HEAD &lt;ファイル&gt;</code>・<code class="nw">-p</code>・<code class="nw">--patch</code>・<code class="nw">--pathspec-from-file</code>（<code class="nw">--patc</code>・<code class="nw">--pathspec-fr=</code> のような省略形も）を止める。追跡しているかファイルがある名前、読めない名前、読めない場所（<code class="nw">cd "$X"</code>）は、止める側に倒して理由と <code class="nw">git switch</code> を出す。枝の切り替えは通す</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">visual_check.py</code>（backlog 163）</div></td>
+<td><div class="cw xl"><code class="nw">--engine</code> の既定を <code class="nw">libreoffice</code> にした。本物の Office は <code class="nw">--engine office</code> か <code class="nw">auto</code> を指定したときだけ使う</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">render.py</code>・<code class="nw">render_slides.py</code> の既定（backlog 163）</div></td>
+<td><div class="cw xl"><code class="nw">--office-fit</code> の既定を <code class="nw">off</code>、<code class="nw">render_slides.py visual</code> の <code class="nw">--engine</code> の既定を <code class="nw">libreoffice</code> にした（関数の既定も同じ）。PowerPoint で高さを測るには <code class="nw">--office-fit auto</code> を指定する</div></td>
+</tr>
+<tr>
+<td><div class="cw">守りの拒否の文</div></td>
+<td><div class="cw xl">書き先が変数で読めないときは「書き先が変数で読めない: $OUT」と出す</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">data_std.py</code> の D23</div></td>
+<td><div class="cw xl">状態の値を、値の全体で比べる。「出荷確定」の中の「確定」、「未確定」、ほかの長い状態の値の一部は数えない。「再確定」「仮確定」は「確定」に数える（状態の値に「仮確定」があるときは、そちらを指す）</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">design_trace.py</code></div></td>
+<td><div class="cw xl"><code class="nw">--conflicts</code> を <code class="nw">--gaps</code>・<code class="nw">--impl</code> と一緒に渡すと、その指定の表の後に食い違いの表も出す</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">inquiries.py link</code></div></td>
+<td><div class="cw xl">次の行からの並びに足すとき、今ある並びの字下げにそろえる。深く足すと前の値につながって 1 つの文字列になっていた</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">inquiries.py merge</code></div></td>
+<td><div class="cw xl">問合せの原本が <code class="nw">items: []</code> だと、改行が消えて YAML が壊れて落ちていたのを直した</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>塞げていないもの（161）。</p>
+<ul>
+<li>道具がファイルの中で指す書き先は、コマンドの文字列に出ないので守りでは見えない。<code class="nw">doc_import.py --apply --plan</code> は、<code class="nw">plan.json</code> が指すファイルへ書き戻す（コードを読んで確かめた。動かしてはいない）。<code class="nw">intake.py --apply --plan</code> は、<code class="nw">plan.json</code> が指すファイルを <code class="nw">done/</code> へ移す</li>
+<li><code class="nw">--root</code> で別の場所を指す形は見ない（道具が書くのは、その下の決まった名前のファイル）</li>
+<li><code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> を前に付けた形と、<code class="nw">xargs git checkout</code>・git の alias は通る（backlog 172・173）</li>
+</ul>
+<p>D23 の語の境目は、前後が漢字・片仮名・英数かで決める（前の「全部」「全件」「再」「仮」と、エンティティの名前は除く）。「一括確定」のように状態を指す複合語は、数えない側になる。</p>
+<h2 id="s-0-7-4-の詳細">0.7.4 の詳細</h2>
+<p>backlog 113-2 の対応である（成果物のディレクトリの組み替えの 3 本目）。</p>
+<ul>
+<li>次の 6 文書のファイル名から様式の名前を外した。どの様式かは ID の <code class="nw">-DS</code>・<code class="nw">-IPA</code> で分かる: DOC-R00-DS 要件定義書・DOC-P01-DS PJ 計画書・DOC-P02-DS WBS・DOC-P12-DS 課題管理簿・DOC-P13-DS リスク管理簿・DOC-R11-IPA 非機能要求グレード活用シート</li>
+<li>案件では、同期の後の作り直しで古い名前の生成物が消え、新しい名前で作られる。これらを指すリンクやメモは名前を直す</li>
+<li>関連の図（成果物どうしのつながり）の箱の名前からも様式の名前が消えるので、案件の PowerPoint は全部作り直しになる</li>
+<li>雛形集（<code class="nw">docs/templates/blank/</code>）のこの 6 文書のフォルダとファイルの名前も変えた</li>
+</ul>
+<h2 id="s-0-7-3-の詳細">0.7.3 の詳細</h2>
+<p>成果物のディレクトリの組み替え（backlog 123）の 2 本目である。置き場所の決め方を 1 か所に寄せただけで、案件の成果物の置き場所も中身も変えていない。</p>
+<ul>
+<li><code class="nw">tools/deliverable_paths.py</code> を足した。工程のフォルダの名前・文書のフォルダ・ファイル名・1 件 1 ファイルの置き場所・レビュー指摘表のフォルダと台帳の名前・取り込みの置き場所を持つ</li>
+<li><code class="nw">render.py</code>・<code class="nw">render_slides.py</code>・<code class="nw">design_books.py</code>（工程のフォルダの表を 3 か所に持っていた）と、<code class="nw">review_sheet.py</code>・<code class="nw">review_summary.py</code>・<code class="nw">wbs_sheet.py</code>・<code class="nw">subsystems.py</code>・<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>・<code class="nw">wbs_sync.py</code> の直書きを、この道具から作る形にした</li>
+<li>道具の中の直書きが残っていれば <code class="nw">test_no_legacy_paths.py</code> が失敗するようにした（道具の範囲。手引き・雛形・テストは切り替えの版で広げる）</li>
+<li>汎用版の E2E を短くした。基準の版では作り直さず、試しの案件にコミット済みの成果物と比べる。案件の pytest は並列に回す。workflow <code class="nw">relayout-e2e.yml</code> は、手で起動したときと PR に <code class="nw">run-e2e</code> のラベルを付けたときだけ回す</li>
+<li>直したこと: WBS の成果物の行で、成果物一覧（DOC-X01）の置き場所を工程のフォルダの下と書いていた（実際は直下）</li>
+<li>レビューの指摘で、残っていたパスの組み立て（<code class="nw">design_books.py</code>・<code class="nw">wbs_sheet.py</code>）と <code class="nw">deliverables</code> の直書き（<code class="nw">spec_check.py</code>・<code class="nw">visual_check.py</code>）もこの道具から作る。WBS の W9 は文書のファイルを <code class="nw">find_files</code> で探すので、同じ名前なら <code class="nw">deliverables/</code> の下のどのフォルダにあっても「ある」と見る</li>
+</ul>
 <h2 id="s-0-7-2-の詳細">0.7.2 の詳細</h2>
 <p>成果物のディレクトリの組み替え（backlog 123・113-2・111・121）の 1 本目である。案件の成果物の置き場所はまだ変えていない。</p>
 <ul>

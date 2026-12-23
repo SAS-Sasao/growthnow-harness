@@ -250,7 +250,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">113-2</td>
 <td data-label="内容"><div class="cw xl">様式の名前（IPA様式・デジタル庁様式）をファイル名から外す</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済（0.7.4。下の 113-2 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">116</td>
@@ -480,17 +480,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">161</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">guard_bash</code> はコマンドの文字列で見るので、<code class="nw">tools/</code> の道具を通した書き込みは見ない（守りの穴）</div></td>
-<td data-label="状態"><div class="cw">未着手（下の「161〜170」の節）</div></td>
+<td data-label="状態"><div class="cw">出力先の指定は済み（0.7.5）。<code class="nw">plan.json</code> の中で指す書き先は残り（下の「161〜170」の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">162</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">--</code> を付けない <code class="nw">git checkout &lt;ファイル&gt;</code> が、作業中の変更を捨てる操作の守りを通る</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済み（0.7.5）</div></td>
 </tr>
 <tr>
 <td data-label="番号">163</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">visual_check</code> の既定の描き手を LibreOffice にする（今は手元に Office があれば本物の Office）</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済み（0.7.5）</div></td>
 </tr>
 <tr>
 <td data-label="番号">164</td>
@@ -531,6 +531,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">171</td>
 <td data-label="内容"><div class="cw xl">実装チームに superpowers（Claude Code のプラグイン）の思想と実行論を取り入れる。BDD と同居させる</div></td>
 <td data-label="状態"><div class="cw">未着手（優先度 高。2026-12-23 オーナー依頼。下の 171 の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">172</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> を前に付けた書き込みは、守りが見ない（守りの穴）</div></td>
+<td data-label="状態"><div class="cw">未着手（下の「172〜173」の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">173</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">xargs git checkout</code> と git の alias を通した打ち方は、作業中の変更を捨てる操作の守りを通る</div></td>
+<td data-label="状態"><div class="cw">限界として <code class="nw">HARNESS.md</code> に書いた（下の「172〜173」の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">174</td>
@@ -589,8 +599,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h3 id="s-113-2-ファイル名から様式の名前を外す">113-2 ファイル名から様式の名前を外す</h3>
 <ul>
 <li>人に見せる名前からは 0.4.0 で外した（非機能要求グレード活用シート・課題管理簿・リスク管理簿）。</li>
-<li>ファイル名（<code class="nw">…_IPA様式.xlsx</code>・<code class="nw">…_デジタル庁様式.xlsx</code>）は残っている。</li>
-<li>ファイル名を変えるには、古い名前で出た生成物を掃除する処理が要る。そのため、113 の整理と一緒にやる。</li>
+<li>0.7.4 でファイル名からも外した（6 文書。どの様式かは ID の <code class="nw">-DS</code>・<code class="nw">-IPA</code> で分かる）。古い名前の生成物は、次の作り直しで <code class="nw">render.py</code> が消す。</li>
 </ul>
 <h3 id="s-116-PJ-開始前のメタ情報をまとめるチーム">116 PJ 開始前のメタ情報をまとめるチーム</h3>
 <p>PJ を始める前に、次の 8 項目を客先と確かめてまとめるチームを作る。</p>
@@ -958,18 +967,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="番号">161</td>
-<td data-label="確かめたこと"><div class="cw xl">人がいない間の印を付けて、<code class="nw">tools/</code> の道具に守るファイルを出力先として渡す形の文字列を <code class="nw">guard_bash.py</code> に入れると、止まらない（2026-12-23）</div></td>
-<td data-label="未確認・案"><div class="cw">どの道具の引数で守るファイルに実際に書けるかは洗い出していない。最後の守りは main の枝の保護</div></td>
+<td data-label="確かめたこと"><div class="cw xl">出力先を引数で指す形は 0.7.5 で止めた。<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code> の <code class="nw">--apply --plan</code> は、<code class="nw">plan.json</code> の中で指すファイルへ書くか移すので、コマンドの文字列では見えない</div></td>
+<td data-label="未確認・案"><div class="cw">道具の側で書き先を原本の場所に限れば塞げる（案）。最後の守りは main の枝の保護</div></td>
 </tr>
 <tr>
 <td data-label="番号">162</td>
 <td data-label="確かめたこと"><div class="cw xl"><code class="nw">git checkout README.md</code> と <code class="nw">git checkout HEAD README.md</code> の文字列は守りを通る。<code class="nw">git checkout -- README.md</code> は止まる。守りが見ているのは <code class="nw">-f</code>・<code class="nw">--</code> の後ろ・<code class="nw">.</code> などの指定</div></td>
-<td data-label="未確認・案"><div class="cw">ブランチ名とファイル名を文字列だけで分けられないので、作業の木を見る必要がある（案）</div></td>
+<td data-label="未確認・案"><div class="cw">済み（0.7.5）。追跡しているかファイルがある名前は止め、読めない形も止める側に倒す</div></td>
 </tr>
 <tr>
 <td data-label="番号">163</td>
 <td data-label="確かめたこと"><div class="cw xl">担当が <code class="nw">--engine</code> を付け忘れ、本物の Excel が動いた（2026-12-23）。「本物の Office をオーナーの指定なしに使わない」の決まりと既定が食い違う</div></td>
-<td data-label="未確認・案"><div class="cw">—</div></td>
+<td data-label="未確認・案"><div class="cw">済み（0.7.5）。既定を <code class="nw">libreoffice</code> にした</div></td>
 </tr>
 <tr>
 <td data-label="番号">164</td>
@@ -1142,13 +1151,13 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">—</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">design_trace.py --conflicts</code> を <code class="nw">--gaps --impl</code> と一緒に渡すと、食い違いの表だけを出して終わる（562 行目）</div></td>
 <td data-label="出どころ">試しの同期（0.4.3）</td>
-<td data-label="状態">未着手</td>
+<td data-label="状態">済み（0.7.5）</td>
 </tr>
 <tr>
 <td data-label="番号">—</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">inquiries.py link</code> が足す行の字下げが違う（設計チームの改訂で見つかり、手で 5 行直した）</div></td>
 <td data-label="出どころ">設計チームの改訂</td>
-<td data-label="状態">未着手</td>
+<td data-label="状態">済み（0.7.5）</td>
 </tr>
 <tr>
 <td data-label="番号">—</td>
@@ -1164,6 +1173,31 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>1 章の項目は、どれも作りを決めていない。手間の大きさも見積もっていない。</li>
 <li>116 の「今あるもの」は、コードと原本を検索して見た範囲である。動かして確かめてはいない。</li>
 </ul>
+<h3 id="s-172-173-守りに残っている穴-2026-12-23-0-7-5-のレビューで分かった">172〜173 守りに残っている穴（2026-12-23。0.7.5 のレビューで分かった）</h3>
+<p>どちらも前からの穴で、直し方は決めていない。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">172</td>
+<td data-label="確かめたこと"><div class="cw xl">人がいない間の印を付けて <code class="nw">guard_bash.py</code> に文字列を入れると、<code class="nw">cp a .claude/settings.json</code> は止まり、前に <code class="nw">nice</code>・<code class="nw">stdbuf -o0</code>・<code class="nw">ionice -c3</code> を付けた形は通る。前置きを外す <code class="nw">unwrap</code>（<code class="nw">_lead_bash.py</code>）がこの 3 つを外さない</div></td>
+<td data-label="未確認・案"><div class="cw">案: <code class="nw">unwrap</code> の前置きに足す。ほかの前置き（<code class="nw">setsid</code>・<code class="nw">chrt</code> など）は調べていない</div></td>
+</tr>
+<tr>
+<td data-label="番号">173</td>
+<td data-label="確かめたこと"><div class="cw xl"><code>echo README.md \| xargs git checkout</code> は通る。<code class="nw">git co &lt;ファイル&gt;</code>（alias）は、守りが alias を引かないので通る</div></td>
+<td data-label="未確認・案"><div class="cw">対象が文字列に出ない形・別名は、文字列を見る守りでは限りがある。最後の守りは main の枝の保護で、作業の木の未コミットの変更は守れない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 </main>
 </div>
 <script>

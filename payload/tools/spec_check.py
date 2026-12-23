@@ -144,6 +144,7 @@ import zipfile
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import deliverable_paths as DP  # noqa: E402
 import render_forms  # noqa: E402
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
 import subsystems  # noqa: E402  （サブシステムごとに分けて作るときの割り当て。文書と同じ判定）
@@ -1369,7 +1370,7 @@ def check_rate_exposure(repo: "Repo", rep: Report):
         if hits:
             rep.err("K5", where, f"{w}: 客先向けの文書（PJ 計画書）に出る文に単金がある（{'・'.join(dict.fromkeys(hits))}）。"
                                  "社内だけの前提は method.internal_notes に移す（社内用の見積内訳に出る）")
-    out = repo.root / "deliverables"
+    out = repo.root / DP.OUT
     if not out.is_dir():
         return
     for p in sorted(out.rglob("*")):
@@ -1380,7 +1381,7 @@ def check_rate_exposure(repo: "Repo", rep: Report):
             continue
         hits = estimate.rate_hits(_out_text(p), values)
         if hits:
-            rep.err("K5", f"deliverables/{rel.as_posix()}", f"客先向けの文書に単金が出ている（{'・'.join(list(dict.fromkeys(hits))[:4])}）。"
+            rep.err("K5", f"{DP.OUT}/{rel.as_posix()}", f"客先向けの文書に単金が出ている（{'・'.join(list(dict.fromkeys(hits))[:4])}）。"
                                                            "原本の文を直して作り直す（単金は社内用の見積内訳 DOC-P90 にだけ出す）")
 
 
@@ -2012,7 +2013,7 @@ def check_tailoring(repo: "Repo", rep: Report):
     for level, code, msg in tailor.check(repo.root, repo.catalog or {}):
         (rep.err if level == "error" else rep.warn)(code, tailor.FILE, msg)
     drop_excluded(repo, rep)
-    out = repo.root / "deliverables"
+    out = repo.root / DP.OUT
     hidden = [str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
               if isinstance(d, dict) and not tailor.published(d) and not tailor.internal(d)]
     if not (hidden and out.is_dir()):
@@ -2024,7 +2025,7 @@ def check_tailoring(repo: "Repo", rep: Report):
     for p in sorted(x for did in hidden for x in out.rglob(f"_{did}_*") if x.suffix in (".html", ".pptx", ".docx", ".xlsx")):
         hits = estimate.rate_hits(_out_text(p), values)
         if hits:
-            rep.err("K5", f"deliverables/{p.relative_to(out).as_posix()}",
+            rep.err("K5", f"{DP.OUT}/{p.relative_to(out).as_posix()}",
                     f"客先向けの文書に単金が出ている（{'・'.join(list(dict.fromkeys(hits))[:4])}）。原本の文を直して作り直す")
 
 
@@ -2058,7 +2059,7 @@ def check_internal_exposure(repo: "Repo", rep: Report):
     社内用のファイルとフォルダを除いたもの（Pages に出るもの）に、内部の問いの文・内部の問合せの ID・「内部回答」のシートがあればエラー。
     問いの文は先頭 16 字で見る（言い換えた文は拾えない。backlog 158）。"""
     import inquiries as INQ
-    out = repo.root / "deliverables"
+    out = repo.root / DP.OUT
     rows = [r for r in items_of(repo.r("inquiries.yaml")) if r.get("answer_by") == "内部"]
     if not (rows and out.is_dir()):
         return
@@ -2082,7 +2083,7 @@ def check_internal_exposure(repo: "Repo", rep: Report):
             except (zipfile.BadZipFile, OSError, KeyError):
                 pass
         if hits:
-            rep.err("Q5", f"deliverables/{rel.as_posix()}",
+            rep.err("Q5", f"{DP.OUT}/{rel.as_posix()}",
                     f"内部で答える問合せが客先向けの成果物に出ている（{'・'.join(hits[:4])}）。render.py で作り直し、手で直した成果物は直す")
 
 

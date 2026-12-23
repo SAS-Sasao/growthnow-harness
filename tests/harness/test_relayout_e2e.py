@@ -3,13 +3,15 @@
 通常の CI では回さない（長い）。GROWTHNOW_E2E=1（公開の試しの案件を clone する）か GROWTHNOW_TRIAL_PATH（手元の clone から写す）
 を指定したときだけ回る。手元の clone は写すだけで書き換えない。
 
-手順: 写しを作る → 基準の版（GROWTHNOW_BASE_REF。既定 origin/main）の汎用版を同期する（これが「前」）→ 手元の汎用版を同期する
-（これが「後」）→ 前と後で検査の結果を比べる → もう一度作り直して差が無いことを見る → 案件の CI の手順（workflow の run:）を回す。
+手順: 写しを作る（コミット済みの deliverables/ が「前」。基準の版では作り直さない）→ 手元の汎用版を同期する（作り直しはこの 1 回。
+これが「後」）→ 前と後で spec_check とリンク切れと成果物の中身を比べる → 案件の CI の手順（workflow の run:。pytest は並列）を回す
+→ 中身が変わった文書の見かけを見る。作り直しても差が出ないことは、CI の手順の render.py --check で見る。
 
 環境変数:
   GROWTHNOW_E2E_SAME_OUTPUT=1  出力を変えない PR で、前と後の成果物が同じ（Office の中の作成日などを除く）ことを失敗にする
+                               （試しの案件が汎用版の最新に追いついているときだけ意味がある）
   GROWTHNOW_E2E_VISUAL=0       visual_check を回さない
-  GROWTHNOW_E2E_JOBS=<n>       案件の pytest を n 並列で回す（手元で短くする。指定しなければ CI と同じ 1 本）
+  GROWTHNOW_E2E_JOBS=<n>       案件の pytest の並列の数（既定 auto）
   GROWTHNOW_E2E_REPORT=<path>  結果の表（PR の本文に貼る Markdown）を書く
 """
 from __future__ import annotations
@@ -23,19 +25,19 @@ import subprocess
 import sys
 import zipfile
 
+import harness_lib as hl
 import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TRIAL_URL = "https://github.com/SAS-Sasao/growthnow-trial-app.git"
-BASE_REF = os.environ.get("GROWTHNOW_BASE_REF", "origin/main")
 ENABLED = os.environ.get("GROWTHNOW_E2E") == "1" or bool(os.environ.get("GROWTHNOW_TRIAL_PATH"))
 
 pytestmark = [pytest.mark.e2e, pytest.mark.skipif(not ENABLED, reason="GROWTHNOW_E2E=1 か GROWTHNOW_TRIAL_PATH のときだけ回す")]
 
 REPORT: list[str] = []
 INNER_TMP: list[str] = []
-JOBS = int(os.environ.get("GROWTHNOW_E2E_JOBS") or 0)
+JOBS = os.environ.get("GROWTHNOW_E2E_JOBS") or "auto"
 
 
 def sh(cmd, cwd: pathlib.Path, check: bool = True, timeout: int = 3600) -> subprocess.CompletedProcess:
@@ -78,8 +80,7 @@ def outputs(project: pathlib.Path) -> dict[str, str]:
 
 
 def checks(project: pathlib.Path, tmp: pathlib.Path, label: str) -> dict:
-    """render --check・spec_check・build_pages とリンク切れ。"""
-    r = sh(["uv", "run", "python", "tools/render.py", "--check"], project, check=False)
+    """作り直さずに見られる検査: spec_check・build_pages とリンク切れ。"""
     s = sh(["uv", "run", "python", "tools/spec_check.py"], project, check=False)
     site = tmp / f"site-{label}"
     sh(["uv", "run", "python", "tools/build_pages.py", "--main", "deliverables", "--out", str(site)], project)
@@ -87,8 +88,7 @@ def checks(project: pathlib.Path, tmp: pathlib.Path, label: str) -> dict:
     m = re.search(r"リンク切れ (\d+) 件", links.stdout)
     assert m, links.stdout + links.stderr
     codes = sorted(re.findall(r"^(?:エラー|ERROR)[^A-Z]*([A-Z]+\d+)", s.stdout, re.M))
-    return {"check_rc": r.returncode, "check": r.stdout.strip().splitlines(), "spec_rc": s.returncode, "spec_codes": codes,
-            "broken": int(m.group(1)), "links": links.stdout, "site": site}
+    return {"spec_rc": s.returncode, "spec_codes": codes, "broken": int(m.group(1)), "links": links.stdout, "site": site}
 
 
 def sync(harness: pathlib.Path, project: pathlib.Path) -> str:
@@ -111,7 +111,7 @@ def workflow_steps(project: pathlib.Path, name: str) -> list[str]:
 
 @pytest.fixture(scope="module")
 def trial(tmp_path_factory):
-    """写しを作り、基準の版を同期して「前」の状態にする。"""
+    """試しの案件の写し。コミット済みの状態が「前」。"""
     tmp = tmp_path_factory.mktemp("relayout-e2e")
     project = tmp / "trial"
     (tmp / "inner-tmp").mkdir()
@@ -125,27 +125,23 @@ def trial(tmp_path_factory):
             sh(["git", "checkout", "-q", "-B", "main", "FETCH_HEAD"], project)
     # render は GitHub の URL から原本へのリンクを作るので、origin は本物の URL にする（このテストは push しない）
     sh(["git", "remote", "set-url", "origin", TRIAL_URL], project)
-    base = tmp / "base-harness"
-    sh(["git", "clone", "-q", "--no-hardlinks", str(ROOT), str(base)], tmp)
-    ref = sh(["git", "rev-parse", BASE_REF], ROOT).stdout.strip()
-    sh(["git", "checkout", "-q", "--detach", ref], base)
-    note(f"- 試しの案件: {sh(['git', 'log', '-1', '--format=%h'], project).stdout.strip()}・基準の版: {BASE_REF}（{ref[:7]}）")
-    sync(base, project)
     before_commit = sh(["git", "rev-parse", "HEAD"], project).stdout.strip()
+    note(f"- 試しの案件: {before_commit[:7]}（汎用版 {hl.read_lock(project).get('harness_version', '不明')}）。コミット済みの成果物と比べる")
     yield {"tmp": tmp, "project": project, "before_commit": before_commit}
     report = os.environ.get("GROWTHNOW_E2E_REPORT")
     if report:
         pathlib.Path(report).write_text("### E2E（試しの案件の写し）\n\n" + "\n".join(REPORT) + "\n", encoding="utf-8")
 
 
-def test_同期の前後で検査が悪くならない(trial):
+@pytest.fixture(scope="module")
+def synced(trial):
+    """手元の版を同期し（作り直しはこの 1 回）、前と後の検査の結果と、中身が変わった成果物を返す。"""
     project, tmp = trial["project"], trial["tmp"]
+    sh(["uv", "sync"], project)
     before, files_before = checks(project, tmp, "before"), outputs(project)
     text = sync(ROOT, project)
     after, files_after = checks(project, tmp, "after"), outputs(project)
-    trial["after"] = after
     note(f"- 同期: {next((x for x in text.splitlines() if 'ファイルを別のコミットにした' in x or '成果物の差は無い' in x), '作り直し無し')}")
-    note(f"- render --check: 前 {before['check_rc']} → 後 {after['check_rc']}")
     note(f"- spec_check: エラー 前 {len(before['spec_codes'])} → 後 {len(after['spec_codes'])}")
     note(f"- _site のリンク切れ: 前 {before['broken']} → 後 {after['broken']}")
     added, gone = sorted(set(files_after) - set(files_before)), sorted(set(files_before) - set(files_after))
@@ -154,43 +150,42 @@ def test_同期の前後で検査が悪くならない(trial):
          "Office の作成日などは比べない）")
     for k in (added + gone + changed)[:20]:
         note(f"  - {k}")
-    assert after["check_rc"] == 0, after["check"]
+    return {"before": before, "after": after, "added": added, "gone": gone, "changed": changed}
+
+
+def test_同期の前後で検査が悪くならない(synced):
+    before, after = synced["before"], synced["after"]
     assert len(after["spec_codes"]) <= len(before["spec_codes"]), (before["spec_codes"], after["spec_codes"])
     assert after["broken"] <= before["broken"], after["links"]
     if os.environ.get("GROWTHNOW_E2E_SAME_OUTPUT") == "1":
-        assert not (added or gone or changed), "出力を変えない PR なのに成果物が変わった"
+        diff = synced["added"] + synced["gone"] + synced["changed"]
+        assert not diff, ("出力を変えない PR なのに成果物が変わった", diff[:20])
 
 
-def test_Pages_に出さないものが_site_に無い(trial):
-    site = trial["after"]["site"] if "after" in trial else checks(trial["project"], trial["tmp"], "pages")["site"]
+def test_Pages_に出さないものが_site_に無い(synced):
+    site = synced["after"]["site"]
     bad = [p.relative_to(site).as_posix() for p in site.rglob("*") if any(x.startswith("_") for x in p.relative_to(site).parts)]
     assert not bad, bad[:20]
-
-
-def test_もう一度作り直しても差が出ない(trial):
-    project = trial["project"]
-    sh(["uv", "run", "python", "tools/render.py", "--office-fit", "off"], project, check=False)
-    dirty = sh(["git", "status", "--porcelain", "--", "deliverables"], project).stdout
-    note(f"- 2 回目の render の差: {len(dirty.splitlines())} 件")
-    assert not dirty, dirty[:2000]
 
 
 def failed_ids(text: str) -> list[str]:
     return sorted(set(re.findall(r"^(?:FAILED|ERROR) (\S+)", text, re.M)))
 
 
-def test_案件の_CI_の手順が通る(trial):
+def test_案件の_CI_の手順が通る(trial, synced):
     project = trial["project"]
-    failed = []
+    failed, stale = [], []
     for name in ("ci.yml", "spec-check.yml"):
         for run in workflow_steps(project, name):
             last = run.strip().splitlines()[-1]
             cmd = run
-            if JOBS and last == "uv run pytest -q":
-                cmd = run.replace(last, f"uv run --with pytest-xdist pytest -q -n {JOBS}")
+            if last == "uv run pytest -q":   # 案件の pytest はファイル単位で並列に回す（中身は同じ）
+                cmd = run.replace(last, f"uv run --with pytest-xdist==3.8.0 pytest -q -n {JOBS} --dist loadfile")
             r = sh(cmd, project, check=False, timeout=7200)
             note(f"- {name}: `{cmd.strip().splitlines()[-1][:60]}` → {r.returncode}")
-            if r.returncode != 0:
+            if r.returncode != 0 and "render.py --check" in run:   # 作り直した後は、前がどうでも合っていなければならない
+                stale.append((r.stdout + r.stderr)[-3000:])
+            elif r.returncode != 0:
                 ids = failed_ids(r.stdout)
                 for i in ids[:20]:
                     note(f"  - 失敗: {i}")
@@ -214,19 +209,27 @@ def test_案件の_CI_の手順が通る(trial):
             note(f"  - {name}: 基準の版では通る失敗 {len(extra)} 件")
             if extra:
                 new.append((name, extra, log))
+    assert not stale, stale
     assert not (failed and new), new
 
 
 @pytest.mark.skipif(os.environ.get("GROWTHNOW_E2E_VISUAL") == "0", reason="GROWTHNOW_E2E_VISUAL=0")
-def test_変わった文書の見かけに致命が無い(trial):
+def test_変わった文書の見かけに致命が無い(trial, synced):
+    """中身が変わった文書だけを見る（道具を変えた PR で --changed-from を使うと全部になり、1 時間を超えるため）。"""
     project = trial["project"]
-    r = sh(["uv", "run", "python", "tools/visual_check.py", "--engine", "libreoffice", "--changed-from", trial["before_commit"],
-            "--out", str(trial["tmp"] / "visual")], project, check=False, timeout=5400)
+    files = [str(project / "deliverables" / k) for k in synced["added"] + synced["changed"]
+             if k.rsplit(".", 1)[-1] in ("html", "pptx", "xlsx", "docx") and not any(x.startswith("_") for x in k.split("/")[:-1])]
+    if not files:
+        note("- visual_check: 中身が変わった文書は無いので、回していない")
+        return
+    r = sh(["uv", "run", "python", "tools/visual_check.py", "--engine", "libreoffice", "--files", *files,
+            "--out", str(trial["tmp"] / "visual")], project, check=False, timeout=10800)
     fatal = [x for x in r.stdout.splitlines() if x.startswith("致命")]
-    note(f"- visual_check（基準の版から変わった文書）: 終了コード {r.returncode}・致命 {len(fatal)} 行")
+    note(f"- visual_check（中身が変わった {len(files)} 文書）: 終了コード {r.returncode}・致命 {len(fatal)} 行")
     assert r.returncode == 0, "\n".join(fatal[:40]) or r.stdout[-3000:]
 
 
+@pytest.mark.usefixtures("synced")
 def test_移し替えの道具があれば_移して戻せる(trial):
     """前の構成の写し（同期の前のコミット）に migrate を途中で止めて掛け、--undo で全部戻ることを見る。PR-3 から回る。"""
     if not (ROOT / "payload/tools/deliverable_paths.py").is_file() \

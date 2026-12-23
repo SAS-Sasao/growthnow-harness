@@ -26,6 +26,7 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
 import review_sheet as RS
@@ -258,7 +259,7 @@ def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
 
 def paths(root: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
     """(取り込んだ台帳のフォルダ, 集計の Excel)。"""
-    rdir = root / "deliverables" / "10-pm" / RS.FOLDER
+    rdir = root / DP.OUT / DP.REVIEW_DIR
     return rdir / RS.RECEIVED_DIR, rdir / RS.SUMMARY_FILE
 
 

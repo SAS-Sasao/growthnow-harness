@@ -1,22 +1,20 @@
-# 成果物の置き場所の組み替え（backlog 123）の E2E。公開の試しの案件を clone し、基準の版と PR の版を順に当てて比べる
-# （tests/harness/test_relayout_e2e.py）。長いので、置き場所に関わる道具を触る PR と手で起動したときだけ回す。push はしない
+# 成果物の置き場所の組み替え（backlog 123）の E2E。公開の試しの案件を clone し、コミット済みの成果物と PR の版の作り直しを比べる
+# （tests/harness/test_relayout_e2e.py）。長いので、手で起動したときと、PR に run-e2e のラベルを付けたときだけ回す。push はしない
 name: relayout-e2e
 on:
   workflow_dispatch:
   pull_request:
-    paths:
-      - "payload/tools/deliverable_paths.py"
-      - "payload/tools/render.py"
-      - "payload/tools/build_pages.py"
-      - "bin/sync_projects.py"
-      - "tests/harness/test_relayout_e2e.py"
-      - ".github/workflows/relayout-e2e.yml"
+    types: [labeled, synchronize]
 permissions:
   contents: read
+concurrency:
+  group: relayout-e2e-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   e2e:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-e2e')
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +35,6 @@ jobs:
       - name: E2E
         env:
           GROWTHNOW_E2E: "1"
-          GROWTHNOW_BASE_REF: origin/${{ github.base_ref || 'main' }}
           GROWTHNOW_E2E_REPORT: e2e-report.md
         run: |
           set -euo pipefail

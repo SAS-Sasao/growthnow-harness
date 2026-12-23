@@ -213,7 +213,20 @@ def test_poc_と_aws_にはこの止めが当たらない(poc, aws, kind, cmd):
         assert MESSAGE not in bash(cmd, root)[1], (root.name, cmd)
 
 
-@pytest.mark.parametrize("cmd", SAMPLES)
+@pytest.mark.parametrize("cmd", OUTWARD["トンネル"] + ["ssh -R 80:localhost:5173 nokey@localhost.run", "npx cloudflared tunnel --url http://localhost:5173"])
+def test_鍵の要らないトンネルは_poc_と_aws_でも止める(poc, aws, cmd):
+    for root in (poc, aws):
+        decision, reason = bash(cmd, root)
+        assert decision == "deny" and "トンネル" in reason, (root.name, cmd, reason)
+
+
+@pytest.mark.parametrize("cmd", ["ngrok version", "ngrok config check", "cloudflared tunnel list", "tailscale funnel status",
+                                 "ssh -L 5432:localhost:5432 user@host", "lt --help"])
+def test_外に出さないトンネルの道具の操作は通る(poc, cmd):
+    assert bash(cmd, poc)[0] == "allow", cmd
+
+
+@pytest.mark.parametrize("cmd", [c for c in SAMPLES if c not in OUTWARD["トンネル"]])     # トンネルはどのモードでも止める
 def test_poc_と_aws_は今までの守りのまま(poc, aws, cmd):
     for root in (poc, aws):
         assert bash(cmd, root) == ("allow", ""), (root.name, cmd)
@@ -606,11 +619,100 @@ def test_worktree_でも読める(fresh, tmp_path):
     assert deploy(tmp_path / "wt")[0] == "allow"
 
 
-def test_利用者の全体の設定と引き継いだ環境変数は読みに使わない(fresh, tmp_path):
-    (tmp_path / ".gitconfig").write_text('[url "git@github.com:"]\n\tinsteadOf = https://github.com/\n', encoding="utf-8")
+def test_行き先の変わらない全体の設定と_場所の環境変数は_local_にしない(fresh, tmp_path):
+    (tmp_path / ".gitconfig").write_text('[url "git@github.com:"]\n\tinsteadOf = https://github.com/\n'
+                                         '[url "git@gitlab.example:"]\n\tinsteadOf = gl:\n', encoding="utf-8")
     assert deploy(fresh, env={"HOME": str(tmp_path)})[0] == "allow"
-    assert deploy(fresh, env={"GIT_DIR": str(tmp_path), "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "url./x.insteadOf",
-                              "GIT_CONFIG_VALUE_0": "https://github.com/"})[0] == "allow"
+    assert deploy(fresh, env={"GIT_DIR": str(tmp_path), "GIT_WORK_TREE": str(tmp_path)})[0] == "allow"
+
+
+REDIRECTS = {
+    "別の場所": '[url "/x/fake"]\n\tinsteadOf = https://github.com/example/app.git\n',
+    "GitHub の別のリポジトリ": '[url "https://github.com/other/"]\n\tinsteadOf = https://github.com/example/\n',
+    "push の行き先": '[url "https://github.com/other/"]\n\tpushInsteadOf = https://github.com/example/\n',
+    "origin の url を足す": '[remote "origin"]\n\turl = /x/fake\n',
+    "別の枝を main に": '[remote "origin"]\n\tfetch = +refs/heads/evil:refs/remotes/origin/main\n',
+}
+
+
+@pytest.mark.parametrize("where", [".gitconfig", ".config/git/config"])
+@pytest.mark.parametrize("text", list(REDIRECTS.values()), ids=list(REDIRECTS))
+def test_全体の設定で_origin_の行き先が変わるときは_local_と見る(fresh, tmp_path, where, text):
+    env = {"HOME": str(tmp_path / "h"), "XDG_CONFIG_HOME": str(tmp_path / "h/.config")}
+    assert deploy(fresh, env=env)[0] == "allow"
+    (tmp_path / "h" / where).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "h" / where).write_text(text, encoding="utf-8")
+    decision, reason = deploy(fresh, env=env)
+    assert decision == "deny" and "信じられない" in reason, reason
+
+
+@pytest.mark.parametrize("name", ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"])
+def test_引き継いだ環境変数の設定ファイルと_include_も見る(fresh, tmp_path, name):
+    (tmp_path / "inner").write_text(REDIRECTS["別の場所"], encoding="utf-8")
+    (tmp_path / "cfg").write_text(f"[include]\n\tpath = {tmp_path / 'inner'}\n", encoding="utf-8")
+    assert deploy(fresh, env={name: str(tmp_path / "cfg")})[0] == "deny"
+
+
+def test_全体の設定の_insteadOf_で取り込んだ偽の_main_は通らない(tmp_path):
+    """本物の main は local。偽の取り寄せ先（main が poc）へ全体の設定で向けて fetch する形。"""
+    up, cl = clone_of_poc(tmp_path)
+    make(up, "run:\n  deploy: local\n")
+    git(up, "commit", "-qam", "local")
+    home = tmp_path / "h"
+    home.mkdir()
+    fake = tmp_path / "fake"
+    subprocess.run(["git", "clone", "-q", str(up), str(fake)], check=True, capture_output=True)
+    make(fake, "run:\n  deploy: poc\n")
+    git(fake, "commit", "-qam", "poc")
+    make(cl, "run:\n  deploy: poc\n")
+    (home / ".gitconfig").write_text(f'[url "{fake}"]\n\tinsteadOf = {ORIGIN}\n', encoding="utf-8")
+    subprocess.run(["git", "-C", str(cl), "fetch", "-q", "origin"], check=True, capture_output=True,
+                   env=dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config")))
+    decision, reason = deploy(cl, env={"HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config")})
+    assert decision == "deny" and MESSAGE in reason, reason
+
+
+def test_reflog_が無くなったときは_記録を消して_fetch_すると戻る(tmp_path):
+    up, cl = clone_of_poc(tmp_path)
+    git(up, "commit", "-qm", "next", "--allow-empty")
+    fetch = ["-c", f"url.{up}.insteadOf={ORIGIN}", "fetch", "-q", "origin"]
+    git(cl, *fetch)
+    git(cl, "reflog", "expire", "--expire=all", "--all")
+    decision, reason = deploy(cl)
+    assert decision == "deny" and "git update-ref -d refs/remotes/origin/main" in reason, reason
+    git(cl, "update-ref", "-d", "refs/remotes/origin/main")
+    git(cl, *fetch)
+    assert deploy(cl)[0] == "allow"
+
+
+GLOBAL_WRITES = [
+    "printf '[url \"/x\"]' >> ~/.gitconfig && git fetch origin", "echo x >> \"$HOME/.gitconfig\"", "echo x > ${HOME}/.gitconfig",
+    "cat a | tee -a ~/.config/git/config", "sed -i s/a/b/ ~/.gitconfig", "cp a ~/.gitconfig", "mv a /x/home/.gitconfig",
+    "ln -sf /x/a ~/.gitconfig", "echo x >> \"$XDG_CONFIG_HOME/git/config\"", "echo x >> /etc/gitconfig", "bash -c 'echo x >> ~/.gitconfig'",
+    "python3 -c \"from pathlib import Path; (Path.home()/'.gitconfig').write_text('x')\"",
+    "python3 -c \"import os; open(os.path.expanduser('~/.config/git/config'),'a').write('x')\"",
+    "python3 -c \"import os; open(os.path.join(os.environ['HOME'],'.config','git','config'),'a').write('x')\"",
+]
+
+
+@pytest.mark.parametrize("cmd", GLOBAL_WRITES)
+def test_local_の間は利用者の_git_の設定に書かない(local, cmd):
+    decision, reason = bash(cmd, local)
+    assert decision == "deny" and "git の設定" in reason, (cmd, reason)
+
+
+@pytest.mark.parametrize("cmd", ["cat ~/.gitconfig", "grep url ~/.gitconfig", "git config --global user.email a@example.invalid",
+                                 "cp ~/.gitconfig .claude/state/tmp/a", "python3 -c \"print(open('/x/.gitconfig').read())\"",
+                                 "echo x > .claude/state/tmp/gitconfig.txt"])
+def test_利用者の_git_の設定を読むだけは通る(local, cmd):
+    decision, reason = bash(cmd, local)
+    assert decision == "allow", (cmd, reason)
+
+
+@pytest.mark.parametrize("path", ["/x/home/.gitconfig", "/x/home/.config/git/config", "/etc/gitconfig"])
+def test_利用者の_git_の設定は_Write_でも書けない(local, poc, path):
+    assert write("", path, local)[0] == "deny", path
+    assert write("", path, poc)[0] == "allow", path
 
 
 # ---------------------------------------------------------------- インタプリタは .git の設定と参照への書き込みの形だけを止める

@@ -2,7 +2,8 @@
 """H3・H12（PreToolUse: Edit|Write|MultiEdit|NotebookEdit）— 合格の条件を守り、担当ごとに書いてよい場所を絞る。"""
 import re
 
-from _common import LEAD_MARK, SWITCH, deny, deploy_mode, lead_config, lead_session, match, mode_in, policy, read_input, rel, root, who
+from _common import LEAD_MARK, SWITCH, deny, deploy_mode, lead_config, lead_session, local_source, match, mode_in, policy, read_input, rel, root, who
+from _project_guards import is_user_config
 
 inp = read_input()
 base = root(inp)
@@ -35,6 +36,8 @@ def after_edit(path) -> str | None:
 # 反映の守りが読む値は、守られる側（AI。どのセッションも）が緩められないようにする
 if re.search(r"(^|/)\.git/(refs/|logs/|packed-refs$|config(\.worktree)?$)", str(path)):
     deny("origin/main の記録（.git の参照と設定）は手で書かない（反映の守りが読む）")
+if is_user_config(str(path)) and (source := local_source(base)):
+    deny(f"デプロイのモードが local の間は、利用者の git の設定を書き換えない（origin の行き先を変えられる。{source}）")
 if r == "project.yaml" and deploy_mode(base) == "local":
     after = after_edit(base / r)
     if after is None or mode_in(after) != "local":

@@ -251,7 +251,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td><code class="nw">poc</code>・<code class="nw">aws</code> の案件</td>
-<td><div class="cw xl">この止めは当たらない。今までの守り（<code class="nw">vercel --prod</code>・<code class="nw">terraform apply</code>・<code class="nw">aws</code> の書き込みなど）とフェーズゲートのまま</div></td>
+<td><div class="cw xl">この止めは当たらない（トンネルは除く）。今までの守り（<code class="nw">vercel --prod</code>・<code class="nw">terraform apply</code>・<code class="nw">aws</code> の書き込みなど）とフェーズゲートのまま</div></td>
 </tr>
 <tr>
 <td>アプリの依存</td>
@@ -259,11 +259,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>記録を偽る形（<code class="nw">local</code> の間）</td>
-<td><div class="cw xl"><code class="nw">GIT_CONFIG_*</code>・<code class="nw">GIT_DIR</code>・<code class="nw">GIT_SSH_COMMAND</code> などの指定と、git を打つときの <code class="nw">HOME</code> の差し替えを止める。インタプリタが <code class="nw">.git</code> の設定・参照を書く形も止める（読むだけは通る）。守りは、利用者の全体の設定を使わずに記録を読み、<code class="nw">.git/config</code> の insteadOf・origin の URL が GitHub の形でない・別の枝を origin の記録に取り込む指定・最後の fetch（reflog）と違う、のどれかなら <code class="nw">local</code> と見る</div></td>
+<td><div class="cw xl"><code class="nw">GIT_CONFIG_*</code>・<code class="nw">GIT_DIR</code>・<code class="nw">GIT_SSH_COMMAND</code> などの指定と、git を打つときの <code class="nw">HOME</code> の差し替えを止める。インタプリタが <code class="nw">.git</code> の設定・参照を書く形も止める（読むだけは通る）。守りは、利用者の全体の設定を使わずに記録を読み、<code class="nw">.git/config</code> の insteadOf・origin の URL が GitHub の形でない・別の枝を origin の記録に取り込む指定・最後の fetch（reflog）と違う、のどれかなら <code class="nw">local</code> と見る。利用者と端末の git の設定（<code class="nw">~/.gitconfig</code>・<code class="nw">~/.config/git/config</code>・<code class="cc nw">/etc/gitconfig</code>・include の先）も当てた後の origin の行き先（<code class="nw">git remote get-url</code>）が別のリポジトリになるときと、全体の設定の fetch の指定が別の枝を取り込むときも <code class="nw">local</code> と見る。<code class="nw">local</code> の間は、利用者の git の設定への Bash・Edit・Write の書き込みを止める</div></td>
 </tr>
 <tr>
 <td>外に出す操作の壁（鍵と人の承認）</td>
-<td><div class="cw xl">HARNESS.md に「脅威の見方」を足した（手元の守りは誤りを止める層で、壁は鍵の置き場と environment の人の承認。人が始めるときに GitHub で設定する手順）。<code class="nw">tools/publish_keys.py</code> が、手元の公開の鍵（値は出さない）と、environment の承認・枝の絞り・リポジトリの secret を確かめる（読めなければ「未確認」）。SessionStart も問題があるときに知らせる。<code class="nw">deploy</code> の <code class="nw">gate</code> の job は secret を読まない（<code class="nw">deploy_gate.py --no-secrets</code>）。どのモードでも、AI の承認の API・environment と secret の書き込みは止める</div></td>
+<td><div class="cw xl">HARNESS.md に「脅威の見方」を足した（手元の守りは誤りを止める層で、壁は鍵の置き場と environment の人の承認。人が始めるときに GitHub で設定する手順）。<code class="nw">tools/publish_keys.py</code> が、手元の公開の鍵（値は出さない）と、environment の承認・枝の絞り・リポジトリの secret を確かめる（読めなければ「未確認」）。SessionStart も問題があるときに知らせる。<code class="nw">deploy</code> の <code class="nw">gate</code> の job は secret を読まない（<code class="nw">deploy_gate.py --no-secrets</code>）。どのモードでも、AI の承認の API・environment・secret・枝の保護（branch protection・rulesets）の書き込みと、手元の口を外に出すトンネル（<code class="nw">ngrok</code>・<code class="nw">cloudflared</code>・<code class="nw">lt</code>・<code class="nw">tailscale funnel</code>・<code class="nw">ssh -R</code>。鍵が要らず、鍵の置き場の壁で止まらない）は止める</div></td>
 </tr>
 <tr>
 <td>案件リードが読む main の記録</td>

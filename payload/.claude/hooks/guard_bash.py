@@ -9,7 +9,7 @@ from _common import LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_sessi
 from _lead_bash import (PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, gh_reason, main_git, move, moved, plan_reason,
                         root_reason, run_targets, shell_args, signal_reason, tool_outputs, unread_reason, unwrap)
 from _project_guards import (approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
-                             publish_reason, writes_git_record)
+                             publish_reason, tunnel_reason, user_config_write, writes_git_record)
 
 inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -184,6 +184,8 @@ if re.search(r"(^|[\s;|&])(cat|less|head|tail|source|\.)\s+[^\s]*\.env\b", cmd):
     deny(".env などの秘密情報は読まない")
 if (what := publish_reason(cmd)) and (source := local_source(root(inp))):     # 下の反映の止めより先（理由を分かるようにする）
     deny(f"{LOCAL_MODE}: {what}（{source}）。{SWITCH}")
+if what := tunnel_reason(cmd):          # どのモードでも。鍵が要らないので、鍵の置き場の壁では止まらない
+    deny(f"手元の口を外に出すトンネルは、どのモードでも使わない: {what}（デプロイの手順ではない。要るときは人が手で開く）")
 if what := approval_reason(cmd):        # どのモードでも。外に出す操作の壁（人の承認と鍵）を AI が動かさない
     deny(f"デプロイの承認と environment・secret の設定は人が GitHub の画面で行う: {what}")
 if (name := git_override(cmd)) and (source := local_source(root(inp))):
@@ -345,6 +347,8 @@ if changed and (source := local_source(root(inp))):
 if any(moves_remote_record(sub, args) for sub, args, _ in git_calls(cmd, pathlib.Path(inp.get("cwd") or root(inp)))) \
         or any(re.match(r"\.git/(refs/|logs/|packed-refs$|config(\.worktree)?$)", t) for t in targets):
     deny("origin/main の記録（remote の設定と refs/remotes）は手で動かさない（反映の守りが読む）。更新は git fetch origin で行う")
+if (name := user_config_write(cmd, targets, root(inp))) and (source := local_source(root(inp))):
+    deny(f"デプロイのモードが local の間は、利用者の git の設定を書き換えない: {name}（origin の行き先を変えられる。{source}）")
 if any(re.match(r"db/(schema\.sql|migrations/)", t) for t in targets):
     deny("db/schema.sql・db/migrations/ は生成物。tools/gen_ddl.py で作る")
 guarded = agent in pol["protected"]["agents"] or agent == "loop-main"

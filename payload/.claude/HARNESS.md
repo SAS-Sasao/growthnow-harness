@@ -57,7 +57,7 @@ HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ
 
 | 層 | 止める相手 | 中身 | 限り |
 |---|---|---|---|
-| A 手元の守り（hooks） | うっかりと指示の取り違え | モードが `local` の間の公開のコマンド・`run.deploy` を緩める書き込み・`origin/main` の記録の書き換えを止める。記録が信じられないとき（`.git/config` の insteadOf、origin が GitHub でない、最後の fetch と違う）は `local` と見る | **わざと抜けようとする動きは止めきれない**。任意のコードを動かせる AI には、コマンドの文字列で見る守りの抜け道が残る（置いたスクリプトの中身・hooks と settings の書き換え） |
+| A 手元の守り（hooks） | うっかりと指示の取り違え | モードが `local` の間の公開のコマンド・`run.deploy` を緩める書き込み・`origin/main` の記録と利用者の git の設定の書き換えを止める。記録が信じられないとき（`.git/config` の insteadOf、利用者の全体の設定を含めて origin の行き先が変わる、origin が GitHub でない、最後の fetch と違う）は `local` と見る。手元の口を外に出すトンネル（`ngrok`・`cloudflared`・`lt`・`tailscale funnel`・`ssh -R`）と、承認・environment・secret・枝の保護の書き込みは、どのモードでも止める | **わざと抜けようとする動きは止めきれない**。任意のコードを動かせる AI には、コマンドの文字列で見る守りの抜け道が残る（置いたスクリプトの中身・hooks と settings の書き換え） |
 | B 壁（鍵の置き場と人の承認） | 抜けようとする動きも | 外に出す鍵は GitHub の environment の secret にだけ置き、手元に置かない。外に出す workflow は environment（`poc`・`production`）を使い、人の承認がないと鍵を読めない | 人が GitHub で設定するまで効かない。AI が人の管理者の認証をそのまま使うと、承認も設定の変更もできてしまう |
 
 **始めるときに人がすること**（公開に切り替える前に。GitHub の Settings。出典: GitHub の文書「Managing environments for deployment」「Deployments and environments」）:
@@ -80,6 +80,7 @@ HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ
 | 非公開のリポジトリの Free・Pro・Team では Required reviewers が使えず、人の承認の壁が作れない | 本番の案件のリポジトリのプラン（Enterprise）にするか、上の代わりの壁（枝の絞りと `main` の保護）で受けるか |
 | AI が人の管理者の `gh` の認証で動くと、承認の API も設定の変更も GitHub の側では通る（止めるのは手元の守りだけ） | AI に渡す認証を、承認・管理の権限を持たないものに分けるか |
 | 認証を分ける手段が無い | AI 専用の GitHub App（または別の利用者）を作り、AI をその認証で動かすか |
+| 鍵の要らないトンネルは手元の守りで止めるだけで、A は文字の照合なので抜けうる。B に当たる壁は無い | 手元の端末の外向きの通信を絞るか、受けるか |
 
 ## 人のフェーズゲート
 

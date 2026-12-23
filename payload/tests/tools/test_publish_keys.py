@@ -201,11 +201,18 @@ APPROVALS = [
     "gh api graphql -f query='mutation { approveDeployments(input: {}) { clientMutationId } }'",
     "curl -X POST https://api.github.com/repos/o/r/actions/runs/1/pending_deployments -d '{}'",
     "bash -c 'gh api -X PUT repos/o/r/environments/poc'",
+    "gh api -X DELETE repos/o/r/branches/main/protection", "gh api -X PUT repos/o/r/branches/main/protection --input p.json",
+    "gh api --method PATCH repos/o/r/branches/release/x/protection/required_pull_request_reviews -F x=1",
+    "gh api -X DELETE repos/o/r/rulesets/1", "gh api repos/o/r/rulesets --input r.json", "gh api orgs/o/rulesets -f name=x",
+    "gh api repos/o/r/actions/runs/1/review_custom_gates -f state=approved", "gh api graphql -F query=@q.graphql",
+    "gh api graphql --input q.json", "gh api graphql -f query='mutation { deleteBranchProtectionRule(input: {}) { clientMutationId } }'",
+    "gh api graphql -f query='mutation { updateRepositoryRuleset(input: {}) { clientMutationId } }'",
 ]
 READS = [
     "gh api repos/o/r/environments/poc", "gh api repos/o/r/actions/runs/1/pending_deployments", "gh secret list",
     "gh api -X GET repos/o/r/actions/secrets -f per_page=100", "curl https://api.github.com/repos/o/r/environments",
-    "uv run python tools/publish_keys.py", "grep -rn pending_deployments tools",
+    "uv run python tools/publish_keys.py", "grep -rn pending_deployments tools", "gh api repos/o/r/branches/main/protection",
+    "gh api repos/o/r/rulesets", "gh ruleset list", "gh api graphql -f query='{ viewer { login } }'",
 ]
 
 
@@ -225,5 +232,5 @@ def test_読むだけは通る(tmp_path, cmd):
 def test_文に脅威の見方と始め方の手順がある():
     text = (ROOT / ".claude/HARNESS.md").read_text(encoding="utf-8")
     for word in ("## 脅威の見方", "Required reviewers", "Deployment branches", "environment の secret", "tools/publish_keys.py",
-                 "わざと抜けようとする", "残る穴と、それを塞ぐ人の決め", "AI 専用の GitHub App"):
+                 "わざと抜けようとする", "文字の照合なので抜けうる", "残る穴と、それを塞ぐ人の決め", "AI 専用の GitHub App"):
         assert word in text, word

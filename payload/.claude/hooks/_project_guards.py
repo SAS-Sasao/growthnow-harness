@@ -217,6 +217,24 @@ def workflow_publishes(args: list[str]) -> bool:
     return re.sub(r"\.ya?ml$", "", name.rpartition("/")[2]) not in QUIET_WORKFLOWS
 
 
+def tunnels(words: list[str]) -> str | None:
+    """1 つのコマンドが手元の口を外に出す（鍵の要らないものも含む）なら、その呼び名。"""
+    head, args = tool_name(words[0]), words[1:]
+    if args and args[0] in ("--version", "--help", "-h", "version"):
+        return None
+    found = positionals(head, args)
+    sub = found[0] if found else ""
+    if head in ("ssh", "autossh"):
+        return "ssh -R" if reverse_forward(args) else None
+    if head == "tailscale":
+        return "tailscale funnel" if sub == "funnel" and found[1:2] not in (["status"], ["reset"]) and found[-1:] != ["off"] else None
+    if head == "cloudflared":
+        return "cloudflared tunnel" if "--url" in args or (sub == "tunnel" and found[1:2] not in (["list"], ["info"], ["help"])) else None
+    if head == "ngrok":
+        return f"ngrok {sub}" if sub and sub not in READ_ONLY["ngrok"] else None
+    return "lt" if head == "lt" else None
+
+
 def publishes(words: list[str]) -> str | None:
     """1 つのコマンドが外へ公開・反映するなら、その呼び名。"""
     head, args = tool_name(words[0]), words[1:]
@@ -224,6 +242,8 @@ def publishes(words: list[str]) -> str | None:
         return next((a for a in [words[0], *args] if DEPLOY_SCRIPT.search(a)), None)
     if args and args[0] in ("--version", "--help", "-h", "version"):
         return None
+    if what := tunnels(words):
+        return what
     found = positionals(head, args)
     sub = found[0] if found else ""
     shown = f"{head} {sub}".strip()
@@ -233,12 +253,6 @@ def publishes(words: list[str]) -> str | None:
         return f"gh {' '.join(found[:3])}" if workflow_publishes(args) else None
     if head == "aws":
         return "aws " + " ".join(found[:2]) if aws_publishes(args) else None
-    if head == "ssh" or head == "autossh":
-        return "ssh -R" if reverse_forward(args) else None
-    if head == "tailscale":
-        return "tailscale funnel" if sub == "funnel" and found[1:2] not in (["status"], ["reset"]) and found[-1:] != ["off"] else None
-    if head == "cloudflared":
-        return "cloudflared tunnel" if "--url" in args or (sub == "tunnel" and found[1:2] not in (["list"], ["info"], ["help"])) else None
     if head == "docker":
         push = sub == "push" or found[1:2] == ["push"] or "--push" in args or \
             (sub in ("buildx", "build") and any("type=registry" in a or "push=true" in a for a in args))
@@ -266,8 +280,8 @@ def publishes(words: list[str]) -> str | None:
         return f"{head} run {script}" if script.startswith("deploy") else None
     if head == "make":
         return next((f"make {p}" for p in found if p.startswith(("deploy", "publish"))), None)
-    if head in ("vercel", "cdk", "ngrok", "lt", "neonctl", "surge"):
-        if head in ("cdk", "neonctl", "ngrok") and not sub:
+    if head in ("vercel", "cdk", "neonctl", "surge"):
+        if head in ("cdk", "neonctl") and not sub:
             return None
         return None if sub in READ_ONLY[head] else shown
     return shown if sub in PUBLISHING.get(head, ()) else None
@@ -278,8 +292,10 @@ def publish_reason(cmd: str) -> str | None:
 
 
 # 人の承認と鍵の設定（environment・承認の待ち・secret）。AI は読むだけ
-APPROVAL_PATH = re.compile(r"pending_deployments|/environments(/|\?|$)|actions/secrets|deployment_protection_rule")
-APPROVAL_GRAPHQL = re.compile(r"approveDeployments|rejectDeployments|(create|update|delete)Environment")
+APPROVAL_PATH = re.compile(r"pending_deployments|/environments(/|\?|$)|actions/secrets|deployment_protection_rule|review_custom_gates"
+                           r"|/branches/.+?/protection|/rulesets(/|\?|$)")          # main の保護は、非公開のリポジトリの代わりの壁
+APPROVAL_GRAPHQL = re.compile(r"approveDeployments|rejectDeployments|(create|update|delete)(Environment|BranchProtectionRule|RepositoryRuleset)")
+GRAPHQL_FILE = re.compile(r"^(-[fF]|--field=|--raw-field=)?query=@|^--input")            # 中身が読めない形
 BODY_FLAGS = ("-f", "-F", "-d", "--field", "--raw-field", "--input", "--data", "--data-raw", "--data-binary", "--form", "--post-data")
 
 
@@ -299,18 +315,25 @@ def approves(words: list[str]) -> str | None:
         if found[:1] == ["secret"] and found[1:2] and found[1] in ("set", "delete", "remove"):
             return f"gh secret {found[1]}"
         if found[:1] == ["api"]:
-            if "graphql" in found[1:2] and any(APPROVAL_GRAPHQL.search(a) for a in args):
-                return "gh api graphql（承認・environment の変更）"
+            if "graphql" in found[1:2]:
+                if any(APPROVAL_GRAPHQL.search(a) for a in args):
+                    return "gh api graphql（承認・environment・枝の保護の変更）"
+                if any(GRAPHQL_FILE.search(a) for a in args):
+                    return "gh api graphql（query をファイルから渡すと中身が読めない。-f query='...' で渡す）"
             if any(APPROVAL_PATH.search(a) for a in args) and sends_write(args):
-                return "gh api（承認・environment・secret への書き込み）"
+                return "gh api（承認・environment・secret・枝の保護への書き込み）"
     if head in ("curl", "wget", "http", "https") and sends_write(args) \
             and any("api.github.com" in a and APPROVAL_PATH.search(a) for a in args):
-        return f"{head}（承認・environment・secret への書き込み）"
+        return f"{head}（承認・environment・secret・枝の保護への書き込み）"
     return None
 
 
 def approval_reason(cmd: str) -> str | None:
     return next((what for words in commands(cmd) if (what := approves(words))), None)
+
+
+def tunnel_reason(cmd: str) -> str | None:
+    return next((what for words in commands(cmd) if (what := tunnels(words))), None)
 
 
 def changes_dependencies(words: list[str]) -> str | None:
@@ -357,13 +380,13 @@ def runs_tool(args: list[str]) -> bool:
     return False
 
 
-def writes_mode_file(words: list[str], mentioned: bool, base: pathlib.Path) -> str | None:
+def writes_mode_file(words: list[str], mentioned: bool, base: pathlib.Path, target=is_mode_file) -> str | None:
     head, args = words[0].rpartition("/")[2], words[1:]
     if INTERPRETER.fullmatch(head):
         return head if mentioned and not runs_tool(args) else None
     if head == "dd":
-        return head if any(a.startswith("of=") and is_mode_file(a[3:]) for a in args) else None
-    if not any(is_mode_file(a) for a in args):
+        return head if any(a.startswith("of=") and target(a[3:]) for a in args) else None
+    if not any(target(a) for a in args):
         return None
     flags = [a for a in args if a.startswith("-")]
     if head in WRITERS:
@@ -377,7 +400,7 @@ def writes_mode_file(words: list[str], mentioned: bool, base: pathlib.Path) -> s
     if head in COPIERS:
         found = [a for a in args if not a.startswith("-")]
         dest = option_value(args, "-t", "--target-directory") or (found[-1] if found else "")
-        return head if is_mode_file(dest) or (base / dest).resolve() == base else None      # 根へ同じ名前で写す形も
+        return head if target(dest) or (target is is_mode_file and (base / dest).resolve() == base) else None   # 根へ同じ名前で写す形も
     if head == "git" and next((a for a in args if a in ("checkout", "restore", "rm", "mv")), None):
         return "git checkout・restore・rm・mv"
     return None
@@ -408,6 +431,24 @@ def mode_file_write(cmd: str, base: pathlib.Path) -> str | None:
     """project.yaml（か git の参照のファイル）を書き換え得るコマンドがあれば、その呼び名。読むだけのコマンドは None。"""
     mentioned = MODE_FILE in cmd
     return next((what for words in commands(cmd) if (what := writes_mode_file(words, mentioned, base))), None)
+
+
+# 利用者と端末の git の設定（insteadOf などで origin の行き先を変えられる）
+USER_GIT_CONFIG = re.compile(r"(^|/)\.gitconfig$|(\.config|XDG_CONFIG_HOME\}?)/git/config$|(^|/)etc/gitconfig$")
+JOIN = r"""(/|['"]\s*[,/+]\s*['"]?)"""                  # パスの区切りと、部分をつなぐ書き方
+USER_GIT_CONFIG_CODE = re.compile(rf"\.gitconfig(?![\w.-])|etc/gitconfig|\.config{JOIN}git{JOIN}config(?![\w.-])")
+
+
+def is_user_config(word: str) -> bool:
+    return bool(USER_GIT_CONFIG.search(word))
+
+
+def user_config_write(cmd: str, targets: list[str], base: pathlib.Path) -> str | None:
+    """利用者の git の設定を書き換え得るコマンドがあれば、その呼び名。targets は書き込み先（らしきもの）。"""
+    if found := next((t for t in targets if is_user_config(t)), None):
+        return found
+    mentioned = bool(USER_GIT_CONFIG_CODE.search(cmd) and WRITE_CALL.search(cmd))
+    return next((what for words in commands(cmd) if (what := writes_mode_file(words, mentioned, base, is_user_config))), None)
 
 
 # git の行き先や設定を差し替える指定（origin/main の記録を偽れる）

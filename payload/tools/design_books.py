@@ -852,7 +852,7 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
             hit = [t for t in its if sc["name"] in [s(x) for x in as_list(t.get("scenarios"))]]
             rows.append([sc["name"], "・".join({"@api": "API", "@e2e": "画面"}[k] for k in kinds), _names(m, fns) or "—",
                          "\n".join(f"{s(t.get('name'))}（No.{list_no(t.get('id'))}）" for t in hit) or "対応なし（足す候補）"])
-        note = "受け入れのシナリオは AI 用（Gherkin）。種類は、画面をまたいで確かめるもの（画面）と API をまたいで確かめるもの（API）。"
+        note = "受け入れのシナリオは自動テスト用（Gherkin）。種類は、画面をまたいで確かめるもの（画面）と API をまたいで確かめるもの（API）。"
     elif view in ("mig_map", "mig_unmapped"):   # データ移行の対応表（tools/mig_design.py。オーナー 2026-12-20 昼）
         sets = {s(x.get("id")): x for x in m.items("migration-design", "sets")}
         maps = m.items("migration-mapping")

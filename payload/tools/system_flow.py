@@ -1162,7 +1162,7 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
     lx, ly = right + 8, TITLE_H + 4
     rect_(right + 4, ly - 4, LEG_W - 6, 18 * len(page["legend"]) + 26, name="凡例の枠", line=S.RULE, fill=None)
     S.textbox(slide, X(lx), Y(ly - 2), L(LEG_W - 14), L(16), "凡例", pt=PT, bold=True, name="凡例:見出し")
-    shape_of = {"work": S.MSO_SHAPE.RECTANGLE, "syswork": S.MSO_SHAPE.ROUNDED_RECTANGLE, "func": S.MSO_SHAPE.ROUNDED_RECTANGLE,
+    shape_of = {"work": S.MSO_SHAPE.RECTANGLE, "biz": S.MSO_SHAPE.RECTANGLE, "syswork": S.MSO_SHAPE.ROUNDED_RECTANGLE, "func": S.MSO_SHAPE.ROUNDED_RECTANGLE,
                 "ext": S.MSO_SHAPE.ROUNDED_RECTANGLE, "screen": S.MSO_SHAPE.RECTANGLE, "data": S.MSO_SHAPE.CAN,
                 "decision": S.MSO_SHAPE.DIAMOND, "start": S.MSO_SHAPE.OVAL, "end": S.MSO_SHAPE.OVAL, "conn": S.MSO_SHAPE.OVAL}
     for i, (k, t) in enumerate(page["legend"]):
@@ -1174,7 +1174,7 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
         else:
             sm = k in ("start", "end", "conn")
             rect_(lx + (5 if sm else 0), yy, 12 if sm else 22, 13, name=f"凡例:{t}の形", shape=shape_of[k],
-                  fill=S.INK if k == "start" else S.AI_TINT if k in ("func", "screen") else S.PAPER,
+                  fill=S.INK if k == "start" else S.AI_TINT if k in ("func", "screen", "biz") else S.PAPER,
                   line_w=2.5 if k in ("func", "ext") else 1.0, compound="dbl" if k in ("func", "ext") else None)
         S.textbox(slide, X(lx + 26), Y(yy - 1), L(LEG_W - 32), L(16), t, pt=PT, name=f"凡例:{t}")
 

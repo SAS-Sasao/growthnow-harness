@@ -495,7 +495,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">164</td>
 <td data-label="内容"><div class="cw xl">WBS の Excel の「取込の基準」の値を、Excel の直しと同じ値に書き換えると、その直しが取り込まれずに黙って落ちる</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">済み（0.7.8）</div></td>
 </tr>
 <tr>
 <td data-label="番号">165</td>
@@ -510,7 +510,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">167</td>
 <td data-label="内容"><div class="cw xl">位置づけの図に入る文書の数の限り（文書の構成の検査 <code class="nw">test_docstruct</code>）</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">済み（0.7.8）</div></td>
 </tr>
 <tr>
 <td data-label="番号">168</td>
@@ -546,6 +546,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">174</td>
 <td data-label="内容"><div class="cw xl">D11 の明細の判定（主キーが親の主キー + ほかの列）が、版の行のマスタ（標準単価 = 商品のキー + 適用開始日）と受付の記録（キー + 利用者 + API）まで明細と見て、「名前はヘッダの名前 + 明細」と言う（0.7.6 で試しの案件に当てて分かった。重さは低。D11.物理名は論理名に合わせるので出ない）</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">183</td>
+<td data-label="内容"><div class="cw xl">WBS の Excel の「取込の基準」は、値を書き換えて確かめの値（鍵の無い sha256）まで計算し直すと通り、直しが黙って落ちる</div></td>
+<td data-label="状態"><div class="cw xl">未着手（残る限界。うっかりや、中身だけを直す道具は止まる）</div></td>
+</tr>
+<tr>
+<td data-label="番号">184</td>
+<td data-label="内容"><div class="cw xl">取り込みの前の基準の確かめは、材料が無い・空のときに知らせだけで通さない（WBS の Excel では確かめの値を消すと通った）</div></td>
+<td data-label="状態"><div class="cw xl">WBS は済（0.7.8）。ほかの取り込み（<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>・<code class="nw">review_sheet.py</code>）の同じ形は未対応（コードを読んだだけで、動かして確かめていない。直すかは決めていない）</div></td>
 </tr>
 <tr>
 <td data-label="番号">190</td>
@@ -1173,7 +1183,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">164</td>
 <td data-label="確かめたこと"><div class="cw xl">取り込みは「作ったときの値」と Excel の値が同じなら、人の直しは無いと読む。基準のシートは画面の「再表示」に出ない（veryHidden）ので、起きる見込みは小さい</div></td>
-<td data-label="未確認・案"><div class="cw xl">案: 基準の値のハッシュを持ち、合わなければ止める。本物の Excel での再現はしていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.8）。基準の値の確かめの値（sha256）を持ち、合わないか無ければ止める。値の無い Excel は、人が <code class="nw">--accept-unverified-base</code> を付けたときだけ取り込む。本物の Excel で保存し直した確かめはしていない</div></td>
 </tr>
 <tr>
 <td data-label="番号">165</td>
@@ -1188,7 +1198,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">167</td>
 <td data-label="確かめたこと"><div class="cw xl">位置づけの図は 1 枚と決めていて、入らなければ図の字を下げる（下限は <code class="nw">style.yaml</code> の <code class="nw">size.doc_map.slide_min</code>）。0.7.0 の文書は要件定義の列に箱を足すと入らないので、<code class="nw">map_with</code> で今ある箱にまとめた</div></td>
-<td data-label="未確認・案"><div class="cw xl">あと何件で下限に届くかは測っていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.8）。入らなければ冒頭の文を短くし、次に箱の余白を詰める。要件定義の列にあと 4 箱まで足せる（<a href="./changelog.html">改版の記録</a>の 0.7.7 の詳細）</div></td>
 </tr>
 <tr>
 <td data-label="番号">168</td>

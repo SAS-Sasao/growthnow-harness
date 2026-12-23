@@ -189,6 +189,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
 <li><a href="#s-0-7-11-の詳細">0.7.11 の詳細</a></li>
+<li><a href="#s-0-7-8-の詳細">0.7.8 の詳細</a></li>
 <li><a href="#s-0-7-7-の詳細">0.7.7 の詳細</a></li>
 <li><a href="#s-0-7-6-の詳細">0.7.6 の詳細</a></li>
 <li><a href="#s-0-7-5-の詳細">0.7.5 の詳細</a></li>
@@ -248,6 +249,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-23</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">実装チームの期待値の守りの穴を塞いだ。実装者は <code class="nw">conftest.py</code> と pytest の設定のファイルを書けない。契約のテストの飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code> が落ちる。テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.11 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.8</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">WBS の Excel の「取込の基準」が書き換わっていれば取り込みを止める。位置づけの図が下限の字でも入らないときは、箱の余白を詰めて 1 枚に入れる（下の「0.7.7 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.7</td>
@@ -562,6 +569,78 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-8-の詳細">0.7.8 の詳細</h2>
+<p>backlog 164 と 167 の直し。</p>
+<p><strong>164 WBS の取り込みの基準</strong>。取り込み（<code class="nw">tools/wbs_sync.py</code>）は、作ったときの値（隠した「取込の基準」）と Excel の値が同じ欄を「人は直していない」と読む。基準を直しと同じ値に書き換えると、直しが黙って落ちていた。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>確かめの値</td>
+<td><div class="cw xl"><code class="nw">render</code> が作る Excel の「取込の基準」に、基準の全部の行の sha256 を持つ</div></td>
+</tr>
+<tr>
+<td>合わないとき</td>
+<td><div class="cw xl">何も書かずに止める（値の書き換え・行の欠け）。直しは作り直した Excel に手で入れ直す</div></td>
+</tr>
+<tr>
+<td>無いとき</td>
+<td><div class="cw xl">同じく止める。前の版で作った Excel か、値が消されたのかを道具は見分けられない</div></td>
+</tr>
+<tr>
+<td>無い Excel の取り込み</td>
+<td><div class="cw xl">前の版で作った Excel だと人が確かめたときだけ、<code>--apply --accept-unverified-base</code> で取り込む。指定で通したことは、取り込みの案の知らせに残る</div></td>
+</tr>
+<tr>
+<td>人がいない間</td>
+<td><div class="cw xl">権限の表の W10（人が決める項目）に <code class="nw">--accept-unverified-base</code> を足し、打てないようにした</div></td>
+</tr>
+<tr>
+<td>選ばなかった案</td>
+<td><div class="cw xl">基準を Git の控えに持つ案は、Excel がどの回の render のものかを分ける控えを毎回残す必要があり、手元の Excel が古いと比べられない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>確かめの値は鍵を持たないので、値まで計算し直す書き換えは見つけられない（うっかりや、道具が中身だけを直した場合を止める）。</p>
+<p><strong>同期した案件への影響</strong>: 0.7.8 より前の版で作った WBS の Excel は、確かめの値を持たないので、取り込みが一度止まる。<code class="nw">render</code> で作り直した Excel に直しを手で入れ直すか、人が確かめたうえで <code class="nw">--accept-unverified-base</code> を付ける。</p>
+<p><strong>167 位置づけの図</strong>。下限の字（8pt）でも 1 枚に入らないときは、次の順にする。今の目録と試しの案件の図は変わらない。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>順</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><div class="cw">これまでどおり、字を 10pt から下限まで下げる</div></td>
+</tr>
+<tr>
+<td>2</td>
+<td><div class="cw">冒頭の文を、受ける元と引き継ぐ先の 2 行、次に太い枠の文の 1 行まで短くする（図は同じ）</div></td>
+</tr>
+<tr>
+<td>3</td>
+<td><div class="cw">箱の中の余白を 6pt から 3pt に詰める（線と列はそのまま）</div></td>
+</tr>
+<tr>
+<td>4</td>
+<td><div class="cw">それでも入らなければ、検査が「図が下の帯に重なる」と直し方（<code class="nw">map_group</code>・<code class="nw">map_with</code> でまとめる）を出し、<code class="nw">render</code> が失敗する</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>同じフェーズに追加できる箱の数は、要件定義で 0 → 4、基本設計で 2 → 6、プロジェクト計画で 4 → 8 になった（今の目録に箱を足して数えた）。マイグレの 8 文書を 1 文書 1 箱にしても 1 枚に入る。ただし 8 箱を足した図は線が混み、<code>visual_check --engine libreoffice</code> の P5「線どうしが交わる」の警告が、位置づけの枚 1 枚につき 2 件から 3 件に増える（本物の PowerPoint では見ていない）。</p>
+<p>選ばなかった案は次のとおりである。列を 2 段に折る案は、図の幅にほとんど余りが無く、8 箱を足すと高さが下がらなかった。2 枚に分ける案は、位置づけの枚は 1 枚というオーナーの決定（2026-12-20）に反する。</p>
 <h2 id="s-0-7-7-の詳細">0.7.7 の詳細</h2>
 <p>守り（<code class="nw">.claude/hooks/</code>）の穴をふさいだ版である（backlog 161 の残りと 172）。</p>
 <div class="tbl stack">

@@ -195,6 +195,20 @@ def test_同期で入らないものを案内する(harness, tmp_path, capsys):
     assert "同期で入らないもの" not in capsys.readouterr().out
 
 
+def test_物理名の決まりが入る同期は_直すか残す理由を案内する(harness, tmp_path, capsys):
+    write(harness, "harness.yaml", MANIFEST.replace("- tools/**", "- tools/**\n      - templates/**"))
+    write(harness, "payload/templates/standards/data.yaml", "naming: {}\n")
+    p = create(harness, tmp_path)
+    write(p, "specs/design/sales/entities/EN-001.yaml", "id: EN-001\ntable: orders\n")
+    write(harness, "payload/templates/standards/data.yaml", "naming:\n  table:\n    reserved_words: [order]\n")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "D11（物理名）" in out and "残す理由" in out
+    write(p, "templates/standards/data.yaml", "naming:\n  table:\n    reserved_words: []\n")   # もう入っている案件には出さない
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--dry-run"]) == 0
+    assert "D11（物理名）" not in capsys.readouterr().out
+
+
 FAKE_RENDER = """import pathlib, sys
 assert sys.argv[1:] == ["--office-fit", "off"]
 pathlib.Path("deliverables/a.html").write_text(pathlib.Path("tools/check.py").read_text(), encoding="utf-8")

@@ -2,7 +2,7 @@
 id: EN-001
 name: ここに名前を書く   # 明細を持つ表は「〜ヘッダ」。用語集の term は「受注」のまま
 concept: CE-001   # どの概念のエンティティ（要件定義のデータモデル（概念）DOC-R04）から来たか。分けたときは同じ CE を複数の EN が指す。無い ID は Y3
-table: ここにテーブル名を書く
+table: ここにテーブル名を書く   # 物理名。英小文字のスネークケース・単数。「ヘッダ」は _header、「明細」は _detail
 tenant: false   # テナントの表か（true なら tenant_id と RLS を付ける）
 attributes:
 - name: ここに名前を書く

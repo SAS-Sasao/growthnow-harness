@@ -480,7 +480,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">161</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">guard_bash</code> はコマンドの文字列で見るので、<code class="nw">tools/</code> の道具を通した書き込みは見ない（守りの穴）</div></td>
-<td data-label="状態"><div class="cw">済み（出力先の指定は 0.7.5、<code class="nw">plan.json</code> の中で指す書き先と <code class="nw">--root</code> は 0.7.8）</div></td>
+<td data-label="状態"><div class="cw">済み（出力先の指定は 0.7.5、<code class="nw">plan.json</code> の中で指す書き先と <code class="nw">--root</code> は 0.7.7）</div></td>
 </tr>
 <tr>
 <td data-label="番号">162</td>
@@ -535,7 +535,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">172</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> を前に付けた書き込みは、守りが見ない（守りの穴）</div></td>
-<td data-label="状態"><div class="cw">済み（0.7.8）。前置きでない書き方の残りは下の「172〜173」の節</div></td>
+<td data-label="状態"><div class="cw">済み（0.7.7）。前置きでない書き方の残りは下の「172〜173」の節</div></td>
 </tr>
 <tr>
 <td data-label="番号">173</td>
@@ -967,8 +967,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="番号">161</td>
-<td data-label="確かめたこと"><div class="cw xl">出力先を引数で指す形は 0.7.5 で止めた。<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code> の <code class="nw">--apply --plan</code> は、0.7.8 で道具の側が書き先を原本の YAML に、移すファイルを受け口の中に限り、人がいない間は守りも案の中を読む</div></td>
-<td data-label="未確認・案"><div class="cw xl">済み（0.7.8）。ほかの道具の案（<code class="nw">subsystems.py apply --plan</code>）は、書き先を道具が決めるので対象にしていない。<code class="nw">doc_import.py</code> は書き先の symlink の解いた先が <code class="nw">docs/</code> の中かまでは見ない（人がいない間は守りが <code class="nw">docs/</code> の YAML に限る）。最後の守りは main の枝の保護</div></td>
+<td data-label="確かめたこと"><div class="cw xl">出力先を引数で指す形は 0.7.5 で止めた。<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code> の <code class="nw">--apply --plan</code> は、0.7.7 で道具の側が書き先を原本の YAML に、移すファイルを受け口の中に限り、人がいない間は守りも案の中を読む</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.7）。ほかの道具の案（<code class="nw">subsystems.py apply --plan</code>）は、書き先を道具が決めるので対象にしていない。<code class="nw">doc_import.py</code> は書き先の symlink の解いた先が <code class="nw">docs/</code> の中かまでは見ない（人がいない間は守りが <code class="nw">docs/</code> の YAML に限る）。最後の守りは main の枝の保護</div></td>
 </tr>
 <tr>
 <td data-label="番号">162</td>
@@ -1174,7 +1174,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>116 の「今あるもの」は、コードと原本を検索して見た範囲である。動かして確かめてはいない。</li>
 </ul>
 <h3 id="s-172-173-守りに残っている穴-2026-12-23-0-7-5-のレビューで分かった">172〜173 守りに残っている穴（2026-12-23。0.7.5 のレビューで分かった）</h3>
-<p>どちらも前からの穴である。172 は 0.7.8 でふさいだ。</p>
+<p>どちらも前からの穴である。172 は 0.7.7 でふさいだ。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -1188,7 +1188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">172</td>
 <td data-label="確かめたこと"><div class="cw xl">人がいない間の印を付けて <code class="nw">guard_bash.py</code> に文字列を入れると、<code class="nw">cp a .claude/settings.json</code> は止まり、前に <code class="nw">nice</code>・<code class="nw">stdbuf -o0</code>・<code class="nw">ionice -c3</code> を付けた形は通る。前置きを外す <code class="nw">unwrap</code>（<code class="nw">_lead_bash.py</code>）がこの 3 つを外さない</div></td>
-<td data-label="未確認・案"><div class="cw xl">済み（0.7.8）。見ない形: 対象を後から渡す形（<code class="nw">xargs -a</code>・<code>git ls-files … \| xargs sed -i</code> など）、git の alias（<code class="nw">git co</code>）、<code class="nw">rsync</code>・<code class="nw">install</code>・<code class="nw">ln</code>・<code class="nw">dd of=</code> の書き先、道具が自分で開く書き先（<code class="nw">sort -o</code>・<code class="nw">curl -o</code>・<code class="nw">patch</code>・<code class="nw">tar -x</code>・sed の <code class="nw">w</code> など）、<code class="nw">1&gt;</code> のように番号を付けた書き込み先、逆引用符の中、<code class="nw">bash x.sh</code>・<code class="nw">./x.sh</code>・<code class="nw">source</code>・<code class="nw">node</code> で走らせるスクリプトの中身、<code class="nw">find -delete</code>（人がいない印の上から探す形は止める）、前置きの道具の指定のうち表に無いもの、表に無いシェル（<code class="nw">fish</code>・<code class="nw">csh</code> など）や道具（<code class="nw">tmux</code>・<code class="nw">screen</code> など）に渡すコマンド。人がいるときは、3 段以上の入れ子の <code class="nw">bash -c</code>・<code class="nw">eval</code> の中と、<code class="nw">echo … \| bash</code>・<code class="nw">bash &lt;&lt;&lt;</code>・<code class="nw">bash &lt;(…)</code>・<code class="nw">bash -c "$X"</code> で渡すコマンドも見ない（人がいない間は止める）。前からの誤りで残るもの: 担当の <code class="nw">cp x src/</code> のように、書いてよい場所の一番上のフォルダを行き先にすると場所の外と読む（一時の置き場所は直した）。人がいない間は、heredoc の本文の行がシェルの名前だけ（<code class="nw">bash</code> だけの行）でも、標準入力で渡す形として止める（本文の行をコマンドとして読むのは前からの扱い。本文を引用符の中に入れれば通る）</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.7）。見ない形: 対象を後から渡す形（<code class="nw">xargs -a</code>・<code>git ls-files … \| xargs sed -i</code> など）、git の alias（<code class="nw">git co</code>）、<code class="nw">rsync</code>・<code class="nw">install</code>・<code class="nw">ln</code>・<code class="nw">dd of=</code> の書き先、道具が自分で開く書き先（<code class="nw">sort -o</code>・<code class="nw">curl -o</code>・<code class="nw">patch</code>・<code class="nw">tar -x</code>・sed の <code class="nw">w</code> など）、<code class="nw">1&gt;</code> のように番号を付けた書き込み先、逆引用符の中、<code class="nw">bash x.sh</code>・<code class="nw">./x.sh</code>・<code class="nw">source</code>・<code class="nw">node</code> で走らせるスクリプトの中身、<code class="nw">find -delete</code>（人がいない印の上から探す形は止める）、前置きの道具の指定のうち表に無いもの、表に無いシェル（<code class="nw">fish</code>・<code class="nw">csh</code> など）や道具（<code class="nw">tmux</code>・<code class="nw">screen</code> など）に渡すコマンド。人がいるときは、3 段以上の入れ子の <code class="nw">bash -c</code>・<code class="nw">eval</code> の中と、<code class="nw">echo … \| bash</code>・<code class="nw">bash &lt;&lt;&lt;</code>・<code class="nw">bash &lt;(…)</code>・<code class="nw">bash -c "$X"</code> で渡すコマンドも見ない（人がいない間は止める）。前からの誤りで残るもの: 担当の <code class="nw">cp x src/</code> のように、書いてよい場所の一番上のフォルダを行き先にすると場所の外と読む（一時の置き場所は直した）。人がいない間は、heredoc の本文の行がシェルの名前だけ（<code class="nw">bash</code> だけの行）でも、標準入力で渡す形として止める（本文の行をコマンドとして読むのは前からの扱い。本文を引用符の中に入れれば通る）</div></td>
 </tr>
 <tr>
 <td data-label="番号">173</td>

@@ -30,6 +30,8 @@ import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "payload/tools"))
+import deliverable_paths as DP  # noqa: E402
 TRIAL_URL = "https://github.com/SAS-Sasao/growthnow-trial-app.git"
 ENABLED = os.environ.get("GROWTHNOW_E2E") == "1" or bool(os.environ.get("GROWTHNOW_TRIAL_PATH"))
 
@@ -150,7 +152,7 @@ def synced(trial):
          "Office の作成日などは比べない）")
     for k in (added + gone + changed)[:20]:
         note(f"  - {k}")
-    return {"before": before, "after": after, "added": added, "gone": gone, "changed": changed}
+    return {"before": before, "after": after, "added": added, "gone": gone, "changed": changed, "text": text}
 
 
 def test_同期の前後で検査が悪くならない(synced):
@@ -166,6 +168,25 @@ def test_Pages_に出さないものが_site_に無い(synced):
     site = synced["after"]["site"]
     bad = [p.relative_to(site).as_posix() for p in site.rglob("*") if any(x.startswith("_") for x in p.relative_to(site).parts)]
     assert not bad, bad[:20]
+
+
+def test_前の構成の成果物が移り_もう一度作っても変わらない(trial, synced):
+    """定義の 6.7 の段 3 と 6。写しが前の構成でなければ（移した記録が無ければ）見ない。"""
+    out = trial["project"] / "deliverables"
+    if not (out / DP.MOVED).is_file():
+        pytest.skip("この版への同期で移すものが無い")
+    last = yaml.safe_load((out / DP.MOVED).read_text(encoding="utf-8"))["items"][-1]
+    note(f"- 移し替え: {last['count']} 件（記録は {last['status']}）")
+    assert last["status"] == "済" and last["count"] == len(last["moves"])
+    left = [x for x in (*DP.STAGES_V1.values(), DP.OTHER_V1) if (out / x).exists()]
+    assert not left, f"前の工程のフォルダが残っている: {left}"
+    assert "成果物の置き場所を変えた" in synced["text"] and "人がすること" in synced["text"], synced["text"][-2000:]
+    before = outputs(trial["project"])
+    sh(["uv", "run", "python", "tools/render.py", "--office-fit", "off"], trial["project"])
+    after = outputs(trial["project"])
+    diff = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+    note(f"- もう一度の作り直し: 変わった {len(diff)} 件")
+    assert not diff, diff[:20]
 
 
 def failed_ids(text: str) -> list[str]:

@@ -282,3 +282,58 @@ def test_Pages_に出さない文書の名前_先頭の下線_も読む(tmp_path
     for name in ("_DOC-R04_データモデル.xlsx", "DOC-R04_データモデル.xlsx"):      # 出す・出さないを切り替えた後も
         assert di.find_base(tmp_path / "fresh", pathlib.Path(name)).name == "_DOC-R04_データモデル.xlsx"
     assert di.find_base(tmp_path / "fresh", pathlib.Path("_DOC-R01_x.xlsx")).name == "DOC-R01_業務要件定義書.xlsx"
+
+
+# ---------------------------------------------------------------- 案（plan.json）の書き先と移すファイル（backlog 161）
+def _planned(target: str, path: list, old, new, entry: str = "deliverables/_incoming/x.pptx") -> dict:
+    ch = {"status": "ok", "where": "-", "old": str(old), "new": str(new), "why": "", "candidates": [{"file": target, "path": path, "path_text": "x", "old": old, "new": new}]}
+    return {"made": "-", "files": [{"file": entry, "doc": "DOC-R02", "base": "", "by": "", "notes": [], "changes": [ch]}]}
+
+
+@pytest.mark.parametrize("target", [".claude/settings.json", "../outside.yaml", "{abs}", "docs/../.claude/settings.json",
+                                    "project.yaml", "docs/documents.yaml", "docs/00-project/runs/x.yaml"])
+def test_案の書き先が原本でなければ何も書かない(tmp_path, target):
+    root = make(tmp_path)
+    for rel in (".claude/settings.json", "../outside.yaml", "docs/00-project/runs/x.yaml"):
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('{"a": "b"}\n', encoding="utf-8")
+    target = target.format(abs=tmp_path / "outside.yaml")
+    watched = [root / ".claude/settings.json", tmp_path / "outside.yaml", root / "project.yaml", root / "docs/documents.yaml",
+               root / "docs/00-project/runs/x.yaml", root / "docs/01-requirements/shared/inquiries.yaml"]
+    before = [p.read_bytes() for p in watched]
+    plan = _planned(target, ["a"], "b", "c")
+    with pytest.raises(ValueError, match="原本でない"):
+        di.apply_plan(root, plan)
+    p = tmp_path / "plan.json"
+    p.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    assert di.main(["--root", str(root), "--apply", "--plan", str(p), "--no-render"]) == 1
+    assert [q.read_bytes() for q in watched] == before
+
+
+def test_案の移すファイルが受け口の外へ出る形なら何もしない(tmp_path):
+    root = make(tmp_path)
+    keep = root / ".claude/state/lead/active"
+    keep.parent.mkdir(parents=True)
+    keep.touch()
+    (root / di.INCOMING).mkdir(parents=True)
+    src = "docs/01-requirements/shared/inquiries.yaml"
+    before = (root / src).read_bytes()
+    plan = _planned(src, ["items", 0, "question"], "締めは月末ですか？", "締めは何日ですか？",
+                    f"{di.INCOMING}/../../.claude/state/lead/active")
+    p = tmp_path / "plan.json"
+    p.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    assert di.main(["--root", str(root), "--apply", "--plan", str(p), "--no-render"]) == 1
+    assert keep.exists() and (root / src).read_bytes() == before
+
+
+def test_受け口の外の文書は比べても移さない(tmp_path):
+    root = make(tmp_path)
+    (root / di.INCOMING).mkdir(parents=True)
+    other = root / "note.pptx"
+    other.write_bytes(b"x")
+    p = tmp_path / "plan.json"
+    p.write_text(json.dumps({"made": "-", "files": [{"file": "note.pptx", "doc": "", "base": "", "by": "", "notes": [], "changes": []}]}),
+                 encoding="utf-8")
+    assert di.main(["--root", str(root), "--apply", "--plan", str(p), "--no-render"]) == 0
+    assert other.exists()

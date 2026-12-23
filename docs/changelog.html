@@ -188,7 +188,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
-<li><a href="#s-0-7-9-仮-の詳細">0.7.9（仮）の詳細</a></li>
 <li><a href="#s-0-7-11-の詳細">0.7.11 の詳細</a></li>
 <li><a href="#s-0-7-10-の詳細">0.7.10 の詳細</a></li>
 <li><a href="#s-0-7-9-の詳細">0.7.9 の詳細</a></li>
@@ -234,7 +233,34 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
 <li>配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</li>
+<li>生成物の小さな見た目の直し（backlog 165・166）。ID を名前に置き換えた所の余分な空白を詰め、英字のまま出ていた項目名に日本語の見出しを持たせた（下の表）</li>
 </ul>
+<h3 id="s-余分な空白と項目名の見出し-backlog-165-166">余分な空白と項目名の見出し（backlog 165・166）</h3>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>直したこと</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">名前の差し込み（<code class="nw">people.py</code>・<code class="nw">render_slides.py</code>。backlog 165）</div></td>
+<td><div class="cw xl">ID を名前や呼び名に置き換えた所の半角の空白のうち、ID が英数字だから入れたものを詰める（「先に FN-007 を通し」→「先に契約の単価の当てはめを通し」）。詰めるのは、前が助詞か全角の記号・後ろが平仮名か全角の記号で、名前の端が日本語の字のときだけ。名詞の隣（「詳細 業務要件定義書 第 3 部」）と、名前の端が英数字の側（「版は PostgreSQL」）の空白は残す。置き換えていない所の空白は変えない</div></td>
+</tr>
+<tr>
+<td><div class="cw">項目名の見出し（<code class="nw">render.py</code>。backlog 166）</div></td>
+<td><div class="cw xl">原本の形（各 Skill の <code class="nw">references/schemas.md</code>）の項目名のうち、見出しの表に無かったものに業務の日本語の名前を足した。雛形の道具（<code class="nw">blank_templates.py</code>）が持っていた別の表は、<code class="nw">render.py</code> の表にまとめた</div></td>
+</tr>
+<tr>
+<td><div class="cw">テスト</div></td>
+<td><div class="cw xl">原本の形に項目を足して見出しを足し忘れると、<code>tests/tools/test_render_labels.py</code> が落ちる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>案件では、同期の後の作り直しで HTML・Excel・PowerPoint の文と見出しが変わる。原本の形に無い項目を案件が独自に足した場合は、項目名のまま出る。</p>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
 <table class="n1 n2 n3">
@@ -247,12 +273,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
-<tr>
-<td data-label="版">0.7.9（仮）</td>
-<td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">生成物の小さな見た目の直し。ID を名前に置き換えた所の余分な空白を詰め、英字のまま出ていた項目名に日本語の見出しを持たせた（下の「0.7.9（仮）の詳細」）</div></td>
-</tr>
 <tr>
 <td data-label="版">0.7.11</td>
 <td data-label="日付">2026-12-24</td>
@@ -496,32 +516,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<h2 id="s-0-7-9-仮-の詳細">0.7.9（仮）の詳細</h2>
-<div class="tbl stack">
-<table>
-<thead>
-<tr>
-<th>対象</th>
-<th>直したこと</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><div class="cw">名前の差し込み（<code class="nw">people.py</code>・<code class="nw">render_slides.py</code>。backlog 165）</div></td>
-<td><div class="cw xl">ID を名前や呼び名に置き換えた所の半角の空白のうち、ID が英数字だから入れたものを詰める（「先に FN-007 を通し」→「先に契約の単価の当てはめを通し」）。詰めるのは、前が助詞か全角の記号・後ろが平仮名か全角の記号で、名前の端が日本語の字のときだけ。名詞の隣（「詳細 業務要件定義書 第 3 部」）と、名前の端が英数字の側（「版は PostgreSQL」）の空白は残す。置き換えていない所の空白は変えない</div></td>
-</tr>
-<tr>
-<td><div class="cw">項目名の見出し（<code class="nw">render.py</code>。backlog 166）</div></td>
-<td><div class="cw xl">原本の形（各 Skill の <code class="nw">references/schemas.md</code>）の項目名のうち、見出しの表に無かったものに業務の日本語の名前を足した。雛形の道具（<code class="nw">blank_templates.py</code>）が持っていた別の表は、<code class="nw">render.py</code> の表にまとめた</div></td>
-</tr>
-<tr>
-<td><div class="cw">テスト</div></td>
-<td><div class="cw xl">原本の形に項目を足して見出しを足し忘れると、<code>tests/tools/test_render_labels.py</code> が落ちる</div></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>案件では、同期の後の作り直しで HTML・Excel・PowerPoint の文と見出しが変わる。原本の形に無い項目を案件が独自に足した場合は、項目名のまま出る。</p>
 <h2 id="s-0-7-11-の詳細">0.7.11 の詳細</h2>
 <p>現行の機能が次のシステムでどうなるかをつなぐトレーサビリティマトリックス（DOC-R15）を、Excel で出せるようにした版である（backlog 128 の最初の部分）。</p>
 <div class="tbl stack">

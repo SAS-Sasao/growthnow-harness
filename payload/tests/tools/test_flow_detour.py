@@ -27,15 +27,17 @@ def random_flow(seed: int) -> dict:
     return {"id": "BP-01", "name": "受注", "flow": {"trigger": "注文", "steps": steps, "outcomes": [{"id": "OC-1", "label": "完了"}]}}
 
 
-def fatal(seed: int) -> list:
+def slides(seed: int):
     lanes, nodes, edges, _ = rs.parse_flow(random_flow(seed), SHS, None)
     prs = Presentation()
-    out = []
     for items, _, _ in rs.flow_pages(lanes, nodes, edges, rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, rs.FIG_BOTTOM - rs.BODY_TOP):
         s = prs.slides.add_slide(prs.slide_layouts[6])
         rs.draw_layout(s, items)
-        out += [x for x in rs.line_crossings(s) + rs.line_overlaps(s) if x["fatal"]]
-    return out
+        yield s
+
+
+def fatal(seed: int) -> list:
+    return [x for s in slides(seed) for x in rs.line_crossings(s) + rs.line_overlaps(s) if x["fatal"]]
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -104,3 +106,9 @@ def test_引き直した線は矢じりより長い線分で入り_端の同じ�
                         sp = rs._shared_span(seg, other, rs.Pt(2))
                         if sp and sp[2] - sp[1] > rs.Pt(3):
                             assert abs(seg[0][1 - sp[0]] - other[0][1 - sp[0]]) < 100   # 並ぶなら同じ所を走る
+
+
+@pytest.mark.parametrize("seed, name", [(83, "線:BP-01-S1→BP-01-S2"), (166, "線:BP-01-S6→BP-01-S7"), (280, "線:BP-01-S4→BP-01-S5")])
+def test_引き直しで要らなくなったずらしでも_矢じりの線分は短くしない(seed, name):
+    tips = [rs._length(p[-2], p[-1]) for s in slides(seed) for p in rs._paths(s).get(name, [])]
+    assert tips and min(tips) >= rs.NUDGE_TIP

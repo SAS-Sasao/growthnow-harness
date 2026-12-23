@@ -2453,6 +2453,19 @@ def detour_lines(routes, boxes, frame, labels=()):
     return routes
 
 
+def keep_tips(routes, base, boxes):
+    """引き直した線がどいて要らなくなったずらしのうち、矢じりの側の線分を NUDGE_TIP 以上にしていたものは、重なりや交わりが増えなければ残す。
+    routes: 引き直してから separate_lines した道。base: 引き直さずに separate_lines した道（同じ並び）。引き直した道は変えない。"""
+    memo: dict = {}
+    for i, (r, b) in enumerate(zip(routes, base)):
+        if r.get("detoured") or not b.get("moved") or not _length(*routes[i]["pts"][-2:]) < NUDGE_TIP <= _length(*b["pts"][-2:]):
+            continue
+        trial = routes[:i] + [dict(r, pts=b["pts"], moved=True)] + routes[i + 1:]
+        if _line_score(trial, boxes, memo)[0] <= _line_score(routes, boxes, memo)[0]:
+            routes = trial
+    return routes
+
+
 def _label_spots(pts, lw, h):
     """道に沿った、条件の札の置き場所の候補（出口の側の線分から）。横の線分は上と下、縦の線分は右と左で、
     始まりの側・中ほど・終わりの側を先に、その後で線分に沿って細かく、最後に線へ寄せて（札の余白が線にかかる所まで）。"""
@@ -2789,7 +2802,11 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
     if not probe:   # 高さを見積もるだけの呼び出しでは引き直さない（引き直しても高さは変わらない）
         frame = (x + lane_w, y, x + w, cur, lys + [cur])
         spots_ = [(lb["_own"], (lb["x"], lb["y"], lb["x"] + lb["w"], lb["y"] + lb["h"])) for lb in items if lb.get("name") == "条件" and "_own" in lb]
-        routes = separate_lines(detour_lines(routes, nodeit, frame, spots_), nodeit)
+        drawn = detour_lines(routes, nodeit, frame, spots_)
+        if any(r.get("detoured") for r in drawn):
+            routes = keep_tips(separate_lines(drawn, nodeit), separate_lines(routes, nodeit), nodeit)
+        else:
+            routes = separate_lines(drawn, nodeit)
     for it, r in zip(lines_, routes):
         if r.get("detoured"):
             it.update(from_side=r["from_side"], to_side=r["to_side"], via=None)

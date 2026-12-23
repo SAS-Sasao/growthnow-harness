@@ -497,6 +497,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>「設計の名前」は、設計のモジュール構成（<code class="nw">modules.yaml</code>）の名前とクラス名・単体テスト仕様の <code class="nw">target.function</code> である。import の道筋には、層の名前と <code class="nw">src/</code> の下の名前も使ってよい。パッケージ名は <code class="nw">src/</code> の一番上の名前で、<code class="nw">src/</code> がまだ空なら <code class="nw">app</code>（別の名前は <code class="nw">pyproject.toml</code> の <code class="nw">[tool.red_check] package</code>）</li>
 <li>許せるのは「通る」と「未確認」で、実行の記録に <code class="nw">red_allow: [{test, reason}]</code> を書き、<code class="nw">--allow</code> で渡す。「テストの誤り」は許せない</li>
 <li>build-loop の段 1 の終わりの条件と、test-writer の終わりの条件を、この道具に変えた</li>
+<li>test-writer は、未確認を消すために期待を弱めない（例外の型を <code class="nw">Exception</code> などにしない）。今は文の決まりだけで、道具では止まらない</li>
 <li>テスト全体が上限（既定 360 秒。<code class="nw">--timeout</code> で変える）を超えると、止まっていたテストの名前を出して終了コード 2 で終わる</li>
 <li>理由の文の案件の根の絶対パスは消す</li>
 <li>ステップ定義の抜けのほかは、最初の失敗より後ろの誤りが見えない（例: まだ無いモジュールの import で落ちるテストの、後ろの行の名前の打ち間違い）。実装の段で出る</li>

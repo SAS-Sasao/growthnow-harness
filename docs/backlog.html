@@ -1038,7 +1038,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="見出し">赤の質</td>
 <td data-label="superpowers の考え"><div class="cw">正しい理由で落ちるのを見る（エラーでなく失敗・未実装のため）</div></td>
-<td data-label="汎用版の今"><div class="cw xl">済み（0.7.12。<code class="nw">tools/red_check.py</code> が理由を分ける）。残り: 許しの一覧 <code class="nw">red_allow</code> を実行の記録の形（<code class="nw">lead/references/qa.md</code>）に載せる。統括が実行の記録を <code class="nw">--allow</code> に渡して自分で走らせる決まりにする。設計に例外のクラスが無いと、例外の型を正しく指すテストは未確認になり、<code class="nw">pytest.raises(Exception)</code> に弱めると未確認が消える（期待が弱くなる。弱めさせない手当てが要る）</div></td>
+<td data-label="汎用版の今"><div class="cw xl">済み（0.7.12。<code class="nw">tools/red_check.py</code> が理由を分ける）。残り: 許しの一覧 <code class="nw">red_allow</code> を実行の記録の形（<code class="nw">lead/references/qa.md</code>）に載せる。統括が実行の記録を <code class="nw">--allow</code> に渡して自分で走らせる決まりにする。設計に例外のクラスが無いと、例外の型を正しく指すテストは未確認になり、<code class="nw">pytest.raises(Exception)</code> に弱めると未確認が消える（期待が弱くなる。今は test-writer の文の決まりだけ。<code class="nw">red_check</code> が <code class="nw">pytest.raises(Exception)</code> をテストの誤りにすれば仕組みで止まる）</div></td>
 </tr>
 <tr>
 <td data-label="見出し">1 件ずつ緑と最小の実装</td>

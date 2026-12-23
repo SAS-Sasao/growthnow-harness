@@ -1867,7 +1867,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="番号">186</td>
-<td data-label="確かめたこと"><div class="cw xl">Y5 は、切れた残りが値の無いキー・桁区切り・閉じ括弧・「。」を含むキーになる形を拾う。次の形は拾えない。<code class="nw">{text: はい, ID: 3}</code>（残りが普通の「キー: 値」）、<code class="nw">{1,000件: x}</code>（キーが切れる）、<code class="nw">[在庫が足りません, 確認してください]</code>（並びの中の文。2 つの値の並びと区別できないので、拾わないと決めた）</div></td>
+<td data-label="確かめたこと"><div class="cw xl">Y5 は、切れた残りが値の無いキー・桁区切り・閉じ括弧・「。」を含むキーになる形を拾う。次の形は拾えない。<code class="nw">{text: はい, ID: 3}</code>（残りが普通の「キー: 値」）、<code class="nw">{1,000件: x}</code>（キーが切れる）、<code class="nw">[在庫が足りません, 確認してください]</code>（並びの中の文。2 つの値の並びと区別できないので、拾わないと決めた）。逆に、<code class="nw">{k: v, l}</code>（<code class="nw">l</code> の値が空の、YAML として正しい形）は切れたと読み、<code class="nw">quote_cuts.py</code> は <code class="nw">'v, l'</code> に書き換える（原本では使わない形）</div></td>
 <td data-label="未確認・案"><div class="cw xl">案: 原本の形ごとに知っているキーを持ち、知らないキーを出す（<code class="nw">schemas.md</code> から作る）。起きた件数は確かめていない</div></td>
 </tr>
 <tr>

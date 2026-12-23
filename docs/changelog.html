@@ -457,6 +457,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>道具の中の直書きが残っていれば <code class="nw">test_no_legacy_paths.py</code> が失敗するようにした（道具の範囲。手引き・雛形・テストは切り替えの版で広げる）</li>
 <li>汎用版の E2E を短くした。基準の版では作り直さず、試しの案件にコミット済みの成果物と比べる。案件の pytest は並列に回す。workflow <code class="nw">relayout-e2e.yml</code> は、手で起動したときと PR に <code class="nw">run-e2e</code> のラベルを付けたときだけ回す</li>
 <li>直したこと: WBS の成果物の行で、成果物一覧（DOC-X01）の置き場所を工程のフォルダの下と書いていた（実際は直下）</li>
+<li>レビューの指摘で、残っていたパスの組み立て（<code class="nw">design_books.py</code>・<code class="nw">wbs_sheet.py</code>）と <code class="nw">deliverables</code> の直書き（<code class="nw">spec_check.py</code>・<code class="nw">visual_check.py</code>）もこの道具から作る。WBS の W9 は文書のファイルを <code class="nw">find_files</code> で探すので、同じ名前なら <code class="nw">deliverables/</code> の下のどのフォルダにあっても「ある」と見る</li>
 </ul>
 <h2 id="s-0-7-2-の詳細">0.7.2 の詳細</h2>
 <p>成果物のディレクトリの組み替え（backlog 123・113-2・111・121）の 1 本目である。案件の成果物の置き場所はまだ変えていない。</p>

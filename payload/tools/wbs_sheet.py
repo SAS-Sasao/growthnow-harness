@@ -271,21 +271,40 @@ def deliverable_label(it: dict, ref: dict, say) -> str:
     return label
 
 
+def of_items(ref: dict) -> bool:
+    """成果物の行のファイルが 1 件 1 ファイル（目録の each）の方か。"""
+    d = ref["d"]
+    return bool(d.get("each") and (ref["target"] or not d["each"].get("only_large")))
+
+
 def files_of(ref: dict) -> tuple[str, str]:
     """(置き場所の書き方, 探す形)。文書でなければ ("", "")。探す形は deliverables/ からの glob。"""
     d = ref["d"]
     if d is None:
         return "", ""
     import design_books
-    stage = DP.stage_dir(d)
-    if d.get("each") and (ref["target"] or not d["each"].get("only_large")):
-        folder = DP.join(stage, DP.item_folder(d))
+    if of_items(ref):
         target = design_books.safe_file(ref["target"]) if ref["target"] else ""
-        shown = f"{DP.OUT}/{folder}/" + (f"（{ref['target']}）.xlsx" if target else "")
-        return shown, f"{folder}/*{target}.xlsx"
+        pat = DP.item_file(d, f"*{target}")
+        shown = f"{DP.OUT}/{pathlib.PurePosixPath(pat).parent}/" + (f"（{ref['target']}）.xlsx" if target else "")
+        return shown, pat
     stem = DP.file_stem(d)
     kinds = [str((d.get("form") or {}).get("kind", "docx"))] if d.get("form") else [str(x) for x in d.get("formats") or []]
-    return f"{DP.join(DP.OUT, stage, stem)}（{'・'.join(kinds)}）", DP.join(stage, f"{stem}.*")
+    return f"{DP.join(DP.OUT, DP.doc_dir(d), stem)}（{'・'.join(kinds)}）", DP.join(DP.doc_dir(d), f"{stem}.*")
+
+
+def has_file(base: pathlib.Path, ref: dict) -> bool:
+    """成果物の行のファイルが base（deliverables/）の下にあるか（W9）。"""
+    import design_books
+    d = ref["d"]
+    if of_items(ref):   # 1 件 1 ファイルは名前が文書 ID で始まらないので、置き場所を見る
+        folder = (base / DP.item_file(d, "*")).parent
+        tail = design_books.safe_file(ref["target"]) + ".xlsx" if ref["target"] else ""
+        own = (f"{ref['doc']}_", f"_{ref['doc']}_")   # 文書そのもののファイルは 1 件に数えない
+        names = [p.name for p in folder.glob("*.xlsx") if not p.name.startswith(own)]
+        return any(not tail or n == tail or n.endswith("_" + tail) for n in names)
+    stem = DP.file_stem(d)
+    return any(p.name.startswith((f"{stem}.", f"_{stem}.")) for p in DP.find_files(base, ref["doc"]))
 
 
 def off_activities(root: pathlib.Path) -> list[tuple[str, list[str]]]:
@@ -344,14 +363,7 @@ def check_docs(plan: dict, catalog: dict | None = None, root: pathlib.Path | Non
         if pat in seen:
             continue
         seen.add(pat)
-        stage, _, name = pat.rpartition("/")
-        folder = base / stage
-        if d.get("each") and ref["target"]:
-            tail = name[1:]   # 「{ID}_{名前}.xlsx」か「{名前}.xlsx」
-            found = folder.is_dir() and any(p.name == tail or p.name.endswith("_" + tail) for p in folder.glob("*.xlsx"))
-        else:
-            found = folder.is_dir() and (any(folder.glob(name)) or any(folder.glob("_" + name)))
-        if not found:
+        if not has_file(base, ref):
             out.append(("warn", "W9", f"{where}: 作成は終わっているが、生成したファイルが無い（{shown}）。render で作り直すか、行を直す"))
     return out + chapter_rows(wbs, docs) + (unit_rows(root, wbs, docs) if root else [])
 

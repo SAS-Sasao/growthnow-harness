@@ -77,9 +77,9 @@ def item_folder(d: dict) -> str:
     return str(each.get("folder") or d.get("file_name") or d.get("name"))
 
 
-def item_file(d: dict, name: str) -> str:
-    """1 件のファイル。name は拡張子の前（{行の ID}_{名前}）。"""
-    return join(stage_dir(d), item_folder(d), f"{name}.xlsx")
+def item_file(d: dict, name: str, base: str | None = None) -> str:
+    """1 件のファイル。name は拡張子の前（{行の ID}_{名前}）。base は文書のフォルダを差し替えるとき（雛形の道具など）。"""
+    return join(doc_dir(d) if base is None else base, item_folder(d), f"{name}.xlsx")
 
 
 # ---------------------------------------------------------------- レビュー指摘表

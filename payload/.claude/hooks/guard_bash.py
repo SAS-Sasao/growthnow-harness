@@ -6,7 +6,7 @@ import re
 import shlex
 
 from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, who
-from _lead_bash import gh_reason, main_git, run_targets, signal_reason
+from _lead_bash import UNREADABLE, Git, gh_reason, main_git, move, run_targets, signal_reason, tool_outputs, unwrap
 
 inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -66,44 +66,84 @@ def injects_command(c: str) -> bool:
     return False
 
 
-def git_calls(c: str, depth: int = 0):
-    """コマンドの中の git の呼び出しを (副コマンド, 引数) で返す。bash -c・eval の中身も見る。引用符の中の文は呼び出しに数えない。"""
+def git_calls(c: str, where, depth: int = 0):
+    """コマンドの中の git の呼び出しを (副コマンド, 引数, 働く場所) で返す。bash -c・eval の中身も見る。引用符の中の文は呼び出しに数えない。
+    cd と git -C を追う。場所が読めないとき（cd "$X" など）は None。"""
     lex = shlex.shlex(c.replace("\\\n", " ").replace("`", ";"), posix=True, punctuation_chars=";|&()<>\n")
     lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
     try:
         toks = list(lex)
     except ValueError:          # 引用符が閉じていないときは、空白で分けて見る
         toks = c.split()
-    parts = [[]]
+    parts, skip = [[]], False
     for t in toks:
         if set(t) <= set(";|&()\n"):
             parts.append([])
+            skip = False
+        elif skip:                                          # 行き先の指定の先（2>/dev/null の /dev/null）
+            skip = False
+        elif re.fullmatch(r"[<>&|]*[<>][<>&|]*", t):
+            if parts[-1] and parts[-1][-1].isdigit():
+                parts[-1].pop()
+            skip = True
         else:
             parts[-1].append(t)
     for words in parts:
         words = words[:next((i for i, w in enumerate(words) if w.startswith("#")), len(words))]     # コメント
+        _, bare = unwrap(words)
+        if bare and bare[0] in ("cd", "pushd"):
+            to = [w for w in bare[1:] if w == "-" or not w.startswith("-")]
+            where = move(where, to[0] if to else "~")
         for i, t in enumerate(words):
             name = t.rpartition("/")[2]
             if depth < 2 and name == "eval":
-                yield from git_calls(" ".join(words[i + 1:]), depth + 1)
+                yield from git_calls(" ".join(words[i + 1:]), where, depth + 1)
             if depth < 2 and name in ("bash", "sh", "zsh"):
                 for j in range(i + 1, len(words) - 1):
                     if re.fullmatch(r"-\w*c", words[j]):
-                        yield from git_calls(words[j + 1], depth + 1)
+                        yield from git_calls(words[j + 1], where, depth + 1)
             if name != "git":
                 continue
-            j = i + 1
+            j, at = i + 1, where
             while j < len(words) and words[j].startswith("-"):
+                if words[j] == "-C" and j + 1 < len(words):
+                    at = move(at, words[j + 1])
+                elif words[j].startswith(("--git-dir", "--work-tree")):
+                    at = None
                 j += 2 if words[j] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env") else 1
             if j < len(words):
-                yield words[j], words[j + 1:]
+                yield words[j], words[j + 1:], at
 
 
-def discards_changes(c: str) -> bool:
-    """作業の木の変更を黙って捨てる git の操作があるか。長い指定は省略形（--har）も見る。"""
-    for sub, args in git_calls(c):
+DISCARDS = "作業中の変更を捨てる操作は人が手で行う（git の --discard-changes・-f・checkout --・checkout <ファイル>・restore・clean -f・reset --hard）"
+
+
+SWITCH_HINT = "。枝を切り替えるだけなら git switch <枝> を使う"
+
+
+def checkout_paths(args: list[str], flags: list[str], end: int, where) -> str | None:
+    """-- を付けない git checkout が、ファイルを戻し得るときの理由。枝の切り替えと言い切れれば None。"""
+    if any(f == "--orphan" or re.fullmatch(r"-[qfmtl]*[bB].*", f) for f in flags):     # 枝を作る形はパスを取らない
+        return None
+    names = [a for a in args[:end] if a == "-" or not a.startswith("-")]
+    if not names or names in (["-"], ["@{-1}"]):
+        return None
+    if len(names) > 1:
+        return f"git checkout に「{' '.join(names)}」と並べるとファイルを書き戻して、{DISCARDS}{SWITCH_HINT}"
+    name = names[0]
+    if where is None or "$" in name:
+        return f"git checkout の「{name}」が枝かファイルか読めないので、{DISCARDS}{SWITCH_HINT}"
+    # 消したファイル（追跡の一覧にある）も、戻すと変更を捨てる。枝と同じ名前のファイルがある形も見分けられないので止める
+    if (where / name).exists() or Git.read(where, "ls-files", "--", name):
+        return f"git checkout の「{name}」はファイルを指すので、{DISCARDS}{SWITCH_HINT}"
+    return None
+
+
+def discards_changes(c: str, cwd) -> str | None:
+    """作業の木の変更を黙って捨てる git の操作があれば、その理由。長い指定は省略形（--har）も見る。"""
+    for sub, args, where in git_calls(c, cwd):
         end = args.index("--") if "--" in args else len(args)
-        flags = [a for a in args[:end] if a.startswith("-")]
+        flags = [a for a in args[:end] if a.startswith("-") and a != "-"]
 
         def short(letter: str, takes_value: str = "") -> bool:        # まとめ書き（-qf）。値を取る文字の後ろは値
             return any(not f.startswith("--") and letter in re.split(f"[{takes_value}]" if takes_value else "(?!)", f[1:])[0]
@@ -114,22 +154,24 @@ def discards_changes(c: str) -> bool:
 
         if sub in ("switch", "checkout"):
             if short("f", "bBcC") or long("--force") or long("--discard-changes"):
-                return True
-            if sub == "checkout" and (args[end + 1:] or any(a in (".", "./", ":/", "*") for a in args)):
-                return True
+                return DISCARDS
+            if sub == "checkout":
+                if args[end + 1:] or any(a in (".", "./", ":/", "*") for a in args):
+                    return DISCARDS
+                if short("p", "bB") or long("--patch") or long("--pathspec-from-file"):     # ファイルを戻す指定（省略形も）
+                    return DISCARDS + SWITCH_HINT
+                if reason := checkout_paths(args, flags, end, where):
+                    return reason
         elif sub == "restore" and not (short("h") or long("--help")):
             staged = short("S", "s") or long("--staged")
             worktree = short("W", "s") or long("--worktree")
             if not staged or worktree:
-                return True
+                return DISCARDS
         elif sub == "clean" and (short("f", "e") or long("--force")) and not (short("n", "e") or long("--dry-run")):
-            return True
+            return DISCARDS
         elif sub == "reset" and long("--hard"):
-            return True
-    return False
-
-
-DISCARDS = "作業中の変更を捨てる操作は人が手で行う（git の --discard-changes・-f・checkout --・restore・clean -f・reset --hard）"
+            return DISCARDS
+    return None
 
 
 if injects_command(cmd):
@@ -187,6 +229,22 @@ def written_paths(c: str, branch_ok: bool = False) -> list[str]:
     return res
 
 
+def tool_written(c: str) -> list[str]:
+    """tools/ の道具に書き先として渡した所（プロジェクトからの相対）。ディレクトリは中のファイル（d/_）として見る。"""
+    base = root(inp)
+    res = []
+    for path, is_dir in tool_outputs(c, pathlib.Path(inp.get("cwd") or base)):
+        r = None if path.startswith(UNREADABLE) else rel(path, base)
+        r = path if r is None else r
+        if r != ".claude/state/visual" and not r.startswith(".claude/state/visual/"):     # 撮った画像の置き場
+            res.append(f"{r}/_" if is_dir else r)
+    return res
+
+
+def shown(paths: list[str]) -> str:
+    return ", ".join(f"書き先が変数で読めない: {t[len(UNREADABLE):]}" if t.startswith(UNREADABLE) else t for t in paths)
+
+
 if lead_session(inp):   # 人がいない間の案件リード（担当にも当てる）
     try:
         LA, cfg = lead_config(inp)
@@ -206,19 +264,19 @@ if lead_session(inp):   # 人がいない間の案件リード（担当にも当
         deny(f"{LEAD_MARK} W11 {reason}のは人だけ。人に `! rm .claude/state/lead/active` のように打ってもらう")
     if reason := gh_reason(cmd):
         deny(f"{LEAD_MARK} gh の使い方: {reason}。受け箱の「聞きたいこと」にする")
-    mine = written_paths(plain, branch_ok=True)
+    mine = written_paths(plain, branch_ok=True) + tool_written(plain)
     for op, what, g in LA.write_guards(cfg):
         if any(match(t, [g]) for t in mine):
             deny(f"{LEAD_MARK} {op} {what}: Bash でも書かない（{g}）")
     if agent == "lead" or (agent and agent not in pol["agents"]):
         outside = [t for t in mine if not match(t, pol["lead"] + [".claude/state/tmp/*"])]
         if outside:
-            deny(f"{LEAD_MARK} 案件リードは Bash でも書いてよい場所の外（{', '.join(outside)}）に書かない")
+            deny(f"{LEAD_MARK} 案件リードは Bash でも書いてよい場所の外（{shown(outside)}）に書かない")
 
-if discards_changes(cmd):     # 案件リードかどうかに関わらず
-    deny(f"{LEAD_MARK} {DISCARDS}" if lead_session(inp) else DISCARDS)
+if reason := discards_changes(cmd, pathlib.Path(inp.get("cwd") or root(inp))):     # 案件リードかどうかに関わらず
+    deny(f"{LEAD_MARK} {reason}" if lead_session(inp) else reason)
 
-targets = written_paths(cmd)
+targets = written_paths(cmd) + tool_written(cmd)
 if any(re.match(r"db/(schema\.sql|migrations/)", t) for t in targets):
     deny("db/schema.sql・db/migrations/ は生成物。tools/gen_ddl.py で作る")
 guarded = agent in pol["protected"]["agents"] or agent == "loop-main"
@@ -231,4 +289,4 @@ if agent in pol["agents"] and targets:
     allowed = list(pol["agents"][agent]) + [".claude/state/tmp/*"]
     outside = [t for t in targets if not match(t, allowed)]
     if outside:
-        deny(f"{agent} は Bash でも書いてよい場所の外（{', '.join(outside)}）に書けない。一時のファイルは .claude/state/tmp/ に置く")
+        deny(f"{agent} は Bash でも書いてよい場所の外（{shown(outside)}）に書けない。一時のファイルは .claude/state/tmp/ に置く")

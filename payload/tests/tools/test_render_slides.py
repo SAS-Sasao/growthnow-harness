@@ -770,3 +770,41 @@ def test_大日程のフェーズゲートの札は古い表記の関門も読�
     for text in ("フェーズゲート 1: 要件の承認（タグ req/v1）", "関門 1: 要件の承認（タグ req/v1）"):
         m = rs.GATE_RE.search(text)
         assert m and m.group(1).strip() == "要件の承認" and m.group(2) == "req/v1"
+
+
+# ---------------------------------------------------------------- 本物の Office は明示の指定のときだけ（163 と同じ決まり）
+def test_高さの確かめと描き手の既定は本物の_Office_を使わない(tmp_path, monkeypatch, case):
+    import inspect
+
+    import office_export
+    import render
+    assert inspect.signature(render.render).parameters["office_fit"].default == "off"
+    assert inspect.signature(rs.build).parameters["office_fit"].default == "off"
+    assert inspect.signature(rs.visual).parameters["engine"].default == "libreoffice"
+
+    used = []
+    monkeypatch.setattr(rs, "fit_with_office", lambda again, path: used.append("fit") or {"office": False, "issues": []})
+    monkeypatch.setattr(rs, "build_template", lambda out: Presentation().save(out) or out)
+    monkeypatch.setattr(rs, "check_pptx", lambda *a, **k: [])
+    monkeypatch.setattr(office_export, "available", lambda app: used.append("visual") or (False, "無い"))
+    monkeypatch.setattr(rs.subprocess, "run", lambda *a, **k: type("R", (), {"stderr": ""})())
+    out = tmp_path / "t.pptx"
+    assert rs.main(["template", "--out", str(out)]) == 0
+    rs.visual(out, tmp_path / "png")
+    rs.main(["visual", str(out), "--out", str(tmp_path / "png2")])
+    assert used == []
+    rs.main(["template", "--out", str(out), "--office-fit", "auto"])      # 指定すれば使う
+    rs.visual(out, tmp_path / "png3", engine="auto")
+    assert used == ["fit", "visual"]
+
+    class Seen(Exception):
+        pass
+
+    def seen(*a, **k):
+        raise Seen(k.get("office_fit"))
+    monkeypatch.setattr(render, "render", seen)
+    with pytest.raises(Seen, match="^off$"):
+        render.main(["--root", str(case)])
+    monkeypatch.setattr(rs, "build", lambda root, out_file, mp, office_fit="?": seen(office_fit=office_fit))
+    with pytest.raises(Seen, match="^off$"):
+        rs.main(["render", "--root", str(case), "--mapping", str(MAPS["p01"]), "--out", str(tmp_path)])

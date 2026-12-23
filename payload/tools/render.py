@@ -2518,9 +2518,9 @@ def slides_lib():
     return render_slides
 
 
-def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slides: str = "build", office_fit: str = "auto") -> dict:
+def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slides: str = "build", office_fit: str = "off") -> dict:
     """slides: build（formats に pptx を持つ文書のスライドを作る。原本と生成器が作った時から変わっていなければ作り直さない）・
-    plan（作らずに置き場所だけ決める。--check が使う）。office_fit: auto（PowerPoint があれば測って直す）・off。"""
+    plan（作らずに置き場所だけ決める。--check が使う）。office_fit: off（既定）・auto（PowerPoint があれば測って直す）。"""
     today = today or source_date(root)
     catalog, notes = render_forms.load_catalog(root)
     proj = load(root / "project.yaml") if (root / "project.yaml").exists() else {}
@@ -2976,9 +2976,9 @@ def main(argv=None) -> int:
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--out", default=None)
     ap.add_argument("--check", action="store_true", help="作り直さず、deliverables/ が原本と合っているかだけ見る")
-    ap.add_argument("--office-fit", choices=["auto", "off"], default="auto",
-                    help="スライド: auto は Windows の PowerPoint があれば起動して実際の高さを測り、表が帯に重なれば作り直す（CI は Office が無いので off と同じ）。"
-                         "自動の作業（チーム・担当・同期）では off を指定する")
+    ap.add_argument("--office-fit", choices=["auto", "off"], default="off",
+                    help="スライド: auto は Windows の PowerPoint（本物の Office）があれば起動して実際の高さを測り、表が帯に重なれば作り直す。"
+                         "既定は off。auto は人が指定したときだけ")
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
     out = pathlib.Path(a.out) if a.out else root / OUT

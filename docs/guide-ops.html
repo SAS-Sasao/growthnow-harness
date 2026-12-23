@@ -404,7 +404,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>dry-run の件数と、衝突のファイル</li>
 <li>成果物の作り直しは PowerPoint で高さを測らない。作り直されたスライドは、表の重なりを開いて見る</li>
-<li>画像で確かめるときは、<code class="nw">visual_check</code> に <code class="nw">--engine</code> を必ず付ける。付けないと、手元に Office があれば本物の Office が動く。道具が変わる同期では全部の文書が対象になり、時間がかかる（<a href="./backlog.html">後でやることの 169</a>）</li>
+<li>画像で確かめる <code class="nw">visual_check</code> の既定は LibreOffice である（本物の Office は <code class="nw">--engine office</code> を指定したときだけ）。道具が変わる同期では全部の文書が対象になり、時間がかかる（<a href="./backlog.html">後でやることの 169</a>）</li>
 <li>衝突したファイルは、どちらを残すか。汎用版の版は <code class="nw">.harness/conflicts/</code> にあり、PR に含まれる</li>
 <li>汎用版の版を取り込むなら手で合わせ、<code class="nw">.harness/conflicts/</code> を消してからマージする</li>
 </ul>

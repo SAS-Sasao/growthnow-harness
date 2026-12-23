@@ -165,7 +165,7 @@ PR の CI（workflow `visual-check`）は、変わった `deliverables/` の文�
 <details class="note" markdown="1">
 <summary>補足: 画像にする道具（Office・LibreOffice）</summary>
 
-手元の Windows に Office（PowerPoint・Word・Excel）があれば、本物の Office で画像にする（WSL から PowerShell の COM で動かす。`uv run python tools/office_export.py --check` で使えるかが分かる）。LibreOffice では出ない崩れ（PowerPoint の線のずれ・表の行の高さ）があるため、Office があればそちらが既定になる（`--engine auto|office|libreoffice`）。CI と Office の無い手元では LibreOffice で描く。
+`visual_check` の既定は LibreOffice である。手元の Windows に Office（PowerPoint・Word・Excel）があるときは、`--engine office` を指定すれば本物の Office で画像にできる（WSL から PowerShell の COM で動かす。`uv run python tools/office_export.py --check` で使えるかが分かる）。LibreOffice では出ない崩れ（PowerPoint の線のずれ・表の行の高さ）がある。本物の Office はオーナーの指定があるときだけ使う（`--engine libreoffice|office|auto`）。CI には Office が無い。
 
 LibreOffice は sudo が使えれば `sudo apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress`。使えなければ、公式の deb をホームの下に展開して `soffice` を PATH に通す。
 

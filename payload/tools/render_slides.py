@@ -6717,7 +6717,7 @@ def stale_reasons(root: pathlib.Path, path: pathlib.Path, mapping_path: pathlib.
     return out
 
 
-def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path, office_fit: str = "auto", template: pathlib.Path = TEMPLATE,
+def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path, office_fit: str = "off", template: pathlib.Path = TEMPLATE,
           variant: dict | None = None) -> dict:
     """対応表 1 つから pptx を作り、Office で測って直し（auto で Office があるときだけ）、網羅と崩れを検査し、作った元を記録する。
     返す: {path, slides, coverage, missing（必須の一覧の残りの数）, issues（崩れ）, fit}。"""
@@ -7314,8 +7314,8 @@ def fit_with_office(build, path: pathlib.Path, tries: int = 3) -> dict:
     return {"office": True, "row_scale": ROW_SCALE, "rebuilt": k, "issues": issues}
 
 
-def visual(path: pathlib.Path, out: pathlib.Path, soffice: str | None = None, dpi=100, engine: str = "auto") -> dict:
-    """PNG にして見る。engine: office（本物の PowerPoint。Windows の Office が要る）・libreoffice・auto（Office があれば office）。"""
+def visual(path: pathlib.Path, out: pathlib.Path, soffice: str | None = None, dpi=100, engine: str = "libreoffice") -> dict:
+    """PNG にして見る。engine: libreoffice（既定）・office（本物の PowerPoint。Windows の Office が要る）・auto（Office があれば office）。"""
     import pymupdf
     out.mkdir(parents=True, exist_ok=True)
     if engine in ("auto", "office"):
@@ -7365,12 +7365,12 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("template")
     t.add_argument("--out", default=str(TEMPLATE))
-    t.add_argument("--office-fit", choices=["auto", "off"], default="auto", help="auto: PowerPoint があれば実際の高さを測り、表が帯に重なれば作り直す")
+    t.add_argument("--office-fit", choices=["auto", "off"], default="off", help="auto: PowerPoint（本物の Office）があれば実際の高さを測り、表が帯に重なれば作り直す（既定は off）")
     r = sub.add_parser("render")
     r.add_argument("--root", default=".")
     r.add_argument("--out", default=None, help="出力先。省略すると <root>/deliverables/{工程}/（文書 ID の工程の文字で決める）")
     r.add_argument("--mapping", default=None, help="対応表を 1 つだけ回す。省略すると templates/slides/ の対応表（document.id を持つもの）を全部")
-    r.add_argument("--office-fit", choices=["auto", "off"], default="auto", help="auto: PowerPoint があれば実際の高さを測り、表が帯に重なれば作り直す")
+    r.add_argument("--office-fit", choices=["auto", "off"], default="off", help="auto: PowerPoint（本物の Office）があれば実際の高さを測り、表が帯に重なれば作り直す（既定は off）")
     c = sub.add_parser("coverage")
     c.add_argument("--mapping", default=None, help="省略すると templates/slides/ の対応表を全部")
     k = sub.add_parser("check")
@@ -7378,7 +7378,7 @@ def main(argv=None) -> int:
     v = sub.add_parser("visual")
     v.add_argument("pptx")
     v.add_argument("--out", required=True)
-    v.add_argument("--engine", choices=["auto", "office", "libreoffice"], default="auto", help="auto: Windows の PowerPoint があれば office")
+    v.add_argument("--engine", choices=["auto", "office", "libreoffice"], default="libreoffice", help="既定は libreoffice。auto: Windows の PowerPoint があれば office")
     a = ap.parse_args(argv)
     if a.cmd == "template":
         p = build_template(pathlib.Path(a.out))

@@ -31,6 +31,7 @@
   uv run python tools/design_trace.py --impl       # 機能ごとの実装できるかの点検の表
   uv run python tools/design_trace.py --check      # D19〜D21 の検査だけ（spec_check と同じ）
   uv run python tools/design_trace.py --conflicts  # 同じ機能を受け持つ機能・バッチ・結合テストの扱いを並べる（D22。tools/design_conflicts.py）
+                                                   # --gaps・--impl と一緒に渡すと、その表の後に食い違いの表も出す
 """
 from __future__ import annotations
 
@@ -559,11 +560,15 @@ def main(argv=None) -> int:
         for lv, code, where, msg in res:
             print(f"{lv:5} {code} {where}: {msg}")
         return 1 if any(x[0] == "error" for x in res) else 0
+    tables = []
+    if a.impl:
+        tables.append(impl_markdown(impl_rows(repo), a.gaps))
+    elif a.gaps or not a.conflicts:
+        tables.append(markdown(rows(repo), a.gaps))
     if a.conflicts:
         import design_conflicts
-        print(design_conflicts.markdown(design_conflicts.rows(repo), a.gaps))
-        return 0
-    print(impl_markdown(impl_rows(repo), a.gaps) if a.impl else markdown(rows(repo), a.gaps))
+        tables.append(design_conflicts.markdown(design_conflicts.rows(repo), a.gaps))
+    print("\n\n".join(tables))
     return 0
 
 

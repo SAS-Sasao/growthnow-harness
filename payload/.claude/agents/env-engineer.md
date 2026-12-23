@@ -28,7 +28,7 @@ color: orange
 - **見かけの検査の道具（ハーネスの道具。技術スタックの外でも入れる）**: `.devcontainer/` と開発用のイメージに、LibreOffice（`soffice`。Word・Excel・PowerPoint を PDF にする）・日本語のフォント・Playwright の Chromium を入れる（Skill `visual-check` が使う）
   - sudo（root）が使えるとき: `apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress fonts-noto-cjk` と `uv run playwright install --with-deps chromium`
   - sudo が使えない手元: 公式の deb の tar.gz（`https://download.documentfoundation.org/libreoffice/stable/{版}/deb/x86_64/`）を取り、`for f in LibreOffice_*_deb/DEBS/*.deb; do dpkg -x "$f" ~/.local/opt/libreoffice; done` でホームの下に展開し、`ln -sf ~/.local/opt/libreoffice/opt/libreoffice*/program/soffice ~/.local/bin/soffice` で PATH に通す。`soffice --headless --version` で確かめる。場所が違えば環境変数 `SOFFICE` で指す
-  - **手元に Office があれば本物の Office で見る。CI は LibreOffice**: WSL から Windows の Word・Excel・PowerPoint（COM）が使えるとき、`tools/visual_check.py`（既定の `--engine auto`）と `tools/render_slides.py` は本物の Office で PDF・PNG にし、PowerPoint では開いた後の表の高さと箱の文字のあふれも測る。使えるかは `uv run python tools/office_export.py --check` で見る。Linux の CI には Office が無いので LibreOffice で描く（Office を入れる手順は置かない。どちらで描いたかは report.json の `engine` に残る）
+  - **`visual_check` の既定は LibreOffice**: 本物の Office はオーナーが指定したときだけ使う（`tools/visual_check.py --engine office`）。`tools/render.py` と `tools/render_slides.py` も既定では本物の Office を使わない。WSL から Windows の PowerPoint（COM）が使えるときに `--office-fit auto`・`--engine office` を指定すると、本物の Office で PDF・PNG にし、開いた後の表の高さと箱の文字のあふれも測る。使えるかは `uv run python tools/office_export.py --check` で見る。Linux の CI には Office が無いので LibreOffice で描く（Office を入れる手順は置かない。どちらで描いたかは report.json の `engine` に残る）
   - 確かめ方: `uv run python tools/visual_check.py --files deliverables/index.html` が「日本語のフォントが無い」で止まらないこと
 
 ## しないこと

@@ -3,6 +3,8 @@
 
 人が Excel で状況・日付・実績・チーム・担当者・作業の名前を直し、行を足し引きして deliverables/_incoming/wbs/ に置く。
 比べるのは 3 つの値: 作ったときの値（Excel の隠した「取込の基準」シート）・Excel の今の値・今の原本の値。
+「取込の基準」は確かめの値（sha256）を持つ。作った後に書き換わっていれば、直しが黙って落ちないように何も書かずに止める。確かめの値が
+無いときも止める（前の版で作った Excel だと人が分かっているときだけ、--accept-unverified-base を付けて取り込む。案の知らせに残る）。
   - 人だけが直した欄は取り込む。原本だけが変わった欄はそのまま
   - 両方が同じ欄を違う値にした欄は衝突。--prefer か --choose で選ぶまで書かない
   - 行は隠した列「元の順」で突き合わせる。元の順の無い行と、同じ元の順の 2 本目より後は、足した行
@@ -17,6 +19,7 @@
   uv run python tools/wbs_sync.py --apply --apply-deletes   # Excel で消した行も原本から消す（実績のある行があれば何も書かずに止める）
   uv run python tools/wbs_sync.py --apply --prefer excel|plan
   uv run python tools/wbs_sync.py --apply --choose 1=excel,3=plan
+  uv run python tools/wbs_sync.py --apply --accept-unverified-base   # 確かめの値の無い Excel（前の版で作ったもの）を、人が確かめて取り込む
 取り込んだ後の Excel の作り直しは tools/render.py（DOC-P02）。
 """
 from __future__ import annotations
@@ -88,13 +91,33 @@ def day(v) -> str:
     return d.isoformat() if d else t
 
 
-def read_book(path: pathlib.Path) -> tuple[list[dict], list[dict], list[str]]:
+REDO_BY_HAND = "直しは、tools/render.py で作り直した WBS の Excel に手で入れ直してから置き直す"
+UNVERIFIED = "--accept-unverified-base"
+
+
+def check_base(path: pathlib.Path, saved: str, rows: list[list], unverified: bool) -> list[str]:
+    """隠したシートの基準が作ったときのままか。違う・分からないときは止める。指定があって通すときは、知らせを返す。"""
+    what = f"{path.name}: 隠したシート「{WS.BASE_SHEET}」（取り込みで比べる、作ったときの値）"
+    if saved:
+        if saved != WS.base_digest(rows):
+            raise Error(f"{what}が、作ったときから書き換わっている。このまま比べると Excel の直しが黙って落ちるので、何も書かなかった。"
+                        f"{REDO_BY_HAND}")
+        return []
+    why = f"{what}の確かめの値が無い（前の版で作った Excel か、値が消された）。基準が書き換わっていても見分けられない"
+    if not unverified:
+        raise Error(f"{why}ので、何も書かなかった。{REDO_BY_HAND}。前の版で作った Excel だと分かっているときだけ、{UNVERIFIED} を付ける")
+    return [f"{why}。{UNVERIFIED} の指定で、そのまま信じて比べた。直した欄が「直す欄」に全部出ているかを確かめる"]
+
+
+def read_book(path: pathlib.Path, unverified: bool = False) -> tuple[list[dict], list[dict], list[str]]:
     """Excel → (基準の行, 今の行, 知らせ)。今の行は {sheet, row, order, level, L1..L6, v}。"""
     from openpyxl import load_workbook
     wb = load_workbook(path, data_only=False)
     if WS.BASE_SHEET not in wb.sheetnames:
         raise Error(f"{path.name}: 「{WS.BASE_SHEET}」のシートが無い（前の版で作った Excel）。render で作り直した Excel に直しを移す")
     base, sheets = [], []
+    rows = [list(r[:3]) for r in wb[WS.BASE_SHEET].iter_rows(min_row=2, values_only=True) if r and len(r) > 2 and r[2]]
+    notes = check_base(path, s(wb[WS.BASE_SHEET].cell(row=1, column=4).value), rows, unverified)
     for i, row in enumerate(wb[WS.BASE_SHEET].iter_rows(min_row=2, values_only=True)):
         if not row or not row[2]:
             continue
@@ -105,7 +128,7 @@ def read_book(path: pathlib.Path) -> tuple[list[dict], list[dict], list[str]]:
         base.append({**data, "sheet": row[0], "order": int(row[1])})
         if row[0] not in sheets:
             sheets.append(row[0])
-    notes, now = [], []
+    now = []
     labels = {k: s(label).replace("\n", "") for k, label, _ in WS.ALL}
     for ws in wb.worksheets:   # 基準の行が 1 つも無いのに「元の順」の入った行があるシートは、基準が欠けている
         if ws.title in sheets or ws.title == WS.BASE_SHEET:
@@ -693,7 +716,8 @@ def parse_choose(text: str) -> dict[int, str]:
     return out
 
 
-def run(root: pathlib.Path, do_apply: bool, prefer: str = "", choose: str = "", stamp: str = "", deletes: bool = False) -> int:
+def run(root: pathlib.Path, do_apply: bool, prefer: str = "", choose: str = "", stamp: str = "", deletes: bool = False,
+        unverified: bool = False) -> int:
     root = pathlib.Path(root)
     folder = root / INCOMING
     files = sorted(p for p in folder.glob("*.xlsx") if not p.name.startswith("~")) if folder.is_dir() else []
@@ -708,7 +732,7 @@ def run(root: pathlib.Path, do_apply: bool, prefer: str = "", choose: str = "", 
     import render_forms
     catalog = render_forms.load_catalog(root if (root / WP.CATALOG).exists() else ROOT)[0]
     try:
-        base, now, notes = read_book(files[0])
+        base, now, notes = read_book(files[0], unverified)
         diff = compare(root, plan, catalog, base, now)
         diff["notes"] = notes + diff["notes"]
         conflicts = number_conflicts(diff)
@@ -764,8 +788,9 @@ def main(argv=None) -> int:
     ap.add_argument("--prefer", choices=["excel", "plan"], default="", help="衝突を全部この側にする")
     ap.add_argument("--choose", default="", help="衝突ごとに選ぶ（1=excel,2=plan）")
     ap.add_argument("--apply-deletes", action="store_true", help="--apply で、Excel で消した行も原本から消す")
+    ap.add_argument(UNVERIFIED, action="store_true", help="確かめの値の無い Excel（前の版で作ったもの）を、人が確かめたうえで取り込む")
     a = ap.parse_args(argv)
-    return run(pathlib.Path(a.root), a.apply, a.prefer, a.choose, deletes=a.apply_deletes)
+    return run(pathlib.Path(a.root), a.apply, a.prefer, a.choose, deletes=a.apply_deletes, unverified=a.accept_unverified_base)
 
 
 if __name__ == "__main__":

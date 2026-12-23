@@ -1273,6 +1273,14 @@ def item_signature(it: dict) -> list[str]:
     return [_s(it.get(k)) for k in ("phase", "area", "scope", "task", "deliverable")]
 
 
+def base_digest(rows) -> str:
+    """「取込の基準」の行（シート・元の順・行）の確かめの値。作った後に基準が書き換わっていないかを、取り込みで見る（backlog 164）。"""
+    import hashlib
+    import json
+    text = json.dumps([[str(int(x) if isinstance(x, float) and x.is_integer() else x) for x in r] for r in rows], ensure_ascii=False)
+    return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def base_sheet(wb, plan: dict, sheets: list[tuple[str, dict]]) -> None:
     """隠した「取込の基準」: フェーズのシートの L5・L6 の行ごとに 1 行（シート・元の順・その行の中身）。
     人が Excel を直して戻したとき、作ったときの値・人の値・今の原本の値の 3 つを比べるのに使う（tools/wbs_sync.py）。"""
@@ -1293,6 +1301,7 @@ def base_sheet(wb, plan: dict, sheets: list[tuple[str, dict]]) -> None:
                              "v": {"status": row.get("status") or "未着手", "by": row.get("by") or "", "person": row.get("person") or "",
                                    **{k: row[k].isoformat() if row.get(k) else "" for k in DATE_KEYS}}})
             ws.append([title, i + 1, json.dumps(data, ensure_ascii=False, default=str)])
+    ws.cell(row=1, column=4, value=base_digest([c.value for c in r[:3]] for r in ws.iter_rows(min_row=2)))
     ws.sheet_state = "veryHidden"   # Excel の画面の「再表示」に出さない（基準を人が触らないように）
 
 

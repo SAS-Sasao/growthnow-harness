@@ -225,5 +225,5 @@ def test_読むだけは通る(tmp_path, cmd):
 def test_文に脅威の見方と始め方の手順がある():
     text = (ROOT / ".claude/HARNESS.md").read_text(encoding="utf-8")
     for word in ("## 脅威の見方", "Required reviewers", "Deployment branches", "environment の secret", "tools/publish_keys.py",
-                 "わざと抜けようとする"):
+                 "わざと抜けようとする", "残る穴と、それを塞ぐ人の決め", "AI 専用の GitHub App"):
         assert word in text, word

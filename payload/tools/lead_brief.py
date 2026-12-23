@@ -580,8 +580,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         if a.pr is None:
             ap.error("collect には --pr が要る")
-        got = sh(["git", "rev-parse", "--verify", "--quiet", "origin/HEAD"], root)
-        ref = "origin/HEAD" if got and got[0] == 0 else None
+        got = sh(["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD"], root)
+        ref = "refs/remotes/origin/HEAD" if got and got[0] == 0 else None          # 完全な名前（同じ名前の枝に差し替えられない）
         done = collect(root, a.pr, ref=ref)
         print(f"lead_brief: 答えを {len(done)} 件取り込んだ" + (f"（{', '.join(done)}）" if done else ""))
     return 0

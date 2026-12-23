@@ -18,6 +18,7 @@
 | アプリの依存 | `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json` は `env-engineer` だけが書く。`implementer`・`test-writer` は Edit・Write も `uv add`・`npm install <名前>` も止まり、足したいときは `env-engineer` に頼む |
 | 記録を偽る形（`local` の間） | `GIT_CONFIG_*`・`GIT_DIR`・`GIT_SSH_COMMAND` などの指定と、git を打つときの `HOME` の差し替えを止める。インタプリタが `.git` の設定・参照を書く形も止める（読むだけは通る）。守りは、利用者の全体の設定を使わずに記録を読み、`.git/config` の insteadOf・origin の URL が GitHub の形でない・別の枝を origin の記録に取り込む指定・最後の fetch（reflog）と違う、のどれかなら `local` と見る |
 | 外に出す操作の壁（鍵と人の承認） | HARNESS.md に「脅威の見方」を足した（手元の守りは誤りを止める層で、壁は鍵の置き場と environment の人の承認。人が始めるときに GitHub で設定する手順）。`tools/publish_keys.py` が、手元の公開の鍵（値は出さない）と、environment の承認・枝の絞り・リポジトリの secret を確かめる（読めなければ「未確認」）。SessionStart も問題があるときに知らせる。`deploy` の `gate` の job は secret を読まない（`deploy_gate.py --no-secrets`）。どのモードでも、AI の承認の API・environment と secret の書き込みは止める |
+| 案件リードが読む main の記録 | `lead_merge.py` は権限の表を完全な参照名 `refs/remotes/origin/main` で読み、`git fetch` に失敗したらマージも close もしない。`lead_brief.py collect` の承認者も `refs/remotes/origin/HEAD` から読む。同じ名前の枝・タグ・`git replace` では差し替わらない |
 
 **同期した案件への影響**: ひな形の `run.deploy` は `local` なので、同期すると、これまで通っていた AI の `vercel deploy`（本番でない反映）・`docker push`・`ngrok`・`gh workflow run deploy` などが止まる。権限の表で打てる `poc-deploy`（N05）と `/poc` の反映も同じ（要件の途中の PoC も「今回はローカル」のうちは出さない）。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。切り替えた後は N05 のとおり AI が workflow を起動し、environment の承認は人がする。反映の守りは `origin/main` を読むので、remote の無い手元だけの案件と、origin が github.com でない案件（GitHub Enterprise Server・SSH の別名）は `local` 扱いになる。
 

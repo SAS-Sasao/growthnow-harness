@@ -265,6 +265,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td>外に出す操作の壁（鍵と人の承認）</td>
 <td><div class="cw xl">HARNESS.md に「脅威の見方」を足した（手元の守りは誤りを止める層で、壁は鍵の置き場と environment の人の承認。人が始めるときに GitHub で設定する手順）。<code class="nw">tools/publish_keys.py</code> が、手元の公開の鍵（値は出さない）と、environment の承認・枝の絞り・リポジトリの secret を確かめる（読めなければ「未確認」）。SessionStart も問題があるときに知らせる。<code class="nw">deploy</code> の <code class="nw">gate</code> の job は secret を読まない（<code class="nw">deploy_gate.py --no-secrets</code>）。どのモードでも、AI の承認の API・environment と secret の書き込みは止める</div></td>
 </tr>
+<tr>
+<td>案件リードが読む main の記録</td>
+<td><div class="cw xl"><code class="nw">lead_merge.py</code> は権限の表を完全な参照名 <code class="nw">refs/remotes/origin/main</code> で読み、<code class="nw">git fetch</code> に失敗したらマージも close もしない。<code class="nw">lead_brief.py collect</code> の承認者も <code class="nw">refs/remotes/origin/HEAD</code> から読む。同じ名前の枝・タグ・<code class="nw">git replace</code> では差し替わらない</div></td>
+</tr>
 </tbody>
 </table>
 </div>

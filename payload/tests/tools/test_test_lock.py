@@ -154,6 +154,13 @@ def test_契約のテストが通れば_U4_は出ない(tmp_path):
     assert u4(project(tmp_path, {"tests/unit/test_a.py": PASSING})) == []
 
 
+def test_日本語の名前_引数の組_クラスのテストが通れば_U4_は出ない(tmp_path):
+    body = ("import pytest\n@pytest.mark.parametrize('x', ['あ', 'b c'])\ndef test_UT_001_与信の残り(x):\n    assert x\n"
+            "class TestUT:\n    def test_UT_001_in_class(self):\n        pass\n"
+            "@pytest.fixture\ndef test_data():\n    return 1\n")
+    assert u4(project(tmp_path, {"tests/unit/sales/test_a.py": body})) == []
+
+
 def test_テストが無ければ_U4_は出ない(tmp_path):
     assert u4(project(tmp_path, {})) == []
 

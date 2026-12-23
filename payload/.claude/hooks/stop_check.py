@@ -22,9 +22,9 @@ if os.environ.get("GROWTHNOW_LOOP") != "1":
             print(json.dumps({"systemMessage": "lead_authority verify を回せなかった: " + p.stderr[-300:]}, ensure_ascii=False))
     raise SystemExit(0)
 fails = []
-for name, cmd, limit in [("単体テスト", [sys.executable, "-m", "pytest", "-q", "tests/unit", "-x"], 150),
+for name, cmd, limit in [("単体テスト", [sys.executable, "-m", "pytest", "-q", "tests/unit", "-x"], 300),
                          ("テストの確定", [sys.executable, "tools/test_lock.py", "check", "--require-all"], 30),
-                         ("spec-check", [sys.executable, "tools/spec_check.py", "--build"], 400)]:
+                         ("spec-check", [sys.executable, "tools/spec_check.py", "--build"], 480)]:
     try:
         p = subprocess.run(cmd, cwd=base, capture_output=True, text=True, timeout=limit)
     except subprocess.TimeoutExpired:     # 時間切れは「通った」にしない

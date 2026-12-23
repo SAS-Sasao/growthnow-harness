@@ -520,7 +520,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">169</td>
 <td data-label="内容"><div class="cw xl">道具が変わる同期の PR では <code class="nw">visual_check</code> が全部の文書になり、時間がかかりすぎる</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">一部済み（0.7.9。残りは下の「161〜170」の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">170</td>
@@ -746,6 +746,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">227</td>
 <td data-label="内容"><div class="cw xl">災害の復旧の手順と復旧の試験</div></td>
 <td data-label="状態"><div class="cw xl">未着手（4 段の後。下の「190〜227」の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">270</td>
+<td data-label="内容"><div class="cw xl">案件の CI の残り: 当たる文書が 0 件の組でも LibreOffice 等を入れる・ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
+<td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい）</div></td>
 </tr>
 </tbody>
 </table>
@@ -1208,7 +1213,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">169</td>
 <td data-label="確かめたこと"><div class="cw xl">2026-12-23 の同期の作業では 283 ファイルになり、手元 1 本で 90 分を超えた。workflow <code class="nw">visual-check</code> の上限は 60 分</div></td>
-<td data-label="未確認・案"><div class="cw xl">CI の見直しの材料。分けて回すか、見る範囲を絞るかは決めていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">0.7.9 で CI を形式の組ごとの job に分けた。試しの案件は 283 ファイル中 xlsx が 241 で、分ける前の 1 回の撮影の記録（PNG の時刻）では約 27 分のうち約 24 分が xlsx。xlsx はさらに名前の並びで 3 つに分けた（<code class="nw">--shard I/3</code>）。同じ記録を分け方に当てると撮影は組ごとに約 8・10・7 分で、一番長い job は準備を入れて 11〜12 分の見込み（分けた形では未測定。WBS の 1 ファイルだけで約 3 分かかる）。手元の 1 本は変わらない</div></td>
 </tr>
 <tr>
 <td data-label="番号">170</td>
@@ -1795,7 +1800,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<h3 id="s-186-188-原本の-YAML-の読み違い-2026-12-24-Y5-を足したときに分かった">186〜188 原本の YAML の読み違い（2026-12-24。Y5 を足したときに分かった）</h3>
+<h3 id="s-186-原本の-YAML-の読み違いと検査の時間-2026-12-24-Y5-を足したときに分かった">186 原本の YAML の読み違いと検査の時間（2026-12-24。Y5 を足したときに分かった）</h3>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -1808,18 +1813,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="番号">186</td>
-<td data-label="確かめたこと"><div class="cw xl">Y5 は、切れた残りが値の無いキー・桁区切り・閉じ括弧・「。」を含むキーになる形を拾う。<code class="nw">{text: はい, ID: 3}</code> のように、残りが普通の「キー: 値」になる形は拾えない</div></td>
-<td data-label="未確認・案"><div class="cw">案: 原本の形ごとに知っているキーを持ち、知らないキーを出す（<code class="nw">schemas.md</code> から作る）。起きた件数は確かめていない</div></td>
-</tr>
-<tr>
-<td data-label="番号">187</td>
-<td data-label="確かめたこと"><div class="cw xl"><code class="nw">#</code> の後はコメントになり、ブロックの書き方でも値が黙って切れる（<code class="nw">text: 番号 #123</code> は「番号」）</div></td>
-<td data-label="未確認・案"><div class="cw">案: 引用符の無い値の直後のコメントで、<code class="nw">#</code> の後に空白の無いものを出す。原本に何件あるかは数えていない</div></td>
-</tr>
-<tr>
-<td data-label="番号">188</td>
-<td data-label="確かめたこと"><div class="cw xl"><code class="nw">spec_check</code> が試しの案件で 1 回 90 秒ほどかかる（作業の途中で担当が何度も回す）。プロファイルを取った 1 回では、時間の約 8 割が <code class="nw">yaml.safe_load</code>（999 回。同じファイルを何度も読む）だった</div></td>
-<td data-label="未確認・案"><div class="cw">libyaml（<code class="nw">CSafeLoader</code>）で読み、読んだ結果を使い回せば 10 分の 1 の見込み（未確認）</div></td>
+<td data-label="確かめたこと"><div class="cw xl">(1) Y5 は、切れた残りが値の無いキー・桁区切り・閉じ括弧・「。」を含むキーになる形を拾う。<code class="nw">{text: はい, ID: 3}</code> のように、残りが普通の「キー: 値」になる形は拾えない。(2) <code class="nw">#</code> の後はコメントになり、ブロックの書き方でも値が黙って切れる（<code class="nw">text: 番号 #123</code> は「番号」）。(3) <code class="nw">spec_check</code> が試しの案件で 1 回 90 秒ほどかかる。プロファイルを取った 1 回では、時間の約 8 割が <code class="nw">yaml.safe_load</code>（999 回。同じファイルを何度も読む）だった</div></td>
+<td data-label="未確認・案"><div class="cw xl">(1) 原本の形ごとに知っているキーを持ち、知らないキーを出す（<code class="nw">schemas.md</code> から作る）。起きた件数は確かめていない。(2) 引用符の無い値の直後のコメントで、<code class="nw">#</code> の後に空白の無いものを出す。原本に何件あるかは数えていない。(3) libyaml（<code class="nw">CSafeLoader</code>）で読み、読んだ結果を使い回せば 10 分の 1 の見込み（未確認）</div></td>
 </tr>
 </tbody>
 </table>

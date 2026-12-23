@@ -579,6 +579,9 @@ def test_品質の指標は基準値と比べ_打つ手を出し_決めていな
     size = RM.size_of(pr, {}, "DOC-R01")
     assert size == (5.0, "枚")
     m = RM.metrics(pr, size, crit, dt.date(2027, 4, 30))
+    openp = tmp_path / "open.xlsx"   # 取込の --today は文字列で来る。未回答の行の日数もそのまま数える
+    _ledger(openp, {"id": "DOC-R01", "name": "業務要件定義書"}, [_r(1, status="対応中", raised=dt.date(2027, 4, 13))])
+    assert RM.metrics(RS.parse(openp), size, crit, "2027-04-30")["late"] == [("1", 17)]
     assert m["finding_density"] == 6 / 5 and m["fixed"] == 7 and m["fixed_dev"] == 6   # 起因が双方の 1 件は密度に入れない
     assert m["review_density"] == 0.4 / 5 and m["high"] == 1 and m["internal_ratio"] == 1 / 7
     assert m["bias"] == [("考慮の漏れ", 6 / 7)] and [x[0] for x in m["late"]] == ["5", "6"]

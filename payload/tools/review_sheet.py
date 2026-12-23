@@ -1142,7 +1142,7 @@ def summarize(folder: pathlib.Path, docs: list[dict], today: str = "", dest: pat
     中身は tools/review_summary.py（2026-12-21 オーナー「全シート集計用の py とエクセル」）。root は案件の原本（基準値と社内の記録）。"""
     import review_summary
     data = review_summary.collect(folder, docs, root, today or None)
-    return review_summary.build(data, (dest or folder) / SUMMARY_FILE, today, root=root)
+    return review_summary.build(data, (dest or folder) / SUMMARY_FILE, today)
 
 
 # ---------------------------------------------------------------- 確認と取込（共有の場から落とした台帳。オーナー 2026-12-20 夜）

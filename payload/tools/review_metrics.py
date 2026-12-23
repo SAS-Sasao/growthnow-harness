@@ -270,7 +270,7 @@ def completion(pr: dict, data: dict, did: str) -> tuple[str, list[tuple[str, boo
 def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None) -> dict:
     """品質の指標（設計 1.3）。出せない値は None。actions は打つ手。"""
     import datetime as dt
-    today = today or dt.date.today()
+    today = RS._date(today) or dt.date.today()
     live = _live(pr)
     have = set(pr.get("keys") or [])
     log = pr.get("log") or []

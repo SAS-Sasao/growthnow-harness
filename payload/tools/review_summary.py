@@ -302,7 +302,7 @@ def _category_sheet(ws, data: dict) -> None:
     DL.print_setup(ws, (4, 4), ST.excel_page({"orientation": "portrait"}), freeze="A5")
 
 
-def build(data: dict, path: pathlib.Path, today: str = "", root: pathlib.Path | None = None) -> pathlib.Path:
+def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
     import render_forms
     from openpyxl import Workbook
     from openpyxl.utils import get_column_letter
@@ -438,7 +438,7 @@ def make(root: pathlib.Path, docs: list[dict], today: str = "", folder: pathlib.
          dest: pathlib.Path | None = None) -> pathlib.Path:
     recv, out = paths(root)
     folder, dest = folder or recv, dest or out
-    return build(collect(folder, docs, root), dest, today)
+    return build(collect(folder, docs, root, today or None), dest, today)
 
 
 def current(dest: pathlib.Path) -> str:
@@ -455,7 +455,7 @@ def refresh(folder: pathlib.Path, dest: pathlib.Path, docs: list[dict], today: s
     ps = ledgers(folder)
     if not ps or current(dest) == fingerprint(ps, root):
         return None
-    return build(collect(folder, docs, root), dest, today)
+    return build(collect(folder, docs, root, today or None), dest, today)
 
 
 def stale(root: pathlib.Path) -> str:

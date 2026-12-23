@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-11-の詳細">0.7.11 の詳細</a></li>
 <li><a href="#s-0-7-6-の詳細">0.7.6 の詳細</a></li>
 <li><a href="#s-0-7-5-の詳細">0.7.5 の詳細</a></li>
 <li><a href="#s-0-7-4-の詳細">0.7.4 の詳細</a></li>
@@ -242,6 +243,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.11</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">実装チームの期待値の守りの穴を塞いだ。実装者は <code class="nw">conftest.py</code> と pytest の設定のファイルを書けない。契約のテストの飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code> が落ちる。テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.11 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.6</td>
 <td data-label="日付">2026-12-23</td>
@@ -451,6 +458,68 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-19</td>
 <td data-label="PR">#1</td>
 <td data-label="変更の概要"><div class="cw xl">汎用版 0.2.0。作成・同期のコマンド、入口 <code class="cc nw">/pj</code>、技術選定とインフラのチーム、文書の様式</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-0-7-11-の詳細">0.7.11 の詳細</h2>
+<p>実装チームの期待値の守りの穴を 3 つ塞いだ版である（backlog 171 のうち守りの部分）。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>見つかった穴</th>
+<th>直し</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw xl">実装者が <code>tests/unit/internal/conftest.py</code> を書けて、そこから全部のテストに skip を付けると、<code class="nw">pytest</code> は終了コード 0 で通った</div></td>
+<td><div class="cw xl">実装者は <code class="nw">conftest.py</code>・<code class="nw">pytest.ini</code>・<code class="nw">pytest.toml</code>・<code class="nw">tox.ini</code>・<code class="nw">setup.cfg</code>・<code class="nw">pyproject.toml</code> を、test-writer は <code class="nw">conftest.py</code> 以外の設定のファイルを書けない（<code class="nw">.claude/hooks/policy.json</code> の <code class="nw">test_config</code>）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">契約のテスト（<code class="nw">tests/unit/</code> の internal 以外と <code class="nw">tests/steps/</code>）が飛ばされても、検査は通った</div></td>
+<td><div class="cw xl"><code class="nw">spec_check.py --build</code> に U4 を足した。<code class="nw">tools/contract_tests.py</code> が契約のテストだけを走らせ、skip・xfail・xpass・除外・収集の失敗・失敗が 1 件でもあればエラーにする。<code class="nw">tests/unit/internal/</code> は読まない</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">確定の印 <code class="nw">.claude/state/tests-locked</code> は Git に入らない 1 個のファイルで、Actions の新しい checkout には無く、手元では次の feature の新しいテストまで止めた</div></td>
+<td><div class="cw xl"><code class="nw">tools/test_lock.py</code> が feature ごとの一覧（<code>docs/00-project/runs/test-locks/{feature}.json</code>。ファイルと sha256・凍結の版）を書く。載ったファイルは test-writer が書けず、載っていない新しいテストは書ける。<code class="nw">spec_check.py --build</code> の U5 がファイルとの一致を、U6（警告）が一覧に無いテストを見る</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>除外の見つけ方</td>
+<td><div class="cw xl">junitxml には除外や集めた後に外した分が出ないため、pytest の plugin（<code class="nw">tools/contract_plugin.py</code>）で集めた時点から追い、ファイルに書いてあるテストの関数が集められていないかも見る</div></td>
+</tr>
+<tr>
+<td>確定と解除</td>
+<td><div class="cw xl">統括だけが打つ（担当の Subagent は hooks が止める）。解除は、確定した版より後の凍結の版で <code class="nw">specs/</code> が変わったときだけできる。それ以外で期待値を直すのは人で、一覧を消してから直す</div></td>
+</tr>
+<tr>
+<td>一覧を書く所</td>
+<td><div class="cw xl">一覧のファイルは道具だけが書く（担当・ループの統括・案件リードは直接書けない）</div></td>
+</tr>
+<tr>
+<td>Stop の検査</td>
+<td><div class="cw xl">実装のループでは、確定していない契約のテストがあると終わらせない。時間切れも「通った」にしない。時間の上限を 600 秒から 900 秒にした</div></td>
+</tr>
+<tr>
+<td>速さ</td>
+<td><div class="cw xl"><code class="nw">spec_check.py --build</code> は契約のテストを走らせる分だけ時間がかかる。案件の CI では <code class="nw">pytest -q</code> と合わせて 2 回走る</div></td>
+</tr>
+<tr>
+<td>既存の案件</td>
+<td><div class="cw xl">同期の後、今ある契約のテストは一覧に無い。期待値が決まっているものは <code>uv run python tools/test_lock.py lock --feature &lt;名前&gt;</code> で確定する（同期の案内に出る。U6 の警告）。前の印 <code class="nw">.claude/state/tests-locked</code> は使わない（残っていても効かない）</div></td>
 </tr>
 </tbody>
 </table>

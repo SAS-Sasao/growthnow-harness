@@ -28,7 +28,7 @@
   ME7 見直しの日が 1 年より前・出典の期限切れ                                        警告
   ME8 転載・事例の値を既定にした・慣習に既定の値がある（エラー）／欄が無く数えない（情報）
   ME9 出典の一覧の形（種別・実務の記事の書き手）・引かれない出典・無い出典を引いた・頁が台帳と違う  エラー
-  ME10 未 の方法に、上げる作業（backlog の番号）も上げない理由（why_no_backlog）も無い  警告
+  ME10 plan が「済」「未（番号）」「足さない（理由）」の形でない・状態や backlog と合わない  エラー
 
 実務の記事（kind: practitioner）は方法の practice.articles と慣習の seen_in から引く。1 本を決まりにしない。
 別々の書き手（会社は publisher、個人は writer の番号）の記事が 2 本以上あれば、頁に「実務で広く見られる」と出す（道具が数える）。
@@ -365,7 +365,7 @@ def gaps(ctx: Ctx) -> dict:
                 row = {"method": m["id"], "item": i.get("id"), "ref": p.get("ref"), "covers": p.get("covers"), "missing": p.get("missing"),
                        "gain": int(st == NOT_YET)}
                 (blocked if p.get("why_not_bound") else split).append(row)
-        if st == NOT_YET and not _list(m.get("backlog")):
+        if st == NOT_YET and not _list(m.get("backlog")) and not str(m.get("plan") or "").startswith("足さない（"):
             unplanned.append(m["id"])
         for b in _list(m.get("backlog")):
             e = by_backlog.setdefault(b, {"methods": [], "gain": 0, "items": 0})
@@ -580,13 +580,32 @@ def check_age(ctx: Ctx, rep: Report, today: datetime.date) -> None:
                 rep.warn("ME7", f"{LEDGER}#{m['id']}", f"出典 {r} の期限（{e}）を過ぎた")
 
 
+PLAN_RE = re.compile(r"^(済|未（(?P<nums>\d+(?:・\d+)*)）|足さない（(?P<why>[^）]+)）)")
+
+
 def check_plan(ctx: Ctx, rep: Report) -> None:
-    """ME10: 未 の方法を、上げる作業が決まらないまま置かない。
-    止めるのは、未 のまま backlog の番号も why_no_backlog（上げない理由）も持たない方法。
-    番号の作業が本当にその項目を確かめるか、plan の文が状態と合うかは見ない（着手とレビューに残る）。"""
+    """ME10: plan の頭の形と、計算した状態・backlog の番号を照らす。
+    止めるのは、状態が 未・一部 なのに plan が「済」・plan の番号と backlog の番号が違う・
+    未 なのに上げる作業も上げない理由も無い・形の無い plan。
+    番号の作業が本当にその項目を確かめるか、「足さない」の理由が妥当かは見ない（着手とレビューに残る）。"""
     for m in ctx.methods:
-        if status(ctx, m)[0] == NOT_YET and not _list(m.get("backlog")) and not m.get("why_no_backlog"):
-            rep.warn("ME10", f"{LEDGER}#{m['id']}", "未 なのに、上げる作業（backlog の番号）も上げない理由（why_no_backlog）も無い")
+        st = status(ctx, m)[0]
+        if st not in COMPUTED:
+            continue
+        where = f"{LEDGER}#{m['id']}.plan"
+        plan = str(m.get("plan") or "")
+        f = PLAN_RE.match(plan)
+        backlog = sorted(int(b) for b in _list(m.get("backlog")) if str(b).isdigit())
+        if not f:
+            rep.err("ME10", where, "plan は「済」「未（番号・番号）」「足さない（理由）」のどれかで始める")
+        elif f.group(1) == "済" and st != APPLIED:
+            rep.err("ME10", where, f"plan が 済 なのに、計算した状態は {st}（確かめの無い項目が残る）")
+        elif f.group("nums") and st == APPLIED:
+            rep.err("ME10", where, "当てた になったのに plan が 未 のまま（済 に直す）")
+        elif f.group("nums") and sorted(int(n) for n in f.group("nums").split("・")) != backlog:
+            rep.err("ME10", where, f"plan の番号（{f.group('nums')}）と backlog（{'・'.join(map(str, backlog)) or 'なし'}）が違う")
+        elif f.group("why") and backlog:
+            rep.err("ME10", where, "plan が 足さない なのに backlog の番号がある")
 
 
 def check_values(ctx: Ctx, rep: Report) -> None:

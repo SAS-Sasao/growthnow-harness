@@ -50,7 +50,7 @@ def ledger() -> dict:
              "applied_to": [{"kind": "agent", "ref": "planner"}, {"kind": "checklist", "ref": "plan.yaml#P.1"},
                             {"kind": "tool", "ref": "t.py#check"}, {"kind": "schema", "ref": "plan.yaml#levels.exit"},
                             {"kind": "viewpoint", "ref": "plan-reviewer#網羅"}],
-             "reviewed_on": TODAY},
+             "plan": "足さない（例の方法）", "reviewed_on": TODAY},
             {"id": "MT-RQ-05", "domain": "RQ", "name": "要件の文型", "kind": "方法",
              "source": {"ref": "SRC-B", "read": "全体", "body": "読んだ"},
              "requires": [{"id": "a", "text": "1 要件 1 きっかけ", "verified_by": []}],
@@ -382,7 +382,10 @@ def test_gaps_は分ける項目と足す見本とbacklogごとの上がりを�
     assert g["gain_split"] == 1 and g["gain_backlog"] == 1
     assert g["unplanned"] == []
     method(led).pop("backlog")
-    assert M.gaps(M.Ctx(make(tmp_path / "2", led)))["unplanned"] == ["MT-TS-01"]   # 未 で番号が無いものを出す
+    method(led)["plan"] = "未（252）。検査を足す"                        # 番号の無い 未 は、足さない（理由）でなければ出す
+    assert M.gaps(M.Ctx(make(tmp_path / "2", led)))["unplanned"] == ["MT-TS-01"]
+    method(led)["plan"] = "足さない（例の方法）"
+    assert M.gaps(M.Ctx(make(tmp_path / "3", led)))["unplanned"] == []
     assert g["backlog"][252] == {"methods": ["MT-TS-01"], "gain": 1, "items": 2}
     assert "当てない" not in str(g)                                      # 当てない の方法は数えない
     text = M.gaps_text(ctx)
@@ -471,20 +474,45 @@ def test_頁は本文と照らした一文と担当の要約のままを分け�
     assert page.count("担当の要約のまま（本文の一文とは照らしていない）") == 2   # 慣習のもう 1 本と方法の 1 本
 
 
-# ---------------------------------------------------------------- ME10 上げる作業の無い 未
-def test_ME10_未で番号も上げない理由も無いと警告(tmp_path):
-    led = ledger()
+# ---------------------------------------------------------------- ME10 plan の形と状態の照らし
+def unproven(led: dict, plan: str, backlog=None) -> dict:
     method(led)["requires"][0]["verified_by"] = []           # 未 にする
-    method(led).pop("backlog", None)
-    assert "ME10" in codes(make(tmp_path, led), "warn")
-    method(led)["backlog"] = [252]
-    assert "ME10" not in codes(make(tmp_path / "2", led), "warn")
-    method(led).pop("backlog")
-    method(led)["why_no_backlog"] = "公的な手引きの改訂を待つ"
-    assert "ME10" not in codes(make(tmp_path / "3", led), "warn")
+    method(led)["plan"] = plan
+    if backlog is None:
+        method(led).pop("backlog", None)
+    else:
+        method(led)["backlog"] = backlog
+    return led
 
 
-def test_ME10_一部の方法は番号が無くても警告しない(tmp_path):
+@pytest.mark.parametrize("plan,backlog", [
+    ("済。ID で引く", None),                      # 未 なのに 済
+    ("済。ID で引く", [252]),                     # 番号があっても 済 は 未 と合わない
+    ("ID で引く", [252]),                          # 形が無い
+    ("未（252）。検査を足す", [253]),              # 番号が違う
+    ("未（252・253）。検査を足す", [252]),         # 番号が足りない
+    ("足さない（手引きの改訂を待つ）", [252]),     # 足さないのに番号がある
+    ("", None),                                    # plan が無い
+])
+def test_ME10_planの形が無いか状態やbacklogと合わないと落ちる(tmp_path, plan, backlog):
+    led = unproven(ledger(), plan, backlog)
+    assert "ME10" in codes(make(tmp_path, led), "error")
+
+
+@pytest.mark.parametrize("plan,backlog", [
+    ("未（252）。検査を足す", [252]),
+    ("未（252・253）。検査を足す", [253, 252]),
+    ("足さない（公的な手引きの改訂を待つ）", None),
+])
+def test_ME10_未の方法は番号か足さない理由があれば通る(tmp_path, plan, backlog):
+    led = unproven(ledger(), plan, backlog)
+    assert "ME10" not in codes(make(tmp_path, led), "error")
+
+
+def test_ME10_当てたになったらplanを済に直す(tmp_path):
     led = ledger()
-    method(led).pop("backlog", None)
-    assert "ME10" not in codes(make(tmp_path, led), "warn")
+    method(led)["requires"].pop()                           # 項目 a だけ → 当てた
+    method(led).update(plan="未（252）。検査を足す", backlog=[252])
+    assert "ME10" in codes(make(tmp_path, led), "error")
+    method(led).update(plan="済。X1 で確かめる")
+    assert "ME10" not in codes(make(tmp_path / "2", led), "error")

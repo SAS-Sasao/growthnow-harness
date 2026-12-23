@@ -9,6 +9,7 @@
 # not_bound は照らしたが結ばなかった検査と理由（同じ照らしをくり返さないため）。
 # 実務の記事の書き手: 会社の技術ブログは publisher に会社名だけ。個人の記事は publisher: 個人 と writer: 個人-NN（本名・ハンドルは載せない。
 # URL から辿れる。番号は別々の書き手を数えるためだけのもの）。題に付くブログ名の中のハンドルも外す。
+# plan は「済」「未（番号・番号）」「足さない（理由）」で始める。ME10 が計算した状態と backlog の番号に照らす（未・一部 で 済 は落ちる）。
 # 記事の quote は、台帳を作る側が本文を取り直して照らした一文（言っていること says の根拠）。quote の無い記事は、読んだ担当の要約のまま。
 # 検査: uv run python tools/methods.py --check（ME1〜ME10）。頁と担当の節: uv run python tools/methods.py sync
 meta:
@@ -2524,7 +2525,7 @@ methods:
   - kind: tool
     ref: wbs_deps.py#check
   gap: 前後関係の破れ・輪は W5 がエラー（`payload/tools/wbs_deps.py`）。クリティカルパス・全余裕・基準日程は 0 件（`wbs_deps.py`・`wbs_plan.py`・`wbs_sheet.py` を critical・余裕で grep）
-  plan: '`wbs_deps.py` に最長の経路と全余裕を足し、WBS の Excel の集計に出す。`plan.yaml` に `baseline` を持ち承認で取る。pm-planner が ID で引く（新規 252。198 の観点「クリティカルパスと余裕」もこれで当てる）'
+  plan: "未（252）。`wbs_deps.py` に最長の経路と全余裕を足し、WBS の Excel の集計に出す。`plan.yaml` に `baseline` を持ち承認で取る。pm-planner が ID で引く（新規 252。198 の観点「クリティカルパスと余裕」もこれで当てる）"
   check_plan: 'WB1（案）: 終わりの行へつながらない宙の行・全余裕がフェーズの半分を超える行の件数。測定: 基準からの予測の差（日）'
   backlog:
   - 252
@@ -2599,7 +2600,7 @@ methods:
   - kind: tool
     ref: spec_check.py#check_estimate_basis
   gap: 前提の文と K4・積み上げとの差はある（`payload/.claude/agents/estimator.md`）。幅・感度は 0 件（`payload/tools/estimate.py`）
-  plan: '`estimate.yaml` に `uncertainty`（主な前提ごとの低・中・高と合計の幅）。規模・単金・作業日数を動かした差を `estimate.py` が出す（新規 253）'
+  plan: "未（253）。`estimate.yaml` に `uncertainty`（主な前提ごとの低・中・高と合計の幅）。規模・単金・作業日数を動かした差を `estimate.py` が出す（新規 253）"
   check_plan: 'K6（案）: 金額の行で前提が空・合計に幅が無い。測定: 稼働後の実績と見積の差（196 の実績が前提）'
   backlog:
   - 253
@@ -2652,7 +2653,7 @@ methods:
   - kind: agent
     ref: estimator
   gap: WBS は予定と実績の日付だけ（`payload/tools/wbs_sheet.py`）、工数は計画の人日だけ
-  plan: L6 の計画の工数を計画の価値、完了の測り方は 0/100 を既定に。実績の工数が入れば SPI・CPI を集計に出す（既存 196 にこの方法で当てる）
+  plan: "未（196）。L6 の計画の工数を計画の価値、完了の測り方は 0/100 を既定に。実績の工数が入れば SPI・CPI を集計に出す（既存 196 にこの方法で当てる）"
   check_plan: '測定: 週ごとの SPI・CPI を進捗報告（206）に。検査: 完了の L6 に実績の工数が無い件数'
   backlog:
   - 196
@@ -2692,7 +2693,7 @@ methods:
   - kind: agent
     ref: estimator
   gap: 既定値は「架空の目安」（`payload/templates/estimate/defaults.yaml`）
-  plan: '白書の P25〜P75 を出典つき `status: 仮` で `defaults.yaml` の `benchmarks` に置き、外れた工程を知らせる（既存 198 の目安の値をこの出典で置く）'
+  plan: "未（198）。白書の P25〜P75 を出典つき `status: 仮` で `defaults.yaml` の `benchmarks` に置き、外れた工程を知らせる（既存 198 の目安の値をこの出典で置く）"
   check_plan: 'K7（案）: 工程比が範囲の外の工程の件数（警告。理由を書けば残せる）'
   backlog:
   - 198
@@ -2762,7 +2763,7 @@ methods:
   - kind: tool
     ref: pj_manage.py#check
   gap: 記載事項 `pj-management.yaml` と O2・スライドの網羅。工程管理の報告の頻度と指標管理は無い（`pj-management.yaml` の目標と指標だけ）
-  plan: '`pj-management.yaml` に M.13 工程管理・M.14 指標管理を足し、出典を「DS-100 第 3 編第 2 章 2) と突き合わせた」に改める（新規 255。閾値は 190、報告は 206）'
+  plan: "未（255）。`pj-management.yaml` に M.13 工程管理・M.14 指標管理を足し、出典を「DS-100 第 3 編第 2 章 2) と突き合わせた」に改める（新規 255。閾値は 190、報告は 206）"
   check_plan: 既存の O2 とスライドの網羅（残り 0）が新しい 2 項目を見る
   backlog:
   - 255
@@ -2794,7 +2795,7 @@ methods:
   - kind: agent
     ref: pm-planner
   gap: PJ 計画書の変更の流れと台帳の欄（`payload/tools/pj_manage.py`）・M.6。台帳の実物は無い
-  plan: 193 の台帳に合意の場（会議体の ID）・合意日・契約の扱いの列を必ず入れ、DC とつなぐ（既存 193 にこの方法で当てる）
+  plan: "未（193）。193 の台帳に合意の場（会議体の ID）・合意日・契約の扱いの列を必ず入れ、DC とつなぐ（既存 193 にこの方法で当てる）"
   check_plan: 'K4.変更（案）: 承認の後に増えた画面・機能のうち変更の ID を持たない件数'
   backlog:
   - 193
@@ -2843,7 +2844,7 @@ methods:
   - kind: agent
     ref: risk-manager
   gap: 記載事項に評価と対応の方針（`pj-management.yaml`）、行は影響・確からしさ・対応・期限・持ち主（`risk-manager.md`）。対応の区分・兆し・見直した日が無く、対応の空きの検査は 0 件
-  plan: 行に `strategy`（回避・低減・移転・受容）・`trigger`・`reviewed_on`（既存 204 にこの方法で当てる）
+  plan: "未（204）。行に `strategy`（回避・低減・移転・受容）・`trigger`・`reviewed_on`（既存 204 にこの方法で当てる）"
   check_plan: 'LD1（案）: 影響と確からしさが高・中の行で対応・期限の空き。LD2: 見直しが頻度より古い'
   backlog:
   - 204
@@ -2888,7 +2889,7 @@ methods:
   - kind: agent
     ref: risk-manager
   gap: 担当・期限・状態と、フェーズ完了で残る課題の担当と期限（`payload/tools/phase_close.py`）。原因の欄は無い
-  plan: 課題の行に `cause`（RV-05 と同じ区分）。完了の行は原因を必須（既存 204）
+  plan: "未（204）。課題の行に `cause`（RV-05 と同じ区分）。完了の行は原因を必須（既存 204）"
   check_plan: 'LD3（案）: 完了の課題に原因が無い（phase_close の条件）'
   backlog:
   - 204
@@ -2951,7 +2952,7 @@ methods:
   - kind: agent
     ref: estimator
   gap: 規模は原本から数える（`payload/tools/estimate.py`）、承認の後に増える画面・機能は変更管理台帳と注記。前の関門の数を残すこと・式との比較は 0 件（JUAS・標準工期）
-  plan: '`estimate.py sizes` に承認の関門で取った規模（基準）を残し変動率を出す。見積の別紙に JUAS と白書の式の値を並べ、式の範囲が未確認と書く（新規 253 に入れる。既存 198・193）'
+  plan: "未（193・198・253）。`estimate.py sizes` に承認の関門で取った規模（基準）を残し変動率を出す。見積の別紙に JUAS と白書の式の値を並べ、式の範囲が未確認と書く（新規 253 に入れる。既存 198・193）"
   check_plan: 'K8（案）: 変動率が PJ で決めた閾値を超えたのに変更管理台帳に行が無い。K8.工期（案・情報）: 計画の工期が白書の回帰の線より短い'
   backlog:
   - 193
@@ -2997,7 +2998,7 @@ methods:
   - kind: agent
     ref: stakeholder-analyst
   gap: 会議体一覧（DOC-R13）を原本から作る（`payload/tools/people_sheet.py`）、一覧に無い会議を知らせる（`payload/tools/intake.py`）、エスカレーションの章（`pj-management.yaml`）。機能の網羅の検査と重い課題の基準の欄は無い
-  plan: '`stakeholders.yaml` の meetings に `functions`。PJ 計画書の会議体の頁に機能の表（新規 255 に入れる。重い課題の基準は既存 190）'
+  plan: "未（190・255）。`stakeholders.yaml` の meetings に `functions`。PJ 計画書の会議体の頁に機能の表（新規 255 に入れる。重い課題の基準は既存 190）"
   check_plan: 'O3（案）: どの会議にも当たらない機能（DS-120 の 5 つを既定、PJ で足し引き）が 0 件'
   backlog:
   - 190
@@ -3042,7 +3043,7 @@ methods:
   - kind: agent
     ref: fr-analyst
   gap: 問合せに回答の要る時期（`needed_by`）と回答する側（`payload/tools/inquiries.py`）、設計の未決を問合せの候補に（`payload/tools/design_trace.py`）。確定の予定の日・条件が変わりうることの合意・関門で書面を添えることは 0 件（確定予定）
-  plan: 問合せに `confirm_by`（確定の予定の日）と `impact_on_terms`（変わりうる条件）。要件の承認で未決の残りを 1 枚にして承認の記録に添える（新規 269。既存 192）
+  plan: "未（192・269）。問合せに `confirm_by`（確定の予定の日）と `impact_on_terms`（変わりうる条件）。要件の承認で未決の残りを 1 枚にして承認の記録に添える（新規 269。既存 192）"
   check_plan: 'R9（案）: 承認の時に確定の予定の日が無い未決。測定: 予定の日を過ぎた未決の件数を進捗の報告に'
   backlog:
   - 192
@@ -3094,7 +3095,7 @@ methods:
   - kind: agent
     ref: test-planner
   gap: （`payload` で 検収・検査仕様書・検査合格 は 0 件。受入の段と出る条件は `test-planner.md` と点検表 `test-plan.yaml` の T.2.5・T.3.3 にある）
-  plan: 目録に検査仕様書と検収の記録（検査期間・合否・不合格の理由・残る不具合の改修計画）を足し、受入テスト計画とは別の文書にする。検査期間は PJ の値の欄（既存 220・225）
+  plan: "未（220・225）。目録に検査仕様書と検収の記録（検査期間・合否・不合格の理由・残る不具合の改修計画）を足し、受入テスト計画とは別の文書にする。検査期間は PJ の値の欄（既存 220・225）"
   check_plan: 'AC1（案）: 検収の記録で、不合格の行に理由が無いか、残る不具合に改修計画（期限・担当・方法）が無い'
   backlog:
   - 220
@@ -3138,7 +3139,7 @@ methods:
   - kind: agent
     ref: estimator
   gap: （`payload` に 多段階契約・再見積り・契約の型 は 0 件。「多段階」は非機能要求グレードの展開方式の意味だけ。見積の前提の規模は `estimate.py` の `sizes` が数える）
-  plan: 見積の別紙に「どの工程の契約か・確定か概算か・次に見積り直す時点と前提」を持たせ、PM-09 の変動率を再見積りの入力にする。全体工程の日程は契約の単位をまたいで 1 本で持つ（新規 253 に入れる。既存 198）
+  plan: "未（198・253）。見積の別紙に「どの工程の契約か・確定か概算か・次に見積り直す時点と前提」を持たせ、PM-09 の変動率を再見積りの入力にする。全体工程の日程は契約の単位をまたいで 1 本で持つ（新規 253 に入れる。既存 198）"
   check_plan: 'K10（案）: 概算のままの工程が、開始の関門で見積り直されていない'
   backlog:
   - 198
@@ -3173,7 +3174,7 @@ methods:
   - kind: agent
     ref: pm-planner
   gap: PJ 計画書の運営に構成管理（管理する対象・置き場所・版の付け方。点検表 `pj-management.yaml` の M.8.1・M.8.2、原本 `plan.yaml` の `management.configuration`。見本は「フェーズゲートの版は req/vN のタグ」）。基準線と変更管理台帳を結ぶ所・インフラの構成（外部サービス・ドメイン）・記録と実物の突き合わせは無い
-  plan: フェーズ完了の記録に基準線（タグと成果物の版の一覧）を残し、変更管理台帳の行が基準線を指すようにする。管理する対象に DS-100 の 7 区分を点検表で持つ（新規 255 に入れる。既存 193）
+  plan: "未（193・255）。フェーズ完了の記録に基準線（タグと成果物の版の一覧）を残し、変更管理台帳の行が基準線を指すようにする。管理する対象に DS-100 の 7 区分を点検表で持つ（新規 255 に入れる。既存 193）"
   check_plan: 'CM1（案）: 承認済みのフェーズに基準線の記録が無い。変更管理台帳の行が基準線を指していない'
   backlog:
   - 193
@@ -3214,7 +3215,7 @@ methods:
   - kind: agent
     ref: stakeholder-analyst
   gap: （`payload` に 再委託・委託先 は 0 件。体制は `stakeholders.yaml` と会議体一覧）
-  plan: 体制の表に組織の区分（元請・再委託先・再々委託先）、承認の記録、同等の義務の契約の有無、個人情報を扱うかを持たせる（新規 255 に入れる。既存 209）
+  plan: "未（209・255）。体制の表に組織の区分（元請・再委託先・再々委託先）、承認の記録、同等の義務の契約の有無、個人情報を扱うかを持たせる（新規 255 に入れる。既存 209）"
   check_plan: 'SB1（案）: 再委託先の行で承認の記録が無いか、個人情報を扱うのに事前承諾が無い'
   backlog:
   - 209
@@ -3263,7 +3264,7 @@ methods:
   - kind: agent
     ref: estimator
   gap: （`payload` に ファンクションポイント・IFPUG は 0 件。規模は画面・機能・帳票などを原本から数える `estimate.py` の `sizes`）
-  plan: 見積の前提に「規模の単位と測り方」を必須にし、白書の分布と比べる行は単位が FP か SLOC のときだけ出す。画面数で比べる行には「単位が違う」と書く。FP の計測を既定にするかは決めない（JIS の本文が未確認。D2 の範囲）（新規 253・268）
+  plan: "未（253・268）。見積の前提に「規模の単位と測り方」を必須にし、白書の分布と比べる行は単位が FP か SLOC のときだけ出す。画面数で比べる行には「単位が違う」と書く。FP の計測を既定にするかは決めない（JIS の本文が未確認。D2 の範囲）（新規 253・268）"
   check_plan: 'FP1（案・情報）: 白書の値と比べた行で、規模の単位が FP・SLOC でない'
   backlog:
   - 253
@@ -3309,7 +3310,7 @@ methods:
   - kind: agent
     ref: fr-analyst
   gap: '`ipa-requirements-guide-2.yaml` をスライドが `GUIDE:` で網羅（`payload/tools/render_slides.py`）。運用要件・教育はワイルドカードの受け持ち'
-  plan: 済。担当（biz-analyst・fr-analyst・nfr-analyst・req-elicitor）から ID で引く（ワイルドカードは既存 199・200）
+  plan: "未（199・200）。担当（biz-analyst・fr-analyst・nfr-analyst・req-elicitor）から ID で引くのは済（ワイルドカードは既存 199・200）"
   check_plan: 既存の網羅の検査（残り 0）
   backlog:
   - 199
@@ -3340,7 +3341,7 @@ methods:
   - kind: schema
     ref: nonfunctional-requirements.yaml#items.grade.level
   gap: '`grade: {id, level}`（`nfr-analyst.md`）・L1・`NFR:` の網羅（`render_slides.py`）'
-  plan: nfr-analyst から ID で引く（済）。項目を確かめる検査は未（293）
+  plan: "未（293）。nfr-analyst から ID で引くのは済。項目を確かめる検査を足す"
   check_plan: 大項目ごとのレベルの選び漏れと重要項目の空きを出す検査と、それを崩した見本を足す（L1 は値が一覧に無いことだけを見る。293）
   backlog:
   - 293
@@ -3399,7 +3400,7 @@ methods:
   - kind: tool
     ref: spec_check.py#check_requirements
   gap: Won't にあたる対象外の理由は R2（`payload/tools/spec_check.py`）。優先度の欄は 0 件
-  plan: 要望と機能要件に `priority`・`priority_basis`。見積で Must の工数比を出す。190 の範囲の変更の判断の材料にする（新規 254）
+  plan: "未（254）。要望と機能要件に `priority`・`priority_basis`。見積で Must の工数比を出す。190 の範囲の変更の判断の材料にする（新規 254）"
   check_plan: 'R8（案）: 機能要件で優先度が空。測定: Must の工数比（60% 超で知らせる）'
   backlog:
   - 254
@@ -3448,7 +3449,7 @@ methods:
   - kind: tool
     ref: spec_check.py#check_requirements
   gap: A1（欠け）・A2（曖昧）・R4・R5（つながり）が当たる（`spec_check.py`）。単一（1 行 1 要件）の検査は未確認
-  plan: 本文を確かめるまで検査は足さない。A1・A2・R4・R5 を ID で結ぶだけ（新規 268 の本文の確かめに入れる）
+  plan: "未（268）。本文を確かめるまで検査は足さない。A1・A2・R4・R5 を ID で結ぶだけ（新規 268 の本文の確かめに入れる）"
   check_plan: 既存の A1・A2・R4・R5（ME6 により状態は「一部」のまま）
   backlog:
   - 268
@@ -3513,7 +3514,7 @@ methods:
   - kind: agent
     ref: fr-analyst
   gap: WBS に客先レビューと指摘の修正（`payload/tools/wbs_deps.py`）、客先に出す前の AI レビュー（`viewpoints.md`）、A1・A2・R4・R5。合意の段の考え方は 0 件（仕掛・合意成熟度）
-  plan: 要件定義・外部設計の客先レビューを 3 回に分け、回ごとの成果物と F／P を表 3.1-5 から引く。レビューの記録に段を持たせる（新規 269。既存 192 の前の段）
+  plan: "未（192・269）。要件定義・外部設計の客先レビューを 3 回に分け、回ごとの成果物と F／P を表 3.1-5 から引く。レビューの記録に段を持たせる（新規 269。既存 192 の前の段）"
   check_plan: '段ごとに表で決めた成果物が出ているかを検査。測定: 完成の段で出た指摘の件数（多ければ前の段が足りない）'
   backlog:
   - 192
@@ -3558,7 +3559,7 @@ methods:
   - kind: agent
     ref: doc-visualizer
   gap: 方式の原本は C4 のコンテナを表で持つ（`design-docs/references/schemas.md`）。流れのラベルは担当の文だけ（`system-architect.md`）で、方式の図の流れを見る検査は無い（`spec_check.py` は業務フローだけ）
-  plan: 方式の全体図と構成図に、機械で見られる 4 項目（凡例・名前と種類・矢印のラベル・技術）の検査。残りは design-reviewer の観点「図と詳細」に ID で（新規 257）
+  plan: "未（257）。方式の全体図と構成図に、機械で見られる 4 項目（凡例・名前と種類・矢印のラベル・技術）の検査。残りは design-reviewer の観点「図と詳細」に ID で（新規 257）"
   check_plan: 'F3（案）: ラベルの無い流れ・種類の無い要素・コンテナの表に当たらない要素が 0 件'
   backlog:
   - 257
@@ -3611,7 +3612,7 @@ methods:
   - kind: agent
     ref: system-architect
   gap: ADR は context・options・decision・consequences を持つ（`schemas.md`）が、**状態と後継の欄が無く**、中身の空きの検査も無い（`spec_check.py` は ID の形だけ）
-  plan: ADR に `status`・`superseded_by`、値は `lists.yaml`（L1 が効く）。system-architect に ID で（新規 257。ADR と DC の対応は既存 205）
+  plan: "未（205・257）。ADR に `status`・`superseded_by`、値は `lists.yaml`（L1 が効く）。system-architect に ID で（新規 257。ADR と DC の対応は既存 205）"
   check_plan: 'D26（案）: ADR の context・decision・consequences・status の空き、後継の先が無い、設計の承認に「提案」の ADR が残る'
   backlog:
   - 205
@@ -3645,7 +3646,7 @@ methods:
   - kind: agent
     ref: module-designer
   gap: 方式設計書 DOC-D01 に実行時の見方・品質のシナリオ・技術的な負債の章が無い。方式の点検表は無い
-  plan: 点検表 `templates/checklists/architecture.yaml` を arc42 を出典に作り、DOC-D01・DOC-I02・用語集・リスク管理表の置き場所を対応させる（新規 257。212 と同じ PR でよい）
+  plan: "未（257）。点検表 `templates/checklists/architecture.yaml` を arc42 を出典に作り、DOC-D01・DOC-I02・用語集・リスク管理表の置き場所を対応させる（新規 257。212 と同じ PR でよい）"
   check_plan: 'D27（案）: 方式の記載事項の空きが 0 件（I1・Z1 と同じ扱い）'
   backlog:
   - 257
@@ -3688,7 +3689,7 @@ methods:
   - kind: agent
     ref: design-reviewer
   gap: 非機能は目標値、ADR は選択肢と結果。シナリオ・感度点の欄は 0 件
-  plan: 方式の原本に `quality_scenarios`（NF の ID・刺激・応答と測り方・効く ADR・感度点・トレードオフ点）。評価の会議（ATAM の全手順）は当てない（発注元を交えた数日の会議が前提で、受託の設計の段に合わない）（既存 212 にこの方法で当てる）
+  plan: "未（212）。方式の原本に `quality_scenarios`（NF の ID・刺激・応答と測り方・効く ADR・感度点・トレードオフ点）。評価の会議（ATAM の全手順）は当てない（発注元を交えた数日の会議が前提で、受託の設計の段に合わない）（既存 212 にこの方法で当てる）"
   check_plan: 'D28（案）: 重要項目の NF にシナリオが無い・応答に数値か測り方が無い'
   backlog:
   - 212
@@ -3724,7 +3725,7 @@ methods:
   - kind: tool
     ref: data_std.py#check
   gap: 第 3 正規形を担当が書き（`data-architect.md`）、D13 が繰り返しとマスタの写し、D14 が主キーと外部キーを見る（`payload/tools/data_std.py`）。第 2 正規形（部分従属）は機械で見ていない
-  plan: D13 を主キーの一部の外部キーにも広げる。方法の ID を `templates/standards/data.yaml` の正規化の節に（新規 258）
+  plan: "未（258）。D13 を主キーの一部の外部キーにも広げる。方法の ID を `templates/standards/data.yaml` の正規化の節に（新規 258）"
   check_plan: D13.部分（案）。わざと作った見本（明細に受注日）で出ることを単体テストで
   backlog:
   - 258
@@ -3755,7 +3756,7 @@ methods:
   - kind: agent
     ref: interface-designer
   gap: 担当と形は 3.1（`interface-designer.md`・`schemas.md`）だが**空の見本は 3.0.3**（`payload/tools/blank_templates.py`）。仕様への適合の検査は無い
-  plan: 見本を 3.1.0 にそろえる。必須の欄・`$ref` の先・`x-id` の一意を見る検査（新規 258）
+  plan: "未（258）。見本を 3.1.0 にそろえる。必須の欄・`$ref` の先・`x-id` の一意を見る検査（新規 258）"
   check_plan: 'D29（案）: 版が 3.1 でない・`$ref` の先が無い・`x-id` の重なりが 0 件'
   backlog:
   - 258
@@ -3790,7 +3791,7 @@ methods:
   - kind: agent
     ref: interface-designer
   gap: （9457・7807・problem で 0 件）。試しの案件は方式で選んでいるが汎用版の既定ではない
-  plan: 共通部品の定義（`defs/common-parts-design.md` の「エラーの形」）に当てる。`components` に共通の応答を置き各操作が `$ref` で引く見本（新規 258）
+  plan: "未（258）。共通部品の定義（`defs/common-parts-design.md` の「エラーの形」）に当てる。`components` に共通の応答を置き各操作が `$ref` で引く見本（新規 258）"
   check_plan: 'D29 に含める: 4xx・5xx が共通の応答を引かない操作が 0 件'
   backlog:
   - 258
@@ -3826,7 +3827,7 @@ methods:
   - kind: agent
     ref: function-designer
   gap: 二重登録の防止と再送の冪等はデータの保護に（`schemas.md`）。GET の操作が C・U・D の機能に当たっていないかの検査は無い
-  plan: API のメソッドと `x-fn` の CRUD を突き合わせる。POST の登録に DP の ID を引く欄（新規 258）
+  plan: "未（258）。API のメソッドと `x-fn` の CRUD を突き合わせる。POST の登録に DP の ID を引く欄（新規 258）"
   check_plan: 'D30（案）: 安全のメソッドで書く操作が 0 件・POST の登録で保護の無い件数'
   backlog:
   - 258
@@ -3858,7 +3859,7 @@ methods:
   - kind: agent
     ref: design-reviewer
   gap: 画面（SC-NN）とバッチ（BT-NN）の原本（`design-docs/references/schemas.md`）、遷移先の検査 V1（`spec_check.py`）。合意の段・継続検討の完了の時期・バッチ処理フローは無い
-  plan: 画面とバッチの行に「合意の段」、継続検討に「完了の予定日」（ux-designer・function-designer）。観点に 03R104・03R107・03R108（新規 269。フローの図は DS-10）
+  plan: "未（269）。画面とバッチの行に「合意の段」、継続検討に「完了の予定日」（ux-designer・function-designer）。観点に 03R104・03R107・03R108（新規 269。フローの図は DS-10）"
   check_plan: 'V5（案）: 継続検討で予定日の無い項目・基本設計の締めに「完成」でない画面。V6（案）: 入口以外でどこからも来ない画面が 0 件'
   backlog:
   - 269
@@ -3888,7 +3889,7 @@ methods:
   - kind: agent
     ref: design-reviewer
   gap: 一覧と CRUD は原本にある（`schemas.md`、`payload/tools/data_model.py`）。ジョブフロー・EVM・信頼度成長は 0 件、17 項の点検表は無い
-  plan: 17 項を点検表に `meta.source` つきで置き、項目ごとに当たる成果物と検査を書く。ジョブフローを図の種類（`payload/tools/design_figs.py`）に足す（新規 257 に入れる。EVM は PM-03）
+  plan: "未（257）。17 項を点検表に `meta.source` つきで置き、項目ごとに当たる成果物と検査を書く。ジョブフローを図の種類（`payload/tools/design_figs.py`）に足す（新規 257 に入れる。EVM は PM-03）"
   check_plan: '17 項のうち成果物か検査が書いてある項の数（17/17）。D32（案）: ジョブフローの図に載らないバッチが 0 件'
   backlog:
   - 257
@@ -3921,7 +3922,7 @@ methods:
   - kind: agent
     ref: design-reviewer
   gap: 客先の指摘表の 6 つの状態（`payload/tools/review_sheet.py`）、残りと工数の集計（`payload/tools/review_summary.py`）、5 日の確認（`review_sheet.py`）。量で割る密度は 0 件
-  plan: 集計に成果物の量（原本の行数）と密度・未対応数の推移の列。外れの幅は PJ の実績から（既存 207。RV-02 と同じ PR）
+  plan: "未（207）。集計に成果物の量（原本の行数）と密度・未対応数の推移の列。外れの幅は PJ の実績から（既存 207。RV-02 と同じ PR）"
   check_plan: 集計に密度と推移の列がある。PJ の中央値から外れた成果物の一覧が出る
   backlog:
   - 207
@@ -3977,7 +3978,7 @@ methods:
   - kind: agent
     ref: env-engineer
   gap: '`payload/.claude/rules/coding.md` に規約の指定が無く、整形・リンタの設定は 0 件'
-  plan: 技術スタックの言語の行に「規約・整形・リンタ」の欄を足し確定で必須に。env-engineer が環境と CI に入れる（既存 215・134 にこの方法で当てる）
+  plan: "未（134・215）。技術スタックの言語の行に「規約・整形・リンタ」の欄を足し確定で必須に。env-engineer が環境と CI に入れる（既存 215・134 にこの方法で当てる）"
   check_plan: 'D31（案）: 言語の行の 3 欄の空き。案件の CI のリンタの job（215）'
   backlog:
   - 134
@@ -4036,7 +4037,7 @@ methods:
   - kind: agent
     ref: review-quality
   gap: 3 観点の採点（`review/references/viewpoints.md`）。保守性は依存の向き・名前・重複だけ。複雑さ・テストの作り・コメントと、磨きの区分は無い
-  plan: review-quality の観点を Google の項目から ID つきで書き直し、重さに「磨き（通す）」を足す（新規 259。抜き取りの範囲は既存 218）
+  plan: "未（218・259）。review-quality の観点を Google の項目から ID つきで書き直し、重さに「磨き（通す）」を足す（新規 259。抜き取りの範囲は既存 218）"
   check_plan: hooks H7 に「scores のキーが観点の定義と 1 対 1」を足す。磨きの割合を数える
   backlog:
   - 218
@@ -4065,7 +4066,7 @@ methods:
   - kind: agent
     ref: review-security
   gap: セキュリティの観点は入力の検査・権限・秘密・ログの 4 つ（`viewpoints.md`）。インジェクション・CSRF は 0 件
-  plan: 点検表 `templates/checklists/web-security.yaml`（項目の名前と出典の頁だけ。説明の文は写さない）。review-security と implementer が ID で引く（新規 260。既存 209・211 とつなぐ）
+  plan: "未（209・211・260）。点検表 `templates/checklists/web-security.yaml`（項目の名前と出典の頁だけ。説明の文は写さない）。review-security と implementer が ID で引く（新規 260。既存 209・211 とつなぐ）"
   check_plan: 'SC3（案）: review-security の findings に点検表の ID が無い。PR に未確認の項目の件数'
   backlog:
   - 209
@@ -4094,7 +4095,7 @@ methods:
   - kind: agent
     ref: review-quality
   gap: 独立のレビューの終了の条件（`payload/.claude/skills/review/SKILL.md`）。中断の条件（0 件）・直した所の周りを見る手順・社内レビューの欠陥と時間の記録は無い
-  plan: review の Skill に中断の条件（入力が未承認・前の検査が不合格なら始めない）と、直した版で「直した所の周り」を見る観点。社内レビューの記録を客先の指摘表と同じ形で（既存 218・207）
+  plan: "未（207・218）。review の Skill に中断の条件（入力が未承認・前の検査が不合格なら始めない）と、直した版で「直した所の周り」を見る観点。社内レビューの記録を客先の指摘表と同じ形で（既存 218・207）"
   check_plan: '社内レビューの記録で指摘数と時間の空きが 0。測定: 再レビューで前の回に無かった箇所の指摘の数'
   backlog:
   - 207
@@ -4130,7 +4131,7 @@ methods:
   - kind: agent
     ref: release-engineer
   gap: コードのレビューの観点（`viewpoints.md`）に N+1・ライセンス・ハードコーディングは 0 件。案件の CI にスキャンと SBOM は 0 件（`payload/.github/workflows/` で SAST・gitleaks・semgrep・SBOM・pip-audit・trivy・codeql）。人の確認の時間の記録は未確認
-  plan: 9 観点を出典つきで観点の表に（新規 259 に入れる。既存 218）。スキャンと SBOM は案件の CI の雛形（新規 266。既存 216・217）。5 指標は PJ の管理の台帳に（既存 213）
+  plan: "未（213・216・217・218・259・266）。9 観点を出典つきで観点の表に（新規 259 に入れる。既存 218）。スキャンと SBOM は案件の CI の雛形（新規 266。既存 216・217）。5 指標は PJ の管理の台帳に（既存 213）"
   check_plan: 観点の表に 9 観点が各 1 行以上（9/9）。5 指標が週ごとに出る。案件の CI にスキャンの job がある
   backlog:
   - 213
@@ -4195,7 +4196,7 @@ methods:
   - kind: tool
     ref: plan_docs.py#check
   gap: 記載事項 10 章 27 項目と Z1（`payload/templates/checklists/test-plan.yaml`）。プロダクトリスク・段ごとの技法・独立性・メトリクスは 0 件。README は「未照合」（`checklists/README.md`）
-  plan: 4 項目を足し各項目に出典の ID。README の出典を「JSTQB FL 5.1.1 と照合」に（新規 263）
+  plan: "未（263）。4 項目を足し各項目に出典の ID。README の出典を「JSTQB FL 5.1.1 と照合」に（新規 263）"
   check_plan: Z1 が新しい項目の空きを見る。テスト「点検表の全項目に出典がある」
   backlog:
   - 263
@@ -4256,7 +4257,7 @@ methods:
   - kind: schema
     ref: test-plan.yaml#levels.exit
   gap: 段ごとの entry・exit・gate と Z1・Z4（`payload/tools/plan_docs.py`）。出る条件が数か、実績と比べて閉じる記録、リスクの受け入れの記録は無い
-  plan: 出る条件に数か承認者が無いと警告。段の完了の記録は 219 の報告書で、満たさない条件に「受け入れた人・日」を必須（既存 219 にこの方法で当てる）
+  plan: "未（219）。出る条件に数か承認者が無いと警告。段の完了の記録は 219 の報告書で、満たさない条件に「受け入れた人・日」を必須（既存 219 にこの方法で当てる）"
   check_plan: Z4.出る条件（案）。報告書の生成器が exit の各条件を 1 行ずつ出し、空きで落とす
   backlog:
   - 219
@@ -4311,7 +4312,7 @@ methods:
   - kind: tool
     ref: spec_check.py#check_unit_spec
   gap: 決定表と状態遷移は当たっている（U1。`spec_check.py`）。境界値は min と max の両方があっても 2 件で通る（`spec_check.py`）。同値分割は数えない。率は出していない
-  plan: 境界値を「min と max それぞれに 2」に、大小の比べの閾値にも 2。入力に `partitions` を任意で。test_trace に技法ごとの率（新規 264）
+  plan: "未（264）。境界値を「min と max それぞれに 2」に、大小の比べの閾値にも 2。入力に `partitions` を任意で。test_trace に技法ごとの率（新規 264）"
   check_plan: 'U1 の要る数のテストに「両方 → 4」。TC7（案）: 設計の承認で率が 100% でない技法に理由が無い'
   backlog:
   - 264
@@ -4362,7 +4363,7 @@ methods:
   - kind: agent
     ref: test-designer
   gap: '`test-plan.yaml` に「リスク」0 件。リスク管理表は PJ のリスクで、テストとつながらない'
-  plan: 全体テスト計画に `product_risks`。レベル高の部品は技法 2 つ以上、結合テストのシナリオに `priority`（新規 263）
+  plan: "未（263）。全体テスト計画に `product_risks`。レベル高の部品は技法 2 つ以上、結合テストのシナリオに `priority`（新規 263）"
   check_plan: 'Z6（案）: レベル高の部品で技法が 1 つ・シナリオが無い'
   backlog:
   - 263
@@ -4414,7 +4415,7 @@ methods:
   - kind: agent
     ref: evidence-reporter
   gap: 記載事項が報告書を求めるだけ（`test-plan.yaml`）、目録に報告書が無い
-  plan: '219 の報告書を FL 5.3.2 の項目で作り、TS-02 の判定・TS-03 の率・TS-04 の残りとゾーン（基準値は SEC の中央値で `status: 仮`）を載せる（既存 219・206 にこの方法で当てる）'
+  plan: "未（206・219）。219 の報告書を FL 5.3.2 の項目で作り、TS-02 の判定・TS-03 の率・TS-04 の残りとゾーン（基準値は SEC の中央値で `status: 仮`）を載せる（既存 219・206 にこの方法で当てる）"
   check_plan: '生成器のテスト: exit の全条件に行がある・ゾーンの根拠と出典が出る・手で書いた数が無い'
   backlog:
   - 206
@@ -4446,7 +4447,7 @@ methods:
     - SRC-J2
     values: []
   gap: 計画に起票の場所・流れ・重要度（`test-plan.yaml`）。台帳は未着手（86）
-  plan: 86 の障害管理表の列を FL 5.5 と突き合わせて足す。「変更要求だった」は 193 へ（既存 86・204 にこの方法で当てる）
+  plan: "未（86・204）。86 の障害管理表の列を FL 5.5 と突き合わせて足す。「変更要求だった」は 193 へ（既存 86・204 にこの方法で当てる）"
   check_plan: 204 の台帳の形の検査で必須の列。テストケースの ID の実在を参照の検査で
   backlog:
   - 86
@@ -4487,7 +4488,7 @@ methods:
   - kind: tool
     ref: spec_check.py#check_gherkin
   gap: Gherkin（`spec-writer.md`）・先に書いて落ちることを確かめる（`test-writer.md`）・G3
-  plan: 足さない。ID で引くだけ
+  plan: "足さない（ID で引くだけ。b の Given/When/Then と先にテストを作ることは、検査の粒度にしない）"
   check_plan: 既存の G3 とテストの固定（hooks）
   reviewed_on: 2026-12-24
 - id: MT-TS-08
@@ -4510,7 +4511,7 @@ methods:
     - SRC-J2
     values: []
   gap: ID の差から下流をたどる `payload/tools/impact.py`。テストを選ぶ・範囲を残す仕組みは無い
-  plan: '`impact.py` の出力から PR と 219 に範囲を出す。保守の修正 PR に再現のテストと回帰の範囲を必須（既存 86・226 にこの方法で当てる。速さの面は CI-06）'
+  plan: "未（86・226）。`impact.py` の出力から PR と 219 に範囲を出す。保守の修正 PR に再現のテストと回帰の範囲を必須（既存 86・226 にこの方法で当てる。速さの面は CI-06）"
   check_plan: 障害の ID を持つ PR に再現のテストの追加が無ければ落とす
   backlog:
   - 86
@@ -4565,7 +4566,7 @@ methods:
   - kind: agent
     ref: evidence-reporter
   gap: 日ごとの障害の台帳が無く（`docs/backlog.md` の 86 は未着手）、曲線を描く道具も 0 件（収束・成長曲線）。品質の目標は率と密度の上限だけ（`payload/.claude/agents/test-planner.md`）
-  plan: '86 の台帳の日次の集計と実行の記録から 5 本の線を 219 と 206 に出す。判定は自動にせず、直近 1 週の消化の割合・未解決の平均滞留日数・直近の新規の件数の 3 つの数を出して人に見せる。見込み件数は実績が無いうち `status: 仮`（既存 219・206・86）'
+  plan: "未（86・206・219）。86 の台帳の日次の集計と実行の記録から 5 本の線を 219 と 206 に出す。判定は自動にせず、直近 1 週の消化の割合・未解決の平均滞留日数・直近の新規の件数の 3 つの数を出して人に見せる。見込み件数は実績が無いうち `status: 仮`（既存 219・206・86）"
   check_plan: 報告の生成器のテストで 5 本の線と 3 つの数が出る。数の元が台帳と実行の記録だけ
   backlog:
   - 86
@@ -4626,7 +4627,7 @@ methods:
   - kind: agent
     ref: evidence-reporter
   gap: 結合と総合の障害の割合と密度の上限と超えたときの扱い（`payload/templates/blank/原本/docs/01-requirements/04-plan/test-plan.yaml`、点検表 T.7.2）。下限・テストの密度の範囲・機能ごとの散布・段の間の比は無い
-  plan: '`defect_rate` に `lower`、品質の目標に `test_density`（上下）。既定は案件の中央値の ±25% を `status: 仮`。219 に機能ごとの散布と範囲の外の説明の欄、段の間の比（新規 263 に入れる。既存 219。TS-05 のゾーンと同じ表）'
+  plan: "未（219・263）。`defect_rate` に `lower`、品質の目標に `test_density`（上下）。既定は案件の中央値の ±25% を `status: 仮`。219 に機能ごとの散布と範囲の外の説明の欄、段の間の比（新規 263 に入れる。既存 219。TS-05 のゾーンと同じ表）"
   check_plan: 範囲の外の機能で説明が空なら報告の生成で落とす。段の間の比が 4〜5 分の 1 から外れたら情報
   backlog:
   - 219
@@ -4665,7 +4666,7 @@ methods:
   - kind: agent
     ref: test-planner
   gap: 障害の設計の案に作り込み工程の分類と横展開（AI が候補を探し範囲を書き人が判定。`docs/owner-decisions.md`）。台帳は未着手（86）。表層と真因の分け・横展開と深掘りの順の決まりは無い
-  plan: 86 の台帳に「表層の原因」「真因」「真因の領域」、横展開の行に「抽出の条件・件数・結果」を必須に。未解決が閾値（仮）を超える間は報告に「横展開を先」（既存 86・204）
+  plan: "未（86・204）。86 の台帳に「表層の原因」「真因」「真因の領域」、横展開の行に「抽出の条件・件数・結果」を必須に。未解決が閾値（仮）を超える間は報告に「横展開を先」（既存 86・204）"
   check_plan: 204 の台帳の形の検査で、重大以上の完了の行に真因と抽出の条件が無ければ落とす。同じ真因の 2 件目を数える
   backlog:
   - 86
@@ -4703,7 +4704,7 @@ methods:
   - kind: agent
     ref: test-planner
   gap: 受入の段・段の担当・受入の出る条件とゲートの項目（`test-planner.md`、点検表 T.2.5・T.3.3）。計画書と仕様書は未着手（220）。データ・環境・人・マニュアルの項目は無い
-  plan: 220 の計画書に「データ（本番か・マスキング）・環境・実施する人・確かめるマニュアル・データの後始末」、仕様書は 4 つに分けた形（目的とシナリオは発注元の欄）。225 の操作マニュアルの完成を受入の入る条件に（既存 220・225）
+  plan: "未（220・225）。220 の計画書に「データ（本番か・マスキング）・環境・実施する人・確かめるマニュアル・データの後始末」、仕様書は 4 つに分けた形（目的とシナリオは発注元の欄）。225 の操作マニュアルの完成を受入の入る条件に（既存 220・225）"
   check_plan: 受入テスト計画の空きの警告。目的の無いシナリオの行を落とす
   backlog:
   - 220
@@ -4761,7 +4762,7 @@ methods:
   - kind: tool
     ref: spec_check.py#check_unit_spec
   gap: 単体テストは仕様から書き要る数を U1 が見る（`spec_check.py`）。画面・バッチに束ねる道具・0 件と 100% の証跡・ワースト 1 割の決まりは無い（静的解析は 215 で未着手）
-  plan: '219 に単体の数を画面 ID・バッチ ID ごとに束ねた表、0 件か 100% の行に証跡の欄を必須に。結合の計画に「ワースト 1 割の部品に強化テスト」を既定（`status: 仮`）（既存 219・221・215）'
+  plan: "未（215・219・221）。219 に単体の数を画面 ID・バッチ ID ごとに束ねた表、0 件か 100% の行に証跡の欄を必須に。結合の計画に「ワースト 1 割の部品に強化テスト」を既定（`status: 仮`）（既存 219・221・215）"
   check_plan: 報告の生成で 0 件・100% の行の証跡が空なら落とす。強化の対象の一覧が自動で出る
   backlog:
   - 215
@@ -4793,7 +4794,7 @@ methods:
   - kind: tool
     ref: review_sheet.py#main
   gap: AI の観点レビュー（`viewpoints.md`）と客先レビュー（DOC-P15）。種類・入る条件・出る条件の定義は未確認
-  plan: 段ごとに「種類・入る条件・出る条件・記録」の表を review の references に。本文を確かめるまで名前だけ使う（既存 207 にこの方法で当てる）
+  plan: "未（207）。段ごとに「種類・入る条件・出る条件・記録」の表を review の references に。本文を確かめるまで名前だけ使う（既存 207 にこの方法で当てる）"
   check_plan: 'L1: レビュー記録表の「種類」の値が表にある'
   backlog:
   - 207
@@ -4834,7 +4835,7 @@ methods:
       says: 品質保証部門が指摘密度・レビュー密度などの数字が基準以上かで品質を判断しがちになり、テンプレート違反や承認の不備など価値から離れた指摘の比率が増える
       kind: failure
   gap: 集計は件数と合計の工数（`payload/tools/review_summary.py`）。規模・人ごとの時間・密度は 0 件
-  plan: 207 の作り直しで規模を A4 換算に、表 1 の 3 つの導出量を集計に（既存 207。担当 ledgers に方法の ID つきで渡す）
+  plan: "未（207）。207 の作り直しで規模を A4 換算に、表 1 の 3 つの導出量を集計に（既存 207。担当 ledgers に方法の ID つきで渡す）"
   check_plan: '`review_summary.py --check` に規模か人ごとの時間が空の回。測定: 種類ごとの密度の分布'
   backlog:
   - 207
@@ -4877,7 +4878,7 @@ methods:
       says: テスト密度とバグ密度の上下限で9ゾーンに分け、テスト量が適切かを確かめてから不具合の多さを判断する。基準値はIPAデータ白書の改良開発の値。レビューの指標ではない
       kind: practice
   gap: （管理図・ゾーンは 0 件）
-  plan: 207 の集計で 4 区分（中央値。基準は「仮」）を出し、「工数少・指摘少」を 214 の抜き取りに回す（既存 207・214）
+  plan: "未（207・214）。207 の集計で 4 区分（中央値。基準は「仮」）を出し、「工数少・指摘少」を 214 の抜き取りに回す（既存 207・214）"
   check_plan: '測定: 区分ごとの成果物の数と、その後の客先の指摘の件数（区分が当たったか）'
   backlog:
   - 207
@@ -4909,7 +4910,7 @@ methods:
   - kind: agent
     ref: req-reviewer
   gap: 網羅・整合はある。了解性（読み手が分かるか）は無い
-  plan: 197 の読み手の観点に、機械で見られない項目（主語・事実と推測の分離）を入れる。重みは入れない（今の composite と二重になる）（既存 197）
+  plan: "未（197）。197 の読み手の観点に、機械で見られない項目（主語・事実と推測の分離）を入れる。重みは入れない（今の composite と二重になる）（既存 197）"
   check_plan: レビューの JSON に観点「了解性」が出た件数
   backlog:
   - 197
@@ -4950,7 +4951,7 @@ methods:
         context: 1人の現場のシステムテスト不具合件数。比較条件がそろわず感覚値を含むと本人が注記
       kind: failure
   gap: （区分は 207 で設計中・障害は 86 で未着手）
-  plan: 207 の修正の原因と 86 の障害で同じ区分の一覧を `lists.yaml` に 1 つ。文書向けに「抜け・誤り」×「業務の規則・データ・画面と帳票・外部 IF・書き方」に絞る（既存 207・86）
+  plan: "未（86・207）。207 の修正の原因と 86 の障害で同じ区分の一覧を `lists.yaml` に 1 つ。文書向けに「抜け・誤り」×「業務の規則・データ・画面と帳票・外部 IF・書き方」に絞る（既存 207・86）"
   check_plan: 'L1。測定: 区分ごとの件数の工程ごとの推移'
   backlog:
   - 86
@@ -4981,7 +4982,7 @@ methods:
     - SRC-J15
     values: []
   gap: 成果物は客先レビュー指摘表とフェーズ完了台帳で当たる。進捗の材料は無い
-  plan: 206 の進捗報告書を会議体の入力として定義（既存 206）
+  plan: "未（206）。206 の進捗報告書を会議体の入力として定義（既存 206）"
   check_plan: 進捗の確認を目的とする会議体に入力の文書がつながっている
   backlog:
   - 206
@@ -5022,7 +5023,7 @@ methods:
   - kind: agent
     ref: req-reviewer
   gap: フェーズの完了の条件・結果・根拠・承認の会議体と日を 1 か所に（`payload/docs/documents.yaml`）、記録が無ければ未達（`payload/tools/phase_close.py`）。見込みの時の前倒しの点検・独立の点検者・条件付き了承と期限の管理は 0 件（自己点検・要改善）
-  plan: gate-log に `verdict`（3 区分）と `conditions`（課題・責任者・期限・点検項目の ID）。phase_close に「工程完了見込み」の点検を足し完了の数日前に回す。PMO の役は作った担当と別の担当か fresh の AI レビュー（新規 256 に入れる。既存 191・201）
+  plan: "未（191・201・256）。gate-log に `verdict`（3 区分）と `conditions`（課題・責任者・期限・点検項目の ID）。phase_close に「工程完了見込み」の点検を足し完了の数日前に回す。PMO の役は作った担当と別の担当か fresh の AI レビュー（新規 256 に入れる。既存 191・201）"
   check_plan: 'PC1（案）: 条件付き了承の条件で期限切れの未完があれば次の関門を未達。測定: 関門ごとの条件の件数と期限内の完了率'
   backlog:
   - 191
@@ -5057,7 +5058,7 @@ methods:
   - kind: agent
     ref: design-reviewer
   gap: 点検表は出典と項目の ID と原本のキーを持つ（`pj-management.yaml`）。項目ごとのリスクと証跡の欄は無い
-  plan: 点検表の項目に `risk` と `evidence`（成果物の ID）。指摘に外れた項目の ID とリスクを書かせる（既存 197・198）
+  plan: "未（197・198）。点検表の項目に `risk` と `evidence`（成果物の ID）。指摘に外れた項目の ID とリスクを書かせる（既存 197・198）"
   check_plan: 'CK1（案）: `evidence` の ID が成果物一覧に無い。測定: 項目ごとの外れの件数'
   backlog:
   - 197
@@ -5116,7 +5117,7 @@ methods:
   - kind: agent
     ref: review-security
   gap: （ASVS 0 件）。非機能要求グレード E と方針の 5 項目だけ（`payload/templates/checklists/infra-policy.yaml`）
-  plan: 非機能要件にレベルの行（nfr-analyst）。点検表 `asvs-5.yaml`（ID と章の名前だけ。ライセンスを確かめてから）。209 の表と 211 の試験が同じ ID を引く（新規 260。既存 209・211）
+  plan: "未（209・211・260）。非機能要件にレベルの行（nfr-analyst）。点検表 `asvs-5.yaml`（ID と章の名前だけ。ライセンスを確かめてから）。209 の表と 211 の試験が同じ ID を引く（新規 260。既存 209・211）"
   check_plan: 'SC1（案）: 選んだレベルの要求で、設計の表に行も当たらない理由も無いものが 0 件。測定: 合格の割合'
   backlog:
   - 209
@@ -5149,7 +5150,7 @@ methods:
   - kind: agent
     ref: review-security
   gap: 観点が A01・A05・A09 の一部に当たる。A03 供給網は 216、A02 設定の誤りは 217 で未着手
-  plan: MT-IM-03 の点検表に 10 項目を足し IPA と対応させる。合否の基準は ASVS に置く（新規 260。既存 216・217）
+  plan: "未（216・217・260）。MT-IM-03 の点検表に 10 項目を足し IPA と対応させる。合否の基準は ASVS に置く（新規 260。既存 216・217）"
   check_plan: MT-IM-03 と同じ
   backlog:
   - 216
@@ -5204,7 +5205,7 @@ methods:
   - kind: agent
     ref: design-reviewer
   gap: （STRIDE・脅威の表は 0 件）。非機能要求グレード E.2 で範囲のレベルは選べる。データフローの図はある（`payload/tools/design_figs.py`）
-  plan: 209 の表を「データフローの要素 × 6 種類」で道具が枠を起こし、対策・NF・ASVS・テストの ID を持たせる（既存 209 にこの方法で当てる）
+  plan: "未（209）。209 の表を「データフローの要素 × 6 種類」で道具が枠を起こし、対策・NF・ASVS・テストの ID を持たせる（既存 209 にこの方法で当てる）"
   check_plan: 'SC2（案）: 外とつながる要素ごとに 6 行（対策か当たらない理由）。対策にテストの ID が無い件数'
   backlog:
   - 209
@@ -5232,7 +5233,7 @@ methods:
   - kind: agent
     ref: infra-planner
   gap: 方針の記載事項はある（`infra-policy.yaml`）が、自分で「Well-Architected とは未照合」（同 ）。インシデントの対応・変更の管理が無い
-  plan: 方針の点検表の項目に設問の ID（SEC・REL）を `wa` の欄で。設問の本文を読んでから付ける（新規 261。インシデントは既存 208）
+  plan: "未（208・261）。方針の点検表の項目に設問の ID（SEC・REL）を `wa` の欄で。設問の本文を読んでから付ける（新規 261。インシデントは既存 208）"
   check_plan: 'I6（案）: `wa` の欄の空き。どの項目にも当たらない設問が 0 件か理由'
   backlog:
   - 208
@@ -5290,7 +5291,7 @@ methods:
   - kind: agent
     ref: infra-planner
   gap: 非機能要求グレードの「セキュリティリスク分析」の項目（`ipa-nfr-grade-2018.yaml`）。工程ごとのセキュリティの成果物は目録に無い（担当の定義でリスク分析 0 件・脆弱性診断 0 件）
-  plan: 目録に工程ごとの成果物（リスク分析の結果とセキュリティ要件・7 区分の設計・診断の結果）。security の規則と system-architect・infra-planner に。別紙 2 を読んで点検表にする（既存 209・211）
+  plan: "未（209・211）。目録に工程ごとの成果物（リスク分析の結果とセキュリティ要件・7 区分の設計・診断の結果）。security の規則と system-architect・infra-planner に。別紙 2 を読んで点検表にする（既存 209・211）"
   check_plan: 'SC4（案）: 設計の段で 7 区分のうち書いていない区分（「該当なし」と理由も可）'
   backlog:
   - 209
@@ -5321,7 +5322,7 @@ methods:
   - kind: agent
     ref: system-architect
   gap: '非機能要求グレードの E.2.1.1「セキュリティリスク分析」が重要項目（`important: true`）として在り、分析の範囲のレベルを選ばせる（点検表 `ipa-nfr-grade-2018.yaml`。独立の確かめで分かった。どの検査の番号が見ているかは未確認）。事業被害ベースの手順・影響度の定義・システム・プロファイルは 0 件'
-  plan: 要件定義のセキュリティ要件の前に 1 つの成果物にする。影響度は発注元が決める欄にし AI は案だけ出す（最終の確認を人に残す所）（既存 209。SC-03 と合わせる）
+  plan: "未（209）。要件定義のセキュリティ要件の前に 1 つの成果物にする。影響度は発注元が決める欄にし AI は案だけ出す（最終の確認を人に残す所）（既存 209。SC-03 と合わせる）"
   check_plan: 'SC5（案）: リスク分析の行に紐づかないセキュリティ要件が 0 件。影響度が発注元の承認なしで要件定義の締めに残れば一覧'
   backlog:
   - 209
@@ -5369,7 +5370,7 @@ methods:
   - kind: agent
     ref: release-engineer
   gap: 非機能要求グレードの E.3.1.1 ネットワーク診断・E.3.1.2 Web 診断が重要項目として在り、運用開始前と運用中の定期の実施を説明に持つ（点検表 `ipa-nfr-grade-2018.yaml`。独立の確かめで分かった。初めは「脆弱性診断」の語で探して 0 件としていた）。テストの計画の行・リリースの判定の条件・CI のスキャンは無い
-  plan: テストの計画に構築時診断の行（範囲・種類・時期・是正の基準）を足し、リリースの判定の条件にする（新規 263 に入れる。既存 222）
+  plan: "未（222・263）。テストの計画に構築時診断の行（範囲・種類・時期・是正の基準）を足し、リリースの判定の条件にする（新規 263 に入れる。既存 222）"
   check_plan: 'SC6（案）: 本番前のリリースで構築時診断の行が無いか、是正の済んでいない高が残れば不合格'
   backlog:
   - 222
@@ -5430,7 +5431,7 @@ methods:
   - kind: tool
     ref: mig_design.py#check
   gap: 18 件が移行計画・移行設計の記載事項の `nfr` に全部対応（今回数えた）。Z3・Z5
-  plan: migration-planner から ID で引く（済）。項目を確かめる見本は未（294）
+  plan: "未（294）。migration-planner から ID で引くのは済。項目を崩す見本を足す"
   check_plan: Z3 の見本に D の項目を 1 つ空けたもの・レベルを決めていないものを足す。Z5 は移行性（D.4.2・D.4.3）の欄を空けた見本を足す（294）
   backlog:
   - 294
@@ -5461,7 +5462,7 @@ methods:
   - kind: agent
     ref: migration-planner
   gap: 回数・日・範囲・合格の基準はある（`migration-plan.yaml`）。結果（時間・件数の差・課題・合否）の形は無い
-  plan: '`rehearsals` に `result` を足し、219 の報告書の型をリハーサルの段にも使う（既存 222 にこの方法で当てる）'
+  plan: "未（222）。`rehearsals` に `result` を足し、219 の報告書の型をリハーサルの段にも使う（既存 222 にこの方法で当てる）"
   check_plan: 'Z3.結果（案）: 日を過ぎた行に結果が無い。判定で結果が全部合でなければ判定を出さない'
   backlog:
   - 222
@@ -5492,7 +5493,7 @@ methods:
   - kind: agent
     ref: migration-planner
   gap: 当日の判断の時刻と基準・戻す条件はある（`migration-plan.yaml`）。事前に条件をそろえる判定の文書は無い
-  plan: 222 の判定を 3 条件 ＋ 稼働の 1 条件で作り、条件ごとに根拠の文書・合否・残すもの。人の承認は 201 の一枚で（既存 222）
+  plan: "未（222）。222 の判定を 3 条件 ＋ 稼働の 1 条件で作り、条件ごとに根拠の文書・合否・残すもの。人の承認は 201 の一枚で（既存 222）"
   check_plan: '生成器のテスト: 4 条件の行が必ずあり、根拠の無い行は「未」で判定が「可」にならない'
   backlog:
   - 222
@@ -5530,7 +5531,7 @@ methods:
   - kind: tool
     ref: mig_design.py#check
   gap: 照合（件数・金額）は Z5。通らなかった行の件数・置き場・扱いの項目は 0 件
-  plan: 移行設計の `verify` に例外データの行（上限・置き場・扱い・決める人）を必須に（新規 265）
+  plan: "未（265）。移行設計の `verify` に例外データの行（上限・置き場・扱い・決める人）を必須に（新規 265）"
   check_plan: 'Z5.例外（案）: 例外データの行が無い'
   backlog:
   - 265
@@ -5568,7 +5569,7 @@ methods:
   - kind: agent
     ref: migration-planner
   gap: （教育・訓練は 0 件。ワイルドカードの受け持ち）
-  plan: 移行計画の記載事項に教育訓練。稼働判定の条件に教育の完了（既存 200 にこの方法で当てる）
+  plan: "未（200）。移行計画の記載事項に教育訓練。稼働判定の条件に教育の完了（既存 200 にこの方法で当てる）"
   check_plan: Z3 が新しい項目の空きを見る。判定に教育の行
   backlog:
   - 200
@@ -5601,7 +5602,7 @@ methods:
   - kind: tool
     ref: legacy.py#check
   gap: 段 0 の現行の調査（`payload/.claude/skills/mig-team/references/stages.md`）、資産は道具が数える（`payload/tools/legacy_scan.py`）。調査の欄は自由な行で（`mig-team/references/schemas.md`）観点の抜けの検査は無い（LG1〜LG5 は資産の行・根拠・写し。`payload/tools/legacy.py`）
-  plan: 段 0 の調査を 5 観点の点検表（`legacy-survey.yaml`、出典 再構築ガイド 2.2）にし、legacy-analyst の `survey` に観点の ID。非機能の行は要件の比較元に渡す（既存 126）
+  plan: "未（126）。段 0 の調査を 5 観点の点検表（`legacy-survey.yaml`、出典 再構築ガイド 2.2）にし、legacy-analyst の `survey` に観点の ID。非機能の行は要件の比較元に渡す（既存 126）"
   check_plan: 'LG6（案）: 観点の行が無い'
   backlog:
   - 126
@@ -5640,7 +5641,7 @@ methods:
   - kind: agent
     ref: legacy-analyst
   gap: 対応表の区分（`stages.md`）、現行踏襲の方針書 DOC-R06 はステップ 4 の予定。表 3.1 の観点で抜けを見る仕組みは無い
-  plan: DOC-R06 の記載事項を表 3.1 の観点で点検表に。踏襲の行に「変える・変えない」「期待する状態」「正とするもの」を必須、非機能を最低 1 行。費用が要る行は決定の記録へ（既存 128・205）
+  plan: "未（128・205）。DOC-R06 の記載事項を表 3.1 の観点で点検表に。踏襲の行に「変える・変えない」「期待する状態」「正とするもの」を必須、非機能を最低 1 行。費用が要る行は決定の記録へ（既存 128・205）"
   check_plan: 踏襲の行で期待する状態か正とするものが空なら警告。非機能の行が 0 なら警告
   backlog:
   - 128
@@ -5669,7 +5670,7 @@ methods:
   - kind: agent
     ref: legacy-analyst
   gap: 根拠の無いことは `unknown` で問合せへ（`payload/.claude/agents/legacy-analyst.md`）。有識者は自由な文（`schemas.md`）。範囲・質・1 人への集中を見る形と、現新比較で正解が分からないときの決め方は無い
-  plan: 調査に `experts`（業務のまとまり × 役割 × 範囲 × 質を確かめた日と方法）。0 人・1 人の所を出す。DOC-T05 の差の分類に「現行の要件が不明」と決める人（既存 126）
+  plan: "未（126）。調査に `experts`（業務のまとまり × 役割 × 範囲 × 質を確かめた日と方法）。0 人・1 人の所を出す。DOC-T05 の差の分類に「現行の要件が不明」と決める人（既存 126）"
   check_plan: 'LG7（案）: 有識者 0 人の業務のまとまり。1 人は情報で出しリスク台帳の行を見る'
   backlog:
   - 126
@@ -5721,7 +5722,7 @@ methods:
   - kind: agent
     ref: migration-planner
   gap: 現新比較方針書 DOC-T05 は目録に完了の基準の部がある（`payload/docs/documents.yaml`）が、原本と検査はステップ 7 の予定（`stages.md`）。方式から非互換パターン・サイクルを置く決まりは無い（`test-planner.md`）
-  plan: DOC-T05 の完了の基準を、数（一致率・残りの件数と扱い）と合意した人が無ければ落とす形に。全体テスト計画に「方式 → 要るテストの種類」の表。現新比較の報告に「網羅は保証しない」の注を固定（既存 126・128・219）
+  plan: "未（126・128・219）。DOC-T05 の完了の基準を、数（一致率・残りの件数と扱い）と合意した人が無ければ落とす形に。全体テスト計画に「方式 → 要るテストの種類」の表。現新比較の報告に「網羅は保証しない」の注を固定（既存 126・128・219）"
   check_plan: 'Z8（案）: リホスト・リライトのまとまりがあるのに非互換パターンかサイクルの段が無い'
   backlog:
   - 126
@@ -5769,7 +5770,7 @@ methods:
   - kind: agent
     ref: migration-mapper
   gap: データの行に移行元・件数・変換・クレンジング・検証・時期（`migration-plan.yaml`）、現行データの調査（`stages.md`）。試験の前にそろえる日と解消の期間は無い
-  plan: データの行に「試験で使う移行データの用意の日」と「解消の期間」、総合テストの入る条件の日と照らす（新規 265 に入れる。既存 127）
+  plan: "未（127・265）。データの行に「試験で使う移行データの用意の日」と「解消の期間」、総合テストの入る条件の日と照らす（新規 265 に入れる。既存 127）"
   check_plan: 'Z3.用意（案）: 用意の日が総合テストの開始より後か空'
   backlog:
   - 127
@@ -5798,7 +5799,7 @@ methods:
   - kind: agent
     ref: migration-planner
   gap: 移行の方式と並行稼働の有無（`migration-plan.yaml`）、現新比較の回に並行稼働（`stages.md`）。負担と期限の確かめ・稼働後の体制の項目は無い
-  plan: 移行計画に「稼働後のリスク対策」（対策・確かめの結果・合意した人と日）、並行稼働なら負担の見込みと現行の保守の期限を必須（新規 265 に入れる。既存 222・200）
+  plan: "未（200・222・265）。移行計画に「稼働後のリスク対策」（対策・確かめの結果・合意した人と日）、並行稼働なら負担の見込みと現行の保守の期限を必須（新規 265 に入れる。既存 222・200）"
   check_plan: 'Z3.並行（案）: 並行稼働「有」で負担か期限が空'
   backlog:
   - 200
@@ -5828,7 +5829,7 @@ methods:
     - SRC-J2
     values: []
   gap: 目録の運用保守の列に文書が無い（`payload/docs/documents.yaml`）
-  plan: 点検表 `ops-plan.yaml`（出典 DS-100 p.90-91）。要領は PJ 計画書の M.5 と対応を付け足りない項目だけ（既存 208 にこの方法で当てる）
+  plan: "未（208）。点検表 `ops-plan.yaml`（出典 DS-100 p.90-91）。要領は PJ 計画書の M.5 と対応を付け足りない項目だけ（既存 208 にこの方法で当てる）"
   check_plan: 'Z7（案）: 記載事項の空き。運用計画書のスライドの網羅（残り 0）'
   backlog:
   - 208
@@ -5870,7 +5871,7 @@ methods:
       says: 「保守一式」を対象機器と作業に分ける。受付と復旧は同じ約束ではない。復旧の目標と保証を区別し、社内の負担も費用に数える
       kind: practice
   gap: （是正保守・適応保守は 0 件）
-  plan: 保守計画書の記載事項を点検表に。変更管理台帳の行に「保守の種類」「契約不適合責任の範囲か」（既存 226・193）
+  plan: "未（193・226）。保守計画書の記載事項を点検表に。変更管理台帳の行に「保守の種類」「契約不適合責任の範囲か」（既存 226・193）"
   check_plan: 稼働後の台帳の行に 2 列の空きが無い
   backlog:
   - 193
@@ -5925,7 +5926,7 @@ methods:
   - kind: agent
     ref: infra-planner
   gap: 非機能は目標値と測り方つき（`nfr-analyst.md`）、監視は閾値と通知（`schemas.md`）。SLI の定義・区別・予算は 0 件
-  plan: 運用要件書の原本に `service_levels`（SLI の定義・SLO・SLA の有無・NF の ID）。監視の行を SLI に結ぶ。予算を使い切ったときの決めを保守計画に（既存 199・226）
+  plan: "未（199・226）。運用要件書の原本に `service_levels`（SLI の定義・SLO・SLA の有無・NF の ID）。監視の行を SLI に結ぶ。予算を使い切ったときの決めを保守計画に（既存 199・226）"
   check_plan: 'SV1（案）: 可用性・性能の NF に SLI の定義が無い・どの SLI にもつながらない監視の行'
   backlog:
   - 199
@@ -5961,7 +5962,7 @@ methods:
       says: 何を測り、どこに報告し、未達のとき誰が何をするかを合意に含める。社内向けは重要な業務の少数の指標から始める
       kind: practice
   gap: （運用の文書が無い）
-  plan: 206 の報告の型に運用の月次報告を足し、8 項目を固定の章に。[1]〜[3] は SLI の実績から（既存 206・226）
+  plan: "未（206・226）。206 の報告の型に運用の月次報告を足し、8 項目を固定の章に。[1]〜[3] は SLI の実績から（既存 206・226）"
   check_plan: '生成器のテスト: 8 章があり、SLO を割った指標の対策の欄が空でない'
   backlog:
   - 206
@@ -6006,7 +6007,7 @@ methods:
         context: 1社の初回
       kind: failure
   gap: （ポストモーテム・事後は 0 件）
-  plan: 運用手順書（非定常）に起こす条件と型。行動は課題管理表へ。KZ-02 と同じ型（既存 225）
+  plan: "未（225）。運用手順書（非定常）に起こす条件と型。行動は課題管理表へ。KZ-02 と同じ型（既存 225）"
   check_plan: 条件に当たる障害に事後レビューのリンクが無い。行動の期限切れを 204 の検査で
   backlog:
   - 225
@@ -6048,7 +6049,7 @@ methods:
       says: 開発と運用を分けてリリースが多いと引継ぎが形だけになる。設計やレビューに運用側が加わる案（著者は実現性と効果は定かでないと記載）
       kind: failure
   gap: （M.5.4 の文だけ）
-  plan: 引継ぎの一覧を 3 区分で原本から生成（既存 225）
+  plan: "未（225）。引継ぎの一覧を 3 区分で原本から生成（既存 225）"
   check_plan: '生成器のテスト: 開いている課題・障害の全件が残存課題に出る'
   backlog:
   - 225
@@ -6094,7 +6095,7 @@ methods:
       says: 手作業のデータ修正を、申請と承認（PR）で自動実行する基盤に移し、夜間の手作業を減らす。短縮の時間は正確に測れていないと記載
       kind: practice
   gap: （案件にも汎用版自身にも測り方が無い）
-  plan: '(1) 運用設計の定常の作業に「手作業か・頻度・時間・自動化の予定」（既存 208）。(2) 汎用版自身: 人の手が要った作業の時間を PR ごとに記録し、人は最終の確認だけ、の進み具合を測る（既存 213）'
+  plan: "未（208・213）。(1) 運用設計の定常の作業に「手作業か・頻度・時間・自動化の予定」（既存 208）。(2) 汎用版自身: 人の手が要った作業の時間を PR ごとに記録し、人は最終の確認だけ、の進み具合を測る（既存 213）"
   check_plan: (1) 4 列の空き。(2) 人の手の時間 ÷ 全体の時間を週ごとに
   backlog:
   - 208
@@ -6127,7 +6128,7 @@ methods:
       says: 起票した件を定例で仕分け（根本対応は問題管理、繰り返し聞かれる物は手順書へ）。期限超過はダッシュボードで毎回確かめる
       kind: practice
   gap: PJ 計画書に会議体の項目（`pj-management.yaml` の M.7.1）はあるが、運用保守の定例の報告の項目と確かめの点は無い。運用の文書も無い（`documents.yaml`）
-  plan: 226 の月次報告の型に指標ごとの「基準・実績・判定・見込み」と推移と「特筆すべき事項」。「問題なし」の行に根拠を必須、粒度を変えた図を 1 つ以上（既存 226・206）
+  plan: "未（206・226）。226 の月次報告の型に指標ごとの「基準・実績・判定・見込み」と推移と「特筆すべき事項」。「問題なし」の行に根拠を必須、粒度を変えた図を 1 つ以上（既存 226・206）"
   check_plan: 報告の生成器のテストで「問題なし」の根拠が空なら落ちる。見込みの空きを数える
   backlog:
   - 206
@@ -6163,7 +6164,7 @@ methods:
   - kind: agent
     ref: nfr-analyst
   gap: 非機能は目標値と測り方つき（`nfr-analyst.md`）。業務の指標（KPI）の取り方・集計の工数・ログに残す項目の決まりは無い
-  plan: 199 の運用要件書に `kpi_collection`（指標・元のデータ・集計の方法と頻度・工数・要る機能の ID）、PJ 計画書の目標の指標の全件に行（既存 199・208）
+  plan: "未（199・208）。199 の運用要件書に `kpi_collection`（指標・元のデータ・集計の方法と頻度・工数・要る機能の ID）、PJ 計画書の目標の指標の全件に行（既存 199・208）"
   check_plan: 目標の指標で取り方の行が無いもの・要る機能の ID が要件に無いものを警告
   backlog:
   - 199
@@ -6213,7 +6214,7 @@ methods:
         context: 講座の要約。字数への換算は書き手
       kind: value
   gap: スライドの 1 行の上限（P9。`payload/tools/visual_check.py`）は 1 行の字数で一文の字数ではない。HTML・Excel の文の長さの検査は無い
-  plan: 原本の文の項目の一文の字数を数える。60 字超で警告、90 字（仮）超で客先への提出の関門でエラー。読点 3 つ以上も警告（既存 197 の機械で見る部分の基準値。#55 の 165・166 と同じ PR の担当に方法の ID つきで渡す）
+  plan: "未（197）。原本の文の項目の一文の字数を数える。60 字超で警告、90 字（仮）超で客先への提出の関門でエラー。読点 3 つ以上も警告（既存 197 の機械で見る部分の基準値。#55 の 165・166 と同じ PR の担当に方法の ID つきで渡す）"
   check_plan: RD1（案）の件数を版ごとに数え、213 の「読みやすさ」の指摘の件数と並べて効いたかを見る
   backlog:
   - 197
@@ -6243,7 +6244,7 @@ methods:
   - kind: tool
     ref: spec_check.py#check_doc_structure
   gap: スライドは「題 = 結論の一文」（`render_slides.py`）、冒頭の文と読む人は E1・E2。冒頭が結論かと、読み手ごとの書き分けは見ていない
-  plan: 197 の読み手の観点に「冒頭の文が結論か」「分量の限度」を公用文の番号つきで。目録の `readers` ごとに使ってよい語を基準に（既存 197）
+  plan: "未（197）。197 の読み手の観点に「冒頭の文が結論か」「分量の限度」を公用文の番号つきで。目録の `readers` ごとに使ってよい語を基準に（既存 197）"
   check_plan: '読み手のレビューの観点の点を版ごとに。RD4（案・情報）: 冒頭が「〜のため」「〜の経緯で」で始まる'
   backlog:
   - 197
@@ -6281,7 +6282,7 @@ methods:
   - kind: tool
     ref: spec_check.py#check_terms
   gap: 用語集と T1・T2。略語の初出の展開の検査は無い。英字の項目名は 166 で未着手
-  plan: 英字の略語が初出に説明が無く用語集にも無いものを数える。用語集に `abbr`・`plain` の欄（既存 197・166）
+  plan: "未（166・197）。英字の略語が初出に説明が無く用語集にも無いものを数える。用語集に `abbr`・`plain` の欄（既存 197・166）"
   check_plan: 'RD2（案）: 客先への提出の関門で 0 件'
   backlog:
   - 166
@@ -6319,7 +6320,7 @@ methods:
   - kind: tool
     ref: spec_check.py#check_inquiry_candidates
   gap: 曖昧な言葉は A2（`spec_check.py`）。文の形は見ていない
-  plan: A2 の語の隣に文の形の一覧（〜ないわけではない・1 文に「〜され」2 つ以上・連用中止 3 つ以上）（既存 197）
+  plan: "未（197）。A2 の語の隣に文の形の一覧（〜ないわけではない・1 文に「〜され」2 つ以上・連用中止 3 つ以上）（既存 197）"
   check_plan: 'RD3（案）: 低の警告から始め、オーナーの指摘と照らして重さを決める'
   backlog:
   - 197
@@ -6350,7 +6351,7 @@ methods:
   - kind: agent
     ref: doc-visualizer
   gap: 主の形は HTML（`documents.yaml` の `formats`）、図の SVG に `role="img"` と `aria-label`（`payload/tools/diagrams.py`）。図の説明が本文にあるか・PowerPoint の読み上げの順の検査は無い
-  plan: 197 の機械の部分に「図の前後に図の ID を指す説明の文か表」。PowerPoint は図形の読み上げの順（題 → 冒頭の文 → 本文）を render でそろえ visual_check で確かめる（既存 197）
+  plan: "未（197）。197 の機械の部分に「図の前後に図の ID を指す説明の文か表」。PowerPoint は図形の読み上げの順（題 → 冒頭の文 → 本文）を render でそろえ visual_check で確かめる（既存 197）"
   check_plan: 'RD5（案）: 説明の無い図の件数が客先への提出の前の関門で 0'
   backlog:
   - 197
@@ -6397,7 +6398,7 @@ methods:
   - kind: agent
     ref: poc-builder
   gap: （0 件）。個々の原則の一部は用語集・画面のメッセージ・共通部品（設計中）に当たる
-  plan: design-reviewer に観点「使いやすさ」を ID で。画面詳細設計と PoC の画面、build-loop の段 5 のスクリーンショットを 10 の原則で採点。原則 3・5・9 の既定は共通部品の定義に（新規 262。既存 224）
+  plan: "未（224・262）。design-reviewer に観点「使いやすさ」を ID で。画面詳細設計と PoC の画面、build-loop の段 5 のスクリーンショットを 10 の原則で採点。原則 3・5・9 の既定は共通部品の定義に（新規 262。既存 224）"
   check_plan: レビューの JSON の scores に 10 のキー。原則ごとの指摘の件数が共通部品の後に減るか
   backlog:
   - 224
@@ -6431,7 +6432,7 @@ methods:
   - kind: agent
     ref: ux-designer
   gap: 決まりの文（`payload/.claude/rules/ui.md`）と H5 の対比（`visual_check.py`）。レベルの欄・キーボード・フォーカス・大きさの確かめは無い
-  plan: 非機能要件にアクセシビリティのレベルの行。build-loop の段 5 の E2E に機械で見られる達成基準の検査（新規 262。既存 224）
+  plan: "未（224・262）。非機能要件にアクセシビリティのレベルの行。build-loop の段 5 の E2E に機械で見られる達成基準の検査（新規 262。既存 224）"
   check_plan: 'AX1（案）: 選んだレベルの機械で見られる達成基準の違反が 0 件'
   backlog:
   - 224
@@ -6474,7 +6475,7 @@ methods:
   - kind: agent
     ref: ux-designer
   gap: （0 件）。見た目は Skill `frontend-design` に任せ「どの案件でも同じ配色」を避けている（`ui.md`）
-  plan: 共通部品の定義に当てる（部品の一覧をコンポーネントの一覧と照合）。行政の案件で既定にするかは人の判断（5 章 D3）（既存 224）
+  plan: "未（224）。共通部品の定義に当てる（部品の一覧をコンポーネントの一覧と照合）。行政の案件で既定にするかは人の判断（5 章 D3）（既存 224）"
   check_plan: 共通部品の雛形の各部品に照合したコンポーネント名か「当たる物が無い」
   backlog:
   - 224
@@ -6541,7 +6542,7 @@ methods:
   - kind: agent
     ref: ux-designer
   gap: （利用時品質 0 件・ユーザビリティテスト 0 件。要件の点検表の「操作手順」はある `ipa-requirements-guide-2.yaml`）
-  plan: 非機能要件に主要手続ごとの 3 指標の目標（値は発注元と決める）と評価の方法。テストの計画に評価の行（新規 262 に入れる。既存 224）
+  plan: "未（224・262）。非機能要件に主要手続ごとの 3 指標の目標（値は発注元と決める）と評価の方法。テストの計画に評価の行（新規 262 に入れる。既存 224）"
   check_plan: 'UX1（案）: 主要手続ごとに 3 指標の目標と評価の方法の空きが 0 件'
   backlog:
   - 224
@@ -6573,7 +6574,7 @@ methods:
     - SRC-J4
     values: []
   gap: 案件から汎用版への要望の記録（`harness-feedback.yaml`）と「直した崩れは検査に足す」（`docs/lessons.md`）。原因の区分・予防処置・効果の確かめの欄は未確認
-  plan: 要望の記録に `cause`・`prevention`（どの検査・観点・担当の文に変えたか）・`verified_by`。同じ原因が 2 回で「効いていない」と知らせる（既存 213）
+  plan: "未（213）。要望の記録に `cause`・`prevention`（どの検査・観点・担当の文に変えたか）・`verified_by`。同じ原因が 2 回で「効いていない」と知らせる（既存 213）"
   check_plan: 'HF1（案）: 完了の行で prevention が空。測定: 同じ原因の再発の件数'
   backlog:
   - 213
@@ -6598,7 +6599,7 @@ methods:
     source: []
     values: []
   gap: 障害の重さと報告の期限は記載事項に。AI の作業の失敗の事後検証の条件・型は 0 件
-  plan: 起こす条件を 190 の閾値の表に（ゲートで差し戻し・客先の指摘で重さ高・同じ検査の格上げ）。型は KZ-01 の行 ＋ 影響・時系列。新しい文脈のレビューを通す（既存 213・190）
+  plan: "未（190・213）。起こす条件を 190 の閾値の表に（ゲートで差し戻し・客先の指摘で重さ高・同じ検査の格上げ）。型は KZ-01 の行 ＋ 影響・時系列。新しい文脈のレビューを通す（既存 213・190）"
   check_plan: '条件に当たった件数と記録の件数の差が 0。HF2（案）: 対応が「気をつける」の形（検査・観点・担当の文を指さない）'
   backlog:
   - 190
@@ -6640,7 +6641,7 @@ methods:
   - kind: agent
     ref: pm-planner
   gap: （振り返りは 0 件。`payload/tools/phase_close.py` に段が無い）
-  plan: phase_close の条件に振り返りの記録（外れた前提・効いた改善・次のフェーズの WBS に入れた行）。材料は 207・196・213 から AI が作る（新規 256）
+  plan: "未（256）。phase_close の条件に振り返りの記録（外れた前提・効いた改善・次のフェーズの WBS に入れた行）。材料は 207・196・213 から AI が作る（新規 256）"
   check_plan: 'phase_close の条件: 記録があり、改善が次のフェーズの WBS の行を 1 つ以上指す'
   backlog:
   - 256
@@ -6672,7 +6673,7 @@ methods:
       says: 指標を足し続け、収集が目的化して導入の目的を知る人がいなくなる。インプットの数だけ集めても結果と対にしないと意味が薄い。
       kind: failure
   gap: （main）。統括の台帳の設計の J1〜J5 は同じ考え（未マージ）
-  plan: 方法の台帳の「確かめ方」と、台帳の列（204）の定義に 3 段を必須に（既存 204・213。この定義の 2 章にも当てた）
+  plan: "未（204・213）。方法の台帳の「確かめ方」と、台帳の列（204）の定義に 3 段を必須に（既存 204・213。この定義の 2 章にも当てた）"
   check_plan: 'ME3: どの方法も確かめ方が検査の番号か測定の式を持つ'
   backlog:
   - 204
@@ -6695,7 +6696,7 @@ methods:
     source: []
     values: []
   gap: 直せない指摘を原文・対象・期待・証拠・回避策・優先度・状態で集める（`payload/docs/00-project/harness-feedback.yaml`）、直した崩れを検査に足す（`docs/lessons.md`）。原因の欄・原因で束ねる段・改善計画の段は無い
-  plan: '`harness-feedback.yaml` に `cause`・`group`。collect_feedback で原因ごとに数え、同じ原因 2 回で改善計画の候補（既存 213。KZ-01 の HF1 と同じ PR）'
+  plan: "未（213）。`harness-feedback.yaml` に `cause`・`group`。collect_feedback で原因ごとに数え、同じ原因 2 回で改善計画の候補（既存 213。KZ-01 の HF1 と同じ PR）"
   check_plan: '原因が空の指摘の件数を集計に出す。測定: 原因ごとの再発の件数'
   backlog:
   - 213
@@ -6754,7 +6755,7 @@ methods:
   - kind: agent
     ref: release-engineer
   gap: 汎用版の CI は 10 分を目標に書く（`.github/workflows/ci.yml`）。案件の雛形は目標も上限も無い 1 本の job（`payload/.github/workflows/ci.yml`）。試しの案件は 17〜31 分（speedup-plan の実測）
-  plan: 雛形に段ごとの `timeout-minutes` と所要を要約に書く段。実行の記録から週ごとの中央値と 90 パーセンタイルを出し、10 分を超えたら改善の台帳に行を足す道具（新規 266。speedup の S2・S3 の効果の測り方を兼ねる）
+  plan: "未（266）。雛形に段ごとの `timeout-minutes` と所要を要約に書く段。実行の記録から週ごとの中央値と 90 パーセンタイルを出し、10 分を超えたら改善の台帳に行を足す道具（新規 266。speedup の S2・S3 の効果の測り方を兼ねる）"
   check_plan: '測定: 週ごとの中央値・90 パーセンタイル、10 分を超えた週の数'
   backlog:
   - 266
@@ -6779,7 +6780,7 @@ methods:
   - kind: agent
     ref: release-engineer
   gap: 汎用版は PR と毎晩に分ける（`.github/workflows/nightly.yml`）。案件はテストが 1 本の job
-  plan: '雛形を「段 1: 単体と spec_check --build」「段 2: ステップ定義・API（並列）」「段 3: E2E・全部の見かけの検査（毎晩とゲート）」に（新規 266）'
+  plan: "未（266）。雛形を「段 1: 単体と spec_check --build」「段 2: ステップ定義・API（並列）」「段 3: E2E・全部の見かけの検査（毎晩とゲート）」に（新規 266）"
   check_plan: CI-01 の測定を段ごとに
   backlog:
   - 266
@@ -6818,7 +6819,7 @@ methods:
   - kind: agent
     ref: test-writer
   gap: 汎用版は資源の印で分ける（`payload/tests/conftest.py`）。案件のテストの決まりは層だけ（`payload/.claude/rules/testing.md`）
-  plan: 案件のテストの決まりに層ごとの制約と印。conftest で単体の層の I/O・外部プロセスを止める（新規 267）
+  plan: "未（267）。案件のテストの決まりに層ごとの制約と印。conftest で単体の層の I/O・外部プロセスを止める（新規 267）"
   check_plan: 単体の層で I/O を呼ぶテストが 0 件（機械で落ちる）。単体の所要の 90 パーセンタイル
   backlog:
   - 267
@@ -6862,7 +6863,7 @@ methods:
         context: 1社の実績
       kind: practice
   gap: （flaky・不安定は 0 件）
-  plan: 毎晩の全件で落ちたテストを同じコミットでもう 1 回回し、通ったものを不安定として記録し印を付ける（新規 267）
+  plan: "未（267）。毎晩の全件で落ちたテストを同じコミットでもう 1 回回し、通ったものを不安定として記録し印を付ける（新規 267）"
   check_plan: 週ごとの不安定の件数と直すまでの日数
   backlog:
   - 267
@@ -6892,7 +6893,7 @@ methods:
   - kind: agent
     ref: env-engineer
   gap: 汎用版は 3 組 ＋ loadfile、目安の秒は手で写した値（`bin/ci_shard.py`）。案件の雛形は並列が無い
-  plan: 雛形に汎用版と同じ分け方（S2）。目安の秒を毎晩の --durations から自動で書き直す（新規 266）
+  plan: "未（266）。雛形に汎用版と同じ分け方（S2）。目安の秒を毎晩の --durations から自動で書き直す（新規 266）"
   check_plan: 組ごとの所要の最大 ÷ 最小（1.5 倍〈仮〉を超えたら分け直す）
   backlog:
   - 266
@@ -6921,7 +6922,7 @@ methods:
     - SRC-J2
     values: []
   gap: 汎用版は md だけなら飛ばす（`bin/ci_changes.py`）。案件の visual-check は paths で変わった文書だけ。案件のテストは常に全件
-  plan: 段 1 で `impact.py` の下流の単体テスト仕様の ID からテストを選び、全件は段 3 に（新規 267。S1・S3 を案件のテストへ）
+  plan: "未（267）。段 1 で `impact.py` の下流の単体テスト仕様の ID からテストを選び、全件は段 3 に（新規 267。S1・S3 を案件のテストへ）"
   check_plan: 毎晩の全件で落ちたのに PR の選んだ範囲で回らなかった件数（取りこぼし）が 0
   backlog:
   - 267
@@ -6948,7 +6949,7 @@ methods:
   - kind: agent
     ref: release-engineer
   gap: 毎晩の全件が落ちると Issue（`.github/workflows/nightly.yml`）。直すまでの目標・戻す判断・案件の毎晩は無い
-  plan: 毎晩の Issue に壊したコミットの範囲を出す。案件リードの決まりに「main の CI が落ちたら次の作業の前に直すか戻す（戻すのは人の承認）」。雛形に毎晩の段（新規 266）
+  plan: "未（266）。毎晩の Issue に壊したコミットの範囲を出す。案件リードの決まりに「main の CI が落ちたら次の作業の前に直すか戻す（戻すのは人の承認）」。雛形に毎晩の段（新規 266）"
   check_plan: 毎晩の Issue が開いてから閉じるまでの時間
   backlog:
   - 266

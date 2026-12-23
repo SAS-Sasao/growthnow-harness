@@ -1,0 +1,358 @@
+"""red_check が、赤になった理由を「未実装」「テストの誤り」「通る」に分けること。
+
+小さな案件（src・tests・specs）を一時の場所に作り、pytest を本当に走らせて確かめる。
+"""
+import json
+import pathlib
+import subprocess
+import sys
+import textwrap
+
+import pytest
+
+TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "red_check.py"
+
+PYPROJECT = """
+    [tool.pytest.ini_options]
+    testpaths = ["tests"]
+    pythonpath = ["src"]
+    bdd_features_base_dir = "specs/features"
+"""
+DESIGN = {
+    "docs/02-design/05-modules/modules.yaml": """
+        items:
+          - {id: MD-01, name: credit, layer: domain, classes: [{name: CreditLimit}]}
+          - {id: MD-02, name: order, layer: domain}
+    """,
+    "specs/unit/main/credit.yaml": """
+        items:
+          - {id: UT-001, target: {module: MD-01, function: check_credit}, expected: 確定}
+          - {id: UT-002, target: {module: MD-02, function: register_order}, expected: 保留}
+    """,
+}
+
+
+def make(root: pathlib.Path, files: dict[str, str]) -> pathlib.Path:
+    for rel, body in {"pyproject.toml": PYPROJECT, **DESIGN, **files}.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(textwrap.dedent(body), encoding="utf-8")
+    return root
+
+
+def run(root: pathlib.Path, *args: str) -> tuple[int, dict]:
+    p = subprocess.run([sys.executable, str(TOOL), "--root", str(root), "--json", *args], capture_output=True, text=True)
+    assert p.stdout.strip().startswith("{"), p.stdout + p.stderr
+    return p.returncode, json.loads(p.stdout)
+
+
+def kinds(res: dict) -> dict[str, str]:
+    """{テスト（ファイル::名前。収集のエラーはファイル）: 分け}。"""
+    return {r["test"]: r["kind"] for r in res["rows"]}
+
+
+def reason(res: dict, test: str) -> str:
+    return next(r["reason"] for r in res["rows"] if r["test"] == test)
+
+
+# ---------------------------------------------------------------- E1: ファイルの頭の import
+def test_E1_ファイルの頭の_import_は_ファイルごとに誤りで_ほかのテストは走る(tmp_path):
+    root = make(tmp_path, {
+        "tests/unit/test_top.py": """
+            from app.credit import check_credit
+
+            def test_UT_001_確定():
+                assert check_credit(1, 1) == "確定"
+        """,
+        "tests/steps/test_top_steps.py": """
+            from app.order import register_order
+
+            def test_x():
+                register_order()
+        """,
+        "tests/unit/test_inside.py": """
+            def test_UT_002_保留():
+                from app.order import register_order
+                assert register_order() == "保留"
+        """,
+    })
+    code, res = run(root)
+    k = kinds(res)
+    assert code == 1
+    assert k["tests/unit/test_top.py"] == k["tests/steps/test_top_steps.py"] == "テストの誤り"
+    assert k["tests/unit/test_inside.py::test_UT_002_保留"] == "未実装"
+    assert "関数の中で import" in reason(res, "tests/unit/test_top.py")
+
+
+# ---------------------------------------------------------------- E3・E4 と、そのほかの形
+FILES = {
+    "src/app/__init__.py": "",
+    "src/app/order.py": """
+        def register_order():
+            raise NotImplementedError
+
+        def wrong_value():
+            return "確定"
+
+        def boom():
+            raise KeyError("x")
+    """,
+    "tests/unit/test_red.py": """
+        import pytest
+
+        def test_UT_001_無いモジュール():
+            from app.credit import check_credit
+            assert check_credit(1, 1) == "確定"
+
+        def test_UT_001_無い関数():
+            from app.order import check_credit
+            check_credit()
+
+        def test_UT_001_無い属性():
+            from app import order
+            order.check_credit()
+
+        def test_UT_002_骨組み():
+            from app.order import register_order
+            register_order()
+
+        def test_UT_002_値が違う():
+            from app.order import wrong_value
+            assert wrong_value() == "保留"
+
+        def test_UT_002_例外が上がらない():
+            from app.order import wrong_value
+            with pytest.raises(ValueError):
+                wrong_value()
+
+        def test_UT_002_対象のコードが例外():
+            from app.order import boom
+            boom()
+    """,
+    "tests/unit/test_wrong.py": """
+        import pytest
+
+        def test_名前の打ち間違い_NameError():
+            from app.order import wrong_value
+            assert wrong_valeu() == "保留"
+
+        def test_名前の打ち間違い_import():
+            from app.credit import chekc_credit
+            chekc_credit()
+
+        def test_依存の入れ忘れ():
+            import no_such_library_xyz
+
+        def test_fixture_が無い(no_such_fixture):
+            pass
+
+        def test_中身の無い_assert():
+            assert False
+
+        def test_テストの側の例外():
+            {}["x"]
+
+        def test_中身を書いていない():
+            raise NotImplementedError
+
+        @pytest.mark.skip(reason="後で")
+        def test_飛ばす():
+            pass
+
+        @pytest.fixture
+        def broken():
+            raise TypeError("壊れた fixture")
+
+        def test_fixture_が壊れている(broken):
+            pass
+    """,
+    "tests/unit/test_syntax.py": "def test_x(:\n",
+    "tests/unit/test_green.py": """
+        def test_UT_001_何も確かめない():
+            pass
+
+        def test_UT_001_通る():
+            from app.order import wrong_value
+            assert wrong_value() == "確定"
+    """,
+    "tests/unit/internal/test_inner.py": """
+        def test_inner():
+            pass
+    """,
+    "specs/features/order.feature": """
+        # language: ja
+        機能: 受注
+          シナリオ: 無いモジュール
+            もし 与信を確かめる
+          シナリオ: 手順の定義が無い
+            もし 定義の無い手順
+          シナリオ: 骨組み
+            もし 受注を登録する
+          シナリオ: 通ってしまう
+            もし 何もしない
+          シナリオ: 書いていない手順
+            もし 中身の無い手順
+    """,
+    "tests/steps/test_order.py": """
+        from pytest_bdd import scenarios, when
+
+        scenarios("order.feature")
+
+        @when("与信を確かめる")
+        def check():
+            from app.credit import check_credit
+            check_credit(1, 1)
+
+        @when("受注を登録する")
+        def register():
+            from app.order import register_order
+            register_order()
+
+        @when("何もしない")
+        def nothing():
+            pass
+
+        @when("中身の無い手順")
+        def stub():
+            raise NotImplementedError
+    """,
+}
+
+
+@pytest.fixture(scope="module")
+def big(tmp_path_factory):
+    root = make(tmp_path_factory.mktemp("big"), FILES)
+    return root, run(root)
+
+
+RED = "tests/unit/test_red.py::test_UT_"
+WRONG = "tests/unit/test_wrong.py::test_"
+STEP = "tests/steps/test_order.py::test_"
+
+
+@pytest.mark.parametrize("test", [
+    RED + "001_無いモジュール", RED + "001_無い関数", RED + "001_無い属性", RED + "002_骨組み", RED + "002_値が違う",
+    RED + "002_例外が上がらない", RED + "002_対象のコードが例外", STEP + "無いモジュール", STEP + "骨組み",
+])
+def test_未実装に分ける(big, test):
+    _, (_, res) = big
+    assert kinds(res)[test] == "未実装", reason(res, test)
+
+
+@pytest.mark.parametrize("test, why", [
+    (WRONG + "名前の打ち間違い_NameError", "NameError"),
+    (WRONG + "名前の打ち間違い_import", "打ち間違い"),
+    (WRONG + "依存の入れ忘れ", "照らせない"),
+    (WRONG + "fixture_が無い", "fixture が無い: no_such_fixture"),
+    (WRONG + "中身の無い_assert", "中身の無い"),
+    (WRONG + "テストの側の例外", "KeyError"),
+    (WRONG + "中身を書いていない", "NotImplementedError"),
+    (WRONG + "飛ばす", "skip"),
+    (WRONG + "fixture_が壊れている", "準備（setup）で TypeError"),
+    ("tests/unit/test_syntax.py", "SyntaxError"),
+    (STEP + "手順の定義が無い", "ステップ定義"),
+    (STEP + "書いていない手順", "NotImplementedError"),
+])
+def test_テストの誤りに分ける(big, test, why):
+    _, (_, res) = big
+    assert kinds(res)[test] == "テストの誤り"
+    assert why in reason(res, test)
+
+
+def test_通ってしまうものは_通る_に分け_internal_は対象にしない(big):
+    _, (code, res) = big
+    k = kinds(res)
+    assert code == 1 and res["ok"] is False
+    for t in ("tests/unit/test_green.py::test_UT_001_何も確かめない", "tests/unit/test_green.py::test_UT_001_通る",
+              STEP + "通ってしまう"):
+        assert k[t] == "通る"
+    assert not [t for t in k if "internal" in t]
+    assert res["counts"] == {"未実装": 9, "テストの誤り": 12, "通る": 3, "許した": 0}
+
+
+def test_表にも出る(big):
+    root, _ = big
+    p = subprocess.run([sys.executable, str(TOOL), "--root", str(root)], capture_output=True, text=True)
+    assert p.returncode == 1
+    assert "| 分け | テスト | 理由 |" in p.stdout
+    assert "未実装 9・テストの誤り 12・通る 3" in p.stdout
+
+
+# ---------------------------------------------------------------- 許す一覧・対象の指定・終了コード
+def test_理由を書いた許しだけが_通る_を許し_誤りは許せない(tmp_path):
+    root = make(tmp_path, {
+        "tests/unit/test_a.py": """
+            def test_UT_001_red():
+                from app.credit import check_credit
+
+            def test_UT_002_green():
+                pass
+        """,
+    })
+    allow = root / "docs/00-project/runs/20260101-0000-build.yaml"
+    allow.parent.mkdir(parents=True)
+    green = "tests/unit/test_a.py::test_UT_002_green"
+    allow.write_text(f"red_allow:\n  - {{test: '{green}', reason: ''}}\n", encoding="utf-8")
+    code, res = run(root, "--allow", str(allow))
+    assert code == 1 and kinds(res)[green] == "通る"
+    allow.write_text(f"issue: 1\nred_allow:\n  - {{test: '{green}', reason: 前の feature で実装済みの振る舞いの確認}}\n"
+                     "  - {test: 'tests/unit/test_a.py::test_none', reason: 古い行}\n", encoding="utf-8")
+    code, res = run(root, "--allow", str(allow))
+    assert code == 0 and res["ok"] is True, res
+    assert kinds(res)[green] == "許した" and "前の feature" in reason(res, green)
+    assert res["unused_allow"] == ["tests/unit/test_a.py::test_none"]
+
+
+def test_全部が未実装なら_0_で_parametrize_は許しを名前でまとめられる(tmp_path):
+    root = make(tmp_path, {
+        "tests/unit/test_a.py": """
+            import pytest
+
+            def test_UT_001_red():
+                from app.credit import check_credit
+
+            @pytest.mark.parametrize("v", [1, 2])
+            def test_UT_002_green(v):
+                pass
+        """,
+    })
+    code, res = run(root, "-k", "UT_001")
+    assert code == 0 and res["counts"]["未実装"] == 1 and len(res["rows"]) == 1
+    allow = root / "allow.yaml"
+    allow.write_text("red_allow:\n  - {test: 'tests/unit/test_a.py::test_UT_002_green', reason: 値を問わない}\n", encoding="utf-8")
+    code, res = run(root, "tests/unit/test_a.py", "--allow", str(allow))
+    assert code == 0 and res["counts"]["許した"] == 2
+
+
+def test_テストが_1_本も無ければ通さない(tmp_path):
+    root = make(tmp_path, {"tests/unit/__init__.py": "", "tests/steps/test_nothing.py": "from pytest_bdd import when\n"})
+    code, res = run(root)
+    assert code == 1
+    assert kinds(res) == {"tests/steps/test_nothing.py": "テストの誤り"}
+    code, res = run(make(tmp_path / "empty", {"tests/unit/__init__.py": "", "tests/steps/__init__.py": ""}))
+    assert code == 1 and res["rows"] == []
+
+
+def test_conftest_が読めなければ_誤りにする(tmp_path):
+    root = make(tmp_path, {
+        "tests/steps/conftest.py": "from app.credit import check_credit\n",
+        "tests/steps/test_a.py": "def test_a():\n    pass\n",
+    })
+    code, res = run(root)
+    assert code == 1
+    assert [r["kind"] for r in res["rows"]] == ["テストの誤り"]
+    assert "conftest" in res["rows"][0]["test"] + res["rows"][0]["reason"]
+
+
+def test_対象が無いパスは_2(tmp_path):
+    root = make(tmp_path, {})
+    p = subprocess.run([sys.executable, str(TOOL), "--root", str(root), "tests/unit/test_none.py"], capture_output=True, text=True)
+    assert p.returncode == 2 and "test_none.py" in p.stderr
+
+
+def test_単数と複数や頭の字が違う名前は打ち間違いにしない():
+    import red_check
+    known = {"order", "check_credit", "get_credit"}
+    assert red_check.typo_of({"orders"}, known) is None          # 単数と複数
+    assert red_check.typo_of({"set_credit"}, known) is None      # 頭の字が違う
+    assert red_check.typo_of({"chekc_credit"}, known) == ("chekc_credit", "check_credit")

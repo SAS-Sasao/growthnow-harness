@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-7-の詳細">0.7.7 の詳細</a></li>
 <li><a href="#s-0-7-6-の詳細">0.7.6 の詳細</a></li>
 <li><a href="#s-0-7-5-の詳細">0.7.5 の詳細</a></li>
 <li><a href="#s-0-7-4-の詳細">0.7.4 の詳細</a></li>
@@ -242,6 +243,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.7</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">実装チームの「赤」を、落ちた理由で分けて確かめる道具 <code class="nw">tools/red_check.py</code> を足した。build-loop の段 1 は、テストの誤りと実装の前から通るテストが 0 件でないと確定しない（下の「0.7.7 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.6</td>
 <td data-label="日付">2026-12-23</td>
@@ -455,6 +462,40 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-7-の詳細">0.7.7 の詳細</h2>
+<p>実装より先に書いたテストが、正しい理由で落ちたかを確かめる版である（backlog 171 の「赤の質」）。これまでの段 1 の条件は「<code class="nw">pytest -q</code> が落ちる」で、ファイルの頭で対象を import すると 1 本も走らずに満たされ、テストの誤りも未実装と同じ「失敗」になっていた。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>分け</th>
+<th>当てはまる形</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>未実装</td>
+<td><div class="cw xl">対象のモジュール・関数が無い、<code class="nw">src/</code> の中の NotImplementedError、期待の値と違う、期待の例外が上がらない、対象のコードが例外を上げる</div></td>
+</tr>
+<tr>
+<td>テストの誤り</td>
+<td><div class="cw xl">NameError、名前の打ち間違い、ステップ定義の抜け、fixture や構文の誤り、skip・xfail、収集のエラー（ファイルごと）、テストの側の例外、中身の無い assert、足りない名前が設計の名前と照らせない</div></td>
+</tr>
+<tr>
+<td>通る</td>
+<td><div class="cw xl">実装の前から通る（何も確かめていない疑い）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>打ち方は <code>uv run python tools/red_check.py &lt;テストのファイル&gt;</code>。表を出し、<code class="nw">--json</code> で JSON を出す。終了コードは 0（テストの誤り 0・許していない「通る」0・対象 1 件以上）・1・2（走らせられない）</li>
+<li>「対象の名前」は、設計のモジュール構成（<code class="nw">modules.yaml</code>）の名前とクラス名・単体テスト仕様の <code class="nw">target.function</code>・<code class="nw">src/</code> の下の名前である</li>
+<li>許せるのは「通る」だけで、実行の記録に <code class="nw">red_allow: [{test, reason}]</code> を書き、<code class="nw">--allow</code> で渡す。「テストの誤り」は許せない</li>
+<li>build-loop の段 1 の終わりの条件と、test-writer の終わりの条件を、この道具に変えた</li>
+</ul>
+<p><strong>分けは推定である</strong>: 例外の種類と名前から分けている。設計に無い名前のモジュールを <code class="nw">src/</code> がまだ空の状態で import すると「テストの誤り」になる。合わないときは理由の文を読み、直せなければ build-loop の止める条件で人を呼ぶ。</p>
+<p><strong>同期した案件への影響</strong>: 段 1 が通らなくなることがある。まだ無いモジュールをファイルの頭で import しているテストは、関数の中の import に直す。</p>
 <h2 id="s-0-7-6-の詳細">0.7.6 の詳細</h2>
 <p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>
 <div class="tbl stack">

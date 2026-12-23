@@ -365,3 +365,15 @@ def test_分岐が3本で頁をまたいでも線は札に重ならない():
             sf.draw_pptx(rs, prs.slides.add_slide(prs.slide_layouts[6]), page, rs.MARGIN, rs.BODY_TOP)
     bad = [x for s_ in prs.slides for x in rs.line_crossings(s_) + rs.line_overlaps(s_) if x["fatal"]]
     assert bad == []
+
+
+def test_条件の札は図の枠の下へ出ない():
+    d = data()
+    s2 = d["business-requirements"]["processes"][0]["flow"][1]
+    s2["branch"] = [{"when": "Web", "to": "S03"}, {"when": "電話・FAX", "to": "S04"}, {"when": "EDI", "to": "S05"}]
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    for max_h in (150.0, 200.0, 260.0, 345.0, 600.0):
+        for page in sf.layout(m, max_h):
+            for lb in page["labels"]:
+                assert lb["y"] + lb["h"] <= page["h"], (max_h, lb)

@@ -596,7 +596,7 @@ def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, b
                 x["bus"] += dy
         bottom += dy
     _route(shapes, lines, 0.0, right, title_h + head_h + 2, bottom)
-    labels = _labels(shapes, lines)
+    labels = _labels(shapes, lines, bottom)
     kinds = {s["shape"] for s in shapes.values()} | {("flow" if x["kind"] == "work" else x["kind"]) for x in lines}
     if any(x["mail"] for x in lines):
         kinds.add("mail")
@@ -904,7 +904,7 @@ def _label_w(text: str) -> float:
     return sum(1.0 if ord(c) > 255 else 0.7 for c in text) * PT + 12
 
 
-def _labels(shapes: dict, lines: list[dict]) -> list[dict]:
+def _labels(shapes: dict, lines: list[dict], bottom: float) -> list[dict]:
     """線の条件の札と、メール送信の印の置き場所（出る所の近くで、箱に重ならない所）。"""
     taken = [(s["x"], s["y"], s["x"] + s["w"], s["y"] + s["h"]) for s in shapes.values()]
     for ln in lines:   # 札は線にも重ねない
@@ -924,8 +924,8 @@ def _labels(shapes: dict, lines: list[dict]) -> list[dict]:
         pts = ln["pts"]
         cands = []
         segs = list(zip(pts, pts[1:]))
-        if str(ln["to"]).startswith("to-"):   # 続きの丸への線は、分かれ目で迷わないように丸の近くから置く
-            segs = segs[::-1]
+        if str(ln["to"]).startswith("to-"):   # 続きの丸への線は、分かれ目で迷わないように丸の手前の縦の区間から置く
+            segs = [s for s in segs[::-1] if abs(s[0][0] - s[1][0]) < 0.5] + segs
         for (x1, y1), (x2, y2) in segs:   # 出る所に近い順
             for f in (0.15, 0.3, 0.5, 0.7, 0.85):
                 x, y = x1 + (x2 - x1) * f, y1 + (y2 - y1) * f
@@ -933,7 +933,7 @@ def _labels(shapes: dict, lines: list[dict]) -> list[dict]:
                     cands += [(x + 4, y - h / 2), (x - w - 4, y - h / 2)]
                 else:
                     cands += [(x - w / 2, y - h - 2), (x - w / 2, y + 2)]
-        cands = [c for c in cands if c[0] >= 0] or [(pts[0][0], pts[0][1])]
+        cands = [c for c in cands if c[0] >= 0 and c[1] + h <= bottom] or [(pts[0][0], pts[0][1])]   # 図の枠の下へ出さない
         spot = min(cands, key=lambda c: round(hit(c[0], c[1], w, h)))
         taken.append((spot[0], spot[1], spot[0] + w, spot[1] + h))
         out.append({"x": spot[0], "y": spot[1], "w": w, "h": h, "text": text, "mail": ln["mail"]})
@@ -1127,7 +1127,7 @@ def figure(data: dict, *, doc_id: str, of: str | None = None, purpose=None, deta
         if not of:
             notes.append("業務ごとに同じ担当の手順を 1 つにまとめた（分岐は業務ごとの図）。業務の間の矢印は次の業務のつながり")
         out.append(f.wrap(page["w"], page["h"], label, purpose=purpose, detail=detail, notes=notes,
-                          fig_id=f"fig-sysflow{'-' + of if of else ''}", min_w=int(min(page["w"], 900))))
+                          fig_id=f"fig-sysflow{'-' + of if of else ''}", min_w=int(min(page["w"], 760))))
     return "".join(out)
 
 

@@ -3580,7 +3580,7 @@ def draw_doc_map(slide, m, lay, focus, tag, x0, y0, w, scale=1.0):
         box(slide, px, py, Q(b["w"]), Q(b["h"]), lines, fill=AI_TINT if hot else PAPER,
             shape=MSO_SHAPE.FLOWCHART_MULTIDOCUMENT if multi else MSO_SHAPE.FLOWCHART_DOCUMENT,
             line=AI if (hot or i in near) else RULE, line_w=2.25 if hot else 1.0, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP,
-            inset=(pad - int(Inches(0.02) * S), max(pad - int(Inches(0.03) * S), Q(1.8)), int(Inches(0.02) * S), int(Inches(0.01) * S)),   # 上は 1.8pt 以上（余白を詰めた配置で字が上の線に重ならないように）
+            inset=(max(pad - int(Inches(0.02) * S), Pt(3)), max(pad - int(Inches(0.03) * S), Q(1.8)), int(Inches(0.02) * S), int(Inches(0.01) * S)),   # 左は 3pt・上は 1.8pt 以上（余白を詰めた配置で字が枠の線に寄らないように）
             name=f"文書:{i}",
             dash=bool(m["docs"][i].get("input")))
     for i, b in lay["boxes"].items():

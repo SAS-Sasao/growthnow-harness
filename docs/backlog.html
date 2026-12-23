@@ -983,7 +983,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">164</td>
 <td data-label="確かめたこと"><div class="cw xl">取り込みは「作ったときの値」と Excel の値が同じなら、人の直しは無いと読む。基準のシートは画面の「再表示」に出ない（veryHidden）ので、起きる見込みは小さい</div></td>
-<td data-label="未確認・案"><div class="cw xl">済み（0.7.7）。基準の値の確かめの値（sha256）を持ち、合わなければ止める。前の版の Excel は知らせて取り込む。本物の Excel で保存し直した確かめはしていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.7）。基準の値の確かめの値（sha256）を持ち、合わないか無ければ止める。値の無い Excel は、人が <code class="nw">--accept-unverified-base</code> を付けたときだけ取り込む。本物の Excel で保存し直した確かめはしていない</div></td>
 </tr>
 <tr>
 <td data-label="番号">165</td>

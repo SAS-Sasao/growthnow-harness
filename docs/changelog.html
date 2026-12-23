@@ -476,24 +476,33 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td>確かめの値</td>
-<td><div class="cw"><code class="nw">render</code> が作る Excel の「取込の基準」に、基準の全部の行の sha256 を持つ</div></td>
+<td><div class="cw xl"><code class="nw">render</code> が作る Excel の「取込の基準」に、基準の全部の行の sha256 を持つ</div></td>
 </tr>
 <tr>
 <td>合わないとき</td>
-<td><div class="cw">何も書かずに止める（値の書き換え・行の欠け）。作り直した Excel に直しを移す</div></td>
+<td><div class="cw xl">何も書かずに止める（値の書き換え・行の欠け）。直しは作り直した Excel に手で入れ直す</div></td>
 </tr>
 <tr>
 <td>無いとき</td>
-<td><div class="cw">前の版で作った Excel は、知らせて取り込む</div></td>
+<td><div class="cw xl">同じく止める。前の版で作った Excel か、値が消されたのかを道具は見分けられない</div></td>
+</tr>
+<tr>
+<td>無い Excel の取り込み</td>
+<td><div class="cw xl">前の版で作った Excel だと人が確かめたときだけ、<code>--apply --accept-unverified-base</code> で取り込む。指定で通したことは、取り込みの案の知らせに残る</div></td>
+</tr>
+<tr>
+<td>人がいない間</td>
+<td><div class="cw xl">権限の表の W10（人が決める項目）に <code class="nw">--accept-unverified-base</code> を足し、打てないようにした</div></td>
 </tr>
 <tr>
 <td>選ばなかった案</td>
-<td><div class="cw">基準を Git の控えに持つ案は、Excel がどの回の render のものかを分ける控えを毎回残す必要があり、手元の Excel が古いと比べられない</div></td>
+<td><div class="cw xl">基準を Git の控えに持つ案は、Excel がどの回の render のものかを分ける控えを毎回残す必要があり、手元の Excel が古いと比べられない</div></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>確かめの値は鍵を持たないので、値まで計算し直す書き換えは見つけられない（うっかりや、道具が中身だけを直した場合を止める）。</p>
+<p><strong>同期した案件への影響</strong>: 0.7.7 より前の版で作った WBS の Excel は、確かめの値を持たないので、取り込みが一度止まる。<code class="nw">render</code> で作り直した Excel に直しを手で入れ直すか、人が確かめたうえで <code class="nw">--accept-unverified-base</code> を付ける。</p>
 <p><strong>167 位置づけの図</strong>。下限の字（8pt）でも 1 枚に入らないときは、次の順にする。今の目録と試しの案件の図は変わらない。</p>
 <div class="tbl stack">
 <table class="n1">
@@ -523,7 +532,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<p>同じフェーズに追加できる箱の数は、要件定義で 0 → 4、基本設計で 2 → 6、プロジェクト計画で 4 → 8 になった（今の目録に箱を足して数えた）。マイグレの 8 文書を 1 文書 1 箱にしても 1 枚に入る。</p>
+<p>同じフェーズに追加できる箱の数は、要件定義で 0 → 4、基本設計で 2 → 6、プロジェクト計画で 4 → 8 になった（今の目録に箱を足して数えた）。マイグレの 8 文書を 1 文書 1 箱にしても 1 枚に入る。ただし 8 箱を足した図は線が混み、<code>visual_check --engine libreoffice</code> の P5「線どうしが交わる」の警告が、位置づけの枚 1 枚につき 2 件から 3 件に増える（本物の PowerPoint では見ていない）。</p>
 <p>選ばなかった案は次のとおりである。列を 2 段に折る案は、図の幅にほとんど余りが無く、8 箱を足すと高さが下がらなかった。2 枚に分ける案は、位置づけの枚は 1 枚というオーナーの決定（2026-12-20）に反する。</p>
 <h2 id="s-0-7-6-の詳細">0.7.6 の詳細</h2>
 <p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>

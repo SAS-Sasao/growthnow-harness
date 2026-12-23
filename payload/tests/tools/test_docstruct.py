@@ -771,6 +771,8 @@ def test_位置づけの図はマイグレの_8_文書を_1_つずつ箱にし�
     assert rs.check_pptx(p, toc=False) == []
     for s in slides:
         assert rs.line_crossings(s) == []
+        # 箱の余白を詰めても、字は枠の左の線から 3pt 以上離す
+        assert min(x.text_frame.margin_left for x in s.shapes if x.name.startswith("文書:")) >= rs.Pt(3)
 
 
 def test_今の目録の位置づけの図は_余白を詰めずに今までの形(deck):

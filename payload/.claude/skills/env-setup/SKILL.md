@@ -29,6 +29,7 @@ model: opus
 | `compose.yaml` | アプリ・PostgreSQL（既定）・確定した技術スタックにあるもの。DB の初期化は `db/schema.sql` を流す |
 | `.devcontainer/devcontainer.json` | compose を使う |
 | `docker/README.md` | 起動・止める・DB を作り直す手順 |
+| `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json` | アプリの依存（技術スタックのもの。版を固定）。書けるのは `env-engineer` だけ |
 
 既定は `.claude/rules/tech-stack.md`（Ubuntu + Docker・PostgreSQL）。
 

@@ -37,7 +37,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 def _git(root: pathlib.Path, *a: str) -> str | None:
-    p = subprocess.run(["git", *a], cwd=root, capture_output=True, text=True, timeout=20)
+    p = subprocess.run(["git", "--no-replace-objects", *a], cwd=root, capture_output=True, text=True, timeout=20)
     return p.stdout if p.returncode == 0 else None
 
 

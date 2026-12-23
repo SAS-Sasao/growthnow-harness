@@ -34,6 +34,8 @@ model: opus
 | `poc` | Vercel + Neon の簡易デプロイまで（workflow `deploy` の target poc） | Vercel のプロジェクト・Neon・秘密情報。インフラのリポジトリの `/infra-team --env poc` |
 | `aws` | AWS へのデプロイ（workflow `deploy` の target aws。反映は environment `production` の人の承認） | AWS の環境。インフラのリポジトリの `/infra-team --env aws` |
 
+`project.yaml` の `run.deploy` が `local`（未設定も同じ）の案件では、守りが外へ公開・反映するコマンドを止める（引数や Issue の「デプロイ先」が `poc`・`aws` でも同じ）。出す段階になったら、人が `run.deploy` を変えて PR にする（AI は書き換えない）。push・PR・CI はふだんどおり。
+
 1. `uv run python tools/deploy_gate.py check --target <モード>` を回す（Actions の build-loop も、ループの前に Issue の本文で同じ検査を回す）
 2. **終了コードが 1 なら、その場で止める。** 出力の「足りないもの」と「先にやること」をそのまま人に見せ、Issue があれば `loop:blocked` を付けて同じ文をコメントする。`aws` で止まったときは、**先にインフラのリポジトリで `/infra-team --env aws` を回して AWS の環境を構築する**よう促す。モードを `local` に落として黙って続けない（人が `local` を選び直したときだけ続ける）
 3. 判定の材料は `docs/00-project/environments.yaml`（環境の記録。インフラのチームが反映のたびに書く）と `project.yaml` の `infra_repo`。Actions（`--ci`）ではさらに、vars・secrets（`poc` は `VERCEL_TOKEN`・`NEON_API_KEY` など）と道具（`poc` は Node.js 22 以上と npx で、Vercel CLI は `vercel@` の固定の版。`aws` は AWS CLI v2）の有無を見る。この 2 つを AI が書き足して通してはいけない（環境の記録はインフラのチームだけが書く）
@@ -42,12 +44,14 @@ model: opus
 
 1. 最新の凍結の版を確かめる: `git tag --list 'spec/v*' --sort=-v:refname | head -1`。**無ければ止める**（設計の凍結を待つ）。部分の凍結のとき、版の本文の feature の一覧を見る: `git tag -l --format='%(contents)' <タグ> | sed -n 's/^features: //p'`。`all` でなく、この feature が一覧に無ければ**止める**（その feature の設計のレビューと凍結を待つ。loop:blocked）
 2. 凍結した版と作業のブランチで `specs/` に差が無いことを確かめる: `git diff <タグ> -- specs/`。差があれば止める
-3. 改訂のとき: `uv run python tools/impact.py --from <前の spec/vN>` で、この feature で変わったシナリオと UT を出す。直すのはそこだけ
+3. 改訂のとき: `uv run python tools/impact.py --from <前の spec/vN>` で、この feature で変わったシナリオと UT を出す。直すのはそこだけ。前に確定した一覧は、段 1 の前に `uv run python tools/test_lock.py unlock --feature <名前>` で解き（新しい凍結の版で `specs/` が変わったときだけ解ける）、段 1 の終わりに lock し直す。「続き」で一覧がすでにあるテストは書き直させない（新しいテストだけ足して lock する）
 4. 作業の計画（対象のシナリオ・単体テスト仕様の UT）を PR の本文の表に書く
 
 ## 2. 環境（最初の 1 回）
 
 確定した技術スタック（`docs/02-design/00-architecture/tech-stack.yaml`）の環境（`compose.yaml`・`Dockerfile`）が無い、または技術スタックが変わったときは、先に `env-engineer` を呼ぶ（Skill `env-setup`）。`docker compose up -d` と疎通の確認が通るまで実装に進まない。
+
+**依存を足すとき**: 依存の定義と lock を書けるのは `env-engineer` だけ。`implementer`・`test-writer` がライブラリを要ると返したら、確定した技術スタックにあるもの（とその部品）は `env-engineer` に版を固定して足させ、確かめてから元の担当に戻す。技術スタックに無いものは 4 節の「確定していない技術」として止める。
 
 ## 3. 1 周
 
@@ -55,13 +59,13 @@ model: opus
 
 | # | 段 | 呼ぶ担当 | 終わりの条件 |
 |---|---|---|---|
-| 1 | テストを先に書く | test-writer | 新しいテストが落ちる（赤）。終わったら `mkdir -p .claude/state && touch .claude/state/tests-locked`（期待値の確定。以降は hooks が test-writer を止める） |
+| 1 | テストを先に書く | test-writer | `uv run python tools/red_check.py <この周で書いた・直したテストのファイル>` の終了コードが 0（テストの誤り 0 件・未確認 0 件・実装の前から通るテスト 0 件。未確認は、足りない名前が設計と合いきらないものと、テストの側の物で設計の名前を読んだもので、打ち間違いなら test-writer が直す。通ってよい理由があるもの・未確認のうち設計に無い呼び方で正しいと確かめたものは、実行の記録の `red_allow: [{test, reason}]` に書き `--allow <実行の記録>` を付ける。改訂では `-k` で変わった UT・シナリオに絞る）。終わったら期待値を確定する: `uv run python tools/test_lock.py lock --feature <feature の名前>` → 作業のブランチを切り、テストと一覧（`docs/00-project/test-locks/`）を一緒に commit して `git push origin <ブランチ>`（途中で止まっても確定が残る。「続き」はこのブランチで始める。載ったファイルは hooks が test-writer に書かせない） |
 | 2 | 実装する | implementer | `uv run pytest -q` と `uv run python tools/spec_check.py --build` が通る。画面を作るときは Skill `frontend-design` に従う（`.claude/rules/ui.md`） |
 | 3 | レビュー | review-spec・review-security・review-quality | 3 つとも 0.85 以上。指摘があれば 2 へ戻る |
 | 4 | エビデンス | evidence-reporter | 要件 ↔ シナリオ ↔ テストの対応表に全ての要件がある |
 | 5 | 見かけ | （自分で）Skill `visual-check` | 画面のある feature: Playwright の E2E で画面ごとにスクリーンショット（ライト・ダーク・スマホ幅）を撮り、`tools/visual_check.py --files <HTML か URL を保存したもの>` と PNG を Read で見る。見る観点は Skill `frontend-design`（文字の詰まり・揃え・余白・色の対比・はみ出し）。崩れは 2 へ戻す（この段のやり直しは 1 回まで。残りは PR に書く） |
 
-| 6 | デプロイと疎通（`poc`・`aws` のときだけ。全部の周が終わった後に 1 回） | （自分で）workflow `deploy` | 人が `gh workflow run deploy -f target=<モード>` で起動する（AI は起動しない。`aws` は environment `production` の承認がある）。終わったら `gh run view` で結果と、成果物 `deploy-evidence-<モード>` のエビデンス（URL・アプリの版・インフラの版・応答）を読み、PR の本文のエビデンスの表に足す。workflow を待たずに終えるときは「デプロイは未実施」と書く。手元で確かめるときは `uv run python tools/deploy_gate.py smoke --target <モード> --md` |
+| 6 | デプロイと疎通（`poc`・`aws` のときだけ。全部の周が終わった後に 1 回） | （自分で）workflow `deploy` | 人が `gh workflow run deploy -f target=<モード>` で起動する（AI は起動しない。environment `poc`・`production` の人の承認がある。起動の前に `uv run python tools/publish_keys.py` で承認の設定を確かめる）。終わったら `gh run view` で結果と、成果物 `deploy-evidence-<モード>` のエビデンス（URL・アプリの版・インフラの版・応答）を読み、PR の本文のエビデンスの表に足す。workflow を待たずに終えるときは「デプロイは未実施」と書く。手元で確かめるときは `uv run python tools/deploy_gate.py smoke --target <モード> --md` |
 
 各周の結果（何周目・残りのシナリオ・失敗の内容）を PR の本文の表とコメントに書き、実行の記録の `stages` に足す（状態はランナーの外に置く）。**周の終わりごとに上限の残りを確かめる**（`qa.md` §6）。
 
@@ -76,7 +80,7 @@ model: opus
 
 ## 5. 終わり
 
-1. `uv run pytest -q`・`uv run python tools/spec_check.py --build`
+1. `uv run pytest -q`・`uv run python tools/spec_check.py --build`（U4: 契約のテストの飛ばし・除外・収集の失敗が 0 件。U5・U6: 確定の一覧と合っていて、漏れが無い）
 2. ブランチ `build/{YYYY-MM-DD}-{feature}` で commit → `git push origin <ブランチ>` → `gh pr create --draft`（マージは人）
 3. 本文: 仕様のタグとコミット・入口・**デプロイのモード**・周の数・テストの結果・レビューの点・エビデンスの対応表・見かけの検査の結果（残った崩れ）・**デプロイのエビデンス**（`poc`・`aws`: URL・アプリの版・インフラの版・疎通の結果。`local`: 「ローカルで実施まで」と、手元のテストのエビデンスの置き場所）・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する

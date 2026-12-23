@@ -188,6 +188,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-15-の詳細">0.7.15 の詳細</a></li>
+<li><a href="#s-0-7-14-の詳細">0.7.14 の詳細</a></li>
+<li><a href="#s-0-7-13-の詳細">0.7.13 の詳細</a></li>
+<li><a href="#s-0-7-12-の詳細">0.7.12 の詳細</a></li>
 <li><a href="#s-0-7-11-の詳細">0.7.11 の詳細</a></li>
 <li><a href="#s-0-7-10-の詳細">0.7.10 の詳細</a></li>
 <li><a href="#s-0-7-9-の詳細">0.7.9 の詳細</a></li>
@@ -235,7 +239,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>画面の共通部品を、設計の段で AI が自分で決める仕組みを足した（オーナー指摘 2026-12-24）。案件の原本 <code>docs/02-design/02-screens/ui-parts.yaml</code>（雛形 <code>templates/standards/ui-parts.yaml</code>: 画面の型と共通部品、使いやすさの決まり〈WCAG 2.2 の番号〉・色と寸法のトークンと対比の組・書式・共通メッセージ）が画面一覧（DOC-D13）の 3 章「画面の型と共通部品」・4 章「共通メッセージ一覧」になる。画面の詳細に型（<code class="nw">pattern</code>）・操作（<code class="nw">actions</code>）・共通メッセージの参照（<code class="nw">ref</code>）を書き、画面詳細設計書は共通の文言を引く</li>
 <li>繰り返しを数える道具 <code class="nw">tools/common_scan.py</code> を足した。<code class="nw">scan</code> は画面と API の繰り返しと、点検表 <code>templates/standards/common-parts.yaml</code>（方式・帳票・バッチ・テストの共通）から共通の候補を出し、採否を <code>docs/02-design/common-candidates.yaml</code> に残す（閾値 3 か所は仮の値）。<code class="nw">uses</code> は型・部品・共通メッセージを直すときに使う画面と API を出す。検査 UI1〜UI8（画面の揃い）・UI10（候補の採否）・UI11（実装の画面が部品の元の道具を直接使う・社内向けと社外向けの読み込み）・UI12（部品の使いやすさの決まり）・UI13（色と寸法のトークンと文字の対比）・UI14（廃止にした型・部品・共通メッセージを使う）・UI15（機械で確認しない決め事の件数。情報）を足した。型・部品・共通メッセージはやめるとき行を消さず <code class="nw">status: 廃止</code> と <code class="nw">replaced_by</code> を書く。既存の案件は、原本が無いと UI1 の警告が 1 件、原本があると採否の無い候補の UI10 の警告が出る（設計の承認では残す理由が要る）</li>
 <li>画面の設計の回し方を直した: 型ごとに 1 本を先に書いて数え、型と共通の文言を決めてから残りの画面を並べる。実装のループは最初に共通部品と見本の画面を作り、社内向け・社外向けの画面は共有の部品だけで組む。レビューの観点に「画面の揃い」を足した。画面の組み立ての道具は雛形と測り方（<code class="nw">templates/ui/</code>）だけを置いた</li>
-<li>配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
@@ -249,6 +252,30 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.15</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">デプロイのモードが <code class="nw">local</code> の案件は外に公開するコマンドを止め、アプリの依存の定義と lock は <code class="nw">env-engineer</code> だけが書くようにした。承認の API・枝の保護の書き込みと、手元の口を外に出すトンネルは、どのモードでも止める（下の「0.7.15 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.14</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">実装チームの「赤」を、落ちた理由で分けて確かめる道具 <code class="nw">tools/red_check.py</code> を足した。build-loop の段 1 は、テストの誤り・未確認・実装の前から通るテストが 0 件でないと確定しない（下の「0.7.14 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.13</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">原本の YAML で、流れの書き方の値がカンマで切れて読まれる誤りを <code class="nw">spec_check</code> の Y5（エラー）にし、直す道具 <code class="nw">tools/quote_cuts.py</code> を足した。見本と空の原本の雛形も直した（下の「0.7.13 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.12</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">実装チームの期待値の守りの穴を塞いだ。実装者は <code class="nw">conftest.py</code> と pytest の設定のファイルを書けない。契約のテストの飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code> が落ちる。テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.12 の詳細」）。あわせて、配るテスト <code class="nw">test_docstruct.py</code> が案件のテーラリングで落ちないようにした</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.11</td>
 <td data-label="日付">2026-12-24</td>
@@ -488,6 +515,208 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-19</td>
 <td data-label="PR">#1</td>
 <td data-label="変更の概要"><div class="cw xl">汎用版 0.2.0。作成・同期のコマンド、入口 <code class="cc nw">/pj</code>、技術選定とインフラのチーム、文書の様式</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-0-7-15-の詳細">0.7.15 の詳細</h2>
+<p>アプリ全体を実装チームに任せる前の備えを 2 つ足した。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>デプロイのモードが <code class="nw">local</code> の案件</td>
+<td><div class="cw xl"><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code>（未設定・知らない値・ファイル無しも <code class="nw">deploy_gate.py</code> と同じで <code class="nw">local</code>）のとき、<code class="nw">guard_bash.py</code> が外へ公開・反映するコマンドを止める。守りは作業中の値と main に入った値（<code class="nw">origin/main</code>。読めなければ <code class="nw">local</code>）の両方を読み、どちらかが <code class="nw">local</code> なら止める。<code class="nw">vercel</code>・<code class="nw">netlify deploy</code>・<code class="nw">gh workflow run</code>／<code class="nw">enable</code>（反映しない workflow を除く）・<code class="nw">gh api</code> の dispatches・トンネル（<code class="nw">ngrok</code>・<code class="nw">cloudflared</code>・<code class="nw">lt</code>・<code class="nw">tailscale funnel</code>・<code class="nw">ssh -R</code>）・<code class="nw">aws</code> の書き込み・<code class="nw">cdk deploy</code>・<code class="nw">terraform apply</code>・<code class="nw">docker push</code>・<code class="nw">fly</code>・<code class="nw">railway</code> など。前置き（<code class="nw">env</code>・<code class="nw">timeout</code>・<code class="nw">nice</code>・<code class="nw">sudo</code>）・<code class="nw">bash -c</code>・<code class="nw">npx</code> の後ろも見る。push・PR・CI・マージと、手元の <code class="nw">docker compose</code>・<code class="nw">uv run</code>・<code class="nw">npm run dev</code>・<code class="nw">curl localhost</code> は通る</div></td>
+</tr>
+<tr>
+<td>緩める書き換え</td>
+<td><div class="cw xl"><code class="nw">run.deploy</code> を <code class="nw">local</code> から <code class="nw">poc</code>・<code class="nw">aws</code> に変える Edit・Write は、どのセッションでも止まる。<code class="nw">local</code> の間は <code class="nw">project.yaml</code> に書くコマンド（<code class="nw">sed -i</code>・<code class="nw">yq -i</code>・<code class="nw">python -c</code>・<code class="nw">cp</code>・リダイレクトなど）も止まる（読むコマンドは通る）。<code class="nw">origin/main</code> の記録を手で動かす操作（<code class="nw">git update-ref</code>・<code class="nw">git remote set-url</code>・<code class="nw">.git/</code> への書き込みなど）も止まる。<code class="nw">project.yaml</code> に触る main への PR は、案件リードはマージせず人を待つ（CODEOWNERS にも足した）</div></td>
+</tr>
+<tr>
+<td><code class="nw">poc</code>・<code class="nw">aws</code> の案件</td>
+<td><div class="cw xl">この止めは当たらない（トンネルは除く）。今までの守り（<code class="nw">vercel --prod</code>・<code class="nw">terraform apply</code>・<code class="nw">aws</code> の書き込みなど）とフェーズゲートのまま</div></td>
+</tr>
+<tr>
+<td>アプリの依存</td>
+<td><div class="cw xl"><code class="nw">pyproject.toml</code>・<code class="nw">uv.lock</code>・<code class="nw">package.json</code>・<code class="nw">package-lock.json</code> は <code class="nw">env-engineer</code> だけが書く。<code class="nw">implementer</code>・<code class="nw">test-writer</code> は Edit・Write も <code class="nw">uv add</code>・<code class="nw">npm install &lt;名前&gt;</code> も止まり、足したいときは <code class="nw">env-engineer</code> に頼む</div></td>
+</tr>
+<tr>
+<td>記録を偽る形（<code class="nw">local</code> の間）</td>
+<td><div class="cw xl"><code class="nw">GIT_CONFIG_*</code>・<code class="nw">GIT_DIR</code>・<code class="nw">GIT_SSH_COMMAND</code> などの指定と、git を打つときの <code class="nw">HOME</code> の差し替えを止める。インタプリタが <code class="nw">.git</code> の設定・参照を書く形も止める（読むだけは通る）。守りは、利用者の全体の設定を使わずに記録を読み、<code class="nw">.git/config</code> の insteadOf・origin の URL が GitHub の形でない・別の枝を origin の記録に取り込む指定・最後の fetch（reflog）と違う、のどれかなら <code class="nw">local</code> と見る。利用者と端末の git の設定（<code class="nw">~/.gitconfig</code>・<code class="nw">~/.config/git/config</code>・<code class="cc nw">/etc/gitconfig</code>・include の先）も当てた後の origin の行き先（<code class="nw">git remote get-url</code>）が別のリポジトリになるときと、全体の設定の fetch の指定が別の枝を取り込むときも <code class="nw">local</code> と見る。<code class="nw">local</code> の間は、利用者の git の設定への Bash・Edit・Write の書き込みを止める</div></td>
+</tr>
+<tr>
+<td>外に出す操作の壁（鍵と人の承認）</td>
+<td><div class="cw xl">HARNESS.md に「脅威の見方」を足した（手元の守りは誤りを止める層で、壁は鍵の置き場と environment の人の承認。人が始めるときに GitHub で設定する手順）。<code class="nw">tools/publish_keys.py</code> が、手元の公開の鍵（値は出さない）と、environment の承認・枝の絞り・リポジトリの secret を確かめる（読めなければ「未確認」）。SessionStart も問題があるときに知らせる。<code class="nw">deploy</code> の <code class="nw">gate</code> の job は secret を読まない（<code class="nw">deploy_gate.py --no-secrets</code>）。どのモードでも、AI の承認の API・environment・secret・枝の保護（branch protection・rulesets）の書き込みと、手元の口を外に出すトンネル（<code class="nw">ngrok</code>・<code class="nw">cloudflared</code>・<code class="nw">lt</code>・<code class="nw">tailscale funnel</code>・<code class="nw">ssh -R</code>。鍵が要らず、鍵の置き場の壁で止まらない）は止める</div></td>
+</tr>
+<tr>
+<td>案件リードが読む main の記録</td>
+<td><div class="cw xl"><code class="nw">lead_merge.py</code> は権限の表を完全な参照名 <code class="nw">refs/remotes/origin/main</code> で読み、<code class="nw">git fetch</code> に失敗したらマージも close もしない。<code class="nw">lead_brief.py collect</code> の承認者も <code class="nw">refs/remotes/origin/HEAD</code> から読む。同じ名前の枝・タグ・<code class="nw">git replace</code> では差し替わらない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: ひな形の <code class="nw">run.deploy</code> は <code class="nw">local</code> なので、同期すると、これまで通っていた AI の <code class="nw">vercel deploy</code>（本番でない反映）・<code class="nw">docker push</code>・<code class="nw">ngrok</code>・<code class="nw">gh workflow run deploy</code> などが止まる。権限の表で打てる <code class="nw">poc-deploy</code>（N05）と <code class="cc nw">/poc</code> の反映も同じ（要件の途中の PoC も「今回はローカル」のうちは出さない）。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。切り替えた後は N05 のとおり AI が workflow を起動し、environment の承認は人がする。反映の守りは <code class="nw">origin/main</code> を読むので、remote の無い手元だけの案件と、origin が github.com でない案件（GitHub Enterprise Server・SSH の別名）は <code class="nw">local</code> 扱いになる。</p>
+<p><strong>同期した後に人がすること</strong>: HARNESS.md「脅威の見方」の手順で、environment <code class="nw">poc</code>・<code class="nw">production</code> の承認と枝の絞りを設定し、<code class="nw">VERCEL_TOKEN</code>・<code class="nw">NEON_API_KEY</code> を environment の secret に移してリポジトリの secret から消す。非公開のリポジトリで Required reviewers が使えるのは GitHub Enterprise だけである。</p>
+<p><strong>守れないもの</strong>: 手元の守りはコマンドの文字列で見るので、わざと抜けようとする動き（置いたスクリプトが記録と reflog の両方を偽る・守りのファイル <code class="nw">.claude/hooks/</code>・<code class="nw">settings.json</code> を書き換える）と MCP の道具は止めきれない。そのための壁が鍵の置き場と人の承認で、人が GitHub で設定するまで効かない。</p>
+<h2 id="s-0-7-14-の詳細">0.7.14 の詳細</h2>
+<p>実装より先に書いたテストが、正しい理由で落ちたかを確かめる版である（backlog 171 の「赤の質」）。これまでの段 1 の条件は「<code class="nw">pytest -q</code> が落ちる」で、ファイルの頭で対象を import すると 1 本も走らずに満たされ、テストの誤りも未実装と同じ「失敗」になっていた。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>分け</th>
+<th>当てはまる形</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>未実装</td>
+<td><div class="cw xl">足りないモジュール・関数・メソッドの名前が設計の名前と合う（属性は、読んだ物が <code class="nw">src/</code> の物のときだけ）、<code class="nw">src/</code> の中の NotImplementedError、期待の値と違う、期待の例外が上がらない、対象のコード（<code class="nw">src/</code>）が例外を上げる（<code class="nw">src/</code> の中の NameError・<code class="nw">assert False</code> も）</div></td>
+</tr>
+<tr>
+<td>テストの誤り</td>
+<td><div class="cw xl">テストの側の NameError、名前の打ち間違い、ステップ定義の抜け（最初の失敗より後ろの手順も見る）、fixture や構文の誤り、skip・xfail、収集のエラー（ファイルごと）、集めた後に外されたテスト（conftest の <code>pytest_collection_modifyitems</code> など）、テストの側の例外、中身の無い assert、足りない名前が設計と何も合わない</div></td>
+</tr>
+<tr>
+<td>未確認</td>
+<td><div class="cw xl">足りない名前の一部だけが設計と合う（設計に無い関数名・メソッド名・モジュール名・パッケージ名）、<code class="nw">src/</code> の物でない物（dict・テストの中の Fake・None）で設計の名前の属性を読んだ。打ち間違いか、設計に無い呼び方かを人が確かめる</div></td>
+</tr>
+<tr>
+<td>通る</td>
+<td><div class="cw xl">実装の前から通る（何も確かめていない疑い）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>打ち方は <code>uv run python tools/red_check.py &lt;テストのファイル&gt;</code>。表を出し、<code class="nw">--json</code> で JSON を出す。終了コードは 0（テストの誤り 0・許していない「通る」「未確認」0・対象 1 件以上）・1・2（走らせられない）</li>
+<li>「設計の名前」は、設計のモジュール構成（<code class="nw">modules.yaml</code>）の名前とクラス名・単体テスト仕様の <code class="nw">target.function</code> である。import の道筋には、層の名前と <code class="nw">src/</code> の下の名前も使ってよい。パッケージ名は <code class="nw">src/</code> の一番上の名前で、<code class="nw">src/</code> がまだ空なら <code class="nw">app</code>（別の名前は <code class="nw">pyproject.toml</code> の <code class="nw">[tool.red_check] package</code>）</li>
+<li>許せるのは「通る」と「未確認」で、実行の記録に <code class="nw">red_allow: [{test, reason}]</code> を書き、<code class="nw">--allow</code> で渡す。「テストの誤り」は許せない</li>
+<li>build-loop の段 1 の終わりの条件と、test-writer の終わりの条件を、この道具に変えた（通った後の期待値の確定は、0.7.12 の <code class="nw">test_lock.py lock</code> のまま）</li>
+<li>test-writer は、未確認を消すために期待を弱めない（例外の型を <code class="nw">Exception</code> などにしない）。今は文の決まりだけで、道具では止まらない</li>
+<li>テスト全体が上限（既定 360 秒。<code class="nw">--timeout</code> で変える）を超えると、止まっていたテストの名前を出して終了コード 2 で終わる</li>
+<li>理由の文の案件の根の絶対パスは消す</li>
+<li>ステップ定義の抜けのほかは、最初の失敗より後ろの誤りが見えない（例: まだ無いモジュールの import で落ちるテストの、後ろの行の名前の打ち間違い）。実装の段で出る</li>
+<li>改訂で対象の関数の引数が増えた・減ったとき、今のコードを呼ぶと TypeError になり「テストの誤り」に分かれる（呼び方の誤りと区別できないため）。test-writer は、呼ぶ前に <code class="nw">inspect.signature</code> で引数を assert する</li>
+</ul>
+<p><strong>分けは推定である</strong>: 例外の種類と名前から分けている。仕様に名前の無い正しい呼び方（補助のメソッドなど）も「未確認」になる。合わないときは理由の文を読み、正しい呼び方なら理由を書いて許し、直せなければ build-loop の止める条件で人を呼ぶ。</p>
+<p><strong>同期した案件への影響</strong>: 段 1 が通らなくなることがある。まだ無いモジュールをファイルの頭で import しているテストは、関数の中の import に直す。<code class="nw">src/</code> がまだ空で、パッケージ名が <code class="nw">app</code> でない案件は、<code class="nw">[tool.red_check] package</code> を書く。</p>
+<h2 id="s-0-7-13-の詳細">0.7.13 の詳細</h2>
+<p>原本の YAML の読み違いを検査で止めるようにした版である（backlog 186 のうちカンマで切れる分）。</p>
+<ul>
+<li>原本の YAML で、流れの書き方（<code class="nw">{…}</code>・<code class="nw">[…]</code>）の引用符の無い値がカンマで切れる誤りを <code class="nw">spec_check</code> の Y5（エラー。フェーズゲートでも止まる）にした。<code class="nw">{text: 1,000 件を超えました}</code> は「1」、<code class="nw">{type: decimal(12,0)}</code> は「decimal(12」と読まれ、今までは通っていた。<code class="nw">project.yaml</code>・<code class="nw">docs/</code>・<code class="nw">specs/</code> の YAML を見て、行・切れた後の値・一重引用符で包んだ形を出す。数だけの並び（<code class="nw">[0.01,999.99]</code>）は拾わない</li>
+<li>Y5 を機械で直す道具 <code class="nw">tools/quote_cuts.py</code> を足した。指定が無ければ差分を出すだけで、<code class="nw">--write</code> で書き換える。包む所のほかの読み方が変わらないことを確かめてから書き、コメント・引用符の付いた値・アンカーが混じる所は「手で直す」と知らせる。案件を運営する人は、同期のあと <code class="nw">spec_check</code> が Y5 で落ちたら <code>uv run python tools/quote_cuts.py</code> で差分を確かめ、<code class="nw">--write</code> で直す</li>
+<li>YAML の形の見本（<code class="nw">design-docs</code> の <code class="nw">schemas.md</code> の <code class="nw">decimal(12,0)</code>・<code class="nw">300,000 円</code>、<code class="nw">req-docs</code> の <code class="nw">schemas.md</code> の <code class="nw">:</code> で読めなかった 1 行）を直し、そこから作る空の原本の雛形（<code class="nw">templates/blank/</code>）を作り直した。原本を書く担当と決まりに、引用符で包むことを 1 行足した</li>
+<li>汎用版のテストに、追跡しているファイルにマージの衝突の印が残っていたら落ちる検査を足した（<code>tests/harness/test_conflict_markers.py</code>）。印が残った改版履歴が、生成物の鮮度の検査と CI を通ったことがあった</li>
+</ul>
+<h2 id="s-0-7-12-の詳細">0.7.12 の詳細</h2>
+<p>実装チームの期待値の守りの穴を塞いだ版である（backlog 171 のうち守りの部分）。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>見つかった穴</th>
+<th>直し</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw xl">実装者が <code>tests/unit/internal/conftest.py</code> を書けて、そこから全部のテストに skip を付けると、<code class="nw">pytest</code> は終了コード 0 で通った</div></td>
+<td><div class="cw xl">実装者は <code class="nw">conftest.py</code>・<code class="nw">pytest.ini</code>・<code class="nw">pytest.toml</code>・<code class="nw">tox.ini</code>・<code class="nw">setup.cfg</code>・<code class="nw">pyproject.toml</code> を、test-writer は <code class="nw">conftest.py</code> 以外の設定のファイルを書けない（<code class="nw">.claude/hooks/policy.json</code> の <code class="nw">test_config</code>）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">契約のテスト（<code class="nw">tests/unit/</code> の internal 以外と <code class="nw">tests/steps/</code>）が飛ばされても、検査は通った</div></td>
+<td><div class="cw xl"><code class="nw">spec_check.py --build</code> に U4 を足した。<code class="nw">tools/contract_tests.py</code> が契約のテストだけを走らせ、skip・xfail・xpass・除外・収集の失敗・失敗が 1 件でもあればエラーにする。<code class="nw">tests/unit/internal/</code> は読まない</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">確定の印 <code class="nw">.claude/state/tests-locked</code> は Git に入らない 1 個のファイルで、Actions の新しい checkout には無く、手元では次の feature の新しいテストまで止めた</div></td>
+<td><div class="cw xl"><code class="nw">tools/test_lock.py</code> が feature ごとの一覧（<code>docs/00-project/test-locks/{feature}.json</code>。ファイルと sha256・凍結の版）を書く。載ったファイルは test-writer が書けず、載っていない新しいテストは書ける。<code class="nw">spec_check.py --build</code> の U5 がファイルとの一致を、U6 が一覧に無いテストを見る（一覧が 1 つでもある案件ではエラー、無い案件では警告）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">test-writer がひな形の <code class="nw">tests/conftest.py</code> を 2 行書き換えるだけで、確定したテストが全部空振りになった。次の feature で新しく置いた <code class="nw">conftest.py</code>・テストのファイルからも同じことができた</div></td>
+<td><div class="cw xl">契約のテストに効く <code class="nw">conftest.py</code>・<code class="nw">__init__.py</code>（上の階層の分も）を一覧に入れた。上の階層の分は担当が書けず、確定したテストに効くものは後から足せない（hooks が止め、道具も確定しない。U5 がエラー）。契約のテストは feature の一覧ごとに別のプロセスで走らせる</div></td>
+</tr>
+<tr>
+<td><div class="cw xl"><code class="nw">src/</code> のモジュールが import のときに pytest の走り方を書き換えると、落ちるテストが通った。シナリオの一部だけを集めないこともできた</div></td>
+<td><div class="cw xl"><code class="nw">contract_plugin.py</code> が、走り方の主な関数の差し替えと、モジュールにあるのに集められていないテストの関数を見る（U4）。作業の木の pyc は読まない</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">確定の一覧を消した PR は、CI が U6 の警告だけで通った。テストと一覧の指紋を両方書き換えた PR は、何も出ずに通った</div></td>
+<td><div class="cw xl">案件の CI が <code>tools/test_lock.py check --base</code> で、main の一覧から、消えた・指紋が変わった分が無いかを見る</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">確定したテストが <code class="nw">tests/data/</code>・<code class="nw">tests/helpers.py</code>・<code class="nw">tests/golden/</code> から期待値を読むと、後から書き換えられた</div></td>
+<td><div class="cw xl">確定の時点で <code class="nw">tests/</code> の下にあったファイルの全部に指紋を取る。新しいファイルは今までどおり足せる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>画面を通す結合</td>
+<td><div class="cw xl">0.7.9 で案件の CI が <code class="nw">@e2e</code> を飛ばすようになったので、CI（<code class="nw">CI_SKIP_E2E</code>）では <code class="nw">tests/steps/</code> の <code class="nw">@e2e</code> の skip を U4 に数えない（e2e の印があり、<code class="nw">tests/conftest.py</code> の理由で飛んだものだけ）。手元の検査では通ることが要る</div></td>
+</tr>
+<tr>
+<td>後から置くモジュール</td>
+<td><div class="cw xl">テストの名前でない <code class="nw">.py</code> は <code class="nw">conftest.py</code> と同じに扱い、確定したテストがあるディレクトリとその上には足せない（<code class="nw">tests/unit/helpers.py</code> を置くと、確定したテストの <code class="nw">from helpers import …</code> が横取りされた）。確定した補助のモジュールと同じ名前のパッケージも足せない</div></td>
+</tr>
+<tr>
+<td>除外の見つけ方</td>
+<td><div class="cw xl">junitxml には除外や集めた後に外した分が出ないため、pytest の plugin（<code class="nw">tools/contract_plugin.py</code>）で集めた時点から追い、ファイルに書いてあるテストの関数が集められていないかも見る</div></td>
+</tr>
+<tr>
+<td>一覧の置き場</td>
+<td><div class="cw xl"><code class="nw">docs/00-project/runs/</code> は案件リードが記録の枝にだけ送るので、その外に置く。作業の枝にテストと一緒に入る</div></td>
+</tr>
+<tr>
+<td>確定と解除</td>
+<td><div class="cw xl">統括だけが打つ（担当の Subagent は hooks が止める）。解除は、確定した版より後の凍結の版で <code class="nw">specs/</code> が変わったときだけできる。それ以外で期待値を直すのは人で、一覧を消してから直す</div></td>
+</tr>
+<tr>
+<td>指紋を取らないもの</td>
+<td><div class="cw xl"><code class="nw">tests/unit/internal/</code>（実装者の細部のテスト）・<code class="nw">tests/tools/</code>（汎用版の道具のテスト。test-writer は書けない）・隠しファイル・Git が無視する実行の出力</div></td>
+</tr>
+<tr>
+<td>PR の CI を通る書き換え</td>
+<td><div class="cw xl">仕様の改訂で解いて確定し直した一覧（凍結の版が新しくなり <code class="nw">specs/</code> に差がある）と、汎用版の同期が直した <code class="nw">tests/conftest.py</code>。人が期待値を直した PR は赤になるので、人が差分を確かめてマージする（案件リードは赤の PR をマージしない）</div></td>
+</tr>
+<tr>
+<td>一覧を書く所</td>
+<td><div class="cw xl">一覧のファイルは道具だけが書く（担当・ループの統括・案件リードは直接書けない）</div></td>
+</tr>
+<tr>
+<td>Stop の検査</td>
+<td><div class="cw xl">実装のループでは、確定していない契約のテストがあると終わらせない。時間切れも「通った」にしない。時間の上限を 600 秒から 900 秒にした</div></td>
+</tr>
+<tr>
+<td>速さ</td>
+<td><div class="cw xl"><code class="nw">spec_check.py --build</code> は契約のテストを走らせる分だけ時間がかかる。案件の CI では <code class="nw">pytest -q</code> と合わせて 2 回走る</div></td>
+</tr>
+<tr>
+<td>既存の案件</td>
+<td><div class="cw xl">同期の後、今ある契約のテストは一覧に無い。期待値が決まっているものは <code>uv run python tools/test_lock.py lock --feature &lt;名前&gt;</code> で確定する（同期の案内に出る。U6 の警告）。前の印 <code class="nw">.claude/state/tests-locked</code> は使わない（残っていても効かない）。<code class="nw">tests/conftest.py</code> は最初に確定した feature の一覧に入る（同期が汎用版の分を直したときは指紋も直す）</div></td>
+</tr>
+<tr>
+<td>配るテストの直し（#72）</td>
+<td><div class="cw xl">配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</div></td>
+</tr>
+<tr>
+<td>残る穴</td>
+<td><div class="cw xl">同じプロセスで動くコードによる書き換えは全部は拾えない、依存を足すコマンドを hooks が止めていない、など（<a href="./backlog.html">後でやること</a> の 176〜182）</div></td>
 </tr>
 </tbody>
 </table>

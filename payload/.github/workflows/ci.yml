@@ -65,3 +65,9 @@ jobs:
           uv run pytest -q -rs --durations=0 --durations-min=1 --ignore=tests/tools || [ $? -eq 5 ]   # 5 は案件のテストが無いとき
       - name: 単体テストと単体テスト仕様の対応
         run: uv run python tools/spec_check.py --build
+      - name: 確定したテストの一覧と指紋が変わっていないこと
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
+          uv run python tools/test_lock.py check --base FETCH_HEAD

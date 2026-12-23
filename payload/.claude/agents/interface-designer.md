@@ -29,6 +29,7 @@ color: green
 - 方式の共通のエラー（版が合わない・混み合い・権限が無い・2 重の受付など）も、返しうる操作の `x-error-codes` に並べる（画面の扱いの抜けを UI4 が見る）
 - 共通の候補（`docs/02-design/common-candidates.yaml`。`tools/common_scan.py scan` が作る）の API の行と点検表の API の行に、採否（`decision`）と行き先か理由を書く。共通にする形は `components` に置いて引く
 - 外部 IF の名前は業務で使う用語の複合名詞（倉庫出荷指示・入金明細取込）。「倉庫への出荷の指示」のような「〜の〜」の言い換えにしない（オーナー指摘 102、spec_check の T4）。送受信の状態は「受け取った」「送り中」でなく受信済・送信中、処理の呼び名は業務の漢語（130、T4.状態・T4.文）
+- YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/interface-designer.yaml` に、id `C-IF-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-IF-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

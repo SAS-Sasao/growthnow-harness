@@ -335,7 +335,7 @@ tenant: false                        # テナントの表か（true なら tenan
 attributes:
   - {name: 受注番号, column: order_no, type: string(20), pk: true}
   - {name: 得意先, column: customer_code, type: string(10), required: true, fk: EN-002.customer_code}
-  - {name: 金額, column: amount, type: decimal(12,0), required: true}
+  - {name: 金額, column: amount, type: "decimal(12,0)", required: true}
   - {name: 状態, column: status, type: "enum(登録,確定,保留)", required: true}
   - {name: 登録日時, column: created_at, type: timestamp, required: true}
 states:                              # 状態の遷移（単体テスト仕様の網羅の出どころ）
@@ -500,7 +500,7 @@ list:                                # 一覧（出力の項目）
   sortable: [受注日, 医療機関]         # 列の見出しで並べ替えてよい列。API の sort の enum と同じ（UI3）
   next: SC-17                        # 一覧の行を選んで移る先
 fields:
-  - {name: 金額, io: 表示, maps_to: 受注ヘッダ.金額, type: decimal(12,0)}
+  - {name: 金額, io: 表示, maps_to: 受注ヘッダ.金額, type: "decimal(12,0)"}
 ```
 
 検査（D17。どれも警告。共通の画面の点検表 `templates/checklists/common-screens.yaml` の CS-02 の `search` が基準）: 検索の画面に検索条件が無い・
@@ -680,8 +680,8 @@ patterns:
   - {id: P2, name: マスタに無い商品, aspect: 入力の誤り, error: NO_MASTER, precondition: 架空の商品「ZZZ」はマスタに無い,
      steps: [商品 ZZZ で登録する], input: [商品 ZZZ], expected: [メッセージ「マスタに無いコードです」, 受注は 0 件のまま]}
   - {id: P3, name: 二度押し, aspect: 二重登録, steps: [登録を 2 回押す], input: [数量 1], expected: [受注は 1 件だけできる]}
-  - {id: P4, name: 与信の残りと同額, aspect: 境界値, pending: INQ-143, precondition: 架空の医療機関「テスト病院 A」の与信の残り 300,000 円,
-     steps: [300,000 円の受注を登録する], input: [受注の金額 300000], expected: [受注は確定（INQ-143 の回答待ち。推す案は税抜で比べる）]}
+  - {id: P4, name: 与信の残りと同額, aspect: 境界値, pending: INQ-143, precondition: "架空の医療機関「テスト病院 A」の与信の残り 300,000 円",
+     steps: ["300,000 円の受注を登録する"], input: [受注の金額 300000], expected: [受注は確定（INQ-143 の回答待ち。推す案は税抜で比べる）]}
 # シナリオに足した欄: apis・batches（通す API・バッチの ID）・pending（シナリオに書くと全部のパターンが回答待ち）
 # specs/unit のケース（足した欄: aspect・error）
   - {id: UT-021, target: {module: MD-02, function: register}, fn: [FN-001], aspect: 排他の衝突,

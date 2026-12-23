@@ -231,27 +231,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <p>汎用版（growthnow-harness）の変更の記録である。新しい版を上に書く。案件のリポジトリへは <code class="cc nw">/sync-projects</code> で配る。0.2.1〜0.2.4 は、改版履歴を始めた 2026-12-20 に後から振った番号である（その時点の harness.yaml は 0.2.0 のままだった）。</p>
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
-<p>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
-- 原本の YAML で、流れの書き方（<code class="nw">{…}</code>・<code class="nw">[…]</code>）の引用符の無い値がカンマで切れる誤りを <code class="nw">spec_check</code> の Y5（エラー。フェーズゲートでも止まる）にした。<code class="nw">{text: 1,000 件を超えました}</code> は「1」、<code class="nw">{type: decimal(12,0)}</code> は「decimal(12」と読まれ、今までは通っていた。<code class="nw">project.yaml</code>・<code class="nw">docs/</code>・<code class="nw">specs/</code> の YAML を見て、行・切れた後の値・一重引用符で包んだ形を出す。数だけの並び（<code class="nw">[0.01,999.99]</code>）は拾わない
-- Y5 を機械で直す道具 <code class="nw">tools/quote_cuts.py</code> を足した。指定が無ければ差分を出すだけで、<code class="nw">--write</code> で書き換える。包む所のほかの読み方が変わらないことを確かめてから書き、コメント・引用符の付いた値・アンカーが混じる所は「手で直す」と知らせる。案件を運営する人は、同期のあと <code class="nw">spec_check</code> が Y5 で落ちたら <code>uv run python tools/quote_cuts.py</code> で差分を確かめ、<code class="nw">--write</code> で直す
-- YAML の形の見本（<code class="nw">design-docs</code> の <code class="nw">schemas.md</code> の <code class="nw">decimal(12,0)</code>・<code class="nw">300,000 円</code>、<code class="nw">req-docs</code> の <code class="nw">schemas.md</code> の <code class="nw">:</code> で読めなかった 1 行）を直し、そこから作る空の原本の雛形（<code class="nw">templates/blank/</code>）を作り直した。原本を書く担当と決まりに、引用符で包むことを 1 行足した
-=======
-- 配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</p>
-<blockquote>
-<blockquote>
-<blockquote>
-<blockquote>
-<blockquote>
-<blockquote>
-<blockquote>
-<p>origin/main</p>
-</blockquote>
-</blockquote>
-</blockquote>
-</blockquote>
-</blockquote>
-</blockquote>
-</blockquote>
+<ul>
+<li>原本の YAML で、流れの書き方（<code class="nw">{…}</code>・<code class="nw">[…]</code>）の引用符の無い値がカンマで切れる誤りを <code class="nw">spec_check</code> の Y5（エラー。フェーズゲートでも止まる）にした。<code class="nw">{text: 1,000 件を超えました}</code> は「1」、<code class="nw">{type: decimal(12,0)}</code> は「decimal(12」と読まれ、今までは通っていた。<code class="nw">project.yaml</code>・<code class="nw">docs/</code>・<code class="nw">specs/</code> の YAML を見て、行・切れた後の値・一重引用符で包んだ形を出す。数だけの並び（<code class="nw">[0.01,999.99]</code>）は拾わない</li>
+<li>Y5 を機械で直す道具 <code class="nw">tools/quote_cuts.py</code> を足した。指定が無ければ差分を出すだけで、<code class="nw">--write</code> で書き換える。包む所のほかの読み方が変わらないことを確かめてから書き、コメント・引用符の付いた値・アンカーが混じる所は「手で直す」と知らせる。案件を運営する人は、同期のあと <code class="nw">spec_check</code> が Y5 で落ちたら <code>uv run python tools/quote_cuts.py</code> で差分を確かめ、<code class="nw">--write</code> で直す</li>
+<li>YAML の形の見本（<code class="nw">design-docs</code> の <code class="nw">schemas.md</code> の <code class="nw">decimal(12,0)</code>・<code class="nw">300,000 円</code>、<code class="nw">req-docs</code> の <code class="nw">schemas.md</code> の <code class="nw">:</code> で読めなかった 1 行）を直し、そこから作る空の原本の雛形（<code class="nw">templates/blank/</code>）を作り直した。原本を書く担当と決まりに、引用符で包むことを 1 行足した</li>
+<li>配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</li>
+</ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
 <table class="n1 n2 n3">

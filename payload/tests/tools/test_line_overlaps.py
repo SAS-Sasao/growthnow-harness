@@ -104,6 +104,7 @@ def test_業務フローの生成器は端の違う線を重ねない(steps, mon
     for s in flow_slides(steps):
         assert [x for x in rs.line_overlaps(s) if x["fatal"]] == []
     monkeypatch.setattr(rs, "separate_lines", lambda routes, boxes: routes)     # ずらさなければ重なる例である
+    monkeypatch.setattr(rs, "detour_lines", lambda routes, boxes, frame, labels=(): routes)   # 箱を避けて引き直すと重ならなくなることがある
     assert any(x["fatal"] for s in flow_slides(steps) for x in rs.line_overlaps(s))
 
 

@@ -24,6 +24,7 @@ import argparse
 import datetime
 import fnmatch
 import hashlib
+import heapq
 import json
 import math
 import os
@@ -2262,6 +2263,184 @@ def separate_lines(routes, boxes):
     return routes
 
 
+# ---------------------------------------------------------------- 箱を横切る線を、箱の間の通り道で引き直す
+DETOUR_MARGIN = Pt(1)       # 引き直す線は、箱の外形からこれより離す
+DETOUR_BEND = 15.0          # 道を選ぶときの重み（長さ 1pt を 1 とする）: 曲がり 1 つ
+DETOUR_CROSS = 25.0         # 　ほかの線と交わる 1 か所
+DETOUR_OVERLAP = 2000.0     # 　端の違う線と重なって走る 1 か所
+DETOUR_SIDE = 10.0          # 　出る辺・入る辺を元と変える
+DETOUR_MIXED = 300.0        # 　ほかの線が逆向きに使う辺（入る線のある辺から出る・出る線のある辺へ入る）
+_OUT = {"top": (0, -1), "bottom": (0, 1), "left": (-1, 0), "right": (1, 0)}
+
+
+def _corridors(spans, lo, hi) -> list:
+    """lo〜hi のうち、spans（箱のある区間）の無い所ごとに、1/4・1/2・3/4 の位置。"""
+    free, cur = [], lo
+    for a, b in sorted(spans):
+        if a > cur:
+            free.append((cur, min(a, hi)))
+        cur = max(cur, b)
+    if hi > cur:
+        free.append((cur, hi))
+    return [int(a + (b - a) * f) for a, b in free if b - a > 2 * DETOUR_MARGIN for f in (0.25, 0.5, 0.75)]
+
+
+def _find_path(route, others, boxes, frame, used, rects, labels=()):
+    """route の両端の箱を結ぶ、rects（id → 通れない矩形）を通らない一番よい道。frame: (左, 上, 右, 下, レーンの境の y)。
+    used: (出る辺の使用, 入る辺の使用)。返す: (点の列, 出る辺, 入る辺)。道が無ければ None。"""
+    a, b = boxes[route["from"]], boxes[route["to"]]
+    left, top, right, bottom, borders = frame
+    near, pt_ = Pt(OVERLAP_NEAR_PT), Pt(1)
+    starts = {s: _site_d(a, s) for s in _OUT}
+    goals = {s: _site_d(b, s) for s in _OUT}
+    xs = set(_corridors([(c["x"], c["x"] + c["w"]) for c in boxes.values()], left, right))
+    ys = set(_corridors([(c["y"], c["y"] + c["h"]) for c in boxes.values()], top, bottom))
+    xs = sorted(xs | {p[0] for p in (*starts.values(), *goals.values())})
+    ys = sorted(ys | {p[1] for p in (*starts.values(), *goals.values())})
+    ix = {v: i for i, v in enumerate(xs)}
+    iy = {v: i for i, v in enumerate(ys)}
+    osegs = [(o, seg) for o in others for seg in zip(o["pts"], o["pts"][1:])]
+
+    def on_port(u, v, port, side):
+        """線分 u-v が、port から辺の外へ出る向きの直線の上にあるか（自分の箱の端の線分）。"""
+        dx, dy = _OUT[side]
+        return all((abs(q[0] - port[0]) < 1 and (q[1] - port[1]) * dy >= 0) if dx == 0
+                   else (abs(q[1] - port[1]) < 1 and (q[0] - port[0]) * dx >= 0) for q in (u, v))
+
+    memo: dict = {}
+
+    def seg_cost(u, v):
+        """線分の重み（箱を除く）。"""
+        k = (u, v) if u < v else (v, u)
+        if k not in memo:
+            c = _length(u, v) / pt_
+            if abs(u[1] - v[1]) < 1 and any(abs(u[1] - by) < Pt(1.5) for by in borders):
+                c += _length(u, v) / pt_   # レーンの境の線・図の外枠に重ねて走らない
+            for o, (p_, q_) in osegs:
+                same = o["from"] == route["from"] or o["to"] == route["to"]
+                sp = _shared_span((u, v), (p_, q_), near)
+                if sp and sp[2] - sp[1] > 100:
+                    if not same:
+                        c += DETOUR_OVERLAP
+                elif not same and _segs_cross((u, v), (p_, q_)):
+                    c += DETOUR_CROSS
+                elif not same and (s2 := _shared_span((u, v), (p_, q_), Pt(4))):
+                    c += 0.5 * (s2[2] - s2[1]) / pt_
+            c += DETOUR_CROSS * sum(_cross((u, v), r) for r in labels)
+            memo[k] = c
+        return memo[k]
+
+    def side_cost(side, orig, mine, theirs, box):
+        return (0 if side == orig else DETOUR_SIDE) + (DETOUR_MIXED if (box, side) in theirs else 0) + (0 if (box, side) not in mine or side == orig else DETOUR_SIDE)
+
+    outs, ins = used
+    heap, best, seq = [], {}, 0
+    for fs, p_ in starts.items():
+        st = (ix[p_[0]], iy[p_[1]], _OUT[fs], fs)
+        cost = side_cost(fs, route["from_side"], outs, ins, route["from"])
+        best[st] = (cost, None)
+        seq += 1
+        heapq.heappush(heap, (cost, seq, st))
+    goal_at = {(ix[q[0]], iy[q[1]]): ts for ts, q in goals.items()}
+    done = None
+    while heap:
+        cost, _, st = heapq.heappop(heap)
+        if st == "goal":
+            break
+        if cost > best[st][0]:
+            continue
+        i, j, d, fs = st
+        u = (xs[i], ys[j])
+        ts = goal_at.get((i, j))
+        if ts and d == (-_OUT[ts][0], -_OUT[ts][1]):
+            total = cost + side_cost(ts, route["to_side"], ins, outs, route["to"])
+            if done is None or total < done[0]:
+                done = (total, st, ts)
+                seq += 1
+                heapq.heappush(heap, (total, seq, "goal"))
+        at_start = best[st][1] is None
+        for nd in _OUT.values():
+            if nd == (-d[0], -d[1]) or (at_start and nd != d):
+                continue
+            ni, nj = i + nd[0], j + nd[1]
+            if not (0 <= ni < len(xs) and 0 <= nj < len(ys)):
+                continue
+            v = (xs[ni], ys[nj])
+            blocked = False
+            for bid, r in rects.items():
+                if _cross((u, v), r):
+                    if (bid == route["from"] and on_port(u, v, starts[fs], fs)) or (
+                            bid == route["to"] and any(on_port(u, v, q, s_) for s_, q in goals.items())):
+                        continue
+                    blocked = True
+                    break
+            if blocked:
+                continue
+            c = cost + seg_cost(u, v) + (DETOUR_BEND if nd != d else 0)
+            nst = (ni, nj, nd, fs)
+            if nst not in best or c < best[nst][0]:
+                best[nst] = (c, st)
+                seq += 1
+                heapq.heappush(heap, (c, seq, nst))
+    if done is None:
+        return None
+    _, st, ts = done
+    fs, pts = st[3], []
+    while st is not None:
+        pts.append((xs[st[0]], ys[st[1]]))
+        st = best[st][1]
+    return _collapse(pts[::-1]), fs, ts
+
+
+def detour_lines(routes, boxes, frame, labels=()):
+    """箱の文字の所を横切る道（_through）を、箱と箱の間の通り道（列の間・段の間）を通る道に引き直す。
+    出る辺・入る辺も変えてよい。横切らない道は動かさない。まず箱の外形を避け、道が無ければ文字の所だけを避ける。
+    labels: [((出る箱, 入る箱), 矩形)] 条件の札の置く予定の所（引き直さない線の札は、なるべく横切らない）。
+    返す: 道の一覧（引き直した道は "detoured"）。"""
+    routes = [dict(r) for r in routes]
+    bad = [i for i, r in enumerate(routes) if _through(r, boxes)]
+    pending = set(bad)
+    wide = {k: (b["x"] - DETOUR_MARGIN, b["y"] - DETOUR_MARGIN, b["x"] + b["w"] + DETOUR_MARGIN, b["y"] + b["h"] + DETOUR_MARGIN) for k, b in boxes.items()}
+    narrow = {k: _box_rect_d(b) for k, b in boxes.items()}
+    for i in bad:
+        r = routes[i]
+        others = [o for j, o in enumerate(routes) if j != i and j not in pending]
+        rest = [o for j, o in enumerate(routes) if j != i]
+        used = ({(o["from"], o["from_side"]) for o in rest}, {(o["to"], o["to_side"]) for o in rest})
+        kept = {(o["from"], o["to"]) for o in others}
+        for rects in (wide, narrow):
+            got = _find_path(r, others, boxes, frame, used, rects, [rc for k, rc in labels if k in kept and k != (r["from"], r["to"])])
+            if got and not _through(dict(r, pts=got[0]), boxes):
+                r.update(pts=got[0], from_side=got[1], to_side=got[2], detoured=True)
+                break
+        pending.discard(i)
+    return routes
+
+
+def _label_spots(pts, lw, h):
+    """道に沿った、条件の札の置き場所の候補（出口の側の線分から）。横の線分は上と下、縦の線分は右と左で、
+    始まりの側・中ほど・終わりの側を先に、その後で線分に沿って細かく、最後に線へ寄せて（札の余白が線にかかる所まで）。"""
+    step = Inches(0.12)
+    first, fine, tight = [], [], []
+    for a, b in zip(pts, pts[1:]):
+        across = abs(a[1] - b[1]) < 1
+        k, size = (0, lw) if across else (1, h)
+        lo, hi = sorted((a[k], b[k]))
+        g = Inches(0.03)
+        start, end = (lo + g, hi - size - g) if b[k] > a[k] else (hi - size - g, lo + g)
+
+        def both(v, gap):
+            if across:
+                return [(v, a[1] - h - gap), (v, a[1] + gap)]
+            return [(a[0] + gap, v), (a[0] - lw - gap, v)]
+        for v in (start, (lo + hi) // 2 - size // 2, end):
+            first += both(v, g)
+        for v in range(int(lo - size // 2), int(hi - size // 2), int(step)):
+            fine += both(v, g)
+            tight += both(v, -Inches(0.02))
+    return first + fine + tight
+
+
 def flow_sides(nodes, edges, keys):
     """線の出る辺・入る辺を決める。返す: [(線, 出る辺, 入る辺, 同じ辺から 2 本目か)]。
     前へは右 → 左。同じレーンで間に箱がある・右が使用済みなら上（上が使われていれば下）を回る。差し戻しは下 → 下。
@@ -2539,10 +2718,22 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
     lines_ = [it for it in items if it["type"] == "edge" and it["from"] in nodeit and it["to"] in nodeit]
     routes = [{"from": it["from"], "to": it["to"], "from_side": it["from_side"], "to_side": it["to_side"],
                "pts": _collapse(route_points(nodeit[it["from"]], nodeit[it["to"]], it["from_side"], it["to_side"], it["via"]))} for it in lines_]
-    if not probe:   # 高さを見積もるだけの呼び出しではずらさない（ずらしても高さは変わらない）
-        routes = separate_lines(routes, nodeit)
+    if not probe:   # 高さを見積もるだけの呼び出しでは引き直さない（引き直しても高さは変わらない）
+        frame = (x + lane_w, y, x + w, cur, lys + [cur])
+        spots_ = [(lb["_own"], (lb["x"], lb["y"], lb["x"] + lb["w"], lb["y"] + lb["h"])) for lb in items if lb.get("name") == "条件" and "_own" in lb]
+        routes = separate_lines(detour_lines(routes, nodeit, frame, spots_), nodeit)
     for it, r in zip(lines_, routes):
-        if r.get("moved"):
+        if r.get("detoured"):
+            it.update(from_side=r["from_side"], to_side=r["to_side"], via=None)
+        for lb in items:   # 条件の札の置き場所に、道に沿った所を足す（引き直した線はそこを先に試す）
+            if lb.get("name") == "条件" and lb.get("_own") == (r["from"], r["to"]):
+                spots = _label_spots(r["pts"], lb["w"], lb["h"])
+                if r.get("detoured"):
+                    lb["x"], lb["y"] = spots[0]
+                    lb["_alts"] = spots + lb["_alts"]
+                else:
+                    lb["_alts"] = lb["_alts"] + spots
+        if r.get("moved") or r.get("detoured"):
             it["pts"] = r["pts"]
     placed_segs = [((r["from"], r["to"]), g) for r in routes for g in zip(r["pts"], r["pts"][1:])]
     # 札の置き直し: 線（全部引いた後）・箱の文字の所・先に置いた札に重ならない最初の所

@@ -14,7 +14,7 @@ disable-model-invocation: true
 | `_incoming/`（直下） | 手で直した文書 | `tools/doc_import.py` | 下の 1〜4 |
 | `_incoming/minutes/` | 議事録（.md・.txt・.docx・.pdf） | `tools/intake.py` | 下の「議事録と問合せの回答」 |
 | `_incoming/inquiries/` | 客先が回答を書いて返した問合せ一覧の Excel | `tools/intake.py` | 同上 |
-| `_incoming/wbs/` | 状況・日付・実績・担当者を直し、行を足し引きした WBS の Excel（DOC-P02。1 つだけ） | `uv run python tools/wbs_sync.py` → `--apply`（衝突は `--choose`・`--prefer`） | 案を見せ、衝突（Excel と原本の両方が直した欄）は人に選ばせる。Excel で消した行は `--apply` では消さない。案の「消した行」を人に見せ、消すと確かめたときだけ `--apply --apply-deletes`（実績のある行は消えない）。`--apply` の後は `tools/wbs_plan.py deps` で作業の前後関係を確かめ、`tools/render.py` で作り直す |
+| `_incoming/wbs/` | 状況・日付・実績・担当者を直し、行を足し引きした WBS の Excel（DOC-P02。1 つだけ） | `uv run python tools/wbs_sync.py` → `--apply`（衝突は `--choose`・`--prefer`） | 案を見せ、衝突（Excel と原本の両方が直した欄）は人に選ばせる。Excel で消した行は `--apply` では消さない。案の「消した行」を人に見せ、消すと確かめたときだけ `--apply --apply-deletes`（実績のある行は消えない）。「確かめの値が無い」で止まったら人に伝える（`--accept-unverified-base` は、前の版で作った Excel だと人が確かめたときだけ）。`--apply` の後は `tools/wbs_plan.py deps` で作業の前後関係を確かめ、`tools/render.py` で作り直す |
 | `_incoming/review/` | 客先のレビュー指摘表（成果物ごとの台帳。共有の場から落とした xlsx） | `uv run python tools/review_sheet.py check` → `import` → `import --apply` | 手順は `references/review-sheet.md` |
 
 取り込んだものは `_incoming/done/{日時}/`（議事録・問合せの回答・WBS・レビュー指摘表は `done/{日時}/{種類}/`。日時は `%Y%m%d-%H%M%S`）に、案と一緒に移る（誰が何を入れたかの記録）。案は `out/doc-import/`・`out/intake/`・`out/intake/review/` に出る。

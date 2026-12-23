@@ -158,7 +158,7 @@ uv run python tools/visual_check.py --changed-from main   # main から変わっ
 <details class="note" markdown="1">
 <summary>補足: PR の CI が見る範囲</summary>
 
-PR の CI（workflow `visual-check`）は、変わった `deliverables/` の文書だけを見る。見る側の道具（`visual_check`・文の改行・レイアウト・`render`・図）・`templates/`・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から `visual-check` を手で起動する。上限は 60 分。最後まで回らなかったときは、PR の書き込みの先頭に「打ち切り」と出る。
+PR の CI（workflow `visual-check`）は、変わった `deliverables/` の文書だけを見る。見る側の道具（`visual_check`・文の改行・レイアウト・`render`・図）・`templates/`・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から `visual-check` を手で起動する。形式の組（xlsx・pptx と docx・html）ごとの job に分け、件数の多い xlsx はさらに 3 つに分けて同時に回し、結果は `visual-check` の job が 1 つにまとめて PR に書く。上限は組ごとに 60 分。最後まで回らなかった組は、書き込みのその組の所に「打ち切り」と出る。
 
 </details>
 
@@ -493,7 +493,7 @@ uv run python tools/intake.py --apply --plan out/intake/plan.json   # 人が確�
 
 - Mac の手元で Office を使った画像化（`tools/office_export.py` は Windows の Office を WSL から動かす形だけ。Mac では LibreOffice で描く）
 - 本物の Word・Excel の画像化は、試しの Word 1 つ・Excel 1 つでだけ確かめた
-- workflow `visual-check` の変わった文書だけの絞り込みと「打ち切り」の書き込みを GitHub の上で動かすこと（全部を見る形は試しの案件の PR で動いた。2026-12-21）
+- workflow `visual-check` の形式の組ごとの job と「打ち切り」の書き込みを GitHub の上で動かすこと（分ける前の 1 本の形は試しの案件の PR で動いた）
 - 技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、配る形（汎用版から案件へ写す）に当てはめてよいか
 - 文書の様式（`docs/documents.yaml`）と IPA などの原典との照合
 - 状態遷移の判断のひし形・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない

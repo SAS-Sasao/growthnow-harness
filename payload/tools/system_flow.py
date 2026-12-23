@@ -570,12 +570,30 @@ def _head_h(heads: list) -> float:
     return max([HEAD_H] + [(len(_wrap(role, w - 6)) + (len(_wrap(sub, w - 6)) if sub else 0)) * LH + 8 for _, w, role, sub in heads])
 
 
+def _spread(want: dict[str, float], gap: float, right: float) -> dict[str, float]:
+    """続きの丸の中心を、置きたい位置の順に gap 以上離して図の中に並べる。"""
+    out: dict[str, float] = {}
+    keys = sorted(want, key=lambda k: (want[k], k))
+    x = -gap
+    for k in keys:
+        x = max(want[k], x + gap, 10.0)
+        out[k] = x
+    limit = right - 10.0
+    for k in reversed(keys):   # 右へはみ出す分は左へ詰める
+        out[k] = min(out[k], limit)
+        limit = out[k] - gap
+    return out
+
+
 def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, bottom: float, p: int, n: int) -> dict:
     head_h, title_h = _head_h(heads), _title_h(m["title"], right)
     dy = head_h - HEAD_H + title_h - TITLE_H
     if dy:
         for s in shapes.values():
             s["y"] += dy
+        for x in lines:
+            if "bus" in x:
+                x["bus"] += dy
         bottom += dy
     _route(shapes, lines, 0.0, right, title_h + head_h + 2, bottom)
     labels = _labels(shapes, lines)
@@ -593,13 +611,15 @@ def _line(a, b, fs, ts, kind, when="", mail=False) -> dict:
 
 
 # 全体の図の幅（システムの列は画面 → 機能 → データを横に並べて 1 業務 1 段にする）
-O_BAND, O_HUMAN, O_SCREEN, O_FUNC, O_DATA, O_EXT, O_GAP, O_PAD = 70.0, 94.0, 88.0, 116.0, 76.0, 80.0, 12.0, 4.0
+O_BAND, O_HUMAN, O_SCREEN, O_FUNC, O_DATA, O_EXT, O_GAP, O_PAD = 76.0, 94.0, 88.0, 116.0, 76.0, 80.0, 12.0, 4.0
 O_ROW_GAP = 14.0
+O_BUS = 14.0                   # 段の下の、担当の線をまとめて通す道の高さ
+O_IN = 6.0                     # システムの列の左の、まとめた線が画面へ上る道の幅
 
 
 def _o_width(m: dict, keys: list[str]) -> float:
     sysw = 2 * O_PAD + O_SCREEN + O_GAP + O_FUNC + O_GAP + O_DATA
-    return O_BAND + sum(sysw if k == SYS else (O_EXT if m["lanes"][k]["type"] == "external" else O_HUMAN) + 2 * O_PAD for k in keys)
+    return O_BAND + sum(sysw + O_IN if k == SYS else (O_EXT if m["lanes"][k]["type"] == "external" else O_HUMAN) + 2 * O_PAD for k in keys)
 
 
 def _o_group(m: dict, avail: float) -> dict:
@@ -645,7 +665,7 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
     mine = [n for n in m["nodes"] if n["bp"] == bp]
     sysn = {k: _uniq(x for n in mine for x in n[k]) for k in ("screen", "func", "data")}
     if SYS in lx:
-        x0 = lx[SYS] + O_PAD
+        x0 = lx[SYS] + O_PAD + O_IN
         if sysn["screen"]:
             shapes[f"{bp}-screen"] = _box(f"{bp}-screen", "screen", x0, O_SCREEN, _short(sysn["screen"], 2), extra=9)
         if sysn["func"]:
@@ -669,7 +689,9 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
         shapes[n["key"]] = b
         target = f"{bp}-screen" if n["screen"] and f"{bp}-screen" in shapes else (f"{bp}-func" if uses else None)
         if target in shapes:
-            lines.append(_line(n["key"], target, "right", "left", "work", mail=n["mail"]))
+            # 右にほかの担当の箱がある担当は下から出す。右の辺から出すと、箱と箱が線でつながった順番の流れに見える
+            behind = any(o["lane"] != SYS and lx[o["lane"]] > lx[n["lane"]] for o in mine)
+            lines.append(_line(n["key"], target, "bottom" if behind else "right", "left", "work", mail=n["mail"]))
     for e in _uniq(x for n in mine for x in n["ext"]):
         if e not in lx:
             continue
@@ -679,11 +701,14 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
             shapes[key] = _box(key, "ext", lx[e] + lw[e] / 2 - O_EXT / 2, O_EXT, "データの受け渡し")
         if f"{bp}-func" in shapes:
             lines.append(_line(f"{bp}-func", key, "right", "left", "info"))
-    shapes[f"biz-{bp}"] = _box(f"biz-{bp}", "biz", 10.0, O_BAND - 18, name)
+    shapes[f"biz-{bp}"] = _box(f"biz-{bp}", "biz", 9.0, O_BAND - 13, name)
     h = max(s["h"] for s in shapes.values())
     for s in shapes.values():
         s["y"] = (h - s["h"]) / 2
-    return shapes, lines, h
+    bused = [x for x in lines if x["from_side"] == "bottom"]
+    for x in bused:   # 段の下の道を通して、行き先の左へ上る（行き先が違えば道の高さを変える）
+        x["bus"] = h + (6.0 if x["to"].endswith("-screen") else 11.0)
+    return shapes, lines, h + (O_BUS if bused else 0.0)
 
 
 def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
@@ -691,7 +716,7 @@ def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
     keys = _order(m["lanes"], {n["lane"] for n in m["nodes"]} | {SYS} | {e for n in m["nodes"] for e in n["ext"]})
     lx, lw, x = {}, {}, O_BAND
     for k in keys:
-        lw[k] = (2 * O_PAD + O_SCREEN + O_FUNC + O_DATA + 2 * O_GAP) if k == SYS else \
+        lw[k] = (2 * O_PAD + O_IN + O_SCREEN + O_FUNC + O_DATA + 2 * O_GAP) if k == SYS else \
             (O_EXT if m["lanes"][k]["type"] == "external" else O_HUMAN) + 2 * O_PAD
         lx[k] = x
         x += lw[k]
@@ -713,7 +738,7 @@ def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
             sh, ln, h = built[i]
             for k, s in sh.items():
                 shapes[k] = {**s, "y": s["y"] + y}
-            lines += [dict(x) for x in ln]
+            lines += [{**x, "bus": x["bus"] + y} if "bus" in x else dict(x) for x in ln]
             y += h + O_ROW_GAP
         bottom = y - O_ROW_GAP + (28 if any(page_of[a] == p and page_of[b] != p for a, b, _ in m["edges"]) else 10)
 
@@ -776,7 +801,7 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
     pages = [list(range(len(built)))] if max_h is None else paginate([h for _, h in built], max_h - top - 30)
     page_of = {n["key"]: p for p, pg in enumerate(pages) for i in pg for n in rowlist[i]}
     cross = [(a, b, w) for a, b, w in m["edges"] if page_of.get(a) != page_of.get(b)]
-    letters = {e: chr(ord("A") + i % 26) for i, e in enumerate(cross)}
+    letters = {b: chr(ord("A") + i % 26) for i, b in enumerate(_uniq(b for _, b, _ in cross))}   # 行き先が同じなら同じ字
     by = {n["key"]: n for n in m["nodes"]}
     out = []
     for p, pg in enumerate(pages):
@@ -795,8 +820,8 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
         if outgoing:
             bottom += 22
 
-        def conn(cid, s, cy, letter):
-            shapes[cid] = {"id": cid, "shape": "conn", "x": s["x"] + s["w"] / 2 - 8, "y": cy, "w": 16.0, "h": 16.0, "lines": [letter]}
+        outs: dict[str, list] = {}   # 字 → [(元の図形, 条件)]
+        ins: dict[str, str] = {}     # 字 → 行き先の図形
         for a, b, w in m["edges"]:
             pa, pb = page_of.get(a), page_of.get(b)
             if pa != p and pb != p:
@@ -812,13 +837,26 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
                 fs, ts = _sides(shapes[sa], shapes[sb], taken)
                 lines.append(_line(sa, sb, fs, ts, kind, w, nb["mail"]))
             elif pa == p and sa in shapes:
-                cid = f"{sa}-to-{letters[(a, b, w)]}"
-                conn(cid, shapes[sa], bottom - 20, letters[(a, b, w)])
-                lines.append(_line(sa, cid, "bottom", "top", "work", w))
+                outs.setdefault(letters[b], []).append((sa, w))
             elif pb == p and sb in shapes:
-                cid = f"{sb}-from-{letters[(a, b, w)]}"
-                conn(cid, shapes[sb], TITLE_H + HEAD_H + 6, letters[(a, b, w)])
-                lines.append(_line(cid, sb, "bottom", "top", "work"))
+                ins[letters[b]] = sb
+
+        def mid(sid):
+            return shapes[sid]["x"] + shapes[sid]["w"] / 2
+
+        wide = max([_label_w(w) for v in outs.values() for _, w in v if w], default=8.0)   # 丸の間に条件の札が入るだけ離す
+        for letter, x_ in _spread({k: mid(v[0][0]) for k, v in outs.items()}, wide + 16.0, right).items():
+            cid = f"to-{letter}"
+            shapes[cid] = {"id": cid, "shape": "conn", "x": x_ - 8, "y": bottom - 20, "w": 16.0, "h": 16.0, "lines": [letter]}
+            for sa, w in outs[letter]:
+                side = "bottom"
+                if shapes[sa]["shape"] == "decision" and abs(x_ - mid(sa)) > 8:
+                    side = "left" if x_ < mid(sa) else "right"
+                lines.append(_line(sa, cid, side, "top", "work", w))
+        for letter, x_ in _spread({k: mid(v) for k, v in ins.items()}, 24.0, right).items():
+            cid = f"from-{letter}"
+            shapes[cid] = {"id": cid, "shape": "conn", "x": x_ - 8, "y": TITLE_H + HEAD_H + 6, "w": 16.0, "h": 16.0, "lines": [letter]}
+            lines.append(_line(cid, ins[letter], "bottom", "top", "work"))
         out.append(_page(m, shapes, lines, _heads(m, keys, lx, lw), right, bottom, p, len(pages)))
     return out
 
@@ -846,6 +884,11 @@ def _route(shapes: dict, lines: list[dict], left: float, right: float, top: floa
     boxes = {k: {"x": int(s["x"] * u), "y": int(s["y"] * u), "w": int(s["w"] * u), "h": int(s["h"] * u),
                  "shape": "diamond" if s["shape"] == "decision" else "rect"} for k, s in shapes.items() if s["shape"] != "text"}
     routes = []
+    bused, lines = [x for x in lines if "bus" in x], [x for x in lines if "bus" not in x]
+    for ln in bused:
+        a, b = shapes[ln["from"]], shapes[ln["to"]]
+        xa, xb, yb = a["x"] + a["w"] / 2, b["x"] - 6.0, b["y"] + b["h"] / 2
+        ln["pts"] = [(xa, a["y"] + a["h"]), (xa, ln["bus"]), (xb, ln["bus"]), (xb, yb), (b["x"], yb)]
     for ln in lines:
         a, b = boxes[ln["from"]], boxes[ln["to"]]
         routes.append({"from": ln["from"], "to": ln["to"], "from_side": ln["from_side"], "to_side": ln["to_side"],
@@ -854,6 +897,11 @@ def _route(shapes: dict, lines: list[dict], left: float, right: float, top: floa
     drawn = S.separate_lines(S.detour_lines(routes, boxes, frame), boxes)
     for ln, r in zip(lines, drawn):
         ln.update(from_side=r["from_side"], to_side=r["to_side"], pts=[(px / u, py / u) for px, py in r["pts"]])
+
+
+def _label_w(text: str) -> float:
+    """条件の札の幅。テキストの枠の余白（左右で約 6pt）を引いてもゆとりを残す。"""
+    return sum(1.0 if ord(c) > 255 else 0.7 for c in text) * PT + 12
 
 
 def _labels(shapes: dict, lines: list[dict]) -> list[dict]:
@@ -871,11 +919,14 @@ def _labels(shapes: dict, lines: list[dict]) -> list[dict]:
         text = ln["when"] or ("メール送信" if ln["mail"] else "")
         if not text:
             continue
-        w = sum(1.0 if ord(c) > 255 else 0.6 for c in text) * PT + 6
+        w = _label_w(text)
         h = 14.0
         pts = ln["pts"]
         cands = []
-        for (x1, y1), (x2, y2) in zip(pts, pts[1:]):   # 出る所に近い順
+        segs = list(zip(pts, pts[1:]))
+        if str(ln["to"]).startswith("to-"):   # 続きの丸への線は、分かれ目で迷わないように丸の近くから置く
+            segs = segs[::-1]
+        for (x1, y1), (x2, y2) in segs:   # 出る所に近い順
             for f in (0.15, 0.3, 0.5, 0.7, 0.85):
                 x, y = x1 + (x2 - x1) * f, y1 + (y2 - y1) * f
                 if abs(x1 - x2) < 0.5:
@@ -1094,6 +1145,21 @@ def table_html(data: dict, of: str | None = None) -> str:
 
 
 # ---------------------------------------------------------------- PowerPoint
+# 円柱と丸は接続点の番号が四角と違う（render_slides の SIDE_IDX のままだと、別の辺に貼られて線が斜めになる）
+_SITE_IDX = {"data": {"top": 1, "left": 2, "bottom": 3, "right": 4}, **{k: {"top": 0, "left": 2, "bottom": 4, "right": 6}
+                                                                    for k in ("start", "end", "conn")}}
+
+
+def _fix_sites(connectors, a: str, a_side: str, b: str, b_side: str) -> None:
+    for c in connectors:
+        for tag, kind, side in (("a:stCxn", a, a_side), ("a:endCxn", b, b_side)):
+            if kind not in _SITE_IDX:
+                continue
+            for el in c._element.iter():
+                if el.tag.endswith("}" + tag[2:]):
+                    el.set("idx", str(_SITE_IDX[kind][side]))
+
+
 def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> None:
     """図の 1 段を PowerPoint の図形で描く。S は render_slides。線は #49 の引き直しの結果の点を通る。"""
     def X(v):
@@ -1153,10 +1219,12 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
             S.textbox(slide, X(x), Y(y), L(w), L(h), text, pt=PT, align=S.PP_ALIGN.CENTER, name="終了の結果")
             continue
         shapes[sid] = sh
+    kinds = {s["id"]: s["shape"] for s in page["shapes"]}
     for ln in page["lines"]:
         pts = [(X(px), Y(py)) for px, py in ln["pts"]]
-        S.route(slide, shapes[ln["from"]], shapes[ln["to"]], ln["from_side"], ln["to_side"], dash=ln["kind"] == "info",
-                name=f"線:{ln['from']}→{ln['to']}", pts=pts)
+        drawn = S.route(slide, shapes[ln["from"]], shapes[ln["to"]], ln["from_side"], ln["to_side"], dash=ln["kind"] == "info",
+                        name=f"線:{ln['from']}→{ln['to']}", pts=pts)
+        _fix_sites(drawn, kinds[ln["from"]], ln["from_side"], kinds[ln["to"]], ln["to_side"])
     for lb in page["labels"]:
         S.textbox(slide, X(lb["x"]), Y(lb["y"]), L(lb["w"]), L(lb["h"]), lb["text"], pt=PT, bold=True, align=S.PP_ALIGN.CENTER, name="条件")
         if lb["mail"]:
@@ -1181,6 +1249,8 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
             rect_(lx + (5 if sm else 0), yy, 12 if sm else 22, 13, name=f"凡例:{t}の形", shape=shape_of[k],
                   fill=S.INK if k == "start" else S.AI_TINT if k in ("func", "screen", "biz") else S.PAPER,
                   line_w=2.5 if k in ("func", "ext") else 1.0, compound="dbl" if k in ("func", "ext") else None)
+            if k == "end":
+                rect_(lx + 8, yy + 3, 6, 7, name="凡例:終了の中", shape=S.MSO_SHAPE.OVAL, fill=S.INK, line=S.INK)
         rect_(lx + 24, yy - 1, LEG_W - 26, 16, t, name=f"凡例:{t}", fill=None, line=None, align=S.PP_ALIGN.LEFT)
 
 

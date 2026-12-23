@@ -268,3 +268,100 @@ def test_手順の画面とデータの参照を検査する(tmp_path):
     spec_check.check_flows(spec_check.Repo(root, rep), rep)
     msgs = [str(x) for x in rep.errors if "screen" in str(x) or "data" in str(x)]
     assert len(msgs) == 1 and "SC-09" in msgs[0]
+
+
+# 図形の接続点の番号 → 辺（PowerPoint の presetShapeDefinitions の cxnLst の順）
+SITES = {"can": {1: "top", 2: "left", 3: "bottom", 4: "right"}, "ellipse": {0: "top", 2: "left", 4: "bottom", 6: "right"}}
+
+
+def test_円柱と丸に貼る線の接続点は_線の端の辺を指す():
+    d = data()
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    for of in (None, "BP-01"):
+        m = sf.detail_model(d, sf.Refs(d), of) if of else sf.overview_model(d, sf.Refs(d))
+        for page in sf.layout(m, 340.0):
+            sf.draw_pptx(rs, prs.slides.add_slide(prs.slide_layouts[6]), page, rs.MARGIN, rs.BODY_TOP)
+    seen = set()
+    for s in prs.slides:
+        by_id = {sh.shape_id: sh for sh in s.shapes}
+        for c in s.shapes:
+            x = c._element
+            for el in x.iter():
+                tag = el.tag.rsplit("}", 1)[-1]
+                if tag not in ("stCxn", "endCxn"):
+                    continue
+                sh = by_id[int(el.get("id"))]
+                geom = sh._element.spPr.find("{http://schemas.openxmlformats.org/drawingml/2006/main}prstGeom")
+                prst = geom.get("prst") if geom is not None else ""
+                if prst not in SITES:
+                    continue
+                px, py = (c.begin_x, c.begin_y) if tag == "stCxn" else (c.end_x, c.end_y)
+                at = {"top": (sh.left + sh.width // 2, sh.top), "bottom": (sh.left + sh.width // 2, sh.top + sh.height),
+                      "left": (sh.left, sh.top + sh.height // 2), "right": (sh.left + sh.width, sh.top + sh.height // 2)}
+                side = SITES[prst][int(el.get("idx"))]
+                assert abs(px - at[side][0]) < 200 and abs(py - at[side][1]) < 200, (c.name, tag, side)
+                seen.add(prst)
+    assert seen == {"can", "ellipse"}
+
+
+def test_全体の図で右にほかの担当がある担当の線は下から出る():
+    d = data()
+    dg.set_people(d)
+    page = sf.layout(sf.overview_model(d, sf.Refs(d)))[0]
+    boxes = {s["id"]: s for s in page["shapes"]}
+    human = [ln for ln in page["lines"] if ln["kind"] == "work" and boxes[ln["from"]]["shape"] in ("work", "syswork")]
+    assert human
+    for ln in human:
+        a = boxes[ln["from"]]
+        behind = any(o["shape"] in ("work", "syswork") and o["x"] > a["x"] and abs(o["y"] + o["h"] / 2 - a["y"] - a["h"] / 2) < 1
+                     for o in boxes.values())
+        assert (ln["from_side"] == "bottom") == behind, ln
+    assert any(ln["from_side"] == "bottom" for ln in human)
+
+
+def test_頁をまたぐ続きの丸は重ならず_行き先が同じなら同じ字():
+    d = data()
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    hit = 0
+    for max_h in range(120, 420, 20):
+        pages = sf.layout(m, float(max_h))
+        letters = {}
+        for p in pages:
+            conns = [s for s in p["shapes"] if s["shape"] == "conn"]
+            for i, a in enumerate(conns):
+                for b in conns[i + 1:]:
+                    assert abs(a["x"] - b["x"]) >= a["w"] or abs(a["y"] - b["y"]) >= a["h"], (max_h, p["page"], a["id"], b["id"])
+            hit += len(conns) > 1
+            for ln in p["lines"]:
+                for s in conns:
+                    if ln["from"] == s["id"]:     # 行き先 → 字
+                        letters.setdefault(ln["to"], set()).add(s["lines"][0])
+        assert all(len(v) == 1 for v in letters.values()), letters
+    assert hit
+
+
+def test_条件の札はPowerPointの枠の余白を引いても1行に入る幅():
+    d = data()
+    dg.set_people(d)
+    labels = [lb for p in sf.layout(sf.detail_model(d, sf.Refs(d), "BP-01")) for lb in p["labels"]]
+    assert labels
+    for lb in labels:
+        text = sum(1.0 if ord(c) > 255 else 0.7 for c in lb["text"]) * sf.PT
+        assert lb["w"] - rs.Inches(0.04) * 2 / 12700 >= text + 3, lb
+
+
+def test_分岐が3本で頁をまたいでも線は札に重ならない():
+    d = data()
+    s2 = d["business-requirements"]["processes"][0]["flow"][1]
+    s2["branch"] = [{"when": "Web", "to": "S03"}, {"when": "電話・FAX", "to": "S04"}, {"when": "EDI", "to": "S05"}]
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    for max_h in (150.0, 200.0, 260.0, 345.0):
+        for page in sf.layout(m, max_h):
+            sf.draw_pptx(rs, prs.slides.add_slide(prs.slide_layouts[6]), page, rs.MARGIN, rs.BODY_TOP)
+    bad = [x for s_ in prs.slides for x in rs.line_crossings(s_) + rs.line_overlaps(s_) if x["fatal"]]
+    assert bad == []

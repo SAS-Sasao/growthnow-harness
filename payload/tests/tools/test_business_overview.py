@@ -389,3 +389,39 @@ def test_spec_check_は業務全体図に要る項目の欠けを知らせる(tm
 def test_組織の箱の場所は長い説明を出さない():
     assert BO._org_place("保守の会社の事務所（遠隔で対応し、移行の 3 日間は 1 名が本社に詰める）", "外部の会社") == "保守の会社の事務所"
     assert BO._org_place("医療機関（600 機関）", "医療機関") == "600 機関"
+
+
+def test_業務が10以上でも題の数え方が崩れない(tmp_path):
+    from pptx import Presentation
+    src = _write(tmp_path, _many(14))
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    titles = []
+
+    class Deck:
+        appendix: list = []
+        missing: list = []
+
+        def add(self, *a, **k):
+            titles.append(a[1])
+            return prs.slides.add_slide(prs.slide_layouts[6])
+
+    rs.r_business_overview(Deck(), tmp_path, {"type": "business_overview", "source": src})
+    assert titles and all("14 の業務" in t for t in titles), titles
+    code = pathlib.Path(rs.__file__).read_text(encoding="utf-8")   # 「つ」は 9 まで。業務の数を題に書く所すべて
+    assert not re.search(r"業務 \{[^{}]*\} つ", code)
+
+
+def test_分けた枚の箱の数を均す():
+    def sizes(n, k):
+        return [sum(1 for p in pg["procs"] if not p.get("ghost")) for pg in BO.split_pages(_model(_many(n)), k)]
+
+    for n, k in ((13, 4), (10, 4), (14, 3), (21, 3)):
+        got = sizes(n, k)
+        assert len(got) == k and sum(got) == n and max(got) - min(got) <= 1, (n, k, got)
+    # 業務の数が割り切れないときは、別の枚の業務の箱（破線）も足した数がそろう分け方にする
+    m = _model(_many(14))
+    ids = [p["id"] for p in m["procs"]]
+    m["links"] = [{"a": ids[a], "b": ids[b], "what": [], "by": "", "stated": False, "directed": False} for a, b in ((0, 5), (1, 6))]
+    drawn = [len(pg["procs"]) for pg in BO.split_pages(m, 3)]
+    assert max(drawn) - min(drawn) <= 2, drawn

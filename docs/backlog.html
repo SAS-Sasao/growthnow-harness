@@ -768,6 +768,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
 </tr>
 <tr>
+<td data-label="番号">239</td>
+<td data-label="内容"><div class="cw xl">業務全体図の札が 1〜3 字ずつ折れる</div></td>
+<td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
+</tr>
+<tr>
 <td data-label="番号">270</td>
 <td data-label="内容"><div class="cw xl">案件の CI の残り: 当たる文書が 0 件の組でも LibreOffice 等を入れる・ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
 <td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい）</div></td>
@@ -1738,6 +1743,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="見つけた所"><div class="cw"><code class="nw">tools/visual_check.py</code> の案内の文（2026-12-24）</div></td>
 <td data-label="起きること"><div class="cw xl">日本語のフォントや LibreOffice が無いときの案内が、<code class="nw">sudo apt-get</code> で PC 全体に入れる形になっている。案件は開発の PC の全体には何も入れない決まりである</div></td>
 <td data-label="直し方の案"><div class="cw">案内を、案件の Docker のイメージか uv の <code class="nw">.venv</code> の中で用意する手順に直す</div></td>
+</tr>
+<tr>
+<td data-label="番号">239</td>
+<td data-label="見つけた所"><div class="cw">業務全体図のスライドの確かめ直し（2026-12-24）</div></td>
+<td data-label="起きること"><div class="cw xl">業務の箱と外のシステムの間が狭い所で、札（例「回収対象ロット番号」）が 1〜3 字ずつ折れる</div></td>
+<td data-label="直し方の案"><div class="cw">折る幅に下限（全角 6 字ほど）を持たせ、入らなければ番号にして図の下に並べる。語の途中で折らない</div></td>
 </tr>
 </tbody>
 </table>

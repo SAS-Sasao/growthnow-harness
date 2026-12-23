@@ -675,6 +675,11 @@ def elem_items(kind, eid, x, y, w, h, text, tbd=False, role="AR", pt=10, multi=F
     return out
 
 
+def count_of(n: int, noun: str) -> str:
+    """題に書く数え方。「つ」は 9 までしか使えないので、10 からは「14 の業務」の形にする。"""
+    return f"{n} つの{noun}" if n <= 9 else f"{n} の{noun}"
+
+
 def legend_items(entries, x, y, w, pt=10, compact=False):
     """凡例: [(種類, 文字)] を形つきで並べる。種類は elem・icon・style の別を持つ。compact: 行を低く・間を詰める。返す: (図形の一覧, 高さ)。"""
     items, cx, cy, rowh = [], x, y, (Inches(0.22) if compact else Inches(0.3))
@@ -5024,7 +5029,7 @@ def r_business_overview(deck, root, sec):
     if not m or not m["procs"]:
         missing_source_slide(deck, sec, sec_sources(sec))
         return
-    title = _msg(sec, f"業務全体図: {m['system'] + 'で扱う' if m['named'] else ''}業務 {len(m['procs'])} つと、社内外とのやり取り")
+    title = _msg(sec, f"業務全体図: {m['system'] + 'の ' if m['named'] else ''}{count_of(len(m['procs']), '業務')}と、社内外のやり取り")
     W_pt = (W - 2 * MARGIN) / Pt(1)
     gaps = BO.gaps(m)
     full = "　".join(head + (": " + "・".join(f"{n}（{i}）" if i else n for n, i in items) if items else "") for _, head, items in gaps)
@@ -5078,7 +5083,7 @@ def r_flow(deck, root, sec):
     procs = [bp for bp in b.get("processes", []) if not sec.get("ids") or bp["id"] in sec["ids"]]
     if sec.get("overview", True) and procs:
         deck.sub("業務の全体の流れ")
-        draw_overview(deck, procs, shs, ars, _msg({}, f"業務の全体の流れ: 業務 {len(procs)} つと、業務の間のつながり"), sec.get("detail"), lane_rules, rfp,
+        draw_overview(deck, procs, shs, ars, _msg({}, f"業務の全体の流れ: {count_of(len(procs), '業務')}と、業務の間のつながり"), sec.get("detail"), lane_rules, rfp,
                       sec.get("covers"), sec.get("source_label"))
     for bp in procs:
         lanes, nodes, edges, notes = parse_flow(bp, shs, ars, lane_rules, rfp)

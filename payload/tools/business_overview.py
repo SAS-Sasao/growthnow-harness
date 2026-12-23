@@ -857,10 +857,30 @@ def best_layout(m: dict, *, W: float, fs: float, measure, cols_list=None, max_h:
 
 
 def split_pages(m: dict, k: int) -> list[dict]:
-    """業務を並び順に k 枚に分けたモデル。別の枚の業務とのつながりは、名前だけの箱（ghost）で残す。"""
+    """業務を並び順に k 枚に分けたモデル。別の枚の業務とのつながりは、名前だけの箱（ghost）で残す。
+
+    枚ごとの業務の数の差は 1 まで。割り切れないときにどの枚を 1 つ多くするかは、別の枚の業務の箱も足した数がそろう方にする。
+    """
     ids = [p["id"] for p in m["procs"]]
-    size = math.ceil(len(ids) / k)
-    chunks = [ids[i:i + size] for i in range(0, len(ids), size)]
+    k = max(1, min(k, len(ids)))
+    size, rest = divmod(len(ids), k)
+
+    def cut(big: tuple) -> list[list[str]]:
+        out, at = [], 0
+        for i in range(k):
+            step = size + (1 if i in big else 0)
+            out.append(ids[at:at + step])
+            at += step
+        return out
+
+    def unevenness(chunks: list) -> tuple[int, int]:
+        drawn = []
+        for c in chunks:
+            far = {x for ln in m["links"] if ln["a"] in c or ln["b"] in c for x in (ln["a"], ln["b"]) if x in set(ids) - set(c)}
+            drawn.append(len(c) + len(far))
+        return max(drawn) - min(drawn), max(drawn)
+
+    chunks = min((cut(big) for big in itertools.islice(itertools.combinations(range(k), rest), 2000)), key=unevenness)
     where = {p: i for i, c in enumerate(chunks) for p in c}
     nm = names(m)
     out = []

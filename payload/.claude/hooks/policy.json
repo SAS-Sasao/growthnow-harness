@@ -20,15 +20,27 @@
       "review-spec"
     ]
   },
-  "locked_tests": {
-    "state_file": ".claude/state/tests-locked",
+  "test_config": {
+    "implementer": ["conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "pyproject.toml"],
+    "test-writer": ["pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "pyproject.toml"]
+  },
+  "dependencies": {
     "paths": [
-      "tests/steps/*",
-      "tests/unit/*"
+      "pyproject.toml",
+      "uv.lock",
+      "package.json",
+      "package-lock.json",
+      "*/pyproject.toml",
+      "*/uv.lock",
+      "*/package.json",
+      "*/package-lock.json"
     ],
-    "except": [
-      "tests/unit/internal/*"
-    ]
+    "agents": [
+      "implementer",
+      "test-writer",
+      "loop-main"
+    ],
+    "hint": "足したいライブラリの名前・版の案・理由を返し、env-engineer に頼む（呼ぶのはオーケストレーター）"
   },
   "loop_main": [
     ".claude/state/*",
@@ -41,8 +53,7 @@
     "docs/00-project/harness-feedback.yaml",
     "docs/01-requirements/shared/inquiries.yaml",
     ".claude/state/lead/*",
-    ".claude/state/tmp/*",
-    ".claude/state/tests-locked"
+    ".claude/state/tmp/*"
   ],
   "agents": {
     "req-elicitor": [
@@ -181,7 +192,15 @@
       "docker/*",
       ".dockerignore",
       "compose.yaml",
-      ".devcontainer/*"
+      ".devcontainer/*",
+      "pyproject.toml",
+      "uv.lock",
+      "package.json",
+      "package-lock.json",
+      "src/package.json",
+      "src/package-lock.json",
+      "src/*/package.json",
+      "src/*/package-lock.json"
     ],
     "poc-builder": [
       "poc/*"

@@ -2,6 +2,8 @@
 # 要件定義書 → PM。用語集 → PM と業務の担当
 /docs/01-requirements/                    @SAS-Sasao
 /docs/01-requirements/shared/glossary.yaml @SAS-Sasao
+# 案件の定義（反映の守りが読む run.deploy を含む。緩めるのは人）→ PM
+/project.yaml                             @SAS-Sasao
 # 決定の記録 → PM
 /docs/00-project/decisions.yaml           @SAS-Sasao
 # 案件リードの権限の案件の値 → PM

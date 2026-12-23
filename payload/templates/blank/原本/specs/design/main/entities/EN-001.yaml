@@ -11,7 +11,6 @@ attributes:
   pk: true
   required: true
   fk: EN-002.customer_code
-  0): null
 states:   # 状態の遷移（単体テスト仕様の網羅の出どころ）
   field: ここに項目を書く
   transitions:

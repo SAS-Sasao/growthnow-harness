@@ -138,12 +138,13 @@ def trial(tmp_path_factory):
         pathlib.Path(report).write_text("### E2E（試しの案件の写し）\n\n" + "\n".join(REPORT) + "\n", encoding="utf-8")
 
 
-def test_同期の前後で検査が悪くならない(trial):
+@pytest.fixture(scope="module")
+def synced(trial):
+    """手元の版を同期し、前と後の検査の結果と、中身が変わった成果物を返す。"""
     project, tmp = trial["project"], trial["tmp"]
     before, files_before = checks(project, tmp, "before"), outputs(project)
     text = sync(ROOT, project)
     after, files_after = checks(project, tmp, "after"), outputs(project)
-    trial["after"] = after
     note(f"- 同期: {next((x for x in text.splitlines() if 'ファイルを別のコミットにした' in x or '成果物の差は無い' in x), '作り直し無し')}")
     note(f"- render --check: 前 {before['check_rc']} → 後 {after['check_rc']}")
     note(f"- spec_check: エラー 前 {len(before['spec_codes'])} → 後 {len(after['spec_codes'])}")
@@ -154,20 +155,26 @@ def test_同期の前後で検査が悪くならない(trial):
          "Office の作成日などは比べない）")
     for k in (added + gone + changed)[:20]:
         note(f"  - {k}")
+    return {"before": before, "after": after, "added": added, "gone": gone, "changed": changed}
+
+
+def test_同期の前後で検査が悪くならない(synced):
+    before, after = synced["before"], synced["after"]
     assert after["check_rc"] == 0, after["check"]
     assert len(after["spec_codes"]) <= len(before["spec_codes"]), (before["spec_codes"], after["spec_codes"])
     assert after["broken"] <= before["broken"], after["links"]
     if os.environ.get("GROWTHNOW_E2E_SAME_OUTPUT") == "1":
-        assert not (added or gone or changed), "出力を変えない PR なのに成果物が変わった"
+        diff = synced["added"] + synced["gone"] + synced["changed"]
+        assert not diff, ("出力を変えない PR なのに成果物が変わった", diff[:20])
 
 
-def test_Pages_に出さないものが_site_に無い(trial):
-    site = trial["after"]["site"] if "after" in trial else checks(trial["project"], trial["tmp"], "pages")["site"]
+def test_Pages_に出さないものが_site_に無い(synced):
+    site = synced["after"]["site"]
     bad = [p.relative_to(site).as_posix() for p in site.rglob("*") if any(x.startswith("_") for x in p.relative_to(site).parts)]
     assert not bad, bad[:20]
 
 
-def test_もう一度作り直しても差が出ない(trial):
+def test_もう一度作り直しても差が出ない(trial, synced):
     project = trial["project"]
     sh(["uv", "run", "python", "tools/render.py", "--office-fit", "off"], project, check=False)
     dirty = sh(["git", "status", "--porcelain", "--", "deliverables"], project).stdout
@@ -179,7 +186,7 @@ def failed_ids(text: str) -> list[str]:
     return sorted(set(re.findall(r"^(?:FAILED|ERROR) (\S+)", text, re.M)))
 
 
-def test_案件の_CI_の手順が通る(trial):
+def test_案件の_CI_の手順が通る(trial, synced):
     project = trial["project"]
     failed = []
     for name in ("ci.yml", "spec-check.yml"):
@@ -218,15 +225,22 @@ def test_案件の_CI_の手順が通る(trial):
 
 
 @pytest.mark.skipif(os.environ.get("GROWTHNOW_E2E_VISUAL") == "0", reason="GROWTHNOW_E2E_VISUAL=0")
-def test_変わった文書の見かけに致命が無い(trial):
+def test_変わった文書の見かけに致命が無い(trial, synced):
+    """中身が変わった文書だけを見る（道具を変えた PR で --changed-from を使うと全部になり、1 時間を超えるため）。"""
     project = trial["project"]
-    r = sh(["uv", "run", "python", "tools/visual_check.py", "--engine", "libreoffice", "--changed-from", trial["before_commit"],
-            "--out", str(trial["tmp"] / "visual")], project, check=False, timeout=5400)
+    files = [str(project / "deliverables" / k) for k in synced["added"] + synced["changed"]
+             if k.rsplit(".", 1)[-1] in ("html", "pptx", "xlsx", "docx") and not any(x.startswith("_") for x in k.split("/")[:-1])]
+    if not files:
+        note("- visual_check: 中身が変わった文書は無いので、回していない")
+        return
+    r = sh(["uv", "run", "python", "tools/visual_check.py", "--engine", "libreoffice", "--files", *files,
+            "--out", str(trial["tmp"] / "visual")], project, check=False, timeout=10800)
     fatal = [x for x in r.stdout.splitlines() if x.startswith("致命")]
-    note(f"- visual_check（基準の版から変わった文書）: 終了コード {r.returncode}・致命 {len(fatal)} 行")
+    note(f"- visual_check（中身が変わった {len(files)} 文書）: 終了コード {r.returncode}・致命 {len(fatal)} 行")
     assert r.returncode == 0, "\n".join(fatal[:40]) or r.stdout[-3000:]
 
 
+@pytest.mark.usefixtures("synced")
 def test_移し替えの道具があれば_移して戻せる(trial):
     """前の構成の写し（同期の前のコミット）に migrate を途中で止めて掛け、--undo で全部戻ることを見る。PR-3 から回る。"""
     if not (ROOT / "payload/tools/deliverable_paths.py").is_file() \

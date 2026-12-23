@@ -233,7 +233,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</li>
+<li>なし</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
@@ -251,7 +251,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="版">0.7.12</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">実装チームの期待値の守りの穴を塞いだ。実装者は <code class="nw">conftest.py</code> と pytest の設定のファイルを書けない。契約のテストの飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code> が落ちる。テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.12 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">実装チームの期待値の守りの穴を塞いだ。実装者は <code class="nw">conftest.py</code> と pytest の設定のファイルを書けない。契約のテストの飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code> が落ちる。テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.12 の詳細」）。あわせて、配るテスト <code class="nw">test_docstruct.py</code> が案件のテーラリングで落ちないようにした</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.11</td>
@@ -590,6 +590,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td>既存の案件</td>
 <td><div class="cw xl">同期の後、今ある契約のテストは一覧に無い。期待値が決まっているものは <code>uv run python tools/test_lock.py lock --feature &lt;名前&gt;</code> で確定する（同期の案内に出る。U6 の警告）。前の印 <code class="nw">.claude/state/tests-locked</code> は使わない（残っていても効かない）。<code class="nw">tests/conftest.py</code> は最初に確定した feature の一覧に入る（同期が汎用版の分を直したときは指紋も直す）</div></td>
+</tr>
+<tr>
+<td>配るテストの直し（#72）</td>
+<td><div class="cw xl">配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</div></td>
 </tr>
 <tr>
 <td>残る穴</td>

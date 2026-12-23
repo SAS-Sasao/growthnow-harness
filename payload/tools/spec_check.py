@@ -154,11 +154,12 @@ import legacy  # noqa: E402  （現行の引き継ぎの原本の検査。LG1〜
 import data_std  # noqa: E402  （データ設計の標準。D9〜D15・D25。オーナー指摘 2026-12-21）
 import check_levels  # noqa: E402  （警告の優先度・残す理由・ゲートの記録と格上げ。オーナー承認 2026-12-22）
 
-ID_RE = re.compile(
-    r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
-    r"FN-\d{3}|NF-\d{2}|AR-\d{2}|IS-\d{2}|RK-\d{2}|ES-\d{2}|BT-\d{2}|SC-\d{3}|RP-\d{2}|"
-    r"IF-\d{2}|DP-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2}|CE-\d{3}|DA-\d{2})\b"
-)
+# 参照として読む ID の接頭。桁は決めない。桁を書くと、合わない参照（桁の違う書き間違い・桁あふれ・桁の思い違い）が
+# 検査されずに黙って通る（画面の ID を 3 桁と書いていて、SC-NN の参照がすべて素通りした）。無い ID は Y3 が見つける。
+# 問合せの候補の番号（C-SC-NN）は画面の ID と読まない。
+ID_KINDS = ("RFP", "IN", "RQ", "TM", "SH", "Q", "INQ", "BR", "BP", "FN", "NF", "AR", "IS", "RK", "ES", "BT", "SC", "RP",
+            "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "CE", "DA")
+ID_RE = re.compile(rf"\b(?<!\bC-)((?:{'|'.join(ID_KINDS)})-\d+)\b")
 # 外部キーとして ID を持つ項目の名前
 REF_KEYS = {
     "to", "source", "requests", "target_roles", "process", "context", "blocks", "reflected_to",
@@ -323,6 +324,9 @@ class Repo:
             self.define(api_id, "openapi.yaml")
         for where, ut in self.units:
             self.define(ut.get("id"), where)
+        # 要件の段の想定の画面（functional-requirements.yaml の screens）。指してよい ID。定義の場所は設計の画面一覧なので ids に入れない
+        screens = self.req.get("functional-requirements.yaml", {}).get("screens")
+        self.assumed_screens = {str(x["id"]) for x in screens or [] if isinstance(x, dict) and x.get("id")}
 
     def _load(self, base: str, area: str) -> dict[str, dict]:
         out: dict[str, dict] = {}
@@ -364,7 +368,7 @@ class Repo:
                     yield op["x-id"], op | {"_path": f"{method.upper()} {path}"}
 
     def exists(self, i: str) -> bool:
-        return i in self.ids or i in ALWAYS_EXISTS
+        return i in self.ids or i in ALWAYS_EXISTS or i in self.assumed_screens
 
     def r(self, name):
         return self.req.get(name, {})
@@ -593,12 +597,12 @@ def inquiry_links(repo: Repo):
             iid = it.get("id")
             if not iid:
                 continue
-            if own and re.match(r"(INQ-\d{3}|Q-\d{2})$", str(iid)):
+            if own and re.match(r"(INQ|Q)-\d+$", str(iid)):
                 targets[iid] = (where, set(ID_RE.findall(" ".join(map(str, as_list(it.get("blocks")))))))
             refs = set()
             for key, val in walk({k: v for k, v in it.items() if not (own and k == "question")}):
                 if key in ("inquiry", "question"):
-                    refs |= {x for x in ID_RE.findall(val) if re.match(r"(INQ-\d{3}|Q-\d{2})$", x)}
+                    refs |= {x for x in ID_RE.findall(val) if re.match(r"(INQ|Q)-\d+$", x)}
             if refs and iid not in rows:
                 rows[iid] = (where, refs)
             elif refs:

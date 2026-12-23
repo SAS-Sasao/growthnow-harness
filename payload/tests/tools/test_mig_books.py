@@ -65,7 +65,7 @@ def test_対応の行は現行仕様の頭と件数と要件の名前を出す()
     assert [r[-1] for r in rows] == ["TL-001", "TL-002", "TL-003"]   # 削除の行は出さない
     one = by["TL-001"]
     assert one["現行仕様"] == "受注の金額が 10 万円以上なら…\n（2 件）"
-    assert one["新しい要件"] == "受注登録\n受注を当日に締める" and one["移し方"] == "自動変換" and one["決定"] == "帳票は作らない（DC-001）"
+    assert one["新しい要件"] == "受注登録\n受注を当日に締める" and one["移し方"] == "自動変換" and one["決定"] == "帳票は作らない\n（DC-001）"
     assert by["TL-002"]["理由"] == "帳票を作らない" and by["TL-002"]["新しい要件"] == "—" and by["TL-002"]["移し方"] == "—"
     assert by["TL-003"]["区分"] == "変更" and by["TL-003"]["現行仕様"] == "足りないときは保留にする\n（1 件）"
     assert "未決" not in note
@@ -73,15 +73,23 @@ def test_対応の行は現行仕様の頭と件数と要件の名前を出す()
 
 def test_決定は名前を添え_名前は1文目で長ければ文節で切る():
     cols, rows, _ = DB.view_rows(model(), "tm_map")
-    assert dict(zip(heads(cols), rows[1]))["決定"] == "受注の締めは翌営業日の 9 時にする（DC-002）"   # 2 文目は出さない
+    assert dict(zip(heads(cols), rows[1]))["決定"] == "受注の締めは翌営業日の 9 時にする\n（DC-002）"   # 2 文目は出さない
     m = model()
     m.y["pj:decisions"]["items"][0]["decision"] = "帳票の出力は画面の照会に置き換えて紙の帳票は新しいシステムでは作らないことにする（月次を除く）"
     cols, rows, _ = DB.view_rows(m, "tm_map")
     one = dict(zip(heads(cols), rows[0]))["決定"]
-    assert one.startswith("帳票の出力は") and one.endswith("…（DC-001）") and len(one) <= 30 + len("…（DC-001）")
+    assert one.startswith("帳票の出力は") and one.endswith("…\n（DC-001）") and len(one.split("\n")[0]) <= 30 + len("…")
     m = model("items:\n  - {id: TL-001, business: 受注登録, function: 金額の計算, decided: DC-009}\n")
     cols, rows, _ = DB.view_rows(m, "tm_map")
     assert dict(zip(heads(cols), rows[0]))["決定"] == "DC-009"   # 記録が無い ID はそのまま（MG1 がエラーにする）
+
+
+def test_決定の_ID_の括弧は自分の行に置く():
+    m = model("items:\n  - {id: TL-001, business: 受注登録, function: 金額の計算, decided: [DC-001, DC-002]}\n")
+    cols, rows, _ = DB.view_rows(m, "tm_map")
+    lines = dict(zip(heads(cols), rows[0]))["決定"].split("\n")
+    assert lines[1::2] == ["（DC-001）", "（DC-002）"]   # 折り返しで「（」と ID が別の行にならないようにする
+    assert not any("（DC-" in x for x in lines[0::2])
 
 
 def test_現行仕様の頭は数と語の途中で切らない():
@@ -160,8 +168,8 @@ def test_Excel_の_4_シートと_HTML_を出す(tmp_path):
     assert names == ["1.対応", "2.新規", "3.区分ごとの件数", "4.対応の無い行"], names
     ws = wb["1.対応"]
     assert [c.value for c in ws[4]][:3] == ["業務", "現行の機能", "現行仕様"] and ws.cell(5, 9).value == "TL-001"
-    assert "帳票は作らない（DC-001）" in page and '<th class="c-num" scope="col">踏襲</th>' in page
-    assert ws.cell(5, 8).value == "帳票は作らない（DC-001）"
+    assert "帳票は作らない<br>（DC-001）" in page and '<th class="c-num" scope="col">踏襲</th>' in page
+    assert ws.cell(5, 8).value == "帳票は作らない\n（DC-001）"
     ws = wb["3.区分ごとの件数"]
     for col in range(2, 9):   # 数の列は、見出しも値も右寄せ
         assert ws.cell(4, col).alignment.horizontal == "right" and ws.cell(5, col).alignment.horizontal == "right", col

@@ -430,3 +430,114 @@ def test_マイグレの担当は人がいない間も自分の原本を書け_�
         assert bash(cmd) == "allow", cmd
     assert bash("uv run python tools/mig_entry.py --source ../old") == "deny"   # .. を含むパスは守りが止める
     assert bash("uv run python tools/tailor.py set DOC-R16 作成=作成する 理由=x") == "deny"   # 作る・作らないの確定は人
+
+
+# ---------------------------------------------------------------- -- を付けない git checkout <ファイル>（162）
+@pytest.fixture
+def worktree(tmp_path, project):
+    """追跡しているファイルと、作業の枝 feat/x・origin にだけある枝 feat/y を持つ git の作業の木。"""
+    (project / "docs").mkdir(exist_ok=True)
+    for f in ("README.md", "docs/a.md", "gone.md", "both"):
+        (project / f).write_text("x\n", encoding="utf-8")
+    root = repo_on(tmp_path, project, "feat/x")
+    for ref in ("refs/remotes/origin/feat/y", "refs/heads/both"):
+        subprocess.run(["git", "update-ref", ref, "HEAD"], cwd=root, check=True, capture_output=True)
+    (root / "gone.md").unlink()     # 消した変更は、checkout で戻すと捨てられる
+    return root
+
+
+@pytest.mark.parametrize("cmd", [
+    "git checkout README.md", "git checkout HEAD README.md", "git checkout main docs/a.md", "git checkout -q README.md",
+    "git checkout docs", "git checkout '*.md'", "git checkout gone.md", "git checkout both", "git checkout README.md --",
+    "cd docs && git checkout a.md", "git -C docs checkout a.md", "git checkout README.md 2>/dev/null",
+    "bash -c 'git checkout README.md'", "git checkout \"$F\"", "git checkout -p", "git checkout --patch main",
+    "git checkout --ours docs/a.md", "git checkout --pathspec-from-file=list.txt", "cd \"$D\" && git checkout feat/y",
+    # git は長い指定の省略形も受ける。-p はまとめ書きでも同じ
+    "git checkout --pathspec-fr=list.txt", "git checkout --pathspec-from list.txt", "git checkout --patc main", "git checkout -pq main",
+])
+def test_ダッシュ2つの無い_checkout_でファイルを戻す形は止める(worktree, cmd):
+    assert bash(cmd, root=worktree) == "deny", cmd          # 人がいない間
+    assert bash(cmd, env={}, root=worktree) == "deny", cmd  # 人の会話
+
+
+@pytest.mark.parametrize("cmd", [
+    "git checkout main", "git checkout feat/x", "git checkout -q main 2>&1 | tail -1", "git checkout -", "git checkout HEAD~0",
+    "git checkout feat/y", "git checkout origin/feat/y", "git checkout -t origin/feat/y", "git checkout --detach main",
+    "git checkout -b feat/z origin/main", "git checkout -B feat/z main", "git checkout --orphan pages",
+    "git fetch origin && git checkout feat/new", "git checkout main --", "cd docs && git checkout main",
+])
+def test_枝を切り替える_checkout_は通す(worktree, cmd):
+    assert bash(cmd, env={}, root=worktree) == "allow", cmd
+
+
+def test_checkout_を止めるときは理由と代わりの打ち方を出す(worktree):
+    out = run("guard_bash.py", {"tool_input": {"command": "git checkout README.md"}}, {}, worktree)
+    reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+    assert "README.md" in reason and "git switch" in reason
+
+
+# ---------------------------------------------------------------- tools/ の道具に書き先を渡す形（161）
+@pytest.mark.parametrize("cmd", [
+    "uv run python tools/diagrams.py --out .claude/settings.json",
+    "uv run python tools/diagrams.py --out=.claude/hooks/guard_bash.py",
+    "uv run python tools/diagrams.py --ou .claude/settings.json",
+    "python3 -u tools/diagrams.py --out .claude/settings.json",
+    "python -m tools.diagrams --out .claude/settings.json",
+    "./tools/diagrams.py --out .claude/settings.json",
+    "cd tools && uv run python diagrams.py --out ../.claude/settings.json",
+    "bash -c 'uv run python tools/diagrams.py --out .claude/settings.json'",
+    "uv run python tools/diagrams.py --out \"$OUT\"",
+    "uv run python tools/diagrams.py --out src/app/main.py",
+    "uv run python tools/render.py --out .claude/hooks",
+    "uv run python tools/render.py --root . --out .",
+    "uv run python tools/render_slides.py template --out tools/x.pptx",
+    "uv run python tools/render_slides.py render --out .claude/rules",
+    "uv run python tools/render_slides.py visual a.pptx --out .github",
+    "uv run python tools/visual_check.py --out .claude/agents",
+    "uv run python tools/office_export.py a.pptx --out .claude/skills",
+    "uv run python tools/build_pages.py --out docs/00-project",
+    "uv run python tools/usage_report.py build --out .claude/settings.json",
+    "uv run python tools/usage_report.py collect --records .claude/hooks",
+    "uv run python tools/deploy_gate.py smoke --target aws --out .env",
+    "uv run python tools/flow_sheet.py --root . --out .claude/settings.json",
+    "uv run python tools/convert_xls.py a.xls templates/standards/lead-authority.yaml",
+    "uv run python tools/wbs_sheet.py --sample .claude/settings.json",
+    "uv run python tools/wbs_sheet.py --plan p.yaml docs/00-project/lead-policy.yaml",
+    "uv run python tools/review_sheet.py new --name 定義書 .github/x.xlsx",
+])
+def test_道具に守る場所を書き先として渡すと止める(project, cmd):
+    assert bash(cmd, root=project) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "uv run python tools/diagrams.py", "uv run python tools/diagrams.py --out .claude/state/tmp/d.html",
+    "uv run python tools/visual_check.py --out .claude/state/visual/x", "uv run python tools/visual_check.py --files deliverables",
+    "uv run python tools/render_slides.py visual .claude/state/tmp/a.pptx --out .claude/state/tmp/png",
+    "uv run python tools/render.py --check", "uv run python tools/wbs_sheet.py --sample .claude/state/tmp/w.xlsx",
+    "git add tools/wbs_sheet.py docs/00-project/lead/inbox.yaml", "git diff tools/diagrams.py", "grep -n out tools/render.py",
+])
+def test_道具の書き先が置き場所の中なら通す(project, cmd):
+    assert bash(cmd, root=project) == "allow", cmd
+
+
+@pytest.mark.parametrize("cmd,agent,want", [
+    ("uv run python tools/diagrams.py --out specs/features/a.feature", "implementer", "deny"),
+    ("uv run python tools/render.py --out src", "biz-analyst", "deny"),
+    ("uv run python tools/build_pages.py --out docs", "biz-analyst", "deny"),
+    ("uv run python tools/diagrams.py --out .claude/state/tmp/d.html", "spec-writer", "allow"),
+    ("uv run python tools/render.py --out deliverables", "doc-visualizer", "allow"),
+    ("uv run python tools/diagrams.py --out out/d.html", "", "allow"),
+    ("uv run python tools/diagrams.py --out .claude/settings.json", "", "allow"),     # 人の会話は絞らない
+    ("uv run python tools/diagrams.py --out db/schema.sql", "", "deny"),             # 生成物は人の会話でも
+])
+def test_道具の書き先は担当の場所にも当てる(project, cmd, agent, want):
+    assert bash(cmd, agent, env={}, root=project) == want, cmd
+
+
+@pytest.mark.parametrize("cmd,agent", [
+    ("uv run python tools/diagrams.py --out \"$OUT\"", ""), ("uv run python tools/diagrams.py --out \"$OUT\"", "implementer"),
+])
+def test_読めない書き先は_変数で読めないと出す(project, cmd, agent):
+    out = run("guard_bash.py", {"agent_type": agent, "tool_input": {"command": cmd}}, LEAD if not agent else {}, project)
+    reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+    assert "書き先が変数で読めない: $OUT" in reason and "?/" not in reason

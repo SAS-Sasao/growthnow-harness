@@ -9,10 +9,10 @@ description: 人が読む形（deliverables/ の HTML・Word・Excel・PowerPoin
 uv run python tools/visual_check.py                       # deliverables/ と docs/**/*.html を全部
 uv run python tools/visual_check.py --files 'deliverables/99-補足資料/DOC-P02-DS_WBS/*.xlsx'   # 一部だけ
 uv run python tools/visual_check.py --no-pdf              # PDF にする描き手が無いとき（ファイルの中身の検査だけ）
-uv run python tools/visual_check.py --engine office       # 本物の Office（Windows の Word・Excel・PowerPoint）で描く
+uv run python tools/visual_check.py --engine office       # 本物の Office（Windows の Word・Excel・PowerPoint）で描く（オーナーの指定があるときだけ）
 ```
 
-**手元に Office があれば本物の Office で見る。CI は LibreOffice。** `--engine auto`（既定）は、WSL から Windows の Office（COM）が使えれば Office、無ければ LibreOffice で PDF にする。
+**既定は LibreOffice で描く。本物の Office はオーナーが指定したときだけ使う。** `--engine` を付けなければ LibreOffice で PDF にする。`--engine office` は本物の Office、`--engine auto` は WSL から Windows の Office（COM）が使えれば Office、無ければ LibreOffice で PDF にする。
 LibreOffice では出ない崩れ（PowerPoint で表の行が伸びて下の帯に重なる、英数の語が「-」で折れる等）が Office では出る。どちらで描いたかは `report.json` の `files[].engine`（`office` / `libreoffice`）に残る。
 使えるかは `uv run python tools/office_export.py --check` で確かめる。
 

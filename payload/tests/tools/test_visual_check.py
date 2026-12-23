@@ -1,6 +1,7 @@
 """見かけの検査（visual_check）と、生成の見かけの既定・上書き（doc_layout）、選択肢のプルダウン、成果物一覧。"""
 import pathlib
 import shutil
+import sys
 import textwrap
 
 import doc_layout as DL
@@ -272,6 +273,26 @@ def test_Office_が無ければ_auto_は_LibreOffice_を選ぶ(monkeypatch):
     monkeypatch.setattr(V, "office_ready", lambda kind: (True, "Word 16.0"))
     assert V.engine_for("docx", "auto", None) == "office"
     assert V.engine_for("docx", "libreoffice", "/usr/bin/soffice") == "libreoffice"
+
+
+def test_既定の描き手は_LibreOffice_で_本物の_Office_は指定したときだけ(tmp_path, monkeypatch):
+    """Office が使える手元でも、--engine を付けなければ本物の Office を動かさない（163）。"""
+    d = Document()
+    d.add_paragraph("本文の文章です。")
+    p = tmp_path / "a.docx"
+    d.save(p)
+    used = []
+    monkeypatch.setattr(V, "office_ready", lambda kind: (True, "Word 16.0"))
+    monkeypatch.setattr(V, "soffice", lambda: "/usr/bin/soffice")
+    monkeypatch.setattr(V, "jp_fonts", lambda: 1)
+    monkeypatch.setattr(V, "pdf_stage", lambda path, kind, rep, shots, office, engine="libreoffice": used.append(engine))
+    V.run(tmp_path, [str(p)], tmp_path / "s1", html=False)
+    monkeypatch.setattr(sys, "argv", ["visual_check.py", "--root", str(tmp_path), "--files", str(p), "--no-html",
+                                      "--out", str(tmp_path / "s2")])
+    V.main()
+    assert used == ["libreoffice", "libreoffice"]
+    V.run(tmp_path, [str(p)], tmp_path / "s3", html=False, engine="office")
+    assert used[-1] == "office"
 
 
 @pytest.mark.needs_office

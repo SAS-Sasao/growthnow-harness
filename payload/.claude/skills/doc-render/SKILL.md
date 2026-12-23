@@ -10,7 +10,7 @@ uv run python tools/render.py --office-fit off   # deliverables/ に 文書ご�
 uv run python tools/render.py --check   # deliverables/ が原本の YAML と合っているか（spec-check の workflow でも見る）
 ```
 
-CI と自動の作業（チーム・担当・Skill・同期）では `--office-fit off` を付ける。付けない（既定の `auto`）と、Windows の PowerPoint がある PC（WSL を含む）では PowerPoint が起動して表の高さを測る。`auto` で作るのは、人がそう指定したときだけ。
+`--office-fit` の既定は `off`（本物の Office を起動しない）。`--office-fit auto` を付けると、Windows の PowerPoint がある PC（WSL を含む）では PowerPoint が起動して表の高さを測る。`auto` で作るのは、人がそう指定したときだけ。
 
 | 何で決まるか | 中身 |
 |---|---|

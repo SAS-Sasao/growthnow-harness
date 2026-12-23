@@ -111,8 +111,10 @@
   UI 画面の型と共通部品（オーナー指摘 2026-12-24。原本は docs/02-design/02-screens/ui-parts.yaml。tools/common_scan.py）:
      UI1 型が無い・区画が型に無い / UI2 共通メッセージの場面に文言を書いている・無い ref（エラー）/ UI3 一覧の上限と API の件数・並べ替えの引数 /
      UI4 呼ぶ API の共通のエラーの扱い / UI5 操作の帯と取り返せない操作の確認 / UI6 差し込みの書き方 / UI7 区分の値の写し /
-     UI8 戻ると語尾の言い方 / UI10 共通の候補（common-candidates.yaml）の採否と理由 / UI11 色と寸法のトークンと文字の対比（切れた参照はエラー）/
-     UI12 部品ごとの使いやすさの決まり（WCAG 2.2 の基準の番号）。UI9 は欠番（Y5 が受け持つ）
+     UI8 戻ると語尾の言い方 / UI10 共通の候補（common-candidates.yaml）の採否と理由 /
+     UI11 実装（src/web）で部品の元の道具を直接使う・社内向けと社外向けの読み込み（エラー）/ UI12 部品ごとの使いやすさの決まり /
+     UI13 色と寸法のトークンと文字の対比（切れた参照はエラー）/ UI14 廃止の型・部品・共通メッセージを使う / UI15 目視の決め事の件数。
+     UI9 は欠番（Y5 が受け持つ）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
      E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
@@ -159,7 +161,7 @@ import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）
 import legacy  # noqa: E402  （現行の引き継ぎの原本の検査。LG1〜LG5）
 import mig_check  # noqa: E402  （現行の引き継ぎの対応の原本の検査。MG1）
 import data_std  # noqa: E402  （データ設計の標準。D9〜D15・D25。オーナー指摘 2026-12-21）
-import common_scan  # noqa: E402  （画面の型と共通部品。UI1〜UI12。オーナー指摘 2026-12-24）
+import common_scan  # noqa: E402  （画面の型と共通部品。UI1〜UI15。オーナー指摘 2026-12-24）
 import check_levels  # noqa: E402  （警告の優先度・残す理由・ゲートの記録と格上げ。オーナー承認 2026-12-22）
 
 ID_RE = re.compile(
@@ -704,10 +706,11 @@ def check_screen_details(repo: Repo, rep: Report):
 
 
 def check_common(repo: Repo, rep: Report):
-    """UI1〜UI12 画面の型と共通部品・共通の候補の採否（tools/common_scan.py）。"""
+    """UI1〜UI15 画面の型と共通部品・共通の候補の採否（tools/common_scan.py）。"""
     path = repo.root / common_scan.CANDIDATES
     recorded = load_yaml(path, rep) if path.is_file() else None
     found = common_scan.check(repo.screens, repo.d("ui-parts.yaml"), repo.openapi, list(repo.entities.values()), recorded)
+    found += common_scan.code_check(repo.root, repo.d("ui-parts.yaml"))
     for level, code, where, msg in found:
         (rep.err if level == "error" else rep.warn)(code, where or repo.dp(common_scan.STEM + ".yaml"), msg)
 

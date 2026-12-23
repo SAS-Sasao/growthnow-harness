@@ -20,12 +20,16 @@ parts:
 - id: PA-01
   name: ここに名前を書く
   rules:
-  - ここに決め事を書く
+  - rule: ここに決め事を書く
+    checked_by: UI5
   handles:
   - ここに扱うエラーを書く
+  wraps:
+  - ここに部品の元の道具を書く
   a11y:
   - sc: 4.1.3
     rule: ここに決め事を書く
+    checked_by: 目視
 tokens:   # 色と寸法。base は素の値、role は意味の名前（base を {道} で指す）。画面と実装は role の名前で引く
   color:
     $type: color

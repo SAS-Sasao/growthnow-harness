@@ -255,6 +255,23 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 - 画面の項目と動きの原本は設計の YAML（`specs/design/{業務}/screens/`）。`frontend-design` は見た目の選び方の指針
 - `.claude/settings.json` の `enabledPlugins` で有効にし、Actions は claude-code-action の `plugins` で入れる
 
+### 9.1 画面の型と共通部品（方法と出典）
+
+画面の繰り返しは人に聞かれる前に道具が数え、担当は候補の採否と理由を書き、決めた型と部品を原本 `docs/02-design/02-screens/ui-parts.yaml` に持つ。
+当てた方法は次のとおり。確かめ方の無い方法は「当てなかった理由」に書く。
+
+| 方法 | 出典 | 実務で何をするか | 当てた所 | 確かめ方 | 当てなかった理由 |
+|---|---|---|---|---|---|
+| 3 回目で共通にする（Rule of three） | https://en.wikipedia.org/wiki/Rule_of_three_(computer_programming) ・記事「The Rule of Three」https://blog.codinghorror.com/rule-of-three/ （個人のブログ） | 2 か所の似た作りはそのままにし、3 か所目で取り出す。再利用の部品は 3 つの違う使い所で試す | `common_scan` の候補の閾値 3 か所（仮の値。`meta.threshold` で案件が変える） | 閾値のテスト。試しの案件で誤検知を数えて見直す | 区分の値の写しは 2 画面で候補にする（使い回しでなく、値の正をエンティティに置くため） |
+| 部品の棚卸し（interface inventory） | https://bradfrost.com/blog/post/interface-inventory/ ・Atomic Design 4 章 https://atomicdesign.bradfrost.com/chapter-4/ | 全部の部品を集めて分類し、残す・直す・まとめるを決め、繰り返し見直す | `common_scan scan` と `common-candidates.yaml` の採る・採らない・保留、4 回の見直し | UI10 | 画面の撮影で集める手順は使わない（設計の段は画面が無い） |
+| 部品の変更・追加・廃止を分けて扱う | Atomic Design 5 章 https://atomicdesign.bradfrost.com/chapter-5/ | 変更の種類を分け、廃止は置き換え先を示して知らせ、誰が承認しどう伝えるかを決める | 型・部品・共通メッセージの `status: 廃止` と `replaced_by`。承認は画面一覧の承認、伝達は改版履歴 | UI14（廃止を使うと知らせ、仕様の版の確定ではエラー） | 変更の提案の窓口は、案件の問合せと決定の記録を使う（専用の会は置かない） |
+| 値を素の値と意味の名前の 2 段で持つ（デザイントークン） | https://www.designtokens.org/tr/drafts/format/ （下書きの版）・https://github.com/digital-go-jp/design-tokens | 色と寸法に名前を付け、画面と実装は意味の名前で引く | `ui-parts.yaml` の `tokens` | UI13（切れた参照はエラー・値の直書き・文字の対比） | 色の成分の表現と他の道具への書き出しは未実装 |
+| 使いやすさの基準 | WCAG 2.2 https://www.w3.org/TR/WCAG22/ | 対比・キーボード・押す所の大きさ・状態の知らせを部品ごとに決める | 部品の `a11y` と `contrast` の組 | UI12・UI13 | 支援技術の利用者の評価は人が要る |
+| 決まりを機械で読める形にし、機械で見られない分を分けて持つ | 記事「DESIGN.md + 壊れたら気づくハーネス」https://zenn.dev/tsubotax/articles/7f0d3693f70e2f （個人。禁止の型 76 件のうち自動で見つかるのは 19 件だった例）・デジタル庁 DS-930 1.0 の 4.2 | 規則ごとに自動か人かの印を付け、人が見る量を知る | 部品の決め事の各行の `checked_by`（検査の番号か 目視） | UI15（目視の件数） | 目視の行を機械に移すのは、誤検知を数えてから |
+| 業務の画面は部品の元の道具を直接使わせない | DS-930 1.0 の 3.4.3（点検表と自動の検査を合わせる） | 表や窓の道具は共有の部品だけが読み込む | 部品の `wraps` と実装の検査（`src/web`）。社内向けと社外向けの読み込みも止める | UI11（コメントと文字列を除いて読み込みを引く。別名は tsconfig の paths） | 言い換えて写した文言は機械で見ない（レビューで目視）。API の直の呼び出しと色の直書きは次の版の lint（後でやること 245） |
+
+止める相手は、担当が気づかずに作る繰り返しと作り直しである。わざと避ける書き方（実行時に組み立てた読み込み・名前を変えた再公開）までは止めず、そこはレビューで見る。
+
 ## 10. チームの終わり方
 
 各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（`tools/render.py`）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージとフェーズゲートのタグは人。

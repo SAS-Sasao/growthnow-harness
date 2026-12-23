@@ -569,7 +569,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="番号">245</td>
-<td data-label="内容"><div class="cw xl">使い続ける輪（lint）: 業務の画面（<code class="nw">src/web/internal</code>・<code class="nw">portal</code>）で、表・API の直の呼び出し・文言・色や余白の値を直に書いたら止める。社内向けと社外向けの互いの読み込みも止める。技術スタックの lint に足す</div></td>
+<td data-label="内容"><div class="cw xl">使い続ける輪（lint）: 業務の画面（<code class="nw">src/web/internal</code>・<code class="nw">portal</code>）で、API の直の呼び出し・画面の文言・色や余白の値を直に書いたら止める。技術スタックの lint に足す（部品の元の道具の読み込み・社内向けと社外向けの読み込み・共通の文言の写しは <code class="nw">spec_check</code> の UI11 が見る）</div></td>
 <td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
 </tr>
 <tr>
@@ -579,8 +579,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="番号">247</td>
-<td data-label="内容"><div class="cw xl">画面一覧の 3 章の「使う部品」が型ごとに繰り返して長い。型と部品の対応表の形にする</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="内容"><div class="cw xl">画面一覧の 3 章の「使う部品」が型ごとに繰り返して長い。ほとんどの型で使う部品は表の前の文にまとめ、列は型ごとに違う部品だけにした。全画面で使う部品の「使う画面」は件数で出す</div></td>
+<td data-label="状態"><div class="cw xl">済</div></td>
 </tr>
 <tr>
 <td data-label="番号">248</td>

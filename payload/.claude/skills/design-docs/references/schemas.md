@@ -402,7 +402,7 @@ concept: CE-010                     # 元の概念のエンティティ（1 つ�
 ## ui-parts.yaml（画面の型と共通部品）
 
 画面をいくつかの型と共通の部品で組むための決め。**画面の詳細（`specs/design/{業務}/screens/*.yaml`）を書く担当を並べる前に、ux-designer 1 人が書き終える**。
-雛形は `templates/standards/ui-parts.yaml`（型 12・部品 14 と使いやすさの決まり・色と寸法のトークンと対比の組・書式・方式の共通エラーの文言）。写して、案件の業務の言葉に直す。画面一覧（DOC-D13）の 3 章と 4 章になる（客先の承認に入る）。
+雛形は `templates/standards/ui-parts.yaml`（型と部品と使いやすさの決まり・色と寸法のトークンと対比の組・書式・方式の共通エラーの文言）。写して、案件の業務の言葉に直す。画面一覧（DOC-D13）の 3 章と 4 章になる（客先の承認に入る）。
 
 ```yaml
 # ui-parts.yaml（雛形の全体は templates/standards/ui-parts.yaml）
@@ -412,8 +412,9 @@ common_codes: [VERSION_CONFLICT, LOCK_TIMEOUT]   # 画面に扱いが要る、�
 patterns:
   - {id: PT-06, name: 伝票型の登録, areas: ["見出し", "操作"], slots: [header, lines, summary], parts: [PA-01, PA-07], use: 伝票の見出しと明細を入れて登録する}
 parts:
-  - {id: PA-01, name: 操作の帯, rules: [主な操作は 1 つだけにする, 取り返せない操作は確認の窓を通す]}
-  - {id: PA-07, name: メッセージ, handles: [VALIDATION_ERROR], a11y: [{sc: "4.1.3", rule: 操作の位置を動かさずに読み上げに伝える}], rules: [エラーの文言は何が起きたかと次にすることを書く]}
+  - {id: PA-01, name: 操作の帯, rules: [{rule: 主な操作は 1 つだけにする, checked_by: UI5}, {rule: 主な操作は色で区別する, checked_by: 目視}]}
+  - {id: PA-07, name: メッセージ, handles: [VALIDATION_ERROR], wraps: ["antd#message"],
+     a11y: [{sc: "4.1.3", rule: 操作の位置を動かさずに読み上げに伝える, checked_by: 目視}], rules: [{rule: エラーの文言は何が起きたかと次にすることを書く, checked_by: 目視}]}
 tokens:                                  # 色と寸法。base は素の値、role は意味の名前（base を {道} で指す）。画面と実装は role の名前で引く
   color:
     $type: color
@@ -429,9 +430,14 @@ messages:                                # code は API のエラーのコード
   - {id: MSG-C11, kind: 確認, when: 取り返せない操作の前, text: "{操作}を行います。よろしいですか。"}
 ```
 
-検査（`spec_check` の UI1〜UI12。`tools/common_scan.py`。UI9 は欠番）: 型が無い・型に無い区画（UI1）・共通メッセージの場面に文言を書いている・無い ref（UI2。無い ref はエラー）・
+部品の `rules` と `a11y` の各行は `checked_by`（確認する検査の番号。機械で確認しないものは `目視`）を持つ。目視の件数は UI15 が情報で出し、設計とコードのレビューで見る。
+`wraps` は部品の元の道具（`module` か `module#名前`）。`src/web/internal/`・`src/web/portal/` の業務の画面が直接読み込むと UI11 になる。技術スタックに合わせて直す。
+型・部品・共通メッセージをやめるときは行を消さず、`status: 廃止` と `replaced_by`（置き換え先の ID）を足す。文書には出ず、使っている所は UI14 が知らせる（仕様の版の確定の検査ではエラー）。
+
+検査（`spec_check` の UI1〜UI15。`tools/common_scan.py`。UI9 は欠番）: 型が無い・型に無い区画（UI1）・共通メッセージの場面に文言を書いている・無い ref（UI2。無い ref はエラー）・
 一覧の上限と API の件数・並べ替え（UI3）・呼ぶ API の共通のエラーの扱い（UI4）・操作の帯と確認（UI5）・差し込みの書き方（UI6）・区分の値の写し（UI7）・
-戻ると語尾の言い方（UI8）・共通の候補の採否と理由（UI10）・色と寸法のトークンと文字の対比（UI11。切れた参照はエラー）・部品の使いやすさの決まり（UI12）。
+戻ると語尾の言い方（UI8）・共通の候補の採否と理由（UI10）・実装の画面が部品の元の道具を直接使う、表や確認の窓を作る、共通の文言を写す（UI11。社内向けと社外向けの読み込みはエラー。言い換えた写しは機械で見ないので目視）・
+部品の使いやすさの決まり（UI12）・色と寸法のトークンと文字の対比（UI13。切れた参照はエラー）・廃止を使っている（UI14）・目視の決め事の件数（UI15）。
 直すときの影響は `uv run python tools/common_scan.py uses MSG-C01`。
 
 ## common-candidates.yaml

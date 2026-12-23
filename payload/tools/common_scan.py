@@ -20,8 +20,12 @@
   UI7  画面の区分の値の写しが、エンティティの値の並びと違う（写しをやめるなら type: enum だけ書く）
   UI8  戻る・ボタンの語尾の言い方が、決めた言い方と違う
   UI10 共通の候補に採否（decision）が無い・理由や行き先が無い
-  UI11 色と寸法のトークンが無い・意味の名前に値を直に書いている・参照が切れている・文字と地の対比が足りない（WCAG 1.4.3・1.4.11）
+  UI11 実装（src/web）: 業務の画面が部品の元の道具（部品の wraps）を直接読み込む・表や確認の窓を作る・共通の文言を写す・
+       社内向けと社外向けの読み込み（エラー）。コメントと文字列は除いて読み、別名は tsconfig の paths から引く。言い換えの写しは見ない（目視）
   UI12 部品に使いやすさの決まり（a11y: WCAG 2.2 の基準の番号と決め事）が無い
+  UI13 色と寸法のトークンが無い・意味の名前に値を直に書いている・参照が切れている・文字と地の対比が足りない（WCAG 1.4.3・1.4.11）
+  UI14 廃止にした型・部品・共通メッセージ（status: 廃止。置き換え先は replaced_by）を使っている
+  UI15 部品の決め事の確認の方法（checked_by: 検査の番号か 目視）の知らない値と、目視の件数（情報）
 UI9 は欠番（カンマで切れた値は spec_check の Y5 が受け持つ）。
 """
 from __future__ import annotations
@@ -30,6 +34,7 @@ import argparse
 import collections
 import json
 import pathlib
+import posixpath
 import re
 import sys
 
@@ -60,7 +65,9 @@ HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 KINDS = ("主", "通常", "取り返せない", "戻る")
 PART_BAR = "操作の帯"
 ZERO_RE = re.compile(r"(?<![0-9,.])0\s*件")
-CODE_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
+WORD_RE = re.compile(r"\b[A-Z][A-Z0-9_]{2,}\b")   # エラーのコードの形。下線の無いもの（FORBIDDEN）は知っているコードだけを拾う
+RETIRED = ("廃止", "削除")
+CHECK_MARKS = frozenset({f"UI{i}" for i in range(1, 16)} | {"D17", "目視"})
 ENUM_RE = re.compile(r"^\s*enum\s*\((.*)\)\s*$")
 
 
@@ -78,6 +85,11 @@ def _dicts(v) -> list[dict]:
     return [x for x in _list(v) if isinstance(x, dict)]
 
 
+def codes_in(text: str, known=()) -> list[str]:
+    """文の中のエラーのコード。下線のある語と、知っているコード（原本・API の定義）。"""
+    return list(dict.fromkeys(w for w in WORD_RE.findall(text) if "_" in w or w in known))
+
+
 def _values(v) -> list[str]:
     m = ENUM_RE.match(_s(v))
     return [x.strip() for x in m.group(1).split(",") if x.strip()] if m else []
@@ -93,8 +105,12 @@ class UI:
         self.patterns = {_s(p.get("id")): p for p in _dicts(doc.get("patterns"))}
         self.parts = {_s(p.get("id")): p for p in _dicts(doc.get("parts"))}
         self.messages = {_s(m.get("id")): m for m in _dicts(doc.get("messages"))}
-        self.by_code = {_s(m.get("code")): m for m in self.messages.values() if _s(m.get("code"))}
+        self.retired = {i: _s(x.get("replaced_by")) for rows in (self.patterns, self.parts, self.messages)
+                        for i, x in rows.items() if _s(x.get("status")) in RETIRED}   # 廃止の ID → 置き換え先
+        self.live = {i: m for i, m in self.messages.items() if i not in self.retired}
+        self.by_code = {_s(m.get("code")): m for m in self.live.values() if _s(m.get("code"))}
         self.common_codes = [_s(c) for c in _list(doc.get("common_codes")) if _s(c)]
+        self.codes = set(self.by_code) | set(self.common_codes)
         self.placeholder = _s(doc.get("placeholder")) or "{項目名}"
         self.wording = doc.get("wording") if isinstance(doc.get("wording"), dict) else {}
         self.tokens = tokens_of(doc.get("tokens"))
@@ -220,18 +236,18 @@ def zero_scene(m: dict) -> bool:
 def scene_of(m: dict, ui: UI) -> str:
     """画面の固有のメッセージが当たる共通メッセージの ID（コード・場面の言葉・同じ文言）。無ければ空。"""
     blob = f"{_s(m.get('when'))} {_s(m.get('text'))}"
-    codes = set(CODE_RE.findall(blob))
-    for cid, c in ui.messages.items():
+    codes = set(codes_in(blob, ui.codes))
+    for cid, c in ui.live.items():
         if _s(c.get("code")) and _s(c.get("code")) in codes:
             return "" if c.get("each") else cid   # each: 欄ごと・場面ごとの文言を持ってよいコード（入力の誤り）
     when = _s(m.get("when"))
-    for cid, c in ui.messages.items():
+    for cid, c in ui.live.items():
         for w in _list(c.get("words")):
             w = _s(w)
             if w and (ZERO_RE.search(when) if re.fullmatch(r"0\s*件", w) else w in when):
                 return cid
     text = _s(m.get("text")).rstrip("。")
-    for cid, c in ui.messages.items():
+    for cid, c in ui.live.items():
         if text and text == _s(c.get("text")).rstrip("。"):
             return cid
     return ""
@@ -366,30 +382,72 @@ def check(screens: dict[str, dict], ui_doc, openapi: dict, entities: list[dict],
     _decisions(screens, ui, openapi, recorded, out)
     _token_checks(ui, out)
     _a11y(ui, out)
+    _retired(screens, ui, out)
+    _marks(ui, out)
     return out
+
+
+def _retired(screens, ui, out):
+    def to(i):
+        r = ui.retired.get(i)
+        return f"置き換え先は {r}" if r else "指す先を直すか、外す"
+    for i, r in ui.retired.items():
+        if r and r not in ui.patterns and r not in ui.parts and r not in ui.messages:
+            out.append(("warn", "UI14", ORIGINAL, f"廃止の {i} の置き換え先 {r} が原本に無い"))
+    for pid, p in ui.patterns.items():
+        if pid in ui.retired:
+            continue
+        for x in map(_s, _list(p.get("parts"))):
+            if x in ui.retired:
+                out.append(("warn", "UI14", ORIGINAL, f"型 {pid} が廃止の部品 {x} を使っている（{to(x)}）"))
+    for sid, det in screens.items():
+        used = [_s(det.get("pattern"))]
+        used += [_s(m.get("ref")) for m in _dicts(det.get("messages"))]
+        used += [_s(e.get("message")) for e in _dicts(det.get("events"))]
+        used += [_s(a.get("confirm")) for a in _dicts(det.get("actions"))]
+        for i in dict.fromkeys(used):
+            if i in ui.retired:
+                out.append(("warn", "UI14", _s(det.get("_file") or det.get("_rel")), f"{sid} が廃止の {i} を使っている（{to(i)}）"))
+
+
+def rule_rows(part: dict) -> list[dict]:
+    """部品の決め事と使いやすさの決まりを {rule, checked_by} の並びにする（文字だけの行は印なし）。"""
+    return [x if isinstance(x, dict) else {"rule": _s(x)} for x in _list(part.get("rules")) + _list(part.get("a11y"))]
+
+
+def _marks(ui, out):
+    rows = [(pid, r) for pid, p in ui.parts.items() if pid not in ui.retired for r in rule_rows(p)]
+    if not rows:
+        return
+    unknown = [f"{pid} の {_s(r.get('checked_by'))}" for pid, r in rows if _s(r.get("checked_by")) not in CHECK_MARKS | {""}]
+    if unknown:
+        out.append(("warn", "UI15", ORIGINAL, f"決め事の checked_by が検査の番号でも目視でもない: {'・'.join(unknown)}"))
+    eyes = sum(1 for _, r in rows if _s(r.get("checked_by")) in ("", "目視"))
+    out.append(("warn", "UI15", ORIGINAL, f"部品の決め事と使いやすさの決まり {len(rows)} 件のうち、機械で確認しないもの（目視）が {eyes} 件。"
+                                          "設計とコードのレビューで見る"))
 
 
 def _token_checks(ui, out):
     if not ui.tokens:
-        out.append(("warn", "UI11", ORIGINAL, "色・文字の大きさ・余白のトークン（tokens）が無い。画面の担当が値を直に書き、画面ごとに色と余白がずれる"))
+        out.append(("warn", "UI13", ORIGINAL, "色・文字の大きさ・余白のトークン（tokens）が無い。画面の担当が値を直に書き、画面ごとに色と余白がずれる"))
         return
     for name, t in ui.tokens.items():
         v = t["value"]
         alias = ALIAS_RE.match(_s(v)) if isinstance(v, str) else None
         if alias and token_value(ui.tokens, name) is None:
-            out.append(("error", "UI11", ORIGINAL, f"トークン {name} の参照 {alias.group(1)} が引けない"))
+            out.append(("error", "UI13", ORIGINAL, f"トークン {name} の参照 {alias.group(1)} が引けない"))
         elif ".role." in f".{name}." and not alias:
-            out.append(("warn", "UI11", ORIGINAL, f"意味のトークン {name} に値を直に書いている。素の値（base）に置いて {{道}} で指す"))
+            out.append(("warn", "UI13", ORIGINAL, f"意味のトークン {name} に値を直に書いている。素の値（base）に置いて {{道}} で指す"))
     if not ui.contrast:
-        out.append(("warn", "UI11", ORIGINAL, "文字と地の対比を確認する組（contrast）が無い"))
+        out.append(("warn", "UI13", ORIGINAL, "文字と地の対比を確認する組（contrast）が無い"))
     for r in contrast_rows(ui):
         pair = f"{r['fg']} と {r['bg']}"
         if r["kind"] not in CONTRAST_MIN:
-            out.append(("warn", "UI11", ORIGINAL, f"対比の組 {pair} の種類 {r['kind']} が {'・'.join(CONTRAST_MIN)} のどれでもない"))
+            out.append(("warn", "UI13", ORIGINAL, f"対比の組 {pair} の種類 {r['kind']} が {'・'.join(CONTRAST_MIN)} のどれでもない"))
         if r["ratio"] is None:
-            out.append(("error", "UI11", ORIGINAL, f"対比の組 {pair} の色が引けない（色のトークンを指す）"))
+            out.append(("error", "UI13", ORIGINAL, f"対比の組 {pair} の色が引けない（色のトークンを指す）"))
         elif r["ratio"] < r["min"]:
-            out.append(("warn", "UI11", ORIGINAL, f"対比の組 {pair}（{r['use'] or r['kind']}）の比が {r['ratio']:.2f} で、下限の {r['min']} に足りない"))
+            out.append(("warn", "UI13", ORIGINAL, f"対比の組 {pair}（{r['use'] or r['kind']}）の比が {r['ratio']:.2f} で、下限の {r['min']} に足りない"))
 
 
 def _a11y(ui, out):
@@ -456,9 +514,9 @@ def handled_codes(ui: UI, det: dict) -> set[str]:
     """画面で扱いがある共通のエラーのコード: 型の部品の handles（文言のある分）・画面の ref・画面のメッセージと動きの文。"""
     out = ui.handles(_s(det.get("pattern"))) & set(ui.by_code)
     for m in resolve_messages(det, ui):
-        out |= {m["code"]} if m["code"] else set(CODE_RE.findall(f"{m['when']} {m['text']}"))
+        out |= {m["code"]} if m["code"] else set(codes_in(f"{m['when']} {m['text']}", ui.codes))
     for e in _dicts(det.get("events")):
-        out |= set(CODE_RE.findall(f"{_s(e.get('trigger'))} {_s(e.get('action'))}"))
+        out |= set(codes_in(f"{_s(e.get('trigger'))} {_s(e.get('action'))}", ui.codes))
     return out
 
 
@@ -533,21 +591,60 @@ def _raw(key, kind, ids, variants, found, note):
     return {"key": key, "kind": kind, "where": sorted(dict.fromkeys(ids)), "variants": variants, "found": found, "note": note}
 
 
+def each_codes(ui: UI) -> set[str]:
+    """欄ごと・場面ごとの文言を持ってよいコード。原本を写す前は雛形の決めを使う。"""
+    msgs = ui.messages.values() if ui.exists else _dicts(standard().get("messages"))
+    return {_s(m.get("code")) for m in msgs if m.get("each")}
+
+
+def standard() -> dict:
+    try:
+        return yaml.safe_load(STANDARD.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+
+
+def _scene_groups(rows: list[tuple[str, dict]]) -> list[list[tuple[str, dict]]]:
+    """コードも 0 件でもないメッセージを場面（種類と、数と括弧を除いた出る場面）でまとめる。
+    確認の文言は、結びが 8 字以上同じものも 1 つにする（「…捨てて戻りますか」の言い方の揺れ）。"""
+    groups: dict[tuple, list] = collections.defaultdict(list)
+    for sid, m in rows:
+        when = re.sub(r"（[^（）]*）|\([^()]*\)|[0-9,．.\s]+", "", _s(m.get("when")))
+        groups[(_s(m.get("kind")), when or _s(m.get("text")))].append((sid, m))
+    out: list[tuple[str, list]] = []
+    for (kind, _), g in sorted(groups.items(), key=lambda x: -len(x[1])):
+        ends = {_s(m.get("text")).rstrip("。")[-8:] for _, m in g if len(_s(m.get("text")).rstrip("。")) >= 8}
+        hit = next((o for o in out if kind == "確認" and o[0] == kind
+                    and ends & {_s(m.get("text")).rstrip("。")[-8:] for _, m in o[1]}), None)
+        if hit:
+            hit[1].extend(g)
+        else:
+            out.append((kind, list(g)))
+    return [g for _, g in out]
+
+
 def count_screens(screens: dict, ui: UI, openapi: dict, threshold: int) -> list[dict]:
     """画面の繰り返し: 共通メッセージ・区画の並び・戻るの言い方・検索条件・区分の値の写し・書式。"""
-    msgs: dict[str, list[tuple[str, str]]] = collections.defaultdict(list)
+    known = ui.codes | {c for a in api_index(openapi).values() for c in a["codes"]}
+    msgs: dict[str, list[tuple[str, dict]]] = collections.defaultdict(list)
+    rest: list[tuple[str, dict]] = []
     areas: dict[tuple, list[str]] = collections.defaultdict(list)
     backs: dict[str, list[str]] = collections.defaultdict(list)
-    conds: dict[str, list[str]] = collections.defaultdict(list)
+    conds: dict[str, list[tuple[str, str]]] = collections.defaultdict(list)
     copies: dict[str, list[str]] = collections.defaultdict(list)
     fmt: dict[str, list[str]] = collections.defaultdict(list)
+    formats = {_s(f.get("match")) for f in _dicts(ui.doc.get("formats"))}
     for sid, det in screens.items():
         for m in _dicts(det.get("messages")):
             if _s(m.get("ref")) or _s(m.get("own")):
                 continue
-            codes = [c for c in CODE_RE.findall(_s(m.get("when"))) if c != "ID"]
-            key = f"message:{codes[0]}" if codes else "message:0件" if zero_scene(m) else f"text:{_s(m.get('text'))}"
-            msgs[key].append((sid, _s(m.get("text"))))
+            codes = codes_in(_s(m.get("when")), known)
+            if codes:
+                msgs[f"message:{codes[0]}"].append((sid, m))
+            elif zero_scene(m):
+                msgs["message:0件"].append((sid, m))
+            else:
+                rest.append((sid, m))
         names = tuple(_s(a.get("name")) for a in areas_of(det))
         if names:
             areas[names].append(sid)
@@ -558,33 +655,44 @@ def count_screens(screens: dict, ui: UI, openapi: dict, threshold: int) -> list[
                 backs[lab].append(sid)
         search = det.get("search")
         for c in _dicts(search.get("conditions") if isinstance(search, dict) else search):
-            conds[f"{_s(c.get('name'))}（{_s(c.get('kind'))}）"].append(sid)
+            label = f"{_s(c.get('name'))}（{_s(c.get('kind'))}）"
+            conds[_s(c.get("maps_to")) or label].append((sid, label))
         for _name, ref, _vals, _sub in enum_copies(det):
             copies[ref].append(sid)
         for f in _dicts(det.get("fields")):
             t = _s(f.get("type")).lower()
-            if _s(f.get("io")) == "表示" and t.startswith(("decimal", "date", "timestamp")):
+            kind = next((k for k in ("decimal", "date", "timestamp") if t.startswith(k)), "")
+            if _s(f.get("io")) == "表示" and kind and kind not in formats:
                 fmt["書式あり" if _s(f.get("format")) else "書式なし"].append(sid)
+    for g in _scene_groups(rest):
+        m = g[0][1]
+        when = re.sub(r"（[^（）]*）|\([^()]*\)|[0-9,．.\s]+", "", _s(m.get("when"))) or _s(m.get("text"))
+        msgs[f"scene:{_s(m.get('kind'))}:{when}"] += g
     out = []
+    each = each_codes(ui)
     for key, rows in msgs.items():
-        texts = list(dict.fromkeys(t for _, t in rows))
+        texts = list(dict.fromkeys(_s(m.get("text")) for _, m in rows))
         ids = list(dict.fromkeys(i for i, _ in rows))
-        code = key.split(":", 1)[1]
-        cm = ui.by_code.get(code) if key.startswith("message:") else None
-        if len(ids) < threshold or (cm and cm.get("each")):
+        if len(ids) < threshold or key.split(":", 1)[1] in each:
             continue
-        note = f"共通メッセージ {_s(cm.get('id'))} を指す" if cm else "共通メッセージに足して各画面は ref で指す"
-        out.append(_raw(key, "メッセージ", ids, texts, f"{len(ids)} 画面で文言が {len(texts)} 通り", note))
+        hits = collections.Counter(c for _, m in rows if (c := scene_of(m, ui)))
+        cid = hits.most_common(1)[0][0] if hits else ""
+        note = f"共通メッセージ {cid} を指す" if cid else "共通メッセージに足して各画面は ref で指す"
+        out.append({**_raw(key, "メッセージ", ids, texts, f"{len(ids)} 画面で文言が {len(texts)} 通り", note), "common": cid})
     for names, ids in areas.items():
         if len(ids) >= threshold:
             out.append(_raw("areas:" + "/".join(names), "区画の並び", ids, ["→".join(names)], f"同じ区画の並びが {len(ids)} 画面", "型にする（pattern）"))
-    if len(backs) > 1:
-        out.append(_raw("back", "戻るの言い方", [i for v in backs.values() for i in v], [f"{k} {len(v)}" for k, v in backs.items()],
-                        f"戻るの言い方が {len(backs)} 通り", "wording.back に決める"))
-    for name, ids in conds.items():
+    decided = {_s(x) for x in _list(ui.wording.get("back"))}
+    odd = {k: v for k, v in backs.items() if k not in decided}
+    if odd and (decided or len(backs) > 1):
+        out.append(_raw("back", "戻るの言い方", [i for v in odd.values() for i in v], [f"{k} {len(v)}" for k, v in odd.items()],
+                        f"決めた言い方に無い戻るが {len(odd)} 通り" if decided else f"戻るの言い方が {len(backs)} 通り", "wording.back に決める"))
+    for ref, rows in conds.items():
+        ids = [i for i, _ in rows]
         if len(set(ids)) >= threshold:
-            out.append(_raw(f"search:{name}", "検索条件", ids, [name], f"条件「{name}」が {len(set(ids))} 画面",
-                            "部品にする（入れ方と引き方を 1 つに）"))
+            labels = collections.Counter(label for _, label in rows)
+            found = f"条件「{labels.most_common(1)[0][0]}」が {len(set(ids))} 画面" + (f"（名前と探し方が {len(labels)} 通り）" if len(labels) > 1 else "")
+            out.append(_raw(f"search:{ref}", "検索条件", ids, [f"{k} {v}" for k, v in labels.items()], found, "部品にする（入れ方と引き方を 1 つに）"))
     many = {ref: ids for ref, ids in copies.items() if len(set(ids)) >= 2}
     if many:   # 打ち手はどれも同じ（写しをやめる）なので、属性ごとに分けずに 1 件にする
         out.append(_raw("enum", "区分の値の写し", [i for ids in many.values() for i in ids],
@@ -683,15 +791,9 @@ def candidates(screens: dict[str, dict], ui: UI, openapi: dict | None = None, th
 
 def _auto(c: dict, ui: UI) -> dict:
     """部品の原本にもう共通の文言があるメッセージの候補は、道具が「採る」を入れる（人が同じ判断を繰り返さない）。"""
-    key = c["key"]
-    cm = None
-    if key == "message:0件":
-        cm = next((m for m in ui.messages.values() for w in _list(m.get("words")) if re.fullmatch(r"0\s*件", _s(w))), None)
-    elif key.startswith("message:"):
-        cm = ui.by_code.get(key.split(":", 1)[1])
-    if not cm:
+    if not c.get("common"):
         return {}
-    return {"decision": "採る", "to": f"ui-parts.yaml#{_s(cm.get('id'))}", "reason": "部品の原本にある", "owner": "common_scan"}
+    return {"decision": "採る", "to": f"ui-parts.yaml#{c['common']}", "reason": "部品の原本にある", "owner": "common_scan"}
 
 
 def merge(found: list[dict], ui: UI, recorded) -> list[dict]:
@@ -782,6 +884,216 @@ def uses(screens: dict[str, dict], ui_doc, openapi: dict, ids: list[str] | None 
     return [{"id": i, "kind": k, "name": n, "screens": sorted(s),
              "apis": sorted({a for sid in s for a in apis_of(screens.get(sid) or {})})}
             for i, k, n, s in rows if not ids or i in ids]
+
+
+# ---------------------------------------------------------------- 実装（src/web）
+SRC_EXT = (".ts", ".tsx", ".js", ".jsx", ".vue", ".svelte")
+TEST_FILE_RE = re.compile(r"\.(test|spec|e2e|stories)\.[a-z]+$")
+TEST_DIRS = {"__tests__", "__mocks__", "e2e", "node_modules"}
+SIDES = ("internal", "portal")
+IMPORT_AT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)(['"])""")
+
+
+def strip_js(src: str) -> tuple[str, str]:
+    """(コメントを空白にした文, コメントと文字列の中身を空白にした文)。行と位置は変えない。
+    テンプレートの ${…} の中は読む。引用の文字列は行をまたがないので、行末で閉じたとみなす（JSX の文の ' で後ろを落とさない）。"""
+    nc, co = list(src), list(src)
+
+    def blank(buf, a, b):
+        for k in range(a, min(b, len(buf))):
+            if buf[k] != "\n":
+                buf[k] = " "
+
+    i, n, prev, stack = 0, len(src), "", []
+    while i < n:
+        c, two = src[i], src[i:i + 2]
+        if two in ("//", "/*"):
+            j = src.find("\n" if two == "//" else "*/", i + 2)
+            j = n if j < 0 else j + (0 if two == "//" else 2)
+            blank(nc, i, j)
+            blank(co, i, j)
+            i = j
+            continue
+        if c in "'\"":
+            j = i + 1
+            while j < n and src[j] not in (c, "\n"):
+                j += 2 if src[j] == "\\" else 1
+            blank(co, i + 1, j)
+            i, prev = j + 1, c
+            continue
+        if c == "`" or (c == "}" and stack and stack[-1] == 0):
+            if c == "}":
+                stack.pop()
+            j = i + 1
+            while j < n and src[j] != "`" and src[j:j + 2] != "${":
+                j += 2 if src[j] == "\\" else 1
+            blank(co, i + 1, j)
+            if src[j:j + 2] == "${":
+                stack.append(0)
+                i, prev = j + 2, "{"
+            else:
+                i, prev = j + 1, "`"
+            continue
+        if c == "/" and (not prev or prev in "(,=:[!&|?{;+-*%>~^"):   # 正規表現の字句（JSX の </ と /> は当たらない）
+            j, cls = i + 1, False
+            while j < n and src[j] != "\n" and (cls or src[j] != "/"):
+                if src[j] == "\\":
+                    j += 2
+                    continue
+                cls = True if src[j] == "[" else False if src[j] == "]" else cls
+                j += 1
+            if j < n and src[j] == "/":
+                blank(co, i + 1, j)
+                i, prev = j + 1, "/"
+                continue
+        if stack and c in "{}":
+            stack[-1] += 1 if c == "{" else -1
+        if not c.isspace():
+            prev = c
+        i += 1
+    return "".join(nc), "".join(co)
+
+
+def imports_of(src: str, code: str):
+    """(指定, 読み込んだ名前の集まり。全部は None, 型だけか)。code はコメントと文字列を除いた文。"""
+    for m in IMPORT_AT.finditer(code):
+        at = m.start(1)
+        end = src.find(m.group(1), at + 1)
+        if end < 0:
+            continue
+        spec = src[at + 1:end]
+        if "(" in m.group(0):
+            yield spec, None, False
+            continue
+        head = max(code.rfind("import", 0, at), code.rfind("export", 0, at))
+        clause = re.sub(r"^(?:import|export)\s*", "", code[head:m.start()].strip()) if head >= 0 else ""
+        type_only = bool(re.match(r"type\b\s*[\w{*]", clause))
+        if "*" in clause:
+            yield spec, None, type_only
+            continue
+        names = set()
+        braces = re.search(r"\{([^}]*)\}", clause, re.S)
+        for part in braces.group(1).split(",") if braces else []:
+            words = part.split()
+            if words and words[0] != "type":
+                names.add(words[0])
+        if re.match(r"(?!type\b)[A-Za-z_$]", clause):
+            names.add("default")
+        yield spec, names, type_only
+
+
+def _jsonc(path: pathlib.Path) -> dict:
+    try:
+        text = strip_js(path.read_text(encoding="utf-8"))[0]
+        return json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
+    except (OSError, ValueError):
+        return {}
+
+
+def tsconfig_paths(root: pathlib.Path) -> list[tuple[str, str]]:
+    """tsconfig の paths を (別名の形, root からの行き先の形) にする。extends はたどる。"""
+    out: list[tuple[str, str]] = []
+    queue = [root / d / f for d in (".", "src/web") for f in ("tsconfig.json", "tsconfig.app.json")]
+    seen = set()
+    while queue:
+        cfg = queue.pop(0).resolve()
+        if cfg in seen or not cfg.is_file():
+            continue
+        seen.add(cfg)
+        d = _jsonc(cfg)
+        for e in _list(d.get("extends")):
+            if _s(e).startswith("."):
+                queue.append(cfg.parent / (_s(e) if _s(e).endswith(".json") else _s(e) + ".json"))
+        opt = d.get("compilerOptions") if isinstance(d.get("compilerOptions"), dict) else {}
+        base = cfg.parent / _s(opt.get("baseUrl") or ".")
+        for k, v in (opt.get("paths") or {}).items():
+            if _list(v):
+                target = posixpath.normpath((base / _s(_list(v)[0])).as_posix())
+                out.append((k, posixpath.relpath(target, root.resolve().as_posix())))
+    return sorted(out, key=lambda x: -len(x[0]))
+
+
+def _side(spec: str, rel: str, aliases) -> str:
+    """import の指定が指す src/web の下の置き場所（internal・portal・shared）。分からなければ空。"""
+    target = ""
+    if spec.startswith("."):
+        target = posixpath.normpath(posixpath.join("src/web", posixpath.dirname(rel), spec))
+    else:
+        for pat, to in aliases:
+            pre, star, suf = pat.partition("*")
+            if (star and spec.startswith(pre) and spec.endswith(suf)) or spec == pat:
+                target = posixpath.normpath(to.replace("*", spec[len(pre):len(spec) - len(suf)]))
+                break
+        else:   # tsconfig に無い別名（ビルドの道具の側の @internal/… など）
+            m = re.match(r"^(?:@|~/?|src/web/|@/)(?:web/)?(internal|portal|shared)(/.*)?$", spec)
+            target = f"src/web/{m.group(1)}{m.group(2) or ''}" if m else ""
+    return target.split("/")[2] if target.startswith("src/web/") else ""
+
+
+def wraps_of(ui: UI) -> list[tuple[str, str, str]]:
+    """(道具の module, 名前。全部は空, 部品の ID と名前)。部品の wraps は module か module#名前。"""
+    parts = ui.parts if ui.exists else UI(standard()).parts
+    out = []
+    for pid, p in parts.items():
+        for w in map(_s, _list(p.get("wraps"))):
+            mod, _, name = w.partition("#")
+            out.append((mod, name, f"{pid} {_s(p.get('name'))}"))
+    return out
+
+
+def _wrapped(spec: str, names, wraps):
+    for mod, name, part in wraps:
+        if spec == mod:
+            if not name or names is None or name in names:
+                yield mod, name, part
+        elif spec.startswith(mod + "/"):
+            if not name or spec.rsplit("/", 1)[-1].replace("-", "").lower() == name.lower():
+                yield mod, name, part
+
+
+def code_check(root: pathlib.Path, ui_doc) -> list[tuple[str, str, str, str]]:
+    web = root / "src/web"
+    if not any((web / s).is_dir() for s in SIDES):
+        return []
+    if not (web / "shared").is_dir():
+        return [("warn", "UI11", "src/web/shared", "画面の共通の置き場所（src/web/shared）が無い。共通部品を先に作る")]
+    ui = UI(ui_doc)
+    out: list[tuple[str, str, str, str]] = []
+    if not any(re.search(r"catalog|見本", p.name, re.I) for p in (web / "shared").rglob("*")):
+        out.append(("warn", "UI11", "src/web/shared", "部品の見本の画面（名前に catalog を含むファイル）が無い。visual-check はここを撮る"))
+    texts = [(cid, _s(m.get("text")).split("{")[0].rstrip("。")) for cid, m in ui.live.items()]
+    texts = [(c, t) for c, t in texts if len(t) >= 8]
+    aliases, wraps = tsconfig_paths(root), wraps_of(ui)
+    for side in ("shared", *SIDES):
+        for p in sorted((web / side).rglob("*")):
+            rel = p.relative_to(web).as_posix()
+            if p.suffix not in SRC_EXT or not p.is_file() or TEST_DIRS & set(p.relative_to(web).parts) or TEST_FILE_RE.search(p.name):
+                continue
+            where = f"src/web/{rel}"
+            src = p.read_text(encoding="utf-8", errors="ignore")
+            plain, code = strip_js(src)
+            hits: dict[str, None] = {}
+            for spec, names, type_only in imports_of(src, code):
+                t = _side(spec, rel, aliases)
+                if (side == "shared" and t in SIDES) or (side in SIDES and t in SIDES and t != side):
+                    out.append(("error", "UI11", where, f"{side} が {t} を読み込んでいる（{spec}）。共有は src/web/shared に置く"))
+                if side != "shared" and not type_only:
+                    for mod, name, part in _wrapped(spec, names, wraps):
+                        hits[f"部品の元の道具 {mod}{' の ' + name if name else ''} を直接読み込んでいる（{part}）"] = None
+            if side == "shared":
+                continue
+            for tag in dict.fromkeys(re.findall(r"<(table|dialog)\b", code)):
+                hits[f"<{tag}> を画面の中で作っている"] = None
+            for window, bare in re.findall(r"(?<![\w.$])(?:window\.(confirm|alert)|(confirm|alert))\s*\(", code):
+                if window or not re.search(rf"(?:const|let|var|function|import)\s+{bare}\b|[{{,]\s*{bare}\s*[,}}:=]", code):
+                    hits["確認の窓をブラウザの機能で出している"] = None
+            for h in hits:
+                out.append(("warn", "UI11", where, f"{h}。src/web/shared の部品を使う（足りなければ共通部品に足す）"))
+            for cid, t in texts:
+                if t in plain:
+                    out.append(("warn", "UI11", where, f"共通メッセージ {cid} の文言を書き写している。共有の表から引く"))
+                    break
+    return out
 
 
 # ---------------------------------------------------------------- コマンド

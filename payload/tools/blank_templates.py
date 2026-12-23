@@ -192,7 +192,7 @@ def shapes(root: pathlib.Path) -> dict[tuple[str, str], dict]:
 # ---------------------------------------------------------------- 値を空にする
 ID_VALUE = re.compile(r"^(?:[A-Z]{1,6}(?:-[A-Z0-9]{1,8})+(?:[.#][^\s、。]*)?|[A-F](?:\.\d+)+|\d+(?:\.\d+)*)$")
 TYPE_VALUE = re.compile(r"^(?:string|decimal)\(\d+(?:,\d+)?\)$|^(?:string|integer|bigint|date|timestamp|boolean|text|int)$")
-FIXED_KEYS = {"kind", "status", "means", "op", "io", "currency", "technique", "stage", "placeholder", "suru", "sc"}   # 決まった値の項目は例の値を残す
+FIXED_KEYS = {"kind", "status", "means", "op", "io", "currency", "technique", "stage", "placeholder", "suru", "sc", "checked_by"}   # 決まった値の項目は例の値を残す
 LIST_KEYS = {"type", "area", "category", "level", "impact", "likelihood", "handling"}   # docs/lists.yaml にある値なら残す項目
 KEEP_NUMBERS = {"order", "level", "no", "seq", "priority", "years", "days_per_month", "phase", "step", "step_minutes"}
 JA = {"abbr": "略称", "who": "誰", "column": "列の名前", "table": "テーブル名", "code": "コード", "message": "文言", "action": "処理",
@@ -222,7 +222,7 @@ lines=行の範囲 reason_type=理由の区分 retention=保持の期間 stateme
 UI_JA = dict(x.split("=", 1) for x in """
 placeholder=差し込みの書き方 back=戻るの言い方 suru=語尾の決め common_codes=共通のエラーのコード areas=区画 slots=差し込む区画
 use=使う場面 handles=扱うエラー match=項目の型 words=当たる言葉 parts=部品 header=見出しの区画 lines=明細の区画 sortable=並べ替えできる列
-pattern=画面の型 ref=共通メッセージ rule=決め事 a11y=使いやすさの決まり rules=決め事 target=目標 basis=根拠 $description=使う所
+pattern=画面の型 ref=共通メッセージ rule=決め事 a11y=使いやすさの決まり rules=決め事 target=目標 basis=根拠 $description=使う所 checked_by=確認の方法 wraps=部品の元の道具 replaced_by=置き換え先
 """.split())
 
 

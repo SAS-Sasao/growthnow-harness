@@ -634,6 +634,19 @@ def _screen_names(m: Model, ids) -> str:
     return "\n".join(m.name(i) for i in ids) or "—"
 
 
+SC_LIST_RE = re.compile(r"\bSC-(\d+)((?:[・、,]\d+)*)(?![0-9])")
+
+
+def _screen_ids_to_names(m: Model, text: str) -> str:
+    """文の中の画面の ID（SC-02・04 の略した並びも）を画面の名前にする。無い ID があれば、その並びはそのまま。"""
+    known = {s(x.get("id")) for x in m.items("screens")}
+
+    def names(x) -> str:
+        ids = [f"SC-{n}" for n in [x.group(1), *re.findall(r"\d+", x.group(2))]]
+        return "・".join(m.name(i) for i in ids) if set(ids) <= known else x.group(0)
+    return SC_LIST_RE.sub(names, text)
+
+
 def _style_rows(m: Model) -> list[list]:
     style = (m.y.get("screens") or {}).get("style")
     if isinstance(style, dict):
@@ -641,9 +654,9 @@ def _style_rows(m: Model) -> list[list]:
         for k, v in style.items():
             key = s(k)
             label = STYLE_NAMES.get(key.lower(), "方針" if key.isascii() else key)
-            rows.append([label, "\n".join(s(x) for x in as_list(v))])
+            rows.append([label, _screen_ids_to_names(m, "\n".join(s(x) for x in as_list(v)))])
         return rows
-    return [["方針", s(v)] for v in as_list(style)]
+    return [["方針", _screen_ids_to_names(m, s(v))] for v in as_list(style)]
 
 
 def _default_text(d: dict) -> str:
@@ -654,8 +667,13 @@ def _default_text(d: dict) -> str:
 TOKEN_GROUPS = {"color": "色", "font": "文字の大きさ", "space": "余白", "size": "寸法"}
 
 
-def _a11y_lines(p: dict) -> str:
-    return "\n".join(f"使いやすさ（WCAG 2.2 の {s(r.get('sc'))}）: {s(r.get('rule'))}" for r in as_list(p.get("a11y")) if isinstance(r, dict))
+def _rule_lines(p: dict) -> str:
+    out = []
+    for r in UIP.rule_rows(p):
+        text = s(r.get("rule"))
+        if text:
+            out.append(f"使いやすさ（WCAG 2.2 の {s(r.get('sc'))}）: {text}" if s(r.get("sc")) else text)
+    return "\n".join(out)
 
 
 def _token_name(path: str) -> tuple[str, str]:
@@ -698,24 +716,60 @@ def _contrast_text_rows(ui: UIP.UI) -> list[list]:
     return rows
 
 
+def _live(ui: UIP.UI, rows: dict) -> dict:
+    """廃止にした型・部品・共通メッセージは文書に出さない。"""
+    return {k: v for k, v in rows.items() if k not in ui.retired}
+
+
+def _widely_used(ui: UIP.UI) -> list[tuple[str, list[str]]]:
+    """ほとんどの型（6 分の 5 以上で 3 型以上）で使う部品と、使わない型の名前。型の表の列には出さず、表の前の文にまとめる。"""
+    pats = _live(ui, ui.patterns)
+    need = max(3, -(-len(pats) * 5 // 6))
+    out = []
+    for pid in _live(ui, ui.parts):
+        lack = [s(p.get("name")) for p in pats.values() if pid not in map(s, as_list(p.get("parts")))]
+        if len(pats) - len(lack) >= need:
+            out.append((pid, lack))
+    return out
+
+
+def ui_common_lead(m: Model) -> str:
+    ui = ui_model(m)
+    names = [f"{s(ui.parts[pid].get('name'))}（{'・'.join(lack) + 'を除く' if lack else 'すべての型'}）" for pid, lack in _widely_used(ui)]
+    return f"次の部品はほとんどの型で使うので、表の列には型ごとに違う部品だけを示す。{'、'.join(names)}。" if names else ""
+
+
+def _used_screens(m: Model, ids: list) -> str:
+    """部品を使う画面。ほとんどの画面で使う部品は、数と使わない画面で示す（全画面の名前を並べない）。"""
+    total = list(m.screen_details)
+    lack = [i for i in total if i not in set(ids)]
+    if len(total) > 5 and len(ids) >= len(total) * 0.8:
+        if not lack:
+            return f"全 {len(total)} 画面"
+        tail = f"\n（{'・'.join(m.name(i) for i in lack)}を除く）" if len(lack) <= 5 else ""
+        return f"全 {len(total)} 画面のうち {len(ids)} 画面{tail}"
+    return _screen_names(m, ids)
+
+
 def ui_blocks(m: Model) -> list[tuple[str, list[tuple[str, float, str]], list[list]]]:
     """画面の型・共通部品・書式・見た目の方針の表。[(見出し, 列, 行)]。行の無い表は出さない。"""
     ui = ui_model(m)
     if not ui.exists:
         return []
     used = {r["id"]: r["screens"] for r in UIP.uses(m.screen_details, ui.doc, m.openapi)}
+    widely = {pid for pid, _ in _widely_used(ui)}
     out = []
     pats = []
-    for pid, p in ui.patterns.items():
+    for pid, p in _live(ui, ui.patterns).items():
         areas = " → ".join(s(a) for a in as_list(p.get("areas")))
         slots = "・".join(SLOT_NAMES.get(s(x), "追加の区画") for x in as_list(p.get("slots")))
-        parts = "・".join(s(x.get("name")) for x in ui.pattern_parts(pid))
+        parts = "・".join(s(x.get("name")) for x in ui.pattern_parts(pid) if s(x.get("id")) not in widely | set(ui.retired))
         pats.append([s(p.get("name")), "\n".join(x for x in (areas, slots and f"差し込む区画: {slots}", s(p.get("use"))) if x) or "—",
                      parts or "—", _screen_names(m, used.get(pid, [])), pid])
-    out.append(("画面の型", [("型", 22, "text"), ("区画の並びと使う場面", 46, "text"), ("使う部品", 30, "text"), ("使う画面", 24, "text"), ("ID", 8, "id")], pats))
-    parts = [[s(p.get("name")), "\n".join(x for x in ("\n".join(s(r) for r in as_list(p.get("rules"))), _a11y_lines(p)) if x) or "—",
-              _default_text(p.get("defaults") or {}),
-              _screen_names(m, used.get(pid, [])), pid] for pid, p in ui.parts.items()]
+    out.append(("画面の型", [("型", 22, "text"), ("区画の並びと使う場面", 46, "text"), ("型ごとに違う部品" if widely else "使う部品", 30, "text"),
+                          ("使う画面", 24, "text"), ("ID", 8, "id")], pats))
+    parts = [[s(p.get("name")), _rule_lines(p) or "—", _default_text(p.get("defaults") or {}),
+              _used_screens(m, used.get(pid, [])), pid] for pid, p in _live(ui, ui.parts).items()]
     out.append(("共通部品", [("部品", 22, "text"), ("決め事", 46, "text"), ("既定の値", 30, "text"), ("使う画面", 24, "text"), ("ID", 8, "id")], parts))
     fmts = [[s(f.get("name")), s(f.get("format"))] for f in as_list(ui.doc.get("formats")) if isinstance(f, dict)]
     out.append(("書式", [("項目の種類", 22, "text"), ("表し方", 100, "text")], fmts))
@@ -733,7 +787,7 @@ def ui_message_rows(m: Model) -> list[list]:
     ui = ui_model(m)
     used = {r["id"]: r["screens"] for r in UIP.uses(m.screen_details, ui.doc, m.openapi)}
     return [[str(k), s(x.get("text")), s(x.get("kind")), s(x.get("when")) or "—", s(x.get("code")) or "—",
-             _screen_names(m, used.get(cid, [])), cid] for k, (cid, x) in enumerate(ui.messages.items(), 1)]
+             _screen_names(m, used.get(cid, [])), cid] for k, (cid, x) in enumerate(ui.live.items(), 1)]
 
 
 # ---------------------------------------------------------------- 一覧の表（HTML と Excel で同じ列）
@@ -1068,7 +1122,9 @@ def view_html(m: Model, view: str, at: str) -> str:
         blocks = ui_blocks(m)
         if not blocks:
             return '<p class="empty">この章はまだ書いていない</p>'
-        return "".join(f"<h3>{html.escape(t)}</h3>" + _table_html(cols, rows, f"v-{view}-{k}", t, at) for k, (t, cols, rows) in enumerate(blocks, 1))
+        lead = ui_common_lead(m)
+        return "".join(f"<h3>{html.escape(t)}</h3>" + (f"<p>{html.escape(lead)}</p>" if t == "画面の型" and lead else "")
+                       + _table_html(cols, rows, f"v-{view}-{k}", t, at) for k, (t, cols, rows) in enumerate(blocks, 1))
     cols, rows, note = view_rows(m, view)
     if not rows:
         return '<p class="empty">この章はまだ書いていない</p>'
@@ -1121,11 +1177,15 @@ class Book:
         ST.excel_workbook(self.wb)
         self.title, self.cover, self.about, self.position = title, cover, about, position
         self.toc: list[tuple[str, str, str]] = []   # (目次の文字, シート名, 何が書いてあるか)
+        self.chapter = 0
         self.cover_ws = self.wb.active
         self.cover_ws.title = TOC_SHEET
 
-    def _new(self, name: str, lead: str):
-        n = len(self.toc) + 1
+    def _new(self, name: str, lead: str, sub: int = 0):
+        """sub は 1 つの章を何枚かに分けるときの枝番（1 始まり。1 枚目で章の番号が進む）。"""
+        if sub <= 1:
+            self.chapter += 1
+        n = f"{self.chapter}-{sub}" if sub else str(self.chapter)
         label = f"{n}. {name}"
         sheet = re.sub(r"[\[\]:*?/\\]", "", f"{n}.{name}")[:31]
         ws = self.wb.create_sheet(sheet)
@@ -1134,11 +1194,11 @@ class Book:
         return ws, lead
 
     def table(self, name: str, lead: str, cols: list[tuple[str, float, str]], rows: list[list], note: str = "",
-              base: str = "", freeze: bool = True) -> None:
+              base: str = "", freeze: bool = True, sub: int = 0) -> None:
         """表のシート。1 行目 見出し・2 行目 冒頭の文・4 行目 表の見出し・5 行目から本体。base は deliverables/ からのこのブックのパス（リンクを相対にする）。"""
         from openpyxl.styles import Alignment, Font
         from openpyxl.utils import get_column_letter
-        ws, lead = self._new(name, lead)
+        ws, lead = self._new(name, lead, sub)
         if not rows:
             rows = [[EMPTY] + [""] * (len(cols) - 1)]
         for j, (h, w, _) in enumerate(cols, 1):
@@ -1175,12 +1235,12 @@ class Book:
             ws.row_dimensions[last + 2].height = DL.row_height_pt(nc.value.count("\n") + 1, ST.pt("note", "excel"))
         DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5" if freeze else None)
 
-    def stacked(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, float, str]], list[list]]]) -> None:
+    def stacked(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, float, str]], list[list]]], sub: int = 0) -> None:
         """1 枚のシートに、見出しの付いた表を縦に並べる（画面の型と共通部品の章）。列の幅はいちばん列の多い表で決め、
         列の少ない表は最後の列を右端まで結合する。"""
         from openpyxl.styles import Alignment, Font
         from openpyxl.utils import get_column_letter
-        ws, lead = self._new(name, lead)
+        ws, lead = self._new(name, lead, sub)
         blocks = blocks or [("", [("区分", 16, "text"), ("内容", 80, "text")], [])]   # 原本の無い案件もシートの形はそろえる
         ncol = max(len(c) for _, c, _ in blocks)
         widest = next(c for _, c, _ in blocks if len(c) == ncol)
@@ -1189,6 +1249,7 @@ class Book:
         ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=ncol)
         self._lead(ws, lead, ncol)
         r = 4
+        spans: list[tuple[int, int]] = []   # 表ごとの（見出しの行, 最後の行）
         for title, cols, rows in blocks:
             c = ws.cell(row=r, column=1, value=title or None)
             c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
@@ -1205,8 +1266,10 @@ class Book:
                 for y in range(head, last + 1):
                     ws.merge_cells(start_row=y, end_row=y, start_column=len(cols), end_column=ncol)
             DL.fit_rows(ws, head, last)
+            spans.append((r, last))
             r = last + 2
         DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True}, freeze="A4")
+        _break_before(ws, spans)
 
     def kv(self, name: str, lead: str, pairs: list[tuple[str, object]], base: str = "") -> None:
         """項目と内容の 2 列のシート（概要など。文で読む項目）。"""
@@ -1405,7 +1468,7 @@ def toc_mismatches(path: pathlib.Path) -> list[str]:
                 toc[sheet] = str(c.value)
     out = []
     for name in wb.sheetnames:
-        if not re.match(r"^\d+\.", name):
+        if not re.match(r"^\d+(-\d+)?\.", name):
             continue
         a1 = str(wb[name].cell(row=1, column=1).value or "")
         if name not in toc:
@@ -1444,6 +1507,53 @@ def position_of(m: Model, d: dict, map_model: dict | None) -> str:
     return head + ("".join(rest) if rest else "")
 
 
+def _break_before(ws, spans: list[tuple[int, int]]) -> None:
+    """縦に並べた表が頁の途中で切れると見出しの行が消えるので、入りきらない表の見出しの前で頁を改める。"""
+    from openpyxl.worksheet.pagebreak import Break
+    landscape = ws.page_setup.orientation == "landscape"
+    a3 = str(ws.page_setup.paperSize) == str(ws.PAPERSIZE_A3)
+    long_side, short_side = (1191, 842) if a3 else (842, 595)
+    page = (short_side if landscape else long_side) - (ws.page_margins.top + ws.page_margins.bottom) * 72
+    scale = min(1.0, DL.printable_width_pt(ws, landscape, a3) / DL.used_width_pt(ws))
+    room = page / scale * 0.95
+
+    def height(a: int, b: int) -> float:
+        return sum(ws.row_dimensions[y].height or 15 for y in range(a, b + 1))
+
+    used = height(1, spans[0][0] - 1) if spans else 0.0
+    for title, last in spans:
+        need = height(title, last + 1)
+        if used + need > room and title != spans[0][0]:
+            ws.row_breaks.append(Break(id=title - 1))
+            used = 0.0
+        used += need
+
+
+UI_LONG = 20   # これより行（折り返した後）の多い表は 1 枚のシートにする（見出しの行を頁で繰り返せるのは、1 枚に 1 表のとき）
+
+
+def _wrapped_lines(cols: list, rows: list[list]) -> int:
+    """表を印刷したときのおよその行数。全角 1 字は列の幅 2 つ分。"""
+    return sum(max(sum(max(1, -(-len(line) * 2 // int(cols[i][1]))) for line in str(v).split("\n"))
+                   for i, v in enumerate(row[:len(cols)])) for row in rows)
+
+
+def ui_sheets(bk: Book, m: Model, part: dict, rel: str) -> None:
+    """画面の型と共通部品の章の Excel。型・部品などの長い表は 1 枚ずつ（番号は 3-1・3-2）、短い表は 1 枚に縦に並べる。"""
+    name, lead = str(part["name"]), str(part.get("lead") or "")
+    blocks = ui_blocks(m)
+    long_ = [b for b in blocks if b[0] in ("画面の型", "共通部品") or _wrapped_lines(b[1], b[2]) > UI_LONG]
+    short = [b for b in blocks if b not in long_]
+    if not long_:
+        bk.stacked(name, lead, short)
+        return
+    for k, (title, cols, rows) in enumerate(long_, 1):
+        text = "\n".join(x for x in (lead if k == 1 else "", ui_common_lead(m) if title == "画面の型" else "") if x)
+        bk.table(title, text, cols, rows, base=rel, sub=k)
+    if short:
+        bk.stacked("書式と見た目の決め", "画面の書式・見た目の方針・使いやすさの基準を示す。", short, sub=len(long_) + 1)
+
+
 # ---------------------------------------------------------------- 一覧の Excel（xlsx: design）
 def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: str, map_model: dict | None = None,
               project_name: str = "") -> list[str]:
@@ -1456,8 +1566,8 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
     for p in parts:
         if p["view"] == "legacy_rules" and MIG.rule_sheets(bk, m, p, rel):   # 現行の業務ルールは業務ごとに 1 シート
             continue
-        if p["view"] == "ui_design":   # 型・部品・書式・見た目の方針を 1 枚に縦に並べる
-            bk.stacked(str(p["name"]), str(p.get("lead") or ""), ui_blocks(m))
+        if p["view"] == "ui_design":
+            ui_sheets(bk, m, p, rel)
             continue
         cols, rows, note = view_rows(m, str(p["view"]))
         if p["view"] == "it_patterns":   # テストの時に記入する列

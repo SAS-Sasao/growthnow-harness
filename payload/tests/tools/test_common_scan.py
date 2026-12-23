@@ -1,4 +1,4 @@
-"""共通の候補の数えと画面の型・共通部品（tools/common_scan.py）: 検査 UI1〜UI12・採否の記録・使う画面・文書の章。"""
+"""共通の候補の数えと画面の型・共通部品（tools/common_scan.py）: 検査 UI1〜UI15・採否の記録・使う画面・文書の章。"""
 import pathlib
 
 import yaml
@@ -85,7 +85,8 @@ def test_雛形は型12と部品14を持ち_型が指す部品がそろう():
 def test_そろった画面は_UI_の警告が出ない(tmp_path):
     root = project(tmp_path, api=openapi(codes=["FORBIDDEN", "UNAUTHENTICATED", "RESULT_LIMIT_OVER"]))
     rep = spec_check.run(root, None, False)
-    assert [(i["code"], i["msg"]) for i in rep.items if i["code"].startswith("UI")] == []
+    assert [(i["code"], i["msg"]) for i in rep.items if i["code"].startswith("UI") and i["code"] != "UI15"] == []
+    assert [i["level"] for i in rep.items if i["code"] == "UI15"] == ["info"]
 
 
 def test_UI1_原本が無ければ_先に_1_人が決めるように知らせる(tmp_path):
@@ -298,7 +299,7 @@ def test_繰り返しを数えて候補を出し_部品とメッセージを使�
     root = project(tmp_path, screens, api=openapi(codes=["VERSION_CONFLICT"]))
     scr, ui_doc, api, _ents, _cc = common_scan.load(root)
     keys = {c["key"]: c for c in common_scan.candidates(scr, common_scan.UI(ui_doc), api)}
-    assert len(keys["areas:見出し"]["where"]) == 3 and len(keys["back"]["where"]) == 3 and len(keys["search:受注日（範囲）"]["where"]) == 3
+    assert len(keys["areas:見出し"]["where"]) == 3 and keys["back"]["where"] == ["SC-02"] and len(keys["search:受注ヘッダ.受注日"]["where"]) == 3
     assert not any(k.startswith("message:") for k in keys)   # ref で指した分は候補に出ない
     rows = {r["id"]: r for r in common_scan.uses(scr, STD, api)}
     assert rows["PT-01"]["screens"] == ["SC-01", "SC-02", "SC-03"] and rows["PA-02"]["apis"] == ["API-001"]
@@ -321,18 +322,18 @@ def test_明細の配列を持つ詳細の応答は_一覧の形に数えず_区
     assert [c["key"] for c in got] == ["enum"] and len(got[0]["variants"]) == 2 and got[0]["where"] == ["SC-01", "SC-02"]
 
 
-def test_UI11_トークンは意味の名前で指し_文字と地の対比を確かめる(tmp_path):
+def test_UI13_トークンは意味の名前で指し_文字と地の対比を確かめる(tmp_path):
     assert all(r["ratio"] >= r["min"] for r in common_scan.contrast_rows(common_scan.UI(STD)))
     assert abs(common_scan.contrast_ratio("#000000", "#FFFFFF") - 21) < 0.01
-    assert any("tokens" in m for m in found(project(tmp_path / "a", ui={k: v for k, v in STD.items() if k != "tokens"}), "UI11"))
+    assert any("tokens" in m for m in found(project(tmp_path / "a", ui={k: v for k, v in STD.items() if k != "tokens"}), "UI13"))
     bad = yaml.safe_load(dump(STD))
     bad["tokens"]["color"]["base"]["濃い灰"]["$value"] = "#B0B0B0"
     bad["tokens"]["color"]["role"]["注意"]["$value"] = "#8A5300"
     bad["tokens"]["color"]["role"]["完了"]["$value"] = "{color.base.無い色}"
     root = project(tmp_path / "b", ui=bad)
-    msgs = " ".join(found(root, "UI11"))
+    msgs = " ".join(found(root, "UI13"))
     assert "補足の文字 と" in msgs and "足りない" in msgs and "color.role.注意 に値を直に" in msgs
-    assert any("color.base.無い色" in m for m in found(root, "UI11", "error"))
+    assert any("color.base.無い色" in m for m in found(root, "UI13", "error"))
 
 
 def test_UI12_部品の使いやすさの決まりは_WCAG_の基準の番号で書く(tmp_path):
@@ -372,6 +373,39 @@ def test_画面一覧の_3_章と_4_章に型と部品とメッセージが業�
         assert f">{key}<" not in design and f">{key}<" not in msgs, key
 
 
+def test_見た目の方針に書いた画面の_ID_は画面の名前で出す(tmp_path):
+    screens = {sid: screen(sid) for sid in ("SC-01", "SC-02")}
+    root = project(tmp_path, screens, extra={SCREENS: dump({"meta": {"renders_to": [{"doc": "DOC-D13", "part": "2"}]},
+                                                            "style": {"device": "社外の画面（SC-01・02）は 1 列。SC-09 は対象外"},
+                                                            "items": [{"id": sid, "name": f"注文{sid[-1]}", "fn": ["FN-001"]} for sid in screens]})})
+    rows = dict((r[0], r[1]) for t, _, rs in DB.ui_blocks(_model(root)) if t == "見た目の方針" for r in rs)
+    assert rows["端末ごとの扱い"] == "社外の画面（注文1・注文2）は 1 列。SC-09 は対象外"   # 無い ID はそのまま
+
+
+def test_画面一覧の_Excel_の短い表は_途中で頁が変わらないよう_入らなければ新しい頁から始める(tmp_path):
+    from openpyxl import Workbook
+    bk = DB.Book("x", [], [], "")
+    cols = [("項目", 22, "text"), ("内容", 100, "text")]
+    bk.stacked("書式", "決め", [("A", cols, [["a", "b"]] * 8), ("B", cols, [["a", "長い\n文\nの\n行"]] * 4), ("C", cols, [["a", "b"]] * 3)])
+    ws = bk.wb[bk.toc[-1][1]]
+    titles = [ws.cell(row=y, column=1).value for y in range(1, ws.max_row + 1)]
+    assert [b.id for b in ws.row_breaks.brk] == [titles.index("B")]   # B の見出しの前で頁を改める（C は B の後ろに入る）
+
+
+def test_画面一覧の_Excel_は行が少なくても_1_頁を超える表を_1_枚のシートにする(tmp_path):
+    from openpyxl import load_workbook
+    style = {"keyboard": "\n".join(f"キーボードの決め {i}" for i in range(40))}   # 行は 1 つでも 1 頁に入らない
+    root = project(tmp_path, extra={SCREENS: dump({"meta": {"renders_to": [{"doc": "DOC-D13", "part": "2"}]}, "style": style,
+                                                   "items": [{"id": "SC-01", "name": "受注一覧", "fn": ["FN-001"]}]})})
+    m = _model(root)
+    d = next(x for x in m.catalog["documents"] if x["id"] == "DOC-D13")
+    DB.list_book(m, d, tmp_path / "list.xlsx", "list.xlsx", "2026-12-24", "v1")
+    wb = load_workbook(str(tmp_path / "list.xlsx"))
+    own = [n for n in wb.sheetnames if n.startswith("3-") and n.endswith("見た目の方針")]
+    assert own and wb[own[0]].print_title_rows, wb.sheetnames
+    assert DB.toc_mismatches(tmp_path / "list.xlsx") == []
+
+
 def test_画面詳細設計書は共通メッセージの文言を引き_操作の帯の表を持つ(tmp_path):
     from openpyxl import load_workbook
     sc = screen("SC-01", messages=[{"ref": "MSG-C10", "vars": {"対象": "受注"}}],
@@ -396,5 +430,136 @@ def test_画面一覧の_Excel_は章の番号とシートがそろう(tmp_path)
     assert DB.list_book(m, d, path, "list.xlsx", "2026-12-24", "v1") == []
     from openpyxl import load_workbook
     names = load_workbook(str(path)).sheetnames
-    assert "3.画面の型と共通部品" in names and "4.共通メッセージ一覧" in names
+    assert "3-1.画面の型" in names and "4.共通メッセージ一覧" in names
+    assert DB.toc_mismatches(path) == []
+
+
+def test_下線の無いコードも共通メッセージの場面として拾う(tmp_path):
+    lit = [{"id": "MSG-06", "kind": "注意", "text": "ログインし直してください", "when": "セッションが切れた（UNAUTHENTICATED）"}]
+    screens = {sid: screen(sid, messages=lit, events=[]) for sid in ("SC-01", "SC-02", "SC-03")}
+    msgs = found(project(tmp_path, screens), "UI2")
+    assert len(msgs) == 3 and all("MSG-C06" in m for m in msgs)
+    ui = common_scan.UI(STD)
+    row = next(r for r in common_scan.merge(common_scan.candidates(screens, ui), ui, None) if r["layer"] == "画面" and r["kind"] == "メッセージ")
+    assert (row["key"], row["decision"], row["to"]) == ("message:UNAUTHENTICATED", "採る", "ui-parts.yaml#MSG-C06")
+    assert "MSG-C06 を指す" in row["note"]
+    bare = common_scan.candidates(screens, common_scan.UI(None), openapi(codes=["UNAUTHENTICATED"]))   # 原本を写す前でも API のコードで拾う
+    assert any(c["key"] == "message:UNAUTHENTICATED" for c in bare)
+
+
+def test_検索条件は属性で数え_確認の文言の揺れは_1_つの候補にまとめる():
+    def cond(name, ref, kind="範囲"):
+        return [{"name": name, "kind": kind, "maps_to": ref, "type": "date"}]
+    screens = {"SC-01": screen("SC-01", search=cond("受注日", "受注ヘッダ.受注日")), "SC-02": screen("SC-02", search=cond("注文日", "受注ヘッダ.受注日")),
+               "SC-03": screen("SC-03", search=cond("受注日", "受注ヘッダ.受注日", "一致")),
+               "SC-04": screen("SC-04", search=cond("状態", "受注ヘッダ.状態")), "SC-05": screen("SC-05", search=cond("状態", "請求ヘッダ.状態")),
+               "SC-06": screen("SC-06", search=cond("状態", "出荷指示.状態"))}
+    keys = {c["key"]: c for c in common_scan.candidates(screens, common_scan.UI(STD))}
+    assert keys["search:受注ヘッダ.受注日"]["where"] == ["SC-01", "SC-02", "SC-03"] and len(keys["search:受注ヘッダ.受注日"]["variants"]) == 3
+    assert not any(k.startswith("search:状態") or k.endswith(".状態") for k in keys)   # 名前が同じでも属性が違えば別に数える
+    texts = ["入力した内容を捨てて戻りますか", "保存していない入力があります。捨てて戻りますか", "まだ報告していない行があります。捨てて戻りますか"]
+    whens = ["入力が残っている", "入力が残っている", "報告していない行がある"]
+    screens = {f"SC-0{i}": screen(f"SC-0{i}", events=[], messages=[{"id": "MSG-01", "kind": "確認", "text": texts[i % 3], "when": whens[i % 3]}])
+               for i in range(1, 6)}
+    got = [c for c in common_scan.candidates(screens, common_scan.UI(STD)) if c["kind"] == "メッセージ"]
+    assert len(got) == 1 and len(got[0]["where"]) == 5 and len(got[0]["variants"]) == 3
+
+
+def test_原本を写す前は欄ごとのコードを共通にせず_決めた書式と戻るは候補に出さない():
+    screens = {sid: screen(sid, messages=[{"id": "MSG-01", "kind": "エラー", "text": f"{sid} の数量を直してください", "when": "VALIDATION_ERROR"}],
+                           fields=[{"name": "受注日", "io": "表示", "type": "date", "maps_to": "受注ヘッダ.受注日"}])
+               for sid in ("SC-01", "SC-02", "SC-03")}
+    assert not any(c["key"] == "message:VALIDATION_ERROR" for c in common_scan.candidates(screens, common_scan.UI(None)))
+    keys = {c["key"] for c in common_scan.candidates(screens, common_scan.UI(STD))}
+    assert "format" not in keys and "back" not in keys   # 書式の表と戻るの言い方を原本で決めた後は出さない
+    bare = {c["key"] for c in common_scan.candidates(screens, common_scan.UI(None))}
+    assert "format" in bare
+
+
+def _web(tmp, files):
+    return project(tmp, extra={"src/web/shared/catalog.tsx": "export const Catalog = () => null\n", **files})
+
+
+def test_UI11_社内と社外の読み込みと_部品の元の道具と_文言の写し(tmp_path):
+    root = _web(tmp_path, {
+        "tsconfig.json": '{\n  // 別名\n  "extends": "./tsconfig.base.json",\n}\n',
+        "tsconfig.base.json": '{"compilerOptions": {"baseUrl": ".", "paths": {"#portal/*": ["src/web/portal/*"], /* 共有 */ "#ui/*": ["src/web/shared/*"],}}}\n',
+        "src/web/internal/orders.tsx": "import X from '../portal/x'\nimport { Table, Modal as Box } from 'antd'\nimport MTable from '@mui/material/Table'\n"
+                                       "export default () => <table/>\n",
+        "src/web/internal/alias.tsx": "import P from '#portal/x'\nimport { Dialog } from '@mui/material'\nexport default () => window.confirm('a')\n",
+        "src/web/portal/err.ts": "export const m = 'ほかの人が先に変えました。最新の内容を読み直してから、もう一度直してください。'\n"})
+    errors = " ".join(found(root, "UI11", "error"))
+    assert "../portal/x" in errors and "#portal/x" in errors
+    msgs = " ".join(found(root, "UI11"))
+    for word in ("antd の Table", "antd の Modal", "@mui/material の Table", "@mui/material の Dialog", "PA-02", "<table>", "確認の窓", "MSG-C01"):
+        assert word in msgs, word
+
+
+def test_UI11_コメントと文字列と共有の窓とテストは止めない(tmp_path):
+    copy = "ほかの人が先に変えました。最新の内容を読み直してから、もう一度直してください。"
+    root = _web(tmp_path, {
+        "src/web/internal/a.tsx": "// import X from '../portal/x'\n/* import { Table } from 'antd'\n <table> */\n"
+                                  "import { Button } from 'antd'\nimport type { TableProps } from 'antd'\nimport { ui, useConfirm } from '../shared/ui'\n"
+                                  "const help = \"<table> と import x from '../portal/x' は使わない\"\n"
+                                  "const confirm = useConfirm()\nexport const f = async () => { await ui.confirm('a'); await confirm('b') }\n"
+                                  "export const g = () => <p title={`${help}`}>Don't</p>\n",
+        "src/web/internal/orders.e2e.ts": f"await expect(page.getByText('{copy}')).toBeVisible()\nwindow.confirm('x')\n",
+        "src/web/portal/__tests__/b.tsx": "import { Table } from 'antd'\n",
+        "src/web/shared/table.tsx": "import { Table, Modal } from 'antd'\nexport const T = () => <table/>\n"})
+    assert found(root, "UI11") == []
+
+
+def test_UI14_廃止にした型と部品と共通メッセージを使うと知らせ_文書に出さない(tmp_path):
+    ui = yaml.safe_load(dump(STD))
+    part = next(p for p in ui["parts"] if p["id"] == "PA-03")
+    part.update(status="廃止", replaced_by="PA-02")
+    next(m for m in ui["messages"] if m["id"] == "MSG-C10").update(status="廃止", replaced_by="MSG-C08")
+    ui["patterns"].append({"id": "PT-90", "name": "古い一覧", "areas": ["一覧"], "parts": [], "status": "廃止", "replaced_by": "PT-01"})
+    screens = {"SC-01": screen("SC-01"), "SC-02": screen("SC-02", pattern="PT-90", events=[], messages=[], actions=None,
+                                                         layout={"areas": [{"name": "一覧", "items": []}]})}
+    root = project(tmp_path, screens, ui=ui)
+    msgs = " ".join(found(root, "UI14"))
+    assert "MSG-C10" in msgs and "MSG-C08" in msgs and "PT-90" in msgs and "PT-01" in msgs and "PA-03" in msgs
+    assert found(root, "UI14", "error", release="spec")
+    lit = screen("SC-01", messages=[{"id": "MSG-01", "kind": "情報", "text": "該当はありません", "when": "0 件"}], events=[])
+    assert not any("MSG-C10" in m for m in found(project(tmp_path / "b", {"SC-01": lit}, ui=ui), "UI2"))   # 廃止の文言には寄せない
+    design, table = DB.view_html(_model(root), "ui_design", "x.html"), DB.view_html(_model(root), "ui_messages", "x.html")
+    assert "古い一覧" not in design and ">MSG-C10<" not in table and "id-MSG-C10" not in table
+    assert found(project(tmp_path / "c"), "UI14") == []
+
+
+def test_UI15_決め事に確認の方法の印を持ち_目視の割合を数える(tmp_path):
+    marks = {s for p in STD["parts"] for row in p["rules"] + p["a11y"] for s in [row["checked_by"]]}
+    assert "目視" in marks and marks <= {f"UI{i}" for i in range(1, 16)} | {"目視", "D17"}
+    total = sum(len(p["rules"]) + len(p["a11y"]) for p in STD["parts"])
+    seen = sum(1 for p in STD["parts"] for row in p["rules"] + p["a11y"] if row["checked_by"] == "目視")
+    msg = found(project(tmp_path / "a"), "UI15")[0]
+    assert f"{total} 件" in msg and f"{seen} 件" in msg
+    bad = yaml.safe_load(dump(STD))
+    bad["parts"][0]["rules"][0] = {"rule": "位置を固定する", "checked_by": "UI99"}
+    assert any("UI99" in m for m in found(project(tmp_path / "b", ui=bad), "UI15"))
+
+
+def test_画面一覧の型の表は_ほとんどの型で使う部品を表の前の文にまとめる(tmp_path):
+    m = _model(project(tmp_path))
+    blocks = {t: rows for t, _, rows in DB.ui_blocks(m)}
+    lead = DB.ui_common_lead(m)
+    assert "メッセージ" in lead and "読み込み中" in lead and "ログイン" in lead   # 部品の名前と、使わない型
+    column = " ".join(r[2] for r in blocks["画面の型"])
+    assert "メッセージ" not in column and "読み込み中" not in column and "帳票" not in lead and "明細の入力の表" in column
+    html_ = DB.view_html(m, "ui_design", "x.html")
+    assert lead in html_ and html_.index(lead) < html_.index("<table")
+
+
+def test_画面一覧の_Excel_は長い表ごとにシートを分け_見出しの行を頁で繰り返す(tmp_path):
+    from openpyxl import load_workbook
+    m = _model(project(tmp_path))
+    d = next(x for x in m.catalog["documents"] if x["id"] == "DOC-D13")
+    path = tmp_path / "list.xlsx"
+    DB.list_book(m, d, path, "list.xlsx", "2026-12-24", "v1")
+    wb = load_workbook(str(path))
+    names = wb.sheetnames
+    assert "3-1.画面の型" in names and "3-2.共通部品" in names and "4.共通メッセージ一覧" in names
+    for n in ("3-1.画面の型", "3-2.共通部品", "4.共通メッセージ一覧"):
+        assert wb[n].print_title_rows, n
     assert DB.toc_mismatches(path) == []

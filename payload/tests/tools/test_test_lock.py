@@ -649,3 +649,31 @@ def test_日本語の名前の一覧を消しても落ちる(tmp_path):
     (root / LOCKS / "受注.json").unlink()
     p = tool(root, "check", "--base", base)
     assert p.returncode == 1 and "受注.json" in p.stdout
+
+
+# ── 案件の CI（CI_SKIP_E2E）は画面を通す結合を飛ばす。その skip は U4 に数えない ──
+E2E_STEP = "import pytest\n@pytest.mark.e2e\ndef test_画面の流れ():\n    assert False, '案件の CI では走らない'\n"
+
+
+def ci_project(tmp_path, files):
+    return project(tmp_path, {"tests/conftest.py": (ROOT / "tests/conftest.py").read_text(encoding="utf-8"),
+                              "pyproject.toml": "[tool.pytest.ini_options]\nmarkers = ['e2e']\n", **files})
+
+
+def test_案件の_CI_が飛ばす画面を通す結合は_U4_に数えない(tmp_path, monkeypatch):
+    monkeypatch.setenv("CI_SKIP_E2E", "1")
+    assert u4(ci_project(tmp_path, {"tests/steps/test_flow.py": E2E_STEP, "tests/unit/test_a.py": PASSING})) == []
+
+
+def test_手元では画面を通す結合も通らないと_U4(tmp_path, monkeypatch):
+    monkeypatch.delenv("CI_SKIP_E2E", raising=False)
+    assert u4(ci_project(tmp_path, {"tests/steps/test_flow.py": E2E_STEP})) == ["失敗"]
+
+
+@pytest.mark.parametrize("path,body", [
+    ("tests/unit/test_a.py", E2E_STEP),                                                    # 単体テストに e2e の印を付けても飛ばせない
+    ("tests/steps/test_flow.py", "import pytest\n@pytest.mark.skip(reason='x')\ndef test_x():\n    pass\n"),   # e2e でない skip
+])
+def test_案件の_CI_でも_ほかの_skip_は_U4(tmp_path, monkeypatch, path, body):
+    monkeypatch.setenv("CI_SKIP_E2E", "1")
+    assert u4(ci_project(tmp_path, {path: body}))

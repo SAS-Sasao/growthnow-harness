@@ -234,7 +234,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="版">0.7.3</td>
 <td data-label="日付">2026-12-23</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">小さな不具合の直し。守りが道具の出力先の指定と <code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code> を見る。<code class="nw">visual_check</code> の既定の描き手を LibreOffice にする。D23 の誤検知・<code class="nw">design_trace.py --conflicts</code>・<code class="nw">inquiries.py link</code> の字下げを直す（下の「0.7.3 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">小さな不具合の直し。守りが道具の出力先の指定と <code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code> を見る。<code class="nw">visual_check</code> の既定の描き手を LibreOffice にする。D23 の誤検知・<code class="nw">design_trace.py --conflicts</code>・<code class="nw">inquiries.py</code> の <code class="nw">link</code> の字下げと空の原本への <code class="nw">merge</code> を直す（下の「0.7.3 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.2</td>
@@ -458,6 +458,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td><code class="nw">inquiries.py link</code></td>
 <td><div class="cw xl">次の行からの並びに足すとき、今ある並びの字下げにそろえる。深く足すと前の値につながって 1 つの文字列になっていた</div></td>
+</tr>
+<tr>
+<td><code class="nw">inquiries.py merge</code></td>
+<td><div class="cw xl">問合せの原本が <code class="nw">items: []</code> だと、改行が消えて YAML が壊れて落ちていたのを直した</div></td>
 </tr>
 </tbody>
 </table>

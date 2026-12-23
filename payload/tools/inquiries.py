@@ -80,7 +80,7 @@ def merge(root: pathlib.Path, dry: bool) -> int:
         dumped = yaml.safe_dump([row], allow_unicode=True, sort_keys=False, width=1000)
         lines.append(re.sub(r"^", "  ", dumped, flags=re.M).rstrip(" ").rstrip("\n") + "\n")
     out = text if text.endswith("\n") else text + "\n"
-    out = re.sub(r"^items:\s*\[\]\s*$", "items:", out, flags=re.M)
+    out = re.sub(r"^items:[ \t]*\[\][ \t]*$", "items:", out, flags=re.M)   # 改行は残す（消すと次の行がつながる）
     if not re.search(r"^items:\s*$", out, re.M):
         out += "items:\n"
     out += "".join(lines)

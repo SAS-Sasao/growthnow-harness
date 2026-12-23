@@ -162,3 +162,16 @@ def test_link_は_merge_が書いた行の並びにも足せる(tmp_path):
     assert inquiries.merge(root, dry=False) == 0 and inquiries.link(root, dry=False) == 0
     inq = yaml.safe_load((root / R / "shared/inquiries.yaml").read_text(encoding="utf-8"))["items"]
     assert inq[0]["blocks"] == ["FN-001", "FN-002"]
+
+
+@pytest.mark.parametrize("empty", ["items: []\n", "items: []   \n\n", "# 注記\nitems: []\n"])
+def test_merge_は原本の行が空の並びでも足せる(tmp_path, empty):
+    """「items: []」の後の改行が消えると、足す行が items: の同じ行につながって落ちる。"""
+    root = make(tmp_path, {
+        R + "shared/candidates/fr-analyst.yaml": "items:\n  - {id: C-FR-01, question: 締めは？, blocks: [], stage: 要件}\n",
+    })
+    (root / R / "shared/inquiries.yaml").write_text(empty, encoding="utf-8")
+    assert inquiries.merge(root, dry=False) == 0
+    text = (root / R / "shared/inquiries.yaml").read_text(encoding="utf-8")
+    assert [i["id"] for i in yaml.safe_load(text)["items"]] == ["INQ-001"]
+    assert text.startswith("# 注記\n") == empty.startswith("# 注記")

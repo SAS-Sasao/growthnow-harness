@@ -132,13 +132,13 @@ def test_gen_ddl_writes_sequence_and_numbering_table_comment():
     line = _with(TD.LINE, line_no={"numbering": "シーケンス"})
     item = _with(TD.ITEM, item_code={"numbering": {"way": "採番の表", "table": "EN-009"}})
     sql = gen_ddl.generate([order, line, TD.CUSTOMER, item, TD.PRICE, counter])
-    assert "CREATE SEQUENCE orders_order_no_seq;" in sql
-    assert sql.index("CREATE SEQUENCE orders_order_no_seq;") < sql.index("CREATE TABLE orders (")
-    assert "COMMENT ON SEQUENCE orders_order_no_seq IS '受注番号（年 4 桁 + 8 桁）';" in sql
+    assert "CREATE SEQUENCE order_header_order_no_seq;" in sql
+    assert sql.index("CREATE SEQUENCE order_header_order_no_seq;") < sql.index("CREATE TABLE order_header (")
+    assert "COMMENT ON SEQUENCE order_header_order_no_seq IS '受注番号（年 4 桁 + 8 桁）';" in sql
     assert "order_no varchar(20) NOT NULL," in sql and "order_no varchar(20) NOT NULL DEFAULT" not in sql   # 文字の番号はアプリが整える
-    assert "line_no integer NOT NULL DEFAULT nextval('order_lines_line_no_seq')" in sql                     # 数の番号は既定の値
-    assert "採番の表 number_counters の番号の種類 items.item_code の行を取って足す" in sql
-    assert "nextval" not in sql.split("CREATE TABLE order_lines_history")[1].split(");")[0]                  # 履歴テーブルには付けない
+    assert "line_no integer NOT NULL DEFAULT nextval('order_detail_line_no_seq')" in sql                     # 数の番号は既定の値
+    assert "採番の表 number_counters の番号の種類 product.item_code の行を取って足す" in sql
+    assert "nextval" not in sql.split("CREATE TABLE order_detail_history")[1].split(");")[0]                  # 履歴テーブルには付けない
 
 
 # ---------------------------------------------------------------- 状態の遷移（R1-03・R4-01）

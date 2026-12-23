@@ -1,6 +1,7 @@
 """汎用版の CI（.github/workflows/ci.yml・nightly.yml と bin/ci_shard.py・bin/ci_changes.py）で、回すはずのテストを落とさないことのテスト。"""
 from __future__ import annotations
 
+import importlib.util
 import pathlib
 import tomllib
 
@@ -86,3 +87,10 @@ def test_組を回すときは_1_組目が根のテストを回す():
 @pytest.mark.parametrize("argv", [["0", "3"], ["4", "3"]])
 def test_無い組を指せば失敗にする(argv, capsys):
     assert ci_shard.main(argv) == 1 and not capsys.readouterr().out
+
+
+def test_案件の_CI_が全部を回す同期の枝の名前は_sync_projects_の切る枝と同じ():
+    spec = importlib.util.spec_from_file_location("ci_scope", ROOT / "payload/tools/ci_scope.py")
+    ci_scope = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ci_scope)
+    assert f'branch = f"{ci_scope.SYNC_PREFIX}{{' in (ROOT / "bin/sync_projects.py").read_text(encoding="utf-8")

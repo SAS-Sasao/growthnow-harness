@@ -7,6 +7,7 @@
   uv run python tools/visual_check.py --engine office        # 本物の Office（Windows の Word・Excel・PowerPoint）で PDF にする
   uv run python tools/visual_check.py --changed-from main     # main から変わった deliverables のファイルだけ（PR の CI はこれ）
   uv run python tools/visual_check.py --changed-from main --all   # 絞らずに全部
+  uv run python tools/visual_check.py --kind pptx docx            # 形式で絞る（CI は形式の組ごとの job で回す）
 
 絞り込み（--changed-from）: 比べる先（main・HEAD^1 など）と HEAD のあいだで変わった deliverables/ の文書だけを見る（消したものは見ない）。
 見る側の道具（この visual_check・文の改行・レイアウト・render・図）・templates/・workflow の visual-check が変わったときは、
@@ -837,7 +838,8 @@ def html_stage(paths: list[tuple[pathlib.Path, Rep]], shots: pathlib.Path) -> st
 
 
 # ---------------------------------------------------------------- 全体
-def targets(root: pathlib.Path, files: list[str] | None) -> list[pathlib.Path]:
+def targets(root: pathlib.Path, files: list[str] | None, kinds: list[str] | None = None) -> list[pathlib.Path]:
+    """見るファイル。kinds（KINDS の値）があれば、その形式だけにする。"""
     items = files or [DEFAULT_DIR]
     out = []
     for f in items:
@@ -849,7 +851,7 @@ def targets(root: pathlib.Path, files: list[str] | None) -> list[pathlib.Path]:
                           and not any(s.startswith("_") for s in x.relative_to(p).parts[:-1]))
         elif p.exists() and p.suffix.lower() in KINDS:
             out.append(p)
-    return out
+    return [x for x in out if not kinds or KINDS[x.suffix.lower()] in kinds]
 
 
 def select_changed(changed: list[str]) -> tuple[list[str] | None, str]:
@@ -875,14 +877,15 @@ def changed_files(root: pathlib.Path, base: str) -> list[str]:
     return [x for x in r.stdout.split("\0") if x]
 
 
-def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: bool = True, html: bool = True, engine: str = "libreoffice") -> dict:
+def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: bool = True, html: bool = True, engine: str = "libreoffice",
+        kinds: list[str] | None = None) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     fonts = jp_fonts()
     office = soffice() if pdf else None
     report = {"generated": dt.datetime.now().isoformat(timespec="seconds"), "fonts_ja": fonts,
               "soffice": office, "engine": engine, "notes": [], "files": []}
     engines: dict = {}
-    paths = targets(root, files)
+    paths = targets(root, files, kinds)
     reps = []
     htmls = []
     for p in paths:
@@ -944,6 +947,7 @@ def main() -> int:
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--files", nargs="*", help="見るファイルかディレクトリ（既定: deliverables）")
     ap.add_argument("--out", help="出力先（既定: .claude/state/visual/{日時}）")
+    ap.add_argument("--kind", nargs="+", choices=sorted(set(KINDS.values())), help="この形式の文書だけを見る（絞り込みの後に掛ける）")
     ap.add_argument("--no-pdf", action="store_true", help="PDF にして撮る検査をしない")
     ap.add_argument("--engine", choices=["auto", "office", "libreoffice"], default="libreoffice",
                     help="PDF にする描き手（既定 libreoffice）。office: 本物の Office。auto: 手元に Windows の Office があれば office")
@@ -960,7 +964,7 @@ def main() -> int:
         if files == []:
             print(f"visual_check: 0 ファイル（{a.changed_from} から変わった deliverables の文書が無い）")
             return 0
-    rep = run(root, files, out, pdf=not a.no_pdf, html=not a.no_html, engine=a.engine)
+    rep = run(root, files, out, pdf=not a.no_pdf, html=not a.no_html, engine=a.engine, kinds=a.kind)
     if rep["fonts_ja"] == 0 and not a.no_html:
         print("visual_check: 日本語のフォントが 0 件。豆腐の画像で通ったと誤認しないため止める（sudo apt-get install -y fonts-noto-cjk）")
         return 2

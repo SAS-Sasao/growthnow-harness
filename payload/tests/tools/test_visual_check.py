@@ -513,14 +513,47 @@ def test_changed_from_は_git_の差で文書を選び_消した文書と_all_�
 def test_visual_check_の_workflow_は_PR_で絞り_60_分で_打ち切りを_PR_に書く():
     import yaml
     wf = yaml.safe_load((REPO / ".github/workflows/visual-check.yml").read_text(encoding="utf-8"))
-    job = wf["jobs"]["visual-check"]
-    assert job["timeout-minutes"] == 60
+    job = wf["jobs"]["shot"]
+    assert job["timeout-minutes"] == 60 and job["strategy"]["fail-fast"] is False
     steps = {s.get("name") or s.get("uses"): s for s in job["steps"]}
     assert steps["actions/checkout@v4"]["with"]["fetch-depth"] == 2
     run = steps["見かけの検査"]["run"]
-    assert "--changed-from HEAD^1" in run and "--all" in run and "visual.exit" in run
+    assert "--changed-from HEAD^1" in run and "--all" in run and ".exit" in run
+    assert "--kind ${{ matrix.kinds }}" in run
+    total = wf["jobs"]["visual-check"]
+    assert total["needs"] == "shot" and total["if"] == "always()" and total["timeout-minutes"] <= 10
+    steps = {s.get("name") or s.get("uses"): s for s in total["steps"]}
     post = steps["結果を PR に書く"]
-    assert "always()" in post["if"] and "打ち切り" in post["run"] and "visual.exit" in post["run"] and "^致命" in post["run"]
+    assert "always()" in post["if"] and "打ち切り" in post["run"] and ".exit" in post["run"] and "^致命" in post["run"]
+    for group in wf["jobs"]["shot"]["strategy"]["matrix"]["include"]:
+        assert group["group"] in post["run"]                    # 組が 1 つ欠けても打ち切りとして書く
+    last = total["steps"][-1]
+    assert last["env"]["SHOT"] == "${{ needs.shot.result }}" and 'test "$SHOT" = success' in last["run"]
+
+
+def test_workflow_の組を合わせると全部の形式を_1_回ずつ見る():
+    import yaml
+    wf = yaml.safe_load((REPO / ".github/workflows/visual-check.yml").read_text(encoding="utf-8"))
+    groups = wf["jobs"]["shot"]["strategy"]["matrix"]["include"]
+    assert [g["group"] for g in groups] == ["xlsx", "pptx", "html"]
+    kinds = [k for g in groups for k in g["kinds"].split()]
+    assert sorted(kinds) == sorted(set(V.KINDS.values()))
+
+
+def test_kind_で形式を絞ると_組の件数の和が全部の件数になる(tmp_path, monkeypatch, capsys):
+    d = tmp_path / "deliverables/30-design"
+    d.mkdir(parents=True)
+    for name in ("a.xlsx", "b.xlsx", "c.pptx", "d.docx", "e.html", "f.htm", "g.png"):
+        (d / name).write_bytes(b"x")
+    every = V.targets(tmp_path, None)
+    parts = [V.targets(tmp_path, None, kinds) for kinds in (["xlsx"], ["pptx", "docx"], ["html"])]
+    assert [len(p) for p in parts] == [2, 2, 2] and len(every) == 6
+    assert sorted(x for p in parts for x in p) == sorted(every)
+    seen = []
+    monkeypatch.setattr(V, "run", lambda root, files, out, **k: seen.append((files, k.get("kinds"))) or
+                        {"fonts_ja": 1, "files": [], "notes": [], "summary": {"files": 0, "fatal": 0, "warn": 0, "shots": 0}})
+    monkeypatch.setattr("sys.argv", ["visual_check.py", "--root", str(tmp_path), "--kind", "pptx", "docx"])
+    assert V.main() == 0 and seen[-1] == (None, ["pptx", "docx"])
 
 
 @pytest.mark.needs_chromium

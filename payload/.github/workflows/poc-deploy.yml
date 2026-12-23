@@ -1,6 +1,7 @@
 name: poc-deploy
 # PoC（poc/）を Vercel（アプリ）と Neon（PostgreSQL）に出す。手で起動する（/poc の最後に人が起動する）。
-# 鍵は secret にだけ置き、AI には渡さない。secret と vars の名前は仮（harness-design §8。確かめていない）:
+# 鍵は environment poc の secret にだけ置き（リポジトリの secret や手元に置かない）、AI には渡さない。
+# environment poc に Required reviewers（人の承認）と Deployment branches（main）を人が設定する。確かめは tools/publish_keys.py。secret と vars の名前は仮（harness-design §8。確かめていない）:
 #   secrets: VERCEL_TOKEN, NEON_API_KEY
 #   vars:    VERCEL_ORG_ID, VERCEL_PROJECT_ID, NEON_PROJECT_ID
 on:

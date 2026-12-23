@@ -2,7 +2,9 @@ name: deploy
 # 実装チームのデプロイ（デプロイのモード poc・aws。local は出さないのでこの workflow を使わない）。手で起動する。
 # フェーズゲート: tools/deploy_gate.py が、インフラのチームの用意（docs/00-project/environments.yaml の反映の記録と、
 #   GitHub の vars・secrets）を確かめる。用意が無ければ止め、先にインフラのリポジトリで /infra-team --env {poc|aws} を回すよう出す。
-#   gate の job は environment を使わない（AWS の承認を待つ前に止める）。デプロイの job の最初の段でも、environment の値でもう一度見る。
+#   gate の job は environment を使わない（承認を待つ前に止める。secret は読まない）。デプロイの job の最初の段で、environment の値と secret をもう一度見る。
+# 人の承認: environment poc・production に Required reviewers と Deployment branches（main）を人が設定する（HARNESS.md「脅威の見方」）。
+#   鍵は environment の secret に置き、リポジトリの secret に置かない。確かめは tools/publish_keys.py。
 # 要るもの（名前は仮。環境の記録の github に書けばそちらが勝つ）:
 #   poc: secrets VERCEL_TOKEN・NEON_API_KEY、vars VERCEL_ORG_ID・VERCEL_PROJECT_ID・NEON_PROJECT_ID（environment poc）
 #   aws: vars AWS_DEPLOY_ROLE_ARN（OIDC で引き受けるデプロイのロール）・AWS_REGION（environment production。人の承認）
@@ -37,8 +39,6 @@ jobs:
           node-version: 22        # Vercel CLI の npm の版が Node.js 22 以上を求める（tools/deploy_gate.py の NODE_MIN）
       - name: フェーズゲート（インフラのチームの用意）
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
@@ -46,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           # 止まったら理由（足りないもの・先にやること）を実行の要約に残して落とす
-          if ! uv run python tools/deploy_gate.py check --target "${{ inputs.target }}" --ci > gate.txt; then
+          if ! uv run python tools/deploy_gate.py check --target "${{ inputs.target }}" --ci --no-secrets > gate.txt; then
             cat gate.txt
             { echo "### デプロイを止めた"; echo; cat gate.txt; } >> "$GITHUB_STEP_SUMMARY"
             exit 1

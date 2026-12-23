@@ -9,7 +9,7 @@
 CI の検査を先に読んで全部合格・レビュー合格の記録（PR が足した実行の記録の review が pass）。
 main へはさらに、承認者（lead-policy.yaml の approvers）の合格（PR の Approve か、コメント「レビュー合格 <head の 7 桁>」。
 実行の記録は案件リードが書けるので、それだけでは main へマージしない）と、merge_always_wait_paths（ハーネス・仕様・権限の表など）に触っていないこと。
-権限の表と案件の値は、作業中の枝でなく既定の枝（origin/main）の中身を読む。
+権限の表と案件の値は、作業中の枝でなく、fetch した後の既定の枝（refs/remotes/origin/main）の中身を読む。fetch に失敗したら何もしない。
 終了コード: 0 = マージした（閉じた） / 1 = 条件を満たさない（人を待つ）か失敗
 """
 from __future__ import annotations
@@ -47,9 +47,9 @@ def ask(run, root: pathlib.Path, cmd: list[str], ok=(0,)) -> str:
 def authority(root: pathlib.Path, run) -> tuple[dict, str]:
     """(既定の枝の権限の表, 既定の枝の名前)。"""
     default = json.loads(ask(run, root, ["gh", "repo", "view", "--json", "defaultBranchRef"]))["defaultBranchRef"]["name"]
-    run(["git", "fetch", "--quiet", "origin", default], root, 60)
-    try:
-        cfg = LA.load(root, f"origin/{default}")
+    ask(run, root, ["git", "fetch", "--quiet", "origin", default])     # 取り込めなければ、古い・偽の記録で決めない
+    try:   # 完全な参照名で読む（同じ名前の枝・タグに差し替えられない）
+        cfg = LA.load(root, f"refs/remotes/origin/{default}")
     except ValueError as e:
         raise Refused(f"既定の枝の権限の表が読めない（{e}）") from e
     return cfg, default

@@ -232,7 +232,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>参照の検査が画面の ID を読んでいなかった不具合を直した（backlog 271）。<code class="nw">spec_check</code> の ID の形が画面を 3 桁（<code class="nw">SC-NNN</code>）としていて、実際の ID（<code class="nw">SC-NN</code>）への参照は、無い画面を指してもエラーにならず、問合せの <code class="nw">blocks</code> と画面の <code class="nw">inquiry</code> の対応も見ていなかった。ID の形は桁を決めず接頭だけで読む形にした（桁の違う書き間違いと桁あふれも Y3 で止まる）。問合せの候補の番号（<code class="nw">C-SC-NN</code>）は ID と読まない。要件の想定の画面は指してよい ID にした</li>
+<li>参照の検査が画面の ID を読んでいなかった不具合を直した（backlog 271）。<code class="nw">spec_check</code> の ID の形が画面を 3 桁（<code class="nw">SC-NNN</code>）としていて、実際の ID（<code class="nw">SC-NN</code>）への参照は、無い画面を指してもエラーにならず、問合せの <code class="nw">blocks</code> と画面の <code class="nw">inquiry</code> の対応も見ていなかった。ID の形は桁を決めず接頭だけで読む形にした（桁の違う書き間違いと桁あふれも Y3 で止まる）。問合せの候補の番号（<code class="nw">C-SC-NN</code>）は ID と読まない。追跡表の行（<code class="nw">TL-NN</code>。現行に無い新規の行を含む）への参照も実在を見る。要件の想定の画面は指してよい ID にした</li>
 <li>案件で変わること: 画面を指す問合せの対応が片方向の所が、情報 B1 で新しく出る（公開の試しの案件の写しでは 34 件増え 1 件減った。エラーと警告の件数は同じ）。<code>uv run python tools/inquiries.py link --dry-run</code> で足す先を確かめてから <code class="nw">link</code> でそろえる</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>

@@ -160,7 +160,7 @@ import check_levels  # noqa: E402  （警告の優先度・残す理由・ゲー
 # 検査されずに黙って通る（画面の ID を 3 桁と書いていて、SC-NN の参照がすべて素通りした）。無い ID は Y3 が見つける。
 # 問合せの候補の番号（C-SC-NN）は画面の ID と読まない。
 ID_KINDS = ("RFP", "IN", "RQ", "TM", "SH", "Q", "INQ", "BR", "BP", "FN", "NF", "AR", "IS", "RK", "ES", "BT", "SC", "RP",
-            "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "CE", "DA")
+            "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "CE", "DA", "TL")
 ID_RE = re.compile(rf"\b(?<!\bC-)((?:{'|'.join(ID_KINDS)})-\d+)\b")
 # 外部キーとして ID を持つ項目の名前
 REF_KEYS = {
@@ -318,6 +318,9 @@ class Repo:
         for x in (self.design.get("architecture.yaml") or {}).get("data_protection") or [] if aw else []:   # 異常とデータの保護（DP-NN）
             if isinstance(x, dict):
                 self.define(x.get("id"), aw)
+        for x in (self.req.get("traceability.yaml") or {}).get("new") or []:   # 追跡表の現行に無い新規の行（TL-NN。items の行は上で登録）
+            if isinstance(x, dict):
+                self.define(x.get("id"), self.rp("traceability.yaml"))
         for eid, e in self.entities.items():
             self.define(eid, e["_file"])
         for rid, r in self.rules.items():

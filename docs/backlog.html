@@ -1869,17 +1869,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">271</td>
 <td data-label="確かめたこと"><div class="cw xl">ID の形（<code class="nw">spec_check.py</code> の <code class="nw">ID_RE</code>）が画面を 3 桁としていて、<code class="nw">SC-NN</code> の参照がどれも検査されていなかった。<code class="nw">impact.py</code> の波及の調べと <code class="nw">inquiries.py link</code> も同じ形を使うため、画面を読んでいなかった。案件からの要望の「<code class="nw">link --dry-run</code> が SC-30 を毎回出す」もこれが原因</div></td>
-<td data-label="状態・案"><div class="cw">済み（未リリース。桁を決めない形にし、<code>tests/tools/test_id_shapes.py</code> が雛形の ID と照らす）</div></td>
+<td data-label="状態・案"><div class="cw xl">済み（未リリース。桁を決めない形にし、<code>tests/tools/test_id_shapes.py</code> が雛形の ID と照らす。後から入った追跡表の <code class="nw">TL-NN</code> はこのテストが止め、同じ形で足した）</div></td>
 </tr>
 <tr>
 <td data-label="番号">272</td>
 <td data-label="確かめたこと"><div class="cw xl"><code class="nw">ID_RE</code> に入れていない種類（<code class="nw">ENV</code>・<code class="nw">IP</code>・<code class="nw">SV</code> など）は、無い番号を指しても見つけない（<code class="nw">ENV</code>・<code class="nw">IP</code>・<code class="nw">SV</code> は差し込みで確かめた）。定義の場所が ID の登録簿に入っていないので、<code class="nw">ID_RE</code> に接頭を足すだけでは足りない。一覧は同じテストの <code class="nw">NOT_IN_ID_RE</code></div></td>
-<td data-label="状態・案"><div class="cw">未着手。定義の場所を登録してから接頭を足す。専用の検査（移行の Z5、インフラの I4 など）で見ている種類の範囲は未確認</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。定義の場所を登録してから接頭を足す。専用の検査（移行の Z5、インフラの I4 など）で見ている種類の範囲は未確認</div></td>
 </tr>
 <tr>
 <td data-label="番号">273</td>
 <td data-label="確かめたこと"><div class="cw xl">参照の実在を見る項目の名前の一覧（<code class="nw">REF_KEYS</code>）に無いキー（<code class="nw">by</code>・<code class="nw">protection</code>・<code class="nw">api</code>・<code class="nw">decision</code>・<code class="nw">env</code> など）の ID は、Y3 が見ない。試しの案件の写しでは <code class="nw">ID_RE</code> の種類の ID がこうしたキーに 3220 件あり、定義の無いものは 0 件だった</div></td>
-<td data-label="状態・案"><div class="cw">未着手。原本の形（schemas.md）から ID を持つキーを集めて <code class="nw">REF_KEYS</code> と突き合わせる。専用の検査で見ているキーの範囲は未確認</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。原本の形（schemas.md）から ID を持つキーを集めて <code class="nw">REF_KEYS</code> と突き合わせる。専用の検査で見ているキーの範囲は未確認</div></td>
 </tr>
 </tbody>
 </table>

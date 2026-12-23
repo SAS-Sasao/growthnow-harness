@@ -45,7 +45,7 @@ def test_雛形の_ID_は_ID_RE_に当たる():
     assert missed == []
 
 
-@pytest.mark.parametrize("ref", ["SC-99", "SC-099", "FN-999", "FN-01", "UT-1000", "BT-100"])
+@pytest.mark.parametrize("ref", ["SC-99", "SC-099", "FN-999", "FN-01", "UT-1000", "BT-100", "TL-999"])
 def test_無い_ID_を指すと桁が違っても_Y3(tmp_path, ref):
     files = dict(OK_REQ)
     files[R("inquiries.yaml")] = inquiry(ref)
@@ -89,3 +89,10 @@ def test_桁あふれの問合せの番号でも対応の片方向を見る(tmp_
     files = dict(OK_REQ)
     files[R("inquiries.yaml")] = "items:\n  - {id: INQ-1000, stage: 要件, status: 下書き, blocks: [FN-001]}\n"
     assert "B1" in codes(make(tmp_path, files), level="info")
+
+
+def test_追跡表の行は_現行に無い新規の行も指せる(tmp_path):
+    files = dict(OK_REQ)
+    files[R("traceability.yaml")] = "items:\n  - {id: TL-001, business: main, function: 受注, class: 踏襲}\nnew:\n  - {id: TL-101}\n"
+    files[R("inquiries.yaml")] = inquiry("TL-001, TL-101")
+    assert y3(make(tmp_path, files)) == ""

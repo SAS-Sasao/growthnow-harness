@@ -6592,7 +6592,7 @@ def r_system_flow(deck, root, sec):
     lab = sec.get("label") or TYPE_LABEL[sec["type"]]
     if not m:
         s = deck.add("本文", lab, covers=sec.get("covers"), detail=sec.get("detail"))
-        box(s, MARGIN, BODY_TOP, W - 2 * MARGIN, Inches(1.2), "業務の手順（業務要件の flow）がまだ無い", dash=True)
+        box(s, MARGIN, BODY_TOP, W - 2 * MARGIN, Inches(1.2), "業務の手順の流れがまだ無い", dash=True)
         return
     width = W - 2 * MARGIN
     avail = FIG_BOTTOM - BODY_TOP

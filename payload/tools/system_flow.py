@@ -825,7 +825,7 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
 
 LEGEND = [("start", "開始"), ("end", "終了"), ("biz", "業務"), ("work", "作業"), ("syswork", "システム作業"), ("func", "システム機能"),
           ("screen", "画面"), ("data", "データ"), ("ext", "外部システム"), ("decision", "分岐・合流"),
-          ("flow", "作業の流れ"), ("info", "情報の流れ"), ("mail", "メール送信"), ("conn", "段をまたぐ続き")]
+          ("flow", "作業の流れ"), ("info", "情報の流れ"), ("mail", "メール送信"), ("conn", "続きの記号")]
 
 
 def _sides(a: dict, b: dict, taken: bool) -> tuple[str, str]:
@@ -1061,10 +1061,10 @@ def figure(data: dict, *, doc_id: str, of: str | None = None, purpose=None, deta
     """HTML の図。of が無ければ全体（業務の単位の粒度）、業務の ID ならその業務（手順の粒度）。"""
     bps = _bps(data)
     if not bps:
-        return DG.missing("システム化業務フロー", "business-requirements.yaml に processes（業務の一覧）が無い")
+        return DG.missing("システム化業務フロー", "業務要件に業務の一覧が無い")
     m = _data_model(data, of)
     if not m:
-        return DG.missing("システム化業務フロー", "手順（processes の flow）が無い")
+        return DG.missing("システム化業務フロー", "業務の手順の流れが無い")
     out = []
     for page in layout(m):
         f = DG.Fig("sysflow", doc_id)
@@ -1072,7 +1072,7 @@ def figure(data: dict, *, doc_id: str, of: str | None = None, purpose=None, deta
         name = "業務の全体" if not of else page["title"][0][1]
         label = (f"システム化業務フロー（{name}）。列は " + "・".join(h[2] for h in page["heads"])
                  + "。上から下へ流れる。作業の流れは実線、情報の流れは点線。")
-        notes = ["画面・機能・データは原本の機能の番号からたどった（手順の screen・data で直せる）。全部の名前は下の表"]
+        notes = ["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表"]
         if not of:
             notes.append("業務ごとに同じ担当の手順を 1 つにまとめた（分岐は業務ごとの図）。業務の間の矢印は次の業務のつながり")
         out.append(f.wrap(page["w"], page["h"], label, purpose=purpose, detail=detail, notes=notes,
@@ -1181,7 +1181,7 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
             rect_(lx + (5 if sm else 0), yy, 12 if sm else 22, 13, name=f"凡例:{t}の形", shape=shape_of[k],
                   fill=S.INK if k == "start" else S.AI_TINT if k in ("func", "screen", "biz") else S.PAPER,
                   line_w=2.5 if k in ("func", "ext") else 1.0, compound="dbl" if k in ("func", "ext") else None)
-        S.textbox(slide, X(lx + 26), Y(yy - 1), L(LEG_W - 32), L(16), t, pt=PT, name=f"凡例:{t}")
+        rect_(lx + 24, yy - 1, LEG_W - 26, 16, t, name=f"凡例:{t}", fill=None, line=None, align=S.PP_ALIGN.LEFT)
 
 
 # ---------------------------------------------------------------- Excel（DrawingML の図形）

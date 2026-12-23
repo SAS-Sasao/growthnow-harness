@@ -316,7 +316,7 @@ documents:
       - part: "1.1"   # 範囲の直後に、業務の全体で誰がどのシステムを使うかを示す（機能・画面の章の前の地図）
         name: システム化業務フロー
         lead: "業務の全体を、誰がどのシステムで何をするかの流れで示す。特定の業務に絞らず端から端までを並べ、手順の粒度の図は業務ごとの基本設計書に置く。"
-        expects: [docs/01-requirements/02-business/business-requirements.yaml, docs/01-requirements/03-system/functional-requirements.yaml]
+        expects: [docs/01-requirements/02-business/business-requirements.yaml]   # 分けた版はこの原本の枚を除くので、機能要件は挙げない
         flow_view: true   # 図と対の表だけを出す（原本の項目は他の章に出る。tools/system_flow.py）
         figures:
           - {kind: system_flow, table: system_flow, purpose: "どの業務で、誰が、どの画面・機能・データを使うか", detail: "下の対の表"}

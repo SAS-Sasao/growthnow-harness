@@ -197,3 +197,9 @@ def test_2_桁の画面の_ID_の設計のファイルも_機能へたどる(tmp
                       "raw": "図が無い", "priority": "中"}
     assert not scope.outside(of("SC-01"))   # 凍結する機能の画面
     assert scope.outside(of("SC-02"))
+
+
+@pytest.mark.parametrize("other", ["RK-01", "全体の方式"])
+def test_機能へたどれない先が混ざる問合せは_部分の凍結でも止める(tmp_path, other):
+    inq = f"items:\n  - {{id: INQ-001, question: 扱いは？, stage: 設計, status: 下書き, blocks: [FN-002, '{other}']}}\n"
+    assert hits(run(repo(tmp_path, funcs(), inq, SHARED), ["sales/order"]), "INQ-001（")

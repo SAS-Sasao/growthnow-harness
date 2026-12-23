@@ -13,7 +13,8 @@ spec_check が --release spec で出した指摘を、後から仕分ける（�
                      共通の画面とアプリとして要る機能の抜け（V3・V4。どの画面もそれに頼る）
 
 範囲が決めきれないときは止める側に倒す。共通の画面・表に掛かる問合せは、止める機能が書いてあっても、
-その画面・表を使う機能にも掛ける。
+その画面・表を使う機能にも掛ける。機能へたどれない先（リスク・見積もりの行、ID でない語など）が 1 つでも
+混ざる問合せは、凍結する機能に関わらないと言えないので止める。
 
 対象外の指摘は消さず、エラーは警告に下げて残す（全部の凍結では止まる）。ゲートの記録にも残さない。
 """
@@ -108,13 +109,13 @@ def functions_by_id(repo) -> dict[str, set[str]]:
 
 
 def _written_blocks(repo) -> dict[str, set[str]]:
-    """問合せ・未決の ID → blocks に書いてある ID（inquiry_links は 2 桁の画面の ID を落とすので、原本から読み直す）。"""
+    """問合せ・未決の ID → blocks に書いてある ID と、ID でない語（inquiry_links は 2 桁の画面の ID を落とすので、原本から読み直す）。"""
     out: dict[str, set[str]] = {}
     for name, doc in list(repo.req.items()) + list(repo.design.items()):
         if name in ("inquiries.yaml", "scope.yaml"):
             for it in SC.items_of(doc):
                 out.setdefault(str(it.get("id")), set()).update(
-                    i for v in SC.as_list(it.get("blocks")) for i in ANY_ID.findall(str(v)))
+                    i for v in SC.as_list(it.get("blocks")) for i in ANY_ID.findall(str(v)) or [str(v)])   # ID でない語はそのまま
     return out
 
 
@@ -147,10 +148,13 @@ class Scope:
         # 問合せ・未決: 止める先（blocks）と指してくる行の、全部の機能を合わせる（共通の画面・表は、使う機能へ広げる）
         rows, targets = SC.inquiry_links(repo)
         written = _written_blocks(repo)
+        self.unbounded: set[str] = set()   # 影響の範囲を言い切れない問合せ・未決
         for tid in targets:
             refs = written.get(tid, set()) | {r for r, (_p, t) in rows.items() if tid in t}
             funcs = set().union(*[self.of(r) for r in refs] or [set()])
-            if funcs:
+            if not all(self.of(r) for r in refs):
+                self.unbounded.add(tid)
+            elif funcs:
                 self.fns[tid] = funcs
         self.entity = {str(e.get("name")): eid for eid, e in repo.entities.items()}
 
@@ -170,6 +174,8 @@ class Scope:
         ids = set(SC.ID_RE.findall(text)) | {i for i in ANY_ID.findall(text) if i in self.fns}
         ids |= {stem} if SC.ID_RE.fullmatch(stem) or stem in self.fns else set()
         ids |= {self.entity[n] for n in ENTITY_RE.findall(text) if n in self.entity}
+        if ids & self.unbounded:
+            return False
         known = [i for i in ids if self.of(i)]
         if known:
             return not (ids & self.ids) and not set().union(*[self.of(i) for i in known]) & self.functions

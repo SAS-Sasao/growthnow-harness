@@ -440,7 +440,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">153</td>
 <td data-label="内容"><div class="cw xl">部分の凍結（<code class="nw">spec-release</code> の features）でも、承認の検査が全体にかかる</div></td>
-<td data-label="状態"><div class="cw xl">済み（0.7.10。下の 153 の節）</div></td>
+<td data-label="状態"><div class="cw xl">済み（次の版。下の 153 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">154</td>
@@ -465,7 +465,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">158</td>
 <td data-label="内容"><div class="cw xl">客先向けの成果物への内部の問合せの混入の検査（Q5）は、問いの文の先頭 16 字と ID で見る。言い換えた文・短い問い・画像の中の文は拾えない</div></td>
-<td data-label="状態"><div class="cw xl">一部済み（0.7.10。拾えない形は下の 158 の節）</div></td>
+<td data-label="状態"><div class="cw xl">一部済み（次の版。拾えない形は下の 158 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">159</td>
@@ -559,7 +559,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="番号">187</td>
-<td data-label="内容"><div class="cw xl">部分の凍結と内部の問合せの混入の検査の残り（0.7.10 のレビュー）</div></td>
+<td data-label="内容"><div class="cw xl">部分の凍結と内部の問合せの混入の検査の残り（153・158 のレビュー）</div></td>
 <td data-label="状態"><div class="cw xl">未着手（下の 187 の節）</div></td>
 </tr>
 <tr>
@@ -1147,7 +1147,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>部分の凍結（<code class="nw">spec-release</code> の features）でも、承認の検査は全体にかかる。0.4.8 で止まる番号が増えたので、凍結しない feature の抜けでも止まりやすい</li>
 <li>案: 凍結する feature の分だけを検査する</li>
-<li><strong>対応（0.7.10）</strong>: <code class="nw">tools/freeze_scope.py</code> が指摘を機能へたどり、凍結する feature に関わらないものを警告に下げる</li>
+<li><strong>対応（次の版）</strong>: <code class="nw">tools/freeze_scope.py</code> が指摘を機能へたどり、凍結する feature に関わらないものを警告に下げる</li>
 <li>残り: GitHub の上で <code class="nw">spec-release</code> の部分の凍結を動かしていない。<code class="nw">@FN</code> からたどる範囲の取りこぼしは本物の案件で確かめていない</li>
 <li>残り: 止めすぎかどうかは測っていない。部分の凍結で止まった R6・V3・V4 のうち、凍結する feature の作業には要らず、残す理由か仮置きだけで通した件数を数えてから緩める</li>
 </ul>
@@ -1355,8 +1355,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </ul>
 <h3 id="s-187-部分の凍結と内部の問合せの混入の検査の残り">187 部分の凍結と内部の問合せの混入の検査の残り</h3>
 <ul>
-<li><code class="nw">spec_check</code> の ID の形は画面を <code class="nw">SC-</code> ＋ 3 桁で拾うが、画面の ID は <code class="nw">SC-NN</code>（2 桁）である。全部の凍結でも、画面を指す参照切れと問合せの <code class="nw">blocks</code> が見えていない。部分の凍結の仕分けは別に読んで避けた（0.7.10）。ID の形を直すと全部の凍結の件数が変わるので、試しの案件で数えてから入れる</li>
-<li>部分の凍結: 機能へたどれない先（リスク・見積もり・取り込みの行など）と、凍結しない機能が混ざる問合せは、対象外に下がる（試しの写しで 15 件）。止める側に倒すかを決める</li>
+<li>画面の ID（<code class="nw">SC-NN</code>）が <code class="nw">spec_check</code> の ID の形に当たらず、全部の凍結の参照切れと <code class="nw">blocks</code> が画面を見ていない件は、画面の ID の形を直す別の PR（backlog 271〜279 の範囲）で直す</li>
+<li>部分の凍結の止めすぎは、全部の凍結を測る段で数える</li>
 <li>部分の凍結: <code class="nw">--features</code> の名前の誤りが、全部の検査を回した後に分かる。検査の前に確かめる</li>
 <li><code class="nw">Q5.語</code> は漢字の続きを 1 語にするので、語でない切れ目も拾う（試しの写しの 7 語を見て決める）</li>
 <li>テスト <code class="nw">test_語の警告は中_残す理由で通せる</code> は、番号の表に行が無くても通る。行があることも確かめる</li>

@@ -104,7 +104,7 @@ model: opus
 2. 通ったら `spec_check.py --release spec --record-gate spec/vN` でゲートの記録（`docs/00-project/gate-log.yaml`）を足し、PR に入れて main にマージする（残った中の警告は、2 回のゲートに残るか、直した後に再び出ると高に格上げする）
 3. 人（設計の担当・PM・業務の担当）が承認したら、Actions の `spec-release` を起動してもらう（`gh workflow run spec-release -f version=N`）。**タグは手で打たない**
 
-**一部の feature だけ先に凍結する**（`spec-release` の入力 `features`）ときは、手順 1・2 の `spec_check.py` に `--features`（凍結する feature。前の版で凍結した分も含める）を付ける。その feature に関わる指摘だけで止まり、ほかは「部分の凍結の対象外」の警告になる（範囲は feature の `@FN` のタグ）。どの機能にも結びつかない問合せは止まるので、`blocks` に止める機能を書いてそろえる
+**一部の feature だけ先に凍結する**（`spec-release` の入力 `features`）ときは、手順 1・2 の `spec_check.py` に `--features`（凍結する feature。前の版で凍結した分も含める）を付ける。その feature に関わる指摘だけで止まり、ほかは「部分の凍結の対象外」の警告になる（範囲は feature の `@FN` のタグ）。どの機能にも結びつかない問合せは止まるので、`blocks` に止める機能を書いてそろえる。`blocks` の共通の画面・表は、それを使う機能にも掛かる
 
 ## しないこと
 

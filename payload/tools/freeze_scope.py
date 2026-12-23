@@ -9,7 +9,11 @@ spec_check が --release spec で出した指摘を、後から仕分ける（�
   PJ の管理（W・J・O・K1〜K4）… 仕様の凍結の中身でないので、いつも対象外にする
   相手が分からない … 文書と計画の検査（DOC_CODES）の警告は対象外にする。ほか（原本が読めない・指す先が無い・
                      どの機能にも結びつかない問合せなど）は、仕様の土台の不備として止める
-  いつも止める（ALWAYS）… 原本が読めない・ID の重なり・残す理由とゲートの記録の形・客先向けの成果物への漏れ
+  いつも止める（ALWAYS）… 原本が読めない・ID の重なり・残す理由とゲートの記録の形・客先向けの成果物への漏れ・
+                     共通の画面とアプリとして要る機能の抜け（V3・V4。どの画面もそれに頼る）
+
+範囲が決めきれないときは止める側に倒す。共通の画面・表に掛かる問合せは、止める機能が書いてあっても、
+その画面・表を使う機能にも掛ける。
 
 対象外の指摘は消さず、エラーは警告に下げて残す（全部の凍結では止まる）。ゲートの記録にも残さない。
 """
@@ -22,11 +26,13 @@ import spec_check as SC
 
 FEATURES_DIR = "specs/features"
 OUT = "【部分の凍結の対象外】"
-ALWAYS = {"Y1", "Y2", "C3", "C4", "C5", "Q5", "K5"}
+ALWAYS = {"Y1", "Y2", "C3", "C4", "C5", "Q5", "K5", "V3", "V4"}
 MANAGEMENT = re.compile(r"^(W\d+|J\d+|O\d+|K[1-4])$")
-DOC_CODES = re.compile(r"^(Z\d+|I\d+|E\d+|F|N|X|M\d+|L|S|H\d+|V3|V4)$")
+DOC_CODES = re.compile(r"^(Z\d+|I\d+|E\d+|F\d+|X\d+|M\d+|L\d+|S\d+|H\d+)$")
 TAG_RE = re.compile(r"@([A-Z]{2,3}-\d{2,3})\b")
 ENTITY_RE = re.compile(r"エンティティ「([^」]+)」")
+# ID の形。桁は決め打ちしない（画面は SC-NN。spec_check.ID_RE の SC は 3 桁で当たらない）
+ANY_ID = re.compile(r"(?<![A-Za-z0-9_-])[A-Z]{1,4}-\d{1,4}(?![A-Za-z0-9_])")
 
 
 def _feature_files(root: pathlib.Path, names: list[str]) -> list[str]:
@@ -64,7 +70,7 @@ def functions_by_id(repo) -> dict[str, set[str]]:
             fns.setdefault(rid, set()).add(rid)
             for key, val in SC.walk(row):   # 機能の行が指す部品（画面・API・バッチ・決定表・部品・業務要件）
                 if key in SC.REF_KEYS and key not in ("inquiry", "question", "decided_by", "affects", "basis", "depends_on"):
-                    for i in SC.ID_RE.findall(val):
+                    for i in ANY_ID.findall(val):
                         if not i.startswith(("INQ-", "Q-", "DC-", "FN-")):
                             give(i, {rid})
         elif name not in ("inquiries.yaml", "scope.yaml"):   # 機能を指す行（画面・バッチ・IF・結合テスト・帳票など）
@@ -101,6 +107,17 @@ def functions_by_id(repo) -> dict[str, set[str]]:
     return fns
 
 
+def _written_blocks(repo) -> dict[str, set[str]]:
+    """問合せ・未決の ID → blocks に書いてある ID（inquiry_links は 2 桁の画面の ID を落とすので、原本から読み直す）。"""
+    out: dict[str, set[str]] = {}
+    for name, doc in list(repo.req.items()) + list(repo.design.items()):
+        if name in ("inquiries.yaml", "scope.yaml"):
+            for it in SC.items_of(doc):
+                out.setdefault(str(it.get("id")), set()).update(
+                    i for v in SC.as_list(it.get("blocks")) for i in ANY_ID.findall(str(v)))
+    return out
+
+
 def _tag_blocks(path: pathlib.Path) -> list[set[str]]:
     """feature のファイルのタグを、続いた @ の行ごと（1 つのシナリオ・ルール・機能に付けた組）にする。"""
     out: list[set[str]] = []
@@ -127,12 +144,12 @@ class Scope:
                     self.fns.setdefault(t, set()).update(funcs)
         self.ids = set().union(*[b for f in self.selected for b in blocks.get(f, [])] or [set()])
         self.functions = {i for i in self.ids if i.startswith("FN-")}
-        # 問合せ・未決: 止める先（blocks）と、指してくる行の機能を合わせる
+        # 問合せ・未決: 止める先（blocks）と指してくる行の、全部の機能を合わせる（共通の画面・表は、使う機能へ広げる）
         rows, targets = SC.inquiry_links(repo)
-        for tid, (_w, blocks) in targets.items():
-            refs = blocks | {r for r, (_p, t) in rows.items() if tid in t}
-            named = {r for r in refs if r.startswith("FN-")}   # 止める機能が書いてあれば、それで決める（共通の表へは広げない）
-            funcs = named or set().union(*[self.fns.get(r, set()) for r in refs] or [set()])
+        written = _written_blocks(repo)
+        for tid in targets:
+            refs = written.get(tid, set()) | {r for r, (_p, t) in rows.items() if tid in t}
+            funcs = set().union(*[self.of(r) for r in refs] or [set()])
             if funcs:
                 self.fns[tid] = funcs
         self.entity = {str(e.get("name")): eid for eid, e in repo.entities.items()}
@@ -150,7 +167,8 @@ class Scope:
             return True
         text = item.get("raw") or item["msg"]
         stem = pathlib.PurePosixPath(where).stem
-        ids = set(SC.ID_RE.findall(text)) | ({stem} if SC.ID_RE.fullmatch(stem) else set())
+        ids = set(SC.ID_RE.findall(text)) | {i for i in ANY_ID.findall(text) if i in self.fns}
+        ids |= {stem} if SC.ID_RE.fullmatch(stem) or stem in self.fns else set()
         ids |= {self.entity[n] for n in ENTITY_RE.findall(text) if n in self.entity}
         known = [i for i in ids if self.of(i)]
         if known:

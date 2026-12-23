@@ -1,5 +1,6 @@
 """部分の凍結（spec-release の features）は、凍結する feature に関わる指摘だけで止める（backlog 153）。"""
 import pathlib
+import re
 import textwrap
 
 import pytest
@@ -134,3 +135,65 @@ def test_spec_release_は凍結の一覧を検査に渡す():
     text = (ROOT / ".github/workflows/spec-release.yml").read_text(encoding="utf-8")
     assert "--features" in text
     assert text.index("--features") < text.index("git tag -a")   # 検査の後にタグ
+
+
+# 共通の画面・表に掛かる問合せは、止める機能が書いてあっても、その画面・表を使う機能にも掛ける（backlog 153）
+SHARED = {
+    "docs/02-design/02-screens/screens.yaml":
+        "items:\n  - {id: SC-01, name: 受注, fn: [FN-001]}\n  - {id: SC-02, name: 請求, fn: [FN-002]}\n",
+    "specs/design/sales/entities/EN-001.yaml": "id: EN-001\nname: 受注\nattributes: []\n",
+    "docs/02-design/04-data/crud.yaml": "items:\n  - {fn: FN-001, entity: 受注, ops: C}\n",
+}
+
+
+@pytest.mark.parametrize("blocks", ["SC-01, FN-002", "FN-002, EN-001"])
+def test_止める機能が書いてあっても_凍結する機能の使う画面と表に掛かる問合せは止める(tmp_path, blocks):
+    inq = f"items:\n  - {{id: INQ-001, question: 扱いは？, stage: 設計, status: 下書き, blocks: [{blocks}]}}\n"
+    root = repo(tmp_path, funcs(), inq, SHARED)
+    assert spec_check.Repo(root, spec_check.Report()).entities   # 前提: 表の原本が読めている
+    assert hits(run(root, ["sales/order"]), "INQ-001（")
+
+
+def test_凍結しない機能だけの画面に掛かる問合せは_止めない(tmp_path):
+    inq = "items:\n  - {id: INQ-001, question: 扱いは？, stage: 設計, status: 下書き, blocks: [SC-02, FN-002]}\n"
+    rep = run(repo(tmp_path, funcs(), inq, SHARED), ["sales/order"])
+    assert not hits(rep, "INQ-001（") and hits(rep, "INQ-001（", "warn")
+
+
+def scope_of(tmp_path):
+    import freeze_scope
+    root = repo(tmp_path, funcs(), extra=SHARED)
+    return freeze_scope.Scope(spec_check.Repo(root, spec_check.Report()), ["sales/order"])
+
+
+def item(code: str) -> dict:
+    """凍結しない機能の画面を指す、残す理由の要る警告。"""
+    return {"level": "error", "code": code, "where": "docs/documents.yaml", "msg": "SC-02 の扱いが無い", "raw": "SC-02 の扱いが無い",
+            "priority": "中"}
+
+
+@pytest.mark.parametrize("code", ["V3", "V4"])
+def test_共通の画面とアプリの機能の抜けは_部分の凍結でも止める(tmp_path, code):
+    assert not scope_of(tmp_path).outside(item(code))
+
+
+@pytest.mark.parametrize("code", ["F1", "F2", "X1", "L1", "S1"])
+def test_文書の検査の警告は_相手が分からなければ対象外(tmp_path, code):
+    unknown = {**item(code), "msg": "章に図が無い", "raw": "章に図が無い"}
+    assert scope_of(tmp_path).outside(unknown)
+
+
+def test_文書の検査の番号の指定は_番号の表にある番号に当たる():
+    import check_levels
+    import freeze_scope
+    codes = {k.split(".")[0] for k in check_levels.load_table(ROOT)["levels"]}
+    parts = freeze_scope.DOC_CODES.pattern.removeprefix("^(").removesuffix(")$").split("|")
+    assert [p for p in parts if not any(re.fullmatch(p, c) for c in codes)] == []
+
+
+def test_2_桁の画面の_ID_の設計のファイルも_機能へたどる(tmp_path):
+    scope = scope_of(tmp_path)
+    of = lambda sid: {"level": "warn", "code": "F1", "where": f"specs/design/sales/screens/{sid}.yaml", "msg": "図が無い",
+                      "raw": "図が無い", "priority": "中"}
+    assert not scope.outside(of("SC-01"))   # 凍結する機能の画面
+    assert scope.outside(of("SC-02"))

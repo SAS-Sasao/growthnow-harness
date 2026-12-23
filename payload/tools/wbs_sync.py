@@ -3,6 +3,8 @@
 
 人が Excel で状況・日付・実績・チーム・担当者・作業の名前を直し、行を足し引きして deliverables/_incoming/wbs/ に置く。
 比べるのは 3 つの値: 作ったときの値（Excel の隠した「取込の基準」シート）・Excel の今の値・今の原本の値。
+「取込の基準」は確かめの値（sha256）を持つ。作った後に書き換わっていれば、直しが黙って落ちないように何も書かずに止める（確かめの値の無い
+前の版の Excel は、知らせて取り込む）。
   - 人だけが直した欄は取り込む。原本だけが変わった欄はそのまま
   - 両方が同じ欄を違う値にした欄は衝突。--prefer か --choose で選ぶまで書かない
   - 行は隠した列「元の順」で突き合わせる。元の順の無い行と、同じ元の順の 2 本目より後は、足した行
@@ -94,7 +96,14 @@ def read_book(path: pathlib.Path) -> tuple[list[dict], list[dict], list[str]]:
     wb = load_workbook(path, data_only=False)
     if WS.BASE_SHEET not in wb.sheetnames:
         raise Error(f"{path.name}: 「{WS.BASE_SHEET}」のシートが無い（前の版で作った Excel）。render で作り直した Excel に直しを移す")
-    base, sheets = [], []
+    base, sheets, notes = [], [], []
+    rows = [list(r[:3]) for r in wb[WS.BASE_SHEET].iter_rows(min_row=2, values_only=True) if r and len(r) > 2 and r[2]]
+    saved = s(wb[WS.BASE_SHEET].cell(row=1, column=4).value)
+    if not saved:   # 前の版で作った Excel。基準が書き換わっていても分からないので、黙らずに知らせる
+        notes.append(f"{path.name}: 「{WS.BASE_SHEET}」の確かめの値が無い（前の版で作った Excel）。直した欄が「直す欄」に全部出ているかを確かめる")
+    elif saved != WS.base_digest(rows):
+        raise Error(f"{path.name}: 「{WS.BASE_SHEET}」が作ったときから書き換わっている。Excel の直しが落ちるので、何も書かなかった。"
+                    "render で作り直した Excel に直しを移す")
     for i, row in enumerate(wb[WS.BASE_SHEET].iter_rows(min_row=2, values_only=True)):
         if not row or not row[2]:
             continue
@@ -105,7 +114,7 @@ def read_book(path: pathlib.Path) -> tuple[list[dict], list[dict], list[str]]:
         base.append({**data, "sheet": row[0], "order": int(row[1])})
         if row[0] not in sheets:
             sheets.append(row[0])
-    notes, now = [], []
+    now = []
     labels = {k: s(label).replace("\n", "") for k, label, _ in WS.ALL}
     for ws in wb.worksheets:   # 基準の行が 1 つも無いのに「元の順」の入った行があるシートは、基準が欠けている
         if ws.title in sheets or ws.title == WS.BASE_SHEET:

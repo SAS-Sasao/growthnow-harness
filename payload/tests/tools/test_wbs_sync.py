@@ -1,5 +1,6 @@
 """Excel で直した WBS を plan.yaml に取り込む（tools/wbs_sync.py。定義 6.2）。"""
 import datetime as dt
+import json
 
 import yaml
 from openpyxl import load_workbook
@@ -226,6 +227,10 @@ def test_取込の基準の行が欠けていれば重複を足さずに止め�
     assert wb[WS.BASE_SHEET].sheet_state == "veryHidden"
     wb[WS.BASE_SHEET].delete_rows(3)
     wb.save(path)
+    assert S.run(root, True) == 1 and "書き換わっている" in capsys.readouterr().out
+    wb = load_workbook(path)
+    wb[WS.BASE_SHEET]["D1"] = None   # 確かめの値を持たない前の版の Excel でも、行の欠けは行ごとの検査で止める
+    wb.save(path)
     before = (root / W.PLAN).read_text(encoding="utf-8")
     assert S.run(root, True) == 1 and (root / W.PLAN).read_text(encoding="utf-8") == before
     assert "に無い行" in capsys.readouterr().out
@@ -258,3 +263,52 @@ def test_まとめの行の日付の直しは取り込まない差として知�
     before = (root / W.PLAN).read_text(encoding="utf-8")
     assert S.run(root, True) == 0 and (root / W.PLAN).read_text(encoding="utf-8") == before
     assert "取り込まない差" in (out := capsys.readouterr().out) and "L1 の行「要件定義」の予定の開始「2027-03-08」" in out
+
+
+def _rewrite_base(wb, sheet_title, l6, field, value):
+    """「取込の基準」の、ある作業の行の値を書き換える（人や道具が基準を触った形）。"""
+    ws = wb[WS.BASE_SHEET]
+    for r in range(2, ws.max_row + 1):
+        data = json.loads(ws.cell(r, 3).value)
+        if ws.cell(r, 1).value == sheet_title and data.get("L6") == l6 and data["names"].get("L5") == "要件の整理":
+            data["v"][field] = value
+            ws.cell(r, 3, value=json.dumps(data, ensure_ascii=False))
+            return
+    raise AssertionError((sheet_title, l6))
+
+
+def test_基準の値を直しと同じ値に書き換えた_Excel_は直しを黙って落とさず止める(tmp_path, capsys):
+    root = _case(tmp_path)
+    path = _excel(root)
+    wb, ws = _sheet(path)
+    ws.cell(_row(ws, "要件の整理", "作成"), WS.C["status"], value="完了")
+    _rewrite_base(wb, "要件定義", "作成", "status", "完了")
+    wb.save(path)
+    before = (root / W.PLAN).read_text(encoding="utf-8")
+    for apply in (False, True):
+        assert S.run(root, apply) == 1
+        out = capsys.readouterr().out
+        assert "書き換わっている" in out and "何も書かなかった" in out and "取り込むものは無い" not in out
+    assert (root / W.PLAN).read_text(encoding="utf-8") == before and path.exists()
+
+
+def test_確かめの値を持たない前の版の_Excel_は知らせて取り込む(tmp_path, capsys):
+    root = _case(tmp_path)
+    path = _excel(root)
+    wb, ws = _sheet(path)
+    ws.cell(_row(ws, "要件の整理", "作成"), WS.C["status"], value="完了")
+    wb[WS.BASE_SHEET]["D1"] = None
+    wb.save(path)
+    assert S.run(root, True, stamp="20270320-000000") == 0
+    out = capsys.readouterr().out
+    assert "確かめの値が無い" in out
+    assert _plan(root)["wbs"]["items"][0]["steps"][0]["status"] == "完了"
+
+
+def test_作り直した_Excel_は確かめの値を持ち_開いて保存し直しても合う(tmp_path, capsys):
+    root = _case(tmp_path)
+    path = _excel(root)
+    wb = load_workbook(path)
+    assert str(wb[WS.BASE_SHEET]["D1"].value).startswith("sha256:")
+    wb.save(path)
+    assert S.run(root, False) == 0 and "確かめの値" not in capsys.readouterr().out

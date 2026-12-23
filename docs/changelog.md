@@ -44,6 +44,7 @@
 - `tools/deliverable_paths.py` を足した。工程のフォルダの名前・文書のフォルダ・ファイル名・1 件 1 ファイルの置き場所・レビュー指摘表のフォルダと台帳の名前・取り込みの置き場所を持つ
 - `render.py`・`render_slides.py`・`design_books.py`（工程のフォルダの表を 3 か所に持っていた）と、`review_sheet.py`・`review_summary.py`・`wbs_sheet.py`・`subsystems.py`・`doc_import.py`・`intake.py`・`wbs_sync.py` の直書きを、この道具から作る形にした
 - 道具の中の直書きが残っていれば `test_no_legacy_paths.py` が失敗するようにした（道具の範囲。手引き・雛形・テストは切り替えの版で広げる）
+- 汎用版の E2E を短くした。基準の版では作り直さず、試しの案件にコミット済みの成果物と比べる。案件の pytest は並列に回す。workflow `relayout-e2e.yml` は、手で起動したときと PR に `run-e2e` のラベルを付けたときだけ回す
 - 直したこと: WBS の成果物の行で、成果物一覧（DOC-X01）の置き場所を工程のフォルダの下と書いていた（実際は直下）
 
 ## 0.7.2 の詳細

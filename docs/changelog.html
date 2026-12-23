@@ -431,6 +431,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><code class="nw">tools/deliverable_paths.py</code> を足した。工程のフォルダの名前・文書のフォルダ・ファイル名・1 件 1 ファイルの置き場所・レビュー指摘表のフォルダと台帳の名前・取り込みの置き場所を持つ</li>
 <li><code class="nw">render.py</code>・<code class="nw">render_slides.py</code>・<code class="nw">design_books.py</code>（工程のフォルダの表を 3 か所に持っていた）と、<code class="nw">review_sheet.py</code>・<code class="nw">review_summary.py</code>・<code class="nw">wbs_sheet.py</code>・<code class="nw">subsystems.py</code>・<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>・<code class="nw">wbs_sync.py</code> の直書きを、この道具から作る形にした</li>
 <li>道具の中の直書きが残っていれば <code class="nw">test_no_legacy_paths.py</code> が失敗するようにした（道具の範囲。手引き・雛形・テストは切り替えの版で広げる）</li>
+<li>汎用版の E2E を短くした。基準の版では作り直さず、試しの案件にコミット済みの成果物と比べる。案件の pytest は並列に回す。workflow <code class="nw">relayout-e2e.yml</code> は、手で起動したときと PR に <code class="nw">run-e2e</code> のラベルを付けたときだけ回す</li>
 <li>直したこと: WBS の成果物の行で、成果物一覧（DOC-X01）の置き場所を工程のフォルダの下と書いていた（実際は直下）</li>
 </ul>
 <h2 id="s-0-7-2-の詳細">0.7.2 の詳細</h2>

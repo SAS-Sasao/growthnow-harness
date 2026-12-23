@@ -33,7 +33,7 @@ import re
 
 import yaml
 
-import ui_parts  # 型の既定の件数（画面が page を書かなければ型の値）
+import common_scan  # 型の既定の件数（画面が page を書かなければ型の値）
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 PROTECTION_CHECKLIST = HERE / "templates/checklists/data-protection.yaml"
@@ -351,7 +351,7 @@ def checks(m, release: str | None = None, protection_path=None, screens_path=Non
                     if s(c.get("kind")) and s(c.get("kind")) not in SEARCH_KINDS:
                         out.append(("warn", "D17", where, f"{label} の検索条件「{s(c.get('name'))}」の探し方「{s(c.get('kind'))}」は "
                                                           f"{'・'.join(SEARCH_KINDS)} のどれでもない"))
-            lst = ui_parts.effective_list(det, ui_parts.UI(m.y.get(ui_parts.STEM)))
+            lst = common_scan.effective_list(det, common_scan.UI(m.y.get(common_scan.STEM)))
             lack = [n for k, n in (("columns", "一覧の列（出力の項目）"), ("sort", "並び順"), ("page", "件数（1 ページの件数・上限）"))
                     if empty(lst.get(k))]
             if lack:

@@ -20,9 +20,30 @@ parts:
 - id: PA-01
   name: ここに名前を書く
   rules:
-  - ここに決まりを書く
+  - ここに決め事を書く
   handles:
   - ここに扱うエラーを書く
+  a11y:
+  - sc: 4.1.3
+    rule: ここに決め事を書く
+tokens:   # 色と寸法。base は素の値、role は意味の名前（base を {道} で指す）。画面と実装は role の名前で引く
+  color:
+    $type: color
+    base:
+      黒:
+        $value: '#1F2328'
+      白:
+        $value: '#FFFFFF'
+    role:
+      文字:
+        $value: '{color.base.黒}'
+      面:
+        $value: '{color.base.白}'
+contrast:   # 文字と地の組。kind は 文字（4.5 対 1 以上）・大きい文字・部品（3 対 1 以上）
+- fg: color.role.文字
+  bg: color.role.面
+  kind: 文字
+  use: 表の中の文字
 formats:
 - name: ここに名前を書く
   match: ここに項目の型を書く
@@ -35,7 +56,3 @@ messages:   # code は API のエラーのコード。words は画面の「出�
   text: ここに本文を書く
   words:
   - ここに当たる言葉を書く
-decided:   # 繰り返しの候補（`uv run python tools/ui_parts.py scan`）の採否。共通にしないものは理由を書く
-- key: ここに鍵を書く
-  result: ここに結果を書く
-  reason: ここに理由を書く

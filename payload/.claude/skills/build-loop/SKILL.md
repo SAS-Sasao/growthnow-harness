@@ -51,7 +51,7 @@ model: opus
 
 ## 3. 1 周
 
-**画面のある案件の最初の feature は共通部品**。`src/web/shared/` が無い、または `docs/02-design/02-screens/ui-parts.yaml` が前の版から変わっていたら（`uv run python tools/impact.py --from <前の spec/vN>` に PT・PA・MSG-C の行が出る）、業務の feature の前に、部品・書式・共通メッセージの表と部品の見本の画面（全部の状態: 0 件・上限・読み込み中・エラー・確認の窓）を作る周を回す。見本の画面は `visual-check` で 3 つの幅とライト・ダークを撮る。業務の feature の周は、この共有の部品だけで画面を組む（足りない部品は共有に足してから使う）。直した部品を使う画面は `uv run python tools/ui_parts.py uses <ID>` で出し、その画面のテストも回す。
+**画面のある案件の最初の feature は共通部品**。`src/web/shared/` が無い、または `docs/02-design/02-screens/ui-parts.yaml` が前の版から変わっていたら（`git diff <前の spec/vN> -- docs/02-design/02-screens/ui-parts.yaml`）、業務の feature の前に、部品・書式・共通メッセージの表と部品の見本の画面（全部の状態: 0 件・上限・読み込み中・エラー・確認の窓）を作る周を回す。見本の画面は `visual-check` で 3 つの幅とライト・ダークを撮る。業務の feature の周は、この共有の部品だけで画面を組む（足りない部品は共有に足してから使う）。直した部品を使う画面は `uv run python tools/common_scan.py uses <ID>` で出し、その画面のテストも回す。
 
 | # | 段 | 呼ぶ担当 | 終わりの条件 |
 |---|---|---|---|

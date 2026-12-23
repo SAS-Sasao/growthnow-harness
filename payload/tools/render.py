@@ -451,7 +451,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
         if base.exists():
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
-                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE):   # 実行の記録・改版の記録・環境の記録・テーラリングは文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列）
+                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, "docs/02-design/common-candidates.yaml"):   # 実行の記録・改版の記録・環境の記録・テーラリングは文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列。共通の候補の採否は社内向けの作業の記録）
                     out[rel] = load(p)
     return out
 

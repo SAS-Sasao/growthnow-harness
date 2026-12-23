@@ -402,7 +402,7 @@ concept: CE-010                     # 元の概念のエンティティ（1 つ�
 ## ui-parts.yaml（画面の型と共通部品）
 
 画面をいくつかの型と共通の部品で組むための決め。**画面の詳細（`specs/design/{業務}/screens/*.yaml`）を書く担当を並べる前に、ux-designer 1 人が書き終える**。
-雛形は `templates/standards/ui-parts.yaml`（型 12・部品 14・書式・方式の共通エラーの文言）。写して、案件の業務の言葉に直す。画面一覧（DOC-D13）の 3 章と 4 章になる（客先の承認に入る）。
+雛形は `templates/standards/ui-parts.yaml`（型 12・部品 14 と使いやすさの決まり・色と寸法のトークンと対比の組・書式・方式の共通エラーの文言）。写して、案件の業務の言葉に直す。画面一覧（DOC-D13）の 3 章と 4 章になる（客先の承認に入る）。
 
 ```yaml
 # ui-parts.yaml（雛形の全体は templates/standards/ui-parts.yaml）
@@ -413,20 +413,32 @@ patterns:
   - {id: PT-06, name: 伝票型の登録, areas: ["見出し", "操作"], slots: [header, lines, summary], parts: [PA-01, PA-07], use: 伝票の見出しと明細を入れて登録する}
 parts:
   - {id: PA-01, name: 操作の帯, rules: [主な操作は 1 つだけにする, 取り返せない操作は確認の窓を通す]}
-  - {id: PA-07, name: メッセージ, handles: [VALIDATION_ERROR], rules: [エラーの文言は何が起きたかと次にすることを書く]}
+  - {id: PA-07, name: メッセージ, handles: [VALIDATION_ERROR], a11y: [{sc: "4.1.3", rule: 操作の位置を動かさずに読み上げに伝える}], rules: [エラーの文言は何が起きたかと次にすることを書く]}
+tokens:                                  # 色と寸法。base は素の値、role は意味の名前（base を {道} で指す）。画面と実装は role の名前で引く
+  color:
+    $type: color
+    base: {黒: {$value: "#1F2328"}, 白: {$value: "#FFFFFF"}}
+    role: {文字: {$value: "{color.base.黒}"}, 面: {$value: "{color.base.白}"}}
+contrast:                                # 文字と地の組。kind は 文字（4.5 対 1 以上）・大きい文字・部品（3 対 1 以上）
+  - {fg: color.role.文字, bg: color.role.面, kind: 文字, use: 表の中の文字}
 formats:
   - {name: 金額, match: decimal, format: 3 桁ごとのカンマと円を付けて右に寄せる}
 messages:                                # code は API のエラーのコード。words は画面の「出る場面」に含まれると当たる言葉
   - {id: MSG-C01, kind: エラー, code: VERSION_CONFLICT, when: ほかの人が先に変えた, text: "ほかの人が先に変えました。最新の内容を読み直してから、もう一度直してください。"}
   - {id: MSG-C10, kind: 情報, words: ["0 件"], when: 探した結果が 0 件, text: "条件に合う{対象}はありません。"}
   - {id: MSG-C11, kind: 確認, when: 取り返せない操作の前, text: "{操作}を行います。よろしいですか。"}
-decided:                                 # 繰り返しの候補（`uv run python tools/ui_parts.py scan`）の採否。共通にしないものは理由を書く
-  - {key: "message:CREDIT_OVER", result: 画面ごと, reason: 出す前に確認する順が画面で違う}
 ```
 
-検査（`spec_check` の UI1〜UI11。`tools/ui_parts.py`）: 型が無い・型に無い区画（UI1）・共通メッセージの場面に文言を書いている・無い ref（UI2。無い ref はエラー）・
+検査（`spec_check` の UI1〜UI12。`tools/common_scan.py`。UI9 は欠番）: 型が無い・型に無い区画（UI1）・共通メッセージの場面に文言を書いている・無い ref（UI2。無い ref はエラー）・
 一覧の上限と API の件数・並べ替え（UI3）・呼ぶ API の共通のエラーの扱い（UI4）・操作の帯と確認（UI5）・差し込みの書き方（UI6）・区分の値の写し（UI7）・
-戻ると語尾の言い方（UI8）・繰り返しの候補の採否（UI10）・実装で共有の部品の外に作り直す（UI11）。直すときの影響は `uv run python tools/ui_parts.py uses MSG-C01`。
+戻ると語尾の言い方（UI8）・共通の候補の採否と理由（UI10）・色と寸法のトークンと文字の対比（UI11。切れた参照はエラー）・部品の使いやすさの決まり（UI12）。
+直すときの影響は `uv run python tools/common_scan.py uses MSG-C01`。
+
+## common-candidates.yaml
+
+共通にする候補と採否（社内向け。客先に出さない。文書の原本ではない）。`uv run python tools/common_scan.py scan` が `docs/02-design/common-candidates.yaml` を作り直し、
+担当が書くのは `decision`（採る・採らない・保留）・`to`（採る行き先。`ui-parts.yaml#MSG-C01` の形かファイル名）・`reason`（採らない・保留は必須）・`owner` だけ（ほかの欄は作り直しで消える）。
+部品の原本に同じ場面の共通の文言がもうある候補は、道具が「採る」を入れる。`meta.threshold`（同じ形が何か所で候補にするか。既定 3 は仮の値）は案件で変えてよい。
 
 ## openapi.yaml
 

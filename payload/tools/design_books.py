@@ -33,7 +33,7 @@ import doc_style as ST
 import func_design as FD
 import mig_books as MIG
 import tailor
-import ui_parts as UIP  # 画面の型と共通部品（DOC-D13 の 3・4 章・画面詳細設計書）
+import common_scan as UIP  # 画面の型と共通部品（DOC-D13 の 3・4 章・画面詳細設計書）
 import people
 
 DESIGN = "docs/02-design"
@@ -646,6 +646,53 @@ def _default_text(d: dict) -> str:
                      for k, v in (d or {}).items()) or "—"
 
 
+TOKEN_GROUPS = {"color": "色", "font": "文字の大きさ", "space": "余白", "size": "寸法"}
+
+
+def _a11y_lines(p: dict) -> str:
+    return "\n".join(f"使いやすさ（WCAG 2.2 の {s(r.get('sc'))}）: {s(r.get('rule'))}" for r in as_list(p.get("a11y")) if isinstance(r, dict))
+
+
+def _token_name(path: str) -> tuple[str, str]:
+    """トークンの道（color.role.文字）→ (種類の日本語, 名前)。"""
+    parts = path.split(".")
+    group = TOKEN_GROUPS.get(parts[0], "寸法" if parts[0].isascii() else parts[0])
+    name = "・".join(x for x in parts[1:] if x not in ("base", "role")) or parts[-1]
+    return group, name
+
+
+def _token_value_text(ui: UIP.UI, path: str) -> str:
+    raw = ui.tokens[path]["value"]
+    v = UIP.token_value(ui.tokens, path)
+    if isinstance(v, dict):
+        text = UIP.hex_of(v) or f"{s(v.get('value'))}{s(v.get('unit'))}"
+    else:
+        text = UIP.hex_of(v) or s(v)
+    alias = UIP.ALIAS_RE.match(s(raw)) if isinstance(raw, str) else None
+    return f"{text}（{_token_name(alias.group(1))[1]}）" if alias else text or "—"
+
+
+def _token_rows(ui: UIP.UI) -> list[list]:
+    """意味の名前（role）があれば、色は意味の名前の行だけを出す（素の値は括弧の中に出る）。"""
+    roles = {path.split(".")[0] for path in ui.tokens if ".role." in path}
+    rows = []
+    for path, t in ui.tokens.items():
+        if path.split(".")[0] in roles and ".role." not in path:
+            continue
+        group, name = _token_name(path)
+        rows.append([group, name, _token_value_text(ui, path), t["description"] or "—"])
+    return rows
+
+
+def _contrast_text_rows(ui: UIP.UI) -> list[list]:
+    rows = []
+    for r in UIP.contrast_rows(ui):
+        ratio = "—" if r["ratio"] is None else f"{r['ratio']:.1f} 対 1"
+        ok = "—" if r["ratio"] is None else "満たす" if r["ratio"] >= r["min"] else "満たさない"
+        rows.append([f"{_token_name(r['fg'])[1]} と {_token_name(r['bg'])[1]}", r["use"] or "—", ratio, f"{r['min']} 対 1 以上", ok])
+    return rows
+
+
 def ui_blocks(m: Model) -> list[tuple[str, list[tuple[str, float, str]], list[list]]]:
     """画面の型・共通部品・書式・見た目の方針の表。[(見出し, 列, 行)]。行の無い表は出さない。"""
     ui = ui_model(m)
@@ -661,12 +708,19 @@ def ui_blocks(m: Model) -> list[tuple[str, list[tuple[str, float, str]], list[li
         pats.append([s(p.get("name")), "\n".join(x for x in (areas, slots and f"差し込む区画: {slots}", s(p.get("use"))) if x) or "—",
                      parts or "—", _screen_names(m, used.get(pid, [])), pid])
     out.append(("画面の型", [("型", 22, "text"), ("区画の並びと使う場面", 46, "text"), ("使う部品", 30, "text"), ("使う画面", 24, "text"), ("ID", 8, "id")], pats))
-    parts = [[s(p.get("name")), "\n".join(s(r) for r in as_list(p.get("rules"))) or "—", _default_text(p.get("defaults") or {}),
+    parts = [[s(p.get("name")), "\n".join(x for x in ("\n".join(s(r) for r in as_list(p.get("rules"))), _a11y_lines(p)) if x) or "—",
+              _default_text(p.get("defaults") or {}),
               _screen_names(m, used.get(pid, [])), pid] for pid, p in ui.parts.items()]
     out.append(("共通部品", [("部品", 22, "text"), ("決め事", 46, "text"), ("既定の値", 30, "text"), ("使う画面", 24, "text"), ("ID", 8, "id")], parts))
     fmts = [[s(f.get("name")), s(f.get("format"))] for f in as_list(ui.doc.get("formats")) if isinstance(f, dict)]
     out.append(("書式", [("項目の種類", 22, "text"), ("表し方", 100, "text")], fmts))
     out.append(("見た目の方針", [("項目", 22, "text"), ("方針", 100, "text")], _style_rows(m)))
+    out.append(("色と寸法", [("種類", 14, "text"), ("名前", 18, "text"), ("値", 24, "text"), ("使う所", 46, "text")], _token_rows(ui)))
+    acc = ui.doc.get("accessibility") if isinstance(ui.doc.get("accessibility"), dict) else {}
+    out.append(("使いやすさの基準", [("項目", 22, "text"), ("内容", 100, "text")],
+                [[label, s(acc.get(k))] for k, label in (("target", "目標"), ("basis", "根拠")) if s(acc.get(k))]))
+    out.append(("文字と地の対比", [("組", 30, "text"), ("使う所", 30, "text"), ("明るさの比", 12, "short"), ("基準", 14, "short"),
+                            ("判定", 10, "short")], _contrast_text_rows(ui)))
     return [b for b in out if b[2]]
 
 

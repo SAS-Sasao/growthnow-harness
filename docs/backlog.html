@@ -549,7 +549,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="番号">241</td>
-<td data-label="内容"><div class="cw xl">試しの案件の画面に型・操作・共通メッセージの参照を入れ、<code class="nw">ui-parts.yaml</code> を書く（共通部品の仕組みを当てた最初の結果）</div></td>
+<td data-label="内容"><div class="cw xl">試しの案件の画面に型・操作・共通メッセージの参照を入れ、<code class="nw">ui-parts.yaml</code> と <code class="nw">common-candidates.yaml</code> を書く（共通部品の仕組みを当てた最初の結果）。候補の閾値（3 か所）は、ここで誤検知の数を数えてから決める</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
@@ -564,13 +564,13 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="番号">244</td>
-<td data-label="内容"><div class="cw xl">共通部品を直したときの影響に、画面と API のほかテストの一覧も出す</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="内容"><div class="cw xl">影響を引く輪: <code class="nw">impact.py</code> が型・部品・共通メッセージ・見本のデータの変更を、使う画面・API・テスト・コードへ辿る。<code class="nw">visual-check</code> の撮り直しは、部品を使う画面だけに絞る</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
 </tr>
 <tr>
 <td data-label="番号">245</td>
-<td data-label="内容"><div class="cw xl">実装の検査 UI11 は文字列を見る簡単なもの。確定した技術スタックの lint（読み込みの向き）に置き換える</div></td>
-<td data-label="状態"><div class="cw xl">未着手（技術スタックの確定の後）</div></td>
+<td data-label="内容"><div class="cw xl">使い続ける輪（lint）: 業務の画面（<code class="nw">src/web/internal</code>・<code class="nw">portal</code>）で、表・API の直の呼び出し・文言・色や余白の値を直に書いたら止める。社内向けと社外向けの互いの読み込みも止める。技術スタックの lint に足す</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
 </tr>
 <tr>
 <td data-label="番号">246</td>
@@ -580,6 +580,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">247</td>
 <td data-label="内容"><div class="cw xl">画面一覧の 3 章の「使う部品」が型ごとに繰り返して長い。型と部品の対応表の形にする</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">248</td>
+<td data-label="内容"><div class="cw xl">使い続ける輪（コードの重複）: <code class="nw">common_scan --code</code> が <code class="nw">src/</code> の字句の重複（閾値 50 字句は仮の値）を数え、CI で前の main より増えたら落とす。重複の道具は技術スタックで確定する</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
+</tr>
+<tr>
+<td data-label="番号">249</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">common_scan</code> の数える層をバッチ・帳票・テスト・文書に広げる（今の版は画面と API。ほかの層は点検表の項目だけ）。見本のデータの組と手順の部品の原本 <code class="nw">test-fixtures.yaml</code> も足す</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>

@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""ui_parts — 画面の型と共通部品（docs/02-design/02-screens/ui-parts.yaml）の読み方・検査・繰り返しの数え方。
+"""common_scan — 原本の繰り返しを数えて共通にする候補を出し、画面の型と共通部品を検査する。
 
-  uv run python tools/ui_parts.py scan                # 画面の仕様から繰り返しを数えて、共通にする候補を出す
-  uv run python tools/ui_parts.py uses                # 型・部品・共通メッセージを使う画面と呼ぶ API（直すときの影響）
-  uv run python tools/ui_parts.py uses PT-01 MSG-C01  # ID を絞る
+  uv run python tools/common_scan.py scan            # 数えて docs/02-design/common-candidates.yaml を作り直す（採否の欄は消さない）
+  uv run python tools/common_scan.py scan --no-write # 数えて出すだけ
+  uv run python tools/common_scan.py uses            # 型・部品・共通メッセージを使う画面と呼ぶ API
+  uv run python tools/common_scan.py uses PT-01      # ID を絞る
 
-原本の雛形は templates/standards/ui-parts.yaml。検査の番号（spec_check から呼ぶ）:
+出どころは 2 つ。業務によらない点検表（templates/standards/common-parts.yaml）と、この案件の原本の数え。
+数える層は 画面・API・バッチ・帳票・テスト・文書。今の版が数えるのは画面と API で、ほかの層は点検表の項目だけを出す。
+閾値（同じ形が 3 か所以上）は仮の値。試しの案件で誤検知を数えてから決める。
+
+部品の原本は docs/02-design/02-screens/ui-parts.yaml（雛形 templates/standards/ui-parts.yaml）。検査の番号（spec_check から呼ぶ）:
   UI1  原本が無い・画面に型（pattern）が無い・知らない型・型に無い区画が slots に無い・型が要る部品が欠けている
   UI2  共通メッセージの場面なのに ref でなく文言を書いている（画面だけの文言にする理由は own）・無い共通メッセージを指す（エラー）
   UI3  一覧の上限（page.max）が無い・呼ぶ API に page・size・sort が無い・sortable の列が API の並べ替えの列挙に無い
@@ -14,8 +19,10 @@
   UI6  差し込みの書き方が placeholder と違う
   UI7  画面の区分の値の写しが、エンティティの値の並びと違う（写しをやめるなら type: enum だけ書く）
   UI8  戻る・ボタンの語尾の言い方が、決めた言い方と違う
-  UI10 同じ場面の文言が 3 画面以上にあるのに、共通にするかの採否が無い（scan の候補を decided に書く）
-  UI11 実装（src/web）で、社内向けと社外向けが互いに読み込む（エラー）・共有の部品の外で表や確認の窓を作る・共通の文言を書き写す
+  UI10 共通の候補に採否（decision）が無い・理由や行き先が無い
+  UI11 色と寸法のトークンが無い・意味の名前に値を直に書いている・参照が切れている・文字と地の対比が足りない（WCAG 1.4.3・1.4.11）
+  UI12 部品に使いやすさの決まり（a11y: WCAG 2.2 の基準の番号と決め事）が無い
+UI9 は欠番（カンマで切れた値は spec_check の Y5 が受け持つ）。
 """
 from __future__ import annotations
 
@@ -23,7 +30,6 @@ import argparse
 import collections
 import json
 import pathlib
-import posixpath
 import re
 import sys
 
@@ -34,6 +40,22 @@ STANDARD = HERE / "templates/standards/ui-parts.yaml"
 CHECKLIST = HERE / "templates/checklists/ui-parts.yaml"
 STEM = "ui-parts"
 ORIGINAL = "docs/02-design/02-screens/ui-parts.yaml"
+CHECKPOINTS = HERE / "templates/standards/common-parts.yaml"
+CANDIDATES = "docs/02-design/common-candidates.yaml"
+
+THRESHOLD = 3   # 同じ形が何か所で候補にするか（仮。試しの案件で誤検知を数えてから決める）
+LAYERS = ("画面", "API", "バッチ", "帳票", "テスト", "文書")
+DECISIONS = ("採る", "採らない", "保留")
+OWNERS = {"画面": "ux-designer", "API": "interface-designer", "バッチ": "function-designer", "帳票": "ux-designer",
+          "テスト": "test-designer", "文書": "system-architect"}
+# WCAG 2.2 の適合の水準 A と AA の達成基準（55）。UI12 は部品の a11y の番号がここにあるかを見る
+WCAG_AA = frozenset("""1.1.1 1.2.1 1.2.2 1.2.3 1.2.4 1.2.5 1.3.1 1.3.2 1.3.3 1.3.4 1.3.5 1.4.1 1.4.2 1.4.3 1.4.4 1.4.5 1.4.10
+1.4.11 1.4.12 1.4.13 2.1.1 2.1.2 2.1.4 2.2.1 2.2.2 2.3.1 2.4.1 2.4.2 2.4.3 2.4.4 2.4.5 2.4.6 2.4.7 2.4.11 2.5.1 2.5.2 2.5.3 2.5.4 2.5.7
+2.5.8 3.1.1 3.1.2 3.2.1 3.2.2 3.2.3 3.2.4 3.2.6 3.3.1 3.3.2 3.3.3 3.3.4 3.3.7 3.3.8 4.1.2 4.1.3""".split())
+# 対比の組の種類ごとの下限（WCAG 2.2 の 1.4.3 と 1.4.11）
+CONTRAST_MIN = {"文字": 4.5, "大きい文字": 3.0, "部品": 3.0}
+ALIAS_RE = re.compile(r"^\{([^{}]+)\}$")
+HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 KINDS = ("主", "通常", "取り返せない", "戻る")
 PART_BAR = "操作の帯"
@@ -75,7 +97,8 @@ class UI:
         self.common_codes = [_s(c) for c in _list(doc.get("common_codes")) if _s(c)]
         self.placeholder = _s(doc.get("placeholder")) or "{項目名}"
         self.wording = doc.get("wording") if isinstance(doc.get("wording"), dict) else {}
-        self.decided = {_s(d.get("key")): d for d in _dicts(doc.get("decided"))}
+        self.tokens = tokens_of(doc.get("tokens"))
+        self.contrast = _dicts(doc.get("contrast"))
 
     def pattern_parts(self, pid: str) -> list[dict]:
         return [self.parts[i] for i in map(_s, _list((self.patterns.get(pid) or {}).get("parts"))) if i in self.parts]
@@ -92,6 +115,62 @@ class UI:
 
     def has_bar(self, pid: str) -> bool:
         return any(_s(p.get("name")).startswith(PART_BAR) for p in self.pattern_parts(pid))
+
+
+# ---------------------------------------------------------------- トークン（色と寸法）
+def tokens_of(node, path: tuple = (), type_: str = "") -> dict[str, dict]:
+    """tokens の木を {名前の道（color.base.墨）: {value, type, description}} にする。
+    形は W3C Design Tokens Community Group の下書きの $value・$type（親から引き継ぐ）・{道} の参照に合わせる。"""
+    out: dict[str, dict] = {}
+    if not isinstance(node, dict):
+        return out
+    type_ = _s(node.get("$type")) or type_
+    if "$value" in node:
+        out[".".join(path)] = {"value": node["$value"], "type": type_, "description": _s(node.get("$description"))}
+        return out
+    for k, v in node.items():
+        if not _s(k).startswith("$"):
+            out.update(tokens_of(v, path + (_s(k),), type_))
+    return out
+
+
+def token_value(tokens: dict, name: str):
+    """参照をたどった値。切れた参照と回る参照は None。"""
+    seen = set()
+    while name in tokens and name not in seen:
+        seen.add(name)
+        v = tokens[name]["value"]
+        m = ALIAS_RE.match(_s(v)) if isinstance(v, str) else None
+        if not m:
+            return v
+        name = m.group(1)
+    return None
+
+
+def hex_of(v) -> str:
+    h = _s(v.get("hex") if isinstance(v, dict) else v)
+    return h.upper() if HEX_RE.match(h) else ""
+
+
+def contrast_ratio(a: str, b: str) -> float:
+    """WCAG の相対輝度の比（#RRGGBB の 2 色）。"""
+    def lum(h):
+        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def contrast_rows(ui: "UI") -> list[dict]:
+    """対比の組ごとの {fg, bg, kind, use, min, ratio}。色が引けない組は ratio が None。"""
+    out = []
+    for c in ui.contrast:
+        fg, bg, kind = _s(c.get("fg")), _s(c.get("bg")), _s(c.get("kind")) or "文字"
+        a, b = hex_of(token_value(ui.tokens, fg)), hex_of(token_value(ui.tokens, bg))
+        out.append({"fg": fg, "bg": bg, "kind": kind, "use": _s(c.get("use")), "min": CONTRAST_MIN.get(kind, 4.5),
+                    "ratio": contrast_ratio(a, b) if a and b else None})
+    return out
 
 
 def fill(text: str, vars_: dict) -> str:
@@ -232,7 +311,8 @@ def checklist() -> dict[str, list[str]]:
     return {_s(r.get("pattern")): [_s(x) for x in _list(r.get("parts"))] for r in _dicts(d.get("items"))}
 
 
-def check(screens: dict[str, dict], ui_doc, openapi: dict, entities: list[dict]) -> list[tuple[str, str, str, str]]:
+def check(screens: dict[str, dict], ui_doc, openapi: dict, entities: list[dict],
+          recorded=None) -> list[tuple[str, str, str, str]]:
     """返す: [(level error|warn, code, 原本のパス, 文)]。screens は {SC の ID: 画面の詳細（_file か _rel がファイルのパス）}。"""
     out: list[tuple[str, str, str, str]] = []
     if not screens:
@@ -283,8 +363,44 @@ def check(screens: dict[str, dict], ui_doc, openapi: dict, entities: list[dict])
         _errors(ui, sid, det, where, apis, out)
         _actions(ui, sid, det, where, back, suru, out)
         _enums(sid, det, where, ents, out)
-    _undecided(screens, ui, out)
+    _decisions(screens, ui, openapi, recorded, out)
+    _token_checks(ui, out)
+    _a11y(ui, out)
     return out
+
+
+def _token_checks(ui, out):
+    if not ui.tokens:
+        out.append(("warn", "UI11", ORIGINAL, "色・文字の大きさ・余白のトークン（tokens）が無い。画面の担当が値を直に書き、画面ごとに色と余白がずれる"))
+        return
+    for name, t in ui.tokens.items():
+        v = t["value"]
+        alias = ALIAS_RE.match(_s(v)) if isinstance(v, str) else None
+        if alias and token_value(ui.tokens, name) is None:
+            out.append(("error", "UI11", ORIGINAL, f"トークン {name} の参照 {alias.group(1)} が引けない"))
+        elif ".role." in f".{name}." and not alias:
+            out.append(("warn", "UI11", ORIGINAL, f"意味のトークン {name} に値を直に書いている。素の値（base）に置いて {{道}} で指す"))
+    if not ui.contrast:
+        out.append(("warn", "UI11", ORIGINAL, "文字と地の対比を確認する組（contrast）が無い"))
+    for r in contrast_rows(ui):
+        pair = f"{r['fg']} と {r['bg']}"
+        if r["kind"] not in CONTRAST_MIN:
+            out.append(("warn", "UI11", ORIGINAL, f"対比の組 {pair} の種類 {r['kind']} が {'・'.join(CONTRAST_MIN)} のどれでもない"))
+        if r["ratio"] is None:
+            out.append(("error", "UI11", ORIGINAL, f"対比の組 {pair} の色が引けない（色のトークンを指す）"))
+        elif r["ratio"] < r["min"]:
+            out.append(("warn", "UI11", ORIGINAL, f"対比の組 {pair}（{r['use'] or r['kind']}）の比が {r['ratio']:.2f} で、下限の {r['min']} に足りない"))
+
+
+def _a11y(ui, out):
+    for pid, p in ui.parts.items():
+        rows = _dicts(p.get("a11y"))
+        if not rows:
+            out.append(("warn", "UI12", ORIGINAL, f"部品 {pid}（{_s(p.get('name'))}）に使いやすさの決まり（a11y: sc と rule）が無い"))
+            continue
+        bad = [_s(r.get("sc")) for r in rows if _s(r.get("sc")) not in WCAG_AA or not _s(r.get("rule"))]
+        if bad:
+            out.append(("warn", "UI12", ORIGINAL, f"部品 {pid} の a11y の {'・'.join(bad)} が WCAG 2.2 の A・AA の基準の番号でないか、決め事が無い"))
 
 
 def _messages(ui, sid, det, where, out, bad_ph):
@@ -412,9 +528,13 @@ def _enums(sid, det, where, ents, out):
                                               "写しをやめるなら type: enum だけ書く（文書は maps_to から引く）"))
 
 
-# ---------------------------------------------------------------- 数える
-def candidates(screens: dict[str, dict], ui: UI) -> list[dict]:
-    """繰り返しの候補。key は採否（decided）の行と突き合わせる。"""
+# ---------------------------------------------------------------- 数える（見つける）
+def _raw(key, kind, ids, variants, found, note):
+    return {"key": key, "kind": kind, "where": sorted(dict.fromkeys(ids)), "variants": variants, "found": found, "note": note}
+
+
+def count_screens(screens: dict, ui: UI, openapi: dict, threshold: int) -> list[dict]:
+    """画面の繰り返し: 共通メッセージ・区画の並び・戻るの言い方・検索条件・区分の値の写し・書式。"""
     msgs: dict[str, list[tuple[str, str]]] = collections.defaultdict(list)
     areas: dict[tuple, list[str]] = collections.defaultdict(list)
     backs: dict[str, list[str]] = collections.defaultdict(list)
@@ -426,12 +546,7 @@ def candidates(screens: dict[str, dict], ui: UI) -> list[dict]:
             if _s(m.get("ref")) or _s(m.get("own")):
                 continue
             codes = [c for c in CODE_RE.findall(_s(m.get("when"))) if c != "ID"]
-            if codes:
-                key = f"message:{codes[0]}"
-            elif zero_scene(m):
-                key = "message:0件"
-            else:
-                key = f"text:{_s(m.get('text'))}"
+            key = f"message:{codes[0]}" if codes else "message:0件" if zero_scene(m) else f"text:{_s(m.get('text'))}"
             msgs[key].append((sid, _s(m.get("text"))))
         names = tuple(_s(a.get("name")) for a in areas_of(det))
         if names:
@@ -445,57 +560,202 @@ def candidates(screens: dict[str, dict], ui: UI) -> list[dict]:
         for c in _dicts(search.get("conditions") if isinstance(search, dict) else search):
             conds[f"{_s(c.get('name'))}（{_s(c.get('kind'))}）"].append(sid)
         for _name, ref, _vals, _sub in enum_copies(det):
-            if sid not in copies[ref]:
-                copies[ref].append(sid)
+            copies[ref].append(sid)
         for f in _dicts(det.get("fields")):
             t = _s(f.get("type")).lower()
             if _s(f.get("io")) == "表示" and t.startswith(("decimal", "date", "timestamp")):
                 fmt["書式あり" if _s(f.get("format")) else "書式なし"].append(sid)
     out = []
-
-    def add(key, kind, screens_, variants, note):
-        ids = sorted(dict.fromkeys(screens_))
-        d = ui.decided.get(key)
-        out.append({"key": key, "kind": kind, "screens": ids, "count": len(ids), "variants": variants, "note": note,
-                    "decided": _s(d.get("result")) if d else ""})
-
     for key, rows in msgs.items():
         texts = list(dict.fromkeys(t for _, t in rows))
         ids = list(dict.fromkeys(i for i, _ in rows))
-        if len(ids) < 3:
-            continue
         code = key.split(":", 1)[1]
         cm = ui.by_code.get(code) if key.startswith("message:") else None
-        if cm and cm.get("each"):
+        if len(ids) < threshold or (cm and cm.get("each")):
             continue
         note = f"共通メッセージ {_s(cm.get('id'))} を指す" if cm else "共通メッセージに足して各画面は ref で指す"
-        add(key, "メッセージ", ids, texts, note)
+        out.append(_raw(key, "メッセージ", ids, texts, f"{len(ids)} 画面で文言が {len(texts)} 通り", note))
     for names, ids in areas.items():
-        if len(ids) >= 3:
-            add("areas:" + "/".join(names), "区画の並び", ids, ["→".join(names)], "型にする（pattern）")
+        if len(ids) >= threshold:
+            out.append(_raw("areas:" + "/".join(names), "区画の並び", ids, ["→".join(names)], f"同じ区画の並びが {len(ids)} 画面", "型にする（pattern）"))
     if len(backs) > 1:
-        add("back", "戻るの言い方", [i for v in backs.values() for i in v], [f"{k} {len(v)}" for k, v in backs.items()],
-            "wording.back に決める")
+        out.append(_raw("back", "戻るの言い方", [i for v in backs.values() for i in v], [f"{k} {len(v)}" for k, v in backs.items()],
+                        f"戻るの言い方が {len(backs)} 通り", "wording.back に決める"))
     for name, ids in conds.items():
-        if len(set(ids)) >= 3:
-            add(f"search:{name}", "検索条件", ids, [name], "部品にする（入れ方と引き方を 1 つに）")
-    for ref, ids in copies.items():
-        if len(ids) >= 2:
-            add(f"enum:{ref}", "区分の値の写し", ids, [ref], "写しをやめて type: enum と maps_to だけにする")
-    if fmt.get("書式なし"):
-        add("format", "書式の無い表示の金額と日付", fmt["書式なし"],
-            [f"書式なし {len(fmt['書式なし'])} 項目・書式あり {len(fmt.get('書式あり', []))} 項目"], "型ごとの既定を formats に決める")
-    return sorted(out, key=lambda c: (c["kind"], -c["count"], c["key"]))
+        if len(set(ids)) >= threshold:
+            out.append(_raw(f"search:{name}", "検索条件", ids, [name], f"条件「{name}」が {len(set(ids))} 画面",
+                            "部品にする（入れ方と引き方を 1 つに）"))
+    many = {ref: ids for ref, ids in copies.items() if len(set(ids)) >= 2}
+    if many:   # 打ち手はどれも同じ（写しをやめる）なので、属性ごとに分けずに 1 件にする
+        out.append(_raw("enum", "区分の値の写し", [i for ids in many.values() for i in ids],
+                        [f"{ref} {len(set(ids))} 画面" for ref, ids in many.items()], f"区分の値の並びを 2 画面以上が写している属性が {len(many)} 個",
+                        "写しをやめて type: enum と maps_to だけにする"))
+    if len(fmt.get("書式なし", [])) >= threshold:
+        out.append(_raw("format", "書式の無い表示の金額と日付", fmt["書式なし"],
+                        [f"書式なし {len(fmt['書式なし'])} 項目・書式あり {len(fmt.get('書式あり', []))} 項目"],
+                        f"書式の無い表示の金額と日付が {len(fmt['書式なし'])} 項目", "型ごとの既定を formats に決める"))
+    return out
 
 
-def _undecided(screens, ui, out):
-    rows = [c for c in candidates(screens, ui) if c["kind"] == "メッセージ" and not c["decided"]
-            and not (c["key"].startswith("message:") and ui.by_code.get(c["key"].split(":", 1)[1]))
-            and not (c["key"] == "message:0件" and any(re.fullmatch(r"0\s*件", _s(w)) for m in ui.messages.values() for w in _list(m.get("words"))))]
-    if rows:
-        keys = "・".join(f"{c['key']}（{c['count']} 画面）" for c in rows[:5])
-        out.append(("warn", "UI10", ORIGINAL, f"繰り返しの候補 {len(rows)} 件の採否が無い: {keys}{' ほか' if len(rows) > 5 else ''}。"
-                                              "`uv run python tools/ui_parts.py scan` で見て、共通にするなら messages、しないなら decided に理由を書く"))
+def count_api(screens: dict, ui: UI, openapi: dict, threshold: int) -> list[dict]:
+    """API の繰り返し: 共通の引数を直に書いている・一覧の応答の形の揺れ・同じエラーのコードの組・対応の無い問い合わせの引数。"""
+    inline: dict[str, list[str]] = collections.defaultdict(list)
+    shapes: dict[tuple, list[str]] = collections.defaultdict(list)
+    codes: dict[tuple, list[str]] = collections.defaultdict(list)
+    nomap: list[str] = []
+    for _path, item in ((openapi or {}).get("paths") or {}).items():
+        item = item if isinstance(item, dict) else {}
+        shared = _list(item.get("parameters"))
+        for method, op in item.items():
+            if not isinstance(op, dict) or not op.get("x-id"):
+                continue
+            aid = _s(op["x-id"])
+            for raw in shared + _list(op.get("parameters")):
+                p = _deref(openapi, raw)
+                name = _s(p.get("name"))
+                if name in ("page", "size", "sort", "format") and "$ref" not in (raw or {}):
+                    inline[name].append(aid)
+                elif name and p.get("in") == "query" and name not in ("page", "size", "sort", "format") \
+                        and not (p.get("x-maps-to") or (p.get("schema") or {}).get("x-maps-to")):
+                    nomap.append(f"{aid} {name}")
+            responses = op.get("responses") if isinstance(op.get("responses"), dict) else {}
+            own = {_s(c) for c in _list(op.get("x-error-codes"))}
+            for status, r in responses.items():
+                if "$ref" not in (r or {}):
+                    own |= {_s(c) for c in _list((r or {}).get("x-error-codes"))}
+                if _s(status) == "200" and method.lower() == "get":
+                    content = _deref(openapi, r).get("content") or {}
+                    sch = _deref(openapi, (content.get("application/json") or {}).get("schema"))
+                    props = sch.get("properties") if isinstance(sch.get("properties"), dict) else {}
+                    arrays = {k for k, v in props.items() if _deref(openapi, v).get("type") == "array"}
+                    paged = any(_s(_deref(openapi, x).get("name")) == "page" for x in shared + _list(op.get("parameters")))
+                    if arrays and (paged or "items" in arrays):   # 明細の配列を持つ詳細の応答は一覧でない
+                        shapes[tuple(sorted(props))].append(aid)
+            if len(own - {""}) >= 2:
+                codes[tuple(sorted(own - {""}))].append(aid)
+    out = []
+    for name, ids in inline.items():
+        if len(ids) >= threshold:
+            out.append(_raw(f"api:param:{name}", "一覧の引数", ids, [name], f"{len(ids)} API が {name} を共通の定義を引かずに書いている",
+                            "components の引数にして引く"))
+    total = sum(len(v) for v in shapes.values())
+    if total >= threshold and len(shapes) > 1:
+        out.append(_raw("api:shape", "一覧の応答の形", [i for v in shapes.values() for i in v],
+                        [f"{'・'.join(k)} {len(v)}" for k, v in shapes.items()], f"一覧の応答の形が {len(shapes)} 通り",
+                        "共通の形を 1 つに決める"))
+    for k, ids in codes.items():
+        if len(ids) >= threshold:
+            out.append(_raw("api:codes:" + "+".join(k), "エラーのコードの組", ids, [", ".join(k)], f"同じエラーの組を {len(ids)} API に書いている",
+                            "components の応答にして引く"))
+    if len(nomap) >= threshold:
+        out.append(_raw("api:no-maps-to", "対応の無い問い合わせの引数", [x.split()[0] for x in nomap], nomap[:20],
+                        f"x-maps-to の無い問い合わせの引数が {len(nomap)} 個", "エンティティ.属性への対応を書く"))
+    return out
+
+
+# 層ごとの数える関数。ほかの層（バッチ・帳票・テスト・文書）は次の版で足す（今は点検表の項目だけが出る）
+COUNTERS = {"画面": count_screens, "API": count_api, "バッチ": None, "帳票": None, "テスト": None, "文書": None}
+
+
+def checkpoints() -> list[dict]:
+    try:
+        d = yaml.safe_load(CHECKPOINTS.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return []
+    return _dicts(d.get("items"))
+
+
+def threshold_of(recorded) -> int:
+    meta = (recorded or {}).get("meta") if isinstance(recorded, dict) else None
+    v = (meta or {}).get("threshold")
+    return v if isinstance(v, int) and v >= 2 else THRESHOLD
+
+
+def candidates(screens: dict[str, dict], ui: UI, openapi: dict | None = None, threshold: int = THRESHOLD) -> list[dict]:
+    """数えた候補（点検表の項目を含む）。key は出どころの指紋で、同じ候補は数え直しても同じ。"""
+    out = [{**c, "layer": layer} for layer in LAYERS if COUNTERS.get(layer)
+           for c in COUNTERS[layer](screens, ui, openapi or {}, threshold)]
+    for i in checkpoints():
+        out.append({**_raw(f"list:{_s(i.get('key'))}", "点検表", [], [], f"点検表: {_s(i.get('name'))}", _s(i.get("to"))),
+                    "layer": _s(i.get("layer")), "owner": _s(i.get("owner"))})
+    return sorted(out, key=lambda c: (LAYERS.index(c["layer"]) if c["layer"] in LAYERS else len(LAYERS), c["kind"], -len(c["where"]), c["key"]))
+
+
+def _auto(c: dict, ui: UI) -> dict:
+    """部品の原本にもう共通の文言があるメッセージの候補は、道具が「採る」を入れる（人が同じ判断を繰り返さない）。"""
+    key = c["key"]
+    cm = None
+    if key == "message:0件":
+        cm = next((m for m in ui.messages.values() for w in _list(m.get("words")) if re.fullmatch(r"0\s*件", _s(w))), None)
+    elif key.startswith("message:"):
+        cm = ui.by_code.get(key.split(":", 1)[1])
+    if not cm:
+        return {}
+    return {"decision": "採る", "to": f"ui-parts.yaml#{_s(cm.get('id'))}", "reason": "部品の原本にある", "owner": "common_scan"}
+
+
+def merge(found: list[dict], ui: UI, recorded) -> list[dict]:
+    """数えた候補に、書いてある採否を重ねる。採否の欄（decision・to・reason・owner）は作り直しても消えない。
+    数えに出なくなった候補は、採否があれば記録として残し（gone）、無ければ落とす。"""
+    old = {_s(x.get("key")): x for x in _dicts((recorded or {}).get("items") if isinstance(recorded, dict) else None)}
+    nums = [int(m.group(1)) for x in old.values() if (m := re.fullmatch(r"CC-(\d+)", _s(x.get("id"))))]
+    nxt = max(nums, default=0) + 1
+    out = []
+    for c in found:
+        row = old.pop(c["key"], None) or {}
+        cid = _s(row.get("id"))
+        if not cid:
+            cid, nxt = f"CC-{nxt:03d}", nxt + 1
+        keep = {k: _s(row.get(k)) for k in ("decision", "to", "reason", "owner")}
+        if not keep["decision"]:
+            keep.update(_auto(c, ui))
+        out.append({"id": cid, "key": c["key"], "layer": c["layer"], "kind": c["kind"], "found": c["found"],
+                    "where": c["where"], **keep, "owner": keep["owner"] or c.get("owner") or OWNERS.get(c["layer"], ""),
+                    "note": c["note"], "variants": c["variants"], "gone": False})
+    for key, row in old.items():
+        if _s(row.get("decision")):
+            out.append({"id": _s(row.get("id")), "key": key, "layer": _s(row.get("layer")), "kind": _s(row.get("kind")),
+                        "found": "今の原本の数えには出ない", "where": [], **{k: _s(row.get(k)) for k in ("decision", "to", "reason", "owner")},
+                        "note": "", "variants": [], "gone": True})
+    return out
+
+
+def dump_candidates(rows: list[dict], threshold: int) -> str:
+    head = ("# 共通にする候補と採否（社内向け。客先に出さない）。`uv run python tools/common_scan.py scan` が作り直す。\n"
+            "# 担当が書くのは decision（採る・採らない・保留）・to（採る行き先）・reason（採らない・保留の理由）・owner だけ。ほかの欄は書いても消える。\n"
+            f"# threshold（同じ形が何か所で候補にするか）の {THRESHOLD} は仮の値。試しの案件で誤検知を数えてから決める。\n")
+    items = [{k: r[k] for k in ("id", "key", "layer", "kind", "found", "where", "decision", "to", "reason", "owner")} for r in rows]
+    return head + yaml.safe_dump({"meta": {"title": "共通にする候補と採否", "threshold": threshold}, "items": items},
+                                 allow_unicode=True, sort_keys=False, width=1000, default_flow_style=None)
+
+
+def _target_missing(to: str, ui: UI) -> bool:
+    """採る行き先が引けるか。ui-parts.yaml#ID は部品の原本の ID、ほかはファイル名#章か欄の書き方（ファイル名だけを見る）。"""
+    name, _, frag = to.partition("#")
+    if name.endswith("ui-parts.yaml"):
+        return bool(frag) and not (frag in ui.patterns or frag in ui.parts or frag in ui.messages or frag in ("formats", "tokens", "wording"))
+    return not re.search(r"\.(yaml|yml|md|json)$", name)
+
+
+def _decisions(screens, ui, openapi, recorded, out):
+    rows = merge(candidates(screens, ui, openapi, threshold_of(recorded)), ui, recorded)
+    open_ = [r for r in rows if not r["gone"] and not r["decision"]]
+    if open_:
+        keys = "・".join(r["key"] for r in open_[:5])
+        by_layer = "・".join(f"{k} {v}" for k, v in collections.Counter(r["layer"] for r in open_).items())
+        lack = "" if recorded else f"（{CANDIDATES} が無い）"
+        out.append(("warn", "UI10", CANDIDATES, f"共通の候補 {len(open_)} 件の採否が無い{lack}: {keys}{' ほか' if len(open_) > 5 else ''}。"
+                                                f"層ごとの数 {by_layer}。`uv run python tools/common_scan.py scan` で作り直して decision を書く"))
+    for r in rows:
+        d = r["decision"]
+        if not d:
+            continue
+        if d not in DECISIONS:
+            out.append(("warn", "UI10", CANDIDATES, f"{r['id']}（{r['key']}）の decision「{d}」が {'・'.join(DECISIONS)} のどれでもない"))
+        elif d != "採る" and not r["reason"]:
+            out.append(("warn", "UI10", CANDIDATES, f"{r['id']}（{r['key']}）を{d}にする理由（reason）が無い"))
+        elif d == "採る" and (not r["to"] or _target_missing(r["to"], ui)):
+            out.append(("warn", "UI10", CANDIDATES, f"{r['id']}（{r['key']}）を採る行き先（to）が無いか引けない: {r['to'] or 'なし'}"))
 
 
 # ---------------------------------------------------------------- 使う所（影響）
@@ -524,58 +784,9 @@ def uses(screens: dict[str, dict], ui_doc, openapi: dict, ids: list[str] | None 
             for i, k, n, s in rows if not ids or i in ids]
 
 
-# ---------------------------------------------------------------- 実装（src/web）
-SRC_EXT = (".ts", ".tsx", ".js", ".jsx", ".vue", ".svelte")
-IMPORT_RE = re.compile(r"""(?:\bfrom\s+|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]""", re.M)
-RAW_RE = re.compile(r"<table\b|<dialog\b|\b(?:window\.)?(?:confirm|alert)\s*\(")
-SIDES = ("internal", "portal")
-
-
-def _target(src_rel: str, spec: str) -> str:
-    """import の指定を src/web からの相対パスにする（相対と別名 @internal/… @portal/… の形）。分からなければ空。"""
-    if spec.startswith("."):
-        return posixpath.normpath(posixpath.join(posixpath.dirname(src_rel), spec))
-    m = re.match(r"^(?:@|~/?|src/web/|@/)(?:web/)?(internal|portal|shared)(/.*)?$", spec)
-    return (m.group(1) + (m.group(2) or "")) if m else ""
-
-
-def code_check(root: pathlib.Path, ui_doc) -> list[tuple[str, str, str, str]]:
-    web = root / "src/web"
-    if not any((web / s).is_dir() for s in SIDES):
-        return []
-    ui = UI(ui_doc)
-    out: list[tuple[str, str, str, str]] = []
-    if not (web / "shared").is_dir():
-        return [("warn", "UI11", "src/web/shared", "画面の共通の置き場所（src/web/shared）が無い。共通部品を先に作る")]
-    if not any(re.search(r"catalog|見本", p.name, re.I) for p in (web / "shared").rglob("*")):
-        out.append(("warn", "UI11", "src/web/shared", "部品の見本の画面（名前に catalog を含むファイル）が無い。visual-check はここを撮る"))
-    texts = [(cid, _s(m.get("text")).split("{")[0].rstrip("。")) for cid, m in ui.messages.items()]
-    texts = [(c, t) for c, t in texts if len(t) >= 8]
-    for side in ("shared", *SIDES):
-        for p in sorted((web / side).rglob("*")):
-            if p.suffix not in SRC_EXT or not p.is_file() or "node_modules" in p.parts:
-                continue
-            rel = p.relative_to(web).as_posix()
-            where = f"src/web/{rel}"
-            src = p.read_text(encoding="utf-8", errors="ignore")
-            for spec in IMPORT_RE.findall(src):
-                t = _target(rel, spec).split("/")[0]
-                if (side == "shared" and t in SIDES) or (side in SIDES and t in SIDES and t != side):
-                    out.append(("error", "UI11", where, f"{side} が {t} を読み込んでいる（{spec}）。共有は src/web/shared に置く"))
-            if side == "shared" or ".test." in p.name or ".spec." in p.name:
-                continue
-            if RAW_RE.search(src):
-                out.append(("warn", "UI11", where, "表・確認の窓を画面の中で作っている。src/web/shared の部品を使う（足りなければ共通部品に足す）"))
-            for cid, t in texts:
-                if t in src:
-                    out.append(("warn", "UI11", where, f"共通メッセージ {cid} の文言を書き写している。共有の表から引く"))
-                    break
-    return out
-
-
 # ---------------------------------------------------------------- コマンド
-def load(root: pathlib.Path) -> tuple[dict[str, dict], dict, dict, list[dict]]:
-    """(画面の詳細, ui-parts, openapi, エンティティ)。業務は project.yaml の project.business（無ければ main）。"""
+def load(root: pathlib.Path) -> tuple[dict[str, dict], dict, dict, list[dict], dict]:
+    """(画面の詳細, ui-parts, openapi, エンティティ, 候補の採否)。業務は project.yaml の project.business（無ければ main）。"""
     def read(p):
         try:
             d = yaml.safe_load(p.read_text(encoding="utf-8"))
@@ -590,7 +801,7 @@ def load(root: pathlib.Path) -> tuple[dict[str, dict], dict, dict, list[dict]]:
         if d.get("id"):
             screens[str(d["id"])] = {**d, "_file": p.relative_to(root).as_posix()}
     ents = [read(p) for p in sorted((sd / "entities").glob("*.yaml"))]
-    return screens, read(root / ORIGINAL), read(sd / "openapi.yaml"), ents
+    return screens, read(root / ORIGINAL), read(sd / "openapi.yaml"), ents, read(root / CANDIDATES)
 
 
 def main() -> int:
@@ -598,31 +809,42 @@ def main() -> int:
     ap.add_argument("command", choices=["scan", "uses"])
     ap.add_argument("ids", nargs="*", help="uses で絞る ID（PT-NN・PA-NN・MSG-CNN）")
     ap.add_argument("--root", default=str(HERE))
+    ap.add_argument("--no-write", action="store_true", help="scan の結果を出すだけで common-candidates.yaml を作り直さない")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    screens, ui_doc, openapi, _ = load(pathlib.Path(a.root))
+    root = pathlib.Path(a.root)
+    screens, ui_doc, openapi, _ents, recorded = load(root)
     if not screens:
-        print("画面の詳細（specs/design/{業務}/screens/）が無い", file=sys.stderr)
-        return 1
-    if a.command == "scan":
-        rows = candidates(screens, UI(ui_doc))
+        print("画面の詳細（specs/design/{業務}/screens/*.yaml）が無いので、数える物が無い")
+        return 0
+    if a.command == "uses":
+        rows = uses(screens, ui_doc, openapi, a.ids or None)
         if a.json:
-            print(json.dumps(rows, ensure_ascii=False, indent=1))
-            return 0
-        print(f"画面 {len(screens)}・繰り返しの候補 {len(rows)}（採否は {ORIGINAL} の decided に key と result・reason を書く）\n")
-        print("| key | 種類 | 画面の数 | 揺れ | 提案 | 採否 |\n|---|---|---|---|---|---|")
-        for c in rows:
-            v = c["variants"]
-            vt = (f"{len(v)} 通り: " if len(v) > 1 else "") + " / ".join(v[:3]) + (" ほか" if len(v) > 3 else "")
-            print(f"| {c['key'].replace('|', '／')} | {c['kind']} | {c['count']} | {vt} | {c['note']} | {c['decided'] or '—'} |")
+            print(json.dumps(rows, ensure_ascii=False, indent=2))
+        else:
+            for r in rows:
+                print(f"{r['id']} {r['kind']} {r['name']}: {len(r['screens'])} 画面 {' '.join(r['screens']) or '—'}")
         return 0
-    rows = uses(screens, ui_doc, openapi, a.ids or None)
+    ui = UI(ui_doc)
+    threshold = threshold_of(recorded)
+    rows = merge(candidates(screens, ui, openapi, threshold), ui, recorded)
     if a.json:
-        print(json.dumps(rows, ensure_ascii=False, indent=1))
-        return 0
-    print("| ID | 種類 | 名前・文言 | 使う画面 | 呼ぶ API |\n|---|---|---|---|---|")
-    for r in rows:
-        print(f"| {r['id']} | {r['kind']} | {r['name']} | {'・'.join(r['screens']) or '—'} | {'・'.join(r['apis']) or '—'} |")
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+    else:
+        live = [r for r in rows if not r["gone"]]
+        print(f"画面 {len(screens)}・候補 {len(live)} 件・採否の無い候補 {sum(1 for r in live if not r['decision'])} 件"
+              f"（閾値 {threshold} か所は仮）。数えるのは画面と API で、ほかの層は点検表の項目だけ")
+        for r in live:
+            print(f"- {r['id']} [{r['layer']}・{r['kind']}] {r['key']}: {r['found']}{'（' + r['decision'] + '）' if r['decision'] else ''}"
+                  f"\n    {r['note']}")
+            for v in r["variants"][:8]:
+                print(f"      {v}")
+    if not a.no_write:
+        path = root / CANDIDATES
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(dump_candidates(rows, threshold), encoding="utf-8")
+        if not a.json:
+            print(f"{CANDIDATES} を作り直した（採否の欄はそのまま）")
     return 0
 
 

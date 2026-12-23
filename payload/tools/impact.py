@@ -34,8 +34,6 @@ PREFIXES = ("docs/00-project/decisions.yaml", "docs/01-requirements/", "docs/02-
 STAGES = [("docs/00-project/", "決定"), ("docs/01-requirements/", "要件"), ("docs/02-design/", "設計"),
           ("specs/design/", "設計"), ("specs/features/", "受け入れ"), ("specs/unit/", "単体テスト仕様")]
 TAG_RE = re.compile(r"@([A-Z]{2,3}-\d{2,3})\b")
-UI_RE = re.compile(r"\b(?:PT-\d{2}|PA-\d{2}|MSG-C\d{2})\b")   # 画面の型・共通部品・共通メッセージ（tools/ui_parts.py）
-UI_KEYS = {"pattern", "parts", "ref", "confirm"}
 
 
 def stage_of(path: str) -> str:
@@ -102,8 +100,6 @@ def records(snap: dict[str, str]) -> dict[str, dict[str, object]]:
         if not isinstance(doc, dict):
             continue
         rows = items_of(doc) + [i for i in doc.get("processes") or [] if isinstance(i, dict)]
-        if rel.endswith("/ui-parts.yaml"):   # 画面の型・共通部品・共通メッセージ（PT・PA・MSG-C）
-            rows += [i for k in ("patterns", "parts", "messages") for i in doc.get(k) or [] if isinstance(i, dict)]
         if doc.get("id") and not rows:
             rows = [doc]
         for path, ops in (doc.get("paths") or {}).items() if isinstance(doc.get("paths"), dict) else []:
@@ -126,9 +122,6 @@ def refs_of(obj, key=None):
             yield from refs_of(v, key)
     elif isinstance(obj, str) and (key in REF_KEYS or key == "from"):
         for i in ID_RE.findall(obj):
-            yield key, i
-    elif isinstance(obj, str) and key in UI_KEYS:   # 画面 → 型・共通メッセージ、型 → 部品
-        for i in UI_RE.findall(obj):
             yield key, i
 
 
@@ -175,7 +168,7 @@ def downstream(changed: list[dict], snap: dict[str, str], recs: dict[str, dict[s
                 continue
             seen.add((who, rel))
             out.append({"id": who, "file": rel, "stage": stage_of(rel), "via": f"{cur} を {key} で参照（起点 {origin}）"})
-            if ID_RE.fullmatch(who) or UI_RE.fullmatch(who):
+            if ID_RE.fullmatch(who):
                 queue.append((who, origin))
                 for rel2 in sorted(recs.get(who, {})):
                     if (who, rel2) not in seen:

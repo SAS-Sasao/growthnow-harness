@@ -12,19 +12,19 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import ui_parts  # noqa: E402
+import common_scan  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TARGETS = ("検索と一覧", "検索と一覧と選んだ 1 件")   # 測ってから広げる
 HEADER = "// 道具が作った（手で直さない）。元: 画面の詳細と ui-parts.yaml。手で足す処理は別のファイルに置く\n"
 
 
-def screen_model(sid: str, det: dict, ui: ui_parts.UI) -> dict:
+def screen_model(sid: str, det: dict, ui: common_scan.UI) -> dict:
     """画面の骨組みに要る情報だけを、定義から取り出す（技術スタックに依らない部分）。"""
     return {"id": sid, "pattern": str(det.get("pattern") or ""),
-            "search": ui_parts._dicts(det.get("search") if isinstance(det.get("search"), list) else (det.get("search") or {}).get("conditions")),
-            "list": ui_parts.effective_list(det, ui), "actions": ui_parts._dicts(det.get("actions")),
-            "messages": ui_parts.resolve_messages(det, ui), "apis": ui_parts.apis_of(det)}
+            "search": common_scan._dicts(det.get("search") if isinstance(det.get("search"), list) else (det.get("search") or {}).get("conditions")),
+            "list": common_scan.effective_list(det, ui), "actions": common_scan._dicts(det.get("actions")),
+            "messages": common_scan.resolve_messages(det, ui), "apis": common_scan.apis_of(det)}
 
 
 def render(model: dict) -> str:
@@ -35,8 +35,8 @@ def render(model: dict) -> str:
 def main(argv: list[str]) -> int:
     check = "--check" in argv
     ids = [a for a in argv if not a.startswith("--")]
-    screens, ui_doc, _openapi, _entities = ui_parts.load(ROOT)
-    ui = ui_parts.UI(ui_doc)
+    screens, ui_doc, _openapi, _entities, _recorded = common_scan.load(ROOT)
+    ui = common_scan.UI(ui_doc)
     stale = []
     for sid, det in screens.items():
         if ids and sid not in ids:

@@ -12,8 +12,8 @@
 見る側の道具（この visual_check・文の改行・レイアウト・render・図）・templates/・workflow の visual-check が変わったときは、
 どの文書の見え方も変わりうるので全部を見る（FULL_WHEN）。設計で文書が数百に増え、全部を撮ると CI の 30 分を超えたため（2026-12-21）。
 
-PDF にする描き手（--engine）: auto（既定。手元に Windows の Office があれば本物の Office、無ければ LibreOffice）・office・libreoffice。
-CI（Linux）には Office が無いので LibreOffice になる。どちらで撮ったかは report.json の files[].engine に残る。
+PDF にする描き手（--engine）: libreoffice（既定）・office・auto（手元に Windows の Office があれば本物の Office、無ければ LibreOffice）。
+本物の Office は office か auto を指定したときだけ使う。どちらで撮ったかは report.json の files[].engine に残る。
 
 出力: .claude/state/visual/{日時}/ に PNG と report.json（Git に入れない）。致命があれば終了コード 1。
 
@@ -874,7 +874,7 @@ def changed_files(root: pathlib.Path, base: str) -> list[str]:
     return [x for x in r.stdout.split("\0") if x]
 
 
-def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: bool = True, html: bool = True, engine: str = "auto") -> dict:
+def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: bool = True, html: bool = True, engine: str = "libreoffice") -> dict:
     out.mkdir(parents=True, exist_ok=True)
     fonts = jp_fonts()
     office = soffice() if pdf else None
@@ -924,8 +924,8 @@ def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: boo
             report["notes"].append("Windows の Office が無いので、本物の Office で PDF にする検査はしていない（--engine auto か libreoffice を使う）"
                                    f"（{'・'.join(sorted(set(office_ready(k)[1] for k in set(skipped))))}）")
         elif skipped:
-            report["notes"].append("Office も LibreOffice（soffice）も無いので、Word・Excel・PowerPoint を PDF にして撮る検査はしていない"
-                                   "（Ubuntu: sudo apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress）")
+            report["notes"].append("LibreOffice（soffice）が無いので、Word・Excel・PowerPoint を PDF にして撮る検査はしていない"
+                                   "（本物の Office で撮るなら --engine office。Ubuntu: sudo apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress）")
     for p, kind, rep in reps:
         report["files"].append({"file": rep.name, "kind": kind, "engine": engines.get(rep.name), "issues": rep.issues, "shots": rep.shots})
     report["summary"] = {
@@ -944,8 +944,8 @@ def main() -> int:
     ap.add_argument("--files", nargs="*", help="見るファイルかディレクトリ（既定: deliverables）")
     ap.add_argument("--out", help="出力先（既定: .claude/state/visual/{日時}）")
     ap.add_argument("--no-pdf", action="store_true", help="PDF にして撮る検査をしない")
-    ap.add_argument("--engine", choices=["auto", "office", "libreoffice"], default="auto",
-                    help="PDF にする描き手。auto: 手元に Windows の Office があれば本物の Office、無ければ LibreOffice（CI は LibreOffice）")
+    ap.add_argument("--engine", choices=["auto", "office", "libreoffice"], default="libreoffice",
+                    help="PDF にする描き手（既定 libreoffice）。office: 本物の Office。auto: 手元に Windows の Office があれば office")
     ap.add_argument("--no-html", action="store_true", help="HTML を撮らない")
     ap.add_argument("--changed-from", metavar="REF", help="REF と HEAD のあいだで変わった deliverables の文書だけを見る（見る側の道具が変われば全部）")
     ap.add_argument("--all", action="store_true", help="--changed-from があっても絞らずに全部を見る")

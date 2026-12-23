@@ -1118,14 +1118,15 @@ class Book:
         from openpyxl.styles import Alignment, Font
         from openpyxl.utils import get_column_letter
         ws, lead = self._new(name, lead)
-        ncol = max((len(c) for _, c, _ in blocks), default=1)
-        widest = next((c for _, c, _ in blocks if len(c) == ncol), [("", 40, "text")])
+        blocks = blocks or [("", [("区分", 16, "text"), ("内容", 80, "text")], [])]   # 原本の無い案件もシートの形はそろえる
+        ncol = max(len(c) for _, c, _ in blocks)
+        widest = next(c for _, c, _ in blocks if len(c) == ncol)
         for j, (_, w, _) in enumerate(widest, 1):
             ws.column_dimensions[get_column_letter(j)].width = w
         ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=ncol)
         self._lead(ws, lead, ncol)
         r = 4
-        for title, cols, rows in blocks or [("", [("内容", 40, "text")], [])]:
+        for title, cols, rows in blocks:
             c = ws.cell(row=r, column=1, value=title or None)
             c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=ncol)

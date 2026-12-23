@@ -90,3 +90,19 @@ def test_語の警告は中_残す理由で通せる(tmp_path):
     import check_levels
     table = check_levels.load_table(pathlib.Path(__file__).resolve().parents[2])
     assert check_levels.entry(table, "Q5.語")["level"] == "中"
+
+
+def test_書き出しが公開の原本の言い方なら_長めに比べる(tmp_path):
+    head = "使用期限まで90日未満のロット番号を"
+    doc = {"specs/features/sales/shipment.feature": f"# language: ja\n機能: 出荷\n\n  シナリオ: {head}出さない\n"}
+    q = head + "倉庫が出したときは取り込みを止めますか"
+    assert run(tmp_path, [q], f"<p>{head}出さないことを確認する</p>", extra=doc) == []
+    assert run(tmp_path, [q], f"<p>{q}</p>", extra=doc) == ERR
+
+
+def test_書き出しが公開の言い方でも_長く写した問いは拾う(tmp_path):
+    head = "使用期限まで90日未満のロット番号を"
+    q = head + "倉庫管理システムが出荷実績で返してきた場合に取り込みを止めて知らせる扱いを開発側で決めてよいですか、その場合の知らせ先もあわせて決めます"
+    part = q[:48]
+    doc = {"docs/01-requirements/01-business/business-requirements.yaml": f"items:\n  - {{id: BR-001, title: '{part}'}}\n"}
+    assert run(tmp_path, [q], f"<p>{part}</p>", extra=doc) == ERR

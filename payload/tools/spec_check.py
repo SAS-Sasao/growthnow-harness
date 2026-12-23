@@ -2064,7 +2064,7 @@ def _plain(s: str) -> str:
 
 # Q5 の問いの比べ方（backlog 158）。長い問いは句読点・空白・全角半角・語尾をそろえて先頭 16 字、短い問いは句読点も残して全文。
 # 画像の中の文は読めない（対象外）。
-_PROBE_LEN, _LOOSE_MIN, _STRICT_MIN = 16, 8, 5
+_PROBE_LEN, _LONG_LEN, _LOOSE_MIN, _STRICT_MIN = 16, 40, 8, 5
 _ID_IN_Q = re.compile(r"[（(]?[A-Z]{1,4}-\d{2,4}[）)]?")
 _WORD = re.compile(r"[ァ-ヴー]{4,}|[一-龠々]{4,}|[A-Za-z][A-Za-z0-9_]{3,}")   # 固有の語の形（4 字以上。短い語は一般の語が多い）
 _SOURCE_DIRS = ("docs", "specs", "templates", "tools", "db")
@@ -2098,17 +2098,18 @@ def _public_text(repo: "Repo", client: list[dict]) -> str:
     return " ".join(parts)
 
 
-def _probe(question, asked: list[str], public: str) -> "tuple[str, re.Pattern] | None":
+def _probe(question, asked: list[str], wording: str, public: str) -> "tuple[str, re.Pattern] | None":
     """問いの文から、生成物を探す手がかり（比べ方と正規表現）。ID は呼び名に言い換えて出るので、長い問いは ID で区切った一番長い
-    部分を見る。顧客の問合せ（asked。_loose 済み）と区別できない・短すぎる問い・公開の言葉（public。_strict 済み）にある短い問いは
-    None（ID の有無だけを見る）。"""
+    部分の先頭 16 字を見て、それが公開の言葉（wording。_loose 済み）にあれば先頭 40 字にする。顧客の問合せ（asked。_loose 済み）と
+    その長さでも区別できない・短すぎる・公開の言葉（public。_strict 済み）にある短い問いは None（ID の有無だけを見る）。"""
     parts = _ID_IN_Q.split(str(question or ""))
     best = max((_loose(x) for x in parts), key=len, default="")
     if len(best) >= _LOOSE_MIN:
-        for probe in (best[:_PROBE_LEN], best):   # 書き出しが顧客の問合せと同じなら、全文で見る
-            if not any(probe in q for q in asked):
-                return "loose", re.compile(re.escape(probe))
-        return None
+        head = best[:_PROBE_LEN]
+        if head not in wording:   # 業務の言い方と同じ書き出しは、漏れの手がかりにならない
+            return "loose", re.compile(re.escape(head))
+        head = best[:_LONG_LEN]     # 原本に写した問いは公開の言葉に入るので、長く続く一致は公開の言葉にあっても止める
+        return None if any(head in q for q in asked) else ("loose", re.compile(re.escape(head)))
     texts = [_strict(x) for x in parts]
     if sum(map(len, texts)) < _STRICT_MIN:
         return None
@@ -2140,8 +2141,8 @@ def check_internal_exposure(repo: "Repo", rep: Report):
         return
     client = [r for r in all_rows if r.get("answer_by") != "内部"]
     public = _public_text(repo, client)
-    asked, strict = [_loose(r.get("question")) for r in client], _strict(public)
-    probes = {str(r.get("id")): _probe(r.get("question"), asked, strict) for r in rows}
+    asked, wording, strict = [_loose(r.get("question")) for r in client], _loose(public), _strict(public)
+    probes = {str(r.get("id")): _probe(r.get("question"), asked, wording, strict) for r in rows}
     words = _internal_words(rows, public)
     numbers = INQ.numbers_of(rows)
     for p in sorted(out.rglob("*")):

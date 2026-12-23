@@ -117,3 +117,4 @@ tests/harness/     管理コマンドのテスト
 - GitHub を実際に使う経路（`/new-project` でリポジトリを作る、`/sync-projects` で PR を出す）は、手元の偽のリポジトリでしか試していない
 - Mac の Office、Windows のブラウザ（BIZ UDPゴシック入り）での見た目
 - ほかは手順書の各頁の「確かめていないこと」と、[ハーネスの設計の 12 章](https://sas-sasao.github.io/growthnow-harness/harness-design.html#s-12-確かめていないこと)にある
+

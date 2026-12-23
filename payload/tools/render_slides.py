@@ -2270,6 +2270,8 @@ DETOUR_CROSS = 25.0         # 　ほかの線と交わる 1 か所
 DETOUR_OVERLAP = 2000.0     # 　端の違う線と重なって走る 1 か所
 DETOUR_SIDE = 10.0          # 　出る辺・入る辺を元と変える
 DETOUR_MIXED = 300.0        # 　ほかの線が逆向きに使う辺（入る線のある辺から出る・出る線のある辺へ入る）
+DETOUR_HUG = 20.0           # 　箱の縁に DETOUR_NEAR より近く沿って走る長さ 1pt
+DETOUR_NEAR = Pt(3)         # 線と箱の縁の間がこれより狭いと、縁に沿って見える
 _OUT = {"top": (0, -1), "bottom": (0, 1), "left": (-1, 0), "right": (1, 0)}
 
 
@@ -2283,6 +2285,16 @@ def _corridors(spans, lo, hi) -> list:
     if hi > cur:
         free.append((cur, hi))
     return [int(a + (b - a) * f) for a, b in free if b - a > 2 * DETOUR_MARGIN for f in (0.25, 0.5, 0.75)]
+
+
+def _hug(u, v, box) -> float:
+    """線分 u-v が、箱の縁と平行に DETOUR_NEAR より近く沿って走る長さ。"""
+    k = 0 if abs(u[1] - v[1]) < 1 else 1   # 線分の向き（0=横）
+    at, size = (box["x"], box["y"]), (box["w"], box["h"])
+    o = 1 - k
+    if min(abs(u[o] - at[o]), abs(u[o] - at[o] - size[o])) >= DETOUR_NEAR:
+        return 0
+    return max(0, min(max(u[k], v[k]), at[k] + size[k]) - max(min(u[k], v[k]), at[k]))
 
 
 def _find_path(route, others, boxes, frame, used, rects, labels=()):
@@ -2314,8 +2326,12 @@ def _find_path(route, others, boxes, frame, used, rects, labels=()):
         k = (u, v) if u < v else (v, u)
         if k not in memo:
             c = _length(u, v) / pt_
-            if abs(u[1] - v[1]) < 1 and any(abs(u[1] - by) < Pt(1.5) for by in borders):
-                c += _length(u, v) / pt_   # レーンの境の線・図の外枠に重ねて走らない
+            if abs(u[1] - v[1]) < 1:   # レーンの境の線から離れるほどよい。図の外枠（区分の帯の下・図の下の端）は線が枠に見えるので、もっと避ける
+                for n_, by in enumerate(borders):
+                    d = abs(u[1] - by)
+                    if d < Pt(4):
+                        c += (3 if n_ in (0, len(borders) - 1) else 1.5) * (1 - d / Pt(4)) * _length(u, v) / pt_
+            c += DETOUR_HUG * sum(_hug(u, v, bx) for bx in boxes.values()) / pt_
             for o, (p_, q_) in osegs:
                 same = o["from"] == route["from"] or o["to"] == route["to"]
                 sp = _shared_span((u, v), (p_, q_), near)
@@ -2324,7 +2340,7 @@ def _find_path(route, others, boxes, frame, used, rects, labels=()):
                         c += DETOUR_OVERLAP
                 elif not same and _segs_cross((u, v), (p_, q_)):
                     c += DETOUR_CROSS
-                elif not same and (s2 := _shared_span((u, v), (p_, q_), Pt(4))):
+                elif s2 := _shared_span((u, v), (p_, q_), Pt(4)):   # すぐ脇を並んで走らない（幹・合流の線は、並ばずに同じ所を走る）
                     c += 0.5 * (s2[2] - s2[1]) / pt_
             c += DETOUR_CROSS * sum(_cross((u, v), r) for r in labels)
             memo[k] = c

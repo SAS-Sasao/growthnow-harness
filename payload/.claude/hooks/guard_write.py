@@ -48,6 +48,8 @@ if agent in pol["protected"]["agents"] and match(r, pol["protected"]["paths"]):
     deny(f"{agent} は仕様書・golden master（{r}）を書き換えられない。仕様が誤っていそうなら止めて人を呼ぶ（loop:blocked）")
 if pathlib.PurePosixPath(r).name in pol["test_config"].get(agent, []):
     deny(f"{agent} は pytest の集め方・飛ばし方を変えるファイル（{r}）を書けない")
+if agent in pol["agents"] and r in test_locks().OUTER:
+    deny(f"{agent} は契約のテスト全部に効くファイル（{r}）を書けない")
 if agent == "test-writer":
     try:
         locked = test_locks().locked(base)
@@ -55,6 +57,8 @@ if agent == "test-writer":
         deny(f"テストの確定の一覧が読めないので、test-writer は書かない（{e}）")
     if r in locked:
         deny(f"テストの期待値は確定している（{test_locks().LOCKS}/）。{r} を変えるには人の承認が要る（loop:blocked）")
+    if any(test_locks().affects(r, t) for t in locked):
+        deny(f"{r} は確定したテストに効く。下の階層の新しいディレクトリ（tests/unit/<feature>/ など）に置く")
 allowed = pol["agents"][agent]
 if not match(r, allowed):
     deny(f"{agent} が書いてよいのは {', '.join(allowed) or '（無し。読むだけ）'}。{r} は書けない")

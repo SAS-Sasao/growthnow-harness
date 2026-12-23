@@ -50,7 +50,7 @@
      errors に無い・バッチだけにある（TC4〜TC6 の重さは中か低。汎用版 0.4.3）
   U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / 以下は --build だけ: U3 UT とテストの対応 /
      U4 契約のテストの飛ばし・除外・収集の失敗・失敗（tools/contract_tests.py）/ U5 確定の一覧との食い違い /
-     U6 確定の一覧に無い契約のテスト（tools/test_lock.py。汎用版 0.7.11）
+     U6 確定の一覧に無い契約のテスト（tools/test_lock.py。一覧が 1 つでもあればエラー。汎用版 0.7.11）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
   C  決定の記録（docs/00-project/decisions.yaml）
   B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
@@ -944,7 +944,7 @@ def check_unit_tests(repo: Repo, rep: Report):
 
 def check_contract_tests(repo: Repo, rep: Report):
     """U4 契約のテストの飛ばし・除外・収集の失敗・失敗（tools/contract_tests.py）/ U5 確定の一覧との食い違い /
-    U6 確定していない契約のテスト（tools/test_lock.py）。"""
+    U6 確定していない契約のテスト（tools/test_lock.py。一覧が 1 つも無い案件は警告）。"""
     import contract_tests
     import test_lock
     for where, msg in test_lock.problems(repo.root):
@@ -952,7 +952,8 @@ def check_contract_tests(repo: Repo, rep: Report):
     rest = test_lock.unlisted(repo.root)
     if rest:
         old = "。前の形の印 .claude/state/tests-locked は使わない" if (repo.root / ".claude/state/tests-locked").exists() else ""
-        rep.warn("U6", "tests/", f"確定の一覧に無い契約のテストが {len(rest)} 件（{', '.join(rest[:3])}{' ほか' if len(rest) > 3 else ''}）。"
+        report = rep.err if test_lock.load(repo.root)[0] else rep.warn      # 一覧を使い始めた案件は、漏れを通さない
+        report("U6", "tests/", f"確定の一覧に無い契約のテストが {len(rest)} 件（{', '.join(rest[:3])}{' ほか' if len(rest) > 3 else ''}）。"
                                  f"期待値が決まったら test_lock.py lock --feature <名前>{old}")
     bad = contract_tests.run(repo.root)
     for where, msg in bad[:20]:

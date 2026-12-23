@@ -231,7 +231,7 @@ def test_リードが書けるのは自分の置き場所だけ(tmp_path):
     for ok in (".claude/state/lead/state.yaml", ".claude/state/tmp/a.txt", "docs/00-project/runs/a.yaml"):
         assert write(ok, agent="lead") == "allow", ok
     for ng in (".claude/state/visual/x.png", ".claude/state/loop.json", ".claude/state/a.py", "src/app.py",
-               "docs/00-project/runs/test-locks/a.json"):
+               "docs/00-project/test-locks/a.json"):
         assert write(ng, agent="lead") == "deny", ng
     assert bash("uv run python tools/test_lock.py lock --feature order") == "allow"
     assert bash("echo x > .claude/state/loop.json", agent="lead") == "deny"

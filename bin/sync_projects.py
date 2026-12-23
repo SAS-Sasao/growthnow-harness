@@ -17,6 +17,7 @@ template のファイルは触らない。
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import base64
 import json
 import os
@@ -178,7 +179,7 @@ def lock_note(plan: dict, project: pathlib.Path) -> str:
     """テストの確定の一覧（0.7.11）が入る同期で、案件にもう契約のテストがあれば、一覧を作るように知らせる。
     どの feature の期待値として確定するかは人が決めるので、同期では作らない。"""
     rel = "tools/test_lock.py"
-    if rel not in plan["actions"]["add"] or any(project.glob("docs/00-project/runs/test-locks/*.json")):
+    if rel not in plan["actions"]["add"] or not (tl := lock_tool(plan)) or any(project.glob(f"{tl.LOCKS}/*.json")):
         return ""
     if not any(f.is_file() and "internal" not in f.parts
                for d in ("tests/unit", "tests/steps") for f in (project / d).rglob("*.py")):
@@ -188,7 +189,29 @@ def lock_note(plan: dict, project: pathlib.Path) -> str:
             "今あるテストは一覧に無いので、hooks は書き換えを止めず、`spec_check.py --build` が U6 の警告を出す。"
             "期待値が決まっているものは、このブランチで次を打って PR に足す。\n\n"
             "```bash\nuv run python tools/test_lock.py lock --feature <feature の名前>\n"
-            "git add docs/00-project/runs/test-locks && git commit -m \"test: テストの期待値を確定\"\n```\n")
+            f"git add {tl.LOCKS} && git commit -m \"test: テストの期待値を確定\"\n```\n")
+
+
+def lock_tool(plan: dict):
+    """配る側の tools/test_lock.py（置き場と指紋の決まり）。配らない汎用版なら None。"""
+    src = plan["pdir"] / "tools/test_lock.py"
+    if not src.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("payload_test_lock", src)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def apply_keeping_locks(plan: dict, project: pathlib.Path) -> None:
+    """当てる。tests/conftest.py のように汎用版が持つファイルが確定の一覧に載っていれば、指紋も直す（案件で変えた分は直さない）。"""
+    tl = lock_tool(plan)
+    before = {}
+    if tl and hasattr(tl, "rehash") and (project / tl.LOCKS).is_dir():
+        before = {r: tl.digest(project / r) for r in plan["actions"]["update"] if (project / r).is_file()}
+    apply(plan, project)
+    if before:
+        tl.rehash(project, before)
 
 
 def changed(plan: dict) -> bool:
@@ -259,7 +282,7 @@ def sync_one(harness: pathlib.Path, project: pathlib.Path, repo: str, dry_run: b
     branch = f"chore/harness-sync-{plan['version']}-{hl.short(plan['commit'])}"
     hl.run(["git", "checkout", "-q", "-B", branch], cwd=project, step="ブランチ")
     render_after = needs_render(plan, project)
-    apply(plan, project)
+    apply_keeping_locks(plan, project)
     hl.ensure_identity(project, harness)
     hl.run(["git", "add", "-A"], cwd=project, step="git add")
     old = plan["lock"].get("harness_version", "?")

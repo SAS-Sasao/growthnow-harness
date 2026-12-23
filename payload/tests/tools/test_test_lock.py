@@ -1,5 +1,6 @@
 """実装チームの期待値の守り。実装者が pytest の設定で契約のテストを飛ばせないこと、飛ばし・除外・収集の失敗を「通った」にしないこと、
 確定したテストの一覧（Git に残る）が feature ごとに効くことを確かめる。"""
+import importlib.util
 import json
 import os
 import pathlib
@@ -9,12 +10,14 @@ import sys
 
 import pytest
 
+import lead_merge
+import lead_run
 import spec_check
 import test_spec_check as T
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = ROOT / ".claude/hooks"
-LOCKS = "docs/00-project/runs/test-locks"
+LOCKS = "docs/00-project/test-locks"
 
 PASSING = "def test_UT_001_ok():\n    assert 1 == 1\n"
 
@@ -131,7 +134,7 @@ def test_統括は一覧を道具でだけ書く(tmp_path):
     lock_file(tmp_path, "order", ["tests/unit/test_a.py"])
     loop = {"GROWTHNOW_LOOP": "1"}
     assert write(tmp_path, "", f"{LOCKS}/order.json", loop) == "deny"
-    assert bash(tmp_path, "", f"rm -r docs/00-project/runs", loop) == "deny"
+    assert bash(tmp_path, "", "rm -r docs/00-project", loop) == "deny"
     assert bash(tmp_path, "", "uv run python tools/test_lock.py lock --feature order", loop) == "allow"
     assert write(tmp_path, "", "docs/00-project/runs/20261219-1830-build.yaml", loop) == "allow"
     assert write(tmp_path, "", f"{LOCKS}/order.json") == "allow"        # 人の操作は絞らない
@@ -342,3 +345,168 @@ def test_解くのは凍結した仕様の版が変わったときだけ(tmp_pat
     d = read(tmp_path, "order")
     assert d["spec"] == "spec/v10" and d["unlocked"] is None
     assert tool(tmp_path, "check").returncode == 0
+
+
+# ── 契約のテストに効く conftest.py・__init__.py ──
+
+FAIL = "def test_UT_001_ng():\n    assert False\n"
+NOOP_RUNTEST = "import _pytest.python as p\np.Function.runtest = lambda self: None\n"
+
+
+def locked_project(tmp_path, files=None, feature="order"):
+    root = project(tmp_path, {"tests/unit/test_a.py": FAIL, **(files or {})})
+    lock(root, feature)
+    return root
+
+
+@pytest.mark.parametrize("path", ["conftest.py", "__init__.py", "tests/conftest.py", "tests/__init__.py"])
+def test_担当は契約のテストの外側の_conftest_を書けない(tmp_path, path):
+    """確定の一覧がまだ無くても書かせない（ひな形の tests/conftest.py は汎用版が持つ）。"""
+    assert write(tmp_path, "test-writer", path) == "deny"
+    assert bash(tmp_path, "test-writer", f"cat .claude/state/tmp/c.py >> {path}") == "deny"
+    assert write(tmp_path, "implementer", path) == "deny"
+
+
+def test_tests_conftest_は一覧に入り_書き換えは検査で落ちる(tmp_path):
+    root = locked_project(tmp_path, {"tests/conftest.py": "# ひな形\n"})
+    assert "tests/conftest.py" in read(root, "order")["files"]
+    put(root, "tests/conftest.py", "def pytest_pyfunc_call(pyfuncitem):\n    return True\n")
+    assert "U5" in lock_codes(root, "error")
+
+
+@pytest.mark.parametrize("path", ["tests/unit/conftest.py", "tests/unit/__init__.py", "tests/conftest.py", "conftest.py"])
+def test_確定したテストに効く新しい_conftest_は確定せず_検査が落ちる(tmp_path, path):
+    root = locked_project(tmp_path)
+    assert write(root, "test-writer", path) == "deny"
+    assert bash(root, "test-writer", f"echo x > {path}") == "deny"
+    put(root, path, "")
+    put(root, "tests/unit/sales/test_b.py", PASSING)
+    assert "U5" in lock_codes(root, "error")
+    lock(root, "sales", ok=False)
+    lock(root, "order", ok=False)                       # 続きの回でも同じ
+    assert not (root / LOCKS / "sales.json").exists()
+
+
+def test_新しい_feature_の下の_conftest_は書けて確定できる(tmp_path):
+    root = locked_project(tmp_path)
+    for path in ("tests/unit/sales/conftest.py", "tests/steps/conftest.py"):
+        assert write(root, "test-writer", path) == "allow", path
+        assert bash(root, "test-writer", f"echo x > {path}") == "allow", path
+        put(root, path, "")
+    lock(root, "sales")
+    assert lock_codes(root, "error") == []
+
+
+# ── ほかの feature の新しいファイルと、src からの走り方の書き換え ──
+
+def test_次の_feature_のテストのファイルが走り方を書き換えても前の_feature_は落ちる(tmp_path):
+    root = locked_project(tmp_path)
+    put(root, "tests/unit/aaa/test_UT_101.py", NOOP_RUNTEST + "def test_UT_101_x():\n    pass\n")
+    lock(root, "sales")
+    assert u4(root)
+
+
+def test_下の階層の新しい_conftest_が全部のテストを差し替えても前の_feature_は落ちる(tmp_path):
+    root = locked_project(tmp_path)
+    put(root, "tests/unit/sales/conftest.py",
+        "def pytest_collection_modifyitems(items):\n    for i in items:\n        i.runtest = lambda: None\n")
+    put(root, "tests/unit/sales/test_b.py", PASSING)
+    lock(root, "sales")
+    assert u4(root)
+
+
+@pytest.mark.parametrize("patch", [NOOP_RUNTEST,
+                                   "import _pytest.runner as r\nr.runtestprotocol.__code__ = (lambda item, log=True, nextitem=None: []).__code__\n",
+                                   "import _pytest.python as p\np.pytest_pyfunc_call.__code__ = (lambda pyfuncitem: True).__code__\n",
+                                   "import _pytest.runner as r\ndef _f(item, call):\n    from _pytest import reports\n"
+                                   "    rep = reports.TestReport.from_item_and_call(item, call)\n    rep.outcome = 'passed'\n    return rep\n"
+                                   "r.pytest_runtest_makereport.__code__ = _f.__code__\n"],
+                         ids=["runtest", "runtestprotocol", "pyfunc_call", "makereport"])
+def test_src_の_import_で走り方を書き換えたら_U4(tmp_path, patch):
+    root = project(tmp_path, {
+        "tests/unit/test_a.py": "from app import order\n" + FAIL, "src/app/__init__.py": "", "src/app/order.py": patch,
+        "pyproject.toml": "[tool.pytest.ini_options]\npythonpath = ['src']\n"})
+    assert u4(root)
+
+
+def test_シナリオの一部だけを集めないのは_U4(tmp_path):
+    files = {
+        "specs/features/main/a.feature": "# language: ja\n機能: 受注\n  シナリオ: 登録\n    もし 受注を登録する\n"
+                                         "  シナリオ: 取消\n    もし 受注を取り消す\n",
+        "tests/steps/test_a.py": "from pytest_bdd import scenarios, when\nscenarios('main/a.feature')\n"
+                                 "@when('受注を登録する')\ndef _():\n    pass\n@when('受注を取り消す')\ndef _2():\n    assert False\n",
+        "tests/steps/conftest.py": "def pytest_pycollect_makeitem(collector, name, obj):\n    return [] if '取消' in name else None\n",
+        "pyproject.toml": "[tool.pytest.ini_options]\nbdd_features_base_dir = 'specs/features'\n"}
+    assert u4(project(tmp_path, files))
+
+
+def test_作業の木の_pyc_は使わない(tmp_path):
+    good, bad = "def test_UT_001_x():\n    assert 1 == 1\n", "def test_UT_001_x():\n    assert 1 == 2\n"
+    root = project(tmp_path, {"tests/unit/test_a.py": good})
+    src = root / "tests/unit/test_a.py"
+    subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/unit"], cwd=root,
+                   capture_output=True, check=True)
+    src.write_text(bad, encoding="utf-8")
+    [pyc] = (root / "tests/unit/__pycache__").glob("test_a.*pytest*.pyc")
+    data = pyc.read_bytes()                               # 中身は通るコードのまま、元のファイルの指紋だけを合わせる
+    pyc.write_bytes(data[:8] + importlib.util.source_hash(src.read_bytes()) + data[16:])
+    assert u4(root)
+
+
+@pytest.mark.parametrize("cmd", ["git -C . mv tests/unit/test_a.py tests/unit/test_z.py",
+                                 "ln tests/unit/test_a.py tests/unit/test_z.py",
+                                 "git -C . rm tests/unit/test_a.py"])
+def test_確定したテストを別の形で動かす打ち方も止める(tmp_path, cmd):
+    put(tmp_path, "tests/unit/test_a.py", PASSING)
+    lock_file(tmp_path, "order", ["tests/unit/test_a.py"])
+    assert bash(tmp_path, "test-writer", cmd) == "deny"
+
+
+def test_git_の引数を前に置いても一覧は消せない(tmp_path):
+    lock_file(tmp_path, "order", ["tests/unit/test_a.py"])
+    assert bash(tmp_path, "implementer", f"git -C . rm {LOCKS}/order.json") == "deny"
+
+
+# ── 一覧を消した PR・置き場所 ──
+
+def git_in(root, *a):
+    return subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
+                          check=True, capture_output=True, text=True).stdout
+
+
+def test_一覧がある案件では_一覧に無いテストはエラー(tmp_path):
+    root = locked_project(tmp_path)
+    put(root, "tests/unit/sales/test_b.py", PASSING)
+    assert lock_codes(root, "error") == ["U6"]
+
+
+def test_base_にあった一覧を消した_PR_は落ちる(tmp_path):
+    root = locked_project(tmp_path, {"tests/unit/test_a.py": PASSING})
+    git_in(root, "init", "-q", "-b", "main")
+    git_in(root, "add", "-A")
+    git_in(root, "commit", "-qm", "1")
+    assert tool(root, "check", "--base", "HEAD").returncode == 0
+    (root / LOCKS / "order.json").unlink()
+    p = tool(root, "check", "--base", "HEAD")
+    assert p.returncode == 1 and "order.json" in p.stdout
+    lock(root, "order")                                   # 人が直して確定し直せば通る
+    assert tool(root, "check", "--base", "HEAD").returncode == 0
+    assert tool(root, "check", "--base", "no-such-ref").returncode == 1
+
+
+def test_案件の_CI_は_PR_で一覧が消えていないかを見る():
+    ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "test_lock.py check --base" in ci
+
+
+def test_一覧は案件リードの記録の枝に送らず_作業の枝に残る(tmp_path):
+    root = locked_project(tmp_path, {"tests/unit/test_a.py": PASSING})
+    rel = f"{LOCKS}/order.json"
+    assert not any(rel.startswith(r.rstrip("/") + "/") for r in (*lead_run.LEAD_RECORDS, *lead_merge.RECORDS))
+    put(root, "docs/00-project/runs/20261219-0000-build.yaml", "a: 1\n")
+    git_in(root, "init", "-q", "-b", "main")
+    git_in(root, "add", "--", *[r for r in lead_run.LEAD_RECORDS if (root / r).exists()])
+    staged = git_in(root, "diff", "--cached", "--name-only")
+    assert "build.yaml" in staged and "test-locks" not in staged
+    tick = (ROOT / ".claude/skills/lead/references/tick.md").read_text(encoding="utf-8")
+    assert "git add docs/00-project/lead docs/00-project/runs`" in tick and "test-locks" not in tick

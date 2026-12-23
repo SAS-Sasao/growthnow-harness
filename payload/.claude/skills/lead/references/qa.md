@@ -9,7 +9,7 @@
 |---|---|---|
 | 原本の YAML | `ls docs/01-requirements/*/ docs/02-design/*/` | 要件の原本が無ければ Q1 は初回。設計の原本か設計チームの実行の記録（`*-design.yaml`）があれば改訂（要件のタグは任意なので、タグの有無では決めない） |
 | 設計の凍結のタグ | `git tag --list 'spec/v*' --sort=-v:refname` | 実装の改訂の起点（要件のタグ `req/v*` は任意。あれば記録に併記するだけ） |
-| 前回の実行の記録 | `ls -t docs/00-project/runs/*.yaml \| head -1` を読む | `result: 中断` なら Q1 の先頭は「続き」。Q2〜Q4 は前回の答え |
+| 前回の実行の記録 | `ls -t docs/00-project/runs/ \| head -1` を読む | `result: 中断` なら Q1 の先頭は「続き」。Q2〜Q4 は前回の答え |
 | 新しい問合せの回答 | `docs/01-requirements/shared/inquiries.yaml` の `回答済` で `reflected_to` が空のもの | あれば Q1 の先頭は改訂、きっかけはその INQ |
 
 ## 2. 1 回目の AskUserQuestion

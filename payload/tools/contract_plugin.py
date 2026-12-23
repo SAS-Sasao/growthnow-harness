@@ -1,14 +1,43 @@
 """contract_plugin — tools/contract_tests.py が pytest に -p で足し、テストごとの結果を環境変数 CONTRACT_REPORT のファイルに書く。
-junitxml には除外（deselect）や集めた後に外した分が出ないので、集めた時点から追う。"""
+junitxml には除外（deselect）や集めた後に外した分が出ないので、集めた時点から追う。
+走り方（pytest の中の関数）を書き換えられていないかと、モジュールにあるテストの関数が全部集められたかも見る。"""
+import inspect
 import json
 import os
 
+import pytest
+from _pytest import python, reports, runner
+
 COLLECTED: dict[str, str] = {}      # nodeid → 結果（"" は走っていない）
-BROKEN: list[list[str]] = []        # 収集の失敗・モジュールごとの skip
+BROKEN: list[list[str]] = []        # 収集の失敗・モジュールごとの skip・走り方の書き換え
+ITEMS: list = []
+MODULES: dict[str, list[str]] = {}  # モジュール → 中にあるテストの関数（scenarios() が作った分も）
+
+
+def _snap(owner, name):
+    f = getattr(owner, name)
+    f = getattr(f, "__func__", f)
+    return f, f.__code__
+
+
+# この plugin は -p で先に読まれるので、テスト・conftest・src の import より前の形を覚えられる
+ORIGINAL = {(owner, name): _snap(owner, name) for owner, name in (
+    (python.Function, "runtest"), (python, "pytest_pyfunc_call"), (runner, "runtestprotocol"), (runner, "call_and_report"),
+    (runner, "pytest_runtest_protocol"), (runner, "pytest_runtest_call"), (runner, "pytest_runtest_makereport"),
+    (runner.CallInfo, "from_call"), (reports.TestReport, "from_item_and_call"))}
 
 
 def pytest_itemcollected(item):
     COLLECTED[item.nodeid] = ""
+    ITEMS.append(item)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_make_collect_report(collector):
+    outcome = yield
+    if isinstance(collector, pytest.Module) and outcome.get_result().passed:
+        MODULES[collector.nodeid] = [n for n, o in vars(collector.obj).items()
+                                     if n.startswith("test") and inspect.isfunction(o) and getattr(o, "__test__", True)]
 
 
 def pytest_collectreport(report):
@@ -32,6 +61,12 @@ def pytest_runtest_logreport(report):
 
 
 def pytest_sessionfinish(session):
+    for module, names in MODULES.items():
+        BROKEN.extend([f"{module}::{n}", "除外", "集められていない"] for n in names
+                      if not any(i == f"{module}::{n}" or i.startswith(f"{module}::{n}[") for i in COLLECTED))
+    BROKEN.extend([name, "走り方の書き換え", "pytest の関数が差し替えられている"] for (owner, name), snap in ORIGINAL.items()
+                  if _snap(owner, name) != snap)
+    BROKEN.extend([i.nodeid, "走り方の書き換え", "テストの中身が差し替えられている"] for i in ITEMS if "runtest" in vars(i))
     path = os.environ.get("CONTRACT_REPORT")
     if path:
         with open(path, "w", encoding="utf-8") as f:

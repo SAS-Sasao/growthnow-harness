@@ -193,13 +193,14 @@ if re.search(r"\bneonctl\b[^;&|]*\b(delete|reset)\b", cmd):
     deny("Neon のプロジェクト・ブランチの削除と初期化は手元で打たない")
 
 pol = policy()
+GIT_GLOBAL = re.compile(r"\bgit\s+(?:-[Cc]\s+\S+\s+)+")        # git -C x mv は git mv と同じに見る
 
 
 def written_paths(c: str, branch_ok: bool = False) -> list[str]:
     """コマンドが書き込む先（らしきもの）。読むだけのコマンド（pytest の 2>&1 など）は拾わない。
     branch_ok: git checkout のブランチ名（feat/x）を書き込み先に数えない（案件リードは枝を切る）。"""
     out = []
-    for part in re.split(r"[;&|]+", c):
+    for part in re.split(r"[;&|]+", GIT_GLOBAL.sub("git ", c)):
         out += [m for m in re.findall(r"(?<![0-9&])>{1,2}\s*['\"]?([^\s'\";&|]+)", part) if not m.startswith("&") and m != "/dev/null"]
         if m := re.search(r"\btee\s+(?:-a\s+)?(\S+)", part):
             out.append(m.group(1))
@@ -207,7 +208,7 @@ def written_paths(c: str, branch_ok: bool = False) -> list[str]:
         if not toks:
             continue
         head = toks[0]
-        if head in ("mv", "cp") and len(toks) >= 3:
+        if head in ("mv", "cp", "ln") and len(toks) >= 3:
             out.append(toks[-1])
         if head in ("rm", "truncate") or (head == "sed" and any(t.startswith("-i") for t in toks[1:])):
             out += [t for t in toks[1:] if not t.startswith("-")]
@@ -301,15 +302,20 @@ if agent in pol["agents"] or agent in ("loop-main", "lead"):
         deny(f"{locks}/（テストの確定の一覧）は tools/test_lock.py だけが書く")
 if agent in pol["agents"] and re.search(r"\btest_lock\b[^;&|\n]*\s(lock|unlock)(\s|$)", cmd):
     deny(f"{agent} はテストの確定・解除をしない（統括が行う）")
+if agent in pol["agents"] and (bad := [t for t in targets if t in test_locks().OUTER]):
+    deny(f"{agent} は契約のテスト全部に効くファイル（{', '.join(bad)}）を Bash でも書けない")
 if agent == "test-writer" and targets:
     try:
         held = test_locks().locked(root(inp))
     except ValueError as e:
         deny(f"テストの確定の一覧が読めないので、test-writer は書かない（{e}）")
-    moved = [rel(w, root(inp)) for part in re.split(r"[;&|]+", cmd) if re.match(r"\s*(git\s+)?mv\s", part)
-             for w in part.split()[1:] if w != "mv" and not w.startswith("-")]       # mv は動かす元も変わる
+    moved = [rel(w, root(inp)) for part in re.split(r"[;&|]+", GIT_GLOBAL.sub("git ", cmd))
+             if re.match(r"\s*((git\s+)?mv|ln)\s", part)
+             for w in part.split()[1:] if w != "mv" and not w.startswith("-")]       # mv は動かす元も変わる（ln は同じ中身に 2 つ目の名前が付く）
     if hit := sorted(f for f in held if any(covers(t, f) for t in targets + [m for m in moved if m])):
         deny(f"テストの期待値は確定している。{', '.join(hit[:3])} を Bash でも変えられない（loop:blocked）")
+    if hit := [t for t in targets if any(test_locks().affects(t, f) for f in held)]:
+        deny(f"{', '.join(hit)} は確定したテストに効く。下の階層の新しいディレクトリに置く")
 # 担当は Bash でも、書いてよい場所（policy.json）と一時のファイルの置き場所（.claude/state/tmp/）にしか書かない
 if agent in pol["agents"] and targets:
     allowed = list(pol["agents"][agent]) + [".claude/state/tmp/*"]

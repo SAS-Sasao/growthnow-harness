@@ -1,5 +1,6 @@
 """contract_tests — 契約のテスト（tests/steps と tests/unit。internal は除く）が、1 件も飛ばさず・外さず・失敗せずに通るかを見る。
-spec_check --build の U4 が呼ぶ。tests/unit/internal の conftest は読まないので、そこからは飛ばせない。"""
+spec_check --build の U4 が呼ぶ。tests/unit/internal の conftest は読まないので、そこからは飛ばせない。
+確定の一覧（feature）ごとに分けて走らせる。ある feature のテストと、その下の conftest は、ほかの feature の走りに入らない。"""
 from __future__ import annotations
 
 import ast
@@ -9,6 +10,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import time
 
 import test_lock
 
@@ -36,25 +38,39 @@ def declared(path: pathlib.Path) -> tuple[list[str], bool]:
     return names, scenarios
 
 
+def groups(root: pathlib.Path, files: list[str]) -> list[list[str]]:
+    """確定の一覧ごとのテストのファイルと、どの一覧にも無い分。"""
+    out, rest = [], list(files)
+    for d in test_lock.load(root)[0].values():
+        if mine := [f for f in rest if f in d["files"]]:
+            out.append(mine)
+            rest = [f for f in rest if f not in mine]
+    return out + ([rest] if rest else [])
+
+
 def run(root: pathlib.Path) -> list[tuple[str, str]]:
     """飛ばし・除外・失敗を (場所, 中身) で返す。無ければ空。"""
     files = [f for f in test_lock.contract_files(root)
              if f.endswith(".py") and (pathlib.PurePosixPath(f).name.startswith("test_") or f.endswith("_test.py"))]
-    if not files:
-        return []
-    dirs = [d for d in test_lock.CONTRACT_DIRS if (root / d).is_dir()]
-    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "contract_plugin", "-p", "no:cacheprovider",
-           f"--ignore={test_lock.INTERNAL.rstrip('/')}"]
+    end, out = time.monotonic() + TIMEOUT, []
+    for part in groups(root, files):
+        out += run_part(root, part, max(1, end - time.monotonic()))
+    return list(dict.fromkeys(out))
+
+
+def run_part(root: pathlib.Path, files: list[str], limit: float) -> list[tuple[str, str]]:
+    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "contract_plugin", "-p", "no:cacheprovider"]
     conf = root / "pyproject.toml"
     if conf.is_file() and "[tool.pytest" in conf.read_text(encoding="utf-8"):
         cmd += ["-c", str(conf)]           # tests/ の下の pytest.ini などに設定を差し替えさせない
-    cmd += [f"--rootdir={root}", *dirs]
+    cmd += [f"--rootdir={root}", *files]
     with tempfile.TemporaryDirectory() as tmp:
         report = pathlib.Path(tmp) / "report.json"
         env = dict(os.environ, CONTRACT_REPORT=str(report),
+                   PYTHONPYCACHEPREFIX=str(pathlib.Path(tmp) / "pyc"),       # 作業の木の pyc は読まない
                    PYTHONPATH=os.pathsep.join(p for p in (str(TOOLS), os.environ.get("PYTHONPATH")) if p))
         try:
-            p = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, timeout=TIMEOUT)
+            p = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, timeout=limit)
         except subprocess.TimeoutExpired:
             return [("tests/", f"契約のテストが {TIMEOUT} 秒で終わらない")]
         tail = " / ".join((p.stdout + p.stderr).strip().splitlines()[-3:])[-300:]

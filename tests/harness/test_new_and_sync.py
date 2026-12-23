@@ -1,6 +1,7 @@
 """汎用版の管理コマンド（new_project・sync_projects）のテスト。gh は呼ばない（--local・--path）。"""
 from __future__ import annotations
 
+import json
 import pathlib
 import subprocess
 import sys
@@ -211,7 +212,7 @@ def test_物理名の決まりが入る同期は_直すか残す理由を案内�
 
 def test_確定の一覧が入る同期は_今あるテストの一覧を人が作るように案内する(harness, tmp_path, capsys):
     p = create(harness, tmp_path)
-    write(harness, "payload/tools/test_lock.py", "lock\n")
+    write(harness, "payload/tools/test_lock.py", 'LOCKS = "docs/00-project/test-locks"\n')
     args = ["--harness", str(harness), "--path", str(p), "--dry-run"]
     assert sync_projects.main(args) == 0
     assert "テストの確定の一覧" not in capsys.readouterr().out          # テストがまだ無い案件には出さない
@@ -219,9 +220,31 @@ def test_確定の一覧が入る同期は_今あるテストの一覧を人が�
     assert sync_projects.main(args) == 0
     out = capsys.readouterr().out
     assert "テストの確定の一覧" in out and "test_lock.py lock --feature" in out
-    write(p, "docs/00-project/runs/test-locks/a.json", "{}")            # もう一覧がある案件には出さない
+    write(p, "docs/00-project/test-locks/a.json", "{}")            # もう一覧がある案件には出さない
     assert sync_projects.main(args) == 0
     assert "テストの確定の一覧" not in capsys.readouterr().out
+
+
+def test_同期が汎用版の_conftest_を直したら_確定の一覧の指紋も直す(harness, tmp_path, capsys):
+    """tests/conftest.py は汎用版が持つので、同期で変わる。一覧と食い違ったままにしない。案件が書き換えた分は直さない。"""
+    real = (pathlib.Path(__file__).resolve().parents[2] / "payload/tools/test_lock.py").read_text(encoding="utf-8")
+    write(harness, "harness.yaml", MANIFEST.replace("      - tools/**\n", "      - tools/**\n      - tests/conftest.py\n"))
+    write(harness, "payload/tools/test_lock.py", real)
+    write(harness, "payload/tests/conftest.py", "# v1\n")
+    p = create(harness, tmp_path)
+    write(p, "tests/unit/test_a.py", "def test_UT_001_x():\n    pass\n")
+    subprocess.run([sys.executable, str(p / "tools/test_lock.py"), "--root", str(p), "lock", "--feature", "a"],
+                   check=True, capture_output=True)
+    lock_path = p / "docs/00-project/test-locks/a.json"
+    before = json.loads(lock_path.read_text(encoding="utf-8"))["files"]
+    subprocess.run(["git", "-C", str(p), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(p), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "lock"], check=True)
+    write(harness, "payload/tests/conftest.py", "# v2\n")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    after = json.loads(lock_path.read_text(encoding="utf-8"))["files"]
+    assert after["tests/conftest.py"] != before["tests/conftest.py"]
+    assert after["tests/unit/test_a.py"] == before["tests/unit/test_a.py"]
+    assert subprocess.run([sys.executable, str(p / "tools/test_lock.py"), "--root", str(p), "check"]).returncode == 0
 
 
 FAKE_RENDER = """import pathlib, sys

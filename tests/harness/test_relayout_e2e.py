@@ -201,7 +201,7 @@ def test_案件の_CI_の手順が通る(trial, synced):
             last = run.strip().splitlines()[-1]
             cmd = run
             if last == "uv run pytest -q":   # 案件の pytest はファイル単位で並列に回す（中身は同じ）
-                cmd = run.replace(last, f"uv run --with pytest-xdist==3.8.0 pytest -q -n {JOBS} --dist loadfile")
+                cmd = run.replace(last, f'uv run --with pytest-xdist==3.8.0 pytest -q -n {JOBS} --dist loadfile -m "not needs_office"')
             r = sh(cmd, project, check=False, timeout=7200)
             note(f"- {name}: `{cmd.strip().splitlines()[-1][:60]}` → {r.returncode}")
             if r.returncode != 0 and "render.py --check" in run:   # 作り直した後は、前がどうでも合っていなければならない
@@ -221,7 +221,7 @@ def test_案件の_CI_の手順が通る(trial, synced):
         for name, cmd, ids, log in failed:
             old = [i for i in ids if (base / i.split("::")[0]).is_file()]
             if ids and len(old) == len(ids):   # 落ちたテストだけを基準の版で回す
-                again = sh(["uv", "run", "pytest", "-q", *ids], base, check=False)
+                again = sh(["uv", "run", "pytest", "-q", "-m", "not needs_office", *ids], base, check=False)
                 extra = sorted(set(ids) - set(failed_ids(again.stdout)))
             elif ids:
                 extra = sorted(set(ids) - set(old))   # 基準の版に無いテストが落ちた

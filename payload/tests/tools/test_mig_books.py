@@ -131,3 +131,13 @@ def test_決まった語でない区分は未決として_表と件数と検査�
     assert dict(zip(heads(cols), rows[0]))["未決"] == "1"
     cols, rows, note = DB.view_rows(m, "tm_map")
     assert dict(zip(heads(cols), rows[0]))["区分"] == "継続" and "未決の行が 1 件" in note
+
+
+def test_対応表の原本が無ければ作らない_あれば現行仕様と要件も元に数える():
+    cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    d = next(x for x in cat["documents"] if x["id"] == "DOC-R15")
+    m = model()
+    m.paths = {"req:legacy-spec": "s.yaml", "req:functional-requirements": "f.yaml", "req:business-requirements": "b.yaml"}
+    assert m.sources_of(d) == []   # 要件と現行仕様だけの案件で、空の対応表を作らない
+    m.paths["req:traceability"] = "t.yaml"
+    assert sorted(m.sources_of(d)) == ["b.yaml", "f.yaml", "s.yaml", "t.yaml"]

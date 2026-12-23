@@ -17,8 +17,10 @@ VIEW_SOURCES = {
     **{v: (("req:legacy-assets",), ()) for v in ("legacy_assets", "legacy_survey", "legacy_data")},
     **{v: (("req:legacy-assets", "req:legacy-spec"), ()) for v in ("legacy_businesses", "legacy_rules", "legacy_dictionary", "legacy_behaviors", "legacy_inquiries")},
     "legacy_uncovered": (("req:legacy-assets", "req:legacy-spec", "req:legacy-coverage"), ()),
-    **{v: (("req:traceability", "req:legacy-spec", "req:functional-requirements", "req:business-requirements"), ()) for v in TM_VIEWS},
+    **{v: (("req:traceability",), ()) for v in TM_VIEWS},
 }
+# 主の原本があるときだけ元に数える原本（名前の引き当てと対応の無い行の判定に使う）。主の原本が無い案件で、空の文書を作らない
+AUX_SOURCES = {"req:traceability": ("req:legacy-spec", "req:functional-requirements", "req:business-requirements")}
 VIEWS = frozenset(VIEW_SOURCES)   # design_books がこの道具に渡す view
 s = legacy.s
 SPLIT = {"max_rules": 200}   # 業務ルールの行がこれを超えたら、業務ごとのファイルに分ける

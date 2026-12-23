@@ -557,6 +557,7 @@ class Model:
         for v in views + ([f"each:{ea.get('of')}"] if ea else []):
             stems |= set(VIEW_SOURCES.get(v, ((), ()))[0])
             spec |= set(VIEW_SOURCES.get(v, ((), ()))[1])
+        stems |= {a for k, aux in MIG.AUX_SOURCES.items() if k in stems and k in self.paths for a in aux}
         out = [self.paths[x] for x in sorted(stems) if x in self.paths]
         for k in sorted(spec):
             out += self.spec_files.get(k, [])

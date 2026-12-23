@@ -10,6 +10,7 @@
 import textwrap
 
 import design_trace as DT
+import pytest
 import spec_check
 from test_func_design import _files
 from test_render import make
@@ -230,3 +231,16 @@ def test_機能の入力とAPIの要求の必須_行数_上限_選べる値の�
     (tmp_path / "ok").mkdir()
     root = make(tmp_path / "ok", files)
     assert {r["id"]: r["items"] for r in DT.impl_rows(_repo(root))}["FN-001"]["api_match"][0] is True
+
+
+@pytest.mark.parametrize("flags,heads", [
+    (["--gaps", "--impl", "--conflicts"], ["| 機能 | 名前 | 入力", "| 機能 | 名前 | エラーコード |"]),
+    (["--impl", "--conflicts"], ["| 機能 | 名前 | 入力", "| 機能 | 名前 | エラーコード |"]),
+    (["--gaps", "--conflicts"], ["| 区分 | 要件 |", "| 機能 | 名前 | エラーコード |"]),
+    (["--conflicts"], ["| 機能 | 名前 | エラーコード |"]),
+])
+def test_conflicts_はほかの指定と一緒に渡すと両方の表を出す(tmp_path, capsys, flags, heads):
+    root = make(tmp_path, _ready())
+    assert DT.main(["--root", str(root), *flags]) == 0
+    out = capsys.readouterr().out
+    assert [h for h in ("| 区分 | 要件 |", "| 機能 | 名前 | 入力", "| 機能 | 名前 | エラーコード |") if h in out] == heads

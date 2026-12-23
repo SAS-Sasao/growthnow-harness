@@ -411,6 +411,25 @@ documents:
         figures: []
         no_figure: "種類の定義の表。種類ごとの色と形は 1 章・2 章の図の凡例にある"
 
+  # 成果物定義書（オーナー指摘 2026-12-24）: 成果物一覧で「作成する」成果物ごとに、何をどのように書くかの表。成果物一覧と同じ流れで作る。
+  # 中身は目録から組み立てる（tools/deliverable_spec.py）。任意のキー approver（承認する人）・grain（記載の粒度。章にも書ける）は、
+  # 無ければ「未定」か、承認する人はフェーズ完了台帳の会議体になる
+  - id: DOC-X04
+    name: 成果物定義書
+    summary: "成果物一覧で作成する成果物ごとに、何をどのように書くか（章ごとの記載内容・図と表の形・元にする原本・次に渡す先・様式）を示す定義"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "各成果物に何をどのように書くかを、作り始める前に発注元と開発側でそろえるための定義書である。成果物の一覧は成果物一覧、中身の書き方はこの定義書で確かめる。"
+    readers:
+      - {who: 発注元の PM・レビューする人, why: 受け取る成果物の中身と形を確かめ、過不足を指摘する}
+      - {who: 開発側の PM と各文書の担当, why: 担当する文書の章ごとの記載内容と図・表の形を知る}
+    phase: 横断
+    map: false
+    builtin: definitions
+    review: false
+    file_name: 成果物定義書
+    stage: 共通
+    formats: [pptx]   # templates/slides/x04.yaml
+    template: 自前の様式（templates/slides/x04.yaml。目録から作る）
+
   - id: DOC-X03
     formerly: [DOC-TRACE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: RFP 対応表

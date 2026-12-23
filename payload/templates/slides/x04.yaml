@@ -1,0 +1,28 @@
+# 成果物定義書（DOC-X04）のスライドの対応表（オーナー指摘 2026-12-24「成果物一覧で作成することが決まった成果物に何をどのように記載するかを一覧表で」）
+#
+# tools/render_slides.py がこの表に従って pptx を作る。中身は目録（docs/documents.yaml）とテーラリングから tools/deliverable_spec.py が組み立てる。
+# - type: deliverable_overview は全体の一覧表、type: deliverable_parts は成果物ごとの章の定義の表（工程 → 成果物の順）
+document:
+  id: DOC-X04
+  title: 成果物定義書
+  file_name: 成果物定義書
+
+slides:
+  - type: chapter
+    title: 成果物の一覧
+    lead: 作成する成果物を工程の順に並べ、目的・読み手・主な中身・承認する人を 1 つの表で示す。
+
+  - type: deliverable_overview
+    toc: 作成する成果物の一覧
+    lead: 承認する人の列は、顧客提示の成果物を工程のフェーズの承認の会議体で示す。
+    detail: 成果物一覧
+    source_label: documents.yaml・tailoring.yaml
+
+  - type: chapter
+    title: 成果物ごとの記載の定義
+    lead: 成果物ごとに、章に何を書くか、どの図・表で書くか、何を元にするかを示す。
+
+  - type: deliverable_parts
+    toc: 成果物ごとの定義
+    detail: 成果物一覧
+    source_label: documents.yaml・tailoring.yaml

@@ -6572,6 +6572,55 @@ def r_subsystem_refs(deck, root, sec):
 
 
 RENDERERS.update({"subsystems": r_subsystems, "subsystem_card": r_subsystem_card, "subsystem_refs": r_subsystem_refs})
+
+
+# ---------------------------------------------------------------- 成果物定義書（DOC-X04。中身は tools/deliverable_spec.py）
+def _definition_inputs(root):
+    """目録（render.py は分けた版を含むテーラリング済みの目録を渡す）と、承認する人・件数の元。読んだ原本は指紋に残る。"""
+    import deliverable_spec as DS_
+    import render_forms
+    import tailor
+    cat = (FRONT.get(DS_.DOC_ID) or {}).get("catalog") or render_forms.load_catalog(root)[0]
+    for rel in ("docs/documents.yaml", "docs/templates/templates.yaml", tailor.FILE, "project.yaml"):
+        if source_exists(root, rel):
+            load_yaml(root, rel)
+    plan = load_yaml(root, "docs/01-requirements/04-plan/plan.yaml") or {}
+    phases = load_yaml(root, "docs/00-project/phases.yaml") or {}
+    approvers = DS_.phase_approvers(plan, phases)
+    return DS_, cat, {k: PEOPLE.humanize(v) if SH_RE.search(v) else v for k, v in approvers.items()}
+
+
+def r_deliverable_overview(deck, root, sec):
+    DS_, cat, approvers = _definition_inputs(root)
+    n = DS_.counts(root, cat)
+    note = f"作成する成果物は {n['targets']} 件である。作成しない・ほかで代える {n['excluded']} 件は載せない（理由は成果物一覧）。"
+    if n["unconfirmed"]:
+        note += f"このうち {n['unconfirmed']} 件は作成の要否が初期値のままで、人の確定が要る。"
+    made = paged_table(deck, str(sec.get("title") or "作成する成果物の一覧"), DS_.OVERVIEW_COLS, DS_.overview_rows(cat, approvers),
+                       DS_.OVERVIEW_WIDTHS, ["l"] * len(DS_.OVERVIEW_COLS), detail=sec.get("detail"), pt=MIN_PT, top_note=note)
+    for s in made:   # 成果物一覧との突き合わせ（spec_check の N3）が読む目印
+        for shp in s.shapes:
+            if shp.name == "表":
+                shp.name = DS_.OVERVIEW_TABLE
+
+
+def r_deliverable_parts(deck, root, sec):
+    DS_, cat, _ = _definition_inputs(root)
+    src = DS_.Source()
+    stage = None
+    for d in DS_.targets(cat):
+        name = f"{d.get('name')}（{d.get('id')}）"
+        now = DS_.stage_name(d, cat)
+        if now != stage:
+            stage = now
+            deck.section(f"{stage}の成果物")
+        deck.sub(name)
+        paged_table(deck, f"{name}の記載の定義", DS_.PART_COLS, DS_.part_rows(src, cat, d), DS_.PART_WIDTHS, ["l"] * len(DS_.PART_COLS),
+                    pt=MIN_PT, top_note=DS_.header_text(d, cat), detail=sec.get("detail"))
+
+
+RENDERERS.update({"deliverable_overview": r_deliverable_overview, "deliverable_parts": r_deliverable_parts})
+TYPE_LABEL.update({"deliverable_overview": "成果物の一覧", "deliverable_parts": "成果物ごとの定義"})
 TYPE_LABEL.update({"subsystems": "サブシステムの構成", "subsystem_card": "サブシステムの範囲", "subsystem_refs": "共通の部分の参照"})
 
 # ---------------------------------------------------------------- 人が読む成果物の置き場（オーナーの指示 2026-12-19）
@@ -6636,6 +6685,9 @@ def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLA
         files.append(pathlib.Path(__file__).resolve().parent / "subsystems.py")
     if any(isinstance(sl, dict) and sl.get("type") == "manage" for sl in m.get("slides") or []):
         files.append(pathlib.Path(__file__).resolve().parent / "pj_manage.py")   # PJ の運営の枚（PJ 計画書だけ。運営の文が変われば作り直す）
+    if any(isinstance(sl, dict) and str(sl.get("type")).startswith("deliverable_") for sl in m.get("slides") or []):
+        here = pathlib.Path(__file__).resolve().parent   # 成果物定義書の中身と、表の列の元（生成器の表の見出し・雛形集の空の原本）
+        files += [here / n for n in ("deliverable_spec.py", "design_books.py", "data_model.py", "pj_manage.py", "plan_docs.py", "diagrams.py")]
     if any(isinstance(sl, dict) and sl.get("type") == "environments" for sl in m.get("slides") or []):
         files.append(pathlib.Path(__file__).resolve().parent / "infra_docs.py")   # 環境の全体像の枚（インフラ方針書・インフラ設計書だけ）
     me = pathlib.Path(__file__).resolve()

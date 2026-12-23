@@ -2586,6 +2586,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         if d.get("builtin") == "review":
             review_doc = d
             continue
+        if d.get("builtin") == "definitions":   # 成果物定義書: 元は目録とテーラリング（中身は tools/deliverable_spec.py）
+            rels = [r for r in ("docs/documents.yaml", "docs/templates/templates.yaml", tailor.FILE) if (root / r).exists()]
+            rels_of[d["id"]] = rels
         if not rels or d.get("status") == "廃止" or tailor.excluded(d):   # テーラリングで作らない文書は作らない（一覧には行と理由が残る）
             continue
         if tailor.only(d):   # 作る節だけの章にする。スライドは同じ節の枚だけ（tools/tailor.py の slide_variant）

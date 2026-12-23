@@ -28,8 +28,9 @@ PAD = 6.0                      # 列の左右の余白
 DATA_GAP = 22.0                # 機能とデータの間
 STACK_GAP = 16.0               # 画面・機能を縦に並べる間
 ROW_GAP = 26.0                 # 行の間（線の通り道）
-LEG_W = 112.0                  # 右の凡例
-TITLE_H, HEAD_H = 32.0, 34.0   # 上の見出し（業務・部署・範囲）と列の見出し
+LEG_W = 100.0                  # 右の凡例
+TITLE_H, HEAD_H = 32.0, 34.0
+TITLE_PARTS = (0.24, 0.3, 0.46)   # 上の見出しの 3 つの幅の割合   # 上の見出し（業務・部署・範囲）と列の見出し
 MAX_W = 888.0                  # 図の幅の上限（pt。スライドの本文の幅）
 NAMES_MAX = 3                  # 箱に並べる名前の数（残りは「ほか N」。全部は表）
 OTHER = {"user_ext": ("@other_ext", "その他の社外"), "user": ("@other_in", "その他の社内")}
@@ -535,7 +536,7 @@ def _anchor(n: dict, shapes: dict, out: bool) -> str:
     return key
 
 
-def paginate(heights: list[float], max_h: float) -> list[list[int]]:
+def paginate(heights: list[float], max_h: float, gap: float = ROW_GAP) -> list[list[int]]:
     """段の高さの並びを max_h に入る頁に分ける。返す: 頁ごとの段の番号。"""
     pages: list[list[int]] = [[]]
     used = 0.0
@@ -544,7 +545,7 @@ def paginate(heights: list[float], max_h: float) -> list[list[int]]:
             pages.append([])
             used = 0.0
         pages[-1].append(i)
-        used += h + ROW_GAP
+        used += h + gap
     return [p for p in pages if p]
 
 
@@ -561,25 +562,29 @@ def _heads(m: dict, keys: list[str], lx: dict, lw: dict) -> list[tuple]:
     return out
 
 
+def _title_h(title: list, right: float) -> float:
+    return 22.0 if all(len(_wrap(v, right * r - 40)) == 1 for (_, v), r in zip(title, TITLE_PARTS)) else TITLE_H
+
+
 def _head_h(heads: list) -> float:
     return max([HEAD_H] + [(len(_wrap(role, w - 6)) + (len(_wrap(sub, w - 6)) if sub else 0)) * LH + 8 for _, w, role, sub in heads])
 
 
 def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, bottom: float, p: int, n: int) -> dict:
-    head_h = _head_h(heads)
-    dy = head_h - HEAD_H
+    head_h, title_h = _head_h(heads), _title_h(m["title"], right)
+    dy = head_h - HEAD_H + title_h - TITLE_H
     if dy:
         for s in shapes.values():
             s["y"] += dy
         bottom += dy
-    _route(shapes, lines, 0.0, right, TITLE_H + head_h + 2, bottom)
+    _route(shapes, lines, 0.0, right, title_h + head_h + 2, bottom)
     labels = _labels(shapes, lines)
     kinds = {s["shape"] for s in shapes.values()} | {("flow" if x["kind"] == "work" else x["kind"]) for x in lines}
     if any(x["mail"] for x in lines):
         kinds.add("mail")
     legend = [(k, t) for k, t in LEGEND if k in kinds]
-    h = max(bottom, TITLE_H + 4 + 18 * len(legend) + 30)
-    return {"w": right + LEG_W, "h": h, "right": right, "title": m["title"], "heads": heads, "head_h": head_h,
+    h = max(bottom, title_h + 4 + 18 * len(legend) + 30)
+    return {"w": right + LEG_W, "h": h, "right": right, "title": m["title"], "heads": heads, "head_h": head_h, "title_h": title_h,
             "shapes": list(shapes.values()), "lines": lines, "labels": labels, "legend": legend, "page": p + 1, "pages": n}
 
 
@@ -588,7 +593,8 @@ def _line(a, b, fs, ts, kind, when="", mail=False) -> dict:
 
 
 # 全体の図の幅（システムの列は画面 → 機能 → データを横に並べて 1 業務 1 段にする）
-O_BAND, O_HUMAN, O_SCREEN, O_FUNC, O_DATA, O_EXT, O_GAP, O_PAD = 84.0, 86.0, 84.0, 96.0, 70.0, 86.0, 14.0, 4.0
+O_BAND, O_HUMAN, O_SCREEN, O_FUNC, O_DATA, O_EXT, O_GAP, O_PAD = 70.0, 94.0, 88.0, 116.0, 76.0, 80.0, 12.0, 4.0
+O_ROW_GAP = 14.0
 
 
 def _o_width(m: dict, keys: list[str]) -> float:
@@ -643,7 +649,7 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
         if sysn["screen"]:
             shapes[f"{bp}-screen"] = _box(f"{bp}-screen", "screen", x0, O_SCREEN, _short(sysn["screen"], 2), extra=9)
         if sysn["func"]:
-            shapes[f"{bp}-func"] = _box(f"{bp}-func", "func", x0 + O_SCREEN + O_GAP, O_FUNC, _short(sysn["func"], 3), extra=3)
+            shapes[f"{bp}-func"] = _box(f"{bp}-func", "func", x0 + O_SCREEN + O_GAP, O_FUNC, _short(sysn["func"], 2), extra=3)
         if sysn["data"]:
             shapes[f"{bp}-data"] = _box(f"{bp}-data", "data", x0 + O_SCREEN + O_FUNC + 2 * O_GAP, O_DATA, _short(sysn["data"], 2), extra=12)
     for a, b in ((f"{bp}-screen", f"{bp}-func"), (f"{bp}-func", f"{bp}-data")):
@@ -655,7 +661,7 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
         ln = m["lanes"][n["lane"]]
         text = n["texts"][0] + (f" ほか {len(n['texts']) - 1}" if len(n["texts"]) > 1 else "")
         if n.get("notes"):
-            text = f"{_short(n['notes'], 2)}: {text}"
+            text = f"{_short(n['notes'], 1)}: {text}"
         w = O_EXT if ln["type"] == "external" else O_HUMAN
         uses = n["screen"] or n["func"]
         shape = "ext" if ln["type"] == "external" else ("syswork" if uses else "work")
@@ -691,8 +697,8 @@ def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
         x += lw[k]
     right = x
     built = [_o_band(m, lx, lw, bp, name) for bp, name in m["bands"]]
-    top = TITLE_H + HEAD_H + 40   # 開始の印と、段をまたぐ記号を置く所
-    pages = [list(range(len(built)))] if max_h is None else paginate([h for _, _, h in built], max_h - top - 36)
+    top = TITLE_H + HEAD_H + 34   # 開始の印と、段をまたぐ記号を置く所
+    pages = [list(range(len(built)))] if max_h is None else paginate([h for _, _, h in built], max_h - top - 26, O_ROW_GAP)
     bps = [b for b, _ in m["bands"]]
     page_of = {bps[i]: p for p, pg in enumerate(pages) for i in pg}
     cross = [(a, b) for a, b, _ in m["edges"] if page_of[a] != page_of[b]]
@@ -708,8 +714,8 @@ def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
             for k, s in sh.items():
                 shapes[k] = {**s, "y": s["y"] + y}
             lines += [dict(x) for x in ln]
-            y += h + ROW_GAP
-        bottom = y - ROW_GAP + 34
+            y += h + O_ROW_GAP
+        bottom = y - O_ROW_GAP + (28 if any(page_of[a] == p and page_of[b] != p for a, b, _ in m["edges"]) else 10)
 
         def conn(cid, bx, cy, letter):
             shapes[cid] = {"id": cid, "shape": "conn", "x": bx["x"] + bx["w"] / 2 - 8, "y": cy, "w": 16.0, "h": 16.0, "lines": [letter]}
@@ -997,21 +1003,22 @@ def svg(page: dict, f) -> None:
     w, right = page["w"], page["right"]
     # 見出し（業務・部署・範囲）
     x = 0.0
-    tw = [right * r for r in (0.24, 0.3, 0.46)]
+    tw = [right * r for r in TITLE_PARTS]
+    th = page["title_h"]
     for (label, val), cw in zip(page["title"], tw):
-        f.add(DG.rect(x, 0, 36, TITLE_H - 4, fill=DG.SYSF, stroke=DG.T, sw=1, rx=0))
-        f.add(DG.rect(x + 36, 0, cw - 36, TITLE_H - 4, fill=DG.BG, stroke=DG.T, sw=1, rx=0))
-        _svg_text(f, x + 18, TITLE_H / 2 + 1, [label], weight=700)
+        f.add(DG.rect(x, 0, 36, th - 4, fill=DG.SYSF, stroke=DG.T, sw=1, rx=0))
+        f.add(DG.rect(x + 36, 0, cw - 36, th - 4, fill=DG.BG, stroke=DG.T, sw=1, rx=0))
+        _svg_text(f, x + 18, th / 2 + 1, [label], weight=700)
         lines = _value(val, cw - 40)
-        _svg_text(f, x + 36 + (cw - 36) / 2, TITLE_H / 2 - len(lines) * LH / 2 + 7.5, lines)
+        _svg_text(f, x + 36 + (cw - 36) / 2, th / 2 - len(lines) * LH / 2 + 7.5, lines)
         x += cw
     bottom = page["h"]
     for hx, hw, role, org in page["heads"]:
-        f.add(DG.rect(hx, TITLE_H, hw, page["head_h"], fill=DG.BG3, stroke=DG.T, sw=1, rx=0))
-        f.add(DG.rect(hx, TITLE_H + page["head_h"], hw, bottom - TITLE_H - page["head_h"], fill="none", stroke=DG.BD2, sw=1, rx=0))
+        f.add(DG.rect(hx, th, hw, page["head_h"], fill=DG.BG3, stroke=DG.T, sw=1, rx=0))
+        f.add(DG.rect(hx, th + page["head_h"], hw, bottom - th - page["head_h"], fill="none", stroke=DG.BD2, sw=1, rx=0))
         rl = _wrap(role, hw - 6)
         ol = _wrap(org, hw - 6) if org else []
-        yy = TITLE_H + page["head_h"] / 2 - (len(rl) + len(ol)) * LH / 2 + LH - 3.5
+        yy = th + page["head_h"] / 2 - (len(rl) + len(ol)) * LH / 2 + LH - 3.5
         _svg_text(f, hx + hw / 2, yy, rl, weight=700)
         _svg_text(f, hx + hw / 2, yy + len(rl) * LH, ol, size=9, fill=DG.M)
     for s in page["shapes"]:
@@ -1025,7 +1032,7 @@ def svg(page: dict, f) -> None:
             _mail_svg(f, lb["x"] + lb["w"], lb["y"])
     # 凡例（右）
     lx = right + 8
-    ly = TITLE_H + 4
+    ly = page["title_h"] + 4
     f.add(DG.rect(right + 4, ly - 4, LEG_W - 6, 18 * len(page["legend"]) + 26, fill=DG.BG, stroke=DG.BD2, sw=1, rx=4))
     _svg_text(f, lx + 2, ly + 10, ["凡例"], weight=700, anchor="start")
     for i, (k, t) in enumerate(page["legend"]):
@@ -1105,16 +1112,17 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
 
     right = page["right"]
     cx_ = 0.0
-    for (label, val), r in zip(page["title"], (0.24, 0.3, 0.46)):
+    th = page["title_h"]
+    for (label, val), r in zip(page["title"], TITLE_PARTS):
         cw = right * r
-        rect_(cx_, 0, 36, TITLE_H - 4, label, name=f"見出し:{label}", fill=S.AI_TINT, bold=True)
-        rect_(cx_ + 36, 0, cw - 36, TITLE_H - 4, "\n".join(_value(val, cw - 40)), name=f"見出し値:{label}")
+        rect_(cx_, 0, 36, th - 4, label, name=f"見出し:{label}", fill=S.AI_TINT, bold=True)
+        rect_(cx_ + 36, 0, cw - 36, th - 4, "\n".join(_value(val, cw - 40)), name=f"見出し値:{label}")
         cx_ += cw
     for hx, hw, role, org in page["heads"]:
-        rect_(hx, TITLE_H, hw, page["head_h"], "\n".join(_wrap(role, hw - 6) + (_wrap(org, hw - 6) if org else [])), name=f"列:{role}",
+        rect_(hx, th, hw, page["head_h"], "\n".join(_wrap(role, hw - 6) + (_wrap(org, hw - 6) if org else [])), name=f"列:{role}",
               fill=S.AI_TINT, bold=True)
-        S._seg(slide, (X(hx), Y(TITLE_H + page["head_h"])), (X(hx), Y(page["h"])), color=S.RULE, name="列の境")
-    S._seg(slide, (X(right), Y(TITLE_H + page["head_h"])), (X(right), Y(page["h"])), color=S.RULE, name="列の境")
+        S._seg(slide, (X(hx), Y(th + page["head_h"])), (X(hx), Y(page["h"])), color=S.RULE, name="列の境")
+    S._seg(slide, (X(right), Y(th + page["head_h"])), (X(right), Y(page["h"])), color=S.RULE, name="列の境")
     S._seg(slide, (X(0), Y(page["h"])), (X(right), Y(page["h"])), color=S.RULE, name="列の境")
     shapes: dict[str, object] = {}
     for s in page["shapes"]:
@@ -1156,7 +1164,7 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
             S._seg(slide, (X(lb["x"] + lb["w"]), Y(lb["y"] + 2)), (X(lb["x"] + lb["w"] + 7), Y(lb["y"] + 8)), name="メールの封")
             S._seg(slide, (X(lb["x"] + lb["w"] + 7), Y(lb["y"] + 8)), (X(lb["x"] + lb["w"] + 14), Y(lb["y"] + 2)), name="メールの封")
     # 凡例（右）
-    lx, ly = right + 8, TITLE_H + 4
+    lx, ly = right + 8, th + 4
     rect_(right + 4, ly - 4, LEG_W - 6, 18 * len(page["legend"]) + 26, name="凡例の枠", line=S.RULE, fill=None)
     S.textbox(slide, X(lx), Y(ly - 2), L(LEG_W - 14), L(16), "凡例", pt=PT, bold=True, name="凡例:見出し")
     shape_of = {"work": S.MSO_SHAPE.RECTANGLE, "biz": S.MSO_SHAPE.RECTANGLE, "syswork": S.MSO_SHAPE.ROUNDED_RECTANGLE, "func": S.MSO_SHAPE.ROUNDED_RECTANGLE,
@@ -1237,16 +1245,17 @@ class Drawing:
             self.line((x0 + p[0], y0 + p[1]), (x0 + q[0], y0 + q[1]), **kw)
 
         x = 0.0
-        for (label, val), r in zip(page["title"], (0.24, 0.3, 0.46)):
+        th = page["title_h"]
+        for (label, val), r in zip(page["title"], TITLE_PARTS):
             cw = right * r
-            R(x, 0, 36, TITLE_H - 4, text=[label], fill=self.tint, line=self.ai, bold=True)
-            R(x + 36, 0, cw - 36, TITLE_H - 4, text=_value(val, cw - 40), line=self.ai)
+            R(x, 0, 36, th - 4, text=[label], fill=self.tint, line=self.ai, bold=True)
+            R(x + 36, 0, cw - 36, th - 4, text=_value(val, cw - 40), line=self.ai)
             x += cw
         for hx, hw, role, org in page["heads"]:
-            R(hx, TITLE_H, hw, page["head_h"], text=_wrap(role, hw - 6) + (_wrap(org, hw - 6) if org else []), fill=self.tint, line=self.ai,
+            R(hx, th, hw, page["head_h"], text=_wrap(role, hw - 6) + (_wrap(org, hw - 6) if org else []), fill=self.tint, line=self.ai,
               bold=True)
-            Ln((hx, TITLE_H + page["head_h"]), (hx, page["h"]), color=self.rule)
-        Ln((right, TITLE_H + page["head_h"]), (right, page["h"]), color=self.rule)
+            Ln((hx, th + page["head_h"]), (hx, page["h"]), color=self.rule)
+        Ln((right, th + page["head_h"]), (right, page["h"]), color=self.rule)
         Ln((0, page["h"]), (right, page["h"]), color=self.rule)
         for s in page["shapes"]:
             sid, k, sx, sy, w, h = s["id"], s["shape"], s["x"], s["y"], s["w"], s["h"]
@@ -1278,7 +1287,7 @@ class Drawing:
                 R(mx, my, 14, 10, line=self.ink)
                 Ln((mx, my), (mx + 7, my + 6))
                 Ln((mx + 7, my + 6), (mx + 14, my))
-        lx, ly = right + 8, TITLE_H + 4
+        lx, ly = right + 8, th + 4
         R(right + 4, ly - 4, LEG_W - 6, 18 * len(page["legend"]) + 26, fill=None, line=self.rule)
         R(lx, ly - 2, LEG_W - 14, 16, text=["凡例"], fill=None, bold=True, align="l")
         for i, (k, t) in enumerate(page["legend"]):

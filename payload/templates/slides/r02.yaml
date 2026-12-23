@@ -46,7 +46,7 @@ slides:
   # システム化業務フロー（全体。目録の 1.1 章と同じ中身。tools/system_flow.py）。手順の粒度の図は業務ごとの基本設計書（DOC-D03）
   - type: system_flow
     label: システム化業務フロー
-    lead: 業務の全体を、誰がどのシステムで何をするかで示す。1 段が 1 業務で、作業の流れは実線、情報の流れは点線である。手順の粒度の図は業務ごとの基本設計書に置く。
+    lead: 1 段が 1 業務。実線は作業の流れ、点線は情報の流れである。
     source: docs/01-requirements/02-business/business-requirements.yaml
     with:
       - docs/01-requirements/02-business/stakeholders.yaml

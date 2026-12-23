@@ -455,7 +455,7 @@ functions_excluded:                  # 要らないとした項目。理由と�
 5. 同じ項目は二重に提案しない（問合せ一覧と候補の `from_check` に項目があれば飛ばす）。点検表に無い案件特有の抜けは、担当がふだんどおり問合せの候補に書く
 
 ```yaml
-# shared/candidates/common-check.yaml（propose が書く。形は inquiries.yaml の items と同じ）
+# common-check.yaml（置き場所は shared/candidates/。propose が書く。形は inquiries.yaml の items と同じ）
 items:
   - id: C-CC-02
     kind: 提案                       # 問合せの種類（docs/lists.yaml の inquiry_kind）

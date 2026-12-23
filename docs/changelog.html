@@ -186,6 +186,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
+<li><a href="#s-0-7-3-の詳細">0.7.3 の詳細</a></li>
 <li><a href="#s-0-7-2-の詳細">0.7.2 の詳細</a></li>
 <li><a href="#s-0-7-1-の詳細">0.7.1 の詳細</a></li>
 <li><a href="#s-0-7-0-の詳細">0.7.0 の詳細</a></li>
@@ -229,6 +230,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.3</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">小さな不具合の直し。守りが道具の出力先の指定と <code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code> を見る。<code class="nw">visual_check</code> の既定の描き手を LibreOffice にする。D23 の誤検知・<code class="nw">design_trace.py --conflicts</code>・<code class="nw">inquiries.py link</code> の字下げを直す（下の「0.7.3 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.2</td>
 <td data-label="日付">2026-12-23</td>
@@ -418,6 +425,49 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-3-の詳細">0.7.3 の詳細</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>直したこと</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>守り（<code class="nw">guard_bash.py</code>。backlog 161）</td>
+<td><div class="cw xl"><code class="nw">tools/</code> の道具に書き先を指定する形（<code class="nw">--out</code>・<code class="nw">--records</code>、<code class="nw">convert_xls.py</code>・<code class="nw">wbs_sheet.py</code>・<code class="nw">review_sheet.py new</code> の位置の引数）の指した先も、書き込み先として見る。撮った画像の置き場 <code class="nw">.claude/state/visual/</code> は除く</div></td>
+</tr>
+<tr>
+<td>守り（backlog 162）</td>
+<td><div class="cw xl"><code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code>・<code class="nw">git checkout HEAD &lt;ファイル&gt;</code>・<code class="nw">-p</code>・<code class="nw">--pathspec-from-file</code> を止める。追跡しているかファイルがある名前、読めない名前、読めない場所（<code class="nw">cd "$X"</code>）は、止める側に倒して理由と <code class="nw">git switch</code> を出す。枝の切り替えは通す</div></td>
+</tr>
+<tr>
+<td><code class="nw">visual_check.py</code>（backlog 163）</td>
+<td><div class="cw xl"><code class="nw">--engine</code> の既定を <code class="nw">libreoffice</code> にした。本物の Office は <code class="nw">--engine office</code> か <code class="nw">auto</code> を指定したときだけ使う</div></td>
+</tr>
+<tr>
+<td><code class="nw">data_std.py</code> の D23</td>
+<td><div class="cw xl">状態の値を、値の全体で比べる。「出荷確定」の中の「確定」、「未確定」、ほかの長い状態の値の一部は数えない</div></td>
+</tr>
+<tr>
+<td><code class="nw">design_trace.py</code></td>
+<td><div class="cw xl"><code class="nw">--conflicts</code> を <code class="nw">--gaps</code>・<code class="nw">--impl</code> と一緒に渡すと、その指定の表の後に食い違いの表も出す</div></td>
+</tr>
+<tr>
+<td><code class="nw">inquiries.py link</code></td>
+<td><div class="cw xl">次の行からの並びに足すとき、今ある並びの字下げにそろえる。深く足すと前の値につながって 1 つの文字列になっていた</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>塞げていないもの（161）。</p>
+<ul>
+<li>道具がファイルの中で指す書き先は、コマンドの文字列に出ないので守りでは見えない。<code class="nw">doc_import.py --apply --plan</code> は、<code class="nw">plan.json</code> が指すファイルへ書き戻す（コードを読んで確かめた。動かしてはいない）。<code class="nw">intake.py --apply --plan</code> は、<code class="nw">plan.json</code> が指すファイルを <code class="nw">done/</code> へ移す</li>
+<li><code class="nw">--root</code> で別の場所を指す形は見ない（道具が書くのは、その下の決まった名前のファイル）</li>
+</ul>
+<p>D23 の語の境目は、前後が漢字・片仮名・英数かで決める。「一括確定」のように状態を指す複合語は、数えない側になる。</p>
 <h2 id="s-0-7-2-の詳細">0.7.2 の詳細</h2>
 <p>成果物のディレクトリの組み替え（backlog 123・113-2・111・121）の 1 本目である。案件の成果物の置き場所はまだ変えていない。</p>
 <ul>

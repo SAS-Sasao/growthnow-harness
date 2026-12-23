@@ -480,17 +480,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">161</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">guard_bash</code> はコマンドの文字列で見るので、<code class="nw">tools/</code> の道具を通した書き込みは見ない（守りの穴）</div></td>
-<td data-label="状態"><div class="cw">未着手（下の「161〜170」の節）</div></td>
+<td data-label="状態"><div class="cw">出力先の指定は済み（0.7.3）。<code class="nw">plan.json</code> の中で指す書き先は残り（下の「161〜170」の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">162</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">--</code> を付けない <code class="nw">git checkout &lt;ファイル&gt;</code> が、作業中の変更を捨てる操作の守りを通る</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済み（0.7.3）</div></td>
 </tr>
 <tr>
 <td data-label="番号">163</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">visual_check</code> の既定の描き手を LibreOffice にする（今は手元に Office があれば本物の Office）</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済み（0.7.3）</div></td>
 </tr>
 <tr>
 <td data-label="番号">164</td>
@@ -947,18 +947,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="番号">161</td>
-<td data-label="確かめたこと"><div class="cw xl">人がいない間の印を付けて、<code class="nw">tools/</code> の道具に守るファイルを出力先として渡す形の文字列を <code class="nw">guard_bash.py</code> に入れると、止まらない（2026-12-23）</div></td>
-<td data-label="未確認・案"><div class="cw">どの道具の引数で守るファイルに実際に書けるかは洗い出していない。最後の守りは main の枝の保護</div></td>
+<td data-label="確かめたこと"><div class="cw xl">出力先を引数で指す形は 0.7.3 で止めた。<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code> の <code class="nw">--apply --plan</code> は、<code class="nw">plan.json</code> の中で指すファイルへ書くか移すので、コマンドの文字列では見えない</div></td>
+<td data-label="未確認・案"><div class="cw">道具の側で書き先を原本の場所に限れば塞げる（案）。最後の守りは main の枝の保護</div></td>
 </tr>
 <tr>
 <td data-label="番号">162</td>
 <td data-label="確かめたこと"><div class="cw xl"><code class="nw">git checkout README.md</code> と <code class="nw">git checkout HEAD README.md</code> の文字列は守りを通る。<code class="nw">git checkout -- README.md</code> は止まる。守りが見ているのは <code class="nw">-f</code>・<code class="nw">--</code> の後ろ・<code class="nw">.</code> などの指定</div></td>
-<td data-label="未確認・案"><div class="cw">ブランチ名とファイル名を文字列だけで分けられないので、作業の木を見る必要がある（案）</div></td>
+<td data-label="未確認・案"><div class="cw">済み（0.7.3）。追跡しているかファイルがある名前は止め、読めない形も止める側に倒す</div></td>
 </tr>
 <tr>
 <td data-label="番号">163</td>
 <td data-label="確かめたこと"><div class="cw xl">担当が <code class="nw">--engine</code> を付け忘れ、本物の Excel が動いた（2026-12-23）。「本物の Office をオーナーの指定なしに使わない」の決まりと既定が食い違う</div></td>
-<td data-label="未確認・案"><div class="cw">—</div></td>
+<td data-label="未確認・案"><div class="cw">済み（0.7.3）。既定を <code class="nw">libreoffice</code> にした</div></td>
 </tr>
 <tr>
 <td data-label="番号">164</td>
@@ -1063,13 +1063,13 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">—</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">design_trace.py --conflicts</code> を <code class="nw">--gaps --impl</code> と一緒に渡すと、食い違いの表だけを出して終わる（562 行目）</div></td>
 <td data-label="出どころ">試しの同期（0.4.3）</td>
-<td data-label="状態">未着手</td>
+<td data-label="状態">済み（0.7.3）</td>
 </tr>
 <tr>
 <td data-label="番号">—</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">inquiries.py link</code> が足す行の字下げが違う（設計チームの改訂で見つかり、手で 5 行直した）</div></td>
 <td data-label="出どころ">設計チームの改訂</td>
-<td data-label="状態">未着手</td>
+<td data-label="状態">済み（0.7.3）</td>
 </tr>
 <tr>
 <td data-label="番号">—</td>

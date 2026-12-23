@@ -717,6 +717,28 @@ def _transitions(e: dict) -> list[dict]:
     return [t for t in (st.get("transitions") or []) if isinstance(t, dict)] if isinstance(st, dict) else []
 
 
+# 状態の値は、文の中で別の語の一部にも出る（「出荷確定」の「確定」）。前後が漢字・片仮名・英数なら数えない。
+_WORD_CH = re.compile(r"[一-龥々〆ヵヶァ-ヴーA-Za-z0-9Ａ-Ｚａ-ｚ０-９]")
+STATE_HEADS = ("全部", "全件")                                              # 状態の値のすぐ前にあっても、その状態を指す語
+STATE_TAILS = ("状態", "中", "済", "後", "前", "時", "分", "以", "又", "及")   # すぐ後ろにあっても指す語
+
+
+def state_in(state: str, text: str, states, own: tuple = ()) -> bool:
+    """文が状態の値 state を指すか。ほかの長い状態の値（引き当て確定）や複合語（出荷確定・未確定）の一部は数えない。
+    own はそのエンティティの呼び名で、前後に付いていても指す（「受注確定」）。"""
+    if not state:
+        return False
+    for longer in sorted((x for x in states if x != state and state in x), key=len, reverse=True):
+        text = text.replace(longer, "　")
+    for m in re.finditer(re.escape(state), text):
+        head, tail = text[:m.start()], text[m.end():]
+        before = not _WORD_CH.match(head[-1:]) or head.endswith(STATE_HEADS + own)
+        after = not _WORD_CH.match(tail[:1]) or tail.startswith(STATE_TAILS + own)
+        if before and after:
+            return True
+    return False
+
+
 def _check_states(repo, out, ents: dict) -> None:
     stuck: set[tuple[str, str]] = set()   # 行き止まりと言った状態（送り直しの点検で重ねて言わない）
     for eid, e in ents.items():
@@ -743,6 +765,7 @@ def _check_states(repo, out, ents: dict) -> None:
                                        "人の遷移（誰が・いつ・理由）を足すか、足さない理由を states.no_manual_end に書く")
     _check_resend(out, ents, stuck)
     # 決定表の then と遷移
+    every = {_s(t.get(k)) for e in ents.values() for t in _transitions(e) for k in ("from", "to")}   # 全エンティティの状態の値
     words: dict[tuple, list[str]] = {}     # (エンティティ, 状態, 移る前, 理由の値) → [決定表 規則]
     wpath: dict[tuple, str] = {}
     for rid, r in (getattr(repo, "rules", None) or {}).items():
@@ -756,11 +779,12 @@ def _check_states(repo, out, ents: dict) -> None:
                 if not ts:
                     continue
                 states = list(dict.fromkeys([_s(t.get("from")) for t in ts] + [_s(t.get("to")) for t in ts]))
-                for key in _reason_gaps(when, then, eid, e, ts, states):
+                own = tuple(n for n in {base_name(e.get("name")), _s(e.get("name"))} if n)
+                for key in _reason_gaps(when, then, eid, e, ts, states, every, own):
                     words.setdefault(key, []).append(f"{rid} {_s(rule.get('id'))}")
                     wpath.setdefault(key, where)
                 if _s(e.get("name")) and base_name(e.get("name")) in when + then:
-                    _rule_pairs(out, where, f"{rid} {_s(rule.get('id'))}", when, then, eid, e, ts, states)
+                    _rule_pairs(out, where, f"{rid} {_s(rule.get('id'))}", when, then, eid, e, ts, states, every, own)
     for (eid, target, src, v), rules in words.items():
         e = ents[eid]
         nm = next((_s(a.get("name")) for a in attrs(e) if _s(a.get("name")) == target + "理由"), target + "理由")
@@ -817,15 +841,15 @@ def _check_resend(out, ents: dict, stuck: set) -> None:
                                                    "足さない理由を states.no_manual_end に書く")
 
 
-def _reason_gaps(when, then, eid, e, ts, states) -> list[tuple]:
+def _reason_gaps(when, then, eid, e, ts, states, every, own) -> list[tuple]:
     """「{状態}理由」の属性の値が then に出たら、その状態へ入る遷移の when に同じ語があるか。返す: [(エンティティ, 状態, 移る前, 値)]。"""
     out = []
     for a in attrs(e):
         nm = _s(a.get("name"))
         target = nm[:-2] if nm.endswith("理由") else ""
-        if not target or target not in states or target not in then:
+        if not target or target not in states or not (nm in then or state_in(target, then, every, own)):
             continue
-        froms = [s0 for s0 in states if s0 != target and s0 in when]
+        froms = [s0 for s0 in states if s0 != target and state_in(s0, when, every, own)]
         into = [t for t in ts if _s(t.get("to")) == target and (not froms or _s(t.get("from")) in froms)]
         for v in _enum_values(a):
             if v and v in then and into and not any(v in _s(t.get("when")) for t in into):
@@ -833,13 +857,13 @@ def _reason_gaps(when, then, eid, e, ts, states) -> list[tuple]:
     return out
 
 
-def _rule_pairs(out, where, label, when, then, eid, e, ts, states) -> None:
+def _rule_pairs(out, where, label, when, then, eid, e, ts, states, every, own) -> None:
     """今の状態（when）→ 移る先（then）の遷移があるか。決定表がそのエンティティの名前を出すときだけ・否定の then は見ない。"""
     if NEG_RE.search(then):
         return
     pairs = {(_s(t.get("from")), _s(t.get("to"))) for t in ts}
-    froms = [s0 for s0 in states if s0 in when and not any(s0 != x and s0 in x and x in when for x in states)]
-    tos = [s1 for s1 in states if s1 in then]
+    froms = [s0 for s0 in states if state_in(s0, when, every, own)]
+    tos = [s1 for s1 in states if state_in(s1, then, every, own)]
     for s0 in froms:
         for s1 in tos:
             if s0 != s1 and (s0, s1) not in pairs:

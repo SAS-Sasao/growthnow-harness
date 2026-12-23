@@ -6,6 +6,7 @@ R2-02 番号の採り方（シーケンス・採番の表）が DDL に無い / 
 """
 import copy
 
+import pytest
 import yaml
 
 import check_levels
@@ -217,6 +218,47 @@ def test_decision_table_reason_missing_from_transition_is_d23_warning(tmp_path):
     pairs = [i for i in items if "にすると読めるが" in i["msg"]]
     assert len(pairs) == 1 and "保留 → 登録" in pairs[0]["msg"]                                              # R9 の否定は見ない
     assert all(i["level"] == "warn" for i in items if "終わりの状態でない" not in i["msg"])
+
+
+def _pairs(tmp_path, when, then):
+    rule = {"id": "RL-09", "name": "判定", "rules": [{"id": "R1", "when": when, "then": then}]}
+    ents = [TD.ORDER, _line_with_states()] + TD.GOOD[2:]
+    return [i for i in _items(tmp_path, ents=ents, rules=[rule]) if i["code"] == "D23" and "にすると読めるが" in i["msg"]]
+
+
+@pytest.mark.parametrize("when,then", [
+    ("出荷確定を受けた受注明細の数量を変えた", "受注明細を登録に戻す"),        # 出荷確定の中の「確定」は状態ではない
+    ("未確定の受注明細の数量を変えた", "受注明細を登録に戻す"),
+    ("一部出荷の受注明細を直した", "受注明細の出荷確定を待つ"),
+])
+def test_別の語の一部の状態の値は_D23_にしない(tmp_path, when, then):
+    assert _pairs(tmp_path, when, then) == []
+
+
+@pytest.mark.parametrize("when", [
+    "確定した受注明細の数量を変えた", "確定中の受注明細の数量を変えた", "状態が確定の受注明細を直した", "受注明細確定の後に直した",
+    "出荷確定の前で、確定の受注明細を直した",
+])
+def test_状態の値そのものを指す文は_D23_にする(tmp_path, when):
+    hits = _pairs(tmp_path, when, "受注明細を登録に戻す")
+    assert len(hits) == 1 and "確定 → 登録" in hits[0]["msg"], hits
+
+
+def test_理由の食い違いの今の状態も別の語の一部を数えない(tmp_path):
+    rule = {"id": "RL-09", "name": "判定", "rules": [
+        {"id": "R1", "when": "出荷確定を受けた受注明細で単価を当てられない", "then": "受注明細を保留（保留理由は単価なし）にする"}]}
+    ents = [TD.ORDER, _line_with_states()] + TD.GOOD[2:]
+    words = [i for i in _items(tmp_path, ents=ents, rules=[rule]) if i["code"] == "D23" and "語が食い違う" in i["msg"]]
+    assert len(words) == 1 and "（登録・確定 → 保留）" in words[0]["msg"]
+
+
+def test_state_in_は長い状態の値の一部を数えない():
+    states = {"確定", "引き当て確定", "確定済"}
+    assert not DS.state_in("確定", "引き当て確定を受けた", states)
+    assert not DS.state_in("確定", "確定済の受注", states)
+    assert DS.state_in("確定", "引き当て確定の後に確定にする", states)
+    assert DS.state_in("確定", "受注確定にする", states, own=("受注",))
+    assert not DS.state_in("確定", "受注確定にする", states)
 
 
 # ---------------------------------------------------------------- 操作した人の列（R4-02）

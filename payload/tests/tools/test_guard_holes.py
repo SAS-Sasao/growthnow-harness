@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from test_lead_hooks import bash, project  # noqa: F401  同じ守りの呼び方を使う
+from test_lead_hooks import LEAD, bash, project, run  # noqa: F401  同じ守りの呼び方を使う
 
 HUMAN: dict = {}
 W = "cp a .claude/settings.json"     # 人がいない間だけ止める書き込み
@@ -180,3 +180,80 @@ def test_コメントの行があっても後ろを読む(cmd):
 @pytest.mark.parametrize("cmd", ["git status # cp a .claude/settings.json", "# cp a .claude/settings.json は打たない\ngit status", "git log --format='%h # %s'"])
 def test_コメントの中の文は実行に数えない(cmd):
     assert bash(cmd) == "allow", cmd
+
+
+# ---------------------------------------------------------------- レビューの指摘（PR #53）
+@pytest.mark.parametrize("cmd", [
+    "bash -c -- 'cp a .claude/settings.json'", "bash -c -x 'cp a .claude/settings.json'", "bash -ce 'cp a .claude/settings.json'",
+    "bash -c -o pipefail 'cp a .claude/settings.json'", "sh -ec -- 'cp a .claude/settings.json'", "dash -c 'cp a .claude/settings.json'",
+    "flock .claude/state/tmp/l --command 'cp a .claude/settings.json'",
+    "script -c'cp a .claude/settings.json' /dev/null", "su -c'cp a .claude/settings.json'", "su --comm='cp a .claude/settings.json'",
+    "su --session-command 'cp a .claude/settings.json'", "script --command 'cp a .claude/settings.json' /dev/null",
+    "script -q -O .claude/state/tmp/o -c 'cp a .claude/settings.json'",
+    "strace -O 1 cp a .claude/settings.json", "strace --trace all cp a .claude/settings.json",
+    "strace --summary cp a .claude/settings.json", "strace --string-limit 9 -f cp a .claude/settings.json",
+    "unshare --propagation slave -r -m cp a .claude/settings.json", "chroot --userspec u:g / cp a .claude/settings.json",
+    "parallel --delay 1 cp a .claude/settings.json ::: x", "parallel --tag cp a .claude/settings.json ::: x",
+    "setarch x86_64 -R cp a .claude/settings.json", "env -a name cp a .claude/settings.json", "ionice -P 1 cp a .claude/settings.json",
+    "sed --in-place s/a/b/ .claude/settings.json", "sed -Ei s/a/b/ .claude/settings.json", "sed -i -e s/a/b/ .claude/settings.json",
+    "cp docs/00-project/x/lead-policy.yaml docs/00-project/",
+])
+def test_指摘のすり抜けは人がいない間は止める(cmd):
+    assert bash(cmd) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "bash -c \"sh -c \\\"sh -c 'cp a .claude/settings.json'\\\"\"",
+    "eval \"eval \\\"eval 'cp a .claude/settings.json'\\\"\"",
+    "bash -c \"sh -c \\\"eval 'git status'\\\"\"",
+    "echo 'cp a .claude/settings.json' | bash", "bash <<< 'cp a .claude/settings.json'", "bash < x.sh", "bash -s -- a <<< x",
+    "echo x | sh -", "bash /dev/stdin <<< x", "X='cp a b'; bash -c \"$X\"", "eval \"$X\"", "xargs -I{} bash -c {}", "xargs -0 sh -c",
+    "uv run nice bash -c \"$X\"",
+])
+def test_読み切れない形は人がいない間は止める(cmd):
+    assert bash(cmd) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "bash -c -- 'git status'", "bash -c \"sh -c 'git status'\"", "bash -c 'for f in a b; do echo $f; done'",
+    "bash -c 'echo $(date)'", "bash --version", "sh --help", "script -qc 'git status' /dev/null", "strace -O 1 git status",
+    "strace --trace all git status", "setarch x86_64 -R git status", "sed -i s/a/b/ .claude/state/tmp/x",
+    "cp a .claude/state/tmp/", "mv .claude/state/tmp/a .claude/state/tmp", "find .claude/state/tmp -name x -exec mv {} .claude/state/tmp/ \\;",
+])
+def test_読み切れる形は今までどおり通る(cmd):
+    assert bash(cmd) == "allow", cmd
+
+
+def test_人のセッションは読み切れない形を今までどおり通す():
+    for cmd in ("echo git status | bash", "bash -c \"$X\"", "bash -c \"sh -c \\\"sh -c 'git status'\\\"\""):
+        assert bash(cmd, env=HUMAN) == "allow", cmd
+    assert bash("bash -c -- 'cp a db/schema.sql'", env=HUMAN) == "deny"
+    assert bash("bash -c -- 'git checkout -- README.md'", env=HUMAN) == "deny"
+
+
+@pytest.mark.parametrize("cmd", [
+    "find src -name '*.py' -exec sed -i s/a/b/ {} +", "git ls-files -z src | xargs -0 sed -i s/a/b/", "sed -i 's/a b/c d/' src/app/x.py",
+    "find src -name '*.bak' -exec mv {} .claude/state/tmp/ \\;", "ls src | xargs -I{} cp src/{} .claude/state/tmp/",
+])
+def test_担当の打ち方は式と一時置き場を書き先に数え違えない(cmd):
+    assert bash(cmd, "implementer", HUMAN) == "allow", cmd
+
+
+def test_担当は_sed_で場所の外を書けない():
+    for cmd in ("sed -i s/a/b/ specs/features/x.feature", "sed -i -e s/a/b/ src/app/x.py specs/features/x.feature",
+                "sed -n -i -f .claude/state/tmp/s.sed specs/features/x.feature"):
+        assert bash(cmd, "implementer", HUMAN) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd, words", [
+    ("find . -name '*.orig' -exec rm {} \\;", "探す場所を"),
+    ("xargs -I{} cp x {}", "パスを書いて"),
+])
+def test_読めない対象は直し方を理由に書く(cmd, words):
+    out = run("guard_bash.py", {"agent_type": "implementer", "tool_input": {"command": cmd}}, HUMAN)
+    assert words in out["hookSpecificOutput"]["permissionDecisionReason"], out
+
+
+def test_読み切れない理由を書く():
+    out = run("guard_bash.py", {"agent_type": "", "tool_input": {"command": "bash -c \"sh -c \\\"sh -c 'ls'\\\"\""}}, LEAD)
+    assert "入れ子が深く読み切れない。分けて打つ" in out["hookSpecificOutput"]["permissionDecisionReason"], out

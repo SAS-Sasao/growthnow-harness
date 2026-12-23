@@ -57,13 +57,17 @@
 |---|---|
 | `nice`・`stdbuf`・`ionice` などを前に付けた書き込みを守りが見ない（172） | 後ろのコマンドをそのまま走らせる前置きを表にした（`nice`・`ionice`・`stdbuf`・`chrt`・`taskset`・`timeout`・`flock`・`setsid`・`nohup`・`command`・`builtin`・`exec`・`time`・`sudo`・`doas`・`env`・`xargs`・`strace`・`ltrace`・`watch`・`parallel`・`busybox`・`setarch`・`linux32`・`linux64`・`chroot`・`unshare`・`prlimit`・`numactl`・`runuser`・`unbuffer`・`chronic`）。指定が場所を変える・ファイルに書く形（`env -C`・`sudo -D`・`time -o`・`strace -o`）も見る |
 | 中で走らせる形を守りが見ない | `uv run <コマンド>`・`find -exec`（`-execdir`・`-ok`・`-okdir`）・`su -c`・`runuser -c`・`script -c`・`eval`・`bash -c` の中のコマンドも見る。`uv run` の値を取る指定の一覧を広げ、`-w`（`--with` の短い形）と、まとめた短い指定（`-qw`）も止める |
+| `bash -c -- '…'` のような `-c` の後ろの指定、`flock --command`・`script -c'…'`・`su --session-command`、前置きの道具の値を取る指定（`strace -O`・`unshare --propagation`・`chroot --userspec`・`setarch` の arch の後ろ など）ですり抜ける | 指定を飛ばして中のコマンドを読む |
+| 読み切れない形を通していた | 人がいない間は止める（3 段以上の入れ子の `bash -c`・`eval`、シェルへの標準入力、変数や後から渡すコマンド）。人がいるときは今までどおり |
+| `sed -i` の式を書き先に数える。一時の置き場所をフォルダで行き先にすると場所の外と読む。`sed -Ei`・`--in-place` を見ない | 式は数えない。`.claude/state/tmp` そのものも置き場所にする。まとめた指定と長い指定も見る |
+| 対象が `{}` のままの止めは、理由から直し方が分からない | 理由に直し方を書く |
 | コメントの行が 1 行あると、後ろの行が読まれない | 引用符の外のコメントだけを除いてから分ける |
 | `doc_import.py`・`intake.py` の `--apply --plan` は、`plan.json` の中で指すファイルへ書く・移すので、守りが見ない（161） | 道具の側で、書き先は原本の YAML、移すファイルは受け口（`deliverables/_incoming/`）の中だけにした（違えば何も書かずに終わる）。人がいない間は守りも案の中を読み、範囲の外・人を待つ所・読めない案を止める |
 | 同じ道具の `--root` が案件の外を指せる | 人がいない間と、担当（`intake.py`・`doc_import.py`）は止める |
 
 人と話しているセッションの判定は、この版で止める形を増やしていない（もともと守っている所への書き込みは、書き方を変えても止まる）。
 
-見ない形は残る（[後でやること](./backlog.md)の 172〜173）。`rsync`・`install`・`ln`・`dd` の書き先、逆引用符の中、`bash x.sh`・`./x.sh`・`source` で走らせるスクリプトの中身、ファイルから対象を渡す形（`xargs -a`）は見ない。
+見ない形は残る（[後でやること](./backlog.md)の 172〜173）: 対象を後から渡す形（`xargs -a`・`git ls-files … | xargs sed -i` など）、git の alias（`git co`）、`rsync`・`install`・`ln`・`dd of=` の書き先、`1>` のように番号を付けた書き込み先、逆引用符の中、`bash x.sh`・`./x.sh`・`source`・`node` で走らせるスクリプトの中身、`find -delete`（人がいない印の上から探す形は止める）、前置きの道具の指定のうち表に無いもの。人がいるときは、3 段以上の入れ子の `bash -c`・`eval` の中と、`echo … | bash`・`bash <<<`・`bash -c "$X"` で渡すコマンドも見ない（人がいない間は止める）。
 
 あわせて、前の版の後に入っていた版を上げていない変更を、この版に含める。
 

@@ -10,7 +10,7 @@ import re
 import shlex
 import subprocess
 
-SHELLS = ("bash", "sh", "zsh")
+SHELLS = ("bash", "sh", "zsh", "dash", "ksh")
 PUSH_VALUE = ("-o", "--push-option", "--receive-pack", "--exec", "--repo")
 RUNNERS = ("uv", "uvx", "pytest", "python", "python3")
 SIGNALS = (".claude/state/lead/active", ".claude/state/lead/stop")   # 人がいない印と、止める合図
@@ -48,21 +48,30 @@ PREFIXES = {
     "sudo": ("ugCDhprtTUR", ("--user", "--group", "--close-from", "--chdir", "--host", "--prompt", "--role", "--type",
                              "--command-timeout", "--other-user", "--chroot"), 0),
     "doas": ("uaC", (), 0),
-    "env": ("uCS", ("--unset", "--chdir", "--split-string"), 0),
+    "env": ("auCS", ("--argv0", "--unset", "--chdir", "--split-string"), 0),
     "xargs": ("adEILnPs", ("--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-chars", "--process-slot-var"), 0),
-    "strace": ("abeoEpPsSuXI", ("--output",), 0),
+    "strace": ("abeEIoOpPsSuUX", ("--output", "--trace", "--trace-path", "--signal", "--status", "--abbrev", "--verbose", "--raw",
+                                    "--read", "--write", "--kvm", "--attach", "--user", "--env", "--columns", "--string-limit",
+                                    "--const-print-style", "--summary-syscall-overhead", "--summary-sort-by", "--summary-columns",
+                                    "--interruptible", "--detach-on"), 0),
     "ltrace": ("aeolnpsuwF", ("--output",), 0),
     "watch": ("nq", ("--interval", "--equexit"), 0),
-    "parallel": ("aIjnPS", ("--arg-file", "--jobs", "--max-args", "--sshlogin"), 0),
+    "parallel": ("aEIjLnNPsS", ("--arg-file", "--colsep", "--delay", "--jobs", "--joblog", "--load", "--max-args", "--max-procs",
+                                "--memfree", "--nice", "--results", "--retries", "--rpl", "--sshlogin", "--sshloginfile", "--tagstring",
+                                "--timeout", "--tmpdir", "--wd", "--workdir"), 0),
     "busybox": ("", (), 0), "linux32": ("", (), 0), "linux64": ("", (), 0),
     "setarch": ("", (), 1),                                                              # 位置の引数は arch
-    "chroot": ("", (), 1),                                                               # 位置の引数は新しい根
-    "unshare": ("RSGw", ("--root", "--wd", "--setuid", "--setgid", "--map-user", "--map-group"), 0),
+    "chroot": ("", ("--userspec", "--groups"), 1),                                       # 位置の引数は新しい根
+    "unshare": ("RSGwl", ("--root", "--wd", "--setuid", "--setgid", "--map-user", "--map-group", "--map-users", "--map-groups",
+                          "--propagation", "--setgroups", "--monotonic", "--boottime", "--load-interp"), 0),
     "prlimit": ("po", ("--pid", "--output"), 0),
     "numactl": ("CimNpPw", ("--physcpubind", "--interleave", "--membind", "--cpunodebind", "--preferred"), 0),
     "runuser": ("gGsuw", ("--group", "--supp-group", "--shell", "--user", "--whitelist-environment"), 0),
 }
-SHELL_STRING = ("su", "runuser", "script")     # -c の文字列をシェルで走らせる
+# -c の文字列をシェルで走らせる道具: 値を取る短い指定の字（-c 以外）
+SHELL_STRING = {"su": "gGsw", "runuser": "gGsuw", "script": "BEIOTmo"}
+# 値を取らない長い指定のうち、値を取る指定の省略形にも見えるもの
+FLAGS = ("--summary", "--tag")
 FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")
 KEYWORDS = ("then", "do", "else", "elif", "if", "while", "until", "coproc", "{", "!")   # 後ろにコマンドが来る語
 # 前置きの指定のうち、働く場所を変えるもの（@cd=）と、ファイルに書くもの（@out=）。印は環境の指定の並びに混ぜて返す
@@ -122,17 +131,48 @@ def segments(cmd: str) -> list[list[str]]:
     return [s for s in out if s]
 
 
-def shell_string(args: list[str]) -> str | None:
-    """su・runuser・script の -c（--command）に渡した文字列。無ければ None。"""
-    for i, a in enumerate(args):
-        if a == "--":
-            break
-        option, eq, value = a.partition("=")
-        if eq and option == "--command":
-            return value
-        if (a == "--command" or re.fullmatch(r"-[A-Za-z]*c", a)) and i + 1 < len(args):
-            return args[i + 1]
+def shell_string(name: str, args: list[str]) -> str | None:
+    """su・runuser・script の -c（--command・--session-command。省略形とくっつけた形も）に渡した文字列。無ければ None。"""
+    i = 0
+    while i < len(args) and args[i] != "--":
+        a = args[i]
+        if a.startswith("--"):
+            key, eq, value = a.partition("=")
+            if len(key) > 3 and ("--command".startswith(key) or "--session-command".startswith(key)):
+                return value if eq else next(iter(args[i + 1:]), None)
+        elif a.startswith("-"):
+            for j, c in enumerate(a[1:], 1):
+                if c == "c":
+                    return a[j + 1:] or next(iter(args[i + 1:]), None)
+                if c in SHELL_STRING[name]:             # 値は同じ語の残りか、次の語
+                    i += j == len(a) - 1
+                    break
+        i += 1
     return None
+
+
+def shell_args(words: list[str]) -> tuple[str | None, bool]:
+    """bash -c などの (渡す文, 標準入力からコマンドを読むか)。-c の後の指定（--・-x・-o pipefail）は飛ばして最初の引数を読む。
+    文が無いのに -c があれば、文は ""（どこから来るか分からない）。-c も走らせるファイルも無ければ標準入力。"""
+    rest, i, given, stdin = words[1:], 0, False, False
+    while i < len(rest):
+        a = rest[i]
+        if a in ("--", "-"):
+            i += 1
+            break
+        if a in ("--version", "--help"):
+            return None, False
+        if a.startswith("--"):
+            i += 2 if a in ("--rcfile", "--init-file") else 1
+        elif len(a) > 1 and a[0] in "-+":
+            given = given or (a[0] == "-" and "c" in a)
+            stdin = stdin or (a[0] == "-" and "s" in a)
+            i += 2 if a[-1] in "oO" else 1
+        else:
+            break
+    if given:
+        return rest[i] if i < len(rest) else "", False
+    return None, stdin or i >= len(rest) or rest[i] in ("/dev/stdin", "/proc/self/fd/0")
 
 
 def split_words(text: str) -> list[str]:
@@ -152,7 +192,7 @@ def strip_prefix(name: str, w: list[str], marks: list[str]) -> list[str]:
         key = value = None
         if a.startswith("--"):
             key, eq, value = a.partition("=")
-            full = next((o for o in long if o.startswith(key)), None)
+            full = key if key in long else None if key in FLAGS else next((o for o in long if o.startswith(key)), None)
             key = full or key
             if not eq:
                 value = w.pop(0) if full and w else None
@@ -184,18 +224,20 @@ def unwrap(words: list[str]) -> tuple[list[str], list[str]]:
             w.pop(0)
         elif name == "command" and any(re.fullmatch(r"-p*[vV]p*", a) for a in w[1:2]):
             break                                   # command -v は在りかを出すだけで走らせない
-        elif name in SHELL_STRING and (text := shell_string(w[1:])) is not None:
-            w = ["sh", "-c", text]
+        elif name in SHELL_STRING and (text := shell_string(name, w[1:])) is not None:
+            w = ["sh", "-c", "--", text]
         elif name in PREFIXES:
             w = strip_prefix(name, w[1:], env)
-            if name == "flock" and w[:1] == ["-c"]:
-                w = ["sh", "-c", *w[1:2]]
+            if name == "setarch":                   # arch の後ろにも指定が並ぶ
+                w = strip_prefix("linux64", w, env)
+            if name == "flock" and w[:1] in (["-c"], ["--command"]):
+                w = ["sh", "-c", "--", *w[1:2]]
             elif name == "parallel":
                 w = list(itertools.takewhile(lambda x: not x.startswith(":::"), w))
             if name in ("watch", "parallel") and len(w) == 1 and " " in w[0]:
-                w = ["sh", "-c", w[0]]
+                w = ["sh", "-c", "--", w[0]]
         elif name == "eval" and w[1:]:
-            w = ["sh", "-c", " ".join(w[1:])]
+            w = ["sh", "-c", "--", " ".join(w[1:])]
         else:
             break
     return env, w
@@ -207,6 +249,27 @@ def moved(env: list[str], where: pathlib.Path | None) -> pathlib.Path | None:
         if e.startswith("@cd="):
             where = move(where, e[4:])
     return where
+
+
+DEEP = "@deep"     # 入れ子が深く、中身を読んでいない印（環境の指定の並びに混ぜる）
+
+
+def unread_reason(cmd: str) -> str | None:
+    """人がいない間に止める、中身を読み切れない形。"""
+    for env, words in expand(cmd):
+        if DEEP in env:
+            return "入れ子が深く読み切れない。分けて打つ"
+        if words[0].rpartition("/")[2] not in SHELLS:
+            continue
+        text, stdin = shell_args(words)
+        if stdin:
+            return "シェルに標準入力でコマンドを渡す形は読み切れない。コマンドをそのまま打つ"
+        if text is None:
+            continue
+        heads = [w[0] for _, w in map(unwrap, segments(text)) if w]
+        if not text or any(h.startswith(("$", "`")) or "{}" in h for h in heads):
+            return "シェルに変数や後から渡す形でコマンドを渡すと読み切れない。コマンドをそのまま打つ"
+    return None
 
 
 def uv_inner(words: list[str]) -> tuple[list[str], list[str]]:
@@ -246,10 +309,11 @@ def inside(env: list[str], words: list[str], depth: int) -> list[tuple[list[str]
             more, inner = unwrap(found)
             if inner:
                 out += inside(env + more, inner, depth)
-    elif head in SHELLS and depth < 2:
-        for i, t in enumerate(words[1:-1], 1):
-            if re.fullmatch(r"-\w*c", t):
-                out += expand(words[i + 1], depth + 1, tuple(env))
+    elif head in SHELLS and (text := shell_args(words)[0]):
+        if depth < 2:
+            out += expand(text, depth + 1, tuple(env))
+        else:
+            out[0] = (env + [DEEP], words)         # ここより先は読まない（unread_reason が止める）
     return out
 
 
@@ -280,9 +344,8 @@ def path_reason(cmd: str, depth: int = 0) -> str | None:
         if any(re.match(r"PATH\+?=", e) for e in env):
             return "PATH を差し替えない"
         if words and words[0].rpartition("/")[2] in SHELLS and depth < 2:
-            for i, t in enumerate(words[1:-1], 1):
-                if re.fullmatch(r"-\w*c", t) and (reason := path_reason(words[i + 1], depth + 1)):
-                    return reason
+            if (text := shell_args(words)[0]) and (reason := path_reason(text, depth + 1)):
+                return reason
     return None
 
 

@@ -1,0 +1,41 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+placeholder: '{項目名}'   # 文言の差し込みの書き方は 1 つ
+wording:
+  back:
+  - ここに戻るの言い方を書く
+  suru: 付けない
+common_codes:   # 画面に扱いが要る、方式の共通のエラーのコード
+- ここに共通のエラーのコードを書く
+patterns:
+- id: PT-06
+  name: ここに名前を書く
+  areas:
+  - ここに区画を書く
+  slots:
+  - ここに差し込む区画を書く
+  parts:
+  - PA-01
+  use: ここに使う場面を書く
+parts:
+- id: PA-01
+  name: ここに名前を書く
+  rules:
+  - ここに決まりを書く
+  handles:
+  - ここに扱うエラーを書く
+formats:
+- name: ここに名前を書く
+  match: ここに項目の型を書く
+  format: ここに形式を書く
+messages:   # code は API のエラーのコード。words は画面の「出る場面」に含まれると当たる言葉
+- id: MSG-C01
+  kind: エラー
+  code: ここにコードを書く
+  when: ここにいつを書く
+  text: ここに本文を書く
+  words:
+  - ここに当たる言葉を書く
+decided:   # 繰り返しの候補（`uv run python tools/ui_parts.py scan`）の採否。共通にしないものは理由を書く
+- key: ここに鍵を書く
+  result: ここに結果を書く
+  reason: ここに理由を書く

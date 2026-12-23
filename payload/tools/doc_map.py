@@ -54,7 +54,7 @@ SLOT = 7.0         # 列の間の縦の線の間隔
 EDGE_M = 12.0      # 列の間の縦の線と箱の間（矢じりが入る長さ）
 HEAD_H = 22.0      # フェーズの見出しの行
 V_GAP = 10.0       # 行の間
-PAD = 6.0          # 箱の中の余白
+PAD = 6.0          # 箱の中の余白。図が 1 枚に入らないときは、モデルの pad で詰める（render_slides.doc_map_plan。backlog 167）
 FONT = 10.0        # 箱の字（pt）
 SUB = 10.0         # 2 行目（ID）の字
 LINE = 1.25        # 行の高さ（字の大きさの倍）
@@ -406,7 +406,8 @@ def _need(m: dict, i: str, w: float, tags: bool) -> tuple[float, str, list[str],
     d = m["docs"][i]
     shp = "multi" if d.get("multi") else "doc"
     x0, x1, y0, y1 = SHAPES[shp]["text"]
-    tw = w * (x1 - x0) - 2 * PAD
+    pad = m.get("pad", PAD)
+    tw = w * (x1 - x0) - 2 * pad
     lines = wrap(d["short"], tw, FONT)
     sub = [d["sub"]] if d["sub"] else []
     if d.get("input") and d["sub"]:
@@ -416,7 +417,7 @@ def _need(m: dict, i: str, w: float, tags: bool) -> tuple[float, str, list[str],
         nt = max(len(_tag(m, i, x, tw)) for x, _ in m["members"][i])
     # 札は箱の名前の下に足さず、箱の字と入れ替える（行を足すと、まとめた箱のある行が全部の列で高くなり、1 枚に入らなかった）
     th = max(len(lines) * FONT * LINE + len(sub) * SUB * LINE, nt * FONT * LINE)
-    return (th + 1.5 * PAD) / (y1 - y0), shp, lines + ["\x00" + s for s in sub], nt
+    return (th + 1.5 * pad) / (y1 - y0), shp, lines + ["\x00" + s for s in sub], nt
 
 
 def _tag(m: dict, box: str, doc_id: str, tw: float) -> list[str]:
@@ -432,7 +433,7 @@ def tag_lines(m: dict, box: str, doc_id: str, w: float) -> list[str]:
     if len(m.get("members", {}).get(box, [])) < 2:
         return []
     shp = SHAPES["multi" if m["docs"][box].get("multi") else "doc"]["text"]
-    return _tag(m, box, doc_id, w * (shp[1] - shp[0]) - 2 * PAD)
+    return _tag(m, box, doc_id, w * (shp[1] - shp[0]) - 2 * m.get("pad", PAD))
 
 
 def text_top(b: dict) -> float:
@@ -524,7 +525,7 @@ def _layout(m: dict, col_w: float, band: bool, v_gap: float, tags: bool, top_fir
         ws = [text_w(d["short"], FONT)] + ([text_w(d["sub"], SUB)] if d["sub"] else [])
         if tags and len(m.get("members", {}).get(i, [])) > 1:
             ws += [text_w(nm, FONT) for _, nm in m["members"][i]]
-        return (max(ws) * FIT + 2 * PAD) / (x1 - x0) + 1
+        return (max(ws) * FIT + 2 * m.get("pad", PAD)) / (x1 - x0) + 1
     # 見出しが 1 行に入る幅まで広げる（col_w まで。見出しの段が 2 行になると図全体が高くなる）
     cw = [min(col_w, max([MIN_COL, text_w(head_name(cols[k]), HEAD_PT) + 10] + [one_line(i) for i in ids if col[i] == k])) if k in used else NARROW_W
           for k in range(nc)]
@@ -716,7 +717,8 @@ def _layout(m: dict, col_w: float, band: bool, v_gap: float, tags: bool, top_fir
         else:
             heads.append((colx[k], cw[k], p))
     out = {"w": width, "h": height, "body_h": height, "ncol": nc, "head_h": head_h, "top": top, "heads": heads,
-           "narrow": [cols[k] for k in range(nc) if k not in used], "boxes": boxes, "edges": edges, "hidden": hidden, "band": None}
+           "narrow": [cols[k] for k in range(nc) if k not in used], "boxes": boxes, "edges": edges, "hidden": hidden, "band": None,
+           "pad": m.get("pad", PAD)}
     if band and m["cross"]:
         n = len(m["cross"])
         bw = max((width - (n - 1) * V_GAP) / n, BAND_MIN_W)

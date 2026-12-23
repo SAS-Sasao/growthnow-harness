@@ -1,4 +1,5 @@
 """文書の作り（オーナー 2026-12-20）: 改版履歴・成果物の関連の図・根拠の表し方・目次と見出し・冒頭の文。"""
+import copy
 import itertools
 import pathlib
 import subprocess
@@ -725,9 +726,61 @@ def test_下限の字でも入らない図は_1_枚のまま検査で下の帯�
     assert len(slides) == 1 and _sizes(slides[0]) == {rs.DOC_MAP_MIN_PT}
     p = tmp_path / "m.pptx"
     deck.prs.save(p)
-    kinds = {x["kind"] for x in rs.check_pptx(p, toc=False)}
+    found = rs.check_pptx(p, toc=False)
+    kinds = {x["kind"] for x in found}
     assert "図が下の帯に重なる" in kinds or "スライドの外" in kinds
     assert not any("未満の字" in k for k in kinds)
+    assert any("map_group" in x.get("hint", "") for x in found)   # 直し方（箱をまとめる）も言う
+
+
+# マイグレで増える 8 文書（今の目録では、今ある箱に含めて図の箱は増やしていない）
+MIG_EIGHT = ("DOC-R06", "DOC-R15", "DOC-R16", "DOC-P17", "DOC-D05", "DOC-D06", "DOC-T05", "DOC-T11")
+
+
+def _bundled_with_own_boxes():
+    """同梱の目録で、マイグレで増える 8 文書を今ある箱に含めず、1 文書 1 箱にしたもの（箱が 8 つ増える）。"""
+    cat, _ = render_forms.load_catalog(pathlib.Path(render.__file__).resolve().parents[1])
+    cat = copy.deepcopy(cat)
+    for d in cat["documents"]:
+        if d.get("id") in MIG_EIGHT:
+            for k in ("map", "map_with", "map_group"):
+                d.pop(k, None)
+    return cat
+
+
+def _position_slides(deck):
+    return [x["slide"] for x in deck.slides if x["title"] == "この文書の位置づけ"]
+
+
+def test_位置づけの図はマイグレの_8_文書を_1_つずつ箱にしても_余白を詰めて_1_枚に_8pt_以上で入る(deck, tmp_path):
+    """backlog 167: 下限の字でも入らないときは、字を下げずに、箱の余白を詰め、それでも入らなければ冒頭の文を減らす。
+    1 枚のまま・線は引いたまま（2 枚に分けない。オーナーの決定 2026-12-20）。"""
+    rs.REF = REFS.Refs()
+    cat = _bundled_with_own_boxes()
+    cm = doc_map.compact(doc_map.model(cat, []))
+    normal, _ = rs.doc_map_scale(cm, (rs.W - 2 * rs.MARGIN) / rs.Pt(1), rs.doc_map_room(rs.DOC_MAP_LEAD_LINES))
+    assert len(cm["order"]) >= len(doc_map.compact(doc_map.model(render_forms.load_catalog(
+        pathlib.Path(render.__file__).resolve().parents[1])[0], []))["order"]) + 6 and doc_map.FONT * normal == rs.DOC_MAP_MIN_PT
+    for did in ("DOC-R15", "DOC-D05", "DOC-P17", "DOC-D11"):   # 増えた箱・まとまりの箱の中の文書・帯の文書
+        rs.front_pages(deck, tmp_path, cat, did, [])
+    slides = _position_slides(deck)
+    assert len(slides) == 4 and all(min(_sizes(x)) >= rs.DOC_MAP_MIN_PT for x in slides)
+    assert _shapes(slides[0]) == _shapes(slides[1])   # 図はどの文書でも同じ（違うのは太い枠だけ）
+    p = tmp_path / "m.pptx"
+    deck.prs.save(p)
+    assert rs.check_pptx(p, toc=False) == []
+    for s in slides:
+        assert rs.line_crossings(s) == []
+        # 箱の余白を詰めても、字は枠の左の線から 3pt 以上離す
+        assert min(x.text_frame.margin_left for x in s.shapes if x.name.startswith("文書:")) >= rs.Pt(3)
+
+
+def test_今の目録の位置づけの図は_余白を詰めずに今までの形(deck):
+    cat, _ = render_forms.load_catalog(pathlib.Path(render.__file__).resolve().parents[1])
+    cm = doc_map.compact(doc_map.model(cat, []))
+    avail = (rs.W - 2 * rs.MARGIN) / rs.Pt(1)
+    sc, lay = rs.doc_map_plan(cm, avail)
+    assert (sc, lay) == rs.doc_map_scale(cm, avail, rs.doc_map_room(rs.DOC_MAP_LEAD_LINES)) and lay["pad"] == doc_map.PAD
 
 
 def test_横断の文書の位置づけも同じ図で_帯の箱を強調する(deck, tmp_path):

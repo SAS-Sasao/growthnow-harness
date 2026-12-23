@@ -102,6 +102,17 @@ def test_前の構成と新しい構成は_1_対_1():
     assert all(o != n for o, n in pairs)
 
 
+# 切り替え（PR-3）の前だけの確かめ。今の構成のパスは、表の legacy（前の構成）から様式の名前を除いたものと同じ
+@pytest.mark.parametrize("did", ENTRIES)
+def test_今の構成のパスは表の前の構成と同じ(did):
+    have_dp()
+    m, d, x = dp(), DOCS[did], TABLE[did]
+    old = re.sub(r"_(デジタル庁|IPA)様式$", "", x["legacy"])
+    assert [m.doc_file(d, e) for e in x["formats"]] == [f"{old}.{e}" for e in x["formats"]]
+    if d.get("each"):
+        assert m.item_file(d, "A") == f"{x['items']}/A.xlsx"
+
+
 def test_成果物一覧は直下():
     have_dp()
     d = DOCS["DOC-X01"]
@@ -194,7 +205,6 @@ def test_P15_は集計のディレクトリだけを持つ():
     assert m.doc_dir(DOCS["DOC-P15"]) == "10-PJ管理/DOC-P15_レビュー指摘表"
 
 
-@pytest.mark.xfail(strict=True, reason="backlog 113-2: PR-2 で通す")
 def test_目録のファイル名に様式の名前を含まない():
     assert [d["id"] for d in DOCS.values() if "様式" in str(d.get("file_name"))] == []
 
@@ -274,3 +284,25 @@ def test_受け口は文書のディレクトリの_取込_も読む(tmp_path):
 def test_フォルダの木は作らない文書を含まない():
     text = "\n".join(dp().tree(CATALOG, {"items": [{"doc": "DOC-D01", "create": "作成しない"}]}))
     assert "10-PJ管理" in text and "DOC-R01_業務要件定義書" in text and "DOC-D01_方式設計書" not in text
+
+
+def test_置き場所を差し替えると_設計の道具と_WBS_の道具が付いてくる(tmp_path, monkeypatch):
+    """design_books と wbs_sheet はパスを自分で組み立てない（切り替えは deliverable_paths の中だけで済む）。"""
+    have_dp()
+    import design_books as DB
+    import wbs_sheet as W
+    m = dp()
+    monkeypatch.setattr(m, "doc_dir", lambda d: f"new/{d['id']}")
+    monkeypatch.setattr(m, "item_file", lambda d, name, base=None: m.join(m.doc_dir(d) if base is None else base, f"{name}.xlsx"))
+    model = DB.Model(C.make(tmp_path), CATALOG, {"business": "main"})
+    assert model.item_file("functions", "FN-001") == "new/DOC-D21/FN-001_受注登録.xlsx"
+    base = tmp_path / "out"
+    docs = W.catalog_docs(CATALOG)
+    for it, rel in (({"doc": "DOC-D21", "target": "FN-001"}, "new/DOC-D21/FN-001.xlsx"),
+                    ({"doc": "DOC-R01"}, f"new/DOC-R01/{m.file_stem(DOCS['DOC-R01'])}.html")):
+        ref = W.deliverable_ref(it, docs)
+        assert W.files_of(ref)[0].startswith(f"{m.OUT}/new/{it['doc']}")
+        assert not W.has_file(base, ref)
+        (base / rel).parent.mkdir(parents=True, exist_ok=True)
+        (base / rel).write_text("x", encoding="utf-8")
+        assert W.has_file(base, ref), rel

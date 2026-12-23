@@ -44,12 +44,13 @@ import sys
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import deliverable_paths as DP  # noqa: E402
 import impact  # noqa: E402
 import inquiries as INQ  # noqa: E402
 from spec_check import LABEL_MAX, items_of  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-INCOMING = "deliverables/_incoming"
+INCOMING = f"{DP.OUT}/{DP.INCOMING}"
 DONE = "done"
 KINDS = {"minutes": (".md", ".txt", ".docx", ".pdf"), "inquiries": (".xlsx",)}
 PLAN_DIR = "out/intake"

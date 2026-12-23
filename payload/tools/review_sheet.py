@@ -41,38 +41,38 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
 import tailor
 
 DOC_ID = "DOC-P15"
-FOLDER = "_review"
-PREFIX = f"{DOC_ID}_レビュー指摘表_"
+PREFIX = DP.REVIEW_PREFIX
 SUMMARY_FILE = f"{DOC_ID}_レビュー指摘の集計.xlsx"
-TEMPLATE_DIR = "雛形"
-RECEIVED_DIR = "取り込んだ台帳"
-INCOMING = "deliverables/_incoming/review"
-DONE = "deliverables/_incoming/done"   # 取り込んだ後は done/{日時}/review/（doc_import・議事録・問合せの回答と同じ形）
+TEMPLATE_DIR = DP.REVIEW_TEMPLATE
+RECEIVED_DIR = DP.REVIEW_LEDGERS
+INCOMING = f"{DP.OUT}/{DP.INCOMING}/review"
+DONE = f"{DP.OUT}/{DP.INCOMING}/{DP.DONE}"   # 取り込んだ後は done/{日時}/review/（doc_import・議事録・問合せの回答と同じ形）
 PLAN_DIR = "out/intake/review"
 ANSWER_DAYS = 5   # 指摘に対応内容が無いまま、起票日（無ければレビュー日）からこの日数を過ぎたら確認の指摘（RV5）
-README = """# 客先のレビュー指摘表（DOC-P15）
+README = f"""# 客先のレビュー指摘表（DOC-P15）
 
 この下は、生成器と取込の道具（`tools/review_sheet.py`）が置くフォルダである。人はここを直さない。
 
 | 置き場所 | 中身 |
 |---|---|
-| `雛形/` | **空の雛形**（成果物ごと）。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す |
-| `取り込んだ台帳/` | 共有の場から落として取り込んだ、成果物ごとに最新の台帳（`review_sheet.py import --apply` が置く） |
+| `{TEMPLATE_DIR}/` | **空の雛形**（成果物ごと）。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す |
+| `{RECEIVED_DIR}/` | 共有の場から落として取り込んだ、成果物ごとに最新の台帳（`review_sheet.py import --apply` が置く） |
 | `DOC-P15_レビュー指摘の集計.xlsx` | 全シート集計（成果物ごと・人ごと・全指摘）。取り込むたびに作り直す（`tools/review_summary.py`。古いかは `--check`） |
 
 **実際の台帳は共有の場で回す。** ここの雛形に指摘を書いても、どこにも反映されない。
 
 取り込むとき:
 
-1. 共有の場から台帳（成果物ごとの xlsx）を落とし、`deliverables/_incoming/review/` に置く
+1. 共有の場から台帳（成果物ごとの xlsx）を落とし、`{INCOMING}/` に置く
 2. `uv run python tools/review_sheet.py check` で確認する（欠け・閉じ方・回答の遅れ・列のずれ など）
 3. `uv run python tools/review_sheet.py import` で案を見る（集計・WBS の案・対応が要る指摘）
-4. `uv run python tools/review_sheet.py import --apply` で取り込む（置いた台帳は `deliverables/_incoming/done/{日時}/review/` に移る）
+4. `uv run python tools/review_sheet.py import --apply` で取り込む（置いた台帳は `{DONE}/{{日時}}/review/` に移る）
 """
 SHEET = "指摘"
 PEOPLE_SHEET = "関係者"
@@ -202,11 +202,8 @@ def targets(catalog: dict, made: dict[str, list[str]] | None = None) -> list[dic
 
 
 def file_name(d: dict) -> str:
-    """DOC-P15_レビュー指摘表_{成果物 ID}_{成果物のファイル名}.xlsx。成果物の名前は成果物のファイルと同じ付け方（render.file_stem: 目録の
-    file_name か、name から括弧と空白を除いたもの）。"""
-    name = str(d.get("file_name") or re.sub(r"（.*?）|\(.*?\)", "", str(d.get("name") or "")))
-    name = re.sub(r'[\\/:*?"<>|\s]+', "", name) or "文書"
-    return f"{PREFIX}{d['id']}_{name}.xlsx"
+    """成果物ごとの台帳の名前（tools/deliverable_paths.py の review_name）。"""
+    return DP.review_name(d)
 
 
 def existing(folder: pathlib.Path, did: str) -> pathlib.Path | None:
@@ -837,9 +834,7 @@ class Context:
     def html(self, did: str):
         """成果物の HTML の章の番号（「3」「3-1」）と本文の文字。HTML が無ければ None（章と ID の確認をしない）。"""
         if did not in self._html:
-            base = self.root / "deliverables"
-            hs = [p for pat in (f"{did}_*.html", f"_{did}_*.html") for p in base.rglob(pat)   # _ の名前は Pages に出さない文書
-                  if not any(x.startswith("_") for x in p.relative_to(base).parts[:-1])] if base.exists() else []
+            hs = DP.find_files(self.root / DP.OUT, did, "html")
             if not hs:
                 self._html[did] = None
             else:
@@ -1284,7 +1279,7 @@ def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: boo
     import datetime as dt
     import shutil
     ctx: Context = p["_ctx"]
-    rdir = root / "deliverables" / "10-pm" / FOLDER
+    rdir = root / DP.OUT / DP.REVIEW_DIR
     recv = rdir / RECEIVED_DIR
     recv.mkdir(parents=True, exist_ok=True)
     for i in p["_infos"]:

@@ -189,6 +189,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
 <li><a href="#s-0-7-5-の詳細">0.7.5 の詳細</a></li>
+<li><a href="#s-0-7-4-の詳細">0.7.4 の詳細</a></li>
+<li><a href="#s-0-7-3-の詳細">0.7.3 の詳細</a></li>
 <li><a href="#s-0-7-2-の詳細">0.7.2 の詳細</a></li>
 <li><a href="#s-0-7-1-の詳細">0.7.1 の詳細</a></li>
 <li><a href="#s-0-7-0-の詳細">0.7.0 の詳細</a></li>
@@ -244,6 +246,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-23</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">小さな不具合の直し。守りが道具の出力先の指定と <code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code> を見る。<code class="nw">visual_check</code>・<code class="nw">render.py</code>・<code class="nw">render_slides.py</code> は、指定が無ければ本物の Office を使わない。D23 の誤検知・<code class="nw">design_trace.py --conflicts</code>・<code class="nw">inquiries.py</code> の <code class="nw">link</code> の字下げと空の原本への <code class="nw">merge</code> を直す（下の「0.7.5 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.4</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">様式の名前（IPA様式・デジタル庁様式）をファイル名から外した（6 文書。下の「0.7.4 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.3</td>
+<td data-label="日付">2026-12-23</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">成果物の置き場所（工程のフォルダ・レビュー指摘表・取り込みの置き場所）を道具 <code class="nw">tools/deliverable_paths.py</code> の 1 か所で決めるようにした。出力は変えていない（下の「0.7.3 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.2</td>
@@ -490,6 +504,24 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> を前に付けた形と、<code class="nw">xargs git checkout</code>・git の alias は通る（backlog 172・173）</li>
 </ul>
 <p>D23 の語の境目は、前後が漢字・片仮名・英数かで決める（前の「全部」「全件」「再」「仮」と、エンティティの名前は除く）。「一括確定」のように状態を指す複合語は、数えない側になる。</p>
+<h2 id="s-0-7-4-の詳細">0.7.4 の詳細</h2>
+<p>backlog 113-2 の対応である（成果物のディレクトリの組み替えの 3 本目）。</p>
+<ul>
+<li>次の 6 文書のファイル名から様式の名前を外した。どの様式かは ID の <code class="nw">-DS</code>・<code class="nw">-IPA</code> で分かる: DOC-R00-DS 要件定義書・DOC-P01-DS PJ 計画書・DOC-P02-DS WBS・DOC-P12-DS 課題管理簿・DOC-P13-DS リスク管理簿・DOC-R11-IPA 非機能要求グレード活用シート</li>
+<li>案件では、同期の後の作り直しで古い名前の生成物が消え、新しい名前で作られる。これらを指すリンクやメモは名前を直す</li>
+<li>関連の図（成果物どうしのつながり）の箱の名前からも様式の名前が消えるので、案件の PowerPoint は全部作り直しになる</li>
+<li>雛形集（<code class="nw">docs/templates/blank/</code>）のこの 6 文書のフォルダとファイルの名前も変えた</li>
+</ul>
+<h2 id="s-0-7-3-の詳細">0.7.3 の詳細</h2>
+<p>成果物のディレクトリの組み替え（backlog 123）の 2 本目である。置き場所の決め方を 1 か所に寄せただけで、案件の成果物の置き場所も中身も変えていない。</p>
+<ul>
+<li><code class="nw">tools/deliverable_paths.py</code> を足した。工程のフォルダの名前・文書のフォルダ・ファイル名・1 件 1 ファイルの置き場所・レビュー指摘表のフォルダと台帳の名前・取り込みの置き場所を持つ</li>
+<li><code class="nw">render.py</code>・<code class="nw">render_slides.py</code>・<code class="nw">design_books.py</code>（工程のフォルダの表を 3 か所に持っていた）と、<code class="nw">review_sheet.py</code>・<code class="nw">review_summary.py</code>・<code class="nw">wbs_sheet.py</code>・<code class="nw">subsystems.py</code>・<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>・<code class="nw">wbs_sync.py</code> の直書きを、この道具から作る形にした</li>
+<li>道具の中の直書きが残っていれば <code class="nw">test_no_legacy_paths.py</code> が失敗するようにした（道具の範囲。手引き・雛形・テストは切り替えの版で広げる）</li>
+<li>汎用版の E2E を短くした。基準の版では作り直さず、試しの案件にコミット済みの成果物と比べる。案件の pytest は並列に回す。workflow <code class="nw">relayout-e2e.yml</code> は、手で起動したときと PR に <code class="nw">run-e2e</code> のラベルを付けたときだけ回す</li>
+<li>直したこと: WBS の成果物の行で、成果物一覧（DOC-X01）の置き場所を工程のフォルダの下と書いていた（実際は直下）</li>
+<li>レビューの指摘で、残っていたパスの組み立て（<code class="nw">design_books.py</code>・<code class="nw">wbs_sheet.py</code>）と <code class="nw">deliverables</code> の直書き（<code class="nw">spec_check.py</code>・<code class="nw">visual_check.py</code>）もこの道具から作る。WBS の W9 は文書のファイルを <code class="nw">find_files</code> で探すので、同じ名前なら <code class="nw">deliverables/</code> の下のどのフォルダにあっても「ある」と見る</li>
+</ul>
 <h2 id="s-0-7-2-の詳細">0.7.2 の詳細</h2>
 <p>成果物のディレクトリの組み替え（backlog 123・113-2・111・121）の 1 本目である。案件の成果物の置き場所はまだ変えていない。</p>
 <ul>

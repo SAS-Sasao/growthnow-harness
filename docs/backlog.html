@@ -250,7 +250,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">113-2</td>
 <td data-label="内容"><div class="cw xl">様式の名前（IPA様式・デジタル庁様式）をファイル名から外す</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済（0.7.4。下の 113-2 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">116</td>
@@ -594,8 +594,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h3 id="s-113-2-ファイル名から様式の名前を外す">113-2 ファイル名から様式の名前を外す</h3>
 <ul>
 <li>人に見せる名前からは 0.4.0 で外した（非機能要求グレード活用シート・課題管理簿・リスク管理簿）。</li>
-<li>ファイル名（<code class="nw">…_IPA様式.xlsx</code>・<code class="nw">…_デジタル庁様式.xlsx</code>）は残っている。</li>
-<li>ファイル名を変えるには、古い名前で出た生成物を掃除する処理が要る。そのため、113 の整理と一緒にやる。</li>
+<li>0.7.4 でファイル名からも外した（6 文書。どの様式かは ID の <code class="nw">-DS</code>・<code class="nw">-IPA</code> で分かる）。古い名前の生成物は、次の作り直しで <code class="nw">render.py</code> が消す。</li>
 </ul>
 <h3 id="s-116-PJ-開始前のメタ情報をまとめるチーム">116 PJ 開始前のメタ情報をまとめるチーム</h3>
 <p>PJ を始める前に、次の 8 項目を客先と確かめてまとめるチームを作る。</p>

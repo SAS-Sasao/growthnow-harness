@@ -33,7 +33,7 @@ documents:
   DOC-R12: {dir: 20-要件定義/DOC-R12_ステークホルダー一覧, stem: DOC-R12_ステークホルダー一覧, formats: [xlsx], legacy: 20-requirements/DOC-R12_ステークホルダー一覧}
   DOC-R13: {dir: 20-要件定義/DOC-R13_会議体一覧, stem: DOC-R13_会議体一覧, formats: [xlsx], legacy: 20-requirements/DOC-R13_会議体一覧}
   DOC-R14: {dir: 20-要件定義/DOC-R14_現行資産一覧, stem: DOC-R14_現行資産一覧, formats: [xlsx, html], legacy: 20-requirements/DOC-R14_現行資産一覧}
-  DOC-R15: {dir: 20-要件定義/DOC-R15_トレーサビリティマトリックス, stem: DOC-R15_トレーサビリティマトリックス, formats: [html], legacy: 20-requirements/DOC-R15_トレーサビリティマトリックス}
+  DOC-R15: {dir: 20-要件定義/DOC-R15_トレーサビリティマトリックス, stem: DOC-R15_トレーサビリティマトリックス, formats: [xlsx, html], legacy: 20-requirements/DOC-R15_トレーサビリティマトリックス}
   DOC-R16: {dir: 20-要件定義/DOC-R16_FitGap表, stem: DOC-R16_FitGap表, formats: [html], legacy: 20-requirements/DOC-R16_FitGap表}
 
   DOC-D01: {dir: 30-設計/DOC-D01_方式設計書, stem: DOC-D01_方式設計書, formats: [html, pptx], legacy: 30-design/DOC-D01_方式設計書}

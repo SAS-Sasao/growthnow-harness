@@ -36,6 +36,7 @@
      「〜の表」（警告）「〜の記録」（警告）がエンティティに無い・段の entity が無い・「シーケンス」「採番」と書いた番号に
      番号の採り方が無い・CRUD の注記で表を先送りしている / D23 状態の遷移の行き止まり・システムが送り直しを続けて人が止められない（終わりでない状態から人が動かす遷移が無い）・決定表の then の状態と理由が遷移と合わない（警告）/ D24 操作した人の列が利用者でなく社員などを指し、理由が無い（警告）
   LG 現行の引き継ぎ（tools/legacy.py。/mig-team）: LG1 現行資産の行に業務の名前も unknown も無い / LG2 原本にソースの本文の行が写っている / LG3 現行仕様書の根拠の誤り / LG4 復元の対象の資産に根拠の行も復元しない理由も無い / LG5 原本にパスワード・接続文字列・鍵らしい文字列
+  MG 現行の引き継ぎの対応（tools/mig_check.py）: MG1 トレーサビリティマトリックス — 現行仕様書の機能に対応の行が無い・区分が未決（件数）・踏襲と変更に新しい要件が無い・廃止に理由か決定が無い・指す ID が原本に無い（エラー）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
   TC テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」。設計の原本 functions.yaml がある案件だけ）:
@@ -151,6 +152,7 @@ import subsystems  # noqa: E402  （サブシステムごとに分けて作る�
 import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）
 import legacy  # noqa: E402  （現行の引き継ぎの原本の検査。LG1〜LG5）
+import mig_check  # noqa: E402  （現行の引き継ぎの対応の原本の検査。MG1）
 import data_std  # noqa: E402  （データ設計の標準。D9〜D15・D25。オーナー指摘 2026-12-21）
 import check_levels  # noqa: E402  （警告の優先度・残す理由・ゲートの記録と格上げ。オーナー承認 2026-12-22）
 
@@ -1873,6 +1875,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_function_details(repo, rep)
     check_business_groups(repo, rep)
     legacy.check(repo, rep)
+    mig_check.check(repo, rep)
     data_std.check(repo, rep, release)
     data_std.check_refs(repo, rep, release)
     check_func_design(repo, rep, release)

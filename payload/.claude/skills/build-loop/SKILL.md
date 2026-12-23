@@ -53,7 +53,7 @@ model: opus
 
 | # | 段 | 呼ぶ担当 | 終わりの条件 |
 |---|---|---|---|
-| 1 | テストを先に書く | test-writer | 新しいテストが落ちる（赤）。終わったら期待値を確定する: `uv run python tools/test_lock.py lock --feature <feature の名前>` → 作業のブランチを切り、テストと一覧（`docs/00-project/test-locks/`）を一緒に commit して `git push origin <ブランチ>`（途中で止まっても確定が残る。「続き」はこのブランチで始める。載ったファイルは hooks が test-writer に書かせない） |
+| 1 | テストを先に書く | test-writer | `uv run python tools/red_check.py <この周で書いた・直したテストのファイル>` の終了コードが 0（テストの誤り 0 件・未確認 0 件・実装の前から通るテスト 0 件。未確認は、足りない名前が設計と合いきらないものと、テストの側の物で設計の名前を読んだもので、打ち間違いなら test-writer が直す。通ってよい理由があるもの・未確認のうち設計に無い呼び方で正しいと確かめたものは、実行の記録の `red_allow: [{test, reason}]` に書き `--allow <実行の記録>` を付ける。改訂では `-k` で変わった UT・シナリオに絞る）。終わったら期待値を確定する: `uv run python tools/test_lock.py lock --feature <feature の名前>` → 作業のブランチを切り、テストと一覧（`docs/00-project/test-locks/`）を一緒に commit して `git push origin <ブランチ>`（途中で止まっても確定が残る。「続き」はこのブランチで始める。載ったファイルは hooks が test-writer に書かせない） |
 | 2 | 実装する | implementer | `uv run pytest -q` と `uv run python tools/spec_check.py --build` が通る。画面を作るときは Skill `frontend-design` に従う（`.claude/rules/ui.md`） |
 | 3 | レビュー | review-spec・review-security・review-quality | 3 つとも 0.85 以上。指摘があれば 2 へ戻る |
 | 4 | エビデンス | evidence-reporter | 要件 ↔ シナリオ ↔ テストの対応表に全ての要件がある |

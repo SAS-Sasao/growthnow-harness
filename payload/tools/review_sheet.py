@@ -1141,7 +1141,7 @@ def summarize(folder: pathlib.Path, docs: list[dict], today: str = "", dest: pat
     """全成果物の台帳（folder の下の成果物ごとの台帳）を並べた集計を dest（既定は folder）に作る。取り込むたびに作り直す。
     中身は tools/review_summary.py（2026-12-21 オーナー「全シート集計用の py とエクセル」）。root は案件の原本（基準値と社内の記録）。"""
     import review_summary
-    data = review_summary.collect(folder, docs)
+    data = review_summary.collect(folder, docs, root, today or None)
     return review_summary.build(data, (dest or folder) / SUMMARY_FILE, today, root=root)
 
 

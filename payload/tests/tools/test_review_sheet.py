@@ -417,6 +417,8 @@ def test_取込は成果物に当たる行の客先レビューと修正だけ�
     rec = yaml.safe_load((root / RM.ANALYSIS).read_text(encoding="utf-8"))
     assert rec["items"] == [] or all(x["injected_phase"] is None for x in rec["items"])
     assert res["analysis_added"] == len(rec["items"])
+    import review_summary
+    assert review_summary.stale(root) == ""   # 取込の集計は基準値と社内の記録を入れて作る（render が作り直さない）
 
 
 def test_塊の形の_steps_も狙った作業だけを書く():

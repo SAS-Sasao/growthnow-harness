@@ -2522,6 +2522,18 @@ def _labels_past_fork(items, routes):
         lb["x"], lb["y"] = lb["_alts"][0]
 
 
+def _labels_in_frame(items, frame):
+    """引き直しのある図では、条件の札の候補のうち図の枠（左, 上, 右, 下）の中のものを先に試す。
+    引き直した線がどくと、区分の帯の上やレーン名の列にかかる候補が選ばれることがある。"""
+    left, top, right, bottom = frame
+    m = Inches(0.03)
+    for lb in items:
+        if lb.get("name") == "条件" and "_alts" in lb:
+            lb["_alts"] = sorted(lb["_alts"], key=lambda c: not (left <= c[0] + m and top <= c[1] + m
+                                                                 and c[0] + lb["w"] - m <= right and c[1] + lb["h"] - m <= bottom))
+            lb["x"], lb["y"] = lb["_alts"][0]
+
+
 def flow_sides(nodes, edges, keys):
     """線の出る辺・入る辺を決める。返す: [(線, 出る辺, 入る辺, 同じ辺から 2 本目か)]。
     前へは右 → 左。同じレーンで間に箱がある・右が使用済みなら上（上が使われていれば下）を回る。差し戻しは下 → 下。
@@ -2821,6 +2833,8 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
         if r.get("moved") or r.get("detoured"):
             it["pts"] = r["pts"]
     _labels_past_fork(items, routes)
+    if any(r.get("detoured") for r in routes):
+        _labels_in_frame(items, (x + lane_w, y, x + w, cur))
     placed_segs = [((r["from"], r["to"]), g) for r in routes for g in zip(r["pts"], r["pts"][1:])]
     # 札の置き直し: 線（全部引いた後）・箱の文字の所・先に置いた札に重ならない最初の所
     boxes_all = list(nodeit.values())

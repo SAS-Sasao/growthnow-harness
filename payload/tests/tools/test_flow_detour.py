@@ -112,3 +112,12 @@ def test_引き直した線は矢じりより長い線分で入り_端の同じ�
 def test_引き直しで要らなくなったずらしでも_矢じりの線分は短くしない(seed, name):
     tips = [rs._length(p[-2], p[-1]) for s in slides(seed) for p in rs._paths(s).get(name, [])]
     assert tips and min(tips) >= rs.NUDGE_TIP
+
+
+@pytest.mark.parametrize("seed", [1, 58, 131])
+def test_引き直した図の条件の札は_区分の帯の上とレーン名の列にかからない(seed):
+    for s in slides(seed):
+        head = max(sh.left + sh.width for sh in s.shapes if sh.name.startswith("レーン名:"))
+        top = min(sh.top for sh in s.shapes if sh.name.startswith("レーン:"))
+        out = [(sh.left, sh.top) for sh in s.shapes if sh.name == "条件" and (sh.left + rs.Inches(0.03) < head or sh.top + rs.Inches(0.03) < top)]
+        assert out == []

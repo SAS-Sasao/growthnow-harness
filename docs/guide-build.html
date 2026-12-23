@@ -347,7 +347,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </div>
 <div class="auto">
 <p class="box-title">AI が自動でやること</p>
-<p>環境の用意（<code class="nw">env-engineer</code>：Dockerfile・<code class="nw">compose.yaml</code>）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。止まったときはラベル <code class="nw">loop:blocked</code> が付き、Issue に理由が書かれる。</p>
+<p>環境の用意（<code class="nw">env-engineer</code>：Dockerfile・<code class="nw">compose.yaml</code>）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。確定の前に、テストが落ちた理由を <code class="nw">tools/red_check.py</code> で分け、テストの誤りと実装の前から通るテストが無いことを確かめる。止まったときはラベル <code class="nw">loop:blocked</code> が付き、Issue に理由が書かれる。</p>
 </div>
 <div class="check">
 <p class="box-title">人が確かめること</p>

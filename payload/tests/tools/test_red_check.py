@@ -278,6 +278,78 @@ def test_表にも出る(big):
     assert "未実装 9・テストの誤り 12・通る 3" in p.stdout
 
 
+# ---------------------------------------------------------------- 最初の失敗より後ろの誤り
+def test_先の手順が未実装で落ちても_後ろの手順の定義の抜けは_テストの誤り(tmp_path):
+    root = make(tmp_path, {
+        "specs/features/a.feature": """
+            # language: ja
+            機能: 受注
+              背景:
+                前提 商品がある
+              シナリオ: 後ろが抜けている
+                もし 与信を確かめる
+                ならば 定義の無い手順
+              シナリオアウトライン: 例の値の手順
+                もし 与信を確かめる
+                ならば 結果は<結果>
+                例:
+                  | 結果 |
+                  | 確定 |
+                  | 保留 |
+              シナリオ: そろっている
+                もし 与信を確かめる
+                ならば 結果は確定
+        """,
+        "tests/steps/test_a.py": """
+            from pytest_bdd import given, scenarios, then, when
+
+            scenarios("a.feature")
+
+            @given("商品がある")
+            def goods():
+                pass
+
+            @when("与信を確かめる")
+            def check():
+                from app.credit import check_credit
+                check_credit(1, 1)
+
+            @then("結果は確定")
+            def ok():
+                pass
+        """,
+    })
+    code, res = run(root)
+    k = kinds(res)
+    assert code == 1
+    assert k["tests/steps/test_a.py::test_後ろが抜けている"] == "テストの誤り"
+    assert "定義の無い手順" in reason(res, "tests/steps/test_a.py::test_後ろが抜けている")
+    assert k["tests/steps/test_a.py::test_そろっている"] == "未実装"
+    outline = {t: v for t, v in k.items() if "例の値の手順" in t}
+    assert sorted(outline.values()) == ["テストの誤り", "未実装"]     # 「結果は保留」の定義だけが無い
+    code, res = run(root, "-k", "そろっている")
+    assert code == 0 and len(res["rows"]) == 1
+
+
+def test_引数が合わない_TypeError_は_誤りのまま_確かめ方を示す(tmp_path):
+    root = make(tmp_path, {
+        "src/app/__init__.py": "",
+        "src/app/order.py": """
+            def register_order(a):
+                return a
+        """,
+        "tests/unit/test_a.py": """
+            def test_UT_002_引数が増えた():
+                from app.order import register_order
+                register_order(1, customer=2)
+        """,
+    })
+    code, res = run(root)
+    t = "tests/unit/test_a.py::test_UT_002_引数が増えた"
+    assert code == 1 and kinds(res)[t] == "テストの誤り"
+    assert "inspect.signature" in reason(res, t)
+
+
 # ---------------------------------------------------------------- 許す一覧・対象の指定・終了コード
 def test_理由を書いた許しだけが_通る_を許し_誤りは許せない(tmp_path):
     root = make(tmp_path, {

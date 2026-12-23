@@ -15,6 +15,7 @@
 許す一覧（--allow の YAML の red_allow: [{test, reason}]）で許せるのは「通る」だけで、reason が空の行は数えない。
 終了コード: 0 = テストの誤り 0・許していない「通る」0・対象 1 件以上 / 1 = それ以外 / 2 = 走らせられない。
 分けは例外の種類と名前からの推定なので、合わないと思ったら出力の理由を読んで人が判断する。
+シナリオの手順の定義の抜けは全部の手順で見るが、ほかの誤りは最初の失敗より後ろのものが見えない（実装の段で出る）。
 """
 from __future__ import annotations
 
@@ -70,6 +71,23 @@ def pytest_itemcollected(item):
 def pytest_deselected(items):
     for i in items:
         _DATA["tests"].pop(i.nodeid, None)
+
+
+def pytest_collection_finish(session):
+    """走らせる前に、シナリオの全部の手順に定義があるかを見る（最初の失敗より後ろの抜けは、走らせても出ない）。"""
+    try:
+        from pytest_bdd.scenario import find_fixturedefs_for_step, scenario_wrapper_template_registry as scenarios_of
+    except ModuleNotFoundError:
+        return
+    for item in session.items:
+        func = getattr(item, "function", None)
+        template = scenarios_of.get(func) if func else None
+        if template is None:
+            continue
+        spec = getattr(item, "callspec", None)
+        steps = template.render(spec.params.get("_pytest_bdd_example", {}) if spec else {}).steps
+        _DATA["tests"].setdefault(item.nodeid, {"outcome": None})["nostep"] = [
+            x.name for x in steps if not any(find_fixturedefs_for_step(x, item.session._fixturemanager, item))]
 
 
 def pytest_collectreport(report):
@@ -223,12 +241,17 @@ def classify_failure(root: pathlib.Path, exc: dict, when: str, tg: dict) -> tupl
         return BROKEN, f"{kind}（環境の用意を確かめる）: {msg}"
     if in_src:
         return MISSING, f"対象のコードが {kind} を上げた: {msg}（{where}）"
+    if kind == "TypeError" and re.search(r"unexpected keyword argument|required [a-z-]+ argument|positional arguments? but", exc["msg"]):
+        return BROKEN, (f"引数が合わない TypeError: {msg}（{where}。呼び方の誤り。改訂で引数が増えた・減ったのなら、"
+                        "呼ぶ前に inspect.signature で引数を assert する）")
     side = "fixture などの準備（setup）" if when == "setup" else "テストの側"
     return BROKEN, f"{side}で {kind}: {msg}（{where}。返り値の形が違うだけなら、先に assert で確かめる）"
 
 
 def classify(root: pathlib.Path, t: dict, tg: dict) -> tuple[str, str]:
     o = t["outcome"]
+    if t.get("nostep"):
+        return BROKEN, "ステップ定義が無い: " + " / ".join(t["nostep"])
     if o == "passed":
         return GREEN, "実装の前から通る"
     if o == "xpass":

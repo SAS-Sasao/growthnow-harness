@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-7-の詳細">0.7.7 の詳細</a></li>
 <li><a href="#s-0-7-6-の詳細">0.7.6 の詳細</a></li>
 <li><a href="#s-0-7-5-の詳細">0.7.5 の詳細</a></li>
 <li><a href="#s-0-7-4-の詳細">0.7.4 の詳細</a></li>
@@ -242,6 +243,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.7</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">業務要件定義書（DOC-R01）の 3 章の最初に業務全体図（誰が・どこで・何を・どのシステムで）を足した。HTML とスライドに出す（下の「0.7.7 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.6</td>
 <td data-label="日付">2026-12-23</td>
@@ -455,6 +462,49 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-7-の詳細">0.7.7 の詳細</h2>
+<p>業務要件定義書の 3 章「業務要件と業務フロー」の最初の図に、<strong>業務全体図</strong>を足した版である（オーナー指示 2026-12-24）。業務の順に並べる図（業務の全体の流れ）はそのまま残し、その前に置く。1 章には図を置かない（2026-12-19 の決定のまま）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>描くもの</td>
+<td><div class="cw xl">作るシステムの枠の中の業務の箱（担当と拠点を印つきで添える）、左に社外の組織、右に外のシステム、やり取りの線と渡すものの札、この案件の範囲の破線、凡例</div></td>
+</tr>
+<tr>
+<td>印</td>
+<td><div class="cw xl">人（社内・社外）、拠点（本社・営業所や店舗・倉庫・医療機関・工場・その他）、渡すもの（データ・紙・電話・FAX・メール・物）。どれも自前の線の絵で、外部のアイコンは使わない</div></td>
+</tr>
+<tr>
+<td>組み立て</td>
+<td><div class="cw xl"><code class="nw">tools/business_overview.py</code>。業務・担当・拠点は <code class="nw">business-requirements.yaml</code> の <code class="nw">processes</code> と <code class="nw">stakeholders.yaml</code> から、外のシステムは機能要件の外部IF から組み立てる</div></td>
+</tr>
+<tr>
+<td>原本に足した項目</td>
+<td><div class="cw xl"><code class="nw">business-requirements.yaml</code> の <code class="nw">overview</code>（<code class="nw">system</code>・<code class="nw">parties</code>・<code class="nw">links</code>）、業務の <code class="nw">places</code>・<code class="nw">on_overview</code>・<code class="nw">on_overview_note</code>（形は req-docs の <code class="nw">schemas.md</code>）。無くても描ける（足りない分は図の下に出る）</div></td>
+</tr>
+<tr>
+<td>出す先</td>
+<td><div class="cw xl">DOC-R01 の HTML（図の直後に、業務 → 担当・拠点・使うシステム・相手の表）とスライド（図 1 枚。表は付録）。Excel には足していない</div></td>
+</tr>
+<tr>
+<td>多いとき</td>
+<td><div class="cw xl">スライドは字を 10pt まで下げ、それでも入らなければ業務を並びの順に分ける。別の枚の業務は名前だけの破線の箱で残す</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl"><code class="nw">overview.links</code> の端の ID が無ければ Y3。崩れの検査（P4）は、業務全体図の線が箱の文字を横切ると致命</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: <code class="nw">business-requirements.yaml</code> に <code class="nw">overview</code> が無くても図は描ける。ただし作るシステムの呼び名は「この案件で作るシステム」になり、社外の相手に何を渡すかは向きの無い破線になる。呼び名と渡すものは <code class="nw">overview.system</code>・<code class="nw">overview.links</code> に書き足す。</p>
 <h2 id="s-0-7-6-の詳細">0.7.6 の詳細</h2>
 <p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>
 <div class="tbl stack">

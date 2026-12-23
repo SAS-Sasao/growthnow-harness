@@ -247,7 +247,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="版">0.7.7</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR">—</td>
-<td data-label="変更の概要"><div class="cw xl">PJ 計画書（DOC-P01）に第 5 部「開発計画」を足した。開発の方針・工程の入口と出口・体制と役割・標準・環境・変更の流れ・進捗・品質・引き渡しの 9 節と図 3 つ（下の「0.7.7 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl">PJ 計画書（DOC-P01）に第 5 部「開発計画」を足した。開発の方針・工程の入口と出口・体制と役割・標準・環境・変更の流れ・進捗・品質・引き渡しの 9 節と図 3 つ。第 4 部の「文書管理」を、フォルダ構成と版数の付け方を主にした節に書き直し、レビューの話は「レビュー管理」の節に分けた（下の「0.7.7 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.6</td>
@@ -501,7 +501,33 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <p>章立ては、デジタル庁の「設計・開発実施計画書」「設計・開発実施要領」テンプレート例を参考にした。PJ 全体の管理（第 4 部）と重なる所は、第 5 部から参照する。</p>
-<p><strong>同期した案件への影響</strong>: PJ 計画書に章が 1 つ増える。<code class="nw">development</code> を書くまで spec_check に O3 の警告が 1 件出て、要件の承認（<code class="nw">--release req</code>）では通らない。開発の方針を書く。</p>
+<p>あわせて、第 4 部の「文書管理」を書き直した（backlog 143）。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>文書管理</td>
+<td><div class="cw xl">フォルダ構成と配置（どのフォルダにどの文書を置くか。置き場は <code class="nw">tools/deliverable_paths.py</code> と目録から作る）・版数の付け方（承認で 1.0、内容の変わる改訂はメジャー、誤字と体裁はマイナー）・改版履歴・ファイル名・保管と廃棄・アクセス権・版を管理する対象の分担。版数の上げ方の図。表は <code class="nw">management.documents</code> の <code class="nw">layout</code>・<code class="nw">numbering</code>・<code class="nw">naming</code>・<code class="nw">retention</code>・<code class="nw">access</code>・<code class="nw">boundary</code> で差し替えられる</div></td>
+</tr>
+<tr>
+<td>レビュー管理（新しい節）</td>
+<td><div class="cw xl">前の文書管理の中身（レビューの依頼の場所・3 つのフォルダ・流れ・完了の後の改版）。原本の書き方（<code class="nw">management.documents</code> の <code class="nw">place</code>・<code class="nw">folders</code>・<code class="nw">flow</code>・<code class="nw">versioning</code>）は変えていない</div></td>
+</tr>
+<tr>
+<td>記載事項</td>
+<td><div class="cw xl"><code class="nw">pj-management.yaml</code> の M.9 を文書管理の 6 項目にし、レビューの 4 項目は M.13 に移した</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>版数のメジャーとマイナーは計画書に書く決まりで、表紙と成果物一覧に出る版は今までどおり承認の番号（v1・v2案）である。マイナーの番号を道具が自動で出すことはしない。</p>
+<p><strong>同期した案件への影響</strong>: PJ 計画書に章が 1 つ増え、第 4 部の節が 1 つ増える。<code class="nw">development</code> を書くまで spec_check に O3 の警告が 1 件出て、要件の承認（<code class="nw">--release req</code>）では通らない。開発の方針を書く。</p>
 <h2 id="s-0-7-6-の詳細">0.7.6 の詳細</h2>
 <p>テーブル名の決まりを足した版である（オーナー決定 2026-12-23。backlog 134 のうちテーブル名の部分だけ）。</p>
 <div class="tbl stack">

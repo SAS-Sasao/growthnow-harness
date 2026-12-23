@@ -1336,7 +1336,7 @@ SPLIT: dict = {}   # サブシステムごとに分けたとき: {srcs: 全部�
 
 
 def _figure(kind: str) -> str:
-    """節の中に置く図（PJ の運営のエスカレーション・文書管理）。document_html が入れた原本で描く。"""
+    """節の中に置く図（PJ の運営のエスカレーション・版数の上げ方・レビューの流れ）。document_html が入れた原本で描く。"""
     return diagrams.render_figure(kind, _FIG_DATA, doc_id=_FIG_DOC)
 
 
@@ -2534,6 +2534,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     internal_files: list[str] = []   # 社内用のファイル（一覧には出さないが、古い生成物として消さない）
     srcs = {rel: INQ.client_view(v) if rel.endswith("inquiries.yaml") else v for rel, v in srcs.items()}   # 客先向けの成果物に内部の行を出さない
     parts, no_meta = assign(catalog, srcs)
+    pj_manage.CATALOG = catalog.get("documents") or []   # PJ 計画書の文書管理のフォルダ構成（分ける前の目録）
     catalog, parts, views = SUBSYS.expand(catalog, parts, srcs)   # サブシステムごとに分ける（定義が無ければ 1 冊のまま）
     SPLIT.clear()
     if views:

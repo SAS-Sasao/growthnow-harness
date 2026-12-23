@@ -6034,7 +6034,7 @@ def draw_dflow(slide, plan, kind, x, y, w, pt):
         bx = x + i * (m["bw"] + m["gap"])
         body = [{"t": b["head"], "pt": pt, "bold": True}] + ([{"t": b["sub"], "pt": m["spt"]}] if b["sub"] else [])
         shapes.append(box(slide, bx, top, m["bw"], m["h"], body, pt=pt, fill=PAPER, line=MUTED if b["dashed"] else AI,
-                          dash=b["dashed"], line_w=1.5, name=f"開発の箱:{i + 1}"))
+                          dash=b["dashed"], line_w=1.5, name=f"{'版' if kind == 'doc_versions' else '開発'}の箱:{i + 1}"))
         if m["under"][i]:
             textbox(slide, bx, top + m["h"] + Inches(0.06), m["bw"], m["uh"], m["under"][i], pt=m["spt"], color=INK, name="箱の下の文")
     main = [i for i, b in enumerate(m["boxes"]) if not b["dashed"]]
@@ -6059,6 +6059,7 @@ def r_manage(deck, root, sec):
     各枚の上に「何を言いたいか・どう読むか」の文（節の lead）を置く。入らない表は次の枚へ（続き）。"""
     import pj_manage as PM
     part = sec["part"]
+    PM.CATALOG = PM.catalog_docs(root)   # 文書管理のフォルダ構成は案件の目録から
     src = load_yaml(root, sec["source"]) or {}
     PD = None
     if sec.get("module") == "plan_docs":   # 全体テスト計画・移行計画（tools/plan_docs.py。kind は test か migration）
@@ -6174,7 +6175,7 @@ def r_manage(deck, root, sec):
             pages[-1].append((y, "table", head, cols, chunk, widths, hh, tpt_))
             y += need(chunk) + Inches(0.12)
             if rest:
-                head = (head or "") + "（続き）"
+                head = (head or "").removesuffix("（続き）") + "（続き）"
                 y = new_page()
     for i, pg in enumerate(pages):
         t = title if len(pages) == 1 else (f"{title}（{i + 1}/{len(pages)}）" if i == 0 else f"{title}（続き {i + 1}/{len(pages)}）")

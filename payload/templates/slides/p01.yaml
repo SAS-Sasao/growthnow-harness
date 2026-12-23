@@ -326,12 +326,21 @@ slides:
 
   - type: manage
     part: documents
-    title: "文書管理: レビューの依頼の場所・フォルダ・流れ・完了の後の改版"
+    title: "文書管理: フォルダ構成・版数の付け方・ファイル名・保管と廃棄・アクセス権"
+    source: docs/01-requirements/04-plan/plan.yaml
+    figure: doc_versions
+    detail: DOC-P01 第 4 部（PJ の運営）
+    source_label: plan.yaml の management
+    covers: ["PM:M.9", "PM:M.9.*"]
+
+  - type: manage
+    part: review
+    title: "レビュー管理: 依頼の場所・フォルダ・流れ・完了の後の改版"
     source: docs/01-requirements/04-plan/plan.yaml
     figure: doc_review
     detail: DOC-P01 第 4 部（PJ の運営）
     source_label: plan.yaml の management
-    covers: ["PM:M.9", "PM:M.9.*"]
+    covers: ["PM:M.13", "PM:M.13.*"]
 
   # 客先レビューの指摘は成果物ごとのレビュー指摘表（Excel。DOC-P15）で管理し、計画書には管理の仕方だけ（オーナー指摘 111。2026-12-20）
   - type: manage

@@ -17,7 +17,7 @@ project_goals:   # 開発側の PJ の目標と達成基準（下の「PJ の目
     basis:   # 任意。根拠（決定・問合せ・RFP の ID）
     - DC-001
 purpose: ''   # 発注元の業務の目的（RFP の写し）。project_goals とは別
-management:   # PJ の運営（品質管理〜文書管理の 8 節。PJ 計画書の第 4 部）
+management:   # PJ の運営（品質管理〜レビュー管理の節。PJ 計画書の第 4 部）
   quality:   # 品質管理
     policy: ''
     goals:
@@ -115,7 +115,7 @@ management:   # PJ の運営（品質管理〜文書管理の 8 節。PJ 計画�
       how: ここにどうを書く
       who:
       - SH-01
-  documents:   # 文書管理（図。レビューの流れ）
+  documents:   # 文書管理（図: 版数の上げ方）とレビュー管理（図: レビューの流れ）。文書管理の表は任意（既定が出る。書いた表が勝つ）
     policy: ''
     place:   # 文字だけでもよい
       name: ここに名前を書く

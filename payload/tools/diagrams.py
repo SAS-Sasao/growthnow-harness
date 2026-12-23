@@ -4451,7 +4451,7 @@ def _fig_dev(kind: str, data: dict, *, doc_id: str, purpose=None, detail=None) -
     boxes = d["boxes"]
     if not boxes:
         return missing(d["title"], "開発計画の表に行が無い")
-    short = {"dev_stages": "dev-stages", "dev_environments": "dev-env", "dev_change_flow": "dev-change"}[kind]
+    short = {"dev_stages": "dev-stages", "dev_environments": "dev-env", "dev_change_flow": "dev-change", "doc_versions": "doc-versions"}[kind]
     f = Fig(short.replace("-", ""), doc_id)
     W = 980
     n = len(boxes)
@@ -4499,13 +4499,17 @@ def fig_dev_change_flow(data: dict, *, doc_id: str, of=None, purpose=None, detai
     return _fig_dev("dev_change_flow", data, doc_id=doc_id, purpose=purpose, detail=detail)
 
 
+def fig_doc_versions(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_dev("doc_versions", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
 def fig_doc_review(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
     import pj_manage as PM
     plan = data.get("plan") or {}
     m = plan.get("management") if isinstance(plan, dict) else None
     dconf = (m or {}).get("documents") if isinstance(m, dict) else None
     if not isinstance(dconf, dict):
-        return missing("文書のレビューの流れ", "PJ の運営に文書管理（レビューの依頼の場所）が無い")
+        return missing("文書のレビューの流れ", "PJ の運営にレビュー管理（レビューの依頼の場所）が無い")
     folders = PM.folders(dconf)
     steps = PM.doc_flow(plan)
     place = dconf.get("place") if isinstance(dconf.get("place"), dict) else {"name": dconf.get("place")}
@@ -4569,7 +4573,7 @@ def fig_doc_review(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
             nb += 1
     H = back_y + nb * 34 + 20
     H += f.legend(0, H, [("box", "フォルダ（文書がいまある段）"), ("sys", "レビューが済んだ版"), ("line", "文書を移す（番号は下の表の順）"),
-                         ("dashline", "完了の後に変えるとき（版数を上げる）")], width=W)
+                         ("dashline", "完了の後に内容を変えるとき（版数を上げる）")], width=W)
     return f.wrap(W, H, f"文書のレビューの流れ。{pname}の 3 つのフォルダ（{'・'.join(folders.values())}）を、"
                   "作成者とレビューアが番号の順に文書を移して回す。", purpose=purpose, detail=detail, fig_id="fig-doc-review")
 
@@ -4666,6 +4670,7 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "dev_stages": ("開発の工程の流れ", fig_dev_stages, ("plan",)),
     "dev_environments": ("開発の環境の分け方", fig_dev_environments, ("plan",)),
     "dev_change_flow": ("変更の流れ", fig_dev_change_flow, ("plan",)),
+    "doc_versions": ("版数の上げ方", fig_doc_versions, ("plan",)),
 }
 # 基本設計の一覧の図（画面遷移図・ER 図・データフロー。tools/design_figs.py。オーナー 2026-12-20）
 from design_figs import KINDS as _DESIGN_KINDS  # noqa: E402

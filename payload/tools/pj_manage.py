@@ -7,11 +7,12 @@
   development    作る作業の進め方（第 5 部「開発計画」）。開発の方針・工程と入口出口・体制と役割・標準・環境・変更の流れ・
                  進捗・品質・引き渡し。方針のほかは既定の進め方が出る（dev_default）。検査は spec_check の O3
   management     PJ 全体の運営。品質管理・障害管理・エスカレーション・運用保守・変更管理・
-                 コミュニケーション・構成管理・文書管理の 8 つ（第 4 部）。課題管理（issues）・リスク管理（risks）は第 2 部
+                 コミュニケーション・構成管理・文書管理・レビュー管理の節（第 4 部）。課題管理（issues）・リスク管理（risks）は第 2 部
                  「課題とリスク」に出す（一覧は台帳の Excel。オーナー指摘 98。2026-12-20）
 
 人が読む面（PJ 計画書の HTML・PowerPoint）には項目名（YAML の名前）を出さない。各節は「文（方針）＋表」で組む。
-エスカレーションと文書管理の流れは図（HTML は tools/diagrams.py の escalation・doc_review、PowerPoint は図形）。
+エスカレーションとレビューの流れ・版数の上げ方は図（HTML は tools/diagrams.py の escalation・doc_review・doc_versions、PowerPoint は図形）。
+文書管理（フォルダ構成と配置・版数・改版履歴・ファイル名・保管と廃棄・アクセス権）は既定が出る（doc_control_default）。置き場は tools/deliverable_paths.py から引く。
 
 記載事項の網羅は templates/checklists/pj-management.yaml（PJ 運営の記載事項）。各項目の key が原本のどこに書くかを持ち、
 spec_check の O2 が空の項目を見る（tools/render_slides.py の網羅の検査はスライドの covers で見る）。
@@ -28,6 +29,11 @@ import sys
 
 import yaml
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import deliverable_paths as DP  # noqa: E402
+import tailor  # noqa: E402
+
+DP_ROOT = pathlib.Path(__file__).resolve().parent.parent   # このハーネス（案件）の根
 PLAN = "docs/01-requirements/04-plan/plan.yaml"
 CHECKLIST = "templates/checklists/pj-management.yaml"
 DEV_CHECKLIST = "templates/checklists/dev-plan.yaml"   # 開発計画の記載事項（O3）
@@ -36,15 +42,16 @@ GOAL_COLS = [("aspect", "観点"), ("goal", "目標"), ("criteria", "達成の�
              ("basis", "根拠")]
 GOAL_REQUIRED = ("aspect", "goal", "criteria", "measure")
 
-# 文書管理の既定（案件で名前・置き場所を変えられる。plan.yaml の management.documents）
+# レビュー管理の既定（案件で名前・置き場所を変えられる。plan.yaml の management.documents）
 DEFAULT_FOLDERS = {"requesting": "01.レビュー依頼中", "addressed": "02.レビュー指摘対応済", "done": "03.レビュー完了"}
 FOLDER_MEANING = {"requesting": "作成者が置き、レビューを依頼している", "addressed": "指摘を直した（レビューアの確かめ待ち）",
                   "done": "レビューが済んだ（この版が正）"}
 DEFAULT_ROLES = {"author": "作成者", "reviewer": "レビューア"}
 # 品質管理の節の注記。客先のレビュー指摘表（DOC-P15）の扱いは節「客先レビューの指摘」が書くので、ここではその節を指すだけ（2026-12-20 親の決め）
 QUALITY_FINDINGS_NOTE = "客先の指摘の扱いは節「客先レビューの指摘」による"
-DEFAULT_VERSIONING = ("レビュー完了の後に中身を変えるときは、版数を上げて改版履歴（いつ・誰が・何を・なぜ）に書き、"
-                      "「{requesting}」に置いて再びレビューを依頼する。誤字だけの直しも版数を上げる")
+DEFAULT_VERSIONING = ("レビュー完了の後に内容を変えるときは、版数を上げて改版履歴（いつ・誰が・何を・なぜ）に書き、"
+                      "「{requesting}」に置いて再びレビューを依頼する。誤字・体裁だけの直しは再びのレビューを依頼せず、改版履歴に書いて知らせる"
+                      "（版数の付け方は節「文書管理」）")
 
 # 節: (キー, 見出し, 何を言いたいか・どう読むか, [文の項目], [表の項目])
 #   文の項目: (キー, 小見出し or None)。表の項目: (キー, 小見出し, [(列のキー, 列名)])
@@ -87,14 +94,22 @@ SECTIONS: list[dict] = [
      "texts": [("policy", None), ("versioning", "版の付け方")],
      "tables": [("items", "管理する対象と置き場所", [("target", "対象"), ("where", "置き場所"), ("how", "管理の仕方"), ("who", "誰が")])]},
     {"key": "documents", "title": "文書管理",
-     "read": "レビューの依頼をどこで投げ、文書をどのフォルダで回すかを決める。フォルダの名前で、文書がいまどの段にあるかが分かる",
+     "read": "成果物の文書を、どのフォルダに置き、版数と名前をどう付け、いつまで残し、誰が見られるかを決める。図は版数の上げ方",
+     "texts": [("structure_policy", None), ("history", "改版履歴")],
+     "tables": [("layout", "フォルダ構成と配置", [("folder", "フォルダ"), ("docs", "置く文書")]),
+                ("numbering", "版数の付け方", [("version", "版"), ("when", "上げる時"), ("approve", "発注元の承認"), ("reason", "分ける理由")]),
+                ("naming", "ファイル名の付け方", [("part", "部分"), ("rule", "決まり"), ("example", "例")]),
+                ("retention", "保管と廃棄", [("target", "対象"), ("where", "保管の場所"), ("period", "保管する期間"), ("dispose", "廃棄の仕方")]),
+                ("access", "アクセス権", [("who", "誰が"), ("range", "見られる範囲"), ("can", "できること")]),
+                ("boundary", "版を管理する対象の分担", [("target", "対象"), ("section", "決める所"), ("version", "版の付け方")])],
+     "figure": "doc_versions"},
+    {"key": "review", "data": "documents", "title": "レビュー管理",
+     "read": "成果物のレビューを、どこで依頼し、どのフォルダを通して完了とするかを決める。図は共有の場の中でフォルダを移る順で、番号は下の流れの表の順",
      "texts": [("policy", None)],
      "tables": [("_place", "レビューの依頼の場所", [("_item", "項目"), ("_text", "内容")]),
                 ("_folders", "フォルダ", [("_name", "フォルダ"), ("_text", "意味")]),
                 ("_flow", "レビューの流れ", [("_no", "順"), ("_who", "誰が"), ("_text", "すること"), ("_folder", "置く先")])],
      "figure": "doc_review"},
-    # 客先レビューの指摘: 個々の指摘は成果物ごとのレビュー指摘表（Excel。DOC-P15。tools/review_sheet.py）で管理し、計画書には管理の仕方だけを
-    # 書く（課題管理と同じ書き方。オーナー指摘 111。2026-12-20）。原本 plan.yaml の management.findings に書いた項目が既定を上書きする
     {"key": "findings", "title": "客先レビューの指摘",
      "read": "成果物の客先レビューで出た指摘を、どの台帳で、誰が起こし、どう回答・修正し、客先がどう確かめて閉じるかを決める。"
              "個々の指摘はこの計画書に載せず、成果物ごとのレビュー指摘表で管理する。図は起票から完了までの流れ",
@@ -183,7 +198,7 @@ SECTIONS += [
      "tables": [("handover", "引き渡し", [("what", "何を"), ("when", "いつ"), ("condition", "条件"), ("from", "誰から"), ("to", "誰へ")])],
      "note": "移行の手順は移行計画書（DOC-P03）。稼働の後の体制は「PJ の運営」の章の運用保守"},
 ]
-SECTION_KEYS = [s["key"] for s in SECTIONS if s.get("group") != "development"]   # management（PJ の運営・課題とリスク）の節
+SECTION_KEYS = [s["key"] for s in SECTIONS if s.get("group") != "development" and not s.get("data")]   # management に書ける節（review は documents に書く）
 DEV_KEYS = [s["conf"] for s in SECTIONS if s.get("group") == "development"]     # development（開発計画）の節
 GROUPS = {None: [s["key"] for s in SECTIONS if not s.get("group")], "issue_risk": ["issues", "risks"],
           "development": [s["key"] for s in SECTIONS if s.get("group") == "development"]}
@@ -213,7 +228,7 @@ def mgmt_default(skey: str, plan: dict) -> dict:
     steer = _meeting(plan, "ステアリング", "ステアリング会議")
     docs = ((plan.get("management") or {}).get("documents") or {}) if isinstance(plan, dict) else {}
     place = docs.get("place") if isinstance(docs, dict) and isinstance(docs.get("place"), dict) else {}
-    where = (f"{_s(place.get('name'))}（文書管理と同じ置き場所）" if _s(place.get("name")) else "共有の置き場所（文書管理と同じ）")
+    where = (f"{_s(place.get('name'))}（レビューの依頼と同じ置き場所）" if _s(place.get("name")) else "共有の置き場所（レビューの依頼と同じ）")
     name, doc = LEDGERS[skey]
     ledger = {"name": name, "doc": doc, "where": where, "owner": "開発側の PM",
               "customer": "発注元からの起票の受け付け・状況の共有・完了の確認は、この台帳で行う",
@@ -224,7 +239,7 @@ def mgmt_default(skey: str, plan: dict) -> dict:
             "wbs": "WBS の L6「客先レビュー」は客先が指摘を起こす期間（台帳のレビュー日・起票日）、「客先指摘の修正」は台帳の指摘を直して"
                    "対応内容を書く期間で、その成果物の台帳の残りが 0 件になり完了日を入れたら完了",
             "review": f"{reg}で、成果物ごとの台帳の残り（完了・対応しない以外）の件数と、台帳のヘッダのレビュー工数・対応工数を見る",
-            # 台帳は共有の場（SharePoint 等）で発注元と回す（オーナーの決め 2026-12-20 夜）。共有の場は文書管理のレビューの依頼の場所と同じと見なす
+            # 台帳は共有の場（SharePoint 等）で発注元と回す（オーナーの決め 2026-12-20 夜）。共有の場はレビューの依頼の場所と同じと見なす
             # 取り込みの置き場所は固定のパス（deliverables/_incoming/review/。原本に持たない）、確認は review_sheet の「台帳の確認」（night-wbs）
             "ledger": {**ledger, "where": "成果物ごとに 1 ファイル。共有の場（"
                                           + ("。".join(x for x in (_s(place.get("name")), _s(place.get("where"))) if x) or "SharePoint 等")
@@ -413,6 +428,83 @@ def dev_default(conf: str, plan: dict) -> dict:
     return {}
 
 
+CATALOG: list | None = None   # 目録の文書の並び（render.py・render_slides.py が案件の目録を入れる。None なら汎用版の目録を読む）
+
+
+def catalog_docs(root: pathlib.Path | None = None) -> list[dict]:
+    """root の目録（案件の様式とテーラリングを重ねたもの）の文書。"""
+    import render_forms
+    docs = render_forms.load_catalog(pathlib.Path(root))[0].get("documents") if root else None
+    return docs or render_forms.load_catalog(DP_ROOT)[0].get("documents") or []   # 目録の無い根は汎用版の目録
+
+
+def layout_rows(docs: list[dict]) -> list[dict]:
+    """フォルダ構成と配置の行。置き場所は tools/deliverable_paths.py の関数から引く。発注元に見せる文書だけ（社内の文書・作らない文書・廃止は除く）。"""
+    groups: dict[str, list[str]] = {}
+    review = None
+    for d in docs:
+        if not isinstance(d, dict) or d.get("status") == "廃止" or tailor.excluded(d) or not tailor.published(d):
+            continue
+        if d.get("builtin") == "review":
+            review = d
+            continue
+        groups.setdefault(DP.stage_dir(d), []).append(_s(d.get("name")))
+    rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": "・".join(groups[k])} for k in sorted(groups)]
+    if review is not None:
+        place = DP.join(DP.OUT, "{工程}", "{文書のフォルダ}", DP.REVIEW) if hasattr(DP, "REVIEW") else DP.join(DP.OUT, DP.REVIEW_DIR)
+        rows.append({"folder": f"{place}/", "docs": f"{_s(review.get('name'))}（客先レビューの指摘の台帳。成果物ごとに 1 ファイル）"})
+    rows.append({"folder": "docs/", "docs": "成果物の元になる原本（要件・設計・計画のデータ）と、案件の記録"})
+    return rows
+
+
+def doc_control_default(plan: dict) -> dict:
+    """文書管理の節の既定。"""
+    docs = CATALOG if CATALOG is not None else catalog_docs()
+    sample = next((d for d in docs if isinstance(d, dict) and d.get("id") == "DOC-P01"), {"id": "DOC-P01", "name": "PJ 計画書"})
+    path = DP.join(DP.OUT, DP.doc_file(sample, "html"))
+    return {
+        "structure_policy": "成果物は工程ごとのフォルダに置き、最新の版は 1 か所だけに置く。内容を直すときは原本（成果物の元のデータ）を直して"
+                            f"成果物を作り直す。置き方の例: {path}",
+        "history": "版・日付・変更の概要・承認者を、各文書の末尾と Excel の「改版履歴」のシートに載せる。マイナーの直しは、その版の変更の概要に書く。"
+                   "承認の版から原本が変わった文書は、次の承認まで「v2案」のように案を付けて示す",
+        "layout": layout_rows(docs),
+        "numbering": [
+            {"version": "案（v1案）", "when": "承認の前。作成と、内部レビュー・客先レビューの指摘の反映の間", "approve": "要らない",
+             "reason": "まだ合意していない内容だと分かるようにする"},
+            {"version": "1.0（v1）", "when": "発注元が承認した", "approve": "承認した版", "reason": "以後の変更の基準にする"},
+            {"version": "1.1（マイナー）", "when": "承認の後の直しで、意味が変わらないもの（誤字・体裁・参照先の直し）",
+             "approve": "要らない（改版履歴に書いて知らせる）", "reason": "範囲・費用・日程が動かないので、承認の手間をかけない", "optional": True},
+            {"version": "2.0（メジャー）", "when": "承認の後の直しで、要件・設計・範囲・費用・日程の内容が変わるもの", "approve": "再び承認する",
+             "reason": "合意した内容が変わるので、あらためて合意する"},
+        ],
+        "naming": [
+            {"part": "全体の形", "rule": "{成果物 ID}_{名前}.{拡張子}", "example": f"{DP.file_stem(sample)}.pptx"},
+            {"part": "成果物 ID", "rule": "DOC- の後の 1 文字が工程、続く番号が文書の番号", "example": f"{_s(sample.get('id'))[4:]}（P は PJ 管理の工程）"},   # 成果物 ID の全体は描く側で文書名に置き換わる
+            {"part": "名前", "rule": "文書の名前から括弧の中と記号を除く", "example": DP.file_part(sample)},
+            {"part": "版と日付", "rule": "ファイル名に入れない（名前が変わると参照と履歴が切れるため）", "example": "版は表紙と成果物一覧に出す"},
+        ],
+        "retention": [
+            {"target": "承認した版と原本", "where": "版を管理するリポジトリ（変更の履歴を含む）と共有の場", "period": "契約で定める期間。定めが無ければ保守の契約の終了まで",
+             "dispose": "期間の後に、発注元の同意を得て削除する"},
+            {"target": "承認の前の案", "where": "リポジトリの変更の履歴", "period": "承認した版と同じ", "dispose": "個別には廃棄しない"},
+            {"target": "作らなくなった文書", "where": "目録で廃止にし、ファイルは変更の履歴に残す", "period": "承認した版と同じ", "dispose": "廃止の理由を記録する"},
+            {"target": "発注元から受け取った資料", "where": "見られる人を限った共有の場", "period": "契約の終了まで", "dispose": "返却か削除をして、記録を残す"},
+        ],
+        "access": [
+            {"who": "発注元の決裁者・PM・担当", "range": "共有の場に置く客先向けの成果物", "can": "閲覧・指摘の記入・承認"},
+            {"who": "開発側の PM と担当", "range": "成果物と原本の全部", "can": "作成と変更（ブランチと PR を通す）"},
+            {"who": "開発側の PM", "range": "アクセス権の一覧", "can": "権限の付与と削除（参画と離任のたびに見直す）"},
+            {"who": "上記以外の人", "range": "なし", "can": "発注元の同意がある場合に限り、必要な文書だけを渡す"},
+        ],
+        "boundary": [
+            {"target": "成果物の文書", "section": "この節（文書管理）", "version": "メジャー.マイナー（上の表）"},
+            {"target": "文書のレビューと完了", "section": "節「レビュー管理」", "version": "完了の後に内容を変えるときは版を上げる"},
+            {"target": "原本・プログラム・環境の構成", "section": "節「構成管理」", "version": "構成管理の版の付け方"},
+            {"target": "ブランチと PR（変更の流れ）", "section": "章「開発計画」の節「ソースの構成管理と変更の流れ」", "version": "版は付けず、main に反映する条件で管理する"},
+        ],
+    }
+
+
 def mgmt_conf(skey: str, plan: dict) -> dict:
     """節の中身。課題管理・リスク管理と開発計画は既定に原本（management.issues・risks、development.*）を重ねる（書いた項目が勝つ。台帳は項目ごと）。"""
     spec = next((s for s in SECTIONS if s["key"] == skey), None)
@@ -422,8 +514,10 @@ def mgmt_conf(skey: str, plan: dict) -> dict:
         sec = sec if isinstance(sec, dict) else {}
         return {**dev_default(spec["conf"], plan), **{k: v for k, v in sec.items() if not empty(v)}}
     m = plan.get("management") if isinstance(plan, dict) else None
-    sec = (m or {}).get(skey) if isinstance(m, dict) else None
+    sec = (m or {}).get((spec or {}).get("data", skey)) if isinstance(m, dict) else None
     sec = sec if isinstance(sec, dict) else {}
+    if skey == "documents":
+        return {**doc_control_default(plan), **{k: v for k, v in sec.items() if not empty(v)}}
     if skey not in LEDGERS:
         return sec
     base = mgmt_default(skey, plan)
@@ -501,7 +595,7 @@ def doc_flow(plan: dict) -> list[dict]:
         {"_no": "2", "_who": r["reviewer"], "_text": "文書を読み、指摘を書く（依頼に返す）", "_folder": f["requesting"], "_key": "requesting"},
         {"_no": "3", "_who": r["author"], "_text": "指摘を直し、直した版を移す", "_folder": f["addressed"], "_key": "addressed"},
         {"_no": "4", "_who": r["reviewer"], "_text": "直したことを確かめ、完了に移す（直しが足りなければ 3 に戻す）", "_folder": f["done"], "_key": "done"},
-        {"_no": "5", "_who": r["author"], "_text": "完了の後に変えるときは、版数を上げて改版履歴に書き、もう一度 1 から回す",
+        {"_no": "5", "_who": r["author"], "_text": "完了の後に内容を変えるときは、版数を上げて改版履歴に書き、もう一度 1 から回す",
          "_folder": f["requesting"], "_key": "requesting"},
     ]
 
@@ -693,7 +787,7 @@ def section_parts(skey: str, plan: dict, *, with_read: bool = True, name=None) -
         if empty(v):
             continue
         out.append(("p", (f"{lab}: " if lab else "") + _join(v)))
-    if skey == "documents":
+    if skey == "review":
         steps = review_steps(plan)
         f = folders(sec)
         out.append(("p", DEFAULT_VERSIONING.format(**f) if empty(sec.get("versioning")) else _join(sec.get("versioning"))))
@@ -774,7 +868,8 @@ HTML_KEYS = {"project_goals", "management", DEV_ROOT}
 
 
 # ---------------------------------------------------------------- 開発計画の図（工程・環境・変更の流れ。HTML と PowerPoint で同じ並び）
-DEV_FIGS = {"dev_stages": "dev_stages", "dev_environments": "dev_environments", "dev_change_flow": "dev_source"}
+DEV_FIGS = {"dev_stages": "dev_stages", "dev_environments": "dev_environments", "dev_change_flow": "dev_source",
+            "doc_versions": "documents"}   # 箱を左から右へ並べる図（版数の上げ方も同じ描き方）
 
 
 def dev_flow(kind: str, plan: dict, name=None) -> dict:
@@ -782,7 +877,7 @@ def dev_flow(kind: str, plan: dict, name=None) -> dict:
     name は人の列（who）の呼び名にする関数。"""
     name = name or _join
     skey = DEV_FIGS[kind]
-    tkey = "flow" if kind == "dev_change_flow" else "items"
+    tkey = {"dev_change_flow": "flow", "doc_versions": "numbering"}.get(kind, "items")
     boxes, legend = [], []
     for r in section_rows(skey, tkey, plan):
         if kind == "dev_stages":
@@ -792,6 +887,9 @@ def dev_flow(kind: str, plan: dict, name=None) -> dict:
         elif kind == "dev_environments":
             under = [f"{lab}: {_join(r.get(k))}" for k, lab in (("data", "データ"), ("deploy", "反映")) if not empty(r.get(k))]
             boxes.append({"head": _join(r.get("env")), "sub": _join(r.get("use")), "under": under, "dashed": bool(r.get("optional"))})
+        elif kind == "doc_versions":
+            under = [f"{lab}: {_join(r.get(k))}" for k, lab in (("when", "上げる時"), ("approve", "承認")) if not empty(r.get(k))]
+            boxes.append({"head": _join(r.get("version")), "sub": "", "under": under, "dashed": bool(r.get("optional"))})
         else:
             who = r.get("who")
             under = [f"条件: {_join(r.get('condition'))}"] if not empty(r.get("condition")) and _join(r.get("condition")) != "—" else []
@@ -804,6 +902,9 @@ def dev_flow(kind: str, plan: dict, name=None) -> dict:
     elif kind == "dev_environments":
         title, desc = "環境の分け方と反映の順", f"開発の環境の分け方。{n} 環境。環境ごとの用途・データ・反映の仕方。"
         legend = [("box", "環境"), ("line", "反映が進む順")] + ([("out", "必要なときだけ使う環境")] if any(b["dashed"] for b in boxes) else [])
+    elif kind == "doc_versions":
+        title, desc = "版数の上げ方", f"文書の版数の上げ方。{n} つの版と、版を上げる時と発注元の承認。"
+        legend = [("box", "版"), ("line", "承認を経て次の版へ")] + ([("out", "承認を要らないマイナーの版")] if any(b["dashed"] for b in boxes) else [])
     else:
         title, desc = "変更の流れ（ブランチから main への反映まで）", f"変更の流れ。{n} 段。段ごとの担当と、次へ進む条件。"
         legend = [("box", "段（番号は下の表の順）"), ("line", "条件を満たして次の段へ")]
@@ -981,7 +1082,7 @@ def check(plan: dict, release: str | None = None, checklist: dict | None = None)
     m = plan.get("management")
     if m is None:
         out.append((soft, "O2", "PJ の運営（management）が無い。品質管理・障害管理・エスカレーション・運用保守・変更管理・"
-                                "コミュニケーション・構成管理・文書管理を書く"))
+                                "コミュニケーション・構成管理・文書管理・レビュー管理を書く"))
         return out
     if not isinstance(m, dict):
         out.append(("error", "O2", "PJ の運営（management）の形が違う（節の名前 → 中身 の辞書にする）"))
@@ -1004,12 +1105,12 @@ def check(plan: dict, release: str | None = None, checklist: dict | None = None)
     if isinstance(d, dict) and isinstance(d.get("folders"), dict):
         bad = [k for k in d["folders"] if k not in DEFAULT_FOLDERS]
         if bad:
-            out.append(("error", "O2", f"文書管理のフォルダに知らない段「{'・'.join(map(str, bad))}」がある"
+            out.append(("error", "O2", f"レビュー管理のフォルダに知らない段「{'・'.join(map(str, bad))}」がある"
                                        f"（使える段: {'・'.join(DEFAULT_FOLDERS)}。名前は値で変える）"))
     if isinstance(d, dict):
         bad = [_s(r.get("folder")) or f"{i} 段目（空）" for i, r in enumerate(_rows(d.get("flow")), 1) if _s(r.get("folder")) not in DEFAULT_FOLDERS]
         if bad:
-            out.append(("error", "O2", f"文書管理の流れの置く先（folder）が {'・'.join(bad)}（使える段: {'・'.join(DEFAULT_FOLDERS)}）"))
+            out.append(("error", "O2", f"レビュー管理の流れの置く先（folder）が {'・'.join(bad)}（使える段: {'・'.join(DEFAULT_FOLDERS)}）"))
     return out
 
 
@@ -1038,6 +1139,8 @@ def main(argv=None) -> int:
     ap.add_argument("--release", choices=["req", "spec"])
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
+    global CATALOG
+    CATALOG = catalog_docs(root)
     p = root / PLAN
     plan = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else {}
     if a.check:

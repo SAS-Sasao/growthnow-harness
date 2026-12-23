@@ -555,7 +555,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">184</td>
 <td data-label="内容"><div class="cw xl">取り込みの前の基準の確かめは、材料が無い・空のときに知らせだけで通さない（WBS の Excel では確かめの値を消すと通った）</div></td>
-<td data-label="状態"><div class="cw xl">WBS は済（0.7.8）。ほかの取り込み（<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>・<code class="nw">review_sheet.py</code>）の同じ形は未対応（コードを読んだだけで、動かして確かめていない。直すかは決めていない）</div></td>
+<td data-label="状態"><div class="cw xl">WBS は済（0.7.8）。<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code> は 185 で対応。<code class="nw">review_sheet.py import</code> は未対応</div></td>
+</tr>
+<tr>
+<td data-label="番号">185</td>
+<td data-label="内容"><div class="cw xl">人がいない間の取り込みが、新しい値を黙って古い値に戻さないように、原本に書き戻す道具は共通の確かめ（<code class="nw">tools/import_base.py</code>）を使う。文書を作った時・案を作った時の原本の指紋が今と違う・無い・読めないときは何も書かず、<code class="nw">--accept-changed-base</code>（人の指定。権限の表 W10）でだけ通して記録に残す。新しい取り込みの道具を足すときもこれを使う</div></td>
+<td data-label="状態"><div class="cw xl">済（<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>）。残り: <code class="nw">review_sheet.py import</code>、問合せの問いの文が変わった行への回答、plan.json の <code class="nw">base</code> を書き換える改ざん、原本のファイル単位で比べるため関係の無い直しでも止まる（値ごとの 3 方向の突き合わせは案）</div></td>
 </tr>
 <tr>
 <td data-label="番号">190</td>

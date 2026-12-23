@@ -431,3 +431,71 @@ def test_案の移すファイルが受け口の外なら何も書かない(tmp_
     assert IK.main(["--root", str(root), "--apply", "--plan", str(p), "--no-render"]) == 1
     assert target.exists() and (root / IK.FILES["dec"]).read_bytes() == dec
     assert not (root / IK.INCOMING / IK.DONE / "x").exists()
+
+
+# ---------------------------------------------------------------- 取り込みの前の基準の確かめ（backlog 185）
+ACCEPT = "--accept-changed-base"
+
+
+def _planned_book(tmp_path):
+    """回答の Excel から案（plan.json）まで作る。"""
+    root = _root(tmp_path)
+    _book(root, {"INQ-001": "案のとおりでよい"})
+    assert IK.main(["--root", str(root), "--today", "2027-02-06"]) == 0
+    plan = root / IK.PLAN_DIR / "plan.json"
+    return root, plan, ["--root", str(root), "--apply", "--plan", str(plan), "--no-render", "--today", "2027-02-06"]
+
+
+def test_案の後に入った回答は_指定があっても上書きしない(tmp_path, capsys):
+    root, _, args = _planned_book(tmp_path)
+    inq = root / IK.FILES["inq"]
+    text = inq.read_text(encoding="utf-8").replace(
+        "    status: 下書き\n", "    status: 回答済\n    answer: {source: 電話, text: 案では駄目, answered_on: \"2027-02-07\"}\n", 1)
+    inq.write_text(text, encoding="utf-8")
+    for extra in ([], [ACCEPT]):
+        assert IK.main(args + extra) == 1
+        out = capsys.readouterr().out
+        assert "案を作り直す" in out and IK.FILES["inq"] in out
+        assert inq.read_text(encoding="utf-8") == text
+
+
+def test_案の後に原本が変われば_指定が無ければ書かず_指定は記録に残す(tmp_path, capsys):
+    root, _, args = _planned_book(tmp_path)
+    inq = root / IK.FILES["inq"]
+    inq.write_text(inq.read_text(encoding="utf-8") + "# 後から足したコメント\n", encoding="utf-8")
+    before = inq.read_bytes()
+    assert IK.main(args) == 1
+    out = capsys.readouterr().out
+    assert "案を作った後" in out and ACCEPT in out and inq.read_bytes() == before
+    assert IK.main(args + [ACCEPT]) == 0
+    record = next((root / IK.INCOMING / IK.DONE).glob("*/plan.md")).read_text(encoding="utf-8")
+    assert ACCEPT in record and IK.FILES["inq"] in record
+
+
+def test_基準の無い案は書かない(tmp_path, capsys):
+    root, plan, args = _planned_book(tmp_path)
+    data = json.loads(plan.read_text(encoding="utf-8"))
+    data.pop("base", None)
+    plan.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    before = (root / IK.FILES["inq"]).read_bytes()
+    assert IK.main(args) == 1
+    assert ACCEPT in capsys.readouterr().out and (root / IK.FILES["inq"]).read_bytes() == before
+
+
+def test_指定を付けても_案の番号がもう使われていれば書かない(tmp_path, capsys):
+    root = _root(tmp_path)
+    (root / IK.INCOMING / "minutes").mkdir(parents=True)
+    (root / IK.INCOMING / "minutes/m.md").write_text("# 定例\n\n- 日時: 2027-02-05\n\n## 決定事項\n\n- ログインは社内の認証を使う\n", encoding="utf-8")
+    assert IK.main(["--root", str(root), "--today", "2027-02-06"]) == 0
+    dec = root / IK.FILES["dec"]
+    dec.write_text(dec.read_text(encoding="utf-8") + "  - {id: DC-002, decision: 別の決定}\n", encoding="utf-8")
+    before = dec.read_bytes()
+    args = ["--root", str(root), "--apply", "--plan", str(root / IK.PLAN_DIR / "plan.json"), "--no-render", ACCEPT]
+    assert IK.main(args) == 1
+    assert "DC-002" in capsys.readouterr().out and dec.read_bytes() == before
+
+
+@pytest.mark.parametrize("flag", ["--accept-changed", "--appl"])
+def test_指定の省略形は受けない(tmp_path, flag):
+    with pytest.raises(SystemExit):
+        IK.main(["--root", str(_root(tmp_path)), flag])

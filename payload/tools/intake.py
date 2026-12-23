@@ -9,6 +9,7 @@
 
   python tools/intake.py                 # 置いたものを読み、取り込みの案（out/intake/plan.md・plan.json）を出す。原本は変えない
   python tools/intake.py --apply         # 案のうち status が ok の行を原本に書き、全文書を作り直し、置いたものを done/ に移す
+  python tools/intake.py --apply --accept-changed-base   # 案の後に原本が変わっていても、人が確かめて書く
   python tools/intake.py --apply --plan out/intake/plan.json   # 人が status（ok/skip）や inq（当てる問合せ）を直した案で書く
   python tools/intake.py --init          # 置き場所（minutes/・inquiries/）と説明の README を作る
 
@@ -46,6 +47,7 @@ import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
 import impact  # noqa: E402
+import import_base as IB  # noqa: E402
 import inquiries as INQ  # noqa: E402
 from spec_check import LABEL_MAX, items_of  # noqa: E402
 
@@ -457,7 +459,7 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
         impacts, checked = ix.assess(text, [inq] if inq else [])
         ent = {"key": f"A-{len(plan['answers']) + 1:02d}", "status": status, "note": note, "inq": inq,
                "question": (cur or {}).get("question", ""), "text": text, "answered_on": on, "by": by, "by_text": by_text,
-               "source": src, "from": {"file": rel, "where": where}, "old": {"status": (cur or {}).get("status"), "answer": old_text},
+               "source": src, "from": {"file": rel, "where": where}, "old": {"inq": inq, "status": (cur or {}).get("status"), "answer": old_text},
                "reflected_to": (cur or {}).get("reflected_to") or [],
                "impacts": impacts, "checked": checked, "record": record,
                "docs": ix.docs_of.get(FILES["inq"], [])}
@@ -634,6 +636,8 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
                 if to:
                     rec["to"] = to
                 plan["records"].append({"key": rec_id, "status": "ok", "row": rec, "from": {"file": rel, "where": where}})
+    # 案を作った時の、書き先の原本の指紋（適用の時に今の原本と比べる。tools/import_base.py）
+    plan["base"] = IB.snapshot(root, [*FILES.values(), CAND_FILE])
     return plan
 
 
@@ -702,6 +706,8 @@ def plan_md(plan: dict) -> str:
           "- 回答を入れた問合せ: " + "・".join(a["inq"] for a in plan["answers"] if a["status"] == "ok" and a["inq"]),
           f"- 新しい問合せの候補 {c['candidates']} 件・決定 {c['decisions']} 件・課題 {c['issues']} 件",
           "- 案のまま残したもの: 影響の候補（上の各表）・人が確かめる回答・当てられない発言" + left_over(plan), ""]
+    if plan.get("accepted"):
+        L += ["## 指定で通した確かめ", ""] + [f"- {x}" for x in plan["accepted"]] + [""]
     return "\n".join(L)
 
 
@@ -865,14 +871,43 @@ def _drop(refs, dropped: set[str]):
     return [r for r in refs or [] if not (isinstance(r, str) and r in dropped)]
 
 
-def apply_plan(root: pathlib.Path, plan: dict, stamp: str) -> dict:
+def check_base(root: pathlib.Path, plan: dict, accept: bool) -> list[str]:
+    """書く前に全部を確かめる（途中まで書かない）。案の後に原本が変わっていれば止める（accept は人の指定。返すのは記録に残す文）。
+    置き換える回答そのものが変わった・足す行の番号がもう使われているときは、指定があっても止める。"""
+    ok = {k: [x for x in plan[k] if x["status"] == "ok"] for k in ("answers", "candidates", "decisions", "issues", "records")}
+    ok["answers"] = [a for a in ok["answers"] if a.get("inq")]
+    into = {"answers": "inq", "candidates": "inq", "decisions": "dec", "issues": "risk", "records": "intake"}
+    targets = {FILES[f] for k, f in into.items() if ok[k]} | ({CAND_FILE} if ok["candidates"] else set())
+    if not targets:
+        return []
+    changed = bool(IB.differences(root, plan.get("base"), targets))
+    rows = {str(r.get("id")): r for r in items_of(load(root, FILES["inq"]))} if ok["answers"] else {}
+    for a in ok["answers"]:
+        cur = (rows.get(a["inq"]) or {}).get("answer")
+        now = cur.get("text") if isinstance(cur, dict) else cur
+        old = a.get("old") or {}
+        if old.get("inq") == a["inq"]:
+            IB.same(now, old.get("answer"), f"{FILES['inq']} の {a['inq']} の回答")
+        elif now and changed:   # 人が当て直した回答は、案の時の値を持たない。原本が変わった後は、今の回答を置き換えない
+            raise ValueError(f"{FILES['inq']} の {a['inq']} には回答がある。案を作った後に原本が変わったので置き換えない（案を作り直す）")
+    for key in ("decisions", "issues", "records"):
+        used = {str(r.get("id")) for r in items_of(load(root, FILES[into[key]]))} if ok[key] else set()
+        for x in ok[key]:
+            if str(x["row"].get("id")) in used:
+                raise ValueError(f"{FILES[into[key]]} の番号 {x['row'].get('id')} はもう使われている（案を作り直す）")
+    return IB.require(root, plan.get("base"), targets, accept, "案を作った後")
+
+
+def apply_plan(root: pathlib.Path, plan: dict, stamp: str, accept: bool = False) -> dict:
     """status が ok の行を原本に書く。返す: {原本: 書いた件数}。
 
-    案（plan.json は人が手で直せる）の files は後で done/ に移すので、受け口の中でなければ ValueError（何も書かない）。"""
+    案（plan.json は人が手で直せる）の files は後で done/ に移すので、受け口の中でなければ ValueError（何も書かない）。
+    書く前に check_base で確かめる。指定で通した理由は plan["accepted"]。"""
     for f in plan["files"]:
         if not DP.in_inbox(root, str(f["file"]), tuple(KINDS)):
             raise ValueError(f"案の files が受け口（{INCOMING}/ の {'・'.join(KINDS)}）の外を指す: {f['file']}"
                              "（案を作り直す: uv run python tools/intake.py）")
+    plan["accepted"] = check_base(root, plan, accept)
     done_dir = f"{INCOMING}/{DONE}/{stamp}"
     dropped = {x["key"] for k in ("candidates", "decisions", "issues", "records") for x in plan[k] if x["status"] != "ok"}
     wrote: dict[str, int] = {}
@@ -978,11 +1013,13 @@ def incoming(root: pathlib.Path) -> list[pathlib.Path]:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)   # 省略形で権限の表をすり抜けさせない
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--apply", action="store_true", help="status が ok の行を原本に書き、作り直し、置いたものを done/ に移す")
     ap.add_argument("--plan", help="--apply で使う案（plan.json。人が status・inq を直したもの）")
     ap.add_argument("--no-render", action="store_true", help="--apply の後に作り直さない（テスト用）")
+    ap.add_argument(IB.ACCEPT, action="store_true", help="案の後に原本が変わっていても、人が確かめたうえで書く")
     ap.add_argument("--keep", action="store_true", help="--apply の後に置いたものを done/ に移さない")
     ap.add_argument("--init", action="store_true", help="置き場所と説明の README を作る")
     ap.add_argument("--today", help="取り込んだ日（テスト用。既定は今日）")
@@ -1023,11 +1060,19 @@ def main(argv=None) -> int:
     pin = render.source_date(root)   # 前の生成物の日付。比べる作り直しはこの日付で作る（日付だけの差を数えないため）
     before = hashes(out_dir)
     try:
-        wrote = apply_plan(root, plan, stamp)
+        wrote = apply_plan(root, plan, stamp, a.accept_changed_base)
+    except IB.BaseChanged as e:
+        print(f"intake: {e}")
+        print("intake: " + IB.how_to_fix("置いたものをそのままにして、案を作り直す"))
+        return 1
     except ValueError as e:
         print(f"intake: 書けない: {e}")
         return 1
     print("intake: 原本に書いた: " + "・".join(f"{k}（{v} 件）" for k, v in wrote.items()))
+    if plan["accepted"]:
+        md = plan_md(plan)
+        (out / "plan.md").write_text(md, encoding="utf-8")
+        print("\n".join(f"intake: {x}" for x in plan["accepted"]))
     res = None
     if not a.no_render:
         res = render.render(root, out_dir, today=pin, office_fit="off")

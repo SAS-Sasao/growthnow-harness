@@ -2,6 +2,7 @@
 --apply で原本に書き戻して全文書を作り直し、対応づけられない差を一覧に出すこと。"""
 import json
 import pathlib
+import re
 import shutil
 import textwrap
 
@@ -189,7 +190,8 @@ def test_同じ文字の項目が並べば候補が複数になり_choose_で選
     ent["choose"] = paths.index("items[FN-001].label")
     p = tmp_path / "plan.json"
     p.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
-    assert di.main(["--root", str(root), "--apply", "--plan", str(p), "--no-render", "--keep"]) == 0
+    # 手で組んだ案は元の文書も基準も持たないので、指定が要る（backlog 185）。ここで見るのは choose の書き戻し
+    assert di.main(["--root", str(root), "--apply", "--plan", str(p), "--no-render", "--keep", "--accept-changed-base"]) == 0
     d = yaml.safe_load(fr.read_text(encoding="utf-8"))["items"][0]
     assert d["label"] == "営業事務の受注登録" and d["name"] == "営業事務による受注登録"
     # HTML の表の「名前」の列を直したなら、列の見出しで name に決まる
@@ -337,3 +339,141 @@ def test_受け口の外の文書は比べても移さない(tmp_path):
                  encoding="utf-8")
     assert di.main(["--root", str(root), "--apply", "--plan", str(p), "--no-render"]) == 0
     assert other.exists()
+
+
+# ---------------------------------------------------------------- 取り込みの前の基準の確かめ（backlog 185）
+ACCEPT = "--accept-changed-base"
+INQ_REL = "docs/01-requirements/shared/inquiries.yaml"
+FR_REL = "docs/01-requirements/03-system/functional-requirements.yaml"
+
+
+def _swap(root: pathlib.Path, rel: str, old: str, new: str) -> None:
+    p = root / rel
+    text = p.read_text(encoding="utf-8")
+    assert old in text
+    p.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def _edit_doc(root: pathlib.Path, ext: str) -> pathlib.Path:
+    """作ってある文書を人が直して受け口に置く。直すのは 2 件目の問合せの問いか、1 件目の機能の名前。"""
+    out, inc = root / "deliverables", root / di.INCOMING
+    inc.mkdir(parents=True, exist_ok=True)
+    if ext == "pptx":
+        src = one(out, "DOC-R02", "pptx")
+        assert edit_pptx(src, inc / src.name, "営業事務による受注登録", "営業事務による電話の受注登録") >= 1
+        return inc / src.name
+    src = one(out, "DOC-P11", ext)
+    if ext == "html":
+        text = src.read_text(encoding="utf-8")
+        assert "返品は受けますか？" in text
+        (inc / src.name).write_text(text.replace("返品は受けますか？", "返品と交換は受けますか？"), encoding="utf-8")
+        return inc / src.name
+    import openpyxl
+    wb = openpyxl.load_workbook(src)
+    hit = [c for ws in wb.worksheets for row in ws.iter_rows() for c in row if c.value == "返品は受けますか？"]
+    hit[0].value = "返品と交換は受けますか？"
+    wb.save(inc / src.name)
+    return inc / src.name
+
+
+NEWER = {"pptx": (FR_REL, "name: 契約の単価の当てはめ\n  label: 単価の当てはめ", "name: 契約の単価の自動の当てはめ\n  label: 単価の自動の当てはめ"),
+         "xlsx": (INQ_REL, "締めは月末ですか？", "締めは 25 日ですか？"),
+         "html": (INQ_REL, "締めは月末ですか？", "締めは 25 日ですか？")}
+
+
+@pytest.mark.parametrize("ext", ["pptx", "xlsx", "html"])
+def test_文書を作った後に原本が変わっていれば_新しい値を古い値に戻さず止める(built, tmp_path, capsys, ext):
+    root = fresh_copy(built, tmp_path)
+    doc = _edit_doc(root, ext)
+    rel, old, new = NEWER[ext]
+    _swap(root, rel, old, new)   # 文書を渡した後に、ほかの人が原本を直した
+    before = [(root / r).read_bytes() for r in (FR_REL, INQ_REL)]
+    assert di.main(["--root", str(root), "--apply", "--no-render"]) == 1
+    out = capsys.readouterr().out
+    assert rel in out and ACCEPT in out and "何も書かなかった" in out
+    assert [(root / r).read_bytes() for r in (FR_REL, INQ_REL)] == before and doc.exists()
+    # 人が確かめて指定したときだけ書き、指定で通したことと変わった原本を記録に残す
+    assert di.main(["--root", str(root), "--apply", "--no-render", ACCEPT]) == 0
+    record = next((root / di.INCOMING / di.DONE).glob("*/plan.md")).read_text(encoding="utf-8")
+    assert ACCEPT in record and rel in record
+
+
+@pytest.mark.parametrize("ext", ["pptx", "xlsx", "html"])
+def test_作った元の記録の無い文書は黙って通さず止める(built, tmp_path, capsys, ext):
+    root = fresh_copy(built, tmp_path)
+    doc = _edit_doc(root, ext)
+    if ext == "html":
+        text = doc.read_text(encoding="utf-8")
+        doc.write_text(re.sub(r'<meta name="growthnow-base"[^>]*>', "", text), encoding="utf-8")
+    elif ext == "xlsx":
+        import openpyxl
+        wb = openpyxl.load_workbook(doc)
+        wb.properties.description = None
+        wb.save(doc)
+    else:
+        from pptx import Presentation
+        prs = Presentation(str(doc))
+        prs.core_properties.comments = "壊れた値"
+        prs.save(str(doc))
+    before = [(root / r).read_bytes() for r in (FR_REL, INQ_REL)]
+    assert di.main(["--root", str(root), "--apply", "--no-render"]) == 1
+    out = capsys.readouterr().out
+    assert "記録が無い" in out and ACCEPT in out
+    assert [(root / r).read_bytes() for r in (FR_REL, INQ_REL)] == before
+    assert di.main(["--root", str(root), "--apply", "--no-render", ACCEPT]) == 0
+
+
+def test_案を作った後に書き先の原本が変われば_指定が無ければ書かない(built, tmp_path, capsys):
+    root = fresh_copy(built, tmp_path)
+    _edit_doc(root, "xlsx")
+    assert di.main(["--root", str(root)]) == 0
+    plan = str(root / di.PLAN_DIR / "plan.json")
+    _swap(root, INQ_REL, "問合せ一覧\n", "問合せ一覧\n# 後から足したコメント\n")
+    before = (root / INQ_REL).read_bytes()
+    assert di.main(["--root", str(root), "--apply", "--plan", plan, "--no-render"]) == 1
+    assert "案を作った後" in capsys.readouterr().out and (root / INQ_REL).read_bytes() == before
+    assert di.main(["--root", str(root), "--apply", "--plan", plan, "--no-render", "--keep", ACCEPT]) == 0
+    assert "返品と交換は受けますか？" in (root / INQ_REL).read_text(encoding="utf-8")
+    assert ACCEPT in (root / di.PLAN_DIR / "plan.md").read_text(encoding="utf-8")
+
+
+def test_作る文書はどれも作った元の記録を持ち_人が保存し直しても残る(built, tmp_path):
+    import openpyxl
+    import import_base as IB
+    out = built / "deliverables"
+    for p in (one(out, "DOC-P11", "xlsx"), one(out, "DOC-P11", "html"), one(out, "DOC-R02", "html"), one(out, "DOC-R02", "pptx")):
+        got = IB.read_stamp(p)
+        assert got and INQ_REL in got or FR_REL in got, p.name
+        assert IB.differences(built, got) == [], p.name
+    saved = tmp_path / "saved.xlsx"
+    openpyxl.load_workbook(one(out, "DOC-P11", "xlsx")).save(saved)
+    assert IB.read_stamp(saved) == IB.read_stamp(one(out, "DOC-P11", "xlsx"))
+
+
+@pytest.mark.parametrize("flag", ["--accept-changed", "--accept", "--appl"])
+def test_指定の省略形は受けない(tmp_path, flag):
+    with pytest.raises(SystemExit):
+        di.main(["--root", str(make(tmp_path)), flag])
+
+
+@pytest.mark.parametrize("ext", ["xlsx", "docx"])
+def test_刻印は文書の説明の注記を消さずに後ろに足す(tmp_path, ext):
+    """客先の様式を埋める出力は、説明の欄に出典の注記を書く。刻印で上書きしない。"""
+    import import_base as IB
+    p, note = tmp_path / f"a.{ext}", "出典: 機能要件\n（{波かっこ} を含む注記）"
+    if ext == "xlsx":
+        import openpyxl
+        wb = openpyxl.Workbook()
+        wb.properties.description = note
+        wb.save(p)
+        read = lambda: openpyxl.load_workbook(p).properties.description   # noqa: E731
+    else:
+        from docx import Document
+        doc = Document()
+        doc.core_properties.comments = note
+        doc.save(p)
+        read = lambda: Document(str(p)).core_properties.comments   # noqa: E731
+    base = {"docs/a.yaml": "0123456789abcdef"}
+    IB.write_stamp(p, {"docs/old.yaml": "0"})
+    IB.write_stamp(p, base)   # 書き直しても注記も刻印も 1 つ
+    assert read().startswith(note) and read().count("growthnow-base") == 1 and IB.read_stamp(p) == base

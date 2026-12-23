@@ -377,3 +377,16 @@ def test_条件の札は図の枠の下へ出ない():
         for page in sf.layout(m, max_h):
             for lb in page["labels"]:
                 assert lb["y"] + lb["h"] <= page["h"], (max_h, lb)
+
+
+def test_システム化業務フローの道具が変わればスライドは作り直しになる(monkeypatch):
+    mp = pathlib.Path(__file__).resolve().parents[2] / "templates/slides/r02.yaml"
+    base = rs.generator_digest(mp)
+    orig = rs.FP.reachable
+
+    def changed(*a, **k):
+        used = dict(orig(*a, **k))
+        used["system_flow"] = used.get("system_flow", "") + "# 変えた"
+        return used
+    monkeypatch.setattr(rs.FP, "reachable", changed)
+    assert rs.generator_digest(mp) != base

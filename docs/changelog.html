@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-12-の詳細">0.7.12 の詳細</a></li>
 <li><a href="#s-0-7-11-の詳細">0.7.11 の詳細</a></li>
 <li><a href="#s-0-7-10-の詳細">0.7.10 の詳細</a></li>
 <li><a href="#s-0-7-9-の詳細">0.7.9 の詳細</a></li>
@@ -234,7 +235,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>手で直した文書（<code class="nw">doc_import.py</code>）と議事録・問合せの回答（<code class="nw">intake.py</code>）の <code class="nw">--apply</code> は、文書を作った時・案を作った時の原本が今と違う、または記録が無い・読めないときに、何も書かずに止まる。上書きは人が <code class="nw">--accept-changed-base</code> を付けたときだけで、記録に残る（backlog 185）。この版より前に作った Excel・HTML・Word には記録が無いので、作り直してから直す</li>
 <li>WBS の雛形の見本（<code class="nw">DOC-P02_WBS.xlsx</code>）が取込の基準の値の無い古い形のままだったので作り直した。置いてある見本が今の道具と合っているかを CI で確かめる（backlog 185）</li>
-<li>配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
@@ -248,6 +248,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.12</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">実装チームの期待値の守りの穴を塞いだ。実装者は <code class="nw">conftest.py</code> と pytest の設定のファイルを書けない。契約のテストの飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code> が落ちる。テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.12 の詳細」）。あわせて、配るテスト <code class="nw">test_docstruct.py</code> が案件のテーラリングで落ちないようにした</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.11</td>
 <td data-label="日付">2026-12-24</td>
@@ -487,6 +493,112 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-19</td>
 <td data-label="PR">#1</td>
 <td data-label="変更の概要"><div class="cw xl">汎用版 0.2.0。作成・同期のコマンド、入口 <code class="cc nw">/pj</code>、技術選定とインフラのチーム、文書の様式</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-0-7-12-の詳細">0.7.12 の詳細</h2>
+<p>実装チームの期待値の守りの穴を塞いだ版である（backlog 171 のうち守りの部分）。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>見つかった穴</th>
+<th>直し</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw xl">実装者が <code>tests/unit/internal/conftest.py</code> を書けて、そこから全部のテストに skip を付けると、<code class="nw">pytest</code> は終了コード 0 で通った</div></td>
+<td><div class="cw xl">実装者は <code class="nw">conftest.py</code>・<code class="nw">pytest.ini</code>・<code class="nw">pytest.toml</code>・<code class="nw">tox.ini</code>・<code class="nw">setup.cfg</code>・<code class="nw">pyproject.toml</code> を、test-writer は <code class="nw">conftest.py</code> 以外の設定のファイルを書けない（<code class="nw">.claude/hooks/policy.json</code> の <code class="nw">test_config</code>）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">契約のテスト（<code class="nw">tests/unit/</code> の internal 以外と <code class="nw">tests/steps/</code>）が飛ばされても、検査は通った</div></td>
+<td><div class="cw xl"><code class="nw">spec_check.py --build</code> に U4 を足した。<code class="nw">tools/contract_tests.py</code> が契約のテストだけを走らせ、skip・xfail・xpass・除外・収集の失敗・失敗が 1 件でもあればエラーにする。<code class="nw">tests/unit/internal/</code> は読まない</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">確定の印 <code class="nw">.claude/state/tests-locked</code> は Git に入らない 1 個のファイルで、Actions の新しい checkout には無く、手元では次の feature の新しいテストまで止めた</div></td>
+<td><div class="cw xl"><code class="nw">tools/test_lock.py</code> が feature ごとの一覧（<code>docs/00-project/test-locks/{feature}.json</code>。ファイルと sha256・凍結の版）を書く。載ったファイルは test-writer が書けず、載っていない新しいテストは書ける。<code class="nw">spec_check.py --build</code> の U5 がファイルとの一致を、U6 が一覧に無いテストを見る（一覧が 1 つでもある案件ではエラー、無い案件では警告）</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">test-writer がひな形の <code class="nw">tests/conftest.py</code> を 2 行書き換えるだけで、確定したテストが全部空振りになった。次の feature で新しく置いた <code class="nw">conftest.py</code>・テストのファイルからも同じことができた</div></td>
+<td><div class="cw xl">契約のテストに効く <code class="nw">conftest.py</code>・<code class="nw">__init__.py</code>（上の階層の分も）を一覧に入れた。上の階層の分は担当が書けず、確定したテストに効くものは後から足せない（hooks が止め、道具も確定しない。U5 がエラー）。契約のテストは feature の一覧ごとに別のプロセスで走らせる</div></td>
+</tr>
+<tr>
+<td><div class="cw xl"><code class="nw">src/</code> のモジュールが import のときに pytest の走り方を書き換えると、落ちるテストが通った。シナリオの一部だけを集めないこともできた</div></td>
+<td><div class="cw xl"><code class="nw">contract_plugin.py</code> が、走り方の主な関数の差し替えと、モジュールにあるのに集められていないテストの関数を見る（U4）。作業の木の pyc は読まない</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">確定の一覧を消した PR は、CI が U6 の警告だけで通った。テストと一覧の指紋を両方書き換えた PR は、何も出ずに通った</div></td>
+<td><div class="cw xl">案件の CI が <code>tools/test_lock.py check --base</code> で、main の一覧から、消えた・指紋が変わった分が無いかを見る</div></td>
+</tr>
+<tr>
+<td><div class="cw xl">確定したテストが <code class="nw">tests/data/</code>・<code class="nw">tests/helpers.py</code>・<code class="nw">tests/golden/</code> から期待値を読むと、後から書き換えられた</div></td>
+<td><div class="cw xl">確定の時点で <code class="nw">tests/</code> の下にあったファイルの全部に指紋を取る。新しいファイルは今までどおり足せる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>画面を通す結合</td>
+<td><div class="cw xl">0.7.9 で案件の CI が <code class="nw">@e2e</code> を飛ばすようになったので、CI（<code class="nw">CI_SKIP_E2E</code>）では <code class="nw">tests/steps/</code> の <code class="nw">@e2e</code> の skip を U4 に数えない（e2e の印があり、<code class="nw">tests/conftest.py</code> の理由で飛んだものだけ）。手元の検査では通ることが要る</div></td>
+</tr>
+<tr>
+<td>後から置くモジュール</td>
+<td><div class="cw xl">テストの名前でない <code class="nw">.py</code> は <code class="nw">conftest.py</code> と同じに扱い、確定したテストがあるディレクトリとその上には足せない（<code class="nw">tests/unit/helpers.py</code> を置くと、確定したテストの <code class="nw">from helpers import …</code> が横取りされた）。確定した補助のモジュールと同じ名前のパッケージも足せない</div></td>
+</tr>
+<tr>
+<td>除外の見つけ方</td>
+<td><div class="cw xl">junitxml には除外や集めた後に外した分が出ないため、pytest の plugin（<code class="nw">tools/contract_plugin.py</code>）で集めた時点から追い、ファイルに書いてあるテストの関数が集められていないかも見る</div></td>
+</tr>
+<tr>
+<td>一覧の置き場</td>
+<td><div class="cw xl"><code class="nw">docs/00-project/runs/</code> は案件リードが記録の枝にだけ送るので、その外に置く。作業の枝にテストと一緒に入る</div></td>
+</tr>
+<tr>
+<td>確定と解除</td>
+<td><div class="cw xl">統括だけが打つ（担当の Subagent は hooks が止める）。解除は、確定した版より後の凍結の版で <code class="nw">specs/</code> が変わったときだけできる。それ以外で期待値を直すのは人で、一覧を消してから直す</div></td>
+</tr>
+<tr>
+<td>指紋を取らないもの</td>
+<td><div class="cw xl"><code class="nw">tests/unit/internal/</code>（実装者の細部のテスト）・<code class="nw">tests/tools/</code>（汎用版の道具のテスト。test-writer は書けない）・隠しファイル・Git が無視する実行の出力</div></td>
+</tr>
+<tr>
+<td>PR の CI を通る書き換え</td>
+<td><div class="cw xl">仕様の改訂で解いて確定し直した一覧（凍結の版が新しくなり <code class="nw">specs/</code> に差がある）と、汎用版の同期が直した <code class="nw">tests/conftest.py</code>。人が期待値を直した PR は赤になるので、人が差分を確かめてマージする（案件リードは赤の PR をマージしない）</div></td>
+</tr>
+<tr>
+<td>一覧を書く所</td>
+<td><div class="cw xl">一覧のファイルは道具だけが書く（担当・ループの統括・案件リードは直接書けない）</div></td>
+</tr>
+<tr>
+<td>Stop の検査</td>
+<td><div class="cw xl">実装のループでは、確定していない契約のテストがあると終わらせない。時間切れも「通った」にしない。時間の上限を 600 秒から 900 秒にした</div></td>
+</tr>
+<tr>
+<td>速さ</td>
+<td><div class="cw xl"><code class="nw">spec_check.py --build</code> は契約のテストを走らせる分だけ時間がかかる。案件の CI では <code class="nw">pytest -q</code> と合わせて 2 回走る</div></td>
+</tr>
+<tr>
+<td>既存の案件</td>
+<td><div class="cw xl">同期の後、今ある契約のテストは一覧に無い。期待値が決まっているものは <code>uv run python tools/test_lock.py lock --feature &lt;名前&gt;</code> で確定する（同期の案内に出る。U6 の警告）。前の印 <code class="nw">.claude/state/tests-locked</code> は使わない（残っていても効かない）。<code class="nw">tests/conftest.py</code> は最初に確定した feature の一覧に入る（同期が汎用版の分を直したときは指紋も直す）</div></td>
+</tr>
+<tr>
+<td>配るテストの直し（#72）</td>
+<td><div class="cw xl">配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</div></td>
+</tr>
+<tr>
+<td>残る穴</td>
+<td><div class="cw xl">同じプロセスで動くコードによる書き換えは全部は拾えない、依存を足すコマンドを hooks が止めていない、など（<a href="./backlog.html">後でやること</a> の 176〜182）</div></td>
 </tr>
 </tbody>
 </table>

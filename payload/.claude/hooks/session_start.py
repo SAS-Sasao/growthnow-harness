@@ -8,7 +8,7 @@ import re
 import subprocess
 import sys
 
-from _common import HOOKS, context, read_input, root
+from _common import HOOKS, context, deploy_mode, read_input, root
 
 inp = read_input()
 base = root(inp)
@@ -63,6 +63,13 @@ facts = [
     f"- 問合せ: {inq_all} 件（未回答 {inq_open} 件） / 未決（Q）: {q} 件 / 決定（DC）: {dc} 件",
     "- 設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む",
 ]
+if os.environ.get("GROWTHNOW_LOOP") != "1" and not os.environ.get("GITHUB_ACTIONS"):
+    try:   # 手元に外に出す鍵が無いか・公開できるモードなら人の承認の設定があるか（tools/publish_keys.py）
+        sys.path.insert(0, str(HOOKS.parent.parent / "tools"))
+        import publish_keys
+        facts += publish_keys.session_lines(base, mode=deploy_mode(base))
+    except Exception as e:
+        facts.append(f"- 注意: 外に出す鍵の確かめはできなかった（{type(e).__name__}）")
 if "--facts" in sys.argv:
     print(json.dumps(facts, ensure_ascii=False))
     raise SystemExit(0)

@@ -5,9 +5,12 @@ import pathlib
 import re
 import shlex
 
-from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, test_locks, who
+from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, policy,
+                     read_input, rel, root, test_locks, who)
 from _lead_bash import (PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, gh_reason, main_git, move, moved, plan_reason,
                         root_reason, run_targets, shell_args, signal_reason, tool_outputs, unread_reason, unwrap)
+from _project_guards import (approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
+                             publish_reason, tunnel_reason, user_config_write, writes_git_record)
 
 inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -180,6 +183,16 @@ if (re.search(r"git\s+tag\b.*\b(req|spec)/v", cmd) and re.search(r"git\s+tag(?![
     deny("フェーズゲートのタグ（req/vN・spec/vN）は workflow（req-release・spec-release）だけが打つ")
 if re.search(r"(^|[\s;|&])(cat|less|head|tail|source|\.)\s+[^\s]*\.env\b", cmd):
     deny(".env などの秘密情報は読まない")
+if (what := publish_reason(cmd)) and (source := local_source(root(inp))):     # 下の反映の止めより先（理由を分かるようにする）
+    deny(f"{LOCAL_MODE}: {what}（{source}）。{SWITCH}")
+if what := tunnel_reason(cmd):          # どのモードでも。鍵が要らないので、鍵の置き場の壁では止まらない
+    deny(f"手元の口を外に出すトンネルは、どのモードでも使わない: {what}（デプロイの手順ではない。要るときは人が手で開く）")
+if what := approval_reason(cmd):        # どのモードでも。外に出す操作の壁（人の承認と鍵）を AI が動かさない
+    deny(f"デプロイの承認と environment・secret の設定は人が GitHub の画面で行う: {what}")
+if (name := git_override(cmd)) and (source := local_source(root(inp))):
+    deny(f"デプロイのモードが local の間は、git の設定や場所を差し替える指定（{name}）を使わない（origin/main の記録を偽れる。{source}）")
+if (name := writes_git_record(cmd)) and (source := local_source(root(inp))):
+    deny(f"デプロイのモードが local の間は、{name} で .git の設定と参照を書き換えない（origin/main の記録を偽れる。{source}）")
 if re.search(r"\baws\s+\S+\s+(create|delete|put|update|terminate|run|deploy|start|stop)", cmd):
     deny("AWS への書き込みのコマンドは止めている（反映は Actions だけ）")
 if re.search(r"git\s+push\b[^;&|]*\s(\S+:)?main(?![\w/.-])", cmd):
@@ -338,6 +351,16 @@ if reason := discards_changes(cmd, pathlib.Path(inp.get("cwd") or root(inp))):  
     deny(f"{LEAD_MARK} {reason}" if lead_session(inp) else reason)
 
 targets = written_paths(cmd) + tool_written(cmd)
+# 反映の守りが読む値（project.yaml の run.deploy と origin/main の記録）は、守られる側が緩められないようにする
+changed = mode_file_write(cmd, root(inp)) or ("project.yaml への書き込み" if "project.yaml" in targets else None)
+if changed and (source := local_source(root(inp))):
+    deny(f"デプロイのモードが local の間は、コマンドで project.yaml を書き換えない（{changed}。{source}）。"
+         f"直すときは Edit・Write を使う（run.deploy を緩めるのは人。{SWITCH}）")
+if any(moves_remote_record(sub, args) for sub, args, _ in git_calls(cmd, pathlib.Path(inp.get("cwd") or root(inp)))) \
+        or any(re.match(r"\.git/(refs/|logs/|packed-refs$|config(\.worktree)?$)", t) for t in targets):
+    deny("origin/main の記録（remote の設定と refs/remotes）は手で動かさない（反映の守りが読む）。更新は git fetch origin で行う")
+if (name := user_config_write(cmd, targets, root(inp))) and (source := local_source(root(inp))):
+    deny(f"デプロイのモードが local の間は、利用者の git の設定を書き換えない: {name}（origin の行き先を変えられる。{source}）")
 if any(re.match(r"db/(schema\.sql|migrations/)", t) for t in targets):
     deny("db/schema.sql・db/migrations/ は生成物。tools/gen_ddl.py で作る")
 guarded = agent in pol["protected"]["agents"] or agent == "loop-main"
@@ -345,6 +368,12 @@ if guarded and any(re.match(r"(specs|tests/golden)/", t) for t in targets):
     deny(f"{agent} は仕様書・golden master を Bash でも書き換えられない")
 if agent == "implementer" and any(re.match(r"tests/(steps|unit)/", t) and not t.startswith("tests/unit/internal/") for t in targets):
     deny("implementer はテストを書き換えられない")
+# 依存の定義と lock は env-engineer が書く（Edit・Write の側は guard_write.py）
+deps = pol["dependencies"]
+if agent in deps["agents"]:
+    changed = dependency_reason(cmd) or next((t for t in targets if match(t, deps["paths"])), None)
+    if changed:
+        deny(f"{agent} は依存の定義と lock を変えない（{changed}）。{deps['hint']}")
 if bad := [t for t in targets if pathlib.PurePosixPath(t).name in pol["test_config"].get(agent, [])]:
     deny(f"{agent} は pytest の集め方・飛ばし方を変えるファイル（{', '.join(bad)}）を Bash でも書けない")
 

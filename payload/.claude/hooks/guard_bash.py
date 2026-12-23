@@ -5,8 +5,9 @@ import pathlib
 import re
 import shlex
 
-from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, who
+from _common import LEAD_MARK, LOCAL_ONLY, deny, lead_config, lead_session, local_only, match, policy, read_input, rel, root, who
 from _lead_bash import UNREADABLE, Git, gh_reason, main_git, move, run_targets, signal_reason, tool_outputs, unwrap
+from _project_guards import dependency_reason, local_only_reason
 
 inp = read_input()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -181,6 +182,8 @@ if (re.search(r"git\s+tag\b.*\b(req|spec)/v", cmd) and re.search(r"git\s+tag(?![
     deny("フェーズゲートのタグ（req/vN・spec/vN）は workflow（req-release・spec-release）だけが打つ")
 if re.search(r"(^|[\s;|&])(cat|less|head|tail|source|\.)\s+[^\s]*\.env\b", cmd):
     deny(".env などの秘密情報は読まない")
+if local_only(root(inp)) and (what := local_only_reason(cmd)):     # 下の反映の止めより先（理由を分かるようにする）
+    deny(f"{LOCAL_ONLY}: {what}（project.yaml の run.local_only が true）")
 if re.search(r"\baws\s+\S+\s+(create|delete|put|update|terminate|run|deploy|start|stop)", cmd):
     deny("AWS への書き込みのコマンドは止めている（反映は Actions だけ）")
 if re.search(r"git\s+push\b[^;&|]*\s(\S+:)?main(?![\w/.-])", cmd):
@@ -284,6 +287,12 @@ if guarded and any(re.match(r"(specs|tests/golden)/", t) for t in targets):
     deny(f"{agent} は仕様書・golden master を Bash でも書き換えられない")
 if agent == "implementer" and any(re.match(r"tests/(steps|unit)/", t) and not t.startswith("tests/unit/internal/") for t in targets):
     deny("implementer はテストを書き換えられない")
+# 依存の定義と lock は env-engineer が書く（Edit・Write の側は guard_write.py）
+deps = pol["dependencies"]
+if agent in deps["agents"]:
+    changed = dependency_reason(cmd) or next((t for t in targets if match(t, deps["paths"])), None)
+    if changed:
+        deny(f"{agent} は依存の定義と lock を変えない（{changed}）。{deps['hint']}")
 # 担当は Bash でも、書いてよい場所（policy.json）と一時のファイルの置き場所（.claude/state/tmp/）にしか書かない
 if agent in pol["agents"] and targets:
     allowed = list(pol["agents"][agent]) + [".claude/state/tmp/*"]

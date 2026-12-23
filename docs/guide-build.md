@@ -11,7 +11,8 @@
 ## このチームでできること
 
 - 凍結した仕様（タグ `spec/vN`）の feature ごとに、テストを書く → 確定する → 実装する → レビューのループを回す（`build-loop`）
-- 環境（Dockerfile・`compose.yaml`・`.devcontainer/`）を用意する（`env-engineer`）
+- 環境（Dockerfile・`compose.yaml`・`.devcontainer/`）と、アプリの依存の定義・lock を用意する（`env-engineer`。実装の担当は依存を書けず、足したいときは `env-engineer` に頼む）
+- `project.yaml` の `run.local_only: true`（ローカル限定）の案件では、外へ公開・反映するコマンドを守りが止め、デプロイのモードは `local` だけになる（push・PR・CI・マージはふだんどおり。設定を変えるのは人）
 - デプロイのモード（`local` 既定・`poc`・`aws`）を選んで、受入のエビデンスを出す
 - 要件定義の途中で画面の動きを見せたいとき、一部の機能だけ先に作る（PoC）
 

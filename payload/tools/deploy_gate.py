@@ -93,6 +93,19 @@ def infra_repo(root: pathlib.Path) -> str:
     return "" if v.startswith("{{") else v
 
 
+LOCAL_ONLY = "ローカル限定の案件。公開・反映は project.yaml の設定を変えてから（人の判断）"   # hooks の _common.py と同じ文
+
+
+def local_only(root: pathlib.Path) -> bool:
+    """project.yaml の run.local_only（hooks の _common.local_only と同じ読み方の値の判定）。"""
+    p = root / "project.yaml"
+    try:
+        v = (((_load_yaml(p) or {}).get("run") or {}) if p.exists() else {}).get("local_only")
+    except Exception:
+        return False
+    return _s(v).lower() not in ("", "false", "no", "off")
+
+
 def default_mode(root: pathlib.Path) -> str:
     """project.yaml の run.deploy（無ければ local）。"""
     p = root / "project.yaml"
@@ -164,6 +177,9 @@ def check(root: pathlib.Path, target: str, ci: bool = False, environ: dict | Non
     if target == "local":
         return {"target": target, "ok": True, "missing": [], "env": None,
                 "hint": "ローカルで実施まで（テストとエビデンスを手元で取り、どこにも出さない）"}
+    if local_only(root):
+        return {"target": target, "ok": False, "local_only": True, "env": None, "hint": "",
+                "missing": [f"{LOCAL_ONLY}（project.yaml の run.local_only が true）"]}
     missing: list[str] = []
     repo = infra_repo(root)
     if target == "aws" and not repo:
@@ -209,6 +225,8 @@ def message(res: dict) -> str:
         env = res.get("env") or {}
         return (f"デプロイのモード: {t}。{LABEL.get(t, t)} の環境は用意済み（URL {env.get('url')}・反映日 {env.get('applied_on')}・"
                 f"IaC の版 {env.get('iac_version')}）。デプロイに進んでよい")
+    if res.get("local_only"):
+        return "\n".join([f"止めた: デプロイのモード {t} は使えない。", *[f"- {m}" for m in res["missing"]]])
     lines = [f"止めた: デプロイのモード {t} の環境がまだ用意されていない。"
              + (f"AWS へのデプロイは、インフラのチームが AWS の環境を構築するまで進めない。" if t == "aws" else ""),
              "足りないもの:"]

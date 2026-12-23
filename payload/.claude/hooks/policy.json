@@ -30,6 +30,24 @@
       "tests/unit/internal/*"
     ]
   },
+  "dependencies": {
+    "paths": [
+      "pyproject.toml",
+      "uv.lock",
+      "package.json",
+      "package-lock.json",
+      "*/pyproject.toml",
+      "*/uv.lock",
+      "*/package.json",
+      "*/package-lock.json"
+    ],
+    "agents": [
+      "implementer",
+      "test-writer",
+      "loop-main"
+    ],
+    "hint": "足したいライブラリの名前・版の案・理由を返し、env-engineer に頼む（呼ぶのはオーケストレーター）"
+  },
   "loop_main": [
     ".claude/state/*",
     "docs/00-project/runs/*"
@@ -181,7 +199,15 @@
       "docker/*",
       ".dockerignore",
       "compose.yaml",
-      ".devcontainer/*"
+      ".devcontainer/*",
+      "pyproject.toml",
+      "uv.lock",
+      "package.json",
+      "package-lock.json",
+      "src/package.json",
+      "src/package-lock.json",
+      "src/*/package.json",
+      "src/*/package-lock.json"
     ],
     "poc-builder": [
       "poc/*"

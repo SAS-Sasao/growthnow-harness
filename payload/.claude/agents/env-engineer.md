@@ -18,6 +18,7 @@ color: orange
 
 ## 書くもの
 - `Dockerfile`・`docker/`・`compose.yaml`・`.devcontainer/`
+- アプリの依存の定義と lock: `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`（`src/` の下の画面のものを含む）。ほかの担当は書けない。`uv add`・`npm install <名前>` で版を固定して足し、lock も一緒に残す。技術スタックに無いライブラリは足さず、理由を返す。`pyproject.toml` は依存のほかの所（テストの設定など）を変えない
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 

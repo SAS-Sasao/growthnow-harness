@@ -34,6 +34,8 @@ model: opus
 | `poc` | Vercel + Neon の簡易デプロイまで（workflow `deploy` の target poc） | Vercel のプロジェクト・Neon・秘密情報。インフラのリポジトリの `/infra-team --env poc` |
 | `aws` | AWS へのデプロイ（workflow `deploy` の target aws。反映は environment `production` の人の承認） | AWS の環境。インフラのリポジトリの `/infra-team --env aws` |
 
+`project.yaml` の `run.local_only` が true の案件（ローカル限定）は `local` だけ。守りが外へ公開・反映するコマンドを止め、下の検査も `poc`・`aws` を止める。設定を変えるのは人だけ（AI は `local_only` を書き換えない）。push・PR・CI はふだんどおり。
+
 1. `uv run python tools/deploy_gate.py check --target <モード>` を回す（Actions の build-loop も、ループの前に Issue の本文で同じ検査を回す）
 2. **終了コードが 1 なら、その場で止める。** 出力の「足りないもの」と「先にやること」をそのまま人に見せ、Issue があれば `loop:blocked` を付けて同じ文をコメントする。`aws` で止まったときは、**先にインフラのリポジトリで `/infra-team --env aws` を回して AWS の環境を構築する**よう促す。モードを `local` に落として黙って続けない（人が `local` を選び直したときだけ続ける）
 3. 判定の材料は `docs/00-project/environments.yaml`（環境の記録。インフラのチームが反映のたびに書く）と `project.yaml` の `infra_repo`。Actions（`--ci`）ではさらに、vars・secrets（`poc` は `VERCEL_TOKEN`・`NEON_API_KEY` など）と道具（`poc` は Node.js 22 以上と npx で、Vercel CLI は `vercel@` の固定の版。`aws` は AWS CLI v2）の有無を見る。この 2 つを AI が書き足して通してはいけない（環境の記録はインフラのチームだけが書く）
@@ -48,6 +50,8 @@ model: opus
 ## 2. 環境（最初の 1 回）
 
 確定した技術スタック（`docs/02-design/00-architecture/tech-stack.yaml`）の環境（`compose.yaml`・`Dockerfile`）が無い、または技術スタックが変わったときは、先に `env-engineer` を呼ぶ（Skill `env-setup`）。`docker compose up -d` と疎通の確認が通るまで実装に進まない。
+
+**依存を足すとき**: 依存の定義と lock を書けるのは `env-engineer` だけ。`implementer`・`test-writer` がライブラリを要ると返したら、確定した技術スタックにあるもの（とその部品）は `env-engineer` に版を固定して足させ、確かめてから元の担当に戻す。技術スタックに無いものは 4 節の「確定していない技術」として止める。
 
 ## 3. 1 周
 

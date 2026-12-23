@@ -1,0 +1,270 @@
+"""案件の設定と担当で決まる Bash の守りの判定（guard_bash が使う。標準ライブラリだけで動く）。
+
+- local_only_reason: ローカル限定の案件で、外へ公開・反映するコマンド
+- dependency_reason: アプリの依存の定義と lock を書き換えるコマンド
+コマンドの文字列で見分けるため漏れは残る（シェルのスクリプトの中身・MCP の道具は見ない）。"""
+import re
+
+from _lead_bash import SHELLS, expand, unwrap, uv_command
+
+# 道具の別の名前（npm のパッケージ名・短い名前）→ 表で引く名前
+ALIASES = {"vc": "vercel", "netlify-cli": "netlify", "ntl": "netlify", "aws-cdk": "cdk", "firebase-tools": "firebase",
+           "flyctl": "fly", "@railway/cli": "railway", "localtunnel": "lt", "neon": "neonctl", "tofu": "terraform",
+           "terragrunt": "terraform", "podman": "docker", "docker-compose": "compose", "awscli": "aws"}
+# 値を次の語に取る指定（副コマンドを拾うときに値を飛ばす）
+VALUE_OPTIONS = {
+    "vercel": ("--token", "-t", "--cwd", "--scope", "-S", "--local-config", "-A", "--global-config", "-Q", "--team", "-T"),
+    "aws": ("--profile", "--region", "--endpoint-url", "--output", "--query", "--color", "--ca-bundle", "--cli-binary-format",
+            "--cli-read-timeout", "--cli-connect-timeout"),
+    "cdk": ("--profile", "--app", "-a", "--context", "-c", "--output", "-o", "--outputs-file", "--require-approval", "--region"),
+    "gh": ("-R", "--repo", "-f", "--raw-field", "-F", "--field", "-r", "--ref", "-X", "--method", "-H", "--header"),
+    "docker": ("-H", "--host", "--context", "--config", "-l", "--log-level", "-f", "--file", "-p", "--project-name",
+               "--project-directory", "--env-file", "--profile", "--builder"),
+    "terraform": (), "netlify": ("--auth", "--site", "--filter"),
+    "npm": ("--prefix", "--registry", "--workspace", "-w"), "pnpm": ("-C", "--dir", "--filter", "-F"), "yarn": ("--cwd",),
+}
+# 「この副コマンドだけ通す」道具（ほかの副コマンドと、副コマンドなしは公開・反映とみなす）
+READ_ONLY = {
+    "vercel": ("dev", "build", "ls", "list", "inspect", "logs", "log", "whoami", "help", "pull", "login", "logout"),
+    "cdk": ("synth", "synthesize", "diff", "ls", "list", "doctor", "context", "init", "acknowledge", "notices", "docs",
+            "version", "metadata", "flags"),
+    "ngrok": ("version", "help", "config", "update"),
+    "lt": (),
+    "neonctl": ("help",),
+    "surge": (),
+}
+# 「この副コマンドは止める」道具
+PUBLISHING = {
+    "netlify": ("deploy", "init", "watch", "api"),
+    "wrangler": ("deploy", "publish", "versions", "rollback", "secret"),
+    "fly": ("deploy", "launch", "machine", "m", "scale", "ips", "certs", "secrets"),
+    "railway": ("up", "deploy", "redeploy", "domain", "add", "init", "down"),
+    "terraform": ("apply", "destroy", "import"),
+    "pulumi": ("up", "destroy", "import"),
+    "sam": ("deploy", "sync", "delete", "publish"),
+    "serverless": ("deploy", "remove"), "sls": ("deploy", "remove"),
+    "amplify": ("publish", "push", "delete"),
+    "eb": ("deploy", "create"),
+    "twine": ("upload",),
+}
+# gh workflow run・enable で通す workflow（アプリをどこにも反映しないもの）。名前が読めないものは止める
+QUIET_WORKFLOWS = ("ci", "spec-check", "spec-release", "req-release", "visual-check", "docs-pages", "build-loop")
+AWS_READ = ("describe", "get", "list", "ls", "head", "help", "lookup", "validate", "search", "filter", "batch-get", "query",
+            "scan", "wait", "tail")
+LOCAL_URL = re.compile(r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/|$)")
+PUBLISH_URL = re.compile(r"api\.github\.com/\S*dispatches|api\.vercel\.com/v1/integrations/deploy|api\.netlify\.com/build_hooks")
+SSH_VALUE = "bcDEeFIiJLlmOoPpSWw"
+DEPLOY_SCRIPT = re.compile(r"(^|/)deploy/[^/]+\.sh$")
+
+
+def tool_name(word: str) -> str:
+    """語を道具の名前にする。場所（./node_modules/.bin/）と版（@69.5.1）は外す。"""
+    if word.startswith("@"):
+        name = "@" + word[1:].split("@")[0]
+    else:
+        name = word.rpartition("/")[2].split("@")[0]
+    return ALIASES.get(name, name)
+
+
+def positionals(tool: str, args: list[str]) -> list[str]:
+    out, takes = [], VALUE_OPTIONS.get(tool, ())
+    rest = list(args)
+    while rest:
+        a = rest.pop(0)
+        if a.startswith("-") and a != "-":
+            if a in takes and rest:
+                rest.pop(0)
+        else:
+            out.append(a)
+    return out
+
+
+def option_value(args: list[str], *names: str) -> str | None:
+    for i, a in enumerate(args):
+        key, eq, value = a.partition("=")
+        if key in names:
+            return value if eq else (args[i + 1] if i + 1 < len(args) else "")
+    return None
+
+
+def runner_target(words: list[str]) -> list[str] | None:
+    """npx・pnpm dlx・uv run などの、後ろで走らせる語。そういう形でなければ None。"""
+    head, rest = tool_name(words[0]), list(words[1:])
+    if head == "uv":
+        _, sub, inner = uv_command(words)
+        if sub == "run" and inner:
+            return inner
+        if sub == "tool" and "run" in words:
+            rest = words[words.index("run") + 1:]
+        else:
+            return None
+    elif head in ("npm", "pnpm", "yarn", "bun"):
+        found = positionals(head if head in VALUE_OPTIONS else "npm", rest)
+        if not found:
+            return None
+        if found[0] in ("exec", "x", "dlx"):
+            rest = rest[rest.index(found[0]) + 1:]
+        elif head in ("pnpm", "yarn") and (tool_name(found[0]) in READ_ONLY or tool_name(found[0]) in PUBLISHING):
+            return rest[rest.index(found[0]):]                 # pnpm vercel deploy
+        else:
+            return None
+    elif head == "python" or re.fullmatch(r"python[\d.]*", head):
+        return rest[rest.index("-m") + 1:] if "-m" in rest[:-1] else None
+    elif head not in ("npx", "bunx", "pnpx", "uvx", "pipx"):
+        return None
+    if head == "pipx" and rest[:1] == ["run"]:
+        rest = rest[1:]
+    while rest and rest[0].startswith("-"):
+        option = rest.pop(0)
+        if option == "--":
+            break
+        if option in ("-c", "--call") and rest:
+            return ["sh", "-c", rest[0]]
+        if option in ("-p", "--package", "--from", "--with", "--python") and rest:
+            rest.pop(0)
+    return rest or None
+
+
+def commands(cmd: str, depth: int = 0):
+    """コマンドの中で走らせる語の並び。前置き・bash -c の中・$( ) の中・npx などの後ろまで。"""
+    text = cmd.replace("`", " ; ")
+    found = [words for _, words in expand(text)]
+    if depth < 2:      # 引用符の中の $( ) はシェルが走らせる（heredoc の本文は走らせる語ではないので読まない）
+        for inner in re.findall(r"\$\(([^()]*)\)", text):
+            if "<<" not in inner:
+                yield from commands(inner, depth + 1)
+    for words in found:
+        for _ in range(4):
+            yield words
+            target = runner_target(words)
+            if not target:
+                break
+            _, words = unwrap(target)
+            if not words:
+                break
+            if tool_name(words[0]) in SHELLS and len(words) > 2 and depth < 2:
+                yield from commands(words[2], depth + 1)
+                break
+
+
+def reverse_forward(args: list[str]) -> bool:
+    """ssh の -R（相手の側の口を手元へつなぐ = 手元を外へ出す）。"""
+    rest, hosts = list(args), 0
+    while rest and hosts < 2:                      # 接続先の次の語からは、相手で走らせるコマンド
+        a = rest.pop(0)
+        if not a.startswith("-") or a == "-":
+            hosts += 1
+            continue
+        for i, c in enumerate(a[1:], 1):
+            if c == "R":
+                return True
+            if c in SSH_VALUE:
+                value = a[i + 1:] or (rest.pop(0) if rest else "")
+                if c == "o" and value.lower().startswith("remoteforward"):
+                    return True
+                break
+    return False
+
+
+def aws_publishes(args: list[str]) -> bool:
+    if "--version" in args or LOCAL_URL.match(option_value(args, "--endpoint-url") or ""):
+        return False
+    found = positionals("aws", args)
+    if len(found) < 2 or found[0] in ("configure", "help", "sso"):
+        return False
+    service, op = found[0], found[1]
+    if service == "s3" and op in ("cp", "sync"):
+        return any(a.startswith(("s3://", "$")) for a in found[3:])     # 行き先が S3。手元への取り込みは通す
+    return not op.startswith(AWS_READ)
+
+
+def workflow_publishes(args: list[str]) -> bool:
+    found = positionals("gh", args)
+    if found[:1] == ["api"]:
+        return any("dispatches" in a for a in args)
+    if found[:2] not in (["workflow", "run"], ["workflow", "enable"]):
+        return False
+    name = found[2] if len(found) > 2 else ""
+    return re.sub(r"\.ya?ml$", "", name.rpartition("/")[2]) not in QUIET_WORKFLOWS
+
+
+def publishes(words: list[str]) -> str | None:
+    """1 つのコマンドが外へ公開・反映するなら、その呼び名。"""
+    head, args = tool_name(words[0]), words[1:]
+    if DEPLOY_SCRIPT.search(words[0]) or head in (*SHELLS, "source", "."):
+        return next((a for a in [words[0], *args] if DEPLOY_SCRIPT.search(a)), None)
+    if args and args[0] in ("--version", "--help", "-h", "version"):
+        return None
+    found = positionals(head, args)
+    sub = found[0] if found else ""
+    shown = f"{head} {sub}".strip()
+    if head in ("curl", "wget", "http", "https"):
+        return head if any(PUBLISH_URL.search(a) for a in args) else None
+    if head == "gh":
+        return f"gh {' '.join(found[:3])}" if workflow_publishes(args) else None
+    if head == "aws":
+        return "aws " + " ".join(found[:2]) if aws_publishes(args) else None
+    if head == "ssh" or head == "autossh":
+        return "ssh -R" if reverse_forward(args) else None
+    if head == "tailscale":
+        return "tailscale funnel" if sub == "funnel" and found[1:2] not in (["status"], ["reset"]) and found[-1:] != ["off"] else None
+    if head == "cloudflared":
+        return "cloudflared tunnel" if "--url" in args or (sub == "tunnel" and found[1:2] not in (["list"], ["info"], ["help"])) else None
+    if head == "docker":
+        push = sub == "push" or found[1:2] == ["push"] or "--push" in args or \
+            (sub in ("buildx", "build") and any("type=registry" in a or "push=true" in a for a in args))
+        return "docker push" if push else None
+    if head == "compose":
+        return "docker compose push" if "push" in found[:1] else None
+    if head == "vercel":
+        if sub == "env" and found[1:2] in (["ls"], ["pull"], ["list"]):
+            return None
+        return None if sub in READ_ONLY["vercel"] else shown
+    if head == "netlify" and (sub.startswith(("sites:", "env:set", "env:unset", "env:import")) or (sub == "dev" and "--live" in args)):
+        return shown
+    if head == "wrangler" and sub == "pages" and found[1:2] in (["deploy"], ["publish"]):
+        return "wrangler pages deploy"
+    if head == "terraform" and sub == "state" and found[1:2] in (["rm"], ["push"]):
+        return "terraform state"
+    if head in ("firebase", "gcloud", "copilot") and any(p == "deploy" or p.endswith(":deploy") for p in found):
+        return f"{head} deploy"
+    if head == "az" and (found[:2] == ["webapp", "up"] or (sub == "deployment" and "create" in found)):
+        return "az " + " ".join(found[:3])
+    if head in ("npm", "pnpm", "yarn", "bun", "uv") and (sub == "publish" or found[:2] == ["npm", "publish"]):
+        return f"{head} publish"
+    if head in ("npm", "pnpm", "yarn", "bun"):
+        script = found[1] if sub in ("run", "run-script") and len(found) > 1 else sub
+        return f"{head} run {script}" if script.startswith("deploy") else None
+    if head == "make":
+        return next((f"make {p}" for p in found if p.startswith(("deploy", "publish"))), None)
+    if head in ("vercel", "cdk", "ngrok", "lt", "neonctl", "surge"):
+        if head in ("cdk", "neonctl", "ngrok") and not sub:
+            return None
+        return None if sub in READ_ONLY[head] else shown
+    return shown if sub in PUBLISHING.get(head, ()) else None
+
+
+def local_only_reason(cmd: str) -> str | None:
+    return next((what for words in commands(cmd) if (what := publishes(words))), None)
+
+
+def changes_dependencies(words: list[str]) -> str | None:
+    head, args = tool_name(words[0]), words[1:]
+    if head == "uv":
+        found = [a for a in args if not a.startswith("-")]
+        sub = found[0] if found else ""
+        if sub in ("add", "remove") or (sub in ("lock", "sync") and any(
+                a == "-U" or a == "-P" or a.startswith(("--upgrade", "-P")) for a in args)):
+            return f"uv {sub}"
+    if head in ("npm", "pnpm", "yarn", "bun"):
+        found = positionals(head if head in VALUE_OPTIONS else "npm", args)
+        sub = found[0] if found else ""
+        if sub in ("uninstall", "un", "remove", "rm", "r", "unlink", "update", "up", "upgrade", "dedupe") \
+                or (sub in ("install", "i", "add", "in", "isntall", "link") and len(found) > 1) \
+                or found[:2] in (["pkg", "set"], ["pkg", "delete"]):
+            return f"{head} {sub}"
+    return None
+
+
+def dependency_reason(cmd: str) -> str | None:
+    return next((what for words in commands(cmd) if (what := changes_dependencies(words))), None)

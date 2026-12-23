@@ -44,6 +44,9 @@ if agent in pol["protected"]["agents"] and match(r, pol["protected"]["paths"]):
 lock = pol["locked_tests"]
 if agent == "test-writer" and (base / lock["state_file"]).exists() and match(r, lock["paths"]) and not match(r, lock["except"]):
     deny(f"テストの期待値は確定している（{lock['state_file']}）。{r} を変えるには人の承認が要る（loop:blocked）")
+deps = pol["dependencies"]
+if agent in deps["agents"] and match(r, deps["paths"]):
+    deny(f"{agent} は依存の定義と lock（{r}）を書かない。{deps['hint']}")
 allowed = pol["agents"][agent]
 if not match(r, allowed):
     deny(f"{agent} が書いてよいのは {', '.join(allowed) or '（無し。読むだけ）'}。{r} は書けない")

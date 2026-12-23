@@ -231,7 +231,7 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 |---|---|---|
 | 要件定義 | `system-architect` | アーキテクチャ全体図（`03-system/architecture.yaml`。層・部品・流れ）と、技術スタックの**案**（`03-system/tech-stack.yaml`。候補・選んだ理由・捨てた案・つながる要件の ID） |
 | 設計 | `system-architect` | 設計に合わせて技術スタックを**確定**する（`02-design/00-architecture/tech-stack.yaml`）。決めたことは決定の記録へ |
-| 実装 | `env-engineer` | 開発を始める前に環境を用意する（Dockerfile・`compose.yaml`・`.devcontainer/`・起動の手順）。確定した技術スタックだけを読む |
+| 実装 | `env-engineer` | 開発を始める前に環境を用意する（Dockerfile・`compose.yaml`・`.devcontainer/`・起動の手順）と、アプリの依存の定義・lock（書けるのはこの担当だけ）。確定した技術スタックだけを読む |
 
 既定（理由が無い限り変えない。変えるときは理由を決定の記録に書く）:
 

@@ -3,6 +3,7 @@ import fnmatch
 import json
 import os
 import pathlib
+import re
 import sys
 
 HOOKS = pathlib.Path(__file__).resolve().parent
@@ -23,6 +24,21 @@ def root(inp: dict) -> pathlib.Path:
 
 def policy() -> dict:
     return json.loads((HOOKS / "policy.json").read_text(encoding="utf-8"))
+
+
+LOCAL_ONLY = "ローカル限定の案件。公開・反映は project.yaml の設定を変えてから（人の判断）"
+
+
+def local_only(base: pathlib.Path) -> bool:
+    """project.yaml の run.local_only。無い・false・空なら絞らない。ほかの値（書き損じ）は止める側に倒す。"""
+    try:
+        text = (base / "project.yaml").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    text = re.sub(r"(?m)(^|\s)#.*", "", text)
+    block = re.search(r"(?ms)^run:(.*?)(?=^\S|\Z)", text)
+    value = block and re.search(r"\blocal_only[ \t]*:[ \t]*['\"]?([^\s'\",}]*)", block[1])
+    return bool(value) and value[1].lower() not in ("", "false", "no", "off", "null", "~")
 
 
 def rel(path: str, base: pathlib.Path) -> str | None:

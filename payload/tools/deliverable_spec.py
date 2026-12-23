@@ -18,6 +18,7 @@ import re
 
 import yaml
 
+import line_breaks as LB
 import pj_manage as PM
 import plan_docs as PD
 import tailor
@@ -112,24 +113,49 @@ def first_sentence(text) -> str:
     return t[:i + 1] if i >= 0 else t
 
 
-def strip_tools(text: str) -> str:
-    """文の中の道具とファイルの場所（tools/…・templates/…）を除く（文書を読む人には意味が無い）。"""
-    t = re.sub(r"（(?:tools|templates)/[^（）]*）", "", text)
-    return re.sub(r"(?:。)?(?:tools|templates)/[\w./-]+", "", t)
+INTERNAL = re.compile(r"tools/|templates/|\.ya?ml|index\.html|オーナー")   # 作り手の控え（道具・対応表の場所、作り手への指示）
+
+
+def clean(text: str) -> str:
+    """文書を読む人に意味の無い控えを除く: 道具・対応表の場所や作り手への指示を含む括弧と、残った道具の場所。"""
+    out: list[str] = []
+    stack: list[list[str]] = []
+    for ch in _s(text):
+        if ch == "（":
+            stack.append([ch])
+        elif stack:
+            stack[-1].append(ch)
+            if ch == "）":
+                inner = "".join(stack.pop())
+                if not INTERNAL.search(inner):
+                    (stack[-1] if stack else out).append(inner)
+        else:
+            out.append(ch)
+    t = "".join(out) + "".join("".join(x) for x in stack)
+    return re.sub(r"(?:tools|templates)/[\w./-]*", "", t).strip()
+
+
+def template_name(d: dict) -> str:
+    """様式の一言: 目録の template の最初の文（作り手の控えは除く）。"""
+    t = clean(d.get("template"))
+    return LB.sentence_parts(t, "。")[0].strip().rstrip("。") if t else UNDECIDED
 
 
 # ---------------------------------------------------------------- 承認する人
-def phase_approvers(plan: dict, phases_doc: dict) -> dict[str, str]:
-    """工程（要件定義・基本設計・…・PJ管理）→ その工程のフェーズを承認する会議体（フェーズ完了台帳の approver）。
-    工程と大日程のフェーズの対応は WBS と同じ（tools/wbs_catalog.phases）。"""
-    import wbs_catalog
-    plan = plan if isinstance(plan, dict) else {}
-    named = {_s(r.get("name")): _s(r.get("approver")) for r in _dicts((phases_doc or {}).get("phases")) if _s(r.get("approver"))}
-    try:
-        kinds = wbs_catalog.phases(plan)
-    except Exception:   # PJ 計画の形が崩れているときは、承認する人は「未定」にする（形は spec_check が指摘する）
-        return {}
-    return {k: named[v["name"]] for k, v in kinds.items() if v.get("name") in named}
+# 工程 → フェーズの名前に含む言葉（先の語が当たらなければ次の語。大日程のフェーズの名前は案件ごとに違う）
+PHASE_WORDS = {"要件定義": ("要件",), "基本設計": ("基本設計", "設計"), "詳細設計": ("詳細設計", "設計"), "移行": ("移行",),
+               "PJ管理": ("PJ 管理", "PJ管理", "プロジェクト管理")}
+
+
+def phase_approvers(phases_doc: dict) -> dict[str, str]:
+    """工程 → その工程のフェーズを承認する会議体（フェーズ完了台帳の approver）。名前が当たるフェーズの最初の行。"""
+    rows = _dicts((phases_doc or {}).get("phases"))
+    out = {}
+    for kind, words in PHASE_WORDS.items():
+        row = next((r for w in words for r in rows if w in _s(r.get("name"))), None)
+        if row is not None and _s(row.get("approver")):
+            out[kind] = _s(row.get("approver"))
+    return out
 
 
 def approver(d: dict, approvers: dict[str, str]) -> str:
@@ -144,7 +170,7 @@ def approver(d: dict, approvers: dict[str, str]) -> str:
 
 # ---------------------------------------------------------------- 一覧の表
 OVERVIEW_COLS = ["ID", "名前", "工程", "形式", "目的", "読み手", "主な中身", "承認する人"]
-OVERVIEW_WIDTHS = [1.05, 1.6, 0.9, 0.95, 3.0, 1.7, 2.5, 1.0]
+OVERVIEW_WIDTHS = [0.95, 1.45, 0.8, 1.1, 3.5, 1.8, 2.5, 0.85]
 
 
 def overview_rows(catalog: dict, approvers: dict[str, str]) -> list[list[str]]:
@@ -154,7 +180,7 @@ def overview_rows(catalog: dict, approvers: dict[str, str]) -> list[list[str]]:
 
 # ---------------------------------------------------------------- 1 成果物の定義の表
 PART_COLS = ["章", "何を書くか", "どのように書くか", "元にする原本"]
-PART_WIDTHS = [1.6, 4.2, 4.8, 1.8]
+PART_WIDTHS = [1.3, 3.9, 5.8, 1.4]
 
 
 class Source:
@@ -230,7 +256,8 @@ def table_lines(src: Source, rel: str, part: dict) -> list[str]:
         if cols:
             out.append(f"表{f'「{head}」' if head else ''}の列: {_cols(cols)}")
         elif head:
-            out.append(f"{'表' if isinstance(val, list) else '文'}: {head}")
+            kind_ = "表" if isinstance(val, list) else "項目（文と表）" if isinstance(val, dict) else "文"
+            out.append(f"{kind_}: {head}")
     return out
 
 
@@ -263,8 +290,7 @@ def figure_lines(part: dict) -> list[str]:
     for f in _dicts(part.get("figures")):
         kind = diagrams.KINDS.get(_s(f.get("kind")))
         head = f"図「{kind[0]}」" if kind else "図"
-        tail = f"（詳しくは{_s(f.get('detail'))}）" if _s(f.get("detail")) else ""
-        out.append(f"{head}: {_s(f.get('purpose')) or UNDECIDED}{tail}")
+        out.append(f"{head}: {_s(f.get('purpose')) or UNDECIDED}")
     return out
 
 
@@ -288,7 +314,7 @@ def how(src: Source, d: dict, part: dict) -> str:
         for rel in rels:
             tables += table_lines(src, rel, part)
     lines += list(dict.fromkeys(tables)) + grain_lines(src, d, part, rels)
-    return "\n".join(dict.fromkeys(strip_tools(x) for x in lines)) or UNDECIDED
+    return "\n".join(dict.fromkeys(clean(x) for x in lines)) or UNDECIDED
 
 
 def origins(src: Source, rels: list[str]) -> str:
@@ -300,19 +326,25 @@ def part_rows(src: Source, catalog: dict, d: dict) -> list[list[str]]:
     parts = _dicts(d.get("parts"))
     if not parts:
         rels = list_sources(catalog, d)
-        what = strip_tools(_s(d.get("summary"))) or UNDECIDED
+        what = clean(_s(d.get("summary"))) or UNDECIDED
         if d.get("each"):
             way = "1 件 1 ファイルの Excel。一覧の 1 行ごとに、記載概要の項目を分けて書く"
         elif d.get("builtin"):
             way = "目録と案件の記録から組み立てた表"
         else:
             way = f"{formats(d)}。様式に従って書く"
-        return [["全体", what, way, origins(src, rels) or ("目録と案件の記録" if d.get("builtin") else UNDECIDED)]]
+        ea = d.get("each") if isinstance(d.get("each"), dict) else {}
+        listing = next((_s(x.get("name")) for x in documents(catalog) if _s(x.get("id")) == _s(ea.get("list"))), "")
+        return [["全体", what, way, origins(src, rels) or listing or ("目録と案件の記録" if d.get("builtin") else UNDECIDED)]]
     rows = []
     for p in parts:
         rels = [_s(e) for e in p.get("expects") or []] or (list_sources(catalog, d) if p.get("view") else [])
-        rows.append([f"{_s(p.get('part'))} {_s(p.get('name'))}".strip(), strip_tools(_s(p.get("lead"))) or UNDECIDED,
-                     how(src, d, p), origins(src, rels) or ("設計の各一覧" if p.get("view") else UNDECIDED)])
+        what = _s(p.get("lead")) or (_s(d.get("summary")) if len(parts) == 1 else "")   # 章が 1 つの文書は記載概要がそのまま章の中身
+        way = how(src, d, p)
+        for f in documents(catalog):   # 「名前 ID」と書いた所は、ID を名前に言い換えると名前が 2 回になるので ID を除く
+            way = way.replace(f"{_s(f.get('name'))} {_s(f.get('id'))}", _s(f.get("name")))
+        rows.append([f"{_s(p.get('part'))} {_s(p.get('name'))}".strip(), clean(what) or UNDECIDED,
+                     way, origins(src, rels) or ("設計の各一覧" if p.get("view") else UNDECIDED)])
     return rows
 
 
@@ -346,6 +378,6 @@ def header_text(d: dict, catalog: dict) -> str:
         note = "" if ref in wanted else "・作成しない"
         to.append(f"{ref} {names.get(ref, '')}{note}" + (f"（{_s(what)}）" if _s(what) else ""))
     lines = [f"形式: {formats(d)}　記載の粒度: {grain(d, catalog)}",
-             f"様式: {strip_tools(_s(d.get('template'))) or UNDECIDED}",
+             f"様式: {template_name(d)}",
              f"次に渡す先: {'、'.join(to) if to else 'なし'}"]
     return "\n".join(lines)

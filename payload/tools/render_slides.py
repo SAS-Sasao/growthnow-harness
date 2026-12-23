@@ -1250,7 +1250,8 @@ def table(slide, x, y, w, cols, rows, widths=None, align=None, pt=SIZES["table"]
             p = tf.paragraphs[0]
             p.alignment = amap[align[j] if i else ("c" if align[j] == "c" else ("r" if align[j] == "r" else "l"))]
             strong = i == 0 or (i - 1) in strong_rows
-            for r in _put_runs(p, val, ws[j] - Inches(0.14), pt, bold=strong or (i - 1, j) in emph, color=MUTED if val == "—" else INK):
+            shown = val.replace("\n", "\v") if isinstance(val, str) else val   # 升の中の行の分けは段落の中の改行（字の大きさを保つ）
+            for r in _put_runs(p, shown, ws[j] - Inches(0.14), pt, bold=strong or (i - 1, j) in emph, color=MUTED if val == "—" else INK):
                 if (i - 1, j) in emph:
                     r.font.underline = True
             c.fill.solid()
@@ -1298,9 +1299,13 @@ def paged_table(deck, title, cols, rows, widths=None, align=None, covers_of=None
     ws = col_ws(width, widths, pt)
     nw = min(width, cap_w(SIZES["note"]))
     nh = text_h(top_note, nw, SIZES["note"], pad=Inches(0.04)) if top_note else 0
+    if top_note and "\n" in top_note:   # 行に分けて渡した文は、置くときの折り方（textbox）で高さを数える
+        inner = nw - 2 * Inches(0.04)
+        placed = [x for ln in top_note.split("\n") for x in _place_lines(ln, inner, SIZES["note"])]
+        nh = text_h("\n".join(placed), inner, SIZES["note"], pad=Inches(0.04))
     avail = (TABLE_ROOM - BODY_TOP - HEAD_H) / ROW_SCALE
     pages, cur, used = [], [], 0
-    for r in [x for r0 in rows for x in split_tall_row(r0, ws, pt, avail)]:
+    for r in [x for r0 in rows for x in split_tall_row(r0, ws, pt, avail - nh / ROW_SCALE)]:
         h = row_height(r, ws, pt)
         if cur and used + h > avail - (0 if pages else nh):
             pages.append(cur)
@@ -6584,9 +6589,7 @@ def _definition_inputs(root):
     for rel in ("docs/documents.yaml", "docs/templates/templates.yaml", tailor.FILE, "project.yaml"):
         if source_exists(root, rel):
             load_yaml(root, rel)
-    plan = load_yaml(root, "docs/01-requirements/04-plan/plan.yaml") or {}
-    phases = load_yaml(root, "docs/00-project/phases.yaml") or {}
-    approvers = DS_.phase_approvers(plan, phases)
+    approvers = DS_.phase_approvers(load_yaml(root, "docs/00-project/phases.yaml") or {})
     return DS_, cat, {k: PEOPLE.humanize(v) if SH_RE.search(v) else v for k, v in approvers.items()}
 
 
@@ -7274,7 +7277,9 @@ def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) ->
                     for j, c in enumerate(r.cells):
                         out.append(sum(cw[j:j + c.span_width]) if c.is_merge_origin else cw[j])
                     return out
-                need = sum(max(row_height([c.text for c in r.cells], span_ws(r), SIZES["table"]), r.height) for r in t.rows)
+                sizes = [x.font.size.pt for r in t.rows for c in r.cells for p in c.text_frame.paragraphs for x in p.runs if x.font.size]
+                tpt = max(sizes) if sizes else SIZES["table"]   # 小さい字の表は、その字で高さを見積もる
+                need = sum(max(row_height([c.text for c in r.cells], span_ws(r), tpt), r.height) for r in t.rows)
                 if shp.top + need > min(BODY_BOTTOM + Inches(0.12), band):
                     out.append({"slide": n, "kind": "表が下へはみ出す見込み", "shape": shp.name,
                                 "over_pt": round((shp.top + need - band) / 12700, 1)})

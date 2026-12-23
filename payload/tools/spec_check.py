@@ -53,7 +53,8 @@
   B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
   X  様式（templates/public/・docs/templates/）と対応表（documents.yaml・docs/templates/templates.yaml）の食い違い
   L  選択肢（docs/lists.yaml）: 原本の YAML の値が一覧に無い（Excel のプルダウンで選べない値になる）
-  N  成果物 ID（目録の id）: 形が DOC-{工程}{番号}[-{様式}] でない・重複する（目録の legend）
+  N  成果物 ID（目録の id）: 形が DOC-{工程}{番号}[-{様式}] でない・重複する（目録の legend）/
+     N3 生成した成果物一覧（DOC-X01）で作成する成果物と、成果物定義書（DOC-X04）の一覧表の成果物が食い違う（エラー。render.py で作り直す）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
      （図で見せる層 ＋ 表で押さえる詳細の層。tools/diagrams.py の KINDS）
   P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
@@ -1024,6 +1025,40 @@ def check_doc_ids(repo: Repo, rep: Report):
             seen.setdefault(x, did)
 
 
+def check_definition_list(repo: Repo, rep: Report):
+    """N3 成果物一覧（DOC-X01 の Excel）で「作成する」成果物と、成果物定義書（DOC-X04 の pptx）の一覧表の ID が食い違う。
+    どちらか一方がまだ無い（作らないと決めた・まだ生成していない）ときは見ない。"""
+    out = repo.root / DP.OUT
+    def made(pattern):   # 工程のフォルダの下も見る。名前が _ で始まるフォルダ（取込・社内向け）は見ない
+        return sorted(p for p in out.rglob(pattern) if not any(x.startswith("_") for x in p.relative_to(out).parts))
+    books = made("DOC-X01_*.xlsx")
+    decks = made("DOC-X04_*.pptx")
+    if not (books and decks):
+        return
+    try:
+        import openpyxl
+        from pptx import Presentation
+        import deliverable_spec as DS_
+        wb = openpyxl.load_workbook(books[0], read_only=True, data_only=True)
+        rows = [[str(c) if c is not None else "" for c in r] for r in wb["成果物一覧"].iter_rows(values_only=True)]
+        head = next(i for i, r in enumerate(rows) if "ID" in r and "作成の要否" in r)
+        at = {name: rows[head].index(name) for name in ("ID", "作成の要否", "状態")}
+        listed = {r[at["ID"]] for r in rows[head + 1:]
+                  if r[at["ID"]].startswith("DOC-") and r[at["作成の要否"]] == "作成する" and r[at["状態"]] != "廃止"}
+        defined = {sh.table.cell(i, 0).text.strip()
+                   for sl in Presentation(str(decks[0])).slides for sh in sl.shapes if sh.name == DS_.OVERVIEW_TABLE
+                   for i in range(1, len(sh.table.rows))}
+        defined = {x for x in defined if x.startswith("DOC-")}   # 行が次の枚へ続くときの空の ID の升を除く
+    except Exception as ex:   # 読めない生成物は黙って通さない
+        rep.err("N3", f"{DP.OUT}/{decks[0].name}", f"成果物一覧と成果物定義書を読めない（{type(ex).__name__}: {ex}）。render.py で作り直す")
+        return
+    for missing, extra in ((sorted(listed - defined), sorted(defined - listed)),):
+        if missing:
+            rep.err("N3", f"{DP.OUT}/{decks[0].name}", f"成果物一覧で作成する成果物が定義書に無い（{'・'.join(missing[:6])}）。render.py で作り直す")
+        if extra:
+            rep.err("N3", f"{DP.OUT}/{decks[0].name}", f"定義書にある成果物を成果物一覧は作成するとしていない（{'・'.join(extra[:6])}）。render.py で作り直す")
+
+
 FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
              "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "issue_flow", "risk_flow", "review_flow", "subsystems",
              "v_model", "migration", "cutover", "design_screen_flow", "er", "er_physical", "data_flow",
@@ -1844,6 +1879,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_backrefs(repo, rep)
     check_forms(repo, rep)
     check_doc_ids(repo, rep)
+    check_definition_list(repo, rep)
     check_figures(repo, rep)
     check_doc_structure(repo, rep)
     check_flows(repo, rep)

@@ -156,6 +156,7 @@ uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの�
 ## 成果物と選択肢
 
 - **成果物一覧**: `deliverables/DOC-X01_成果物一覧.xlsx` と `deliverables/index.html` の先頭。目録は `docs/documents.yaml`（成果物 ID の付け方は同じファイルの `legend`。凡例のシートにも出る）
+- **成果物定義書**: `deliverables/DOC-X04_成果物定義書.pptx`。成果物一覧で「作成する」成果物ごとに、章に何を書くか・どの図と表で書くか・元にする原本・次に渡す先を一覧表で示す。中身は目録から組み立てる（手で書かない）。`render.py` が成果物一覧と同じ回で作り、食い違いは spec_check の N3。承認する人・記載の粒度を足したいときは、目録（`docs/templates/templates.yaml` で重ねてもよい）に `approver`・`grain` を書く
 - **置き場所**: 人が読む成果物は `deliverables/`（生成物・Git で管理・Pages の公開元）。工程ごとのフォルダ（`00-common`・`10-pm`・`20-requirements`・`30-design`・`40-test`・`50-build`・`60-infra`）は成果物 ID の工程の文字で決まる。共通の見た目は `deliverables/assets/`。`docs/` は原本の YAML・目録・様式と選択肢の設定で、人が直接読むものではない
 - **取込**（2026-12-20）: 人が置くものは全部 `deliverables/_incoming/` の下（直下は手で直した文書、`minutes/` は議事録、`inquiries/` は回答の入った問合せ一覧の Excel、`review/` はレビュー指摘表）。入口は `/doc-import` 1 つで、フォルダの種類で振り分ける。要件定義の PR がマージされた後でも取り込める。議事録・問合せの回答は `tools/intake.py`: 回答は問合せ一覧へ、決まったことは決定の記録へ、宿題は課題管理簿（`risks.yaml` の課題）へ、発言は入力の整理へ。**全成果物を横断して確かめるが、書き換えるのは影響の根拠を示せる項目だけ**（要件の項目は「影響の候補」として案に出すだけ。関係しそうなだけのものは「確かめた（変えない）」）。`--apply` は狙った値の範囲だけを書き、作り直しの前後で「理由の無い変化」が 0 件かを確かめる
 - **人が手で直した文書**: 生成物を直接直しても次の作り直しで消える。`deliverables/_incoming/` に生成したときの名前で置き、`/doc-import` で直しを原本の YAML に戻してから作り直す（取り込んだ文書と案は `_incoming/done/{日時}/`。名前が `_` のフォルダは Pages に出ず、render.py・visual_check は生成物として扱わない）

@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-10-の詳細">0.7.10 の詳細</a></li>
 <li><a href="#s-0-7-9-の詳細">0.7.9 の詳細</a></li>
 <li><a href="#s-0-7-8-の詳細">0.7.8 の詳細</a></li>
 <li><a href="#s-0-7-7-の詳細">0.7.7 の詳細</a></li>
@@ -282,6 +283,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.10</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">業務フローで線が箱の文字を横切る所を、列の間・段の間の通り道で引き直すようにした（backlog 152。下の「0.7.10 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.9</td>
 <td data-label="日付">2026-12-24</td>
@@ -513,6 +520,143 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-10-の詳細">0.7.10 の詳細</h2>
+<p>業務フローのスライドで、「線が箱の文字を横切る」致命が乱数で作った図に多く出ていた（backlog 152）。原因は、別のレーンへ出る線を、右 → 左・下 → 左などの決まった形（折れが 2 回まで）の中から選ぶだけで、どれも箱を通るときはそのまま引いていたことである。戻る線と、段・枚をまたぐ印への線も同じだった。</p>
+<ul>
+<li>箱の文字を横切る線だけを、列の間・段の間の通り道を通る道に引き直す（<code class="nw">render_slides.detour_lines</code>）。曲がり・交わり・ほかの線との重なりが少ない道を選び、出る辺と入る辺は変えることがある。横切らない線は動かさない</li>
+<li>条件の札の置き場所の候補を、道に沿って増やした。引き直す線は、ほかの線の札の置き所をなるべく横切らない</li>
+<li>引き直した線は、箱の縁・レーンの境の線・出る所か入る所が同じほかの線からなるべく離し、入る辺への最後の線分に矢じりの長さを残す。引き直しのある手順の札は、線の分かれ目より先に置く</li>
+<li>引き直した線は図の枠の内側を通す（区分の帯とレーン名の列に出さない）。枠に近くて矢じりの長さが取れない辺は使わず、別の辺を選ぶ。重なりをずらすときも枠の外へは出さない</li>
+<li>引き直した線が、出る所か入る所が同じ線を通り抜ける交わりも、道を選ぶときに軽く避ける</li>
+<li>引き直した線がどいて要らなくなった線のずらしのうち、矢じりの側の線分を長くしていたものは残す</li>
+<li>引き直しのある図では、条件の札は図の枠の中の候補を先に試す（区分の帯の上やレーン名の列にかからないようにする）</li>
+<li>検査の側は変えていない</li>
+<li>同期すると案件の PowerPoint は「古い」になり、作り直される（生成器の定義が変わるため）</li>
+</ul>
+<p>乱数で作った業務フロー（担当 1〜4、手順 3〜10、分岐と飛び先あり）で数えた致命の件数は次のとおり。</p>
+<div class="tbl">
+<table class="n1 n2 n3 n4 n5 n6">
+<thead>
+<tr>
+<th>本数（枚数）</th>
+<th>版</th>
+<th>致命のある枚</th>
+<th>線が箱の文字を横切る枚</th>
+<th>線が条件の札に重なる枚</th>
+<th>線どうしが重なる枚</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>300 本（345 枚）</td>
+<td>直す前</td>
+<td>110</td>
+<td>107</td>
+<td>6</td>
+<td>0</td>
+</tr>
+<tr>
+<td>300 本（345 枚）</td>
+<td>直した後</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>2,100 本（2,441 枚）</td>
+<td>直す前</td>
+<td>815</td>
+<td>793</td>
+<td>63</td>
+<td>2</td>
+</tr>
+<tr>
+<td>2,100 本（2,441 枚）</td>
+<td>直した後</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>読みにくさも 300 本（seed 0〜299）で数えた。直す前は、引き直しを入れる前の版である。</p>
+<div class="tbl stack">
+<table class="n2 n3">
+<thead>
+<tr>
+<th>数えたもの</th>
+<th>直す前</th>
+<th>直した後</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="数えたもの"><div class="cw">線どうしの交わりの警告（増えた）</div></td>
+<td data-label="直す前">541</td>
+<td data-label="直した後">584</td>
+</tr>
+<tr>
+<td data-label="数えたもの"><div class="cw">図の枠（レーン名の列の縁・上下の縁）に 4pt 未満で沿う線（増えた）</div></td>
+<td data-label="直す前">50</td>
+<td data-label="直した後">71</td>
+</tr>
+<tr>
+<td data-label="数えたもの"><div class="cw">最後の線分が 4pt 未満の矢印（増えた）</div></td>
+<td data-label="直す前">426</td>
+<td data-label="直した後">427</td>
+</tr>
+<tr>
+<td data-label="数えたもの"><div class="cw">区分の帯に入る線</div></td>
+<td data-label="直す前">0</td>
+<td data-label="直した後">0</td>
+</tr>
+<tr>
+<td data-label="数えたもの"><div class="cw">出る所か入る所が同じ線の組が交わる</div></td>
+<td data-label="直す前">120</td>
+<td data-label="直した後">110</td>
+</tr>
+<tr>
+<td data-label="数えたもの"><div class="cw">出る所か入る所が同じ線が、分かれ目・合流の外で重なる警告</div></td>
+<td data-label="直す前">27</td>
+<td data-label="直した後">21</td>
+</tr>
+<tr>
+<td data-label="数えたもの"><div class="cw">箱の縁に 3pt 未満で沿って走る所</div></td>
+<td data-label="直す前">38</td>
+<td data-label="直した後">22</td>
+</tr>
+<tr>
+<td data-label="数えたもの"><div class="cw">矢じりが同じ点に重なり、一方の線分が 4pt 未満</div></td>
+<td data-label="直す前">97</td>
+<td data-label="直した後">87</td>
+</tr>
+<tr>
+<td data-label="数えたもの"><div class="cw">出る所か入る所が同じ線が 2pt 未満でずれて並ぶ</div></td>
+<td data-label="直す前">1</td>
+<td data-label="直した後">1</td>
+</tr>
+<tr>
+<td data-label="数えたもの"><div class="cw">条件の札が、同じ手順から出る線の分かれ目より手前にある</div></td>
+<td data-label="直す前">119</td>
+<td data-label="直した後">58</td>
+</tr>
+<tr>
+<td data-label="数えたもの"><div class="cw">条件の札が、ほかの線の方に近い（札の中心からの距離）</div></td>
+<td data-label="直す前">54</td>
+<td data-label="直した後">21</td>
+</tr>
+<tr>
+<td data-label="数えたもの"><div class="cw">条件の札が図の枠の外にかかる（区分の帯の上・レーン名の列など）</div></td>
+<td data-label="直す前">20</td>
+<td data-label="直した後">10</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>交わりの警告と図の枠に沿う線が増えるのは、箱を横切っていた線を箱の外へ回すためである。区分の帯は通さないので、回り道は図の中でほかの線と交わるか、図の枠の内側の近くを走る。</p>
 <h2 id="s-0-7-9-の詳細">0.7.9 の詳細</h2>
 <p>案件の CI（<code class="nw">payload/.github/workflows/</code>。同期で配る）を見直した版である（オーナー決定 2026-12-23・24）。道具の出力は変えない。</p>
 <div class="tbl stack">

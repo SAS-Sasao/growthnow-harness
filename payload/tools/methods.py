@@ -12,6 +12,7 @@
   uv run python tools/methods.py --check [--json]   # ME1〜ME9（エラーがあれば 1 で終わる）
   uv run python tools/methods.py sync              # 頁と担当の定義の節を作り直す
   uv run python tools/methods.py status [MT-…]     # 計算した状態
+  uv run python tools/methods.py status --gaps     # 当て率を上げる候補（分ける項目・足す見本・backlog ごとの上がり）
 
 状態の計算: 項目のすべてが数えられる確かめを持てば 当てた、1 つ以上なら 一部、0 なら 未。台帳に書けるのは
 当てない（reason）と 置き換え（superseded_by）だけ。数えられる確かめ = check なら番号が表に在り、sample のテストが在って
@@ -307,6 +308,18 @@ def breadth(ctx: Ctx, uses) -> str:
     return f"同じことを言う記事は無い（{f'別のやり方・別の値の記事 {dn} 本' if dn else '関係する記事だけ'}）"
 
 
+def ask_hint(ctx: Ctx, c: dict) -> str:
+    """D4「会社ごとに 1 回聞く」ときに見せる案（既定にしない）。書き手の数は道具が数える。"""
+    h = c.get("ask_hint") if isinstance(c, dict) else None
+    if not isinstance(h, dict) or not h.get("values"):
+        return "出典なし"
+    refs = set(_list(h.get("refs")))
+    uses = [u for u in _list(c.get("seen_in")) if isinstance(u, dict) and u.get("ref") in refs]
+    _, w = article_uses(ctx, uses)
+    differs = any(u.get("stance") == "differs" for u in uses)
+    return f"{w} 社・人の実例で {h['values']}" + ("（台帳の慣習の値と違う）" if differs else "")
+
+
 def method_articles(ctx: Ctx, uses) -> str:
     n, w = article_uses(ctx, uses)
     return f"記事 {n} 本・書き手 {w}（どれも 1 社・1 人の実例）" if n else "記事なし"
@@ -326,6 +339,54 @@ def status(ctx: Ctx, m: dict) -> tuple[str, int, int, str | None]:
 def coverage(ctx: Ctx) -> tuple[int, int]:
     sts = [status(ctx, m)[0] for m in ctx.methods]
     return sum(s in (APPLIED, PARTLY) for s in sts), sum(s in COMPUTED for s in sts)
+
+
+def gaps(ctx: Ctx) -> dict:
+    """当て率を上げる候補を数で出す（status --gaps）。
+
+    split: 項目の一部だけを確かめる検査（partial）がある項目。covers を 1 つの項目に分けて結べば、その項目が数えられる。
+           見本が項目を崩していない（why_not_bound）ものは、見本を足すまで結べないので別に数える。
+    backlog: 番号ごとに、その作業で検査を 1 つでも結べば 未 → 一部 になる方法の数（当て率の上がりの上限）と、まだ数えない項目の数。
+    """
+    split, blocked, by_backlog, unplanned = [], [], {}, []
+    for m in ctx.methods:
+        st, n, total, _ = status(ctx, m)
+        if st not in COMPUTED:
+            continue
+        for i in _list(m.get("requires")):
+            for p in _list((i or {}).get("partial")):
+                row = {"method": m["id"], "item": i.get("id"), "ref": p.get("ref"), "covers": p.get("covers"), "missing": p.get("missing"),
+                       "gain": int(st == NOT_YET)}
+                (blocked if p.get("why_not_bound") else split).append(row)
+        if st == NOT_YET and not _list(m.get("backlog")):
+            unplanned.append(m["id"])
+        for b in _list(m.get("backlog")):
+            e = by_backlog.setdefault(b, {"methods": [], "gain": 0, "items": 0})
+            e["methods"].append(m["id"])
+            e["gain"] += int(st == NOT_YET)
+            e["items"] += total - n
+    gain_split = len({r["method"] for r in split if r["gain"]})
+    gain_all = len({x for e in by_backlog.values() for x in e["methods"] if status(ctx, ctx.by_id[x])[0] == NOT_YET})
+    return {"split": split, "blocked": blocked, "backlog": dict(sorted(by_backlog.items())), "gain_split": gain_split,
+            "gain_backlog": gain_all, "unplanned": unplanned, "coverage": coverage(ctx)}
+
+
+def gaps_text(ctx: Ctx) -> str:
+    g = gaps(ctx)
+    got, total = g["coverage"]
+    out = [f"当て率 {got} / {total}", "",
+           f"## 項目を分ければ結べる（{len(g['split'])} 件。当て率 +{g['gain_split']}）",
+           "| 方法 | 項目 | 検査 | 分けて結ぶ部分 | 残る部分 |", "|---|---|---|---|---|"]
+    out += [f"| {r['method']} | {r['item']} | {r['ref']} | {_cell(r['covers'])} | {_cell(r['missing'])} |" for r in g["split"]]
+    out += ["", f"## 見本を足せば結べる（{len(g['blocked'])} 件。見本が項目を崩していない）", "| 方法 | 項目 | 検査 | 確かめる部分 |", "|---|---|---|---|"]
+    out += [f"| {r['method']} | {r['item']} | {r['ref']} | {_cell(r['covers'])} |" for r in g["blocked"]]
+    out += ["", "## backlog の番号ごとの上がり（上限。その作業で検査を 1 つ結べば 未 → 一部）", "",
+            f"全部の番号を終えたときの上がりの上限: +{g['gain_backlog']}（方法の重なりを除く）。", "",
+            "| 番号 | 当て率の上がり | まだ数えない項目 | 方法 |", "|---|---|---|---|"]
+    out += [f"| {b} | +{e['gain']} | {e['items']} | {'・'.join(e['methods'])} |" for b, e in g["backlog"].items()]
+    out += ["", f"## 未 のまま backlog の番号が無い（{len(g['unplanned'])} 件。上げる作業が決まっていない）", ""]
+    out += [f"- {x}" for x in g["unplanned"]] or ["- なし"]
+    return "\n".join(out) + "\n"
 
 
 # ---------------------------------------------------------------- 検査
@@ -527,6 +588,22 @@ def check_values(ctx: Ctx, rep: Report) -> None:
     for c in _list(ctx.ledger.get("customs")):
         if isinstance(c, dict) and ("default" in c or "values" in c):
             rep.err("ME8", f"{LEDGER}#{c.get('id')}", "出典の無い慣習に既定の値を持たせている")
+        h = c.get("ask_hint") if isinstance(c, dict) else None
+        if h is None:
+            continue
+        where = f"{LEDGER}#{c.get('id')}.ask_hint"
+        refs = _list((h or {}).get("refs")) if isinstance(h, dict) else []
+        seen = {u.get("ref"): u for u in _list(c.get("seen_in")) if isinstance(u, dict)}
+        uses = [seen[r] for r in refs if r in seen]
+        stances = {u.get("stance") for u in uses}
+        if not isinstance(h, dict) or not h.get("values") or "default" in h:
+            rep.err("ME8", where, "聞くときの案は values と refs だけ持つ（default を持たせない。既定にしない）")
+        elif len(uses) != len(refs) or not uses or any(not u.get("numbers") for u in uses):
+            rep.err("ME8", where, "案の refs は、この慣習の seen_in にあって数（numbers）を持つ記事に限る")
+        elif len(stances) != 1 or stances - {"supports", "differs"}:
+            rep.err("ME8", where, "案の refs は同じ立場（supports か differs のどちらか）の記事にそろえる")
+        elif article_uses(ctx, uses)[1] < WIDE:
+            rep.err("ME8", where, f"別々の書き手 {WIDE} 未満の記事を聞くときの案にしている（1 本だけの記事を決まりにしない）")
     owners = [(m.get("id"), (m.get("practice") or {}).get("articles")) for m in ctx.methods]
     owners += [(c.get("id"), c.get("seen_in")) for c in _list(ctx.ledger.get("customs")) if isinstance(c, dict)]
     for oid, uses in owners:
@@ -651,11 +728,14 @@ def methods_page(ctx: Ctx) -> str:
     if cus:
         out += ["## 出典の無い慣習", "", "公的な手引きに出典を見つけられなかったもの。既定の値にしない。別々の書き手の実務の記事が "
                 f"{WIDE} 本以上同じことを言うものは「実務で広く見られる」とする（道具が数える。記事の数は実例で、目安にしない）。", "",
-                "| ID | 慣習 | 分野 | 探した所 | 実務の記事 | 当てるなら |", "|---|---|---|---|---|---|"]
+                "会社ごとに 1 回聞くとき（D4）の案は、数を持つ別々の書き手の記事が "
+                f"{WIDE} 本以上あるものだけ値の幅で示す。案は聞くときに見せるだけで、既定の値にしない。", "",
+                "| ID | 慣習 | 分野 | 探した所 | 実務の記事 | 会社ごとに聞くときの案 | 当てるなら |", "|---|---|---|---|---|---|---|"]
         for c in cus:
             b = breadth(ctx, c.get("seen_in"))
             b = f"[{b}](#{str(c.get('id')).lower()})" if c.get("seen_in") else b
-            out.append(f"| {c.get('id')} | {_cell(c.get('text'))} | {_cell(c.get('domain'))} | {_cell(c.get('searched'))} | {b} | {_cell(c.get('where'))} |")
+            out.append(f"| {c.get('id')} | {_cell(c.get('text'))} | {_cell(c.get('domain'))} | {_cell(c.get('searched'))} | {b} | "
+                       f"{_cell(ask_hint(ctx, c))} | {_cell(c.get('where'))} |")
         out.append("")
     out += ["## 実務の記事が言っていること", "",
             "方法と慣習ごとに、実務の人の記事（Zenn・Qiita・はてなブックマーク経由の記事・note・会社の技術ブログ）が言っていることと数。"
@@ -745,6 +825,7 @@ def main() -> int:
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--gaps", action="store_true", help="status と一緒に。当て率を上げる候補（分ける項目・足す見本・backlog ごとの上がり）")
     ap.add_argument("--root", default=str(HERE))
     ap.add_argument("--today", help="ME7 の基準の日（テスト用。既定は今日）")
     a = ap.parse_args()
@@ -755,6 +836,9 @@ def main() -> int:
         return 0
     if a.cmd == "status":
         ctx = Ctx(root)
+        if a.gaps:
+            print(json.dumps(gaps(ctx), ensure_ascii=False, indent=1) if a.json else gaps_text(ctx), end="")
+            return 0
         for m in ctx.methods:
             if not a.ids or m["id"] in a.ids:
                 st, n, t, why = status(ctx, m)

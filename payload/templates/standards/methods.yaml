@@ -2620,12 +2620,12 @@ methods:
     body: 読んだ
   requires:
   - id: a
-    text: ステークホルダー・コミュニケーション・工程・指標・リスク・課題・変更・品質・記録の管理を書く。
+    text: ステークホルダー・コミュニケーション・工程・指標・リスク・課題・変更・品質・記録の管理を書く
     verified_by: []
     partial:
     - ref: O2
       sample: tests/tools/test_pj_manage.py::test_運営の記載事項の空きは警告でフェーズゲートではエラー_知らない節はエラー
-      covers: 品質・変更・コミュニケーション・文書の管理の空き（見本は management が丸ごと無い場合）
+      covers: 品質・変更・コミュニケーション・文書の管理の空き（見本は management が丸ごと無い場合と、エスカレーションの上げるまでの時間の空き。後者は PM-05 の項目に無い）
       missing: 'ステークホルダー・工程・指標の管理。課題・リスクは default: true で空でも O2 が出ない'
       why_not_bound: 見本が原本の丸ごとの欠けで、この項目を崩していない。項目を崩す見本を足せば結べる
   - id: b
@@ -4120,7 +4120,7 @@ methods:
     body: 読んだ
   requires:
   - id: a
-    text: 基準は段ごと。
+    text: 基準は段ごと
     verified_by:
     - kind: check
       ref: Z1
@@ -6863,6 +6863,7 @@ customs:
   domain: PM
   searched: DS-120 は「事業者ごとに月 1 回程度」が基本
   where: pj_manage の会議体の既定の頻度と進捗報告（206）
+  ask_hint: {values: 週 1 回（15〜30 分）, refs: [SRC-A-pm-13, SRC-A-pm-41, SRC-A-pm-42]}   # D4 で会社ごとに 1 回聞くときに見せる案。既定にしない
   seen_in:
   - ref: SRC-A-pm-13
     says: 客先とチームリーダーへ週1回の定例報告
@@ -6974,6 +6975,7 @@ customs:
   domain: PM
   searched: DS-120 の見積りの精査・GAO の読んだ範囲に割合は無い
   where: estimate の別紙（PM-02）
+  ask_hint: {values: 全体に 20〜25% を積む, refs: [SRC-A-pm-09, SRC-A-pm-01, SRC-A-pm-47]}   # D4 で会社ごとに 1 回聞くときに見せる案。既定にしない
   seen_in:
   - ref: SRC-A-pm-09
     says: 個々の作業でなく全体にバッファを積み管理者が別に持つ。量は過去の生産性から出す
@@ -7001,6 +7003,7 @@ customs:
   domain: PM
   searched: モデル契約 第 12 条は「○日以内」の空欄と、異議が無ければ承認とみなすことだけ
   where: 会議体一覧（DOC-R13）の決め
+  ask_hint: {values: 当日中（遅くとも翌日午前）, refs: [SRC-A-pm-48, SRC-A-pm-49, SRC-A-pm-50]}   # D4 で会社ごとに 1 回聞くときに見せる案。既定にしない
   seen_in:
   - ref: SRC-A-pm-48
     says: 「会議後数時間、遅くとも当日中に出せ」とよく言われる。決定・未決・次の行動がそろえば形式は問わない
@@ -7189,6 +7192,7 @@ customs:
   domain: MG
   searched: DS-100・DS-120・再構築ガイドに回数は無い
   where: '移行計画 G.4.1 の既定の値（`status: 仮`）'
+  ask_hint: {values: 総合リハーサルを含め 2 回以上（初回で手順を直し、次で時間を測る）, refs: [SRC-A-op-10, SRC-A-op-12, SRC-A-op-13]}   # D4 で会社ごとに 1 回聞くときに見せる案。既定にしない
   seen_in:
   - ref: SRC-A-op-10
     says: 「リハーサルは絶対に実施する。できれば複数回」。チーム別の後に、本番と同じ流れ・同じ時間で総合リハーサル

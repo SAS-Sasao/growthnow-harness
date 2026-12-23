@@ -365,3 +365,75 @@ def test_慣習は同じことを言う別々の書き手が2人以上で広く�
     led["customs"][0]["seen_in"][1]["stance"] = "related"
     ctx = M.Ctx(make(tmp_path, led))
     assert M.breadth(ctx, led["customs"][0]["seen_in"]) == "同じことを言う記事は無い（別のやり方・別の値の記事 1 本）"
+
+
+# ---------------------------------------------------------------- status --gaps
+def test_gaps_は分ける項目と足す見本とbacklogごとの上がりを数で出す(tmp_path):
+    led = ledger()
+    method(led)["requires"][0]["verified_by"] = []                      # 未 にする
+    method(led)["requires"][0]["partial"] = [{"ref": "X1", "sample": "tests/tools/test_s.py::test_X1_が出る", "covers": "段の基準", "missing": "ほか"}]
+    method(led)["requires"][1]["partial"] = [{"ref": "X1", "sample": "tests/tools/test_s.py::test_X1_が出る", "covers": "全部の空き",
+                                              "missing": "項目", "why_not_bound": "見本が原本の丸ごとの欠け"}]
+    method(led)["backlog"] = [252, 253]
+    ctx = M.Ctx(make(tmp_path, led))
+    g = M.gaps(ctx)
+    assert [(r["method"], r["item"], r["gain"]) for r in g["split"]] == [("MT-TS-01", "a", 1)]
+    assert [(r["method"], r["item"]) for r in g["blocked"]] == [("MT-TS-01", "b")]
+    assert g["gain_split"] == 1 and g["gain_backlog"] == 1
+    assert g["unplanned"] == []
+    method(led).pop("backlog")
+    assert M.gaps(M.Ctx(make(tmp_path / "2", led)))["unplanned"] == ["MT-TS-01"]   # 未 で番号が無いものを出す
+    assert g["backlog"][252] == {"methods": ["MT-TS-01"], "gain": 1, "items": 2}
+    assert "当てない" not in str(g)                                      # 当てない の方法は数えない
+    text = M.gaps_text(ctx)
+    assert "| MT-TS-01 | a | X1 | 段の基準 | ほか |" in text and "| 252 | +1 | 2 | MT-TS-01 |" in text
+
+
+def test_gaps_一部の方法は当て率の上がりに数えない(tmp_path):
+    led = ledger()
+    method(led)["backlog"] = [252]
+    g = M.gaps(M.Ctx(make(tmp_path, led)))
+    assert g["backlog"][252] == {"methods": ["MT-TS-01"], "gain": 0, "items": 1}
+    assert g["gain_backlog"] == 0
+
+
+# ---------------------------------------------------------------- ME8 会社ごとに聞くときの案（ask_hint）
+def hinted() -> dict:
+    led = ledger()
+    for u, n in zip(led["customs"][0]["seen_in"], ("週 1 回 15 分", "週 1 回 30 分")):
+        u["numbers"] = [{"value": n, "context": "1 社の運用"}]
+    led["customs"][0]["ask_hint"] = {"values": "週 1 回（15〜30 分）", "refs": ["SRC-A-x-01", "SRC-A-x-02"]}
+    return led
+
+
+def test_ME8_案は別々の書き手2本以上の数から幅で出し既定にしない(tmp_path):
+    root = make(tmp_path, hinted())
+    assert "ME8" not in codes(root, "error")
+    ctx = M.Ctx(root)
+    assert M.ask_hint(ctx, ctx.ledger["customs"][0]) == "2 社・人の実例で 週 1 回（15〜30 分）"
+    assert M.ask_hint(ctx, ledger()["customs"][0]) == "出典なし"
+
+
+@pytest.mark.parametrize("broken", [
+    lambda d: d["customs"][0]["ask_hint"].update(default="週 1 回"),                       # 既定にした
+    lambda d: d["customs"][0]["seen_in"][1].pop("numbers"),                                # 数を持たない記事から幅を出した
+    lambda d: d["customs"][0]["ask_hint"]["refs"].append("SRC-B"),                         # 慣習の記事でない出典
+    lambda d: d["customs"][0]["seen_in"][1].update(stance="differs"),                      # 立場が混ざる
+    lambda d: d["customs"][0]["ask_hint"].update(refs=["SRC-A-x-01"]),                     # 1 本だけ
+    lambda d: d["sources"][3].update(publisher=d["sources"][2]["publisher"]),              # 2 本でも同じ書き手
+    lambda d: d["customs"][0].update(ask_hint="週 1 回"),                                  # 形が違う
+])
+def test_ME8_案が1本の記事や混ざった立場や既定になっていると出る(tmp_path, broken):
+    led = hinted()
+    broken(led)
+    assert "ME8" in codes(make(tmp_path, led), "error")
+
+
+def test_ME8_違う値を言う記事の案は慣習と違うと示す(tmp_path):
+    led = hinted()
+    for u in led["customs"][0]["seen_in"]:
+        u["stance"] = "differs"
+    root = make(tmp_path, led)
+    assert "ME8" not in codes(root, "error")
+    ctx = M.Ctx(root)
+    assert M.ask_hint(ctx, ctx.ledger["customs"][0]).endswith("（台帳の慣習の値と違う）")

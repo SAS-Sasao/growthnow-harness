@@ -2266,14 +2266,14 @@ def separate_lines(routes, boxes):
 # ---------------------------------------------------------------- 箱を横切る線を、箱の間の通り道で引き直す
 DETOUR_MARGIN = Pt(1)       # 引き直す線は、箱の外形からこれより離す
 DETOUR_BEND = 15.0          # 道を選ぶときの重み（長さ 1pt を 1 とする）: 曲がり 1 つ
-DETOUR_CROSS = 25.0         # 　ほかの線と交わる 1 か所
+DETOUR_CROSS = 300.0        # 　ほかの線と交わる 1 か所
 DETOUR_OVERLAP = 2000.0     # 　端の違う線と重なって走る 1 か所
 DETOUR_SIDE = 10.0          # 　出る辺・入る辺を元と変える
 DETOUR_MIXED = 300.0        # 　ほかの線が逆向きに使う辺（入る線のある辺から出る・出る線のある辺へ入る）
 DETOUR_HUG = 20.0           # 　箱の縁に DETOUR_NEAR より近く沿って走る長さ 1pt
 DETOUR_NEAR = Pt(3)         # 線と箱の縁の間がこれより狭いと、縁に沿って見える
 DETOUR_BESIDE = 3.0         # 　出る所か入る所が同じ線と、重ならずに 4pt 未満の間で並んで走る長さ 1pt（1 本の線に見えて行き先が読めない）
-DETOUR_SHORT = 40.0         # 　入る辺への最後の線分が、矢じりの長さ（NUDGE_TIP）より短い
+DETOUR_SHORT = 500.0        # 　入る辺への最後の線分が、矢じりの長さ（NUDGE_TIP）より短い
 _OUT = {"top": (0, -1), "bottom": (0, 1), "left": (-1, 0), "right": (1, 0)}
 
 
@@ -2489,17 +2489,22 @@ def _labels_past_fork(items, routes):
         if not fork:
             continue
 
-        def before(spot):
-            c = (spot[0] + lb["w"] // 2, spot[1] + lb["h"] // 2)
-            best, at = None, 0
-            for a, b in zip(own["pts"], own["pts"][1:]):
+        def gap(c, pts):
+            """点 c から道までの距離と、その所の道に沿った位置。"""
+            best, at = (math.inf, 0), 0
+            for a, b in zip(pts, pts[1:]):
                 q = tuple(min(max(c[k], min(a[k], b[k])), max(a[k], b[k])) for k in (0, 1))
                 d = math.hypot(c[0] - q[0], c[1] - q[1])
-                if best is None or d < best[0]:
+                if d < best[0]:
                     best = (d, at + _length(a, q))
                 at += _length(a, b)
-            return best[1] < fork
-        lb["_alts"] = sorted(lb["_alts"], key=before)
+            return best
+
+        def worse(spot):
+            c = (spot[0] + lb["w"] // 2, spot[1] + lb["h"] // 2)
+            d, at = gap(c, own["pts"])
+            return at < fork, any(gap(c, r["pts"])[0] < d - Pt(1) for r in routes if r is not own)
+        lb["_alts"] = sorted(lb["_alts"], key=worse)
         lb["x"], lb["y"] = lb["_alts"][0]
 
 

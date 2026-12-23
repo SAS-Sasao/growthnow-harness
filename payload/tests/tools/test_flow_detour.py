@@ -77,3 +77,30 @@ def test_横切らない線は動かさない():
     boxes = {"A": _box(10, 80), "C": _box(290, 80)}
     routes = [_route([(90, 100), (290, 100)])]
     assert rs.detour_lines(routes, boxes, FRAME) == routes
+
+
+def test_引き直した線は矢じりより長い線分で入り_端の同じ線と間をおいて並ばない(monkeypatch):
+    seen = []
+    orig = rs.detour_lines
+
+    def spy(*args):
+        out = orig(*args)
+        seen.append(out)
+        return out
+    monkeypatch.setattr(rs, "detour_lines", spy)
+    for s in SEEDS[:5]:
+        fatal(s)
+    assert any(r.get("detoured") for routes in seen for r in routes)
+    for routes in seen:
+        for r in routes:
+            if not r.get("detoured"):
+                continue
+            assert rs._length(r["pts"][-2], r["pts"][-1]) >= rs.NUDGE_TIP
+            for o in routes:
+                if o is r or (o["from"] != r["from"] and o["to"] != r["to"]):
+                    continue
+                for seg in zip(r["pts"], r["pts"][1:]):
+                    for other in zip(o["pts"], o["pts"][1:]):
+                        sp = rs._shared_span(seg, other, rs.Pt(2))
+                        if sp and sp[2] - sp[1] > rs.Pt(3):
+                            assert abs(seg[0][1 - sp[0]] - other[0][1 - sp[0]]) < 100   # 並ぶなら同じ所を走る

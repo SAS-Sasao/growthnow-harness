@@ -57,7 +57,21 @@
 | 原本 | `payload/templates/standards/data.yaml` の `naming.table`（命名規則表の行と、検査が読む略語・予約語の一覧）。論理名の接尾（ヘッダ・明細）が同じ `naming` にあるので、別のファイルにしなかった |
 | 検査 | spec_check の D11.物理名（`tools/data_std.py`）。決まりに合わない・ヘッダと明細が対でない = 中（`--release spec` では、残す理由を書いたものだけ通る）。2 つの表の物理名が同じ（履歴テーブルを含む）= エラー。`table` を書いていないエンティティは見ない |
 
-**同期した案件への影響**: 物理名が複数形などの案件は、設計の承認（`spec_check --release spec`）が通らなくなる。物理名を直すか、`docs/00-project/check-waivers.yaml` に残す理由を書く。試しの案件は 51 のエンティティのうち 49 が当たる（直しは設計の改訂で行う）。
+追加した決まり: 中間表は業務の主 → 従の順の単数どうし（`user_role`）、明細の下の表は親の物理名に語を足す（`order_detail_lot`）、末尾は区分 `type`・種別 `kind`・分類 `category`・記録 `log`、業界の略号は用語集に載っているものだけ、ローマ字は使わない、`_history` 等を足した名前も 63 バイト以内（越えるとエラー）。
+
+**同期した案件への影響**: 物理名が合わない表があると、設計の承認（`spec_check --release spec`）が通らなくなる。物理名を直すか、`docs/00-project/check-waivers.yaml` に残す理由を書く。残す理由はエンティティのファイルごとに 1 行で、`code: D11`・`about: 物理名` と書く。
+
+```yaml
+waivers:
+  - {code: D11, about: 物理名, where: specs/design/sales/entities/EN-001.yaml, reason: 理由, approved_by: 承認した人, until: 2027-03-31}
+```
+
+- `code: D11.物理名` は C3 で弾かれる
+- `about` が無いと、同じファイルの D11.ヘッダの残す理由で物理名まで通る
+- 試しの案件は 49 行要る
+- フェーズゲートの記録（`gate-log.yaml`）に 2 回残ると高に上がり、残す理由では通らなくなる
+
+試しの案件は 51 のエンティティのうち 49 が当たる（直しは設計の改訂で行う）。
 
 ## 0.7.2 の詳細
 

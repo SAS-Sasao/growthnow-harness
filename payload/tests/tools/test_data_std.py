@@ -269,6 +269,102 @@ def test_D11_物理名は中の警告で_設計の承認ではエラー(tmp_path
     assert _tbl(tmp_path, ents, "spec")["EN-004"]["level"] == "error"
 
 
+def _item(tmp_path, table, name="商品"):
+    return _tbl(tmp_path, [ORDER, LINE, CUSTOMER, _swap(ITEM, name=name, table=table), PRICE]).get("EN-004")
+
+
+@pytest.mark.parametrize("order,line,want_order,want_line", [
+    ("order_hdr", "order_dtl", "order_header", "order_detail"),
+    ("order_header_tbl", "order_det", "order_header", "order_detail"),
+    ("order_header", "order_items", None, "order_detail"),
+    ("order_header", "order_item", None, "order_detail"),
+    ("order_header", "order_rows", None, "order_detail"),
+    ("order_header", "order_row", None, "order_detail"),
+])
+def test_D11_略語を展開してから接尾を見る_明細の言い換えは_detail_にする(tmp_path, order, line, want_order, want_line):
+    got = _tbl(tmp_path, [_swap(ORDER, table=order), _swap(LINE, table=line), CUSTOMER, ITEM, PRICE])
+    assert f"（案: {want_line}）" in got["EN-002"]["msg"], got["EN-002"]["msg"]
+    if want_order:
+        assert f"（案: {want_order}）" in got["EN-001"]["msg"] and "末尾を" not in got["EN-001"]["msg"]
+    else:
+        assert "EN-001" not in got
+
+
+def test_D11_明細の無い表の_header_は予約語と言わない(tmp_path):
+    msg = _item(tmp_path, "order_header")["msg"]
+    assert "論理名がヘッダでも明細でもない表に _header を付けない" in msg and "予約語" not in msg and "案:" not in msg
+    (tmp_path / "b").mkdir()
+    msg = _item(tmp_path / "b", "order_header", name="商品ヘッダ")["msg"]
+    assert "明細が無いので _header を付けない（論理名の直しは D11.ヘッダ）" in msg and "予約語" not in msg and "案:" not in msg
+
+
+@pytest.mark.parametrize("table", ["lens", "diagnosis", "alias", "virus", "census", "focus", "thesis", "chassis", "species",
+                                   "headquarters", "statistics", "analytics", "goods", "warehouse", "database", "order_history_note"])
+def test_D11_単数の語を複数形にしない(tmp_path, table):
+    assert _item(tmp_path, table) is None
+
+
+@pytest.mark.parametrize("table,want", [
+    ("shelves", "shelf"), ("analyses", "analysis"), ("diagnoses", "diagnosis"), ("people", "person"), ("children", "child"),
+    ("criteria", "criterion"), ("indices", "index"), ("caches", "cache"), ("statuses", "status"), ("aliases", "alias"),
+    ("lenses", "lens"), ("warehouses", "warehouse"), ("clinics", "clinic"), ("addresses", "address"), ("menus", "menu"),
+    ("sales_skus", "sales_sku"),
+])
+def test_D11_不規則な複数形の案(tmp_path, table, want):
+    assert f"（案: {want}）" in _item(tmp_path, table)["msg"]
+
+
+@pytest.mark.parametrize("table", ["mst", "hdr", "header", "2024_product", "商品"])
+def test_D11_直した名前を作れないときは案を付けない(tmp_path, table):
+    got = _tbl(tmp_path, [_swap(ORDER, table=table), LINE, CUSTOMER, ITEM, PRICE])["EN-001"]
+    assert "案:" not in got["msg"], got["msg"]
+
+
+@pytest.mark.parametrize("name,table,want", [
+    ("税区分", "tax_categories", "tax_type"), ("販売許可種別", "license_types", "license_kind"),
+    ("医療機器分類", "device_classes", "device_category"), ("受付記録", "idempotency_records", "idempotency_log"),
+    ("ジョブ記録", "job_run", "job_log"), ("税区分", "tax", "tax_type"),
+])
+def test_D11_区分_種別_分類_記録の語はそろえる(tmp_path, name, table, want):
+    assert f"（案: {want}）" in _item(tmp_path, table, name=name)["msg"]
+
+
+def test_D11_明細の下の表は親の物理名に語を足す形でよい(tmp_path):
+    lot = {"id": "EN-006", "name": "受注明細ロット", "table": "order_detail_lot", "concept": "CE-013",
+           "attributes": [{"name": "受注番号", "column": "order_no", "type": "string(20)", "pk": True, "fk": "EN-002.order_no"},
+                          {"name": "行番号", "column": "line_no", "type": "integer", "pk": True, "fk": "EN-002.line_no"},
+                          {"name": "ロット番号", "column": "lot_no", "type": "string(20)", "pk": True}]}
+    assert _tbl(tmp_path, GOOD + [lot]) == {}
+
+
+def test_D11_長すぎる名前と大文字小文字だけ違う重なりはエラー(tmp_path):
+    long = "a" * 47                                            # 本体は 63 バイト以内だが _history_operation_ck を足すと越える
+    got = _item(tmp_path, long)
+    assert got["level"] == "error" and "63 バイト" in got["msg"] and f"{long}_history_operation_ck" in got["msg"]
+    (tmp_path / "b").mkdir()
+    assert _item(tmp_path / "b", "a" * 40) is None
+    (tmp_path / "c").mkdir()
+    rows = [i for i in _d(_root(tmp_path / "c", [ORDER, LINE, CUSTOMER, _swap(ITEM, table="Medical_Institution"), PRICE]))
+            if i.get("rule") == "D11.物理名"]
+    assert any(i["level"] == "error" and "EN-003" in i["msg"] for i in rows)
+
+
+def test_D11_物理名の残す理由は_code_D11_と_about_で書く(tmp_path):
+    ents = [ORDER, LINE, CUSTOMER, _swap(ITEM, table="products"), PRICE]
+    root = _root(tmp_path, ents)
+    row = {"code": "D11", "where": "specs/design/main/entities/EN-004.yaml", "about": "物理名", "reason": "相手の仕組みに合わせる",
+           "approved_by": "設計の担当", "until": "2099-12-31"}
+    path = root / "docs/00-project/check-waivers.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump({"waivers": [row]}, allow_unicode=True), encoding="utf-8")
+    rep = spec_check.run(root, "spec", False)
+    assert [i["level"] for i in rep.items if i.get("rule") == "D11.物理名"] == ["warn"]
+    path.write_text(yaml.safe_dump({"waivers": [{**row, "code": "D11.物理名"}]}, allow_unicode=True), encoding="utf-8")
+    rep = spec_check.run(root, "spec", False)
+    assert any(i["code"] == "C3" for i in rep.items)
+    assert [i["level"] for i in rep.items if i.get("rule") == "D11.物理名"] == ["error"]
+
+
 def test_D12_概念のエンティティと業務の状態から抜けを出す(tmp_path):
     order = _swap(ORDER, attributes=[a if a["name"] != "状態" else {**a, "type": "enum(登録,確定)"} for a in ORDER["attributes"]])
     root = _root(tmp_path, [order, CUSTOMER, ITEM, _swap(PRICE, concept=None)])
@@ -363,7 +459,7 @@ def test_data_rows_は要件からデータへの落とし込みの行を返し_
 
 
 # ---------------------------------------------------------------- D25 時期で変わる値の適用期間（オーナー承認 2026-12-22）
-TAX = {"id": "EN-009", "name": "税区分", "table": "tax_class", "kind": "コード", "history": {"way": "持たない", "reason": "行は直さない"},
+TAX = {"id": "EN-009", "name": "税区分", "table": "tax_type", "kind": "コード", "history": {"way": "持たない", "reason": "行は直さない"},
        "standalone": "試し", "attributes": [{"name": "税区分コード", "column": "tax_code", "type": "string(4)", "pk": True},
                                           {"name": "税率", "column": "tax_rate", "type": "decimal(4,1)", "required": True}]}
 

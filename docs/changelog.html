@@ -464,7 +464,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<p><strong>同期した案件への影響</strong>: 物理名が複数形などの案件は、設計の承認（<code class="nw">spec_check --release spec</code>）が通らなくなる。物理名を直すか、<code>docs/00-project/check-waivers.yaml</code> に残す理由を書く。試しの案件は 51 のエンティティのうち 49 が当たる（直しは設計の改訂で行う）。</p>
+<p>追加した決まり: 中間表は業務の主 → 従の順の単数どうし（<code class="nw">user_role</code>）、明細の下の表は親の物理名に語を足す（<code class="nw">order_detail_lot</code>）、末尾は区分 <code class="nw">type</code>・種別 <code class="nw">kind</code>・分類 <code class="nw">category</code>・記録 <code class="nw">log</code>、業界の略号は用語集に載っているものだけ、ローマ字は使わない、<code class="nw">_history</code> 等を足した名前も 63 バイト以内（越えるとエラー）。</p>
+<p><strong>同期した案件への影響</strong>: 物理名が合わない表があると、設計の承認（<code class="nw">spec_check --release spec</code>）が通らなくなる。物理名を直すか、<code>docs/00-project/check-waivers.yaml</code> に残す理由を書く。残す理由はエンティティのファイルごとに 1 行で、<code class="nw">code: D11</code>・<code class="nw">about: 物理名</code> と書く。</p>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="waivers:">waivers:</span><span class="ln" data-text="  - {code: D11, about: 物理名, where: specs/design/sales/entities/EN-001.yaml, reason: 理由, approved_by: 承認した人, until: 2027-03-31}">  - {code: D11, about: 物理名, where: specs/design/sales/entities/EN-001.yaml, reason: 理由, approved_by: 承認した人, until: 2027-03-31}</span></code></pre></figure>
+
+<ul>
+<li><code class="nw">code: D11.物理名</code> は C3 で弾かれる</li>
+<li><code class="nw">about</code> が無いと、同じファイルの D11.ヘッダの残す理由で物理名まで通る</li>
+<li>試しの案件は 49 行要る</li>
+<li>フェーズゲートの記録（<code class="nw">gate-log.yaml</code>）に 2 回残ると高に上がり、残す理由では通らなくなる</li>
+</ul>
+<p>試しの案件は 51 のエンティティのうち 49 が当たる（直しは設計の改訂で行う）。</p>
 <h2 id="s-0-7-2-の詳細">0.7.2 の詳細</h2>
 <p>成果物のディレクトリの組み替え（backlog 123・113-2・111・121）の 1 本目である。案件の成果物の置き場所はまだ変えていない。</p>
 <ul>

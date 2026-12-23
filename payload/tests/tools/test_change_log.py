@@ -92,8 +92,29 @@ def test_確認は記入の欠けと値の誤りと判断の記録の欠けを�
     res = CL.check_items(root, TODAY)
     assert {"CH1", "CH2", "CH3", "CH4", "CH5", "CH6"} <= codes(res)
     msgs = " ".join(m for _, _, m in res)
-    assert "23 日" in msgs and "判断者・判断日・会議体" in msgs and "影響・契約の扱い" in msgs
+    assert "23 日" in msgs and "判断者・判断日・会議体" in msgs
+    assert "影響・日程の影響の有無・費用の影響の有無・基準にした版・契約の扱い・契約の変更の要否" in msgs
+    assert "受託側と発注元の承認（人と日）が無い" in msgs and "優先度が無い" in msgs
     assert any(lv == "error" for lv, _, _ in res)
+
+
+OK = {"priority": "高", "baseline": "要件定義書 1.0", "decision": "承認", "decided_by": "情シス", "decided_on": "2026-12-20",
+      "meeting": "定例会", "impact": {"documents": ["DOC-R01"], "schedule_effect": "無", "cost_effect": "有", "cost_amount": 300000},
+      "contract": "追加費用", "contract_change": "要", "raised_on": "2026-12-16", "requested_by": "情シス", "reason": "r", "kind": "追加"}
+BOTH = {"approved_vendor_by": "開発側の PM", "approved_vendor_on": "2026-12-20", "approved_client_by": "情シス", "approved_client_on": "2026-12-21"}
+
+
+def test_双方の承認と変更契約の締結の前に版に反映すればエラー(tmp_path):
+    items = [{**OK, "id": "CR-001", "title": "a", "fixed_version": "1.1"},
+             {**OK, **BOTH, "id": "CR-002", "title": "b", "fixed_version": "1.1"},
+             {**OK, **BOTH, "id": "CR-003", "title": "c", "fixed_version": "1.1", "contract_signed_on": "2026-12-22"},
+             {**OK, **BOTH, "id": "CR-004", "title": "d", "impact": {"cost_effect": "有", "schedule_effect": "多分"}, "priority": "急ぎ"}]
+    res = CL.check_items(make(tmp_path, changes=yaml.safe_dump({"items": items}, allow_unicode=True)), TODAY)
+    errs = [m for lv, c, m in res if lv == "error" and c == "CH8"]
+    assert len(errs) == 2 and "CR-001: 双方の承認が無いのに" in errs[0] and "CR-002: 契約の変更が要るのに" in errs[1]
+    assert not [m for _, _, m in res if m.startswith("CR-003")]
+    four = " ".join(m for _, _, m in res if m.startswith("CR-004"))
+    assert "費用の額" in four and "「急ぎ」は選べる値" in four and "「多分」は選べる値" in four
 
 
 def test_Excel_は_ID_でなく名前で出し_選ぶ欄とまとめを持つ(tmp_path):
@@ -102,18 +123,32 @@ def test_Excel_は_ID_でなく名前で出し_選ぶ欄とまとめを持つ(tm
     (root / "docs/01-requirements/02-business/stakeholders.yaml").write_text(
         "items:\n- {id: SH-06, role: 情報システム部, abbr: 情シス}\n", encoding="utf-8")
     data = {"changes": {"items": [
-        {"id": "CR-001", "raised_on": "2026-12-16", "requested_by": "SH-06", "title": "返品の画面", "kind": "追加",
-         "impact": {"documents": ["DOC-R01"], "effort_days": 3}, "decision": "承認", "contract": "追加費用"},
+        {"id": "CR-001", "raised_on": "2026-12-16", "requested_by": "SH-06", "title": "返品の画面", "kind": "追加", "priority": "高",
+         "baseline": "要件定義書 1.0", "impact": {"documents": ["DOC-R01"], "effort_days": 3, "schedule_effect": "無",
+                                              "cost_effect": "有", "cost_amount": 300000, "quality": "試験の追加"},
+         "decision": "承認", "contract": "追加費用", "contract_change": "要", **BOTH},
         {"id": "CR-002", "raised_on": "2026-12-18", "requested_by": "情シス", "title": "帳票の列"}]}}
     out = tmp_path / "cr.xlsx"
     assert CL.build(data, DOC, out, "2026-12-24", "v1", "試し", root=root) == []
     wb = load_workbook(out)
     ws = wb["1.変更の一覧"]
     row = next(r for r in ws.iter_rows(values_only=True) if r[0] == "CR-001")
-    assert row[2] == "情シス" and row[7] == "業務要件定義書" and row[8] == 3
-    assert len(ws.data_validations.dataValidation) == 3
-    total = {r[0]: r for r in wb["2.判断ごとのまとめ"].iter_rows(values_only=True) if r[0] in ("承認", "判断の前")}
-    assert total["承認"][1:4] == (1, 3, 1) and total["判断の前"][1] == 1
+    assert row[2] == "情シス" and row[3] == "高" and row[7] == "要件定義書 1.0"
+    assert len(ws.data_validations.dataValidation) == 3 or len(ws.data_validations.dataValidation) == 4
+    im = wb["2.影響と承認"]
+    r1 = next(r for r in im.iter_rows(values_only=True) if r[0] == "CR-001")
+    assert r1[1] == "業務要件定義書" and r1[2] == "無" and "300,000 円" in r1[3] and r1[4] == "試験の追加"
+    assert "開発側の PM" in r1[6] and "情シス" in r1[7] and r1[8] == "追加費用" and r1[9] == "要"
+    blank = next(r for r in ws.iter_rows() if r[0].value == "CR-002")   # 判断の前の行は色を付ける
+    assert blank[0].fill.fgColor.rgb != next(r for r in ws.iter_rows() if r[0].value == "CR-001")[0].fill.fgColor.rgb
+    total = {r[0]: r for r in wb["3.判断ごとのまとめ"].iter_rows(values_only=True) if r[0] in ("承認", "判断の前")}
+    assert total["承認"][1:4] == (1, 1, 300000) and total["判断の前"][1] == 1
+    # 工数は客先と共有する台帳に出さず、社内のファイルに出す
+    assert not [c.value for n in wb.sheetnames for r in wb[n].iter_rows() for c in r if c.value and "工数" in str(c.value)]
+    inner = tmp_path / CL.INTERNAL_FILE.format(did="DOC-P18")
+    assert CL.build_internal(data, inner, "2026-12-24")
+    got = [r for r in load_workbook(inner)["変更の工数"].iter_rows(values_only=True)]
+    assert ("CR-001", "返品の画面", "承認", 3) in got and got[-1][0] == "合計" and got[-1][3] == 3
     assert CL.build({}, DOC, tmp_path / "x.xlsx") and not (tmp_path / "x.xlsx").exists()
 
 
@@ -137,3 +172,11 @@ def test_変更管理の流れの図は_HTML_とスライドで描ける():
     svg = dg.fig_change_flow({"plan": {"management": {}}}, doc_id="DOC-P01")
     assert "変更管理の流れ" in svg and "変更管理台帳" in svg and "fig-change-flow" in svg
     assert SL.mflow_need({"management": {}}, "issue_change", SL.Inches(12), 14) > 0
+
+
+def test_PJ_計画書の台帳の列は_Excel_と同じで_原本に書いた前の列に負けない():
+    cols = [c[0] for c in CL.COLS] + [c[0] for c in CL.IMPACT_COLS[1:]]
+    old = {"management": {"issue_change": {"ledger": {"where": "共有の場", "columns": ["番号", "影響（工数・日程・費用）"]}}}}
+    lg = PM.mgmt_conf("issue_change", old)["ledger"]
+    assert lg["columns"] == cols and lg["where"] == "共有の場"
+    assert PM.FINDING_COLUMNS == [c[1] for c in RS.COLS] and "工数" not in "".join(PM.FINDING_HEADER)

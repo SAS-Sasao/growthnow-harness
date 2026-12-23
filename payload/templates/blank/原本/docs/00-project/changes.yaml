@@ -12,18 +12,30 @@ items:
   content: ''   # 依頼の内容
   reason: ''   # 変える理由
   kind: 追加   # 追加 / 変更 / 削除
+  priority: ''   # 高 / 中 / 低
+  baseline: ''   # 基準にした版（例: 要件定義書 1.0）。影響はこの版との差で調べる
   impact:
     requirements:
     - FN-001
     documents:
     - DOC-R01
-    effort_days: 0
+    effort_days: 0   # 工数（社内だけ。客先と共有する台帳には出さない）
+    schedule_effect: ''   # 有 / 無
     schedule: ここに日程を書く
-    cost: ここにコストの方針を書く
+    cost_effect: ''   # 有 / 無
+    cost_amount: ''   # 費用の額（円。数だけ）
+    cost: ここにコストの方針を書く   # 費用の内訳
+    quality: ''   # 品質への影響（試験のやり直し・移行への影響など）
   decision: ''   # 承認 / 却下 / 保留（空きは判断の前）
   decided_by: ''   # 判断者
   decided_on: ''   # 判断日
   meeting: ''   # 会議体
+  approved_vendor_by: ''   # 受託側の責任者の承認（人）
+  approved_vendor_on: ''   # 受託側の承認日
+  approved_client_by: ''   # 発注元の責任者の承認（人）
+  approved_client_on: ''   # 発注元の承認日
   contract: ''   # 範囲内 / 追加費用
+  contract_change: ''   # 要 / 不要（契約の条件〈納期・委託料・条項〉に影響するか）
+  contract_signed_on: ''   # 変更契約の締結日（要のとき）
   fixed_version: ''   # 反映した版（承認した変更だけ）
   source: ''   # 起票の元（指摘表の指摘・問合せ）

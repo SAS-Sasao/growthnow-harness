@@ -26,15 +26,18 @@
 その項目の id・章の番号が目録でその原本から作る章）だけ。
 
 台帳のシート（管理の台帳の設計 2026-12-24。前の形〔2026-12-21 の形・19 列の形〕の台帳も見出しの名前で読める）:
-- レビューの記録: 1 行 = 1 人 × 1 回（回・種類〈内部/客先〉・対象の版と範囲・規模・実施日・形式・人・役割・作業・工数）
-- 指摘: 上にヘッダの欄（レビュー者・指摘対応者・起票日・レビュー日・完了日・工数。完了日のほかは数式）、下に 1 行 1 指摘の表
-  （回・区分・重要度・起票日・対応方針・原因・反映した版・横展開・回答日・確認日・状態）。発注元が書く欄と開発側が書く欄で見出しの色を分ける
+- レビューの記録: 1 行 = 1 人 × 1 回（回・種類〈内部/客先〉・対象の版と範囲・規模・実施日・形式・人・役割・作業）
+- 指摘: 上にヘッダの欄（レビュー者・指摘対応者・起票日・レビュー日・完了日。完了日のほかは数式）、下に 1 行 1 指摘の表
+  （回・区分・重要度・起票日・対応方針・原因・反映した版・横展開・対応期限・回答日・確認日・状態）。発注元が書く欄と開発側が書く欄で見出しの色を分ける
   （発注元は濃い藍に白の字・開発側は薄い藍に墨の字。印刷しても濃さで分かる）
-- 集計: 状態・区分・重要度・原因・指摘対応者・回・人ごと（数式）
+- 回の結論: 回ごとに発注元が合格・条件つき合格・再レビューを書く
+- 集計: 状態・区分・重要度・原因・指摘対応者・回ごと（数式）
 - 記入のしかた: 指摘の流れ・完了の条件・欄ごとの書き方・区分・重要度・対応方針・原因の定義
 - 関係者: 人の一覧と側（関係者の短い呼び名と PJ の体制の個人）。人が足せる（名前つき範囲は値の数で伸び縮みする）
 - 出典と生成・リスト（隠す。決まった一覧）
-社内だけの欄（作り込み工程・仕組みで止められたか・再発防止の行き先・横展開の済み）は客先の台帳に出さず、
+工数は社内の管理なので客先の台帳に書かない（2026-12-24 の決め）。社内の工数の記録（tools/review_effort.py。
+雛形は _DOC-P15_レビューの工数_社内.xlsx）に書き、人ごとの工数・指摘の密度・指摘の効率は社内の集計にだけ出す。
+社内だけの欄（作り込み工程・仕組みで止められたか・再発防止の行き先・横展開の済み）は
 docs/00-project/review-analysis.yaml に持つ（tools/review_metrics.py。完了の判定と品質の指標もそこ）。
 """
 from __future__ import annotations
@@ -67,13 +70,15 @@ README = f"""# 客先のレビュー指摘表（DOC-P15）
 |---|---|
 | `{TEMPLATE_DIR}/` | **空の雛形**（成果物ごと）。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す |
 | `{RECEIVED_DIR}/` | 共有の場から落として取り込んだ、成果物ごとに最新の台帳（`review_sheet.py import --apply` が置く） |
-| `DOC-P15_レビュー指摘の集計.xlsx` | 全シート集計（成果物ごと・人ごと・全指摘）。取り込むたびに作り直す（`tools/review_summary.py`。古いかは `--check`） |
+| `DOC-P15_レビュー指摘の集計.xlsx` | 全シート集計（成果物ごと・人ごと・全指摘・完了と結論・区分と原因）。取り込むたびに作り直す（`tools/review_summary.py`。古いかは `--check`）。客先と共有してよい |
+| `{TEMPLATE_DIR}/_DOC-P15_レビューの工数_社内.xlsx` | **社内だけ。** レビューと指摘の対応にかけた工数の記録。開発側の置き場所で書き、台帳と一緒に取り込む |
+| `_DOC-P15_レビューの工数と品質_社内.xlsx` | **社内だけ。** 回と人ごとの工数・指摘の密度・指摘の効率・打つ手。客先には渡さない |
 
 **実際の台帳は共有の場で回す。** ここの雛形に指摘を書いても、どこにも反映されない。
 
 取り込むとき:
 
-1. 共有の場から台帳（成果物ごとの xlsx）を落とし、`{INCOMING}/` に置く
+1. 共有の場から台帳（成果物ごとの xlsx）を落とし、`{INCOMING}/` に置く。工数の記録（`_DOC-P15_レビューの工数_社内.xlsx`）も同じ場所に置く
 2. `uv run python tools/review_sheet.py check` で確認する（欠け・閉じ方・回答の遅れ・列のずれ・起票の漏れ など）
 3. `uv run python tools/review_sheet.py import` で案を見る（集計・完了の判定と品質の指標・WBS の案・対応が要る指摘）
 4. `uv run python tools/review_sheet.py import --apply` で取り込む（置いた台帳は `{DONE}/{{日時}}/review/` に移る）
@@ -137,6 +142,12 @@ SIDE_FILL = {CUSTOMER: "indigo", VENDOR: "indigo_light", BOTH: "rule"}   # style
 SIDE_INK = {CUSTOMER: "white", VENDOR: "ink", BOTH: "ink"}
 SIDE_BAND = {CUSTOMER: "発注元（レビュー者）が書く", VENDOR: "開発側（指摘対応者）が書く", BOTH: "レビュー・対応をした人が書く"}
 
+VERDICTS = ["合格", "条件つき合格", "再レビュー"]
+VERDICT_DEFS = [
+    ("合格", "成果物をそのまま次へ進めてよい"),
+    ("条件つき合格", "残りの指摘を対応期限までに直すことを条件に、次へ進めてよい。条件を書く"),
+    ("再レビュー", "直した後に、もう一度レビューする。理由を書き、次の回の記録を足す"),
+]
 FIXED_LISTS = {
     "review_status": {"label": "レビュー指摘の状態", "values": STATUSES},
     "review_category": {"label": "指摘の区分", "values": CATEGORIES},
@@ -149,6 +160,7 @@ FIXED_LISTS = {
     "review_work": {"label": "レビューの作業", "values": WORKS},
     "review_unit": {"label": "規模の単位", "values": UNITS},
     "review_side": {"label": "側", "values": SIDES},
+    "review_verdict": {"label": "回の結論", "values": VERDICTS},
     # 前の形の台帳の確認だけに使う
     "review_kind": {"label": "指摘ステータス（前の形の区分）", "values": KINDS},
 }
@@ -170,12 +182,13 @@ COLS = [
     ("spread", "横展開", 7, "list:review_spread"),
     ("spread_to", "横展開先", 11, "text"),
     ("handler", "対応者", 11, "person"),
+    ("due", "対応期限", 11, "date"),
     ("answered", "回答日", 11, "date"),
     ("status", "状態", 10, "list:review_status"),
     ("closed", "確認日", 11, "date"),
 ]
 SIDE = {k: CUSTOMER for k in ("no", "round", "where", "category", "severity", "what", "by", "raised", "closed")}
-SIDE.update({k: VENDOR for k in ("policy", "answer", "cause", "fixed_ver", "spread", "spread_to", "handler", "answered", "status")})
+SIDE.update({k: VENDOR for k in ("policy", "answer", "cause", "fixed_ver", "spread", "spread_to", "handler", "due", "answered", "status")})
 C = {k: i for i, (k, _, _, _) in enumerate(COLS, 1)}
 SPLIT = C["policy"]   # 開発側の欄の始まりの列
 
@@ -193,8 +206,19 @@ LOG_COLS = [
     ("person", "人", 14, "person", BOTH),
     ("role", "役割", 9, "auto", BOTH),
     ("work", "作業", 11, "list:review_work", BOTH),
-    ("hours", "工数（時間）", 9, "hours", BOTH),
 ]
+# 回の結論の列: (キー, 見出し, 幅, 種類)。回ごとに 1 行。発注元が書く（デジタル庁の工程レビュー結果シートの結論と同じ使い方）
+CONCL_SHEET = "回の結論"
+CONCL_COLS = [
+    ("round", "回", 6, "int"),
+    ("verdict", "結論", 14, "list:review_verdict"),
+    ("condition", "条件・再レビューの理由", 46, "text"),
+    ("judge", "判断した人", 14, "person"),
+    ("judged", "判断日", 11, "date"),
+]
+CC = {k: i for i, (k, _, _, _) in enumerate(CONCL_COLS, 1)}
+CONCL_HEAD = 3
+CONCL_ROWS = 10
 LC = {k: i for i, (k, _, _, _, _) in enumerate(LOG_COLS, 1)}
 LOG_HEAD = 4
 LOG_FIRST = LOG_HEAD + 1
@@ -218,15 +242,17 @@ HEAD_FIELDS = [
     ("raised", "起票日", "date", 1, CUSTOMER),
     ("reviewed", "レビュー日", "date", 1, CUSTOMER),
     ("completed", "完了日", "date", 1, CUSTOMER),
-    ("review_h", "レビュー工数（時間）", "hours", 1, CUSTOMER),
     ("handlers", "指摘対応者（開発側）", "person", 5, VENDOR),
+]
+LEGACY_HEAD = [   # 前の形の台帳のヘッダにあった工数の欄（読むだけ。今の台帳には出さない）
+    ("review_h", "レビュー工数（時間）", "hours", 1, CUSTOMER),
     ("fix_h", "対応工数（時間）", "hours", 1, VENDOR),
 ]
-HF = {k: (lb, kind, n, side) for k, lb, kind, n, side in HEAD_FIELDS}
+HF = {k: (lb, kind, n, side) for k, lb, kind, n, side in [*HEAD_FIELDS, *LEGACY_HEAD]}
 BAND = 5            # 書く側の帯（ヘッダの欄の上）
 HTOP = BAND + 1     # ヘッダの欄の最初の行
 PEOPLE_N = 5        # レビュー者・指摘対応者の行の数（オーナー「複数人選択出来るよう 5 行くらい」）
-HEAD = HTOP + PEOPLE_N + 4 + 2   # 表の見出しの行（ヘッダの欄 9 行 → 空き 1 行 → 帯 1 行 → 見出し）
+HEAD = HTOP + PEOPLE_N + 3 + 2   # 表の見出しの行（ヘッダの欄 8 行 → 空き 1 行 → 帯 1 行 → 見出し）
 FIRST = HEAD + 1
 ROWS = 300          # 入力規則・書式・数式を付ける行の数（足りなければ行を挿入すると範囲が広がる）
 DATE_FMT = "yyyy/m/d"
@@ -250,9 +276,14 @@ GUIDE = {
     "raised": ("自動。指摘の起票日のいちばん早い日", "2027/4/13"),
     "reviewed": ("自動。客先のレビューの実施日のいちばん早い日", "2027/4/12"),
     "completed": ("客先レビューを終えた日（全部の指摘を閉じ、発注元が確認した日）", "2027/4/20"),
-    "review_h": ("自動。レビューの記録の客先の回の「レビュー」の工数の合計（時間）", "3"),
     "handlers": ("自動。レビューの記録で「指摘の対応」をした人（5 人まで）", "要件定義チーム"),
-    "fix_h": ("自動。レビューの記録の客先の回の「指摘の対応」の工数の合計（時間）", "8"),
+}
+CONCL_GUIDE = {
+    "round": ("レビューの回（レビューの記録の回）", "1"),
+    "verdict": ("下の「回の結論」の表から選ぶ", "条件つき合格"),
+    "condition": ("条件つき合格の条件、再レビューの理由", "指摘 3 を 4/20 までに直す"),
+    "judge": ("結論を出した発注元の人", "情報システム部"),
+    "judged": ("結論を出した日", "2027/4/16"),
 }
 LOG_GUIDE = {
     "round": ("レビューの回（1 回目は 1。再レビューは次の数）", "1"),
@@ -266,7 +297,6 @@ LOG_GUIDE = {
     "person": ("その回にレビューか対応をした人（関係者の一覧から選ぶ）。1 人 1 行", "情報システム部"),
     "role": ("自動。関係者の一覧の側", "発注元"),
     "work": ("レビューか指摘の対応。同じ人が両方したら 2 行に分ける", "レビュー"),
-    "hours": ("その人がその回にかけた時間（時間）", "1.5"),
 }
 COL_GUIDE = {
     "no": ("指摘の番号。台帳の中で重ならない数（1 から）", "1"),
@@ -284,6 +314,7 @@ COL_GUIDE = {
     "spread": ("同じ誤りが他の成果物にもあるか", "有"),
     "spread_to": ("横展開が「有」のとき、直す先の成果物 ID", "DOC-R02"),
     "handler": ("その指摘を直す・答える開発側の人", "要件定義チーム"),
+    "due": ("この指摘を直す・答える期限。重要度と対応方針が決まったら入れる", "2027/4/19"),
     "answered": ("発注元に答えた日", "2027/4/15"),
     "status": ("未着手 → 対応中 → 回答済 → 確認待ち → 完了。回答に納得できなければ再指摘（対応中に戻る）。直さないと合意したら対応しない", "確認待ち"),
     "closed": ("発注元が完了を確認した日", "2027/4/20"),
@@ -351,6 +382,9 @@ def ensure(folder: pathlib.Path, docs: list[dict], people: list[tuple[str, str]]
             build(p, d, who, lists, today, side_of_)
             new.append(p)
         allp.append(p)
+    import review_effort as RE
+    if docs and not (folder / RE.FILE).exists():   # 社内の工数の記録（台帳の一覧には数えない）
+        RE.build(folder / RE.FILE, docs, people, sides, lists, today)
     return allp, new
 
 
@@ -449,6 +483,7 @@ def build(path: pathlib.Path, d: dict, people: list[tuple[str, str]], lists: dic
     ws.title = LOG_SHEET
     log_sheet(wb, ws, d, lists)
     finding_sheet(wb, wb.create_sheet(SHEET), d, lists)
+    conclusion_sheet(wb, wb.create_sheet(CONCL_SHEET), d, lists)
     summary_sheet(wb, d)
     guide_sheet(wb)
     people_sheet(wb, people, {n: (sides or {}).get(n) or (VENDOR if VENDOR in n else "") for n, _ in people}, lists)
@@ -504,10 +539,6 @@ def head_formula(key: str, i: int = 0) -> str:
     """ヘッダの欄の数式（完了日は人が書くので無い）。"""
     if key in ("reviewers", "handlers"):
         return f'=IFERROR(INDEX({_log_rng("person")},MATCH({i + 1},{_log_rng(key)},0)),"")'
-    if key in ("review_h", "fix_h"):
-        cond = (f'{_log_rng("rtype")},"{CUSTOMER_TYPE}",'   # ヘッダは客先のレビューの分（内部の工数は回と工数・WBS に出る）
-                f'{_log_rng("work")},"{WORK_REVIEW if key == "review_h" else WORK_FIX}"')
-        return f'=IF(COUNTIFS({_log_rng("hours")},"<>",{cond})=0,"",SUMIFS({_log_rng("hours")},{cond}))'
     if key == "raised":
         r = f"${_L('raised')}${FIRST}:${_L('raised')}${FIRST + ROWS - 1}"
         cond = f'{_log_rng("rtype")},"{CUSTOMER_TYPE}"'   # 内部レビューの指摘（客先のレビュー日より前）は除く（derived_head と同じ）
@@ -597,8 +628,8 @@ def log_sheet(wb, ws, d: dict, lists: dict) -> None:
     width = sum(c[2] for c in LOG_COLS)
     ST.excel_title(ws.cell(row=1, column=1, value=f"{d.get('name')} のレビューの記録"))
     ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(LOG_COLS))
-    note(ws, 2, "レビューの回ごとに、レビューした人と指摘に対応した人を 1 人 1 行で書き、かけた時間を入れる。同じ人が両方したら 2 行に分ける。"
-                "指摘のシートのヘッダの欄（レビュー者・指摘対応者・工数・レビュー日）は、この表から数式で出る。役割は関係者の一覧から出る。",
+    note(ws, 2, "レビューの回ごとに、レビューした人と指摘に対応した人を 1 人 1 行で書く。同じ人が両方したら 2 行に分ける。"
+                "指摘のシートのヘッダの欄（レビュー者・指摘対応者・レビュー日）は、この表から数式で出る。役割は関係者の一覧から出る。",
          len(LOG_COLS), width)
     for j, (_, _, w, _, _) in enumerate(LOG_COLS, 1):
         ws.column_dimensions[get_column_letter(j)].width = w
@@ -620,8 +651,6 @@ def log_sheet(wb, ws, d: dict, lists: dict) -> None:
                                     wrap_text=kind in ("text", "person"))
             if kind == "date":
                 c.number_format = DATE_FMT
-            elif k == "hours":
-                c.number_format = "0.0#"
         p = f"${person}{r}"
         ws.cell(row=r, column=LC["role"], value=f'=IF({p}="","",IFERROR(VLOOKUP({p},{sq}!$A$5:$C$1000,3,FALSE)&"",""))')
         for key, side_, work_ in (("reviewers", CUSTOMER, WORK_REVIEW), ("handlers", VENDOR, WORK_FIX)):
@@ -660,8 +689,8 @@ def finding_sheet(wb, ws, d: dict, lists: dict) -> None:
     t.font = _font(bold=True, color=ST.color("ink"))
     ws.merge_cells(start_row=2, end_row=2, start_column=C["where"] + 1, end_column=len(COLS))
     note(ws, 3, "下の表に 1 行 1 指摘を書く。濃い藍の欄は発注元が、薄い藍の欄は開発側が書く。区分・重要度・対応方針・原因・状態は一覧から選ぶ"
-                "（定義は「記入のしかた」のシート）。レビューにかけた時間は「レビューの記録」のシートに書く。指摘は状態を完了か対応しない"
-                "（発注元が合意したもの）にして閉じる。全部を閉じたらヘッダの完了日を入れる。閉じた行は灰色になる。", len(COLS), width)
+                "（定義は「記入のしかた」のシート）。指摘は状態を完了か対応しない（発注元が合意したもの）にして閉じる。"
+                "全部を閉じたらヘッダの完了日を入れる。閉じた行は灰色になり、対応期限を過ぎた指摘は期限に色が付く。", len(COLS), width)
     for j, (_, _, w, _) in enumerate(COLS, 1):
         ws.column_dimensions[get_column_letter(j)].width = w
     head_block(ws)
@@ -701,11 +730,48 @@ def finding_sheet(wb, ws, d: dict, lists: dict) -> None:
     pol, cause = f"${_L('policy')}{FIRST}", _L("cause")
     ws.conditional_formatting.add(f"{cause}{FIRST}:{cause}{last}", Rule(
         type="expression", formula=[f'AND({pol}="修正する",{cause}{FIRST}="")'], dxf=warn, stopIfTrue=True))
+    due = f"{_L('due')}{FIRST}"
+    ws.conditional_formatting.add(f"{due}:{_L('due')}{last}", Rule(
+        type="expression", formula=[f'AND(ISNUMBER({due}),{due}<TODAY(),{st}<>"完了",{st}<>"対応しない")'], dxf=warn, stopIfTrue=True))
     ws.conditional_formatting.add(f"A{FIRST}:{end}{last}", Rule(
         type="expression", formula=[f'OR({st}="完了",{st}="対応しない")'], dxf=gray))
     ws.auto_filter.ref = f"A{HEAD}:{end}{last}"
     # 印刷の見出しは帯と表の見出しの 2 行だけ（ヘッダの欄は 1 頁目に 1 回）。画面は表の見出しまでを固定する（ヘッダの欄も見えたまま）
     DL.print_setup(ws, (HEAD - 1, HEAD), ST.excel_page({"orientation": "landscape", "paper": "A3"}), freeze=f"C{FIRST}")
+
+
+def conclusion_sheet(wb, ws, d: dict, lists: dict) -> None:
+    """回の結論: 回ごとに 1 行。発注元が合格・条件つき合格・再レビューを書く。"""
+    from openpyxl.styles import Alignment
+    from openpyxl.utils import get_column_letter
+    width = sum(c[2] for c in CONCL_COLS)
+    ST.excel_title(ws.cell(row=1, column=1, value=f"{d.get('name')} の回の結論"))
+    ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(CONCL_COLS))
+    note(ws, 2, "レビューの回ごとに、発注元が結論を書く。条件つき合格は条件を、再レビューは理由を書く。", len(CONCL_COLS), width)
+    for j, (_, _, w, _) in enumerate(CONCL_COLS, 1):
+        ws.column_dimensions[get_column_letter(j)].width = w
+    last = CONCL_HEAD + CONCL_ROWS
+    for j, (_, lb, _, _) in enumerate(CONCL_COLS, 1):
+        ws.cell(row=CONCL_HEAD, column=j, value=lb)
+    ST.excel_table(ws, CONCL_HEAD, 1, last, len(CONCL_COLS), id_col=None)
+    for j in range(1, len(CONCL_COLS) + 1):
+        _side_cell(ws.cell(row=CONCL_HEAD, column=j), CUSTOMER)
+        ws.cell(row=CONCL_HEAD, column=j).alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    for r in range(CONCL_HEAD + 1, last + 1):
+        ws.cell(row=r, column=CC["round"], value=r - CONCL_HEAD)
+        for j, (_, _, _, kind) in enumerate(CONCL_COLS, 1):
+            c = ws.cell(row=r, column=j)
+            c.alignment = Alignment(horizontal="left" if kind in ("text", "person") else "center", vertical="top", wrap_text=True)
+            if kind == "date":
+                c.number_format = DATE_FMT
+    _validations(wb, ws, [(j, c[3]) for j, c in enumerate(CONCL_COLS, 1)], CONCL_HEAD + 1, last, lists)
+    DL.print_setup(ws, (CONCL_HEAD, CONCL_HEAD), ST.excel_page({"orientation": "landscape"}), freeze=f"B{CONCL_HEAD + 1}")
+
+
+def _concl_rng(key: str) -> str:
+    from openpyxl.utils import get_column_letter
+    col = get_column_letter(CC[key])
+    return f"{quote(CONCL_SHEET)}!${col}${CONCL_HEAD + 1}:${col}${CONCL_HEAD + CONCL_ROWS}"
 
 
 def _argb(name: str) -> str:
@@ -733,7 +799,7 @@ def quote(name: str) -> str:
 
 
 def summary_sheet(wb, d: dict) -> None:
-    """集計（数式）: 状態・区分・重要度・原因ごとの件数と残り、指摘対応者ごと、回ごと、人ごとの工数、ヘッダの日付と工数。
+    """集計（数式）: 状態・区分・重要度・原因ごとの件数と残り、指摘対応者ごと、回ごと（結論）、ヘッダの日付。
     数える行 = 指摘内容のある行。残り = 状態が完了・対応しない以外（品質の目標「文書の指摘の残り」の数え方）。"""
     from openpyxl.styles import Alignment
     ws = wb.create_sheet("集計")
@@ -742,7 +808,7 @@ def summary_sheet(wb, d: dict) -> None:
         ws.column_dimensions[chr(64 + j)].width = w
     ST.excel_title(ws.cell(row=1, column=1, value=f"{d.get('name')} のレビュー指摘の集計"))
     ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(widths))
-    note(ws, 2, "指摘のシートの表の行（指摘内容のある行）と、レビューの記録を数えた。残りは状態が完了・対応しない以外の件数。"
+    note(ws, 2, "指摘のシートの表の行（指摘内容のある行）と、レビューの記録と回の結論を数えた。残りは状態が完了・対応しない以外の件数。"
                 "成果物の客先レビューの完了の条件は「記入のしかた」のシートにある。", len(widths), sum(widths))
     live = f'{rng("what")},"<>"'
     sq = quote(SHEET)
@@ -806,28 +872,18 @@ def summary_sheet(wb, d: dict) -> None:
             f"{n} 回目",
             f'=IF({has},"",INDEX({_log_rng("rtype")},MATCH({n},{_log_rng("round")},0))&"")',
             f'=IF(COUNTIFS({_log_rng("round")},{n},{_log_rng("date")},"<>")=0,"",_xlfn.MINIFS({_log_rng("date")},{_log_rng("round")},{n}))',
-            f'=IF({has},"",SUMIFS({_log_rng("hours")},{_log_rng("round")},{n},{_log_rng("work")},"{WORK_REVIEW}"))',
-            f'=IF({has},"",SUMIFS({_log_rng("hours")},{_log_rng("round")},{n},{_log_rng("work")},"{WORK_FIX}"))',
             f'=COUNTIFS({live},{rng("round")},{n})',
+            f'=IFERROR(INDEX({_concl_rng("verdict")},MATCH({n},{_concl_rng("round")},0))&"","")',
         ])
-    r = table(r, "回ごと", ["回", "種類", "実施日", "レビュー（時間）", "対応（時間）", "指摘の件数"], rounds,
-              ["text", "text", "date", "hours", "hours", "int"])
-    people = []
-    for i in range(1, 16):
-        name = f'IFERROR(INDEX({_log_rng("person")},MATCH({i},{_log_rng("people")},0)),"")'
-        row = r + 1 + i   # 見出しの行の次から
-        people.append([f"={name}",
-                       f'=IF(A{row}="","",SUMIFS({_log_rng("hours")},{_log_rng("person")},A{row},{_log_rng("work")},"{WORK_REVIEW}"))',
-                       f'=IF(A{row}="","",SUMIFS({_log_rng("hours")},{_log_rng("person")},A{row},{_log_rng("work")},"{WORK_FIX}"))'])
-    r = table(r, "人ごとの工数", ["人", "レビュー（時間）", "対応（時間）"], people, ["text", "hours", "hours"])
+    r = table(r, "回ごと", ["回", "種類", "実施日", "指摘の件数", "結論"], rounds, ["text", "text", "date", "int", "text"])
     dates = []
-    for k in ("raised", "reviewed", "completed", "review_h", "fix_h"):
-        lb, kind, _, side = HF[k]
+    for k in ("raised", "reviewed", "completed"):
+        lb, _, _, side = HF[k]
         dates.append([lb, f'=IF({sq}!{cells[k][0]}="","",{sq}!{cells[k][0]})', side])
-    table(r, "日付と工数（指摘のシートのヘッダ）", ["項目", "値", "書く側"], dates, ["text", "text", "text"])
-    for x, (k, lb) in enumerate((("raised", "起票日"), ("reviewed", "レビュー日"), ("completed", "完了日"), ("review_h", ""), ("fix_h", "")), 2):
+    table(r, "日付（指摘のシートのヘッダ）", ["項目", "値", "書く側"], dates, ["text", "text", "text"])
+    for x in range(2, 5):
         c = ws.cell(row=r + x, column=2)
-        c.number_format = DATE_FMT if lb else "0.0#"
+        c.number_format = DATE_FMT
         c.alignment = Alignment(horizontal="right", vertical="top")
     for hh, n in heads:
         for j in range(1, n + 1):
@@ -848,10 +904,9 @@ def guide_sheet(wb) -> None:
              "発注元に答える（回答済）→ 発注元が確認する（確認待ち）→ 発注元が完了にして閉じる。回答に納得できなければ再指摘にする。"
              "直さないと発注元が合意した指摘は「対応しない」で閉じる。"),
             ("成果物の客先レビューの完了の条件: (1) 残り（完了・対応しない以外の指摘）が 0 件 (2) 重要度「高」の指摘は、次の回の再レビューで"
-             "確認済み (3) 区分「要望」は変更管理台帳に、「確認の依頼」は問合せ一覧に起票済み (4) 横展開「有」は、横展開先の直しが済。"
-             "4 つを満たしたらヘッダの完了日を入れる。"),
-            ("WBS とのつながり: レビューの記録の工数は、WBS のその成果物の「内部レビュー」「内部指摘の修正」「客先レビュー」「客先指摘の修正」の実績になる。"
-             "「客先レビュー」は発注元が指摘を起こす期間、「客先指摘の修正」は指摘を直して対応内容を書く期間。"),
+             "確認済み (3) 区分「要望」は変更管理台帳に、「確認の依頼」は問合せ一覧に起票済み (4) 横展開「有」は、横展開先の直しが済 "
+             "(5) 客先の最後の回の結論が合格か条件つき合格。5 つを満たしたらヘッダの完了日を入れる。"),
+            "「客先レビュー」は発注元が指摘を起こす期間、「客先指摘の修正」は指摘を直して対応内容を書く期間。",
             "欄の色: 濃い藍は発注元が、薄い藍は開発側が、灰青はレビュー・対応をした人が書く。"]
     for i, t in enumerate(flow, 2):   # 段落ごとに 1 行（1 つのセルに長く折り返すと、行の高さの見積もりと描き手の折り返しがずれる）
         note(ws, i, t, 4, sum(widths))
@@ -882,6 +937,9 @@ def guide_sheet(wb) -> None:
     r = table(r, "指摘のシートのヘッダ", ["欄", "書く側", "書くこと", "記入例"], head_rows, 2)
     r = table(r, "レビューの記録", ["欄", "書く側", "書くこと", "記入例"],
               [[lb, side, *LOG_GUIDE[k]] for k, lb, _, _, side in LOG_COLS], 2)
+    r = table(r, "回の結論のシート", ["欄", "書く側", "書くこと", "記入例"],
+              [[lb, CUSTOMER, *CONCL_GUIDE[k]] for k, lb, _, _ in CONCL_COLS], 2)
+    r = table(r, "回の結論", ["結論", "", "定義", ""], [[v, "", t_, ""] for v, t_ in VERDICT_DEFS])
     r = table(r, "指摘の表", ["欄", "書く側", "書くこと", "記入例"],
               [[lb, SIDE[k], *COL_GUIDE[k]] for k, lb, _, _ in COLS], 2)
     r = table(r, "区分", ["区分", "起こすか", "定義", "扱い"], [[c, "", a, b] for c, a, b in CATEGORY_DEFS])
@@ -939,6 +997,7 @@ def parse(path: pathlib.Path) -> dict:
     ヘッダの欄の人と工数は、レビューの記録と指摘の行から同じ決まりで出し直す（数式の値は Excel で開くまで入らないため）。"""
     from openpyxl import load_workbook
     out = {"rows": [], "head": None, "missing": [], "extra": [], "keys": [], "labels": {}, "fields": {}, "field_rows": {}, "log": [],
+           "verdicts": None,
            "sides": {}, "people": [], "shape": NEW_SHAPE, "legacy": False, "target": "", "error": ""}
     try:
         wb = load_workbook(path, read_only=True, data_only=True)
@@ -983,6 +1042,7 @@ def parse(path: pathlib.Path) -> dict:
             out["rows"].append(rec)
     out["people"], out["sides"] = _read_people(wb)
     out["log"] = _read_log(wb, out["sides"])
+    out["verdicts"] = _read_verdicts(wb)
     for k, v in derived_head(out["rows"], out["log"]).items():
         out["fields"][k] = v
     return out
@@ -1025,6 +1085,25 @@ def _read_log(wb, sides: dict) -> list[dict]:
     return out
 
 
+def _read_verdicts(wb) -> dict | None:
+    """回の結論のシート → {回: {verdict, condition, judge, judged, _row}}。シートが無い台帳は None（結論が分からない）。"""
+    if CONCL_SHEET not in wb.sheetnames:
+        return None
+    labels = {_key(lb): k for k, lb, _, _ in CONCL_COLS}
+    rows = list(wb[CONCL_SHEET].iter_rows(values_only=True))
+    hi = next((i for i, r in enumerate(rows[:10]) if r and {"回", "結論"} <= {_key(x) for x in r}), None)
+    if hi is None:
+        return {}
+    cols = {j: labels[_key(v)] for j, v in enumerate(rows[hi]) if _key(v) in labels}
+    out = {}
+    for n, r in enumerate(rows[hi + 1:], hi + 2):
+        rec = {k: r[j] for j, k in cols.items() if j < len(r)}
+        no = _round(rec.get("round"))
+        if no is not None and any(_s(v) for k, v in rec.items() if k != "round"):
+            out[no] = {**rec, "_row": n}
+    return out
+
+
 def rtype_of(log: list[dict]) -> dict:
     """回 → レビューの種類（その回の最初の行）。"""
     out: dict = {}
@@ -1051,11 +1130,6 @@ def derived_head(rows: list[dict], log: list[dict]) -> dict:
                                if _s(x.get("person")) and _s(x.get("work")) == work and x.get("role") == side))
         if v:
             out[key] = v[:PEOPLE_N]
-    for key, work in (("review_h", WORK_REVIEW), ("fix_h", WORK_FIX)):
-        v = [_num(x.get("hours")) for x in log
-             if _s(x.get("rtype")) == CUSTOMER_TYPE and _s(x.get("work")) == work and _s(x.get("hours"))]
-        if v:
-            out[key] = sum(v)
     first = min((d for d in (_date(x.get("date")) for x in log if _s(x.get("rtype")) == CUSTOMER_TYPE) if d), default=None)
     if first:
         out["reviewed"] = first
@@ -1069,7 +1143,7 @@ def derived_head(rows: list[dict], log: list[dict]) -> dict:
 def _head_fields(rows: list, seen: list[str]) -> tuple[dict, dict]:
     """ヘッダの欄（表の見出しより上）を読む。見出しの文字で欄を探し、同じ側（発注元の列・開発側の列）の右のセルを値とする。
     人の欄（5 行）は、見出しの無い次の行も同じ欄の値として続けて読む。側の境目は開発側の欄の始まりの列（無ければ分けない）。"""
-    names = {_key(lb): k for k, lb, _, _, _ in HEAD_FIELDS}
+    names = {_key(lb): k for k, lb, _, _, _ in [*HEAD_FIELDS, *LEGACY_HEAD]}
     starts = (_key(label("policy")), _key(label("answer")), _key("指摘内容に関する回答"))
     split = next((j for s_ in starts for j, v in enumerate(seen) if v == s_), None)
     fields: dict[str, object] = {}
@@ -1142,6 +1216,7 @@ def summarize(folder: pathlib.Path, docs: list[dict], today: str = "", dest: pat
     中身は tools/review_summary.py（2026-12-21 オーナー「全シート集計用の py とエクセル」）。root は案件の原本（基準値と社内の記録）。"""
     import review_summary
     data = review_summary.collect(folder, docs, root, today or None)
+    review_summary.build_internal(data, (dest or folder) / review_summary.INTERNAL_FILE, today)
     return review_summary.build(data, (dest or folder) / SUMMARY_FILE, today)
 
 
@@ -1294,7 +1369,7 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
             add("error" if crit else "warn", "RV2", "雛形にある列が無い（見出しを変えたか消した）: " + "・".join(parsed["missing"])
                 + ("。この列が無いと集計と取込ができない" if crit else "。この列の確認と集計はしない"))
         if not parsed["log"] and parsed["rows"]:
-            add("warn", "RV2", f"「{LOG_SHEET}」が空き（回・種類・人・工数が無いと、工数と内部で取れた割合が出ない）")
+            add("warn", "RV2", f"「{LOG_SHEET}」が空き（回・種類・人が無いと、内部で取れた割合と回の結論が出ない）")
     else:
         add("warn", "RV2", f"前の形の台帳（{shape}）。読んで取り込めるが、無い欄（回・区分・原因・レビューの記録 など）は「分からない」と数える。"
             "次の版のレビューからは新しい雛形で回す")
@@ -1332,16 +1407,15 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
         n = x["_row"]
         where = f"{LOG_SHEET}の"
         lb = {k: v for k, v, _, _, _ in LOG_COLS}
-        for k in ("round", "rtype", "person", "work", "hours"):
+        for k in ("round", "rtype", "person", "work"):
             if not _s(x.get(k)):
                 add("warn", "RV3", f"{where}必須の欄が空き: {lb[k]}", n, lb[k])
         if _s(x.get("round")) and _round(x.get("round")) is None:
             add("warn", "RV10", f"{where}回が整数でない: {_s(x.get('round'))}", n, lb["round"])
         if _s(x.get("date")) and _date(x.get("date")) is None:
             add("warn", "RV10", f"{where}日付でない: {_s(x.get('date'))}", n, lb["date"])
-        for k in ("hours", "size"):
-            if _s(x.get(k)) and not re.fullmatch(r"\d+(\.\d+)?", _s(x.get(k))):
-                add("warn", "RV10", f"{where}数でない: {_s(x.get(k))}", n, lb[k])
+        if _s(x.get("size")) and not re.fullmatch(r"\d+(\.\d+)?", _s(x.get("size"))):
+            add("warn", "RV10", f"{where}数でない: {_s(x.get('size'))}", n, lb["size"])
         for k, lst in LOG_LIST_KEYS.items():
             v = _s(x.get(k))
             vals = (ctx.lists.get(lst) or {}).get("values") or []
@@ -1371,7 +1445,11 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
         if empty:
             add("warn", "RV3", "必須の欄が空き: " + "・".join(empty), n)
         st, kind = _s(r.get("status")), _s(r.get("kind"))
-        for k in ("found", "raised", "answered", "closed"):
+        if "due" in have and st not in CLOSED and _s(r.get("what")):
+            due = _date(r.get("due"))
+            if due and due < ctx.today:
+                add("warn", "RV5", f"対応期限（{due:%Y-%m-%d}）を過ぎた指摘", n, lab("due"))
+        for k in ("found", "raised", "due", "answered", "closed"):
             if k in have and _s(r.get(k)) and _date(r.get(k)) is None:
                 add("warn", "RV10", f"日付でない: {_s(r.get(k))}", n, lab(k))
         for k, lst in LIST_KEYS.items():
@@ -1433,6 +1511,23 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
                 add("warn", "RV8", f"文書に無い ID を指している: {'・'.join(miss)}", n, lab("where"))
         if _s(r.get("no")):
             nos.setdefault(_s(r.get("no")), []).append(n)
+    verdicts = parsed.get("verdicts")
+    if shape == NEW_SHAPE and verdicts is None:
+        add("warn", "RV2", f"「{CONCL_SHEET}」のシートが無い（回の結論が分からない）")
+    for no, v in sorted((verdicts or {}).items()):
+        n, where = v["_row"], f"{CONCL_SHEET}の"
+        lb = {k: t for k, t, _, _ in CONCL_COLS}
+        word = _s(v.get("verdict"))
+        if not word:
+            add("warn", "RV3", f"{where}{no} 回目の結論が空き", n, lb["verdict"])
+        elif word not in VERDICTS:
+            add("warn", "RV10", f"{where}一覧に無い値: {word}（選べる値: {'・'.join(VERDICTS)}）", n, lb["verdict"])
+        elif word != VERDICTS[0] and not _s(v.get("condition")):
+            add("warn", "RV3", f"{where}{word}なのに条件・理由が無い", n, lb["condition"])
+        if _s(v.get("judged")) and _date(v.get("judged")) is None:
+            add("warn", "RV10", f"{where}日付でない: {_s(v.get('judged'))}", n, lb["judged"])
+        if _s(v.get("judge")) and _s(v.get("judge")) not in names:
+            add("warn", "RV7", where + _person_msg(_s(v.get("judge"))), n, lb["judge"])
     for r in RM.unconfirmed_high(info):
         add("warn", "RV14", "重要度「高」の指摘が、次の回の再レビューの記録が無いまま完了になっている", r["_row"], lab("status"))
     for no, ns in nos.items():
@@ -1453,12 +1548,16 @@ def incoming_files(root: pathlib.Path) -> list[pathlib.Path]:
 
 
 def check_files(root: pathlib.Path, files: list[pathlib.Path], today=None, days: int | None = None) -> tuple[list[dict], list[dict], Context]:
+    import review_effort as RE
     ctx = Context(root, today)
     infos, finds = [], []
     for f in files:
+        if RE.is_effort(f):
+            continue
         i, fs = check_ledger(f, ctx, days)
         infos.append(i)
         finds += fs
+    finds += RE.check([f for f in files if RE.is_effort(f)], ctx, infos)
     dup = {}
     for i in infos:
         if i["did"]:
@@ -1499,7 +1598,7 @@ def wbs_rows(plan: dict | None, d: dict) -> list[int]:
 
 
 def wbs_hours(log: list[dict]) -> dict[str, list[dict]]:
-    """レビューの記録から、WBS の 4 作業の実績の工数 {作業の名前: [{round, who, hours}]}（同じ回・人は足す）。"""
+    """工数の記録の行から、WBS の 4 作業の実績の工数 {作業の名前: [{round, who, hours}]}（同じ回・人は足す）。"""
     out: dict[str, dict] = {}
     for x in log or []:
         step = HOUR_STEPS.get((_s(x.get("rtype")), _s(x.get("work"))))
@@ -1516,7 +1615,7 @@ def _plain(h: float):
 
 def wbs_proposal(rows: list[dict], fields: dict | None = None, log: list[dict] | None = None) -> dict[str, dict]:
     """台帳から、レビューの作業の案 {作業の名前: {actual_start, actual_end, status, actual_hours}}。
-    工数（actual_hours）: レビューの記録の人ごと・回ごとの時間（内部と客先の 4 作業）。
+    工数（actual_hours）: 社内の工数の記録の人ごと・回ごとの時間（内部と客先の 4 作業。log はその成果物の行）。
     日付と状況（客先の 2 作業。ヘッダの欄のある台帳）:
       客先レビュー = 発注元が指摘を起こす期間: 開始 = レビュー日と起票日の早い方。残りが 0 件なら終了 = 遅い方（完了）、残りがあればレビュー中。
       客先指摘の修正 = 指摘を直して対応内容を書く期間: 開始 = 起票日（無ければレビュー日）。残りが 0 件で完了日があれば終了 = 完了日。
@@ -1704,18 +1803,29 @@ def fix_list(infos: list[dict], ctx: Context) -> list[dict]:
 
 # ---------------------------------------------------------------- 取込
 def plan_import(root: pathlib.Path, files: list[pathlib.Path], today=None, days: int | None = None) -> dict:
-    """取込の案: 確認の指摘・取り込める台帳・集計・完了の判定と品質の指標・WBS の案・対応が要る指摘・社内の記録の空き。原本は変えない。"""
+    """取込の案: 確認の指摘・取り込める台帳と工数の記録・集計・完了の判定と品質の指標・WBS の案・対応が要る指摘・社内の記録の空き。
+    原本は変えない。"""
+    import review_effort as RE
     import review_metrics as RM
     infos, finds, ctx = check_files(root, files, today, days)
+    effort_files = [f for f in files if RE.is_effort(f)]
     blocked = {f["file"] for f in finds if f["level"] == "error"}
     ok = [i for i in infos if i["path"].name not in blocked]
+    effort = next((f for f in effort_files if f.name not in blocked), None)
+    stored = root / DP.OUT / DP.REVIEW_DIR / RECEIVED_DIR / RE.FILE
+    hours = RE.parse(effort or stored)["rows"] if (effort or stored.exists()) else []
     summary = [{"doc": i["doc"].get("name"), "did": i["did"], "file": i["path"].name, **counts(i["rows"], i.get("fields"))} for i in ok]
     wbs_items: dict[int, dict] = {}
     wbs_log: list[dict] = []
     if ctx.plan and isinstance(ctx.plan.get("wbs"), dict) and ctx.plan["wbs"].get("items"):
         plan_now = ctx.plan
-        for i in ok:
-            prop = wbs_proposal(i["rows"], i.get("fields"), i.get("log"))
+        targets_ = list(ok)
+        if effort is not None:   # 工数の記録だけが届いた成果物も、実績の工数は WBS に足す
+            have = {i["did"] for i in ok}
+            targets_ += [{"did": d, "doc": ctx.docs[d], "rows": [], "fields": {}}
+                         for d in dict.fromkeys(_s(x.get("did")) for x in hours) if d in ctx.docs and d not in have]
+        for i in targets_:
+            prop = wbs_proposal(i["rows"], i.get("fields"), [x for x in hours if _s(x.get("did")) == i["did"]])
             idx = wbs_rows(plan_now, i["doc"])
             if not idx:
                 wbs_log.append({"row": None, "task": f"{i['doc'].get('name')}（{i['did']}）", "step": "—", "field": "—", "now": "当たる WBS の行が無い",
@@ -1743,22 +1853,21 @@ def plan_import(root: pathlib.Path, files: list[pathlib.Path], today=None, days:
             sizes[i["did"]] = size
         verdict, conds = RM.completion(i, ctx.analysis, i["did"])
         quality.append({"doc": i["doc"].get("name"), "did": i["did"], "verdict": verdict, "conditions": conds,
-                        **RM.metrics(i, size, ctx.criteria, ctx.today)})
+                        **RM.metrics(i, size, ctx.criteria, ctx.today, RE.review_hours(hours, i["did"]))})
     return {"files": [str(f) for f in files], "ok": [str(i["path"]) for i in ok], "blocked": sorted(blocked), "findings": finds,
+            "effort": str(effort) if effort else "",
             "summary": summary, "wbs_items": wbs_items, "wbs_log": wbs_log, "plan_rel": ctx.plan_rel, "fixes": fix_list(ok, ctx),
             "quality": quality, "gaps": RM.gaps(ctx.analysis, ok), "provisional": sorted(ctx.provisional),
-            "_infos": ok, "_ctx": ctx, "_sizes": sizes}
+            "_infos": ok, "_ctx": ctx, "_sizes": sizes, "_effort": effort}
 
 
 def plan_md(p: dict) -> str:
     out = ["# レビュー指摘表の取込の案", "", f"置いた台帳 {len(p['files'])} 個（取り込める {len(p['ok'])} 個・エラーで取り込まない {len(p['blocked'])} 個）", "",
            "## 確認の指摘", "", findings_md(p["findings"]), "## 集計（取り込める台帳）", ""]
     if p["summary"]:
-        out += ["| 成果物 | 指摘の数 | 残り | 閉じた数 | 起票日 | レビュー日 | 完了日 | レビュー工数（時間） | 対応工数（時間） |",
-                "|---|---|---|---|---|---|---|---|---|"]
+        out += ["| 成果物 | 指摘の数 | 残り | 閉じた数 | 起票日 | レビュー日 | 完了日 |", "|---|---|---|---|---|---|---|"]
         out += [f"| {s['doc']}（{s['did']}） | {s['total']} | {s['open']} | {s['closed']} | " + " | ".join(
-                    f"{s[k]:%Y-%m-%d}" if s[k] else "—" for k in ("raised", "reviewed", "completed"))
-                + f" | {s['review_h']:g} | {s['fix_h']:g} |" for s in p["summary"]]
+                    f"{s[k]:%Y-%m-%d}" if s[k] else "—" for k in ("raised", "reviewed", "completed")) + " |" for s in p["summary"]]
     else:
         out.append("無い")
     out += quality_md(p)
@@ -1829,41 +1938,81 @@ def pr_md(p: dict) -> str:
 
 
 def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: bool = True, keep: bool = False) -> dict:
-    """取込: 台帳を「取り込んだ台帳」に置く（同じ成果物の前の台帳と入れ替え）・集計を作り直す・WBS の狙った行を書く・作り直す・
-    置いた台帳を done/{日時}/review/ に移す。雛形は変えない。"""
+    """取込: 台帳と工数の記録を「取り込んだ台帳」に置く（同じ成果物の前の台帳と入れ替え）・社内の記録と集計を作り直す・WBS の狙った行を書く・
+    置いた台帳を done/{日時}/review/ に移す・作り直す。雛形は変えない。
+    書く物は全部を一時のフォルダで作り終えてから置き換える（途中で落ちたら、台帳も原本も前のまま）。"""
     import datetime as dt
     import shutil
+    import tempfile
+
+    import review_effort as RE
+    import review_metrics as RM
+    import review_summary as SM
     ctx: Context = p["_ctx"]
     rdir = root / DP.OUT / DP.REVIEW_DIR
     recv = rdir / RECEIVED_DIR
     recv.mkdir(parents=True, exist_ok=True)
-    for i in p["_infos"]:
-        old = existing(recv, i["did"])
-        if old is not None:
-            old.unlink()
-        shutil.copy2(i["path"], recv / file_name(i["doc"]))
-    if not (rdir / "README.md").exists():
-        (rdir / "README.md").write_text(README, encoding="utf-8")
-    import review_metrics as RM
-    added = RM.sync_analysis(root, p["_infos"], p.get("_sizes") or {}) if p["_infos"] else 0
-    summary = summarize(recv, targets(ctx.catalog), today, dest=rdir, root=root) if p["_infos"] else None
-    wrote = 0
-    if p["wbs_items"] and p["plan_rel"]:
-        f = root / p["plan_rel"]
-        f.write_text(write_wbs(f.read_text(encoding="utf-8"), p["wbs_items"]), encoding="utf-8")
-        wrote = sum(1 for x in p["wbs_log"] if x["act"] == "書く")
-    if render_after and wrote:
-        import render
-        render.render(root, root / render.OUT, office_fit="off")
+    wrote, added, summary = 0, 0, None
+    with tempfile.TemporaryDirectory(dir=rdir, prefix=".staging-") as tmp:
+        tmp = pathlib.Path(tmp)
+        stage = tmp / RECEIVED_DIR
+        stage.mkdir()
+        for f in recv.iterdir():
+            if f.is_file():
+                shutil.copy2(f, stage / f.name)
+        gone: list[str] = []
+        new: list[str] = []
+        for i in p["_infos"]:
+            old = existing(stage, i["did"])
+            if old is not None:
+                old.unlink()
+                gone.append(old.name)
+            shutil.copy2(i["path"], stage / file_name(i["doc"]))
+            new.append(file_name(i["doc"]))
+        if p.get("_effort"):
+            shutil.copy2(p["_effort"], stage / RE.FILE)
+            new.append(RE.FILE)
+        analysis, added = RM.analysis_text(root, p["_infos"], p.get("_sizes") or {}) if p["_infos"] else (None, 0)
+        writes: list[tuple[pathlib.Path, pathlib.Path]] = []   # (一時の置き場, 置き換える先)
+        if analysis is not None:
+            (tmp / "analysis.yaml").write_text(analysis, encoding="utf-8")
+            writes.append((tmp / "analysis.yaml", root / RM.ANALYSIS))
+        if new:
+            data = SM.collect(stage, targets(ctx.catalog), root, today or None, analysis)
+            SM.build(data, tmp / SUMMARY_FILE, today)
+            SM.build_internal(data, tmp / SM.INTERNAL_FILE, today)
+            summary = rdir / SUMMARY_FILE
+            writes += [(tmp / SUMMARY_FILE, summary), (tmp / SM.INTERNAL_FILE, rdir / SM.INTERNAL_FILE)]
+        if p["wbs_items"] and p["plan_rel"]:
+            f = root / p["plan_rel"]
+            (tmp / "plan.yaml").write_text(write_wbs(f.read_text(encoding="utf-8"), p["wbs_items"]), encoding="utf-8")
+            writes.append((tmp / "plan.yaml", f))
+            wrote = sum(1 for x in p["wbs_log"] if x["act"] == "書く")
+        if not (rdir / "README.md").exists():
+            (tmp / "README.md").write_text(README, encoding="utf-8")
+            writes.append((tmp / "README.md", rdir / "README.md"))
+        # ここから置き換え（作るのは全部終わっている）
+        for name in new:
+            (stage / name).replace(recv / name)
+        for name in gone:
+            if name not in new:
+                (recv / name).unlink()
+        for src, dst in writes:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            src.replace(dst)
     moved = None
     if not keep:
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         moved = root / DONE / stamp / "review"
         moved.mkdir(parents=True, exist_ok=True)
-        for i in p["_infos"]:
-            if i["path"].exists() and i["path"].resolve().is_relative_to((root / INCOMING).resolve()):
-                shutil.move(str(i["path"]), str(moved / i["path"].name))
+        incoming = (root / INCOMING).resolve()
+        for f in [*(i["path"] for i in p["_infos"]), *([p["_effort"]] if p.get("_effort") else [])]:
+            if f.exists() and f.resolve().is_relative_to(incoming):
+                shutil.move(str(f), str(moved / f.name))
         (moved / "plan.md").write_text(plan_md(p), encoding="utf-8")
+    if render_after and wrote:
+        import render
+        render.render(root, root / render.OUT, office_fit="off")
     return {"summary": summary, "wbs_written": wrote, "moved": moved, "analysis_added": added}
 
 
@@ -1926,8 +2075,8 @@ def main(argv=None) -> int:
           f"WBS に書く欄 {w} 個・対応が要る指摘 {len(p['fixes'])} 件（案: {PLAN_DIR}/plan.md・pr.md）")
     if not a.apply:
         return 0
-    if not p["_infos"]:
-        print("review_sheet import: 取り込める台帳が無い")
+    if not p["_infos"] and not p["_effort"]:
+        print("review_sheet import: 取り込める台帳も工数の記録も無い")
         return 1
     try:
         res = apply_import(root, p, today=(today or dt.date.today()).isoformat(), render_after=not a.no_render, keep=a.keep)

@@ -1000,7 +1000,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <h2 id="s-レビュー指摘表-DOC-P15-の-Excel-の台帳">レビュー指摘表（DOC-P15 の Excel の台帳）</h2>
-<p>レビューの指摘は、成果物ごとの台帳で管理し、台帳は共有の場（SharePoint 等）で客先と回す。要件定義・基本設計の成果物ごとに 1 つである。取り込みの手順は<a href="./guide-req.html#s-客先のレビュー指摘を取り込む">要件定義チーム</a>にある。台帳で決めることは、完了してよいか・品質は足りるか・工数の実績・誰の責任と費用か・再発防止の 5 つである。</p>
+<p>レビューの指摘は、成果物ごとの台帳で管理し、台帳は共有の場（SharePoint 等）で客先と回す。要件定義・基本設計の成果物ごとに 1 つである。取り込みの手順は<a href="./guide-req.html#s-客先のレビュー指摘を取り込む">要件定義チーム</a>にある。台帳で決めることは、完了してよいか・品質は足りるか・誰の責任と費用か・再発防止の 4 つである。工数の実績は社内の管理とし、客先と共有する台帳には書かない。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -1020,11 +1020,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>全シート集計</td>
-<td><div class="cw xl">「レビュー指摘の集計」（<code class="nw">tools/review_summary.py</code>。成果物ごと・人ごと・全指摘・完了と品質・回と工数・区分と原因）を作り直す</div></td>
+<td><div class="cw xl">「レビュー指摘の集計」（<code class="nw">tools/review_summary.py</code>。成果物ごと・人ごと・全指摘・完了と結論・区分と原因）を作り直す。工数と品質の指標は社内の集計（<code class="nw">_DOC-P15_レビューの工数と品質_社内.xlsx</code>）に出す</div></td>
 </tr>
 <tr>
 <td>WBS への反映</td>
-<td><div class="cw xl">その成果物に当たる行が 1 本のときだけ、内部と客先のレビューと指摘の修正の 4 作業に、人ごと・回ごとの工数と、客先の 2 作業の日付の空いた欄を書く（人の値は上書きしない）</div></td>
+<td><div class="cw xl">その成果物に当たる行が 1 本のときだけ、内部と客先のレビューと指摘の修正の 4 作業に、社内の工数の記録の人ごと・回ごとの時間と、客先の 2 作業の日付の空いた欄を書く（人の値は上書きしない）</div></td>
 </tr>
 <tr>
 <td>閉じ方</td>
@@ -1032,11 +1032,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>完了</td>
-<td><div class="cw xl">残りが 0 件、重要度「高」は再レビューで確認済み、要望と確認の依頼は起票済み、横展開先の直しが済。満たしたら客先がヘッダの完了日を入れる</div></td>
+<td><div class="cw xl">残りが 0 件、重要度「高」は再レビューで確認済み、要望と確認の依頼は起票済み、横展開先の直しが済、客先の最後の回の結論が合格か条件つき合格。満たしたら客先がヘッダの完了日を入れる</div></td>
 </tr>
 <tr>
-<td>品質の指標</td>
-<td><div class="cw xl">指摘の密度・レビューの密度・重要度「高」の件数・内部で取れた割合・原因の偏り・回答の日数。基準値は PJ 計画書の品質管理で決め、決めていない値は「仮」と出す</div></td>
+<td>品質の指標（社内だけ）</td>
+<td><div class="cw xl">指摘の密度・レビューの密度・指摘効率・重要度「高」の件数・内部で取れた割合・原因の偏り・回答の日数。基準値は PJ 計画書の品質管理で決め、決めていない値は「仮」と出す</div></td>
 </tr>
 <tr>
 <td>PJ 計画書の節</td>
@@ -1067,17 +1067,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="置き場所">レビューの記録</td>
-<td data-label="欄"><div class="cw">実施日・形式・人・役割（自動）・作業（レビュー / 指摘の対応）・工数</div></td>
+<td data-label="欄"><div class="cw">実施日・形式・人・役割（自動）・作業（レビュー / 指摘の対応）</div></td>
 <td data-label="書く側（見出しの色）">レビュー・対応をした人（灰青）</td>
 </tr>
 <tr>
 <td data-label="置き場所">指摘のヘッダ</td>
-<td data-label="欄"><div class="cw">レビュー者（5 行）・起票日・レビュー日・工数（数式）・完了日</div></td>
+<td data-label="欄"><div class="cw">レビュー者（5 行）・起票日・レビュー日（数式）・完了日</div></td>
 <td data-label="書く側（見出しの色）">発注元（濃い藍に白の字）</td>
 </tr>
 <tr>
 <td data-label="置き場所">指摘のヘッダ</td>
-<td data-label="欄"><div class="cw">指摘対応者（5 行）・対応工数（数式）</div></td>
+<td data-label="欄"><div class="cw">指摘対応者（5 行。数式）</div></td>
 <td data-label="書く側（見出しの色）">開発側</td>
 </tr>
 <tr>
@@ -1087,7 +1087,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="置き場所">指摘の表</td>
-<td data-label="欄"><div class="cw">対応方針・対応内容・原因・反映した版・横展開・対応者・回答日・状態</div></td>
+<td data-label="欄"><div class="cw">対応方針・対応内容・原因・反映した版・横展開・対応者・対応期限・回答日・状態</div></td>
+<td data-label="書く側（見出しの色）">開発側</td>
+</tr>
+<tr>
+<td data-label="置き場所">回の結論（1 行 = 1 回）</td>
+<td data-label="欄"><div class="cw">回・結論（合格 / 条件つき合格 / 再レビュー）・条件や理由・判断した人・判断日</div></td>
+<td data-label="書く側（見出しの色）">発注元</td>
+</tr>
+<tr>
+<td data-label="置き場所">社内の工数の記録（客先に渡さない）</td>
+<td data-label="欄"><div class="cw">成果物 ID・回・種類・人・作業・工数・実施日</div></td>
 <td data-label="書く側（見出しの色）">開発側</td>
 </tr>
 </tbody>
@@ -1095,7 +1105,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </div>
 <p>作り込み工程・仕組みで止められたか・再発防止の行き先は客先の台帳に出さず、社内の記録（<code>docs/00-project/review-analysis.yaml</code>）に持つ。前の形の台帳（2026-12-21 の形・19 列の形）も見出しの名前で読み、無い欄は「分からない」と数えて「前の形」と知らせる。</p>
 <h2 id="s-変更管理台帳-DOC-P18-の-Excel">変更管理台帳（DOC-P18 の Excel）</h2>
-<p>合意した後に範囲・日程・費用を変える依頼を 1 件ずつ残す台帳である。原本は <code class="nw">docs/00-project/changes.yaml</code>。台帳で決めることは、承認するか・誰がどの会議体で決めたか・追加の費用になるか・どの版で直したかである。</p>
+<p>合意した後に範囲・日程・費用を変える依頼を 1 件ずつ残す台帳である。原本は <code class="nw">docs/00-project/changes.yaml</code>。台帳で決めることは、承認するか・誰がどの会議体で決めたか・双方が承認したか・追加の費用になるか・契約を変えるか・どの版で直したかである。欄は IPA のモデル契約（第二版）第37条の変更管理書の記載事項に合わせる。工数は社内のファイルに出し、客先と共有する台帳には出さない。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>

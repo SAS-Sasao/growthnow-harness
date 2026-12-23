@@ -6,6 +6,12 @@
   uv run python tools/change_log.py draft --apply    # 案を台帳に足し、問合せの原本に変更管理の番号（cr）を書く
 
 判断（承認・却下・保留）は人がする。draft は依頼の中身を写すだけで、影響・判断・契約の扱いは書かない。
+
+欄の元（IPA「情報システム・モデル取引・契約書（第二版）」第37条 変更管理手続）:
+  1 項の変更管理書の記載事項 = 名称・提案の責任者・年月日・理由・詳細・費用の額・作業の日程・契約条件（納期・委託料など）への影響
+  2 項 = 双方の責任者の承認（受託側・発注元）   3 項 = 双方の承認で変更が確定し、契約条件に影響する場合は変更契約の締結で確定
+  優先度と基準にした版（ベースライン）は、同じ手引き群の要件の管理（IPA ユーザのための要件定義ガイド）と実務の記事による。
+工数（人日）は社内の管理なので、客先と共有する台帳には出さない（社内の _DOC-P18_変更の工数_社内.xlsx。2026-12-24 の決め）。
 起票の元は 2 つ:
   レビュー指摘表  取り込んだ台帳の、区分「要望」か対応方針「変更管理へ」の指摘で、対応内容に台帳にある CR の番号が無いもの
   問合せ          scope_change: true（回答で範囲か費用が変わる）で、cr が無いもの
@@ -22,6 +28,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
+import doc_style as ST  # noqa: E402
 from intake import append_rows, set_fields  # noqa: E402
 
 FILE = "docs/00-project/changes.yaml"
@@ -29,13 +36,20 @@ INQUIRIES = "docs/01-requirements/shared/inquiries.yaml"
 KINDS = ["追加", "変更", "削除"]
 DECISIONS = ["承認", "却下", "保留"]
 CONTRACTS = ["範囲内", "追加費用"]
+PRIORITIES = ["高", "中", "低"]
+EFFECTS = ["有", "無"]
+CONTRACT_CHANGES = ["要", "不要"]
+APPROVALS = [("vendor", "受託側"), ("client", "発注元")]   # approved_{側}_by / approved_{側}_on
+INTERNAL_FILE = "_{did}_変更の工数_社内.xlsx"
 LISTS = {"change_kind": {"label": "変更の種類", "values": KINDS}, "change_decision": {"label": "変更の判断", "values": DECISIONS},
-         "change_contract": {"label": "契約の扱い", "values": CONTRACTS}}
+         "change_contract": {"label": "契約の扱い", "values": CONTRACTS}, "change_priority": {"label": "変更の優先度", "values": PRIORITIES},
+         "change_effect": {"label": "影響の有無", "values": EFFECTS},
+         "contract_change": {"label": "契約の変更の要否", "values": CONTRACT_CHANGES}}
 WAIT_DAYS = 14   # 起票から判断が無いまま知らせる日数
 ID_RE = re.compile(r"^CR-\d{3,}$")
 CR_IN_TEXT = re.compile(r"(?<![A-Za-z0-9])CR-\d{3,}")
 HEAD = """# 変更管理台帳の原本（DOC-P18）。範囲・日程・費用を変える依頼を 1 件ずつ残す。tools/change_log.py draft が起票の案を足す。
-# 影響（impact）を調べて書いてから判断する。判断（decision）・判断者・判断日・会議体・契約の扱いは人が決めて書く。
+# 影響（impact。日程・費用の有無と額・品質）を調べて書いてから判断する。判断・判断者・判断日・会議体・契約の扱い・双方の承認は人が決めて書く。
 """
 META = {"title": "変更管理台帳", "renders_to": [{"doc": "DOC-P18", "part": "1"}]}
 
@@ -77,7 +91,12 @@ def _impact(r: dict) -> dict:
 
 
 def _has_impact(r: dict) -> bool:
-    return any(_impact(r).get(k) not in (None, "", [], {}) for k in ("requirements", "documents", "effort_days", "schedule", "cost"))
+    return any(_impact(r).get(k) not in (None, "", [], {})
+               for k in ("requirements", "documents", "effort_days", "schedule", "cost", "quality"))
+
+
+def _approved(r: dict, side: str) -> bool:
+    return bool(_s(r.get(f"approved_{side}_by")) and _s(r.get(f"approved_{side}_on")))
 
 
 def next_id(items: list[dict]) -> str:
@@ -157,10 +176,19 @@ def check_items(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[
         if rid and rid in seen:
             out.append(("error", "CH2", f"{at}: 番号が重なる"))
         seen.add(rid)
-        for k, lab, values in (("kind", "種類", KINDS), ("decision", "判断", DECISIONS), ("contract", "契約の扱い", CONTRACTS)):
-            if _s(r.get(k)) and _s(r.get(k)) not in values:
-                out.append(("error", "CH3", f"{at}: {lab}「{_s(r.get(k))}」は選べる値（{'・'.join(values)}）に無い"))
-        for k, lab in (("raised_on", "起票日"), ("decided_on", "判断日")):
+        im = _impact(r)
+        for v, lab, values in ((r.get("kind"), "種類", KINDS), (r.get("decision"), "判断", DECISIONS),
+                               (r.get("contract"), "契約の扱い", CONTRACTS), (r.get("priority"), "優先度", PRIORITIES),
+                               (im.get("schedule_effect"), "日程の影響の有無", EFFECTS), (im.get("cost_effect"), "費用の影響の有無", EFFECTS),
+                               (r.get("contract_change"), "契約の変更の要否", CONTRACT_CHANGES)):
+            if _s(v) and _s(v) not in values:
+                out.append(("error", "CH3", f"{at}: {lab}「{_s(v)}」は選べる値（{'・'.join(values)}）に無い"))
+        if _s(im.get("cost_amount")) and _n(im.get("cost_amount")) is None:
+            out.append(("error", "CH3", f"{at}: 費用の額が数でない"))
+        if not _s(r.get("priority")):
+            out.append(("warn", "CH1", f"{at}: 優先度が無い"))
+        for k, lab in (("raised_on", "起票日"), ("decided_on", "判断日"), ("approved_vendor_on", "受託側の承認日"),
+                       ("approved_client_on", "発注元の承認日"), ("contract_signed_on", "変更契約の締結日"),):
             if _s(r.get(k)) and _date(r.get(k)) is None:
                 out.append(("warn", "CH3", f"{at}: {lab}が日付でない"))
         dec = _s(r.get("decision"))
@@ -169,14 +197,27 @@ def check_items(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[
             if miss:
                 out.append(("warn", "CH4", f"{at}: 判断（{dec}）の{'・'.join(miss)}が無い"))
         if dec == "承認":
-            miss = ([] if _has_impact(r) else ["影響"]) + ([] if _s(r.get("contract")) else ["契約の扱い"])
+            miss = [] if _has_impact(r) else ["影響"]
+            miss += [lab for v, lab in ((im.get("schedule_effect"), "日程の影響の有無"), (im.get("cost_effect"), "費用の影響の有無"),
+                                        (r.get("baseline"), "基準にした版"), (r.get("contract"), "契約の扱い"),
+                                        (r.get("contract_change"), "契約の変更の要否")) if not _s(v)]
+            if _s(im.get("cost_effect")) == "有" and not _s(im.get("cost_amount")):
+                miss.append("費用の額")
             if miss:
                 out.append(("warn", "CH4", f"{at}: 承認したのに{'・'.join(miss)}が無い"))
+            lack = [lab for side, lab in APPROVALS if not _approved(r, side)]
+            if lack:
+                out.append(("warn", "CH8", f"{at}: {'と'.join(lack)}の承認（人と日）が無いので、変更はまだ確定していない"))
         raised = _date(r.get("raised_on"))
         if not dec and raised and (today - raised).days > WAIT_DAYS:
             out.append(("warn", "CH5", f"{at}: 起票から {(today - raised).days} 日たつのに判断が無い"))
-        if _s(r.get("fixed_version")) and dec != "承認":
-            out.append(("warn", "CH6", f"{at}: 承認していないのに反映した版がある"))
+        if _s(r.get("fixed_version")):
+            if dec != "承認":
+                out.append(("warn", "CH6", f"{at}: 承認していないのに反映した版がある"))
+            elif not all(_approved(r, side) for side, _ in APPROVALS):
+                out.append(("error", "CH8", f"{at}: 双方の承認が無いのに版に反映している"))
+            elif _s(r.get("contract_change")) == "要" and not _s(r.get("contract_signed_on")):
+                out.append(("error", "CH8", f"{at}: 契約の変更が要るのに、締結の前に版に反映している"))
     for c in candidates(root, today):
         hint = f"（指摘表に書いた {c['cr']} が台帳に無い）" if c["cr"] else ""
         out.append(("warn", "CH7", f"{c['source']}: 変更管理台帳に起こしていない{hint}。tools/change_log.py draft で起票の案を出す"))
@@ -186,9 +227,12 @@ def check_items(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[
 # ---------------------------------------------------------------- 起票の案
 def _row(cid: str, c: dict) -> dict:
     return {"id": cid, "raised_on": c["raised_on"], "requested_by": c["requested_by"], "title": c["title"], "content": c["content"],
-            "reason": "", "kind": "", "impact": {"requirements": [], "documents": c["documents"], "effort_days": "",
-                                                  "schedule": "", "cost": ""},
-            "decision": "", "decided_by": "", "decided_on": "", "meeting": "", "contract": "", "fixed_version": "",
+            "reason": "", "kind": "", "priority": "", "baseline": "",
+            "impact": {"requirements": [], "documents": c["documents"], "effort_days": "", "schedule_effect": "", "schedule": "",
+                       "cost_effect": "", "cost_amount": "", "cost": "", "quality": ""},
+            "decision": "", "decided_by": "", "decided_on": "", "meeting": "",
+            "approved_vendor_by": "", "approved_vendor_on": "", "approved_client_by": "", "approved_client_on": "",
+            "contract": "", "contract_change": "", "contract_signed_on": "", "fixed_version": "",
             "source": c["source"]}
 
 
@@ -229,12 +273,15 @@ def draft(root: pathlib.Path, apply: bool, today: dt.date | None = None) -> list
 
 
 # ---------------------------------------------------------------- Excel（render.py から）
-COLS = [("番号", 9, "id"), ("起票日", 11, "short"), ("依頼元", 12, "text"), ("件名と内容", 40, "text"), ("理由", 24, "text"),
-        ("種類", 7, "short"), ("影響する要件", 18, "text"), ("影響する成果物", 18, "text"), ("工数（人日）", 8, "short"),
-        ("日程への影響", 16, "text"), ("費用への影響", 16, "text"), ("判断", 7, "short"), ("判断者", 12, "text"), ("判断日", 11, "short"),
-        ("会議体", 14, "text"), ("契約の扱い", 9, "short"), ("反映した版", 10, "short"), ("起票の元", 24, "text")]
-KIND_COL, DECISION_COL, CONTRACT_COL = 6, 12, 16
-SUM_COLS = [("判断", 14, "text"), ("件数", 9, "short"), ("工数（人日）の合計", 14, "short"), ("うち追加費用の件数", 14, "short")]
+# 客先と共有する台帳。印刷で読める大きさにするため、一覧と「影響と承認」の 2 枚に分ける（工数は社内の別のファイル）
+COLS = [("番号", 8, "id"), ("起票日", 11, "short"), ("依頼元", 12, "text"), ("優先度", 7, "short"), ("件名と内容", 40, "text"),
+        ("理由", 26, "text"), ("種類", 7, "short"), ("基準にした版", 14, "text"), ("判断", 8, "short"), ("反映した版", 10, "short"),
+        ("起票の元", 22, "text")]
+IMPACT_COLS = [("番号", 8, "id"), ("影響する要件と成果物", 24, "text"), ("日程の影響", 20, "text"), ("費用の影響", 20, "text"),
+               ("品質の影響", 16, "text"), ("判断の記録", 16, "text"), ("受託側の承認", 13, "text"), ("発注元の承認", 13, "text"),
+               ("契約の扱い", 9, "short"), ("契約の変更", 13, "text")]
+SUM_COLS = [("判断", 14, "text"), ("件数", 9, "short"), ("うち追加費用の件数", 14, "short"), ("費用の額の合計（円）", 18, "short")]
+DROPDOWNS = {"優先度": PRIORITIES, "種類": KINDS, "判断": DECISIONS, "契約の扱い": CONTRACTS}
 
 
 def _names_of(root: pathlib.Path | None) -> dict[str, str]:
@@ -275,37 +322,99 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     bk = DB.Book(d["name"], [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("版", ver), ("更新日", today)],
                  DB.about_pairs(d), "")
     parts = {str(p.get("part")): p for p in d.get("parts") or [] if isinstance(p, dict)}
-    body = []
+    body, impacts = [], []
     for r in rows:
-        im = _impact(r)
         what = "\n".join(x for x in (_s(r.get("title")), _s(r.get("content"))) if x)
         if _s(r.get("content")).startswith(_s(r.get("title"))) and _s(r.get("content")):
             what = _s(r.get("content"))
-        eff = _n(im.get("effort_days"))
-        body.append([_s(r.get("id")), _s(r.get("raised_on")), nm(r.get("requested_by")), what, _s(r.get("reason")), _s(r.get("kind")),
-                     nm(im.get("requirements")), nm(im.get("documents")), "" if eff is None else eff, _s(im.get("schedule")),
-                     _s(im.get("cost")), _s(r.get("decision")), nm(r.get("decided_by")), _s(r.get("decided_on")), _s(r.get("meeting")),
-                     _s(r.get("contract")), _s(r.get("fixed_version")), _s(r.get("source"))])
-    bk.table(parts.get("1", {}).get("name") or "変更の一覧", parts.get("1", {}).get("lead") or "", COLS, body)
+        body.append([_s(r.get("id")), _s(r.get("raised_on")), nm(r.get("requested_by")), _s(r.get("priority")), what, _s(r.get("reason")),
+                     _s(r.get("kind")), _s(r.get("baseline")), _s(r.get("decision")), _s(r.get("fixed_version")), _s(r.get("source"))])
+        impacts.append(_impact_row(r, nm))
+    bk.table(parts.get("1", {}).get("name") or "変更の一覧",
+             (parts.get("1", {}).get("lead") or "") + "色の付いた行は、まだ判断していない依頼である。", COLS, body)
+    bk.table("影響と承認", "依頼ごとの影響（日程・費用・品質）と、判断の記録、双方の承認、契約の扱いを示す。双方が承認して変更が確定する。"
+             "契約の条件に影響する場合は、変更契約の締結で確定する。色の付いた行は、まだ判断していない依頼である。", IMPACT_COLS, impacts)
     summary = []
     for lab, key in [(x, x) for x in DECISIONS] + [("判断の前", "")]:
         hit = [r for r in rows if _s(r.get("decision")) == key]
-        summary.append([lab, len(hit), sum(_n(_impact(r).get("effort_days")) or 0 for r in hit),
-                        sum(1 for r in hit if _s(r.get("contract")) == "追加費用")])
-    bk.table("判断ごとのまとめ", "判断ごとの件数と工数、追加費用になる件数を示す。判断の前の件数が残っていれば、次の会議体で決める。",
+        summary.append([lab, len(hit), sum(1 for r in hit if _s(r.get("contract")) == "追加費用"),
+                        sum(_n(_impact(r).get("cost_amount")) or 0 for r in hit)])
+    bk.table("判断ごとのまとめ", "判断ごとの件数と、追加費用になる件数と額を示す。判断の前の件数が残っていれば、次の会議体で決める。",
              SUM_COLS, summary)
-    for sheet, values_ in ((bk.toc[0][1], body), (bk.toc[1][1], summary)):   # 工数と件数は数のまま（Excel で足せるように）
-        for i, row in enumerate(values_, 5):
-            for j, v in enumerate(row, 1):
-                if isinstance(v, (int, float)):
-                    bk.wb[sheet].cell(row=i, column=j).value = v
+    ws = bk.wb[bk.toc[2][1]]
+    for i, row in enumerate(summary, 5):   # 件数と額は数のまま（Excel で足せるように）
+        for j, v in enumerate(row[1:], 2):
+            ws.cell(row=i, column=j).value = v
+            if j == 4:
+                ws.cell(row=i, column=j).number_format = "#,##0"
+    _mark_undecided(bk.wb[bk.toc[0][1]], rows, len(COLS))
+    _mark_undecided(bk.wb[bk.toc[1][1]], rows, len(IMPACT_COLS))
     ws = bk.wb[bk.toc[0][1]]
-    for col, values in ((KIND_COL, KINDS), (DECISION_COL, DECISIONS), (CONTRACT_COL, CONTRACTS)):
-        dv = DataValidation(type="list", formula1=f'"{",".join(values)}"', allow_blank=True)
-        ws.add_data_validation(dv)
-        dv.add(f"{ws.cell(row=5, column=col).coordinate}:{ws.cell(row=ws.max_row + 50, column=col).coordinate}")
+    for j, (label, _, _) in enumerate(COLS, 1):
+        if label in DROPDOWNS:
+            dv = DataValidation(type="list", formula1=f'"{",".join(DROPDOWNS[label])}"', allow_blank=True)
+            ws.add_data_validation(dv)
+            dv.add(f"{ws.cell(row=5, column=j).coordinate}:{ws.cell(row=ws.max_row + 50, column=j).coordinate}")
     bk.finish(path, today, "本表は PJ 管理の変更管理台帳の原本から作った。判断と契約の扱いは、記録した会議体で決めたものである。")
     return []
+
+
+def _impact_row(r: dict, nm) -> list:
+    im = _impact(r)
+    lines = lambda *xs: "\n".join(x for x in xs if x)   # noqa: E731
+    target = lines(nm(im.get("requirements")), nm(im.get("documents")))
+    amount = _n(im.get("cost_amount"))
+    sched = lines(_s(im.get("schedule_effect")), _s(im.get("schedule")))
+    cost = lines(_s(im.get("cost_effect")), "" if amount is None else f"{amount:,} 円", _s(im.get("cost")))
+    decided = lines(nm(r.get("decided_by")), _s(r.get("decided_on")), _s(r.get("meeting")))
+    approved = [lines(nm(r.get(f"approved_{side}_by")), _s(r.get(f"approved_{side}_on"))) for side, _ in APPROVALS]
+    signed = _s(r.get("contract_signed_on"))
+    change = lines(_s(r.get("contract_change")), f"締結 {signed}" if signed else "")
+    return [_s(r.get("id")), target, sched, cost, _s(im.get("quality")), decided, *approved, _s(r.get("contract")), change]
+
+
+def _mark_undecided(ws, rows: list[dict], ncols: int) -> None:
+    """判断の前の行に色を付ける（表の行は 5 行目から、rows の順）。"""
+    from openpyxl.styles import PatternFill
+    fill = PatternFill("solid", fgColor="FF" + ST.mix(ST.color("warn"), ST.color("white"), 0.8).lstrip("#").upper())
+    for i, r in enumerate(rows, 5):
+        if not _s(r.get("decision")):
+            for j in range(1, ncols + 1):
+                ws.cell(row=i, column=j).fill = fill
+
+
+def build_internal(data: dict, path: pathlib.Path, today: str = "") -> bool:
+    """社内の工数の表（番号・件名・判断・工数）。工数を 1 件も書いていなければ作らない。作ったら True。"""
+    import render_forms
+    from openpyxl import Workbook
+    doc = data.get("changes") if isinstance(data.get("changes"), dict) else None
+    rows = [r for r in _items(doc or {}) if _n(_impact(r).get("effort_days")) is not None]
+    if not rows:
+        return False
+    wb = Workbook()
+    ST.excel_workbook(wb)
+    ws = wb.active
+    ws.title = "変更の工数"
+    cols = [("番号", 9), ("件名", 40), ("判断", 10), ("工数（人日）", 14)]
+    ST.excel_title(ws.cell(row=1, column=1, value="変更の工数（社内だけ。客先に渡さない）"))
+    for j, (lb, w) in enumerate(cols, 1):
+        ws.column_dimensions["ABCD"[j - 1]].width = w
+        ws.cell(row=3, column=j, value=lb)
+    body = [[_s(r.get("id")), _s(r.get("title")), _s(r.get("decision")) or "判断の前", _n(_impact(r).get("effort_days"))] for r in rows]
+    body.append(["合計", "", "", sum(x[3] for x in body)])
+    for i, row in enumerate(body, 4):
+        for j, v in enumerate(row, 1):
+            ws.cell(row=i, column=j, value=v)
+    ST.excel_table(ws, 3, 1, 3 + len(body), len(cols), id_col=None)
+    render_forms.source_sheet(wb, "本表は社内の資料。変更管理台帳の原本の工数から作った。客先に渡さない。",
+                              {"date": today or "—", "revisions": None})
+    render_forms.finish_book(wb, {})
+    wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
+    wb.properties.created = wb.properties.modified = render_forms.stamp(today)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(path)
+    render_forms.fix_zip(path, render_forms.stamp(today))
+    return True
 
 
 def main() -> int:
@@ -328,7 +437,7 @@ def main() -> int:
     print("| 番号 | 起票の元 | 件名 |\n|---|---|---|")
     for r in rows:
         print(f"| {r['id']} | {r['source']} | {r['title']} |")
-    print(f"draft: {len(rows)} 件" + ("を台帳に足した。理由・種類・影響を書いてから判断する" if a.apply else "（--apply で台帳に足す）"))
+    print(f"draft: {len(rows)} 件" + ("を台帳に足した。理由・種類・優先度・影響を書いてから判断する" if a.apply else "（--apply で台帳に足す）"))
     return 0
 
 

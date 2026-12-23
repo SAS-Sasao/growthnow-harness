@@ -82,12 +82,13 @@ def plan_of(root: pathlib.Path | None) -> dict:
 
 
 # ---------------------------------------------------------------- 社内の記録
-def load_analysis(root: pathlib.Path | None) -> dict:
+def load_analysis(root: pathlib.Path | None, text: str | None = None) -> dict:
+    """社内の記録。text を渡すと、置き換える前の中身としてそれを読む。"""
     p = pathlib.Path(root) / ANALYSIS if root is not None else None
     data = {}
-    if p is not None and p.exists():
+    if text is not None or (p is not None and p.exists()):
         try:
-            data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            data = yaml.safe_load(text if text is not None else p.read_text(encoding="utf-8")) or {}
         except yaml.YAMLError:
             data = {"_broken": True}
     data.setdefault("sizes", {})
@@ -126,8 +127,8 @@ def gaps(data: dict, infos: list[dict]) -> list[dict]:
     return out
 
 
-def sync_analysis(root: pathlib.Path, infos: list[dict], sizes: dict[str, tuple[float, str]]) -> int:
-    """取り込んだ指摘の行の枠と、規模を社内の記録に足す（ある値は変えない）。足した行の数。"""
+def analysis_text(root: pathlib.Path, infos: list[dict], sizes: dict[str, tuple[float, str]]) -> tuple[str | None, int]:
+    """取り込んだ指摘の行の枠と、規模を足した社内の記録の中身（ある値は変えない）。返す: (書く中身。足す物が無ければ None, 足した行の数)。"""
     data = load_analysis(root)
     if data.get("_broken"):
         raise ValueError(f"{ANALYSIS} が YAML として読めない（直してから取り込む）")
@@ -142,15 +143,23 @@ def sync_analysis(root: pathlib.Path, infos: list[dict], sizes: dict[str, tuple[
                 new.append(row)
     grown = {did: {"size": n, "unit": u} for did, (n, u) in sizes.items() if did not in data["sizes"]}
     if not new and not grown:
-        return 0
+        return None, 0
     path = pathlib.Path(root) / ANALYSIS
     out = {"sizes": {**data["sizes"], **grown}, "items": [*data["items"], *new]}
-    path.parent.mkdir(parents=True, exist_ok=True)
     text = path.read_text(encoding="utf-8") if path.exists() else HEADER
     keep = [x for x in text.splitlines() if x.startswith("#")]   # 頭の説明は残す
     body = yaml.safe_dump(out, allow_unicode=True, sort_keys=False, width=1000)
-    path.write_text("\n".join(keep) + "\n" + body, encoding="utf-8")
-    return len(new)
+    return "\n".join(keep) + "\n" + body, len(new)
+
+
+def sync_analysis(root: pathlib.Path, infos: list[dict], sizes: dict[str, tuple[float, str]]) -> int:
+    """analysis_text を書く。足した行の数。"""
+    text, n = analysis_text(root, infos, sizes)
+    if text is not None:
+        path = pathlib.Path(root) / ANALYSIS
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return n
 
 
 def _int(v: str):
@@ -259,6 +268,7 @@ def completion(pr: dict, data: dict, did: str) -> tuple[str, list[tuple[str, boo
         conds.append(("横展開先の直しが済", not miss, f"済でない指摘 {len(miss)} 件" if miss else "該当なし・済"))
     else:
         conds.append(("横展開先の直しが済", None, "前の形の台帳で分からない"))
+    conds.append(_verdict_condition(pr))
     if any(ok is False for _, ok, _ in conds):
         return "満たさない", conds
     if any(ok is None for _, ok, _ in conds):
@@ -266,9 +276,38 @@ def completion(pr: dict, data: dict, did: str) -> tuple[str, list[tuple[str, boo
     return "満たす", conds
 
 
+def last_customer_round(pr: dict) -> int | None:
+    types = RS.rtype_of(pr.get("log") or [])
+    return max((n for n, t in types.items() if t == RS.CUSTOMER_TYPE), default=None)
+
+
+def _verdict_condition(pr: dict) -> tuple[str, bool | None, str]:
+    name = "客先の最後の回の結論が合格"
+    verdicts = pr.get("verdicts")
+    if verdicts is None:
+        return name, None, "前の形の台帳で分からない"
+    n = last_customer_round(pr)
+    if n is None:
+        return name, False, "客先のレビューの回が無い"
+    word = RS._s((verdicts.get(n) or {}).get("verdict"))
+    if not word:
+        return name, False, f"{n} 回目の結論が未記入"
+    return name, word != RS.VERDICTS[2], f"{n} 回目は{word}"
+
+
 # ---------------------------------------------------------------- 品質の指標
-def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None) -> dict:
-    """品質の指標（設計 1.3）。出せない値は None。actions は打つ手。"""
+def legacy_review_hours(pr: dict) -> float:
+    """前の形の台帳に書いてあるレビューの工数（ヘッダの欄。無ければ行の合計）。今の台帳には工数の欄が無いので 0。"""
+    f = pr.get("fields") or {}
+    if RS._s(f.get("review_h")):
+        return RS._num(f.get("review_h"))
+    return sum(RS._num(r.get("review_h")) for r in _live(pr))
+
+
+def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None, review_hours: float = 0.0) -> dict:
+    """品質の指標（設計 1.3。社内の集計に出す）。出せない値は None。actions は打つ手。
+    review_hours は社内の工数の記録のレビューの工数（無ければ前の形の台帳のヘッダと行の工数）。
+    指摘効率（件数 ÷ レビューの工数）と 2 つの密度の式は IPA「続 定量的品質予測のススメ」のレビューの指標。"""
     import datetime as dt
     today = RS._date(today) or dt.date.today()
     live = _live(pr)
@@ -278,11 +317,15 @@ def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None) ->
     fixed = [r for r in live if RS._s(r.get("policy")) == "修正する"]
     dev = [r for r in fixed if RS.ORIGIN.get(RS._s(r.get("cause"))) == "開発側"]
     out = {"size": n, "unit": unit, "fixed": len(fixed), "fixed_dev": len(dev) if {"policy", "cause"} <= have else None,
-           "finding_density": None, "review_density": None, "high": None, "internal_ratio": None, "causes": {}, "bias": [],
+           "finding_density": None, "review_density": None, "efficiency": None, "review_h": None, "high": None, "internal_ratio": None,
+           "causes": {}, "bias": [],
            "late": [], "actions": []}
     if n and out["fixed_dev"] is not None and live:
         out["finding_density"] = len(dev) / n
-    hours = sum(RS._num(x.get("hours")) for x in log if RS._s(x.get("work")) == RS.WORK_REVIEW)
+    hours = review_hours or legacy_review_hours(pr)
+    if hours:
+        out["review_h"] = hours
+        out["efficiency"] = len(live) / hours
     if n and hours:
         out["review_density"] = hours / n
     if "severity" in have:

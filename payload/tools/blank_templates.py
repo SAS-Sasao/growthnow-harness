@@ -535,6 +535,8 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
             outline(d, folder)
             ok = False
         if rel:
+            for x in list(folder.rglob("_*.xlsx")) if folder.is_dir() else []:   # 社内用のファイル（名前が _ で始まる）は見本に置かない
+                x.unlink()
             files = sorted(p.relative_to(out).as_posix() for p in folder.rglob("*") if p.is_file()) if folder.is_dir() else []
         rows.append((d, files, ok))
     return {"documents": rows, "errors": res["errors"]}

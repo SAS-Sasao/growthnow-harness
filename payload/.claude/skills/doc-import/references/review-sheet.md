@@ -7,17 +7,19 @@
 ## 0. 置き場所
 
 ```
-deliverables/_incoming/review/                共有の場から落とした台帳（成果物ごとの xlsx。名前は変わっていてよい）
+deliverables/_incoming/review/                共有の場から落とした台帳（成果物ごとの xlsx。名前は変わっていてよい）と、社内の工数の記録
 deliverables/_incoming/done/{日時}/review/     取り込んだ台帳と取込の案
 deliverables/10-pm/_review/雛形/               空の雛形（render.py が作る。取込では変えない）
 deliverables/10-pm/_review/取り込んだ台帳/     取り込んだ、成果物ごとに最新の台帳（取込が入れ替える。人は直さない）
 deliverables/10-pm/_review/DOC-P15_レビュー指摘の集計.xlsx   全シート集計（tools/review_summary.py。取り込むたびに作り直す）
+deliverables/10-pm/_review/_DOC-P15_レビューの工数と品質_社内.xlsx   社内の集計（工数・密度・指摘効率。客先に渡さない）
 out/intake/review/                            確認の一覧（check.md）・取込の案（plan.md・plan.json）・PR の本文の節（pr.md）
 docs/00-project/review-analysis.yaml          客先に出さない社内の記録（作り込み工程・仕組みで止められたか・再発防止・横展開の直し）
 ```
 
 - 台帳の成果物は、ファイル名の成果物 ID（`DOC-R01` など）か、指摘のシートの「対象の成果物」の（DOC-…）で決まる。どちらも無い台帳は取り込めない（RV1）
 - 共有の場から直接取る道は無い。人が落としたファイルを置く
+- 社内の工数の記録（`_DOC-P15_レビューの工数_社内.xlsx`。雛形は `雛形/`）は、開発側が書いて同じ置き場所に置く。欠けのある行があると記録はエラーになり取り込まない。客先の台帳には工数の欄が無い
 
 ## 1. 確認
 

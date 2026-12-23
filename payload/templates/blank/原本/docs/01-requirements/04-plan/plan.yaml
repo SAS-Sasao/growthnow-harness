@@ -33,7 +33,7 @@ management:   # PJ の運営（品質管理〜文書管理の 8 節。PJ 計画�
       - SH-01
       when: ここにいつを書く
       record: ここに記録を書く
-    standards:
+    standards:   # 開発の標準。任意
     - target: ここに目標値を書く
       standard: ここに基準を書く
       where: ここにどこでを書く
@@ -62,7 +62,7 @@ management:   # PJ の運営（品質管理〜文書管理の 8 節。PJ 計画�
       within: ここに期限を書く
   operations:   # 運用保守
     policy: ''
-    team:
+    team:   # 開発の体制と役割。任意
     - role: ここに役割を書く
       who:
       - SH-01
@@ -250,3 +250,87 @@ quality:
   reviews: ここにレビューを書く
 change_control: ''
 assumptions: []
+development:
+  approach:   # 開発の方針（案件が書く）
+    policy: ''
+    items:
+    - item: ここに項目を書く
+      choice: ここに選んだものを書く
+      reason: ここに理由を書く
+      scope: ここに範囲を書く
+  stages:   # 工程と入口・出口（図: 工程の流れ）。任意。既定は 6 工程
+    policy: ''
+    items:
+    - stage: 要件定義
+      work: ここに作業を書く
+      entry: ここに開始の条件を書く
+      exit: ここに終了の条件を書く
+      outputs: ここに出力を書く
+      approve: ここに承認する人を書く
+  team:
+    policy: ''
+    roles:
+    - role: ここに役割を書く
+      who: ここに誰を書く
+      duty: ここに役目を書く
+    split:
+    - work: ここに作業を書く
+      ai: ここにAIがすることを書く
+      human: ここに人がすることを書く
+      decide: ここに決める人を書く
+  standards:
+    policy: ''
+    items:
+    - target: ここに目標値を書く
+      standard: ここに基準を書く
+      where: ここにどこでを書く
+      check: ここに確認することを書く
+  environments:   # 開発環境とツール（図: 環境の分け方）。任意
+    policy: ''
+    items:
+    - env: ここに環境を書く
+      use: ここに用途を書く
+      tools: ここに道具を書く
+      data: ここに入れるデータを書く
+      deploy: ここに反映の仕方を書く
+      optional: false
+    tools:
+    - use: ここに用途を書く
+      tool: ここに道具を書く
+      version: 0
+  source:   # ソースの構成管理と変更の流れ（図: 変更の流れ）。任意
+    policy: ''
+    branch: ''   # ブランチの決まり（文）
+    flow:
+    - step: ここに手順を書く
+      who: ここに誰を書く
+      what: ここに何をを書く
+      condition: ここに条件を書く
+    merge:
+    - condition: ここに条件を書く
+      how: ここにどうを書く
+  progress:   # 進捗管理。任意
+    policy: ''
+    delay: ''   # 遅れと行き詰まりの扱い（文）
+    items:
+    - what: ここに何をを書く
+      content: ここに内容を書く
+      tool: ここに道具を書く
+      who: ここに誰を書く
+      when: ここにいつを書く
+  quality:
+    policy: ''
+    goals:
+    - stage: 単体テスト
+      metric: ここに指標を書く
+      target: ここに目標値を書く
+      measure: ここに測り方を書く
+      judge: ここに判定の方法を書く
+  release:   # リリースと移行への引き渡し。任意
+    policy: ''
+    handover:
+    - what: ここに何をを書く
+      when: ここにいつを書く
+      condition: ここに条件を書く
+      from: ここに元を書く
+      to: ここに行き先を書く

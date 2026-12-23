@@ -424,7 +424,7 @@ def _figure_html(kind, data, **_):
 MISSING_LABELS = {"functions_excluded": "要らないとした共通の機能", "common": "共通の画面との対応", "entity": "エンティティ",
                   "rule": "決まり", "system": "システム",
                   "inquiries": "問合せ", "usd_jpy": "為替（1 米ドル）", "as_of": "基準の日"}
-SLIDE_FIGURES = ("org", "arch", "flow", "states", "screen_flow", "master_schedule", "cloud_overview")
+SLIDE_FIGURES = ("org", "arch", "flow", "states", "screen_flow", "master_schedule", "cloud_overview", "system_flow")
 
 
 def _figure_slide(deck, root, sec):

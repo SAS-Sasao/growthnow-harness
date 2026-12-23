@@ -44,5 +44,5 @@ color: blue
 
 | ID | 方法 | 求めること | 状態（確かめた項目） | 確かめ方 |
 |---|---|---|---|---|
-| MT-TS-07 | 受け入れ基準と ATDD | a. 受け入れ基準を Given/When/Then で書き、テストを実装より先に作る | 未（0/1） | まだ無い |
+| MT-TS-07 | 受け入れ基準と ATDD | a. 要件ごとに受け入れのシナリオを持つ / b. シナリオを Given/When/Then で中身まで書き、テストを実装より先に作る | 一部（1/2） | G3 |
 | MT-CI-03 | テストを大きさ（使ってよい資源）で分ける | a. small は 1 プロセス・I/O しない、medium は localhost まで。 / b. 「write the smallest possible test」 | 未（0/2） | まだ無い |

@@ -26,7 +26,10 @@
   ME6 本文未確認か転載だけの出典に依る方法を 一部 に留めた                          情報
   ME7 見直しの日が 1 年より前・出典の期限切れ                                        警告
   ME8 転載・事例の値を既定にした・慣習に既定の値がある（エラー）／欄が無く数えない（情報）
-  ME9 出典の一覧の形・引かれない出典・無い出典を引いた・頁が台帳と違う               エラー
+  ME9 出典の一覧の形（種別・実務の記事の書き手）・引かれない出典・無い出典を引いた・頁が台帳と違う  エラー
+
+実務の記事（kind: practitioner）は方法の practice.articles と慣習の seen_in から引く。1 本を決まりにしない。
+別々の書き手（publisher）の記事が 2 本以上あれば、頁に「実務で広く見られる」と出す（道具が数える）。
 """
 from __future__ import annotations
 
@@ -59,6 +62,11 @@ APPLIED, PARTLY, NOT_YET, NOT_APPLIED, SUPERSEDED = "当てた", "一部", "未"
 COMPUTED = (APPLIED, PARTLY, NOT_YET)
 BODY = ("読んだ", "一部", "未確認")
 COPY = ("原本", "著者の頁", "第三者の転載")
+# 出典の種別: 規格 / 公的な手引き・方法の原典 / 実務の記事（1 社・1 人の実例）/ 慣習（出典なし）
+KINDS = ("standard", "public-guide", "practitioner", "custom")
+AUTHOR_KINDS = ("会社の技術ブログ", "個人")
+STANCES = ("supports", "differs", "related")   # 慣習と同じことを言う / 別のやり方・別の値 / 関係するだけ
+WIDE = 2   # 別々の書き手の記事がこの数以上同じことを言えば「実務で広く見られる」
 TARGET_KINDS = ("agent", "checklist", "schema", "viewpoint", "tool")
 VERIFY_KINDS = ("check", "test", "measure")
 VALUE_FROM = ("出典", "転載", "事例", "PJ")
@@ -273,7 +281,35 @@ def capped(ctx: Ctx, m: dict) -> str | None:
     copies = {(ctx.sources.get(r) or {}).get("copy") for r in cited(m) if r}
     if copies and copies <= {"第三者の転載"}:
         return "出典が第三者の転載だけ"
+    kinds = {(ctx.sources.get(r) or {}).get("kind") for r in cited(m) if r}
+    if kinds and kinds <= {"practitioner", "custom"}:
+        return "出典が実務の記事だけ（1 社・1 人の実例）"
     return None
+
+
+def article_uses(ctx: Ctx, uses, stance: str | None = None) -> tuple[int, int]:
+    """（記事の数・別々の書き手の数）。stance を渡せば、その立場の記事だけ数える。"""
+    refs = {u.get("ref") for u in _list(uses) if isinstance(u, dict) and (stance is None or u.get("stance") == stance)}
+    return len(refs), len({(ctx.sources.get(r) or {}).get("publisher") or r for r in refs})
+
+
+def breadth(ctx: Ctx, uses) -> str:
+    """慣習の広がり。同じことを言う記事（stance: supports）の書き手の数で決める。"""
+    if not _list(uses):
+        return "記事なし"
+    n, w = article_uses(ctx, uses, "supports")
+    dn, _ = article_uses(ctx, uses, "differs")
+    tail = f"。別のやり方・別の値の記事 {dn} 本" if dn else ""
+    if w >= WIDE:
+        return f"実務で広く見られる（同じことを言う記事 {n} 本・書き手 {w}{tail}）"
+    if n:
+        return f"実例 1 社・1 人（記事 {n} 本{tail}。既定にしない）"
+    return f"同じことを言う記事は無い（{f'別のやり方・別の値の記事 {dn} 本' if dn else '関係する記事だけ'}）"
+
+
+def method_articles(ctx: Ctx, uses) -> str:
+    n, w = article_uses(ctx, uses)
+    return f"記事 {n} 本・書き手 {w}（どれも 1 社・1 人の実例）" if n else "記事なし"
 
 
 def status(ctx: Ctx, m: dict) -> tuple[str, int, int, str | None]:
@@ -347,6 +383,9 @@ def check_form(ctx: Ctx, rep: Report) -> None:
         if not cid or not CUSTOM_RE.match(str(cid)) or cid in cseen or not c.get("text"):
             rep.err("ME1", f"{LEDGER}#customs", f"慣習の行に重ならない ID（CU-NN）と text が要る（{cid}）")
         cseen.add(cid)
+        for u in _list(c.get("seen_in") if isinstance(c, dict) else None):
+            if not isinstance(u, dict) or u.get("stance") not in STANCES or not u.get("ref") or not u.get("says"):
+                rep.err("ME1", f"{LEDGER}#{cid}", f"慣習の実務の記事に ref・says・stance（{'・'.join(STANCES)}）が要る")
     for e in _list(led.get("no_method")):
         if not isinstance(e, dict) or e.get("category") not in NO_METHOD or not e.get("ref") or not e.get("target"):
             rep.err("ME1", f"{LEDGER}#no_method", f"no_method の行に target・category（{'・'.join(NO_METHOD)}）・ref が要る（{e}）")
@@ -488,6 +527,12 @@ def check_values(ctx: Ctx, rep: Report) -> None:
     for c in _list(ctx.ledger.get("customs")):
         if isinstance(c, dict) and ("default" in c or "values" in c):
             rep.err("ME8", f"{LEDGER}#{c.get('id')}", "出典の無い慣習に既定の値を持たせている")
+    owners = [(m.get("id"), (m.get("practice") or {}).get("articles")) for m in ctx.methods]
+    owners += [(c.get("id"), c.get("seen_in")) for c in _list(ctx.ledger.get("customs")) if isinstance(c, dict)]
+    for oid, uses in owners:
+        for u in _list(uses):
+            if isinstance(u, dict) and ("default" in u or any(isinstance(n, dict) and "default" in n for n in _list(u.get("numbers")))):
+                rep.err("ME8", f"{LEDGER}#{oid}", f"実務の記事の数を既定にしている（{u.get('ref')}。記事の数は実例として載せるだけ）")
 
 
 def check_sources(ctx: Ctx, rep: Report) -> None:
@@ -505,13 +550,24 @@ def check_sources(ctx: Ctx, rep: Report) -> None:
             rep.err("ME9", where, f"copy は {'・'.join(COPY)}")
         if s.get("copy") == "第三者の転載" and not s.get("via"):
             rep.err("ME9", where, "第三者の転載には via（どこに載っていた写しか）が要る")
+        if s.get("kind") not in KINDS:
+            rep.err("ME9", where, f"種別 kind が無いか知らない値（{'・'.join(KINDS)}）")
+        if s.get("kind") == "practitioner" and (s.get("author_kind") not in AUTHOR_KINDS or not s.get("site")):
+            rep.err("ME9", where, f"実務の記事には書き手の種別 author_kind（{'・'.join(AUTHOR_KINDS)}）と site が要る")
     used = set()
     for m in ctx.methods:
         refs = cited(m) + _list((m.get("practice") or {}).get("source"))
         refs += [v.get("ref") for v in _list((m.get("practice") or {}).get("values")) if isinstance(v, dict) and v.get("ref")]
+        refs += [u.get("ref") for u in _list((m.get("practice") or {}).get("articles")) if isinstance(u, dict)]
         for r in refs:
             if r and r not in ctx.sources:
                 rep.err("ME9", f"{LEDGER}#{m.get('id')}", f"出典 {r} が sources: に無い")
+            used.add(r)
+    for c in _list(ctx.ledger.get("customs")):
+        for u in _list((c or {}).get("seen_in") if isinstance(c, dict) else None):
+            r = (u or {}).get("ref")
+            if r not in ctx.sources:
+                rep.err("ME9", f"{LEDGER}#{c.get('id')}", f"出典 {r} が sources: に無い")
             used.add(r)
     used |= {s.get("via") for s in ctx.sources.values()}
     for sid in sorted(set(ctx.sources) - used):
@@ -574,7 +630,8 @@ def methods_page(ctx: Ctx) -> str:
         ms = [m for m in ctx.methods if m.get("domain") == dom]
         if not ms:
             continue
-        out += [f"## {dom} {DOMAIN_NAMES[dom]}", "", "| ID | 方法 | 出典（読んだ所） | 求めること | 状態 | 確かめ方 | backlog |", "|---|---|---|---|---|---|---|"]
+        out += [f"## {dom} {DOMAIN_NAMES[dom]}", "", "| ID | 方法 | 出典（読んだ所） | 求めること | 状態 | 確かめ方 | 実務の記事 | backlog |",
+                "|---|---|---|---|---|---|---|---|"]
         for m in ms:
             st, n, t, why = status(ctx, m)
             src = m.get("source") or {}
@@ -585,35 +642,78 @@ def methods_page(ctx: Ctx) -> str:
             stc = st if st not in COMPUTED else f"{st}（{n}/{t}）" + (f"。{why}" if why else "")
             if st == NOT_APPLIED:
                 stc += f"。{m.get('reason')}"
+            n, w = article_uses(ctx, (m.get("practice") or {}).get("articles"))
+            arts = f"[{n} 本・書き手 {w}](#{m['id'].lower()})" if n else "—"
             out.append(f"| {m['id']} | {_cell(m.get('name'))} | {_cell(title)}（{_cell(src.get('read'))}） | {_cell(req)} | {_cell(stc)} | "
-                       f"{'・'.join(how) or '—'} | {'・'.join(str(b) for b in _list(m.get('backlog'))) or '—'} |")
+                       f"{'・'.join(how) or '—'} | {arts} | {'・'.join(str(b) for b in _list(m.get('backlog'))) or '—'} |")
         out.append("")
     cus = _list(ctx.ledger.get("customs"))
     if cus:
-        out += ["## 出典の無い慣習", "", "業界でよく言われるが、公的な手引きに出典を見つけられなかったもの。既定の値にしない。", "",
-                "| ID | 慣習 | 分野 | 探した所 | 当てるなら |", "|---|---|---|---|---|"]
-        out += [f"| {c.get('id')} | {_cell(c.get('text'))} | {_cell(c.get('domain'))} | {_cell(c.get('searched'))} | {_cell(c.get('where'))} |" for c in cus]
+        out += ["## 出典の無い慣習", "", "公的な手引きに出典を見つけられなかったもの。既定の値にしない。別々の書き手の実務の記事が "
+                f"{WIDE} 本以上同じことを言うものは「実務で広く見られる」とする（道具が数える。記事の数は実例で、目安にしない）。", "",
+                "| ID | 慣習 | 分野 | 探した所 | 実務の記事 | 当てるなら |", "|---|---|---|---|---|---|"]
+        for c in cus:
+            b = breadth(ctx, c.get("seen_in"))
+            b = f"[{b}](#{str(c.get('id')).lower()})" if c.get("seen_in") else b
+            out.append(f"| {c.get('id')} | {_cell(c.get('text'))} | {_cell(c.get('domain'))} | {_cell(c.get('searched'))} | {b} | {_cell(c.get('where'))} |")
+        out.append("")
+    out += ["## 実務の記事が言っていること", "",
+            "方法と慣習ごとに、実務の人の記事（Zenn・Qiita・はてなブックマーク経由の記事・note・会社の技術ブログ）が言っていることと数。"
+            "どれも 1 社・1 人の実例で、数は目安にしない。題・書き手・URL は [出典の一覧](./sources.md)。", ""]
+    owners = [(m["id"], m.get("name"), (m.get("practice") or {}).get("articles")) for m in ctx.methods]
+    owners += [(c.get("id"), c.get("text"), c.get("seen_in")) for c in cus]
+    for oid, name, uses in owners:
+        if not _list(uses):
+            continue
+        out += [f"### {oid} {_cell(name)}", "", breadth(ctx, uses) if str(oid).startswith("CU-") else method_articles(ctx, uses), ""]
+        for u in _list(uses):
+            s = ctx.sources.get(u.get("ref")) or {}
+            mark = {"supports": "【同じ】", "differs": "【別】", "related": "【関係】"}.get(u.get("stance"), "")
+            nums = "。数: " + "・".join(f"{_cell(n.get('value'))}（{_cell(n.get('context'))}）" for n in _list(u.get("numbers"))) if u.get("numbers") else ""
+            out.append(f"- {mark}{_cell(u.get('says'))}{nums}（{u.get('ref')}: [{_cell(s.get('title'))}]({s.get('url')})、{_cell(s.get('author_kind'))}、{_cell(s.get('edition'))}）")
         out.append("")
     return "\n".join(out)
 
 
+LABELS = {"standard": "規格", "public-guide": "公的な手引き・方法の原典", "practitioner": "実務の記事", "custom": "慣習"}
+
+
 def sources_page(ctx: Ctx) -> str:
-    users: dict[str, list[str]] = {}
+    users: dict[str, set[str]] = {}
     for m in ctx.methods:
-        for r in set(cited(m) + _list((m.get("practice") or {}).get("source"))):
-            users.setdefault(r, []).append(m["id"])
+        refs = cited(m) + _list((m.get("practice") or {}).get("source"))
+        refs += [u.get("ref") for u in _list((m.get("practice") or {}).get("articles")) if isinstance(u, dict)]
+        for r in refs:
+            users.setdefault(r, set()).add(m["id"])
+    for c in _list(ctx.ledger.get("customs")):
+        for u in _list(c.get("seen_in") if isinstance(c, dict) else None):
+            users.setdefault((u or {}).get("ref"), set()).add(c.get("id"))
+    who = lambda sid: "・".join(sorted(users.get(sid, set()))) or "—"
     out = ["# 出典の一覧", "",
            "[方法の台帳](./methods.md) が引く出典である。原本は `payload/templates/standards/methods.yaml` の `sources:`、"
            "この頁は `payload/tools/methods.py sync` が作る（手で直さない）。原文はリポジトリに置かない。取り直すときは URL と取得日で取る。",
-           "", "「原本か転載か」: 原本 = 発行元が公開している版。著者の頁 = 著者が自分で置いた版。第三者の転載 = 発行元でない所の写し、"
+           "", "種別: 規格 ／ 公的な手引き・方法の原典 ／ 実務の記事（1 社・1 人の実例）。方法の手順は規格と手引きに依り、"
+           "実務の記事は現場の数・失敗・工夫として引く（記事 1 本を決まりにしない）。", "",
+           "## 規格・公的な手引き・方法の原典", "",
+           "「原本か転載か」: 原本 = 発行元が公開している版。著者の頁 = 著者が自分で置いた版。第三者の転載 = 発行元でない所の写し、"
            "またはほかの文書が引いた値（原本と照らすまで、その値を既定にしない）。", "",
-           "| ID | 題 | 版 | 発行元 | URL | 取得日 | 原本か転載か | 引いている方法 | 取れなかった理由・注記 |", "|---|---|---|---|---|---|---|---|---|"]
+           "| ID | 題 | 版 | 発行元 | URL | 取得日 | 原本か転載か | 種別 | 引いている方法 | 取れなかった理由・注記 |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
     for sid, s in ctx.sources.items():
+        if s.get("kind") == "practitioner":
+            continue
         url = s.get("url")
         note = "。".join(_cell(x) for x in (s.get("unreachable"), s.get("url_note"), s.get("via") and f"転載の元: {s.get('via')}") if x)
         out.append(f"| {sid} | {_cell(s.get('title'))} | {_cell(s.get('edition'))} | {_cell(s.get('publisher'))} | "
-                   f"{f'<{url}>' if url else '—'} | {s.get('fetched')} | {_cell(s.get('copy'))} | "
-                   f"{'・'.join(sorted(users.get(sid, []))) or '—'} | {note or '—'} |")
+                   f"{f'<{url}>' if url else '—'} | {s.get('fetched')} | {_cell(s.get('copy'))} | {LABELS.get(s.get('kind'), '—')} | "
+                   f"{who(sid)} | {note or '—'} |")
+    arts = [(sid, s) for sid, s in ctx.sources.items() if s.get("kind") == "practitioner"]
+    if arts:
+        out += ["", "## 実務の記事", "", "「公開日」は記事の日付、「書き手」は会社か、記事に出ている公開の名前。", "",
+                "| ID | 題 | 公開日 | 書き手 | 書き手の種別 | 載っている所 | URL | 取得日 | 引いている方法・慣習 |", "|---|---|---|---|---|---|---|---|---|"]
+        for sid, s in arts:
+            out.append(f"| {sid} | {_cell(s.get('title'))} | {_cell(s.get('edition'))} | {_cell(s.get('publisher'))} | {_cell(s.get('author_kind'))} | "
+                       f"{_cell(s.get('site'))} | <{s.get('url')}> | {s.get('fetched')} | {who(sid)} |")
     return "\n".join(out) + "\n"
 
 

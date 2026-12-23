@@ -31,9 +31,13 @@ def ledger() -> dict:
     return {
         "sources": [
             {"id": "SRC-A", "title": "手引き A", "publisher": "発行元", "edition": "1.0", "url": "https://example.org/a",
-             "fetched": TODAY, "copy": "原本"},
+             "fetched": TODAY, "copy": "原本", "kind": "public-guide"},
             {"id": "SRC-B", "title": "手引き B", "publisher": "発行元", "edition": "2.0", "url": "https://example.org/b",
-             "fetched": TODAY, "copy": "原本"},
+             "fetched": TODAY, "copy": "原本", "kind": "standard"},
+            {"id": "SRC-A-x-01", "title": "現場の記事 1", "publisher": "会社 X", "edition": "2025-06-01", "url": "https://example.org/x1",
+             "fetched": TODAY, "copy": "著者の頁", "kind": "practitioner", "author_kind": "会社の技術ブログ", "site": "会社の技術ブログ"},
+            {"id": "SRC-A-x-02", "title": "現場の記事 2", "publisher": "個人 Y", "edition": "2025-07-01", "url": "https://example.org/x2",
+             "fetched": TODAY, "copy": "著者の頁", "kind": "practitioner", "author_kind": "個人", "site": "Zenn"},
         ],
         "methods": [
             {"id": "MT-TS-01", "domain": "TS", "name": "計画の記載事項", "kind": "方法",
@@ -41,7 +45,8 @@ def ledger() -> dict:
              "requires": [{"id": "a", "text": "段ごとの基準",
                            "verified_by": [{"kind": "check", "ref": "X1", "sample": "tests/tools/test_s.py::test_X1_が出る"}]},
                           {"id": "b", "text": "終わりの判定", "verified_by": []}],
-             "practice": {"text": "順に決める", "source": ["SRC-B"], "values": [{"value": "10 日前", "from": "出典", "ref": "SRC-B"}]},
+             "practice": {"text": "順に決める", "source": ["SRC-B"], "values": [{"value": "10 日前", "from": "出典", "ref": "SRC-B"}],
+                          "articles": [{"ref": "SRC-A-x-01", "says": "段ごとに基準を置いた", "numbers": [{"value": "3 段", "context": "1 社"}]}]},
              "applied_to": [{"kind": "agent", "ref": "planner"}, {"kind": "checklist", "ref": "plan.yaml#P.1"},
                             {"kind": "tool", "ref": "t.py#check"}, {"kind": "schema", "ref": "plan.yaml#levels.exit"},
                             {"kind": "viewpoint", "ref": "plan-reviewer#網羅"}],
@@ -51,7 +56,9 @@ def ledger() -> dict:
              "requires": [{"id": "a", "text": "1 要件 1 きっかけ", "verified_by": []}],
              "status": "当てない", "reason": "欄で同じ情報を持つ", "reviewed_on": TODAY},
         ],
-        "customs": [{"id": "CU-01", "text": "週次で報告する", "domain": "PM", "searched": "手引き A", "where": "会議体"}],
+        "customs": [{"id": "CU-01", "text": "週次で報告する", "domain": "PM", "searched": "手引き A", "where": "会議体",
+                     "seen_in": [{"ref": "SRC-A-x-01", "says": "週 1 回の定例", "stance": "supports"},
+                                 {"ref": "SRC-A-x-02", "says": "週 1 回で足りる", "stance": "supports"}]}],
         "no_method": [],
     }
 
@@ -152,6 +159,12 @@ def test_ME1_台帳の形が崩れていると出る(tmp_path, broken):
     assert "ME1" in codes(make(tmp_path, led, sync=False), "error")
 
 
+def test_ME1_慣習の記事に立場が無いと出る(tmp_path):
+    led = ledger()
+    led["customs"][0]["seen_in"][0].pop("stance")
+    assert "ME1" in codes(make(tmp_path, led), "error")
+
+
 def test_ME1_凍結にある_ID_を消すと出る(tmp_path):
     led = ledger()
     led["methods"] = [method(led)]
@@ -246,6 +259,7 @@ def test_ME5_台帳に無い_ID_を書くと出る(tmp_path, rel):
 @pytest.mark.parametrize("weaken", [
     lambda d: method(d)["source"].update(body="未確認"),
     lambda d: (d["sources"][0].update(copy="第三者の転載", via="手引き B が引いた値"), method(d)["source"].pop("also", None)),
+    lambda d: method(d)["source"].update(ref="SRC-A-x-02"),   # 実務の記事だけ
 ])
 def test_ME6_本文未確認か転載だけなら_当てた_にしない(tmp_path, weaken):
     led = ledger()
@@ -274,6 +288,8 @@ def test_ME7_出典の期限切れは警告(tmp_path):
     lambda d: method(d)["practice"]["values"].append({"value": "式", "from": "転載", "ref": "SRC-B", "default": True}),
     lambda d: method(d)["practice"]["values"].append({"value": "x", "from": "うわさ"}),
     lambda d: d["customs"][0].update(default="週 1 回"),
+    lambda d: method(d)["practice"]["articles"][0].update(default=True),
+    lambda d: method(d)["practice"]["articles"][0]["numbers"][0].update(default=True),
 ])
 def test_ME8_転載や事例を既定にするか慣習に既定の値があると出る(tmp_path, broken):
     led = ledger()
@@ -303,6 +319,11 @@ def test_ME8_欄が空の原本に無ければ項目を数えない(tmp_path):
     lambda d: d["sources"].append({"id": "SRC-C", "title": "誰も引かない", "publisher": "p", "edition": "1", "url": "https://example.org/c",
                                    "fetched": TODAY, "copy": "原本"}),
     lambda d: method(d)["practice"].update(source=["SRC-NONE"]),
+    lambda d: d["sources"][0].pop("kind"),
+    lambda d: d["sources"][0].update(kind="まとめ"),
+    lambda d: d["sources"][2].pop("author_kind"),
+    lambda d: method(d)["practice"]["articles"].append({"ref": "SRC-A-NONE", "says": "無い記事"}),
+    lambda d: d["customs"][0]["seen_in"].append({"ref": "SRC-A-NONE", "says": "無い記事", "stance": "supports"}),
 ])
 def test_ME9_出典の一覧の形が崩れていると出る(tmp_path, broken):
     led = ledger()
@@ -330,3 +351,17 @@ def test_ME9_汎用版の頁が台帳と違うと出る(tmp_path):
     p = tmp_path / "h/docs/sources.md"
     p.write_text(p.read_text(encoding="utf-8") + "手で足した行\n", encoding="utf-8")
     assert "ME9" in codes(payload, "error")
+
+
+# ---------------------------------------------------------------- 実務の記事の広がり
+def test_慣習は同じことを言う別々の書き手が2人以上で広く見られる(tmp_path):
+    led = ledger()
+    ctx = M.Ctx(make(tmp_path, led))
+    assert M.breadth(ctx, led["customs"][0]["seen_in"]).startswith("実務で広く見られる（同じことを言う記事 2 本・書き手 2")
+    led["sources"][3]["publisher"] = "会社 X"          # 同じ書き手の 2 本は 1 と数える
+    ctx = M.Ctx(make(tmp_path, led))
+    assert M.breadth(ctx, led["customs"][0]["seen_in"]).startswith("実例 1 社・1 人")
+    led["customs"][0]["seen_in"][0]["stance"] = "differs"
+    led["customs"][0]["seen_in"][1]["stance"] = "related"
+    ctx = M.Ctx(make(tmp_path, led))
+    assert M.breadth(ctx, led["customs"][0]["seen_in"]) == "同じことを言う記事は無い（別のやり方・別の値の記事 1 本）"

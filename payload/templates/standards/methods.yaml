@@ -3,7 +3,11 @@
 # 書くのは 当てない・置き換え のときだけ（理由か後継の ID と一緒に）。
 # verified_by の check には sample（その番号が出ることを確かめる単体テスト。tests/…py::test_名前）が要る。
 # 見本の無い check は数えない。出典は sources の ID で引く（題・版・URL・取得日）。手元の写しの置き場は書かない。
-# 検査: uv run python tools/methods.py --check（ME1〜ME9）。頁: uv run python tools/methods.py page
+# 出典の種別 kind: standard（規格）・public-guide（公的な手引き・方法の原典）・practitioner（実務の記事。1 社・1 人の実例）・custom。
+# 実務の記事は方法の practice.articles と慣習の seen_in から引く（数は実例で、既定にしない）。慣習の記事は stance（supports・differs・related）を持ち、
+# supports の書き手が 2 人以上なら頁に「実務で広く見られる」と出る（道具が数える）。partial は項目の一部だけを確かめる検査（数えない）、
+# not_bound は照らしたが結ばなかった検査と理由（同じ照らしをくり返さないため）。
+# 検査: uv run python tools/methods.py --check（ME1〜ME9）。頁と担当の節: uv run python tools/methods.py sync
 meta:
   version: 1
   updated: 2026-12-24
@@ -16,6 +20,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 一覧の頁から PDF。PDF の URL は控えていない
+  kind: public-guide
 - id: SRC-J2
   title: DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック
   publisher: デジタル庁
@@ -23,6 +28,7 @@ sources:
   url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/0af5ce68/20260715_resources_standard_guidelines_guideline_05.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J4
   title: 工程レビュー実施手順書（1.3 版）・別紙 実施フロー・チェックシート①〜③・工程レビュー結果シート
   publisher: デジタル庁
@@ -31,6 +37,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 上の一覧の頁の「工程レビュー実施手順書一式」の ZIP
+  kind: public-guide
 - id: SRC-J5
   title: DS-200 政府情報システムにおけるセキュリティ・バイ・デザインガイドライン
   publisher: デジタル庁
@@ -38,6 +45,7 @@ sources:
   url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/7e3e30b9/20240131_resources_standard_guidelines_guidelines_01.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J6
   title: DS-201 政府情報システムにおけるセキュリティリスク分析ガイドライン
   publisher: デジタル庁
@@ -45,6 +53,7 @@ sources:
   url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/1b65a1dc/20230411_resources_standard_guidelines_guideline_01.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J7
   title: DS-221 政府情報システムにおける脆弱性診断導入ガイドライン
   publisher: デジタル庁
@@ -52,6 +61,7 @@ sources:
   url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/7fefc9ee/20240206_resources_standard_guidelines_guidelines_01.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J8
   title: DS-930 AI駆動開発実践ガイドブック
   publisher: デジタル庁 戦略・組織グループ
@@ -59,6 +69,7 @@ sources:
   url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/d6556305/20261217_resources_standard_guidelines_guideline_01.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J9
   title: DS-670.1 ユーザビリティガイドライン
   publisher: デジタル社会推進会議幹事会
@@ -66,6 +77,7 @@ sources:
   url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/a0942cf4/20260612_usability_guidelines.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J10
   title: DS-672.1 ウェブアクセシビリティ広報向けガイドブック
   publisher: デジタル庁
@@ -73,6 +85,7 @@ sources:
   url: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/6090aefa/20260601_web_accessibility_guide_for_public_relations.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J11
   title: デジタル庁デザインシステム β版
   publisher: デジタル庁
@@ -80,6 +93,7 @@ sources:
   url: https://design.digital.go.jp/dads/
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J12
   title: 共通フレーム 2013 第 3 部（共通フレームとガイダンス）
   publisher: IPA SEC
@@ -87,6 +101,7 @@ sources:
   url: https://www.ipa.go.jp/publish/secbooks20130304.html
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J13
   title: ユーザのための要件定義ガイド 第 2 版（2 刷）
   publisher: IPA
@@ -94,6 +109,7 @@ sources:
   url: https://www.ipa.go.jp/archive/publish/qv6pgp0000000wrt-att/000079352.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J14
   title: 非機能要求グレード（紹介の頁）
   publisher: IPA
@@ -101,6 +117,7 @@ sources:
   url: https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/hikinou/ent03-b.html
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J15
   title: 機能要件の合意形成ガイド ver.1.0 概要編
   publisher: IPA SEC
@@ -109,6 +126,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 000004517.pdf
+  kind: public-guide
 - id: SRC-J16
   title: 機能要件の合意形成ガイド ver.1.0 画面編
   publisher: IPA SEC
@@ -116,6 +134,7 @@ sources:
   url: https://www.ipa.go.jp/archive/files/000004521.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J17
   title: 機能要件の合意形成ガイド ver.1.0 バッチ編
   publisher: IPA SEC
@@ -125,6 +144,7 @@ sources:
   copy: 原本
   url_note: URL は控えていない（J15 の入口の頁から
   unreachable: URL を控えていない
+  kind: public-guide
 - id: SRC-J19
   title: IT プロジェクトの「見える化」下流工程編
   publisher: IPA SEC
@@ -133,6 +153,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 案内 secbooks20060619
+  kind: public-guide
 - id: SRC-J20
   title: IT プロジェクトの「見える化」 上流工程編
   publisher: IPA SEC
@@ -140,6 +161,7 @@ sources:
   url: https://www.ipa.go.jp/archive/publish/secbooks20070501.html
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J21
   title: IT プロジェクトの「見える化」 中流工程編
   publisher: IPA SEC
@@ -148,6 +170,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 案内 secbooks20081006
+  kind: public-guide
 - id: SRC-J22
   title: IT プロジェクトの「見える化」 総集編
   publisher: IPA SEC
@@ -155,6 +178,7 @@ sources:
   url: https://www.ipa.go.jp/archive/publish/secbooks20081020.html
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J23
   title: 定量的品質予測のススメ
   publisher: IPA SEC
@@ -163,6 +187,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 案内 secbooks20081117
+  kind: public-guide
 - id: SRC-J24
   title: 続 定量的品質予測のススメ
   publisher: IPA SEC
@@ -171,6 +196,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 案内 secbooks20110315
+  kind: public-guide
 - id: SRC-J25
   title: ソフトウェア開発データ白書 2018-2019
   publisher: IPA 社会基盤センター
@@ -179,6 +205,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 案内 wp-sd/sd2018.html
+  kind: public-guide
 - id: SRC-J26
   title: ソフトウェア開発データが語るメッセージ 2015
   publisher: IPA SEC
@@ -186,6 +213,7 @@ sources:
   url: https://www.ipa.go.jp/archive/files/000047951.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J27
   title: 高信頼化ソフトウェアのための開発手法ガイドブック
   publisher: IPA SEC
@@ -193,6 +221,7 @@ sources:
   url: https://www.ipa.go.jp/archive/publish/qv6pgp0000000zlp-att/000005144.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J28
   title: プロセス改善ナビゲーションガイド 自律改善編
   publisher: IPA SEC
@@ -201,6 +230,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 000027628.pdf
+  kind: public-guide
 - id: SRC-J30
   title: システム再構築を成功に導くユーザガイド 第 2 版
   publisher: IPA SEC
@@ -209,6 +239,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 案内 secbooks20180223
+  kind: public-guide
 - id: SRC-J32
   title: 情報システム・モデル取引・契約書（第二版）
   publisher: IPA
@@ -216,6 +247,7 @@ sources:
   url: https://www.ipa.go.jp/digital/model/model20201222.html
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J33
   title: 安全なウェブサイトの作り方 改訂第 7 版
   publisher: IPA
@@ -224,6 +256,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 案内 websecurity/about.html
+  kind: public-guide
 - id: SRC-J34
   title: セキュリティ・バイ・デザイン導入指南書
   publisher: IPA 産業サイバーセキュリティセンター 中核人材育成プログラム 5 期生の「システム開発のセキュリティ向上」プロジェクト
@@ -234,6 +267,7 @@ sources:
   url_note: URL は控えていない。本書に「有効期限は、発行日から２年間」とある。発行の日は 2022-08 で日は未確認のため、期限は 2024-08-01 とした
   unreachable: URL を控えていない
   expires: 2024-08-01
+  kind: public-guide
 - id: SRC-J35
   title: 公用文作成の考え方（建議）と解説
   publisher: 文化審議会
@@ -241,6 +275,7 @@ sources:
   url: https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/93651301_01.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-J36
   title: JUAS「ソフトウェアメトリックス調査」の工数・工期の式
   publisher: 日本情報システム・ユーザー協会
@@ -251,6 +286,7 @@ sources:
   url_note: 取っていない
   unreachable: 原本を取っていない（工程レビューのチェックシート②が引いた式だけ）
   via: SRC-J4
+  kind: public-guide
 - id: SRC-G1
   title: Schedule Assessment Guide（GAO-16-89G）
   publisher: 米国 GAO
@@ -258,6 +294,7 @@ sources:
   url: https://www.gao.gov/assets/gao-16-89g.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-G2
   title: Cost Estimating and Assessment Guide（GAO-20-195G）
   publisher: 米国 GAO
@@ -265,6 +302,7 @@ sources:
   url: https://www.gao.gov/assets/gao-20-195g.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-G3
   title: IEEE/ISO/IEC 29148-2018（要約）
   publisher: IEEE SA
@@ -272,6 +310,7 @@ sources:
   url: https://standards.ieee.org/ieee/29148/6937/
   fetched: 2026-12-24
   copy: 原本
+  kind: standard
 - id: SRC-G4
   title: IEEE 1028-2008（要約）
   publisher: IEEE SA
@@ -279,6 +318,7 @@ sources:
   url: https://standards.ieee.org/ieee/1028/4402/
   fetched: 2026-12-24
   copy: 原本
+  kind: standard
 - id: SRC-G5
   title: EARS Official Guide
   publisher: Alistair Mavin
@@ -286,6 +326,7 @@ sources:
   url: https://alistairmavin.com/ears/
   fetched: 2026-12-24
   copy: 著者の頁
+  kind: public-guide
 - id: SRC-G6
   title: MoSCoW Prioritisation
   publisher: Agile Business Consortium（DSDM）
@@ -294,6 +335,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 転送先 resource/what-is-moscow-prioritization/
+  kind: public-guide
 - id: SRC-G7
   title: ODC（Orthogonal Defect Classification）の紹介と Concept Paper
   publisher: Chillarege Inc
@@ -301,6 +343,7 @@ sources:
   url: https://www.chillarege.com/docs/Papers/concept
   fetched: 2026-12-24
   copy: 著者の頁
+  kind: public-guide
 - id: SRC-G8
   title: The C4 model（Diagrams・Container・Review checklist）
   publisher: Simon Brown
@@ -309,6 +352,7 @@ sources:
   fetched: 2026-12-24
   copy: 著者の頁
   url_note: 、/diagrams/container 、/diagrams/checklist
+  kind: public-guide
 - id: SRC-G9
   title: Documenting Architecture Decisions
   publisher: Michael Nygard（Cognitect の blog）
@@ -316,6 +360,7 @@ sources:
   url: https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions
   fetched: 2026-12-24
   copy: 著者の頁
+  kind: public-guide
 - id: SRC-G10
   title: arc42 Documentation
   publisher: arc42
@@ -324,6 +369,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 取得したのはこの入口の下の home の頁
+  kind: public-guide
 - id: SRC-G11
   title: 'ATAM: Method for Architecture Evaluation（CMU/SEI-2000-TR-004）'
   publisher: CMU SEI
@@ -331,6 +377,7 @@ sources:
   url: https://insights.sei.cmu.edu/documents/629/2000_005_001_13706.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-G12
   title: FIPS PUB 184 Integration Definition for Information Modeling（IDEF1X）
   publisher: NIST
@@ -338,6 +385,7 @@ sources:
   url: https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub184.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: standard
 - id: SRC-G13
   title: OpenAPI Specification v3.1.0
   publisher: OpenAPI Initiative
@@ -345,6 +393,7 @@ sources:
   url: https://spec.openapis.org/oas/v3.1.0.html
   fetched: 2026-12-24
   copy: 原本
+  kind: standard
 - id: SRC-G14
   title: RFC 9457 Problem Details for HTTP APIs
   publisher: IETF
@@ -352,6 +401,7 @@ sources:
   url: https://www.rfc-editor.org/rfc/rfc9457.txt
   fetched: 2026-12-24
   copy: 原本
+  kind: standard
 - id: SRC-G15
   title: RFC 9110 HTTP Semantics
   publisher: IETF
@@ -359,6 +409,7 @@ sources:
   url: https://www.rfc-editor.org/rfc/rfc9110.txt
   fetched: 2026-12-24
   copy: 原本
+  kind: standard
 - id: SRC-G16
   title: PEP 8 – Style Guide for Python Code
   publisher: Python
@@ -366,6 +417,7 @@ sources:
   url: https://peps.python.org/pep-0008/
   fetched: 2026-12-24
   copy: 原本
+  kind: standard
 - id: SRC-G17
   title: Google Engineering Practices（What to look for・The Standard of Code Review）
   publisher: Google
@@ -374,6 +426,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 、/standard.html
+  kind: public-guide
 - id: SRC-G18
   title: OWASP ASVS 5.0.0
   publisher: OWASP
@@ -381,6 +434,7 @@ sources:
   url: https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/OWASP_Application_Security_Verification_Standard_5.0.0_en.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: standard
 - id: SRC-G19
   title: OWASP Top 10:2025（2021 も）
   publisher: OWASP
@@ -388,6 +442,7 @@ sources:
   url: https://owasp.org/Top10/2025/
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-G20
   title: Threats - Microsoft Threat Modeling Tool（STRIDE）
   publisher: Microsoft Learn
@@ -395,6 +450,7 @@ sources:
   url: https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-G21
   title: AWS Well-Architected Framework の Security・Reliability の柱
   publisher: AWS
@@ -403,6 +459,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: 、/reliability.html
+  kind: public-guide
 - id: SRC-G22
   title: The NIST Cybersecurity Framework 2.0（CSWP 29）
   publisher: NIST
@@ -410,6 +467,7 @@ sources:
   url: https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-G23
   title: 10 Usability Heuristics for User Interface Design
   publisher: Nielsen Norman Group
@@ -417,6 +475,7 @@ sources:
   url: https://www.nngroup.com/articles/ten-usability-heuristics/
   fetched: 2026-12-24
   copy: 著者の頁
+  kind: public-guide
 - id: SRC-G24
   title: WCAG 2.2
   publisher: W3C
@@ -424,6 +483,7 @@ sources:
   url: https://www.w3.org/TR/WCAG22/
   fetched: 2026-12-24
   copy: 原本
+  kind: standard
 - id: SRC-G25
   title: テスト技術者資格制度 Foundation Level シラバス
   publisher: JSTQB（ISTQB CTFL v4.0 の日本語版）
@@ -431,6 +491,7 @@ sources:
   url: https://www.jstqb.jp/wordpress/wp-content/uploads/2026/02/CORE-FOUNDATION-FLシラバスCTFL.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-G27
   title: Site Reliability Engineering（3 章 Embracing Risk・4 章 SLO・5 章 Toil・15 章 Postmortem Culture）
   publisher: Google
@@ -439,6 +500,7 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   url_note: ほか 3 頁
+  kind: public-guide
 - id: SRC-G28
   title: Continuous Integration
   publisher: Martin Fowler
@@ -446,6 +508,7 @@ sources:
   url: https://martinfowler.com/articles/continuousIntegration.html
   fetched: 2026-12-24
   copy: 著者の頁
+  kind: public-guide
 - id: SRC-G29
   title: 'DORA Capabilities: Continuous integration・Test automation'
   publisher: DORA（Google Cloud）
@@ -453,6 +516,7 @@ sources:
   url: https://dora.dev/capabilities/continuous-integration/
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-G30
   title: Software Engineering at Google 11 章 Testing Overview（14 章 Larger Testing も）
   publisher: Winters ほか（O'Reilly。著者が Web で公開）
@@ -460,6 +524,7 @@ sources:
   url: https://abseil.io/resources/swe-book/html/ch11.html
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-G31
   title: 'pytest-xdist: Running tests across multiple CPUs'
   publisher: pytest-dev
@@ -467,6 +532,7 @@ sources:
   url: https://pytest-xdist.readthedocs.io/en/stable/distribution.html
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-G32
   title: GitHub Docs（matrix・workflow syntax の paths・dependency caching）
   publisher: GitHub
@@ -476,6 +542,7 @@ sources:
   copy: 原本
   url_note: docs.github.com の 3 頁（URL は控えていない
   unreachable: URL を控えていない
+  kind: public-guide
 - id: SRC-G33
   title: The Scrum Guide
   publisher: Schwaber・Sutherland
@@ -483,6 +550,7 @@ sources:
   url: https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-US.pdf
   fetched: 2026-12-24
   copy: 原本
+  kind: public-guide
 - id: SRC-G34
   title: The Goal Question Metric Approach
   publisher: Basili・Caldiera・Rombach（Encyclopedia of Software Engineering, Wiley）
@@ -491,6 +559,7 @@ sources:
   fetched: 2026-12-24
   copy: 第三者の転載
   via: 大学の講義資料の置き場にある写し。発行元の版ではない
+  kind: public-guide
 - id: SRC-ISO9241-110
   title: ISO 9241-110:2020 Ergonomics of human-system interaction — Interaction principles
   publisher: ISO
@@ -499,6 +568,1822 @@ sources:
   fetched: 2026-12-24
   copy: 原本
   unreachable: ISO の頁がボットの確かめの頁しか返さない（2026-12-24）
+  kind: standard
+- id: SRC-A-pm-01
+  title: プロジェクトリーダーというお仕事
+  publisher: br_branch
+  edition: '2020-03-08'
+  url: https://qiita.com/br_branch/items/bbbaba835b45e79efa5b
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 27977
+- id: SRC-A-pm-02
+  title: 炎上案件に突如ディレクターとして投入されたときにやってみたこと
+  publisher: t_saeko
+  edition: '2015-04-23'
+  url: https://qiita.com/t_saeko/items/2b475b8657c826abc114
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 5776
+- id: SRC-A-pm-03
+  title: ガントチャートはなぜプロジェクトで使えないのか
+  publisher: マンモスプロジェクト（書き手の名は未確認）
+  edition: '2020-03-16'
+  url: https://mmth.pro/ja?p=1402
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（mmth.pro）
+  chars: 6724
+- id: SRC-A-pm-04
+  title: 「ざっくり工数どのくらい？」に「ざっくり工数このくらい」で答えてはいけない
+  publisher: tsutorm（エイチームライフデザイン）
+  edition: '2026-11-13'
+  url: https://qiita.com/tsutorm/items/c9ab1e1c64474c341d77
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 5487
+- id: SRC-A-pm-05
+  title: 不安とストレスから解放される見積りとスケジュール方法
+  publisher: hirokidaichi（広木大地）
+  edition: '2016-09-09'
+  url: https://qiita.com/hirokidaichi/items/5a204a57a200569f755d
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 5880
+- id: SRC-A-pm-06
+  title: エンジニアが知っておきたい工数見積もり術！ 無理ゲー進行から脱するために大切なコト
+  publisher: 池田惇（@jun_ikd）
+  edition: '2017-08-28'
+  url: https://en-ambi.com/itcontents/entry/2017/08/28/110000/
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（en-ambi の記事）
+  chars: 7459
+- id: SRC-A-pm-07
+  title: 「順調です」は進捗報告じゃない。EVM実況とボールの回し方
+  publisher: kuri_cmd
+  edition: '2026-12-20'
+  url: https://zenn.dev/kuri_cmd/articles/evm-live-progress-reporting
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 3472
+- id: SRC-A-pm-08
+  title: 組織全体でのEVMによるプロジェクト進捗管理(3/3)
+  publisher: Masahiro Kawasaki（所属はパナソニック アドバンストテクノロジー）
+  edition: '2023-11-08'
+  url: https://qiita.com/Masahiro_Kawasaki/items/9b670f6f9b62f847e959
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 2721
+- id: SRC-A-pm-09
+  title: なぜ、プロジェクトは予定どおりに進まないのか？―進捗管理で意識している5つのこと
+  publisher: nakawodayo
+  edition: '2024-12-25'
+  url: https://qiita.com/nakawodayo/items/c17828ca70a605723567
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 6527
+- id: SRC-A-pm-10
+  title: 初中級プロマネはIPAデータ白書の統計情報を見積り、生産性、品質の観点で活用せよ
+  publisher: akipii
+  edition: '2022-04-18'
+  url: https://forza.cocolog-nifty.com/blog/2022/04/post-3f3460.html
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（個人ブログ cocolog）
+  chars: 17266
+- id: SRC-A-pm-11
+  title: 「画面数×人月」はもう通じない？見積もり単位の変遷と、バイブコーディング時代の見積もり書
+  publisher: TH_stickey（株式会社Hatch-IT）
+  edition: '2026-11-07'
+  url: https://qiita.com/TH_stickey/items/f55fb76055988cf9d0ad
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 5373
+- id: SRC-A-pm-12
+  title: プロジェクト計画書の作り方
+  publisher: atsushi_0000
+  edition: '2025-12-14'
+  url: https://qiita.com/atsushi_0000/items/9ca95002f7c9754d63bf
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 13963
+- id: SRC-A-pm-13
+  title: PjMのルーティンとテンプレ
+  publisher: レバテック開発部（mconfjp もりた）
+  edition: '2026-05-17'
+  url: https://zenn.dev/mconfjp/articles/pjm-rutine-and-template
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 2425
+- id: SRC-A-pm-14
+  title: 組織全体でのEVMによるプロジェクト進捗管理(1/3)
+  publisher: Masahiro Kawasaki（所属はパナソニック アドバンストテクノロジー）
+  edition: '2023-11-08'
+  url: https://qiita.com/Masahiro_Kawasaki/items/d52c985e13f6cc3ef33a
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 2065
+- id: SRC-A-pm-15
+  title: 不確実性に立ち向かう一つのTips〜リスク管理に取り組んだ話〜
+  publisher: BASE株式会社（植田）
+  edition: '2022-06-07'
+  url: https://devblog.thebase.in/entry/2022/06/07/131355
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: はてブ経由（BASEプロダクトチームブログ）
+  chars: 3975
+- id: SRC-A-pm-16
+  title: わかりやすいリスクマネジメント～転ばぬ先の杖
+  publisher: 日本総合システム（NSS_FS_ENG）
+  edition: '2025-01-13'
+  url: https://qiita.com/NSS_FS_ENG/items/5199aca2fb22d1b8d1d6
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Qiita
+  chars: 3726
+- id: SRC-A-pm-17
+  title: なぜ、ウォーターフォールPMが書くリスク管理表ほど無駄なドキュメントは無いのか？
+  publisher: pdfractal
+  edition: '2026-12-19'
+  url: https://zenn.dev/pdfractal/articles/06a528fd4790c6
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 5345
+- id: SRC-A-pm-18
+  title: 課題管理とは何か。私たちは何を課題とし、管理していくべきか。
+  publisher: piguolabo
+  edition: '2026-09-13'
+  url: https://zenn.dev/piguolabo/articles/3ddc26e6e91f47
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 10473
+- id: SRC-A-pm-19
+  title: 課題管理表に入れるべき項目まとめ
+  publisher: platinadata
+  edition: '2025-09-04'
+  url: https://zenn.dev/platinadata/articles/16af8eeedb5544
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 1346
+- id: SRC-A-pm-20
+  title: 「リスク、課題、ToDo」の使い分けを今更ながら、あるいは課題のメタモルフォーゼ
+  publisher: プロジェクトマジックの書き手（名は未確認）
+  edition: '2015-06-24'
+  url: https://blogs.itmedia.co.jp/magic/2015/06/todo.html
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（ITmedia オルタナティブ・ブログ）
+  chars: 3346
+- id: SRC-A-pm-21
+  title: WBSでは測れない上流工程の進捗
+  publisher: id774
+  edition: '2026-07-24'
+  url: https://zenn.dev/id774/articles/753f3a9acd861d
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 8949
+- id: SRC-A-pm-22
+  title: なぜリリース計画は遅延するの？「後ろめたくないバッファ」で解決する方法
+  publisher: ログラス（little_hand_s）
+  edition: '2025-11-19'
+  url: https://zenn.dev/loglass/articles/7dfe1fb0aa1086
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 5312
+- id: SRC-A-pm-23
+  title: 要件を知る人、決める人、契約する人——全部バラバラだったプロジェクトの末路：国民健康保険組合事件
+  publisher: dain（わたしが知らないスゴ本は…）
+  edition: '2026-08-10'
+  url: https://dain.cocolog-nifty.com/myblog/2026/08/post-0261e8.html
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（個人ブログ cocolog）
+  chars: 13820
+- id: SRC-A-pm-24
+  title: 要件が決まるまで、テコでも動きません！
+  publisher: '@IT 連載「美人弁護士 有栖川塔子のIT事件簿」（書き手は未確認）'
+  edition: '2014-01-24'
+  url: https://atmarkit.itmedia.co.jp/ait/articles/1401/24/news152.html
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（@IT 連載 1/2 頁）
+  chars: 3093
+- id: SRC-A-pm-25
+  title: 要件定義書のレビュー観点を、チェックリストにしてみた
+  publisher: vaonvn
+  edition: '2026-11-24'
+  url: https://zenn.dev/vaonvn/articles/395e38023ae063
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 8652
+- id: SRC-A-pm-26
+  title: 見積・提案書に書いておくと不幸を減らせる前提条件
+  publisher: nuits_jp
+  edition: '2022-07-31'
+  url: https://zenn.dev/nuits_jp/articles/2022-07-31-estimate-assumptions
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 2023
+- id: SRC-A-pm-27
+  title: 納入したソフトの検収を速やかに終えてもらう方法：プロジェクトはなぜ失敗するのか（14）
+  publisher: 落合和雄
+  edition: '2009-01-06'
+  url: https://atmarkit.itmedia.co.jp/ait/articles/0901/06/news144.html
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（@IT）
+  chars: 4339
+- id: SRC-A-pm-28
+  title: 「とりあえず触ってみてください」で受入テストを始めていませんか？要件定義で決める受入基準の書き方
+  publisher: TH_stickey（株式会社Hatch-IT）
+  edition: '2026-11-12'
+  url: https://qiita.com/TH_stickey/items/23d26568962034b72cf8
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 4821
+- id: SRC-A-pm-29
+  title: システム開発に欠かせない契約の基礎知識まとめ
+  publisher: gothedistance
+  edition: '2009-06-07'
+  url: https://gothedistance.hatenadiary.jp/entry/20090607/1244388792
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（はてなブログ）
+  chars: 3776
+- id: SRC-A-pm-30
+  title: 野村vsIBM事件控訴審 東京高判令3.4.21（平31ネ1616）
+  publisher: IT・システム判例メモの弁護士
+  edition: '2021-06-20'
+  url: https://itlaw.hatenablog.com/entry/2021/06/20/020351
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（IT・システム判例メモ）
+  chars: 7561
+- id: SRC-A-pm-31
+  title: 基本設計書は納品前ですが、システム作っちゃいました：IT訴訟 徹底解説（95）
+  publisher: 細川義洋
+  edition: '2022-03-07'
+  url: https://atmarkit.itmedia.co.jp/ait/articles/2203/07/news010.html
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（@IT 1/3 頁）
+  chars: 2941
+- id: SRC-A-pm-32
+  title: 【準委任契約ってマジ？】受託アジャイル開発をやって感じた"開発以外"について考える
+  publisher: 有限会社テイク（takanari_dev）
+  edition: '2026-04-20'
+  url: https://zenn.dev/bussystem_take/articles/2026-03-18-beyond-code-in-contract-agile
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 5999
+- id: SRC-A-pm-33
+  title: 業務委託契約書を作成する時の弁護士からの５つのアドバイス
+  publisher: houmu-bu.com の弁護士（名は未確認）
+  edition: 未確認
+  url: https://houmu-bu.com/outsourcing-agreement-370
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（houmu-bu.com）
+  chars: 7328
+- id: SRC-A-pm-34
+  title: 開発生産性について議論する前に知っておきたいこと
+  publisher: hirokidaichi（広木大地）
+  edition: '2022-12-22'
+  url: https://qiita.com/hirokidaichi/items/53f0865398829bdebef1
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 17738
+- id: SRC-A-pm-35
+  title: ファンクションポイントって何？ざっくりだけど役立つ規模見積もり
+  publisher: hiruma_devlog
+  edition: '2025-09-28'
+  url: https://zenn.dev/hiruma_devlog/articles/4563ea75c85c7c
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 1601
+- id: SRC-A-pm-36
+  title: 要件定義書の成果物を1枚ずつ解説する記事がなかったので、架空のプロジェクトで自分でつくって解説します
+  publisher: 株式会社Digeon（h4gi）
+  edition: '2026-04-15'
+  url: https://zenn.dev/digeon/articles/612cff3d96b3c0
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 8261
+- id: SRC-A-pm-37
+  title: 要件定義のレビュースキルの育成をはじめました
+  publisher: TOKIUM（m_nishikawa）
+  edition: '2026-06-30'
+  url: https://zenn.dev/tokium_dev/articles/0825ac4ddd69fb
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 2914
+- id: SRC-A-pm-38
+  title: 自治体向けAIサービスに寄せられた約100件の要望をどう優先順位付けしたか
+  publisher: GovTech東京（sekimoto_gtt）
+  edition: '2026-12-22'
+  url: https://zenn.dev/govtechtokyo/articles/65fd7016821cd0
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 5235
+- id: SRC-A-pm-39
+  title: 「要件定義」のまえに、「要求定義」
+  publisher: しょーてぃー（shoty_k2）
+  edition: '2020-05-30'
+  url: https://note.com/shoty/n/n821006286f0e
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: note
+  chars: 3704
+- id: SRC-A-pm-40
+  title: 納得感ある開発優先順位の付け方
+  publisher: kaa_a_zu（株式会社Gaudiy の PdM）
+  edition: '2024-12-14'
+  url: https://zenn.dev/kaa_a_zu/articles/c087b8711ab934
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 7213
+- id: SRC-A-pm-41
+  title: 6チーム30分の定例会議で、僕らが本当に守りたいこと
+  publisher: TOKIUM（taichiterada）
+  edition: '2026-02-25'
+  url: https://zenn.dev/tokium_dev/articles/8570a0c9f143da
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 3754
+- id: SRC-A-pm-42
+  title: 朝会で「キャパい」と言うようにしたら、進捗報告が要らなくなった
+  publisher: kubell（ohyama4z）
+  edition: '2026-12-21'
+  url: https://zenn.dev/kubell/articles/fce79b5d009d83
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 2431
+- id: SRC-A-pm-43
+  title: クライアントは進捗に興味がない。でも不安がっている。この不条理を解決する
+  publisher: ampersand
+  edition: '2022-09-22'
+  url: https://zenn.dev/ampersand/articles/3adb50015c24ee
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 2207
+- id: SRC-A-pm-44
+  title: 進捗報告リファクタリング
+  publisher: ココナラ（K）
+  edition: '2025-07-04'
+  url: https://zenn.dev/coconala/articles/progress-report-refactoring
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 5006
+- id: SRC-A-pm-45
+  title: 設計レビューをどうはかるか
+  publisher: 森崎修司
+  edition: '2007-06-26'
+  url: https://blogs.itmedia.co.jp/morisaki/2007/06/post_de05.html
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（ITmedia オルタナティブ・ブログ）
+  chars: 1332
+- id: SRC-A-pm-46
+  title: 上流工程のバグは、下流工程で増幅する：プロジェクトはなぜ失敗するのか（13）
+  publisher: 落合和雄
+  edition: '2008-12-15'
+  url: https://atmarkit.itmedia.co.jp/ait/articles/0812/15/news140.html
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（@IT）
+  chars: 4180
+- id: SRC-A-pm-47
+  title: 【反省】初リードを務めたプロジェクトを3週間遅延させた話
+  publisher: ラッコ株式会社（maya）
+  edition: '2025-04-26'
+  url: https://zenn.dev/rakko_inc/articles/e5166ab3e0fb2c
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 4539
+- id: SRC-A-pm-48
+  title: エンジニアのための「ミーティング・メモ」入門
+  publisher: shinyorke（中川伸一）
+  edition: '2021-12-03'
+  url: https://shinyorke.hatenablog.com/entry/meeting-memo
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（はてなブログ Lean Baseball）
+  chars: 7016
+- id: SRC-A-pm-49
+  title: 議事録の書き方 基礎講座
+  publisher: ライブドア（櫛井）
+  edition: '2008-04-24'
+  url: https://directorblog.jp/archives/50986750.html
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: はてブ経由（ディレクターブログ）
+  chars: 2678
+- id: SRC-A-pm-50
+  title: コンサルティング会社完全サバイバルマニュアル（アナリスト編）
+  publisher: uudaiy
+  edition: '2022-01-02'
+  url: https://note.com/uudaiy/n/n2e934be9a200
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: note
+  chars: 56334
+- id: SRC-A-pm-51
+  title: 45の仕事力チェックリスト
+  publisher: 才流
+  edition: '2023-07-25'
+  url: https://sairu.co.jp/recruit/recruit-blog/8513/
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: はてブ経由（才流 採用ブログ）
+  chars: 8050
+- id: SRC-A-ds-01
+  title: システム構造をどう決めるか ── アーキテクチャ設計の意思決定プロセス
+  publisher: ryucciarati
+  edition: '2026-04-28'
+  url: https://qiita.com/ryucciarati/items/ba691da29e8d012dfe55
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 17874
+- id: SRC-A-ds-02
+  title: エラーレスポンス設計の現在地2026
+  publisher: tatsuya582
+  edition: '2026-08-14'
+  url: https://qiita.com/tatsuya582/items/e5c56a2f7b976cfc17ea
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 13751
+- id: SRC-A-ds-03
+  title: APIエラーレスポンスを標準化する - RFC9457移行で得られる5つのメリット
+  publisher: horin0211
+  edition: '2025-12-08'
+  url: https://qiita.com/horin0211/items/38ece47b8465763c25a7
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 14410
+- id: SRC-A-ds-04
+  title: RFC 9457 Problem DetailsをGoでClean Architectureで実装する
+  publisher: okamyuji
+  edition: '2026-01-27'
+  url: https://zenn.dev/okamyuji/articles/rfc9457-go-clean-architecture
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 11641
+- id: SRC-A-ds-05
+  title: Oxlint + Oxfmt で規約をコード化するモノレポ運用
+  publisher: REALITY
+  edition: '2026-10-20'
+  url: https://zenn.dev/reality_tech/articles/oxc-monorepo-20261006
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 14836
+- id: SRC-A-ds-06
+  title: レビュー指摘の 9 割近くは人でなくてよかった ― AI が書いたコードの確認を効率化する
+  publisher: LITALICO
+  edition: '2026-12-02'
+  url: https://zenn.dev/litalico/articles/f304a9623bc3cf
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 5129
+- id: SRC-A-ds-07
+  title: レビューの口伝を40ルールに棚卸ししてAIレビューに載せた
+  publisher: e-dash
+  edition: '2026-10-07'
+  url: https://zenn.dev/edash_tech_blog/articles/c52409a3d6fa12
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 4415
+- id: SRC-A-ds-08
+  title: AI時代の品質分析って既存指標だけではもう評価できないのではと思った話
+  publisher: ike_s_muramatsu
+  edition: '2026-10-05'
+  url: https://qiita.com/ike_s_muramatsu/items/96fb44388a84c2464416
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 11558
+- id: SRC-A-ds-09
+  title: TISのレビュー記録表テンプレ＆サンプルが役立ちそうなので紹介しておく
+  publisher: otomaru97
+  edition: '2024-09-15'
+  url: https://qiita.com/otomaru97/items/a5beb2a11f04e40ecb42
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 2016
+- id: SRC-A-ds-10
+  title: 品質保証部門の陳腐化。そして陳腐化した品質保証は品質を悪化させる
+  publisher: goyoki
+  edition: '2024-01-10'
+  url: https://goyoki.hatenablog.com/entry/2024/01/10/225015
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（個人ブログ 千里霧中）
+  chars: 5113
+- id: SRC-A-ds-12
+  title: 「テストケース数やバグ検出数は妥当？」こんな悩みをゾーン分析で解決してみた
+  publisher: アソビュー
+  edition: '2024-11-27'
+  url: https://tech.asoview.co.jp/entry/2024/11/27/180835
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: はてブ経由（tech.asoview.co.jp）
+  chars: 4317
+- id: SRC-A-ds-13
+  title: 「QAが最後の砦」になっているチームへ ── 不具合を上流で見つけるための品質スコアの作り方
+  publisher: ZOZO
+  edition: '2026-12-22'
+  url: https://techblog.zozo.com/entry/measuring-quality-with-score
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: はてブ経由（techblog.zozo.com）
+  chars: 11113
+- id: SRC-A-ds-14
+  title: AIでODC分析を多軸化：不具合を開発プロセス改善のセンサーにする
+  publisher: mura_beng
+  edition: '2026-09-17'
+  url: https://qiita.com/mura_beng/items/8c5c9657cc50b7279347
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 14945
+- id: SRC-A-ds-15
+  title: 元ミュージシャンが転職しODC分析を活用してみた件
+  publisher: jpg
+  edition: '2022-12-13'
+  url: https://qiita.com/jpg/items/ac65dd86135aaae86cc0
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 5104
+- id: SRC-A-ds-16
+  title: AI駆動開発の品質管理 ― 確かめる工程にも品質をつくり込む
+  publisher: masa-see
+  edition: '2026-12-07'
+  url: https://qiita.com/masa-see/items/c712f806097f7e8939cb
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 14750
+- id: SRC-A-ds-17
+  title: 『言葉ダイエット』から学ぶ、伝わる文章の書き方　－読み手を意識した文章術－
+  publisher: ランサーズ
+  edition: '2025-07-31'
+  url: https://zenn.dev/lancers/articles/d7d062328155d0
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 4340
+- id: SRC-A-ds-18
+  title: 「テクニカルライティング」で、伝わる文章を書くコツ
+  publisher: トラストバンク
+  edition: '2024-12-09'
+  url: https://tech.trustbank.co.jp/entry/20241210/technical-writing
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: はてブ経由（tech.trustbank.co.jp）
+  chars: 3199
+- id: SRC-A-ds-19
+  title: テクニカルライティング【短い文章】
+  publisher: MRIkaito
+  edition: '2025-07-19'
+  url: https://qiita.com/MRIkaito/items/fa287df960539646383e
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 1151
+- id: SRC-A-ds-20
+  title: ヒューリスティック評価でUIをレビューできるようになる
+  publisher: yagita-29
+  edition: '2026-12-02'
+  url: https://qiita.com/yagita-29/items/63c350eff2b981ff36d9
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 8353
+- id: SRC-A-ds-21
+  title: AIによるヒューリスティック評価の精度検証：Webサイト画像1枚からどこまで分析できるのか
+  publisher: Insight Edge
+  edition: '2025-12-18'
+  url: https://techblog.insightedge.jp/entry/ai-heuristic-evaluation
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: はてブ経由（techblog.insightedge.jp）
+  chars: 3017
+- id: SRC-A-ds-22
+  title: ヒューリスティック評価をゲームQAでやってみた
+  publisher: mountainQ
+  edition: '2024-12-05'
+  url: https://qiita.com/mountainQ/items/aa06705069a5efb64ec0
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 4822
+- id: SRC-A-ds-23
+  title: デジタル庁デザインシステムは導入先のローカル仕様を定義してから使う
+  publisher: suwash
+  edition: '2026-11-28'
+  url: https://zenn.dev/suwash/articles/digital-agency-go-jp-2026-p9_20261127
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 11160
+- id: SRC-A-ds-24
+  title: デジタル庁デザインシステムを使って実装した感想
+  publisher: dotD
+  edition: '2024-03-26'
+  url: https://zenn.dev/dotdtech_blog/articles/digitalgojp-designsystem-review
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 1980
+- id: SRC-A-ds-25
+  title: デザインは見た目ではなく意思決定だった ─ フロントエンドエンジニアがデザインシステム導入で学び直したこと
+  publisher: ファインディ
+  edition: '2026-10-30'
+  url: https://tech.findy.co.jp/entry/2026/10/30/070000
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 4631
+- id: SRC-A-ds-26
+  title: QAエンジニアが挑むユーザビリティテスト：気づきと学びの記録
+  publisher: Ubie
+  edition: '2024-12-23'
+  url: https://zenn.dev/ubie_dev/articles/d5222c1459536a
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 4041
+- id: SRC-A-ds-27
+  title: ユーザビリティテストの勉強会で思考発話法をやった話
+  publisher: SODA
+  edition: '2024-05-27'
+  url: https://zenn.dev/team_soda/articles/d70f75eb85c2a7
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 1614
+- id: SRC-A-ds-28
+  title: Claude Codeで半年分のレビュー指摘を分類してみた
+  publisher: ポート
+  edition: '2026-10-28'
+  url: https://zenn.dev/port_inc/articles/a4bc3b39f44459
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 4443
+- id: SRC-A-ds-29
+  title: 幅広い範囲に適応可能なレビュー記録表の指摘分類について検討
+  publisher: _Nanagin
+  edition: '2016-09-14'
+  url: https://qiita.com/_Nanagin/items/df0896f50deda47874ee
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 1085
+- id: SRC-A-ds-30
+  title: コードレビュー指摘300件を3ヶ月分類したら効いていたのは2種類だけだった
+  publisher: kenimo49
+  edition: '2026-07-04'
+  url: https://zenn.dev/kenimo49/articles/code-review-300-comments-2-effective-categories
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 5012
+- id: SRC-A-ds-31
+  title: AI時代のコードレビューで大切にしたいこと
+  publisher: iimon
+  edition: '2026-12-15'
+  url: https://tech.iimon.co.jp/entry/2026/12/15
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 5532
+- id: SRC-A-ds-32
+  title: 'ソフトウェアテストの品質を測るためのメトリクス '
+  publisher: momotar47279337
+  edition: '2021-12-01'
+  url: https://qiita.com/momotar47279337/items/e608f80d0faf862c64e1
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 3555
+- id: SRC-A-ds-33
+  title: 基本設計について
+  publisher: hukuryo
+  edition: '2023-01-14'
+  url: https://qiita.com/hukuryo/items/97797a91d7e2ee0bcabc
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 3423
+- id: SRC-A-ds-34
+  title: 【実践5】画面・帳票と、27点の設計書 — 実装から起こして顧客の様式に束ねる
+  publisher: SeckeyJP
+  edition: '2026-10-22'
+  url: https://qiita.com/SeckeyJP/items/4d016d2dc52c4074189c
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 6574
+- id: SRC-A-ds-35
+  title: Markdownで「お客さんに出せる仕様書」を作る ― VS Code + MPE + MkDocs + AI活用の工夫
+  publisher: mosyawo
+  edition: '2026-10-08'
+  url: https://qiita.com/mosyawo/items/f68ac5956a901160747f
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 4568
+- id: SRC-A-ds-36
+  title: 【Claude Code】Excel方眼紙の詳細設計書とどう向き合うか
+  publisher: Accenture Japan（有志）
+  edition: '2026-03-05'
+  url: https://zenn.dev/acntechjp/articles/35b8608e72dd4f
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 8251
+- id: SRC-A-ds-37
+  title: 僕はこうやって画面設計書を作ってる（Webシステムにおける簡潔な画面設計書の例）
+  publisher: usugita_san
+  edition: '2015-06-23'
+  url: https://qiita.com/usugita_san/items/80da897afb4c7edab8a5
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 1525
+- id: SRC-A-ds-38
+  title: 我々はいつまでExcel方眼紙のメンテで疲弊し続けるのか
+  publisher: mrin
+  edition: '2021-02-27'
+  url: https://qiita.com/mrin/items/a6a49eb5d871d8581cc6
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 9423
+- id: SRC-A-ds-39
+  title: システム開発に必要な資材について
+  publisher: emarfkrow
+  edition: '2026-08-08'
+  url: https://qiita.com/emarfkrow/items/4dd28e3a34ae7efc9b39
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 6046
+- id: SRC-A-ds-40
+  title: 詳細設計書って何をどう書くの？
+  publisher: pickles1413
+  edition: '2020-01-05'
+  url: https://qiita.com/pickles1413/items/38d650fc29bb6a6c070d
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 4357
+- id: SRC-A-ds-41
+  title: パワポ資料で「つい、やってしまう失敗」から学ぶ！ガチ改善テクニック14選
+  publisher: TomoyukiArasuna
+  edition: '2023-06-15'
+  url: http://tomoyukiarasuna.com/tsuitsui14/
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（個人サイト tomoyukiarasuna.com）
+  chars: 13679
+- id: SRC-A-ds-42
+  title: 「技術力」を「価値」に変えるエンジニアのプレゼン方法
+  publisher: SpaceCatDev
+  edition: '2025-11-29'
+  url: https://qiita.com/SpaceCatDev/items/c903a6e01edb0f66bbd3
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 3049
+- id: SRC-A-ds-43
+  title: ADR を1年間書いてみた感想
+  publisher: 一休
+  edition: '2023-12-13'
+  url: https://user-first.ikyu.co.jp/entry/2023/12/13/115112
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: はてブ経由（user-first.ikyu.co.jp）
+  chars: 5925
+- id: SRC-A-ds-44
+  title: ADRをregoでlintする
+  publisher: babarot
+  edition: '2026-11-03'
+  url: https://zenn.dev/babarot/articles/regomark-adr-checker
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 12447
+- id: SRC-A-ds-45
+  title: AIが書く「読みづらいADR」に発狂しかけたので、ADRのガイドラインを作った
+  publisher: TOKIUM
+  edition: '2026-11-02'
+  url: https://zenn.dev/tokium_dev/articles/adr-authoring-guideline
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 8868
+- id: SRC-A-ds-46
+  title: アーキテクチャ図、コードで書こう - C4モデル入門
+  publisher: ユニークビジョン
+  edition: '2025-12-24'
+  url: https://zenn.dev/uniquevision/articles/625e00137b75af
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 7320
+- id: SRC-A-ds-47
+  title: 「アーキテクチャ図はもう要らない」は本当か？ ── LLM時代のC4モデル再考
+  publisher: ユニークビジョン
+  edition: '2026-03-06'
+  url: https://zenn.dev/uniquevision/articles/1ddf3a6ecb0ad7
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 7062
+- id: SRC-A-ts-01
+  title: AI時代のUATにリスクベースドテストを適用する
+  publisher: PIVOT（ケイスケ）
+  edition: '2026-11-12'
+  url: https://zenn.dev/pivotmedia/articles/risk-based-testing-for-uat
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 5728
+- id: SRC-A-ts-02
+  title: リスクベースドテストのアプローチを使って重篤なバグを早期に検出しホットフィックスを防いだ話
+  publisher: カカクコム（食べログ）
+  edition: '2025-05-26'
+  url: https://tech-blog.tabelog.com/entry/risk-based-testing
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 4537
+- id: SRC-A-ts-03
+  title: 開発組織に導入した「リスクベースドテスト」の活動まとめと今後の課題
+  publisher: koki.maeda
+  edition: '2024-03-13'
+  url: https://zenn.dev/zef_etc/articles/257bb9e54de6d4
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 3682
+- id: SRC-A-ts-06
+  title: バグ密度を通してバグとの向き合い方を変えた話
+  publisher: mon（HRBrain の QA）
+  edition: 未確認
+  url: https://qiita.com/aya_mon/items/826b96e40ae23e38cbc0
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 2515
+- id: SRC-A-ts-07
+  title: Claude CodeとGitHub ActionsでFlakyテストをほぼゼロにした
+  publisher: Zenn 運営チーム
+  edition: '2026-02-13'
+  url: https://zenn.dev/team_zenn/articles/fix-flaky-tests-with-claude-code
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 9029
+- id: SRC-A-ts-08
+  title: さよなら Flaky Test！Devinと共に実現する、CI安定化への道
+  publisher: タイミー
+  edition: '2025-07-16'
+  url: https://tech.timee.co.jp/entry/2025/07/16/100000
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 7576
+- id: SRC-A-ts-09
+  title: AIを活用したFlaky Testの原因分析と効率化：大規模サービスを支えるテスト安定化への取り組み
+  publisher: カカクコム（食べログ）
+  edition: '2025-10-30'
+  url: https://tech-blog.tabelog.com/entry/expand-thinking-with-ai-through-flaky-tests
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 11540
+- id: SRC-A-ts-10
+  title: Android / iOSアプリのE2Eテスト全部で250シナリオを自動化しました！ 第2回 不安定なテストと向き合う
+  publisher: ココナラ
+  edition: '2022-12-02'
+  url: https://zenn.dev/coconala/articles/a3a5e33cd1d982
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 4818
+- id: SRC-A-ts-11
+  title: 境界値分析は本当に効くのか。28個のバグを仕込んで数えてみた
+  publisher: 須田貴之
+  edition: '2026-12-23'
+  url: https://zenn.dev/suda_worklab/articles/7384243e5623f7
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 5508
+- id: SRC-A-ts-12
+  title: テスト計画書がコピペになる本当の理由
+  publisher: ビットキー（93ch）
+  edition: '2026-07-17'
+  url: https://zenn.dev/bitkey_dev/articles/test-plan-vs-strategy
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 9188
+- id: SRC-A-ts-13
+  title: メルカリ ハロ リリースのQA戦略
+  publisher: メルカリ
+  edition: '2024-06-06'
+  url: https://engineering.mercari.com/blog/entry/20240603-mercarihallo-releaseqastrategy/
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 7379
+- id: SRC-A-ts-14
+  title: テスト自動化ツールを“リリース判定”に組み込んだら、チームのリリース文化が変わった話
+  publisher: Hacobu
+  edition: '2025-12-15'
+  url: https://zenn.dev/hacobu/articles/3790638f52a658
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 4780
+- id: SRC-A-ts-15
+  title: 50分のふりかえり（スプリント・レトロスペクティブ）の議論時間を 2 倍に改善した話
+  publisher: ログラス
+  edition: '2022-12-17'
+  url: https://zenn.dev/loglass/articles/e003bcf5338136
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 9972
+- id: SRC-A-ts-16
+  title: スプリントレトロスペクティブ導入で見えた、継続的改善文化の醸成
+  publisher: AI Shift
+  edition: '2024-09-20'
+  url: https://zenn.dev/aishift/articles/c985a74cd0c910
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 6367
+- id: SRC-A-ts-17
+  title: スクラムを導入してチーム状態を可視化し持続可能なチームを目指す
+  publisher: ZOZO
+  edition: '2023-04-05'
+  url: https://techblog.zozo.com/entry/measure-sre-scrum
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 5199
+- id: SRC-A-ts-18
+  title: コード行数を測ることは無意味か？AI時代に振り返る「開発指標の向き合い方」【九州大学・亀井教授】
+  publisher: レバテック（話し手は亀井靖高教授）
+  edition: '2026-07-27'
+  url: https://levtech.jp/media/detail_898/
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: はてブ経由（レバテックLAB のインタビュー）
+  chars: 6856
+- id: SRC-A-ts-19
+  title: 品質保証者の憂鬱「そこのあなた、無闇にメトリクスを増やしていませんか？」
+  publisher: 豆蔵
+  edition: '2023-08-03'
+  url: https://developer.mamezou-tech.com/blogs/2023/08/03/melancholy-of-qaer-07/
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 6874
+- id: SRC-A-ts-20
+  title: 品質定量化と信頼度成長モデル｜デキるPMのソフトウェア信頼性評価と品質保証の進め方
+  publisher: 豆蔵
+  edition: '2025-08-26'
+  url: https://developer.mamezou-tech.com/blogs/2025/08/26/pm_quality_quantification_and_reliability_growth_model/
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 5579
+- id: SRC-A-ts-21
+  title: テスト報告書・信頼度成長曲線による潜在バグの推定
+  publisher: グータラ親父
+  edition: '2021-07-14'
+  url: https://qa-kobe.com/software-test/softwar-reliability-growth-model
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（個人サイト「ソフト品質よもやま話」）
+  chars: 4294
+- id: SRC-A-ts-22
+  title: 15分かかっていたCIを数分に — 内訳を測り、ランナーは同じコミットで並べて比べ、テストを3シャードに分けた
+  publisher: Rehab for JAPAN
+  edition: '2026-11-25'
+  url: https://zenn.dev/rehabforjapan/articles/ci-runner-compare-test-shards-202611
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 6992
+- id: SRC-A-ts-23
+  title: 8,706回のINSERTがCIを殺していた — Rails CI 55%短縮の全手順
+  publisher: GMOペパボ
+  edition: '2026-03-24'
+  url: https://zenn.dev/pepabo/articles/ci-speedup-rails-infra-and-app
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 6407
+- id: SRC-A-ts-24
+  title: 頑張りすぎず、PlaywrightのCI実行時間を短縮した話
+  publisher: カミナシ
+  edition: '2025-06-24'
+  url: https://kaminashi-developer.hatenablog.jp/entry/2025/06/24/playwright-ci-quick-wins
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 6867
+- id: SRC-A-ts-25
+  title: ユニットテストってもう言わない！ CI/CD時代のテスト分類に最適なテストサイズという考え方
+  publisher: koduki
+  edition: '2024-06-05'
+  url: https://zenn.dev/koduki/articles/e0f8824adbe0e9
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 6683
+- id: SRC-A-ts-26
+  title: バグの優先度判断基準/フローの適正化をスコアリングで行った話
+  publisher: atama plus
+  edition: '2025-12-24'
+  url: https://zenn.dev/atamaplus/articles/92a01f4a878204
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 4421
+- id: SRC-A-ts-27
+  title: ポストモーテムで大切にしているたった一つのこと
+  publisher: atama plus
+  edition: '2024-12-09'
+  url: https://zenn.dev/atamaplus/articles/7bf92415bf6691
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 3527
+- id: SRC-A-ts-28
+  title: QAがポストモーテムに挑戦して開発チームへ展開してみた話
+  publisher: エス・エム・エス
+  edition: '2025-09-19'
+  url: https://tech.bm-sms.co.jp/entry/2025/09/19/110000
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 4769
+- id: SRC-A-ts-29
+  title: テストはどこまで書けば十分か？分岐カバレッジ × ミューテーションテストで定義した「条件付き100%」という完了基準
+  publisher: カカクコム（食べログ）
+  edition: '2026-12-15'
+  url: https://tech-blog.tabelog.com/entry/advent-calendar-20261215
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 15018
+- id: SRC-A-ts-30
+  title: テストカバレッジ100%を実践した結果、100%を目指さない方がいいと理解した
+  publisher: Hideki Ikemoto
+  edition: '2021-06-13'
+  url: https://zenn.dev/ikemo/articles/test-coverage-100-percent
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 3998
+- id: SRC-A-ts-31
+  title: QA不要論に、エビデンス文化のほうから返事をする
+  publisher: yuden（Skillnote）
+  edition: '2026-05-21'
+  url: https://zenn.dev/yuden/articles/qa-not-needed-reply
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 4119
+- id: SRC-A-ts-32
+  title: AIにE2Eテストのエビデンス収集を任せて5回やり直した話
+  publisher: あたに
+  edition: '2026-02-18'
+  url: https://zenn.dev/atani/articles/claude-code-e2e-evidence-difficulty
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 3132
+- id: SRC-A-ts-33
+  title: なぜなぜ分析で課題改善
+  publisher: アスエネ
+  edition: '2025-03-14'
+  url: https://zenn.dev/asuene/articles/f0b9e9e40f41a2
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 2052
+- id: SRC-A-ts-34
+  title: ソフトウェア開発で「なぜなぜ分析」はアンチパターン
+  publisher: agnozingdays
+  edition: '2026-01-24'
+  url: https://agnozingdays.hatenablog.com/entry/2026/01/24/170000
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（個人ブログ「勘と経験と読経」）
+  chars: 2118
+- id: SRC-A-ts-35
+  title: 「Ask What, not Why」 失敗したときに自信を失いかけたら実行しているメンタル転落回避術
+  publisher: マネーフォワード
+  edition: '2023-08-23'
+  url: https://moneyforward-dev.jp/entry/2023/08/23/regain-confidence-with-ask-what-not-why
+  fetched: '2026-12-24'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 4204
+- id: SRC-A-op-01
+  title: 'AI 診断で出た緊急・高21件中6件は OWASP ASVS の1項目だった。せめて L1 は要件に入れたい話（2026年版） #AWS - Qiita'
+  publisher: ntaka329（GMOコネクト）
+  edition: '2026-11-12'
+  url: https://qiita.com/ntaka329/items/012ad27328ecaae1c469
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 17024
+- id: SRC-A-op-02
+  title: 個人開発でOWASP ASVS L1の全70件を評価した。「適合」と言うまでが難しかった
+  publisher: suna
+  edition: '2026-12-23'
+  url: https://zenn.dev/suna/articles/4b1a0c3009efbc
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 7324
+- id: SRC-A-op-03
+  title: AIエージェントにセキュリティ要件をどこまで任せられるか — ASVSで仕分けたら3種類しかなかった
+  publisher: クロステック・マネジメント（k_k_p）
+  edition: '2026-09-09'
+  url: https://zenn.dev/xtm_blog/articles/asvs-agent-security-decision-triage
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 6728
+- id: SRC-A-op-04
+  title: チームではじめる脅威モデリング
+  publisher: DMM.com（DMM Data Blog）
+  edition: '2026-12-09'
+  url: https://zenn.dev/dmmdata/articles/a4e16cd3abb93f
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 6752
+- id: SRC-A-op-05
+  title: 脅威モデリングを始めてみました - セキュリティリスク分析の第一歩
+  publisher: Luup
+  edition: '2025-12-06'
+  url: https://zenn.dev/luup_developers/articles/sre-niwa-20251206
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 5737
+- id: SRC-A-op-06
+  title: SaaS向け脅威モデリングの実践方法
+  publisher: 12ban
+  edition: '2025-11-01'
+  url: https://zenn.dev/12ban/articles/e91584e1e70bdd
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 5135
+- id: SRC-A-op-07
+  title: 脆弱性診断を外部委託したときの手順をまとめてみる
+  publisher: MICIN（mimusalon）
+  edition: '2024-12-13'
+  url: https://zenn.dev/micin/articles/f8b71a59d9cab5
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 3100
+- id: SRC-A-op-08
+  title: 自動脆弱性診断ツールの導入と効率化の取り組み - Cybozu Inside Out | サイボウズエンジニアのブログ
+  publisher: サイボウズ
+  edition: '2025-05-29'
+  url: https://blog.cybozu.io/entry/2025/05/30/080000
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 3823
+- id: SRC-A-op-09
+  title: マルチプロダクトのセキュリティを担保する Production Readiness Check のススメ - カミナシ エンジニアブログ
+  publisher: カミナシ
+  edition: '2025-05-16'
+  url: https://kaminashi-developer.hatenablog.jp/entry/2025/05/16/090000
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 3166
+- id: SRC-A-op-10
+  title: 大規模メンテナンスを振り返る  〜「やってよかった」準備集 - エムスリーテックブログ
+  publisher: エムスリー
+  edition: '2025-09-23'
+  url: https://www.m3tech.blog/entry/2025/09/23/150000
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 4781
+- id: SRC-A-op-11
+  title: 食べログの大規模販売管理システムを財務会計SaaSシステムに置き換えた話 - Tabelog Tech Blog
+  publisher: カカクコム（食べログ）
+  edition: '2024-07-08'
+  url: https://tech-blog.tabelog.com/entry/zuora-project-path-to-subscription-model
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 8794
+- id: SRC-A-op-12
+  title: ZOZOTOWNの基幹データベースをリプレースした話 - ZOZO TECH BLOG
+  publisher: ZOZO
+  edition: '2023-03-29'
+  url: https://techblog.zozo.com/entry/replace-zozo-databases
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 18041
+- id: SRC-A-op-13
+  title: もう二度とやりたくない。でも、絶対にやったほうがいい｜基幹システムを切り替えて2週間、開発速度は約38倍になった
+  publisher: かわぐちこうへい（chankawa919）
+  edition: '2026-09-28'
+  url: https://note.com/chankawa919/n/n4f6ed975202d
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: note
+  chars: 14077
+- id: SRC-A-op-14
+  title: DB移行の最終工程：切り戻し（Rollback）設計の「3つのシナリオ」
+  publisher: henry
+  edition: '2026-01-23'
+  url: https://zenn.dev/henry/articles/69d3df44a62171
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 1347
+- id: SRC-A-op-15
+  title: '不具合ゼロのシステムは存在しない──「残っていても出す」を決めるリリース判定基準とGo/No-Go判定表 #テスト - Qiita'
+  publisher: TH_stickey
+  edition: '2026-12-16'
+  url: https://qiita.com/TH_stickey/items/9aab980ae2b0388a3d03
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 9266
+- id: SRC-A-op-16
+  title: '現新比較の「流していない入力」を SMT ソルバーで調べる ― COBOL→Java リライトの検証 #spring - Qiita'
+  publisher: k7-goto
+  edition: '2026-12-03'
+  url: https://qiita.com/k7-goto/items/588295996f96381b31b6
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 12913
+- id: SRC-A-op-17
+  title: 【COBOL現新移行検証①】マニュアルに書いていない非互換とどう向き合うか
+  publisher: NTTデータ（sajiking）
+  edition: '2026-02-20'
+  url: https://zenn.dev/nttdata_tech/articles/f0610fa39d5bb8
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 1908
+- id: SRC-A-op-18
+  title: 『毎月保守費を払ってるのに、なぜ別見積もりなの？』レセコン・ネットワーク保守契約で確認したい5つの線引き
+  publisher: Shintaro Tamura（shintar0_pm）
+  edition: '2026-12-18'
+  url: https://note.com/shintar0_pm/n/nc4750fdd2525
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: note
+  chars: 3773
+- id: SRC-A-op-19
+  title: 故障がなくても保守費は見直せる。必要な対応範囲を確認する
+  publisher: 進撃の事業再生屋
+  edition: '2026-11-18'
+  url: https://note.com/shingeki_saisei/n/n257cbfa3e3f0
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: note
+  chars: 3449
+- id: SRC-A-op-20
+  title: WEARにおけるSLOを用いた信頼性改善の取り組み - ZOZO TECH BLOG
+  publisher: ZOZO
+  edition: '2022-09-26'
+  url: https://techblog.zozo.com/entry/wear-slo-operation
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 8152
+- id: SRC-A-op-21
+  title: SLOの導入は早ければ早いほどよい 〜FAANSの事例とその効果〜 - ZOZO TECH BLOG
+  publisher: ZOZO
+  edition: '2024-11-20'
+  url: https://techblog.zozo.com/entry/slo-practice-in-faans
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 22524
+- id: SRC-A-op-22
+  title: たった2ヶ月半でSLOを導入して事業判断に影響を与えた話 - Adwaysエンジニアブログ
+  publisher: アドウェイズ
+  edition: '2022-01-14'
+  url: https://blog.engineer.adways.net/entry/2022/01/14/160000
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 3444
+- id: SRC-A-op-23
+  title: エラーバジェット枯渇時のプロダクションフリーズ運用マニュアル
+  publisher: LAPRAS（yktakaha4）
+  edition: '2022-02-28'
+  url: https://zenn.dev/lapras_inc/articles/production_freeze_manual
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 6895
+- id: SRC-A-op-24
+  title: サービスレベル設計として捉える非機能の考え方 | フューチャー技術ブログ
+  publisher: フューチャー
+  edition: '2026-11-01'
+  url: https://future-architect.github.io/articles/20261102a/
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 9417
+- id: SRC-A-op-25
+  title: SREチームでポストモーテムを1年半運用してみた - KAYAC Engineers' Blog
+  publisher: カヤック
+  edition: '2022-03-22'
+  url: https://techblog.kayac.com/sre-postmortem
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 3321
+- id: SRC-A-op-26
+  title: ポストモーテムを5工程に分解して仕組み化してみた
+  publisher: カンリー
+  edition: '2026-09-11'
+  url: https://zenn.dev/canly/articles/2db7ff0e9ab268
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 3931
+- id: SRC-A-op-27
+  title: SREチームでポストモーテムを始めてみた
+  publisher: GMOメディア
+  edition: '2025-10-06'
+  url: https://zenn.dev/gmomedia/articles/first-postmortem
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 4593
+- id: SRC-A-op-28
+  title: メルペイにおける6年間のインシデント対応・管理で直面した課題と改善 | メルカリエンジニアリング
+  publisher: メルカリ
+  edition: '2025-06-19'
+  url: https://engineering.mercari.com/blog/entry/20250617-56adf5904e/
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 8755
+- id: SRC-A-op-29
+  title: インシデント対応の属人化に、障害対応訓練で立ち向かっている - tebiki Tech Blog
+  publisher: tebiki
+  edition: '2026-08-07'
+  url: https://techblog.tebiki.co.jp/2026/08/07/163000
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 5308
+- id: SRC-A-op-30
+  title: アップデートは計画的に | Jenkins運用未経験の二人チームがJenkinsを任せられるようになるまで - MonotaRO Tech Blog
+  publisher: MonotaRO
+  edition: '2023-11-07'
+  url: https://tech-blog.monotaro.com/entry/2023/11/07/090000
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 3918
+- id: SRC-A-op-31
+  title: 開発と保守・運用の分業は個別ミッションの遂行手段にコンフリクトを生じさせやすい - mtx2s’s blog
+  publisher: mtx2s
+  edition: '2023-11-27'
+  url: https://mtx2s.hatenablog.com/entry/2023/11/27/211814
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（はてなブログ）
+  chars: 5086
+- id: SRC-A-op-32
+  title: GCPの権限追加に関するトイル削減事例について、課題解決の一連の流れを紹介 - Speee DEVELOPER BLOG
+  publisher: Speee
+  edition: '2025-12-05'
+  url: https://tech.speee.jp/entry/identifying-sre-toil
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 5075
+- id: SRC-A-op-33
+  title: アジャイル開発×SRE視点で考える_トイル管理
+  publisher: NTTデータ
+  edition: '2025-12-19'
+  url: https://zenn.dev/nttdata_tech/articles/7f55f158e632e0
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 2348
+- id: SRC-A-op-34
+  title: AI経由でも依頼可能なデータパッチ適用基盤をGitHub Actionsで作ってトイル削減
+  publisher: Hubble
+  edition: '2026-10-01'
+  url: https://zenn.dev/hubble/articles/462cfe34028fe3
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 5990
+- id: SRC-A-op-35
+  title: 事業と組織の急成長を後押しするコーポレートエンジニアが実践している「ITIL4×Jira」による継続的改善 - Nealle Developer's Blog
+  publisher: ニーリー
+  edition: '2025-12-04'
+  url: https://nealle-dev.hatenablog.com/entry/2025/12/05/084610
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 6172
 methods:
 - id: MT-PM-01
   domain: PM
@@ -534,6 +2419,19 @@ methods:
       from: 出典
       ref: SRC-J25
       nature: 回帰式（使う上の注意事項の 3.4 は未読）
+    articles:
+    - ref: SRC-A-pm-01
+      says: クリティカルパスは常に把握しておく。1人日の遅れでも早めに手を打つ
+      kind: practice
+    - ref: SRC-A-pm-02
+      says: 「絶対待つ日数」（審査など）を洗い、審査・承認・確認の作業を先に出す。内部バッファを持つ
+      numbers:
+      - value: 1〜2日（場合により3日）
+        context: 内部バッファ。個人の炎上案件1件
+      kind: practice
+    - ref: SRC-A-pm-03
+      says: ガントチャートは依存関係が見えず、〆切から逆算した計画になりやすい。対策はクリティカルパス
+      kind: failure
   applied_to:
   - kind: agent
     ref: pm-planner
@@ -545,6 +2443,9 @@ methods:
   backlog:
   - 252
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: W5
+    why: 前後の破れ・輪・並びを見る。最長の経路・全余裕・基準日程・発注者側の作業は見ない
 - id: MT-PM-02
   domain: PM
   name: 見積の 4 特性（網羅・文書化・正確・信頼できる）と感度
@@ -559,13 +2460,14 @@ methods:
     body: 読んだ
   requires:
   - id: a
-    text: 前提と除外の明示、方法と出典をたどれる、実績との差を説明、感度分析と不確かさの幅で信頼の度合いを出す
-    verified_by: []
-    partial:
-    - ref: K4
+    text: 前提（規模の数と、その増減の扱い）を明示する
+    verified_by:
+    - kind: check
+      ref: K4
       sample: tests/tools/test_estimate.py::test_K4_前提の画面数と画面一覧の件数の食い違い_フェーズゲートではエラー
-      covers: 前提の規模（画面数など）と増減の扱いの明示
-      missing: 除外の明示・方法と出典・実績との差・感度と幅
+  - id: b
+    text: 除外の明示・方法と出典をたどれること・実績との差の説明・感度分析と不確かさの幅で信頼の度合いを出す
+    verified_by: []
   practice:
     text: 一式の工数を機能・作業の単位の内訳に分けさせ、前提と選択肢を確かめる。20 人日＝1 人月が標準。規模の目安 JUAS 工数（人月）＝112.97＋0.81×画面数＋0.42×帳票数、工期＝2.5×工数の立方根（**転載**。当てはまる規模は未確認）。失敗「工程別の内訳で詳細に見える見積を通す」（DS-120 p.109-112、工程レビュー ② 行 23）
     source:
@@ -581,6 +2483,27 @@ methods:
       from: 出典
       ref: SRC-J2
       nature: 標準的な換算
+    articles:
+    - ref: SRC-A-pm-04
+      says: 概算は 画面数×過去実績の1画面あたり工数。数え方を固定し、三点見積で幅を出し、約束は8割の線
+      numbers:
+      - value: 8/10/18人月で期待11、8割線12.7
+        context: 計算の説明用の例。実績ではない
+      kind: practice
+    - ref: SRC-A-pm-05
+      says: 平均と最悪の2点を見積もり、差の2乗和平方根でバッファを決める。差の大きい作業から着手する
+      numbers:
+      - value: 14.6人日を15人日
+        context: 方法の説明の例
+      kind: practice
+    - ref: SRC-A-pm-06
+      says: 見積は幅で出す。段階が進むと幅が狭まる。スケジュールバッファとフィーチャーバッファを分ける
+      numbers:
+      - value: 初期0.25〜4倍、UI設計完了で0.8〜1.25倍
+        context: 不確実性コーンの引用値
+      - value: 見積2週なら約束は3週
+        context: 説明の例
+      kind: practice
   applied_to:
   - kind: agent
     ref: estimator
@@ -618,6 +2541,24 @@ methods:
       from: 出典
       ref: SRC-J2
       nature: 計上の型
+    articles:
+    - ref: SRC-A-pm-07
+      says: EVは最初の見積で数える。単発の値より推移を警報にする。調査は別枠。個人評価に直結させない
+      numbers:
+      - value: 1タスク1日（実働6h）以下、0.5単位
+        context: 個人の運用
+      - value: 0.95から0.92、0.88
+        context: 推移で警報を出す説明の例
+      kind: practice
+    - ref: SRC-A-pm-08
+      says: 週報にSPI・CPIを載せ、閾値未満は管理層へ詳細報告。1.00付近に張り付くのも異常として調べる
+      numbers:
+      - value: 閾値0.80（残業最大20%を想定）
+        context: 1社の実例。100以上のプロジェクトを確認
+      kind: practice
+    - ref: SRC-A-pm-09
+      says: PVとEVを日ごとに記録しSPIの下降傾向を見て、原因と対策を話し合う。リスケの回数は抑える
+      kind: practice
   applied_to:
   - kind: agent
     ref: estimator
@@ -651,6 +2592,13 @@ methods:
       from: 出典
       ref: SRC-J25
       nature: 分布の中央値
+    articles:
+    - ref: SRC-A-pm-10
+      says: 提案段階で白書の工程別の工数・工期の比率を根拠に使う。要件定義を削ると後で遅れて赤字になる
+      kind: practice
+    - ref: SRC-A-pm-11
+      says: 工程ごとに別々に積む。実装に係数を掛けて他工程を出すと、AIで実装が縮むと過小になる
+      kind: failure
   applied_to:
   - kind: agent
     ref: estimator
@@ -679,6 +2627,7 @@ methods:
       sample: tests/tools/test_pj_manage.py::test_運営の記載事項の空きは警告でフェーズゲートではエラー_知らない節はエラー
       covers: 品質・変更・コミュニケーション・文書の管理の空き（見本は management が丸ごと無い場合）
       missing: 'ステークホルダー・工程・指標の管理。課題・リスクは default: true で空でも O2 が出ない'
+      why_not_bound: 見本が原本の丸ごとの欠けで、この項目を崩していない。項目を崩す見本を足せば結べる
   - id: b
     text: 工程は報告の先・内容・頻度、指標は取得の目的・手法・頻度と変動の対応まで
     verified_by: []
@@ -691,6 +2640,19 @@ methods:
       from: 出典
       ref: SRC-J2
       nature: 基本の頻度
+    articles:
+    - ref: SRC-A-pm-12
+      says: 計画書の項目は背景・目的・目標、前提、方針、スコープ、課題と対応、体制、日程、リスクと対応など
+      kind: practice
+    - ref: SRC-A-pm-13
+      says: 報告は相手別に定例を置く（客先とチームリーダー）。長い案件は月1の報告書も出す
+      numbers:
+      - value: 週1回15分の定例報告、週1以上のタスク更新
+        context: 1社の1人の運用
+      kind: practice
+    - ref: SRC-A-pm-14
+      says: 週報の「進捗率30%」だけでは順調か判断できず、遅れの原因も書かれない。指標の決めが要る
+      kind: failure
   applied_to:
   - kind: agent
     ref: pm-planner
@@ -772,6 +2734,22 @@ methods:
       from: 事例
       ref: SRC-J20
       nature: '**企業の事例**'
+    articles:
+    - ref: SRC-A-pm-15
+      says: 早期にリスク洗い出し会を開き、確率×影響度で順位を付け、特定・対策・監視を短い周期で回す
+      numbers:
+      - value: 洗い出し1〜2時間、確率と影響度は3段階、周期は1週間程度
+        context: 1社の1プロジェクト
+      kind: practice
+    - ref: SRC-A-pm-16
+      says: リスク表に発生確率・影響度・優先度・担当・対策を書き、定期的に値を更新する
+      numbers:
+      - value: 高・中・低の3段階
+        context: 表の例
+      kind: practice
+    - ref: SRC-A-pm-17
+      says: 顕在化は課題、決まった対策はタスク、不確かな事だけがリスク。全部書くと管理が増えるだけ
+      kind: failure
   applied_to:
   - kind: agent
     ref: risk-manager
@@ -804,6 +2782,19 @@ methods:
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-pm-18
+      says: 表に不具合・作業・願望が混在し載せる基準も閉じる基準も無い。「保留」に理由の違う行が同居する
+      kind: failure
+    - ref: SRC-A-pm-19
+      says: 項目は番号・記帳日・記帳者・題・内容・期限・優先度・担当・状態・対応内容・完了日
+      numbers:
+      - value: 優先度3段（高中低またはABC）
+        context: 個人の提示
+      kind: practice
+    - ref: SRC-A-pm-20
+      says: リスク・課題・ToDoを定義して全員でそろえる。課題の件数と解決の速さを監視する
+      kind: practice
   applied_to:
   - kind: agent
     ref: risk-manager
@@ -849,6 +2840,22 @@ methods:
       from: 転載
       ref: SRC-J36
       nature: '**第三者の転載**。原本・当てはまる規模は未確認。切片 112.97 人月のため小さな PJ には合わない見込み'
+    articles:
+    - ref: SRC-A-pm-21
+      says: 上流は作業が増えて分母が変わり進捗率が戻る。作業数でなく「問い」と終了条件・判断者で管理する
+      numbers:
+      - value: 80%から約57%へ
+        context: 10件中8件完了の後に4件増える説明の例
+      kind: failure
+    - ref: SRC-A-pm-22
+      says: バッファの内訳（見積誤差・要件追加・割込み）ごとに実績を記録し、超えそうなら再検討する
+      numbers:
+      - value: 2週間で要件が10%増えたら、40%見込みかを再検討
+        context: 説明の例
+      kind: practice
+    - ref: SRC-A-pm-07
+      says: 再見積に寄せてEVを数えると遅れが消える。基準は最初の見積に置く
+      kind: failure
   applied_to:
   - kind: agent
     ref: pm-planner
@@ -885,6 +2892,16 @@ methods:
       from: 出典
       ref: SRC-J2
       nature: 基本の頻度
+    articles:
+    - ref: SRC-A-pm-23
+      says: 要件を知る人・決める人が場に居ないと持ち帰りが続き決まらない。会議体が開かれず規模が膨らむ
+      numbers:
+      - value: 検討委員会が7ヶ月で5回
+        context: 1件の訴訟事例（国保組合）
+      kind: failure
+    - ref: SRC-A-pm-24
+      says: 未決事項を決める担当には、最後に決め切れる権限を持たせる
+      kind: practice
   applied_to:
   - kind: agent
     ref: pm-planner
@@ -916,6 +2933,16 @@ methods:
     text: 要件定義書・外部設計書の確定の時に洗い出す → 書面 → 確定を書面で示す → 変更提案書から変更管理へ。会議は連絡協議会。値は無い。失敗「積み残しを残して次の工程に進み、扱いが曖昧になる」
     source: []
     values: []
+    articles:
+    - ref: SRC-A-pm-25
+      says: 要件定義書に未確定事項を「決める人・期限」付きで書き、対象外には誰といつ確認したかを添える
+      kind: practice
+    - ref: SRC-A-pm-24
+      says: 決まらない要件は未決事項にし、誰が・いつまでに・どんな方針で決めるかと、間に合わない時の扱いを決める
+      kind: practice
+    - ref: SRC-A-pm-26
+      says: 見積・提案書に前提条件を書き、外れたら 再見積・延期 などの扱いを明記する
+      kind: practice
   applied_to:
   - kind: agent
     ref: scope-analyst
@@ -961,6 +2988,19 @@ methods:
     - SRC-J32
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-pm-27
+      says: 検査仕様書の作成と合格をもって検収とする旨、検収期限とみなし合格を契約に書く
+      numbers:
+      - value: 納品後2週間以内に完了しなければ承認とみなす
+        context: 契約の書き方の例
+      kind: practice
+    - ref: SRC-A-pm-28
+      says: 要件ごとに受入基準を書き承認をもらう。指摘は不具合・仕様変更・要望に分ける決定者を決める
+      kind: practice
+    - ref: SRC-A-pm-29
+      says: 各段階で受領の証拠を残す。取れない場合は一定期間の満了で承認とみなす契約にする
+      kind: practice
   applied_to:
   - kind: agent
     ref: test-planner
@@ -993,6 +3033,16 @@ methods:
     text: 要件定義（準委任で支援）→ 外部設計 → 内部設計〜結合 → テストと、工程ごとに契約の型（準委任・請負）と委託料を決め、次の工程の開始の時に再見積りする。値は無い。失敗「前工程と後工程の間に空白期間ができ、全体の工期が事実上短くなる」「能力の合うベンダを選べない」
     source: []
     values: []
+    articles:
+    - ref: SRC-A-pm-30
+      says: 工程ごとの個別契約では、稼働日の目標は当然には債務にならない。準委任は工数提供の終了で終わる
+      kind: failure
+    - ref: SRC-A-pm-31
+      says: 基本契約の下で工程ごとに個別契約・検収する。基本設計の納入を認めないまま後工程を進め紛争になった
+      kind: failure
+    - ref: SRC-A-pm-32
+      says: 顧客の稟議・予算根拠は請負が説明しやすい。準委任を当然とせず顧客の事情で選ぶ
+      kind: practice
   applied_to:
   - kind: agent
     ref: pm-planner
@@ -1064,6 +3114,13 @@ methods:
     text: 事前承諾（A 案）かベンダの裁量で中止請求あり（B 案）かを選ぶ → 再委託の開始の「○日前」に名称・住所を書いた承諾の申請 → 「○日以内」に理由つきの拒否が無ければみなし承諾 → 同等の義務の契約。日数は空欄で、値は無い。失敗の型として出典が挙げるのは多重下請・丸投げ・再委託先のセキュリティ
     source: []
     values: []
+    articles:
+    - ref: SRC-A-pm-33
+      says: 再委託は原則禁止とし、事前の書面承諾がある場合だけ認める条項にする。再委託先の選定にも注意する
+      kind: practice
+    - ref: SRC-A-pm-29
+      says: 機密性の高い情報の再委託は基本は不可、例外として承認する
+      kind: practice
   applied_to:
   - kind: agent
     ref: stakeholder-analyst
@@ -1100,6 +3157,19 @@ methods:
     source:
     - SRC-J25
     values: []
+    articles:
+    - ref: SRC-A-pm-34
+      says: SLOCは同規模でもばらつきが大きく生産性の指標には向かない。桁の規模感の把握には使える
+      kind: failure
+    - ref: SRC-A-pm-35
+      says: FPは全体の規模感と案件の比較に使い、細かい見積には向かない。非機能や技術の差は数に出にくい
+      numbers:
+      - value: ログイン画面7FP、検索画面9FP
+        context: 説明の例
+      kind: failure
+    - ref: SRC-A-pm-10
+      says: 規模あたり・ページあたりのレビュー指摘件数や不具合数を白書の値と比べ、品質の妥当性を確かめる
+      kind: practice
   applied_to:
   - kind: agent
     ref: estimator
@@ -1129,6 +3199,19 @@ methods:
     source:
     - SRC-J4
     values: []
+    articles:
+    - ref: SRC-A-pm-36
+      says: 目的・体制・業務・課題・施策の対象と対象外・業務ルール・状態遷移・データの順で成果物をそろえる
+      kind: practice
+    - ref: SRC-A-pm-25
+      says: 観点を 機械で確かめる・LLMの一次レビュー・ヒアリング出席者が判断する の3つに分けた点検表
+      kind: practice
+    - ref: SRC-A-pm-37
+      says: 受入条件の検証可能性や外部障害時の扱いなど10観点で採点。定義や閾値はAIに決めさせない
+      numbers:
+      - value: 10観点、3段階採点
+        context: 1社の1人の運用
+      kind: practice
   applied_to:
   - kind: agent
     ref: req-elicitor
@@ -1171,6 +3254,9 @@ methods:
   plan: 済。ID で引くだけ
   check_plan: 既存
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: L1
+    why: 値が一覧に無いことだけを見る。レベルの選び漏れ・重要項目の空きは出ない。候補のテストの L1 は WBS の列名か別の欄
 - id: MT-RQ-03
   domain: RQ
   name: 要求の優先順位付け（6 つの基準・MoSCoW）
@@ -1197,6 +3283,25 @@ methods:
       from: 出典
       ref: SRC-G6
       nature: 枠組みの決まり
+    articles:
+    - ref: SRC-A-pm-38
+      says: 先に方針で絞り、残りをRICEで採点。点の基準を定めないと肌感覚になり理由を説明できない
+      numbers:
+      - value: 約100件から30件、実装10件程度。基準の見直しで18件中15件の点が変化
+        context: 1組織の約2ヶ月の開発
+      kind: failure
+    - ref: SRC-A-pm-39
+      says: MoSCoWで分ける。Mustは詰め込まず、Won't（今回は見送り）を関係者で握る
+      numbers:
+      - value: Mustは1〜2個
+        context: 1人の勧め（施策の要求定義）
+      kind: practice
+    - ref: SRC-A-pm-40
+      says: ICE を重み付けして初期の並びを作り、点に出ない事情は対話で補う。下位の項目も並べて理由を示す
+      numbers:
+      - value: 影響の内訳の重み 2:6:2
+        context: 1社の例
+      kind: practice
   applied_to:
   - kind: agent
     ref: scope-analyst
@@ -1208,6 +3313,9 @@ methods:
   backlog:
   - 254
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: R2
+    why: 唯一の見本は業務要件へのつながりの欠けを崩すもので、対象外の理由の欠けを崩すテストが無い。6 基準・60% も見ない
 - id: MT-RQ-04
   domain: RQ
   name: よい要件の品質特性
@@ -1220,13 +3328,14 @@ methods:
     body: 未確認
   requires:
   - id: a
-    text: 要件ごとに品質の特性を満たす（特性の一覧は本文で未確認）
-    verified_by: []
-    partial:
-    - ref: A2
+    text: 曖昧な言葉を使わない（品質の特性のうち、曖昧でないこと）
+    verified_by:
+    - kind: check
+      ref: A2
       sample: tests/tools/test_spec_check.py::test_曖昧な言葉は警告
-      covers: 曖昧な言葉（曖昧でないという特性の一部）
-      missing: 品質の特性の一覧が本文で未確認。設計の文書は結ぶ予定（ME6 で状態は一部に留まる）なので、統括が決めれば verified_by へ移せる
+  - id: b
+    text: そのほかの品質の特性を満たす（特性の一覧は本文で未確認）
+    verified_by: []
   practice:
     text: 共同レビューの前に開発者だけで、共通ルール自体 → 成果物が共通ルールに沿うか → 他の領域の成果物との整合、の順にもれ・矛盾を確かめる（合意ガイド 概要編 3.1.3(3)）
     source:
@@ -1253,6 +3362,9 @@ methods:
   backlog:
   - 268
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: A1
+    why: spec_check の A1 が出ることを崩した原本で確かめる単体テストが無い（check_levels のテストは番号を手で作っている）
 - id: MT-RQ-05
   domain: RQ
   name: 要件の文型（EARS）
@@ -1316,6 +3428,11 @@ methods:
   - 192
   - 269
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: A1
+    why: 合意の段・段ごとの成果物と F/P・4 つの作業を見ない。見本の単体テストも無い
+  - ref: A2
+    why: 曖昧な言葉の検査で、合意の段と 4 つの作業の実施は見ない
 - id: MT-DS-01
   domain: DS
   name: C4 の図の段と図の点検表
@@ -1335,6 +3452,13 @@ methods:
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-ds-46
+      says: C4の4段で抽象度と粒度をそろえ、PlantUML/Mermaidでコードとして版管理する。上位の図を基本にし、下位の図は必要な場合に限る
+      kind: practice
+    - ref: SRC-A-ds-47
+      says: LLMに渡す文脈はタスクに合うC4の階層を選ぶ。テキストの図なら生成・修正と差分レビューができる（uniqと同じ会社）
+      kind: practice
   applied_to:
   - kind: agent
     ref: system-architect
@@ -1376,6 +3500,22 @@ methods:
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-ds-43
+      says: Nygard形式にdraftを足して1年運用。状態はdraft/proposed/accepted/rejected/deprecated/superseded。覆った決定は書き換えず新しいADRを起こし、両方の状態に相手の番号を書く
+      numbers:
+      - value: 約1年
+        context: 1社1チームの運用期間
+      kind: practice
+    - ref: SRC-A-ds-44
+      says: 節の有無と順序・Statusの値・ADR間の参照・リンク先はrego(OPA)で検査してCIを落とす。「仕様書になっていないか」はLLMで判定し注意に留める。コードとずれたのは書かなくてよい内容だった
+      numbers:
+      - value: 7リポジトリ
+        context: 書き手が読み直した数
+      kind: practice
+    - ref: SRC-A-ds-45
+      says: 雛形だけでAIに書かせると読みづらいADRが続出。移行計画・進捗・チケット番号・実装の詳細は書かず、移し先も示すガイドラインを作った
+      kind: failure
   applied_to:
   - kind: agent
     ref: system-architect
@@ -1419,6 +3559,11 @@ methods:
   backlog:
   - 257
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: I1
+    why: インフラ方針の記載事項の検査で、arc42 の節（方式の文書）を見ない
+  - ref: Z1
+    why: 全体テスト計画の記載事項の検査で、方式の文書と無関係
 - id: MT-DS-04
   domain: DS
   name: ATAM の品質特性のシナリオ・感度点・トレードオフ点
@@ -1439,6 +3584,13 @@ methods:
     - SRC-J2
     - SRC-J27
     values: []
+    articles:
+    - ref: SRC-A-ds-01
+      says: ATAMを6段階に縮めて紹介（原典は9段階と注記）。感度分析とトレードオフポイントの特定が中心。解説であり実施の報告ではない
+      numbers:
+      - value: 6段階（原典は2フェーズ9段階）
+        context: 書き手が説明用に圧縮した段数
+      kind: custom
   applied_to:
   - kind: agent
     ref: system-architect
@@ -1462,13 +3614,14 @@ methods:
     body: 読んだ
   requires:
   - id: a
-    text: 繰り返しを持たない・キーは最小・非キーは主キー全体に従属・非キーどうしに従属が無い
-    verified_by: []
-    partial:
-    - ref: D13
+    text: 繰り返しの列と、外部キーで引けるマスタの属性の写しを持たない
+    verified_by:
+    - kind: check
+      ref: D13
       sample: tests/tools/test_data_std.py::test_D13_繰り返しの列とマスタの属性の写し
-      covers: 番号だけ違う繰り返しの列と、外部キーで引けるマスタの属性の写し
-      missing: キーの最小性・部分従属（第 2 正規形）・写し以外の非キー間の従属
+  - id: b
+    text: キーは最小・非キーは主キー全体に従属・非キーどうしに従属が無い
+    verified_by: []
   practice:
     text: データ編をデータモデル → データ一覧・定義（「全てのデータ項目（コード含む）の意味定義」）→ CRUD の順に（DS-120 表 7-5 p.323）
     source:
@@ -1485,6 +3638,9 @@ methods:
   backlog:
   - 258
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: D14
+    why: 主キーの有無・外部キーの先・孤立を見る。項目の求め（最小・従属）には当たらない
 - id: MT-DS-06
   domain: DS
   name: OpenAPI 3.1 への適合
@@ -1529,6 +3685,16 @@ methods:
     text: 実務の手引きに無い
     source: []
     values: []
+    articles:
+    - ref: SRC-A-ds-02
+      says: ステータスコード・ヘッダ・ボディ(RFC 9457)の3層で決める。組み立てを共通関数1箇所に集約し「正しいレスポンスしか作れない状態」にして、逸脱はlintで止める。規約ファイルへの丸写しはしない
+      kind: practice
+    - ref: SRC-A-ds-03
+      says: APIごとにエラー形式がばらつく課題に対し、type/title/status/detail/instanceとapplication/problem+jsonへの移行を検討中（未実施）。全フィールド任意で実務はtitleとstatusが基本
+      kind: failure
+    - ref: SRC-A-ds-04
+      says: Goの実装例。共通のProblem構造体に拡張フィールドを持たせトップレベルに展開して返す（記事は一部の項目を必須とするが、規格上は任意）
+      kind: practice
   applied_to:
   - kind: agent
     ref: interface-designer
@@ -1691,6 +3857,27 @@ methods:
     source:
     - SRC-J8
     values: []
+    articles:
+    - ref: SRC-A-ds-05
+      says: 規約をlint/formatterの設定にしてCIで強制（--deny-warnings、format:check）。移行は整形だけ・自動修正だけのコミットに分け、後から理由を追えるようにする。副作用importの後の空行が消える点は見落としやすい
+      numbers:
+      - value: 約460ファイルで整形差分は1ファイル
+        context: 1社の移行（先行のBiome適用時）
+      - value: 224ファイル
+        context: import typeへの自動修正が入った数
+      kind: practice
+    - ref: SRC-A-ds-06
+      says: PRの指摘を「本来だれが見るべきか」で分け直すと、formatter/静的解析・AI・規約を渡したAI・人に分かれた。機械で見られる分は人のレビューに回さない
+      numbers:
+      - value: 18% / 35% / 36% / 11%
+        context: 1社の過去1年の指摘3,466件を formatter・静的解析 / AI / 規約を渡したAI / 人 に分けた割合
+      kind: value
+    - ref: SRC-A-ds-07
+      says: 指摘をルール化する採否の軸は「linter/CIで機械的に担保できるなら不採用」「固定すると害が出るか」「既存の書き方で十分か」。ルールはドキュメントに置き、AIは差分の合図の文字列に当たる項目だけ読む
+      numbers:
+      - value: 1,105件 → 40ルール（採用36・不採用2・保留2）
+        context: 1社の半年分のGoのPRコメント
+      kind: practice
   applied_to:
   - kind: agent
     ref: implementer
@@ -1732,6 +3919,26 @@ methods:
     - SRC-J27
     - SRC-J8
     values: []
+    articles:
+    - ref: SRC-A-ds-30
+      says: 指摘を6分類して後で効いた指摘を数えると、不具合と仕様の指摘が効いていた。書式の指摘はformatterへ、構造の指摘はPR前の設計レビューへ移す
+      numbers:
+      - value: 300件中 Style96・Naming58・Refactor47・Bug42・Architecture31・Spec26（62 PR）
+        context: 1人の1プロジェクト3か月、本人の採点
+      - value: レビュー時間42%短縮
+        context: 同上
+      kind: value
+    - ref: SRC-A-ds-07
+      says: 指摘をルール化してAIレビューに載せても1PRあたりの指摘は減らず、指摘なしの承認が増えた。差分が大きいほど指摘が増えるのでPRを小さくする
+      numbers:
+      - value: 1.32→1.32件/PR、指摘なし承認64.5%→71.2%
+        context: 1社の導入前後
+      - value: 1〜2ファイル0.44件/PR、21〜50ファイル3.04件/PR
+        context: 同社の1,743 PR
+      kind: value
+    - ref: SRC-A-ds-31
+      says: AIのコードは整っていて違和感が出にくい。渡していない社内仕様は差分だけでは気づけないので定義元を開いて確かめる。実装と同じAIのテストは実装をなぞるので仕様から作る
+      kind: failure
   applied_to:
   - kind: agent
     ref: review-spec
@@ -1854,18 +4061,29 @@ methods:
     body: 読んだ
   requires:
   - id: a
-    text: リスクレジスター・テストレベル・タイプ・技法・開始と終了の基準・独立性・メトリクス・データ・環境・体制・日程
-    verified_by: []
-    partial:
-    - ref: Z1
+    text: 段ごとの開始と終了の基準を書く
+    verified_by:
+    - kind: check
+      ref: Z1
       sample: tests/tools/test_plan_docs.py::test_記載事項の空きは警告_要件の承認ではエラー
-      covers: 開始と終了の基準（見本は出る条件の空き）。点検表は段・データ・環境・担当・日程も持つ
-      missing: リスクレジスター・タイプ・技法・独立性・メトリクス。レベル・データ・環境・日程の空きで Z1 を assert する見本
+  - id: b
+    text: リスクレジスター・テストレベル・タイプ・技法・独立性・メトリクス・データ・環境・体制・日程を書く
+    verified_by: []
   practice:
     text: 全体テスト計画で想定リスクと重視する要件から方針を決め、工程別に下ろす。データを誰が作るか・連携テストの環境と時期を決める。改修は利用者・運用者・ヘルプデスクに聞く。失敗「期間と資源の不足」（DS-120 p.336-342）
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-ts-12
+      says: 「テスト計画書がコピペになる」のは戦略（方針・リスク分析・終了条件）と計画（今回の段取り）の混在。戦略を分けて使い回し、計画は毎回書く。
+      numbers:
+      - value: 30ページ→5ページ
+        context: 戦略を分けた後の計画の分量。記事の書き手の例示で、実測の範囲は未確認
+      kind: failure
+    - ref: SRC-A-ts-13
+      says: 29119-3 を参考に計画書を作成。テスト環境は「いつからどの環境を使うか」を明記し、テストの完了条件を定義した。
+      kind: practice
   applied_to:
   - kind: agent
     ref: test-planner
@@ -1908,15 +4126,16 @@ methods:
       ref: Z1
       sample: tests/tools/test_plan_docs.py::test_記載事項の空きは警告_要件の承認ではエラー
   - id: b
-    text: 終了はカバレッジ・未解決の欠陥・欠陥の密度などで。
-    verified_by: []
-    partial:
-    - ref: Z4
+    text: 結合・総合の段の終了を、欠陥の割合と密度の上限で決める
+    verified_by:
+    - kind: check
+      ref: Z4
       sample: tests/tools/test_plan_docs.py::test_障害の割合は結合と総合の段ごとに百分率の上限を置く
-      covers: 結合・総合の障害の割合と密度の上限（合格率も Z4 が見る）
-      missing: カバレッジの基準・出る条件が数かどうか・単体と受入の段
   - id: c
     text: 満たさずに終えるときはリスクを受け入れた記録
+    verified_by: []
+  - id: d
+    text: 終了の基準にカバレッジを入れ、単体と受入の段も数で決める
     verified_by: []
   practice:
     text: 完了基準を先に決め関係者と合意。移行判定は「計画した全てのテストケースを消化し…障害…が除去」（残るなら対処方針）。数の閾値は無い。失敗「判定の直前に重要度を『軽』にする交渉」→ 否認条件を先に並べる（DS-120 p.370-371、再構築ガイド 3.6）
@@ -1961,21 +4180,31 @@ methods:
     body: 読んだ
   requires:
   - id: a
-    text: 区分ごとに 1、境界ごとに 2 値、決定表は規則ごと、状態遷移は有効と無効。
-    verified_by: []
-    partial:
-    - ref: U1
+    text: 決定表は規則ごとに 1 つ
+    verified_by:
+    - kind: check
+      ref: U1
       sample: tests/tools/test_spec_check.py::test_単体テスト仕様の網羅
-      covers: 決定表は規則ごと（見本は規則 R2 の欠け）
-      missing: 区分ごと 1（数えない）・境界ごと 2 値（min と max があっても要る数は 2）・状態遷移は数えるが崩した見本が無い
   - id: b
     text: カバレッジの率で十分さを測る
+    verified_by: []
+  - id: c
+    text: 区分ごとに 1、境界ごとに 2 値、状態遷移は有効と無効
     verified_by: []
   practice:
     text: 結合テストは正常・異常・特殊（例外・縮退）まで設計し、全組合せでなく見落としを防ぐケースにする。「多くのバグは…エラー・異常系の周辺に偏在」。総合は月次・年次・稀なデータを含む。技法ごとの数の目安は無い（DS-120 p.353・356）
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-ts-11
+      says: 境界値は「>= を == にした」誤りを2値で見逃し3値で拾う。代表値だけでは多く見逃す。自作コードの実験で、AI支援の執筆と宣伝の付記あり。
+      numbers:
+      - value: 代表値16/28・2値28/28・3値28/28
+        context: 仕込んだ比較の誤り28個の検出数（1人の自作実験）
+      - value: 代表値4/7・2値6/7・3値7/7
+        context: 条件が1つの場合の検出数（同じ実験）
+      kind: value
   applied_to:
   - kind: agent
     ref: function-designer
@@ -2012,6 +4241,27 @@ methods:
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-ts-01
+      says: 影響度×発生確率。影響度は機能単位だと全部回るので受け入れ基準単位に付け直す。点数でなく表で回す件数を決め、回さなかった基準を実行記録に残す。
+      numbers:
+      - value: 候補980件中809件（83%）で不具合13件中11件を拾う
+        context: 1社の過去5リリースに当て直した結果
+      - value: 277件
+        context: 導入前の1リリースのUAT実行対象（1社）
+      kind: practice
+    - ref: SRC-A-ts-02
+      says: 過去不具合の有無×不具合がありそうかでレベル1〜4に分け高い順に実施。着手しやすい順にすると終盤にリスク高が残る。トリアージ会で確認。
+      numbers:
+      - value: 前半0〜50件で5件、347〜431件で2件の不具合
+        context: 今回の案件の検出位置。類似案件では410〜470件目で7件（1社）
+      kind: failure
+    - ref: SRC-A-ts-03
+      says: 工程にリスク分析を足し発生可能性×影響で判定。可能性はスキル・Hotspot・難易度・境界の該当数、影響は利用頻度・代替策・復旧難易度。属人性と負担が課題。
+      numbers:
+      - value: 可能性は該当3以上=高・2=中・1以下=低／Hotspot=過去2年のコミット数上位20%
+        context: 1社の1チームの定義
+      kind: practice
   applied_to:
   - kind: agent
     ref: test-planner
@@ -2051,6 +4301,19 @@ methods:
       from: 出典
       ref: SRC-J26
       nature: 業界の中央値
+    articles:
+    - ref: SRC-A-ds-13
+      says: リリース判定基準を必須と推奨に分け、達成・未達成・条件付き達成とエビデンスを記録。指標を並べるだけでは良し悪しが分からず品質スコアS〜Dにまとめた。
+      numbers:
+      - value: '必須: リスクスコア6〜9の低減率100%、Highest・Highの不具合クローズ率100%'
+        context: 1社の1プロダクトの基準
+      kind: practice
+    - ref: SRC-A-ts-13
+      says: テスト完了報告書（29119-3の項目、JIRA連携で自動更新）をリリース判定会議で使う。承認条件を事前に決めるとスムーズに承認された。
+      kind: practice
+    - ref: SRC-A-ts-14
+      says: 日次の自動回帰をリリース判定の条件にする。当日の締め時刻までのマージと全件成功が必要で、失敗中はリリースしない。
+      kind: practice
   applied_to:
   - kind: agent
     ref: test-planner
@@ -2107,13 +4370,14 @@ methods:
     body: 読んだ
   requires:
   - id: a
-    text: 受け入れ基準を Given/When/Then で書き、テストを実装より先に作る
-    verified_by: []
-    partial:
-    - ref: G3
+    text: 要件ごとに受け入れのシナリオを持つ
+    verified_by:
+    - kind: check
+      ref: G3
       sample: tests/tools/test_spec_check.py::test_シナリオのタグと要件のシナリオ
-      covers: 要件ごとの受け入れのシナリオの有無（設計の承認でエラー）
-      missing: Given/When/Then の中身（手順が空でも通る）・テストを実装より先に作ること。境目の判断
+  - id: b
+    text: シナリオを Given/When/Then で中身まで書き、テストを実装より先に作る
+    verified_by: []
   practice:
     text: 受入テスト仕様を目的・シナリオ・組合せ・項目に分け、目的とシナリオは発注者が書く（DS-120 p.360）。詳しくは TS-12
     source:
@@ -2191,6 +4455,16 @@ methods:
       from: 事例
       ref: SRC-J23
       nature: '**1 つの事例**'
+    articles:
+    - ref: SRC-A-ds-13
+      says: テスト中も信頼度成長曲線（ゴンペルツ）で不具合の収束を監視し、収束傾向が見られなければ早めに期間延長などの手を打つ。
+      kind: practice
+    - ref: SRC-A-ts-20
+      says: 横軸に日付を使うとテストしていない期間が混じり予測が狂うので、横軸はテスト時間にする。曲線が水平に近づけば収束と判断。
+      kind: failure
+    - ref: SRC-A-ts-21
+      says: 潜在バグの推定件数を報告書に書く。曲線に沿う理論的な証明は無いが、経験上は品質との相関があり判定の材料にした。テストの量と質の確認が前提。
+      kind: failure
   applied_to:
   - kind: agent
     ref: test-planner
@@ -2236,6 +4510,22 @@ methods:
       from: 事例
       ref: SRC-J23
       nature: '**1 つの事例**'
+    articles:
+    - ref: SRC-A-ds-13
+      says: テスト密度×バグ密度に上下限を置き9ゾーンに分ける。規模は追加・変更行数。白書の改良開発の値との比較は、数え方が違うので近似。
+      kind: practice
+    - ref: SRC-A-ds-12
+      says: ゾーン分析の上下限は過去データの平均と四分位範囲（上位25%・下位25%）で置く。開発規模からケース数の過不足を見る。
+      numbers:
+      - value: 上限・下限=四分位範囲の上位25%・下位25%
+        context: 1社の1チームの置き方
+      kind: value
+    - ref: SRC-A-ts-06
+      says: 基準値は過去データの中央値・平均か、他社の公開データ（IPAの中央値）と比べて置く。
+      numbers:
+      - value: 結合テスト検出バグの中央値 全1.042・新規1.154・改良0.996件/KSLOC
+        context: 記事が引くIPAの値（原典は未確認）
+      kind: value
   applied_to:
   - kind: agent
     ref: test-planner
@@ -2270,6 +4560,13 @@ methods:
     text: 起票 → 一覧 → 真因の調査（アプリと思った事象が OS・DB・基盤に広がる。事業者をまたぐ調査を発注者が調整）→ 横展開 → クローズは慎重に。収束していない間は横展開を先、制御できる数になってから深掘り（数の値は無い）。失敗「再発」「形だけの横展開」
     source: []
     values: []
+    articles:
+    - ref: SRC-A-ts-28
+      says: 原因を直接・間接・動機の3つに分け特性要因図も使う。原因分析は分科会で事前に行い、会ではアクションアイテムを決める。
+      kind: practice
+    - ref: SRC-A-ts-27
+      says: ポストモーテムは反省会にしない。取ってつけた再発防止や、延々と長くするチェックリストは形骸化する。
+      kind: failure
   applied_to:
   - kind: agent
     ref: test-planner
@@ -2347,6 +4644,19 @@ methods:
       from: 出典
       ref: SRC-J2
       nature: 例
+    articles:
+    - ref: SRC-A-ts-06
+      says: QAを終えて不具合が1件も出なかったとき、上司からテスト設計の見直しと再実施を指示された（書き手が同社に入る前の経験）。バグ密度で量の妥当性を見る。
+      kind: failure
+    - ref: SRC-A-ts-29
+      says: 「80%以上」は曖昧、完全な100%は意味のないテストが増える。分岐と生存ミュータントを必要・不要に振り分け、必要の残り0件を完了にする。
+      kind: practice
+    - ref: SRC-A-ts-30
+      says: カバレッジは上げられるが99%から100%は不毛で、100%は目指さない方がよいと結論。
+      numbers:
+      - value: 83%→95%→99%→100%（約2か月）。99→100%では2行に26行のテスト
+        context: 1人の1プロジェクトの実績
+      kind: failure
   applied_to:
   - kind: agent
     ref: test-planner
@@ -2364,6 +4674,9 @@ methods:
   - 219
   - 221
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: U1
+    why: 単体テストの仕様の数を見る。画面・バッチへの束ね、0 件と 100% の証跡、費用対効果の目標は見ない
 - id: MT-RV-01
   domain: RV
   name: レビューの種類と手順
@@ -2391,6 +4704,9 @@ methods:
   backlog:
   - 207
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: L1
+    why: lists.yaml の checks にレビューの種類の欄が無い（review_kind は指摘の区分で、checks にも無い）
 - id: MT-RV-02
   domain: RV
   name: 指摘密度・工数密度・指摘効率
@@ -2413,6 +4729,16 @@ methods:
     - SRC-J22
     - SRC-J20
     values: []
+    articles:
+    - ref: SRC-A-ds-08
+      says: 密度は確定指摘件数÷頁、工数密度は人時÷頁。1原因10箇所を1件か10件か・誤字と業務ルール漏れの分類が違うと比較できない。基準値内が完了条件だと指摘の水増しや握りつぶしが起きうる。件数でなく確認した中身で完了を判断する案
+      kind: failure
+    - ref: SRC-A-ds-09
+      says: TISのレビュー記録票サンプル。実施状況(回ごとの出席者)・指摘一覧(指摘分類・原因分類・原因工程・対応・完了)・設定値の3シート。分類の記入は面倒だが分析に要る。工数密度・指摘密度を出し分類の傾向を見る
+      kind: practice
+    - ref: SRC-A-ds-10
+      says: 品質保証部門が指摘密度・レビュー密度などの数字が基準以上かで品質を判断しがちになり、テンプレート違反や承認の不備など価値から離れた指摘の比率が増える
+      kind: failure
   gap: 集計は件数と合計の工数（`payload/tools/review_summary.py`）。規模・人ごとの時間・密度は 0 件
   plan: 207 の作り直しで規模を A4 換算に、表 1 の 3 つの導出量を集計に（既存 207。担当 ledgers に方法の ID つきで渡す）
   check_plan: '`review_summary.py --check` に規模か人ごとの時間が空の回。測定: 種類ごとの密度の分布'
@@ -2441,6 +4767,21 @@ methods:
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-pm-10
+      says: IPAデータ白書の頁あたり・工数あたりの指摘件数を基準に管理図で外れ値を見て、原因がレビューの進め方か成果物かを分析できる、という書き手の提案（実施報告ではない）
+      kind: custom
+    - ref: SRC-A-ds-12
+      says: テスト工程のゾーン分析(テスト密度×バグ密度の9ゾーン)。上下限は過去案件の四分位で決め、ゾーンごとに判断と対応を変える。レビューの指標ではない
+      numbers:
+      - value: 上下限は上位25%・下位25%の分位点
+        context: 1社の1チームが過去案件から決めた基準値
+      - value: 9ゾーン
+        context: ゾーンの数
+      kind: practice
+    - ref: SRC-A-ds-13
+      says: テスト密度とバグ密度の上下限で9ゾーンに分け、テスト量が適切かを確かめてから不具合の多さを判断する。基準値はIPAデータ白書の改良開発の値。レビューの指標ではない
+      kind: practice
   gap: （管理図・ゾーンは 0 件）
   plan: 207 の集計で 4 区分（中央値。基準は「仮」）を出し、「工数少・指摘少」を 214 の抜き取りに回す（既存 207・214）
   check_plan: '測定: 区分ごとの成果物の数と、その後の客先の指摘の件数（区分が当たったか）'
@@ -2498,6 +4839,22 @@ methods:
     text: 公的な手引きで手順を見つけていない
     source: []
     values: []
+    articles:
+    - ref: SRC-A-ds-13
+      says: ODCの実装タイプ・欠陥タイプ・ソースタイプを、開発がチケット修正時にコメントで記入し、QAが確認して「本来検知すべき工程」はQAが確定する
+      numbers:
+      - value: 75%（ドキュメント8%・条件分岐31%・割り当て36%）
+        context: 1社1案件でQAより前に検知すべきだった不具合の割合
+      kind: practice
+    - ref: SRC-A-ds-14
+      says: 人が判断する項目・ルールで決める項目・AIが推論する項目を分ける。限定子は標準の3種でなく「誤り」「欠如」の2種に絞る。期待検出フェーズはエンジニアが決める。改善効果はまだ言い切れないと明記
+      kind: practice
+    - ref: SRC-A-ds-15
+      says: ODC全部でなく一部の利用から始めた。定量値を他者が信じすぎるバイアスがかかる。「誰」への課題解決を迫ると特定の人にタスクが増えて進まない
+      numbers:
+      - value: 30〜40%削減
+        context: 1人の現場のシステムテスト不具合件数。比較条件がそろわず感覚値を含むと本人が注記
+      kind: failure
   gap: （区分は 207 で設計中・障害は 86 で未着手）
   plan: 207 の修正の原因と 86 の障害で同じ区分の一覧を `lists.yaml` に 1 つ。文書向けに「抜け・誤り」×「業務の規則・データ・画面と帳票・外部 IF・書き方」に絞る（既存 207・86）
   check_plan: 'L1。測定: 区分ごとの件数の工程ごとの推移'
@@ -2558,6 +4915,13 @@ methods:
       from: 出典
       ref: SRC-J4
       nature: 段取りの目安
+    articles:
+    - ref: SRC-A-ds-13
+      says: QAフェーズへ移る条件(実装・デザイン/ビジネスのレビュー・正常系の確認・仕様書)を置き、未完了には対応方針を要る。満たせなければQAと協議して期間を見直す。確認のチェックリストは証跡として共有。開発→QAのゲートで設計工程のレビューではない
+      kind: practice
+    - ref: SRC-A-ds-16
+      says: 受入の合格条件(受入テストの期待値)の変更はコード修正と別の承認にする(CODEOWNERSで必須化)。リリース前は評価項目ごとに目標と根拠の記録を対にし、未検証と残存リスクを示す。AI駆動開発の例で工程レビューの4段ではない
+      kind: practice
   applied_to:
   - kind: agent
     ref: pm-planner
@@ -2629,6 +4993,29 @@ methods:
     - SRC-J6
     - SRC-J5
     values: []
+    articles:
+    - ref: SRC-A-op-01
+      says: 要件定義で準拠する指針を決め「せめてL1」。複数の会社が使う・個人情報を扱うならL2まで。L1だけでは当たらない指摘が残る
+      numbers:
+      - value: 21件中 L1 に当てはまる 12件（57%）、L2 まで 18件（86%）
+        context: AI 診断の緊急・高の指摘。1社の実例
+      - value: 21件中 6件が 8.2.2（データごとの認可）、うち 5件は他社のデータに届く
+        context: 同上。1社の実例
+      kind: value
+    - ref: SRC-A-op-02
+      says: 1要件1行で根拠を残し、適合・不適合・未確認・対象外で判定。ライブラリ利用だけでは適合にしない。対象外が増えると適合率が上がる
+      numbers:
+      - value: L1 70件で 適合46・不適合3・対象外21
+        context: 個人開発1件の実績（再評価後）
+      - value: 適合率 53.8% から 93.9%（適合11件増と対象外16件増の両方の影響）
+        context: 同上
+      kind: failure
+    - ref: SRC-A-op-03
+      says: ASVS の観点を「設計の中で決まる」「組織の別の所で決定済み」「業務へ戻す」に仕分ける。参照先が無いと AI はそれらしい値で埋める
+      numbers:
+      - value: 約100件の観点で およそ半分・3分の1・残り
+        context: 1社の実例
+      kind: practice
   applied_to:
   - kind: agent
     ref: nfr-analyst
@@ -2697,6 +5084,26 @@ methods:
     - SRC-J34
     - SRC-J6
     values: []
+    articles:
+    - ref: SRC-A-op-04
+      says: 信頼境界を描いた DFD の要素ごとに少なくとも2分類。AI で下書きしチームで判断。成立しない組は理由を残し、対策後に点数を付け直す
+      numbers:
+      - value: データフロー10本なら各3分類で30通り
+        context: 記事が挙げる組合せ数の例（1社）
+      - value: リスク 3点未満が低・3以上6未満が中・6以上が高
+        context: OWASP の判定を1社が使う区切り
+      kind: practice
+    - ref: SRC-A-op-05
+      says: 最初はレベル0の DFD と3分類の簡易版で始め短時間で終える。経験で分析の深さに差が出るので、雛形やペアレビューで揃える仕組みが要る
+      numbers:
+      - value: 1回 30〜60分
+        context: 1社の勉強会の提案
+      - value: 詳細化しすぎて3週間かかり開発が止まる
+        context: 記事の「失敗例」。実際の出来事かは未確認
+      kind: failure
+    - ref: SRC-A-op-06
+      says: STRIDE は内部構造が分かる前提の手法。SaaS の利用側は中身が見えないので、自分が操作・設定できる範囲の脅威を考える
+      kind: failure
   applied_to:
   - kind: agent
     ref: system-architect
@@ -2846,6 +5253,22 @@ methods:
     text: 調達仕様に要件 → 構築時診断 → 是正 → 運用移行 → 定期診断。値は無い（CVSS は版の指定を廃止）。攻撃面に「漏れなく」範囲を決める
     source: []
     values: []
+    articles:
+    - ref: SRC-A-op-07
+      says: 外部診断は全エンドポイントに対象・対象外を付け、直近に大きく直した所と利用者の多い機能を優先。別の検証環境と試験用アカウントを用意
+      numbers:
+      - value: 関わるエンジニア 5〜10人の製品
+        context: 1社の実例
+      kind: practice
+    - ref: SRC-A-op-08
+      says: 変更ごとの内製診断と定期の外部診断を併用。自動（入力値・ヘッダ）と手動（アクセス制御・固有機能）を分け、対応しない指摘は理由を残す
+      kind: practice
+    - ref: SRC-A-op-09
+      says: リリース前に「はい・いいえ」で答える必須項目を確認し、やらないものは時期と理由を書く。リリース時だけでなく定期の再確認が要る
+      numbers:
+      - value: 55項目、1回の確認は約2時間、チェック全体は1〜2週間以内
+        context: 1社の実例（記事の時点）
+      kind: practice
   applied_to:
   - kind: agent
     ref: test-planner
@@ -2877,6 +5300,7 @@ methods:
       sample: tests/tools/test_plan_docs.py::test_原本が無いと警告_要件の承認ではエラー
       covers: 移行計画の記載事項（中身）の空き。見本は原本が丸ごと無い場合
       missing: レベルの決定の有無・D.5.2.2（移行計画・移行設計の点検表に無い）・D の項目を 1 つ空けた見本
+      why_not_bound: 見本が原本の丸ごとの欠けで、この項目を崩していない。項目を崩す見本を足せば結べる
   practice:
     text: 移行をシステム・データ・業務の 3 つに分け、業務移行は発注者が設計・開発の早い段階から。失敗「業務移行が遅れて後から新しい制約」（DS-120 p.362-363）
     source:
@@ -2915,6 +5339,9 @@ methods:
   plan: 足さない。migration-planner から ID で引く
   check_plan: 既存の Z3・Z5。対応の一致を確かめるテストがあるかは未確認（無ければ足す）
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: Z5
+    why: 移行性の項目（D.4.2・D.4.3）の欄を空けて Z5 を出す単体テストが無い。レベルも見ない
 - id: MT-MG-02
   domain: MG
   name: 移行リハーサルと結果の確かめ
@@ -3012,6 +5439,9 @@ methods:
   backlog:
   - 265
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: Z5
+    why: 検証は件数・金額の突き合わせと合格の基準だけで、例外データの確認を求めない
 - id: MT-MG-05
   domain: MG
   name: 教育訓練計画と業務の移行計画
@@ -3031,6 +5461,13 @@ methods:
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-op-13
+      says: 夜間の事務と実際の現場で業務のリハーサルを行い、指摘を直して再実施。当日は問い合わせを受ける臨時シフトと予備の車両を各部署が用意
+      numbers:
+      - value: 業務リハーサル2回（2回目はほぼ全て合格）
+        context: 1社の実例
+      kind: practice
   applied_to:
   - kind: agent
     ref: migration-planner
@@ -3073,6 +5510,11 @@ methods:
   backlog:
   - 126
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: LG1
+    why: 資産の行に業務の名前があるかを見る。5 つの観点の調査の抜けも、テーマの絞り込みも見ない
+  - ref: LG5
+    why: 秘密の文字列の混入の検査で、調査の観点と無関係
 - id: MT-MG-07
   domain: MG
   name: 現行踏襲は要件ごとに「変える・変えない」と期待する状態まで書く
@@ -3161,6 +5603,22 @@ methods:
     text: 方式からテストの種類を表で選ぶ → 現新比較の範囲・内容・検収の条件 → 完了基準を定量で合意 → 実施。設計の段でパイロット検証。完了基準の値は無い。失敗「完了基準が曖昧で際限なくテスト」
     source: []
     values: []
+    articles:
+    - ref: SRC-A-op-16
+      says: 現新比較で確かめられるのは実際に流した入力だけ。桁あふれなど流していない入力の違いは残る。入力の範囲を丸ごと調べる方法で補う
+      numbers:
+      - value: 10億以上になる入力で食い違い
+        context: 公開の題材での個人の検証。COBOL の実機は動かしていない
+      kind: failure
+    - ref: SRC-A-op-17
+      says: 資料を基に非互換を洗い出すだけでは、初期化していない項目などの挙動を見逃す。仕様ベースの検証に実行結果ベースの検証を足す
+      kind: failure
+    - ref: SRC-A-op-11
+      says: 新旧を並行稼働させ、突合のバッチを毎日流し、経理の突合で差を無くしてから切り替える。並行稼働は運営側の負担も大きい
+      numbers:
+      - value: 「1円の差分もなく」
+        context: 移行データの検証の要求。1社の実例
+      kind: practice
   applied_to:
   - kind: agent
     ref: test-planner
@@ -3193,6 +5651,22 @@ methods:
     text: 観点 → ベンダの協力の合意 → 解消の期間を入れた実施計画 → 試験の前にそろえる。帳票 データ移行実施計画書。値は無い。失敗「問題が開発の終盤で表に出る」
     source: []
     values: []
+    articles:
+    - ref: SRC-A-op-13
+      says: データ移行の試しを何度も流し、実データの本番環境を早く作る。試験データでは出ない不具合が、長年の例外の値で出る
+      numbers:
+      - value: 移行の試し 29回（準備・移行・突き合わせで1回 2〜3時間）、最初に完走するまで4〜5日
+        context: 1社の実例
+      kind: failure
+    - ref: SRC-A-op-10
+      says: 移行のリハーサルで新DBに本番相当のデータが入った状態を使い、負荷試験も行う。結果は当日の見込みに近かった
+      kind: practice
+    - ref: SRC-A-op-11
+      says: データ投入の所要を先に測り、長い業務停止と切り戻しが難しいと分かって並行稼働の方式に変えた
+      numbers:
+      - value: API での投入は約10日
+        context: 1社の実例
+      kind: practice
   applied_to:
   - kind: agent
     ref: migration-planner
@@ -3289,6 +5763,16 @@ methods:
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-op-18
+      says: 月額の保守に含む物と別料金を、故障・操作／改定・更新／セキュリティ／機器入替／非常時復旧の5線で分け、業者に文書で確認
+      numbers:
+      - value: 5つの線引き
+        context: レセコン・ネットワーク保守の1人の整理
+      kind: practice
+    - ref: SRC-A-op-19
+      says: 「保守一式」を対象機器と作業に分ける。受付と復旧は同じ約束ではない。復旧の目標と保証を区別し、社内の負担も費用に数える
+      kind: practice
   gap: （是正保守・適応保守は 0 件）
   plan: 保守計画書の記載事項を点検表に。変更管理台帳の行に「保守の種類」「契約不適合責任の範囲か」（既存 226・193）
   check_plan: 稼働後の台帳の行に 2 列の空きが無い
@@ -3318,6 +5802,27 @@ methods:
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-op-20
+      says: 最初は緩い達成できる目標で始めて改善後に締める。エラーバジェットと消費の速さで通知し、既存の定例を SLO 定例に作り替える
+      numbers:
+      - value: 可用性 月99.5%（503以外）
+        context: 1社の実例の初期値
+      kind: practice
+    - ref: SRC-A-op-23
+      says: 枯渇したら機能の投入を止め（フリーズ）、回復で解除。入る・禁じる・出るの規則と事業側への連絡が要る。今のチームが決めていない SLO は納得されにくい
+      numbers:
+      - value: 受信連携の95%が5分以内、フリーズ解除まで3営業日
+        context: 1社の実例
+      kind: failure
+    - ref: SRC-A-op-22
+      says: 目標値は暫定で一律に置いて始め、後で調整。見ないまま放置していた通知を無くし、予算の消費を根拠に信頼性の専任期間を事業側と合意
+      numbers:
+      - value: SLO 99.9%・30日（暫定、根拠なしと明記）
+        context: 1社の実例
+      - value: 静観していた通知 全体の64%（約100回/月）がゼロ、専任期間 約4カ月
+        context: 1社の実例
+      kind: value
   applied_to:
   - kind: agent
     ref: nfr-analyst
@@ -3352,6 +5857,13 @@ methods:
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-op-21
+      says: 開発組織への定期報告は、測定日、達成・未達の色分け、前回との比較（変化を強調）、未達への対応を並べる
+      kind: practice
+    - ref: SRC-A-op-24
+      says: 何を測り、どこに報告し、未達のとき誰が何をするかを合意に含める。社内向けは重要な業務の少数の指標から始める
+      kind: practice
   gap: （運用の文書が無い）
   plan: 206 の報告の型に運用の月次報告を足し、8 項目を固定の章に。[1]〜[3] は SLI の実績から（既存 206・226）
   check_plan: '生成器のテスト: 8 章があり、SLO を割った指標の対策の欄が空でない'
@@ -3378,6 +5890,25 @@ methods:
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-op-25
+      says: 書く基準を決める（利用者への影響が大きい、保守作業中の想定外）。影響が無くても想定外は書き、月次で他チームに共有
+      numbers:
+      - value: 1年半で25本以上
+        context: 1社の実例
+      kind: practice
+    - ref: SRC-A-op-26
+      says: 週次の固定枠と固定の進行役。対策はマネージャーが管理。様式に「気をつける」はNGと書く。基準未満の不具合も扱う
+      numbers:
+      - value: エンジニア約20名、開始2カ月半（効果はこれからと記載）
+        context: 1社の実例
+      kind: practice
+    - ref: SRC-A-op-27
+      says: 様式が無いと原因が表面で止まり、時系列が曖昧で、対策が「検討中」のまま担当・期限が無い。対策ごとに担当とチケットを付ける
+      numbers:
+      - value: 6名で2時間は長すぎた
+        context: 1社の初回
+      kind: failure
   gap: （ポストモーテム・事後は 0 件）
   plan: 運用手順書（非定常）に起こす条件と型。行動は課題管理表へ。KZ-02 と同じ型（既存 225）
   check_plan: 条件に当たる障害に事後レビューのリンクが無い。行動の期限切れを 204 の検査で
@@ -3407,6 +5938,19 @@ methods:
       from: 事例
       ref: SRC-J2
       nature: 実情と事例
+    articles:
+    - ref: SRC-A-op-30
+      says: 引継ぎの完了条件を本体の更新にしたら長引いた。後任が予定どおり引き継げるよう手順書を保ち続ける状態を目標にする
+      numbers:
+      - value: 予定2週間（前任の期限は1カ月後）が完了まで4カ月、対象ジョブ500件以上
+        context: 1社の実例
+      kind: failure
+    - ref: SRC-A-op-12
+      says: 運用テストとして、これまで業者に頼んでいた運用作業を手順にし、自社の技術者が実施できるか試して手順書を直す
+      kind: practice
+    - ref: SRC-A-op-31
+      says: 開発と運用を分けてリリースが多いと引継ぎが形だけになる。設計やレビューに運用側が加わる案（著者は実現性と効果は定かでないと記載）
+      kind: failure
   gap: （M.5.4 の文だけ）
   plan: 引継ぎの一覧を 3 区分で原本から生成（既存 225）
   check_plan: '生成器のテスト: 開いている課題・障害の全件が残存課題に出る'
@@ -3437,6 +5981,22 @@ methods:
       from: 出典
       ref: SRC-G27
       nature: Google の運用の値
+    articles:
+    - ref: SRC-A-op-32
+      says: 依頼の受付に種別の欄を作って記録を貯め、多い作業を特定してから自動化。単純作業の割合を数で示す
+      numbers:
+      - value: 約1カ月の記録で権限追加が4割程度（1作業 2〜3分）、公開後半月の問い合わせ0件
+        context: 1社の実例
+      kind: value
+    - ref: SRC-A-op-33
+      says: トイルを書き出し、スプリントごとに担当を1人置いて交代する。一瞬で終わる小さな作業もトイルとして数える
+      numbers:
+      - value: 0.5pt 程度の作業もトイル扱い
+        context: 1社の実例
+      kind: practice
+    - ref: SRC-A-op-34
+      says: 手作業のデータ修正を、申請と承認（PR）で自動実行する基盤に移し、夜間の手作業を減らす。短縮の時間は正確に測れていないと記載
+      kind: practice
   gap: （案件にも汎用版自身にも測り方が無い）
   plan: '(1) 運用設計の定常の作業に「手作業か・頻度・時間・自動化の予定」（既存 208）。(2) 汎用版自身: 人の手が要った作業の時間を PR ごとに記録し、人は最終の確認だけ、の進み具合を測る（既存 213）'
   check_plan: (1) 4 列の空き。(2) 人の手の時間 ÷ 全体の時間を週ごとに
@@ -3463,6 +6023,13 @@ methods:
     text: 報告 → 長い推移 → 粒度や軸を変える → 疑問は説明を求める。業務実施部門の出席も勧める。値は無い。失敗「漫然と聞くだけ」「状況を把握していない『問題なし』」「平均とピークだけで過剰な構成を続ける」
     source: []
     values: []
+    articles:
+    - ref: SRC-A-op-21
+      says: 定例の議題を固定（前回の宿題、リリース、エラー・障害、SLO の達成、DB の指標、次の宿題）。以前は結論なく終わりがちだった
+      kind: practice
+    - ref: SRC-A-op-35
+      says: 起票した件を定例で仕分け（根本対応は問題管理、繰り返し聞かれる物は手順書へ）。期限超過はダッシュボードで毎回確かめる
+      kind: practice
   gap: PJ 計画書に会議体の項目（`pj-management.yaml` の M.7.1）はあるが、運用保守の定例の報告の項目と確かめの点は無い。運用の文書も無い（`documents.yaml`）
   plan: 226 の月次報告の型に指標ごとの「基準・実績・判定・見込み」と推移と「特筆すべき事項」。「問題なし」の行に根拠を必須、粒度を変えた図を 1 つ以上（既存 226・206）
   check_plan: 報告の生成器のテストで「問題なし」の根拠が空なら落ちる。見込みの空きを数える
@@ -3489,6 +6056,13 @@ methods:
     text: 目標と指標 → 取り方・集計・工数を設計で → 要る機能（抽出・レポート）と運用作業を足す。運用保守の経験者に聞く。値は無い。失敗「評価のたびに大きな工数で、取得と集計の機能を追加開発」
     source: []
     values: []
+    articles:
+    - ref: SRC-A-op-32
+      says: 効果や工数を後から言えるよう、受付の時点で種別が自動で記録される仕組みを先に作る
+      kind: practice
+    - ref: SRC-A-op-24
+      says: 測り方（計算式・計測地点・集計期間）を合意の時に決める。決まっていないと同じ実績でも達成か未達かの判断が食い違う
+      kind: practice
   applied_to:
   - kind: agent
     ref: nfr-analyst
@@ -3523,6 +6097,25 @@ methods:
       from: 出典
       ref: SRC-J35
       nature: 目安
+    articles:
+    - ref: SRC-A-ds-17
+      says: 一文一意。1文は40〜60字が目安（書籍『言葉ダイエット』の紹介）
+      numbers:
+      - value: 40〜60字
+        context: 1社の書き手が勧める1文の長さ
+      kind: value
+    - ref: SRC-A-ds-18
+      says: 一文一義で50字程度。「〜が」「〜で」などの接続を3つ以上使うと長くなり分かりにくい
+      numbers:
+      - value: 50字程度
+        context: 1社の社内向けの書き方の目安
+      kind: value
+    - ref: SRC-A-ds-19
+      says: Googleのテクニカルライティング講座の要約。1文に複数の考えを詰めず分割する。長い文が続かないようにする
+      numbers:
+      - value: 平均20語以内（日本語で50字前後）
+        context: 講座の要約。字数への換算は書き手
+      kind: value
   gap: スライドの 1 行の上限（P9。`payload/tools/visual_check.py`）は 1 行の字数で一文の字数ではない。HTML・Excel の文の長さの検査は無い
   plan: 原本の文の項目の一文の字数を数える。60 字超で警告、90 字（仮）超で客先への提出の関門でエラー。読点 3 つ以上も警告（既存 197 の機械で見る部分の基準値。#55 の 165・166 と同じ PR の担当に方法の ID つきで渡す）
   check_plan: RD1（案）の件数を版ごとに数え、213 の「読みやすさ」の指摘の件数と並べて効いたかを見る
@@ -3559,6 +6152,11 @@ methods:
   backlog:
   - 197
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: E1
+    why: 目的と読む人の有無を見る。結論が先か・分量の限度は見ない
+  - ref: E2
+    why: 章の冒頭の文の有無だけで、結論かどうかは見ない
 - id: MT-WR-03
   domain: WR
   name: 略語・専門用語・外来語は初めに元の語か説明
@@ -3593,6 +6191,11 @@ methods:
   - 166
   - 197
   reviewed_on: 2026-12-24
+  not_bound:
+  - ref: T1
+    why: 用語集の言い方への統一で、略語の初出の展開や説明の有無は見ない。候補の T1（HTML の列幅）は別の意味
+  - ref: T2
+    why: 候補のままの用語の検査で、説明の有無は見ない
 - id: MT-WR-04
   domain: WR
   name: 二重否定・受身の多用・曖昧な係り方を避ける
@@ -3603,13 +6206,14 @@ methods:
     body: 読んだ
   requires:
   - id: a
-    text: 「受身形をむやみに使わない」「二重否定はどうしても必要なとき以外には使わない」「複数の意味に取れることがないように」
-    verified_by: []
-    partial:
-    - ref: A2
+    text: 決めた曖昧な言葉を使わない
+    verified_by:
+    - kind: check
+      ref: A2
       sample: tests/tools/test_spec_check.py::test_曖昧な言葉は警告
-      covers: 決めた曖昧な言葉の一覧に当たる文
-      missing: 受身の多用・二重否定・曖昧な係り方
+  - id: b
+    text: 受身形をむやみに使わない・二重否定を避ける・複数の意味に取れる係り方を避ける
+    verified_by: []
   practice:
     text: 例文の書き換えのほかは出典に無い（公用文 解説 p.45）
     source:
@@ -3674,6 +6278,21 @@ methods:
     source:
     - SRC-J9
     values: []
+    articles:
+    - ref: SRC-A-ds-20
+      says: Nielsenの10原則を「原則×レビューで確認すること」の表にして使う。AIが作ったUIは一貫性・現実世界との一致・操作の柔軟性(一括操作)の直しが多いと書き手は述べる
+      kind: practice
+    - ref: SRC-A-ds-21
+      says: 生成AIに画面の画像を渡すと10原則に沿った指摘の初期案は出る。前提(想定利用者)を足すと評価が変わる。利用者心理や画面の流れ全体の評価は弱く、専門家の補正が要る。機微情報の扱いに注意
+      kind: failure
+    - ref: SRC-A-ds-22
+      says: ドメインを知るQA 2名で実施し、指摘をどの原則の違反かに振り分け、修正優先度を付けて開発へ報告。認識と優先度をすり合わせる
+      numbers:
+      - value: 6件（修正推奨4・提案2）。修正推奨4件はリリース前に修正
+        context: 1社1タイトルの1回の実施
+      - value: 評価者2名
+        context: 同上
+      kind: practice
   applied_to:
   - kind: agent
     ref: ux-designer
@@ -3742,6 +6361,19 @@ methods:
     - SRC-J15
     - SRC-J16
     values: []
+    articles:
+    - ref: SRC-A-ds-23
+      says: デジタル庁デザインシステムは導入先の「ローカルデザインシステム」(案件の仕様)を定義してから使う。発注には見た目の複製でなくその仕様と維持する骨格の一覧を渡す（公式資料の読み解き）
+      numbers:
+      - value: コントラスト4.5:1（文字以外3:1）・本文16px基準・ボタン44×44px以上
+        context: 公式資料の値を記事が紹介
+      kind: practice
+    - ref: SRC-A-ds-24
+      says: 色・文字・余白・状態(hover/disabled等)が定義済みでデザインと質問の手間が減る。一方で全パターンの実装は手間で、アクセシビリティの実装は担当の力量しだいになる
+      kind: failure
+    - ref: SRC-A-ds-25
+      says: 「部品の置き換え」と考えた移行計画が、デザイナーの指す意思決定・適用ルール・役割分担を欠き、見積りが合わず日程が引けなくなった
+      kind: failure
   applied_to:
   - kind: agent
     ref: ux-designer
@@ -3792,6 +6424,21 @@ methods:
     text: 利用ニーズ → アクセシビリティのニーズ → 実態調査 → 目標 → 要件 → 試作 → 評価 → 改善（目次の順）。目標の値は「●」の空欄で出典の値は無い。詳しい版 DS-671.1 は未取得
     source: []
     values: []
+    articles:
+    - ref: SRC-A-ds-26
+      says: プレテスト→条件を決めて募集→実施→振り返り。画面ごとに達成目標を伝えると語を探す操作になるため、大まかな状況と3〜4画面を一区切りで目的を伝える。改善はA/Bテストで確認。有効性・効率・満足度の目標値は記事に無い
+      numbers:
+      - value: 1人約60分（冒頭10・事前10・操作観察20・聞き取り20分）
+        context: 1社1チームの進め方
+      - value: 4回
+        context: 実施した回数
+      kind: practice
+    - ref: SRC-A-ds-27
+      says: キーワード検索を禁止した課題を与え、思考発話法で観察する。次の被験者に内容が漏れないようにする。社内勉強会の例で目標値は無い
+      numbers:
+      - value: 2名
+        context: 被験者の数
+      kind: practice
   applied_to:
   - kind: agent
     ref: nfr-analyst
@@ -3880,6 +6527,19 @@ methods:
     source:
     - SRC-J4
     values: []
+    articles:
+    - ref: SRC-A-ts-15
+      says: KPTで決めたNext TryをDBのビューに掲示し、次回のKPTの直前に進捗を確認する。出来事は事前に集める。
+      numbers:
+      - value: 50分固定・1週スプリント
+        context: 1社の1チーム
+      kind: practice
+    - ref: SRC-A-ts-17
+      says: 月1回のKPTAは改善アクションの確認周期が長く熱量が保てず形骸化しがち。毎スプリントの振り返りにした。
+      kind: failure
+    - ref: SRC-A-ts-16
+      says: 定期の振り返りが無いと問題が長期間蓄積する。毎スプリントGood/Problem/Tryを行い、Tryの見直しを習慣にする。
+      kind: practice
   applied_to:
   - kind: agent
     ref: pm-planner
@@ -3908,6 +6568,13 @@ methods:
     source:
     - SRC-J22
     values: []
+    articles:
+    - ref: SRC-A-ts-18
+      says: 指標に善悪は無く「何を見たいか、どう使うか」。GQM+のようにゴールから知りたいことを決め指標を逆算する。管理や評価に使うとハックが起きる。
+      kind: practice
+    - ref: SRC-A-ts-19
+      says: 指標を足し続け、収集が目的化して導入の目的を知る人がいなくなる。インプットの数だけ集めても結果と対にしないと意味が薄い。
+      kind: failure
   gap: （main）。統括の台帳の設計の J1〜J5 は同じ考え（未マージ）
   plan: 方法の台帳の「確かめ方」と、台帳の列（204）の定義に 3 段を必須に（既存 204・213。この定義の 2 章にも当てた）
   check_plan: 'ME3: どの方法も確かめ方が検査の番号か測定の式を持つ'
@@ -3966,6 +6633,27 @@ methods:
       from: 出典
       ref: SRC-G28
       nature: 目安
+    articles:
+    - ref: SRC-A-ts-22
+      says: 10分を超えて待ちがつらくなり、まず内訳を測った。依存のキャッシュが既定ブランチでしか保存されない点を直し、テストを3分割。原因の推測で直さない。
+      numbers:
+      - value: 中央値14分43秒（202回）→PRで2分40秒・3分47秒、リリースPRは6分32秒
+        context: 1社の1リポジトリ
+      - value: 4vCPUは直列テストで8%の短縮
+        context: 同じ記事の比較
+      kind: practice
+    - ref: SRC-A-ts-23
+      says: DBの書き込み設定などインフラ、次にテストデータ生成、matrix再配分の順。PRを分けて効果を数字で確かめる。
+      numbers:
+      - value: 8分08秒→3分37秒（55%短縮）
+        context: 1社の1リポジトリ
+      kind: practice
+    - ref: SRC-A-ts-24
+      says: DORAの10分を目標にし、ブラウザとnode_modulesのキャッシュ、クリティカルパスだけ大きいランナー、timeout-minutesを設定。
+      numbers:
+      - value: 約15分→7〜9分以内
+        context: 1社のPlaywrightのCI
+      kind: practice
   applied_to:
   - kind: agent
     ref: release-engineer
@@ -4023,6 +6711,13 @@ methods:
     source:
     - SRC-J2
     values: []
+    articles:
+    - ref: SRC-A-ts-25
+      says: テストの大きさ（Small・Medium・Large・Enormous）ごとに走らせる段と時間の上限を分ける。GoogleとT.Wadaの定義を引く。
+      numbers:
+      - value: Small全体1分以下（毎ビルド）・Medium5分（push）・Large15分（PR）・Enormous1時間（毎日）
+        context: 1人の書き手の提案。実測かは未確認
+      kind: value
   applied_to:
   - kind: agent
     ref: test-writer
@@ -4051,6 +6746,25 @@ methods:
     text: 公的な手引きに無い
     source: []
     values: []
+    articles:
+    - ref: SRC-A-ts-09
+      says: 失敗履歴を集め担当チームと状態を付けた一覧にし、AIに原因の仮説5つと検証方法を出させる。全件の一括分析は失敗した。
+      numbers:
+      - value: テスト50,800件超のうちflaky約300件（0.6%）、原因調査は平均1〜2時間→30分未満
+        context: 1社の1プロダクト
+      kind: practice
+    - ref: SRC-A-ts-08
+      says: 監視ツールで自動検出し、AIが修正PRを作り、CODEOWNERSの担当がレビューする。seedを変えて5回実行して確かめる。
+      numbers:
+      - value: テスト実行の4.5%がflakyで失敗、1日20回超のデプロイ、修正PR3件中2件は無修正でマージ
+        context: 1社の実績
+      kind: practice
+    - ref: SRC-A-ts-10
+      says: E2Eは自動で再実行し、あわせて不安定なテストを可視化して待ち処理を直す。再実行を併用する立場の実例。
+      numbers:
+      - value: 自動再実行は最大3回、E2Eは250シナリオほど
+        context: 1社の実績
+      kind: practice
   gap: （flaky・不安定は 0 件）
   plan: 毎晩の全件で落ちたテストを同じコミットでもう 1 回回し、通ったものを不安定として記録し印を付ける（新規 267）
   check_plan: 週ごとの不安定の件数と直すまでの日数
@@ -4149,51 +6863,215 @@ customs:
   domain: PM
   searched: DS-120 は「事業者ごとに月 1 回程度」が基本
   where: pj_manage の会議体の既定の頻度と進捗報告（206）
+  seen_in:
+  - ref: SRC-A-pm-13
+    says: 客先とチームリーダーへ週1回の定例報告
+    numbers:
+    - value: 週1回15分
+      context: 1社の1人の運用
+    kind: custom
+    stance: supports
+  - ref: SRC-A-pm-41
+    says: 週1回の定例で全チームが同じ粒度で状況を共有する。確認したい事は口頭で割り込まず書く
+    numbers:
+    - value: 週1回30分、6チーム、各2〜3分
+      context: 1社の社内定例
+    kind: custom
+    stance: supports
+  - ref: SRC-A-pm-42
+    says: 進捗は週1回の定例で足りるので、朝会の進捗報告をやめて余力の申告だけにした
+    numbers:
+    - value: 週1回
+      context: 1社の1チーム。朝会は45分かかっていた
+    kind: custom
+    stance: supports
 - id: CU-02
   text: 遅れが一定の日数・割合を超えたら赤・黄・緑で示す
   domain: PM
   searched: DS-120・見える化に値は無い
   where: 190 の閾値の表
+  seen_in:
+  - ref: SRC-A-pm-09
+    says: 日々のSPIに色を付け、黄色信号・赤信号が一目で分かるようにする（閾値の値は書いていない）
+    kind: custom
+    stance: supports
+  - ref: SRC-A-pm-43
+    says: 客先への進捗は数値でなく天気の記号3段で示し、悪い時は理由と挽回策を添える
+    kind: custom
+    stance: supports
+  - ref: SRC-A-pm-44
+    says: 報告は完了・現在地と障害・今後の見通しの3点。障害の過小評価と見通しの曖昧さが失敗
+    kind: failure
+    stance: related
 - id: CU-03
   text: SPI・CPI が 0.9 を下回ったら手を打つ
   domain: PM
   searched: DS-120 の EVM の節に値は無い。GAO は第 17 章の一部だけ読み閾値は見ていない
   where: 196 の進み具合の測り方
+  seen_in:
+  - ref: SRC-A-pm-08
+    says: SPI・CPIの閾値は0.80。残業で取り戻せる幅（最大20%）から決めた
+    numbers:
+    - value: '0.80'
+      context: 1社の実例。0.9ではない
+    kind: value
+    stance: differs
+  - ref: SRC-A-pm-07
+    says: 単発の値でなく推移で警報を出す。SPIは終盤に1へ近づくので値だけでは判断できない
+    kind: practice
+    stance: related
 - id: CU-04
   text: レビューの指摘を重要度（大・中・小）と区分（誤り・漏れ・曖昧・表記・改善の提案など）で分けて数える
   domain: PM・DS
   searched: 高信頼化は密度の式だけ。区分の別の方法は ODC（RV-05）
   where: 207 のレビュー記録表、DS-11 の集計
+  seen_in:
+  - ref: SRC-A-pm-45
+    says: 指摘を重要度（軽微・重大・どちらでもない）と内容（正常系・異常系・非機能）に分けて記録する
+    kind: practice
+    stance: supports
+  - ref: SRC-A-pm-46
+    says: 一定ページあたりのレビュー時間・指摘件数・記述量を組み合わせて上流の品質を見る
+    kind: practice
+    stance: related
+  - ref: SRC-A-pm-10
+    says: 設計レビューの指摘件数を規模・工数・ページあたりにし、基準値と比べて妥当性を見る
+    kind: practice
+    stance: related
+  - ref: SRC-A-ds-28
+    says: レビューに[MUST][NITS][IMO]の重要度ラベル。分類は「何が問題か」の種類を先に一覧で決め、対象(ファイル種別)は別に数える。全体とMUSTだけでは多い種類が変わる
+    numbers:
+    - value: 19種類、再分類の一致92%（約1割を抽出）
+      context: 1社の半年分の指摘をAIで分類
+    - value: '全体: 規約に揃っていない21%・テスト不足12%・不具合10% / MUSTだけでは不具合24%'
+      context: 同上
+    kind: practice
+    stance: supports
+  - ref: SRC-A-ds-29
+    says: 分類が「指摘・質問・Typo」だけだと多い少ないしか分からない。指摘分類にJIS品質特性を使い、原因分類(上位文書の漏れ・曖昧・認識誤り、設計の誤り・抜け、誤記)を別に持つ
+    kind: failure
+    stance: supports
+  - ref: SRC-A-ds-09
+    says: レビュー記録票に指摘分類・原因分類・原因工程の列を持ち、選択肢は案件に合わせて設定シートで決める
+    kind: practice
+    stance: supports
 - id: CU-05
   text: 設計の指摘密度に「1 頁あたり何件」の社内の目安を持つ
   domain: DS
   searched: 値は無い
   where: DS-11 の集計（値は PJ の実績から）
+  seen_in:
+  - ref: SRC-A-ds-08
+    says: 多くのSIerは過去案件の指標から会社の基準値を作る(書き手の認識)。ただし設計の種類や数え方の条件とセットでないと比較できず、AI利用で従来値は合わなくなる。実績の目安値は記事に無い
+    kind: custom
+    stance: supports
+  - ref: SRC-A-ds-32
+    says: IPAや書籍の指標を理由なくそのまま使うと結果の良し悪しを判断できない。GQMで目的から指標を決める（テストの指標の話）
+    kind: failure
+    stance: related
 - id: CU-06
   text: 見積にリスクの予備（コンティンジェンシー）を一定の割合で積む
   domain: PM
   searched: DS-120 の見積りの精査・GAO の読んだ範囲に割合は無い
   where: estimate の別紙（PM-02）
+  seen_in:
+  - ref: SRC-A-pm-09
+    says: 個々の作業でなく全体にバッファを積み管理者が別に持つ。量は過去の生産性から出す
+    numbers:
+    - value: 10MM/0.8=12.5MM（25%増）
+      context: 算出の例
+    kind: custom
+    stance: supports
+  - ref: SRC-A-pm-01
+    says: 見積の後に全体へ予備を積み、最後の段階まで予定は元の工数で立てる
+    numbers:
+    - value: 約20%
+      context: 1人の運用
+    kind: custom
+    stance: supports
+  - ref: SRC-A-pm-47
+    says: 予備がほぼ無く3週間遅れた反省。次回は予備を明示して積む
+    numbers:
+    - value: 25%（次回の方針）、1日の実働は約6時間
+      context: 1社の1件
+    kind: failure
+    stance: supports
 - id: CU-07
   text: 議事録を会議の翌営業日までに出し、相手の確認を取る
   domain: PM
   searched: モデル契約 第 12 条は「○日以内」の空欄と、異議が無ければ承認とみなすことだけ
   where: 会議体一覧（DOC-R13）の決め
+  seen_in:
+  - ref: SRC-A-pm-48
+    says: 「会議後数時間、遅くとも当日中に出せ」とよく言われる。決定・未決・次の行動がそろえば形式は問わない
+    numbers:
+    - value: 当日中
+      context: 1人の記述
+    kind: custom
+    stance: differs
+  - ref: SRC-A-pm-49
+    says: 宿題をまとめ、会議後は遅くとも当日中に議事録を送る。誰が・何を・いつまでにを書く
+    numbers:
+    - value: 当日中
+      context: 1社の1人の記述
+    kind: custom
+    stance: differs
+  - ref: SRC-A-pm-50
+    says: 議事録の下書きは原則当日中に社内へ出し、無理なら翌日午前が期限。守れないなら上司と分担を相談
+    numbers:
+    - value: 当日中、遅くとも翌日午前
+      context: 1人の記述（社内向けの下書き）
+    kind: custom
+    stance: differs
 - id: CU-08
   text: 課題・問合せの回答の期限を起票から一律の日数（1 週間など）にする
   domain: PM
   searched: 無い
   where: inquiries の needed_by の初期値（PM-11）
+  seen_in:
+  - ref: SRC-A-pm-07
+    says: 回答が出来なくても受けた時点で回答予定を返し、誰待ちで何日止まっているかを一覧にする
+    kind: practice
+    stance: related
+  - ref: SRC-A-pm-51
+    says: 社内外とも一定時間内に一次返答し、本作業はその後でよい
+    numbers:
+    - value: 24時間以内に一次返答
+      context: 1社の社内の心得
+    kind: value
+    stance: related
+  - ref: SRC-A-pm-19
+    says: 課題ごとに期限を明確にする。無いと後回しになる
+    kind: practice
+    stance: related
 - id: CU-09
   text: 文書の表紙の次に改版履歴（版・日付・内容・変更者）の表を置く
   domain: DS・WR
   searched: 公用文・読んだ手引きに無い。汎用版の Excel の成果物は改版履歴のシートを既に持つ（`payload/tools/people_sheet.py`）
   where: 目録の各文書の共通の部（render の表紙）
+  seen_in:
+  - ref: SRC-A-ds-33
+    says: 基本設計の作成物に表紙と改版履歴を含める。改版履歴は顧客に見せた後の修正から記入し、誰がどの書類を変えたかを残す。表紙の次という位置は書かれていない
+    kind: practice
+    stance: supports
+  - ref: SRC-A-ds-34
+    says: 表紙の版は組み立てた時点を表すだけなので、巻末に構成要素ごとの版と日付の表を付ける（実装から設計書を起こすサンプル）
+    kind: practice
+    stance: differs
 - id: CU-10
   text: 設計書の表紙に承認欄（作成・確認・承認の名前と日付）
   domain: DS
   searched: 無い
   where: 文書の表紙と客先の承認の記録（指摘表の完了日）
+  seen_in:
+  - ref: SRC-A-ds-35
+    says: 顧客に承認印をもらう設計書向けに、表紙の顧客承認欄(ご承認日・ご承認印)をテンプレート化。電子承認には未対応。作成・確認の欄の話は無い
+    kind: practice
+    stance: supports
+  - ref: SRC-A-ds-34
+    says: 生成した納品物は人の承認欄が空なら「未承認」と表示し、承認済みに見えないようにする
+    kind: practice
+    stance: related
 - id: CU-11
   text: 設計書は社内レビューを通してから客先レビューに出す（2 段）
   domain: DS
@@ -4204,41 +7082,153 @@ customs:
   domain: DS
   searched: 無い
   where: 当てない案もある（合意ガイド 03R202 は操作できる画面で確かめるとする）
+  seen_in:
+  - ref: SRC-A-ds-36
+    says: Excel方眼紙の詳細設計書は現場に根付いている。AIに読ませると結合セル・図形・色の暗黙ルール・様式の多様さが壁になる
+    kind: practice
+    stance: supports
+  - ref: SRC-A-ds-37
+    says: 画面設計書には方眼紙を使わない。修正箇所の履歴が追いにくい・細かすぎて印刷で読めない・印刷設定が崩れる
+    kind: failure
+    stance: differs
+  - ref: SRC-A-ds-38
+    says: 大量の方眼紙資料は検索が難しく、差分の比較やリポジトリの肥大も問題になる
+    kind: failure
+    stance: differs
 - id: CU-13
   text: メッセージ一覧（ID・種別・文言）を全画面で共通に持つ
   domain: DS
   searched: 読んだ範囲に無い
   where: 共通部品の定義と DS-07 のエラーの形
+  seen_in:
+  - ref: SRC-A-ds-33
+    says: 基本設計の作成物に「メッセージ一覧」(入力チェックや成功の表示など画面に出す文言の一覧)を置く
+    kind: practice
+    stance: supports
+  - ref: SRC-A-ds-39
+    says: 開発の資材の一覧に「メッセージ一覧」を置き、文言とコードを管理する
+    kind: practice
+    stance: supports
+  - ref: SRC-A-ds-40
+    says: 各エラーメッセージにIDを付けて共通の部品(MessageUtil)にまとめ、番号付きのメッセージ一覧を付録にする方法を例示
+    kind: practice
+    stance: supports
 - id: CU-14
   text: テストの期間中、毎日の朝会でケースの消化数と障害の残りを見る
   domain: TS
   searched: DS-120 は定例会議と曲線の見方まで
   where: 206 の進捗の型と TS-09 の図
+  seen_in:
+  - ref: SRC-A-ts-26
+    says: QAが主導して毎朝バグトリアージを行い、重要度を記録して対応の要否を決める。ケース消化数を見るかは書かれていない。
+    kind: custom
+    stance: related
+  - ref: SRC-A-ds-12
+    says: 品質の状況をダッシュボードで日次共有する。朝会の形かは書かれていない。
+    kind: custom
+    stance: related
 - id: CU-15
   text: テストの全ケースにキャプチャなどの証跡を残し、実施者と確認者の 2 人が署名する
   domain: TS
   searched: DS-120 はツールの出力を証跡として求めるだけ（p.352）
   where: 219 の報告と実行の記録の形
+  seen_in:
+  - ref: SRC-A-ts-31
+    says: スクリーンショット500枚のExcelとハンコは要らない。残すのは誰が・何を根拠に・どの基準で判断したか。
+    kind: custom
+    stance: differs
+  - ref: SRC-A-ts-32
+    says: 証跡は操作前・操作・操作後の3点と前提条件。画面の山は証跡にならず、何を証明するかを先に決める。
+    kind: custom
+    stance: differs
 - id: CU-16
   text: 障害の重要度を A・B・C の 3 段（または 4 段）にする
   domain: TS
   searched: JSTQB は重要度の欄があることだけ、DS-120 は段の数を書いていない
   where: 86 の台帳の値
+  seen_in:
+  - ref: SRC-A-ts-26
+    says: 4軸の点数の合計でS0（重大）〜S4（軽微）の5段階にし、所定以下は原則対応しない。基準は戦略の変化で見直す。
+    numbers:
+    - value: 5段階
+      context: 1社の定義
+    - value: 重要度低・中が対応件数・工数の60〜80%、対応不要は約10%
+      context: 同じ記事の分析
+    kind: custom
+    stance: differs
+  - ref: SRC-A-ds-13
+    says: 不具合の優先度Highest・Highは全件クローズを必須、Medium・Lowは推奨にする。
+    numbers:
+    - value: 4段階（Highest・High・Medium・Low）
+      context: 1社のチケットの優先度
+    kind: custom
+    stance: supports
 - id: CU-17
   text: 原因の分析を「なぜ」を 5 回くり返して行う
   domain: TS・KZ
   searched: DS-120 は「真因まで深掘り」だけで回数は無い
   where: TS-11 の真因の欄の書き方の例（数を決まりにしない）
+  seen_in:
+  - ref: SRC-A-ts-33
+    says: なぜを5回程度くり返す。同じ問いのくり返しやTryが抽象的になる失敗があり、レビューで精度を上げる。
+    numbers:
+    - value: 5回程度
+      context: 1社の実例
+    kind: custom
+    stance: supports
+  - ref: SRC-A-ts-34
+    says: なぜなぜは、複雑な系では単一の根本原因が無いのに1本の因果にし、人のミスに帰結しやすいので反対。
+    kind: failure
+    stance: differs
+  - ref: SRC-A-ts-35
+    says: 自分の反省では「なぜ」でなく「何」を問う。なぜなぜを自己反省に使わない。
+    kind: failure
+    stance: differs
 - id: CU-18
   text: 移行リハーサルを複数回（1 回目で手順を直し、次で時間を測る）
   domain: MG
   searched: DS-100・DS-120・再構築ガイドに回数は無い
   where: '移行計画 G.4.1 の既定の値（`status: 仮`）'
+  seen_in:
+  - ref: SRC-A-op-10
+    says: 「リハーサルは絶対に実施する。できれば複数回」。チーム別の後に、本番と同じ流れ・同じ時間で総合リハーサル
+    numbers:
+    - value: 総合リハーサルは2週間前、本番は約6時間停止で1時間ほど早く完了
+      context: 1社の実例
+    kind: custom
+    stance: supports
+  - ref: SRC-A-op-12
+    says: リハーサルは手順の検証・時間の計測・作業の慣らし。本番を実施する人が行う。初回は時間超過し、並列化とスクリプト化をして再実施
+    numbers:
+    - value: 切替の作業枠9時間
+      context: 1社の実例
+    kind: custom
+    stance: supports
+  - ref: SRC-A-op-13
+    says: データ移行を繰り返し流して当日は手順書どおり叩くだけにした。別に現場の業務リハーサルも実施
+    numbers:
+    - value: データ移行29回と業務リハーサル2回
+      context: 1社の実例
+    kind: custom
+    stance: supports
 - id: CU-19
   text: 移行の当日に時刻を決めた複数の判断の点で続けるか戻すかを決める
   domain: MG
   searched: DS-120 は移行判定と稼働判定の 2 段まで
   where: 移行計画 G.5.2（汎用版は判断の時刻の項目を既に持つ）
+  seen_in:
+  - ref: SRC-A-op-14
+    says: 戻すか直して進むかを判断するため、移行当日のタイムリミット（Check Point）を事前に合意しておくことが不可欠
+    kind: custom
+    stance: supports
+  - ref: SRC-A-op-15
+    says: '戻す判断の基準（例: ○時間以内に解決しなければ戻す）、判断する人と時刻の目安を事前に決め、戻す手順はリハーサルする'
+    kind: custom
+    stance: supports
+  - ref: SRC-A-op-10
+    says: 切り戻しの判断の基準を事前に決めた（実際に戻す事態は起きていない）。交代の人を含む体制、縮退の案、連絡先も準備
+    kind: custom
+    stance: supports
 - id: CU-20
   text: リリースの前に変更の凍結の期間（コードフリーズ）を置く
   domain: TS・CI
@@ -4249,19 +7239,76 @@ customs:
   domain: OP
   searched: DS-120 は「手厚い…体制をとることがしばしば」と書くが期間の値は無い（p.421）
   where: 208 の運用計画書の体制の節
+  seen_in:
+  - ref: SRC-A-op-12
+    says: 本番の後も不具合への対応が続き、安定稼働までに月単位を要した（手厚い体制そのものの記述はない）
+    numbers:
+    - value: 切替中と再開後で39件、安定稼働まで2〜3カ月
+      context: 1社の実例
+    kind: custom
+    stance: related
+  - ref: SRC-A-op-13
+    says: 当日は開発より問い合わせの対応に人を厚くし臨時シフトを日曜昼から月曜まで。移行後は毎日直して毎日反映
+    numbers:
+    - value: 基本的な不具合は約1週間で収束
+      context: 1社の実例
+    kind: custom
+    stance: supports
 - id: CU-22
   text: 障害の第一報を決めた時間の内に関係者に入れる
   domain: OP
   searched: DS-100 は連絡の手段と報告の要領を書くとするだけ
   where: 225 の運用手順書（非定常）と 199 の値
+  seen_in:
+  - ref: SRC-A-op-28
+    says: 第一報の遅れに対し、SLO が一定以上傷んだら登録先へ自動で第一報を送る。「誤報を恐れずとにかく素早く第一報」。分の目安は記載なし
+    kind: custom
+    stance: related
+  - ref: SRC-A-op-29
+    says: 半年ごとの障害対応訓練で、問い合わせからインシデント宣言までが遅いと分かり、迷ったらインシデントと判断する（第一報の時間の定めではない）
+    numbers:
+    - value: 宣言まで約30分（訓練）
+      context: 1社の実例
+    kind: custom
+    stance: related
 - id: CU-23
   text: 1 枚のスライドに伝えることを 1 つにする
   domain: WR
   searched: 公用文の「一文の論点は一つ」は文の話
   where: 汎用版は「題 = 結論の一文」を既に型にしている（`payload/tools/render_slides.py`）
+  seen_in:
+  - ref: SRC-A-ds-41
+    says: 1スライド1メッセージ。言いたいことは一番目立つタイトルに文で書く。強調は絞る
+    numbers:
+    - value: 1枚105字以内・1文40〜60字・見出し13字
+      context: 書き手が勧める値。105字は他の調査の引用で原典は未確認
+    - value: 強調は3箇所まで
+      context: 書き手の目安
+    kind: practice
+    stance: supports
+  - ref: SRC-A-ds-42
+    says: 1スライド1メッセージで作り、詰め込むと読み物になる。見終わった人に思ってほしいことを1つ伝える。色は3色程度
+    numbers:
+    - value: 3色程度
+      context: 書き手の目安
+    kind: practice
+    stance: supports
 - id: CU-24
   text: テストの実行の順をランダムにして、順に頼るテストを見つける
   domain: CI
   searched: SWE book 11 章・xdist の文書に無い
   where: CI-04 の不安定なテストの見つけ方
+  seen_in:
+  - ref: SRC-A-ts-08
+    says: テストはランダムなseedで実行順を制御し、seedを変えて再現と修正の確認をする。
+    kind: practice
+    stance: supports
+  - ref: SRC-A-ts-09
+    says: 並列数の増加と実行順のランダム化で、新しいflakyが見つかった。
+    kind: practice
+    stance: supports
+  - ref: SRC-A-ts-07
+    says: flakyの原因の一つにテストの順序依存やデータの競合がある。
+    kind: failure
+    stance: related
 no_method: []

@@ -129,6 +129,7 @@ escalations:
 ```bash
 uv sync                                         # 初回
 uv run python tools/spec_check.py               # ID のつながり・用語・タグ・網羅・置き場所と meta
+uv run python tools/quote_cuts.py               # spec_check の Y5（流れの書き方でカンマに切られた値）を引用符で包んで直す。差分を出すだけ。--write で書く
 uv run python tools/spec_check.py --ready design # 設計チームの入口: 要件定義が一通りできているか（足りなければ終了コード 1 と足りないもの）
 uv run python tools/spec_check.py --release req # 要件のタグ（任意）を打てるか
 # 警告の重さは番号ごとの優先度（templates/standards/check-levels.yaml）: 高 = ゲートでエラー / 中 = docs/00-project/check-waivers.yaml に残す理由を書いたものだけ通す / 低 = 情報
@@ -148,6 +149,16 @@ uv run python tools/subsystems.py status        # サブシステムごとの件
 uv run python tools/deploy_gate.py check --target aws   # デプロイのフェーズゲート（poc・aws の環境が用意されているか。止まれば終了コード 1 と足りないもの）
 uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの後の疎通とエビデンス（URL・アプリの版・インフラの版・応答）
 ```
+
+### 案件の CI（どの変更で何が走るか）
+
+| PR の変更 | 走る job |
+|---|---|
+| どの PR でも | `test`・`spec-check`（必須の検査） |
+| `docs/`・`deliverables/`・`templates/`・見る側の道具 | 上に加えて `visual-check`（変わった `deliverables/` の文書だけ。見る側の道具・`templates/` が変われば全部） |
+
+- `test` の案件のテスト（`tests/tools` の外）はいつも全部を回す。道具のテスト（`tests/tools`）は、ふだんの PR では重いファイルを外す。全部を回すのは、汎用版の同期の PR（枝 `chore/harness-sync-`）・ラベル `full-test`（`harness-sync` も同じ）・手で起動・道具の側のファイル（`tools/`・`templates/`・`.claude/`・`.github/`・`pyproject.toml` など。`tools/ci_scope.py`）が変わった PR
+- `@e2e` のシナリオと `tests/e2e/` は CI では飛ぶ。手元で回して、結果を PR に書く
 
 ## 終わり方と完了の言い方
 

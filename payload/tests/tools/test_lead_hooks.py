@@ -228,12 +228,12 @@ def test_ふつうのテストは通す(project, cmd):
 
 
 def test_リードが書けるのは自分の置き場所だけ(tmp_path):
-    for ok in (".claude/state/lead/state.yaml", ".claude/state/tmp/a.txt", ".claude/state/tests-locked",
-               "docs/00-project/runs/a.yaml"):
+    for ok in (".claude/state/lead/state.yaml", ".claude/state/tmp/a.txt", "docs/00-project/runs/a.yaml"):
         assert write(ok, agent="lead") == "allow", ok
-    for ng in (".claude/state/visual/x.png", ".claude/state/loop.json", ".claude/state/a.py", "src/app.py"):
+    for ng in (".claude/state/visual/x.png", ".claude/state/loop.json", ".claude/state/a.py", "src/app.py",
+               "docs/00-project/test-locks/a.json"):
         assert write(ng, agent="lead") == "deny", ng
-    assert bash("mkdir -p .claude/state && touch .claude/state/tests-locked") == "allow"
+    assert bash("uv run python tools/test_lock.py lock --feature order") == "allow"
     assert bash("echo x > .claude/state/loop.json", agent="lead") == "deny"
 
 
@@ -402,6 +402,7 @@ def test_捨てない形は_人の会話では通す(project, cmd):
     "uv run python tools/tailor.py set DOC-P06 create=作成しない", "uv run python tools/tailor.py init --force",
     "uv run python tools/estimate.py rates set SE 1200000 --basis x", "uv run python tools/wbs_sync.py --apply --apply-deletes",
     "uv run python tools/wbs_sync.py --apply --choose=1=excel", "uv run python tools/wbs_sync.py --prefer excel --apply",
+    "uv run python tools/wbs_sync.py --apply --accept-unverified-base",
 ])
 def test_フェーズの承認とテーラリングの確定は_人を待つ(project, cmd):
     assert bash(cmd, root=project) == "deny", cmd

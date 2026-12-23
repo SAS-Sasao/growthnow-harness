@@ -366,7 +366,7 @@ class Model:
         else:
             head = s(it.get("code")) or rid   # 業務は業務の ID（○○マスタは親の業務の ID の枝番）
             name = f"{safe_file(head, 20)}_{safe_file(it.get('name'))}"
-        return DP.join(self.place(d), f"{name}.xlsx")
+        return DP.item_file(d, name, base=self.place(d))
 
     def set_name(self, kind: str, default: str) -> str:
         """個別の設計書の種類 → 目録の文書の名前（列の見出し・リンクの先の名前。目録が変わっても合う）。"""

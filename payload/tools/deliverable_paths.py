@@ -131,9 +131,9 @@ def doc_file(d: dict, ext: str) -> str:
 
 
 # ---------------------------------------------------------------- 1 件 1 ファイル（目録の each）
-def item_file(d: dict, name: str) -> str:
-    """1 件のファイル。name は拡張子の前（{行の ID}_{名前}）。"""
-    return join(doc_dir(d), f"{name}.xlsx")
+def item_file(d: dict, name: str, base: str | None = None) -> str:
+    """1 件のファイル（文書のフォルダの直下）。name は拡張子の前（{行の ID}_{名前}）。base は文書のフォルダを差し替えるとき（雛形の道具など）。"""
+    return join(doc_dir(d) if base is None else base, f"{name}.xlsx")
 
 
 # ---------------------------------------------------------------- レビュー指摘表

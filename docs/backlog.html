@@ -500,12 +500,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">165</td>
 <td data-label="内容"><div class="cw xl">名前を差し込んだ所の前後に、余分な空白が残る</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済み（0.7.9）</div></td>
 </tr>
 <tr>
 <td data-label="番号">166</td>
 <td data-label="内容"><div class="cw xl">項目名が英語のまま案件の生成物に出る所がある</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw">済み（0.7.9）</div></td>
 </tr>
 <tr>
 <td data-label="番号">167</td>
@@ -837,7 +837,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><strong>139 雛形集</strong>（済。0.4.18）: 文書ごとの空の見本を <code class="nw">docs/templates/blank/</code> に置いた（案件には配らない。空の原本は <code class="nw">payload/templates/blank/原本/</code>）。目録に文書が増えたら <code class="nw">tools/blank_templates.py</code> を回し直す。残っていること:</li>
 <li>目録に文書を足すときは、原本の形（schemas.md の YAML の例）も足す。無いと章立てだけの見本になりテストが落ちる</li>
 <li>フォルダの名前の表を、構成の実装（<code class="nw">deliverable_paths</code>）に置き換える</li>
-<li><code class="nw">render.py</code> の見出しの表に無い項目（<code class="nw">functions_excluded</code>・<code class="nw">rule</code>・<code class="nw">system</code>・<code class="nw">usd_jpy</code>・<code class="nw">as_of</code> など）は、案件の HTML にも YAML の項目名のまま出る見込み（未確認）。雛形では道具が差し替えている</li>
 <li><strong>140 テーラリング</strong>: 「成果物一覧で作成する/作成する中でも顧客提示/内部管理まで選択出来るといいね　理想は案件種別を選択すると一覧からある程度テーラリングされた状態で一覧を出せる。そこから人間が意思いれして最終版を確定みたいな」。外した文書は生成・検査・WBS から外れる。124 の開発方式の選択とつなぐ。0.5.0 で原本（<code>docs/00-project/tailoring.yaml</code>）・道具（<code class="nw">tools/tailor.py</code>）・成果物一覧の列・生成と検査と WBS の W8 への反映まで入れた。0.6.1 で WBS の初版の案（<code class="nw">wbs_plan</code>）と W8 に、作らない文書と作業を効かせた。残りは、<code class="cc nw">/pm-team</code> が案を出して人が確定する流れと、開発方式の選択（124）とのつなぎ</li>
 <li><strong>141 見積</strong>: 「見積もりは金額（千円）段位で出したい」「工数は最低0.5人月単位かな人日出したうえで最終的には切り上げで0.5人月単位で換算したい」。切り上げは参画する人ごと（WBS の担当者ごとに人日を集める）、金額 = 切り上げた人月 × その人の人月単価、千円未満も切り上げ。0.6.1 で <code class="nw">estimate.py calc</code> に人ごとの集計を足した（担当の無い分は役割ごとの「未割当」、切り上げは人ごとに全体で 1 回、契約を工程で分ける案件は人 × 契約）。残りは P90 のスライドに出すこと</li>
 <li><strong>142 インデックス</strong>: 今は履歴の表に機械的に付けるものと属性の unique だけ。基本設計でデータ設計の標準に方針、詳細設計でテーブルごとに決める（列・一意か・目的 = どの画面の検索・API の絞り込み・バッチの抽出・外部キーか・想定件数）。候補を検索条件・外部キーから出す。gen_ddl が <code class="nw">CREATE INDEX</code> を出し、テーブル定義書に索引のシートを足す。検査: 外部キーに索引が無い・検索に使う列に索引が無い・更新の多い表に索引が多すぎる</li>
@@ -988,12 +987,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">165</td>
 <td data-label="確かめたこと"><div class="cw xl">例: 「FN-007 を通す」は ID の所が名前になり、前後の空白は残る（<code class="nw">tools/people.py</code> の <code class="nw">prose</code>）</div></td>
-<td data-label="未確認・案"><div class="cw">出る所の件数は数えていない</div></td>
+<td data-label="未確認・案"><div class="cw">済み（0.7.9）。日本語の字と隣り合う空白は詰め、英数字どうしの間は残す</div></td>
 </tr>
 <tr>
 <td data-label="番号">166</td>
 <td data-label="確かめたこと"><div class="cw xl">139 の節で挙げた <code class="nw">functions_excluded</code>・<code class="nw">rule</code>・<code class="nw">system</code>・<code class="nw">usd_jpy</code>・<code class="nw">as_of</code> などは、<code class="nw">render.py</code> の見出しの表に無い</div></td>
-<td data-label="未確認・案"><div class="cw">案件の HTML に項目名のまま出るかは確かめていない</div></td>
+<td data-label="未確認・案"><div class="cw">済み（0.7.9）。原本の形の全部の項目名に見出しを持たせ、抜けはテストが落ちる。原本の形に無い項目を案件が足した場合は、項目名のまま出る</div></td>
 </tr>
 <tr>
 <td data-label="番号">167</td>

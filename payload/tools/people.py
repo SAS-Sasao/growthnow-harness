@@ -22,7 +22,15 @@ import yaml
 PEOPLE_FILE = "docs/01-requirements/02-business/stakeholders.yaml"
 SH_ID = re.compile(r"\bSH-\d{2,3}\b")
 # ID の後ろに付く読み手に不要な札（「SH-08・推定」の「推定」は呼び名の後ろの小さな札で出すので、ここでは消さない）
+
 JP_CHAR = re.compile(r"[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff01-\uff60]")   # 日本語の字（かな・漢字・全角の記号）
+# 後ろに名前が続く種類の言葉（「詳細 業務要件定義書」「機能 契約の単価の当てはめ」）。この後の空白は区切りなので残す
+KIND_WORD = re.compile(r"(?:詳細|画面|帳票|バッチ|ジョブ|機能|業務ルール|テーブル|エンティティ|決定表|担当|承認者)$")
+
+
+def joins(body: str) -> bool:
+    """body（空白を落とした前の文）と、続けて差し込む名前の間の空白を詰めるか。"""
+    return bool(body) and bool(JP_CHAR.match(body[-1])) and not KIND_WORD.search(body)
 
 
 def put_names(s: str, pattern: re.Pattern, repl) -> str:
@@ -35,7 +43,7 @@ def put_names(s: str, pattern: re.Pattern, repl) -> str:
         pre, end = s[last:m.start()], m.end()
         if named:
             body = pre.rstrip(" ")
-            if body and JP_CHAR.match(body[-1]):
+            if joins(body):
                 pre = body
             rest = s[end:].lstrip(" ")
             if rest and JP_CHAR.match(rest[0]):
@@ -107,7 +115,7 @@ class People:
                 k = next((k for k in range(len(name) - 1, 1, -1) if body.endswith(name[:k])), 0)
                 if k:
                     pre = body[: len(body) - k]
-                if pre.rstrip(" ") and JP_CHAR.match(pre.rstrip(" ")[-1]):
+                if joins(pre.rstrip(" ")):
                     pre = pre.rstrip(" ")
             # 名前を差し込んだ（または呼び名が日本語で終わる）所は、日本語の字との間の空白を詰める
             rest = s[end:].lstrip(" ")

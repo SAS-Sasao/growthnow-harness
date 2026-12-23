@@ -69,3 +69,13 @@ def test_隣が英数字や_ID_や記号の空白は残し_置き換えない_ID
     assert n.prose("先に FN-099 を通す") == "先に FN-099 を通す"
     assert n.humanize("先に SH-99 が確かめる") == "先に SH-99 が確かめる"
     assert n.prose("先に\nFN-007\nを通す") == "先に\n契約の単価の当てはめ\nを通す"
+
+
+def test_種類の言葉と名前の間の空白は区切りなので残す(tmp_path):
+    root = _root(tmp_path)
+    (root / "docs/x.yaml").write_text("items:\n  - {id: FN-007, name: 契約の単価の当てはめ}\n  - {id: DOC-R01, name: 業務要件定義書}\n", encoding="utf-8")
+    n = people.load_names(root)
+    assert n.prose("詳細 DOC-R01 第 3 部") == "詳細 業務要件定義書第 3 部"
+    assert n.prose("機能 FN-007 を通す") == "機能 契約の単価の当てはめを通す"
+    assert n.prose("担当 SH-02 が登録する") == "担当 営業事務が登録する"
+    assert people.load(root).humanize("担当 SH-02 が登録する") == "担当 営業事務が登録する"

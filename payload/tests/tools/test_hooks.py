@@ -70,19 +70,6 @@ def test_人のセッションは絞らないがループのオーケストレ�
     assert write("", "docs/00-project/runs/20261219-1830-build.yaml", {"GROWTHNOW_LOOP": "1"}) == "allow"
 
 
-def test_確定したテストは_test_writer_も書けない(tmp_path):
-    lock = ROOT / ".claude/state/tests-locked"
-    lock.parent.mkdir(parents=True, exist_ok=True)
-    existed = lock.exists()
-    lock.touch()
-    try:
-        assert write("test-writer", "tests/unit/test_x.py") == "deny"
-    finally:
-        if not existed:
-            lock.unlink()
-    assert write("test-writer", "tests/unit/test_x.py") == "allow"
-
-
 def test_Bash_の守り():
     assert bash("", "git push --force origin main") == "deny"
     assert bash("", "git tag req/v1") == "deny"

@@ -1,15 +1,44 @@
-# 汎用版のテスト: 管理コマンド・配るもの（payload）・手順書の HTML。payload のテストはファイル単位で 3 組に分けて同時に回す
-# （分け方は bin/ci_shard.py）。組の中でも pytest-xdist で
-# ファイル単位に並べる（同じファイルのテストは同じプロセス）。結果は test の job にまとめる
+# 汎用版のテスト（PR で回す。main への push では回さず、毎晩の nightly.yml が全件を回す）。
+# 目標: 普段の PR は 10 分以内に終わる。超えてきたら --durations の重いものを直すか、bin/ci_shard.py の目安の秒と組の数を見直す。
+#
+# - changes: 変わったのが md と docs/ だけなら、テストの組を飛ばして手順書の HTML の確かめだけにする（決め方は bin/ci_changes.py）
+# - shard: payload のテストはファイル単位で 3 組に分けて同時に回す（分け方は bin/ci_shard.py）。組の中でも pytest-xdist で
+#   ファイル単位に並べる（同じファイルのテストは同じプロセス）。1 組目は根の tests と手順書の HTML の確かめも回す
+# - test: 結果をまとめる。どの場合も必ず結果を返す
+#
+# ここには LibreOffice・Chromium・試しの案件を入れていないので、それが要るテストは飛ぶ（理由は -rs で出る）。nightly.yml が回す
 name: ci
+
 on:
   pull_request:
-  push:
-    branches: [main]
+
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.judge.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # HEAD は PR を base に入れた形のコミット。1 つ目の親との差が PR の変更
+      - id: judge
+        name: 文書だけの変更かを決める
+        run: |
+          set -euo pipefail
+          git -c core.quotepath=false diff --name-only --no-renames HEAD^1 HEAD | tee "$RUNNER_TEMP/changed.txt"
+          python3 bin/ci_changes.py < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
+
   shard:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -24,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           uv sync
-          uv run pytest -q tests
+          uv run pytest -q -rs tests
           uv run python bin/build_docs.py --check
       - name: 配るもの（payload）のテスト
         working-directory: payload
@@ -32,17 +61,35 @@ jobs:
           set -euo pipefail
           uv sync
           files=$(python3 ../bin/ci_shard.py ${{ matrix.shard }} 3)
-          uv run --with pytest-xdist==3.8.0 pytest -q -n auto --dist loadfile --durations=0 --durations-min=1 $files
+          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 $files
       - name: 配るもの（payload）の検査
         if: matrix.shard == 1
         working-directory: payload
-        run: |
-          set -euo pipefail
-          uv run python tools/spec_check.py
+        run: uv run python tools/spec_check.py
+
   test:
-    needs: shard
+    needs: [changes, shard]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: 3 組の全部が通ったか
-        run: test "${{ needs.shard.result }}" = success
+      - name: 結果をまとめる
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          SHARD: ${{ needs.shard.result }}
+        run: |
+          set -euo pipefail
+          echo "changes=$CHANGES docs_only=$DOCS_ONLY shard=$SHARD"
+          test "$CHANGES" = success
+          if [ "$DOCS_ONLY" = true ]; then test "$SHARD" = skipped; else test "$SHARD" = success; fi
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.docs_only == 'true'
+      - uses: astral-sh/setup-uv@v6
+        if: needs.changes.outputs.docs_only == 'true'
+      - name: 手順書の HTML（文書だけの変更）
+        if: needs.changes.outputs.docs_only == 'true'
+        run: |
+          set -euo pipefail
+          uv sync
+          uv run python bin/build_docs.py --check

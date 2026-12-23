@@ -111,7 +111,7 @@ def test_汎用版の台帳はエラー0件():
 
 def test_番号ごとに崩した見本のテストが在る():
     names = [n.name for n in ast.parse(pathlib.Path(__file__).read_text(encoding="utf-8")).body if isinstance(n, ast.FunctionDef)]
-    for n in range(1, 10):
+    for n in range(1, 11):
         assert any(x.startswith(f"test_ME{n}_") for x in names), f"ME{n} の崩した見本のテストが無い"
 
 
@@ -469,3 +469,22 @@ def test_頁は本文と照らした一文と担当の要約のままを分け�
     page = M.methods_page(M.Ctx(make(tmp_path, led)))
     assert "本文: 「週に一度の定例で共有する。」" in page
     assert page.count("担当の要約のまま（本文の一文とは照らしていない）") == 2   # 慣習のもう 1 本と方法の 1 本
+
+
+# ---------------------------------------------------------------- ME10 上げる作業の無い 未
+def test_ME10_未で番号も上げない理由も無いと警告(tmp_path):
+    led = ledger()
+    method(led)["requires"][0]["verified_by"] = []           # 未 にする
+    method(led).pop("backlog", None)
+    assert "ME10" in codes(make(tmp_path, led), "warn")
+    method(led)["backlog"] = [252]
+    assert "ME10" not in codes(make(tmp_path / "2", led), "warn")
+    method(led).pop("backlog")
+    method(led)["why_no_backlog"] = "公的な手引きの改訂を待つ"
+    assert "ME10" not in codes(make(tmp_path / "3", led), "warn")
+
+
+def test_ME10_一部の方法は番号が無くても警告しない(tmp_path):
+    led = ledger()
+    method(led).pop("backlog", None)
+    assert "ME10" not in codes(make(tmp_path, led), "warn")

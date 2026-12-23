@@ -10,7 +10,7 @@
 # 実務の記事の書き手: 会社の技術ブログは publisher に会社名だけ。個人の記事は publisher: 個人 と writer: 個人-NN（本名・ハンドルは載せない。
 # URL から辿れる。番号は別々の書き手を数えるためだけのもの）。題に付くブログ名の中のハンドルも外す。
 # 記事の quote は、台帳を作る側が本文を取り直して照らした一文（言っていること says の根拠）。quote の無い記事は、読んだ担当の要約のまま。
-# 検査: uv run python tools/methods.py --check（ME1〜ME9）。頁と担当の節: uv run python tools/methods.py sync
+# 検査: uv run python tools/methods.py --check（ME1〜ME10）。頁と担当の節: uv run python tools/methods.py sync
 meta:
   version: 1
   updated: 2026-12-24
@@ -3340,8 +3340,10 @@ methods:
   - kind: schema
     ref: nonfunctional-requirements.yaml#items.grade.level
   gap: '`grade: {id, level}`（`nfr-analyst.md`）・L1・`NFR:` の網羅（`render_slides.py`）'
-  plan: 済。ID で引くだけ
-  check_plan: 既存
+  plan: nfr-analyst から ID で引く（済）。項目を確かめる検査は未（293）
+  check_plan: 大項目ごとのレベルの選び漏れと重要項目の空きを出す検査と、それを崩した見本を足す（L1 は値が一覧に無いことだけを見る。293）
+  backlog:
+  - 293
   reviewed_on: 2026-12-24
   not_bound:
   - ref: L1
@@ -5428,8 +5430,10 @@ methods:
   - kind: tool
     ref: mig_design.py#check
   gap: 18 件が移行計画・移行設計の記載事項の `nfr` に全部対応（今回数えた）。Z3・Z5
-  plan: 足さない。migration-planner から ID で引く
-  check_plan: 既存の Z3・Z5。対応の一致を確かめるテストがあるかは未確認（無ければ足す）
+  plan: migration-planner から ID で引く（済）。項目を確かめる見本は未（294）
+  check_plan: Z3 の見本に D の項目を 1 つ空けたもの・レベルを決めていないものを足す。Z5 は移行性（D.4.2・D.4.3）の欄を空けた見本を足す（294）
+  backlog:
+  - 294
   reviewed_on: 2026-12-24
   not_bound:
   - ref: Z5

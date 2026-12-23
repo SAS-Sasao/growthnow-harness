@@ -9,7 +9,7 @@
   頁        汎用版の docs/methods.md と docs/sources.md（このファイルから作る。手で直さない）
   担当の節  .claude/agents/*.md の「## 方法（…）」の節（このファイルから作る。手で直さない）
 
-  uv run python tools/methods.py --check [--json]   # ME1〜ME9（エラーがあれば 1 で終わる）
+  uv run python tools/methods.py --check [--json]   # ME1〜ME10（エラーがあれば 1 で終わる）
   uv run python tools/methods.py sync              # 頁と担当の定義の節を作り直す
   uv run python tools/methods.py status [MT-…]     # 計算した状態
   uv run python tools/methods.py status --gaps     # 当て率を上げる候補（分ける項目・足す見本・backlog ごとの上がり）
@@ -28,6 +28,7 @@
   ME7 見直しの日が 1 年より前・出典の期限切れ                                        警告
   ME8 転載・事例の値を既定にした・慣習に既定の値がある（エラー）／欄が無く数えない（情報）
   ME9 出典の一覧の形（種別・実務の記事の書き手）・引かれない出典・無い出典を引いた・頁が台帳と違う  エラー
+  ME10 未 の方法に、上げる作業（backlog の番号）も上げない理由（why_no_backlog）も無い  警告
 
 実務の記事（kind: practitioner）は方法の practice.articles と慣習の seen_in から引く。1 本を決まりにしない。
 別々の書き手（会社は publisher、個人は writer の番号）の記事が 2 本以上あれば、頁に「実務で広く見られる」と出す（道具が数える）。
@@ -579,6 +580,15 @@ def check_age(ctx: Ctx, rep: Report, today: datetime.date) -> None:
                 rep.warn("ME7", f"{LEDGER}#{m['id']}", f"出典 {r} の期限（{e}）を過ぎた")
 
 
+def check_plan(ctx: Ctx, rep: Report) -> None:
+    """ME10: 未 の方法を、上げる作業が決まらないまま置かない。
+    止めるのは、未 のまま backlog の番号も why_no_backlog（上げない理由）も持たない方法。
+    番号の作業が本当にその項目を確かめるか、plan の文が状態と合うかは見ない（着手とレビューに残る）。"""
+    for m in ctx.methods:
+        if status(ctx, m)[0] == NOT_YET and not _list(m.get("backlog")) and not m.get("why_no_backlog"):
+            rep.warn("ME10", f"{LEDGER}#{m['id']}", "未 なのに、上げる作業（backlog の番号）も上げない理由（why_no_backlog）も無い")
+
+
 def check_values(ctx: Ctx, rep: Report) -> None:
     """ME8（PR-1 の分: 既定にしない側と、欄が無ければ数えない側）"""
     for m in ctx.methods:
@@ -685,6 +695,7 @@ def check(root: pathlib.Path, today: datetime.date | None = None) -> Report:
     check_caps(ctx, rep)
     check_age(ctx, rep, today or datetime.date.today())
     check_values(ctx, rep)
+    check_plan(ctx, rep)
     check_sources(ctx, rep)
     check_pages(ctx, rep)
     return rep

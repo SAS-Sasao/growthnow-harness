@@ -6,13 +6,13 @@
 
 版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。
 
-- 汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は `payload` のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る
-- `payload/tests` の環境に依るテストに目印（`needs_libreoffice`・`needs_chromium`・`needs_office`・`needs_trial`）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの `growthnow-trial-app` に変えた
+- なし
 
 ## 版の一覧
 
 | 版 | 日付 | PR | 変更の概要 |
 |---|---|---|---|
+| 0.7.8 | 2026-12-23 | — | 守りの穴をふさいだ。前置きの語（`nice`・`stdbuf`・`ionice` など）・`uv run`・`find -exec` の後ろの書き込みを見る。取り込みの道具は、案（`plan.json`）の書き先と移すファイルを範囲の中に限る（下の「0.7.8 の詳細」） |
 | 0.7.6 | 2026-12-23 | — | テーブル名の決まり（命名規則表のテーブル名の部）と、物理名の検査 D11.物理名を足した。設計の承認で止まる（残す理由を書けば通る）（下の「0.7.6 の詳細」） |
 | 0.7.5 | 2026-12-23 | — | 小さな不具合の直し。守りが道具の出力先の指定と `--` の無い `git checkout <ファイル>` を見る。`visual_check`・`render.py`・`render_slides.py` は、指定が無ければ本物の Office を使わない。D23 の誤検知・`design_trace.py --conflicts`・`inquiries.py` の `link` の字下げと空の原本への `merge` を直す（下の「0.7.5 の詳細」） |
 | 0.7.4 | 2026-12-23 | — | 様式の名前（IPA様式・デジタル庁様式）をファイル名から外した（6 文書。下の「0.7.4 の詳細」） |
@@ -48,6 +48,27 @@
 | 0.2.2 | 2026-12-19 | #3 | 自前の様式の文書（PJ 計画書・業務要件・システム要件・基本設計書）を Word から PowerPoint にした。名前が主で ID は従、人は呼び名、YAML を人が読む面に出さない。想定の画面一覧、状態遷移の条件分岐、縦の全体業務フロー（Excel）、成果物一覧の記載概要、部分の凍結を足した |
 | 0.2.1 | 2026-12-19 | #2 | README を足し、見た目の検査の誤検出を直した |
 | 0.2.0 | 2026-12-19 | #1 | 汎用版 0.2.0。作成・同期のコマンド、入口 `/pj`、技術選定とインフラのチーム、文書の様式 |
+
+## 0.7.8 の詳細
+
+守り（`.claude/hooks/`）の穴をふさいだ版である（backlog 161 の残りと 172）。
+
+| 穴 | 直し |
+|---|---|
+| `nice`・`stdbuf`・`ionice` などを前に付けた書き込みを守りが見ない（172） | 後ろのコマンドをそのまま走らせる前置きを表にした（`nice`・`ionice`・`stdbuf`・`chrt`・`taskset`・`timeout`・`flock`・`setsid`・`nohup`・`command`・`builtin`・`exec`・`time`・`sudo`・`doas`・`env`・`xargs`・`strace`・`ltrace`・`watch`・`parallel`・`busybox`・`setarch`・`linux32`・`linux64`・`chroot`・`unshare`・`prlimit`・`numactl`・`runuser`・`unbuffer`・`chronic`）。指定が場所を変える・ファイルに書く形（`env -C`・`sudo -D`・`time -o`・`strace -o`）も見る |
+| 中で走らせる形を守りが見ない | `uv run <コマンド>`・`find -exec`（`-execdir`・`-ok`・`-okdir`）・`su -c`・`runuser -c`・`script -c`・`eval`・`bash -c` の中のコマンドも見る。`uv run` の値を取る指定の一覧を広げ、`-w`（`--with` の短い形）と、まとめた短い指定（`-qw`）も止める |
+| コメントの行が 1 行あると、後ろの行が読まれない | 引用符の外のコメントだけを除いてから分ける |
+| `doc_import.py`・`intake.py` の `--apply --plan` は、`plan.json` の中で指すファイルへ書く・移すので、守りが見ない（161） | 道具の側で、書き先は原本の YAML、移すファイルは受け口（`deliverables/_incoming/`）の中だけにした（違えば何も書かずに終わる）。人がいない間は守りも案の中を読み、範囲の外・人を待つ所・読めない案を止める |
+| 同じ道具の `--root` が案件の外を指せる | 人がいない間と、担当（`intake.py`・`doc_import.py`）は止める |
+
+人と話しているセッションの判定は、この版で止める形を増やしていない（もともと守っている所への書き込みは、書き方を変えても止まる）。
+
+見ない形は残る（[後でやること](./backlog.md)の 172〜173）。`rsync`・`install`・`ln`・`dd` の書き先、逆引用符の中、`bash x.sh`・`./x.sh`・`source` で走らせるスクリプトの中身、ファイルから対象を渡す形（`xargs -a`）は見ない。
+
+あわせて、前の版の後に入っていた版を上げていない変更を、この版に含める。
+
+- 汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は `payload` のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る
+- `payload/tests` の環境に依るテストに目印（`needs_libreoffice`・`needs_chromium`・`needs_office`・`needs_trial`）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの `growthnow-trial-app` に変えた
 
 ## 0.7.6 の詳細
 

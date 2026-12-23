@@ -260,12 +260,13 @@ def _req_names(m, row: dict) -> str:
 
 
 def _decisions(m, row: dict) -> str:
-    """「決定の頭（DC-001）」。決定の記録に無い ID は ID のまま。"""
+    """「決定の 1 文目の頭（DC-001）」。決定の記録に無い ID は ID のまま。"""
     raw = _raw(m, "pj:decisions")
     out = []
     for i in mig_check.refs(row, "decided"):
         text = s((raw.get(i) or {}).get("decision"))
-        out.append(f"{head(text, DECISION_HEAD)}（{i}）" if text else i)
+        name = line_breaks.sentence_parts(text, "。")[0].strip().rstrip("。") if text else ""   # 名前は 1 文目（2 文目は理由や条件）
+        out.append(f"{head(name, DECISION_HEAD)}（{i}）" if name else i)
     return "\n".join(out)
 
 

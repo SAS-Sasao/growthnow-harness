@@ -71,10 +71,14 @@ def test_対応の行は現行仕様の頭と件数と要件の名前を出す()
     assert "未決" not in note
 
 
-def test_決定は名前を添え_長い決定は文節で切る():
+def test_決定は名前を添え_名前は1文目で長ければ文節で切る():
     cols, rows, _ = DB.view_rows(model(), "tm_map")
-    two = dict(zip(heads(cols), rows[1]))["決定"]
-    assert two.endswith("…（DC-002）") and two.startswith("受注の締めは翌営業日の 9 時にする") and len(two) <= 40
+    assert dict(zip(heads(cols), rows[1]))["決定"] == "受注の締めは翌営業日の 9 時にする（DC-002）"   # 2 文目は出さない
+    m = model()
+    m.y["pj:decisions"]["items"][0]["decision"] = "帳票の出力は画面の照会に置き換えて紙の帳票は新しいシステムでは作らないことにする（月次を除く）"
+    cols, rows, _ = DB.view_rows(m, "tm_map")
+    one = dict(zip(heads(cols), rows[0]))["決定"]
+    assert one.startswith("帳票の出力は") and one.endswith("…（DC-001）") and len(one) <= 30 + len("…（DC-001）")
     m = model("items:\n  - {id: TL-001, business: 受注登録, function: 金額の計算, decided: DC-009}\n")
     cols, rows, _ = DB.view_rows(m, "tm_map")
     assert dict(zip(heads(cols), rows[0]))["決定"] == "DC-009"   # 記録が無い ID はそのまま（MG1 がエラーにする）

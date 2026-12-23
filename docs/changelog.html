@@ -515,22 +515,22 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </thead>
 <tbody>
 <tr>
-<td data-label="項目">短い問い</td>
+<td data-label="項目"><div class="cw">短い問い</div></td>
 <td data-label="前">ID で区切った一番長い部分が 8 字未満なら見ない</td>
 <td data-label="後"><div class="cw">句読点を残して全文で比べる（5 字以上。公開の原本にもある言い方は除く）</div></td>
 </tr>
 <tr>
-<td data-label="項目">比べ方</td>
+<td data-label="項目"><div class="cw">比べ方</div></td>
 <td data-label="前">空白を除くだけ</td>
 <td data-label="後"><div class="cw">句読点・記号・空白・全角半角・語尾（ですか／でしょうか／ますか）をそろえる</div></td>
 </tr>
 <tr>
-<td data-label="項目">顧客の問合せと同じ書き出し</td>
-<td data-label="前">エラー（直しようが無い）</td>
-<td data-label="後"><div class="cw">全文で比べる。全文も同じなら ID だけを見る</div></td>
+<td data-label="項目"><div class="cw">書き出しが業務の言い方と同じ（原本や顧客の問合せにある）</div></td>
+<td data-label="前">エラー（直しようが無いことがある）</td>
+<td data-label="後"><div class="cw">先頭 40 字で比べる。顧客の問合せと 40 字まで同じなら ID だけを見る</div></td>
 </tr>
 <tr>
-<td data-label="項目">内部だけの語</td>
+<td data-label="項目"><div class="cw">内部だけの語</div></td>
 <td data-label="前">見ない</td>
 <td data-label="後"><div class="cw">内部の問合せ（問い・案・理由・回答）にだけある 4 字以上の片仮名・漢字・英字の語が出れば警告（<code class="nw">Q5.語</code>。中。残す理由で通せる）</div></td>
 </tr>

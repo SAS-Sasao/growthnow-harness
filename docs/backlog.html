@@ -530,7 +530,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">171</td>
 <td data-label="内容"><div class="cw xl">実装チームに superpowers（Claude Code のプラグイン）の思想と実行論を取り入れる。BDD と同居させる</div></td>
-<td data-label="状態"><div class="cw xl">一部済（0.7.12 で期待値の守りの穴を塞いだ。赤の確かめの道具と、担当と Skill の文の追加は未着手。優先度 高。2026-12-23 オーナー依頼。下の 171 の節）</div></td>
+<td data-label="状態"><div class="cw xl">一部済（0.7.12 で期待値の守りの穴を塞いだ。0.7.14 で赤の確かめの道具 <code class="nw">tools/red_check.py</code> を足した。残りの担当と Skill の文の追加は未着手。優先度 高。2026-12-23 オーナー依頼。下の 171 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">172</td>
@@ -601,6 +601,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">188</td>
 <td data-label="内容"><div class="cw xl">検査 MG1（トレーサビリティマトリックス）が見ない形が 12 件ある（指す ID の種類違い・決定の無い区分・非互換による変更の要件の欠け・変更の理由の欠け・廃止なのに要件あり・<code class="nw">items</code> の区分の新規・<code class="nw">new</code> の要件の欠けと ID の重なり・同じ業務 × 機能の 2 行・現行仕様に無い機能の行・機能名の空き・移し方の一覧に無い値・<code class="nw">req</code> の形の誤り）</div></td>
 <td data-label="状態"><div class="cw xl">未着手（#58 のレビューで分かった分）</div></td>
+</tr>
+<tr>
+<td data-label="番号">189</td>
+<td data-label="内容"><div class="cw xl">公開・反映の守り（デプロイのモードが local の止め）に残るすり抜け: 道具の名前を変数にする形（<code class="nw">$x deploy</code>）・<code class="nw">node node_modules/…</code> の直呼び・<code class="nw">gh run rerun</code>・Vercel と Netlify の REST・<code class="nw">@aws-amplify/cli</code>・<code class="nw">npm run</code> の deploy で始まらない名前。読み方も、YAML の別の所が壊れた <code class="nw">project.yaml</code> は守りと <code class="nw">deploy_gate</code> でずれ得る。同じ型: <code class="nw">deploy_gate</code> が読む <code>docs/00-project/environments.yaml</code> の「反映済」も作業中のファイルで、AI が書ける。守りのスクリプトが例外で落ちると、Claude Code は操作を通す。人と話すセッションの AI は守りのファイル（<code class="nw">.claude/hooks/</code>・<code class="nw">.claude/settings*.json</code>）を Edit・<code class="nw">sed -i</code>・リダイレクトで書き換えられ、全部の守りが外れる。置いたスクリプトが <code class="nw">.git</code> の記録と reflog の両方を偽る形・子のプロセスで git の環境変数を差し込むか設定を一時だけ差し替えて fetch する形は見えない</div></td>
+<td data-label="状態"><div class="cw xl">未着手（<code class="nw">PUBLISH_URL</code>・<code class="nw">ALIASES</code> に足す、<code class="nw">npm run</code> は <code class="nw">package.json</code> の中身を見る案）。<code class="nw">environments.yaml</code> は main の版も読む。鍵と人の承認の壁は入れた（HARNESS.md「脅威の見方」）。残りは、守りのファイルの書き換えを managed settings（利用者が書き換えられない設定）で止める案と、AI の GitHub の認証を人の認証と分ける案（GitHub App）。人の決め待ち: 非公開の Free・Pro・Team は Required reviewers が使えない・AI が人の管理者の <code class="nw">gh</code> の認証を使える・AI 専用の GitHub App（HARNESS.md「脅威の見方」の「残る穴と、それを塞ぐ人の決め」）。誤って止める形: <code class="nw">local</code> の間の <code>GIT_SSH_COMMAND='ssh -i …' git fetch</code>（鍵を選ぶだけの指定は通す案）。<code class="nw">settings.json</code> の hooks に <code class="nw">"onFailure": "block"</code> を足す（Claude Code v2.1.295 以上。公式の文書 https://code.claude.com/docs/en/hooks.md で確かめた）</div></td>
 </tr>
 <tr>
 <td data-label="番号">190</td>
@@ -1305,32 +1310,32 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="見出し">赤の質</td>
 <td data-label="superpowers の考え"><div class="cw">正しい理由で落ちるのを見る（エラーでなく失敗・未実装のため）</div></td>
-<td data-label="汎用版の今"><div class="cw">test-writer は「実装の無い所で落ちる」まで。落ちた理由は分けない</div></td>
+<td data-label="汎用版の今"><div class="cw xl">済み（0.7.14。<code class="nw">tools/red_check.py</code> が理由を分ける）。残り: 許しの一覧 <code class="nw">red_allow</code> を実行の記録の形（<code class="nw">lead/references/qa.md</code>）に載せる。統括が実行の記録を <code class="nw">--allow</code> に渡して自分で走らせる決まりにする。設計に例外のクラスが無いと、例外の型を正しく指すテストは未確認になり、<code class="nw">pytest.raises(Exception)</code> に弱めると未確認が消える（期待が弱くなる。今は test-writer の文の決まりだけ。<code class="nw">red_check</code> が <code class="nw">pytest.raises(Exception)</code> をテストの誤りにすれば仕組みで止まる）</div></td>
 </tr>
 <tr>
 <td data-label="見出し">1 件ずつ緑と最小の実装</td>
 <td data-label="superpowers の考え"><div class="cw">1 本ずつ通し、毎回テスト全体を回す。頼まれていないものを作らない</div></td>
-<td data-label="汎用版の今"><div class="cw">まとめて通す。作りすぎの決まりとレビューの観点が無い</div></td>
+<td data-label="汎用版の今"><div class="cw xl">まとめて通す。作りすぎの決まりとレビューの観点が無い</div></td>
 </tr>
 <tr>
 <td data-label="見出し">原因を調べてから直す</td>
 <td data-label="superpowers の考え"><div class="cw">仮説を立てて最小の変更で試す。3 回直して駄目なら作りを疑う</div></td>
-<td data-label="汎用版の今"><div class="cw">3 回でモデルを上げる・5 周で人を呼ぶ。原因の調べの手順は無い</div></td>
+<td data-label="汎用版の今"><div class="cw xl">3 回でモデルを上げる・5 周で人を呼ぶ。原因の調べの手順は無い</div></td>
 </tr>
 <tr>
 <td data-label="見出し">統括が自分で確かめる</td>
 <td data-label="superpowers の考え"><div class="cw">担当の「済んだ」は差分と今回の実行で確かめる</div></td>
-<td data-label="汎用版の今"><div class="cw">担当の返答の書き方はあるが、統括が確かめ直す決まりは無い</div></td>
+<td data-label="汎用版の今"><div class="cw xl">担当の返答の書き方はあるが、統括が確かめ直す決まりは無い</div></td>
 </tr>
 <tr>
 <td data-label="見出し">計画の粒度</td>
 <td data-label="superpowers の考え"><div class="cw">タスクごとにファイル・確かめのコマンド・期待する出力。テストが当たらない入力も挙げる</div></td>
-<td data-label="汎用版の今"><div class="cw">PR の本文に対象のシナリオと UT の表</div></td>
+<td data-label="汎用版の今"><div class="cw xl">PR の本文に対象のシナリオと UT の表</div></td>
 </tr>
 <tr>
 <td data-label="見出し">指摘の受け方</td>
 <td data-label="superpowers の考え"><div class="cw">指摘は検証してから直し、誤りは根拠で返す。黙って捨てない</div></td>
-<td data-label="汎用版の今"><div class="cw">「指摘があれば実装へ戻る」だけ</div></td>
+<td data-label="汎用版の今"><div class="cw xl">「指摘があれば実装へ戻る」だけ</div></td>
 </tr>
 </tbody>
 </table>

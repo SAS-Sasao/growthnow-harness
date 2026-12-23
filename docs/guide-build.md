@@ -11,7 +11,8 @@
 ## このチームでできること
 
 - 凍結した仕様（タグ `spec/vN`）の feature ごとに、テストを書く → 確定する → 実装する → レビューのループを回す（`build-loop`）
-- 環境（Dockerfile・`compose.yaml`・`.devcontainer/`）を用意する（`env-engineer`）
+- 環境（Dockerfile・`compose.yaml`・`.devcontainer/`）と、アプリの依存の定義・lock を用意する（`env-engineer`。実装の担当は依存を書けず、足したいときは `env-engineer` に頼む）
+- `project.yaml` の `run.deploy` が `local`（既定。未設定も同じ）の間は、AI が外へ公開・反映するコマンドを守りが止める（push・PR・CI・マージはふだんどおり。`poc`・`aws` に変えるのは人で、main にマージする。守りは作業中の値と main の値の両方を読む）
 - デプロイのモード（`local` 既定・`poc`・`aws`）を選んで、受入のエビデンスを出す
 - 要件定義の途中で画面の動きを見せたいとき、一部の機能だけ先に作る（PoC）
 
@@ -59,7 +60,7 @@
 
 <div class="auto" markdown="1">
 
-環境の用意（`env-engineer`：Dockerfile・`compose.yaml`）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる。
+環境の用意（`env-engineer`：Dockerfile・`compose.yaml`）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。確定の前に、テストが落ちた理由を `tools/red_check.py` で分け、テストの誤り・未確認（足りない名前が設計と合いきらないもの）・実装の前から通るテストが無いことを確かめる。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる。
 
 </div>
 
@@ -74,7 +75,7 @@
 <details class="note" markdown="1">
 <summary>補足: <code>poc</code>・<code>aws</code> が止まる条件（デプロイのフェーズゲート）</summary>
 
-`poc`・`aws` は、環境の記録（`docs/00-project/environments.yaml`。**インフラのチームが反映と疎通の後に PR で書く**）を見るフェーズゲート（`tools/deploy_gate.py`）が、Skill の頭（ループに入る前）と Actions（`build-loop` の最初の step・`deploy` の `gate` の job と各 job の頭）の両方で止める。止まると、足りないもの（環境の記録が無い・状態が「反映済」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで `/infra-team --env aws`」が出る。AI の判断で `local` に落として進めることはしない。
+`poc`・`aws` は、環境の記録（`docs/00-project/environments.yaml`。**インフラのチームが反映と疎通の後に PR で書く**）を見るフェーズゲート（`tools/deploy_gate.py`）が、Skill の頭（ループに入る前）と Actions（`build-loop` の最初の step・`deploy` の `gate` の job と各 job の頭）の両方で止める（`gate` の job は secret を読まず、secret は environment を使う job の頭で見る）。外に出す job は environment（`poc`・`production`）を使い、人の承認を待つ（設定の手順は `.claude/HARNESS.md`「脅威の見方」、確かめは `tools/publish_keys.py`）。止まると、足りないもの（環境の記録が無い・状態が「反映済」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで `/infra-team --env aws`」が出る。AI の判断で `local` に落として進めることはしない。
 
 `aws` の job は `deploy/aws.sh`（`release-engineer` が書く。中身は案件の技術スタックで決まる）を呼ぶ。無ければ止まる。
 

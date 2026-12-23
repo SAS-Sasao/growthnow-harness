@@ -6,14 +6,27 @@
 
 版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。
 
-- 汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は `payload` のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る
-- `payload/tests` の環境に依るテストに目印（`needs_libreoffice`・`needs_chromium`・`needs_office`・`needs_trial`）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの `growthnow-trial-app` に変えた
+### デプロイのモードが local の案件の守りと、依存の定義の書き手
+
+アプリ全体を実装チームに任せる前の備えを 2 つ足した。
+
+| 対象 | 内容 |
+|---|---|
+| デプロイのモードが `local` の案件 | `project.yaml` の `run.deploy` が `local`（未設定・知らない値・ファイル無しも `deploy_gate.py` と同じで `local`）のとき、`guard_bash.py` が外へ公開・反映するコマンドを止める。守りは作業中の値と main に入った値（`origin/main`。読めなければ `local`）の両方を読み、どちらかが `local` なら止める。`vercel`・`netlify deploy`・`gh workflow run`／`enable`（反映しない workflow を除く）・`gh api` の dispatches・トンネル（`ngrok`・`cloudflared`・`lt`・`tailscale funnel`・`ssh -R`）・`aws` の書き込み・`cdk deploy`・`terraform apply`・`docker push`・`fly`・`railway` など。前置き（`env`・`timeout`・`nice`・`sudo`）・`bash -c`・`npx` の後ろも見る。push・PR・CI・マージと、手元の `docker compose`・`uv run`・`npm run dev`・`curl localhost` は通る |
+| 緩める書き換え | `run.deploy` を `local` から `poc`・`aws` に変える Edit・Write は、どのセッションでも止まる。`local` の間は `project.yaml` に書くコマンド（`sed -i`・`yq -i`・`python -c`・`cp`・リダイレクトなど）も止まる（読むコマンドは通る）。`origin/main` の記録を手で動かす操作（`git update-ref`・`git remote set-url`・`.git/` への書き込みなど）も止まる。`project.yaml` に触る main への PR は、案件リードはマージせず人を待つ（CODEOWNERS にも足した） |
+| `poc`・`aws` の案件 | この止めは当たらない。今までの守り（`vercel --prod`・`terraform apply`・`aws` の書き込みなど）とフェーズゲートのまま |
+| アプリの依存 | `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json` は `env-engineer` だけが書く。`implementer`・`test-writer` は Edit・Write も `uv add`・`npm install <名前>` も止まり、足したいときは `env-engineer` に頼む |
+
+**同期した案件への影響**: ひな形の `run.deploy` は `local` なので、同期すると、これまで通っていた AI の `vercel deploy`（本番でない反映）・`docker push`・`ngrok`・`gh workflow run deploy` などが止まる。権限の表で打てる `poc-deploy`（N05）と `/poc` の反映も同じ（要件の途中の PoC も「今回はローカル」のうちは出さない）。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。切り替えた後は N05 のとおり AI が反映まで進める。反映の守りは `origin/main` を読むので、remote の無い手元だけの案件は `local` 扱いになる。
+
+**守れないもの**: コマンドの文字列で見るので、シェルのスクリプトの中身・MCP の道具は見ない。守りのファイル（`.claude/hooks/`・`settings.json`）を人と話すセッションの AI が書き換える形も、この版では止めていない（最後の守りは main の枝の保護と CODEOWNERS）。
 
 ## 版の一覧
 
 | 版 | 日付 | PR | 変更の概要 |
 |---|---|---|---|
-| 0.7.7 | 2026-12-24 | — | デプロイのモードが `local` の案件では、AI が外へ公開・反映するコマンドを守りが止める。アプリの依存の定義と lock は `env-engineer` だけが書く（下の「0.7.7 の詳細」） |
+| 0.7.8 | 2026-12-24 | — | WBS の Excel の「取込の基準」が書き換わっていれば取り込みを止める。位置づけの図が下限の字でも入らないときは、箱の余白を詰めて 1 枚に入れる（下の「0.7.7 の詳細」） |
+| 0.7.7 | 2026-12-24 | — | 守りの穴をふさいだ。前置きの語（`nice`・`stdbuf`・`ionice` など）・`uv run`・`find -exec` の後ろの書き込みを見る。取り込みの道具は、案（`plan.json`）の書き先と移すファイルを範囲の中に限る（下の「0.7.7 の詳細」） |
 | 0.7.6 | 2026-12-23 | — | テーブル名の決まり（命名規則表のテーブル名の部）と、物理名の検査 D11.物理名を足した。設計の承認で止まる（残す理由を書けば通る）（下の「0.7.6 の詳細」） |
 | 0.7.5 | 2026-12-23 | — | 小さな不具合の直し。守りが道具の出力先の指定と `--` の無い `git checkout <ファイル>` を見る。`visual_check`・`render.py`・`render_slides.py` は、指定が無ければ本物の Office を使わない。D23 の誤検知・`design_trace.py --conflicts`・`inquiries.py` の `link` の字下げと空の原本への `merge` を直す（下の「0.7.5 の詳細」） |
 | 0.7.4 | 2026-12-23 | — | 様式の名前（IPA様式・デジタル庁様式）をファイル名から外した（6 文書。下の「0.7.4 の詳細」） |
@@ -50,20 +63,63 @@
 | 0.2.1 | 2026-12-19 | #2 | README を足し、見た目の検査の誤検出を直した |
 | 0.2.0 | 2026-12-19 | #1 | 汎用版 0.2.0。作成・同期のコマンド、入口 `/pj`、技術選定とインフラのチーム、文書の様式 |
 
+## 0.7.8 の詳細
+
+backlog 164 と 167 の直し。
+
+**164 WBS の取り込みの基準**。取り込み（`tools/wbs_sync.py`）は、作ったときの値（隠した「取込の基準」）と Excel の値が同じ欄を「人は直していない」と読む。基準を直しと同じ値に書き換えると、直しが黙って落ちていた。
+
+| 項目 | 内容 |
+|---|---|
+| 確かめの値 | `render` が作る Excel の「取込の基準」に、基準の全部の行の sha256 を持つ |
+| 合わないとき | 何も書かずに止める（値の書き換え・行の欠け）。直しは作り直した Excel に手で入れ直す |
+| 無いとき | 同じく止める。前の版で作った Excel か、値が消されたのかを道具は見分けられない |
+| 無い Excel の取り込み | 前の版で作った Excel だと人が確かめたときだけ、`--apply --accept-unverified-base` で取り込む。指定で通したことは、取り込みの案の知らせに残る |
+| 人がいない間 | 権限の表の W10（人が決める項目）に `--accept-unverified-base` を足し、打てないようにした |
+| 選ばなかった案 | 基準を Git の控えに持つ案は、Excel がどの回の render のものかを分ける控えを毎回残す必要があり、手元の Excel が古いと比べられない |
+
+確かめの値は鍵を持たないので、値まで計算し直す書き換えは見つけられない（うっかりや、道具が中身だけを直した場合を止める）。
+
+**同期した案件への影響**: 0.7.8 より前の版で作った WBS の Excel は、確かめの値を持たないので、取り込みが一度止まる。`render` で作り直した Excel に直しを手で入れ直すか、人が確かめたうえで `--accept-unverified-base` を付ける。
+
+**167 位置づけの図**。下限の字（8pt）でも 1 枚に入らないときは、次の順にする。今の目録と試しの案件の図は変わらない。
+
+| 順 | すること |
+|---|---|
+| 1 | これまでどおり、字を 10pt から下限まで下げる |
+| 2 | 冒頭の文を、受ける元と引き継ぐ先の 2 行、次に太い枠の文の 1 行まで短くする（図は同じ） |
+| 3 | 箱の中の余白を 6pt から 3pt に詰める（線と列はそのまま） |
+| 4 | それでも入らなければ、検査が「図が下の帯に重なる」と直し方（`map_group`・`map_with` でまとめる）を出し、`render` が失敗する |
+
+同じフェーズに追加できる箱の数は、要件定義で 0 → 4、基本設計で 2 → 6、プロジェクト計画で 4 → 8 になった（今の目録に箱を足して数えた）。マイグレの 8 文書を 1 文書 1 箱にしても 1 枚に入る。ただし 8 箱を足した図は線が混み、`visual_check --engine libreoffice` の P5「線どうしが交わる」の警告が、位置づけの枚 1 枚につき 2 件から 3 件に増える（本物の PowerPoint では見ていない）。
+
+選ばなかった案は次のとおりである。列を 2 段に折る案は、図の幅にほとんど余りが無く、8 箱を足すと高さが下がらなかった。2 枚に分ける案は、位置づけの枚は 1 枚というオーナーの決定（2026-12-20）に反する。
+
 ## 0.7.7 の詳細
 
-アプリ全体を実装チームに任せる前の備えを 2 つ足した版である。
+守り（`.claude/hooks/`）の穴をふさいだ版である（backlog 161 の残りと 172）。
 
-| 対象 | 内容 |
+| 穴 | 直し |
 |---|---|
-| デプロイのモードが `local` の案件 | `project.yaml` の `run.deploy` が `local`（未設定・知らない値・ファイル無しも `deploy_gate.py` と同じで `local`）のとき、`guard_bash.py` が外へ公開・反映するコマンドを止める。守りは作業中の値と main に入った値（`origin/main`。読めなければ `local`）の両方を読み、どちらかが `local` なら止める。`vercel`・`netlify deploy`・`gh workflow run`／`enable`（反映しない workflow を除く）・`gh api` の dispatches・トンネル（`ngrok`・`cloudflared`・`lt`・`tailscale funnel`・`ssh -R`）・`aws` の書き込み・`cdk deploy`・`terraform apply`・`docker push`・`fly`・`railway` など。前置き（`env`・`timeout`・`nice`・`sudo`）・`bash -c`・`npx` の後ろも見る。push・PR・CI・マージと、手元の `docker compose`・`uv run`・`npm run dev`・`curl localhost` は通る |
-| 緩める書き換え | `run.deploy` を `local` から `poc`・`aws` に変える Edit・Write は、どのセッションでも止まる。`local` の間は `project.yaml` に書くコマンド（`sed -i`・`yq -i`・`python -c`・`cp`・リダイレクトなど）も止まる（読むコマンドは通る）。`origin/main` の記録を手で動かす操作（`git update-ref`・`git remote set-url`・`.git/` への書き込みなど）も止まる。`project.yaml` に触る main への PR は、案件リードはマージせず人を待つ（CODEOWNERS にも足した） |
-| `poc`・`aws` の案件 | この止めは当たらない。今までの守り（`vercel --prod`・`terraform apply`・`aws` の書き込みなど）とフェーズゲートのまま |
-| アプリの依存 | `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json` は `env-engineer` だけが書く。`implementer`・`test-writer` は Edit・Write も `uv add`・`npm install <名前>` も止まり、足したいときは `env-engineer` に頼む |
+| `nice`・`stdbuf`・`ionice` などを前に付けた書き込みを守りが見ない（172） | 後ろのコマンドをそのまま走らせる前置きを表にした（`nice`・`ionice`・`stdbuf`・`chrt`・`taskset`・`timeout`・`flock`・`setsid`・`nohup`・`command`・`builtin`・`exec`・`time`・`sudo`・`doas`・`env`・`xargs`・`strace`・`ltrace`・`watch`・`parallel`・`busybox`・`setarch`・`linux32`・`linux64`・`chroot`・`unshare`・`prlimit`・`numactl`・`runuser`・`unbuffer`・`chronic`）。指定が場所を変える・ファイルに書く形（`env -C`・`sudo -D`・`time -o`・`strace -o`）も見る |
+| 中で走らせる形を守りが見ない | `uv run <コマンド>`・`find -exec`（`-execdir`・`-ok`・`-okdir`）・`su -c`・`runuser -c`・`script -c`・`eval`・`bash -c` の中のコマンドも見る。`uv run` の値を取る指定の一覧を広げ、`-w`（`--with` の短い形）と、まとめた短い指定（`-qw`）も止める |
+| `bash -c -- '…'` のような `-c` の後ろの指定、`flock --command`・`script -c'…'`・`su --session-command`、前置きの道具の値を取る指定（`strace -O`・`unshare --propagation`・`chroot --userspec`・`setarch` の arch の後ろ・`strace --fault`・`parallel --halt` など）ですり抜ける | 指定を飛ばして中のコマンドを読む。シェルは `bash`・`sh`・`zsh`・`dash`・`ksh`・`rbash`・`ash`・`mksh` を見る |
+| `script` のログのファイル、`find -fprint`・`-fprint0`・`-fprintf`・`-fls` の書き先を見ない。`sed --in` のような省略形を見ない | 書き先として見る。省略形も見る |
+| 読み切れない形を通していた | 人がいない間は止める（3 段以上の入れ子の `bash -c`・`eval`、シェルへの標準入力と `bash <(…)`、変数や後から渡すコマンド）。人がいるときは今までどおり |
+| `sed -i` の式を書き先に数える。一時の置き場所をフォルダで行き先にすると場所の外と読む。`sed -Ei`・`--in-place` を見ない | 式は数えない。`.claude/state/tmp` そのものも置き場所にする。まとめた指定と長い指定も見る |
+| 対象が `{}` のままの止めは、理由から直し方が分からない | 理由に直し方を書く |
+| コメントの行が 1 行あると、後ろの行が読まれない | 引用符の外のコメントだけを除いてから分ける |
+| `doc_import.py`・`intake.py` の `--apply --plan` は、`plan.json` の中で指すファイルへ書く・移すので、守りが見ない（161） | 道具の側で、書き先は原本の YAML、移すファイルは受け口（`deliverables/_incoming/`）の中だけにした（違えば何も書かずに終わる）。人がいない間は守りも案の中を読み、範囲の外・人を待つ所・読めない案を止める |
+| 同じ道具の `--root` が案件の外を指せる | 人がいない間と、担当（`intake.py`・`doc_import.py`）は止める |
 
-**同期した案件への影響**: ひな形の `run.deploy` は `local` なので、同期すると、これまで通っていた AI の `vercel deploy`（本番でない反映）・`docker push`・`ngrok`・`gh workflow run deploy` などが止まる。権限の表で打てる `poc-deploy`（N05）と `/poc` の反映も同じ（要件の途中の PoC も「今回はローカル」のうちは出さない）。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。切り替えた後は N05 のとおり AI が反映まで進める。反映の守りは `origin/main` を読むので、remote の無い手元だけの案件は `local` 扱いになる。
+人と話しているセッションでは、もともと止めている操作・守っている所・担当の書いてよい場所の外は、前置き・`find -exec`・`bash -c`・`script` のログ・`find -fprint` などを通しても止まる。あわせて、担当は、対象が `{}` のままで場所が読めない形が新しく止まる（探し始めが書いてよい場所の外の `find . -name '*.orig' -exec rm {} \;` や `-exec sed -i … {} +`、`ls | xargs -I{} rm {}`）。`find src …` のように書いてよい場所を探す形は通る。担当の `intake.py`・`doc_import.py` は、`--root` で案件の外を指すと止まる。
 
-**守れないもの**: コマンドの文字列で見るので、シェルのスクリプトの中身・MCP の道具は見ない。守りのファイル（`.claude/hooks/`・`settings.json`）を人と話すセッションの AI が書き換える形も、この版では止めていない（最後の守りは main の枝の保護と CODEOWNERS）。
+見ない形は残る（[後でやること](./backlog.md)の 172〜173）: 対象を後から渡す形（`xargs -a`・`git ls-files … | xargs sed -i` など）、git の alias（`git co`）、`rsync`・`install`・`ln`・`dd of=` の書き先、道具が自分で開く書き先（`sort -o`・`curl -o`・`patch`・`tar -x`・sed の `w` など）、`1>` のように番号を付けた書き込み先、逆引用符の中、`bash x.sh`・`./x.sh`・`source`・`node` で走らせるスクリプトの中身、`find -delete`（人がいない印の上から探す形は止める）、前置きの道具の指定のうち表に無いもの、表に無いシェル（`fish`・`csh` など）や道具（`tmux`・`screen` など）に渡すコマンド。人がいるときは、3 段以上の入れ子の `bash -c`・`eval` の中と、`echo … | bash`・`bash <<<`・`bash <(…)`・`bash -c "$X"` で渡すコマンドも見ない（人がいない間は止める）。
+
+あわせて、前の版の後に入っていた版を上げていない変更を、この版に含める。
+
+- 汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は `payload` のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る
+- `payload/tests` の環境に依るテストに目印（`needs_libreoffice`・`needs_chromium`・`needs_office`・`needs_trial`）を付けた。試しの案件の場所は、特定の環境の固定のパスから、ホームの `growthnow-trial-app` に変えた
 
 ## 0.7.6 の詳細
 

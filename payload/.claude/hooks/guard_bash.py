@@ -6,7 +6,8 @@ import re
 import shlex
 
 from _common import LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, policy, read_input, rel, root, who
-from _lead_bash import UNREADABLE, Git, gh_reason, main_git, move, run_targets, signal_reason, tool_outputs, unwrap
+from _lead_bash import (PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, gh_reason, main_git, move, moved, plan_reason,
+                        root_reason, run_targets, shell_args, signal_reason, tool_outputs, unread_reason, unwrap)
 from _project_guards import dependency_reason, mode_file_write, moves_remote_record, publish_reason
 
 inp = read_input()
@@ -91,7 +92,7 @@ def git_calls(c: str, where, depth: int = 0):
             parts[-1].append(t)
     for words in parts:
         words = words[:next((i for i, w in enumerate(words) if w.startswith("#")), len(words))]     # コメント
-        _, bare = unwrap(words)
+        marks, bare = unwrap(words)
         if bare and bare[0] in ("cd", "pushd"):
             to = [w for w in bare[1:] if w == "-" or not w.startswith("-")]
             where = move(where, to[0] if to else "~")
@@ -99,13 +100,11 @@ def git_calls(c: str, where, depth: int = 0):
             name = t.rpartition("/")[2]
             if depth < 2 and name == "eval":
                 yield from git_calls(" ".join(words[i + 1:]), where, depth + 1)
-            if depth < 2 and name in ("bash", "sh", "zsh"):
-                for j in range(i + 1, len(words) - 1):
-                    if re.fullmatch(r"-\w*c", words[j]):
-                        yield from git_calls(words[j + 1], where, depth + 1)
+            if depth < 2 and name in SHELLS and (text := shell_args(words[i:])[0]):
+                yield from git_calls(text, where, depth + 1)
             if name != "git":
                 continue
-            j, at = i + 1, where
+            j, at = i + 1, moved(marks, where)                        # env -C・sudo -D の先
             while j < len(words) and words[j].startswith("-"):
                 if words[j] == "-C" and j + 1 < len(words):
                     at = move(at, words[j + 1])
@@ -198,6 +197,50 @@ if re.search(r"\bneonctl\b[^;&|]*\b(delete|reset)\b", cmd):
 pol = policy()
 
 
+def sed_files(args: list[str]) -> list[str]:
+    """sed -i が書き換えるファイル。式（-e・-f が無ければ最初の引数）は数えない。"""
+    files, given, rest = [], False, list(args)
+    while rest:
+        a = rest.pop(0)
+        if a == "--":
+            files += rest
+            break
+        key, eq, _ = a.partition("=")           # --expression・--file は省略形も（--e・--fi）
+        long = len(key) > 2 and ("--expression".startswith(key) or len(key) > 3 and "--file".startswith(key))
+        if re.fullmatch(r"-[nErsz]*[ef]", a) or (long and not eq):
+            given, rest = True, rest[1:]
+        elif re.match(r"-[nErsz]*[ef]", a) or long:
+            given = True
+        elif not a.startswith("-"):
+            files.append(a)
+    return files if given else files[1:]
+
+
+def word_writes(toks: list[str], branch_ok: bool) -> list[str]:
+    """1 つのコマンドの語が、書き換える・消す先（らしきもの）。"""
+    if not toks:
+        return []
+    head, out = toks[0].rpartition("/")[2], []
+    if head in ("mv", "cp") and len(toks) >= 3:
+        out.append(toks[-1])
+    if head in ("rm", "truncate"):
+        out += [t for t in toks[1:] if not t.startswith("-")]
+    if head == "sed" and any(re.match(r"-[nErszbu]*i", t) or len(t) > 2 and "--in-place".startswith(t.partition("=")[0])
+                             for t in toks[1:]):
+        out += sed_files(toks[1:])
+    if head == "git" and len(toks) > 1 and toks[1] in ("checkout", "restore", "rm", "mv"):
+        found = [t for t in toks[2:] if "/" in t]
+        if branch_ok and toks[1] == "checkout":
+            if "--" in toks:
+                found = toks[toks.index("--") + 1:]
+            elif "-b" in toks or "-B" in toks:
+                found = []
+            else:
+                found = [t for t in found if (root(inp) / t).exists()]
+        out += found
+    return out
+
+
 def written_paths(c: str, branch_ok: bool = False) -> list[str]:
     """コマンドが書き込む先（らしきもの）。読むだけのコマンド（pytest の 2>&1 など）は拾わない。
     branch_ok: git checkout のブランチ名（feat/x）を書き込み先に数えない（案件リードは枝を切る）。"""
@@ -206,30 +249,22 @@ def written_paths(c: str, branch_ok: bool = False) -> list[str]:
         out += [m for m in re.findall(r"(?<![0-9&])>{1,2}\s*['\"]?([^\s'\";&|]+)", part) if not m.startswith("&") and m != "/dev/null"]
         if m := re.search(r"\btee\s+(?:-a\s+)?(\S+)", part):
             out.append(m.group(1))
-        toks = part.split()
-        if not toks:
-            continue
-        head = toks[0]
-        if head in ("mv", "cp") and len(toks) >= 3:
-            out.append(toks[-1])
-        if head in ("rm", "truncate") or (head == "sed" and any(t.startswith("-i") for t in toks[1:])):
-            out += [t for t in toks[1:] if not t.startswith("-")]
-        if head == "git" and len(toks) > 1 and toks[1] in ("checkout", "restore", "rm", "mv"):
-            found = [t for t in toks[2:] if "/" in t]
-            if branch_ok and toks[1] == "checkout":
-                if "--" in toks:
-                    found = toks[toks.index("--") + 1:]
-                elif "-b" in toks or "-B" in toks:
-                    found = []
-                else:
-                    found = [t for t in found if (root(inp) / t).exists()]
-            out += found
+        if (words := part.split())[:1] != ["sed"]:          # sed は引用符を解いた語（下）で見る。空白の入る式を数え違える
+            out += word_writes(words, branch_ok)
     base = root(inp)
+    # 前置き（nice・timeout など）を外し、bash -c の中と改行の後まで分けた語でも見る
+    cwd = pathlib.Path(inp.get("cwd") or base)
+    for env, words in expand(c):
+        found = word_writes(words, branch_ok) + [e[len("@out="):] for e in env if e.startswith("@out=")]
+        if any(e.startswith("@cd=") for e in env):                        # env -C・sudo -D の先への相対
+            to = moved(env, cwd)
+            found = [UNREADABLE + t if to is None else str(to / t) for t in found]
+        out += [t for t in found if t != "/dev/null"]
     res = []
     for o in out:
         r = rel(o.strip("'\""), base)
         res.append(r if r is not None else o)
-    return res
+    return list(dict.fromkeys(res))
 
 
 def tool_written(c: str) -> list[str]:
@@ -245,7 +280,13 @@ def tool_written(c: str) -> list[str]:
 
 
 def shown(paths: list[str]) -> str:
-    return ", ".join(f"書き先が変数で読めない: {t[len(UNREADABLE):]}" if t.startswith(UNREADABLE) else t for t in paths)
+    out = ", ".join(f"書き先が変数で読めない: {t[len(UNREADABLE):]}" if t.startswith(UNREADABLE) else t for t in paths)
+    if any("{}" in t for t in paths):
+        out += "。{} は find -exec・xargs の対象で、場所が読めない。find は探す場所を自分の書いてよい所にする（担当なら src/ など）。xargs はパスを書いて 1 件ずつ打つ"
+    return out
+
+
+TMP = [".claude/state/tmp", ".claude/state/tmp/*"]   # 一時のファイルの置き場所（行き先にフォルダだけを書く形も）
 
 
 if lead_session(inp):   # 人がいない間の案件リード（担当にも当てる）
@@ -261,20 +302,29 @@ if lead_session(inp):   # 人がいない間の案件リード（担当にも当
     # 行き先が main になる push・merge は、書き方に関わらず今の枝まで解いて止める（案件の値で W12 を下げても同じ）
     if reason := main_git(cmd, pathlib.Path(inp.get("cwd") or root(inp))):
         deny(f"{LEAD_MARK} W12 main へのマージ: {reason}。作業の枝に push して PR を出し、マージは tools/lead_merge.py を通す")
+    if reason := unread_reason(cmd):
+        deny(f"{LEAD_MARK} W11 {reason}")
     if reason := run_targets(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp)):
         deny(f"{LEAD_MARK} W11 走らせるものは tests/ と tools/ の中だけ: {reason}")
     if reason := signal_reason(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp)):
         deny(f"{LEAD_MARK} W11 {reason}のは人だけ。人に `! rm .claude/state/lead/active` のように打ってもらう")
     if reason := gh_reason(cmd):
         deny(f"{LEAD_MARK} gh の使い方: {reason}。受け箱の「聞きたいこと」にする")
+    if reason := root_reason(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp)):
+        deny(f"{LEAD_MARK} W11 {reason}")
+    if reason := plan_reason(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp), LA.write_guards(cfg)):
+        deny(f"{LEAD_MARK} W11 {reason}")
     mine = written_paths(plain, branch_ok=True) + tool_written(plain)
     for op, what, g in LA.write_guards(cfg):
         if any(match(t, [g]) for t in mine):
             deny(f"{LEAD_MARK} {op} {what}: Bash でも書かない（{g}）")
     if agent == "lead" or (agent and agent not in pol["agents"]):
-        outside = [t for t in mine if not match(t, pol["lead"] + [".claude/state/tmp/*"])]
+        outside = [t for t in mine if not match(t, pol["lead"] + TMP)]
         if outside:
             deny(f"{LEAD_MARK} 案件リードは Bash でも書いてよい場所の外（{shown(outside)}）に書かない")
+
+if agent in pol["agents"] and (reason := root_reason(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp), PLAN_TOOLS)):
+    deny(f"{agent} は {reason}")
 
 if reason := discards_changes(cmd, pathlib.Path(inp.get("cwd") or root(inp))):     # 案件リードかどうかに関わらず
     deny(f"{LEAD_MARK} {reason}" if lead_session(inp) else reason)
@@ -303,7 +353,7 @@ if agent in deps["agents"]:
         deny(f"{agent} は依存の定義と lock を変えない（{changed}）。{deps['hint']}")
 # 担当は Bash でも、書いてよい場所（policy.json）と一時のファイルの置き場所（.claude/state/tmp/）にしか書かない
 if agent in pol["agents"] and targets:
-    allowed = list(pol["agents"][agent]) + [".claude/state/tmp/*"]
+    allowed = list(pol["agents"][agent]) + TMP
     outside = [t for t in targets if not match(t, allowed)]
     if outside:
         deny(f"{agent} は Bash でも書いてよい場所の外（{shown(outside)}）に書けない。一時のファイルは .claude/state/tmp/ に置く")

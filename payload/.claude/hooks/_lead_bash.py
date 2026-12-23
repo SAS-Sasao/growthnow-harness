@@ -10,7 +10,7 @@ import re
 import shlex
 import subprocess
 
-SHELLS = ("bash", "sh", "zsh", "dash", "ksh")
+SHELLS = ("bash", "sh", "zsh", "dash", "ksh", "rbash", "ash", "mksh")
 PUSH_VALUE = ("-o", "--push-option", "--receive-pack", "--exec", "--repo")
 RUNNERS = ("uv", "uvx", "pytest", "python", "python3")
 SIGNALS = (".claude/state/lead/active", ".claude/state/lead/stop")   # 人がいない印と、止める合図
@@ -53,10 +53,10 @@ PREFIXES = {
     "strace": ("abeEIoOpPsSuUX", ("--output", "--trace", "--trace-path", "--signal", "--status", "--abbrev", "--verbose", "--raw",
                                     "--read", "--write", "--kvm", "--attach", "--user", "--env", "--columns", "--string-limit",
                                     "--const-print-style", "--summary-syscall-overhead", "--summary-sort-by", "--summary-columns",
-                                    "--interruptible", "--detach-on"), 0),
-    "ltrace": ("aeolnpsuwF", ("--output",), 0),
+                                    "--interruptible", "--detach-on", "--fault", "--inject"), 0),
+    "ltrace": ("aADeFlnopsuwx", ("--output", "--config", "--library"), 0),
     "watch": ("nq", ("--interval", "--equexit"), 0),
-    "parallel": ("aEIjLnNPsS", ("--arg-file", "--colsep", "--delay", "--jobs", "--joblog", "--load", "--max-args", "--max-procs",
+    "parallel": ("adEIjLnNPsS", ("--arg-file", "--colsep", "--delay", "--delimiter", "--env", "--halt", "--halt-on-error", "--jobs", "--joblog", "--load", "--max-args", "--max-procs",
                                 "--memfree", "--nice", "--results", "--retries", "--rpl", "--sshlogin", "--sshloginfile", "--tagstring",
                                 "--timeout", "--tmpdir", "--wd", "--workdir"), 0),
     "busybox": ("", (), 0), "linux32": ("", (), 0), "linux64": ("", (), 0),
@@ -77,6 +77,9 @@ STDIN_PATH = re.compile(r"/dev/stdin|/dev/fd/0|/proc/[^/]+/fd/0")
 # 値を取らない長い指定のうち、値を取る指定の省略形にも見えるもの
 FLAGS = ("--summary", "--tag")
 FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")
+FIND_PRINTS = ("-fprint", "-fprint0", "-fprintf", "-fls")     # 次の語のファイルに書く
+SCRIPT_WRITES = ("--log-in", "--log-out", "--log-io", "--log-timing")          # script の、ファイルに書く長い指定
+SCRIPT_TAKES = ("--command", "--echo", "--logging-format", "--output-limit")   # 値を取るだけの指定
 KEYWORDS = ("then", "do", "else", "elif", "if", "while", "until", "coproc", "{", "!")   # 後ろにコマンドが来る語
 # 前置きの指定のうち、働く場所を変えるもの（@cd=）と、ファイルに書くもの（@out=）。印は環境の指定の並びに混ぜて返す
 PREFIX_CHDIR = {"env": ("-C", "--chdir"), "sudo": ("-D", "--chdir")}
@@ -158,6 +161,36 @@ def shell_string(name: str, args: list[str]) -> str | None:
     return None
 
 
+def script_outputs(args: list[str]) -> list[str]:
+    """script が書くファイル（ログの指定と、位置の引数の写し）。"""
+    out, rest, options = [], list(args), True
+    while rest:
+        a = rest.pop(0)
+        if options and a == "--":
+            options = False
+        elif options and a.startswith("--"):
+            key, eq, value = a.partition("=")
+            if key.startswith("--t"):                                   # --timing[=file]
+                out.append(value)
+            elif len(key) > 2 and any(o.startswith(key) for o in SCRIPT_WRITES):
+                out.append(value if eq else rest.pop(0) if rest else "")
+            elif not eq and len(key) > 2 and any(o.startswith(key) for o in SCRIPT_TAKES):
+                del rest[:1]
+        elif options and len(a) > 1 and a[0] == "-":
+            for j, c in enumerate(a[1:], 1):
+                if c == "t":                                            # -t[file]
+                    out.append(a[j + 1:])
+                    break
+                if c in "IOBTcEmo":
+                    value = a[j + 1:] or (rest.pop(0) if rest else "")
+                    if c in "IOBT":
+                        out.append(value)
+                    break
+        else:
+            out.append(a)
+    return [f for f in out if f and not f.startswith("/dev/")]
+
+
 def shell_args(words: list[str]) -> tuple[str | None, bool]:
     """bash -c などの (渡す文, 標準入力からコマンドを読むか)。-c の後の指定（--・-x・-o pipefail）は飛ばして最初の引数を読む。
     文が無いのに -c があれば、文は ""（どこから来るか分からない）。-c も走らせるファイルも無ければ標準入力。"""
@@ -184,7 +217,7 @@ def shell_args(words: list[str]) -> tuple[str | None, bool]:
             break
     if given:
         return rest[i] if i < len(rest) else "", False
-    return None, stdin or i >= len(rest) or bool(STDIN_PATH.fullmatch(rest[i]))
+    return None, stdin or i >= len(rest) or rest[i] == "<(" or bool(STDIN_PATH.fullmatch(rest[i]))     # <( は bash <(…)
 
 
 def split_words(text: str) -> list[str]:
@@ -236,6 +269,11 @@ def unwrap(words: list[str]) -> tuple[list[str], list[str]]:
             w.pop(0)
         elif name == "command" and any(re.fullmatch(r"-p*[vV]p*", a) for a in w[1:2]):
             break                                   # command -v は在りかを出すだけで走らせない
+        elif name == "script":
+            env += ["@out=" + f for f in script_outputs(w[1:])]
+            if (text := shell_string(name, w[1:])) is None:
+                break
+            w = ["sh", "-c", "--", text]
         elif name in SHELL_STRING and (text := shell_string(name, w[1:])) is not None:
             w = ["sh", "-c", "--", text]
         elif name == "setarch" and w[1:2] and w[1].startswith("-"):     # arch を省いた形
@@ -273,15 +311,21 @@ def unread_reason(cmd: str) -> str | None:
     for env, words in expand(cmd):
         if DEEP in env:
             return "入れ子が深く読み切れない。分けて打つ"
-        if words[0].rpartition("/")[2] not in SHELLS:
-            continue
-        text, stdin = shell_args(words)
+        name, text, stdin = words[0].rpartition("/")[2], None, False
+        if name in SHELLS:
+            text, stdin = shell_args(words)
+        elif name in ("source", "."):
+            stdin = words[1:2] == ["<("]
+        if ">(" in words[:-1]:                               # tee a >(bash) は、書いた内容がシェルに渡る
+            stdin = stdin or words[words.index(">(") + 1].rpartition("/")[2] in SHELLS
         if stdin:
-            return "シェルに標準入力でコマンドを渡す形は読み切れない。コマンドをそのまま打つ"
+            hint = "。heredoc の本文にシェルの名前だけの行があるときは、本文をファイルの道具で書くか、引用符の中に入れる"
+            return "シェルに標準入力でコマンドを渡す形は読み切れない。コマンドをそのまま打つ" + (
+                hint if re.search(r"(?<!<)<<(?!<)", cmd) else "")
         if text is None:
             continue
         heads = [w[0] for _, w in map(unwrap, segments(text)) if w]
-        if not text or any(h.startswith(("$", "`")) or "{}" in h for h in heads):
+        if not text or any(h.startswith(("$", "`", "<(")) or "{}" in h for h in heads):
             return "シェルに変数や後から渡す形でコマンドを渡すと読み切れない。コマンドをそのまま打つ"
     return None
 
@@ -300,7 +344,7 @@ def uv_inner(words: list[str]) -> tuple[list[str], list[str]]:
 
 def found_commands(words: list[str]):
     """find の -exec などで走らせる語の並び。{} は探し始める場所を付けた形（src/{}）にする。"""
-    rest = words[1:] if words[0] not in FIND_RUNS else []
+    rest = words[1:] if words[0] not in FIND_RUNS + FIND_PRINTS else []
     while rest and re.fullmatch(r"-[HLPD]|-O\d?", rest[0]):
         rest = rest[2 if rest[0] == "-D" else 1:]
     starts = list(itertools.takewhile(lambda x: not x.startswith(("-", "!")), rest)) or ["."]
@@ -318,7 +362,9 @@ def inside(env: list[str], words: list[str], depth: int) -> list[tuple[list[str]
         more, inner = uv_inner(words)
         if inner:
             out += inside(env + more, inner, depth)
-    elif head == "find" or words[0] in FIND_RUNS:
+    elif head == "find" or words[0] in FIND_RUNS + FIND_PRINTS:     # \; の後ろは別の区切りになる
+        printed = [words[i + 1] for i, a in enumerate(words[:-1]) if a in FIND_PRINTS]
+        out[0] = (env + ["@out=" + f for f in printed if not f.startswith("/dev/")], words)
         for found in found_commands(words):
             more, inner = unwrap(found)
             if inner:

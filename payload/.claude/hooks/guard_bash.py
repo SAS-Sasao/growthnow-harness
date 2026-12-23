@@ -202,9 +202,11 @@ def sed_files(args: list[str]) -> list[str]:
         if a == "--":
             files += rest
             break
-        if re.fullmatch(r"-[nErsz]*[ef]", a) or a in ("--expression", "--file"):
+        key, eq, _ = a.partition("=")           # --expression・--file は省略形も（--e・--fi）
+        long = len(key) > 2 and ("--expression".startswith(key) or len(key) > 3 and "--file".startswith(key))
+        if re.fullmatch(r"-[nErsz]*[ef]", a) or (long and not eq):
             given, rest = True, rest[1:]
-        elif re.match(r"-[nErsz]*[ef]|--(expression|file)=", a):
+        elif re.match(r"-[nErsz]*[ef]", a) or long:
             given = True
         elif not a.startswith("-"):
             files.append(a)
@@ -220,7 +222,8 @@ def word_writes(toks: list[str], branch_ok: bool) -> list[str]:
         out.append(toks[-1])
     if head in ("rm", "truncate"):
         out += [t for t in toks[1:] if not t.startswith("-")]
-    if head == "sed" and any(re.match(r"-[nErsz]*i|--in-place", t) for t in toks[1:]):
+    if head == "sed" and any(re.match(r"-[nErszbu]*i", t) or len(t) > 2 and "--in-place".startswith(t.partition("=")[0])
+                             for t in toks[1:]):
         out += sed_files(toks[1:])
     if head == "git" and len(toks) > 1 and toks[1] in ("checkout", "restore", "rm", "mv"):
         found = [t for t in toks[2:] if "/" in t]
@@ -276,7 +279,7 @@ def tool_written(c: str) -> list[str]:
 def shown(paths: list[str]) -> str:
     out = ", ".join(f"書き先が変数で読めない: {t[len(UNREADABLE):]}" if t.startswith(UNREADABLE) else t for t in paths)
     if any("{}" in t for t in paths):
-        out += "。{} は find -exec・xargs の対象で、場所が読めない。find は探す場所を書いてよい所（src/ など）にする。xargs はパスを書いて 1 件ずつ打つ"
+        out += "。{} は find -exec・xargs の対象で、場所が読めない。find は探す場所を自分の書いてよい所にする（担当なら src/ など）。xargs はパスを書いて 1 件ずつ打つ"
     return out
 
 

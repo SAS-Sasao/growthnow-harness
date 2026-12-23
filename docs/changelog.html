@@ -481,12 +481,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td><div class="cw xl"><code class="nw">uv run &lt;コマンド&gt;</code>・<code class="nw">find -exec</code>（<code class="nw">-execdir</code>・<code class="nw">-ok</code>・<code class="nw">-okdir</code>）・<code class="nw">su -c</code>・<code class="nw">runuser -c</code>・<code class="nw">script -c</code>・<code class="nw">eval</code>・<code class="nw">bash -c</code> の中のコマンドも見る。<code class="nw">uv run</code> の値を取る指定の一覧を広げ、<code class="nw">-w</code>（<code class="nw">--with</code> の短い形）と、まとめた短い指定（<code class="nw">-qw</code>）も止める</div></td>
 </tr>
 <tr>
-<td><div class="cw xl"><code class="nw">bash -c -- '…'</code> のような <code class="nw">-c</code> の後ろの指定、<code class="nw">flock --command</code>・<code class="nw">script -c'…'</code>・<code class="nw">su --session-command</code>、前置きの道具の値を取る指定（<code class="nw">strace -O</code>・<code class="nw">unshare --propagation</code>・<code class="nw">chroot --userspec</code>・<code class="nw">setarch</code> の arch の後ろ など）ですり抜ける</div></td>
-<td><div class="cw xl">指定を飛ばして中のコマンドを読む</div></td>
+<td><div class="cw xl"><code class="nw">bash -c -- '…'</code> のような <code class="nw">-c</code> の後ろの指定、<code class="nw">flock --command</code>・<code class="nw">script -c'…'</code>・<code class="nw">su --session-command</code>、前置きの道具の値を取る指定（<code class="nw">strace -O</code>・<code class="nw">unshare --propagation</code>・<code class="nw">chroot --userspec</code>・<code class="nw">setarch</code> の arch の後ろ・<code class="nw">strace --fault</code>・<code class="nw">parallel --halt</code> など）ですり抜ける</div></td>
+<td><div class="cw xl">指定を飛ばして中のコマンドを読む。シェルは <code class="nw">bash</code>・<code class="nw">sh</code>・<code class="nw">zsh</code>・<code class="nw">dash</code>・<code class="nw">ksh</code>・<code class="nw">rbash</code>・<code class="nw">ash</code>・<code class="nw">mksh</code> を見る</div></td>
+</tr>
+<tr>
+<td><div class="cw xl"><code class="nw">script</code> のログのファイル、<code class="nw">find -fprint</code>・<code class="nw">-fprint0</code>・<code class="nw">-fprintf</code>・<code class="nw">-fls</code> の書き先を見ない。<code class="nw">sed --in</code> のような省略形を見ない</div></td>
+<td><div class="cw xl">書き先として見る。省略形も見る</div></td>
 </tr>
 <tr>
 <td><div class="cw xl">読み切れない形を通していた</div></td>
-<td><div class="cw xl">人がいない間は止める（3 段以上の入れ子の <code class="nw">bash -c</code>・<code class="nw">eval</code>、シェルへの標準入力、変数や後から渡すコマンド）。人がいるときは今までどおり</div></td>
+<td><div class="cw xl">人がいない間は止める（3 段以上の入れ子の <code class="nw">bash -c</code>・<code class="nw">eval</code>、シェルへの標準入力と <code class="nw">bash &lt;(…)</code>、変数や後から渡すコマンド）。人がいるときは今までどおり</div></td>
 </tr>
 <tr>
 <td><div class="cw xl"><code class="nw">sed -i</code> の式を書き先に数える。一時の置き場所をフォルダで行き先にすると場所の外と読む。<code class="nw">sed -Ei</code>・<code class="nw">--in-place</code> を見ない</div></td>
@@ -511,8 +515,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<p>人と話しているセッションの判定は、この版で止める形を増やしていない（もともと守っている所への書き込みは、書き方を変えても止まる）。</p>
-<p>見ない形は残る（<a href="./backlog.html">後でやること</a>の 172〜173）: 対象を後から渡す形（<code class="nw">xargs -a</code>・<code>git ls-files … | xargs sed -i</code> など）、git の alias（<code class="nw">git co</code>）、<code class="nw">rsync</code>・<code class="nw">install</code>・<code class="nw">ln</code>・<code class="nw">dd of=</code> の書き先、<code class="nw">1&gt;</code> のように番号を付けた書き込み先、逆引用符の中、<code class="nw">bash x.sh</code>・<code class="nw">./x.sh</code>・<code class="nw">source</code>・<code class="nw">node</code> で走らせるスクリプトの中身、<code class="nw">find -delete</code>（人がいない印の上から探す形は止める）、前置きの道具の指定のうち表に無いもの。人がいるときは、3 段以上の入れ子の <code class="nw">bash -c</code>・<code class="nw">eval</code> の中と、<code class="nw">echo … | bash</code>・<code class="nw">bash &lt;&lt;&lt;</code>・<code class="nw">bash -c "$X"</code> で渡すコマンドも見ない（人がいない間は止める）。</p>
+<p>人と話しているセッションでは、もともと止めている操作・守っている所・担当の書いてよい場所の外は、前置き・<code class="nw">find -exec</code>・<code class="nw">bash -c</code>・<code class="nw">script</code> のログ・<code class="nw">find -fprint</code> などを通しても止まる。あわせて、担当は、対象が <code class="nw">{}</code> のままで場所が読めない形が新しく止まる（探し始めが書いてよい場所の外の <code>find . -name '*.orig' -exec rm {} \;</code> や <code class="nw">-exec sed -i … {} +</code>、<code class="nw">ls | xargs -I{} rm {}</code>）。<code class="nw">find src …</code> のように書いてよい場所を探す形は通る。担当の <code class="nw">intake.py</code>・<code class="nw">doc_import.py</code> は、<code class="nw">--root</code> で案件の外を指すと止まる。</p>
+<p>見ない形は残る（<a href="./backlog.html">後でやること</a>の 172〜173）: 対象を後から渡す形（<code class="nw">xargs -a</code>・<code>git ls-files … | xargs sed -i</code> など）、git の alias（<code class="nw">git co</code>）、<code class="nw">rsync</code>・<code class="nw">install</code>・<code class="nw">ln</code>・<code class="nw">dd of=</code> の書き先、道具が自分で開く書き先（<code class="nw">sort -o</code>・<code class="nw">curl -o</code>・<code class="nw">patch</code>・<code class="nw">tar -x</code>・sed の <code class="nw">w</code> など）、<code class="nw">1&gt;</code> のように番号を付けた書き込み先、逆引用符の中、<code class="nw">bash x.sh</code>・<code class="nw">./x.sh</code>・<code class="nw">source</code>・<code class="nw">node</code> で走らせるスクリプトの中身、<code class="nw">find -delete</code>（人がいない印の上から探す形は止める）、前置きの道具の指定のうち表に無いもの、表に無いシェル（<code class="nw">fish</code>・<code class="nw">csh</code> など）や道具（<code class="nw">tmux</code>・<code class="nw">screen</code> など）に渡すコマンド。人がいるときは、3 段以上の入れ子の <code class="nw">bash -c</code>・<code class="nw">eval</code> の中と、<code class="nw">echo … | bash</code>・<code class="nw">bash &lt;&lt;&lt;</code>・<code class="nw">bash &lt;(…)</code>・<code class="nw">bash -c "$X"</code> で渡すコマンドも見ない（人がいない間は止める）。</p>
 <p>あわせて、前の版の後に入っていた版を上げていない変更を、この版に含める。</p>
 <ul>
 <li>汎用版の CI を見直した（配る道具の動きは変えない）。md と docs/ だけを変えた PR は <code class="nw">payload</code> のテストを飛ばし、根の tests と手順書の HTML の確かめだけにする。main への push では回さず、毎晩の nightly が LibreOffice・日本語のフォント・Chromium・試しの案件を入れて全件を回し、落ちたら Issue を立てる。PR の古い実行は打ち切る</li>

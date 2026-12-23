@@ -263,3 +263,55 @@ def test_読めない対象は直し方を理由に書く(cmd, words):
 def test_読み切れない理由を書く():
     out = run("guard_bash.py", {"agent_type": "", "tool_input": {"command": "bash -c \"sh -c \\\"sh -c 'ls'\\\"\""}}, LEAD)
     assert "入れ子が深く読み切れない。分けて打つ" in out["hookSpecificOutput"]["permissionDecisionReason"], out
+
+
+# ---------------------------------------------------------------- 再レビューの指摘（PR #53）
+@pytest.mark.parametrize("cmd", [
+    "rbash -c 'cp a .claude/settings.json'", "ash -c 'cp a .claude/settings.json'", "busybox ash -c 'cp a .claude/settings.json'",
+    "mksh -c 'cp a .claude/settings.json'",
+    "strace --fault openat:when=9999 cp a .claude/settings.json", "strace --inject openat:when=9999 cp a .claude/settings.json",
+    "ltrace -x main cp a .claude/settings.json", "ltrace -A 5 cp a .claude/settings.json",
+    "parallel -d , cp a .claude/settings.json ::: x", "parallel --halt now,fail=1 cp a .claude/settings.json ::: x",
+    "parallel --env X cp a .claude/settings.json ::: x",
+    "sed --in s/a/b/ .claude/settings.json", "sed --in-pl=.bak s/a/b/ .claude/settings.json", "sed -i --e=s/a/b/ .claude/settings.json",
+    "script -qc true .claude/settings.json", "script -c true -a .claude/settings.json", "script .claude/settings.json",
+    "script -q --log-out .claude/settings.json -c true", "script -T .claude/settings.json -c true /dev/null",
+    "script -qO.claude/settings.json -c true", "script -I .claude/settings.json", "script -B .claude/settings.json",
+    "script --timing=.claude/settings.json -c true /dev/null", "script -t.claude/settings.json -c true /dev/null",
+    "find docs -fprint .claude/settings.json", "find docs -fprint0 .claude/settings.json",
+    "find docs -fprintf .claude/settings.json x", "nice find docs -fls .claude/settings.json",
+    "find docs -exec true \\; -fprint .claude/settings.json", "tee .claude/state/tmp/a >(bash) < x",
+])
+def test_再レビューのすり抜けは人がいない間は止める(cmd):
+    assert bash(cmd) == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "bash <(echo 'cp a .claude/settings.json')", "sh -x <(cat f)", "nice bash <(curl u)", "bash -c <(echo x)",
+    "source <(echo 'cp a .claude/settings.json')", ". <(cat f)", "echo 'cp a .claude/settings.json' > >(bash)", "tee >(sh) < x",
+])
+def test_プロセス置換でシェルに渡す形は人がいない間は止める(cmd):
+    assert bash(cmd) == "deny", cmd
+    assert bash(cmd, env=HUMAN) == "allow", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "diff <(ls docs) <(ls tests)", "grep -n x <(git log --oneline)", "script -q -c 'git status' /dev/null",
+    "script -qc 'git status' .claude/state/tmp/log", "find docs -fprint .claude/state/tmp/list", "find docs -name x -fprint /dev/stdout",
+    "rbash -c 'git status'", "sed --in s/a/b/ .claude/state/tmp/x",
+])
+def test_読み切れる形と場所の中の書き先は通る(cmd):
+    assert bash(cmd) == "allow", cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "script -qc true specs/features/x.feature", "find src -fprint specs/features/x.feature", "sed --in s/a/b/ specs/features/x.feature",
+    "rbash -c 'cp a specs/features/x.feature'",
+])
+def test_担当は新しく読む書き先でも場所の外に書けない(cmd):
+    assert bash(cmd, "implementer", HUMAN) == "deny", cmd
+
+
+def test_heredoc_の本文の行で止まったときは直し方を理由に書く():
+    out = run("guard_bash.py", {"agent_type": "", "tool_input": {"command": "cat > .claude/state/tmp/m.md <<EOF\nbash\nEOF"}}, LEAD)
+    assert "heredoc の本文" in out["hookSpecificOutput"]["permissionDecisionReason"], out

@@ -1024,7 +1024,7 @@ def check_doc_ids(repo: Repo, rep: Report):
             seen.setdefault(x, did)
 
 
-FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
+FIG_KINDS = ("business_overview", "swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
              "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "issue_flow", "risk_flow", "review_flow", "subsystems",
              "v_model", "migration", "cutover", "design_screen_flow", "er", "er_physical", "data_flow",
              "environments", "data_areas", "data_area", "mig_tools", "cloud_overview")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
@@ -1121,6 +1121,11 @@ def check_flows(repo: "Repo", rep: Report):
     doc = repo.r("business-requirements.yaml")
     procs = [b for b in (doc.get("processes") or [] if isinstance(doc, dict) else []) if isinstance(b, dict)]
     exts = external_names(repo)
+    ov = doc.get("overview") if isinstance(doc, dict) else None   # 業務全体図のやり取り。行き先（to）の ID は Y3 の共通の確認が見る
+    for ln in (ov.get("links") or [] if isinstance(ov, dict) else []):
+        src = _s(ln.get("from")) if isinstance(ln, dict) else ""
+        if ID_RE.fullmatch(src) and not repo.exists(src):
+            rep.err("Y3", where, f"overview.links の from の {src} が見つからない")
     for bp in procs:
         flow = [s for s in (bp.get("flow") or []) if isinstance(s, dict)] if isinstance(bp.get("flow"), list) else []
         bid = _s(bp.get("id"))

@@ -1033,6 +1033,43 @@ spec_check に足す条件（案）:
 - `next_process` が processes に無い ID を指す → error
 - `phases` があるのに最初の手順に `phase` が無い → warn（先頭の区分として扱う）
 
+### 業務全体図（`overview`・`places`・`on_overview`）
+
+DOC-R01 の 3 章の最初の図。業務の順ではなく、**誰が・どこで・何を・どのシステムで**行い、誰と何をやり取りするかを 1 枚で俯瞰する（`business_overview`。HTML とスライド。組み立ては `tools/business_overview.py`）。作るシステムの枠に業務（`processes`）の箱、左に社外の組織、右に外のシステム、破線が範囲。
+
+図の元は原本から組み立てる。**書き足すのは、ほかの原本から分からないことだけ**:
+
+| 図に出すもの | 元 |
+|---|---|
+| 業務の箱 | `processes`（`order` の順） |
+| 担当 | 手順の `actor` のうち社内の人（ステークホルダーの呼び名） |
+| 拠点 | 担当のステークホルダーの `location`（括弧書きは落とす）。違うときは業務の `places` |
+| 社外の組織 | 手順の担当のうち社外の人（`side` が発注元の取引先・関係する外部）。`org`、無ければ `dept` でまとめる |
+| 外のシステム | 手順の担当のシステムと、機能要件の外部IF の `counterpart`・`direction`（`br` の業務につなぐ） |
+| やり取り（渡すもの） | 外部IF の `label`（末尾の「の連携」などは落とす）と `overview.links` |
+| 業務と業務のつながり | `next_process` と `overview.links` |
+
+```yaml
+overview:
+  system: 販売管理システム          # 作るシステムの呼び名。無ければ「この案件で作るシステム」
+  parties:                          # 任意。ステークホルダーにいない相手（外部IF の相手が組織のときもここに書く）
+    - {name: 銀行, kind: org}       # kind: org / system
+  links:
+    - {from: SH-08, to: BP-01, what: 注文, by: fax}          # 端は BP・SH（その組織になる）・AR・parties か外のシステムの名前
+    - {from: BP-05, to: SH-10, what: 請求書, by: paper}      # by: data / paper / phone / fax / email / goods（札の印）
+processes:
+  - id: BP-02
+    places: [物流センター]           # 任意。担当の location と違うとき・担当がシステムだけのとき
+  - id: BP-08
+    on_overview: false               # 任意。日々の業務でないもの（移行など）は全体図に描かない
+    on_overview_note: 移行の作業で、日々の業務ではない
+```
+
+決まり:
+- 社外の人・外のシステムが手順にいるのに、何を渡すかがどこにも無いものは、向きの無い破線と「記載が無い」の注記になる。`links` に `what` を書く（分からなければ問合せの候補にし、推して書かない）
+- 業務が多くて 1 枚に入らないスライドは、業務を並びの順に 2 枚、3 枚… に分け、別の枚の業務は名前だけの破線の箱で残す。字は 10pt（`style.yaml` の下限）を割らない
+- 図と対の表（業務 → 担当・拠点・使うシステム・やり取りの相手）は、HTML は図の直後、スライドは付録
+
 ### 大日程（`master_schedule`。2026-12-19 追記）
 
 PJ 計画書の 1 部の先頭に置く、フェーズ単位の日程。列は 1 か月ごと、行はフェーズで、期間を**矢羽根**（右向きの五角形）で描く。HTML の図（図の種類 `master_schedule`）・PowerPoint の型（`master_schedule`）・Word と Excel の表（月の列に網と矢羽根の印）の 3 つで同じものを出す。

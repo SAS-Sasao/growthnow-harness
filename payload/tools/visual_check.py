@@ -60,11 +60,12 @@ import tempfile
 import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import deliverable_paths as DP  # noqa: E402
 import doc_layout as L  # noqa: E402
 import line_breaks as LB  # noqa: E402  （スライドの文の改行の質）
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DEFAULT_DIR = "deliverables"
+DEFAULT_DIR = DP.OUT
 STATE = ".claude/state/visual"
 SAMPLE = re.compile(r"○○|△△|●●|□□|ＸＸ|(?<![A-WYZa-wyz0-9])X{2,}(?![A-WYZa-wyz0-9])|（サンプル）")
 VIEWS = [("desktop-light", 1280, 900, "light"), ("desktop-dark", 1280, 900, "dark"), ("tablet-light", 834, 1112, "light"),

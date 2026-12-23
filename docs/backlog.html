@@ -315,7 +315,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">128</td>
 <td data-label="内容"><div class="cw xl">マイグレーション案件のトレーサビリティマトリックス（現行の機能ごとに 移す・変える・捨てる・足す を要件定義で決め、要件・設計・テスト・移行まで ID でつなぐ）</div></td>
-<td data-label="状態"><div class="cw xl">未着手（126・127 と同じ整理の一部）</div></td>
+<td data-label="状態"><div class="cw xl">一部済（0.7.11。原本・Excel 4 シート・検査 MG1。設計・テスト・移すデータの列と MG7 は未着手）</div></td>
 </tr>
 <tr>
 <td data-label="番号">130</td>
@@ -561,6 +561,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">184</td>
 <td data-label="内容"><div class="cw xl">取り込みの前の基準の確かめは、材料が無い・空のときに知らせだけで通さない（WBS の Excel では確かめの値を消すと通った）</div></td>
 <td data-label="状態"><div class="cw xl">WBS は済（0.7.8）。ほかの取り込み（<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>・<code class="nw">review_sheet.py</code>）の同じ形は未対応（コードを読んだだけで、動かして確かめていない。直すかは決めていない）</div></td>
+</tr>
+<tr>
+<td data-label="番号">188</td>
+<td data-label="内容"><div class="cw xl">検査 MG1（トレーサビリティマトリックス）が見ない形が 12 件ある（指す ID の種類違い・決定の無い区分・非互換による変更の要件の欠け・変更の理由の欠け・廃止なのに要件あり・<code class="nw">items</code> の区分の新規・<code class="nw">new</code> の要件の欠けと ID の重なり・同じ業務 × 機能の 2 行・現行仕様に無い機能の行・機能名の空き・移し方の一覧に無い値・<code class="nw">req</code> の形の誤り）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（#58 のレビューで分かった分）</div></td>
 </tr>
 <tr>
 <td data-label="番号">190</td>
@@ -1058,7 +1063,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>マイグレチームは現行部分（現行資産・現行仕様）が主、要件定義チームは次期システムが主。マイグレ案件だけは 2 チームで共同のものも出る（例: コンペア方針）。共同の成果物は、どちらが主で何を出すかを定義の 1 枚に書く</li>
 <li>未決: 現行仕様の復元・現新比較・切り替えの判断の担当</li>
-<li>ステップ 4 以降で xlsx を戻す（0.7.0 では Excel の章の表をまだ作れない DOC-R15・R16・P17・D05・D06・T11 の形式を HTML だけにした）</li>
+<li>ステップ 4 以降で xlsx を戻す（0.7.0 では Excel の章の表をまだ作れない DOC-R15・R16・P17・D05・D06・T11 の形式を HTML だけにした。DOC-R15 は 0.7.11 で戻した）</li>
 <li>試しの題材の候補: aws-samples/aws-mainframe-modernization-carddemo（Apache-2.0）。補欠 mybatis/jpetstore-6</li>
 <li>オーナーが貼った 126・127 の提案の全文は <code>docs/notes/2026-12-21/proposals-126-127.md</code></li>
 </ul>

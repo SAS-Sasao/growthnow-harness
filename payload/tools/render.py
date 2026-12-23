@@ -211,6 +211,7 @@ for _k, _v in SCHEMA_LABELS.items():
     LABELS.setdefault(_k, _v)
 FILE_LABELS["data-model.yaml"] = {"areas": "主題領域"}
 FILE_LABELS["legacy-spec.yaml"] = {"review": "読み合わせ"}
+FILE_LABELS.setdefault("traceability.yaml", {}).update({"class": "現行の機能の区分", "spec": "根拠の現行仕様", "decided": "区分の決定の記録", "incompat": "非互換の元"})
 TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
 render_forms.YAML_TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
 VALUE_TEXT = dict(infra_docs.VALUE_TEXT)   # 決まった値の欄 → 人が読む言葉（ref_cell）

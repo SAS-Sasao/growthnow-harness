@@ -189,6 +189,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
 <li><a href="#s-0-7-9-仮-の詳細">0.7.9（仮）の詳細</a></li>
+<li><a href="#s-0-7-11-の詳細">0.7.11 の詳細</a></li>
 <li><a href="#s-0-7-10-の詳細">0.7.10 の詳細</a></li>
 <li><a href="#s-0-7-9-の詳細">0.7.9 の詳細</a></li>
 <li><a href="#s-0-7-8-の詳細">0.7.8 の詳細</a></li>
@@ -251,6 +252,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR">—</td>
 <td data-label="変更の概要"><div class="cw xl">生成物の小さな見た目の直し。ID を名前に置き換えた所の余分な空白を詰め、英字のまま出ていた項目名に日本語の見出しを持たせた（下の「0.7.9（仮）の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.11</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">トレーサビリティマトリックス（DOC-R15）の原本と Excel 4 シート、検査 MG1 を足した（マイグレーションチームの段 3 の最初。下の「0.7.11 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.10</td>
@@ -515,6 +522,41 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <p>案件では、同期の後の作り直しで HTML・Excel・PowerPoint の文と見出しが変わる。原本の形に無い項目を案件が独自に足した場合は、項目名のまま出る。</p>
+<h2 id="s-0-7-11-の詳細">0.7.11 の詳細</h2>
+<p>現行の機能が次のシステムでどうなるかをつなぐトレーサビリティマトリックス（DOC-R15）を、Excel で出せるようにした版である（backlog 128 の最初の部分）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原本</td>
+<td><div class="cw xl"><code>docs/01-requirements/03-system/traceability.yaml</code>。1 行 = 現行仕様書の業務ルールの「業務 × 機能」（TL-NNN）。<code class="nw">items</code> は現行の機能、<code class="nw">new</code> は現行に無い要件。形と、列ごとの持ち主（マイグレ・要件定義・設計）は <code>mig-team/references/schemas.md</code></div></td>
+</tr>
+<tr>
+<td>Excel・HTML</td>
+<td><div class="cw xl">4 シート。1.対応（現行仕様の文の頭と件数・区分・理由・新しい要件の名前・移し方・決定の 1 文目と ID・ID）/ 2.新規 / 3.区分ごとの件数（業務 × 区分。件数は道具が数える）/ 4.対応の無い行（区分・要件・対応の行の足りないもの）。目録の DOC-R15 の形式を <code class="nw">[xlsx, html]</code> にした</div></td>
+</tr>
+<tr>
+<td>選択肢</td>
+<td><div class="cw xl"><code class="nw">docs/lists.yaml</code> に <code class="nw">tm_class</code>（踏襲・変更・非互換による変更・廃止・新規。空は未決）と <code class="nw">tm_how</code>（流用・自動変換・手修正・再作成）</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">spec_check の MG1（<code class="nw">tools/mig_check.py</code>）。対応の行が無い機能（中）・区分の空きの件数（低）・踏襲と変更に新しい要件が無い（高）・廃止に理由か決定が無い（中）・指す ID が原本に無い（エラー）。削除にした行を指すのは Y4（置き換え先を出す警告）。<code class="nw">incompat</code> は非互換の一覧（DOC-D05）の原本ができるまで見ない</div></td>
+</tr>
+<tr>
+<td>まだ無いもの</td>
+<td><div class="cw xl">設計の部品・テスト・移すデータの列と、そこまでつながるかの検査（MG7）。<code class="cc nw">/mig-team</code> の段 3 と要件定義・設計のチームが区分や移し方を埋める段</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: 案件の <code class="nw">docs/lists.yaml</code> は案件が持つファイルなので、同期では <code class="nw">tm_class</code>・<code class="nw">tm_how</code> が足されない。原本の区分の語の確かめ（L1）を使うには、手で足す。</p>
 <h2 id="s-0-7-10-の詳細">0.7.10 の詳細</h2>
 <p>業務フローのスライドで、「線が箱の文字を横切る」致命が乱数で作った図に多く出ていた（backlog 152）。原因は、別のレーンへ出る線を、右 → 左・下 → 左などの決まった形（折れが 2 回まで）の中から選ぶだけで、どれも箱を通るときはそのまま引いていたことである。戻る線と、段・枚をまたぐ印への線も同じだった。</p>
 <ul>

@@ -1,0 +1,34 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: トレーサビリティマトリックス
+  renders_to:
+  - doc: DOC-R15
+    part: '1'
+  - doc: DOC-R15
+    part: '2'
+  - doc: DOC-R15
+    part: '3'
+  - doc: DOC-R15
+    part: '4'
+items:   # 1 行 = 現行の機能 1 つ
+- id: TL-001
+  business: ここに業務の名前を書く   # 現行仕様書の business と同じ語
+  function: ここに機能を書く   # 現行仕様書の function と同じ語
+  spec:   # 根拠の現行仕様の行
+  - LS-001
+  assets:   # 根拠の資産
+  - LA-001
+  class: 踏襲   # 踏襲 / 変更 / 非互換による変更 / 廃止 / 新規（要件定義が書く。空は未決）
+  reason: ''   # 廃止・変更・非互換による変更の理由
+  decided: DC-001   # 区分を人が決めた決定の記録
+  req:   # 新しい要件（廃止は空）
+  - FN-001
+  how: 自動変換   # 流用 / 自動変換 / 手修正 / 再作成（設計が書く）
+  incompat:   # 非互換による変更の元（設計が書く）
+  - IC-003
+new:   # 現行に無い要件（新規）
+- id: TL-101
+  business: ここに業務の名前を書く
+  req:
+  - FN-001
+  reason: ここに理由を書く

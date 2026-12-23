@@ -1230,30 +1230,35 @@ documents:
       - {to: DOC-T05, what: 踏襲する機能を現新比較の範囲にする}
     file_name: トレーサビリティマトリックス
     stage: 要件定義
-    formats: [html]   # Excel の章の表を作る道具を足すときに xlsx を足す（今は作れない形式を書かない）
+    formats: [xlsx, html]
+    xlsx: design   # tools/mig_books.py の表（章の view）
     template: 自前の様式
     parts:
       - part: "1"
         name: 対応
-        lead: "現行の機能ごとに、区分と新しい要件・移し方・設計の文書と ID を示す。"
+        view: tm_map
+        lead: "現行の機能ごとに、現行仕様・区分と理由・新しい要件・移し方・区分を決めた記録を示す。"
         expects: [docs/01-requirements/03-system/traceability.yaml]
         figures: []
         no_figure: "1 行 1 機能の対応表"
       - part: "2"
         name: 新規
+        view: tm_new
         lead: "現行に無い新しい要件を示す。"
         expects: [docs/01-requirements/03-system/traceability.yaml]
         figures: []
         no_figure: "新規の要件の一覧"
       - part: "3"
         name: 区分ごとの件数
-        lead: "区分ごとの件数を示す。"
+        view: tm_counts
+        lead: "業務ごとに、区分ごとの機能の件数を示す。"
         expects: [docs/01-requirements/03-system/traceability.yaml]
         figures: []
         no_figure: "区分ごとの件数の表"
       - part: "4"
         name: 対応の無い行
-        lead: "区分や行き先がまだ決まっていない現行の機能を示す。"
+        view: tm_open
+        lead: "区分や新しい要件がまだ決まっていない現行の機能と、対応の行が無い現行の機能を示す。"
         expects: [docs/01-requirements/03-system/traceability.yaml]
         figures: []
         no_figure: "残りの行の一覧"

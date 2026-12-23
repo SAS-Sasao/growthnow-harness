@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-11-の詳細">0.7.11 の詳細</a></li>
 <li><a href="#s-0-7-10-の詳細">0.7.10 の詳細</a></li>
 <li><a href="#s-0-7-9-の詳細">0.7.9 の詳細</a></li>
 <li><a href="#s-0-7-8-の詳細">0.7.8 の詳細</a></li>
@@ -230,73 +231,9 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <p>汎用版（growthnow-harness）の変更の記録である。新しい版を上に書く。案件のリポジトリへは <code class="cc nw">/sync-projects</code> で配る。0.2.1〜0.2.4 は、改版履歴を始めた 2026-12-20 に後から振った番号である（その時点の harness.yaml は 0.2.0 のままだった）。</p>
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
-<h3 id="s-PJ-計画書の開発計画と文書管理">PJ 計画書の開発計画と文書管理</h3>
-<p>PJ 計画書（DOC-P01）に第 5 部「開発計画」を足した。開発の方針・工程の入口と出口・体制と役割・標準・環境・変更の流れ・進捗・品質・引き渡しの 9 節と図 3 つ。第 4 部の「文書管理」を、フォルダ構成と版数の付け方を主にした節に書き直し、レビューの話は「レビュー管理」の節に分けた。</p>
-<p>PJ 計画書に、作る作業をどう進めて管理するかの章を足した（オーナー依頼 2026-12-23）。</p>
-<div class="tbl stack">
-<table class="n1">
-<thead>
-<tr>
-<th>項目</th>
-<th>内容</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>章</td>
-<td><div class="cw xl">DOC-P01 の第 5 部「開発計画」。開発の方針・工程と入口と出口・開発の体制と役割・開発の標準・開発環境とツール・ソースの構成管理と変更の流れ・進捗管理・開発の品質管理・リリースと移行への引き渡し。第 1〜4 部の番号は変えていない</div></td>
-</tr>
-<tr>
-<td>原本</td>
-<td><div class="cw xl"><code class="nw">plan.yaml</code> の <code class="nw">development</code>。開発の方針（方式・手法と理由）は案件が書く。ほかの節は書かなければハーネスが実際に行う進め方が出る</div></td>
-</tr>
-<tr>
-<td>図</td>
-<td><div class="cw xl">工程の流れ・環境の分け方・変更の流れ（HTML とスライド）</div></td>
-</tr>
-<tr>
-<td>スライド</td>
-<td><div class="cw xl"><code class="nw">templates/slides/p01.yaml</code> に章「開発計画」と記載事項の置き場所の表を足した</div></td>
-</tr>
-<tr>
-<td>検査</td>
-<td><div class="cw xl">spec_check の O3（開発計画が無い・開発の方針の空き。中。要件の承認ではエラー）。記載事項は <code>templates/checklists/dev-plan.yaml</code></div></td>
-</tr>
-<tr>
-<td>出さないもの</td>
-<td><div class="cw xl">Excel とデジタル庁様式の Word（DOC-P01-DS）</div></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>章立ては、デジタル庁の「設計・開発実施計画書」「設計・開発実施要領」テンプレート例を参考にした。PJ 全体の管理（第 4 部）と重なる所は、第 5 部から参照する。</p>
-<p>あわせて、第 4 部の「文書管理」を書き直した（backlog 143）。</p>
-<div class="tbl stack">
-<table>
-<thead>
-<tr>
-<th>項目</th>
-<th>内容</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>文書管理</td>
-<td><div class="cw xl">フォルダ構成と配置（どのフォルダにどの文書を置くか。置き場は <code class="nw">tools/deliverable_paths.py</code> と目録から作る）・版数の付け方（承認で 1.0、内容の変わる改訂はメジャー、誤字と体裁はマイナー）・改版履歴・ファイル名・保管と廃棄・アクセス権・版を管理する対象の分担。版数の上げ方の図。表は <code class="nw">management.documents</code> の <code class="nw">layout</code>・<code class="nw">numbering</code>・<code class="nw">naming</code>・<code class="nw">retention</code>・<code class="nw">access</code>・<code class="nw">boundary</code> で差し替えられる</div></td>
-</tr>
-<tr>
-<td>レビュー管理（新しい節）</td>
-<td><div class="cw xl">前の文書管理の中身（レビューの依頼の場所・3 つのフォルダ・流れ・完了の後の改版）。原本の書き方（<code class="nw">management.documents</code> の <code class="nw">place</code>・<code class="nw">folders</code>・<code class="nw">flow</code>・<code class="nw">versioning</code>）は変えていない</div></td>
-</tr>
-<tr>
-<td>記載事項</td>
-<td><div class="cw xl"><code class="nw">pj-management.yaml</code> の M.9 を文書管理の 6 項目にし、レビューの 4 項目は M.13 に移した</div></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>版数のメジャーとマイナーは計画書に書く決まりで、表紙と成果物一覧に出る版は今までどおり承認の番号（v1・v2案）である。マイナーの番号を道具が自動で出すことはしない。</p>
-<p><strong>同期した案件への影響</strong>: PJ 計画書に章が 1 つ増え、第 4 部の節が 1 つ増える。<code class="nw">development</code> を書くまで spec_check に O3 の警告が 1 件出て、要件の承認（<code class="nw">--release req</code>）では通らない。開発の方針を書く。</p>
+<ul>
+<li>配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</li>
+</ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
 <table class="n1 n2 n3">
@@ -309,6 +246,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.11</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">トレーサビリティマトリックス（DOC-R15）の原本と Excel 4 シート、検査 MG1 を足した（マイグレーションチームの段 3 の最初。下の「0.7.11 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.10</td>
 <td data-label="日付">2026-12-24</td>
@@ -546,6 +489,41 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-11-の詳細">0.7.11 の詳細</h2>
+<p>現行の機能が次のシステムでどうなるかをつなぐトレーサビリティマトリックス（DOC-R15）を、Excel で出せるようにした版である（backlog 128 の最初の部分）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原本</td>
+<td><div class="cw xl"><code>docs/01-requirements/03-system/traceability.yaml</code>。1 行 = 現行仕様書の業務ルールの「業務 × 機能」（TL-NNN）。<code class="nw">items</code> は現行の機能、<code class="nw">new</code> は現行に無い要件。形と、列ごとの持ち主（マイグレ・要件定義・設計）は <code>mig-team/references/schemas.md</code></div></td>
+</tr>
+<tr>
+<td>Excel・HTML</td>
+<td><div class="cw xl">4 シート。1.対応（現行仕様の文の頭と件数・区分・理由・新しい要件の名前・移し方・決定の 1 文目と ID・ID）/ 2.新規 / 3.区分ごとの件数（業務 × 区分。件数は道具が数える）/ 4.対応の無い行（区分・要件・対応の行の足りないもの）。目録の DOC-R15 の形式を <code class="nw">[xlsx, html]</code> にした</div></td>
+</tr>
+<tr>
+<td>選択肢</td>
+<td><div class="cw xl"><code class="nw">docs/lists.yaml</code> に <code class="nw">tm_class</code>（踏襲・変更・非互換による変更・廃止・新規。空は未決）と <code class="nw">tm_how</code>（流用・自動変換・手修正・再作成）</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">spec_check の MG1（<code class="nw">tools/mig_check.py</code>）。対応の行が無い機能（中）・区分の空きの件数（低）・踏襲と変更に新しい要件が無い（高）・廃止に理由か決定が無い（中）・指す ID が原本に無い（エラー）。削除にした行を指すのは Y4（置き換え先を出す警告）。<code class="nw">incompat</code> は非互換の一覧（DOC-D05）の原本ができるまで見ない</div></td>
+</tr>
+<tr>
+<td>まだ無いもの</td>
+<td><div class="cw xl">設計の部品・テスト・移すデータの列と、そこまでつながるかの検査（MG7）。<code class="cc nw">/mig-team</code> の段 3 と要件定義・設計のチームが区分や移し方を埋める段</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: 案件の <code class="nw">docs/lists.yaml</code> は案件が持つファイルなので、同期では <code class="nw">tm_class</code>・<code class="nw">tm_how</code> が足されない。原本の区分の語の確かめ（L1）を使うには、手で足す。</p>
 <h2 id="s-0-7-10-の詳細">0.7.10 の詳細</h2>
 <p>業務フローのスライドで、「線が箱の文字を横切る」致命が乱数で作った図に多く出ていた（backlog 152）。原因は、別のレーンへ出る線を、右 → 左・下 → 左などの決まった形（折れが 2 回まで）の中から選ぶだけで、どれも箱を通るときはそのまま引いていたことである。戻る線と、段・枚をまたぐ印への線も同じだった。</p>
 <ul>

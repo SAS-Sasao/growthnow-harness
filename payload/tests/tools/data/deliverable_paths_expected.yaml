@@ -1,0 +1,77 @@
+# 目録の全部の文書の、新しい構成（backlog 123・113-2）での置き場所の期待。手で書く（道具の出力から作らない）。
+# パスは deliverables/ から。
+#   dir:    文書のディレクトリ（"" は直下）
+#   stem:   ファイル名（拡張子を除く）。先頭の _ は Pages に出さない文書
+#   formats: その文書が出すファイルの拡張子（each だけの文書は 1 件 1 ファイル。P15 は自分のファイルを持たない）
+#   legacy: 前の構成（英語の工程のフォルダ・1 文書 1 ディレクトリでない）の「フォルダ/ファイル名」
+#   items:  1 件 1 ファイル（each）の前の構成のフォルダ
+# レビュー指摘表は {dir}/_レビュー/DOC-P15_レビュー指摘表_{stem}.xlsx、雛形は {dir}/_レビュー/雛形/ の同じ名前。
+documents:
+  DOC-X01: {dir: "", stem: DOC-X01_成果物一覧, formats: [xlsx], legacy: DOC-X01_成果物一覧}
+  DOC-X02: {dir: 00-共通/DOC-X02_用語集, stem: DOC-X02_用語集, formats: [html], legacy: 00-common/DOC-X02_用語集}
+  DOC-X03: {dir: 00-共通/DOC-X03_RFP対応表, stem: DOC-X03_RFP対応表, formats: [html], legacy: 00-common/DOC-X03_RFP対応表}
+
+  DOC-P01: {dir: 10-PJ管理/DOC-P01_PJ計画書, stem: DOC-P01_PJ計画書, formats: [html, pptx, xlsx], legacy: 10-pm/DOC-P01_PJ計画書}
+  DOC-P02: {dir: 10-PJ管理/DOC-P02_WBS, stem: DOC-P02_WBS, formats: [xlsx], legacy: 10-pm/DOC-P02_WBS}
+  DOC-P03: {dir: 10-PJ管理/DOC-P03_移行計画書, stem: DOC-P03_移行計画書, formats: [html, pptx], legacy: 10-pm/DOC-P03_移行計画書}
+  DOC-P06: {dir: 10-PJ管理/DOC-P06_移行手順書, stem: DOC-P06_移行手順書, formats: [xlsx, html], legacy: 10-pm/DOC-P06_移行手順書}
+  DOC-P11: {dir: 10-PJ管理/DOC-P11_問合せ一覧, stem: DOC-P11_問合せ一覧, formats: [xlsx, html], legacy: 10-pm/DOC-P11_問合せ一覧}
+  DOC-P12-DS: {dir: 10-PJ管理/DOC-P12-DS_課題管理簿, stem: DOC-P12-DS_課題管理簿, formats: [xlsx], legacy: 10-pm/DOC-P12-DS_課題管理簿_デジタル庁様式}
+  DOC-P13-DS: {dir: 10-PJ管理/DOC-P13-DS_リスク管理簿, stem: DOC-P13-DS_リスク管理簿, formats: [xlsx], legacy: 10-pm/DOC-P13-DS_リスク管理簿_デジタル庁様式}
+  DOC-P14: {dir: 10-PJ管理/DOC-P14_決定の記録, stem: DOC-P14_決定の記録, formats: [html, xlsx], legacy: 10-pm/DOC-P14_決定の記録}
+  DOC-P15: {dir: 10-PJ管理/DOC-P15_レビュー指摘表, stem: DOC-P15_レビュー指摘表, formats: [], legacy: 10-pm/DOC-P15_レビュー指摘表}
+  DOC-P16: {dir: 10-PJ管理/DOC-P16_フェーズ完了台帳, stem: DOC-P16_フェーズ完了台帳, formats: [xlsx, html], legacy: 10-pm/DOC-P16_フェーズ完了台帳}
+  DOC-P17: {dir: 10-PJ管理/DOC-P17_現行の変更の追随台帳, stem: DOC-P17_現行の変更の追随台帳, formats: [html], legacy: 10-pm/DOC-P17_現行の変更の追随台帳}
+  DOC-P90: {dir: 10-PJ管理/DOC-P90_見積内訳_社内用, stem: _DOC-P90_見積内訳_社内用, formats: [pptx], legacy: 10-pm/_DOC-P90_見積内訳_社内用}
+
+  DOC-R01: {dir: 20-要件定義/DOC-R01_業務要件定義書, stem: DOC-R01_業務要件定義書, formats: [html, pptx, xlsx], legacy: 20-requirements/DOC-R01_業務要件定義書}
+  DOC-R02: {dir: 20-要件定義/DOC-R02_システム要件定義書, stem: DOC-R02_システム要件定義書, formats: [html, pptx, xlsx], legacy: 20-requirements/DOC-R02_システム要件定義書}
+  DOC-R04: {dir: 20-要件定義/DOC-R04_データモデル_概念, stem: DOC-R04_データモデル_概念, formats: [html, xlsx], legacy: 20-requirements/DOC-R04_データモデル_概念}
+  DOC-R05: {dir: 20-要件定義/DOC-R05_現行仕様書, stem: DOC-R05_現行仕様書, formats: [xlsx, html], legacy: 20-requirements/DOC-R05_現行仕様書, items: 20-requirements/現行仕様書}
+  DOC-R06: {dir: 20-要件定義/DOC-R06_現行踏襲の方針書, stem: DOC-R06_現行踏襲の方針書, formats: [html], legacy: 20-requirements/DOC-R06_現行踏襲の方針書}
+  DOC-R11-IPA: {dir: 20-要件定義/DOC-R11-IPA_非機能要求グレード活用シート, stem: DOC-R11-IPA_非機能要求グレード活用シート, formats: [xlsx], legacy: 20-requirements/DOC-R11-IPA_非機能要求グレード活用シート_IPA様式}
+  DOC-R12: {dir: 20-要件定義/DOC-R12_ステークホルダー一覧, stem: DOC-R12_ステークホルダー一覧, formats: [xlsx], legacy: 20-requirements/DOC-R12_ステークホルダー一覧}
+  DOC-R13: {dir: 20-要件定義/DOC-R13_会議体一覧, stem: DOC-R13_会議体一覧, formats: [xlsx], legacy: 20-requirements/DOC-R13_会議体一覧}
+  DOC-R14: {dir: 20-要件定義/DOC-R14_現行資産一覧, stem: DOC-R14_現行資産一覧, formats: [xlsx, html], legacy: 20-requirements/DOC-R14_現行資産一覧}
+  DOC-R15: {dir: 20-要件定義/DOC-R15_トレーサビリティマトリックス, stem: DOC-R15_トレーサビリティマトリックス, formats: [html], legacy: 20-requirements/DOC-R15_トレーサビリティマトリックス}
+  DOC-R16: {dir: 20-要件定義/DOC-R16_FitGap表, stem: DOC-R16_FitGap表, formats: [html], legacy: 20-requirements/DOC-R16_FitGap表}
+
+  DOC-D01: {dir: 30-設計/DOC-D01_方式設計書, stem: DOC-D01_方式設計書, formats: [html, pptx], legacy: 30-design/DOC-D01_方式設計書}
+  DOC-D02: {dir: 30-設計/DOC-D02_モジュール設計書, stem: DOC-D02_モジュール設計書, formats: [html], legacy: 30-design/DOC-D02_モジュール設計書}
+  DOC-D03: {dir: 30-設計/DOC-D03_基本設計書, stem: DOC-D03_基本設計書_業務の一覧, formats: [html, xlsx], legacy: 30-design/DOC-D03_基本設計書_業務の一覧, items: 30-design/基本設計書}
+  DOC-D04: {dir: 30-設計/DOC-D04_移行設計書, stem: DOC-D04_移行設計書, formats: [html, pptx], legacy: 30-design/DOC-D04_移行設計書}
+  DOC-D05: {dir: 30-設計/DOC-D05_非互換の一覧, stem: DOC-D05_非互換の一覧, formats: [html], legacy: 30-design/DOC-D05_非互換の一覧}
+  DOC-D06: {dir: 30-設計/DOC-D06_変換仕様書, stem: DOC-D06_変換仕様書, formats: [html], legacy: 30-design/DOC-D06_変換仕様書}
+  DOC-D10: {dir: 30-設計/DOC-D10_データ移行の対応表, stem: DOC-D10_データ移行の対応表, formats: [html, xlsx], legacy: 30-design/DOC-D10_データ移行の対応表}
+  DOC-D11: {dir: 30-設計/DOC-D11_機能一覧, stem: DOC-D11_機能一覧, formats: [html, xlsx], legacy: 30-design/DOC-D11_機能一覧}
+  DOC-D12: {dir: 30-設計/DOC-D12_バッチ一覧, stem: DOC-D12_バッチ一覧, formats: [html, xlsx], legacy: 30-design/DOC-D12_バッチ一覧}
+  DOC-D13: {dir: 30-設計/DOC-D13_画面一覧, stem: DOC-D13_画面一覧, formats: [html, xlsx], legacy: 30-design/DOC-D13_画面一覧}
+  DOC-D14: {dir: 30-設計/DOC-D14_帳票一覧, stem: DOC-D14_帳票一覧, formats: [html, xlsx], legacy: 30-design/DOC-D14_帳票一覧}
+  DOC-D15: {dir: 30-設計/DOC-D15_外部IF一覧, stem: DOC-D15_外部IF一覧, formats: [html, xlsx], legacy: 30-design/DOC-D15_外部IF一覧}
+  DOC-D16: {dir: 30-設計/DOC-D16_API一覧, stem: DOC-D16_API一覧, formats: [html, xlsx], legacy: 30-design/DOC-D16_API一覧}
+  DOC-D17: {dir: 30-設計/DOC-D17_エンティティ一覧, stem: DOC-D17_エンティティ一覧, formats: [html, xlsx], legacy: 30-design/DOC-D17_エンティティ一覧}
+  DOC-D18: {dir: 30-設計/DOC-D18_CRUDマトリックス, stem: DOC-D18_CRUDマトリックス, formats: [html, xlsx], legacy: 30-design/DOC-D18_CRUDマトリックス}
+  DOC-D19: {dir: 30-設計/DOC-D19_テーブル一覧, stem: DOC-D19_テーブル一覧, formats: [html, xlsx], legacy: 30-design/DOC-D19_テーブル一覧}
+  DOC-D21: {dir: 30-設計/DOC-D21_機能詳細設計書, stem: DOC-D21_機能詳細設計書, formats: [], legacy: 30-design/DOC-D21_機能詳細設計書, items: 30-design/機能詳細設計書}
+  DOC-D22: {dir: 30-設計/DOC-D22_バッチ詳細設計書, stem: DOC-D22_バッチ詳細設計書, formats: [], legacy: 30-design/DOC-D22_バッチ詳細設計書, items: 30-design/バッチ詳細設計書}
+  DOC-D23: {dir: 30-設計/DOC-D23_画面詳細設計書, stem: DOC-D23_画面詳細設計書, formats: [], legacy: 30-design/DOC-D23_画面詳細設計書, items: 30-design/画面詳細設計書}
+  DOC-D24: {dir: 30-設計/DOC-D24_帳票詳細設計書, stem: DOC-D24_帳票詳細設計書, formats: [], legacy: 30-design/DOC-D24_帳票詳細設計書, items: 30-design/帳票詳細設計書}
+  DOC-D25: {dir: 30-設計/DOC-D25_IF詳細設計書, stem: DOC-D25_IF詳細設計書, formats: [], legacy: 30-design/DOC-D25_IF詳細設計書, items: 30-design/IF詳細設計書}
+  DOC-D26: {dir: 30-設計/DOC-D26_テーブル定義書, stem: DOC-D26_テーブル定義書, formats: [], legacy: 30-design/DOC-D26_テーブル定義書, items: 30-design/テーブル定義書}
+  DOC-D27: {dir: 30-設計/DOC-D27_移行ツール詳細設計書, stem: DOC-D27_移行ツール詳細設計書, formats: [], legacy: 30-design/DOC-D27_移行ツール詳細設計書, items: 30-design/移行ツール詳細設計書}
+
+  DOC-T01: {dir: 40-テスト/DOC-T01_全体テスト計画書, stem: DOC-T01_全体テスト計画書, formats: [html, pptx], legacy: 40-test/DOC-T01_全体テスト計画書}
+  DOC-T02: {dir: 40-テスト/DOC-T02_総合テスト観点表, stem: DOC-T02_総合テスト観点表, formats: [xlsx, html], legacy: 40-test/DOC-T02_総合テスト観点表}
+  DOC-T03: {dir: 40-テスト/DOC-T03_結合テスト仕様書, stem: DOC-T03_結合テスト仕様書, formats: [html, xlsx], legacy: 40-test/DOC-T03_結合テスト仕様書}
+  DOC-T04: {dir: 40-テスト/DOC-T04_単体テスト仕様書, stem: DOC-T04_単体テスト仕様書, formats: [], legacy: 40-test/DOC-T04_単体テスト仕様書, items: 40-test/単体テスト仕様書}
+  DOC-T05: {dir: 40-テスト/DOC-T05_現新比較方針書, stem: DOC-T05_現新比較方針書, formats: [html], legacy: 40-test/DOC-T05_現新比較方針書}
+  DOC-T11: {dir: 40-テスト/DOC-T11_移行と現新比較の結果台帳, stem: DOC-T11_移行と現新比較の結果台帳, formats: [html], legacy: 40-test/DOC-T11_移行と現新比較の結果台帳}
+
+  DOC-I01: {dir: 60-インフラ/DOC-I01_インフラ方針書, stem: DOC-I01_インフラ方針書, formats: [html, pptx], legacy: 60-infra/DOC-I01_インフラ方針書}
+  DOC-I02: {dir: 60-インフラ/DOC-I02_インフラ設計書, stem: DOC-I02_インフラ設計書, formats: [html, pptx], legacy: 60-infra/DOC-I02_インフラ設計書}
+  DOC-I11: {dir: 60-インフラ/DOC-I11_環境一覧, stem: DOC-I11_環境一覧, formats: [xlsx], legacy: 60-infra/DOC-I11_環境一覧}
+  DOC-I12: {dir: 60-インフラ/DOC-I12_パラメータシート, stem: DOC-I12_パラメータシート, formats: [xlsx], legacy: 60-infra/DOC-I12_パラメータシート}
+
+  DOC-R00-DS: {dir: 99-補足資料/DOC-R00-DS_要件定義書, stem: DOC-R00-DS_要件定義書, formats: [docx], legacy: 99-補足資料/DOC-R00-DS_要件定義書_デジタル庁様式}
+  DOC-P01-DS: {dir: 99-補足資料/DOC-P01-DS_PJ計画書, stem: DOC-P01-DS_PJ計画書, formats: [docx], legacy: 99-補足資料/DOC-P01-DS_PJ計画書_デジタル庁様式}
+  DOC-P02-DS: {dir: 99-補足資料/DOC-P02-DS_WBS, stem: DOC-P02-DS_WBS, formats: [xlsx], legacy: 99-補足資料/DOC-P02-DS_WBS_デジタル庁様式}

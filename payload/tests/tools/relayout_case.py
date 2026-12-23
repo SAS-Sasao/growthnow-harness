@@ -1,0 +1,189 @@
+"""成果物のディレクトリの組み替え（backlog 123）のテストで使う小さな案件。
+
+要件定義（サブシステム別の版・非機能要求グレード・問合せ）・設計（業務ごと・機能ごと・画面ごと・テーブルごとの 1 件 1 ファイル）・
+単体テスト・補足資料（公的な様式）・社内向けの見積内訳・台帳（課題・リスク）の原本を持つ。
+他のテストの原本を借りると、そのテストを直したときに期待する木が変わるので、ここに 1 組を持つ。
+"""
+import pathlib
+import textwrap
+
+PAYLOAD = pathlib.Path(__file__).resolve().parents[2]
+REQ = "docs/01-requirements"
+DES = "docs/02-design"
+CATALOG = PAYLOAD / "docs/documents.yaml"
+TODAY = "2026-12-23"
+
+SOURCES = {
+    "project.yaml": "project: {name: 試しの案件, customer: 発注元 A, business: main}\n",
+    f"{REQ}/02-business/stakeholders.yaml": """
+        meta: {title: ステークホルダー}
+        items:
+          - {id: SH-01, role: 営業事務, label: 営業事務}
+          - {id: SH-02, role: 経理の課長, label: 経理の課長}
+          - {id: SH-03, role: 開発側の PM, label: 開発側の PM}
+    """,
+    f"{REQ}/02-business/business-requirements.yaml": """
+        meta: {title: 業務要件, renders_to: [{doc: DOC-R01, part: "3"}]}
+        processes:
+          - {id: BP-01, name: 受注}
+          - {id: BP-02, name: 請求}
+        items:
+          - {id: BR-001, process: BP-01, problem: 受注の登録に時間がかかる}
+          - {id: BR-002, process: BP-02, problem: 請求の締めが遅い}
+    """,
+    f"{REQ}/03-system/functional-requirements.yaml": """
+        meta: {title: 機能要件, renders_to: [{doc: DOC-R02, part: "2"}, {doc: DOC-R02, part: "2.1"}]}
+        items:
+          - {id: FN-001, name: 受注登録, kind: 機能, br: [BR-001], inquiry: [INQ-001], subsystem: SS-01, roles: [営業事務]}
+          - {id: FN-002, name: 請求書発行, kind: 機能, br: [BR-002], subsystem: SS-02}
+        screens:
+          - {id: SC-01, name: 受注登録, type: 登録・更新, users: [営業事務], functions: [FN-001], bp: [BP-01], subsystem: SS-01}
+    """,
+    f"{REQ}/03-system/architecture.yaml": """
+        meta: {title: アーキテクチャ, renders_to: [{doc: DOC-R02, part: "4"}]}
+        subsystems:
+          - {id: SS-01, name: 受注, label: 受注, scope: 受注登録まで, owner: 受注のチーム, processes: [BP-01]}
+          - {id: SS-02, name: 請求, label: 請求, scope: 請求書発行まで, owner: 請求のチーム, processes: [BP-02]}
+        items:
+          - {id: AR-01, layer: アプリ, choice: 1 つの Web のアプリ}
+    """,
+    f"{REQ}/03-system/nonfunctional-requirements.yaml": """
+        meta: {title: 非機能要件, renders_to: [{doc: DOC-R02, part: "3"}]}
+        items:
+          - {id: NF-01, category: 可用性, requirement: 利用時間, target: 平日 7 時〜22 時, measure: 月ごと, grade: {id: A.1.1.1, level: 2}}
+    """,
+    f"{REQ}/shared/inquiries.yaml": """
+        meta: {title: 問合せ一覧, renders_to: [{doc: DOC-P11, part: "1"}, {doc: DOC-R02, part: "7"}]}
+        items:
+          - {id: INQ-001, question: 受注の締めは何時か, status: 回答待ち, blocks: [FN-001], stage: 要件, due: TBD}
+    """,
+    f"{REQ}/04-plan/plan.yaml": """
+        purpose: [{rfp: RFP-001, text: 受注から請求をつなぐ, measure: TBD}]
+        team: [{role: 開発側の PM, who: SH-03, duty: 計画}]
+        schedule:
+          - {wbs: "1", task: 要件定義, start: "2027-01-10", end: "2027-03-31"}
+          - {wbs: "2", task: 設計, start: TBD, end: TBD}
+    """,
+    f"{REQ}/04-plan/risks.yaml": """
+        meta: {title: 課題・リスク, renders_to: [{doc: DOC-P01, part: "5"}]}
+        items:
+          - {id: RK-01, kind: リスク, text: 与信の扱いが決まらない, impact: 中, likelihood: 高, response: 先に決める, owner: SH-01, due: TBD}
+          - {id: RK-02, kind: 課題, text: 締め日が決まっていない, impact: 高, likelihood: 中, response: 問い合わせる, owner: SH-01, due: TBD}
+    """,
+    f"{REQ}/04-plan/estimate.yaml": """
+        meta: {title: 見積もり, renders_to: [{doc: DOC-P01, part: "3"}]}
+        method: {unit: 人日, status: 案, day_rate: 60000}
+        items:
+          - {id: ES-01, wbs: "1", effort_days: 10, basis: 試し}
+    """,
+    f"{DES}/01-functions/functions.yaml": """
+        meta: {title: 機能一覧, renders_to: [{doc: DOC-D11, part: "1"}]}
+        items:
+          - {id: FN-001, name: 受注登録, input: [数量], process: [受注を作る], output: [受注番号], screens: [SC-01]}
+    """,
+    f"{DES}/02-screens/screens.yaml": """
+        meta: {title: 画面一覧, renders_to: [{doc: DOC-D13, part: "2"}]}
+        items:
+          - {id: SC-01, name: 受注登録, fn: [FN-001], roles: [SH-01]}
+    """,
+    "specs/design/main/entities/EN-001.yaml": """
+        id: EN-001
+        name: 受注
+        table: orders
+        attributes:
+          - {name: 受注番号, column: order_no, type: string(20), pk: true}
+    """,
+    "specs/unit/main/order.yaml": """
+        items:
+          - {id: UT-001, target: {module: MD-01, function: check}, fn: [FN-001], technique: 境界値, input: {数量: 1}, expected: 確定}
+    """,
+}
+
+
+def make(tmp: pathlib.Path, sources: dict[str, str] = SOURCES) -> pathlib.Path:
+    """原本と目録・選択肢を持つ案件を tmp に作る。"""
+    (tmp / "docs").mkdir(parents=True, exist_ok=True)
+    for f in ("documents.yaml", "lists.yaml"):
+        (tmp / "docs" / f).write_text((CATALOG.parent / f).read_text(encoding="utf-8"), encoding="utf-8")
+    for rel, body in sources.items():
+        p = tmp / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(textwrap.dedent(body).lstrip("\n"), encoding="utf-8")
+    return tmp
+
+
+def tree(base: pathlib.Path) -> list[str]:
+    """base の下の全部のファイル（base からの相対パス）。"""
+    return sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file())
+
+
+# ---------------------------------------------------------------- 前の構成の案件（移し替えのテストの土台）
+# 前の構成（英語の工程のフォルダ・10-pm/_review）で render が出していたファイル → 新しい構成の置き場所。
+# 構成を切り替えた後は render が前の構成を作れないので、ここに固定して持つ。移し替えは中身を変えずに移すので、中身は仮でよい
+# （取り込んだ台帳と雛形は、集計が読むので本物の Excel にする）。
+_P, _R, _D = "10-PJ管理", "20-要件定義", "30-設計"
+_RV = "DOC-P15_レビュー指摘表_"
+_R02 = f"{_R}/DOC-R02_システム要件定義書"
+MOVES: dict[str, str] = {}
+
+
+def _files(old_dir: str, new_dir: str, stem: str, exts: str, new_stem: str = "") -> None:
+    for e in exts.split():
+        MOVES[f"{old_dir}/{stem}.{e}"] = f"{new_dir}/{new_stem or stem}.{e}"
+
+
+_files("10-pm", f"{_P}/DOC-P01_PJ計画書", "DOC-P01_PJ計画書", "html pptx xlsx")
+_files("10-pm", f"{_P}/DOC-P11_問合せ一覧", "DOC-P11_問合せ一覧", "html xlsx")
+_files("10-pm", f"{_P}/DOC-P12-DS_課題管理簿", "DOC-P12-DS_課題管理簿_デジタル庁様式", "xlsx", "DOC-P12-DS_課題管理簿")
+_files("10-pm", f"{_P}/DOC-P13-DS_リスク管理簿", "DOC-P13-DS_リスク管理簿_デジタル庁様式", "xlsx", "DOC-P13-DS_リスク管理簿")
+_files("10-pm", f"{_P}/DOC-P90_見積内訳_社内用", "_DOC-P90_見積内訳_社内用", "pptx")
+_files("20-requirements", f"{_R}/DOC-R01_業務要件定義書", "DOC-R01_業務要件定義書", "html pptx xlsx")
+_files("20-requirements", _R02, "DOC-R02-SS01_システム要件定義書_受注", "html pptx xlsx")
+_files("20-requirements", _R02, "DOC-R02-SS02_システム要件定義書_請求", "html pptx xlsx")
+_files("20-requirements", _R02, "DOC-R02_システム要件定義書_全体", "html pptx")
+_files("20-requirements", f"{_R}/DOC-R11-IPA_非機能要求グレード活用シート", "DOC-R11-IPA_非機能要求グレード活用シート_IPA様式", "xlsx",
+       "DOC-R11-IPA_非機能要求グレード活用シート")
+_files("20-requirements", f"{_R}/DOC-R12_ステークホルダー一覧", "DOC-R12_ステークホルダー一覧", "xlsx")
+for _id, _name, _ext in [("D02", "モジュール設計書", "html"), ("D11", "機能一覧", "html xlsx"), ("D13", "画面一覧", "html xlsx"),
+                         ("D17", "エンティティ一覧", "html xlsx"), ("D18", "CRUDマトリックス", "html"), ("D19", "テーブル一覧", "html xlsx"),
+                         ("D10", "データ移行の対応表", "html")]:
+    _files("30-design", f"{_D}/DOC-{_id}_{_name}", f"DOC-{_id}_{_name}", _ext)
+_files("30-design", f"{_D}/DOC-D03_基本設計書", "DOC-D03_基本設計書_業務の一覧", "html")
+_files("30-design/テーブル定義書", f"{_D}/DOC-D26_テーブル定義書", "EN-001_受注", "xlsx")
+_files("30-design/基本設計書", f"{_D}/DOC-D03_基本設計書", "BP-01_受注", "xlsx")
+_files("30-design/機能詳細設計書", f"{_D}/DOC-D21_機能詳細設計書", "FN-001_受注登録", "xlsx")
+_files("30-design/画面詳細設計書", f"{_D}/DOC-D23_画面詳細設計書", "SC-01_受注登録", "xlsx")
+_files("40-test/単体テスト仕様書", "40-テスト/DOC-T04_単体テスト仕様書", "FN-001_受注登録", "xlsx")
+for _id, _name, _ext in [("P01-DS", "PJ計画書", "docx"), ("P02-DS", "WBS", "xlsx"), ("R00-DS", "要件定義書", "docx")]:
+    _files("99-補足資料", f"99-補足資料/DOC-{_id}_{_name}", f"DOC-{_id}_{_name}_デジタル庁様式", _ext, f"DOC-{_id}_{_name}")
+TEMPLATES = {   # 雛形（文書のファイル名 → 文書のディレクトリ）
+    "DOC-D03_基本設計書_業務の一覧": f"{_D}/DOC-D03_基本設計書", "DOC-D10_データ移行の対応表": f"{_D}/DOC-D10_データ移行の対応表",
+    "DOC-D11_機能一覧": f"{_D}/DOC-D11_機能一覧", "DOC-D13_画面一覧": f"{_D}/DOC-D13_画面一覧",
+    "DOC-D17_エンティティ一覧": f"{_D}/DOC-D17_エンティティ一覧", "DOC-D18_CRUDマトリックス": f"{_D}/DOC-D18_CRUDマトリックス",
+    "DOC-P01_PJ計画書": f"{_P}/DOC-P01_PJ計画書", "DOC-R01_業務要件定義書": f"{_R}/DOC-R01_業務要件定義書",
+    "DOC-R02_システム要件定義書_全体": _R02, "DOC-R12_ステークホルダー一覧": f"{_R}/DOC-R12_ステークホルダー一覧"}
+for _stem, _dir in TEMPLATES.items():
+    MOVES[f"10-pm/_review/雛形/{_RV}{_stem}.xlsx"] = f"{_dir}/_レビュー/雛形/{_RV}{_stem}.xlsx"
+RECEIVED = ["DOC-R01_業務要件定義書", "DOC-R12_ステークホルダー一覧"]   # 取り込んだ台帳を置く文書
+for _stem in RECEIVED:
+    MOVES[f"10-pm/_review/取り込んだ台帳/{_RV}{_stem}.xlsx"] = f"{TEMPLATES[_stem]}/_レビュー/{_RV}{_stem}.xlsx"
+_SUM = f"{_P}/DOC-P15_レビュー指摘表/_集計"
+MOVES["10-pm/_review/DOC-P15_レビュー指摘の集計.xlsx"] = f"{_SUM}/DOC-P15_レビュー指摘の集計.xlsx"
+MOVES["10-pm/_review/README.md"] = f"{_SUM}/README.md"
+STAYS = ["DOC-X01_成果物一覧.xlsx", "_trace.html", "assets/doc.css", "assets/doc.js", "index.html",
+         "_incoming/minutes/2027-01-01_定例.md", "_incoming/done/20270101-000000/plan.md"]
+
+
+def legacy_case(tmp: pathlib.Path) -> pathlib.Path:
+    """原本と、前の構成の deliverables/（MOVES の前のパスと STAYS）を持つ案件。"""
+    import review_sheet
+    root = make(tmp)
+    for rel in [*MOVES, *STAYS]:
+        p = root / "deliverables" / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if rel.startswith("10-pm/_review/") and rel.endswith(".xlsx") and "集計" not in rel:
+            did = rel.split(_RV)[1].split("_")[0]
+            review_sheet.build(p, {"id": did, "name": did}, [], None, TODAY)
+        else:
+            p.write_bytes(f"前の構成の仮の中身: {rel}\n".encode())
+    return root

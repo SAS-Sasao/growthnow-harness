@@ -7,7 +7,7 @@ import yaml
 
 import diagrams as dg
 
-TRIAL = pathlib.Path("/home/toyoki05/growthnow-trial-app")
+TRIAL = pathlib.Path.home() / "growthnow-trial-app"   # 公開の試しの案件の clone（無ければ needs_trial は飛ぶ）
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
@@ -327,6 +327,7 @@ def test_線表は日付が無ければ工数の比で描く():
     assert "#id-WBS-1.1" in html
 
 
+@pytest.mark.needs_trial
 @pytest.mark.skipif(not (TRIAL / "docs").exists(), reason="試しのリポジトリが無い")
 def test_試しの原本で全部の図が描ける():
     data = dg.load_data(TRIAL)
@@ -435,8 +436,9 @@ def test_業務の全体の流れは_next_process_を実線でつなぐ():
     assert "業務どうしのつながりの記載が無い" not in html
 
 
+@pytest.mark.needs_trial
 def test_試しの原本で業務の全体の流れを描ける():
-    root = pathlib.Path("/home/toyoki05/growthnow-trial-app")
+    root = TRIAL
     if not root.exists():
         pytest.skip("試しの原本が無い")
     data = dg.load_data(root)
@@ -500,8 +502,9 @@ def test_大日程は_master_schedule_が無ければ_WBS_の一番上の階層�
         "master_schedule", {}, doc_id="T")
 
 
+@pytest.mark.needs_trial
 def test_試しの原本で大日程を描ける():
-    root = pathlib.Path("/home/toyoki05/growthnow-trial-app")
+    root = TRIAL
     if not root.exists():
         pytest.skip("試しの原本が無い")
     html = dg.render_figure("master_schedule", dg.load_data(root), doc_id="DOC-P01")
@@ -584,7 +587,7 @@ def _visible(html: str) -> str:
     return H.unescape(re.sub(r"<[^>]+>", " ", html))
 
 
-@pytest.mark.parametrize("root", [TRIAL, ROOT / "templates/slides"], ids=["trial", "sample"])
+@pytest.mark.parametrize("root", [pytest.param(TRIAL, marks=pytest.mark.needs_trial), ROOT / "templates/slides"], ids=["trial", "sample"])
 def test_図の文字と注記に_YAML_と人の_ID_を出さない(root, tmp_path):
     if root == TRIAL and not TRIAL.exists():
         pytest.skip("試しの原本が無い")

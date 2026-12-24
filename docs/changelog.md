@@ -6,7 +6,7 @@
 
 版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。
 
-- 指摘と直しを Skill にした（backlog 344）。汎用版を直す作業の進め方 `.claude/skills/harness-dev`（台本でテストの選び方・重い処理の絞り・push の前の検査）と、案件に配る客先が読む文書の語と出し方 `payload/.claude/skills/customer-docs`。決めごとに止める検査の名前を添え、Skill の形と挙げたテストの実在を `tests/harness/test_dev_skills.py` で確かめる
+- 指摘と直しを Skill にした（backlog 344）。汎用版を直す作業の進め方 `.claude/skills/harness-dev`（台本でテストの選び方・重い処理の絞り・push の前の検査）と、案件に配る客先が読む文書の語と出し方 `payload/.claude/skills/customer-docs`。決めごとに止める検査の名前を添え、Skill の形と挙げたテストの実在を `tests/harness/test_dev_skills.py` で確かめる。担当の中で heavy.sh を通さない重い処理と /tmp の読み書きを止める hook を `.claude/settings.json` に置いた
 
 ## 版の一覧
 

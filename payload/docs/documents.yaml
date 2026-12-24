@@ -119,7 +119,7 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml]
+    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml, legacy-coverage.yaml]
     01-requests: [requests.yaml, scope.yaml]
@@ -532,6 +532,7 @@ documents:
         summaries: [decisions]   # 決定の記録は要約だけ（件数・分野ごと・主なもの）。全件は決定の記録（DOC-P14）の Excel
         figures:   # inline: 節の中（エスカレーション・文書管理・レビュー管理・客先レビューの指摘の節）に描く
           - {kind: escalation, inline: true, purpose: "誰から誰へ、どの基準で、どれだけの時間のうちに上げるか", detail: "エスカレーションの上げる段の表"}
+          - {kind: change_flow, inline: true, purpose: "範囲・日程・費用を変える依頼を起票してから反映するまでの流れと、段ごとの連携の場", detail: "変更管理の依頼から反映までの表と、変更管理台帳 DOC-P18"}
           - {kind: doc_versions, inline: true, purpose: "文書の版数の上げ方と、発注元の承認が要る版", detail: "文書管理の版数の付け方の表"}
           - {kind: doc_review, inline: true, purpose: "文書がどのフォルダを通ってレビューを終えるか", detail: "レビュー管理の流れの表"}
           - {kind: review_flow, inline: true, purpose: "客先の指摘を起票してから閉じるまでの流れと、段ごとの連携の場", detail: "客先レビューの指摘の起票から完了までの表と、レビュー指摘表 DOC-P15"}
@@ -578,11 +579,11 @@ documents:
 
   - id: DOC-P15
     name: レビュー指摘表
-    summary: "客先レビューの指摘の台帳。要件定義・基本設計の成果物ごとに 1 ファイル（Excel。共有の場で客先と回す）。上にレビュー者・指摘対応者・起票日・レビュー日・完了日・レビュー工数・対応工数のヘッダ、下に指摘箇所・指摘内容・レビュー者・対応内容・指摘対応者・対応ステータスの表と、件数と工数の集計"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "成果物ごとに客先レビューの指摘と対応を 1 行ずつ残し、指摘が閉じたか（残りが 0 件か）と、レビューと修正にかけた工数を確かめるための台帳である。"
+    summary: "客先レビューの指摘の台帳。要件定義・基本設計の成果物ごとに 1 ファイル（Excel。共有の場で客先と回す）。レビューの記録と、区分・重要度・原因・対応期限・状態を持つ指摘の表、回の結論、完了の判定と集計"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "成果物ごとに客先レビューの指摘と対応を 1 行ずつ残し、客先レビューを完了してよいか、品質が足りるかを確かめるための台帳である。レビュー・指摘の対応・確認の工数は、発注元と開発側の両方がこの台帳に書く。内部レビューの指摘は開発側の社内の台帳で管理する。"
     readers:
       - {who: 発注元のレビューする人, why: 指摘を書き、対応と直しを確かめて閉じる}
-      - {who: 開発側の PM と担当, why: 指摘に対応して直し、残りと工数を定例で報告する}
+      - {who: 開発側の PM と担当, why: 指摘に対応して直し、残りを定例で報告する}
     phase: 横断
     map: false
     file_name: レビュー指摘表
@@ -593,7 +594,7 @@ documents:
     # 落とした台帳は deliverables/_incoming/review/ に置いて review_sheet.py check・import で確認と取込をする。
     # 対象は要件定義・基本設計の成果物（review_sheet.is_target。文書に review: true / false を書けば個別に決められる）
     builtin: review
-    template: 自前の様式（指摘・集計・記入のしかた・関係者のシート）。台帳は共有の場で客先と回し、リポジトリには空の雛形だけを置く（PJ 管理のフォルダの下の _review。Pages には出さない）。取り込んだ台帳と全成果物を並べた「レビュー指摘の集計」も同じ所に置く
+    template: 自前の様式（レビューの記録・指摘・回の結論・集計・記入のしかた・関係者のシート）。台帳は共有の場で客先と回し、リポジトリには空の雛形だけを置く（PJ 管理のフォルダの下の _review。Pages には出さない）。取り込んだ台帳と全成果物を並べた「レビュー指摘の集計」も同じ所に置く。社内の指摘の台帳と社内の集計（名前が _ で始まるファイル）は客先に渡さない
 
   # ---------------------------------------------------------------- 基本設計・詳細設計の成果物（オーナー指摘 2026-12-20「基本設計書 1 冊だけは誤り」
   # 「基本設計は 1 業務レベルでまとめて。受注／在庫／○○マスタみたいな。詳細設計書は記載の粒度でいい」）
@@ -2054,6 +2055,30 @@ documents:
       source_note: "本表は、独立行政法人情報処理推進機構（IPA）「非機能要求グレード 2018 活用シート」（https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/hikinou/ent03-b.html ）を改変したものである。改変: xls を xlsx に変換し、本案件の選択レベルの列と、グレードに対応していない NF のシートを足した。使用条件は「表紙・使用条件」のシートのとおり（原本の使用条件を添付している）。本表についての問い合わせは IPA ではなく、本リポジトリの管理者へ。"
     parts:
       - {part: "1", name: 非機能要件, expects: [docs/01-requirements/03-system/nonfunctional-requirements.yaml]}
+
+  - id: DOC-P18
+    name: 変更管理台帳
+    summary: "変更の影響（工数・期間・費用）と双方の承認を 1 件ずつ残す台帳。依頼の中身・優先度・基準にした版・判断（判断者・判断日・会議体）・契約の扱い・反映した版も持つ"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "合意した後の変更の依頼を漏れなく残し、影響を調べてから誰がどの会議体で判断したか、追加の費用になるかを後から確かめるための台帳である。"
+    readers:
+      - {who: 発注元の PM, why: 変更の影響と費用を確かめて、承認・却下・保留を判断する}
+      - {who: 開発側の PM とチーム, why: 承認した変更だけに手を付け、反映した版を追う}
+    phase: 横断
+    file_name: 変更管理台帳
+    stage: 要件定義
+    wbs_phase: PJ管理
+    formats: [xlsx]
+    template: 自前の様式（変更の一覧・影響と承認・判断ごとのまとめ）。影響の工数（人日）・日程・費用は、発注元が承認する欄として持つ
+    xlsx: changes   # tools/change_log.py
+    review: false   # 台帳（判断を書き込む）で、客先のレビュー指摘表（DOC-P15）は作らない
+    parts:
+      - part: "1"
+        name: 変更の一覧
+        lead: "範囲・日程・費用を変える依頼ごとに、依頼の中身、優先度、基準にした版、判断、反映した版を示す。影響と双方の承認は次のシートに示す。"
+        expects: [docs/00-project/changes.yaml]
+        keys: [items]
+        figures: []
+        no_figure: "1 行 1 件の台帳。依頼から反映までの流れの図は PJ 計画書（DOC-P01）の第 4 部の変更管理にある"
 
   - id: DOC-P16
     name: フェーズ完了台帳

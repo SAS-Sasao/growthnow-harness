@@ -183,7 +183,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html" aria-current="page">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html" aria-current="page">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -293,7 +293,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td><div class="cw">レビュー指摘表</div></td>
 <td>PJ管理</td>
 <td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P15_%E3%83%AC%E3%83%93%E3%83%A5%E3%83%BC%E6%8C%87%E6%91%98%E8%A1%A8/DOC-P15_%E3%83%AC%E3%83%93%E3%83%A5%E3%83%BC%E6%8C%87%E6%91%98%E8%A1%A8.xlsx">Excel</a></td>
-<td><div class="cw xl">客先レビューの指摘の台帳。要件定義・基本設計の成果物ごとに 1 ファイル（Excel。共有の場で客先と回す）。上にレビュー者・指摘対応者・起票日・レビュー日・完了日・レビュー工数・対応工数のヘッダ、下に指摘箇所・指摘内容・レビュー者・対応内容・指摘対応者・対応ステータスの表と、件数と工数の集計</div></td>
+<td><div class="cw xl">客先レビューの指摘の台帳。要件定義・基本設計の成果物ごとに 1 ファイル（Excel。共有の場で客先と回す）。レビューの記録と、区分・重要度・原因・対応期限・状態を持つ指摘の表、回の結論、完了の判定と集計</div></td>
 </tr>
 <tr>
 <td>DOC-D01</td>
@@ -623,6 +623,13 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td>要件定義</td>
 <td><a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88.xlsx">Excel</a></td>
 <td><div class="cw xl">非機能要件（性能・可用性・運用・移行・セキュリティ・環境）を、項目ごとに確かめるシート</div></td>
+</tr>
+<tr>
+<td>DOC-P18</td>
+<td><div class="cw">変更管理台帳</div></td>
+<td>PJ管理</td>
+<td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P18_%E5%A4%89%E6%9B%B4%E7%AE%A1%E7%90%86%E5%8F%B0%E5%B8%B3/DOC-P18_%E5%A4%89%E6%9B%B4%E7%AE%A1%E7%90%86%E5%8F%B0%E5%B8%B3.xlsx">Excel</a></td>
+<td><div class="cw xl">変更の影響（工数・期間・費用）と双方の承認を 1 件ずつ残す台帳。依頼の中身・優先度・基準にした版・判断（判断者・判断日・会議体）・契約の扱い・反映した版も持つ</div></td>
 </tr>
 <tr>
 <td>DOC-P16</td>

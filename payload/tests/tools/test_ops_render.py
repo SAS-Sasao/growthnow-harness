@@ -43,7 +43,7 @@ def test_運用手順書と引継ぎ一覧とテスト結果報告書の_Excel_�
     out = case / "out"
     res = R.render(case, out, today="2028-04-01")
     made = dict(res["documents"])
-    assert res["errors"] == []
+    assert res["errors"] == [], res["warnings"]
     assert len(made["DOC-O02"]) == 1 and len(made["DOC-O11"]) == 1
     assert sorted(pathlib.PurePosixPath(f).stem.rsplit("_", 1)[-1] for f in made["DOC-T21"]) == ["結合テスト", "総合テスト"], "段ごとに 1 ファイル"
     assert all((out / f).exists() for fs in made.values() for f in fs)

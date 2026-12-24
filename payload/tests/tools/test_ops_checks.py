@@ -80,3 +80,35 @@ def test_原本の例に_YAML_で真偽値に化けるキーが無い():
     shapes = {name: s["data"] for (_, name), s in blank_templates.shapes(ROOT).items()}
     for name in ("operations", "ops-procedures", "user-manual", "handover", "test-results"):
         assert [k for k in keys(shapes.get(name, {})) if not isinstance(k, str)] == [], name
+
+
+def test_運用保守の置き場の選択肢も_一覧に無い値を警告する(tmp_path):
+    lists = yaml.safe_load((ROOT / "tests/tools/fixtures/lists.yaml").read_text(encoding="utf-8"))
+    put(tmp_path, "docs/lists.yaml", lists)
+    put(tmp_path, OP.OPERATIONS, {"tasks": [{"id": "OW-01", "name": "確認", "area": "運用", "kind": "たまに", "procedure": "不要"}]})
+    got = [i["msg"] for i in spec_check.run(tmp_path, None, False).items if i["code"] == "L1"]
+    assert len(got) == 1 and "たまに" in got[0]
+
+
+def test_運用保守の置き場の原本も_文書の印と置き場所を見る(tmp_path):
+    put(tmp_path, "docs/documents.yaml", {"layout": {"docs/03-operations": {".": ["operations.yaml"]}}, "documents": [{"id": "DOC-O01", "name": "運用・保守設計書", "parts": [{"part": "1"}]}]})
+    put(tmp_path, OP.OPERATIONS, {"tasks": []})
+    put(tmp_path, "docs/03-operations/memo.yaml", {"meta": {"renders_to": [{"doc": "DOC-O01", "part": "9"}]}})
+    got = {(i["code"], i["where"]) for i in spec_check.run(tmp_path, None, False).items if i["code"] in ("M1", "M2", "M3")}
+    assert got == {("M1", OP.OPERATIONS), ("M3", "docs/03-operations/memo.yaml"), ("M2", "docs/03-operations/memo.yaml")}
+
+
+def test_空の見本は_運用保守とテスト結果の原本の形を引ける(tmp_path):
+    catalog = {"layout": {"docs/00-project": {".": ["test-results.yaml"]}, "docs/03-operations": {".": ["operations.yaml", "handover.yaml"]}}}
+    made = blank_templates.write_sources(ROOT, catalog, tmp_path)
+    for rel, key in ((SR.FILE, "stages"), (OP.OPERATIONS, "tasks"), (OP.HANDOVER, "plan")):
+        assert rel in made and key in yaml.safe_load(made[rel])
+
+
+def test_読めない原本があっても_黙って検査を飛ばさない(tmp_path):
+    put(tmp_path, OP.OPERATIONS, {"tasks": [{"id": "OW-01", "name": "確認", "area": "", "procedure": "不要"}]})
+    p = tmp_path / SR.FILE
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("stages: [{level: a\nb: c: d\n", encoding="utf-8")
+    got = {(i["code"], i["where"].split(" ")[0]) for i in spec_check.run(tmp_path, None, False).items if i["level"] == "error"}
+    assert ("Y1", SR.FILE) in got and ("OM1", OP.OPERATIONS) in got

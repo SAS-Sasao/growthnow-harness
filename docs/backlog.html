@@ -1035,6 +1035,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="内容"><div class="cw xl">クラウドセッションでは GitHub の GraphQL が 403 で止まり、<code class="nw">gh pr</code>・<code class="nw">gh issue</code>・<code class="nw">gh project</code> が動かない。汎用版の道具・Skill・担当の定義・設定のうち、これらを使う 26 ファイル（統括の Skill・チームの Skill・レビューの担当の定義・<code class="nw">tools/lead_merge.py</code>・<code class="nw">tools/phase_close.py</code> など。docs・テスト・workflow を除いて数えた）を REST の <code class="nw">gh api</code> に直す。直すまでは統括が REST で PR を作り、CI を読み、マージする（<a href="./guide-cloud.html">クラウドで動かす</a>）</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
+<tr>
+<td data-label="番号">360</td>
+<td data-label="内容"><div class="cw xl">Pages の PJ 管理の表示が今の実装より古い。左の目次は「PJ 管理（未実装）」、一言は「今は案で、あるのは見積の算出などの一部」、全体の図（<code>docs/img/harness-overview.svg</code>）は「PJ 管理チーム（案）: 計画・WBS と見積・見直し・フェーズ完了」。今の main には、PJ 計画書（DOC-P01。第 5 部「開発計画」まで）・WBS の Excel（DOC-P02）・見積（<code class="cc nw">/estimate</code>）・フェーズ完了台帳（DOC-P16）・成果物定義書（DOC-X04）を作る道具と、担当の pm-planner・estimator・risk-manager がある。未実装なのはチームの入口（<code class="cc nw">/pm-team</code>）と段の並び・提案書・PJ 運営ガイドライン・計画の見直しである（2026-12-25 図の拡大の作業のときに確かめた）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。案: 目次の名前を「PJ 管理（一部実装）」にし、一言を「PJ 計画書・WBS・見積・フェーズ完了は作れる。チームの入口と提案書は未実装」にする。全体の図は、作れる成果物を実線、チームの入口と見直しを破線に分ける。同じ型を止める案: メニューの名前と図の「案」「未実装」を、目録（<code class="nw">documents.yaml</code>）と Skill の有無から道具が出す</div></td>
+</tr>
 </tbody>
 </table>
 </div>

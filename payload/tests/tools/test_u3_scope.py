@@ -110,3 +110,11 @@ def test_ほかの_feature_が_1_回触れただけの機能の分は求めな�
     root = project(tmp_path, tests={"tests/unit/test_billing.py": "def test_UT_002_請求():\n    pass\n"},
                    frozen="sales/billing", locks=["sales/billing"])
     assert missing(root) == []
+
+
+def test_同じ回数で付けた機能の分は_どれか_1_つの_feature_が対象なら求める(tmp_path):
+    tie = {"specs/features/sales/billing.feature": "# language: ja\n機能: 請求\n\n  @FN-001\n  シナリオ: c\n\n  @FN-001\n  シナリオ: d\n",
+           "tests/unit/test_x.py": "def test_UT_002_x():\n    pass\n"}
+    for name in ("sales/order", "sales/billing"):     # 名前の順などで 1 つに決めると、片方の周で抜ける
+        root = project(tmp_path / name.replace("/", "-"), tests=tie, frozen=name, locks=[name])
+        assert missing(root) == ["UT-001", "UT-133", "UT-1337"]

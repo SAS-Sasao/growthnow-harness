@@ -13,13 +13,14 @@ from __future__ import annotations
 import html
 import pathlib
 import re
+import id_shapes
 
 import yaml
 
 import tailor
 from inquiries import HIDDEN
 
-ID_RE = re.compile(r"^(?P<head>[A-Z]{1,4})-(?P<num>[A-Z]{0,3}\d{1,4}(?:-[A-Z0-9]{1,4})*)$")
+ID_RE = id_shapes.PARTS_RE
 SEC_RE = re.compile(r"(§\s*\d+(?:\.\d+)*)")
 PAGE_OPEN, PAGE_CLOSE = "⟦", "⟧"   # スライドの頁の番号の入れ物（作った後に render_slides が番号にする）
 PAGE_TOKEN = re.compile(PAGE_OPEN + r"([^" + PAGE_CLOSE + r"]+)" + PAGE_CLOSE)

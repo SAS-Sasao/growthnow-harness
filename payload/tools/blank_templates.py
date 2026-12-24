@@ -32,6 +32,7 @@ import tempfile
 
 import yaml
 
+import id_shapes
 import render as R
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -190,13 +191,13 @@ def shapes(root: pathlib.Path) -> dict[tuple[str, str], dict]:
 
 
 # ---------------------------------------------------------------- 値を空にする
-ID_VALUE = re.compile(r"^(?:[A-Z]{1,6}(?:-[A-Z0-9]{1,8})+(?:[.#][^\s、。]*)?|[A-F](?:\.\d+)+|\d+(?:\.\d+)*)$")
+ID_VALUE = id_shapes.VALUE_RE
 TYPE_VALUE = re.compile(r"^(?:string|decimal)\(\d+(?:,\d+)?\)$|^(?:string|integer|bigint|date|timestamp|boolean|text|int)$")
 FIXED_KEYS = {"kind", "status", "means", "op", "io", "currency", "technique", "stage", "placeholder", "suru", "sc", "checked_by"}   # 決まった値の項目は例の値を残す
 LIST_KEYS = {"type", "area", "category", "level", "impact", "likelihood", "handling"}   # docs/lists.yaml にある値なら残す項目
 KEEP_NUMBERS = {"order", "level", "no", "seq", "priority", "years", "days_per_month", "phase", "step", "step_minutes"}
 def label(key: str, file: str = "") -> str:
-    if re.match(r"SC-\d", file):   # 画面の詳細は 1 画面 1 ファイル。呼び名の表は 1 つにまとめる
+    if re.match(id_shapes.of("SC"), file):   # 画面の詳細は 1 画面 1 ファイル。呼び名の表は 1 つにまとめる
         file = "screen-detail.yaml"
     v = R.FILE_LABELS.get(file, {}).get(key) or R.LABELS.get(key)
     return v if v else str(key)
@@ -248,7 +249,7 @@ def blank(value, key: str, comments: dict, fixed: set[str], file: str = ""):
     return f"ここに{label(key, file)}を書く"
 
 
-PREFIXED = re.compile(r"^([A-Z]{1,6}(?:-[A-Z]{1,4})?)-\d+$")
+PREFIXED = id_shapes.PREFIXED_RE
 
 
 def defined_ids(value, out: dict[str, str]) -> None:

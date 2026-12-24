@@ -1,0 +1,66 @@
+# PJ 開始前の取り決め（壁打ちの問いの一覧と、漏れが無いことを確かめる点検表）
+# 作り方: オーナーの指摘（backlog 116 の 8 項目・124 の開発方式・125 の壁打ち）を見出しにし、次の方法と突き合わせた。公的な一覧ではない
+#   - DS-100 第 3 編第 2 章 プロジェクト管理要領の 9 項目（方法の台帳 MT-PM-05）・DS-120 会議体の機能の漏れ（MT-PM-10）
+#   - IPA 情報システム・モデル取引・契約書 第二版 36・37 条 未確定事項の書面化（MT-PM-11）: 各項目に合意の期限と問合せの番号を持つ
+#   - IPA 情報システム・モデル取引・契約書〈アジャイル開発版〉の契約前チェックリスト（9 項目）: 開発方式にアジャイルを選んだときの問い
+#   - 実務の記事（キックオフ前に決めること。別々の書き手 3 本以上）: 会議体・ドキュメントの置き場所・課題管理のツール・問い合わせの手段と
+#     返答の期限・議事録の宿題の担当と期限。出典の一覧は docs/methods.md の MT-PM-17〜19
+# 使い方:
+# - tools/kickoff.py questions がこの順に問いを出す（PJ 管理チーム /pm-team の段 1・段 2。人と壁打ちして答えを原本に書く）
+# - tools/kickoff.py check（spec_check の PK）が、必須の問いがすべて原本の値か「対象外」の理由に結び付いているかを見る（漏れの点検）
+# - PJ 計画書に書く運営の項目の漏れは pj-management.yaml（spec_check の O2）、開発計画は dev-plan.yaml（O3）が見る。3 つで PJ 管理の項目を覆う
+# 項目:
+#   group   合意の単位（docs/00-project/kickoff.yaml の agreements のキー。合意の状態・日・相手・期限・問合せをここで持つ）
+#   key     値を書く所。kickoff.yaml の中は「節.項目」、ほかの原本は「ファイル名:節.項目」（値はそちらが正。kickoff.yaml は参照と合意の状態だけ）
+#   internal: true は社内だけの値（客先向けの文書に出さない。spec_check PK4 が客先向けの文書を探す）
+#   when    その問いを出す条件（method.choice の値）。無ければいつも
+#   feeds   値が流れる文書
+meta:
+  title: PJ 開始前の取り決め
+  source: オーナーの指摘（backlog 116・124・125）と DS-100・DS-120・IPA モデル契約（第二版・アジャイル開発版）・実務の記事
+  status: 採用
+groups:
+  method: {name: 開発方式, feeds: [PJ 計画書の開発の方針]}
+  pm_tool: {name: PJ 管理ツール, feeds: [PJ 計画書のコミュニケーション, PJ 運営ガイドラインのツール]}
+  meeting_tool: {name: 会議ツール, feeds: [会議体一覧, PJ 計画書のコミュニケーション]}
+  documents: {name: 文書管理ツール, feeds: [PJ 計画書のレビュー管理, PJ 運営ガイドラインの文書管理]}
+  minutes: {name: 議事録の承認フロー, feeds: [PJ 計画書のコミュニケーション, 会議体一覧, PJ 運営ガイドライン]}
+  review: {name: 成果物のレビュー期限, feeds: [PJ 計画書の客先レビューの指摘]}
+  meetings: {name: 会議体の種類と頻度, feeds: [会議体一覧, PJ 計画書の体制と会議体]}
+  members: {name: 体制の参画者, feeds: [ステークホルダー一覧, PJ 計画書の体制]}
+  internal_estimate: {name: 見積のリスク費と利益率（社内）, internal: true, feeds: [見積内訳（社内用）]}
+items:
+  - {id: KO.1, group: method, required: true, key: method.choice, question: "開発方式はどれにするか（ウォーターフォール・アジャイル・混在）", hint: "要件を最初に固定できるか、費用を最初に算出できるか、発注元が継続して優先順位を決められるかで選ぶ"}
+  - {id: KO.1.1, group: method, required: true, key: method.reason, question: "その方式を選んだ理由は何か"}
+  - {id: KO.1.2, group: method, required: true, key: method.scope, when: [混在], question: "混在のとき、アジャイルで進める範囲はどこか"}
+  - {id: KO.1.3, group: method, required: true, key: method.agile_checks, when: [アジャイル, 混在], question: "契約前の確認の 9 項目（目的・ゴール、ビジョン、アジャイル開発の理解、開発対象、初期計画、準委任契約の理解、体制、発注元の体制、開発側の体制）を満たしているか"}
+  - {id: KO.2, group: pm_tool, required: true, key: tools.pm.name, question: "PJ 管理ツールは何を使うか（課題・宿題・提出の連絡を起こす場所）"}
+  - {id: KO.2.1, group: pm_tool, required: true, key: tools.pm.use, question: "PJ 管理ツールで何を管理するか（課題・宿題・議事録・提出の連絡など）"}
+  - {id: KO.2.2, group: pm_tool, required: false, key: tools.pm.owner, question: "PJ 管理ツールは誰の環境か（発注元・開発側）。アカウントは誰が発行するか"}
+  - {id: KO.3, group: meeting_tool, required: true, key: tools.meeting.name, question: "会議ツールは何を使うか（会議体ごとに違うものは会議体の原本に書く）"}
+  - {id: KO.4, group: documents, required: true, key: "plan.yaml:management.documents.place", question: "文書の共有・レビューの依頼の場所はどこか（共有の場の名前と置き場所）"}
+  - {id: KO.5, group: minutes, required: true, key: minutes.author, question: "議事録は誰が書くか"}
+  - {id: KO.5.1, group: minutes, required: true, key: minutes.within, question: "議事録は会議の後いつまでに出すか"}
+  - {id: KO.5.2, group: minutes, required: true, key: minutes.attach, question: "議事録をどこに置き、どう知らせるか（例: PJ 管理ツールのチケットに添付する）"}
+  - {id: KO.5.3, group: minutes, required: true, key: minutes.approver, question: "議事録は誰が確認して承認するか"}
+  - {id: KO.5.4, group: minutes, required: true, key: minutes.approve_within, question: "議事録は出してから何営業日以内に確認し、承認するか"}
+  - {id: KO.5.5, group: minutes, required: true, key: minutes.revise_within, question: "指摘があれば、何日以内に直して再び出すか"}
+  - {id: KO.5.6, group: minutes, required: false, key: minutes.actions, question: "宿題の書き方（担当・期限・完了の状態、チケットの番号）をどうするか"}
+  - {id: KO.6, group: review, required: true, key: review.notify, question: "成果物を客先に提出するとき、提出の連絡をどこで行うか"}
+  - {id: KO.6.1, group: review, required: true, key: review.within, question: "提出から何営業日以内にレビューの指摘を返してもらうか"}
+  - {id: KO.6.2, group: review, required: true, key: review.overdue, question: "期限までに指摘が返らないときどう扱うか"}
+  - {id: KO.7, group: meetings, required: true, key: "stakeholders.yaml:meetings", question: "会議体の種類と頻度・出る人を、開始の前に客先と確かめたか"}
+  - {id: KO.8, group: members, required: true, key: "stakeholders.yaml:items", question: "体制の参画者を名前で確かめたか（名前が分からない人は所属部署で書く）"}
+  - {id: KO.9, group: internal_estimate, required: true, internal: true, key: "estimate.yaml:reserves", question: "見積のリスク費・予備費をどう積むか（社内）"}
+  - {id: KO.9.1, group: internal_estimate, required: true, internal: true, key: "estimate.yaml:pricing.margin_rate", question: "利益率の想定はいくつか（社内。利益 ÷ 提示額）"}
+  - {id: KO.9.2, group: internal_estimate, required: false, internal: true, key: "estimate.yaml:pricing.cost_ratio", question: "開発の金額に対する原価の割合はいくつか（社内。無ければ開発の金額を原価として見る）"}
+agile_checks:   # IPA 情報システム・モデル取引・契約書〈アジャイル開発版〉の契約前チェックリスト（項目の名前だけ。チェックポイントの文は原本を見る）
+  - {no: 1, item: プロジェクトの目的・ゴール}
+  - {no: 2, item: プロダクトのビジョン}
+  - {no: 3, item: アジャイル開発に関する理解}
+  - {no: 4, item: 開発対象}
+  - {no: 5, item: 初期計画}
+  - {no: 6, item: 本契約（準委任）に関する理解}
+  - {no: 7, item: 体制（共通）}
+  - {no: 8, item: ユーザ（発注元）の体制}
+  - {no: 9, item: ベンダ（開発側）の体制}

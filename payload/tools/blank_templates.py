@@ -484,6 +484,26 @@ def review_blank(d: dict, folder: pathlib.Path, lists: dict) -> None:
     review_sheet.build(folder / f'{d["id"]}_{short_name(d)}.xlsx', target, [], lists, TODAY)
 
 
+def evidence_blanks(catalog: dict, tmp: pathlib.Path, out: pathlib.Path) -> dict[str, list[pathlib.Path]]:
+    """テストの成績書（builtin: evidence。backlog 350）は、空の原本から記録の無い（全部が未実施の）1 冊を作る。"""
+    import evidence_book as EB
+    made: dict[str, list[pathlib.Path]] = {}
+    for d in active(catalog):
+        if d.get("builtin") != "evidence":
+            continue
+        folder = out / doc_dir(d)
+        shutil.rmtree(folder, ignore_errors=True)
+        none = tmp / "_no_evidence"   # 記録の置き場を空にする（未実施だけの見本）
+        if d["id"] == "DOC-T06":
+            files = EB.build_it(tmp, folder, today=TODAY, evdir=none)
+        elif d["id"] == "DOC-T07":
+            files = EB.build_unit(tmp, folder, today=TODAY, junit=none / "junit.xml")
+        else:
+            files = []
+        made[d["id"]] = files
+    return made
+
+
 def build(root: pathlib.Path, out: pathlib.Path) -> dict:
     """雛形の一式を out に作る。返すのは {"documents": [(目録の文書, [ファイル], 原本から作れたか)], "errors": [...]}。"""
     catalog = R.render_forms.load_catalog(root)[0]
@@ -493,6 +513,7 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
         project_dir(root, catalog, tmp, sources)
         with patched():
             res = R.render(tmp, out, today=TODAY, office_fit="off", base_stamp=False)   # 空の見本は取り込まないので刻印を持たない
+        ev_made = evidence_blanks(catalog, tmp, out)
     (out / R.TRACE).unlink(missing_ok=True)
     made = dict(res["documents"])
     lists = R.DL.load_lists(root)[0]
@@ -506,6 +527,8 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
             review_blank(d, folder, lists)
         elif d.get("builtin") == "deliverables":
             files = list(made.get(d["id"]) or [])
+        elif d.get("builtin") == "evidence" and ev_made.get(d["id"]):
+            pass   # 成績書は evidence_blanks が作った（記録の無い、全部が未実施の 1 冊）
         elif not made.get(d["id"]):
             outline(d, folder)
             ok = False

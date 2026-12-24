@@ -41,6 +41,8 @@ IMPACT_ORDER = {"高": 0, "中": 1, "低": 2}
 GLOSSARY_TOP = 20
 INQUIRIES_TOP = 20   # 回答の無い問合せは期限の近い順にこの数まで。全部は問合せ一覧（DOC-P11）
 NEXT_Q = "次のマイルストーンは何か"
+GOLIVE_NAMES = ("稼働", "本稼働", "稼働開始")
+NOT_WRITTEN = "原本に書かれていない"
 SHORT = 80           # 問いの文はこの字数で切る（全文は問合せ一覧）
 DECISIONS_TOP = 10
 # 作った日で変わる所（次のマイルストーン・大日程の今日の線）の印。render.py --check は比べる前に印の間を除く
@@ -385,18 +387,17 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
     m["documents"] = docs
     # 1 読む順の問い（答えは 2〜11 章の原本の欄から。無ければ問いを出さない）
     q = []
-    golive = next((g["goal"] for g in m["goals"] if g["aspect"] == "納期" and g["goal"]), None) or \
-        next((x["date"] for x in m["milestones"] if "稼働" in x["name"] and x["date"]), None)
-    if golive:
-        q.append(("最初の 1 時間", "稼働はいつか", golive, "ob-goal"))
+    # 答えに自信が無いときは別の目標・会議体を当てず「原本に書かれていない」と出す（独立レビュー rev83 の指摘 6）。
+    # 稼働の日はマイルストーンの名前が稼働そのもののときだけ（「稼働判定」や納期の別の目標を当てない）
+    golive = next((x["date"] for x in m["milestones"] if x["name"] in GOLIVE_NAMES and x["date"]), None)
+    q.append(("最初の 1 時間", "稼働はいつか", golive or NOT_WRITTEN, "ob-schedule"))
     if m["out_scope"]:
         q.append(("最初の 1 時間", "システムで作らないものは何か", "・".join(o["item"] for o in m["out_scope"][:5]), "ob-scope"))
     if m["contact"]:
         q.append(("最初の 1 時間", "分からないことは誰に聞くか", f'{m["contact"]["who"]}（{m["contact"]["where"]}）' if m["contact"]["where"]
                   else m["contact"]["who"], "ob-team"))
-    appr = next((x for x in m["meetings"] if "承認" in x["decides"]), None)
-    if appr:
-        q.append(("1 日目", "要件の承認はどの会議体でするか", appr["name"], "ob-team"))
+    appr = next((x for x in m["meetings"] if "要件" in x["decides"] and "承認" in x["decides"]), None)
+    q.append(("1 日目", "要件の承認はどの会議体でするか", appr["name"] if appr else NOT_WRITTEN, "ob-team"))
     sent = sum(1 for i in m["inquiries"] if naming.sumi(i["status"]) == "送付済")
     q.append(("1 日目", "回答の無い問合せは何件で、そのうち送ってあるのは何件か", f'{len(m["inquiries"])} 件（送付済 {sent} 件）', "ob-open"))
     if m["next_milestone"]:

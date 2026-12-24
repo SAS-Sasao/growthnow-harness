@@ -1929,6 +1929,36 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h3 id="s-289-291-配るテストが案件の設定と原本に左右される-2026-12-24-72-と同じ型を-設定と原本を変えた写しで探した">289〜291 配るテストが案件の設定と原本に左右される（2026-12-24。#72 と同じ型を、設定と原本を変えた写しで探した）</h3>
+<p>写しの条件は、要件定義の原本が全部そろっている・案件の型がマイグレ・要件定義でない文書は全部「作成しない」・DB なし。案件の根を読むことがある 17 ファイルを回した。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">289</td>
+<td data-label="確かめたこと"><div class="cw"><code class="nw">test_lead_brief.py</code> の要件の確かめは、案件の原本を数えていて、原本がそろった案件で落ちた</div></td>
+<td data-label="未確認・案"><div class="cw">済み（未リリースの変更）。同梱の目録だけを置いた仮の根で数える</div></td>
+</tr>
+<tr>
+<td data-label="番号">290</td>
+<td data-label="確かめたこと"><div class="cw"><code class="nw">test_docstruct.py</code> の位置づけの図の 3 件は、案件のテーラリングを重ねた目録を見ていた（1 件は落ち、2 件は通るが箱の減った図を確かめていた）</div></td>
+<td data-label="未確認・案"><div class="cw">済み（未リリースの変更）。<code class="nw">_bundled_catalog</code> を使う</div></td>
+</tr>
+<tr>
+<td data-label="番号">291</td>
+<td data-label="確かめたこと"><div class="cw">写しで回したのは 17 ファイルで、ほかの配るテストは回していない。<code class="nw">test_wbs_sync.py</code> は案件の根の目録を読むが、結果は変わらなかった</div></td>
+<td data-label="未確認・案"><div class="cw">全部のファイルを毎晩、写しで回す案（未実装）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 </main>
 </div>
 <script>

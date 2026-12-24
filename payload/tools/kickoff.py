@@ -307,6 +307,77 @@ def exposure(root: pathlib.Path) -> list[tuple[str, str, str]]:
     return res
 
 
+# ---------------------------------------------------------------- PJ 運営ガイドライン（社内向けの HTML。目録の章ごとに 1 つずつ）
+# 章立ては、実務の PJ 運営ガイド（体制・進め方・文書管理・コミュニケーション・レビュー・ツール）の章のうち、開始前の取り決めで決まるもの。
+# 値は原本から引くだけ（取り決め・PJ 計画の文書の置き場所・会議体の原本）。ほかの運営の決め事は PJ 計画書の第 4 部を参照する
+CHAPTERS = (("method", "開発方式と進め方"), ("tools", "使うツール"), ("documents", "文書の置き場所"), ("meetings", "会議体と議事録"),
+            ("review", "成果物のレビュー"), ("agreements", "取り決めの合意の状態"))
+NOT_YET = "まだ決めていない（PJ 開始前の取り決めの原本 {f} の {k}。PJ 管理チームの壁打ちで決める）"
+SOURCE_RULE = ("文書の原本（要件・設計・計画の YAML）は Git のリポジトリが正で、共有の場に置く Excel・PowerPoint・PDF は原本から作った生成物である。"
+               "共有の場の文書に入った指摘や直しは原本に戻して作り直す。WBS も原本（PJ 計画の wbs）が正で、"
+               "共有の場の WBS の Excel を直したときは開発側の PM が原本に戻す")
+
+
+def _empty(esc, s: str) -> str:
+    return f'<p class="empty">{esc(s)}</p>'
+
+
+def guide_html(keys: list[str], doc: dict, data: dict, esc, table) -> str:
+    """PJ 運営ガイドラインの章の本文（見出しは目録の章の名前）。keys は章のキー（CHAPTERS）。data は原本（stem → 中身）。"""
+    out = []
+    data = data if isinstance(data, dict) else {}
+    plan = data.get("plan") if isinstance(data.get("plan"), dict) else {}
+    st = data.get("stakeholders") if isinstance(data.get("stakeholders"), dict) else {}
+    for k in keys:
+        if k == "method":
+            m = doc.get("method") if isinstance(doc.get("method"), dict) else {}
+            if not filled(m.get("choice")):
+                out.append(_empty(esc, NOT_YET.format(f=FILE, k="method")))
+                continue
+            s = f"開発方式は{_join(m.get('choice'))}とする。理由: {_join(m.get('reason')) or '—'}"
+            if filled(m.get("scope")):
+                s += f"。アジャイルで進める範囲: {_join(m.get('scope'))}"
+            out.append(f"<p>{esc(s)}</p>")
+            out.append(f"<p>{esc('工程・入口と出口・環境は PJ 計画書の第 5 部（開発計画）に従う')}</p>")
+        elif k == "tools":
+            rows = tool_rows(doc)
+            out.append(table([{"区分": r["kind"], "ツール": r["name"], "使い方": r["use"], "環境": r["owner"]} for r in rows]) if rows
+                       else _empty(esc, NOT_YET.format(f=FILE, k="tools")))
+        elif k == "documents":
+            mg = plan.get("management") if isinstance(plan.get("management"), dict) else {}
+            place = (mg.get("documents") or {}).get("place") if isinstance(mg.get("documents"), dict) else None
+            rows = [r for r in place if isinstance(r, dict)] if isinstance(place, list) else []
+            out.append(table([{"共有の場": r.get("name"), "置き場所": r.get("where"), "置き方": r.get("how"), "知らせ方": r.get("notify")}
+                              for r in rows]) if rows else _empty(esc, "まだ決めていない（PJ 計画の management.documents.place）"))
+            out.append(f"<p>{esc(SOURCE_RULE)}</p>")
+        elif k == "meetings":
+            ms = [m for m in st.get("meetings") or [] if isinstance(m, dict)]
+            tool = meeting_tool(doc)
+            out.append(table([{"会議体": m.get("name"), "頻度": m.get("frequency") or m.get("cadence"), "会議ツール": m.get("tool") or tool,
+                               "議事録の置き場所": m.get("minutes")} for m in ms]) if ms
+                       else _empty(esc, "まだ決めていない（会議体の原本 stakeholders.yaml の meetings）"))
+            mr = minutes_rows(doc)
+            out.append(table([{"議事録": r["item"], "決め": r["rule"]} for r in mr]) if mr
+                       else _empty(esc, NOT_YET.format(f=FILE, k="minutes")))
+        elif k == "review":
+            r = doc.get("review") if isinstance(doc.get("review"), dict) else {}
+            if not any(filled(r.get(x)) for x in ("notify", "within", "overdue")):
+                out.append(_empty(esc, NOT_YET.format(f=FILE, k="review")))
+                continue
+            w = r.get("within")
+            w = f"{w} 営業日以内" if isinstance(w, (int, float)) and not isinstance(w, bool) else _join(w)
+            out.append(table([{"項目": "提出の連絡", "決め": _join(r.get("notify"))}, {"項目": "指摘を返す期限", "決め": w},
+                              {"項目": "期限を過ぎたとき", "決め": _join(r.get("overdue"))}]))
+            out.append(f"<p>{esc('指摘の記録と直し方は PJ 計画書の第 4 部（客先レビューの指摘）に従う')}</p>")
+        elif k == "agreements":
+            ag = doc.get("agreements") if isinstance(doc.get("agreements"), dict) else {}
+            names = {g: (v or {}).get("name", g) for g, v in (load_checklist().get("groups") or {}).items()}
+            out.append(table([{"取り決め": names.get(g, g), "状態": a.get("status"), "合意した日": a.get("agreed_on"),
+                               "相手": a.get("agreed_with"), "合意の期限": a.get("due"), "問合せ": a.get("inquiry"),
+                               "対象外の理由": a.get("reason")} for g, a in ag.items() if isinstance(a, dict)]))
+    return "".join(out)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("cmd", choices=["init", "questions", "check", "show"])

@@ -1368,6 +1368,8 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
     out = []
     if old_figure and pathlib.PurePosixPath(rel).name == "architecture.yaml":
         out.append(svg_diagram(doc, TITLES["architecture.yaml"]))
+    if rel == kickoff.FILE:   # PJ 開始前の取り決め → PJ 運営ガイドライン（社内向け）の章（tools/kickoff.py）
+        return kickoff.guide_html(list((part or {}).get("keys") or [k for k, _ in kickoff.CHAPTERS]), doc, _FIG_DATA, esc, table)
     if plan_docs.kind_of(rel):   # 全体テスト計画・移行計画（文＋表＋図の節。tools/plan_docs.py）
         return plan_docs.section_html(plan_docs.kind_of(rel), doc, esc, table, figure=_figure, name=render_forms.flat, part=part,
                                       data=_FIG_DATA)

@@ -387,7 +387,7 @@ STAGE_KINDS = [
     (("要件",), ("業務要件・機能要件・非機能要件・PJ の計画を決める", "発注元の要望（RFP・議事録など）がそろう",
                 "原本がそろい、自動の確認で誤りが 0 件", "要件定義書・PJ 計画書", "発注元の確認")),
     (("基本設計",), ("業務ごとの機能・画面・帳票・外部 IF・データを決める", "要件定義の入口の確認を通る",
-                  "レビューの指摘が完了し、要件との対応に抜けが無い", "基本設計書・結合テスト仕様書", "発注元の確認")),
+                  "レビューの指摘が完了し、要件との対応に抜けが無い", "基本設計書・内部結合と外部結合のテスト仕様書", "発注元の確認")),
     (("詳細設計",), ("実装できる粒度まで決め、仕様にする", "対象の業務の基本設計が確認済", "設計のレビューを通り、仕様を確定できる",
                   "詳細設計書・単体テスト仕様書・仕様", "仕様の確定の承認")),
     (("設計",), ("業務ごとの機能・画面・帳票・外部 IF・データを決め、実装できる粒度の仕様にする", "要件定義の入口の確認を通る",
@@ -567,8 +567,17 @@ def catalog_docs(root: pathlib.Path | None = None) -> list[dict]:
     return docs or render_forms.load_catalog(DP_ROOT)[0].get("documents") or []   # 目録の無い根は汎用版の目録
 
 
+def level_pairs() -> dict[str, str]:
+    """テストの段 → V 字で対になる左の工程（目録の legend.subfolders.T.pairs）。段のフォルダの名前で引けるようにする。"""
+    import render_forms
+    legend = (render_forms.load_catalog(DP_ROOT)[0].get("legend") or {}).get("subfolders") or {}
+    t = legend.get("T") or {}
+    return {str((t.get("folders") or {}).get(k, k)): str(v) for k, v in (t.get("pairs") or {}).items()}
+
+
 def layout_rows(docs: list[dict]) -> list[dict]:
-    """フォルダ構成と配置の行。置き場所は tools/deliverable_paths.py の関数から引く。発注元に見せる文書だけ（社内の文書・作らない文書・廃止は除く）。"""
+    """フォルダ構成と配置の行。置き場所は tools/deliverable_paths.py の関数から引く。発注元に見せる文書だけ（社内の文書・作らない文書・廃止は除く）。
+    設計とテストは段のフォルダ（31-基本設計・41-単体テスト…）ごとの行にし、テストの段には V 字で対になる工程を添える。"""
     groups: dict[str, list[str]] = {}
     review = None
     for d in docs:
@@ -582,12 +591,17 @@ def layout_rows(docs: list[dict]) -> list[dict]:
         name = _s(d.get("name"))
         if d.get("supplement"):   # 公的な様式の写しは、様式の名前を省いて 1 行に収める
             name = re.sub(r"（[^）]*）", "", name) + "（公的な様式）"
-        groups.setdefault(DP.stage_dir(d), []).append((_s(d.get("id")), name))
+        groups.setdefault(DP.join(DP.stage_dir(d), DP.level_dir(d)), []).append((_s(d.get("id")), name))
 
     def some(docs_):   # 全部を並べると行が長くなり、表が何枚にも割れる。先の 3 つと件数だけを出し、全部は成果物一覧で見る
         names = [n for _, n in sorted(docs_)]
         return "・".join(names) if len(names) <= 4 else f"{'・'.join(names[:3])} ほか {len(names) - 3} 件"
-    rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": some(groups[k])} for k in sorted(groups)]
+    pairs = level_pairs()
+
+    def pair(k):
+        left = pairs.get(k.split("/")[-1])
+        return f"（{left}と対）" if left else ""
+    rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": some(groups[k]) + pair(k)} for k in sorted(groups)]
     if review is not None:
         place = DP.join(DP.OUT, "{工程}", "{文書のフォルダ}", DP.REVIEW)
         rows.append({"folder": f"{place}/", "docs": f"{_s(review.get('name'))}（成果物ごとに 1 ファイル）"})

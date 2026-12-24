@@ -14,6 +14,7 @@ items:
   - SC-01
   interfaces:
   - IF-01
+  level: ここにレベルを書く   # 任意。内部結合 / 外部結合（無ければ interfaces のあるものが外部結合）
   precondition: ここに前提条件を書く
   scenarios:
   - ここにシナリオを書く

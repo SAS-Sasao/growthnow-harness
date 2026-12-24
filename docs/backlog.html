@@ -2444,6 +2444,26 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="内容"><div class="cw xl">試験と実装を同じ commit に混ぜたら CI で止める検査（核の考え P5。外の輪のシナリオの赤の commit・内の輪の試験の赤の commit・実装の緑の commit を分ける）。今は <code class="nw">tools/red_check.py</code> が実装の前から通る試験を止めるだけで、commit の並びは統括が読んで確かめている</div></td>
 <td data-label="状態">未着手</td>
 </tr>
+<tr>
+<td data-label="番号">365</td>
+<td data-label="内容"><div class="cw xl">WBS の案（<code class="nw">tools/wbs_plan.py</code>・<code class="nw">wbs_deps.py</code>）は結合テストを 1 つの段として扱い、行の名前も「結合テスト仕様書」のまま。シナリオの段（<code class="nw">design_books.it_level</code>）で内部結合テスト仕様書と外部結合テスト仕様書の行に分け、外部結合の行には相手のシステムの準備を前提に置く（2026-12-25。置き場所を段で分けた PR の残り）</div></td>
+<td data-label="状態">未着手</td>
+</tr>
+<tr>
+<td data-label="番号">366</td>
+<td data-label="内容"><div class="cw xl">受入テスト仕様書（DOC-T09）は HTML だけ。結果・確認日・確認者を記入する Excel の版と、原本の検査（シナリオに確かめる業務要件 <code class="nw">br</code> と合否の基準 <code class="nw">criteria</code> が無い・業務要件のどれかを受入テストで確かめていない）を spec_check に足す。全体テスト計画の受入テストの段の入る条件・出る条件とのつなぎも見る</div></td>
+<td data-label="状態">未着手</td>
+</tr>
+<tr>
+<td data-label="番号">367</td>
+<td data-label="内容"><div class="cw xl">テストの成績書（PR #90 の <code class="nw">evidence_book.py</code>）の出し先を段ごとに分ける。<code>deliverable_paths.evidence_dir(段の名前)</code>（<code class="nw">out/evidence/成績書/41-単体テスト</code> など）を足したので、#90 が main に入った後に、単体テスト成績書・結合テスト成績書の出し先をここから引く形に直す（結合テスト成績書は内部結合と外部結合に分けるかも決める）</div></td>
+<td data-label="状態">未着手（#90 待ち）</td>
+</tr>
+<tr>
+<td data-label="番号">368</td>
+<td data-label="内容"><div class="cw xl">結合テストの検査（spec_check の D6・<code class="nw">test_trace.py</code> の TC3）と移行設計の Z5 の文言が「結合テスト仕様書」のまま。内部結合テスト仕様書・外部結合テスト仕様書のどちらに載るかを添える</div></td>
+<td data-label="状態">未着手</td>
+</tr>
 </tbody>
 </table>
 </div>

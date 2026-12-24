@@ -455,7 +455,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>版は ID に入れない。承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）を成果物一覧の列に出す</li>
 <li>外部の成果物番号（例 GrowthNow の成果物一覧の <code class="nw">B-1</code>・<code class="nw">C-1</code>）は、目録の <code class="nw">refs</code> に書けば成果物一覧に出る</li>
 <li>ファイル名は <code class="nw">{ID}_{短い名前}.{拡張子}</code>（例 <code class="nw">DOC-R00-DS_要件定義書.docx</code>）</li>
-<li>置き場所は <code>deliverables/{工程}/{ID}_{短い名前}/</code>（1 文書 1 フォルダ。例 <code class="nw">20-要件定義/DOC-R01_業務要件定義書/</code>）。成果物一覧だけは直下。工程のフォルダの名前は目録の <code class="nw">legend.folders</code>、決めるのは <code class="nw">tools/deliverable_paths.py</code> の 1 か所</li>
+<li>置き場所は <code>deliverables/{工程}/{ID}_{短い名前}/</code>（1 文書 1 フォルダ。例 <code class="nw">20-要件定義/DOC-R01_業務要件定義書/</code>）。成果物一覧だけは直下。工程のフォルダの名前は目録の <code class="nw">legend.folders</code>、決めるのは <code class="nw">tools/deliverable_paths.py</code> の 1 か所。設計とテストは工程の下に段のフォルダを挟む（設計は <code class="nw">phase</code> で <code class="nw">31-基本設計</code>・<code class="nw">32-詳細設計</code>、テストは <code class="nw">test_level</code> で <code class="nw">40-テスト計画</code>〜<code class="nw">46-移行テスト</code>。目録の <code class="nw">legend.subfolders</code>。2026-12-25 オーナー「設計ディレクトリは基本設計と詳細設計で分けてほしい」）</li>
 </ul>
 <p><strong>今の文書</strong></p>
 <div class="tbl stack">
@@ -596,10 +596,16 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <td data-label="形式">Excel</td>
 </tr>
 <tr>
-<td data-label="ID"><code class="nw">DOC-T03</code></td>
-<td data-label="名前"><div class="cw">結合テスト仕様書</div></td>
-<td data-label="中身"><div class="cw xl">基本設計</div></td>
+<td data-label="ID"><code class="nw">DOC-T03</code>・<code class="nw">DOC-T08</code></td>
+<td data-label="名前"><div class="cw">内部結合テスト仕様書・外部結合テスト仕様書</div></td>
+<td data-label="中身"><div class="cw xl">基本設計。置き場所は <code class="nw">40-テスト/42-内部結合テスト/</code>・<code class="nw">43-外部結合テスト/</code></div></td>
 <td data-label="形式">HTML・Excel</td>
+</tr>
+<tr>
+<td data-label="ID"><code class="nw">DOC-T09</code></td>
+<td data-label="名前"><div class="cw">受入テスト仕様書</div></td>
+<td data-label="中身"><div class="cw xl">要件定義で基準を合意し、総合テストまでに固める。置き場所は <code class="nw">40-テスト/45-受入テスト/</code></div></td>
+<td data-label="形式">HTML</td>
 </tr>
 <tr>
 <td data-label="ID"><code class="nw">DOC-T04</code></td>

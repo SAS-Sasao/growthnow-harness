@@ -5,7 +5,7 @@
   docs/01-requirements/04-plan/test-plan.yaml       全体テスト計画書（DOC-T01）と総合テストの観点表（DOC-T02）の元
   docs/01-requirements/04-plan/migration-plan.yaml  移行計画書（DOC-P03）の元
 
-テストの文書は V 字で上流から作る: 要件定義で全体テスト計画と総合テスト計画（観点と合否の基準）、基本設計で結合テスト仕様書、
+テストの文書は V 字で上流から作る: 要件定義で全体テスト計画と総合テスト計画（観点と合否の基準）、基本設計で内部結合・外部結合テスト仕様書、
 詳細設計で単体テスト仕様書。全体テスト計画の levels（テストの段）が V 字の右側で、pairs_with が対になる左側の工程。
 
 人が読む面（HTML・PowerPoint・Excel）には項目名（YAML の名前）を出さない。各節は「何を決めるか・どう読むか」の文＋方針の文＋表で組む。
@@ -39,6 +39,7 @@ PLAN_FILE = "docs/01-requirements/04-plan/plan.yaml"
 V_LEFT = ["要求の定義", "要件定義", "基本設計", "詳細設計"]
 V_BOTTOM = "実装"
 STD_LEVELS = ("単体テスト", "結合テスト", "総合テスト", "受入テスト")   # これが欠けると Z1 の警告（無くてよい理由はその段の行に書く）
+SPLIT_LEVELS = {"結合テスト": ("内部結合テスト", "外部結合テスト")}   # 分けて書いてよい段（どちらかがあれば、全部をそろえるよう言う）
 # 品質の目標（オーナー 2026-12-20 昼）: 障害の割合・テストの合格率・非機能の品質。spec_check の Z4 が中身を見る
 RATE_LEVELS = ("結合テスト", "総合テスト")   # 障害の割合と合格率で判定する段（levels にあって defect_rate に無いと Z4 の警告）
 DEFAULT_COUNT = [
@@ -763,7 +764,15 @@ def check(kind: str, doc, release: str | None = None, checklist: dict | None = N
             if empty(lv.get("name")):
                 out.append(("error", code, f"テストの段の {i} 行目に段の名前（name）が無い"))
         have = {_s(lv.get("name")) for lv in levels}
-        miss = [n for n in STD_LEVELS if n not in have]
+        miss = []
+        for n in STD_LEVELS:
+            parts_ = SPLIT_LEVELS.get(n, ())
+            if n in have:
+                continue
+            if any(x in have for x in parts_):
+                miss += [x for x in parts_ if x not in have]
+            else:
+                miss.append(n)
         if levels and miss:
             out.append(("warn", code, f"テストの段に {'・'.join(miss)} が無い（無くてよい理由があれば、その段の行を置いて scope に書く）"))
         for t in _rows(at(doc, "quality.targets")):

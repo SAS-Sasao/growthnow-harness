@@ -97,6 +97,20 @@ legend:
     I: 60-インフラ
     supplement: 99-補足資料
     other: 90-その他
+  subfolders:   # 工程のフォルダの下の段のフォルダ（tools/deliverable_paths.py の LEVELS と同じ。オーナー 2026-12-25）。by の項目の値で入る段が決まる
+    D:
+      by: phase        # 設計は文書の作る工程（基本設計・詳細設計）
+      folders: {基本設計: 31-基本設計, 詳細設計: 32-詳細設計}
+    T:
+      by: test_level   # テストは文書の確かめる段（作る工程の phase とは別。例 内部結合テスト仕様書は基本設計で作り、内部結合テストで使う）
+      folders: {テスト計画: 40-テスト計画, 単体テスト: 41-単体テスト, 内部結合テスト: 42-内部結合テスト, 外部結合テスト: 43-外部結合テスト,
+                総合テスト: 44-総合テスト, 受入テスト: 45-受入テスト, 移行テスト: 46-移行テスト}
+      pairs:   # V 字で、テストの段が確かめる左の工程（テスト計画・移行テストは V 字の外。全体テスト計画書の V 字の図と同じ考え）
+        単体テスト: 実装
+        内部結合テスト: 詳細設計
+        外部結合テスト: 基本設計
+        総合テスト: 要件定義
+        受入テスト: 要件定義
   columns:
     ID: 成果物 ID（上の付け方）
     名前: 文書の名前
@@ -109,7 +123,7 @@ legend:
     承認済みの版: 承認済みの版は v1・v2 の形で示す（承認前の版は改版履歴に v2案 と書き、この列は空欄）
     最終の生成日: 元の YAML の最終の変更日（コミット前は今日）
     外部の番号: refs（発注元の成果物一覧の番号など）
-    ファイル: deliverables/ の下のファイル（工程のフォルダ 00-共通・10-PJ管理・20-要件定義・30-設計・40-テスト・50-実装・60-インフラ の下の、文書ごとのフォルダ）
+    ファイル: deliverables/ の下のファイル（工程のフォルダ 00-共通・10-PJ管理・20-要件定義・30-設計・40-テスト・50-実装・60-インフラ の下の、文書ごとのフォルダ。設計とテストは段のフォルダ（下の subfolders）の下）
     作成の要否: 作成する / 作成しない / ほかで代える（案件のテーラリングの値。作らない文書は行と理由を残し、ファイルは作らない）
     顧客提示: 顧客提示（発注元に見せて確認を受ける）/ 内部管理（開発側の中で使う）
     Pages: 出す / 出さない（公開する頁に載せるか。出さない文書はファイル名の先頭が _）
@@ -145,7 +159,7 @@ layout:
     03-interfaces: [interfaces.yaml]
     04-data: [crud.yaml]
     05-modules: [modules.yaml]
-    06-tests: [integration-tests.yaml]
+    06-tests: [integration-tests.yaml, acceptance-tests.yaml]
     07-infra: [infra-design.yaml]
     08-migration: [migration-design.yaml, migration-mapping.yaml, migration-tools.yaml, incompatibilities.yaml, conversion.yaml]
 
@@ -698,7 +712,7 @@ documents:
     file_name: 基本設計書_業務の一覧
     map_name: 基本設計書（業務ごと）
     stage: 設計
-    formats: [html, xlsx]   # html は業務の一覧（各業務の基本設計書へのリンク）。xlsx は業務ごとに 1 ファイル（deliverables/30-設計/DOC-D03_基本設計書/{業務の ID}_{業務}.xlsx）
+    formats: [html, xlsx]   # html は業務の一覧（各業務の基本設計書へのリンク）。xlsx は業務ごとに 1 ファイル（deliverables/30-設計/31-基本設計/DOC-D03_基本設計書/{業務の ID}_{業務}.xlsx）
     template: 自前の様式（Excel。1 業務 1 ファイル。業務は要件の業務の単位で、名前に「マスタ」を含む業務は画面ごと（医療機関マスタ・商品マスタなど）に分ける。ログイン・メニュー・業務をまたぐものは「共通」）
     parts:
       - {part: "1", name: 業務の一覧, lead: "業務ごとの基本設計書の一覧を示す。行の業務に入る機能・画面・帳票・バッチ・外部 IF と使うデータを確かめ、基本設計書の列から各業務の Excel を開く。", view: businesses, figures: [], no_figure: "業務と設計の単位の一覧。業務の流れの図は業務要件定義書"}
@@ -1440,6 +1454,7 @@ documents:
     phase: 要件定義   # 関連の図の列は作る工程（stage と同じ）
     feeds:
       - {to: DOC-T11, what: 比べた結果と差の分類を台帳に残す}
+    test_level: 移行テスト   # 確かめる段（置き場所。tools/deliverable_paths.py）
     file_name: 現新比較方針書
     stage: 要件定義
     formats: [html]   # PowerPoint は templates/slides/ の対応表を足すときに formats に足す
@@ -1488,6 +1503,7 @@ documents:
       - {who: 発注元の PM と情報システムの担当, why: 回ごとの一致と差の扱いを確かめ、切り替えを判断する}
       - {who: 開発側の移行とテストの担当, why: 差の原因を分け、直す相手と対応を追う}
     phase: 移行
+    test_level: 移行テスト   # 確かめる段（置き場所。tools/deliverable_paths.py）
     file_name: 移行と現新比較の結果台帳
     stage: テスト
     formats: [html]   # Excel の章の表を作る道具を足すときに xlsx を足す（今は作れない形式を書かない）
@@ -1508,23 +1524,79 @@ documents:
 
   # ---------------------------------------------------------------- テストの仕様書（基本設計で結合テスト、詳細設計で単体テスト。オーナー指摘 2026-12-20）
   - id: DOC-T03
-    name: 結合テスト仕様書
-    summary: "機能・画面・外部 IF をまたぐ結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオとの対応"
-    purpose: "機能どうし・画面の遷移・外部 IF をまたいで正しく動くことを確かめる結合テストのシナリオとパターン（手順と期待値）を、基本設計の段で決めるための仕様書である。"
+    name: 内部結合テスト仕様書
+    former_file_name: 結合テスト仕様書   # 2026-12-25 まで「結合テスト仕様書」（内部結合と外部結合を 1 冊）。置き場所の移し替えが前のファイルとレビュー指摘表の名前を読み替える
+    summary: "システムの中の機能・画面・バッチ・API をつないで確かめる内部結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオとの対応"
+    purpose: "システムの中で機能どうし・画面の遷移・バッチ・API をつないで正しく動くことを確かめる内部結合テストのシナリオとパターン（手順と期待値）を、基本設計の段で決めるための仕様書である。外部のシステムと実際につなぐシナリオは外部結合テスト仕様書（DOC-T08）に置く。"
     readers:
       - {who: テストの担当, why: 結合テストを行い、結果を記入する}
       - {who: 開発側の PM, why: 結合テストの範囲と件数を見て、日程と人を決める}
       - {who: 発注元の情報システムの担当, why: 機能をまたぐ流れが確かめられているかを確かめる}
     phase: 基本設計
-    file_name: 結合テスト仕様書
+    test_level: 内部結合テスト   # 確かめる段（置き場所 40-テスト/42-内部結合テスト/。tools/deliverable_paths.py）
+    file_name: 内部結合テスト仕様書
     stage: テスト
     formats: [html, xlsx]
     xlsx: design
-    template: 自前の様式（HTML と Excel。Excel の結果・確認日・確認者の列はテストの時に記入する）
+    template: 自前の様式（HTML と Excel。Excel の結果・確認日・確認者の列はテストの時に記入する。シナリオの段は原本の level、無ければ外部 IF をまたがないものが内部結合）
     parts:
-      - {part: "1", name: シナリオ一覧, lead: "結合テストのシナリオを、またぐ機能・画面・外部 IF の組で示す。1 つのシナリオは 1 つの業務の流れで、パターンの数だけ確かめる。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: it_scenarios, figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
-      - {part: "2", name: パターンと期待値, lead: "シナリオごとのパターンを、前提・手順・入力・期待値の組で示す。Excel の版では、右の結果・確認日・確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: it_patterns, figures: [], no_figure: "手順と期待値の表"}
-      - {part: "3", name: 受け入れのシナリオとの対応, lead: "自動テストで使う受け入れのシナリオ（画面をまたぐもの・API をまたぐもの）が、どの結合テストのシナリオで確かめられるかを示す。対応の無い行は、結合テストのシナリオに足す候補である。", view: it_gherkin, figures: [], no_figure: "対応の表"}
+      - {part: "1", name: シナリオ一覧, lead: "結合テストのシナリオを、またぐ機能・画面・外部 IF の組で示す。1 つのシナリオは 1 つの業務の流れで、パターンの数だけ確かめる。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: "it_scenarios:内部結合", figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
+      - {part: "2", name: パターンと期待値, lead: "シナリオごとのパターンを、前提・手順・入力・期待値の組で示す。Excel の版では、右の結果・確認日・確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: "it_patterns:内部結合", figures: [], no_figure: "手順と期待値の表"}
+      - {part: "3", name: 受け入れのシナリオとの対応, lead: "自動テストで使う受け入れのシナリオ（画面をまたぐもの・API をまたぐもの）が、どの結合テストのシナリオで確かめられるかを示す。対応の無い行は、結合テストのシナリオに足す候補である。", view: "it_gherkin:内部結合", figures: [], no_figure: "対応の表"}
+
+  - id: DOC-T08
+    map: false        # 内部結合テスト仕様書（DOC-T03）の箱にまとめる（位置づけの図を 1 枚に入れる）
+    map_with: DOC-T03
+    name: 外部結合テスト仕様書
+    summary: "外部のシステムと IF で実際につないで確かめる外部結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオとの対応"
+    purpose: "外部 IF の相手のシステムと実際につないで、データの受け渡しとエラー・再送の扱いが業務の流れの中で正しく動くことを確かめる外部結合テストのシナリオとパターン（手順と期待値）を、基本設計の段で決めるための仕様書である。相手のシステムの担当と、つなぐ IF・データ・日程を合わせる元にもなる。"
+    readers:
+      - {who: テストの担当, why: 外部結合テストを行い、結果を記入する}
+      - {who: 外部のシステムの担当, why: つなぐ IF・データ・日程を確かめ、相手の側の準備をする}
+      - {who: 発注元の情報システムの担当, why: 外部のシステムとのつながりが確かめられているかを確かめる}
+    phase: 基本設計
+    test_level: 外部結合テスト   # 確かめる段（置き場所 40-テスト/43-外部結合テスト/。tools/deliverable_paths.py）
+    file_name: 外部結合テスト仕様書
+    stage: テスト
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。Excel の結果・確認日・確認者の列はテストの時に記入する。シナリオの段は原本の level、無ければ外部 IF をまたぐものが外部結合）
+    parts:
+      - {part: "1", name: シナリオ一覧, lead: "結合テストのシナリオを、またぐ機能・画面・外部 IF の組で示す。1 つのシナリオは 1 つの業務の流れで、パターンの数だけ確かめる。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: "it_scenarios:外部結合", figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
+      - {part: "2", name: パターンと期待値, lead: "シナリオごとのパターンを、前提・手順・入力・期待値の組で示す。Excel の版では、右の結果・確認日・確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: "it_patterns:外部結合", figures: [], no_figure: "手順と期待値の表"}
+      - {part: "3", name: 受け入れのシナリオとの対応, lead: "自動テストで使う受け入れのシナリオ（画面をまたぐもの・API をまたぐもの）が、どの結合テストのシナリオで確かめられるかを示す。対応の無い行は、結合テストのシナリオに足す候補である。", view: "it_gherkin:外部結合", figures: [], no_figure: "対応の表"}
+
+  - id: DOC-T09
+    map: false        # 全体テスト計画書（DOC-T01）の箱にまとめる（位置づけの図を 1 枚に入れる）
+    map_with: DOC-T01
+    name: 受入テスト仕様書
+    summary: "発注元が業務の目で行う受入テストの進め方（行う人・開発側の支え・受け入れの判定）と、業務の流れごとのシナリオ・手順・期待する結果・合否の基準"
+    purpose: "発注元が、業務の担当の手で新しいシステムを業務の流れどおりに動かし、要件定義で合意した受け入れの基準を満たすかを確かめて受け入れるための仕様書である。開発側は案を作り、環境・データ・問合せの受付で支える。段の入る条件・出る条件・日程は全体テスト計画書（DOC-T01）にある。"
+    readers:
+      - {who: 発注元の業務の担当, why: シナリオに沿って業務を回し、結果を記入する}
+      - {who: 発注元の PM と情報システムの担当, why: 受け入れの基準を満たしたかを判定し、検収に進むかを決める}
+      - {who: 開発側の PM とテストの担当, why: 受入テストの環境・データ・問合せの受付を用意する}
+    phase: 要件定義   # 作る工程の列。受け入れの基準は要件定義で合意し始め、シナリオは総合テストまでに固める（stage はテストの承認）
+    test_level: 受入テスト   # 確かめる段（置き場所。tools/deliverable_paths.py）
+    file_name: 受入テスト仕様書
+    stage: テスト
+    formats: [html]   # 結果を記入する Excel は後でやること
+    template: 自前の様式（共通フレーム 2013 の受入れテスト計画書の内容・体制のうち、日程は全体テスト計画書に任せる。シナリオは業務の流れ 1 本 = 1 シナリオ）
+    parts:
+      - part: "1"
+        name: 受入テストの進め方
+        lead: "受入テストを誰が行い、開発側が何で支え、何をもって受け入れるかを示す。段の入る条件・出る条件・日程は全体テスト計画書にある。"
+        expects: [docs/02-design/06-tests/acceptance-tests.yaml]
+        keys: [policy]
+        figures: []
+        no_figure: "進め方の決め事の一覧。文で読む方が分かりやすい"
+      - part: "2"
+        name: シナリオと合否の基準
+        lead: "業務の流れごとのシナリオを、確かめる業務要件・行う人・手順・期待する結果・合否の基準の組で示す。1 行が 1 つの業務の流れである。"
+        expects: [docs/02-design/06-tests/acceptance-tests.yaml]
+        keys: [items]
+        figures: []
+        no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"
 
   - id: DOC-T04
     wbs_phase: 詳細設計
@@ -1536,6 +1608,7 @@ documents:
       - {who: 設計のレビューをする人, why: 業務ルール・状態の遷移・エラーがケースで網羅されているかを確かめる}
     phase: 詳細設計
     each: {of: units, list: DOC-D11, folder: 単体テスト仕様書}
+    test_level: 単体テスト   # 確かめる段（置き場所。tools/deliverable_paths.py）
     file_name: 単体テスト仕様書
     stage: テスト
     formats: [xlsx]
@@ -1555,6 +1628,7 @@ documents:
     phase: 要件定義   # 関連の図の列は作る工程（stage と同じ）。依存の線が左 → 右になる（親の決定 104。前は確かめる工程の列に置いていた）
     feeds:
       - {to: DOC-T02, what: 総合テスト計画の観点を要件ごとに並べる}
+    test_level: テスト計画   # 確かめる段（置き場所。tools/deliverable_paths.py）
     file_name: 全体テスト計画書
     stage: 要件定義   # 要件の承認（req/vN）で承認する（成果物 ID の工程の文字は T だが、作るのは要件定義）
     formats: [html, pptx]   # pptx は templates/slides/t01.yaml
@@ -1605,6 +1679,7 @@ documents:
       - {who: 発注元の業務の担当と情報システムの担当, why: 要件ごとの合否の基準が業務の目で見て正しいかを確かめ、承認する}
       - {who: 開発側のテストの担当, why: 総合テストの仕様と受入テストの手順書の元にする}
     phase: 要件定義   # 関連の図の列は作る工程（stage と同じ）。依存の線が左 → 右になる（親の決定 104。前は確かめる工程の列に置いていた）
+    test_level: 総合テスト   # 確かめる段（置き場所。tools/deliverable_paths.py）
     file_name: 総合テスト観点表
     stage: 要件定義
     formats: [xlsx, html]

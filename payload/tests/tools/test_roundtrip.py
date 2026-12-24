@@ -1,7 +1,6 @@
 """生成 → 手で直した文書・問合せの回答・議事録・レビュー指摘表の取り込み → 作り直し、の往復（backlog 123）。
 
-小さな案件を 1 周させる。置き場所は LAYOUTS に書き、前の構成（current）と新しい構成（new）で同じ手順を回す。
-new は構成を切り替える PR で、new_inbox（文書のディレクトリの _取込/）は受け口を足す PR で通す。
+小さな案件を 1 周させる。置き場所は LAYOUTS に書く。new_inbox（文書のディレクトリの _取込/）は受け口を足す PR で通す。
 """
 import dataclasses
 import datetime as dt
@@ -44,9 +43,6 @@ NEW = Layout(templates={k: f"{v}/雛形" for k, v in NEW_REVIEW.items()}, receiv
              inbox={"DOC-R01": "_incoming", "DOC-D11": "_incoming", "DOC-P11": "_incoming/inquiries",
                     "review:DOC-R01": "_incoming/review", "review:DOC-R02": "_incoming/review"})
 LAYOUTS = {
-    "current": Layout(templates={"DOC-R01": "10-pm/_review/雛形", "DOC-R02": "10-pm/_review/雛形"},
-                      received={"DOC-R01": "10-pm/_review/取り込んだ台帳", "DOC-R02": "10-pm/_review/取り込んだ台帳"},
-                      summary=f"10-pm/_review/{NAME}", inbox=NEW.inbox),
     "new": NEW,
     "new_inbox": dataclasses.replace(NEW, inbox={"DOC-R01": f"{R01}/_取込", "DOC-D11": "_incoming", "DOC-P11": f"{P11}/_取込",
                                                  "review:DOC-R01": f"{R01}/_取込", "review:DOC-R02": "_incoming/review"}),
@@ -123,7 +119,7 @@ def digest(base: pathlib.Path, part: str) -> dict[str, str]:
 
 
 def review_digest(base: pathlib.Path) -> dict[str, str]:
-    return {**digest(base, "_review"), **digest(base, "_レビュー"), **digest(base, "_集計"), **digest(base, "_incoming")}
+    return {**digest(base, "_レビュー"), **digest(base, "_集計"), **digest(base, "_incoming")}
 
 
 def spec_errors(root: pathlib.Path) -> set[tuple[str, str]]:
@@ -145,8 +141,7 @@ LOG = [{"round": 1, "rtype": "客先", "person": "情シス", "work": "レビュ
 
 
 @pytest.mark.parametrize("layout", [
-    "current",
-    pytest.param("new", marks=pytest.mark.xfail(strict=True, reason="backlog 123: PR-3 で通す")),
+    "new",
     pytest.param("new_inbox", marks=pytest.mark.xfail(strict=True, reason="backlog 123（定義の 2 章の D）: PR-4 で通す")),
 ])
 def test_生成から取り込みの往復(tmp_path, layout):

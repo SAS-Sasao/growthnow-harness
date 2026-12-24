@@ -5,6 +5,7 @@ import pytest
 import yaml
 
 import customer_words as CW
+import deliverable_paths as DP
 import openpyxl
 import render_forms
 import revisions as REV
@@ -13,13 +14,15 @@ from pptx import Presentation
 from pptx.util import Inches
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+PM = DP.STAGES["P"]
+DECISIONS = f"{PM}/DOC-P14_決定の記録.html"
 
 
 def broken(root: pathlib.Path) -> pathlib.Path:
     """道具の操作の語を入れた、崩した見本の deliverables/ を持つ案件。"""
     out = root / "deliverables"
-    (out / "10-pm").mkdir(parents=True)
-    (out / "10-pm/DOC-P14_決定の記録.html").write_text("<p>まだ版が無い。承認の&#12479;&#12464;を打つ<b>か</b>、記録に書く。</p>", encoding="utf-8")
+    (out / PM).mkdir(parents=True)
+    (out / DECISIONS).write_text("<p>まだ版が無い。承認の&#12479;&#12464;を打つ<b>か</b>、記録に書く。</p>", encoding="utf-8")
     deck = Presentation()
     box = deck.slides.add_slide(deck.slide_layouts[6]).shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(1))
     box.text_frame.text = "判定の基準は spec_check で確かめる"
@@ -29,15 +32,15 @@ def broken(root: pathlib.Path) -> pathlib.Path:
     wb.save(out / "DOC-X01_成果物一覧.xlsx")
     # ここから下は出してよい: 作る側の頁・社内向け・案件のファイル名と設計の言葉
     (out / "_trace.html").write_text("uv run python tools/render.py で作り直す", encoding="utf-8")
-    (out / "10-pm/_DOC-P90_見積内訳_社内用.html").write_text("spec_check", encoding="utf-8")
+    (out / PM / "_DOC-P90_見積内訳_社内用.html").write_text("spec_check", encoding="utf-8")
     (out / "DOC-D01_方式設計書.html").write_text("API の定義は openapi.yaml に置き、リリースのタグを打ち検証へ出す", encoding="utf-8")
     return root
 
 
 def test_崩した見本の道具の語を見つける(tmp_path):
     got = CW.scan(broken(tmp_path) / "deliverables")
-    assert sorted(got) == ["10-pm/DOC-P14_決定の記録.html", "DOC-R01_業務要件定義書.pptx", "DOC-X01_成果物一覧.xlsx"]
-    assert got["10-pm/DOC-P14_決定の記録.html"] == ["承認のタグ"]
+    assert sorted(got) == [DECISIONS, "DOC-R01_業務要件定義書.pptx", "DOC-X01_成果物一覧.xlsx"]
+    assert got[DECISIONS] == ["承認のタグ"]
 
 
 def test_内部管理の成果物は見ない(tmp_path):

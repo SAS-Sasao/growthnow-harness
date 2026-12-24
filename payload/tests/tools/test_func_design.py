@@ -142,7 +142,7 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     root = make(tmp_path, _files())
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
-    wb = load_workbook(out / "30-design/基本設計書/BP-01_受注.xlsx")
+    wb = load_workbook(out / "30-設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
     names = [n for n in wb.sheetnames if re.match(r"\d+\.", n)]
     assert names[0] == "1.機能仕様" and "4.バックエンドの処理" in names
     spec = [str(c.value) for row in wb["1.機能仕様"].iter_rows() for c in row if c.value]
@@ -167,12 +167,12 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     assert "受注日の降順、受注番号の大きい順。1 ページ 50 件、上限 1000 件" in sc
     assert "受注番号・受注日・医療機関・状態・受注番号" in sc   # 一覧の列 + 表示の項目
     # 機能詳細設計書: 段ごとの条件・キー・失敗したとき。表の下にトランザクションの範囲と保護
-    fb = load_workbook(out / "30-design/機能詳細設計書/FN-001_受注登録.xlsx")["6.バックエンドの処理"]
+    fb = load_workbook(out / "30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx")["6.バックエンドの処理"]
     vals = [str(c.value) for row in fb.iter_rows() for c in row if c.value]
     assert any("NO_MASTER" in v for v in vals) and "ロールバックして DB_ERROR を返す" in vals
     assert any(v.startswith("トランザクションの範囲: 受注の作成を 1 つのトランザクションにする") and "楽観ロック" in v for v in vals)
     # 画面詳細設計書: 検索条件・一覧・動きの呼ぶ API
-    sd = load_workbook(out / "30-design/画面詳細設計書/SC-06_受注検索.xlsx")
+    sd = load_workbook(out / "30-設計/DOC-D23_画面詳細設計書/SC-06_受注検索.xlsx")
     assert [n for n in sd.sheetnames if re.match(r"\d+\.", n)] == ["1.概要", "2.レイアウト", "3.項目定義", "4.検索条件", "5.一覧", "6.動き",
                                                                    "7.メッセージ", "8.関わる機能"]
     cond = [str(c.value) for row in sd["4.検索条件"].iter_rows(min_row=5) for c in row if c.value]
@@ -278,7 +278,7 @@ def test_処理の流れを行で書けば_手順ごとの担当と画面とデ�
     root = make(tmp_path, files)
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
-    ws = load_workbook(out / "30-design/基本設計書/BP-01_受注.xlsx")["1.機能仕様"]
+    ws = load_workbook(out / "30-設計/DOC-D03_基本設計書/BP-01_受注.xlsx")["1.機能仕様"]
     vals = [str(c.value) for row in ws.iter_rows() for c in row if c.value]
     assert "F1. 注文を受ける\nF2. 受注を登録する\nF3. 確定か保留にする" in vals
     assert any(v.startswith("表 1") for v in vals)
@@ -306,7 +306,7 @@ def test_処理の流れの図の大きさは字体に依らず_字体が無く�
         root = make(d, _files())
         out = root / "deliverables"
         render.render(root, out, office_fit="off")
-        ws = load_workbook(out / "30-design/基本設計書/BP-01_受注.xlsx")["1.機能仕様"]
+        ws = load_workbook(out / "30-設計/DOC-D03_基本設計書/BP-01_受注.xlsx")["1.機能仕様"]
         return [(c.coordinate, c.value) for row in ws.iter_rows() for c in row if c.value is not None]
 
     with_font = cells(True)

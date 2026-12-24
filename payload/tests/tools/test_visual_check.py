@@ -212,7 +212,7 @@ def test_成果物一覧とファイルの名前と前の_ID(tmp_path):
     idx = (out / "index.html").read_text(encoding="utf-8")
     assert idx.index("成果物一覧") < idx.index("凡例") < idx.index("DOC-P11_問合せ一覧.xlsx")
     # 問合せ一覧の Excel の状態の列はプルダウン
-    q = load_workbook(out / "10-pm/DOC-P11_問合せ一覧.xlsx").active
+    q = load_workbook(out / "10-PJ管理/DOC-P11_問合せ一覧/DOC-P11_問合せ一覧.xlsx").active
     assert any(dv.formula1 == "L_inquiry_status" for dv in q.data_validations.dataValidation)
     assert res["deliverables"]
 
@@ -489,14 +489,14 @@ def test_字の色が背景と同じセルは隠れても_E1_にしない_背景
 def test_変わった文書だけを見て_見る側の道具か_templates_が変わったら全部():
     files, why = V.select_changed([
         "docs/02-design/01-functions/functions.yaml",                  # 原本は見ない（生成した文書で見る）
-        "deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx",
-        "deliverables/30-design/DOC-D11_機能一覧.html",
-        "deliverables/30-design/_incoming/手で直した.xlsx",             # _ で始まるフォルダは生成物ではない
-        "deliverables/30-design/~$開いている.xlsx",
-        "deliverables/30-design/図/構成図.png",                          # 文書の種類でない
+        "deliverables/30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx",
+        "deliverables/30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html",
+        "deliverables/30-設計/_incoming/手で直した.xlsx",             # _ で始まるフォルダは生成物ではない
+        "deliverables/30-設計/~$開いている.xlsx",
+        "deliverables/30-設計/図/構成図.png",                          # 文書の種類でない
         "tools/spec_check.py",                                          # 見る側の道具ではない
     ])
-    assert files == ["deliverables/30-design/DOC-D11_機能一覧.html", "deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx"]
+    assert files == ["deliverables/30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html", "deliverables/30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx"]
     assert "2 件" in why
     assert V.select_changed(["docs/02-design/x.yaml"])[0] == []                 # 変わった文書が無い
     for full in ("tools/visual_check.py", "tools/render_slides.py", "tools/line_breaks.py", "templates/slides/i01.yaml",
@@ -556,7 +556,7 @@ def test_changed_from_は_git_の差で文書を選び_消した文書と_all_�
 
 
 def test_kind_で形式を絞ると_組の件数の和が全部の件数になる(tmp_path, monkeypatch, capsys):
-    d = tmp_path / "deliverables/30-design"
+    d = tmp_path / "deliverables/30-設計"
     d.mkdir(parents=True)
     for name in ("a.xlsx", "b.xlsx", "c.pptx", "d.docx", "e.html", "f.htm", "g.png"):
         (d / name).write_bytes(b"x")
@@ -572,7 +572,7 @@ def test_kind_で形式を絞ると_組の件数の和が全部の件数にな�
 
 
 def test_shard_は名前の並びで分け_合わせると全部を_1_回ずつ見る(tmp_path, monkeypatch, capsys):
-    d = tmp_path / "deliverables/30-design"
+    d = tmp_path / "deliverables/30-設計"
     d.mkdir(parents=True)
     for i in range(8):
         (d / f"{i}.xlsx").write_bytes(b"x")
@@ -582,7 +582,7 @@ def test_shard_は名前の並びで分け_合わせると全部を_1_回ずつ�
     assert [[p.name for p in x] for x in parts] == [["0.xlsx", "3.xlsx", "6.xlsx"], ["1.xlsx", "4.xlsx", "7.xlsx"], ["2.xlsx", "5.xlsx"]]
     assert sorted(x for p in parts for x in p) == every and len(every) == 8
     # 変わった文書だけを見るとき（files を渡す）も、渡す順に関係なく名前の並びで分ける
-    files = ["deliverables/30-design/5.xlsx", "deliverables/30-design/1.xlsx"]
+    files = ["deliverables/30-設計/5.xlsx", "deliverables/30-設計/1.xlsx"]
     assert [[p.name for p in V.targets(tmp_path, files, None, (i, 3))] for i in (1, 2, 3)] == [["1.xlsx"], ["5.xlsx"], []]
 
     seen = []
@@ -630,7 +630,7 @@ def test_スマホのカードの欄で区切りの無い長い値も折り_頁�
 
 def test_plan_は当たる文書がある組だけを出し_HTML_の組は_Office_を入れない(tmp_path, monkeypatch, capsys):
     import json
-    d = tmp_path / "deliverables/30-design"
+    d = tmp_path / "deliverables/30-設計"
     d.mkdir(parents=True)
     for name in ("a.xlsx", "b.html"):
         (d / name).write_bytes(b"x")
@@ -641,7 +641,7 @@ def test_plan_は当たる文書がある組だけを出し_HTML_の組は_Offic
     got = json.loads(capsys.readouterr().out)["include"]                  # 標準出力は workflow が読む 1 行の JSON だけ
     assert [(g["group"], g["kinds"], g["shard"], g["office"], g["files"]) for g in got] == [
         ("xlsx-1", "xlsx", "1/2", True, 1), ("html", "html", "1/1", False, 1)]
-    monkeypatch.setattr("sys.argv", base + ["--files", "deliverables/30-design/b.html"])
+    monkeypatch.setattr("sys.argv", base + ["--files", "deliverables/30-設計/b.html"])
     assert V.main() == 0 and [g["group"] for g in json.loads(capsys.readouterr().out)["include"]] == ["html"]
     monkeypatch.setattr(V, "changed_files", lambda root, base_ref: ["docs/a.md"])   # 成果物が変わっていない
     monkeypatch.setattr("sys.argv", base + ["--changed-from", "HEAD^1"])

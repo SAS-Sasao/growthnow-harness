@@ -84,8 +84,8 @@ hooks:
 - 下書きで出す。マージはしない（統括がレビューの後に入れる）。止める: なし
 - 本文: 変更点・方法の表（2 章）・テストの件数の行・確かめていないこと・決めてほしいこと。末尾に `🤖 Generated with [Claude Code](https://claude.com/claude-code)`。型は [references/report.md](references/report.md)。止める: なし
 - push の後、本文の「決めてほしいこと」「確かめたこと」「残り」を最後のコミットに合わせて読み直す。済んだことを決めてほしいことに残さない。統括やオーナーが決めたことは「決まったこと（誰が・いつ）」に移す。止める: なし
-- CI を待つ前に `gh pr view N --repo <owner/name> --json mergeable` で衝突が無いかを見る（CONFLICTING のままでは CI が走らない）。止める: なし
-- `gh` は読み書きとも必ず `--repo <owner/name>` を付ける。担当の Bash は呼び出しのたびに統括の作業場所へ戻り、`cd` が残らないので、付けないと別のリポジトリの PR を書き換える。止める: なし
+- CI を待つ前に `GH_REPO=<owner/name> python3 payload/tools/gh_rest.py pr-view N` の `mergeable` で衝突が無いかを見る（CONFLICTING のままでは CI が走らない）。止める: なし
+- `gh` は読み書きとも必ず `--repo <owner/name>` を付け、`tools/gh_rest.py` には `GH_REPO=<owner/name>` を付ける（PR と Issue は GraphQL を使う `gh pr`・`gh issue` でなく `gh_rest.py` で扱う）。担当の Bash は呼び出しのたびに統括の作業場所へ戻り、`cd` が残らないので、付けないと別のリポジトリの PR を書き換える。止める: なし
 
 ## 9. 報告
 

@@ -24,6 +24,7 @@ SKIP = {
 # 見ない行（ファイル, 行に含む文字）と理由
 SKIP_LINES = {
     ("docs/guide-lead.md", "守りの hooks が `gh pr merge` を止め"): "測りの記録（止めた形の名前）",
+    (".claude/skills/harness-dev/references/pitfalls.md", "| P28 | `gh pr edit` を `--repo` なしで打ち"): "過去の失敗の記録（打った形の名前。対策の欄は gh_rest.py を指す）",
 }
 CALLS = [
     (re.compile(r"(?<![\w\\-])gh\s+(pr|issue|project)\s"), "gh pr・gh issue・gh project は GraphQL を使う"),

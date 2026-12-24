@@ -43,6 +43,9 @@ def default_phases() -> list[dict]:
     cat = yaml.safe_load(CATALOG_FILE.read_text(encoding="utf-8")) or {}
     return [p if isinstance(p, dict) else {"name": str(p), "letters": []} for p in ((cat.get("legend") or {}).get("phases") or [])]
 
+
+DEFAULT_PHASES = default_phases()   # 目録に横軸が無いときの既定（汎用版の目録のフェーズの原本）
+
 # 配置の寸法（pt）。PowerPoint の 10pt の字がそのまま入る大きさ
 COL_W = 168.0      # 箱の幅の上限（名前が 1 行に入れば列を狭める）
 MIN_COL = 60.0     # 箱の幅の下限

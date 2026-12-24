@@ -602,6 +602,34 @@ def test_見積の金額の表はフェーズの原本の段の数と長い工�
     deck.prs.save(p)
     assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []
 
+
+def test_見積の金額の表は字を下げれば_1_枚に入るなら分けない(deck, tmp_path):
+    """試しの案件（11 工程 + 合計・税の 3 行）は 11pt で 7.5pt はみ出し、10pt なら入る。客先向けの金額の表は合計と同じ枚に置きたいので、
+    分ける前に字を下限（MIN_PT）まで下げてみる。"""
+    import wbs_phases
+    names = [p["name"] for p in wbs_phases.load_phases() if p["name"] not in ("単体テスト", "提案")][:10]
+    names.append("プロジェクト管理（会議体の運営・問合せと未決の管理・変更の管理・品質と進捗の報告）")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/plan.yaml").write_text(yaml.safe_dump({"schedule": [{"wbs": str(k), "task": n} for k, n in enumerate(names, 1)]},
+                                                            allow_unicode=True), encoding="utf-8")
+    (tmp_path / "docs/estimate.yaml").write_text(yaml.safe_dump(
+        {"method": {"day_rate": 50000, "status": "仮"}, "items": [{"wbs": f"{k}.1", "effort_days": 10 * k} for k in range(1, len(names) + 1)]},
+        allow_unicode=True), encoding="utf-8")
+    deck.front = False
+    deck.section("見積")
+    n0 = len(deck.slides)
+    with rs.with_lead(deck, "開発の金額を工程ごとに示し、何画面・何機能分の見積かという前提と、含めないものを示す。"):
+        rs.r_money(deck, tmp_path, {"source": {"estimate": "docs/estimate.yaml", "plan": "docs/plan.yaml"}})
+    made = [d for d in deck.slides[n0:] if d["title"].startswith("見積: 開発の金額")]
+    assert len(made) == 1 and "（1/" not in made[0]["title"]
+    tb = next(x for x in made[0]["slide"].shapes if x.has_table)
+    assert len(tb.table.rows) == len(names) + 4
+    pts = {x.font.size.pt for r in tb.table.rows for c in r.cells for q in c.text_frame.paragraphs for x in q.runs if x.font.size}
+    assert min(pts) >= rs.MIN_PT
+    p = tmp_path / "s.pptx"
+    deck.prs.save(p)
+    assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []
+
 # ---------------------------------------------------------------- 試しの案件の指摘（2026-12-20 夜）
 def test_見積は客先向けなので金額のサマリだけ_人日と単価を出さず_合計の範囲は前提の側(deck, tmp_path):
     """オーナー指摘 2026-12-20: 単金は内部の管理。人日と金額が並ぶと単金が割り出せるので、PJ 計画書には金額だけを出す（決定 96）。"""

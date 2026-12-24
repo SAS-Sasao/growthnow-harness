@@ -422,6 +422,30 @@ def test_見出しと冒頭の文のある大日程はフェーズ_10_と里程�
     assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []
 
 
+
+def _plan_phases():
+    """フェーズの原本の段ごとの大日程（試しの案件の切り直し後と同じ 12 フェーズ）＋ 里程標 14。"""
+    import wbs_phases
+    names = [p["name"] for p in wbs_phases.load_phases()]
+    phases = [{"id": f"PH-{k + 1:02d}", "name": n, "start": f"2027-{k % 12 + 1:02d}", "end": f"2027-{min(k + 2, 12):02d}"} for k, n in enumerate(names)]
+    phases[2]["gate"], phases[4]["gate"] = "req/v1 要件の承認", "spec/v1 設計の承認"
+    ms = [{"name": f"里程標の名前 {k + 1}", "date": f"{2027 + (k + 1) // 12}-{(k + 1) % 12 + 1:02d}-15"} for k in range(14)]
+    return {"master_schedule": {"phases": phases, "from": "2027-01", "to": "2028-04"}, "milestones": ms}
+
+
+def test_見出しと冒頭の文のある大日程はフェーズの原本の段の数でも下の帯との間を空ける(deck, tmp_path):
+    model = rs.schedule_model(_plan_phases())
+    assert len(model["phases"]) >= 12
+    deck.front = False
+    deck.section("大日程")
+    with rs.with_lead(deck, LONG_LEAD):
+        s = deck.add("図・表", rs.schedule_title(model), note="未確認の注記")
+        rs.draw_schedule(s, model, rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, rs.BODY_BOTTOM - rs.BODY_TOP)
+    assert _band_slack(s) >= SLACK
+    p = tmp_path / "s.pptx"
+    deck.prs.save(p)
+    assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []
+
 def _cat(n_plan):
     docs = [{"id": f"DOC-P{k + 1:02d}", "name": f"計画の成果物 {k + 1}"} for k in range(n_plan)]
     docs[0]["feeds"] = [{"to": f"DOC-P{k + 1:02d}", "what": "計画"} for k in range(1, n_plan)] + [{"to": "DOC-R01", "what": "体制"}]

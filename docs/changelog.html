@@ -183,11 +183,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-8-1-の詳細">0.8.1 の詳細</a></li>
 <li><a href="#s-0-8-0-の詳細">0.8.0 の詳細</a></li>
 <li><a href="#s-0-7-34-の詳細">0.7.34 の詳細</a></li>
 <li><a href="#s-0-7-33-の詳細">0.7.33 の詳細</a></li>
@@ -270,6 +271,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.8.1</td>
+<td data-label="日付">2026-12-25</td>
+<td data-label="PR">#91</td>
+<td data-label="変更の概要"><div class="cw xl">手順書に「クラウドで動かす」を足した。PC を閉じても運営を続けるための全体の図・環境の分け方と理由・統括の始め方と頼み方・クラウドの制約と回り道を書いた（下の「0.8.1 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.8.0</td>
 <td data-label="日付">2026-12-24</td>
@@ -657,6 +664,14 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-8-1-の詳細">0.8.1 の詳細</h2>
+<h3 id="s-手順書に-クラウドで動かす-を足した-PR-91">手順書に「クラウドで動かす」を足した（PR #91）</h3>
+<p><strong>汎用版の道具は変えていない。手順書の頁と、その HTML を作る道具だけである。</strong></p>
+<ul>
+<li><a href="./guide-cloud.html">クラウドで動かす</a> を足した。Claude Code のクラウドセッションで、統括と担当を PC の外で動かすときの全体の図（インラインの SVG）・環境を 3 つ（統括の環境・案件の環境・見張りの環境）に分ける理由・統括の始め方と頼み方・クラウドの制約（GitHub の GraphQL・枝の削除とタグの push・hook が読まれる条件・<code class="nw">~/.claude</code>・コマンドの時間・仮想のマシンの停止）と回り道・確かめていないこと・出典を書いた</li>
+<li><code class="nw">bin/build_docs.py</code>: 頁の表に足した。検索の索引の文字から、埋めた図の <code class="nw">&lt;style&gt;</code> と <code class="nw">&lt;svg&gt;</code> を除く（図の下の説明の文は残す。テスト <code>test_index_text_skips_inline_figure</code>）</li>
+<li><code class="nw">gh pr</code>・<code class="nw">gh issue</code>・<code class="nw">gh project</code>・GraphQL を使う 26 ファイルがクラウドでは動かない件は、<a href="./backlog.html">後でやること</a> の 353 に入れた</li>
+</ul>
 <h2 id="s-0-8-0-の詳細">0.8.0 の詳細</h2>
 <h3 id="s-成果物の置き場所を日本語の工程のフォルダと-1-文書-1-フォルダに変えた-PR-56">成果物の置き場所を日本語の工程のフォルダと 1 文書 1 フォルダに変えた（PR #56）</h3>
 <p><strong>案件は同期の後の作り直しで全部の生成物が移る。</strong></p>

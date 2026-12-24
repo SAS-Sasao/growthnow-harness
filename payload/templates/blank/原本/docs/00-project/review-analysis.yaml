@@ -8,6 +8,6 @@ items:
   round: 0
   'no': 3
   injected_phase: 当工程   # 当工程 / 前工程
-  caught_by: ここにcaught_byを書く   # 止められた（どの検査・観点で）/ 止められない
+  caught_by: ここに仕組みで止められたかを書く   # 止められた（どの検査・観点で）/ 止められない
   prevention: ''   # backlog の番号・観点の ID
-  spread_done: ここにspread_doneを書く   # 横展開が「有」の指摘だけ。横展開先を直したら 済
+  spread_done: ここに横展開の直しの済を書く   # 横展開が「有」の指摘だけ。横展開先を直したら 済

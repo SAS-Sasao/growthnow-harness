@@ -10,8 +10,8 @@ import blank_templates
 import render
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-# 見出しにならない鍵: 生成器への指定（meta・renders_to）と、項目名でなく値が鍵になっている所（役割の名前）
-NOT_HEADINGS = {"meta", "renders_to", "PM", "PMO"}
+# 見出しにならない鍵: 生成器への指定（meta・renders_to）と、項目名でなく値が鍵になっている所（役割の名前・文書 ID）
+NOT_HEADINGS = {"meta", "renders_to", "PM", "PMO", "DOC-R01"}
 
 
 def schema_keys() -> dict[str, set[str]]:

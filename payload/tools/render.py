@@ -207,6 +207,20 @@ SCHEMA_LABELS = {
     "v": "V 字への組み込み", "vars": "変数", "version": "版", "versioning": "版の管理", "viewpoint": "観点", "viewpoints": "観点",
     "way": "保持方式", "when_over": "超過時の扱い", "within": "期限", "work_days": "作業日数の標準",
 }
+# 変更管理台帳の欄・レビューの指標の基準値・レビュー指摘の社内の記録（2026-12-24）
+SCHEMA_LABELS.update({
+    "raised_on": "起票日", "requested_by": "依頼元", "requirements": "要件", "baseline": "基準にした版",
+    "schedule_effect": "日程の影響の有無", "cost_effect": "費用の影響の有無", "cost_amount": "費用の額",
+    "approved_vendor_by": "受託側の承認者", "approved_vendor_on": "受託側の承認日",
+    "approved_client_by": "発注元の承認者", "approved_client_on": "発注元の承認日",
+    "contract": "契約の扱い", "contract_change": "契約の変更の要否", "contract_signed_on": "変更契約の締結日",
+    "fixed_version": "反映した版", "deciders": "判断者と会議体", "review_criteria": "レビューの指標の基準値",
+    "finding_density_max": "指摘の密度の上限", "review_density_min": "レビューの密度の下限",
+    "internal_ratio_min": "内部で取れた割合の下限", "cause_share_max": "同じ原因の割合の上限",
+    "cause_min_count": "原因の偏りを見る最少の件数", "answer_days": "回答の目安の日数",
+    "round": "回", "injected_phase": "作り込み工程", "caught_by": "仕組みで止められたか",
+    "prevention": "再発防止の行き先", "spread_done": "横展開の直しの済",
+})
 for _k, _v in SCHEMA_LABELS.items():
     LABELS.setdefault(_k, _v)
 # 画面の型と共通部品（ui-parts.yaml）と画面の詳細の項目（オーナー指摘 2026-12-24）

@@ -251,8 +251,12 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
         if not repo.design.get(SOURCE[lv]):
             lacks = [r for r in mine if not r["excluded"]]
             if lacks:
-                out.append(("warn", code, where, (f"{lv}テストの原本（{SOURCE[lv]}）が無い。設計から{lv}のシナリオが {len(lacks)} 行要る"
-                                                  "（uv run python tools/level_cover.py --gaps で一覧）")))
+                msg = (f"{lv}テストの原本（{SOURCE[lv]}）が無い。設計から{lv}のシナリオが {len(lacks)} 行要る"
+                       "（uv run python tools/level_cover.py --gaps で一覧）")
+                if not _listed(repo, SOURCE[lv]):   # 一覧に載る前は meta.renders_to を書けない（M2）。載ったら止める
+                    out.append(("info", code, where, msg + "。成果物の一覧（documents.yaml の layout）にまだ載っていないので、設計の承認では止めない"))
+                else:
+                    out.append(("warn", code, where, msg))
             continue
         for r in mine:
             if r["excluded"]:
@@ -270,6 +274,13 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
     out += _check_system(repo)
     out += check_tags(repo)
     return out
+
+
+def _listed(repo, name: str) -> bool:
+    """成果物の一覧の layout に原本が載っているか。一覧が layout を持たない（試しの材料など）ときは載っているとみなす。"""
+    if not (getattr(repo, "catalog", None) or {}).get("layout"):
+        return True
+    return repo.expected_dir("docs/02-design", name) is not None
 
 
 def _lack_msg(r: dict) -> str:

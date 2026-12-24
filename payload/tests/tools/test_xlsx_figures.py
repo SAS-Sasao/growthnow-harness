@@ -50,7 +50,7 @@ def unheld(path) -> list[tuple[str, int]]:
     return out
 
 
-def _book(path, row_height=None, text_row=24):
+def _book(path, row_height=None, text_row=26):
     """A4 に高さ 400 px（300pt）の画像、text_row 行目に表の見出し。"""
     wb = Workbook()
     ws = wb.active
@@ -66,10 +66,16 @@ def _book(path, row_height=None, text_row=24):
 def test_高さを指定していない行に置いた画像は次の表にかぶると数え_指定すれば数えない(tmp_path):
     _book(tmp_path / "a.xlsx")
     found = XF.overlaps(tmp_path / "a.xlsx")
-    assert [(o.sheet, o.what) for o in found] == [("図", "A24")]
+    assert [(o.sheet, o.what) for o in found] == [("図", "A26")]
     assert found[0].figure.anchor == "oneCellAnchor"
     _book(tmp_path / "b.xlsx", row_height=15)
     assert XF.overlaps(tmp_path / "b.xlsx") == []
+
+
+def test_画面では足りても印刷で隠れる高さは数える(tmp_path):
+    """本物の Excel の PDF では図が行より約 8% 大きく刷られる。画面の高さちょうど（300pt＝20 行）では足りない。"""
+    _book(tmp_path / "p.xlsx", row_height=15, text_row=24)
+    assert [o.what for o in XF.overlaps(tmp_path / "p.xlsx")] == ["A24"]
 
 
 def test_絶対位置の図形がセルにかぶれば数える_openpyxl_が読まない図形も見る(tmp_path):
@@ -149,7 +155,7 @@ def test_visual_check_は図が表にかぶるブックを致命の_E7_にする
     rep = V.Rep(bad, tmp_path)
     V.check_xlsx(bad, rep)
     hit = [i for i in rep.issues if i["code"] == "E7"]
-    assert [i["level"] for i in hit] == ["fatal"] and "A24" in hit[0]["msg"]
+    assert [i["level"] for i in hit] == ["fatal"] and "A26" in hit[0]["msg"]
     rep = V.Rep(good, tmp_path)
     V.check_xlsx(good, rep)
     assert not [i for i in rep.issues if i["code"] == "E7"]

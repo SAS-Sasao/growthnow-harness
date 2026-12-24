@@ -2655,8 +2655,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="番号">347</td>
-<td data-label="確かめたこと"><div class="cw xl">設計書（Excel）に貼った図が、後の表や注記にかぶる（オーナー指摘 2026-12-24「キャプチャが表とかにかぶってしまっている」）。図の下の行の高さを指定せず、20 px の行を前提に次の表の位置を決めていた。行が低くなる描き手では、大きさが固定の図が表にかぶる（試しの案件で 13 冊・19 シート・77 セル。行の高さを 12pt と見込んだ数。LibreOffice の 15pt では 0）。同じ型は 2026-12-20 の関連図でも起き、シートを分けただけで検査が無かった</div></td>
-<td data-label="未確認・案"><div class="cw xl">対応済み（未リリース）: 画像がかかる行の高さを指定する（<code class="nw">doc_layout.hold_rows</code>）。<code class="nw">tools/xlsx_figures.py</code> がかぶりを数え、<code class="nw">visual_check.py</code> の E7（致命）が止める。本物の Excel では確かめていない</div></td>
+<td data-label="確かめたこと"><div class="cw xl">設計書（Excel）に貼った図が、後の表や注記にかぶる（オーナー指摘 2026-12-24「キャプチャが表とかにかぶってしまっている」）。図の下の行の高さを指定せず、20 px の行を前提に次の表の位置を決めていた。行が低くなる描き手では、大きさが固定の図が表にかぶる（試しの案件で 13 冊・19 シート・77 セル。行の高さを 12pt と見込んだ数。本物の Excel でも標準の行は 12pt で、開いた 2 冊の数は一致した。LibreOffice は 15pt で刷るので 0）。同じ型は 2026-12-20 の関連図でも起き、シートを分けただけで検査が無かった</div></td>
+<td data-label="未確認・案"><div class="cw xl">対応済み（未リリース）: 画像がかかる行の高さを指定する（<code class="nw">doc_layout.hold_rows</code>）。<code class="nw">tools/xlsx_figures.py</code> がかぶりを数え、<code class="nw">visual_check.py</code> の E7（致命）が止める。本物の Excel の PDF では図が行より約 8% 大きく刷られたので、行は図の高さに 1 割の余りを足して取る（本物の Excel で 2 冊を確かめた）。残り: 2 頁にまたがる図は、続きの頁で繰り返す見出しの行の下の線を一部隠す</div></td>
 </tr>
 </tbody>
 </table>

@@ -194,7 +194,8 @@ def sheet_overlaps(ws, items: list) -> list[Overlap]:
     out = []
     cells = cell_rects(ws) if figs else []
     for f in figs:
-        rect = (f.x, f.y, f.w, f.h)
+        # 画像とグラフは、印刷・PDF で行より大きく刷られる分（doc_layout.PIC_ROW_SLACK）を高さに足して比べる
+        rect = (f.x, f.y, f.w, f.h * L.PIC_ROW_SLACK if f.kind in ("pic", "graphicFrame") else f.h)
         out += [Overlap(ws.title, f, at, text) for at, text, r in cells if _hit(rect, r)]
     # 画像とグラフどうしの重なり（図形と線は、図の中で重ねて描くので見ない）
     solid = [f for f in figs if f.kind in ("pic", "graphicFrame")]

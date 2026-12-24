@@ -192,6 +192,27 @@ def test_scenarios_で集めたシナリオは結び付いたとみなす(repo):
     assert LC.check(repo, "main")["ok"]
 
 
+def test_依存の定義だけを変えたコミットは実装に数えない(repo):
+    commit(repo, "chore: 手元の環境を凍結した設計に合わせる", {"src/web/package.json": "{}\n", "src/web/package-lock.json": "{}\n"})
+    outer_red(repo)
+    inner_red(repo)
+    lock(repo)
+    green(repo)
+    assert LC.check(repo, "main")["ok"]   # 試しの案件で環境の担当の依存の直しが DL2・DL6 に出た
+
+
+def test_画面を通す結合の_tests_e2e_で結び付けたシナリオも数える(repo):
+    one = STEPS.split("\n\n\n@scenario(FEATURE, \"操作が")[0] + "\n"
+    commit(repo, "test: 赤 シナリオ access（1 本）", {"tests/steps/access/test_access_steps.py": one}, RED)
+    inner_red(repo)
+    lock(repo)
+    green(repo)
+    commit(repo, "test: 画面のシナリオを結び付ける", {"tests/e2e/access/test_access_screens.py": (
+        "from pytest_bdd import scenario\n\n\n@scenario('sales/access.feature', '操作が無いまま 30 分でログアウトさせる')\n"
+        "def test_30_分でログアウト():\n    pass\n")})
+    assert LC.check(repo, "main")["ok"]
+
+
 def test_許しは規則とコミットと理由が合うものだけに効く(repo):
     outer_red(repo)
     lock(repo)

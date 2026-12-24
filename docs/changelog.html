@@ -183,11 +183,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-8-5-の詳細">0.8.5 の詳細</a></li>
+<li><a href="#s-0-8-4-の詳細">0.8.4 の詳細</a></li>
+<li><a href="#s-0-8-3-の詳細">0.8.3 の詳細</a></li>
+<li><a href="#s-0-8-2-の詳細">0.8.2 の詳細</a></li>
+<li><a href="#s-0-8-1-の詳細">0.8.1 の詳細</a></li>
 <li><a href="#s-0-8-0-の詳細">0.8.0 の詳細</a></li>
 <li><a href="#s-0-7-34-の詳細">0.7.34 の詳細</a></li>
 <li><a href="#s-0-7-33-の詳細">0.7.33 の詳細</a></li>
@@ -256,7 +261,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>汎用版の CI に、凍結の直前の形の見本の案件で凍結の検査がエラー 0 件になることを確かめるテストを足した（backlog 351。案件に配る中身は変わらない）</li>
+<li>なし</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
@@ -270,6 +275,36 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.8.5</td>
+<td data-label="日付">2026-12-25</td>
+<td data-label="PR">#92</td>
+<td data-label="変更の概要"><div class="cw xl">Excel の設計書に貼った図が、後の表や注記にかぶるのを直した。機能仕様の図と表は 1 つ 1 枚のシートに分けた（下の「0.8.5 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.8.4</td>
+<td data-label="日付">2026-12-25</td>
+<td data-label="PR">#81</td>
+<td data-label="変更の概要"><div class="cw xl">客先に出す見積の金額を千円の単位で切り上げ、合計を内訳の和にした。人日を出す社内の表と図に換算の人月を並べた（下の「0.8.4 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.8.3</td>
+<td data-label="日付">2026-12-25</td>
+<td data-label="PR">#86</td>
+<td data-label="変更の概要"><div class="cw xl">WBS の日付を全部のシートで西暦 4 桁の形にそろえた。要件定義の文書の行は、章の連続した範囲で 3 行以内にした（下の「0.8.3 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.8.2</td>
+<td data-label="日付">2026-12-25</td>
+<td data-label="PR">#94</td>
+<td data-label="変更の概要"><div class="cw xl">実装の周の途中で、単体テストの検査（U3）がまだ作らない分の全部を求めて CI が赤になるのを直した。4 桁の UT 番号を 3 桁に切って読むのも直した（下の「0.8.2 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.8.1</td>
+<td data-label="日付">2026-12-25</td>
+<td data-label="PR">#91</td>
+<td data-label="変更の概要"><div class="cw xl">手順書に「クラウドで動かす」を足した。PC を閉じても運営を続けるための全体の図・環境の分け方と理由・統括の始め方と頼み方・クラウドの制約と回り道を書いた（下の「0.8.1 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.8.0</td>
 <td data-label="日付">2026-12-24</td>
@@ -657,6 +692,85 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-8-5-の詳細">0.8.5 の詳細</h2>
+<h3 id="s-Excel-の設計書の図が表や注記にかぶるのを直した-PR-92">Excel の設計書の図が表や注記にかぶるのを直した（PR #92）</h3>
+<p><strong>案件は同期の後の作り直しで、基本設計書の機能仕様のシートの分かれ方が変わる（1-1 言葉、1-2 から図と表を 1 つ 1 枚）。</strong></p>
+<ul>
+<li>図がかかる行の高さを指定する。本物の Excel の標準の行（12pt）は図を置く計算（15pt）より低く、印刷では図が行より大きく刷られるので、図の高さに 1 割の余りを足して取る</li>
+<li>機能仕様の図と表を別のシートにし、続きの頁に列の見出しを出す。図のシートは 1 頁に収める（図の字は前より小さく刷られる）</li>
+<li>見かけの検査にかぶりの検査 E7（致命）を足した。数えるだけなら <code>python tools/xlsx_figures.py &lt;ファイルかディレクトリ&gt;</code></li>
+<li>撮るときにシートを分けても図形（システム化業務フロー）が消えないようにした（backlog 347・331 の図形の分）</li>
+</ul>
+<h2 id="s-0-8-4-の詳細">0.8.4 の詳細</h2>
+<h3 id="s-客先に出す見積の金額を千円の単位にする-PR-81">客先に出す見積の金額を千円の単位にする（PR #81）</h3>
+<p>指摘 141（金額は千円の単位で切り上げる）は「対応」と記録していたが、切り上げは <code class="nw">estimate.py calc</code> の人ごとの集計の画面にだけ入っていて、客先向けの出力には効いていなかった。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>開発の金額</td>
+<td><div class="cw xl">PJ 計画書の見積（HTML・図・スライド・様式の Word と Excel）と社内用の見積内訳を、工程ごとに千円で切り上げる。合計はその和。消費税は切り上げた税抜の合計に掛ける</div></td>
+</tr>
+<tr>
+<td>費用と総額</td>
+<td><div class="cw xl">費用の行ごとに千円で切り上げる。年の総額は月額 × 12 と年額の和（図とスライドで同じ数え方）。図の USD の行は為替の前提で円にする（これまで円として足していた）</div></td>
+</tr>
+<tr>
+<td>表示の単位</td>
+<td><div class="cw xl">図とスライドの「万円」を「円」にそろえる</div></td>
+</tr>
+<tr>
+<td>金額の基準</td>
+<td><div class="cw xl">予定の人日 × 1 人日の単価のまま。人ごとに 0.5 人月で切り上げる基準には、WBS に担当と人日が入った段で切り替える（<code class="nw">estimate.py</code> の <code class="nw">AMOUNT_BASIS</code> の 1 か所）</div></td>
+</tr>
+<tr>
+<td>人月の併記</td>
+<td><div class="cw xl">社内用の見積内訳・<code class="nw">estimate.py</code> の画面の表・線表の人日の軸に「換算人月（人日÷1 人月の日数）」を並べる（日数は原本の <code class="nw">rates.days_per_month</code>）。人ごとの集計では「契約の人月（人ごとに 0.5 で切り上げ）」と別の列にする。客先向けの文書は人日も人月も出さない</div></td>
+</tr>
+<tr>
+<td>テスト</td>
+<td><div class="cw xl"><code class="nw">test_estimate_amounts.py</code>: PJ 計画書の表・図・スライドと社内用の見積内訳の字を読み、金額が 1,000 の倍数で合計が内訳の和、「万」が無い、人日の列の隣に人月があることを確かめる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: PJ 計画書の開発の金額と費用が、行ごとに最大 999 円ずつ増える。社内用の見積内訳に人月の列が増える。作り直すと反映される。見積の原本は変えない。</p>
+<h2 id="s-0-8-3-の詳細">0.8.3 の詳細</h2>
+<h3 id="s-WBS-の日付を西暦-4-桁にし-要件定義の文書の行を章の範囲に限った-PR-86">WBS の日付を西暦 4 桁にし、要件定義の文書の行を章の範囲に限った（PR #86）</h3>
+<p><strong>案件は同期の後の作り直しで WBS の日付の形が変わる。要件定義の文書を業務ごとの行にしている原本は、<code class="nw">spec_check.py</code> の W10 が出る。</strong></p>
+<ul>
+<li>WBS（DOC-P02）の日付を、全部のシートで西暦 4 桁の「2027/1/4」の形にそろえた（backlog 340。オーナー 2026-12-24）。前は 1 つの年に収まるシートが「1/4」＋見出しの「（2027）」、年をまたぐシートが「27/1/4」で、シートごとに年の出方が違った。テストのシートは線表が 2028 年に入るのに見出しが「（2027）」のままだった</li>
+<li>字は小さくせず、日付より左の L1・L3（4.5 → 3.5）と状況（11 → 10）の列を詰めて、日付の列（10）を作った。左の表の幅は年をまたぐシートで前と -10〜+6pt、1 つの年のシートで 58pt 広い（試しの WBS で測った。印刷の縮みの差は 0.02 以下）</li>
+<li>線表の端の短い月の札は「5月」でなく「2027/5」。集計の累計のグラフの軸も「2027/1/4」</li>
+<li>セルは日付の値のまま（文字にしない）。絞り込み・並べ替え・まとめの数式は前と同じ</li>
+<li>要件定義の文書（R 系）の WBS の行は、目次の章の連続した範囲で、重ならず全部の章を覆う 3 行以内にした（backlog 341。オーナー決定 2026-12-23・補足 2026-12-24）。業務の名前で分けた行（「業務要件定義書（受注の章）」）は 1 行でも spec_check の W10（高）で止める。業務の話は文書の色々な頁にまたがり、行ごとの担当の範囲が頁で切れないため</li>
+<li>L5 は「DOC-R01 業務要件定義書（1〜3 章）」の形で出す</li>
+<li>見本の WBS の原本（sample-wbs.yaml）の業務要件定義書を、業務ごとの 3 行から「1〜2 章・3 章・4〜7 章」の 3 行に直した。業務ごとの客先レビューは作業の段（「客先レビュー（受注）」）で持つ</li>
+<li>案件の原本に業務ごとの行があれば、W10 が出る。章の範囲の行に直す</li>
+</ul>
+<h2 id="s-0-8-2-の詳細">0.8.2 の詳細</h2>
+<h3 id="s-単体テストの検査-U3-の抜けを-凍結して確定した-feature-の分に絞った-PR-94">単体テストの検査（U3）の抜けを、凍結して確定した feature の分に絞った（PR #94）</h3>
+<p><strong>案件は同期で <code class="nw">spec_check.py --build</code> の U3 の求め方が変わる。</strong></p>
+<ul>
+<li>テストの抜けは「凍結の版の本文の <code class="nw">features</code> に入り、確定の一覧（<code class="nw">docs/00-project/test-locks/</code>）がある feature」の分の UT だけに言う。前は <code class="nw">tests/unit/</code> に 1 件でもあると、単体テスト仕様の全部の UT を求めていた</li>
+<li>UT がどの feature の分かは、<code class="nw">fn</code> の列の先頭の機能で決める。その機能は <code class="nw">@FN</code> を一番多く付けた feature が受け持つ。同じ回数の feature が複数あるときは、そのどれかが対象なら求める。全部の feature が対象になれば全部の UT を求める</li>
+<li>凍結の版のタグ <code class="nw">spec/v*</code> が手元に無いのに確定の一覧があるとき、一覧の名前がどの feature にも当たらないときは、U3 の警告（中）を出す</li>
+<li>テストの名前の UT 番号は桁を決めずに読む。前は 4 桁の UT を頭の 3 桁で読んでいた。番号の無いテスト・仕様に無い番号の指摘はこれまでどおり</li>
+</ul>
+<h2 id="s-0-8-1-の詳細">0.8.1 の詳細</h2>
+<h3 id="s-手順書に-クラウドで動かす-を足した-PR-91">手順書に「クラウドで動かす」を足した（PR #91）</h3>
+<p><strong>汎用版の道具は変えていない。手順書の頁と、その HTML を作る道具だけである。</strong></p>
+<ul>
+<li><a href="./guide-cloud.html">クラウドで動かす</a> を足した。Claude Code のクラウドセッションで、統括と担当を PC の外で動かすときの全体の図（インラインの SVG）・環境を 3 つ（統括の環境・案件の環境・見張りの環境）に分ける理由・統括の始め方と頼み方・クラウドの制約（GitHub の GraphQL・枝の削除とタグの push・hook が読まれる条件・<code class="nw">~/.claude</code>・コマンドの時間・仮想のマシンの停止）と回り道・確かめていないこと・出典を書いた</li>
+<li><code class="nw">bin/build_docs.py</code>: 頁の表に足した。検索の索引の文字から、埋めた図の <code class="nw">&lt;style&gt;</code> と <code class="nw">&lt;svg&gt;</code> を除く（図の下の説明の文は残す。テスト <code>test_index_text_skips_inline_figure</code>）</li>
+<li><code class="nw">gh pr</code>・<code class="nw">gh issue</code>・<code class="nw">gh project</code>・GraphQL を使う 26 ファイルがクラウドでは動かない件は、<a href="./backlog.html">後でやること</a> の 353 に入れた</li>
+</ul>
 <h2 id="s-0-8-0-の詳細">0.8.0 の詳細</h2>
 <h3 id="s-成果物の置き場所を日本語の工程のフォルダと-1-文書-1-フォルダに変えた-PR-56">成果物の置き場所を日本語の工程のフォルダと 1 文書 1 フォルダに変えた（PR #56）</h3>
 <p><strong>案件は同期の後の作り直しで全部の生成物が移る。</strong></p>

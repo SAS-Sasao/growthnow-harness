@@ -109,7 +109,7 @@ def test_Excel_はグループ無し_領域の段_まとめの数式_遅延の�
     assert not any(d.outline_level for d in ws.row_dimensions.values())
     # 領域の列は L4 と同じ狭い幅（106）
     assert ws.column_dimensions[L("L2")].width == ws.column_dimensions[L("L4")].width == 4.5
-    assert ws.column_dimensions[L("status")].width == 11
+    assert ws.column_dimensions[L("status")].width == 10   # 「レビュー中」が入る幅。日付を 4 桁で出す分 11 → 10（backlog 340）
     assert c["level"] == c["delay"] + 1 and W.G0 == c["order"] + 1
     rows = W.model(SAMPLE)["sheets"][0]["rows"]
     assert [r["level"] for r in rows[:4]] == [1, 2, 3, 4]

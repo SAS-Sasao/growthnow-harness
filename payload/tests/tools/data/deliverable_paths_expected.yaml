@@ -66,6 +66,8 @@ documents:
   DOC-T03: {dir: 40-テスト/DOC-T03_結合テスト仕様書, stem: DOC-T03_結合テスト仕様書, formats: [html, xlsx], legacy: 40-test/DOC-T03_結合テスト仕様書}
   DOC-T04: {dir: 40-テスト/DOC-T04_単体テスト仕様書, stem: DOC-T04_単体テスト仕様書, formats: [], legacy: 40-test/DOC-T04_単体テスト仕様書, items: 40-test/単体テスト仕様書}
   DOC-T05: {dir: 40-テスト/DOC-T05_現新比較方針書, stem: DOC-T05_現新比較方針書, formats: [html], legacy: 40-test/DOC-T05_現新比較方針書}
+  DOC-T06: {dir: 40-テスト/DOC-T06_結合テスト成績書, stem: DOC-T06_結合テスト成績書, formats: [], legacy: 40-test/DOC-T06_結合テスト成績書}
+  DOC-T07: {dir: 40-テスト/DOC-T07_単体テスト成績書, stem: DOC-T07_単体テスト成績書, formats: [], legacy: 40-test/DOC-T07_単体テスト成績書}
   DOC-T11: {dir: 40-テスト/DOC-T11_移行と現新比較の結果台帳, stem: DOC-T11_移行と現新比較の結果台帳, formats: [html], legacy: 40-test/DOC-T11_移行と現新比較の結果台帳}
 
   DOC-I01: {dir: 60-インフラ/DOC-I01_インフラ方針書, stem: DOC-I01_インフラ方針書, formats: [html, pptx], legacy: 60-infra/DOC-I01_インフラ方針書}

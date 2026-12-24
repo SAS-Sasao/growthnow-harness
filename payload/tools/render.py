@@ -2412,7 +2412,7 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             status, approved = str(d["status"]), ""
         elif tailor.excluded(d):   # 作らない文書は状態を持たない（作成の要否と理由の列で分かる）
             status, approved = "", ""
-        elif d.get("builtin") and (files or d.get("builtin") != "review"):
+        elif d.get("builtin") and (files or d.get("builtin") not in ("review", "evidence")):
             status, approved = "作成中", ""
         elif not files:
             status, approved = "未着手", ""
@@ -2435,6 +2435,7 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             "id": did, "name": name, "summary": doc_summary(d), "stage": str(stages.get(letter, d.get("stage", ""))).split("（")[0],
             "formats": "・".join(d.get("formats") or []), "template": render_forms.human(d.get("template", "")),
             "sources": "\n".join(rels) if rels else ("（Excel の台帳。人が書く）" if d.get("builtin") == "review"
+                                                     else "（テストの実行の記録から作る）" if d.get("builtin") == "evidence"
                                                      else "（目録から作る）" if d.get("builtin") else "（元の YAML がまだ無い）"),
             "status": status, "approved": approved, "date": last_change(root, rels, today) if files else "",
             "refs": "・".join(map(str, d.get("refs") or [])), "files": "\n".join(files),
@@ -2708,6 +2709,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             continue
         if d.get("builtin") == "review":
             review_doc = d
+            continue
+        if d.get("builtin") == "evidence":   # テストの成績書は実行の記録から tools/evidence_book.py が作る（原本の YAML から作らない）
             continue
         if not rels or d.get("status") == "廃止" or tailor.excluded(d):   # テーラリングで作らない文書は作らない（一覧には行と理由が残る）
             continue

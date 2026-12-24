@@ -1,0 +1,598 @@
+"""evidence_book — テストのエビデンスの Excel（結合テスト成績書 DOC-T06・単体テスト成績書 DOC-T07。backlog 350）。
+
+オーナー 2026-12-24「テストのエビデンス取得は Excel にして欲しいかも / テスト仕様書の粒度で画像を残す。
+人間が見やすいようにシナリオ No. とかを明示しつつ残す形がよい」。
+
+テストの実行の記録と画面の画像から、テスト仕様書の 1 件ごとに「何を・どの版で・いつ・誰が（何が）・どう確かめ・結果はどうだったか」を
+画面の画像つきで追える Excel を作る。手で貼らない（貼っただけで何の確認か分からない・版が分からない・画像が表にかぶる、をなくす）。
+
+結び方（撮り方の約束。.claude/skills/build-loop/references/evidence.md）:
+- 結合テスト仕様書（DOC-T03）の元 docs/02-design/06-tests/integration-tests.yaml のキーで 1 対 1 に結ぶ。
+  シナリオ = items[].id（IT-01。仕様書のシナリオ No.1）、パターン = patterns[].id（P1）、手順 = steps の順番（1 始まり）、期待値 = expected の順番
+- 実行の記録は out/evidence/<回>/ に置く（out/ は Git に入れない）。run.json（回の頭: spec_tag・commit・executor・env・started・finished）と
+  results.jsonl（1 行 1 件。kind が step（操作の後の画面）か expect（期待値の確かめ: actual・result=OK|NG））と画像
+- 操作・期待値の文は仕様の YAML から引く（記録に書かない。書くなら仕様と同じ文）
+- 判定: 期待値が全部 OK なら OK、1 つでも NG なら NG、pending（問合せの回答待ち）のパターンは保留、記録が無いか期待値の確かめが足りなければ未実施
+- 同じパターンを何回か実施したら、新しい回（run.json の started）の判定を使い、回の数と前の回の判定を残す
+
+単体テスト（画面が無い）: pytest の --junitxml（out/evidence/unit/junit.xml）と specs/unit/ の UT を、テストの名前の UT 番号（test_ut_001_…）で結ぶ。
+
+使い方:
+  uv run python tools/evidence_book.py check [--feature specs/features/sales/order.feature] [--strict]   # 誤りがあれば終了コード 1
+  uv run python tools/evidence_book.py it   [--out out/evidence/成績書]    # 結合テスト成績書（シナリオ 1 件 1 ファイル + 一覧）
+  uv run python tools/evidence_book.py unit [--out out/evidence/成績書]    # 単体テスト成績書（1 ファイル。機能ごとに 1 シート）
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import math
+import pathlib
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+import yaml
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import design_books as DB  # noqa: E402
+import doc_layout as DL  # noqa: E402
+import doc_style as ST  # noqa: E402
+
+SPEC = "docs/02-design/06-tests/integration-tests.yaml"
+FUNCS = "docs/02-design/01-functions/functions.yaml"
+EVIDENCE = "out/evidence"
+OUT = "out/evidence/成績書"
+VERDICTS = ("OK", "NG", "保留", "未実施")
+RUN_KEYS = ("spec_tag", "commit", "executor", "started")
+IMG_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.(png|jpe?g)$", re.I)
+UT_RE = re.compile(r"UT_?(\d{3})", re.I)
+IMG_MAX_W = 760   # 画像の幅（px）。列の幅の合計（約 112 字）に収め、印刷で横に切れない
+ROW_PT = 15.0     # 画像を置く行の高さ（pt）。行の高さを固定して、画像の下端を行で数える
+DOCS = {
+    "DOC-T06": {"name": "結合テスト成績書",
+                "purpose": "結合テスト仕様書のシナリオとパターンごとに、どの版を、いつ、どの手順で確かめ、期待値に対して実際がどうだったかを、"
+                           "画面の画像つきで残すための記録である。",
+                "summary": "結合テストのシナリオごとの実施の結果。パターンごとの判定（OK・NG・保留・未実施）、仕様書と同じ手順と期待値、実際の結果、操作の後の画面",
+                "readers": [{"who": "発注元の情報システムの担当", "why": "結合テストのシナリオが仕様書のとおりに確かめられたかを、画面で確かめる"},
+                            {"who": "開発側の PM とテストの担当", "why": "NG と未実施のパターンを洗い出し、直しと再テストを決める"}]},
+    "DOC-T07": {"name": "単体テスト成績書",
+                "purpose": "単体テスト仕様書のケースごとに、どの版で実行し、合否がどうだったか、不合格の内容は何かを残すための記録である。",
+                "summary": "単体テストのケースごとの実行の結果。機能ごとの件数（OK・NG・未実施）、ケースの技法・観点・期待値、不合格の内容の抜き",
+                "readers": [{"who": "開発側の PM と開発の担当", "why": "不合格と未実施のケースを洗い出し、直しと再実行を決める"},
+                            {"who": "設計のレビューをする人", "why": "仕様書のケースが全部実行されたかを確かめる"}]},
+}
+
+
+# ---------------------------------------------------------------- 読み込み
+def _yaml(p: pathlib.Path):
+    return yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def load_spec(root: pathlib.Path) -> list[dict]:
+    """結合テストのシナリオ（items）。無ければ空。"""
+    y = _yaml(root / SPEC) or {}
+    return [it for it in y.get("items") or [] if isinstance(it, dict) and it.get("id")]
+
+
+def fn_names(root: pathlib.Path) -> dict[str, str]:
+    y = _yaml(root / FUNCS) or {}
+    return {str(f["id"]): str(f.get("name") or "") for f in y.get("items") or [] if isinstance(f, dict) and f.get("id")}
+
+
+def load_runs(evdir: pathlib.Path) -> list[dict]:
+    """out/evidence/ の下の回（run.json か results.jsonl のあるフォルダ）。started の順。"""
+    runs = []
+    if not evdir.is_dir():
+        return runs
+    for d in sorted(p for p in evdir.iterdir() if p.is_dir()):
+        rj, rs = d / "run.json", d / "results.jsonl"
+        if not rs.exists():
+            continue
+        meta, problems = {}, []
+        try:
+            meta = json.loads(rj.read_text(encoding="utf-8")) if rj.exists() else {}
+        except json.JSONDecodeError as e:
+            problems.append(f"run.json を読めない（{e}）")
+        recs = []
+        for i, line in enumerate(rs.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError as e:
+                problems.append(f"results.jsonl の {i} 行目を読めない（{e}）")
+                continue
+            r["_line"] = i
+            recs.append(r)
+        runs.append({"dir": d, "name": d.name, "meta": meta, "records": recs, "problems": problems})
+    runs.sort(key=lambda r: (str(r["meta"].get("started") or ""), r["name"]))
+    return runs
+
+
+def feature_scenarios(path: pathlib.Path) -> set[str]:
+    """feature のシナリオの名前（シナリオ・シナリオアウトライン・Scenario）。"""
+    names = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"\s*(?:シナリオアウトライン|シナリオテンプレート|シナリオ|Scenario Outline|Scenario Template|Scenario|Example)\s*[:：]\s*(.+?)\s*$", line)
+        if m:
+            names.add(m.group(1))
+    return names
+
+
+# ---------------------------------------------------------------- 判定
+def _pat_index(spec: list[dict]) -> dict[tuple[str, str], tuple[dict, dict]]:
+    return {(str(it["id"]), str(p["id"])): (it, p) for it in spec for p in it.get("patterns") or [] if isinstance(p, dict) and p.get("id")}
+
+
+def _as_list(v) -> list:
+    return v if isinstance(v, list) else ([] if v in (None, "") else [v])
+
+
+def results(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> dict[tuple[str, str], dict]:
+    """パターンごとの判定。{(IT, P): {verdict, note, run, steps, expects, runs, previous}}"""
+    idx = _pat_index(spec)
+    per: dict[tuple[str, str], list[tuple[dict, list[dict]]]] = {k: [] for k in idx}
+    for run in runs:
+        by: dict[tuple[str, str], list[dict]] = {}
+        for r in run["records"]:
+            k = (str(r.get("it")), str(r.get("pattern")))
+            if k in idx:
+                by.setdefault(k, []).append(r)
+        for k, recs in by.items():
+            per[k].append((run, recs))
+    out = {}
+    for k, (it, p) in idx.items():
+        hist = per[k]
+        verdicts = [_verdict(p, recs)[0] for _, recs in hist]
+        if not hist:
+            out[k] = {"verdict": "未実施", "note": "実施の記録が無い", "run": None, "dir": None, "steps": {}, "expects": {},
+                      "runs": 0, "previous": ""}
+            continue
+        run, recs = hist[-1]
+        v, note = _verdict(p, recs)
+        out[k] = {"verdict": v, "note": note, "run": run["meta"], "dir": run["dir"],
+                  "steps": {int(r["no"]): r for r in recs if r.get("kind") == "step" and _int(r.get("no"))},
+                  "expects": {int(r["no"]): r for r in recs if r.get("kind") == "expect" and _int(r.get("no"))},
+                  "runs": len(hist), "previous": verdicts[-2] if len(verdicts) > 1 else ""}
+    return out
+
+
+def _int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 1
+
+
+def _verdict(p: dict, recs: list[dict]) -> tuple[str, str]:
+    n_exp = len(_as_list(p.get("expected")))
+    got = {int(r["no"]): str(r.get("result") or "") for r in recs if r.get("kind") == "expect" and _int(r.get("no"))}
+    missing = [i for i in range(1, n_exp + 1) if i not in got]
+    ng = [i for i in range(1, n_exp + 1) if got.get(i) == "NG"]
+    notes = []
+    if p.get("pending"):
+        notes.append(f"期待値は {'・'.join(map(str, _as_list(p['pending'])))} の回答待ち（合否から外す）")
+    if ng:
+        notes.append("NG の期待値: " + "・".join(map(str, ng)))
+    if missing:
+        notes.append("確かめの記録が無い期待値 " + "・".join(map(str, missing)))
+    if ng:
+        return "NG", "。".join(notes)
+    if p.get("pending"):
+        return "保留", "。".join(notes)
+    if missing or not n_exp:
+        return "未実施", "。".join(notes) or "期待値が仕様に無い"
+    return "OK", "。".join(notes)
+
+
+def counts(res: dict) -> dict[str, int]:
+    c = {v: 0 for v in VERDICTS}
+    for r in res.values():
+        c[r["verdict"]] += 1
+    return c
+
+
+def count_text(c: dict) -> str:
+    return "・".join(f"{v} {c.get(v, 0)} 件" for v in VERDICTS)
+
+
+# ---------------------------------------------------------------- 検査
+def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None = None,
+          evdir: pathlib.Path | None = None) -> list[tuple[str, str, str]]:
+    """[(level, where, msg)]。level は error（形の誤り。strict では未実施も）か warn（未実施）。"""
+    spec = load_spec(root)
+    out: list[tuple[str, str, str]] = []
+    if not spec:
+        return [("error", SPEC, "結合テストのシナリオが無い（結ぶ先が無い）")]
+    idx = _pat_index(spec)
+    runs = load_runs(evdir or root / EVIDENCE)
+    for run in runs:
+        where = str(run["dir"].relative_to(root)) if run["dir"].is_relative_to(root) else str(run["dir"])
+        for m in run["problems"]:
+            out.append(("error", where, m))
+        for k in RUN_KEYS:
+            if not run["meta"].get(k):
+                out.append(("error", f"{where}/run.json", f"回の頭に {k} が無い（版・コミット・実施者・時刻が分からないエビデンスにしない）"))
+        for r in run["records"]:
+            w = f"{where}/results.jsonl:{r['_line']}"
+            it, pat, kind, no = str(r.get("it")), str(r.get("pattern")), r.get("kind"), r.get("no")
+            if kind not in ("step", "expect"):
+                out.append(("error", w, f"kind が step か expect でない（{kind}）"))
+                continue
+            if not any(i == it for i, _ in idx):
+                out.append(("error", w, f"{it} は結合テスト仕様に無いシナリオ"))
+                continue
+            if (it, pat) not in idx:
+                out.append(("error", w, f"{it} {pat} は結合テスト仕様に無いパターン"))
+                continue
+            _, p = idx[(it, pat)]
+            items = _as_list(p.get("steps" if kind == "step" else "expected"))
+            label = "手順" if kind == "step" else "期待値"
+            if not _int(no) or no > len(items):
+                out.append(("error", w, f"{it} {pat} の{label} {no} は仕様に無い（{label}は {len(items)} 個）"))
+                continue
+            text = r.get("action" if kind == "step" else "expected")
+            if text and str(text).strip() != str(items[no - 1]).strip():
+                out.append(("error", w, f"{it} {pat} の{label} {no} の文が仕様と違う（文は書かずに道具に引かせる）"))
+            if kind == "expect" and str(r.get("result")) not in ("OK", "NG"):
+                out.append(("error", w, f"{it} {pat} の期待値 {no} の result が OK か NG でない（{r.get('result')}）"))
+            if not r.get("at"):
+                out.append(("error", w, f"{it} {pat} の{label} {no} に時刻（at）が無い"))
+            img = r.get("image")
+            if img:
+                m = IMG_RE.match(str(img))
+                want = (it, int(pat[1:]) if pat[1:].isdigit() else -1, "S" if kind == "step" else "E", no)
+                if not (run["dir"] / str(img)).is_file():
+                    out.append(("error", w, f"画像 {img} が無い"))
+                elif not m or (m.group(1), int(m.group(2)), m.group(3).upper(), int(m.group(4))) != want:
+                    out.append(("error", w, f"画像の名前 {img} が {it}_P{want[1]:02d}_{want[2]}{no:02d}… の形でない（どの手順の画面か分からない）"))
+    targets = set(idx)
+    if feature is not None:
+        names = feature_scenarios(feature)
+        its = {str(it["id"]) for it in spec if names & set(map(str, _as_list(it.get("scenarios"))))}
+        targets = {k for k in idx if k[0] in its}
+    res = results(root, spec, runs)
+    miss = sorted(f"{a} {b}" for (a, b), r in res.items() if (a, b) in targets and r["verdict"] == "未実施")
+    if miss:
+        out.append(("error" if strict else "warn", EVIDENCE,
+                    f"未実施のパターン {len(miss)} 件（対象 {len(targets)} 件）: " + "、".join(miss)))
+    return out
+
+
+# ---------------------------------------------------------------- Excel の共通
+def _cover(did: str, target: str, run_text: str, period: str, c: dict, today: str, project: str) -> list[tuple[str, str]]:
+    return [("案件", project or "—"), ("成果物", f"{DOCS[did]['name']}（{did}）"), ("対象", target), ("版", run_text),
+            ("実施日", period or "—"), ("判定", count_text(c)), ("更新日", today)]
+
+
+def _run_text(metas: list[dict]) -> str:
+    seen = []
+    for m in metas:
+        t = f"仕様のタグ {m.get('spec_tag') or '—'}・コミット {m.get('commit') or '—'}"
+        if t not in seen:
+            seen.append(t)
+    return "\n".join(seen) or "—（実施の記録が無い）"
+
+
+def _period(metas: list[dict]) -> str:
+    ds = sorted({str(m.get(k) or "")[:10] for m in metas for k in ("started", "finished") if m.get(k)})
+    return "" if not ds else ds[0] if len(ds) == 1 else f"{ds[0]}〜{ds[-1]}"
+
+
+def _about(did: str) -> list[tuple[str, str]]:
+    return DB.about_pairs(DOCS[did])
+
+
+def _project_name(root: pathlib.Path) -> str:
+    y = _yaml(root / "project.yaml") or {}
+    p = y.get("project") if isinstance(y.get("project"), dict) else y
+    return str((p or {}).get("name") or "")
+
+
+def _safe(s: str) -> str:
+    return re.sub(r'[\\/:*?"<>|\[\]]', "", s)
+
+
+def _nums(bk: DB.Book) -> None:
+    """直前に足した表のシートの数の列（見出しの行 4・本体 5 行目から）を、文字でなく数にする（Excel で足し算できる）。"""
+    ws = bk.wb[bk.toc[-1][1]]
+    for row in ws.iter_rows(min_row=5):
+        for c in row:
+            if isinstance(c.value, str) and c.value.isdigit():
+                c.value = int(c.value)
+                c.number_format = "#,##0"
+
+
+def _put_image(ws, path: pathlib.Path, row: int) -> int:
+    """row の行に画像を置き、画像の下端の次の行を返す。画像の範囲の行は高さを固定し、文字を置かない（表にかぶらない）。"""
+    from openpyxl.drawing.image import Image as XLImage
+    from PIL import Image
+    with Image.open(path) as im:
+        im = im.convert("RGB")
+        w, h = im.size
+        k = min(1.0, IMG_MAX_W / w)
+        if k < 1.0:
+            im = im.resize((int(w * k), int(h * k)), Image.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, format="PNG", optimize=True)
+    img = XLImage(io.BytesIO(buf.getvalue()))
+    n = math.ceil(img.height * 0.75 / ROW_PT) + 1
+    for r in range(row, row + n):
+        ws.row_dimensions[r].height = ROW_PT
+    ws.add_image(img, f"A{row}")
+    return row + n
+
+
+def _kv(ws, r: int, pairs: list[tuple[str, str]], ncol: int) -> int:
+    from openpyxl.styles import Alignment
+    top = r
+    width = sum(ws.column_dimensions[chr(65 + j)].width or 9 for j in range(1, ncol))
+    for k, v in pairs:
+        ws.cell(row=r, column=1, value=k)
+        c = ws.cell(row=r, column=2, value=DL.hard_wrap(str(v), width * 0.9) if v else "—")
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=ncol)
+        ws.row_dimensions[r].height = DL.row_height_pt(str(c.value).count("\n") + 1, ST.pt("body", "excel"))
+        r += 1
+    ST.excel_table(ws, top, 1, r - 1, ncol, label_col=True)
+    for rr in range(top, r):
+        ST.excel_header(ws.cell(row=rr, column=1))
+    return r
+
+
+def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int) -> int:
+    """見出しの付いた表（最後の列を右端まで結合）。次の空き行を返す。"""
+    from openpyxl.styles import Alignment, Font
+    c = ws.cell(row=r, column=1, value=title)
+    c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
+    ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=ncol)
+    head = r + 1
+    body = rows or [["—"] + [""] * (len(cols) - 1)]
+    for i, row in enumerate([cols] + body):
+        for j, v in enumerate(row, 1):
+            cell = ws.cell(row=head + i, column=j, value=DB.cell_text(v) or None)
+            cell.alignment = Alignment(wrap_text=True, vertical="top")
+            if isinstance(v, DB.Link) and v.target:
+                DB._hyperlink(cell, v.target, "")
+                cell.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), color=ST.color("indigo"), underline="single")
+    last = head + len(body)
+    ST.excel_table(ws, head, 1, last, ncol, id_col=1)
+    if len(cols) < ncol:
+        for y in range(head, last + 1):
+            ws.merge_cells(start_row=y, end_row=y, start_column=len(cols), end_column=ncol)
+    for i, row in enumerate(body, head + 1):   # 判定の NG は赤の太字（色だけに頼らず文字でも NG と書く）
+        for j, v in enumerate(row, 1):
+            if v == "NG":
+                ws.cell(row=i, column=j).font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("ng"))
+    DL.fit_rows(ws, head, last)
+    return last + 2
+
+
+# ---------------------------------------------------------------- 結合テスト成績書
+PAT_COLS = [("No.", 8), ("操作・期待値", 46), ("実際", 40), ("判定", 9), ("時刻・画面", 22)]
+
+
+def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[str, str], sub: int) -> str:
+    from openpyxl.utils import get_column_letter
+    pid = str(p["id"])
+    ws, _ = bk._new(f"{pid} {p.get('name', '')}", f"パターン {pid} の前提・手順・期待値（結合テスト仕様書と同じ文）と、実施の結果と操作の後の画面を示す。",
+                    sub=sub)
+    ncol = len(PAT_COLS)
+    for j, (_, w) in enumerate(PAT_COLS, 1):
+        ws.column_dimensions[get_column_letter(j)].width = w
+    ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=ncol)
+    bk._lead(ws, bk.toc[-1][2], ncol)
+    m = r["run"] or {}
+    prev = f"{r['runs']} 回目（前の回の判定: {r['previous']}）" if r["runs"] > 1 else (f"{r['runs']} 回目" if r["runs"] else "—")
+    pairs = [("シナリオ No.", f"{it['id']}（結合テスト仕様書のシナリオ No.{no}）"), ("シナリオ", it.get("name", "")),
+             ("パターン", f"{pid} {p.get('name', '')}"), ("観点", p.get("aspect", "")),
+             ("対応する機能", "\n".join(f"{fns.get(f, '')}（{f}）" if fns.get(f) else f for f in map(str, _as_list(it.get("fn"))))),
+             ("受け入れのシナリオ", "\n".join(map(str, _as_list(it.get("scenarios"))))),
+             ("前提", p.get("precondition") or it.get("precondition") or ""), ("入力", "\n".join(map(str, _as_list(p.get("input"))))),
+             ("判定", r["verdict"]), ("備考", r["note"]), ("実施日時", f"{m.get('started', '')}〜{m.get('finished', '')}" if m else ""),
+             ("実施者", m.get("executor", "")), ("版", _run_text([m]) if m else ""), ("実施の環境", m.get("env", "")), ("実施の回", prev)]
+    row = _kv(ws, 4, pairs, ncol) + 1
+    shots: list[tuple[str, pathlib.Path]] = []
+    steps = []
+    for i, s in enumerate(_as_list(p.get("steps")), 1):
+        rec = r["steps"].get(i) or {}
+        img = rec.get("image")
+        lab = f"【画面】手順 {i} の後（{img}）" if img else ""
+        if img and r["dir"] is not None and (r["dir"] / img).is_file():
+            shots.append((lab, r["dir"] / img))
+        steps.append([i, s, "", "", "\n".join(x for x in (rec.get("at", ""), "画面あり（下）" if img else "") if x) or "—"])
+    row = _grid(ws, row, "手順", [h for h, _ in PAT_COLS], steps, ncol)
+    exps = []
+    for i, e in enumerate(_as_list(p.get("expected")), 1):
+        rec = r["expects"].get(i) or {}
+        img = rec.get("image")
+        if img and r["dir"] is not None and (r["dir"] / img).is_file():
+            shots.append((f"【画面】期待値 {i} の確かめ（{img}）", r["dir"] / img))
+        exps.append([i, e, rec.get("actual", ""), rec.get("result", "未実施"),
+                     "\n".join(x for x in (rec.get("at", ""), "画面あり（下）" if img else "") if x) or "—"])
+    row = _grid(ws, row, "期待値と結果", [h for h, _ in PAT_COLS], exps, ncol)
+    DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze=None)
+    from openpyxl.styles import Font
+    from openpyxl.worksheet.pagebreak import Break
+    for lab, path in shots:
+        ws.row_breaks.append(Break(id=row - 1))   # 画像は 1 枚ずつ新しい頁から（頁の途中で切れない）
+        c = ws.cell(row=row, column=1, value=lab)
+        c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
+        ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
+        row = _put_image(ws, path, row + 1) + 1
+    return ws.title
+
+
+def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: pathlib.Path | None = None) -> list[pathlib.Path]:
+    """結合テスト成績書: シナリオ 1 件 1 ファイル（表紙・結果の一覧・パターン 1 件 1 シート）と、全シナリオの一覧のファイル。"""
+    spec = load_spec(root)
+    runs = load_runs(evdir or root / EVIDENCE)
+    res = results(root, spec, runs)
+    fns = fn_names(root)
+    project = _project_name(root)
+    made, index_rows = [], []
+    for no, it in enumerate(spec, 1):
+        iid = str(it["id"])
+        pats = [p for p in it.get("patterns") or [] if isinstance(p, dict) and p.get("id")]
+        rs = {str(p["id"]): res[(iid, str(p["id"]))] for p in pats}
+        c = counts(rs)
+        metas = [r["run"] for r in rs.values() if r["run"]]
+        name = f"DOC-T06_結合テスト成績書_{iid}_{_safe(str(it.get('name', '')))}.xlsx"
+        bk = DB.Book(f"結合テスト成績書　{it.get('name', '')}",
+                     _cover("DOC-T06", f"{iid}（シナリオ No.{no}）{it.get('name', '')}", _run_text(metas), _period(metas), c, today, project),
+                     _about("DOC-T06"), "この文書は、結合テスト仕様書（DOC-T03）のシナリオごとに、テストの実施の結果を残す記録である。"
+                                         "パターンと手順・期待値の番号は結合テスト仕様書と同じである。")
+        bk.chapter = 1   # 1 章は結果の一覧（後で先頭に並べる）。パターンは 2-1・2-2… の枝番
+        sheets = {}
+        for k, p in enumerate(pats, 1):
+            sheets[str(p["id"])] = _pattern_sheet(bk, it, no, p, rs[str(p["id"])], fns, k)
+        bk.chapter = 0
+        lst_rows = []
+        for p in pats:
+            r = rs[str(p["id"])]
+            m = r["run"] or {}
+            lst_rows.append([str(p["id"]), DB.Link(str(p.get("name", "")), f"#'{sheets[str(p['id'])]}'!A1"), p.get("aspect", ""), r["verdict"],
+                             m.get("started", "") or "—", m.get("executor", "") or "—", r["runs"] or "—", r["note"] or "—"])
+        bk.table("結果の一覧", f"パターンごとの判定を示す。{count_text(c)}。パターンの名前から各シートへ移る。",
+                 [("No.", 7, "id"), ("パターン", 40, "link"), ("観点", 12, "short"), ("判定", 9, "short"), ("実施日時", 20, "text"),
+                  ("実施者", 20, "text"), ("回", 6, "num"), ("備考", 36, "text")], lst_rows)
+        _nums(bk)
+        # 結果の一覧を先頭の章にする（シートと目次の順を 1 → 2-1… に並べ直す）
+        wb = bk.wb
+        lst = bk.toc.pop()
+        bk.toc.insert(0, lst)
+        wb.move_sheet(lst[1], offset=1 - wb.sheetnames.index(lst[1]))
+        path = out / name
+        bk.finish(path, today, "本書は結合テスト仕様書の元（シナリオ・パターン・手順・期待値）と、テストの実行の記録（回の頭・結果・画面の画像）から作った。")
+        made.append(path)
+        index_rows.append([iid, DB.Link(str(it.get("name", "")), name), len(pats), c["OK"], c["NG"], c["保留"], c["未実施"],
+                           _run_text(metas), _period(metas) or "—"])
+    total = {v: sum(r[3 + i] for r in index_rows) for i, v in enumerate(VERDICTS)}
+    metas = [r["run"] for r in res.values() if r["run"]]
+    bk = DB.Book("結合テスト成績書　一覧", _cover("DOC-T06", f"結合テストの全シナリオ（{len(spec)} 件）", _run_text(metas), _period(metas),
+                                               total, today, project),
+                 _about("DOC-T06"), "この文書は、結合テスト仕様書（DOC-T03）の全シナリオの実施の結果の一覧である。シナリオごとのファイルにリンクする。")
+    bk.table("シナリオごとの結果", f"シナリオごとのパターンの判定の件数を示す。全体で {count_text(total)}。シナリオの名前からファイルを開く。",
+             [("No.", 8, "id"), ("シナリオ", 40, "link"), ("パターン", 9, "num"), ("OK", 7, "num"), ("NG", 7, "num"), ("保留", 7, "num"),
+              ("未実施", 8, "num"), ("版", 30, "text"), ("実施日", 18, "text")], index_rows)
+    _nums(bk)
+    path = out / "DOC-T06_結合テスト成績書_00_一覧.xlsx"
+    bk.finish(path, today, "本書は結合テスト仕様書の元と、テストの実行の記録から作った。")
+    made.append(path)
+    return made
+
+
+# ---------------------------------------------------------------- 単体テスト成績書
+def load_units(root: pathlib.Path) -> list[tuple[str, dict]]:
+    out = []
+    for p in sorted((root / "specs/unit").rglob("*.yaml")) if (root / "specs/unit").is_dir() else []:
+        y = _yaml(p) or {}
+        for ut in y.get("items") or []:
+            if isinstance(ut, dict) and ut.get("id"):
+                out.append((p.stem, ut))
+    return out
+
+
+def junit_results(path: pathlib.Path) -> dict[str, dict]:
+    """UT → {result, test, time, message}。1 つの UT に複数のテストがあれば、1 つでも失敗なら NG。"""
+    out: dict[str, dict] = {}
+    if not path.exists():
+        return out
+    for tc in ET.parse(path).getroot().iter("testcase"):
+        name = tc.get("name", "")
+        bad = tc.find("failure") if tc.find("failure") is not None else tc.find("error")
+        skip = tc.find("skipped")
+        res = "NG" if bad is not None else ("未実施" if skip is not None else "OK")
+        msg = ""
+        if bad is not None:
+            lines = [x for x in ((bad.get("message") or "") + "\n" + (bad.text or "")).splitlines() if x.strip()]
+            msg = "\n".join(lines[:8])
+        elif skip is not None:
+            msg = "飛ばした: " + (skip.get("message") or "")
+        for n in UT_RE.findall(name):
+            uid = f"UT-{n}"
+            cur = out.get(uid)
+            if cur is None or (res == "NG") or (cur["result"] == "未実施" and res == "OK"):
+                out[uid] = {"result": res, "test": f"{tc.get('classname', '')}::{name}", "time": tc.get("time", ""), "message": msg}
+    return out
+
+
+def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pathlib.Path | None = None) -> list[pathlib.Path]:
+    units = load_units(root)
+    if not units:
+        return []
+    jpath = junit or root / EVIDENCE / "unit/junit.xml"
+    got = junit_results(jpath)
+    rj = jpath.parent / "run.json"
+    meta = json.loads(rj.read_text(encoding="utf-8")) if rj.exists() else {}
+    fns = fn_names(root)
+    groups: dict[str, list[dict]] = {}
+    for stem, ut in units:
+        groups.setdefault(stem, []).append(ut)
+    c_all = {v: 0 for v in VERDICTS}
+    for _, ut in units:
+        c_all[(got.get(str(ut["id"])) or {}).get("result", "未実施")] += 1
+    bk = DB.Book("単体テスト成績書", _cover("DOC-T07", f"単体テスト仕様の全ケース（{len(units)} 件・{len(groups)} 機能）",
+                                         _run_text([meta]) if meta else "—（回の頭が無い）", _period([meta]) if meta else "", c_all, today,
+                                         _project_name(root)),
+                 _about("DOC-T07"), "この文書は、単体テスト仕様書（DOC-T04）のケースごとに、自動テストの実行の結果を残す記録である。ケースの番号は単体テスト仕様書と同じである。")
+    bk.chapter = 1
+    sums, sheets = [], {}
+    for i, (stem, uts) in enumerate(groups.items(), 1):
+        rows, c = [], {v: 0 for v in VERDICTS}
+        for ut in uts:
+            g = got.get(str(ut["id"])) or {}
+            v = g.get("result", "未実施")
+            c[v] += 1
+            tg = ut.get("target") if isinstance(ut.get("target"), dict) else {}
+            rows.append([str(ut["id"]), f"{tg.get('module', '')} {tg.get('function', '')}".strip(), ut.get("technique", ""), ut.get("aspect", ""),
+                         str(ut.get("expected", "")), v, g.get("test", "") or "—（テストが無い）", g.get("message", "") or "—"])
+        title = f"{stem} {fns.get(stem, '')}".strip()
+        bk.table(title, f"{title} の単体テストのケースごとの結果を示す。{count_text(c)}。", [
+            ("ケース", 9, "id"), ("対象", 26, "text"), ("技法", 10, "short"), ("観点", 10, "short"), ("期待値", 34, "text"), ("判定", 8, "short"),
+            ("テスト", 30, "text"), ("不合格の内容", 40, "text")], rows, sub=i)
+        sheets[stem] = bk.toc[-1][1]
+        sums.append([stem, DB.Link(fns.get(stem, stem), f"#'{sheets[stem]}'!A1"), len(uts), c["OK"], c["NG"], c["未実施"]])
+    bk.chapter = 0
+    bk.table("機能ごとの結果", f"機能ごとのケースの判定の件数を示す。全体で {count_text(c_all)}。機能の名前から各シートへ移る。",
+             [("機能", 10, "id"), ("名前", 36, "link"), ("ケース", 8, "num"), ("OK", 7, "num"), ("NG", 7, "num"), ("未実施", 8, "num")], sums)
+    _nums(bk)
+    lst = bk.toc.pop()
+    bk.toc.insert(0, lst)
+    bk.wb.move_sheet(lst[1], offset=1 - bk.wb.sheetnames.index(lst[1]))
+    path = out / "DOC-T07_単体テスト成績書.xlsx"
+    bk.finish(path, today, "本書は単体テスト仕様の元（ケース・技法・期待値）と、自動テストの実行の結果（JUnit の形の記録）から作った。")
+    return [path]
+
+
+# ---------------------------------------------------------------- コマンド
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("cmd", choices=["check", "it", "unit"])
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--evidence", default=None, help="実行の記録の置き場所（既定 out/evidence）")
+    ap.add_argument("--out", default=None, help="Excel の置き場所（既定 out/evidence/成績書）")
+    ap.add_argument("--feature", default=None, help="check: この feature のシナリオに結ぶシナリオだけを数える")
+    ap.add_argument("--strict", action="store_true", help="check: 未実施のパターンも誤りにする")
+    ap.add_argument("--junit", default=None)
+    ap.add_argument("--date", default="")
+    a = ap.parse_args(argv)
+    root = pathlib.Path(a.root).resolve()
+    ev = pathlib.Path(a.evidence).resolve() if a.evidence else None
+    out = pathlib.Path(a.out).resolve() if a.out else root / OUT
+    today = a.date or __import__("datetime").date.today().isoformat()
+    if a.cmd == "check":
+        probs = check(root, a.strict, pathlib.Path(a.feature) if a.feature else None, ev)
+        for lv, where, msg in probs:
+            print(f"[{'誤り' if lv == 'error' else '注意'}] {where}: {msg}")
+        errs = sum(1 for lv, _, _ in probs if lv == "error")
+        res = results(root, load_spec(root), load_runs(ev or root / EVIDENCE))
+        print(f"エビデンスの検査: 誤り {errs} 件。パターンの判定 {count_text(counts(res))}")
+        return 1 if errs else 0
+    made = build_it(root, out, today, ev) if a.cmd == "it" else build_unit(root, out, today, pathlib.Path(a.junit) if a.junit else None)
+    for p in made:
+        print(p)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

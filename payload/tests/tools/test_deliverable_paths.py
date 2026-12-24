@@ -55,7 +55,7 @@ def test_表の形式は目録の_formats_か様式の種類():
     for did, d in DOCS.items():
         form = d.get("form") if isinstance(d.get("form"), dict) else None
         want = [str(form.get("kind") or "docx")] if form else list(d.get("formats") or ["html"])
-        if d.get("builtin") == "review" or (d.get("each") and not d.get("parts")):   # P15 と、1 件 1 ファイルだけの文書
+        if d.get("builtin") in ("review", "evidence") or (d.get("each") and not d.get("parts")):   # P15・テストの成績書（T06・T07）と、1 件 1 ファイルだけの文書
             want = []
         assert TABLE[did]["formats"] == want, (did, want)
 

@@ -37,7 +37,7 @@
       理由の無い行・理由が「なし」「-」や 8 字未満の行は外さない。外した行と観点は情報で出し、数と表にも出す（黙って消さない）。
 読めない原本（YAML の誤り）は「読めない」と出して終了コード 1。設計の機能の一覧（functions.yaml）が無ければ「見ていない」と出す。
 build の入口（--check --build）: 凍結した仕様（最後の spec/vN）に段の原本（外部結合・総合）が 1 つも無ければ、この検査の入る前の
-      作り方で凍結した仕様とみなし、止めずに数を出す（build の PR の本文に書く）。原本があれば設計の承認と同じ重さで止める。
+      作り方で凍結した仕様とみなし、止めずに数を出す（build の報告に書く）。原本があれば設計の承認と同じ重さで止める。
 
 使い方:
   uv run python tools/level_cover.py              # 段ごとの表（Markdown）
@@ -830,7 +830,7 @@ def main(argv=None) -> int:
             release = None if old else "spec"
             if old:
                 print(f"凍結した仕様 {old} は段の原本（外部結合・総合）の前に凍結した。build は止めない。"
-                      "下の数を build の PR の本文に書き、次の仕様の改訂で段の原本を足す")
+                      "下の数を build の報告に書き、次の仕様の改訂で段の原本を足す")
         res = check_levels.grade_results(check(repo, release), release, repo.root)
         for lv, c, w, m in res:
             print(f"{ {'error': 'エラー', 'warn': '警告', 'info': '情報'}[lv]} {c} {w}: {m}")

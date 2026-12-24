@@ -562,6 +562,7 @@ def check_refs(repo: Repo, rep: Report):
     """どの文書でも、外部キーの ID が実在するか。"""
     sources = [(repo.rp(n), d) for n, d in repo.req.items()]
     sources += [(repo.dp(n), d) for n, d in repo.design.items()]
+    sources += [(repo.path[("ops", n)], d) for n, d in repo.ops.items()]
     sources += [(DECISIONS, repo.decisions)] if repo.decisions else []
     sources += [(e["_file"], e) for e in list(repo.entities.values()) + list(repo.rules.values()) + list(repo.screens.values())]
     sources += [(w, u) for w, u in repo.units]

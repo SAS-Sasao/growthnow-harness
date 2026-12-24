@@ -266,6 +266,50 @@ def test_KO_UT_21_開発方式の値は3つのどれか(tmp_path, cl):
     assert any("開発方式" in m and "ウォーターフォール" in m for m in msgs)
 
 
+def _esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;")
+
+
+def _table(rows):
+    return "<table>" + "".join("<tr>" + "".join(f"<td>{_esc(v)}</td>" for v in r.values()) + "</tr>" for r in rows) + "</table>"
+
+
+DATA = {"plan": {"management": {"documents": {"place": [{"name": "文書の共有の場", "where": "共有のフォルダ", "how": "版ごと"}]}}},
+        "stakeholders": {"meetings": [{"name": "定例", "frequency": "週 1 回", "tool": "対面"}]}}
+
+
+def test_KO_UT_22_ガイドラインの章を作り決めていない章はそう書く(cl):
+    assert [k for k, _ in kickoff.CHAPTERS] == ["method", "tools", "documents", "meetings", "review", "agreements"]
+    html = kickoff.guide_html(["tools"], _filled(cl), DATA, _esc, _table)
+    assert "課題管理の共有の場" in html and "オンライン会議" in html
+    empty = kickoff.guide_html(["tools"], kickoff.blank(cl), {}, _esc, _table)
+    assert "まだ決めていない" in empty
+
+
+def test_KO_UT_23_文書の置き場所はPJ計画を引きGitとの線引きを書く(cl):
+    html = kickoff.guide_html(["documents"], _filled(cl), DATA, _esc, _table)
+    assert "文書の共有の場" in html and "Git" in html and "原本" in html
+
+
+def test_KO_UT_24_会議体と議事録は会議体と議事録の承認を並べる(cl):
+    html = kickoff.guide_html(["meetings"], _filled(cl), DATA, _esc, _table)
+    assert "定例" in html and "対面" in html and "発注元の PM" in html and "2 営業日以内" in html
+
+
+def test_KO_UT_25_文書のHTMLで取り決めは汎用の表でなくガイドラインの章(cl):
+    import render
+    html = render._body_html(kickoff.FILE, _filled(cl), False, {"keys": ["tools"]})
+    assert "課題管理の共有の場" in html and "PJ 管理ツール" in html and "議事録" not in html   # 章の keys の章だけ
+
+
+def test_KO_UT_26_目録のPJ運営ガイドラインは社内向けでPagesの印つき():
+    cat = yaml.safe_load((ROOT / "docs" / "documents.yaml").read_text(encoding="utf-8"))
+    d = next(x for x in cat["documents"] if x.get("name") == "PJ 運営ガイドライン")
+    assert d["audience"] == "社内" and d["pages"] == "出す" and d.get("map") is False
+    assert [p["keys"] for p in d["parts"]] == [[k] for k, _ in kickoff.CHAPTERS]
+    assert all(p["expects"] == [kickoff.FILE] for p in d["parts"])
+
+
 def test_仕様のidが全部試験にある():
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     names = " ".join(n for n in globals() if n.startswith("test_"))

@@ -13,6 +13,7 @@ import conduct_map as CM
 
 CONDUCT = "payload/.claude/skills/lead/references/conduct.md"
 ROOT_LEAD = ".claude/rules/root-lead.md"
+HARNESS_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def put(p: pathlib.Path, text: str) -> pathlib.Path:
@@ -96,3 +97,54 @@ def test_汎用版の根の統括は_配る進め方を写さずに読む():
     tests = {p.name: p.read_text(encoding="utf-8") for d in ("tests", "payload/tests") for p in (root / d).rglob("test_*.py")}
     for f, name in re.findall(r"(test_\w+\.py)::(test_[^\s`（）()・、。|]+)", rl):
         assert f in tests and f"def {name}(" in tests[f], f"{f}::{name}"
+
+
+PRINCIPLES = "payload/.claude/skills/lead/references/principles.md"
+
+
+def test_核の考えの_P_の行も行き先にできる(tmp_path):
+    h, home, sources = world(tmp_path)
+    put(h / PRINCIPLES, "# 核\n\n## P5 TDD と BDD\n\n- 決め\n")
+    rows = [{"key": r.key, "text": r.text, "to": ["P5"], "why": ""} for s in sources for r in CM.extract(s)]
+    m = put(home / "map.yaml", yaml.safe_dump({"conduct": CONDUCT, "root": ROOT_LEAD, "principles": PRINCIPLES,
+                                               "sources": sources, "rules": rows}, allow_unicode=True, sort_keys=False))
+    assert CM.check(m, h) == []
+    rows[0]["to"] = ["P9"]
+    m.write_text(yaml.safe_dump({"conduct": CONDUCT, "root": ROOT_LEAD, "principles": PRINCIPLES, "sources": sources,
+                                 "rules": rows}, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    assert any("P9" in f for f in CM.check(m, h))
+
+
+def _imports(path: pathlib.Path) -> list[pathlib.Path]:
+    """行頭の @ の読み込み（Claude Code はその行を含むファイルからの相対で解く）。"""
+    return [(path.parent / m).resolve() for m in re.findall(r"^-?\s*@(\S+)\s*$", path.read_text(encoding="utf-8"), re.M)]
+
+
+def test_案件の統括は起動のたびに核の考えと進め方を読む():
+    """案件の CLAUDE.md → .claude/HARNESS.md → principles.md・conduct.md と、@ の読み込みだけでたどれる（Skill を読まなくても入る）。"""
+    root = HARNESS_ROOT
+    top = root / "payload/CLAUDE.md"
+    seen, todo = set(), [top.resolve()]
+    while todo:                                  # 入れ子は Claude Code の上限（5 段）より浅いこと
+        p = todo.pop()
+        if p in seen:
+            continue
+        seen.add(p)
+        assert p.is_file(), f"読み込みの先が無い: {p}"
+        todo += _imports(p)
+    for need in (PRINCIPLES, CONDUCT):
+        assert (root / need).resolve() in seen, f"{need} が案件の CLAUDE.md から @ でたどれない"
+    sync = yaml.safe_load((root / "harness.yaml").read_text(encoding="utf-8"))["payloads"]["app"]["sync"]
+    assert ".claude/HARNESS.md" in sync and ".claude/skills/**" in sync, "同期で既にある案件にも配る"
+
+
+def test_核の考えは章を持ち_公開してよい形である():
+    text = (HARNESS_ROOT / PRINCIPLES).read_text(encoding="utf-8")
+    heads = re.findall(r"^## (P\d+)", text, re.M)
+    assert heads == ["P1", "P2", "P3", "P4", "P5", "P6"]
+    for word in ("出典", "役", "桁", "目的", "1 枚の要約", "外の輪（BDD）", "内の輪（TDD）", "赤", "同じ commit に混ぜない",
+                 "読む源", "環境の組", "red_check.py"):
+        assert word in text, word
+    # 公開のリポジトリなので、止める語そのものもこのファイルに書かない（組み立てる）
+    for bad in ("\u7b39\u5c3e", "sas" + "ao", "/ho" + "me/", "/t" + "mp/", "@" + "gmail", "~" + "/"):
+        assert bad.lower() not in text.lower(), bad

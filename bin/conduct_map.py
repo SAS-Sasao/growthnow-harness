@@ -7,6 +7,7 @@
 
     conduct: payload/.claude/skills/lead/references/conduct.md   # 汎用版の根からの場所
     root: .claude/rules/root-lead.md
+    principles: payload/.claude/skills/lead/references/principles.md   # 核の考え（P の行。無くてもよい）
     sources:
       - {label: G, path: 決まりの md, kind: md}          # 箇条書き・番号つき・地の文を 1 行 1 件
       - {label: K, path: 改善の台帳の md, kind: kaizen}   # md に加え、K の表の行と「## K45 …」の節
@@ -33,7 +34,7 @@ import sys
 import yaml
 
 BULLET = re.compile(r"^(?:[-*]|\d+\.)\s+(.*)$")
-ID_HEAD = re.compile(r"^#{2,4}\s+([LR]\d+)\b", re.M)
+ID_HEAD = re.compile(r"^#{2,4}\s+([LRP]\d+)\b", re.M)
 K_ID = re.compile(r"^(K\d+[a-z]?)")
 K_HEAD = re.compile(r"^##\s+(K\d+[a-z]?)\s+(.*)$")
 LINK_ONLY = re.compile(r"^→\s*\[")
@@ -154,9 +155,9 @@ def _source_rules(data: dict, base: pathlib.Path) -> list[Rule]:
 
 
 def known_ids(harness: pathlib.Path, data: dict) -> set[str]:
-    """進め方の文書の見出し（## L12 …・## R3 …）にある ID。"""
+    """進め方の文書の見出し（## L12 …・## R3 …・## P5 …）にある ID。"""
     ids: set[str] = set()
-    for k in ("conduct", "root"):
+    for k in ("conduct", "root", "principles"):
         if data.get(k):
             ids |= set(ID_HEAD.findall((harness / data[k]).read_text(encoding="utf-8")))
     return ids

@@ -36,14 +36,20 @@
    - ルート: `uv run pytest -q tests`
    - `uv run python bin/build_docs.py --check`（docs/*.md と HTML の食い違い）
    - PR の CI は md と docs/ だけの変更なら payload のテストを飛ばす（根の tests は回す）。全件は毎晩の nightly が回す（目標は普段の PR が 10 分以内。[設計の 13 章](docs/harness-design.md)）
-4. 版を上げる: `harness.yaml` の `version` と、`docs/changelog.md` の表の行と詳細の節。ハーネスの中身を変えない変更（`docs/backlog.md` だけ等）は版を上げない
+4. 変更の記録は `docs/changes/<ブランチの日付と内容>.md` に断片で置く（書き方は [docs/changes/README.md](docs/changes/README.md)）。**PR は `harness.yaml` の `version` と `docs/changelog.md` を触らない**（触ると CI の `release.py check` が落ちる）。ハーネスの中身を変えない変更（`docs/backlog.md`・`docs/notes/` だけ）は断片も要らない
 5. PR を出す。本文に「確かめていないこと」を書く。末尾に `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
 6. **CI の結果を読んでからマージする。** `gh pr checks` で状態を取り、SUCCESS のときだけ `gh pr merge --merge`。確かめとマージを 1 つのコマンドに並べない（0.4.1 で CI の失敗のままマージした）
    ```bash
    S=$(gh pr checks N --json state --jq 'map(.state)|unique|join(",")')
    if [ "$S" = "SUCCESS" ]; then gh pr merge N --merge; fi
    ```
-7. マージの後、GitHub Pages の公開（workflow pages）が通ったかを見る。失敗したら `gh workflow run pages --ref main`
+   CI が合格した PR は、main を取り込み直さずに続けてマージしてよい（並べて入れる。版と改版履歴を取り合わないので衝突しない）。衝突（文字の）が出た PR だけ、`git merge origin/main` で解いて CI を待つ
+7. マージの後、main への push の CI（workflow ci）と GitHub Pages の公開（workflow pages）が通ったかを見る。pages が失敗したら `gh workflow run pages --ref main`
+   - **main の CI が落ちたら、並べてのマージを止める。** PR ごとの CI は他の PR と合わせた形を見ていないので、合わせて初めて落ちるもの（意味の衝突）は main で出る。落ちたテストから原因の PR を決め、直す PR を先に出して入れる。直るまで他の PR も版を出す PR もマージしない
+   ```bash
+   gh run list --repo SAS-Sasao/growthnow-harness --workflow ci --branch main --event push --limit 1 --json conclusion,headSha,url
+   ```
+8. 区切り（並べたマージが一段落したとき）で、版を出す PR を 1 本出す。main の CI が最後の push まで緑のときだけ。最新の origin/main から枝を切り、`uv run python bin/release.py build` で断片を改版履歴の表の行と詳細の節へ移し、`harness.yaml` の版を上げ、断片を消す。版は断片の `版` から決まる（`minor` が 1 件でもあれば minor）。版は下げない。版を出すだけの PR は CI で payload のテストの組を飛ばすので数分で終わる。手順は [docs/changes/README.md](docs/changes/README.md) の「版を出す」
 
 テストが通れば、汎用版の PR はオーナーの確認なしにマージしてよい（オーナーの決定。改版履歴に残すこと）。
 
@@ -63,8 +69,9 @@
 
 ## 統括の進め方（担当を回して PR をまとめるとき）
 
-案件の統括と同じ進め方を守り、根だけの決め（版・マージ・同期・worktree・担当の起こし方）を足す。進め方は写さず、次の 2 つを正とする。
+案件の統括と同じ核の考えと進め方を守り、根だけの決め（版・マージ・同期・worktree・担当の起こし方）を足す。写さず、次の 3 つを正とする。
 
+- @payload/.claude/skills/lead/references/principles.md
 - @payload/.claude/skills/lead/references/conduct.md
 - @.claude/rules/root-lead.md
 

@@ -38,6 +38,8 @@ import sys
 
 import yaml
 
+import lead_authority as LA
+
 REQ_DIR = "docs/01-requirements"
 DEFAULT_EST = f"{REQ_DIR}/04-plan/estimate.yaml"
 DEFAULTS = "templates/estimate/defaults.yaml"
@@ -1135,6 +1137,8 @@ def main() -> int:
     for v in ("value", "rate"):
         if getattr(a, v, None) is not None and float(getattr(a, v)).is_integer():
             setattr(a, v, int(getattr(a, v)))
+    if a.cmd == "rates" and a.action == "set" and LA.refuse(root, "estimate.py rates set"):
+        return 1
     return {"init": cmd_init, "rates": cmd_rates, "days": cmd_days, "sizes": cmd_sizes,
             "calc": cmd_calc, "diff": cmd_diff}[a.cmd](root, a)
 

@@ -459,17 +459,36 @@ def test_案の後に入った回答は_指定があっても上書きしない(
         assert inq.read_text(encoding="utf-8") == text
 
 
-def test_案の後に原本が変われば_指定が無ければ書かず_指定は記録に残す(tmp_path, capsys):
+def test_案の後に書く問合せが変われば_指定が無ければ書かず_指定は記録に残す(tmp_path, capsys):
     root, _, args = _planned_book(tmp_path)
     inq = root / IK.FILES["inq"]
-    inq.write_text(inq.read_text(encoding="utf-8") + "# 後から足したコメント\n", encoding="utf-8")
+    inq.write_text(inq.read_text(encoding="utf-8").replace("再設定の画面を用意する案でよいですか？", "再設定の画面とメールを用意する案でよいですか？"),
+                   encoding="utf-8")   # 回答を入れる問合せの問いが変わった
     before = inq.read_bytes()
     assert IK.main(args) == 1
     out = capsys.readouterr().out
-    assert "案を作った後" in out and ACCEPT in out and inq.read_bytes() == before
+    assert "INQ-001" in out and ACCEPT in out and inq.read_bytes() == before
     assert IK.main(args + [ACCEPT]) == 0
     record = next((root / IK.INCOMING / IK.DONE).glob("*/plan.md")).read_text(encoding="utf-8")
     assert ACCEPT in record and IK.FILES["inq"] in record
+
+
+def test_コメントや別の問合せの直しだけでは止まらない(tmp_path):
+    root, _, args = _planned_book(tmp_path)
+    inq = root / IK.FILES["inq"]
+    inq.write_text(inq.read_text(encoding="utf-8").replace("締めの日は？", "締め日は？") + "# 後から足したコメント\n", encoding="utf-8")
+    assert IK.main(args) == 0
+    text = inq.read_text(encoding="utf-8")
+    assert "締め日は？" in text and "案のとおりでよい" in text
+
+
+def test_案の後に置いたものが差し替われば_指定があっても書かない(tmp_path, capsys):
+    root, _, args = _planned_book(tmp_path)
+    _book(root, {"INQ-001": "やはり駄目"})
+    before = (root / IK.FILES["inq"]).read_bytes()
+    for extra in ([], [ACCEPT]):
+        assert IK.main(args + extra) == 1
+        assert "置き直され" in capsys.readouterr().out and (root / IK.FILES["inq"]).read_bytes() == before
 
 
 def test_基準の無い案は書かない(tmp_path, capsys):

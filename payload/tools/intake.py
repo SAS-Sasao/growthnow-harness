@@ -49,6 +49,7 @@ import deliverable_paths as DP  # noqa: E402
 import impact  # noqa: E402
 import import_base as IB  # noqa: E402
 import inquiries as INQ  # noqa: E402
+import lead_authority as LA  # noqa: E402
 from spec_check import LABEL_MAX, items_of  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -636,8 +637,10 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
                 if to:
                     rec["to"] = to
                 plan["records"].append({"key": rec_id, "status": "ok", "row": rec, "from": {"file": rel, "where": where}})
-    # 案を作った時の、書き先の原本の指紋（適用の時に今の原本と比べる。tools/import_base.py）
-    plan["base"] = IB.snapshot(root, [*FILES.values(), CAND_FILE])
+    # 適用の時に確かめるもの（tools/import_base.py）: 書き先の項目の指紋と、置いたものの指紋
+    plan["base"] = IB.item_base(root, FILES.values())
+    for f in plan["files"]:
+        f["sha"] = IB.digest(root / f["file"])
     return plan
 
 
@@ -872,15 +875,18 @@ def _drop(refs, dropped: set[str]):
 
 
 def check_base(root: pathlib.Path, plan: dict, accept: bool) -> list[str]:
-    """書く前に全部を確かめる（途中まで書かない）。案の後に原本が変わっていれば止める（accept は人の指定。返すのは記録に残す文）。
-    置き換える回答そのものが変わった・足す行の番号がもう使われているときは、指定があっても止める。"""
+    """書く前に全部を確かめる（途中まで書かない）。回答を入れる問合せが案の後に変わっていれば止める（accept は人の指定。
+    返すのは記録に残す文）。置いたものが差し替わった・置き換える回答そのものが変わった・足す行の番号がもう使われているときは、
+    指定があっても止める。"""
     ok = {k: [x for x in plan[k] if x["status"] == "ok"] for k in ("answers", "candidates", "decisions", "issues", "records")}
     ok["answers"] = [a for a in ok["answers"] if a.get("inq")]
-    into = {"answers": "inq", "candidates": "inq", "decisions": "dec", "issues": "risk", "records": "intake"}
-    targets = {FILES[f] for k, f in into.items() if ok[k]} | ({CAND_FILE} if ok["candidates"] else set())
-    if not targets:
+    if not any(ok.values()):
         return []
-    changed = bool(IB.differences(root, plan.get("base"), targets))
+    for f in plan["files"]:
+        if f.get("sha") != IB.digest(root / f["file"]):
+            raise ValueError(f"{f['file']} が案を作った後に置き直されたか、無くなった。案を作り直す（--plan を付けずに回す）")
+    targets = [(FILES["inq"], f"items/{a['inq']}") for a in ok["answers"]]
+    changed = {key for rel, key in targets if IB.differences(root, plan.get("base"), [(rel, key)])}
     rows = {str(r.get("id")): r for r in items_of(load(root, FILES["inq"]))} if ok["answers"] else {}
     for a in ok["answers"]:
         cur = (rows.get(a["inq"]) or {}).get("answer")
@@ -888,13 +894,13 @@ def check_base(root: pathlib.Path, plan: dict, accept: bool) -> list[str]:
         old = a.get("old") or {}
         if old.get("inq") == a["inq"]:
             IB.same(now, old.get("answer"), f"{FILES['inq']} の {a['inq']} の回答")
-        elif now and changed:   # 人が当て直した回答は、案の時の値を持たない。原本が変わった後は、今の回答を置き換えない
-            raise ValueError(f"{FILES['inq']} の {a['inq']} には回答がある。案を作った後に原本が変わったので置き換えない（案を作り直す）")
-    for key in ("decisions", "issues", "records"):
-        used = {str(r.get("id")) for r in items_of(load(root, FILES[into[key]]))} if ok[key] else set()
+        elif now and f"items/{a['inq']}" in changed:   # 人が当て直した回答は、案の時の値を持たない
+            raise ValueError(f"{FILES['inq']} の {a['inq']} には回答がある。案を作った後に変わったので置き換えない（案を作り直す）")
+    for key, f in (("decisions", "dec"), ("issues", "risk"), ("records", "intake")):
+        used = {str(r.get("id")) for r in items_of(load(root, FILES[f]))} if ok[key] else set()
         for x in ok[key]:
             if str(x["row"].get("id")) in used:
-                raise ValueError(f"{FILES[into[key]]} の番号 {x['row'].get('id')} はもう使われている（案を作り直す）")
+                raise ValueError(f"{FILES[f]} の番号 {x['row'].get('id')} はもう使われている（案を作り直す）")
     return IB.require(root, plan.get("base"), targets, accept, "案を作った後")
 
 
@@ -1025,6 +1031,8 @@ def main(argv=None) -> int:
     ap.add_argument("--today", help="取り込んだ日（テスト用。既定は今日）")
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root).resolve()
+    if a.accept_changed_base and LA.refuse(root, IB.ACCEPT):
+        return 1
     if a.init:
         for k in KINDS:
             (root / INCOMING / k).mkdir(parents=True, exist_ok=True)
@@ -1063,7 +1071,8 @@ def main(argv=None) -> int:
         wrote = apply_plan(root, plan, stamp, a.accept_changed_base)
     except IB.BaseChanged as e:
         print(f"intake: {e}")
-        print("intake: " + IB.how_to_fix("置いたものをそのままにして、案を作り直す"))
+        print("intake: 何も書かなかった。置いたものをそのままにして、--plan を付けずに回して案を作り直し、内容を見てから --apply する")
+        print("intake: " + IB.ONLY_HUMAN)
         return 1
     except ValueError as e:
         print(f"intake: 書けない: {e}")

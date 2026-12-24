@@ -6,7 +6,7 @@
 当日に Excel に書いた実績と結果は、pull で原本の actual_start・actual_end・result に書き戻す（作り直すと Excel は原本から作り直される）。
 
   uv run python tools/runbook_sheet.py init [--dry-run]   # 移行計画の切り替え（cutover）と切り戻し（fallback）から原本を起こす
-  uv run python tools/runbook_sheet.py pull --from 当日の.xlsx [--dry-run]   # Excel の「手順」の実績と結果を原本に書き戻す
+  uv run python tools/runbook_sheet.py pull --from 当日の.xlsx [--dry-run]   # Excel の「手順」の実績と結果を原本に書き戻す（古い Excel で値を戻さないかを確かめる）
 """
 import argparse
 import datetime as dt
@@ -18,6 +18,8 @@ import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import doc_style as ST  # noqa: E402
 import wbs_sheet as W  # noqa: E402
+import import_base as IB  # noqa: E402
+import lead_authority as LA  # noqa: E402
 
 FILE = "docs/01-requirements/04-plan/migration-runbook.yaml"
 PLAN = "docs/01-requirements/04-plan/migration-plan.yaml"
@@ -449,8 +451,10 @@ def read_actuals(path: pathlib.Path) -> tuple[dict[str, dict], list[str]]:
     return out, bad
 
 
-def pull(root: pathlib.Path, src: pathlib.Path, dry: bool) -> int:
-    """Excel に書いた実績と結果を原本に書き戻す。空の欄は原本を消さない。他の項目と書き方は変えない。"""
+def pull(root: pathlib.Path, src: pathlib.Path, dry: bool, accept: bool = False) -> int:
+    """Excel に書いた実績と結果を原本に書き戻す。空の欄は原本を消さない。他の項目と書き方は変えない。
+    原本の空の欄を埋めるのはそのまま書く。値のある欄を書き換えるのは、Excel を作った後にその手順が変わっていないときだけ
+    （tools/import_base.py。古い Excel で後の実績を戻さないため。accept は人の指定）。"""
     from intake import set_fields
     path = root / FILE
     if not path.exists() or not src.exists():
@@ -461,7 +465,7 @@ def pull(root: pathlib.Path, src: pathlib.Path, dry: bool) -> int:
     try:
         got, bad = read_actuals(src)
         rows = {_s(r.get("id")): (key, r) for key in ("steps", "rollback") for r in doc.get(key) or [] if isinstance(r, dict)}
-        new, changed = text, 0
+        new, changed, over = text, 0, []
         for rid, fields in got.items():
             if rid not in rows:
                 bad.append(f"{rid} は原本に無い（手順は原本に足してから書き戻す）")
@@ -470,32 +474,49 @@ def pull(root: pathlib.Path, src: pathlib.Path, dry: bool) -> int:
             diff = {k: v for k, v in fields.items() if _s(row.get(k)) != v}
             if not diff:
                 continue
+            if any(_s(row.get(k)) != "" for k in diff):
+                over.append((FILE, f"{key}/{rid}"))
             new = set_fields(new, key, rid, diff)
             changed += 1
             print(f"{rid}: " + "・".join(f"{k}={v}" for k, v in diff.items()))
         yaml.safe_load(new)
+        notes = IB.require(root, IB.read_stamp(src), over, accept, src.name) if over else []
+    except IB.BaseChanged as e:
+        print(f"pull: 書かなかった（{e}）")
+        print("pull: 値のある欄を書き換える。render.py で作り直した Excel に実績を写してから取り込む")
+        print("pull: " + IB.ONLY_HUMAN)
+        return 1
     except (ValueError, KeyError, yaml.YAMLError) as e:
         print(f"pull: 書かなかった（{e}）", file=sys.stderr)
         return 1
     for w in bad:
         print(f"取り込まなかった: {w}")
+    for n in notes:
+        print(n)
     if changed and not dry:
-        path.write_text(new, encoding="utf-8")
+        try:
+            IB.swap(path, text, new)
+        except ValueError as e:
+            print(f"pull: {e}", file=sys.stderr)
+            return 1
     print(f"pull: {changed} 手順の実績と結果" + ("（--dry-run。書いていない）" if dry else f"を {FILE} に書いた"))
     return 1 if bad else 0
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     ap.add_argument("cmd", choices=["init", "pull"])
     ap.add_argument("--from", dest="src", help="pull で読む Excel")
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument(IB.ACCEPT, action="store_true", help="Excel を作った後に変わった手順の値も上書きする（人だけ）")
     a = ap.parse_args()
     if a.cmd == "pull":
         if not a.src:
             ap.error("pull には --from で Excel を渡す")
-        return pull(pathlib.Path(a.root), pathlib.Path(a.src), a.dry_run)
+        if a.accept_changed_base and LA.refuse(pathlib.Path(a.root), IB.ACCEPT):
+            return 1
+        return pull(pathlib.Path(a.root), pathlib.Path(a.src), a.dry_run, a.accept_changed_base)
     return init(pathlib.Path(a.root), a.dry_run)
 
 

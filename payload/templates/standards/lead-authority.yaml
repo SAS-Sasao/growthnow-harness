@@ -137,12 +137,13 @@ ops:
     why: 人が決める項目
     guard:
       note: 受け箱で人の答えを待つ。変更は PR の人のレビューで確かめる
+      # 文字の照合は引用符や変数で抜けられる。壁は道具の側（tools/lead_authority.py の refuse。任せている間は指定を受ける道具が断る）
       bash:        # フェーズの承認、テーラリングの値の確定（人が決めた値の作り直しを含む）、単金、WBS の Excel の衝突の選択と行の削除、確かめの値の無い基準の受け入れ、取り込みの上書きはコマンドでも打たない
         - 'phase_close\.py\b[^;&|]*\sapprove\b'
         - 'tailor\.py\b[^;&|]*\s(set|--force)\b'
         - 'estimate\.py\b[^;&|]*\srates\s+set\b'
         - 'wbs_sync\.py\b[^;&|]*\s--(apply-deletes|choose|prefer|accept-unverified-base)\b'
-        - '(doc_import|intake)\.py\b[^;&|]*\s--accept-changed-base\b'
+        - '(doc_import|intake|runbook_sheet)\.py\b[^;&|]*\s--accept-changed-base\b'
   W11:
     level: wait
     fixed: true

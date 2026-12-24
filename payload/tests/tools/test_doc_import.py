@@ -418,23 +418,91 @@ def test_作った元の記録の無い文書は黙って通さず止める(buil
     before = [(root / r).read_bytes() for r in (FR_REL, INQ_REL)]
     assert di.main(["--root", str(root), "--apply", "--no-render"]) == 1
     out = capsys.readouterr().out
-    assert "記録が無い" in out and ACCEPT in out
+    assert "記録が無い" in out and "この版より前" in out and ACCEPT in out
     assert [(root / r).read_bytes() for r in (FR_REL, INQ_REL)] == before
     assert di.main(["--root", str(root), "--apply", "--no-render", ACCEPT]) == 0
 
 
-def test_案を作った後に書き先の原本が変われば_指定が無ければ書かない(built, tmp_path, capsys):
+def test_案を作った後に書く項目が変われば_指定が無ければ書かない(built, tmp_path, capsys):
     root = fresh_copy(built, tmp_path)
     _edit_doc(root, "xlsx")
     assert di.main(["--root", str(root)]) == 0
     plan = str(root / di.PLAN_DIR / "plan.json")
-    _swap(root, INQ_REL, "問合せ一覧\n", "問合せ一覧\n# 後から足したコメント\n")
+    _swap(root, INQ_REL, "status: 下書き, blocks: [FN-002]", "status: 送付済, blocks: [FN-002]")   # 直す INQ-002 の別の欄
     before = (root / INQ_REL).read_bytes()
     assert di.main(["--root", str(root), "--apply", "--plan", plan, "--no-render"]) == 1
-    assert "案を作った後" in capsys.readouterr().out and (root / INQ_REL).read_bytes() == before
+    assert "INQ-002" in capsys.readouterr().out and (root / INQ_REL).read_bytes() == before
     assert di.main(["--root", str(root), "--apply", "--plan", plan, "--no-render", "--keep", ACCEPT]) == 0
     assert "返品と交換は受けますか？" in (root / INQ_REL).read_text(encoding="utf-8")
     assert ACCEPT in (root / di.PLAN_DIR / "plan.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("ext", ["pptx", "xlsx", "html"])
+def test_コメントや別の項目の直しだけでは止まらない(built, tmp_path, ext):
+    """止めるのは、書く項目が変わったときだけ。原本のファイルのどこかが変わっただけでは止めない。"""
+    root = fresh_copy(built, tmp_path)
+    people_rel = "docs/01-requirements/02-business/stakeholders.yaml"   # 作る文書の全部が作った元に持つ
+    (root / people_rel).parent.mkdir(parents=True, exist_ok=True)
+    (root / people_rel).write_text("meta: {title: 関係者}\nitems:\n- {id: SH-01, role: 責任者}\n", encoding="utf-8")
+    render.render(root, root / "deliverables", office_fit="off")
+    _edit_doc(root, ext)
+    for rel in (INQ_REL, FR_REL, people_rel):
+        p = root / rel
+        p.write_text(p.read_text(encoding="utf-8") + "# 後から足したコメント\n", encoding="utf-8")
+    assert di.main(["--root", str(root), "--apply", "--no-render"]) == 0
+
+
+def test_止まった後に文書を置き直して_前の案で適用しても_古い値に戻らない(built, tmp_path, capsys):
+    """レビューで見つかった穴: 案の後に作り直した文書を置くと、前の案の「戻す差」が指定なしで書けた。"""
+    import openpyxl
+    root = fresh_copy(built, tmp_path)
+    out, inc = root / "deliverables", root / di.INCOMING
+    inc.mkdir(parents=True, exist_ok=True)
+    handed = tmp_path / "handed.xlsx"
+    shutil.copy(one(out, "DOC-P11", "xlsx"), handed)                       # 人に渡した
+    _swap(root, INQ_REL, "締めは月末ですか？", "締めは 25 日ですか？")     # 別の人が原本を直して作り直した
+    render.render(root, out, office_fit="off")
+    name = one(out, "DOC-P11", "xlsx").name
+
+    def edit(src):
+        wb = openpyxl.load_workbook(src)
+        next(c for ws in wb.worksheets for row in ws.iter_rows() for c in row if c.value == "返品は受けますか？").value = "返品と交換は受けますか？"
+        wb.save(inc / name)
+
+    edit(handed)
+    assert di.main(["--root", str(root), "--keep"]) == 0
+    saved = tmp_path / "plan-old.json"
+    shutil.copy(root / di.PLAN_DIR / "plan.json", saved)
+    assert di.main(["--root", str(root), "--apply", "--no-render", "--keep"]) == 1
+    edit(one(out, "DOC-P11", "xlsx"))                                      # 案内どおり作り直した文書に直しを移して置き直す
+    capsys.readouterr()
+    for extra in ([], [ACCEPT]):
+        assert di.main(["--root", str(root), "--apply", "--plan", str(saved), "--no-render", "--keep", *extra]) == 1
+        assert "置き直され" in capsys.readouterr().out
+    text = (root / INQ_REL).read_text(encoding="utf-8")
+    assert "締めは 25 日ですか？" in text and "返品と交換" not in text
+    assert di.main(["--root", str(root), "--apply", "--no-render", "--keep"]) == 0   # 案を作り直せば指定なしで書ける
+    text = (root / INQ_REL).read_text(encoding="utf-8")
+    assert "締めは 25 日ですか？" in text and "返品と交換は受けますか？" in text
+
+
+def test_古い文書は戻すおそれの差を示し_その差を外せば残りは指定なしで書ける(built, tmp_path, capsys):
+    root = fresh_copy(built, tmp_path)
+    _edit_doc(root, "xlsx")
+    _swap(root, INQ_REL, "締めは月末ですか？", "締めは 25 日ですか？")
+    assert di.main(["--root", str(root), "--apply", "--no-render"]) == 1
+    out = capsys.readouterr().out
+    assert "古い値に戻すおそれ" in out and "締めは月末ですか？" in out and "置き直すか、案を作り直す" not in out
+    assert "戻すおそれ" in (root / di.PLAN_DIR / "plan.md").read_text(encoding="utf-8")
+    path = root / di.PLAN_DIR / "plan.json"
+    plan = json.loads(path.read_text(encoding="utf-8"))
+    for ch in plan["files"][0]["changes"]:
+        if ch["candidates"] and ch["candidates"][0].get("since"):
+            ch["status"] = "skip"
+    path.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    assert di.main(["--root", str(root), "--apply", "--plan", str(path), "--no-render"]) == 0
+    text = (root / INQ_REL).read_text(encoding="utf-8")
+    assert "締めは 25 日ですか？" in text and "返品と交換は受けますか？" in text
 
 
 def test_作る文書はどれも作った元の記録を持ち_人が保存し直しても残る(built, tmp_path):
@@ -443,8 +511,8 @@ def test_作る文書はどれも作った元の記録を持ち_人が保存し�
     out = built / "deliverables"
     for p in (one(out, "DOC-P11", "xlsx"), one(out, "DOC-P11", "html"), one(out, "DOC-R02", "html"), one(out, "DOC-R02", "pptx")):
         got = IB.read_stamp(p)
-        assert got and INQ_REL in got or FR_REL in got, p.name
-        assert IB.differences(built, got) == [], p.name
+        assert got and (INQ_REL in got or FR_REL in got), p.name
+        assert IB.item_base(built, got) == got, p.name
     saved = tmp_path / "saved.xlsx"
     openpyxl.load_workbook(one(out, "DOC-P11", "xlsx")).save(saved)
     assert IB.read_stamp(saved) == IB.read_stamp(one(out, "DOC-P11", "xlsx"))
@@ -486,10 +554,10 @@ def test_比べてから書くまでの間に保存が入れば_消さずに止�
     _edit_doc(root, "xlsx")
     require, calls = IB.require, []
 
-    def late(*a):   # 2 回の確かめ（案の後・文書を作った後）が通った直後に、ほかの人が保存する
+    def late(*a):   # 基準の確かめが通った直後に、ほかの人が保存する
         got = require(*a)
         calls.append(1)
-        if len(calls) == 2:
+        if len(calls) == 1:
             _swap(root, INQ_REL, "締めは月末ですか？", "締めは 25 日ですか？")
         return got
 

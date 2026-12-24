@@ -2783,8 +2783,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                       "catalog": catalog}   # この文書について・位置づけは、サブシステムごとに分けた版を含む目録で作る
                 old_p = out / name
                 variant = SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])   # サブシステムごとに分けた版・節を絞る版
-                if old_p.exists() and not lib.stale_reasons(root, old_p, mp, revisions=render_forms.REVISIONS, strict=True, variant=variant,
-                                                            catalog=catalog):
+                if old_p.exists() and IB.read_stamp(old_p) and not lib.stale_reasons(
+                        root, old_p, mp, revisions=render_forms.REVISIONS, strict=True, variant=variant, catalog=catalog):
                     files.append(name)   # 原本・生成器が作った時のまま。作り直さない（バイナリの差分を出さない）
                     slide_res[d["id"]] = {"kept": True}
                     lib.FRONT.pop(d["id"], None)
@@ -2897,7 +2897,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         for d, fs in written:
             if d.get("builtin"):
                 continue
-            base = IB.snapshot(root, [*rels_of.get(d["id"], []), *names])
+            base = IB.item_base(root, [*rels_of.get(d["id"], []), *names])
             for f in fs:
                 if (out / f).suffix in (".xlsx", ".html", ".docx") and (out / f).exists():   # pptx はスライドの生成器が書く
                     IB.write_stamp(out / f, base)

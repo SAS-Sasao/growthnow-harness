@@ -1,20 +1,22 @@
 """取り込みの前の基準の確かめ（backlog 185）。原本に書き戻す道具が共通で使う。
 
-取り込みの基準は 2 つある。(1) 人に渡した文書を作った時の原本、(2) 案を作った時の原本。どちらかが今の原本と違えば、
-新しい値を古い値に戻しうるので、何も書かない。基準が無い・読めないときも同じにする。
-上書きは、人が確かめて ACCEPT を付けたときだけで、通した理由を記録に残す（人がいない間は、権限の表の W10 が止める）。
+人に渡した文書を作った時の原本と、今の原本が、**書こうとしている項目で**違えば、新しい値を古い値に戻しうるので何も書かない。
+基準が無い・読めないときも同じにする。上書きは、人が確かめて ACCEPT を付けたときだけで、通した理由を記録に残す。
+案件リードに任せている間は、道具の側で ACCEPT を断る（lead_authority.refuse。文字の照合に頼らない）。
+
+- 項目: 原本の YAML の中で、id を持つ行（items/FN-001）や、設定の 1 つのキー（system/name）。指紋は読んだ後の値から作るので、
+  コメント・並び・書き方だけの直しや、別の項目の直しでは変わらない
+- 文書の刻印: 作った時の {原本のパス: {項目: 指紋}} を生成物の中に書く。xlsx・docx は文書のプロパティ（説明。今ある注記の後ろに足す）、
+  html は meta、pptx はスライドの生成器の記録（render_slides の作った元）の中
+- 案の指紋: 案を作った後に置いたもの（文書・議事録）が差し替わっていれば、指定があっても書かない（digest）
+- 使い方: 生成する時に write_stamp(文書, item_base(root, 作った元))。適用の時に、
+  require(root, read_stamp(文書), [(原本, item_key(今の中身, path)), …], accept, 文書の名前)
 
 使っている方法は楽観的な排他（Fowler「Optimistic Offline Lock」）で、返し方は HTTP の条件つきの更新に合わせる。
 - 比べるのは中身の指紋（RFC 9110 13.1.1 If-Match の強い比較に当たる）。時刻は使わない
-- 違えば何も書かない（同 13.1.1。HTTP の 412 に当たる）。基準の無い書き込みは受けない（RFC 6585 3 の 428 に当たる）。どちらもやり直し方を返す
+- 違えば何も書かない（同 13.1.1。HTTP の 412 に当たる）。基準の無い書き込みは受けない（RFC 6585 3 の 428 に当たる）
 - 比較と書き込みを離さない（swap）
 守るのは、うっかりの上書きである。plan.json や文書の中の記録を書き換える相手は対象にしない。
-
-- 指紋: {原本のパス（root から）: sha256 の先頭 16 字}。無いファイルは None
-- 文書の刻印: 作った時の指紋を、生成物の中に書く。xlsx・docx は文書のプロパティ（説明。今ある注記の後ろに足す）、html は meta、
-  pptx はスライドの生成器が書く記録（render_slides の作った元）を読む
-- 使い方: 案を作る時に snapshot(root, 書き先) を案に入れる → 適用の時に require(root, 案の指紋, 書き先, accept, 何の) を呼ぶ。
-  人が直して返した文書は、require(root, read_stamp(文書), 書き先, accept, 文書の名前) を呼ぶ
 """
 from __future__ import annotations
 
@@ -27,37 +29,108 @@ import re
 import shutil
 import zipfile
 
+import yaml
+
 ACCEPT = "--accept-changed-base"
 KEY = "growthnow-base"
+SLIDES = "growthnow-slides"   # render_slides.STAMP_KEY と同じ（pptx はその記録の中に base を持つ）
 CORE = "docProps/core.xml"
 DC = "http://purl.org/dc/elements/1.1/"
 META_RE = re.compile(rf'<meta name="{KEY}" content="([^"]*)">')
 MARK = f"\n{KEY}:"   # 説明の欄で、注記と刻印を分ける目印
+DEPTH = 3     # 項目のキーは 3 段まで。深い YAML（API 定義）で末端を全部持つと、刻印が 1 MB になる
+_CACHE: dict = {}
 
 
 class BaseChanged(ValueError):
-    """基準が違う・分からない。文は、そのまま人に見せる。"""
+    """基準が違う・分からない。missing は記録そのものが無い（この版より前の文書か、壊れている）。"""
+
+    def __init__(self, what: str, found: list[str], missing: bool):
+        super().__init__(f"{what}: " + "・".join(found))
+        self.what, self.found, self.missing = what, found, missing
 
 
 def digest(path: pathlib.Path) -> str | None:
+    """置いたファイルそのものの指紋。案を作った時と同じかを見る。"""
     path = pathlib.Path(path)
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.is_file() else None
 
 
-def snapshot(root: pathlib.Path, rels) -> dict:
-    return {r: digest(pathlib.Path(root) / r) for r in sorted(set(rels))}
+def _plain(x):
+    """指紋を取る形。キーを文字にそろえる（YAML の `on:`・番号のキーは真偽値・数になり、文字のキーと並べ替えられない）。"""
+    if isinstance(x, dict):
+        return {repr(k): _plain(v) for k, v in x.items()}
+    return [_plain(v) for v in x] if isinstance(x, list) else x
+
+
+def _h(value) -> str:
+    return hashlib.sha256(json.dumps(_plain(value), ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:10]
+
+
+def _seg(element: dict, index: int) -> str:
+    return str(element["id"]) if isinstance(element.get("id"), str) else str(index)
+
+
+def _units(x, at=()):
+    """(項目のキー, 値)。行の並び（dict の list）は 1 行が 1 項目、ほかは DEPTH 段目か末端の値（値の list は丸ごと）。meta は数えない。"""
+    if isinstance(x, dict) and x and len(at) < DEPTH:
+        for k, v in x.items():
+            if at or k != "meta":
+                yield from _units(v, at + (str(k),))
+    elif isinstance(x, list) and x and all(isinstance(v, dict) for v in x):
+        for i, v in enumerate(x):
+            yield "/".join(at + (_seg(v, i),)), v
+    else:
+        yield "/".join(at), x
+
+
+def item_key(data, path) -> str:
+    """原本の中の場所（get_at の path）が属する項目のキー。"""
+    at, cur = [], data
+    for p in path:
+        if isinstance(cur, list):
+            if cur and all(isinstance(v, dict) for v in cur):
+                return "/".join(at + [_seg(cur[p], p)])
+            break
+        if len(at) >= DEPTH or not isinstance(cur, dict):
+            break
+        at.append(str(p))
+        cur = cur[p]
+    return "/".join(at)
+
+
+def _items(path: pathlib.Path) -> dict:
+    """1 つの原本の {項目: 指紋}。YAML でなければ全体を 1 項目にする。"""
+    if not path.is_file():
+        return {}
+    st = path.stat()
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    if key not in _CACHE:
+        got = None
+        if path.suffix in (".yaml", ".yml"):
+            try:
+                got = {k: _h(v) for k, v in _units(yaml.safe_load(path.read_text(encoding="utf-8")) or {})}
+            except (yaml.YAMLError, UnicodeDecodeError):
+                got = None
+        _CACHE[key] = got if got is not None else {"": digest(path)}
+    return _CACHE[key]
+
+
+def item_base(root: pathlib.Path, rels) -> dict:
+    return {r: _items(pathlib.Path(root) / r) for r in sorted(set(rels))}
 
 
 def differences(root: pathlib.Path, base, targets=()) -> list[str]:
-    """基準と今の原本の違い。空なら書いてよい。targets（書き先）で基準に無いものは、変わったかを確かめられないので違いに数える。"""
+    """targets は [(原本のパス, 項目のキー)]。基準の時と今で違う項目を返す。空なら書いてよい。"""
     if not isinstance(base, dict) or not base:
         return ["作った時の原本の記録が無い・読めない"]
     out = []
-    for rel, h in sorted(base.items()):
-        now = digest(pathlib.Path(root) / rel)
-        if now != h:
-            out.append(f"原本が無くなった: {rel}" if now is None else f"原本が変わった: {rel}")
-    out += [f"書き先の、作った時の記録が無い: {t}" for t in sorted(set(targets)) if t not in base]
+    for rel, key in sorted(set(targets)):
+        then = base.get(rel)
+        if not isinstance(then, dict):
+            out.append(f"{rel} は作った時の記録に無い")
+        elif then.get(key) != _items(pathlib.Path(root) / rel).get(key):
+            out.append(f"{rel} の {key} が作った後に変わった")
     return out
 
 
@@ -67,7 +140,7 @@ def require(root: pathlib.Path, base, targets, accept: bool, what: str) -> list[
     if not found:
         return []
     if not accept:
-        raise BaseChanged(f"{what}: " + "・".join(found))
+        raise BaseChanged(what, found, not isinstance(base, dict) or not base)
     return [f"{ACCEPT} の指定で通した（{what}）: {x}" for x in found]
 
 
@@ -90,21 +163,19 @@ def swap(path: pathlib.Path, read: str, new: str) -> None:
     os.replace(tmp, path)
 
 
-def how_to_fix(redo: str) -> str:
-    """止めた時に人に出す直し方。redo は道具ごとのやり直しの手順。"""
-    return f"何も書かなかった。{redo}。原本の新しい値を上書きしてよいと人が確かめたときだけ、{ACCEPT} を付ける"
+ONLY_HUMAN = f"原本の新しい値を上書きしてよいと人が確かめたときだけ、人が {ACCEPT} を付ける"
 
 
 # ---------------------------------------------------------------- 文書の刻印
 def write_stamp(path: pathlib.Path, base: dict) -> None:
-    """xlsx・docx・html に、作った時の原本の指紋を書く。同じ中身なら同じバイト列のまま。"""
+    """生成物に、作った時の項目の指紋を書く。同じ中身なら同じバイト列のまま。"""
     path = pathlib.Path(path)
     value = json.dumps(base, ensure_ascii=False, sort_keys=True)
     if path.suffix == ".html":
         meta = f'<meta name="{KEY}" content="{H.escape(value, quote=True)}">'
         text = META_RE.sub("", path.read_text(encoding="utf-8"))
         path.write_text(text.replace("</head>", meta + "</head>", 1), encoding="utf-8")
-    elif path.suffix in (".xlsx", ".docx"):
+    elif path.suffix in (".xlsx", ".docx", ".pptx"):
         from lxml import etree
         with zipfile.ZipFile(path) as z:
             parts = [(i, z.read(i)) for i in z.infolist()]
@@ -114,7 +185,15 @@ def write_stamp(path: pathlib.Path, base: dict) -> None:
                 el = core.find(f"{{{DC}}}description")
                 if el is None:
                     el = etree.SubElement(core, f"{{{DC}}}description", nsmap={"dc": DC})
-                el.text = (el.text or "").split(MARK)[0] + MARK + value
+                if path.suffix == ".pptx":   # スライドの生成器の記録（JSON）の中に足す。記録の無い pptx には書かない
+                    try:
+                        info = json.loads(el.text or "")
+                        info[SLIDES]["base"] = base
+                    except (ValueError, KeyError, TypeError):
+                        return
+                    el.text = json.dumps(info, ensure_ascii=False, sort_keys=True)
+                else:
+                    el.text = (el.text or "").split(MARK)[0] + MARK + value
                 parts[n] = (info, etree.tostring(core, xml_declaration=True, encoding="UTF-8", standalone=True))
         with zipfile.ZipFile(path, "w") as z:
             for info, data in parts:
@@ -122,7 +201,7 @@ def write_stamp(path: pathlib.Path, base: dict) -> None:
 
 
 def read_stamp(path: pathlib.Path) -> dict | None:
-    """文書の刻印の指紋。無い・読めないときは None（呼ぶ側は require で止まる）。"""
+    """文書の刻印。無い・読めないときは None（呼ぶ側は require で止まる）。"""
     path = pathlib.Path(path)
     try:
         if path.suffix == ".html":
@@ -130,7 +209,7 @@ def read_stamp(path: pathlib.Path) -> dict | None:
             got = json.loads(H.unescape(m.group(1))) if m else None
         elif path.suffix == ".pptx":
             import render_slides
-            got = (render_slides.read_stamp(path) or {}).get("sources")
+            got = (render_slides.read_stamp(path) or {}).get("base")
         else:
             from lxml import etree
             with zipfile.ZipFile(path) as z:

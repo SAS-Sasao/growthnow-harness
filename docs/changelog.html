@@ -183,11 +183,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-30-の詳細">0.7.30 の詳細</a></li>
 <li><a href="#s-0-7-29-の詳細">0.7.29 の詳細</a></li>
 <li><a href="#s-0-7-28-の詳細">0.7.28 の詳細</a></li>
 <li><a href="#s-0-7-27-の詳細">0.7.27 の詳細</a></li>
@@ -280,6 +281,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.30</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">#69</td>
+<td data-label="変更の概要"><div class="cw xl">方法の台帳を足した。分野の実務の方法 109 件と出典（規格・公的な手引き・実務の記事）を 1 つの台帳に持ち、方法が当たっているかを検査とテストの有無から道具が計算する（当て率 11 / 106）。新しく足す担当・点検表・観点・検査は方法の ID か「方法なし」の区分を持たないと CI で落ちる。ID の形の定義に方法の ID を足し、ほかの形が方法の ID の一部を読まないようにした</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.29</td>
 <td data-label="日付">2026-12-24</td>
@@ -631,6 +638,13 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-30-の詳細">0.7.30 の詳細</h2>
+<h3 id="s-方法の台帳-PR-69">方法の台帳（PR #69）</h3>
+<ul>
+<li>方法の台帳を足した（backlog 250 と 251 の一部）。分野の実務の方法 109 件（PJ 管理・要件・設計・実装・テスト・レビュー・セキュリティ・移行・運用・文書・UI・改善・CI）と出典（規格・公的な手引き 66 件、実務の記事 165 件）・出典の無い慣習 24 件を <code>payload/templates/standards/methods.yaml</code> に持つ。出典は種別（規格・公的な手引き・実務の記事・慣習）で分け、実務の記事は 1 社・1 人の実例として現場の数・失敗を引く（既定にしない）。慣習は、別々の書き手の記事 2 本以上が同じことを言うものを「実務で広く見られる」と道具が数える（9 件）。方法の状態は宣言せず、<code class="nw">payload/tools/methods.py</code> が、求めることの項目ごとに確かめる検査とその番号を崩した見本で確かめるテストがあるかから計算する（今の当て率は 11 / 106。0.7.29 の変更管理台帳とレビューの指標を、変更管理・指摘密度・レビューの指標の 3 件にテストで当てた。CH1〜CH8 のような道具の中だけの検査の番号が ME4 に出ない漏れは backlog 339）。<code class="nw">methods.py status --gaps</code> で、分ければ結べる項目・見本を足せば結べる項目・backlog の番号ごとの当て率の上がり（上限）を数で出す。慣習のうち別々の書き手 2 人以上の記事が数を持つ 4 件に、会社ごとに 1 回聞くときの案（値の幅。既定にしない）を持たせ、1 本の記事から案を作ると ME8 がエラーにする。方法の <code class="nw">plan</code> は「済」「未（番号）」「足さない（理由）」で始め、ME10 が計算した状態・backlog の番号と照らす（合わなければエラー）。検査 ME1〜ME10（ME8 は「欄が無ければ数えない」と「転載・事例の値を既定にしない」の側だけ）と、番号ごとの崩した見本の単体テストを足した。台帳を入れた時点の担当 35・点検表 13・観点 20・検査の番号 135（台帳の PR の間に main へ入った MG1 の 4 行と U6・Q5.語を含む）は <code class="nw">methods-baseline.yaml</code> に凍結し、新しく足すものだけに ME4 を掛ける。担当の定義 35 本の終わりに、台帳から作る「方法」の節を足した（本文は変えていない）。Pages に「方法の台帳」と「出典の一覧」の頁を足した（どちらも台帳から作る）。汎用版の CI で <code class="nw">tools/methods.py --check</code> を回す。案件の spec_check からは回さない</li>
+<li>ID の形の定義 <code class="nw">payload/tools/id_shapes.py</code> に方法の ID（<code class="nw">MT-PM-01</code> の形。<code class="nw">METHOD_RE</code>・<code class="nw">METHOD_FORMAT</code>）と出典・慣習・個人の書き手の形を足した。ほかの形（参照・図・本文・人などの 23 の形）は、方法の ID の中や頭を読まないようにした（<code class="nw">NOT_IN_METHOD</code>）。直す前は 10 の形が方法の ID の一部（<code class="nw">RQ-04</code> など）を拾っていた。方法の ID を含まない文書では、23 の形の読みは直す前と同じ（移行の <code class="nw">MT-数字</code> も今までどおり読む）。テストは <code>payload/tests/tools/test_id_shapes_methods.py</code>。<code class="nw">tools/methods.py</code> は自分で書いていた形をやめ、ここから読む。</li>
+</ul>
+<p><strong>同期した案件への影響</strong>: 担当の定義（<code class="nw">.claude/agents/*.md</code>）の終わりに、台帳から作る「方法」の節が付く（本文は変わらない）。台帳と <code class="nw">tools/methods.py</code> は汎用版の CI で回し、案件の spec_check からは回さないので、案件に新しい警告は出ない。ID の形は、方法の ID（<code class="nw">MT-PM-01</code> の形）を含まない文書では読みが前と同じ（移行の <code class="nw">MT-数字</code> も今までどおり読む）。</p>
 <h2 id="s-0-7-29-の詳細">0.7.29 の詳細</h2>
 <h3 id="s-レビュー指摘表の作り直しと変更管理台帳-PR-71">レビュー指摘表の作り直しと変更管理台帳（PR #71）</h3>
 <ul>

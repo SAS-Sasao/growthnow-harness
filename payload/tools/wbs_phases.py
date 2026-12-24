@@ -341,6 +341,9 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                 else:
                     st, en = a, b
                 row["start"], row["end"] = _iso(st, top.row.get("start")), _iso(en, top.row.get("end"))
+                if t not in span:
+                    notes.append(f"「{t}」は大日程の下の行が無い。期間（{row['start']}〜{row['end']}）は"
+                                 f"{'前後のフェーズの間の空き' if t in gap else '束ねた行の期間の等分'}なので、作業の行を足して決め直す")
                 if "status" in top.row:
                     row["status"] = top.row["status"]
             if i == 0:

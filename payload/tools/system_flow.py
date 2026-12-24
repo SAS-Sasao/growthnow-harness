@@ -1493,7 +1493,8 @@ def table_html(data: dict, of: str | None = None) -> str:
     if not m:
         return ""
     cols = cols_for(m)
-    head = "".join(f"<th>{DG.esc(t)}</th>" for _, t in cols)
+    kind = {"no": ' class="ft-seq"', "step": ' class="ft-step"'}
+    head = "".join(f"<th{kind.get(k, '')}>{DG.esc(t)}</th>" for k, t in cols)
     rows_ = table_rows(data, m)
     body = "".join("<tr>" + "".join(f"<td>{DG.esc(DG.reader(str(r[k])))}</td>" for k, _ in cols) + "</tr>" for r in rows_)
     note = missing_note(rows_)

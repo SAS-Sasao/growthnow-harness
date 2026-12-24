@@ -202,6 +202,7 @@ def test_案件の_CI_の手順が通る(trial, synced):
             cmd = run
             if last == "uv run pytest -q":   # 案件の pytest はファイル単位で並列に回す（中身は同じ）
                 cmd = run.replace(last, f'uv run --with pytest-xdist==3.8.0 pytest -q -n {JOBS} --dist loadfile -m "not needs_office"')
+            cmd = cmd.replace(" -rs ", " -rfEs ")   # 案件の ci.yml の -rs だけだと、落ちたテストの ID が出力に残らない
             r = sh(cmd, project, check=False, timeout=7200)
             note(f"- {name}: `{cmd.strip().splitlines()[-1][:60]}` → {r.returncode}")
             if r.returncode != 0 and "render.py --check" in run:   # 作り直した後は、前がどうでも合っていなければならない

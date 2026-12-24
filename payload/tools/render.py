@@ -138,7 +138,7 @@ FILE_LABELS["plan.yaml"] = {"development": "開発計画", "stages": "工程", "
 FILE_LABELS["phases.yaml"] = {
     "phases": "フェーズ", "conditions": "完了の条件", "phase": "フェーズ", "status": "状態", "gate": "フェーズゲート",
     "plan_start": "開始（予定）", "plan_end": "完了（予定）", "actual_start": "開始（実績）", "actual_end": "完了（実績）",
-    "approver": "承認する会議体", "approved_by": "承認した人", "approved_on": "承認日", "pr": "PR",
+    "approver": "承認する会議体", "approved_by": "承認した人", "approved_on": "承認日", "pr": "変更の確認依頼 No.",
     "open_inquiries": "未回答の問合せ", "open_issues": "残る課題", "baseline_on": "基準を取った日", "baseline_commit": "基準のコミット",
     "report": "報告", "approve_reason": "条件を満たさずに承認した理由", "check": "確かめる対象", "text": "条件",
     "result": "結果", "evidence": "根拠",
@@ -197,7 +197,7 @@ SCHEMA_LABELS = {
     "pairs_with": "対になる段", "paper": "紙の扱い", "parallel_run": "並行稼働", "partner": "相手先", "pass_rate": "合格率",
     "path": "パス", "patterns": "テストのパターン", "pending": "回答待ちの問合せ", "per_unit": "単位工数", "period": "期間",
     "person": "担当者", "phase_kinds": "フェーズの種類", "pk": "主キー", "plan": "移行計画の行", "plan_end": "完了（予定）",
-    "plan_start": "開始（予定）", "pr": "PR", "precondition": "前提条件", "privacy": "個人情報の扱い",
+    "plan_start": "開始（予定）", "pr": "変更の確認依頼 No.", "precondition": "前提条件", "privacy": "個人情報の扱い",
     "project_goals": "PJ の目標", "protection": "データの保護", "rate": "単価", "rates": "単価", "ratio": "比率",
     "reason_type": "理由の区分", "reasons": "理由", "record": "記録", "rehearsals": "移行リハーサル",
     "relations": "他の機能との関わり", "report": "報告", "reports_to": "報告先", "req": "要件", "requesting": "依頼する側",
@@ -388,6 +388,10 @@ nav.toc,.tbar,.fig-zoom,#figOverlay,#figBar{display:none !important}.layout{disp
 .table-wrap,.table-wrap.tall{overflow:visible;max-height:none;border:0}
 thead{display:table-header-group}thead th,tbody.rec>tr>td.c-id{position:static}
 tbody.rec,tr{break-inside:avoid}h2,h3{break-after:avoid}a{color:#000;text-decoration:none}
+/* 表の切れ目の前後に 3 行以上を残す（backlog 337）: 見出しの行と先頭の 3 行、末尾の 3 行をまとめる。行の単位は tr、記録の表は tbody.rec */
+thead{break-after:avoid}
+table>tbody:not(.rec)>tr:nth-child(-n+2),table>tbody.rec:nth-of-type(-n+2),table>tbody.rec:nth-of-type(-n+2)>tr{break-after:avoid}
+table>tbody:not(.rec)>tr:nth-last-child(-n+2),table>tbody.rec:nth-last-of-type(-n+2),table>tbody.rec:nth-last-of-type(-n+2)>tr:first-child{break-before:avoid}
 }
 """
 CSS += """

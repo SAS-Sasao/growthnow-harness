@@ -716,18 +716,12 @@ def find_base(fresh: pathlib.Path, f: pathlib.Path) -> pathlib.Path | None:
     return hits[0] if len(hits) == 1 else None
 
 
-def changed_items(root: pathlib.Path, stamp: dict | None) -> list[str]:
-    """文書を作った後に変わった項目（原本:項目）。"""
-    targets = [(rel, k) for rel, items in (stamp or {}).items() if isinstance(items, dict) for k in items]
-    return [f"{rel}:{key}" for rel, key in sorted(targets) if IB.differences(root, stamp, [(rel, key)])]
-
-
 def stale_notes(root: pathlib.Path, f: pathlib.Path) -> list[str]:
     """置いた文書の作った元の記録が無い・原本が変わっていれば知らせる（差に原本側の変更が混じる）。"""
     stamp = IB.read_stamp(f)
     if stamp is None:
         return ["この版より前に作った文書か、作った時の原本の記録が無い。--apply はこのままでは書かない"]
-    got = changed_items(root, stamp)
+    got = IB.changed_items(root, stamp)
     if not got:
         return []
     return [f"この文書を作った後に原本の項目が {len(got)} 件変わった（{'、'.join(got[:5])}{' ほか' if len(got) > 5 else ''}）。"

@@ -6,6 +6,7 @@
 
 - 項目: 原本の YAML の中で、id を持つ行（items/FN-001）や、設定の 1 つのキー（system/name）。指紋は読んだ後の値から作るので、
   コメント・並び・書き方だけの直しや、別の項目の直しでは変わらない
+- 刻印は客先に渡る文書に入るので、項目のキー（番号）もそのまま書かず指紋にする（内部の問合せの番号が漏れる）
 - 文書の刻印: 作った時の {原本のパス: {項目: 指紋}} を生成物の中に書く。xlsx・docx は文書のプロパティ（説明。今ある注記の後ろに足す）、
   html は meta、pptx はスライドの生成器の記録（render_slides の作った元）の中
 - 案の指紋: 案を作った後に置いたもの（文書・議事録）が差し替わっていれば、指定があっても書かない（digest）
@@ -117,7 +118,19 @@ def _items(path: pathlib.Path) -> dict:
 
 
 def item_base(root: pathlib.Path, rels) -> dict:
-    return {r: _items(pathlib.Path(root) / r) for r in sorted(set(rels))}
+    """{原本のパス: {項目のキーの指紋: 値の指紋}}。"""
+    return {r: {_h(k): v for k, v in _items(pathlib.Path(root) / r).items()} for r in sorted(set(rels))}
+
+
+def changed_items(root: pathlib.Path, base: dict) -> list[str]:
+    """基準の時にあって、今は値が違うか無い項目（原本:項目）。"""
+    out = []
+    for rel, then in sorted(base.items()):
+        if not isinstance(then, dict):
+            continue
+        now = {_h(k): (k, v) for k, v in _items(pathlib.Path(root) / rel).items()}
+        out += [f"{rel}:{now[h][0] if h in now else '（消えた項目）'}" for h, v in then.items() if now.get(h, (None, None))[1] != v]
+    return out
 
 
 def differences(root: pathlib.Path, base, targets=()) -> list[str]:
@@ -129,7 +142,7 @@ def differences(root: pathlib.Path, base, targets=()) -> list[str]:
         then = base.get(rel)
         if not isinstance(then, dict):
             out.append(f"{rel} は作った時の記録に無い")
-        elif then.get(key) != _items(pathlib.Path(root) / rel).get(key):
+        elif then.get(_h(key)) != _items(pathlib.Path(root) / rel).get(key):
             out.append(f"{rel} の {key} が作った後に変わった")
     return out
 

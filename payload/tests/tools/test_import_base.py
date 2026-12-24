@@ -20,16 +20,18 @@ def test_項目の指紋は_コメントや並びや別の項目の直しでは�
     p = tmp_path / "a.yaml"
     p.write_text("meta: {title: x}\nitems:\n- {id: A-1, name: あ}\n- {id: A-2, name: い}\n", encoding="utf-8")
     base = IB.item_base(tmp_path, ["a.yaml"])
+    assert "A-1" not in json.dumps(base)                                                 # 番号は客先に渡る文書に書かない
     p.write_text("# 注記\nmeta: {title: y}\nitems:\n- id: A-2\n  name: い2\n- {name: あ, id: A-1}\n", encoding="utf-8")
     assert IB.differences(tmp_path, base, [("a.yaml", "items/A-1")]) == []
     assert "items/A-2" in IB.differences(tmp_path, base, [("a.yaml", "items/A-2")])[0]
+    assert IB.changed_items(tmp_path, base) == ["a.yaml:items/A-2"]
     assert IB.differences(tmp_path, base, [("b.yaml", "items/A-1")])                    # 記録に無い書き先
     assert IB.differences(tmp_path, None, []) and IB.differences(tmp_path, {}, [])       # 記録が無い
     (tmp_path / "c.yaml").write_text("items:\n- {id: A-1, on: x, name: あ, 1: y}\n", encoding="utf-8")   # on は真偽値のキーになる
-    assert IB.item_base(tmp_path, ["c.yaml"])["c.yaml"]["items/A-1"]
+    assert IB.item_base(tmp_path, ["c.yaml"])["c.yaml"]
     deep = {"paths": {"/a": {"get": {"responses": {"200": {"x": 1}}, "parameters": [{"name": "q"}]}}}}
     (tmp_path / "d.yaml").write_text(json.dumps(deep), encoding="utf-8")   # 深い定義は 3 段で 1 項目
-    assert list(IB.item_base(tmp_path, ["d.yaml"])["d.yaml"]) == ["paths//a/get"]
+    assert len(IB.item_base(tmp_path, ["d.yaml"])["d.yaml"]) == 1
     assert IB.item_key(deep, ("paths", "/a", "get", "responses", "200", "x")) == "paths//a/get"
     data = {"items": [{"id": "A-1", "tags": ["x"]}], "system": {"name": "n"}}
     assert IB.item_key(data, ("items", 0, "tags", 0)) == "items/A-1" and IB.item_key(data, ("system", "name")) == "system/name"

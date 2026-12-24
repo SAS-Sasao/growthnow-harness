@@ -146,12 +146,15 @@ def test_設計の段を確かめるとき_起点は要件と決定の中で変�
     got = pair_files(res)
     assert ("FN-001", FNS) in got                                        # 設計の機能一覧（FN-001 を引き継ぐ）
     assert ("FN-001", "specs/design/main/rules/rl-01.yaml") in got
-    assert ("FN-001", "specs/unit/main/rl-01.yaml") in got               # 設計の決定表 RL-01 を from で指す（後の段へ続けてたどる）
     assert ("FN-001", "specs/features/main/order.feature") in got
     assert not any(f.startswith("docs/01-requirements/") for _, f in got)   # 確かめる段より前の文書は出さない
-    pair = next(p for p in res["pairs"] if p["file"] == "specs/unit/main/rl-01.yaml")
+    # 設計の決定表 RL-01 を from で指す単体テスト仕様は、設計の行を経た間接の組。設計を直した後の段で確かめる（統括の判断 2026-12-25）
+    assert ("FN-001", "specs/unit/main/rl-01.yaml") not in got
+    later = {(p["origin"], p["file"]): p for p in res["deferred"]}
+    assert later[("FN-001", "specs/unit/main/rl-01.yaml")]["due"] == "単体テスト仕様"
+    pair = next(p for p in res["pairs"] if p["file"] == "specs/design/main/rules/rl-01.yaml")
     assert pair["status"] == "要確認" and pair["rows"] and all("id" in r and "via" in r for r in pair["rows"])   # 行は組の内訳
-    assert pair["id"] == "FN-001>specs/unit/main/rl-01.yaml"
+    assert pair["id"] == "FN-001>specs/design/main/rules/rl-01.yaml"
 
 
 def test_同じ段の中の派生と_設計の中の横の参照はたどらない(tmp_path):
@@ -217,8 +220,9 @@ def test_組を記録し_確認済にすると_起点の中身がまた変わる
     ledger = root / impact.REVIEWS
     import yaml
     items = yaml.safe_load(ledger.read_text(encoding="utf-8"))["items"]
-    assert {i["id"] for i in items} == {p["id"] for p in res["pairs"]} and all(i["status"] == "要確認" for i in items)
-    pid = "FN-001>specs/unit/main/rl-01.yaml"
+    assert {i["id"] for i in items if i["status"] == "要確認"} == {p["id"] for p in res["pairs"]}
+    assert {i["id"] for i in items if i["status"] == impact.DEFERRED} == {p["id"] for p in res["deferred"]}
+    pid = "FN-001>specs/design/main/rules/rl-01.yaml"
     impact.confirm(root, pid, by="設計の担当", result="直さなくてよい", note="締め日は単体テストの値に出ない", today="2026-12-25")
     again = impact.run_stage(root, "設計", "req/v1", None)
     assert pid not in {p["id"] for p in again["pairs"]}
@@ -249,13 +253,14 @@ def test_入口は段と記録と確認を受け_組を文書ごとに出す(tmp
     monkeypatch.setattr(sys, "argv", ["impact.py", "--root", str(root), "--from", "req/v1", "--stage", "設計", "--record"])
     assert impact.main() == 0
     out = capsys.readouterr().out
-    assert "要確認の組: 4 件" in out and "FN-001>specs/unit/main/rl-01.yaml" in out
-    monkeypatch.setattr(sys, "argv", ["impact.py", "confirm", "FN-001>specs/unit/main/rl-01.yaml", "--root", str(root),
+    assert "要確認の組: 3 件" in out and "FN-001>specs/design/main/rules/rl-01.yaml" in out
+    assert "後の段で確かめる組: 1 件" in out and "FN-001>specs/unit/main/rl-01.yaml" in out
+    monkeypatch.setattr(sys, "argv", ["impact.py", "confirm", "FN-001>specs/design/main/rules/rl-01.yaml", "--root", str(root),
                                       "--by", "設計の担当", "--result", "直した", "--note", "UT の期待値を直した"])
     assert impact.main() == 0
     monkeypatch.setattr(sys, "argv", ["impact.py", "--root", str(root), "--from", "req/v1", "--stage", "設計"])
     assert impact.main() == 0
-    assert "要確認の組: 3 件" in capsys.readouterr().out
+    assert "要確認の組: 2 件" in capsys.readouterr().out
 
 
 def test_版は_git_を_1_回の呼び出しでまとめて読む(tmp_path, monkeypatch):
@@ -267,3 +272,56 @@ def test_版は_git_を_1_回の呼び出しでまとめて読む(tmp_path, monk
     assert BR in snap and "月末に締める" in snap[BR]
     assert sum(1 for c in calls if "show" in c) == 0           # 1 ファイルずつ git show で読まない
     assert len(calls) <= 3
+
+
+# ---------------------------------------------------------------- 段で分ける（統括の判断 2026-12-25: 間接の組は捨てず、後の段で確かめる組として残す）
+def test_段で分けると_出す組と後の段で確かめる組の和は_分けないときの組と同じで_重ならない(tmp_path):
+    root = make(tmp_path)
+    edit(root, FR, "name: 受注登録,", "name: 受注登録（電話）,")
+    split = impact.run_stage(root, "設計", "req/v1", None)
+    whole = impact.run_stage(root, "設計", "req/v1", None, split=False)
+    shown, later = {p["id"] for p in split["pairs"]}, {p["id"] for p in split["deferred"]}
+    assert later and not shown & later                                   # 漏れも重なりも無い
+    assert shown | later == {p["id"] for p in whole["pairs"]}
+    assert whole["deferred"] == []
+    # 後の段で確かめる組は、その段を確かめるときに要確認の組として出る
+    unit = impact.run_stage(root, "単体テスト仕様", "req/v1", None)
+    due = {p["id"] for p in split["deferred"] if p["due"] == "単体テスト仕様"}
+    assert due <= {p["id"] for p in unit["pairs"]}
+
+
+def test_後の段で確かめる組は記録に残り_その段で出して確かめるまで関門を止める(tmp_path):
+    import yaml
+    import onboarding
+    root = make(tmp_path)
+    edit(root, FR, "name: 受注登録,", "name: 受注登録（電話）,")
+    res = impact.run_stage(root, "設計", "req/v1", None, record=True)
+    for p in res["pairs"]:                                               # 設計の段の組を全部確かめた
+        impact.confirm(root, p["id"], by="設計の担当", result="直した", today="2026-12-25")
+    pid = "FN-001>specs/unit/main/rl-01.yaml"
+
+    def gate():
+        srcs, _ = onboarding.load_sources(root)
+        return [(lv, c) for lv, c, _m in onboarding.check(srcs, gate=True)]
+    assert ("エラー", "OB-C5") in gate()                                 # 後の段で確かめる組が残る間は止める
+    row = next(i for i in yaml.safe_load((root / impact.REVIEWS).read_text(encoding="utf-8"))["items"] if i["id"] == pid)
+    assert (row["status"], row["due"]) == (impact.DEFERRED, "単体テスト仕様")
+    impact.run_stage(root, "設計", "req/v1", None, record=True)          # もう一度設計の段を回しても、確認済と後の段の組は変えない
+    row = next(i for i in yaml.safe_load((root / impact.REVIEWS).read_text(encoding="utf-8"))["items"] if i["id"] == pid)
+    assert row["status"] == impact.DEFERRED
+    impact.run_stage(root, "単体テスト仕様", "req/v1", None, record=True)
+    row = next(i for i in yaml.safe_load((root / impact.REVIEWS).read_text(encoding="utf-8"))["items"] if i["id"] == pid)
+    assert row["status"] == "要確認"
+    impact.confirm(root, pid, by="テストの担当", result="直さなくてよい", today="2026-12-25")
+    assert ("エラー", "OB-C5") not in gate()
+
+
+def test_段の名前は_1_か所の定数から引く():
+    assert impact.STAGE_NAMES == ("決定", "要件", "設計", "受け入れ", "単体テスト仕様")
+    assert impact.ORDER == {n: i for i, n in enumerate(impact.STAGE_NAMES)}
+    assert {n for _, n in impact.STAGES} <= set(impact.STAGE_NAMES)
+    src = (pathlib.Path(impact.__file__)).read_text(encoding="utf-8")
+    body = src[src.index("STAGE_NAMES = "):]
+    body = body[body.index("\n") + 1:]
+    for n in impact.STAGE_NAMES:                                          # 定数の行の後に段の名前を文字で書かない（フェーズの原本に置き換えやすく）
+        assert f'"{n}"' not in body, n

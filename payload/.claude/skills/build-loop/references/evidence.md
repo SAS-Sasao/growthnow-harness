@@ -37,7 +37,7 @@
   2. `uv run python tools/evidence_book.py check --strict` が誤り 0 件であることを確かめる（未実施が残る回は添えない）
   3. 2 つのフォルダを 1 つの zip にまとめる。回の `results.jsonl` がファイルの一覧と `sha256` を持つので、そのまま入れる（受け取った人は `check` で照らせる）。名前は `evidence_<版のタグ>_<回>.zip`（例 `evidence_v1.2.0_order-20280215-1000.zip`）
   4. `gh release upload <版のタグ> evidence_<版のタグ>_<回>.zip` で、その版の Release に添える（Release が無ければ、版の Release を先に作る）
-  5. 成績書（DOC-T06）の承認の記録に、Release の URL と zip の名前を書く
+  5. 承認を記録するレビュー指摘表（DOC-P15。レビュー記録表）の行に、Release の URL と zip の名前を書き、その番号を回の頭の `review_no` に書いて成績書を作り直す
 
 ## 3. 回の頭 `run.json`
 
@@ -47,6 +47,8 @@
 ```
 
 `spec_tag`・`commit`・`executor`・`started` は必須（版と実施者と時刻の分からないエビデンスにしない）。時刻は `+09:00` の付いた ISO 8601。
+
+確認と承認の欄は、成績書を確かめた後に書き足して成績書を作り直す: `reviewer`（確認者）・`reviewed_on`（確認日）・`review_no`（承認を記録したレビュー記録表（レビュー指摘表 DOC-P15）の番号）。表紙に出し、無ければ「未記入」と出す。
 
 ## 4. 記録 `results.jsonl`（1 行 1 件）
 
@@ -63,7 +65,7 @@
  "result": "OK", "image": "IT-01_P01_E1.png", "at": "2028-02-15T10:10:01+09:00"}
 ```
 
-Gherkin のシナリオから回したときは `"scenario": "<feature のシナリオ名>"` を足してよい。
+Gherkin のシナリオから回したときは `"scenario": "<feature のシナリオ名>"` を足してよい。NG の記録には、起票した不具合の管理の番号を `"defect": "BUG-012"` で足す（パターンのシートと結果の一覧の「不具合 No.」に出る）。
 
 `evidence_capture` の `Recorder` で取った記録には、指すファイルの `sha256`（`{"IT-01_P01_S02.png": "…", "IT-01_P01_S02.log": "…"}`）が付く。`check` は今のファイルと照らし、合わなければ誤り（撮った後の差し替え・壊れ）、`sha256` の無い記録は数を注意に出す。手順で止まったときは `error`（例外の文の先頭）が付き、そのパターンは NG になる。
 

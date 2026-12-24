@@ -163,14 +163,15 @@ def results(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> dict[tupl
         verdicts = [_verdict(p, recs)[0] for _, recs in hist]
         if not hist:
             out[k] = {"verdict": "未実施", "note": "実施の記録が無い", "run": None, "dir": None, "steps": {}, "expects": {},
-                      "runs": 0, "previous": ""}
+                      "runs": 0, "previous": "", "defects": []}
             continue
         run, recs = hist[-1]
         v, note = _verdict(p, recs)
         out[k] = {"verdict": v, "note": note, "run": run["meta"], "dir": run["dir"],
                   "steps": {int(r["no"]): r for r in recs if r.get("kind") == "step" and _int(r.get("no"))},
                   "expects": {int(r["no"]): r for r in recs if r.get("kind") == "expect" and _int(r.get("no"))},
-                  "runs": len(hist), "previous": verdicts[-2] if len(verdicts) > 1 else ""}
+                  "runs": len(hist), "previous": verdicts[-2] if len(verdicts) > 1 else "",
+                  "defects": sorted({str(r["defect"]) for r in recs if r.get("defect")})}   # 記録の任意のキー defect（不具合の管理の番号）
     return out
 
 
@@ -457,9 +458,23 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
 
 
 # ---------------------------------------------------------------- Excel の共通
-def _cover(did: str, target: str, run_text: str, period: str, c: dict, today: str, project: str) -> list[tuple[str, str]]:
+REVIEW_KEYS = (("確認者", "reviewer"), ("確認日", "reviewed_on"), ("承認（レビュー記録表の番号）", "review_no"))
+
+
+def _review(metas: list[dict]) -> list[tuple[str, str]]:
+    """確認と承認の欄（レビューの指摘 6）。回の頭（run.json）の reviewer・reviewed_on・review_no の、新しい回の値。
+    無ければ未記入と出す（承認はレビュー指摘表 DOC-P15 に記録し、その番号を回の頭に書いて作り直す）。"""
+    out = []
+    for label, key in REVIEW_KEYS:
+        vals = [str(m[key]) for m in metas if m and m.get(key)]
+        out.append((label, vals[-1] if vals else "（未記入。レビュー指摘表に記録した後、回の頭に書いて作り直す）"))
+    return out
+
+
+def _cover(did: str, target: str, run_text: str, period: str, c: dict, today: str, project: str,
+           metas: list[dict] | None = None) -> list[tuple[str, str]]:
     return [("案件", project or "—"), ("成果物", f"{DOCS[did]['name']}（{did}）"), ("対象", target), ("版", run_text),
-            ("実施日", period or "—"), ("判定", count_text(c)), ("更新日", today)]
+            ("実施日", period or "—"), ("判定", count_text(c))] + _review(metas or []) + [("更新日", today)]
 
 
 def _run_text(metas: list[dict]) -> str:
@@ -759,7 +774,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     if gherkin:   # 実施の記録が指した受け入れのシナリオだけ（シナリオ全体の一覧は結合テスト仕様書の 3 章）
         pairs.append(("受け入れのシナリオ", "\n".join(gherkin)))
     pairs += [("前提", p.get("precondition") or it.get("precondition") or ""), ("入力", "\n".join(map(str, _as_list(p.get("input"))))),
-             ("判定", r["verdict"]), ("備考", r["note"]), ("実施日時", first_at(r) or "—"),
+             ("判定", r["verdict"]), ("備考", r["note"]), ("不具合 No.", "、".join(r.get("defects") or []) or "—"), ("実施日時", first_at(r) or "—"),
              ("実施者", m.get("executor", "")), ("版", _run_text([m]) if m else ""), ("実施の環境", m.get("env", "")), ("実施の回", prev)]
     row = _kv(ws, 4, pairs, ncol) + 1
     ent = ent or {}   # 表の名前 → 論理名（エンティティ定義）
@@ -843,7 +858,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
         metas = [r["run"] for r in rs.values() if r["run"]]
         name = f"DOC-T06_結合テスト成績書_{iid}_{_safe(str(it.get('name', '')))}.xlsx"
         bk = DB.Book(f"結合テスト成績書　{it.get('name', '')}",
-                     _cover("DOC-T06", f"{iid}（シナリオ No.{no}）{it.get('name', '')}", _run_text(metas), _period(metas), c, today, project),
+                     _cover("DOC-T06", f"{iid}（シナリオ No.{no}）{it.get('name', '')}", _run_text(metas), _period(metas), c, today, project, metas),
                      _about("DOC-T06"), "この文書は、結合テスト仕様書（DOC-T03）のシナリオごとに、テストの実施の結果を残す記録である。"
                                          "パターンと手順・期待値の番号は結合テスト仕様書と同じである。")
         bk.chapter = 1   # 1 章は結果の一覧（後で先頭に並べる）。パターンは 2-1・2-2… の枝番
@@ -856,10 +871,11 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
             r = rs[str(p["id"])]
             m = r["run"] or {}
             lst_rows.append([str(p["id"]), DB.Link(str(p.get("name", "")), f"#'{sheets[str(p['id'])]}'!A1"), p.get("aspect", ""), r["verdict"],
-                             first_at(r) or "—", m.get("executor", "") or "—", r["runs"] or "—", r["note"] or "—"])
+                             first_at(r) or "—", m.get("executor", "") or "—", r["runs"] or "—", "、".join(r.get("defects") or []) or "—",
+                             r["note"] or "—"])
         bk.table("結果の一覧", f"パターンごとの判定を示す。{count_text(c)}。パターンの名前から各シートへ移る。",
                  [("No.", 7, "id"), ("パターン", 40, "link"), ("観点", 12, "short"), ("判定", 9, "short"), ("実施日時", 20, "text"),
-                  ("実施者", 20, "text"), ("実施の回", 8, "num"), ("備考", 36, "text")], lst_rows)
+                  ("実施者", 20, "text"), ("実施の回", 8, "num"), ("不具合 No.", 14, "text"), ("備考", 36, "text")], lst_rows)
         _nums(bk)
         _mark_ng(bk, 4)
         # 結果の一覧を先頭の章にする（シートと目次の順を 1 → 2-1… に並べ直す）
@@ -875,7 +891,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
     total = {v: sum(r[3 + i] for r in index_rows) for i, v in enumerate(VERDICTS)}
     metas = [r["run"] for r in res.values() if r["run"]]
     bk = DB.Book("結合テスト成績書　一覧", _cover("DOC-T06", f"結合テストの全シナリオ（{len(spec)} 件）", _run_text(metas), _period(metas),
-                                               total, today, project),
+                                               total, today, project, metas),
                  _about("DOC-T06"), "この文書は、結合テスト仕様書（DOC-T03）の全シナリオの実施の結果の一覧である。シナリオごとのファイルにリンクする。")
     bk.table("シナリオごとの結果", f"シナリオごとのパターンの判定の件数を示す。全体で {count_text(total)}。シナリオの名前からファイルを開く。",
              [("No.", 8, "id"), ("シナリオ", 40, "link"), ("パターン", 9, "num"), ("OK", 7, "num"), ("NG", 7, "num"), ("保留", 7, "num"),
@@ -939,7 +955,7 @@ def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pa
         c_all[(got.get(str(ut["id"])) or {}).get("result", "未実施")] += 1
     bk = DB.Book("単体テスト成績書", _cover("DOC-T07", f"単体テスト仕様の全ケース（{len(units)} 件・{len(groups)} 機能）",
                                          _run_text([meta]) if meta else "—（回の頭が無い）", _period([meta]) if meta else "", c_all, today,
-                                         _project_name(root)),
+                                         _project_name(root), [meta] if meta else []),
                  _about("DOC-T07"), "この文書は、単体テスト仕様書（DOC-T04）のケースごとに、自動テストの実行の結果を残す記録である。ケースの番号は単体テスト仕様書と同じである。")
     bk.chapter = 1
     sums, sheets = [], {}

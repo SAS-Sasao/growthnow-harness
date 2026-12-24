@@ -30,6 +30,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import naming  # noqa: E402
 import people  # noqa: E402
 
+_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)   # 全部の原本を読むので libyaml を使う（tools/impact.py と同じ）
 DOC_ID = "DOC-X05"
 REVIEWS = "docs/00-project/impact-reviews.yaml"   # tools/impact.py の REVIEWS と同じ（試験で突き合わせる）
 REVISIONS = "docs/00-project/revisions.yaml"
@@ -108,7 +109,7 @@ def load_sources(root: pathlib.Path) -> tuple[dict, dict]:
         if "/rendered/" in rel or rel.startswith("docs/templates/"):
             continue
         try:
-            srcs[rel] = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            srcs[rel] = yaml.load(p.read_text(encoding="utf-8"), Loader=_LOADER) or {}
         except yaml.YAMLError:
             srcs[rel] = {"_broken": True}
     pj = root / "project.yaml"
@@ -573,35 +574,50 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
 
 
 # ---------------------------------------------------------------- 検査（OB-C1・OB-C5）
-def check(srcs: dict, gate: bool = False) -> list[tuple[str, str, str]]:
-    """(強さ, 検査, 文)。OB-C1 原本の欄の欠け（2・3・8・9 章の欄はフェーズゲートでエラー）、OB-C5 影響の要確認の残り（同）。
-    OB-C2（作り直し忘れ）は render.py --check、OB-C3（社内向けの扱い）は目録と build_pages、OB-C4（リンク切れ）は site_links が見る。"""
-    found: list[tuple[str, str, str]] = []
-    hard = "エラー" if gate else "警告"
+def findings(srcs: dict) -> list[tuple[str, str, str]]:
+    """(番号, 場所, 文)。番号は spec_check と check-levels.yaml の番号:
+    OB1 2・3・8・9 章の元の欄の欠け（高。フェーズゲートでエラー）/ OB2 質問の窓口・決定の根拠の欠け（低。止めない。設計 2 章 OB-8）/
+    OB5 影響の要確認の組の残り（高）。OB-C2（作り直し忘れ）は render.py --check、OB-C3（社内向けの扱い）は目録と build_pages、
+    OB-C4（リンク切れ）は site_links が見る。"""
+    out: list[tuple[str, str, str]] = []
+    plan_rel, _ = find(srcs, "04-plan/plan.yaml")
+    scope_rel, _ = find(srcs, "scope.yaml")
     plan, scope = _doc(srcs, "04-plan/plan.yaml"), _doc(srcs, "scope.yaml")
+    where_plan = plan_rel or "docs/01-requirements/04-plan/plan.yaml"
     if not plan:
-        found.append((hard, "OB-C1", "plan.yaml がまだ無い（案件概要の 2・8・9 章。質問の窓口 onboarding.contact も無い）"))
+        out.append(("OB1", where_plan, "plan.yaml がまだ無い（案件概要の 2・8・9 章）"))
+        out.append(("OB2", where_plan, "質問の窓口（plan.yaml の onboarding.contact）が無い（案件概要の 8 章）"))
     else:
         for key, ch in (("purpose", 2), ("project_goals", 2), ("team", 8), ("meetings", 8), ("master_schedule", 9), ("milestones", 9)):
             if not plan.get(key):
-                found.append((hard, "OB-C1", f"plan.yaml の {key} が無い（案件概要の {ch} 章）"))
+                out.append(("OB1", where_plan, f"plan.yaml の {key} が無い（案件概要の {ch} 章）"))
         c = (plan.get("onboarding") or {}).get("contact") if isinstance(plan.get("onboarding"), dict) else None
         if not (isinstance(c, dict) and _s(c.get("who"))):
-            found.append((hard, "OB-C1", "質問の窓口（plan.yaml の onboarding.contact）が無い（案件概要の 8 章）"))
+            out.append(("OB2", where_plan, "質問の窓口（plan.yaml の onboarding.contact）が無い（案件概要の 8 章）"))
+    where_scope = scope_rel or "docs/01-requirements/01-requests/scope.yaml"
     if not scope:
-        found.append((hard, "OB-C1", "scope.yaml がまだ無い（案件概要の 3 章）"))
+        out.append(("OB1", where_scope, "scope.yaml がまだ無い（案件概要の 3 章）"))
     else:
         for key in ("in_scope", "out_of_scope"):
             if not scope.get(key):
-                found.append((hard, "OB-C1", f"scope.yaml の {key} が無い（案件概要の 3 章）"))
+                out.append(("OB1", where_scope, f"scope.yaml の {key} が無い（案件概要の 3 章）"))
+    dec_rel, _ = find(srcs, "decisions.yaml")
     for d in _rows(_doc(srcs, "decisions.yaml").get("items")):
         lack = [w for w, k in (("決めた日", "decided_on"), ("決めた人", "decided_by"), ("根拠", "basis")) if not d.get(k)]
         if lack:
-            found.append(("警告", "OB-C1", f"{_s(d.get('id'))} の経緯が無い（{'・'.join(lack)}。案件概要の 10 章に札が付く）"))
+            out.append(("OB2", dec_rel or "", f"{_s(d.get('id'))} の経緯が無い（{'・'.join(lack)}。案件概要の 10 章に札が付く）"))
     stale = _impact(srcs, {})["stale"]
     if stale:
-        found.append((hard, "OB-C5", f"影響の要確認の組が {stale} 件残っている（tools/impact.py --stage で確かめ、confirm で確認済にする）"))
-    return found
+        out.append(("OB5", REVIEWS, f"影響の要確認の組が {stale} 件残っている（tools/impact.py --stage で確かめ、confirm で確認済にする）"))
+    return out
+
+
+def check(srcs: dict, gate: bool = False) -> list[tuple[str, str, str]]:
+    """(強さ, 検査, 文)。OB-C1 原本の欄の欠け（2・3・8・9 章の欄はフェーズゲートでエラー。窓口と決定の根拠は警告のまま）、
+    OB-C5 影響の要確認の残り（フェーズゲートでエラー）。"""
+    hard = "エラー" if gate else "警告"
+    names = {"OB1": (hard, "OB-C1"), "OB2": ("警告", "OB-C1"), "OB5": (hard, "OB-C5")}
+    return [(*names[code], msg) for code, _where, msg in findings(srcs)]
 
 
 def main(argv: list[str] | None = None) -> int:

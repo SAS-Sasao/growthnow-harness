@@ -417,7 +417,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <h2 id="s-位置づけの図と成果物の関連の図">位置づけの図と成果物の関連の図</h2>
-<p>位置づけの図（各文書の 3 番目の頁）:</p>
+<p>図は 1 種類で、成果物一覧でも各文書の 3 番目の頁でも同じ絵を出す（配置と描画は <code class="nw">tools/doc_map_grid.py</code>。スライドは編集できる図形）。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -428,73 +428,81 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>並びと線</td>
-<td><div class="cw xl">全部の文書で同じ 1 枚。成果物一覧の図と同じ並び・同じ線</div></td>
+<td>横（列）</td>
+<td><div class="cw xl">フェーズの名前（目録の <code class="nw">legend.phases</code> と各文書の <code class="nw">phase</code>）。文書の無いフェーズは列にせず、図の下に「文書の無いフェーズ」として名前を書く。同じフェーズの中で引き継ぎが続くときは、フェーズの中を左右の列に分ける</div></td>
 </tr>
 <tr>
-<td>まとめた箱</td>
-<td><div class="cw xl">目録の <code class="nw">map_group</code> が同じ文書を 1 つの箱（「設計の一覧（12 種）」など。重ねた書類の形）にまとめる</div></td>
+<td>縦（帯）</td>
+<td><div class="cw xl">分野（PJ 管理・業務と機能・データと移行・テスト・基盤）。文書の <code class="nw">map_area</code> → 目録の <code class="nw">legend.map_areas</code>（<code>{name, letters, ids, default}</code> の並び）→ 道具の既定の順で決まる。フェーズをまたいで使う文書は、図の下の帯に並べる</div></td>
 </tr>
 <tr>
-<td>強調</td>
-<td><div class="cw xl">違うのはこの文書の箱の強調（と出入りする線を濃くすること）だけ。まとめた箱の中の文書では、その箱を強調し、箱の字をこの文書の名前に入れ替える（まとまりの名前は冒頭の文で言う。名前の行を足すと、まとめた箱のある行が全部の列で高くなり 1 枚に入らなかったため）</div></td>
+<td>箱</td>
+<td><div class="cw xl">書類の形（2 冊以上を含む箱は重ねた書類の形。名前の後の「＋2」は含める文書の数）。線の無い台帳や <code class="nw">map_group</code> が同じ文書は、1 つの枠の中の小さな行に並べる。名前は略さない</div></td>
 </tr>
 <tr>
-<td>冒頭の文</td>
-<td><div class="cw xl">全部の文書で同じ形（受けるもの・渡すもの・図の読み方）。図の字と配置は目録だけで決め、冒頭の文の長さでは変えない</div></td>
-</tr>
-<tr>
-<td>枚数</td>
-<td><div class="cw xl">スライドは全部の文書で 1 枚（2 枚には分けない）。HTML は 1 枚の図</div></td>
-</tr>
-<tr>
-<td>入らないとき</td>
-<td><div class="cw xl">図の字（箱・見出し・帯の名前）を 10pt から 0.5pt ずつ下げる。下限は <code class="nw">templates/style.yaml</code> の <code class="nw">size.doc_map.slide_min</code>（8pt。スライドの検査もこの枚の図だけはこの下限で見る）。下限でも入らなければ下げきった 1 枚を出し、検査が「図が下の帯に重なる」と出す（直し方は目録の <code class="nw">map_group</code> で箱をまとめる）</div></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>成果物の関連の図（成果物一覧に出る。<code class="nw">index.html</code> と <code class="nw">DOC-X01_成果物一覧.xlsx</code> のシート「関連図」、矢印を表にした「関連の一覧」）:</p>
-<div class="tbl stack">
-<table class="n1">
-<thead>
-<tr>
-<th>項目</th>
-<th>内容</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>横軸</td>
-<td><div class="cw xl">フェーズの名前（提案 → プロジェクト計画 → 要件定義 → 基本設計 → 詳細設計 → 実装 → テスト → 移行 → 運用保守。目録の <code class="nw">legend.phases</code> と各文書の <code class="nw">phase</code>）。文書の無いフェーズも見出しだけの細い列で出す</div></td>
-</tr>
-<tr>
-<td>特別な箱</td>
-<td><div class="cw xl">案件の入力〈RFP〉は「提案」の列に点線の箱。サブシステム別の版は要件定義の右の列に置き、見出しは要件定義と 1 つにまとめる</div></td>
-</tr>
-<tr>
-<td>箱と矢印</td>
-<td><div class="cw xl">矢印が「内容を引き継ぐ」。箱は書類の形（2 冊以上を含む箱は重ねた書類の形）</div></td>
+<td>案件の入力・分けた版</td>
+<td><div class="cw xl">案件の入力〈RFP〉は「提案」の列に点線の箱。サブシステム別の版は、もとの版の箱に含める</div></td>
 </tr>
 <tr>
 <td>線</td>
-<td><div class="cw xl">2 種類だけ。前のフェーズ → 後のフェーズは元の右の辺から先の左の辺へ（同じ行に並べて水平に結び、行が違えば列の間で折る）。同じフェーズの中は元の下の辺から真下の箱の上の辺へ</div></td>
-</tr>
-<tr>
-<td>箱の列</td>
-<td><div class="cw xl">箱は作る工程の列に置く（<code class="nw">phase</code> は作る工程。全体テスト計画書・移行計画書は要件定義）</div></td>
+<td><div class="cw xl">左の列の箱の右の辺から右の列の箱の左の辺へと、同じ列の真下の箱への 2 種類。太い線は同じ分野の中、細い線は分野をまたぐ引き継ぎ</div></td>
 </tr>
 <tr>
 <td>引かない線</td>
-<td><div class="cw xl">斜め・後ろ向き・真下でない同じ列の線は引かず、成果物一覧の「関連の一覧」の表と位置づけの文に書く。後ろ向きのつながりは目録の <code class="nw">phase</code> の誤りの印として、<code class="nw">render.py</code> が「関連の図: 線にしないつながり N 件・うち後ろ向き M 件（…）」と出す</div></td>
+<td><div class="cw xl">斜め・後ろ向きの線は引かず、成果物一覧の「関連の一覧」の表と位置づけの文に書く。後ろ向きのつながりは目録の <code class="nw">phase</code> の誤りの印として、<code class="nw">render.py</code> が件数と一覧を出す</div></td>
+</tr>
+<tr>
+<td>強調</td>
+<td><div class="cw xl">各文書の頁で違うのは、この文書の箱（枠の中の文書はその行）の太い枠と、出入りする線の太さだけ</div></td>
 </tr>
 <tr>
 <td>関連の書き方</td>
-<td><div class="cw xl">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含めて重ねた形にする）</div></td>
+<td><div class="cw xl">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含める）</div></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>1 枚に収める決まり:</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>画面（HTML）</th>
+<th>スライド</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="項目"><div class="cw">枠</div></td>
+<td data-label="画面（HTML）"><div class="cw xl">1366×768 の画面で図に使える広さ（990×650px）。窓の幅と高さの両方に合わせて縮むので、縦にも横にも送らない</div></td>
+<td data-label="スライド"><div class="cw">16:9 の 1 枚の、冒頭の文の下から下の帯の上まで</div></td>
+</tr>
+<tr>
+<td data-label="項目"><div class="cw">字の下限</div></td>
+<td data-label="画面（HTML）"><div class="cw xl">12px（9pt と同じ大きさ）</div></td>
+<td data-label="スライド"><div class="cw">9pt（<code class="nw">templates/style.yaml</code> の <code class="nw">size.doc_map.slide_min</code>）</div></td>
+</tr>
+<tr>
+<td data-label="項目"><div class="cw">字の決め方</div></td>
+<td data-label="画面（HTML）"><div class="cw xl">枠に入る一番大きな字</div></td>
+<td data-label="スライド"><div class="cw">同じ（0.1pt 刻み。冒頭の文は 4 行を見込み、10pt に届かなければ 3 行・2 行で比べて字の大きい方）</div></td>
+</tr>
+<tr>
+<td data-label="項目"><div class="cw">下限を割るとき・引けない線（後ろ向きを除く）が出るとき</div></td>
+<td data-label="画面（HTML）"><div class="cw xl">線をフェーズと分野ごとに束ねた全体図（全部の文書の名前が 1 枚にある）の後に、分野ごとの図を並べる。各文書の頁では、その文書の分野の図だけ。分野の図も割るときは、ほかの分野の文書を 1 つの枠にまとめる</div></td>
+<td data-label="スライド"><div class="cw">全体図の枚の次に「この文書の位置づけ（分野の図）」の枚を足す</div></td>
+</tr>
+<tr>
+<td data-label="項目"><div class="cw">全体図でも割るとき</div></td>
+<td data-label="画面（HTML）"><div class="cw xl"><code class="nw">render.py</code> の最後の行に字の大きさと直し方を出す</div></td>
+<td data-label="スライド"><div class="cw">検査が「9pt 未満の字」と直し方（<code class="nw">map: false</code> と <code class="nw">map_with</code> で近い文書を 1 つの箱に含める）を出す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>画面の図は、文書に触れるかキーボードで選ぶと前後の文書と線だけが浮き、押すとその文書を開く。指で触れる画面では 1 回目が前後の表示、2 回目が移動になる。</p>
+<p>成果物一覧には、図のほかに矢印を表にした「関連の一覧」がある（<code class="nw">index.html</code> と <code class="nw">DOC-X01_成果物一覧.xlsx</code>。Excel の図はシート「関連図」）。</p>
 <h2 id="s-改版履歴と根拠の-ID">改版履歴と根拠の ID</h2>
 <div class="tbl stack">
 <table class="n1">

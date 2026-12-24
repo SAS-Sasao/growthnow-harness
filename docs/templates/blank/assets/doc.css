@@ -154,3 +154,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 #figPct{font-size:12.5px;font-weight:700;min-width:3.2rem;text-align:center}
 @media (max-width:640px){#figBar .hint,#figBar .t,#figBar .l{display:none}#figBar{gap:.35rem;padding:0 .5rem}#figBar button{padding:.2rem .55rem;font-size:15px}}
 @media print{.fig-zoom,#figOverlay,#figBar{display:none !important}}
+svg.dm .dm-d a{cursor:pointer}svg.dm .dm-d,svg.dm .dm-e{transition:opacity .12s}
+svg.dm.on .dm-d,svg.dm.on .dm-e{opacity:.2}svg.dm.on .dm-f{stroke-opacity:.35}svg.dm.on .dm-d.near,svg.dm.on .dm-e.near{opacity:1}svg.dm.on .dm-e.near{stroke:var(--accent);stroke-width:2}
+svg.dm .dm-d.me .dm-b{stroke:var(--accent);stroke-width:2}
+@media (max-width:900px){.fig svg.dm{width:max(100%,900px) !important}}
+@media print{.fig svg.dm{width:100% !important}}

@@ -41,11 +41,11 @@
 # - legend: 成果物 ID の付け方と成果物一覧の凡例。成果物一覧（Excel の「凡例」シートと index.html）はここから出す
 # - purpose・readers: 文書の冒頭の「この文書について」（HTML の冒頭とスライドの表紙の次の頁）。purpose は何のための文書か（文）、
 #   readers は誰が何のために読むか（{who, why}）。何が書いてあるかは summary。オーナー指摘 2026-12-20
-# - phase・feeds: 成果物の関連の図（tools/doc_map.py）。phase は横軸のフェーズで、その文書を作る工程（無ければ legend.phases の letters）。
+# - phase・feeds: 成果物の関連の図（tools/doc_map.py・doc_map_grid.py）。phase は横軸のフェーズで、その文書を作る工程（無ければ legend.phases の letters）。
 #   確かめる・使う工程の列に置くと、線が後ろ向きになって図に引けない（render が件数と一覧を出す。親の決定 104）。
 #   feeds はこの文書の内容を引き継ぐ次の文書（[DOC-R02] か [{to: DOC-R02, what: 何を引き継ぐか}]）。map: false は図に出さない
-#   （map_with か each.list の相手があれば相手の箱に含める）。map_group が同じ文書は、各文書の位置づけの図（全部の文書で同じ図）で
-#   1 つの箱にまとめる（成果物一覧の図ではまとめない。オーナー指摘 103）
+#   （map_with か each.list の相手があれば相手の箱に含める）。map_group が同じ文書は、1 つの枠の中の小さな行に並べる。
+#   図の縦は分野（既定は doc_map.DEFAULT_AREAS）。文書の map_area: 分野の名前 か、legend.map_areas: [{name, letters, ids, default}] で替えられる
 # - supplement: true は補足資料（デジタル庁様式など）。deliverables/99-補足資料/ に出し、成果物一覧と関連の図には出さない（オーナー指摘 99）。
 #   -DS の付く文書でも、実際に使う台帳（課題管理簿 DOC-P12-DS・リスク管理簿 DOC-P13-DS）には付けない（一覧・図・工程のフォルダに出す）
 # - parts の dm_view: データモデル（概念）の章の表（dm_areas・dm_relations・dm_entities・dm_crud・dm_types。tools/data_model.py）

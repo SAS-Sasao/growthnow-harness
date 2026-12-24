@@ -737,3 +737,19 @@ def test_作らない文書の中身の無いレビュー指摘表の雛形は�
     tailoring(root, "items:\n  - {doc: DOC-R01, create: 作成しない, reason: r}\n  - {doc: DOC-R02, create: 作成しない, reason: r}\n")
     render.render(root, out)
     assert not ledger("DOC-R01") and ledger("DOC-R02")
+
+
+def test_HTML_の本文も版の略号をフェーズゲートの呼び名で出す(tmp_path):
+    files = dict(FILES)
+    files["docs/01-requirements/04-plan/plan.yaml"] = """
+        meta: {title: PJ 計画, renders_to: [{doc: DOC-P01, part: "4"}]}
+        management:
+          configuration:
+            policy: "文書とコードの正を 1 か所に置く"
+            versioning: "要件は req/v1、設計は spec/v1 で版を付ける"
+    """
+    root = make(tmp_path, files)
+    out = tmp_path / "out"
+    render.render(root, out, today="2026-12-19")
+    html = one(out, "DOC-P01", "html").read_text(encoding="utf-8")
+    assert "要件は 要件の承認、設計は 設計の承認 で版を付ける" in html and "req/v" not in html and "spec/v" not in html

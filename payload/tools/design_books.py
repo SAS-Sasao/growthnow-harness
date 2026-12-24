@@ -1623,7 +1623,7 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
             cols = cols + [("結果", 8, "short"), ("確認日", 11, "short"), ("確認者", 12, "text")]
             rows = [r + ["", "", ""] for r in rows]
         bk.table(str(p["name"]), str(p.get("lead") or ""), cols, rows, note=note, base=rel)
-    bk.finish(path, today, f"本表は{d['name']}の原本（基本設計の YAML と詳細の設計書）から作った。個別の設計書はリンクの列から開く。")
+    bk.finish(path, today, f"本表（{d['name']}）は、基本設計と詳細の設計の内容から作った。個別の設計書はリンクの列から開く。")
     return []
 
 
@@ -2002,7 +2002,7 @@ def unit_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_na
              [("No.", 5, "short"), ("ケース", 28, "text"), ("対象の部品", 20, "text"), ("技法", 12, "text"), ("出どころ", 30, "text"),
               ("入力", 28, "text"), ("期待値", 24, "text"), ("結果", 8, "short"), ("確認日", 11, "short"), ("確認者", 12, "text"), ("ID", 9, "id")],
              rows, base=rel)
-    bk.finish(path, today, "本表は実装で使う単体テスト仕様（specs/unit）を人が読む形にした。中身は同じで、新しいケースは足さない。")
+    bk.finish(path, today, "本表は実装で使う単体テストの仕様を人が読む形にした。中身は同じで、新しいケースは足さない。")
 
 
 def _names_inline(m: Model, ids) -> str:

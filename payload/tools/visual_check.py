@@ -35,6 +35,7 @@ PDF にする描き手（--engine）: libreoffice（既定）・office・auto（
          P3 本物の PowerPoint で開いた後の大きさで、表・図が下の帯（「詳細と注記」）に重なる（engine が office のときだけ）/
          P4 線が箱の文字・条件の札・線の名前を横切る / P5 線どうしの交わり（警告）・線どうしが重なって走る（クラウドの構成図。致命）
          P3 はどの描き手でも、PDF にした字の位置でも見る（本文の字が下の帯や紙の外に届く。致命）/ P12 字の行どうしが重なる（警告）
+         P13 続きのある表の切れ目の前後が 3 行に満たず、割り方で直せる（警告。tools/render_slides.py の short_splits）
 - PowerPoint の文の改行と文末（改行は PDF にした行の位置で見る。tools/line_breaks.py。すべて警告。オーナー指摘 115・131）:
          P6 語の途中の改行（カタカナ語・漢字の熟語・数と単位・ID・短い括弧の中・助詞の前。文節は budoux）/
          P7 最後の行が 1〜3 字だけ・句読点だけの行 / P8 行頭の禁則（、。）」ー など）/
@@ -342,7 +343,10 @@ def check_pptx(path: pathlib.Path, rep: Rep) -> None:
     from pptx.util import Emu
     prs = Presentation(str(path))
     W, H = prs.slide_width, prs.slide_height
-    from render_slides import flow_overlap_fatal, line_crossings, line_cross_warnings, line_overlaps   # 業務フローの線（同じ tools/ の検査を使う）
+    from render_slides import MIN_ROWS, flow_overlap_fatal, line_crossings, line_cross_warnings, line_overlaps, short_splits   # 同じ tools/ の検査を使う
+    for x in short_splits(prs):   # 続きのある表の端数: 警告
+        rep.warn("P13", f"スライド {x['slide']}〜{x['slide'] + 1}「{x['title'][:30]}」",
+                 f"続きのある表の切れ目の前が {x['before']} 行・後が {x['after']} 行（{MIN_ROWS} 行以上にできる）")
     flow_fatal = flow_overlap_fatal(rep.root)
     for i, slide in enumerate(prs.slides, 1):
         for c in line_crossings(slide):   # 箱の文字・条件の札を横切る: 致命

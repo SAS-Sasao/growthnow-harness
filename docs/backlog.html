@@ -958,9 +958,54 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">済（工数のある行で所属が分からない台帳は取り込まない）</div></td>
 </tr>
 <tr>
+<td data-label="番号">337</td>
+<td data-label="内容"><div class="cw xl">パワポの表が図の直ぐ下から始まり、1〜2 行だけで次のスライドへ続くので読みにくい（オーナー指摘 2026-12-24）</div></td>
+<td data-label="状態"><div class="cw xl">済（0.7.32）。切れ目の前後に 3 行以上を残す。HTML の印刷も同じ形にした</div></td>
+</tr>
+<tr>
+<td data-label="番号">342</td>
+<td data-label="内容"><div class="cw xl">Excel の印刷で、最後の頁に 1〜2 行だけが残るシートがある（試しの案件で、行の高さと用紙からの概算で 113 シート。本物の Excel の改頁では数えていない）。Excel には端数を制御する指定が無い</div></td>
+<td data-label="状態"><div class="cw xl">未着手。手動の改ページは、実際の改頁の位置とずれると頁が増えるので、実際の改頁の位置を測る手段を先に決める</div></td>
+</tr>
+<tr>
+<td data-label="番号">343</td>
+<td data-label="内容"><div class="cw xl">行が高い長文の表は、スライド 1 枚に 1〜2 行しか入らない（方式設計書の決め事・インフラ設計書の構成など。試しの案件で、3 行未満の切れ目が 72 か所）。行を回すだけでは直らない</div></td>
+<td data-label="状態"><div class="cw xl">未着手。列の幅・冒頭の文の高さ・長文の升の分け方（表を項目ごとの型にする）を見直す</div></td>
+</tr>
+<tr>
 <td data-label="番号">270</td>
 <td data-label="内容"><div class="cw xl">案件の CI の残り: ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
 <td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい。「当たる文書が 0 件の組でも道具を入れる」は未リリースの変更で対応）</div></td>
+</tr>
+<tr>
+<td data-label="番号">283</td>
+<td data-label="内容"><div class="cw xl">成果物定義書の記載項目を原本の欄に対応づけ、成果物の中身が定義を満たすかを spec_check で自動で確かめる（人は差分だけを見る）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（成果物定義書を足したときの提案）</div></td>
+</tr>
+<tr>
+<td data-label="番号">284</td>
+<td data-label="内容"><div class="cw xl">文書を 1 つ足すと、期待の表（生成の木・対応表の一覧・<code class="nw">--check</code> の除き・検査の優先度）を手で直す。目録から導いて 1 か所にする</div></td>
+<td data-label="状態"><div class="cw xl">未着手（成果物定義書を足したときの改善の種）</div></td>
+</tr>
+<tr>
+<td data-label="番号">306</td>
+<td data-label="内容"><div class="cw xl">成果物定義書の改版の手続き: 改版履歴が空のまま出る。成果物一覧と同じく決定の記録から版と変更の理由を埋める（GAO-20-195G の WBS 辞書は変更のたびに手続きで改める）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（定義書のレビュー）</div></td>
+</tr>
+<tr>
+<td data-label="番号">307</td>
+<td data-label="内容"><div class="cw xl">spec_check の N3 の指摘の場所が <code class="nw">deliverables/DOC-X04_…</code> で、実際の置き場 <code class="nw">deliverables/00-common/</code> と違う</div></td>
+<td data-label="状態"><div class="cw xl">未着手（定義書のレビュー）</div></td>
+</tr>
+<tr>
+<td data-label="番号">308</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">render.py</code> に指定した文書だけを作る口（例 <code class="nw">--only DOC-X04</code>）。定義書の見直し 1 回が全部の作り直し（約 10 分）を待たずに済む</div></td>
+<td data-label="状態"><div class="cw xl">未着手（全体の速さの改善でまとめる）</div></td>
+</tr>
+<tr>
+<td data-label="番号">345</td>
+<td data-label="内容"><div class="cw xl">設計の凍結の検査（<code class="nw">spec_check --release spec</code>。部分の凍結も）が、凍結の後にしか作らない共通の置き場（<code class="nw">src/web/shared</code>）と部品の見本の画面を UI11 で求め、凍結が打てなかった（実装は凍結の版が無いと始まらない）。この 2 つは実装の検査（<code class="nw">--build</code>）だけで言う。社内向けと社外向けの読み込みは、置き場が無くてもどの段でも止める</div></td>
+<td data-label="状態"><div class="cw xl">済（0.7.33）</div></td>
 </tr>
 </tbody>
 </table>
@@ -2656,7 +2701,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">347</td>
 <td data-label="確かめたこと"><div class="cw xl">設計書（Excel）に貼った図が、後の表や注記にかぶる（オーナー指摘 2026-12-24「キャプチャが表とかにかぶってしまっている」）。図の下の行の高さを指定せず、20 px の行を前提に次の表の位置を決めていた。行が低くなる描き手では、大きさが固定の図が表にかぶる（試しの案件で 13 冊・19 シート・77 セル。行の高さを 12pt と見込んだ数。本物の Excel でも標準の行は 12pt で、開いた 2 冊の数は一致した。LibreOffice は 15pt で刷るので 0）。同じ型は 2026-12-20 の関連図でも起き、シートを分けただけで検査が無かった</div></td>
-<td data-label="未確認・案"><div class="cw xl">対応済み（未リリース）: 画像がかかる行の高さを指定する（<code class="nw">doc_layout.hold_rows</code>）。<code class="nw">tools/xlsx_figures.py</code> がかぶりを数え、<code class="nw">visual_check.py</code> の E7（致命）が止める。本物の Excel の PDF では図が行より約 8% 大きく刷られたので、行は図の高さに 1 割の余りを足して取る（本物の Excel で 2 冊を確かめた）。残り: 2 頁にまたがる図は、続きの頁で繰り返す見出しの行の下の線を一部隠す</div></td>
+<td data-label="未確認・案"><div class="cw xl">対応済み（未リリース）: 画像がかかる行の高さを指定する（<code class="nw">doc_layout.hold_rows</code>）。<code class="nw">tools/xlsx_figures.py</code> がかぶりを数え、<code class="nw">visual_check.py</code> の E7（致命）が止める。本物の Excel の PDF では図が行より約 8% 大きく刷られたので、行は図の高さに 1 割の余りを足して取る（本物の Excel で 2 冊を確かめた）。図と別の表を下に足すシートは、先頭の表の「項目／内容」を各頁に繰り返さない（図の頁と別の表の頁の上に刷られ、見出しが二重になった）。残り: 足した表の続きの頁には列の見出しが出ない（印刷タイトルはシートに 1 つだけ。図と表を別のシートに分ければ出せる）</div></td>
 </tr>
 </tbody>
 </table>

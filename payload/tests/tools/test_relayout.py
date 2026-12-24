@@ -4,6 +4,7 @@
 """
 import re
 
+import customer_words
 import pytest
 import relayout_case as C
 import render
@@ -72,6 +73,7 @@ EXPECTED = """
 99-補足資料/DOC-P01-DS_PJ計画書.docx
 99-補足資料/DOC-P02-DS_WBS.xlsx
 99-補足資料/DOC-R00-DS_要件定義書.docx
+00-common/DOC-X04_成果物定義書.pptx
 DOC-X01_成果物一覧.xlsx
 _trace.html
 assets/doc.css
@@ -91,6 +93,10 @@ def built(tmp_path_factory):
 
 def test_生成の木(built):
     assert C.tree(built / "deliverables") == sorted(EXPECTED)
+
+
+def test_生成した客先向けの文書に道具の操作の語が無い(built):
+    assert customer_words.scan(built / "deliverables") == {}
 
 
 def test_生成した頁と_Excel_のリンクは切れていない(built):
@@ -128,4 +134,5 @@ def test_移し替えの土台の前の構成は_生成の木と同じ():
     """relayout_case.MOVES に固定した前の構成が、実際の生成と食い違わないこと（取り込んだ台帳・集計・_incoming は生成しない）。"""
     made = {p for p in [*C.MOVES, *C.STAYS] if "取り込んだ台帳" not in p and "集計" not in p and not p.startswith("_incoming/")}
     # 前の構成（0.7.3 まで）のファイル名は様式の名前を含む。0.7.4 で名前から外した（backlog 113-2）
-    assert {re.sub(r"_(デジタル庁|IPA)様式(?=\.)", "", p) for p in made} == set(EXPECTED)
+    # 0.7.7 で足した成果物定義書は前の構成に無い
+    assert {re.sub(r"_(デジタル庁|IPA)様式(?=\.)", "", p) for p in made} == set(EXPECTED) - {"00-common/DOC-X04_成果物定義書.pptx"}

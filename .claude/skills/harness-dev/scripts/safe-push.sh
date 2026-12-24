@@ -21,8 +21,9 @@ if echo "$added" | grep -qE '^\+(<<<<<<<|=======$|>>>>>>>)'; then
   echo "safe-push: 衝突の印が残っている" >&2; ng=1
 fi
 # 手元のパスの形は、この台本そのものが引っかからないように切って組む
-home_pat='/'"home"'/[a-z]'; tmp_pat='/'"tmp"'/[a-zA-Z]'; mail_pat='[A-Za-z0-9._%+-]+@(gmail|yahoo|outlook|hotmail|icloud)\.'
-if echo "$added" | grep -E "$home_pat|$tmp_pat|$mail_pat" | grep -vE '/'"tmp"'/x|/x/'"home" >/dev/null; then
+# 絶対パスの頭だけを見る（.claude/state の下の tmp のような、相対のパスの中の tmp は数えない）
+home_pat='(^|[^A-Za-z0-9_./-])/'"home"'/[a-z]'; tmp_pat='(^|[^A-Za-z0-9_./-])/'"tmp"'/[a-zA-Z]'; mail_pat='[A-Za-z0-9._%+-]+@(gmail|yahoo|outlook|hotmail|icloud)\.'
+if echo "$added" | grep -E "$home_pat|$tmp_pat|$mail_pat" >/dev/null; then
   echo "safe-push: 公開してはいけない文字（手元のパス・メール）がある:" >&2
   echo "$added" | grep -nE "$home_pat|$tmp_pat|$mail_pat" | head -5 >&2; ng=1
 fi

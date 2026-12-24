@@ -17,8 +17,8 @@ description: 汎用版（このリポジトリ）の Skill・担当の定義・�
 
 ## 2. 方法を洗い出す
 
-- 出典は原文を `curl` で取る（WebFetch は要約になる）。取れない・読んでいないものは「未確認」と書く。有料の規格の本文は買わない
-- 規格・公的な手引きだけにしない。実務の記事（Zenn・Qiita・はてなブックマーク・技術ブログ・登壇資料）も当たる。種別（規格・公的な手引き／実務の記事／出典の無い慣習）を分けて持つ
+- 出典は原文を `curl` で取る（WebFetch は要約になる）。取れない・読んでいないものは「未確認」と書く。有料の規格の本文は買わない。止める: なし
+- 規格・公的な手引きだけにしない。実務の記事（Zenn・Qiita・はてなブックマーク・技術ブログ・登壇資料）も当たる。種別（規格・公的な手引き／実務の記事／出典の無い慣習）を分けて持つ。止める: test_methods.py::test_ME1_慣習の記事に立場が無いと出る（方法の台帳の中だけ）
 - 記事 1 本を決まりにしない。同じことを言う別々の書き手が 2 人以上で「実務で広く見られる」。記事ごとに立場（同じ／別／関係）と、その立場にした本文の一文の引用を書く。止める: test_methods.py::test_慣習は同じことを言う別々の書き手が2人以上で広く見られる（方法の台帳の中だけ）
 - 個人の記事は題・URL・場だけを書く。本名・ハンドルを公開の所に書かない。止める: なし
 - 役を名乗った意見（「〜の目で」）を根拠にしない。報告と PR 本文に「方法 | 出典 | 当てた所 | 確かめ方 | 当てなかった理由」の表を置く。止める: なし
@@ -44,7 +44,7 @@ description: 汎用版（このリポジトリ）の Skill・担当の定義・�
 - 回すテストは道具で選ぶ: `bash .claude/skills/harness-dev/scripts/changed-tests.sh`。変えたテスト・変えた道具を読むテスト・変えた yaml と json の名前を書いているテストを全部出す。「変えたテストファイルだけ」ではない。当たるのが全体の 3 割を超えると、変えたテストと test_<道具>.py だけに絞り、残りは CI に任せる。止める: なし（選んだテストを回さずに push しても止まらない）
 - 重い処理（pytest・render・visual_check・build_docs・docker compose）は `bash .claude/skills/harness-dev/scripts/heavy.sh <コマンド>` を前に付ける。同じ PC の担当は同じ `HARNESS_LOCK_DIR` を使う。止める: heavy.sh（payload の中で名指しの無い pytest は終了 3）
 - 手元で全件を回さない。全件は CI が回す（CI の合格がマージの条件なので、全件は必ずどこかで通る）。止める: heavy.sh
-- pytest は `-n 2` まで、`-m "not needs_office"` を付ける。例: `cd payload && bash ../.claude/skills/harness-dev/scripts/heavy.sh uv run --with pytest-xdist pytest -q -n 2 -m "not needs_office" tests/tools/test_x.py`。止める: なし（heavy.sh は -n の数を見ない）
+- pytest は `-n 2` まで、`-m "not needs_office"` を付ける。例: `cd payload && bash ../.claude/skills/harness-dev/scripts/heavy.sh uv run --with pytest-xdist pytest -q -n 2 -m "not needs_office" tests/tools/test_<変えた所>.py`。止める: なし（heavy.sh は -n の数を見ない）
 - 根の `uv run pytest -q` と数秒の処理は速い列（heavy.sh が自動で、ほかは `HEAVY_FAST=1`）。止める: heavy.sh
 - 本物の Office を使わない（`visual_check --engine libreoffice`・`render.py --office-fit off`）。止める: なし
 - テストは裏で回し、前で待つ（`until ! pgrep -f pytest >/dev/null; do sleep 30; done`）。終わったら出力の最後の「N passed」の行を自分で読み、報告に写す。止める: なし

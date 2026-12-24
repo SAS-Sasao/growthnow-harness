@@ -1,0 +1,210 @@
+"""Skill の形（Agent Skills の仕様）と、汎用版を直す作業の Skill（harness-dev）の台本の検査（backlog 344）。
+
+- 仕様: name は小文字・数字・ハイフンで 64 字まで、親のフォルダの名前と同じ。description は 1〜1024 字。SKILL.md は 500 行未満。
+  SKILL.md から指す references/・scripts/ のファイルがある
+- Skill に書いた決めの「止める」に挙げたテストが、実在する（名前が変わって指す先が消えたら落ちる）
+- 台本に手元のパスを書かない（公開リポジトリ）
+- 台本の決め: changed-tests.sh は変えた道具を読むテストを選ぶ／heavy.sh は payload の全件の pytest を止める／
+  safe-push.sh は衝突の印・手元のパス・公開しない語があれば push しない
+"""
+from __future__ import annotations
+
+import os
+import pathlib
+import re
+import subprocess
+
+import pytest
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SKILL_DIRS = [ROOT / ".claude/skills", ROOT / "payload/.claude/skills", ROOT / "payload-infra/.claude/skills"]
+SKILLS = sorted(p for d in SKILL_DIRS for p in d.glob("*/SKILL.md"))
+DEV = ROOT / ".claude/skills/harness-dev"
+SCRIPTS = DEV / "scripts"
+TEST_DIRS = [ROOT / "tests", ROOT / "payload/tests"]
+# 決めを書いた Skill（「止める」にテストの名前を挙げる）
+RULE_SKILLS = [DEV, ROOT / "payload/.claude/skills/customer-docs"]
+
+
+def front(path: pathlib.Path) -> dict:
+    m = re.match(r"\A---\n(.*?)\n---\n", path.read_text(encoding="utf-8"), re.S)
+    assert m, f"{path.relative_to(ROOT)} に frontmatter が無い"
+    return yaml.safe_load(m.group(1))
+
+
+@pytest.mark.parametrize("path", SKILLS, ids=lambda p: p.relative_to(ROOT).parent.as_posix())
+def test_Skill_は仕様の形に合う(path):
+    meta = front(path)
+    name = meta.get("name", "")
+    assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name) and len(name) <= 64, name
+    assert name == path.parent.name
+    desc = meta.get("description", "")
+    assert 1 <= len(desc) <= 1024, len(desc)
+    assert len(path.read_text(encoding="utf-8").splitlines()) < 500
+    body = path.read_text(encoding="utf-8")
+    for rel in re.findall(r"\]\(((?:references|scripts|assets)/[^)#]+)\)", body):
+        assert (path.parent / rel).is_file(), rel
+
+
+def cited(skill: pathlib.Path) -> set[tuple[str, str | None]]:
+    """Skill の文（SKILL.md と references）が挙げる (テストのファイル名, 関数名) の組。"""
+    out = set()
+    for f in [skill / "SKILL.md", *sorted((skill / "references").glob("*.md"))]:
+        text = f.read_text(encoding="utf-8")
+        for file, func in re.findall(r"(test_[\w]+\.py)(?:::(test_[^\s`（）()・、。|]+))?", text):
+            out.add((file, func or None))
+    return out
+
+
+def test_決めを書いた_Skill_が挙げるテストは実在する():
+    defined: dict[str, set[str]] = {}
+    for d in TEST_DIRS:
+        for f in d.rglob("test_*.py"):
+            names = set(re.findall(r"^def (test_\w+)", f.read_text(encoding="utf-8"), re.M))
+            defined.setdefault(f.name, set()).update(names)
+    missing = []
+    for skill in RULE_SKILLS:
+        if not skill.is_dir():
+            continue
+        for file, func in sorted(cited(skill), key=str):
+            if file not in defined or (func and func not in defined[file]):
+                missing.append(f"{skill.name}: {file}::{func}")
+    assert missing == []
+
+
+def test_決めを書いた_Skill_は決めごとに止めるを書く():
+    body = (DEV / "SKILL.md").read_text(encoding="utf-8")
+    rules = [ln for ln in body.splitlines() if re.match(r"^(- |\d+\. )", ln)]
+    assert rules and all("止める" in ln for ln in rules), [ln for ln in rules if "止める" not in ln]
+
+
+# 絶対パスの頭だけを見る（.claude/state の下の tmp のような、相対のパスの中の tmp は数えない）
+LOCAL = re.compile(r"(?<![\w./-])/" + "home" + r"/[a-z]|(?<![\w./-])/" + "tmp" + r"/[a-zA-Z]|@(gmail|yahoo|outlook)\.")
+
+
+def test_Skill_の台本と文に手元のパスを書かない():
+    found = []
+    for d in SKILL_DIRS:
+        for f in d.rglob("*"):
+            if f.is_file() and f.suffix in {".sh", ".py", ".md"}:
+                for n, ln in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+                    if LOCAL.search(ln):
+                        found.append(f"{f.relative_to(ROOT)}:{n}")
+    assert found == []
+
+
+def sh(*args, cwd, env=None, check=False):
+    e = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+         "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid", **(env or {})}
+    return subprocess.run(list(args), cwd=cwd, env=e, capture_output=True, text=True, check=check)
+
+
+def write(root: pathlib.Path, rel: str, text: str) -> None:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+@pytest.fixture
+def repo(tmp_path):
+    """origin（bare）と、main を持つ clone。汎用版の形（payload/tools・payload/tests・tests）だけ。"""
+    origin, work = tmp_path / "origin.git", tmp_path / "work"
+    sh("git", "init", "-q", "--bare", "-b", "main", str(origin), cwd=tmp_path, check=True)
+    sh("git", "clone", "-q", str(origin), str(work), cwd=tmp_path, check=True)
+    write(work, "payload/tools/alpha.py", "X = 1\n")
+    write(work, "payload/tools/beta.py", "Y = 1\n")
+    write(work, "payload/tests/tools/test_alpha.py", "import alpha\n")
+    write(work, "payload/tests/tools/test_uses_alpha.py", "from alpha import X\n")
+    write(work, "payload/tests/tools/test_list.py", "NAME = 'lists.yaml'\n")
+    for i in range(7):
+        write(work, f"payload/tests/tools/test_other{i}.py", "import beta\n")
+    write(work, "tests/harness/test_root.py", "\n")
+    write(work, "docs/lists.yaml", "a: 1\n")
+    sh("git", "add", "-A", cwd=work, check=True)
+    sh("git", "commit", "-q", "-m", "base", cwd=work, check=True)
+    sh("git", "push", "-q", "origin", "HEAD:main", cwd=work, check=True)
+    sh("git", "fetch", "-q", "origin", cwd=work, check=True)
+    sh("git", "switch", "-q", "-c", "feat/x", cwd=work, check=True)
+    return work
+
+
+def changed_tests(work):
+    r = sh("bash", str(SCRIPTS / "changed-tests.sh"), cwd=work)
+    assert r.returncode == 0, r.stderr
+    return sorted(ln for ln in r.stdout.splitlines() if ln)
+
+
+def test_changed_tests_は変えた道具を読むテストと変えた一覧を名指しするテストを出す(repo):
+    write(repo, "payload/tools/alpha.py", "X = 2\n")
+    write(repo, "docs/lists.yaml", "a: 2\n")
+    assert changed_tests(repo) == ["payload/tests/tools/test_alpha.py", "payload/tests/tools/test_list.py",
+                                   "payload/tests/tools/test_uses_alpha.py"]
+
+
+def test_changed_tests_は_3_割を超えると変えたテストと同じ名前のテストだけにする(repo):
+    write(repo, "payload/tools/beta.py", "Y = 2\n")
+    write(repo, "payload/tests/tools/test_alpha.py", "import alpha  # changed\n")
+    r = sh("bash", str(SCRIPTS / "changed-tests.sh"), cwd=repo)
+    assert "3 割を超える" in r.stderr
+    assert r.stdout.split() == ["payload/tests/tools/test_alpha.py"]
+
+
+def heavy(cwd, *cmd, env=None):
+    locks = cwd.parent / "locks"
+    locks.mkdir(exist_ok=True)
+    (locks / "limits").write_text("1 0 100000\n", encoding="utf-8")   # 試しでは PC の混み具合で待たせない
+    return sh("bash", str(SCRIPTS / "heavy.sh"), *cmd, cwd=cwd, env={"HARNESS_LOCK_DIR": str(locks), **(env or {})})
+
+
+def test_heavy_は_payload_の中の名指しの無い_pytest_を止める(repo):
+    r = heavy(repo / "payload", "pytest", "-q")
+    assert r.returncode == 3 and "全件" in r.stderr
+    assert "全件" not in heavy(repo / "payload", "pytest", "--version", "tests/tools/test_alpha.py").stderr
+
+
+def test_heavy_は中のコマンドの終了コードを返し_待ちと実行を記録する(repo):
+    assert heavy(repo, "false").returncode == 1
+    assert heavy(repo, "true", env={"HEAVY_FAST": "1"}).returncode == 0
+    log = (repo.parent / "locks/timing.tsv").read_text(encoding="utf-8")
+    assert "rc=1" in log and "速い列" in log
+
+
+def push(repo, *args, env=None):
+    return sh("bash", str(SCRIPTS / "safe-push.sh"), *args, cwd=repo, env=env)
+
+
+def commit(repo, rel, text):
+    write(repo, rel, text)
+    sh("git", "add", rel, cwd=repo, check=True)
+    sh("git", "commit", "-q", "-m", rel, cwd=repo, check=True)
+
+
+def test_safe_push_は衝突の印があれば_push_しない(repo):
+    commit(repo, "docs/a.md", "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> main\n")
+    r = push(repo, "-q", "origin", "HEAD")
+    assert r.returncode == 1 and "衝突の印" in r.stderr
+    assert "feat/x" not in sh("git", "ls-remote", "origin", cwd=repo).stdout
+
+
+def test_safe_push_は手元のパスがあれば_push_しない(repo):
+    commit(repo, "docs/a.md", "置き場は " + "/" + "home" + "/someone/work にある\n")
+    r = push(repo, "-q", "origin", "HEAD")
+    assert r.returncode == 1 and "手元のパス" in r.stderr
+
+
+def test_safe_push_は公開しない語の一覧の語があれば_push_しない(repo, tmp_path):
+    words = tmp_path / "private.txt"
+    words.write_text("架空の社内の呼び名\n", encoding="utf-8")
+    commit(repo, "docs/a.md", "架空の社内の呼び名で決めた\n")
+    r = push(repo, "-q", "origin", "HEAD", env={"HARNESS_PRIVATE_WORDS_FILE": str(words)})
+    assert r.returncode == 1 and "公開しない語" in r.stderr
+
+
+def test_safe_push_は検査が通れば_push_し_引数が無ければ検査だけ(repo):
+    commit(repo, "docs/a.md", "ふつうの文\n")
+    assert push(repo).returncode == 0
+    assert "feat/x" not in sh("git", "ls-remote", "origin", cwd=repo).stdout
+    r = push(repo, "-q", "origin", "HEAD:refs/heads/feat/x")
+    assert r.returncode == 0, r.stderr
+    assert "feat/x" in sh("git", "ls-remote", "origin", cwd=repo).stdout

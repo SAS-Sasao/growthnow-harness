@@ -325,7 +325,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td><div class="cw">鮮度を見せ、古さを仕組みで止める（気をつけるで終わらせない）</div></td>
 <td><div class="cw xl">出典の無い慣習ではない（下の記事が 4 本）</div></td>
 <td><div class="cw xl">TOKIUM（上）同じ:「各ページ冒頭に取得日とコミット SHA を書いています」。atama plus（上）同じ:「レビュー待ちのページには、その状態を表示し、確認済みのページと区別しています」。LAPRAS の技術ブログ（Zenn・2022-05-09・https://zenn.dev/lapras_inc/articles/documentation_inspired_by_http_cache）同じ: Fresh と Stale を分け「Stale状態になったリソースは、オリジンに対して内容が最新であるか再検証」。エムスリーの技術ブログ（2026-08-27・https://www.m3tech.blog/entry/2026/08/27/100000）同じ:「気をつける、ではなく仕組みで追従を強制することにしました」。広く見られる（4 本）</div></td>
-<td><div class="cw xl">案件概要の冒頭の札に、元の原本の版（コミットの短い SHA）・作った日・最新の承認のタグ。生成物に元の原本の指紋を入れ、<code class="nw">render.py --check</code> が比べる</div></td>
+<td><div class="cw xl">案件概要の冒頭の札に、原本の日付（作った日）・最新の承認のタグ・要確認の組の数・元の原本の数。<code class="nw">render.py --check</code> が今の原本から作った頁と比べる。コミットの短い SHA は入れない（実装 2026-12-25: 原本と生成物を同じコミットに入れると、作る時点では SHA が決まらず、<code class="nw">--check</code> が毎回差を出すため。原本の日付は既存の <code class="nw">source_date</code> と同じ決め方）</div></td>
 <td><div class="cw">検査 OB-C2。案件の CI の <code class="nw">render.py --check</code> で古い案件概要が落ちること（テスト）</div></td>
 <td><div class="cw xl">—</div></td>
 </tr>
@@ -512,7 +512,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>11 まだ決まっていないこと</td>
-<td><div class="cw xl">回答待ちの問合せ（期限・止めているもの。内部で答える問合せも含めて回答する側を列に出す）、対応中・未着手のリスク（影響の大きい順）、設計の課題</div></td>
+<td><div class="cw xl">回答の無い問合せ（状態が下書き・送付済のもの。期限の近い順に 20 件まで、問いは 80 字で切り、全文は問合せ一覧。期限・止めているもの。内部で答える問合せも含めて回答する側を列に出す）、対応中・未着手のリスク（影響の大きい順）、設計の課題</div></td>
 <td><div class="cw xl"><code class="nw">inquiries.yaml</code>（状態が回答待ちのもの。<code class="nw">answer_by</code> で内部と顧客を分けて出す）、<code class="nw">risks.yaml</code>（<code class="nw">status</code> が 未着手・対応中）、最新の設計の実行の記録の <code class="nw">design_issues</code></div></td>
 <td><div class="cw">なし（表）</div></td>
 <td><div class="cw">0 件なら「0 件」（章は消さない。OB-6）</div></td>
@@ -534,8 +534,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td>14 どこに何があるか</td>
 <td><div class="cw xl">工程ごとの成果物（名前・何が書いてあるか・状態）と、元の原本の置き場</div></td>
-<td><div class="cw xl">目録 <code class="nw">docs/documents.yaml</code>（<code class="nw">name</code>・<code class="nw">summary</code>・<code class="nw">phase</code>）、成果物一覧の状態、逆向きの目次（<code class="nw">_trace.html</code> と同じ元）</div></td>
-<td><div class="cw">成果物の関連の図（まとめた図 <code class="nw">compact</code>）</div></td>
+<td><div class="cw xl">目録 <code class="nw">docs/documents.yaml</code>（<code class="nw">name</code>・<code class="nw">summary</code>・<code class="nw">stage</code>）、成果物一覧の状態、逆向きの目次（<code class="nw">_trace.html</code> と同じ元）</div></td>
+<td><div class="cw">成果物の関連の図（成果物一覧と同じ詳しい図。まとめた図 <code class="nw">compact</code> は強調する文書が要る形のため、実装では詳しい図にした）</div></td>
 <td><div class="cw">—</div></td>
 </tr>
 </tbody>
@@ -759,7 +759,7 @@ uv run python tools/impact.py --rows                  # 今の出し方（行の
 <ul>
 <li>汎用版の HTML の様式をそのまま使う: <code class="nw">tools/render.py</code> の頁の枠（<code class="nw">page</code>）・<code class="nw">tools/doc_style.py</code> の色の変数（ライト・ダーク）・冒頭の「この文書について」（目録の <code class="nw">purpose</code>・<code class="nw">readers</code>）・章の lead・図と表の対</li>
 <li>図は既存の図の部品だけを使う（<code class="nw">business_overview</code>・<code class="nw">process_map</code>・<code class="nw">architecture</code>・<code class="nw">cloud_overview</code>・<code class="nw">org</code>・<code class="nw">master_schedule</code>・<code class="nw">scope</code>・成果物の関連の図）。新しい図は作らない</li>
-<li>冒頭に鮮度の札の帯（元の原本の版・作った日・承認のタグ・要確認の数）</li>
+<li>冒頭に鮮度の札の帯（作った日・最新の承認のタグ・要確認の組の数・元の原本の数。SHA を入れない理由は 2 章 OB-3）</li>
 <li>読む順の段（最初の 1 時間・1 日目・1 週目）は、目次の章への飛び先と、その段の確かめの問い（答えは折りたたみ）</li>
 <li>見た目の確かめは、補う前の原本（今の試しの案件のまま）と、欠けを補った原本の 2 通りで描いて撮り、両方を見る</li>
 </ul>

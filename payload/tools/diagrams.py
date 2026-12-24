@@ -40,6 +40,7 @@ import re
 import sys
 import unicodedata
 from typing import Any, Callable
+import id_shapes
 
 import yaml
 
@@ -62,7 +63,7 @@ EXTF = f"color-mix(in srgb,{INFO} 13%,{BG2})"   # 外部のシステムの塗り
 
 FONT = "font-family:" + ST.font_css().replace('"', "'")   # 字体は templates/style.yaml（SVG の属性の中なので一重引用符）
 
-ID_RE = re.compile(r"\b(?:RFP|IN|RQ|TM|SH|BR|BP|FN|NF|AR|INQ|WBS|RK|IS|ES|DC|TS|Q|MT|CM)-\d+\b")
+ID_RE = id_shapes.FIGURE_RE
 TBD_RE = re.compile(r"TBD|未定|未決")
 LONG_LINES = 4          # 箱の幅でこの行数を超える文は「label が無い長い文」として図の下に出す
 LABEL_MAX = 20          # label の目安の字数（spec_check の警告の閾値）
@@ -3299,7 +3300,7 @@ def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
         sh_need = max(46, box_need(name, SW_, size=11.5, sub=sub, rpad=0) + 11)
         row_h = max(sh_need, col_h)
         h = f.box(SX, y + (row_h - sh_need) / 2, SW_, sh_need, name, sub=sub, size=11.5, fill=SYSF, stroke=AC,
-                  shape="screen", tbd=screen_open(sc), href=f"#id-{sid}", title=re.sub(r"\s*[（(]?SH-\d{2,3}[）)]?", "", norm(sc.get("purpose"))) or None, ref=sid)
+                  shape="screen", tbd=screen_open(sc), href=f"#id-{sid}", title=re.sub(rf"\s*[（(]?{id_shapes.of('SH')}[）)]?", "", norm(sc.get("purpose"))) or None, ref=sid)
         spos[sid] = (y + (row_h - sh_need) / 2, h)
         fy = y + (row_h - col_h) / 2
         for fid, hh in zip(mine, fh_):

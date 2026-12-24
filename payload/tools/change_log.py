@@ -29,6 +29,7 @@ import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
 import doc_style as ST  # noqa: E402
+import id_shapes  # noqa: E402
 from intake import append_rows, set_fields  # noqa: E402
 
 FILE = "docs/00-project/changes.yaml"
@@ -46,8 +47,8 @@ LISTS = {"change_kind": {"label": "変更の種類", "values": KINDS}, "change_d
          "change_effect": {"label": "影響の有無", "values": EFFECTS},
          "contract_change": {"label": "契約の変更の要否", "values": CONTRACT_CHANGES}}
 WAIT_DAYS = 14   # 起票から判断が無いまま知らせる日数
-ID_RE = re.compile(r"^CR-\d{3,}$")
-CR_IN_TEXT = re.compile(r"(?<![A-Za-z0-9])CR-\d{3,}")
+ID_RE = re.compile(rf"^{id_shapes.FORMAT['CR']}$")   # 番号の書式（形と重なりはこの道具が見る）
+CR_IN_TEXT = re.compile(rf"(?<![A-Za-z0-9]){id_shapes.of('CR')}")
 HEAD = """# 変更管理台帳の原本（DOC-P18）。範囲・日程・費用を変える依頼を 1 件ずつ残す。tools/change_log.py draft が起票の案を足す。
 # 影響（impact。日程・費用の有無と額・品質）を調べて書いてから判断する。判断・判断者・判断日・会議体・契約の扱い・双方の承認は人が決めて書く。
 """
@@ -100,7 +101,7 @@ def _approved(r: dict, side: str) -> bool:
 
 
 def next_id(items: list[dict]) -> str:
-    nums = [int(m.group(1)) for r in items if (m := re.match(r"^CR-(\d+)$", _s(r.get("id"))))]
+    nums = [int(m.group(1)) for r in items if (m := re.match(rf"^{id_shapes.of('CR', capture=True)}$", _s(r.get("id"))))]
     return f"CR-{max(nums, default=0) + 1:03d}"
 
 

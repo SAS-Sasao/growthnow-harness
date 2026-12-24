@@ -51,6 +51,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
@@ -456,7 +457,7 @@ def _people(stakeholders: dict | None, plan: dict | None) -> dict[str, tuple[str
         ws = row.get("who") if isinstance(row, dict) else None
         for w in ws if isinstance(ws, list) else [ws]:
             w = str(w or "").strip()
-            if w and not re.fullmatch(r"SH-\d{2,3}", w):
+            if w and not re.fullmatch(id_shapes.of("SH"), w):
                 out.setdefault(w, ("", VENDOR))
     return out
 
@@ -1253,8 +1254,8 @@ def summarize(folder: pathlib.Path, docs: list[dict], today: str = "", dest: pat
 
 # ---------------------------------------------------------------- 確認と取込（共有の場から落とした台帳。オーナー 2026-12-20 夜）
 LEDGER_RE = re.compile(r"(DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)")
-CR_RE = re.compile(r"(?<![A-Za-z0-9])CR-\d{3,}")
-INQ_RE = re.compile(r"(?<![A-Za-z0-9])INQ-\d{3,}")
+CR_RE = re.compile(rf"(?<![A-Za-z0-9]){id_shapes.of('CR')}")
+INQ_RE = re.compile(rf"(?<![A-Za-z0-9]){id_shapes.of('INQ')}")
 REQUIRED = {NEW_SHAPE: ("no", "round", "where", "category", "severity", "what", "by", "status"),
             SHAPE_1221: ("no", "where", "what", "by", "status"), SHAPE_19: ("no", "where", "what", "by", "status")}
 PEOPLE_KEYS = ("by", "handler", "answerer")          # answerer は 19 列の形の台帳だけ

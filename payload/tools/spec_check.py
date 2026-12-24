@@ -123,6 +123,7 @@
      E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
   Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
      Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
+     Y6 参照の項目の値が ID の形でない（SC-01a・SC01・SC－01・sc-01。どの検査も読まないので警告）/
      Y5 流れの書き方（{…}・[…]）で、引用符の無い値がカンマで切れている（{text: 1,000 件} は「1」になる。エラー。
      project.yaml・docs/・specs/ の YAML の全部）
   I  インフラ（tools/infra_docs.py。オーナー指示 2026-12-20）: I1 インフラ方針書（要件の infra-policy.yaml）が無い・記載事項
@@ -161,6 +162,7 @@ from typing import NamedTuple
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import render_forms  # noqa: E402
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
@@ -173,11 +175,9 @@ import data_std  # noqa: E402  （データ設計の標準。D9〜D15・D25。�
 import common_scan  # noqa: E402  （画面の型と共通部品。UI1〜UI15。オーナー指摘 2026-12-24）
 import check_levels  # noqa: E402  （警告の優先度・残す理由・ゲートの記録と格上げ。オーナー承認 2026-12-22）
 
-ID_RE = re.compile(
-    r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
-    r"FN-\d{3}|NF-\d{2}|AR-\d{2}|IS-\d{2}|RK-\d{2}|ES-\d{2}|BT-\d{2}|SC-\d{3}|RP-\d{2}|"
-    r"IF-\d{2}|DP-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2}|CE-\d{3}|DA-\d{2})\b"
-)
+# 参照として読む ID の形（定義は tools/id_shapes.py の 1 か所。桁は決めない。無い ID は Y3 が見つける）
+ID_KINDS = id_shapes.CHECKED_KINDS
+ID_RE = id_shapes.REF_RE
 # 外部キーとして ID を持つ項目の名前
 REF_KEYS = {
     "to", "source", "requests", "target_roles", "process", "context", "blocks", "reflected_to",
@@ -192,6 +192,9 @@ TEXT_KEYS = {
     "as_is", "to_be",
 }
 SKIP_TEXT_FILES = {"rfp-items.yaml", "requests.yaml", "intake.yaml", "inquiries.yaml", "glossary.yaml"}
+# 地の文を書かず ID だけを書く項目。ID を 1 つも含まない値は Y6（ほかの項目は、ID の書き損じに見える値だけ）
+ID_ONLY_KEYS = {"apis", "batches", "br", "depends_on", "fn", "inquiry", "interfaces", "module", "nf", "reflected_to", "requests",
+                "screens", "supersedes", "target_roles", "terms", "x-fn"}
 ALWAYS_EXISTS = {"BR-000"}
 REQ_DIR = "docs/01-requirements"
 DESIGN_DIR = "docs/02-design"
@@ -334,6 +337,9 @@ class Repo:
         for x in (self.design.get("architecture.yaml") or {}).get("data_protection") or [] if aw else []:   # 異常とデータの保護（DP-NN）
             if isinstance(x, dict):
                 self.define(x.get("id"), aw)
+        for x in (self.req.get("traceability.yaml") or {}).get("new") or []:   # 追跡表の現行に無い新規の行（TL-NN。items の行は上で登録）
+            if isinstance(x, dict):
+                self.define(x.get("id"), self.rp("traceability.yaml"))
         for eid, e in self.entities.items():
             self.define(eid, e["_file"])
         for rid, r in self.rules.items():
@@ -342,6 +348,9 @@ class Repo:
             self.define(api_id, "openapi.yaml")
         for where, ut in self.units:
             self.define(ut.get("id"), where)
+        # 要件の段の想定の画面（functional-requirements.yaml の screens）。指してよい ID。定義の場所は設計の画面一覧なので ids に入れない
+        screens = self.req.get("functional-requirements.yaml", {}).get("screens")
+        self.assumed_screens = {str(x["id"]) for x in screens or [] if isinstance(x, dict) and x.get("id")}
 
     def _load(self, base: str, area: str) -> dict[str, dict]:
         out: dict[str, dict] = {}
@@ -385,7 +394,7 @@ class Repo:
                     yield op["x-id"], op | {"_path": f"{method.upper()} {path}"}
 
     def exists(self, i: str) -> bool:
-        return i in self.ids or i in ALWAYS_EXISTS
+        return i in self.ids or i in ALWAYS_EXISTS or i in self.assumed_screens
 
     def r(self, name):
         return self.req.get(name, {})
@@ -549,6 +558,8 @@ def check_refs(repo: Repo, rep: Report):
             for i in ID_RE.findall(val):
                 if not repo.exists(i):
                     rep.err("Y3", where, f"{key} の {i} が見つからない")
+            if id_shapes.malformed(val, key in ID_ONLY_KEYS):
+                rep.warn("Y6", where, f"{key} の「{val.strip()[:40]}」は ID の形でない（接頭-番号。例 SC-01）。参照として読まないので実在を確かめない")
     check_deleted_refs(repo, rep)
 
 
@@ -754,12 +765,12 @@ def inquiry_links(repo: Repo):
             iid = it.get("id")
             if not iid:
                 continue
-            if own and re.match(r"(INQ-\d{3}|Q-\d{2})$", str(iid)):
+            if own and re.match(rf"{id_shapes.of('INQ', 'Q')}$", str(iid)):
                 targets[iid] = (where, set(ID_RE.findall(" ".join(map(str, as_list(it.get("blocks")))))))
             refs = set()
             for key, val in walk({k: v for k, v in it.items() if not (own and k == "question")}):
                 if key in ("inquiry", "question"):
-                    refs |= {x for x in ID_RE.findall(val) if re.match(r"(INQ-\d{3}|Q-\d{2})$", x)}
+                    refs |= {x for x in ID_RE.findall(val) if re.match(rf"{id_shapes.of('INQ', 'Q')}$", x)}
             if refs and iid not in rows:
                 rows[iid] = (where, refs)
             elif refs:
@@ -1402,7 +1413,7 @@ def check_flows(repo: "Repo", rep: Report):
             out[key] = nxt
             actor = _s(st.get("actor") or st.get("by"))
             if actor:
-                if re.fullmatch(r"(SH|AR)-\d+", actor):
+                if re.fullmatch(id_shapes.of("SH", "AR"), actor):
                     if not repo.exists(actor):
                         rep.warn("P2", where, f"{key} の actor {actor} が、ステークホルダー一覧・全体図に無い")
                 elif not any(actor in n or n in actor for n in exts):
@@ -2258,7 +2269,7 @@ def _plain(s: str) -> str:
 # Q5 の問いの比べ方（backlog 158）。長い問いは句読点・空白・全角半角・語尾をそろえて先頭 16 字、短い問いは句読点も残して全文。
 # 画像の中の文は読めない（対象外）。
 _PROBE_LEN, _LONG_LEN, _LOOSE_MIN, _STRICT_MIN = 16, 40, 8, 5
-_ID_IN_Q = re.compile(r"[（(]?[A-Z]{1,4}-\d{2,4}[）)]?")
+_ID_IN_Q = id_shapes.PAREN_ID_RE
 _WORD = re.compile(r"[ァ-ヴー]{4,}|[一-龠々]{4,}|[A-Za-z][A-Za-z0-9_]{3,}")   # 固有の語の形（4 字以上。短い語は一般の語が多い）
 _SOURCE_DIRS = ("docs", "specs", "templates", "tools", "db")
 _SOURCE_SUFFIX = {".yaml", ".yml", ".md", ".py", ".feature", ".sql", ".json", ".txt", ".csv", ".j2", ".html"}

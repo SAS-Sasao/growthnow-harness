@@ -15,6 +15,7 @@ import re
 
 import yaml
 
+import id_shapes
 import tailor
 
 ASSETS = "docs/01-requirements/00-input/legacy-assets.yaml"
@@ -65,7 +66,7 @@ SECRETS = [(re.compile(p, re.I), name) for p, name in (
 SPOKEN = re.compile(r"(?:password|passwd|pwd|パスワード)[^、。\n]{0,10}?(?:は|を|：|:|＝|=)\s*[「『\"'（(]?(?P<value>[A-Za-z0-9!@#$%^&*_+.\-]{5,})", re.I)
 # 値でないもの: 方式の名前と、この道具群の ID（SC-01・LA-001 など）
 NOT_SECRET = re.compile(r"(?:SHA|MD5|BCRYPT|ARGON|SCRYPT|PBKDF|AES|RSA|UTF|TLS|SSL|OAUTH|SAML|RFC|NIST|FIPS|ISO|BASE64|VARCHAR|CHAR)[-_0-9A-Z]*"
-                        r"|[A-Z]{1,6}(?:-[A-Z]{1,4})?-\d+", re.I)
+                        r"|" + id_shapes.PREFIX_NUM, re.I)
 
 
 def spoken_secret(line: str, known: set[str]) -> bool:

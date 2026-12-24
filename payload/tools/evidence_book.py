@@ -58,6 +58,10 @@ LOG_SHOW = 30     # 成績書に載せるログの行の上限（全文はファ
 UT_RE = re.compile(r"UT_?(\d{3})", re.I)
 IMG_KEEP_W = 1600   # 画像の画素はこの幅まで落とさずに持つ（Excel で拡大して読める）。超えるときだけ縮める
 ROW_PT = 15.0     # 画像を置く行の高さ（pt）。行の高さを固定して、画像の下端を行で数える
+ROW_SLACK = 1.1   # 本物の Excel の PDF で図が行より約 8% 大きく刷られる分の余り（backlog 347 の doc_layout.PIC_ROW_SLACK と同じ）
+# 列の幅 1 の実際の画素。本文の字体（BIZ UDPゴシック 10pt）では 1 字が約 10 px で、doc_layout の UNIT_PT（7 px）より広い。
+# 実測 2026-12-24: 本物の Excel 16.0 と LibreOffice の PDF で、列の幅 131 の表が 1 頁の幅に収まったとき、7 px で決めた画像は表の 0.69 倍に刷られた
+COL_PX, COL_PAD_PX = 10.0, 5.0
 DOCS = {
     "DOC-T06": {"name": "結合テスト成績書",
                 "purpose": "結合テスト仕様書のシナリオとパターンごとに、どの版を、いつ、どの手順で確かめ、期待値に対して実際がどうだったかを、"
@@ -442,7 +446,7 @@ def _put_image(ws, path: pathlib.Path, row: int, width_px: int) -> int:
         buf = io.BytesIO()
         im.save(buf, format="PNG", optimize=True)
     img = XLImage(io.BytesIO(buf.getvalue()))
-    k = min(1.0, width_px / w)
+    k = width_px / w   # 表示の大きさだけを変える（画素は IMG_KEEP_W まで持つ）
     img.width, img.height = int(w * k), int(h * k)
     ws.add_image(img, f"A{row}")
     return _hold_rows(ws, row, img.height)
@@ -455,7 +459,7 @@ def _hold_rows(ws, first: int, height_px: float) -> int:
     if held is not None:
         return held(ws, first, height_px)
     r, total = first, 0.0
-    while total < height_px * 0.75:
+    while total < height_px * 0.75 * ROW_SLACK:
         if ws.row_dimensions[r].height is None:
             ws.row_dimensions[r].height = ROW_PT
         total += ws.row_dimensions[r].height
@@ -568,7 +572,8 @@ def _db_rows(t: dict) -> tuple[list[tuple[str, str, dict, dict]], int]:
     ident = (lambda r: tuple(r.get(k) for k in key)) if key else (lambda r: json.dumps(r, ensure_ascii=False, sort_keys=True))
     before = {ident(r): r for r in t.get("before") or []}
     after = {ident(r): r for r in t.get("after") or []}
-    name = (lambda k: "・".join(f"{c}={v}" for c, v in zip(key, k))) if key else (lambda k: "")
+    lab = t.get("labels") or {}
+    name = (lambda k: "・".join(f"{lab.get(c) or c}={v}" for c, v in zip(key, k))) if key else (lambda k: "")
     out, same = [], 0
     for k, a in after.items():
         if k not in before:
@@ -593,26 +598,28 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
         ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
         return row + 2
     fill = PatternFill(fill_type="solid", fgColor=ST.color("indigo_light"))
-    show = lambda v: "（空）" if v in (None, "") else str(v)   # noqa: E731
+    show = lambda v: "（空）" if v in (None, "") else ({True: "真", False: "偽"}[v] if isinstance(v, bool) else str(v))   # noqa: E731
     for nm, kind, b, a in changed:
         row = _head(ws, row, f"行 {nm}（{kind}）" if nm else kind, ncol)
         head = row
-        for j, h in enumerate(("列", "前", "後", "差"), 1):
+        for j, h in enumerate(("差", "列", "前", "後"), 1):   # 列の名前（論理名）は広い 2 列目、後の値は右の 2 列を結ぶ
             ws.cell(row=row, column=j, value=h)
         ws.merge_cells(start_row=row, end_row=row, start_column=4, end_column=ncol)
         cols = list(dict.fromkeys(list(b) + list(a)))
+        lab = t.get("labels") or {}
         for c in cols:
             row += 1
             vb, va = b.get(c), a.get(c)
             diff = "" if kind == "変わった行" and vb == va else {"新しい行": "追加", "消えた行": "削除"}.get(kind, "変更")
-            for j, v in enumerate((c, show(vb) if b else "—", show(va) if a else "—", diff), 1):
+            cname = f"{lab[c]}（{c}）" if lab.get(c) else c   # 発注元も読むので論理名を主に、物理名を括弧で添える
+            for j, v in enumerate((diff, cname, show(vb) if b else "—", show(va) if a else "—"), 1):
                 cell = ws.cell(row=row, column=j, value=v)
                 cell.alignment = Alignment(wrap_text=True, vertical="top")
             ws.merge_cells(start_row=row, end_row=row, start_column=4, end_column=ncol)
         ST.excel_table(ws, head, 1, row, ncol, id_col=1)
-        for y in range(head + 1, row + 1):   # 変わったセル（後の値）に色と太字。色だけに頼らず「差」の列にも書く
-            if ws.cell(row=y, column=4).value:
-                for x in (3,) if kind != "消えた行" else (2,):
+        for y in range(head + 1, row + 1):   # 変わったセル（後の値。消えた行は前の値）に色と太字。色だけに頼らず「差」の列にも書く
+            if ws.cell(row=y, column=1).value:
+                for x in (4,) if kind != "消えた行" else (3,):
                     ws.cell(row=y, column=x).fill = fill
                     ws.cell(row=y, column=x).font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True)
         DL.fit_rows(ws, head, row)
@@ -624,7 +631,8 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
     return row
 
 
-def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[str, str], sub: int) -> str:
+def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[str, str], sub: int,
+                   ent: dict | None = None) -> str:
     from openpyxl.utils import get_column_letter
     pid = str(p["id"])
     ws, _ = bk._new(f"{pid} {p.get('name', '')}", f"パターン {pid} の前提・手順・期待値（結合テスト仕様書と同じ文）と、実施の結果と操作の後の画面を示す。",
@@ -646,6 +654,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
              ("判定", r["verdict"]), ("備考", r["note"]), ("実施日時", first_at(r) or "—"),
              ("実施者", m.get("executor", "")), ("版", _run_text([m]) if m else ""), ("実施の環境", m.get("env", "")), ("実施の回", prev)]
     row = _kv(ws, 4, pairs, ncol) + 1
+    ent = ent or {}   # 表の名前 → 論理名（エンティティ定義）
     shots: list[tuple] = []   # 下に並べる記録 ("img", 見出し, path) / ("log", 見出し, 行, ファイル) / ("db", 見出し, 表)
     steps = []
     d = r["dir"]
@@ -659,9 +668,11 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
             shots.append(("log", f"【ログ】手順 {i} の間（{rec['log']}、{len(lines)} 行）", lines, str(rec["log"])))
         if rec.get("db") and d is not None:
             for t in _read_db(d / str(rec["db"])):
+                e = ent.get(str(t.get("table")), {})
+                t = {**t, "name": t.get("name") or e.get("name", ""), "labels": t.get("labels") or e.get("labels") or {}}
                 cond = f"、条件 {t['where']}" if t.get("where") else ""
-                nm = f"（{t['name']}）" if t.get("name") else ""
-                shots.append(("db", f"【DB】手順 {i} の前後 表 {t.get('table')}{nm}{cond}（{rec['db']}）", t))
+                tname = f"{t['name']}（{t.get('table')}）" if t.get("name") else str(t.get("table"))
+                shots.append(("db", f"【DB】手順 {i} の前後 表 {tname}{cond}（{rec['db']}）", t))
         steps.append([i, s, "—", "—", "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
     row = _grid(ws, row, "手順", [h for h, _ in PAT_COLS], steps, ncol)
     exps = []
@@ -681,7 +692,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         ws.row_dimensions[1].height = DL.row_height_pt(2, ST.pt("h3", "word"))
     from openpyxl.styles import Font
     from openpyxl.worksheet.pagebreak import Break
-    width_px = int(DL.used_width_pt(ws, ncol) / 0.75 * 0.98)   # 表の幅（pt → px）に合わせる
+    width_px = int(sum(w * COL_PX + COL_PAD_PX for _, w in PAT_COLS) * 0.98)   # 刷ったときの表の幅いっぱい（実際の列の画素で決める）
     nimg = 0
     for b in shots:
         if b[0] == "log":
@@ -708,6 +719,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
     runs = load_runs(evdir or root / EVIDENCE)
     res = results(root, spec, runs)
     fns = fn_names(root)
+    ent = EC.entities(root)
     project = _project_name(root)
     made, index_rows = [], []
     for no, it in enumerate(spec, 1):
@@ -724,7 +736,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
         bk.chapter = 1   # 1 章は結果の一覧（後で先頭に並べる）。パターンは 2-1・2-2… の枝番
         sheets = {}
         for k, p in enumerate(pats, 1):
-            sheets[str(p["id"])] = _pattern_sheet(bk, it, no, p, rs[str(p["id"])], fns, k)
+            sheets[str(p["id"])] = _pattern_sheet(bk, it, no, p, rs[str(p["id"])], fns, k, ent)
         bk.chapter = 0
         lst_rows = []
         for p in pats:

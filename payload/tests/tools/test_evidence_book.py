@@ -417,6 +417,7 @@ def test_手順ごとに画面とログと_DB_の前後を道具が取り_記録
     data = json.loads((root / "out/evidence/order/IT-01_P01_S02.db.json").read_text(encoding="utf-8"))
     t = data["tables"][0]
     assert t["table"] == "order_header" and t["key"] == ["order_no"] and len(t["before"]) == 1 and len(t["after"]) == 2
+    assert t["labels"]["order_no"] == "受注番号"
     assert {r["contact_tel"] for r in t["after"]} == {EC.MASK} and {r["memo"] for r in t["after"]} == {EC.MASK}
     assert sorted(data["masked"]) == ["contact_tel", "memo"]
     psql = [c for c in fake.calls if "psql" in " ".join(c)]
@@ -471,7 +472,8 @@ def test_成績書の手順の行に画面とログと_DB_の別を出し_DB_は
     text = [str(c.value) for c in cells.values()]
     assert any("画面・ログ 1 行・DB 1 表" in t for t in text), text
     assert any("【ログ】手順 2 の間" in t for t in text) and any("POST /api/orders 201" in t for t in text)
-    assert any("【DB】手順 2 の前後" in t and "order_header" in t for t in text)
+    assert any("【DB】手順 2 の前後" in t and "受注ヘッダ（order_header）" in t for t in text)   # 発注元も読むので論理名を主に
+    assert any(t == "状態（status）" for t in text) and any("受注番号=J0000001" in t for t in text)
     changed = [c for c in cells.values() if c.value == "確定" and c.fill is not None and c.fill.fgColor is not None
                and str(c.fill.fgColor.rgb or "").upper().endswith(ST_COLOR_LIGHT())]
     assert len(changed) >= 2, "変わったセル（保留→確定・新しい行）に色が付いていない"
@@ -488,3 +490,15 @@ def test_撮り方の約束にログと_DB_の取り方と伏せる列の規則�
     for w in ("IT-01_P01_S02.log", "IT-01_P01_S02.db.json", "X-Request-ID", "docker compose exec", "default_transaction_read_only",
               "evidence_capture", "伏せ", "evidence:"):
         assert w in t, w
+
+
+def test_画像は刷ったときに表の幅いっぱいになる大きさで置く(tmp_path):
+    """見本で画像が頁の幅の 6 割で字が小さかった（2026-12-24）。列の幅は 1 字が約 10 px で刷られるので、その幅で決める。"""
+    root = project(tmp_path)
+    run_dir(root, "order", good_records())
+    out = tmp_path / "book"
+    EB.build_it(root, out, today="2028-02-16")
+    ws = load_workbook(next(out.glob("DOC-T06_*_IT-01_*.xlsx")))["2-1.P1 通常の受注が確定する"]
+    table_px = sum(w * EB.COL_PX + EB.COL_PAD_PX for _, w in EB.PAT_COLS)
+    for im in ws._images:
+        assert 0.95 * table_px <= im.anchor.ext.cx / 9525 <= table_px

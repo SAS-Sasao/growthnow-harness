@@ -49,7 +49,7 @@ def _now() -> str:
 
 
 def entities(root: pathlib.Path) -> dict[str, dict]:
-    """表の名前 → {name, key（主キーの列）, personal（personal: true の列）}。specs/design/*/entities/*.yaml から。"""
+    """表の名前 → {name, key（主キーの列）, personal（personal: true の列）, labels（列 → 論理名）}。specs/design/*/entities/*.yaml から。"""
     out = {}
     for p in sorted(root.glob("specs/design/*/entities/*.yaml")):
         try:
@@ -60,7 +60,8 @@ def entities(root: pathlib.Path) -> dict[str, dict]:
             continue
         attrs = [a for a in d.get("attributes") or [] if isinstance(a, dict)]
         out[str(d["table"])] = {"name": str(d.get("name") or ""), "key": [str(a["column"]) for a in attrs if a.get("pk") and a.get("column")],
-                                "personal": [str(a["column"]) for a in attrs if a.get("personal") and a.get("column")]}
+                                "personal": [str(a["column"]) for a in attrs if a.get("personal") and a.get("column")],
+                                "labels": {str(a["column"]): str(a.get("name") or "") for a in attrs if a.get("column") and a.get("name")}}
     return out
 
 
@@ -154,7 +155,8 @@ class Recorder:
                 a, ma = mask_rows(self.select(t, str(d.get("where") or "")), personal)
                 masked |= set(mb) | set(ma)
                 tables.append({"table": t, "name": self.ent.get(t, {}).get("name", ""), "where": str(d.get("where") or ""),
-                               "key": self.ent.get(t, {}).get("key") or [], "before": b, "after": a})
+                               "key": self.ent.get(t, {}).get("key") or [], "labels": self.ent.get(t, {}).get("labels") or {},
+                               "before": b, "after": a})
             (self.dir / f"{name}.db.json").write_text(
                 json.dumps({"tables": tables, "masked": sorted(masked)}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
             rec["db"] = f"{name}.db.json"

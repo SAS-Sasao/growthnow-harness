@@ -2000,6 +2000,75 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h3 id="s-315-322-システム化業務フローと図の検査で残した点-2026-12-24-PR-64-の独立レビュー">315〜322 システム化業務フローと図の検査で残した点（2026-12-24。PR #64 の独立レビュー）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>起きること</th>
+<th>直し方の案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">315</td>
+<td data-label="起きること"><div class="cw xl">全体の図で担当をまとめた箱は、代表の文（紙の「請求書を郵送する」など）を出したまま、同じ段の画面へ線を引く。紙の作業が画面を使うように読める</div></td>
+<td data-label="直し方の案"><div class="cw">まとめるときは画面を使う手順の文を代表にする。紙だけの手順からは線を引かない</div></td>
+</tr>
+<tr>
+<td data-label="番号">316</td>
+<td data-label="起きること"><div class="cw xl">業務ごとの図はシステムの手順を機能の名前で描くので、同じ機能を使う手順（販売の許可の確認と拒否など）が同じ名前で 2 回出て、違いが図から消える</div></td>
+<td data-label="直し方の案"><div class="cw">システムの手順の箱は、手順の文を主にし、機能の名前を添える</div></td>
+</tr>
+<tr>
+<td data-label="番号">317</td>
+<td data-label="起きること"><div class="cw xl">作業の流れ（実線）と情報の流れ（点線）が同じ出口から出て短い区間を重ねる。線が箱の縁の数 pt を走る所がある</div></td>
+<td data-label="直し方の案"><div class="cw">出口の辺を種類ごとに分ける。箱の縁からの最小の間隔を図の部品の検査に足す</div></td>
+</tr>
+<tr>
+<td data-label="番号">318</td>
+<td data-label="起きること"><div class="cw xl">要件定義書（全体の図）と基本設計書（業務ごとの図）で、同じ手順の機能の名前が違うことがある（要件の機能と設計の機能の粒度の違い）</div></td>
+<td data-label="直し方の案"><div class="cw">基本設計書の図の注に、設計の機能の名前で描くことを書く</div></td>
+</tr>
+<tr>
+<td data-label="番号">319</td>
+<td data-label="起きること"><div class="cw xl">全体の図の外部のシステムの箱が、問いの形の手順の文（「〜が無いか」）になることがある</div></td>
+<td data-label="直し方の案"><div class="cw">外部のシステムの箱は、受け渡すデータの名前を主にする</div></td>
+</tr>
+<tr>
+<td data-label="番号">320</td>
+<td data-label="起きること"><div class="cw xl">手順の担当と文の向きが食い違う原本（受け手が担当の「請求書を渡す」）を検査が知らせない</div></td>
+<td data-label="直し方の案"><div class="cw">手順の文の動詞と担当の向きを点検表に足す（機械では判定しない）</div></td>
+</tr>
+<tr>
+<td data-label="番号">321</td>
+<td data-label="起きること"><div class="cw xl">要件定義書の業務要件の全体の図と、システム化業務フローの全体の図の 2 枚があり、何を見る図かの違いが読み手に伝わらない</div></td>
+<td data-label="直し方の案"><div class="cw">目録か図の注に、2 枚の役割（やり取りを見る図・作業と情報の流れを見る図）を書く</div></td>
+</tr>
+<tr>
+<td data-label="番号">322</td>
+<td data-label="起きること"><div class="cw xl">業務フロー（スイムレーン）の図で、線が箱の左の縁の 2〜3pt 内側を走る所がある（<code class="nw">figure_lint.lint_svg</code> は縁の 3pt 以内を通り抜けと数えない）</div></td>
+<td data-label="直し方の案"><div class="cw">業務フローの線の引き直しで、箱の縁から離す。直したら許す幅を 2pt に戻す</div></td>
+</tr>
+<tr>
+<td data-label="番号">326</td>
+<td data-label="起きること"><div class="cw xl">業務ごとの図で、右端の列の分かれ目の条件の札が、真下の線と右の線の 2 本の間に入り、どちらの線の札か分かりにくい（試しの案件の出荷指示の「了承が無い」）。右の外に置く幅が無く、<code class="nw">figure_lint</code> の札の決まりは通る</div></td>
+<td data-label="直し方の案"><div class="cw">右端の列で右の辺を使う分かれ目は、列の右に札の幅の余白を取る。空けた後に「反対側のほかの線が近い」を検査に足す</div></td>
+</tr>
+<tr>
+<td data-label="番号">328</td>
+<td data-label="起きること"><div class="cw xl">基本設計書の「システム化業務フロー」のシートで、図が頁の幅の 3 分の 1 ほどしか使わず、箱の中の字が小さい（印刷すると読みにくい見込み。列が 2 本の業務で目立つ）</div></td>
+<td data-label="直し方の案"><div class="cw">列の幅を頁の幅に合わせて配る。配った後の字の大きさ（印刷の倍率を掛けた値）の下限を図の部品の検査に足す</div></td>
+</tr>
+<tr>
+<td data-label="番号">329</td>
+<td data-label="起きること"><div class="cw xl">原本の形の YAML の例に無く、説明の文だけに書いた項目名は <code class="nw">test_render_labels</code> が拾わず、案件の頁に英字のまま出る（<code class="nw">counterpart</code> が試しの案件の見た目の検査で落ちた）</div></td>
+<td data-label="直し方の案"><div class="cw">道具が原本の行から読む鍵（<code class="nw">fn.get(…)</code> など）か、説明の文の「<code class="nw">鍵</code>」を形の見本と照らし、例に無い鍵があれば落とす</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
 <div class="tbl stack">

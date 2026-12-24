@@ -2081,8 +2081,7 @@ def business_overview_notes(m: dict, g: dict | None = None) -> list[str]:
         notes.append("図に引けなかったつながり・札（表にはある）: "
                      + "／".join(f"{nm.get(x['a'], x['a'])} → {nm.get(x['b'], x['b'])}" for x in g["missed"]))
     if m["excluded"]:
-        notes.append("全体図に描かない業務: " + "、".join(
-            (f"{n}: {why}" if "（" in n else f"{n}（{why}）") if why else n for n, why in m["excluded"]))
+        notes.append(BO.excluded_note(m["excluded"]))
     for _, head, items in BO.gaps(m):
         notes.append(head + (": " + "・".join(nid(n, i) if i else n for n, i in items) if items else ""))
     return notes
@@ -3299,7 +3298,8 @@ def fig_scope(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) ->
         oy += h + 8
     if qs:
         qy = top + frame_h - q_h / 2
-        f.add(rect(10, qy, W - 10, q_h, fill=f"color-mix(in srgb,{WARN} 8%,{BG})", stroke=WARN, sw=1.4, rx=10, dash=True))
+        f.add(rect(10, qy, W - 10, q_h, fill=f"color-mix(in srgb,{WARN} 8%,{BG})", stroke=WARN, sw=1.4, rx=10, dash=True,
+                   extra=' data-straddle="1"'))   # 枠の線の上にわざと置く（figure_lint は重なりと数えない）
         f.text(22, qy + 8, f"境目が決まっていないもの（未決 {len(qs)}）— 枠の線の上に置いている", size=11, weight=700, fill=WARN)
         yy = qy + 28
         for r, h in zip(qrows, qrh):
@@ -4778,6 +4778,15 @@ from data_model import KINDS as _DM_KINDS  # noqa: E402
 KINDS.update(_DM_KINDS)
 
 
+def fig_system_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """システム化業務フロー（誰が・どのシステムを使うか。tools/system_flow.py）。of が無ければ業務の全体。"""
+    import system_flow
+    return system_flow.figure(data, doc_id=doc_id, of=of, purpose=purpose, detail=detail)
+
+
+KINDS["system_flow"] = ("システム化業務フロー", fig_system_flow, ("business-requirements",))
+
+
 
 # ---------------------------------------------------------------- 全体テスト計画・移行計画の図（tools/plan_docs.py。オーナー 2026-12-20）
 def fig_v_model(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
@@ -4818,8 +4827,8 @@ def fig_v_model(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) 
     lx_last, rx_last = X0 + (n - 1) * STEP, W - X0 - BW - (n - 1) * STEP
     bh = 46
     f.box(bx, y, bw, bh, m["bottom"], size=12, fill=BG2, stroke=T)
-    f.arrow([(lx_last + BW / 2, tops[-1] + hs[-1]), (bx + 10, y + bh / 2 - 2)], color=T, marker="aT", sw=1.4)
-    f.arrow([(bx + bw - 10, y + bh / 2 - 2), (rx_last + BW / 2, tops[-1] + hs[-1] + 2)], color=AC, marker="aA", sw=1.4)
+    f.arrow([(lx_last + BW / 2, tops[-1] + hs[-1]), (bx - 2, y + bh / 2)], color=T, marker="aT", sw=1.4)
+    f.arrow([(bx + bw + 2, y + bh / 2), (rx_last + BW / 2, tops[-1] + hs[-1] + 2)], color=AC, marker="aA", sw=1.4)
     H = y + bh + 20
     H += f.legend(0, H, [("box", "工程（文書を作る）"), ("sys", "テストの段（確かめる）"),
                          ("dashline", "左の工程で作った仕様で、右の段を確かめる")], width=W)

@@ -1,0 +1,706 @@
+"""システム化業務フロー（tools/system_flow.py）: 誰が・どのシステムを使って・何をするかの図と対の表。
+
+手順と画面・機能・データの対応、全体（業務の単位）と業務ごと（手順の粒度）の配置、線が箱の文字を横切らないこと、
+PowerPoint・Excel・HTML への出し方。
+"""
+import pathlib
+import re
+import zipfile
+
+import business_overview as BO
+import design_books as DB
+import diagrams as dg
+import figure_lint as FL
+import pytest
+import render
+import render_slides as rs
+import system_flow as sf
+import yaml
+from openpyxl import load_workbook
+from pptx import Presentation
+from test_render import make
+
+STAKEHOLDERS = """
+items:
+  - {id: SH-01, role: 医療機関の担当者, dept: 医療機関, side: 社外}
+  - {id: SH-02, role: 営業事務, dept: 業務課, side: 社内}
+  - {id: SH-03, role: 経理の担当, dept: 経理部, side: 社内}
+"""
+BUSINESS = """
+overview: {system: 販売管理システム}
+processes:
+  - id: BP-01
+    name: 受注
+    trigger: 注文が届く
+    next_process: [BP-02]
+    outcomes: [{id: OC-1, label: 受注が確定する}]
+    flow:
+      - {id: BP-01-S01, kind: start, actor: SH-01, step: 医療機関が注文する, means: paper}
+      - {id: BP-01-S02, kind: decision, actor: SH-01, step: 注文の経路を選ぶ, label: 注文の経路,
+         branch: [{when: Web, to: S03}, {when: 電話, to: S04}]}
+      - {id: BP-01-S03, actor: SH-01, step: 画面から注文を出す, label: Web で注文を出す, means: screen, fn: [FN-001], next: S05}
+      - {id: BP-01-S04, actor: SH-02, step: 電話の注文を登録する, means: screen, fn: [FN-002], next: S05}
+      - {id: BP-01-S05, actor: system, step: 与信の限度を超えるか, kind: decision, fn: [FN-003],
+         branch: [{when: 超える, to: S06}, {when: 超えない, to: S07}]}
+      - {id: BP-01-S06, actor: SH-03, step: 与信の超過を承認する, means: screen, fn: [FN-004], next: S07}
+      - {id: BP-01-S07, actor: system, step: 受注を確定する, fn: [FN-005], means: auto, next: OC-1}
+  - id: BP-02
+    name: 出荷指示
+    trigger: 受注が確定する
+    outcomes: [{id: OC-2, label: 出荷する}]
+    flow:
+      - {id: BP-02-S01, actor: system, step: 出荷の指示を倉庫へ送る, means: auto, fn: [FN-006], next: OC-2}
+  - id: BP-09
+    name: 全体（受注から出荷までのつなぎ）
+    on_overview: false
+    on_overview_note: ほかの業務のつなぎ
+    flow:
+      - {id: BP-09-S01, actor: SH-02, step: 全体をつなぐ}
+"""
+FUNCTIONAL = """
+items:
+  - {id: FN-001, name: Web の注文, kind: 機能}
+  - {id: FN-002, name: 受注の登録, kind: 機能}
+  - {id: FN-003, name: 与信の確認, kind: 機能}
+  - {id: FN-004, name: 与信の承認, kind: 機能}
+  - {id: FN-005, name: 受注の確定, kind: 機能}
+  - {id: FN-006, name: 出荷の指示の連携, kind: 外部IF}
+screens:
+  - {id: SC-01, name: Web 注文, users: [SH-01], functions: [FN-001], bp: [BP-01]}
+  - {id: SC-02, name: 受注登録, users: [SH-02], functions: [FN-002, FN-005], bp: [BP-01]}
+  - {id: SC-03, name: 保留の承認, users: [SH-03], functions: [FN-004], bp: [BP-01]}
+"""
+DATA_MODEL = """
+items:
+  - {id: CE-001, name: 受注, fn: [FN-001, FN-002, FN-005]}
+  - {id: CE-002, name: 与信限度, fn: [FN-003, FN-004]}
+  - {id: CE-003, name: 出荷指示, fn: [FN-006]}
+"""
+SOURCES = {"business-requirements": BUSINESS, "stakeholders": STAKEHOLDERS, "functional-requirements": FUNCTIONAL, "data-model": DATA_MODEL}
+BR_PATH = "docs/01-requirements/02-business"
+SYS_PATH = "docs/01-requirements/03-system"
+FILES = {f"{BR_PATH}/business-requirements.yaml": BUSINESS, f"{BR_PATH}/stakeholders.yaml": STAKEHOLDERS,
+         f"{SYS_PATH}/functional-requirements.yaml": FUNCTIONAL, f"{SYS_PATH}/data-model.yaml": DATA_MODEL}
+
+
+def data() -> dict:
+    d = {k: yaml.safe_load(v) for k, v in SOURCES.items()}
+    dg.set_people(d)
+    return d
+
+
+def step(model: dict, bp: str, no: int) -> dict:
+    return next(n for n in model["nodes"] if n["bp"] == bp and n["no"] == no)
+
+
+# ---------------------------------------------------------------- 原本の対応
+def test_手順の機能から画面とデータをたどる():
+    d = data()
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    reg = step(m, "BP-01", 4)
+    assert (reg["screen"], reg["func"], reg["data"]) == (["受注登録"], ["受注の登録"], ["受注"])
+    auto = step(m, "BP-01", 7)   # システムの手順は画面を使わない
+    assert auto["lane"] == sf.SYS and auto["screen"] == [] and auto["data"] == ["受注"]
+
+
+def test_原本に書いた画面とデータを優先する():
+    d = data()
+    flow = d["business-requirements"]["processes"][0]["flow"]
+    flow[3]["screen"] = ["SC-01"]
+    flow[3]["data"] = []
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    assert step(m, "BP-01", 4)["screen"] == ["Web 注文"] and step(m, "BP-01", 4)["data"] == []
+
+
+def test_設計の画面とCRUDを使う():
+    d = data()
+    d["screens"] = {"items": [{"id": "SC-02", "name": "受注の入力", "fn": ["FN-002"]}]}
+    d["crud"] = {"items": [{"fn": "FN-002", "entity": "マスタ", "ops": "R"}, {"fn": "FN-002", "entity": "受注", "ops": "CR"}]}
+    m = sf.detail_model(d, sf.Refs(d, "design", [{"id": "EN-001", "name": "受注"}]), "BP-01")
+    reg = step(m, "BP-01", 4)
+    assert reg["screen"] == ["受注の入力"] and reg["data"] == ["受注", "マスタ"]   # 作る・変えるものを先に
+
+
+# ---------------------------------------------------------------- 全体と業務ごと
+def test_全体の図は業務ごとの段で_つなぎの業務は除く():
+    d = data()
+    m = sf.overview_model(d, sf.Refs(d))
+    assert [n for _, n in m["bands"]] == ["受注", "出荷指示"]
+    assert ("BP-01", "BP-02", "") in m["edges"]
+    rows = sf.table_rows(d, m)
+    assert {r["who"] for r in rows if r["bp"] == "受注"} == {"医療機関の担当者", "営業事務", "経理の担当", "販売管理システム"}
+    d["business-requirements"]["processes"][1].update(on_overview=False, on_overview_note="移行のときだけ")
+    m = sf.overview_model(d, sf.Refs(d))
+    assert [n for _, n in m["bands"]] == ["受注"]
+    html = dg.render_figure("system_flow", d, doc_id="DOC-R02")
+    assert "全体図に描かない業務" in html and "出荷指示（移行のときだけ）" in html
+    assert "業務全体を見渡すときは" in html and "DOC-R01" in html.split("業務全体を見渡すときは")[1].split("</p>")[0], html
+
+
+def test_作るシステムの呼び名は業務全体図と同じ所から取る():
+    d = data()
+    assert "販売管理システム" in [h[2] for h in sf.layout(sf.overview_model(d, sf.Refs(d)))[0]["heads"]]
+    del d["business-requirements"]["overview"]
+    for m in (sf.overview_model(d, sf.Refs(d)), sf.detail_model(d, sf.Refs(d), "BP-01")):
+        assert "この案件で作るシステム" in [h[2] for h in sf.layout(m)[0]["heads"]]
+        assert "この案件で作るシステム" in {r["who"] for r in sf.table_rows(d, m)}
+
+
+def _with_partners() -> dict:
+    d = data()
+    d["business-requirements"]["overview"]["parties"] = [{"name": "銀行", "kind": "org"}]
+    d["business-requirements"]["items"] = [{"id": "BR-001", "process": "BP-01"}, {"id": "BR-002", "process": "BP-02"}]
+    d["functional-requirements"]["items"] += [
+        {"id": "FN-011", "name": "会計システムへの仕訳の送信", "kind": "外部IF", "br": ["BR-001"]},
+        {"id": "FN-012", "name": "銀行からの入金の明細の取込", "kind": "外部IF", "br": ["BR-001"]},
+        {"id": "FN-013", "name": "出荷の実績の連携（倉庫管理システム）", "kind": "外部IF", "br": ["BR-002"]},
+        {"id": "FN-014", "name": "注文の取込", "kind": "外部IF", "br": ["BR-001"]}]
+    dg.set_people(d)
+    return d
+
+
+def test_外部IFの相手を列にして向きの分かるものだけ矢じりを付ける():
+    d = _with_partners()
+    pages = sf.layout(sf.overview_model(d, sf.Refs(d)))
+    heads = {h[2] for p in pages for h in p["heads"]}
+    assert {"会計システム", "銀行", "倉庫管理システム"} <= heads, heads
+    subs = {h[2]: h[3] for p in pages for h in p["heads"]}
+    assert (subs["会計システム"], subs["銀行"]) == ("外部のシステム", "外部の相手"), subs
+    got = {}
+    for p in pages:
+        for ln in p["lines"]:
+            for e, way in (("to", "out"), ("from", "in")):
+                if "-ext-if:" in ln[e]:
+                    got[ln[e].split("-ext-if:")[1]] = (way, ln["noarrow"], ln["kind"])
+        assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
+    assert got == {"会計システム": ("out", False, "info"), "銀行": ("in", False, "info"),
+                   "倉庫管理システム": ("out", True, "info")}, got
+    html = dg.render_figure("system_flow", d, doc_id="DOC-R02")
+    assert "相手の記載が無い外部 IF は描いていない" in html and "注文の取込" in html
+
+
+def test_手順が使う外部IFは業務の図にも相手を出す():
+    d = _with_partners()
+    d["business-requirements"]["processes"][0]["flow"][-1]["fn"] = ["FN-005", "FN-011"]
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    pages = sf.layout(m)
+    assert "会計システム" in {h[2] for p in pages for h in p["heads"]}
+    assert any("会計システム" in r["ext"] for r in sf.table_rows(d, m))
+    for p in pages:
+        assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
+
+
+def test_題の数え方は業務全体図と同じ():
+    d = _people(n_in=1, n_ext=0, main_steps=12)
+    dg.set_people(d)
+    assert "（12 の業務）" in dict(sf.overview_model(d, sf.Refs(d))["title"])["範囲"]
+
+
+def test_分けた業務は機能を使う手順に絞る():
+    d = data()
+    m = sf.detail_model(d, sf.Refs(d), "BP-01", {"FN-004"})
+    assert [n["no"] for n in m["nodes"] if n["no"]] == [5, 6]
+    assert sf.detail_model(d, sf.Refs(d), "BP-01", {"FN-999"}) is None
+
+
+def crossings(page: dict) -> list:
+    """線分が、両端でない箱の文字の所（少し内側。ひし形は中の半分）を通るもの。"""
+    out = []
+    for ln in page["lines"]:
+        for p, q in zip(ln["pts"], ln["pts"][1:]):
+            for s in page["shapes"]:
+                if s["id"] in (ln["from"], ln["to"]):
+                    continue
+                x, y, w, h = s["x"], s["y"], s["w"], s["h"]
+                r = (x + w / 4, y + h / 4, x + 3 * w / 4, y + 3 * h / 4) if s["shape"] == "decision" else (x + 3, y + 3, x + w - 3, y + h - 3)
+                if rs._cross((p, q), r):
+                    out.append((ln["from"], ln["to"], s["id"]))
+    return out
+
+
+def pages_of(of, max_h=None):
+    d = data()
+    m = sf.detail_model(d, sf.Refs(d), of) if of else sf.overview_model(d, sf.Refs(d))
+    return sf.layout(m, max_h)
+
+
+@pytest.mark.parametrize("of,max_h", [(None, None), ("BP-01", None), ("BP-01", 330.0), (None, 260.0)])
+def test_線は箱の文字を横切らず_図は幅に収まる(of, max_h):
+    for page in pages_of(of, max_h):
+        assert crossings(page) == []
+        assert page["w"] <= sf.MAX_W + 0.5
+        ids = [s["id"] for s in page["shapes"]]
+        assert len(ids) == len(set(ids))
+        for ln in page["lines"]:
+            assert ln["from"] in ids and ln["to"] in ids
+
+
+def test_高さが足りなければ段に分け_続きの印でつなぐ():
+    pages = pages_of("BP-01", 330.0)
+    assert len(pages) > 1
+    conns = [s["lines"][0] for p in pages for s in p["shapes"] if s["shape"] == "conn"]
+    assert conns and all(conns.count(c) == 2 for c in conns)
+
+
+def test_形と線の種類は凡例に出る():
+    page = pages_of("BP-01")[0]
+    kinds = {k for k, _ in page["legend"]}
+    assert {"start", "end", "work", "syswork", "func", "screen", "data", "decision", "flow", "info"} <= kinds
+    assert [h[2] for h in page["heads"]][-1] == "販売管理システム"
+    assert [v for _, v in page["title"]][0] == "受注"
+
+
+def test_列が多くても業務の図は担当の名前の列を全部残す():
+    d = data()
+    sh = d["stakeholders"]["items"]
+    flow = d["business-requirements"]["processes"][1]["flow"]
+    for i in range(10, 16):
+        sh.append({"id": f"SH-{i}", "role": f"部署の担当{i}", "dept": "本社", "side": "社内"})
+        flow.insert(0, {"id": f"BP-02-S{i}", "actor": f"SH-{i}", "step": f"確認する{i}"})
+    dg.set_people(d)
+    page = sf.layout(sf.detail_model(d, sf.Refs(d), "BP-02"))[0]
+    heads = [h[2] for h in page["heads"]]
+    assert {f"部署の担当{i}" for i in range(10, 16)} <= set(heads), heads
+    assert not any("その他" in h for h in heads)
+
+
+# ---------------------------------------------------------------- 出力
+def test_図の種類に登録されている():
+    import spec_check
+    assert "system_flow" in dg.KINDS and "system_flow" in spec_check.FIG_KINDS
+    html = dg.render_figure("system_flow", data(), doc_id="DOC-R02")
+    assert "凡例" in html and "販売管理システム" in html and "Web 注文" in html
+
+
+def test_要件定義書のHTMLは図と対の表だけを出す(tmp_path):
+    root = make(tmp_path, FILES)
+    res = render.render(root, root / "deliverables", today="2026-01-01", office_fit="off")
+    assert not res["errors"]
+    html = next((root / "deliverables").rglob("DOC-R02_*.html")).read_text(encoding="utf-8")
+    sec = html[html.index('<h2 id="p1.1">'):html.index('<h2 id="p2">')]
+    assert "<svg" in sec and "図の対の表" in sec and "processes" not in sec
+
+
+def test_PowerPointの線は致命の指摘が無い():
+    d = data()
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    for of in (None, "BP-01"):
+        m = sf.detail_model(d, sf.Refs(d), of) if of else sf.overview_model(d, sf.Refs(d))
+        for page in sf.layout(m, 340.0):
+            s = prs.slides.add_slide(prs.slide_layouts[6])
+            sf.draw_pptx(rs, s, page, rs.MARGIN, rs.BODY_TOP)
+    bad = [x for s in prs.slides for x in rs.line_crossings(s) + rs.line_overlaps(s) if x["fatal"]]
+    assert bad == []
+
+
+def test_スライドに図と対の表の枚が出る(tmp_path):
+    root = make(tmp_path, FILES)
+    m = yaml.safe_load((pathlib.Path(__file__).resolve().parents[2] / "templates/slides/r02.yaml").read_text(encoding="utf-8"))
+    sec = next(x for x in m["slides"] if x["type"] == "system_flow")
+    assert (root / sec["source"]).exists()
+    m = {**m, "slides": [sec]}
+    mp = root / "r02.yaml"
+    mp.write_text(yaml.safe_dump(m, allow_unicode=True), encoding="utf-8")
+    res = rs.render(root, root / "out", mapping_path=mp)
+    titles = [s.shapes.title.text for s in Presentation(res["path"]).slides if s.shapes.title is not None]
+    assert any("システム化業務フロー" in t and "2 つの業務で" in t for t in titles)
+    assert any("対の表" in t for t in titles)
+
+
+def test_基本設計書のExcelに図形と対の表のシートがある(tmp_path):
+    root = make(tmp_path, {**FILES, "docs/02-design/01-functions/functions.yaml": """
+        meta: {title: 機能一覧, renders_to: [{doc: DOC-D11, part: "1"}]}
+        items:
+          - {id: FN-001, name: Web の注文, business: 受注}
+          - {id: FN-002, name: 受注の登録, business: 受注}
+          - {id: FN-003, name: 与信の確認, business: 受注}
+          - {id: FN-004, name: 与信の承認, business: 受注}
+          - {id: FN-005, name: 受注の確定, business: 受注}
+          - {id: FN-006, name: 出荷の指示の連携, business: 出荷指示}
+    """})
+    render.render(root, root / "deliverables", today="2026-01-01", office_fit="off")
+    book = next(p for p in (root / "deliverables/30-design/基本設計書").glob("*受注*.xlsx"))
+    wb = load_workbook(book)
+    name = next(n for n in wb.sheetnames if "システム化業務フロー" in n)
+    ws = wb[name]
+    assert any(c.value == "使う画面・帳票" for row in ws.iter_rows() for c in row)
+    z = zipfile.ZipFile(book)
+    xml = "".join(z.read(n).decode("utf-8") for n in z.namelist() if n.startswith("xl/drawings/drawing"))
+    assert 'name="線:' in xml and "受注登録" in xml
+    assert DB.toc_mismatches(book) == []
+
+
+def test_手順の画面とデータの参照を検査する(tmp_path):
+    import spec_check
+    root = make(tmp_path, {**FILES, f"{BR_PATH}/business-requirements.yaml": BUSINESS.replace(
+        "means: screen, fn: [FN-002], next: S05}", "means: screen, fn: [FN-002], next: S05, screen: [SC-09], data: [CE-001, 受注, 受注票]}")})
+    rep = spec_check.Report()
+    spec_check.check_flows(spec_check.Repo(root, rep), rep)
+    msgs = [str(x) for x in rep.errors if "screen" in str(x) or "data" in str(x)]
+    assert len(msgs) == 2 and "SC-09" in msgs[0] and "受注票" in msgs[1]   # データモデルの名前（受注）は良い
+
+
+# 図形の接続点の番号 → 辺（PowerPoint の presetShapeDefinitions の cxnLst の順）
+SITES = {"can": {1: "top", 2: "left", 3: "bottom", 4: "right"}, "ellipse": {0: "top", 2: "left", 4: "bottom", 6: "right"}}
+
+
+def test_円柱と丸に貼る線の接続点は_線の端の辺を指す():
+    d = data()
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    for of in (None, "BP-01"):
+        m = sf.detail_model(d, sf.Refs(d), of) if of else sf.overview_model(d, sf.Refs(d))
+        for page in sf.layout(m, 340.0):
+            sf.draw_pptx(rs, prs.slides.add_slide(prs.slide_layouts[6]), page, rs.MARGIN, rs.BODY_TOP)
+    seen = set()
+    for s in prs.slides:
+        by_id = {sh.shape_id: sh for sh in s.shapes}
+        for c in s.shapes:
+            x = c._element
+            for el in x.iter():
+                tag = el.tag.rsplit("}", 1)[-1]
+                if tag not in ("stCxn", "endCxn"):
+                    continue
+                sh = by_id[int(el.get("id"))]
+                geom = sh._element.spPr.find("{http://schemas.openxmlformats.org/drawingml/2006/main}prstGeom")
+                prst = geom.get("prst") if geom is not None else ""
+                if prst not in SITES:
+                    continue
+                px, py = (c.begin_x, c.begin_y) if tag == "stCxn" else (c.end_x, c.end_y)
+                at = {"top": (sh.left + sh.width // 2, sh.top), "bottom": (sh.left + sh.width // 2, sh.top + sh.height),
+                      "left": (sh.left, sh.top + sh.height // 2), "right": (sh.left + sh.width, sh.top + sh.height // 2)}
+                side = SITES[prst][int(el.get("idx"))]
+                assert abs(px - at[side][0]) < 200 and abs(py - at[side][1]) < 200, (c.name, tag, side)
+                seen.add(prst)
+    assert seen == {"can", "ellipse"}
+
+
+def test_全体の図で右にほかの担当がある担当の線は下から出る():
+    d = data()
+    d["stakeholders"]["items"][0]["side"] = "関係する外部"   # 社外の担当の列と、社内をまとめた列の 2 つにする
+    dg.set_people(d)
+    found = []
+    for page in sf.layout(sf.overview_model(d, sf.Refs(d))):
+        boxes = {s["id"]: s for s in page["shapes"]}
+        for ln in page["lines"]:
+            a = boxes[ln["from"]]
+            if ln["kind"] != "work" or a["shape"] not in ("work", "syswork"):
+                continue
+            behind = any(o["shape"] in ("work", "syswork") and o["x"] > a["x"] and abs(o["y"] + o["h"] / 2 - a["y"] - a["h"] / 2) < 1
+                         for o in boxes.values())
+            assert (ln["from_side"] == "bottom") == behind, ln
+            found.append(ln["from_side"])
+    assert "bottom" in found
+
+
+def test_頁をまたぐ続きの丸は重ならず_行き先が同じなら同じ字():
+    d = data()
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    hit = 0
+    for max_h in range(120, 420, 20):
+        pages = sf.layout(m, float(max_h))
+        letters = {}
+        for p in pages:
+            conns = [s for s in p["shapes"] if s["shape"] == "conn"]
+            for i, a in enumerate(conns):
+                for b in conns[i + 1:]:
+                    assert abs(a["x"] - b["x"]) >= a["w"] or abs(a["y"] - b["y"]) >= a["h"], (max_h, p["page"], a["id"], b["id"])
+            hit += len(conns) > 1
+            for ln in p["lines"]:
+                for s in conns:
+                    if ln["from"] == s["id"]:     # 行き先 → 字
+                        letters.setdefault(ln["to"], set()).add(s["lines"][0])
+        assert all(len(v) == 1 for v in letters.values()), letters
+    assert hit
+
+
+def test_条件の札はPowerPointの枠の余白を引いても1行に入る幅():
+    d = data()
+    dg.set_people(d)
+    labels = [lb for p in sf.layout(sf.detail_model(d, sf.Refs(d), "BP-01")) for lb in p["labels"]]
+    assert labels
+    for lb in labels:
+        text = sum(1.0 if ord(c) > 255 else 0.7 for c in lb["text"]) * sf.PT
+        assert lb["w"] - rs.Inches(0.04) * 2 / 12700 >= text + 3, lb
+
+
+def test_分岐が3本で頁をまたいでも線は札に重ならない():
+    d = data()
+    s2 = d["business-requirements"]["processes"][0]["flow"][1]
+    s2["branch"] = [{"when": "Web", "to": "S03"}, {"when": "電話・FAX", "to": "S04"}, {"when": "EDI", "to": "S05"}]
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    for max_h in (150.0, 200.0, 260.0, 345.0):
+        for page in sf.layout(m, max_h):
+            sf.draw_pptx(rs, prs.slides.add_slide(prs.slide_layouts[6]), page, rs.MARGIN, rs.BODY_TOP)
+    bad = [x for s_ in prs.slides for x in rs.line_crossings(s_) + rs.line_overlaps(s_) if x["fatal"]]
+    assert bad == []
+
+
+def test_条件の札は図の枠の下へ出ない():
+    d = data()
+    s2 = d["business-requirements"]["processes"][0]["flow"][1]
+    s2["branch"] = [{"when": "Web", "to": "S03"}, {"when": "電話・FAX", "to": "S04"}, {"when": "EDI", "to": "S05"}]
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    for max_h in (150.0, 200.0, 260.0, 345.0, 600.0):
+        for page in sf.layout(m, max_h):
+            for lb in page["labels"]:
+                assert lb["y"] + lb["h"] <= page["h"], (max_h, lb)
+
+
+def test_システム化業務フローの道具が変わればスライドは作り直しになる(monkeypatch):
+    mp = pathlib.Path(__file__).resolve().parents[2] / "templates/slides/r02.yaml"
+    base = rs.generator_digest(mp)
+    orig = rs.FP.reachable
+
+    def changed(*a, **k):
+        used = dict(orig(*a, **k))
+        used["system_flow"] = used.get("system_flow", "") + "# 変えた"
+        return used
+    monkeypatch.setattr(rs.FP, "reachable", changed)
+    assert rs.generator_digest(mp) != base
+
+
+def _people(n_in: int, n_ext: int, main_steps: int = 3) -> dict:
+    """社内の担当 n_in 人・社外の担当 n_ext 人。社内の 1 人目は 3 つの業務に出る。"""
+    persons = [(f"IN{i}", f"社内{i}", "社内") for i in range(n_in)] + [(f"EX{i}", f"社外{i}", "関係する外部") for i in range(n_ext)]
+    procs = [{"id": f"BP-{i:02d}", "name": f"業務{i}", "flow": []} for i in range(1, main_steps + 1)]
+    for p in procs:
+        p["flow"].append({"id": p["id"] + "-S01", "actor": "IN0", "step": "登録する"})
+    for i, (sid, _, _) in enumerate(persons[1:], 2):
+        procs[0]["flow"].append({"id": f"BP-01-S{i:02d}", "actor": sid, "step": "確認する"})
+    return {"business-requirements": {"processes": procs},
+            "stakeholders": {"items": [{"id": s, "role": r, "side": side} for s, r, side in persons]}}
+
+
+def _overview(data: dict, max_h: float | None = 345.0, max_w: float | None = None) -> list[dict]:
+    dg.set_people(data)
+    return sf.layout(sf.overview_model(data, sf.Refs(data, "req")), max_h, max_w or sf.MAX_W)
+
+
+def test_全体の図は担当の名前を隠さず業務で図を分ける():
+    pages = _overview(_people(n_in=6, n_ext=4))
+    heads = {h[2] for p in pages for h in p["heads"]}
+    assert not any("その他" in h or h.endswith("の担当") for h in heads), heads
+    assert "社内0" in heads
+    for p in pages:
+        assert p["w"] <= sf.MAX_W + 0.5 or len([x for x in p["shapes"] if x["shape"] == "biz"]) == 1, p["w"]
+        assert FL.check_overlap(p["shapes"]) == []
+
+
+def test_関わる業務と使うシステムが同じ担当だけを_1_列にまとめて名前を出す():
+    d = _people(n_in=3, n_ext=2)   # 社内1・社内2 と 社外0・社外1 は BP-01 だけでシステムを使わない
+    pages = _overview(d, None)
+    heads = [h[2] for p in pages for h in p["heads"]]
+    assert "社内1・社内2" in heads and "社外0・社外1" in heads and "社内0" in heads, heads
+    texts = ["".join(s["lines"]) for p in pages for s in p["shapes"] if str(s["id"]).startswith("merged-note")]
+    assert any("列に含む担当: 社内1・社内2" in x for x in texts), texts
+    assert "社内1・社内2" in dg.render_figure("system_flow", d, doc_id="DOC-R02")
+
+
+def test_図を分けたときは業務がどの図にも_1_回だけ出る():
+    d = _people(n_in=2, n_ext=0, main_steps=4)
+    sh = d["stakeholders"]["items"]
+    procs = d["business-requirements"]["processes"]
+    for i, p in enumerate(procs):
+        p["next_process"] = [procs[i + 1]["id"]] if i + 1 < len(procs) else []
+        for j in range(2):
+            sh.append({"id": f"P{i}{j}", "role": f"業務{i}の担当{j}", "side": ("社内", "関係する外部")[j]})
+            p["flow"].append({"id": f"{p['id']}-S8{j}", "actor": f"P{i}{j}", "step": f"確認する{'あ' * (j + 1)}"})
+    pages = _overview(d, None)
+    assert len(pages) > 1
+    ids = [s["id"] for p in pages for s in p["shapes"] if s["shape"] == "biz"]
+    assert sorted(ids) == sorted(set(ids)) and len(ids) == 4, ids
+    for p in pages:
+        assert p["w"] <= sf.MAX_W + 0.5, p["w"]
+        assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
+    html = dg.render_figure("system_flow", d, doc_id="DOC-R02")
+    assert html.count('id="fig-sysflow"') == 1 and 'id="fig-sysflow-2"' in html
+
+
+# ---------------------------------------------------------------- 図の決まり（tools/figure_lint.py）と読み手の区別
+def rich() -> dict:
+    """帳票・機能の無い開始の手順・3 本の分岐・隣でない業務への流れを持つ原本。"""
+    d = data()
+    d["functional-requirements"]["items"].append({"id": "FN-007", "name": "受注の控え", "kind": "帳票"})
+    bp1, bp2 = d["business-requirements"]["processes"][:2]
+    bp1["flow"][1]["branch"] = [{"when": "Web", "to": "S03"}, {"when": "電話・FAX", "to": "S04"}, {"when": "EDI", "to": "S05"}]
+    bp1["flow"][6]["fn"] = ["FN-005", "FN-007"]
+    bp2["flow"].insert(0, {"id": "BP-02-S00", "kind": "start", "actor": "system", "step": "締め日になる", "next": "S01"})
+    d["business-requirements"]["processes"].insert(2, {"id": "BP-03", "name": "請求", "next_process": ["BP-01"],
+                                                       "flow": [{"id": "BP-03-S01", "actor": "SH-03", "step": "請求する"}]})
+    bp1["next_process"] = ["BP-02", "BP-03"]
+    dg.set_people(d)
+    return d
+
+
+def all_pages(d: dict):
+    """全体と業務ごとの図を、いくつかの高さで分けた全部の頁。"""
+    for of in (None, "BP-01", "BP-02"):
+        m = sf.detail_model(d, sf.Refs(d), of) if of else sf.overview_model(d, sf.Refs(d))
+        for max_h in (None, 200.0, 260.0, 345.0, 600.0):
+            for page in sf.layout(m, max_h):
+                yield of, max_h, page
+
+
+@pytest.mark.parametrize("make_data", [data, rich], ids=["basic", "rich"])
+def test_どの頁の図も図の部品の決まりを守る(make_data):
+    bad = []
+    for of, max_h, p in all_pages(make_data()):
+        got = FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p.get("entries"), p["right"])
+        bad += [(of, max_h, p["page"], g) for g in got]
+    assert bad == []
+
+
+def test_図の番号は対の表の番号と同じ():
+    d = rich()
+    for of in ("BP-01", "BP-02"):
+        m = sf.detail_model(d, sf.Refs(d), of)
+        shown = {int(x[1]) for p in sf.layout(m) for s in p["shapes"] for t in s["lines"] if (x := re.match(r"(\d+)\. ", t))}
+        rows = [r["no"] for r in sf.table_rows(d, m) if r["no"] != ""]
+        assert rows == sorted(rows) and set(rows) == shown, (of, rows, shown)
+
+
+def test_機能の無い開始の手順は機能の形にしない():
+    d = rich()
+    p = sf.layout(sf.detail_model(d, sf.Refs(d), "BP-02"))[0]
+    shapes = [s for s in p["shapes"] if "締め日" in "".join(s["lines"])]
+    assert shapes and all(s["shape"] != "func" for s in shapes)
+
+
+def test_外部のシステムとの間の線は情報の流れ():
+    d = data()
+    d["business-requirements"]["processes"][1]["flow"] = [
+        {"id": "BP-02-S01", "actor": "system", "step": "指示を送る", "fn": ["FN-006"], "means": "auto"},
+        {"id": "BP-02-S02", "actor": "倉庫管理システム", "step": "出荷する"},
+        {"id": "BP-02-S03", "actor": "system", "step": "実績を受ける", "fn": ["FN-006"], "means": "auto"}]
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d), "BP-02")
+    ext = {k for k, v in m["lanes"].items() if v["type"] == "external"}
+    assert ext
+    crossed = 0
+    for max_h in (None, 130.0, 200.0):   # 頁をまたぐ線（続きの丸へ・丸から）も同じ
+        pages = sf.layout(m, max_h)
+        crossed += len(pages) > 1
+        for p in pages:
+            boxes = {s["id"] for s in p["shapes"] if s["shape"] == "ext"}
+            lines = [ln for ln in p["lines"] if (ln["from"] in boxes) != (ln["to"] in boxes)]
+            assert {ln["kind"] for ln in lines} <= {"info"}, (max_h, lines)
+    assert crossed
+
+
+def test_帳票の機能は帳票の形と列で出す():
+    d = rich()
+    for of in (None, "BP-01"):
+        m = sf.detail_model(d, sf.Refs(d), of) if of else sf.overview_model(d, sf.Refs(d))
+        pages = sf.layout(m)
+        assert any(s["shape"] == "report" and "受注の控え" in "".join(s["lines"]) for p in pages for s in p["shapes"])
+        assert any(("report", "帳票") in p["legend"] for p in pages)
+        row = next(r for r in sf.table_rows(d, m) if "受注の控え" in r["screen"])
+        assert "受注の控え" not in row["func"]
+    assert dict(sf.TABLE_COLS)["screen"] == "使う画面・帳票"
+
+
+def test_表は未記載と該当なしを分ける():
+    d = data()
+    flow = d["business-requirements"]["processes"][0]["flow"]
+    flow[5] = {"id": "BP-01-S06", "actor": "SH-03", "step": "超過を確かめる", "means": "screen", "next": "S07"}   # fn が無い
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    rows = {r["no"]: r for r in sf.table_rows(d, m)}
+    assert (rows[6]["screen"], rows[6]["func"], rows[6]["data"]) == ("未記載", "未記載", "未記載")
+    assert (rows[1]["screen"], rows[1]["func"]) == ("該当なし", "該当なし")   # 紙の手順
+    assert rows[7]["screen"] == "該当なし"                                    # システムの処理は画面を使わない
+    assert "未記載" in sf.missing_note(list(rows.values()))
+
+
+def test_凡例の形はスライドの図の形と同じ():
+    d = rich()
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    for page in sf.layout(m):
+        sf.draw_pptx(rs, prs.slides.add_slide(prs.slide_layouts[6]), page, rs.MARGIN, rs.BODY_TOP)
+
+    def look(sh):
+        sp = sh._element.spPr
+        geom = sp.find("{http://schemas.openxmlformats.org/drawingml/2006/main}prstGeom").get("prst")
+        line = sp.find("{http://schemas.openxmlformats.org/drawingml/2006/main}ln")
+        color = [e.get("val") for e in line.iter() if e.tag.endswith("}srgbClr")] if line is not None else []
+        return geom, line.get("cmpd") if line is not None else None, color
+
+    legends = dict((k, t) for p in sf.layout(m) for k, t in p["legend"])
+    for slide, page in zip(prs.slides, sf.layout(m)):
+        named = {sh.name: sh for sh in slide.shapes}
+        for s in page["shapes"]:
+            fig = next((sh for n, sh in named.items() if n.split(":", 1)[-1] == s["id"] and not n.startswith("線")), None)
+            sample = named.get(f"凡例:{legends.get(s['shape'])}の形")
+            if fig is not None and sample is not None and s["shape"] in ("work", "syswork", "func", "screen", "report", "data", "decision", "ext"):
+                assert look(fig) == look(sample), s["shape"]
+        kinds = {k for k, _ in page["legend"]}
+        names = [sh.name for sh in slide.shapes]
+        assert ("screen" in kinds) == any(n.startswith("凡例:画面の台") for n in names)
+        assert ("end" in kinds) == any(n.startswith("凡例:終了の中") for n in names)
+
+
+def test_Excelの凡例の終了と画面は図と同じ作り():
+    d = rich()
+    page = next(p for p in sf.layout(sf.detail_model(d, sf.Refs(d), "BP-01"), 260.0) if ("end", "終了") in p["legend"])
+    dr = sf.Drawing("000000", "112233", "EEEEEE", "CCCCCC", "Meiryo")
+    dr.page(page, 0, 0)
+    legend = dr.xml()
+    legend = legend[legend.index(">凡例<"):]
+    kinds = {k for k, _ in page["legend"]}
+    want = ("start" in kinds) + 2 * ("end" in kinds) + ("conn" in kinds)   # 終了は二重の丸（外と中）
+    assert legend.count('prst="ellipse"') == want, (legend.count('prst="ellipse"'), want, kinds)
+
+
+def test_分かれ目の下を共に使う線は_すぐ下で離す():
+    shapes = {"d": {"id": "d", "shape": "decision", "x": 6, "y": 189, "w": 104, "h": 58},
+              "a": {"id": "a", "shape": "work", "x": 6, "y": 278, "w": 104, "h": 35}}
+    lines = [{"from": "d", "to": "a", "pts": [(58, 247), (58, 278)], "kind": "work"},
+             {"from": "d", "to": "b", "pts": [(58, 247), (58, 267), (3, 267), (3, 318), (200, 318)], "kind": "work"}]
+    sf._split_early(shapes, lines)
+    assert lines[1]["pts"] == [(58, 247), (58, 252.0), (3, 252.0), (3, 318), (200, 318)], lines[1]["pts"]
+    assert lines[0]["pts"] == [(58, 247), (58, 278)]
+
+
+def test_条件の札は形に重ねず_入らなければ_2_行にする():
+    shapes = {"d": {"id": "d", "shape": "decision", "x": 0, "y": 0, "w": 100, "h": 80}}
+    lines = [{"from": "d", "to": "e", "pts": [(100, 40), (108, 40), (108, 300)], "kind": "work", "when": "了承が無い", "mail": False},
+             {"from": "d", "to": "b", "pts": [(50, 80), (50, 300)], "kind": "work", "when": "", "mail": False}]
+    (lb,) = sf._labels(shapes, lines, 320.0, 116.0)
+    assert lb["rows"] == ["了承が", "無い"]
+    assert FL.check_label_clear(list(shapes.values()), [lb]) == [] and FL.check_labels(lines, [lb]) == []
+
+
+def test_外の相手の呼び名は業務全体図と全部同じ():
+    d = _with_partners()
+    flow = d["business-requirements"]["processes"][1]["flow"]
+    flow[0]["next"] = "S02"
+    flow.append({"id": "BP-02-S02", "actor": "倉庫管理のシステム", "step": "倉庫で出荷する", "next": "OC-2"})
+    m = BO.model(d, dg.flow_model)
+    names = {x["name"] for x in m["systems"] + m["orgs"]}
+    assert "倉庫管理システム" in names, names
+    refs = sf.Refs(d)
+    models = [sf.overview_model(d, refs), sf.detail_model(d, refs, "BP-01"), sf.detail_model(d, refs, "BP-02")]
+    got = set()
+    for x in models:
+        got |= {h[2] for p in sf.layout(x) for h in p["heads"] if h[3] in ("外部のシステム", "外部の相手")}
+        for r in sf.table_rows(d, x):
+            got |= set(r["ext"].split("・")) - {"該当なし"}
+            if r["who"].startswith("倉庫"):
+                got.add(r["who"])
+    assert "倉庫管理システム" in got and got <= names, (got, names)
+
+
+def test_HTML_の注の文書の番号はその頁へのリンクにする(monkeypatch):
+    monkeypatch.setattr(render, "DOC_HTML", {"DOC-R01": "20-requirements/DOC-R01_業務要件定義書.html"})
+    monkeypatch.setattr(render.LINKS, "page", "20-requirements/DOC-R02_システム要件定義書.html")
+    html_, _ = render.figures_html({"figures": [{"kind": "system_flow"}]}, data(), "DOC-R02")
+    assert '（<a href="DOC-R01_業務要件定義書.html">DOC-R01</a>）' in html_, html_

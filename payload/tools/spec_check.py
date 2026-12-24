@@ -1230,7 +1230,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 FIG_KINDS = ("business_overview", "swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
              "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "change_flow", "issue_flow", "risk_flow", "review_flow", "subsystems",
              "v_model", "migration", "cutover", "design_screen_flow", "er", "er_physical", "data_flow",
-             "environments", "data_areas", "data_area", "mig_tools", "cloud_overview")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "environments", "data_areas", "data_area", "mig_tools", "cloud_overview", "system_flow")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -1354,6 +1354,11 @@ def check_flows(repo: "Repo", rep: Report):
     doc = repo.r("business-requirements.yaml")
     procs = [b for b in (doc.get("processes") or [] if isinstance(doc, dict) else []) if isinstance(b, dict)]
     exts = external_names(repo)
+    fr_doc = repo.r("functional-requirements.yaml")
+    screen_ids = {_s(x.get("id")) for x in (fr_doc.get("screens") or [] if isinstance(fr_doc, dict) else []) if isinstance(x, dict)}
+    entities = items_of(repo.r("data-model.yaml"))
+    data_ids = {_s(x.get("id")) for x in entities}
+    data_names = {_s(x.get("name")) for x in entities} - {""}
     ov = doc.get("overview") if isinstance(doc, dict) else None   # 業務全体図のやり取り。行き先（to）の ID は Y3 の共通の確認が見る
     for ln in (ov.get("links") or [] if isinstance(ov, dict) else []):
         src = _s(ln.get("from")) if isinstance(ln, dict) else ""
@@ -1419,6 +1424,14 @@ def check_flows(repo: "Repo", rep: Report):
             means = _s(st.get("means")).lower()
             if means and means not in FLOW_MEANS:
                 rep.err("P1", where, f"{key} の means「{st.get('means')}」を知らない（{' / '.join(sorted(FLOW_MEANS))}）")
+            for field, known, word in (("screen", screen_ids, "画面（機能要件の screens）"), ("data", data_ids, "データ（データモデル）")):
+                for v in st.get(field) if isinstance(st.get(field), list) else [st[field]] if st.get(field) else []:
+                    if re.fullmatch(id_shapes.of("SC", "CE"), _s(v)) and _s(v) not in known:   # data は名前でも書ける
+                        rep.err("P1", where, f"{key} の {field}「{v}」が{word}に無い")
+                    elif field == "screen" and not re.fullmatch(id_shapes.of("SC"), _s(v)):
+                        rep.err("P1", where, f"{key} の screen は画面の ID（SC-NN）で書く（「{v}」）")
+                    elif field == "data" and data_names and not re.fullmatch(id_shapes.of("CE"), _s(v)) and _s(v) not in data_names:
+                        rep.err("P1", where, f"{key} の data「{v}」が{word}の名前に無い（図にそのまま出る）")
             if means in ("screen", "auto") and empty(st.get("fn")):
                 rep.err("P1", where, f"{key} は means が {means} だが、どの機能か（fn）が無い")
             branches = [b for b in (st.get("branch") or []) if isinstance(b, dict)] if isinstance(st.get("branch"), list) else []

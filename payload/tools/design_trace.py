@@ -39,7 +39,10 @@ import argparse
 import pathlib
 import re
 import sys
-import id_shapes
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
+import common_scan  # noqa: E402  （共通メッセージの ref の解決）
 
 ID_IN = re.compile(rf"\b{id_shapes.of('NF')}\b")
 WRITE_METHODS = ("post", "put", "patch")
@@ -141,9 +144,10 @@ def _exc_candidates(repo, D: dict, f: dict) -> list[tuple[str, str]]:
     for r in _list(f.get("rules")):
         out += [(f"{_s(r)} の {_s(c.get('id'))}", _texts([c.get("when"), c.get("then")]))
                 for c in (repo.rules.get(_s(r)) or {}).get("rules") or [] if isinstance(c, dict)]
+    ui = common_scan.UI(repo.d("ui-parts.yaml"))   # 共通メッセージの ref は文言を引いて照らす
     for sid in _list(f.get("screens")):
-        out += [(f"{_s(sid)} の {_s(m.get('id'))}", _texts([m.get("when"), m.get("text")]))
-                for m in (repo.screens.get(_s(sid)) or {}).get("messages") or [] if isinstance(m, dict)]
+        out += [(f"{_s(sid)} の {m['id']}", _texts([m["when"], m["text"]]))
+                for m in common_scan.resolve_messages(repo.screens.get(_s(sid)) or {}, ui)]
     for b in _list(f.get("batches")):
         out += [(f"{_s(b)} のエラー", _texts([e.get("when"), e.get("action")]))
                 for e in (D["batches"].get(_s(b)) or {}).get("errors") or [] if isinstance(e, dict)]

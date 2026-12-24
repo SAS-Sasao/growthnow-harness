@@ -13,8 +13,9 @@ import unicodedata
 CHECKED_KINDS = ("RFP", "IN", "RQ", "TM", "SH", "Q", "INQ", "BR", "BP", "FN", "NF", "AR", "IS", "RK", "ES", "BT", "SC", "RP",
                  "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "CE", "DA", "TL")
 # 原本にあるが、実在を Y3 が見ない接頭（定義の場所が ID の登録簿に無い。汎用版の backlog 272）
+# 画面の型 PT と共通部品 PA は、画面の共通化の検査（tools/common_scan.py の UI）が見る
 UNCHECKED_KINDS = ("BK", "CF", "CM", "CP", "CS", "CT", "DF", "EC", "ENV", "FL", "IM", "IP", "LA", "LS", "MAP", "MC", "MIG", "MN",
-                   "MP", "MR", "MS", "MSG", "MT", "NW", "OC", "PH", "SK", "SS", "SV", "TR")
+                   "MP", "MR", "MS", "MSG", "MT", "NW", "OC", "PA", "PH", "PT", "SK", "SS", "SV", "TR")
 KINDS = CHECKED_KINDS + UNCHECKED_KINDS
 
 

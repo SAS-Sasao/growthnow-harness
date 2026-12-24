@@ -27,7 +27,7 @@ data_protection:   # 異常とデータの保護（下の節。DOC-D01 の 6 章
   method: ここに方法を書く
   when: ここにいつを書く
   applies:
-  - ここに当てはめる先を書く
+  - ここに適用先を書く
 sizing:
 - item: ここに項目を書く
   value: ここに値を書く

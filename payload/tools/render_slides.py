@@ -1156,7 +1156,8 @@ def human(t: str) -> str:
     if hasattr(PEOPLE, "prose"):
         t = PEOPLE.prose(t)
     # people の索引に名前の無い ID（非機能の NF 等）は、この生成器の索引（requirement も名前に使う）で言い換える
-    t = PROSE_ID.sub(lambda m_: NAMES[m_.group(0)][0] if m_.group(0) in NAMES and not SH_RE.fullmatch(m_.group(0)) else m_.group(0), t)
+    t = PPL.put_names(t, PROSE_ID, lambda m_: (NAMES[m_.group(0)][0], True) if m_.group(0) in NAMES and not SH_RE.fullmatch(m_.group(0))
+                         else (m_.group(0), False))
     if SH_RE.search(t):
         t = PEOPLE.humanize(t)
     if YAML_RE.search(t):

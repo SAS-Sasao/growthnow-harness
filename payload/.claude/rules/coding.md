@@ -14,3 +14,4 @@ paths:
 - ログに個人情報・発注元の担当者の名前を出さない
 - 動かす環境は `env-engineer` が用意した Docker の環境（`compose.yaml`）。手元の環境だけで動く書き方をしない
 - 画面のコードは `.claude/rules/ui.md` に従う
+- 画面の共通は `src/web/shared/` に置く。社内向け（`src/web/internal/`）と社外向け（`src/web/portal/`）は共有だけを読み込み、互いに読み込まない。業務の画面で表・条件の帯・確認の窓・メッセージを作り直さず、部品の元の道具（`ui-parts.yaml` の `wraps`）を直接読み込まない（`spec_check` の UI11）

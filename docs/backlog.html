@@ -500,12 +500,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">165</td>
 <td data-label="内容"><div class="cw xl">名前を差し込んだ所の前後に、余分な空白が残る</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">済み（0.7.19）</div></td>
 </tr>
 <tr>
 <td data-label="番号">166</td>
 <td data-label="内容"><div class="cw xl">項目名が英語のまま案件の生成物に出る所がある</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">済み（0.7.19）</div></td>
 </tr>
 <tr>
 <td data-label="番号">167</td>
@@ -541,6 +541,66 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">173</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">xargs git checkout</code> と git の alias を通した打ち方は、作業中の変更を捨てる操作の守りを通る</div></td>
 <td data-label="状態"><div class="cw xl">限界として <code class="nw">HARNESS.md</code> に書いた（下の「172〜173」の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">240</td>
+<td data-label="内容"><div class="cw xl">画面の定義から骨組みを組み立てる道具（<code class="nw">screen_build.py</code>）を、同じ型の 2 画面を手作りと比べて測ってから作る（雛形と測り方は <code class="nw">templates/ui/</code>）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（試しの案件の実装の段で）</div></td>
+</tr>
+<tr>
+<td data-label="番号">241</td>
+<td data-label="内容"><div class="cw xl">試しの案件の画面に型・操作・共通メッセージの参照を入れ、<code class="nw">ui-parts.yaml</code> と <code class="nw">common-candidates.yaml</code> を書く（共通部品の仕組みを当てた最初の結果）。候補の閾値（3 か所）は、ここで誤検知の数を数えてから決める</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">242</td>
+<td data-label="内容"><div class="cw xl">共通部品と見本の画面を作る周を試しの案件で 1 回回し、<code class="nw">build-loop</code> の手順を直す</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">243</td>
+<td data-label="内容"><div class="cw xl">帳票にも型と部品（見出し・ページの番号・出力した人と日時）を定義する。今の共通部品の仕組みは画面だけ</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">244</td>
+<td data-label="内容"><div class="cw xl">影響を引く輪: <code class="nw">impact.py</code> が型・部品・共通メッセージ・見本のデータの変更を、使う画面・API・テスト・コードへ辿る。<code class="nw">visual-check</code> の撮り直しは、部品を使う画面だけに絞る</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
+</tr>
+<tr>
+<td data-label="番号">245</td>
+<td data-label="内容"><div class="cw xl">使い続ける輪（lint）: 業務の画面（<code class="nw">src/web/internal</code>・<code class="nw">portal</code>）で、API の直の呼び出し・画面の文言・色や余白の値を直に書いたら止める。技術スタックの lint に足す（部品の元の道具の読み込み・社内向けと社外向けの読み込み・共通の文言の写しは <code class="nw">spec_check</code> の UI11 が見る）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
+</tr>
+<tr>
+<td data-label="番号">246</td>
+<td data-label="内容"><div class="cw xl">共通のエラーのコードと文言を、方式設計書・API 定義・共通メッセージの 1 つの出どころから作る</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">247</td>
+<td data-label="内容"><div class="cw xl">画面一覧の 3 章の「使う部品」が型ごとに繰り返して長い。ほとんどの型で使う部品は表の前の文にまとめ、列は型ごとに違う部品だけにした。全画面で使う部品の「使う画面」は件数で出す</div></td>
+<td data-label="状態"><div class="cw xl">済</div></td>
+</tr>
+<tr>
+<td data-label="番号">248</td>
+<td data-label="内容"><div class="cw xl">使い続ける輪（コードの重複）: <code class="nw">common_scan --code</code> が <code class="nw">src/</code> の字句の重複（閾値 50 字句は仮の値）を数え、CI で前の main より増えたら落とす。重複の道具は技術スタックで確定する</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
+</tr>
+<tr>
+<td data-label="番号">249</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">common_scan</code> の数える層をバッチ・帳票・テスト・文書に広げる（今の版は画面と API。ほかの層は点検表の項目だけ）。見本のデータの組と手順の部品の原本 <code class="nw">test-fixtures.yaml</code> も足す</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">304</td>
+<td data-label="内容"><div class="cw xl">明細の行の上限の注意（99 行まで・50 行までなど）が共通の候補に出ない。上限の数を差し込みにした共通の文言を候補にする</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">305</td>
+<td data-label="内容"><div class="cw xl">画面一覧の Excel の「共通部品」のシートは行の高さが余り、1 頁に 4 部品しか入らない頁がある。行の高さの見積もりを折り返しの実寸に合わせる</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">174</td>
@@ -811,6 +871,26 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">229</td>
 <td data-label="内容"><div class="cw xl"><code class="nw">visual_check.py</code> の案内を、PC 全体に入れない手順に直す</div></td>
 <td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">285</td>
+<td data-label="内容"><div class="cw xl">パワポを作り直すかの判定（指紋）に入らない生成器の部品があり、そこだけを直した同期ではパワポが古いまま残る</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">286</td>
+<td data-label="内容"><div class="cw xl">決まった値が英字のまま生成物に出る</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">287</td>
+<td data-label="内容"><div class="cw xl">ID を名前に置き換えると、呼び名・言葉が二重になる所がある</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">288</td>
+<td data-label="内容"><div class="cw xl">URL・パスの中の ID も名前に置き換わる</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">270</td>
@@ -1107,7 +1187,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><strong>139 雛形集</strong>（済。0.4.18）: 文書ごとの空の見本を <code class="nw">docs/templates/blank/</code> に置いた（案件には配らない。空の原本は <code class="nw">payload/templates/blank/原本/</code>）。目録に文書が増えたら <code class="nw">tools/blank_templates.py</code> を回し直す。残っていること:</li>
 <li>目録に文書を足すときは、原本の形（schemas.md の YAML の例）も足す。無いと章立てだけの見本になりテストが落ちる</li>
 <li>フォルダの名前の表を、構成の実装（<code class="nw">deliverable_paths</code>）に置き換える</li>
-<li><code class="nw">render.py</code> の見出しの表に無い項目（<code class="nw">functions_excluded</code>・<code class="nw">rule</code>・<code class="nw">system</code>・<code class="nw">usd_jpy</code>・<code class="nw">as_of</code> など）は、案件の HTML にも YAML の項目名のまま出る見込み（未確認）。雛形では道具が差し替えている</li>
 <li><strong>140 テーラリング</strong>: 「成果物一覧で作成する/作成する中でも顧客提示/内部管理まで選択出来るといいね　理想は案件種別を選択すると一覧からある程度テーラリングされた状態で一覧を出せる。そこから人間が意思いれして最終版を確定みたいな」。外した文書は生成・検査・WBS から外れる。124 の開発方式の選択とつなぐ。0.5.0 で原本（<code>docs/00-project/tailoring.yaml</code>）・道具（<code class="nw">tools/tailor.py</code>）・成果物一覧の列・生成と検査と WBS の W8 への反映まで入れた。0.6.1 で WBS の初版の案（<code class="nw">wbs_plan</code>）と W8 に、作らない文書と作業を効かせた。残りは、<code class="cc nw">/pm-team</code> が案を出して人が確定する流れと、開発方式の選択（124）とのつなぎ</li>
 <li><strong>141 見積</strong>: 「見積もりは金額（千円）段位で出したい」「工数は最低0.5人月単位かな人日出したうえで最終的には切り上げで0.5人月単位で換算したい」。切り上げは参画する人ごと（WBS の担当者ごとに人日を集める）、金額 = 切り上げた人月 × その人の人月単価、千円未満も切り上げ。0.6.1 で <code class="nw">estimate.py calc</code> に人ごとの集計を足した（担当の無い分は役割ごとの「未割当」、切り上げは人ごとに全体で 1 回、契約を工程で分ける案件は人 × 契約）。残りは P90 のスライドに出すこと</li>
 <li><strong>142 インデックス</strong>: 今は履歴の表に機械的に付けるものと属性の unique だけ。基本設計でデータ設計の標準に方針、詳細設計でテーブルごとに決める（列・一意か・目的 = どの画面の検索・API の絞り込み・バッチの抽出・外部キーか・想定件数）。候補を検索条件・外部キーから出す。gen_ddl が <code class="nw">CREATE INDEX</code> を出し、テーブル定義書に索引のシートを足す。検査: 外部キーに索引が無い・検索に使う列に索引が無い・更新の多い表に索引が多すぎる</li>
@@ -1322,12 +1401,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">165</td>
 <td data-label="確かめたこと"><div class="cw xl">例: 「FN-007 を通す」は ID の所が名前になり、前後の空白は残る（<code class="nw">tools/people.py</code> の <code class="nw">prose</code>）</div></td>
-<td data-label="未確認・案"><div class="cw xl">出る所の件数は数えていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.19）。詰めるのは、助詞か全角の記号の後ろと、平仮名か全角の記号の前だけ。名前の端が英数字の側と、名詞の隣の空白は残す</div></td>
 </tr>
 <tr>
 <td data-label="番号">166</td>
 <td data-label="確かめたこと"><div class="cw xl">139 の節で挙げた <code class="nw">functions_excluded</code>・<code class="nw">rule</code>・<code class="nw">system</code>・<code class="nw">usd_jpy</code>・<code class="nw">as_of</code> などは、<code class="nw">render.py</code> の見出しの表に無い</div></td>
-<td data-label="未確認・案"><div class="cw xl">案件の HTML に項目名のまま出るかは確かめていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.19）。原本の形の全部の項目名に見出しを持たせ、抜けはテストが落ちる。原本の形に無い項目を案件が足した場合は、項目名のまま出る</div></td>
 </tr>
 <tr>
 <td data-label="番号">167</td>
@@ -1423,7 +1502,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <p><strong>期待値の守り（0.7.12）に残る穴</strong>: 上の表の 176〜182 に 1 行ずつ書いた。</p>
 <h3 id="s-187-部分の凍結と内部の問合せの混入の検査の残り">187 部分の凍結と内部の問合せの混入の検査の残り</h3>
 <ul>
-<li>画面の ID（<code class="nw">SC-NN</code>）が <code class="nw">spec_check</code> の ID の形に当たらず、全部の凍結の参照切れと <code class="nw">blocks</code> が画面を見ていない件は、画面の ID の形を直す別の PR（backlog 271〜273 の範囲）で直す</li>
+<li>画面の ID（<code class="nw">SC-NN</code>）が <code class="nw">spec_check</code> の ID の形に当たらず、全部の凍結の参照切れと <code class="nw">blocks</code> が画面を見ていない件は、画面の ID の形を直す PR（backlog 271）で 0.7.21 に直した</li>
 <li>部分の凍結の止めすぎは、全部の凍結を測る段で数える</li>
 <li>部分の凍結: <code class="nw">--features</code> の名前の誤りが、全部の検査を回した後に分かる。検査の前に確かめる</li>
 <li><code class="nw">Q5.語</code> は漢字の続きを 1 語にするので、語でない切れ目も拾う（試しの写しの 7 語を見て決める）</li>
@@ -1854,6 +1933,40 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h3 id="s-285-288-表示の直し-165-166-で見つけた残り-2026-12-24">285〜288 表示の直し（165・166）で見つけた残り（2026-12-24）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>#</th>
+<th>中身</th>
+<th>次にすること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="#">285</td>
+<td data-label="中身"><div class="cw xl"><code>render_slides.generator_digest</code> は届く定義を調べるが、ハッシュに入れるのは手で並べたファイルだけ。<code class="nw">people.py</code>・<code class="nw">line_breaks.py</code>・<code class="nw">diagrams.py</code> などは、直してもパワポが作り直されない</div></td>
+<td data-label="次にすること"><div class="cw">案: 使う定義がある <code class="nw">tools/</code> の部品を全部ハッシュに入れる。全部の案件でパワポの作り直しになるので、単独の版で出す</div></td>
+</tr>
+<tr>
+<td data-label="#">286</td>
+<td data-label="中身"><div class="cw xl">例: 業務要件定義書の「手段: auto」「手段: screen」「種類: task」。項目名（166）でなく値</div></td>
+<td data-label="次にすること"><div class="cw">値の日本語の言い換えの表（<code class="nw">VALUE_TEXT</code>）に足す</div></td>
+</tr>
+<tr>
+<td data-label="#">287</td>
+<td data-label="中身"><div class="cw xl">例: 「開発側の PM SH-16」が「開発側の PM 開発側の PM」になる（<code class="nw">prose</code> は、呼び名が前にあれば ID を消すだけ、を持たない）。「経理への問合せ INQ-001」が「経理への問合せ 問合せ」になる</div></td>
+<td data-label="次にすること"><div class="cw">前の言葉と同じなら ID を消すだけにする</div></td>
+</tr>
+<tr>
+<td data-label="#">288</td>
+<td data-label="中身"><div class="cw xl">例: 「https://x/FN-007」の ID が名前になる</div></td>
+<td data-label="次にすること"><div class="cw">URL とパスの中は置き換えない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
 <div class="tbl stack">
@@ -2020,7 +2133,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">271</td>
 <td data-label="確かめたこと"><div class="cw xl">ID の形（<code class="nw">spec_check.py</code> の <code class="nw">ID_RE</code>）が画面を 3 桁としていて、<code class="nw">SC-NN</code> の参照がどれも検査されていなかった。<code class="nw">impact.py</code> の波及の調べと <code class="nw">inquiries.py link</code> も同じ形を使うため、画面を読んでいなかった。案件からの要望の「<code class="nw">link --dry-run</code> が SC-30 を毎回出す」（試しの案件の HF-004）もこれが原因</div></td>
-<td data-label="状態・案"><div class="cw xl">済み（未リリース）。桁を決めない形にし、形の定義を <code class="nw">tools/id_shapes.py</code> の 1 か所にまとめた（<code>tests/tools/test_id_shapes.py</code> が、ほかの道具の正規表現の定数を ID の見本に当てて自前の形を落とし、雛形の ID の漏れも落とす）。形の違う書き方は Y6（警告・中）で出す。案件の HF-004 の状態は、同期の後に反映済みへ直す</div></td>
+<td data-label="状態・案"><div class="cw xl">済み（0.7.21）。桁を決めない形にし、形の定義を <code class="nw">tools/id_shapes.py</code> の 1 か所にまとめた（<code>tests/tools/test_id_shapes.py</code> が、ほかの道具の正規表現の定数を ID の見本に当てて自前の形を落とし、雛形の ID の漏れも落とす）。形の違う書き方は Y6（警告・中）で出す。案件の HF-004 の状態は、同期の後に反映済みへ直す</div></td>
 </tr>
 <tr>
 <td data-label="番号">272</td>

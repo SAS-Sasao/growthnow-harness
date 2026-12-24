@@ -1,11 +1,13 @@
 ---
 paths:
   - "docs/**"
+  - "specs/design/**"
   - "tools/render.py"
 ---
 
 # 人が読む形の決まり（cc-sier 08 §8.8）
 
+- **原本の値の文は客先がそのまま読む**（`docs/` と `specs/design/`）。社内の語を書かない: 担当の定義の名前（「設計の担当」のように役割で書く）・道具や検査の名前・ハーネス・YAML・版をタグや `req/vN` で呼ぶ言い方。語の原本は `templates/standards/customer-words.yaml`。生成した文書にあると承認の検査で止まる（N5）
 - 原本は YAML。人が読む形（HTML・Word・Excel・PowerPoint）は `uv run python tools/render.py` で `deliverables/` に作る。生成物を手で直さない。自前の様式の文書は Word ではなく PowerPoint（2026-12-19 オーナー決定。公的な様式の Word は残す）
 - どの YAML がどの文書のどの章になるかは、YAML の `meta.renders_to` と文書の目録 `docs/documents.yaml` が決める。文書を足す・章を変えるときは目録を直す（目録は汎用版が持つので、汎用版に戻す）
 - 目録の様式に「仮」とあるものは、出典の様式と照合していない

@@ -56,7 +56,7 @@ def test_改版履歴は承認のタグと改版の記録から作り_承認の�
     # スライドの指紋も同じ: 比べる指紋は同じ・作り直すかの指紋（strict）は変わる
     assert rs.revisions_digest(REV.table_rows(before)) == rs.revisions_digest(REV.table_rows(after))
     assert rs.revisions_digest(REV.table_rows(before), True) != rs.revisions_digest(REV.table_rows(after), True)
-    assert "v2" in REV.lead(after) and "まだ版が無い" in REV.lead([])
+    assert "v2" in REV.lead(after) and "改版の記録はまだ無い" in REV.lead([])
 
 
 def test_改版履歴のシートと_様式の改版の欄(tmp_path):

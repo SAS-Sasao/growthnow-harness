@@ -22,6 +22,7 @@ PowerPoint の様式と、原本の YAML からスライドを作る仕組み。
 |---|---|
 | `growthnow-slides.pptx` | 様式。レイアウト 8 つと、型の見本のスライド 18 枚（大日程・形の一覧・業務の全体の流れ・業務フロー・ランニングの費用・総額を含む）。`tools/render_slides.py template` で作り直す |
 | `r01.yaml`・`r02.yaml`・`p01.yaml`・`d01.yaml`・`t01.yaml`（全体テスト計画書）・`p03.yaml`（移行計画書）・`d04.yaml`（移行設計書）・`i01.yaml`（インフラ方針書）・`i02.yaml`（インフラ設計書） | 文書ごとの対応表（`document.id` で目録の文書と結ぶ）。どのスライドにどの YAML を入れ、どの記載事項を受け持つか。並びは文書の部に合わせる |
+| `x04.yaml` | 成果物定義書（DOC-X04）。`type: deliverable_overview`（作成する成果物の一覧表）と `type: deliverable_parts`（成果物ごとの章の定義の表）。中身は `tools/deliverable_spec.py` が目録・テーラリング・記載の定義（`templates/standards/deliverable-definitions.yaml` と `docs/00-project/deliverable-definitions.yaml`）から組み立てる |
 | `sample-flow.yaml` | 業務フローの見本の原本（業務 3 つ・`next_process`・区分 `phases`・短い名前 `label`・分岐 2・差し戻し 1・終了 2・外部のシステム）。`processes[].flow` の書き方の例 |
 | `sample-schedule.yaml` | 大日程の見本の原本（15 か月・フェーズ 6・TBD の端 2・仮・フェーズゲート・里程標 4）。`plan.yaml` の `master_schedule`・`milestones` の書き方の例 |
 | `sample-costs.yaml` | 費用の見本の原本（クラウド利用料・SaaS・保守・回線、環境別、USD と円）。`estimate.yaml` の `costs`・`assumptions` の書き方の例 |

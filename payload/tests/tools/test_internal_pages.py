@@ -1,0 +1,162 @@
+"""社内向けの文書を Pages に出す決まり（統括 2026-12-25）と、成果物の関連の図の更新漏れの検査（N7）。
+
+- 社内向けの文書（目録の audience: 社内）は、テーラリングの行に pages: 出す と理由（reason）・決めた日（decided_on）が
+  あるときだけ Pages に出す（tools/tailor.py の published）。行が無ければ今までどおり出さない
+- 出すと決めた後も audience: 社内 は変えない。成果物一覧の Excel（DOC-X01）・成果物定義書（DOC-X04）に載せず、
+  客先の語（N5）・単金（K5）の検査では社内向けとして扱う
+- 「出さない」に戻すと、名前の先頭に _ の無い古いファイルを残さない
+"""
+import pathlib
+import re
+import sys
+import textwrap
+
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import render_forms  # noqa: E402
+import tailor  # noqa: E402
+
+P90_DIR = "10-PJ管理/DOC-P90_見積内訳_社内用"
+OPEN_ROW = "items:\n  - {doc: DOC-P90, pages: 出す, reason: 試しの案件で架空の数だけなので公開してよい, decided_on: 2026-12-25}\n"
+
+
+def tailoring(root: pathlib.Path, body: str) -> None:
+    p = root / tailor.FILE
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(body, encoding="utf-8")
+
+
+def p90(root: pathlib.Path) -> dict:
+    cat, _ = render_forms.load_catalog(root)
+    return next(d for d in cat["documents"] if d["id"] == "DOC-P90")
+
+
+# ---------------------------------------------------------------- テーラリング
+def test_社内向けの文書は_理由と決めた日のある行でだけ_Pages_に出す(tmp_path):
+    import test_tailor as T
+    root = T.make(tmp_path)
+    assert not tailor.published(p90(root))                                                     # 行が無ければ出さない
+    assert tailor.main(["--root", str(root), "set", "DOC-P90", "pages=出す", "理由=試し"]) == 1         # 決めた日が無い
+    assert tailor.main(["--root", str(root), "set", "DOC-P90", "pages=出す", "決めた日=2026-12-25"]) == 1   # 理由が無い
+    assert not tailor.published(p90(root))
+    assert tailor.main(["--root", str(root), "set", "DOC-P90", "pages=出す", "理由=試しの案件", "決めた日=2026-12-25"]) == 0
+    d = p90(root)
+    assert tailor.published(d) and tailor.internal(d) and d.get("audience") == "社内"           # 出しても社内向けのまま
+    assert not [x for x in tailor.check(root, render_forms.load_catalog(root)[0]) if x[1] == "Q4"]
+    tailoring(root, "items:\n  - {doc: DOC-P90, pages: 出す, reason: 試しの案件}\n")           # 手で書いて決めた日が欠けた
+    assert not tailor.published(p90(root))
+    got = tailor.check(root, render_forms.load_catalog(root)[0])
+    assert [lv for lv, c, m in got if c == "Q4" and "DOC-P90" in m] == ["error"]
+
+
+# ---------------------------------------------------------------- 生成物と Pages
+def _p90_case(tmp_path):
+    import test_estimate as E
+    import estimate
+    root = E.make(tmp_path, {E.EST: E.EST_BODY, E.FR: E.FR_BODY, E.PLAN: E.PLAN_BODY})
+    rates = {"unit": "人月", "days_per_month": 20, "roles": [{"role": "SE", "rate": 1300000}, {"role": "PM", "rate": 1600000}]}
+    E.write_est(root, rates=rates, work_days=E.WORK,
+                scope_basis={"sizes": [{"unit": "画面", "count": 3}, {"unit": "機能", "count": 2}], "change_note": estimate.CHANGE_NOTE})
+    return root
+
+
+def _files(out: pathlib.Path) -> set[str]:
+    return {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
+
+
+def test_出すと決めた社内向けの文書は_Pages_と成果物一覧の頁に出し_客先に渡す一覧と検査では社内のまま(tmp_path):
+    import build_pages
+    import deliverable_spec
+    import render
+    import spec_check
+    root = _p90_case(tmp_path)
+    out = root / "deliverables"
+    render.render(root, out, today="2026-12-25", office_fit="off")
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    assert 'id="pages-internal"' not in idx and "DOC-P90" not in idx                          # 出すと決めていない案件: 節もリンクも無い
+
+    tailoring(root, OPEN_ROW)
+    render.render(root, out, today="2026-12-25", office_fit="off")
+    names = _files(out)
+    deck = f"{P90_DIR}/DOC-P90_見積内訳_社内用.pptx"
+    assert deck in names and not any(n.startswith(f"{P90_DIR}/_DOC-P90") for n in names)
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    top = idx.index('id="pages-internal"')
+    assert top < idx.index('<h2 id="list">')                                                    # 成果物一覧の表より上
+    assert f'href="{deck}"' in idx[top:idx.index('<h2 id="list">')]
+    assert 'id="id-DOC-P90"' in idx                                                             # 表にも行を出す
+    from openpyxl import load_workbook
+    ws = load_workbook(next(out.glob("DOC-X01_*.xlsx")))["成果物一覧"]
+    assert "DOC-P90" not in {r[0] for r in ws.iter_rows(min_row=2, values_only=True)}           # 客先に渡す Excel には載せない
+    assert not deliverable_spec.listed(p90(root))                                               # 成果物定義書（DOC-X04）にも載せない
+    items = spec_check.run(root, None, False).items
+    assert not [i for i in items if i["code"] in ("K5", "N5") and "DOC-P90" in i["where"]]      # 社内向けとして見る
+    assert not [i for i in items if i["code"] == "Q4"]
+    from pptx import Presentation
+    cover = " ".join(sh.text_frame.text for sh in Presentation(str(out / deck)).slides[0].shapes if sh.has_text_frame)
+    assert "社内用（客先には出さない）" in cover and "Pages には出さない" not in cover
+    site = tmp_path / "_site"
+    build_pages.build(out, [], site)
+    assert (site / deck).exists()
+
+    tailoring(root, "items: []\n")                                                               # 「出さない」に戻す
+    render.render(root, out, today="2026-12-25", office_fit="off")
+    names = _files(out)
+    assert f"{P90_DIR}/_DOC-P90_見積内訳_社内用.pptx" in names and deck not in names             # _ の無い古いファイルを残さない
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    assert 'id="pages-internal"' not in idx and "DOC-P90" not in idx
+    build_pages.build(out, [], site)
+    assert not list(site.rglob("*DOC-P90*"))
+
+
+def test_成果物一覧の頁の見出しは目録の_pages_entry_で決め_無ければ社内向けの文書の見出し():
+    import render
+    plain = {"id": "DOC-P90", "name": "見積内訳（社内用）"}
+    entry = {"id": "DOC-X05", "name": "案件概要", "pages_entry": "はじめて参画する方へ"}
+    got = render.internal_pages_html([(entry, ["90-社内/DOC-X05_案件概要.html"]), (plain, ["10-PJ管理/DOC-P90_見積内訳_社内用.pptx"])])
+    assert got.index("はじめて参画する方へ") < got.index("社内向けの文書（Pages に出すと決めたもの）")
+    assert 'href="90-社内/DOC-X05_案件概要.html"' in got and 'href="10-PJ管理/DOC-P90_見積内訳_社内用.pptx"' in got
+    assert render.internal_pages_html([]) == ""
+
+
+# ---------------------------------------------------------------- 関連の図の更新漏れ（N7）
+def test_N7_図に出るのに線の無い文書と_相手も理由も無い_map_false_を出す():
+    import map_lint
+    cat = yaml.safe_load(textwrap.dedent("""
+        documents:
+          - {id: DOC-R01, name: 業務要件定義書, phase: 要件定義, feeds: [DOC-R02]}
+          - {id: DOC-R02, name: システム要件定義書, phase: 要件定義}
+          - {id: DOC-R12, name: ステークホルダー一覧, phase: 要件定義}
+          - {id: DOC-X02, name: 用語集, phase: 横断}
+          - {id: DOC-X01, name: 成果物一覧, phase: 横断, map: false}
+          - {id: DOC-X04, name: 成果物定義書, phase: 横断, map: false, map_reason: 全部の文書の定義を持つ}
+          - {id: DOC-D05, name: 画面設計書, phase: 設計, map: false, map_with: DOC-R02}
+          - {id: DOC-R99, name: 廃止した文書, phase: 要件定義, status: 廃止}
+    """))
+    got = map_lint.findings(cat)
+    assert sorted(i for i, _m in got) == ["DOC-R12", "DOC-X01"]          # 共通の列・相手の箱のある map: false・廃止は見ない
+    assert all("map_reason" in m for _i, m in got)
+
+
+def test_N7_同梱の目録は_図の更新漏れが_0_件():
+    import map_lint
+    cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    assert map_lint.findings(cat) == []
+
+
+def test_N7_は_spec_check_のエラーで_検査の重さの表と方法の台帳にある(tmp_path):
+    import spec_check
+    import test_spec_check as T
+    root = T.make(tmp_path, {})
+    cat = root / "docs/documents.yaml"
+    data = yaml.safe_load(cat.read_text(encoding="utf-8"))
+    data["documents"].append({"id": "DOC-R98", "name": "線の無い文書", "phase": "要件定義"})
+    cat.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    got = [i for i in spec_check.run(root, None, False).items if i["code"] == "N7"]
+    assert [(i["level"], "DOC-R98" in i["msg"]) for i in got] == [("error", True)]
+    levels = yaml.safe_load((ROOT / "templates/standards/check-levels.yaml").read_text(encoding="utf-8"))
+    assert "N7" in levels["levels"]
+    led = (ROOT / "templates/standards/methods.yaml").read_text(encoding="utf-8")
+    assert re.search(r"target: N7\b", led)

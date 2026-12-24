@@ -4947,6 +4947,20 @@ def r_table(deck, root, sec):
         deck.appendix.append((_fill_title(sec["rest_title"], all_rows, len(all_rows), items),) + args[1:2] + (all_rows,) + args[3:] + (cov,))
 
 
+def r_item_tables(deck, root, sec):
+    """1 件に 1 つの表（操作マニュアルの、したいことごとの操作）。題は title の {欄} をその件の値にし、above の欄を表の上に「見出し: 値」で出す。
+    rows は件の中の並びの欄。列の _no は件の中の番号。"""
+    cell = lambda it, k: str(it["_no"]) if k == "_no" else (value_text(k, _get(it, k)) or fmt_cell(named(_get(it, k))))   # noqa: E731
+    for it in select_items(root, sec):
+        rows = [r if isinstance(r, dict) else {"_": r} for r in it.get(sec["rows"]) or []]
+        title = re.sub(r"\{(\w+)\}", lambda m_, it=it: fmt_cell(named(_get(it, m_[1]))), sec["title"])
+        above = "\n".join(f"{a['label']}: {cell(it, a['key'])}" for a in sec.get("above") or [] if _get(it, a["key"]))
+        paged_table(deck, title, [c["label"] for c in sec["columns"]],
+                    [[cell({**r, "_no": n}, c["key"]) for c in sec["columns"]] for n, r in enumerate(rows, 1)],
+                    [c.get("width", 1) for c in sec["columns"]], covers_of=lambda ch: sec.get("covers", []), detail=sec.get("detail"),
+                    note=sec.get("note"), source=sec.get("source_label"), top_note=above or None)
+
+
 def _get(it, key):
     if key == ".":
         return it.get("_", it) if isinstance(it, dict) else it
@@ -7060,7 +7074,7 @@ def r_screen_flow(deck, root, sec):
             body_text(s2, moves)
 
 
-RENDERERS = {"master_schedule": r_master_schedule, "tally": r_tally, "gates": r_gates, "wbs": r_wbs, "checklist_map": r_checklist_map, "org": r_org, "arch": r_arch, "table": r_table, "matrix": r_matrix, "compare": r_compare, "flow": r_flow,
+RENDERERS = {"master_schedule": r_master_schedule, "tally": r_tally, "gates": r_gates, "wbs": r_wbs, "checklist_map": r_checklist_map, "org": r_org, "arch": r_arch, "table": r_table, "item_tables": r_item_tables, "matrix": r_matrix, "compare": r_compare, "flow": r_flow,
              "money": r_money, "nfr_grade": r_nfr, "bullets": r_bullets, "appendix": r_appendix, "guide_map": r_guide_map,
              "points": r_points, "screens": r_screens, "states": r_states, "manage": r_manage}
 RENDERERS["screen_flow"] = r_screen_flow

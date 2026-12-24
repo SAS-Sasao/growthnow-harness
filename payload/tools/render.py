@@ -2772,6 +2772,21 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") in ("ops_procedures", "handover"):   # 運用手順書・引継ぎ一覧（tools/ops_docs.py）
+            import ops_docs
+            name = f"{stem}.xlsx"
+            who = lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x)   # noqa: E731
+            common = (root, d, out / name, today, ver, project.get("name", ""), who)
+            w = ops_docs.build_handover(*common, catalog=catalog) if d["xlsx"] == "handover" else ops_docs.build_procedures(*common)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists() and not w:
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "stage_report":   # テスト結果報告書（段ごとに 1 ファイル。tools/stage_report.py）
+            import stage_report
+            books, w = stage_report.build(root, d, (out / stem).parent, today, ver, project.get("name", ""),
+                                         names=lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x))
+            warnings += [f"{d['id']}: {x}" for x in w]
+            files += [p.relative_to(out).as_posix() for p in books]
         elif "xlsx" in fmts and not form and d.get("xlsx") == "phases":   # フェーズ完了台帳（tools/phase_close.py）
             import phase_close
             name = f"{stem}.xlsx"

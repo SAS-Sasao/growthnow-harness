@@ -130,6 +130,10 @@ LABELS = {
     "master_schedule": "大日程", "detail": "詳細", "people": "人", "numbers": "数", "values": "値", "list": "一覧",
     "map": "対応", "documents": "文書", "doc": "文書", "part": "章", "parts": "章", "key": "鍵", "keys": "鍵",
     "places": "拠点", "on_overview": "全体図に描く", "on_overview_note": "全体図に描かない理由",
+    # PJ 開始前の取り決め（docs/00-project/kickoff.yaml）と、見積の社内の前提（estimate.yaml の pricing）
+    "agile_checks": "契約前の確認", "agreed_on": "合意した日", "agreed_with": "合意した相手", "agreements": "合意の状態",
+    "approve_within": "承認の期限", "attach": "置き場所と知らせ方", "overdue": "期限を過ぎたとき", "pm": "PJ 管理ツール",
+    "revise_within": "指摘があったときの再提出", "pricing": "値付けの前提", "margin_rate": "利益率の想定", "cost_ratio": "原価の割合",
 }
 # 移行ツールの設計（migration-tools.yaml）を meta.renders_to で章に出したときの見出し（0.4.4）
 LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})

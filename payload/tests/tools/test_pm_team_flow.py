@@ -243,6 +243,8 @@ def test_シナリオ7_PJ運営ガイドラインの初版は社内向けHTMLで
     # 操作: 案件の原本から HTML の文書を作る
     sys.path.insert(0, str(ROOT / "tools"))
     import render
+    for name in ("documents.yaml", "lists.yaml"):   # 案件の目録（案件には汎用版の目録が同期で入る）
+        (root / "docs" / name).write_text((ROOT / "docs" / name).read_text(encoding="utf-8"), encoding="utf-8")
     out = tmp_path / "out"
     render.render(root, out, today="2027-01-10")
     files = list(out.rglob("*.html"))

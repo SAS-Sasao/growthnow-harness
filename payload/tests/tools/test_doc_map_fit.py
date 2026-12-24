@@ -1,0 +1,250 @@
+"""成果物の関連の図が、文書が増えても画面とスライドの 1 枚に読める大きさで収まること（オーナー 2026-12-25）。
+
+収まりは「枠からはみ出さない」と「字が下限より小さくない」の両方で見る。測る目録は 3 通り。
+A: 同梱の目録 ／ B: 近く足す見込みの文書（4 冊）を 1 冊 1 箱で足したもの ／ C: B の図の文書を 1.5 倍にしたもの
+"""
+import copy
+import itertools
+import pathlib
+import re
+
+import pytest
+from pptx import Presentation
+
+import doc_map
+import refs as REFS
+import render
+import render_forms
+import render_slides as rs
+
+RFP = {"id": "RFP", "label": "RFP", "name": "提案依頼書", "file": "samples/rfp/a.md",
+       "feeds": [{"to": "DOC-X03", "what": "RFP の項目"}, {"to": "DOC-P01", "what": "業務の目的"}]}
+
+
+@pytest.fixture
+def grid():
+    import doc_map_grid
+    return doc_map_grid
+
+
+def _bundled(tmp_path):
+    docs = tmp_path / "bundled/docs"
+    docs.mkdir(parents=True, exist_ok=True)
+    (docs / "documents.yaml").write_bytes((pathlib.Path(render.__file__).resolve().parents[1] / "docs/documents.yaml").read_bytes())
+    return render_forms.load_catalog(docs.parent)[0]
+
+
+def _add(cat, did, name, phase, src=None):
+    if any(d.get("id") == did for d in cat["documents"]):   # 目録に入った後は、図の箱にするだけ
+        d = next(d for d in cat["documents"] if d.get("id") == did)
+        d.pop("map", None)
+        d.pop("map_with", None)
+    else:
+        cat["documents"].append({"id": did, "name": name, "phase": phase})
+    if src:
+        s = next(d for d in cat["documents"] if d.get("id") == src)
+        s["feeds"] = [*(s.get("feeds") or []), {"to": did, "what": "内容"}]
+
+
+def case(tmp_path, n):
+    cat = copy.deepcopy(_bundled(tmp_path))
+    if n == "A":
+        return cat
+    _add(cat, "DOC-T08", "外部結合テスト仕様書", "基本設計", "DOC-D15")
+    _add(cat, "DOC-T09", "総合テスト観点表", "要件定義", "DOC-T01")
+    _add(cat, "DOC-P20", "PJ運営ガイドライン", "プロジェクト計画")
+    _add(cat, "DOC-X05", "案件概要", "横断")
+    if n == "B":
+        return cat
+    by = {d["id"]: d for d in cat["documents"]}
+    for i in doc_map.model(cat)["order"][::2]:   # 図の文書を 1 つおきに写し、同じ元から線を引く
+        d = {k: v for k, v in by[i].items() if k in ("phase", "map_group")}
+        d.update(id=f"{i}-B", name="別冊 " + doc_map.short_name(by[i])[:8], feeds=(by[i].get("feeds") or [])[:1])
+        src = next((s for s in by.values() if any((f["to"] if isinstance(f, dict) else f) == i for f in s.get("feeds") or [])), None)
+        if src:
+            src["feeds"] = [*src["feeds"], {"to": d["id"], "what": "内容"}]
+        cat["documents"].append(d)
+    return cat
+
+
+def _slides(deck, cat, tmp_path, did, monkeypatch):
+    monkeypatch.setattr(rs.REFS, "load_inputs", lambda root: [RFP])
+    rs.REF = REFS.Refs()
+    n0 = len(deck.slides)
+    rs.front_pages(deck, tmp_path, cat, did, [])
+    return [x["slide"] for x in deck.slides[n0:] if x["title"].startswith("この文書の位置づけ")]
+
+
+def _fig(slide):
+    return [x for x in slide.shapes if rs.is_doc_map_shape(x.name)]
+
+
+def _pts(slide):
+    return [r.font.size.pt for x in _fig(slide) if x.has_text_frame for p in x.text_frame.paragraphs for r in p.runs if r.font.size]
+
+
+@pytest.fixture
+def deck(tmp_path):
+    prs = Presentation(str(rs.build_template(tmp_path / "t.pptx")))
+    for sid in list(prs.slides._sldIdLst):
+        prs.part.drop_rel(sid.rId)
+        prs.slides._sldIdLst.remove(sid)
+    d = rs.Deck(prs, "DOC-T01", "試し")
+    d.add("表紙", "試し")
+    return d
+
+
+# ---------------------------------------------------------------- スライド
+@pytest.mark.parametrize("n,pages", [("A", 1), ("B", 1), ("C", 2)])
+def test_スライドの図は_9pt_以上で_1_枚に入り_多すぎれば全体図と分野の図の_2_枚になる(deck, tmp_path, monkeypatch, n, pages):
+    cat = case(tmp_path, n)
+    m = doc_map.model(cat, [RFP])
+    slides = _slides(deck, cat, tmp_path, "DOC-R02", monkeypatch)
+    assert len(slides) == pages
+    for s in slides:
+        assert min(_pts(s)) >= 9.0
+        for x in _fig(s):
+            assert x.left >= rs.MARGIN - 1 and x.left + x.width <= rs.W - rs.MARGIN + rs.Pt(1), x.name
+            assert x.top + x.height <= rs.TABLE_ROOM + rs.Pt(1), x.name
+    texts = re.sub(r"\s", "", "".join(x.text_frame.text for x in _fig(slides[0]) if x.has_text_frame))
+    for i in m["order"]:   # 1 枚目に、図に出す文書の名前が全部ある（略さない）
+        assert re.sub(r"\s", "", m["docs"][i]["short"]) in texts, i
+    p = tmp_path / "m.pptx"
+    deck.prs.save(p)
+    assert rs.check_pptx(p, toc=False) == []
+
+
+@pytest.mark.parametrize("n", ["A", "C"])
+def test_スライドの図はどの文書でも同じ絵で_この文書だけを太い枠にする(deck, tmp_path, monkeypatch, n):
+    cat = case(tmp_path, n)
+    seen = []
+    for did in ("DOC-R01", "DOC-P12-DS", "DOC-X02"):   # 1 冊の箱・枠の中の行・下の帯
+        s = _slides(deck, cat, tmp_path, did, monkeypatch)[0]
+        assert [x.name for x in _fig(s) if x.name.startswith("文書") and x.line.fill.type and x.line.width == rs.Pt(2.25)] == [f"文書:{did}"]
+        seen.append(sorted((x.name, x.left, x.top, x.width, x.height) for x in _fig(s)))
+    assert seen[0] == seen[1] == seen[2]
+
+
+def test_図の線が別の箱を横切れば検査が知らせる(deck, tmp_path, monkeypatch):
+    s = _slides(deck, case(tmp_path, "A"), tmp_path, "DOC-R01", monkeypatch)[0]
+    b = next(x for x in s.shapes if x.name == "文書:DOC-D01")
+    y = int(b.top + b.height / 2)
+    rs._seg(s, (b.left - rs.Pt(20), y), (b.left + b.width + rs.Pt(20), y), name="線:DOC-P01→DOC-T04")
+    p = tmp_path / "m.pptx"
+    deck.prs.save(p)
+    assert any(x["kind"] == "線が箱を横切る" and x["text"] == "文書:DOC-D01" for x in rs.check_pptx(p, toc=False))
+
+
+def test_全体図でも下限の字で入らない目録は_検査が小さい字として直し方と一緒に知らせる(deck, tmp_path, monkeypatch):
+    names = [f"とても長い名前の成果物 その {k}" for k in range(150)]
+    cat = {"legend": {"phases": [{"name": "要件定義", "letters": ["R"]}, {"name": "基本設計", "letters": ["D"]}]},
+           "documents": [{"id": f"DOC-{'RD'[k % 2]}{k + 1:03d}", "name": n} for k, n in enumerate(names)]}
+    _slides(deck, cat, tmp_path, "DOC-R001", monkeypatch)
+    p = tmp_path / "m.pptx"
+    deck.prs.save(p)
+    found = [x for x in rs.check_pptx(p, toc=False) if "未満の字" in x["kind"]]
+    assert found and all("map_with" in x["hint"] for x in found)
+
+
+# ---------------------------------------------------------------- 画面（HTML）
+def _html(monkeypatch, cat, focus=None):
+    monkeypatch.setattr(render, "MAP", doc_map.model(cat, [RFP]))
+    monkeypatch.setattr(render, "DOC_HTML", {"DOC-R01": "20-要件定義/a.html"})
+    return render.map_figure_html("index.html", focus)
+
+
+@pytest.mark.parametrize("n,figs", [("A", 1), ("B", 1)])
+def test_画面の図は_1366x768_で_12px_以上になる縦横で_全体が_1_画面に入る(tmp_path, monkeypatch, n, figs):
+    h = _html(monkeypatch, case(tmp_path, n))
+    svgs = re.findall(r"<svg.*?</svg>", h, re.S)
+    assert len(svgs) == figs
+    w, hh = map(float, re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svgs[0]).groups())
+    k = min(990 / w, 650 / hh)
+    assert min(float(x) for x in re.findall(r'font-size="([\d.]+)"', svgs[0])) * k >= 12.0
+    assert "100vh" in svgs[0] and "min-width" not in svgs[0]   # 画面の高さに合わせて縮む
+
+
+def test_画面でも多すぎれば_全体図の後に分野ごとの図を並べる(tmp_path, monkeypatch):
+    cat = case(tmp_path, "C")
+    h = _html(monkeypatch, cat)
+    assert h.count("<svg") >= 3 and "分野ごとの図" in h
+    first = re.search(r"<svg.*?</svg>", h, re.S).group(0)
+    m = doc_map.model(cat, [RFP])
+    assert {i for i in m["order"]} == set(re.findall(r'data-doc="([^"]+)"', first))   # 全体図に全部の文書がある
+
+
+def test_画面の図の文書は_前後の文書と結びつき_押すとその文書へ飛べる(tmp_path, monkeypatch):
+    h = _html(monkeypatch, case(tmp_path, "A"))
+    g = re.search(r'<g class="dm-d[^"]*" data-doc="DOC-R01" data-near="([^"]*)"', h)
+    assert {"DOC-X03", "DOC-P01", "DOC-R02", "DOC-D03"} <= set(g.group(1).split())   # 触れたときに浮かせる前後の文書
+    assert 'href="20-要件定義/a.html"' in h
+    assert 'data-ends="' in h                                                          # 線も前後の文書だけを浮かせる
+    assert "data-near" in render.JS and "focusin" in render.JS                         # キーボードでも同じ
+
+
+# ---------------------------------------------------------------- 配置の道具（内の輪）
+@pytest.mark.parametrize("n", ["A", "B", "C"])
+@pytest.mark.parametrize("bundle", [False, True])
+def test_配置は_重なり_箱の横切り_切れた字_斜めの線_戻る線が_0_件で_線を黙って落とさない(grid, tmp_path, n, bundle):
+    m = doc_map.model(case(tmp_path, n), [RFP])
+    lay = grid.fit(m, 888, 329, bundle=bundle)
+    assert grid.problems(lay) == []
+    assert lay["w"] * lay["scale"] <= 888.01 and lay["h"] * lay["scale"] <= 329.01
+    drawn = {(e["from"], e["to"]) for x in lay["edges"] for e in x["of"]}
+    rest = {(e["from"], e["to"]) for e in lay["hidden"] + lay["inner"]}
+    assert drawn | rest == {(e["from"], e["to"]) for e in m["edges"]} and not drawn & rest
+    assert lay["hidden"] == []
+    assert grid.fit(m, 888, 329, bundle=bundle) == lay   # 同じ目録からは同じ図
+
+
+def test_崩れの検査は_重なり_横切り_はみ出し_斜めを見つける(grid, tmp_path):
+    lay = grid.fit(doc_map.model(case(tmp_path, "A"), [RFP]), 888, 329)
+    a, b = lay["boxes"]["DOC-D01"], lay["boxes"]["DOC-D03"]
+
+    def broken(f):
+        x = copy.deepcopy(lay)
+        f(x)
+        return " ".join(grid.problems(x))
+    assert "箱が重なる" in broken(lambda x: x["boxes"]["DOC-D01"].update(y=b["y"], x=b["x"]))
+    y = a["y"] + a["h"] / 2
+    assert "線が箱を横切る" in broken(lambda x: x["edges"].append({"u": "RFP", "v": "DOC-T04", "pts": [(a["x"] - 9, y), (a["x"] + a["w"] + 9, y)]}))
+    assert "字が箱からはみ出す" in broken(lambda x: x["boxes"]["DOC-D01"]["rows"][0].update(lines=["とても長い名前" * 9]))
+    assert "斜めの線" in broken(lambda x: x["edges"][0].update(pts=[(0, 0), (9, 9)]))
+    assert "箱が図の外" in broken(lambda x: x["boxes"]["DOC-D01"].update(x=lay["w"]))
+
+
+def test_分野は_文書の_map_area_目録の_map_areas_既定の順で決まる():
+    docs = [{"id": "DOC-R01", "name": "業務要件定義書", "phase": "要件定義"}, {"id": "DOC-T01", "name": "全体テスト計画書", "phase": "要件定義"},
+            {"id": "DOC-R99", "name": "その他", "phase": "要件定義", "map_area": "テスト"}]
+    m = doc_map.model({"documents": docs})
+    assert [m["docs"][i]["area"] for i in m["order"]] == ["業務と機能", "テスト", "テスト"] and m["areas"][0] == "PJ 管理"
+    m = doc_map.model({"legend": {"map_areas": [{"name": "甲", "letters": ["T"]}, {"name": "乙", "default": True}]}, "documents": docs[:2]})
+    assert [m["docs"][i]["area"] for i in m["order"]] == ["乙", "甲"]
+
+
+def test_名前の折り返しは_語の途中と_1_字残りを避け_字を落とさない(grid):
+    for s, w in (("業務要件定義書", 52), ("データモデル 概念", 72), ("エンティティ一覧（論理データモデル）", 100), ("全体テスト計画書", 60)):
+        got = grid.wrap(s, w)
+        assert re.sub(r"\s", "", "".join(got)) == re.sub(r"\s", "", s) and all(len(x) > 1 for x in got)
+        assert all(doc_map.text_w(x, 10) <= w for x in got)
+    assert grid.wrap("業務要件定義書", 52) == ["業務要件", "定義書"]
+    assert not any(re.match("[）」、。ー]", x) for s in ("詳細設計書（機能・画面ほか）", "インフラ設計書") for w in range(40, 120, 4) for x in grid.wrap(s, w))
+
+
+def test_分野ごとの図は_その分野の線を全部と_つながる相手を出す(grid, tmp_path):
+    m = doc_map.model(case(tmp_path, "C"), [RFP])
+    p = grid.plan(m, 888, 329, 9.0)
+    assert p["bundle"] and set(p["details"]) <= set(m["areas"])
+    drawn = {(e["from"], e["to"]) for d in p["details"].values() for x in d["lay"]["edges"] for e in x["of"]}
+    assert drawn == {(e["from"], e["to"]) for e in m["edges"]}   # 全体図で束ねた線は、どれかの分野の図に 1 本ずつある
+    for d in p["details"].values():
+        assert grid.problems(d["lay"]) == [] and d["lay"]["scale"] * grid.FONT >= 9.0
+
+
+def test_Excel_の関連図も同じ配置で_画像の中に全部の文書の名前が入る(grid, tmp_path):
+    m = doc_map.model(case(tmp_path, "A"), [RFP])
+    lay = grid.fit(m, *grid.WEB)
+    colors = {k: "336699" for k in ("white", "ink", "gray", "rule", "indigo", "indigo_light")}
+    data = grid.png(lay, m, colors)
+    assert data is None or data[:4] == b"\x89PNG"   # 字体が無い機械では画像を作らない
+    assert {r["id"] for b in itertools.chain(lay["boxes"].values(), lay["band"]["boxes"].values()) for r in b["rows"]} == set(m["order"])

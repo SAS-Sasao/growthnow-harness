@@ -32,6 +32,7 @@ import tempfile
 
 import yaml
 
+import deliverable_paths as DP
 import id_shapes
 import render as R
 
@@ -46,33 +47,6 @@ BIZ = "main"
 SCHEMAS = (("req", ".claude/skills/req-docs/references/schemas.md"),
            ("req", ".claude/skills/mig-team/references/schemas.md"),
            ("design", ".claude/skills/design-docs/references/schemas.md"))
-
-# TODO: 構成の実装（tools/deliverable_paths.py）が入ったら、STAGES・doc_dir をそちらの関数に置き換える
-STAGES = {"X": "00-共通", "P": "10-PJ管理", "R": "20-要件定義", "D": "30-設計", "T": "40-テスト",
-          "B": "50-実装", "I": "60-インフラ", "M": "70-移行"}
-SUPPLEMENT_DIR = "99-補足資料"
-OTHER_DIR = "90-その他"
-
-
-def short_name(d: dict) -> str:
-    each = d.get("each") if isinstance(d.get("each"), dict) else {}
-    name = str(each.get("folder") or d.get("file_name") or d.get("name") or "")
-    return re.sub(r'[\\/:*?"<>|\s]+', "", re.sub(r"（.*?）|\(.*?\)", "", name) if not d.get("file_name") else name) or "文書"
-
-
-def stage_dir(d: dict) -> str:
-    if d.get("supplement"):
-        return SUPPLEMENT_DIR
-    m = re.match(r"DOC-([A-Z])\d{2}", str(d.get("id", "")))
-    return STAGES.get(m.group(1), OTHER_DIR) if m else OTHER_DIR
-
-
-def doc_dir(d: dict) -> str:
-    """雛形の置き場所からの、文書のディレクトリ。成果物一覧（builtin: deliverables）は直下。"""
-    if d.get("builtin") == "deliverables":
-        return ""
-    return f'{stage_dir(d)}/{d["id"]}_{short_name(d)}'
-
 
 def active(catalog: dict) -> list[dict]:
     return [d for d in catalog.get("documents") or [] if d.get("status") != "廃止"]
@@ -418,19 +392,9 @@ def _figure_slide(deck, root, sec):
 @contextlib.contextmanager
 def patched():
     """render の中の置き場所と図を、雛形用に差し替える（render 側は直さない）。"""
-    import design_books as DB
     import diagrams
     import render_slides as S
-    keep = (R.place, DB.Model.item_file, diagrams.render_figure, R.svg_diagram, dict(S.RENDERERS), dict(R.LABELS))
-
-    def item_file(self, kind, rid):
-        p = keep[1](self, kind, rid)
-        d = self.set_doc.get(kind)
-        folder = str(((d or {}).get("each") or {}).get("folder") or "")
-        return p.replace(f"/{folder}/", "/") if p and folder else p
-
-    R.place = doc_dir
-    DB.Model.item_file = item_file
+    keep = (diagrams.render_figure, R.svg_diagram, dict(S.RENDERERS), dict(R.LABELS))
     diagrams.render_figure = _figure_html
     R.svg_diagram = lambda doc, title: _figure_html("architecture", {})
     for t in SLIDE_FIGURES:
@@ -439,11 +403,11 @@ def patched():
     try:
         yield
     finally:
-        R.place, DB.Model.item_file, diagrams.render_figure, R.svg_diagram = keep[:4]
+        diagrams.render_figure, R.svg_diagram = keep[:2]
         S.RENDERERS.clear()
-        S.RENDERERS.update(keep[4])
+        S.RENDERERS.update(keep[2])
         R.LABELS.clear()
-        R.LABELS.update(keep[5])
+        R.LABELS.update(keep[3])
 
 
 def project_dir(root: pathlib.Path, catalog: dict, tmp: pathlib.Path, sources: dict[str, str]) -> None:
@@ -471,9 +435,9 @@ def outline(d: dict, folder: pathlib.Path) -> str:
             f'<p>{html.escape(str(d.get("summary") or "ここに記載の概要を書く"))}</p>']
     for p in d.get("parts") or [{"part": 1, "name": d["name"]}]:
         body.append(f'<h2>{html.escape(str(p["part"]))}. {html.escape(str(p["name"]))}</h2><p>ここに{html.escape(str(p["name"]))}を書く</p>')
-    name = f'{d["id"]}_{short_name(d)}.html'
+    name = f'{d["id"]}_{DP.short_name(d)}.html'
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / name).write_text(R.page(f'{d["id"]} {d["name"]}', "".join(body), at=f"{doc_dir(d)}/{name}".lstrip("/")), encoding="utf-8")
+    (folder / name).write_text(R.page(f'{d["id"]} {d["name"]}', "".join(body), at=f"{DP.doc_dir(d)}/{name}".lstrip("/")), encoding="utf-8")
     return name
 
 
@@ -482,7 +446,7 @@ def review_blank(d: dict, folder: pathlib.Path, lists: dict) -> None:
     import review_sheet
     folder.mkdir(parents=True, exist_ok=True)
     target = {"id": "DOC-○○", "name": "（対象の成果物の名前）", "file_name": "対象"}
-    review_sheet.build(folder / f'{d["id"]}_{short_name(d)}.xlsx', target, [], lists, TODAY)
+    review_sheet.build(folder / f'{d["id"]}_{DP.short_name(d)}.xlsx', target, [], lists, TODAY)
 
 
 def build(root: pathlib.Path, out: pathlib.Path) -> dict:
@@ -494,16 +458,18 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
         project_dir(root, catalog, tmp, sources)
         with patched():
             res = R.render(tmp, out, today=TODAY, office_fit="off", base_stamp=False)   # 空の見本は取り込まないので刻印を持たない
+    for x in out.rglob(DP.REVIEW):   # 成果物ごとのレビュー指摘表の雛形は置かない（DOC-P15 の 1 冊だけを置く）
+        shutil.rmtree(x)
     (out / R.TRACE).unlink(missing_ok=True)
     made = dict(res["documents"])
     lists = R.DL.load_lists(root)[0]
     rows = []
     for d in active(catalog):
-        rel = doc_dir(d)
+        rel = DP.doc_dir(d)
         folder = out / rel if rel else out
         ok = True
         if d.get("builtin") == "review":
-            shutil.rmtree(folder, ignore_errors=True)   # 成果物ごとの雛形（_review/）は置かない
+            shutil.rmtree(folder, ignore_errors=True)   # 集計の README などは置かない
             review_blank(d, folder, lists)
         elif d.get("builtin") == "deliverables":
             files = list(made.get(d["id"]) or [])
@@ -547,7 +513,7 @@ def listing(result: dict, link) -> str:
                 shown.append(f'[{name}{f"（{len(hit)} 件）" if len(hit) > 1 else ""}]({link(hit[0])})')
         use = str(d.get("summary") or "").replace("|", "／").replace("\n", " ")
         note = ("（1 件 1 ファイル）" if d.get("each") else "") + ("" if ok else "（章立てだけ。原本の形が未定義）")
-        stage = "補足資料" if d.get("supplement") else stage_dir(d).split("-", 1)[1]
+        stage = (DP.stage_dir(d) or DP.STAGES["X"]).split("-", 1)[1]   # 成果物一覧は直下に置くが工程は共通
         out.append(f'| {d["id"]} | {d["name"]} | {stage} | {"・".join(shown) or "—"} | {use}{note} |')
     return "\n".join(out)
 

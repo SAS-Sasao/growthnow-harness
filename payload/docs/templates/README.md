@@ -1,6 +1,6 @@
 # 案件の様式（docs/templates/）
 
-発注元や社内の決まった様式（Word・Excel）で文書を出したいときは、**このディレクトリに様式のファイルを置き、`templates.yaml` に対応表を書く**。`uv run python tools/render.py` が原本の YAML を流し込み、`deliverables/{工程のフォルダ}/{成果物 ID}_{file_name}.docx`（か `.xlsx`）を作る（工程のフォルダは成果物 ID の工程の文字で決まる。例 DOC-R00-DS → `20-requirements/`）。
+発注元や社内の決まった様式（Word・Excel）で文書を出したいときは、**このディレクトリに様式のファイルを置き、`templates.yaml` に対応表を書く**。`uv run python tools/render.py` が原本の YAML を流し込み、`deliverables/{工程のフォルダ}/{成果物 ID}_{短い名前}/{成果物 ID}_{file_name}.docx`（か `.xlsx`）を作る（工程のフォルダは成果物 ID の工程の文字で決まり、補足資料は `99-補足資料/`。例 DOC-R00-DS → `99-補足資料/DOC-R00-DS_要件定義書/`）。
 
 - 選び方: 文書の id ごとに、`templates.yaml` にあればそれを使う。無ければ `docs/documents.yaml`（公的な様式 `templates/public/` を含む）を使う
 - 同じ id を書くと、`docs/documents.yaml` のその文書を**書いたキーだけ**上書きする（`parts` を書かなければ目録の章をそのまま使う）。新しい id を書けば文書が増える

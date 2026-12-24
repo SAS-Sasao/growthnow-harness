@@ -5142,9 +5142,9 @@ def r_money(deck, root, sec):
         draft_tag(s, (BODY_TOP + Inches(0.02)) if gap else TITLE_TOP + TITLE_H + Inches(0.14))
     if price and rows:
         big = max(rows, key=lambda r: r[1] or 0)
-        s2 = deck.add("図・表", f"工程ごとの開発の金額: 最も大きいのは「{big[0]}」の {fmt_cell((big[1] or 0) / 10000, 'money')} 万円",
+        s2 = deck.add("図・表", f"工程ごとの開発の金額: 最も大きいのは「{big[0]}」の {EST.man(big[1] or 0)} 万円",
                       detail=sec.get("detail"), source=f"{sec.get('source_label')}（単位: 万円・税抜）")
-        draw_layout(s2, layout_bars([(n, round((a or 0) / 10000), t) for n, a, t in rows], MARGIN, BODY_TOP + Inches(0.1), W - 2 * MARGIN,
+        draw_layout(s2, layout_bars([(n, (a or 0) / 10000, t) for n, a, t in rows], MARGIN, BODY_TOP + Inches(0.1), W - 2 * MARGIN,
                                     BODY_BOTTOM - BODY_TOP - Inches(0.2), unit="万円"))
     pre = [str(x) for x in meth.get("common_assumptions", []) or []]
     inc = [x for x in pre if not re.search(r"含めない|含まない", x)]
@@ -5199,16 +5199,6 @@ def _price(v, cur):
     return f"{s} {'USD' if cur == 'USD' else '円'}"
 
 
-def cost_amount(c, fx):
-    """1 行の金額（円・税抜。月額なら 1 か月分）。決まらなければ None。"""
-    rate = (fx or {}).get("usd_jpy") if c.get("currency") == "USD" else 1
-    if _num(c.get("amount")):
-        return float(c["amount"]) * (rate or 0) if rate else None
-    if _num(c.get("unit_price")) and _num(c.get("quantity")) and rate:
-        return float(c["unit_price"]) * float(c["quantity"]) * rate
-    return None
-
-
 def cost_table(costs, assumptions):
     """ランニングの費用の表。返す: (行, 太字の行, 下線の升, 注の一覧, 未計上の数)。分類ごとに小計、最後に月額・年額の合計と税。"""
     fx = assumptions.get("fx") or {}
@@ -5220,7 +5210,7 @@ def cost_table(costs, assumptions):
     for cat in cats:
         sm = sy = 0.0
         for j, c in enumerate(sorted([c for c in run if c.get("category") == cat], key=lambda c: (ENVS.index(c["env"]) if c.get("env") in ENVS else 9, c.get("id", "")))):
-            a = cost_amount(c, fx)
+            a = EST.cost_yen(c, fx)
             m, y = (a, a * 12) if (a is not None and c["kind"] == "月額") else (None, a)
             if a is None:
                 tbd_n += 1
@@ -5252,7 +5242,7 @@ def tco_rows(costs, assumptions, dev_total=None):
     fx = assumptions.get("fx") or {}
     years = int(assumptions.get("years") or 5)
     start = int(assumptions.get("running_from_year") or 1)
-    init = [cost_amount(c, fx) for c in costs if c.get("kind") == "初期"]
+    init = [EST.cost_yen(c, fx) for c in costs if c.get("kind") == "初期"]
     init_sum = sum(a for a in init if a is not None)
     _, _, _, _, _, run_y = cost_table(costs, assumptions)
     dev = dev_total if _num(dev_total) else assumptions.get("dev_total")
@@ -5296,8 +5286,8 @@ def layout_stack(series, x, y, w, h, pt=SIZES["box"]):
             base -= hh
             items.append({"type": "node", "id": f"棒:{k + 1}年目:{name}", "role": "棒", "x": bx, "y": base, "w": bw, "h": hh, "text": "", "style": styles[j]})
             # 区分の額の札: 幅は文字から測る。棒の右に 1 行で入ればそこ、入らなければ棒の中に 2 行（区分の名前と額）、それも無理なら出さない（表にある）
-            one = f"{name} {fmt_cell(v / 10000, 'money')} 万"
-            two = [name, f"{fmt_cell(v / 10000, 'money')} 万"]
+            one = f"{name} {EST.man(v)} 万"
+            two = [name, f"{EST.man(v)} 万"]
             side_w = slot - bw - Inches(0.1)
             if hh >= Inches(0.26) and label_w(one, 10) + Inches(0.06) <= side_w:
                 items.append({"type": "text", "x": bx + bw + Inches(0.04), "y": base + hh // 2 - Inches(0.13), "w": int(label_w(one, 10) + Inches(0.06)), "h": Inches(0.26),
@@ -5308,7 +5298,7 @@ def layout_stack(series, x, y, w, h, pt=SIZES["box"]):
             elif hh >= Inches(0.5) and max(label_w(t_, 10) for t_ in two) + Inches(0.08) <= bw:
                 items.append({"type": "text", "x": bx, "y": base + hh // 2 - Inches(0.22), "w": bw, "h": Inches(0.44), "text": "\n".join(two), "pt": 10,
                               "color": "paper" if styles[j] == "bar" else "ink", "align": "center", "valign": "middle", "name": "棒の札"})
-        items.append({"type": "text", "x": bx - Inches(0.3), "y": base - lab_h, "w": bw + Inches(0.6), "h": lab_h, "text": f"{fmt_cell(tots[k] / 10000, 'money')} 万円",
+        items.append({"type": "text", "x": bx - Inches(0.3), "y": base - lab_h, "w": bw + Inches(0.6), "h": lab_h, "text": f"{EST.man(tots[k])} 万円",
                       "pt": pt, "bold": True, "align": "center", "valign": "middle"})
         items.append({"type": "text", "x": bx - Inches(0.3), "y": y + leg_h + lab_h + area + Inches(0.02), "w": bw + Inches(0.6), "h": lab_h, "text": f"{k + 1} 年目", "pt": pt, "align": "center"})
     cx = x
@@ -5329,7 +5319,7 @@ def draw_costs(deck, costs, assumptions, detail=None, source=None, dev_total=Non
     if any(c.get("currency") == "USD" for c in costs) and not fx.get("usd_jpy"):
         fx_note = "為替の前提が原本に無い（USD の行は円にできず TBD）"
     note = "・".join(x for x in (fx_note, "注の番号は次の「費用の根拠」の表") if x)
-    title = f"ランニングの費用: 年 {fmt_cell(run_y / 10000, 'money')} 万円（税抜・仮）。未計上 {tbd_n} 行"
+    title = f"ランニングの費用: 年 {EST.man(run_y)} 万円（税抜・仮）。未計上 {tbd_n} 行"
     made = []
     ws = col_ws(W - 2 * MARGIN, COST_W)
     avail = (TABLE_ROOM - BODY_TOP - Inches(0.3) - HEAD_H) / ROW_SCALE
@@ -5356,7 +5346,7 @@ def draw_costs(deck, costs, assumptions, detail=None, source=None, dev_total=Non
     cols, trows, tstrong, temph, series = tco_rows(costs, assumptions, dev_total)
     years = len(series[0][1])
     tot = sum(sum(s[1]) for s in series)
-    s = deck.add("図・表", f"総額（TCO）: {years} 年で {fmt_cell(tot / 10000, 'money')} 万円（税抜・仮。TBD の行は含まない）",
+    s = deck.add("図・表", f"総額（TCO）: {years} 年で {EST.man(tot)} 万円（税抜・仮。TBD の行は含まない）",
                  covers=covers, detail=detail, note=fx_note, source=source)
     gs = table(s, MARGIN, BODY_TOP + Inches(0.3), W - 2 * MARGIN, cols, trows, [2.6] + [1.3] * years + [1.7], ["l"] + ["r"] * (years + 1),
                strong_rows=tstrong, emph=temph)

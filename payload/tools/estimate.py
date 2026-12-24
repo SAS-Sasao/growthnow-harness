@@ -288,10 +288,9 @@ def snapshot(res: dict, on: str) -> dict:
 
 
 def current_total(est: dict) -> dict:
-    """いまの見積（工数の積み上げ items と method.day_rate）。"""
+    """いまの見積（工数の積み上げ items × 1 人日の単価）。金額は PJ 計画書の開発の金額と同じ（工程ごとに切り上げた和）。"""
     days = sum(num(i.get("effort_days")) or 0 for i in est.get("items") or [] if isinstance(i, dict))
-    rate = num((est.get("method") or {}).get("day_rate")) if isinstance(est.get("method"), dict) else None
-    return {"days": days, "amount": round(days * rate) if rate else None}
+    return {"days": days, "amount": sum(r["amount"] for r in plan_by_phase(est)) if day_rate(est) else None}
 
 
 # ---------------------------------------------------------------- 表示
@@ -372,6 +371,29 @@ DEFAULT_ROLE = "SE"
 
 def round_up(v: float, step: float) -> float:
     return math.ceil(v / step - 1e-9) * step
+
+
+def ceil_yen(v: float | None) -> int | None:
+    """客先に出す金額は千円の単位で切り上げる（指摘 141・backlog 338）。合計は切り上げた内訳を足し、合計をもう一度は丸めない。"""
+    return None if v is None else int(round_up(v, AMOUNT_STEP))
+
+
+def cost_yen(c: dict, fx: dict | None = None) -> int | None:
+    """費用（costs）の 1 行の金額（円・税抜。月額なら 1 か月分）を千円で切り上げる。amount が無ければ単価 × 数量、
+    USD の行は為替（fx.usd_jpy）で円にしてから切り上げる。決まらなければ None。"""
+    rate = (fx or {}).get("usd_jpy") if c.get("currency") == "USD" else 1
+    amt, price, qty = c.get("amount"), c.get("unit_price"), c.get("quantity")
+    is_num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    if not is_num(rate) or not rate:
+        return None
+    if not is_num(amt):
+        amt = price * qty if is_num(price) and is_num(qty) else None
+    return None if amt is None else ceil_yen(amt * rate)
+
+
+def man(v: float) -> str:
+    """円を万円の数の字にする。千円の倍数は端数を落とさずに出る（28,384,000 → 2,838.4）。"""
+    return f"{v / 10000:,.1f}".removesuffix(".0")
 
 
 def members(est: dict) -> dict[str, dict]:
@@ -906,7 +928,7 @@ def plan_by_phase(est: dict, plan: dict | None = None) -> list[dict]:
             a["days"] += d
     rows = [agg[k] for k in sorted(agg, key=lambda x: (0, int(x)) if x.isdigit() else (1, x))]
     for r in rows:
-        r["amount"] = round(r["days"] * rate) if rate else None
+        r["amount"] = ceil_yen(r["days"] * rate) if rate else None   # 客先に出す段。合計はこの行の和
     return rows
 
 
@@ -920,15 +942,19 @@ def labor(c: dict) -> bool:
 
 
 def mask_costs(costs) -> list:
-    """客先向けの費用の表: 人の作業の行（単位が人月・人日）は単価と数量を消し、金額だけにする（単価が単金になるため）。"""
+    """客先向けの費用の表: 人の作業の行（単位が人月・人日）は単価と数量を消し、金額だけにする（単価が単金になるため）。
+    円の金額は千円で切り上げる（USD の行は円にする所 cost_yen で切り上げる）。原本は変えない。"""
     out = []
     for c in costs or []:
-        if isinstance(c, dict) and labor(c):
+        if isinstance(c, dict):
             c = dict(c)
-            if num(c.get("amount")) is None and num(c.get("unit_price")) is not None and num(c.get("quantity")) is not None:
-                c["amount"] = num(c["unit_price"]) * num(c["quantity"])
-            for k in ("unit_price", "quantity", "unit"):
-                c.pop(k, None)
+            if labor(c):
+                if num(c.get("amount")) is None and num(c.get("unit_price")) is not None and num(c.get("quantity")) is not None:
+                    c["amount"] = num(c["unit_price"]) * num(c["quantity"])
+                for k in ("unit_price", "quantity", "unit"):
+                    c.pop(k, None)
+            if c.get("currency") != "USD" and num(c.get("amount")) is not None:
+                c["amount"] = ceil_yen(num(c["amount"]))
         out.append(c)
     return out
 

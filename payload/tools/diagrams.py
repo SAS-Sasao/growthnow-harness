@@ -4094,31 +4094,26 @@ def _cat_of(c: dict) -> str:
     return "その他"
 
 
-def _amount(c: dict) -> float | None:
-    v = c.get("amount")
-    if isinstance(v, (int, float)):
-        return float(v)
-    up, q = c.get("unit_price"), c.get("quantity")
-    if isinstance(up, (int, float)) and isinstance(q, (int, float)):
-        return float(up) * float(q)
-    return None
-
-
 def yen(v: float) -> str:
     return f"{v:,.0f} 円"
 
 
 def cost_summary(data: dict) -> dict:
-    """費用（costs）を初期・月額に分けて足す。年額は 12 で割って月額にそろえる。返り値:
-    {rows, init: {env: {cat: 円}}, month: {...}, tbd: [ID], prov: {(kind, env, cat)}, years, day_rate, dev_days}"""
+    """費用（costs）を初期・月額に分けて足す。行の金額は千円で切り上げる。年額は 12 で割って（千円で切り上げ）月額の棒にし、
+    年の総額は月額 × 12 と年額の和（run_year）で数える。dev は PJ 計画書の開発の金額（工程ごとに切り上げた和）。返り値:
+    {rows, init: {env: {cat: 円}}, month: {...}, run_year, tbd: [ID], prov: {(kind, env, cat)}, years, day_rate, dev, phases}"""
+    import estimate as _est   # 金額の切り上げと 1 人日の単価（method.day_rate、無ければ単金が 1 つにそろうときの日割り）
     est = data.get("estimate") or {}
+    cb = est.get("cost_basis") or {}
+    fx = cb.get("fx") if isinstance(cb.get("fx"), dict) else (est.get("assumptions") or {}).get("fx")
+    run_year = 0
     rows = [c for c in _as_list(est.get("costs")) if isinstance(c, dict)]
     init: dict[str, dict[str, float]] = {}
     month: dict[str, dict[str, float]] = {}
     tbd: list[str] = []
     prov: set[tuple[str, str, str]] = set()
     for c in rows:
-        a = _amount(c)
+        a = _est.cost_yen(c, fx)
         env = norm(c.get("env")) or "（環境なし）"
         cat = _cat_of(c)
         k = norm(c.get("kind"))
@@ -4128,21 +4123,21 @@ def cost_summary(data: dict) -> dict:
         if k.startswith("初期"):
             tgt, key = init, "初期"
         elif k.startswith("年"):
-            tgt, key, a = month, "月額", a / 12
+            run_year += a
+            tgt, key, a = month, "月額", _est.ceil_yen(a / 12)
         else:
+            run_year += a * 12
             tgt, key = month, "月額"
         tgt.setdefault(env, {})
         tgt[env][cat] = tgt[env].get(cat, 0.0) + a
         if norm(c.get("status")) != "確定":
             prov.add((key, env, cat))
-    cb = est.get("cost_basis") or {}
     years = cb.get("years") if isinstance(cb.get("years"), (int, float)) else 5
-    import estimate as _est   # 1 人日の単価（method.day_rate、無ければ単金が 1 つにそろうときの日割り）
     rate = _est.day_rate(est)
-    num, _, _ = _effort(data)
-    dev_days = sum(v for k, v in num.items() if _depth(k) == 1)
-    return {"rows": rows, "init": init, "month": month, "tbd": tbd, "prov": prov, "years": years,
-            "day_rate": rate, "dev_days": dev_days, "basis": cb}
+    phases = _est.plan_by_phase(est, data.get("plan"))
+    return {"rows": rows, "init": init, "month": month, "run_year": run_year, "tbd": tbd, "prov": prov, "years": years,
+            "day_rate": rate, "dev": sum(r["amount"] for r in phases) if rate else None,
+            "phases": {r["no"]: r["amount"] for r in phases} if rate else {}, "basis": cb}
 
 
 def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, level: int = 1,
@@ -4150,6 +4145,7 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
     est = data.get("estimate")
     items = _items(est)
     cs = cost_summary(data) if est else {"rows": []}
+    import estimate as _est
     if not items and not cs["rows"]:
         return missing("見積の内訳", "estimate.yaml に items（ES）も costs（CT）も無い")
     f = Fig("est", doc_id)
@@ -4164,7 +4160,9 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
     rate = cs.get("day_rate") if est else None
     keys = sorted({k for k in list(num) + list(tbd) if _depth(k) <= level and re.match(r"^\d", k) and (num.get(k) or tbd.get(k))},
                   key=lambda k: [int(x) if x.isdigit() else 0 for x in k.split(".")])
-    tot = sum(num.get(k, 0) for k in keys if _depth(k) == 1) * (rate or 0)
+    tot = (cs.get("dev") or 0) if rate else 0
+    # 金額は PJ 計画書の表と同じ数え方（一番上の段は plan_by_phase、下の段はその行の人日を千円で切り上げる）
+    money = {k: ((cs.get("phases") or {}).get(k, 0) if _depth(k) == 1 else _est.ceil_yen(num.get(k, 0.0) * rate)) for k in keys} if rate else {}
     if items:
         f.text(0, y, "(a) 開発の金額（工程ごと・円・税抜）", size=12, weight=700)
         if is_tbd(method.get("status")) or "案" in str(method.get("status", "")):
@@ -4174,9 +4172,9 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
             y += f.text(14, y, "開発の金額はまだ決まっていない（決まったら工程ごとの金額を示す）", size=10.5, fill=M, width=W) + 8
         else:
             PW = W - LW - 200
-            mx = max([num.get(k, 0) * rate for k in keys] + [1])
+            mx = max([money[k] for k in keys] + [1])
             for k in keys:
-                v = num.get(k, 0.0) * rate
+                v = money[k]
                 n_t = tbd.get(k, 0)
                 lab = label_of(names.get(k), "task")
                 rh = max(26.0, text_h(lab, LW - 10, 10.5) + 10)
@@ -4185,7 +4183,7 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
                 bw = PW * v / mx
                 if v > 0:
                     f.add(rect(LW, c - 9, bw, 18, fill=AC, stroke="none", rx=2))
-                vl = f"{v / 10000:,.0f} 万円" if v else "0"
+                vl = f"{_est.man(v)} 万円" if v else "0"
                 f.add(f'<text x="{LW + bw + 6:.1f}" y="{c + 4:.1f}" font-size="10.5" font-weight="700" fill="{T}">{vl}</text>')
                 if n_t:
                     tx = LW + bw + 12 + text_w(vl, 10.5)
@@ -4204,7 +4202,7 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
     else:
         cb = cs["basis"]
         cur = norm(cb.get("currency")) or "円（税抜）"
-        f.text(0, y, f"(b) 費用（{cur}。初期は一度だけ、月額は毎月。年額は 12 で割って月額にそろえた）", size=12, weight=700,
+        f.text(0, y, f"(b) 費用（{cur}。初期は一度だけ、月額は毎月。年額は 12 で割って月額にそろえた。金額は千円で切り上げ）", size=12, weight=700,
                width=W)
         y += 24
         ELW = 120
@@ -4252,8 +4250,8 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
         # (c) 年数での総額
         yrs = years or cs["years"]
         ini = sum(sum(v.values()) for v in cs["init"].values())
-        run = sum(sum(v.values()) for v in cs["month"].values()) * 12 * yrs
-        dev = cs["day_rate"] * cs["dev_days"] if cs["day_rate"] else None
+        run = cs["run_year"] * yrs
+        dev = cs["dev"]
         parts = [("初期費用", ini, BD2)] + ([("開発", dev, AC)] if dev else []) + [
             (f"ランニング（月額 × 12 × {yrs} 年）", run, INFO)]
         total = sum(v for _, v, _ in parts)
@@ -4266,7 +4264,7 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
                 w = PW2 * v / total
                 f.add(f"<g><title>{esc(f'{name} {yen(v)}')}</title>"
                       + rect(x, y, max(w, 1.5), 24, fill=f"color-mix(in srgb,{col} 45%,{BG})", stroke=BG, rx=0) + "</g>")
-                lab = f"{name} {v / 10000:,.0f} 万円"
+                lab = f"{name} {_est.man(v)} 万円"
                 if w > text_w(lab, 9.5) + 8:
                     f.add(f'<text x="{x + w / 2:.1f}" y="{y + 16}" font-size="9.5" font-weight="700" text-anchor="middle" '
                           f'fill="{T}">{esc(lab)}</text>')

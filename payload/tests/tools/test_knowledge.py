@@ -195,3 +195,62 @@ def test_sources_は源ごとに行数と日付の幅を出す(index, capsys):
     code, out, _ = run(capsys, "sources", "--source", str(index))
     assert code == 0
     assert "4 行" in out and "2026-08-01〜2026-12-20" in out
+
+
+# ---------------------------------------------------------------- 源がリポジトリの写し（フォルダ）のとき
+def checkout(tmp_path) -> pathlib.Path:
+    """知見の源のリポジトリの写し: docs/knowledge/index.jsonl と、行の doc が指す本文。"""
+    root = tmp_path / "knowledge-repo"
+    (root / "docs/knowledge").mkdir(parents=True)
+    (root / "docs/erp").mkdir(parents=True)
+    (root / "digest").mkdir()
+    rows = [dict(ROWS[3], doc="docs/erp/pj.md"), dict(ROWS[0], doc="digest/2026-12-20.md"), dict(ROWS[1], doc="digest/2026-12-20.md")]
+    write_index(root / "docs/knowledge/index.jsonl", rows=rows)
+    (root / "docs/erp/pj.md").write_text("# PJ 運営ガイド\n\n移行リハーサルは 2 回行う。\n", encoding="utf-8")
+    (root / "digest/2026-12-20.md").write_text("| 1 | 移行リハーサルの記事 | Zenn | 要約 |\n", encoding="utf-8")
+    return root
+
+
+def test_源がフォルダなら_その下の_docs_knowledge_index_jsonl_を読む(tmp_path, capsys):
+    root = checkout(tmp_path)
+    code, out, _ = run(capsys, "search", "EVM", "進捗", "--source", str(root))
+    assert code == 0 and "zenn.dev/a/articles/evm" in out
+
+
+def test_フォルダに索引が無ければ届かないとし_付け忘れを知らせる(tmp_path, capsys):
+    (tmp_path / "empty").mkdir()
+    code, _, err = run(capsys, "search", "EVM", "--source", str(tmp_path / "empty"))
+    assert code == 2 and "docs/knowledge/index.jsonl" in err
+
+
+def test_project_yaml_の相対のパスは_project_yaml_の置き場から読む(tmp_path, capsys, monkeypatch):
+    root = checkout(tmp_path)
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "project.yaml").write_text("knowledge:\n  sources:\n    - name: 蓄え\n      index: ../knowledge-repo\n", encoding="utf-8")
+    monkeypatch.chdir(proj)
+    code, out, _ = run(capsys, "search", "EVM", "進捗")
+    assert code == 0 and "zenn.dev/a/articles/evm" in out
+
+
+def test_body_は_1_行だけの文書の本文も引き_題に無い語で当たる(tmp_path, capsys):
+    root = checkout(tmp_path)
+    _, out, _ = run(capsys, "search", "移行リハーサル", "--source", str(root))
+    assert out.strip() == ""                       # 題・要約・見出しには無い
+    code, out, err = run(capsys, "search", "移行リハーサル", "--body", "--source", str(root))
+    assert code == 0
+    assert [ln.split("\t")[3] for ln in out.splitlines()] == ["https://example.org/erp/pj.html"]
+    assert "本文" in out.splitlines()[0].split("\t")[4]
+
+
+def test_body_は_多くの行が指す文書_日ごとのまとめ_の本文を数えない(tmp_path, capsys):
+    root = checkout(tmp_path)
+    _, out, _ = run(capsys, "search", "移行リハーサル", "--body", "--source", str(root))
+    assert "zenn.dev" not in out and "qiita.com" not in out   # 日ごとのファイルの別の記事に当たっても、その日の全部の行を出さない
+
+
+def test_引いた後に_源へ書き込まない注意を必ず出す(tmp_path, capsys):
+    # 試験の名前に注意の語を入れない（tmp_path の名前に入り、届かない時の報告のパスで偽って通る）
+    root = checkout(tmp_path)
+    code, _, err = run(capsys, "search", "EVM", "--source", str(root))
+    assert code == 0 and "源は読むだけ" in err

@@ -145,3 +145,42 @@ def test_シナリオ3_会議ツールを決めると会議体一覧の列に出
     # 結果: 会議体の原本は stakeholders.yaml の 1 つだけ（取り決めの原本に会議体の並びを持たない）
     kdoc = yaml.safe_load((root / "docs/00-project/kickoff.yaml").read_text(encoding="utf-8"))
     assert "meetings" not in kdoc
+
+
+def priced_project(tmp_path: pathlib.Path) -> pathlib.Path:
+    """合意の案件に、計画値（WBS ごとの工数 × 1 人日の単価）と利益率・リスク費を書いた見積の原本。"""
+    root = agreed_project(tmp_path)
+    write(root, "docs/01-requirements/04-plan/estimate.yaml", {
+        "method": {"day_rate": 60000},
+        "items": [{"wbs": "1", "name": "要件定義", "effort_days": 50}, {"wbs": "2", "name": "設計", "effort_days": 50}],
+        "reserves": [{"name": "要件の膨らみ", "kind": "リスク", "ratio": 0.05, "basis": "過去の案件の実績"}],
+        "pricing": {"margin_rate": 0.2, "cost_ratio": 0.7}})
+    return root
+
+
+def test_シナリオ4_利益率とリスク費は客先向けの文書に出ず社内用の見積内訳に出て混入はPK4で止まる(tmp_path):
+    # 前提: 利益率・原価の割合・リスク費を見積の原本の社内の節に書いた案件
+    root = priced_project(tmp_path)
+    sys.path.insert(0, str(ROOT / "tools"))
+    import estimate
+    est = yaml.safe_load((root / "docs/01-requirements/04-plan/estimate.yaml").read_text(encoding="utf-8"))
+    # 操作: 客先向けの見積の文と、社内用の見積内訳の中身を作る
+    customer = " ".join(t for _, t in estimate.customer_texts(est))
+    inner = estimate.internal_model(est, {})
+    # 結果: 客先向けの文に利益率は出ない。社内用の見積内訳に利益率・原価・提示額の目安と今の金額の差が出る
+    assert "0.2" not in customer and "margin" not in customer
+    items = {r["item"]: r for r in inner["pricing"]}
+    assert items["利益率の想定"]["value"] == "20%"
+    assert items["今の開発の金額（客先向け）"]["amount"] == 6000000
+    assert items["原価"]["amount"] == 4200000
+    assert items["提示額の目安"]["amount"] == 5625000   # (原価 420 万 + リスク費 30 万) ÷ (1 − 0.2)
+    # 操作: 客先向けの文書（deliverables/ の社内向けでない生成物）に利益率を書いてしまう
+    out = root / "deliverables" / "10-要件定義"
+    out.mkdir(parents=True)
+    (out / "PJ計画書.html").write_text("<p>利益率は 20% を見込む。予備費 300,000 円</p>", encoding="utf-8")
+    c = run(root, "check", "--today", "2027-01-10")
+    # 結果: PK4 で止まる（エラー）。社内向けの生成物（名前が _ で始まる）は数えない
+    assert c.returncode == 1 and "PK4" in c.stdout and "エラー" in c.stdout
+    (out / "PJ計画書.html").rename(out / "_見積内訳_社内用.html")
+    c = run(root, "check", "--today", "2027-01-10")
+    assert "PK4" not in c.stdout

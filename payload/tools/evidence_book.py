@@ -31,7 +31,6 @@ from __future__ import annotations
 import argparse
 import io
 import json
-import math
 import pathlib
 import re
 import sys
@@ -445,11 +444,23 @@ def _put_image(ws, path: pathlib.Path, row: int, width_px: int) -> int:
     img = XLImage(io.BytesIO(buf.getvalue()))
     k = min(1.0, width_px / w)
     img.width, img.height = int(w * k), int(h * k)
-    n = math.ceil(img.height * 0.75 / ROW_PT) + 1
-    for r in range(row, row + n):
-        ws.row_dimensions[r].height = ROW_PT
     ws.add_image(img, f"A{row}")
-    return row + n
+    return _hold_rows(ws, row, img.height)
+
+
+def _hold_rows(ws, first: int, height_px: float) -> int:
+    """画像がかかる行の高さを指定し、画像の下の 1 行を空けた次の行を返す。backlog 347 の doc_layout.hold_rows と同じ決め方。
+    347 が入った版では、そちらを使う（画像とグラフを置く所の決め方を 1 つにする）。"""
+    held = getattr(DL, "hold_rows", None)
+    if held is not None:
+        return held(ws, first, height_px)
+    r, total = first, 0.0
+    while total < height_px * 0.75:
+        if ws.row_dimensions[r].height is None:
+            ws.row_dimensions[r].height = ROW_PT
+        total += ws.row_dimensions[r].height
+        r += 1
+    return r + 1
 
 
 def _kv(ws, r: int, pairs: list[tuple[str, str]], ncol: int) -> int:

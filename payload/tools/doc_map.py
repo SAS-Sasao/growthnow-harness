@@ -40,6 +40,8 @@ CATALOG_FILE = pathlib.Path(__file__).resolve().parent.parent / "docs/documents.
 
 def default_phases() -> list[dict]:
     import yaml
+    if not CATALOG_FILE.exists():   # 道具だけを写した所（指紋の試験など）では目録が無い
+        return []
     cat = yaml.safe_load(CATALOG_FILE.read_text(encoding="utf-8")) or {}
     return [p if isinstance(p, dict) else {"name": str(p), "letters": []} for p in ((cat.get("legend") or {}).get("phases") or [])]
 

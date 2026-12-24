@@ -35,7 +35,11 @@ import sys
 
 import yaml
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+PH_RE = re.compile(rf"^{id_shapes.of('PH', capture=True)}$")   # 大日程のフェーズの ID
 PLAN = "docs/01-requirements/04-plan/plan.yaml"
 TEST_PLAN = "docs/01-requirements/04-plan/test-plan.yaml"
 ESTIMATE = "docs/01-requirements/04-plan/estimate.yaml"
@@ -443,7 +447,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
     new_ms = None
     if ms is not None:
         phs = [p for p in ms.get("phases") or [] if isinstance(p, dict)]
-        ids = [int(m[1]) for p in phs for m in [re.match(r"PH-(\d+)$", s(p.get("id")))] if m]
+        ids = [int(m[1]) for p in phs for m in [PH_RE.match(s(p.get("id")))] if m]
         nxt = max(ids, default=0) + 1
         rows_by_no = {s(r["wbs"]): r for r in new_rows}
         lst = []

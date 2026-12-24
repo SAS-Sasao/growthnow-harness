@@ -73,8 +73,9 @@ def test_決めを書いた_Skill_が挙げるテストは実在する():
     assert missing == []
 
 
-def test_決めを書いた_Skill_は決めごとに止めるを書く():
-    body = (DEV / "SKILL.md").read_text(encoding="utf-8")
+@pytest.mark.parametrize("skill", RULE_SKILLS, ids=lambda p: p.name)
+def test_決めを書いた_Skill_は決めごとに止めるを書く(skill):
+    body = (skill / "SKILL.md").read_text(encoding="utf-8")
     rules = [ln for ln in body.splitlines() if re.match(r"^(- |\d+\. )", ln)]
     assert rules and all("止める" in ln for ln in rules), [ln for ln in rules if "止める" not in ln]
 

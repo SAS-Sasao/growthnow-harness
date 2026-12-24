@@ -67,7 +67,10 @@ jobs:
       - name: 配るもの（payload）の検査
         if: matrix.shard == 1
         working-directory: payload
-        run: uv run python tools/spec_check.py
+        run: |
+          set -euo pipefail
+          uv run python tools/spec_check.py
+          uv run python tools/methods.py --check
 
   html:
     needs: changes

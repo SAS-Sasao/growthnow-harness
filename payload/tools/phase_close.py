@@ -47,7 +47,7 @@ MET, UNMET, UNKNOWN = RESULTS[0], RESULTS[1], RESULTS[2]
 LISTS = {"phase_state": {"label": "フェーズの状態", "values": STATES}, "condition_result": {"label": "条件の結果", "values": RESULTS}}
 CONDITIONS = {   # 大日程のフェーズごとに init が足す条件（check → 文）
     "ゲートの記録": "フェーズゲートを通した記録がある",
-    "PR": "フェーズの成果物の PR がマージされている",
+    "PR": "フェーズの成果物の変更の確認依頼が取り込まれている",
     "問合せ": "このフェーズに関わる未回答の問合せが無い",
     "課題": "残る課題のすべてに担当と期限がある",
     "WBS": "このフェーズの WBS の作業がすべて完了している",
@@ -129,10 +129,10 @@ def pr_result(root: pathlib.Path, number: int) -> tuple[str, str]:
     except (OSError, subprocess.TimeoutExpired, ValueError):
         d = None
     if not d:
-        return UNKNOWN, f"PR #{number} を読めなかった（gh）"
+        return UNKNOWN, f"変更の確認依頼 No.{number} を読めなかった（gh）"
     state = d.get("state")
-    note = "マージされている" if state == "MERGED" else "閉じられている" if state == "CLOSED" else "マージされていない"
-    return (MET if state == "MERGED" else UNMET), f"PR #{number} は{note}"
+    note = "取り込まれている" if state == "MERGED" else "閉じられている" if state == "CLOSED" else "取り込まれていない"
+    return (MET if state == "MERGED" else UNMET), f"変更の確認依頼 No.{number} は{note}"
 
 
 def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None) -> dict:
@@ -142,7 +142,7 @@ def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None) -
     if gate:
         recorded = [r for r in _load(root, GATE_LOG).get("gates") or [] if isinstance(r, dict) and _s(r.get("version")) == gate]
         res["ゲートの記録"] = (MET, f"フェーズゲートの記録に {gate} がある") if recorded else (UNMET, f"フェーズゲートの記録に {gate} が無い")
-    res["PR"] = pr_result(root, pr) if pr else (UNKNOWN, "PR の番号が無い（--pr で渡す）")
+    res["PR"] = pr_result(root, pr) if pr else (UNKNOWN, "変更の確認依頼の番号が無い（--pr で渡す）")
     inq = open_inquiries(root, plan, phase)
     res["問合せ"] = (MET, "未回答は 0 件") if not inq else (UNMET, f"未回答 {len(inq)} 件（{inq[0]} ほか）" if len(inq) > 1 else f"未回答 1 件（{inq[0]}）")
     iss = open_issues(root)
@@ -311,9 +311,9 @@ def approve(root: pathlib.Path, pid: str, by: str, on: str, reason: str) -> int:
     if reason:
         fields["approve_reason"] = reason
     _record(root, pid, phase, a, results, pr, fields)
-    print(f"approve: {pid} を承認済にし、{on} を基準を取った日にした。台帳を PR で main に入れると基準になる")
+    print(f"approve: {pid} を承認済にし、{on} を基準を取った日にした。台帳の変更の確認依頼が main に取り込まれると基準になる")
     if not fields["baseline_commit"]:
-        print("approve: main の commit が分からず、基準の commit は空にした。成果物の PR の番号（pr）で追う")
+        print("approve: main の commit が分からず、基準の commit は空にした。成果物の変更の確認依頼の番号（pr）で追う")
     return 0
 
 

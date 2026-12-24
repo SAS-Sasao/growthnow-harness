@@ -366,6 +366,17 @@ def test_KO_UT_31_スライドの運営の枚もPJ計画に取り決めを添え
     assert src[kickoff.ATTACH]["tools"]["pm"]["name"] and "meetings" in src
 
 
+def test_KO_UT_32_コミュニケーションの枚の題の数は連絡と報告の行だけ(cl):
+    import render_slides
+    plan = {"management": {"communication": {"channels": [{"what": "週報", "means": "メール", "to": "発注元の PM", "when": "毎週"}]}},
+            kickoff.ATTACH: _filled(cl)}
+    tables = [("使うツール", ["区分"], [["PJ 管理ツール"], ["会議ツール"]]), ("議事録の承認", ["項目"], [["a"], ["b"], ["c"]]),
+              ("連絡と報告", ["何を"], [["週報"]])]
+    assert render_slides.title_count("communication", plan, tables) == 1
+    assert render_slides.title_count("communication", {kickoff.ATTACH: _filled(cl)}, tables[:2]) == 0
+    assert render_slides.title_count("configuration", {}, [("x", ["a"], [["1"], ["2"]])]) == 2
+
+
 def test_仕様のidが全部試験にある():
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     names = " ".join(n for n in globals() if n.startswith("test_"))

@@ -178,6 +178,42 @@ def test_KO_UT_13_取り決めが無ければ会議ツールの列を出さな�
     assert "会議ツール" not in cols and "議事録の承認" not in cols
 
 
+EST = {"method": {"day_rate": 50000}, "items": [{"wbs": "1", "effort_days": 100}],
+       "reserves": [{"name": "予備", "kind": "予備費", "amount": 250000}], "pricing": {"margin_rate": 0.25}}
+
+
+def test_KO_UT_14_pricingは社内の節():
+    import estimate
+    assert "pricing" in estimate.INTERNAL_KEYS
+    est = {**EST, "pricing": {"margin_rate": 0.25, "note": "利益は 25% を見込む"}}
+    assert not any("利益" in t for _, t in estimate.customer_texts(est))
+
+
+def test_KO_UT_15_利益の行は提示額の目安と差を出す():
+    import estimate
+    rows = {r["item"]: r for r in estimate.pricing_rows(EST, 5000000)}
+    assert rows["原価"]["amount"] == 5000000   # 原価の割合が無いときは開発の金額
+    assert rows["予備費・リスクの積み"]["amount"] == 250000
+    assert rows["提示額の目安"]["amount"] == 7000000   # (500 万 + 25 万) ÷ 0.75
+    assert rows["差（目安 − 今の金額）"]["amount"] == 2000000
+    assert rows["今の金額での利益"]["amount"] == -250000
+    assert estimate.pricing_rows({k: v for k, v in EST.items() if k != "pricing"}, 5000000) == []
+
+
+def test_KO_UT_16_客先向けの生成物の利益率と社内の金額はPK4(tmp_path, cl):
+    root = _project(tmp_path)
+    (root / "docs/01-requirements/04-plan/estimate.yaml").write_text(yaml.safe_dump(EST, allow_unicode=True), encoding="utf-8")
+    out = root / "deliverables"
+    out.mkdir()
+    (out / "a.html").write_text("<p>この案件の提示は 7,000,000 円</p>", encoding="utf-8")
+    hits = kickoff.exposure(root)
+    assert hits and all(lv == "error" and c == "PK4" for lv, c, _ in hits)
+    (out / "a.html").write_text("<p>粗利率の見込み</p>", encoding="utf-8")
+    assert [c for _, c, _ in kickoff.exposure(root)] == ["PK4"]
+    (out / "a.html").rename(out / "_社内.html")
+    assert kickoff.exposure(root) == []
+
+
 def test_仕様のidが全部試験にある():
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     names = " ".join(n for n in globals() if n.startswith("test_"))

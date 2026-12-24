@@ -449,3 +449,16 @@ def test_何も変えずに段をどの順に回し直しても確認済は戻�
             impact.run_stage(root, stage, "req/v1", None, record=True)
         got = _status(root)
         assert all(got[pid] == "確認済" for pid, _ in PAIRS.values()), (order, got)
+
+
+def test_決定を変えても下流の組は出ないので_affects_の先を手で起点に足すと出力に出す(tmp_path):
+    root = _case_root(tmp_path, "dc")
+    edit(root, DEC, "decision: 締めは月末", "decision: 締めは月末と 20 日")
+    res = impact.run_stage(root, "設計", "req/v1", None)
+    assert [o["id"] for o in res["origins"]] == ["DC-001"] and res["pairs"] == []   # 今の決まり: 根拠の参照はたどらない
+    md = impact.stage_markdown(res)
+    assert "決定の変更は下流の組に出ない。affects の先（FN-001）を手で起点に足す" in md
+    assert "--ids FN-001" in md
+    other = _case_root(tmp_path, "fr")
+    edit(other, FR, "name: 受注登録,", "name: 受注登録（電話）,")
+    assert "決定の変更は" not in impact.stage_markdown(impact.run_stage(other, "設計", "req/v1", None))   # 決定が変わらなければ出さない

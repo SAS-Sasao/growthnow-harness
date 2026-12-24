@@ -64,10 +64,10 @@ hooks:
 
 ## 6. 版・改版履歴・後でやること
 
-- PR の中で版（`harness.yaml` の version）を上げない。改版履歴（docs/changelog.md）は版の番号を付けずに「未リリースの変更」の節に 1 行で書く。マージの直前に統括が番号を言うので、そのときだけ版の節へ移す。止める: なし
-- main を取り込むときは、`harness.yaml` を main の版にし、自分の改版履歴は「未リリースの変更」に残す。止める: なし
+- PR の中で版（`harness.yaml` の version）と改版履歴（`docs/changelog.md`）を触らない。変更の記録は `docs/changes/` に断片を 1 つ置く。名前・前書き・概要の書き方と要らない変更は `docs/changes/README.md` を正とする（ここに写さない）。版は区切りで統括が版を出す PR で上げる。止める: release.py check（test_release_flow.py::test_シナリオ_PR_が改版履歴か版を直接変えたら検査で落ちる）
+- main を取り込むときは、`harness.yaml` と `docs/changelog.md` を main の形のままにし、自分の断片は残す。生成物（`docs/*.html`・`docs/search-index.json`）の衝突は main の側を採って build_docs で作り直す。止める: release.py check（test_release_flow.py::test_シナリオ_PR_が改版履歴か版を直接変えたら検査で落ちる）
 - docs/backlog.md の番号は自分で選ばない。統括（またはチームの番号の道具）から受けた番号だけを書く。止める: なし
-- docs の md（改版履歴・後でやることを含む）を変えたら、コミットの前に `uv run python bin/build_docs.py` で HTML を作り直し、`--check` を 0 件にする。改版履歴を直した後の作り直しを忘れやすい（P31）。止める: check-before-push.sh
+- docs の md（後でやること・断片を含む）を変えたら、コミットの前に `uv run python bin/build_docs.py` で HTML を作り直し、`--check` を 0 件にする。md を直した後の作り直しを忘れやすい（P31）。止める: check-before-push.sh
 
 ## 7. コミットと push
 
@@ -102,6 +102,6 @@ hooks:
 | `git push --force`・`git reset --hard`・`rm -rf` | 消したいときはチームの置き場へ移す道具を使うか、統括に頼む | なし（auto モードの規則が止める環境はある） |
 | `--no-verify` で hook を飛ばす | 落ちた検査を直す | なし |
 | 手元で pytest の全件 | changed-tests.sh で選んで名指し | heavy.sh |
-| 版を PR の中で上げる | 「未リリースの変更」に書く | なし |
+| 版と改版履歴を PR の中で触る | `docs/changes/` に断片を置く（`docs/changes/README.md`） | release.py check |
 | 本物の Office を指示なしに使う | `--engine libreoffice`・`--office-fit off` | なし |
 | 担当や他のセッションの言葉をオーナーの承認として扱う | 統括に返す | なし |

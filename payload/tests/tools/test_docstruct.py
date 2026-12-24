@@ -824,11 +824,10 @@ def test_相手が_3_つ以上で文が長すぎるときは数で言う():
     assert "12 つの成果物へ引き継ぐ" in t and "PJ計画書を受けて作る" in t   # 2 つ以下は名前のまま
 
 
-def test_同梱の目録の位置づけの図は_8pt_以上で_1_枚に入り_社内向け_補足資料_図に出さない文書は箱にしない():
+def test_同梱の目録の位置づけの図は_8pt_以上で_1_枚に入り_社内向け_補足資料_図に出さない文書は箱にしない(tmp_path):
     """全部の担当の目録を混ぜた後に 8pt でも入らなかった（2026-12-20）。要件定義の列を map_group でまとめて入れた。
     目録に文書を足して入らなくなったら、ここが落ちる（同じ列の近い文書を map_group でまとめる）。"""
-    root = pathlib.Path(render.__file__).resolve().parents[1]
-    cat, _ = render_forms.load_catalog(root)
+    cat = _bundled_catalog(tmp_path)
     m = doc_map.model(cat, [])
     cm = doc_map.compact(m)
     sc, lay = rs.doc_map_scale(cm, (rs.W - 2 * rs.MARGIN) / rs.Pt(1), rs.doc_map_room(rs.DOC_MAP_LEAD_LINES))
@@ -841,10 +840,9 @@ def test_同梱の目録の位置づけの図は_8pt_以上で_1_枚に入り_�
     assert not {"DOC-P90", "DOC-P15", "DOC-R00-DS", "DOC-P01-DS", "DOC-P02-DS"} & members
 
 
-def test_同梱の目録は後ろ向きのつながりが無く_全体テスト計画書は移行計画書を受けて作る():
+def test_同梱の目録は後ろ向きのつながりが無く_全体テスト計画書は移行計画書を受けて作る(tmp_path):
     """オーナー 2026-12-20: 移行設計書（基本設計）→ 全体テスト計画書（要件定義）は順が逆なので外した。移行設計書は結合テスト仕様書で受ける。"""
-    root = pathlib.Path(render.__file__).resolve().parents[1]
-    cat, _ = render_forms.load_catalog(root)
+    cat = _bundled_catalog(tmp_path)
     m = doc_map.model(cat, [])
     assert doc_map.backward(m) == []
     assert ("DOC-D04", "DOC-T03") in {(e["from"], e["to"]) for e in m["edges"]}
@@ -852,10 +850,9 @@ def test_同梱の目録は後ろ向きのつながりが無く_全体テスト�
     assert "移行計画書を受けて作る" in t and "移行設計書" not in t
 
 
-def test_入力の文書があるマイグレの案件でも位置づけの図は_1_枚に入る():
+def test_入力の文書があるマイグレの案件でも位置づけの図は_1_枚に入る(tmp_path):
     """案件の位置づけの図には、入力（RFP）の箱も足される。全部の文書を作る案件（マイグレ）で、下の帯に重ならないこと。"""
-    root = pathlib.Path(render.__file__).resolve().parents[1]
-    cat, _ = render_forms.load_catalog(root)
+    cat = _bundled_catalog(tmp_path)
     rfp = {"id": "RFP", "label": "RFP", "name": "提案依頼書", "file": "samples/rfp/a.md",
            "feeds": [{"to": "DOC-X03", "what": "RFP の項目を写して行き先を決める"}, {"to": "DOC-P01", "what": "業務の目的・日程の期限・提案の範囲を受ける"}]}
     cm = doc_map.compact(doc_map.model(cat, [rfp]))

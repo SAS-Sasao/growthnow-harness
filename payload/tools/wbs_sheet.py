@@ -300,7 +300,7 @@ def has_file(base: pathlib.Path, ref: dict) -> bool:
     if of_items(ref):   # 1 件 1 ファイルは名前が文書 ID で始まらないので、置き場所を見る
         folder = (base / DP.item_file(d, "*")).parent
         tail = design_books.safe_file(ref["target"]) + ".xlsx" if ref["target"] else ""
-        own = (f"{ref['doc']}_", f"_{ref['doc']}_")   # 文書そのもののファイルは 1 件に数えない
+        own = tuple(f"{u}{ref['doc']}{sep}" for u in ("", "_") for sep in "_-")   # 文書そのもの（サブシステム別の版も）は 1 件に数えない
         names = [p.name for p in folder.glob("*.xlsx") if not p.name.startswith(own)]
         return any(not tail or n == tail or n.endswith("_" + tail) for n in names)
     stem = DP.file_stem(d)

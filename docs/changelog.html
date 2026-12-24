@@ -242,7 +242,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>配るテストの直し: 前に作った案件（<code class="nw">docs/lists.yaml</code> に区分と移し方の語が無い）で <code class="nw">test_mig_check.py</code> が落ちるのを直した（backlog 292）。道具の出力は変えない</li>
+<li>配るテストの直し: 前に作った案件や、原本と設定を書き換えた案件で落ちるのを直した（backlog 292）。配るテストは案件の <code class="nw">docs/lists.yaml</code> を読まず、配る既定の一覧の写し（<code>tests/tools/fixtures/lists.yaml</code>）を使う。ひな形の中身の確かめは汎用版でだけ行う。道具の出力は変えない</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">

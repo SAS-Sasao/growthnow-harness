@@ -1,11 +1,11 @@
 """現行の引き継ぎの原本の検査（tools/mig_check.py の MG1: トレーサビリティマトリックス）。"""
 import pathlib
+import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import spec_check  # noqa: E402
-import yaml  # noqa: E402
 
 TM = "docs/01-requirements/03-system/traceability.yaml"
 ASSETS = "docs/01-requirements/00-input/legacy-assets.yaml"
@@ -132,16 +132,10 @@ def test_D05_の原本があれば_incompat_の_ID_を見る(tmp_path):
     assert [(x[0], x[1]) for x in got] == [("error", "MG1")] and "IC-002" in got[0][2]
 
 
-TM_WORDS = {"tm_class": ["踏襲", "変更", "非互換による変更", "廃止", "新規"], "tm_how": ["流用", "自動変換", "手修正", "再作成"]}
-
-
 def tm_lists(root: pathlib.Path):
-    """区分と移し方の選択肢の一覧を置く。案件の docs/lists.yaml は同期しないので、前に作った案件には無い（案件の一覧は写さない）。"""
+    """配る既定の一覧の写しを置く。案件の docs/lists.yaml は同期しないので、前に作った案件には区分と移し方の語が無い。"""
     (root / "docs").mkdir(exist_ok=True)
-    (root / "docs/lists.yaml").write_text(yaml.safe_dump(
-        {"lists": {k: {"label": k, "values": v} for k, v in TM_WORDS.items()},
-         "checks": [{"file": "traceability.yaml", "key": "items", "field": f, "list": f"tm_{f}"} for f in ("class", "how")]},
-        allow_unicode=True), encoding="utf-8")
+    shutil.copy(ROOT / "tests/tools/fixtures/lists.yaml", root / "docs/lists.yaml")
 
 
 def test_区分と移し方の語は_L1_で見る(tmp_path):

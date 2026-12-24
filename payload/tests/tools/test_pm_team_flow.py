@@ -238,8 +238,8 @@ def test_シナリオ7_PJ運営ガイドラインの初版は社内向けHTMLで
     root = agreed_project(tmp_path)
     cat = yaml.safe_load((ROOT / "docs" / "documents.yaml").read_text(encoding="utf-8"))
     guide = next(d for d in cat["documents"] if d.get("name") == "PJ 運営ガイドライン")
-    # 結果: 目録の行は社内向けで、Pages に載せる印を持つ（載せるかは公開の範囲を見て決める）
-    assert guide["audience"] == "社内" and guide.get("pages") == "出す" and guide["formats"] == ["html"]
+    # 結果: 目録の行は社内向け（Pages に出すかは案件の設定で決める。目録には印を持たない）
+    assert guide["audience"] == "社内" and "pages" not in guide and guide["formats"] == ["html"]
     # 操作: 案件の原本から HTML の文書を作る
     sys.path.insert(0, str(ROOT / "tools"))
     import render

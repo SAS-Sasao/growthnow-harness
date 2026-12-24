@@ -302,10 +302,11 @@ def test_KO_UT_25_文書のHTMLで取り決めは汎用の表でなくガイド�
     assert "課題管理の共有の場" in html and "PJ 管理ツール" in html and "議事録" not in html   # 章の keys の章だけ
 
 
-def test_KO_UT_26_目録のPJ運営ガイドラインは社内向けでPagesの印つき():
+def test_KO_UT_26_目録のPJ運営ガイドラインは社内向けで関連の図の線を持つ():
     cat = yaml.safe_load((ROOT / "docs" / "documents.yaml").read_text(encoding="utf-8"))
     d = next(x for x in cat["documents"] if x.get("name") == "PJ 運営ガイドライン")
-    assert d["audience"] == "社内" and d["pages"] == "出す" and d.get("map") is False
+    assert d["audience"] == "社内" and "pages" not in d and d.get("map") is not False   # Pages に出す仕組みは案件の設定（統括の決め 12-25）
+    assert {f["to"] for f in d["feeds"]} == {"DOC-P01", "DOC-R13"} and all(f.get("what") for f in d["feeds"])
     assert [p["keys"] for p in d["parts"]] == [[k] for k, _ in kickoff.CHAPTERS]
     assert all(p["expects"] == [kickoff.FILE] for p in d["parts"])
 

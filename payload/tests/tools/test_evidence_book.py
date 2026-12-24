@@ -735,3 +735,35 @@ def test_表紙に確認者と確認日と承認のレビュー記録表の番�
     cover2 = {r[0]: r[1] for r in load_workbook(next((empty / "book").glob("DOC-T06_*_IT-01_*.xlsx")))["表紙"].iter_rows(values_only=True)
               if r and r[0] and len(r) > 1}
     assert "未記入" in cover2["確認者"] and "未記入" in cover2["承認（レビュー記録表の番号）"]
+
+
+# ---------------------------------------------------------------- 本物の Excel で刷った大きさ（レビューの指摘 12）
+def office_print_issues(xlsx: pathlib.Path, tmp: pathlib.Path) -> tuple[float, list[str]]:
+    """本物の Excel で PDF にし、本文の字の一番小さい大きさ（pt）と、画像に重なる本文の字を返す（ページの上下 6% の頭と足は除く）。"""
+    import office_export
+    import pymupdf
+    got = office_export.export(xlsx, tmp, pngs=False)
+    assert got.get("pdf"), got
+    sizes, over = [], []
+    for pg in pymupdf.open(got["pdf"]):
+        h = pg.rect.height
+        imgs = [pymupdf.Rect(i["bbox"]) for i in pg.get_image_info()]
+        for b in pg.get_text("dict")["blocks"]:
+            for ln in b.get("lines", []):
+                for sp in ln["spans"]:
+                    r = pymupdf.Rect(sp["bbox"])
+                    if not sp["text"].strip() or r.y1 < h * 0.06 or r.y0 > h * 0.94:
+                        continue
+                    sizes.append(sp["size"])
+                    if any((r & im).get_area() > r.get_area() * 0.5 for im in imgs):
+                        over.append(f"{pg.number + 1} 頁: {sp['text'][:20]}")
+    return (min(sizes) if sizes else 0.0), over
+
+
+@pytest.mark.needs_office
+@pytest.mark.skipif(not __import__("office_export").available("Excel")[0], reason="Windows の Excel が無い（本物の Office が要るものは手元だけ。CI では飛ぶ）")
+def test_本物の_Excel_で刷ると成績書の本文は_9pt_以上で_画像に字が重ならない(books, tmp_path):
+    _, out, _ = books
+    small, over = office_print_issues(out / "DOC-T06_結合テスト成績書_IT-01_電話の注文の受注登録から倉庫出荷指示まで.xlsx", tmp_path / "pdf")
+    assert small >= 9.0, small
+    assert over == [], over

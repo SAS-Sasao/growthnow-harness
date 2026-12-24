@@ -129,3 +129,15 @@ def test_シナリオ_鍵やパスワードの値らしい文字が引継ぎ一�
     out = tmp_path / "o11.xlsx"
     warns = OP.build_handover(case, {"id": "DOC-O11", "name": "引継ぎ一覧"}, out, "2028-04-01", "v1", "試し")
     assert warns and not out.exists() and secret not in "".join(warns)
+
+
+def test_シナリオ_利用者の画面が操作マニュアルのどこにも出てこないと_画面の名前で知らせる(case):
+    put(case, OP.SCREENS, "items: [{id: SC-01, name: 受注登録}, {id: SC-02, name: 受注照会}, {id: SC-03, name: 夜間処理の状況}]\n")
+    put(case, OP.MANUAL, """
+        items:
+          - {id: UM-01, name: 受注を登録する, who: [営業の担当], screens: [SC-01], steps: [{do: 登録を押す, expect: 番号が出る}]}
+        not_covered:
+          - {screen: SC-03, why: 運用の担当だけが使う。運用手順書にある}
+    """)
+    got = [m for _, c, _, m in OP.check(case) if c == "OM8"]
+    assert len(got) == 1 and "受注照会" in got[0] and "受注登録" not in got[0] and "夜間処理" not in got[0]

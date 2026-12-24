@@ -125,3 +125,33 @@ def test_失敗のときに指す手順は_手順の名前を先に出す(tmp_pa
     assert OP.build_procedures(tmp_path, {"id": "DOC-O02", "name": "運用手順書"}, out) == []
     text = [str(c.value) for w in openpyxl.load_workbook(out) for r in w.iter_rows() for c in r if c.value]
     assert "取り込みをやり直す手順（OP-02）を行う" in text
+
+
+UM = {"id": "UM-01", "name": "受注を登録する", "who": ["営業の担当"], "screens": ["SC-01"], "steps": [{"do": "登録を押す", "expect": "番号が出る"}]}
+SCREENS = {"items": [{"id": "SC-01", "name": "受注登録"}, {"id": "SC-02", "name": "受注照会"}]}
+
+
+def manual(items, screens=None, **more):
+    return [(lv, c) for lv, c, _, _ in OP.check_manual({"items": items, **more}, screens or {"items": SCREENS["items"][:1]})]
+
+
+def test_操作マニュアルが無い案件には何も言わない():
+    assert OP.check_manual({}, SCREENS) == []
+
+
+@pytest.mark.parametrize("change", [{"name": ""}, {"who": []}, {"steps": []}, {"steps": [{"do": "押す"}]}, {"steps": [{"expect": "出る"}]}])
+def test_操作マニュアルの項目は_行う人と操作と画面の動きが要る(change):
+    assert manual([UM]) == []
+    assert manual([{**UM, **change}]) == [("error", "OM7")]
+
+
+def test_画面は_したいこと_手順_質問のどこかに出ていれば足りる():
+    assert manual([UM], SCREENS) == [("warn", "OM8")]
+    assert manual([{**UM, "steps": [{"do": "押す", "expect": "出る", "screen": "SC-02"}]}], SCREENS) == []
+    assert manual([UM], SCREENS, faq=[{"question": "取り消したい", "answer": "照会から", "screens": ["SC-02"]}]) == []
+
+
+def test_載せない画面は_理由があるときだけ外す_削除した画面は見ない():
+    assert manual([UM], SCREENS, not_covered=[{"screen": "SC-02", "why": "管理者だけ"}]) == []
+    assert manual([UM], SCREENS, not_covered=[{"screen": "SC-02", "why": ""}]) == [("warn", "OM8")]
+    assert manual([UM], {"items": [SCREENS["items"][0], {**SCREENS["items"][1], "status": "削除"}]}) == []

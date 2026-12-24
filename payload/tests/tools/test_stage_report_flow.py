@@ -112,3 +112,31 @@ def test_シナリオ_1つの案件で外部とこちらの台帳を混ぜると
     edit(case, lambda d: d.update(defect_source="こちらの台帳"))
     assert "混ぜ" in errors(case)
     assert json.dumps(SR.SOURCES, ensure_ascii=False) == '["こちらの台帳", "外部の台帳"]'
+
+
+def test_シナリオ_手で書いた件数は_集計した件数と見分けがつき_場所と日と人が出る(case, tmp_path):
+    """結合テストは実行の記録から集計、総合テストは手で記入。どちらの件数かを、判定のシートと数のシートの両方で言う。"""
+    openpyxl = pytest.importorskip("openpyxl")
+    hand = {"planned": 5, "done": 5, "ok": 5, "place": "総合テスト仕様書の結果の列", "counted_on": "2028-03-20", "counted_by": "検証の担当"}
+
+    def two(root):
+        p = root / SR.PLAN
+        d = yaml.safe_load(p.read_text(encoding="utf-8"))
+        d["levels"].append({**d["levels"][0], "name": "総合テスト"})
+        p.write_text(yaml.safe_dump(d, allow_unicode=True), encoding="utf-8")
+        edit(root, lambda r: r["stages"].append({**r["stages"][0], "level": "総合テスト", "counts": hand}))
+    two(case)
+    files, _ = SR.build(case, {"id": "DOC-T21", "name": "テスト結果報告書"}, tmp_path / "out", "2028-03-21")
+    text = {}
+    for f in files:
+        wb = openpyxl.load_workbook(f)
+        text[f.stem.rsplit("_", 1)[-1]] = {w.title.split(" ")[-1].split(".")[-1]: "\n".join(
+            str(c.value) for r in w.iter_rows() for c in r if c.value) for w in wb}
+    for sheet in ("判定", "実施と合格の数"):
+        auto = next(v for k, v in text["結合テスト"].items() if k.endswith(sheet))
+        byhand = next(v for k, v in text["総合テスト"].items() if k.endswith(sheet))
+        assert "実行の記録から集計" in auto and "手で記入" in byhand and "実行の記録から集計" not in byhand, sheet
+    counts = next(v for k, v in text["総合テスト"].items() if k.endswith("実施と合格の数"))
+    assert all(x in counts for x in ("総合テスト仕様書の結果の列", "2028-03-20", "検証の担当"))
+    bugs = next(v for k, v in text["結合テスト"].items() if k.endswith("不具合"))
+    assert "手で記入" in bugs and "2028-03-09" in bugs and "開発側のテストの担当" in bugs, "外部の台帳を数えた件数も、手で書いたと言う"

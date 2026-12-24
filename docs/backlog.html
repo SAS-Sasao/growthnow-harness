@@ -963,6 +963,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">済（0.7.32）。切れ目の前後に 3 行以上を残す。HTML の印刷も同じ形にした</div></td>
 </tr>
 <tr>
+<td data-label="番号">338</td>
+<td data-label="内容"><div class="cw xl">客先に出す見積の金額を千円の単位で切り上げ、合計を内訳の和にする（141 は対応の記録だが、客先向けの出力が切り上げを呼んでいなかった）</div></td>
+<td data-label="状態"><div class="cw xl">対応（未リリース）。表示は円。基準は予定の人日 × 単価（決め 2026-12-24）、人日の欄に換算人月を併記。残り: 基準を人ごと（141）へ切り替えるのは WBS に担当と人日が入った段</div></td>
+</tr>
+<tr>
 <td data-label="番号">342</td>
 <td data-label="内容"><div class="cw xl">Excel の印刷で、最後の頁に 1〜2 行だけが残るシートがある（試しの案件で、行の高さと用紙からの概算で 113 シート。本物の Excel の改頁では数えていない）。Excel には端数を制御する指定が無い</div></td>
 <td data-label="状態"><div class="cw xl">未着手。手動の改ページは、実際の改頁の位置とずれると頁が増えるので、実際の改頁の位置を測る手段を先に決める</div></td>

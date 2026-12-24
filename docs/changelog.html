@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-8-4-の詳細">0.8.4 の詳細</a></li>
 <li><a href="#s-0-8-3-の詳細">0.8.3 の詳細</a></li>
 <li><a href="#s-0-8-2-の詳細">0.8.2 の詳細</a></li>
 <li><a href="#s-0-8-1-の詳細">0.8.1 の詳細</a></li>
@@ -273,6 +274,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.8.4</td>
+<td data-label="日付">2026-12-25</td>
+<td data-label="PR">#81</td>
+<td data-label="変更の概要"><div class="cw xl">客先に出す見積の金額を千円の単位で切り上げ、合計を内訳の和にした。人日を出す社内の表と図に換算の人月を並べた（下の「0.8.4 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.8.3</td>
 <td data-label="日付">2026-12-25</td>
@@ -678,6 +685,46 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-8-4-の詳細">0.8.4 の詳細</h2>
+<h3 id="s-客先に出す見積の金額を千円の単位にする-PR-81">客先に出す見積の金額を千円の単位にする（PR #81）</h3>
+<p>指摘 141（金額は千円の単位で切り上げる）は「対応」と記録していたが、切り上げは <code class="nw">estimate.py calc</code> の人ごとの集計の画面にだけ入っていて、客先向けの出力には効いていなかった。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>開発の金額</td>
+<td><div class="cw xl">PJ 計画書の見積（HTML・図・スライド・様式の Word と Excel）と社内用の見積内訳を、工程ごとに千円で切り上げる。合計はその和。消費税は切り上げた税抜の合計に掛ける</div></td>
+</tr>
+<tr>
+<td>費用と総額</td>
+<td><div class="cw xl">費用の行ごとに千円で切り上げる。年の総額は月額 × 12 と年額の和（図とスライドで同じ数え方）。図の USD の行は為替の前提で円にする（これまで円として足していた）</div></td>
+</tr>
+<tr>
+<td>表示の単位</td>
+<td><div class="cw xl">図とスライドの「万円」を「円」にそろえる</div></td>
+</tr>
+<tr>
+<td>金額の基準</td>
+<td><div class="cw xl">予定の人日 × 1 人日の単価のまま。人ごとに 0.5 人月で切り上げる基準には、WBS に担当と人日が入った段で切り替える（<code class="nw">estimate.py</code> の <code class="nw">AMOUNT_BASIS</code> の 1 か所）</div></td>
+</tr>
+<tr>
+<td>人月の併記</td>
+<td><div class="cw xl">社内用の見積内訳・<code class="nw">estimate.py</code> の画面の表・線表の人日の軸に「換算人月（人日÷1 人月の日数）」を並べる（日数は原本の <code class="nw">rates.days_per_month</code>）。人ごとの集計では「契約の人月（人ごとに 0.5 で切り上げ）」と別の列にする。客先向けの文書は人日も人月も出さない</div></td>
+</tr>
+<tr>
+<td>テスト</td>
+<td><div class="cw xl"><code class="nw">test_estimate_amounts.py</code>: PJ 計画書の表・図・スライドと社内用の見積内訳の字を読み、金額が 1,000 の倍数で合計が内訳の和、「万」が無い、人日の列の隣に人月があることを確かめる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: PJ 計画書の開発の金額と費用が、行ごとに最大 999 円ずつ増える。社内用の見積内訳に人月の列が増える。作り直すと反映される。見積の原本は変えない。</p>
 <h2 id="s-0-8-3-の詳細">0.8.3 の詳細</h2>
 <h3 id="s-WBS-の日付を西暦-4-桁にし-要件定義の文書の行を章の範囲に限った-PR-86">WBS の日付を西暦 4 桁にし、要件定義の文書の行を章の範囲に限った（PR #86）</h3>
 <p><strong>案件は同期の後の作り直しで WBS の日付の形が変わる。要件定義の文書を業務ごとの行にしている原本は、<code class="nw">spec_check.py</code> の W10 が出る。</strong></p>

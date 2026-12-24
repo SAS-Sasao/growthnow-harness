@@ -236,8 +236,8 @@ def test_費用の表と総額():
     rows, strong, emph, notes, tbd_n, run_y = rs.cost_table(sc["costs"], sc["assumptions"])
     assert tbd_n == 2 and len(notes) == 10  # 初期の行は表に出さない
     assert rows[-1][0] == "合計（税込）" and len(strong) == 4 + 3
-    # 月額 × 12 と年額の行の和（TBD の行は除く）
-    assert run_y == (18000 + 27000 + 1875 + 18000 + 9000 + 2850 + 50000) * 12 + 360000
+    # 月額 × 12 と年額の行の和（TBD の行は除く）。行の金額は千円で切り上げる（1,875 → 2,000、2,850 → 3,000。backlog 338）
+    assert run_y == (18000 + 27000 + 2000 + 18000 + 9000 + 3000 + 50000) * 12 + 360000
     cols, trows, _, _, series = rs.tco_rows(sc["costs"], sc["assumptions"])
     assert cols[1] == "1 年目" and cols[-1] == "5 年の合計"
     assert trows[-1][-1] == f"{1200000 + 30000000 + run_y * 5:,.0f}"

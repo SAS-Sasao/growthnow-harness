@@ -1,0 +1,42 @@
+# 客先が読む文書に出さない社内の語の原本（1 か所）。客先向けの検査（spec_check の N4・N5）は tools/customer_words.py の find でこれを読む。
+# 案件で語を足すときはこのファイルを直す（同期で上書きされるので、直した理由を改版の記録に残す）。
+#
+# all: 全部の客先向けの文書に当てる。「担当のチームの呼び名」は、案件の体制にある名前を除く。definition: 成果物定義書（DOC-X04）と、その記載の定義の原本にだけ足して当てる。
+# 値は Python の正規表現。客先の正しい言葉（インフラの担当・openapi.yaml・CI/CD・テストハーネス・リリースのタグ）には当たらない形にする。
+all:
+  AI の語:
+    - '(?<![A-Za-z])AI(?![A-Za-z])'
+    - 'Claude'
+    - '(?<!ユーザー)エージェント'
+    - '(?<![A-Za-z])LLM(?![A-Za-z])'
+  担当の呼び名:   # 担当の定義（.claude/agents/）の名前。定義を足したらここにも足す（テストが抜けを落とす）
+    - '(?<![\w-])(?:biz-analyst|data-architect|design-reviewer|doc-visualizer|env-engineer|estimator|evidence-reporter|fr-analyst|function-designer|implementer|infra-planner|interface-designer|legacy-analyst|migration-mapper|migration-planner|module-designer|nfr-analyst|pm-planner|poc-builder|release-engineer|req-elicitor|req-reviewer|review-quality|review-security|review-spec|risk-manager|scope-analyst|spec-challenger|spec-writer|stakeholder-analyst|system-architect|test-designer|test-planner|test-writer|ux-designer)(?![\w-])'
+  担当のチームの呼び名:   # 案件の体制（ステークホルダーの役割と呼び名、PJ 計画書の体制）にある名前は当てない
+    - '(?:要件定義|設計|PJ ?管理|技術選定|インフラの?|実装|マイグレーション)チーム'
+  道具の名前:
+    - '(?<!テスト)ハーネス'
+    - 'spec_check'
+    - '(?:render|design_trace|tailor)\w*\.py'
+    - 'tools/render'
+    - 'sync-projects'
+  道具の操作:
+    - 'タグを打(?:つ|って|った)'
+    - '(?:承認(?:の|で)?|版の?|フェーズゲートの)タグ'
+    - 'タグで版'
+    - 'タグ\s*(?:(?:req|spec)/|(?:要件定義|設計)\s*v(?:\d|N))'
+    - '\w+\.py (?:pull|push|init|import)\b'
+    - '(?<![\w.])YAML(?!\w)'
+  版の管理の語:
+    - '(?<![\w./-])main(?![\w./-])'
+    - '(?<![A-Za-z])CI(?![A-Za-z/])'
+    - '(?:req|spec)/v(?:\d+|N)'
+    - '(?<![A-Za-z0-9_./-])(?:req|spec)/(?![A-Za-z0-9_])'
+definition:
+  開発の手順の語:   # 案件の本文（体制・構成管理・インフラの変更の手順）では客先にも見えてよいので、定義書だけに当てる
+    - '(?<![A-Za-z])PR(?![A-Za-z])'
+    - 'プルリクエスト'
+  道具と原本の名前:
+    - '原本'
+    - 'tools/'
+    - 'templates/'
+    - '\.ya?ml'

@@ -114,6 +114,7 @@ def effective(d: dict, project: dict, tbl: dict, mine: dict | None) -> dict:
         base["pages"] = _s(d.get("pages"))
     out = dict(base)
     mine = decided(mine)
+    out["decided"] = mine is not None   # 人が作成の要否を決めた行があるか（成果物定義書の確定待ち）
     if mine is not None:   # 書いてある列だけが勝つ（書いていない列は今の初期値）
         for k in ("create", "show", "pages"):
             if _s(mine.get(k)) in CHOICES[k]:

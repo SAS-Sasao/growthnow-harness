@@ -33,6 +33,7 @@ import yaml
 import harness_lib as hl
 
 RENDER = ["uv", "run", "python", "tools/render.py", "--office-fit", "off"]
+REFS = ["uv", "run", "python", "tools/deliverable_paths.py", "refs", "--apply"]   # 置き場所を移した後に、前のパスを指す所を直す
 RENDER_TRIGGERS = ("tools/", "templates/", "docs/documents.yaml")   # ここが変われば成果物が古くなり得る
 RENDER_TIMEOUT = 1800
 IMPORTS_HARNESS = re.compile(r"(?<![`\w])@(?:\./)?\.claude/HARNESS\.md")   # バッククォートの中は読み込みにならない
@@ -237,10 +238,33 @@ def needs_render(plan: dict, project: pathlib.Path) -> bool:
         any(rel.startswith(RENDER_TRIGGERS) for rel in a["add"] + a["update"] + a["delete"])
 
 
+def move_records(project: pathlib.Path) -> list:
+    """成果物の置き場所の移し替えの記録（tools/deliverable_paths.py が deliverables/_移動の記録.yaml に足す）。"""
+    f = project / "deliverables/_移動の記録.yaml"
+    return list((yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("items") or []) if f.is_file() else []
+
+
+def moved_note(project: pathlib.Path, before: int, env: dict) -> str:
+    """今回の作り直しで置き場所を移していれば、前のパスを指す案件の文書を書き換え、PR の本文の節を返す（移していなければ空）。"""
+    new = move_records(project)[before:]
+    if not new:
+        return ""
+    n = sum(len(x.get("moves") or []) for x in new)
+    r = subprocess.run(REFS, cwd=project, env=env, capture_output=True, text=True, timeout=RENDER_TIMEOUT)
+    refs = r.stdout.strip() if r.returncode == 0 else f"前のパスを指す所を調べられなかった（{(r.stderr or r.stdout).strip()[-300:]}）"
+    return (f"\n\n### 成果物の置き場所を変えた（backlog 123）\n{n} 件を移した（記録は `deliverables/_移動の記録.yaml`）。Git の差分は大半が移動。"
+            "案件の文書のうち前のファイルのパスを指していた所は、記録のファイルを除いて書き換えた。工程のフォルダだけを指す所と、前のフォルダに残ったファイルがあれば、下の一覧に出る（どちらも人が直す）。\n\n"
+            f"```\n{refs[:4000]}\n```\n\n人がすること:\n"
+            "1. 共有の場（SharePoint 等）のフォルダを同じ構成（工程 → 文書）にする\n"
+            "2. 開いている文書の PR があれば、その枝で main を取り込み、`deliverables/` の衝突は main の側を採ってから作り直す（枝にだけある取り込んだレビュー指摘表は、先に退避して、文書のフォルダのレビュー指摘表の置き場所へ移す）\n"
+            "3. Pages の前の URL は変わる。共有した URL があれば張り直す")
+
+
 def rerender(project: pathlib.Path, version: str) -> str:
     """案件で成果物を作り直してコミットする（Office は使わない）。失敗しても同期は止めず、手の手順を返す。"""
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}   # 汎用版の venv を案件に持ち込まない
     bad: list = []
+    before = len(move_records(project))
     try:
         r = subprocess.run(RENDER, cwd=project, env=env, capture_output=True, text=True, timeout=RENDER_TIMEOUT)
         err = ""
@@ -261,13 +285,16 @@ def rerender(project: pathlib.Path, version: str) -> str:
     if hl.run(["git", "ls-files", "docs/rendered"], cwd=project, step="git ls-files"):   # 前の置き場所（render.py が移す）
         paths.append("docs/rendered")
     hl.run(["git", "add", "-A", "--", *paths], cwd=project, step="git add")
+    note = moved_note(project, before, env)
+    if note:
+        hl.run(["git", "add", "-u"], cwd=project, step="git add")   # 前のパスを書き換えた案件の文書
     n = len(hl.run(["git", "diff", "--cached", "--name-only"], cwd=project, step="git diff").splitlines())
     if not n:
-        return "`render.py --office-fit off` を回した。成果物の差は無い" + errors
+        return "`render.py --office-fit off` を回した。成果物の差は無い" + errors + note
     msg = f"docs: 汎用版 {version} への同期の後の成果物の作り直し\n\n{hl.COAUTHOR}"
     hl.run(["git", "commit", "-q", "-m", msg], cwd=project, step="git commit")
     return (f"`render.py --office-fit off` で作り直し、{n} ファイルを別のコミットにした。"
-            "作った日だけが変わるファイル（Excel 等）も含む。PowerPoint で高さを測っていないので、表の重なりは人が開いて見る" + errors)
+            "作った日だけが変わるファイル（Excel 等）も含む。PowerPoint で高さを測っていないので、表の重なりは人が開いて見る" + errors + note)
 
 
 def sync_one(harness: pathlib.Path, project: pathlib.Path, repo: str, dry_run: bool, no_pr: bool) -> str:

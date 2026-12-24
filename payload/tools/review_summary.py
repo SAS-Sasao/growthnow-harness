@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """review_summary — レビュー指摘表の全シート集計（オーナー 2026-12-21「全シート集計用 py プログラムと全シート集計用のエクセルもほしい」）。
 
-取り込んだ成果物ごとのレビュー指摘表（deliverables/10-pm/_review/取り込んだ台帳/ の全部。今の形も前の形も
+取り込んだ成果物ごとのレビュー指摘表（各文書のフォルダの _レビュー/ の直下の全部。今の形も前の形も
 tools/review_sheet.py の parse で読む）から、2 つの集計の Excel を作る。工数は台帳の「レビューの記録」の行を足す。
 人は書かない（作り直すと上書きする生成物）。
 
   uv run python tools/review_summary.py            # 集計の Excel を作り直す
   uv run python tools/review_summary.py --check    # 集計が台帳より古いか（作り直しが要れば終了コード 1）
 
-出力（deliverables/10-pm/_review/。Pages に出さず、render.py の --check でも比べない。古いかはこの道具の --check で見る）:
+出力（DOC-P15 の文書のフォルダの _集計/。名前が _ で始まるフォルダなので Pages に出さず、render.py の --check でも比べない。古いかはこの道具の --check で見る）:
 - DOC-P15_レビュー指摘の集計.xlsx（客先と共有する。客先と行うレビューだけを数え、社内の指摘は入れない。工数は発注元・開発側の両方）:
   - 成果物ごと: 1 成果物 1 行（成果物・ヘッダの起票日・レビュー日・完了日・レビュー者・指摘対応者・指摘の件数・状態ごとの件数・残り・
     発注元と開発側の工数）と合計の行
@@ -43,11 +43,11 @@ UNSET = "（未記入）"
 
 
 def ledgers(folder: pathlib.Path, internal: bool = False) -> list[pathlib.Path]:
-    """取り込んだ台帳。internal は社内のレビューの台帳。"""
+    """folder が deliverables/ なら各文書の取り込んだ台帳を、台帳を直に並べたフォルダならその中の台帳を返す。internal は社内のレビューの台帳。"""
     if not folder.is_dir():
         return []
     prefix = RS.DP.REVIEW_INNER_PREFIX if internal else RS.PREFIX
-    return sorted(p for p in folder.glob(f"{prefix}*.xlsx") if not p.name.startswith("~$"))
+    return RS.DP.review_ledgers(folder, internal) or sorted(p for p in folder.glob(f"{prefix}*.xlsx") if not p.name.startswith("~$"))
 
 
 def every(folder: pathlib.Path) -> list[pathlib.Path]:
@@ -489,7 +489,7 @@ def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
     _people_hours_sheet(wb.create_sheet(SHEETS[6]), data)
     _quality_sheet(wb.create_sheet(SHEETS[7]), data)
     files = "・".join(data["files"]) or "無い"
-    return _save(wb, path, data, today, f"本表は取り込んだレビュー指摘表（{files}）の値を数えて作った（tools/review_summary.py）。"
+    return _save(wb, path, data, today, f"本表は取り込んだレビュー指摘表（{files}）の値を数えて作った。"
                                         f"台帳の指紋 {data['fingerprint']}。")
 
 
@@ -524,9 +524,8 @@ def _save(wb, path: pathlib.Path, data: dict, today: str, source: str) -> pathli
 
 
 def paths(root: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
-    """(取り込んだ台帳のフォルダ, 集計の Excel)。"""
-    rdir = root / DP.OUT / DP.REVIEW_DIR
-    return rdir / RS.RECEIVED_DIR, rdir / RS.SUMMARY_FILE
+    """(取り込んだ台帳を探すフォルダ, 集計の Excel)。"""
+    return root / DP.OUT, root / DP.OUT / DP.REVIEW_SUMMARY_DIR / RS.SUMMARY_FILE
 
 
 def make(root: pathlib.Path, docs: list[dict], today: str = "", folder: pathlib.Path | None = None,

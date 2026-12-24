@@ -370,6 +370,9 @@ def rows(root: pathlib.Path, doc_id: str, prefix: str, rels: list[str], working:
     return out
 
 
+NONE_YET = "改版の記録はまだ無い"   # 版が無いときの表の升（客先が読むので、文書の状態だけを書く）
+
+
 def table_rows(revs: list[dict]) -> list[list[str]]:
     """表の行（版・日付・変更の概要・承認者）。承認前の版は版の「案」で分かる（承認の前後で他の欄の形を変えない。--check のため）。"""
     return [[r["version"], r["date"] or "—", r["summary"], r["approver"]] for r in revs]
@@ -378,7 +381,7 @@ def table_rows(revs: list[dict]) -> list[list[str]]:
 def lead(revs: list[dict]) -> str:
     """改版履歴の頁の冒頭の文。"""
     if not revs:
-        return "まだ版が無い。承認のタグを打つか、改版の記録に版を書くと、ここに行が出る。"
+        return f"初版の承認前のため、{NONE_YET}。"
     last = revs[-1]["version"] if isinstance(revs[-1], dict) else revs[-1][0]   # 行の辞書か、表の行（table_rows）
     return (f"この文書の版の移り変わり。いまの版は {last}（「案」が付く版は承認の前）。"
             "変更の概要と承認者は案件の改版の記録から、版と日付は承認の記録から作った。")

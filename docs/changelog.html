@@ -188,6 +188,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-8-0-の詳細">0.8.0 の詳細</a></li>
+<li><a href="#s-0-7-34-の詳細">0.7.34 の詳細</a></li>
 <li><a href="#s-0-7-33-の詳細">0.7.33 の詳細</a></li>
 <li><a href="#s-0-7-32-の詳細">0.7.32 の詳細</a></li>
 <li><a href="#s-0-7-31-の詳細">0.7.31 の詳細</a></li>
@@ -268,6 +270,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.8.0</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">#56</td>
+<td data-label="変更の概要"><div class="cw xl">成果物の置き場所を、日本語の工程のフォルダと 1 文書 1 フォルダに変えた。案件は同期の後の作り直しで全部の生成物が移る（下の「0.8.0 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.34</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">#66</td>
+<td data-label="変更の概要"><div class="cw xl">成果物定義書（PowerPoint）を足した。作成する成果物ごとに、章に何を書くかと範囲・粒度を示し、客先が読む文書には社内の語を出さない（下の「0.7.34 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.33</td>
 <td data-label="日付">2026-12-24</td>
@@ -643,6 +657,165 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-8-0-の詳細">0.8.0 の詳細</h2>
+<h3 id="s-成果物の置き場所を日本語の工程のフォルダと-1-文書-1-フォルダに変えた-PR-56">成果物の置き場所を日本語の工程のフォルダと 1 文書 1 フォルダに変えた（PR #56）</h3>
+<p><strong>案件は同期の後の作り直しで全部の生成物が移る。</strong></p>
+<p>backlog 123（111 の置き場所を含む）の対応である（成果物のディレクトリの組み替えの 4 本目）。</p>
+<h4 id="s-構成">構成</h4>
+<ul>
+<li>工程のフォルダを日本語にした: <code class="nw">00-共通</code>・<code class="nw">10-PJ管理</code>・<code class="nw">20-要件定義</code>・<code class="nw">30-設計</code>・<code class="nw">40-テスト</code>・<code class="nw">50-実装</code>・<code class="nw">60-インフラ</code>・<code class="nw">99-補足資料</code>。名前の正は目録の <code class="nw">legend.folders</code></li>
+<li>1 文書 1 フォルダ <code class="nw">{成果物 ID}_{短い名前}/</code>。サブシステム別の版は元の文書のフォルダ、1 件 1 ファイルの設計書は文書のフォルダの直下に置く。成果物一覧だけは直下</li>
+<li>ファイル名の形は変えない。名前に使えない字に <code class="nw">#</code>・<code class="nw">%</code>・<code class="nw">;</code>・<code class="nw">&amp;</code> と制御文字を足し、末尾のピリオドも除く</li>
+<li>客先のレビュー指摘表は、文書のフォルダの <code class="nw">_レビュー/</code>（取り込んだ台帳）と <code class="nw">_レビュー/雛形/</code> に置く。全シート集計は <code class="nw">10-PJ管理/DOC-P15_レビュー指摘表/_集計/</code>。社内のレビューの台帳と社内の集計（名前が <code class="nw">_</code> で始まるファイル。0.7.29）も同じ所に置き、移し替えでも移す</li>
+<li>成果物定義書（<code class="nw">DOC-X04</code>。0.7.34）は <code class="nw">00-共通/DOC-X04_成果物定義書/</code> に置き、移し替えでも移す</li>
+</ul>
+<h4 id="s-案件の移し替え">案件の移し替え</h4>
+<ul>
+<li>同期の作り直し（<code class="nw">render.py</code>）の最初に、前の構成のファイルを新しい置き場所に移す。移す前に全部を調べ、移す先に別の中身があれば 1 件も動かさずに止める</li>
+<li>移した対応は <code class="nw">deliverables/_移動の記録.yaml</code> に残る。途中で止まったら、もう一度回すと続きから移す。作り直す前なら <code>uv run python tools/deliverable_paths.py migrate --undo</code> で戻せる</li>
+<li><code class="nw">render.py --check</code> は、前の構成が残っていれば「前の構成のまま」「移し替えが途中」を出す</li>
+<li>目録の文書でないファイル（人が置いた図など）は移さない。前の構成のフォルダに残ったものは、<code class="nw">migrate</code>・<code class="nw">refs</code>（同期の PR の本文）・<code class="nw">render.py --check</code>（警告。失敗にはしない）が一覧にする</li>
+<li>案件の文書が前のパスを指す所は、<code>tools/deliverable_paths.py refs</code>（<code class="nw">--apply</code> で書き換える）で直す。同期の道具は自動で書き換え、PR の本文に一覧と人がすること（共有の場のフォルダ・開いている文書の PR・Pages の URL）を書く。工程のフォルダだけを指す書き方（例 <code class="nw">20-requirements/</code>）は、一覧に出すだけで書き換えない</li>
+<li>同期の後は前の版の道具に戻さない（前の版は新しい構成を読めない）</li>
+</ul>
+<h2 id="s-0-7-34-の詳細">0.7.34 の詳細</h2>
+<h3 id="s-成果物定義書を足した-PR-66">成果物定義書を足した（PR #66）</h3>
+<p>成果物定義書を足した（オーナー指摘 2026-12-24）。成果物一覧と同じ流れで作る。発注元と合意する文書なので、作らないもの・社内の事情は出さない。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>文書</td>
+<td><div class="cw xl"><code class="nw">DOC-X04</code> 成果物定義書（横断。<code class="nw">formats: [pptx]</code>。目録の <code class="nw">builtin: definitions</code>）</div></td>
+</tr>
+<tr>
+<td>対象</td>
+<td><div class="cw xl">作成の要否を人が決めて「作成する」とした顧客提示の成果物。人が決めていないもののうち案が「作成する」のものは「作成の要否の確定待ち」の節に分けて載せる（案が「作成しない」のものは定義書に出さず、成果物一覧に残す）。決めて作らない・ほかで代える、内部管理、廃止、社内向け、補足資料は載せない（件数も出さない）</div></td>
+</tr>
+<tr>
+<td>全体の一覧表</td>
+<td><div class="cw xl">ID・名前・区分（納入物・管理文書）・作成の時期・形式・目的・読み手・承認する人（分からなければ「未定」）。納入物の共通の検収の基準と、担当・納期・納入方法を決める場所を上に書く</div></td>
+</tr>
+<tr>
+<td>成果物ごとの表</td>
+<td><div class="cw xl">章・記載項目・範囲と粒度。1 枚に複数の成果物を詰め、成果物の見出しの行に形式・作成の単位と、納入物は検収の基準、管理文書は確かめる会議・頻度・発注元の承認の要否を書く（列の名前は見出しの行の中身も含める）。定義書そのものの承認する人は目録に書く（発注元の PM）</div></td>
+</tr>
+<tr>
+<td>原本</td>
+<td><div class="cw xl">汎用版の既定 <code>templates/standards/deliverable-definitions.yaml</code> と、案件の差分 <code>docs/00-project/deliverable-definitions.yaml</code>（同じ章は差し替え、無い章は足す）。章の名前と並びは目録</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">spec_check の N3（成果物一覧と定義書の ID の食い違い。エラー）・N4（案件の定義の形や指す先の誤りはエラー、定義の無い章と社内の語は警告。中）・N5（客先向けの生成物の社内の語。中）・N6（作成の要否を人が決めていない成果物。高。承認のゲートではエラー）</div></td>
+</tr>
+<tr>
+<td>社内の語の原本</td>
+<td><div class="cw xl"><code>templates/standards/customer-words.yaml</code>（AI の語・担当の定義の名前とチームの呼び名・道具の名前と操作・版の管理の語。チームの呼び名は、案件の体制（ステークホルダーの役割と呼び名、PJ 計画書の体制）にある名前なら当てない。定義書だけは開発の手順の語（PR・プルリクエスト）・道具と原本の名前も）。読むのは <code class="nw">tools/customer_words.py</code> の <code class="nw">find(text, root, definition)</code></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>あわせて直したもの:</p>
+<ul>
+<li>スライドの表の升に改行のある文を入れると、2 行目より後の字の大きさが既定に戻って下へはみ出すことがあった。升の中の改行を段落の中の改行にした</li>
+<li>表が下へはみ出す見込みの検査が、小さい字の表も本文の表の字の大きさで見積もっていた。表の実際の字の大きさで見積もる</li>
+<li>続きのある表の切れ目の直し（0.7.32）を、定義書の成果物ごとの表の分け方にも当てた（最後のスライドに 1〜2 行だけが残らない）</li>
+</ul>
+<p>客先が読む文書に社内の語が出ないようにもした（同じ PR）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>固定の文</td>
+<td><div class="cw xl">版が無いときの改版履歴は「初版の承認前のため、改版の記録はまだ無い。」と文書の状態だけを書く（HTML・PowerPoint・Excel・Word）。Excel と Word の「生成: …」の行は更新日だけにし、文書のプロパティの作成者も道具の名前をやめた（「開発側」）。成果物一覧の「承認した版」はタグの名前でなく版の番号（v1）を出す。AI・チーム名・道具の名前を含む目録と道具の固定の文を役割や中身の言葉に直した</div></td>
+</tr>
+<tr>
+<td>語の原本</td>
+<td><div class="cw xl"><code>templates/standards/customer-words.yaml</code> の 1 か所。客先向けの検査（N4・N5）はすべてこれを読む</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">spec_check の N5（客先向けの生成物に社内の語がある。優先度は中）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>版の呼び方と、工数の扱い（同じ PR）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原本の書き方</td>
+<td><div class="cw xl">担当が写す原本の例（<code class="nw">schemas.md</code> の PJ 計画書の例）に社内の語（担当の定義の名前・<code class="nw">req/vN</code> のタグ・原本の YAML）があったので直した。原本の値の文に社内の語を書かない決まりを <code class="nw">schemas.md</code> と <code>.claude/rules/presentation.md</code> に足した（<code class="nw">specs/design/</code> にも適用）</div></td>
+</tr>
+<tr>
+<td>版の呼び方</td>
+<td><div class="cw xl">plan.yaml の外の文に書かれた <code class="nw">req/v1</code>・<code class="nw">spec/v1</code> も、大日程と同じフェーズゲートの呼び名（要件の承認・設計の承認）にして出す（言い換えは <code class="nw">tools/revisions.py</code> の <code class="nw">gate_words</code> の 1 か所）。成果物一覧の列は「承認済みの版」（凡例に「v1・v2 の形で示す。承認前の版は改版履歴に v2案」）</div></td>
+</tr>
+<tr>
+<td>作成の時期の工程の名前</td>
+<td><div class="cw xl">WBS・PJ 計画書の開発計画と同じ名前（要件定義・基本設計・詳細設計・移行）で出す</div></td>
+</tr>
+<tr>
+<td>既定の文</td>
+<td><div class="cw xl">PJ 計画書の変更管理とレビュー指摘の既定の文、レビュー指摘表の欄の説明（0.7.29）に「ハーネス」（客先の文書に出る社内の語）があったので除いた</div></td>
+</tr>
+<tr>
+<td>社内の語の原本</td>
+<td><div class="cw xl">「承認のタグ」「版のタグ」「タグで版」「タグ（工程の版）」「req/」「spec/」の形を足した</div></td>
+</tr>
+<tr>
+<td>工数</td>
+<td><div class="cw xl">工数は台帳の項目として持ち、客先と共有する（発注元と開発側の両方の作業時間を入力して集計する。オーナー決定 2026-12-24）。レビュー指摘表の定義と目録の概要に、レビューの記録（所属＝発注元／開発側・氏名・作業・工数）と回・人・所属ごとの工数の集計を、変更管理台帳の定義に変更の影響（工数・期間・費用）を書いた。指摘の密度・指摘効率も社内の語にしない。レビュー指摘表の雛形の工数の欄は、レビュー指摘表と変更管理台帳の作業（#71）で発注元・開発側の両方になる。この変更はその後に入れる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件は、次のフェーズゲートで止まることがある。</strong></p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>番号</th>
+<th>ゲートでの扱い</th>
+<th>直し方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">N5（客先向けの生成物の社内の語）</td>
+<td data-label="ゲートでの扱い"><div class="cw">中。承認の検査（<code class="nw">--release req</code> と <code class="nw">--release spec</code>）ではエラー</div></td>
+<td data-label="直し方"><div class="cw xl">原本の文を客先の言葉（役割の名前・文書の状態・中身）に直して作り直す。残すなら <code>docs/00-project/check-waivers.yaml</code> に期限つきの理由を書く（2 回のゲートに残ると高になり、残せない）</div></td>
+</tr>
+<tr>
+<td data-label="番号">N6（作成の要否を人が決めていない成果物）</td>
+<td data-label="ゲートでの扱い"><div class="cw">高。決めるまで通らない</div></td>
+<td data-label="直し方"><div class="cw xl">発注元と決めて <code>uv run python tools/tailor.py set</code> で記録する</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>試しの案件（架空）では N6 が 1 件、N5 が 14 件出た。14 件は全部がその案件の原本の文からで、汎用版の雛形と道具から来るものは 0 件。</p>
+<p>N5 は案件が原本に書いた文にも当たる。当たるのは主に、担当の定義の名前（<code class="nw">interface-designer</code> など）・道具の名前・版をタグで呼ぶ言い方である。</p>
+<p><strong>同期した案件への影響</strong>: 案件で <code class="nw">render.py --office-fit off</code> を回すと、<code>deliverables/00-common/DOC-X04_成果物定義書.pptx</code> が増える。作らないときは、テーラリングで <code class="nw">DOC-X04</code> を「作成しない」にする（理由を書く）。案件の定義の差分は任意（無ければ汎用版の既定で作る）。</p>
 <h2 id="s-0-7-33-の詳細">0.7.33 の詳細</h2>
 <h3 id="s-凍結の検査が-凍結の後に作る画面の共通の置き場を求めない-PR-84">凍結の検査が、凍結の後に作る画面の共通の置き場を求めない（PR #84）</h3>
 <ul>

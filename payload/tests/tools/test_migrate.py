@@ -9,9 +9,7 @@ import pathlib
 
 import pytest
 import relayout_case as C
-
-later = pytest.mark.xfail(strict=True, reason="backlog 123: PR-3 で通す")
-
+import yaml
 
 def dp():
     return importlib.import_module("deliverable_paths")
@@ -40,7 +38,6 @@ def test_土台は前の構成の全部のファイルを作り_移す先は_1_�
     assert len(set(C.MOVES.values())) == len(C.MOVES) and not set(C.MOVES) & set(C.MOVES.values())
 
 
-@later
 def test_全部を新しい置き場所に移し_中身は変えない(tmp_path):
     root = C.legacy_case(tmp_path)
     out = root / "deliverables"
@@ -51,7 +48,15 @@ def test_全部を新しい置き場所に移し_中身は変えない(tmp_path)
     assert (out / "_移動の記録.yaml").is_file()
 
 
-@later
+def test_様式の名前を外した版で作り直した案件も_同じ置き場所に移す(tmp_path):
+    root = C.legacy_case(tmp_path, C.MOVES_074)
+    out = root / "deliverables"
+    before = snapshot(out)
+    assert set(C.MOVES_074) != set(C.MOVES) and sorted(C.MOVES_074.values()) == sorted(C.MOVES.values())
+    assert migrate(root) == 0
+    assert after(out) == {C.MOVES_074.get(k, k): v for k, v in before.items()}
+
+
 def test_2_回目は何もしない(tmp_path):
     root = C.legacy_case(tmp_path)
     assert migrate(root) == 0
@@ -60,7 +65,6 @@ def test_2_回目は何もしない(tmp_path):
     assert snapshot(root / "deliverables") == first
 
 
-@later
 def test_移す先に別の中身があれば_1_件も動かさず止まる(tmp_path, capsys):
     root = C.legacy_case(tmp_path)
     out = root / "deliverables"
@@ -74,7 +78,6 @@ def test_移す先に別の中身があれば_1_件も動かさず止まる(tmp_
     assert old in msg and C.MOVES[old] in msg
 
 
-@later
 @pytest.mark.parametrize("stop", [1, len(C.MOVES) // 2, len(C.MOVES) - 1])
 def test_途中で止まったら_続きから移すか_戻せる(tmp_path, monkeypatch, stop):
     import os
@@ -101,3 +104,55 @@ def test_途中で止まったら_続きから移すか_戻せる(tmp_path, monk
         else:
             assert migrate(root, "--undo") == 0
             assert after(out) == before
+
+
+def test_移し替えの記録に_lock_の版を残す(tmp_path):
+    root = C.legacy_case(tmp_path)
+    (root / ".harness").mkdir()
+    (root / ".harness/lock.yaml").write_text("harness_version: 9.8.7\nfiles: {}\n", encoding="utf-8")
+    assert migrate(root) == 0
+    items = yaml.safe_load((root / "deliverables/_移動の記録.yaml").read_text(encoding="utf-8"))["items"]
+    assert [x["version"] for x in items] == ["9.8.7"]
+
+
+# 移す対象でないもの（人が置いた図・前の構成のフォルダの _ で始まるフォルダ）
+LEFT = ["30-design/図/手書き.png", "30-design/_incoming/memo.md", "10-pm/_review/メモ.txt", "99-補足資料/memo.png"]
+
+
+def test_移さずに残るファイルは_migrate_と_refs_と_check_が知らせる(tmp_path, capsys):
+    import render
+    root = C.legacy_case(tmp_path)
+    out = root / "deliverables"
+    for rel in LEFT:
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out / rel).write_text("人が置いた", encoding="utf-8")
+    assert migrate(root) == 0
+    said = capsys.readouterr().out
+    assert all(x in said for x in LEFT), said
+    assert dp().main(["refs", "--root", str(root)]) == 0
+    said = capsys.readouterr().out
+    assert all(x in said for x in LEFT), said
+    for p in [p for p in out.rglob("*") if p.is_file() and p.read_bytes().startswith("前の構成の仮の中身".encode())]:
+        p.unlink()   # 土台の仮の中身は Office のファイルとして読めないので、作り直しに任せる
+    assert render.main(["--root", str(root)]) == 0
+    capsys.readouterr()
+    assert all((out / x).is_file() for x in LEFT)   # 作り直しても消さない
+    assert render.main(["--check", "--root", str(root)]) == 0   # 知らせるだけで、止めない
+    said = capsys.readouterr().out
+    assert all(x in said for x in LEFT), said
+
+
+def test_refs_はフォルダだけの前のパスを一覧に出し_書き換えない(tmp_path, capsys):
+    root = C.legacy_case(tmp_path)
+    assert migrate(root) == 0
+    doc = root / "docs/templates/README.md"
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    text = "例 DOC-R00-DS → `20-requirements/`\nsrc/x10-pm/ は別のもの\n"
+    doc.write_text(text + "[計画書](deliverables/10-pm/DOC-P01_PJ計画書.html)\n", encoding="utf-8")
+    capsys.readouterr()
+    assert dp().main(["refs", "--apply", "--root", str(root)]) == 0
+    said = capsys.readouterr().out
+    folders = said.split("前のパスを指している所")[0]
+    assert "docs/templates/README.md:1: 20-requirements/" in folders
+    assert "README.md:2:" not in folders and "README.md:3:" not in folders   # 3 行目はファイルのパスとして直す
+    assert doc.read_text(encoding="utf-8") == text + f"[計画書](deliverables/{C.MOVES['10-pm/DOC-P01_PJ計画書.html']})\n"

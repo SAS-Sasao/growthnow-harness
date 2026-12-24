@@ -26,7 +26,7 @@
 - **インフラの方針と設計の原本はアプリのリポジトリにある**: 要件定義チームのインフラ方針（`docs/01-requirements/04-plan/infra-policy.yaml`。インフラ方針書 DOC-I01）と、設計チームのインフラ設計（`docs/02-design/07-infra/infra-design.yaml`。インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12）。この repo の `infra.yaml` と IaC は、インフラ設計を写したもの（二重に設計しない）。違う値にしたいときはアプリのリポジトリのインフラ設計を直す PR を出す
 - **環境の記録**: 反映と疎通の後、リードがアプリのリポジトリの `docs/00-project/environments.yaml` を直す PR を出す。アプリの実装チームのデプロイのモード（`local`・`poc`・`aws`）のうち `poc`・`aws` は、この記録が「反映済」になるまでフェーズゲート（アプリの `tools/deploy_gate.py`）で止まり、「先にインフラのリポジトリで `/infra-team --env poc|aws`」と促す
 
-人が読む形のインフラの文書（成果物 ID が `DOC-I…`）は、アプリのリポジトリの `tools/render.py` が `deliverables/60-infra/` に出す。**この repo では人が読む設計書・構成図を作らない**。この repo に残す人が読むものは、plan のレビュー（PR のコメントと本文）と、実行・反映・疎通の記録（`docs/runs/`）だけ。
+人が読む形のインフラの文書（成果物 ID が `DOC-I…`）は、アプリのリポジトリの `tools/render.py` が `deliverables/60-インフラ/` に出す。**この repo では人が読む設計書・構成図を作らない**。この repo に残す人が読むものは、plan のレビュー（PR のコメントと本文）と、実行・反映・疎通の記録（`docs/runs/`）だけ。
 
 ## 担当のモデルと段上げ
 

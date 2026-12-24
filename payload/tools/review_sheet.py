@@ -4,19 +4,19 @@
 台帳は Excel で、客先とは共有の場（SharePoint 等）で回す（オーナー 2026-12-20 夜）。リポジトリに置くのは空の雛形だけで、
 共有の場から落とした台帳を取込の置き場所に置くと、このハーネスで「確認」と「取込」ができる。
 
-置き場所（deliverables/10-pm/_review/。名前が _ で始まるので render.py の作り直し・--check・Pages の外）:
-- 雛形/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物のファイル名}.xlsx: 空の雛形。render.py が無いときだけ作る（上書きしない）。
+置き場所（名前が _ で始まるフォルダは Pages の外。決まりは tools/deliverable_paths.py）:
+- 各文書のフォルダの _レビュー/雛形/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物のファイル名}.xlsx: 空の雛形。render.py が無いときだけ作る（上書きしない）。
   これを共有の場に置いて客先と回す。台帳自身の ID で始める（「DOC-R01*」で成果物のファイルを探す道具や人が拾わないように）
-- 取り込んだ台帳/: import --apply が置く、成果物ごとに最新の台帳（人は直さない。直すのは共有の場の台帳）
-- DOC-P15_レビュー指摘の集計.xlsx: 全シート集計（tools/review_summary.py）。import --apply と render.py が取り込んだ台帳から作り直す
-- README.md: 上の説明
+- 各文書のフォルダの _レビュー/: import --apply が置く、成果物ごとに最新の台帳（人は直さない。直すのは共有の場の台帳）
+- 10-PJ管理/DOC-P15_レビュー指摘表/_集計/DOC-P15_レビュー指摘の集計.xlsx: 全シート集計（tools/review_summary.py）。
+  import --apply と render.py が取り込んだ台帳から作り直す。同じフォルダの README.md は上の説明
 
 取込の置き場所: deliverables/_incoming/review/ に、共有の場から落とした台帳（成果物ごとの xlsx）を置く。
 台帳の成果物は、ファイル名の成果物 ID か、指摘のシートの「対象の成果物」の欄の（DOC-…）で決める。
 
   uv run python tools/review_sheet.py check            # 確認: 置いた台帳を検査して一覧を出す（out/intake/review/check.md）
   uv run python tools/review_sheet.py import           # 取込の案: 集計・WBS の案・対応が要る指摘の一覧（out/intake/review/plan.md・pr.md）
-  uv run python tools/review_sheet.py import --apply   # 取込: 台帳を「取り込んだ台帳」に置き、集計を作り直し、WBS の当たる行だけを
+  uv run python tools/review_sheet.py import --apply   # 取込: 台帳を文書のフォルダの _レビュー/ に置き、集計を作り直し、WBS の当たる行だけを
                                                        # plan.yaml に書き、文書を作り直し、置いた台帳を _incoming/done/{日時}/review/ に移す
   uv run python tools/review_sheet.py new OUT.xlsx     # 空の台帳を 1 つ作る（試し）
 
@@ -61,7 +61,6 @@ DOC_ID = "DOC-P15"
 PREFIX = DP.REVIEW_PREFIX
 SUMMARY_FILE = f"{DOC_ID}_レビュー指摘の集計.xlsx"
 TEMPLATE_DIR = DP.REVIEW_TEMPLATE
-RECEIVED_DIR = DP.REVIEW_LEDGERS
 INCOMING = f"{DP.OUT}/{DP.INCOMING}/review"
 DONE = f"{DP.OUT}/{DP.INCOMING}/{DP.DONE}"   # 取り込んだ後は done/{日時}/review/（doc_import・議事録・問合せの回答と同じ形）
 PLAN_DIR = "out/intake/review"
@@ -70,13 +69,13 @@ README = f"""# 客先のレビュー指摘表（DOC-P15）
 
 この下は、生成器と取込の道具（`tools/review_sheet.py`）が置くフォルダである。人はここを直さない。
 
-| 置き場所 | 中身 |
+| 置き場所（`{DP.OUT}/` の下） | 中身 |
 |---|---|
-| `{TEMPLATE_DIR}/` | **空の雛形**（成果物ごと）。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す |
-| `{TEMPLATE_DIR}/_DOC-P15_レビュー指摘表_社内_…` | **社内だけ。** 内部レビュー（受託側の中）の指摘の台帳の雛形。客先に渡さない。社内の置き場所で回し、取込は客先の台帳と分けて扱う |
-| `{RECEIVED_DIR}/` | 共有の場から落として取り込んだ、成果物ごとに最新の台帳（`review_sheet.py import --apply` が置く） |
-| `DOC-P15_レビュー指摘の集計.xlsx` | 全シート集計（成果物ごと・人ごと・全指摘・完了と結論・区分と原因・回と工数・人ごとの工数・品質の指標）。客先と行うレビューだけを数え、工数は発注元・開発側の両方を出す。取り込むたびに作り直す（`tools/review_summary.py`。古いかは `--check`）。客先と共有する |
-| `{DP.REVIEW_INNER_SUMMARY}` | **社内だけ。** 内部レビューの回と工数・内部で取れた割合・打つ手・内部レビューの指摘。客先には渡さない |
+| `{{工程}}/{{文書のフォルダ}}/{DP.REVIEW}/{TEMPLATE_DIR}/` | **空の雛形**。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す |
+| `{{工程}}/{{文書のフォルダ}}/{DP.REVIEW}/{TEMPLATE_DIR}/_DOC-P15_レビュー指摘表_社内_…` | **社内だけ。** 内部レビュー（受託側の中）の指摘の台帳の雛形。客先に渡さない。社内の置き場所で回し、取込は客先の台帳と分けて扱う |
+| `{{工程}}/{{文書のフォルダ}}/{DP.REVIEW}/` | 共有の場から落として取り込んだ、その文書の最新の台帳（`review_sheet.py import --apply` が置く） |
+| `{DP.REVIEW_SUMMARY_DIR}/{SUMMARY_FILE}` | 全シート集計（成果物ごと・人ごと・全指摘・完了と結論・区分と原因・回と工数・人ごとの工数・品質の指標）。客先と行うレビューだけを数え、工数は発注元・開発側の両方を出す。取り込むたびに作り直す（`tools/review_summary.py`。古いかは `--check`）。客先と共有する |
+| `{DP.REVIEW_SUMMARY_DIR}/{DP.REVIEW_INNER_SUMMARY}` | **社内だけ。** 内部レビューの回と工数・内部で取れた割合・打つ手・内部レビューの指摘。客先には渡さない |
 
 **実際の台帳は共有の場で回す。** ここの雛形に指摘を書いても、どこにも反映されない。
 
@@ -289,7 +288,7 @@ GUIDE = {
     "raised": ("自動。指摘の起票日のいちばん早い日", "2027/4/13"),
     "reviewed": ("自動。客先のレビューの実施日のいちばん早い日", "2027/4/12"),
     "completed": ("客先レビューを終えた日（全部の指摘を閉じ、発注元が確認した日）", "2027/4/20"),
-    "handlers": ("自動。レビューの記録で「指摘の対応」をした人（5 人まで）", "要件定義チーム"),
+    "handlers": ("自動。レビューの記録で「指摘の対応」をした人（5 人まで）", "開発側の担当"),
 }
 CONCL_GUIDE = {
     "round": ("レビューの回（レビューの記録の回）", "1"),
@@ -327,7 +326,7 @@ COL_GUIDE = {
     "fixed_ver": ("直した中身を入れた版", "0.4 版"),
     "spread": ("同じ誤りが他の成果物にもあるか", "有"),
     "spread_to": ("横展開が「有」のとき、直す先の成果物 ID", "DOC-R02"),
-    "handler": ("その指摘を直す・答える開発側の人", "要件定義チーム"),
+    "handler": ("その指摘を直す・答える開発側の人", "開発側の担当"),
     "due": ("この指摘を直す・答える期限。重要度と対応方針が決まったら入れる", "2027/4/19"),
     "answered": ("発注元に答えた日", "2027/4/15"),
     "status": ("未着手 → 対応中 → 回答済 → 確認待ち → 完了。回答に納得できなければ再指摘（対応中に戻る）。直さないと合意したら対応しない", "確認待ち"),
@@ -2101,7 +2100,7 @@ def pr_md(p: dict) -> str:
 
 
 def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: bool = True, keep: bool = False) -> dict:
-    """取込: 台帳を「取り込んだ台帳」に置く（同じ成果物の前の台帳と入れ替え）・社内の記録と集計を作り直す・WBS の狙った行を書く・
+    """取込: 台帳を文書のフォルダの _レビュー/ に置く（同じ成果物の前の台帳と入れ替え）・社内の記録と集計を作り直す・WBS の狙った行を書く・
     置いた台帳を done/{日時}/review/ に移す・作り直す。雛形は変えない。
     書く物は全部を一時のフォルダで作り終えてから置き換える（途中で落ちたら、台帳も原本も前のまま）。"""
     import datetime as dt
@@ -2111,19 +2110,20 @@ def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: boo
     import review_metrics as RM
     import review_summary as SM
     ctx: Context = p["_ctx"]
-    rdir = root / DP.OUT / DP.REVIEW_DIR
-    recv = rdir / RECEIVED_DIR
-    recv.mkdir(parents=True, exist_ok=True)
+    rdir = root / DP.OUT / DP.REVIEW_SUMMARY_DIR
+    rdir.mkdir(parents=True, exist_ok=True)
     wrote, added, summary = 0, 0, None
     with tempfile.TemporaryDirectory(dir=rdir, prefix=".staging-") as tmp:
         tmp = pathlib.Path(tmp)
-        stage = tmp / RECEIVED_DIR
+        stage = tmp / "received"   # 取り込んだ台帳を 1 か所に写して、入れ替えた後の形を先に作る
         stage.mkdir()
-        for f in recv.iterdir():
-            if f.is_file():
+        where: dict[str, pathlib.Path] = {}   # 台帳の名前 → 今の置き場
+        for internal in (False, True):
+            for f in DP.review_ledgers(root / DP.OUT, internal):
                 shutil.copy2(f, stage / f.name)
+                where[f.name] = f
         gone: list[str] = []
-        new: list[str] = []
+        new: dict[str, pathlib.Path] = {}   # 台帳の名前 → 置く先
         for i in p["_infos"]:
             old = existing(stage, i["did"], i["internal"])
             if old is not None:
@@ -2131,7 +2131,7 @@ def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: boo
                 gone.append(old.name)
             name = DP.review_inner_name(i["doc"]) if i["internal"] else file_name(i["doc"])
             shutil.copy2(i["path"], stage / name)
-            new.append(name)
+            new[name] = root / DP.OUT / DP.review_dir(i["doc"]) / name
         analysis, added = RM.analysis_text(root, p["_infos"], p.get("_sizes") or {}) if p["_infos"] else (None, 0)
         writes: list[tuple[pathlib.Path, pathlib.Path]] = []   # (一時の置き場, 置き換える先)
         if analysis is not None:
@@ -2152,11 +2152,12 @@ def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: boo
             (tmp / "README.md").write_text(README, encoding="utf-8")
             writes.append((tmp / "README.md", rdir / "README.md"))
         # ここから置き換え（作るのは全部終わっている）
-        for name in new:
-            (stage / name).replace(recv / name)
+        for name, dst in new.items():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            (stage / name).replace(dst)
         for name in gone:
-            if name not in new:
-                (recv / name).unlink()
+            if name in where and where[name] != new.get(name):
+                where[name].unlink()
         for src, dst in writes:
             dst.parent.mkdir(parents=True, exist_ok=True)
             src.replace(dst)

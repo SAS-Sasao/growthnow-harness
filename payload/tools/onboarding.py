@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import html
-import json
 import pathlib
 import re
 import sys
@@ -73,6 +72,26 @@ def _s(v) -> str:
     if isinstance(v, dict):
         return _s(v.get("text") or v.get("name") or v.get("label") or v.get("item") or "")
     return str(v).strip()
+
+
+def _list_of(v) -> list:
+    """並びの欄。1 つだけの書き方（basis: RFP-002）は 1 件の並びとして読む（1 字ずつに割らない。spec_check.as_list と同じ）。"""
+    if v is None:
+        return []
+    return v if isinstance(v, list) else [v]
+
+
+def _texts(v):
+    """原本の中の文字（キーと値）を全部。日付のキーなど JSON にできない形でも落ちない（独立レビュー rev83 の指摘 4）。"""
+    if isinstance(v, dict):
+        for k, x in v.items():
+            yield str(k)
+            yield from _texts(x)
+    elif isinstance(v, (list, tuple)):
+        for x in v:
+            yield from _texts(x)
+    elif v is not None:
+        yield str(v)
 
 
 def _rows(v) -> list[dict]:
@@ -219,7 +238,7 @@ def _terms(srcs: dict) -> list[dict]:
     gl_rel, gl = find(srcs, "glossary.yaml")
     items = [t for t in _rows((gl or {}).get("items") if isinstance(gl, dict) else None)
              if _s(t.get("status")) == "確定" and _s(t.get("term"))]
-    corpus = "\n".join(json.dumps(d, ensure_ascii=False, default=str) for r, d in sorted(srcs.items()) if r != gl_rel)
+    corpus = "\n".join("\n".join(_texts(d)) for r, d in sorted(srcs.items()) if r != gl_rel)
     for t in items:
         t["_count"] = corpus.count(_s(t["term"]))
     return sorted(items, key=lambda t: (-t["_count"], _s(t.get("id"))))[:GLOSSARY_TOP]
@@ -230,7 +249,7 @@ def _design_issues(srcs: dict) -> tuple[str | None, list[str]]:
     for rel in reversed(runs):
         d = srcs[rel]
         if isinstance(d, dict) and "design_issues" in d:
-            return _s(d.get("run_id")) or pathlib.PurePosixPath(rel).stem, [_s(x) for x in d.get("design_issues") or [] if _s(x)]
+            return _s(d.get("run_id")) or pathlib.PurePosixPath(rel).stem, [_s(x) for x in _list_of(d.get("design_issues")) if _s(x)]
     return (None, []) if not runs else ("", [])
 
 
@@ -260,11 +279,11 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
     m["has_plan"] = bool(plan)
     # 3 範囲
     m["has_scope"] = bool(scope)
-    m["in_scope"] = [_s(x.get("label") or x.get("item")) if isinstance(x, dict) else _s(x) for x in scope.get("in_scope") or []]
+    m["in_scope"] = [_s(x.get("label") or x.get("item")) if isinstance(x, dict) else _s(x) for x in _list_of(scope.get("in_scope"))]
     m["out_scope"] = [{"item": _s(x.get("item")), "reason": _s(x.get("reason"))} if isinstance(x, dict) else {"item": _s(x), "reason": ""}
-                      for x in scope.get("out_of_scope") or []]
-    m["assumptions"] = [_s(x) for x in scope.get("assumptions") or [] if _s(x)]
-    m["constraints"] = [_s(x) for x in scope.get("constraints") or [] if _s(x)]
+                      for x in _list_of(scope.get("out_of_scope"))]
+    m["assumptions"] = [_s(x) for x in _list_of(scope.get("assumptions")) if _s(x)]
+    m["constraints"] = [_s(x) for x in _list_of(scope.get("constraints")) if _s(x)]
     # 4 業務の全体
     items = _rows(br.get("items"))
     m["has_business"] = bool(br)
@@ -320,7 +339,7 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
                                 if re.fullmatch(r"\d{4}-\d{2}-\d{2}", x["date"]) and x["date"] >= today), None)
     # 10 決まったこと
     decs = _rows(_doc(srcs, "decisions.yaml").get("items"))
-    replaced = {_s(s) for d in decs for s in (d.get("supersedes") or [])}
+    replaced = {_s(s) for d in decs for s in _list_of(d.get("supersedes"))}
     live = [d for d in decs if _s(d.get("id")) not in replaced]
     m["has_decisions"] = bool(_doc(srcs, "decisions.yaml"))
     m["decision_areas"] = {}
@@ -329,15 +348,15 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
         m["decision_areas"][a] = m["decision_areas"].get(a, 0) + 1
     m["n_decisions"] = len(live)
     m["decisions"] = [{"id": _s(d.get("id")), "decision": _s(d.get("decision")), "on": _s(d.get("decided_on")),
-                       "by": who(d.get("decided_by")), "basis": [_s(x) for x in d.get("basis") or []],
-                       "affects": [_s(x) for x in d.get("affects") or []], "supersedes": [_s(x) for x in d.get("supersedes") or []],
+                       "by": who(d.get("decided_by")), "basis": [_s(x) for x in _list_of(d.get("basis"))],
+                       "affects": [_s(x) for x in _list_of(d.get("affects"))], "supersedes": [_s(x) for x in _list_of(d.get("supersedes"))],
                        "lacks": [w for w, k in (("決めた日", "decided_on"), ("決めた人", "decided_by"), ("根拠", "basis")) if not d.get(k)]}
                       for d in sorted(live, key=lambda d: (_s(d.get("decided_on")), _s(d.get("id"))), reverse=True)[:DECISIONS_TOP]]
     # 11 まだ決まっていないこと
     inq = _rows(_doc(srcs, "inquiries.yaml").get("items"))
     m["inquiries"] = sorted(
         [{"id": _s(i.get("id")), "question": _s(i.get("question")), "side": "内部" if _s(i.get("answer_by")) == "内部" else "顧客",
-          "due": _s(i.get("due")), "blocks": [_s(x) for x in i.get("blocks") or []], "status": _s(i.get("status"))}
+          "due": _s(i.get("due")), "blocks": [_s(x) for x in _list_of(i.get("blocks"))], "status": _s(i.get("status"))}
          for i in inq if naming.sumi(i.get("status")) not in DONE_INQ],
         key=lambda i: (not re.fullmatch(r"\d{4}-\d{2}-\d{2}", i["due"]), i["due"], i["id"]))
     risks = _rows(_doc(srcs, "risks.yaml").get("items"))

@@ -3010,21 +3010,26 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                 doc_of_rel.setdefault(r, []).append(did)
         ob_srcs = {**srcs, **OB_.extra_sources(root)}
         rels_of[d["id"]] = sorted(r for r in ob_srcs if not r.startswith(OB_.RUNS))
-        here = posixpath.dirname(name) or "."
-        LINKS.start(name)
-        m_ = OB_.model(ob_srcs, catalog, project, today, made=made, doc_of_rel=doc_of_rel)
-        fig_ = OB_.default_figure(ob_srcs, today)
-        body_, toc_ = OB_.body_html(m_, figure=lambda kind, **kw: link_doc_numbers(fig_(kind, **kw)), map_figure=map_figure_html(name),
-                                    href=lambda did: posixpath.relpath(DOC_HTML[did], here) if did in DOC_HTML else None)
-        about_ = about_html(d)
-        up_ = "../" * (len(pathlib.PurePosixPath(name).parts) - 1)
-        nav_ = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p>'
-                f'{toc_html(([(1, "", "この文書について", "about")] if about_ else []) + toc_)}'
-                f'<p class="back"><a href="{up_}_trace.html">原本との対応（社内向け）へ</a></p></nav>')
-        pages[name] = page(f'{d["id"]} {d["name"]}', f'<h1>{esc(d["name"])}</h1><p class="lead">{esc(project.get("name", ""))}</p>'
-                           + about_ + body_, nav_, name)
-        made[d["id"]] = [name]
-        written.append((d, [name]))
+        try:   # 案件概要が作れなくても他の文書は作り、作れない理由をエラーに残す（独立レビュー rev83 の指摘 4）
+            here = posixpath.dirname(name) or "."
+            LINKS.start(name)
+            m_ = OB_.model(ob_srcs, catalog, project, today, made=made, doc_of_rel=doc_of_rel)
+            fig_ = OB_.default_figure(ob_srcs, today)
+            body_, toc_ = OB_.body_html(m_, figure=lambda kind, **kw: link_doc_numbers(fig_(kind, **kw)), map_figure=map_figure_html(name),
+                                        href=lambda did: posixpath.relpath(DOC_HTML[did], here) if did in DOC_HTML else None)
+            about_ = about_html(d)
+            up_ = "../" * (len(pathlib.PurePosixPath(name).parts) - 1)
+            nav_ = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p>'
+                    f'{toc_html(([(1, "", "この文書について", "about")] if about_ else []) + toc_)}'
+                    f'<p class="back"><a href="{up_}_trace.html">原本との対応（社内向け）へ</a></p></nav>')
+            pages[name] = page(f'{d["id"]} {d["name"]}', f'<h1>{esc(d["name"])}</h1><p class="lead">{esc(project.get("name", ""))}</p>'
+                               + about_ + body_, nav_, name)
+        except Exception as ex:   # noqa: BLE001  原本の書き方の揺れで落ちた。--check と CI は errors で止まる
+            errors.append(f"{d['id']}: 案件概要を作れなかった（{type(ex).__name__}: {ex}）")
+            pages.pop(name, None)
+        else:
+            made[d["id"]] = [name]
+            written.append((d, [name]))
     # 章の原本に加え、文書ごとの元（each の 1 件 1 ファイルの文書だけが使う原本。例 移行ツール詳細設計書の migration-tools.yaml）も入っている数に
     live = {d["id"] for d in catalog.get("documents") or [] if d.get("status") != "廃止"}
     orphans = sorted(set(srcs) - {r for rs in parts.values() for r in rs} - {r for did, rs in rels_of.items() if did in live for r in rs})

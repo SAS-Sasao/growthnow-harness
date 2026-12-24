@@ -31,11 +31,10 @@
 
 1. 最新の origin/main から作業のブランチを切る（`feat/` `fix/` `docs/` + 日付 + 内容。上の「作業を始める前に」）
 2. 直す。`payload/` の Skill・担当・道具・様式を直したら、関係するテストも直す・足す
-3. 手元でテストを回し、**出力の最後の「N passed」の行を自分で読む**
-   - `cd payload && uv run pytest -q tests`（17 分前後。xdist は無い）
-   - ルート: `uv run pytest -q tests`
+3. 手元でテストを回し、**出力の最後の「N passed」の行を自分で読む**。回すテストの選び方・重い処理の並び・push の前の検査は Skill [harness-dev](.claude/skills/harness-dev/SKILL.md) に従う（この手順 3 と食い違うときは Skill を正とする。変更の記録と版は下の 4 に従う）
+   - 回すテストを選ぶ: `bash .claude/skills/harness-dev/scripts/changed-tests.sh`（何も出なければ手元で回すテストは無い）
+   - 全件（`cd payload && uv run pytest -q tests` は 17 分前後、根の `uv run pytest -q tests` は 4〜5 分）は CI が回す。PR の CI は md と docs/ だけの変更なら payload のテストを飛ばす（根の tests は回す）。全件は毎晩の nightly も回す（目標は普段の PR が 10 分以内。[設計の 13 章](docs/harness-design.md)）
    - `uv run python bin/build_docs.py --check`（docs/*.md と HTML の食い違い）
-   - PR の CI は md と docs/ だけの変更なら payload のテストを飛ばす（根の tests は回す）。全件は毎晩の nightly が回す（目標は普段の PR が 10 分以内。[設計の 13 章](docs/harness-design.md)）
 4. 変更の記録は `docs/changes/<ブランチの日付と内容>.md` に断片で置く（書き方は [docs/changes/README.md](docs/changes/README.md)）。**PR は `harness.yaml` の `version` と `docs/changelog.md` を触らない**（触ると CI の `release.py check` が落ちる）。ハーネスの中身を変えない変更（`docs/backlog.md`・`docs/notes/` だけ）は断片も要らない
 5. PR を出す。本文に「確かめていないこと」を書く。末尾に `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
 6. **CI の結果を読んでからマージする。** `payload/tools/gh_rest.py pr-checks` で状態を取り、すべて SUCCESS のときだけ `pr-merge`（GitHub の REST だけで動く道具。クラウドのセッションでは GraphQL が使えない）。確かめとマージを 1 つのコマンドに並べない（0.4.1 で CI の失敗のままマージした）
@@ -76,6 +75,12 @@
 - @payload/.claude/skills/lead/references/principles.md
 - @payload/.claude/skills/lead/references/conduct.md
 - @.claude/rules/root-lead.md
+
+## 方法の台帳に方法・実務の記事を足すとき
+
+- `payload/.claude/HARNESS.md` の「方法・実務の記事を調べるとき」の順に従う。最初に知見の索引を引く: `uv --project payload run python payload/tools/knowledge.py search 語`
+- 源は環境変数 `HARNESS_KNOWLEDGE_SOURCES`（索引のファイル・URL・リポジトリの写しのフォルダ）で渡す。源は読むだけで、写しに書き込み・commit・push をしない。公開のリポジトリなので、特定の蓄えの URL をこのリポジトリの既定値に書かない（案件の `project.yaml` の `knowledge.sources` に書くのは案件の判断）
+- 源が無ければ終わりの値 2 で止まる。報告に「知見の索引: 源なし」と書く
 
 ## AI のチームを回すとき
 

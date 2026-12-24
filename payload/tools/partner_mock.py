@@ -72,13 +72,14 @@ def kind_of(itf: dict) -> str:
     return "caller" if "受" in _s(itf.get("direction")) else "wiremock"
 
 
-def encoding_of(itf: dict) -> str:
+def encoding_of(itf: dict) -> tuple[str, bool]:
+    """(Python の文字コードの名前, 原本で決まっているか)。決まっていなければ仮に UTF-8 で作る。"""
     text = " ".join(_s(itf.get(k)) for k in ("method", "format", "note"))
     if re.search(r"Shift[_ -]?JIS|SJIS|CP932|MS932", text, re.I):
-        return "shift_jis"
+        return "shift_jis", True
     if re.search(r"EUC", text, re.I):
-        return "euc_jp"
-    return "utf-8"
+        return "euc_jp", True
+    return "utf-8", bool(re.search(r"UTF-?8", text, re.I))
 
 
 def _fields(itf: dict) -> list[dict]:
@@ -97,7 +98,8 @@ def _value(f: dict, n: int) -> str:
 
 
 def _limit(itf: dict) -> int:
-    m = re.search(r"([\d,]+)\s*(件|行)", " ".join(_s(itf.get(k)) for k in ("format", "frequency", "note")))
+    """上限を超える件数の見本の行の数。原本に上限・最大が書かれていればその 1 つ上（平均や見込みの件数は上限と読まない）。"""
+    m = re.search(r"(?:上限|最大|まで)\D{0,6}?([\d,]+)\s*(件|行)", " ".join(_s(itf.get(k)) for k in ("format", "frequency", "note")))
     return int(m.group(1).replace(",", "")) + 1 if m else OVER_LIMIT
 
 
@@ -106,13 +108,14 @@ def plan(items: list[dict]) -> list[dict]:
     out = []
     for i, itf in enumerate([x for x in items if isinstance(x, dict) and _s(x.get("id")) and _s(x.get("status")) != "削除"]):
         iid, mock, port = _s(itf["id"]), kind_of(itf), PORT_BASE + i
+        enc, decided = encoding_of(itf)
         recv = "受" in _s(itf.get("direction"))
         cases = []
         for a in LC.needs_of(itf):
             if mock == "sftp" and recv:
                 how = {"正常": "置き場に normal.csv を置き、こちらが取って取り込む",
                        "形式": "項目の数が違う wrong-format.csv を置く",
-                       "文字コード": f"決めた文字コード（{encoding_of(itf)}）で読めない broken-encoding.csv を置く",
+                       "文字コード": f"決めた文字コード（{enc}）で読めない broken-encoding.csv を置く",
                        "件数": "見出しだけの empty.csv と、上限を超える many.csv を置く",
                        "二重": "同じ名前・同じ中身の duplicate-1.csv と duplicate-2.csv を続けて置く",
                        "相手の異常": f"Toxiproxy の {iid} に reset_peer を足して、取る途中で切る",
@@ -120,7 +123,7 @@ def plan(items: list[dict]) -> list[dict]:
             elif mock == "sftp":
                 how = {"正常": f"置き場の {iid} にこちらが置き、置かれたファイルを取り出して確かめる",
                        "形式": "置かれたファイルの項目の数と並びを、相手の連携の仕様書の写しと比べる",
-                       "文字コード": f"置かれたファイルが決めた文字コード（{encoding_of(itf)}）で読め、外字を置き換えたかを確かめる",
+                       "文字コード": f"置かれたファイルが決めた文字コード（{enc}）で読め、外字を置き換えたかを確かめる",
                        "件数": "0 件の回と最大の件数の回に、置かれたファイルの行の数を確かめる",
                        "相手の異常": f"置き場の {iid} を読み取りだけにする（置けない）か、Toxiproxy の {iid} に reset_peer を足す",
                        "再送": f"Toxiproxy の {iid} に timeout を足し、決めた回数の後に外して、送り直しが 1 回だけ届くかを確かめる"}.get(a)
@@ -141,7 +144,7 @@ def plan(items: list[dict]) -> list[dict]:
                        "件数": "上限の件数の request-many.json を送る"}.get(a)
             cases.append({"aspect": a, "name": f"{iid} {a}", "how": how or "（起こし方を決めて README に足す）"})
         out.append({"id": iid, "name": _s(itf.get("name")), "mock": mock, "direction": _s(itf.get("direction")),
-                    "encoding": encoding_of(itf), "port": port, "cases": cases, "itf": itf})
+                    "encoding": enc, "encoding_decided": decided, "port": port, "cases": cases, "itf": itf})
     return out
 
 
@@ -224,7 +227,8 @@ def _readme(plans: list[dict]) -> str:
              "## 模擬では確かめられないこと（本物の相手で確かめる）", "", "| 確かめられないこと | どう確かめるか |", "|---|---|",
              *[f"| {a} | {b} |" for a, b in CANNOT], "", "## IF ごとの模擬", ""]
     for p in plans:
-        lines += [f"### {p['id']} {p['name']}（{p['mock']}・{p['direction']}・{p['encoding']}・Toxiproxy の口 {p['port']}）", "",
+        enc = p["encoding"] if p["encoding_decided"] else f"{p['encoding']}（仮。文字コードが原本で決まっていない。決まったら原本を直して作り直す）"
+        lines += [f"### {p['id']} {p['name']}（{p['mock']}・{p['direction']}・{enc}・Toxiproxy の口 {p['port']}）", "",
                   "| 観点 | 起こし方 |", "|---|---|", *[f"| {c['aspect']} | {c['how']} |" for c in p["cases"]], ""]
     return "\n".join(lines)
 
@@ -270,7 +274,7 @@ def main(argv=None) -> int:
     items = (repo.d("interfaces.yaml") or {}).get("items") or []
     if a.cmd == "plan":
         for p in plan(items):
-            print(f"{p['id']} {p['name']}: {p['mock']}（{p['direction']}・{p['encoding']}）")
+            print(f"{p['id']} {p['name']}: {p['mock']}（{p['direction']}・{p['encoding']}{'' if p['encoding_decided'] else '（仮）'}）")
             for c in p["cases"]:
                 print(f"  - {c['aspect']}: {c['how']}")
         return 0

@@ -797,3 +797,70 @@ def test_案件に配る_workflow_は画面の画像と証跡を公開のリポ�
                 if re.search(r"visual/|out/evidence|\.png", path) and "github.event.repository.private" not in str(st.get("if", "")):
                     bad.append(f"{wf.name} {jid} {st.get('name') or path}")
     assert bad == [], bad
+
+
+# ---------------------------------------------------------------- 本物の Excel で開ける文字の塊（直しの見直し R1）
+def blank_runs(xlsx: pathlib.Path) -> list[str]:
+    """xlsx の中の文字の塊（共有の文字列と、セルの中の文字列の <r>）のうち、空白だけのもの。
+    本物の Excel 16.0 は、空白だけの塊のあるファイルを開けない（HR=800A03EC。2026-12-25 に実測）。Office 無しで読める形で見る。"""
+    import re
+    import zipfile
+    bad = []
+    with zipfile.ZipFile(xlsx) as z:
+        for n in z.namelist():
+            if n == "xl/sharedStrings.xml" or n.startswith("xl/worksheets/sheet"):
+                x = z.read(n).decode("utf-8")
+                for run in re.findall(r"<(?:\w+:)?r>(.*?)</(?:\w+:)?r>", x, re.S):
+                    m = re.search(r"<(?:\w+:)?t(?:\s[^>]*)?>(.*?)</(?:\w+:)?t>|<(?:\w+:)?t(?:\s[^>]*)?/>", run, re.S)
+                    if m and not (m.group(1) or "").strip():
+                        bad.append(f"{xlsx.name} {n}: {m.group(1)!r}")
+    return bad
+
+
+@pytest.mark.parametrize("text", ["IT-01_P\n01_S02", "x_1 y_2", "order_no\u3000status_cd", "a_b\n"])
+def test_等幅の語の間の空白だけを文字の塊にしない(text):
+    rt = EB._rich(text, "BIZ UDPゴシック", 10)
+    blocks = [b for b in rt if not isinstance(b, str)] if not isinstance(rt, str) else []
+    assert blocks and all(b.text.strip() for b in blocks), [b.text for b in blocks]
+    assert "".join(b.text for b in blocks) == text   # 字を落とさない
+
+
+def _db_run_wrapping(root: pathlib.Path) -> pathlib.Path:
+    """DB の前後とログのある回。識別子が空白 1 字で並ぶログの行と、見出しの長さを 1 字ずつ変えた表 40 個
+    （どこかで折り返しがファイル名の識別子の中に当たる）を持つ。前の作り方では空白だけの文字の塊ができる。"""
+    d = _db_run(root)
+    (d / "IT-01_P01_S02.log").write_text('2028-02-15T10:02:00+09:00 order_no status_cd J0000001 {"request_id": "IT-01_P01_S02"}\n', encoding="utf-8")
+    data = json.loads((d / "IT-01_P01_S02.db.json").read_text(encoding="utf-8"))
+    one = data["tables"][0]
+    data["tables"] = [dict(one, where=f"order_no like '{'J' * k}%'") for k in range(1, 41)]
+    (d / "IT-01_P01_S02.db.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return d
+
+
+def test_DB_の前後とログのある成績書に空白だけの文字の塊が無い(tmp_path):
+    root = data_project(tmp_path)
+    _db_run_wrapping(root)
+    made = EB.build_it(root, tmp_path / "book", today="2028-02-16")
+    bad = [b for p in made for b in blank_runs(p)]
+    assert bad == [], bad
+
+
+def test_出来た雛形の_Excel_に空白だけの文字の塊が無い():
+    """同じ作り方（文字の塊を並べる書き方）は flow_sheet にもある。雛形の全部の xlsx を見る。"""
+    blanks = ROOT.parent / "docs/templates/blank"
+    if not blanks.is_dir():
+        pytest.skip("汎用版の雛形が無い（案件の側）")
+    bad = [b for p in sorted(blanks.rglob("*.xlsx")) for b in blank_runs(p)]
+    assert bad == [], bad[:10]
+
+
+@pytest.mark.needs_office
+@pytest.mark.skipif(not __import__("office_export").available("Excel")[0], reason="Windows の Excel が無い（本物の Office が要るものは手元だけ。CI では飛ぶ）")
+def test_本物の_Excel_で_DB_の前後とログのある成績書も開けて_本文は_9pt_以上(tmp_path):
+    root = data_project(tmp_path / "p")
+    _db_run_wrapping(root)
+    out = tmp_path / "book"
+    EB.build_it(root, out, today="2028-02-16")
+    small, over = office_print_issues(next(out.glob("DOC-T06_*_IT-01_*.xlsx")), tmp_path / "pdf")
+    assert small >= 9.0, small
+    assert over == [], over

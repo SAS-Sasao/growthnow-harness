@@ -36,6 +36,8 @@ import sys
 import unicodedata
 
 import yaml
+
+import customer_words
 from lxml import etree
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -1150,7 +1152,7 @@ def human(t: str) -> str:
     """人が読む面に出す文: 人の ID は呼び名、原本の YAML の名前は記録の名前（配置の前に通して、長さの変わる分も高さに入れる）。
     文の中の ID は people.Names.prose で日本語に（名前のある ID は名前に、問合せ・RFP・未決などの参照の ID は消す）。
     ID だけの値（ID の列・根拠の列）はそのまま（人は呼び名）。"""
-    t = str(t)
+    t = customer_words.public_versions(str(t))
     if ID_ONLY.match(t):
         return PEOPLE.humanize(t) if SH_RE.search(t) else t
     if hasattr(PEOPLE, "prose"):
@@ -4372,7 +4374,7 @@ def schedule_model(plan, today=None):
         for p in ms["phases"]:
             s_, e_ = _ym(p.get("start")), _ym(p.get("end"))
             phases.append({"id": str(p.get("id", "")), "name": str(p.get("name", "")), "label": str(p.get("label") or ""), "s": s_, "e": e_, "s_tbd": s_ is None, "e_tbd": e_ is None,
-                           "gate": str(p.get("gate") or ""), "status": str(p.get("status") or ""), "inquiry": p.get("inquiry")})
+                           "gate": customer_words.gate_label(p.get("gate")), "status": str(p.get("status") or ""), "inquiry": p.get("inquiry")})
         from_wbs = False
     else:
         rows = plan.get("schedule") or []
@@ -4387,12 +4389,12 @@ def schedule_model(plan, today=None):
             for r in kids:
                 g = GATE_RE.search(str(r.get("task", "")))
                 if g:
-                    gate = f"{g[2]} {g[1].strip()}"
+                    gate = customer_words.gate_label(g[2], g[1])
             phases.append({"id": f"WBS {k}", "name": re.sub(r"（.*", "", str(top.get("task", ""))).strip() or str(top.get("task", "")), "s": s_, "e": e_, "s_tbd": _ym(top.get("start")) is None,
                            "e_tbd": _ym(top.get("end")) is None, "gate": gate, "status": str(top.get("status") or ""), "inquiry": None})
         from_wbs = True
     # 里程標: milestones（name・date）と dates（what・date）。HTML の大日程と同じ
-    mils = [{"name": str(m.get("name") or m.get("what") or ""), "m": _ym(m.get("date")), "gate": str(m.get("gate") or ""), "date": str(m.get("date") or "")}
+    mils = [{"name": str(m.get("name") or m.get("what") or ""), "m": _ym(m.get("date")), "gate": customer_words.gate_label(m.get("gate")), "date": str(m.get("date") or "")}
             for m in list(plan.get("milestones") or []) + list(plan.get("dates") or []) if isinstance(m, dict)]
     known = [v for p in phases for v in (p["s"], p["e"]) if v is not None] + [m["m"] for m in mils if m["m"] is not None]
     t = today or datetime.date.today()
@@ -5380,12 +5382,12 @@ def r_gates(deck, root, sec):
             name = g[1].strip() if g else re.sub(r"（.*", "", str(r.get("task", "")))
             when = fmt_cell(r.get("end")) if r.get("end") else "—"
             raw = [*(r.get("inquiry") or []), *(r.get("question") or [])]
-            rows.append(["フェーズゲート", when, f"WBS {r['wbs']} {name}", f"{r['gate']}・{_gate_meeting(pl, r['wbs'])}",
+            rows.append(["フェーズゲート", when, f"WBS {r['wbs']} {name}", f"{customer_words.public_versions(r['gate'])}・{_gate_meeting(pl, r['wbs'])}",
                          ref_text(deck, raw) or fmt_cell(raw)])
     n_ms = sum(1 for r in rows if r[0] == "里程標")
     known = sum(1 for r in rows if _ym(r[1]) is not None)
     title = _msg(sec, f"里程標 {n_ms}・フェーズゲート {len(rows) - n_ms}。月が決まっているのは {known}、残り {len(rows) - known} は TBD")
-    paged_table(deck, title, ["種類", "時期", "名前", "承認の版・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
+    paged_table(deck, title, ["種類", "時期", "名前", "承認済みの版・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
                 ["c", "l", "l", "l", "l"], covers_of=lambda ch: sec.get("covers", []), detail=sec.get("detail"), note=sec.get("note"),
                 source=sec.get("source_label"), emph_of=lambda ch: {(ri, 1) for ri, r in enumerate(ch) if "TBD" in r[1]})
 
@@ -5422,7 +5424,7 @@ def r_wbs(deck, root, sec):
             a = float(s_) if s_ is not None else (float(e_) if e_ is not None and e_ < ps else ps)
             b = float(e_ + 1) if e_ is not None else max(pe, a + 0.6)
             ph.append({"id": str(r["wbs"]), "name": human(r.get("task", "")), "s": s_, "e": e_, "s_tbd": s_ is None, "e_tbd": e_ is None,
-                       "gate": str(r.get("gate") or ""), "status": str(r.get("status") or ""), "inquiry": None})
+                       "gate": customer_words.gate_label(r.get("gate")), "status": str(r.get("status") or ""), "inquiry": None})
             sp.append((max(a, base["from"]), min(max(b, a + 0.6), base["to"] + 1)))
         groups.append((k, ph, sp))
     # 枚に分ける（グループごとにまとめ、1 枚に入らなければ割る）

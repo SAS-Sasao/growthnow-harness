@@ -28,6 +28,8 @@ import zipfile
 
 import yaml
 
+import customer_words
+
 import doc_layout as DL
 import doc_style as ST
 import estimate
@@ -152,7 +154,7 @@ def human(text) -> str:
     """人が読む面に出す文字: 人の ID を呼び名に、YAML のファイル名を文書の中の名前に（知らないファイルは消す）。"""
     if text is None:
         return ""
-    s = PEOPLE.humanize(str(text))
+    s = customer_words.public_versions(PEOPLE.humanize(str(text)))
     for a, b in YAML_PHRASES:
         s = s.replace(a, b)
     hit = ".yaml" in s or ".yml" in s or "templates/" in s

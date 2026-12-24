@@ -308,6 +308,31 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<p>版の呼び方と、社内の管理の数字（同じ PR）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>版の呼び方</td>
+<td><div class="cw xl">人が読む面では <code class="nw">req/v1</code>・<code class="nw">spec/v1</code> を出さない。大日程のフェーズゲートは「要件の承認（v1）」、名前の無い所は「要件定義 v1」。PJ 計画書の列は「承認済みの版・決める会議体」、成果物一覧の列は「承認済みの版」（凡例に「v1・v2 の形で示す。承認前の版は改版履歴に v2案」）。原本の gate の値は変えない</div></td>
+</tr>
+<tr>
+<td>社内の語の原本</td>
+<td><div class="cw xl">「承認のタグ」「版のタグ」「タグで版」「タグ（工程の版）」「req/」「spec/」の形を足した</div></td>
+</tr>
+<tr>
+<td>工数</td>
+<td><div class="cw xl">工数・指摘の密度・指摘効率は社内の管理とし、定義書に書かない（定義書の追加の語）。レビュー指摘表と変更管理台帳の定義に、客先と共有する範囲を書いた。決めは <code class="nw">docs/harness-design.md</code> の決めの表（レビュー指摘表と変更管理台帳の PR で足す）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p>N5 は案件が原本に書いた文にも当たる（正しい言及は、フェーズゲートで残す理由を書く）。版の名前（<code class="nw">req/v1</code> など）をフェーズの台帳の gate に書いている案件は、日程の表に出て N5 が当たることがある。</p>
 <p><strong>同期した案件への影響</strong>: 案件で <code class="nw">render.py --office-fit off</code> を回すと、<code>deliverables/00-common/DOC-X04_成果物定義書.pptx</code> が増える。作らないときは、テーラリングで <code class="nw">DOC-X04</code> を「作成しない」にする（理由を書く）。案件の定義の差分は任意（無ければ汎用版の既定で作る）。</p>
 <h2 id="s-版の一覧">版の一覧</h2>

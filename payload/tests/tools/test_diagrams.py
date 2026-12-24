@@ -474,7 +474,7 @@ def test_大日程は月の列に矢羽根で描き_未決とフェーズゲー�
     assert "13 か月" in svg.get("aria-label")
     hrefs = _links(svg)
     assert all(f"#id-PH-{i}" in hrefs for i in range(1, 7))
-    assert "未決" in t and "req/v1 要件の承認" in t and "spec/v1 設計の承認" in t and "今月" in t
+    assert "未決" in t and "要件の承認（v1）" in t and "設計の承認（v1）" in t and "今月" in t
     assert "キックオフ（2026-12）" in t and "稼働（2027-12）" in t
     assert "INQ-027" in re.sub(r"<[^>]+>", "", html)
     assert "日付が TBD の里程標（図に出していない）: 設計の承認" in html
@@ -497,7 +497,7 @@ def test_大日程は_master_schedule_が無ければ_WBS_の一番上の階層�
     assert "大日程は WBS の一番上の作業から作った" in html
     assert "期間は未決。矢羽根は並びの順に等幅で置いた" in html
     assert {"#id-WBS-1", "#id-WBS-2"} <= set(_links(svg))
-    assert "req/v1 要件の承認" in _texts(svg)
+    assert "要件の承認（v1）" in _texts(svg)
     assert "大日程" in dg.render_figure("master_schedule", {}, doc_id="T") and "fig-missing" in dg.render_figure(
         "master_schedule", {}, doc_id="T")
 

@@ -63,14 +63,15 @@ def test_道具が書く固定の文に道具の語が無い():
 @pytest.mark.parametrize("text", [
     "設計の前提を AI エージェントがそろえる", "設計チームの Claude", "AI が下書きし、人が直す",
     "LLM で分類する", "生成: GrowthNow ハーネス", "PR を main に取り込み CI を通す", "版は spec/v1 から", "承認の後は req/vN とそろえる",
-    "pm-planner が作る"])
+    "pm-planner が作る", "承認のタグ（req/vN）", "版のタグは打たない", "フェーズゲートのタグ", "タグで版を付ける", "タグ 要件定義 v1",
+    "req/ と spec/ の版を分ける"])
 def test_社内の語を見つける(text):
     assert CW.find(text), text
 
 
 @pytest.mark.parametrize("text", [
     "開発側の PM とチーム", "インフラの担当", "openapi.yaml に API を書く", "CI/CD の流れ", "テストハーネス",
-    "開発側の設計チーム・実装チーム", "ユーザーエージェントごとの表示", "リリースのタグを打ち検証へ出す", "PRIMARY KEY", "AIM という略号"])
+    "開発側の設計チーム・実装チーム", "ユーザーエージェントごとの表示", "IC タグを読み取る", "値札タグの印字", "HTML のタグ", "リリースのタグを打ち検証へ出す", "PRIMARY KEY", "AIM という略号"])
 def test_客先の言葉と設計の言葉は当てない(text):
     assert CW.find(text) == [], text
 
@@ -84,6 +85,28 @@ def test_定義書では担当のチームの呼び名も当てる(text):
 def test_担当の呼び名は_全部の担当の定義の名前を表が受け持つ():
     agents = sorted(p.stem for p in (ROOT / ".claude/agents").glob("*.md"))
     assert agents and [a for a in agents if not CW.find(f"{a} が作る")] == []
+
+
+def test_版の略号は工程の名前で出す():
+    """req/・spec/ は作る側の版の付け方なので、人が読む面では工程の名前にする（PJ 計画書の大日程のフェーズゲートなど）。"""
+    import render_slides
+    assert CW.public_versions("req/v1 要件の承認") == "要件定義 v1 要件の承認"
+    assert CW.public_versions("版はspec/vNとする") == "版は設計 vNとする"
+    assert CW.public_versions("/api/req/v1/orders") == "/api/req/v1/orders"
+    assert CW.gate_label("req/v1", "要件の承認") == CW.gate_label("req/v1 要件の承認") == "要件の承認（v1）"
+    assert CW.gate_label("spec/v1") == "設計 v1" and CW.gate_label("受入") == "受入" and CW.gate_label("受入", "受入の判定") == "受入 受入の判定"
+    assert render_forms.human("spec/v1") == "設計 v1" and render_slides.human("req/v2") == "要件定義 v2"
+
+
+def test_成果物一覧の版の列は承認済みの版と呼び_凡例に形を書く():
+    cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    legend = yaml.safe_dump(cat, allow_unicode=True, width=1000)
+    assert "承認済みの版は v1・v2 の形で示す" in legend and "承認した版" not in legend
+
+
+@pytest.mark.parametrize("text", ["対応工数を書く", "指摘の密度", "指摘効率"])
+def test_定義書では社内の管理の数字も当てる(text):
+    assert CW.find(text, definition=True) and CW.find(text) == [], text
 
 
 def test_定義書だけは道具や原本の名前も当てる(tmp_path):

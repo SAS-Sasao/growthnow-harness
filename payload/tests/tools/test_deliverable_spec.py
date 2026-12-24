@@ -338,3 +338,11 @@ def test_確定待ちは別の節に載せ_spec_check_は承認の関門でエ�
     assert got and got[0]["level"] == "warn"
     graded = check_levels.grade([dict(i) for i in got], "req", root)
     assert graded[0]["level"] == "error", graded
+
+
+@pytest.mark.parametrize("did", ["DOC-P15", "DOC-P18"])
+def test_指摘表と変更管理台帳は客先と共有する範囲を書き_工数を書かない(did):
+    mine = DS.definitions(ROOT)[did]
+    text = "".join(DS.items_text(r) + str(r.get("scope")) for r in mine["parts"].values())
+    assert "客先と共有するのは" in text and "工数" not in text + mine["grain"], did
+    assert mine["kind"] == DS.ADMIN and mine["meeting"] and mine["approval"]

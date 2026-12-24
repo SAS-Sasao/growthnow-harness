@@ -556,7 +556,7 @@ def tag_prefix(d: dict) -> str:
 
 
 def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str, str]:
-    """(ファイル名の版数, 成果物一覧の状態, 承認した版)。
+    """(ファイル名の版数, 成果物一覧の状態, 承認済みの版)。
 
     元の YAML が最新の承認のタグ（req/vN・spec/vN）のときから変わっていなければ「vN」・承認済。
     変えた後か、まだ承認していなければ、次の版の案「v(N+1)案」・作成中。
@@ -2249,7 +2249,7 @@ def decisions_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
 # ---------------------------------------------------------------- 成果物一覧（DOC-X01）
 STAGE_ORDER = "XPRDTBI"
 LIST_COLS = [("id", "ID", 14), ("name", "名前", 30), ("summary", "記載概要", 56), ("stage", "工程", 9), ("formats", "形式", 10), ("template", "様式", 34),
-             ("sources", "元の YAML", 40), ("status", "状態", 10), ("approved", "承認した版", 11), ("date", "最終の生成日", 12),
+             ("sources", "元の YAML", 40), ("status", "状態", 10), ("approved", "承認済みの版", 13), ("date", "最終の生成日", 12),
              ("refs", "外部の番号", 12), ("files", "ファイル", 44)]
 # テーラリングの列（tools/tailor.py。作成の要否・顧客提示・Pages に出すか・理由・決めた日）は状態の後ろに置く
 LIST_COLS[8:8] = [("create", "作成の要否", 12), ("show", "顧客提示", 10), ("pages", "Pages", 8), ("reason", "理由", 30), ("decided_on", "決めた日", 12)]

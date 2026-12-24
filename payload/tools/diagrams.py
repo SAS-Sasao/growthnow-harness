@@ -43,6 +43,8 @@ from typing import Any, Callable
 
 import yaml
 
+import customer_words
+
 import org_layout as _org
 import people as _people
 
@@ -3502,7 +3504,7 @@ def fig_phases(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -
             dy += f.text(x + w / 2, dy, when, size=9.5, fill=WARN if is_tbd(s, e) else M, width=w, anchor="middle") + 8
             gates = [g for g in rows if str(g["wbs"]).startswith(str(ph["wbs"]) + ".") and g.get("gate")]
             for g in gates:
-                gt = f"フェーズゲート {g.get('gate')}（{g['wbs']}）"
+                gt = f"フェーズゲート {customer_words.public_versions(g.get('gate'))}（{g['wbs']}）"
                 f.add(f'<path d="M{x + 10},{dy + 7} L{x + 17},{dy} L{x + 24},{dy + 7} L{x + 17},{dy + 14} Z" fill="{AC}"/>')
                 dy += max(f.text(x + 30, dy - 1, gt, size=9.5, weight=700, fill=AC, width=w - 34, link=False), 14) + 6
             for d in dels:
@@ -3653,7 +3655,7 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
     for i, (p, (s, e)) in enumerate(zip(phases, pos)):
         tbd = p["s_tbd"] or p["e_tbd"]
         x1, x2 = X(s), X(e)
-        gl = (f"{p['gate']} {p['gate_name']}" if p["gate_name"] and p["gate_name"] != p["gate"] else p["gate"]) if p["gate"] else ""
+        gl = customer_words.gate_label(p["gate"], p["gate_name"]) if p["gate"] else ""
         gw = text_w(gl, 9.5) + 12 if gl else 0
         below = bool(gl) and x2 + 6 + gw > W - 2
         lab_h = text_h(p["name"], LW - 12, 10.5) + 12   # 行の見出しは名前だけ（フェーズの ID は読み手に要らない。ID を出すと名前に言い換えられて二重になる）
@@ -3887,7 +3889,7 @@ def fig_gantt(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, ma
             if r.get("gate"):
                 gx = LW + e * sc
                 f.add(f'<path d="M{gx},{c - 8:.1f} L{gx + 8},{c:.1f} L{gx},{c + 8:.1f} L{gx - 8},{c:.1f} Z" fill="{AC}" stroke="{BG}"/>')
-                f.add(f'<text x="{gx + 11:.1f}" y="{c + 4:.1f}" font-size="9.5" font-weight="700" fill="{AC}">{esc(r["gate"])}</text>')
+                f.add(f'<text x="{gx + 11:.1f}" y="{c + 4:.1f}" font-size="9.5" font-weight="700" fill="{AC}">{esc(customer_words.public_versions(r["gate"]))}</text>')
             y += hgt
         H = bottom + 14
         H += f.legend(0, H, [("fill:" + AC, "作業（長さは工数）"), ("diamond", "里程標・フェーズゲート"), ("hatch", "工数 TBD")])

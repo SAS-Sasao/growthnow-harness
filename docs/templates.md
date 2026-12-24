@@ -6,7 +6,7 @@
 
 | 文書 ID | 名前 | 工程 | 見本（形式） | 使う場面 |
 |---|---|---|---|---|
-| DOC-X01 | 成果物一覧 | 共通 | [Excel](./templates/blank/DOC-X01_%E6%88%90%E6%9E%9C%E7%89%A9%E4%B8%80%E8%A6%A7.xlsx) | 案件の成果物の一覧。ID・形式・状態・承認した版と、成果物 ID の付け方（凡例） |
+| DOC-X01 | 成果物一覧 | 共通 | [Excel](./templates/blank/DOC-X01_%E6%88%90%E6%9E%9C%E7%89%A9%E4%B8%80%E8%A6%A7.xlsx) | 案件の成果物の一覧。ID・形式・状態・承認済みの版と、成果物 ID の付け方（凡例） |
 | DOC-R01 | 業務要件定義書 | 要件定義 | [HTML](./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html)・[PowerPoint](./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx)・[Excel](./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx) | 業務をどう変えるか。目的と範囲、関係者と会議体、業務フローと業務要件、要望との対応、用語、未決と問合せ、決定の記録 |
 | DOC-R12 | ステークホルダー一覧 | 要件定義 | [Excel](./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7.xlsx) | 関係者の一覧。呼び名・側・役割・部署・場所・人数・決めること・関心事・影響度・出る会議体・会議体の外の連絡・未決 |
 | DOC-R13 | 会議体一覧 | 要件定義 | [Excel](./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7.xlsx) | 会議体の一覧。目的・頻度・時期・出る人・ここで決めること |

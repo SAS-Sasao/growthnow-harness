@@ -51,7 +51,7 @@ def case(tmp_path, n):
     if n == "A":
         return cat
     _add(cat, "DOC-T08", "外部結合テスト仕様書", "基本設計", "DOC-D15")
-    _add(cat, "DOC-T09", "総合テスト観点表", "要件定義", "DOC-T01")
+    _add(cat, "DOC-T09", "受入テスト仕様書", "要件定義", "DOC-T01")
     _add(cat, "DOC-P20", "PJ運営ガイドライン", "プロジェクト計画")
     _add(cat, "DOC-X05", "案件概要", "横断")
     if n == "B":
@@ -233,7 +233,7 @@ def test_名前の折り返しは_語の途中と_1_字残りを避け_字を落
 
 def test_分野ごとの図は_その分野の線を全部と_つながる相手を出す(grid, tmp_path):
     m = doc_map.model(case(tmp_path, "C"), [RFP])
-    p = grid.plan(m, 888, 329, 9.0)
+    p = grid.plan(m, 888, 329, 9.0, part_h=344)
     assert p["bundle"] and set(p["details"]) <= set(m["areas"])
     drawn = {(e["from"], e["to"]) for d in p["details"].values() for x in d["lay"]["edges"] for e in x["of"]}
     assert drawn == {(e["from"], e["to"]) for e in m["edges"]}   # 全体図で束ねた線は、どれかの分野の図に 1 本ずつある

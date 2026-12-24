@@ -3931,7 +3931,9 @@ def fig_gantt(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, ma
                 unknown.add(w)
         unit = "日（暦日）"
     else:
-        unit = "人日（工数の累計の目安）"
+        import estimate as _est
+        dpm = _est.days_per_month(data.get("estimate") or {})
+        unit = f"人日（下段は換算人月 = 人日÷{dpm:g}。工数の累計の目安）"
         children: dict[str, list[str]] = {}
         for r in rows:
             w = str(r["wbs"])
@@ -4013,6 +4015,8 @@ def fig_gantt(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, ma
             x = LW + v * sc
             f.add(f'<line x1="{x:.1f}" y1="{y0 - 6}" x2="{x:.1f}" y2="{bottom:.1f}" stroke="{BD}" stroke-dasharray="2 4"/>')
             f.add(f'<text x="{x:.1f}" y="{y0 - 10}" font-size="9" text-anchor="middle" fill="{M}">{v:g}</text>')
+            if not date_mode:
+                f.add(f'<text x="{x:.1f}" y="{y0 - 1}" font-size="8" text-anchor="middle" fill="{M}">{v / dpm:.2f}</text>')
             v += step
         f.add(f'<text x="{LW + PW:.1f}" y="{y0 - 24}" font-size="9" text-anchor="end" fill="{M}">{esc(unit)}</text>')
         y = y0
@@ -4183,7 +4187,7 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
                 bw = PW * v / mx
                 if v > 0:
                     f.add(rect(LW, c - 9, bw, 18, fill=AC, stroke="none", rx=2))
-                vl = f"{_est.man(v)} 万円" if v else "0"
+                vl = yen(v) if v else "0"
                 f.add(f'<text x="{LW + bw + 6:.1f}" y="{c + 4:.1f}" font-size="10.5" font-weight="700" fill="{T}">{vl}</text>')
                 if n_t:
                     tx = LW + bw + 12 + text_w(vl, 10.5)
@@ -4228,9 +4232,9 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
                     f.add(f"<g><title>{esc(f'{env} {cat} {yen(a)}' + ('（仮を含む）' if pv else ''))}</title>"
                           + rect(x, y, max(w, 1.5), 20, fill=f"color-mix(in srgb,{col} 62%,{BG})",
                                  stroke=WARN if pv else BG, dash=pv, rx=0, sw=1.2) + "</g>")
-                    if w > text_w(f"{a / 10000:,.1f} 万", 9) + 8:
+                    if w > text_w(yen(a), 9) + 8:
                         f.add(f'<text x="{x + w / 2:.1f}" y="{y + 14}" font-size="9" font-weight="700" text-anchor="middle" '
-                              f'fill="{T}">{a / 10000:,.1f} 万</text>')
+                              f'fill="{T}">{yen(a)}</text>')
                     x += w
                 f.add(f'<text x="{x + 6:.1f}" y="{y + 14}" font-size="10.5" font-weight="700" fill="{T}">'
                       f'{esc(yen(sum(vals.values())))}</text>')
@@ -4264,7 +4268,7 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
                 w = PW2 * v / total
                 f.add(f"<g><title>{esc(f'{name} {yen(v)}')}</title>"
                       + rect(x, y, max(w, 1.5), 24, fill=f"color-mix(in srgb,{col} 45%,{BG})", stroke=BG, rx=0) + "</g>")
-                lab = f"{name} {_est.man(v)} 万円"
+                lab = f"{name} {yen(v)}"
                 if w > text_w(lab, 9.5) + 8:
                     f.add(f'<text x="{x + w / 2:.1f}" y="{y + 16}" font-size="9.5" font-weight="700" text-anchor="middle" '
                           f'fill="{T}">{esc(lab)}</text>')

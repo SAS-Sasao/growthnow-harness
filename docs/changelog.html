@@ -262,24 +262,32 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td>開発の金額</td>
-<td><div class="cw xl">PJ 計画書の見積（HTML・図・スライド・様式の Word と Excel）と社内用の見積内訳の計画値を、工程ごとに千円で切り上げる。合計はその和。消費税は切り上げた税抜の合計に掛ける</div></td>
+<td><div class="cw xl">PJ 計画書の見積（HTML・図・スライド・様式の Word と Excel）と社内用の見積内訳を、工程ごとに千円で切り上げる。合計はその和。消費税は切り上げた税抜の合計に掛ける</div></td>
 </tr>
 <tr>
 <td>費用と総額</td>
 <td><div class="cw xl">費用の行ごとに千円で切り上げる。年の総額は月額 × 12 と年額の和（図とスライドで同じ数え方）。図の USD の行は為替の前提で円にする（これまで円として足していた）</div></td>
 </tr>
 <tr>
-<td>万円の字</td>
-<td><div class="cw xl">図とスライドの万円の字は、小数 1 桁まで出して表の円の数と同じ値にする</div></td>
+<td>表示の単位</td>
+<td><div class="cw xl">図とスライドの「万円」を「円」にそろえる</div></td>
+</tr>
+<tr>
+<td>金額の基準</td>
+<td><div class="cw xl">予定の人日 × 1 人日の単価のまま。人ごとに 0.5 人月で切り上げる基準には、WBS に担当と人日が入った段で切り替える（<code class="nw">estimate.py</code> の <code class="nw">AMOUNT_BASIS</code> の 1 か所）</div></td>
+</tr>
+<tr>
+<td>人月の併記</td>
+<td><div class="cw xl">社内用の見積内訳・<code class="nw">estimate.py</code> の画面の表・線表の人日の軸に「換算人月（人日÷20）」を並べる。人ごとの集計では「契約の人月（人ごとに 0.5 で切り上げ）」と別の列にする。客先向けの文書は人日も人月も出さない</div></td>
 </tr>
 <tr>
 <td>テスト</td>
-<td><div class="cw xl"><code class="nw">test_estimate_amounts.py</code>: PJ 計画書の表・図・スライドの字を読み、金額が 1,000 の倍数で、合計が内訳の和であることを確かめる</div></td>
+<td><div class="cw xl"><code class="nw">test_estimate_amounts.py</code>: PJ 計画書の表・図・スライドと社内用の見積内訳の字を読み、金額が 1,000 の倍数で合計が内訳の和、「万」が無い、人日の列の隣に人月があることを確かめる</div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><strong>同期した案件への影響</strong>: PJ 計画書の開発の金額と費用が、行ごとに最大 999 円ずつ増える。作り直すと反映される。見積の原本は変えない。</p>
+<p><strong>同期した案件への影響</strong>: PJ 計画書の開発の金額と費用が、行ごとに最大 999 円ずつ増える。社内用の見積内訳に人月の列が増える。作り直すと反映される。見積の原本は変えない。</p>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
 <table class="n1 n2 n3">

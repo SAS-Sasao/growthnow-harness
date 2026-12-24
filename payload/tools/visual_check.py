@@ -49,6 +49,7 @@ PDF にする描き手（--engine）: libreoffice（既定）・office・auto（
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime as dt
 import json
 import math
@@ -75,7 +76,7 @@ VIEWS = [("desktop-light", 1280, 900, "light"), ("desktop-dark", 1280, 900, "dar
 ID_TOKEN = re.compile(r"(?<![A-Za-z0-9_-])((?:DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)|(?:[A-Z]{1,4}-\d{1,4}(?:\.\d+)*))(?![A-Za-z0-9_]|-\d)")
 KINDS = {".html": "html", ".htm": "html", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx"}
 # これが変わったら --changed-from でも全部を見る（fnmatch の形。* は / もまたぐ）
-FULL_WHEN = (".github/workflows/visual-check.yml", "tools/visual_check.py", "tools/line_breaks.py", "tools/doc_layout.py",
+FULL_WHEN = (".github/workflows/visual-check.yml", "tools/ci_apt.sh", "tools/visual_check.py", "tools/line_breaks.py", "tools/doc_layout.py",
              "tools/render*.py", "tools/diagrams.py", "templates/*")
 
 
@@ -524,6 +525,14 @@ def check_pdf(pdf: pathlib.Path, rep: Rep, label: str, shots: pathlib.Path, expe
     doc.close()
 
 
+def _pdf_task(args: tuple) -> tuple[list[dict], list[str]]:
+    """別のプロセスで 1 冊を撮る（--jobs）。(指摘, 撮った PNG)。"""
+    path, root, kind, shots, office, engine = args
+    rep = Rep(path, root)
+    pdf_stage(path, kind, rep, shots, office, engine)
+    return rep.issues, rep.shots
+
+
 def pdf_stage(path: pathlib.Path, kind: str, rep: Rep, shots: pathlib.Path, office: str | None, engine: str = "libreoffice") -> None:
     """engine: office（本物の Office）か libreoffice（office は soffice のパス）。"""
     conv = (lambda src, out: office_pdf(src, out)) if engine == "office" else (lambda src, out: to_pdf(src, out, office))
@@ -882,7 +891,7 @@ def changed_files(root: pathlib.Path, base: str) -> list[str]:
 
 
 def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: bool = True, html: bool = True, engine: str = "libreoffice",
-        kinds: list[str] | None = None, shard: tuple[int, int] | None = None) -> dict:
+        kinds: list[str] | None = None, shard: tuple[int, int] | None = None, jobs: int = 1) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     fonts = jp_fonts()
     office = soffice() if pdf else None
@@ -918,7 +927,7 @@ def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: boo
         if err:
             report["notes"].append(err)
     if shoot and pdf:
-        skipped = []
+        skipped, todo = [], []
         for p, kind, rep in reps:
             if kind not in ("docx", "xlsx", "pptx"):
                 continue
@@ -927,7 +936,17 @@ def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: boo
             if eng is None:
                 skipped.append(kind)
                 continue
-            pdf_stage(p, kind, rep, out, office, eng)
+            todo.append((p, kind, rep, eng))
+        # 本物の Office は 1 つの窓口を順に使うので並べない。LibreOffice は変換ごとに別の profile なので並べられる
+        if jobs > 1 and len(todo) > 1 and all(t[3] == "libreoffice" for t in todo):
+            with concurrent.futures.ProcessPoolExecutor(max_workers=jobs) as pool:
+                got = pool.map(_pdf_task, [(p, root, kind, out, office, eng) for p, kind, _, eng in todo])
+                for (_, _, rep, _), (issues, shots) in zip(todo, got):
+                    rep.issues += issues
+                    rep.shots += shots
+        else:
+            for p, kind, rep, eng in todo:
+                pdf_stage(p, kind, rep, out, office, eng)
         if skipped and engine == "office":
             report["notes"].append("Windows の Office が無いので、本物の Office で PDF にする検査はしていない（--engine auto か libreoffice を使う）"
                                    f"（{'・'.join(sorted(set(office_ready(k)[1] for k in set(skipped))))}）")
@@ -944,6 +963,21 @@ def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: boo
     }
     (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report
+
+
+# CI の組: (名前, 形式, 名前の並びで分けた I/N, LibreOffice が要るか)
+GROUPS = (("xlsx-1", ("xlsx",), (1, 2), True), ("xlsx-2", ("xlsx",), (2, 2), True),
+          ("pptx", ("pptx", "docx"), (1, 1), True), ("html", ("html",), (1, 1), False))
+
+
+def plan(root: pathlib.Path, files: list[str] | None) -> list[dict]:
+    """当たる文書がある組だけ（workflow の matrix の include）。"""
+    out = []
+    for group, kinds, shard, office in GROUPS:
+        n = len(targets(root, files, list(kinds), shard)) if files != [] else 0
+        if n:
+            out.append({"group": group, "kinds": " ".join(kinds), "shard": f"{shard[0]}/{shard[1]}", "office": office, "files": n})
+    return out
 
 
 def shard_of(value: str) -> tuple[int, int]:
@@ -966,17 +1000,22 @@ def main() -> int:
     ap.add_argument("--no-html", action="store_true", help="HTML を撮らない")
     ap.add_argument("--changed-from", metavar="REF", help="REF と HEAD のあいだで変わった deliverables の文書だけを見る（見る側の道具が変われば全部）")
     ap.add_argument("--all", action="store_true", help="--changed-from があっても絞らずに全部を見る")
+    ap.add_argument("--plan", action="store_true", help="撮らずに、当たる文書がある CI の組を 1 行の JSON で出す")
+    ap.add_argument("--jobs", type=int, default=1, help="PDF にして撮る検査を並べる数（LibreOffice のとき。既定 1）")
     a = ap.parse_args()
     root = pathlib.Path(a.root)
     out = pathlib.Path(a.out) if a.out else root / STATE / dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     files = a.files
     if a.changed_from and not a.all and not files:
         files, why = select_changed(changed_files(root, a.changed_from))
-        print(f"visual_check: {a.changed_from} からの差 — {why}", flush=True)
-        if files == []:
+        print(f"visual_check: {a.changed_from} からの差 — {why}", file=sys.stderr if a.plan else sys.stdout, flush=True)
+        if files == [] and not a.plan:
             print(f"visual_check: 0 ファイル（{a.changed_from} から変わった deliverables の文書が無い）")
             return 0
-    rep = run(root, files, out, pdf=not a.no_pdf, html=not a.no_html, engine=a.engine, kinds=a.kind, shard=a.shard)
+    if a.plan:
+        print(json.dumps({"include": plan(root, files)}, ensure_ascii=False))
+        return 0
+    rep = run(root, files, out, pdf=not a.no_pdf, html=not a.no_html, engine=a.engine, kinds=a.kind, shard=a.shard, jobs=a.jobs)
     if rep["fonts_ja"] == 0 and not a.no_html:
         print("visual_check: 日本語のフォントが 0 件。豆腐の画像で通ったと誤認しないため止める（sudo apt-get install -y fonts-noto-cjk）")
         return 2

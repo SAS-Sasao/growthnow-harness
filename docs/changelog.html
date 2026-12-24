@@ -237,7 +237,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>なし</li>
+<li>案件の CI の visual-check を速くする: 当たる文書がある組だけを立てる（<code class="nw">visual_check.py --plan</code>）。HTML の組は LibreOffice を入れない。道具は <code class="nw">tools/ci_apt.sh</code> が取得に時間の上限と再試行を付けて入れ、取ったパッケージは actions/cache で次の回に使う（main の push と週 1 回で作る）。Excel の組は 3 つから 2 つにし、1 つの job の中で並べて撮る（<code class="nw">--jobs</code>）</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">

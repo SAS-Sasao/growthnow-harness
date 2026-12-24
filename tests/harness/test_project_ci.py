@@ -62,42 +62,57 @@ def test_必須の検査の_job_は_PostgreSQL_17_を立てて接続先を_PG_�
     assert "${PGHOST:-}" in run and "-f db/schema.sql" in run and "ON_ERROR_STOP=1" in run and "${{" not in run
 
 
+def visual_check():
+    spec = importlib.util.spec_from_file_location("visual_check", ROOT / "payload/tools/visual_check.py")
+    V = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(V)
+    return V
+
+
+def steps_of(job: dict) -> dict:
+    return {s.get("name") or s.get("uses"): s for s in job["steps"]}
+
+
 def test_visual_check_の_workflow_は_PR_で絞り_60_分で_打ち切りを_PR_に書く():
     wf = load("visual-check.yml")
     job = wf["jobs"]["shot"]
     assert job["timeout-minutes"] == 60 and job["strategy"]["fail-fast"] is False
-    steps = {s.get("name") or s.get("uses"): s for s in job["steps"]}
+    steps = steps_of(job)
     assert steps["actions/checkout@v4"]["with"]["fetch-depth"] == 2
     run = steps["見かけの検査"]["run"]
     assert "--changed-from HEAD^1" in run and "--all" in run and ".exit" in run
-    assert "--kind ${{ matrix.kinds }}" in run and "--shard ${{ matrix.shard }}" in run
+    assert "--kind ${{ matrix.kinds }}" in run and "--shard ${{ matrix.shard }}" in run and "--jobs" in run
     total = wf["jobs"]["visual-check"]
-    assert total["needs"] == "shot" and total["if"] == "always()" and total["timeout-minutes"] <= 10
-    steps = {s.get("name") or s.get("uses"): s for s in total["steps"]}
+    assert total["needs"] == ["plan", "shot"] and total["if"].startswith("always()") and total["timeout-minutes"] <= 10
+    steps = steps_of(total)
     post = steps["結果を PR に書く"]
     assert "always()" in post["if"] and "打ち切り" in post["run"] and ".exit" in post["run"] and "^致命" in post["run"]
-    groups = [g["group"] for g in job["strategy"]["matrix"]["include"]]
-    assert "for group in " + " ".join(groups) + "; do" in post["run"]          # 組が 1 つ欠けても打ち切りとして書く
-    for group in groups:
-        assert f"`visual-check-{group}\\`" in post["run"]                      # PNG の置き場所を全部書く
+    for group, *_ in visual_check().GROUPS:
+        assert group in post["run"]                     # 当たる文書が無くて回さなかった組も書く
     last = total["steps"][-1]
-    assert last["env"]["SHOT"] == "${{ needs.shot.result }}" and 'test "$SHOT" = success' in last["run"]
+    assert last["env"]["PLAN"] == "${{ needs.plan.result }}" and last["env"]["SHOT"] == "${{ needs.shot.result }}"
 
 
-def test_visual_check_の組は全部の形式を_1_回ずつ見て_xlsx_は_3_つに分ける():
-    spec = importlib.util.spec_from_file_location("visual_check", ROOT / "payload/tools/visual_check.py")
-    V = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(V)
-    groups = load("visual-check.yml")["jobs"]["shot"]["strategy"]["matrix"]["include"]
-    assert [g["group"] for g in groups] == ["xlsx-1", "xlsx-2", "xlsx-3", "pptx", "html"]
-    shards: dict[str, list[str]] = {}
-    for g in groups:
-        for kind in g["kinds"].split():
-            shards.setdefault(kind, []).append(g["shard"])
-    assert sorted(shards) == sorted(set(V.KINDS.values()))
-    for kind, got in shards.items():
-        assert got == [f"{i}/{len(got)}" for i in range(1, len(got) + 1)], kind   # 抜けも重なりも無い
-    assert len(shards["xlsx"]) == 3
+def test_visual_check_は_当たる文書がある組だけを立て_道具を入れる段に時間の上限がある():
+    wf = load("visual-check.yml")
+    plan, shot = wf["jobs"]["plan"], wf["jobs"]["shot"]
+    assert plan["timeout-minutes"] <= 25 and shot["needs"] == "plan"
+    assert shot["strategy"]["matrix"] == "${{ fromJSON(needs.plan.outputs.matrix) }}"
+    assert "needs.plan.outputs.count != '0'" in shot["if"]
+    steps = steps_of(plan)
+    assert "--plan" in steps["撮る組を決める"]["run"] and "--changed-from HEAD^1" in steps["撮る組を決める"]["run"]
+    assert steps["actions/cache/restore@v4"]["with"]["path"] == steps["actions/cache/save@v4"]["with"]["path"] == "~/apt-visual"
+    installs = [s for j in (plan, shot) for s in j["steps"] if "ci_apt.sh" in s.get("run", "")]
+    assert len(installs) >= 2 and all(s.get("timeout-minutes") for s in installs)
+    assert not [s for j in wf["jobs"].values() for s in j["steps"] if "apt-get" in s.get("run", "")]   # 入れ方は台本の 1 か所
+    steps = steps_of(shot)
+    assert steps["Chromium（Playwright）"]["if"] == "matrix.group == 'html'"   # 撮るのに要るのは HTML の組だけ
+    assert "matrix.office && 'office' || 'fonts'" in steps["LibreOffice と日本語のフォント"]["env"]["SET"]
+    on = wf["on"]
+    assert on["schedule"] and on["push"]["branches"] == ["main"]     # main で道具の置き場を作り、PR が使う
+    assert "tools/ci_apt.sh" in on["pull_request"]["paths"] and "tools/ci_apt.sh" in visual_check().FULL_WHEN
+    for name in ("shot", "visual-check"):
+        assert "schedule" in wf["jobs"][name]["if"] and "push" in wf["jobs"][name]["if"]   # 置き場を作る回は撮らない
 
 
 def test_HARNESS_に_CI_の範囲と_full_test_と_e2e_が飛ぶことを書く():

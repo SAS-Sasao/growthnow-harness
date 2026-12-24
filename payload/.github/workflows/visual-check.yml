@@ -5,13 +5,19 @@ name: visual-check
 # PR では変わった deliverables の文書だけを見る（--changed-from HEAD^1。HEAD は PR を base に重ねたマージのコミットなので、
 # HEAD^1 が base の先端）。見る側の道具・templates・この workflow が変わった PR は全部（tools/visual_check.py の FULL_WHEN）。
 # 全部を見たいときは Actions から手で起動する（workflow_dispatch。--all）。
-# 2026-12-21: 設計で文書が 279 に増え、全部を撮ると 29 分かかり 30 分の上限で cancelled になった（試しの案件の PR #6）。
-# 時間を分けるため、形式の組（xlsx / pptx と docx / html）ごとの job で回し、結果は visual-check の job が 1 つにまとめて PR に書く。
-# 2026-12-23: 全部が 283 ファイルになり、1 本では上限の 60 分に近づいた。
-# 2026-12-24: xlsx が件数（241）も時間もほとんどなので、名前の並びで 3 つに分ける（--shard I/3）。
-# 組を足す・分け方を変えるときは、結果をまとめる job の組の一覧も直す。
+# 時間の大半は LibreOffice の取得と描く時間。当たる文書がある組だけを立て（plan の job）、道具は tools/ci_apt.sh が
+# 時間の上限と再試行を付けて入れ、取ったパッケージは actions/cache で次の回に使う（main の push と週 1 回で置き場を作る）。
+# HTML の組は LibreOffice を入れない。描くのは 1 つの job の中で並べる（--jobs）。
+# 組の分け方は tools/visual_check.py の GROUPS。組を足すときは、結果をまとめる job の組の一覧も直す。
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 18 * * 0"   # 道具の置き場（cache）を作り直す。撮らない
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/visual-check.yml"
+      - "tools/ci_apt.sh"
   pull_request:
     paths:
       - "docs/**"
@@ -21,36 +27,103 @@ on:
       - "tools/diagrams.py"
       - "tools/doc_layout.py"
       - "tools/visual_check.py"
+      - "tools/ci_apt.sh"
       - ".github/workflows/visual-check.yml"
 permissions:
   contents: read
 jobs:
-  shot:
-    name: visual-check (${{ matrix.group }})
+  plan:
+    name: visual-check (plan)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {group: xlsx-1, kinds: xlsx, shard: 1/3}
-          - {group: xlsx-2, kinds: xlsx, shard: 2/3}
-          - {group: xlsx-3, kinds: xlsx, shard: 3/3}
-          - {group: pptx, kinds: pptx docx, shard: 1/1}
-          - {group: html, kinds: html, shard: 1/1}
+    timeout-minutes: 25
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2   # HEAD^1（base の先端）と比べるため
       - uses: astral-sh/setup-uv@v6
-      - name: LibreOffice と日本語のフォント
+      - run: uv sync --frozen || uv sync
+      - name: 撮る組を決める
+        id: plan
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libreoffice-writer libreoffice-calc libreoffice-impress fonts-noto-cjk
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            scope=(--changed-from HEAD^1)
+          else
+            scope=(--all)
+          fi
+          matrix=$(uv run python tools/visual_check.py --plan "${scope[@]}")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "count=$(jq '.include | length' <<< "$matrix")" >> "$GITHUB_OUTPUT"
+          case "${{ github.event_name }}" in
+            schedule|push) set_=office ;;
+            *) set_=$(jq -r 'if any(.include[]; .office) then "office" elif (.include | length) > 0 then "fonts" else "" end' <<< "$matrix") ;;
+          esac
+          echo "set=$set_" >> "$GITHUB_OUTPUT"
+          echo "key=apt-visual-${ImageOS:-linux}-$set_-$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+          echo "prefix=apt-visual-${ImageOS:-linux}-" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: cache
+        if: steps.plan.outputs.set != ''
+        with:
+          path: ~/apt-visual
+          key: ${{ steps.plan.outputs.key }}
+          restore-keys: |
+            ${{ steps.plan.outputs.prefix }}${{ steps.plan.outputs.set }}-
+            ${{ steps.plan.outputs.prefix }}office-
+      - name: 道具の置き場を作る（組が並んで同じものを取らないように、先に 1 回だけ取る）
+        id: apt
+        if: steps.plan.outputs.set != '' && steps.cache.outputs.cache-hit != 'true'
+        timeout-minutes: 20
+        env:
+          SET: ${{ steps.plan.outputs.set }}
+        run: bash tools/ci_apt.sh "$SET"
+      - uses: actions/cache/save@v4
+        if: steps.apt.outcome == 'success'
+        with:
+          path: ~/apt-visual
+          key: ${{ steps.plan.outputs.key }}
+
+  shot:
+    needs: plan
+    if: needs.plan.outputs.count != '0' && github.event_name != 'schedule' && github.event_name != 'push'
+    name: visual-check (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@v6
+      - name: 道具の置き場の名前
+        id: key
+        env:
+          SET: ${{ matrix.office && 'office' || 'fonts' }}
+        run: |
+          echo "key=apt-visual-${ImageOS:-linux}-$SET-$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+          echo "prefix=apt-visual-${ImageOS:-linux}-" >> "$GITHUB_OUTPUT"
+          echo "set=$SET" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/apt-visual
+          key: ${{ steps.key.outputs.key }}
+          restore-keys: |
+            ${{ steps.key.outputs.prefix }}${{ steps.key.outputs.set }}-
+            ${{ steps.key.outputs.prefix }}office-
+      - name: LibreOffice と日本語のフォント
+        timeout-minutes: 20
+        env:
+          SET: ${{ matrix.office && 'office' || 'fonts' }}   # HTML の組はフォントだけ
+        run: bash tools/ci_apt.sh "$SET"
       - run: uv sync --frozen || uv sync
       - name: Chromium（Playwright）
+        if: matrix.group == 'html'
+        timeout-minutes: 15
         run: uv run playwright install --with-deps chromium
       - name: 見かけの検査
         env:
@@ -62,7 +135,7 @@ jobs:
           else
             scope=(--all)
           fi
-          uv run python tools/visual_check.py "${scope[@]}" --kind ${{ matrix.kinds }} --shard ${{ matrix.shard }} --out .claude/state/visual/ci 2>&1 | tee "visual-$GROUP.txt"
+          uv run python tools/visual_check.py "${scope[@]}" --kind ${{ matrix.kinds }} --shard ${{ matrix.shard }} --jobs "$(nproc)" --out .claude/state/visual/ci 2>&1 | tee "visual-$GROUP.txt"
           code=${PIPESTATUS[0]}
           echo "$code" > "visual-$GROUP.exit"   # 最後まで回った印。無ければ時間の上限で打ち切られた
           exit "$code"
@@ -86,14 +159,15 @@ jobs:
           overwrite: true
 
   visual-check:
-    needs: shot
-    if: always()
+    needs: [plan, shot]
+    if: always() && github.event_name != 'schedule' && github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       pull-requests: write
     steps:
       - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.count != '0'
         with:
           pattern: visual-result-*
           path: results
@@ -104,16 +178,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.base_ref }}
           PR: ${{ github.event.pull_request.number }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
         run: |
           set -euo pipefail
+          planned=" $(jq -r '[.include[]?.group] | join(" ")' <<< "${MATRIX:-null}") "
           {
             echo "### visual-check"
-            for group in xlsx-1 xlsx-2 xlsx-3 pptx html; do
+            skipped=()
+            if [ -z "$MATRIX" ]; then
+              echo
+              echo "**撮る組を決める段が失敗した。** 何も見ていない。"
+            fi
+            for group in xlsx-1 xlsx-2 pptx html; do
+              if [[ "$planned" != *" $group "* ]]; then
+                skipped+=("$group")
+                continue
+              fi
               echo
               echo "#### $group"
               echo
               if [ ! -f "results/visual-$group.exit" ]; then
-                echo "**打ち切り**: この組の見かけの検査が最後まで回らなかった（ジョブの上限 60 分か、手で止めた）。見ていない文書があり、合否は出ていない。"
+                echo "**打ち切り**: この組の見かけの検査が最後まで回らなかった（道具を入れる段かジョブの時間の上限か、手で止めた）。見ていない文書があり、合否は出ていない。"
                 echo "手元で \`uv run python tools/visual_check.py --changed-from origin/$BASE\` を回して確かめる。"
                 echo
               fi
@@ -130,11 +215,16 @@ jobs:
                 echo '```'
               fi
             done
+            if [ -n "$MATRIX" ] && [ ${#skipped[@]} -gt 0 ]; then
+              echo
+              echo "当たる文書が無いので回さなかった組: ${skipped[*]}"
+            fi
             echo
-            echo "PNG はこの実行の Artifacts の \`visual-check-xlsx-1\`・\`visual-check-xlsx-2\`・\`visual-check-xlsx-3\`・\`visual-check-pptx\`・\`visual-check-html\`（HTML の表は \`__rows\`・\`__cols\` の名前のもの）。"
+            echo "PNG はこの実行の Artifacts の \`visual-check-組の名前\`（HTML の表は \`__rows\`・\`__cols\` の名前のもの）。"
           } > body.md
           gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file body.md
       - name: 組が全部通ったか
         env:
+          PLAN: ${{ needs.plan.result }}
           SHOT: ${{ needs.shot.result }}
-        run: test "$SHOT" = success
+        run: test "$PLAN" = success && { test "$SHOT" = success || test "$SHOT" = skipped; }

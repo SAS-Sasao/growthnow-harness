@@ -633,6 +633,49 @@ sources:
   copy: 第三者の転載
   via: Internet Archive の 2025-06-02 の写し（今の URL は Claude Code の手引きに移り、この節が無い）
   kind: public-guide
+- id: SRC-G50
+  title: WireMock のドキュメント（Simulating Faults・Docker）
+  publisher: WireMock
+  edition: 3.13.3（Docker の版。文書の版は未確認）
+  url: https://wiremock.org/docs/simulating-faults/
+  url_note: ほか 1 頁（https://wiremock.org/docs/standalone/docker/）
+  fetched: 2026-12-25
+  copy: 原本
+  kind: public-guide
+- id: SRC-G51
+  title: Prism の README と Dynamic Response Generation の手引き
+  publisher: Stoplight
+  edition: 未確認
+  url: https://github.com/stoplightio/prism
+  url_note: ほか 1 頁（docs/guides/01-mocking.md）
+  fetched: 2026-12-25
+  copy: 原本
+  kind: public-guide
+- id: SRC-G52
+  title: Pact のドキュメント（Introduction・What is Pact good for?）
+  publisher: Pact Foundation
+  edition: 未確認
+  url: https://docs.pact.io/getting_started/what_is_pact_good_for
+  url_note: ほか 1 頁（https://docs.pact.io/）
+  fetched: 2026-12-25
+  copy: 原本
+  kind: public-guide
+- id: SRC-G53
+  title: Toxiproxy の README
+  publisher: Shopify
+  edition: 2.10.0（Docker の版）
+  url: https://github.com/Shopify/toxiproxy
+  fetched: 2026-12-25
+  copy: 原本
+  kind: public-guide
+- id: SRC-G54
+  title: atmoz/sftp の README
+  publisher: atmoz
+  edition: 未確認（版の名前が無く、Docker の digest で固定する）
+  url: https://github.com/atmoz/sftp
+  fetched: 2026-12-25
+  copy: 原本
+  kind: public-guide
 - id: SRC-ISO9241-110
   title: ISO 9241-110:2020 Ergonomics of human-system interaction — Interaction principles
   publisher: ISO
@@ -2341,6 +2384,122 @@ sources:
   author_kind: 会社の技術ブログ
   site: 会社の技術ブログ
   chars: 4404
+- id: SRC-A-ts-60
+  title: 'WireMockを使用した外部接続APIのモック化'
+  publisher: WealthNavi
+  edition: '2026-01-28'
+  url: https://zenn.dev/wn_engineering/articles/00db6555658d70
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 2610
+- id: SRC-A-ts-61
+  title: '本番APIの揺らぎをレコーディングして再現する──WireMock×NLB×EC2で構築した負荷テスト基盤'
+  publisher: Sun Asterisk
+  edition: '2025-12-11'
+  url: https://zenn.dev/sun_asterisk/articles/wiremock-nlb-loadtest
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 9470
+- id: SRC-A-ts-62
+  title: 'OpenAPI(Swagger)からモックサーバーを作成できるPrismまとめ'
+  publisher: 個人
+  writer: 個人-140
+  edition: '2021-03-19'
+  url: https://zenn.dev/wim/articles/prism_mock_server_from_swagger
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 2200
+- id: SRC-A-ts-63
+  title: 'Dockerを活用してOpenAPI(Swagger UI, ReDoc)とPrismでAPIドキュメントとモックサーバーを爆速で作る'
+  publisher: 個人
+  writer: 個人-141
+  edition: '2023-05-01'
+  url: https://zenn.dev/kigi/articles/bb446df063ff54
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 2900
+- id: SRC-A-ts-64
+  title: 'Web・API・Windowsアプリのネットワーク異常系テストのツールと使い分け'
+  publisher: Nishika
+  edition: '2026-11-24'
+  url: https://zenn.dev/team_nishika/articles/2e9c34a33618c5
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 9321
+- id: SRC-A-ts-65
+  title: 'Toxiproxy ネットワークとシステムの状態をシミュレートするプロクシーサーバのメモ'
+  publisher: 個人
+  writer: 個人-142
+  edition: '2016-07-07'
+  url: https://qiita.com/hiroysato/items/90cf4f5a1f01f16c4868
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 4216
+- id: SRC-A-ts-66
+  title: 'テスト用途のSFTP/FTPS/FTPサーバーを単独で起動するdocker-compose.ymlの例'
+  publisher: 個人
+  writer: 個人-143
+  edition: '2018-10-25'
+  url: https://qiita.com/miyanaga/items/37d4e1632e575c83a745
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 3346
+- id: SRC-A-ts-67
+  title: 'DockerでSTFP検証用のコンテナを用意し、LaravelでSFTPをする'
+  publisher: 個人
+  writer: 個人-144
+  edition: '2021-07-05'
+  url: https://zenn.dev/marushin/articles/6aa0136bd5c330
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 2342
+- id: SRC-A-ts-68
+  title: 'マイクロサービスの契約テスト戦略：Pact導入判断からCI/CD統合まで'
+  publisher: 個人
+  writer: 個人-145
+  edition: '2026-04-20'
+  url: https://zenn.dev/miyan/articles/ci-pact-contract-testing-guide
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 13491
+- id: SRC-A-ts-69
+  title: 'マイクロサービスアーキテクチャに効く！テスト技法 サービス間インターフェースのテスト CDCテスト 概要編'
+  publisher: オージス総研
+  edition: '未確認'
+  url: https://www.ogis-ri.co.jp/otc/hiroba/technical/microservices-test/part1.html
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 9601
 - id: SRC-A-op-01
   title: 'AI 診断で出た緊急・高21件中6件は OWASP ASVS の1項目だった。せめて L1 は要件に入れたい話（2026年版） #AWS - Qiita'
   publisher: 個人
@@ -5280,6 +5439,97 @@ methods:
   gap: 段の定義と導き方（design-docs の schemas.md「テストの段」）・内部結合 DOC-T03・外部結合 DOC-T06・総合 DOC-T07 の原本と章の表・網羅の検査（LV1〜LV4）・段のタグ・外部結合のテストの飛ばし（EXTERNAL_IF_MODE）を入れた。外部結合の相手の確認者の記入と、IPA の密度の目安（段ごとのテストケースの数）は見ていない
   plan: 済（この版で入れた）。段ごとのテストケースの密度の目安は未（IPA の値の原文を読んでから）
   check_plan: LV1〜LV4 が段ごとに足りない行を ID で出し、設計の承認でエラー。全体テスト計画で外部 IF のある案件が結合テストを分けていなければ Z1
+  backlog: []
+  reviewed_on: 2026-12-25
+- id: MT-TS-16
+  domain: TS
+  name: 外部結合の相手を模擬（サービスの仮想化）で置き換えて先に回し、本物の相手で確かめた数を別に数える
+  kind: 方法
+  source:
+    ref: SRC-G50
+    also: [SRC-G51, SRC-G52, SRC-G53, SRC-G54]
+    read: WireMock の Simulating Faults・Docker、Prism の README と応答の作り方、Pact の向き不向き、Toxiproxy の README、atmoz/sftp の README（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 相手の応答を模擬で返し、遅延（fixedDelayMilliseconds）と接続の異常（CONNECTION_RESET_BY_PEER など）を起こして、こちらの扱いを確かめる。
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_partner_mock.py::test_API_の相手は_WireMock_の対応で正常_遅延_接続断_N_回失敗の後の成功を返す
+  - id: b
+    text: 遅延・時間切れ・切断は、相手との間に置く代理（Toxiproxy の latency・timeout・reset_peer）で、決めた値だけ起こす。
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_partner_mock.py::test_compose_は版を固定し_模擬と遅延の道具を_IF_ごとに起こせる
+  - id: c
+    text: ファイルで受け渡す相手は、SFTP の置き場を Docker で立て、見本のファイル（正常・形の誤り・文字コードの崩れ・0 件・上限を超える件数・二重）を置く。
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_partner_mock.py::test_受ける_IF_の見本のファイル_正常は読め_文字コードの崩れは読めず_二重は同じ中身
+  - id: d
+    text: 模擬で通っても本物の相手で確かめたことにはしない。回した相手（模擬・本物）を記録し、本物の相手でまだの数を隠さず出す。
+    verified_by:
+    - kind: check
+      ref: LV2
+      sample: tests/tools/test_partner_mock.py::test_模擬で済んだ数と本物の相手でまだ回していない数を段ごとの表に出す
+    - kind: check
+      ref: LV2
+      sample: tests/tools/test_partner_mock.py::test_回した記録の相手と結果は決めた語だけ_模擬だけの理由が無いと警告
+  practice:
+    text: 現場では、開発中に自由に呼べない外部の API を WireMock の JSON の対応で模擬し、応答の時間を延ばして時間切れも試す。外部 API の仕様が決まった時点で模擬を作り始める。OpenAPI がある相手は Prism で定義から模擬を立て、Prefer の頭で返すコードや見本を選ぶ。遅延・切断は Toxiproxy をプロキシに挟んで起こし、確かめるのはネットワークそのものでなく、画面・API・データにどう残るか。ファイルの相手は atmoz/sftp の置き場を docker-compose で立てる。Pact は 2 チーム以上の独立した開発などの条件がそろうときに入れ、相手を巻き込むことが壁になる。失敗の例は、サービス間の模擬を手書きしていて本番に出した後に決済だけ壊れたこと
+    source: []
+    values: []
+    articles:
+    - ref: SRC-A-ts-60
+      says: 開発中に自由に呼べない外部接続 API を WireMock で模擬し、応答の時間を延ばして時間切れの扱いを試した。
+      quote: レスポンスに要する時間を設定できるのでタイムアウトも表現できる
+      kind: practice
+    - ref: SRC-A-ts-61
+      says: 外部 API がほぼ使えない制約の中で、WireMock で模擬した外部 API を使って本番に近い負荷を再現した。外部 API の仕様が決まった時点で模擬の準備を始めるのがよい。
+      quote: 外部APIのインターフェース仕様確定時点で準備開始
+      kind: practice
+    - ref: SRC-A-ts-62
+      says: Prism は OpenAPI の定義から模擬を作り、要求の頭 Prefer で返すステータスを選べる。
+      quote: 'ヘッダーに Prefer: code=404 と付与して /pets を叩くことによって404のステータスコードのレスポンスが返ってきます。'
+      kind: practice
+    - ref: SRC-A-ts-63
+      says: OpenAPI の定義と Prism の模擬を Docker で立てる。
+      quote: さらに、OpenAPIのYAMLファイルまたはJSONファイルを元に、モックサーバーとして活用できる「Prism」があります。
+      kind: practice
+    - ref: SRC-A-ts-64
+      says: 遅延・切断はプロキシ（Toxiproxy）で起こし、確かめるのはネットワークでなく、画面・API・データに何が残るか。
+      quote: 通信が遅くなったり切れたりしたときに、画面がどう表示されるか、APIがどう応答するか、データに何が残るかを確認することを目的としています。
+      kind: practice
+    - ref: SRC-A-ts-65
+      says: Toxiproxy で相手への接続に遅延を足して試す。
+      quote: toxiproxy-cli toxic add smtp_test -t latency -a latency=5000
+      kind: practice
+    - ref: SRC-A-ts-66
+      says: テストのための SFTP の置き場を docker-compose で単独に立て、手元のファイルとして見本を置き、結果を確かめる。
+      quote: ローカルファイルとしてテストデータを用意 プログラムはFTP経由でそのファイルを処理 ローカルファイルとして結果を検証・クリーンナップ
+      kind: practice
+    - ref: SRC-A-ts-67
+      says: SFTP の検証の置き場を atmoz/sftp の Docker で立てる。
+      quote: Dockerイメージは atmoz/sftp を使用しています。
+      kind: practice
+    - ref: SRC-A-ts-68
+      says: 契約テストは 2 チーム以上の独立した開発などの条件がそろうときに入れる。サービス間の模擬を手書きしていて本番に出した後に壊れた例を挙げる。
+      quote: サービス間のモックを手書きしていたら、本番デプロイ後に「なぜか決済だけ壊れた」——そんな障害を経験したことがあるだろうか。
+      kind: failure
+    - ref: SRC-A-ts-69
+      says: CDC テストの導入では、連携先のサービスを巻き込むことが壁になる。
+      quote: 基本的なテスト技法と思考法を使いこなすこと、連携先サービスを巻き込むことです。
+      kind: practice
+  applied_to:
+  - kind: tool
+    ref: partner_mock.py#plan
+  - kind: tool
+    ref: level_cover.py#run_counts
+  - kind: agent
+    ref: test-designer
+  gap: 外部 IF の原本から模擬（SFTP の置き場と見本・WireMock の対応・Toxiproxy の口）を作る道具、回した相手の記録（ran の with 模擬・本物）と本物でまだの数、模擬で確かめられること・確かめられないことの表を入れた。Prism と Pact は当てていない（Prism は案件に OpenAPI があるときの代わりとして手引きに書くだけ。遅延と接続断の機能は未確認。Pact は公式の文書が「相手のチームも Pact を使わない API・公開の API には向かない」とし、外部結合の相手は別の会社なので既定にしない）。WireMock の状態を持つ対応（Stateful Behaviour）の頁は読んでいない（実際に動かして再送の 503→503→200 を確かめた）
+  plan: 済（この版で入れた）。OpenAPI を持つ相手から Prism の設定を作るのは未（案件に OpenAPI のある相手が出てから）
+  check_plan: LV2 が外部結合のパターンの回した相手と結果の語の誤りをエラー、模擬だけの理由の空を警告、回し始めたら本物でまだの数を知らせる。level_cover --counts と外部結合テスト成績書に模擬・本物の数
   backlog: []
   reviewed_on: 2026-12-25
 - id: MT-RV-01

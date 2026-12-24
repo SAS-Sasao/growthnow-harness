@@ -7,7 +7,7 @@ paths:
 # テストの決まり
 
 - 層: 単体（`tests/unit/`）・ステップ定義（`tests/steps/`。pytest-bdd）・E2E（`tests/e2e/`。環境ができてから）・外部結合（`tests/external/`。`@外部結合` のシナリオ）
-- テストの段（2026-12-25）: 内部結合はアプリの中で完結する結合で、外の相手は模擬（`EXTERNAL_IF_MODE=stub`）にし、`tests/steps`・`tests/e2e` で変更ごとに回す。外部結合は相手の検証環境とつなぐ日に `EXTERNAL_IF_MODE=partner uv run pytest tests/external` で回す（ほかは conftest が理由つきで飛ばす。契約のテスト U4 の範囲の外）。総合は業務フローを通しで確かめ、自動にするものは `tests/e2e` に置く。段は Gherkin のタグ（`@外部結合`・`@総合`）で選べる（`-m 外部結合`）
+- テストの段（2026-12-25）: 内部結合はアプリの中で完結する結合で、外の相手は模擬（`EXTERNAL_IF_MODE=stub`）にし、`tests/steps`・`tests/e2e` で変更ごとに回す。外部結合は相手の検証環境とつなぐ日に `EXTERNAL_IF_MODE=partner uv run pytest tests/external` で回す。つなぐ前は、外部 IF の原本から作る相手の模擬（`tools/partner_mock.py write` と `docker compose -f tests/external/mocks/compose.yaml up -d`）で `EXTERNAL_IF_MODE=mock` を付けて先に回し、回した相手（模擬・本物）を外部結合の原本の `ran` に残す。模擬で通っても本物の相手で確かめたことにしない（ほかは conftest が理由つきで飛ばす。契約のテスト U4 の範囲の外）。総合は業務フローを通しで確かめ、自動にするものは `tests/e2e` に置く。段は Gherkin のタグ（`@外部結合`・`@総合`）で選べる（`-m 外部結合`）
 - 単体テストは単体テスト仕様（`specs/unit/`）の 1 パターンを 1 テストに起こし、名前に UT 番号を入れる（`test_UT_001_...`）
 - 仕様の外の細部のテストは `tests/unit/internal/` に置く（対応の検査で数えない）
 - DB を使うテストは、接続先を環境変数 `PGHOST`・`PGPORT`・`PGUSER`・`PGPASSWORD`・`PGDATABASE` で読み、値を直書きしない。手元は `compose.yaml` の DB、案件の CI（workflow `ci`）は PostgreSQL 17 のサービス（表は `db/schema.sql`。初期のデータはテストの側で入れる）

@@ -7,5 +7,6 @@
 - 段の定義は JSTQB FL 2.2.1 がテストレベルを区別する 5 つの属性（テスト対象・テスト目的・テストベース・欠陥と故障・アプローチと責務）で書いた（design-docs の schemas.md「テストの段」。方法の台帳 MT-TS-15）
 - 内部結合（`integration-tests.yaml`・IT-NN）は画面の遷移と業務フローの機能の受け渡し、外部結合（新しい `external-tests.yaml`・XT-NN）は外部 IF ごとの相手と環境と観点（正常・形式・文字コード・件数・相手の異常・再送・二重）、総合（新しい `system-tests.yaml`・ST-NN）は業務フロー・業務の終わり・総合テストの観点から導く。`tools/level_cover.py`（`--gaps`・`--counts`・`--check`）。外す行は原本の `not_needed` に理由を書く
 - Gherkin の段のタグ `@外部結合`・`@総合`（無ければ内部結合）。`tests/external/` のテストは `EXTERNAL_IF_MODE=partner` のときだけ回る（ほかは理由つきで飛ぶ）。build-loop に「3.5 テストの段ごとのシナリオ」
+- 相手とつなげない時期も外部結合を回せるよう、外部 IF の原本（interfaces.yaml）から相手の模擬を作る `tools/partner_mock.py`（`plan`・`write`）を足した。ファイルの相手は SFTP の置き場と見本のファイル、API の相手は WireMock の対応、遅延と切断は Toxiproxy（版は固定。Docker で動く）。`EXTERNAL_IF_MODE=mock` で模擬の相手に回す。外部結合のパターンに回した相手と結果（`ran`）と本物では回さない理由（`mock_only`）を書き、`level_cover.py --counts` と外部結合テスト成績書が「模擬で済んだ」「本物でまだ」の数を出す。模擬で確かめられること・確かめられないことは schemas.md の「相手の模擬」（方法の台帳 MT-TS-16）
 - 全体テスト計画は、外部 IF の機能要件がある案件で結合テストが 1 段だけなら、内部結合テストと外部結合テストに分けるよう Z1 が言う
 - **同期した案件への影響**: 設計の原本（functions.yaml）がある案件では spec_check に LV の警告が出る（設計の承認 `--release spec` ではエラー）。外部結合・総合の原本を書くまでは段ごとに 1 行ずつ出る。外部結合テスト仕様書（DOC-T06）・総合テスト仕様書（DOC-T07）の成果物の一覧の行は、置き場所の分けの変更と合わせて入る（確かめていない）

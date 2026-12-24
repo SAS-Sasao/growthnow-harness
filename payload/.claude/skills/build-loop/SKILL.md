@@ -99,11 +99,11 @@ BDD（受け入れのシナリオ）と TDD（単体の 赤・緑・リファク
 | 段 | Gherkin のタグ | ステップ定義の置き場 | いつ起こすか | いつ回すか |
 |---|---|---|---|---|
 | 内部結合 | なし（か `@内部結合`） | `tests/steps/<feature>/`（画面を通すものは `tests/e2e/`） | 段 1 で、この feature のシナリオを全部（外の相手は模擬。`EXTERNAL_IF_MODE=stub`） | 段 2 の周ごと（案件の CI でも回る。`@e2e` は手元） |
-| 外部結合 | `@外部結合` | `tests/external/<feature>/` | 段 1 で、この feature が使う外部 IF のシナリオを書いて赤を見る（相手の検証環境が無ければ書くだけ） | 相手とつなぐ日（外部結合テスト仕様書の 1 章の日程）に `EXTERNAL_IF_MODE=partner uv run pytest tests/external`。ふだんは理由つきで飛ぶ（U4 に数えない） |
+| 外部結合 | `@外部結合` | `tests/external/<feature>/` | 段 1 で、この feature が使う外部 IF のシナリオを書き、相手の模擬（`tools/partner_mock.py write` と `docker compose -f tests/external/mocks/compose.yaml up -d`）で `EXTERNAL_IF_MODE=mock` を付けて赤を見る | 周ごとに模擬で回し、相手とつなぐ日（外部結合テスト仕様書の 1 章の日程）に `EXTERNAL_IF_MODE=partner uv run pytest tests/external`。どちらでもなければ理由つきで飛ぶ（U4 に数えない） |
 | 総合 | `@総合` | 自動にするものは `tests/e2e/` | 全部の feature の周が終わった後（業務フローが全部つながってから） | 手で回す分は総合テスト仕様書の手順で、Excel の成績の列に記入する |
 
 - 始める前に `uv run python tools/level_cover.py --check` を回す。LV1〜LV4 が残っていれば、設計の仕様の抜けとして止め（4 節の「仕様の誤りが疑われる」）、設計チームに返す。この周で仕様を書き足さない
-- PR の本文に `uv run python tools/level_cover.py --counts` の表（段ごとの 要る行・足りない・外した）と、外部結合を回したか（回した日・相手の環境・結果。回していなければ「外部結合は未実施（相手の環境の日程待ち）」）を書く
+- PR の本文に `uv run python tools/level_cover.py --counts` の表（段ごとの 要る行・足りない・外した）と、外部結合を回したか（回した日・相手が模擬か本物か・結果。原本のパターンの `ran` に残す。`--counts` の「本物でまだ」の数も書き、模擬で済ませた分を本物で確かめたことにしない）を書く
 
 ## 4. 止めて人を呼ぶ（`uv run python tools/gh_rest.py issue-labels <N> --add loop:blocked` と、理由のコメント `uv run python tools/gh_rest.py issue-comment <N> --body-file <理由>`）
 

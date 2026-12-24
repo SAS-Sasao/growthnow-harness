@@ -864,3 +864,78 @@ def test_本物の_Excel_で_DB_の前後とログのある成績書も開けて
     small, over = office_print_issues(next(out.glob("DOC-T06_*_IT-01_*.xlsx")), tmp_path / "pdf")
     assert small >= 9.0, small
     assert over == [], over
+
+
+# ---------------------------------------------------------------- 手順が求める証跡で判定する（直しの見直し R3 ほか）
+def _p1_only(recs: list[dict]) -> list[dict]:
+    return [r for r in recs if r["pattern"] == "P1"]
+
+
+def test_画面の要る手順に画面が無く_0_行のログだけなら_OK_にせず検査の誤りにする(tmp_path):
+    root = data_project(tmp_path)
+    recs = _p1_only(good_records())
+    recs[1] = {k: v for k, v in recs[1].items() if k != "image"} | {"log": "IT-01_P01_S02.log"}
+    d = run_dir(root, "order", recs)
+    (d / "IT-01_P01_S02.log").write_text("", encoding="utf-8")   # 0 行のログ（api がまだログを出さない）
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施" and "手順 2" in r["note"] and "画面" in r["note"], r
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any("IT-01 P1" in m and "手順 2" in m and "画面" in m for m in msgs), msgs
+
+
+def test_仕様がログを求める手順は_1_行以上のログが無ければ_OK_にしない(tmp_path):
+    root = data_project(tmp_path, evidence=[{"step": 2, "log": True}])
+    recs = _p1_only(good_records())
+    recs[1] = dict(recs[1], log="IT-01_P01_S02.log")
+    d = run_dir(root, "order", recs)
+    (d / "IT-01_P01_S02.log").write_text("\n", encoding="utf-8")
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施" and "ログ" in r["note"], r
+    (d / "IT-01_P01_S02.log").write_text('2028-02-15T10:02:00+09:00 {"request_id": "IT-01_P01_S02"}\n', encoding="utf-8")
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "OK", r
+
+
+def test_仕様が_DB_を求める手順は_DB_の記録が無ければ_OK_にしない(tmp_path):
+    root = data_project(tmp_path, evidence=[{"step": 2, "db": [{"table": "order_header", "where": "order_no = 'J0000001'"}]}])
+    run_dir(root, "order", _p1_only(good_records()))
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施" and "DB" in r["note"], r
+
+
+def test_画面の無い手順と仕様に印を付けた手順だけは_画面が無くてよい(tmp_path):
+    root = data_project(tmp_path, evidence=[{"step": 2, "screen": False, "log": True}])
+    recs = _p1_only(good_records())
+    recs[1] = {k: v for k, v in recs[1].items() if k != "image"} | {"log": "IT-01_P01_S02.log"}
+    d = run_dir(root, "order", recs)
+    (d / "IT-01_P01_S02.log").write_text('2028-02-15T10:02:00+09:00 {"request_id": "IT-01_P01_S02"}\n', encoding="utf-8")
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "OK", r
+    assert not [m for lv, w, m in EB.check(root) if lv == "error" and "screen" in m], "screen の欄を誤りにしない"
+
+
+def test_pytest_fail_で止まった手順も_error_を残し_NG_にする(tmp_path):
+    root = data_project(tmp_path)
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=FakeRunner([], []))
+    with pytest.raises(pytest.fail.Exception):
+        with rec.step("IT-01", "P1", 1, page=FakePage(), log=False):
+            pytest.fail("画面が出ない")
+    line = json.loads((root / "out/evidence/order/results.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+    assert "画面が出ない" in line.get("error", ""), line
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "NG" and "手順 1 で止まった" in r["note"], r
+
+
+def test_前の回の手順の欠けは_後の回がそろえば誤りに残さず注意にする(tmp_path):
+    root = data_project(tmp_path)
+    old = [r for r in _p1_only(good_records()) if not (r["kind"] == "step" and r["no"] == 2)]
+    run_dir(root, "order-1", old)
+    run_dir(root, "order-2", _p1_only(good_records()), dict(RUN, started="2028-02-16T10:00:00+09:00", finished="2028-02-16T10:20:00+09:00"))
+    probs = EB.check(root)
+    assert not [m for lv, _, m in probs if lv == "error" and "IT-01 P1" in m and "手順" in m], probs
+    assert any(lv == "warn" and "order-1" in w and "IT-01 P1" in m for lv, w, m in probs), probs
+
+
+def test_撮り方の約束の置き場所の行は_公開のリポジトリでは成果物に置かないと合う():
+    t = (ROOT / ".claude/skills/build-loop/references/evidence.md").read_text(encoding="utf-8")
+    assert "Actions では成果物として配る" not in t

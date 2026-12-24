@@ -111,6 +111,16 @@ slides:
     title: 業務要件と業務フロー
     lead: 業務の手順を、書かれている順に担当ごとのレーンへ並べた
 
+  - type: business_overview      # 図を 1 枚に入れるため冒頭の文は置かない（読み方は題と凡例）
+    source:
+      business: docs/01-requirements/02-business/business-requirements.yaml
+      stakeholders: docs/01-requirements/02-business/stakeholders.yaml
+      functional: docs/01-requirements/03-system/functional-requirements.yaml
+      architecture: docs/01-requirements/03-system/architecture.yaml
+    detail: DOC-R01 第 3 部（業務要件と業務フロー）
+    source_label: business-requirements.yaml・stakeholders.yaml・機能要件の外部 IF
+    covers: ["GUIDE:DD.5.1", "GUIDE:DD.5.1-*"]
+
   - type: flow
     lead: 業務ごとに、誰がどの順で何をするかを流れで示す。横の帯が担当、箱が手順、ひし形が判断で、図の下に記号の意味を並べた。最初の枚は全部の業務のつながりである。
     source:

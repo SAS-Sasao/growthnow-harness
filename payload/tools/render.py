@@ -124,6 +124,7 @@ LABELS = {
     "unit_price": "単価", "unit_price_yen_per_month": "月の単価（円）", "users": "使う人", "years": "年数",
     "master_schedule": "大日程", "detail": "詳細", "people": "人", "numbers": "数", "values": "値", "list": "一覧",
     "map": "対応", "documents": "文書", "doc": "文書", "part": "章", "parts": "章", "key": "鍵", "keys": "鍵",
+    "places": "拠点", "on_overview": "全体図に描く", "on_overview_note": "全体図に描かない理由",
 }
 # 移行ツールの設計（migration-tools.yaml）を meta.renders_to で章に出したときの見出し（0.4.4）
 LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})
@@ -1376,6 +1377,8 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
     for key, val in items:
         if key in ("meta", "diagram") or (only and key not in only) or key in skip:
             continue
+        if key == "overview" and pathlib.PurePosixPath(rel).name == "business-requirements.yaml":
+            continue   # 業務全体図の設定（図と直後の表に出す。tools/business_overview.py）
         with_ = ((part or {}).get("rows_with") or {}).get(key)   # {項目: 値のある行だけにする欄}
         if with_ and isinstance(val, list):
             val = [r for r in val if isinstance(r, dict) and r.get(with_)]
@@ -1494,6 +1497,8 @@ def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
             out.append(fig)
             if f.get("table") == "flow" and of:
                 out.append(diagrams.flow_table_html(data, str(of)))
+            if f.get("table") == "overview":
+                out.append(diagrams.business_overview_table_html(data))
     return "".join(out), n
 
 
@@ -2170,6 +2175,8 @@ def document_docx(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
                 doc.add_paragraph("この章の図は HTML 版にある（Word には入れていない）")
             for key, val in src.items():
                 if key in ("meta", "diagram", "master_schedule") or key in (p.get("skip_keys") or []):   # 大日程は部の先頭の表に出した
+                    continue
+                if key == "overview" and pathlib.PurePosixPath(rel).name == "business-requirements.yaml":   # 業務全体図の設定
                     continue
                 if key != "items":
                     doc.add_heading(LABELS.get(key, key), level=3)

@@ -75,9 +75,17 @@
 | SRC-G32 | GitHub Docs（matrix・workflow syntax の paths・dependency caching） | 未確認 | GitHub | — | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-05・MT-CI-06 | URL を控えていない。docs.github.com の 3 頁（URL は控えていない |
 | SRC-G33 | The Scrum Guide | 2020-11 | Schwaber・Sutherland | <https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-US.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-KZ-03 | — |
 | SRC-G34 | The Goal Question Metric Approach | 1994 | Basili・Caldiera・Rombach（Encyclopedia of Software Engineering, Wiley） | <https://www.cs.umd.edu/~mvz/handouts/gqm.pdf> | 2026-12-24 | 第三者の転載 | 公的な手引き・方法の原典 | MT-KZ-04 | 転載の元: 大学の講義資料の置き場にある写し。発行元の版ではない |
+| SRC-G35 | Canon TDD | 2023-12-11 | Kent Beck | <https://newsletter.kentbeck.com/p/canon-tdd> | 2026-12-25 | 著者の頁 | 公的な手引き・方法の原典 | MT-IM-06 | — |
+| SRC-G36 | テスト駆動開発の定義（Canon TDD の日本語訳と訳者の注） | 2024-03-08 | Kent Beck（日本語訳） | <https://t-wada.hatenablog.jp/entry/canon-tdd-by-kent-beck> | 2026-12-25 | 著者の頁 | 公的な手引き・方法の原典 | MT-IM-06 | — |
+| SRC-G37 | Introducing BDD | 2006-09-20 | Dan North | <https://dannorth.net/blog/introducing-bdd/> | 2026-12-25 | 著者の頁 | 公的な手引き・方法の原典 | MT-TS-14 | — |
+| SRC-G38 | Growing Object-Oriented Software, Guided by Tests（著者の頁の目次と図。二重の輪の図） | 2009（本）。頁の版は未確認 | Steve Freeman・Nat Pryce | <http://www.growing-object-oriented-software.com/> | 2026-12-25 | 著者の頁 | 公的な手引き・方法の原典 | MT-TS-14 | ほか 2 頁（目次・図。図は CC BY-SA 4.0） |
+| SRC-G39 | Cucumber のドキュメント（Behaviour-Driven Development・Anti-patterns・Writing better Gherkin） | 未確認 | Cucumber | <https://cucumber.io/docs/bdd/> | 2026-12-25 | 原本 | 公的な手引き・方法の原典 | MT-TS-14 | ほか 2 頁 |
+| SRC-G40 | pytest-bdd のドキュメント（Code generation helpers の節） | 9.0.1 | pytest-dev | <https://pytest-bdd.readthedocs.io/en/stable/> | 2026-12-25 | 原本 | 公的な手引き・方法の原典 | MT-TS-14 | — |
+| SRC-G41 | Test Driven Development・Specification By Example（bliki） | 2023-12-11（Test Driven Development） | Martin Fowler | <https://martinfowler.com/bliki/TestDrivenDevelopment.html> | 2026-12-25 | 著者の頁 | 公的な手引き・方法の原典 | MT-IM-06 | ほか 1 頁（https://martinfowler.com/bliki/SpecificationByExample.html） |
+| SRC-G42 | Claude Code Best Practices（Write tests, commit; code, iterate, commit の節） | 2025（写しは 2025-06-02） | Anthropic | <https://www.anthropic.com/engineering/claude-code-best-practices> | 2026-12-25 | 第三者の転載 | 公的な手引き・方法の原典 | MT-IM-06 | 転載の元: Internet Archive の 2025-06-02 の写し（今の URL は Claude Code の手引きに移り、この節が無い） |
 | SRC-ISO9241-110 | ISO 9241-110:2020 Ergonomics of human-system interaction — Interaction principles | 2020 | ISO | — | 2026-12-24 | 原本 | 規格 | MT-UI-04 | ISO の頁がボットの確かめの頁しか返さない（2026-12-24） |
-| SRC-G35 | A Case Study of Onboarding in Software Teams: Tasks and Strategies | 2021 | Ju・Sajnani・Kelly・Herzig（ICSE 2021） | <https://arxiv.org/pdf/2103.05055> | 2026-12-25 | 著者の頁 | 公的な手引き・方法の原典 | MT-PM-17 | 転載の元: arXiv の著者の版（学会の版は未確認） |
-| SRC-G36 | Change impact analysis | 取得日の版（2026-12-25） | Wikipedia | <https://en.wikipedia.org/wiki/Change_impact_analysis> | 2026-12-25 | 第三者の転載 | 公的な手引き・方法の原典 | MT-RQ-07 | 転載の元: 二次の解説（Bohner と Arnold の区分の紹介。原典は未確認） |
+| SRC-G43 | A Case Study of Onboarding in Software Teams: Tasks and Strategies | 2021 | Ju・Sajnani・Kelly・Herzig（ICSE 2021） | <https://arxiv.org/pdf/2103.05055> | 2026-12-25 | 著者の頁 | 公的な手引き・方法の原典 | MT-PM-17 | 転載の元: arXiv の著者の版（学会の版は未確認） |
+| SRC-G44 | Change impact analysis | 取得日の版（2026-12-25） | Wikipedia | <https://en.wikipedia.org/wiki/Change_impact_analysis> | 2026-12-25 | 第三者の転載 | 公的な手引き・方法の原典 | MT-RQ-07 | 転載の元: 二次の解説（Bohner と Arnold の区分の紹介。原典は未確認） |
 
 ## 実務の記事
 
@@ -136,10 +144,10 @@
 | SRC-A-pm-49 | 議事録の書き方 基礎講座 | 2008-04-24 | ライブドア | 会社の技術ブログ | はてブ経由（ディレクターブログ） | <https://directorblog.jp/archives/50986750.html> | 2026-12-24 | CU-07 |
 | SRC-A-pm-50 | コンサルティング会社完全サバイバルマニュアル（アナリスト編） | 2022-01-02 | 個人-33 | 個人 | note | <https://note.com/uudaiy/n/n2e934be9a200> | 2026-12-24 | CU-07 |
 | SRC-A-pm-51 | 45の仕事力チェックリスト | 2023-07-25 | 才流 | 会社の技術ブログ | はてブ経由（才流 採用ブログ） | <https://sairu.co.jp/recruit/recruit-blog/8513/> | 2026-12-24 | CU-08 |
-| SRC-A-pm-52 | Design Docs at Google | 2020-07-06 | 個人-80 | 個人 | 著者の頁（個人ブログ） | <https://www.industrialempathy.com/posts/design-docs-at-google/> | 2026-12-25 | MT-PM-17 |
-| SRC-A-pm-53 | 中途入社のソフトウェアエンジニアがWebサービス開発に参加するとき役立ったこと | 2023-12-08 | 個人-81 | 個人 | はてブ経由（個人ブログ） | <https://kymmt.com/blog/posts/onboarding-2023> | 2026-12-25 | MT-PM-17 |
+| SRC-A-pm-52 | Design Docs at Google | 2020-07-06 | 個人-84 | 個人 | 著者の頁（個人ブログ） | <https://www.industrialempathy.com/posts/design-docs-at-google/> | 2026-12-25 | MT-PM-17 |
+| SRC-A-pm-53 | 中途入社のソフトウェアエンジニアがWebサービス開発に参加するとき役立ったこと | 2023-12-08 | 個人-85 | 個人 | はてブ経由（個人ブログ） | <https://kymmt.com/blog/posts/onboarding-2023> | 2026-12-25 | MT-PM-17 |
 | SRC-A-pm-54 | オンボーディングをAIエージェントに任せたら、もはや別ゲーだった | 2026-10-07 | DeNA | 会社の技術ブログ | DeNA Engineering | <https://engineering.dena.com/blog/2026/10/ai-agent-onboarding/> | 2026-12-25 | MT-PM-17 |
-| SRC-A-pm-55 | 配属直後、外付けの脳を作った話。Claude Code と作った個人ナレッジベースの中身 | 2026-08-21 | 個人-82 | 個人 | Zenn | <https://zenn.dev/b1rd0cean/articles/onboarding-external-brain-kb> | 2026-12-25 | MT-PM-17・MT-PM-18 |
+| SRC-A-pm-55 | 配属直後、外付けの脳を作った話。Claude Code と作った個人ナレッジベースの中身 | 2026-08-21 | 個人-86 | 個人 | Zenn | <https://zenn.dev/b1rd0cean/articles/onboarding-external-brain-kb> | 2026-12-25 | MT-PM-17・MT-PM-18 |
 | SRC-A-pm-56 | AIを使えばドキュメント整備はいらない？いやいや、今こそ人間が動くときだ | 2026-10-15 | atama plus | 会社の技術ブログ | Zenn | <https://zenn.dev/atamaplus/articles/2c9538a721c613> | 2026-12-25 | MT-PM-17 |
 | SRC-A-pm-57 | HTTPキャッシュに学ぶ、無理のないドキュメント更新運用 | 2022-05-09 | LAPRAS | 会社の技術ブログ | Zenn | <https://zenn.dev/lapras_inc/articles/documentation_inspired_by_http_cache> | 2026-12-25 | MT-PM-17 |
 | SRC-A-pm-58 | OKFやDiátaxisを活用してDevinによるお問い合わせ対応をしている話 | 2026-08-27 | エムスリー | 会社の技術ブログ | エムスリーテックブログ | <https://www.m3tech.blog/entry/2026/08/27/100000> | 2026-12-25 | MT-PM-17 |
@@ -228,6 +236,13 @@
 | SRC-A-ts-33 | なぜなぜ分析で課題改善 | 2025-03-14 | アスエネ | 会社の技術ブログ | Zenn | <https://zenn.dev/asuene/articles/f0b9e9e40f41a2> | 2026-12-24 | CU-17 |
 | SRC-A-ts-34 | ソフトウェア開発で「なぜなぜ分析」はアンチパターン | 2026-01-24 | 個人-69 | 個人 | はてブ経由（個人ブログ） | <https://agnozingdays.hatenablog.com/entry/2026/01/24/170000> | 2026-12-24 | CU-17 |
 | SRC-A-ts-35 | 「Ask What, not Why」 失敗したときに自信を失いかけたら実行しているメンタル転落回避術 | 2023-08-23 | マネーフォワード | 会社の技術ブログ | 会社の技術ブログ | <https://moneyforward-dev.jp/entry/2023/08/23/regain-confidence-with-ask-what-not-why> | 2026-12-24 | CU-17 |
+| SRC-A-ts-36 | なぜTDDでは、わざわざテストを失敗させるのか？ | 2026-08-13 | 個人-80 | 個人 | Zenn | <https://zenn.dev/henyo245/articles/47e0a4d108553f> | 2026-12-25 | MT-IM-06 |
+| SRC-A-ts-37 | AI時代なのに、なぜ私たちは昔の開発手法に戻っているのか？ | 2026-11-26 | 個人-81 | 個人 | Qiita | <https://qiita.com/figueiredoluiz/items/be77af87766215ef1055> | 2026-12-25 | MT-IM-06 |
+| SRC-A-ts-38 | 重複率0%でも安心できない？Cucumberのステップ定義に潜む重複を見つける | 2026-10-15 | 個人-81 | 個人 | Qiita | <https://qiita.com/figueiredoluiz/items/6337f9c909fe0f60e7c2> | 2026-12-25 | MT-TS-14 |
+| SRC-A-ts-39 | TDD を指示すると設計は良くなる説は本当か？Claude Code で実験してみた | 2026-12-06 | 個人-82 | 個人 | 個人のブログ | <https://blog.kuniwak.com/entry/tdd-expt> | 2026-12-25 | MT-IM-06 |
+| SRC-A-ts-40 | 素のClaude CodeとTDDで初見のお題に挑む ― TDDBC仙台11thのセッションログを公開 | 2026-10-28 | 個人-83 | 個人 | はてなブログ | <https://t-wada.hatenablog.jp/entry/red-green-tdd-with-claude-code-202610> | 2026-12-25 | MT-IM-06 |
+| SRC-A-ts-41 | AI 駆動開発で「設計」はどこに書くのか ― 振る舞いをテストで検証できる「仕様」にしてみる | 2026-09-29 | ソフトバンク | 会社の技術ブログ | Zenn | <https://zenn.dev/softbank/articles/6f98cf7c4ebfd3> | 2026-12-25 | MT-TS-14 |
+| SRC-A-ts-42 | 1 行渡すと Claude Code が 1 時間自走する ─ E2E テスト駆動で新機能を作らせた話 | 2026-05-28 | カンリー | 会社の技術ブログ | Zenn | <https://zenn.dev/canly/articles/c7da70a520d1b8> | 2026-12-25 | MT-TS-14 |
 | SRC-A-op-01 | AI 診断で出た緊急・高21件中6件は OWASP ASVS の1項目だった。せめて L1 は要件に入れたい話（2026年版） #AWS - Qiita | 2026-11-12 | 個人-70 | 個人 | Qiita | <https://qiita.com/ntaka329/items/012ad27328ecaae1c469> | 2026-12-24 | MT-SC-01 |
 | SRC-A-op-02 | 個人開発でOWASP ASVS L1の全70件を評価した。「適合」と言うまでが難しかった | 2026-12-23 | 個人-71 | 個人 | Zenn | <https://zenn.dev/suna/articles/4b1a0c3009efbc> | 2026-12-24 | MT-SC-01 |
 | SRC-A-op-03 | AIエージェントにセキュリティ要件をどこまで任せられるか — ASVSで仕分けたら3種類しかなかった | 2026-09-09 | クロステック・マネジメント | 会社の技術ブログ | Zenn | <https://zenn.dev/xtm_blog/articles/asvs-agent-security-decision-triage> | 2026-12-24 | MT-SC-01 |

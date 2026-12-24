@@ -1,0 +1,8 @@
+items:
+  - {id: UT-001, target: {module: MD-01, function: register_order}, fn: [FN-001], technique: デシジョンテーブル, aspect: 正常, from: "RL-01#R1", input: {受注日: 2026-12-01}, expected: 受注番号 SO-0001 が返る}
+  - {id: UT-002, target: {module: MD-01, function: register_order}, fn: [FN-001], technique: デシジョンテーブル, aspect: 入力の誤り, error: DATE_INVALID, from: "RL-01#R2", input: {受注日: 2099-01-01}, expected: DATE_INVALID を返し受注は 0 件のまま}
+  - {id: UT-003, target: {module: MD-01, function: register_order}, fn: [FN-001], technique: エラー, aspect: 入力の誤り, error: DATE_INVALID, from: "API-002#DATE_INVALID", input: {受注日: 2099-01-01}, expected: DATE_INVALID}
+  - {id: UT-004, target: {module: MD-01, function: register_order}, fn: [FN-001], technique: 同値分割, aspect: 二重登録, from: "SC-01#受注日", input: {受付の番号: 同じ番号で 2 回}, expected: 受注は 1 件だけできる}
+  - {id: UT-005, target: {module: MD-01, function: register_order}, fn: [FN-001], technique: 境界値, aspect: 境界値, from: "RL-01#R1", input: {受注日: 今日}, expected: 受注番号 SO-0002 が返る}
+  - {id: UT-006, target: {module: MD-01, function: search_orders}, fn: [FN-002], technique: 同値分割, aspect: 正常, from: "SC-01#受注番号", input: {受注日: 2026-12-01}, expected: 受注番号 SO-0001 の 1 件が返る}
+  - {id: UT-007, target: {module: MD-01, function: search_orders}, fn: [FN-002], technique: エラー, aspect: 入力の誤り, error: DATE_FORMAT, from: "API-001#DATE_FORMAT", input: {受注日: 日付でない文字}, expected: DATE_FORMAT}

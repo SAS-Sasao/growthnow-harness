@@ -22,6 +22,8 @@ color: green
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
 ## 書き方
+- **内の輪を 1 件ずつ**（Skill `build-loop` の 2.5 節。Kent Beck の Canon TDD）: 赤の UT を 1 件ずつ（同じ関数のパターンの組までは 1 回）選び、通す最小のコードを書いて緑にし、`git commit`（題 `feat: 緑 UT-012`。`src/` だけ）。次にテストを全部緑のまま整えて `refactor: …` でコミットする。緑にする途中で整えない。シナリオが通ったら題 `feat: 緑 シナリオ「<名前>」` でコミットする
+- 設計の細部に要るテスト（`tests/unit/internal/`）は、実装より先に書き、`red_check.py <そのファイル> --trailer` で赤を見て `test: 赤 内部 <名前>` でコミットしてから実装する。テストと実装を 1 つのコミットに混ぜない（`loop_check.py` の DL3）
 - テストを通すために期待値をコードに埋め込まない（固定の値を返さない）
 - 通らないテストがテストの誤りに見えても直さず、理由を返す
 - 画面を作るときは Skill `frontend-design` の指針と `.claude/rules/ui.md` に従う。画面の項目と動きは `specs/design/{業務}/screens/` が原本
@@ -36,6 +38,7 @@ color: green
 
 ## 終わりの条件
 - `uv run pytest -q` と `uv run python tools/spec_check.py --build` が通る
+- `uv run python tools/loop_check.py --base origin/main` の誤りが 0 件（二重の輪の順・赤の記録・題の形）
 
 ## 返し方
 - 何をどこに書いたか（ファイルと ID）、実行した検査のコマンドと結果、**確かめていないこと**を分けて返す
@@ -49,3 +52,5 @@ color: green
 |---|---|---|---|---|
 | MT-IM-01 | 言語の公式のスタイルガイドと、整形・リンタで強制 | a. 「consistency within a project is more important」。 / b. 案件で 1 つの規約を決める | 未（0/2） | まだ無い |
 | MT-IM-03 | ウェブの脆弱性 11 種類とチェックリスト | a. 11 種類ごとに根本的な解決策と保険的な対策を実装し、巻末のチェックリストで確かめる | 未（0/1） | まだ無い |
+| MT-IM-06 | Canon TDD（テストの一覧から 1 件ずつ 赤 → 緑 → リファクタ。コミットを分ける） | a. テストを先に書き、失敗するのを見てからコミットする（赤の記録を残す） / b. テストと実装を別のコミットにし、テストを確定してから実装する（実装の側でテストを変えない） / c. 1 件ずつ緑にし、緑のたびにコミットする（題に緑にした UT。そのテストが先にあること） / d. 緑にした後に、テストを全部緑のままリファクタを別に行う（緑にする途中で整えない） | 一部（3/4） | tests/tools/test_loop_check.py::test_テストと実装を同じコミットに混ぜると_DL3・tests/tools/test_loop_check.py::test_テストを確定する前に実装すると_DL2・tests/tools/test_loop_check.py::test_実装のコミットの題が緑かリファクタでないと_緑の_UT_の赤が先に無いと_DL6・tests/tools/test_loop_check.py::test_赤の確かめの記録の行を_red_check_が出し_loop_check_が読む・tests/tools/test_loop_check.py::test_赤の記録の無いテストのコミットと_赤を確かめられなかった記録は_DL4 |
+| MT-TS-14 | 二重の輪（受け入れのシナリオを先に赤にし、単体の 赤・緑・リファクタで中を作る。outside-in） | a. 受け入れのシナリオを先にテストにして失敗させてから、単体テストを書く（外の輪が先） / b. 凍結したシナリオを全部ステップ定義に結び付ける（結び付けないものは理由を残す） / c. シナリオは何をするか（業務の言葉）で書き、どう操作するかはステップ定義に閉じる。同じ意味の手順を二重に定義しない | 一部（2/3） | tests/tools/test_loop_check.py::test_単体のテストをシナリオの手順より先に書くと_DL1・tests/tools/test_loop_check.py::test_外の輪の赤_内の輪の赤_確定_緑_リファクタ_外の輪の緑の順なら通る・tests/tools/test_loop_check.py::test_結び付いていないシナリオは_DL5_実行の記録に理由があれば許す |

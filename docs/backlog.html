@@ -1023,9 +1023,24 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">済（0.7.33）</div></td>
 </tr>
 <tr>
+<td data-label="番号">351</td>
+<td data-label="内容"><div class="cw xl">凍結の検査に、凍結の後にしか作れない物（実装のコード・テストのコード・ビルドの成果）を求める検査が入っても、汎用版の CI で気づけなかった（345）。凍結の直前の形の見本の案件で、<code class="nw">spec_check --release spec</code> がエラー 0 件になることを確かめる（<code>tests/harness/test_frozen_sample.py</code>。見本に無い原本〈バッチ・帳票・外部 IF・移行〉だけに掛かる検査は分からない）</div></td>
+<td data-label="状態"><div class="cw xl">済（未リリースの変更）</div></td>
+</tr>
+<tr>
 <td data-label="番号">353</td>
 <td data-label="内容"><div class="cw xl">クラウドセッションでは GitHub の GraphQL が 403 で止まり、<code class="nw">gh pr</code>・<code class="nw">gh issue</code>・<code class="nw">gh project</code> が動かない。汎用版の道具・Skill・担当の定義・設定のうち、これらを使う 26 ファイル（統括の Skill・チームの Skill・レビューの担当の定義・<code class="nw">tools/lead_merge.py</code>・<code class="nw">tools/phase_close.py</code> など。docs・テスト・workflow を除いて数えた）を REST の <code class="nw">gh api</code> に直す。直すまでは統括が REST で PR を作り、CI を読み、マージする（<a href="./guide-cloud.html">クラウドで動かす</a>）</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">359</td>
+<td data-label="内容"><div class="cw xl">TDD と BDD の二重の輪を build の手順と検査に入れる（オーナー 2026-12-25「TDDの思想とBDDの思想は同居できると思っているし守ってほしい」）。試しの案件の build の枝で、単体テストをシナリオの手順より先にコミットし（内から外）、画面の実装が並んで入ったテストは赤を見ていなかった</div></td>
+<td data-label="状態"><div class="cw xl">対応済み（未リリース）: <code class="nw">build-loop</code> の 2.5 節に二重の輪（外の輪の赤 → 内の輪の赤 → 確定 → 1 件ずつ緑とリファクタ → 外の輪の緑）とコミットの題の形を書き、<code class="nw">tools/loop_check.py</code>（DL1〜DL6: 外の輪が先・確定が実装より先・混ぜない・赤の記録・シナリオの結び付け・題の形）を案件の CI の PR で回す。<code class="nw">red_check.py --trailer</code> が赤の記録の行を出す。方法の台帳に MT-TS-14・MT-IM-06。残り: シナリオが宣言的か・ステップ定義の意味の重複（MT-TS-14 c）、リファクタを飛ばしたか（MT-IM-06 d）は見ない</div></td>
+</tr>
+<tr>
+<td data-label="番号">362</td>
+<td data-label="内容"><div class="cw xl">ヘッドレス（<code class="nw">claude -p</code>）で build-loop・design-team を回すと、統括の手番が終わってから 10 分で裏の担当が打ち切られ、途中の結果が捨てられる（試しの案件の実装の周 2026-12-25 で、API と画面 9 枚の担当 2 人が止まり、途中の変更 45 ファイルが残った）。公式の資料の headless「終了時のバックグラウンドタスク」と環境変数の頁に、既定 10 分の上限と <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS</code>（0 で上限なし）が書いてある</div></td>
+<td data-label="状態"><div class="cw xl">対応済み（未リリース）: 案件リードの起動の台本（<code class="nw">tools/lead_run.py</code>）・Actions の <code class="nw">build-loop</code>・<code class="nw">build-loop</code> と <code class="nw">design-team</code> の手順・<code class="nw">HARNESS.md</code>・手順書のコマンドに <code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1</code> と <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0</code> を付けた。片方でも抜けると <code class="nw">test_headless_env.py</code>（payload と根の両方）が落ちる。全体の上限は外の <code class="nw">timeout</code> が持つ。残り: claude -p を人が手で打つときに付け忘れるのは止められない（手順書のコマンドを写す前提）</div></td>
 </tr>
 </tbody>
 </table>
@@ -2402,6 +2417,51 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>未確認: 有料の規格（ISO/IEC/IEEE 29119-3・ISO/IEC 25010・ISO/IEC 20246・ISO 31000・ISO 9001・29148）の本文は読んでいない（台帳の本文の欄が 未確認 で、当てた にしない）。</li>
 <li>未確認: 案件の spec_check からは台帳の検査を回していない（汎用版の CI だけ）。案件で回すかは 251 で決める。</li>
 </ul>
+<h3 id="s-346-案件リードに人の指摘の進め方を持たせる-2026-12-24">346 案件リードに人の指摘の進め方を持たせる（2026-12-24）</h3>
+<p>オーナーの依頼「この先実案件を動かす際にオーケストレータの役割を担う claude は、今あなたが私から指摘されたりしている内容を同様に理解して活動するように準備して欲しい」「今後の指摘も同様に反映できるようにする必要がある」。汎用版を直す統括の記憶は作業フォルダごとに分かれ、案件で起動した案件リードには届かない。届く所（いつも読み込まれる HARNESS.md と Skill <code class="nw">lead</code>）に入れ、届いたかを試しの案件の写しで直す前と後を比べて測る。</p>
+<div class="tbl stack">
+<table class="n1 n3">
+<thead>
+<tr>
+<th>番号</th>
+<th>内容</th>
+<th>状態</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">346</td>
+<td data-label="内容"><div class="cw xl">統括が人から受けた指摘のうち、どの案件の統括にも要る進め方を <code class="nw">lead/references/conduct.md</code>（L1〜L18。決めごとに「止める」）に置き、HARNESS の案件リードの節と SKILL.md から指す。受け箱の行の主語（PR の番号・担当の名前）と、答えの出た行を聞き直す「聞きたいこと」（理由 <code class="nw">reask</code> が無いもの）は <code class="nw">lead_authority.py verify</code> が止める。人の新しい指摘は Skill <code class="nw">feedback-intake</code> で指摘の台帳（<code>docs/00-project/lead/feedback.yaml</code>）に原文・目的・仕分け・行き先・止める検査を 1 行で残し、どの案件にも要るものは汎用版への要望（HF）に上げる（案件から汎用版へ戻る道）。流れ漏れ（欄の空き・要望に上げていない a・c・2 回目の印と上げた対策の無い行）は <code>tools/feedback_ledger.py check</code> が止め、案件リードの Stop の hook の verify も同じ検査を回す</div></td>
+<td data-label="状態">対応済み（未リリース）</td>
+</tr>
+<tr>
+<td data-label="番号">346-4</td>
+<td data-label="内容"><div class="cw xl">汎用版を直す統括と、汎用版から作る案件の統括が、同じ振る舞いをリポジトリから読めるようにする（オーナーの依頼 2026-12-25「汎用版のリポジトリのオーケストレータとそこから作成されるオーケストレータへはあなたと同様の振る舞いができる仕組みを作っておいて」）。統括の手元にだけあった決まり・記憶・改善の台帳・指摘の台帳を 1 行 1 件に割り、conduct の L との対応表を作った。抜けていた進め方を L12〜L18（マージの前と後・担当の回し方・自分で気づいた問題の台帳・取り返せない操作と再開の控え・言葉と記録・段上げとレビュー・人を待たずに進める）として足し、根だけの決め（版と改版履歴・マージの順・push の前後・同期と試しの案件・worktree・担当の起こし方・守りの作り方）を <code class="nw">.claude/rules/root-lead.md</code> の R1〜R8 に置いて根の CLAUDE.md から読ませる（conduct は写さない）。自分で気づいた問題の行（<code class="nw">by: self</code>）に実測と測り方が無いと <code class="nw">feedback_ledger.py</code> が止める（FL7）。源は非公開なので対応表は統括の手元に置き、源の行が行き先（L・R）か当てない理由を持たないと <code class="nw">bin/conduct_map.py check</code> が落とす</div></td>
+<td data-label="状態">対応済み（未リリース）</td>
+</tr>
+<tr>
+<td data-label="番号">346-2</td>
+<td data-label="内容"><div class="cw xl">conduct の決めのうち「止める: なし」の行（報告と PR の本文の主語・1 枚の要約の形・画像を自分で開く・決まりの食い違いの順）を道具で止める。報告と PR の本文は書いた後に読む検査が無く、画像の目視は道具の記録（Read の呼び出し）でしか見られない</div></td>
+<td data-label="状態">未着手</td>
+</tr>
+<tr>
+<td data-label="番号">346-3</td>
+<td data-label="内容"><div class="cw xl">案件リードの振る舞いの評価（試しの案件の写しで、場面ごとに直す前と後を <code class="nw">claude -p</code> で比べる台本と採点表）を汎用版に置き、conduct を変えるたびに回す。今回は手元で 8 場面×2 回×前後を回した</div></td>
+<td data-label="状態">未着手</td>
+</tr>
+<tr>
+<td data-label="番号">352</td>
+<td data-label="内容"><div class="cw xl">build-loop の完了の条件に、新しい写しで立ち上げ方の手順どおりにログインしてメニューから画面を開く E2E を入れる。未実装の画面は押せない形で出す（人の指摘 2026-12-25「実装にメニュー画面も入れないと俺操作できなくね？」。完了の条件が機能ごとのテストで、人が操作する入口を通す確かめが無かった）</div></td>
+<td data-label="状態">未着手</td>
+</tr>
+<tr>
+<td data-label="番号">363</td>
+<td data-label="内容"><div class="cw xl">試験と実装を同じ commit に混ぜたら CI で止める検査（核の考え P5。外の輪のシナリオの赤の commit・内の輪の試験の赤の commit・実装の緑の commit を分ける）。今は <code class="nw">tools/red_check.py</code> が実装の前から通る試験を止めるだけで、commit の並びは統括が読んで確かめている</div></td>
+<td data-label="状態">未着手</td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
 <div class="tbl stack">

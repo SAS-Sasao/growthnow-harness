@@ -1,0 +1,16 @@
+meta: {title: 方式, renders_to: [{doc: DOC-D01, part: "1"}]}
+diagram:
+  layers: [{id: L1, name: アプリ, components: [{id: api, name: 業務の API, tech: TS-01}]}]
+  flows: []
+containers:
+  - {name: api, tech: FastAPI, responsibility: 受注の API}
+crosscutting:
+  - {topic: 認証, decision: ログインした人だけが使う}
+  - {topic: ログ, decision: 全操作を監査ログに残す（NF-01）}
+data_protection:
+  - {id: DP-01, topic: トランザクションの境界, decision: API の 1 回の呼び出しを 1 つのトランザクションにする}
+  - {id: DP-02, topic: 排他, method: 楽観ロック, when: 画面で読んでから更新する所, decision: 版の列を比べて更新する, applies: [受注の変更]}
+  - {id: DP-03, topic: 排他, method: 悲観ロック, when: 採番, decision: 行を先に取る, applies: [採番]}
+  - {id: DP-04, topic: 途中で止まったとき, decision: ロールバックする}
+  - {id: DP-05, topic: バッチの再開, decision: バッチは無い。足すときは処理した印を付ける}
+  - {id: DP-06, topic: 二重登録の防止, decision: 画面の受付の番号を 1 回だけ使う}

@@ -1,0 +1,17 @@
+meta: {title: 結合テスト, renders_to: [{doc: DOC-T03, part: "1"}]}
+items:
+  - id: IT-01
+    name: 受注の登録
+    kind: 画面
+    fn: [FN-001, FN-002]
+    screens: [SC-01]
+    apis: [API-001, API-002]
+    precondition: 架空の利用者「営業事務 A」がログインしていて、受注は 0 件
+    patterns:
+      - {id: P1, name: 登録できる, aspect: 正常, steps: [受注日を入れて登録する], input: [受注日 2026-12-01], expected: [受注の表に 1 件でき、受注番号が出る]}
+      - {id: P2, name: 受注日の誤り, aspect: 入力の誤り, error: DATE_INVALID, steps: [受注日を先の日にして登録する], input: [受注日 2099-01-01], expected: [メッセージ「受注日を確かめてください」が出て、受注は 0 件のまま]}
+      - {id: P3, name: 二度押し, aspect: 二重登録, steps: [登録を 2 回押す], input: [受注日 2026-12-01], expected: [受注の表は 1 件だけ]}
+      - {id: P4, name: 権限が無い, aspect: 権限, steps: [権限の無い利用者で登録する], input: [受注日 2026-12-01], expected: [登録できないと出て、受注は 0 件のまま]}
+      - {id: P5, name: 途中で止まる, aspect: 途中で止まったときの戻し, steps: [登録の途中で API を止める], input: [受注日 2026-12-01], expected: [受注の表は 0 件のまま]}
+      - {id: P6, name: 同時の更新, aspect: 排他の衝突, steps: [2 人で同じ受注を開いて直す], input: [版 1 の画面で保存する], expected: [後の人に読み直しが出て、受注は 1 件のまま]}
+      - {id: P7, name: 日付の形の誤り, aspect: 入力の誤り, error: DATE_FORMAT, steps: [受注日に文字を入れて探す], input: [受注日 abc], expected: [メッセージ「日付の形を確かめてください」が出る]}

@@ -2662,7 +2662,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>済（未リリースの変更）: 層 2 の <code class="nw">harness-dev</code>（汎用版を直す作業の進め方。台本 <code class="nw">changed-tests.sh</code>・<code class="nw">heavy.sh</code>・<code class="nw">check-before-push.sh</code>・<code class="nw">safe-push.sh</code> と、よくある失敗と防ぎ方 35 件）、層 1 の <code class="nw">customer-docs</code>（客先が読む文書の語と出し方）。どちらも決めごとに止める検査の名前を添え、挙げたテストが実在することを <code>tests/harness/test_dev_skills.py</code> が確かめる</li>
 <li>残り:
   1. 読ませ方の実測（各形 1 回・易しい課題）: 担当の定義の <code class="nw">skills</code> 欄で前もって読ませる形は、担当の始めに SKILL.md の全文が入った（担当の記録で確かめた）。置くだけで担当に任せる形は、担当が自分で Skill を呼んだ。指示で読ませる形・置くだけの形（統括の作業場所から起動）・今の長い共通の指示も回した<ul>
-<li>決まりの違反は形の間で差が出なかった（0〜2 件）。違反はどれも Skill の書き方のあいまいさか、指示どうしのぶつかりから出た（並びの置き場と「作業場所の外を変えない」・枝の切り直し。直した）。課題が易しく差が出にくいので、決まりを複数つなぐ課題と採点表で測り直す</li>
+<li>易しい課題では、決まりの違反は形の間で差が出なかった（0〜2 件）。違反はどれも Skill の書き方のあいまいさか、指示どうしのぶつかりから出た（並びの置き場と「作業場所の外を変えない」・枝の切り直し。直した）</li>
+<li>決まりを複数つなぐ課題（客先向けのスライドの題を直す。客先の語・版・改版履歴・雛形の作り直し・直す前に落ちるテスト・並び・push の前の検査・番号を同時に踏む）を、採点表 16 項目を先に決めて各 2 回回した。平均は前もって読ませる形 15.0、担当が自分で選ぶ形 15.5、今の長い共通の指示 13.5。差が出たのは客先の語で、Skill を持つ 4 回はどれも「変更の確認依頼」と発注元の語にした。共通の指示の 2 回はどちらも題に「AI」を入れた（1 回は「PR」も。後から入った客先の語の検査に止められて直した）</li>
 <li>試しで見つけた穴（直した）: 根の CLAUDE.md と Skill の食い違い（版・全件）、push の前の検査と push が 1 つの台本だった、根の全件の pytest が速い列に入る、選ぶテストが無いと終了 1、bin の道具を読むテストを選ばない</li>
 <li>試しで見つけた穴（後で）: <code class="nw">--check</code> を持つ道具（12 本）の 0 件のときの文がそろっていない（共通の関数にする案）。番号の道具が作業場所の外を書き、「外を変えない」指示とぶつかる
   2. 案件の担当の定義（<code class="nw">payload/.claude/agents</code>）に <code class="nw">skills</code> 欄を足し、担当ごとに読む Skill を決める（Claude Code のサブエージェントの <code class="nw">skills</code> 欄は Skill の全文を起動時に入れる。<code>disable-model-invocation: true</code> の Skill は入れられない）。既存の Skill の拡張は 0.8.0 の後

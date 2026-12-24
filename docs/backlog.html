@@ -543,6 +543,66 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">限界として <code class="nw">HARNESS.md</code> に書いた（下の「172〜173」の節）</div></td>
 </tr>
 <tr>
+<td data-label="番号">240</td>
+<td data-label="内容"><div class="cw xl">画面の定義から骨組みを組み立てる道具（<code class="nw">screen_build.py</code>）を、同じ型の 2 画面を手作りと比べて測ってから作る（雛形と測り方は <code class="nw">templates/ui/</code>）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（試しの案件の実装の段で）</div></td>
+</tr>
+<tr>
+<td data-label="番号">241</td>
+<td data-label="内容"><div class="cw xl">試しの案件の画面に型・操作・共通メッセージの参照を入れ、<code class="nw">ui-parts.yaml</code> と <code class="nw">common-candidates.yaml</code> を書く（共通部品の仕組みを当てた最初の結果）。候補の閾値（3 か所）は、ここで誤検知の数を数えてから決める</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">242</td>
+<td data-label="内容"><div class="cw xl">共通部品と見本の画面を作る周を試しの案件で 1 回回し、<code class="nw">build-loop</code> の手順を直す</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">243</td>
+<td data-label="内容"><div class="cw xl">帳票にも型と部品（見出し・ページの番号・出力した人と日時）を定義する。今の共通部品の仕組みは画面だけ</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">244</td>
+<td data-label="内容"><div class="cw xl">影響を引く輪: <code class="nw">impact.py</code> が型・部品・共通メッセージ・見本のデータの変更を、使う画面・API・テスト・コードへ辿る。<code class="nw">visual-check</code> の撮り直しは、部品を使う画面だけに絞る</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
+</tr>
+<tr>
+<td data-label="番号">245</td>
+<td data-label="内容"><div class="cw xl">使い続ける輪（lint）: 業務の画面（<code class="nw">src/web/internal</code>・<code class="nw">portal</code>）で、API の直の呼び出し・画面の文言・色や余白の値を直に書いたら止める。技術スタックの lint に足す（部品の元の道具の読み込み・社内向けと社外向けの読み込み・共通の文言の写しは <code class="nw">spec_check</code> の UI11 が見る）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
+</tr>
+<tr>
+<td data-label="番号">246</td>
+<td data-label="内容"><div class="cw xl">共通のエラーのコードと文言を、方式設計書・API 定義・共通メッセージの 1 つの出どころから作る</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">247</td>
+<td data-label="内容"><div class="cw xl">画面一覧の 3 章の「使う部品」が型ごとに繰り返して長い。ほとんどの型で使う部品は表の前の文にまとめ、列は型ごとに違う部品だけにした。全画面で使う部品の「使う画面」は件数で出す</div></td>
+<td data-label="状態"><div class="cw xl">済</div></td>
+</tr>
+<tr>
+<td data-label="番号">248</td>
+<td data-label="内容"><div class="cw xl">使い続ける輪（コードの重複）: <code class="nw">common_scan --code</code> が <code class="nw">src/</code> の字句の重複（閾値 50 字句は仮の値）を数え、CI で前の main より増えたら落とす。重複の道具は技術スタックで確定する</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
+</tr>
+<tr>
+<td data-label="番号">249</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">common_scan</code> の数える層をバッチ・帳票・テスト・文書に広げる（今の版は画面と API。ほかの層は点検表の項目だけ）。見本のデータの組と手順の部品の原本 <code class="nw">test-fixtures.yaml</code> も足す</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">304</td>
+<td data-label="内容"><div class="cw xl">明細の行の上限の注意（99 行まで・50 行までなど）が共通の候補に出ない。上限の数を差し込みにした共通の文言を候補にする</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">305</td>
+<td data-label="内容"><div class="cw xl">画面一覧の Excel の「共通部品」のシートは行の高さが余り、1 頁に 4 部品しか入らない頁がある。行の高さの見積もりを折り返しの実寸に合わせる</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
 <td data-label="番号">174</td>
 <td data-label="内容"><div class="cw xl">D11 の明細の判定（主キーが親の主キー + ほかの列）が、版の行のマスタ（標準単価 = 商品のキー + 適用開始日）と受付の記録（キー + 利用者 + API）まで明細と見て、「名前はヘッダの名前 + 明細」と言う（0.7.6 で試しの案件に当てて分かった。重さは低。D11.物理名は論理名に合わせるので出ない）</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
@@ -1442,7 +1502,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <p><strong>期待値の守り（0.7.12）に残る穴</strong>: 上の表の 176〜182 に 1 行ずつ書いた。</p>
 <h3 id="s-187-部分の凍結と内部の問合せの混入の検査の残り">187 部分の凍結と内部の問合せの混入の検査の残り</h3>
 <ul>
-<li>画面の ID（<code class="nw">SC-NN</code>）が <code class="nw">spec_check</code> の ID の形に当たらず、全部の凍結の参照切れと <code class="nw">blocks</code> が画面を見ていない件は、画面の ID の形を直す別の PR（backlog 271〜273 の範囲）で直す</li>
+<li>画面の ID（<code class="nw">SC-NN</code>）が <code class="nw">spec_check</code> の ID の形に当たらず、全部の凍結の参照切れと <code class="nw">blocks</code> が画面を見ていない件は、画面の ID の形を直す PR（backlog 271）で 0.7.21 に直した</li>
 <li>部分の凍結の止めすぎは、全部の凍結を測る段で数える</li>
 <li>部分の凍結: <code class="nw">--features</code> の名前の誤りが、全部の検査を回した後に分かる。検査の前に確かめる</li>
 <li><code class="nw">Q5.語</code> は漢字の続きを 1 語にするので、語でない切れ目も拾う（試しの写しの 7 語を見て決める）</li>
@@ -2054,6 +2114,51 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">303</td>
 <td data-label="確かめたこと"><div class="cw xl">部分の凍結で、凍結しない画面の原本の Y5（値がカンマで切れて読まれる）が対象外に下がった。原本の読み違いは、どの機能に響くかを読んだ結果からは言えない</div></td>
 <td data-label="未確認・案"><div class="cw xl">済み（0.7.17）。Y の番号を足すときは、いつも止めるか指す先の検査かを決めないとテストが落ちる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-271-276-参照の検査が読まない-ID-2026-12-24-案件からの要望-12-件の突き合わせで分かった">271〜276 参照の検査が読まない ID（2026-12-24。案件からの要望 12 件の突き合わせで分かった）</h3>
+<p>無い画面 <code class="nw">SC-99</code> を指してもエラーにならなかった。公開の試しの案件の写しで、参照の項目に出る ID の接頭 37 種類に、無い番号を 1 件ずつ差し込んで <code class="nw">spec_check</code> が見つけるかを測った（直す前は見つけない種類が 4、直した後は 3）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>状態・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">271</td>
+<td data-label="確かめたこと"><div class="cw xl">ID の形（<code class="nw">spec_check.py</code> の <code class="nw">ID_RE</code>）が画面を 3 桁としていて、<code class="nw">SC-NN</code> の参照がどれも検査されていなかった。<code class="nw">impact.py</code> の波及の調べと <code class="nw">inquiries.py link</code> も同じ形を使うため、画面を読んでいなかった。案件からの要望の「<code class="nw">link --dry-run</code> が SC-30 を毎回出す」（試しの案件の HF-004）もこれが原因</div></td>
+<td data-label="状態・案"><div class="cw xl">済み（0.7.21）。桁を決めない形にし、形の定義を <code class="nw">tools/id_shapes.py</code> の 1 か所にまとめた（<code>tests/tools/test_id_shapes.py</code> が、ほかの道具の正規表現の定数を ID の見本に当てて自前の形を落とし、雛形の ID の漏れも落とす）。形の違う書き方は Y6（警告・中）で出す。案件の HF-004 の状態は、同期の後に反映済みへ直す</div></td>
+</tr>
+<tr>
+<td data-label="番号">272</td>
+<td data-label="確かめたこと"><div class="cw xl">実在を Y3 が見ない接頭（<code class="nw">id_shapes.py</code> の <code class="nw">UNCHECKED_KINDS</code>。<code class="nw">ENV</code>・<code class="nw">IP</code>・<code class="nw">SV</code> など）は、無い番号を指しても見つけない（<code class="nw">ENV</code>・<code class="nw">IP</code>・<code class="nw">SV</code> は差し込みで確かめた）。定義の場所が ID の登録簿に入っていないので、<code class="nw">CHECKED_KINDS</code> に移すだけでは足りない</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。定義の場所を登録してから移す。専用の検査（移行の Z5、インフラの I4 など）で見ている種類の範囲は未確認</div></td>
+</tr>
+<tr>
+<td data-label="番号">273</td>
+<td data-label="確かめたこと"><div class="cw xl">参照の実在を見る項目の名前の一覧（<code class="nw">REF_KEYS</code>）に無いキー（<code class="nw">by</code>・<code class="nw">protection</code>・<code class="nw">api</code>・<code class="nw">decision</code>・<code class="nw">env</code> など）の ID は、Y3 が見ない。試しの案件の写しでは <code class="nw">ID_RE</code> の種類の ID がこうしたキーに 3220 件あり、定義の無いものは 0 件だった</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。原本の形（schemas.md）から ID を持つキーを集めて <code class="nw">REF_KEYS</code> と突き合わせる。専用の検査で見ているキーの範囲は未確認</div></td>
+</tr>
+<tr>
+<td data-label="番号">274</td>
+<td data-label="確かめたこと"><div class="cw xl">画面をまたぐ方式の問合せ（試しの案件の INQ-121 の同時の更新、INQ-177 の一覧の件数の型）は、<code class="nw">link</code> でそろえると同じ問合せが 8 画面の <code class="nw">inquiry</code> に入る。誤りではないが、画面の一覧が問合せの番号で埋まる</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。画面の側は方式の決定（ADR）を 1 か所指せば足りる、という扱いを B1 に入れるかを設計の側で決める</div></td>
+</tr>
+<tr>
+<td data-label="番号">275</td>
+<td data-label="確かめたこと"><div class="cw xl">画面が波及に入ったことで、画面を起点にした <code class="nw">impact.py</code> の下流は 0 件から約 1,900 件（試しの案件のほぼ全部）になった。推移的にたどりすぎる性質は前からあり、「影響範囲（impact.py）」の行と同じである。<code class="nw">build-loop</code> の「改訂で直すのは impact の出した所だけ」は、画面を変えたとき実質「全部」になる</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。たどる深さか関係の種類を絞る案を、影響範囲の行と合わせて決める</div></td>
+</tr>
+<tr>
+<td data-label="番号">276</td>
+<td data-label="確かめたこと"><div class="cw xl">地の文も書く項目（<code class="nw">blocks</code>・<code class="nw">rules</code>・<code class="nw">to</code> など）は、値の全体が ID の書き損じに見えるものだけを Y6 にする。文の中の書き損じ（「SC01 の画面」）と、区切りが無く 1 桁のもの（<code class="nw">SC1</code>）は出ない</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。地の文と ID を分けて書く項目に原本の形を変えるかを決める</div></td>
 </tr>
 </tbody>
 </table>

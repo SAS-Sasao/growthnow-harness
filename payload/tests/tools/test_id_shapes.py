@@ -1,0 +1,236 @@
+"""ID の形（tools/id_shapes.py）が原本で使う ID と合うこと、形の定義が 1 か所であること、形の違う参照が黙って通らないことを確かめる。
+
+形に当たらない参照は検査されずに黙って通る。画面の ID（SC-NN）を 3 桁と書いていたため、無い画面を指してもエラーにならず、
+問合せの blocks の画面も読まれなかった。
+"""
+import ast
+import pathlib
+import re
+
+import id_shapes
+import inquiries
+import pytest
+import spec_check
+
+from test_spec_check import OK_REQ, R, codes, make
+
+PAYLOAD = pathlib.Path(__file__).resolve().parents[2]
+BLANK = PAYLOAD / "templates/blank/原本"
+
+def inquiry(blocks: str) -> str:
+    return f"items:\n  - {{id: INQ-001, stage: 要件, status: 下書き, blocks: [{blocks}]}}\n"
+
+
+def y3(root) -> str:
+    return " / ".join(i["msg"] for i in spec_check.run(root, None, False).items if i["code"] == "Y3")
+
+
+def template_ids() -> list[str]:
+    out = []
+    for p in sorted(BLANK.rglob("*.yaml")):
+        out += re.findall(r"(?:^|[{,])\s*-?\s*(?:x-)?id:\s*[\"']?([A-Z]{1,4}-\d+)\b", p.read_text(encoding="utf-8"), re.M)
+    return out
+
+
+def test_雛形の_ID_は_ID_RE_に当たる():
+    ids = template_ids()
+    assert len(ids) > 30, "雛形の ID を読めていない"
+    missed = sorted({i for i in ids if i.split("-")[0] not in id_shapes.UNCHECKED_KINDS and not spec_check.ID_RE.fullmatch(i)})
+    assert missed == []
+
+
+@pytest.mark.parametrize("ref", ["SC-99", "SC-099", "FN-999", "FN-01", "UT-1000", "BT-100", "TL-999"])
+def test_無い_ID_を指すと桁が違っても_Y3(tmp_path, ref):
+    files = dict(OK_REQ)
+    files[R("inquiries.yaml")] = inquiry(ref)
+    assert ref in y3(make(tmp_path, files))
+
+
+def test_問合せの候補の番号は画面と読まない(tmp_path):
+    files = dict(OK_REQ)
+    files[R("inquiries.yaml")] = inquiry("C-SC-01")
+    assert y3(make(tmp_path, files)) == ""
+
+
+def test_要件の想定の画面を指しても_Y3_にしない(tmp_path):
+    files = dict(OK_REQ)
+    files[R("functional-requirements.yaml")] = OK_REQ[R("functional-requirements.yaml")].rstrip() + """
+        screens:
+          - {id: SC-01, name: 受注登録, functions: [FN-001], status: 想定}
+    """
+    files[R("inquiries.yaml")] = inquiry("SC-01")
+    assert y3(make(tmp_path, files)) == ""
+
+
+def test_画面の問合せの対応が両方向なら_B1_も_link_も出さない(tmp_path, capsys):
+    files = dict(OK_REQ)
+    files[R("inquiries.yaml")] = inquiry("SC-30")
+    files[R("screens.yaml", "docs/02-design")] = "items:\n  - {id: SC-30, name: 受注一覧, fn: [FN-001], inquiry: INQ-001}\n"
+    root = make(tmp_path, files)
+    assert "B1" not in codes(root, level="info")
+    inquiries.link(root, True)
+    assert "link（dry-run）: 0 件" in capsys.readouterr().out
+
+
+def test_画面の問合せの対応が片方向なら_B1(tmp_path):
+    files = dict(OK_REQ)
+    files[R("inquiries.yaml")] = inquiry("SC-30")
+    files[R("screens.yaml", "docs/02-design")] = "items:\n  - {id: SC-30, name: 受注一覧, fn: [FN-001]}\n"
+    assert "B1" in codes(make(tmp_path, files), level="info")
+
+
+def test_桁あふれの問合せの番号でも対応の片方向を見る(tmp_path):
+    files = dict(OK_REQ)
+    files[R("inquiries.yaml")] = "items:\n  - {id: INQ-1000, stage: 要件, status: 下書き, blocks: [FN-001]}\n"
+    assert "B1" in codes(make(tmp_path, files), level="info")
+
+
+def test_追跡表の行は_現行に無い新規の行も指せる(tmp_path):
+    files = dict(OK_REQ)
+    files[R("traceability.yaml")] = "items:\n  - {id: TL-001, business: main, function: 受注, class: 踏襲}\nnew:\n  - {id: TL-101}\n"
+    files[R("inquiries.yaml")] = inquiry("TL-001, TL-101")
+    assert y3(make(tmp_path, files)) == ""
+
+
+# ---------------------------------------------------------------- ID の形の定義は 1 か所（tools/id_shapes.py）
+# 書き方（字面）ではなく働きで見る。ソースの正規表現の定数を全部集め、ID の見本に当てる。当たれば自前の ID の形
+_KINDS = sorted({i.split("-")[0] for i in template_ids()} | set(id_shapes.KINDS) | {"IB", "HF", "SS", "ZZ"})
+_IDS = [f"{k}-{n}" for k in _KINDS for n in ("1", "01", "001", "0001")] + ["C-SC-01"]   # 最後は採番前の問合せの候補
+_NOT_IDS = ("word", "ABC", "ab-cd", "word 12", "受注")    # ここにも当たる形（.+ ・ [\w-]+ ・末尾の数字 など）は ID の形ではない
+_AROUND = ("{}", "@{}", "（{}）", " {} ")                # 前後に決まった字が要る形（タグ・かっこ書き）
+_LOOKS_REGEX = re.compile(r"\\[dwsbDWSB]|\[[^\]]+\]|\(\?|^\^|\$$")
+_JS_LITERAL = re.compile(r"(?<![\w<])/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[ ])+)/[gimsuy]*(?=[\s.,;)\]]|$)")   # JS の /…/
+
+
+def _parts(node, names: dict[str, str]) -> list:
+    """文字列の式を、定数の部分（str）と実行時に決まる部分（None）に分ける。id_shapes から読む部分は空にする。"""
+    if isinstance(node, ast.Constant):
+        return [node.value] if isinstance(node.value, str) else [None]
+    if isinstance(node, ast.JoinedStr):
+        return [x for v in node.values for x in _parts(v.value if isinstance(v, ast.FormattedValue) else v, names)]
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _parts(node.left, names) + _parts(node.right, names)
+    if isinstance(node, ast.Name) and node.id in names:
+        return [names[node.id]]
+    return [""] if any(isinstance(n, ast.Name) and n.id == "id_shapes" for n in ast.walk(node)) else [None]
+
+
+def regex_constants(source: str) -> list[str]:
+    """ソースの中の正規表現の定数（組み立てる式は 1 本にし、JS の /…/ は取り出す）。説明の文字列は除く。
+    % の書式・str.format・join で組んだものは拾わない。"""
+    tree = ast.parse(source)
+    skip = {id(n.body[0].value) for n in ast.walk(tree)
+            if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)}
+    names = {n.targets[0].id: n.value.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)
+             and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)}
+    out = []
+    for node in ast.walk(tree):   # 外側の式を先にたどるので、組み立てた式の部品は 2 度見ない
+        if id(node) in skip or not isinstance(node, (ast.Constant, ast.JoinedStr, ast.BinOp)):
+            continue
+        parts = _parts(node, names)
+        fixed = "".join(x for x in parts if x)
+        if not fixed:
+            continue
+        skip |= {id(n) for n in ast.walk(node)}
+        if not _LOOKS_REGEX.search(fixed):
+            continue
+        fills = ("[A-Z]{1,4}", r"\d+") if None in parts else ("",)   # 実行時の部分は接頭か番号とみなす
+        out += ["".join(fill if x is None else x for x in parts) for fill in fills]
+        if "\n" in fixed:
+            out += _JS_LITERAL.findall(fixed)
+    return out
+
+
+def reads_id(pattern: str) -> bool:
+    """見本の ID を丸ごと読み、ID でない語は同じ所で読まない。"""
+    for flags in (0, re.I):
+        try:
+            rx = re.compile(pattern, flags)
+        except (re.error, OverflowError):
+            return False
+
+        def covers(around: str, word: str) -> bool:
+            at = around.index("{}")
+            return any(m.start() <= at and m.end() >= at + len(word) for m in rx.finditer(around.format(word)))
+
+        for around in _AROUND:
+            if any(covers(around, i) for i in _IDS) and not any(covers(around, w) for w in _NOT_IDS):
+                return True
+    return False
+
+
+def homemade_in(source: str) -> list[str]:
+    return sorted({p for p in regex_constants(source) if reads_id(p)})
+
+
+@pytest.mark.parametrize("code", [
+    r"X = re.compile(r'\bSH-\d{2,3}\b')", r"X = re.compile(r'^(BT|IF)-\d+')", r"X = re.compile(r'\bINQ-(\d{3})\b')",
+    r"X = re.compile(r'@([A-Z]{2,3}-\d{2,3})\b')", r"X = re.compile(r'[（(]?[A-Z]{1,4}-\d{2,4}[）)]?')",
+    r"X = re.compile(r'^SS-\d{2}$')", r"X = re.compile(r'^(?:[A-Z]{1,6}(?:-[A-Z0-9]{1,8})+|\d+(?:\.\d+)*)$')",
+    r"X = re.compile(r'^([A-Z]{1,6}(?:-[A-Z]{1,4})?)-\d+$')", r"X = re.compile(r'[A-Z]+[-]\d+')",
+    r"X = re.compile(r'[B-Z][A-Z]?-?[0-9][0-9]')", r"X = re.compile('(?:' + '|'.join(k) + r')-\d+')",
+    r"X = re.compile(rf'\b{prefix}-\d+\b')", 'JS = "const a = 1;\\nconst R = /\\\\b[A-Z]{1,4}-\\\\d+/g;\\n"',
+])
+def test_自前の形の見つけ方は書き方によらず拾う(code):
+    assert homemade_in(f"import re\n{code}\n")
+
+
+@pytest.mark.parametrize("code", [
+    r"X = re.compile(r'\d{4}-\d{2}-\d{2}')", r"X = re.compile(r'[\w.-]+')", r"X = re.compile(r'(\S+)')",
+    r"X = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')", r"X = re.compile(r'\b[A-F](?:\.\d+)+')",
+    """X = re.compile(rf'{id_shapes.of("SH", "AR")}$')""", r"X = f'IB-{n:04d}'", r"X = 'SC-01 の画面'",
+])
+def test_ID_でない形は拾わない(code):
+    assert homemade_in(f"import re\n{code}\n") == []
+
+
+NOT_ID: dict[tuple[str, str], str] = {}   # (ファイル, 正規表現): ID の形ではないと言える理由
+
+
+def test_ID_の形は_id_shapes_だけに書く():
+    files = [p for base in ("tools", ".claude/hooks") for p in sorted((PAYLOAD / base).rglob("*.py")) if p.name != "id_shapes.py"]
+    assert len(files) > 50
+    found = {(p.relative_to(PAYLOAD).as_posix(), rx) for p in files for rx in homemade_in(p.read_text(encoding="utf-8"))}
+    assert set(NOT_ID) <= found, "除外した正規表現が無くなった。NOT_ID から外す"
+    assert sorted(found - set(NOT_ID)) == [], "ID の形は tools/id_shapes.py に足して、そこから読む"
+
+
+# ---------------------------------------------------------------- 参照の種類 × 形の違い
+ALL_KINDS = sorted(id_shapes.KINDS)
+MALFORMED = {
+    "接尾辞": lambda k: f"{k}-01a",
+    "区切りなし": lambda k: f"{k}01",
+    "全角の横棒": lambda k: f"{k}－01",
+    "小文字": lambda k: f"{k.lower()}-01",
+}
+
+
+def messages(root, code: str) -> str:
+    return "\n".join(i["msg"] for i in spec_check.run(root, None, False).items if i["code"] == code)
+
+
+@pytest.mark.parametrize("key", ["blocks", "fn"])   # blocks は地の文も入る項目、fn は ID だけの項目
+def test_参照の種類ごとに形の違う書き方は黙って通らない(tmp_path, key):
+    over = [f"{k}-99999" for k in id_shapes.CHECKED_KINDS]                        # 桁違い（形は ID。無いので Y3）
+    bad = [f(k) for k in ALL_KINDS for f in MALFORMED.values()]              # 形の違う書き方（Y6）
+    files = dict(OK_REQ)
+    values = ", ".join(f'"{v}"' for v in over + bad)
+    files[R("inquiries.yaml")] = f"items:\n  - {{id: INQ-001, stage: 要件, status: 下書き, {key}: [{values}]}}\n"
+    root = make(tmp_path, files)
+    items = spec_check.run(root, None, False).items
+    y3, y6 = ("\n".join(i["msg"] for i in items if i["code"] == c) for c in ("Y3", "Y6"))
+    assert [v for v in over if f"の {v} が" not in y3] == [] and [v for v in bad if f"「{v}」" not in y6] == []
+
+
+def test_地の文と空の値は_Y6_にしない(tmp_path):
+    files = dict(OK_REQ)
+    files[R("inquiries.yaml")] = ('items:\n  - {id: INQ-001, stage: 要件, status: 下書き, blocks: ["開発の環境を作る日（2027-09）", "EC2 を 2 台", '
+                                  '"S3", "SC-01 の画面", "C-SC-01", ""], fn: [TBD, FN-001], to: ["取り消し", "2028-03"]}\n')
+    assert "Y6" not in codes(make(tmp_path, files), level="warn")
+
+
+def test_ID_だけの項目に名前を書くと_Y6(tmp_path):
+    files = dict(OK_REQ)
+    files[R("inquiries.yaml")] = 'items:\n  - {id: INQ-001, stage: 要件, status: 下書き, fn: ["受注の登録"], screens: ["SC-01、SC02"]}\n'
+    y6 = messages(make(tmp_path, files), "Y6")
+    assert "受注の登録" in y6 and "SC02" in y6

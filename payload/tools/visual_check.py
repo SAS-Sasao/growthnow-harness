@@ -62,6 +62,7 @@ import tempfile
 import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import doc_layout as L  # noqa: E402
 import line_breaks as LB  # noqa: E402  （スライドの文の改行の質）
@@ -72,7 +73,7 @@ STATE = ".claude/state/visual"
 SAMPLE = re.compile(r"○○|△△|●●|□□|ＸＸ|(?<![A-WYZa-wyz0-9])X{2,}(?![A-WYZa-wyz0-9])|（サンプル）")
 VIEWS = [("desktop-light", 1280, 900, "light"), ("desktop-dark", 1280, 900, "dark"), ("tablet-light", 834, 1112, "light"),
          ("mobile-light", 390, 844, "light")]
-ID_TOKEN = re.compile(r"(?<![A-Za-z0-9_-])((?:DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)|(?:[A-Z]{1,4}-\d{1,4}(?:\.\d+)*))(?![A-Za-z0-9_]|-\d)")
+ID_TOKEN = id_shapes.LINK_RE
 KINDS = {".html": "html", ".htm": "html", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx"}
 # これが変わったら --changed-from でも全部を見る（fnmatch の形。* は / もまたぐ）
 FULL_WHEN = (".github/workflows/visual-check.yml", "tools/visual_check.py", "tools/line_breaks.py", "tools/doc_layout.py",
@@ -696,7 +697,7 @@ HTML_JS = r"""
   out.mostRows = mostRows; out.mostCols = mostCols;
   // 定義のある ID（この頁のアンカー）がリンクになっていない
   const anchors = new Set([...document.querySelectorAll('[id^="id-"]')].map(e => e.id.slice(3)));
-  const re = /(?<![A-Za-z0-9_-])((?:DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)|(?:[A-Z]{1,4}-\d{1,4}(?:\.\d+)*))(?![A-Za-z0-9_]|-\d)/g;
+  const re = /__ID_LINK__/g;
   const walker = document.createTreeWalker(document.querySelector('main') || document.body, NodeFilter.SHOW_TEXT);
   const useen = new Set();
   while (walker.nextNode()) {
@@ -732,7 +733,7 @@ HTML_JS = r"""
   });
   return out;
 }
-"""
+""".replace("__ID_LINK__", id_shapes.LINK_RE.pattern)
 
 
 def shot_table(page, loc, png: pathlib.Path, width: int) -> bool:

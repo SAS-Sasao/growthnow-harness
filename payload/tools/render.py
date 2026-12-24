@@ -37,6 +37,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import id_shapes
 
 import yaml
 
@@ -209,6 +210,16 @@ SCHEMA_LABELS = {
 }
 for _k, _v in SCHEMA_LABELS.items():
     LABELS.setdefault(_k, _v)
+# 画面の型と共通部品（ui-parts.yaml）と画面の詳細の項目（オーナー指摘 2026-12-24）
+for _k, _v in {"a11y": "使いやすさの決まり", "checked_by": "確認の方法", "common_codes": "共通のエラーのコード", "handles": "扱うエラー",
+               "match": "項目の型", "pattern": "画面の型", "placeholder": "差し込みの書き方", "slots": "差し込む区画",
+               "sortable": "並べ替えできる列", "suru": "語尾の決め", "use": "使う場面", "words": "当たる言葉", "wraps": "部品の元の道具",
+               "header": "見出しの区画", "back": "戻るの言い方", "actions": "画面の操作", "base": "素の値", "bg": "地の色", "color": "色",
+               "contrast": "文字と地の対比", "fg": "文字の色", "formats": "書式", "sc": "達成基準", "tokens": "色と寸法", "wording": "言い方の決め"}.items():
+    LABELS.setdefault(_k, _v)
+FILE_LABELS["ui-parts.yaml"] = {"areas": "区画", "parts": "部品", "lines": "明細の区画", "rule": "決め事", "rules": "決め事",
+                                "target": "目標", "basis": "根拠", "ref": "共通メッセージ"}
+FILE_LABELS["screen-detail.yaml"] = {"areas": "区画", "lines": "明細の区画", "ref": "共通メッセージ"}
 FILE_LABELS["data-model.yaml"] = {"areas": "主題領域"}
 FILE_LABELS["legacy-spec.yaml"] = {"review": "読み合わせ"}
 FILE_LABELS.setdefault("traceability.yaml", {}).update({"class": "現行の機能の区分", "spec": "根拠の現行仕様", "decided": "区分の決定の記録", "incompat": "非互換の元"})
@@ -514,7 +525,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
         if base.exists():
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
-                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE):   # 実行の記録・改版の記録・環境の記録・テーラリングは文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列）
+                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, "docs/02-design/common-candidates.yaml"):   # 実行の記録・改版の記録・環境の記録・テーラリングは文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列。共通の候補の採否は社内向けの作業の記録）
                     out[rel] = load(p)
     return out
 
@@ -659,7 +670,7 @@ def esc(v) -> str:
     return html.escape(str(v))
 
 
-ID_RE = re.compile(r"(?<![A-Za-z0-9_-])((?:DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)|(?:[A-Z]{1,4}-\d{1,4}(?:\.\d+)*))(?![A-Za-z0-9_]|-\d)")
+ID_RE = id_shapes.LINK_RE
 NIL = '<span class="nil">—</span>'
 WIDE = 8            # 列がこれより多い表は、主な列だけを表にし、残りを行の下に「項目: 値」で並べる
 # 文の列（説明・規則・例外など）: 中の ID を日本語に言い換え（people.Names.prose）、表では横に広く取る（オーナー 2026-12-19

@@ -1,11 +1,18 @@
 # 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
 id: SC-01
 purpose: ここに目的を書く
+pattern: PT-06   # 画面の型（ui-parts.yaml の patterns）。無いと UI1
+slots:   # 型の差し込む口に入れる区画の名前。型の区画でも口でもない区画は UI1
+  header: ここに見出しの区画を書く
+  lines: ここに明細の区画を書く
 layout:   # 区画ごとに並ぶ項目（上から・左から）。image に画面の見本の画像（任意）
   areas:
-  - name: ここに名前を書く
+  - name: ここに名前を書く   # 値の並びは写さない（maps_to の属性から引く。UI7）
     items:
     - ここに項目を書く
+actions:   # 操作の帯のボタン。kind: 主 / 通常 / 取り返せない / 戻る。取り返せない操作は confirm が要る（UI5）
+- label: ここに短い名前を書く
+  kind: 主
 fields:
 - name: ここに名前を書く
   area: ここに置き場所の区画を書く
@@ -23,24 +30,28 @@ events:   # きっかけ → 処理 → 移る先（画面一覧の画面）。�
   api: API-001
   next: SC-01   # 一覧の行を選んで移る先
   message: MSG-01
-messages:
+messages:   # 共通の場面は文言を書かず ref で指す。差し込みは vars。画面だけの文言にする理由は own
 - id: MSG-01
   kind: 完了
   text: ここに本文を書く
   when: ここにいつを書く
+  ref: MSG-C01
 search:   # 探し方: 一致 / 部分一致 / 範囲 / 選択 / 複数選択。日付の範囲が要らない画面は {conditions: [...], no_date: 理由}
 - name: ここに名前を書く
   kind: 範囲
   maps_to: ここに対応するものを書く
   default: ここに既定を書く
+  type: ここに種類を書く
 list:   # 一覧（出力の項目）
   columns:
   - ここに列を書く
   sort:
   - by: ここに誰がを書く
     order: ここに順を書く
-  page:   # 1 ページの件数・出せる上限・超えたとき
+  page:   # 1 ページの件数・出せる上限・超えたとき。型の既定と同じなら書かない
     size: 0
     max: 0
     over: ここに超過時を書く
+  sortable:   # 列の見出しで並べ替えてよい列。API の sort の enum と同じ（UI3）
+  - ここに並べ替えできる列を書く
   next: SC-01

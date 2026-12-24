@@ -192,10 +192,12 @@ def shapes(root: pathlib.Path) -> dict[tuple[str, str], dict]:
 # ---------------------------------------------------------------- 値を空にする
 ID_VALUE = re.compile(r"^(?:[A-Z]{1,6}(?:-[A-Z0-9]{1,8})+(?:[.#][^\s、。]*)?|[A-F](?:\.\d+)+|\d+(?:\.\d+)*)$")
 TYPE_VALUE = re.compile(r"^(?:string|decimal)\(\d+(?:,\d+)?\)$|^(?:string|integer|bigint|date|timestamp|boolean|text|int)$")
-FIXED_KEYS = {"kind", "status", "means", "op", "io", "currency", "technique", "stage"}   # 決まった値の項目は例の値を残す
+FIXED_KEYS = {"kind", "status", "means", "op", "io", "currency", "technique", "stage", "placeholder", "suru", "sc", "checked_by"}   # 決まった値の項目は例の値を残す
 LIST_KEYS = {"type", "area", "category", "level", "impact", "likelihood", "handling"}   # docs/lists.yaml にある値なら残す項目
 KEEP_NUMBERS = {"order", "level", "no", "seq", "priority", "years", "days_per_month", "phase", "step", "step_minutes"}
 def label(key: str, file: str = "") -> str:
+    if re.match(r"SC-\d", file):   # 画面の詳細は 1 画面 1 ファイル。呼び名の表は 1 つにまとめる
+        file = "screen-detail.yaml"
     v = R.FILE_LABELS.get(file, {}).get(key) or R.LABELS.get(key)
     return v if v else str(key)
 
@@ -216,7 +218,8 @@ def blank(value, key: str, comments: dict, fixed: set[str], file: str = ""):
             if isinstance(k, bool):   # 例の「yes:」「no:」は YAML では真偽の鍵になる
                 k = "yes" if k else "no"
             if k not in SKIP_KEYS:
-                out[k] = v if k == "meta" else blank(v, str(k), comments, fixed, file)
+                keep = k == "meta" or (file == "ui-parts.yaml" and k in ("tokens", "contrast"))   # 色と寸法と対比の組は例の値を残す
+                out[k] = v if keep else blank(v, str(k), comments, fixed, file)
         return out
     if isinstance(value, list):
         if not value:

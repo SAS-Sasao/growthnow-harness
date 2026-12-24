@@ -543,6 +543,66 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">限界として <code class="nw">HARNESS.md</code> に書いた（下の「172〜173」の節）</div></td>
 </tr>
 <tr>
+<td data-label="番号">240</td>
+<td data-label="内容"><div class="cw xl">画面の定義から骨組みを組み立てる道具（<code class="nw">screen_build.py</code>）を、同じ型の 2 画面を手作りと比べて測ってから作る（雛形と測り方は <code class="nw">templates/ui/</code>）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（試しの案件の実装の段で）</div></td>
+</tr>
+<tr>
+<td data-label="番号">241</td>
+<td data-label="内容"><div class="cw xl">試しの案件の画面に型・操作・共通メッセージの参照を入れ、<code class="nw">ui-parts.yaml</code> と <code class="nw">common-candidates.yaml</code> を書く（共通部品の仕組みを当てた最初の結果）。候補の閾値（3 か所）は、ここで誤検知の数を数えてから決める</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">242</td>
+<td data-label="内容"><div class="cw xl">共通部品と見本の画面を作る周を試しの案件で 1 回回し、<code class="nw">build-loop</code> の手順を直す</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">243</td>
+<td data-label="内容"><div class="cw xl">帳票にも型と部品（見出し・ページの番号・出力した人と日時）を定義する。今の共通部品の仕組みは画面だけ</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">244</td>
+<td data-label="内容"><div class="cw xl">影響を引く輪: <code class="nw">impact.py</code> が型・部品・共通メッセージ・見本のデータの変更を、使う画面・API・テスト・コードへ辿る。<code class="nw">visual-check</code> の撮り直しは、部品を使う画面だけに絞る</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
+</tr>
+<tr>
+<td data-label="番号">245</td>
+<td data-label="内容"><div class="cw xl">使い続ける輪（lint）: 業務の画面（<code class="nw">src/web/internal</code>・<code class="nw">portal</code>）で、API の直の呼び出し・画面の文言・色や余白の値を直に書いたら止める。技術スタックの lint に足す（部品の元の道具の読み込み・社内向けと社外向けの読み込み・共通の文言の写しは <code class="nw">spec_check</code> の UI11 が見る）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
+</tr>
+<tr>
+<td data-label="番号">246</td>
+<td data-label="内容"><div class="cw xl">共通のエラーのコードと文言を、方式設計書・API 定義・共通メッセージの 1 つの出どころから作る</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">247</td>
+<td data-label="内容"><div class="cw xl">画面一覧の 3 章の「使う部品」が型ごとに繰り返して長い。ほとんどの型で使う部品は表の前の文にまとめ、列は型ごとに違う部品だけにした。全画面で使う部品の「使う画面」は件数で出す</div></td>
+<td data-label="状態"><div class="cw xl">済</div></td>
+</tr>
+<tr>
+<td data-label="番号">248</td>
+<td data-label="内容"><div class="cw xl">使い続ける輪（コードの重複）: <code class="nw">common_scan --code</code> が <code class="nw">src/</code> の字句の重複（閾値 50 字句は仮の値）を数え、CI で前の main より増えたら落とす。重複の道具は技術スタックで確定する</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の PR）</div></td>
+</tr>
+<tr>
+<td data-label="番号">249</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">common_scan</code> の数える層をバッチ・帳票・テスト・文書に広げる（今の版は画面と API。ほかの層は点検表の項目だけ）。見本のデータの組と手順の部品の原本 <code class="nw">test-fixtures.yaml</code> も足す</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">304</td>
+<td data-label="内容"><div class="cw xl">明細の行の上限の注意（99 行まで・50 行までなど）が共通の候補に出ない。上限の数を差し込みにした共通の文言を候補にする</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">305</td>
+<td data-label="内容"><div class="cw xl">画面一覧の Excel の「共通部品」のシートは行の高さが余り、1 頁に 4 部品しか入らない頁がある。行の高さの見積もりを折り返しの実寸に合わせる</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
 <td data-label="番号">174</td>
 <td data-label="内容"><div class="cw xl">D11 の明細の判定（主キーが親の主キー + ほかの列）が、版の行のマスタ（標準単価 = 商品のキー + 適用開始日）と受付の記録（キー + 利用者 + API）まで明細と見て、「名前はヘッダの名前 + 明細」と言う（0.7.6 で試しの案件に当てて分かった。重さは低。D11.物理名は論理名に合わせるので出ない）</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
@@ -2072,18 +2132,28 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="番号">289</td>
-<td data-label="確かめたこと"><div class="cw"><code class="nw">test_lead_brief.py</code> の要件の確かめは、案件の原本を数えていて、原本がそろった案件で落ちた</div></td>
+<td data-label="確かめたこと"><div class="cw xl"><code class="nw">test_lead_brief.py</code> の要件の確かめは、案件の原本を数えていて、原本がそろった案件で落ちた</div></td>
 <td data-label="未確認・案"><div class="cw">済み（未リリースの変更）。同梱の目録だけを置いた仮の根で数える</div></td>
 </tr>
 <tr>
 <td data-label="番号">290</td>
-<td data-label="確かめたこと"><div class="cw"><code class="nw">test_docstruct.py</code> の位置づけの図の 3 件は、案件のテーラリングを重ねた目録を見ていた（1 件は落ち、2 件は通るが箱の減った図を確かめていた）</div></td>
+<td data-label="確かめたこと"><div class="cw xl"><code class="nw">test_docstruct.py</code> の位置づけの図の 3 件は、案件のテーラリングを重ねた目録を見ていた（1 件は落ち、2 件は通るが箱の減った図を確かめていた）</div></td>
 <td data-label="未確認・案"><div class="cw">済み（未リリースの変更）。<code class="nw">_bundled_catalog</code> を使う</div></td>
 </tr>
 <tr>
 <td data-label="番号">291</td>
-<td data-label="確かめたこと"><div class="cw">写しで回したのは 17 ファイルで、ほかの配るテストは回していない。<code class="nw">test_wbs_sync.py</code> は案件の根の目録を読むが、結果は変わらなかった</div></td>
+<td data-label="確かめたこと"><div class="cw xl">写しで回したのは 17 ファイルで、ほかの配るテストは回していない。<code class="nw">test_wbs_sync.py</code> は案件の根の目録を読むが、結果は変わらなかった</div></td>
 <td data-label="未確認・案"><div class="cw">全部のファイルを毎晩、写しで回す案（未実装）</div></td>
+</tr>
+<tr>
+<td data-label="番号">312</td>
+<td data-label="確かめたこと"><div class="cw xl">visual-check の plan の job は、置き場（cache）を作るだけなのに LibreOffice を入れる所（dpkg）まで行う。取得だけ（<code class="nw">--download-only</code>）で足りる</div></td>
+<td data-label="未確認・案"><div class="cw">未着手（#76 のレビュー）</div></td>
+</tr>
+<tr>
+<td data-label="番号">313</td>
+<td data-label="確かめたこと"><div class="cw xl">非公開の 2 コアの runner（メモリ 8GB）で LibreOffice を 2 本並べたときのメモリの余裕を確かめていない</div></td>
+<td data-label="未確認・案"><div class="cw">未着手（#76 のレビュー）。足りなければ <code class="nw">--jobs</code> を下げる。変換の失敗は D0（致命）で止まる</div></td>
 </tr>
 </tbody>
 </table>

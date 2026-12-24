@@ -78,16 +78,18 @@ model: opus
 1. `uv run python tools/spec_check.py` を回す（D1〜D8・G・U・移行の設計は Z5）
 2. data-architect が書いたら `uv run python tools/gen_ddl.py` で DDL を作る。データ設計の標準（`templates/standards/data.yaml`。共通カラム・履歴の持ち方・名前・概念のエンティティと業務の状態からの網羅・第 3 正規形・ER）を守っているかを `uv run python tools/data_std.py`（spec_check の D9〜D15）で見て、エラーが残れば data-architect に返す。設計の文とデータの突き合わせ（文に出る表・番号の採り方・CRUD の先送りの D18、状態の遷移の行き止まりと決定表との語の D23、操作した人の列の D24）は spec_check で出る（function-designer の文が元のものは function-designer にも返す）。数が少ないときは design-reviewer のデータの観点で、機能要件の名詞から見た抜けも見る
 3. 設計できない粒度の要件は、推測で埋めずに問合せの候補として要件定義のリード（PM）に回す
-   - **設計の途中で要件に戻るのはふつうのこと**。要件の直しが要ると分かったら、直す担当（要件の行の持ち主）が要件の原本を直すか、要件定義のリードに渡す。推測で設計の側だけ合わせない。直したら次の段の前に `tools/impact.py`（既定は前回の設計チームが読んだ版からの差）で設計に響く行を出し、その担当を呼ぶ
+   - **設計の途中で要件に戻るのはふつうのこと**。要件の直しが要ると分かったら、直す担当（要件の行の持ち主）が要件の原本を直すか、要件定義のリードに渡す。推測で設計の側だけ合わせない。直したら次の段の前に `tools/impact.py --stage 設計 --record`（既定は前回の設計チームが読んだ版からの差）で設計に響く組を出し、その担当を呼ぶ（確かめ方は 2 章の 2）
 4. 実行の記録に段の結果を足し、上限の残りを確かめる（`qa.md` §6）
 
 ## 2. 改訂（要件が直った・設計への指摘が来た）
 
 0. 入口の確かめ（`spec_check.py --ready design`）を回す。足りなければ初回と同じく止まる
-1. `uv run python tools/impact.py`（既定で、前回の設計チームの実行の記録の `read_versions.req` の SHA から今の原本までを比べる。`--from <SHA かタグ>` で指定もできる）で、変わった要件の ID と、それを指す設計書（画面・API・エンティティ・決定表・シナリオ・UT）を出す
-2. 出てきたファイルの担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる
+1. `uv run python tools/impact.py --stage 設計 --record`（既定で、前回の設計チームの実行の記録の `read_versions.req` の SHA から今の原本までを比べる。`--from <SHA かタグ>` で指定もできる）で、変わった決定・要件の ID（起点）と、それを指す設計の後の文書（画面・API・エンティティ・決定表・シナリオ・UT）の組を出し、`docs/00-project/impact-reviews.yaml` に要確認として足す。根拠の参照はたどらず、注記だけの変更は組にしない
+2. 出てきたファイルの担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる。担当は組ごとに、直したか直さなくてよいかを `uv run python tools/impact.py confirm <組の ID> --by <呼び名> --result 直した|直さなくてよい --note "…"` で残す
 3. spec-writer・test-designer は、Skill `spec-gen`・`test-plan` の「改訂のとき」に従う。期待値を変えたものは PR の本文に「前 → 後」の表を置く
-4. 前の凍結の版との差を確かめる: `uv run python tools/impact.py --from <前の spec/vN>`。実装のループに渡す feature の一覧を PR の本文に書く
+4. 段の終わりに要確認が 0 件であることを確かめる（`spec_check.py` の OB5。設計の承認 `--release spec` ではエラー）。残る組は PR の本文に組の ID と理由を書く
+5. 前の凍結の版との差を確かめる: `uv run python tools/impact.py --from <前の spec/vN>`。実装のループに渡す feature の一覧を PR の本文に書く
+6. 案件概要（`deliverables/00-共通/DOC-X05_案件概要/`。社内向け）を `uv run python tools/render.py` で作り直し、13 章「前回からの変化」に要確認の組が残っていないこと、冒頭の札の作った日が今日であることを見る
 
 ## 3. 続き
 

@@ -244,6 +244,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>フェーズ完了の条件を確かめて台帳（<code class="nw">DOC-P16</code>）に書き、人の承認を記録して基準を取る（<code class="nw">tools/phase_close.py check</code>・<code class="nw">approve</code>。基準の commit は main にあるもの。0.5.1）</li>
 <li>問合せに回答の要る時期と回答する側の初期値の案を出す（<code class="nw">tools/inquiries.py triage</code>。0.5.1）。内部で答える問合せは社内用の <code class="nw">_DOC-P11_内部問合せ一覧.xlsx</code> に出し、客先向けの文書では番号も出さず「社内確認中」にする</li>
 <li>移行手順書（<code class="nw">DOC-P06</code>）の手順の表と時刻の線表を作る（<code class="nw">tools/runbook_sheet.py</code>。当日に Excel に書いた実績は <code class="nw">pull</code> で原本に戻す。0.5.1）</li>
+<li>途中から参画する人向けの案件概要（社内向けの <code class="nw">_DOC-X05_案件概要.html</code>）を原本から作る（<code class="nw">tools/onboarding.py</code>。<code class="nw">render.py</code> が一緒に作る。未リリース）。目的・範囲・体制・日程・決まったこと・まだ決まっていないこと・前回からの変化を 1 頁にまとめ、詳しくは原本と成果物へリンクする。質問の窓口は <code class="nw">plan.yaml</code> の <code class="nw">onboarding.contact</code>（任意。客先向けの PJ 計画書には出さない）。欄の欠けは spec_check の OB1・OB2、影響の要確認の残りは OB5</li>
 </ul>
 <p>決まっている案（未実装）:</p>
 <ul>

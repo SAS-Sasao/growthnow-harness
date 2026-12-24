@@ -17,7 +17,7 @@ WBS（plan.yaml の schedule の一番上の段）の 1 行が原本の複数の
 
 切り直し（split）:
 - 束ねた行の下の行は、引いたフェーズの下に移す。フェーズの名前そのものの行（「総合テスト」）は第 1 階層に上がり、その下の行は 1 段上がる
-- 引けない行は候補の最初、フェーズゲートの行（gate）は候補の最後に置き、人が確かめるように知らせる（--assign で決め直す）
+- 引けない行は始まりの日を含むフェーズ（重なればいちばん後に始まったもの。無ければ候補の最初）、フェーズゲートの行（gate）は候補の最後に置き、人が確かめるように知らせる（--assign で決め直す）
 - 分けた行の期間は、下の行の期間（里程標とゲートは数えない）。下の行の無いフェーズがあれば、束ねた行の期間を前から等分する
 - 番号を指す所: schedule の after・depends_on・not_after、wbs.items の phase と after（key の工程で入り先を決める。key の無い行は名前）、
   master_schedule の phases（束ねたフェーズは分け、ゲートは最後に付ける）、全体テスト計画の levels（束ねた段は分け、V 字の相手は原本）、
@@ -393,8 +393,16 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                 m = match(" ".join(s(x.get(k)) for k in ("task", "deliverable")), phases, within=ts)
                 kind = m[0] if len(m) == 1 else None
             if kind is None:
-                kind = ts[0]
-                notes.append(f"WBS の行「{s(x.get('task'))} / {s(x.get('deliverable'))}」は {kind} に置いた（工程が引けない）")
+                d = _date(x.get("start"))
+                rows = {t: next((r for r in new_rows if s(r.get("wbs")) == l1_of.get(t)), {}) for t in ts}
+                inside = [t for t in ts if d and _date(rows[t].get("start")) and _date(rows[t].get("end"))
+                          and _date(rows[t]["start"]) <= d <= _date(rows[t]["end"])]
+                if inside:   # 期間が重なれば、いちばん後に始まったフェーズ（その日に進んでいる最後の工程）
+                    kind = max(inside, key=lambda t: (_date(rows[t]["start"]), ts.index(t)))
+                    notes.append(f"WBS の行「{s(x.get('task'))} / {s(x.get('deliverable'))}」は始まりの日の期間で {kind} に置いた（工程が引けない）")
+                else:
+                    kind = ts[0]
+                    notes.append(f"WBS の行「{s(x.get('task'))} / {s(x.get('deliverable'))}」は {kind} に置いた（工程が引けない）")
             x["phase"] = l1_of[kind]
             pre = WP.PREFIX.get(kind)
             if key and ":" in key and s(x.get("from")) in TOOL_FROM and pre and key.split(":")[0] != pre and key.split(":")[0] in WP.PREFIX.values():

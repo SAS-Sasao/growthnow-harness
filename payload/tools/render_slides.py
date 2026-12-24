@@ -58,6 +58,7 @@ import import_base as IB  # noqa: E402  （取り込みの前の確かめの記�
 import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
 import inquiries as INQ  # noqa: E402  （内部の問合せは客先向けのスライドに出さない）
 import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
+import tailor  # noqa: E402  （社内向けの文書を Pages に出すと決めたか。表紙の札）
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = HERE / "templates/slides/growthnow-slides.pptx"
@@ -3805,6 +3806,12 @@ def render(root: pathlib.Path, out: pathlib.Path, mapping_path: pathlib.Path = M
         VIEW = None
 
 
+def _opened(cat: dict, doc: dict) -> bool:
+    """Pages に出すと決めた社内向けの文書か（目録の文書に付いたテーラリングの値。render.py が渡す目録。tools/tailor.py の published）。"""
+    d = next((x for x in (cat or {}).get("documents") or [] if isinstance(x, dict) and x.get("id") == doc.get("id")), None)
+    return tailor.published(d) if d else tailor.published(doc)
+
+
 def cover_text(revs: list) -> str:
     """表紙の版の行。改版履歴の最後の行と同じ版を出す（「案」は承認の前）。"""
     if not revs:
@@ -3843,11 +3850,12 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     cover = cover_text(revs or [])   # 版は render.py が渡す改版履歴の行から（原本が変わったかは render.py が知っている）
     if revs is None:   # render.py を通さずに作るとき: 承認のタグと改版の記録から（承認前の行は出さない）
         revs = REV.table_rows(REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", PEOPLE.name))
+    cat = (FRONT.get(doc["id"]) or {}).get("catalog") or load_yaml(root, "docs/documents.yaml") or {}   # render.py は分けた版を含む目録を渡す
     s.placeholders[1].text = "\n".join([str(pj.get("name") or doc.get("project", "案件の名前")),
                                         cover, f"文書 ID: {doc['id']}"]
-                                       + (["社内用（客先と Pages には出さない）"] if str(doc.get("audience") or "") == "社内" else []))
+                                       + ([("社内用（客先には出さない）" if _opened(cat, doc) else "社内用（客先と Pages には出さない）")]
+                                          if str(doc.get("audience") or "") == "社内" else []))
     global REF
-    cat = (FRONT.get(doc["id"]) or {}).get("catalog") or load_yaml(root, "docs/documents.yaml") or {}   # render.py は分けた版を含む目録を渡す
     REF = REFS.Refs(root, cat, REFS.load_inputs(root))
     front_pages(deck, root, cat, doc["id"], revs)
     toc_at = len(prs.slides)

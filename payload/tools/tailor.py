@@ -11,7 +11,9 @@
   - create: 作成する / 作成しない / ほかで代える。show: 顧客提示 / 内部管理。pages: 出す / 出さない（書かなければ目録の pages、無ければ出す）
   - only: その文書で作る節（目録の章の sections）。空なら全部
 - 初期値の表は templates/standards/tailoring-defaults.yaml。行の無い文書は初期値で扱う（tailoring.yaml が無い案件も同じ）
-- 目録の audience: 社内 の文書は、Pages に「出さない」で固定する（単金が載る。テーラリングの値は効かない）
+- 目録の audience: 社内 の文書は、既定で Pages に「出さない」。テーラリングの行に pages: 出す と理由（reason）・決めた日（decided_on）の
+  両方があるときだけ出す（統括 2026-12-25。途中から参画する人向けの案件概要など）。どちらかが欠けた行は効かせず、check がエラーにする。
+  出しても社内向けのまま（成果物一覧の Excel・成果物定義書・客先向けの検査では社内として扱う）
 - 読み手: tools/render_forms.load_catalog が、目録の各文書に tailoring（効いている値）を付ける。render・spec_check・成果物の関連の図が読む
 """
 from __future__ import annotations
@@ -102,6 +104,12 @@ def internal(d: dict) -> bool:
     return _s(d.get("audience")) == "社内"
 
 
+def open_internal(row: dict | None) -> bool:
+    """社内向けの文書を Pages に出すと決めた行か（pages: 出す と理由・決めた日の両方がある）。"""
+    row = decided(row)
+    return row is not None and _s(row.get("pages")) == "出す" and bool(_s(row.get("reason"))) and bool(_s(row.get("decided_on")))
+
+
 def decided(row: dict | None) -> dict | None:
     """人が決めた行。行が無いか auto（初期値の写し）なら None。"""
     return None if row is None or row.get("auto") is True else row
@@ -126,8 +134,8 @@ def effective(d: dict, project: dict, tbl: dict, mine: dict | None) -> dict:
             out["only"] = [_s(x) for x in mine["only"]] if isinstance(mine["only"], list) else []
         else:
             out["only"] = base["only"] if same else []
-    if internal(d):
-        out["pages"] = "出さない"
+    if internal(d):   # 社内向けは、理由と決めた日のある「出す」の行があるときだけ出す
+        out["pages"] = "出す" if open_internal(mine) else "出さない"
     out["pages"] = out["pages"] if out["pages"] in PAGES else "出す"
     out["parts"] = base["parts"] if out["only"] == base["only"] else {}   # 章の名前の差し替えは、初期値と同じ節に絞るときだけ
     out["initial"] = base["create"]
@@ -155,8 +163,10 @@ def excluded(d: dict) -> bool:
 
 
 def published(d: dict) -> bool:
-    """Pages に出す文書か（社内向けと pages: 出さない は出さない）。"""
-    return not internal(d) and (info(d).get("pages") or _s(d.get("pages"))) != "出さない"
+    """Pages に出す文書か（pages: 出さない は出さない。社内向けは、理由と決めた日のある「出す」の行があるときだけ出す）。"""
+    if internal(d):
+        return info(d).get("pages") == "出す"
+    return (info(d).get("pages") or _s(d.get("pages"))) != "出さない"
 
 
 def only(d: dict) -> list[str]:
@@ -254,8 +264,9 @@ def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
                 if r.get(k) is not None and _s(r.get(k)) not in vals:
                     out.append(("warn", "Q4", f"{name} の {k} が「{_s(r.get(k))}」（{'・'.join(vals)}）"))
             d = docs.get(name, {})
-            if internal(d) and _s(r.get("pages")) == "出す":
-                out.append(("warn", "Q4", f"{name} は社内向けの文書なので Pages に出せない（pages: 出さない で固定）"))
+            if internal(d) and _s(r.get("pages")) == "出す" and not open_internal(r):
+                out.append(("error", "Q4", f"{name} は社内向けの文書なので、Pages に出すには理由（reason）と決めた日（decided_on）の"
+                                           "両方が要る（無いうちは出さない）"))
             if r.get("only") is not None:
                 have = {s for part in d.get("parts") or [] for s in part.get("sections") or []}
                 bad = [_s(x) for x in r["only"] if _s(x) not in have] if isinstance(r["only"], list) else [_s(r["only"])]
@@ -390,13 +401,13 @@ def set_values(root: pathlib.Path, name: str, values: dict[str, str], today: str
             raise ValueError(f"知らない項目（使える項目: 作成・顧客提示・pages・理由・決めた日・節）")
         if k in CHOICES and v not in CHOICES[k]:
             raise ValueError(f"{k} は {'・'.join(CHOICES[k])} のどれか（{v}）")
-        if k == "pages" and v == "出す" and internal(docs.get(name, {})):
-            raise ValueError(f"{name} は社内向けの文書なので Pages に出せない")
         new[k] = [x for x in v.split(",") if x] if k == "only" else v
     if ("create" in new or "show" in new) and "decided_on" not in new:
         new["decided_on"] = today or dt.date.today().isoformat()
     lst = list(data.get(key) or [])
     row = next((r for r in lst if isinstance(r, dict) and _s(r.get(field)) == name), None)
+    if is_doc and internal(docs.get(name, {})) and new.get("pages") == "出す" and not open_internal({**(decided(row) or {}), **new}):
+        raise ValueError(f"{name} は社内向けの文書なので、Pages に出すには 理由= と 決めた日= の両方が要る")
     if row is None:
         row = {field: name}
         lst.append(row)

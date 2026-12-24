@@ -579,8 +579,37 @@ def file_stem(d: dict, ver: str) -> str:
 
 def internal_doc(d: dict) -> bool:
     """社内向けの文書か（目録の audience: 社内。例 見積内訳）。ファイル名を _ で始め、Pages（tools/build_pages.py が _ で始まる名前を除く）と
-    成果物一覧（index.html・DOC-X01）に出さない。社内向けの _trace.html にだけ載せる。オーナー指摘 2026-12-20（単金は内部の管理）"""
+    成果物一覧（index.html・DOC-X01）に出さない。社内向けの _trace.html にだけ載せる。オーナー指摘 2026-12-20（単金は内部の管理）。
+    テーラリングで Pages に出すと決めた社内向けの文書（open_internal）は、名前の _ を外し、成果物一覧の頁（index.html）の一番上と表に
+    出す。客先に渡す成果物一覧の Excel（DOC-X01）には載せない（統括 2026-12-25）"""
     return str(d.get("audience") or "") == "社内"
+
+
+def open_internal(d: dict) -> bool:
+    """Pages に出すと決めた社内向けの文書か（テーラリングの pages: 出す と理由・決めた日。tools/tailor.py の published）。"""
+    return internal_doc(d) and tailor.published(d)
+
+
+INTERNAL_PAGES_HEAD = "社内向けの文書（Pages に出すと決めたもの）"
+
+
+def internal_pages_html(docs: list[tuple[dict, list[str]]]) -> str:
+    """成果物一覧の頁の一番上の節: Pages に出すと決めた社内向けの文書へのリンク。目録の pages_entry（例「はじめて参画する方へ」）の
+    ある文書はその見出しで先に置き、ほかは「社内向けの文書（Pages に出すと決めたもの）」にまとめる。出す文書が無ければ空（切れた
+    リンクを作らない）。"""
+    def link(d: dict, fs: list[str]) -> str:
+        h = next((f for f in fs if f.endswith(".html")), fs[0] if fs else "")
+        return f'<a href="{esc(h)}">{esc(d.get("name", d.get("id", "")))}</a>' if h else ""
+    named = [(str(d["pages_entry"]), d, fs) for d, fs in docs if d.get("pages_entry") and link(d, fs)]
+    rest = [(d, fs) for d, fs in docs if not d.get("pages_entry") and link(d, fs)]
+    if not (named or rest):
+        return ""
+    body = "".join(f'<h2>{esc(head)}</h2><p class="lead">{link(d, fs)}（社内向け。客先に渡す成果物一覧には載せない）</p>'
+                   for head, d, fs in named)
+    if rest:
+        body += (f"<h2>{esc(INTERNAL_PAGES_HEAD)}</h2><ul>"
+                 + "".join(f"<li>{link(d, fs)}（客先に渡す成果物一覧には載せない）</li>" for d, fs in rest) + "</ul>")
+    return f'<section id="pages-internal" class="pages-internal">{body}</section>'
 
 
 # ---------------------------------------------------------------- HTML の表
@@ -2299,12 +2328,14 @@ def doc_summary(d: dict) -> str:
     return "・".join(names[:6]) + ("ほか" if len(names) > 6 else "")
 
 
-def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dict, today: str) -> list[dict]:
+def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dict, today: str, pages: bool = False) -> list[dict]:
+    """成果物一覧の行。pages=True は成果物一覧の頁（index.html）の行で、Pages に出すと決めた社内向けの文書も載せる
+    （客先に渡す Excel の DOC-X01 には載せない。統括 2026-12-25）。"""
     legend = catalog.get("legend") or {}
     stages = legend.get("stages") or {}
     rows = []
     for d in catalog.get("documents") or []:
-        if internal_doc(d) or d.get("supplement"):   # 社内向けの文書（_trace.html に載せる）と補足資料（オーナー指摘 99）は成果物一覧に載せない
+        if (internal_doc(d) and not (pages and open_internal(d))) or d.get("supplement"):   # 社内向けの文書（_trace.html に載せる）と補足資料（オーナー指摘 99）は成果物一覧に載せない
             continue
         did = str(d.get("id", ""))
         letter = did[4:5]
@@ -2875,13 +2906,14 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             (summary_dir / "README.md").write_text(review_sheet.README, encoding="utf-8")
         review_summary.refresh(out, summary_dir / review_sheet.SUMMARY_FILE, review_sheet.targets(catalog), today, root=root)
         made[review_doc["id"]] = [x.relative_to(out).as_posix() for x in allp]
-    dl_rows = []
+    dl_rows = page_rows = []
     if builtin is not None:
         all_rels = sorted({r for rs in rels_of.values() for r in rs})
         ver, _, _ = doc_version(root, builtin, all_rels)
         name = f"{file_stem(builtin, ver)}.xlsx"
         made[builtin["id"]] = [name]
         dl_rows = deliverable_rows(root, catalog, made, rels_of, today)
+        page_rows = deliverable_rows(root, catalog, made, rels_of, today, pages=True)
         _, st_x, _ = doc_version(root, builtin, all_rels)
         x_revs = REV.rows(root, builtin["id"], tag_prefix(builtin), all_rels, (ver, st_x), today, PEOPLE.name, rev_recs)
         render_forms.REVISIONS = REV.table_rows(x_revs)
@@ -2906,7 +2938,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     idx = (f'<h1>成果物一覧</h1><p class="lead">{esc(project.get("name", ""))}</p>'
            f'<p class="meta">更新日: {today}。ファイル名は {{成果物 ID}}_{{名前}}（版は表紙とこの一覧に出す）。'
            '公的な様式に流し込んだ文書の出典と加工した旨は、各ファイルの末尾（Excel は「出典と生成」のシート）にある。</p>'
-           + (deliverables_html(dl_rows, catalog) if dl_rows else "")
+           + internal_pages_html([(d, fs) for d, fs in written if open_internal(d)])
+           + (deliverables_html(page_rows, catalog) if page_rows else "")
            + (map_section_html() if dl_rows else "")
            + (revisions_html(x_revs) if builtin is not None else ""))
     pages["index.html"] = page("成果物一覧", idx)
@@ -2936,10 +2969,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     for sub in sorted((x for x in out.rglob("*") if x.is_dir() and not internal_dir(out, x / "_")), key=lambda x: len(x.parts), reverse=True):
         if not any(sub.iterdir()):
             sub.rmdir()
-    if internal_inq:   # 客先向けの生成物には内部の問合せの ID も出さない（名前が _ で始まる社内用は除く）
+    if internal_inq:   # 客先向けの生成物には内部の問合せの ID も出さない（名前が _ で始まる社内用と、Pages に出すと決めた社内向けの文書は除く）
         hidden = INQ.numbers_of(internal_inq)
+        inner_docs = {f for d, fs in written if internal_doc(d) for f in fs}
         for p in generated_files(out):
-            if not any(x.startswith("_") for x in p.relative_to(out).parts):
+            if not any(x.startswith("_") for x in p.relative_to(out).parts) and p.relative_to(out).as_posix() not in inner_docs:
                 INQ.hide_in_file(p, hidden)
     if base_stamp:   # 人が直して返す文書に、作った時の原本の指紋を書く（取り込みで、今の原本と比べる。tools/import_base.py。backlog 185）
         names = [rel for rel in srcs if rel.endswith("stakeholders.yaml")]   # 人の呼び名は全部の文書に出る

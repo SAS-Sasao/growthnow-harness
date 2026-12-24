@@ -1090,6 +1090,26 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="内容"><div class="cw xl">案件概要の 10 章・12 章は、決定の記録・用語集の原本が無いとき「業務要件定義書の原本がまだ無い」と出し、決定の記録（DOC-P14）・用語集（DOC-X02）を案内しない。欠けの案内先を目録の expects の最初の文書から引いているため（案件概要の独立レビューの指摘 11）</div></td>
 <td data-label="状態"><div class="cw xl">未着手。章ごとに案内する文書の ID を決める</div></td>
 </tr>
+<tr>
+<td data-label="番号">392</td>
+<td data-label="内容"><div class="cw xl">影響の確かめの関門（OB5）は記録のファイルしか見ない。記録を 1 度作った後に要件を変え、<code class="nw">impact.py --stage … --record</code> を回さないと、本当は要確認の組があるのに 0 件で通り、案件概要も 0 件と出る（案件概要の見直しの E。前の版からある）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。関門で <code class="nw">run_stage</code> を記録なしで回し、記録に無い組・指紋の違う組があれば止める</div></td>
+</tr>
+<tr>
+<td data-label="番号">393</td>
+<td data-label="内容"><div class="cw xl">設計の実行が変更後の要件を読んだ後に初めて影響の記録を作ると、比べる元（前回読んだ版）が今の版になり、組 0 件の空の記録で関門を通る（案件概要の見直しの E）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。比べる元が前回の承認の版より新しいときは止めるか警告し、エラーの文に <code class="nw">--from &lt;前の承認の版&gt;</code> を書く</div></td>
+</tr>
+<tr>
+<td data-label="番号">394</td>
+<td data-label="内容"><div class="cw xl">承認がタグ（<code class="nw">req/v1</code>）だけで、改版の記録に無いか承認者が空の案件では、影響の記録が無くても関門で止まらず、案件概要は「承認と設計の実行がまだ無い」と事実と違う文になる（案件概要の見直しの E）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。承認の有無をタグからも読む（<code class="nw">impact.latest_gate_tag</code>）</div></td>
+</tr>
+<tr>
+<td data-label="番号">395</td>
+<td data-label="内容"><div class="cw xl">決定（<code class="nw">decisions.yaml</code> の DC）の行を変えても、影響の組は出ない。下流は決定を根拠の欄（<code class="nw">affects</code>・<code class="nw">decision</code> など）でしか指さず、根拠の参照はたどらない決まりのため。今は <code class="nw">impact.py --stage</code> の出力に affects の先を手で起点に足すよう 1 行出すだけ（案件概要の見直しの A・統括の決め 2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。決定の affects の先を起点に足して組を出す。根拠をたどらない決まりで要件の側に 612 件が出ていた問題を戻さないよう、affects だけをたどる</div></td>
+</tr>
 </tbody>
 </table>
 </div>

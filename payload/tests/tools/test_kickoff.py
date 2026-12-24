@@ -233,6 +233,39 @@ def test_KO_UT_18_合意の期限が日付でなければPK1(tmp_path, cl):
     assert any("成果物のレビュー期限" in m and "日付" in m for m in msgs)
 
 
+def test_KO_UT_19_アジャイルの契約前の確認の空きはPK5(tmp_path, cl):
+    root = _project(tmp_path)
+    doc = kickoff.blank(cl)
+    doc["method"].update({"choice": "混在", "reason": "理由", "scope": "画面",
+                          "agile_checks": [{"no": n, "result": "済"} for n in range(1, 8)] + [{"no": 8, "result": ""}]})
+    res = kickoff.check(doc, cl, root, today=TODAY)
+    pk5 = [m for _, c, m in res if c == "PK5"]
+    assert len(pk5) == 1 and "8" in pk5[0] and "9" in pk5[0] and "ユーザ（発注元）の体制" in pk5[0]
+    assert not any("KO.1.3" in m for _, c, m in res if c == "PK1")
+    doc["method"]["choice"] = "ウォーターフォール"
+    assert not [c for _, c, _ in kickoff.check(doc, cl, root, today=TODAY) if c == "PK5"]
+
+
+def test_KO_UT_20_開発の方針の表の先頭に開発方式の行(cl):
+    import pj_manage
+    ko = kickoff.blank(cl)
+    ko["method"].update({"choice": "ウォーターフォール", "reason": "要件を先に固める"})
+    plan = {"development": {"approach": {"items": [{"item": "テスト", "choice": "テスト駆動"}]}}, kickoff.ATTACH: ko}
+    rows = pj_manage.section_rows("dev_approach", "items", plan)
+    assert [r["item"] for r in rows] == ["開発方式", "テスト"] and rows[0]["choice"] == "ウォーターフォール"
+    plan["development"]["approach"]["items"].insert(0, {"item": "開発方式", "choice": "アジャイル"})
+    rows = pj_manage.section_rows("dev_approach", "items", plan)
+    assert [r["choice"] for r in rows if r["item"] == "開発方式"] == ["アジャイル"]
+
+
+def test_KO_UT_21_開発方式の値は3つのどれか(tmp_path, cl):
+    root = _project(tmp_path)
+    doc = kickoff.blank(cl)
+    doc["method"]["choice"] = "スクラム"
+    msgs = [m for _, c, m in kickoff.check(doc, cl, root, today=TODAY) if c == "PK1"]
+    assert any("開発方式" in m and "ウォーターフォール" in m for m in msgs)
+
+
 def test_仕様のidが全部試験にある():
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     names = " ".join(n for n in globals() if n.startswith("test_"))

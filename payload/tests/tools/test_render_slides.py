@@ -484,7 +484,7 @@ def test_30_字を超える名前も_ID_でなく名前を主に出す(tmp_path)
     rs.index_names(tmp_path)
     assert rs.named("NF-42") == f"{long}（NF-42）"
     assert rs.named(["NF-42", "AR-09"]) == f"{long}、{long}"
-    assert rs.human("NF-42 を満たす") == f"{long} を満たす"
+    assert rs.human("NF-42 を満たす") == f"{long}を満たす"
     assert rs._rid({"rid": "AR-09", "role": "x"}) == ""   # 図の札には入れない（「…」で切らない）
     rs.NAMES.clear()
 

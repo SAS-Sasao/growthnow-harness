@@ -188,6 +188,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-16-の詳細">0.7.16 の詳細</a></li>
+<li><a href="#s-0-7-15-の詳細">0.7.15 の詳細</a></li>
 <li><a href="#s-0-7-14-の詳細">0.7.14 の詳細</a></li>
 <li><a href="#s-0-7-13-の詳細">0.7.13 の詳細</a></li>
 <li><a href="#s-0-7-12-の詳細">0.7.12 の詳細</a></li>
@@ -320,6 +322,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.16</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">承認の検査を 2 件直した。部分の凍結は凍結する feature に関わる指摘だけで止める。内部の問合せの混入（Q5）は短い問い・語尾や全角半角の違い・内部だけの語も拾う（下の「0.7.16 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.15</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">デプロイのモードが <code class="nw">local</code> の案件は外に公開するコマンドを止め、アプリの依存の定義と lock は <code class="nw">env-engineer</code> だけが書くようにした。承認の API・枝の保護の書き込みと、手元の口を外に出すトンネルは、どのモードでも止める（下の「0.7.15 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.14</td>
 <td data-label="日付">2026-12-24</td>
@@ -581,6 +595,133 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-16-の詳細">0.7.16 の詳細</h2>
+<p>承認の検査を 2 件直した版である（backlog 153・158）。</p>
+<h3 id="s-部分の凍結は凍結する-feature-の分だけを止める-backlog-153">部分の凍結は凍結する feature の分だけを止める（backlog 153）</h3>
+<p><code>spec_check --release spec --features …</code>（<code class="nw">spec-release</code> の入力 <code class="nw">features</code>。前の版で凍結した feature を含む）は、指摘を機能（<code class="nw">@FN</code>）へたどり、凍結する機能に関わらないものを「部分の凍結の対象外」の警告に下げる（<code class="nw">tools/freeze_scope.py</code>）。検査そのものと、全部の凍結の結果は変えない。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>指摘の種類</th>
+<th>部分の凍結での扱い</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">相手の ID・エンティティ名から機能へたどれる</div></td>
+<td>凍結する機能に関われば止める。関わらなければ警告</td>
+</tr>
+<tr>
+<td><div class="cw">feature のファイルの指摘</div></td>
+<td>凍結するファイルの分だけ止める</td>
+</tr>
+<tr>
+<td><div class="cw">PJ の管理（W・J・O・K1〜K4）</div></td>
+<td>止めない</td>
+</tr>
+<tr>
+<td><div class="cw">文書と計画の検査（Z・I・E・F・X・M・L・S・H）の警告で、相手が分からないもの</div></td>
+<td>止めない</td>
+</tr>
+<tr>
+<td><div class="cw">原本が読めない・ID の重なり・残す理由とゲートの記録の形・客先向けの成果物への漏れ（Y1・Y2・C3〜C5・Q5・K5）</div></td>
+<td>いつも止める</td>
+</tr>
+<tr>
+<td><div class="cw">共通の画面とアプリとして要る機能の抜け（V3・V4。どの画面もそれに頼る）</div></td>
+<td>いつも止める</td>
+</tr>
+<tr>
+<td><div class="cw">ほかで相手が分からないもの（指す先が無い・blocks の無い問合せなど）</div></td>
+<td>止める</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>範囲が決めきれないときは止める側に倒す。共通の画面・表に掛かる問合せは、<code class="nw">blocks</code> に止める機能が書いてあっても、その画面・表を使う機能にも掛ける。機能へたどれない先（リスク・見積もりの行、ID でない語など）が 1 つでも混ざる問合せは止める。画面の ID（<code class="nw">SC-NN</code>）は仕分けの側で読む（<code class="nw">spec_check</code> の ID の形の直しは別の変更）。</p>
+<p>対象外の指摘は、ゲートの記録（<code class="nw">gate-log.yaml</code>）に残さない。凍結する feature に <code class="nw">@FN</code> のタグが無いときは、範囲を決められないので全部を止める対象にする。</p>
+<h3 id="s-内部の問合せの混入の検査を広げる-backlog-158">内部の問合せの混入の検査を広げる（backlog 158）</h3>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>前</th>
+<th>後</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="項目"><div class="cw">短い問い</div></td>
+<td data-label="前">ID で区切った一番長い部分が 8 字未満なら見ない</td>
+<td data-label="後"><div class="cw">句読点を残して全文で比べる（5 字以上。公開の原本にもある言い方は除く）</div></td>
+</tr>
+<tr>
+<td data-label="項目"><div class="cw">比べ方</div></td>
+<td data-label="前">空白を除くだけ</td>
+<td data-label="後"><div class="cw">句読点・記号・空白・全角半角・語尾（ですか／でしょうか／ますか）をそろえる</div></td>
+</tr>
+<tr>
+<td data-label="項目"><div class="cw">書き出しが業務の言い方と同じ（原本や顧客の問合せにある）</div></td>
+<td data-label="前">エラー（直しようが無いことがある）</td>
+<td data-label="後"><div class="cw">先頭 40 字で比べる。顧客の問合せと 40 字まで同じなら ID だけを見る</div></td>
+</tr>
+<tr>
+<td data-label="項目"><div class="cw">内部だけの語</div></td>
+<td data-label="前">見ない</td>
+<td data-label="後"><div class="cw">内部の問合せ（問い・案・理由・回答）にだけある 4 字以上の片仮名・漢字・英字の語が出れば警告（<code class="nw">Q5.語</code>。中。残す理由で通せる）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>限界</strong>: 大きく言い換えた文・3 字以下の語・平仮名の語・画像の中の文は拾えない。問いの後半だけの写し、案と回答の文、xlsx のコメントとシート名、HTML の属性、「No.番号」の形、40 字に足りない 1 文で書き出しが業務の言い方と同じものも拾えない（形ごとの件数は<a href="./backlog.html">後でやること</a>の 158）。</p>
+<p><strong>同期した案件への影響</strong>: 内部の問合せがある案件は、<code class="nw">Q5.語</code> の警告が出ることがある。<code class="nw">--release</code> では中の警告なので、直すか <code class="nw">check-waivers.yaml</code> に残す理由を書く。</p>
+<h2 id="s-0-7-15-の詳細">0.7.15 の詳細</h2>
+<p>アプリ全体を実装チームに任せる前の備えを 2 つ足した。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>デプロイのモードが <code class="nw">local</code> の案件</td>
+<td><div class="cw xl"><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code>（未設定・知らない値・ファイル無しも <code class="nw">deploy_gate.py</code> と同じで <code class="nw">local</code>）のとき、<code class="nw">guard_bash.py</code> が外へ公開・反映するコマンドを止める。守りは作業中の値と main に入った値（<code class="nw">origin/main</code>。読めなければ <code class="nw">local</code>）の両方を読み、どちらかが <code class="nw">local</code> なら止める。<code class="nw">vercel</code>・<code class="nw">netlify deploy</code>・<code class="nw">gh workflow run</code>／<code class="nw">enable</code>（反映しない workflow を除く）・<code class="nw">gh api</code> の dispatches・トンネル（<code class="nw">ngrok</code>・<code class="nw">cloudflared</code>・<code class="nw">lt</code>・<code class="nw">tailscale funnel</code>・<code class="nw">ssh -R</code>）・<code class="nw">aws</code> の書き込み・<code class="nw">cdk deploy</code>・<code class="nw">terraform apply</code>・<code class="nw">docker push</code>・<code class="nw">fly</code>・<code class="nw">railway</code> など。前置き（<code class="nw">env</code>・<code class="nw">timeout</code>・<code class="nw">nice</code>・<code class="nw">sudo</code>）・<code class="nw">bash -c</code>・<code class="nw">npx</code> の後ろも見る。push・PR・CI・マージと、手元の <code class="nw">docker compose</code>・<code class="nw">uv run</code>・<code class="nw">npm run dev</code>・<code class="nw">curl localhost</code> は通る</div></td>
+</tr>
+<tr>
+<td>緩める書き換え</td>
+<td><div class="cw xl"><code class="nw">run.deploy</code> を <code class="nw">local</code> から <code class="nw">poc</code>・<code class="nw">aws</code> に変える Edit・Write は、どのセッションでも止まる。<code class="nw">local</code> の間は <code class="nw">project.yaml</code> に書くコマンド（<code class="nw">sed -i</code>・<code class="nw">yq -i</code>・<code class="nw">python -c</code>・<code class="nw">cp</code>・リダイレクトなど）も止まる（読むコマンドは通る）。<code class="nw">origin/main</code> の記録を手で動かす操作（<code class="nw">git update-ref</code>・<code class="nw">git remote set-url</code>・<code class="nw">.git/</code> への書き込みなど）も止まる。<code class="nw">project.yaml</code> に触る main への PR は、案件リードはマージせず人を待つ（CODEOWNERS にも足した）</div></td>
+</tr>
+<tr>
+<td><code class="nw">poc</code>・<code class="nw">aws</code> の案件</td>
+<td><div class="cw xl">この止めは当たらない（トンネルは除く）。今までの守り（<code class="nw">vercel --prod</code>・<code class="nw">terraform apply</code>・<code class="nw">aws</code> の書き込みなど）とフェーズゲートのまま</div></td>
+</tr>
+<tr>
+<td>アプリの依存</td>
+<td><div class="cw xl"><code class="nw">pyproject.toml</code>・<code class="nw">uv.lock</code>・<code class="nw">package.json</code>・<code class="nw">package-lock.json</code> は <code class="nw">env-engineer</code> だけが書く。<code class="nw">implementer</code>・<code class="nw">test-writer</code> は Edit・Write も <code class="nw">uv add</code>・<code class="nw">npm install &lt;名前&gt;</code> も止まり、足したいときは <code class="nw">env-engineer</code> に頼む</div></td>
+</tr>
+<tr>
+<td>記録を偽る形（<code class="nw">local</code> の間）</td>
+<td><div class="cw xl"><code class="nw">GIT_CONFIG_*</code>・<code class="nw">GIT_DIR</code>・<code class="nw">GIT_SSH_COMMAND</code> などの指定と、git を打つときの <code class="nw">HOME</code> の差し替えを止める。インタプリタが <code class="nw">.git</code> の設定・参照を書く形も止める（読むだけは通る）。守りは、利用者の全体の設定を使わずに記録を読み、<code class="nw">.git/config</code> の insteadOf・origin の URL が GitHub の形でない・別の枝を origin の記録に取り込む指定・最後の fetch（reflog）と違う、のどれかなら <code class="nw">local</code> と見る。利用者と端末の git の設定（<code class="nw">~/.gitconfig</code>・<code class="nw">~/.config/git/config</code>・<code class="cc nw">/etc/gitconfig</code>・include の先）も当てた後の origin の行き先（<code class="nw">git remote get-url</code>）が別のリポジトリになるときと、全体の設定の fetch の指定が別の枝を取り込むときも <code class="nw">local</code> と見る。<code class="nw">local</code> の間は、利用者の git の設定への Bash・Edit・Write の書き込みを止める</div></td>
+</tr>
+<tr>
+<td>外に出す操作の壁（鍵と人の承認）</td>
+<td><div class="cw xl">HARNESS.md に「脅威の見方」を足した（手元の守りは誤りを止める層で、壁は鍵の置き場と environment の人の承認。人が始めるときに GitHub で設定する手順）。<code class="nw">tools/publish_keys.py</code> が、手元の公開の鍵（値は出さない）と、environment の承認・枝の絞り・リポジトリの secret を確かめる（読めなければ「未確認」）。SessionStart も問題があるときに知らせる。<code class="nw">deploy</code> の <code class="nw">gate</code> の job は secret を読まない（<code class="nw">deploy_gate.py --no-secrets</code>）。どのモードでも、AI の承認の API・environment・secret・枝の保護（branch protection・rulesets）の書き込みと、手元の口を外に出すトンネル（<code class="nw">ngrok</code>・<code class="nw">cloudflared</code>・<code class="nw">lt</code>・<code class="nw">tailscale funnel</code>・<code class="nw">ssh -R</code>。鍵が要らず、鍵の置き場の壁で止まらない）は止める</div></td>
+</tr>
+<tr>
+<td>案件リードが読む main の記録</td>
+<td><div class="cw xl"><code class="nw">lead_merge.py</code> は権限の表を完全な参照名 <code class="nw">refs/remotes/origin/main</code> で読み、<code class="nw">git fetch</code> に失敗したらマージも close もしない。<code class="nw">lead_brief.py collect</code> の承認者も <code class="nw">refs/remotes/origin/HEAD</code> から読む。同じ名前の枝・タグ・<code class="nw">git replace</code> では差し替わらない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: ひな形の <code class="nw">run.deploy</code> は <code class="nw">local</code> なので、同期すると、これまで通っていた AI の <code class="nw">vercel deploy</code>（本番でない反映）・<code class="nw">docker push</code>・<code class="nw">ngrok</code>・<code class="nw">gh workflow run deploy</code> などが止まる。権限の表で打てる <code class="nw">poc-deploy</code>（N05）と <code class="cc nw">/poc</code> の反映も同じ（要件の途中の PoC も「今回はローカル」のうちは出さない）。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。切り替えた後は N05 のとおり AI が workflow を起動し、environment の承認は人がする。反映の守りは <code class="nw">origin/main</code> を読むので、remote の無い手元だけの案件と、origin が github.com でない案件（GitHub Enterprise Server・SSH の別名）は <code class="nw">local</code> 扱いになる。</p>
+<p><strong>同期した後に人がすること</strong>: HARNESS.md「脅威の見方」の手順で、environment <code class="nw">poc</code>・<code class="nw">production</code> の承認と枝の絞りを設定し、<code class="nw">VERCEL_TOKEN</code>・<code class="nw">NEON_API_KEY</code> を environment の secret に移してリポジトリの secret から消す。非公開のリポジトリで Required reviewers が使えるのは GitHub Enterprise だけである。</p>
+<p><strong>守れないもの</strong>: 手元の守りはコマンドの文字列で見るので、わざと抜けようとする動き（置いたスクリプトが記録と reflog の両方を偽る・守りのファイル <code class="nw">.claude/hooks/</code>・<code class="nw">settings.json</code> を書き換える）と MCP の道具は止めきれない。そのための壁が鍵の置き場と人の承認で、人が GitHub で設定するまで効かない。</p>
 <h2 id="s-0-7-14-の詳細">0.7.14 の詳細</h2>
 <p>実装より先に書いたテストが、正しい理由で落ちたかを確かめる版である（backlog 171 の「赤の質」）。これまでの段 1 の条件は「<code class="nw">pytest -q</code> が落ちる」で、ファイルの頭で対象を import すると 1 本も走らずに満たされ、テストの誤りも未実装と同じ「失敗」になっていた。</p>
 <div class="tbl stack">

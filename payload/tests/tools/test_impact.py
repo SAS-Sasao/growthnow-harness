@@ -179,21 +179,21 @@ def test_設計の側だけを直した_ID_は起点にしない(tmp_path):
 
 def test_注記の欄だけ_言い換えだけの変更は要確認にしない(tmp_path):
     root = make(tmp_path)
-    edit(root, BR, "change: 月末に締める}", "change: 月末に締める, status: 確定}")
+    edit(root, FR, "br: [BR-001]}", "br: [BR-001], status: 確定}")
     res = impact.run_stage(root, "設計", "req/v1", None)
-    assert [(o["id"], o["kind"]) for o in res["origins"]] == [("BR-001", "注記だけ")]
+    assert [(o["id"], o["kind"]) for o in res["origins"]] == [("FN-001", "注記だけ")]
     assert res["pairs"] == []
     (root / "docs/00-project").mkdir(parents=True, exist_ok=True)
-    (root / "docs/00-project/renames.yaml").write_text("state_values:\n  - {old: 受注を受ける, new: 受注受付}\n", encoding="utf-8")
-    edit(root, BR, "status: 確定", "status: 未確定")
-    edit(root, BR, "title: 受注を受ける", "title: 受注受付")
+    (root / "docs/00-project/renames.yaml").write_text("state_values:\n  - {old: 受注登録, new: 受注の登録}\n", encoding="utf-8")
+    edit(root, FR, "status: 確定", "status: 未確定")
+    edit(root, FR, "name: 受注登録,", "name: 受注の登録,")
     res = impact.run_stage(root, "設計", "req/v1", None)
-    assert [(o["id"], o["kind"]) for o in res["origins"]] == [("BR-001", "言い換えだけ")]
+    assert [(o["id"], o["kind"]) for o in res["origins"]] == [("FN-001", "言い換えだけ")]
     assert res["pairs"] == []
-    edit(root, BR, "月末に締める", "20 日に締める")                       # 中身が変われば要確認
+    edit(root, FR, "br: [BR-001]", "br: [BR-001, BR-002]")              # 中身が変われば要確認
     res = impact.run_stage(root, "設計", "req/v1", None)
-    assert [(o["id"], o["kind"]) for o in res["origins"]] == [("BR-001", "中身")]
-    assert "change" in res["origins"][0]["fields"]
+    assert [(o["id"], o["kind"]) for o in res["origins"]] == [("FN-001", "中身")]
+    assert "br" in res["origins"][0]["fields"]
     assert res["pairs"]
 
 

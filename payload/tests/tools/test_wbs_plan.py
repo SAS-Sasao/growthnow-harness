@@ -193,3 +193,13 @@ def test_総合テストの名前は観点と要件の_label_が先_問いの文
     m = wbs_sheet.model(plan)
     l5 = [r for sh in m["sheets"] for r in sh["rows"] if r["level"] == 5 and r.get("L5") == "誤りを登録の前に止める"]
     assert l5 and l5[0]["L5_full"] == "誤りの注文を登録の前に止められるか"
+
+
+def test_大日程に置くフェーズの無い工程の行は_黙って落とさず知らせる(tmp_path, capsys):
+    """第 1 階層に内部結合テストはあるが外部結合テストが無いと、外部 IF を通るシナリオの行は置く所が無い。黙って落とさず数を出す（独立レビュー F9）。"""
+    root = _case(tmp_path)
+    text = (root / W.PLAN).read_text(encoding="utf-8").replace("label: テスト,", "label: 内部結合テスト,")
+    (root / W.PLAN).write_text(text, encoding="utf-8")
+    assert W.run(root, "design", False) == 0
+    out = capsys.readouterr().out
+    assert "外部結合テスト" in out and "置くフェーズが無い" in out, out

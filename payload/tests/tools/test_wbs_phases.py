@@ -257,3 +257,41 @@ def test_下の行の無いフェーズは期間を決め直すよう知らせ�
     msg = [n for n in res.notes if "詳細設計" in n and "下の行が無い" in n]
     assert msg and "2027-07-31" in msg[0] and "2027-08-27" in msg[0]
     assert not [n for n in res.notes if "内部結合テスト" in n and "下の行が無い" in n]
+
+
+# ---------------------------------------------------------------- 名前の引き方の穴（独立レビュー S2・F3・F9）
+def test_開発も実装と読み_束ねの言葉は語の頭にあるときだけ束ねとみなす():
+    phases = P.load_phases()
+    assert P.match("開発", phases) == ["実装"]                                         # S2: 前の道具は「開発」を実装と読んでいた
+    assert P.match("設計・開発", phases) == ["基本設計", "詳細設計", "実装"]           # 名前と束ねの言葉が並ぶ
+    assert P.match("結合テスト・総合テスト", phases) == ["内部結合テスト", "外部結合テスト", "総合テスト"]
+    for name in ("運用テスト", "性能テスト", "連結テスト", "負荷テスト", "システム設計書の作成"):   # F3: 別の語が前に付く名前は束ねでない
+        assert P.match(name, phases) == [], name
+    assert P.match("テスト", phases) == ["内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト"]
+    assert P.match("移行の設計", phases) == ["基本設計", "詳細設計"]
+    assert P.match("受注の設計", phases, within=["基本設計", "詳細設計"]) == ["基本設計", "詳細設計"]
+
+
+def test_束ねた行は_第_1_階層にもうあるフェーズを作らない():
+    """「テスト」の隣に「受入テスト」が第 1 階層にあれば、テストは内部結合・外部結合・総合だけに分ける（同じフェーズを 2 度作らない。F3）。"""
+    plan = {"schedule": [
+        {"wbs": "1", "task": "テスト", "start": "2027-10-01", "end": "2027-12-10"},
+        {"wbs": "1.1", "task": "結合テスト", "start": "2027-10-01", "end": "2027-11-12"},
+        {"wbs": "1.2", "task": "総合テスト", "start": "2027-11-15", "end": "2027-12-10"},
+        {"wbs": "2", "task": "受入テスト", "start": "2027-12-13", "end": "2027-12-24"},
+        {"wbs": "3", "task": "運用テスト", "start": "2027-12-27", "end": "2027-12-28"},
+    ]}
+    res = P.split(plan, P.load_phases())
+    tops = [r["task"] for r in res.schedule if "." not in r["wbs"]]
+    assert tops == ["内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト", "運用テスト"]
+
+
+def test_W12_外部_IF_を通るシナリオがあるのに外部結合テストのフェーズが無ければ知らせる(tmp_path):
+    from test_design_books import DESIGN
+    plan = ("schedule:\n  - {wbs: \"1\", task: 基本設計}\n  - {wbs: \"2\", task: 詳細設計}\n  - {wbs: \"3\", task: 実装}\n"
+            "  - {wbs: \"4\", task: 内部結合テスト}\n  - {wbs: \"5\", task: 総合テスト}\nwbs:\n  items: []\n")
+    root = make(tmp_path, {**DESIGN, "docs/01-requirements/04-plan/plan.yaml": plan})
+    got = P.check_kinds(root, yaml.safe_load(plan))
+    assert got and got[0][:2] == ("warn", "W12") and "外部結合テスト" in got[0][2] and "1" in got[0][2], got   # F9: 行の数も出す
+    ok = plan.replace('  - {wbs: "5", task: 総合テスト}', '  - {wbs: "5", task: 外部結合テスト}\n  - {wbs: "6", task: 総合テスト}')
+    assert P.check_kinds(root, yaml.safe_load(ok)) == []

@@ -89,7 +89,7 @@ model: opus
 3. spec-writer・test-designer は、Skill `spec-gen`・`test-plan` の「改訂のとき」に従う。期待値を変えたものは PR の本文に「前 → 後」の表を置く
 4. 段の終わりに要確認が 0 件であることを確かめる（`spec_check.py` の OB5。設計の承認 `--release spec` ではエラー）。残る組は PR の本文に組の ID と理由を書く
 5. 前の凍結の版との差を確かめる: `uv run python tools/impact.py --from <前の spec/vN>`。実装のループに渡す feature の一覧を PR の本文に書く
-6. 案件概要（`deliverables/00-共通/DOC-X05_案件概要/`。社内向け）を `uv run python tools/render.py` で作り直し、13 章「前回からの変化」に要確認の組が残っていないこと、冒頭の札の作った日が今日であることを見る
+6. 案件概要（DOC-X05。社内向け。置き場所は成果物一覧の対応表 `_trace.html`）を `uv run python tools/render.py` で作り直し、13 章「前回からの変化」に要確認の組が残っていないこと、冒頭の札の作った日が今日であることを見る
 
 ## 3. 続き
 

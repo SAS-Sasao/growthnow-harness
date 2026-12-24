@@ -2622,6 +2622,133 @@ sources:
   author_kind: 会社の技術ブログ
   site: 会社の技術ブログ
   chars: 6172
+- id: SRC-J40
+  title: 情報システム・モデル取引・契約書〈アジャイル開発版〉（契約前チェックリストを含む）
+  publisher: IPA
+  edition: '2020-03-31'
+  url: https://www.ipa.go.jp/digital/model/agile20200331.html
+  fetched: 2026-12-25
+  copy: 原本
+  url_note: 契約書の PDF は案内の頁から（ug65p90000001ldr-att/000081484.pdf）
+  kind: public-guide
+- id: SRC-A-pm-80
+  title: キックオフ前に決めておくべきこと
+  publisher: 個人
+  writer: 個人-120
+  edition: '2026-01-12'
+  url: https://zenn.dev/platinadata/articles/a822e687d7e40e
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 1613
+- id: SRC-A-pm-81
+  title: システム開発の定例会議を改善する8つのプラクティス
+  publisher: 個人
+  writer: 個人-121
+  edition: '2026-09-28'
+  url: https://qiita.com/hideki/items/5e0fbe56b745854e4554
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 9494
+- id: SRC-A-pm-82
+  title: 会議チケットでプロジェクトを動かす～議事録と課題をつなぐBacklog運用
+  publisher: 個人
+  writer: 個人-122
+  edition: '2026-09-28'
+  url: https://qiita.com/tomo-kawa/items/a215c9677bdbabf35fd8
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 5401
+- id: SRC-A-pm-83
+  title: 決定事項が議事録に残っているのに、なぜ実行されないのか
+  publisher: 個人
+  writer: 個人-123
+  edition: '2026-11-09'
+  url: https://qiita.com/kimdev/items/a32530746807fa8f2fe6
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 5052
+- id: SRC-A-pm-84
+  title: プロジェクトキックオフのアジェンダ
+  publisher: 個人
+  writer: 個人-124
+  edition: '2017-05-20'
+  url: https://qiita.com/makky_tyuyan/items/16134d208ae129fd49ce
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 4108
+- id: SRC-A-pm-85
+  title: アジャイルとウォータフォールの選択基準を考える
+  publisher: 個人
+  writer: 個人-121
+  edition: '2019-09-07'
+  url: https://qiita.com/hideki/items/b0bd5c01d685fdb31ca3
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 3968
+- id: SRC-A-pm-86
+  title: '[速習] システム開発契約 第2回 開発手法と契約の適合性 - ウォーターフォールとアジャイルの使い分け'
+  publisher: 個人
+  writer: 個人-125
+  edition: '2025-06-17'
+  url: https://qiita.com/ShigemoriMasato/items/86beeb99a3588bb4d8ba
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 11915
+- id: SRC-A-pm-87
+  title: 受託アジャイルを始めたい人から受けた相談とその回答
+  publisher: 個人
+  writer: 個人-126
+  edition: '2022-11-28'
+  url: https://qiita.com/hamachi4708/items/dd9c19b991a4293b1d41
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 6694
+- id: SRC-A-pm-88
+  title: 案件開始時に決めておくべき意思決定ルール 顧客確認待ちを減らすキックオフの合意事項
+  publisher: 株式会社テックエイド
+  edition: '2026-05-09'
+  url: https://techaide.jp/blog/decision-rules-to-set-at-project-start/
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ（テックエイド）
+  chars: 4851
+- id: SRC-A-pm-89
+  title: 受託開発で開発開始時に確認すること
+  publisher: クラスメソッド
+  edition: '2013-05-17'
+  url: https://dev.classmethod.jp/articles/contracted-development/
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ（DevelopersIO）
+  chars: 3413
 methods:
 - id: MT-PM-01
   domain: PM
@@ -7261,6 +7388,118 @@ methods:
   backlog:
   - 266
   reviewed_on: 2026-12-24
+- id: MT-PM-25
+  domain: PM
+  name: PJ 開始前の取り決め（ツール・会議体・議事録の承認・レビューの返す期限・体制）を合意の状態つきで持ち、未合意を期限で追う
+  kind: 方法
+  source:
+    ref: SRC-A-pm-80
+    read: キックオフ前に決めておくべきこと（全文。スコープ・体制図・問い合わせ窓口・会議体・ドキュメント管理・課題管理）（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 開始前に決める取り決め（開発方式・PJ 管理ツール・会議ツール・文書の置き場所・議事録の承認・レビューの返す期限・会議体・体制の参画者・社内の見積の前提）を 1 つの原本に持ち、合意の状態（未確認・確認中・合意・対象外）を付ける。未記入と理由の無い対象外を残さない
+    verified_by:
+    - {kind: check, ref: PK1, sample: tests/tools/test_kickoff.py::test_KO_UT_04_値の無い必須の問いはPK1でreleaseでエラー}
+    - {kind: test, ref: tests/tools/test_pm_team_flow.py::test_シナリオ1_空の見本から始めると決めていない取り決めが問いの一覧で出る}
+  - id: b
+    text: 合意の期限を持ち、過ぎた未合意を知らせる（問合せの番号につなぐ）
+    verified_by: []
+  - id: c
+    text: 議事録は 書く人・出す期限・置き場所・承認者・承認の期限・指摘時の再提出の期限 を決め、宿題は担当と期限とチケットの番号を持つ
+    verified_by: []
+  - id: d
+    text: 値はほかの原本（文書の置き場所・会議体・体制・見積）が正のときは参照だけを持ち、二重にしない
+    verified_by:
+    - {kind: check, ref: PK3, sample: tests/tools/test_kickoff.py::test_KO_UT_06_ほかの原本の値を読み原本が無ければPK3}
+  practice:
+    text: キックオフの前に、会議体・ドキュメントの置き場所・課題管理のツール・問い合わせの手段と返答の期限を客先と合意する。宿題は担当・期限・完了の状態を持ち、議事録と課題をチケットでつなぐ。失敗「キックオフはしたが何も決まっていなかった」「決定事項が議事録に残っても担当と期限が無く実行されない」
+    source: []
+    values:
+    - value: 確認依頼の返答の期限は 3〜5 営業日
+      from: 事例
+      ref: SRC-A-pm-88
+      nature: 1 社の目安。既定の値にせず問いの例として見せる
+    articles:
+    - ref: SRC-A-pm-88
+      says: 確認依頼への返答の期限・最終判断者・合意の残し方を、開始時の意思決定ルールとして合意する
+      numbers:
+      - value: 3〜5営業日
+        context: 通常の確認依頼の返答期限の目安（1 社）
+      kind: practice
+    - ref: SRC-A-pm-82
+      says: 1 つの会議を 1 つのチケットにし、議事録と宿題（チケットの番号と期限）をつなぐ
+      kind: practice
+    - ref: SRC-A-pm-83
+      says: 決定事項に担当・期限・完了の状態が無いと実行されない
+      kind: failure
+    - ref: SRC-A-pm-84
+      says: キックオフで体制・会議体・コミュニケーションの手段・ドキュメントの管理を確認する
+      kind: practice
+    - ref: SRC-A-pm-81
+      says: 定例の目的と議事録の出し方を決め、決定と宿題を残す
+      kind: practice
+    - ref: SRC-A-pm-89
+      says: 開発の開始時に、連絡の手段・課題の管理・ソースや文書の置き場所を確認する
+      kind: practice
+  applied_to:
+  - kind: tool
+    ref: kickoff.py
+  - kind: checklist
+    ref: pj-kickoff.yaml
+  - kind: agent
+    ref: pm-planner
+  gap: 取り決めの合意の書面（記名押印）は作らない。客先との合意は問合せ（inquiries）と議事録で残す
+  plan: 未（116・125）
+  check_plan: 'PK1〜PK3'
+  backlog:
+  - 116
+  - 125
+  reviewed_on: 2026-12-25
+- id: MT-PM-26
+  domain: PM
+  name: アジャイル開発を選ぶときは、契約前チェックリストの 9 項目を確かめてから方式を決める
+  kind: 方法
+  source:
+    ref: SRC-J40
+    read: IPA 情報システム・モデル取引・契約書〈アジャイル開発版〉の契約前チェックリスト（9 項目と各チェックポイント）（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 開発方式（ウォーターフォール・アジャイル・混在）を選んだ理由を原本に持ち、PJ 計画書の開発の方針に出す
+    verified_by: []
+  - id: b
+    text: アジャイル（混在を含む）を選んだら、契約前チェックリストの 9 項目（目的・ゴール、ビジョン、アジャイル開発の理解、開発対象、初期計画、準委任の理解、体制、発注元の体制、開発側の体制）の結果を全部書く
+    verified_by: []
+  practice:
+    text: 要件を最初に固定できるか・費用を最初に算出できるか・発注元が継続して優先順位を決められるかで方式を選ぶ。ウォーターフォールは請負、アジャイルは準委任が合いやすい。失敗「契約はウォーターフォールの請負のまま、進め方だけアジャイルにする」
+    source: []
+    values:
+    - value: 1 チーム最大 10 名程度
+      from: 出典
+      ref: SRC-J40
+      nature: 契約前チェックリストの開発対象の目安
+    articles:
+    - ref: SRC-A-pm-85
+      says: 要件の不確実さと発注元の関わり方で方式を選ぶ
+      kind: practice
+    - ref: SRC-A-pm-86
+      says: ウォーターフォールは請負、アジャイルは準委任が開発手法と契約の適合として合いやすい
+      kind: practice
+    - ref: SRC-A-pm-87
+      says: 受託でアジャイルを始めるときは、発注元のプロダクトオーナーの選任と関わり方を先に合意する
+      kind: practice
+  applied_to:
+  - kind: checklist
+    ref: pj-kickoff.yaml#KO.1.3
+  - kind: tool
+    ref: kickoff.py
+  gap: 方式で作る成果物を切り替えることはまだしない（backlog の 124 の残り）
+  plan: 未（124）
+  check_plan: PK5
+  backlog:
+  - 124
+  reviewed_on: 2026-12-25
 customs:
 - id: CU-01
   text: 週次の定例で進捗を報告する
@@ -7749,6 +7988,7 @@ customs:
     kind: failure
     stance: related
 no_method:
+- {target_kind: check, target: PK4, category: オーナー指摘, ref: 社内の見積の前提（リスク費・利益率）は客先向けの文書に出さない（backlog 116。K5 と同じ探し方）}
 - {target_kind: check, target: N4, category: 内部の整合, ref: 成果物定義書の定義の形・指す先・章の抜け（改版履歴 0.7.34）}
 - {target_kind: check, target: N5, category: オーナー指摘, ref: 客先向けの文書に社内の語を出さない（改版履歴 0.7.34）}
 - {target_kind: check, target: N6, category: オーナー指摘, ref: 作るかどうかは人が決めて客先と合意する（改版履歴 0.7.34）}

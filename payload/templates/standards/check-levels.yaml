@@ -67,6 +67,11 @@ levels:
   O1: {level: 中, from: req, what: PJ の目標の測る時・観点の欠け・TBD・目標の理由, why: 達成の判断の仕方が分からない}
   O2: {level: 中, from: req, what: PJ の運営の記載事項の空き, why: 進め方の説明が足りない}
   O3: {level: 中, from: req, what: 開発計画が無い・開発の方針の空き, why: どう作るかの方針が読み手に分からない}
+  PK1: {level: 中, from: req, method: MT-PM-25, what: PJ 開始前の取り決めの未記入・対象外の理由なし・決める人に名前も部署も無い, why: 開始後に会議・議事録・レビューの決め事が無いまま進み、認識のずれと手戻りになる}
+  PK2: {level: 中, from: req, method: MT-PM-25, what: 合意の期限を過ぎた未合意の取り決め, why: 決めないまま進み、決める時期を失う}
+  PK3: {level: 中, from: req, method: MT-PM-25, what: 取り決めの値を読む原本が無い, why: 値の正が無く、二重に書かれるか抜ける}
+  PK4: {level: 高, from: req, what: 社内だけの値（利益率・リスク費・予備費の金額）が客先向けの文書に出ている, why: 社内の値が客先に渡る}
+  PK5: {level: 中, from: req, method: MT-PM-26, what: アジャイル開発を選んだのに契約前の確認の 9 項目に空き, why: 契約と進め方が合わないまま始まる}
   Z1: {level: 中, from: req, what: 全体テスト計画の記載事項・段の欠け・品質の目標の根拠, why: テストの進め方の説明が足りない}
   Z1.原本: {level: 高, from: req, what: 全体テスト計画の原本が無い, why: テストの段と合否が決まらず、何を作れば通るかが分からない}
   Z2: {level: 中, from: req, what: 総合テストの観点の欠け・確かめない理由, why: どの要件をどう確かめるかが分からない}

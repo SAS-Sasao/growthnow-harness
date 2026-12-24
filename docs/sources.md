@@ -84,6 +84,7 @@
 | SRC-G41 | Test Driven Development・Specification By Example（bliki） | 2023-12-11（Test Driven Development） | Martin Fowler | <https://martinfowler.com/bliki/TestDrivenDevelopment.html> | 2026-12-25 | 著者の頁 | 公的な手引き・方法の原典 | MT-IM-06 | ほか 1 頁（https://martinfowler.com/bliki/SpecificationByExample.html） |
 | SRC-G42 | Claude Code Best Practices（Write tests, commit; code, iterate, commit の節） | 2025（写しは 2025-06-02） | Anthropic | <https://www.anthropic.com/engineering/claude-code-best-practices> | 2026-12-25 | 第三者の転載 | 公的な手引き・方法の原典 | MT-IM-06 | 転載の元: Internet Archive の 2025-06-02 の写し（今の URL は Claude Code の手引きに移り、この節が無い） |
 | SRC-ISO9241-110 | ISO 9241-110:2020 Ergonomics of human-system interaction — Interaction principles | 2020 | ISO | — | 2026-12-24 | 原本 | 規格 | MT-UI-04 | ISO の頁がボットの確かめの頁しか返さない（2026-12-24） |
+| SRC-J40 | 情報システム・モデル取引・契約書〈アジャイル開発版〉（契約前チェックリストを含む） | 2020-03-31 | IPA | <https://www.ipa.go.jp/digital/model/agile20200331.html> | 2026-12-25 | 原本 | 公的な手引き・方法の原典 | MT-PM-26 | 契約書の PDF は案内の頁から（ug65p90000001ldr-att/000081484.pdf） |
 
 ## 実務の記事
 
@@ -263,3 +264,13 @@
 | SRC-A-op-33 | アジャイル開発×SRE視点で考える_トイル管理 | 2025-12-19 | NTTデータ | 会社の技術ブログ | Zenn | <https://zenn.dev/nttdata_tech/articles/7f55f158e632e0> | 2026-12-24 | MT-OP-07 |
 | SRC-A-op-34 | AI経由でも依頼可能なデータパッチ適用基盤をGitHub Actionsで作ってトイル削減 | 2026-10-01 | Hubble | 会社の技術ブログ | Zenn | <https://zenn.dev/hubble/articles/462cfe34028fe3> | 2026-12-24 | MT-OP-07 |
 | SRC-A-op-35 | 事業と組織の急成長を後押しするコーポレートエンジニアが実践している「ITIL4×Jira」による継続的改善 - Nealle Developer's Blog | 2025-12-04 | ニーリー | 会社の技術ブログ | 会社の技術ブログ | <https://nealle-dev.hatenablog.com/entry/2025/12/05/084610> | 2026-12-24 | MT-OP-08 |
+| SRC-A-pm-80 | キックオフ前に決めておくべきこと | 2026-01-12 | 個人-120 | 個人 | Zenn | <https://zenn.dev/platinadata/articles/a822e687d7e40e> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-81 | システム開発の定例会議を改善する8つのプラクティス | 2026-09-28 | 個人-121 | 個人 | Qiita | <https://qiita.com/hideki/items/5e0fbe56b745854e4554> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-82 | 会議チケットでプロジェクトを動かす～議事録と課題をつなぐBacklog運用 | 2026-09-28 | 個人-122 | 個人 | Qiita | <https://qiita.com/tomo-kawa/items/a215c9677bdbabf35fd8> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-83 | 決定事項が議事録に残っているのに、なぜ実行されないのか | 2026-11-09 | 個人-123 | 個人 | Qiita | <https://qiita.com/kimdev/items/a32530746807fa8f2fe6> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-84 | プロジェクトキックオフのアジェンダ | 2017-05-20 | 個人-124 | 個人 | Qiita | <https://qiita.com/makky_tyuyan/items/16134d208ae129fd49ce> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-85 | アジャイルとウォータフォールの選択基準を考える | 2019-09-07 | 個人-121 | 個人 | Qiita | <https://qiita.com/hideki/items/b0bd5c01d685fdb31ca3> | 2026-12-25 | MT-PM-26 |
+| SRC-A-pm-86 | [速習] システム開発契約 第2回 開発手法と契約の適合性 - ウォーターフォールとアジャイルの使い分け | 2025-06-17 | 個人-125 | 個人 | Qiita | <https://qiita.com/ShigemoriMasato/items/86beeb99a3588bb4d8ba> | 2026-12-25 | MT-PM-26 |
+| SRC-A-pm-87 | 受託アジャイルを始めたい人から受けた相談とその回答 | 2022-11-28 | 個人-126 | 個人 | Qiita | <https://qiita.com/hamachi4708/items/dd9c19b991a4293b1d41> | 2026-12-25 | MT-PM-26 |
+| SRC-A-pm-88 | 案件開始時に決めておくべき意思決定ルール 顧客確認待ちを減らすキックオフの合意事項 | 2026-05-09 | 株式会社テックエイド | 会社の技術ブログ | 会社の技術ブログ（テックエイド） | <https://techaide.jp/blog/decision-rules-to-set-at-project-start/> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-89 | 受託開発で開発開始時に確認すること | 2013-05-17 | クラスメソッド | 会社の技術ブログ | 会社の技術ブログ（DevelopersIO） | <https://dev.classmethod.jp/articles/contracted-development/> | 2026-12-25 | MT-PM-25 |

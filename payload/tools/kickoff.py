@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""kickoff — PJ 開始前の取り決め（docs/00-project/kickoff.yaml）の空の見本・問いの一覧・検査。
+
+  uv run python tools/kickoff.py init        # 空の見本を置く（あれば何もしない）
+  uv run python tools/kickoff.py questions   # 決めていない問いを点検表の順に出す（PJ 管理チーム /pm-team の壁打ち）
+  uv run python tools/kickoff.py check [--release req] [--today YYYY-MM-DD]   # 指摘があれば 1 で終わる
+  uv run python tools/kickoff.py show        # 取り決めの状態の一覧
+
+問いと点検は templates/checklists/pj-kickoff.yaml（オーナー指摘 backlog 116・124・125）。
+- 値の正は 1 か所: kickoff.yaml には PJ 管理ツール・会議ツールの既定・議事録の承認・レビューの返す期限・開発方式を書く。
+  文書の置き場所（plan.yaml）・会議体と体制（stakeholders.yaml）・社内の見積（estimate.yaml）は、そちらの原本の値を読むだけ
+- 合意の単位（agreements）ごとに 状態（未確認・確認中・合意・対象外）・合意した日・相手（役割）・合意の期限・問合せの番号・対象外の理由
+- 検査（spec_check の PK。重さは templates/standards/check-levels.yaml）:
+  PK1 必須の問いの値が無い・対象外の理由が無い・決める人に名前も部署も無い / PK2 合意の期限を過ぎた未合意 /
+  PK3 値を読む原本が無い / PK4 社内だけの値（利益率・リスク費）が客先向けの文書に出る / PK5 アジャイルなのに契約前の確認の空き
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import pathlib
+import sys
+
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FILE = "docs/00-project/kickoff.yaml"
+CHECKLIST = "templates/checklists/pj-kickoff.yaml"
+STATUSES = ("未確認", "確認中", "合意", "対象外")
+DONE = ("合意", "対象外")
+AGILE = ("アジャイル", "混在")
+AGREEMENT_KEYS = ("status", "agreed_on", "agreed_with", "due", "inquiry", "reason")
+
+
+def load_checklist(root: pathlib.Path | None = None) -> dict:
+    """案件の点検表（templates/checklists/pj-kickoff.yaml）、無ければ汎用版のもの。"""
+    for base in ([root] if root else []) + [ROOT]:
+        p = pathlib.Path(base) / CHECKLIST
+        if p.exists():
+            return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    return {}
+
+
+def blank(cl: dict) -> dict:
+    """空の見本。合意の単位は点検表の groups の全部。"""
+    return {
+        "meta": {"title": "PJ 開始前の取り決め"},
+        "agreements": {g: {"status": "未確認", "agreed_on": "", "agreed_with": "", "due": "", "inquiry": "", "reason": ""}
+                       for g in (cl.get("groups") or {})},
+        "method": {"choice": "", "reason": "", "scope": "", "agile_checks": []},
+        "tools": {"pm": {"name": "", "use": [], "owner": ""}, "meeting": {"name": "", "note": ""}},
+        "minutes": {"author": "", "within": "", "attach": "", "approver": "", "approve_within": "", "revise_within": "",
+                    "actions": ""},
+        "review": {"notify": "", "within": "", "overdue": ""},
+    }
+
+
+HEAD = ("# PJ 開始前の取り決め（tools/kickoff.py。問いは templates/checklists/pj-kickoff.yaml）\n"
+        "# 値の正は 1 か所: 文書の置き場所は plan.yaml、会議体と体制は stakeholders.yaml、社内の見積は estimate.yaml に書く（ここは状態だけ）\n"
+        "# agreements の status: 未確認 / 確認中 / 合意 / 対象外（対象外は reason が要る）。due は合意の期限、inquiry は問合せの番号\n")
+
+
+def init(root: pathlib.Path) -> pathlib.Path:
+    p = pathlib.Path(root) / FILE
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(HEAD + yaml.safe_dump(blank(load_checklist(root)), allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return p
+
+
+def load(root: pathlib.Path) -> dict:
+    p = pathlib.Path(root) / FILE
+    if not p.exists():
+        return {}
+    try:
+        d = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return {"_broken": True}
+    return d if isinstance(d, dict) else {}
+
+
+def src_path(root: pathlib.Path, name: str) -> pathlib.Path | None:
+    """ほかの原本の場所（docs/ の下で同じ名前の最初の 1 つ）。"""
+    base = pathlib.Path(root) / "docs"
+    hits = sorted(base.rglob(name)) if base.exists() else []
+    return hits[0] if hits else None
+
+
+def _dig(doc, path: str):
+    cur = doc
+    for k in [x for x in path.split(".") if x]:
+        if not isinstance(cur, dict):
+            return None
+        cur = cur.get(k)
+    return cur
+
+
+def _read(root: pathlib.Path, name: str):
+    p = src_path(root, name)
+    if p is None:
+        return None
+    try:
+        return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return {}
+
+
+def value(root: pathlib.Path, doc: dict, key: str):
+    """key の値。「ファイル名:節.項目」はその原本、ほかは kickoff.yaml の中。"""
+    if ":" in key:
+        name, _, path = key.partition(":")
+        d = _read(root, name)
+        return None if d is None else _dig(d, path)
+    return _dig(doc, key)
+
+
+def filled(v) -> bool:
+    if v is None:
+        return False
+    if isinstance(v, str):
+        return bool(v.strip())
+    if isinstance(v, (list, dict)):
+        return bool(v)
+    return True
+
+
+def _applies(item: dict, doc: dict) -> bool:
+    when = item.get("when")
+    return not when or str(_dig(doc, "method.choice") or "") in when
+
+
+def _agreement(doc: dict, group: str) -> dict:
+    a = (doc.get("agreements") or {}).get(group) if isinstance(doc.get("agreements"), dict) else None
+    return a if isinstance(a, dict) else {}
+
+
+def questions(doc: dict, cl: dict, root: pathlib.Path, *, all_items: bool = False) -> list[dict]:
+    """決めていない問い（値が無く、単位が対象外でない）。all_items なら必須でない問いも。点検表の順。"""
+    out = []
+    for it in cl.get("items") or []:
+        if not (it.get("required") or all_items) or not _applies(it, doc):
+            continue
+        if _agreement(doc, it.get("group", "")).get("status") == "対象外":
+            continue
+        if filled(value(root, doc, it.get("key", ""))):
+            continue
+        out.append(it)
+    return out
+
+
+def group_name(cl: dict, g: str) -> str:
+    return str(((cl.get("groups") or {}).get(g) or {}).get("name") or g)
+
+
+def check(doc: dict, cl: dict, root: pathlib.Path, *, today: str | None = None, release: str | None = None) -> list[tuple[str, str, str]]:
+    """[(level, code, msg)]。level は warn か error（release を付けると PK1・PK2・PK3・PK5 もエラー）。"""
+    level = "error" if release else "warn"
+    out: list[tuple[str, str, str]] = []
+    if not doc:
+        return [(level, "PK1", f"{FILE} が無い（tools/kickoff.py init で空の見本を置き、/pm-team の壁打ちで埋める）")]
+    groups = cl.get("groups") or {}
+    for g in groups:
+        a = _agreement(doc, g)
+        if a.get("status") == "対象外" and not filled(a.get("reason")):
+            out.append((level, "PK1", f"{group_name(cl, g)}: 対象外にした理由（agreements.{g}.reason）が無い"))
+        elif a.get("status") not in STATUSES:
+            out.append((level, "PK1", f"{group_name(cl, g)}: 合意の状態（agreements.{g}.status）が {'・'.join(STATUSES)} のどれでもない"))
+    missing_src: set[str] = set()
+    for it in questions(doc, cl, root):
+        key = it.get("key", "")
+        if ":" in key and src_path(root, key.partition(":")[0]) is None:
+            missing_src.add(key.partition(":")[0])
+            continue
+        out.append((level, "PK1", f"{it['id']} {group_name(cl, it.get('group', ''))}: 未記入（{key}）。問いは tools/kickoff.py questions"))
+    for name in sorted(missing_src):
+        out.append((level, "PK3", f"値を読む原本 {name} が無い（その原本を作ってから取り決めを書く）"))
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("cmd", choices=["init", "questions", "check", "show"])
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--release")
+    ap.add_argument("--today")
+    ap.add_argument("--all", action="store_true", help="questions: 必須でない問いも出す")
+    a = ap.parse_args(argv)
+    root = pathlib.Path(a.root)
+    cl = load_checklist(root)
+    if a.cmd == "init":
+        p = init(root)
+        print(f"取り決めの原本: {p.relative_to(root).as_posix()}")
+        return 0
+    doc = load(root)
+    if a.cmd == "questions":
+        qs = questions(doc, cl, root, all_items=a.all)
+        for q in qs:
+            print(f"{q['id']}\t{group_name(cl, q.get('group', ''))}\t{q.get('question', '')}")
+        print(f"決めていない問い: {len(qs)} 件")
+        return 0
+    if a.cmd == "show":
+        for g in cl.get("groups") or {}:
+            ag = _agreement(doc, g)
+            print(f"{group_name(cl, g)}\t{ag.get('status', '')}\t{ag.get('agreed_on', '')}\t{ag.get('due', '')}\t{ag.get('inquiry', '')}")
+        return 0
+    res = check(doc, cl, root, today=a.today or datetime.date.today().isoformat(), release=a.release)
+    for lv, code, msg in res:
+        print(f"{'エラー' if lv == 'error' else '警告'}\t{code}\t{msg}")
+    print(f"取り決めの検査: {len(res)} 件")
+    return 1 if res else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

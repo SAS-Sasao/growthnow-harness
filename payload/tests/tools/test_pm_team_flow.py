@@ -117,3 +117,31 @@ def test_シナリオ2_8項目を合意で埋めると検査が0件になりPJ�
     cells = " ".join(str(c) for t in tables for r in t[2] for c in r)
     assert "課題管理の共有の場" in cells and "オンライン会議" in cells
     assert "発注元の PM" in cells and "2 営業日以内" in cells
+
+
+def test_シナリオ3_会議ツールを決めると会議体一覧の列に出て会議体の原本は1つのまま(tmp_path):
+    # 前提: 取り決めで会議ツールの既定を決め、会議体の原本の 1 つにだけ別のツールを書いた案件
+    root = agreed_project(tmp_path)
+    st_path = root / "docs/01-requirements/02-business/stakeholders.yaml"
+    st = yaml.safe_load(st_path.read_text(encoding="utf-8"))
+    st["meetings"].append({"name": "課題検討会", "purpose": "重い課題を決める", "frequency": "随時", "tool": "対面"})
+    st_path.write_text(yaml.safe_dump(st, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    # 操作: 会議体一覧の Excel を作る
+    sys.path.insert(0, str(ROOT / "tools"))
+    import diagrams
+    import people_sheet
+    from openpyxl import load_workbook
+    out = tmp_path / "会議体一覧.xlsx"
+    w = people_sheet.build("meetings", diagrams.load_data(root), out, "2027-01-10")
+    # 結果: 会議ツールと議事録の承認の列が出る。既定は取り決めの会議ツール、会議体に書いたツールが勝つ
+    assert w == []
+    ws = load_workbook(out).active
+    head = [c.value for c in ws[1]]
+    assert "会議ツール" in head and "議事録の承認" in head
+    rows = {r[0]: dict(zip(head, r)) for r in ws.iter_rows(min_row=2, values_only=True) if r[0]}
+    assert rows["定例"]["会議ツール"] == "オンライン会議"
+    assert rows["課題検討会"]["会議ツール"] == "対面"
+    assert "発注元の PM" in str(rows["定例"]["議事録の承認"])
+    # 結果: 会議体の原本は stakeholders.yaml の 1 つだけ（取り決めの原本に会議体の並びを持たない）
+    kdoc = yaml.safe_load((root / "docs/00-project/kickoff.yaml").read_text(encoding="utf-8"))
+    assert "meetings" not in kdoc

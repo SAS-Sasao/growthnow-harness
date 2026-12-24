@@ -1,0 +1,95 @@
+"""道具が客先向けの文書に出す文に、社内の語が入らないことのテスト（オーナー指示 2026-12-24）。
+
+案件の原本を入れずに道具が出す物と、出し元の文を見る。
+- 雛形の見本（docs/templates/blank/。全部の文書を道具が作ったもの。道具の出力と合うことは blank_templates --check が見る）の本文と、
+  ファイルのプロパティ（作成者など。開けば読める）
+- 目録（documents.yaml）とスライドの様式の値（コメントは数えない）
+- payload/tools の文字列（docstring とコメントは数えない）。見本に出ない分かれ道の注も、ここで見つかる
+案件が原本に書いた文は見ない。
+"""
+from __future__ import annotations
+
+import ast
+import html
+import pathlib
+import re
+import zipfile
+
+import pytest
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+PAYLOAD = ROOT / "payload"
+BLANK = ROOT / "docs/templates/blank"
+
+# 社内の語（客先に見せる文に書かない）。足すときはここだけを直す
+INTERNAL_WORDS = re.compile(r"(?<![A-Za-z0-9_])(?:AI|Claude|Skill)(?![A-Za-z0-9_])|汎用版|ハーネス")
+
+# 客先向けの文書を作らない道具（画面・端末・社内向けのファイルに出す文だけ）。理由の無いものは足さない
+INTERNAL_TOOLS = {
+    "blank_templates.py",   # 雛形を作るときの端末の表示
+    "ci_scope.py",          # CI の記録
+    "deploy_gate.py",       # デプロイの前の端末の表示
+    "doc_import.py",        # 取り込みの置き場所の説明（_ で始まるフォルダ）と端末の表示
+    "lead_brief.py",        # 開いたときの表示
+    "publish_keys.py",      # 鍵の確かめの表示
+    "usage_report.py",      # 利用量の社内向けの頁
+}
+ALLOWED_LITERALS = {("diagrams.py", "AI")}   # 図で折らない英字の語の一覧
+
+
+def found(text: str) -> list[str]:
+    return [re.sub(r"\s+", " ", text[max(0, m.start() - 30):m.end() + 30]) for m in INTERNAL_WORDS.finditer(text)]
+
+
+def output_text(path: pathlib.Path) -> str:
+    """生成した文書の、人が読める文字（本文とプロパティ）。"""
+    if path.suffix == ".html":
+        s = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>|<!--.*?-->", " ", path.read_text(encoding="utf-8"))
+        return html.unescape(re.sub(r"<[^>]+>", " ", s))
+    with zipfile.ZipFile(path) as z:
+        parts = [z.read(n).decode("utf-8", "ignore") for n in z.namelist()
+                 if n.endswith(".xml") and re.match(r"(docProps|xl|ppt/(slides|notesSlides)|word)/", n)
+                 and not n.startswith(("xl/theme/", "word/theme/"))]
+    return html.unescape(" ".join(re.sub(r"<[^>]+>", "", re.sub(r"</(a:p|si|is|w:p|c)>", " ", p)) for p in parts))
+
+
+def test_雛形の見本の本文とプロパティに_社内の語が無い():
+    files = [p for p in sorted(BLANK.rglob("*")) if p.suffix in (".html", ".xlsx", ".pptx", ".docx")]
+    assert len(files) > 50   # 見本が無ければ、下の 0 件は何も確かめていない
+    bad = [f"{p.relative_to(BLANK)}: {hit}" for p in files for hit in found(output_text(p))]
+    assert not bad, "\n".join(bad)
+
+
+def strings(value):
+    if isinstance(value, dict):
+        for v in value.values():
+            yield from strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from strings(v)
+    elif isinstance(value, str):
+        yield value
+
+
+@pytest.mark.parametrize("path", [PAYLOAD / "docs/documents.yaml", *sorted((PAYLOAD / "templates/slides").glob("*.yaml"))],
+                         ids=lambda p: p.name)
+def test_目録とスライドの様式の値に_社内の語が無い(path):
+    bad = [hit for doc in yaml.safe_load_all(path.read_text(encoding="utf-8")) for s in strings(doc) for hit in found(s)]
+    assert not bad, "\n".join(bad)
+
+
+def test_客先向けの文書を作る道具の文字列に_社内の語が無い():
+    bad = []
+    for p in sorted((PAYLOAD / "tools").glob("*.py")):
+        if p.name in INTERNAL_TOOLS:
+            continue
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        docstrings = {id(n.body[0].value) for n in ast.walk(tree)
+                      if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                      and n.body and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+        for n in ast.walk(tree):
+            if (isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docstrings
+                    and (p.name, n.value) not in ALLOWED_LITERALS):
+                bad += [f"{p.name}:{n.lineno}: {hit}" for hit in found(n.value)]
+    assert not bad, "\n".join(bad)

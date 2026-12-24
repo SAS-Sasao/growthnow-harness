@@ -14,6 +14,7 @@ import figure_lint as FL
 import pytest
 import render
 import render_slides as rs
+import spec_check
 import system_flow as sf
 import yaml
 from openpyxl import load_workbook
@@ -531,6 +532,24 @@ def test_全体の図が1枚に入らないときと業務が抜けるときは�
     assert sf.overview_problems(d) == []
     p, = sf.layout(sf.overview_model(d, sf.Refs(d, "req")), sf.OVERVIEW_H)
     assert ["棚卸"] in [s["lines"] for s in p["shapes"] if s["id"] == "biz-BP-90"]
+
+
+def test_全体の図の欠けを検査の番号で知らせる():
+    big = _people(n_in=2, n_ext=1, main_steps=40)
+    dg.set_people(big)
+
+    class Repo:
+        req = {f"{k}.yaml": v for k, v in big.items()}
+
+        def r(self, name):
+            return self.req.get(name)
+
+        def rp(self, name):
+            return name
+
+    rep = spec_check.Report()
+    spec_check.check_system_flow(Repo(), rep)
+    assert [i["code"] for i in rep.items] == ["SF1"] and "1 枚に入らない" in rep.items[0]["msg"], rep.items
 
 
 def _design_data() -> tuple[dict, list[dict], dict]:

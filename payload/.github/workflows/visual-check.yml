@@ -29,6 +29,7 @@ on:
       - "tools/diagrams.py"
       - "tools/doc_layout.py"
       - "tools/line_breaks.py"
+      - "tools/xlsx_figures.py"
       - "tools/id_shapes.py"
       - "tools/visual_check.py"
       - "tools/ci_apt.sh"

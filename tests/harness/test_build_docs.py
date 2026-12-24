@@ -82,6 +82,16 @@ def test_index_text_keeps_commands_and_cells_apart(docs):
     assert len(got["長い節"]) == build_docs.SNIPPET
 
 
+def test_index_text_skips_inline_figure(docs):
+    """手順書に埋めた図（style と SVG）の中身は索引に入れない。図の下の説明の文は入れる。"""
+    (docs / "fig.md").write_text(
+        "# 図の頁\n\n## 全体\n\n"
+        '<div class="cfig"><style>.cfig .bx{fill:red}</style><svg viewBox="0 0 10 10"><text>箱の名前</text></svg>'
+        '<p class="cap">図 1 全体</p></div>\n\n本文の文。\n', encoding="utf-8")
+    got = {e["h"]: e["x"] for e in entries(build_docs.build()) if e["p"] == "fig"}
+    assert got["全体"] == "図 1 全体 本文の文。"
+
+
 def test_details_keeps_markdown_and_links(docs):
     page = build_docs.build()[docs / "sample.html"]
     assert '<a href="./sample.html">新しい頁</a>' in page

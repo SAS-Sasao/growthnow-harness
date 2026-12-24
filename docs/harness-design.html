@@ -183,7 +183,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html" aria-current="page">ハーネスの設計</a><div class="toc">
 <ul>
 <li><a href="#s-1-汎用版と案件のリポジトリ">1. 汎用版と案件のリポジトリ</a></li>
@@ -1086,22 +1086,32 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </thead>
 <tbody>
 <tr>
-<td data-label="いつ">PR（コードを含む）</td>
+<td data-label="いつ"><div class="cw">PR（コードを含む）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
 <td data-label="回すもの"><div class="cw">根の tests・手順書の HTML の確かめ・<code class="nw">payload/tests</code>（3 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）・<code class="nw">spec_check</code></div></td>
 </tr>
 <tr>
-<td data-label="いつ">PR（md と docs/ だけ）</td>
+<td data-label="いつ"><div class="cw">PR（md と docs/ だけ）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
 <td data-label="回すもの"><div class="cw">根の tests と手順書の HTML の確かめ。<code class="nw">payload/tests</code> は飛ばす。<code class="nw">payload</code>・<code class="nw">payload-infra</code>・<code class="nw">bin</code>・<code class="nw">tests</code>・<code class="nw">.github</code> の下を変えた PR は全部を回す</div></td>
 </tr>
 <tr>
-<td data-label="いつ">毎晩（JST 2:37）と手で起動</td>
+<td data-label="いつ"><div class="cw">main への push（PR のマージ）</div></td>
+<td data-label="workflow"><code class="nw">ci.yml</code></td>
+<td data-label="回すもの"><div class="cw">PR と同じもの。取り込みなしで並べてマージした PR どうしの意味の衝突を拾う。落ちたら並べてのマージを止め、直す PR を先に入れる</div></td>
+</tr>
+<tr>
+<td data-label="いつ"><div class="cw">版を出すだけの PR（版・改版履歴・断片の削除だけ）</div></td>
+<td data-label="workflow"><code class="nw">ci.yml</code></td>
+<td data-label="回すもの"><div class="cw">根の tests と手順書の HTML の確かめ。<code class="nw">payload/tests</code> は飛ばす（中身は前の main への push で回っている）</div></td>
+</tr>
+<tr>
+<td data-label="いつ"><div class="cw">毎晩（JST 2:37）と手で起動</div></td>
 <td data-label="workflow"><code class="nw">nightly.yml</code></td>
 <td data-label="回すもの"><div class="cw">全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント）</div></td>
 </tr>
 <tr>
-<td data-label="いつ">置き場所に関わる道具を触る PR と手で起動</td>
+<td data-label="いつ"><div class="cw">置き場所に関わる道具を触る PR と手で起動</div></td>
 <td data-label="workflow"><code class="nw">relayout-e2e.yml</code></td>
 <td data-label="回すもの"><div class="cw">案件の写しに当てる E2E</div></td>
 </tr>
@@ -1109,9 +1119,10 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </table>
 </div>
 <ul>
-<li><code class="nw">ci.yml</code> のまとめの job <code class="nw">test</code> は、テストを飛ばしたときも結果を返す。枝の保護の必須の検査を指定する場合は <code class="nw">test</code> を指定する（汎用版の main には枝の保護を付けていない）</li>
-<li>PR に積み直すと、同じ PR の古い実行は打ち切る。<code class="nw">nightly.yml</code> は打ち切らない</li>
-<li>main への push では <code class="nw">ci.yml</code> を回さない。main で落ちるものは nightly で分かる</li>
+<li><code class="nw">ci.yml</code> のまとめの job <code class="nw">test</code> は、テストを飛ばしたときも結果を返す。汎用版の main の枝の保護は、必須の検査が <code class="nw">test</code> だけで、最新との取り込みは求めない（strict でない。2026-12-25 に確かめた）</li>
+<li>PR に積み直すと、同じ PR の古い実行は打ち切る。main の実行と <code class="nw">nightly.yml</code> は打ち切らない（main は、走っている間に来た push が待ちに入り、待ちの古いものだけが新しいものに置き換わる）</li>
+<li><code class="nw">changes</code> の job は <code class="nw">bin/release.py check</code> で改版履歴の断片と版の決まりを見る。PR は版と改版履歴を触らず <code class="nw">docs/changes/</code> に断片を置き、区切りで版を出す PR が断片を集める（<a href="./changes/README.md">docs/changes/README.md</a>）。版と改版履歴の行を取り合わないので、PR は取り込み直さずに並べてマージできる</li>
+<li>並べてマージする前提は、main の枝の保護が「最新との取り込み」を求めない（strict でない）ことである。GitHub の merge queue は個人の持つリポジトリでは使えないため（公式は組織の持つ公開リポジトリと書く）、main への push の CI で後から拾う</li>
 </ul>
 <h3 id="s-13-1-環境に依るテスト">13.1 環境に依るテスト</h3>
 <p><code class="nw">payload/tests</code> の目印と、回る場所は次のとおりである。飛んだ理由は <code class="nw">pytest -rs</code> で出る。</p>

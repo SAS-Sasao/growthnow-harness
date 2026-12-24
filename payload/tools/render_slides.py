@@ -5244,10 +5244,10 @@ def r_money(deck, root, sec):
         draft_tag(s, (BODY_TOP + Inches(0.02)) if gap else TITLE_TOP + TITLE_H + Inches(0.14))
     if price and rows:
         big = max(rows, key=lambda r: r[1] or 0)
-        s2 = deck.add("図・表", f"工程ごとの開発の金額: 最も大きいのは「{big[0]}」の {fmt_cell((big[1] or 0) / 10000, 'money')} 万円",
-                      detail=sec.get("detail"), source=f"{sec.get('source_label')}（単位: 万円・税抜）")
-        draw_layout(s2, layout_bars([(n, round((a or 0) / 10000), t) for n, a, t in rows], MARGIN, BODY_TOP + Inches(0.1), W - 2 * MARGIN,
-                                    BODY_BOTTOM - BODY_TOP - Inches(0.2), unit="万円"))
+        s2 = deck.add("図・表", f"工程ごとの開発の金額: 最も大きいのは「{big[0]}」の {fmt_cell(big[1] or 0, 'money')} 円",
+                      detail=sec.get("detail"), source=f"{sec.get('source_label')}（単位: 円・税抜）")
+        draw_layout(s2, layout_bars([(n, a or 0, t) for n, a, t in rows], MARGIN, BODY_TOP + Inches(0.1), W - 2 * MARGIN,
+                                    BODY_BOTTOM - BODY_TOP - Inches(0.2), unit="円"))
     pre = [str(x) for x in meth.get("common_assumptions", []) or []]
     inc = [x for x in pre if not re.search(r"含めない|含まない", x)]
     exc = [x for x in pre if re.search(r"含めない|含まない", x)]
@@ -5301,16 +5301,6 @@ def _price(v, cur):
     return f"{s} {'USD' if cur == 'USD' else '円'}"
 
 
-def cost_amount(c, fx):
-    """1 行の金額（円・税抜。月額なら 1 か月分）。決まらなければ None。"""
-    rate = (fx or {}).get("usd_jpy") if c.get("currency") == "USD" else 1
-    if _num(c.get("amount")):
-        return float(c["amount"]) * (rate or 0) if rate else None
-    if _num(c.get("unit_price")) and _num(c.get("quantity")) and rate:
-        return float(c["unit_price"]) * float(c["quantity"]) * rate
-    return None
-
-
 def cost_table(costs, assumptions):
     """ランニングの費用の表。返す: (行, 太字の行, 下線の升, 注の一覧, 未計上の数)。分類ごとに小計、最後に月額・年額の合計と税。"""
     fx = assumptions.get("fx") or {}
@@ -5322,7 +5312,7 @@ def cost_table(costs, assumptions):
     for cat in cats:
         sm = sy = 0.0
         for j, c in enumerate(sorted([c for c in run if c.get("category") == cat], key=lambda c: (ENVS.index(c["env"]) if c.get("env") in ENVS else 9, c.get("id", "")))):
-            a = cost_amount(c, fx)
+            a = EST.cost_yen(c, fx)
             m, y = (a, a * 12) if (a is not None and c["kind"] == "月額") else (None, a)
             if a is None:
                 tbd_n += 1
@@ -5354,7 +5344,7 @@ def tco_rows(costs, assumptions, dev_total=None):
     fx = assumptions.get("fx") or {}
     years = int(assumptions.get("years") or 5)
     start = int(assumptions.get("running_from_year") or 1)
-    init = [cost_amount(c, fx) for c in costs if c.get("kind") == "初期"]
+    init = [EST.cost_yen(c, fx) for c in costs if c.get("kind") == "初期"]
     init_sum = sum(a for a in init if a is not None)
     _, _, _, _, _, run_y = cost_table(costs, assumptions)
     dev = dev_total if _num(dev_total) else assumptions.get("dev_total")
@@ -5385,10 +5375,10 @@ def layout_stack(series, x, y, w, h, pt=SIZES["box"]):
     lab_h = Inches(0.3)
     area = h - leg_h - lab_h * 2
     slot = w // n
-    bw = int(slot * 0.38)
+    bw = int(slot * 0.28)   # 棒の右に円の額（9 桁）が入る幅を空ける
     items = []
     for k in range(n):
-        bx = x + k * slot + (slot - bw) // 2 - Inches(0.4)
+        bx = x + k * slot + Inches(0.3)
         base = y + leg_h + lab_h + area
         for j, (name, vals) in enumerate(series):
             v = vals[k]
@@ -5398,20 +5388,20 @@ def layout_stack(series, x, y, w, h, pt=SIZES["box"]):
             base -= hh
             items.append({"type": "node", "id": f"棒:{k + 1}年目:{name}", "role": "棒", "x": bx, "y": base, "w": bw, "h": hh, "text": "", "style": styles[j]})
             # 区分の額の札: 幅は文字から測る。棒の右に 1 行で入ればそこ、入らなければ棒の中に 2 行（区分の名前と額）、それも無理なら出さない（表にある）
-            one = f"{name} {fmt_cell(v / 10000, 'money')} 万"
-            two = [name, f"{fmt_cell(v / 10000, 'money')} 万"]
-            side_w = slot - bw - Inches(0.1)
+            one = f"{name} {fmt_cell(v, 'money')} 円"
+            two = [name, f"{fmt_cell(v, 'money')} 円"]
+            side_w = min(slot - bw - Inches(0.1), x + w - (bx + bw + Inches(0.04)))   # 右端の年は枠の端まで
             if hh >= Inches(0.26) and label_w(one, 10) + Inches(0.06) <= side_w:
                 items.append({"type": "text", "x": bx + bw + Inches(0.04), "y": base + hh // 2 - Inches(0.13), "w": int(label_w(one, 10) + Inches(0.06)), "h": Inches(0.26),
                               "text": one, "pt": 10, "color": "muted", "valign": "middle"})
-            elif hh >= Inches(0.5) and max(label_w(t_, 10) for t_ in two) + Inches(0.06) <= side_w:   # 右に 2 行
+            elif hh >= Inches(0.44) and max(label_w(t_, 10) for t_ in two) + Inches(0.06) <= side_w:   # 右に 2 行
                 items.append({"type": "text", "x": bx + bw + Inches(0.04), "y": base + hh // 2 - Inches(0.22), "w": int(max(label_w(t_, 10) for t_ in two) + Inches(0.06)),
                               "h": Inches(0.44), "text": "\n".join(two), "pt": 10, "color": "muted", "valign": "middle"})
             elif hh >= Inches(0.5) and max(label_w(t_, 10) for t_ in two) + Inches(0.08) <= bw:
                 items.append({"type": "text", "x": bx, "y": base + hh // 2 - Inches(0.22), "w": bw, "h": Inches(0.44), "text": "\n".join(two), "pt": 10,
                               "color": "paper" if styles[j] == "bar" else "ink", "align": "center", "valign": "middle", "name": "棒の札"})
-        items.append({"type": "text", "x": bx - Inches(0.3), "y": base - lab_h, "w": bw + Inches(0.6), "h": lab_h, "text": f"{fmt_cell(tots[k] / 10000, 'money')} 万円",
-                      "pt": pt, "bold": True, "align": "center", "valign": "middle"})
+        items.append({"type": "text", "x": bx, "y": base - lab_h, "w": slot - Inches(0.3), "h": lab_h, "text": f"{fmt_cell(tots[k], 'money')} 円",
+                      "pt": pt, "bold": True, "align": "left", "valign": "middle"})
         items.append({"type": "text", "x": bx - Inches(0.3), "y": y + leg_h + lab_h + area + Inches(0.02), "w": bw + Inches(0.6), "h": lab_h, "text": f"{k + 1} 年目", "pt": pt, "align": "center"})
     cx = x
     for j, (name, _) in enumerate(series):
@@ -5431,7 +5421,7 @@ def draw_costs(deck, costs, assumptions, detail=None, source=None, dev_total=Non
     if any(c.get("currency") == "USD" for c in costs) and not fx.get("usd_jpy"):
         fx_note = "為替の前提が原本に無い（USD の行は円にできず TBD）"
     note = "・".join(x for x in (fx_note, "注の番号は次の「費用の根拠」の表") if x)
-    title = f"ランニングの費用: 年 {fmt_cell(run_y / 10000, 'money')} 万円（税抜・仮）。未計上 {tbd_n} 行"
+    title = f"ランニングの費用: 年 {fmt_cell(run_y, 'money')} 円（税抜・仮）。未計上 {tbd_n} 行"
     made = []
     ws = col_ws(W - 2 * MARGIN, COST_W)
     avail = (TABLE_ROOM - BODY_TOP - Inches(0.3) - HEAD_H) / ROW_SCALE
@@ -5453,7 +5443,7 @@ def draw_costs(deck, costs, assumptions, detail=None, source=None, dev_total=Non
     cols, trows, tstrong, temph, series = tco_rows(costs, assumptions, dev_total)
     years = len(series[0][1])
     tot = sum(sum(s[1]) for s in series)
-    s = deck.add("図・表", f"総額（TCO）: {years} 年で {fmt_cell(tot / 10000, 'money')} 万円（税抜・仮。TBD の行は含まない）",
+    s = deck.add("図・表", f"総額（TCO）: {years} 年で {fmt_cell(tot, 'money')} 円（税抜・仮。TBD の行は含まない）",
                  covers=covers, detail=detail, note=fx_note, source=source)
     gs = table(s, MARGIN, BODY_TOP + Inches(0.3), W - 2 * MARGIN, cols, trows, [2.6] + [1.3] * years + [1.7], ["l"] + ["r"] * (years + 1),
                strong_rows=tstrong, emph=temph)
@@ -7146,20 +7136,24 @@ def r_estimate_internal(deck, root, sec):
     if part not in EST_INTERNAL_PARTS:
         raise ValueError(f"estimate_internal の part は {EST_INTERNAL_PARTS} のどれか（{part}）")
     names = {str(t.get("key")): str(t.get("name") or t.get("key")) for t in EST.types_of(e)}
+    dpm_ = EST.days_per_month(e)
+    mh = EST.mm_head(dpm_)
+    days_mm = lambda d: f"{EST.d1(d)} 人日（換算 {EST.mm(d, dpm_)} 人月）"
     if part == "sizes":
         rows = []
         for r in res["rows"]:
             ratio = r["size"] == "比率"
             size = f"他の作業の {r['qty'] * 100:g}%" if ratio else (EST.FIXED if r["size"] == EST.FIXED else f"{r['size']} {EST.d1(r['qty'])}")
             roles = "・".join(f"{k} {v * 100:g}%" if len(r["share"]) > 1 else k for k, v in r["share"].items()) or "—"
-            rows.append([r["phase"], names.get(r["key"], r["key"]), size, "—" if ratio else EST.d1(r["unit_days"]), EST.d1(r["days"]), roles])
+            rows.append([r["phase"], names.get(r["key"], r["key"]), size, "—" if ratio else EST.d1(r["unit_days"]), EST.d1(r["days"]),
+                         EST.mm(r["days"], dpm_), roles])
         if not rows:
             s = deck.add("本文", "規模 × 作業日数 → 工数: 作業日数の標準がまだ無い", covers=sec.get("covers"), detail=det, source=src)
             body_text(s, ["作業の種類ごとの、規模の 1 単位あたりの日数がまだ無い。見積の原本に足すと、ここに規模 × 日数で工数を出す"])
             return
-        paged_table(deck, f"規模 × 作業日数 → 工数: {len(rows)} 種類で {EST.d1(res['days'])} 人日（算出）",
-                    ["工程", "作業の種類", "規模", "1 単位あたり（人日）", "工数（人日）", "役割"], rows,
-                    [1.6, 3.2, 1.8, 1.6, 1.4, 2.2], ["l", "l", "l", "r", "r", "l"], detail=det, source=src)
+        paged_table(deck, f"規模 × 作業日数 → 工数: {len(rows)} 種類で {days_mm(res['days'])}（算出）",
+                    ["工程", "作業の種類", "規模", "1 単位あたり（人日）", "工数（人日）", mh, "役割"], rows,
+                    [1.6, 3.0, 1.7, 1.4, 1.2, 1.4, 1.9], ["l", "l", "l", "r", "r", "r", "l"], detail=det, source=src)
     elif part == "rates":
         rt = m["rates"]
         unit, dpm = str(rt.get("unit") or "人月"), EST.num(rt.get("days_per_month")) or 20
@@ -7172,17 +7166,19 @@ def r_estimate_internal(deck, root, sec):
                     [2, 2, 2, 3.4, 2.2], ["l", "r", "r", "l", "l"], detail=det, source=src)
     elif part == "by_phase":
         tot = res["amount"] or 0
-        rows = [[k, EST.d1(v["days"]), _yen(v["amount"]), f"{v['amount'] / tot * 100:.1f}%" if tot else "—"] for k, v in res["by_phase"].items()]
-        rows.append(["合計（税抜）", EST.d1(res["days"]), _yen(tot), "100%" if tot else "—"])
+        rows = [[k, EST.d1(v["days"]), EST.mm(v["days"], dpm_), _yen(v["amount"]), f"{v['amount'] / tot * 100:.1f}%" if tot else "—"]
+                for k, v in res["by_phase"].items()]
+        rows.append(["合計（税抜）", EST.d1(res["days"]), EST.mm(res["days"], dpm_), _yen(tot), "100%" if tot else "—"])
         big = max(res["by_phase"].items(), key=lambda kv: kv[1]["amount"]) if res["by_phase"] else ("—", {"amount": 0})
         paged_table(deck, f"工程ごとの工数と金額（算出）: 最も大きいのは「{big[0]}」の {_yen(big[1]['amount'])} 円",
-                    ["工程", "工数（人日）", "金額（円・税抜）", "構成比"], rows, [4, 2, 2.6, 1.4], ["l", "r", "r", "r"], detail=det, source=src)
+                    ["工程", "工数（人日）", mh, "金額（円・税抜）", "構成比"], rows, [3.6, 1.6, 2, 2.4, 1.2], ["l", "r", "r", "r", "r"],
+                    detail=det, source=src)
     elif part == "by_role":
         rpd = EST.rate_per_day(e)
-        rows = [[k, EST.d1(v["days"]), EST.d1(v["months"]), _yen(rpd.get(k)), _yen(v["amount"])] for k, v in res["by_role"].items()]
-        rows.append(["合計（税抜）", EST.d1(res["days"]), EST.d1(sum(v["months"] for v in res["by_role"].values())), "", _yen(res["amount"])])
+        rows = [[k, EST.d1(v["days"]), EST.mm(v["days"], dpm_), _yen(rpd.get(k)), _yen(v["amount"])] for k, v in res["by_role"].items()]
+        rows.append(["合計（税抜）", EST.d1(res["days"]), EST.mm(res["days"], dpm_), "", _yen(res["amount"])])
         paged_table(deck, f"役割ごとの工数と金額（算出）: {len(res['by_role'])} 役割で {_yen(res['amount'])} 円",
-                    ["役割", "工数（人日）", "人月", "1 人日あたり（円）", "金額（円・税抜）"], rows, [2.6, 1.8, 1.4, 2.2, 2.6],
+                    ["役割", "工数（人日）", mh, "1 人日あたり（円）", "金額（円・税抜）"], rows, [2.4, 1.6, 2.2, 2, 2.4],
                     ["l", "r", "r", "r", "r"], detail=det, source=src)
         if res["problems"]:
             s = deck.add("本文", f"算出できなかったもの {len(res['problems'])} 件", detail=det, source=src)
@@ -7210,16 +7206,19 @@ def r_estimate_internal(deck, root, sec):
             if not any((g["plan_days"], g["calc_days"])):
                 continue
             da = None if g["plan_amount"] is None or g["calc_amount"] is None else g["calc_amount"] - g["plan_amount"]
-            rows.append([g["name"], EST.d1(g["plan_days"]), _yen(g["plan_amount"]), EST.d1(g["calc_days"]), _yen(g["calc_amount"]),
+            rows.append([g["name"], EST.d1(g["plan_days"]), EST.mm(g["plan_days"], dpm_), _yen(g["plan_amount"]),
+                         EST.d1(g["calc_days"]), EST.mm(g["calc_days"], dpm_), _yen(g["calc_amount"]),
                          ("+" if da and da > 0 else "") + _yen(da) if da is not None else "—", g["reason"] or "未記入"])
         d_all = res["amount"] - m["plan_amount"] if m["plan_amount"] else None
-        rows.append(["合計", EST.d1(m["plan_days"]), _yen(m["plan_amount"]), EST.d1(res["days"]), _yen(res["amount"]),
+        rows.append(["合計", EST.d1(m["plan_days"]), EST.mm(m["plan_days"], dpm_), _yen(m["plan_amount"]),
+                     EST.d1(res["days"]), EST.mm(res["days"], dpm_), _yen(res["amount"]),
                      ("+" if d_all and d_all > 0 else "") + _yen(d_all) if d_all is not None else "—", m["gap_total_reason"] or "未記入"])
         miss = sum(1 for r in rows if r[-1] == "未記入")
-        paged_table(deck, f"計画値と算出の差: 計画値 {_yen(m['plan_amount'])} 円・算出 {_yen(res['amount'])} 円"
-                    + (f"（理由が未記入の行 {miss}）" if miss else ""),
-                    ["工程", "計画値（人日）", "計画値（円）", "算出（人日）", "算出（円）", "差（円）", "理由"], rows,
-                    [2.2, 1.3, 1.7, 1.3, 1.7, 1.7, 3.6], ["l", "r", "r", "r", "r", "r", "l"], detail=det, source=src,
+        paged_table(deck, f"計画値 {_yen(m['plan_amount'])} 円と算出 {_yen(res['amount'])} 円の差"
+                    + (f"（理由の未記入 {miss} 行）" if miss else ""),
+                    ["工程", "計画値（人日）", EST.mm_head(dpm_, "計画の"), "計画値（円）", "算出（人日）", EST.mm_head(dpm_, "算出の"),
+                     "算出（円）", "差（円）", "理由"], rows,
+                    [1.7, 1.0, 1.3, 1.5, 1.0, 1.3, 1.5, 1.7, 2.3], ["l", "r", "r", "r", "r", "r", "r", "r", "l"], detail=det, source=src,
                     note="計画値は WBS ごとの工数の積み上げ × 1 人日の単価。算出は規模 × 作業日数 × 役割ごとの単金")
     elif part == "basis":
         rows = []
@@ -7243,13 +7242,13 @@ def r_estimate_internal(deck, root, sec):
                     f"自社 {sum(1 for r in rows if r[3].startswith('自社'))}・架空 {sum(1 for r in rows if r[3].startswith('架空'))}）",
                     ["区分", "値", "根拠・出典", "根拠の種類"], rows, [2, 2, 5.6, 2.6], ["l", "l", "l", "l"], detail=det, source=src)
     elif part == "items":
-        rate = m["day_rate"]
+        amounts = EST.item_amounts(e, pl)   # 行は千円の単位で、工程ごとの和が工程の金額と同じ
         rows = [[str(it.get("id") or "—"), str(it.get("wbs") or "—"), EST.d1(EST.num(it.get("effort_days"))),
-                 _yen(EST.num(it.get("effort_days")) * rate) if rate and EST.num(it.get("effort_days")) is not None else "—",
-                 str(it.get("basis") or "—")] for it in e.get("items") or [] if isinstance(it, dict)]
-        paged_table(deck, f"計画値の内訳: {len(rows)} 行で {EST.d1(m['plan_days'])} 人日・{_yen(m['plan_amount'])} 円",
-                    ["ID", "WBS", "工数（人日）", "金額（円）", "根拠"], rows or [["—", "—", "—", "—", "行が無い"]],
-                    [1.1, 1.1, 1.3, 1.7, 7], ["l", "l", "r", "r", "l"], detail=det, source=src)
+                 EST.mm(EST.num(it.get("effort_days")), dpm_), _yen(amounts.get(i)) if i in amounts else "—",
+                 str(it.get("basis") or "—")] for i, it in enumerate(e.get("items") or []) if isinstance(it, dict)]
+        paged_table(deck, f"計画値の内訳: {len(rows)} 行で {days_mm(m['plan_days'])}・{_yen(m['plan_amount'])} 円",
+                    ["ID", "WBS", "工数（人日）", mh, "金額（円）", "根拠"], rows or [["—", "—", "—", "—", "—", "行が無い"]],
+                    [1.0, 1.0, 1.2, 1.6, 1.6, 5.8], ["l", "l", "r", "r", "r", "l"], detail=det, source=src)
 
 
 RENDERERS["estimate_internal"] = r_estimate_internal

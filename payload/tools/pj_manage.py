@@ -608,6 +608,29 @@ def layout_rows(docs: list[dict]) -> list[dict]:
     return rows
 
 
+def slide_layout_rows(rows: list) -> list[list[str]]:
+    """スライド用のフォルダ構成の行（[フォルダ, 置く文書]）。段のフォルダ（31-基本設計・41-単体テスト…）の行は、工程のフォルダの 1 行にまとめ、
+    段のフォルダの名前を並べる（スライドは要約。段ごとの行と置く文書は文書の表に残す。段ごとのままだと表が 3 枚に割れる）。"""
+    out: list[list[str]] = []
+    merged: dict[str, list[str]] = {}
+    head = DP.OUT + "/"
+    for r in rows:
+        folder, docs = str(r[0]), str(r[1])
+        parts = folder[len(head):].strip("/").split("/") if folder.startswith(head) else []
+        if len(parts) == 2 and not parts[0].startswith("{"):
+            key = f"{head}{parts[0]}/"
+            if key not in merged:
+                merged[key] = []
+                out.append([key, ""])
+            merged[key].append(parts[1])
+            continue
+        out.append([folder, docs])
+    for r in out:
+        if r[0] in merged:
+            r[1] = "段ごとのフォルダ: " + "・".join(merged[r[0]])
+    return out
+
+
 def doc_control_default(plan: dict) -> dict:
     """文書管理の節の既定。"""
     docs = CATALOG if CATALOG is not None else catalog_docs()

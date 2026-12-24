@@ -139,25 +139,30 @@ def test_そろった原本なら_D16_D17_D18_は出ない(tmp_path):
 
 
 def test_業務ごとの基本設計書に機能仕様とバックエンドの処理と画面の入出力が出る(tmp_path):
+    # 期待の根拠: references/schemas.md の節「機能仕様とバックエンドの処理」（言葉のシート 1-1 の後に図と表を 1 枚ずつ。表 1 は flow を行で書いたときだけ）
     root = make(tmp_path, _files())
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
     wb = load_workbook(out / "30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
-    names = [n for n in wb.sheetnames if re.match(r"\d+\.", n)]
-    assert names[0] == "1.機能仕様" and "4.バックエンドの処理" in names
-    spec = [str(c.value) for row in wb["1.機能仕様"].iter_rows() for c in row if c.value]
+    names = [n for n in wb.sheetnames if re.match(r"\d+(-\d+)?\.", n)]   # 章を分けた枝番（1-1）も拾う
+    # 機能仕様は言葉のシートの後に、図と表を 1 つ 1 枚で置く（表ごとに列の見出しを続きの頁に出すため）
+    # この見本の処理の流れは文字だけなので、表 1（flow を行で書いたときだけ出る）のシートは無い
+    assert names[:4] == ["1-1.機能仕様", "1-2.図 1 処理の流れ", "1-3.表 2 状態が移るデータ", "1-4.表 3 画面と機能とデータ"]
+    assert "4.バックエンドの処理" in names
+    spec = [str(c.value) for n in names if n.startswith("1-") for row in wb[n].iter_rows() for c in row if c.value]
     for label, _ in ((n, k) for k, n in FD.SPEC_ITEMS):
         assert label in spec
     assert "F1. 注文を受ける\nF2. 医療機関と数量を入れる\nF3. 与信の残りと比べる\nF4. 確定か保留にする" in spec   # 処理の流れは ID つきの文
     # 言葉を主に、図と表で補う（オーナー「機能仕様は言葉と必要なら絵や票でも説明ね」）。図の箱・表の行は文と同じ ID
-    ws = wb["1.機能仕様"]
+    ws = wb["1-2.図 1 処理の流れ"]
     # 図 1 処理の流れ。日本語の字体が無い環境（CI）では画像を作らない決め（0.4.1 の fix041）なので 0 枚
     assert len(ws._images) == (1 if doc_map._font_file("BIZ UDPGothic") else 0)
     assert any(v.startswith("図 1") for v in spec) and any(v.startswith("表 2") for v in spec) and any(v.startswith("表 3") for v in spec)
     assert "登録 → 確定" in spec                                              # 表 2 状態が移るデータ（エンティティの states）
     assert any(v.startswith("機能: 受注登録") and "受注（作る）" in v for v in spec)   # 表 3 画面と機能とデータ
-    rows = [r[0].row for r in ws.iter_rows() if r[0].value in ("目的", "例外")]
-    assert rows and min(rows) < min(r[0].row for r in ws.iter_rows() if str(r[0].value or "").startswith("図 1"))   # 言葉が先
+    assert any(str(c.value).startswith("表は次のシート「1-3. 表 2 状態が移るデータ」") for row in ws.iter_rows() for c in row)
+    for n in names[:4]:
+        assert wb[n].print_title_rows or n == "1-2.図 1 処理の流れ", n
     be = [str(c.value) for row in wb["4.バックエンドの処理"].iter_rows() for c in row if c.value]
     assert [v for v in be if re.match(r"\d\. ", v) and "バックエンド" not in v] == ["1. 検査", "2. 業務ルール", "3. 計算", "4. 更新", "5. 外部 IF", "6. 返す"]
     assert any("受注（作る）" in v for v in be) and any("排他・楽観ロック" in v for v in be)
@@ -278,8 +283,8 @@ def test_処理の流れを行で書けば_手順ごとの担当と画面とデ�
     root = make(tmp_path, files)
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
-    ws = load_workbook(out / "30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx")["1.機能仕様"]
-    vals = [str(c.value) for row in ws.iter_rows() for c in row if c.value]
+    wb = load_workbook(out / "30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
+    vals = [str(c.value) for ws in wb.worksheets if ws.title.startswith("1-") for row in ws.iter_rows() for c in row if c.value]
     assert "F1. 注文を受ける\nF2. 受注を登録する\nF3. 確定か保留にする" in vals
     assert any(v.startswith("表 1") for v in vals)
     f2 = next(v for v in vals if v.startswith("受注を登録する\n"))
@@ -306,11 +311,12 @@ def test_処理の流れの図の大きさは字体に依らず_字体が無く�
         root = make(d, _files())
         out = root / "deliverables"
         render.render(root, out, office_fit="off")
-        ws = load_workbook(out / "30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx")["1.機能仕様"]
-        return [(c.coordinate, c.value) for row in ws.iter_rows() for c in row if c.value is not None]
+        wb = load_workbook(out / "30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
+        return [(ws.title, c.coordinate, c.value) for ws in wb.worksheets if ws.title.startswith("1-")
+                for row in ws.iter_rows() for c in row if c.value is not None]
 
     with_font = cells(True)
     without = cells(False)
     assert with_font == without                                   # セルの中身と位置が字体の有無で変わらない
-    assert any(str(v).startswith("図 1") for _, v in without)
+    assert any(str(v).startswith("図 1") for _, _, v in without)
     assert "処理の流れの図を作れなかった" in capsys.readouterr().err

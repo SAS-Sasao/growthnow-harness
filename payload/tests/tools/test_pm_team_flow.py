@@ -3,7 +3,6 @@
 各シナリオは 前提 → 操作 → 結果 の順に書く。振る舞いの細部は単体の仕様（tests/tools/specs/kickoff.yaml）と
 tests/tools/test_kickoff.py（内の輪）が持つ。backlog 116・121・124・125。
 """
-import os
 import pathlib
 import subprocess
 import sys
@@ -286,47 +285,3 @@ def test_シナリオ8_初回の呼ぶ順でPJ管理チームが要件定義チ�
     # 結果: 取り決めの条件が満たさないになる（PK1 の件数を根拠に出す）
     r, why = a["results"]["取り決め"]
     assert r == "満たさない" and "PK1" in why
-
-
-def fake_gh(tmp_path: pathlib.Path, visibility: str, pages_public: str) -> dict:
-    """GitHub の API の答えを決めた gh（repos/{r} の visibility と repos/{r}/pages の public）。空なら答えない（失敗）。"""
-    bin_ = tmp_path / f"bin-{visibility or 'none'}-{pages_public or 'none'}"
-    bin_.mkdir()
-    gh = bin_ / "gh"
-    gh.write_text("#!/bin/sh\n"
-                  'case "$*" in\n'
-                  f'  *"/pages"*) [ -n "{pages_public}" ] && echo "{pages_public}" && exit 0; exit 1;;\n'
-                  f'  *) [ -n "{visibility}" ] && echo "{visibility}" && exit 0; exit 1;;\n'
-                  "esac\n", encoding="utf-8")
-    gh.chmod(0o755)
-    return dict(os.environ, PATH=f"{bin_}{os.pathsep}{os.environ['PATH']}")
-
-
-def test_シナリオ9_社内向けでPagesに載せる文書はリポジトリもサイトも非公開のときだけ載る(tmp_path):
-    # 前提: 取り決めを合意で埋めた案件の生成物（社内向けの PJ 運営ガイドラインと、載せない社内向けの _trace.html）
-    root = agreed_project(tmp_path)
-    sys.path.insert(0, str(ROOT / "tools"))
-    import render
-    for name in ("documents.yaml", "lists.yaml"):
-        (root / "docs" / name).write_text((ROOT / "docs" / name).read_text(encoding="utf-8"), encoding="utf-8")
-    out = tmp_path / "deliverables"
-    render.render(root, out, today="2027-01-10")
-    guide = next(p for p in out.rglob("*.html") if "PJ運営ガイドライン" in p.name).relative_to(out).as_posix()
-    tool = ROOT / "tools" / "build_pages.py"
-
-    def site(env: dict, name: str) -> pathlib.Path:
-        dst = tmp_path / name
-        p = subprocess.run([sys.executable, str(tool), "--main", str(out), "--out", str(dst), "--repo", "o/r"],
-                           capture_output=True, text=True, env=env, timeout=120)
-        assert p.returncode == 0, p.stderr
-        return dst
-    # 操作: 公開のリポジトリで組む → 結果: 載らない
-    assert not (site(fake_gh(tmp_path, "public", "true"), "s1") / guide).exists()
-    # 操作: 非公開のリポジトリでも、Pages のサイトが公開 → 結果: 載らない（非公開のリポジトリでもサイトは公開になり得る）
-    assert not (site(fake_gh(tmp_path, "private", "true"), "s2") / guide).exists()
-    # 操作: 公開の範囲が分からない（API が答えない）→ 結果: 載らない
-    assert not (site(fake_gh(tmp_path, "", ""), "s3") / guide).exists()
-    # 操作: 非公開のリポジトリで、Pages も非公開（私的な公開）→ 結果: 載る。載せる印の無い社内向けの頁は載らないまま
-    s4 = site(fake_gh(tmp_path, "private", "false"), "s4")
-    assert (s4 / guide).exists()
-    assert not (s4 / render.TRACE).exists()

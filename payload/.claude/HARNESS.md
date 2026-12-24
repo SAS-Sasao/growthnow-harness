@@ -34,6 +34,7 @@
 
 | チーム | 起動 | 書いてよい場所 |
 |---|---|---|
+| PJ 管理 | `/pm-team`（人の手元。PM。初回は要件定義より前） | `docs/00-project/`・`docs/01-requirements/02-business/stakeholders.yaml`・`docs/01-requirements/04-plan/` |
 | 要件定義 | `/req-team`（人の手元。PM） | `docs/01-requirements/`・`docs/00-project/` |
 | 設計 | `/design-team`（人の手元。設計の担当） | `docs/02-design/`・`specs/`・`docs/00-project/` |
 | 実装 | `/env-setup`（環境）→ `/build-loop`（Issue のラベル `loop:run` で Actions。手元でも試せる） | `src/`・`tests/`・`Dockerfile`・`compose.yaml`・`.devcontainer/`・依存の定義と lock |

@@ -183,7 +183,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html" aria-current="page">後でやること</a><div class="toc">
 <ul>
 <li><a href="#s-1-決めてある改善">1. 決めてある改善</a></li>
@@ -255,7 +255,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">116</td>
 <td data-label="内容"><div class="cw xl">PJ 開始前のメタ情報をまとめるチーム</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">対応済み（未リリース）: PJ 管理チーム（Skill <code class="nw">pm-team</code>）と取り決めの原本（<code class="nw">docs/00-project/kickoff.yaml</code>・点検表 <code>templates/checklists/pj-kickoff.yaml</code>・<code class="nw">tools/kickoff.py</code>）。開発方式・PJ 管理ツール・会議ツール・文書の置き場所・議事録の承認・レビューの返す期限・会議体・体制・社内の見積の前提を合意の状態つきで持ち、値はそれぞれの原本を引く（二重にしない）。検査は spec_check の PK1〜PK5。PJ 計画書・会議体一覧・見積内訳（社内用）に流す</div></td>
 </tr>
 <tr>
 <td data-label="番号">117</td>
@@ -280,7 +280,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">121</td>
 <td data-label="内容"><div class="cw xl">PJ 管理のモードで PJ 運営ガイドラインを作る（文書の置き場所と格納のルールを含む）</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">対応済み（未リリース）: PJ 運営ガイドライン（DOC-P19。社内向けの HTML）を取り決めの原本から作る。Pages には、リポジトリとサイトの両方が非公開のときだけ載せる（<code class="nw">tools/build_pages.py</code> の <code class="nw">site_private</code>。非公開のリポジトリでもサイトは公開になり得るため）</div></td>
 </tr>
 <tr>
 <td data-label="番号">86</td>
@@ -295,12 +295,17 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">124</td>
 <td data-label="内容"><div class="cw xl">アジャイル開発のパターン（PJ 管理チームで開発方式を選び、以降の成果物を方式に合わせる）</div></td>
-<td data-label="状態"><div class="cw xl">未着手（進め方の案は親が Web の一次情報から作る）</div></td>
+<td data-label="状態"><div class="cw xl">一部対応（未リリース）: 開発方式を選ぶ問いと理由・アジャイルのときの契約前の確認 9 項目（IPA アジャイル開発版モデル契約。PK5）を原本に持ち、PJ 計画書の開発の方針に出す。残り: 379</div></td>
 </tr>
 <tr>
 <td data-label="番号">125</td>
 <td data-label="内容"><div class="cw xl">PJ 管理チームを最初に回し、PJ 管理に要る項目を壁打ちで漏れなく決める</div></td>
-<td data-label="状態"><div class="cw xl">未着手（116・121・124 とつなぐ）</div></td>
+<td data-label="状態"><div class="cw xl">対応済み（未リリース）: 初回の呼ぶ順の先頭を <code class="cc nw">/pm-team</code> にし（<code class="nw">lead/references/order.md</code>）、入口の範囲に「PJ 管理まで」（<code class="nw">--until pm</code>）を足した。壁打ちの問いは点検表から <code class="nw">tools/kickoff.py questions</code> が出す。要件定義のフェーズ完了の条件に「取り決め」（PK1 が 0 件）を足した</div></td>
+</tr>
+<tr>
+<td data-label="番号">379</td>
+<td data-label="内容"><div class="cw xl">124 の残り: 選んだ開発方式で、以降の成果物（WBS の作り方・計画の文書・レビューの単位）を切り替える</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">126</td>
@@ -2486,6 +2491,21 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">352</td>
 <td data-label="内容"><div class="cw xl">build-loop の完了の条件に、新しい写しで立ち上げ方の手順どおりにログインしてメニューから画面を開く E2E を入れる。未実装の画面は押せない形で出す（人の指摘 2026-12-25「実装にメニュー画面も入れないと俺操作できなくね？」。完了の条件が機能ごとのテストで、人が操作する入口を通す確かめが無かった）</div></td>
+<td data-label="状態">未着手</td>
+</tr>
+<tr>
+<td data-label="番号">380</td>
+<td data-label="内容"><div class="cw xl">汎用版の道具（<code class="nw">payload/tools/</code>・<code class="nw">payload/tests/tools/</code>）の変更に、二重の輪（シナリオの赤 → 単体の赤 → 緑）の順を見る検査が無い。<code class="nw">tools/loop_check.py</code> は案件の <code class="nw">src/</code>・<code class="nw">tests/steps</code>・<code class="nw">tests/unit</code> だけを見る。汎用版の PR の並びは統括が読んで確かめている（363 とつなぐ）</div></td>
+<td data-label="状態">未着手</td>
+</tr>
+<tr>
+<td data-label="番号">381</td>
+<td data-label="内容"><div class="cw xl">方法の台帳の MT-PM-25（PJ 開始前の取り決め）の出典が実務の記事だけで、状態が「一部」に留まる。IPA のモデル契約（第二版）の連絡協議会の条項（会議体・議事録の確定）の原文を読んで、公的な出典として足す</div></td>
+<td data-label="状態">未着手</td>
+</tr>
+<tr>
+<td data-label="番号">382</td>
+<td data-label="内容"><div class="cw xl">PJ 管理チームの構成図（<code class="nw">docs/img/team-pj.svg</code>）を <code class="cc nw">/pm-team</code> に合わせて描き直す（取り決めの段・<code class="nw">kickoff.py</code>・PJ 運営ガイドライン・フェーズ完了の取り決めの条件。今の図は Skill を足す前の時点）</div></td>
 <td data-label="状態">未着手</td>
 </tr>
 <tr>

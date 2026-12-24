@@ -2147,7 +2147,7 @@ documents:
   - id: DOC-P19
     name: PJ 運営ガイドライン
     audience: 社内   # 社内向け: ファイル名を _ で始め、成果物一覧に出さない
-    pages: 出す      # 社内向けでも Pages に載せる印（オーナー決定 backlog 121）。載せるのはリポジトリが公開でないときだけ（tools/build_pages.py）
+    pages: 出す      # 社内向けでも Pages に載せる印（オーナー決定 backlog 121）。載せるのはリポジトリもサイトも非公開のときだけ（tools/build_pages.py の site_private）
     map: false
     summary: "PJ 開始前の取り決め（開発方式・使うツール・文書の置き場所・会議体と議事録の承認・レビューの返す期限）と合意の状態"
     purpose: "開発側の中で、PJ の運営の決め事を 1 か所で読めるようにするための手引きである。値は原本（取り決め・PJ 計画・会議体）から引き、運営のほかの決め事は PJ 計画書を参照する。"

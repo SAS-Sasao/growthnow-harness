@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PJ 管理チーム（一部実装。チームは未実装） — GrowthNow ハーネス</title>
+<title>PJ 管理チーム — GrowthNow ハーネス</title>
 <style>
 :root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
 --human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
@@ -183,7 +183,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html" aria-current="page">PJ 管理（未実装）</a><div class="toc">
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html" aria-current="page">PJ 管理</a><div class="toc">
 <ul>
 <li><a href="#s-このチームでできること">このチームでできること</a></li>
 <li><a href="#s-PM-が見る要点">PM が見る要点</a></li>
@@ -205,11 +205,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </div>
 </div>
 <main id="main" tabindex="-1">
-<h1 id="s-PJ-管理チーム-一部実装-チームは未実装">PJ 管理チーム（一部実装。チームは未実装）</h1>
+<h1 id="s-PJ-管理チーム">PJ 管理チーム</h1>
 <blockquote>
-<p><strong>チーム（<code class="cc nw">/pm-team</code>）は未実装。決まったことと決まっていないことを分けて書く。</strong> 今あるのは、案件種別とデータ移行の印（<code class="nw">project.yaml</code>）、テーラリング（<code class="nw">tools/tailor.py</code>）、見積の算出（<code class="cc nw">/estimate</code>）、要件定義チームの段 4（PJ 計画・課題とリスク・見積もり）が作る成果物である。</p>
+<p><strong>チーム（<code class="cc nw">/pm-team</code>）は、PJ 開始前の取り決め・PJ 計画書と PJ 運営ガイドラインの初版・WBS と見積の初版・フェーズ完了の確かめまでを受け持つ。</strong> 提案書・計画の見直し・開発方式による成果物の切り替えは、まだ無い（下の「作る成果物」）。</p>
 </blockquote>
-<p>この頁は、提案・PJ 計画・WBS と見積・計画の見直しを受け持つ PJ 管理チームの頁である。チームは未実装で、頁の大半は backlog に書かれた案を写したものである。</p>
+<p>この頁は、提案・PJ 計画・WBS と見積・計画の見直しを受け持つ PJ 管理チームの頁である。初回は要件定義チームより前にこのチームを回す。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -244,12 +244,15 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>フェーズ完了の条件を確かめて台帳（<code class="nw">DOC-P16</code>）に書き、人の承認を記録して基準を取る（<code class="nw">tools/phase_close.py check</code>・<code class="nw">approve</code>。基準の commit は main にあるもの。0.5.1）</li>
 <li>問合せに回答の要る時期と回答する側の初期値の案を出す（<code class="nw">tools/inquiries.py triage</code>。0.5.1）。内部で答える問合せは社内用の <code class="nw">_DOC-P11_内部問合せ一覧.xlsx</code> に出し、客先向けの文書では番号も出さず「社内確認中」にする</li>
 <li>移行手順書（<code class="nw">DOC-P06</code>）の手順の表と時刻の線表を作る（<code class="nw">tools/runbook_sheet.py</code>。当日に Excel に書いた実績は <code class="nw">pull</code> で原本に戻す。0.5.1）</li>
+<li>PJ を始める前の取り決め（開発方式・PJ 管理ツール・会議ツール・文書の置き場所・議事録の承認・レビューの返す期限・会議体・体制の参画者・社内の見積の前提）を、PM と壁打ちで決めて合意の状態つきで原本に持つ（<code class="cc nw">/pm-team</code>・<code class="nw">tools/kickoff.py</code>。下の「PJ 開始前の取り決め」）</li>
+<li>取り決めから PJ 運営ガイドライン（<code class="nw">DOC-P19</code>。社内向けの HTML）を作り、PJ 計画書のコミュニケーションの節・開発の方針の表、会議体一覧の列、見積内訳（社内用）の利益の行に流す</li>
+<li>要件定義のフェーズ完了の条件に、取り決めの未記入が無いこと（PK1 が 0 件）を足した</li>
 </ul>
-<p>決まっている案（未実装）:</p>
+<p>決まっている案（まだ無い）:</p>
 <ul>
-<li>提案書を作るために、WBS と見積の初版を作る。提案書・PJ 運営ガイドラインも作る</li>
-<li>PJ 運営ガイドラインを作るために、PJ 計画書の初版を作る</li>
+<li>提案書を作るために、WBS と見積の初版を作る（<a href="./backlog.html#s-118-RFP-から提案書を起こす">118</a>）</li>
 <li>計画の見直しと、フェーズ完了の作業の残り（次のフェーズの計画を見直す・指摘を学ぶ仕組みに回す・フェーズ完了の報告）を行う</li>
+<li>選んだ開発方式で、以降の成果物を切り替える（379）</li>
 </ul>
 <h2 id="s-PM-が見る要点">PM が見る要点</h2>
 <div class="tbl stack">
@@ -263,15 +266,15 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td>いつ回すか</td>
-<td><div class="cw"><strong>チームは案（未実装）</strong>。今は、見積を出すときと出し直すときに <code class="cc nw">/estimate</code> を使う</div></td>
+<td><div class="cw xl">初回は <code class="cc nw">/pm-team</code>（<code class="cc nw">/pj</code> の初回でも先頭に回る）。見積を出し直すときは <code class="cc nw">/estimate</code>。フェーズの終わりは <code class="cc">/pm-team --mode フェーズ完了 --phase PH-n</code></div></td>
 </tr>
 <tr>
 <td>次へ進む条件</td>
-<td><div class="cw">案（未実装）。PJ 計画書と WBS は、今は要件定義チームの段 4 が作る</div></td>
+<td><div class="cw xl"><code>uv run python tools/kickoff.py check</code> の PK1・PK3・PK5 が 0 件。客先と合意していない取り決めは、合意の期限と問合せの番号を持つ（期限を過ぎると PK2）</div></td>
 </tr>
 <tr>
 <td>PM が判断する所</td>
-<td><div class="cw">単金・作業日数・見積の前提（何画面・何機能分か）。客先向けの文書には金額と前提だけを出す</div></td>
+<td><div class="cw xl">取り決めの値と合意の状態・開発方式・単金・作業日数・見積の前提（何画面・何機能分か）・利益率の想定。客先向けの文書には金額と前提だけを出す（利益率・予備費の金額が出ると PK4 が止める）</div></td>
 </tr>
 </tbody>
 </table>
@@ -287,6 +290,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="やりたいこと">PJ を始める前の取り決めを決める</td>
+<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/pm-team</code></div></td>
+<td data-label="この頁の節"><a href="#s-PJ-開始前の取り決め-pm-team">PJ 開始前の取り決め（/pm-team）</a></td>
+</tr>
+<tr>
+<td data-label="やりたいこと">決めていない取り決めを見る</td>
+<td data-label="コマンド・操作"><div class="cw"><code>uv run python tools/kickoff.py questions</code></div></td>
+<td data-label="この頁の節">同上</td>
+</tr>
 <tr>
 <td data-label="やりたいこと">単金を設定する</td>
 <td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/estimate --mode 単金</code></div></td>
@@ -324,7 +337,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="やりたいこと">WBS の運用の決まりを確かめる</td>
-<td data-label="コマンド・操作"><div class="cw"><strong>案（未実装）</strong></div></td>
+<td data-label="コマンド・操作"><div class="cw"><strong>一部は未実装</strong></div></td>
 <td data-label="この頁の節"><a href="#s-WBS-の運用-決まっていること-一部は未実装">WBS の運用（決まっていること。一部は未実装）</a></td>
 </tr>
 <tr>
@@ -336,6 +349,59 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <h2 id="s-手順">手順</h2>
+<h3 id="s-PJ-開始前の取り決め-pm-team">PJ 開始前の取り決め（<code class="cc nw">/pm-team</code>）</h3>
+<p class="scene">場面: 要件定義に入る前に、PJ をどう運営するか（使うツール・文書の置き場所・議事録の承認・レビューの返す期限・会議体・体制・開発方式・社内の見積の前提）を PM と決め、客先と合意する。</p>
+<div class="steps">
+<ol>
+<li><code class="cc nw">/pm-team</code> を起動する。取り決めの原本（<code class="nw">docs/00-project/kickoff.yaml</code>）が無ければ空の見本が置かれる。</li>
+<li>出てくる問いに答える。決まらない問いは「確認中」にし、合意の期限と相手（役割）を書く。客先に聞くものは問合せの候補になる。</li>
+<li>開発方式でアジャイルか混在を選んだら、契約前の確認の 9 項目に 1 つずつ答える。</li>
+<li>PJ 計画書・PJ 運営ガイドライン・WBS と見積の初版ができたら、変更の確認依頼で中身を見る。</li>
+</ol>
+</div>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/kickoff.py init">uv run python tools/kickoff.py init       <span class="cm"> # 空の見本を置く（ある原本は上書きしない）</span></span><span class="ln cmd" data-text="uv run python tools/kickoff.py questions">uv run python tools/kickoff.py questions  <span class="cm"> # 決めていない問い（--all で全部）</span></span><span class="ln cmd" data-text="uv run python tools/kickoff.py check">uv run python tools/kickoff.py check      <span class="cm"> # PK1〜PK5（--release で警告もエラーにする）</span></span></code></pre></figure>
+
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>検査</th>
+<th>見ること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PK1</td>
+<td><div class="cw">必須の問いの未記入・理由の無い対象外・開発方式の値・合意の期限の形・決めることのある参画者に名前も部署も無い</div></td>
+</tr>
+<tr>
+<td>PK2</td>
+<td><div class="cw">合意の期限を過ぎた未合意（期限と問合せの番号を出す）</div></td>
+</tr>
+<tr>
+<td>PK3</td>
+<td><div class="cw">取り決めが指すほかの原本（PJ 計画・関係者・見積）が無い</div></td>
+</tr>
+<tr>
+<td>PK4</td>
+<td><div class="cw">客先向けの文書に、利益率の言い方か社内だけの金額が出ている（エラー）</div></td>
+</tr>
+<tr>
+<td>PK5</td>
+<td><div class="cw">アジャイル・混在で、契約前の確認の 9 項目に結果の無い番号がある</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>値は 1 か所にだけ書く。文書の置き場所は PJ 計画（<code class="nw">plan.yaml</code> の <code class="nw">management.documents.place</code>）、会議体と体制は関係者（<code class="nw">stakeholders.yaml</code>。会議ごとに違う会議ツールは会議体の <code class="nw">tool</code>）、社内の見積の前提は見積（<code class="nw">estimate.yaml</code> の <code class="nw">reserves</code>・<code class="nw">pricing</code>）。取り決めの原本には合意の状態だけを持つ</li>
+<li>原本（Git）が正で、共有の場（SharePoint など）に置く文書は生成物として扱う。PJ 運営ガイドラインにこの線引きが出る</li>
+<li>PJ 運営ガイドラインは社内向けで、Pages にはリポジトリとサイトの両方が非公開のときだけ載る（非公開のリポジトリでも、Pages のサイトは公開になり得る）</li>
+<li>問いの目安の値（返答の期限の日数など）は 1 社・1 人の例で、既定の値ではない</li>
+</ul>
+</div>
 <h3 id="s-案件種別とデータ移行-project-yaml">案件種別とデータ移行（<code class="nw">project.yaml</code>）</h3>
 <p class="scene">場面: 案件の最初に、スクラッチかマイグレか、移すデータがあるかを決めて書く。テーラリングの初期値と検査がこれを読む。</p>
 <div class="tbl stack">
@@ -565,7 +631,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </div>
 <p>WBS の今の仕組み（Excel を <code class="nw">DOC-P02</code> で持つ・前後関係の検査など）は、<a href="./deliverable-specs.html#s-WBS-DOC-P02-の-Excel">成果物の形</a>と<a href="./guide-req.html#s-WBS-の行を作る-前後関係を直す">要件定義チーム</a>にある。</p>
 <h2 id="s-チームの構成図">チームの構成図</h2>
-<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 3・Skill 2・hooks 9・道具 10（うち案 2）・担当が未決の段 3。拾った元は、案件のリポジトリの雛形（<code class="nw">payload/</code>・<code class="nw">payload-infra/</code>）の <code class="nw">.claude/skills/</code>・<code class="nw">.claude/agents/</code>・<code class="nw">.claude/hooks/</code>・<code class="nw">tools/</code>。実線は今ある担当・道具、破線は作る予定のもの（案）。</p>
+<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。<strong>図は <code class="cc nw">/pm-team</code> を足す前の時点のまま</strong>で、取り決めの段・道具（<code class="nw">kickoff.py</code>）・PJ 運営ガイドラインは描いていない（描き直しは 382）。数は 担当 3・Skill 2・hooks 9・道具 10（うち案 2）・担当が未決の段 3。拾った元は、案件のリポジトリの雛形（<code class="nw">payload/</code>・<code class="nw">payload-infra/</code>）の <code class="nw">.claude/skills/</code>・<code class="nw">.claude/agents/</code>・<code class="nw">.claude/hooks/</code>・<code class="nw">tools/</code>。実線は今ある担当・道具、破線は作る予定のもの（案）。</p>
 <p class="fig"><a href="./img/team-pj.svg"><img src="./img/team-pj.svg" alt="PJ 管理チームの構成（今ある部分と案）の図" style="width:100%;height:auto"></a></p>
 
 <p>色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。</p>
@@ -586,22 +652,57 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="備考"><div class="cw">見積の算出。下の「手順」</div></td>
 </tr>
 <tr>
-<td data-label="コマンド">PJ 管理チームの入口</td>
-<td data-label="状態"><strong>未実装・未決</strong></td>
-<td data-label="備考"><div class="cw">案: <code class="cc nw">/pj</code> の先頭（要件定義チームより前）に PJ 管理チームの段を置く。決まっていない</div></td>
+<td data-label="コマンド"><code class="cc nw">/pm-team</code></td>
+<td data-label="状態">今ある</td>
+<td data-label="備考"><div class="cw">初回・改訂・フェーズ完了・続き。<code class="cc nw">/pj</code> の初回は、このチームから回す（範囲は「PJ 管理まで」<code class="nw">--until pm</code> も選べる）</div></td>
 </tr>
 </tbody>
 </table>
 </div>
 <h2 id="s-段と担当">段と担当</h2>
-<p><strong>現時点の案（未実装）。</strong> 段の並びと担当は決まっていない。決まっていること・案は次のとおり。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>段</th>
+<th>担当</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="段">1 壁打ち</td>
+<td data-label="担当">リード（PM と対話）</td>
+<td data-label="すること"><div class="cw">取り決めの問いを点検表の順に決める。開発方式を先に決める</div></td>
+</tr>
+<tr>
+<td data-label="段">2 取り決めを原本に書く</td>
+<td data-label="担当"><code class="nw">pm-planner</code>・<code class="nw">stakeholder-analyst</code>・<code class="nw">estimator</code></td>
+<td data-label="すること"><div class="cw">取り決め・文書の置き場所・会議体と体制・社内の見積の前提を、それぞれの原本に書く</div></td>
+</tr>
+<tr>
+<td data-label="段">3 PJ 計画書と PJ 運営ガイドラインの初版</td>
+<td data-label="担当"><code class="nw">pm-planner</code>・<code class="nw">risk-manager</code></td>
+<td data-label="すること"><div class="cw">PJ 計画書の運営の節・課題とリスク。ガイドラインは原本から生成する</div></td>
+</tr>
+<tr>
+<td data-label="段">4 WBS と見積の初版</td>
+<td data-label="担当"><code class="nw">pm-planner</code>・<code class="nw">estimator</code></td>
+<td data-label="すること"><div class="cw"><code class="nw">wbs_plan.py</code>・<code class="nw">estimate.py</code> を呼ぶ</div></td>
+</tr>
+<tr>
+<td data-label="段">フェーズ完了</td>
+<td data-label="担当">リード</td>
+<td data-label="すること"><div class="cw"><code class="nw">phase_close.py check</code> で条件を確かめ、承認は人が行う（<code class="nw">approve</code> は人の指示で打つ）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <ul>
-<li>順番の案: 壁打ちで管理の項目を決める（<a href="./backlog.html#s-125-PJ-管理チームを最初に回し-壁打ちで管理の項目を決める">125</a>）→ 開発方式を選ぶ（<a href="./backlog.html#s-124-アジャイル開発のパターン">124</a>）→ PJ 開始のメタ情報（<a href="./backlog.html#s-116-PJ-開始前のメタ情報をまとめるチーム">116</a>）→ ガイドラインと PJ 計画（<a href="./backlog.html#s-121-PJ-運営ガイドラインを作る">121</a>）</li>
 <li>担当は要件定義チームから移さない。<code class="nw">pm-planner</code>・<code class="nw">risk-manager</code>・<code class="nw">estimator</code>・<code class="nw">migration-planner</code> は、PJ 管理チームと要件定義チームの両方で使う（オーナー決定）</li>
-<li>担当の追加・名前は決まっていない</li>
 </ul>
 <h2 id="s-作る成果物">作る成果物</h2>
-<p><strong>現時点の案（未実装）。</strong> 受け持ちとして決まっているのは次のとおり。</p>
+<p>受け持ちと、今ある所は次のとおり。</p>
 <div class="tbl stack">
 <table>
 <thead>
@@ -619,12 +720,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="成果物">PJ 運営ガイドライン</td>
-<td data-label="状態"><div class="cw">未実装</div></td>
-<td data-label="備考"><div class="cw xl">内容は壁打ちで決める（<a href="./backlog.html#s-125-PJ-管理チームを最初に回し-壁打ちで管理の項目を決める">125</a>）</div></td>
+<td data-label="状態"><div class="cw">今ある（<code class="nw">DOC-P19</code>。社内向けの HTML）</div></td>
+<td data-label="備考"><div class="cw xl">章は 開発方式と進め方・使うツール・文書の置き場所・会議体と議事録・成果物のレビュー・取り決めの合意の状態。原本は取り決め（<code class="nw">kickoff.yaml</code>）とほかの原本</div></td>
 </tr>
 <tr>
 <td data-label="成果物">PJ 計画書の初版・WBS と見積の初版</td>
-<td data-label="状態"><div class="cw">要件定義チームが段 4 で作る形が今ある。PJ 管理チームが作る形は未実装</div></td>
+<td data-label="状態"><div class="cw">今ある（PJ 管理チームの段 3・段 4。要件定義チームの段 4 は、その原本を直す）</div></td>
 <td data-label="備考"><div class="cw xl">WBS の Excel は <code class="nw">DOC-P02</code>、PJ 計画書は <code class="nw">DOC-P01</code></div></td>
 </tr>
 <tr>
@@ -634,7 +735,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="成果物">フェーズ完了の作業</td>
-<td data-label="状態"><div class="cw">一部実装（条件の確かめ・台帳・承認の記録と基準は 0.5.1。残りは未実装）</div></td>
+<td data-label="状態"><div class="cw">一部実装（条件の確かめ・台帳・承認の記録と基準は 0.5.1。要件定義のフェーズの取り決めの条件を足した。残りは未実装）</div></td>
 <td data-label="備考"><div class="cw xl">成果物の承認の状態・未回答の問合せと課題・WBS の予実を確かめる → 基準（ベースライン）を取る → 次のフェーズの計画を見直す → 指摘を学ぶ仕組みに回す → フェーズ完了の報告。<strong>フェーズ完了台帳</strong>でフェーズの状態を持つ</div></td>
 </tr>
 </tbody>
@@ -643,9 +744,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-決まっていないこと">決まっていないこと</h2>
 <ul>
 <li>提案書を作る時点・壁打ちの問いの一覧と終わりの条件・計画の見直しの回の起点（決定の節の「残りの未決」）</li>
-<li>壁打ちの問いの一覧と、漏れが無いことを何で確かめるか（点検表）（125）</li>
-<li>開発方式（アジャイルなど）で変える成果物と変えない成果物。契約との関係（124）</li>
-<li>PJ 開始前に客先と確かめる 8 項目（管理ツール・会議ツール・文書管理ツール・議事録の承認フロー・成果物のレビュー期限・会議体・体制の参画者・見積のリスク費用と利益率）の取り込み方。案は <code class="cc nw">/pj</code> の先頭に「PJ 開始前」の段を置く形（116。決まっていない）</li>
+<li>開発方式（アジャイルなど）で変える成果物と変えない成果物（379）</li>
 <li>自社の会社情報の原本の置き場所・過去の提案書の置き場所と取り込み方（118）</li>
 <li>フェーズごとの契約形態（準委任・請負）と客先に出す成果物の整理（120）、WBS の行の区分（顧客レビューあり・内部作業。119）の持ち方</li>
 <li>成果物一覧のテーラリング（140）・見積の単位（千円・0.5 人月。141）・文書管理（143）・WBS の見せ方（138）</li>
@@ -731,7 +830,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>見積の算出（<code class="cc nw">/estimate</code>・<code class="nw">tools/estimate.py</code>）は試しの案件の写しでだけ回した。Skill を人と対話で回したことは無い。作業日数の既定値は架空の目安で、実績と比べていない。WBS の L6 の行との突き合わせ（K3）は、L6 の行を持つ WBS の原本でまだ確かめていない</li>
 <li>PJ の目標と運営（<code class="nw">project_goals</code>・<code class="nw">management</code>）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（O1 のエラーになる）。エスカレーションと文書管理の図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）</li>
-<li>PJ 管理チームの段・担当・入口・成果物の形は、どれも作っていない。この頁の「現時点の案」は backlog の記述を写したもので、動かして確かめたものは無い</li>
+<li><code class="cc nw">/pm-team</code> を人と対話で回したことは無い。取り決めの道具・検査・文書への流し込みは試験の案件の原本で確かめた</li>
+<li>Pages に社内向けの頁を載せる判定（リポジトリとサイトの公開の範囲）は、GitHub の API の答えを決めた試験でだけ確かめた。私的な公開のサイトで実際に載ることは確かめていない</li>
 <li>上の見本は要件定義チームの段 4 が作ったもので、PJ 管理チームが作ったものではない</li>
 </ul>
 <details class="history">
@@ -739,6 +839,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>この頁は 2026-12-21 に作った</li>
 <li>単金は社内だけ: オーナー指摘 2026-12-20・決定 96</li>
+<li>PJ 管理チームの実装（116・121・125、124 の一部）: オーナー指示 2026-12-25</li>
 </ul>
 </details>
 </main>

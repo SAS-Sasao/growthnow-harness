@@ -37,6 +37,8 @@ import unicodedata
 
 import yaml
 
+import id_shapes
+
 FILE = "docs/00-project/revisions.yaml"
 COLUMNS = [("version", "版", 9), ("date", "日付", 12), ("summary", "変更の概要", 60), ("approver", "承認者", 18)]
 UNSET = "未記入"
@@ -151,6 +153,9 @@ def _num(tag: str) -> int | None:
     return _ver(str(tag).removesuffix("案"))
 
 
+SKELETON = re.compile(rf"{id_shapes.BODY_RE.pattern}|\d+(?:\.\d+)*")
+
+
 def _skeleton(v):
     """誤字の直しでは変わらないはずの形: 項目の名前・行の数・数・文の中の数字と ID。"""
     if isinstance(v, dict):
@@ -158,7 +163,7 @@ def _skeleton(v):
     if isinstance(v, list):
         return [_skeleton(x) for x in v]
     if isinstance(v, str):
-        return re.findall(r"[A-Z]{1,4}-?\d+|\d+(?:\.\d+)*", unicodedata.normalize("NFKC", v))
+        return SKELETON.findall(unicodedata.normalize("NFKC", v))   # ID と数だけを抜く
     return v
 
 

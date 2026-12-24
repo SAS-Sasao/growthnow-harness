@@ -1315,7 +1315,7 @@ management:
     # structure_policy: ""             # 文書管理: 置き方の考え方（文）
     # history: ""                      # 文書管理: 改版履歴の書き方（文）
     # layout: [{folder: deliverables/20-requirements/, docs: 要件定義書}]   # 既定は目録と tools/deliverable_paths.py から作る
-    # numbering: [{version: "1.0（v1）", when: 発注元が承認した, approve: 承認した版, reason: 変更の基準にする, optional: false}]
+    # numbering: [{version: v1, when: 発注元が承認した, approve: 発注元, reason: 以後の変更の基準にする, optional: false}]
     # naming: [{part: 全体の形, rule: "{成果物 ID}_{名前}.{拡張子}", example: DOC-P01_PJ計画書.pptx}]
     # retention: [{target: 承認した版, where: リポジトリと共有の場, period: 保守の契約の終了まで, dispose: 同意を得て削除}]
     # access: [{who: 発注元の担当, range: 客先向けの成果物, can: 閲覧と指摘}]

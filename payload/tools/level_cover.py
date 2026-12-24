@@ -8,8 +8,8 @@
 
 段と仕様の原本（docs/02-design/06-tests/）:
   内部結合  integration-tests.yaml（IT-NN。DOC-T03 内部結合テスト仕様書）。アプリの中で完結する結合。外の相手は模擬（スタブ）
-  外部結合  external-tests.yaml（XT-NN。DOC-T06 外部結合テスト仕様書）。外部 IF 1 本ごとに、相手の検証環境（か本番の相手）とつなぐ
-  総合      system-tests.yaml（ST-NN。DOC-T07 総合テスト仕様書）。業務フロー 1 本ごとに、業務の流れを通しで確かめる
+  外部結合  external-tests.yaml（XT-NN。DOC-T08 外部結合テスト仕様書）。外部 IF 1 本ごとに、相手の検証環境（か本番の相手）とつなぐ
+  総合      system-tests.yaml（ST-NN。DOC-T10 総合テスト仕様書）。業務フロー 1 本ごとに、業務の流れを通しで確かめる
 
 導き方（設計の原本の行 → 要るシナリオの行）:
   内部結合  画面の遷移（screens.yaml の next）1 本 → 両方の画面を通す IT が 1 本以上

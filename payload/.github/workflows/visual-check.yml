@@ -29,6 +29,7 @@ on:
       - "tools/diagrams.py"
       - "tools/doc_layout.py"
       - "tools/line_breaks.py"
+      - "tools/id_shapes.py"
       - "tools/visual_check.py"
       - "tools/ci_apt.sh"
       - ".github/workflows/visual-check.yml"

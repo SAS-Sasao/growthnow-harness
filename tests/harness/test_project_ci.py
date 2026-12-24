@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import pathlib
 
 import pytest
@@ -22,7 +23,12 @@ def test_必須の検査は_どの_PR_でも必ず結果を返す(name, job):
     wf = load(name)
     on = wf["on"]["pull_request"] or {}
     assert not set(on) & {"paths", "paths-ignore", "branches", "branches-ignore"}
-    assert job in wf["jobs"] and not set(wf["jobs"][job]) & {"if", "name", "needs", "strategy"}
+    j = wf["jobs"][job]
+    assert not set(j) & {"name", "strategy"}                    # 名前が変わると、枝の保護の必須の検査が永久に待つ
+    if "needs" in j:                                            # 前の job が落ちても飛ばされず、必ず結果を返す
+        assert j["if"] == "always()"
+    else:
+        assert "if" not in j
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
@@ -31,23 +37,53 @@ def test_全部の_job_に時間の上限がある(path):
     assert not [k for k, j in jobs.items() if not j.get("timeout-minutes")]
 
 
-def test_CI_のテストは範囲を道具に聞き_飛んだ理由と時間を出し_案件のテストは全部回す():
-    job = load("ci.yml")["jobs"]["test"]
-    assert job["timeout-minutes"] == 30
-    steps = {s.get("name") or s.get("uses") or s.get("run"): s for s in job["steps"]}
-    assert steps["actions/checkout@v4"]["with"]["fetch-depth"] == 0
-    step = steps["テスト"]
-    assert step["env"] == {"CI_SCOPE": "auto"}                  # ${{ }} を使わない（汎用版の E2E が run をそのまま回せる）
-    run = step["run"]
-    assert "${{" not in run and "tools/ci_scope.py" in run
-    assert run.count("-rs") == 2 and run.count("--durations=0") == 2
-    assert "pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 tests/tools $args" in run
-    assert "--ignore=tests/tools || [ $? -eq 5 ]" in run        # 案件のテストは並べずに全部（無ければ 5）
-    assert any("spec_check.py --build" in s.get("run", "") for s in job["steps"])
+def runs(job: dict) -> str:
+    return "\n".join(s.get("run", "") for s in job["steps"])
 
 
-def test_必須の検査の_job_は_PostgreSQL_17_を立てて接続先を_PG_の環境変数で渡し_e2e_を飛ばす():
-    job = load("ci.yml")["jobs"]["test"]
+def test_CI_は範囲と組の数を道具に聞き_道具の試験を組に分けて同時に回す():
+    jobs = load("ci.yml")["jobs"]
+    plan, tools = jobs["plan"], jobs["tools"]
+    assert plan["steps"][0]["with"]["fetch-depth"] == 0         # 変わったファイルを base と比べる
+    step = next(s for s in plan["steps"] if s.get("id") == "plan")
+    assert step["env"] == {"CI_SCOPE": "auto"} and "tools/ci_shard.py --plan --under tests/tools" in step["run"]
+    assert plan["outputs"] == {k: f"${{{{ steps.plan.outputs.{k} }}}}" for k in ("scope", "count", "shards")}
+    assert tools["needs"] == "plan" and tools["if"] == "needs.plan.outputs.count != '0'"
+    assert tools["strategy"] == {"fail-fast": False, "matrix": {"shard": "${{ fromJSON(needs.plan.outputs.shards) }}"}}
+    assert tools["env"] == {"SHARD": "${{ matrix.shard }}", "SHARDS": "${{ needs.plan.outputs.count }}",
+                            "SCOPE": "${{ needs.plan.outputs.scope }}", "CI_SKIP_E2E": "1"}
+    run = runs(tools)
+    # ${{ }} を run に使わない。環境変数が無い所（汎用版の E2E が run をそのまま回す）では、全部を 1 組で回す
+    assert "${{" not in run
+    assert 'tools/ci_shard.py "${SHARD:-1}" "${SHARDS:-1}" --under tests/tools --scope "${SCOPE:-full}"' in run
+    assert "-rs" in run and "--durations=0" in run and "$files" in run
+    assert "-n logical" in run                                  # auto は物理コアの数（GitHub の 4 vCPU では 2）になる
+
+
+def test_案件のテストは道具の試験を待たず_いつも全部を回す():
+    app = load("ci.yml")["jobs"]["app"]
+    assert not set(app) & {"needs", "if", "strategy"}           # 道具の試験が落ちても・遅くても回る（backlog 270）
+    assert app["steps"][0]["with"]["fetch-depth"] == 0
+    run = runs(app)
+    assert "--ignore=tests/tools || [ $? -eq 5 ]" in run        # 並べずに全部（案件のテストが無ければ 5）
+    assert "-rs" in run and "--durations=0" in run
+    for tool in ("spec_check.py --build", "test_lock.py check --base", "loop_check.py --base"):
+        assert tool in run, tool
+
+
+def test_まとめの_job_は_全部の_job_の結果を道具に渡し_時間の上限も同じ値を渡す():
+    wf = load("ci.yml")
+    jobs, total = wf["jobs"], wf["jobs"]["test"]
+    assert sorted(total["needs"]) == sorted(set(jobs) - {"test"})   # job を足して needs に入れ忘れると、落ちても緑になる
+    assert total["if"] == "always()" and total["permissions"] == {"contents": "read", "actions": "read"}
+    step = next(s for s in total["steps"] if "tools/ci_result.py" in s.get("run", ""))
+    assert step["env"]["NEEDS"] == "${{ toJSON(needs) }}" and "if" not in step and "continue-on-error" not in step
+    assert json.loads(step["env"]["LIMITS"]) == {k: j["timeout-minutes"] for k, j in jobs.items() if k != "test"}
+    assert max(j["timeout-minutes"] for j in jobs.values()) <= 30   # 上限を延ばして直したことにしない
+
+
+def test_案件のテストの_job_は_PostgreSQL_17_を立てて接続先を_PG_の環境変数で渡し_e2e_を飛ばす():
+    job = load("ci.yml")["jobs"]["app"]
     db = job["services"]["db"]
     assert db["image"] == "postgres:17" and db["ports"] == ["5432:5432"] and "pg_isready" in db["options"]
     env = job["env"]
@@ -56,7 +92,7 @@ def test_必須の検査の_job_は_PostgreSQL_17_を立てて接続先を_PG_�
         db["env"][k] for k in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"))
     assert "secrets." not in yaml.safe_dump(job)              # パスワードは CI の中だけの値
     names = [s.get("name") for s in job["steps"]]
-    assert names.index("DB に表を作る") < names.index("テスト")
+    assert names.index("DB に表を作る") < names.index("案件のテスト")
     run = job["steps"][names.index("DB に表を作る")]["run"]
     # PGHOST の無い所（汎用版の E2E が run を手元で回すとき）では何もしない
     assert "${PGHOST:-}" in run and "-f db/schema.sql" in run and "ON_ERROR_STOP=1" in run and "${{" not in run

@@ -1,0 +1,95 @@
+"""CI のテストの組分け（tools/ci_shard.py）。どの組にも入らないファイル（＝誰も回さないテスト）を作らない。"""
+import json
+import pathlib
+
+import pytest
+
+import ci_scope
+import ci_shard as S
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    """道具のテストが 3 本と、案件のテストが 1 本の案件。"""
+    for rel in ("tests/tools/test_render.py", "tests/tools/test_a.py", "tests/tools/sub/b_test.py", "tests/unit/test_app.py",
+                "tests/tools/helper.py"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text("", encoding="utf-8")
+    monkeypatch.setattr(S, "ROOT", tmp_path)
+    return tmp_path
+
+
+def printed(capsys, *argv) -> list[str]:
+    assert S.main([str(a) for a in argv]) == 0
+    return capsys.readouterr().out.split()
+
+
+@pytest.mark.parametrize("count", [1, 2, S.SHARDS, 7])
+def test_道具のテストのファイルは全部_ちょうど_1_つの組に入る(count, capsys):
+    every = sorted(p.relative_to(REPO).as_posix() for p in (REPO / "tests/tools").rglob("test_*.py"))
+    got = [f for i in range(1, count + 1) for f in printed(capsys, i, count, "--under", "tests/tools")]
+    assert every and sorted(got) == every
+
+
+def test_目安の秒の無い新しいファイルも_1_回だけ入る():
+    new = [f"tests/tools/test_new_{i}.py" for i in range(9)]
+    assert not {p.rsplit("/", 1)[-1] for p in new} & set(S.SECONDS)
+    groups = S.split(4, [*S.files(REPO, "tests/tools"), *new])
+    flat = [f for g in groups for f in g]
+    assert all(flat.count(n) == 1 for n in new) and len(flat) == len(set(flat))
+
+
+def test_目安の一番重い組は_平均の_1_2_倍か_一番重いファイルまで():
+    paths = S.files(REPO, "tests/tools")
+    totals = [sum(map(S.seconds, g)) for g in S.split(S.SHARDS, paths)]
+    assert max(totals) <= max(1.2 * sum(totals) / len(totals), max(map(S.seconds, paths)))
+
+
+def test_目安の表のファイルは全部ある():
+    names = {p.rsplit("/", 1)[-1] for p in S.files(REPO)}
+    assert not set(S.SECONDS) - names, "名前を変えたか消した。tools/ci_shard.py の SECONDS を直す"
+
+
+def test_light_は重いファイルだけを外し_full_は外さない(capsys):
+    full = printed(capsys, 1, 1, "--under", "tests/tools")
+    light = printed(capsys, 1, 1, "--under", "tests/tools", "--scope", "light")
+    assert set(full) - set(light) == {f"tests/tools/{n}" for n in ci_scope.HEAVY} and set(light) < set(full)
+
+
+@pytest.mark.parametrize("argv", [["0", "3"], ["4", "3"], ["1", "0"]])
+def test_無い組を指せば失敗にし_何も出さない(argv, capsys):
+    """空のまま pytest に渡すと、範囲の指定が無いので全件を回してしまう。"""
+    assert S.main(argv) == 1 and not capsys.readouterr().out
+
+
+def plan(monkeypatch, capsys, scope_env, changed, head="work") -> dict:
+    monkeypatch.setenv("CI_SCOPE", scope_env)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setenv("GITHUB_HEAD_REF", head)
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+    monkeypatch.setattr(ci_scope, "changed_files", lambda root, event, payload: changed)
+    assert S.main(["--plan", "--under", "tests/tools"]) == 0
+    out = dict(line.split("=", 1) for line in capsys.readouterr().out.splitlines())
+    assert set(out) == {"scope", "count", "shards"}
+    assert json.loads(out["shards"]) == list(range(1, int(out["count"]) + 1))   # matrix にそのまま渡す
+    return out
+
+
+def test_全部を回すときは組に分け_ふだんの_PR_は絞って_1_組(monkeypatch, capsys):
+    sync = plan(monkeypatch, capsys, "auto", ["docs/a.yaml"], ci_scope.SYNC_PREFIX + "0.9.0-abc1234")
+    assert (sync["scope"], int(sync["count"])) == ("full", S.SHARDS)
+    assert plan(monkeypatch, capsys, "auto", ["tools/render.py"])["scope"] == "full"
+    assert plan(monkeypatch, capsys, "auto", None)["scope"] == "full"            # 変わったファイルが分からない
+    assert plan(monkeypatch, capsys, "", ["docs/a.yaml"])["scope"] == "full"     # auto でなければ絞らない
+    light = plan(monkeypatch, capsys, "auto", ["docs/a.yaml"])
+    assert (light["scope"], light["count"]) == ("light", "1")
+
+
+def test_組の数はファイルの数を超えず_ファイルが無ければ_0_組(project, monkeypatch, capsys):
+    assert S.files(project, "tests/tools") == ["tests/tools/sub/b_test.py", "tests/tools/test_a.py", "tests/tools/test_render.py"]
+    assert plan(monkeypatch, capsys, "auto", None)["count"] == "3"
+    for p in (project / "tests/tools").rglob("*.py"):
+        p.unlink()
+    assert plan(monkeypatch, capsys, "auto", None)["count"] == "0"

@@ -1,16 +1,19 @@
-"""汎用版の CI（.github/workflows/ci.yml・nightly.yml と bin/ci_shard.py・bin/ci_changes.py）で、回すはずのテストを落とさないことのテスト。"""
+"""汎用版の CI（.github/workflows/ci.yml・nightly.yml と payload/tools/ci_shard.py・bin/ci_changes.py）で、回すはずのテストを落とさないことのテスト。"""
 from __future__ import annotations
 
 import pathlib
+import sys
 import tomllib
 
 import pytest
 import yaml
 
-import ci_changes
-import ci_shard
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "payload/tools"))   # 組分けの道具は案件へ配るものと同じ
+
+import ci_changes  # noqa: E402
+import ci_shard  # noqa: E402
+
 WORKFLOW = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
 MATRIX = WORKFLOW["jobs"]["shard"]["strategy"]["matrix"]["shard"]
 NIGHTLY = yaml.safe_load((ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8"))
@@ -33,8 +36,8 @@ def test_拾う名前は_pytest_の集め方と合っている():
 
 
 def test_CI_は組の数だけ並べて_1_つでも落ちれば_test_が落ちる():
-    assert MATRIX == list(range(1, len(MATRIX) + 1))
-    assert f"ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)}" in runs(WORKFLOW["jobs"]["shard"])
+    assert MATRIX == list(range(1, ci_shard.SHARDS + 1))
+    assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)})" in runs(WORKFLOW["jobs"]["shard"])
     total = WORKFLOW["jobs"]["test"]
     assert total["needs"] == ["changes", "shard", "html"] and total["if"] == "always()"   # 組を飛ばしても必ず結果を返す
     judge = total["steps"][0]["run"]
@@ -54,7 +57,7 @@ def test_PR_の_CI_は_Chromium_が要るテストも回し_起動できない�
 def test_nightly_は組の全部と根のテストを回す():
     job = NIGHTLY["jobs"]["full"]
     assert job["strategy"]["matrix"]["shard"] == MATRIX
-    assert f"ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)}" in runs(job)
+    assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)})" in runs(job)
     assert "pytest -q -rs tests" in runs(job)
 
 

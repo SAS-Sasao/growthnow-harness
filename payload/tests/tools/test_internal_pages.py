@@ -223,8 +223,10 @@ def _catalog_edit(root: pathlib.Path, did: str, **kw) -> None:
 
 def test_単金や見積を持つ文書は_行があっても非公開のサイトでだけ載る道に入り_検査で知らせる(tmp_path):
     import test_tailor as T
-    root = T.make(tmp_path)
-    assert p90(root).get("holds_private")                                                       # 同梱の目録の見積内訳は印を持つ
+    shipped = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    assert next(d for d in shipped["documents"] if d["id"] == "DOC-P90").get("holds_private")  # 同梱の目録の見積内訳は印を持つ
+    root = T.make(tmp_path)                                                                       # テーラリングの試験の小さな目録
+    _catalog_edit(root, "DOC-P90", holds_private=["単金", "見積"])
     tailoring(root, OPEN_ROW)
     d = p90(root)
     assert not tailor.published(d) and tailor.private_only(d) == "行"

@@ -168,7 +168,28 @@ def _latest_approval(revs: list[dict]) -> dict | None:
 
 
 def _impact(srcs: dict, doc_of_rel: dict) -> dict:
-    items = _rows(_doc(srcs, REVIEWS).get("items"))
+    """影響の確かめの記録の数え。記録が無い・読めない・状態が決まった語でない・人と結果の無い確認済のときは unknown に
+    理由を持ち、頁は 0 件と見せず「未確認」と出す（独立レビュー rev83 の指摘 2・7）。承認も設計の実行もまだ無い案件で
+    記録が無いのは needed が偽（記録の前。止めない）。"""
+    rel, raw = find(srcs, REVIEWS)
+    approved = _latest_approval(_rows(_doc(srcs, REVISIONS).get("revisions"))) is not None
+    ran = any(r.startswith(RUNS) and r.endswith("-design.yaml") for r in srcs)
+    needed = approved or ran
+    unknown = None
+    items: list[dict] = []
+    if rel is None:
+        unknown = "記録が無い" if needed else None
+    elif not isinstance(raw, dict) or raw.get("_broken"):
+        unknown = "記録が読めない"
+    elif raw.get("items") is not None and not isinstance(raw.get("items"), list):
+        unknown = "記録の items が並びでない"
+    else:
+        items = _rows(raw.get("items"))
+        bad = [i for i in items if i.get("status") not in (IMP.STALE, IMP.DEFERRED, IMP.DONE)]
+        thin = [i for i in items if i.get("status") == IMP.DONE and not (_s(i.get("by")) and _s(i.get("result")) in IMP.RESULTS)]
+        why = ([f"状態が決まった語でない組 {len(bad)} 件"] if bad else []) + \
+              ([f"確かめた人か結果の無い確認済 {len(thin)} 件"] if thin else [])
+        unknown = "・".join(why) or None
     stale = [i for i in items if i.get("status") == IMP.STALE]
     later = [i for i in items if i.get("status") == IMP.DEFERRED]
     done = [i for i in items if i.get("status") == IMP.DONE]
@@ -180,8 +201,18 @@ def _impact(srcs: dict, doc_of_rel: dict) -> dict:
         g["count"] += 1
         if _s(i.get("origin")) not in g["origins"]:
             g["origins"].append(_s(i.get("origin")))
-    return {"recorded": bool(items), "stale": len(stale) + len(later), "later": len(later), "done": len(done),
+    return {"recorded": rel is not None, "needed": needed, "unknown": unknown,
+            "stale": len(stale) + len(later), "later": len(later), "done": len(done),
             "by_file": sorted(by_file.values(), key=lambda g: (-g["count"], g["file"]))}
+
+
+def impact_label(imp: dict) -> str:
+    """要確認の組の数の言い方。数えられないときは 0 件と書かず「未確認（理由）」、記録の前はそう書く。"""
+    if imp["unknown"]:
+        return f'未確認（{imp["unknown"]}）'
+    if not imp["recorded"]:
+        return "記録の前（承認と設計の実行がまだ無い）"
+    return f'{imp["stale"]} 件'
 
 
 def _terms(srcs: dict) -> list[dict]:
@@ -347,7 +378,7 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
     q.append(("1 日目", "回答の無い問合せは何件で、そのうち送ってあるのは何件か", f'{len(m["inquiries"])} 件（送付済 {sent} 件）', "ob-open"))
     if m["next_milestone"]:
         q.append(("1 日目", "次のマイルストーンは何か", f'{m["next_milestone"]["name"]}（{m["next_milestone"]["date"]}）', "ob-schedule"))
-    q.append(("1 週目", "前回の承認から後の段の文書で確かめていない組は何件か", f'{imp["stale"]} 件', "ob-change"))
+    q.append(("1 週目", "前回の承認から後の段の文書で確かめていない組は何件か", impact_label(imp), "ob-change"))
     m["questions"] = q
     # 原本の文の中の人の ID（SH-NN）は呼び名にする（目録・案件の定義・文書の対応は人の文でないので触らない）
     keep = {"catalog", "project", "owners", "made"}
@@ -422,7 +453,7 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
     out.append('<div class="fresh">'
                f'<span>作った日 {esc(m["today"])}</span>'
                f'<span>最新の承認 {esc(appr["version"]) + "（" + esc(appr.get("date") or "") + "）" if appr else "無い（作成中）"}</span>'
-               f'<span>要確認の組 {m["stale_pairs"]} 件</span>'
+               f'<span>要確認の組 {esc(impact_label(m["impact"]))}</span>'
                f'<span>元の原本 {m["n_sources"]} ファイル</span></div>')
 
     def doc_of(tail: str, label: str) -> str:
@@ -594,8 +625,13 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
                          for r in reversed(m["revisions"])]))
     else:
         b.append(_p("承認の記録が無い（最初の版）", "empty"))
-    b.append(f'<h3>要確認の組: {imp["stale"]} 件（うち後の段で確かめる組 {imp["later"]} 件。確認済 {imp["done"]} 件）</h3>')
-    if not imp["recorded"]:
+    if imp["unknown"]:
+        b.append(f'<h3>要確認の組: {esc(impact_label(imp))}</h3>')
+        b.append(_p("影響の確かめの記録から組の数を数えられない。記録を直すまで、確かめていない組が残っているものとして扱う"
+                    "（フェーズゲートで止まる）", "empty"))
+    else:
+        b.append(f'<h3>要確認の組: {esc(impact_label(imp))}（うち後の段で確かめる組 {imp["later"]} 件。確認済 {imp["done"]} 件）</h3>')
+    if not imp["recorded"] and not imp["unknown"]:
         b.append(_p("影響の確かめの記録がまだ無い。設計チームの改訂の手順（影響の組を記録する）で作る", "empty"))
     elif imp["by_file"]:
         b.append(_table("要確認の組（文書ごと）", [("文書", "mid"), ("下流の原本の名前", "text"), ("段", "short"), ("組", "num"), ("起点", "mid")],
@@ -651,9 +687,12 @@ def findings(srcs: dict) -> list[tuple[str, str, str]]:
         lack = [w for w, k in (("決めた日", "decided_on"), ("決めた人", "decided_by"), ("根拠", "basis")) if not d.get(k)]
         if lack:
             out.append(("OB2", dec_rel or "", f"{_s(d.get('id'))} の経緯が無い（{'・'.join(lack)}。案件概要の 10 章に札が付く）"))
-    stale = _impact(srcs, {})["stale"]
-    if stale:
-        later = _impact(srcs, {})["later"]
+    imp = _impact(srcs, {})
+    stale, later = imp["stale"], imp["later"]
+    if imp["unknown"]:
+        out.append(("OB5", REVIEWS, f"影響の確かめの記録で要確認の組の数を確かめられない（{imp['unknown']}。"
+                                    "tools/impact.py --stage … --record で記録を作り直し、confirm で確認済にする）"))
+    elif stale:
         out.append(("OB5", REVIEWS, f"影響の要確認の組が {stale} 件残っている（うち後の段で確かめる組 {later} 件。"
                                     "tools/impact.py --stage で確かめ、confirm で確認済にする）"))
     return out

@@ -11,12 +11,21 @@
 # 決め:
 #   - payload の中で、ファイル・-k・::・tests/ の名指しの無い pytest（全件）は止める（終了 3）。全件は CI が回す。
 #     どうしても全件が要るときだけ HEAVY_FULL=1 を付け、理由を報告に書く
-#   - 数秒で終わる処理（リポジトリの根の pytest・HEAVY_FAST=1）は速い列（2 本）に並べ、長い処理の後ろで待たせない
+#   - 数秒で終わる処理（リポジトリの根の pytest でファイルを名指ししたもの・HEAVY_FAST=1）は速い列（2 本）に並べ、長い処理の後ろで待たせない
+#   - 置き場が作業場所（git の作業ツリーか .git）の中なら止める（終了 4）。担当ごとに列が分かれ、PC 全体の絞りが効かなくなるため
 #   - 待つ順は来た順（queue の札。先頭の札だけが枠を取りにいく）
 if [ -z "${HARNESS_LOCK_DIR:-}" ]; then
   echo "heavy.sh: 並びの置き場（HARNESS_LOCK_DIR）の指定が無い。既定の置き場を使う。ほかの担当と並ぶときは統括が渡す置き場を使う（作業場所の中に作らない）" >&2
 fi
 L=${HARNESS_LOCK_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/harness-dev}
+inside() { case "$1/" in "$2"/*) return 0;; esac; return 1; }
+if top=$(git rev-parse --show-toplevel 2>/dev/null); then
+  mkdir -p "$L"; real=$(cd "$L" && pwd -P); gd=$(cd "$(git rev-parse --git-common-dir)" && pwd -P)
+  if inside "$real" "$(cd "$top" && pwd -P)" || inside "$real" "$gd"; then
+    echo "heavy.sh: 並びの置き場（$L）が作業場所の中にある。ほかの担当と同じ列に並ばない。統括が渡した置き場をそのまま使う（並びの置き場への書き込みは『作業場所の外を変えない』に当たらない）" >&2
+    exit 4
+  fi
+fi
 Q=$L/queue
 mkdir -p "$Q"
 at_root() { [ -d payload ] && [ -f harness.yaml ]; }

@@ -153,7 +153,7 @@ def test_changed_tests_は_3_割を超えると変えたテストと同じ名前
 
 
 def heavy(cwd, *cmd, env=None):
-    locks = cwd.parent / "locks"
+    locks = next(p for p in [cwd, *cwd.parents] if (p / "origin.git").exists()) / "locks"   # 作業場所の外
     locks.mkdir(exist_ok=True)
     (locks / "limits").write_text("1 0 100000\n", encoding="utf-8")   # 試しでは PC の混み具合で待たせない
     return sh("bash", str(SCRIPTS / "heavy.sh"), *cmd, cwd=cwd, env={"HARNESS_LOCK_DIR": str(locks), "HEAVY_FAST": "", "HEAVY_FULL": "", **(env or {})})   # 外から受け継いだ値を消す
@@ -259,3 +259,11 @@ def test_heavy_は並びの置き場の指定が無いと知らせる(repo, tmp_
                        capture_output=True, text=True)
     assert r.returncode == 0 and "HARNESS_LOCK_DIR" in r.stderr
     assert "HARNESS_LOCK_DIR" not in heavy(repo, "true").stderr
+
+
+def test_heavy_は並びの置き場が作業場所の中なら止める(repo):
+    for inner in (repo / "out/lock", repo / ".git/harness-dev"):
+        r = sh("bash", str(SCRIPTS / "heavy.sh"), "true", cwd=repo,
+               env={"HARNESS_LOCK_DIR": str(inner), "HEAVY_FAST": "1"})
+        assert r.returncode == 4 and "作業場所の中" in r.stderr
+    assert heavy(repo, "true", env={"HEAVY_FAST": "1"}).returncode == 0   # 外の置き場は通す

@@ -44,7 +44,7 @@ description: 汎用版（このリポジトリ）の Skill・担当の定義・�
 
 - 回すテストは道具で選ぶ: `bash .claude/skills/harness-dev/scripts/changed-tests.sh`。何も出なければ手元で回すテストは無い（全件は CI）。変えたテスト・変えた道具（payload/tools・bin）を読むテスト・変えた yaml と json の名前を書いているテストを全部出す。「変えたテストファイルだけ」ではない。当たるのが全体の 3 割を超えると、変えたテストと test_<道具>.py だけに絞り、残りは CI に任せる。止める: なし（選んだテストを回さずに push しても止まらない）
 - 重い処理（pytest・render・visual_check・build_docs・docker compose）は `bash .claude/skills/harness-dev/scripts/heavy.sh <コマンド>` を前に付ける。止める: heavy.sh（payload の中で名指しの無い pytest は終了 3）
-- 並び（`HARNESS_LOCK_DIR`）は統括が渡したものを使う。渡されていなければ統括に聞く。作業場所の中（`out/` など）に自分で作らない（同じ PC の担当と列が分かれ、PC 全体の絞りが効かない）。止める: heavy.sh（指定が無いと知らせる）
+- 並び（`HARNESS_LOCK_DIR`）は統括が渡したもの（環境に入っていればその値）をそのまま使う。渡されていなければ統括に聞く。作業場所の中（`out/`・`.git/` など）に自分で作らない（同じ PC の担当と列が分かれ、PC 全体の絞りが効かない）。並びの置き場への書き込みは「作業場所の外を変えない」の指示に当たらない。止める: heavy.sh（指定が無いと知らせる・置き場が作業場所の中なら終了 4）
 - 手元で全件を回さない。全件は CI が回す（CI の合格がマージの条件なので、全件は必ずどこかで通る）。止める: heavy.sh
 - pytest は `-n 2` まで、`-m "not needs_office"` を付ける。例: `cd payload && bash ../.claude/skills/harness-dev/scripts/heavy.sh uv run --with pytest-xdist pytest -q -n 2 -m "not needs_office" tests/tools/test_<変えた所>.py`。止める: なし（heavy.sh は -n の数を見ない）
 - 数秒の処理は速い列（根の pytest でファイルを名指ししたものは heavy.sh が自動で、ほかは `HEAVY_FAST=1`）。根の pytest の全件（4〜5 分）は速い列に入れない。止める: heavy.sh（根の全件は重い列に並べる）

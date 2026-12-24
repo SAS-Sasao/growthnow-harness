@@ -626,3 +626,39 @@ def test_テストの名前の_UT_番号は単語の頭からだけ読み_桁を
     p = tmp_path / "junit.xml"
     ET.ElementTree(suite).write(p, encoding="utf-8")
     assert sorted(EB.junit_results(p)) == ["UT-0012", "UT-002"]
+
+
+# ---------------------------------------------------------------- ログの時刻と伏せ方（レビューの指摘 9・10）
+def test_ログの終わりの時刻は_終わりの秒の中のログも入るように_1_秒足して渡し_既定の時刻は小数の秒まで持つ(tmp_path):
+    root = data_project(tmp_path)
+    times = iter(["2028-02-15T10:02:00+09:00", "2028-02-15T10:02:05+09:00"])
+    fake = FakeRunner([], ["x IT-01_P01_S02"])
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=fake, clock=lambda: next(times))
+    with rec.step("IT-01", "P1", 2, page=FakePage(), log=True):
+        pass
+    args = next(c for c in fake.calls if "logs" in c)
+    assert args[args.index("--since") + 1] == "2028-02-15T10:02:00+09:00"
+    assert args[args.index("--until") + 1] == "2028-02-15T10:02:06+09:00"
+    assert "." in EC._now().split("T")[1]   # 秒の下まで
+
+
+def test_ログに書く前にメールと電話の形を伏せ_伏せていないログは検査の誤りにする(tmp_path):
+    root = data_project(tmp_path)
+    line = '2028-02-15T10:02:00+09:00 {"request_id": "IT-01_P01_S02", "msg": "通知 taro@example.com 03-1234-5678 09012345678"}'
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=FakeRunner([], [line]))
+    with rec.step("IT-01", "P1", 2, page=FakePage(), log=True):
+        pass
+    text = (root / "out/evidence/order/IT-01_P01_S02.log").read_text(encoding="utf-8")
+    assert "taro@example.com" not in text and "03-1234-5678" not in text and "09012345678" not in text and EC.MASK in text
+    assert "2028-02-15T10:02:00+09:00" in text   # 時刻と日付は伏せない
+    d = _db_run(root)
+    (d / "IT-01_P01_S02.log").write_text(line + "\n", encoding="utf-8")
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any("IT-01_P01_S02.log" in m and "メール" in m for m in msgs), msgs
+
+
+@pytest.mark.parametrize("col,masked", [("customer_name", True), ("patient_name", True), ("contact_person_name", True), ("name_kana", True),
+                                        ("product_name", False), ("institution_name", False), ("warehouse_name", False), ("status", False)])
+def test_人名らしい_name_の列は伏せ_業務の名前は伏せない(col, masked):
+    rows, cols = EC.mask_rows([{col: "値"}], [])
+    assert (rows[0][col] == EC.MASK) is masked and (col in cols) is masked

@@ -387,3 +387,17 @@ def test_harness_dev_は守りの_hook_を持つ():
     assert any("Bash" in m for m in matchers) and any("Read" in m and "Write" in m for m in matchers), matchers
     commands = [x.get("command", "") for h in hooks for x in h.get("hooks", [])]
     assert commands and all("scripts/guard.py" in c and "--all" in c for c in commands), commands
+
+
+def test_汎用版を直す担当の定義は_harness_dev_を前もって読む():
+    path = ROOT / ".claude/agents/harness-worker.md"
+    meta = front(path)
+    assert meta.get("name") == "harness-worker"
+    assert 1 <= len(meta.get("description", "")) <= 1024
+    skills = meta.get("skills") or []
+    assert "harness-dev" in skills, skills
+    for name in skills:
+        sk = ROOT / ".claude/skills" / name / "SKILL.md"
+        assert sk.is_file(), name
+        # 前もって読ませる Skill は、モデルが呼べない設定（disable-model-invocation）にしない
+        assert not front(sk).get("disable-model-invocation"), name

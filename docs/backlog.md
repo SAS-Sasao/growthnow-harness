@@ -837,6 +837,7 @@ PR のレビューで、客先向けのファイルに内部の問いを混ぜ�
      - 試しで見つけた穴（後で）: `--check` を持つ道具（12 本）の 0 件のときの文がそろっていない（共通の関数にする案）。番号の道具が作業場所の外を書き、「外を変えない」指示とぶつかる
      - 守りの hook（済）: 試しで残った 2 つの違反（heavy.sh を通さない build_docs、/tmp に書いて読む）を止める。`guard.py` を `.claude/settings.json` の PreToolUse に置き、担当の中の呼び出し（入力に agent_id がある）だけを見る。一時の置き場は `HARNESS_SCRATCH_DIR`（無ければ作業場所の `out/scratch`）。試しの担当 2 形（定義の `skills` 欄・担当が Skill を呼ぶ）に、わざと違反する文をそのまま回させたところ、どちらも止まり、案内に沿って heavy.sh と置き場でやり直した。Skill の frontmatter の hook は、担当の中では効かなかった（統括の会話で Skill を呼んだときだけ止まった）ため、担当に掛ける守りは設定の側に置いた
   1b. 案件の側の守り: 案件にはすでに `payload/.claude/settings.json` の PreToolUse（`guard_bash.py`・`guard_write.py`）がある。heavy.sh を通さない重い処理と /tmp の読み書きを止める判定を、そこへ足す（案件の重い処理の絞り方を決めてから。汎用版の `guard.py` の判定とテストを写す）
+  1c. 汎用版を直す担当の定義 `.claude/agents/harness-worker.md`（`skills: [harness-dev]`）を足した（済）。統括に渡す共通の決まりは、統括だけが持つこと（番号・順番・承認の範囲）と harness-dev への案内に縮める（入れ替えは #85 のマージの後）。この定義と設定の hook が効くのは、汎用版の作業の場所で起動した会話の中だけである
   2. 案件の担当の定義（`payload/.claude/agents`）に `skills` 欄を足し、担当ごとに読む Skill を決める（Claude Code のサブエージェントの `skills` 欄は Skill の全文を起動時に入れる。`disable-model-invocation: true` の Skill は入れられない）。既存の Skill の拡張は 0.8.0 の後
   3. 層 2 の残りの Skill（指摘を受けてから仕組みにするまでの段取り・見た目の確かめ・試しの案件への同期・マージの前の確かめ）
   4. 決めの棚卸し（公開しない）で、止める検査が無い決めが多い。止める仕組みにできる候補: 版を変えた PR を CI で落とす・`heavy.sh` で pytest の並べる数を見る・汎用版の開発にも赤の確かめを当てる

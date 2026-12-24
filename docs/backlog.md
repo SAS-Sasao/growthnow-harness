@@ -828,7 +828,7 @@ PR のレビューで、客先向けのファイルに内部の問いを混ぜ�
 
 考え方は Agent Skills の仕様（agentskills.io の specification）と anthropics/skills の skill-creator に合わせた: Skill は SKILL.md と scripts・references のフォルダ、description は「何をするか」と「いつ使うか」を具体の語で、本文は 500 行未満、決まった処理は台本にする、Skill あり・なしで同じ課題を走らせて比べてから直す。
 
-- 済（未リリースの変更）: 層 2 の `harness-dev`（汎用版を直す作業の進め方。台本 `changed-tests.sh`・`heavy.sh`・`safe-push.sh` と、よくある失敗と防ぎ方 27 件）、層 1 の `customer-docs`（客先が読む文書の語と出し方）。どちらも決めごとに止める検査の名前を添え、挙げたテストが実在することを `tests/harness/test_dev_skills.py` が確かめる
+- 済（未リリースの変更）: 層 2 の `harness-dev`（汎用版を直す作業の進め方。台本 `changed-tests.sh`・`heavy.sh`・`safe-push.sh` と、よくある失敗と防ぎ方 28 件）、層 1 の `customer-docs`（客先が読む文書の語と出し方）。どちらも決めごとに止める検査の名前を添え、挙げたテストが実在することを `tests/harness/test_dev_skills.py` が確かめる
 - 残り:
   1. 読ませ方の実測のうち、担当の定義の `skills` 欄で前もって読ませる形と、担当が自分で選ぶ形を回していない（手元の権限の都合。worktree に置いて指示で読ませる形・置くだけの形・今の長い指示は回した）
   2. 案件の担当の定義（`payload/.claude/agents`）に `skills` 欄を足し、担当ごとに読む Skill を決める（Claude Code のサブエージェントの `skills` 欄は Skill の全文を起動時に入れる。`disable-model-invocation: true` の Skill は入れられない）。既存の Skill の拡張は 0.8.0 の後

@@ -634,23 +634,38 @@ IDENT_IN_TEXT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*_[A-Za-z0-9_.\-]*")
 
 
 def _rich(text: str, name: str, sz: float, bold: bool = False, color: str | None = None, mono_all: bool = False):
-    """「_」を含む英数字の語（物理名・ファイル名）だけを等幅の字体にした文字列（openpyxl の CellRichText）。無ければそのままの文字列。"""
+    """「_」を含む英数字の語（物理名・ファイル名）だけを等幅の字体にした文字列（openpyxl の CellRichText）。無ければそのままの文字列。
+    空白だけの文字の塊は作らない（前の塊に寄せる。先頭なら次の塊に寄せる）。本物の Excel 16.0 は、空白だけの塊のある
+    ファイルを開けない（HR=800A03EC。識別子の間の改行・空白で起きた。2026-12-25 の直しの見直し R1）。"""
     from openpyxl.cell.rich_text import CellRichText, TextBlock
     from openpyxl.cell.text import InlineFont
     kw = {"sz": sz, "b": bold or None, **({"color": color} if color else {})}
+    if not text.strip():
+        return text
     if mono_all:
         return CellRichText([TextBlock(InlineFont(rFont=MONO, **kw), text)])
-    parts, at = [], 0
+    segs, at = [], 0   # [字体, 文字]
     for m in IDENT_IN_TEXT.finditer(text):
         if m.start() > at:
-            parts.append(TextBlock(InlineFont(rFont=name, **kw), text[at:m.start()]))
-        parts.append(TextBlock(InlineFont(rFont=MONO, **kw), m.group(0)))
+            segs.append([name, text[at:m.start()]])
+        segs.append([MONO, m.group(0)])
         at = m.end()
-    if not parts:
+    if not segs:
         return text
     if at < len(text):
-        parts.append(TextBlock(InlineFont(rFont=name, **kw), text[at:]))
-    return CellRichText(parts)
+        segs.append([name, text[at:]])
+    merged: list[list[str]] = []
+    pending = ""   # 先頭の空白だけの塊（次の塊の頭に付ける）
+    for font, t in segs:
+        if not t.strip():
+            if merged:
+                merged[-1][1] += t
+            else:
+                pending += t
+            continue
+        merged.append([font, pending + t])
+        pending = ""
+    return CellRichText([TextBlock(InlineFont(rFont=font, **kw), t) for font, t in merged])
 
 
 def _read_log(path: pathlib.Path) -> list[str]:

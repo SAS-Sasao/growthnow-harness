@@ -310,6 +310,42 @@ def test_KO_UT_26_目録のPJ運営ガイドラインは社内向けでPagesの�
     assert all(p["expects"] == [kickoff.FILE] for p in d["parts"])
 
 
+PHASES = {"master_schedule": {"phases": [{"id": "PH-1", "name": "要件定義", "gate": "req/v1"},
+                                         {"id": "PH-2", "name": "基本設計", "gate": "spec/v1"}]}}
+
+
+def test_KO_UT_27_取り決めの条件は要件定義のフェーズにだけ(cl):
+    import phase_close
+    _, conds = phase_close._new_rows(PHASES, set())
+    got = {(c["phase"], c["check"]) for c in conds}
+    assert ("PH-1", "取り決め") in got and ("PH-2", "取り決め") not in got
+
+
+def test_KO_UT_28_取り決めの条件はPK1の件数で決まる(tmp_path, cl):
+    import phase_close
+    root = _project(tmp_path)
+    req, design = PHASES["master_schedule"]["phases"]
+    kickoff.init(root)
+    r, why = phase_close.assess(root, PHASES, req)["results"]["取り決め"]
+    assert r == "満たさない" and "PK1" in why
+    doc = _filled(cl)
+    doc["agreements"] = {g: {**a, "status": "対象外", "reason": "試し"} for g, a in doc["agreements"].items()}
+    (root / kickoff.FILE).write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
+    r, why = phase_close.assess(root, PHASES, req)["results"]["取り決め"]
+    assert r == "満たす", why
+    assert "取り決め" not in phase_close.assess(root, PHASES, design)["results"]
+
+
+def test_KO_UT_29_入口の範囲にPJ管理までがあり初回の先頭がPJ管理チーム():
+    lead = ROOT / ".claude/skills/lead/references"
+    qa = (lead / "qa.md").read_text(encoding="utf-8")
+    q2 = next(x for x in qa.splitlines() if x.startswith("| Q2 |"))
+    assert "PJ 管理まで" in q2
+    assert "--until pm|req" in (ROOT / ".claude/skills/pj/SKILL.md").read_text(encoding="utf-8")
+    first = next(x for x in (lead / "order.md").read_text(encoding="utf-8").splitlines() if x.startswith("| 初回 |"))
+    assert first.split("|")[2].strip().startswith("`/pm-team`")
+
+
 def test_仕様のidが全部試験にある():
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     names = " ".join(n for n in globals() if n.startswith("test_"))

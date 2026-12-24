@@ -6760,7 +6760,7 @@ def r_manage(deck, root, sec):
         fh = esc_need(nodes, width, SIZES["box"]) if nodes else 0
     elif fig == "doc_review":
         fh = doc_need(width, SIZES["box"]) if PM.has_management(src) else 0
-    elif fig in ("issue_flow", "risk_flow", "review_flow"):   # 課題管理・リスク管理の流れ（オーナー指摘 98）
+    elif fig in ("change_flow", "issue_flow", "risk_flow", "review_flow"):   # 課題管理・リスク管理の流れ（オーナー指摘 98）
         fh = mflow_need(src, part, width, SIZES["box"])
     elif fig in PM.DEV_FIGS:   # 開発計画の図（工程・環境・変更の流れ）
         fh = dflow_need(src, fig, width, SIZES["box"])
@@ -6820,7 +6820,7 @@ def r_manage(deck, root, sec):
                     draw_escalation(s, nodes, MARGIN, yy, width, SIZES["box"])
                 elif fig == "doc_review":
                     draw_doc_review(s, src, MARGIN, yy, width, SIZES["box"])
-                elif fig in ("issue_flow", "risk_flow", "review_flow"):
+                elif fig in ("change_flow", "issue_flow", "risk_flow", "review_flow"):
                     draw_mflow(s, src, part, MARGIN, yy, width, SIZES["box"])
                 elif fig in PM.DEV_FIGS:
                     draw_dflow(s, src, fig, MARGIN, yy, width, SIZES["box"])

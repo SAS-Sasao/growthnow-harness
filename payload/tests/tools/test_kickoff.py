@@ -346,6 +346,13 @@ def test_KO_UT_29_入口の範囲にPJ管理までがあり初回の先頭がPJ�
     assert first.split("|")[2].strip().startswith("`/pm-team`")
 
 
+def test_KO_UT_30_取り決めの原本が無ければ条件は対象外(tmp_path):
+    import phase_close
+    root = _project(tmp_path)
+    r, why = phase_close.assess(root, PHASES, PHASES["master_schedule"]["phases"][0])["results"]["取り決め"]
+    assert r == "対象外" and kickoff.FILE in why
+
+
 def test_仕様のidが全部試験にある():
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     names = " ".join(n for n in globals() if n.startswith("test_"))

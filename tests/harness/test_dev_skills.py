@@ -298,11 +298,14 @@ def test_heavy_は並びの置き場が作業場所の中なら止める(repo):
 GUARD = SCRIPTS / "guard.py"
 
 
-def guard(tool: str, tool_input: dict, tmp_path, env=None):
+def guard(tool: str, tool_input: dict, tmp_path, env=None, agent="agent-x", args=()):
     import json
-    payload = json.dumps({"tool_name": tool, "tool_input": tool_input, "cwd": str(tmp_path)})
+    data = {"tool_name": tool, "tool_input": tool_input, "cwd": str(tmp_path)}
+    if agent:
+        data |= {"agent_id": agent, "agent_type": "harness-worker"}
+    payload = json.dumps(data)
     e = {k: v for k, v in os.environ.items() if k != "HARNESS_SCRATCH_DIR"}
-    return subprocess.run(["python3", str(GUARD)], input=payload, capture_output=True, text=True,
+    return subprocess.run(["python3", str(GUARD), *args], input=payload, capture_output=True, text=True,
                           cwd=tmp_path, env={**e, **(env or {})})
 
 
@@ -327,6 +330,8 @@ def test_guard_は_heavy_sh_を通さない重い処理を止める(command, tmp
     "git status && git log --oneline -3",
     "mktemp -d -p out/scratch",
     "TMPDIR=out/scratch mktemp -d",
+    'git diff origin/main... | grep -nE "/' + 'home/|/' + 'tmp/|@' + 'gmail"',
+    "d=$(mktemp -d -p \"$HARNESS_SCRATCH_DIR\") && echo ok > \"$d/a.txt\"",
 ])
 def test_guard_は_heavy_sh_を通した処理と軽い処理を通す(command, tmp_path):
     r = guard("Bash", {"command": command}, tmp_path)
@@ -337,6 +342,9 @@ def test_guard_は_heavy_sh_を通した処理と軽い処理を通す(command, 
     ("Bash", {"command": "mktemp -d"}),
     ("Bash", {"command": "echo x > " + "/" + "tmp/a.txt"}),
     ("Bash", {"command": "cp out/a.png " + "/" + "tmp/x/"}),
+    ("Bash", {"command": "d=$(mktemp -d) && echo ok > $d/a.txt"}),
+    ("Bash", {"command": "grep -n x " + "/" + "tmp/a.txt"}),
+    ("Bash", {"command": "cat --x=" + "/" + "tmp/r"}),
     ("Read", {"file_path": "/" + "tmp/tmp.abc/pg1.png"}),
     ("Write", {"file_path": "/" + "tmp/a.md", "content": "x"}),
     ("Edit", {"file_path": "/" + "tmp/a.md", "old_string": "x", "new_string": "y"}),
@@ -357,9 +365,25 @@ def test_guard_は置き場の指定が無ければ作業場所の_out_scratch_�
     assert r.returncode == 2 and "out/scratch" in r.stderr
 
 
+def test_guard_は設定の_hook_では統括の会話を止めず_Skill_の_hook_では止める(tmp_path):
+    lead = guard("Bash", {"command": "mktemp -d"}, tmp_path, agent=None)
+    assert lead.returncode == 0, lead.stderr
+    skill = guard("Bash", {"command": "mktemp -d"}, tmp_path, agent=None, args=("--all",))
+    assert skill.returncode == 2
+
+
+def test_設定の_hook_が担当の呼び出しに守りを掛ける():
+    import json
+    hooks = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+    matchers = {h["matcher"] for h in hooks}
+    assert "Bash" in matchers and any("Read" in m and "Write" in m for m in matchers), matchers
+    commands = [x["command"] for h in hooks for x in h["hooks"]]
+    assert all("scripts/guard.py" in c and "--all" not in c for c in commands), commands
+
+
 def test_harness_dev_は守りの_hook_を持つ():
     hooks = front(DEV / "SKILL.md").get("hooks", {}).get("PreToolUse", [])
     matchers = {h.get("matcher", "") for h in hooks}
     assert any("Bash" in m for m in matchers) and any("Read" in m and "Write" in m for m in matchers), matchers
     commands = [x.get("command", "") for h in hooks for x in h.get("hooks", [])]
-    assert commands and all("scripts/guard.py" in c for c in commands), commands
+    assert commands and all("scripts/guard.py" in c and "--all" in c for c in commands), commands

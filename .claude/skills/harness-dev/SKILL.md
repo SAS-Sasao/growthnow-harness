@@ -6,11 +6,11 @@ hooks:
     - matcher: "Bash"
       hooks:
         - type: command
-          command: 'f=.claude/skills/harness-dev/scripts/guard.py; for d in "$CLAUDE_PROJECT_DIR" "$(git rev-parse --show-toplevel 2>/dev/null)"; do if [ -f "$d/$f" ]; then exec python3 "$d/$f"; fi; done; exit 0'
+          command: 'f=.claude/skills/harness-dev/scripts/guard.py; for d in "$CLAUDE_PROJECT_DIR" "$(git rev-parse --show-toplevel 2>/dev/null)"; do if [ -f "$d/$f" ]; then exec python3 "$d/$f" --all; fi; done; exit 0'
     - matcher: "Read|Write|Edit|NotebookEdit"
       hooks:
         - type: command
-          command: 'f=.claude/skills/harness-dev/scripts/guard.py; for d in "$CLAUDE_PROJECT_DIR" "$(git rev-parse --show-toplevel 2>/dev/null)"; do if [ -f "$d/$f" ]; then exec python3 "$d/$f"; fi; done; exit 0'
+          command: 'f=.claude/skills/harness-dev/scripts/guard.py; for d in "$CLAUDE_PROJECT_DIR" "$(git rev-parse --show-toplevel 2>/dev/null)"; do if [ -f "$d/$f" ]; then exec python3 "$d/$f" --all; fi; done; exit 0'
 ---
 
 # 汎用版を直す作業の進め方
@@ -38,7 +38,7 @@ hooks:
 - 本体の checkout は触らない。最新の origin/main から worktree を作る: `git fetch origin && git worktree add -b <枝> <置き場>/<名前> origin/main`。枝の名前は `feat/`・`fix/`・`docs/` + 日付 + 内容。止める: なし
 - 統括が作業場所と枝を渡したときは、その枝のまま作業する。最新の origin/main から枝を切り直さない（渡された枝のコミットが消える）。main を取り込むときは `git merge origin/main`。止める: なし
 - 置き場は再起動で消えない所（`/tmp` は使わない）。試しの一時フォルダは消さずに残す。止める: なし
-- 一時のファイル（描画の確かめの画像・台本・出力）は `HARNESS_SCRATCH_DIR`（統括が渡す。無ければ作業場所の `out/scratch`）に置き、`mktemp -d -p <置き場>` で作る。`/tmp` に書かない・読まない（Claude Code の一時の置き場も含む。裏で回した処理の出力だけは読んでよい）。止める: scripts/guard.py（この Skill の hook。Bash・Read・Write・Edit の /tmp を止める。test_dev_skills.py::test_guard_は一時の置き場の外の_tmp_を止め_置き場を知らせる）
+- 一時のファイル（描画の確かめの画像・台本・出力）は `HARNESS_SCRATCH_DIR`（統括が渡す。無ければ作業場所の `out/scratch`）に置き、`mktemp -d -p <置き場>` で作る。`/tmp` に書かない・読まない（Claude Code の一時の置き場も含む。裏で回した処理の出力だけは読んでよい）。止める: scripts/guard.py（担当には `.claude/settings.json` の hook、この Skill を読んだ会話には Skill の hook。Bash・Read・Write・Edit の /tmp を止める。test_dev_skills.py::test_guard_は一時の置き場の外の_tmp_を止め_置き場を知らせる）
 - 読むだけなら作業場所を作らない（チームに読み取り用の写しがあればそれを使う）。根拠は行番号でなく、ファイルとキー（見出し・ID・関数名）で書く。止める: なし
 
 ## 4. 直す
@@ -54,7 +54,7 @@ hooks:
 ## 5. テスト
 
 - 回すテストは道具で選ぶ: `bash .claude/skills/harness-dev/scripts/changed-tests.sh`。何も出なければ手元で回すテストは無い（全件は CI）。変えたテスト・変えた道具（payload/tools・bin）を読むテスト・変えた yaml と json の名前を書いているテストを全部出す。「変えたテストファイルだけ」ではない。当たるのが全体の 3 割を超えると、変えたテストと test_<道具>.py だけに絞り、残りは CI に任せる。止める: なし（選んだテストを回さずに push しても止まらない）
-- 重い処理（pytest・render・visual_check・build_docs・docker compose）は `bash .claude/skills/harness-dev/scripts/heavy.sh <コマンド>` を前に付ける。止める: heavy.sh（payload の中で名指しの無い pytest は終了 3）・scripts/guard.py（この Skill の hook。heavy.sh を通さない pytest・build_docs・render・visual_check・blank_templates・soffice を止める。test_dev_skills.py::test_guard_は_heavy_sh_を通さない重い処理を止める）
+- 重い処理（pytest・render・visual_check・build_docs・docker compose）は `bash .claude/skills/harness-dev/scripts/heavy.sh <コマンド>` を前に付ける。止める: heavy.sh（payload の中で名指しの無い pytest は終了 3）・scripts/guard.py（`.claude/settings.json` と Skill の hook。heavy.sh を通さない pytest・build_docs・render・visual_check・blank_templates・soffice を止める。test_dev_skills.py::test_guard_は_heavy_sh_を通さない重い処理を止める）
 - 並び（`HARNESS_LOCK_DIR`）は統括が渡したもの（環境に入っていればその値）をそのまま使う。渡されていなければ統括に聞く。作業場所の中（`out/`・`.git/` など）に自分で作らない（同じ PC の担当と列が分かれ、PC 全体の絞りが効かない）。並びの置き場への書き込みは「作業場所の外を変えない」の指示に当たらない。止める: heavy.sh（指定が無いと知らせる・置き場が作業場所の中なら終了 4）
 - 手元で全件を回さない。全件は CI が回す（CI の合格がマージの条件なので、全件は必ずどこかで通る）。止める: heavy.sh
 - pytest は `-n 2` まで、`-m "not needs_office"` を付ける。例: `cd payload && bash ../.claude/skills/harness-dev/scripts/heavy.sh uv run --with pytest-xdist pytest -q -n 2 -m "not needs_office" tests/tools/test_<変えた所>.py`。止める: なし（heavy.sh は -n の数を見ない）

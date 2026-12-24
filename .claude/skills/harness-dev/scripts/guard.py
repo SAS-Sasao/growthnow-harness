@@ -8,6 +8,8 @@
      → 作業場所の外に跡が残り、読む範囲の決まりも破る。一時のファイルは HARNESS_SCRATCH_DIR
        （無ければ作業場所の out/scratch）に置く。裏で回した処理の出力（tmp の下の claude-*/…/tasks/ の中）は読んでよい
 
+.claude/settings.json の hook は担当の中の呼び出し（入力に agent_id がある）だけを見る。
+Skill の hook は --all を付けて、Skill を読んだ会話の呼び出しをすべて見る。
 文の切り分けは見た目の照合なので、変数で包んだ呼び出し（$H など）は見分けられない。うっかりを止める層である。
 """
 from __future__ import annotations
@@ -20,10 +22,9 @@ import subprocess
 import sys
 
 HEAVY_SCRIPT = re.compile(r"(^|/)(build_docs|render|render_slides|visual_check|blank_templates)\.py$")
-TMP = "/" + "tmp/"
-TASK_OUTPUT = re.compile(r"(?<![\w./-])/" + r"tmp/claude-[^/\s]+/(?:[^\s'\"]+/)?tasks/[^\s'\"]+")
-TMP_PATH = re.compile(r"(?<![\w./-])/" + r"tmp/")
-SEP = re.compile(r"&&|\|\||[;|\n()]")
+TMP = "/" + "tmp"
+TASK_OUTPUT = re.compile("/" + r"tmp/claude-[^/\s]+/(?:[^\s'\"]+/)?tasks/[^\s'\"]+")
+PUNCT = set("();<>|&")
 LEAD = {"env", "nice", "time", "exec", "command", "nohup"}
 
 
@@ -39,11 +40,30 @@ def scratch(cwd: str) -> str:
     return os.path.join(top or cwd or ".", "out/scratch")
 
 
-def words(segment: str) -> list[str]:
+def tokens(command: str) -> list[str]:
+    """引用符を考えて語に分ける。; | && ( ) > < は語の区切りとして別の語になる。"""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    lex.commenters = ""
     try:
-        toks = shlex.split(segment, comments=True)
+        return list(lex)
     except ValueError:
-        toks = segment.split()
+        return command.split()
+
+
+def segments(toks: list[str]) -> list[list[str]]:
+    out, cur = [], []
+    for t in toks:
+        if t and set(t) <= PUNCT and not set(t) <= set("<>"):
+            out.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    out.append(cur)
+    return [c for c in out if c]
+
+
+def words(toks: list[str]) -> list[str]:
     # 先頭の VAR=値・timeout N・env などを外す
     while toks:
         t = toks[0]
@@ -83,21 +103,25 @@ def heavy(toks: list[str]) -> bool:
     return False
 
 
+def tmp_arg(t: str) -> bool:
+    """語が /tmp の中を指すか（--out=… の = の後も見る）。裏で回した処理の出力は除く。"""
+    for v in (t, t.split("=", 1)[-1]):
+        if (v == TMP or v.startswith(TMP + "/")) and not TASK_OUTPUT.fullmatch(v):
+            return True
+    return False
+
+
 def check_bash(command: str, cwd: str) -> str | None:
-    for seg in SEP.split(command):
-        toks = words(seg)
-        if heavy(toks) and not wrapped(toks):
-            return ("heavy.sh を通さない重い処理は止める: " + seg.strip()[:120] +
+    for seg in segments(tokens(command)):
+        w = words(seg)
+        if heavy(w) and not wrapped(w):
+            return ("heavy.sh を通さない重い処理は止める: " + " ".join(w)[:120] +
                     "\n前に `bash .claude/skills/harness-dev/scripts/heavy.sh` を付けて回し直す（payload の中では ../.claude/…）")
-    rest = TASK_OUTPUT.sub("", command)
-    if TMP_PATH.search(rest):
-        return tmp_reason(cwd, "文に /tmp のパスがある")
-    for seg in SEP.split(rest):
-        toks = words(seg)
-        if toks and os.path.basename(toks[0]) == "mktemp" and not any(
-                t in ("-p",) or t.startswith("--tmpdir=") or t.startswith("-p") and len(t) > 2 for t in toks[1:]):
-            if not re.search(r"(^|\s)TMPDIR=", seg):
-                return tmp_reason(cwd, "mktemp が置き場を指していない（既定は /tmp）")
+        if any(tmp_arg(t) for t in seg):
+            return tmp_reason(cwd, "文に /tmp のパスがある")
+        if w and os.path.basename(w[0]) == "mktemp" and not any(t.startswith(("-p", "--tmpdir")) for t in w[1:]) \
+                and not any(t.startswith("TMPDIR=") for t in seg):
+            return tmp_reason(cwd, "mktemp が置き場を指していない（既定は /tmp）")
     return None
 
 
@@ -112,6 +136,8 @@ def main() -> int:
         data = json.load(sys.stdin)
     except (ValueError, OSError):
         return 0   # 読めない入力では止めない（hook の失敗で作業を止めない）
+    if "--all" not in sys.argv[1:] and not data.get("agent_id"):
+        return 0   # 設定の hook は担当（subagent・teammate）の呼び出しだけを見る。統括の会話は止めない
     tool = data.get("tool_name", "")
     ti = data.get("tool_input") or {}
     cwd = data.get("cwd") or os.getcwd()
@@ -120,7 +146,7 @@ def main() -> int:
         reason = check_bash(ti.get("command", "") or "", cwd)
     elif tool in ("Read", "Write", "Edit", "NotebookEdit", "MultiEdit"):
         p = ti.get("file_path") or ti.get("notebook_path") or ""
-        if p.startswith(TMP) and not TASK_OUTPUT.fullmatch(p):
+        if tmp_arg(p):
             reason = tmp_reason(cwd, f"{tool} の先が /tmp")
     if reason:
         print("harness-dev の守り: " + reason, file=sys.stderr)

@@ -73,6 +73,9 @@ BARE = {"protection_rules": [], "deployment_branch_policy": None, "can_admins_by
 
 def fake_gh(env=PROTECTED, secrets=(), fail=()):
     def run(cmd, **kw):
+        if cmd[:3] == ["git", "remote", "get-url"]:
+            return subprocess.CompletedProcess(cmd, 0, "https://github.com/o/r.git\n", "")
+        assert cmd[:2] == ["gh", "api"] and cmd[2].startswith("repos/o/r/"), cmd
         path = cmd[2]
         if any(f in path for f in fail):
             return subprocess.CompletedProcess(cmd, 1, "", "gh: Not Found (HTTP 404)\n")

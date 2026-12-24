@@ -1,6 +1,6 @@
 # クラウドで動かす（PC を閉じても運営を続ける）
 
-> **汎用版 0.8.1。** この頁は、汎用版の運営を Claude Code のクラウドセッションで回すときの考え方と分け方である。汎用版の道具の一部（`gh pr`・`gh issue` を使うもの）は、まだクラウドでは動かない（[後でやること](./backlog.md) の 353）。
+> **汎用版 0.8.1。** この頁は、汎用版の運営を Claude Code のクラウドセッションで回すときの考え方と分け方である。汎用版の道具と手順は、PR と Issue を GitHub の REST だけで扱う `tools/gh_rest.py` を使う（[後でやること](./backlog.md) の 353）。クラウドのセッションで回したことはまだ無い（未確認）。
 
 クラウドセッションは、Anthropic の仮想のマシンで Claude Code を動かす仕組みである。デスクトップアプリやスマホで閉じても、PC を落としても、作業は仮想のマシンの上で続く。この頁は、統括（全体を回すセッション）と担当（統括が起こす Agent）をクラウドに置くときに、環境をどう分け、どこに何を置き、クラウドの制約をどう避けるかを書く。
 
@@ -101,7 +101,7 @@
 
 | 制約 | 中身（公式の資料） | 汎用版での回り道 |
 |---|---|---|
-| GitHub の GraphQL が使えない | GraphQL の口への要求は 403（`GitHub GraphQL is not available from Claude Code sessions`）。`gh pr`・`gh issue` も同じ 403 になる | REST の `gh api repos/{owner}/{repo}/...` を使う。PR の作成・CI の結果・マージは REST で行う。汎用版の道具で `gh pr`・`gh issue` を使うものは、まだクラウドでは動かない（下の節） |
+| GitHub の GraphQL が使えない | GraphQL の口への要求は 403（`GitHub GraphQL is not available from Claude Code sessions`）。`gh pr`・`gh issue` も同じ 403 になる | REST の `gh api repos/<owner>/<name>/...` か `tools/gh_rest.py` を使う。`{owner}/{repo}` の置き換え文字は gh が origin の URL から解くので、代理の URL では解けない見込み（未確認）。ドラフトを外す口は REST に無いので、人が GitHub の画面で押す（下の節） |
 | 枝の削除とタグの push が拒まれる | 代理は枝の削除と、タグなど枝以外の push を拒む | 枝はマージの後に GitHub の設定で消す。版のタグは PC か CI で打つ |
 | 触れるリポジトリはセッションに結んだものだけ | 結んでいないリポジトリへの API は 403（`GitHub access to … is not enabled for this session`） | 統括の環境に、使うリポジトリを全部結ぶ |
 | hook は 1 本のリポジトリのセッションだけ | リポジトリの `.claude/settings.json` の hook と `deny`・`ask` の権限は、1 本のリポジトリで始めたセッションでだけ読まれる。`allow` の権限は読まれない | 守りが要る作業（案件の成果物の書き換え）は案件の環境のセッションで行う。統括のセッションでは守りの hook を当てにせず、CI の検査で止める |
@@ -110,12 +110,14 @@
 | 仮想のマシンの停止と回収 | 操作が数分ないと仮想のマシンは止まり、そのうち回収されうる。回収されると push していない変更と動いていた処理は消える | 区切りごとに commit と push をする。閉じる前に統括に push させる |
 | セットアップスクリプトの時間 | 約 5 分を超えるとキャッシュされず、毎回走る。キャッシュはおよそ 2 日で切れる | 入れる物を絞り、独立した導入は並べて回す |
 
-## 汎用版の道具でクラウドでは動かないもの
+## 汎用版の道具を REST に直したこと
 
-汎用版の道具・Skill・担当の定義・設定のうち、`gh pr`・`gh issue`・`gh project`・GraphQL を使うものは 26 ファイルある（2026-12-25 の main で数えた。数え方: `grep -rlE "gh (pr|issue|project)|graphql"` から docs・テスト・GitHub Actions の workflow を除く）。統括の Skill（lead）・チームの Skill・レビューの担当の定義・マージの道具（`tools/lead_merge.py`）が含まれる。
+2026-12-25 の main では、汎用版の道具・Skill・担当の定義・設定のうち、GraphQL を使う `gh` のサブコマンドを使うものが 26 ファイルあった（数え方: `grep -rlE "gh (pr|issue|project)|graphql"` から docs・テスト・GitHub Actions の workflow を除く）。これらを `tools/gh_rest.py`（REST だけ）か `gh api` に直した（[後でやること](./backlog.md) の 353。棚卸しは [gh-rest-inventory](./notes/2026-12-25/gh-rest-inventory.md)）。
 
-- GitHub Actions の workflow は GitHub の実行環境で動くので、この制約を受けない
-- REST に直すのは後でやる（[後でやること](./backlog.md) の 353）。直すまでは、クラウドでは統括が REST で PR を作り、CI の結果を読み、マージする
+- GitHub Actions の workflow は GitHub の実行環境で動くので、この制約を受けない（直していない）
+- GraphQL の呼び方が戻れば `tests/harness/test_no_graphql.py` が落ちる
+- ドラフトの PR を外す（Ready for review）口は REST に無い。人が GitHub の画面で押す
+- 基盤の案件（payload-infra）は `python3 tools/gh_rest.py` を使う（写し。中身の一致は試験で見る）
 
 ## 確かめていないこと
 

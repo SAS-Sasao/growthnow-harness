@@ -61,6 +61,7 @@ import tailor
 import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
+import fig_zoom
 import render_forms
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -156,6 +157,7 @@ FILE_LABELS["migration-runbook.yaml"] = {
 LABELS.update({"screens_excluded": "要らないとした共通の画面", "fn_from": "機能の出どころ", "replaced_by": "置き換え先"})
 # 2026-12-24 システム化業務フロー（手順の screen・data の上書き）
 LABELS.update({"screen": "画面", "counterpart": "相手"})
+LABELS.update({"short_purpose": "目的の要点"})   # 成果物定義書の記載の定義（tools/deliverable_spec.py）
 # 2026-12-20 インフラ方針書・インフラ設計書（tools/infra_docs.py。前からある見出しは変えない）
 for _k, _v in infra_docs.LABELS.items():
     LABELS.setdefault(_k, _v)
@@ -364,26 +366,6 @@ table.rt>tbody.rec>tr>td{overflow-wrap:anywhere}   /* カードの欄の、区�
 td.more{padding-top:.1rem}td.more>dl.kv{grid-template-columns:minmax(0,1fr)}
 tr.sub>td{padding-left:.8rem}
 }
-/* 図の拡大・縮小（cc-sier の ERP の頁と同じ操作: 右上のボタンか図を押すと全画面で開く）。
-   ボタンは図の上の行の右端に置く（図に重ねない。重ねると位置づけの図の右上の見出し「運用保守」を隠した。2026-12-21） */
-.fig{position:relative}
-.fig-zoom{display:block;width:max-content;margin:-.3rem 0 .35rem auto;cursor:pointer;font:inherit;font-size:12px;font-weight:700;
-background:var(--bg2);border:1px solid var(--border2);color:var(--muted);border-radius:4px;padding:.15rem .6rem}
-.fig-zoom:hover,.fig-zoom:focus-visible{border-color:var(--accent);color:var(--accent)}
-.fig svg.zoomable{cursor:zoom-in}
-#figOverlay{position:fixed;inset:46px 0 0 0;z-index:9999;display:none;background:var(--bg);overflow:auto;padding:16px 20px}
-#figOverlay.on{display:block}
-#figOverlay svg{display:block;margin:0 auto;height:auto;max-width:none !important}
-#figBar{position:fixed;top:0;left:0;right:0;height:46px;z-index:10000;display:none;align-items:center;gap:.5rem;
-padding:0 1rem;background:@@INDIGO@@;color:#fff}
-#figBar.on{display:flex}
-#figBar button{white-space:nowrap;background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:4px;padding:.2rem .7rem;
-font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
-#figBar button:hover,#figBar button:focus-visible{background:rgba(255,255,255,.16)}
-#figBar .t{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
-#figBar .sp{flex:1}#figBar .hint{font-size:11.5px;opacity:.8}
-#figPct{font-size:12.5px;font-weight:700;min-width:3.2rem;text-align:center}
-@media (max-width:640px){#figBar .hint,#figBar .t,#figBar .l{display:none}#figBar{gap:.35rem;padding:0 .5rem}#figBar button{padding:.2rem .55rem;font-size:15px}}
 @media print{
 @page{size:A4 landscape;margin:12mm}
 body{font-size:10pt;background:#fff;color:#000}
@@ -413,6 +395,8 @@ p.about b{display:inline-block;min-width:6.5em;color:var(--accent);margin-right:
 _LIGHT, _DARK = ST.css_vars()
 CSS = (CSS.replace("@@LIGHT@@", _LIGHT).replace("@@DARK@@", _DARK).replace("@@FONT@@", ST.font_css())
        .replace("@@MONO@@", ST.mono_css()).replace("@@INDIGO@@", ST.hex("indigo")))
+# 図の拡大・縮小（汎用版の手引きの頁と同じ部品。tools/fig_zoom.py）
+CSS += fig_zoom.css(button_bg="var(--bg2)", border="var(--border2)", bar=ST.hex("indigo"))
 
 JS = """document.querySelectorAll('[data-filter]').forEach(function (inp) {
   var id = inp.getAttribute('data-filter');
@@ -427,95 +411,9 @@ JS = """document.querySelectorAll('[data-filter]').forEach(function (inp) {
     out.textContent = q ? (total + ' 件中 ' + n + ' 件') : (total + ' 件');
   });
 });
-// 図の拡大・縮小（cc-sier の ERP の頁と同じ操作）。図の中の ID のリンクは押せるまま
-(function () {
-  var figs = document.querySelectorAll('figure.fig');
-  if (!figs.length) return;
-  var bar = document.createElement('div'), ov = document.createElement('div');
-  bar.id = 'figBar'; ov.id = 'figOverlay';
-  bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '図の拡大・縮小');
-  bar.innerHTML = '<span class="t" id="figTitle"></span>' +
-    '<button type="button" data-z="-" aria-label="縮小">−<span class="l"> 縮小</span></button>' +
-    '<button type="button" data-z="+" aria-label="拡大">＋<span class="l"> 拡大</span></button>' +
-    '<button type="button" data-z="fit" aria-label="画面に合わせる">↔<span class="l"> 画面に合わせる</span></button>' +
-    '<button type="button" data-z="1" aria-label="等倍">1:1<span class="l"> 等倍</span></button>' +
-    '<span id="figPct">100%</span><span class="sp"></span>' +
-    '<span class="hint">Esc・背景で閉じる / ＋・−・0 キー / Ctrl＋ホイール</span>' +
-    '<button type="button" id="figClose" aria-label="閉じる">×<span class="l"> 閉じる</span></button>';
-  document.body.appendChild(bar); document.body.appendChild(ov);
-  var pct = bar.querySelector('#figPct'), ttl = bar.querySelector('#figTitle'), z = 100, base = 1000, cur = null, back = null;
-  function natural(svg) {
-    var vb = svg.viewBox && svg.viewBox.baseVal;
-    return vb && vb.width ? vb.width : svg.getBoundingClientRect().width || 1000;
-  }
-  function apply() {
-    if (!cur) return;
-    cur.style.width = Math.round(base * z / 100) + 'px';
-    pct.textContent = z + '%';
-  }
-  function fitz() { return Math.max(25, Math.min(400, Math.floor((ov.clientWidth - 40) / base * 100))); }
-  function fit() { z = fitz(); apply(); }
-  function open(svg, fig, opener) {
-    ov.innerHTML = '';
-    cur = svg.cloneNode(true);
-    cur.removeAttribute('style'); cur.removeAttribute('width'); cur.removeAttribute('height');
-    cur.classList.remove('zoomable');
-    ov.appendChild(cur);
-    base = natural(svg);
-    var cap = fig.querySelector('figcaption, .fig-title');
-    ttl.textContent = cap ? cap.textContent.replace(/^この図で分かること: */, '') : '';
-    ov.classList.add('on'); bar.classList.add('on');
-    document.body.style.overflow = 'hidden';
-    back = opener || null;
-    z = fitz(); if (z < 60) z = 100;   // 狭い画面で合わせると字が読めないので、等倍で開いて横に送る
-    apply();
-    bar.querySelector('#figClose').focus();
-  }
-  function close() {
-    if (!cur) return;
-    ov.classList.remove('on'); bar.classList.remove('on');
-    ov.innerHTML = ''; cur = null; document.body.style.overflow = '';
-    if (back) back.focus();
-  }
-  function step(d) { z = d > 0 ? Math.min(z + 15, 400) : Math.max(z - 15, 25); apply(); }
-  figs.forEach(function (f) {
-    var svg = f.querySelector('svg');
-    if (!svg) return;
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'fig-zoom'; b.textContent = '⤢ 拡大';
-    b.setAttribute('aria-label', '図を拡大して開く');
-    b.addEventListener('click', function (e) { e.stopPropagation(); open(svg, f, b); });
-    f.insertBefore(b, f.firstChild);   // 図の上の行（図の外）。図に重ねない
-    svg.classList.add('zoomable');
-    svg.addEventListener('click', function (e) {
-      if (e.target.closest('a')) return;   // ID のリンクはそのまま飛ぶ
-      open(svg, f, b);
-    });
-  });
-  bar.addEventListener('click', function (e) {
-    var t = e.target.closest('button');
-    if (!t) return;
-    if (t.id === 'figClose') { close(); return; }
-    var d = t.getAttribute('data-z');
-    if (d === '+') step(1); else if (d === '-') step(-1); else if (d === 'fit') fit(); else { z = 100; apply(); }
-  });
-  ov.addEventListener('click', function (e) {
-    if (e.target === ov) { close(); return; }
-    if (e.target.closest('a')) close();   // 拡大の中のリンク: 閉じてから飛ぶ
-  });
-  ov.addEventListener('wheel', function (e) {
-    if (!e.ctrlKey) return;
-    e.preventDefault(); step(e.deltaY < 0 ? 1 : -1);
-  }, { passive: false });
-  document.addEventListener('keydown', function (e) {
-    if (!cur) return;
-    if (e.key === 'Escape') close();
-    else if (e.key === '+' || e.key === '=') step(1);
-    else if (e.key === '-') step(-1);
-    else if (e.key === '0') { z = 100; apply(); }
-  });
-})();
 """
+# 図の拡大・縮小は汎用版の手引きの頁（bin/build_docs.py）と同じ部品を読む（tools/fig_zoom.py）
+JS += fig_zoom.JS
 JS += """
 // 機能要件の表（業務単位）: 業務を選ぶと、その業務に入る機能を全部出す（複数の業務にまたがる機能は、どの業務を選んでも出る）
 document.querySelectorAll('[data-pfilter]').forEach(function (bar) {

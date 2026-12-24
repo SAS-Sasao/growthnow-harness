@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 import deploy_gate
+import gh_rest as GR
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENV_KEYS = ("VERCEL_TOKEN", "NEON_API_KEY", "NETLIFY_AUTH_TOKEN", "NGROK_AUTHTOKEN", "NGROK_API_KEY", "CLOUDFLARE_API_TOKEN",
@@ -86,10 +87,16 @@ def local_keys(root: pathlib.Path, environ=None) -> list[str]:
 
 def _api(root: pathlib.Path, path: str, run) -> tuple[dict | None, str]:
     """gh api の読み取り。(中身, 読めなかった理由)。"""
+    def via(cmd, cwd, timeout):
+        got = run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        return got.returncode, got.stdout
     try:
-        p = run(["gh", "api", f"repos/{{owner}}/{{repo}}/{path}"], cwd=root, capture_output=True, text=True, timeout=TIMEOUT)
+        where = GR.repo(root, via)            # {owner}/{repo} の置き換えは代理の URL で解けない見込み（backlog 353）
+        p = run(["gh", "api", f"repos/{where}/{path}"], cwd=root, capture_output=True, text=True, timeout=TIMEOUT)
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, type(e).__name__
+    except GR.GhError as e:
+        return None, str(e)[:120]
     if p.returncode:
         return None, (p.stderr.strip().splitlines() or ["gh が失敗した"])[0][:120]
     data = _json(p.stdout)

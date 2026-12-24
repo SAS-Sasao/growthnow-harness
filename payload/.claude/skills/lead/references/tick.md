@@ -33,7 +33,7 @@ Bash は 1 回に 1 コマンドで打つ。`&&`・`;` でつなぐと、許可�
 - 無ければ `git switch -c lead/records --no-track origin/main`、あれば `git switch lead/records` → `git merge origin/main`（origin に同じ名前があれば先に `git pull --ff-only origin lead/records`）
 - 移ったら、変更中の記録（前の tick の後に道具が書き足した分）を先にコミットする。残したまま作業のブランチへは切り替えられない
 - 書いたら `git add docs/00-project/lead docs/00-project/runs` → コミット → `git push origin lead/records`
-- PR が無ければ `gh pr create --draft --head lead/records --base main --title "案件リードの記録（YYYY-MM-DD〜）"`。本文は `uv run python tools/lead_brief.py inbox --pr <番号>` で作り直す
+- PR が無ければ `uv run python tools/gh_rest.py pr-list --head lead/records` で確かめ、無ければ `uv run python tools/gh_rest.py pr-create --draft --head lead/records --base main --title "案件リードの記録（YYYY-MM-DD〜）" --body "作り直す"`。本文は `uv run python tools/lead_brief.py inbox --pr <番号>` で作り直す
 - tick の終わりは `lead/records` にいる状態にする
 - `lead_run.py` が渡す `--run` の記録に、`stages` の行（`{stage, ended, spec_check, review}`）を足す。レビューに通った PR を後でマージできるように、`review: pass` はレビューの JSON を読んで通ったときだけ書き、その記録を作業の PR にも入れる
 - main へのマージには、この記録のほかに承認者の合格（PR の Approve か、コメント「レビュー合格 <head の 7 桁>」）が要る。合格待ちは受け箱の「聞きたいこと」に PR の番号を書く。PR にコメントは書かない

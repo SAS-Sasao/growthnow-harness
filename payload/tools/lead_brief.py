@@ -31,6 +31,7 @@ except ImportError:   # 案件の .venv が無い環境
     yaml = None
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import gh_rest as GR  # noqa: E402
 import id_shapes  # noqa: E402
 import lead_authority as LA  # noqa: E402
 import naming  # noqa: E402
@@ -200,13 +201,14 @@ def collect(root: pathlib.Path, pr: int, run=sh, ref: str | None = None) -> list
     approvers = {a.lower() for a in LA.load(root, ref)["approvers"]}
     if not approvers:
         return []
-    got = run(["gh", "api", f"repos/{{owner}}/{{repo}}/issues/{int(pr)}/comments", "--paginate"], root, 30)
-    if not got or got[0] != 0:
-        raise RuntimeError("PR のコメントを読めない（gh）")
+    try:
+        comments = GR.pages(root, run, f"repos/{{repo}}/issues/{int(pr)}/comments")
+    except GR.GhError as e:
+        raise RuntimeError(f"PR のコメントを読めない（gh api）: {e}") from e
     rows = _rows_for_write(root, LA.INBOX)
     by_id = {str(r.get("id")): r for r in rows}
     done = []
-    for c in json.loads(got[1] or "[]"):
+    for c in comments:
         user = c.get("user") or {}
         if user.get("type") != "User" or str(user.get("login", "")).lower() not in approvers:
             continue
@@ -374,21 +376,27 @@ def ci_state(rollup: list[dict] | None) -> tuple[str, list[str]]:
 
 
 def github(root: pathlib.Path, run=sh) -> dict:
-    """開いている PR と、loop: のラベルの Issue。取れなければ None。"""
-    def ask(cmd):
-        got = run(cmd, root, GH_TIMEOUT)
-        if not got or got[0] != 0:
-            return None
+    """開いている PR（head の検査の結果つき）と、開いている Issue。取れなければ None。
+    REST（gh api）だけで読む。クラウドのセッションでは GraphQL が使えない（backlog 353）。"""
+    def quick(cmd, cwd, timeout=GH_TIMEOUT):
+        return run(cmd, cwd, min(timeout, GH_TIMEOUT))
+
+    def ask(fn, *args, **kw):
         try:
-            return json.loads(got[1] or "[]")
-        except json.JSONDecodeError:
+            return fn(root, *args, run=quick, **kw)
+        except GR.GhError:
             return None
-    with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        prs = pool.submit(ask, ["gh", "pr", "list", "--state", "open", "--limit", "30", "--json",
-                                "number,title,isDraft,baseRefName,headRefName,statusCheckRollup"])
-        issues = pool.submit(ask, ["gh", "issue", "list", "--state", "open", "--limit", "100", "--json",
-                                   "number,title,labels"])
-        return {"prs": prs.result(), "issues": issues.result()}
+
+    def with_checks(p):
+        checks = ask(GR.pr_checks, p["number"], sha=p.get("headRefOid"))
+        return {**p, "statusCheckRollup": checks or []}
+
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        prs = pool.submit(ask, GR.pr_list)
+        issues = pool.submit(ask, GR.issue_list)
+        got = prs.result()
+        got = None if got is None else list(pool.map(with_checks, got[:30]))
+        return {"prs": got, "issues": issues.result()}
 
 
 def session_facts(root: pathlib.Path, run=sh) -> list[str]:
@@ -574,9 +582,10 @@ def main(argv: list[str] | None = None) -> int:
         body = root / ".claude/state/lead/pr-body.md"
         body.parent.mkdir(parents=True, exist_ok=True)
         body.write_text(text, encoding="utf-8")
-        got = sh(["gh", "pr", "edit", str(a.pr), "--body-file", str(body)], root, 30)
-        if not got or got[0] != 0:
-            print("lead_brief: PR の本文を直せなかった（gh）", file=sys.stderr)
+        try:
+            GR.pr_edit(root, a.pr, sh, body=text)
+        except GR.GhError as e:
+            print(f"lead_brief: PR の本文を直せなかった（gh api）: {e}", file=sys.stderr)
             return 1
     else:
         if a.pr is None:

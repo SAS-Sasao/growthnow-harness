@@ -86,7 +86,7 @@
   O  PJ の目標と運営（plan の project_goals・management。tools/pj_manage.py）: O1 PJ の目標と達成基準が無い・目標・達成の基準・測り方の無い行（エラー）、
      測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告）/
      O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告）・知らない節の名前（エラー）
-     O3 開発計画（plan の development）が無い・開発の方針の空き（templates/checklists/dev-plan.yaml）（警告）・知らない節の名前（エラー）
+     O3 開発計画（plan の development）が無い・開発の方針の空き（templates/checklists/dev-plan.yaml）・書いた工程と環境が大日程のフェーズ・インフラ方針の環境と食い違う（警告）・知らない節の名前（エラー）
   Z  要件定義チームが作るテストと移行の計画（test-plan・migration-plan。tools/plan_docs.py）。PJ 計画（plan.yaml）がある案件だけ見る:
      Z1 全体テスト計画が無い・記載事項（templates/checklists/test-plan.yaml）の空き・単体・結合・総合・受入の段の欠け（警告）・
      知らない項目・段の名前の無い行（エラー）・品質の目標の数値に根拠も「仮」も無い（警告）/
@@ -1530,7 +1530,7 @@ def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
         return
     where = repo.rp("plan.yaml")
     res = pj_manage.check(doc, release, pj_manage.load_checklist(repo.root))
-    res += pj_manage.check_dev(doc, release, pj_manage.load_dev_checklist(repo.root))
+    res += pj_manage.check_dev(doc, release, pj_manage.load_dev_checklist(repo.root), pj_manage.infra_environments(repo.root))
     for level, code, msg in res:
         (rep.err if level == "error" else rep.warn)(code, where, msg)
 

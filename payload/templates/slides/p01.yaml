@@ -106,7 +106,7 @@ slides:
     ids: [source, question]
     detail: DOC-R02 第 1 部（システム化の範囲）
     source_label: scope.yaml の assumptions・constraints
-    covers: ["DS:PP.6", "DS:PP.6.1", "DS:PP.6.2", "DS:PP.6.4", "DS:PP.7.4.1"]
+    covers: ["DS:PP.6", "DS:PP.6.1", "DS:PP.6.2", "DS:PP.6.4"]
 
   - type: chapter
     title: 日程と WBS
@@ -122,7 +122,7 @@ slides:
 
   - type: gates
     toc: 里程標とフェーズゲート
-    lead: 里程標ごとに、通るフェーズゲート（承認のタグ）と、そこで承認するものを示す。
+    lead: 里程標ごとに、通るフェーズゲートと、そこで承認するものを示す。
     source:
       plan: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 1 部（計画と WBS）
@@ -137,7 +137,6 @@ slides:
       plan: docs/01-requirements/04-plan/plan.yaml
     detail: 下の段の作業・担当・予定と実績は WBS DOC-P02
     source_label: plan.yaml の schedule
-    covers: ["DS:PP.7.4", "DS:PP.7.4.2"]
 
   - type: table
     lead: 成果物 {n} つを、作る WBS と、承認するフェーズゲートの組で示す。
@@ -148,7 +147,7 @@ slides:
     columns:
       - {key: what, label: 成果物, width: 7.4}
       - {key: wbs, label: WBS, width: 0.9, align: c}
-      - {key: gate, label: フェーズゲート（承認のタグ）, width: 2.0}
+      - {key: gate, label: フェーズゲート, width: 2.0}
       - {key: note, label: 注, width: 1.7}
     detail: DOC-P01 第 1 部（計画と WBS）・成果物一覧（DOC-X01）
     source_label: plan.yaml の deliverables
@@ -273,7 +272,7 @@ slides:
     source: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 4 部（PJ の運営）
     source_label: plan.yaml の management
-    covers: ["PM:M.2", "PM:M.2.*", "DS:PP.7.4.3", "DS:PP.7.5.2"]
+    covers: ["PM:M.2", "PM:M.2.*", "DS:PP.7.5.2"]
 
   - type: manage
     part: incident
@@ -326,7 +325,8 @@ slides:
 
   - type: manage
     part: documents
-    title: "文書管理: フォルダ構成・版数の付け方・ファイル名・保管と廃棄・アクセス権"
+    title: "文書管理: 版数の付け方・ファイル名・アクセス権・フォルダ構成・保管と廃棄"
+    lead_once: true   # 表が 6 つあるので、読み方の文は最初の枚だけに置く（毎枚に置くと表が 1 枚に 1 つしか入らない）
     source: docs/01-requirements/04-plan/plan.yaml
     figure: doc_versions
     detail: DOC-P01 第 4 部（PJ の運営）
@@ -370,7 +370,7 @@ slides:
     source: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 5 部（開発計画）
     source_label: plan.yaml の development
-    covers: ["DEV:D.1", "DEV:D.1.*"]
+    covers: ["DS:PP.7.4", "DS:PP.7.4.1", "DEV:D.1", "DEV:D.1.*"]
 
   - type: manage
     part: dev_stages
@@ -379,7 +379,7 @@ slides:
     figure: dev_stages
     detail: DOC-P01 第 5 部（開発計画）
     source_label: plan.yaml の development
-    covers: ["DEV:D.2", "DEV:D.2.*"]
+    covers: ["DS:PP.7.4.2", "DEV:D.2", "DEV:D.2.*"]
 
   - type: manage
     part: dev_team
@@ -395,7 +395,7 @@ slides:
     source: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 5 部（開発計画）
     source_label: plan.yaml の development
-    covers: ["DEV:D.4", "DEV:D.4.*"]
+    covers: ["DS:PP.7.4.3", "DEV:D.4", "DEV:D.4.*"]
 
   - type: manage
     part: dev_environments
@@ -408,7 +408,7 @@ slides:
 
   - type: manage
     part: dev_source
-    title: "構成管理と変更の流れ: {n} 段と、main に反映する条件"
+    title: "構成管理と変更の流れ: {n} 段と、基準の版に反映する条件"
     source: docs/01-requirements/04-plan/plan.yaml
     figure: dev_change_flow
     detail: DOC-P01 第 5 部（開発計画）

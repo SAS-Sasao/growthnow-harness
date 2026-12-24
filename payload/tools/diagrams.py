@@ -3517,7 +3517,7 @@ def fig_phases(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -
             dmax = max(dmax, dy - y)
         y += dmax + 20
     H = y
-    H += f.legend(0, H, [("diamond", "フェーズゲート（承認のタグ）"), ("box", "成果物（plan の deliverables）")])
+    H += f.legend(0, H, [("diamond", "フェーズゲート"), ("box", "成果物（plan の deliverables）")])
     return f.wrap(W, H, "工程の流れ。" + "、".join(f"{p['wbs']} {label_of(p, 'task')}" for p in phases)
                   + " の順に進み、フェーズゲートと成果物を工程の下に示す。", purpose=purpose, detail=detail, fig_id="fig-phases")
 
@@ -4455,33 +4455,38 @@ def _fig_dev(kind: str, data: dict, *, doc_id: str, purpose=None, detail=None) -
     f = Fig(short.replace("-", ""), doc_id)
     W = 980
     n = len(boxes)
-    GAP = 30 if n <= 5 else 22
-    BW = (W - GAP * (n - 1)) / n
+    cols = n if n <= PM.DEV_ROW_MAX else (n + 1) // 2   # 箱が多いときは 2 段に分ける（番号が順を示す。段をまたぐ線は引かない）
+    GAP = 30 if cols <= 5 else 22
+    BW = (W - GAP * (cols - 1)) / cols
     f.text(0, 4, d["title"], size=14, weight=700)
     skip = any(b["dashed"] for b in boxes)
-    top = 58 if skip else 38
     h = max(box_need(b["head"], BW - 8, size=12.5, sub=b["sub"] or None) for b in boxes) + 8
-    xs = [i * (BW + GAP) for i in range(n)]
-    main = [i for i, b in enumerate(boxes) if not b["dashed"]]
-    for i, b in enumerate(boxes):
-        f.box(xs[i], top, BW, h, b["head"], sub=b["sub"] or None, size=12.5, fill=BG if b["dashed"] else BG2,
-              stroke=M if b["dashed"] else AC, sw=1.6, dash=b["dashed"], shadow=False)
-    mid = top + h / 2
-    for a, b in zip(main, main[1:]):
-        if b == a + 1:
-            f.arrow([(xs[a] + BW, mid), (xs[b] - 2, mid)], color=AC, marker="aA", sw=1.8)
-        else:   # 間の破線の箱の上を通す
-            f.arrow([(xs[a] + BW / 2, top), (xs[a] + BW / 2, top - 16), (xs[b] + BW / 2, top - 16), (xs[b] + BW / 2, top - 2)],
-                    color=AC, marker="aA", sw=1.8)
-    for i, b in enumerate(boxes):   # 破線の箱へは手前の箱から破線
-        if b["dashed"] and i:
-            f.arrow([(xs[i - 1] + BW, mid), (xs[i] - 2, mid)], color=M, marker="aA", dash=True, sw=1.4)
-    bottom = top + h
-    for i, b in enumerate(boxes):
-        yy = top + h + 10
-        for t in b["under"]:
-            yy += f.text(xs[i] + 2, yy, t, size=10.5, width=BW - 4) + 4
-        bottom = max(bottom, yy)
+    xs = [(i % cols) * (BW + GAP) for i in range(n)]
+    bottom = 0
+    for start in range(0, n, cols):
+        row = list(range(start, min(n, start + cols)))
+        top = (58 if skip else 38) if not start else bottom + (36 if skip else 18)
+        for i in row:
+            b = boxes[i]
+            f.box(xs[i], top, BW, h, b["head"], sub=b["sub"] or None, size=12.5, fill=BG if b["dashed"] else BG2,
+                  stroke=M if b["dashed"] else AC, sw=1.6, dash=b["dashed"], shadow=False)
+        mid = top + h / 2
+        main = [i for i in row if not boxes[i]["dashed"]]
+        for a, b in zip(main, main[1:]):
+            if b == a + 1:
+                f.arrow([(xs[a] + BW, mid), (xs[b] - 2, mid)], color=AC, marker="aA", sw=1.8)
+            else:   # 間の破線の箱の上を通す
+                f.arrow([(xs[a] + BW / 2, top), (xs[a] + BW / 2, top - 16), (xs[b] + BW / 2, top - 16), (xs[b] + BW / 2, top - 2)],
+                        color=AC, marker="aA", sw=1.8)
+        for i in row[1:]:   # 破線の箱へは手前の箱から破線
+            if boxes[i]["dashed"]:
+                f.arrow([(xs[i - 1] + BW, mid), (xs[i] - 2, mid)], color=M, marker="aA", dash=True, sw=1.4)
+        bottom = top + h
+        for i in row:
+            yy = top + h + 10
+            for t in boxes[i]["under"]:
+                yy += f.text(xs[i] + 2, yy, t, size=10.5, width=BW - 4) + 4
+            bottom = max(bottom, yy)
     H = bottom + 12
     H += f.legend(0, H, d["legend"], width=W)
     return f.wrap(W, H + 6, d["desc"], purpose=purpose, detail=detail, fig_id=f"fig-{short}")

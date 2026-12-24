@@ -25,12 +25,14 @@ from __future__ import annotations
 
 import argparse
 import pathlib
+import re
 import sys
 
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
+import revisions as REV  # noqa: E402
 import tailor  # noqa: E402
 
 DP_ROOT = pathlib.Path(__file__).resolve().parent.parent   # このハーネス（案件）の根
@@ -96,12 +98,12 @@ SECTIONS: list[dict] = [
     {"key": "documents", "title": "文書管理",
      "read": "成果物の文書を、どのフォルダに置き、版数と名前をどう付け、いつまで残し、誰が見られるかを決める。図は版数の上げ方",
      "texts": [("structure_policy", None), ("history", "改版履歴")],
-     "tables": [("layout", "フォルダ構成と配置", [("folder", "フォルダ"), ("docs", "置く文書")]),
-                ("numbering", "版数の付け方", [("version", "版"), ("when", "上げる時"), ("approve", "発注元の承認"), ("reason", "分ける理由")]),
+     "tables": [("numbering", "版数の付け方", [("version", "版"), ("when", "上げる時"), ("approve", "発注元の承認"), ("reason", "分ける理由")]),
+                ("boundary", "版を管理する対象の分担", [("target", "対象"), ("section", "決める所"), ("version", "版の付け方")]),
                 ("naming", "ファイル名の付け方", [("part", "部分"), ("rule", "決まり"), ("example", "例")]),
-                ("retention", "保管と廃棄", [("target", "対象"), ("where", "保管の場所"), ("period", "保管する期間"), ("dispose", "廃棄の仕方")]),
                 ("access", "アクセス権", [("who", "誰が"), ("range", "見られる範囲"), ("can", "できること")]),
-                ("boundary", "版を管理する対象の分担", [("target", "対象"), ("section", "決める所"), ("version", "版の付け方")])],
+                ("layout", "フォルダ構成と配置", [("folder", "フォルダ"), ("docs", "置く文書")]),
+                ("retention", "保管と廃棄", [("target", "対象"), ("where", "保管の場所"), ("period", "保管する期間"), ("dispose", "廃棄の仕方")])],
      "figure": "doc_versions"},
     {"key": "review", "data": "documents", "title": "レビュー管理",
      "read": "成果物のレビューを、どこで依頼し、どのフォルダを通して完了とするかを決める。図は共有の場の中でフォルダを移る順で、番号は下の流れの表の順",
@@ -174,12 +176,12 @@ SECTIONS += [
      "tables": [("items", "環境の分け方", [("env", "環境"), ("use", "用途"), ("tools", "使うもの"), ("data", "データ"), ("deploy", "反映の仕方")]),
                 ("tools", "使うツール", [("use", "用途"), ("tool", "ツール"), ("version", "版")])],
      "figure": "dev_environments",
-     "note": "検証の環境を分けるときは、インフラ方針書（DOC-I01）で決める"},
+     "note": "環境ごとの詳しい定義はインフラ方針書（DOC-I01）"},
     {"key": "dev_source", "conf": "source", "title": "ソースの構成管理と変更の流れ", "group": "development",
-     "read": "コードと仕様を、どのブランチで直し、何を満たせば main に反映するかを決める。図は変更の流れで、番号は下の表の順",
-     "texts": [("policy", None), ("branch", "ブランチの決まり")],
+     "read": "コードと仕様を、どの作業用の分岐で直し、何を満たせば基準の版に反映するかを決める。図は変更の流れで、番号は下の表の順",
+     "texts": [("policy", None), ("branch", "作業用の分岐の決まり")],
      "tables": [("flow", "変更の流れ", [("_no", "順"), ("step", "段"), ("who", "誰が"), ("what", "すること"), ("condition", "次へ進む条件")]),
-                ("merge", "main に反映する条件", [("condition", "条件"), ("how", "確認の仕方")])],
+                ("merge", "基準の版に反映する条件", [("condition", "条件"), ("how", "確認の仕方")])],
      "figure": "dev_change_flow",
      "note": "版の付け方と置き場所は「PJ の運営」の章の構成管理。範囲・日程・費用に影響する変更は、変更管理で判断する"},
     {"key": "dev_progress", "conf": "progress", "title": "進捗管理", "group": "development",
@@ -244,7 +246,7 @@ def mgmt_default(skey: str, plan: dict) -> dict:
             "ledger": {**ledger, "where": "成果物ごとに 1 ファイル。共有の場（"
                                           + ("。".join(x for x in (_s(place.get("name")), _s(place.get("where"))) if x) or "SharePoint 等")
                                           + "）で発注元と回す",
-                       "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、ハーネスが"
+                       "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、取り込みの道具が"
                                  "台帳の確認（記入の欠け・回答の遅れ・雛形との列のずれなど）と、レビュー指摘の集計をする",
                        "customer": "指摘の受け付け・回答・直しの確認は、この台帳で発注元とやり取りする",
                        "states": "・".join(FINDING_STATES), "header": FINDING_HEADER, "columns": FINDING_COLUMNS,
@@ -320,27 +322,112 @@ def mgmt_default(skey: str, plan: dict) -> dict:
     }
 
 
+# 大日程のフェーズの名前に含む言葉 → その工程の (すること, 入口, 出口, 成果物, 承認)。上から順に当てる（「実装（単体のテスト）」は実装）
+STAGE_KINDS = [
+    (("移行のリハーサル", "リハーサル"), ("本番の前に移行の手順を試し、時間と照合の結果を確かめる", "移行ツールと移行の手順がそろう",
+                                  "移行データの照合が合格の基準を満たす", "移行リハーサルの結果", "発注元の確認")),
+    (("切り替え", "切替", "リリース", "移行"), ("本番への反映、データの移行、業務の切り替え", "受入と移行のリハーサルが完了",
+                                    "本番の疎通と移行データの照合を確認", "移行の結果・反映の記録", "環境ごとの反映の承認")),
+    (("運用", "保守"), ("稼働後の問合せと障害への対応、小さな改修", "本番の切り替えが完了", "引き継ぎと保守の契約の条件を満たす",
+                    "運用の手順・障害の記録", "発注元の確認")),
+    (("受入",), ("発注元が業務の流れを通して確認する", "総合テストに合格", "受入の基準を満たし、残る欠陥の扱いを合意",
+                "受入の結果・E2E のエビデンス", "発注元の受入")),
+    (("総合",), ("業務の流れと非機能（性能・セキュリティ・復旧）を通して確認する", "結合テストに合格し、検証の環境がそろう",
+                "全体テスト計画の合格の基準を満たす", "総合テストの結果", "発注元の確認")),
+    (("結合",), ("機能どうし、外部のシステムとのつながりを確認する", "対象の機能が単体テストに合格し、確認して反映済",
+                "全体テスト計画の合格の基準を満たす", "結合テストの結果", "開発側の PM の確認")),
+    (("提案", "契約", "企画"), ("見積と提案をまとめ、範囲・費用・進め方を合意する", "発注元の要望（RFP・議事録など）がそろう",
+                        "契約の締結", "提案書・見積書・契約書", "発注元の決裁")),
+    (("要件",), ("業務要件・機能要件・非機能要件・PJ の計画を決める", "発注元の要望（RFP・議事録など）がそろう",
+                "原本がそろい、自動の確認で誤りが 0 件", "要件定義書・PJ 計画書", "発注元の確認")),
+    (("基本設計",), ("業務ごとの機能・画面・帳票・外部 IF・データを決める", "要件定義の入口の確認を通る",
+                  "レビューの指摘が完了し、要件との対応に抜けが無い", "基本設計書・結合テスト仕様書", "発注元の確認")),
+    (("詳細設計",), ("実装できる粒度まで決め、仕様にする", "対象の業務の基本設計が確認済", "設計のレビューを通り、仕様を確定できる",
+                  "詳細設計書・単体テスト仕様書・仕様", "仕様の確定の承認")),
+    (("設計",), ("業務ごとの機能・画面・帳票・外部 IF・データを決め、実装できる粒度の仕様にする", "要件定義の入口の確認を通る",
+               "設計のレビューを通り、仕様を確定できる", "基本設計書・詳細設計書・テスト仕様書・仕様", "仕様の確定の承認")),
+    (("実装", "開発", "製造"), ("テストを先に作り、実装してレビューする", "対象の機能の仕様が確定済で、開発の環境がある",
+                        "テストが全て成功し、レビューが基準以上", "ソースコード・テスト・エビデンス", "担当者の承認")),
+    (("テスト",), ("全体テスト計画の観点で確認する", "前の工程の出口を満たす", "全体テスト計画の合格の基準を満たす", "テストの結果", "発注元の確認")),
+]
+GENERIC_STAGES = ["要件定義", "基本設計", "詳細設計", "実装と単体テスト", "結合テストと総合テストと受入テスト", "移行とリリース"]
+
+
+def _stage_row(name: str) -> dict:
+    hit = next((v for words, v in STAGE_KINDS if any(w in name for w in words)), ("", "", "", "", ""))
+    return dict(zip(("stage", "work", "entry", "exit", "outputs", "approve"), (name, *hit)))
+
+
+def phase_names(plan: dict) -> list[str]:
+    """大日程（master_schedule）のフェーズの名前の並び。"""
+    ms = plan.get("master_schedule") if isinstance(plan, dict) else None
+    return [_s(p.get("name")) for p in _rows(ms.get("phases") if isinstance(ms, dict) else None) if _s(p.get("name"))]
+
+
+ENVIRONMENTS: list | None = None   # 案件のインフラ方針の環境（render.py・render_slides.py が use_origins で入れる。None・空なら汎用の 4 環境）
+
+
+def infra_environments(root: pathlib.Path) -> list[dict]:
+    """インフラ方針（infra-policy.yaml）の environments。無ければ空。"""
+    import infra_docs
+    p = pathlib.Path(root) / infra_docs.POLICY_PATH
+    if not p.exists():
+        return []
+    try:
+        d = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return []
+    return _rows(d.get("environments") if isinstance(d, dict) else None)
+
+
+def use_origins(root: pathlib.Path, documents: list | None = None) -> None:
+    """節の既定が引く案件の原本（目録の文書の並びと、インフラ方針の環境）を入れる。"""
+    global CATALOG, ENVIRONMENTS
+    CATALOG = documents or catalog_docs(root)
+    ENVIRONMENTS = infra_environments(root)
+
+
+def _env_rows(envs: list[dict]) -> list[dict]:
+    """インフラ方針の環境の行 → 開発計画の環境の行。反映の順に入らない環境（反映元が無く、どの環境の反映元でもない）は破線にする。"""
+    used = {_s(e.get("promote_from")) for e in envs} - {""}
+    return [{"env": _s(e.get("name")), "use": _s(e.get("role")), "tools": _s(e.get("place")), "data": _s(e.get("data")),
+             "deploy": _s(e.get("approval")),
+             "optional": bool(used) and not _s(e.get("promote_from")) and _s(e.get("id")) not in used} for e in envs]
+
+
+def _norm_name(v) -> str:
+    import re
+    return re.sub(r"（[^）]*）|\([^)]*\)|\s", "", _s(v))
+
+
+def origin_gaps(plan: dict, environments: list | None = None) -> list[str]:
+    """開発計画に書いた工程・環境が、大日程のフェーズ・インフラ方針の環境と食い違う所。手元と CI は開発の道具なので比べない。"""
+    d = plan.get(DEV_ROOT) if isinstance(plan, dict) else None
+    out = []
+    for conf, key, label, origin, source in (
+            ("stages", "stage", "工程", phase_names(plan), "大日程のフェーズ"),
+            ("environments", "env", "環境", [_s(e.get("name")) for e in environments or []], "インフラ方針の環境")):
+        items = _rows(((d or {}).get(conf) or {}).get("items") if isinstance((d or {}).get(conf), dict) else None)
+        if not items or not origin:
+            continue
+        mine = [_s(r.get(key)) for r in items if not (conf == "environments" and _norm_name(r.get(key)).startswith(("手元", "CI")))]
+        a, b = {_norm_name(x) for x in mine}, {_norm_name(x) for x in origin}
+        missing, extra = [x for x in origin if _norm_name(x) not in a], [x for x in mine if _norm_name(x) not in b]
+        if missing or extra:
+            parts = ([f"開発計画に無い{source}: {'・'.join(missing)}"] if missing else []) + \
+                    ([f"{source}に無い{label}: {'・'.join(extra)}"] if extra else [])
+            out.append(f"開発計画の{label}が{source}と食い違う（{'。'.join(parts)}）。書いた行を消せば原本から引く")
+    return out
+
+
 def dev_default(conf: str, plan: dict) -> dict:
     """開発計画の節の既定（このハーネスが実際に行う進め方）。開発の方針（approach）は案件が決めるので既定を持たない。"""
     reg = _meeting(plan, "定例", "定例の会議")
     freq = next((_s(m.get("frequency") or m.get("cadence")) for m in _rows(plan.get("meetings") if isinstance(plan, dict) else None)
                  if _s(m.get("name")) == reg), "")
     if conf == "stages":
-        rows = [("要件定義", "業務要件・機能要件・非機能要件・PJ の計画を決める", "発注元の要望（RFP・議事録など）がそろう",
-                 "原本がそろい、検査のエラーが 0 件", "要件定義書・PJ 計画書", "発注元の確認"),
-                ("基本設計", "業務ごとの機能・画面・帳票・外部 IF・データを決める", "要件定義の入口の確認を通る",
-                 "レビューの指摘が完了し、要件との対応に抜けが無い", "基本設計書・結合テスト仕様書", "発注元の確認"),
-                ("詳細設計", "実装できる粒度まで決め、仕様にする", "対象の業務の基本設計が確認済",
-                 "設計のレビューを通り、仕様を凍結できる", "詳細設計書・単体テスト仕様書・仕様", "仕様の凍結（spec/vN）"),
-                ("実装・単体テスト", "テストを先に作り、実装してレビューする", "対象の機能の仕様が凍結済で、開発の環境がある",
-                 "テストが全て成功し、レビューが基準以上", "ソースコード・テスト・エビデンス", "PR の承認"),
-                ("結合・総合テストと受入", "機能どうしのつながりと業務の流れを通して確認する", "対象の機能が main に反映済",
-                 "全体テスト計画の合格の基準を満たす", "テストの結果・E2E のエビデンス", "発注元の受入"),
-                ("移行・リリース", "移行リハーサル・本番への反映・切り替え", "受入と移行リハーサルが完了",
-                 "本番の疎通と移行データの照合を確認", "移行の結果・反映の記録", "環境ごとの反映の承認")]
-        keys = ("stage", "work", "entry", "exit", "outputs", "approve")
-        return {"policy": "前の工程の出口を満たしてから次の工程に進む。仕様の凍結の後に変えるときは、版を上げて影響する範囲を直す",
-                "items": [dict(zip(keys, r)) for r in rows]}
+        return {"policy": "前の工程の出口を満たしてから次の工程に進む。仕様の確定の後に変えるときは、版を上げて影響する範囲を直す",
+                "items": [_stage_row(n) for n in phase_names(plan) or GENERIC_STAGES]}
     if conf == "team":
         return {
             "policy": "作る担当と確認する担当を分ける。承認・受入・期待値の変更は責任者が判断する",
@@ -356,7 +443,7 @@ def dev_default(conf: str, plan: dict) -> dict:
                 {"work": "テストとコードを書く", "maker": "テストを先に作り、実装して検査を行う", "checker": "差分とエビデンスを確認する", "decide": "開発側の担当"},
                 {"work": "レビュー", "maker": "指摘を直し、直した内容を返す", "checker": "観点ごとに採点して指摘を書く", "decide": "開発側の担当"},
                 {"work": "検査・テストの期待値の変更", "maker": "理由と変更の案を出す", "checker": "要件と仕様に照らして確認する", "decide": "開発側の PM"},
-                {"work": "承認・main への反映・本番への反映", "maker": "確認の材料をそろえる", "checker": "内容を確認する", "decide": "開発側の担当・発注元"},
+                {"work": "承認・基準の版への反映・本番への反映", "maker": "確認の材料をそろえる", "checker": "内容を確認する", "decide": "開発側の担当・発注元"},
             ],
         }
     if conf == "standards":
@@ -374,37 +461,39 @@ def dev_default(conf: str, plan: dict) -> dict:
         return {"policy": "決まりはリポジトリで版を管理し、自動で判定できるものは検査で守らせる",
                 "items": [dict(zip(("target", "standard", "where", "check"), r)) for r in rows]}
     if conf == "environments":
+        items = _env_rows(ENVIRONMENTS or []) or [
+            {"env": "手元（開発）", "use": "実装と単体テスト", "tools": "Ubuntu・Docker（compose・devcontainer）", "data": "架空のテストデータ",
+             "deploy": "作業用の分岐で作業し、確認を受けて反映する"},
+            {"env": "自動テスト", "use": "変更のたびの自動テストと検査", "tools": "GitHub Actions", "data": "架空のテストデータ",
+             "deploy": "変更を出すたびと、基準の版への反映のたびに自動で実行"},
+            {"env": "PoC（簡易の公開）", "use": "発注元との早い確認", "tools": "Vercel（アプリ）・Neon（PostgreSQL）", "data": "架空のデータ",
+             "deploy": "環境の準備を確認してから、担当が反映を起動する", "optional": True},
+            {"env": "本番", "use": "稼働", "tools": "AWS（構成の定義は版を管理する）", "data": "本番のデータ（移行したデータ）",
+             "deploy": "担当が起動し、環境の承認の後に自動で反映する"}]
         return {
-            "policy": "開発はローカル（手元の環境）で完結させ、外の環境への反映は担当が起動して承認を得たときだけにする。本番のデータは開発と検査に使わない",
-            "items": [{"env": "手元（開発）", "use": "実装と単体テスト", "tools": "Ubuntu・Docker（compose・devcontainer）", "data": "架空のテストデータ",
-                       "deploy": "ブランチで作業し、PR で反映する"},
-                      {"env": "CI", "use": "PR と main の自動テストと検査", "tools": "GitHub Actions", "data": "架空のテストデータ",
-                       "deploy": "PR と main への反映のたびに自動で実行"},
-                      {"env": "PoC（簡易の公開）", "use": "発注元との早い確認", "tools": "Vercel（アプリ）・Neon（PostgreSQL）", "data": "架空のデータ",
-                       "deploy": "環境の準備を確認してから、担当が反映を起動する", "optional": True},
-                      {"env": "本番", "use": "稼働", "tools": "AWS（構成の定義はインフラのリポジトリ）", "data": "本番のデータ（移行したデータ）",
-                       "deploy": "担当が起動し、環境の承認の後に自動で反映する"}],
-            "tools": [{"use": "ソースと PR の管理", "tool": "GitHub", "version": "—"},
+            "policy": "実装と単体テストは手元の環境で行い、外の環境への反映は担当が起動して承認を得たときだけにする。本番のデータは開発と自動テストに使わない",
+            "items": items,
+            "tools": [{"use": "ソースと変更の管理", "tool": "GitHub", "version": "—"},
                       {"use": "自動テストと検査", "tool": "GitHub Actions・pytest・pytest-bdd・Playwright（画面の通し）", "version": "設計の技術スタックで固定する"}],
         }
     if conf == "source":
-        rows = [("ブランチ作成", "開発側の担当", "最新の main から作業のブランチを分ける", "—"),
+        rows = [("作業用の分岐を作る", "開発側の担当", "最新の基準の版から作業用の分岐を作る", "—"),
                 ("テストと実装", "実装の担当", "テストを先に作り、実装する", "新しいテストの失敗を確認してから実装する"),
-                ("自動検査", "手元と CI", "テストと、仕様との対応を検査する", "全て成功"),
-                ("レビュー", "書いた担当と別の担当", "仕様・セキュリティ・品質の 3 観点で採点する", "各観点 0.85 以上"),
-                ("PR の確認と承認", "開発側の担当", "差分とエビデンスを確認する", "承認 1 件以上"),
-                ("main への反映", "開発側の担当", "マージする", "下の表の条件を満たす")]
-        return {"policy": "原本・コード・仕様は版を管理するリポジトリに置き、変更は全てブランチと PR を通す。main へ直接反映しない",
-                "branch": "作業は最新の main から分けたブランチで行う。ブランチの名前は作業の種類・日付・内容（例 build/2027-06-01-order）",
+                ("自動の検査", "手元と自動テストの環境", "テストと、仕様との対応を検査する", "全て成功"),
+                ("レビュー", "書いた担当と別の担当", "仕様・セキュリティ・品質の 3 観点で採点する", "各観点 0.85 以上（1.00 満点）"),
+                ("差分の確認と承認", "開発側の担当", "変更の差分とエビデンスを確認する", "承認 1 件以上"),
+                ("基準の版への反映", "開発側の担当", "作業用の分岐を基準の版に反映する", "下の表の条件を満たす")]
+        return {"policy": "原本・コード・仕様は版を管理するリポジトリに置き、変更は全て作業用の分岐と承認を通す。基準の版を直接は直さない",
+                "branch": "作業は最新の基準の版から作った作業用の分岐で行う。分岐の名前は作業の種類・日付・内容（例 build/2027-06-01-order）",
                 "flow": [dict(zip(("step", "who", "what", "condition"), r)) for r in rows],
-                "merge": [{"condition": "CI のテストと検査が全て成功している", "how": "CI の結果"},
-                          {"condition": "3 観点のレビューが各 0.85 以上である", "how": "PR の本文の点数"},
+                "merge": [{"condition": "自動のテストと検査が全て成功している", "how": "自動テストの結果"},
+                          {"condition": "3 観点のレビューが各 0.85 以上（1.00 満点）である", "how": "変更の記録に残した点数"},
                           {"condition": "担当者の承認が 1 件以上ある", "how": "リポジトリの保護の設定"},
                           {"condition": "仕様とテストの期待値を実装に合わせて変えていない", "how": "差分の確認（確定した期待値は仕組みで止める）"},
                           {"condition": "秘密情報と個人情報を含まない", "how": "操作を止める仕組みとレビュー"}]}
     if conf == "progress":
         rows = [("予定と実績", "作業ごとの予定・実績・遅れ", "WBS（DOC-P02）", "担当が記入し、開発側の PM が確認する", "毎週"),
-                ("機能ごとの開発の状況", "やり直しの回数・残る項目・失敗の内容", "PR と作業の票", "実装の担当", "作業の区切りごと"),
+                ("機能ごとの開発の状況", "やり直しの回数・残る項目・失敗の内容", "変更の記録と作業の票", "実装の担当", "作業の区切りごと"),
                 ("問合せと課題", "回答待ちと対応の状況", "問合せ一覧・課題管理簿", "開発側の PM", reg),
                 ("進み具合の報告", "予定との差、遅れの理由と対策", reg, "開発側の PM から発注元の PM へ", freq or reg)]
         return {"policy": "進み具合は WBS の予定と実績で管理し、定例の会議で報告する",
@@ -412,9 +501,9 @@ def dev_default(conf: str, plan: dict) -> dict:
                          "それでも通らないときは作業を止めて開発側の PM が判断する",
                 "items": [dict(zip(("what", "content", "tool", "who", "when"), r)) for r in rows]}
     if conf == "quality":
-        rows = [("単体テスト", "テストの成功率", "100%", "CI の自動テスト", "失敗が 0 件"),
+        rows = [("単体テスト", "テストの成功率", "100%", "自動テスト", "失敗が 0 件"),
                 ("単体テスト", "単体テスト仕様との対応", "全てのパターンにテスト", "自動の対応の検査", "対応の無いパターンが 0 件"),
-                ("レビュー", "仕様・セキュリティ・品質の点", "各 0.85 以上", "書いた担当と別の担当が採点", "基準に満たないものは直して採点し直す"),
+                ("レビュー", "仕様・セキュリティ・品質の点", "各 0.85 以上（1.00 満点）", "書いた担当と別の担当が採点", "基準に満たないものは直して採点し直す"),
                 ("受入", "要件とテストの対応", "全ての要件にテスト", "エビデンスの対応表", "対応の無い要件が 0 件")]
         return {"policy": "作る手段と確認する手段を分ける。テストの期待値は要件と仕様から決め、実装の担当は変えない。受入は発注元が判断する",
                 "goals": [dict(zip(("stage", "metric", "target", "measure", "judge"), r)) for r in rows]}
@@ -448,12 +537,20 @@ def layout_rows(docs: list[dict]) -> list[dict]:
         if d.get("builtin") == "review":
             review = d
             continue
-        groups.setdefault(DP.stage_dir(d), []).append(_s(d.get("name")))
-    rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": "・".join(groups[k])} for k in sorted(groups)]
+        if not DP.stage_dir(d):   # 直下の成果物一覧は、下の方針の文に書く
+            continue
+        name = _s(d.get("name"))
+        if d.get("supplement"):   # 公的な様式の写しは、様式の名前を省いて 1 行に収める
+            name = re.sub(r"（[^）]*）", "", name) + "（公的な様式）"
+        groups.setdefault(DP.stage_dir(d), []).append((_s(d.get("id")), name))
+
+    def some(docs_):   # 全部を並べると行が長くなり、表が何枚にも割れる。先の 3 つと件数だけを出し、全部は成果物一覧で見る
+        names = [n for _, n in sorted(docs_)]
+        return "・".join(names) if len(names) <= 4 else f"{'・'.join(names[:3])} ほか {len(names) - 3} 件"
+    rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": some(groups[k])} for k in sorted(groups)]
     if review is not None:
         place = DP.join(DP.OUT, "{工程}", "{文書のフォルダ}", DP.REVIEW) if hasattr(DP, "REVIEW") else DP.join(DP.OUT, DP.REVIEW_DIR)
-        rows.append({"folder": f"{place}/", "docs": f"{_s(review.get('name'))}（客先レビューの指摘の台帳。成果物ごとに 1 ファイル）"})
-    rows.append({"folder": "docs/", "docs": "成果物の元になる原本（要件・設計・計画のデータ）と、案件の記録"})
+        rows.append({"folder": f"{place}/", "docs": f"{_s(review.get('name'))}（成果物ごとに 1 ファイル）"})
     return rows
 
 
@@ -464,20 +561,14 @@ def doc_control_default(plan: dict) -> dict:
     path = DP.join(DP.OUT, DP.doc_file(sample, "html"))
     unit = "工程のフォルダの下の、文書ごとのフォルダ" if hasattr(DP, "REVIEW") else "工程ごとのフォルダ"   # 1 文書 1 フォルダの組み替えの後
     return {
-        "structure_policy": f"成果物は{unit}に置き、最新の版は 1 か所だけに置く。内容を直すときは原本（成果物の元のデータ）を直して"
-                            f"成果物を作り直す。置き方の例: {path}",
-        "history": "版・日付・変更の概要・承認者を、各文書の末尾と Excel の「改版履歴」のシートに載せる。マイナーの直しは、その版の変更の概要に書く。"
-                   "承認の版から原本が変わった文書は、次の承認まで「v2案」のように案を付けて示す",
+        "structure_policy": f"成果物は{unit}に置き、最新の版は 1 か所だけに置く。直すときは docs/ の原本を直して作り直す。"
+                            f"置き方の例: {path}。全部の置き場所は成果物一覧にある",
+        "history": "版・日付・変更の概要・承認者を、各文書の末尾と Excel の「改版履歴」のシートに載せる。"
+                   "変更の概要には、変えた箇所と理由（決定・問合せ・指摘の ID）を書く。改訂では、関連する文書も合わせて直す。"
+                   f"承認の版から内容を変えた文書は、次の承認まで「{REV.label(2, draft=True)}」のように案を付けて示す。"
+                   f"誤字・体裁だけの直しは、改版の記録に版（{REV.label(1, 1)}）と理由を書くと、承認なしでその版になる",
         "layout": layout_rows(docs),
-        "numbering": [
-            {"version": "案（v1案）", "when": "承認の前。作成と、内部レビュー・客先レビューの指摘の反映の間", "approve": "要らない",
-             "reason": "まだ合意していない内容だと分かるようにする"},
-            {"version": "1.0（v1）", "when": "発注元が承認した", "approve": "承認した版", "reason": "以後の変更の基準にする"},
-            {"version": "1.1（マイナー）", "when": "承認の後の直しで、意味が変わらないもの（誤字・体裁・参照先の直し）",
-             "approve": "要らない（改版履歴に書いて知らせる）", "reason": "範囲・費用・日程が動かないので、承認の手間をかけない", "optional": True},
-            {"version": "2.0（メジャー）", "when": "承認の後の直しで、要件・設計・範囲・費用・日程の内容が変わるもの", "approve": "再び承認する",
-             "reason": "合意した内容が変わるので、あらためて合意する"},
-        ],
+        "numbering": REV.version_rules(),
         "naming": [
             {"part": "全体の形", "rule": "{成果物 ID}_{名前}.{拡張子}", "example": f"{DP.file_stem(sample)}.pptx"},
             {"part": "成果物 ID", "rule": "DOC- の後の 1 文字が工程、続く番号が文書の番号", "example": f"{_s(sample.get('id'))[4:]}（P は PJ 管理の工程）"},   # 成果物 ID の全体は描く側で文書名に置き換わる
@@ -493,15 +584,14 @@ def doc_control_default(plan: dict) -> dict:
         ],
         "access": [
             {"who": "発注元の決裁者・PM・担当", "range": "共有の場に置く客先向けの成果物", "can": "閲覧・指摘の記入・承認"},
-            {"who": "開発側の PM と担当", "range": "成果物と原本の全部", "can": "作成と変更（ブランチと PR を通す）"},
+            {"who": "開発側の PM と担当", "range": "成果物と原本の全部", "can": "作成と変更（作業用の分岐と承認を通す）"},
             {"who": "開発側の PM", "range": "アクセス権の一覧", "can": "権限の付与と削除（参画と離任のたびに見直す）"},
             {"who": "上記以外の人", "range": "なし", "can": "発注元の同意がある場合に限り、必要な文書だけを渡す"},
         ],
         "boundary": [
-            {"target": "成果物の文書", "section": "この節（文書管理）", "version": "メジャー.マイナー（上の表）"},
             {"target": "文書のレビューと完了", "section": "節「レビュー管理」", "version": "完了の後に内容を変えるときは版を上げる"},
             {"target": "原本・プログラム・環境の構成", "section": "節「構成管理」", "version": "構成管理の版の付け方"},
-            {"target": "ブランチと PR（変更の流れ）", "section": "章「開発計画」の節「ソースの構成管理と変更の流れ」", "version": "版は付けず、main に反映する条件で管理する"},
+            {"target": "作業用の分岐と承認（変更の流れ）", "section": "章「開発計画」の節「ソースの構成管理と変更の流れ」", "version": "版は付けず、基準の版に反映する条件で管理する"},
         ],
     }
 
@@ -871,6 +961,7 @@ HTML_KEYS = {"project_goals", "management", DEV_ROOT}
 # ---------------------------------------------------------------- 開発計画の図（工程・環境・変更の流れ。HTML と PowerPoint で同じ並び）
 DEV_FIGS = {"dev_stages": "dev_stages", "dev_environments": "dev_environments", "dev_change_flow": "dev_source",
             "doc_versions": "documents"}   # 箱を左から右へ並べる図（版数の上げ方も同じ描き方）
+DEV_ROW_MAX = 6   # 1 段に並べる箱の上限。多いとき（大日程のフェーズが多い案件の工程の図）は 2 段に分ける
 
 
 def dev_flow(kind: str, plan: dict, name=None) -> dict:
@@ -902,12 +993,13 @@ def dev_flow(kind: str, plan: dict, name=None) -> dict:
         legend = [("box", "工程（番号は下の表の順）"), ("line", "出口と承認を満たして次の工程へ")]
     elif kind == "dev_environments":
         title, desc = "環境の分け方と反映の順", f"開発の環境の分け方。{n} 環境。環境ごとの用途・データ・反映の仕方。"
-        legend = [("box", "環境"), ("line", "反映が進む順")] + ([("out", "必要なときだけ使う環境")] if any(b["dashed"] for b in boxes) else [])
+        legend = [("box", "環境"), ("line", "反映が進む順")] + \
+                 ([("out", "反映の順の外の環境（試し・待機・写し）")] if any(b["dashed"] for b in boxes) else [])
     elif kind == "doc_versions":
         title, desc = "版数の上げ方", f"文書の版数の上げ方。{n} つの版と、版を上げる時と発注元の承認。"
         legend = [("box", "版"), ("line", "承認を経て次の版へ")] + ([("out", "承認を要らないマイナーの版")] if any(b["dashed"] for b in boxes) else [])
     else:
-        title, desc = "変更の流れ（ブランチから main への反映まで）", f"変更の流れ。{n} 段。段ごとの担当と、次へ進む条件。"
+        title, desc = "変更の流れ（作業用の分岐から基準の版への反映まで）", f"変更の流れ。{n} 段。段ごとの担当と、次へ進む条件。"
         legend = [("box", "段（番号は下の表の順）"), ("line", "条件を満たして次の段へ")]
     return {"title": title, "desc": desc, "boxes": boxes, "legend": legend}
 
@@ -916,7 +1008,8 @@ def has_development(plan: dict) -> bool:
     return isinstance(plan, dict) and isinstance(plan.get(DEV_ROOT), dict) and any(not empty(v) for v in plan[DEV_ROOT].values())
 
 
-def check_dev(plan: dict, release: str | None = None, checklist: dict | None = None) -> list[tuple[str, str, str]]:
+def check_dev(plan: dict, release: str | None = None, checklist: dict | None = None,
+              environments: list | None = None) -> list[tuple[str, str, str]]:
     """[(level, code, msg)]。O3 開発計画（plan.yaml の development）。無い・開発の方針の空き・理由の無い行は警告。知らない節の名前はエラー。"""
     out: list[tuple[str, str, str]] = []
     if not isinstance(plan, dict):
@@ -931,6 +1024,7 @@ def check_dev(plan: dict, release: str | None = None, checklist: dict | None = N
             out.append(("error", "O3", f"開発計画に知らない節「{k}」がある（使える節: {'・'.join(DEV_KEYS)}）"))
         elif not empty(v) and not isinstance(v, dict):
             out.append(("error", "O3", f"開発計画の節「{k}」の形が違う（項目の名前 → 中身 の辞書にする）"))
+    out += [("warn", "O3", m) for m in origin_gaps(plan, environments)]
     for it in (checklist or {}).get("items") or []:
         if int(it.get("level", 1)) < 2 or not (it.get("key") or it.get("keys")):
             continue
@@ -1141,12 +1235,13 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
     global CATALOG
-    CATALOG = catalog_docs(root)
+    use_origins(root)
     p = root / PLAN
     plan = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else {}
     if a.check:
         import check_levels
-        raw = check(plan or {}, a.release, load_checklist(root)) + check_dev(plan or {}, a.release, load_dev_checklist(root))
+        raw = check(plan or {}, a.release, load_checklist(root)) + \
+            check_dev(plan or {}, a.release, load_dev_checklist(root), infra_environments(root))
         res = check_levels.grade_results(raw, a.release, root)
         for lv, code, msg in res:
             print(f"{ {'error': 'エラー', 'warn': '警告', 'info': '情報'}[lv]} {code} {msg}")

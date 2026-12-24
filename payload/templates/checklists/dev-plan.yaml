@@ -26,7 +26,7 @@ items:
   - {id: D.5.2, number: "5.2", level: 2, chapter: 開発環境とツール, name: 使うツールと版, key: development.environments.tools, default: true}
   - {id: D.6, number: "6", level: 1, chapter: ソースの構成管理と変更の流れ, name: ソースの構成管理と変更の流れ}
   - {id: D.6.1, number: "6.1", level: 2, chapter: ソースの構成管理と変更の流れ, name: ブランチと変更の流れ, key: development.source.flow, default: true}
-  - {id: D.6.2, number: "6.2", level: 2, chapter: ソースの構成管理と変更の流れ, name: main に反映する条件, key: development.source.merge, default: true}
+  - {id: D.6.2, number: "6.2", level: 2, chapter: ソースの構成管理と変更の流れ, name: 基準の版に反映する条件, key: development.source.merge, default: true}
   - {id: D.7, number: "7", level: 1, chapter: 進捗管理, name: 進捗管理}
   - {id: D.7.1, number: "7.1", level: 2, chapter: 進捗管理, name: 進み具合の見方と遅れの扱い, key: development.progress.items, default: true}
   - {id: D.8, number: "8", level: 1, chapter: 開発の品質管理, name: 開発の品質管理}

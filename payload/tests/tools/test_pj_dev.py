@@ -19,6 +19,13 @@ APPROACH = {"policy": "仕様を固めてから作る",
                       {"item": "テストの作り方", "choice": "テストを先に作る", "reason": "期待値を先に決められる", "scope": "設計と実装"}]}
 
 
+@pytest.fixture(autouse=True)
+def _default_origins(monkeypatch):
+    """render・render_slides が pj_manage に残す案件の目録とインフラ方針の環境を、前のテストから引き継がない。"""
+    monkeypatch.setattr(pm, "CATALOG", None)
+    monkeypatch.setattr(pm, "ENVIRONMENTS", None)
+
+
 def _plan(**dev):
     return {"meta": {"title": "PJ 計画"}, "meetings": [{"name": "定例", "frequency": "週 1 回"}],
             "development": {"approach": copy.deepcopy(APPROACH), **dev}}
@@ -92,7 +99,7 @@ def test_HTML_は_9_節と_3_つの図を出し_図は文字を切らない():
 
 def test_環境の図は必要なときだけ使う環境を破線にして本線から外す():
     d = pm.dev_flow("dev_environments", {})
-    assert [b["head"] for b in d["boxes"]] == ["手元（開発）", "CI", "PoC（簡易の公開）", "本番"]
+    assert [b["head"] for b in d["boxes"]] == ["手元（開発）", "自動テスト", "PoC（簡易の公開）", "本番"]
     assert [b["dashed"] for b in d["boxes"]] == [False, False, True, False]
     assert any(k == "out" for k, _ in d["legend"])
 
@@ -129,5 +136,49 @@ def test_スライドに開発計画の章が出て_記載事項の残りが無�
     for head in ("開発の方針", "工程と入口・出口", "開発の体制と役割", "開発の標準", "開発環境とツール", "構成管理と変更の流れ",
                  "進捗管理", "開発の品質管理", "リリースと移行への引き渡し"):
         assert any(t.startswith(head) for t in titles), head
+    n = sum(t.startswith("文書管理") for t in titles)
+    assert n <= 5, f"文書管理が {n} 枚（表を 1 つずつ 1 枚にすると余白ばかりになる）"
     assert sum(1 for s in prs.slides for sh in s.shapes if sh.name.startswith("開発の箱:")) == 6 + 4 + 6
     assert rs.toc_mismatches(prs) == []
+
+
+def test_工程が多いときは図を_2_段に分けて箱を細くしない():
+    pytest.importorskip("pptx")
+    import render_slides as rs
+    names = ["提案と契約", "要件定義", "設計", "実装", "結合テスト", "総合テスト", "受入テスト", "移行のリハーサル", "切り替え", "運用保守"]
+    plan = {"master_schedule": {"phases": [{"name": n} for n in names]}}
+    m = rs.dflow_layout(plan, "dev_stages", rs.W - 2 * rs.MARGIN, 11)
+    assert m["cols"] == 5 and m["bw"] >= rs.Inches(2.0)
+    assert m["total"] < rs.Inches(5.0), m["total"] / 914400
+    svg = dg.render_figure("dev_stages", {"plan": plan}, doc_id="T")
+    boxes = [(float(x), float(y), float(w)) for x, y, w in re.findall(r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"', svg)]
+    big = [b for b in boxes if b[2] > 100]
+    assert len({y for _, y, _ in big}) == 2 and len(big) == 10, boxes
+    assert "…" not in svg
+
+
+def test_大日程のフェーズゲートの版は_承認の呼び名で出し_タグ名を出さない(tmp_path):
+    pytest.importorskip("pptx")
+    import render
+    import render_slides as rs
+    from pptx import Presentation
+    plan = _plan()
+    plan["master_schedule"] = {"from": "2027-01", "to": "2027-09", "phases": [
+        {"id": "PH-1", "name": "要件定義", "start": "2027-01", "end": "2027-04", "gate": "req/v1"},
+        {"id": "PH-2", "name": "設計", "start": "2027-05", "end": "2027-09", "gate": "spec/v1"}]}
+    plan["milestones"] = [{"name": "要件の承認", "date": "2027-04-28", "gate": "req/v1"}]
+    plan["deliverables"] = [{"what": "要件定義書", "gate": "req/v1"}]
+    root = _project(tmp_path, plan)
+    (root / "docs/documents.yaml").write_text((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    render.render(root, root / "deliverables", today="2026-12-24", slides="skip", office_fit="off")
+    html = next((root / "deliverables").rglob("DOC-P01_*.html")).read_text(encoding="utf-8")
+    text = re.sub(r"<[^>]+>", " ", re.sub(r"(?s)<(script|style)\b.*?</\1>", " ", html))
+    res = rs.build(root, tmp_path / "out" / "p01.pptx", rs.SLIDES_DIR / "p01.yaml", office_fit="off")
+    for s in Presentation(res["path"]).slides:
+        for sh in s.shapes:
+            if sh.has_text_frame:
+                text += " " + sh.text_frame.text
+            elif sh.has_table:
+                text += " " + " ".join(c.text for r in sh.table.rows for c in r.cells)
+    assert not re.findall(r".{0,20}(?:req|spec)/v\d.{0,10}", text)
+    assert "要件の承認" in text and "設計の承認" in text

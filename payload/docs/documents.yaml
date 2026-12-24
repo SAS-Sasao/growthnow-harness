@@ -83,7 +83,7 @@ legend:
     未着手: 目録にあるが、まだ生成していない（元の YAML が無い）
     作成中: 生成した。まだ承認していないか、承認の後に元の YAML を変えた
     レビュー中: 人の読み合わせ・発注元の確認に出している（目録か案件の対応表の status で手で決める）
-    承認済: 元の YAML が最新の承認のタグのままで変わっていない
+    承認済: 元の YAML が最新の承認のタグのままで変わっていない（誤字・体裁だけの直しを改版の記録に v1.1 と書いたものを含む）
     廃止: やめた文書（ID は使い回さない）
   columns:
     ID: 成果物 ID（上の付け方）
@@ -1913,6 +1913,9 @@ documents:
       - {part: "6.2", name: 制約条件, expects: [docs/01-requirements/01-requests/scope.yaml], key: constraints}
       - {part: "6.3", name: リスク, expects: [docs/01-requirements/04-plan/risks.yaml], key: items, where: {kind: リスク}}
       - {part: "7.1", name: 作業内容及びスケジュール, expects: [docs/01-requirements/04-plan/plan.yaml], key: [dates, schedule]}
+      - {part: "7.4.1", name: 開発方針, expects: [docs/01-requirements/04-plan/plan.yaml], dev_sections: [dev_approach]}
+      - {part: "7.4.2", name: 工程定義, expects: [docs/01-requirements/04-plan/plan.yaml], dev_sections: [dev_stages]}
+      - {part: "7.4.3", name: 標準化, expects: [docs/01-requirements/04-plan/plan.yaml], dev_sections: [dev_standards]}
       - {part: "8", name: 予算, expects: [docs/01-requirements/04-plan/estimate.yaml]}
       - {part: "9.1", name: 全体体制図, expects: [docs/01-requirements/02-business/stakeholders.yaml], key: [items, meetings], cols: [id, role, dept, decides, name, purpose, frequency, attendees]}
       - {part: "9.2", name: ＰＪＭＯの体制, expects: [docs/01-requirements/04-plan/plan.yaml], key: [team, meetings]}

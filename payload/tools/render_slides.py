@@ -919,8 +919,7 @@ def build_template(path: pathlib.Path = TEMPLATE) -> pathlib.Path:
 def _fix_props(prs, title):
     cp = prs.core_properties
     cp.title = title
-    cp.author = "GrowthNow ハーネス"
-    cp.last_modified_by = "GrowthNow ハーネス"
+    cp.author = cp.last_modified_by = ""   # 発注元が読むファイルに道具の名前を残さない
     fixed = datetime.datetime(2026, 12, 19, 0, 0, 0)
     cp.created = cp.modified = fixed
     cp.revision = 1
@@ -3568,6 +3567,8 @@ def load_yaml(root: pathlib.Path, rel: str):
         key = str(p)
     READ.add(key)
     data = yaml.safe_load(p.read_text(encoding="utf-8"))
+    if p.name == "plan.yaml":   # フェーズゲートの版は呼び名で出す
+        data = REV.gate_words(data)
     if p.name == "inquiries.yaml":   # 内部の問合せは客先向けのスライドに出さない
         data = INQ.client_view(data)
     return VIEW(key, data) if VIEW else data
@@ -5370,7 +5371,7 @@ def r_gates(deck, root, sec):
     n_ms = sum(1 for r in rows if r[0] == "里程標")
     known = sum(1 for r in rows if _ym(r[1]) is not None)
     title = _msg(sec, f"里程標 {n_ms}・フェーズゲート {len(rows) - n_ms}。月が決まっているのは {known}、残り {len(rows) - known} は TBD")
-    paged_table(deck, title, ["種類", "時期", "名前", "承認のタグ・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
+    paged_table(deck, title, ["種類", "時期", "名前", "承認・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
                 ["c", "l", "l", "l", "l"], covers_of=lambda ch: sec.get("covers", []), detail=sec.get("detail"), note=sec.get("note"),
                 source=sec.get("source_label"), emph_of=lambda ch: {(ri, 1) for ri, r in enumerate(ch) if "TBD" in r[1]})
 
@@ -6364,8 +6365,9 @@ def dflow_layout(plan, kind, w, pt):
     d = PM.dev_flow(kind, plan, name=lambda v: fmt_cell(named(v)))
     boxes = d["boxes"]
     n = max(1, len(boxes))
-    gap = Inches(0.32 if n <= 5 else 0.24)
-    bw = int((w - gap * (n - 1)) / n)
+    cols = n if n <= PM.DEV_ROW_MAX else (n + 1) // 2   # 2 段に分ける（HTML の diagrams._fig_dev と同じ）
+    gap = Inches(0.32 if cols <= 5 else 0.24)
+    bw = int((w - gap * (cols - 1)) / cols)
     spt = max(MIN_PT, pt - 2)
     h = max([text_h(b["head"], bw - Inches(0.1), pt) + (text_h(b["sub"], bw - Inches(0.1), spt) if b["sub"] else 0) + Inches(0.08)
              for b in boxes] or [0])
@@ -6373,12 +6375,16 @@ def dflow_layout(plan, kind, w, pt):
     under = ["\n".join(b["under"]) for b in boxes]
     uh = max([text_h(u, bw, spt) for u in under if u] or [0])
     skip = Inches(0.26) if any(b["dashed"] for b in boxes) else 0
-    return {"boxes": boxes, "gap": gap, "bw": bw, "h": h, "under": under, "uh": uh, "spt": spt, "skip": skip}
+    step = skip + h + Inches(0.06) + uh   # 1 段の高さ
+    rows = (n + cols - 1) // cols
+    total = step * rows + Inches(0.1) * (rows - 1)
+    return {"boxes": boxes, "cols": cols, "gap": gap, "bw": bw, "h": h, "under": under, "uh": uh, "spt": spt, "skip": skip,
+            "step": step + Inches(0.1), "total": total}
 
 
 def dflow_need(plan, kind, w, pt):
     m = dflow_layout(plan, kind, w, pt)
-    return (m["skip"] + m["h"] + Inches(0.06) + m["uh"]) if m["boxes"] else 0
+    return m["total"] if m["boxes"] else 0
 
 
 def draw_dflow(slide, plan, kind, x, y, w, pt):
@@ -6386,30 +6392,33 @@ def draw_dflow(slide, plan, kind, x, y, w, pt):
     m = dflow_layout(plan, kind, w, pt)
     if not m["boxes"]:
         return 0
-    top = y + m["skip"]
-    shapes = []
+    shapes, cols = [], m["cols"]
+    xs = [x + (i % cols) * (m["bw"] + m["gap"]) for i in range(len(m["boxes"]))]
+    ys = [y + (i // cols) * m["step"] for i in range(len(m["boxes"]))]   # 段の上端
     for i, b in enumerate(m["boxes"]):
-        bx = x + i * (m["bw"] + m["gap"])
+        top = ys[i] + m["skip"]
         body = [{"t": b["head"], "pt": pt, "bold": True}] + ([{"t": b["sub"], "pt": m["spt"]}] if b["sub"] else [])
-        shapes.append(box(slide, bx, top, m["bw"], m["h"], body, pt=pt, fill=PAPER, line=MUTED if b["dashed"] else AI,
+        shapes.append(box(slide, xs[i], top, m["bw"], m["h"], body, pt=pt, fill=PAPER, line=MUTED if b["dashed"] else AI,
                           dash=b["dashed"], line_w=1.5, name=f"{'版' if kind == 'doc_versions' else '開発'}の箱:{i + 1}"))
         if m["under"][i]:
-            textbox(slide, bx, top + m["h"] + Inches(0.06), m["bw"], m["uh"], m["under"][i], pt=m["spt"], color=INK, name="箱の下の文")
+            textbox(slide, xs[i], top + m["h"] + Inches(0.06), m["bw"], m["uh"], m["under"][i], pt=m["spt"], color=INK, name="箱の下の文")
     main = [i for i, b in enumerate(m["boxes"]) if not b["dashed"]]
     for a, b in zip(main, main[1:]):
+        if a // cols != b // cols:   # 段をまたぐ線は引かない（番号が順を示す）
+            continue
         if b == a + 1:
             _seg(slide, _site(shapes[a], "right"), _site(shapes[b], "left"), begin=(shapes[a], "right"), end=(shapes[b], "left"),
                  arrow=True, name="次の箱へ")
         else:
-            xa, xb = x + a * (m["bw"] + m["gap"]) + m["bw"] // 2, x + b * (m["bw"] + m["gap"]) + m["bw"] // 2
-            _seg(slide, (xa, top), (xa, y + Inches(0.06)), name="次の箱へ")
-            _seg(slide, (xa, y + Inches(0.06)), (xb, y + Inches(0.06)), name="次の箱へ")
-            _seg(slide, (xb, y + Inches(0.06)), (xb, top), arrow=True, name="次の箱へ")
+            xa, xb, top = xs[a] + m["bw"] // 2, xs[b] + m["bw"] // 2, ys[a] + m["skip"]
+            _seg(slide, (xa, top), (xa, ys[a] + Inches(0.06)), name="次の箱へ")
+            _seg(slide, (xa, ys[a] + Inches(0.06)), (xb, ys[a] + Inches(0.06)), name="次の箱へ")
+            _seg(slide, (xb, ys[a] + Inches(0.06)), (xb, top), arrow=True, name="次の箱へ")
     for i, b in enumerate(m["boxes"]):
-        if b["dashed"] and i:
+        if b["dashed"] and i % cols:
             _seg(slide, _site(shapes[i - 1], "right"), _site(shapes[i], "left"), begin=(shapes[i - 1], "right"), end=(shapes[i], "left"),
                  arrow=True, dash=True, color=MUTED, name="必要なときの道")
-    return m["skip"] + m["h"] + Inches(0.06) + m["uh"]
+    return m["total"]
 
 
 def r_manage(deck, root, sec):
@@ -6417,7 +6426,7 @@ def r_manage(deck, root, sec):
     各枚の上に「何を言いたいか・どう読むか」の文（節の lead）を置く。入らない表は次の枚へ（続き）。"""
     import pj_manage as PM
     part = sec["part"]
-    PM.CATALOG = PM.catalog_docs(root)   # 文書管理のフォルダ構成は案件の目録から
+    PM.use_origins(root)   # 文書管理のフォルダ構成は案件の目録から、開発計画の環境はインフラ方針から
     src = load_yaml(root, sec["source"]) or {}
     PD = None
     if sec.get("module") == "plan_docs":   # 全体テスト計画・移行計画（tools/plan_docs.py。kind は test か migration）
@@ -6468,14 +6477,19 @@ def r_manage(deck, root, sec):
     room_bottom = TABLE_ROOM
     pages = []   # 各枚: [(上端の y, "text", 文, pt, 色) | (y, "fig") | (y, "table", 見出し, 列, 行, 列の幅, 見出しの高さ)]。置く所は割り付けで決め、描くときはそのまま使う
     lead_h = text_h(lead, min(width, cap_w(pt)) - Inches(0.08), pt, pad=Inches(0.06)) if lead else 0
-    fresh = BODY_TOP + (lead_h + Inches(0.12) if lead else 0)   # 新しい枚で本文を置き始める高さ
+    with_lead_ = BODY_TOP + (lead_h + Inches(0.12) if lead else 0)
+    fresh = BODY_TOP if sec.get("lead_once") else with_lead_   # 新しい枚で本文を置き始める高さ（lead_once は 2 枚目から冒頭の文を置かない）
+
+    heads_ = []   # 各枚の冒頭の文の行の数（0 か 1）
 
     def new_page():
-        pages.append([(BODY_TOP, "text", lead, pt, AI, False)] if lead else [])
-        return fresh
+        put = bool(lead) and not (pages and sec.get("lead_once"))
+        pages.append([(BODY_TOP, "text", lead, pt, AI, False)] if put else [])
+        heads_.append(1 if put else 0)
+        return with_lead_ if put else fresh
 
     def busy():
-        return len(pages[-1]) > (1 if lead else 0)
+        return len(pages[-1]) > heads_[-1]
     y = new_page()
     for bul, t in texts:
         h = text_h(t, min(width, cap_w(pt - 1)) - Inches(0.08) - (bullet_indent(pt - 1) if bul else 0), pt - 1, pad=Inches(0.06))

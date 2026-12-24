@@ -452,7 +452,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
                 if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE):   # 実行の記録・改版の記録・環境の記録・テーラリングは文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列）
-                    out[rel] = load(p)
+                    out[rel] = REV.gate_words(load(p)) if p.name == "plan.yaml" else load(p)   # フェーズゲートの版は呼び名で出す
     return out
 
 
@@ -572,12 +572,24 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
         except ValueError:
             n = 0
     if latest and rels:
+        m, _ = minor_of(root, d, rels, latest, n)
+        if m:   # 誤字・体裁だけの直し（改版の記録の {版}.{m}）。承認なしで出す（tools/revisions.py）
+            return REV.label(n, m), "承認済", latest
         inside = all(git_lines(root, "cat-file", "-e", f"{latest}:{r}") is not None for r in rels)
         diff = git_lines(root, "diff", "--name-only", latest, "--", *rels)
         dirty = git_lines(root, "status", "--porcelain", "--", *rels)
         if inside and diff is not None and not any(x.strip() for x in diff) and not any(x.strip() for x in (dirty or [])):
-            return f"v{n}", "承認済", latest
-    return f"v{n + 1}案", "作成中", latest
+            return REV.label(n), "承認済", latest
+    return REV.label(n + 1, draft=True), "作成中", latest
+
+
+def minor_of(root: pathlib.Path, d: dict, rels: list[str], tag: str, n: int) -> tuple[int, str]:
+    """改版の記録のマイナーの番号と、記録があるのにマイナーにならない理由。記録が読めないときは 0（render が別にエラーにする）。"""
+    try:
+        recs = REV.load(root)
+    except REV.Broken:
+        return 0, ""
+    return REV.minor(root, recs, tag.split("/")[0], n, None if d.get("builtin") else d.get("id"), rels)
 
 
 def file_stem(d: dict, ver: str) -> str:
@@ -2534,7 +2546,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     internal_files: list[str] = []   # 社内用のファイル（一覧には出さないが、古い生成物として消さない）
     srcs = {rel: INQ.client_view(v) if rel.endswith("inquiries.yaml") else v for rel, v in srcs.items()}   # 客先向けの成果物に内部の行を出さない
     parts, no_meta = assign(catalog, srcs)
-    pj_manage.CATALOG = catalog.get("documents") or None   # PJ 計画書の文書管理のフォルダ構成（分ける前の目録）
+    pj_manage.use_origins(root, catalog.get("documents"))   # PJ 計画書の文書管理のフォルダ構成（分ける前の目録）と開発計画の環境（インフラ方針）
     catalog, parts, views = SUBSYS.expand(catalog, parts, srcs)   # サブシステムごとに分ける（定義が無ければ 1 冊のまま）
     SPLIT.clear()
     if views:
@@ -2612,7 +2624,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         rev_recs = []
     for d, rels, ver, stem in plan:
         files = []
-        _, status_, _ = doc_version(root, d, rels)
+        _, status_, tag_ = doc_version(root, d, rels)
+        if status_ == "作成中" and tag_ and rels:   # マイナーの記録があるのに版が上がらないときは、黙らず理由を出す
+            why = minor_of(root, d, rels, tag_, int(re.findall(r"\d+", tag_)[0]))[1]
+            if why:
+                warnings.append(f"{d['id']}: {why}")
         revs = REV.rows(root, d["id"], tag_prefix(d), rels, (ver, status_), today, PEOPLE.name, rev_recs)   # 改版履歴（全部の形式に同じ行）
         render_forms.REVISIONS = REV.table_rows(revs)
         fmts = d.get("formats") or ["html"]

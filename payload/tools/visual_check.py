@@ -2,7 +2,7 @@
 """visual_check — 人が読む文書（HTML・Word・Excel・PowerPoint）の見た目の崩れを、撮影と機械の検査で見つける。
 
   uv run python tools/visual_check.py                       # deliverables/ の全部
-  uv run python tools/visual_check.py --files deliverables/10-pm/DOC-P11_問合せ一覧.xlsx
+  uv run python tools/visual_check.py --files deliverables/10-PJ管理/DOC-P11_問合せ一覧/DOC-P11_問合せ一覧.xlsx
   uv run python tools/visual_check.py --no-pdf               # PDF にして撮る検査をしない（ファイルそのものの検査と HTML だけ）
   uv run python tools/visual_check.py --engine office        # 本物の Office（Windows の Word・Excel・PowerPoint）で PDF にする
   uv run python tools/visual_check.py --changed-from main     # main から変わった deliverables のファイルだけ（PR の CI はこれ）

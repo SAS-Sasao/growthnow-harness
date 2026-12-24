@@ -5,7 +5,7 @@
 
 - 章の `view`: 一覧の HTML の表（VIEWS）。原本の YAML をそのまま並べず、名前を主にし、個別の設計書のファイルへのリンクの列を付ける
 - `xlsx: design`: 一覧の Excel。表紙（この文書について・位置づけ・目次）→ 章ごとのシート（HTML の章と同じ番号と名前）→ 改版履歴 → 出典と生成
-- `each: {of, list, folder}`: 1 件 1 ファイルの Excel（例 deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx）。
+- `each: {of, list, folder}`: 1 件 1 ファイルの Excel（例 deliverables/30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx）。
   表紙・番号つきのシート・改版履歴・出典と生成。シートの 1 行目の見出しは表紙の目次の項目と同じ文字（toc_mismatches が確かめる）
 
 参照の表し方: 一覧と個別の設計書どうしは ID でなく「受注登録（機能一覧 No.1）」の形（名前 + 一覧の名前 + No.）。
@@ -83,8 +83,7 @@ def list_no(rid) -> str:
 
 def safe_file(name: str, n: int = 40) -> str:
     """ファイル名に使えない字と空白を除く（Windows でも開ける名前）。"""
-    t = re.sub(r'[\\/:*?"<>|\s]+', "", str(name or ""))
-    return t[:n] or "名前なし"
+    return DP.safe_name(name)[:n].rstrip(".") or "名前なし"
 
 
 def type_parts(t) -> tuple[str, str, str]:

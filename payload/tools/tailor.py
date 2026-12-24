@@ -104,6 +104,12 @@ def internal(d: dict) -> bool:
     return _s(d.get("audience")) == "社内"
 
 
+def holds_private(d: dict) -> list[str]:
+    """単金・見積・個人の名前など、公開のサイトに載せない中身（目録の holds_private）。"""
+    v = d.get("holds_private")
+    return [_s(x) for x in (v if isinstance(v, list) else [v]) if _s(x)] if v else []
+
+
 def open_internal(row: dict | None) -> bool:
     """社内向けの文書を Pages に出すと決めた行か（pages: 出す と理由・決めた日の両方がある）。"""
     row = decided(row)
@@ -134,8 +140,18 @@ def effective(d: dict, project: dict, tbl: dict, mine: dict | None) -> dict:
             out["only"] = [_s(x) for x in mine["only"]] if isinstance(mine["only"], list) else []
         else:
             out["only"] = base["only"] if same else []
-    if internal(d):   # 社内向けは、理由と決めた日のある「出す」の行があるときだけ出す
-        out["pages"] = "出す" if open_internal(mine) else "出さない"
+    out["private_only"] = ""
+    if internal(d):
+        # 公開の範囲で条件を分ける（統括 2026-12-25。backlog 121 のオーナーの決め）
+        # - 理由と決めた日のある「出す」の行があり、単金・見積・個人の名前を持たない: 公開のサイトでも載る（名前の _ を外す）
+        # - 行があり、単金・見積・個人の名前を持つ: 非公開のサイトでだけ載る（行）。公開のときは Pages の組み立てが止まる
+        # - 行が無く、目録で既定で載せる（pages: 出す）: 非公開のサイトでだけ載る（既定）。「出さない」の行で止まる
+        closed = mine is not None and _s(mine.get("pages")) == "出さない"
+        if open_internal(mine):
+            out["private_only"] = "行" if holds_private(d) else ""
+        elif _s(d.get("pages")) == "出す" and not closed:
+            out["private_only"] = "既定"
+        out["pages"] = "出す" if open_internal(mine) and not holds_private(d) else "出さない"
     out["pages"] = out["pages"] if out["pages"] in PAGES else "出す"
     out["parts"] = base["parts"] if out["only"] == base["only"] else {}   # 章の名前の差し替えは、初期値と同じ節に絞るときだけ
     out["initial"] = base["create"]
@@ -167,6 +183,15 @@ def published(d: dict) -> bool:
     if internal(d):
         return info(d).get("pages") == "出す"
     return (info(d).get("pages") or _s(d.get("pages"))) != "出さない"
+
+
+def private_only(d: dict) -> str:
+    """リポジトリと Pages のサイトが非公開と確かめられたときだけ載る社内向けの文書か（行・既定・空）。
+    載せるのは tools/build_pages.py（render が書く一覧 _pages-internal.txt を読む）。"""
+    t = info(d)
+    if "private_only" in t:
+        return t["private_only"]
+    return "既定" if internal(d) and _s(d.get("pages")) == "出す" else ""   # テーラリングを重ねていない目録の文書
 
 
 def only(d: dict) -> list[str]:
@@ -267,6 +292,9 @@ def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
             if internal(d) and _s(r.get("pages")) == "出す" and not open_internal(r):
                 out.append(("error", "Q4", f"{name} は社内向けの文書なので、Pages に出すには理由（reason）と決めた日（decided_on）の"
                                            "両方が要る（無いうちは出さない）"))
+            elif internal(d) and open_internal(r) and holds_private(d):
+                out.append(("warn", "Q4", f"{name} は{'・'.join(holds_private(d))}を持つので、リポジトリと Pages のサイトが非公開と"
+                                          "確かめられたときだけ載る（公開のとき・確かめられないときは Pages の組み立てが止まる）"))
             if r.get("only") is not None:
                 have = {s for part in d.get("parts") or [] for s in part.get("sections") or []}
                 bad = [_s(x) for x in r["only"] if _s(x) not in have] if isinstance(r["only"], list) else [_s(r["only"])]

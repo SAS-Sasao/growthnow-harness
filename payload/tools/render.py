@@ -604,10 +604,32 @@ def mark_internal_page(text: str) -> str:
     return text[: m.end()] + _NOTE_HTML + text[m.end():] if m else _NOTE_HTML + text
 
 
+def pages_internal_rows(written: list[tuple[dict, list[str]]]) -> list[tuple[str, bool]]:
+    """非公開のサイトでだけ載る社内向けの文書のファイル（名前は _ のまま）と、公開のサイトでは Pages の組み立てを止めるか
+    （単金・見積・個人の名前を持つ文書に「出す」の行がある）。tools/build_pages.py が一覧（LIST）で読む。統括 2026-12-25"""
+    return [(f, tailor.private_only(d) == "行") for d, fs in written if internal_doc(d) and tailor.private_only(d) for f in fs]
+
+
+def pages_internal(written: list[tuple[dict, list[str]]]) -> list[str]:
+    return [f for f, _stop in pages_internal_rows(written)]
+
+
+def write_pages_internal(out: pathlib.Path, written: list[tuple[dict, list[str]]]) -> None:
+    """一覧（_pages-internal.txt。1 行 1 ファイル、止める印はタブの後）を書く。載せる文書が無ければ消す。"""
+    import build_pages as BP
+    rows = pages_internal_rows(written)
+    p = out / BP.LIST
+    if rows:
+        p.write_text("".join(f"{f}\t{BP.STOP}\n" if stop else f"{f}\n" for f, stop in rows), encoding="utf-8")
+    elif p.exists():
+        p.unlink()
+
+
 def mark_internal_files(out: pathlib.Path, written: list[tuple[dict, list[str]]]) -> None:
-    """Pages に出すと決めた社内向けの文書の HTML に、頁の上の 1 行を入れる（作った道具に依らず、書いた後に入れる）。"""
+    """Pages に載せる社内向けの文書（公開でも載るものと、非公開のサイトでだけ載るもの）の HTML に、頁の上の 1 行を入れる
+    （作った道具に依らず、書いた後に入れる）。"""
     for d, fs in written:
-        if not open_internal(d):
+        if not (open_internal(d) or (internal_doc(d) and tailor.private_only(d))):
             continue
         for f in fs:
             p = out / f
@@ -2988,6 +3010,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     for name, text in pages.items():   # 客先向けの頁は版の略号（req/v1 等）をフェーズゲートの呼び名にする
         (out / name).write_text(text if name == TRACE else REV.gate_words(text), encoding="utf-8")
     mark_internal_files(out, written)
+    write_pages_internal(out, written)
     keep = {"index.html", TRACE, "assets/doc.css", "assets/doc.js", *internal_files, *(f for _, fs in written for f in fs)}
     for old in generated_files(out):   # 目録から消えた文書・置き場所の変わった古い生成物を消す（Git で管理するため）
         if old.relative_to(out).as_posix() not in keep:

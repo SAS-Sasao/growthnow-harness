@@ -3809,7 +3809,8 @@ def render(root: pathlib.Path, out: pathlib.Path, mapping_path: pathlib.Path = M
 def _opened(cat: dict, doc: dict) -> bool:
     """Pages に出すと決めた社内向けの文書か（目録の文書に付いたテーラリングの値。render.py が渡す目録。tools/tailor.py の published）。"""
     d = next((x for x in (cat or {}).get("documents") or [] if isinstance(x, dict) and x.get("id") == doc.get("id")), None)
-    return tailor.published(d) if d else tailor.published(doc)
+    d = d or doc
+    return tailor.published(d) or bool(tailor.private_only(d))   # 非公開のサイトでだけ載るものも Pages には載り得る
 
 
 def cover_text(revs: list) -> str:

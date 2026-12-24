@@ -42,6 +42,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      pages: read   # build_pages.py --repo が Pages のサイトの公開の範囲（repos/{r}/pages の public）を読む
     outputs:
       publish: ${{ steps.usage.outputs.publish }}
     steps:
@@ -78,7 +79,8 @@ jobs:
               args+=(--preview "$num=$dir/deliverables:$title")
             fi
           done < prs.tsv
-          python3 main/tools/build_pages.py --main main/deliverables "${args[@]}" --out _site
+          # --repo: 公開の範囲を確かめ、リポジトリも Pages のサイトも非公開のときだけ社内向けの一覧の頁を載せる（tools/build_pages.py）
+          python3 main/tools/build_pages.py --main main/deliverables "${args[@]}" --out _site --repo "$GITHUB_REPOSITORY"
       - uses: astral-sh/setup-uv@v6
         if: steps.usage.outputs.records == 'yes'
       - name: AI の利用量と費用の頁（build_pages の後。build_pages は出力先を作り直す）

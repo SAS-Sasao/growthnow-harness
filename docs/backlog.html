@@ -1002,6 +1002,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="内容"><div class="cw xl"><code class="nw">render.py</code> に指定した文書だけを作る口（例 <code class="nw">--only DOC-X04</code>）。定義書の見直し 1 回が全部の作り直し（約 10 分）を待たずに済む</div></td>
 <td data-label="状態"><div class="cw xl">未着手（全体の速さの改善でまとめる）</div></td>
 </tr>
+<tr>
+<td data-label="番号">345</td>
+<td data-label="内容"><div class="cw xl">設計の凍結の検査（<code class="nw">spec_check --release spec</code>。部分の凍結も）が、凍結の後にしか作らない共通の置き場（<code class="nw">src/web/shared</code>）と部品の見本の画面を UI11 で求め、凍結が打てなかった（実装は凍結の版が無いと始まらない）。この 2 つは実装の検査（<code class="nw">--build</code>）だけで言う。社内向けと社外向けの読み込みは、置き場が無くてもどの段でも止める</div></td>
+<td data-label="状態"><div class="cw xl">済（0.7.33）</div></td>
+</tr>
 </tbody>
 </table>
 </div>

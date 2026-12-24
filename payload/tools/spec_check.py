@@ -114,7 +114,9 @@
      方式やリハーサルの回数が移行計画と違う・エンティティの必須の属性に対応表の行が無い・移行リハーサルの終わりの条件に件数・金額が無い（警告）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
-     E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
+     E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）/
+        2 版目からの改訂の種別（内容・誤字・体裁）か承認者が無い・内容の改訂を発注元が承認していない・誤字・体裁だけの版に行や数字の差がある
+        （作業中は警告・フェーズゲートはエラー。--gate-name を渡すと、その版の記録が無いことも出す）
   Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
      Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
      Y5 流れの書き方（{…}・[…]）で、引用符の無い値がカンマで切れている（{text: 1,000 件} は「1」になる。エラー。
@@ -1259,6 +1261,15 @@ def external_names(repo: "Repo") -> set[str]:
     return names
 
 
+def check_revisions(repo: Repo, rep: Report, release: str | None, gate_name: str | None):
+    """E4 改版の記録: 2 版目からの改訂の種別・承認者の欠けと、誤字・体裁だけと書いた版の行や数字・ID の差（作業中は警告・承認の直前はエラー）。"""
+    if revisions.problems(repo.root):
+        return   # 形の問題は check_doc_structure が出す
+    people = {str(i.get("id")): i for i in items_of(repo.r("stakeholders.yaml"))}
+    for msg in revisions.gate_problems(repo.root, revisions.load(repo.root), people, release, gate_name):
+        rep.warn("E4", revisions.FILE, msg)
+
+
 def check_doc_structure(repo: Repo, rep: Report):
     """E1 目的・読む人が無い / E2 HTML の章に冒頭の文が無い / E3 feeds の行き先が目録に無い（オーナー 2026-12-20）/
     E4 改版の記録が読めない・形が違う（エラー）。"""
@@ -2023,6 +2034,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_doc_ids(repo, rep)
     check_figures(repo, rep)
     check_doc_structure(repo, rep)
+    check_revisions(repo, rep, release, gate_name)
     check_flows(repo, rep)
     check_states(repo, rep)
     check_labels(repo, rep)

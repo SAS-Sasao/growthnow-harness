@@ -137,7 +137,7 @@ def test_スライドに開発計画の章が出て_記載事項の残りが無�
                  "進捗管理", "開発の品質管理", "リリースと移行への引き渡し"):
         assert any(t.startswith(head) for t in titles), head
     n = sum(t.startswith("文書管理") for t in titles)
-    assert n <= 5, f"文書管理が {n} 枚（表を 1 つずつ 1 枚にすると余白ばかりになる）"
+    assert n <= 6, f"文書管理が {n} 枚（表を 1 つずつ 1 枚にすると余白ばかりになる）"
     assert sum(1 for s in prs.slides for sh in s.shapes if sh.name.startswith("開発の箱:")) == 6 + 4 + 6
     assert rs.toc_mismatches(prs) == []
 

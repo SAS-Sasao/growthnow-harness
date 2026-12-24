@@ -204,7 +204,7 @@ def test_docs_templates_に置いた任意の様式に流し込める(tmp_path):
     res = render.render(root, root / "out", today="2026-12-19")
     t = texts(one(root / "out", "DOC-R03-C1", "docx"))
     assert "発注元 A 様" in t and "〇〇株式会社" not in t
-    assert Document(str(one(root / "out", "DOC-R03-C1", "docx"))).sections[0].header.paragraphs[0].text.startswith("機能仕様書（作業中")
+    assert Document(str(one(root / "out", "DOC-R03-C1", "docx"))).sections[0].header.paragraphs[0].text.startswith("機能仕様書（v1案（承認前）")
     assert "（例: 受注を登録する）" not in t                                # 様式の例文は消す
     i1, i2 = t.index("FN-001"), t.index("FN-002")
     assert t.index("機能の一覧") < i1 < i2                                    # 機能/機能の一覧 → FN-001、画面/機能の一覧 → FN-002

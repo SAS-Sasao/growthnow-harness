@@ -99,6 +99,7 @@ SECTIONS: list[dict] = [
      "read": "成果物の文書を、どのフォルダに置き、版数と名前をどう付け、いつまで残し、誰が見られるかを決める。図は版数の上げ方",
      "texts": [("structure_policy", None), ("history", "改版履歴")],
      "tables": [("numbering", "版数の付け方", [("version", "版"), ("when", "上げる時"), ("approve", "発注元の承認"), ("reason", "分ける理由")]),
+                ("route", "改訂の承認の経路", [("kind", "改訂の種別"), ("approve", "種別を決める人と承認"), ("notify", "発注元への知らせ"), ("object", "発注元の異議")]),
                 ("boundary", "版を管理する対象の分担", [("target", "対象"), ("section", "決める所"), ("version", "版の付け方")]),
                 ("naming", "ファイル名の付け方", [("part", "部分"), ("rule", "決まり"), ("example", "例")]),
                 ("access", "アクセス権", [("who", "誰が"), ("range", "見られる範囲"), ("can", "できること")]),
@@ -471,7 +472,7 @@ def dev_default(conf: str, plan: dict) -> dict:
             {"env": "本番", "use": "稼働", "tools": "AWS（構成の定義は版を管理する）", "data": "本番のデータ（移行したデータ）",
              "deploy": "担当が起動し、環境の承認の後に自動で反映する"}]
         return {
-            "policy": "実装と単体テストは手元の環境で行い、外の環境への反映は担当が起動して承認を得たときだけにする。本番のデータは開発と自動テストに使わない",
+            "policy": "実装と単体テストは手元の環境で行い、外の環境への反映は担当が起動して承認を得たときだけにする。本番のデータは開発と自動テストに使わない。移行データの写しは移行のリハーサルと受入テストにだけ使い、見られる人を限って、終わったら消去する",
             "items": items,
             "tools": [{"use": "ソースと変更の管理", "tool": "GitHub", "version": "—"},
                       {"use": "自動テストと検査", "tool": "GitHub Actions・pytest・pytest-bdd・Playwright（画面の通し）", "version": "設計の技術スタックで固定する"}],
@@ -566,9 +567,10 @@ def doc_control_default(plan: dict) -> dict:
         "history": "版・日付・変更の概要・承認者を、各文書の末尾と Excel の「改版履歴」のシートに載せる。"
                    "変更の概要には、変えた箇所と理由（決定・問合せ・指摘の ID）を書く。改訂では、関連する文書も合わせて直す。"
                    f"承認の版から内容を変えた文書は、次の承認まで「{REV.label(2, draft=True)}」のように案を付けて示す。"
-                   f"誤字・体裁だけの直しは、改版の記録に版（{REV.label(1, 1)}）と理由を書くと、承認なしでその版になる",
+                   "改訂の種別（内容の改訂か誤字・体裁だけか）と承認者は、改版の記録に書く（経路は表「改訂の承認の経路」）",
         "layout": layout_rows(docs),
         "numbering": REV.version_rules(),
+        "route": REV.route_rules(),
         "naming": [
             {"part": "全体の形", "rule": "{成果物 ID}_{名前}.{拡張子}", "example": f"{DP.file_stem(sample)}.pptx"},
             {"part": "成果物 ID", "rule": "DOC- の後の 1 文字が工程、続く番号が文書の番号", "example": f"{_s(sample.get('id'))[4:]}（P は PJ 管理の工程）"},   # 成果物 ID の全体は描く側で文書名に置き換わる
@@ -579,6 +581,8 @@ def doc_control_default(plan: dict) -> dict:
             {"target": "承認した版と原本", "where": "版を管理するリポジトリ（変更の履歴を含む）と共有の場", "period": "契約で定める期間。定めが無ければ保守の契約の終了まで",
              "dispose": "期間の後に、発注元の同意を得て削除する"},
             {"target": "承認の前の案", "where": "リポジトリの変更の履歴", "period": "承認した版と同じ", "dispose": "個別には廃棄しない"},
+            {"target": "環境に置くデータ（移行データの写し・匿名にしたデータ）", "where": "使う環境。見られる人を限る",
+             "period": "移行のリハーサルと受入テストの完了まで", "dispose": "環境から消去して、記録を残す"},
             {"target": "作らなくなった文書", "where": "目録で廃止にし、ファイルは変更の履歴に残す", "period": "承認した版と同じ", "dispose": "廃止の理由を記録する"},
             {"target": "発注元から受け取った資料", "where": "見られる人を限った共有の場", "period": "契約の終了まで", "dispose": "返却か削除をして、記録を残す"},
         ],
@@ -997,7 +1001,7 @@ def dev_flow(kind: str, plan: dict, name=None) -> dict:
                  ([("out", "反映の順の外の環境（試し・待機・写し）")] if any(b["dashed"] for b in boxes) else [])
     elif kind == "doc_versions":
         title, desc = "版数の上げ方", f"文書の版数の上げ方。{n} つの版と、版を上げる時と発注元の承認。"
-        legend = [("box", "版"), ("line", "承認を経て次の版へ")] + ([("out", "承認を要らないマイナーの版")] if any(b["dashed"] for b in boxes) else [])
+        legend = [("box", "版"), ("line", "承認を経て次の版へ")] + ([("out", "発注元の承認を通さない版（開発側の PM が承認）")] if any(b["dashed"] for b in boxes) else [])
     else:
         title, desc = "変更の流れ（作業用の分岐から基準の版への反映まで）", f"変更の流れ。{n} 段。段ごとの担当と、次へ進む条件。"
         legend = [("box", "段（番号は下の表の順）"), ("line", "条件を満たして次の段へ")]

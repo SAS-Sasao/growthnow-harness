@@ -527,19 +527,9 @@ def source_date(root: pathlib.Path) -> str:
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else "未コミット"
 
 
-def version(root: pathlib.Path, stage: str) -> str:
-    prefixes = {"要件定義": ["req"], "設計": ["spec"]}.get(stage, ["req", "spec"])
-
-    def git(*a):
-        r = subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True)
-        return r.stdout.split() if r.returncode == 0 else []
-    here = [t for t in git("tag", "--points-at", "HEAD") if t.split("/")[0] in prefixes]
-    if here:
-        return f"{here[0]}（承認済）"
-    latest = []
-    for pf in prefixes:
-        latest += git("tag", "-l", f"{pf}/*", "--sort=-v:refname")[:1]
-    return "作業中" + (f"（最新の承認: {', '.join(latest)}）" if latest else "（まだ承認していない）")
+def cover_version(ver: str, status: str) -> str:
+    """表紙の版。成果物一覧の版・改版履歴と同じ doc_version の結果から作る（タグ名は出さない）。"""
+    return f"{ver}（{'承認済' if status == '承認済' else '承認前'}）"
 
 
 def git_lines(root: pathlib.Path, *a) -> list[str] | None:
@@ -572,24 +562,12 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
         except ValueError:
             n = 0
     if latest and rels:
-        m, _ = minor_of(root, d, rels, latest, n)
-        if m:   # 誤字・体裁だけの直し（改版の記録の {版}.{m}）。承認なしで出す（tools/revisions.py）
-            return REV.label(n, m), "承認済", latest
         inside = all(git_lines(root, "cat-file", "-e", f"{latest}:{r}") is not None for r in rels)
         diff = git_lines(root, "diff", "--name-only", latest, "--", *rels)
         dirty = git_lines(root, "status", "--porcelain", "--", *rels)
         if inside and diff is not None and not any(x.strip() for x in diff) and not any(x.strip() for x in (dirty or [])):
             return REV.label(n), "承認済", latest
     return REV.label(n + 1, draft=True), "作成中", latest
-
-
-def minor_of(root: pathlib.Path, d: dict, rels: list[str], tag: str, n: int) -> tuple[int, str]:
-    """改版の記録のマイナーの番号と、記録があるのにマイナーにならない理由。記録が読めないときは 0（render が別にエラーにする）。"""
-    try:
-        recs = REV.load(root)
-    except REV.Broken:
-        return 0, ""
-    return REV.minor(root, recs, tag.split("/")[0], n, None if d.get("builtin") else d.get("id"), rels)
 
 
 def file_stem(d: dict, ver: str) -> str:
@@ -2310,8 +2288,8 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
         elif not files:
             status, approved = "未着手", ""
         else:
-            _, status, tag = doc_version(root, d, rels)
-            approved = tag if status == "承認済" else ""
+            ver, status, _ = doc_version(root, d, rels)
+            approved = ver if status == "承認済" else ""
         name = d.get("name", "")
         if d.get("builtin") == "review":   # レビュー指摘表は台帳の数だけを出す（台帳は Pages に出さないフォルダにあり、リンクしない）
             name, files = f"{name}（{len(files)} 件）" if files else name, []
@@ -2625,12 +2603,12 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     for d, rels, ver, stem in plan:
         files = []
         _, status_, tag_ = doc_version(root, d, rels)
-        if status_ == "作成中" and tag_ and rels:   # マイナーの記録があるのに版が上がらないときは、黙らず理由を出す
-            why = minor_of(root, d, rels, tag_, int(re.findall(r"\d+", tag_)[0]))[1]
-            if why:
-                warnings.append(f"{d['id']}: {why}")
+        if tag_ and rels:   # 2 版目からの版に、改版の記録（種別・承認者）の欠けや食い違いがあれば黙らず出す
+            warnings += [f"{d['id']}: {m}" for m in REV.doc_problems(root, rev_recs, tag_.split("/")[0], int(re.findall(r"\d+", tag_)[0]),
+                                                                    d["id"], rels, PEOPLE.by_id, status_ == "承認済")]
         revs = REV.rows(root, d["id"], tag_prefix(d), rels, (ver, status_), today, PEOPLE.name, rev_recs)   # 改版履歴（全部の形式に同じ行）
         render_forms.REVISIONS = REV.table_rows(revs)
+        cover = cover_version(ver, status_)
         fmts = d.get("formats") or ["html"]
         vs = views.get(d["id"], srcs)   # サブシステムごとに分けた版は、その版の行に絞った原本で作る
         form = d.get("form") if isinstance(d.get("form"), dict) else None
@@ -2641,7 +2619,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                     if isinstance(vs.get(r), dict) and not vs[r].get("_broken")}}   # この文書の原本が勝つ（specs/ の詳細は原本の表に無い）
             if d["id"] in views:
                 data["_subsystems_srcs"] = srcs   # サブシステムの構成の図は全部の原本で数える
-            pages[name] = document_html(d, parts, vs, no_meta, project, version(root, d.get("stage", "")), today,
+            pages[name] = document_html(d, parts, vs, no_meta, project, cover, today,
                                         root, name, data, revs)
             figs[d["id"]] = pages[name].count('<figure class="fig"')
             files.append(name)
@@ -2652,7 +2630,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                 warnings.append(f"{d['id']}: 様式のファイル {form.get('file')} が無い（作らなかった）")
             else:
                 ctx = {"name": project.get("name", ""), "customer": project.get("customer", ""), "date": today,
-                       "date_ja": jdate(today), "version": version(root, d.get("stage", "")), "template": form.get("file", ""),
+                       "date_ja": jdate(today), "version": cover, "template": form.get("file", ""),
                        "lists": lists}
                 res = render_forms.fill(form, tpl, d, parts, srcs, no_meta, ctx, out / name, helpers)
                 warnings += [f"{d['id']}: {w}" for w in res.pop("warnings", [])]
@@ -2661,7 +2639,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                     forms[d["id"]] = res
         elif "docx" in fmts:
             name = f"{stem}.docx"
-            document_docx(d, parts, srcs, no_meta, project, version(root, d.get("stage", "")), today, out / name)
+            document_docx(d, parts, srcs, no_meta, project, cover, today, out / name)
             files.append(name)
         per = []
         if d.get("each"):   # 個別の設計書（1 件 1 ファイルの Excel。tools/design_books.py）

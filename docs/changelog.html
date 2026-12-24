@@ -290,7 +290,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td>文書管理</td>
-<td><div class="cw xl">フォルダ構成と配置（どのフォルダにどの文書を置くか。置き場は <code class="nw">tools/deliverable_paths.py</code> と目録から作る。1 つのフォルダの文書は先の 3 つと件数）・版数の付け方・改版履歴・ファイル名・保管と廃棄・アクセス権・版を管理する対象の分担。版数の上げ方の図。表は <code class="nw">management.documents</code> の <code class="nw">layout</code>・<code class="nw">numbering</code>・<code class="nw">naming</code>・<code class="nw">retention</code>・<code class="nw">access</code>・<code class="nw">boundary</code> で差し替えられる。スライドは 5 枚</div></td>
+<td><div class="cw xl">フォルダ構成と配置（どのフォルダにどの文書を置くか。置き場は <code class="nw">tools/deliverable_paths.py</code> と目録から作る。1 つのフォルダの文書は先の 3 つと件数）・版数の付け方・改版履歴・ファイル名・保管と廃棄・アクセス権・版を管理する対象の分担。版数の上げ方の図。表は <code class="nw">management.documents</code> の <code class="nw">layout</code>・<code class="nw">numbering</code>・<code class="nw">naming</code>・<code class="nw">retention</code>・<code class="nw">access</code>・<code class="nw">boundary</code> で差し替えられる。スライドは 6 枚</div></td>
 </tr>
 <tr>
 <td>レビュー管理（新しい節）</td>
@@ -303,9 +303,9 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<p>版の上げ方は道具にも入れた。承認の後の誤字・体裁だけの直しは、改版の記録（<code>docs/00-project/revisions.yaml</code>）に <code class="nw">req/v1.1</code> の行を足すと、承認なしで「v1.1」になる。記録を書いた後に原本を変えると「v2案」に戻り、行の追加・削除と数字・ID の変更がある直しはマイナーにできない。計画書の版の表と図は、道具と同じ定義（<code class="nw">tools/revisions.py</code> の <code class="nw">version_rules</code>）から作る。</p>
+<p>版の上げ方は道具の版の形（<code class="nw">vN</code> と <code class="nw">v(N+1)案</code>）に合わせ、違いは承認の経路で持つ。内容の改訂は発注元の承認、誤字・体裁だけの直しは開発側の PM の承認（発注元に知らせ、発注元は内容の改訂だと申し出られる）。2 版目からは改版の記録（<code>docs/00-project/revisions.yaml</code>）に改訂の種別 <code class="nw">kind</code> と承認者を書き、欠け・内容の改訂を発注元が承認していない・誤字・体裁の版に行や数字の差がある、を spec_check の E4（フェーズゲートではエラー）と render の警告で出す。計画書の版の表と承認の経路の表は、道具と同じ定義（<code class="nw">tools/revisions.py</code>）から作る。保管と廃棄の表に、環境に置くデータ（移行データの写し・匿名にしたデータ）の行を足した。</p>
 <p>あわせて、客先が読む文から内部の語を外した（開発計画と文書管理の既定の文は PR・main・CI・タグ名を使わない言い方にした。生成するファイルの作成者と更新者の属性は空にし、様式の Word・Excel の末尾の道具の名前を消した）。</p>
-<p><strong>同期した案件への影響</strong>: PJ 計画書に章が 1 つ増え、第 4 部の節が 1 つ増える。<code class="nw">development</code> を書くまで spec_check に O3 の警告が 1 件出て、要件の承認（<code class="nw">--release req</code>）では通らない。開発の方針を書く。</p>
+<p><strong>同期した案件への影響</strong>: PJ 計画書に章が 1 つ増え、第 4 部の節が 1 つ増える。<code class="nw">development</code> を書くまで spec_check に O3 の警告が 1 件出て、要件の承認（<code class="nw">--release req</code>）では通らない。開発の方針を書く。また、2 版目以降の承認（<code class="nw">req/v2</code>・<code class="nw">spec/v2</code> 以降）では、改版の記録に改訂の種別と承認者が無いとフェーズゲートを通らない。</p>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
 <table class="n1 n2 n3">

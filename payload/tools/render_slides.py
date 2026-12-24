@@ -3661,6 +3661,14 @@ def render(root: pathlib.Path, out: pathlib.Path, mapping_path: pathlib.Path = M
         VIEW = None
 
 
+def cover_text(revs: list) -> str:
+    """表紙の版の行。改版履歴の最後の行と同じ版を出す（「案」は承認の前）。"""
+    if not revs:
+        return "版: 作業中（未承認）"
+    v = str(revs[-1][0])
+    return f"版: {v}（{'承認前' if v.endswith('案') else '承認済'}）"
+
+
 def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     global PEOPLE
     PEOPLE = PPL.load_names(root) if hasattr(PPL, "load_names") else PPL.load(root)   # 人の呼び名と、人以外の ID の名前（文の言い換え）
@@ -3687,15 +3695,16 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     proj = load_yaml(root, "project.yaml") or {}
     s = deck.add("表紙", doc["title"])
     pj = proj.get("project", proj) if isinstance(proj, dict) else {}
+    revs = (FRONT.get(doc["id"]) or {}).get("revisions")
+    cover = cover_text(revs or [])   # 版は render.py が渡す改版履歴の行から（原本が変わったかは render.py が知っている）
+    if revs is None:   # render.py を通さずに作るとき: 承認のタグと改版の記録から（承認前の行は出さない）
+        revs = REV.table_rows(REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", PEOPLE.name))
     s.placeholders[1].text = "\n".join([str(pj.get("name") or doc.get("project", "案件の名前")),
-                                        "版: 作業中（未承認）", f"文書 ID: {doc['id']}"]
+                                        cover, f"文書 ID: {doc['id']}"]
                                        + (["社内用（客先と Pages には出さない）"] if str(doc.get("audience") or "") == "社内" else []))
     global REF
     cat = (FRONT.get(doc["id"]) or {}).get("catalog") or load_yaml(root, "docs/documents.yaml") or {}   # render.py は分けた版を含む目録を渡す
     REF = REFS.Refs(root, cat, REFS.load_inputs(root))
-    revs = (FRONT.get(doc["id"]) or {}).get("revisions")
-    if revs is None:   # render.py を通さずに作るとき: 承認のタグと改版の記録から（承認前の行は出さない）
-        revs = REV.table_rows(REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", PEOPLE.name))
     front_pages(deck, root, cat, doc["id"], revs)
     toc_at = len(prs.slides)
     deck.front = False

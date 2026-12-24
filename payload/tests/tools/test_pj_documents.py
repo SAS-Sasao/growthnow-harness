@@ -31,13 +31,13 @@ def _tables(plan, skey):
 
 
 def test_文書管理は配置と版数とファイル名と保管と権限を持ち_レビューの流れはレビュー管理にある():
-    assert list(_tables(PLAN, "documents")) == ["版数の付け方", "版を管理する対象の分担", "ファイル名の付け方", "アクセス権", "フォルダ構成と配置",
+    assert list(_tables(PLAN, "documents")) == ["版数の付け方", "改訂の承認の経路", "版を管理する対象の分担", "ファイル名の付け方", "アクセス権", "フォルダ構成と配置",
                                               "保管と廃棄"]
     assert list(_tables(PLAN, "review")) == ["レビューの依頼の場所", "フォルダ", "レビューの流れ"]
     keys = pm.GROUPS[None]
     assert keys.index("review") == keys.index("documents") + 1 and "review" not in pm.SECTION_KEYS
     versions = " ".join(str(c) for r in _tables(PLAN, "documents")["版数の付け方"][2] for c in r)
-    for w in ("v1.1", "メジャー", "マイナー", "再び承認する", "改版履歴"):
+    for w in ("v2（誤字・体裁）", "v2（内容の改訂）", "再び承認する", "開発側の PM"):
         assert w in versions, w
 
 
@@ -57,10 +57,10 @@ def test_フォルダ構成は置き場の関数から引き_社内の文書は�
 def test_文書管理の表は案件が書けば差し替わる():
     plan = {"management": {"documents": {"numbering": [{"version": "A 版", "when": "承認", "approve": "要る", "reason": "契約"}]}}}
     assert [r[0] for r in _tables(plan, "documents")["版数の付け方"][2]] == ["A 版"]
-    assert len(_tables(plan, "documents")["保管と廃棄"][2]) == 4
+    assert len(_tables(plan, "documents")["保管と廃棄"][2]) == 5
 
 
-def test_版数の図は承認の要らないマイナーを破線にし_HTML_の第4部に両方の図が出る():
+def test_版数の図は発注元の承認を通さない版を破線にし_HTML_の第4部に両方の図が出る():
     import render
     d = pm.dev_flow("doc_versions", PLAN)
     assert [b["dashed"] for b in d["boxes"]] == [False, False, True, False]
@@ -102,8 +102,13 @@ def _source(text, limit="30 分"):
     return f"items:\n  - {{id: FR-001, text: {text}, limit: {limit}}}\n"
 
 
-def _minor(root, version="req/v1.1"):
-    _write(root, "docs/00-project/revisions.yaml", f"revisions:\n  - {{version: {version}, docs: [DOC-R01], summary: 誤字の直し（FR-001）}}\n")
+PEOPLE = {"SH-01": {"id": "SH-01", "side": "発注元"}, "SH-18": {"id": "SH-18", "side": "開発側"}}
+
+
+def _record(root, kind="誤字・体裁", by="SH-18", version="req/v2"):
+    row = f"version: {version}, docs: [DOC-R01], summary: 誤字の直し（FR-001）"
+    row += (f", kind: {kind}" if kind else "") + (f", approved_by: {by}" if by else "")
+    _write(root, "docs/00-project/revisions.yaml", f"revisions:\n  - {{{row}}}\n")
 
 
 def _commit(root, msg):
@@ -132,48 +137,111 @@ def _history(root):
     return REV.rows(root, "DOC-R01", "req", [SRC], (ver, status), "2027-01-01")
 
 
-def test_誤字の直しは改版の記録を書くと承認なしで_v1_1_になる(approved):
-    _write(approved, SRC, _source("ログインできるようにする"))
-    assert _version(approved)[:2] == ("v2案", "作成中")   # 記録が無ければ内容の改訂とみなす
-    _minor(approved)
-    assert _version(approved) == ("v1.1", "承認済", "req/v1")   # コミットの前（直している途中）
-    _commit(approved, "typo")
-    assert _version(approved) == ("v1.1", "承認済", "req/v1")
-    rows = _history(approved)
-    assert [r["version"] for r in rows] == ["v1", "v1.1"]
-    assert "誤字" not in rows[0]["summary"]
-    assert "誤字" in rows[1]["summary"] and "承認不要" in rows[1]["approver"]
-
-
-def test_数字や_ID_や行が変わる直しはマイナーにできない(approved):
+def _problems(root, approved=True, latest=2):
     import revisions as REV
-    _minor(approved)
+    return REV.doc_problems(root, REV.load(root), "req", latest, "DOC-R01", [SRC], PEOPLE, approved)
+
+
+def test_誤字の直しは開発側の_PM_が承認してタグを打つと_v2_になり_履歴に種別と承認者が出る(approved):
+    _write(approved, SRC, _source("ログインできるようにする"))
+    _record(approved)
+    _commit(approved, "typo")
+    assert _version(approved)[:2] == ("v2案", "作成中")   # 承認（タグ）の前は案のまま
+    assert not _problems(approved, approved=False, latest=1)
+    _git(approved, "tag", "req/v2")
+    assert _version(approved) == ("v2", "承認済", "req/v2")
+    rows = _history(approved)
+    assert [r["version"] for r in rows] == ["v1", "v2"]
+    assert rows[1]["summary"].startswith("（誤字・体裁の直し）") and rows[1]["approver"] == "SH-18"
+    assert not _problems(approved)
+
+
+def test_数字や行が変わる直しは誤字_体裁にできない(approved):
+    import revisions as REV
+    _record(approved)
     for text in (_source("ログインできるようにする", "60 分"), _source("ログインできるようにする") + "  - {id: FR-002, text: 帳票を出す}\n"):
         _write(approved, SRC, text)
-        assert _version(approved)[:2] == ("v2案", "作成中")
-        assert REV.minor(approved, REV.load(approved), "req", 1, "DOC-R01", [SRC])[1]   # 理由を返す（render の警告に出す）
+        assert any("行の追加・削除か数字・ID" in m for m in _problems(approved, approved=False, latest=1))
+        errs = REV.gate_problems(approved, REV.load(approved), PEOPLE, "req", "req/v2")
+        assert any("行の追加・削除か数字・ID" in m for m in errs), errs
 
 
-def test_記録の後に原本を変えると_マイナーの版のままにしない(approved):
-    _write(approved, SRC, _source("ログインできるようにする"))
-    _minor(approved)
-    _commit(approved, "typo")
-    _write(approved, SRC, _source("ログインできないようにする"))   # 数字も行も変えずに意味を変える
+@pytest.mark.parametrize("kind,by,word", [(None, "SH-18", "改訂の種別"), ("内容", None, "承認者"), ("内容", "SH-18", "発注元にする")])
+def test_種別や承認者が欠けた版は道具が決めずに言う(approved, kind, by, word):
+    _write(approved, SRC, _source("ログインできないようにする"))
+    _record(approved, kind, by)
     _commit(approved, "change")
-    assert _version(approved)[:2] == ("v2案", "作成中")
-    assert [r["version"] for r in _history(approved)] == ["v1", "v1.1", "v2案"]   # 出した v1.1 は履歴に残る
+    _git(approved, "tag", "req/v2")
+    assert any(word in m for m in _problems(approved)), _problems(approved)
 
 
-def test_版の表と図の名前は道具が出す版の名前と同じ定義から作る(approved):
+def test_承認の直前の検査は記録の無い版と欠けを_E4_のエラーにし_作業中は警告(approved):
+    import spec_check
+    _write(approved, "docs/01-requirements/02-business/stakeholders.yaml",
+           "items:\n  - {id: SH-01, side: 発注元}\n  - {id: SH-18, side: 開発側}\n")
+    _write(approved, SRC, _source("ログインできないようにする"))
+    def e4(release, gate=None):
+        rep = spec_check.run(approved, release, False, gate)
+        return [(i["level"], i["msg"]) for i in rep.items if i["code"] == "E4"]
+    assert any(l == "error" and "記録が無い" in m for l, m in e4("req", "req/v2"))
+    _record(approved, kind=None)
+    assert any(l == "warn" and "改訂の種別" in m for l, m in e4(None))
+    assert any(l == "error" and "改訂の種別" in m for l, m in e4("req", "req/v2"))
+    _record(approved, kind="内容", by="SH-01")
+    assert not e4("req", "req/v2")
+
+
+def test_小数の版は記録の形の誤りにする(approved):
+    import revisions as REV
+    _record(approved, version="req/v1.1")
+    assert any("小数の版" in m for m in REV.problems(approved))
+
+
+def test_版の表と図の版の名前は道具が出す版の名前と同じ定義から作る(approved):
     import revisions as REV
     heads = [r[0] for r in _tables(PLAN, "documents")["版数の付け方"][2]]
-    assert heads == [REV.label(1, draft=True), REV.label(1), REV.label(1, 1) + "（マイナー）", REV.label(2) + "（メジャー）"]
+    assert heads == [REV.label(1, draft=True), REV.label(1), REV.label(2) + "（誤字・体裁）", REV.label(2) + "（内容の改訂）"]
     assert [b["head"] for b in pm.dev_flow("doc_versions", PLAN)["boxes"]] == heads
     made = [_version(approved)[0]]
     _write(approved, SRC, _source("ログインできるようにする"))
-    _minor(approved)
     made.append(_version(approved)[0])
-    assert made == [REV.label(1), REV.label(1, 1)]
+    _commit(approved, "typo")
+    _git(approved, "tag", "req/v2")
+    made.append(_version(approved)[0])
+    assert made == [REV.label(1), REV.label(2, draft=True), REV.label(2)]
+    assert all(v in " ".join(str(c) for r in _tables(PLAN, "documents")["版数の付け方"][2] for c in r) for v in made)
+
+
+def test_表紙と成果物一覧と改版履歴の版は同じで_タグ名を出さない(tmp_path):
+    pytest.importorskip("pptx")
+    import render
+    import test_pj_dev as T
+    from pptx import Presentation
+    root = T._project(tmp_path, T._plan())
+    _write(root, "docs/documents.yaml", (ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    plan = (root / SRC).read_text(encoding="utf-8")
+    _write(root, SRC, plan + "\nnote_typo: ログインできるよにする\n")
+    _git(root, "init", "-q")
+    _commit(root, "v1")
+    _git(root, "tag", "req/v1")
+    _write(root, SRC, plan + "\nnote_typo: ログインできるようにする\n")
+    _write(root, "docs/00-project/revisions.yaml",
+           "revisions:\n  - {version: req/v2, kind: 誤字・体裁, approved_by: 開発側の PM, summary: 誤字の直し}\n")
+    _commit(root, "typo")
+    _git(root, "tag", "req/v2")
+    res = render.render(root, root / "deliverables", today="2026-12-24", office_fit="off")
+    assert not [w for w in res["warnings"] if "改版の記録" in w]
+
+    def text(f):
+        h = re.sub(r"(?s)<(script|style)\b.*?</\1>", " ", f.read_text(encoding="utf-8"))
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h))
+    doc = text(next((root / "deliverables").rglob("DOC-P01_*.html")))
+    assert "版 v2（承認済）" in doc and "いまの版は v2" in doc and "（誤字・体裁の直し）誤字の直し" in doc and "開発側の PM" in doc
+    index = text(root / "deliverables/index.html")
+    assert re.search(r"DOC-P01 .{0,400}?承認済 .{0,80}? v2 ", index), index[:2000]
+    assert not re.findall(r"(?:req|spec)/v\d", doc + index)
+    cover = Presentation(next((root / "deliverables").rglob("DOC-P01_*.pptx"))).slides[0]
+    assert "版: v2（承認済）" in " ".join(sh.text_frame.text for sh in cover.shapes if sh.has_text_frame)
 
 
 # ---------------------------------------------------------------- 開発計画の既定は、同じ案件の大日程とインフラ方針から引く

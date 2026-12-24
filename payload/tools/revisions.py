@@ -16,10 +16,13 @@
 
 承認の前の版（原本が最新のタグから変わった）は「v(N+1)案」の行。要件のタグを打たない案件では、要件の文書は「v1案」の行のまま進む（設計はタグを待たない）。承認者は revisions.yaml に書いた人（まだ承認していない）。
 
-版の上げ方（文書の版。名前と決まりは label と version_rules が 1 か所の定義。PJ 計画書の表と図もここから作る）:
-- 承認の後の直しは、内容の改訂なら次の版の案「v2案」になり、承認すると「v2」
-- 誤字・体裁だけの直しは、改版の記録に版（例 `req/v1.1`）を書くと、承認なしで「v1.1」になる。記録を書いた時点の原本が v1.1 で、
-  その後に原本を変えると（次の記録が無ければ）「v2案」に戻る。行の追加・削除と、数字・ID の変更がある直しはマイナーにできない
+版の上げ方（文書の版。版の名前・改訂の種別・承認の経路はこのファイルが 1 か所の定義で、PJ 計画書の表と図もここから作る）:
+- 版は v1・v2…（承認のタグの番号）と、承認の前の「v(N+1)案」だけ。小数の版（v1.1）は使わない
+  （共有の場の版の管理では、小数の版は下書きを指すことがあり、承認済の版と取り違える）
+- 承認の後の直しは、改版の記録に改訂の種別 `kind`（内容 / 誤字・体裁）と承認者 `approved_by` を書く。種別は開発側の PM が決める
+- 内容の改訂は発注元が承認し、誤字・体裁だけの直しは開発側の PM が承認する（どちらも、承認してからタグを打つと v(N+1) になる）
+- 誤字・体裁だけと書いた版は、前の版との差に行の追加・削除や数字・ID の変更が無いことを道具が確かめる（skeleton_changes）。
+  言葉の意味が変わっていないかは道具では分からないので、承認する人が差分を読む
 
 生成物を毎回同じ中身にする決まり（render.py の --check）との関係:
 - 日付・版の「案」・〔原本の変更 N 件〕は --check で比べない（render.norm が消す）。タグを打った直後に作り直しを求めないため
@@ -37,7 +40,10 @@ import yaml
 FILE = "docs/00-project/revisions.yaml"
 COLUMNS = [("version", "版", 9), ("date", "日付", 12), ("summary", "変更の概要", 60), ("approver", "承認者", 18)]
 UNSET = "未記入"
-MINOR_APPROVER = "承認不要（誤字・体裁）"
+KIND_CONTENT, KIND_TYPO = "内容", "誤字・体裁"
+KINDS = {KIND_CONTENT: "内容の改訂", KIND_TYPO: "誤字・体裁の直し"}
+DECIDER = "開発側の PM"
+CLIENT_SIDE = "発注元"
 GIT_NOTE = re.compile(r"〔原本の変更[^〕]*〕")   # render.norm が消す（コミットの数は比べない）
 
 
@@ -71,6 +77,10 @@ def problems(root: pathlib.Path) -> list[str]:
             out.append(f"{i} 行目が「version: …」の形になっていない")
         elif not r.get("version"):
             out.append(f"{i} 行目に version（承認のタグ）が無い")
+        elif re.search(r"/v\d+\.\d", str(r["version"])):
+            out.append(f"{i} 行目の version「{r['version']}」が小数の版（req/v2 の形にする。誤字・体裁だけの直しは kind: {KIND_TYPO}）")
+        elif r.get("kind") and str(r["kind"]) not in KINDS:
+            out.append(f"{i} 行目の kind「{r['kind']}」は {KIND_CONTENT} か {KIND_TYPO} にする")
     return out
 
 
@@ -87,9 +97,9 @@ def load(root: pathlib.Path) -> list[dict]:
     return [r for r in rows_ or [] if isinstance(r, dict) and r.get("version")]
 
 
-def label(major: int, minor: int = 0, draft: bool = False) -> str:
-    """版の名前（v1・v1.1・v2案）。道具が出す版も、計画書の表も、この関数で作る。"""
-    return f"v{major}" + (f".{minor}" if minor else "") + ("案" if draft else "")
+def label(major: int, draft: bool = False) -> str:
+    """版の名前（v1・v2案）。道具が出す版も、計画書の表も、この関数で作る。"""
+    return f"v{major}" + ("案" if draft else "")
 
 
 def version_rules() -> list[dict]:
@@ -97,17 +107,28 @@ def version_rules() -> list[dict]:
     return [
         {"version": label(1, draft=True), "when": "承認の前（作成とレビューの間）", "approve": "要らない",
          "reason": "合意していない内容と分かる"},
-        {"version": label(1), "when": "発注元が承認した", "approve": "承認した版", "reason": "以後の変更の基準にする"},
-        {"version": label(1, 1) + "（マイナー）", "when": "承認の後の誤字・体裁の直し（行の増減と数字・ID の変更なし）",
-         "approve": "要らない（改版履歴に書いて知らせる）", "reason": "合意した内容が変わらない", "optional": True},
-        {"version": label(2) + "（メジャー）", "when": "承認の後の内容の改訂（要件・設計・範囲・費用・日程）。承認までは " + label(2, draft=True),
-         "approve": "再び承認する", "reason": "合意し直す"},
+        {"version": label(1), "when": "発注元が承認した", "approve": CLIENT_SIDE, "reason": "以後の変更の基準にする"},
+        {"version": f"{label(2)}（{KIND_TYPO}）", "when": f"承認の後の{KINDS[KIND_TYPO]}（行の増減と数字・ID の変更なし）。承認までは {label(2, draft=True)}",
+         "approve": f"{DECIDER}。発注元には知らせる", "reason": "合意した内容が変わらない", "optional": True},
+        {"version": f"{label(2)}（{KINDS[KIND_CONTENT]}）", "when": f"承認の後の内容の改訂（要件・設計・範囲・費用・日程）。承認までは {label(2, draft=True)}",
+         "approve": f"{CLIENT_SIDE}が再び承認する", "reason": "合意し直す"},
     ]
 
 
-def _ver(v: str) -> tuple[int, int] | None:
-    m = re.search(r"/v(\d+)(?:\.(\d+))?", str(v))
-    return (int(m.group(1)), int(m.group(2) or 0)) if m else None
+def route_rules() -> list[dict]:
+    """改訂の承認の経路（PJ 計画書の「改訂の承認の経路」の表の行）。"""
+    return [
+        {"kind": KINDS[KIND_CONTENT], "approve": f"{DECIDER}が種別を決め、{CLIENT_SIDE}が承認する", "notify": "レビューの依頼で知らせる",
+         "object": "レビューで指摘する"},
+        {"kind": KINDS[KIND_TYPO], "approve": f"{DECIDER}が差分を読んで意味が変わらないことを確かめ、承認する",
+         "notify": "直した箇所と改版履歴を、レビューの依頼と同じ方法で知らせる",
+         "object": f"いつでも「内容の改訂だ」と申し出られる。申し出があれば内容の改訂にして{CLIENT_SIDE}の承認を取り直す（それまでは前の承認の版が正）"},
+    ]
+
+
+def _ver(v: str) -> int | None:
+    m = re.search(r"/v(\d+)(?![\d.])", str(v))
+    return int(m.group(1)) if m else None
 
 
 GATE = re.compile(r"(?<![\w/])(req|spec)/v(\d+)(?![\w.])")
@@ -127,8 +148,7 @@ def gate_words(v):
 
 
 def _num(tag: str) -> int | None:
-    v = _ver(tag)
-    return v[0] if v else None
+    return _ver(str(tag).removesuffix("案"))
 
 
 def _skeleton(v):
@@ -156,63 +176,114 @@ def _show(root: pathlib.Path, rev: str, rel: str):
         return None
 
 
-def _applies(r: dict, doc_id: str | None) -> bool:
-    docs = r.get("docs")
-    return not docs or doc_id is None or doc_id in [str(x) for x in (docs if isinstance(docs, list) else [docs])]
-
-
-def _minor_check(root: pathlib.Path, r: dict, doc_id: str | None, rels: list[str], tag: str) -> tuple[bool, str, bool]:
-    """マイナーの記録 r を確かめる。(記録を書いた時点でマイナーにできる直しか, できないときの理由, 今の原本がその時点のままか)。
-    docs を省いた記録は、原本が変わった文書だけに効く。"""
-    v = str(r["version"])
-    found = _git(root, "log", "-n1", "--format=%H", f"-S{v}", "--", FILE) or []
-    anchor = found[0] if found else ""   # 記録をまだコミットしていなければ、今の原本
-    changed = False
-    for rel in rels:
-        before, at = _show(root, tag, rel), _show(root, anchor, rel)
-        if before is None or at is None or _skeleton(before) != _skeleton(at):
-            return False, f"改版の記録の {v} はマイナーにできない（{rel} に行の追加・削除か、数字・ID の変更がある）", False
-        changed = changed or before != at
-    if rels and not r.get("docs") and not changed:
-        return False, "", False
-    current = not anchor or not rels or not ((_git(root, "diff", "--name-only", anchor, "--", *rels) or [])
-                                             or (_git(root, "status", "--porcelain", "--untracked-files=all", "--", *rels) or []) and
-                                             any(_show(root, "", x) != _show(root, anchor, x) for x in rels))
-    return True, "", current
-
-
-def _minors(recs: list[dict], prefix: str, major: int, doc_id: str | None) -> list[dict]:
-    hit = [r for r in recs if str(r.get("version", "")).split("/")[0] == prefix and (_ver(r.get("version", "")) or (0, 0))[0] == major
-           and _ver(r.get("version", ""))[1] and _applies(r, doc_id)]
-    return sorted(hit, key=lambda r: _ver(r["version"])[1])
-
-
-def minor(root: pathlib.Path, recs: list[dict], prefix: str, major: int, doc_id: str | None, rels: list[str]) -> tuple[int, str]:
-    """承認の版 v{major} の後の、今の原本のマイナーの番号（無ければ 0）と、記録があるのにマイナーにならない理由（無ければ空）。
-    doc_id が None の文書（成果物一覧のように全部の原本から作る文書）には、どの文書向けの記録も効く。"""
+def skeleton_changes(root: pathlib.Path, rels: list[str], base: str, target: str = "") -> list[str]:
+    """base から target（空は今のファイル）の間に、誤字・体裁では説明できない差（行の追加・削除、数字・ID、ファイルの増減）がある原本。"""
     root = pathlib.Path(root)
-    hit = _minors(recs, prefix, major, doc_id)
-    if not hit:
-        return 0, ""
-    last = hit[-1]
-    ok, why, current = _minor_check(root, last, doc_id, rels, f"{prefix}/v{major}")
-    if ok and current:
-        return _ver(last["version"])[1], ""
-    if ok:
-        why = f"改版の記録の {last['version']} の後に原本が変わっている（誤字・体裁だけの直しなら、次の版の記録を足す）"
-    return 0, why
+    out = []
+    for rel in rels:
+        a, b = _show(root, base, rel), _show(root, target, rel)
+        if (a is None and b is None):
+            continue
+        if a is None or b is None or _skeleton(a) != _skeleton(b):
+            out.append(rel)
+    return out
 
 
-def _entries(recs: list[dict], prefix: str, n: int, doc_id: str) -> list[dict]:
+def _entries(recs: list[dict], prefix: str, n: int, doc_id: str | None) -> list[dict]:
+    """版 {prefix}/v{n} の改版の記録。doc_id を渡すと、その文書に付くものだけ。"""
     out = []
     for r in recs:
         v = str(r.get("version", ""))
-        if v.split("/")[0] != prefix or _ver(v) != (n, 0):
+        if v.split("/")[0] != prefix or _ver(v) != n:
             continue
         docs = r.get("docs")
-        if docs and doc_id not in [str(x) for x in (docs if isinstance(docs, list) else [docs])]:
+        if docs and doc_id is not None and doc_id not in [str(x) for x in (docs if isinstance(docs, list) else [docs])]:
             continue
         out.append(r)
+    return out
+
+
+def _who(r: dict) -> list[str]:
+    v = r.get("approved_by")
+    return [str(x) for x in (v if isinstance(v, list) else [v] if v else [])]
+
+
+def kind_problems(root: pathlib.Path, recs: list[dict], prefix: str, n: int, doc_id: str | None, rels: list[str],
+                  people: dict | None = None, base: str = "", target: str = "") -> list[str]:
+    """2 版目からの改版の記録の欠けと食い違い。記録が無い・種別や承認者が無い・内容の改訂を発注元が承認していない・
+    誤字・体裁だけと書いた版に行や数字・ID の差がある。道具は黙ってどちらかの種別に決めない。
+    people: 人の ID → 行（side で発注元かを見る）。base: 前の版のタグ（差を見る）。"""
+    if n < 2:
+        return []
+    name = f"{prefix}/v{n}"
+    ents = _entries(recs, prefix, n, doc_id)
+    if not ents:
+        return [f"{name} の改版の記録が無い。{DECIDER}が改訂の種別（kind: {KIND_CONTENT} か {KIND_TYPO}）と承認者（approved_by）を書く"]
+    out = []
+    for r in ents:
+        kind = str(r.get("kind") or "")
+        if kind not in KINDS:
+            out.append(f"{name} の改版の記録に改訂の種別（kind: {KIND_CONTENT} か {KIND_TYPO}）が無い。{DECIDER}が決めて書く")
+        if not _who(r):
+            out.append(f"{name} の改版の記録に承認者（approved_by）が無い")
+        elif kind == KIND_CONTENT:
+            sides = [str((people or {}).get(x, {}).get("side") or "") for x in _who(r)]
+            if all(sides) and CLIENT_SIDE not in sides:
+                out.append(f"{name} は内容の改訂なので、承認者は{CLIENT_SIDE}にする（{'・'.join(_who(r))} は{CLIENT_SIDE}でない）")
+    if base and all(str(r.get("kind")) == KIND_TYPO for r in ents):
+        for rel in skeleton_changes(root, rels, base, target):
+            out.append(f"{name} は{KINDS[KIND_TYPO]}としているが、{rel} に行の追加・削除か数字・ID の変更がある。"
+                       f"kind: {KIND_CONTENT} にして{CLIENT_SIDE}の承認を取る")
+    return list(dict.fromkeys(out))
+
+
+def _tag(root: pathlib.Path, name: str) -> str:
+    """タグがあれば name、無ければ空。"""
+    return name if _git(root, "rev-parse", "-q", "--verify", f"refs/tags/{name}") else ""
+
+
+def doc_problems(root: pathlib.Path, recs: list[dict], prefix: str, latest: int, doc_id: str | None, rels: list[str],
+                 people: dict | None, approved: bool) -> list[str]:
+    """文書 1 つの、いまの版の改版の記録の問題（render の警告）。latest: 最新の承認の版の番号。
+    approved: いまの原本が v{latest} のまま。False なら次の版の案（記録がまだ無いのは作業の途中なので言わない）。
+    前の版から原本が変わっていない文書は見ない。"""
+    root = pathlib.Path(root)
+    n = latest if approved else latest + 1
+    if n < 2:
+        return []
+    base = _tag(root, f"{prefix}/v{n - 1}")
+    target = f"{prefix}/v{latest}" if approved else ""
+    if base and not any(_show(root, base, r) != _show(root, target, r) for r in rels):
+        return []
+    if not approved and not _entries(recs, prefix, n, doc_id):
+        return []
+    return kind_problems(root, recs, prefix, n, doc_id, rels, people, base, target)
+
+
+SOURCE_DIRS = {"req": ["docs/01-requirements"], "spec": ["docs/01-requirements", "docs/02-design", "specs"]}
+
+
+def gate_problems(root: pathlib.Path, recs: list[dict], people: dict | None, release: str | None,
+                  gate_name: str | None = None) -> list[str]:
+    """改版の記録の欠けと食い違い（spec_check の E4）。2 版目からの記録を全部見る。
+    release と gate_name（承認の直前）なら、その版は記録が無いことも言い、今の原本を前の版と比べる。"""
+    root = pathlib.Path(root)
+    gate = (gate_name.split("/")[0], _ver(gate_name)) if release and gate_name else None
+    vers = {(str(r["version"]).split("/")[0], _ver(r["version"])) for r in recs}
+    if gate and gate[1]:
+        vers.add(gate)
+    out = []
+    for prefix, n in sorted((p, n) for p, n in vers if p in SOURCE_DIRS and n and n > 1 and (not release or p == release)):
+        base = _tag(root, f"{prefix}/v{n - 1}")
+        target = "" if (prefix, n) == gate else _tag(root, f"{prefix}/v{n}")
+        rels = []
+        if base:
+            dirs = SOURCE_DIRS[prefix]
+            changed = (_git(root, "-c", "core.quotepath=false", "diff", "--name-only", base, *([target] if target else []), "--", *dirs) or [])
+            if not target:
+                changed += _git(root, "-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard", "--", *dirs) or []
+            rels = [r for r in dict.fromkeys(changed) if r.endswith((".yaml", ".yml"))]
+        out += kind_problems(root, recs, prefix, n, None, rels, people, base, target)
     return out
 
 
@@ -226,7 +297,10 @@ def _approver(entries: list[dict], name_of) -> str:
 
 
 def _summary(entries: list[dict]) -> str:
-    return "。".join(str(r["summary"]).strip().rstrip("。") for r in entries if r.get("summary")) or UNSET
+    """変更の概要。2 版目からは頭に改訂の種別を出す（発注元が、自分の承認を通った版かを見分ける）。"""
+    text = "。".join(str(r["summary"]).strip().rstrip("。") for r in entries if r.get("summary")) or UNSET
+    kinds = list(dict.fromkeys(KINDS[str(r["kind"])] for r in entries if str(r.get("kind")) in KINDS and (_ver(r.get("version", "")) or 0) > 1))
+    return f"（{'・'.join(kinds)}）{text}" if kinds else text
 
 
 def _date(entries: list[dict], fallback: str) -> str:
@@ -258,10 +332,6 @@ def rows(root: pathlib.Path, doc_id: str, prefix: str, rels: list[str], working:
             out.append({"version": f"v{_num(t)}", "date": _date(ents, tag_date), "approved": True,
                         "summary": _summary(ents) + (f"〔原本の変更 {n} 件〕" if n else ""),
                         "approver": _approver(ents, name_of)})
-        for r in _minors(recs, prefix, _num(t), doc_id):   # 承認なしで出した版（誤字・体裁だけの直し）
-            if _minor_check(root, r, doc_id, rels, t)[0]:
-                out.append({"version": label(*_ver(r["version"])), "date": str(r.get("date") or today), "approved": True,
-                            "summary": _summary([r]), "approver": _approver([r], name_of) if r.get("approved_by") else MINOR_APPROVER})
         prev = t
     if working and working[1] == "作成中":
         n = _num("x/" + working[0]) or (_num(tags[-1]) + 1 if tags else 1)
@@ -272,7 +342,7 @@ def rows(root: pathlib.Path, doc_id: str, prefix: str, rels: list[str], working:
     have = {r["version"].rstrip("案") for r in out}
     for r in recs:
         v = str(r.get("version", ""))
-        if v.split("/")[0] != prefix or _num(v) is None or _ver(v)[1] or f"v{_num(v)}" in have:
+        if v.split("/")[0] != prefix or _num(v) is None or f"v{_num(v)}" in have:
             continue
         docs = r.get("docs")
         if docs and doc_id not in [str(x) for x in (docs if isinstance(docs, list) else [docs])]:
@@ -282,7 +352,7 @@ def rows(root: pathlib.Path, doc_id: str, prefix: str, rels: list[str], working:
         out.append({"version": f"v{_num(v)}", "date": str(r.get("date") or ""), "approved": True,
                     "summary": _summary([r]), "approver": _approver([r], name_of)})
         have.add(f"v{_num(v)}")
-    out.sort(key=lambda r: _ver("x/" + r["version"]) or (0, 0))
+    out.sort(key=lambda r: _num("x/" + r["version"].rstrip("案")) or 0)
     return out
 
 

@@ -201,3 +201,33 @@ def test_シナリオ5_合意の期限を過ぎた未合意の項目を知らせ
     assert after.returncode == 1
     line = next(x for x in after.stdout.splitlines() if "PK2" in x)
     assert "議事録の承認フロー" in line and "2027-01-09" in line and "INQ-012" in line
+
+
+def test_シナリオ6_アジャイルを選ぶと契約前の確認9項目が問いに出て選んだ方式が開発計画の方針に出る(tmp_path):
+    # 前提: 開発方式にアジャイルを選び、契約前の確認をまだしていない案件
+    root = agreed_project(tmp_path)
+    kp = root / "docs/00-project/kickoff.yaml"
+    doc = yaml.safe_load(kp.read_text(encoding="utf-8"))
+    doc["method"] = {"choice": "アジャイル", "reason": "発注元が優先順位を毎回決め、作りながら要件を固めるため", "scope": "",
+                     "agile_checks": []}
+    kp.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    # 操作: 問いの一覧を出し、検査する
+    q = run(root, "questions")
+    c = run(root, "check", "--today", "2027-01-10")
+    # 結果: 契約前の確認の問いが出て、9 項目の空きが PK5 で出る
+    assert "KO.1.3" in q.stdout
+    assert c.returncode == 1 and "PK5" in c.stdout and "9 項目" in c.stdout
+    # 操作: 9 項目の結果を書く
+    cl = yaml.safe_load(CHECKLIST.read_text(encoding="utf-8"))
+    doc["method"]["agile_checks"] = [{"no": a["no"], "result": "済", "note": ""} for a in cl["agile_checks"]]
+    kp.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    c = run(root, "check", "--today", "2027-01-10")
+    # 結果: PK5 は消え、PJ 計画書の開発の方針の表に選んだ方式と理由が出る
+    assert "PK5" not in c.stdout and c.returncode == 0, c.stdout
+    sys.path.insert(0, str(ROOT / "tools"))
+    import pj_manage
+    import render
+    plan = render.sources(root)["docs/01-requirements/04-plan/plan.yaml"]
+    t = next(p for p in pj_manage.section_parts("dev_approach", plan) if p[0] == "table")
+    row = dict(zip(t[1], t[2][0]))
+    assert row["項目"] == "開発方式" and row["選んだもの"] == "アジャイル" and "優先順位" in row["理由"]

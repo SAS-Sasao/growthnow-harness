@@ -258,17 +258,14 @@ def has_actual(it: dict) -> bool:
 
 
 def deliverable_label(it: dict, ref: dict, say) -> str:
-    """L5 の見せる名前: 文書なら「DOC-R01 業務要件定義書 1〜3 章」「DOC-D23 画面詳細設計書（ログイン）」。ほかは deliverable のまま。"""
+    """L5 の見せる名前: 文書なら「DOC-R01 業務要件定義書（1〜3 章）」「DOC-D23 画面詳細設計書（ログイン）」。ほかは deliverable のまま。"""
     deliv = _s(it.get("deliverable"))
     d = ref["d"]
     if d is None:
         return (say(deliv) if deliv else ref["doc"]) or "—"
     label = f"{ref['doc']} {d.get('name')}"
-    if ref["parts"]:
-        label += " " + parts_label(ref["parts"], d)
-    if ref["target"]:
-        label += f"（{say(ref['target'])}）"
-    return label
+    inner = ([parts_label(ref["parts"], d)] if ref["parts"] else []) + ([say(ref["target"])] if ref["target"] else [])
+    return label + (f"（{'・'.join(inner)}）" if inner else "")   # 「DOC-R01 業務要件定義書（1〜3 章）」（backlog 341）
 
 
 def of_items(ref: dict) -> bool:
@@ -371,17 +368,37 @@ def check_docs(plan: dict, catalog: dict | None = None, root: pathlib.Path | Non
 MAX_DOC_ROWS = 3   # 1 文書の章の行の上限（tools/wbs_catalog.py の分け方と同じ）
 
 
+REQ_DOC = re.compile(r"^DOC-R\d")   # 要件定義の工程の文書（番号が R の文書）。章の範囲で分けてよいのはこれだけ（オーナー決定 2026-12-23）
+
+
 def chapter_rows(wbs: dict, docs: dict[str, dict]) -> list[tuple[str, str, str]]:
-    """W10: 同じ文書を章の範囲で分けた行が上限より多い（手で足した行も数える）。"""
-    got: dict[str, list[str]] = {}
+    """W10: 同じ文書を章の範囲で分けた行が上限より多い（手で足した行も数える）。
+    要件定義の文書（R 系）は、同じフェーズの行を全部数え、上限を超えるか、2 行以上に分けた中に章の範囲でない行（業務ごとの
+    「（受注の章）」など）があれば止める（backlog 341: 業務ごとの行は章の範囲に読めず、前は数えずに通っていた）。
+    ほかの文書は、章の範囲で分けた行だけを文書ごとに数える（前のまま）。"""
+    got: dict[tuple[str, str], list[tuple[str, bool]]] = {}
     for it in wbs.get("items") or []:
         if not isinstance(it, dict):
             continue
         ref = deliverable_ref(it, docs)
-        if ref["d"] is not None and ref["parts"] and not ref["unit"] and not tailor.excluded(ref["d"]):
-            got.setdefault(ref["doc"], []).append(parts_label(ref["parts"], ref["d"]))
-    return [("warn", "W10", f"WBS: {did} を章で分けた行が {len(x)} 行ある（上限 {MAX_DOC_ROWS} 行）: {'・'.join(x)}。章の範囲をまとめる")
-            for did, x in got.items() if len(x) > MAX_DOC_ROWS]
+        if ref["d"] is None or ref["unit"] or tailor.excluded(ref["d"]):
+            continue
+        if REQ_DOC.match(ref["doc"]):
+            by_chapter = bool(ref["parts"]) and not ref["target"]
+            label = parts_label(ref["parts"], ref["d"]) if by_chapter else (ref["target"] or "全体")
+            got.setdefault((ref["doc"], _s(it.get("phase"))), []).append((label, by_chapter))
+        elif ref["parts"]:
+            got.setdefault((ref["doc"], ""), []).append((parts_label(ref["parts"], ref["d"]), True))
+    out = []
+    for (did, _), x in got.items():
+        odd = [label for label, ok in x if not ok] if len(x) > 1 else []
+        if len(x) <= MAX_DOC_ROWS and not odd:
+            continue
+        why = (f"章で分けた行が {len(x)} 行ある（上限 {MAX_DOC_ROWS} 行）" if len(x) > MAX_DOC_ROWS else f" {len(x)} 行に分けている") \
+            + (f"。章の範囲でない分け方（{'・'.join(odd)}）がある" if odd else "")
+        out.append(("warn", "W10", f"WBS: {did} を{why}: {'・'.join(label for label, _ in x)}。"
+                                   f"目次の章の範囲（「1-3」の形）で {MAX_DOC_ROWS} 行以内にまとめる（分ける区切りが無ければ 1 行）"))
+    return out
 
 
 def units_of(root: pathlib.Path, d: dict, cache: dict) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:

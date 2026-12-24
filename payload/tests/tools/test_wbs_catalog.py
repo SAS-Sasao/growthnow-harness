@@ -167,6 +167,32 @@ def test_手で足した章の行が_4_行以上なら_W10(tmp_path):
     assert len(hit) == 1 and "DOC-R01" in hit[0][2] and "4 行" in hit[0][2]
 
 
+def test_要件定義の文書を業務ごとに分けた行は章の範囲でなくても数えて_W10(tmp_path):
+    """backlog 341: R 系の文書は目次の章の範囲で最大 3 行（オーナー決定 2026-12-23）。業務ごとの行（「（受注の章）」）は章の範囲に
+    読めないので、前は W7（中）だけで W10 が数えず、試しの案件で DOC-R01 が 5 行・DOC-R02 が 9 行のまま通っていた。"""
+    root = _root(tmp_path)
+
+    def w10(*delivs, phase="2"):
+        plan = {"wbs": {"items": [{"phase": phase, "deliverable": d} if isinstance(d, str) else d for d in delivs]}}
+        return [x for x in wbs_sheet.check_docs(plan, _cat(root), root) if x[1] == "W10"]
+
+    biz = [f"業務要件定義書（{b}の章）" for b in ("受注", "出荷", "在庫", "請求", "回収")]
+    hit = w10(*biz)
+    assert len(hit) == 1 and hit[0][0] == "warn" and "DOC-R01" in hit[0][2] and "5 行" in hit[0][2]
+    assert "章の範囲でない" in hit[0][2]
+    # 2 行でも、章の範囲でない分け方が混じれば止める
+    hit = w10("DOC-R01 1〜2 章", "業務要件定義書（受注の章）")
+    assert len(hit) == 1 and "章の範囲でない" in hit[0][2] and "受注の章" in hit[0][2]
+    # 章の範囲で 3 行まで・分けない 1 行は通す（1 行の「（受注の章）」は W7 だけ）
+    assert w10("DOC-R01 1〜2 章", "DOC-R01 3 章", "DOC-R01 4〜7 章") == []
+    assert w10("業務要件定義書（受注の章）") == []
+    # 別のフェーズの行（要件の見直しなど）は別に数える
+    assert w10({"phase": "2", "deliverable": "DOC-R01 1〜3 章"}, {"phase": "2", "deliverable": "DOC-R01 4〜7 章"},
+               {"phase": "3", "deliverable": "DOC-R01 3 章"}) == []
+    # 設計以降と計画の文書は前のまま（章の範囲で分けた行だけを数える）
+    assert w10("DOC-P01", "DOC-P01", "DOC-P01", "DOC-P01") == []
+
+
 def test_分かれるファイルと_WBS_の行が_1_対_1_でなければ_W11(tmp_path):
     root = _root(tmp_path, arch=True)
     cat = _cat(root)

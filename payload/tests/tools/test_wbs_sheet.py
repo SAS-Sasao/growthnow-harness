@@ -498,11 +498,11 @@ def test_成果物の行は_doc_parts_か_key_か名前から文書_ID_と章と
         ref = W.deliverable_ref(it, docs)
         return W.deliverable_label(it, ref, say), ref["problems"]
 
-    assert shown({"doc": "DOC-R01", "parts": "1-3", "deliverable": "業務要件定義書"}) == ("DOC-R01 業務要件定義書 1〜3 章", [])
-    assert shown({"doc": "DOC-R01", "parts": "1・4"}) == ("DOC-R01 業務要件定義書 1・4 章", [])
-    assert shown({"key": "req:DOC-R01#1-3", "deliverable": "業務要件定義書"}) == ("DOC-R01 業務要件定義書 1〜3 章", [])
-    assert shown({"deliverable": "DOC-R02 2〜3 章"}) == ("DOC-R02 システム要件定義書 2〜3 章", [])
-    assert shown({"deliverable": "システム要件定義書（非機能要件）"}) == ("DOC-R02 システム要件定義書 3 章", [])
+    assert shown({"doc": "DOC-R01", "parts": "1-3", "deliverable": "業務要件定義書"}) == ("DOC-R01 業務要件定義書（1〜3 章）", [])
+    assert shown({"doc": "DOC-R01", "parts": "1・4"}) == ("DOC-R01 業務要件定義書（1・4 章）", [])
+    assert shown({"key": "req:DOC-R01#1-3", "deliverable": "業務要件定義書"}) == ("DOC-R01 業務要件定義書（1〜3 章）", [])
+    assert shown({"deliverable": "DOC-R02 2〜3 章"}) == ("DOC-R02 システム要件定義書（2〜3 章）", [])
+    assert shown({"deliverable": "システム要件定義書（非機能要件）"}) == ("DOC-R02 システム要件定義書（3 章）", [])
     assert shown({"deliverable": "画面詳細設計書（ログイン）"})[0].endswith(" 画面詳細設計書（ログイン）")
     assert shown({"deliverable": "ソースと単体テストの結果（受注）"}) == ("ソースと単体テストの結果（受注）", [])   # 文書でなければそのまま
     assert shown({"doc": "DOC-Z99", "deliverable": "何か"})[1] == ["文書 ID「DOC-Z99」が目録（documents.yaml）に無い"]
@@ -521,7 +521,7 @@ def test_成果物の行はコメントに章の名前とファイル_番号の�
                 {"phase": "1", "area": "アプリ", "scope": "受注", "task": "業務要件の作成", "doc": "DOC-R01", "parts": "1-3",
                  "deliverable": "業務要件定義書", "by": "設計", "start": "2027-01-04", "end": "2027-01-29"}]}}
     row = next(r for r in W.model(plan)["sheets"][0]["rows"] if r["level"] == 5)
-    assert row["L5"] == "DOC-R01 業務要件定義書 1〜3 章" and row["doc"] == "DOC-R01" and row["parts"] == "1〜3 章"
+    assert row["L5"] == "DOC-R01 業務要件定義書（1〜3 章）" and row["doc"] == "DOC-R01" and row["parts"] == "1〜3 章"
     assert "章: 1 目的と範囲／2 ステークホルダーと会議体／3 業務要件と業務フロー" in row["L5_full"]
     assert "ファイル: deliverables/20-requirements/" in row["L5_full"]
     p = tmp_path / "wbs.xlsx"
@@ -530,6 +530,10 @@ def test_成果物の行はコメントに章の名前とファイル_番号の�
     head = [x.value for x in nl[4]]
     got = [dict(zip(head, r)) for r in nl.iter_rows(min_row=5, values_only=True) if r[head.index("段")] == 5]
     assert got[0]["文書 ID"] == "DOC-R01" and got[0]["章"] == "1〜3 章" and got[0]["ファイル"].startswith("deliverables/20-requirements/")
+    # 客先が読む Excel のフェーズのシートでも、L5 は「名前（章の範囲）」の形（backlog 341）
+    ws = load_workbook(p).worksheets[0]
+    l5 = [ws.cell(row=r, column=W.C["L5"]).value for r in range(W.FIRST, ws.max_row + 1) if ws.cell(row=r, column=W.C["level"]).value == 5]
+    assert l5 == ["DOC-R01 業務要件定義書（1〜3 章）"]
 
 
 def test_検査_W7_目録に無い_W8_廃止の文書_W9_作成が終わったのにファイルが無い(tmp_path):

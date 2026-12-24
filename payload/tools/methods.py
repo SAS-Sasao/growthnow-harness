@@ -534,10 +534,11 @@ def agent_section(ctx: Ctx, agent: str) -> str:
             rows.append(f"| {m['id']} | {m.get('name')} | {req} | {st}（{n}/{total}） | {'・'.join(how) or 'まだ無い'} |")
     out = [SECTION, ""]
     if not rows:
-        out.append("台帳で引く方法はまだ無い。")
+        out.append("台帳で引く方法はまだ無い。方法や実務の記事を調べるときは、先に知見の索引を引く（`.claude/HARNESS.md` の「方法・実務の記事を調べるとき」）。")
     else:
         out += ["作業はこの方法に照らして進める。求めることは台帳（`templates/standards/methods.yaml`）の requires、"
-                "確かめ方の「まだ無い」は検査が無く、自分で照らして結果に書く。", "",
+                "確かめ方の「まだ無い」は検査が無く、自分で照らして結果に書く。"
+                "台帳に無い方法や実務の記事を調べるときは、先に知見の索引を引く（`.claude/HARNESS.md` の「方法・実務の記事を調べるとき」）。", "",
                 "| ID | 方法 | 求めること | 状態（確かめた項目） | 確かめ方 |", "|---|---|---|---|---|", *rows]
     return "\n".join(out) + "\n"
 

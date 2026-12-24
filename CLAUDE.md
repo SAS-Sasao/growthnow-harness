@@ -61,6 +61,12 @@
 - 2026-12-21 までは「試しの PR はマージしない」約束だった。オーナーの決定で #6 → #2 の順に一度マージする（`docs/backlog.md` の次の進め方）。マージの後の汎用版の適用は別のブランチ・別の PR で行う
 - 案件の中で直せない指摘（生成器・様式・担当の定義）は、案件の `docs/00-project/harness-feedback.yaml` に書き、汎用版で直して同期で戻す
 
+## 方法の台帳に方法・実務の記事を足すとき
+
+- `payload/.claude/HARNESS.md` の「方法・実務の記事を調べるとき」の順に従う。最初に知見の索引を引く: `uv --project payload run python payload/tools/knowledge.py search 語`
+- 源は環境変数 `HARNESS_KNOWLEDGE_SOURCES`（索引のパスか URL）で渡す。公開のリポジトリなので、特定の蓄えの URL をこのリポジトリの既定値に書かない（案件の `project.yaml` の `knowledge.sources` に書くのは案件の判断）
+- 源が無ければ終わりの値 2 で止まる。報告に「知見の索引: 源なし」と書く
+
 ## AI のチームを回すとき
 
 - 設計チーム等をヘッドレス（`claude -p`）で回すとき、フォルダを信頼していないと `.claude/settings.json` の許可が効かない。`--allowedTools` に git add・commit・push・gh pr のコマンドを渡す（`docs/runbook.md` §2.1）

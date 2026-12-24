@@ -5,6 +5,10 @@
 - 出すと決めた後も audience: 社内 は変えない。成果物一覧の Excel（DOC-X01）・成果物定義書（DOC-X04）に載せず、
   客先の語（N5）・単金（K5）の検査では社内向けとして扱う
 - 「出さない」に戻すと、名前の先頭に _ の無い古いファイルを残さない
+- 公開の範囲で条件を分ける（統括 2026-12-25 の差し替え。backlog 121 のオーナーの決め）。単金・見積・個人の名前を持つ文書
+  （目録の holds_private）と、目録で既定で載せる社内向けの文書（pages: 出す）は、リポジトリも Pages のサイトも非公開と
+  確かめられたときだけ載る（名前は _ のまま。render が書く一覧 _pages-internal.txt を tools/build_pages.py が読む）。
+  公開のとき・確かめられないときに、単金・見積・個人の名前を持つ文書に「出す」の行があれば Pages の組み立てを止める
 """
 import pathlib
 import re
@@ -62,6 +66,14 @@ def _p90_case(tmp_path):
     return root
 
 
+def _not_private(root: pathlib.Path) -> None:
+    """P90 から単金・見積の印（holds_private）を外した目録にする。公開でも載る道（理由と決めた日のある行）を確かめるため。"""
+    p = root / "docs/documents.yaml"
+    cat = yaml.safe_load(p.read_text(encoding="utf-8"))
+    next(d for d in cat["documents"] if d["id"] == "DOC-P90").pop("holds_private", None)
+    p.write_text(yaml.safe_dump(cat, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
 def _files(out: pathlib.Path) -> set[str]:
     return {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
 
@@ -72,6 +84,7 @@ def test_出すと決めた社内向けの文書は_Pages_と成果物一覧の�
     import render
     import spec_check
     root = _p90_case(tmp_path)
+    _not_private(root)   # 単金・見積を持つ文書は公開でも載る道に入らない（下の非公開のサイトの試験）。ここでは公開でも載る道を見る
     out = root / "deliverables"
     render.render(root, out, today="2026-12-25", office_fit="off")
     idx = (out / "index.html").read_text(encoding="utf-8")

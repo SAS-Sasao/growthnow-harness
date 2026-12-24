@@ -311,14 +311,15 @@ def origins(old_snap: dict, new_snap: dict, stage: str, renames: list[tuple[str,
     return out
 
 
-def _fingerprint(rows: dict) -> str:
-    """起点の今の中身（注記の欄を除く）の指紋。確認済の組は、これが変わるまで出さない。
-    起点の ID がいちばん前の段で持つ行だけから作る。確かめる段で比べる範囲が変わっても（設計の段では要件の行だけ、
-    単体テスト仕様の段では設計の機能一覧の行も入る）同じ指紋にし、段を替えて回し直しても確認済を戻さない
-    （独立レビュー rev83 の指摘 3）。"""
-    if rows:
-        first = min(ORDER.get(stage_of(r), 99) for r in rows)
-        rows = {r: v for r, v in rows.items() if ORDER.get(stage_of(r), 99) == first}
+def _fingerprint(rows: dict, before: str | None = None) -> str:
+    """起点の行（注記の欄を除く）の指紋。確認済の組は、これが変わるまで出さない。
+
+    組の指紋は before に組の下流のファイルの段を渡し、その段より前の段にある起点の行だけから作る（受け入れの組なら
+    決定・要件・設計の行、設計の組なら決定・要件の行）。回す段に依らないので、段を替えて回し直しても確認済は戻らない
+    （独立レビュー rev83 の指摘 3）。下流より前の段の行が変われば、その組が出るどの段で回しても戻る（見直し 4904f372 の A。
+    前の形は起点の ID がいちばん前の段で持つ行だけから作り、設計の行の変更で受け入れ・単体テスト仕様の組が戻らなかった）。"""
+    if before is not None:
+        rows = {r: v for r, v in rows.items() if ORDER.get(stage_of(r), 99) < ORDER[before]}
     return hashlib.sha1(_canon({f: _strip(v) for f, v in sorted(rows.items())}).encode()).hexdigest()[:12]
 
 
@@ -389,12 +390,12 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
     content = [o for o in orig if o["kind"] == "中身"]
     recs = records(new_snap)
     rows = forward([o["id"] for o in content], new_snap, recs, stage)
-    finger = {o["id"]: o["fingerprint"] for o in content}
     grouped: dict[str, dict] = {}
     for r in rows:
         pid = f"{r['origin']}>{r['file']}"
         g = grouped.setdefault(pid, {"id": pid, "origin": r["origin"], "file": r["file"], "stage": stage_of(r["file"]),
-                                     "fingerprint": finger[r["origin"]], "rows": [], "direct": False})
+                                     "fingerprint": _fingerprint(recs.get(r["origin"], {}), stage_of(r["file"])),
+                                     "rows": [], "direct": False})
         g["rows"].append({"id": r["id"], "via": r["via"]})
         g["direct"] = g["direct"] or r["from_level"] < ORDER[stage]
     items = list(_ledger(root).get("items") or [])

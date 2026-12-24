@@ -232,7 +232,7 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 |---|---|---|
 | 要件定義 | `system-architect` | アーキテクチャ全体図（`03-system/architecture.yaml`。層・部品・流れ）と、技術スタックの**案**（`03-system/tech-stack.yaml`。候補・選んだ理由・捨てた案・つながる要件の ID） |
 | 設計 | `system-architect` | 設計に合わせて技術スタックを**確定**する（`02-design/00-architecture/tech-stack.yaml`）。決めたことは決定の記録へ |
-| 実装 | `env-engineer` | 開発を始める前に環境を用意する（Dockerfile・`compose.yaml`・`.devcontainer/`・起動の手順）。確定した技術スタックだけを読む |
+| 実装 | `env-engineer` | 開発を始める前に環境を用意する（Dockerfile・`compose.yaml`・`.devcontainer/`・起動の手順）と、アプリの依存の定義・lock（書けるのはこの担当だけ）。確定した技術スタックだけを読む |
 
 既定（理由が無い限り変えない。変えるときは理由を決定の記録に書く）:
 
@@ -249,12 +249,30 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 - 反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）
 - PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す
 - 手元で `terraform apply`・`terraform destroy`・`vercel --prod` は hooks が止める
+- 手元の hooks は誤りを止める層で、壁は鍵の置き場（GitHub の environment の secret）と人の承認である（`.claude/HARNESS.md`「脅威の見方」、`tools/publish_keys.py`）
 
 ## 9. 画面（UI/UX）
 
 - `ux-designer` と、画面を実装するときの担当は、Skill `frontend-design`（Plugin `frontend-design@claude-plugins-official`）に従う。決まりきった見た目（同じ角丸のカードの並び・飾りのグラデーション・全て大文字のラベルなど）を避ける
 - 画面の項目と動きの原本は設計の YAML（`specs/design/{業務}/screens/`）。`frontend-design` は見た目の選び方の指針
 - `.claude/settings.json` の `enabledPlugins` で有効にし、Actions は claude-code-action の `plugins` で入れる
+
+### 9.1 画面の型と共通部品（方法と出典）
+
+画面の繰り返しは人に聞かれる前に道具が数え、担当は候補の採否と理由を書き、決めた型と部品を原本 `docs/02-design/02-screens/ui-parts.yaml` に持つ。
+当てた方法は次のとおり。確かめ方の無い方法は「当てなかった理由」に書く。
+
+| 方法 | 出典 | 実務で何をするか | 当てた所 | 確かめ方 | 当てなかった理由 |
+|---|---|---|---|---|---|
+| 3 回目で共通にする（Rule of three） | https://en.wikipedia.org/wiki/Rule_of_three_(computer_programming) ・記事「The Rule of Three」https://blog.codinghorror.com/rule-of-three/ （個人のブログ） | 2 か所の似た作りはそのままにし、3 か所目で取り出す。再利用の部品は 3 つの違う使い所で試す | `common_scan` の候補の閾値 3 か所（仮の値。`meta.threshold` で案件が変える） | 閾値のテスト。試しの案件で誤検知を数えて見直す | 区分の値の写しは 2 画面で候補にする（使い回しでなく、値の正をエンティティに置くため） |
+| 部品の棚卸し（interface inventory） | https://bradfrost.com/blog/post/interface-inventory/ ・Atomic Design 4 章 https://atomicdesign.bradfrost.com/chapter-4/ | 全部の部品を集めて分類し、残す・直す・まとめるを決め、繰り返し見直す | `common_scan scan` と `common-candidates.yaml` の採る・採らない・保留、4 回の見直し | UI10 | 画面の撮影で集める手順は使わない（設計の段は画面が無い） |
+| 部品の変更・追加・廃止を分けて扱う | Atomic Design 5 章 https://atomicdesign.bradfrost.com/chapter-5/ | 変更の種類を分け、廃止は置き換え先を示して知らせ、誰が承認しどう伝えるかを決める | 型・部品・共通メッセージの `status: 廃止` と `replaced_by`。承認は画面一覧の承認、伝達は改版履歴 | UI14（廃止を使うと知らせ、仕様の版の確定ではエラー） | 変更の提案の窓口は、案件の問合せと決定の記録を使う（専用の会は置かない） |
+| 値を素の値と意味の名前の 2 段で持つ（デザイントークン） | https://www.designtokens.org/tr/drafts/format/ （下書きの版）・https://github.com/digital-go-jp/design-tokens | 色と寸法に名前を付け、画面と実装は意味の名前で引く | `ui-parts.yaml` の `tokens` | UI13（切れた参照はエラー・値の直書き・文字の対比） | 色の成分の表現と他の道具への書き出しは未実装 |
+| 使いやすさの基準 | WCAG 2.2 https://www.w3.org/TR/WCAG22/ | 対比・キーボード・押す所の大きさ・状態の知らせを部品ごとに決める | 部品の `a11y` と `contrast` の組 | UI12・UI13 | 支援技術の利用者の評価は人が要る |
+| 決まりを機械で読める形にし、機械で見られない分を分けて持つ | 記事「DESIGN.md + 壊れたら気づくハーネス」https://zenn.dev/tsubotax/articles/7f0d3693f70e2f （個人。禁止の型 76 件のうち自動で見つかるのは 19 件だった例）・デジタル庁 DS-930 1.0 の 4.2 | 規則ごとに自動か人かの印を付け、人が見る量を知る | 部品の決め事の各行の `checked_by`（検査の番号か 目視） | UI15（目視の件数） | 目視の行を機械に移すのは、誤検知を数えてから |
+| 業務の画面は部品の元の道具を直接使わせない | DS-930 1.0 の 3.4.3（点検表と自動の検査を合わせる） | 表や窓の道具は共有の部品だけが読み込む | 部品の `wraps` と実装の検査（`src/web`）。社内向けと社外向けの読み込みも止める | UI11（コメントと文字列を除いて読み込みを引く。別名は tsconfig の paths） | 言い換えて写した文言は機械で見ない（レビューで目視）。API の直の呼び出しと色の直書きは次の版の lint（後でやること 245） |
+
+止める相手は、担当が気づかずに作る繰り返しと作り直しである。わざと避ける書き方（実行時に組み立てた読み込み・名前を変えた再公開）までは止めず、そこはレビューで見る。
 
 ## 10. チームの終わり方
 
@@ -339,7 +357,7 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 
 | いつ | workflow | 回すもの |
 |---|---|---|
-| PR（コードを含む） | `ci.yml` | 根の tests・手順書の HTML の確かめ・`payload/tests`（3 組に分けて同時に）・`spec_check` |
+| PR（コードを含む） | `ci.yml` | 根の tests・手順書の HTML の確かめ・`payload/tests`（3 組に分けて同時に）・Chromium が要るテスト（`html` の job）・`spec_check` |
 | PR（md と docs/ だけ） | `ci.yml` | 根の tests と手順書の HTML の確かめ。`payload/tests` は飛ばす。`payload`・`payload-infra`・`bin`・`tests`・`.github` の下を変えた PR は全部を回す |
 | 毎晩（JST 2:37）と手で起動 | `nightly.yml` | 全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント） |
 | 置き場所に関わる道具を触る PR と手で起動 | `relayout-e2e.yml` | 案件の写しに当てる E2E |
@@ -355,6 +373,6 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 | 目印 | 要るもの | 回る場所 |
 |---|---|---|
 | `needs_libreoffice` | LibreOffice と日本語のフォント | nightly・手元 |
-| `needs_chromium` | Playwright の Chromium | nightly・手元 |
+| `needs_chromium` | Playwright の Chromium | PR（`html` の job）・nightly・手元 |
 | `needs_trial` | 公開の試しの案件の clone（ホームの `growthnow-trial-app`） | nightly・手元 |
 | `needs_office` | Windows の本物の Office（PowerPoint・Word・Excel） | 手元だけ（CI と nightly では回らない） |

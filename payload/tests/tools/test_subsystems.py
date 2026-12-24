@@ -132,7 +132,7 @@ def test_定義が無ければ目録はそのまま_あれば全体の版と別�
     assert whole["parts"][0]["part"] == "0" and whole["name"] == "システム要件定義書（全体）"
     sub = cat["documents"][ids.index("DOC-R02-SS01")]
     see = {p["part"] for p in sub["parts"] if p.get("see_only")}
-    assert see == {"1", "4", "5", "6"} and sub["file_name"] == "システム要件定義書_受注" and sub["split_of"] == "DOC-R02"
+    assert see == {"1", "1.1", "4", "5", "6"} and sub["file_name"] == "システム要件定義書_受注" and sub["split_of"] == "DOC-R02"
     assert all("全体の版" in p["split_note"] for p in sub["parts"])
     assert next(p for p in sub["parts"] if p["part"] == "7")["figures"] == []   # 全体でしか意味の無い図は出さない
     assert set(views) == {"DOC-R02", "DOC-R02-SS01", "DOC-R02-SS02", "DOC-R02-SS03"}

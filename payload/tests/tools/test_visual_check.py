@@ -1,5 +1,7 @@
 """見かけの検査（visual_check）と、生成の見かけの既定・上書き（doc_layout）、選択肢のプルダウン、成果物一覧。"""
+import os
 import pathlib
+import re
 import shutil
 import sys
 import textwrap
@@ -16,7 +18,7 @@ from openpyxl.styles import Alignment
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = REPO / "docs/documents.yaml"
-LISTS = REPO / "docs/lists.yaml"
+LISTS = REPO / "tests/tools/fixtures/lists.yaml"   # 配る既定の一覧の写し。案件の docs/lists.yaml は読まない
 
 
 def codes(rep: V.Rep, level: str | None = None) -> set[str]:
@@ -383,6 +385,49 @@ def test_HTML_の細すぎる列_固定されない見出し_薄い文字を見�
     assert fatal == []
 
 
+# 表の列の幅は、業務が多く名前が長い案件で初めて崩れる（見本の短い名前では通る）。その形の案件を汎用版の CI で毎回撮る
+LONG_BUSINESS = ["受注", "出荷指示・出荷実績", "物流センター在庫", "預託在庫・消費報告", "締め・請求", "回収", "マスタ管理",
+                 "返品・交換の受け付け", "販売実績の集計と分析"]
+
+
+def many_business_project(tmp: pathlib.Path) -> pathlib.Path:
+    """業務 9 本（1 本 4 手順）の案件。担当・機能・画面・データは対の表のどの列にも値が入るように持つ。"""
+    from test_render import make as make_project
+    from test_system_flow import BR_PATH, DATA_MODEL, FUNCTIONAL, STAKEHOLDERS, SYS_PATH
+    procs = []
+    for i, name in enumerate(LONG_BUSINESS, 1):
+        bp = f"BP-{i:02d}"
+        procs.append(f"""  - id: {bp}
+    name: {name}
+    trigger: 注文が届く
+    outcomes: [{{id: OC-{i}, label: {name}が終わる}}]
+    flow:
+      - {{id: {bp}-S01, kind: start, actor: SH-01, step: 医療機関の担当者が{name}の依頼を画面から送る, means: screen, fn: [FN-001]}}
+      - {{id: {bp}-S02, actor: SH-02, step: 依頼の内容を確かめて{name}を登録する, means: screen, fn: [FN-002]}}
+      - {{id: {bp}-S03, actor: system, step: {name}の結果を倉庫の管理システムへ送る, means: auto, fn: [FN-006]}}
+      - {{id: {bp}-S04, actor: SH-03, step: 月末にまとめて承認する, means: screen, fn: [FN-004], next: OC-{i}}}
+""")
+    business = "overview: {system: 販売管理システム}\nprocesses:\n" + "".join(procs)
+    return make_project(tmp, {f"{BR_PATH}/business-requirements.yaml": business, f"{BR_PATH}/stakeholders.yaml": STAKEHOLDERS,
+                              f"{SYS_PATH}/functional-requirements.yaml": FUNCTIONAL, f"{SYS_PATH}/data-model.yaml": DATA_MODEL})
+
+
+@pytest.mark.needs_chromium
+@pytest.mark.skipif(not _chromium(), reason="Playwright の Chromium が無い")
+def test_業務が多く名前が長い案件の_render_の表は列が潰れない(tmp_path):
+    root = many_business_project(tmp_path)
+    render.render(root, root / "deliverables", today="2026-12-19")
+    # 撮る物に、潰れる形の表が入っていること（入っていなければ、下の 0 件は何も確かめていない）
+    r02 = next((root / "deliverables").rglob("DOC-R02_*.html")).read_text(encoding="utf-8")
+    pair = r02[r02.index("図の対の表（業務 × 担当）"):]
+    pair = pair[:pair.index("</table>")]
+    assert all(f"<td>{n}</td>" in pair for n in LONG_BUSINESS)
+    assert 'class="flow-table bo-table"' in "".join(p.read_text(encoding="utf-8") for p in (root / "deliverables").rglob("DOC-R0*.html"))
+    rep = V.run(root, None, tmp_path / "shots", pdf=False)
+    fatal = [(f["file"], i["code"], i["msg"]) for f in rep["files"] for i in f["issues"] if i["level"] == "fatal"]
+    assert fatal == []
+
+
 @pytest.mark.needs_chromium
 @pytest.mark.skipif(not _chromium(), reason="Playwright の Chromium が無い")
 def test_HTML_の見出しやカードの項目名に_YAML_の項目名が出ると_T6_自分の行の_ID_は_T5_にしない(tmp_path):
@@ -510,17 +555,57 @@ def test_changed_from_は_git_の差で文書を選び_消した文書と_all_�
         V.main()
 
 
-def test_visual_check_の_workflow_は_PR_で絞り_60_分で_打ち切りを_PR_に書く():
-    import yaml
-    wf = yaml.safe_load((REPO / ".github/workflows/visual-check.yml").read_text(encoding="utf-8"))
-    job = wf["jobs"]["visual-check"]
-    assert job["timeout-minutes"] == 60
-    steps = {s.get("name") or s.get("uses"): s for s in job["steps"]}
-    assert steps["actions/checkout@v4"]["with"]["fetch-depth"] == 2
-    run = steps["見かけの検査"]["run"]
-    assert "--changed-from HEAD^1" in run and "--all" in run and "visual.exit" in run
-    post = steps["結果を PR に書く"]
-    assert "always()" in post["if"] and "打ち切り" in post["run"] and "visual.exit" in post["run"] and "^致命" in post["run"]
+def test_kind_で形式を絞ると_組の件数の和が全部の件数になる(tmp_path, monkeypatch, capsys):
+    d = tmp_path / "deliverables/30-設計"
+    d.mkdir(parents=True)
+    for name in ("a.xlsx", "b.xlsx", "c.pptx", "d.docx", "e.html", "f.htm", "g.png"):
+        (d / name).write_bytes(b"x")
+    every = V.targets(tmp_path, None)
+    parts = [V.targets(tmp_path, None, kinds) for kinds in (["xlsx"], ["pptx", "docx"], ["html"])]
+    assert [len(p) for p in parts] == [2, 2, 2] and len(every) == 6
+    assert sorted(x for p in parts for x in p) == sorted(every)
+    seen = []
+    monkeypatch.setattr(V, "run", lambda root, files, out, **k: seen.append((files, k.get("kinds"))) or
+                        {"fonts_ja": 1, "files": [], "notes": [], "summary": {"files": 0, "fatal": 0, "warn": 0, "shots": 0}})
+    monkeypatch.setattr("sys.argv", ["visual_check.py", "--root", str(tmp_path), "--kind", "pptx", "docx"])
+    assert V.main() == 0 and seen[-1] == (None, ["pptx", "docx"])
+
+
+def test_shard_は名前の並びで分け_合わせると全部を_1_回ずつ見る(tmp_path, monkeypatch, capsys):
+    d = tmp_path / "deliverables/30-設計"
+    d.mkdir(parents=True)
+    for i in range(8):
+        (d / f"{i}.xlsx").write_bytes(b"x")
+    (d / "z.html").write_bytes(b"x")
+    every = V.targets(tmp_path, None, ["xlsx"])
+    parts = [V.targets(tmp_path, None, ["xlsx"], (i, 3)) for i in (1, 2, 3)]   # 形式で絞ってから分ける
+    assert [[p.name for p in x] for x in parts] == [["0.xlsx", "3.xlsx", "6.xlsx"], ["1.xlsx", "4.xlsx", "7.xlsx"], ["2.xlsx", "5.xlsx"]]
+    assert sorted(x for p in parts for x in p) == every and len(every) == 8
+    # 変わった文書だけを見るとき（files を渡す）も、渡す順に関係なく名前の並びで分ける
+    files = ["deliverables/30-設計/5.xlsx", "deliverables/30-設計/1.xlsx"]
+    assert [[p.name for p in V.targets(tmp_path, files, None, (i, 3))] for i in (1, 2, 3)] == [["1.xlsx"], ["5.xlsx"], []]
+
+    seen = []
+    monkeypatch.setattr(V, "run", lambda root, files, out, **k: seen.append(k.get("shard")) or
+                        {"fonts_ja": 1, "files": [], "notes": [], "summary": {"files": 0, "fatal": 0, "warn": 0, "shots": 0}})
+    base = ["visual_check.py", "--root", str(tmp_path), "--kind", "xlsx"]
+    monkeypatch.setattr("sys.argv", base + ["--shard", "2/3"])
+    assert V.main() == 0 and seen[-1] == (2, 3)
+    for bad in ("0/3", "4/3", "3", "a/b"):
+        monkeypatch.setattr("sys.argv", base + ["--shard", bad])
+        with pytest.raises(SystemExit):
+            V.main()
+
+
+def test_shard_に当たる文書が無くても_0_で終わる(tmp_path, monkeypatch, capsys):
+    d = tmp_path / "deliverables"
+    d.mkdir()
+    wb = Workbook()
+    wb.active["A1"] = "1 件だけ"
+    wb.save(d / "a.xlsx")
+    monkeypatch.setattr("sys.argv", ["visual_check.py", "--root", str(tmp_path), "--out", str(tmp_path / "out"), "--no-pdf", "--no-html",
+                                     "--shard", "2/3"])
+    assert V.main() == 0 and "0 ファイル" in capsys.readouterr().out
 
 
 @pytest.mark.needs_chromium
@@ -541,3 +626,148 @@ def test_スマホのカードの欄で区切りの無い長い値も折り_頁�
     assert rule in render.CSS
     assert build(tmp_path / "now", render.CSS) == set()
     assert ("H1", "mobile-light") in build(tmp_path / "old", render.CSS.replace(rule, ""))   # 直す前の CSS では横に送られる
+
+
+def test_plan_は当たる文書がある組だけを出し_HTML_の組は_Office_を入れない(tmp_path, monkeypatch, capsys):
+    import json
+    d = tmp_path / "deliverables/30-設計"
+    d.mkdir(parents=True)
+    for name in ("a.xlsx", "b.html"):
+        (d / name).write_bytes(b"x")
+    base = ["visual_check.py", "--root", str(tmp_path), "--plan"]
+    monkeypatch.setattr(V, "run", lambda *a, **k: pytest.fail("--plan は撮らない"))
+    monkeypatch.setattr("sys.argv", base)
+    assert V.main() == 0
+    got = json.loads(capsys.readouterr().out)["include"]                  # 標準出力は workflow が読む 1 行の JSON だけ
+    assert [(g["group"], g["kinds"], g["shard"], g["office"], g["files"]) for g in got] == [
+        ("xlsx-1", "xlsx", "1/2", True, 1), ("html", "html", "1/1", False, 1)]
+    monkeypatch.setattr("sys.argv", base + ["--files", "deliverables/30-設計/b.html"])
+    assert V.main() == 0 and [g["group"] for g in json.loads(capsys.readouterr().out)["include"]] == ["html"]
+    monkeypatch.setattr(V, "changed_files", lambda root, base_ref: ["docs/a.md"])   # 成果物が変わっていない
+    monkeypatch.setattr("sys.argv", base + ["--changed-from", "HEAD^1"])
+    assert V.main() == 0
+    out = capsys.readouterr()
+    assert json.loads(out.out) == {"include": []} and "変わった文書だけ" in out.err
+
+
+def test_組は全部の形式を_1_回ずつ見る():
+    shards: dict[str, list[str]] = {}
+    for group, kinds, shard, office in V.GROUPS:
+        assert office == (kinds != ("html",)), group
+        for kind in kinds:
+            shards.setdefault(kind, []).append(shard)
+    assert sorted(shards) == sorted(set(V.KINDS.values()))
+    for kind, got in shards.items():
+        assert got == [(i, len(got)) for i in range(1, len(got) + 1)], kind   # 抜けも重なりも無い
+
+
+def test_jobs_で並べて撮っても_1_本のときと同じ結果になる(tmp_path, monkeypatch):
+    """LibreOffice の代わりに、1 ページの PDF を書く偽の soffice を使う（並べるのは別のプロセスなので環境変数で渡す）。"""
+    if sys.platform == "win32":
+        pytest.skip("偽の soffice は実行権のあるスクリプト")
+    d = tmp_path / "deliverables"
+    d.mkdir()
+    for i in range(3):
+        wb = Workbook()
+        wb.active["A1"] = f"{i} 冊目"
+        wb.save(d / f"{i}.xlsx")
+    fake = tmp_path / "soffice"
+    fake.write_text(f"#!{sys.executable}\n" + textwrap.dedent("""\
+        import os, pathlib, sys
+        import pymupdf
+        out = pathlib.Path(sys.argv[sys.argv.index("--outdir") + 1])
+        doc = pymupdf.open()
+        doc.new_page().insert_text((72, 72), "page")
+        doc.save(str(out / (pathlib.Path(sys.argv[-1]).stem + ".pdf")))
+        with open(pathlib.Path(__file__).with_name("pids"), "a") as f:
+            f.write(f"{os.getppid()}\\n")
+        """), encoding="utf-8")
+    fake.chmod(0o755)
+    monkeypatch.setenv("SOFFICE", str(fake))
+    monkeypatch.setattr(V, "jp_fonts", lambda: 1)
+
+    def result(jobs, out):
+        rep = V.run(tmp_path, None, tmp_path / out, html=False, jobs=jobs)
+        return rep["summary"], [(f["file"], f["engine"], f["issues"], [pathlib.Path(s).name for s in f["shots"]]) for f in rep["files"]]
+
+    one = result(1, "one")
+    assert one[0]["files"] == 3 and one[0]["shots"] >= 3
+    (tmp_path / "pids").unlink()
+    assert result(2, "two") == one
+    pids = set((tmp_path / "pids").read_text().split())
+    assert str(os.getpid()) not in pids   # 別のプロセスで変換している
+
+
+def three_books(tmp_path):
+    d = tmp_path / "deliverables"
+    d.mkdir()
+    for i in range(3):
+        wb = Workbook()
+        wb.active["A1"] = f"{i} 冊目"
+        wb.save(d / f"{i}.xlsx")
+
+
+def call_main(monkeypatch, capsys, root, *args):
+    monkeypatch.setattr("sys.argv", ["visual_check.py", "--root", str(root), "--no-html", "--out", str(root / "out"), *args])
+    code = V.main()
+    return code, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("jobs", ["1", "2"])
+def test_PDF_への変換に失敗したら合格にしない(tmp_path, monkeypatch, capsys, jobs):
+    """見ていない文書を合格にしない。毎回失敗する偽の soffice で確かめる。"""
+    if sys.platform == "win32":
+        pytest.skip("偽の soffice は実行権のあるスクリプト")
+    three_books(tmp_path)
+    fake = tmp_path / "soffice"
+    fake.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    fake.chmod(0o755)
+    monkeypatch.setenv("SOFFICE", str(fake))
+    monkeypatch.setattr(V, "jp_fonts", lambda: 1)
+    code, out = call_main(monkeypatch, capsys, tmp_path, "--jobs", jobs)
+    assert code == 1 and "致命 D0" in out and "撮影 0 枚" in out
+
+
+def test_require_shots_は撮る対象が撮れなければ落とす(tmp_path, monkeypatch, capsys):
+    """CI は LibreOffice を入れてから撮る。入っていないのに注意だけで通さない。手元は今までどおり注意だけ。"""
+    three_books(tmp_path)
+    monkeypatch.setattr(V, "soffice", lambda: None)
+    monkeypatch.setattr(V, "jp_fonts", lambda: 1)
+    code, out = call_main(monkeypatch, capsys, tmp_path)
+    assert code == 0 and "撮る検査はしていない" in out
+    code, out = call_main(monkeypatch, capsys, tmp_path, "--require-shots")
+    assert code == 1 and "致命 D0" in out
+
+
+# ---------------------------------------------------------------- CI が起動する条件と、全部を撮る条件
+def gh_glob(pattern: str, path: str) -> bool:
+    """GitHub Actions の paths の形（* は / をまたがない。** はまたぐ）。"""
+    return re.fullmatch(re.escape(pattern).replace(r"\*\*", ".*").replace(r"\*", "[^/]*"), path) is not None
+
+
+def not_triggering(paths: list[str]) -> list[str]:
+    """全部を撮る条件（FULL_WHEN。* は / もまたぐ）のうち、その変更だけの PR で workflow が起動しないもの。"""
+    return [p for p in V.FULL_WHEN if not any(gh_glob(q, p.replace("*", "x/y" if p.endswith("/*") else "x")) for q in paths)]
+
+
+def workflow_paths() -> list[str]:
+    import yaml
+    wf = yaml.safe_load((REPO / ".github/workflows/visual-check.yml").read_text(encoding="utf-8"))
+    return wf.get("on", wf.get(True))["pull_request"]["paths"]   # YAML 1.1 では on が真偽値になる
+
+
+def test_全部を撮る条件は_どれも_workflow_が起動する():
+    paths = workflow_paths()
+    assert not_triggering(paths) == []
+    assert any(gh_glob(q, f"{V.DEFAULT_DIR}/a/b.xlsx") for q in paths)
+    assert not_triggering([q for q in paths if q != "tools/line_breaks.py"]) == ["tools/line_breaks.py"]   # ずれた見本では落ちる
+
+
+def test_見る道具が読み込む道具は_全部を撮る条件にある():
+    import fnmatch
+    other = {"office_export": "本物の Office の撮影だけに使う（CI は LibreOffice で撮る）",
+             "deliverable_paths": "文書の置き場を読むだけで、見え方は変えない"}
+    src = (REPO / "tools/visual_check.py").read_text(encoding="utf-8")
+    used = {m for m in re.findall(r"^\s*(?:from|import) (\w+)", src, re.M) if (REPO / f"tools/{m}.py").exists()}
+    assert used - set(other) and [m for m in sorted(used - set(other))
+                                  if not any(fnmatch.fnmatch(f"tools/{m}.py", pat) for pat in V.FULL_WHEN)] == []

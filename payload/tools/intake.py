@@ -9,6 +9,7 @@
 
   python tools/intake.py                 # 置いたものを読み、取り込みの案（out/intake/plan.md・plan.json）を出す。原本は変えない
   python tools/intake.py --apply         # 案のうち status が ok の行を原本に書き、全文書を作り直し、置いたものを done/ に移す
+  python tools/intake.py --apply --accept-changed-base   # 案の後に原本が変わっていても、人が確かめて書く
   python tools/intake.py --apply --plan out/intake/plan.json   # 人が status（ok/skip）や inq（当てる問合せ）を直した案で書く
   python tools/intake.py --init          # 置き場所（minutes/・inquiries/）と説明の README を作る
 
@@ -44,9 +45,12 @@ import sys
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import impact  # noqa: E402
+import import_base as IB  # noqa: E402
 import inquiries as INQ  # noqa: E402
+import lead_authority as LA  # noqa: E402
 from spec_check import LABEL_MAX, items_of  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -64,8 +68,8 @@ FILES = {
 }
 CAND_FILE = "docs/01-requirements/shared/candidates/intake.yaml"
 CAND_PREFIX = "C-TK"
-INQ_ID = re.compile(r"\bINQ-\d{3}\b")
-ANY_ID = re.compile(r"(?<![A-Za-z0-9_-])[A-Z]{1,4}-\d{2,4}(?![A-Za-z0-9_])")   # 画面の SC-NN（2 桁）も含める。原本に在る ID だけを使う
+INQ_ID = re.compile(rf"\b{id_shapes.of('INQ')}\b")
+ANY_ID = id_shapes.ROW_RE   # 画面の SC-NN（2 桁）も含める。原本に在る ID だけを使う
 DATE_RE = re.compile(r"(\d{4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})")
 ASK_RE = re.compile(r"[^。！？!?\n]*[？?]")
 # 議事録の見出しの種類（見出しの言葉 → 発言の種類）
@@ -369,7 +373,7 @@ def answer_text(text: str) -> str:
 # ---------------------------------------------------------------- 案を作る
 class Seq:
     def __init__(self, text: str, prefix: str, width: int):
-        nums = [int(n) for n in re.findall(rf"\b{re.escape(prefix)}-(\d+)\b", text)]
+        nums = [int(n) for n in re.findall(rf"\b{id_shapes.of(prefix, capture=True)}\b", text)]
         self.n, self.prefix, self.width = max(nums, default=0), prefix, width
 
     def next(self) -> str:
@@ -378,7 +382,7 @@ class Seq:
 
 
 def width_of(text: str, prefix: str, default: int) -> int:
-    m = re.search(rf"\b{re.escape(prefix)}-(\d+)\b", text)
+    m = re.search(rf"\b{id_shapes.of(prefix, capture=True)}\b", text)
     return len(m.group(1)) if m else default
 
 
@@ -457,7 +461,7 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
         impacts, checked = ix.assess(text, [inq] if inq else [])
         ent = {"key": f"A-{len(plan['answers']) + 1:02d}", "status": status, "note": note, "inq": inq,
                "question": (cur or {}).get("question", ""), "text": text, "answered_on": on, "by": by, "by_text": by_text,
-               "source": src, "from": {"file": rel, "where": where}, "old": {"status": (cur or {}).get("status"), "answer": old_text},
+               "source": src, "from": {"file": rel, "where": where}, "old": {"inq": inq, "status": (cur or {}).get("status"), "answer": old_text},
                "reflected_to": (cur or {}).get("reflected_to") or [],
                "impacts": impacts, "checked": checked, "record": record,
                "docs": ix.docs_of.get(FILES["inq"], [])}
@@ -634,6 +638,10 @@ def build_plan(root: pathlib.Path, files: list[pathlib.Path], today: str) -> dic
                 if to:
                     rec["to"] = to
                 plan["records"].append({"key": rec_id, "status": "ok", "row": rec, "from": {"file": rel, "where": where}})
+    # 適用の時に確かめるもの（tools/import_base.py）: 書き先の項目の指紋と、置いたものの指紋
+    plan["base"] = IB.item_base(root, FILES.values())
+    for f in plan["files"]:
+        f["sha"] = IB.digest(root / f["file"])
     return plan
 
 
@@ -702,6 +710,8 @@ def plan_md(plan: dict) -> str:
           "- 回答を入れた問合せ: " + "・".join(a["inq"] for a in plan["answers"] if a["status"] == "ok" and a["inq"]),
           f"- 新しい問合せの候補 {c['candidates']} 件・決定 {c['decisions']} 件・課題 {c['issues']} 件",
           "- 案のまま残したもの: 影響の候補（上の各表）・人が確かめる回答・当てられない発言" + left_over(plan), ""]
+    if plan.get("accepted"):
+        L += ["## 指定で通した確かめ", ""] + [f"- {x}" for x in plan["accepted"]] + [""]
     return "\n".join(L)
 
 
@@ -778,7 +788,7 @@ def emit(key, v, ind: str) -> list[str]:
             out += emit(k, x, ind + "  ")
         return out
     if isinstance(v, list) and all(not isinstance(x, (dict, list)) for x in v):
-        return [f"{ind}{key}: [" + ", ".join(_q(x) if isinstance(x, str) and (not ANY_ID.fullmatch(x) and not re.fullmatch(r"C-[A-Z]{2,3}-\d{2,3}", x)) else str(x) for x in v) + "]"]
+        return [f"{ind}{key}: [" + ", ".join(_q(x) if isinstance(x, str) and (not ANY_ID.fullmatch(x) and not re.fullmatch(id_shapes.CANDIDATE, x)) else str(x) for x in v) + "]"]
     if isinstance(v, list):
         out = [f"{ind}{key}:"]
         for x in v:
@@ -858,21 +868,53 @@ def write_checked(path: pathlib.Path, text: str, new: str, want) -> None:
     got = yaml.safe_load(new)
     if got != want:
         raise ValueError(f"{path.name}: 書いた後の YAML が、狙った項目以外も変わっている（書かなかった）")
-    path.write_text(new, encoding="utf-8")
+    IB.swap(path, text, new)
 
 
 def _drop(refs, dropped: set[str]):
     return [r for r in refs or [] if not (isinstance(r, str) and r in dropped)]
 
 
-def apply_plan(root: pathlib.Path, plan: dict, stamp: str) -> dict:
+def check_base(root: pathlib.Path, plan: dict, accept: bool) -> list[str]:
+    """書く前に全部を確かめる（途中まで書かない）。回答を入れる問合せが案の後に変わっていれば止める（accept は人の指定。
+    返すのは記録に残す文）。置いたものが差し替わった・置き換える回答そのものが変わった・足す行の番号がもう使われているときは、
+    指定があっても止める。"""
+    ok = {k: [x for x in plan[k] if x["status"] == "ok"] for k in ("answers", "candidates", "decisions", "issues", "records")}
+    ok["answers"] = [a for a in ok["answers"] if a.get("inq")]
+    if not any(ok.values()):
+        return []
+    for f in plan["files"]:
+        if f.get("sha") != IB.digest(root / f["file"]):
+            raise ValueError(f"{f['file']} が案を作った後に置き直されたか、無くなった。案を作り直す（--plan を付けずに回す）")
+    targets = [(FILES["inq"], f"items/{a['inq']}") for a in ok["answers"]]
+    changed = {key for rel, key in targets if IB.differences(root, plan.get("base"), [(rel, key)])}
+    rows = {str(r.get("id")): r for r in items_of(load(root, FILES["inq"]))} if ok["answers"] else {}
+    for a in ok["answers"]:
+        cur = (rows.get(a["inq"]) or {}).get("answer")
+        now = cur.get("text") if isinstance(cur, dict) else cur
+        old = a.get("old") or {}
+        if old.get("inq") == a["inq"]:
+            IB.same(now, old.get("answer"), f"{FILES['inq']} の {a['inq']} の回答")
+        elif now and f"items/{a['inq']}" in changed:   # 人が当て直した回答は、案の時の値を持たない
+            raise ValueError(f"{FILES['inq']} の {a['inq']} には回答がある。案を作った後に変わったので置き換えない（案を作り直す）")
+    for key, f in (("decisions", "dec"), ("issues", "risk"), ("records", "intake")):
+        used = {str(r.get("id")) for r in items_of(load(root, FILES[f]))} if ok[key] else set()
+        for x in ok[key]:
+            if str(x["row"].get("id")) in used:
+                raise ValueError(f"{FILES[f]} の番号 {x['row'].get('id')} はもう使われている（案を作り直す）")
+    return IB.require(root, plan.get("base"), targets, accept, "案を作った後")
+
+
+def apply_plan(root: pathlib.Path, plan: dict, stamp: str, accept: bool = False) -> dict:
     """status が ok の行を原本に書く。返す: {原本: 書いた件数}。
 
-    案（plan.json は人が手で直せる）の files は後で done/ に移すので、受け口の中でなければ ValueError（何も書かない）。"""
+    案（plan.json は人が手で直せる）の files は後で done/ に移すので、受け口の中でなければ ValueError（何も書かない）。
+    書く前に check_base で確かめる。指定で通した理由は plan["accepted"]。"""
     for f in plan["files"]:
         if not DP.in_inbox(root, str(f["file"]), tuple(KINDS)):
             raise ValueError(f"案の files が受け口（{INCOMING}/ の {'・'.join(KINDS)}）の外を指す: {f['file']}"
                              "（案を作り直す: uv run python tools/intake.py）")
+    plan["accepted"] = check_base(root, plan, accept)
     done_dir = f"{INCOMING}/{DONE}/{stamp}"
     dropped = {x["key"] for k in ("candidates", "decisions", "issues", "records") for x in plan[k] if x["status"] != "ok"}
     wrote: dict[str, int] = {}
@@ -978,16 +1020,20 @@ def incoming(root: pathlib.Path) -> list[pathlib.Path]:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)   # 省略形で権限の表をすり抜けさせない
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--apply", action="store_true", help="status が ok の行を原本に書き、作り直し、置いたものを done/ に移す")
     ap.add_argument("--plan", help="--apply で使う案（plan.json。人が status・inq を直したもの）")
     ap.add_argument("--no-render", action="store_true", help="--apply の後に作り直さない（テスト用）")
+    ap.add_argument(IB.ACCEPT, action="store_true", help="案の後に原本が変わっていても、人が確かめたうえで書く")
     ap.add_argument("--keep", action="store_true", help="--apply の後に置いたものを done/ に移さない")
     ap.add_argument("--init", action="store_true", help="置き場所と説明の README を作る")
     ap.add_argument("--today", help="取り込んだ日（テスト用。既定は今日）")
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root).resolve()
+    if a.accept_changed_base and LA.refuse(root, IB.ACCEPT):
+        return 1
     if a.init:
         for k in KINDS:
             (root / INCOMING / k).mkdir(parents=True, exist_ok=True)
@@ -1023,11 +1069,20 @@ def main(argv=None) -> int:
     pin = render.source_date(root)   # 前の生成物の日付。比べる作り直しはこの日付で作る（日付だけの差を数えないため）
     before = hashes(out_dir)
     try:
-        wrote = apply_plan(root, plan, stamp)
+        wrote = apply_plan(root, plan, stamp, a.accept_changed_base)
+    except IB.BaseChanged as e:
+        print(f"intake: {e}")
+        print("intake: 何も書かなかった。置いたものをそのままにして、--plan を付けずに回して案を作り直し、内容を見てから --apply する")
+        print("intake: " + IB.ONLY_HUMAN)
+        return 1
     except ValueError as e:
         print(f"intake: 書けない: {e}")
         return 1
     print("intake: 原本に書いた: " + "・".join(f"{k}（{v} 件）" for k, v in wrote.items()))
+    if plan["accepted"]:
+        md = plan_md(plan)
+        (out / "plan.md").write_text(md, encoding="utf-8")
+        print("\n".join(f"intake: {x}" for x in plan["accepted"]))
     res = None
     if not a.no_render:
         res = render.render(root, out_dir, today=pin, office_fit="off")

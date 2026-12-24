@@ -429,7 +429,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </details>
 <details class="note">
 <summary>補足: PR の CI が見る範囲</summary>
-<p>PR の CI（workflow <code class="nw">visual-check</code>）は、変わった <code class="nw">deliverables/</code> の文書だけを見る。見る側の道具（<code class="nw">visual_check</code>・文の改行・レイアウト・<code class="nw">render</code>・図）・<code class="nw">templates/</code>・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から <code class="nw">visual-check</code> を手で起動する。上限は 60 分。最後まで回らなかったときは、PR の書き込みの先頭に「打ち切り」と出る。</p>
+<p>PR の CI（workflow <code class="nw">visual-check</code>）は、変わった <code class="nw">deliverables/</code> の文書だけを見る。見る側の道具（<code class="nw">visual_check</code>・文の改行・レイアウト・<code class="nw">render</code>・図）・<code class="nw">templates/</code>・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から <code class="nw">visual-check</code> を手で起動する。形式の組（xlsx・pptx と docx・html）ごとの job に分け、件数の多い xlsx はさらに 3 つに分けて同時に回し、結果は <code class="nw">visual-check</code> の job が 1 つにまとめて PR に書く。上限は組ごとに 60 分。最後まで回らなかった組は、書き込みのその組の所に「打ち切り」と出る。</p>
 </details>
 <details class="note">
 <summary>補足: 画像にする道具（Office・LibreOffice）</summary>
@@ -503,6 +503,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>設計に入れるかを確かめる。目録の要件定義の文書の原本がそろい、中身が空でなく、検査のエラーが 0 件であること。通ったら PR をマージする。</li>
 <li>足りないまま設計に入りたいときは、オーナーが「足りないまま進めて」と言う。</li>
 <li>任意: 客先の承認を残すときは、<code>docs/00-project/revisions.yaml</code> に <code class="nw">summary</code>（その版で何を変えたか）と <code class="nw">approved_by</code>（承認者）を書く。手元で <code class="nw">spec_check.py --release req</code> のエラーを 0 件にし（高は直す。中は直すか<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">残す理由</a>を書く）、<code class="nw">--record-gate req/vN</code> でゲートの記録を足して <code class="nw">main</code> に入れてから、Actions の <code class="nw">req-release</code> を版の番号を入れて実行する。</li>
+<li>承認の後に直すときは、<code class="nw">revisions.yaml</code> に次の版（例 <code class="nw">req/v2</code>）の行を足し、改訂の種別 <code class="nw">kind</code>（<code class="nw">内容</code> / <code class="nw">誤字・体裁</code>。開発側の PM が決める）・理由 <code class="nw">reason</code>・承認者 <code class="nw">approved_by</code> を書く。内容の改訂は発注元の承認を取り直す。誤字・体裁だけの直しは開発側の PM が承認し、直した箇所を発注元に知らせる（発注元が内容の改訂だと申し出たら内容の改訂にする）。承認してから <code class="nw">req-release</code> で版の番号を打つ。</li>
 </ol>
 </div>
 <div class="auto">
@@ -906,7 +907,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>Mac の手元で Office を使った画像化（<code class="nw">tools/office_export.py</code> は Windows の Office を WSL から動かす形だけ。Mac では LibreOffice で描く）</li>
 <li>本物の Word・Excel の画像化は、試しの Word 1 つ・Excel 1 つでだけ確かめた</li>
-<li>workflow <code class="nw">visual-check</code> の変わった文書だけの絞り込みと「打ち切り」の書き込みを GitHub の上で動かすこと（全部を見る形は試しの案件の PR で動いた。2026-12-21）</li>
+<li>workflow <code class="nw">visual-check</code> の形式の組ごとの job と「打ち切り」の書き込みを GitHub の上で動かすこと（分ける前の 1 本の形は試しの案件の PR で動いた）</li>
 <li>技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、配る形（汎用版から案件へ写す）に当てはめてよいか</li>
 <li>文書の様式（<code class="nw">docs/documents.yaml</code>）と IPA などの原典との照合</li>
 <li>状態遷移の判断のひし形・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない</li>

@@ -37,7 +37,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 def _git(root: pathlib.Path, *a: str) -> str | None:
-    p = subprocess.run(["git", *a], cwd=root, capture_output=True, text=True, timeout=20)
+    p = subprocess.run(["git", "--no-replace-objects", *a], cwd=root, capture_output=True, text=True, timeout=20)
     return p.stdout if p.returncode == 0 else None
 
 
@@ -118,6 +118,37 @@ def bash_guards(cfg: dict) -> list[tuple[str, str, str, str | None]]:
 def write_guards(cfg: dict) -> list[tuple[str, str, str]]:
     return [(op, row["what"], g) for op, row in cfg["ops"].items() if row["level"] == "wait"
             for g in row["guard"].get("write") or []]
+
+
+# ---------------------------------------------------------------- 任せている間は、人が決める指定を道具が断る（backlog 185）
+def _ancestor_lead() -> bool:
+    """呼んだ側（親のプロセス）に任せている印があるか。`env -u GROWTHNOW_LEAD` で自分の環境だけ消しても分かる（/proc のある OS だけ）。"""
+    pid = os.getppid()
+    for _ in range(40):
+        try:
+            if b"GROWTHNOW_LEAD=1" in pathlib.Path(f"/proc/{pid}/environ").read_bytes().split(b"\0"):
+                return True
+            pid = int(pathlib.Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            return False
+        if pid <= 1:
+            return False
+    return False
+
+
+def unattended(root: pathlib.Path) -> bool:
+    """案件リードに任せている間か（環境変数・印のファイル・呼んだ側の環境変数）。"""
+    return (os.environ.get("GROWTHNOW_LEAD") == "1" or (pathlib.Path(root) / ACTIVE).exists() or (ROOT / ACTIVE).exists()
+            or _ancestor_lead())
+
+
+def refuse(root: pathlib.Path, what: str) -> bool:
+    """任せている間なら、理由を出して True。人が決める指定を受ける道具は、書く前にこれを呼ぶ（権限の表 W10 の壁）。"""
+    if not unattended(root):
+        return False
+    print(f"{what} は、案件リードに任せている間は打てない（人が決める項目。権限の表 W10）。受け箱に起こして人の答えを待つ。"
+          "人が打つときは /lead 戻り の後にする", file=sys.stderr)
+    return True
 
 
 # ---------------------------------------------------------------- 人の答えの出どころ

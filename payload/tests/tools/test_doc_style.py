@@ -169,7 +169,7 @@ def test_PJ_計画書の_Word_は横向きの節に大日程の表_Excel_は大�
     head = [c.text for c in t.rows[0].cells]
     assert head[:3] == ["フェーズ", "期間", "フェーズゲート"] and head[3] == "2027\n3月" and len(head) == 3 + 8
     row = [c.text for c in t.rows[1].cells]
-    assert row[0] == "要件定義" and row[2] == "req/v1" and row[5] == "▶" and row[3] == ""
+    assert row[0] == "要件定義" and row[2] == "要件の承認" and row[5] == "▶" and row[3] == ""
     assert t.rows[1].cells[3]._tc.tcPr.find(f"{W}shd").get(f"{W}fill") == hexof("indigo_light")
     assert t.rows[1].cells[5]._tc.tcPr.find(f"{W}shd").get(f"{W}fill") == hexof("indigo")       # 矢羽根の先
     assert t.rows[2].cells[3 + 4].text == "未決"
@@ -181,6 +181,6 @@ def test_PJ_計画書の_Word_は横向きの節に大日程の表_Excel_は大�
     assert ws.cell(row=2, column=5).value == "▶" and ws.cell(row=2, column=5).fill.fgColor.rgb.endswith(hexof("indigo"))
     assert ws.cell(row=2, column=3).fill.fgColor.rgb.endswith(hexof("indigo_light"))
     assert ws.cell(row=3, column=7).value == "未決" and ws.cell(row=3, column=7).border.left.style == "dashed"
-    assert ws.cell(row=4, column=5).value == "◆" and ws.cell(row=2, column=11).value == "req/v1"
+    assert ws.cell(row=4, column=5).value == "◆" and ws.cell(row=2, column=11).value == "要件の承認"
     assert ws.page_setup.orientation == "landscape" and ws.page_setup.fitToWidth == 1 and ws.freeze_panes == "C2"
     assert len({ws.column_dimensions[c].width for c in "CDEFGHIJ"}) == 1   # 月の列の幅はそろえる

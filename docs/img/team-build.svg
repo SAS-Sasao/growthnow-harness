@@ -150,7 +150,7 @@
 <text x="453.0" y="959.8" font-size="13" fill="#6b4fa0" text-anchor="start" font-weight="700" font-family='"BIZ UDGothic","Noto Sans Mono CJK JP",ui-monospace,monospace'>session_end.py</text>
 <text x="453.0" y="975.2" font-size="11" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>SessionEnd</text>
 <text x="453.0" y="992.2" font-size="12" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>実行の記録を残す</text>
-<text x="14.0" y="1038.4" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>guard_write は、テストの確定（tests-locked）の後に test-writer が書くのを止める。stop_check は実装のループ（GROWTHNOW_LOOP=1）で</text>
+<text x="14.0" y="1038.4" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>guard_write は、確定の一覧（test-locks）に載ったテストを test-writer に書かせない。stop_check は実装のループ（GROWTHNOW_LOOP=1）で</text>
 <text x="14.0" y="1055.4" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>だけ働く。</text>
 <rect x="14.0" y="1072.4" width="5.0" height="18.0" rx="2" fill="#5b6573" stroke="#5b6573" stroke-width="0"/>
 <text x="26.0" y="1086.4" font-size="14" fill="#5b6573" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>出る成果物（deliverables/ など）</text>

@@ -41,6 +41,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
@@ -266,7 +267,7 @@ def people_list(stakeholders: dict | None, plan: dict | None, short=None) -> lis
         ws = row.get("who") if isinstance(row, dict) else None
         for w in ws if isinstance(ws, list) else [ws]:
             w = str(w or "").strip()
-            if w and not re.fullmatch(r"SH-\d{2,3}", w):
+            if w and not re.fullmatch(id_shapes.of("SH"), w):
                 out.setdefault(w, "")
     return list(out.items())
 

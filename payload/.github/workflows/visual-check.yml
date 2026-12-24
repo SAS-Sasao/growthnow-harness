@@ -5,9 +5,21 @@ name: visual-check
 # PR では変わった deliverables の文書だけを見る（--changed-from HEAD^1。HEAD は PR を base に重ねたマージのコミットなので、
 # HEAD^1 が base の先端）。見る側の道具・templates・この workflow が変わった PR は全部（tools/visual_check.py の FULL_WHEN）。
 # 全部を見たいときは Actions から手で起動する（workflow_dispatch。--all）。
-# 2026-12-21: 設計で文書が 279 に増え、全部を撮ると 29 分かかり 30 分の上限で cancelled になった（試しの案件の PR #6）。
+# 時間の大半は LibreOffice の取得と描く時間。当たる文書がある組だけを立て（plan の job）、道具は tools/ci_apt.sh が
+# 時間の上限と再試行を付けて入れ、取ったパッケージは actions/cache で次の回に使う（main の push と週 1 回で置き場を作る）。
+# 置き場の保存は main の push と週 1 回だけ（PR の範囲に保存しない）。週 1 回は全部を撮る（LibreOffice・フォント・
+# Chromium の版が変わっても、生成物を触らない限り PR では撮らないため）。週 1 回が落ちたら Issue を立てる。
+# HTML の組は LibreOffice を入れない。描くのは 1 つの job の中で並べる（--jobs）。撮れなければ落とす（--require-shots）。
+# 組の分け方は tools/visual_check.py の GROUPS。組を足すときは、結果をまとめる job の組の一覧も直す。
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 18 * * 1"   # 週 1 回（火曜 3:00 JST）: 道具の置き場（cache）を作り直し、全部を撮る
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/visual-check.yml"
+      - "tools/ci_apt.sh"
   pull_request:
     paths:
       - "docs/**"
@@ -16,31 +28,110 @@ on:
       - "tools/render*.py"
       - "tools/diagrams.py"
       - "tools/doc_layout.py"
+      - "tools/line_breaks.py"
+      - "tools/id_shapes.py"
       - "tools/visual_check.py"
+      - "tools/ci_apt.sh"
       - ".github/workflows/visual-check.yml"
 permissions:
   contents: read
-  pull-requests: write
 jobs:
-  visual-check:
+  plan:
+    name: visual-check (plan)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 25
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2   # HEAD^1（base の先端）と比べるため
       - uses: astral-sh/setup-uv@v6
-      - name: LibreOffice と日本語のフォント
+      - run: uv sync --frozen || uv sync
+      - name: 撮る組を決める
+        id: plan
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libreoffice-writer libreoffice-calc libreoffice-impress fonts-noto-cjk
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            scope=(--changed-from HEAD^1)
+          else
+            scope=(--all)
+          fi
+          matrix=$(uv run python tools/visual_check.py --plan "${scope[@]}")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "count=$(jq '.include | length' <<< "$matrix")" >> "$GITHUB_OUTPUT"
+          case "${{ github.event_name }}" in
+            schedule|push) set_=office ;;
+            *) set_=$(jq -r 'if any(.include[]; .office) then "office" elif (.include | length) > 0 then "fonts" else "" end' <<< "$matrix") ;;
+          esac
+          echo "set=$set_" >> "$GITHUB_OUTPUT"
+          echo "key=apt-visual-${ImageOS:-linux}-$set_-$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+          echo "prefix=apt-visual-${ImageOS:-linux}-" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: cache
+        if: steps.plan.outputs.set != '' && github.event_name != 'pull_request'
+        with:
+          path: ~/apt-visual
+          key: ${{ steps.plan.outputs.key }}
+          restore-keys: |
+            ${{ steps.plan.outputs.prefix }}${{ steps.plan.outputs.set }}-
+            ${{ steps.plan.outputs.prefix }}office-
+      - name: 道具の置き場を作る（組が並んで同じものを取らないように、先に 1 回だけ取る）
+        id: apt
+        if: steps.plan.outputs.set != '' && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        timeout-minutes: 20
+        env:
+          SET: ${{ steps.plan.outputs.set }}
+        run: bash tools/ci_apt.sh "$SET"
+      - uses: actions/cache/save@v4
+        if: steps.apt.outcome == 'success'
+        with:
+          path: ~/apt-visual
+          key: ${{ steps.plan.outputs.key }}
+
+  shot:
+    needs: plan
+    if: needs.plan.outputs.count != '0' && github.event_name != 'push'
+    name: visual-check (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@v6
+      - name: 道具の置き場の名前
+        id: key
+        env:
+          SET: ${{ matrix.office && 'office' || 'fonts' }}
+        run: |
+          echo "key=apt-visual-${ImageOS:-linux}-$SET-$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+          echo "prefix=apt-visual-${ImageOS:-linux}-" >> "$GITHUB_OUTPUT"
+          echo "set=$SET" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/apt-visual
+          key: ${{ steps.key.outputs.key }}
+          restore-keys: |
+            ${{ steps.key.outputs.prefix }}${{ steps.key.outputs.set }}-
+            ${{ steps.key.outputs.prefix }}office-
+      - name: LibreOffice と日本語のフォント
+        timeout-minutes: 20
+        env:
+          SET: ${{ matrix.office && 'office' || 'fonts' }}   # HTML の組はフォントだけ
+        run: bash tools/ci_apt.sh "$SET"
       - run: uv sync --frozen || uv sync
       - name: Chromium（Playwright）
+        if: matrix.group == 'html'
+        timeout-minutes: 15
         run: uv run playwright install --with-deps chromium
       - name: 見かけの検査
-        id: check
+        env:
+          GROUP: ${{ matrix.group }}
         run: |
           set +e
           if [ "${{ github.event_name }}" = "pull_request" ]; then
@@ -48,47 +139,128 @@ jobs:
           else
             scope=(--all)
           fi
-          uv run python tools/visual_check.py "${scope[@]}" --out .claude/state/visual/ci 2>&1 | tee visual.txt
+          uv run python tools/visual_check.py "${scope[@]}" --kind ${{ matrix.kinds }} --shard ${{ matrix.shard }} --jobs "$(nproc)" --require-shots --out .claude/state/visual/ci 2>&1 | tee "visual-$GROUP.txt"
           code=${PIPESTATUS[0]}
-          echo "$code" > visual.exit   # 最後まで回った印。無ければ時間の上限で打ち切られた
+          echo "$code" > "visual-$GROUP.exit"   # 最後まで回った印。無ければ時間の上限で打ち切られた
           exit "$code"
       - name: PNG を残す
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: visual-check
+          name: visual-check-${{ matrix.group }}
           path: .claude/state/visual/ci/
           if-no-files-found: ignore
           retention-days: 14
+          overwrite: true
+      - name: 出力を残す
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-result-${{ matrix.group }}
+          path: visual-${{ matrix.group }}.*
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
+
+  visual-check:
+    needs: [plan, shot]
+    if: always() && github.event_name != 'schedule' && github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.count != '0'
+        with:
+          pattern: visual-result-*
+          path: results
+          merge-multiple: true
       - name: 結果を PR に書く
         if: always() && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.base_ref }}
+          PR: ${{ github.event.pull_request.number }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
         run: |
           set -euo pipefail
-          touch visual.txt
+          planned=" $(jq -r '[.include[]?.group] | join(" ")' <<< "${MATRIX:-null}") "
           {
             echo "### visual-check"
-            echo
-            if [ ! -f visual.exit ]; then
-              echo "**打ち切り**: 見かけの検査が最後まで回らなかった（ジョブの上限 60 分か、手で止めた）。下は途中までの出力で、見ていない文書がある。合否は出ていない。"
-              echo "手元で \`uv run python tools/visual_check.py --changed-from origin/${{ github.base_ref }}\` を回して確かめる。"
+            skipped=()
+            if [ -z "$MATRIX" ]; then
               echo
-            elif [ "${{ job.status }}" = "cancelled" ]; then
-              echo "**打ち切り（検査の後）**: 見かけの検査は最後まで回った（終了コード $(cat visual.exit)）が、その後（PNG を残す・PR に書くところ）でジョブが上限 60 分に掛かって止まった。合否は下の最後の行で見る。PNG は残っていないことがある。"
-              echo
+              echo "**撮る組を決める段が失敗した。** 何も見ていない。"
             fi
-            if grep -q '^致命' visual.txt; then
-              echo "致命:"
-              echo '```'
-              grep '^致命' visual.txt | head -n 40
-              echo '```'
+            for group in xlsx-1 xlsx-2 pptx html; do
+              if [[ "$planned" != *" $group "* ]]; then
+                skipped+=("$group")
+                continue
+              fi
               echo
+              echo "#### $group"
+              echo
+              if [ ! -f "results/visual-$group.exit" ]; then
+                echo "**打ち切り**: この組の見かけの検査が最後まで回らなかった（道具を入れる段かジョブの時間の上限か、手で止めた）。見ていない文書があり、合否は出ていない。"
+                echo "手元で \`uv run python tools/visual_check.py --changed-from origin/$BASE\` を回して確かめる。"
+                echo
+              fi
+              if [ -f "results/visual-$group.txt" ]; then
+                if grep -q '^致命' "results/visual-$group.txt"; then
+                  echo "致命:"
+                  echo '```'
+                  grep '^致命' "results/visual-$group.txt" | head -n 30
+                  echo '```'
+                  echo
+                fi
+                echo '```'
+                tail -n 15 "results/visual-$group.txt"
+                echo '```'
+              fi
+            done
+            if [ -n "$MATRIX" ] && [ ${#skipped[@]} -gt 0 ]; then
+              echo
+              echo "当たる文書が無いので回さなかった組: ${skipped[*]}"
             fi
-            echo '```'
-            tail -n 60 visual.txt
-            echo '```'
             echo
-            echo "PNG は このジョブの Artifacts の \`visual-check\`（HTML の表は \`__rows\`・\`__cols\` の名前のもの）。"
+            echo "PNG はこの実行の Artifacts の \`visual-check-組の名前\`（HTML の表は \`__rows\`・\`__cols\` の名前のもの）。"
           } > body.md
-          gh pr comment "${{ github.event.pull_request.number }}" --body-file body.md
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file body.md
+      - name: 組が全部通ったか
+        env:
+          PLAN: ${{ needs.plan.result }}
+          SHOT: ${{ needs.shot.result }}
+        run: test "$PLAN" = success && { test "$SHOT" = success || test "$SHOT" = skipped; }
+
+  weekly-report:   # 週 1 回の回は書く先の PR が無い。落ちたら Issue にする（赤くなるだけでは誰も気づかない）
+    needs: [plan, shot]
+    if: always() && github.event_name == 'schedule' && (needs.plan.result != 'success' || (needs.shot.result != 'success' && needs.shot.result != 'skipped'))
+    name: visual-check (週 1 回の知らせ)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: Issue を立てる（同じ題の開いた Issue があればコメントを足す）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.plan.result }}
+          SHOT: ${{ needs.shot.result }}
+        run: |
+          set -euo pipefail
+          title="週 1 回の見かけの検査（visual-check）が落ちた"
+          {
+            echo "実行: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "撮る組を決める段: $PLAN / 撮る段: $SHOT"
+            echo
+            echo "致命の中身は実行のログと Artifacts で見る。手元では \`uv run python tools/visual_check.py --all\` で確かめる。"
+          } > body.md
+          number=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" -R "$GITHUB_REPOSITORY" --body-file body.md
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body-file body.md
+          fi

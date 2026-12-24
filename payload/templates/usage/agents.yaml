@@ -6,7 +6,7 @@ lead: 統括（計画・割り振り・まとめ）
 agents:
   biz-analyst: {summary: "業務要件と業務フローの作成", from: "64bbcb95c29b"}
   data-architect: {summary: "データモデルと移行の設計", from: "2654e1091586"}
-  design-reviewer: {summary: "設計書を観点ごとに採点", from: "16966acd7c28"}
+  design-reviewer: {summary: "設計書を観点ごとに採点", from: "6d599a3dcffe"}
   doc-visualizer: {summary: "章ごとの図の作成と確認", from: "5f5ed0869ab7"}
   env-engineer: {summary: "開発環境の構築と疎通確認", from: "c8ce9fcf948f"}
   estimator: {summary: "工数と金額の見積の案", from: "d6af356e9cb7"}
@@ -38,4 +38,4 @@ agents:
   test-designer: {summary: "結合と単体のテストの設計", from: "0fa17f2153a9"}
   test-planner: {summary: "全体と総合のテスト計画", from: "eba79c6d456c"}
   test-writer: {summary: "実装の前にテストを書く", from: "ec2ae125a209"}
-  ux-designer: {summary: "画面と帳票の設計", from: "afc88068f160"}
+  ux-designer: {summary: "画面の型と画面・帳票の設計", from: "4dca23fa03da"}

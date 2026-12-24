@@ -205,7 +205,7 @@ def test_docs_templates_に置いた任意の様式に流し込める(tmp_path):
     res = render.render(root, root / "out", today="2026-12-19")
     t = texts(one(root / "out", "DOC-R03-C1", "docx"))
     assert "発注元 A 様" in t and "〇〇株式会社" not in t
-    assert Document(str(one(root / "out", "DOC-R03-C1", "docx"))).sections[0].header.paragraphs[0].text.startswith("機能仕様書（作業中")
+    assert Document(str(one(root / "out", "DOC-R03-C1", "docx"))).sections[0].header.paragraphs[0].text.startswith("機能仕様書（v1案（承認前）")
     assert "（例: 受注を登録する）" not in t                                # 様式の例文は消す
     i1, i2 = t.index("FN-001"), t.index("FN-002")
     assert t.index("機能の一覧") < i1 < i2                                    # 機能/機能の一覧 → FN-001、画面/機能の一覧 → FN-002
@@ -240,3 +240,23 @@ def test_目録の重ね合わせ_同じ_id_は上書き_新しい_id_は足す(
     assert issue["form"]["file"] == "docs/templates/customer-issues.xlsx" and issue["stage"] == "要件定義"
     base = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
     assert len(cat["documents"]) == len(base["documents"]) + 1
+
+
+def test_プロジェクト計画書テンプレートの_7_4_開発計画は_第5部の中身を流し込み_道具の名前を出さない(tmp_path):
+    plan = FILES["docs/01-requirements/04-plan/plan.yaml"] + """
+        master_schedule: {phases: [{id: PH-1, name: 要件定義}, {id: PH-2, name: 実装}]}
+        development: {approach: {policy: 機能の単位で反復して作る}}
+    """
+    root = make(tmp_path, {**FILES, "docs/01-requirements/04-plan/plan.yaml": textwrap.dedent(plan)})
+    res = render.render(root, root / "out", today="2026-12-19")
+    assert res["warnings"] == []
+    path = one(root / "out", "DOC-P01-DS", "docx")
+    doc = Document(str(path))
+    blocks = list(doc.element.body.iterchildren())
+    text = ["".join(t.text or "" for t in el.iter() if t.tag.endswith("}t")) for el in blocks]
+    for head, word in (("開発方針", "機能の単位で反復して作る"), ("工程定義", "要件定義"), ("標準化", "守る決まり")):
+        i = next(i for i, el in enumerate(blocks) if text[i].strip() == head and el.xpath("./w:pPr/w:pStyle"))   # 目次でなく見出し
+        body = " ".join(text[i + 1:i + 6])
+        assert "未記入" not in text[i + 1] and word in body, (head, body[:200])
+    props = doc.core_properties
+    assert "ハーネス" not in texts(path) + props.author + props.last_modified_by + (props.comments or "")

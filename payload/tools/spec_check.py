@@ -36,6 +36,7 @@
      「〜の表」（警告）「〜の記録」（警告）がエンティティに無い・段の entity が無い・「シーケンス」「採番」と書いた番号に
      番号の採り方が無い・CRUD の注記で表を先送りしている / D23 状態の遷移の行き止まり・システムが送り直しを続けて人が止められない（終わりでない状態から人が動かす遷移が無い）・決定表の then の状態と理由が遷移と合わない（警告）/ D24 操作した人の列が利用者でなく社員などを指し、理由が無い（警告）
   LG 現行の引き継ぎ（tools/legacy.py。/mig-team）: LG1 現行資産の行に業務の名前も unknown も無い / LG2 原本にソースの本文の行が写っている / LG3 現行仕様書の根拠の誤り / LG4 復元の対象の資産に根拠の行も復元しない理由も無い / LG5 原本にパスワード・接続文字列・鍵らしい文字列
+  MG 現行の引き継ぎの対応（tools/mig_check.py）: MG1 トレーサビリティマトリックス — 現行仕様書の機能に対応の行が無い・区分が未決（件数）・踏襲と変更に新しい要件が無い・廃止に理由か決定が無い・指す ID が原本に無い（エラー）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
   U  単体テスト仕様の網羅（§5.7）と、テストとの対応
   TC テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」。設計の原本 functions.yaml がある案件だけ）:
@@ -48,9 +49,13 @@
      TC4 回答待ちのテスト（期待値が回答待ちなのに pending が無い・pending の問合せが無いか回答済・回答待ちの一覧）/
      TC5 同じ決定表の規則を引く単体テストどうしの期待する状態の食い違い / TC6 結合テストの期待するエラーが通る機能・API・バッチの
      errors に無い・バッチだけにある（TC4〜TC6 の重さは中か低。汎用版 0.4.3）
+  U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / 以下は --build だけ: U3 UT とテストの対応 /
+     U4 契約のテストの飛ばし・除外・収集の失敗・失敗（tools/contract_tests.py）/ U5 確定の一覧との食い違い /
+     U6 確定の一覧に無い契約のテスト（tools/test_lock.py。一覧が 1 つでもあればエラー。汎用版 0.7.12）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
   C  決定の記録（docs/00-project/decisions.yaml）
   B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
+  BO 業務全体図: BO1 呼び名・外部 IF の相手と向き・渡すものが原本に無い（図の下の注記と同じ判定）
   X  様式（templates/public/・docs/templates/）と対応表（documents.yaml・docs/templates/templates.yaml）の食い違い
   L  選択肢（docs/lists.yaml）: 原本の YAML の値が一覧に無い（Excel のプルダウンで選べない値になる）
   N  成果物 ID（目録の id）: 形が DOC-{工程}{番号}[-{様式}] でない・重複する（目録の legend）
@@ -85,6 +90,7 @@
   O  PJ の目標と運営（plan の project_goals・management。tools/pj_manage.py）: O1 PJ の目標と達成基準が無い・目標・達成の基準・測り方の無い行（エラー）、
      測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告）/
      O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告）・知らない節の名前（エラー）
+     O3 開発計画（plan の development）が無い・開発の方針の空き（templates/checklists/dev-plan.yaml）・書いた工程と環境が大日程のフェーズ・インフラ方針の環境と食い違う（警告）・知らない節の名前（エラー）
   Z  要件定義チームが作るテストと移行の計画（test-plan・migration-plan。tools/plan_docs.py）。PJ 計画（plan.yaml）がある案件だけ見る:
      Z1 全体テスト計画が無い・記載事項（templates/checklists/test-plan.yaml）の空き・単体・結合・総合・受入の段の欠け（警告）・
      知らない項目・段の名前の無い行（エラー）・品質の目標の数値に根拠も「仮」も無い（警告）/
@@ -107,11 +113,23 @@
      知らない ID（移行計画・エンティティ・属性・まとまり・ルール・コード・ツール）・移行ツールの役割が 4 つのどれでもない（エラー）・
      全体テスト計画に移行リハーサルの段が無い・移行ツールを通す結合テストのシナリオ（migration）が無い（警告）・
      方式やリハーサルの回数が移行計画と違う・エンティティの必須の属性に対応表の行が無い・移行リハーサルの終わりの条件に件数・金額が無い（警告）
+  UI 画面の型と共通部品（オーナー指摘 2026-12-24。原本は docs/02-design/02-screens/ui-parts.yaml。tools/common_scan.py）:
+     UI1 型が無い・区画が型に無い / UI2 共通メッセージの場面に文言を書いている・無い ref（エラー）/ UI3 一覧の上限と API の件数・並べ替えの引数 /
+     UI4 呼ぶ API の共通のエラーの扱い / UI5 操作の帯と取り返せない操作の確認 / UI6 差し込みの書き方 / UI7 区分の値の写し /
+     UI8 戻ると語尾の言い方 / UI10 共通の候補（common-candidates.yaml）の採否と理由 /
+     UI11 実装（src/web）で部品の元の道具を直接使う・社内向けと社外向けの読み込み（エラー）/ UI12 部品ごとの使いやすさの決まり /
+     UI13 色と寸法のトークンと文字の対比（切れた参照はエラー）/ UI14 廃止の型・部品・共通メッセージを使う / UI15 目視の決め事の件数。
+     UI9 は欠番（Y5 が受け持つ）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
-     E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
+     E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）/
+        2 版目からの改訂の種別（内容・誤字・体裁）か承認者が無い・内容の改訂を発注元が承認していない・誤字・体裁だけの版に行や数字の差がある
+        （作業中は警告・フェーズゲートはエラー。--gate-name を渡すと、その版の記録が無いことも出す）
   Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
-     Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）
+     Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
+     Y6 参照の項目の値が ID の形でない（SC-01a・SC01・SC－01・sc-01。どの検査も読まないので警告）/
+     Y5 流れの書き方（{…}・[…]）で、引用符の無い値がカンマで切れている（{text: 1,000 件} は「1」になる。エラー。
+     project.yaml・docs/・specs/ の YAML の全部）
   I  インフラ（tools/infra_docs.py。オーナー指示 2026-12-20）: I1 インフラ方針書（要件の infra-policy.yaml）が無い・記載事項
      （templates/checklists/infra-policy.yaml）の空き・セキュリティの観点（認証・権限・暗号・ネットワーク・ログ）の欠け・環境の欄の欠け
      （警告）、方針の行に項目・方針が無い・知らないデプロイのモード・無い環境を指す（エラー）/
@@ -127,6 +145,8 @@
   python tools/spec_check.py --ready design  # 設計チームの入口: 要件定義が一通りできているか（tools/req_ready.py。足りなければ 1）
   python tools/spec_check.py --release req   # 要件のタグ（req/vN。任意。客先の承認の記録を残したいときに打つ）を打てるか
   python tools/spec_check.py --release spec  # 設計のタグ（spec/vN）を打てるか
+  python tools/spec_check.py --release spec --features sales/order   # 部分の凍結: その feature に関わる指摘だけで止める
+                                                                    # （tools/freeze_scope.py）
   python tools/spec_check.py --release spec --record-gate spec/v1   # 通ったゲートに残る中の警告を記録する（承認の前にコミット）
   python tools/spec_check.py --json          # hooks 用
 終了コード: エラーが 1 件でもあれば 1。
@@ -139,11 +159,14 @@ import json
 import pathlib
 import re
 import sys
+import unicodedata
 import zipfile
+from typing import NamedTuple
 
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import render_forms  # noqa: E402
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
@@ -151,14 +174,14 @@ import subsystems  # noqa: E402  （サブシステムごとに分けて作る�
 import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）
 import legacy  # noqa: E402  （現行の引き継ぎの原本の検査。LG1〜LG5）
+import mig_check  # noqa: E402  （現行の引き継ぎの対応の原本の検査。MG1）
 import data_std  # noqa: E402  （データ設計の標準。D9〜D15・D25。オーナー指摘 2026-12-21）
+import common_scan  # noqa: E402  （画面の型と共通部品。UI1〜UI15。オーナー指摘 2026-12-24）
 import check_levels  # noqa: E402  （警告の優先度・残す理由・ゲートの記録と格上げ。オーナー承認 2026-12-22）
 
-ID_RE = re.compile(
-    r"\b(RFP-\d{3}|IN-\d{3}|RQ-\d{3}|TM-\d{3}|SH-\d{2}|Q-\d{2}|INQ-\d{3}|BR-\d{3}|BP-\d{2}|"
-    r"FN-\d{3}|NF-\d{2}|AR-\d{2}|IS-\d{2}|RK-\d{2}|ES-\d{2}|BT-\d{2}|SC-\d{3}|RP-\d{2}|"
-    r"IF-\d{2}|DP-\d{2}|ADR-\d{3}|MD-\d{2}|EN-\d{3}|API-\d{3}|RL-\d{2}|UT-\d{3}|DC-\d{3}|TS-\d{2}|IT-\d{2}|CE-\d{3}|DA-\d{2})\b"
-)
+# 参照として読む ID の形（定義は tools/id_shapes.py の 1 か所。桁は決めない。無い ID は Y3 が見つける）
+ID_KINDS = id_shapes.CHECKED_KINDS
+ID_RE = id_shapes.REF_RE
 # 外部キーとして ID を持つ項目の名前
 REF_KEYS = {
     "to", "source", "requests", "target_roles", "process", "context", "blocks", "reflected_to",
@@ -173,6 +196,9 @@ TEXT_KEYS = {
     "as_is", "to_be",
 }
 SKIP_TEXT_FILES = {"rfp-items.yaml", "requests.yaml", "intake.yaml", "inquiries.yaml", "glossary.yaml"}
+# 地の文を書かず ID だけを書く項目。ID を 1 つも含まない値は Y6（ほかの項目は、ID の書き損じに見える値だけ）
+ID_ONLY_KEYS = {"apis", "batches", "br", "depends_on", "fn", "inquiry", "interfaces", "module", "nf", "reflected_to", "requests",
+                "screens", "supersedes", "target_roles", "terms", "x-fn"}
 ALWAYS_EXISTS = {"BR-000"}
 REQ_DIR = "docs/01-requirements"
 DESIGN_DIR = "docs/02-design"
@@ -315,6 +341,9 @@ class Repo:
         for x in (self.design.get("architecture.yaml") or {}).get("data_protection") or [] if aw else []:   # 異常とデータの保護（DP-NN）
             if isinstance(x, dict):
                 self.define(x.get("id"), aw)
+        for x in (self.req.get("traceability.yaml") or {}).get("new") or []:   # 追跡表の現行に無い新規の行（TL-NN。items の行は上で登録）
+            if isinstance(x, dict):
+                self.define(x.get("id"), self.rp("traceability.yaml"))
         for eid, e in self.entities.items():
             self.define(eid, e["_file"])
         for rid, r in self.rules.items():
@@ -323,6 +352,9 @@ class Repo:
             self.define(api_id, "openapi.yaml")
         for where, ut in self.units:
             self.define(ut.get("id"), where)
+        # 要件の段の想定の画面（functional-requirements.yaml の screens）。指してよい ID。定義の場所は設計の画面一覧なので ids に入れない
+        screens = self.req.get("functional-requirements.yaml", {}).get("screens")
+        self.assumed_screens = {str(x["id"]) for x in screens or [] if isinstance(x, dict) and x.get("id")}
 
     def _load(self, base: str, area: str) -> dict[str, dict]:
         out: dict[str, dict] = {}
@@ -330,6 +362,8 @@ class Repo:
             rel = str(p.relative_to(self.root))
             if CANDIDATES in rel:
                 continue   # 採番前の問合せの候補（tools/inquiries.py merge が取り込む）
+            if rel == common_scan.CANDIDATES:
+                continue   # 共通の候補の採否（社内向けの作業の記録で、文書の原本でない。check_common が読む）
             if p.name in out:
                 self.rep.err("Y2", rel, f"同じ名前のファイルが 2 つある（{self.path[(area, p.name)]}）")
                 continue
@@ -364,13 +398,153 @@ class Repo:
                     yield op["x-id"], op | {"_path": f"{method.upper()} {path}"}
 
     def exists(self, i: str) -> bool:
-        return i in self.ids or i in ALWAYS_EXISTS
+        return i in self.ids or i in ALWAYS_EXISTS or i in self.assumed_screens
 
     def r(self, name):
         return self.req.get(name, {})
 
     def d(self, name):
         return self.design.get(name, {})
+
+
+# ---------------------------------------------------------------- Y5 流れの書き方で切れた値
+FLOW_GLOBS = ("project.yaml", "docs/**/*.yaml", "docs/**/*.yml", "specs/**/*.yaml", "specs/**/*.yml")
+PAIRS = (("（", "）"), ("(", ")"), ("「", "」"), ("『", "』"), ("【", "】"))
+NUMBER_RE = re.compile(r"[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?")
+THOUSANDS_HEAD_RE = re.compile(r"(?<![A-Za-z\d.])\d{1,3}$")   # 桁区切りの前の 1〜3 桁（v1・A1 は番号なので数えない）
+
+
+class Cut(NamedTuple):
+    line: int
+    key: str
+    head: str     # 切れた後に残った値
+    value: str    # 元の値の全体（引用符で包むべき文）
+    start: int    # 元の値の始まりと終わり（文字の位置）
+    end: int
+    events: tuple[int, int]   # 元の値が割れてできた、YAML の出来事の番号の範囲
+    manual: str   # 機械で直せない理由。直せるなら空
+
+
+def quoted(value: str) -> str:
+    """一重引用符で包んだ YAML の書き方（一重引用符の中は \\ を解かない。' だけ '' にする）。"""
+    return "'" + value.replace("'", "''") + "'"
+
+
+def yaml_events(text: str):
+    return yaml.parse(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))   # libyaml があれば 10 倍速い
+
+
+def _flow_collections(text: str):
+    """流れの書き方（{…}・[…]）の (並びか, 直下の要素) を返す。引用符の無い値は plain。"""
+    stack: list[dict] = []
+    for n, ev in enumerate(yaml_events(text)):
+        if isinstance(ev, yaml.CollectionStartEvent):
+            node = {"flow": bool(ev.flow_style), "seq": isinstance(ev, yaml.SequenceStartEvent), "kids": [], "n": n,
+                    "start": ev.start_mark, "value": None, "plain": False, "scalar": False}
+            if stack:
+                stack[-1]["kids"].append(node)
+            stack.append(node)
+        elif isinstance(ev, yaml.CollectionEndEvent):
+            node = stack.pop()
+            node["end"] = ev.end_mark
+            if node["flow"]:
+                yield node["seq"], node["kids"]
+        elif isinstance(ev, yaml.NodeEvent) and stack:
+            stack[-1]["kids"].append({"value": getattr(ev, "value", None), "start": ev.start_mark, "end": ev.end_mark, "n": n,
+                                      "plain": isinstance(ev, yaml.ScalarEvent) and not ev.style,   # libyaml の plain は style が空文字
+                                      "scalar": isinstance(ev, yaml.ScalarEvent)})
+
+
+def _empty(node: dict) -> bool:
+    """書かれていない値（「:」の無いキーの値・「k:」の後）。"""
+    return node["plain"] and node["value"] == ""
+
+
+def _cut_here(text: str, seq: bool, kids: list, i: int, head: int | None) -> bool:
+    """kids[i] が、直前の引用符の無い値をカンマで切った残りか。head は切れた値の始まり（続きを見ているとき）。"""
+    a, b = kids[i - 1], kids[i]
+    gap = text[a["end"].index:b["start"].index]
+    if "," not in gap or not b["plain"]:
+        return False
+    if not seq and i % 2:   # キーと値の間はカンマで区切られない
+        return False
+    if head is None and _empty(a):   # 値の無いキーの並び（{a, b}）は、値が切れたのではない
+        return False
+    # 1 「:」の無いキー（値の無い項目）が出来た
+    if not seq and _empty(kids[i + 1]) and ":" not in text[b["end"].index:kids[i + 1]["start"].index]:
+        return True
+    if not a["plain"]:
+        return False
+    # 2 桁区切り（1,000）。数の並び（[0.01,999.99]・[001,002]・[1,200]）は拾わない
+    if (gap == "," and THOUSANDS_HEAD_RE.search(a["value"]) and re.match(r"\d{3}(?!\d)", b["value"])
+            and (not b["value"].isdigit() or b["value"].startswith("0"))
+            and not (NUMBER_RE.fullmatch(a["value"]) and NUMBER_RE.fullmatch(b["value"]))):
+        return True
+    # 3 開いた括弧がカンマの後で閉じる（2 つ以上のカンマをまたいでも、閉じる所まで）
+    before = text[kids[i - 1 if head is None else head]["start"].index:a["end"].index]
+    for o, c in PAIRS:
+        if before.count(o) > before.count(c) and any(k["plain"] and k["value"].count(c) > k["value"].count(o)
+                                                     for k in kids[i:]):
+            return True
+    # 4 「。」を含む長い文がキーになった
+    return not seq and "。" in b["value"]
+
+
+def flow_cuts(text: str) -> list[Cut]:
+    """流れの書き方で、引用符の無い値がカンマで切れた所。読めない YAML は空（Y1）。"""
+    if "{" not in text and "[" not in text:
+        return []
+    out = []
+    try:
+        for seq, kids in _flow_collections(text):
+            step = 1 if seq else 2
+            head = last = None   # 切れた値の始まりの位置と、残りの終わりの位置（カンマが 2 つ以上でも 1 件にする）
+            for i in range(step, len(kids), step):
+                if _cut_here(text, seq, kids, i, head):
+                    if head is None:
+                        head = i - 1
+                    last = i if seq else i + 1
+                elif head is not None:
+                    out.append(_cut(text, seq, kids, head, last))
+                    head = None
+            if head is not None:
+                out.append(_cut(text, seq, kids, head, last))
+    except yaml.YAMLError:
+        return []
+    return sorted(out)
+
+
+def _cut(text: str, seq: bool, kids: list, head: int, last: int) -> Cut:
+    a = kids[head]
+    key = "" if seq or not head % 2 else str(kids[head - 1]["value"] or "")
+    end = kids[last - 1 if _empty(kids[last]) else last]["end"].index   # 空の値の位置は次の区切りを指す
+    span = text[a["start"].index:end]
+    value = re.sub(r"[ \t]*\r?\n[ \t]*", " ", span)   # 行をまたぐ値は、YAML の読み方どおり空白 1 つにつなぐ
+    parts = kids[head:last + 1]
+    if not all(k["scalar"] and k["plain"] for k in parts):
+        manual = "引用符の付いた値や入れ子が混じる"
+    elif re.search(r"(^|\s)#", span):
+        manual = "途中にコメントがある"
+    elif span.startswith(("&", "!")):
+        manual = "アンカーかタグが付いている"
+    elif re.search(r"\n[ \t]*\r?\n", span):
+        manual = "途中に空行がある"
+    else:
+        manual = ""
+    return Cut(a["start"].line + 1, key, str(a["value"] or ""), value, a["start"].index, end,
+               (a["n"], kids[last]["n"]), manual)
+
+
+def check_flow_cuts(repo: "Repo", rep: Report):
+    """Y5（エラー）: 原本の YAML の流れの書き方で、引用符の無い値がカンマで切れている。"""
+    for p in sorted({p for g in FLOW_GLOBS for p in repo.root.glob(g)}):
+        for c in flow_cuts(p.read_text(encoding="utf-8-sig", errors="replace")):
+            name = f"{c.key} の値" if c.key else "値"
+            fixed = f"{c.key}: {quoted(c.value)}" if c.key else quoted(c.value)
+            how = (f"{c.manual}ので、手で直す" if c.manual else
+                   f"値の全体を引用符で包む（{fixed}）。tools/quote_cuts.py でまとめて直せる")
+            rep.err("Y5", p.relative_to(repo.root).as_posix(),
+                    f"{c.line} 行: 引用符の無い値がカンマで切れている。{name}が「{c.head}」で切れ、残りは別の項目になっている。{how}")
 
 
 # ---------------------------------------------------------------- 検査
@@ -388,6 +562,8 @@ def check_refs(repo: Repo, rep: Report):
             for i in ID_RE.findall(val):
                 if not repo.exists(i):
                     rep.err("Y3", where, f"{key} の {i} が見つからない")
+            if id_shapes.malformed(val, key in ID_ONLY_KEYS):
+                rep.warn("Y6", where, f"{key} の「{val.strip()[:40]}」は ID の形でない（接頭-番号。例 SC-01）。参照として読まないので実在を確かめない")
     check_deleted_refs(repo, rep)
 
 
@@ -593,12 +769,12 @@ def inquiry_links(repo: Repo):
             iid = it.get("id")
             if not iid:
                 continue
-            if own and re.match(r"(INQ-\d{3}|Q-\d{2})$", str(iid)):
+            if own and re.match(rf"{id_shapes.of('INQ', 'Q')}$", str(iid)):
                 targets[iid] = (where, set(ID_RE.findall(" ".join(map(str, as_list(it.get("blocks")))))))
             refs = set()
             for key, val in walk({k: v for k, v in it.items() if not (own and k == "question")}):
                 if key in ("inquiry", "question"):
-                    refs |= {x for x in ID_RE.findall(val) if re.match(r"(INQ-\d{3}|Q-\d{2})$", x)}
+                    refs |= {x for x in ID_RE.findall(val) if re.match(rf"{id_shapes.of('INQ', 'Q')}$", x)}
             if refs and iid not in rows:
                 rows[iid] = (where, refs)
             elif refs:
@@ -683,7 +859,7 @@ def check_screen_details(repo: Repo, rep: Report):
                 rep.warn("D4", where, f"{sid} の項目「{f.get('name')}」に型が無い")
         if not det.get("events"):
             rep.warn("D4", where, f"{sid} に動き（events: ボタン・イベント → 処理・行き先）が無い")
-        msgs = {m.get("id") for m in det.get("messages") or [] if isinstance(m, dict)}
+        msgs = common_scan.message_ids(det)   # 共通メッセージを ref で指す行も含む
         for e in det.get("events") or []:
             if not isinstance(e, dict):
                 continue
@@ -691,6 +867,16 @@ def check_screen_details(repo: Repo, rep: Report):
                 rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」の行き先 {e['next']} が画面一覧に無い")
             if e.get("message") and e["message"] not in msgs:
                 rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」のメッセージ {e['message']} が messages に無い")
+
+
+def check_common(repo: Repo, rep: Report):
+    """UI1〜UI15 画面の型と共通部品・共通の候補の採否（tools/common_scan.py）。"""
+    path = repo.root / common_scan.CANDIDATES
+    recorded = load_yaml(path, rep) if path.is_file() else None
+    found = common_scan.check(repo.screens, repo.d("ui-parts.yaml"), repo.openapi, list(repo.entities.values()), recorded)
+    found += common_scan.code_check(repo.root, repo.d("ui-parts.yaml"))
+    for level, code, where, msg in found:
+        (rep.err if level == "error" else rep.warn)(code, where or repo.dp(common_scan.STEM + ".yaml"), msg)
 
 
 def check_interface_details(repo: Repo, rep: Report):
@@ -939,6 +1125,26 @@ def check_unit_tests(repo: Repo, rep: Report):
         rep.err("U3", "tests/unit/", f"{i} のテストが無い")
 
 
+def check_contract_tests(repo: Repo, rep: Report):
+    """U4 契約のテストの飛ばし・除外・収集の失敗・失敗（tools/contract_tests.py）/ U5 確定の一覧との食い違い /
+    U6 確定していない契約のテスト（tools/test_lock.py。一覧が 1 つも無い案件は警告）。"""
+    import contract_tests
+    import test_lock
+    for where, msg in test_lock.problems(repo.root):
+        rep.err("U5", where, msg)
+    rest = test_lock.unlisted(repo.root)
+    if rest:
+        old = "。前の形の印 .claude/state/tests-locked は使わない" if (repo.root / ".claude/state/tests-locked").exists() else ""
+        report = rep.err if test_lock.load(repo.root)[0] else rep.warn      # 一覧を使い始めた案件は、漏れを通さない
+        report("U6", "tests/", f"確定の一覧に無い契約のテストが {len(rest)} 件（{', '.join(rest[:3])}{' ほか' if len(rest) > 3 else ''}）。"
+                                 f"期待値が決まったら test_lock.py lock --feature <名前>{old}")
+    bad = contract_tests.run(repo.root)
+    for where, msg in bad[:20]:
+        rep.err("U4", where, msg)
+    if len(bad) > 20:
+        rep.err("U4", "tests/", f"ほか {len(bad) - 20} 件")
+
+
 def doc_files(repo: Repo):
     """原本の YAML（領域・ファイル名・相対パス・中身）。"""
     for n, d in repo.req.items():
@@ -1024,10 +1230,10 @@ def check_doc_ids(repo: Repo, rep: Report):
             seen.setdefault(x, did)
 
 
-FIG_KINDS = ("swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
-             "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "issue_flow", "risk_flow", "review_flow", "subsystems",
+FIG_KINDS = ("business_overview", "swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
+             "phases", "master_schedule", "gantt", "dev_stages", "dev_environments", "dev_change_flow", "doc_versions", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "issue_flow", "risk_flow", "review_flow", "subsystems",
              "v_model", "migration", "cutover", "design_screen_flow", "er", "er_physical", "data_flow",
-             "environments", "data_areas", "data_area", "mig_tools", "cloud_overview")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
+             "environments", "data_areas", "data_area", "mig_tools", "cloud_overview", "system_flow")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
 
 def check_figures(repo: Repo, rep: Report):
@@ -1070,6 +1276,33 @@ def _s(v) -> str:
     return re.sub(r"\s+", " ", str(v if v is not None else "")).strip()
 
 
+BO_HOW = {
+    "name": "business-requirements.yaml の overview.system に呼び名を書く",
+    "party": "機能要件の counterpart に相手を書く",
+    "dir": "機能要件の direction（in・out・both）を書く",
+    "what": "overview.links に渡すもの（what）を書く。分からなければ問合せにする（推して書かない）",
+    "end": "overview.links の端を ID か、parties・外のシステムの名前にそろえる",
+}
+
+
+def check_overview(repo: "Repo", rep: Report):
+    """BO1 業務全体図（DOC-R01 の 3 章の最初の図）に要る項目が原本に無い（警告）。判定は図の下の注記と同じ business_overview.gaps。"""
+    doc = repo.r("business-requirements.yaml")
+    if not isinstance(doc, dict) or not doc.get("processes"):
+        return
+    import business_overview as BO
+    import diagrams as DG
+    data = {k[:-5]: v for k, v in repo.req.items()}
+    DG.set_people(data)
+    m = BO.model(data, DG.flow_model)
+    if not m or not m["procs"]:
+        return
+    where = repo.rp("business-requirements.yaml")
+    for kind, head, items in BO.gaps(m):
+        shown = "・".join(f"{n}（{i}）" if i else n for n, i in items[:8]) + ("、ほか" if len(items) > 8 else "")
+        rep.warn("BO1", where, f"業務全体図: {head}" + (f"（{len(items)} 件: {shown}）" if items else "") + f"。{BO_HOW[kind]}")
+
+
 def external_names(repo: "Repo") -> set[str]:
     """外部のシステムの名前（業務の流れの actor に ID でなく名前で書かれたときに照らす）。"""
     names: set[str] = set()
@@ -1079,12 +1312,25 @@ def external_names(repo: "Repo") -> set[str]:
         nm = _s(fn.get("counterpart")) or _s(re.split(r"からの|への|との", _s(fn.get("name")))[0])
         if nm:
             names.add(nm)
+        party = naming.external_if(fn)["party"]
+        if party:
+            names.add(party)
     for name in ("architecture.yaml",):
         for doc in (repo.r(name), repo.d(name)):
             for ar in items_of(doc):
                 if ar.get("name"):
                     names.add(_s(ar["name"]))
     return names
+
+
+def check_revisions(repo: Repo, rep: Report, release: str | None, gate_name: str | None):
+    """E4 改版の記録: 2 版目からの改訂の種別・理由・承認者の欠け（作業中は警告・承認の直前はエラー）と、
+    誤字・体裁だけと書いた版の行や数字・ID の差（いつもエラー）。"""
+    if revisions.problems(repo.root):
+        return   # 形の問題は check_doc_structure が出す
+    people = {str(i.get("id")): i for i in items_of(repo.r("stakeholders.yaml"))}
+    for hard, msg in revisions.gate_problems(repo.root, revisions.load(repo.root), people, release, gate_name):
+        (rep.err if hard else rep.warn)("E4", revisions.FILE, msg)
 
 
 def check_doc_structure(repo: Repo, rep: Report):
@@ -1121,6 +1367,16 @@ def check_flows(repo: "Repo", rep: Report):
     doc = repo.r("business-requirements.yaml")
     procs = [b for b in (doc.get("processes") or [] if isinstance(doc, dict) else []) if isinstance(b, dict)]
     exts = external_names(repo)
+    fr_doc = repo.r("functional-requirements.yaml")
+    screen_ids = {_s(x.get("id")) for x in (fr_doc.get("screens") or [] if isinstance(fr_doc, dict) else []) if isinstance(x, dict)}
+    entities = items_of(repo.r("data-model.yaml"))
+    data_ids = {_s(x.get("id")) for x in entities}
+    data_names = {_s(x.get("name")) for x in entities} - {""}
+    ov = doc.get("overview") if isinstance(doc, dict) else None   # 業務全体図のやり取り。行き先（to）の ID は Y3 の共通の確認が見る
+    for ln in (ov.get("links") or [] if isinstance(ov, dict) else []):
+        src = _s(ln.get("from")) if isinstance(ln, dict) else ""
+        if ID_RE.fullmatch(src) and not repo.exists(src):
+            rep.err("Y3", where, f"overview.links の from の {src} が見つからない")
     for bp in procs:
         flow = [s for s in (bp.get("flow") or []) if isinstance(s, dict)] if isinstance(bp.get("flow"), list) else []
         bid = _s(bp.get("id"))
@@ -1181,6 +1437,14 @@ def check_flows(repo: "Repo", rep: Report):
             means = _s(st.get("means")).lower()
             if means and means not in FLOW_MEANS:
                 rep.err("P1", where, f"{key} の means「{st.get('means')}」を知らない（{' / '.join(sorted(FLOW_MEANS))}）")
+            for field, known, word in (("screen", screen_ids, "画面（機能要件の screens）"), ("data", data_ids, "データ（データモデル）")):
+                for v in st.get(field) if isinstance(st.get(field), list) else [st[field]] if st.get(field) else []:
+                    if re.fullmatch(id_shapes.of("SC", "CE"), _s(v)) and _s(v) not in known:   # data は名前でも書ける
+                        rep.err("P1", where, f"{key} の {field}「{v}」が{word}に無い")
+                    elif field == "screen" and not re.fullmatch(id_shapes.of("SC"), _s(v)):
+                        rep.err("P1", where, f"{key} の screen は画面の ID（SC-NN）で書く（「{v}」）")
+                    elif field == "data" and data_names and not re.fullmatch(id_shapes.of("CE"), _s(v)) and _s(v) not in data_names:
+                        rep.err("P1", where, f"{key} の data「{v}」が{word}の名前に無い（図にそのまま出る）")
             if means in ("screen", "auto") and empty(st.get("fn")):
                 rep.err("P1", where, f"{key} は means が {means} だが、どの機能か（fn）が無い")
             branches = [b for b in (st.get("branch") or []) if isinstance(b, dict)] if isinstance(st.get("branch"), list) else []
@@ -1211,7 +1475,7 @@ def check_flows(repo: "Repo", rep: Report):
             out[key] = nxt
             actor = _s(st.get("actor") or st.get("by"))
             if actor:
-                if re.fullmatch(r"(SH|AR)-\d+", actor):
+                if re.fullmatch(id_shapes.of("SH", "AR"), actor):
                     if not repo.exists(actor):
                         rep.warn("P2", where, f"{key} の actor {actor} が、ステークホルダー一覧・全体図に無い")
                 elif not any(actor in n or n in actor for n in exts):
@@ -1519,13 +1783,16 @@ def check_master_schedule(repo: "Repo", rep: Report):
 
 
 def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
-    """O1 PJ の目標と達成基準 / O2 PJ の運営（tools/pj_manage.py の check。記載事項の一覧の key で空きを見る）。plan.yaml が無ければ見ない。"""
+    """O1 PJ の目標と達成基準 / O2 PJ の運営 / O3 開発計画（tools/pj_manage.py の check・check_dev。記載事項の一覧の key で空きを見る）。
+    plan.yaml が無ければ見ない。"""
     import pj_manage
     doc = repo.r("plan.yaml")
     if not isinstance(doc, dict) or not doc:
         return
     where = repo.rp("plan.yaml")
-    for level, code, msg in pj_manage.check(doc, release, pj_manage.load_checklist(repo.root)):
+    res = pj_manage.check(doc, release, pj_manage.load_checklist(repo.root))
+    res += pj_manage.check_dev(doc, release, pj_manage.load_dev_checklist(repo.root), pj_manage.infra_environments(repo.root))
+    for level, code, msg in res:
         (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 
@@ -1830,9 +2097,11 @@ def check_subsystems(repo: "Repo", rep: Report):
             rep.warn("H3.短名" if level == "warn" and code == "H3" else code, where, msg)
 
 
-def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None) -> Report:
+def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None,
+        features: list[str] | None = None) -> Report:
     rep = Report()
     repo = Repo(root, rep)
+    check_flow_cuts(repo, rep)
     check_refs(repo, rep)
     check_requirements(repo, rep)
     check_inquiry_candidates(repo, rep)
@@ -1846,7 +2115,9 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_doc_ids(repo, rep)
     check_figures(repo, rep)
     check_doc_structure(repo, rep)
+    check_revisions(repo, rep, release, gate_name)
     check_flows(repo, rep)
+    check_overview(repo, rep)
     check_states(repo, rep)
     check_labels(repo, rep)
     check_costs(repo, rep, release)
@@ -1868,11 +2139,13 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
         check_release_spec_inquiries(repo, rep)
     check_design(repo, rep)
     check_screen_details(repo, rep)
+    check_common(repo, rep)
     check_interface_details(repo, rep)
     check_integration_tests(repo, rep)
     check_function_details(repo, rep)
     check_business_groups(repo, rep)
     legacy.check(repo, rep)
+    mig_check.check(repo, rep)
     data_std.check(repo, rep, release)
     data_std.check_refs(repo, rep, release)
     check_func_design(repo, rep, release)
@@ -1883,9 +2156,13 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_test_trace(repo, rep, release)
     if build:
         check_unit_tests(repo, rep)
+        check_contract_tests(repo, rep)
     check_tailoring(repo, rep)
     check_internal_exposure(repo, rep)
     rep.items = check_levels.grade(rep.items, release, root, gate_name)   # 警告の重さはここで決める
+    if features:   # 部分の凍結は、凍結する feature に関わる指摘だけで止める（backlog 153）
+        import freeze_scope
+        rep.items = freeze_scope.apply(repo, rep.items, features)
     return rep
 
 
@@ -1893,7 +2170,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--release", choices=["req", "spec"])
-    ap.add_argument("--build", action="store_true", help="単体テストと単体テスト仕様の対応も見る")
+    ap.add_argument("--features", nargs="+", metavar="名前", help="部分の凍結: --release spec と一緒に使う。凍結する feature"
+                                                                "（specs/features からの名前）に関わる指摘だけで止める")
+    ap.add_argument("--build", action="store_true", help="テストの側も見る（単体テスト仕様との対応・契約のテストの飛ばしと除外・確定の一覧）")
     ap.add_argument("--ready", choices=["design"], help="設計チームの入口で、要件定義が一通りできているかを確かめる（tools/req_ready.py）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--gate-name", help="いま確かめているフェーズゲートの名前（req/vN・spec/vN）。このゲートの記録は格上げに数えない")
@@ -1902,6 +2181,8 @@ def main() -> int:
     a = ap.parse_args()
     if a.record_gate and not a.release:
         ap.error("--record-gate は --release req か spec と一緒に使う")
+    if a.features and a.release != "spec":
+        ap.error("--features は --release spec と一緒に使う")
     name = a.record_gate or a.gate_name
     if name and a.release and not (check_levels.GATE_NAME_RE.fullmatch(name) and name.startswith(a.release + "/")):
         ap.error(f"ゲートの名前は {a.release}/vN の形にする（{name}）")
@@ -1910,7 +2191,11 @@ def main() -> int:
         res = req_ready.check(pathlib.Path(a.root))
         print(json.dumps(res, ensure_ascii=False, indent=1) if a.json else req_ready.to_markdown(res))
         return 0 if res["ready"] else 1
-    rep = run(pathlib.Path(a.root), a.release, a.build, name)
+    try:
+        more = {"features": a.features} if a.features else {}
+        rep = run(pathlib.Path(a.root), a.release, a.build, name, **more)
+    except ValueError as e:
+        ap.error(str(e))
     if a.record_gate:   # いま記録するので「記録がまだ無い」は言わない
         rep.items = [i for i in rep.items if i["code"] != "C6"]
     if a.json:
@@ -1921,7 +2206,8 @@ def main() -> int:
             label = {"error": "エラー", "warn": "警告", "info": "情報"}
             print("| 重さ | 検査 | 優先度 | 場所 | 中身 |\n|---|---|---|---|---|")
             for i in sorted(rep.items, key=lambda x: (order[x["level"]], x["code"])):
-                print(f"| {label[i['level']]} | {i['code']} | {i.get('priority') or '—'} | {i['where']} | {i['msg']} |")
+                msg = i["msg"].replace("|", "\\|")   # 表の中の縦棒は逃がす（直し方の文は中身を変えない）
+                print(f"| {label[i['level']]} | {i['code']} | {i.get('priority') or '—'} | {i['where']} | {msg} |")
             print()
         print(f"spec-check: エラー {len(rep.errors)} 件 / 警告 {len(rep.warnings)} 件 / 情報 {len(rep.infos)} 件")
     if a.record_gate and not rep.errors:
@@ -2047,33 +2333,99 @@ def _plain(s: str) -> str:
     return re.sub(r"[\s\u200b]+", "", html.unescape(s))
 
 
-def _probe(question) -> str:
-    """問いの文から、生成物を探す手がかり（ID で区切った一番長い部分の先頭 16 字。ID は呼び名に言い換えて出るため）。短ければ空。"""
-    parts = [_plain(x) for x in re.split(r"[（(]?[A-Z]{1,4}-\d{2,4}[）)]?", str(question or ""))]
-    best = max(parts, key=len, default="")
-    return best[:16] if len(best) >= 8 else ""
+# Q5 の問いの比べ方（backlog 158）。長い問いは句読点・空白・全角半角・語尾をそろえて先頭 16 字、短い問いは句読点も残して全文。
+# 画像の中の文は読めない（対象外）。
+_PROBE_LEN, _LONG_LEN, _LOOSE_MIN, _STRICT_MIN = 16, 40, 8, 5
+_ID_IN_Q = id_shapes.PAREN_ID_RE
+_WORD = re.compile(r"[ァ-ヴー]{4,}|[一-龠々]{4,}|[A-Za-z][A-Za-z0-9_]{3,}")   # 固有の語の形（4 字以上。短い語は一般の語が多い）
+_SOURCE_DIRS = ("docs", "specs", "templates", "tools", "db")
+_SOURCE_SUFFIX = {".yaml", ".yml", ".md", ".py", ".feature", ".sql", ".json", ".txt", ".csv", ".j2", ".html"}
+_NOT_PUBLIC = {"inquiries.yaml", "gate-log.yaml", "check-waivers.yaml"}   # 問合せの原本と控え・指摘の写し（内部の語が入る）
+
+
+def _width(s) -> str:
+    """文字参照を戻し、全角半角をそろえて、空白と改行を除く。"""
+    return unicodedata.normalize("NFKC", _plain(str(s or "")))
+
+
+def _loose(s) -> str:
+    """長い問いの比べ方: 句読点と記号も除き、語尾（ですか・でしょうか・ますか）をそろえる。"""
+    text = re.sub(r"[\W_]+", "", _width(s))
+    return re.sub(r"ます(?:でしょう)?か", "ます", re.sub(r"の?(?:でしょうか|ですか)", "", text))
+
+
+def _strict(s) -> str:
+    """短い問いの比べ方: 句読点は残す（語だけの一致で止めない）。"""
+    return _width(s).replace("でしょうか", "ですか")
+
+
+def _public_text(repo: "Repo", client: list[dict]) -> str:
+    """客先に出てよい言葉: 内部でない問合せの行と、問合せの原本・候補の控え・ゲートの記録を除く原本とテンプレートと道具。"""
+    parts = [v for r in client for _, v in walk(r)]
+    files = [repo.root / "project.yaml"] + [f for d in _SOURCE_DIRS for f in sorted((repo.root / d).rglob("*"))]
+    for f in files:
+        if f.is_file() and f.suffix in _SOURCE_SUFFIX and f.name not in _NOT_PUBLIC and "candidates" not in f.relative_to(repo.root).parts:
+            parts.append(f.read_text(encoding="utf-8", errors="ignore"))
+    return " ".join(parts)
+
+
+def _probe(question, asked: list[str], wording: str, public: str) -> "tuple[str, re.Pattern] | None":
+    """問いの文から、生成物を探す手がかり（比べ方と正規表現）。ID は呼び名に言い換えて出るので、長い問いは ID で区切った一番長い
+    部分の先頭 16 字を見て、それが公開の言葉（wording。_loose 済み）にあれば先頭 40 字にする。顧客の問合せ（asked。_loose 済み）と
+    その長さでも区別できない・短すぎる・公開の言葉（public。_strict 済み）にある短い問いは None（ID の有無だけを見る）。"""
+    parts = _ID_IN_Q.split(str(question or ""))
+    best = max((_loose(x) for x in parts), key=len, default="")
+    if len(best) >= _LOOSE_MIN:
+        head = best[:_PROBE_LEN]
+        if head not in wording:   # 業務の言い方と同じ書き出しは、漏れの手がかりにならない
+            return "loose", re.compile(re.escape(head))
+        head = best[:_LONG_LEN]     # 原本に写した問いは公開の言葉に入るので、長く続く一致は公開の言葉にあっても止める
+        return None if any(head in q for q in asked) else ("loose", re.compile(re.escape(head)))
+    texts = [_strict(x) for x in parts]
+    if sum(map(len, texts)) < _STRICT_MIN:
+        return None
+    rx = re.compile(".{0,40}?".join(map(re.escape, texts)))   # ID の所は呼び名でもよい
+    return None if rx.search(public) else ("strict", rx)
+
+
+def _internal_words(rows: list[dict], public: str) -> list[str]:
+    """内部の問合せ（問い・案・理由・回答）にだけある語。"""
+    texts = []
+    for r in rows:
+        answer = r.get("answer")
+        texts += [r.get("question"), r.get("proposal"), r.get("reason"), r.get("alternatives"),
+                  answer.get("text") if isinstance(answer, dict) else answer]
+    text = _ID_IN_Q.sub(" ", unicodedata.normalize("NFKC", " ".join(str(t) for t in texts if t)))
+    known = _width(public)
+    return sorted({w for w in _WORD.findall(text) if w not in known}, key=lambda w: (-len(w), w))
 
 
 def check_internal_exposure(repo: "Repo", rep: Report):
     """Q5 内部で答える問合せ（answer_by: 内部）が客先向けの成果物に出ている。deliverables/ の生成物のうち、名前が _ で始まる
     社内用のファイルとフォルダを除いたもの（Pages に出るもの）に、内部の問いの文・内部の問合せの ID・「内部回答」のシートがあればエラー。
-    問いの文は先頭 16 字で見る（言い換えた文は拾えない。backlog 158）。"""
+    Q5.語 内部の問合せにだけある語が出ていれば警告（言い換えた文の手がかり）。画像の中の文は見ない。"""
     import inquiries as INQ
     out = repo.root / DP.OUT
-    rows = [r for r in items_of(repo.r("inquiries.yaml")) if r.get("answer_by") == "内部"]
+    all_rows = items_of(repo.r("inquiries.yaml"))
+    rows = [r for r in all_rows if r.get("answer_by") == "内部"]
     if not (rows and out.is_dir()):
         return
-    probes = {str(r.get("id")): _probe(r.get("question")) for r in rows}
+    client = [r for r in all_rows if r.get("answer_by") != "内部"]
+    public = _public_text(repo, client)
+    asked, wording, strict = [_loose(r.get("question")) for r in client], _loose(public), _strict(public)
+    probes = {str(r.get("id")): _probe(r.get("question"), asked, wording, strict) for r in rows}
+    words = _internal_words(rows, public)
     numbers = INQ.numbers_of(rows)
     for p in sorted(out.rglob("*")):
         rel = p.relative_to(out)
         if p.suffix not in (".html", ".pptx", ".docx", ".xlsx") or any(x.startswith(("_", "~$")) for x in rel.parts):
             continue
         raw = _out_text(p)
-        text = _plain(raw)
+        text = {"loose": _loose(raw), "strict": _strict(raw)}
+        plain = _width(raw)
         if p.suffix == ".html":   # ID は属性（リンクの説明）にも入る
             raw = p.read_text(encoding="utf-8", errors="ignore")
-        hits = [i for i, q in probes.items() if q and q in text]
+        hits = [i for i, q in probes.items() if q and q[1].search(text[q[0]])]
         hits += [i for i in INQ.mentions(raw, numbers) if i not in hits]
         if p.suffix == ".xlsx":
             try:
@@ -2082,9 +2434,12 @@ def check_internal_exposure(repo: "Repo", rep: Report):
                         hits = hits or ["「内部回答」のシート"]
             except (zipfile.BadZipFile, OSError, KeyError):
                 pass
+        where = f"{DP.OUT}/{rel.as_posix()}"
         if hits:
-            rep.err("Q5", f"{DP.OUT}/{rel.as_posix()}",
-                    f"内部で答える問合せが客先向けの成果物に出ている（{'・'.join(hits[:4])}）。render.py で作り直し、手で直した成果物は直す")
+            rep.err("Q5", where, f"内部で答える問合せが客先向けの成果物に出ている（{'・'.join(hits[:4])}）。render.py で作り直し、手で直した成果物は直す")
+        elif found := [w for w in words if w in plain]:
+            rep.warn("Q5.語", where, f"内部の問合せにだけある語が客先向けの成果物に出ている（{'・'.join(found[:4])}）。"
+                                    "内部の検討の中身が出ていないかを確かめる")
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ ops:
   N02: {level: notify, what: 実装のループを起動する（凍結済みの feature の Issue に loop:run）, why: Actions の時間を使う}
   N03: {level: notify, what: 作業の枝どうしの PR をマージする（main 以外。CI 合格・レビュー合格のときだけ）, why: 試しの案件の PR の形}
   N04: {level: notify, what: 時間の上限を超えた Actions の実行を知らせる（取り消しの gh run cancel は人がする）, why: 止まったまま費用を使わない}
-  N05: {level: notify, what: PoC の反映（workflow poc-deploy。無料の枠の中）, why: PoC は自律で反映まで進めてよい}
+  N05: {level: notify, what: PoC の反映（workflow poc-deploy の起動。environment poc の承認は人。無料の枠の中。run.deploy が local の間は守りが止める。人が project.yaml の run.deploy を poc にして main にマージするまで待つ）, why: PoC は自律で反映まで進めてよい}
   N06: {level: notify, what: フェーズ完了の承認の材料をそろえる（pm-team）, why: 承認は人}
   N07: {level: notify, what: 受け箱で人が答えたことを決定の記録に書き写す, why: DC は人が決めたことの書き写し}
   N08: {level: notify, what: 汎用版への直しの候補を harness-feedback.yaml に足す, why: 汎用版を直すのは汎用版の PR}
@@ -133,15 +133,17 @@ ops:
   W10:
     level: wait
     fixed: true
-    what: PJ 管理の人が決める項目（案件種別・データ移行の有無・開発方式・テーラリング・単金と見積の金額・WBS の Excel の衝突と行の削除・フェーズ完了と PJ 計画書の承認）
+    what: PJ 管理の人が決める項目（案件種別・データ移行の有無・開発方式・テーラリング・単金と見積の金額・WBS の Excel の衝突と行の削除と確かめの値の無い基準の受け入れ・取り込みで原本が変わった所の上書き・フェーズ完了と PJ 計画書の承認）
     why: 人が決める項目
     guard:
       note: 受け箱で人の答えを待つ。変更は PR の人のレビューで確かめる
-      bash:        # フェーズの承認、テーラリングの値の確定（人が決めた値の作り直しを含む）、単金、WBS の Excel の衝突の選択と行の削除はコマンドでも打たない
+      # 文字の照合は引用符や変数で抜けられる。壁は道具の側（tools/lead_authority.py の refuse。任せている間は指定を受ける道具が断る）
+      bash:        # フェーズの承認、テーラリングの値の確定（人が決めた値の作り直しを含む）、単金、WBS の Excel の衝突の選択と行の削除、確かめの値の無い基準の受け入れ、取り込みの上書きはコマンドでも打たない
         - 'phase_close\.py\b[^;&|]*\sapprove\b'
         - 'tailor\.py\b[^;&|]*\s(set|--force)\b'
         - 'estimate\.py\b[^;&|]*\srates\s+set\b'
-        - 'wbs_sync\.py\b[^;&|]*\s--(apply-deletes|choose|prefer)\b'
+        - 'wbs_sync\.py\b[^;&|]*\s--(apply-deletes|choose|prefer|accept-unverified-base)\b'
+        - '(doc_import|intake|runbook_sheet)\.py\b[^;&|]*\s--accept-changed-base\b'
   W11:
     level: wait
     fixed: true
@@ -202,6 +204,7 @@ ops:
 
 # W12 を notify にした案件でも、main への PR がこれに触っていれば人を待つ
 merge_always_wait_paths:
+  - project.yaml
   - .claude/*
   - tools/*
   - .github/*

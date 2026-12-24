@@ -113,7 +113,7 @@
 2. 手元で `spec_check.py --release spec` を回し、エラーを 0 件にする。高は直す。中は直すか、[残す理由](./runbook.md#s-設計を承認して-仕様書を凍結する)を書いて人が承認する。
 3. 通ったら `--record-gate spec/vN` でゲートの記録を足し、PR で `main` に入れる。
 4. Actions の `spec-release` を、版の番号を入れて実行する（タグ `spec/vN`）。
-5. 一部だけ先に凍結するときは、入力 `features` に、レビューを済ませた feature を空白区切りで書く（空なら全部）。検査は、部分の凍結でも全体にかかる。
+5. 一部だけ先に凍結するときは、入力 `features` に、レビューを済ませた feature を空白区切りで書く（空なら全部）。検査は、凍結する feature（前の版の分を含む）に関わる指摘だけで止める。ほかの feature の指摘と PJ の管理（WBS・見積もりなど）の指摘は警告に下げる。手元では `spec_check.py --release spec --features sales/order` で先に確かめられる。
 
 </div>
 
@@ -254,7 +254,7 @@ uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から�
 
 ## 確かめていないこと
 
-- `spec-release` の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに `--release spec` が凍結しない feature の分で落ちないか
+- `spec-release` の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結の範囲（`@FN` のタグからたどる）の取りこぼし
 - 設計チームの段と担当の表をこの頁に写していない（Skill の定義が正）
 - 見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る
 

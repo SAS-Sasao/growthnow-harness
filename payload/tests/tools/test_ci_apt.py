@@ -42,24 +42,25 @@ def run(tmp_path, group, fail=0, sleep=0, **env):
 
 
 def kinds(calls):
-    return ["update" if c.endswith(" update") else "download" if "--download-only" in c else "install" for c in calls]
+    return ["update" if c.endswith(" update") else "autoclean" if c.endswith(" autoclean")
+            else "download" if "--download-only" in c else "install" for c in calls]
 
 
 def test_取得してから入れ_取ったパッケージは決めた場所に置く(tmp_path):
     code, calls, _ = run(tmp_path, "office")
-    assert code == 0 and kinds(calls) == ["update", "download", "install"]
+    assert code == 0 and kinds(calls) == ["update", "download", "install", "autoclean"]   # 古い版の .deb を置き場に積まない
     assert all(f"Dir::Cache::Archives={tmp_path / 'cache'}" in c for c in calls) and (tmp_path / "cache/partial").is_dir()
-    assert "libreoffice-impress" in calls[-1] and "fonts-noto-cjk" in calls[-1]
+    assert "libreoffice-impress" in calls[-2] and "fonts-noto-cjk" in calls[-2]
 
 
 def test_HTML_の組はフォントだけを入れる(tmp_path):
     code, calls, _ = run(tmp_path, "fonts")
-    assert code == 0 and "fonts-noto-cjk" in calls[-1] and "libreoffice" not in " ".join(calls)
+    assert code == 0 and "fonts-noto-cjk" in calls[-2] and "libreoffice" not in " ".join(calls)
 
 
 def test_取得の失敗は_3_回まで試し_3_回とも駄目なら入れずに落ちる(tmp_path):
     code, calls, out = run(tmp_path, "office", fail=2)
-    assert code == 0 and kinds(calls) == ["update", "download", "download", "download", "install"] and "再試行" in out
+    assert code == 0 and kinds(calls) == ["update", "download", "download", "download", "install", "autoclean"] and "再試行" in out
     code, calls, out = run(tmp_path, "office", fail=3)
     assert code != 0 and "install" not in kinds(calls) and kinds(calls).count("download") == 3
 

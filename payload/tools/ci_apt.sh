@@ -26,4 +26,5 @@ retry() {   # retry 上限の秒 コマンド...
 retry "${APT_UPDATE_LIMIT:-120}" apt-get "${opts[@]}" update
 retry "${APT_DOWNLOAD_LIMIT:-240}" apt-get "${opts[@]}" install -y --no-install-recommends --download-only "${pkgs[@]}"
 sudo apt-get "${opts[@]}" install -y --no-install-recommends "${pkgs[@]}"
+sudo apt-get "${opts[@]}" autoclean   # もう配られていない版の .deb を消す（置き場が週ごとに膨らまないように）
 sudo chown -R "$(id -u):$(id -g)" "$dir"   # actions/cache が読めるようにする

@@ -82,6 +82,7 @@ def test_visual_check_の_workflow_は_PR_で絞り_60_分で_打ち切りを_PR
     run = steps["見かけの検査"]["run"]
     assert "--changed-from HEAD^1" in run and "--all" in run and ".exit" in run
     assert "--kind ${{ matrix.kinds }}" in run and "--shard ${{ matrix.shard }}" in run and "--jobs" in run
+    assert "--require-shots" in run                      # 撮れていないのに合格にしない
     total = wf["jobs"]["visual-check"]
     assert total["needs"] == ["plan", "shot"] and total["if"].startswith("always()") and total["timeout-minutes"] <= 10
     steps = steps_of(total)
@@ -111,8 +112,10 @@ def test_visual_check_は_当たる文書がある組だけを立て_道具を�
     on = wf["on"]
     assert on["schedule"] and on["push"]["branches"] == ["main"]     # main で道具の置き場を作り、PR が使う
     assert "tools/ci_apt.sh" in on["pull_request"]["paths"] and "tools/ci_apt.sh" in visual_check().FULL_WHEN
-    for name in ("shot", "visual-check"):
-        assert "schedule" in wf["jobs"][name]["if"] and "push" in wf["jobs"][name]["if"]   # 置き場を作る回は撮らない
+    assert "push" in shot["if"] and "schedule" not in shot["if"]     # 週 1 回は全部を撮る（描く環境の版の変化を拾う）
+    assert "push" in wf["jobs"]["visual-check"]["if"] and "schedule" in wf["jobs"]["visual-check"]["if"]
+    for step in ("actions/cache/restore@v4", "道具の置き場を作る（組が並んで同じものを取らないように、先に 1 回だけ取る）"):
+        assert "github.event_name != 'pull_request'" in steps_of(plan)[step]["if"], step   # PR の範囲には置き場を保存しない
 
 
 def test_HARNESS_に_CI_の範囲と_full_test_と_e2e_が飛ぶことを書く():

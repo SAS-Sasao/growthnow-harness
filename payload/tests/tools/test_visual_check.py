@@ -1,6 +1,7 @@
 """見かけの検査（visual_check）と、生成の見かけの既定・上書き（doc_layout）、選択肢のプルダウン、成果物一覧。"""
 import os
 import pathlib
+import re
 import shutil
 import sys
 import textwrap
@@ -652,3 +653,78 @@ def test_jobs_で並べて撮っても_1_本のときと同じ結果になる(tm
     assert result(2, "two") == one
     pids = set((tmp_path / "pids").read_text().split())
     assert str(os.getpid()) not in pids   # 別のプロセスで変換している
+
+
+def three_books(tmp_path):
+    d = tmp_path / "deliverables"
+    d.mkdir()
+    for i in range(3):
+        wb = Workbook()
+        wb.active["A1"] = f"{i} 冊目"
+        wb.save(d / f"{i}.xlsx")
+
+
+def call_main(monkeypatch, capsys, root, *args):
+    monkeypatch.setattr("sys.argv", ["visual_check.py", "--root", str(root), "--no-html", "--out", str(root / "out"), *args])
+    code = V.main()
+    return code, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("jobs", ["1", "2"])
+def test_PDF_への変換に失敗したら合格にしない(tmp_path, monkeypatch, capsys, jobs):
+    """見ていない文書を合格にしない。毎回失敗する偽の soffice で確かめる。"""
+    if sys.platform == "win32":
+        pytest.skip("偽の soffice は実行権のあるスクリプト")
+    three_books(tmp_path)
+    fake = tmp_path / "soffice"
+    fake.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    fake.chmod(0o755)
+    monkeypatch.setenv("SOFFICE", str(fake))
+    monkeypatch.setattr(V, "jp_fonts", lambda: 1)
+    code, out = call_main(monkeypatch, capsys, tmp_path, "--jobs", jobs)
+    assert code == 1 and "致命 D0" in out and "撮影 0 枚" in out
+
+
+def test_require_shots_は撮る対象が撮れなければ落とす(tmp_path, monkeypatch, capsys):
+    """CI は LibreOffice を入れてから撮る。入っていないのに注意だけで通さない。手元は今までどおり注意だけ。"""
+    three_books(tmp_path)
+    monkeypatch.setattr(V, "soffice", lambda: None)
+    monkeypatch.setattr(V, "jp_fonts", lambda: 1)
+    code, out = call_main(monkeypatch, capsys, tmp_path)
+    assert code == 0 and "撮る検査はしていない" in out
+    code, out = call_main(monkeypatch, capsys, tmp_path, "--require-shots")
+    assert code == 1 and "致命 D0" in out
+
+
+# ---------------------------------------------------------------- CI が起動する条件と、全部を撮る条件
+def gh_glob(pattern: str, path: str) -> bool:
+    """GitHub Actions の paths の形（* は / をまたがない。** はまたぐ）。"""
+    return re.fullmatch(re.escape(pattern).replace(r"\*\*", ".*").replace(r"\*", "[^/]*"), path) is not None
+
+
+def not_triggering(paths: list[str]) -> list[str]:
+    """全部を撮る条件（FULL_WHEN。* は / もまたぐ）のうち、その変更だけの PR で workflow が起動しないもの。"""
+    return [p for p in V.FULL_WHEN if not any(gh_glob(q, p.replace("*", "x/y" if p.endswith("/*") else "x")) for q in paths)]
+
+
+def workflow_paths() -> list[str]:
+    import yaml
+    wf = yaml.safe_load((REPO / ".github/workflows/visual-check.yml").read_text(encoding="utf-8"))
+    return wf.get("on", wf.get(True))["pull_request"]["paths"]   # YAML 1.1 では on が真偽値になる
+
+
+def test_全部を撮る条件は_どれも_workflow_が起動する():
+    paths = workflow_paths()
+    assert not_triggering(paths) == []
+    assert any(gh_glob(q, f"{V.DEFAULT_DIR}/a/b.xlsx") for q in paths)
+    assert not_triggering([q for q in paths if q != "tools/line_breaks.py"]) == ["tools/line_breaks.py"]   # ずれた見本では落ちる
+
+
+def test_見る道具が読み込む道具は_全部を撮る条件にある():
+    import fnmatch
+    other = {"office_export": "本物の Office の撮影だけに使う（CI は LibreOffice で撮る）",
+             "deliverable_paths": "文書の置き場を読むだけで、見え方は変えない"}
+    src = (REPO / "tools/visual_check.py").read_text(encoding="utf-8")
+    used = {m for m in re.findall(r"^\s*(?:from|import) (\w+)", src, re.M) if (REPO / f"tools/{m}.py").exists()}
+    assert used - set(other) and [m for m in sorted(used - set(other))
+                                  if not any(fnmatch.fnmatch(f"tools/{m}.py", pat) for pat in V.FULL_WHEN)] == []

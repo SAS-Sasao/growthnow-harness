@@ -544,13 +544,13 @@ def pdf_stage(path: pathlib.Path, kind: str, rep: Rep, shots: pathlib.Path, offi
             for name, p, pages in sheet_copies(path, tmp):
                 pdf = conv(p, tmp)
                 if pdf is None:
-                    rep.warn("D0", f"シート「{name}」", "PDF に変換できなかった")
+                    rep.fatal("D0", f"シート「{name}」", "PDF に変換できなかった（見ていないので合格にしない）")
                     continue
                 check_pdf(pdf, rep, f"シート「{name}」", shots, expect_pages=pages, first_only=True)
         else:
             pdf = conv(path, tmp)
             if pdf is None:
-                rep.warn("D0", path.name, "PDF に変換できなかった")
+                rep.fatal("D0", path.name, "PDF に変換できなかった（見ていないので合格にしない）")
                 return
             check_pdf(pdf, rep, "文書", shots)
             if kind == "pptx":
@@ -891,7 +891,7 @@ def changed_files(root: pathlib.Path, base: str) -> list[str]:
 
 
 def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: bool = True, html: bool = True, engine: str = "libreoffice",
-        kinds: list[str] | None = None, shard: tuple[int, int] | None = None, jobs: int = 1) -> dict:
+        kinds: list[str] | None = None, shard: tuple[int, int] | None = None, jobs: int = 1, require_shots: bool = False) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     fonts = jp_fonts()
     office = soffice() if pdf else None
@@ -953,6 +953,11 @@ def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: boo
         elif skipped:
             report["notes"].append("LibreOffice（soffice）が無いので、Word・Excel・PowerPoint を PDF にして撮る検査はしていない"
                                    "（本物の Office で撮るなら --engine office。Ubuntu: sudo apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress）")
+    if require_shots:
+        for p, kind, rep in reps:
+            wanted = html if kind == "html" else pdf
+            if wanted and not rep.shots and not any(i["code"] in ("D0", "F1") for i in rep.issues):
+                rep.fatal("D0", p.name, "撮影が 0 枚（撮る対象なのに撮れていない。下の注意を見る）")
     for p, kind, rep in reps:
         report["files"].append({"file": rep.name, "kind": kind, "engine": engines.get(rep.name), "issues": rep.issues, "shots": rep.shots})
     report["summary"] = {
@@ -1002,6 +1007,7 @@ def main() -> int:
     ap.add_argument("--all", action="store_true", help="--changed-from があっても絞らずに全部を見る")
     ap.add_argument("--plan", action="store_true", help="撮らずに、当たる文書がある CI の組を 1 行の JSON で出す")
     ap.add_argument("--jobs", type=int, default=1, help="PDF にして撮る検査を並べる数（LibreOffice のとき。既定 1）")
+    ap.add_argument("--require-shots", action="store_true", help="撮る対象の文書が 1 枚も撮れなければ落とす（CI。描く道具が入っていないのを合格にしない）")
     a = ap.parse_args()
     root = pathlib.Path(a.root)
     out = pathlib.Path(a.out) if a.out else root / STATE / dt.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -1015,7 +1021,8 @@ def main() -> int:
     if a.plan:
         print(json.dumps({"include": plan(root, files)}, ensure_ascii=False))
         return 0
-    rep = run(root, files, out, pdf=not a.no_pdf, html=not a.no_html, engine=a.engine, kinds=a.kind, shard=a.shard, jobs=a.jobs)
+    rep = run(root, files, out, pdf=not a.no_pdf, html=not a.no_html, engine=a.engine, kinds=a.kind, shard=a.shard, jobs=a.jobs,
+              require_shots=a.require_shots)
     if rep["fonts_ja"] == 0 and not a.no_html:
         print("visual_check: 日本語のフォントが 0 件。豆腐の画像で通ったと誤認しないため止める（sudo apt-get install -y fonts-noto-cjk）")
         return 2

@@ -7,12 +7,14 @@ name: visual-check
 # 全部を見たいときは Actions から手で起動する（workflow_dispatch。--all）。
 # 時間の大半は LibreOffice の取得と描く時間。当たる文書がある組だけを立て（plan の job）、道具は tools/ci_apt.sh が
 # 時間の上限と再試行を付けて入れ、取ったパッケージは actions/cache で次の回に使う（main の push と週 1 回で置き場を作る）。
-# HTML の組は LibreOffice を入れない。描くのは 1 つの job の中で並べる（--jobs）。
+# 置き場の保存は main の push と週 1 回だけ（PR の範囲に保存しない）。週 1 回は全部を撮る（LibreOffice・フォント・
+# Chromium の版が変わっても、生成物を触らない限り PR では撮らないため）。
+# HTML の組は LibreOffice を入れない。描くのは 1 つの job の中で並べる（--jobs）。撮れなければ落とす（--require-shots）。
 # 組の分け方は tools/visual_check.py の GROUPS。組を足すときは、結果をまとめる job の組の一覧も直す。
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 18 * * 0"   # 道具の置き場（cache）を作り直す。撮らない
+    - cron: "0 18 * * 1"   # 週 1 回（火曜 3:00 JST）: 道具の置き場（cache）を作り直し、全部を撮る
   push:
     branches: [main]
     paths:
@@ -26,6 +28,7 @@ on:
       - "tools/render*.py"
       - "tools/diagrams.py"
       - "tools/doc_layout.py"
+      - "tools/line_breaks.py"
       - "tools/visual_check.py"
       - "tools/ci_apt.sh"
       - ".github/workflows/visual-check.yml"
@@ -66,7 +69,7 @@ jobs:
           echo "prefix=apt-visual-${ImageOS:-linux}-" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
         id: cache
-        if: steps.plan.outputs.set != ''
+        if: steps.plan.outputs.set != '' && github.event_name != 'pull_request'
         with:
           path: ~/apt-visual
           key: ${{ steps.plan.outputs.key }}
@@ -75,7 +78,7 @@ jobs:
             ${{ steps.plan.outputs.prefix }}office-
       - name: 道具の置き場を作る（組が並んで同じものを取らないように、先に 1 回だけ取る）
         id: apt
-        if: steps.plan.outputs.set != '' && steps.cache.outputs.cache-hit != 'true'
+        if: steps.plan.outputs.set != '' && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
         timeout-minutes: 20
         env:
           SET: ${{ steps.plan.outputs.set }}
@@ -88,7 +91,7 @@ jobs:
 
   shot:
     needs: plan
-    if: needs.plan.outputs.count != '0' && github.event_name != 'schedule' && github.event_name != 'push'
+    if: needs.plan.outputs.count != '0' && github.event_name != 'push'
     name: visual-check (${{ matrix.group }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -135,7 +138,7 @@ jobs:
           else
             scope=(--all)
           fi
-          uv run python tools/visual_check.py "${scope[@]}" --kind ${{ matrix.kinds }} --shard ${{ matrix.shard }} --jobs "$(nproc)" --out .claude/state/visual/ci 2>&1 | tee "visual-$GROUP.txt"
+          uv run python tools/visual_check.py "${scope[@]}" --kind ${{ matrix.kinds }} --shard ${{ matrix.shard }} --jobs "$(nproc)" --require-shots --out .claude/state/visual/ci 2>&1 | tee "visual-$GROUP.txt"
           code=${PIPESTATUS[0]}
           echo "$code" > "visual-$GROUP.exit"   # 最後まで回った印。無ければ時間の上限で打ち切られた
           exit "$code"

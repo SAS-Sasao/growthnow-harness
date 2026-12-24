@@ -735,3 +735,13 @@ def test_CI_で飛ばす理由の文は_conftest_と見張りで同じ():
     text = (ROOT / "tools/contract_plugin.py").read_text(encoding="utf-8")
     why = (ROOT / "tests/conftest.py").read_text(encoding="utf-8").split('E2E_SKIP_WHY = "')[1].split('"')[0]
     assert f'E2E_SKIP_WHY = "{why}"' in text
+
+
+def test_外部結合のテストは確定で指紋を取るが_契約のテストの範囲には入れない(tmp_path):
+    """tests/external は相手が無いと飛ぶので、契約のテスト（U4 が結果を数える）に入れると飛ばしを数えてしまう。
+    確定の後に書き換えられないよう、指紋（lock_files）には入れる。"""
+    for rel in ("tests/unit/a/test_a.py", "tests/external/a/test_a_partner.py", "tests/external/mocks/IF-01/normal.csv"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text("x\n", encoding="utf-8")
+    assert not any(f.startswith("tests/external/") for f in test_lock.contract_files(tmp_path))
+    assert {"tests/external/a/test_a_partner.py", "tests/external/mocks/IF-01/normal.csv"} <= set(test_lock.lock_files(tmp_path))

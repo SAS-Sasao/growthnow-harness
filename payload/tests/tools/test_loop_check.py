@@ -264,3 +264,15 @@ def test_案件の_CI_と_build_の手順が二重の輪の検査を回す():
     assert steps == sorted(steps)
     for agent, word in (("test-writer", "外の輪"), ("implementer", "1 件ずつ")):
         assert word in (ROOT / f".claude/agents/{agent}.md").read_text(encoding="utf-8"), agent
+
+
+def test_外部結合のテスト_tests_external_だけのコミットは赤の記録が無くても_DL4_にしない(repo):
+    """相手（本物・模擬）の無い所では外部結合の赤を見られないので、赤の記録は周の報告に書く（build-loop 2.5 の 1）。"""
+    outer_red(repo)
+    inner_red(repo)
+    lock(repo)
+    green(repo)
+    ext = ("from pytest_bdd import scenario\n\n\n@scenario('sales/access.feature', '操作が無いまま 30 分でログアウトさせる')\n"
+           "def test_30_分でログアウト():\n    pass\n")
+    commit(repo, "test: 外部結合のシナリオを結び付ける", {"tests/external/access/test_access_partner.py": ext})
+    assert "DL4" not in codes(LC.check(repo, "main"))

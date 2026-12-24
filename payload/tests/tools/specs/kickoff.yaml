@@ -8,3 +8,8 @@ items:
   - {id: KO-UT-04, scenario: 1, what: 値の無い必須の問いは PK1（警告）。--release を付けるとエラー}
   - {id: KO-UT-05, scenario: 1, what: 対象外にした単位は値が無くても PK1 にしないが、理由が無ければ PK1}
   - {id: KO-UT-06, scenario: 1, what: ほかの原本の値（ファイル名:節.項目）を読み、原本が無ければ PK3}
+  - {id: KO-UT-07, scenario: 2, what: 使うツールの行（PJ 管理ツール・会議ツール）と議事録の承認の行を取り決めから作る。空なら行は無い}
+  - {id: KO-UT-08, scenario: 2, what: 原本の読み込みで、取り決めがあれば PJ 計画の原本に添える。無ければ添えない}
+  - {id: KO-UT-09, scenario: 2, what: PJ 計画書のコミュニケーションの節に使うツールと議事録の承認の表を出す。取り決めが無ければ今までどおり}
+  - {id: KO-UT-10, scenario: 2, what: 決めることのある参画者に名前も部署も無ければ PK1}
+  - {id: KO-UT-11, scenario: 2, what: PJ 計画書の HTML は添えた取り決めを汎用の表で出さない}

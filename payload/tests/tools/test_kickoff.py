@@ -97,6 +97,71 @@ def test_KO_UT_06_ほかの原本の値を読み原本が無ければPK3(tmp_pat
     assert not any("KO.4" in m for _, c, m in res if c == "PK1")
 
 
+def _filled(cl):
+    doc = kickoff.blank(cl)
+    doc["tools"] = {"pm": {"name": "課題管理の共有の場", "use": ["課題", "宿題"], "owner": "開発側"},
+                    "meeting": {"name": "オンライン会議", "note": ""}}
+    doc["minutes"].update({"author": "開発側の PM", "within": "翌営業日まで", "attach": "会議のチケットに添付",
+                           "approver": "発注元の PM", "approve_within": "2 営業日以内", "revise_within": "翌営業日まで"})
+    return doc
+
+
+def test_KO_UT_07_使うツールと議事録の承認の行を作る(cl):
+    doc = _filled(cl)
+    tools = kickoff.tool_rows(doc)
+    assert [r["kind"] for r in tools] == ["PJ 管理ツール", "会議ツール"]
+    assert tools[0]["name"] == "課題管理の共有の場" and "課題" in tools[0]["use"]
+    mins = kickoff.minutes_rows(doc)
+    got = {r["item"]: r["rule"] for r in mins}
+    assert got["承認者"] == "発注元の PM" and got["承認の期限"] == "2 営業日以内" and got["書く人"] == "開発側の PM"
+    assert kickoff.tool_rows(kickoff.blank(cl)) == [] and kickoff.minutes_rows(kickoff.blank(cl)) == []
+
+
+def test_KO_UT_08_取り決めがあればPJ計画の原本に添える(tmp_path, cl):
+    import render
+    root = _project(tmp_path)
+    plan = root / "docs/01-requirements/04-plan/plan.yaml"
+    plan.write_text("meetings: []\n", encoding="utf-8")
+    assert kickoff.ATTACH not in render.sources(root)["docs/01-requirements/04-plan/plan.yaml"]
+    (root / kickoff.FILE).write_text(yaml.safe_dump(_filled(cl), allow_unicode=True), encoding="utf-8")
+    got = render.sources(root)["docs/01-requirements/04-plan/plan.yaml"]
+    assert got[kickoff.ATTACH]["tools"]["pm"]["name"] == "課題管理の共有の場"
+
+
+def test_KO_UT_09_コミュニケーションの節に使うツールと議事録の承認の表(cl):
+    import pj_manage
+    plan = {"meetings": [{"name": "定例"}]}
+    before = pj_manage.section_parts("communication", plan)
+    assert not any(p[0] == "h" and p[1] in ("使うツール", "議事録の承認") for p in before)
+    parts = pj_manage.section_parts("communication", {**plan, kickoff.ATTACH: _filled(cl)})
+    heads = [p[1] for p in parts if p[0] == "h"]
+    assert heads.index("使うツール") < heads.index("議事録の承認")
+    t = next(p for p in parts if p[0] == "table" and "課題管理の共有の場" in str(p[2]))
+    assert t[1][:2] == ["区分", "ツール"]
+
+
+def test_KO_UT_10_決めることのある参画者に名前も部署も無ければPK1(tmp_path, cl):
+    root = _project(tmp_path)
+    st = root / "docs/01-requirements/02-business/stakeholders.yaml"
+    st.write_text(yaml.safe_dump({"items": [{"id": "SH-01", "role": "発注元の PM", "decides": ["要件の確定"]},
+                                            {"id": "SH-02", "role": "利用者", "decides": []}]}, allow_unicode=True),
+                  encoding="utf-8")
+    msgs = [m for _, c, m in kickoff.check(kickoff.blank(cl), cl, root, today=TODAY) if c == "PK1"]
+    assert any("発注元の PM" in m and "名前" in m for m in msgs)
+    assert not any("利用者" in m for m in msgs)
+    st.write_text(yaml.safe_dump({"items": [{"id": "SH-01", "role": "発注元の PM", "dept": "情報システム部",
+                                             "decides": ["要件の確定"]}]}, allow_unicode=True), encoding="utf-8")
+    msgs = [m for _, c, m in kickoff.check(kickoff.blank(cl), cl, root, today=TODAY) if c == "PK1"]
+    assert not any("発注元の PM" in m for m in msgs)
+
+
+def test_KO_UT_11_PJ計画書のHTMLは添えた取り決めを汎用の表で出さない(cl):
+    import render
+    html = render._body_html("docs/01-requirements/04-plan/plan.yaml", {"meetings": [{"name": "定例"}], kickoff.ATTACH: _filled(cl)},
+                             False, None)
+    assert kickoff.ATTACH not in html and "課題管理の共有の場" not in html
+
+
 def test_仕様のidが全部試験にある():
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     names = " ".join(n for n in globals() if n.startswith("test_"))

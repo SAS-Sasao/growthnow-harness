@@ -37,6 +37,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import id_shapes
 
 import yaml
 
@@ -672,7 +673,7 @@ def esc(v) -> str:
     return html.escape(str(v))
 
 
-ID_RE = re.compile(r"(?<![A-Za-z0-9_-])((?:DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)|(?:[A-Z]{1,4}-\d{1,4}(?:\.\d+)*))(?![A-Za-z0-9_]|-\d)")
+ID_RE = id_shapes.LINK_RE
 NIL = '<span class="nil">—</span>'
 WIDE = 8            # 列がこれより多い表は、主な列だけを表にし、残りを行の下に「項目: 値」で並べる
 # 文の列（説明・規則・例外など）: 中の ID を日本語に言い換え（people.Names.prose）、表では横に広く取る（オーナー 2026-12-19

@@ -181,6 +181,6 @@ def test_PJ_計画書の_Word_は横向きの節に大日程の表_Excel_は大�
     assert ws.cell(row=2, column=5).value == "▶" and ws.cell(row=2, column=5).fill.fgColor.rgb.endswith(hexof("indigo"))
     assert ws.cell(row=2, column=3).fill.fgColor.rgb.endswith(hexof("indigo_light"))
     assert ws.cell(row=3, column=7).value == "未決" and ws.cell(row=3, column=7).border.left.style == "dashed"
-    assert ws.cell(row=4, column=5).value == "◆" and ws.cell(row=2, column=11).value == "req/v1"
+    assert ws.cell(row=4, column=5).value == "◆" and ws.cell(row=2, column=11).value == "要件定義 v1"
     assert ws.page_setup.orientation == "landscape" and ws.page_setup.fitToWidth == 1 and ws.freeze_panes == "C2"
     assert len({ws.column_dimensions[c].width for c in "CDEFGHIJ"}) == 1   # 月の列の幅はそろえる

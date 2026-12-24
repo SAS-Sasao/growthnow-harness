@@ -46,7 +46,7 @@ LISTS = {"ops_area": {"label": "運用と保守の別", "values": AREAS}, "ops_k
 CLOSED = ("完了", "取り下げ")
 ALERT_KEYS = {"threshold": "しきい値", "notify": "知らせる先", "first": "最初に見る人", "action": "対応"}
 PLAN_KEYS = {"from": "渡す側", "to": "受け取る側", "period": "期間", "how": "方法", "done": "完了の条件"}
-RECEIVE_KEYS = {"on": "受け取った日", "by": "受け取った人", "understood": "理解度の確認"}
+RECEIVE_KEYS = {"received_on": "受け取った日", "by": "受け取った人", "understood": "理解度の確認"}
 URL = re.compile(r"https?://[^\s「」、。]+")
 # 名前を添えずに書かれた鍵（発行元の決まった頭・長い英大小文字と数字の並び）。小文字の 16 進だけの版の番号は当てない
 TOKENS = (re.compile(r"\b(?:gh[pousr]_|github_pat_|xox[abprs]-|sk-|AIza)[A-Za-z0-9_-]{16,}"), re.compile(r"\beyJ[\w-]+\.eyJ[\w-]+\.[\w-]+"),
@@ -232,7 +232,7 @@ def build_handover(root: pathlib.Path, d: dict, path: pathlib.Path, today: str =
     bk.table("引き渡す物", "作る成果物・文書でない物・残っている課題の全件。鍵とアカウントは値を書かず、置き場所だけを示す。",
              [("ID", 10, "id"), ("区分", 16, "short"), ("名前", 48, "text"), ("置き場所", 32, "text"), ("結果", 12, "short"), ("受け取った日", 13, "short"),
               ("受け取った人", 18, "text"), ("理解度の確認", 34, "text"), ("注", 30, "text")],
-             [[r["id"], r["kind"], r["name"], r["place"], _s(g.get("result")), _s(g.get("on")), who(g.get("by")), _s(g.get("understood")), _s(g.get("note"))]
+             [[r["id"], r["kind"], r["name"], r["place"], _s(g.get("result")), _s(g.get("received_on")), who(g.get("by")), _s(g.get("understood")), _s(g.get("note"))]
               for r in rows for g in [got.get(r["id"]) or {}]])
     bk.finish(path, today, "本書は成果物の目録・課題管理簿・引継ぎの原本から作った。")
     return []

@@ -2335,6 +2335,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="確かめたこと"><div class="cw xl">対の表の列の幅の残り（表の潰れの直しの確かめの望ましい所）: (1) 「誰が」の列で「販売管理システム」が語の途中（「システ」と「ム」の間）で折れる (2) 業務名の列は 9.7 字幅あっても、長い業務名が 2 行に折れる (3) 列の幅の指定を Chromium なしで確かめる速いテストが無い（今は撮るテストだけで、案件の CI と手元の Chromium の無い所では飛ぶ）</div></td>
 <td data-label="未確認・案"><div class="cw xl">未着手。案: 列の下限の幅をその列の一番長い語が入る幅にするか、語の切れ目で折る（<code class="nw">line_breaks.py</code> の切れ目を使う）。速いテストは、出力の見出しの class と CSS の指定の対応（番号の列・作業の列・詳細の表）を読んで確かめる</div></td>
 </tr>
+<tr>
+<td data-label="番号">335</td>
+<td data-label="確かめたこと"><div class="cw xl">道具が客先向けの文書に内部の語を出す。データモデルの概念の文書（DOC-R04。HTML と Excel）の「5. 種類の分け方」の出典の欄が「汎用版が足した分け方（出典は無い）」（<code class="nw">tools/data_model.py</code>）。内部の語を止める検査が無い</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。案: 出典の欄は「自前の分け方（出典は無い）」にする。客先向けの生成物（名前が <code class="nw">_</code> で始まらないもの）に「汎用版」「ハーネス」が出たら <code class="nw">spec_check</code> のエラーにする（案件が原本に書いた文も止まる）</div></td>
+</tr>
 </tbody>
 </table>
 </div>

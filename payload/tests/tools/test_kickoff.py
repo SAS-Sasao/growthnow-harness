@@ -214,6 +214,25 @@ def test_KO_UT_16_客先向けの生成物の利益率と社内の金額はPK4(t
     assert kickoff.exposure(root) == []
 
 
+def test_KO_UT_17_合意の期限を過ぎた未合意はPK2(tmp_path, cl):
+    root = _project(tmp_path)
+    doc = kickoff.blank(cl)
+    doc["agreements"]["review"].update({"status": "確認中", "due": "2027-01-09", "inquiry": "INQ-003"})
+    doc["agreements"]["minutes"].update({"status": "未確認", "due": "2027-01-10"})
+    doc["agreements"]["pm_tool"].update({"status": "合意", "due": "2027-01-01"})
+    pk2 = [m for _, c, m in kickoff.check(doc, cl, root, today=TODAY) if c == "PK2"]
+    assert len(pk2) == 1 and "成果物のレビュー期限" in pk2[0] and "2027-01-09" in pk2[0] and "INQ-003" in pk2[0]
+    assert {lv for lv, c, _ in kickoff.check(doc, cl, root, today=TODAY, release="req") if c == "PK2"} == {"error"}
+
+
+def test_KO_UT_18_合意の期限が日付でなければPK1(tmp_path, cl):
+    root = _project(tmp_path)
+    doc = kickoff.blank(cl)
+    doc["agreements"]["review"]["due"] = "来週"
+    msgs = [m for _, c, m in kickoff.check(doc, cl, root, today=TODAY) if c == "PK1"]
+    assert any("成果物のレビュー期限" in m and "日付" in m for m in msgs)
+
+
 def test_仕様のidが全部試験にある():
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     names = " ".join(n for n in globals() if n.startswith("test_"))

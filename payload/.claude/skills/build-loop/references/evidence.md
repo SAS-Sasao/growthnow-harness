@@ -35,7 +35,7 @@
   0. `uv run python tools/evidence_book.py attach-check` の終了コードが 0 であること（リポジトリの visibility が非公開。公開・不明なら添えない）
   1. 結合テストの完了を判定した回の `out/evidence/<回>/` と `out/evidence/成績書/` を、Actions の成果物から取り出す（`gh run download <run-id> -n <成果物の名前>`）
   2. `uv run python tools/evidence_book.py check --strict` が誤り 0 件であることを確かめる（未実施が残る回は添えない）
-  3. 2 つのフォルダを 1 つの zip にまとめる。名前は `evidence_<版のタグ>_<回>.zip`（例 `evidence_v1.2.0_order-20280215-1000.zip`）
+  3. 2 つのフォルダを 1 つの zip にまとめる。回の `results.jsonl` がファイルの一覧と `sha256` を持つので、そのまま入れる（受け取った人は `check` で照らせる）。名前は `evidence_<版のタグ>_<回>.zip`（例 `evidence_v1.2.0_order-20280215-1000.zip`）
   4. `gh release upload <版のタグ> evidence_<版のタグ>_<回>.zip` で、その版の Release に添える（Release が無ければ、版の Release を先に作る）
   5. 成績書（DOC-T06）の承認の記録に、Release の URL と zip の名前を書く
 
@@ -65,10 +65,12 @@
 
 Gherkin のシナリオから回したときは `"scenario": "<feature のシナリオ名>"` を足してよい。
 
+`evidence_capture` の `Recorder` で取った記録には、指すファイルの `sha256`（`{"IT-01_P01_S02.png": "…", "IT-01_P01_S02.log": "…"}`）が付く。`check` は今のファイルと照らし、合わなければ誤り（撮った後の差し替え・壊れ）、`sha256` の無い記録は数を注意に出す。手順で止まったときは `error`（例外の文の先頭）が付き、そのパターンは NG になる。
+
 ## 5. 画像
 
-- 名前: `IT-01_P01_S02.png`（シナリオ・パターン 2 桁・手順 S 2 桁）、期待値は `IT-01_P01_E1.png`。後ろに `_見出し` を付けてよい（道具は先頭だけ読む）。名前と記録の番号が合わなければ誤り
-- 画面の大きさ 1280×800、表示している範囲（`page.screenshot(path=..., full_page=False, animations="disabled", caret="hide")`）。日付・時刻など毎回変わる所は `mask` で隠してよい
+- 名前: `IT-01_P01_S02.png`（シナリオ・パターン 2 桁・手順 S 2 桁。回はフォルダの名前で分け、成績書の見出しに回の名前と撮った時刻を出す）、期待値は `IT-01_P01_E1.png`。後ろに `_見出し` を付けてよい（道具は先頭だけ読む）。名前と記録の番号が合わなければ誤り
+- 画面の大きさ 1280×800、表示している範囲（`page.screenshot(path=..., full_page=False, animations="disabled", caret="hide")`）。日付・時刻など毎回変わる所は `mask` で隠してよい（`rec.step(..., mask=[page.locator("#now")])`・`rec.expect(..., mask=[…])`。Playwright の `screenshot(mask=...)` に渡る）
 - ライトの表示で撮る。ダーク・スマホ幅は見かけの検査（段 5、`visual-check`）用で、エビデンスには入れない
 - 個人の情報・本物の顧客の名前を写さない（テストの架空のデータだけ）
 

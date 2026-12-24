@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import hashlib
 import json
 import pathlib
 import re
@@ -60,6 +61,10 @@ def _plus_second(t: str) -> str:
         return (dt.datetime.fromisoformat(t) + dt.timedelta(seconds=1)).isoformat(timespec="seconds" if "." not in t else "milliseconds")
     except ValueError:
         return t
+
+
+def sha256(path: pathlib.Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def is_personal(col: str, personal: list[str] | None = None) -> bool:
@@ -144,15 +149,22 @@ class Recorder:
         with (self.dir / "results.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
-    def _shot(self, page, name: str) -> str | None:
+    def _shot(self, page, name: str, mask: list | None = None) -> str | None:
+        """画面を撮る。mask は Playwright の locator の一覧（その所を塗って撮る。架空でないデータが映る所に使う）。"""
         if page is None:
             return None
-        page.screenshot(path=str(self.dir / name), **SHOT)
+        page.screenshot(path=str(self.dir / name), **SHOT, **({"mask": list(mask)} if mask else {}))
         return name
+
+    def _seal(self, rec: dict) -> None:
+        """記録の行に、指すファイル（画像・ログ・DB の記録）の sha256 を書く。撮った後の差し替えを check が見つける（レビューの指摘 8）。"""
+        sums = {str(rec[k]): sha256(self.dir / str(rec[k])) for k in ("image", "log", "db") if rec.get(k) and (self.dir / str(rec[k])).is_file()}
+        if sums:
+            rec["sha256"] = sums
 
     @contextlib.contextmanager
     def step(self, it: str, pattern: str, no: int, page=None, db: list[dict] | None = None, log: bool = True,
-             rid: str | None = "auto", scenario: str = "") -> Iterator[str]:
+             rid: str | None = "auto", scenario: str = "", mask: list | None = None) -> Iterator[str]:
         """手順 no の前に DB を取り、手順（with の中）の後に画面・ログ・DB を取って記録に 1 行足す。yield は要求の ID。"""
         name = request_id(it, pattern, no, "S")
         rid = name if rid == "auto" else rid
@@ -170,10 +182,10 @@ class Recorder:
             error = f"{type(e).__name__}: {first}"[:300]
             raise
         finally:
-            self._after(it, pattern, no, name, rid, start, page, db, log, before, scenario, error)
+            self._after(it, pattern, no, name, rid, start, page, db, log, before, scenario, error, mask)
 
     def _after(self, it: str, pattern: str, no: int, name: str, rid: str | None, start: str, page, db: list[dict], log: bool,
-               before: dict, scenario: str, error: str) -> None:
+               before: dict, scenario: str, error: str, mask: list | None = None) -> None:
         """手順の後に取る物。止まった手順（error あり）では、取るのに失敗しても元の例外を隠さず、失敗を記録に書く。"""
         end = self.clock()
         rec: dict = {"kind": "step", "it": it, "pattern": pattern, "no": no, "at": end}
@@ -182,15 +194,17 @@ class Recorder:
         if error:
             rec["error"] = error
         try:
-            self._take(rec, name, rid, start, end, page, db, log, before)
+            self._take(rec, name, rid, start, end, page, db, log, before, mask)
         except Exception as e:
             if not error:
                 raise
             rec["capture_error"] = f"{type(e).__name__}: {e}"[:300]
+        self._seal(rec)
         self._append(rec)
 
-    def _take(self, rec: dict, name: str, rid: str | None, start: str, end: str, page, db: list[dict], log: bool, before: dict) -> None:
-        img = self._shot(page, f"{name}.png")
+    def _take(self, rec: dict, name: str, rid: str | None, start: str, end: str, page, db: list[dict], log: bool, before: dict,
+              mask: list | None = None) -> None:
+        img = self._shot(page, f"{name}.png", mask)
         if img:
             rec["image"] = img
         if log:
@@ -218,14 +232,15 @@ class Recorder:
                 json.dumps({"tables": tables, "masked": sorted(masked)}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
             rec["db"] = f"{name}.db.json"
 
-    def expect(self, it: str, pattern: str, no: int, actual: str, result: str, page=None) -> None:
+    def expect(self, it: str, pattern: str, no: int, actual: str, result: str, page=None, mask: list | None = None) -> None:
         """期待値 no の確かめ（actual と OK・NG）。page を渡すと確かめた画面も残す。"""
         if result not in ("OK", "NG"):
             raise ValueError("result は OK か NG")
         rec = {"kind": "expect", "it": it, "pattern": pattern, "no": no, "actual": actual, "result": result, "at": self.clock()}
-        img = self._shot(page, f"{request_id(it, pattern, no, 'E')}.png")
+        img = self._shot(page, f"{request_id(it, pattern, no, 'E')}.png", mask)
         if img:
             rec["image"] = img
+        self._seal(rec)
         self._append(rec)
 
 

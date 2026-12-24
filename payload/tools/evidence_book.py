@@ -296,6 +296,22 @@ def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, n
     return out
 
 
+def _taken(d: pathlib.Path, rec: dict) -> str:
+    """画面の見出しに添える、回の名前と撮った時刻（どの回のどの時点の画面かを、画像の名前だけに頼らない。レビューの指摘 8）。"""
+    t = when(rec.get("at"))
+    return f"回 {d.name}" + (f"・{t}" if t else "")
+
+
+def _sha_errors(run_dir: pathlib.Path, r: dict, w: str) -> list[tuple[str, str, str]]:
+    """記録の sha256 と、今のファイルを照らす（撮った後に差し替えた・壊れたものを見つける）。"""
+    out = []
+    for f, want in (r.get("sha256") or {}).items():
+        p = run_dir / str(f)
+        if p.is_file() and EC.sha256(p) != str(want):
+            out.append(("error", w, f"{f} の sha256 が記録と合わない（撮った後に差し替えたか壊れた。取り直す）"))
+    return out
+
+
 def _int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and v >= 1
 
@@ -373,6 +389,10 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
         where = str(run["dir"].relative_to(root)) if run["dir"].is_relative_to(root) else str(run["dir"])
         for m in run["problems"]:
             out.append(("error", where, m))
+        unsealed = [r for r in run["records"] if any(r.get(k) for k in ("image", "log", "db")) and not r.get("sha256")]
+        if unsealed:
+            out.append(("warn", f"{where}/results.jsonl", f"sha256 の無い記録 {len(unsealed)} 件（撮った後に差し替えていないかを照らせない。"
+                                                          "evidence_capture で取ると付く）"))
         for k in RUN_KEYS:
             if not run["meta"].get(k):
                 out.append(("error", f"{where}/run.json", f"回の頭に {k} が無い（版・コミット・実施者・時刻が分からないエビデンスにしない）"))
@@ -402,6 +422,7 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
             if not r.get("at"):
                 out.append(("error", w, f"{it} {pat} の{label} {no} に時刻（at）が無い"))
             out += _file_errors(run["dir"], r, it, pat, kind, no, w)
+            out += _sha_errors(run["dir"], r, w)
             img = r.get("image")
             if img:
                 m = IMG_RE.match(str(img))
@@ -749,7 +770,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         rec = r["steps"].get(i) or {}
         img = rec.get("image")
         if img and d is not None and (d / img).is_file():
-            shots.append(("img", f"【画面】手順 {i} の後（{img}）", d / img))
+            shots.append(("img", f"【画面】手順 {i} の後（{img}、{_taken(d, rec)}）", d / img))
         if rec.get("log") and d is not None:
             lines = _read_log(d / str(rec["log"]))
             shots.append(("log", f"【ログ】手順 {i} の間（{rec['log']}、{len(lines)} 行）", lines, str(rec["log"])))
@@ -772,7 +793,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         rec = r["expects"].get(i) or {}
         img = rec.get("image")
         if img and d is not None and (d / img).is_file():
-            shots.append(("img", f"【画面】期待値 {i} の確かめ（{img}）", d / img))
+            shots.append(("img", f"【画面】期待値 {i} の確かめ（{img}、{_taken(d, rec)}）", d / img))
         exps.append([i, e, rec.get("actual", ""), rec.get("result", "未実施"),
                      "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
     row = _grid(ws, row, "期待値と結果", [h for h, _ in PAT_COLS], exps, ncol)

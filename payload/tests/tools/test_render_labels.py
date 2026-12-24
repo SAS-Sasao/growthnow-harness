@@ -7,10 +7,12 @@ import pathlib
 import re
 
 import blank_templates
+import id_shapes
 import render
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-# 見出しにならない鍵: 生成器への指定（meta・renders_to）と、項目名でなく値が鍵になっている所（役割の名前）
+# 見出しにならない鍵: 生成器への指定（meta・renders_to）と、項目名でなく値が鍵になっている所（役割の名前）。
+# ID が鍵になる所（例: 社内の記録の sizes は成果物 ID が鍵）は、ID の形（tools/id_shapes.py）に合う鍵だけを外す
 NOT_HEADINGS = {"meta", "renders_to", "PM", "PMO"}
 
 
@@ -37,7 +39,7 @@ def test_原本の形の全部の項目名に日本語の見出しがある():
     keys = schema_keys()
     assert len(keys) > 300, "原本の形を読めていない"
     missing = {k: sorted(names) for k, names in keys.items()
-               if k not in NOT_HEADINGS and k not in render.LABELS
+               if k not in NOT_HEADINGS and not id_shapes.BODY_RE.fullmatch(k) and k not in render.LABELS
                and not all(k in render.FILE_LABELS.get(f"{n}.yaml", {}) for n in names)}
     assert missing == {}, "render.py の LABELS に日本語の名前を足す: " + "、".join(f"{k}（{'/'.join(v)}）" for k, v in sorted(missing.items()))
 

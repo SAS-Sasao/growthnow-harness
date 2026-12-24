@@ -261,6 +261,18 @@ EXTERNAL_IF_MODE=mock uv run pytest tests/external   # 模擬の相手で回す�
 | 相手から呼ばれる API | 要求の見本（JSON） | 相手の代わりに正常・形の誤り・二重・外字の要求を送る |
 | どれも | 間に挟む代理（Toxiproxy） | IF ごとの口に latency（遅延）・timeout（応答なし）・reset_peer（切断）を足し、外して戻す |
 
+使う道具（2026-12-25 に GitHub・Docker Hub・ghcr.io で確かめた。像は版と digest で固定する。`tools/partner_mock.py` の `IMAGES`・`TOOLS`）:
+
+| 道具 | ライセンス | 最後の更新 | 既定にするか |
+|---|---|---|---|
+| WireMock 3.13.3 | Apache-2.0 | 2026-12-15 に 3.13.3 を公開。リポジトリの最後の commit は 2026-12-23 | する（API の相手） |
+| Toxiproxy 2.13.0 | MIT | 2026-10-14 に 2.13.0 を公開。最後の commit は 2026-12-17 | する（遅延と切断） |
+| atmoz/sftp | MIT | 2026-12-09（Debian trixie に上げた）。その前の commit は 2024-09-14 で、2 年あまり止まっていた。版の名前を出さないので digest で固定する | する（ファイルの相手）。また 1 年を超えて止まれば SFTPGo に替える |
+| SFTPGo（drakkan/sftpgo）v2.8.0 | AGPL-3.0 | 2026-12-08 に v2.8.0 を公開。最後の commit は 2026-12-24 | しない（代わりの候補）。更新は最も多いが、ライセンスが AGPL-3.0 で、改変して配るときの決まりが重い（像をそのまま使う分の扱いは未確認）。設定も atmoz/sftp の 1 行より重い |
+| linuxserver/openssh-server | GPL-3.0 | 2026-12-20 に公開 | しない。毎週作り直されるが、SFTP の置き場の作り（利用者の家が /config）が atmoz/sftp と違い、見本の置き方を作り直すことになる |
+| Prism v5.16.0 | Apache-2.0 | 2026-07-17 に v5.16.0 を公開。最後の commit は 2026-12-21 | しない（下の理由） |
+| Pact（pact-js v17.1.6） | 未確認（GitHub の表示は NOASSERTION） | 2026-12-22 に v17.1.6 を公開 | しない（下の理由） |
+
 選んだ理由（出典は台帳 MT-TS-16）: WireMock は遅延と接続の異常を JSON で決められ、Docker で動く。Toxiproxy は相手の種類（SFTP・HTTP）によらず遅延と切断を足せる。atmoz/sftp は 1 行で置き場を立てられる。Prism（OpenAPI の定義から模擬を作る）は、相手が OpenAPI を出すときの API の模擬の代わりにする（遅延と接続断の機能は未確認）。Pact（契約のテスト）は、相手のチームも Pact を使うときに限る（公式の文書は、相手が使わない API・公開の API には向かないとする）。外部結合の相手は別の会社のシステムなので既定にしない。
 
 回した記録: 外部結合のパターンに `ran: [{with: 模擬|本物, on: 日付, result: 合格|不合格}]` を足す。本物の相手では回さないと決めたパターンは `mock_only` に理由を書く。`tools/level_cover.py --counts` と外部結合テスト成績書（パターンの表の「回した相手」・外部 IF との対応の「本物でまだ」）が、本物で済んだ・模擬で済んだ（本物でまだ）・模擬だけと決めた・本物でまだ の数を出す。語の誤りはエラー、`mock_only` の空は警告、回し始めたら本物でまだの数を情報で出す（LV2）。

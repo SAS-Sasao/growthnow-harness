@@ -46,4 +46,4 @@ color: orange
 
 | ID | 方法 | 求めること | 状態（確かめた項目） | 確かめ方 |
 |---|---|---|---|---|
-| MT-TS-07 | 受け入れ基準と ATDD | a. 要件ごとに受け入れのシナリオを持つ / b. シナリオを Given/When/Then で中身まで書き、テストを実装より先に作る | 一部（1/2） | G3 |
+| MT-TS-07 | 受け入れ基準と ATDD | a. 要件ごとに受け入れのシナリオを持つ / b. シナリオを Given/When/Then で中身まで書き、テストを実装より先に作る | 当てた（2/2） | G3・tests/tools/test_loop_check.py::test_テストを確定する前に実装すると_DL2・tests/tools/test_loop_check.py::test_単体のテストをシナリオの手順より先に書くと_DL1 |

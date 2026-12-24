@@ -600,6 +600,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="手順の頁"><a href="./guide-req.html">要件定義チーム</a></td>
 </tr>
 <tr>
+<td data-label="Skill"><code class="cc nw">/feedback-intake</code></td>
+<td data-label="人が起動">○（ふだんは案件リードが自分で使う）</td>
+<td data-label="何をするか"><div class="cw xl">人の指摘の取り込み。原文・目的・仕分け・行き先・止める検査を指摘の台帳（<code>docs/00-project/lead/feedback.yaml</code>）に 1 行足し、どの案件にも要るものは汎用版への要望に上げる。流れ漏れは <code>tools/feedback_ledger.py check</code> が止める</div></td>
+<td data-label="手順の頁"><a href="./guide-lead.html">案件リード</a></td>
+</tr>
+<tr>
 <td data-label="Skill"><code class="cc nw">/doc-import</code></td>
 <td data-label="人が起動">○</td>
 <td data-label="何をするか"><div class="cw xl">取込の入口。<code class="nw">deliverables/_incoming/</code> に置いた手で直した文書・議事録・回答の入った問合せ一覧の Excel を原本の YAML に取り込み、全文書を作り直して PR に積む（マージの後でも）</div></td>
@@ -894,7 +900,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>信頼していないフォルダでは、<a href="./guide-start.html#s-手元">はじめに</a>の <code class="nw">--allowedTools</code> も付ける。</li>
 </ol>
 </div>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="timeout 10800 claude -p --model opus --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \">timeout 10800 claude -p --model opus --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \</span><span class="ln cont" data-text="  --permission-mode acceptEdits --max-turns 400">  --permission-mode acceptEdits --max-turns 400</span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \">CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \</span><span class="ln cont" data-text="timeout 10800 claude -p --model opus --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \">timeout 10800 claude -p --model opus --resume {セッション ID} &quot;前の実行は上限で止まった。続きから再開する&quot; \</span><span class="ln cont" data-text="  --permission-mode acceptEdits --max-turns 400">  --permission-mode acceptEdits --max-turns 400</span></code></pre></figure>
 
 <h2 id="s-見本">見本</h2>
 <p>この頁の手順（同期・困ったとき）の見本の成果物は無い。同期の PR を実際の案件のリポジトリで出した実例は確かめていない。</p>

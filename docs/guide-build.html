@@ -371,7 +371,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <div class="auto">
 <p class="box-title">AI が自動でやること</p>
-<p>環境の用意（<code class="nw">env-engineer</code>：Dockerfile・<code class="nw">compose.yaml</code>）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。確定の前に、テストが落ちた理由を <code class="nw">tools/red_check.py</code> で分け、テストの誤り・未確認（足りない名前が設計と合いきらないもの）・実装の前から通るテストが無いことを確かめる。止まったときはラベル <code class="nw">loop:blocked</code> が付き、Issue に理由が書かれる。</p>
+<p>環境の用意（<code class="nw">env-engineer</code>：Dockerfile・<code class="nw">compose.yaml</code>）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。確定の前に、テストが落ちた理由を <code class="nw">tools/red_check.py</code> で分け、テストの誤り・未確認（足りない名前が設計と合いきらないもの）・実装の前から通るテストが無いことを確かめる。ループは二重の輪で回す（受け入れのシナリオのステップ定義を先に書いて赤を見る → 単体テストの赤 → 確定 → 1 件ずつ緑とリファクタ → シナリオの緑。手順は Skill <code class="nw">build-loop</code> の 2.5 節）。順・赤の記録・テストと実装を混ぜないこと・シナリオの結び付けは、案件の CI が PR で <code class="nw">tools/loop_check.py</code> で見る。止まったときはラベル <code class="nw">loop:blocked</code> が付き、Issue に理由が書かれる。</p>
 </div>
 <div class="check">
 <p class="box-title">人が確かめること</p>

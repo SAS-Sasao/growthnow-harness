@@ -192,6 +192,7 @@ uv run playwright install chromium
 | `/lead` | ○ | 案件リード。「進めて」でそのまま対応し、任せる・戻り・止めるも受ける | [案件リード](./guide-lead.md) |
 | `/pj` | ○ | 回し方を決めて始める入口（互換）。入口（初回・改訂・PoC・続き・壁打ち）・どこまで・環境・上限を Q&A で決め、`/lead 始める` として回す | [はじめに](./guide-start.md) |
 | `/doc-talk` | ○ | 文書の壁打ち。成果物を見ながら人と話して、原本・体裁・図の元を直す。生成器の不具合は汎用版への要望に残す | [要件定義チーム](./guide-req.md) |
+| `/feedback-intake` | ○（ふだんは案件リードが自分で使う） | 人の指摘の取り込み。原文・目的・仕分け・行き先・止める検査を指摘の台帳（`docs/00-project/lead/feedback.yaml`）に 1 行足し、どの案件にも要るものは汎用版への要望に上げる。流れ漏れは `tools/feedback_ledger.py check` が止める | [案件リード](./guide-lead.md) |
 | `/doc-import` | ○ | 取込の入口。`deliverables/_incoming/` に置いた手で直した文書・議事録・回答の入った問合せ一覧の Excel を原本の YAML に取り込み、全文書を作り直して PR に積む（マージの後でも） | [要件定義チーム](./guide-req.md) |
 | `/estimate` | ○ | 見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（前回との差を見せる） | [PJ 管理チーム](./guide-pj.md) |
 | `/status` | ○ | 案件の状態（フェーズゲート・問合せ・未決・検査・ループ）を答える | — |
@@ -312,6 +313,7 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 </div>
 
 ```bash 案件のリポジトリ
+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
 timeout 10800 claude -p --model opus --resume {セッション ID} "前の実行は上限で止まった。続きから再開する" \
   --permission-mode acceptEdits --max-turns 400
 ```

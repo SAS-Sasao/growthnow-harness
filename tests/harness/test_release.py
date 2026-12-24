@@ -217,3 +217,19 @@ def test_道具は標準の_Python_だけで動く():
     src = (ROOT / "bin/release.py").read_text(encoding="utf-8")
     imports = {line.split()[1].split(".")[0] for line in src.splitlines() if line.startswith(("import ", "from ")) and "__future__" not in line}
     assert imports <= {"argparse", "dataclasses", "datetime", "pathlib", "re", "subprocess", "sys", "zoneinfo"}
+
+
+def test_版を出す_PR_の生成物の_HTML_は他の変更に数えない(repo):
+    """build_docs.py は全部の頁の目次を作り直すので、版を出す PR でも changelog.html 以外の頁の HTML が変わることがある。"""
+    (repo / "docs/backlog.html").write_text("<nav>1</nav>\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "html")
+    add_fragment_pr(repo, "fix/a", "a.md", 41)
+    git(repo, "switch", "-q", "-c", "release/html", "main")
+    release.build(repo, date="2026-12-25")
+    (repo / "docs/changelog.html").write_text("<p>0.8.4</p>\n", encoding="utf-8")
+    (repo / "docs/backlog.html").write_text("<nav>2</nav>\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "release")
+    result = release.check(repo, "main", "release/html")
+    assert result.problems == [] and result.release

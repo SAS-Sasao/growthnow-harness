@@ -31,6 +31,7 @@ INTERNAL_TOOLS = {
     "ci_scope.py",          # CI の記録
     "deploy_gate.py",       # デプロイの前の端末の表示
     "doc_import.py",        # 取り込みの置き場所の説明（_ で始まるフォルダ）と端末の表示
+    "feedback_ledger.py",   # 人の指摘の台帳の検査の端末の表示（案件の文書には出ない。案件から汎用版への要望を扱う）
     "lead_brief.py",        # 開いたときの表示
     "methods.py",           # 方法の台帳（汎用版の頁と担当の定義に出す。案件の文書には出ない）
     "publish_keys.py",      # 鍵の確かめの表示
@@ -43,7 +44,8 @@ ALLOWED_LITERALS = {("diagrams.py", "AI"),   # 図で折らない英字の語の
 REQUEST_WORDS = re.compile(r"プル・?リクエスト|(?<![A-Za-z0-9_])PR(?![A-Za-z0-9_])")
 REQUEST_MAPPING = "変更の確認依頼（GitHub のプルリクエスト）"   # PJ 計画書の開発環境の節に 1 回だけ書く対応
 # 文字列が開発する側だけに届く道具（端末・実行の記録・案件リードの受け箱・PR の本文の材料）
-REQUEST_INTERNAL_TOOLS = {"intake.py", "lead_authority.py", "lead_merge.py", "lead_run.py"}
+REQUEST_INTERNAL_TOOLS = {"intake.py", "lead_authority.py", "lead_merge.py", "lead_run.py",
+                          "loop_check.py"}   # 二重の輪の検査（案件の CI の PR の段と端末の表示。客先の文書に出ない）
 
 
 def found(text: str, request_words: bool = True) -> list[str]:

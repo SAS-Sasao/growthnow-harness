@@ -217,6 +217,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-5-確かめていないこと">5. 確かめていないこと</a></li>
 <li><a href="#s-6-決まったこと-2026-12-23">6. 決まったこと（2026-12-23）</a></li>
 <li><a href="#s-7-決まったこと-2026-12-24">7. 決まったこと（2026-12-24）</a></li>
+<li><a href="#s-8-決まったこと-2026-12-25">8. 決まったこと（2026-12-25）</a></li>
 </ul>
 </div>
 </li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
@@ -732,6 +733,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-7-決まったこと-2026-12-24">7. 決まったこと（2026-12-24）</h2>
 <ul>
 <li>SIer の目での点検（<a href="./notes/2026-12-24/sier-gap-review.md">本文</a>）の項目を <a href="./backlog.html">後でやること</a> の 190〜227 に登録し、判断の基準 → 読みやすさと計画のレビュー → 確認の要点の一枚 → 指摘の件数で任せる範囲を広げる、の 4 段の順に進める（オーナーの決定）。</li>
+</ul>
+<h2 id="s-8-決まったこと-2026-12-25">8. 決まったこと（2026-12-25）</h2>
+<ul>
+<li>実装チームは TDD と BDD を両方守る（オーナー「TDDの思想とBDDの思想は同居できると思っているし守ってほしい。肝に銘じさせておいて」）。外の輪は凍結した Gherkin のシナリオ（受け入れ）、内の輪は単体テスト仕様の UT の 赤 → 緑 → リファクタとし、順と赤の記録とシナリオの結び付けを案件の CI の検査（<code class="nw">tools/loop_check.py</code>）で止める。崩してよい理由は実行の記録の <code class="nw">loop_allow</code> に書き、PR で人が読む（<a href="./backlog.html">後でやること</a> 359）。</li>
 </ul>
 </main>
 </div>

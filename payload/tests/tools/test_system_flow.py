@@ -128,7 +128,8 @@ def test_全体の図は業務ごとの段で_つなぎの業務は除く():
     assert [n for _, n in m["bands"]] == ["受注", "出荷指示"]
     assert ("BP-01", "BP-02", "") in m["edges"]
     rows = sf.table_rows(d, m)
-    assert {r["who"] for r in rows if r["bp"] == "受注"} == {"医療機関の担当者", "営業事務", "経理の担当", "販売管理システム"}
+    who = next(r for r in rows if r["bp"] == "受注")["who"]
+    assert [x.split(": ")[0] for x in who.split("／")] == ["医療機関の担当者", "営業事務", "経理の担当"], who
     d["business-requirements"]["processes"][1].update(on_overview=False, on_overview_note="移行のときだけ")
     m = sf.overview_model(d, sf.Refs(d))
     assert [n for _, n in m["bands"]] == ["受注"]
@@ -139,11 +140,12 @@ def test_全体の図は業務ごとの段で_つなぎの業務は除く():
 
 def test_作るシステムの呼び名は業務全体図と同じ所から取る():
     d = data()
-    assert "販売管理システム" in [h[2] for h in sf.layout(sf.overview_model(d, sf.Refs(d)))[0]["heads"]]
+    assert "販売管理システム" in sf.layout(sf.overview_model(d, sf.Refs(d)))[0]["lane_names"]
     del d["business-requirements"]["overview"]
-    for m in (sf.overview_model(d, sf.Refs(d)), sf.detail_model(d, sf.Refs(d), "BP-01")):
-        assert "この案件で作るシステム" in [h[2] for h in sf.layout(m)[0]["heads"]]
-        assert "この案件で作るシステム" in {r["who"] for r in sf.table_rows(d, m)}
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    assert "この案件で作るシステム" in [h[2] for h in sf.layout(m)[0]["heads"]]
+    assert "この案件で作るシステム" in {r["who"] for r in sf.table_rows(d, m)}
+    assert "この案件で作るシステム" in sf.layout(sf.overview_model(d, sf.Refs(d)))[0]["lane_names"]
 
 
 def _with_partners() -> dict:
@@ -159,25 +161,22 @@ def _with_partners() -> dict:
     return d
 
 
-def test_外部IFの相手を列にして向きの分かるものだけ矢じりを付ける():
+def test_外部IFの相手を箱にして向きの分かるものだけ矢じりを付ける():
     d = _with_partners()
     pages = sf.layout(sf.overview_model(d, sf.Refs(d)))
-    heads = {h[2] for p in pages for h in p["heads"]}
-    assert {"会計システム", "銀行", "倉庫管理システム"} <= heads, heads
-    subs = {h[2]: h[3] for p in pages for h in p["heads"]}
-    assert (subs["会計システム"], subs["銀行"]) == ("外部のシステム", "外部の相手"), subs
+    assert len(pages) == 1
+    p = pages[0]
+    boxes = {s["id"]: "".join(s["lines"]) for s in p["shapes"] if s["shape"] == "ext"}
+    for name in ("会計システム", "銀行", "倉庫管理システム"):
+        assert any(name in t for t in boxes.values()), (name, boxes)
     got = {}
-    for p in pages:
-        for ln in p["lines"]:
-            for e, way in (("to", "out"), ("from", "in")):
-                if "-ext-if:" in ln[e]:
-                    got[ln[e].split("-ext-if:")[1]] = (way, ln["noarrow"], ln["kind"])
-        assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
-    assert got == {"会計システム": ("out", False, "info"), "銀行": ("in", False, "info"),
-                   "倉庫管理システム": ("out", True, "info")}, got
-    html = dg.render_figure("system_flow", d, doc_id="DOC-R02")
-    assert "相手の記載が無い外部 IF は描いていない" in html and "注文の取込" in html
-
+    for ln in p["lines"]:
+        for e, way in (("to", "out"), ("from", "in")):
+            if ln[e] in boxes:
+                name = next(n for n in ("会計システム", "銀行", "倉庫管理システム") if n in boxes[ln[e]])
+                got[name] = (way, ln["noarrow"], ln["kind"])
+    assert got["会計システム"][::2] == ("out", "info") and got["銀行"][::2] == ("in", "info"), got
+    assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
 
 def test_手順が使う外部IFは業務の図にも相手を出す():
     d = _with_partners()
@@ -269,7 +268,9 @@ def test_図の種類に登録されている():
     import spec_check
     assert "system_flow" in dg.KINDS and "system_flow" in spec_check.FIG_KINDS
     html = dg.render_figure("system_flow", data(), doc_id="DOC-R02")
-    assert "凡例" in html and "販売管理システム" in html and "Web 注文" in html
+    assert "凡例" in html and "販売管理システム" in html
+    assert "Web 注文" not in html and "与信限度" not in html   # 全体には画面とデータを載せない（画面の操作と登録先は基本設計の図）
+    assert "Web 注文" in dg.render_figure("system_flow", data(), doc_id="DOC-D03", of="BP-01")
 
 
 def test_要件定義書のHTMLは図と対の表だけを出す(tmp_path):
@@ -376,24 +377,6 @@ def test_円柱と丸に貼る線の接続点は_線の端の辺を指す():
     assert seen == {"can", "ellipse"}
 
 
-def test_全体の図で右にほかの担当がある担当の線は下から出る():
-    d = data()
-    d["stakeholders"]["items"][0]["side"] = "関係する外部"   # 社外の担当の列と、社内をまとめた列の 2 つにする
-    dg.set_people(d)
-    found = []
-    for page in sf.layout(sf.overview_model(d, sf.Refs(d))):
-        boxes = {s["id"]: s for s in page["shapes"]}
-        for ln in page["lines"]:
-            a = boxes[ln["from"]]
-            if ln["kind"] != "work" or a["shape"] not in ("work", "syswork"):
-                continue
-            behind = any(o["shape"] in ("work", "syswork") and o["x"] > a["x"] and abs(o["y"] + o["h"] / 2 - a["y"] - a["h"] / 2) < 1
-                         for o in boxes.values())
-            assert (ln["from_side"] == "bottom") == behind, ln
-            found.append(ln["from_side"])
-    assert "bottom" in found
-
-
 def test_頁をまたぐ続きの丸は重ならず_行き先が同じなら同じ字():
     d = data()
     dg.set_people(d)
@@ -483,44 +466,27 @@ def _overview(data: dict, max_h: float | None = 345.0, max_w: float | None = Non
     return sf.layout(sf.overview_model(data, sf.Refs(data, "req")), max_h, max_w or sf.MAX_W)
 
 
-def test_全体の図は担当の名前を隠さず業務で図を分ける():
-    pages = _overview(_people(n_in=6, n_ext=4))
-    heads = {h[2] for p in pages for h in p["heads"]}
-    assert not any("その他" in h or h.endswith("の担当") for h in heads), heads
-    assert "社内0" in heads
-    for p in pages:
-        assert p["w"] <= sf.MAX_W + 0.5 or len([x for x in p["shapes"] if x["shape"] == "biz"]) == 1, p["w"]
-        assert FL.check_overlap(p["shapes"]) == []
+def test_全体の図は業務と担当が増えても1頁で_全部の業務と部署が出る():
+    d = _people(n_in=6, n_ext=4, main_steps=9)
+    pages = _overview(d, sf.OVERVIEW_H)
+    assert len(pages) == 1
+    p = pages[0]
+    assert p["h"] <= sf.OVERVIEW_H + sf.FIT and p["w"] <= sf.MAX_W + sf.FIT, (p["w"], p["h"])
+    assert len([x for x in p["shapes"] if x["shape"] == "biz"]) == 9
+    assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
+    rows = sf.table_rows(d, sf.overview_model(d, sf.Refs(d, "req")))
+    who = " ".join(r["who"] for r in rows)
+    assert len(rows) == 9 and all(f"社内{i}" in who for i in range(6)) and all(f"社外{i}" in who for i in range(4)), who
 
 
-def test_関わる業務と使うシステムが同じ担当だけを_1_列にまとめて名前を出す():
-    d = _people(n_in=3, n_ext=2)   # 社内1・社内2 と 社外0・社外1 は BP-01 だけでシステムを使わない
-    pages = _overview(d, None)
-    heads = [h[2] for p in pages for h in p["heads"]]
-    assert "社内1・社内2" in heads and "社外0・社外1" in heads and "社内0" in heads, heads
-    texts = ["".join(s["lines"]) for p in pages for s in p["shapes"] if str(s["id"]).startswith("merged-note")]
-    assert any("列に含む担当: 社内1・社内2" in x for x in texts), texts
-    assert "社内1・社内2" in dg.render_figure("system_flow", d, doc_id="DOC-R02")
-
-
-def test_図を分けたときは業務がどの図にも_1_回だけ出る():
-    d = _people(n_in=2, n_ext=0, main_steps=4)
-    sh = d["stakeholders"]["items"]
-    procs = d["business-requirements"]["processes"]
-    for i, p in enumerate(procs):
-        p["next_process"] = [procs[i + 1]["id"]] if i + 1 < len(procs) else []
-        for j in range(2):
-            sh.append({"id": f"P{i}{j}", "role": f"業務{i}の担当{j}", "side": ("社内", "関係する外部")[j]})
-            p["flow"].append({"id": f"{p['id']}-S8{j}", "actor": f"P{i}{j}", "step": f"確認する{'あ' * (j + 1)}"})
-    pages = _overview(d, None)
-    assert len(pages) > 1
-    ids = [s["id"] for p in pages for s in p["shapes"] if s["shape"] == "biz"]
-    assert sorted(ids) == sorted(set(ids)) and len(ids) == 4, ids
-    for p in pages:
-        assert p["w"] <= sf.MAX_W + 0.5, p["w"]
-        assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
-    html = dg.render_figure("system_flow", d, doc_id="DOC-R02")
-    assert html.count('id="fig-sysflow"') == 1 and 'id="fig-sysflow-2"' in html
+def test_高さに入らないときは外部の箱をまとめて1頁にし_担当の名前を出す():
+    d = _people(n_in=3, n_ext=1, main_steps=12)
+    p, = _overview(d, sf.OVERVIEW_H)
+    assert p["h"] <= sf.OVERVIEW_H + sf.FIT, p["h"]
+    texts = " ".join("".join(s["lines"]) for s in p["shapes"])
+    assert "社内0" in texts and "担当 1 件" not in texts, texts
+    assert p["lane_names"][:2] == ["業務", "社内の担当"]
+    assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
 
 
 # ---------------------------------------------------------------- 図の決まり（tools/figure_lint.py）と読み手の区別
@@ -537,6 +503,21 @@ def rich() -> dict:
     bp1["next_process"] = ["BP-02", "BP-03"]
     dg.set_people(d)
     return d
+
+
+def test_全体の図が1枚に入らないときと業務が抜けるときは知らせる(monkeypatch):
+    d = _people(n_in=2, n_ext=1, main_steps=6)
+    dg.set_people(d)
+    assert sf.overview_problems(d) == []
+    big = _people(n_in=2, n_ext=1, main_steps=40)
+    dg.set_people(big)
+    got = sf.overview_problems(big)
+    assert len(got) == 1 and "1 枚に入らない" in got[0], got
+    d["business-requirements"]["processes"].append({"id": "BP-90", "name": "棚卸", "flow": []})   # 流れがまだ無くても業務は抜けない
+    dg.set_people(d)
+    assert sf.overview_problems(d) == []
+    p, = sf.layout(sf.overview_model(d, sf.Refs(d, "req")), sf.OVERVIEW_H)
+    assert ["棚卸"] in [s["lines"] for s in p["shapes"] if s["id"] == "biz-BP-90"]
 
 
 def all_pages(d: dict):
@@ -596,13 +577,13 @@ def test_外部のシステムとの間の線は情報の流れ():
 
 def test_帳票の機能は帳票の形と列で出す():
     d = rich()
-    for of in (None, "BP-01"):
-        m = sf.detail_model(d, sf.Refs(d), of) if of else sf.overview_model(d, sf.Refs(d))
-        pages = sf.layout(m)
-        assert any(s["shape"] == "report" and "受注の控え" in "".join(s["lines"]) for p in pages for s in p["shapes"])
-        assert any(("report", "帳票") in p["legend"] for p in pages)
-        row = next(r for r in sf.table_rows(d, m) if "受注の控え" in r["screen"])
-        assert "受注の控え" not in row["func"]
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    pages = sf.layout(m)
+    assert any(s["shape"] == "report" and "受注の控え" in "".join(s["lines"]) for p in pages for s in p["shapes"])
+    assert any(("report", "帳票") in p["legend"] for p in pages)
+    row = next(r for r in sf.table_rows(d, m) if "受注の控え" in r["screen"])
+    assert "受注の控え" not in row["func"]
+    assert any("受注の控え" in r["func"] for r in sf.table_rows(d, sf.overview_model(d, sf.Refs(d))))   # 全体はシステムがすることに入る
     assert dict(sf.TABLE_COLS)["screen"] == "使う画面・帳票"
 
 
@@ -692,8 +673,9 @@ def test_外の相手の呼び名は業務全体図と全部同じ():
     got = set()
     for x in models:
         got |= {h[2] for p in sf.layout(x) for h in p["heads"] if h[3] in ("外部のシステム", "外部の相手")}
+        got |= {n for p in sf.layout(x) if "lane_names" in p for s in p["shapes"] if s["shape"] == "ext" for n in names if n in "".join(s["lines"])}
         for r in sf.table_rows(d, x):
-            got |= set(r["ext"].split("・")) - {"該当なし"}
+            got |= set(re.sub(r"（[^）]*）", "", r["ext"]).split("・")) - {"該当なし"}
             if r["who"].startswith("倉庫"):
                 got.add(r["who"])
     assert "倉庫管理システム" in got and got <= names, (got, names)

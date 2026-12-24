@@ -604,10 +604,10 @@ def test_見積の金額の表はフェーズの原本の段の数と長い工�
 
 
 def test_見積の金額の表は字を下げれば_1_枚に入るなら分けない(deck, tmp_path):
-    """試しの案件（11 工程 + 合計・税の 3 行）は 11pt で 7.5pt はみ出し、10pt なら入る。客先向けの金額の表は合計と同じ枚に置きたいので、
-    分ける前に字を下限（MIN_PT）まで下げてみる。"""
+    """9 工程 + 合計・税の 3 行は、11pt では入らず 10pt なら入る（1 行 0.36in と 0.34in。倍率 1.12 込み）。客先向けの金額の表は
+    合計と同じ枚に置きたいので、分ける前に字を下限（MIN_PT）まで下げてみる。"""
     import wbs_phases
-    names = [p["name"] for p in wbs_phases.load_phases() if p["name"] not in ("単体テスト", "提案")][:10]
+    names = [p["name"] for p in wbs_phases.load_phases() if p["name"] not in ("単体テスト", "提案")][:8]
     names.append("プロジェクト管理（会議体の運営・問合せと未決の管理・変更の管理・品質と進捗の報告）")
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs/plan.yaml").write_text(yaml.safe_dump({"schedule": [{"wbs": str(k), "task": n} for k, n in enumerate(names, 1)]},

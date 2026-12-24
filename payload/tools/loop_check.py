@@ -34,6 +34,8 @@ import re
 import subprocess
 import sys
 
+import id_shapes
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOCKS = "docs/00-project/test-locks/"
 RUNS = "docs/00-project/runs/"
@@ -48,7 +50,7 @@ RED_RE = re.compile(r"^Red-Check:\s*exit=(\d+)((?:\s+\S+=\d+)*)\s*$", re.M)
 GREEN_TITLE = re.compile(r"^(feat|fix): 緑[ 　]")
 REFACTOR_TITLE = re.compile(r"^refactor: ")
 RED_TITLE = re.compile(r"^test: 赤[ 　]")
-UT_RE = re.compile(r"UT-(\d+)")
+UT_RE = re.compile(id_shapes.of("UT", capture=True))
 SCENARIO_KW = ("Scenario Outline", "Scenario Template", "Scenario", "Example",
                "シナリオアウトライン", "シナリオテンプレート", "シナリオテンプレ", "テンプレ", "シナリオ")
 ERROR, ALLOWED = "error", "allowed"

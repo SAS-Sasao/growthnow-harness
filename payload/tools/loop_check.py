@@ -10,11 +10,11 @@
       シナリオのステップ定義（tests/steps/<feature>/ の test_*.py）より前のコミットで足した
   DL2 テストの確定が実装より先: src/ を変えたコミット（依存の定義 pyproject.toml・uv.lock・package.json・package-lock.json だけは数えない）の時点で確定の一覧（docs/00-project/test-locks/*.json）が無い・
       範囲の中で足した確定の一覧より前に src/ を変えた
-  DL3 テストと実装を混ぜない: 1 つのコミットが tests/steps・tests/unit・tests/e2e の .py と src/ を両方変えた
+  DL3 テストと実装を混ぜない: 1 つのコミットが tests/steps・tests/unit・tests/e2e・tests/external の .py と src/ を両方変えた
   DL4 赤の記録: tests/steps・tests/unit の test_*.py を足した・変えたコミットの本文に、red_check の記録の行
       （`red_check.py … --trailer` が出す `Red-Check: exit=0 …`）が無い・exit が 0 でない
   DL5 シナリオの結び付け: 確定の一覧のある feature の凍結した .feature のシナリオが、tests/steps の @scenario・scenarios() の
-      どれにも結び付いていない（tests/e2e の結び付けも数える。範囲が tests/steps・src/・specs/features・確定の一覧を変えたときだけ見る）
+      どれにも結び付いていない（tests/e2e・tests/external の結び付けも数える。範囲が tests/steps・src/・specs/features・確定の一覧を変えたときだけ見る）
   DL6 題の形: src/ を変えたコミットの題が `feat: 緑 …`・`fix: 緑 …`・`refactor: …` でない・テストのコミットの題が
       `test: 赤 …` でない・緑の題に UT 番号もシナリオも無い・緑の題の UT-N の赤のテスト（test_UT_N_…）が親のコミットに無い
 
@@ -41,9 +41,10 @@ LOCKS = "docs/00-project/test-locks/"
 RUNS = "docs/00-project/runs/"
 FEATURES = "specs/features/"
 STEPS, UNIT, E2E, SRC = "tests/steps/", "tests/unit/", "tests/e2e/", "src/"
-BIND_DIRS = (STEPS, E2E)                  # シナリオを結び付ける所（画面を通す結合は tests/e2e）
+EXTERNAL = "tests/external/"               # 外部結合（@外部結合。相手の検証環境で回す。テストの段は design-docs の schemas.md）
+BIND_DIRS = (STEPS, E2E, EXTERNAL)        # シナリオを結び付ける所（画面を通す結合は tests/e2e、外部結合は tests/external）
 DEPENDENCY_FILES = ("pyproject.toml", "uv.lock", "package.json", "package-lock.json")   # 環境の担当が書く依存の定義（実装に数えない）
-TEST_DIRS = (STEPS, UNIT, E2E)            # 実装と混ぜない（DL3）
+TEST_DIRS = (STEPS, UNIT, E2E, EXTERNAL)  # 実装と混ぜない（DL3）
 RED_DIRS = (STEPS, UNIT)                  # 赤の記録が要る（DL4）。e2e は画面ができてから回すので外す
 RED_KEYS = ("対象", "未実装", "テストの誤り", "未確認", "通る", "許した")
 RED_RE = re.compile(r"^Red-Check:\s*exit=(\d+)((?:\s+\S+=\d+)*)\s*$", re.M)
@@ -180,7 +181,7 @@ def _arg(node, consts: dict[str, str]) -> str | None:
 
 
 def bindings(root: pathlib.Path) -> tuple[set[tuple[str, str]], list[str]]:
-    """tests/steps・tests/e2e の下の @scenario(feature, 名前) と scenarios(場所)。"""
+    """tests/steps・tests/e2e・tests/external の下の @scenario(feature, 名前) と scenarios(場所)。"""
     pairs, places = set(), []
     for p in sorted(x for d in BIND_DIRS for x in (root / d).rglob("*.py")):
         try:

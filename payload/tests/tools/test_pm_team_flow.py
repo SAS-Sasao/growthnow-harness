@@ -256,3 +256,32 @@ def test_シナリオ7_PJ運営ガイドラインの初版は社内向けHTMLで
         assert chap in html, chap
     assert "課題管理の共有の場" in html and "文書の共有の場" in html and "発注元の PM" in html
     assert "Git" in html   # 原本（Git）と共有の場のどちらが正かの線引き
+
+
+SKILLS = ROOT / ".claude" / "skills"
+
+
+def test_シナリオ8_初回の呼ぶ順でPJ管理チームが要件定義チームより前にありフェーズ完了のモードが台帳の確かめを呼ぶ(tmp_path):
+    # 前提: 汎用版の統括の呼ぶ順と、PJ 管理チームの Skill
+    order = (SKILLS / "lead" / "references" / "order.md").read_text(encoding="utf-8")
+    first = next(line for line in order.splitlines() if line.startswith("| 初回 |"))
+    skill = SKILLS / "pm-team" / "SKILL.md"
+    # 結果: 初回は PJ 管理チームから始まり、要件定義チームより前
+    assert "/pm-team" in first and first.index("/pm-team") < first.index("/req-team")
+    # 結果: PJ 管理チームの Skill は、壁打ち → 取り決め → PJ 計画書とガイドライン → WBS と見積 → フェーズ完了 の段を持つ
+    text = skill.read_text(encoding="utf-8")
+    assert text.startswith("---\nname: pm-team\n")
+    for word in ("kickoff.py questions", "kickoff.py check", "PJ 運営ガイドライン", "wbs_plan", "estimate.py", "phase_close.py check"):
+        assert word in text, word
+    assert "phase_close.py approve" in text and "人" in text   # 承認は人（Skill は打たない）
+    # 操作: 要件定義のフェーズに、取り決めの未記入が残ったまま完了を確かめる
+    sys.path.insert(0, str(ROOT / "tools"))
+    import phase_close
+    root = project(tmp_path)
+    run(root, "init")
+    plan = {"master_schedule": {"phases": [{"id": "PH-1", "name": "要件定義", "gate": "req/v1"}]}}
+    write(root, "docs/01-requirements/04-plan/plan.yaml", plan)
+    a = phase_close.assess(root, plan, plan["master_schedule"]["phases"][0])
+    # 結果: 取り決めの条件が満たさないになる（PK1 の件数を根拠に出す）
+    r, why = a["results"]["取り決め"]
+    assert r == "満たさない" and "PK1" in why

@@ -5,6 +5,7 @@
 架空の小さな案件で、設計の原本から段ごとに要るシナリオを導き、無い行を ID で出すことを確かめる。
 """
 import copy
+import os
 import pathlib
 
 import level_cover as LC
@@ -49,15 +50,22 @@ TP = {"system_test": {"viewpoints": [{"label": "受け付け", "req": ["BR-001"]
 ITS = {"items": [{
     "id": "IT-01", "name": "電話の注文の登録から出荷指示まで", "fn": ["FN-001", "FN-002", "FN-003"], "screens": ["SC-01", "SC-02"],
     "interfaces": ["IF-01"], "scenarios": ["受注を登録すると確定する"],
-    "patterns": [{"id": "P1", "name": "登録できる", "aspect": "正常", "steps": ["数量 1 で登録する"], "expected": ["受注が 1 件確定になる"]}]}]}
-P = lambda i, a: {"id": f"P{i}", "name": a, "aspect": a, "steps": ["送る"], "expected": ["相手の取込の件数が 1,100 行"]}
+    "patterns": [{"id": "P1", "name": "登録できる", "aspect": "正常", "steps": ["数量 1 で登録する"], "expected": ["受注が 1 件確定になる"],
+                  "links": ["SC-01→SC-02", "FN-001→FN-003"]}]}]}
+# 観点ごとに違う期待値（rev103 A1: 全部の観点に同じ期待値を写した材料を合格にしていた）
+EXPECT = {"正常": "相手の取込の件数が 1,100 行", "形式": "相手の取込の誤りの行が 0 行（12 項目・見出しの行あり）",
+          "文字コード": "納品先「髙橋医院」が相手の画面で「髙橋医院」と読める", "件数": "0 件の回は見出しだけのファイルが 1 つ置かれる",
+          "相手の異常": "送信回数が 1 増え、5 分後に送り直す", "再送": "3 回とも失敗すると出荷指示が送信エラーになり、メールが 1 通届く",
+          "二重": "同じファイルを 2 度受けても取込の件数は 50 行のまま"}
+P = lambda i, a: {"id": f"P{i}", "name": a, "aspect": a, "steps": ["毎時 0 分の送信を待つ"], "expected": [EXPECT[a]]}
 XTS = {"partners": [
     {"interface": "IF-01", "environment": "相手の検証環境", "window": "発注元の物流部", "schedule": "2027-09 第 2 週", "data": "架空の出荷指示 1,100 行"},
     {"interface": "IF-02", "environment": "相手の検証環境", "window": "発注元の物流部", "schedule": "2027-09 第 2 週", "data": "架空の出荷実績 50 行"}],
     "items": [
         {"id": "XT-01", "name": "倉庫出荷指示の送信", "interfaces": ["IF-01"], "fn": ["FN-003"], "scenarios": ["倉庫へ出荷指示を送る"],
+         "precondition": "架空の確定した受注 3 件（明細 5 行）",
          "patterns": [P(i, a) for i, a in enumerate(["正常", "形式", "文字コード", "件数", "相手の異常", "再送"], 1)]},
-        {"id": "XT-02", "name": "出荷実績の受信", "interfaces": ["IF-02"], "fn": ["FN-002"],
+        {"id": "XT-02", "name": "出荷実績の受信", "interfaces": ["IF-02"], "fn": ["FN-002"], "precondition": "架空の出荷指示 50 行を送信済",
          "patterns": [P(1, "正常"), P(2, "形式"), P(3, "二重")]}]}
 STS = {"items": [{
     "id": "ST-01", "name": "電話の注文から請求書の発行まで", "processes": ["BP-01", "BP-02"], "viewpoints": ["受け付け"],
@@ -65,6 +73,7 @@ STS = {"items": [{
     "patterns": [
         {"id": "P1", "name": "与信の内の注文", "outcomes": ["BP-01#OC-1", "BP-02#OC-1"],
          "steps": [{"flow": "BP-01-S02", "who": "SH-02", "step": "注文を登録する", "expected": ["受注が確定になる"]},
+                   {"flow": "BP-01-S04", "step": "出荷指示を送る", "expected": ["出荷指示が 1 件送信済になる"]},
                    {"flow": "BP-02-S02", "step": "締めて請求書を出す", "expected": ["請求書が 1 通できる"]}]},
         {"id": "P2", "name": "与信を超える注文", "outcomes": ["BP-01#OC-2"],
          "steps": [{"flow": "BP-01-S03", "step": "与信を超える注文を登録する", "expected": ["受注は保留になる"]}]}]}]}
@@ -243,7 +252,8 @@ def test_段ごとの足りない数を出す(tmp_path, capsys):
     root = make(tmp_path, **{f"{D}/06-tests/integration-tests.yaml": its})
     assert LC.main(["--root", str(root), "--counts"]) == 0
     out = capsys.readouterr().out
-    assert "| 内部結合 | 2 | 1 |" in out and "| 外部結合 | 2 | 0 |" in out
+    # 段 | 要る行 | 確かめた | 両方を含むが通るかは未確認 | 足りない | 外した | 要らない（情報）
+    assert "| 内部結合 | 2 | 1 | 0 | 1 | 0 | 0 |" in out and "| 外部結合 | 2 | 2 | 0 | 0 | 0 | 0 |" in out
 
 
 def test_外部結合と総合の_ID_は参照を確かめる種類に入る():
@@ -347,3 +357,230 @@ def test_成果物の一覧に段の原本がまだ載っていない間は_原�
     root = make(tmp_path, **{f"{D}/06-tests/system-tests.yaml": None, "docs/documents.yaml": layout})
     got = [(lv, c) for lv, c, w, m in LC.check(repo(root), "spec") if "system-tests.yaml" in m and "原本" in m]
     assert got and all(lv == "warn" and c == "LV3" for lv, c in got)
+
+
+# ── rev103（独立のレビュー 2026-12-25）の直し ──
+def lv(root, code, level=None, release=None):
+    return [(l, m) for l, c, w, m in LC.check(repo(root), release) if c.split(".")[0] == code and (level is None or l == level)]
+
+
+def test_A1_空の期待値と空の手順は無いと数え_外部結合のパターンを止める(tmp_path):
+    xts = copy.deepcopy(XTS)
+    for p in xts["items"][0]["patterns"]:
+        p["expected"], p["steps"] = "", []
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": xts})
+    errs = [m for l, m in lv(root, "LV2", "error")]
+    assert sum("期待値が無い" in m for m in errs) == 6
+    assert sum("手順も入力も無い" in m for l, m in lv(root, "LV2", "warn")) == 6
+
+
+def test_A1_外部結合と総合の_形だけの期待値と同じ期待値の写しを言う(tmp_path):
+    xts = copy.deepcopy(XTS)
+    for p in xts["items"][0]["patterns"]:
+        p["expected"] = ["正しいこと"]
+    sts = copy.deepcopy(STS)
+    sts["items"][0]["patterns"][0]["steps"][1]["expected"] = ["確認する"]
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": xts, f"{D}/06-tests/system-tests.yaml": sts})
+    warns = [m for l, m in lv(root, "LV2", "warn")]
+    assert sum("具体的でない" in m for m in warns) == 6
+    assert any("同じ期待値" in m and "XT-01" in m for m in warns)
+    assert any("具体的でない" in m and "確認する" in m for l, m in lv(root, "LV3", "warn"))
+
+
+def test_A1_外部結合のパターンに前提のデータが無いと言う(tmp_path):
+    xts = copy.deepcopy(XTS)
+    del xts["items"][1]["precondition"]
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": xts})
+    assert any("XT-02" in m and "前提のデータ" in m for l, m in lv(root, "LV2", "warn"))
+
+
+def test_A1_総合_1_つのパターンに同じ業務の相反する終わりを並べるとエラー_手順の通らない業務の終わりは数えない(tmp_path):
+    sts = copy.deepcopy(STS)
+    sts["items"][0]["patterns"] = [{"id": "P1", "name": "全部", "outcomes": ["BP-01#OC-1", "BP-01#OC-2", "BP-02#OC-1"],
+                                    "steps": [{"flow": "BP-01-S02", "step": "注文を登録する", "expected": ["受注が 1 件確定になる"]}]}]
+    root = make(tmp_path, **{f"{D}/06-tests/system-tests.yaml": sts})
+    assert any("BP-01#OC-1" in m and "BP-01#OC-2" in m for l, m in lv(root, "LV3", "error"))
+    rows = {r["target"]: r for r in LC.derive(repo(root)) if r["level"] == "総合"}
+    assert rows["BP-02#OC-1"]["lack"]                    # BP-02 の手順を 1 つも通らない
+    assert any("BP-02#OC-1" in m and "手順" in m for l, m in lv(root, "LV3", "warn"))
+
+
+def test_A2_内部結合は_links_に書いたつなぎだけを確かめたと数え_両方を含むだけは未確認と別に数える(tmp_path, capsys):
+    its = copy.deepcopy(ITS)
+    del its["items"][0]["patterns"][0]["links"]
+    root = make(tmp_path, **{f"{D}/06-tests/integration-tests.yaml": its})
+    rows = {r["target"]: r for r in LC.derive(repo(root)) if r["level"] == "内部結合"}
+    r = rows["SC-01→SC-02"]
+    assert r["covered_by"] == [] and r["unconfirmed"] == ["IT-01"] and not r["lack"]
+    got = [(l, c) for l, c, w, m in LC.check(repo(root)) if c.startswith("LV1")]
+    assert ("warn", "LV1.未確認") in got and not any(c == "LV1" for _, c in got)
+    assert ("error", "LV1") in [(l, c) for l, c, w, m in graded(LC.check(repo(root), "spec"), "spec") if c.startswith("LV1")]
+    LC.main(["--root", str(root), "--counts"])
+    out = capsys.readouterr().out
+    assert "未確認" in out and "| 内部結合 | 2 | 0 | 2 | 0 | 0 | 0 |" in out
+
+
+def test_B1_業務をまたぐ受け渡しと同じ手順の中の機能どうしを_CRUD_で渡すデータのある組だけ求める(tmp_path):
+    br = copy.deepcopy(BR)
+    br["processes"][1]["flow"][1]["fn"] = ["FN-004", "FN-005"]          # 同じ手順に 2 つの機能
+    funcs = copy.deepcopy(FUNCS)
+    funcs["items"].append({"id": "FN-005", "name": "請求書送付"})
+    crud = {"items": [{"fn": "FN-003", "entity": "出荷指示", "ops": "CR"}, {"fn": "FN-004", "entity": "出荷指示", "ops": "R"},
+                      {"fn": "FN-004", "entity": "請求", "ops": "C"}, {"fn": "FN-005", "entity": "請求", "ops": "R"},
+                      {"fn": "FN-001", "entity": "受注", "ops": "C"}, {"fn": "FN-002", "entity": "受注", "ops": "R"}]}
+    root = make(tmp_path, **{f"{R}/02-business/business-requirements.yaml": br, f"{D}/01-functions/functions.yaml": funcs,
+                             f"{D}/04-data/crud.yaml": crud})
+    rows = {r["target"]: r for r in LC.derive(repo(root)) if r["level"] == "内部結合"}
+    assert "BP-01→BP-02: FN-003→FN-004" in rows and not rows["BP-01→BP-02: FN-003→FN-004"].get("optional")
+    assert "BP-02: FN-004→FN-005" in rows and not rows["BP-02: FN-004→FN-005"].get("optional")
+    assert rows["BP-01: FN-001→FN-003"].get("optional")   # FN-001 が書き FN-003 が読むデータが CRUD に無い → 要らない（情報）
+    assert any("FN-001→FN-003" in m for l, c, w, m in LC.check(repo(root)) if l == "info" and c.startswith("LV1"))
+
+
+def test_B1_メニューの画面との行き来は求めない(tmp_path):
+    scr = copy.deepcopy(SCREENS)
+    scr["items"].append({"id": "SC-09", "name": "メニュー（社内）", "fn": ["FN-001"], "next": ["SC-01"]})
+    scr["items"][0]["next"] = ["SC-02", "SC-09"]
+    root = make(tmp_path, **{f"{D}/02-screens/screens.yaml": scr})
+    rows = {r["target"]: r for r in LC.derive(repo(root)) if r["level"] == "内部結合"}
+    assert rows["SC-09→SC-01"].get("optional") and rows["SC-01→SC-09"].get("optional")
+    assert not rows["SC-01→SC-02"].get("optional")
+
+
+def test_B5_理由が_なし_や短い語の除外は外さず_外した観点は数と表に出す(tmp_path, capsys):
+    xts = copy.deepcopy(XTS)
+    xts["not_needed"] = [{"target": "IF-02", "reason": "なし"}, {"target": "IF-01#再送", "reason": "-"},
+                         {"target": "IF-01#件数", "reason": "1 回の件数が 1 件に決まっている（DC-012）"}]
+    xts["items"][0]["patterns"] = [p for p in xts["items"][0]["patterns"] if p["aspect"] not in ("再送", "件数")]
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": xts})
+    rows = {r["target"]: r for r in LC.derive(repo(root)) if r["level"] == "外部結合"}
+    assert not rows["IF-02"]["excluded"] and "再送" in rows["IF-01"]["lack"] and "件数" not in rows["IF-01"]["lack"]
+    warns = [m for l, m in lv(root, "LV2", "warn")]
+    assert any("IF-02" in m and "理由" in m and "なし" in m for m in warns)
+    LC.main(["--root", str(root), "--counts"])
+    assert "| 外部結合 | 2 | 1 | 0 | 1 | 1 | 0 |" in capsys.readouterr().out   # 足りない 1（IF-01 の再送）・外した 1（IF-01#件数）
+
+
+def test_B5_模擬の理由が_なし_だけなら言う(tmp_path):
+    xts = copy.deepcopy(XTS)
+    xts["partners"][1] |= {"environment": "模擬", "reason": "なし"}
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": xts})
+    assert any("IF-02" in m and "模擬" in m for l, m in lv(root, "LV2", "warn"))
+
+
+def test_B6_原本が読めないと_読めないと言って止める_設計の機能が無ければ見ていないと言う(tmp_path, capsys):
+    root = make(tmp_path)
+    (root / f"{D}/01-functions/functions.yaml").write_text("items: [\n  - {id: FN-001\n", encoding="utf-8")
+    assert LC.main(["--root", str(root), "--check"]) == 1
+    assert "読めない" in capsys.readouterr().out
+    (root / f"{D}/01-functions/functions.yaml").unlink()
+    assert LC.main(["--root", str(root), "--check"]) == 0
+    assert "見ていない" in capsys.readouterr().out
+
+
+def test_B7_自動の再送をしない_IF_には再送を求めない():
+    assert "再送" not in LC.needs_of({"id": "IF-08", "method": "API", "retry": {"times": 0, "interval": "なし（自動の再送はしない）"}})
+    assert "再送" in LC.needs_of({"id": "IF-01", "method": "API", "retry": {"times": 3, "interval": "5 分"}})
+    assert "再送" in LC.needs_of({"id": "IF-01", "method": "API", "retry": {"times": "3 回", "interval": "5 分"}})
+
+
+def test_B8_相手の窓口と日程も見る_未定なら問合せの番号を求める(tmp_path):
+    xts = copy.deepcopy(XTS)
+    del xts["partners"][0]["window"]
+    xts["partners"][1]["schedule"] = "未定"
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": xts})
+    warns = [m for l, m in lv(root, "LV2", "warn")]
+    assert any("IF-01" in m and "窓口" in m for m in warns)
+    assert any("IF-02" in m and "日程" in m and "問合せ" in m for m in warns)
+    xts["partners"][1]["schedule"] = "未定（INQ-201 の回答待ち）"
+    xts["partners"][0]["window"] = "発注元の物流部"
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": xts})
+    assert not [m for l, m in lv(root, "LV2", "warn") if "窓口" in m or "日程" in m]
+
+
+def test_B9_総合_通っていない業務フローの分岐を情報で数える(tmp_path, capsys):
+    sts = copy.deepcopy(STS)
+    sts["items"][0]["patterns"] = sts["items"][0]["patterns"][:1]       # 与信を超える枝を通るパターンを外す
+    sts["items"].append({"id": "ST-02", "name": "断る", "processes": ["BP-01"], "viewpoints": [], "scenarios": [],
+                         "patterns": [{"id": "P1", "name": "断る", "outcomes": ["BP-01#OC-2"],
+                                       "steps": [{"flow": "BP-01-S02", "step": "注文を登録する", "expected": ["受注が 1 件登録になる"]}]}]})
+    root = make(tmp_path, **{f"{D}/06-tests/system-tests.yaml": sts})
+    infos = [m for l, m in lv(root, "LV3", "info")]
+    assert any("BP-01-S03" in m and "超える" in m and "分岐" in m for m in infos)
+    LC.main(["--root", str(root), "--counts"])
+    assert "通っていない分岐（情報）" in capsys.readouterr().out
+
+
+def test_B3_外部結合を飛ばしたら_未実施_N_本を終わりの要約と_CI_の要約に出す(tmp_path):
+    summary = tmp_path / "summary.md"
+    os.environ["GITHUB_STEP_SUMMARY"] = str(summary)
+    try:
+        p = run_external(tmp_path, None)
+    finally:
+        del os.environ["GITHUB_STEP_SUMMARY"]
+    assert "外部結合 未実施 1 本" in p.stdout
+    assert "外部結合 未実施 1 本" in summary.read_text(encoding="utf-8")
+
+
+def test_B3_数の表に外部結合の未実施を出す_相手と回した記録が無いパターンは全部未実施(tmp_path, capsys):
+    LC.main(["--root", str(make(tmp_path)), "--counts"])
+    assert "外部結合 未実施 9 本" in capsys.readouterr().out    # XT-01 の 6 ＋ XT-02 の 3
+
+
+# ── build の二重の輪（loop_check）: @外部結合 は tests/external だけ・@総合 は結び付けを求めない（rev103 B2・B4・C1） ──
+TAGGED = """# language: ja
+機能: 受注
+
+  シナリオ: 受注を登録する
+    もし 受注を登録する
+    ならば 確定になる
+
+  @外部結合
+  シナリオ: 倉庫へ出荷指示を送る
+    もし 出荷指示を送る
+    ならば 相手が取り込む
+
+  @総合
+  シナリオ: 受注から請求まで
+    もし 通しで回す
+    ならば 請求書が届く
+"""
+
+
+def _tagged_repo(tmp_path, ext_dir):
+    import loop_check
+    from test_loop_check import RED, commit, git, inner_red, lock, green
+    git(tmp_path, "init", "-q", "-b", "main")
+    commit(tmp_path, "docs: 凍結した仕様", {"specs/features/sales/access.feature": TAGGED, "src/app/__init__.py": ""})
+    git(tmp_path, "switch", "-q", "-c", "build/2026-12-25-access")
+    steps = ("from pytest_bdd import scenario\n\n\n@scenario('sales/access.feature', '受注を登録する')\ndef test_a():\n    pass\n")
+    ext = ("from pytest_bdd import scenario\n\n\n@scenario('sales/access.feature', '倉庫へ出荷指示を送る')\ndef test_b():\n    pass\n")
+    commit(tmp_path, "test: 赤 シナリオ access", {"tests/steps/access/test_access_steps.py": steps,
+                                                 f"{ext_dir}/access/test_access_partner.py": ext}, RED)
+    inner_red(tmp_path)
+    lock(tmp_path)
+    green(tmp_path)
+    return loop_check.check(tmp_path, "main")
+
+
+def test_B2_外部結合のシナリオを_tests_steps_に結び付けても数えず_DL5(tmp_path):
+    res = _tagged_repo(tmp_path, "tests/steps")
+    msgs = [i["msg"] for i in res["items"] if i["code"] == "DL5" and i["kind"] == "error"]
+    assert any("倉庫へ出荷指示を送る" in m and "tests/external" in m for m in msgs)
+
+
+def test_B4_総合のシナリオは結び付けを求めず_総合_未実施として別に数える(tmp_path):
+    import loop_check
+    res = _tagged_repo(tmp_path, "tests/external")
+    assert res["ok"], res["items"]
+    assert res["pending_system"] == ["sales/access.feature: 受注から請求まで"]
+    assert "総合 未実施 1 本" in loop_check.to_markdown(res)
+
+
+def test_C1_tests_external_だけを変えたコミットでも_DL5_を見る(tmp_path):
+    import loop_check
+    from test_loop_check import commit, git
+    _tagged_repo(tmp_path, "tests/external")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    commit(tmp_path, "test: 外部結合の結び付けを外す", {"tests/external/access/test_access_partner.py": "x = 1\n"})
+    assert any(i["code"] == "DL5" for i in loop_check.check(tmp_path, base)["items"])   # この 1 本だけの範囲でも見る

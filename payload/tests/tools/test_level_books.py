@@ -80,3 +80,15 @@ def test_内部結合_受け入れのシナリオとの対応は内部結合の�
     _, rows = rows_of(m, "it_gherkin")
     names = [r[0] for r in rows]
     assert "受注を登録すると確定する" in names and "倉庫へ出荷指示を送る" not in names and "受注から請求まで" not in names
+
+
+def test_rev103_内部結合の対応は_links_の無いシナリオを_通るかは未確認_と出し_外部結合は未実施の数を注記に出す():
+    its = copy.deepcopy(ITS)
+    for p in its["items"][0]["patterns"]:
+        p.pop("links", None)
+    m = model(**{"integration-tests": its})
+    cols, rows = rows_of(m, "it_links")
+    cell = next(r for r in rows if r[2] == "SC-01→SC-02")[3]
+    assert "通るかは未確認" in cell
+    cols, rows, note = DB.view_rows(model(), "xt_patterns")
+    assert "未実施 9 本" in note

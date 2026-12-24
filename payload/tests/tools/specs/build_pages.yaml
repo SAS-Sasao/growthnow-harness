@@ -1,7 +1,0 @@
-# tools/build_pages.py と、render が書く Pages に載せる社内向けの一覧の単体の仕様（内の輪）。試験は tests/tools/test_build_pages.py
-# 外の輪のシナリオは tests/tools/test_pm_team_flow.py のシナリオ 9
-target: tools/build_pages.py
-items:
-  - {id: BP-UT-01, scenario: 9, what: サイトが非公開と言えるのは、リポジトリの公開の範囲が private か internal で、かつ Pages のサイトの public が false のときだけ。API が答えないときは非公開と言わない}
-  - {id: BP-UT-02, scenario: 9, what: 非公開のサイトでだけ、一覧（_pages-internal.txt）にある社内向けの頁を main とプレビューに載せる。一覧に無い社内向けの頁・一覧そのもの・外を指す行は載せない}
-  - {id: BP-UT-03, scenario: 9, what: render が書く一覧は、社内向けで目録の pages が 出す の文書のファイルだけを並べる}

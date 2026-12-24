@@ -46,6 +46,22 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.skip(reason=E2E_SKIP_WHY))
 
 
+def pytest_terminal_summary(terminalreporter):
+    """外部結合を相手とつながずに飛ばした本数を、終わりの要約と CI の要約（GITHUB_STEP_SUMMARY）に出す。
+    飛ばしは合格でない（相手とつなぐ日に回すまで、外部結合は済みでない）。"""
+    n = sum(1 for r in terminalreporter.stats.get("skipped", [])
+            if isinstance(r.longrepr, tuple) and EXTERNAL_SKIP_WHY in str(r.longrepr[-1]))
+    if not n:
+        return
+    line = f"外部結合 未実施 {n} 本（相手の検証環境とつないでいない。飛ばしは合格に数えない。EXTERNAL_IF_MODE=partner で回す）"
+    terminalreporter.write_sep("-", "外部結合")
+    terminalreporter.write_line(line)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(f"- {line}\n")
+
+
 @pytest.fixture(autouse=True)
 def _lint_every_figure(monkeypatch):
     """テストで描いた図は全部、図の部品の検査（tools/figure_lint.py）に通す。箱の半端な重なりと、箱の中を通る矢印で落ちる。"""

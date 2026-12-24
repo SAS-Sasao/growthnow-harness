@@ -853,7 +853,11 @@ def _cover_cell(m: Model, r: dict, stem: str) -> str:
         return f"外した（{r['excluded']}）"
     names = {s(t.get("id")): s(t.get("name")) for t in m.items(stem)}
     hit = [f"{names.get(c.split()[0], c)}（No.{list_no(c.split()[0])}）" for c in r["covered_by"]]
-    return "\n".join(dict.fromkeys(hit)) or "無い（足す候補）"
+    unc = [f"{names.get(c, c)}（No.{list_no(c)}。両方を含むが、通るかは未確認）" for c in r.get("unconfirmed") or [] if c not in r["covered_by"]]
+    out = "\n".join(dict.fromkeys(hit + unc))
+    if not out and r.get("optional"):
+        return "要らない（メニューの行き来）" if r["kind"] == "画面の遷移" else "要らない（渡す業務のデータが無い）"
+    return out or "無い（足す候補）"
 
 
 def level_rows(m: Model, view: str) -> tuple[list, list, str]:
@@ -861,7 +865,8 @@ def level_rows(m: Model, view: str) -> tuple[list, list, str]:
     if view == "it_links":
         cols = [("区分", 18, "text"), ("つながり", 34, "text"), ("ID", 22, "id"), ("確かめる内部結合テスト", 36, "text")]
         rows = [[r["kind"], r["label"], r["target"], _cover_cell(m, r, "integration-tests")] for r in _level_rows(m, "内部結合")]
-        note = "つながりは、画面一覧の遷移と、業務フローで機能のある手順から次の機能のある手順への受け渡しから導いた。外の相手（外部 IF）は模擬に置き換えて通す。"
+        note = ("つながりは、画面一覧の遷移と、業務フローの機能の受け渡し（順・同じ手順・業務をまたぐ・データの受け渡し）から導いた。"
+                "確かめたとするのは、シナリオのパターンにそのつながりを書いたものだけ。外の相手（外部 IF）は模擬に置き換えて通す。")
         return cols, rows, note
     if view == "xt_partners":
         cols = [("外部 IF", 22, "text"), ("相手のシステム", 26, "text"), ("向き", 6, "short"), ("受け渡しの方式", 24, "text"), ("環境", 14, "short"),
@@ -893,12 +898,17 @@ def level_rows(m: Model, view: str) -> tuple[list, list, str]:
                 rows.append([f"{s(t.get('name'))}（No.{list_no(t.get('id'))}）", s(p.get("name") or p.get("id")), s(p.get("aspect")) or "—",
                              s(p.get("precondition") or t.get("precondition")) or "—", steps or "—", lines(p.get("input")) or "—",
                              lines(p.get("expected")) or "（期待値が無い）"])
+        import level_cover
+        nr = level_cover.not_run(_LevelRepo(m))
+        if rows:
+            note = f"外部結合 未実施 {len(nr)} 本（相手の検証環境・本番の相手と回した記録の無いパターン。模擬で回した分は済みに数えない）。"
         return cols, rows, note
     if view == "xt_cover":
         cols = [("外部 IF", 24, "text"), ("要る観点", 34, "text"), ("確かめる外部結合テスト", 30, "text"), ("足りない観点", 26, "text")]
         rows = []
         for r in _level_rows(m, "外部結合"):
             lack = "シナリオが無い" if "シナリオ" in r["lack"] else "・".join(r["lack"]) or "なし"
+            lack += "".join(f"\n{a}は外した（{w}）" for a, w in (r.get("excluded_aspects") or {}).items())
             rows.append([m.ref(r["target"]) or r["label"], "・".join(r.get("needs") or []), _cover_cell(m, r, "external-tests"),
                          f"外した（{r['excluded']}）" if r["excluded"] else lack])
         note = "要る観点は、外部 IF の設計（受け渡しの方式・形式・エラーの扱い・再送・向き）から導いた。"

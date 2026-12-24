@@ -133,6 +133,8 @@
   python tools/spec_check.py --ready design  # 設計チームの入口: 要件定義が一通りできているか（tools/req_ready.py。足りなければ 1）
   python tools/spec_check.py --release req   # 要件のタグ（req/vN。任意。客先の承認の記録を残したいときに打つ）を打てるか
   python tools/spec_check.py --release spec  # 設計のタグ（spec/vN）を打てるか
+  python tools/spec_check.py --release spec --features sales/order   # 部分の凍結: その feature に関わる指摘だけで止める
+                                                                    # （tools/freeze_scope.py）
   python tools/spec_check.py --release spec --record-gate spec/v1   # 通ったゲートに残る中の警告を記録する（承認の前にコミット）
   python tools/spec_check.py --json          # hooks 用
 終了コード: エラーが 1 件でもあれば 1。
@@ -145,6 +147,7 @@ import json
 import pathlib
 import re
 import sys
+import unicodedata
 import zipfile
 from typing import NamedTuple
 
@@ -1998,7 +2001,8 @@ def check_subsystems(repo: "Repo", rep: Report):
             rep.warn("H3.短名" if level == "warn" and code == "H3" else code, where, msg)
 
 
-def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None) -> Report:
+def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None,
+        features: list[str] | None = None) -> Report:
     rep = Report()
     repo = Repo(root, rep)
     check_flow_cuts(repo, rep)
@@ -2057,6 +2061,9 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_tailoring(repo, rep)
     check_internal_exposure(repo, rep)
     rep.items = check_levels.grade(rep.items, release, root, gate_name)   # 警告の重さはここで決める
+    if features:   # 部分の凍結は、凍結する feature に関わる指摘だけで止める（backlog 153）
+        import freeze_scope
+        rep.items = freeze_scope.apply(repo, rep.items, features)
     return rep
 
 
@@ -2064,6 +2071,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--release", choices=["req", "spec"])
+    ap.add_argument("--features", nargs="+", metavar="名前", help="部分の凍結: --release spec と一緒に使う。凍結する feature"
+                                                                "（specs/features からの名前）に関わる指摘だけで止める")
     ap.add_argument("--build", action="store_true", help="テストの側も見る（単体テスト仕様との対応・契約のテストの飛ばしと除外・確定の一覧）")
     ap.add_argument("--ready", choices=["design"], help="設計チームの入口で、要件定義が一通りできているかを確かめる（tools/req_ready.py）")
     ap.add_argument("--json", action="store_true")
@@ -2073,6 +2082,8 @@ def main() -> int:
     a = ap.parse_args()
     if a.record_gate and not a.release:
         ap.error("--record-gate は --release req か spec と一緒に使う")
+    if a.features and a.release != "spec":
+        ap.error("--features は --release spec と一緒に使う")
     name = a.record_gate or a.gate_name
     if name and a.release and not (check_levels.GATE_NAME_RE.fullmatch(name) and name.startswith(a.release + "/")):
         ap.error(f"ゲートの名前は {a.release}/vN の形にする（{name}）")
@@ -2081,7 +2092,11 @@ def main() -> int:
         res = req_ready.check(pathlib.Path(a.root))
         print(json.dumps(res, ensure_ascii=False, indent=1) if a.json else req_ready.to_markdown(res))
         return 0 if res["ready"] else 1
-    rep = run(pathlib.Path(a.root), a.release, a.build, name)
+    try:
+        more = {"features": a.features} if a.features else {}
+        rep = run(pathlib.Path(a.root), a.release, a.build, name, **more)
+    except ValueError as e:
+        ap.error(str(e))
     if a.record_gate:   # いま記録するので「記録がまだ無い」は言わない
         rep.items = [i for i in rep.items if i["code"] != "C6"]
     if a.json:
@@ -2219,33 +2234,99 @@ def _plain(s: str) -> str:
     return re.sub(r"[\s\u200b]+", "", html.unescape(s))
 
 
-def _probe(question) -> str:
-    """問いの文から、生成物を探す手がかり（ID で区切った一番長い部分の先頭 16 字。ID は呼び名に言い換えて出るため）。短ければ空。"""
-    parts = [_plain(x) for x in re.split(r"[（(]?[A-Z]{1,4}-\d{2,4}[）)]?", str(question or ""))]
-    best = max(parts, key=len, default="")
-    return best[:16] if len(best) >= 8 else ""
+# Q5 の問いの比べ方（backlog 158）。長い問いは句読点・空白・全角半角・語尾をそろえて先頭 16 字、短い問いは句読点も残して全文。
+# 画像の中の文は読めない（対象外）。
+_PROBE_LEN, _LONG_LEN, _LOOSE_MIN, _STRICT_MIN = 16, 40, 8, 5
+_ID_IN_Q = re.compile(r"[（(]?[A-Z]{1,4}-\d{2,4}[）)]?")
+_WORD = re.compile(r"[ァ-ヴー]{4,}|[一-龠々]{4,}|[A-Za-z][A-Za-z0-9_]{3,}")   # 固有の語の形（4 字以上。短い語は一般の語が多い）
+_SOURCE_DIRS = ("docs", "specs", "templates", "tools", "db")
+_SOURCE_SUFFIX = {".yaml", ".yml", ".md", ".py", ".feature", ".sql", ".json", ".txt", ".csv", ".j2", ".html"}
+_NOT_PUBLIC = {"inquiries.yaml", "gate-log.yaml", "check-waivers.yaml"}   # 問合せの原本と控え・指摘の写し（内部の語が入る）
+
+
+def _width(s) -> str:
+    """文字参照を戻し、全角半角をそろえて、空白と改行を除く。"""
+    return unicodedata.normalize("NFKC", _plain(str(s or "")))
+
+
+def _loose(s) -> str:
+    """長い問いの比べ方: 句読点と記号も除き、語尾（ですか・でしょうか・ますか）をそろえる。"""
+    text = re.sub(r"[\W_]+", "", _width(s))
+    return re.sub(r"ます(?:でしょう)?か", "ます", re.sub(r"の?(?:でしょうか|ですか)", "", text))
+
+
+def _strict(s) -> str:
+    """短い問いの比べ方: 句読点は残す（語だけの一致で止めない）。"""
+    return _width(s).replace("でしょうか", "ですか")
+
+
+def _public_text(repo: "Repo", client: list[dict]) -> str:
+    """客先に出てよい言葉: 内部でない問合せの行と、問合せの原本・候補の控え・ゲートの記録を除く原本とテンプレートと道具。"""
+    parts = [v for r in client for _, v in walk(r)]
+    files = [repo.root / "project.yaml"] + [f for d in _SOURCE_DIRS for f in sorted((repo.root / d).rglob("*"))]
+    for f in files:
+        if f.is_file() and f.suffix in _SOURCE_SUFFIX and f.name not in _NOT_PUBLIC and "candidates" not in f.relative_to(repo.root).parts:
+            parts.append(f.read_text(encoding="utf-8", errors="ignore"))
+    return " ".join(parts)
+
+
+def _probe(question, asked: list[str], wording: str, public: str) -> "tuple[str, re.Pattern] | None":
+    """問いの文から、生成物を探す手がかり（比べ方と正規表現）。ID は呼び名に言い換えて出るので、長い問いは ID で区切った一番長い
+    部分の先頭 16 字を見て、それが公開の言葉（wording。_loose 済み）にあれば先頭 40 字にする。顧客の問合せ（asked。_loose 済み）と
+    その長さでも区別できない・短すぎる・公開の言葉（public。_strict 済み）にある短い問いは None（ID の有無だけを見る）。"""
+    parts = _ID_IN_Q.split(str(question or ""))
+    best = max((_loose(x) for x in parts), key=len, default="")
+    if len(best) >= _LOOSE_MIN:
+        head = best[:_PROBE_LEN]
+        if head not in wording:   # 業務の言い方と同じ書き出しは、漏れの手がかりにならない
+            return "loose", re.compile(re.escape(head))
+        head = best[:_LONG_LEN]     # 原本に写した問いは公開の言葉に入るので、長く続く一致は公開の言葉にあっても止める
+        return None if any(head in q for q in asked) else ("loose", re.compile(re.escape(head)))
+    texts = [_strict(x) for x in parts]
+    if sum(map(len, texts)) < _STRICT_MIN:
+        return None
+    rx = re.compile(".{0,40}?".join(map(re.escape, texts)))   # ID の所は呼び名でもよい
+    return None if rx.search(public) else ("strict", rx)
+
+
+def _internal_words(rows: list[dict], public: str) -> list[str]:
+    """内部の問合せ（問い・案・理由・回答）にだけある語。"""
+    texts = []
+    for r in rows:
+        answer = r.get("answer")
+        texts += [r.get("question"), r.get("proposal"), r.get("reason"), r.get("alternatives"),
+                  answer.get("text") if isinstance(answer, dict) else answer]
+    text = _ID_IN_Q.sub(" ", unicodedata.normalize("NFKC", " ".join(str(t) for t in texts if t)))
+    known = _width(public)
+    return sorted({w for w in _WORD.findall(text) if w not in known}, key=lambda w: (-len(w), w))
 
 
 def check_internal_exposure(repo: "Repo", rep: Report):
     """Q5 内部で答える問合せ（answer_by: 内部）が客先向けの成果物に出ている。deliverables/ の生成物のうち、名前が _ で始まる
     社内用のファイルとフォルダを除いたもの（Pages に出るもの）に、内部の問いの文・内部の問合せの ID・「内部回答」のシートがあればエラー。
-    問いの文は先頭 16 字で見る（言い換えた文は拾えない。backlog 158）。"""
+    Q5.語 内部の問合せにだけある語が出ていれば警告（言い換えた文の手がかり）。画像の中の文は見ない。"""
     import inquiries as INQ
     out = repo.root / DP.OUT
-    rows = [r for r in items_of(repo.r("inquiries.yaml")) if r.get("answer_by") == "内部"]
+    all_rows = items_of(repo.r("inquiries.yaml"))
+    rows = [r for r in all_rows if r.get("answer_by") == "内部"]
     if not (rows and out.is_dir()):
         return
-    probes = {str(r.get("id")): _probe(r.get("question")) for r in rows}
+    client = [r for r in all_rows if r.get("answer_by") != "内部"]
+    public = _public_text(repo, client)
+    asked, wording, strict = [_loose(r.get("question")) for r in client], _loose(public), _strict(public)
+    probes = {str(r.get("id")): _probe(r.get("question"), asked, wording, strict) for r in rows}
+    words = _internal_words(rows, public)
     numbers = INQ.numbers_of(rows)
     for p in sorted(out.rglob("*")):
         rel = p.relative_to(out)
         if p.suffix not in (".html", ".pptx", ".docx", ".xlsx") or any(x.startswith(("_", "~$")) for x in rel.parts):
             continue
         raw = _out_text(p)
-        text = _plain(raw)
+        text = {"loose": _loose(raw), "strict": _strict(raw)}
+        plain = _width(raw)
         if p.suffix == ".html":   # ID は属性（リンクの説明）にも入る
             raw = p.read_text(encoding="utf-8", errors="ignore")
-        hits = [i for i, q in probes.items() if q and q in text]
+        hits = [i for i, q in probes.items() if q and q[1].search(text[q[0]])]
         hits += [i for i in INQ.mentions(raw, numbers) if i not in hits]
         if p.suffix == ".xlsx":
             try:
@@ -2254,9 +2335,12 @@ def check_internal_exposure(repo: "Repo", rep: Report):
                         hits = hits or ["「内部回答」のシート"]
             except (zipfile.BadZipFile, OSError, KeyError):
                 pass
+        where = f"{DP.OUT}/{rel.as_posix()}"
         if hits:
-            rep.err("Q5", f"{DP.OUT}/{rel.as_posix()}",
-                    f"内部で答える問合せが客先向けの成果物に出ている（{'・'.join(hits[:4])}）。render.py で作り直し、手で直した成果物は直す")
+            rep.err("Q5", where, f"内部で答える問合せが客先向けの成果物に出ている（{'・'.join(hits[:4])}）。render.py で作り直し、手で直した成果物は直す")
+        elif found := [w for w in words if w in plain]:
+            rep.warn("Q5.語", where, f"内部の問合せにだけある語が客先向けの成果物に出ている（{'・'.join(found[:4])}）。"
+                                    "内部の検討の中身が出ていないかを確かめる")
 
 
 if __name__ == "__main__":

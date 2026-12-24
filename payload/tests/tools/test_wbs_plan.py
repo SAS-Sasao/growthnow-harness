@@ -48,8 +48,8 @@ def test_工程はフェーズの名前から推し_設計は基本と詳細に�
     assert W.kinds_of_name("設計") == ["基本設計", "詳細設計"]
     assert W.kinds_of_name("基本設計") == ["基本設計"]
     assert W.kinds_of_name("要件定義") == []
-    assert W.kinds_of_name("テスト") == ["結合テスト", "総合テスト"]
-    assert W.kinds_of_name("受入テスト") == []
+    assert W.kinds_of_name("テスト") == ["内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト"]   # 原本の工程（2026-12-25）
+    assert W.kinds_of_name("受入テスト") == ["受入テスト"]   # 受入テストも WBS の行を持つ（発注元の実施と開発側の支援）
     assert W.kinds_of_name("実装と単体テスト") == ["実装"]
     pk = W.phase_kinds(yaml.safe_load(PLAN))
     assert pk["基本設計"]["phase"] == pk["詳細設計"]["phase"] == "2"

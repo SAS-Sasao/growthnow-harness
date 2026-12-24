@@ -7,6 +7,7 @@
 - 台本の決め: changed-tests.sh は変えた道具を読むテストを選ぶ／heavy.sh は payload の全件の pytest を止める／
   safe-push.sh は衝突の印・手元のパス・公開しない語があれば push しない／check-before-push.sh は検査だけで push しない
 - 汎用版の根の CLAUDE.md が harness-dev と食い違わない（版を PR で上げる・全件を手元で回す、と書かない）
+- 汎用版を直す Skill・決まりに、改版履歴の断片（docs/changes/）より前の流れの文（未リリースの変更に書く等）が無く、断片を指す
 """
 from __future__ import annotations
 
@@ -274,7 +275,27 @@ def test_heavy_は根の_pytest_の全件を速い列に入れない(repo):
 def test_根の_CLAUDE_md_は_harness_dev_と食い違わない():
     text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
     assert ".claude/skills/harness-dev" in text
-    assert "4. 版を上げる" not in text   # 版はマージの直前に付ける（harness-dev 6 章）
+    assert "4. 版を上げる" not in text   # 版は区切りで統括が版を出す PR で上げる（harness-dev 6 章）
+
+
+# 改版履歴の断片の流れ（docs/changes/README.md・根の CLAUDE.md 手順 4）より前の文。担当が読む Skill・決まりに残ると、
+# 次の PR がまた改版履歴と版を触って release.py check で落ちる
+OLD_FLOW = ("未リリースの変更", "マージの直前に統括が番号", "版はマージの直前に", "版の節へ移す")
+# 汎用版を直す担当と統括が読むもの（payload の下は案件の文書の改版履歴の話なので見ない）
+ROOT_GUIDES = sorted([*(ROOT / ".claude/skills").glob("*/SKILL.md"), *(ROOT / ".claude/skills").glob("*/references/*.md"),
+                      *(ROOT / ".claude/rules").glob("*.md"), *(ROOT / ".claude/agents").glob("*.md")])
+
+
+@pytest.mark.parametrize("path", ROOT_GUIDES, ids=lambda p: p.relative_to(ROOT).as_posix())
+def test_汎用版を直す_Skill_と決まりに_断片より前の流れの文が無い(path):
+    text = path.read_text(encoding="utf-8")
+    assert not [w for w in OLD_FLOW if w in text], path.relative_to(ROOT)
+
+
+@pytest.mark.parametrize("rel", [".claude/skills/harness-dev/SKILL.md", ".claude/rules/root-lead.md"])
+def test_版と改版履歴の決めは_断片の置き場と書き方を指す(rel):
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    assert "docs/changes/" in text and "docs/changes/README.md" in text, rel
 
 
 def test_heavy_は並びの置き場の指定が無いと知らせる(repo, tmp_path):

@@ -804,6 +804,8 @@ items:
       - {do: 得意先を選ぶ, expect: 得意先の名前と与信の残りが出る, screen: SC-01, note: ""}
 faq:
   - {question: 登録した受注を取り消したい, answer: 受注の照会の画面から取り消す, screens: [SC-02]}
+not_covered:                 # 載せない画面と理由。画面一覧の画面は、items・faq・ここのどれかに出す（OM8）
+  - {screen: SC-09, why: 運用の担当だけが使う。運用手順書にある}
 ```
 
 ### handover.yaml（引継ぎ一覧 DOC-O11。`docs/03-operations/`）

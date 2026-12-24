@@ -261,7 +261,7 @@ FILE_LABELS["operations.yaml"] = {
 FILE_LABELS["ops-procedures.yaml"] = {
     "task": "作業", "before": "事前条件", "done": "完了条件", "minutes": "目安の時間（分）", "caution": "注意", "do": "操作", "expect": "期待値", "danger": "取り返せない操作",
     "on_fail": "失敗のときの対応", "rehearsed_on": "通しで確かめた日", "rehearsed_by": "確かめた人"}
-FILE_LABELS["user-manual.yaml"] = {"intro": "はじめに", "what": "項目", "text": "内容", "do": "操作", "expect": "画面の動き",
+FILE_LABELS["user-manual.yaml"] = {"not_covered": "載せない画面", "screen": "画面", "intro": "はじめに", "what": "項目", "text": "内容", "do": "操作", "expect": "画面の動き",
                                    "faq": "よくある質問", "who": "行う人", "name": "したいこと", "question": "質問"}
 FILE_LABELS["handover.yaml"] = {"plan": "引継ぎの計画", "from": "渡す側", "to": "受け取る側", "how": "方法", "kind": "区分", "received": "受け取りの記録",
                                 "received_on": "受け取った日", "by": "受け取った人", "understood": "理解度の確認", "finished_on": "引継ぎを終えた日", "ref": "引き渡す物"}

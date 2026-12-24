@@ -46,6 +46,7 @@ RESULTS = ["満たす", "満たさない", "未確認"]
 MET = RESULTS[0]
 LISTS = {"stage_verdict": {"label": "段の判定", "values": VERDICTS}, "exit_result": {"label": "終了基準の結果", "values": RESULTS},
          "defect_source": {"label": "不具合の台帳", "values": SOURCES}}
+AUTO, AUTO_DEFECTS, BY_HAND = "実行の記録から集計", "不具合の台帳から集計", "手で記入"
 WHERE_KEYS = {"place": "数えた場所", "counted_on": "数えた日", "counted_by": "数えた人"}
 DEFECT_KEYS = {"place": "台帳の場所", "counted_on": "数えた日", "counted_by": "数えた人", "counts": "重要度ごとの件数"}
 REMAIN_KEYS = {"defect": "不具合の番号", "impact": "業務への影響", "workaround": "回避策", "accepted_by": "受け入れた人", "accepted_on": "受け入れた日"}
@@ -332,23 +333,26 @@ def _book(d, st, items, rec, own_rows, tool, path, today, ver, project_name, nam
     ext = st.get("external_defects") if isinstance(st.get("external_defects"), dict) else {}
     defects = own_rows if own_rows is not None else _rows(ext.get("counts"))
     met = sum(_s((got.get(n) or {}).get("result")) == MET for n in range(1, len(items) + 1))
+    how = "" if not c else AUTO if rec else BY_HAND   # 件数の出どころ。集計した件数と手で書いた件数を、読み手が見分けられるようにする
+    how_d = "" if not defects else AUTO_DEFECTS if own_rows is not None else BY_HAND
+    tag = lambda t: f"（{t}）" if t else ""   # noqa: E731
     total = lambda k: str(sum(r.get(k) or 0 for r in defects)) if defects else UNCOUNTED   # noqa: E731
     num = lambda k: str(c[k]) if _int(c.get(k)) else UNCOUNTED   # noqa: E731
     bk.table("判定", f"{name}を終えてよいかの判定。下の数は、後のシートの要約である。", [("項目", 24, "text"), ("内容", 90, "text")],
              [["判定", _s(st.get("verdict")) or "未判定"], ["判定した人", who(st.get("judged_by"))], ["判定した日", _s(st.get("judged_on"))],
               ["結果の要約", _s(st.get("summary"))], ["終了基準", f"{len(items)} 件のうち {met} 件を満たす"],
-              ["実施と合格", f"計画 {num('planned')}・実施 {num('done')}・合格 {num('ok')}"],
-              ["不具合", f"総数 {total('total')}・残り {total('open')}"]])
+              ["実施と合格", f"計画 {num('planned')}・実施 {num('done')}・合格 {num('ok')}{tag(how)}"],
+              ["不具合", f"総数 {total('total')}・残り {total('open')}{tag(how_d)}"]])
     bk.table("終了基準", "全体テスト計画で決めた終了基準ごとの結果と根拠。満たさないまま進める基準は、理由と受け入れた人を示す。",
              [("番号", 7, "short"), ("終了基準", 44, "text"), ("結果", 12, "short"), ("根拠", 34, "text"), ("満たさないまま進める理由", 30, "text"),
               ("受け入れた人", 18, "text"), ("受け入れた日", 13, "short")],
              [[str(n), t, _s(r.get("result")) or "未確認", _s(r.get("evidence")), _s(r.get("reason")), who(r.get("accepted_by")), _s(r.get("accepted_on"))]
               for n, t in enumerate(items, 1) for r in [got.get(n) or {}]])
-    src = f"実行の記録（{'、'.join(map(_s, c.get('runs') or []))}）" if rec else "、".join(
+    src = f"{AUTO}（{'、'.join(map(_s, c.get('runs') or []))}）" if rec else "、".join(
         x for x in (_s(c.get("place")), _s(c.get("counted_on")), who(c.get("counted_by"))) if x)
     bk.table("実施と合格の数", "計画したテストのうち、実施した数と合格した数。1 件ずつの結果と証跡は、段ごとの成績書にある。",
              [("計画", 12, "num"), ("実施", 12, "num"), ("合格", 12, "num"), ("不合格", 12, "num"), ("保留", 12, "num"), ("数えた元", 60, "text")],
-             [[num("planned"), num("done"), num("ok"), num("ng"), num("hold"), src or UNCOUNTED]])
+             [[num("planned"), num("done"), num("ok"), num("ng"), num("hold"), (src if rec else f"{BY_HAND}: {src}") if src else UNCOUNTED]])
     base = "、".join(x for x in (tool, _s(ext.get("place")), _s(ext.get("counted_on")), who(ext.get("counted_by"))) if x)
     rows = [["件数", _s(r.get("severity")), str(r.get("total", "")), str(r.get("open", "")), "", "", "", ""] for r in defects] or \
            [["件数", UNCOUNTED, "", "", "", "", "", ""]]
@@ -356,7 +360,7 @@ def _book(d, st, items, rec, own_rows, tool, path, today, ver, project_name, nam
               who(r.get("accepted_by")), _s(r.get("accepted_on"))] for r in _rows(st.get("remaining"))]
     bk.table("不具合", "重要度ごとの件数と、残る不具合 1 件ごとの扱い。残したまま進める不具合は、業務への影響・回避策・受け入れた人を示す。",
              [("区分", 13, "short"), ("重要度・不具合の番号", 24, "text"), ("総数", 9, "num"), ("残り", 9, "num"), ("業務への影響", 34, "text"),
-              ("回避策", 34, "text"), ("受け入れた人", 18, "text"), ("受け入れた日", 13, "short")], rows, note=f"数えた元: {base}" if base else "")
+              ("回避策", 34, "text"), ("受け入れた人", 18, "text"), ("受け入れた日", 13, "short")], rows, note=f"数えた元: {how_d + ': ' if how_d else ''}{base}" if base else f"数えた元: {how_d}" if how_d else "")
     bk.table("計画との差", "計画から変わったことと、テストの妨げになったこと。", [("区分", 12, "short"), ("内容", 44, "text"), ("計画", 26, "text"), ("実績", 26, "text"),
                                                          ("理由・回避策", 44, "text")],
              [["計画との差", _s(r.get("what")), _s(r.get("plan")), _s(r.get("actual")), _s(r.get("why"))] for r in _rows(st.get("deviations"))]

@@ -4,6 +4,7 @@
 原本（docs/03-operations/。形は design-docs の schemas.md）:
   operations.yaml       運用・保守設計書（DOC-O01）。作業の一覧（tasks）・監視と通知の後の対応（alerts）
   ops-procedures.yaml   運用手順書（DOC-O02）。1 件が 1 つの作業の手順
+  user-manual.yaml      操作マニュアル（DOC-O03）。したいことごとの操作と、よくある質問
   handover.yaml         引継ぎ一覧（DOC-O11）。引継ぎの計画・文書でない引き渡す物・受け取りの記録
 引継ぎ一覧の文書と残る課題の行は、目録と課題管理簿から出す（原本に写さない。抜けが起きない）。
 
@@ -16,6 +17,8 @@
   OM4 監視にしきい値・知らせる先・最初に見る人・対応が無い（警告）
   OM5 引継ぎの計画の欠け・一覧に無い物を指す受け取りの記録・鍵やパスワードの値らしい文字（値は出さない）
   OM6 引継ぎを終えたのに、受け取りの記録と理解度の確認がそろっていない
+  OM7 操作マニュアルの項目に、したいこと・行う人・操作・画面の動きが無い
+  OM8 操作マニュアルのどこにも出てこない画面がある（警告。載せない画面は not_covered に理由を書く）
 """
 from __future__ import annotations
 
@@ -34,6 +37,8 @@ import tailor  # noqa: E402
 OPERATIONS = "docs/03-operations/operations.yaml"
 PROCEDURES = "docs/03-operations/ops-procedures.yaml"
 HANDOVER = "docs/03-operations/handover.yaml"
+MANUAL = "docs/03-operations/user-manual.yaml"
+SCREENS = "docs/02-design/02-screens/screens.yaml"
 RISKS = "docs/01-requirements/04-plan/risks.yaml"
 CATALOG = "docs/documents.yaml"
 HANDOVER_DOC = "DOC-O11"
@@ -113,6 +118,27 @@ def check_operations(ops: dict, proc: dict) -> list[tuple[str, str, str, str]]:
     return out
 
 
+# ---------------------------------------------------------------- 操作マニュアル
+def check_manual(man: dict, screens: dict) -> list[tuple[str, str, str, str]]:
+    items = _rows(man.get("items"))
+    if not items:
+        return []
+    out = []
+    for i in items:
+        miss = [label for k, label in (("name", "したいこと"), ("who", "行う人"), ("steps", "操作")) if not i.get(k)]
+        miss += [f"手順 {n} の{label}" for n, s in enumerate(_rows(i.get("steps")), 1) for k, label in (("do", "操作"), ("expect", "画面の動き")) if not _s(s.get(k))]
+        if miss:
+            out.append(("error", "OM7", f"{MANUAL} {_s(i.get('id'))}", f"{_s(i.get('id'))} に、{'・'.join(miss)}が無い"))
+    used = {_s(x) for r in items + _rows(man.get("faq")) for x in _list(r.get("screens"))}
+    used |= {_s(s.get("screen")) for i in items for s in _rows(i.get("steps"))}
+    used |= {_s(r.get("screen")) for r in _rows(man.get("not_covered")) if _s(r.get("why"))}
+    left = [f"{_s(r.get('name'))}（{_s(r.get('id'))}）" for r in _rows(screens.get("items")) if _s(r.get("status")) != "削除" and _s(r.get("id")) not in used]
+    if left:
+        out.append(("warn", "OM8", MANUAL, f"操作マニュアルのどこにも出てこない画面が {len(left)} 件ある（{'・'.join(left[:8])}{' ほか' if len(left) > 8 else ''}）。"
+                                           "載せないなら not_covered に画面と理由を書く"))
+    return out
+
+
 # ---------------------------------------------------------------- 引継ぎ
 def secret_lines(text: str) -> list[tuple[int, str]]:
     """鍵やパスワードの値らしい文字のある (行, 呼び名)。値は返さない。URL の中の長い番号は置き場所なので見ない。"""
@@ -173,6 +199,7 @@ def check(root: pathlib.Path, catalog: dict | None = None) -> list[tuple[str, st
     out += check_handover(hand, catalog if catalog is not None else _load(root, CATALOG), _load(root, RISKS))
     if (root / OPERATIONS).exists() or (root / PROCEDURES).exists():
         out += check_operations(_load(root, OPERATIONS), _load(root, PROCEDURES))
+    out += check_manual(_load(root, MANUAL), _load(root, SCREENS))
     return out
 
 

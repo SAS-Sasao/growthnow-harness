@@ -3933,14 +3933,14 @@ def front_pages(deck, root, cat, doc_id, revs):
         text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_, wide=True) + LEAD_GAP <= room), texts[-1])
         with with_lead(deck, text, wide=True):   # 位置づけの枚だけ冒頭の文を本文の幅いっぱいに置く（115 の文の幅の上限を当てると図が入らない）
             s = deck.add("図・表", "この文書の位置づけ")
-            doc_map_key(s, p["m"], doc_id, DOC_MAP_KEY_ALL if p["bundle"] else DOC_MAP_KEY)
+            doc_map_key(s, p, doc_id, DOC_MAP_KEY_ALL if p["bundle"] else DOC_MAP_KEY)
             draw_doc_map(s, p["m"], p["lay"], doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
         part = p["details"].get(p["m"]["docs"][p["m"]["box_of"].get(doc_id, doc_id)]["area"])
         if part and p["m"]["box_of"].get(doc_id, doc_id) in part["m"]["order"]:
             area = p["m"]["docs"][p["m"]["box_of"].get(doc_id, doc_id)]["area"]
             with with_lead(deck, f"「{area}」の分野の文書と、線でつながるほかの分野の文書（灰色の字）の引き継ぎを示す。", wide=True):
                 s = deck.add("図・表", "この文書の位置づけ（分野の図）")
-                doc_map_key(s, part["m"], doc_id, DOC_MAP_KEY)
+                doc_map_key(s, part, doc_id, DOC_MAP_KEY)
                 draw_doc_map(s, part["m"], part["lay"], doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
     with with_lead(deck, REV.lead(revs)):
         paged_table(deck, "改版履歴", [c[1] for c in REV.COLUMNS],
@@ -3968,14 +3968,14 @@ def doc_map_room(lines: int) -> float:
 
 def is_doc_map_shape(name: str) -> bool:
     """位置づけの図（draw_doc_map）の図形の名前か。字の下限を別にする検査で使う。"""
-    return name.startswith(("文書:", "文書の", "線:")) or name in ("フェーズ", "分野", "帯の名前", "文書の無いフェーズ")
+    return name.startswith(("文書:", "文書の", "線:")) or name in ("フェーズ", "フェーズの列", "フェーズの列の上", "分野", "帯の名前")
 
 
-def doc_map_key(slide, m, doc_id, text):
+def doc_map_key(slide, p, doc_id, text):
     """位置づけの図の読み方を、図の下の帯の所に置く。自分の箱が無い文書（サブシステム別の版など）は、どの箱に含むかを言う。"""
     gap = Inches(0.3)   # 左に箱の読み方、右に線の読み方（1 つにつなぐと 2 行に入らない文書がある）
     half = int((W - 2 * MARGIN - gap) / 2)
-    for k, t in enumerate((DMG.key_of(m, doc_id), text)):
+    for k, t in enumerate((DMG.key_of(p["m"], doc_id) + DMG.empty_key(p["lay"]), text)):
         textbox(slide, MARGIN + k * (half + gap), NOTE_TOP, half, Inches(0.46), t, pt=SIZES["note"], color=MUTED, name="詳細と注記", breaks="")
 
 
@@ -4033,7 +4033,20 @@ def draw_doc_map(slide, m, lay, doc_id, x0, y0, w):
             box(slide, *P(0, a["y"] + 0.5), Q(doc_map.text_w(a["name"], DMG.FONT) * 1.08 + 4), Q(DMG.LABEL_H), words([a["name"]], bold=True), fill=None, line=None,
                 align=PP_ALIGN.LEFT, color=AI, inset=(Q(2), 0, 0, 0), name="分野")
     for h in lay["heads"]:
-        box(slide, *P(h["x"], 0), Q(h["w"]), Q(h["h"]), words(h["lines"], bold=True), fill=AI_TINT, line=None, name="フェーズ", inset=(0, 0, 0, 0))
+        if h["span"]:   # 矢羽根と、そのフェーズの列をつなぐ台形
+            q = [P(*v) for v in DMG.join(h)]
+            f = slide.shapes.build_freeform(*q[0], scale=1.0)
+            f.add_line_segments(q[1:], close=True)
+            j = _flat(f.convert_to_shape())
+            j.name = "フェーズの列"
+            j.fill.solid()
+            j.fill.fore_color.rgb = AI_TINT
+            j.line.fill.background()
+            _flat(_seg(slide, P(h["span"][0], DMG.HEAD_H), P(h["span"][1], DMG.HEAD_H), color=AI, name="フェーズの列の上")).line.width = Pt(1.5)
+    for h in lay["heads"]:   # 全部のフェーズを切れ目なく続く矢羽根で。文書の無いフェーズは枠だけ
+        box(slide, *P(h["x"], 0), Q(h["w"] + (0 if h["last"] else DMG.TIP)), Q(h["h"]), words([h["name"]], bold=bool(h["span"]), muted=not h["span"]),
+            shape=MSO_SHAPE.PENTAGON if h["first"] else MSO_SHAPE.CHEVRON, adj=[DMG.TIP / h["h"]], fill=AI if h["span"] else PAPER, color=PAPER,
+            line=PAPER if h["span"] else RULE, line_w=1.25 if h["span"] else 0.75, name="フェーズ", inset=(0, 0, 0, 0))
     for e in sorted(lay["edges"], key=lambda e: (DMG.hot_edge(e, focus), e["main"])):   # 線は箱より先に置く（箱の下になる）
         hot, main = DMG.hot_edge(e, focus), e["main"]
         pts = [P(*q) for q in e["pts"]]
@@ -4065,9 +4078,8 @@ def draw_doc_map(slide, m, lay, doc_id, x0, y0, w):
             align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, inset=(Q(tx - x), Q(ty - y), 0, 0), name=f"文書:{i}", dash=bool(m["docs"][i].get("input")) or ext)
     bd = lay.get("band")
     if bd:
-        for t, x, y, bw, nm in ([(bd["label"], 0, bd["y"] + 1, bd["label_w"], "帯の名前")] if bd["label"] else []) + (
-                [(bd["note"]["text"], bd["note"]["x"], bd["note"]["y"], bd["note"]["w"], "文書の無いフェーズ")] if bd["note"] else []):
-            box(slide, *P(x, y), Q(bw), Q(DMG.BAND_H), words([t], muted=True), fill=None, line=None, align=PP_ALIGN.LEFT, inset=(0, 0, 0, 0), name=nm)
+        box(slide, *P(0, bd["y"] + 1), Q(bd["label_w"]), Q(DMG.BAND_H), words([bd["label"]], muted=True), fill=None, line=None, align=PP_ALIGN.LEFT, inset=(0, 0, 0, 0),
+            name="帯の名前")
 
 
 def toc_pages(deck, at):

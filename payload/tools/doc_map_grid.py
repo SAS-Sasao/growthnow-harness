@@ -6,7 +6,9 @@
 - 横 = フェーズ、縦 = 分野（doc_map.areas）の升目に置く。縦の長さを分野に分け、線は分野の中をほぼ横に流す
 - フェーズの中も、引き継ぎの順に 1〜4 の小さな列に分ける（同じフェーズの流れも左 → 右になる）。何列に分けるかは枠に合わせて選ぶ
 - 線の無い文書・同じ 1 冊からだけ受けて先の無い文書・目録の map_group が同じ文書は、1 つの枠の中の小さな行に並べる（箱の大きさを情報の重さに合わせる）
-- 文書の無いフェーズは列にせず、名前を下の帯に並べる（空の列に幅を使わない）。フェーズをまたぐ文書は下の帯の小さな箱
+- 上の見出しは、目録のフェーズの全部を左から右へ切れ目なく続く矢羽根で並べる。文書の無いフェーズは名前だけの細い矢羽根（枠だけ。列にはしない）。
+  細い矢羽根の分だけ帯と下の列がずれるので、文書のあるフェーズは矢羽根の下の辺と列の上の辺を台形でつなぐ
+- フェーズをまたぐ文書は下の帯の小さな箱
 - 線は、同じ元から出る線を 1 本の幹にまとめ、列の間（縦）と箱の間の空き（横）だけを通す。同じ分野の中の線（main）は太く、分野をまたぐ線は細く薄く描く
 
 方法の出典
@@ -33,11 +35,14 @@ ROW_PAD = 3.0        # 枠の中の行の上下の余白（合わせて）
 FRAME_PAD = 2.0      # 枠の上下の余白
 V_GAP = 5.0          # 箱と箱の縦の間（横の線が 1 本通る）
 DOWN_GAP = 12.0      # 真下の矢印でつなぐ箱の間
-AREA_PAD = 3.5       # 分野の帯の中の上下の余白
+AREA_PAD = 3.0       # 分野の帯の中の上下の余白
 AREA_GAP = 2.0       # 分野の帯どうしの間
 LABEL_H = 13.0       # 分野の名前の行（帯の左上。一番左の列の箱だけが、この下から始まる）
 STACK = 2.5          # 重ねた書類の形の、奥の紙のずれ
-HEAD_H = 17.0
+RIB_H = 15.0         # 矢羽根の高さ
+TIP = 6.0            # 矢の先の長さ（次の矢羽根の切り込みに入る）
+JOIN_H = 11.0        # 矢羽根と列をつなぐ台形の高さ
+HEAD_H = RIB_H + JOIN_H
 SLOT = 4.5           # 列の間の縦の線の間隔
 EDGE_M = 5.0         # 縦の線と左の箱の間
 ARROW_M = 9.0       # 縦の線と右の箱の間（矢じりが入る長さ）
@@ -369,13 +374,14 @@ class _Plan:
         self.fo, self.fi = {a for a, _ in fwd}, {b for _, b in fwd}
         self.label_w = max(D.text_w(a, FONT) for a in self.areas) * D.FIT + 4 if len(self.areas) > 1 else 0.0
         self.want = {u: _want(m, x) for u, x in self.units.items()}
+        self.least = [D.text_w(p, FONT) * D.FIT + TIP + 4 for p in names]   # 矢羽根の幅の下限（名前が 1 行に入る）
+        self.least[-1:] = [w + TIP for w in self.least[-1:]]                 # 最後の矢の先は図の幅の中に入れる
         self._lay: dict = {}
         self._sz: dict = {}
 
     def low(self, p: str, n: int) -> float:
-        """フェーズ p を n 本の列に分けたときの、1 本の幅の下限（見出しの名前が 1 行に入り、左端の列は分野の名前も入る幅）。"""
-        head = D.text_w(p, FONT) * D.FIT + 6 - (n - 1) * (EDGE_M + ARROW_M)
-        return max(MIN_W, head / n, self.label_w if p == self.used[0] else 0.0)
+        """フェーズ p を n 本の列に分けたときの、1 本の幅の下限（左端の列は分野の名前も入る幅）。"""
+        return max(MIN_W, self.label_w if p == self.used[0] else 0.0)
 
     def size(self, u: str, w: float) -> tuple:
         k = (u, round(w, 2))
@@ -415,7 +421,7 @@ def _estimate(pl: _Plan, caps: dict, wcap: float, cw: dict | None = None, gaps: 
             c += 1
             n += 1
     tot += gaps if gaps is not None else (EDGE_M + ARROW_M + SLOT) * (n - 1)
-    return tot, HEAD_H + sum(v + 2 * AREA_PAD + AREA_GAP for v in per.values()) + (BAND_H + 5 if pl.m["cross"] or pl.empty else 0), drop
+    return max(tot, sum(pl.least)), HEAD_H + sum(v + 2 * AREA_PAD + AREA_GAP for v in per.values()) + (BAND_H + 5 if pl.m["cross"] else 0), drop
 
 
 def _widths(pl: _Plan, caps: dict, gaps: float, W: float, H: float, most: float) -> dict:
@@ -442,7 +448,7 @@ def _widths(pl: _Plan, caps: dict, gaps: float, W: float, H: float, most: float)
                     if a not in hs or v < hs[a][-1][1] - 0.01:
                         hs.setdefault(a, []).append((w, v))
             cols.append((lo, hs))
-    fixed = HEAD_H + len(pl.areas) * (2 * AREA_PAD + AREA_GAP - V_GAP) + (BAND_H + 5 if pl.m["cross"] or pl.empty else 0)
+    fixed = HEAD_H + len(pl.areas) * (2 * AREA_PAD + AREA_GAP - V_GAP) + (BAND_H + 5 if pl.m["cross"] else 0)
     cand = []
     for a in pl.areas:
         opts = [hs[a] for _, hs in cols if a in hs]
@@ -633,13 +639,14 @@ def _build(pl: _Plan, caps: dict, wcap: float, stretch: tuple[float, float] = (0
         n = len(vert.get(g, {}))
         thru = any(ucol[a] <= g < ucol[b] for a, b, *_ in plan)
         gaps.append(EDGE_M + ARROW_M + SLOT * max(0, n - 1) if n else (EDGE_M + ARROW_M if thru else MIN_GAP))
-    ex = stretch[0] / max(1, sum(1 for g in range(nc - 1)))
+    short = max(0.0, sum(pl.least) - sum(c["w"] for c in cols) - sum(gaps))   # 列が矢羽根の帯より狭ければ、列の間を広げる
+    ex = max(stretch[0], short) / max(1, nc - 1)
     gaps = [g + ex for g in gaps]
     colx, x = [], 0.0
     for c in range(nc):
         colx.append(x)
         x += cols[c]["w"] + (gaps[c] if c < nc - 1 else 0)
-    width = x
+    width = max(x, sum(pl.least))
     trackx: dict[tuple, float] = {}
 
     def pts_of(a, b, ya, h_, yb):
@@ -692,33 +699,73 @@ def _build(pl: _Plan, caps: dict, wcap: float, stretch: tuple[float, float] = (0
     for a, b in sorted(down, key=lambda e: pl.pos[e[0]]):
         fx, fy, fw, fh = front({"x": colx[ucol[a]], "y": yy[a], "w": cols[ucol[a]]["w"], "h": size[a][0], "shape": size[a][1]})
         x0 = fx + fw * 0.5
-        y1 = yy[b] + (2 * STACK if size[b][1] == "multi" else 0)
-        edges.append({"u": a, "v": b, "pts": [(x0, fy + fh * (1.0 if size[a][1] == "frame" else D.SHAPE["bottom"][1])), (x0, y1)], "main": True, "of": pl.edges[(a, b)], "down": True})
+        edges.append({"u": a, "v": b, "pts": [(x0, fy + fh * (1.0 if size[a][1] == "frame" else D.SHAPE["bottom"][1])), (x0, yy[b])], "main": True, "of": pl.edges[(a, b)], "down": True})
     boxes = {u: {"x": colx[ucol[u]], "y": yy[u], "w": cols[ucol[u]]["w"], "h": size[u][0], "shape": size[u][1], "rows": size[u][2],
                  "col": ucol[u], "area": units[u]["area"], "phase": units[u]["phase"]} for u in units}
-    heads, k = [], 0
-    while k < nc:
-        j = k
-        while j + 1 < nc and cols[j + 1]["name"] == cols[k]["name"]:
-            j += 1
-        heads.append({"x": colx[k], "y": 0.0, "w": colx[j] + cols[j]["w"] - colx[k], "h": HEAD_H - 2, "name": cols[k]["name"], "lines": [cols[k]["name"]]})
-        k = j + 1
+    span: dict[str, tuple[float, float]] = {}   # フェーズ → 列の左右の端
+    for c, x in zip(cols, colx, strict=True):
+        span[c["name"]] = (span.get(c["name"], (x, 0))[0], x + c["w"])
+    heads = _ribbon(pl.phases, pl.least, span, width)
     lay = {"w": width, "h": ymax, "heads": heads, "areas": bands, "boxes": boxes, "edges": edges, "ncol": nc, "gaps": gaps,
            "hidden": [e for a, b in drop for e in pl.edges[(a, b)]] + pl.back, "back": len(pl.back), "inner": pl.inner, "bundle": pl.bundle, "band": None, "font": FONT, "stacks": stacks}
-    if m["cross"] or pl.empty:
-        lay["band"] = _band(m, width, ymax + 4, pl.empty)
+    if m["cross"]:
+        lay["band"] = _band(m, width, ymax + 4)
         lay["h"] = lay["band"]["y"] + lay["band"]["h"]
     return lay
 
 
 BAND_H = FONT * LINE + ROW_PAD + 2   # 下の帯の箱の高さ
 BAND_LABEL = "フェーズをまたいで使う成果物"
-EMPTY_LABEL = "文書の無いフェーズ: "
 
 
-def _band(m: dict, width: float, y: float, empty: list[str]) -> dict:
-    """下の帯: 名前のあとに小さな箱を横に並べ、右の端に文書の無いフェーズの名前を書く（入らなければ次の行へ）。"""
-    lw = D.text_w(BAND_LABEL, FONT) * D.FIT + 6 if m["cross"] else 0.0
+def _ribbon(names: list[str], least: list[float], span: dict[str, tuple[float, float]], width: float) -> list[dict]:
+    """上の帯: フェーズの全部を、幅いっぱいに切れ目なく並べる。境目は下の列の境目に寄せ、名前の入る幅（least）を割る所だけずらす
+    （ずれの 2 乗の和が一番小さい並び。単調回帰）。span: 文書のあるフェーズの列の左右の端。"""
+    n, want = len(names), []
+    at = [k for k, p in enumerate(names) if p in span]
+    for k in range(1, n):   # 境目 k = フェーズ k-1 と k の間
+        a, b = max((i for i in at if i < k), default=None), min((i for i in at if i >= k), default=None)
+        lo, hi = 0.0 if a is None else span[names[a]][1], width if b is None else span[names[b]][0]
+        i0, i1 = 0 if a is None else a + 1, n if b is None else b
+        if i0 == i1:
+            want.append((lo + hi) / 2)
+        else:   # 間に文書の無いフェーズがあれば、列の間をその幅の割合で分ける
+            tot = sum(least[i0:i1])
+            want.append(lo + (hi - lo) * sum(least[i0:k]) / tot)
+    cum = [0.0, *itertools.accumulate(least)]
+    blocks: list[list[float]] = []   # [平均, 数]
+    for k, w in enumerate(want, 1):
+        blocks.append([w - cum[k], 1])
+        while len(blocks) > 1 and blocks[-2][0] > blocks[-1][0]:
+            v, c = blocks.pop()
+            blocks[-1] = [(blocks[-1][0] * blocks[-1][1] + v * c) / (blocks[-1][1] + c), blocks[-1][1] + c]
+    free = [min(max(v, 0.0), width - cum[-1]) for v, c in blocks for _ in range(int(c))]
+    edge = [0.0, *(f + cum[k] for k, f in enumerate(free, 1)), width]
+    return [{"name": p, "x": edge[k], "y": 0.0, "w": edge[k + 1] - edge[k], "h": RIB_H, "first": k == 0, "last": k == n - 1, "span": span.get(p)}
+            for k, p in enumerate(names)]
+
+
+def chevron(h: dict) -> list[tuple[float, float]]:
+    """矢羽根の輪郭。左端だけは切り込みの無い形。"""
+    x, y, b = h["x"], h["y"], h["y"] + h["h"]
+    r = h["x"] + h["w"] - (TIP if h["last"] else 0.0)
+    return [(x, y), (r, y), (r + TIP, (y + b) / 2), (r, b), (x, b)] + ([] if h["first"] else [(x + TIP, (y + b) / 2)])
+
+
+def chevron_mid(h: dict) -> float:
+    """矢羽根の名前の中心（切り込みと矢の先の間）。"""
+    return (h["x"] + (0.0 if h["first"] else TIP) + h["x"] + h["w"] - (TIP if h["last"] else 0.0)) / 2
+
+
+def join(h: dict) -> list[tuple[float, float]]:
+    """矢羽根の下の辺から、そのフェーズの列の上の辺へつなぐ台形。"""
+    r = h["x"] + h["w"] - (TIP if h["last"] else 0.0)
+    return [(h["x"] + 1, RIB_H), (r - 1, RIB_H), (h["span"][1], HEAD_H), (h["span"][0], HEAD_H)]
+
+
+def _band(m: dict, width: float, y: float) -> dict:
+    """下の帯: 名前のあとに、フェーズをまたぐ文書の小さな箱を横に並べる（入らなければ次の行へ）。"""
+    lw = D.text_w(BAND_LABEL, FONT) * D.FIT + 6
     x, yy, h = lw, y + 1, BAND_H
     items = {}
     for i in m["cross"]:
@@ -727,14 +774,7 @@ def _band(m: dict, width: float, y: float, empty: list[str]) -> dict:
             x, yy = lw, yy + h + 3
         items[i] = {"x": x, "y": yy, "w": min(w, width - lw), "h": h, "shape": "chip", "rows": [{"id": i, "lines": [_label(m, i, True)], "dy": ROW_PAD / 2 + 1, "h": FONT * LINE}]}
         x += w + 5
-    note = None
-    if empty:
-        t = EMPTY_LABEL + "・".join(empty)
-        w = D.text_w(t, FONT) * D.FIT + 4
-        if x + 4 + w > width and items:
-            yy += h + 3
-        note = {"x": max(0.0, width - w), "y": yy, "w": w, "h": h, "text": t}
-    return {"y": y, "h": yy + h - y, "label": BAND_LABEL if items else "", "label_w": lw, "boxes": items, "note": note}
+    return {"y": y, "h": yy + h - y, "label": BAND_LABEL, "label_w": lw, "boxes": items}
 
 
 def _cost(lay: dict) -> tuple:
@@ -769,7 +809,7 @@ def fit(m: dict, W: float, H: float, most: float = 1.2, layers: int = MAX_LAYERS
     layers = 1 if bundle else layers
     if not pl.units:
         w = 260.0
-        band = _band(m, w, 5, pl.empty) if m["cross"] or pl.empty else None
+        band = _band(m, w, 5) if m["cross"] else None
         return {"w": w, "h": (band or {}).get("h", 0) + 5, "heads": [], "areas": [], "boxes": {}, "edges": [], "hidden": pl.back, "back": len(pl.back), "inner": [], "bundle": bundle,
                 "band": band, "font": FONT, "stacks": {}, "scale": min(most, W / w)}
 
@@ -839,6 +879,9 @@ def problems(lay: dict) -> list[str]:
             for u, r in rect.items():
                 if u not in (e["u"], e["v"]) and max(x1, x2) > r[0] + 0.5 and min(x1, x2) < r[2] - 0.5 and max(y1, y2) > r[1] + 0.5 and min(y1, y2) < r[3] - 0.5:
                     out.append(f"線が箱を横切る: {e['u']} → {e['v']} が {u}")
+    for h in lay["heads"]:
+        if D.text_w(h["name"], FONT) * D.FIT > h["w"] - TIP + 0.01:
+            out.append(f"フェーズの名前が入らない: {h['name']}")
     for u, b in bx.items():
         fw = front(b)[2]
         for r in b["rows"]:
@@ -856,7 +899,7 @@ def _area_model(m: dict, area: str) -> dict:
     edges = [e for e in m["edges"] if mine & {e["from"], e["to"]}]
     ext = {x for e in edges for x in (e["from"], e["to"])} - mine
     order = [i for i in m["order"] if i in mine | ext]
-    return dict(m, order=order, edges=edges, cross=[], ext=ext, phases=[p for p in m["phases"] if any(m["docs"][i]["phase"] == p for i in order)])
+    return dict(m, order=order, edges=edges, cross=[], ext=ext)
 
 
 def _pack(m: dict) -> dict:
@@ -939,7 +982,8 @@ def hot_edge(e: dict, focus: str | None) -> bool:
 
 # ---------------------------------------------------------------- SVG（画面）
 CSS_COLORS = {"lane": "color-mix(in srgb,var(--bg2,#f1f2ee) 45%,var(--bg,#fbfbf8))", "ink": "var(--text,#1d2420)", "muted": "var(--muted,#5d6862)", "line": "var(--border,#d5d9d3)",
-              "accent": "var(--accent,#2f6b4f)", "tint": "color-mix(in srgb,var(--accent,#2f6b4f) 16%,var(--bg,#fbfbf8))", "paper": "var(--bg,#fbfbf8)"}
+              "accent": "var(--accent,#2f6b4f)", "tint": "color-mix(in srgb,var(--accent,#2f6b4f) 16%,var(--bg,#fbfbf8))", "paper": "var(--bg,#fbfbf8)",
+              "join": "color-mix(in srgb,var(--accent,#2f6b4f) 22%,var(--bg,#fbfbf8))"}
 MAX_PX = 16.0   # 画面で広げる限り（字の大きさ。px）
 
 
@@ -962,13 +1006,20 @@ def svg(lay: dict, m: dict, focus: str | None = None, font: str = "", link=None,
     def text(x, y, lines, weight=400, color=c["ink"], anchor="start"):
         return "".join(f'<text x="{x:.1f}" y="{y + FONT * 0.96 + k * FONT * LINE:.1f}" font-size="{FONT:g}" font-weight="{weight}" fill="{color}" '
                        f'text-anchor="{anchor}">{_e(t)}</text>' for k, t in enumerate(lines))
+    def path(pts):
+        return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + " Z"
     for k, a in enumerate(lay["areas"]):
         if k % 2 == 0:
             o.append(f'<rect x="0" y="{a["y"]:.1f}" width="{lay["w"]:.1f}" height="{a["h"]:.1f}" fill="{c["lane"]}"/>')
         if len(lay["areas"]) > 1:
             o.append(text(2, a["y"] + 1, [a["name"]], 700, c["accent"]))
     for h in lay["heads"]:
-        o.append(f'<rect x="{h["x"]:.1f}" y="0" width="{h["w"]:.1f}" height="{h["h"]:.1f}" fill="{c["tint"]}"/>' + text(h["x"] + h["w"] / 2, 1.5, h["lines"], 700, anchor="middle"))
+        if h["span"]:
+            o.append(f'<path d="{path(join(h))}" fill="{c["join"]}"/><path d="M{h["span"][0]:.1f},{HEAD_H} H{h["span"][1]:.1f}" stroke="{c["accent"]}" stroke-width="1.5"/>')
+    for h in sorted(lay["heads"], key=lambda h: h["span"] is None):   # 文書の無いフェーズの枠の線を上に重ねる
+        o.append(f'<g class="dm-p" data-phase="{_e(h["name"])}"><path d="{path(chevron(h))}" fill="{c["accent"] if h["span"] else c["paper"]}" '
+                 f'stroke="{c["paper"] if h["span"] else c["line"]}" stroke-width="{1.4 if h["span"] else 0.8}"/>'
+                 + text(chevron_mid(h), 1.5, [h["name"]], 700 if h["span"] else 400, c["paper"] if h["span"] else c["muted"], anchor="middle") + "</g>")
     for e in sorted(lay["edges"], key=lambda e: (hot_edge(e, box), e["main"])):
         hot, main = hot_edge(e, box), e["main"]
         d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in e["pts"])
@@ -1006,8 +1057,7 @@ def svg(lay: dict, m: dict, focus: str | None = None, font: str = "", link=None,
         o.append(f'<g class="dm-d{" dm-hot" if hot else ""}" data-doc="{_e(i)}" data-near="{_e(" ".join(nb.get(i, [])))}"' + ("" if href else ' tabindex="0"') + f">{g}</g>")
     if lay.get("band"):
         bd = lay["band"]
-        o.append(text(0, bd["y"] + 3.5, [bd["label"]], color=c["muted"]) if bd["label"] else "")
-        o.append(text(bd["note"]["x"], bd["note"]["y"] + 2.5, [bd["note"]["text"]], color=c["muted"]) if bd["note"] else "")
+        o.append(text(0, bd["y"] + 3.5, [bd["label"]], color=c["muted"]))
     return "".join(o) + "</g></svg>"
 
 
@@ -1023,6 +1073,11 @@ def key_of(m: dict, doc_id: str) -> str:
         return "太い枠はこの文書。"
     split = "（サブシステム別の版）" if str(doc_id).startswith(f"{at}-SS") else ""
     return f"太い枠は、この文書{split}を含める「{m['docs'][at]['short']}」の箱。"
+
+
+def empty_key(lay: dict) -> str:
+    """文書の無いフェーズの読み方の文（全部のフェーズに文書があれば空）。"""
+    return "枠だけの矢羽根は、文書の無いフェーズ。" if any(not h["span"] for h in lay["heads"]) else ""
 
 
 CSS = (
@@ -1107,8 +1162,12 @@ def png(lay: dict, m: dict, colors: dict, family: str = "BIZ UDPGothic", scale: 
         if len(lay["areas"]) > 1:
             text(2, a["y"] + 1, [a["name"]], c["indigo"])
     for h in lay["heads"]:
-        dr.rectangle([P(h["x"], 0), P(h["x"] + h["w"], h["h"])], fill=c["indigo_light"])
-        text(h["x"] + h["w"] / 2, 2, h["lines"], c["ink"], mid=True)
+        if h["span"]:
+            dr.polygon([P(*q) for q in join(h)], fill=c["indigo_light"])
+            dr.line([P(h["span"][0], HEAD_H), P(h["span"][1], HEAD_H)], fill=c["indigo"], width=px(1))
+    for h in sorted(lay["heads"], key=lambda h: h["span"] is None):
+        dr.polygon([P(*q) for q in chevron(h)], fill=c["indigo"] if h["span"] else c["white"], outline=c["white"] if h["span"] else c["rule"], width=px(1.2 if h["span"] else 0.8))
+        text(chevron_mid(h), 2, [h["name"]], c["white"] if h["span"] else c["gray"], mid=True)
     for e in sorted(lay["edges"], key=lambda e: e["main"]):
         col = c["indigo"] if e["main"] else c["gray"]
         pts = [P(*q) for q in e["pts"]]
@@ -1135,8 +1194,6 @@ def png(lay: dict, m: dict, colors: dict, family: str = "BIZ UDPGothic", scale: 
     if lay.get("band"):
         bd = lay["band"]
         text(0, bd["y"] + 3.5, [bd["label"]], c["gray"])
-        if bd["note"]:
-            text(bd["note"]["x"], bd["note"]["y"] + 2.5, [bd["note"]["text"]], c["gray"])
     buf = io.BytesIO()
     im.save(buf, format="PNG", optimize=False)
     return buf.getvalue()

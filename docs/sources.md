@@ -10,8 +10,8 @@
 
 | ID | 題 | 版 | 発行元 | URL | 取得日 | 原本か転載か | 種別 | 引いている方法 | 取れなかった理由・注記 |
 |---|---|---|---|---|---|---|---|---|---|
-| SRC-J1 | DS-100 デジタル・ガバメント推進標準ガイドライン | 2026-06-12 | デジタル社会推進会議（デジタル庁） | <https://www.digital.go.jp/resources/standard_guidelines> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-MG-02・MT-MG-03・MT-MG-04・MT-OP-01・MT-OP-02・MT-OP-04・MT-OP-06・MT-PM-05・MT-PM-07・MT-PM-08・MT-PM-14・MT-PM-15 | 一覧の頁から PDF。PDF の URL は控えていない |
-| SRC-J2 | DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック | 2026-06-12（PDF の表紙。URL のファイル名は 20260715） | デジタル庁 | <https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/0af5ce68/20260715_resources_standard_guidelines_guideline_05.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-01・MT-CI-03・MT-CI-06・MT-DS-01・MT-DS-02・MT-DS-03・MT-DS-04・MT-DS-05・MT-DS-06・MT-DS-08・MT-DS-10・MT-MG-01・MT-MG-02・MT-MG-03・MT-MG-04・MT-MG-05・MT-OP-01・MT-OP-02・MT-OP-03・MT-OP-04・MT-OP-05・MT-OP-06・MT-OP-07・MT-OP-08・MT-OP-09・MT-PM-01・MT-PM-02・MT-PM-03・MT-PM-05・MT-PM-06・MT-PM-08・MT-PM-10・MT-PM-12・MT-PM-14・MT-RQ-03・MT-RV-03・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-06・MT-TS-07・MT-TS-08・MT-TS-09・MT-TS-10・MT-TS-11・MT-TS-12・MT-TS-13 | — |
+| SRC-J1 | DS-100 デジタル・ガバメント推進標準ガイドライン | 2026-06-12 | デジタル社会推進会議（デジタル庁） | <https://www.digital.go.jp/resources/standard_guidelines> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-MG-02・MT-MG-03・MT-MG-04・MT-OP-01・MT-OP-02・MT-OP-04・MT-OP-06・MT-PM-05・MT-PM-07・MT-PM-08・MT-PM-14・MT-PM-15・MT-PM-18 | 一覧の頁から PDF。PDF の URL は控えていない |
+| SRC-J2 | DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック | 2026-06-12（PDF の表紙。URL のファイル名は 20260715） | デジタル庁 | <https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/0af5ce68/20260715_resources_standard_guidelines_guideline_05.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-01・MT-CI-03・MT-CI-06・MT-DS-01・MT-DS-02・MT-DS-03・MT-DS-04・MT-DS-05・MT-DS-06・MT-DS-08・MT-DS-10・MT-MG-01・MT-MG-02・MT-MG-03・MT-MG-04・MT-MG-05・MT-OP-01・MT-OP-02・MT-OP-03・MT-OP-04・MT-OP-05・MT-OP-06・MT-OP-07・MT-OP-08・MT-OP-09・MT-PM-01・MT-PM-02・MT-PM-03・MT-PM-05・MT-PM-06・MT-PM-08・MT-PM-10・MT-PM-12・MT-PM-14・MT-PM-18・MT-RQ-03・MT-RV-03・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-06・MT-TS-07・MT-TS-08・MT-TS-09・MT-TS-10・MT-TS-11・MT-TS-12・MT-TS-13 | — |
 | SRC-J4 | 工程レビュー実施手順書（1.3 版）・別紙 実施フロー・チェックシート①〜③・工程レビュー結果シート | 2023-03-31 | デジタル庁 | <https://www.digital.go.jp/resources/standard_guidelines> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-KZ-01・MT-KZ-03・MT-PM-02・MT-PM-09・MT-RQ-01・MT-RQ-02・MT-RV-01・MT-RV-04・MT-RV-07・MT-RV-08 | 上の一覧の頁の「工程レビュー実施手順書一式」の ZIP |
 | SRC-J5 | DS-200 政府情報システムにおけるセキュリティ・バイ・デザインガイドライン | 第二版 2024-01-31 | デジタル庁 | <https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/7e3e30b9/20240131_resources_standard_guidelines_guidelines_01.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-SC-01・MT-SC-02・MT-SC-04・MT-SC-05・MT-SC-06・MT-SC-08 | — |
 | SRC-J6 | DS-201 政府情報システムにおけるセキュリティリスク分析ガイドライン | 2023-03-31 | デジタル庁 | <https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/1b65a1dc/20230411_resources_standard_guidelines_guideline_01.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-SC-01・MT-SC-03・MT-SC-07 | — |
@@ -66,7 +66,7 @@
 | SRC-G22 | The NIST Cybersecurity Framework 2.0（CSWP 29） | 2024-02 | NIST | <https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-SC-05 | — |
 | SRC-G23 | 10 Usability Heuristics for User Interface Design | 1994・2020 更新 | Nielsen Norman Group | <https://www.nngroup.com/articles/ten-usability-heuristics/> | 2026-12-24 | 著者の頁 | 公的な手引き・方法の原典 | MT-UI-01 | — |
 | SRC-G24 | WCAG 2.2 | W3C 勧告 2024-12-12 | W3C | <https://www.w3.org/TR/WCAG22/> | 2026-12-24 | 原本 | 規格 | MT-UI-02・MT-WR-03 | — |
-| SRC-G25 | テスト技術者資格制度 Foundation Level シラバス | 2023V4.0.J02（2023-04-12） | JSTQB（ISTQB CTFL v4.0 の日本語版） | <https://www.jstqb.jp/wordpress/wp-content/uploads/2026/02/CORE-FOUNDATION-FLシラバスCTFL.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-03・MT-CI-06・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-05・MT-TS-06・MT-TS-07・MT-TS-08 | — |
+| SRC-G25 | テスト技術者資格制度 Foundation Level シラバス | 2023V4.0.J02（2023-04-12） | JSTQB（ISTQB CTFL v4.0 の日本語版） | <https://www.jstqb.jp/wordpress/wp-content/uploads/2026/02/CORE-FOUNDATION-FLシラバスCTFL.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-03・MT-CI-06・MT-RQ-07・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-05・MT-TS-06・MT-TS-07・MT-TS-08 | — |
 | SRC-G27 | Site Reliability Engineering（3 章 Embracing Risk・4 章 SLO・5 章 Toil・15 章 Postmortem Culture） | 2016（Web 版） | Google | <https://sre.google/sre-book/embracing-risk/> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-KZ-02・MT-OP-03・MT-OP-05・MT-OP-07 | ほか 3 頁 |
 | SRC-G28 | Continuous Integration | 2024-01 | Martin Fowler | <https://martinfowler.com/articles/continuousIntegration.html> | 2026-12-24 | 著者の頁 | 公的な手引き・方法の原典 | MT-CI-01・MT-CI-02・MT-CI-07 | — |
 | SRC-G29 | DORA Capabilities: Continuous integration・Test automation | 未確認 | DORA（Google Cloud） | <https://dora.dev/capabilities/continuous-integration/> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-01・MT-CI-07 | — |
@@ -76,6 +76,8 @@
 | SRC-G33 | The Scrum Guide | 2020-11 | Schwaber・Sutherland | <https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-US.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-KZ-03 | — |
 | SRC-G34 | The Goal Question Metric Approach | 1994 | Basili・Caldiera・Rombach（Encyclopedia of Software Engineering, Wiley） | <https://www.cs.umd.edu/~mvz/handouts/gqm.pdf> | 2026-12-24 | 第三者の転載 | 公的な手引き・方法の原典 | MT-KZ-04 | 転載の元: 大学の講義資料の置き場にある写し。発行元の版ではない |
 | SRC-ISO9241-110 | ISO 9241-110:2020 Ergonomics of human-system interaction — Interaction principles | 2020 | ISO | — | 2026-12-24 | 原本 | 規格 | MT-UI-04 | ISO の頁がボットの確かめの頁しか返さない（2026-12-24） |
+| SRC-G35 | A Case Study of Onboarding in Software Teams: Tasks and Strategies | 2021 | Ju・Sajnani・Kelly・Herzig（ICSE 2021） | <https://arxiv.org/pdf/2103.05055> | 2026-12-25 | 著者の頁 | 公的な手引き・方法の原典 | MT-PM-17 | 転載の元: arXiv の著者の版（学会の版は未確認） |
+| SRC-G36 | Change impact analysis | 取得日の版（2026-12-25） | Wikipedia | <https://en.wikipedia.org/wiki/Change_impact_analysis> | 2026-12-25 | 第三者の転載 | 公的な手引き・方法の原典 | MT-RQ-07 | 転載の元: 二次の解説（Bohner と Arnold の区分の紹介。原典は未確認） |
 
 ## 実務の記事
 
@@ -134,6 +136,19 @@
 | SRC-A-pm-49 | 議事録の書き方 基礎講座 | 2008-04-24 | ライブドア | 会社の技術ブログ | はてブ経由（ディレクターブログ） | <https://directorblog.jp/archives/50986750.html> | 2026-12-24 | CU-07 |
 | SRC-A-pm-50 | コンサルティング会社完全サバイバルマニュアル（アナリスト編） | 2022-01-02 | 個人-33 | 個人 | note | <https://note.com/uudaiy/n/n2e934be9a200> | 2026-12-24 | CU-07 |
 | SRC-A-pm-51 | 45の仕事力チェックリスト | 2023-07-25 | 才流 | 会社の技術ブログ | はてブ経由（才流 採用ブログ） | <https://sairu.co.jp/recruit/recruit-blog/8513/> | 2026-12-24 | CU-08 |
+| SRC-A-pm-52 | Design Docs at Google | 2020-07-06 | 個人-80 | 個人 | 著者の頁（個人ブログ） | <https://www.industrialempathy.com/posts/design-docs-at-google/> | 2026-12-25 | MT-PM-17 |
+| SRC-A-pm-53 | 中途入社のソフトウェアエンジニアがWebサービス開発に参加するとき役立ったこと | 2023-12-08 | 個人-81 | 個人 | はてブ経由（個人ブログ） | <https://kymmt.com/blog/posts/onboarding-2023> | 2026-12-25 | MT-PM-17 |
+| SRC-A-pm-54 | オンボーディングをAIエージェントに任せたら、もはや別ゲーだった | 2026-10-07 | DeNA | 会社の技術ブログ | DeNA Engineering | <https://engineering.dena.com/blog/2026/10/ai-agent-onboarding/> | 2026-12-25 | MT-PM-17 |
+| SRC-A-pm-55 | 配属直後、外付けの脳を作った話。Claude Code と作った個人ナレッジベースの中身 | 2026-08-21 | 個人-82 | 個人 | Zenn | <https://zenn.dev/b1rd0cean/articles/onboarding-external-brain-kb> | 2026-12-25 | MT-PM-17・MT-PM-18 |
+| SRC-A-pm-56 | AIを使えばドキュメント整備はいらない？いやいや、今こそ人間が動くときだ | 2026-10-15 | atama plus | 会社の技術ブログ | Zenn | <https://zenn.dev/atamaplus/articles/2c9538a721c613> | 2026-12-25 | MT-PM-17 |
+| SRC-A-pm-57 | HTTPキャッシュに学ぶ、無理のないドキュメント更新運用 | 2022-05-09 | LAPRAS | 会社の技術ブログ | Zenn | <https://zenn.dev/lapras_inc/articles/documentation_inspired_by_http_cache> | 2026-12-25 | MT-PM-17 |
+| SRC-A-pm-58 | OKFやDiátaxisを活用してDevinによるお問い合わせ対応をしている話 | 2026-08-27 | エムスリー | 会社の技術ブログ | エムスリーテックブログ | <https://www.m3tech.blog/entry/2026/08/27/100000> | 2026-12-25 | MT-PM-17 |
+| SRC-A-pm-59 | ドメイン知識の多い、中規模自社サービスのオンボーディングの工夫 | 2022-03-24 | ペライチ | 会社の技術ブログ | Zenn | <https://zenn.dev/peraichi_blog/articles/01fyrcrb15z7arg3whf0v3qt08> | 2026-12-25 | MT-PM-17 |
+| SRC-A-pm-60 | 大規模案件のSlackにAI社員3人を常駐させたら、2年目が参画1週間で設計根本に踏み込んだ | 2026-04-28 | NTTデータ | 会社の技術ブログ | Zenn | <https://zenn.dev/nttdata_tech/articles/bf6b694144e55a> | 2026-12-25 | MT-PM-18 |
+| SRC-A-pm-61 | 社内ドキュメントはなぜ更新されないのか？情報の鮮度を最小限の運用負荷で維持する「イミュータブルドキュメントモデル」のススメ | 2023-10-16 | カケハシ | 会社の技術ブログ | KAKEHASHI Tech Blog | <https://kakehashi-dev.hatenablog.com/entry/2023/10/16/100000> | 2026-12-25 | MT-PM-18 |
+| SRC-A-pm-62 | プロジェクトに浅瀬を作る | 2022-03-28 | ゆめみ | 会社の技術ブログ | Zenn | <https://zenn.dev/yumemi_inc/articles/safety-project> | 2026-12-25 | MT-PM-18 |
+| SRC-A-pm-63 | セルフオンボーディングのすゝめ | 2024-03-18 | Ubie | 会社の技術ブログ | Zenn | <https://zenn.dev/ubie_dev/articles/d925378945f0c2> | 2026-12-25 | MT-PM-17 |
+| SRC-A-rq-01 | Manage Requirements Changes | 版の日付なし（取得 2026-12-25） | ReqView | 会社の技術ブログ | 製品の文書（ReqView） | <https://www.reqview.com/doc/change-management/> | 2026-12-25 | MT-RQ-07 |
 | SRC-A-ds-01 | システム構造をどう決めるか ── アーキテクチャ設計の意思決定プロセス | 2026-04-28 | 個人-34 | 個人 | Qiita | <https://qiita.com/ryucciarati/items/ba691da29e8d012dfe55> | 2026-12-24 | MT-DS-04 |
 | SRC-A-ds-02 | エラーレスポンス設計の現在地2026 | 2026-08-14 | 個人-35 | 個人 | Qiita | <https://qiita.com/tatsuya582/items/e5c56a2f7b976cfc17ea> | 2026-12-24 | MT-DS-07 |
 | SRC-A-ds-03 | APIエラーレスポンスを標準化する - RFC9457移行で得られる5つのメリット | 2025-12-08 | 個人-36 | 個人 | Qiita | <https://qiita.com/horin0211/items/38ece47b8465763c25a7> | 2026-12-24 | MT-DS-07 |

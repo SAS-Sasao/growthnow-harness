@@ -160,11 +160,11 @@ def test_開発計画に出る役割の名前は体制の表にあるものだ�
     start = re.search(r"<h\d[^>]*>(?:(?!</h\d>).)*?開発の方針", html).start()   # 目次でなく本文の見出しから
     part = html[start:html.index('id="revisions"', start)]
     text = re.sub(r"<[^>]+>", " ", re.sub(r"(?s)<(script|style)\b.*?</\1>", " ", part))
-    assert "工程と入口・出口" in text and "開発の進め方の決まり" in text and "引き渡し" in text
+    assert "工程と入口・出口" in text and "引き渡し" in text
     roles = [r["role"] for r in plan["team"]]
     unknown = sorted({w for w in ROLE_WORD.findall(text) if not any(w in r for r in roles)})
     assert unknown == [], f"体制の表に無い役割が開発計画に出ている: {unknown}"
-    assert "同じ検査に 3 回失敗" in text and "作った者と別の者" in text
+    assert "開発の進め方の決まり" in text and "同じ検査に 3 回失敗" in text and "作った者と別の者" in text
 
 
 def test_工程が多いときは図を_2_段に分けて箱を細くしない():

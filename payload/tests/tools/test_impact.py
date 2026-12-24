@@ -135,20 +135,38 @@ def pair_files(res):
     return {(p["origin"], p["file"]) for p in res["pairs"]}
 
 
+FR = "docs/01-requirements/03-system/functional-requirements.yaml"
+
+
 def test_設計の段を確かめるとき_起点は要件と決定の中で変わった_ID_下流は後の段の文書の組(tmp_path):
     root = make(tmp_path)
-    edit(root, BR, "月末に締める", "20 日に締める")
+    edit(root, FR, "name: 受注登録,", "name: 受注登録（電話・FAX）,")
     res = impact.run_stage(root, "設計", "req/v1", None)
-    assert [o["id"] for o in res["origins"]] == ["BR-001"]
+    assert [o["id"] for o in res["origins"]] == ["FN-001"]
     got = pair_files(res)
-    assert ("BR-001", FNS) in got                                        # 設計の機能一覧（FN-001 を引き継ぐ）
-    assert ("BR-001", "specs/design/main/rules/rl-01.yaml") in got
-    assert ("BR-001", "specs/unit/main/rl-01.yaml") in got
-    assert ("BR-001", "specs/features/main/order.feature") in got
+    assert ("FN-001", FNS) in got                                        # 設計の機能一覧（FN-001 を引き継ぐ）
+    assert ("FN-001", "specs/design/main/rules/rl-01.yaml") in got
+    assert ("FN-001", "specs/unit/main/rl-01.yaml") in got               # 設計の決定表 RL-01 を from で指す（後の段へ続けてたどる）
+    assert ("FN-001", "specs/features/main/order.feature") in got
     assert not any(f.startswith("docs/01-requirements/") for _, f in got)   # 確かめる段より前の文書は出さない
     pair = next(p for p in res["pairs"] if p["file"] == "specs/unit/main/rl-01.yaml")
     assert pair["status"] == "要確認" and pair["rows"] and all("id" in r and "via" in r for r in pair["rows"])   # 行は組の内訳
-    assert pair["id"] == "BR-001>specs/unit/main/rl-01.yaml"
+    assert pair["id"] == "FN-001>specs/unit/main/rl-01.yaml"
+
+
+def test_同じ段の中の派生と_設計の中の横の参照はたどらない(tmp_path):
+    """要件の中の派生（BR → FN）は要件チームが直す。直した FN が起点になる。設計の中の横の参照（機能 → モジュール → …）を
+    たどると、試しの案件で 1 つの起点が 156 文書に広がった（2026-12-25 実測。組 4,046）。一歩ごとに後の段へだけ進む。"""
+    root = make(tmp_path)
+    edit(root, BR, "月末に締める", "20 日に締める")
+    res = impact.run_stage(root, "設計", "req/v1", None)
+    assert [o["id"] for o in res["origins"]] == ["BR-001"] and res["pairs"] == []
+    p = root / "specs/design/main/rules/rl-03.yaml"                     # 設計の決定表 RL-01 を指す設計の行（同じ段の横の参照）
+    p.write_text("id: RL-03\nrules: [RL-01]\n", encoding="utf-8")
+    edit(root, BR, "20 日に締める", "月末に締める")
+    edit(root, FR, "name: 受注登録,", "name: 受注登録（電話）,")
+    got = {f for _, f in pair_files(impact.run_stage(root, "設計", "req/v1", None))}
+    assert "specs/design/main/rules/rl-01.yaml" in got and "specs/design/main/rules/rl-03.yaml" not in got
 
 
 def test_設計の側だけを直した_ID_は起点にしない(tmp_path):
@@ -182,11 +200,11 @@ def test_注記の欄だけ_言い換えだけの変更は要確認にしない(
 def test_根拠の参照はたどらない(tmp_path):
     root = make(tmp_path)
     p = root / "specs/design/main/rules/rl-02.yaml"
-    p.write_text("id: RL-02\nbasis: [BR-001]\nrules:\n  - {id: R1, when: c, then: d}\n", encoding="utf-8")
+    p.write_text("id: RL-02\nbasis: [FN-001]\nrules:\n  - {id: R1, when: c, then: d}\n", encoding="utf-8")
     git(root, "add", "-A")
     git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "2")
     base = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    edit(root, BR, "月末に締める", "20 日に締める")
+    edit(root, FR, "name: 受注登録,", "name: 受注登録（電話）,")
     got = {f for _, f in pair_files(impact.run_stage(root, "設計", base, None))}
     assert "specs/design/main/rules/rl-01.yaml" in got          # fn で FN-001 を指す（構造の参照）
     assert "specs/design/main/rules/rl-02.yaml" not in got      # basis は根拠の参照（後の段が前の段を根拠に挙げるだけ）
@@ -194,26 +212,26 @@ def test_根拠の参照はたどらない(tmp_path):
 
 def test_組を記録し_確認済にすると_起点の中身がまた変わるまで出さない(tmp_path):
     root = make(tmp_path)
-    edit(root, BR, "月末に締める", "20 日に締める")
+    edit(root, FR, "name: 受注登録,", "name: 受注登録（電話）,")
     res = impact.run_stage(root, "設計", "req/v1", None, record=True)
     ledger = root / impact.REVIEWS
     import yaml
     items = yaml.safe_load(ledger.read_text(encoding="utf-8"))["items"]
     assert {i["id"] for i in items} == {p["id"] for p in res["pairs"]} and all(i["status"] == "要確認" for i in items)
-    pid = "BR-001>specs/unit/main/rl-01.yaml"
+    pid = "FN-001>specs/unit/main/rl-01.yaml"
     impact.confirm(root, pid, by="設計の担当", result="直さなくてよい", note="締め日は単体テストの値に出ない", today="2026-12-25")
     again = impact.run_stage(root, "設計", "req/v1", None)
     assert pid not in {p["id"] for p in again["pairs"]}
     assert pid in {p["id"] for p in again["confirmed"]}
     row = next(i for i in yaml.safe_load(ledger.read_text(encoding="utf-8"))["items"] if i["id"] == pid)
     assert (row["status"], row["result"], row["by"], row["on"]) == ("確認済", "直さなくてよい", "設計の担当", "2026-12-25")
-    edit(root, BR, "20 日に締める", "25 日に締める")                     # 起点の中身がまた変わった
+    edit(root, FR, "受注登録（電話）", "受注登録（電話・FAX）")            # 起点の中身がまた変わった
     res3 = impact.run_stage(root, "設計", "req/v1", None, record=True)
     assert pid in {p["id"] for p in res3["pairs"]}
     row = next(i for i in yaml.safe_load(ledger.read_text(encoding="utf-8"))["items"] if i["id"] == pid)
     assert row["status"] == "要確認"
     try:
-        impact.confirm(root, "BR-999>x.yaml", by="a", result="直した", note="", today="2026-12-25")
+        impact.confirm(root, "FN-999>x.yaml", by="a", result="直した", note="", today="2026-12-25")
         assert False
     except LookupError:
         pass
@@ -227,12 +245,12 @@ def test_組を記録し_確認済にすると_起点の中身がまた変わる
 def test_入口は段と記録と確認を受け_組を文書ごとに出す(tmp_path, monkeypatch, capsys):
     import sys
     root = make(tmp_path)
-    edit(root, BR, "月末に締める", "20 日に締める")
+    edit(root, FR, "name: 受注登録,", "name: 受注登録（電話）,")
     monkeypatch.setattr(sys, "argv", ["impact.py", "--root", str(root), "--from", "req/v1", "--stage", "設計", "--record"])
     assert impact.main() == 0
     out = capsys.readouterr().out
-    assert "要確認の組: 4 件" in out and "BR-001>specs/unit/main/rl-01.yaml" in out
-    monkeypatch.setattr(sys, "argv", ["impact.py", "confirm", "BR-001>specs/unit/main/rl-01.yaml", "--root", str(root),
+    assert "要確認の組: 4 件" in out and "FN-001>specs/unit/main/rl-01.yaml" in out
+    monkeypatch.setattr(sys, "argv", ["impact.py", "confirm", "FN-001>specs/unit/main/rl-01.yaml", "--root", str(root),
                                       "--by", "設計の担当", "--result", "直した", "--note", "UT の期待値を直した"])
     assert impact.main() == 0
     monkeypatch.setattr(sys, "argv", ["impact.py", "--root", str(root), "--from", "req/v1", "--stage", "設計"])

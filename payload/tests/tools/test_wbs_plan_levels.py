@@ -52,14 +52,14 @@ items:
 
 # 外部 IF の無いシナリオ（内部結合）を 1 つ足す
 INNER = """
-  - id: IT-02
-    name: 受注の登録から照会まで
-    kind: 画面
-    fn: [FN-001]
-    screens: [SC-03]
-    patterns:
-      - {id: P1, name: 登録した受注が出る, steps: [登録する, 照会する], input: [数量 1], expected: [出る]}
-"""
+          - id: IT-02
+            name: 受注の登録から照会まで
+            kind: 画面
+            fn: [FN-001]
+            screens: [SC-03]
+            patterns:
+              - {id: P1, name: 登録した受注が出る, steps: [登録する, 照会する], input: [数量 1], expected: [出る]}
+"""   # 設計の見本の原本（test_design_books.DESIGN）と同じ字下げ
 
 
 def _root(tmp_path, accept=True):

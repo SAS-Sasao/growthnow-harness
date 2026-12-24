@@ -86,7 +86,8 @@ def test_基本設計は業務ごと_詳細設計と実装は_L3_が画面_L4_�
     assert by["dd:ER:BP-01"]["deliverable"] == "物理 ER 図（受注）" and by["dd:ER:BP-01"]["task"] == "データ（受注）"
     assert by["dd:DDL"]["deliverable"] == "DDL（表の作成の文）" and by["dd:DDL"]["phase"] == by["dd:EN-001"]["phase"]
     assert "bd:DOC-D17" in by and "bd:DOC-D19" not in by                            # テーブル一覧は詳細設計（物理 ER 図の行）
-    assert by["it:IT-01:P1"]["task"] == "注文から出荷指示まで" and by["it:IT-01:P1"]["deliverable"] == "与信の内"
+    # 外部 IF（IF-01）を通るシナリオは外部結合テストの行（xt:。オーナー 2026-12-25「外部結合：アプリの外のシステムと連携するテスト」）
+    assert by["xt:IT-01:P1"]["task"] == "注文から出荷指示まで" and by["xt:IT-01:P1"]["deliverable"] == "与信の内"
     # 業務は基本設計書と同じ分け方（マスタは画面ごと）。ログインとメニューの画面は共通
     assert by["impl:FN-004"]["scope"] == "医療機関マスタ" and by["impl:SC-01"]["scope"] == "共通"
     assert by["impl:SC-03"]["deliverable"] == "画面の表示と入力"

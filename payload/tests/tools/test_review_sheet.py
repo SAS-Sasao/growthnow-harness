@@ -696,12 +696,15 @@ def test_社内の記録は直す指摘の枠と規模を足し_書いた値は�
     info = {"did": "DOC-R01", "rows": [{"what": "a", "round": 1, "no": 1, "policy": "修正する"},
                                       {"what": "b", "round": 1, "no": 2, "policy": "回答のみ"},
                                       {"what": "c", "round": 1, "no": 3, "spread": "有", "policy": "回答のみ"}]}
-    assert RM.sync_analysis(root, [info], {"DOC-R01": (12, "枚")}) == 2
     f = root / RM.ANALYSIS
+    text, n = RM.analysis_text(root, [info], {"DOC-R01": (12, "枚")})   # 書くのは取込（review_sheet.apply_import）
+    assert n == 2
+    f.parent.mkdir(parents=True)
+    f.write_text(text, encoding="utf-8")
     data = yaml.safe_load(f.read_text(encoding="utf-8"))
     assert data["sizes"] == {"DOC-R01": {"size": 12, "unit": "枚"}} and [x["no"] for x in data["items"]] == [1, 3]
     f.write_text(f.read_text(encoding="utf-8").replace("injected_phase: null", "injected_phase: 前工程", 1), encoding="utf-8")
-    assert RM.sync_analysis(root, [info], {"DOC-R01": (99, "枚")}) == 0
+    assert RM.analysis_text(root, [info], {"DOC-R01": (99, "枚")}) == (None, 0)   # 足す物が無ければ書かない
     assert yaml.safe_load(f.read_text(encoding="utf-8"))["items"][0]["injected_phase"] == "前工程" and "# レビューの指摘の社内の記録" in f.read_text(encoding="utf-8")
     gaps = RM.gaps(RM.load_analysis(root), [info])
     assert gaps[0]["no"] == "1" and "作り込み工程" not in gaps[0]["missing"] and "仕組みで止められたか" in gaps[0]["missing"]

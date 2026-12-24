@@ -154,16 +154,6 @@ def analysis_text(root: pathlib.Path, infos: list[dict], sizes: dict[str, tuple[
     return "\n".join(keep) + "\n" + body, len(new)
 
 
-def sync_analysis(root: pathlib.Path, infos: list[dict], sizes: dict[str, tuple[float, str]]) -> int:
-    """analysis_text を書く。足した行の数。"""
-    text, n = analysis_text(root, infos, sizes)
-    if text is not None:
-        path = pathlib.Path(root) / ANALYSIS
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    return n
-
-
 def _int(v: str):
     return int(v) if re.fullmatch(r"\d+", v) else v
 

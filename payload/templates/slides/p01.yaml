@@ -326,7 +326,7 @@ slides:
   - type: manage
     part: documents
     title: "文書管理: 版数の付け方・ファイル名・アクセス権・フォルダ構成・保管と廃棄"
-    lead_once: true   # 表が 6 つあるので、読み方の文は最初の枚だけに置く（毎枚に置くと表が 1 枚に 1 つしか入らない）
+    lead_next: 版数・ファイル名・アクセス権・フォルダ構成・保管の決まりの続き。   # 表が 6 つあるので、2 枚目からは 1 行にする（長い文だと表が 1 枚に 1 つしか入らない）
     source: docs/01-requirements/04-plan/plan.yaml
     figure: doc_versions
     detail: DOC-P01 第 4 部（PJ の運営）

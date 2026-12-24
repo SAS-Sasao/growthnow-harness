@@ -6,8 +6,6 @@
 
 版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。
 
-- 配るテスト `test_docstruct.py` の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の `docs/documents.yaml` だけを読むようにした。道具の出力は変えない
-
 ### PJ 計画書の開発計画と文書管理
 
 PJ 計画書（DOC-P01）に第 5 部「開発計画」を足した。開発の方針・工程の入口と出口・体制と役割・標準・環境・変更の流れ・進捗・品質・引き渡しの 9 節と図 3 つ。第 4 部の「文書管理」を、フォルダ構成と版数の付け方を主にした節に書き直し、レビューの話は「レビュー管理」の節に分けた。
@@ -43,6 +41,10 @@ PJ 計画書に、作る作業をどう進めて管理するかの章を足し�
 
 | 版 | 日付 | PR | 変更の概要 |
 |---|---|---|---|
+| 0.7.15 | 2026-12-24 | — | デプロイのモードが `local` の案件は外に公開するコマンドを止め、アプリの依存の定義と lock は `env-engineer` だけが書くようにした。承認の API・枝の保護の書き込みと、手元の口を外に出すトンネルは、どのモードでも止める（下の「0.7.15 の詳細」） |
+| 0.7.14 | 2026-12-24 | — | 実装チームの「赤」を、落ちた理由で分けて確かめる道具 `tools/red_check.py` を足した。build-loop の段 1 は、テストの誤り・未確認・実装の前から通るテストが 0 件でないと確定しない（下の「0.7.14 の詳細」） |
+| 0.7.13 | 2026-12-24 | — | 原本の YAML で、流れの書き方の値がカンマで切れて読まれる誤りを `spec_check` の Y5（エラー）にし、直す道具 `tools/quote_cuts.py` を足した。見本と空の原本の雛形も直した（下の「0.7.13 の詳細」） |
+| 0.7.12 | 2026-12-24 | — | 実装チームの期待値の守りの穴を塞いだ。実装者は `conftest.py` と pytest の設定のファイルを書けない。契約のテストの飛ばし・除外・収集の失敗があると `spec_check.py --build` が落ちる。テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.12 の詳細」）。あわせて、配るテスト `test_docstruct.py` が案件のテーラリングで落ちないようにした |
 | 0.7.11 | 2026-12-24 | — | トレーサビリティマトリックス（DOC-R15）の原本と Excel 4 シート、検査 MG1 を足した（マイグレーションチームの段 3 の最初。下の「0.7.11 の詳細」） |
 | 0.7.10 | 2026-12-24 | — | 業務フローで線が箱の文字を横切る所を、列の間・段の間の通り道で引き直すようにした（backlog 152。下の「0.7.10 の詳細」） |
 | 0.7.9 | 2026-12-24 | — | 案件の CI を見直した。道具のテストは同期の PR でだけ全部を回し、ふだんの PR は重いものを外す。`test` に PostgreSQL 17 を足した。`visual-check` は形式の組ごとの job に分けた（下の「0.7.9 の詳細」） |
@@ -83,6 +85,90 @@ PJ 計画書に、作る作業をどう進めて管理するかの章を足し�
 | 0.2.2 | 2026-12-19 | #3 | 自前の様式の文書（PJ 計画書・業務要件・システム要件・基本設計書）を Word から PowerPoint にした。名前が主で ID は従、人は呼び名、YAML を人が読む面に出さない。想定の画面一覧、状態遷移の条件分岐、縦の全体業務フロー（Excel）、成果物一覧の記載概要、部分の凍結を足した |
 | 0.2.1 | 2026-12-19 | #2 | README を足し、見た目の検査の誤検出を直した |
 | 0.2.0 | 2026-12-19 | #1 | 汎用版 0.2.0。作成・同期のコマンド、入口 `/pj`、技術選定とインフラのチーム、文書の様式 |
+
+## 0.7.15 の詳細
+
+アプリ全体を実装チームに任せる前の備えを 2 つ足した。
+
+| 対象 | 内容 |
+|---|---|
+| デプロイのモードが `local` の案件 | `project.yaml` の `run.deploy` が `local`（未設定・知らない値・ファイル無しも `deploy_gate.py` と同じで `local`）のとき、`guard_bash.py` が外へ公開・反映するコマンドを止める。守りは作業中の値と main に入った値（`origin/main`。読めなければ `local`）の両方を読み、どちらかが `local` なら止める。`vercel`・`netlify deploy`・`gh workflow run`／`enable`（反映しない workflow を除く）・`gh api` の dispatches・トンネル（`ngrok`・`cloudflared`・`lt`・`tailscale funnel`・`ssh -R`）・`aws` の書き込み・`cdk deploy`・`terraform apply`・`docker push`・`fly`・`railway` など。前置き（`env`・`timeout`・`nice`・`sudo`）・`bash -c`・`npx` の後ろも見る。push・PR・CI・マージと、手元の `docker compose`・`uv run`・`npm run dev`・`curl localhost` は通る |
+| 緩める書き換え | `run.deploy` を `local` から `poc`・`aws` に変える Edit・Write は、どのセッションでも止まる。`local` の間は `project.yaml` に書くコマンド（`sed -i`・`yq -i`・`python -c`・`cp`・リダイレクトなど）も止まる（読むコマンドは通る）。`origin/main` の記録を手で動かす操作（`git update-ref`・`git remote set-url`・`.git/` への書き込みなど）も止まる。`project.yaml` に触る main への PR は、案件リードはマージせず人を待つ（CODEOWNERS にも足した） |
+| `poc`・`aws` の案件 | この止めは当たらない（トンネルは除く）。今までの守り（`vercel --prod`・`terraform apply`・`aws` の書き込みなど）とフェーズゲートのまま |
+| アプリの依存 | `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json` は `env-engineer` だけが書く。`implementer`・`test-writer` は Edit・Write も `uv add`・`npm install <名前>` も止まり、足したいときは `env-engineer` に頼む |
+| 記録を偽る形（`local` の間） | `GIT_CONFIG_*`・`GIT_DIR`・`GIT_SSH_COMMAND` などの指定と、git を打つときの `HOME` の差し替えを止める。インタプリタが `.git` の設定・参照を書く形も止める（読むだけは通る）。守りは、利用者の全体の設定を使わずに記録を読み、`.git/config` の insteadOf・origin の URL が GitHub の形でない・別の枝を origin の記録に取り込む指定・最後の fetch（reflog）と違う、のどれかなら `local` と見る。利用者と端末の git の設定（`~/.gitconfig`・`~/.config/git/config`・`/etc/gitconfig`・include の先）も当てた後の origin の行き先（`git remote get-url`）が別のリポジトリになるときと、全体の設定の fetch の指定が別の枝を取り込むときも `local` と見る。`local` の間は、利用者の git の設定への Bash・Edit・Write の書き込みを止める |
+| 外に出す操作の壁（鍵と人の承認） | HARNESS.md に「脅威の見方」を足した（手元の守りは誤りを止める層で、壁は鍵の置き場と environment の人の承認。人が始めるときに GitHub で設定する手順）。`tools/publish_keys.py` が、手元の公開の鍵（値は出さない）と、environment の承認・枝の絞り・リポジトリの secret を確かめる（読めなければ「未確認」）。SessionStart も問題があるときに知らせる。`deploy` の `gate` の job は secret を読まない（`deploy_gate.py --no-secrets`）。どのモードでも、AI の承認の API・environment・secret・枝の保護（branch protection・rulesets）の書き込みと、手元の口を外に出すトンネル（`ngrok`・`cloudflared`・`lt`・`tailscale funnel`・`ssh -R`。鍵が要らず、鍵の置き場の壁で止まらない）は止める |
+| 案件リードが読む main の記録 | `lead_merge.py` は権限の表を完全な参照名 `refs/remotes/origin/main` で読み、`git fetch` に失敗したらマージも close もしない。`lead_brief.py collect` の承認者も `refs/remotes/origin/HEAD` から読む。同じ名前の枝・タグ・`git replace` では差し替わらない |
+
+**同期した案件への影響**: ひな形の `run.deploy` は `local` なので、同期すると、これまで通っていた AI の `vercel deploy`（本番でない反映）・`docker push`・`ngrok`・`gh workflow run deploy` などが止まる。権限の表で打てる `poc-deploy`（N05）と `/poc` の反映も同じ（要件の途中の PoC も「今回はローカル」のうちは出さない）。PoC に切り替えるのは人で、人が project.yaml の run.deploy を poc にして main にマージする（AWS は aws）。切り替えた後は N05 のとおり AI が workflow を起動し、environment の承認は人がする。反映の守りは `origin/main` を読むので、remote の無い手元だけの案件と、origin が github.com でない案件（GitHub Enterprise Server・SSH の別名）は `local` 扱いになる。
+
+**同期した後に人がすること**: HARNESS.md「脅威の見方」の手順で、environment `poc`・`production` の承認と枝の絞りを設定し、`VERCEL_TOKEN`・`NEON_API_KEY` を environment の secret に移してリポジトリの secret から消す。非公開のリポジトリで Required reviewers が使えるのは GitHub Enterprise だけである。
+
+**守れないもの**: 手元の守りはコマンドの文字列で見るので、わざと抜けようとする動き（置いたスクリプトが記録と reflog の両方を偽る・守りのファイル `.claude/hooks/`・`settings.json` を書き換える）と MCP の道具は止めきれない。そのための壁が鍵の置き場と人の承認で、人が GitHub で設定するまで効かない。
+
+## 0.7.14 の詳細
+
+実装より先に書いたテストが、正しい理由で落ちたかを確かめる版である（backlog 171 の「赤の質」）。これまでの段 1 の条件は「`pytest -q` が落ちる」で、ファイルの頭で対象を import すると 1 本も走らずに満たされ、テストの誤りも未実装と同じ「失敗」になっていた。
+
+| 分け | 当てはまる形 |
+|---|---|
+| 未実装 | 足りないモジュール・関数・メソッドの名前が設計の名前と合う（属性は、読んだ物が `src/` の物のときだけ）、`src/` の中の NotImplementedError、期待の値と違う、期待の例外が上がらない、対象のコード（`src/`）が例外を上げる（`src/` の中の NameError・`assert False` も） |
+| テストの誤り | テストの側の NameError、名前の打ち間違い、ステップ定義の抜け（最初の失敗より後ろの手順も見る）、fixture や構文の誤り、skip・xfail、収集のエラー（ファイルごと）、集めた後に外されたテスト（conftest の `pytest_collection_modifyitems` など）、テストの側の例外、中身の無い assert、足りない名前が設計と何も合わない |
+| 未確認 | 足りない名前の一部だけが設計と合う（設計に無い関数名・メソッド名・モジュール名・パッケージ名）、`src/` の物でない物（dict・テストの中の Fake・None）で設計の名前の属性を読んだ。打ち間違いか、設計に無い呼び方かを人が確かめる |
+| 通る | 実装の前から通る（何も確かめていない疑い） |
+
+- 打ち方は `uv run python tools/red_check.py <テストのファイル>`。表を出し、`--json` で JSON を出す。終了コードは 0（テストの誤り 0・許していない「通る」「未確認」0・対象 1 件以上）・1・2（走らせられない）
+- 「設計の名前」は、設計のモジュール構成（`modules.yaml`）の名前とクラス名・単体テスト仕様の `target.function` である。import の道筋には、層の名前と `src/` の下の名前も使ってよい。パッケージ名は `src/` の一番上の名前で、`src/` がまだ空なら `app`（別の名前は `pyproject.toml` の `[tool.red_check] package`）
+- 許せるのは「通る」と「未確認」で、実行の記録に `red_allow: [{test, reason}]` を書き、`--allow` で渡す。「テストの誤り」は許せない
+- build-loop の段 1 の終わりの条件と、test-writer の終わりの条件を、この道具に変えた（通った後の期待値の確定は、0.7.12 の `test_lock.py lock` のまま）
+- test-writer は、未確認を消すために期待を弱めない（例外の型を `Exception` などにしない）。今は文の決まりだけで、道具では止まらない
+- テスト全体が上限（既定 360 秒。`--timeout` で変える）を超えると、止まっていたテストの名前を出して終了コード 2 で終わる
+- 理由の文の案件の根の絶対パスは消す
+- ステップ定義の抜けのほかは、最初の失敗より後ろの誤りが見えない（例: まだ無いモジュールの import で落ちるテストの、後ろの行の名前の打ち間違い）。実装の段で出る
+- 改訂で対象の関数の引数が増えた・減ったとき、今のコードを呼ぶと TypeError になり「テストの誤り」に分かれる（呼び方の誤りと区別できないため）。test-writer は、呼ぶ前に `inspect.signature` で引数を assert する
+
+**分けは推定である**: 例外の種類と名前から分けている。仕様に名前の無い正しい呼び方（補助のメソッドなど）も「未確認」になる。合わないときは理由の文を読み、正しい呼び方なら理由を書いて許し、直せなければ build-loop の止める条件で人を呼ぶ。
+
+**同期した案件への影響**: 段 1 が通らなくなることがある。まだ無いモジュールをファイルの頭で import しているテストは、関数の中の import に直す。`src/` がまだ空で、パッケージ名が `app` でない案件は、`[tool.red_check] package` を書く。
+
+## 0.7.13 の詳細
+
+原本の YAML の読み違いを検査で止めるようにした版である（backlog 186 のうちカンマで切れる分）。
+
+- 原本の YAML で、流れの書き方（`{…}`・`[…]`）の引用符の無い値がカンマで切れる誤りを `spec_check` の Y5（エラー。フェーズゲートでも止まる）にした。`{text: 1,000 件を超えました}` は「1」、`{type: decimal(12,0)}` は「decimal(12」と読まれ、今までは通っていた。`project.yaml`・`docs/`・`specs/` の YAML を見て、行・切れた後の値・一重引用符で包んだ形を出す。数だけの並び（`[0.01,999.99]`）は拾わない
+- Y5 を機械で直す道具 `tools/quote_cuts.py` を足した。指定が無ければ差分を出すだけで、`--write` で書き換える。包む所のほかの読み方が変わらないことを確かめてから書き、コメント・引用符の付いた値・アンカーが混じる所は「手で直す」と知らせる。案件を運営する人は、同期のあと `spec_check` が Y5 で落ちたら `uv run python tools/quote_cuts.py` で差分を確かめ、`--write` で直す
+- YAML の形の見本（`design-docs` の `schemas.md` の `decimal(12,0)`・`300,000 円`、`req-docs` の `schemas.md` の `: ` で読めなかった 1 行）を直し、そこから作る空の原本の雛形（`templates/blank/`）を作り直した。原本を書く担当と決まりに、引用符で包むことを 1 行足した
+- 汎用版のテストに、追跡しているファイルにマージの衝突の印が残っていたら落ちる検査を足した（`tests/harness/test_conflict_markers.py`）。印が残った改版履歴が、生成物の鮮度の検査と CI を通ったことがあった
+
+## 0.7.12 の詳細
+
+実装チームの期待値の守りの穴を塞いだ版である（backlog 171 のうち守りの部分）。
+
+| 見つかった穴 | 直し |
+|---|---|
+| 実装者が `tests/unit/internal/conftest.py` を書けて、そこから全部のテストに skip を付けると、`pytest` は終了コード 0 で通った | 実装者は `conftest.py`・`pytest.ini`・`pytest.toml`・`tox.ini`・`setup.cfg`・`pyproject.toml` を、test-writer は `conftest.py` 以外の設定のファイルを書けない（`.claude/hooks/policy.json` の `test_config`） |
+| 契約のテスト（`tests/unit/` の internal 以外と `tests/steps/`）が飛ばされても、検査は通った | `spec_check.py --build` に U4 を足した。`tools/contract_tests.py` が契約のテストだけを走らせ、skip・xfail・xpass・除外・収集の失敗・失敗が 1 件でもあればエラーにする。`tests/unit/internal/` は読まない |
+| 確定の印 `.claude/state/tests-locked` は Git に入らない 1 個のファイルで、Actions の新しい checkout には無く、手元では次の feature の新しいテストまで止めた | `tools/test_lock.py` が feature ごとの一覧（`docs/00-project/test-locks/{feature}.json`。ファイルと sha256・凍結の版）を書く。載ったファイルは test-writer が書けず、載っていない新しいテストは書ける。`spec_check.py --build` の U5 がファイルとの一致を、U6 が一覧に無いテストを見る（一覧が 1 つでもある案件ではエラー、無い案件では警告） |
+| test-writer がひな形の `tests/conftest.py` を 2 行書き換えるだけで、確定したテストが全部空振りになった。次の feature で新しく置いた `conftest.py`・テストのファイルからも同じことができた | 契約のテストに効く `conftest.py`・`__init__.py`（上の階層の分も）を一覧に入れた。上の階層の分は担当が書けず、確定したテストに効くものは後から足せない（hooks が止め、道具も確定しない。U5 がエラー）。契約のテストは feature の一覧ごとに別のプロセスで走らせる |
+| `src/` のモジュールが import のときに pytest の走り方を書き換えると、落ちるテストが通った。シナリオの一部だけを集めないこともできた | `contract_plugin.py` が、走り方の主な関数の差し替えと、モジュールにあるのに集められていないテストの関数を見る（U4）。作業の木の pyc は読まない |
+| 確定の一覧を消した PR は、CI が U6 の警告だけで通った。テストと一覧の指紋を両方書き換えた PR は、何も出ずに通った | 案件の CI が `tools/test_lock.py check --base` で、main の一覧から、消えた・指紋が変わった分が無いかを見る |
+| 確定したテストが `tests/data/`・`tests/helpers.py`・`tests/golden/` から期待値を読むと、後から書き換えられた | 確定の時点で `tests/` の下にあったファイルの全部に指紋を取る。新しいファイルは今までどおり足せる |
+
+| 項目 | 内容 |
+|---|---|
+| 画面を通す結合 | 0.7.9 で案件の CI が `@e2e` を飛ばすようになったので、CI（`CI_SKIP_E2E`）では `tests/steps/` の `@e2e` の skip を U4 に数えない（e2e の印があり、`tests/conftest.py` の理由で飛んだものだけ）。手元の検査では通ることが要る |
+| 後から置くモジュール | テストの名前でない `.py` は `conftest.py` と同じに扱い、確定したテストがあるディレクトリとその上には足せない（`tests/unit/helpers.py` を置くと、確定したテストの `from helpers import …` が横取りされた）。確定した補助のモジュールと同じ名前のパッケージも足せない |
+| 除外の見つけ方 | junitxml には除外や集めた後に外した分が出ないため、pytest の plugin（`tools/contract_plugin.py`）で集めた時点から追い、ファイルに書いてあるテストの関数が集められていないかも見る |
+| 一覧の置き場 | `docs/00-project/runs/` は案件リードが記録の枝にだけ送るので、その外に置く。作業の枝にテストと一緒に入る |
+| 確定と解除 | 統括だけが打つ（担当の Subagent は hooks が止める）。解除は、確定した版より後の凍結の版で `specs/` が変わったときだけできる。それ以外で期待値を直すのは人で、一覧を消してから直す |
+| 指紋を取らないもの | `tests/unit/internal/`（実装者の細部のテスト）・`tests/tools/`（汎用版の道具のテスト。test-writer は書けない）・隠しファイル・Git が無視する実行の出力 |
+| PR の CI を通る書き換え | 仕様の改訂で解いて確定し直した一覧（凍結の版が新しくなり `specs/` に差がある）と、汎用版の同期が直した `tests/conftest.py`。人が期待値を直した PR は赤になるので、人が差分を確かめてマージする（案件リードは赤の PR をマージしない） |
+| 一覧を書く所 | 一覧のファイルは道具だけが書く（担当・ループの統括・案件リードは直接書けない） |
+| Stop の検査 | 実装のループでは、確定していない契約のテストがあると終わらせない。時間切れも「通った」にしない。時間の上限を 600 秒から 900 秒にした |
+| 速さ | `spec_check.py --build` は契約のテストを走らせる分だけ時間がかかる。案件の CI では `pytest -q` と合わせて 2 回走る |
+| 既存の案件 | 同期の後、今ある契約のテストは一覧に無い。期待値が決まっているものは `uv run python tools/test_lock.py lock --feature <名前>` で確定する（同期の案内に出る。U6 の警告）。前の印 `.claude/state/tests-locked` は使わない（残っていても効かない）。`tests/conftest.py` は最初に確定した feature の一覧に入る（同期が汎用版の分を直したときは指紋も直す） |
+| 配るテストの直し（#72） | 配るテスト `test_docstruct.py` の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の `docs/documents.yaml` だけを読むようにした。道具の出力は変えない |
+| 残る穴 | 同じプロセスで動くコードによる書き換えは全部は拾えない、依存を足すコマンドを hooks が止めていない、など（[後でやること](./backlog.md) の 176〜182） |
 
 ## 0.7.11 の詳細
 

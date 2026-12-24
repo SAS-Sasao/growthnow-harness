@@ -16,7 +16,8 @@ color: green
 - `specs/`（凍結した版）・`tests/`・`docs/02-design/05-modules/modules.yaml`
 
 ## 書くもの
-- `src/`（細部のテストは `tests/unit/internal/`）
+- `src/`（細部のテストは `tests/unit/internal/`。`conftest.py`・pytest の設定のファイルは置けない）
+- 依存の定義と lock（`pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`）は書けない（`uv add`・`npm install <名前>` も止まる）。ライブラリを足したいときは、名前・版の案・理由を返して止める（オーケストレーターが `env-engineer` を呼ぶ）
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 

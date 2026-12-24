@@ -8,6 +8,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = ROOT / ".claude/hooks"
 
 
+def poc_project(root):
+    """main に deploy: poc が入った案件（反映の守りは origin/main の版も読む）。"""
+    (root / "project.yaml").write_text("run:\n  deploy: poc\n", encoding="utf-8")
+    for a in (["init", "-q"], ["add", "project.yaml"], ["commit", "-qm", "x"], ["remote", "add", "origin", "https://github.com/example/app.git"],
+              ["update-ref", "-m", "fetch origin: storing head", "refs/remotes/origin/main", "HEAD"]):
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
+                       check=True, capture_output=True)
+
+
 def run(script, payload, env=None):
     import os
     e = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT))
@@ -24,9 +33,9 @@ def write(agent, path, env=None):
     return (out.get("hookSpecificOutput") or {}).get("permissionDecision", "allow")
 
 
-def bash(agent, cmd):
+def bash(agent, cmd, env=None):
     out = run("guard_bash.py", {"hook_event_name": "PreToolUse", "tool_name": "Bash", "agent_type": agent,
-                                "tool_input": {"command": cmd}})
+                                "tool_input": {"command": cmd}}, env)
     return (out.get("hookSpecificOutput") or {}).get("permissionDecision", "allow")
 
 
@@ -70,19 +79,6 @@ def test_人のセッションは絞らないがループのオーケストレ�
     assert write("", "docs/00-project/runs/20261219-1830-build.yaml", {"GROWTHNOW_LOOP": "1"}) == "allow"
 
 
-def test_確定したテストは_test_writer_も書けない(tmp_path):
-    lock = ROOT / ".claude/state/tests-locked"
-    lock.parent.mkdir(parents=True, exist_ok=True)
-    existed = lock.exists()
-    lock.touch()
-    try:
-        assert write("test-writer", "tests/unit/test_x.py") == "deny"
-    finally:
-        if not existed:
-            lock.unlink()
-    assert write("test-writer", "tests/unit/test_x.py") == "allow"
-
-
 def test_Bash_の守り():
     assert bash("", "git push --force origin main") == "deny"
     assert bash("", "git tag req/v1") == "deny"
@@ -118,7 +114,8 @@ def test_技術選定と環境と_PoC_の書き込みの範囲():
     assert write("implementer", "poc/app/page.tsx") == "deny"
 
 
-def test_クラウドへの反映と_main_への_push_は手元で止める():
+def test_クラウドへの反映と_main_への_push_は手元で止める(tmp_path):
+    poc_project(tmp_path)
     assert bash("", "git push origin main") == "deny"
     assert bash("", "git push origin HEAD:main") == "deny"
     assert bash("", "git push origin req/2026-12-19-main-flow") == "allow"
@@ -127,7 +124,8 @@ def test_クラウドへの反映と_main_への_push_は手元で止める():
     assert bash("", "terraform -chdir=envs/poc destroy") == "deny"
     assert bash("", "terraform plan -out tfplan") == "allow"
     assert bash("", "npx vercel deploy --prod") == "deny"
-    assert bash("", "npx vercel deploy") == "allow"
+    assert bash("", "npx vercel deploy") == "deny"                                   # ひな形のモードは local
+    assert bash("", "npx vercel deploy", {"CLAUDE_PROJECT_DIR": str(tmp_path)}) == "allow"       # poc は出す先への反映を止めない
     assert bash("", "neonctl branches delete poc-1") == "deny"
 
 

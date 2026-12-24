@@ -108,7 +108,7 @@ management:   # PJ の運営（品質管理〜レビュー管理の節。PJ 計�
       when: ここにいつを書く
   configuration:   # 構成管理
     policy: ''
-    versioning: ここに版の管理を書く   # 版の付け方（文）
+    versioning: ここに版の管理を書く   # 版の付け方（文。客先が読むので PR・main・CI・req/vN などの内部の語を書かない）
     items:
     - target: ここに目標値を書く
       where: ここにどこでを書く

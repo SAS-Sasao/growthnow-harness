@@ -6478,15 +6478,17 @@ def r_manage(deck, root, sec):
     pages = []   # 各枚: [(上端の y, "text", 文, pt, 色) | (y, "fig") | (y, "table", 見出し, 列, 行, 列の幅, 見出しの高さ)]。置く所は割り付けで決め、描くときはそのまま使う
     lead_h = text_h(lead, min(width, cap_w(pt)) - Inches(0.08), pt, pad=Inches(0.06)) if lead else 0
     with_lead_ = BODY_TOP + (lead_h + Inches(0.12) if lead else 0)
-    fresh = BODY_TOP if sec.get("lead_once") else with_lead_   # 新しい枚で本文を置き始める高さ（lead_once は 2 枚目から冒頭の文を置かない）
+    nxt = sec.get("lead_next") or lead   # 2 枚目からの冒頭の文（lead_next があれば短い 1 行にして、表を置く所を空ける）
+    next_h = text_h(nxt, min(width, cap_w(pt)) - Inches(0.08), pt, pad=Inches(0.06)) if nxt else 0
+    fresh = BODY_TOP + (next_h + Inches(0.12) if nxt else 0)   # 2 枚目から本文を置き始める高さ
 
     heads_ = []   # 各枚の冒頭の文の行の数（0 か 1）
 
     def new_page():
-        put = bool(lead) and not (pages and sec.get("lead_once"))
-        pages.append([(BODY_TOP, "text", lead, pt, AI, False)] if put else [])
-        heads_.append(1 if put else 0)
-        return with_lead_ if put else fresh
+        t, y = (nxt, fresh) if pages else (lead, with_lead_)
+        pages.append([(BODY_TOP, "text", t, pt, AI, False)] if t else [])
+        heads_.append(1 if t else 0)
+        return y
 
     def busy():
         return len(pages[-1]) > heads_[-1]

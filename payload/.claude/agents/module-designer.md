@@ -24,6 +24,7 @@ color: green
 - domain の層は何にも依存しない
 - クラスは用語集の用語（`term`）に対応させる
 - トランザクションの境界は application の層の 1 つの操作（ユースケース）に置き、domain の層は保存の仕方を知らない。版の比べ方（楽観ロック）・行を先に取る処理（悲観ロック）・外部 IF の送り直しは adapter の層が持つ。機能のバックエンドの処理（`functions.yaml` の `backend`）の段が、どのモジュールの受け持ちかを機能の `module` と合わせる（2026-12-21 オーナー指摘「バックエンド側の処理について説明がなさすぎる」）
+- YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/module-designer.yaml` に、id `C-MD-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-MD-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

@@ -95,13 +95,13 @@ def label(major: int, minor: int = 0, draft: bool = False) -> str:
 def version_rules() -> list[dict]:
     """版の上げ方の決まり（PJ 計画書の「版数の付け方」の表と図の行）。"""
     return [
-        {"version": label(1, draft=True), "when": "承認の前。作成と、内部レビュー・客先レビューの指摘の反映の間", "approve": "要らない",
-         "reason": "まだ合意していない内容だと分かるようにする"},
+        {"version": label(1, draft=True), "when": "承認の前（作成とレビューの間）", "approve": "要らない",
+         "reason": "合意していない内容と分かる"},
         {"version": label(1), "when": "発注元が承認した", "approve": "承認した版", "reason": "以後の変更の基準にする"},
-        {"version": label(1, 1) + "（マイナー）", "when": "承認の後の、誤字・体裁だけの直し。行の追加・削除と、数字・ID の変更が無いもの",
-         "approve": "要らない（改版履歴に書いて知らせる）", "reason": "合意した内容が変わらないので、承認の手間をかけない", "optional": True},
-        {"version": label(2) + "（メジャー）", "when": "承認の後の、内容の改訂（要件・設計・範囲・費用・日程）。承認するまでは " + label(2, draft=True),
-         "approve": "再び承認する", "reason": "合意した内容が変わるので、あらためて合意する"},
+        {"version": label(1, 1) + "（マイナー）", "when": "承認の後の誤字・体裁の直し（行の増減と数字・ID の変更なし）",
+         "approve": "要らない（改版履歴に書いて知らせる）", "reason": "合意した内容が変わらない", "optional": True},
+        {"version": label(2) + "（メジャー）", "when": "承認の後の内容の改訂（要件・設計・範囲・費用・日程）。承認までは " + label(2, draft=True),
+         "approve": "再び承認する", "reason": "合意し直す"},
     ]
 
 

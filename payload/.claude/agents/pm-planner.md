@@ -28,6 +28,7 @@ PJ 計画書とスケジュールを書く。体制は役割で書く。**WBS（
 - 詳細な WBS の L5 の粗い行は手で並べず `uv run python tools/wbs_plan.py from-catalog`（差を見る）→ `--write` で起こす（テーラリングで作る文書と移行のフェーズ）。章で分ける行は要件定義の文書だけで上限 3 行。分け方を変えるときは `wbs.doc_rows` に書く
 - 詳細な WBS（`plan.yaml` の `wbs.items`）の成果物の行が文書なら、`doc`（文書の目録の ID）と `parts`（章の範囲。「3」「1-3」）を書く。例: `deliverable: 業務要件定義書（受注）, doc: DOC-R01, parts: "3"`。段の形は `schemas.md` の「詳細な WBS」
 - 図の箱になる行（手順・AR・SH・会議・リスク・WBS など）で文が 20 字を超えるときは、図に出す短い名前 `label`（20 字まで）も書く。全文は元の項目に残す（図では文字を切らない。長い文は図が読みにくくなる）
+- YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/pm-planner.yaml` に、id `C-PM-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-PM-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える

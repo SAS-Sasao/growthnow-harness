@@ -22,8 +22,8 @@ REPORT = """
         judged_on: 2028-03-10
         judged_by: 発注元の情報システムの責任者
         exit:
-          - {no: 1, result: 満たす, evidence: 結合テスト成績書}
-          - {no: 2, result: 満たす, evidence: 不具合の集計}
+          - {num: 1, result: 満たす, evidence: 結合テスト成績書}
+          - {num: 2, result: 満たす, evidence: 不具合の集計}
         external_defects:
           place: 課題管理の「結合テスト」の一覧
           counted_on: 2028-03-09
@@ -89,7 +89,7 @@ def test_シナリオ_件数は実行の記録から出て_手で書き換える
 def test_シナリオ_終了基準を満たさずに完了とした段は_受け入れた人と日が要る(case):
     def unmet(d):
         d["stages"][0]["verdict"] = "条件付き合格"
-        d["stages"][0]["exit"][0] = {"no": 1, "result": "満たさない", "evidence": "2 件が未実施", "reason": "外部の環境が 4 月まで使えない"}
+        d["stages"][0]["exit"][0] = {"num": 1, "result": "満たさない", "evidence": "2 件が未実施", "reason": "外部の環境が 4 月まで使えない"}
     edit(case, unmet)
     assert "受け入れた人" in errors(case)
     edit(case, lambda d: d["stages"][0]["exit"][0].update(accepted_by="発注元の責任者", accepted_on="2028-03-10"))

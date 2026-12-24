@@ -10,7 +10,7 @@ import yaml
 BASE = {
     "defect_source": "外部の台帳",
     "stages": [{"level": "結合テスト", "verdict": "合格", "judged_on": "2028-03-10", "judged_by": "責任者",
-                "exit": [{"no": 1, "result": "満たす", "evidence": "成績書"}],
+                "exit": [{"num": 1, "result": "満たす", "evidence": "成績書"}],
                 "counts": {"planned": 3, "done": 3, "ok": 3, "place": "手の記録", "counted_on": "2028-03-09", "counted_by": "担当"},
                 "external_defects": {"place": "一覧", "counted_on": "2028-03-09", "counted_by": "担当",
                                      "counts": [{"severity": "重大", "total": 1, "open": 0}]}}]}
@@ -50,13 +50,13 @@ def test_計画に無い段と_知らない判定は落ちる():
 
 def test_判定した段は_終了基準の全件に結果と根拠が要る():
     assert any("1" in e and "結果が無い" in e for e in errs(exit=[]))
-    assert any("根拠" in e for e in errs(exit=[{"no": 1, "result": "満たす"}]))
-    assert any("計画に無い" in e for e in errs(exit=[{"no": 1, "result": "満たす", "evidence": "x"}, {"no": 2, "result": "満たす", "evidence": "x"}]))
+    assert any("根拠" in e for e in errs(exit=[{"num": 1, "result": "満たす"}]))
+    assert any("計画に無い" in e for e in errs(exit=[{"num": 1, "result": "満たす", "evidence": "x"}, {"num": 2, "result": "満たす", "evidence": "x"}]))
 
 
 @pytest.mark.parametrize("result", ["満たさない", "未確認"])
 def test_満たさない基準があるのに合格は落ちる(result):
-    row = {"no": 1, "result": result, "evidence": "x", "reason": "r", "accepted_by": "責任者", "accepted_on": "2028-03-10"}
+    row = {"num": 1, "result": result, "evidence": "x", "reason": "r", "accepted_by": "責任者", "accepted_on": "2028-03-10"}
     assert any(e.startswith("TR2") for e in errs(exit=[row]))
     assert errs(exit=[row], verdict="条件付き合格") == []
     assert errs(exit=[row], verdict="不合格") == []
@@ -144,7 +144,7 @@ def test_下書きは_計画の段と終了基準から起こし_ある原本は
     assert SR.main(["init", "--root", str(tmp_path)]) == 0
     text = (tmp_path / SR.FILE).read_text(encoding="utf-8")
     d = yaml.safe_load(text)
-    assert [s["level"] for s in d["stages"]] == ["結合テスト"] and d["stages"][0]["exit"] == [{"no": 1, "result": "", "evidence": ""}]
+    assert [s["level"] for s in d["stages"]] == ["結合テスト"] and d["stages"][0]["exit"] == [{"num": 1, "result": "", "evidence": ""}]
     assert SR.main(["init", "--root", str(tmp_path)]) == 0 and (tmp_path / SR.FILE).read_text(encoding="utf-8") == text
     assert [r for r in SR.check(tmp_path) if r[0] == "error"] == []
 

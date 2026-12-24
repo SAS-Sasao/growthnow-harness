@@ -5,7 +5,7 @@
 汎用版への要望（docs/00-project/harness-feedback.yaml の HF）に上げて、その番号を行き先に書く（案件から汎用版へ戻る道）。
 
   uv run python tools/feedback_ledger.py check                    # 案件の台帳（落ちれば終了コード 1）
-  uv run python tools/feedback_ledger.py check --file F --home    # 汎用版を直す側の手元の台帳（行き先は backlog の番号か PR）
+  uv run python tools/feedback_ledger.py check --file F --home    # 汎用版を直す側の手元の台帳（行き先は backlog の番号・PR・作業の枝）
 
 見ること（FL1〜FL6）: FL1 欄の空き / FL2 仕分けは a〜d / FL3 a・c の行き先（案件は在る HF、手元は backlog か PR）/
 FL4 止めるが無いなら「なし: 理由」/ FL5 2 回目は在る前の行と上げた対策（stronger）/ FL6 番号の重なり。
@@ -25,7 +25,7 @@ HF = "docs/00-project/harness-feedback.yaml"
 REQUIRED = ("said", "purpose", "sort", "dest", "stop", "cause")
 SORTS = {"a": "どの案件にも要る進め方・道具", "b": "人ごとの好み", "c": "汎用版を直す人だけ", "d": "その案件だけ"}
 HF_ID = re.compile(r"\bHF-\d+\b")
-HOME_DEST = re.compile(r"\bbacklog\s*\d+|PR\s*#\d+|#\d+\b|\bHF-\d+\b")
+HOME_DEST = re.compile(r"\bbacklog\s*\d+|PR\s*#\d+|#\d+\b|\bHF-\d+\b|\b(?:feat|fix|docs|chore)/\S+")   # 番号の前は作業の枝
 
 
 def _items(path: pathlib.Path) -> list[dict]:
@@ -58,7 +58,7 @@ def check_file(path: pathlib.Path, hf_ids: set[str] | None = None, home: bool = 
         if sort in ("a", "c") and dest:
             if home:
                 if not HOME_DEST.search(dest):
-                    fails.append(f"{rid}: どの案件にも要る指摘の行き先が backlog の番号か PR でない（FL3）: {dest}")
+                    fails.append(f"{rid}: どの案件にも要る指摘の行き先が backlog の番号・PR・作業の枝でない（FL3）: {dest}")
             else:
                 ids = set(HF_ID.findall(dest))
                 if not ids:

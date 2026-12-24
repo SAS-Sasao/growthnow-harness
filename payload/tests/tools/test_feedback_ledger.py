@@ -90,10 +90,11 @@ def test_台帳が無ければ何も言わない(tmp_path):
     assert FL.check(tmp_path) == []
 
 
-def test_統括の手元の台帳は_backlog_の番号か_PR_を行き先にする(tmp_path):
+def test_統括の手元の台帳は_backlog_の番号か_PR_か作業の枝を行き先にする(tmp_path):
     p = tmp_path / "ledger.yaml"
     put(tmp_path, "ledger.yaml", {"items": [row(dest="backlog 346"), row(id="FB-0002", dest="PR #88"),
-                                            row(id="FB-0003", dest="手元で直した")]})
+                                            row(id="FB-0003", dest="手元で直した"),
+                                            row(id="FB-0004", dest="枝 feat/2026-12-24-x（PR はまだ）")]})
     fails = FL.check_file(p, home=True)
     assert len(fails) == 1 and "FB-0003" in fails[0]
 

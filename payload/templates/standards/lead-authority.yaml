@@ -133,15 +133,17 @@ ops:
   W10:
     level: wait
     fixed: true
-    what: PJ 管理の人が決める項目（案件種別・データ移行の有無・開発方式・テーラリング・単金と見積の金額・WBS の Excel の衝突と行の削除と確かめの値の無い基準の受け入れ・フェーズ完了と PJ 計画書の承認）
+    what: PJ 管理の人が決める項目（案件種別・データ移行の有無・開発方式・テーラリング・単金と見積の金額・WBS の Excel の衝突と行の削除と確かめの値の無い基準の受け入れ・取り込みで原本が変わった所の上書き・フェーズ完了と PJ 計画書の承認）
     why: 人が決める項目
     guard:
       note: 受け箱で人の答えを待つ。変更は PR の人のレビューで確かめる
-      bash:        # フェーズの承認、テーラリングの値の確定（人が決めた値の作り直しを含む）、単金、WBS の Excel の衝突の選択と行の削除、確かめの値の無い基準の受け入れはコマンドでも打たない
+      # 文字の照合は引用符や変数で抜けられる。壁は道具の側（tools/lead_authority.py の refuse。任せている間は指定を受ける道具が断る）
+      bash:        # フェーズの承認、テーラリングの値の確定（人が決めた値の作り直しを含む）、単金、WBS の Excel の衝突の選択と行の削除、確かめの値の無い基準の受け入れ、取り込みの上書きはコマンドでも打たない
         - 'phase_close\.py\b[^;&|]*\sapprove\b'
         - 'tailor\.py\b[^;&|]*\s(set|--force)\b'
         - 'estimate\.py\b[^;&|]*\srates\s+set\b'
         - 'wbs_sync\.py\b[^;&|]*\s--(apply-deletes|choose|prefer|accept-unverified-base)\b'
+        - '(doc_import|intake|runbook_sheet)\.py\b[^;&|]*\s--accept-changed-base\b'
   W11:
     level: wait
     fixed: true

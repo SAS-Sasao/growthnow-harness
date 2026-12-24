@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-26-の詳細">0.7.26 の詳細</a></li>
 <li><a href="#s-0-7-25-の詳細">0.7.25 の詳細</a></li>
 <li><a href="#s-0-7-24-の詳細">0.7.24 の詳細</a></li>
 <li><a href="#s-0-7-23-の詳細">0.7.23 の詳細</a></li>
@@ -261,6 +262,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.26</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">#67</td>
+<td data-label="変更の概要"><div class="cw xl">人が直した文書や当日の実績を原本に取り込むときに、新しい値を黙って古い値に戻さないようにした。書こうとしている項目が後から変わっていれば止まる。人が決める指定は、任せている間は道具が断る（下の「0.7.26 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.25</td>
 <td data-label="日付">2026-12-24</td>
@@ -588,6 +595,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-26-の詳細">0.7.26 の詳細</h2>
+<h3 id="s-取り込みで古い値に戻さない-backlog-185-PR-67">取り込みで古い値に戻さない（backlog 185、PR #67）</h3>
+<ul>
+<li>手で直した文書（<code class="nw">doc_import.py</code>）・議事録と問合せの回答（<code class="nw">intake.py</code>）・移行手順書の当日の実績（<code class="nw">runbook_sheet.py pull</code>）の取り込みは、書こうとしている項目が文書を作った後に変わった、または作った時の記録が無いときに、何も書かずに止まる。コメントや別の項目の直しでは止まらない。止まったときは、古い値に戻すおそれの差を 1 件ずつ出す</li>
+<li><code class="nw">render.py</code> は、Excel・HTML・Word・PowerPoint に、作った時の原本の項目の指紋を書く（項目の番号は書かない）</li>
+<li>上書きは人が <code class="nw">--accept-changed-base</code> を付けたときだけで、記録に残る。案を作った後に置いた文書が置き直されたときは、指定があっても書かない</li>
+<li>案件リードに任せている間は、人が決める指定（上の上書き・フェーズ完了の承認・テーラリング・単金・WBS の衝突の選択など）を道具が断る。これまでのコマンドの文字の照合は、引用符や変数で抜けられた</li>
+<li>この版より前に作った Excel・HTML・Word・PowerPoint には記録が無いので、作り直してから直す。同期すると案件の成果物が作り直される</li>
+<li>本物の Excel・Word・PowerPoint で保存し直して記録が残るかは確かめていない（LibreOffice で確かめた）</li>
+</ul>
 <h2 id="s-0-7-25-の詳細">0.7.25 の詳細</h2>
 <h3 id="s-システム化業務フロー-PR-64">システム化業務フロー（PR #64）</h3>
 <p>オーナーの指摘「業務とシステムを組み合わせたフローを、誰がどのシステムを使うかを縦の列にして記載してほしい。要件定義では業務の全体を、設計では業務の単位で起こしてほしい」への対応。道具は <code class="nw">tools/system_flow.py</code> の 1 本で、HTML・PowerPoint・Excel が同じ配置と線の引き直しを使う。</p>

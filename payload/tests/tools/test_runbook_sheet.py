@@ -147,3 +147,48 @@ def test_Excel_に書いた実績と結果は原本に書き戻し_作り直し�
     sw = build(tmp_path, new)["3.手順"]                                                      # 作り直した Excel にも残る
     assert sw.cell(row=5, column=R.COL["result"]).value == "済"
     assert sw.cell(row=5, column=R.COL["actual_start"]).value == dt.datetime(2027, 12, 25, 9, 5)
+
+
+# ---------------------------------------------------------------- 書き戻しの前の基準の確かめ（backlog 185）
+def _day(tmp_path, doc, name, stamp=False, **values):
+    import import_base as IB
+    wb = build(tmp_path, doc)
+    for key, v in values.items():
+        wb["3.手順"].cell(row=5, column=R.COL[key], value=v)
+    wb.save(tmp_path / name)
+    if stamp:
+        IB.write_stamp(tmp_path / name, IB.item_base(tmp_path, [R.FILE]))   # render.py が書く記録
+    return tmp_path / name
+
+
+def test_古い_Excel_は_後から入った実績を上書きしない(tmp_path, capsys):
+    doc = make(tmp_path)
+    old = _day(tmp_path, doc, "古い.xlsx", stamp=True, result="中断")
+    new = _day(tmp_path, doc, "新しい.xlsx", result="済")
+    assert R.pull(tmp_path, new, False) == 0                  # 空の欄を埋めるのは、記録が無くても書く
+    before = (tmp_path / R.FILE).read_bytes()
+    assert R.pull(tmp_path, old, False) == 1 and (tmp_path / R.FILE).read_bytes() == before
+    out = capsys.readouterr().out
+    assert "MS-01" in out and "--accept-changed-base" in out
+    assert R.pull(tmp_path, old, False, accept=True) == 0
+    assert yaml.safe_load((tmp_path / R.FILE).read_text(encoding="utf-8"))["steps"][0]["result"] == "中断"
+
+
+def test_同じ_Excel_に書き足して何度も取り込める(tmp_path):
+    doc = make(tmp_path)
+    xlsx = _day(tmp_path, doc, "当日.xlsx", stamp=True, actual_start="2027/12/25 09:05")
+    assert R.pull(tmp_path, xlsx, False) == 0
+    import openpyxl
+    wb = openpyxl.load_workbook(xlsx)
+    wb["3.手順"].cell(row=5, column=R.COL["actual_end"], value="2027/12/25 10:30")
+    wb.save(xlsx)
+    assert R.pull(tmp_path, xlsx, False) == 0
+    first = yaml.safe_load((tmp_path / R.FILE).read_text(encoding="utf-8"))["steps"][0]
+    assert (first["actual_start"], first["actual_end"]) == ("2027-12-25 09:05", "2027-12-25 10:30")
+
+
+def test_作り直した_Excel_の記録があれば_実績の訂正はそのまま書ける(tmp_path):
+    doc = make(tmp_path)
+    assert R.pull(tmp_path, _day(tmp_path, doc, "a.xlsx", result="中断"), False) == 0
+    now = yaml.safe_load((tmp_path / R.FILE).read_text(encoding="utf-8"))
+    assert R.pull(tmp_path, _day(tmp_path, now, "b.xlsx", stamp=True, result="済"), False) == 0

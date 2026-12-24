@@ -24,6 +24,7 @@ import sys
 import yaml
 
 import case_type
+import lead_authority as LA
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FILE = "docs/00-project/tailoring.yaml"
@@ -435,6 +436,8 @@ def main(argv=None) -> int:
     p.add_argument("values", nargs="+", metavar="項目=値")
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
+    if (a.cmd == "set" or (a.cmd == "init" and a.force)) and LA.refuse(root, "tailor.py の set と init --force"):
+        return 1
     case = case_type.load(root)
     if a.cmd == "init":
         added = init(root, a.force)

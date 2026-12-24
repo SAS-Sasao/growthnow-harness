@@ -47,6 +47,7 @@ import diagrams
 import doc_map
 import estimate
 import infra_docs
+import import_base as IB
 import inquiries as INQ
 import people
 import pj_manage
@@ -2640,7 +2641,8 @@ def slides_lib():
     return render_slides
 
 
-def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slides: str = "build", office_fit: str = "off") -> dict:
+def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slides: str = "build", office_fit: str = "off",
+           base_stamp: bool = True) -> dict:
     """slides: build（formats に pptx を持つ文書のスライドを作る。原本と生成器が作った時から変わっていなければ作り直さない）・
     plan（作らずに置き場所だけ決める。--check が使う）。office_fit: off（既定）・auto（PowerPoint があれば測って直す）。"""
     today = today or source_date(root)
@@ -2911,8 +2913,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                       "catalog": catalog}   # この文書について・位置づけは、サブシステムごとに分けた版を含む目録で作る
                 old_p = out / name
                 variant = SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])   # サブシステムごとに分けた版・節を絞る版
-                if old_p.exists() and not lib.stale_reasons(root, old_p, mp, revisions=render_forms.REVISIONS, strict=True, variant=variant,
-                                                            catalog=catalog):
+                if old_p.exists() and IB.read_stamp(old_p) and not lib.stale_reasons(
+                        root, old_p, mp, revisions=render_forms.REVISIONS, strict=True, variant=variant, catalog=catalog):
                     files.append(name)   # 原本・生成器が作った時のまま。作り直さない（バイナリの差分を出さない）
                     slide_res[d["id"]] = {"kept": True}
                     lib.FRONT.pop(d["id"], None)
@@ -3021,6 +3023,15 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         for p in generated_files(out):
             if not any(x.startswith("_") for x in p.relative_to(out).parts):
                 INQ.hide_in_file(p, hidden)
+    if base_stamp:   # 人が直して返す文書に、作った時の原本の指紋を書く（取り込みで、今の原本と比べる。tools/import_base.py。backlog 185）
+        names = [rel for rel in srcs if rel.endswith("stakeholders.yaml")]   # 人の呼び名は全部の文書に出る
+        for d, fs in written:
+            if d.get("builtin"):
+                continue
+            base = IB.item_base(root, [*rels_of.get(d["id"], []), *names])
+            for f in fs:
+                if (out / f).suffix in (".xlsx", ".html", ".docx") and (out / f).exists():   # pptx はスライドの生成器が書く
+                    IB.write_stamp(out / f, base)
     moved = clear_old(root, out)
     # 記載事項の一覧を丸ごと別の文書に受け持たせた対応表（例: 非機能要求グレード → DOC-R11-IPA）は、その文書が作られていること
     for did, mp in slide_maps.items():

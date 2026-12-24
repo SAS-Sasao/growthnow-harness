@@ -37,6 +37,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import id_shapes
 
 import yaml
 
@@ -150,6 +151,79 @@ LABELS.update({"screens_excluded": "要らないとした共通の画面", "fn_f
 # 2026-12-20 インフラ方針書・インフラ設計書（tools/infra_docs.py。前からある見出しは変えない）
 for _k, _v in infra_docs.LABELS.items():
     LABELS.setdefault(_k, _v)
+# 原本の形（各 Skill の references/schemas.md）の項目のうち、上の表に無いもの（backlog 166。無いと英字の項目名のまま出る）。
+# 上の表にある項目は変えない。項目を原本の形に足したら、ここにも足す（tests/tools/test_render_labels.py が見る）
+SCHEMA_LABELS = {
+    "actual_end": "完了（実績）", "actual_start": "開始（実績）", "address": "住所", "addressed": "対応内容", "api": "API",
+    "applied_on": "反映日", "applies": "適用先", "approach": "進め方", "approve": "承認者", "approved_by": "承認者",
+    "approved_on": "承認日", "approver": "承認者", "areas": "領域", "as_of": "基準の日", "asked": "問合せ先", "aspect": "観点",
+    "assess": "評価の仕方", "asset": "資産", "assets": "資産", "at": "日時", "attr": "属性", "attributes": "属性",
+    "author": "作成者", "auto_note": "ツールの注記", "automation": "自動化の方針", "backend": "バックエンドの処理",
+    "baseline_commit": "基準のコミット", "baseline_on": "基準を取った日", "behavior": "振る舞い", "behaviors": "現行の振る舞い",
+    "business": "業務の名前", "by_phase": "工程ごとの内訳", "by_type": "種類ごとの内訳", "calculated": "算出結果",
+    "calculated_on": "算出日", "called_by": "呼ばれる元", "calls": "呼ぶ先", "card": "カードの見出し", "change_note": "変更内容",
+    "channels": "連絡の手段", "check": "確認すること", "classes": "クラス", "cleansing": "データの整備", "code": "コード",
+    "codes": "コードの読み替え", "column": "列の名前", "columns": "列", "common": "共通の画面との対応", "concept": "概念エンティティ",
+    "condition": "条件", "conditions": "条件", "confidence": "確度", "configuration": "構成管理", "consequences": "決定の影響",
+    "contact": "連絡の窓口", "contacts": "連絡先", "containers": "コンテナ", "content": "内容", "contracts": "契約",
+    "convert": "変換方法", "counting": "算出方法", "criteria": "基準", "crosscutting": "横断の方針", "customer": "発注元",
+    "cutover": "本番切り替え", "data_policy": "データの扱いの方針", "data_protection": "データの保護", "deadline": "期限",
+    "defect_rate": "障害の割合と密度", "defects": "障害管理", "delay_days": "遅延日数", "density": "密度", "diagram": "図",
+    "dictionary": "データ項目の辞書", "direction": "送受の区分", "docs": "対象の文書", "done": "完了の条件", "downtime": "停止時間",
+    "encoding": "文字コード", "entities": "エンティティ", "entity": "エンティティ", "entry": "開始の条件", "env_id": "環境の ID",
+    "environment": "環境", "error": "エラー", "escalation": "エスカレーション", "events": "画面の操作と処理", "evidence": "根拠",
+    "exit": "終了の条件", "expected": "期待する結果", "fallback": "切り戻し", "field": "項目", "fields": "入出力の項目",
+    "findings": "指摘", "fix_by": "是正期限", "fk": "外部キー", "floor": "下限", "folder": "フォルダ", "folders": "フォルダ",
+    "format": "形式", "function": "関数の名前", "functions_excluded": "要らないとした共通の機能", "fx": "為替",
+    "gap_reasons": "差異の理由", "gate_rule": "ゲートの条件", "github": "GitHub の設定", "goal": "目標", "goals": "目標",
+    "handover": "引き継ぎ", "history": "履歴の持ち方", "holidays": "休日", "hours": "時間", "iac_version": "インフラのコードの版",
+    "idempotency": "二重登録の防止", "incident": "障害管理", "influence": "影響力", "infra_run": "反映の記録",
+    "inquiries": "問合せ", "interest": "関心", "interface": "外部 IF", "interfaces": "外部 IF", "internal_notes": "社内向けの注記",
+    "interval": "間隔", "io": "入出力の区分", "issue_change": "課題と変更の管理", "issues": "課題管理", "judge": "判定方法",
+    "kind_steps": "工程ごとの作業", "layers": "レイヤー", "layout": "レイアウト", "ledger": "管理台帳", "length": "桁数",
+    "levels": "段", "lines": "行の範囲", "links": "つながり", "load": "取込方法", "made_in": "作成工程",
+    "management": "PJ の運営", "mark": "目印", "materials": "資料", "max": "上限", "meaning": "意味", "message": "文言",
+    "messages": "メッセージ", "metric": "指標", "migration": "移行の観点", "min": "下限", "missing": "不足", "needs": "前提の手順",
+    "new": "新しい値", "no_impact": "影響が無い理由", "not_after": "並行で始める作業", "not_restored": "復元しない資産",
+    "not_tested": "試験対象外の要件", "old": "現行の値", "old_field": "現行の項目", "old_name": "現行の名前", "old_table": "現行のテーブル",
+    "on_error": "異常時の処理", "on_fail": "失敗時の対応", "op": "操作", "open_inquiries": "未回答の問合せ",
+    "open_issues": "残る課題", "ops": "操作", "options": "選択肢", "over": "超過時", "page": "ページ送り",
+    "pairs_with": "対になる段", "paper": "紙の扱い", "parallel_run": "並行稼働", "partner": "相手先", "pass_rate": "合格率",
+    "path": "パス", "patterns": "テストのパターン", "pending": "回答待ちの問合せ", "per_unit": "単位工数", "period": "期間",
+    "person": "担当者", "phase_kinds": "フェーズの種類", "pk": "主キー", "plan": "移行計画の行", "plan_end": "完了（予定）",
+    "plan_start": "開始（予定）", "pr": "PR", "precondition": "前提条件", "privacy": "個人情報の扱い",
+    "project_goals": "PJ の目標", "protection": "データの保護", "rate": "単価", "rates": "単価", "ratio": "比率",
+    "reason_type": "理由の区分", "reasons": "理由", "record": "記録", "rehearsals": "移行リハーサル",
+    "relations": "他の機能との関わり", "report": "報告", "reports_to": "報告先", "req": "要件", "requesting": "依頼する側",
+    "required": "必須", "reserves": "予備費", "responses": "対応の方針", "responsibility": "責任", "retention": "保持の期間",
+    "retry": "再送", "review": "レビュー", "reviewer": "レビュー者", "revisions": "改版の記録", "risk": "リスク", "risks": "リスク",
+    "rollback": "切り戻しの手順", "rule": "決まり", "run": "実行方法", "scenarios": "シナリオ", "scope": "範囲",
+    "scope_basis": "見積の前提", "search": "検索条件", "set": "データのまとまり", "sets": "移すデータ", "setup": "準備",
+    "severity": "重大度", "side": "区分", "sizes": "規模", "snapshot": "時点の値の保持", "split": "期間の配分", "standard": "基準",
+    "standards": "適用する基準", "state": "状態", "statement": "ルール", "step_minutes": "線表の刻み（分）",
+    "subsystems": "サブシステム", "subsystems_common": "共通の部分", "success": "成功の条件", "survey": "現行システムの調査",
+    "system": "システム", "system_test": "総合テスト計画", "table": "テーブル名", "targets": "対象", "technique": "テスト技法",
+    "tenant": "テナント別の表", "test_data": "テストデータ", "then": "結果", "time": "時間", "times": "回数", "tool": "ツール",
+    "tools": "ツール", "topic": "議題", "transaction": "トランザクションの範囲", "transform": "変換の内容", "types": "作業の種類",
+    "unmapped": "対応しない項目", "unused": "未使用", "usd_jpy": "為替（1 米ドル）", "used_by": "次に読む担当", "uses": "業務ごとの CRUD",
+    "v": "V 字への組み込み", "vars": "変数", "version": "版", "versioning": "版の管理", "viewpoint": "観点", "viewpoints": "観点",
+    "way": "保持方式", "when_over": "超過時の扱い", "within": "期限", "work_days": "作業日数の標準",
+}
+for _k, _v in SCHEMA_LABELS.items():
+    LABELS.setdefault(_k, _v)
+# 画面の型と共通部品（ui-parts.yaml）と画面の詳細の項目（オーナー指摘 2026-12-24）
+for _k, _v in {"a11y": "使いやすさの決まり", "checked_by": "確認の方法", "common_codes": "共通のエラーのコード", "handles": "扱うエラー",
+               "match": "項目の型", "pattern": "画面の型", "placeholder": "差し込みの書き方", "slots": "差し込む区画",
+               "sortable": "並べ替えできる列", "suru": "語尾の決め", "use": "使う場面", "words": "当たる言葉", "wraps": "部品の元の道具",
+               "header": "見出しの区画", "back": "戻るの言い方", "actions": "画面の操作", "base": "素の値", "bg": "地の色", "color": "色",
+               "contrast": "文字と地の対比", "fg": "文字の色", "formats": "書式", "sc": "達成基準", "tokens": "色と寸法", "wording": "言い方の決め"}.items():
+    LABELS.setdefault(_k, _v)
+FILE_LABELS["ui-parts.yaml"] = {"areas": "区画", "parts": "部品", "lines": "明細の区画", "rule": "決め事", "rules": "決め事",
+                                "target": "目標", "basis": "根拠", "ref": "共通メッセージ"}
+FILE_LABELS["screen-detail.yaml"] = {"areas": "区画", "lines": "明細の区画", "ref": "共通メッセージ"}
+FILE_LABELS["data-model.yaml"] = {"areas": "主題領域"}
+FILE_LABELS["legacy-spec.yaml"] = {"review": "読み合わせ"}
+FILE_LABELS.setdefault("traceability.yaml", {}).update({"class": "現行の機能の区分", "spec": "根拠の現行仕様", "decided": "区分の決定の記録", "incompat": "非互換の元"})
 TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
 render_forms.YAML_TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
 VALUE_TEXT = dict(infra_docs.VALUE_TEXT)   # 決まった値の欄 → 人が読む言葉（ref_cell）
@@ -452,7 +526,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
         if base.exists():
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
-                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE):   # 実行の記録・改版の記録・環境の記録・テーラリングは文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列）
+                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, "docs/02-design/common-candidates.yaml"):   # 実行の記録・改版の記録・環境の記録・テーラリングは文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列。共通の候補の採否は社内向けの作業の記録）
                     out[rel] = load(p)
     return out
 
@@ -597,7 +671,7 @@ def esc(v) -> str:
     return html.escape(str(v))
 
 
-ID_RE = re.compile(r"(?<![A-Za-z0-9_-])((?:DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)|(?:[A-Z]{1,4}-\d{1,4}(?:\.\d+)*))(?![A-Za-z0-9_]|-\d)")
+ID_RE = id_shapes.LINK_RE
 NIL = '<span class="nil">—</span>'
 WIDE = 8            # 列がこれより多い表は、主な列だけを表にし、残りを行の下に「項目: 値」で並べる
 # 文の列（説明・規則・例外など）: 中の ID を日本語に言い換え（people.Names.prose）、表では横に広く取る（オーナー 2026-12-19

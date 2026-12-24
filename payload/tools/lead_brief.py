@@ -31,6 +31,7 @@ except ImportError:   # 案件の .venv が無い環境
     yaml = None
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import lead_authority as LA  # noqa: E402
 import naming  # noqa: E402
 
@@ -146,7 +147,7 @@ def _rows_for_write(root: pathlib.Path, path: str) -> list[dict]:
 
 
 def _next_id(rows: list[dict], prefix: str) -> str:
-    n = max((int(m[1]) for r in rows if (m := re.fullmatch(prefix + r"-(\d+)", str(r.get("id"))))), default=0)
+    n = max((int(m[1]) for r in rows if (m := re.fullmatch(id_shapes.of(prefix, capture=True), str(r.get("id"))))), default=0)
     return f"{prefix}-{n + 1:04d}"
 
 
@@ -209,7 +210,7 @@ def collect(root: pathlib.Path, pr: int, run=sh, ref: str | None = None) -> list
         user = c.get("user") or {}
         if user.get("type") != "User" or str(user.get("login", "")).lower() not in approvers:
             continue
-        for ib, answer in re.findall(r"^\s*(IB-\d{4,})\s*[:：]\s*(\S.*?)\s*$", c.get("body") or "", re.M):
+        for ib, answer in re.findall(rf"^\s*({id_shapes.FORMAT['IB']})\s*[:：]\s*(\S.*?)\s*$", c.get("body") or "", re.M):
             row = by_id.get(ib)
             if row is None or row.get("status") != "未読":
                 continue
@@ -515,12 +516,13 @@ def brief(root: pathlib.Path = ROOT, facts: list[str] | None = None, run=sh, now
             do.append(f"要件の足りないところを埋める（/req-team。{ready['lacking']} 件）")
 
     counts = next((f[2:] for f in facts if f.startswith("- 問合せ")), "")
-    other = [f[2:] for f in facts if f.startswith("- ") and not f.startswith(("- ブランチ", "- 問合せ", "- 設計チームは"))]
+    other = [f[2:] for f in facts if f.startswith("- ") and not f.startswith(("- ブランチ", "- 問合せ", "- 設計チームは", "- 注意:"))]
     note = next((f[2:] for f in facts if f.startswith("- 設計チームは")), "")
     ready_word = "未取得" if ready is None else "通過" if ready["ok"] else f"足りない {ready['lacking']} 件"
 
     lines = [f"案件リード  {branch}・{sha or 'コミットなし'}  {now:%Y-%m-%d %H:%M}",
              " ／ ".join([f"段階: {stage}（要件の確かめ {ready_word}）", *other])]
+    lines += [f[2:] for f in facts if f.startswith("- 注意:")]          # 鍵と承認の設定の知らせは 1 行ずつ
     # hooks の check_fresh.py がある案件は、遅れの知らせをそちらに任せる（開いたときに 2 回出さない）
     if not (root / ".claude/hooks/check_fresh.py").is_file() and (unfetched or (behind.isdigit() and int(behind))):
         how = "の最新がまだ手元に無い" if unfetched else f"より {behind} コミット"
@@ -579,8 +581,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         if a.pr is None:
             ap.error("collect には --pr が要る")
-        got = sh(["git", "rev-parse", "--verify", "--quiet", "origin/HEAD"], root)
-        ref = "origin/HEAD" if got and got[0] == 0 else None
+        got = sh(["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD"], root)
+        ref = "refs/remotes/origin/HEAD" if got and got[0] == 0 else None          # 完全な名前（同じ名前の枝に差し替えられない）
         done = collect(root, a.pr, ref=ref)
         print(f"lead_brief: 答えを {len(done)} 件取り込んだ" + (f"（{', '.join(done)}）" if done else ""))
     return 0

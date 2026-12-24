@@ -45,6 +45,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import doc_style as DS  # noqa: E402  （templates/style.yaml の読み込み）
 import gen_fingerprint as FP  # noqa: E402  （指紋に入れる定義を絞る）
@@ -60,7 +61,7 @@ HERE = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = HERE / "templates/slides/growthnow-slides.pptx"
 SLIDES_DIR = HERE / "templates/slides"
 PEOPLE = PPL.People()   # render() が案件の stakeholders.yaml で入れ替える
-SH_RE = re.compile(r"\bSH-\d{2,3}\b")
+SH_RE = re.compile(rf"\b{id_shapes.of('SH')}\b")
 YAML_RE = re.compile(r"[\w./-]+\.ya?ml\b")
 # 原本の項目名（人が読む面に出さない）。英小文字の語として現れたら崩れ（作った注記・札）。表の升は原本の文のことがあるので警告
 YAML_KEYS = ("side", "label", "when", "flow", "actor", "decision", "master_schedule", "milestones", "branch", "next", "steps", "kind", "outcome", "outcomes",
@@ -79,7 +80,7 @@ def yaml_word(text) -> str:
     return YAML_RE.sub(lambda m_: YAML_WORDS.get(re.sub(r"\.ya?ml$", "", m_.group(0).rsplit("/", 1)[-1]), "元の記録"), str(text))
 
 
-ID_ONLY = re.compile(r"^\s*[A-Z]{1,5}-[A-Z0-9]+(?:[-.][A-Z0-9]+)*(?:〜\d+)?(?:\s*[・、]\s*[A-Z]{1,5}-[A-Z0-9]+(?:[-.][A-Z0-9]+)*(?:〜\d+)?)*\s*$")  # ID（の並び）だけの文字
+ID_ONLY = id_shapes.ONLY_IDS_RE
 MAPPING = SLIDES_DIR / "r01.yaml"   # 引数を省いたときの対応表（render・coverage の既定。CLI は省くと全部回す）
 CHECKLISTS = HERE / "templates/checklists"
 
@@ -1193,7 +1194,8 @@ def human(t: str) -> str:
     if hasattr(PEOPLE, "prose"):
         t = PEOPLE.prose(t)
     # people の索引に名前の無い ID（非機能の NF 等）は、この生成器の索引（requirement も名前に使う）で言い換える
-    t = PROSE_ID.sub(lambda m_: NAMES[m_.group(0)][0] if m_.group(0) in NAMES and not SH_RE.fullmatch(m_.group(0)) else m_.group(0), t)
+    t = PPL.put_names(t, PROSE_ID, lambda m_: (NAMES[m_.group(0)][0], True) if m_.group(0) in NAMES and not SH_RE.fullmatch(m_.group(0))
+                         else (m_.group(0), False))
     if SH_RE.search(t):
         t = PEOPLE.humanize(t)
     if YAML_RE.search(t):
@@ -4046,7 +4048,7 @@ def fill_pages(deck):
             for r in texts(shp):
                 if REFS.PAGE_OPEN in r.text:
                     continue
-                for rid in re.findall(r"[A-Z]{1,4}-[A-Z]{0,3}\d{1,4}(?:-[A-Z0-9]{1,4})*", r.text):
+                for rid in id_shapes.BODY_RE.findall(r.text):
                     where.setdefault(rid, n)
 
     def sub(m_):
@@ -4126,7 +4128,7 @@ def source_exists(root, rel) -> bool:
 
 
 ID_COLS = re.compile(r"^(ID|#|根拠|RFP|問合せ|未決|出典|決定|要望|関連|元|FN|BR|SC)\b|の ID$|（ID）$")
-PROSE_ID = re.compile(r"\b(?!DOC-)[A-Z]{1,4}-[A-Z]{0,3}\d{1,3}(?:-[A-Z0-9]{1,4})*\b")
+PROSE_ID = id_shapes.PROSE_RE
 
 
 def prose_ids(path) -> list[dict]:
@@ -4847,7 +4849,7 @@ def r_matrix(deck, root, sec):
     """会議体の出席: 行は役割（名前が主・ID は括弧）、列は会議体の名前。見出しに ID や番号だけを置かない。"""
     st = load_yaml(root, sec["source"]) or {}
     meets = st.get("meetings", [])
-    people = sorted({a for m_ in meets for a in (m_.get("attendees") or []) if isinstance(a, str) and re.match(r"SH-\d+", a)}, key=lambda x: int(x.split("-")[1]))
+    people = sorted({a for m_ in meets for a in (m_.get("attendees") or []) if isinstance(a, str) and re.match(id_shapes.of("SH"), a)}, key=lambda x: int(x.split("-")[1]))
     roles = {x["id"]: x["role"] for x in st.get("items", [])}
     cols = ["役割 ＼ 会議体"] + [str(m_["name"]) for m_ in meets]
     rows = [[f"{roles.get(p_, p_)}（{p_}）"] + ["○" if p_ in (m_.get("attendees") or []) else "" for m_ in meets] for p_ in people]
@@ -6906,7 +6908,7 @@ def _source_kind(basis: str) -> str:
         return "未記入"
     if "架空" in b:
         return "架空の目安（案件の値に直す）"
-    if re.search(r"DC-\d|https?://|出典|資料|料金表", b):
+    if re.search(rf"{id_shapes.of('DC')}|https?://|出典|資料|料金表", b):
         return "引用"
     return "自社の判断"
 

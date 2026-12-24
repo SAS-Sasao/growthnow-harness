@@ -76,7 +76,7 @@ items:
 - 担当は自分の文書から候補を `inquiry: [C-FR-01]` と指してよい
 - リードは段の終わりに `uv run python tools/inquiries.py merge`（番号を振って問合せ一覧に足し、`C-` の参照を `INQ-` に置き換え、候補のファイルを消す）→ `uv run python tools/inquiries.py link`（問合せ・未決の `blocks` と、行の `inquiry`・`question` を両方向にそろえる）の順に回す
 - 検査の B1 は、両方向がそろっていない対応を警告する
-- 回答の要る時期と回答する側の振り分け: `uv run python tools/inquiries.py triage`（答えがまだの問合せの初期値の案。`--apply` で書いていない行にだけ書く）。決めるのは人で、提案までに要る重大な未決は `needed_by: 提案`、開発側の中で答えられるものは `answer_by: 内部` に直す。内部の問合せは客先向けの成果物（P11・R01・R02 などの HTML・Excel・PowerPoint）に出さない。社内用の別ファイル `_DOC-P11_内部問合せ一覧.xlsx`（名前が `_` で始まるので Pages に出ない。客先に渡さない）に出る。取込（`tools/intake.py`）はどちらのファイルの回答も読む。客先向けの生成物では、他の文書から引いた内部の問合せの ID も「社内確認中」にする。客先向けの生成物や Pages に内部の行か ID が出ていると `spec_check.py` の Q5 がエラーにする（手で直した成果物や古い生成物を含む）
+- 回答の要る時期と回答する側の振り分け: `uv run python tools/inquiries.py triage`（答えがまだの問合せの初期値の案。`--apply` で書いていない行にだけ書く）。決めるのは人で、提案までに要る重大な未決は `needed_by: 提案`、開発側の中で答えられるものは `answer_by: 内部` に直す。内部の問合せは客先向けの成果物（P11・R01・R02 などの HTML・Excel・PowerPoint）に出さない。社内用の別ファイル `_DOC-P11_内部問合せ一覧.xlsx`（名前が `_` で始まるので Pages に出ない。客先に渡さない）に出る。取込（`tools/intake.py`）はどちらのファイルの回答も読む。客先向けの生成物では、他の文書から引いた内部の問合せの ID も「社内確認中」にする。客先向けの生成物や Pages に内部の行か ID が出ていると `spec_check.py` の Q5 がエラーにする（手で直した成果物や古い生成物を含む）。内部の問合せにだけある語が出ていれば警告（Q5.語）。大きく言い換えた文と画像の中の文は拾えない
 
 ## phases.yaml（フェーズ完了台帳 DOC-P16。`docs/00-project/`）
 
@@ -455,11 +455,11 @@ functions_excluded:                  # 要らないとした項目。理由と�
 5. 同じ項目は二重に提案しない（問合せ一覧と候補の `from_check` に項目があれば飛ばす）。点検表に無い案件特有の抜けは、担当がふだんどおり問合せの候補に書く
 
 ```yaml
-# shared/candidates/common-check.yaml（propose が書く。形は inquiries.yaml の items と同じ）
+# common-check.yaml（置き場所は shared/candidates/。propose が書く。形は inquiries.yaml の items と同じ）
 items:
   - id: C-CC-02
     kind: 提案                       # 問合せの種類（docs/lists.yaml の inquiry_kind）
-    question: 本人がパスワードを変える手段がありません。ログインした後に本人が変える画面を用意する案でよいですか？（代案: 変更は管理者に頼む）
+    question: "本人がパスワードを変える手段がありません。ログインした後に本人が変える画面を用意する案でよいですか？（代案: 変更は管理者に頼む）"
     proposal: ログインした後のメニューから、今のパスワードと新しいパスワードを入れて変える画面を用意する
     alternatives: [変更は管理者に頼む（本人は変えられない）]
     reason: ログイン・認証の画面がある（ログイン）。漏れたと思ったときや、定めの期間ごとに、本人がパスワードを変えられない

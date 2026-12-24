@@ -34,6 +34,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
+import id_shapes  # noqa: E402
 import req_model as RM  # noqa: E402
 import tailor  # noqa: E402
 
@@ -42,7 +43,7 @@ COMMON = "共通"
 KEY = "subsystem"
 DEF_FILE = "architecture.yaml"                       # 定義の置き場所（要件の 03-system）
 DEF_DIR = "docs/01-requirements/03-system"
-SS_ID = re.compile(r"^SS-\d{2}$")
+SS_ID = re.compile(rf"^{id_shapes.FORMAT['SS']}$")
 # 行を絞るファイルと項目（{ファイル名: (項目, …)}）。必須は割り当てが要るもの
 ROW_KEYS = {"functional-requirements.yaml": ("items", "screens"), "nonfunctional-requirements.yaml": ("items",),
             "architecture.yaml": ("items",), "tech-stack.yaml": ("items",)}

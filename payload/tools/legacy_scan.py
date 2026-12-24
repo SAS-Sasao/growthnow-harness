@@ -28,6 +28,7 @@ import pathlib
 import re
 import sys
 import unicodedata
+import id_shapes
 
 import yaml
 
@@ -293,7 +294,7 @@ def merge(old: dict, found: list[dict]) -> tuple[dict, list[str]]:
     old = old if isinstance(old, dict) else {}
     items = [x for x in old.get("items") or [] if isinstance(x, dict)]
     by_key = {(str(x.get("name") or "").upper(), str(x.get("type") or "")): x for x in items}
-    used = [int(m.group(1)) for x in items if (m := re.fullmatch(r"LA-(\d+)", str(x.get("id") or "")))]
+    used = [int(m.group(1)) for x in items if (m := re.fullmatch(id_shapes.of("LA", capture=True), str(x.get("id") or "")))]
     seq = max(used, default=0)
     seen: set[int] = set()
     out = list(items)

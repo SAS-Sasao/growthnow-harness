@@ -64,7 +64,7 @@
 ## 方法の台帳に方法・実務の記事を足すとき
 
 - `payload/.claude/HARNESS.md` の「方法・実務の記事を調べるとき」の順に従う。最初に知見の索引を引く: `uv --project payload run python payload/tools/knowledge.py search 語`
-- 源は環境変数 `HARNESS_KNOWLEDGE_SOURCES`（索引のパスか URL）で渡す。公開のリポジトリなので、特定の蓄えの URL をこのリポジトリの既定値に書かない（案件の `project.yaml` の `knowledge.sources` に書くのは案件の判断）
+- 源は環境変数 `HARNESS_KNOWLEDGE_SOURCES`（索引のファイル・URL・リポジトリの写しのフォルダ）で渡す。源は読むだけで、写しに書き込み・commit・push をしない。公開のリポジトリなので、特定の蓄えの URL をこのリポジトリの既定値に書かない（案件の `project.yaml` の `knowledge.sources` に書くのは案件の判断）
 - 源が無ければ終わりの値 2 で止まる。報告に「知見の索引: 源なし」と書く
 
 ## AI のチームを回すとき

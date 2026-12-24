@@ -143,7 +143,9 @@ escalations:
 
 方法の台帳（`templates/standards/methods.yaml`）に無い方法・目安の値・よくある失敗を調べるときの順である。規格・公的な手引きは手順を、実務の人の記事（Zenn・Qiita・はてなブックマーク・note・登壇資料・会社の技術ブログ）は現場の数・失敗・工夫を持つので、両方を当たる。
 
-1. **先に知見の索引を引く**: `uv run python tools/knowledge.py search 語 [語…]`（すべての語を含む行。`--any` でどれか、`--kind`・`--since` で絞る）。源は `project.yaml` の `knowledge.sources` か環境変数 `HARNESS_KNOWLEDGE_SOURCES`。類義の語でも引き直す（「EVM」で無ければ「出来高」「進捗 報告」）
+1. **先に知見の索引を引く**: `uv run python tools/knowledge.py search 語 [語…]`（すべての語を含む行。`--any` でどれか、`--kind`・`--since` で絞る）。源は `project.yaml` の `knowledge.sources` か環境変数 `HARNESS_KNOWLEDGE_SOURCES` で、索引のファイル・URL・リポジトリの写しのフォルダ（クラウドの環境に読むだけで付けたリポジトリなど）のどれか。類義の語でも引き直す（「EVM」で無ければ「出来高」「進捗 報告」）
+   - 源がリポジトリの写しなら `--body` を付けて、設計・解析の文書の本文も引く（索引は題・要約・見出しまでしか持たない）。さらに足りなければ写しを grep してよい
+   - **知見の源は読むだけ。** 源のリポジトリの写しに書き込み・commit・push をしない（直したいことは、その源の持ち主に伝える）
 2. 源が無い・届かない（終わりの値 2）ときは、結果に「知見の索引: 源なし」か「届かない」と書いて 3 に進む。黙って飛ばさない
 3. 当たらない・足りないときは検索する（Qiita `https://qiita.com/api/v2/items?query=…`・Zenn `https://zenn.dev/api/search?q=…&source=articles`・はてブ `https://b.hatena.ne.jp/q/…?target=all&sort=popular`）
 4. **索引の要約と検索の抜粋を出典にしない。** 使う記事は URL の原文を curl で取り、読んでから使う。読んでいない・取れない記事は「未確認」と書く。クラウドのセッションでは許可の一覧に無い域が 403 になる（`--allowed-domains` か環境変数 `HARNESS_ALLOWED_DOMAINS_FILE` を渡すと、その行に印が付く）

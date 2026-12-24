@@ -28,8 +28,11 @@ run:
 inputs: []
 #  - {id: RFP, label: RFP, name: 提案依頼書の題, file: samples/rfp/rfp.md, feeds: [{to: DOC-X03, what: RFP の項目を写して行き先を決める}]}
 # 知見の索引（方法の洗い出しの最初に tools/knowledge.py が引く。1 件 1 行の JSON Lines。形は tools/knowledge.py の頭）
-# 既定は空。案件ごとに、使ってよい蓄え（社内の記事の索引・公開の索引など）のパスか URL を足す。環境変数 HARNESS_KNOWLEDGE_SOURCES が先に立つ
+# 既定は空。案件ごとに、使ってよい蓄え（社内の記事の索引・公開の索引など）を足す。index は索引のファイル・URL・リポジトリの写しのフォルダ
+# （その下の docs/knowledge/index.jsonl を読む。相対のパスはこのファイルの置き場から）。環境変数 HARNESS_KNOWLEDGE_SOURCES が先に立つ。源は読むだけ
 knowledge:
   sources: []
-#  - name: 実務の記事の蓄え
+#  - name: 実務の記事の蓄え（同じ環境に読むだけで付けたリポジトリ）
+#    index: ../REPO
+#  - name: 実務の記事の蓄え（公開の索引）
 #    index: https://raw.githubusercontent.com/OWNER/REPO/main/docs/knowledge/index.jsonl

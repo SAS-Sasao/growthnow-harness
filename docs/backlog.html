@@ -2196,7 +2196,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">357</td>
 <td data-label="起きること"><div class="cw xl">方法の洗い出しで「手元の日次ダイジェストを先に grep する」と決めたが、汎用版の担当はそれを引く道具も手順も持たず、クラウドのセッションには手元の蓄えが無い</div></td>
-<td data-label="直し方の案"><div class="cw xl">対応済み（未リリース）: <code class="nw">tools/knowledge.py</code>（語で引いて日付・題・URL を返す。源は project.yaml の <code class="nw">knowledge.sources</code> か環境変数 <code class="nw">HARNESS_KNOWLEDGE_SOURCES</code>。配る既定は空）と、HARNESS.md の「方法・実務の記事を調べるとき」。源が無いと終わりの値 2 で止まり、引かなかったことを結果に書く</div></td>
+<td data-label="直し方の案"><div class="cw xl">対応済み（未リリース）: <code class="nw">tools/knowledge.py</code>（語で引いて日付・題・URL を返す。源は project.yaml の <code class="nw">knowledge.sources</code> か環境変数 <code class="nw">HARNESS_KNOWLEDGE_SOURCES</code> で、索引のファイル・URL・読むだけで付けたリポジトリの写しのどれか。写しなら <code class="nw">--body</code> で文書の本文も引く。配る既定は空）と、HARNESS.md の「方法・実務の記事を調べるとき」。源が無いと終わりの値 2 で止まり、引かなかったことを結果に書く</div></td>
 </tr>
 <tr>
 <td data-label="番号">358</td>

@@ -1,7 +1,8 @@
 """図の拡大・縮小の部品（CSS と JS）。1 か所に置き、2 つの頁の作り手が同じものを読む。
 
 - 案件の文書の HTML（tools/render.py）: `<figure class="fig">` の中のインラインの SVG
-- 汎用版の手引きの頁（bin/build_docs.py）: `<p class="fig"><a href="図.svg"><img …></a></p>` の画像
+- 汎用版の手引きの頁（bin/build_docs.py）: `<p class="fig"><a href="図.svg"><img …></a></p>` の画像と、
+  MD に直に書いたインラインの SVG（`<div class="cfig">` の中の `<svg class="fig">`。図の色は `.cfig` の下に書いた CSS で付く）
 
 操作: 図の上の行の右端のボタンか図を押すと全画面で開き、縮小・拡大・画面に合わせる・等倍、
 キーボードの ＋・−・0・Esc、Ctrl＋ホイールで動かす。印刷では部品を隠す。外部のファイルは読まない。
@@ -23,7 +24,7 @@ def css(*, button_bg: str, border: str, bar: str) -> str:
         ".fig-zoom{display:block;width:max-content;margin:-.3rem 0 .35rem auto;cursor:pointer;font:inherit;font-size:12px;font-weight:700;\n"
         f"background:{button_bg};border:1px solid {border};color:var(--muted);border-radius:4px;padding:.15rem .6rem}}\n"
         ".fig-zoom:hover,.fig-zoom:focus-visible{border-color:var(--accent);color:var(--accent)}\n"
-        ".fig .zoomable{cursor:zoom-in}\n"
+        ".zoomable{cursor:zoom-in}\n"
         "#figOverlay{position:fixed;inset:46px 0 0 0;z-index:9999;display:none;background:var(--bg);overflow:auto;padding:16px 20px}\n"
         "#figOverlay.on{display:block}\n"
         "#figOverlay svg,#figOverlay img{display:block;margin:0 auto;height:auto;max-width:none !important}\n"
@@ -44,7 +45,8 @@ def css(*, button_bg: str, border: str, bar: str) -> str:
 
 JS = """// 図の拡大・縮小（tools/fig_zoom.py）。図の中の ID のリンクは押せるまま
 (function () {
-  var figs = document.querySelectorAll('.fig');
+  // 図の入れ物: .fig（案件の文書の figure・手引きの画像の段落）と .cfig（手引きのインラインの SVG）。入れ物ではない svg.fig は中に図が無いので飛ばす
+  var figs = document.querySelectorAll('.fig, .cfig');
   if (!figs.length) return;
   var bar = document.createElement('div'), ov = document.createElement('div');
   bar.id = 'figBar'; ov.id = 'figOverlay';
@@ -76,7 +78,11 @@ JS = """// 図の拡大・縮小（tools/fig_zoom.py）。図の中の ID のリ
     cur = el.cloneNode(true);
     cur.removeAttribute('style'); cur.removeAttribute('width'); cur.removeAttribute('height');
     cur.classList.remove('zoomable');
-    ov.appendChild(cur);
+    // 図の色を入れ物の class の下に書いた頁（手引きの .cfig）でも同じ色で見えるよう、入れ物の class（.fig を除く）を写した箱に入れる
+    var box = document.createElement('div');
+    box.className = Array.prototype.filter.call(fig.classList, function (c) { return c !== 'fig'; }).join(' ');
+    box.appendChild(cur);
+    ov.appendChild(box);
     base = natural(el);
     var cap = fig.querySelector('figcaption, .fig-title');
     ttl.textContent = cap ? cap.textContent.replace(/^この図で分かること: */, '') : (el.getAttribute('alt') || el.getAttribute('aria-label') || '');
@@ -84,6 +90,7 @@ JS = """// 図の拡大・縮小（tools/fig_zoom.py）。図の中の ID のリ
     document.body.style.overflow = 'hidden';
     back = opener || null;
     z = fitz(); if (z < 60) z = 100;   // 狭い画面で合わせると字が読めないので、等倍で開いて横に送る
+    if (z > 200) z = 200;              // 幅の狭い縦長の図（手引きのクラウドの章は幅 350）を幅いっぱいにすると 3 倍を超え、全体が見えない。開くときは 2 倍まで（「画面に合わせる」は幅いっぱい）
     apply();
     bar.querySelector('#figClose').focus();
   }
@@ -95,7 +102,7 @@ JS = """// 図の拡大・縮小（tools/fig_zoom.py）。図の中の ID のリ
   }
   function step(d) { z = d > 0 ? Math.min(z + 15, 400) : Math.max(z - 15, 25); apply(); }
   figs.forEach(function (f) {
-    var el = f.querySelector('svg, img');
+    var el = f.querySelector('svg:not([aria-hidden="true"]), img');   // 記号だけを持つ隠れた svg は図ではない
     if (!el) return;
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'fig-zoom'; b.textContent = '⤢ 拡大';

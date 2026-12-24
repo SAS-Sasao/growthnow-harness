@@ -179,7 +179,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 .fig-zoom{display:block;width:max-content;margin:-.3rem 0 .35rem auto;cursor:pointer;font:inherit;font-size:12px;font-weight:700;
 background:var(--head);border:1px solid var(--rule);color:var(--muted);border-radius:4px;padding:.15rem .6rem}
 .fig-zoom:hover,.fig-zoom:focus-visible{border-color:var(--accent);color:var(--accent)}
-.fig .zoomable{cursor:zoom-in}
+.zoomable{cursor:zoom-in}
 #figOverlay{position:fixed;inset:46px 0 0 0;z-index:9999;display:none;background:var(--bg);overflow:auto;padding:16px 20px}
 #figOverlay.on{display:block}
 #figOverlay svg,#figOverlay img{display:block;margin:0 auto;height:auto;max-width:none !important}
@@ -221,7 +221,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
 </div>
-</li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+</li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -685,7 +685,8 @@ document.querySelectorAll('.tbl').forEach(function (t) {
 })();
 // 図の拡大・縮小（tools/fig_zoom.py）。図の中の ID のリンクは押せるまま
 (function () {
-  var figs = document.querySelectorAll('.fig');
+  // 図の入れ物: .fig（案件の文書の figure・手引きの画像の段落）と .cfig（手引きのインラインの SVG）。入れ物ではない svg.fig は中に図が無いので飛ばす
+  var figs = document.querySelectorAll('.fig, .cfig');
   if (!figs.length) return;
   var bar = document.createElement('div'), ov = document.createElement('div');
   bar.id = 'figBar'; ov.id = 'figOverlay';
@@ -717,7 +718,11 @@ document.querySelectorAll('.tbl').forEach(function (t) {
     cur = el.cloneNode(true);
     cur.removeAttribute('style'); cur.removeAttribute('width'); cur.removeAttribute('height');
     cur.classList.remove('zoomable');
-    ov.appendChild(cur);
+    // 図の色を入れ物の class の下に書いた頁（手引きの .cfig）でも同じ色で見えるよう、入れ物の class（.fig を除く）を写した箱に入れる
+    var box = document.createElement('div');
+    box.className = Array.prototype.filter.call(fig.classList, function (c) { return c !== 'fig'; }).join(' ');
+    box.appendChild(cur);
+    ov.appendChild(box);
     base = natural(el);
     var cap = fig.querySelector('figcaption, .fig-title');
     ttl.textContent = cap ? cap.textContent.replace(/^この図で分かること: */, '') : (el.getAttribute('alt') || el.getAttribute('aria-label') || '');
@@ -725,6 +730,7 @@ document.querySelectorAll('.tbl').forEach(function (t) {
     document.body.style.overflow = 'hidden';
     back = opener || null;
     z = fitz(); if (z < 60) z = 100;   // 狭い画面で合わせると字が読めないので、等倍で開いて横に送る
+    if (z > 200) z = 200;              // 幅の狭い縦長の図（手引きのクラウドの章は幅 350）を幅いっぱいにすると 3 倍を超え、全体が見えない。開くときは 2 倍まで（「画面に合わせる」は幅いっぱい）
     apply();
     bar.querySelector('#figClose').focus();
   }
@@ -736,7 +742,7 @@ document.querySelectorAll('.tbl').forEach(function (t) {
   }
   function step(d) { z = d > 0 ? Math.min(z + 15, 400) : Math.max(z - 15, 25); apply(); }
   figs.forEach(function (f) {
-    var el = f.querySelector('svg, img');
+    var el = f.querySelector('svg:not([aria-hidden="true"]), img');   // 記号だけを持つ隠れた svg は図ではない
     if (!el) return;
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'fig-zoom'; b.textContent = '⤢ 拡大';

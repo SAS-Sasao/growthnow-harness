@@ -53,6 +53,7 @@ import people as PPL  # noqa: E402  （人の ID を呼び名に。オーナー�
 import doc_map  # noqa: E402  （成果物の関連の図。位置づけの枚）
 import refs as REFS  # noqa: E402  （根拠の ID を文書の名前と節・頁に）
 import revisions as REV  # noqa: E402  （改版履歴）
+import import_base as IB  # noqa: E402  （取り込みの前の確かめの記録）
 import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
 import inquiries as INQ  # noqa: E402  （内部の問合せは客先向けのスライドに出さない）
 import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
@@ -7459,6 +7460,7 @@ def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path
     write_stamp(out_file, {"generator": generator_digest(mapping_path, template, variant), "missing": missing,
                            "revisions": revisions_digest(res.get("revisions")), "revisions_strict": revisions_digest(res.get("revisions"), True),
                            "map": map_digest(root, res.get("catalog") or {}),
+                           "base": IB.item_base(root, [r for r in read if (pathlib.Path(root) / r).exists()]),   # 取り込みの前の確かめ（import_base）
                            "sources": {r: _sha(pathlib.Path(root) / r) for r in read if (pathlib.Path(root) / r).exists()}})
     return {"path": str(out_file), "slides": res["slides"], "coverage": cov, "missing": missing, "issues": issues, "fit": fit,
             "warnings": pptx_warnings(out_file, flow_fatal)}

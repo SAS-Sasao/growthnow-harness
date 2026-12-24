@@ -655,12 +655,32 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">184</td>
 <td data-label="内容"><div class="cw xl">取り込みの前の基準の確かめは、材料が無い・空のときに知らせだけで通さない（WBS の Excel では確かめの値を消すと通った）</div></td>
-<td data-label="状態"><div class="cw xl">WBS は済（0.7.8）。ほかの取り込み（<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>・<code class="nw">review_sheet.py</code>）の同じ形は未対応（コードを読んだだけで、動かして確かめていない。直すかは決めていない）</div></td>
+<td data-label="状態"><div class="cw xl">WBS は済（0.7.8）。<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code> は 185 で対応。<code class="nw">review_sheet.py import</code> は未対応</div></td>
+</tr>
+<tr>
+<td data-label="番号">185</td>
+<td data-label="内容"><div class="cw xl">人がいない間の取り込みが、新しい値を黙って古い値に戻さないように、原本に書き戻す道具は共通の確かめ（<code class="nw">tools/import_base.py</code>）を使う。書こうとしている項目が文書を作った後に変わった・記録が無い・読めないときは何も書かず、<code class="nw">--accept-changed-base</code>（人の指定。権限の表 W10。任せている間は道具が断る）でだけ通して記録に残す。新しい取り込みの道具を足すときは、これを呼ぶか除く理由を書く（テスト <code class="nw">test_import_base.py</code> が落とす）</div></td>
+<td data-label="状態"><div class="cw xl">済（<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>・<code class="nw">runbook_sheet.py pull</code>。方法は楽観的な排他で、返し方は RFC 9110 の If-Match と RFC 6585 の 428 に合わせた）。あわせて、WBS の雛形の見本が古いまま（取込の基準の値が空）だったのを作り直し、見本の中身の照合を CI で回すようにした。残りは 299・300</div></td>
 </tr>
 <tr>
 <td data-label="番号">187</td>
 <td data-label="内容"><div class="cw xl">部分の凍結と内部の問合せの混入の検査の残り（153・158 のレビュー）</div></td>
 <td data-label="状態"><div class="cw xl">未着手（下の 187 の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">299</td>
+<td data-label="内容"><div class="cw xl">取り込みの確かめを、項目ごとの 3 方向の判定にする。刻印に作った時の原本の git の blob の ID を持たせれば、作った時の値が読めるので、「人が直した差」と「原本が先へ進んだために出る差」を分けられ、後者は自動で捨てて残りだけ書ける（今は、書く項目が作った後に変わっていれば人に選んでもらう）</div></td>
+<td data-label="状態"><div class="cw xl">案</div></td>
+</tr>
+<tr>
+<td data-label="番号">300</td>
+<td data-label="内容"><div class="cw xl">取り込みの確かめの残り: (1) <code class="nw">review_sheet.py import</code> は前の台帳を中身で比べずに入れ替える (2) 比べてから置き換える瞬間と、2 つ目以降の原本で止まったときの先に書いた分 (3) 項目より細かい単位（欄ごと）では比べないので、同じ行の別の欄の直しでも止まる。手順書の Excel は、一度書き戻した欄を同じ Excel で直すと止まる (4) 刻印や plan.json を書き換える相手、道具を通さず原本を直接書く相手、任せている印を消して別の端末の形にする相手は止めない (5) 本物の Office で保存し直して長い説明の欄が保たれるかは未確認</div></td>
+<td data-label="状態"><div class="cw xl">(1)(3) は案。ほかは受け入れる</div></td>
+</tr>
+<tr>
+<td data-label="番号">325</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">doc_import.py</code> は、置いた文書と比べるために毎回全文書（スライドを含む）を作り直す。試しの案件の写しでは、取り込み 1 回に約 9〜12 分かかる（流れ 2 回で 1089 秒と 1392 秒。以前からの作り）。置いた文書の ID の文書だけを作れば大きく縮む見込み（未測定。まず内訳を測る）</div></td>
+<td data-label="状態"><div class="cw xl">案</div></td>
 </tr>
 <tr>
 <td data-label="番号">188</td>

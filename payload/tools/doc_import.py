@@ -10,6 +10,7 @@
   python tools/doc_import.py --apply          # 対応づけが 1 つに決まった差を原本に書き戻し、render で全文書を作り直し、
                                               # 置いた文書を deliverables/_incoming/done/{日時}/ に移す
   python tools/doc_import.py --apply --plan out/doc-import/plan.json   # 人が候補を選んだ案（choose）で書き戻す
+  python tools/doc_import.py --apply --accept-changed-base   # 原本が変わった・作った元が分からないときも、人が確かめて書く
   python tools/doc_import.py --init           # 置き場所（deliverables/_incoming/）と説明の README を作る
 
 取り込みの流れ:
@@ -47,6 +48,8 @@ import id_shapes
 import yaml
 
 import deliverable_paths as DP
+import import_base as IB
+import lead_authority as LA
 import people
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -72,6 +75,7 @@ README = f"""# 取り込むものの置き場所
 
 - 手で直した文書: ファイル名は生成したときのまま（`DOC-R02_システム要件定義書.pptx` のように成果物 ID で始まる）にする。
   直せるのは文字だけ。行・図形・枚を足す・消す直しは取り込めない（一覧に出る。原本の YAML で直す）
+- 文書を作った後・案を作った後に原本が変わっていれば、書き戻しは止まる（新しい値を古い値に戻さないため）。作り直した文書に直しを移す
 - 議事録・問合せの回答: 回答は問合せ一覧へ、決まったことは決定の記録へ、宿題は課題管理簿へ入れる案を出す。
   原本の要件の項目は書き換えず、回答・発言とのつながりを示せる項目だけを「見直す候補」として出す
 - 取り込んだものは `done/{{日時}}/`（議事録・問合せの回答は `done/{{日時}}/{{種類}}/`）に、取り込みの案と一緒に移る
@@ -714,20 +718,15 @@ def find_base(fresh: pathlib.Path, f: pathlib.Path) -> pathlib.Path | None:
 
 
 def stale_notes(root: pathlib.Path, f: pathlib.Path) -> list[str]:
-    """置いた pptx が、いまの原本と違う原本から作られていれば理由（差に原本側の変更も混じる）。"""
-    if f.suffix != ".pptx":
+    """置いた文書の作った元の記録が無い・原本が変わっていれば知らせる（差に原本側の変更が混じる）。"""
+    stamp = IB.read_stamp(f)
+    if stamp is None:
+        return ["この版より前に作った文書か、作った時の原本の記録が無い。--apply はこのままでは書かない"]
+    got = IB.changed_items(root, stamp)
+    if not got:
         return []
-    try:
-        import render_slides
-        st = render_slides.read_stamp(f) or {}
-    except Exception:   # noqa: BLE001
-        return []
-    out = []
-    for rel, h in sorted((st.get("sources") or {}).items()):
-        p = root / rel
-        if p.exists() and render_slides._sha(p) != h:
-            out.append(f"この文書を作った後に原本が変わった: {rel}（その変更も差に出る。取り込めない差か、元に戻す案として出る）")
-    return out
+    return [f"この文書を作った後に原本の項目が {len(got)} 件変わった（{'、'.join(got[:5])}{' ほか' if len(got) > 5 else ''}）。"
+            "その項目に書く差は、古い値に戻すおそれがある"]
 
 
 def plan_files(root: pathlib.Path, files: list[pathlib.Path], fresh: pathlib.Path, by: str = "") -> dict:
@@ -762,6 +761,13 @@ def plan_files(root: pathlib.Path, files: list[pathlib.Path], fresh: pathlib.Pat
                 d = dataclasses.asdict(ch)
                 d.pop("source", None)
                 ent["changes"].append(d)
+    # 適用の時に確かめるもの: 置いた文書が案を作った時のままか（指紋と刻印）・書き先の項目が文書を作った後に変わったか（since）
+    for ent in plan["files"]:
+        ent["sha"], ent["stamp"] = IB.digest(root / ent["file"]), IB.read_stamp(root / ent["file"])
+        for c in (c for ch in ent["changes"] for c in ch.get("candidates") or []):
+            data = yaml.safe_load((root / c["file"]).read_text(encoding="utf-8"))
+            c["item"] = IB.item_key(data, c["path"])
+            c["since"] = bool(ent["stamp"]) and bool(IB.differences(root, ent["stamp"], [(c["file"], c["item"])]))
     # 同じ項目を、別の場所で違う値に直していれば食い違い
     for ent in plan["files"]:
         for ch in ent["changes"]:
@@ -822,7 +828,7 @@ def plan_md(plan: dict) -> str:
                 out += ["| 場所 | 前 → 後（文書の文字） | 原本 | 項目 | 値の前 → 後 |", "|---|---|---|---|---|"]
                 for x in xs:
                     for n, cand in enumerate(x["candidates"]):
-                        mark = f"候補 {n}: " if st != "ok" else ""
+                        mark = ("古い値に戻すおそれ: " if cand.get("since") else "") + (f"候補 {n}: " if st != "ok" else "")
                         out.append(f"| {x['where']} | {_v(x['old'])} → {_v(x['new'])} | {cand['file']} | {mark}{cand['path_text']} |"
                                    f" {_v(cand['old'])} → {_v(cand['new'])} |".replace("\n", " "))
             out.append("")
@@ -925,10 +931,13 @@ def check_plan(root: pathlib.Path, plan: dict) -> None:
                     raise ValueError(f"案の書き先が原本でない: {rel}（{again}）")
 
 
-def apply_plan(root: pathlib.Path, plan: dict) -> list[dict]:
-    """取り込める差（と、人が choose で選んだ候補）を原本に書き戻す。返す: 書いた直しの一覧。"""
+def apply_plan(root: pathlib.Path, plan: dict, accept: bool = False) -> list[dict]:
+    """取り込める差（と、人が choose で選んだ候補）を原本に書き戻す。返す: 書いた直しの一覧。
+    書く項目が文書を作った後に変わった・作った元が分からないときは、何も書かない（accept は人の指定。通した理由は plan["accepted"]）。
+    案の後に文書が置き直された・書き換える値が案の後に変わったときは、指定があっても書かない。"""
     check_plan(root, plan)
     by_file: dict[str, dict] = {}
+    writes_of: dict[str, list] = {}   # 置いた文書 → その直し
     for ent in plan["files"]:
         for ch in ent["changes"]:
             if ch["status"] == "ok":
@@ -938,19 +947,48 @@ def apply_plan(root: pathlib.Path, plan: dict) -> list[dict]:
             else:
                 continue
             by_file.setdefault(c["file"], {})[tuple(c["path"])] = c
-    done = []
+            if ent.get("sha") != IB.digest(root / ent["file"]):
+                raise ValueError(f"{ent['file']} が案を作った後に置き直されたか、無くなった。案を作り直す（--plan を付けずに回す）")
+            writes_of.setdefault(ent["file"], []).append(c)
+    writes, now = [], {}
     for rel, items in sorted(by_file.items()):
         p = root / rel
         text = p.read_text(encoding="utf-8")
-        cur = yaml.safe_load(text)
+        cur = now[rel] = yaml.safe_load(text)
         edits = []
         for path, c in items.items():
-            if get_at(cur, path) != c["old"]:
-                raise ValueError(f"{rel} の {c['path_text']} が案を作った後に変わった（案を作り直す）")
+            IB.same(get_at(cur, path), c["old"], f"{rel} の {c['path_text']}")
+            if c.get("item") not in (None, IB.item_key(cur, path)):
+                raise ValueError(f"{rel} の {c['item']} の並びが案を作った後に変わった（案を作り直す）")
             edits.append((list(path), c["new"]))
-        p.write_text(set_values(text, edits), encoding="utf-8")
-        done += list(items.values())
+        writes.append((p, text, set_values(text, edits), list(items.values())))
+    notes: list[str] = []
+    for entry, cands in sorted(writes_of.items()):   # 値の確かめが全部通ってから、基準を確かめ、全部通ってから書く
+        targets = [(c["file"], IB.item_key(now[c["file"]], c["path"])) for c in cands]
+        notes += IB.require(root, IB.read_stamp(root / entry), targets, accept, entry)
+    done = []
+    for p, read, new, items in writes:
+        IB.swap(p, read, new)
+        done += items
+    plan["accepted"] = notes
     return done
+
+
+def refusal(plan: dict, e: IB.BaseChanged) -> list[str]:
+    """基準で止めたときの理由と、利用者が自分で進める手順。"""
+    if e.missing:
+        return [f"{e.what}: この版より前に作った文書か、記録が壊れている（作った時の原本の記録が無い）。何も書かなかった",
+                "直しは、render.py で作り直した文書に移して置き直し、--plan を付けずに回して案を作り直す", IB.ONLY_HUMAN]
+    out = [f"{e}。何も書かなかった", "次の差は、文書を作った後に原本が変わった項目に書く（新しい値を古い値に戻すおそれ）:"]
+    for ent in plan["files"]:
+        for ch in ent["changes"]:
+            for c in ch.get("candidates") or []:
+                if ent["file"] == e.what and c.get("since") and ch["status"] != "skip":
+                    out.append(f"  - {ch['where']}: {_v(c['old'])} → {_v(c['new'])}（{c['file']} の {c['path_text']}）")
+    out.append("自分で直した差でなければ、out/doc-import/plan.json のその差の status を skip にして --apply --plan で書く。"
+               "自分の直しなら、render.py で作り直した文書に移して置き直し、--plan を付けずに回す")
+    out.append(IB.ONLY_HUMAN)
+    return out
 
 
 # ---------------------------------------------------------------- 入口
@@ -967,7 +1005,8 @@ def fresh_render(root: pathlib.Path, out: pathlib.Path) -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)   # 省略形で権限の表をすり抜けさせない
     ap.add_argument("files", nargs="*", help=f"取り込む文書（省略すると {INCOMING}/ の全部）")
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--apply", action="store_true", help="取り込める差を原本に書き戻し、作り直し、置いた文書を done/ に移す")
@@ -975,9 +1014,12 @@ def main(argv=None) -> int:
     ap.add_argument("--by", default="", help="直した人（文書のプロパティより優先）")
     ap.add_argument("--no-render", action="store_true", help="--apply の後に作り直さない（テスト用）")
     ap.add_argument("--keep", action="store_true", help="--apply の後に置いた文書を done/ に移さない")
+    ap.add_argument(IB.ACCEPT, action="store_true", help="原本が変わった・作った元が分からないときも、人が確かめたうえで書く")
     ap.add_argument("--init", action="store_true", help="置き場所と説明の README を作る")
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root).resolve()
+    if a.accept_changed_base and LA.refuse(root, IB.ACCEPT):
+        return 1
     if a.init:
         d = root / INCOMING
         for sub in ("", "minutes", "inquiries", "wbs"):   # 議事録・問合せの回答は tools/intake.py、WBS は tools/wbs_sync.py が読む
@@ -1008,11 +1050,18 @@ def main(argv=None) -> int:
     if not a.apply:
         return 0
     try:
-        done = apply_plan(root, plan)
+        done = apply_plan(root, plan, a.accept_changed_base)
+    except IB.BaseChanged as e:
+        print("\n".join(f"doc_import: {x}" for x in refusal(plan, e)))
+        return 1
     except ValueError as e:
         print(f"doc_import: 書き戻せない: {e}")
         return 1
     print(f"doc_import: 原本に {len(done)} 件を書き戻した: " + "・".join(sorted({c['file'] for c in done})))
+    if plan.get("accepted"):
+        md += "\n## 指定で通した確かめ\n\n" + "".join(f"- {x}\n" for x in plan["accepted"])
+        (out / "plan.md").write_text(md, encoding="utf-8")
+        print("\n".join(f"doc_import: {x}" for x in plan["accepted"]))
     if not a.no_render:
         import render
         res = render.render(root, root / render.OUT, office_fit="off")

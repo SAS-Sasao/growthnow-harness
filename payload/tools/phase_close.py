@@ -31,6 +31,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import inquiries as INQ  # noqa: E402
+import lead_authority as LA  # noqa: E402
 import naming  # noqa: E402
 import spec_check  # noqa: E402
 from intake import append_rows, set_fields  # noqa: E402
@@ -366,6 +367,8 @@ def main() -> int:
     ap.add_argument("--reason", default="")
     a = ap.parse_args()
     root = pathlib.Path(a.root)
+    if a.cmd == "approve" and LA.refuse(root, "phase_close.py approve"):
+        return 1
     if a.cmd == "init":
         return init(root, a.dry_run)
     if not a.phase:

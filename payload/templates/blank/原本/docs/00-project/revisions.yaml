@@ -6,3 +6,4 @@ revisions:
   - DOC-R01
   summary: ここに記載概要を書く
   approved_by: SH-01   # 人の ID（呼び名で出る）か役割の名前
+  kind: 誤字・体裁   # 内容 / 誤字・体裁。開発側の PM が決める

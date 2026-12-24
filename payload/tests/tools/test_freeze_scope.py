@@ -203,3 +203,25 @@ def test_2_桁の画面の_ID_の設計のファイルも_機能へたどる(tmp
 def test_機能へたどれない先が混ざる問合せは_部分の凍結でも止める(tmp_path, other):
     inq = f"items:\n  - {{id: INQ-001, question: 扱いは？, stage: 設計, status: 下書き, blocks: [FN-002, '{other}']}}\n"
     assert hits(run(repo(tmp_path, funcs(), inq, SHARED), ["sales/order"]), "INQ-001（")
+
+
+def test_凍結しない画面の原本が読み違えられる指摘は_部分の凍結でも止める(tmp_path):
+    cut = "id: SC-02\nfields:\n  - {name: 区分, rule: 受注の後, 出荷の前}\n"
+    root = repo(tmp_path, funcs(), extra={**SHARED, "specs/design/sales/screens/SC-02.yaml": cut})
+    assert [i for i in run(root).errors if i["code"] == "Y5"]   # 前提: 全部の凍結で出る
+    assert [i for i in run(root, ["sales/order"]).errors if i["code"] == "Y5"]
+
+
+def test_凍結しない画面の_ID_の形でない参照の指摘は_部分の凍結でも止める(tmp_path):
+    bad = "id: SC-01\nfn: [FN001]\n"
+    root = repo(tmp_path, funcs(b=OK.replace("SC-01", "SC-02")), extra={**SHARED, "specs/design/sales/screens/SC-01.yaml": bad})
+    assert [i for i in run(root).items if i["code"] == "Y6"]   # 前提: 全部の凍結で出る
+    y6 = [i for i in run(root, ["sales/billing"]).items if i["code"] == "Y6"]   # SC-01 の画面も指摘の文の例（SC-01）も、凍結しない側
+    assert y6 and not any(i.get("out_of_scope") for i in y6)
+
+
+def test_Y_の番号は_いつも止めるか_指す先の検査かを決めてある():
+    import freeze_scope
+    emitted = {m for p in (ROOT / "tools").glob("*.py") for m in re.findall(r'rep\.(?:err|warn)\("(Y\d+)"', p.read_text(encoding="utf-8"))}
+    by_reference = {"Y3", "Y4"}   # 指す先の検査。ID から機能へたどって仕分ける
+    assert emitted - by_reference - freeze_scope.ALWAYS == set()

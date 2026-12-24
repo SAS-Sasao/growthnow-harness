@@ -9,7 +9,7 @@ spec_check が --release spec で出した指摘を、後から仕分ける（�
   PJ の管理（W・J・O・K1〜K4）… 仕様の凍結の中身でないので、いつも対象外にする
   相手が分からない … 文書と計画の検査（DOC_CODES）の警告は対象外にする。ほか（原本が読めない・指す先が無い・
                      どの機能にも結びつかない問合せなど）は、仕様の土台の不備として止める
-  いつも止める（ALWAYS）… 原本が読めない・ID の重なり・残す理由とゲートの記録の形・客先向けの成果物への漏れ・
+  いつも止める（ALWAYS）… 原本が読めない・参照の指す先が分からず範囲を決められない（ID の形でない値。Y6）・ID の重なり・残す理由とゲートの記録の形・客先向けの成果物への漏れ・
                      共通の画面とアプリとして要る機能の抜け（V3・V4。どの画面もそれに頼る）
 
 範囲が決めきれないときは止める側に倒す。共通の画面・表に掛かる問合せは、止める機能が書いてあっても、
@@ -23,17 +23,18 @@ from __future__ import annotations
 import pathlib
 import re
 
+import id_shapes
 import spec_check as SC
 
 FEATURES_DIR = "specs/features"
 OUT = "【部分の凍結の対象外】"
-ALWAYS = {"Y1", "Y2", "C3", "C4", "C5", "Q5", "K5", "V3", "V4"}
+ALWAYS = {"Y1", "Y2", "Y5", "Y6", "C3", "C4", "C5", "Q5", "K5", "V3", "V4"}
 MANAGEMENT = re.compile(r"^(W\d+|J\d+|O\d+|K[1-4])$")
 DOC_CODES = re.compile(r"^(Z\d+|I\d+|E\d+|F\d+|X\d+|M\d+|L\d+|S\d+|H\d+)$")
-TAG_RE = re.compile(r"@([A-Z]{2,3}-\d{2,3})\b")
+TAG_RE = re.compile(rf"@({id_shapes.TAG_ID})\b")
 ENTITY_RE = re.compile(r"エンティティ「([^」]+)」")
-# ID の形。桁は決め打ちしない（画面は SC-NN。spec_check.ID_RE の SC は 3 桁で当たらない）
-ANY_ID = re.compile(r"(?<![A-Za-z0-9_-])[A-Z]{1,4}-\d{1,4}(?![A-Za-z0-9_])")
+# 参照として読まない接頭も含める（id_shapes の定義）
+ANY_ID = id_shapes.ANY_RE
 
 
 def _feature_files(root: pathlib.Path, names: list[str]) -> list[str]:

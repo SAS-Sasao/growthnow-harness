@@ -31,6 +31,7 @@ levels:
   T4.文: {level: 低, from: file, what: 文の中の処理・確認の呼び名が和語（確かめ・比べ・当てはめ・突き合わせ）, why: 呼び名の揃いの問題で、意味は読める（オーナー指摘 2026-12-21）}
   B1: {level: 低, from: file, what: 問合せの blocks と行の inquiry・question が片方だけ, why: tools/inquiries.py link でそろう記録の揃え}
   Y4: {level: 高, from: file, what: 生きている行が削除にした行を指す, why: 参照先が無い}
+  Y6: {level: 中, from: file, what: 参照の項目の値が ID の形でない, why: 参照として読まれず、実在が確かめられない}
   # ── 原本の置き場所・決定・様式・文書の目録 ──
   M1: {level: 中, from: file, what: 原本に meta（どの文書の元か）が無い, why: 人が読む文書に中身が出ず、読み手が見られない}
   M2: {level: 高, from: file, what: meta.renders_to が空・目録に無い文書や章を指す, why: 参照先が無い}
@@ -46,6 +47,7 @@ levels:
   E1: {level: 中, from: req, what: 文書の目的か読む人が無い, why: なぜある文書か・誰が読むかが分からない}
   E2: {level: 中, from: req, what: HTML の章に冒頭の文が無い, why: 表と図だけで、どう読むかが分からない}
   E3: {level: 低, from: req, what: feeds の行き先が目録に無い, why: 成果物の関連の図に線が引けないだけで、本文は読める}
+  E4: {level: 高, from: req, what: 改版の記録の種別・承認者の欠けと食い違い, why: どの版を誰が承認したかが決まらず、承認していない内容が承認済に見える}
   # ── 見た目の検査（tools/visual_check.py。spec_check の番号と分けるために「VC.」を付ける） ──
   VC.P9: {level: 低, from: file, what: スライドの 1 行が横に長すぎる（本文 45 字・冒頭の文 55 字・表の升 30 字・題 32 字を超える）, why: 読みにくいが内容は変わらない。原本の文に読点を足すか文を分けると直る}
   VC.P10: {level: 低, from: file, what: 改行の決まり（句読点の後で改行する）に合わない行, why: 改行の位置の揃いの問題で、意味は読める}
@@ -53,6 +55,7 @@ levels:
   VC.P12: {level: 中, from: file, what: スライドの字の行どうしが重なる（凡例や注記が図に重なる等）, why: 重なった所が読めないことがある}
   # ── 業務の流れ・図・費用・計画 ──
   P2: {level: 中, from: req, what: 業務の流れの誰が・きっかけ・終わり・区分、状態の判断の条件, why: 流れを読んでも誰がいつ動くかが分からない}
+  BO1: {level: 中, from: req, what: 業務全体図に要る呼び名・外部の連携の相手と向き・渡すものの欠け, why: 図が薄くなり、誰と何をやり取りするかを読み手が確かめられない}
   S1: {level: 低, from: req, what: 図の短い名前（label）が長い・無い, why: 図の見やすさの揃い}
   K1: {level: 中, from: req, what: 費用の根拠・為替の前提・仮のままの費用, why: 金額の根拠を読み手が確かめられない}
   K3: {level: 中, from: req, what: 作業日数の内訳と WBS の L1・L6 の突き合わせ, why: 見積と計画の関係を読み手が追えない}
@@ -60,6 +63,7 @@ levels:
   J2: {level: 中, from: req, what: 大日程の表の範囲の外・TBD に問合せが無い, why: 日程のどこが未定かを読み手が追えない}
   O1: {level: 中, from: req, what: PJ の目標の測る時・観点の欠け・TBD・目標の理由, why: 達成の判断の仕方が分からない}
   O2: {level: 中, from: req, what: PJ の運営の記載事項の空き, why: 進め方の説明が足りない}
+  O3: {level: 中, from: req, what: 開発計画が無い・開発の方針の空き, why: どう作るかの方針が読み手に分からない}
   Z1: {level: 中, from: req, what: 全体テスト計画の記載事項・段の欠け・品質の目標の根拠, why: テストの進め方の説明が足りない}
   Z1.原本: {level: 高, from: req, what: 全体テスト計画の原本が無い, why: テストの段と合否が決まらず、何を作れば通るかが分からない}
   Z2: {level: 中, from: req, what: 総合テストの観点の欠け・確かめない理由, why: どの要件をどう確かめるかが分からない}
@@ -73,6 +77,21 @@ levels:
   I3: {level: 高, from: spec, what: インフラ方針と設計の環境の食い違い, why: 参照先が無く、作り間違える}
   I4: {level: 中, from: req, what: クラウドの構成図の原本の欠け・要素の説明, why: 構成の説明が足りない}
   I5: {level: 高, from: req, what: 構成図の技術・提供元が方式設計・技術スタックと違う, why: どちらが正しいか決まらず、作り間違える}
+  # ── 画面の型と共通部品（tools/common_scan.py） ──
+  UI1: {level: 中, from: spec, what: 画面の型が無い・区画が型に無い・型に要る部品の欠け, why: 型が決まらないまま画面ごとに作り分け、直すと画面の数だけ直すことになる}
+  UI2: {level: 中, from: spec, what: 共通メッセージの場面に画面ごとの文言を書いている, why: 同じ場面の文言が画面ごとに違い、使う人が覚え直しになる}
+  UI3: {level: 中, from: spec, what: 一覧の上限と、呼ぶ API の件数・並べ替えの引数の欠け, why: 件数が増えたときに画面も API も作り直しになる}
+  UI4: {level: 中, from: spec, what: 呼ぶ API が返す共通のエラーの扱いが画面に無い, why: 方式で決めた扱いが画面に落ちず、実装の段で画面ごとに作り分ける}
+  UI5: {level: 中, from: spec, what: 操作の帯の欠け・取り返せない操作に確認が無い・主の操作が 2 つ以上, why: 取り消しなどが確認なしに実行される}
+  UI6: {level: 低, from: file, what: 文言の差し込みの書き方が決めた形と違う, why: 書き方の揃いの問題で、意味は読める}
+  UI7: {level: 中, from: spec, what: 画面の区分の値の写しがエンティティと違う, why: 状態の名前を変えたときに画面に古い値が残る}
+  UI8: {level: 低, from: file, what: 戻る・ボタンの語尾の言い方が決めた形と違う, why: 言い方の揃いの問題で、意味は読める}
+  UI10: {level: 中, from: spec, what: 共通の候補に採否が無い・理由や行き先が無い, why: 人に聞かれるまで共通にするかが決まらず、画面ごとに作り分ける}
+  UI11: {level: 中, from: spec, what: 業務の画面が部品の元の道具を直接使う・表や確認の窓を作る・共通の文言を写す, why: 部品を直しても直らない画面が残る}
+  UI12: {level: 低, from: spec, what: 部品に使いやすさの決まり（WCAG の基準の番号）が無い, why: キーボードや読み上げで使えない部品が実装の段で気づかれる}
+  UI13: {level: 中, from: spec, what: 色と寸法のトークンが無い・値を直に書く・文字と地の対比が足りない, why: 画面ごとに色と余白がずれ、読めない文字の組がそのまま実装される}
+  UI14: {level: 高, from: spec, what: 廃止にした型・部品・共通メッセージを使っている, why: 廃止した決めで画面を作り、後で作り直しになる}
+  UI15: {level: 低, from: file, what: 機械で確認しない（目視の）部品の決め事の件数, why: レビューで見る量の知らせで、直す指摘ではない}
   # ── WBS・画面・サブシステム・データモデル ──
   W2: {level: 中, from: req, what: WBS の担当・成果物・日付の抜けと状況・実績の食い違い, why: 誰がいつ何を出すかが分からない}
   W3: {level: 低, from: req, what: Excel に出す呼び名が 8 字を超える, why: 表の見やすさの揃い}

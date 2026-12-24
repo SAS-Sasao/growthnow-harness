@@ -46,6 +46,9 @@ import sys
 
 import yaml
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
+
 HERE = pathlib.Path(__file__).resolve().parent.parent
 LEDGER = "templates/standards/methods.yaml"
 BASELINE = "templates/standards/methods-baseline.yaml"
@@ -55,11 +58,12 @@ CHECKLISTS = "templates/checklists"
 VIEWPOINTS = ".claude/skills/review/references/viewpoints.md"
 BLANK = "templates/blank/原本"
 
-DOMAINS = ("PM", "RQ", "DS", "IM", "TS", "RV", "SC", "MG", "OP", "WR", "UI", "KZ", "CI")
-ID_RE = re.compile(r"MT-(%s)-\d{2}$" % "|".join(DOMAINS))
-ANY_ID_RE = re.compile(r"\bMT-[A-Z]{2}-\d{2}\b")
-SRC_RE = re.compile(r"SRC-[A-Za-z0-9-]+$")
-CUSTOM_RE = re.compile(r"CU-\d{2}$")
+# ID の形は tools/id_shapes.py に置く（方法の ID は移行の MT-数字 と別の種類。ほかの形はその中を読まない）
+DOMAINS = id_shapes.METHOD_DOMAINS
+ID_RE = re.compile(id_shapes.METHOD_FORMAT + "$")
+ANY_ID_RE = id_shapes.METHOD_RE
+SRC_RE = re.compile(id_shapes.SOURCE_FORMAT + "$")
+CUSTOM_RE = re.compile(id_shapes.CUSTOM_FORMAT + "$")
 APPLIED, PARTLY, NOT_YET, NOT_APPLIED, SUPERSEDED = "当てた", "一部", "未", "当てない", "置き換え"
 COMPUTED = (APPLIED, PARTLY, NOT_YET)
 BODY = ("読んだ", "一部", "未確認")
@@ -67,7 +71,7 @@ COPY = ("原本", "著者の頁", "第三者の転載")
 # 出典の種別: 規格 / 公的な手引き・方法の原典 / 実務の記事（1 社・1 人の実例）/ 慣習（出典なし）
 KINDS = ("standard", "public-guide", "practitioner", "custom")
 AUTHOR_KINDS = ("会社の技術ブログ", "個人")
-WRITER_RE = re.compile(r"個人-\d{2,3}$")   # 個人の書き手は名前・ハンドルを載せず、台帳の中の番号で別々かを数える
+WRITER_RE = re.compile(id_shapes.WRITER_FORMAT + "$")   # 個人の書き手は名前・ハンドルを載せず、台帳の中の番号で別々かを数える
 STANCES = ("supports", "differs", "related")   # 慣習と同じことを言う / 別のやり方・別の値 / 関係するだけ
 WIDE = 2   # 別々の書き手の記事がこの数以上同じことを言えば「実務で広く見られる」
 TARGET_KINDS = ("agent", "checklist", "schema", "viewpoint", "tool")

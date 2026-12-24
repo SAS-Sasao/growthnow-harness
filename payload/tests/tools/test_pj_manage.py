@@ -101,16 +101,16 @@ def test_運営の記載事項の空きは警告でフェーズゲートでは�
     assert [(lv, c) for lv, c, _ in res] == [("warn", "O2")]
 
 
-def test_文書管理は既定のフォルダと流れを持ち_名前は設定で変えられる():
+def test_レビュー管理は既定のフォルダと流れを持ち_名前は設定で変えられる():
     p = _plan()
-    rows = pm.section_rows("documents", "_folders", p)
+    rows = pm.section_rows("review", "_folders", p)
     assert [r["_name"] for r in rows] == ["01.レビュー依頼中", "02.レビュー指摘対応済", "03.レビュー完了"]
     p["management"]["documents"]["folders"] = {"requesting": "A_依頼", "done": "C_完了"}
-    assert [r["_name"] for r in pm.section_rows("documents", "_folders", p)] == ["A_依頼", "02.レビュー指摘対応済", "C_完了"]
+    assert [r["_name"] for r in pm.section_rows("review", "_folders", p)] == ["A_依頼", "02.レビュー指摘対応済", "C_完了"]
     flow = pm.doc_flow(p)
     assert [f["_key"] for f in flow] == ["requesting", "requesting", "addressed", "done", "requesting"]
     assert "SharePoint" in flow[0]["_text"]
-    text = " ".join(x[1] for x in pm.section_parts("documents", p) if x[0] in ("p", "note"))
+    text = " ".join(x[1] for x in pm.section_parts("review", p) if x[0] in ("p", "note"))
     assert "版数を上げて改版履歴" in text and "A_依頼" in text and "内部レビュー・客先レビュー" in text
 
 
@@ -164,7 +164,8 @@ def test_HTML_は目標を最初に出し_項目名を出さない():
     for t in ("品質管理", "障害管理", "エスカレーション", "運用保守", "変更管理", "コミュニケーション", "構成管理", "文書管理",
               "変更の決め事", "02.レビュー指摘対応済"):
         assert t in part4, t
-    assert "課題管理簿" not in part4 and "リスク管理" not in part4   # 課題とリスクの管理は第 2 部
+    heads4 = " ".join(re.findall(r"<h4[^>]*>(.*?)</h4>", part4))
+    assert "課題管理" not in heads4 and "リスク管理" not in heads4   # 課題とリスクの管理は第 2 部
     visible = re.sub(r"<[^>]+>", " ", part4)
     for key in ("in_scope", "out_of_scope", "issue_change", "versioning", "_scope", "policy"):
         assert key not in visible, key
@@ -224,14 +225,14 @@ def test_スライドは目標を最初に置き_運営の記載事項を残り_
     assert res["coverage"]["pj-management.yaml"]["missing"] == []
     prs = Presentation(res["path"])
     titles = [s.shapes.title.text for s in prs.slides if s.shapes.title is not None]
-    body = [t for t in titles if t not in ("目次", "この文書について", "この文書の位置づけ", "改版履歴") and not t.startswith("PJ 計画書")]
+    body = [t for t in titles if t not in ("この文書について", "この文書の位置づけ", "改版履歴") and not t.startswith(("PJ 計画書", "目次"))]
     assert body[1].startswith("PJ の目標と達成基準")   # 章扉の次
     # 文書の作り（docstruct）: 運営の枚も目次と見出しが合い、読み方の文（冒頭の文）は 1 枚に 1 つ、文の無い枚は無い
     assert rs.toc_mismatches(prs) == [] and rs.bare_slides(prs) == []
     heads = {sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.name == "見出し"}
-    assert {h.split(" ", 1)[1] for h in heads} >= {"PJ の目標と達成基準", "品質管理", "エスカレーション", "文書管理"}
+    assert {h.split(" ", 1)[1] for h in heads} >= {"PJ の目標と達成基準", "品質管理", "エスカレーション", "文書管理", "レビュー管理"}
     assert all(sum(sh.name == "冒頭の文" for sh in s.shapes) <= 1 for s in prs.slides)
-    for t in ("品質管理", "エスカレーション", "文書管理", "決定の記録（要約）"):
+    for t in ("品質管理", "エスカレーション", "文書管理", "レビュー管理", "決定の記録（要約）"):
         assert any(x.startswith(t) for x in titles), t
     names = {sh.name for s in prs.slides for sh in s.shapes}
     assert {"文書を移す", "改版の戻り"} <= names and any(n.startswith("上げる向き") for n in names)   # 図は図形（矢印のコネクタ。折れ線は継ぎの番号つき）
@@ -331,3 +332,14 @@ def test_客先レビューの指摘は成果物ごとのレビュー指摘表�
     p4 = next(p for d in cat["documents"] if d["id"] == "DOC-P01" for p in d["parts"] if p["part"] == "4")
     assert any(f["kind"] == "review_flow" and f.get("inline") for f in p4["figures"])
     assert any(d["id"] == "DOC-P15" for d in cat["documents"])                    # 計画書が指す台帳は目録にある
+
+
+def test_指摘の管理の定例で見るものは_レビューの記録の工数で_台帳のヘッダの工数ではない():
+    """レビューの工数は「レビューの記録」（1 行 = 1 人 × 1 回 × 1 作業）に残し、集計して見る。台帳のヘッダの工数は集計の元にしない。"""
+    plan = _plan()
+    plan["meetings"] = [{"name": "要件定義の定例"}]
+    text = pm.mgmt_default("findings", plan)["review"]
+    for t in ("レビューの記録に発注元と開発側の工数を残し", "要件定義の定例で回・人・所属ごとの集計と指摘の密度を見る", "残り（完了・対応しない以外）の件数"):
+        assert t in text, t
+    for t in ("ヘッダ", "レビュー工数", "対応工数"):
+        assert t not in text, t

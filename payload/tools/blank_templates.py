@@ -32,6 +32,7 @@ import tempfile
 
 import yaml
 
+import id_shapes
 import render as R
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -190,37 +191,15 @@ def shapes(root: pathlib.Path) -> dict[tuple[str, str], dict]:
 
 
 # ---------------------------------------------------------------- 値を空にする
-ID_VALUE = re.compile(r"^(?:[A-Z]{1,6}(?:-[A-Z0-9]{1,8})+(?:[.#][^\s、。]*)?|[A-F](?:\.\d+)+|\d+(?:\.\d+)*)$")
+ID_VALUE = id_shapes.VALUE_RE
 TYPE_VALUE = re.compile(r"^(?:string|decimal)\(\d+(?:,\d+)?\)$|^(?:string|integer|bigint|date|timestamp|boolean|text|int)$")
-FIXED_KEYS = {"kind", "status", "means", "op", "io", "currency", "technique", "stage"}   # 決まった値の項目は例の値を残す
+FIXED_KEYS = {"kind", "status", "means", "op", "io", "currency", "technique", "stage", "placeholder", "suru", "sc", "checked_by"}   # 決まった値の項目は例の値を残す
 LIST_KEYS = {"type", "area", "category", "level", "impact", "likelihood", "handling"}   # docs/lists.yaml にある値なら残す項目
 KEEP_NUMBERS = {"order", "level", "no", "seq", "priority", "years", "days_per_month", "phase", "step", "step_minutes"}
-JA = {"abbr": "略称", "who": "誰", "column": "列の名前", "table": "テーブル名", "code": "コード", "message": "文言", "action": "処理",
-      "what": "することの内容", "detail": "詳細", "when": "きっかけ", "then": "結果", "from": "元", "to": "行き先", "path": "パス",
-      "check": "確認すること", "field": "項目", "function": "関数の名前", "input": "入力", "expected": "期待する結果",
-      "answer": "回答", "by": "誰が", "result": "結果", "over": "超えたとき", "default": "既定の値", "entity": "エンティティ",
-      "maps_to": "対応する項目", "location": "場所", "place": "場所", "tool": "道具", "environment": "環境", "criteria": "基準",
-      "business": "業務の名前", "users": "使う人", "relations": "他の機能との関わり", "data": "扱うデータ", "flow": "処理の流れ"}
-
-JA.update(dict(x.split("=", 1) for x in """
-address=住所 addressed=対応したこと applies=当てはめる先 approach=進め方 approver=承認者 approve=承認する人 aspect=観点 attr=属性
-at=日時 author=作成者 card=カードの見出し change_note=変更の内容 cleansing=データの整備 columns=列 conditions=条件 condition=条件 convert=変換の方法
-data_policy=データの扱いの方針 deadline=期限 delay_days=遅れの日数 density=密度 done=完了の条件 downtime=停止の時間 entry=開始の条件 error=エラー
-exit=終了の条件 fix_by=直す期限 floor=下限 folder=フォルダ format=形式 gate_rule=ゲートの条件 goal=目標 hours=時間 iac_version=インフラのコードの版
-idempotency=二重登録の防止 infra_run=反映の記録 inquiries=問合せ internal_notes=社内向けの注記 interval=間隔 judge=判定の方法 levels=段 load=取り込みの方法
-made_in=作る場所 materials=資料 meaning=意味 metric=指標 new=新しい値 no_impact=影響が無い理由 old_field=現行の項目 old_name=現行の名前
-old_table=現行のテーブル old=現行の値 on_error=失敗したときの処理 ops=操作 pairs_with=対になる段 paper=紙の扱い parallel_run=並行稼働 partner=相手先
-period=期間 person=担当者 phase_kinds=フェーズの種類 precondition=前提条件 privacy=個人の情報の扱い rate=単価 reasons=理由 record=記録 report=報告
-requesting=依頼する側 responsibility=責任 reviewer=レビュー者 risk=リスク rule=決まり run=実行の方法 scenarios=シナリオ scope=範囲 setup=準備
-standard=基準 state=状態 system=システム time=時間 tools=道具 topic=議題 transaction=トランザクションの範囲 transform=変換の内容 unmapped=対応しない項目
-used_by=次に読む担当 vars=変数 version=版 versioning=版の管理 viewpoint=観点 when_over=超えたときの扱い within=期限 yes=当てはまる例 no=当てはまらない例
-asked=聞いた相手 behavior=振る舞い called_by=呼ばれる元 calls=呼ぶ先 confidence=確かさ content=内容 encoding=文字コード layout=レイアウト
-lines=行の範囲 reason_type=理由の区分 retention=保持の期間 statement=ルール
-""".split()))
-
-
 def label(key: str, file: str = "") -> str:
-    v = R.FILE_LABELS.get(file, {}).get(key) or R.LABELS.get(key) or JA.get(key)
+    if re.match(id_shapes.of("SC"), file):   # 画面の詳細は 1 画面 1 ファイル。呼び名の表は 1 つにまとめる
+        file = "screen-detail.yaml"
+    v = R.FILE_LABELS.get(file, {}).get(key) or R.LABELS.get(key)
     return v if v else str(key)
 
 
@@ -240,7 +219,8 @@ def blank(value, key: str, comments: dict, fixed: set[str], file: str = ""):
             if isinstance(k, bool):   # 例の「yes:」「no:」は YAML では真偽の鍵になる
                 k = "yes" if k else "no"
             if k not in SKIP_KEYS:
-                out[k] = v if k == "meta" else blank(v, str(k), comments, fixed, file)
+                keep = k == "meta" or (file == "ui-parts.yaml" and k in ("tokens", "contrast"))   # 色と寸法と対比の組は例の値を残す
+                out[k] = v if keep else blank(v, str(k), comments, fixed, file)
         return out
     if isinstance(value, list):
         if not value:
@@ -269,7 +249,7 @@ def blank(value, key: str, comments: dict, fixed: set[str], file: str = ""):
     return f"ここに{label(key, file)}を書く"
 
 
-PREFIXED = re.compile(r"^([A-Z]{1,6}(?:-[A-Z]{1,4})?)-\d+$")
+PREFIXED = id_shapes.PREFIXED_RE
 
 
 def defined_ids(value, out: dict[str, str]) -> None:
@@ -421,10 +401,7 @@ def _figure_html(kind, data, **_):
             f'{html.escape(figure_text(kind))}</p></figure>')
 
 
-MISSING_LABELS = {"functions_excluded": "要らないとした共通の機能", "common": "共通の画面との対応", "entity": "エンティティ",
-                  "rule": "決まり", "system": "システム",
-                  "inquiries": "問合せ", "usd_jpy": "為替（1 米ドル）", "as_of": "基準の日"}
-SLIDE_FIGURES = ("org", "arch", "flow", "states", "screen_flow", "master_schedule", "cloud_overview")
+SLIDE_FIGURES = ("org", "arch", "flow", "states", "screen_flow", "master_schedule", "cloud_overview", "system_flow")
 
 
 def _figure_slide(deck, root, sec):
@@ -453,8 +430,6 @@ def patched():
         return p.replace(f"/{folder}/", "/") if p and folder else p
 
     R.place = doc_dir
-    for k, v in {**JA, **MISSING_LABELS}.items():   # 原本の形にあって render に見出しが無い項目
-        R.LABELS.setdefault(k, v)
     DB.Model.item_file = item_file
     diagrams.render_figure = _figure_html
     R.svg_diagram = lambda doc, title: _figure_html("architecture", {})
@@ -517,7 +492,7 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
         sources = write_sources(root, catalog, out / SOURCES)
         project_dir(root, catalog, tmp, sources)
         with patched():
-            res = R.render(tmp, out, today=TODAY, office_fit="off")
+            res = R.render(tmp, out, today=TODAY, office_fit="off", base_stamp=False)   # 空の見本は取り込まないので刻印を持たない
     (out / R.TRACE).unlink(missing_ok=True)
     made = dict(res["documents"])
     lists = R.DL.load_lists(root)[0]

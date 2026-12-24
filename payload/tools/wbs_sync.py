@@ -37,6 +37,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
+import lead_authority as LA  # noqa: E402
 import wbs_plan as WP  # noqa: E402
 import wbs_sheet as WS  # noqa: E402
 
@@ -790,6 +791,9 @@ def main(argv=None) -> int:
     ap.add_argument("--apply-deletes", action="store_true", help="--apply で、Excel で消した行も原本から消す")
     ap.add_argument(UNVERIFIED, action="store_true", help="確かめの値の無い Excel（前の版で作ったもの）を、人が確かめたうえで取り込む")
     a = ap.parse_args(argv)
+    if (a.apply_deletes or a.choose or a.prefer or a.accept_unverified_base) and LA.refuse(
+            pathlib.Path(a.root), "wbs_sync.py の衝突の選択・行の削除・確かめの値の無い基準の受け入れ"):
+        return 1
     return run(pathlib.Path(a.root), a.apply, a.prefer, a.choose, deletes=a.apply_deletes, unverified=a.accept_unverified_base)
 
 

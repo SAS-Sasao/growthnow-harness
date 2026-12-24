@@ -813,6 +813,82 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>画面の項目と動きの原本は設計の YAML（<code class="nw">specs/design/{業務}/screens/</code>）。<code class="nw">frontend-design</code> は見た目の選び方の指針</li>
 <li><code class="nw">.claude/settings.json</code> の <code class="nw">enabledPlugins</code> で有効にし、Actions は claude-code-action の <code class="nw">plugins</code> で入れる</li>
 </ul>
+<h3 id="s-9-1-画面の型と共通部品-方法と出典">9.1 画面の型と共通部品（方法と出典）</h3>
+<p>画面の繰り返しは人に聞かれる前に道具が数え、担当は候補の採否と理由を書き、決めた型と部品を原本 <code>docs/02-design/02-screens/ui-parts.yaml</code> に持つ。
+当てた方法は次のとおり。確かめ方の無い方法は「当てなかった理由」に書く。</p>
+<div class="tbl">
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>出典</th>
+<th>実務で何をするか</th>
+<th>当てた所</th>
+<th>確かめ方</th>
+<th>当てなかった理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">3 回目で共通にする（Rule of three）</div></td>
+<td><div class="cw xl">https://en.wikipedia.org/wiki/Rule_of_three_(computer_programming) ・記事「The Rule of Three」https://blog.codinghorror.com/rule-of-three/ （個人のブログ）</div></td>
+<td><div class="cw">2 か所の似た作りはそのままにし、3 か所目で取り出す。再利用の部品は 3 つの違う使い所で試す</div></td>
+<td><div class="cw"><code class="nw">common_scan</code> の候補の閾値 3 か所（仮の値。<code class="nw">meta.threshold</code> で案件が変える）</div></td>
+<td><div class="cw">閾値のテスト。試しの案件で誤検知を数えて見直す</div></td>
+<td><div class="cw">区分の値の写しは 2 画面で候補にする（使い回しでなく、値の正をエンティティに置くため）</div></td>
+</tr>
+<tr>
+<td><div class="cw">部品の棚卸し（interface inventory）</div></td>
+<td><div class="cw xl">https://bradfrost.com/blog/post/interface-inventory/ ・Atomic Design 4 章 https://atomicdesign.bradfrost.com/chapter-4/</div></td>
+<td><div class="cw">全部の部品を集めて分類し、残す・直す・まとめるを決め、繰り返し見直す</div></td>
+<td><div class="cw"><code class="nw">common_scan scan</code> と <code class="nw">common-candidates.yaml</code> の採る・採らない・保留、4 回の見直し</div></td>
+<td><div class="cw">UI10</div></td>
+<td><div class="cw">画面の撮影で集める手順は使わない（設計の段は画面が無い）</div></td>
+</tr>
+<tr>
+<td><div class="cw">部品の変更・追加・廃止を分けて扱う</div></td>
+<td><div class="cw xl">Atomic Design 5 章 https://atomicdesign.bradfrost.com/chapter-5/</div></td>
+<td><div class="cw">変更の種類を分け、廃止は置き換え先を示して知らせ、誰が承認しどう伝えるかを決める</div></td>
+<td><div class="cw">型・部品・共通メッセージの <code class="nw">status: 廃止</code> と <code class="nw">replaced_by</code>。承認は画面一覧の承認、伝達は改版履歴</div></td>
+<td><div class="cw">UI14（廃止を使うと知らせ、仕様の版の確定ではエラー）</div></td>
+<td><div class="cw">変更の提案の窓口は、案件の問合せと決定の記録を使う（専用の会は置かない）</div></td>
+</tr>
+<tr>
+<td><div class="cw">値を素の値と意味の名前の 2 段で持つ（デザイントークン）</div></td>
+<td><div class="cw xl">https://www.designtokens.org/tr/drafts/format/ （下書きの版）・https://github.com/digital-go-jp/design-tokens</div></td>
+<td><div class="cw">色と寸法に名前を付け、画面と実装は意味の名前で引く</div></td>
+<td><div class="cw"><code class="nw">ui-parts.yaml</code> の <code class="nw">tokens</code></div></td>
+<td><div class="cw">UI13（切れた参照はエラー・値の直書き・文字の対比）</div></td>
+<td><div class="cw">色の成分の表現と他の道具への書き出しは未実装</div></td>
+</tr>
+<tr>
+<td><div class="cw">使いやすさの基準</div></td>
+<td><div class="cw xl">WCAG 2.2 https://www.w3.org/TR/WCAG22/</div></td>
+<td><div class="cw">対比・キーボード・押す所の大きさ・状態の知らせを部品ごとに決める</div></td>
+<td><div class="cw">部品の <code class="nw">a11y</code> と <code class="nw">contrast</code> の組</div></td>
+<td><div class="cw">UI12・UI13</div></td>
+<td><div class="cw">支援技術の利用者の評価は人が要る</div></td>
+</tr>
+<tr>
+<td><div class="cw">決まりを機械で読める形にし、機械で見られない分を分けて持つ</div></td>
+<td><div class="cw xl">記事「DESIGN.md + 壊れたら気づくハーネス」https://zenn.dev/tsubotax/articles/7f0d3693f70e2f （個人。禁止の型 76 件のうち自動で見つかるのは 19 件だった例）・デジタル庁 DS-930 1.0 の 4.2</div></td>
+<td><div class="cw">規則ごとに自動か人かの印を付け、人が見る量を知る</div></td>
+<td><div class="cw">部品の決め事の各行の <code class="nw">checked_by</code>（検査の番号か 目視）</div></td>
+<td><div class="cw">UI15（目視の件数）</div></td>
+<td><div class="cw">目視の行を機械に移すのは、誤検知を数えてから</div></td>
+</tr>
+<tr>
+<td><div class="cw">業務の画面は部品の元の道具を直接使わせない</div></td>
+<td><div class="cw xl">DS-930 1.0 の 3.4.3（点検表と自動の検査を合わせる）</div></td>
+<td><div class="cw">表や窓の道具は共有の部品だけが読み込む</div></td>
+<td><div class="cw">部品の <code class="nw">wraps</code> と実装の検査（<code class="nw">src/web</code>）。社内向けと社外向けの読み込みも止める</div></td>
+<td><div class="cw">UI11（コメントと文字列を除いて読み込みを引く。別名は tsconfig の paths）</div></td>
+<td><div class="cw">言い換えて写した文言は機械で見ない（レビューで目視）。API の直の呼び出しと色の直書きは次の版の lint（後でやること 245）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>止める相手は、担当が気づかずに作る繰り返しと作り直しである。わざと避ける書き方（実行時に組み立てた読み込み・名前を変えた再公開）までは止めず、そこはレビューで見る。</p>
 <h2 id="s-10-チームの終わり方">10. チームの終わり方</h2>
 <p>各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（<code class="nw">tools/render.py</code>）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージとフェーズゲートのタグは人。</p>
 <h3 id="s-10-1-検査の警告の重さ">10.1 検査の警告の重さ</h3>
@@ -1007,7 +1083,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td data-label="いつ">PR（コードを含む）</td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw">根の tests・手順書の HTML の確かめ・<code class="nw">payload/tests</code>（3 組に分けて同時に）・<code class="nw">spec_check</code></div></td>
+<td data-label="回すもの"><div class="cw">根の tests・手順書の HTML の確かめ・<code class="nw">payload/tests</code>（3 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）・<code class="nw">spec_check</code></div></td>
 </tr>
 <tr>
 <td data-label="いつ">PR（md と docs/ だけ）</td>
@@ -1052,7 +1128,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td data-label="目印"><code class="nw">needs_chromium</code></td>
 <td data-label="要るもの"><div class="cw">Playwright の Chromium</div></td>
-<td data-label="回る場所">nightly・手元</td>
+<td data-label="回る場所">PR（<code class="nw">html</code> の job）・nightly・手元</td>
 </tr>
 <tr>
 <td data-label="目印"><code class="nw">needs_trial</code></td>

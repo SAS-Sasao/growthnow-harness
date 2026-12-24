@@ -253,6 +253,11 @@ def test_モードの読み方はフェーズゲートと同じ(tmp_path, block,
     assert (bash("vercel deploy", tmp_path)[0] == "deny") is on, block
 
 
+# 配る雛形の中身の確かめ。案件は自分の原本や設定を書き換えるので、汎用版でだけ行う
+GENERIC = pytest.mark.skipif(not (ROOT.parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する")
+
+
+@GENERIC
 def test_ひな形の設定はモードが_local_で_新しい旗は無い():
     text = (ROOT / "project.yaml").read_text(encoding="utf-8")
     d = yaml.safe_load(text.replace('"{{', '"').replace('}}"', '"'))

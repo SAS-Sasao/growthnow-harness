@@ -5,6 +5,7 @@
 # 2026-12-24: 台帳の PR の間に main へ入った検査 MG1・MG1.区分・MG1.廃止・MG1.要件（マイグレーションの帳票の検査）を、台帳を入れる前のものとして足した。
 # 2026-12-24: 同じく台帳の PR の間に main へ入った検査 U6（確定の一覧に無い契約のテスト。#50）を足した。
 # 2026-12-24: 同じく検査 Q5.語（内部の問合せにだけある語。#57）を足した。凍結の取り直しを要らなくする案は backlog 301。
+# 2026-12-24: main を 0.7.28 まで取り込んだとき、台帳の PR の間に main へ入った点検表 dev-plan・ui-parts、観点 design-reviewer#画面の揃い、検査 BO1・E4・O3・Y6・UI1〜UI15 を足した（0.7.20〜0.7.28）。
 frozen_on: 2026-12-24
 agents:
 - biz-analyst
@@ -46,6 +47,7 @@ checklists:
 - common-functions
 - common-screens
 - data-protection
+- dev-plan
 - ds120-project-plan
 - implementability
 - infra-policy
@@ -56,12 +58,14 @@ checklists:
 - pj-management
 - test-design
 - test-plan
+- ui-parts
 viewpoints:
 - design-reviewer#セキュリティ
 - design-reviewer#テストのしやすさ
 - design-reviewer#データ
 - design-reviewer#図と詳細
 - design-reviewer#技術スタックの確定
+- design-reviewer#画面の揃い
 - req-reviewer#図と詳細
 - req-reviewer#整合
 - req-reviewer#決定の跡
@@ -81,6 +85,7 @@ check_levels:
 - A1
 - A2
 - B1
+- BO1
 - C1
 - C2
 - D1
@@ -120,6 +125,7 @@ check_levels:
 - E1
 - E2
 - E3
+- E4
 - F1
 - F2
 - G3
@@ -158,6 +164,7 @@ check_levels:
 - MG1.要件
 - O1
 - O2
+- O3
 - P2
 - Q1
 - Q1.未定
@@ -187,6 +194,21 @@ check_levels:
 - TC6
 - U1
 - U6
+- UI1
+- UI10
+- UI11
+- UI12
+- UI13
+- UI14
+- UI15
+- UI2
+- UI3
+- UI4
+- UI5
+- UI6
+- UI7
+- UI8
+- UI9
 - V2
 - V3
 - V4
@@ -206,6 +228,7 @@ check_levels:
 - W9
 - X1
 - Y4
+- Y6
 - Z1
 - Z1.原本
 - Z2

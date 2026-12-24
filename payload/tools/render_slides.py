@@ -45,6 +45,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import doc_style as DS  # noqa: E402  （templates/style.yaml の読み込み）
 import gen_fingerprint as FP  # noqa: E402  （指紋に入れる定義を絞る）
@@ -52,6 +53,7 @@ import people as PPL  # noqa: E402  （人の ID を呼び名に。オーナー�
 import doc_map  # noqa: E402  （成果物の関連の図。位置づけの枚）
 import refs as REFS  # noqa: E402  （根拠の ID を文書の名前と節・頁に）
 import revisions as REV  # noqa: E402  （改版履歴）
+import import_base as IB  # noqa: E402  （取り込みの前の確かめの記録）
 import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
 import inquiries as INQ  # noqa: E402  （内部の問合せは客先向けのスライドに出さない）
 import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
@@ -60,7 +62,7 @@ HERE = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = HERE / "templates/slides/growthnow-slides.pptx"
 SLIDES_DIR = HERE / "templates/slides"
 PEOPLE = PPL.People()   # render() が案件の stakeholders.yaml で入れ替える
-SH_RE = re.compile(r"\bSH-\d{2,3}\b")
+SH_RE = re.compile(rf"\b{id_shapes.of('SH')}\b")
 YAML_RE = re.compile(r"[\w./-]+\.ya?ml\b")
 # 原本の項目名（人が読む面に出さない）。英小文字の語として現れたら崩れ（作った注記・札）。表の升は原本の文のことがあるので警告
 YAML_KEYS = ("side", "label", "when", "flow", "actor", "decision", "master_schedule", "milestones", "branch", "next", "steps", "kind", "outcome", "outcomes",
@@ -79,7 +81,7 @@ def yaml_word(text) -> str:
     return YAML_RE.sub(lambda m_: YAML_WORDS.get(re.sub(r"\.ya?ml$", "", m_.group(0).rsplit("/", 1)[-1]), "元の記録"), str(text))
 
 
-ID_ONLY = re.compile(r"^\s*[A-Z]{1,5}-[A-Z0-9]+(?:[-.][A-Z0-9]+)*(?:〜\d+)?(?:\s*[・、]\s*[A-Z]{1,5}-[A-Z0-9]+(?:[-.][A-Z0-9]+)*(?:〜\d+)?)*\s*$")  # ID（の並び）だけの文字
+ID_ONLY = id_shapes.ONLY_IDS_RE
 MAPPING = SLIDES_DIR / "r01.yaml"   # 引数を省いたときの対応表（render・coverage の既定。CLI は省くと全部回す）
 CHECKLISTS = HERE / "templates/checklists"
 
@@ -511,7 +513,9 @@ SHAPE_OF = {"rect": MSO_SHAPE.RECTANGLE, "diamond": MSO_SHAPE.DIAMOND, "document
             "oval": MSO_SHAPE.OVAL, "round2": MSO_SHAPE.ROUND_2_SAME_RECTANGLE, "manual": MSO_SHAPE.FLOWCHART_MANUAL_OPERATION,
             "display": MSO_SHAPE.FLOWCHART_DISPLAY, "gear": MSO_SHAPE.GEAR_6, "card": MSO_SHAPE.FLOWCHART_CARD,
             "tape": MSO_SHAPE.FLOWCHART_PUNCHED_TAPE, "arc": MSO_SHAPE.BLOCK_ARC, "or": MSO_SHAPE.FLOWCHART_OR,
-            "offpage": MSO_SHAPE.FLOWCHART_OFFPAGE_CONNECTOR, "chevron": MSO_SHAPE.CHEVRON, "pentagon": MSO_SHAPE.PENTAGON}
+            "offpage": MSO_SHAPE.FLOWCHART_OFFPAGE_CONNECTOR, "chevron": MSO_SHAPE.CHEVRON, "pentagon": MSO_SHAPE.PENTAGON,
+            "round": MSO_SHAPE.ROUNDED_RECTANGLE, "triangle": MSO_SHAPE.ISOSCELES_TRIANGLE, "cross": MSO_SHAPE.CROSS,
+            "cube": MSO_SHAPE.CUBE, "teardrop": MSO_SHAPE.TEAR}
 STYLE = {  # style → 塗り・線・線の種類・太字・線の太さ
     "node": dict(fill=PAPER, line=AI, dash=False, bold=False, line_w=1.0),
     "node_strong": dict(fill=PAPER, line=AI, dash=False, bold=True, line_w=1.5),
@@ -526,6 +530,7 @@ STYLE = {  # style → 塗り・線・線の種類・太字・線の太さ
     "zone": dict(fill=PAPER, line=RULE, dash=False, bold=False, line_w=0.75),
     "zone_dash": dict(fill=PAPER, line=RULE, dash=True, bold=False, line_w=0.75),
     "frame": dict(fill=None, line=RULE, dash=False, bold=False, line_w=0.75),
+    "scope": dict(fill=None, line=INK, dash=True, bold=False, line_w=1.75),       # 業務全体図の範囲の破線
     "lane": dict(fill=PAPER, line=RULE, dash=False, bold=False, line_w=0.75),
     "lane_system": dict(fill=AI_TINT, line=RULE, dash=False, bold=False, line_w=0.75),
     "lane_head": dict(fill=PAPER, line=RULE, dash=False, bold=False, line_w=0.75),
@@ -589,6 +594,33 @@ def icon_items(kind, x, y, s, name):
         add("arc", "icon_fill", 0.0, 0.2, 1.0, 1.0)
     elif kind == "network":
         add("or", "icon_line", 0.05, 0.05, 0.9, 0.9)
+    elif kind == "office":          # 拠点（業務全体図。HTML の diagrams.glyph と同じ名前）: 窓のある建物
+        add("rect", "icon_line", 0.2, 0.0, 0.6, 1.0)
+        for dy in (0.18, 0.48):
+            add("rect", "icon_fill", 0.33, dy, 0.12, 0.14)
+            add("rect", "icon_fill", 0.55, dy, 0.12, 0.14)
+    elif kind == "store":           # 日よけのある店
+        add("rect", "icon_fill", 0.0, 0.08, 1.0, 0.24)
+        add("rect", "icon_line", 0.1, 0.32, 0.8, 0.68)
+        add("rect", "icon_fill", 0.4, 0.6, 0.2, 0.4)
+    elif kind == "warehouse":       # 三角屋根と大きな戸
+        add("triangle", "icon_line", 0.0, 0.0, 1.0, 0.4)
+        add("rect", "icon_line", 0.08, 0.4, 0.84, 0.6)
+        add("rect", "icon_fill", 0.3, 0.56, 0.4, 0.44)
+    elif kind == "hospital":        # 十字のある建物
+        add("rect", "icon_line", 0.08, 0.08, 0.84, 0.92)
+        add("cross", "icon_fill", 0.2, 0.22, 0.6, 0.6, adj=[0.37])
+    elif kind == "factory":         # 煙突と屋根
+        add("rect", "icon_fill", 0.74, 0.0, 0.16, 0.5)
+        add("triangle", "icon_line", 0.0, 0.3, 0.36, 0.22)
+        add("triangle", "icon_line", 0.36, 0.3, 0.36, 0.22)
+        add("rect", "icon_line", 0.0, 0.52, 1.0, 0.48)
+    elif kind == "place":
+        add("teardrop", "icon_line", 0.15, 0.05, 0.7, 0.7, adj=[1.0])
+    elif kind == "data":
+        add("can", "icon_line", 0.15, 0.05, 0.7, 0.9)
+    elif kind == "goods":
+        add("cube", "icon_line", 0.05, 0.05, 0.9, 0.9)
     return out
 
 
@@ -645,6 +677,11 @@ def elem_items(kind, eid, x, y, w, h, text, tbd=False, role="AR", pt=10, multi=F
     return out
 
 
+def count_of(n: int, noun: str) -> str:
+    """題に書く数え方。「つ」は 9 までしか使えないので、10 からは「14 の業務」の形にする。"""
+    return f"{n} つの{noun}" if n <= 9 else f"{n} の{noun}"
+
+
 def legend_items(entries, x, y, w, pt=10, compact=False):
     """凡例: [(種類, 文字)] を形つきで並べる。種類は elem・icon・style の別を持つ。compact: 行を低く・間を詰める。返す: (図形の一覧, 高さ)。"""
     items, cx, cy, rowh = [], x, y, (Inches(0.22) if compact else Inches(0.3))
@@ -662,6 +699,9 @@ def legend_items(entries, x, y, w, pt=10, compact=False):
                       if it["type"] == "node"]
         elif how == "icon":
             items += icon_items(kind, cx, cy + Inches(0.02), min(sw, rowh - Inches(0.04)), f"凡例:{kind}")
+        elif how == "rule":   # 矢じりの無い線（kind: solid・dash）
+            items.append({"type": "rule", "x1": cx, "y1": cy + rowh // 2, "x2": cx + sw, "y2": cy + rowh // 2, "dash": kind == "dash",
+                          "color": "muted", "w": 1.25, "name": f"凡例:{label}"})
         elif how == "shape":
             shape, style = kind
             items.append({"type": "node", "id": f"凡例:{label}", "role": "凡例", "shape": shape, "style": style,
@@ -919,8 +959,7 @@ def build_template(path: pathlib.Path = TEMPLATE) -> pathlib.Path:
 def _fix_props(prs, title):
     cp = prs.core_properties
     cp.title = title
-    cp.author = "GrowthNow ハーネス"
-    cp.last_modified_by = "GrowthNow ハーネス"
+    cp.author = cp.last_modified_by = ""   # 発注元が読むファイルに道具の名前を残さない
     fixed = datetime.datetime(2026, 12, 19, 0, 0, 0)
     cp.created = cp.modified = fixed
     cp.revision = 1
@@ -1155,7 +1194,8 @@ def human(t: str) -> str:
     if hasattr(PEOPLE, "prose"):
         t = PEOPLE.prose(t)
     # people の索引に名前の無い ID（非機能の NF 等）は、この生成器の索引（requirement も名前に使う）で言い換える
-    t = PROSE_ID.sub(lambda m_: NAMES[m_.group(0)][0] if m_.group(0) in NAMES and not SH_RE.fullmatch(m_.group(0)) else m_.group(0), t)
+    t = PPL.put_names(t, PROSE_ID, lambda m_: (NAMES[m_.group(0)][0], True) if m_.group(0) in NAMES and not SH_RE.fullmatch(m_.group(0))
+                         else (m_.group(0), False))
     if SH_RE.search(t):
         t = PEOPLE.humanize(t)
     if YAML_RE.search(t):
@@ -3568,6 +3608,8 @@ def load_yaml(root: pathlib.Path, rel: str):
         key = str(p)
     READ.add(key)
     data = yaml.safe_load(p.read_text(encoding="utf-8"))
+    if p.name == "plan.yaml":   # フェーズゲートの版は呼び名で出す
+        data = REV.gate_words(data)
     if p.name == "inquiries.yaml":   # 内部の問合せは客先向けのスライドに出さない
         data = INQ.client_view(data)
     return VIEW(key, data) if VIEW else data
@@ -3660,6 +3702,14 @@ def render(root: pathlib.Path, out: pathlib.Path, mapping_path: pathlib.Path = M
         VIEW = None
 
 
+def cover_text(revs: list) -> str:
+    """表紙の版の行。改版履歴の最後の行と同じ版を出す（「案」は承認の前）。"""
+    if not revs:
+        return "版: 作業中（未承認）"
+    v = str(revs[-1][0])
+    return f"版: {v}（{'承認前' if v.endswith('案') else '承認済'}）"
+
+
 def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     global PEOPLE
     PEOPLE = PPL.load_names(root) if hasattr(PPL, "load_names") else PPL.load(root)   # 人の呼び名と、人以外の ID の名前（文の言い換え）
@@ -3686,15 +3736,16 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     proj = load_yaml(root, "project.yaml") or {}
     s = deck.add("表紙", doc["title"])
     pj = proj.get("project", proj) if isinstance(proj, dict) else {}
+    revs = (FRONT.get(doc["id"]) or {}).get("revisions")
+    cover = cover_text(revs or [])   # 版は render.py が渡す改版履歴の行から（原本が変わったかは render.py が知っている）
+    if revs is None:   # render.py を通さずに作るとき: 承認のタグと改版の記録から（承認前の行は出さない）
+        revs = REV.table_rows(REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", PEOPLE.name))
     s.placeholders[1].text = "\n".join([str(pj.get("name") or doc.get("project", "案件の名前")),
-                                        "版: 作業中（未承認）", f"文書 ID: {doc['id']}"]
+                                        cover, f"文書 ID: {doc['id']}"]
                                        + (["社内用（客先と Pages には出さない）"] if str(doc.get("audience") or "") == "社内" else []))
     global REF
     cat = (FRONT.get(doc["id"]) or {}).get("catalog") or load_yaml(root, "docs/documents.yaml") or {}   # render.py は分けた版を含む目録を渡す
     REF = REFS.Refs(root, cat, REFS.load_inputs(root))
-    revs = (FRONT.get(doc["id"]) or {}).get("revisions")
-    if revs is None:   # render.py を通さずに作るとき: 承認のタグと改版の記録から（承認前の行は出さない）
-        revs = REV.table_rows(REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", PEOPLE.name))
     front_pages(deck, root, cat, doc["id"], revs)
     toc_at = len(prs.slides)
     deck.front = False
@@ -4008,7 +4059,7 @@ def fill_pages(deck):
             for r in texts(shp):
                 if REFS.PAGE_OPEN in r.text:
                     continue
-                for rid in re.findall(r"[A-Z]{1,4}-[A-Z]{0,3}\d{1,4}(?:-[A-Z0-9]{1,4})*", r.text):
+                for rid in id_shapes.BODY_RE.findall(r.text):
                     where.setdefault(rid, n)
 
     def sub(m_):
@@ -4088,7 +4139,7 @@ def source_exists(root, rel) -> bool:
 
 
 ID_COLS = re.compile(r"^(ID|#|根拠|RFP|問合せ|未決|出典|決定|要望|関連|元|FN|BR|SC)\b|の ID$|（ID）$")
-PROSE_ID = re.compile(r"\b(?!DOC-)[A-Z]{1,4}-[A-Z]{0,3}\d{1,3}(?:-[A-Z0-9]{1,4})*\b")
+PROSE_ID = id_shapes.PROSE_RE
 
 
 def prose_ids(path) -> list[dict]:
@@ -4809,7 +4860,7 @@ def r_matrix(deck, root, sec):
     """会議体の出席: 行は役割（名前が主・ID は括弧）、列は会議体の名前。見出しに ID や番号だけを置かない。"""
     st = load_yaml(root, sec["source"]) or {}
     meets = st.get("meetings", [])
-    people = sorted({a for m_ in meets for a in (m_.get("attendees") or []) if isinstance(a, str) and re.match(r"SH-\d+", a)}, key=lambda x: int(x.split("-")[1]))
+    people = sorted({a for m_ in meets for a in (m_.get("attendees") or []) if isinstance(a, str) and re.match(id_shapes.of("SH"), a)}, key=lambda x: int(x.split("-")[1]))
     roles = {x["id"]: x["role"] for x in st.get("items", [])}
     cols = ["役割 ＼ 会議体"] + [str(m_["name"]) for m_ in meets]
     rows = [[f"{roles.get(p_, p_)}（{p_}）"] + ["○" if p_ in (m_.get("attendees") or []) else "" for m_ in meets] for p_ in people]
@@ -4834,6 +4885,205 @@ def r_compare(deck, root, sec):
                     detail=(f"{sec['detail']}・{it['id']}" if sec.get("detail") else it["id"]), note=sec.get("note"), source=sec.get("source_label"))
 
 
+# ---------------------------------------------------------------- 業務全体図（HTML の diagrams.fig_business_overview と同じ組み立てと配置。tools/business_overview.py）
+def _bo_width(text, pt) -> float:
+    """1 行の字の幅（pt）。PowerPoint は LibreOffice より 1 割ほど広いので見込む。"""
+    return text_width_em(text) * pt * 1.12
+
+
+def _bo_items(m, g, x0, y0) -> list[dict]:
+    """business_overview.layout の結果（単位 pt）→ 図形の一覧。箱は「全体:{key}」、線は「線:{a}→{b}」。"""
+    import business_overview as BO
+    fs = g["fs"]
+
+    def X(v):
+        return int(x0 + Pt(v))
+
+    def Y(v):
+        return int(y0 + Pt(v))
+
+    def D(v):
+        return int(Pt(v))
+
+    def node(nid_, x, y, w, h, style, shape="rect", role="全体", **k):
+        return {"type": "node", "id": nid_, "role": role, "x": X(x), "y": Y(y), "w": D(w), "h": D(h), "text": "", "style": style,
+                "shape": shape, **k}
+
+    def words(x, y, w, h, t, size, bold=False, align="left", color="ink"):
+        h = max(h, size * 1.3 + 3)   # 枠の上下の余白（約 3pt）の分を足す。足りないと崩れの検査で「あふれる見込み」になる
+        return {"type": "text", "x": X(x), "y": Y(y - 1), "w": D(w), "h": D(h), "text": t, "pt": size, "bold": bold, "align": align,
+                "color": color, "name": "全体の字"}
+
+    fx, fy, fw, fh = g["frame"]
+    items = [node("frame", fx, fy, fw, fh, "system", role="全体の枠")]
+    items.append(node("scope", *g["scope"], "scope", role="全体の範囲"))
+    lx, ly, lw, lh = g["scope_label"]
+    items.append(words(lx, ly + 2, lw + fs * 3, lh, "この案件の範囲", fs, True))
+    tx, ty, tw, th = g["title"]
+    items += icon_items("newsys", X(tx + 2), Y(ty + 3), D(fs + 3), "全体の印")
+    items.append(words(tx + fs + 10, ty + 1, tw + fs * 2, fs * 1.8, m["system"], fs + 1, True))
+    for b in g["boxes"]:
+        x, y, w, h, kind, n = b["x"], b["y"], b["w"], b["h"], b["kind"], b["node"]
+        if kind == "proc":
+            items.append(node(b["key"], x, y, w, h, "tbd" if n.get("ghost") else "node_strong", "round", adj=[0.14]))
+        elif kind == "org":
+            items.append(node(b["key"], x, y, w, h, "actor"))
+        else:
+            items.append(node(b["key"], x, y, w, h, "system", "external"))
+        yy = y + (h - BO._rows_height(b["rows"], fs)) / 2 + fs * 0.6
+        for i, r in enumerate(b["rows"]):
+            if r.get("big"):
+                s_ = r["size"]
+                items += icon_items(r["big"], X(x + w / 2 - s_ / 2), Y(yy - 1), D(s_), f"全体の印:{b['key']}")
+                yy += s_ + fs * 0.2
+                continue
+            size = r["size"]
+            iw = fs * 1.6 if r["icon"] else 0
+            tw_ = max(_bo_width(t, size) for t in r["lines"]) + 7
+            left = x + (w - tw_ - iw) / 2
+            if r["icon"]:
+                items += icon_items(r["icon"] if r["icon"] != "app" else "newsys", X(left), Y(yy + size * 0.18), D(size * 1.02),
+                                    f"全体の印:{b['key']}:{i}")
+            for t in r["lines"]:
+                if r["icon"]:
+                    items.append(words(left + iw - 2, yy, tw_ + 4, size * 1.3, t, size, r["bold"]))
+                else:
+                    items.append(words(x + 1, yy, w - 2, size * 1.3, t, size, r["bold"], "center"))
+                yy += size * 1.3
+            yy += fs * 0.2
+    for r in g["routes"]:
+        items.append({"type": "edge", "from": r["a"], "to": r["b"], "pts": [(X(a), Y(b_)) for a, b_ in r["pts"]],
+                      "arrow": r["directed"], "dash": not r["stated"], "name": f"線:{r['a']}→{r['b']}"})
+    for i, lb in enumerate(g["labels"]):
+        ix = 0.0
+        icon = BO.BY_GLYPH.get(lb["by"])
+        if icon and not lb["mark"]:
+            items += icon_items(icon, X(lb["x"] + 0.5), Y(lb["y"] + 2), D(fs - 2), f"全体の印:札{i}")
+            ix = fs * 1.4
+        for k, line in enumerate(lb["lines"]):
+            ls = g["label_size"]
+            items.append(words(lb["x"] + ix - 2, lb["y"] + ls * 1.25 * k, lb["w"] - ix + 6, ls * 1.3, line, ls))
+    return items
+
+
+def _bo_legend(m, x, y, w) -> tuple[list[dict], int]:
+    import business_overview as BO
+    entries = [(("round", "node_strong"), "業務", "shape"), (("rect", "system"), "作るシステム", "shape"),
+               (("external", "system"), "外のシステム", "shape"), ("user_ext", "社外の組織・人", "icon"), ("user", "担当", "icon"),
+               ("office", "拠点", "icon")]   # 範囲の枠は図の中の名札で示すので、凡例に重ねない
+    if any(ln["stated"] and not ln["directed"] for ln in m["links"]):
+        entries.append(("solid", "向き未記載", "rule"))
+    if any(not ln["stated"] for ln in m["links"]):
+        entries.append(("dash", "渡すもの未記載", "rule"))
+    entries += [(BO.BY_GLYPH[k], BO.BY_NAME[k], "icon") for k in BO.BY_GLYPH if any(ln["by"] == k and ln["what"] for ln in m["links"])]
+    return legend_items(entries, x, y, w, pt=MIN_PT, compact=True)
+
+
+def _bo_layout(m, W_pt, H_pt, fs):
+    """スライドの幅に合わせた配置（外の組織・システムの列と線の隙間を HTML より詰める）。隙間は広い方から試す（枚の高さを使う）。"""
+    import business_overview as BO
+    n = len(m["procs"])
+    cols = [2] if n <= 4 else [3, 4] if n <= 9 else [4, 5]
+    return BO.best_layout(m, W=W_pt, fs=fs, measure=_bo_width, cols_list=cols, max_h=H_pt, gaps=(6.0, 4.4, 3.4, 2.8, 2.2, 1.8),
+                          ext_w=94, channel=58, gap_x=48)
+
+
+def _bo_under(m, g) -> list[str]:
+    """図と凡例の下に置く文（番号にした札・引けなかったつながり・描かない業務）。"""
+    import business_overview as BO
+    nm = BO.names(m)
+    out = []
+    if g["marks"]:
+        out.append("番号の渡すもの: " + "／".join(f"{k} {v}" for k, v in g["marks"]))
+    if g["missed"]:
+        out.append("図に引けなかったつながり（表にはある）: " + "／".join(f"{nm.get(x['a'], x['a'])} → {nm.get(x['b'], x['b'])}" for x in g["missed"]))
+    if m.get("excluded") and (m.get("page") or (1, 1))[0] == 1:
+        out.append("全体図に描かない業務: " + "、".join(n for n, _ in m["excluded"]))
+    return out
+
+
+def _bo_under_h(m, g, W_pt) -> float:
+    text = "　".join(_bo_under(m, g))
+    return math.ceil(_bo_width(text, MIN_PT) / W_pt) * MIN_PT * 1.45 if text else 0.0
+
+
+def _bo_fit(m, W_pt, H_pt):
+    """図と下の文が高さに入る配置（引けない線と番号の札が少ない方、同じなら大きい字）。入らなければ None。
+    引けない線は図の下の文に回すので、それだけでは分けない（全体図は 1 枚で書く）。"""
+    best = None
+    for fs in (12, 11, MIN_PT):
+        for spare in (0, 1, 2):   # 下の文に使う行の分だけ、図の高さを詰めて組み直す
+            g = _bo_layout(m, W_pt, H_pt - spare * MIN_PT * 1.45, fs)
+            if g["H"] + _bo_under_h(m, g, W_pt) > H_pt:
+                continue
+            key = (len(g["missed"]), len(g["marks"]))
+            if best is None or key < best[0]:
+                best = (key, g)
+            break
+        if best and best[0] == (0, 0):
+            break
+    return best[1] if best else None
+
+
+def r_business_overview(deck, root, sec):
+    """業務全体図の枚。業務が多くて下限の字でも高さに入らないときだけ、業務を並び順に 2 枚、3 枚… に分ける
+    （別の枚の業務は名前だけの破線の箱で残す）。担当・拠点・使うシステム・相手の表は付録に出す。
+    原本に記載が無くて描けない・向きや中身を示せない項目は、枚の下の帯の「未確認」に出す（長ければ件数だけにして、全文は付録）。"""
+    import business_overview as BO
+    import diagrams as DG
+    src = sec["source"]
+    data = {k: load_yaml(root, v) or {} for k, v in (
+        ("business-requirements", src["business"]),
+        ("stakeholders", src.get("stakeholders", "docs/01-requirements/02-business/stakeholders.yaml")),
+        ("functional-requirements", src.get("functional", "docs/01-requirements/03-system/functional-requirements.yaml")),
+        ("architecture", src.get("architecture", "docs/01-requirements/03-system/architecture.yaml")))}
+    DG.set_people(data)
+    m = BO.model(data, DG.flow_model)
+    if not m or not m["procs"]:
+        missing_source_slide(deck, sec, sec_sources(sec))
+        return
+    title = _msg(sec, f"業務全体図: {m['system'] + 'の ' if m['named'] else ''}{count_of(len(m['procs']), '業務')}と、社内外のやり取り")
+    W_pt = (W - 2 * MARGIN) / Pt(1)
+    gaps = BO.gaps(m)
+    full = "　".join(head + (": " + "・".join(f"{n}（{i}）" if i else n for n, i in items) if items else "") for _, head, items in gaps)
+    half = (W - 2 * MARGIN - Inches(0.3)) // 2 - Inches(0.08)   # 下の帯の半分（詳細と並ぶ幅）に 2 行まで
+    long = bool(full) and est_lines("未確認: " + full, half, SIZES["note"], "") > 2
+    note = "　".join(head + (f" {len(items)} 件" if items else "") for _, head, items in gaps) + "（内容は付録）" if long else full
+    legend_h = _bo_legend(m, MARGIN, BODY_TOP, W - 2 * MARGIN)[1]
+    H_pt = (FIG_BOTTOM - BODY_TOP - legend_h - Inches(0.04)) / Pt(1)
+    g = _bo_fit(m, W_pt, H_pt)
+    pages = [(m, g)] if g else []
+    k = 2
+    while not pages:
+        parts = BO.split_pages(m, k)
+        fits = [(p, _bo_fit(p, W_pt, H_pt)) for p in parts]
+        if all(f for _, f in fits):
+            pages = fits
+        elif len(parts) >= len(m["procs"]):   # 業務 1 つずつでも入らないときは、はみ出しを崩れの検査で拾う
+            pages = [(p, f or _bo_layout(p, W_pt, H_pt, MIN_PT)) for p, f in fits]
+        k += 1
+    for i, (pm_, g_) in enumerate(pages):
+        s = deck.add("図・表", title + (f"（{i + 1}/{len(pages)}）" if len(pages) > 1 else ""), covers=sec.get("covers"),
+                     detail=sec.get("detail"), source=sec.get("source_label"), note=(note or None) if i == 0 else None)
+        items = _bo_items(pm_, g_, MARGIN, BODY_TOP)
+        ly = BODY_TOP + int(Pt(g_["H"])) + Inches(0.04)
+        leg, lh_ = _bo_legend(pm_, MARGIN, ly, W - 2 * MARGIN)
+        text = "　".join(_bo_under(pm_, g_))
+        if text:
+            leg.append({"type": "text", "x": MARGIN, "y": ly + lh_, "w": W - 2 * MARGIN, "h": int(Pt(_bo_under_h(pm_, g_, W_pt))),
+                        "text": text, "pt": MIN_PT})
+        draw_layout(s, items + leg)
+    if long:
+        deck.appendix.append(("業務全体図で原本に記載が無い項目", ["内容"],
+                              [[head + (": " + "・".join(f"{n}（{i}）" if i else n for n, i in items) if items else "")] for _, head, items in gaps],
+                              [12.2], ["l"]))
+    deck.appendix.append(("業務ごとの担当・拠点・使うシステム・やり取り（← は受け取る、→ は渡す）",
+                          ["業務", "担当", "拠点", "使うシステム", "やり取りの相手と渡すもの"],
+                          [[r["name"], "・".join(r["actors"]) or ("システム処理" if r["systems"] else "—"), "・".join(r["places"]) or "—", "・".join(r["systems"]) or "—",
+                            "／".join(r["exchanges"]) or "—"] for r in BO.table_rows(m)],
+                          [1.8, 2.2, 1.6, 2.2, 4.6], ["l", "l", "l", "l", "l"]))
+
+
 def r_flow(deck, root, sec):
     b = load_yaml(root, sec["source"]["business"]) or {}
     st = load_yaml(root, sec["source"].get("stakeholders", "docs/01-requirements/02-business/stakeholders.yaml")) or {}
@@ -4846,7 +5096,7 @@ def r_flow(deck, root, sec):
     procs = [bp for bp in b.get("processes", []) if not sec.get("ids") or bp["id"] in sec["ids"]]
     if sec.get("overview", True) and procs:
         deck.sub("業務の全体の流れ")
-        draw_overview(deck, procs, shs, ars, _msg({}, f"業務の全体の流れ: 業務 {len(procs)} つと、業務の間のつながり"), sec.get("detail"), lane_rules, rfp,
+        draw_overview(deck, procs, shs, ars, _msg({}, f"業務の全体の流れ: {count_of(len(procs), '業務')}と、業務の間のつながり"), sec.get("detail"), lane_rules, rfp,
                       sec.get("covers"), sec.get("source_label"))
     for bp in procs:
         lanes, nodes, edges, notes = parse_flow(bp, shs, ars, lane_rules, rfp)
@@ -5192,7 +5442,7 @@ def r_appendix(deck, root, sec):
     deck.appendix = []
 
 
-TYPE_LABEL = {"org": "体制図", "arch": "アーキテクチャ全体図", "table": "表", "matrix": "会議体の表", "compare": "比較表", "flow": "業務フロー",
+TYPE_LABEL = {"business_overview": "業務全体図", "org": "体制図", "arch": "アーキテクチャ全体図", "table": "表", "matrix": "会議体の表", "compare": "比較表", "flow": "業務フロー",
               "money": "見積・費用", "nfr_grade": "非機能要求グレード", "bullets": "本文", "master_schedule": "大日程", "tally": "件数の表",
               "gates": "里程標とフェーズゲート", "wbs": "WBS", "points": "要点", "screens": "画面の図と表", "states": "状態の遷移", "manage": "PJ の運営"}
 
@@ -5370,7 +5620,7 @@ def r_gates(deck, root, sec):
     n_ms = sum(1 for r in rows if r[0] == "里程標")
     known = sum(1 for r in rows if _ym(r[1]) is not None)
     title = _msg(sec, f"里程標 {n_ms}・フェーズゲート {len(rows) - n_ms}。月が決まっているのは {known}、残り {len(rows) - known} は TBD")
-    paged_table(deck, title, ["種類", "時期", "名前", "承認のタグ・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
+    paged_table(deck, title, ["種類", "時期", "名前", "承認・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
                 ["c", "l", "l", "l", "l"], covers_of=lambda ch: sec.get("covers", []), detail=sec.get("detail"), note=sec.get("note"),
                 source=sec.get("source_label"), emph_of=lambda ch: {(ri, 1) for ri, r in enumerate(ch) if "TBD" in r[1]})
 
@@ -6358,11 +6608,74 @@ PLAN_FIGS = {   # 対応表の figure → (要る高さ, 描く)。tools/plan_do
 }
 
 
+def dflow_layout(plan, kind, w, pt):
+    """開発計画の図（工程の流れ・環境の分け方・変更の流れ。HTML の diagrams._fig_dev と同じ並び）の寸法。"""
+    import pj_manage as PM
+    d = PM.dev_flow(kind, plan, name=lambda v: fmt_cell(named(v)))
+    boxes = d["boxes"]
+    n = max(1, len(boxes))
+    cols = n if n <= PM.DEV_ROW_MAX else (n + 1) // 2   # 2 段に分ける（HTML の diagrams._fig_dev と同じ）
+    gap = Inches(0.32 if cols <= 5 else 0.24)
+    bw = int((w - gap * (cols - 1)) / cols)
+    spt = max(MIN_PT, pt - 2)
+    h = max([text_h(b["head"], bw - Inches(0.1), pt) + (text_h(b["sub"], bw - Inches(0.1), spt) if b["sub"] else 0) + Inches(0.08)
+             for b in boxes] or [0])
+    h = max(h, Inches(0.6))
+    under = ["\n".join(b["under"]) for b in boxes]
+    uh = max([text_h(u, bw, spt) for u in under if u] or [0])
+    skip = Inches(0.26) if any(b["dashed"] for b in boxes) else 0
+    step = skip + h + Inches(0.06) + uh   # 1 段の高さ
+    rows = (n + cols - 1) // cols
+    total = step * rows + Inches(0.1) * (rows - 1)
+    return {"boxes": boxes, "cols": cols, "gap": gap, "bw": bw, "h": h, "under": under, "uh": uh, "spt": spt, "skip": skip,
+            "step": step + Inches(0.1), "total": total}
+
+
+def dflow_need(plan, kind, w, pt):
+    m = dflow_layout(plan, kind, w, pt)
+    return m["total"] if m["boxes"] else 0
+
+
+def draw_dflow(slide, plan, kind, x, y, w, pt):
+    """箱を左から右へ。必要なときだけ使う箱（破線）は本線から外し、本線の矢印はその上を通す。"""
+    m = dflow_layout(plan, kind, w, pt)
+    if not m["boxes"]:
+        return 0
+    shapes, cols = [], m["cols"]
+    xs = [x + (i % cols) * (m["bw"] + m["gap"]) for i in range(len(m["boxes"]))]
+    ys = [y + (i // cols) * m["step"] for i in range(len(m["boxes"]))]   # 段の上端
+    for i, b in enumerate(m["boxes"]):
+        top = ys[i] + m["skip"]
+        body = [{"t": b["head"], "pt": pt, "bold": True}] + ([{"t": b["sub"], "pt": m["spt"]}] if b["sub"] else [])
+        shapes.append(box(slide, xs[i], top, m["bw"], m["h"], body, pt=pt, fill=PAPER, line=MUTED if b["dashed"] else AI,
+                          dash=b["dashed"], line_w=1.5, name=f"{'版' if kind == 'doc_versions' else '開発'}の箱:{i + 1}"))
+        if m["under"][i]:
+            textbox(slide, xs[i], top + m["h"] + Inches(0.06), m["bw"], m["uh"], m["under"][i], pt=m["spt"], color=INK, name="箱の下の文")
+    main = [i for i, b in enumerate(m["boxes"]) if not b["dashed"]]
+    for a, b in zip(main, main[1:]):
+        if a // cols != b // cols:   # 段をまたぐ線は引かない（番号が順を示す）
+            continue
+        if b == a + 1:
+            _seg(slide, _site(shapes[a], "right"), _site(shapes[b], "left"), begin=(shapes[a], "right"), end=(shapes[b], "left"),
+                 arrow=True, name="次の箱へ")
+        else:
+            xa, xb, top = xs[a] + m["bw"] // 2, xs[b] + m["bw"] // 2, ys[a] + m["skip"]
+            _seg(slide, (xa, top), (xa, ys[a] + Inches(0.06)), name="次の箱へ")
+            _seg(slide, (xa, ys[a] + Inches(0.06)), (xb, ys[a] + Inches(0.06)), name="次の箱へ")
+            _seg(slide, (xb, ys[a] + Inches(0.06)), (xb, top), arrow=True, name="次の箱へ")
+    for i, b in enumerate(m["boxes"]):
+        if b["dashed"] and i % cols:
+            _seg(slide, _site(shapes[i - 1], "right"), _site(shapes[i], "left"), begin=(shapes[i - 1], "right"), end=(shapes[i], "left"),
+                 arrow=True, dash=True, color=MUTED, name="必要なときの道")
+    return m["total"]
+
+
 def r_manage(deck, root, sec):
     """PJ の目標と達成基準・PJ の運営の 1 つの節・決定の記録の要約を、文＋表（＋図）の枚にする。
     各枚の上に「何を言いたいか・どう読むか」の文（節の lead）を置く。入らない表は次の枚へ（続き）。"""
     import pj_manage as PM
     part = sec["part"]
+    PM.use_origins(root)   # 文書管理のフォルダ構成は案件の目録から、開発計画の環境はインフラ方針から
     src = load_yaml(root, sec["source"]) or {}
     PD = None
     if sec.get("module") == "plan_docs":   # 全体テスト計画・移行計画（tools/plan_docs.py。kind は test か migration）
@@ -6413,14 +6726,21 @@ def r_manage(deck, root, sec):
     room_bottom = TABLE_ROOM
     pages = []   # 各枚: [(上端の y, "text", 文, pt, 色) | (y, "fig") | (y, "table", 見出し, 列, 行, 列の幅, 見出しの高さ)]。置く所は割り付けで決め、描くときはそのまま使う
     lead_h = text_h(lead, min(width, cap_w(pt)) - Inches(0.08), pt, pad=Inches(0.06)) if lead else 0
-    fresh = BODY_TOP + (lead_h + Inches(0.12) if lead else 0)   # 新しい枚で本文を置き始める高さ
+    with_lead_ = BODY_TOP + (lead_h + Inches(0.12) if lead else 0)
+    nxt = sec.get("lead_next") or lead   # 2 枚目からの冒頭の文（lead_next があれば短い 1 行にして、表を置く所を空ける）
+    next_h = text_h(nxt, min(width, cap_w(pt)) - Inches(0.08), pt, pad=Inches(0.06)) if nxt else 0
+    fresh = BODY_TOP + (next_h + Inches(0.12) if nxt else 0)   # 2 枚目から本文を置き始める高さ
+
+    heads_ = []   # 各枚の冒頭の文の行の数（0 か 1）
 
     def new_page():
-        pages.append([(BODY_TOP, "text", lead, pt, AI, False)] if lead else [])
-        return fresh
+        t, y = (nxt, fresh) if pages else (lead, with_lead_)
+        pages.append([(BODY_TOP, "text", t, pt, AI, False)] if t else [])
+        heads_.append(1 if t else 0)
+        return y
 
     def busy():
-        return len(pages[-1]) > (1 if lead else 0)
+        return len(pages[-1]) > heads_[-1]
     y = new_page()
     for bul, t in texts:
         h = text_h(t, min(width, cap_w(pt - 1)) - Inches(0.08) - (bullet_indent(pt - 1) if bul else 0), pt - 1, pad=Inches(0.06))
@@ -6442,6 +6762,8 @@ def r_manage(deck, root, sec):
         fh = doc_need(width, SIZES["box"]) if PM.has_management(src) else 0
     elif fig in ("issue_flow", "risk_flow", "review_flow"):   # 課題管理・リスク管理の流れ（オーナー指摘 98）
         fh = mflow_need(src, part, width, SIZES["box"])
+    elif fig in PM.DEV_FIGS:   # 開発計画の図（工程・環境・変更の流れ）
+        fh = dflow_need(src, fig, width, SIZES["box"])
     elif fig in PLAN_FIGS and PD:
         fh = PLAN_FIGS[fig][0](PD, src, width, SIZES["box"])
     else:
@@ -6476,7 +6798,7 @@ def r_manage(deck, root, sec):
             pages[-1].append((y, "table", head, cols, chunk, widths, hh, tpt_))
             y += need(chunk) + Inches(0.12)
             if rest:
-                head = (head or "") + "（続き）"
+                head = (head or "").removesuffix("（続き）") + "（続き）"
                 y = new_page()
     for i, pg in enumerate(pages):
         t = title if len(pages) == 1 else (f"{title}（{i + 1}/{len(pages)}）" if i == 0 else f"{title}（続き {i + 1}/{len(pages)}）")
@@ -6500,6 +6822,8 @@ def r_manage(deck, root, sec):
                     draw_doc_review(s, src, MARGIN, yy, width, SIZES["box"])
                 elif fig in ("issue_flow", "risk_flow", "review_flow"):
                     draw_mflow(s, src, part, MARGIN, yy, width, SIZES["box"])
+                elif fig in PM.DEV_FIGS:
+                    draw_dflow(s, src, fig, MARGIN, yy, width, SIZES["box"])
                 elif fig in PLAN_FIGS and PD:
                     PLAN_FIGS[fig][1](PD, s, src, MARGIN, yy, width, SIZES["box"])
             elif el[1] == "table":
@@ -6648,6 +6972,43 @@ RENDERERS = {"master_schedule": r_master_schedule, "tally": r_tally, "gates": r_
              "money": r_money, "nfr_grade": r_nfr, "bullets": r_bullets, "appendix": r_appendix, "guide_map": r_guide_map,
              "points": r_points, "screens": r_screens, "states": r_states, "manage": r_manage}
 RENDERERS["screen_flow"] = r_screen_flow
+
+
+def r_system_flow(deck, root, sec):
+    """システム化業務フロー（誰が・どのシステムを使うか。全体 = 業務の単位。tools/system_flow.py）: 図の枚と、対の表の枚。"""
+    import diagrams as DG
+    import system_flow as SF
+    data = {pathlib.PurePosixPath(p).stem: load_yaml(root, p) or {} for p in [sec["source"], *(sec.get("with") or [])]}
+    DG.set_people(data)
+    m = SF.overview_model(data, SF.Refs(data, "req"))
+    lab = sec.get("label") or TYPE_LABEL[sec["type"]]
+    if not m:
+        s = deck.add("本文", lab, covers=sec.get("covers"), detail=sec.get("detail"))
+        box(s, MARGIN, BODY_TOP, W - 2 * MARGIN, Inches(1.2), "業務の手順の流れがまだ無い", dash=True)
+        return
+    width = W - 2 * MARGIN
+    avail = FIG_BOTTOM - BODY_TOP
+    pages = SF.layout(m, avail / Pt(1), width / Pt(1))
+    n = len(m["bands"])
+    for page in pages:
+        k = f"（{page['page']}/{page['pages']}）" if page["pages"] > 1 else ""
+        s = deck.add("図・表", f"{lab}: {count_of(n, '業務')}で、誰がどのシステムを使うか{k}", covers=sec.get("covers"), detail=sec.get("detail"))
+        scale = min(1.0, avail / Pt(page["h"]), width / Pt(page["w"]))
+        SF.draw_pptx(sys.modules[__name__], s, page, int(MARGIN + (width - Pt(page["w"]) * scale) / 2), BODY_TOP, scale)
+    cols = SF.cols_for(m)
+    wide = {"bp": 1.5, "who": 1.8, "step": 3.0, "screen": 1.9, "func": 2.4, "data": 1.6, "ext": 1.1}
+    table = SF.table_rows(data, m)
+    rows = [[r[k] for k, _ in cols] for r in table]
+    note = SF.missing_note(table)
+    lead_table(deck, f"{lab}の対の表（業務 × 担当）",
+               "図の箱を業務と担当ごとに 1 行にした。画面・帳票・機能・データは省かずに全部を並べた。" + (f"{note}。" if note else "")
+               + "".join(f"{x}。" for x in m["notes"]),
+               [t for _, t in cols], rows, [wide[k] for k, _ in cols], detail=sec.get("detail"), covers=sec.get("covers"))
+
+
+RENDERERS["system_flow"] = r_system_flow
+TYPE_LABEL["system_flow"] = "システム化業務フロー"
+RENDERERS["business_overview"] = r_business_overview
 TYPE_LABEL["screen_flow"] = "画面の遷移図"
 
 
@@ -6668,7 +7029,7 @@ def _source_kind(basis: str) -> str:
         return "未記入"
     if "架空" in b:
         return "架空の目安（案件の値に直す）"
-    if re.search(r"DC-\d|https?://|出典|資料|料金表", b):
+    if re.search(rf"{id_shapes.of('DC')}|https?://|出典|資料|料金表", b):
         return "引用"
     return "自社の判断"
 
@@ -6996,6 +7357,8 @@ def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLA
         files.append(pathlib.Path(__file__).resolve().parent / "pj_manage.py")   # PJ の運営の枚（PJ 計画書だけ。運営の文が変われば作り直す）
     if any(isinstance(sl, dict) and sl.get("type") == "environments" for sl in m.get("slides") or []):
         files.append(pathlib.Path(__file__).resolve().parent / "infra_docs.py")   # 環境の全体像の枚（インフラ方針書・インフラ設計書だけ）
+    if any(isinstance(sl, dict) and sl.get("type") == "system_flow" for sl in m.get("slides") or []):
+        files.append(pathlib.Path(__file__).resolve().parent / "system_flow.py")   # システム化業務フローの枚（配置と描画）
     me = pathlib.Path(__file__).resolve()
     used = FP.reachable(me.parent, me.stem, (("subsystems", "slide_variant"),) if variant else ())
     h = hashlib.sha256()
@@ -7097,6 +7460,7 @@ def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path
     write_stamp(out_file, {"generator": generator_digest(mapping_path, template, variant), "missing": missing,
                            "revisions": revisions_digest(res.get("revisions")), "revisions_strict": revisions_digest(res.get("revisions"), True),
                            "map": map_digest(root, res.get("catalog") or {}),
+                           "base": IB.item_base(root, [r for r in read if (pathlib.Path(root) / r).exists()]),   # 取り込みの前の確かめ（import_base）
                            "sources": {r: _sha(pathlib.Path(root) / r) for r in read if (pathlib.Path(root) / r).exists()}})
     return {"path": str(out_file), "slides": res["slides"], "coverage": cov, "missing": missing, "issues": issues, "fit": fit,
             "warnings": pptx_warnings(out_file, flow_fatal)}
@@ -7168,7 +7532,7 @@ def _inner(shp):
     return w, h
 
 
-FLOW_BOX = ("手順:", "分岐:", "開始:", "終了:", "別の枚:", "画面遷移:", "構成:")   # 構成: はクラウドの構成図（tools/cloud_figure.py）の箱
+FLOW_BOX = ("手順:", "分岐:", "開始:", "終了:", "別の枚:", "画面遷移:", "構成:", "全体:")   # 構成: はクラウドの構成図（tools/cloud_figure.py）の箱。全体: は業務全体図
 
 
 def _segments(shp):

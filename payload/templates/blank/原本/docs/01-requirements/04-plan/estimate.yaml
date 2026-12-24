@@ -16,7 +16,7 @@ scope_basis:   # 見積の前提: 何画面・何機能分の見積か
     count: 0
     from: ここに元を書く
     reason: ここに理由を書く
-  change_note: ここに変更の内容を書く
+  change_note: ここに変更内容を書く
 rates:   # 単金（円・税抜）
   unit: ここに単位を書く
   days_per_month: 20

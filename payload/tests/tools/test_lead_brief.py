@@ -2,10 +2,10 @@
 import datetime as dt
 import json
 import pathlib
-import shutil
 import subprocess
 import sys
 
+import pytest
 import yaml
 
 import lead_authority as LA
@@ -218,8 +218,10 @@ def test_時間で打ち切った案件は_次から待たせない(tmp_path, mo
     assert LB.checks(root, slow) == {"spec": {"errors": 0, "high": 0}, "ready": None, "stale": True}
 
 
-def test_要件の確かめは_足りない原本とエラーを数える():
-    got = LB._ready(ROOT, 2)
+def test_要件の確かめは_足りない原本とエラーを数える(tmp_path):
+    # 案件の原本のそろい具合で結果が変わらないように、同梱の目録だけを置いた根で数える
+    put(tmp_path, "docs/documents.yaml", (ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    got = LB._ready(tmp_path, 2)
     assert got and not got["ok"] and got["lacking"] > 2
 
 
@@ -268,13 +270,17 @@ def test_受け箱は聞きたいことが先頭(tmp_path):
 
 def test_雛形の頭書きを残して書き足す(tmp_path):
     root = project(tmp_path)
-    (root / "docs/00-project/lead").mkdir(parents=True)
-    shutil.copy(ROOT / LA.INBOX, root / LA.INBOX)
-    head = (ROOT / LA.INBOX).read_text(encoding="utf-8").split("items:")[0]
+    head = "# 頭書きの 1 行目\n# 頭書きの 2 行目\n"
+    put(root, LA.INBOX, head + "items: []\n")   # 案件の inbox.yaml は読まない（無い案件も、書き足した案件もある）
     LB.add_inbox(root, "決めたこと", "x")
     assert (root / LA.INBOX).read_text(encoding="utf-8").startswith(head)
 
 
+# 配る雛形の中身の確かめ。案件は自分の原本や設定を書き換えるので、汎用版でだけ行う
+GENERIC = pytest.mark.skipif(not (ROOT.parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する")
+
+
+@GENERIC
 def test_配る雛形は空で_権限の表に合っている():
     assert LB.items_of(ROOT / LA.INBOX) == [] and LB.items_of(ROOT / LA.JUDGMENTS) == []
     assert LA.load(ROOT)["errors"] == []

@@ -1,11 +1,11 @@
 # PJ 運営の記載事項（PJ 計画書 DOC-P01 の「PJ の目標と達成基準」と「PJ の運営」の章に書くこと）
 # 作り方: オーナーの指摘（2026-12-20。PJ 目標と達成基準・品質管理・障害管理・エスカレーション・運用保守・課題管理と変更管理・
-#   コミュニケーション・構成管理・文書管理）を見出しにし、DS-120 プロジェクト計画書テンプレート例の運用・保守計画（PP.7.5）・
+#   コミュニケーション・構成管理・文書管理）を見出しにし（レビュー管理はオーナーの指摘 143 で文書管理から分けた）、DS-120 プロジェクト計画書テンプレート例の運用・保守計画（PP.7.5）・
 #   標準化（PP.7.4.3・PP.7.5.2）と突き合わせて足した。公的な一覧ではない（このハーネスの決め事）
 # 使い方:
 # - templates/slides/p01.yaml の checklists に prefix「PM:」で載せ、スライドの covers で網羅を見る（tools/render_slides.py。残り 0）
 # - key（keys）は原本 plan.yaml の書く所。spec_check の O2 が空の項目を警告する（--release req ではエラー）。
-#   field は「全行にその欄があること」。default: true は書かなくても既定の文・表が出る項目（文書管理のフォルダと流れ）
+#   field は「全行にその欄があること」。default: true は書かなくても既定の文・表が出る項目（文書管理の表と、レビュー管理のフォルダと流れ）
 meta:
   title: PJ 運営の記載事項
   source: オーナーの指摘（2026-12-20）と DS-120 プロジェクト計画書テンプレート例の見出し（PP.5・PP.7.4.3・PP.7.5）
@@ -47,10 +47,17 @@ items:
   - {id: M.8.1, number: "8.1", level: 2, chapter: 構成管理, name: 管理する対象と置き場所, key: management.configuration.items}
   - {id: M.8.2, number: "8.2", level: 2, chapter: 構成管理, name: 版の付け方, key: management.configuration.versioning}
   - {id: M.9, number: "9", level: 1, chapter: 文書管理, name: 文書管理}
-  - {id: M.9.1, number: "9.1", level: 2, chapter: 文書管理, name: レビューの依頼の場所, key: management.documents.place}
-  - {id: M.9.2, number: "9.2", level: 2, chapter: 文書管理, name: 文書ごとのフォルダ（依頼中・指摘対応済・完了）, key: management.documents.folders, default: true}
-  - {id: M.9.3, number: "9.3", level: 2, chapter: 文書管理, name: レビューの流れ, key: management.documents.flow, default: true}
-  - {id: M.9.4, number: "9.4", level: 2, chapter: 文書管理, name: レビュー完了の後の改版, key: management.documents.versioning, default: true}
+  - {id: M.9.1, number: "9.1", level: 2, chapter: 文書管理, name: フォルダ構成と配置, key: management.documents.layout, default: true}
+  - {id: M.9.2, number: "9.2", level: 2, chapter: 文書管理, name: 版数の付け方（メジャーとマイナー）, key: management.documents.numbering, default: true}
+  - {id: M.9.3, number: "9.3", level: 2, chapter: 文書管理, name: 改版履歴, key: management.documents.history, default: true}
+  - {id: M.9.4, number: "9.4", level: 2, chapter: 文書管理, name: ファイル名の付け方, key: management.documents.naming, default: true}
+  - {id: M.9.5, number: "9.5", level: 2, chapter: 文書管理, name: 保管と廃棄, key: management.documents.retention, default: true}
+  - {id: M.9.6, number: "9.6", level: 2, chapter: 文書管理, name: アクセス権, key: management.documents.access, default: true}
+  - {id: M.13, number: "13", level: 1, chapter: レビュー管理, name: レビュー管理}
+  - {id: M.13.1, number: "13.1", level: 2, chapter: レビュー管理, name: レビューの依頼の場所, key: management.documents.place}
+  - {id: M.13.2, number: "13.2", level: 2, chapter: レビュー管理, name: 文書ごとのフォルダ（依頼中・指摘対応済・完了）, key: management.documents.folders, default: true}
+  - {id: M.13.3, number: "13.3", level: 2, chapter: レビュー管理, name: レビューの流れ, key: management.documents.flow, default: true}
+  - {id: M.13.4, number: "13.4", level: 2, chapter: レビュー管理, name: レビュー完了の後の改版, key: management.documents.versioning, default: true}
   # 課題とリスクの管理の仕方（PJ 計画書の第 2 部。オーナー指摘 98。2026-12-20）。default: true は既定の進め方（tools/pj_manage.py の
   # mgmt_default）が出る項目。案件で変えるときは plan.yaml の management.issues・management.risks に書く
   - {id: M.10, number: "10", level: 1, chapter: 課題管理, name: 課題管理}

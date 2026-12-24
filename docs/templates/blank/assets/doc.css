@@ -80,9 +80,9 @@ figure{margin:1rem 0 1.5rem}figcaption{color:var(--muted);font-size:13px;margin-
 .flow-table .ft-ref,.flow-table .ft-more{color:var(--muted);font-size:12px}
 .flow-table tr.ft-tbd td:nth-child(2){color:var(--warn)}
 a.idl:not([href]){color:inherit;text-decoration:none}
-.flow-table th{min-width:7.5em}.flow-table th:first-child{min-width:0}.flow-table th:nth-child(3){min-width:13em}
+.flow-table th{min-width:7.5em}.flow-table th.ft-seq{min-width:0}.flow-table th.ft-step{min-width:13em}   /* どの表にも当てる指定は、何列目かでなく列の中身の class で決める（列の並びが違う表の列が潰れる） */
 .flow-table col{width:auto!important}
-.flow-table th:nth-child(4){min-width:24em}.flow-table th:nth-child(9),.flow-table th:nth-child(10){min-width:18em}   /* 作業・業務ルール・例外は文の列。横に広く（表は横に送る） */
+.ft-detail th:nth-child(3){min-width:13em}.ft-detail th:nth-child(4){min-width:24em}.ft-detail th:nth-child(9),.ft-detail th:nth-child(10){min-width:18em}   /* 詳細の表だけ。作業・業務ルール・例外は文の列。横に広く（表は横に送る） */
 a.ref:not([href]){background:transparent;box-shadow:inset 0 0 0 1px var(--border);color:var(--muted)}
 .legend-box{border:1px solid var(--border);background:var(--bg2);padding:.5rem 1rem;margin:.5rem 0 1rem;border-radius:4px}
 .legend-box summary{cursor:pointer;font-weight:700}.legend-box h3{margin:.75rem 0 .2rem;font-size:.95rem}

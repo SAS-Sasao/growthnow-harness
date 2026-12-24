@@ -701,10 +701,21 @@ def findings(srcs: dict) -> list[tuple[str, str, str]]:
     if not plan:   # 原本そのものが無い: 止めない（PJ 計画の検査 O1〜O3・Z1〜Z5 も plan.yaml の無い案件を見ない）
         out.append(("OB2", where_plan, "plan.yaml がまだ無い（案件概要の 2・8・9 章は「まだ無い」と出る）"))
         out.append(("OB2", where_plan, "質問の窓口（plan.yaml の onboarding.contact）が無い（案件概要の 8 章）"))
-    else:
+    # 欄があるかでなく、頁に出る値があるかで見る（空の行・方針だけの目標・フェーズの無い大日程を通していた。
+    # 独立レビュー rev83 の指摘 10）。値は頁と同じ model から取る
+    pm = model(srcs, {}, {}, "") if (plan or scope) else {}
+    shown = {"purpose": any(x["text"] for x in pm.get("purpose") or []),
+             "project_goals": any(g["goal"] for g in pm.get("goals") or []),
+             "team": any(t["role"] or t["who"] for t in pm.get("team") or []),
+             "meetings": any(x["name"] for x in pm.get("meetings") or []),
+             "master_schedule": any(x["name"] for x in pm.get("phases") or []),
+             "milestones": any(x["name"] and x["date"] for x in pm.get("milestones") or []),
+             "in_scope": any(pm.get("in_scope") or []),
+             "out_of_scope": any(o["item"] for o in pm.get("out_scope") or [])}
+    if plan:
         for key, ch in (("purpose", 2), ("project_goals", 2), ("team", 8), ("meetings", 8), ("master_schedule", 9), ("milestones", 9)):
-            if not plan.get(key):
-                out.append(("OB1", where_plan, f"plan.yaml の {key} が無い（案件概要の {ch} 章）"))
+            if not shown[key]:
+                out.append(("OB1", where_plan, f"plan.yaml の {key} に頁に出す値が無い（案件概要の {ch} 章）"))
         c = (plan.get("onboarding") or {}).get("contact") if isinstance(plan.get("onboarding"), dict) else None
         if not (isinstance(c, dict) and _s(c.get("who"))):
             out.append(("OB2", where_plan, "質問の窓口（plan.yaml の onboarding.contact）が無い（案件概要の 8 章）"))
@@ -713,8 +724,8 @@ def findings(srcs: dict) -> list[tuple[str, str, str]]:
         out.append(("OB2", where_scope, "scope.yaml がまだ無い（案件概要の 3 章は「まだ無い」と出る）"))
     else:
         for key in ("in_scope", "out_of_scope"):
-            if not scope.get(key):
-                out.append(("OB1", where_scope, f"scope.yaml の {key} が無い（案件概要の 3 章）"))
+            if not shown[key]:
+                out.append(("OB1", where_scope, f"scope.yaml の {key} に頁に出す値が無い（案件概要の 3 章）"))
     dec_rel, _ = find(srcs, "decisions.yaml")
     for d in _rows(_doc(srcs, "decisions.yaml").get("items")):
         lack = [w for w, k in (("決めた日", "decided_on"), ("決めた人", "decided_by"), ("根拠", "basis")) if not d.get(k)]

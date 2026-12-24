@@ -117,12 +117,12 @@ def candidates(root: pathlib.Path, today: dt.date | None = None) -> list[dict]:
     have_ids = {_s(r.get("id")) for r in items}
     have_src = {_s(r.get("source")) for r in items}
     out: list[dict] = []
-    folder = root / DP.OUT / DP.REVIEW_DIR / DP.REVIEW_LEDGERS
-    if folder.is_dir():
+    ledgers = DP.review_ledgers(root / DP.OUT)
+    if ledgers:
         import review_sheet as RS
         names = _doc_names(root)
-        for p in sorted(folder.glob("*.xlsx")):
-            if p.name.startswith("~") or RS.is_internal(p):   # 社内のレビューの指摘は、依頼の起票の元にしない
+        for p in ledgers:
+            if RS.is_internal(p):   # 社内のレビューの指摘は、依頼の起票の元にしない
                 continue
             pr = RS.parse(p)
             if pr["error"]:

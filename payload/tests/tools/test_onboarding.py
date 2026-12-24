@@ -281,7 +281,9 @@ def test_検査は欠けを警告し_フェーズゲートでは要確認の残�
     assert "plan.yaml" in msgs and "DC-009" in msgs and "窓口" in msgs
     gate = onboarding.check(srcs, gate=True)
     assert ("エラー", "OB-C5") in {(lv, c) for lv, c, _ in gate}
-    assert ("エラー", "OB-C1") in {(lv, c) for lv, c, _ in gate}   # 2・3・8・9 章の欄が無いままのフェーズゲート
+    # PJ 計画と範囲の原本そのものが無いのは、フェーズゲートでも止めない（PJ 計画の検査 O1〜O3・Z1〜Z5 が plan.yaml の無い案件を見ないのと同じ。
+    # 凍結の直前の見本 tests/harness/test_frozen_sample.py と OB1 がぶつかった 2026-12-25 の判断）。書いた原本の欄の欠けは下の試験で止める
+    assert ("エラー", "OB-C1") not in {(lv, c) for lv, c, _ in gate}
     full, _ = sources(FILES)
     full["docs/00-project/impact-reviews.yaml"] = {"items": []}
     assert [x for x in onboarding.check(full, gate=True) if x[0] == "エラー"] == []
@@ -335,3 +337,23 @@ def test_spec_check_は案件概要の欠けを出し_章の欄と要確認の�
     gate = items("req")
     assert {("error", "OB1"), ("error", "OB5"), ("info", "OB2")} <= gate
     assert ("error", "OB2") not in gate
+
+
+def test_原本そのものが無いのは止めず_書いた原本の欄の欠けはフェーズゲートで止める():
+    empty, _ = sources({"project.yaml": "project: {}"})
+    got = onboarding.findings(empty)
+    assert {c for c, _w, _m in got} == {"OB2"}                          # plan.yaml・scope.yaml が無い: 止めない（低）
+    assert any("plan.yaml" in m for _c, _w, m in got) and any("scope.yaml" in m for _c, _w, m in got)
+    part, _ = sources({"project.yaml": "project: {}",
+                       "docs/01-requirements/04-plan/plan.yaml": "team: [{role: PM, who: SH-01}]\n",
+                       "docs/01-requirements/01-requests/scope.yaml": "in_scope: [{item: 受注}]\n"})
+    gate = {(lv, c) for lv, c, _m in onboarding.check(part, gate=True)}
+    assert ("エラー", "OB-C1") in gate                                   # 書いた原本の 2・3・8・9 章の欄の欠け
+
+
+def test_spec_check_は_PJ_計画の無い案件で_OB1_を出さない(tmp_path):
+    import spec_check
+    import test_spec_check as T
+    root = T.make(tmp_path, {})
+    got = {(i["level"], i["code"]) for i in spec_check.run(root, "req", False).items if i["code"].startswith("OB")}
+    assert ("error", "OB1") not in got and ("warn", "OB1") not in got

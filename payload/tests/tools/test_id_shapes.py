@@ -116,7 +116,8 @@ def _parts(node, names: dict[str, str]) -> list:
 
 
 def regex_constants(source: str) -> list[str]:
-    """ソースの中の正規表現の定数（組み立てる式は 1 本にし、JS の /…/ は取り出す）。説明の文字列は除く。"""
+    """ソースの中の正規表現の定数（組み立てる式は 1 本にし、JS の /…/ は取り出す）。説明の文字列は除く。
+    % の書式・str.format・join で組んだものは拾わない。"""
     tree = ast.parse(source)
     skip = {id(n.body[0].value) for n in ast.walk(tree)
             if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)}

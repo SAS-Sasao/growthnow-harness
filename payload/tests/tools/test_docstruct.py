@@ -179,8 +179,8 @@ def test_関連の図の横軸は工程の名前で_RFP_は提案の列_分け�
     assert m["docs"]["RFP"]["phase"] == "提案" and m["phases"].count("提案") == 1
     p = G.plan(m, *G.WEB, G.WEB_MIN)
     lay = p["lay"]
-    assert [h["name"] for h in lay["heads"]] == names[:4]   # 文書のあるフェーズだけを列にし、無いフェーズは図の下に名前を書く
-    assert lay["band"]["note"]["text"] == "文書の無いフェーズ: 詳細設計・実装・テスト・移行・運用保守"
+    assert [h["name"] for h in lay["heads"]] == names       # 上の帯はフェーズの全部（オーナー 2026-12-25）
+    assert [h["name"] for h in lay["heads"] if h["span"]] == names[:4] and lay["band"] is None   # 列にするのは文書のあるフェーズだけ
     assert "DOC-R02-SS01" not in _unit_of(lay) and G.box_of(p["m"], "DOC-R02-SS01") == "DOC-R02"
     assert lay["boxes"]["DOC-R02"]["shape"] == "multi"
     txt = "".join(doc_map.position_text(m, "DOC-R02-SS01"))

@@ -10,6 +10,7 @@ import re
 
 import pytest
 from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE
 
 import doc_map
 import refs as REFS
@@ -125,6 +126,28 @@ def test_スライドの図はどの文書でも同じ絵で_この文書だけ�
     assert seen[0] == seen[1] == seen[2]
 
 
+def _phase_names(cat):
+    return [p["name"] for p in doc_map.phases(cat)]
+
+
+@pytest.mark.parametrize("n", ["A", "C"])
+def test_スライドのフェーズは_全部の工程を切れ目なく続く矢羽根で並べ_文書の無い工程は細く白くする(deck, tmp_path, monkeypatch, n):
+    """オーナー 2026-12-25「上のフェーズは矢羽根形式であらわしたほうがよくね？」「テストフェーズの成果物とか運用保守フェーズに成果物ないんだっけ？」"""
+    cat = case(tmp_path, n)
+    used = {d["phase"] for d in doc_map.model(cat, [RFP])["docs"].values()}
+    for s in _slides(deck, cat, tmp_path, "DOC-R02", monkeypatch):
+        hs = [x for x in s.shapes if x.name == "フェーズ"]
+        assert [x.text_frame.text for x in hs] == _phase_names(cat)
+        assert [x.auto_shape_type for x in hs] == [MSO_SHAPE.PENTAGON] + [MSO_SHAPE.CHEVRON] * (len(hs) - 1)   # 編集できる図形
+        for a, b in itertools.pairwise(hs):
+            tip = a.adjustments[0] * min(a.width, a.height)
+            assert abs(a.left + a.width - tip - b.left) <= rs.Pt(0.5) and a.top == b.top and a.height == b.height   # 前の先が次の切り込みに入る
+        fill = {x.text_frame.text: str(x.fill.fore_color.rgb) for x in hs}
+        for p in _phase_names(cat):
+            assert (fill[p] == str(rs.PAPER)) == (p not in used), p
+        assert not any("文書の無いフェーズ:" in x.text_frame.text for x in s.shapes if x.has_text_frame)
+
+
 def test_図の線が別の箱を横切れば検査が知らせる(deck, tmp_path, monkeypatch):
     s = _slides(deck, case(tmp_path, "A"), tmp_path, "DOC-R01", monkeypatch)[0]
     b = next(x for x in s.shapes if x.name == "文書:DOC-D01")
@@ -173,6 +196,17 @@ def test_画面でも多すぎれば_全体図の後に分野ごとの図を並�
     assert {i for i in m["order"]} == set(re.findall(r'data-doc="([^"]+)"', first))   # 全体図に全部の文書がある
 
 
+def test_画面のフェーズも_全部の工程の矢羽根で_名前は目録のものを使う(tmp_path, monkeypatch):
+    cat = case(tmp_path, "A")
+    names = _phase_names(cat)
+    svg = re.search(r"<svg.*?</svg>", _html(monkeypatch, cat), re.S).group(0)
+    assert re.findall(r'data-phase="([^"]+)"', svg) == names and svg.count('class="dm-p') == len(names)
+    assert "文書の無いフェーズ:" not in svg
+    cat["legend"] = dict(cat.get("legend") or {}, phases=[{"name": "開発" if x == "実装" else x, "letters": []} for x in names])
+    svg = re.search(r"<svg.*?</svg>", _html(monkeypatch, cat), re.S).group(0)
+    assert "開発" in re.findall(r'data-phase="([^"]+)"', svg)
+
+
 def test_画面の図の文書は_前後の文書と結びつき_押すとその文書へ飛べる(tmp_path, monkeypatch):
     h = _html(monkeypatch, case(tmp_path, "A"))
     g = re.search(r'<g class="dm-d[^"]*" data-doc="DOC-R01" data-near="([^"]*)"', h)
@@ -197,6 +231,27 @@ def test_配置は_重なり_箱の横切り_切れた字_斜めの線_戻る線
     assert grid.fit(m, 888, 329, bundle=bundle) == lay   # 同じ目録からは同じ図
 
 
+@pytest.mark.parametrize("n", ["A", "B", "C"])
+@pytest.mark.parametrize("bundle", [False, True])
+def test_フェーズの帯は_図の幅いっぱいに続き_名前が欠けず_下の列とつながる(grid, tmp_path, n, bundle):
+    cat = case(tmp_path, n)
+    lay = grid.fit(doc_map.model(cat, [RFP]), 888, 329, bundle=bundle)
+    hs = lay["heads"]
+    assert [h["name"] for h in hs] == _phase_names(cat)
+    assert hs[0]["x"] == 0 and abs(hs[-1]["x"] + hs[-1]["w"] - lay["w"]) < 0.01
+    for a, b in itertools.pairwise(hs):
+        assert abs(a["x"] + a["w"] - b["x"]) < 0.01                                            # 隣と切れ目が無い
+    for h in hs:
+        assert doc_map.text_w(h["name"], grid.FONT) * doc_map.FIT <= h["w"] - grid.TIP, h     # 矢の先と切り込みの間に名前が入る
+        bx = [b for b in lay["boxes"].values() if b["phase"] == h["name"]]
+        assert bool(bx) == bool(h["span"]), h
+        if bx:                                                                                  # つなぎの先は、そのフェーズの箱の全部の上
+            assert h["span"][0] <= min(b["x"] for b in bx) + 0.01 and h["span"][1] >= max(b["x"] + b["w"] for b in bx) - 0.01
+            assert h["y"] + h["h"] < min(b["y"] for b in bx)
+    spans = [h["span"] for h in hs if h["span"]]
+    assert all(a[1] <= b[0] for a, b in itertools.pairwise(spans))
+
+
 def test_崩れの検査は_重なり_横切り_はみ出し_斜めを見つける(grid, tmp_path):
     lay = grid.fit(doc_map.model(case(tmp_path, "A"), [RFP]), 888, 329)
     a, b = lay["boxes"]["DOC-D01"], lay["boxes"]["DOC-D03"]
@@ -210,6 +265,7 @@ def test_崩れの検査は_重なり_横切り_はみ出し_斜めを見つけ�
     assert "線が箱を横切る" in broken(lambda x: x["edges"].append({"u": "RFP", "v": "DOC-T04", "pts": [(a["x"] - 9, y), (a["x"] + a["w"] + 9, y)]}))
     assert "字が箱からはみ出す" in broken(lambda x: x["boxes"]["DOC-D01"]["rows"][0].update(lines=["とても長い名前" * 9]))
     assert "斜めの線" in broken(lambda x: x["edges"][0].update(pts=[(0, 0), (9, 9)]))
+    assert "フェーズの名前が入らない" in broken(lambda x: x["heads"][1].update(w=12.0))
     assert "箱が図の外" in broken(lambda x: x["boxes"]["DOC-D01"].update(x=lay["w"]))
 
 

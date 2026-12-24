@@ -24,6 +24,7 @@ import sys
 
 LOCKS = "docs/00-project/test-locks"
 CONTRACT_DIRS = ("tests/unit", "tests/steps")
+# tests/external（外部結合）は入れない: 相手が無いと理由つきで飛ぶので、U4 が飛ばしを数えてしまう。確定の後の書き換えは lock_files の指紋で止める
 INTERNAL = "tests/unit/internal/"
 HOOK_NAMES = ("conftest.py", "__init__.py")      # 置いた場所より下のテストに効くファイル
 OUTER = ("conftest.py", "__init__.py", "tests/conftest.py", "tests/__init__.py")   # 契約のテストの上の階層の分。担当は書けない

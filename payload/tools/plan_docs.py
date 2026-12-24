@@ -40,7 +40,8 @@ V_LEFT = ["要求の定義", "要件定義", "基本設計", "詳細設計"]
 V_BOTTOM = "実装"
 STD_LEVELS = ("単体テスト", "結合テスト", "総合テスト", "受入テスト")   # これが欠けると Z1 の警告（無くてよい理由はその段の行に書く）
 # 品質の目標（オーナー 2026-12-20 昼）: 障害の割合・テストの合格率・非機能の品質。spec_check の Z4 が中身を見る
-RATE_LEVELS = ("結合テスト", "総合テスト")   # 障害の割合と合格率で判定する段（levels にあって defect_rate に無いと Z4 の警告）
+SPLIT_LEVELS = ("内部結合テスト", "外部結合テスト")   # 結合テストは内部結合と外部結合に分ける（オーナー 2026-12-25「内部と外部結合の分けは必須」）
+RATE_LEVELS = ("結合テスト", *SPLIT_LEVELS, "総合テスト")   # 障害の割合と合格率で判定する段（levels にあって defect_rate に無いと Z4 の警告）
 DEFAULT_COUNT = [
     {"metric": "障害の割合", "numerator": "その段で見つけた障害の件数（障害として数えるもの。テストの誤り・操作の誤り・仕様どおり・再現しないと分かったものは除く）",
      "denominator": "その段で実行したテストケースの数", "unit": "%（件数 ÷ ケースの数 × 100）"},
@@ -230,6 +231,12 @@ def section(kind: str, key: str) -> dict:
 
 
 # ---------------------------------------------------------------- 総合テストの観点（DOC-T02 の Excel と HTML）
+def _has_external(data: dict | None) -> bool:
+    """外のシステムとつなぐ機能要件（種類 外部IF）があるか。あれば結合テストを内部結合と外部結合に分ける。"""
+    d = (data or {}).get("functional-requirements")
+    return any("外部" in _s(it.get("kind")) for it in _rows((d or {}).get("items")) if isinstance(d, dict))
+
+
 def req_index(data: dict | None) -> dict[str, dict]:
     """要件の ID → {name, kind（業務要件・非機能要件・機能要件）, system（システムでやる業務要件か）}。"""
     out: dict[str, dict] = {}
@@ -763,7 +770,13 @@ def check(kind: str, doc, release: str | None = None, checklist: dict | None = N
             if empty(lv.get("name")):
                 out.append(("error", code, f"テストの段の {i} 行目に段の名前（name）が無い"))
         have = {_s(lv.get("name")) for lv in levels}
+        if any(n in have for n in SPLIT_LEVELS):   # 分けた段があれば、結合テストの 1 段は要らない
+            have.add("結合テスト")
         miss = [n for n in STD_LEVELS if n not in have]
+        split_miss = [n for n in SPLIT_LEVELS if n not in {_s(lv.get("name")) for lv in levels}]
+        if levels and split_miss and _has_external(data):
+            out.append(("warn", code, (f"テストの段に {'・'.join(split_miss)} が無い。結合テストは、アプリの中で完結する内部結合テストと、"
+                                       "外のシステムとつなぐ外部結合テストに分ける（相手の検証環境・つなぐ日程・担当が違う。design-docs の schemas.md「テストの段」）")))
         if levels and miss:
             out.append(("warn", code, f"テストの段に {'・'.join(miss)} が無い（無くてよい理由があれば、その段の行を置いて scope に書く）"))
         for t in _rows(at(doc, "quality.targets")):

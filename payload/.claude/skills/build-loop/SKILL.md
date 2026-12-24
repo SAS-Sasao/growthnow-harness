@@ -59,7 +59,7 @@ model: opus
 
 BDD（受け入れのシナリオ）と TDD（単体の 赤・緑・リファクタ）を、外と内の 2 つの輪として両方守る。順と記録は `tools/loop_check.py` が PR の CI で見て、崩れていれば落とす（方法の台帳 MT-TS-14・MT-IM-06）。
 
-1. **外の輪の赤**: 凍結した `.feature` のシナリオを全部ステップ定義（`tests/steps/<feature>/`）に結び付け、`red_check.py tests/steps/<feature> --trailer` で全部が赤（未実装）であることを見る。単体テストより先に書く（DL1）。今の周で結び付けないシナリオは、理由を実行の記録の `loop_allow`（`{rule: DL5, target: <シナリオの名前>, reason}`）に書く（DL5）
+1. **外の輪の赤**: 凍結した `.feature` のシナリオを全部ステップ定義（`tests/steps/<feature>/`）に結び付け、`red_check.py tests/steps/<feature> --trailer` で全部が赤（未実装）であることを見る。単体テストより先に書く（DL1）。今の周で結び付けないシナリオは、理由を実行の記録の `loop_allow`（`{rule: DL5, target: <シナリオの名前>, reason}`）に書く（DL5）。@外部結合 は tests/external、@総合 を自動にするときは tests/e2e に結び付ける（3.5 節）。手元で赤を見られないものは周の報告に書く
 2. **内の輪の赤**: 単体テスト仕様の UT を 1 パターン 1 テストに起こし（`tests/unit/<feature>/`）、`red_check.py … --trailer` で赤を見る。シナリオの赤と単体の赤がそろってから `test_lock.py lock` で確定する。確定より前に `src/` を変えない（DL2）
 3. **内の輪（1 件ずつ）**: implementer が赤の UT を 1 件ずつ（同じ関数のパターンの組までは 1 回）緑にし、緑のたびにコミットし、テストを全部緑のままリファクタしてコミットする。設計の細部に要るテストは `tests/unit/internal/` に先に書いて赤を見てからコミットする（同じ順）
 4. **外の輪の緑**: そのシナリオの UT がそろって緑になり、シナリオが通ったら、題にシナリオを書いてコミットする。残ったシナリオがあれば 3 に戻る
@@ -91,6 +91,19 @@ BDD（受け入れのシナリオ）と TDD（単体の 赤・緑・リファク
 | 6 | デプロイと疎通（`poc`・`aws` のときだけ。全部の周が終わった後に 1 回） | （自分で）workflow `deploy` | 人が `gh workflow run deploy -f target=<モード>` で起動する（AI は起動しない。environment `poc`・`production` の人の承認がある。起動の前に `uv run python tools/publish_keys.py` で承認の設定を確かめる）。終わったら `gh run view` で結果と、成果物 `deploy-evidence-<モード>` のエビデンス（URL・アプリの版・インフラの版・応答）を読み、PR の本文のエビデンスの表に足す。workflow を待たずに終えるときは「デプロイは未実施」と書く。手元で確かめるときは `uv run python tools/deploy_gate.py smoke --target <モード> --md` |
 
 各周の結果（何周目・残りのシナリオ・失敗の内容）を PR の本文の表とコメントに書き、実行の記録の `stages` に足す（状態はランナーの外に置く）。**周の終わりごとに上限の残りを確かめる**（`qa.md` §6）。
+
+## 3.5 テストの段ごとのシナリオ（内部結合・外部結合・総合。2026-12-25）
+
+段のシナリオは設計チームが基本設計で起こしてある（内部結合テスト仕様書 DOC-T03・外部結合テスト仕様書 DOC-T08・総合テスト仕様書 DOC-T10。導き方は design-docs の schemas.md「テストの段」）。この周では次のとおりに起こし、回す。
+
+| 段 | Gherkin のタグ | ステップ定義の置き場 | いつ起こすか | いつ回すか |
+|---|---|---|---|---|
+| 内部結合 | なし（か `@内部結合`） | `tests/steps/<feature>/`（画面を通すものは `tests/e2e/`） | 段 1 で、この feature のシナリオを全部（外の相手は模擬。`EXTERNAL_IF_MODE=stub`） | 段 2 の周ごと（案件の CI でも回る。`@e2e` は手元） |
+| 外部結合 | `@外部結合` | `tests/external/<feature>/` | 段 1 で、この feature が使う外部 IF のシナリオを書き、相手の模擬（`tools/partner_mock.py write` と `docker compose -f tests/external/mocks/compose.yaml up -d`）で `EXTERNAL_IF_MODE=mock` を付けて赤を見る | 周ごとに模擬で回し、相手とつなぐ日（外部結合テスト仕様書の 1 章の日程）に `EXTERNAL_IF_MODE=partner uv run pytest tests/external`。どちらでもなければ理由つきで飛ぶ（U4 に数えない） |
+| 総合 | `@総合` | 自動にするものは `tests/e2e/` | 全部の feature の周が終わった後（業務フローが全部つながってから） | 手で回す分は総合テスト仕様書の手順で、Excel の成績の列に記入する |
+
+- 始める前に `uv run python tools/level_cover.py --check` を回す。LV1〜LV4 が残っていれば、設計の仕様の抜けとして止め（4 節の「仕様の誤りが疑われる」）、設計チームに返す。この周で仕様を書き足さない
+- PR の本文に `uv run python tools/level_cover.py --counts` の表（段ごとの 要る行・足りない・外した）と、外部結合を回したか（回した日・相手が模擬か本物か・結果。原本のパターンの `ran` に残す。`--counts` の「本物でまだ」の数も書き、模擬で済ませた分を本物で確かめたことにしない）を書く
 
 ## 4. 止めて人を呼ぶ（`uv run python tools/gh_rest.py issue-labels <N> --add loop:blocked` と、理由のコメント `uv run python tools/gh_rest.py issue-comment <N> --body-file <理由>`）
 

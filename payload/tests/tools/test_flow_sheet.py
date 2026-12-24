@@ -95,7 +95,7 @@ def test_render_は業務要件定義書の_xlsx_に全体業務フローを入�
     (root / "project.yaml").write_text("project: {name: 試しの案件, business: main}\n", encoding="utf-8")
     (root / "docs").mkdir()
     shutil.copy(ROOT / "docs/documents.yaml", root / "docs/documents.yaml")
-    shutil.copy(ROOT / "docs/lists.yaml", root / "docs/lists.yaml")
+    shutil.copy(ROOT / "tests/tools/fixtures/lists.yaml", root / "docs/lists.yaml")
     y = yaml.safe_load((ROOT / "templates/slides/sample-flow.yaml").read_text(encoding="utf-8"))
     br = root / "docs/01-requirements/02-business/business-requirements.yaml"
     br.parent.mkdir(parents=True)

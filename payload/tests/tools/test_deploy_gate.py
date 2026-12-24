@@ -199,6 +199,14 @@ def test_project_default_mode(tmp_path):
     (tmp_path / "project.yaml").write_text("project: {infra_repo: a/b}\nrun: {deploy: aws}\n", encoding="utf-8")
     assert dg.default_mode(tmp_path) == "aws"
     assert dg.main(["--root", str(tmp_path), "check"]) == 1   # 既定が aws でも、環境が無ければ止める
+
+
+# 配る雛形の中身の確かめ。案件は自分の原本や設定を書き換えるので、汎用版でだけ行う
+GENERIC = pytest.mark.skipif(not (ROOT.parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する")
+
+
+@GENERIC
+def test_ひな形の_project_yaml_の既定は_local():
     shipped = yaml.safe_load((ROOT / "project.yaml").read_text(encoding="utf-8"))
     assert shipped["run"]["deploy"] == "local"
 

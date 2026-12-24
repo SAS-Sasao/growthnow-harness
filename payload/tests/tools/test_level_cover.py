@@ -302,9 +302,15 @@ def test_全体テスト計画_内部結合と外部結合に分けていれば�
     assert not any("テストの段に" in m for _, _, m in res)
 
 
-def test_全体テスト計画_結合テストの_1_段だけなら分けるよう言う():
+EXT_REQ = {"functional-requirements": {"items": [{"id": "FN-005", "name": "EDI 注文受信", "kind": "外部IF"}]}}
+
+
+def test_全体テスト計画_外のシステムとつなぐ案件で結合テストが_1_段だけなら分けるよう言う():
+    """外部 IF の機能要件がある案件だけ（つなぐ相手が無ければ外部結合の段は要らない）。"""
     import plan_docs
-    res = plan_docs.check("test", _levels("単体テスト", "結合テスト", "総合テスト", "受入テスト"))
+    res = plan_docs.check("test", _levels("単体テスト", "結合テスト", "総合テスト", "受入テスト"), data=EXT_REQ)
     assert any(c == "Z1" and "内部結合テスト" in m and "外部結合テスト" in m for _, c, m in res)
-    res = plan_docs.check("test", _levels("単体テスト", "内部結合テスト", "総合テスト", "受入テスト"))
+    res = plan_docs.check("test", _levels("単体テスト", "内部結合テスト", "総合テスト", "受入テスト"), data=EXT_REQ)
     assert any(c == "Z1" and "外部結合テスト" in m for _, c, m in res)
+    res = plan_docs.check("test", _levels("単体テスト", "結合テスト", "総合テスト", "受入テスト"))
+    assert not any("外部結合テスト" in m for _, _, m in res)

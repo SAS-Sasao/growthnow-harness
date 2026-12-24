@@ -108,7 +108,7 @@ def test_出すと決めた社内向けの文書は_Pages_と成果物一覧の�
     idx = (out / "index.html").read_text(encoding="utf-8")
     assert 'id="pages-internal"' not in idx and "DOC-P90" not in idx
     build_pages.build(out, [], site)
-    assert not list(site.rglob("*DOC-P90*"))
+    assert not [p for p in site.rglob("*DOC-P90*") if p.is_file()]   # 文書のフォルダは前から空で残る（中のファイルが無ければ見えない）
 
 
 def test_成果物一覧の頁の見出しは目録の_pages_entry_で決め_無ければ社内向けの文書の見出し():

@@ -6767,6 +6767,14 @@ def manage_source(root, sec) -> dict:
     return src
 
 
+def title_count(part: str, src: dict, tables: list) -> int:
+    """運営の枚の題の {n}。ふつうは最初の表の行の数。コミュニケーションは連絡と報告の行の数（添えた取り決めの表を数えない）。"""
+    if part == "communication":
+        import pj_manage as PM
+        return len(PM.section_rows("communication", "channels", src)) if isinstance(src, dict) else 0
+    return len(tables[0][2]) if tables else 0
+
+
 def r_manage(deck, root, sec):
     """PJ の目標と達成基準・PJ の運営の 1 つの節・決定の記録の要約を、文＋表（＋図）の枚にする。
     各枚の上に「何を言いたいか・どう読むか」の文（節の lead）を置く。入らない表は次の枚へ（続き）。"""
@@ -6815,7 +6823,7 @@ def r_manage(deck, root, sec):
                     for r in p[2]]
             tables.append((cur_h, [p[1][j] for j in keep], rows))
             cur_h = None
-    n_first = len(tables[0][2]) if tables else 0
+    n_first = title_count(part, src, tables)
     total = PM.decision_summary(src)["total"] if part == "decisions" else n_first
     title = _fill_title(sec.get("title") or (PD.TITLES[sec["kind"]].get(part, part) if PD else PM.TITLES.get(part, part)), [[]] * n_first, total)
     width = W - 2 * MARGIN

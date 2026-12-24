@@ -11,7 +11,7 @@ approve は条件をその時点の原本で確かめ直す。基準の commit �
 条件を満たさないまま承認した場合は --reason に理由を書く（台帳に残る）。
 確かめる条件（どれも原本を読むだけで、直さない）:
   ゲートの記録  大日程のフェーズゲート（req/vN・spec/vN など）が docs/00-project/gate-log.yaml にある
-  PR            --pr N か台帳の pr の PR がマージされている（gh pr view。gh が使えなければ未確認）
+  PR            --pr N か台帳の pr の PR がマージされている（gh api。gh が使えなければ未確認）
   問合せ        このフェーズまでに答えが要る、答えがまだの問合せが 0 件（回答の要る時期 needed_by が先。無ければ段が要件・見積もりは
                 要件定義、ほかは設計。フェーズは、ゲートの種類、無ければ大日程の並びで 提案・要件定義・設計 に当てる）
   課題          残る課題（課題管理簿の kind: 課題で、完了・取り下げでない）のすべてに担当と期限がある
@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import json
 import pathlib
 import subprocess
 import sys
@@ -31,6 +30,7 @@ import sys
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import gh_rest as GR  # noqa: E402
 import inquiries as INQ  # noqa: E402
 import lead_authority as LA  # noqa: E402
 import naming  # noqa: E402
@@ -126,10 +126,8 @@ def open_issues(root: pathlib.Path) -> list[dict]:
 def pr_result(root: pathlib.Path, number: int) -> tuple[str, str]:
     """PR の状態。gh が無い・読めないときは未確認。"""
     try:
-        r = subprocess.run(["gh", "pr", "view", str(number), "--json", "state,reviewDecision"], cwd=root,
-                           capture_output=True, text=True, timeout=30)
-        d = json.loads(r.stdout) if r.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired, ValueError):
+        d = GR.pr_view(root, number)          # REST（クラウドのセッションでは GraphQL が使えない。backlog 353）
+    except GR.GhError:
         d = None
     if not d:
         return UNKNOWN, f"変更の確認依頼 No.{number} を読めなかった（gh）"

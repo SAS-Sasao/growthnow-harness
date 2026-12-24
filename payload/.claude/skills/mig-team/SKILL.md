@@ -80,7 +80,7 @@ model: opus
 
 1. `uv run python tools/spec_check.py` を回す。原本を書いたら `uv run python tools/render.py --office-fit off`
 2. ブランチ `mig/{YYYY-MM-DD}-{要旨}` で、書いた原本と `deliverables/`・実行の記録（`docs/00-project/runs/YYYYMMDD-HHMM-mig.yaml`）をパスを名指しして add → commit → push
-3. `gh pr create --draft`。本文: 対象のまとまりと方式・回した段と飛ばした段（未実装のステップ）・書いた/直したファイルと件数・spec-check の結果・要件定義と設計に渡した残り・**確かめていないこと**
+3. `uv run python tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`。本文: 対象のまとまりと方式・回した段と飛ばした段（未実装のステップ）・書いた/直したファイルと件数・spec-check の結果・要件定義と設計に渡した残り・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する
 
 ## しないこと

@@ -12,20 +12,17 @@
       "Bash(git pull --ff-only:*)",
       "Bash(git merge origin/main:*)",
       "Bash(git branch*)",
-      "Bash(gh issue view*)",
-      "Bash(gh pr view*)",
-      "Bash(gh pr diff*)",
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git push origin *)",
       "Bash(git checkout -b *)",
       "Bash(git switch -c *)",
-      "Bash(gh pr create *)",
-      "Bash(gh pr edit *)",
-      "Bash(gh issue edit *)",
-      "Bash(gh issue comment *)",
       "Bash(docker compose *)",
       "Bash(date*)"
+    ],
+    "ask": [
+      "Bash(uv run python tools/gh_rest.py pr-merge*)",
+      "Bash(uv run python tools/gh_rest.py pr-close*)"
     ],
     "deny": [
       "Bash(git push --force*)",

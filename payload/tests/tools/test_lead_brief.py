@@ -32,15 +32,32 @@ def project(tmp_path, policy=None):
 
 
 def fake(prs=(), issues=(), offline=False, spec=None, comments=()):
+    """GitHub の REST（gh api）だけを答える偽物。gh pr・gh issue（GraphQL）を呼んだら落とす（backlog 353）。"""
+    by_sha = {f"sha{p['number']}": p for p in prs}
+
     def run(cmd, cwd, timeout=10):
+        if cmd[:3] == ["git", "remote", "get-url"]:
+            return 0, "https://github.com/o/r.git\n"
         if cmd[0] == "gh":
             if offline:
                 return None
-            if cmd[1:3] == ["pr", "list"]:
-                return 0, json.dumps(list(prs))
-            if cmd[1:3] == ["issue", "list"]:
-                return 0, json.dumps(list(issues))
-            return 0, json.dumps(list(comments))
+            assert cmd[1] == "api", cmd
+            path = cmd[2]
+            bare, first = path.split("?")[0], "page=" not in path or "page=1" in path
+            if bare == "repos/o/r/pulls":
+                return 0, json.dumps([{"number": p["number"], "title": p["title"], "draft": p["isDraft"], "state": "open",
+                                       "head": {"ref": p["headRefName"], "sha": f"sha{p['number']}"},
+                                       "base": {"ref": p["baseRefName"]}} for p in prs] if first else [])
+            if bare.endswith("/check-runs"):
+                rows = by_sha[bare.split("/")[-2]]["statusCheckRollup"]
+                return 0, json.dumps({"check_runs": [
+                    {"id": n, "name": c["name"], "status": "completed" if c.get("conclusion") else "in_progress",
+                     "conclusion": str(c.get("conclusion") or "").lower() or None} for n, c in enumerate(rows)]})
+            if bare.endswith("/status"):
+                return 0, json.dumps({"statuses": []})
+            if bare == "repos/o/r/issues":
+                return 0, json.dumps([{"state": "open", **i} for i in issues] if first else [])
+            return 0, json.dumps(list(comments) if first else [])
         if cmd[0] == "git":
             return LB.sh(cmd, cwd, timeout)
         return None if spec is None else (0, json.dumps(spec))

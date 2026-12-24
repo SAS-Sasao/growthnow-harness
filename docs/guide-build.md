@@ -87,8 +87,8 @@ Actions のフェーズゲート（`--ci`）は道具も見る: `poc` は Node.j
 <summary>補足: ターミナルから打つコマンド</summary>
 
 ```bash 案件のリポジトリ
-gh issue create --template build-loop.md --title "実装: {feature の名前}"
-gh issue edit {Issue 番号} --add-label loop:run    # Actions のループが動き出す
+uv run python tools/gh_rest.py issue-create --title "実装: {feature の名前}" --label team:build --body-file {.github/ISSUE_TEMPLATE/build-loop.md の --- の後を写して埋めたファイル}
+uv run python tools/gh_rest.py issue-labels {Issue 番号} --add loop:run    # Actions のループが動き出す
 uv run python tools/deploy_gate.py check --target aws      # 用意ができているか（止まれば終了コード 1）
 gh workflow run deploy -f target=poc                        # ループの後に人が起動する。疎通の後に成果物 deploy-evidence-poc（URL・アプリの版・インフラの版・応答）
 uv run python tools/deploy_gate.py smoke --target poc --md  # 手元で疎通とエビデンス

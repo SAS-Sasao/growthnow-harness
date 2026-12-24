@@ -266,6 +266,10 @@ def test_図は拡大縮小できる_図の中のリンクは拡大を開かな�
     rule = re.search(r"\.fig-zoom\{[^}]*\}", css).group(0)
     assert "position:absolute" not in rule and "margin" in rule and "auto" in rule
     assert "f.insertBefore(b, f.firstChild)" in js and "f.appendChild(b)" not in js
+    # 汎用版の手引きの頁（bin/build_docs.py）と同じ部品を読む。写さない（2026-12-25 図の拡大を手引きにも付けたとき）
+    import fig_zoom
+    assert fig_zoom.JS in js
+    assert fig_zoom.css(button_bg="var(--bg2)", border="var(--border2)", bar=render.ST.hex("indigo")) in css
 
 
 # ---------------------------------------------------------------- スライド（formats に pptx を持つ文書）も render.py が作る

@@ -24,7 +24,7 @@
 ## R4 push の前と後
 
 - push の前に、衝突の印・公開してはいけない文字（個人の情報・実在の顧客名・手元のパス）・`bin/build_docs.py --check` を確かめる。止める: test_conflict_markers.py::test_no_conflict_marker_is_left・test_build_docs.py::test_check_sees_missing_and_stale_index
-- push の後に `gh pr view N --json mergeable` で衝突を見る。衝突のままでは CI が始まらない。止める: なし
+- push の後に `python3 payload/tools/gh_rest.py pr-view N` の `mergeable` で衝突を見る。衝突のままでは CI が始まらない。止める: なし
 
 ## R5 同期と試しの案件
 

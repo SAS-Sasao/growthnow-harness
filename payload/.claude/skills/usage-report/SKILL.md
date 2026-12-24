@@ -45,10 +45,10 @@ disable-model-invocation: true
    git add docs/00-project/usage
    git commit -m "docs: AI の利用量の記録と頁を足す"
    git push origin usage/{YYYY-MM-DD}
-   gh pr create --draft
+   uv run python tools/gh_rest.py pr-create --draft --title "docs: AI の利用量の記録と頁を足す" --body-file <本文のファイル>
    ```
    - PR の本文: 期間・回数・定価の換算の合計・単価の無いモデル・**確かめていないこと**
-   - ドラフトのままではマージできない。人が読んでから `gh pr ready {番号}` を打ち、マージする（この手順を PR の URL と一緒に伝える。ドラフトにするのは、main に入ると費用が Pages に出るので、読む前にマージされないようにするため）
+   - ドラフトのままではマージできない。人が読んでから GitHub の PR の画面で「Ready for review」を押し、マージする（ドラフトを外す口は GitHub の REST に無い）（この手順を PR の URL と一緒に伝える。ドラフトにするのは、main に入ると費用が Pages に出るので、読む前にマージされないようにするため）
    - 頁（`index.html`）がほかの PR と衝突したら、記録はどちらも残し、`build` で作り直す
 5. 見るのは手元なら `docs/00-project/usage/index.html`。main にマージすると workflow `docs-pages` が Pages の `usage/` に出す
 

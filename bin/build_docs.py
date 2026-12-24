@@ -236,6 +236,24 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 """
 
 
+def _payload_tool(name: str):
+    """payload/tools の道具を 1 つ読む（案件に配る道具と同じものを使い、写さない）。"""
+    spec = importlib.util.spec_from_file_location(name, PAYLOAD / "tools" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+FIG_ZOOM = _payload_tool("fig_zoom")
+# 図: 図の段落は本文の文の幅（p の 42em）に縛らず、本文の幅の中で中央に置く（42em のままだと図が左に詰まる。2026-12-25）。
+# 画像は持っている幅（SVG の width）より広げず、狭い画面では本文の幅に縮める。MD の style="width:100%" より優先する
+CSS += """.fig{max-width:none;margin:1.25rem 0 1.75rem}
+.fig img{display:block;margin:0 auto;width:auto !important;max-width:100%;height:auto}
+"""
+# 拡大・縮小は案件の文書（payload/tools/render.py）と同じ部品。全画面の上の帯は明暗とも濃い青（白い字を載せる）
+CSS += FIG_ZOOM.css(button_bg="var(--head)", border="var(--rule)", bar="#1f5c7a")
+
+
 JS = """
 document.querySelectorAll('[data-copy]').forEach(function (b) {
   b.addEventListener('click', function () {
@@ -481,9 +499,7 @@ def trial_usage_page() -> str | None:
     records = DOCS / "trial-usage" / "records"
     if not any(records.glob("*.jsonl")):
         return None
-    spec = importlib.util.spec_from_file_location("usage_report", PAYLOAD / "tools" / "usage_report.py")
-    tool = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(tool)
+    tool = _payload_tool("usage_report")
     with tempfile.TemporaryDirectory() as tmp:
         out = pathlib.Path(tmp) / "index.html"
         tool.build(records, PAYLOAD, PAYLOAD / tool.PRICES, PAYLOAD / tool.PAGE, out)
@@ -529,7 +545,7 @@ def page(title: str, nav: str, body: str) -> str:
         '<div class="bar"><a class="brand" href="./index.html">GrowthNow ハーネス</a>'
         '<button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu">メニュー・検索</button></div>\n'
         f'<div class="drawer" id="menu">\n{SEARCH_BOX}\n<nav aria-label="サイトの目次">\n{nav}\n</nav>\n</div>\n</div>\n'
-        f'<main id="main" tabindex="-1">\n{body}\n</main>\n</div>\n<script>{JS}{SEARCH_JS}{MENU_JS}</script>\n</body>\n</html>\n'
+        f'<main id="main" tabindex="-1">\n{body}\n</main>\n</div>\n<script>{JS}{SEARCH_JS}{MENU_JS}{FIG_ZOOM.JS}</script>\n</body>\n</html>\n'
     )
 
 

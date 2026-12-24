@@ -321,8 +321,10 @@ def sync_one(harness: pathlib.Path, project: pathlib.Path, repo: str, dry_run: b
         return text + f"\nブランチ {branch} にコミットした（--no-pr: push・PR はしていない）"
     hl.run(["git", "push", "-q", "-u", "origin", branch], cwd=project, step="git push")
     body = text + "\n" + hl.PR_FOOTER + "\n"
-    url = hl.run(["gh", "pr", "create", "-R", repo, "--base", "main", "--head", branch,
-                  "--title", f"chore: 汎用版 {plan['version']} に同期", "--body", body], cwd=project, step="gh pr create")
+    # REST（gh api）で出す。クラウドのセッションでは GraphQL が使えない（backlog 353）
+    url = hl.run(["gh", "api", "-X", "POST", f"repos/{repo}/pulls", "-f", "base=main", "-f", f"head={branch}",
+                  "-f", f"title=chore: 汎用版 {plan['version']} に同期", "-f", f"body={body}", "--jq", ".html_url"],
+                 cwd=project, step="PR を出す（gh api）")
     return text + f"\nPR: {url}"
 
 
@@ -341,12 +343,20 @@ def behind(harness: pathlib.Path, commit: str) -> str:
     return r.stdout.strip() if r.returncode == 0 else "?"
 
 
+def owner_repos(owner: str) -> list[dict]:
+    """owner のリポジトリ（REST。非公開を含む）。{nameWithOwner, visibility, topics}。
+    gh のリポジトリ一覧のサブコマンドは GraphQL を使い、クラウドのセッションでは動かない（backlog 353）。"""
+    me = hl.run(["gh", "api", "user", "--jq", ".login"], step="gh api user")
+    path = "user/repos?affiliation=owner&per_page=100" if me.lower() == owner.lower() else f"orgs/{owner}/repos?type=all&per_page=100"
+    out = hl.run(["gh", "api", "--paginate", path, "--jq",
+                  ".[] | {nameWithOwner: .full_name, visibility: .visibility, topics: .topics}"], step="リポジトリの一覧（gh api）")
+    return [json.loads(line) for line in out.splitlines() if line.strip()]
+
+
 def list_projects(harness: pathlib.Path, owner: str) -> str:
     manifest = hl.load_manifest(harness)
     topic = manifest.get("topic", "")
-    out = hl.run(["gh", "repo", "list", owner, "--topic", topic, "--limit", "200",
-                  "--json", "nameWithOwner,visibility,updatedAt"], step="gh repo list")
-    repos = json.loads(out or "[]")
+    repos = [r for r in owner_repos(owner) if topic in (r.get("topics") or [])]
     head = hl.harness_commit(harness)
     lines = [f"汎用版: {manifest.get('version')}（{hl.short(head)}）・トピック {topic}・{len(repos)} 件", "",
              "| リポジトリ | 公開 | payload | 版 | 同期した日 | 遅れ（コミット） |", "|---|---|---|---|---|---|"]

@@ -1356,7 +1356,7 @@ class Book:
                 if img is not None:
                     img.width, img.height = int(w * k), int(h * k)
                     ws.add_image(img, f"A{r}")
-                r += int(h * k / 20) + 2
+                r = DL.hold_rows(ws, r, h * k)
                 continue
             head = r
             ws.cell(row=r, column=1, value="ID・名前")
@@ -1837,6 +1837,7 @@ def _add_image(ws, p: pathlib.Path, row: int) -> None:
         k = 900 / im.width
         im.width, im.height = int(im.width * k), int(im.height * k)
     ws.add_image(im, f"A{row}")
+    DL.hold_rows(ws, row, im.height)
 
 
 def report_book(m: Model, r: dict, path, rel, today, ver, d, map_model, project_name) -> None:

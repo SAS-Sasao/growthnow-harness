@@ -253,6 +253,23 @@ def grow_wrapped_rows(ws) -> int:
     return n
 
 
+PIC_ROW_PT = 15.0   # 図がかかる行に指定する高さ（96 dpi の 20 px）
+
+
+def hold_rows(ws, first: int, height_px: float) -> int:
+    """first 行目の上の端から置く図（高さ height_px）がかかる行の高さを指定し、図の下の 1 行を空けた次の行の番号を返す。
+
+    高さを指定しない行は、表示する側が標準の字体から高さを決める。見込み（20 px）より低くなると、大きさが固定の図が次の表にかぶる
+    （オーナー指摘 2026-12-24）。画像とグラフを置く所は、必ずここを通す（tools/xlsx_figures.py がかぶりを数える）。"""
+    r, total = first, 0.0
+    while total < height_px * 0.75:
+        if ws.row_dimensions[r].height is None:
+            ws.row_dimensions[r].height = PIC_ROW_PT
+        total += ws.row_dimensions[r].height
+        r += 1
+    return r + 1
+
+
 def used_width_pt(ws, last_col: int | None = None) -> float:
     widths = col_widths(ws)
     last_col = last_col or ws.max_column

@@ -662,3 +662,43 @@ def test_ログに書く前にメールと電話の形を伏せ_伏せていな�
 def test_人名らしい_name_の列は伏せ_業務の名前は伏せない(col, masked):
     rows, cols = EC.mask_rows([{col: "値"}], [])
     assert (rows[0][col] == EC.MASK) is masked and (col in cols) is masked
+
+
+# ---------------------------------------------------------------- 改ざんの照らしと見出し（レビューの指摘 8）
+def test_記録に画像とログと_DB_の_sha256_を持ち_検査で照らす(tmp_path):
+    root = data_project(tmp_path)
+    rows = [{"order_no": "J0000001", "status": "確定"}]
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=FakeRunner([rows, rows], ["x IT-01_P01_S02"]))
+    with rec.step("IT-01", "P1", 2, page=FakePage(), db=[{"table": "order_header", "where": "order_no = 'J0000001'"}], log=True):
+        pass
+    rec.expect("IT-01", "P1", 1, actual="出た", result="OK", page=FakePage())
+    d = root / "out/evidence/order"
+    lines = [json.loads(x) for x in (d / "results.jsonl").read_text(encoding="utf-8").splitlines()]
+    import hashlib
+    for r in lines:
+        for k in ("image", "log", "db"):
+            if r.get(k):
+                assert r["sha256"][r[k]] == hashlib.sha256((d / r[k]).read_bytes()).hexdigest()
+    assert not [m for lv, _, m in EB.check(root) if "sha256" in m]
+    png(d / "IT-01_P01_S02.png", color=(0, 0, 0))   # 撮った後に差し替えた
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any("IT-01_P01_S02.png" in m and "sha256" in m for m in msgs), msgs
+
+
+def test_手順と期待値の画面に伏せる所を渡せる(tmp_path):
+    root = data_project(tmp_path)
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=FakeRunner([], []))
+    page = FakePage()
+    with rec.step("IT-01", "P1", 1, page=page, log=False, mask=["#tel"]):
+        pass
+    assert page.kw.get("mask") == ["#tel"]
+    rec.expect("IT-01", "P1", 1, actual="出た", result="OK", page=page, mask=["#mail"])
+    assert page.kw.get("mask") == ["#mail"]
+
+
+def test_成績書の画面の見出しに回の名前と撮った時刻を出す(books):
+    _, out, _ = books
+    ws = load_workbook(out / "DOC-T06_結合テスト成績書_IT-01_電話の注文の受注登録から倉庫出荷指示まで.xlsx")["2-1.P1 通常の受注が確定する"]
+    heads = [str(c.value) for row in ws.iter_rows() for c in row if c.value and str(c.value).startswith("【画面】")]
+    assert heads and all("回 order" in h for h in heads), heads
+    assert any("【画面】手順 2 の後" in h and "10:02:00" in h for h in heads), heads

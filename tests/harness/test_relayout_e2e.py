@@ -193,8 +193,24 @@ def failed_ids(text: str) -> list[str]:
     return sorted(set(re.findall(r"^(?:FAILED|ERROR) (\S+)", text, re.M)))
 
 
+def take_conflicts(project: pathlib.Path) -> list[str]:
+    """同期の衝突（案件で変えたファイル。上書きせず .harness/conflicts/ に汎用版の版が置かれる）に汎用版の版を当てる。
+    案件の手直しの扱いは同期の PR で人が決めることで、当てないと道具とテストの版が混ざり、CI が置き場所と関係なく落ちる。"""
+    base = project / ".harness/conflicts"
+    taken = []
+    for p in sorted(base.rglob("*")) if base.is_dir() else []:
+        if p.is_file():
+            rel = p.relative_to(base)
+            shutil.copy2(p, project / rel)
+            taken.append(rel.as_posix())
+    return taken
+
+
 def test_案件の_CI_の手順が通る(trial, synced):
     project = trial["project"]
+    taken = take_conflicts(project)
+    if taken:
+        note(f"- 同期の衝突 {len(taken)} 件に汎用版の版を当てて CI を回す: {', '.join(taken[:10])}")
     failed, stale = [], []
     for name in ("ci.yml", "spec-check.yml"):
         for run in workflow_steps(project, name):

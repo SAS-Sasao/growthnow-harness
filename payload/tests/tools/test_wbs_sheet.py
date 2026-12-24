@@ -299,7 +299,8 @@ def test_render_は_wbs_があれば_DOC_P02_を作り_成果物一覧に載せ_
     word = "\n".join(c.text for t in Document(out / next(f for f in files["DOC-P01"] if f.endswith(".docx"))).tables
                      for row in t.rows for c in row.cells)
     assert "会議体の一覧と議事録の様式" not in word
-    assert render.check(root, out) == []
+    # slides="plan" はスライドを作らないので、目録だけで作る成果物定義書（pptx だけ）は「無い」になる
+    assert [d for d in render.check(root, out) if "DOC-X04" not in d] == []
 
 
 def test_render_は_wbs_が無ければ_DOC_P02_を作らず未着手(tmp_path):

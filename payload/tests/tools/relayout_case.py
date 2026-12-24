@@ -133,6 +133,7 @@ def _files(old_dir: str, new_dir: str, stem: str, exts: str, new_stem: str = "")
         MOVES[f"{old_dir}/{stem}.{e}"] = f"{new_dir}/{new_stem or stem}.{e}"
 
 
+_files("00-common", "00-共通/DOC-X04_成果物定義書", "DOC-X04_成果物定義書", "pptx")
 _files("10-pm", f"{_P}/DOC-P01_PJ計画書", "DOC-P01_PJ計画書", "html pptx xlsx")
 _files("10-pm", f"{_P}/DOC-P11_問合せ一覧", "DOC-P11_問合せ一覧", "html xlsx")
 _files("10-pm", f"{_P}/DOC-P12-DS_課題管理簿", "DOC-P12-DS_課題管理簿_デジタル庁様式", "xlsx", "DOC-P12-DS_課題管理簿")

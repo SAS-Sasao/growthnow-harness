@@ -7,6 +7,8 @@
 ID は他の文書から外部キーとして引かれるので、**一度付けた ID は変えない・使い回さない**（消すときは `status: 削除` にする）。生きている行が削除にした行を指したまま（例: アーキテクチャの `fn`・見積の `fn`）だと spec_check が Y4 で警告する（履歴の項目 `replaced_by`・`affects`・`decided_by`・`blocks` などと決定の記録は見ない）。
 `tools/spec_check.py` がこの形を前提に検査する。
 
+**原本の文は客先がそのまま読む。** 値の文（理由・対応・決めた人・版の付け方など）に社内の語を書かない。担当の定義の名前（役割名の「設計の担当」などで書く）、道具や検査の名前、ハーネス、ファイル形式の名前（YAML）、版をタグや `req/vN` で呼ぶ言い方が当たる。語の原本は `templates/standards/customer-words.yaml` で、生成した文書にあると承認の検査で止まる（N5）。
+
 | 置き場所 | ファイル | 文書 | ID | 書く担当 | 元になる文書（meta.renders_to の既定） |
 |---|---|---|---|---|---|
 | `00-input/` | `rfp-items.yaml` | RFP 項目一覧 | `RFP-NNN` | req-elicitor | DOC-X03 1 |
@@ -654,7 +656,7 @@ master_schedule:                     # 大日程（フェーズ単位。月ご�
   # milestones は上の milestones をそのまま使う（date の月の列に◆）
 meetings: [{name: 定例, cadence: 週 1, members: [SH-01, SH-03], purpose: 進み具合と問合せの回答}]
 communication: {inquiries: 問合せ一覧（Excel）を週 1 で送る, minutes: "docs/00-project/minutes/"}
-quality: {reviews: 要件定義書は req-reviewer の 4 観点 + 人の読み合わせ}
+quality: {reviews: 要件定義書は内部レビューの 4 観点 + 客先との読み合わせ}
 change_control: ""
 assumptions: []
 # risks.yaml（source は全行に付ける。何から見つけたか）
@@ -906,6 +908,24 @@ revisions:
 無いと spec_check が警告する（E1 目的・読む人 / E2 章の冒頭の文 / E3 `feeds` の行き先が目録に無い）。
 
 案件の入力の文書（RFP など）は `project.yaml` の `inputs` に書く: `{id: RFP, label: RFP, name: 提案依頼書の題, file: 原本の source.file と同じパス, feeds: [{to: DOC-X03, what: …}]}`。根拠は `label` と節（「RFP §1.3」）で出し、`label` が何を指すかは各文書の「この文書について」に出る。
+
+## deliverable-definitions.yaml（成果物定義書の記載の定義。`docs/00-project/`。任意）
+
+成果物定義書（DOC-X04）は、成果物の章に何を書くか（記載項目）と、どこまでをどの単位で書くか（範囲と粒度）を発注元と合意する文書。汎用版の既定は
+`templates/standards/deliverable-definitions.yaml`。案件で変える分だけをこのファイルに書く（同じ成果物の同じ章は書いた項目を差し替え、目録に無い章は
+`name` だけで足す）。道具や原本の名前・社内の事情は書かない。図や表の形ではなく中身を書く。
+
+```yaml
+documents:
+  - id: DOC-R01                # 目録の成果物の ID
+    grain: 業務要件は 1 件ごと   # 成果物の作成の単位（任意）
+    parts:
+      - part: "1"              # 目録の章の番号。足す章は part を書かず name だけにする
+        items: [業務の目的と背景, 対象の範囲と対象外の範囲]   # 記載項目
+        scope: この案件で変える業務の全体                      # 範囲と粒度
+```
+
+- spec_check の N4: 目録に無い成果物・章・形の違いはエラー、定義書に載る成果物の章に定義が無ければ警告
 
 ## 図のための項目（任意。`tools/diagrams.py` が使う）
 
@@ -1426,7 +1446,7 @@ management:
   configuration:                     # 構成管理
     policy: ""
     versioning: 要件の承認と設計の承認で版を付ける   # 版の付け方（文。客先が読むので PR・main・CI・req/vN などの内部の語を書かない）
-    items: [{target: 原本の YAML, where: リポジトリ, how: PR で変える, who: [SH-03]}]
+    items: [{target: 原本, where: 案件のリポジトリ, how: 変更は確認と承認を経て反映する, who: [SH-03]}]
   documents:                         # 文書管理（図: 版数の上げ方）とレビュー管理（図: レビューの流れ）。文書管理の表は任意（既定が出る。書いた表が勝つ）
     # structure_policy: ""             # 文書管理: 置き方の考え方（文）
     # history: ""                      # 文書管理: 改版履歴の書き方（文）
@@ -1522,14 +1542,14 @@ development:
     policy: ""
     branch: ""                       # ブランチの決まり（文）
     flow: [{step: テストと実装, who: 作る者, what: テストを先に作り実装する, condition: テストの失敗を確認してから}]
-    merge: [{condition: テストが全て成功, how: CI の結果}]
+    merge: [{condition: テストが全て成功, how: 自動の検査の結果}]
   progress:                          # 進捗管理。任意
     policy: ""
     delay: ""                        # 遅れと行き詰まりの扱い（文）
     items: [{what: 予定と実績, content: 作業ごとの遅れ, tool: WBS, who: 開発側の PM, when: 毎週}]
   quality:                           # 開発の品質管理。任意
     policy: ""
-    goals: [{stage: 単体テスト, metric: テストの成功率, target: 100%, measure: CI, judge: 失敗が 0 件}]
+    goals: [{stage: 単体テスト, metric: テストの成功率, target: 100%, measure: 自動の検査, judge: 失敗が 0 件}]
   release:                           # リリースと移行への引き渡し。任意
     policy: ""
     handover: [{what: アプリ, when: 受入の後, condition: 受入のエビデンス, from: 開発側, to: 本番への反映の流れ}]

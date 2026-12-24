@@ -78,14 +78,14 @@ legend:
   rules:
     - 同じ中身を別の様式で出すときは番号を共有し、様式だけ変える（DOC-P01 と DOC-P01-DS）。中身の組み立てが違えば番号を分ける
     - ID は使い回さない。やめた文書は目録に残し、status を「廃止」にする
-    - 版は ID に入れない。承認のタグ（req/vN・spec/vN）を成果物一覧の「承認した版」に出す
+    - 版は ID に入れない。承認済みの版は「承認済みの版」の列に出す
     - 文書の中の行の ID（FN-012 など）とは、先頭の DOC- で区別する
     - サブシステムごとに分けて作る文書（目録の split）は、全体の版がもとの ID、サブシステム別の版がもとの ID に -SS{番号} を付けた ID（例 DOC-R02-SS01）。目録には書かず、原本のサブシステムの定義から作る
   status:
     未着手: 目録にあるが、まだ生成していない（元の YAML が無い）
     作成中: 生成した。まだ承認していないか、承認の後に元の YAML を変えた
     レビュー中: 人の読み合わせ・発注元の確認に出している（目録か案件の対応表の status で手で決める）
-    承認済: 元の YAML が最新の承認のタグのままで変わっていない
+    承認済: 最後に承認してから中身を変えていない
     廃止: やめた文書（ID は使い回さない）
   folders:   # deliverables/ の下の工程のフォルダ（tools/deliverable_paths.py の STAGES と同じ。テストで確かめる）
     X: 00-共通
@@ -106,7 +106,7 @@ legend:
     様式: どの様式に合わせたか
     元の YAML: 文書の元になる原本（docs/ の下）
     状態: 上の状態（プルダウン）
-    承認した版: その工程の最新の承認のタグ
+    承認済みの版: 承認済みの版は v1・v2 の形で示す（承認前の版は改版履歴に v2案 と書き、この列は空欄）
     最終の生成日: 元の YAML の最終の変更日（コミット前は今日）
     外部の番号: refs（発注元の成果物一覧の番号など）
     ファイル: deliverables/ の下のファイル（工程のフォルダ 00-共通・10-PJ管理・20-要件定義・30-設計・40-テスト・50-実装・60-インフラ の下の、文書ごとのフォルダ）
@@ -130,7 +130,7 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml]
+    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, deliverable-definitions.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml, legacy-coverage.yaml]
     01-requests: [requests.yaml, scope.yaml]
@@ -152,8 +152,8 @@ layout:
 documents:
   - id: DOC-X01
     name: 成果物一覧
-    summary: "案件の成果物の一覧。ID・形式・状態・承認した版と、成果物 ID の付け方（凡例）"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "案件で作る成果物を 1 つの表で見渡し、どの文書がどこまでできたか（状態と承認した版）を確かめるための一覧である。"
+    summary: "案件の成果物の一覧。ID・形式・状態・承認済みの版と、成果物 ID の付け方（凡例）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "案件で作る成果物を 1 つの表で見渡し、どの文書がどこまでできたか（状態と承認済みの版）を確かめるための一覧である。"
     readers:
       - {who: 発注元の PM・開発側の PM, why: 成果物がそろっているか、どれが承認済かを確かめる}
       - {who: レビューする人, why: 読む文書を探し、文書どうしのつながりを関連の図でつかむ}
@@ -246,7 +246,7 @@ documents:
     purpose: "関係者一人ひとりの部署・関心事・影響度・関わり方を 1 か所で管理するための一覧である。業務要件定義書の 2 章には体制図・関係図と要約だけを載せ、詳細はここで持つ（オーナー指摘 101。2026-12-20）。"
     readers:
       - {who: 発注元の PM・開発側の PM, why: 誰が何に関心を持ち、誰に何を確かめるかを知る}
-      - {who: 開発側の要件定義チーム, why: ヒアリングの相手と、その人が決めることを確かめる}
+      - {who: 開発側の要件定義の担当, why: ヒアリングの相手と、その人が決めることを確かめる}
     phase: 要件定義
     file_name: ステークホルダー一覧
     stage: 要件定義
@@ -430,6 +430,26 @@ documents:
         dm_view: dm_types
         figures: []
         no_figure: "種類の定義の表。種類ごとの色と形は 1 章・2 章の図の凡例にある"
+
+  # 成果物定義書（オーナー指摘 2026-12-24）: 成果物一覧で「作成する」成果物ごとに、何をどのように書くかの表。成果物一覧と同じ流れで作る。
+  # 章ごとの記載項目と範囲・粒度は、記載の定義の原本（templates/standards/deliverable-definitions.yaml と
+  # docs/00-project/deliverable-definitions.yaml）で決める。任意のキー approver（承認する人）は、無ければフェーズ完了台帳の会議体
+  - id: DOC-X04
+    name: 成果物定義書
+    approver: 発注元の PM
+    summary: "成果物一覧で作成する成果物ごとに、章に何を書くか（記載項目）と、どこまでをどの単位で書くか（範囲と粒度）を示す定義"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "各成果物に何をどのように書くかを、作り始める前に発注元と開発側でそろえる定義書である。成果物の一覧は成果物一覧、中身の書き方はこの定義書で確かめる。"
+    readers:
+      - {who: 発注元の PM・レビューする人, why: 受け取る成果物の中身と形を確かめ、過不足を指摘する}
+      - {who: 開発側の PM と各文書の担当, why: 担当する文書の章ごとの記載項目と範囲・粒度を知る}
+    phase: 横断
+    map: false
+    builtin: definitions
+    review: false
+    file_name: 成果物定義書
+    stage: 共通
+    formats: [pptx]   # templates/slides/x04.yaml
+    template: 自前の様式（templates/slides/x04.yaml）
 
   - id: DOC-X03
     formerly: [DOC-TRACE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
@@ -1733,7 +1753,7 @@ documents:
     map_group: インフラの設計   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: インフラ設計書
     summary: "インフラ方針をどう作るか。環境一覧（アカウント・リージョン・URL・用途）、ネットワークと通信の許可、サービスごとの構成、権限・秘密情報・暗号、監視、バックアップと復旧、デプロイの流れ、コストの見積"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "インフラ方針書の方針を、環境ごとの具体的な値（ネットワーク・構成・権限・監視・バックアップ・デプロイの流れ・費用）に落とし、インフラのチームが IaC に起こせるようにするための設計書である。なぜそうするかはインフラ方針書に書き、この文書はどう作るかを書く。インフラのリポジトリの環境の設計と IaC は、この文書の原本を写して作る。"
+    purpose: "インフラ方針書の方針を、環境ごとの具体的な値（ネットワーク・構成・権限・監視・バックアップ・デプロイの流れ・費用）に落とし、インフラの担当が IaC に起こせるようにするための設計書である。なぜそうするかはインフラ方針書に書き、この文書はどう作るかを書く。インフラのリポジトリの環境の設計と IaC は、この文書の原本を写して作る。"
     readers:
       - {who: 開発側のインフラの担当, why: 環境の設計と IaC を書く元の値を知る}
       - {who: 発注元の情報システムの担当, why: ネットワーク・権限・監視・バックアップが方針と社内の決まりに合っているかを確かめ、承認する}
@@ -1790,7 +1810,7 @@ documents:
         no_figure: "バックアップの対象と値の一覧"
       - part: "7"
         name: デプロイの流れ
-        lead: "コードの変更が環境に出るまでの段（CI/CD）と、各段の承認を示す。実装チームのデプロイのモード（ローカル・PoC・AWS）はこの流れの上で動く。"
+        lead: "コードの変更が環境に出るまでの段（CI/CD）と、各段の承認を示す。実装のデプロイのモード（ローカル・PoC・AWS）はこの流れの上で動く。"
         expects: [docs/02-design/07-infra/infra-design.yaml]
         keys: [deploy_flow]
         figures: []

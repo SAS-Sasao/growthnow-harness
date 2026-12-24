@@ -489,7 +489,7 @@ def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
     _people_hours_sheet(wb.create_sheet(SHEETS[6]), data)
     _quality_sheet(wb.create_sheet(SHEETS[7]), data)
     files = "・".join(data["files"]) or "無い"
-    return _save(wb, path, data, today, f"本表は取り込んだレビュー指摘表（{files}）の値を数えて作った（tools/review_summary.py）。"
+    return _save(wb, path, data, today, f"本表は取り込んだレビュー指摘表（{files}）の値を数えて作った。"
                                         f"台帳の指紋 {data['fingerprint']}。")
 
 

@@ -4,12 +4,14 @@ EXPECTED は手で確かめた木（差分で何が変わったかが分かる�
 """
 import pathlib
 
+import customer_words
 import pytest
 import relayout_case as C
 import render
 import site_links
 
 EXPECTED = """
+00-共通/DOC-X04_成果物定義書/DOC-X04_成果物定義書.pptx
 10-PJ管理/DOC-P01_PJ計画書/DOC-P01_PJ計画書.html
 10-PJ管理/DOC-P01_PJ計画書/DOC-P01_PJ計画書.pptx
 10-PJ管理/DOC-P01_PJ計画書/DOC-P01_PJ計画書.xlsx
@@ -91,6 +93,10 @@ def built(tmp_path_factory):
 
 def test_生成の木(built):
     assert C.tree(built / "deliverables") == sorted(EXPECTED)
+
+
+def test_生成した客先向けの文書に道具の操作の語が無い(built):
+    assert customer_words.scan(built / "deliverables") == {}
 
 
 def test_生成した頁と_Excel_のリンクは切れていない(built):

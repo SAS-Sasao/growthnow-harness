@@ -53,7 +53,7 @@ disable-model-invocation: true
 ## 4. 検査・作り直し・PR
 
 1. `uv run python tools/spec_check.py`: 見積の検査は K1（費用の行）・K2（単金の無い役割）・K3（作業日数の無い作業の種類、WBS の L1・L6 と突き合わない）・K4（前提の規模と画面一覧・機能要件の件数の食い違い、前提の文が無い）・K5（客先向けの文書に単金が出ている）。自分が触ったところのエラーを 0 に
-2. `uv run python tools/render.py --office-fit off` → Skill `visual-check` で PJ 計画書（DOC-P01）の見積の章と、社内用の見積内訳（`deliverables/10-pm/_DOC-P90_見積内訳_社内用.pptx`）を見る。差の理由（`gap_reasons`）が「未記入」の工程は人に聞いて書く。直した箇所の画像を自分で Read で見てから、人に示す
+2. `uv run python tools/render.py --office-fit off` → Skill `visual-check` で PJ 計画書（DOC-P01）の見積の章と、社内用の見積内訳（`deliverables/10-PJ管理/DOC-P90_見積内訳_社内用/_DOC-P90_見積内訳_社内用.pptx`）を見る。差の理由（`gap_reasons`）が「未記入」の工程は人に聞いて書く。直した箇所の画像を自分で Read で見てから、人に示す
 3. `git add docs deliverables` → `git commit`（`docs: 見積の{単金|作業日数|算出}を直す`）→ `git push origin <ブランチ>` → ドラフトの PR が無ければ `gh pr create --draft`。本文に、直した値（前 → 後）・算出の合計と前回との差・決定（DC）・架空の目安のまま残っている種類・確かめていないことを書く
 
 ## 5. 終わり方

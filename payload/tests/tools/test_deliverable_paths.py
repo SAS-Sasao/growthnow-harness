@@ -1,8 +1,7 @@
 """成果物の置き場所を 1 か所で決める道具（tools/deliverable_paths.py）の期待（backlog 123・113-2・111・121）。
 
 期待は tests/tools/data/deliverable_paths_expected.yaml に手で書く（道具の出力から期待を作らない）。
-道具がまだ無い・構成がまだ前のままの間は strict の xfail にする（通るようになったら xfail を外す）。
-xfail のテストは、前の構成では必ず落ちる期待（新しいフォルダ）を含めて書く。
+まだ道具が持たない振る舞いは strict の xfail にする（通るようになったら xfail を外す）。
 
 道具の関数（パスは全部 deliverables/ からの相対の文字列。d は目録の文書の項目）:
   stage_dir(d)・short_name(d)・doc_dir(d)・file_stem(d)・doc_file(d, ext)・item_file(d, 名前)
@@ -25,16 +24,8 @@ TABLE = yaml.safe_load((pathlib.Path(__file__).parent / "data/deliverable_paths_
 SUBDIR = re.compile(r"^[0-9]{2}-[^/]+/DOC-[^/]+$")
 ILLEGAL = re.compile(r'[\\:*?"<>|#%;&\s\x00-\x1f]')
 
-pr3 = pytest.mark.xfail(strict=True, reason="backlog 123: PR-3（新しい構成への切り替え）で通す")
-
-
 def dp():
     return importlib.import_module("deliverable_paths")
-
-
-def have_dp():
-    """構成に依らない道具の振る舞いのテストは、道具が入ってから（PR-1）回す。"""
-    return pytest.importorskip("deliverable_paths", reason="tools/deliverable_paths.py は PR-1 で足す")
 
 
 def join(*parts: str) -> str:
@@ -61,7 +52,6 @@ def test_表の形式は目録の_formats_か様式の種類():
 
 
 # ---------------------------------------------------------------- 表との一致（全部の文書 × 全部の形式）
-@pr3
 @pytest.mark.parametrize("did", ENTRIES)
 def test_文書のディレクトリと名前(did):
     m, d, x = dp(), DOCS[did], TABLE[did]
@@ -69,14 +59,12 @@ def test_文書のディレクトリと名前(did):
     assert m.file_stem(d) == x["stem"]
 
 
-@pr3
 @pytest.mark.parametrize("did,ext", FORMATS, ids=[f"{k}-{e}" for k, e in FORMATS])
 def test_文書の各形式のパス(did, ext):
     x = TABLE[did]
     assert dp().doc_file(DOCS[did], ext) == join(x["dir"], f"{x['stem']}.{ext}")
 
 
-@pr3
 @pytest.mark.parametrize("did", ENTRIES)
 def test_レビュー指摘表と雛形のパス(did):
     m, d, x = dp(), DOCS[did], TABLE[did]
@@ -86,7 +74,6 @@ def test_レビュー指摘表と雛形のパス(did):
     assert m.review_template(d) == join(x["dir"], "_レビュー", "雛形", name)
 
 
-@pr3
 @pytest.mark.parametrize("did", ENTRIES)
 def test_前の構成のパス(did):
     m, d, x = dp(), DOCS[did], TABLE[did]
@@ -94,7 +81,6 @@ def test_前の構成のパス(did):
     assert m.legacy_item_dir(d) == x.get("items", "")
 
 
-@pr3
 def test_前の構成と新しい構成は_1_対_1():
     m = dp()
     pairs = [(old, m.doc_file(d, e)) for d in DOCS.values() if TABLE[d["id"]]["dir"] for e, old in m.legacy_paths(d).items()]
@@ -102,24 +88,11 @@ def test_前の構成と新しい構成は_1_対_1():
     assert all(o != n for o, n in pairs)
 
 
-# 切り替え（PR-3）の前だけの確かめ。今の構成のパスは、表の legacy（前の構成）から様式の名前を除いたものと同じ
-@pytest.mark.parametrize("did", ENTRIES)
-def test_今の構成のパスは表の前の構成と同じ(did):
-    have_dp()
-    m, d, x = dp(), DOCS[did], TABLE[did]
-    old = re.sub(r"_(デジタル庁|IPA)様式$", "", x["legacy"])
-    assert [m.doc_file(d, e) for e in x["formats"]] == [f"{old}.{e}" for e in x["formats"]]
-    if d.get("each"):
-        assert m.item_file(d, "A") == f"{x['items']}/A.xlsx"
-
-
 def test_成果物一覧は直下():
-    have_dp()
     d = DOCS["DOC-X01"]
     assert dp().doc_dir(d) == "" and dp().doc_file(d, "xlsx") == "DOC-X01_成果物一覧.xlsx"
 
 
-@pr3
 def test_工程のフォルダは目録の_legend_folders_と同じ():
     m = dp()
     folders = CATALOG["legend"]["folders"]
@@ -127,6 +100,7 @@ def test_工程のフォルダは目録の_legend_folders_と同じ():
                        "I": "60-インフラ", "supplement": "99-補足資料", "other": "90-その他"}
     assert m.STAGES == {k: v for k, v in folders.items() if len(k) == 1}
     assert (m.SUPPLEMENT, m.OTHER) == (folders["supplement"], folders["other"])
+    assert m.REVIEW_SUMMARY_DIR == f"{m.doc_dir(DOCS['DOC-P15'])}/_集計"
     assert m.doc_dir({"id": "DOC-Z01", "file_name": "知らない工程"}) == "90-その他/DOC-Z01_知らない工程"
 
 
@@ -136,13 +110,11 @@ ITEMS = [("DOC-D03", "BP-01_受注"), ("DOC-D03", "共通"), ("DOC-D03", "BP-07-
          ("DOC-D26", "EN-001_受注"), ("DOC-D27", "MT-01_移行ツール"), ("DOC-T04", "FN-001_受注登録"), ("DOC-R05", "BP-01_受注")]
 
 
-@pr3
 @pytest.mark.parametrize("did,name", ITEMS)
 def test_1_件_1_ファイルは文書のディレクトリに置く(did, name):
     assert dp().item_file(DOCS[did], name) == f"{TABLE[did]['dir']}/{name}.xlsx"
 
 
-@pr3
 def test_設計の道具の個別の設計書のパス(tmp_path):
     """design_books.Model.item_file（render が一覧からのリンクに使う）も同じ場所を指す。"""
     import design_books as DB
@@ -151,7 +123,6 @@ def test_設計の道具の個別の設計書のパス(tmp_path):
     assert m.item_file("functions", "FN-001") == "30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx"
 
 
-@pr3
 def test_使えない字は名前から除く():
     m = dp()
     assert m.short_name({"file_name": "C#の 入出庫&在庫;100%."}) == "Cの入出庫在庫100"
@@ -168,7 +139,6 @@ subsystems:
 """
 
 
-@pr3
 def test_サブシステム別の版は元の文書のディレクトリに置く(tmp_path):
     import subsystems as SS
     root = C.make(tmp_path, {"docs/01-requirements/03-system/architecture.yaml": ARCH})
@@ -180,7 +150,6 @@ def test_サブシステム別の版は元の文書のディレクトリに置�
                    "DOC-R02-SS02": f"{base}/DOC-R02-SS02_システム要件定義書_請求.html"}
 
 
-@pr3
 def test_補足資料は_99_の下_台帳の様式は_PJ_管理():
     m = dp()
     for did in ("DOC-R00-DS", "DOC-P01-DS", "DOC-P02-DS"):
@@ -189,7 +158,6 @@ def test_補足資料は_99_の下_台帳の様式は_PJ_管理():
         assert m.doc_dir(DOCS[did]).startswith("10-PJ管理/")
 
 
-@pr3
 def test_Pages_に出さない文書はファイル名にだけ下線を付ける():
     m = dp()
     hidden = {**DOCS["DOC-P03"], "pages": "出さない"}
@@ -199,7 +167,6 @@ def test_Pages_に出さない文書はファイル名にだけ下線を付け�
     assert m.doc_file(p90, "pptx") == "10-PJ管理/DOC-P90_見積内訳_社内用/_DOC-P90_見積内訳_社内用.pptx"
 
 
-@pr3
 def test_P15_は集計のディレクトリだけを持つ():
     m = dp()
     assert m.doc_dir(DOCS["DOC-P15"]) == "10-PJ管理/DOC-P15_レビュー指摘表"
@@ -220,7 +187,6 @@ def all_paths(m) -> list[str]:
     return out
 
 
-@pr3
 def test_全部のパスは_OS_と共有の場で使える名前():
     m = dp()
     paths = all_paths(m)
@@ -238,7 +204,6 @@ def test_全部のパスは_OS_と共有の場で使える名前():
 LONGEST_ITEM = "FN-017_出荷実績データ（ロット番号・シリアル番号・使用期限）"
 
 
-@pr3
 def test_パスの長さは_120_字以内():
     """Windows の 260 字から、共有の場の同期のフォルダの分を引いた残り（見込み。実際の深さは確かめていない）。"""
     m = dp()
@@ -250,7 +215,6 @@ def test_パスの長さは_120_字以内():
 
 # ---------------------------------------------------------------- ファイルを探す・受け口
 def test_ID_で探すときはファイルだけを拾う(tmp_path):
-    have_dp()
     d = tmp_path / "20-要件定義/DOC-R01_業務要件定義書"
     (d / "_レビュー").mkdir(parents=True)
     (d / "DOC-R01_業務要件定義書.html").write_text("", encoding="utf-8")
@@ -265,7 +229,6 @@ def test_ID_で探すときはファイルだけを拾う(tmp_path):
 
 @pytest.mark.parametrize("kind", ["", "minutes", "inquiries", "review", "wbs"])
 def test_受け口は全体の_incoming_を読む(tmp_path, kind):
-    have_dp()
     root = C.make(tmp_path)
     want = root / "deliverables/_incoming" / kind
     assert want in dp().inboxes(root, CATALOG, kind)
@@ -288,7 +251,6 @@ def test_フォルダの木は作らない文書を含まない():
 
 def test_置き場所を差し替えると_設計の道具と_WBS_の道具が付いてくる(tmp_path, monkeypatch):
     """design_books と wbs_sheet はパスを自分で組み立てない（切り替えは deliverable_paths の中だけで済む）。"""
-    have_dp()
     import design_books as DB
     import wbs_sheet as W
     m = dp()

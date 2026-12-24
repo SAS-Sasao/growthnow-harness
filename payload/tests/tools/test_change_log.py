@@ -29,9 +29,9 @@ def make(tmp: pathlib.Path, changes: str | None = None, inquiries: str | None = 
 
 
 def ledger_with(root: pathlib.Path, rows: list[dict]) -> None:
-    folder = root / DP.OUT / DP.REVIEW_DIR / DP.REVIEW_LEDGERS
-    folder.mkdir(parents=True, exist_ok=True)
     d = {"id": "DOC-R01", "name": "業務要件定義書"}
+    folder = root / DP.OUT / DP.review_dir(d)
+    folder.mkdir(parents=True, exist_ok=True)
     p = folder / RS.file_name(d)
     RS.build(p, d, [("情シス", "情報システム部")], None, "2026-12-20", {"情シス": RS.CUSTOMER})
     wb = load_workbook(p)

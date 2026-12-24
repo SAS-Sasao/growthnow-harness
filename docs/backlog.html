@@ -963,6 +963,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">済（0.7.32）。切れ目の前後に 3 行以上を残す。HTML の印刷も同じ形にした</div></td>
 </tr>
 <tr>
+<td data-label="番号">338</td>
+<td data-label="内容"><div class="cw xl">客先に出す見積の金額を千円の単位で切り上げ、合計を内訳の和にする（141 は対応の記録だが、客先向けの出力が切り上げを呼んでいなかった）</div></td>
+<td data-label="状態"><div class="cw xl">対応（未リリース）。表示は円。基準は予定の人日 × 単価（決め 2026-12-24）、人日の欄に換算人月を併記。残り: 基準を人ごと（141）へ切り替えるのは WBS に担当と人日が入った段</div></td>
+</tr>
+<tr>
 <td data-label="番号">342</td>
 <td data-label="内容"><div class="cw xl">Excel の印刷で、最後の頁に 1〜2 行だけが残るシートがある（試しの案件で、行の高さと用紙からの概算で 113 シート。本物の Excel の改頁では数えていない）。Excel には端数を制御する指定が無い</div></td>
 <td data-label="状態"><div class="cw xl">未着手。手動の改ページは、実際の改頁の位置とずれると頁が増えるので、実際の改頁の位置を測る手段を先に決める</div></td>
@@ -971,6 +976,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">343</td>
 <td data-label="内容"><div class="cw xl">行が高い長文の表は、スライド 1 枚に 1〜2 行しか入らない（方式設計書の決め事・インフラ設計書の構成など。試しの案件で、3 行未満の切れ目が 72 か所）。行を回すだけでは直らない</div></td>
 <td data-label="状態"><div class="cw xl">未着手。列の幅・冒頭の文の高さ・長文の升の分け方（表を項目ごとの型にする）を見直す</div></td>
+</tr>
+<tr>
+<td data-label="番号">348</td>
+<td data-label="内容"><div class="cw xl">WBS（DOC-P02）のフェーズのシートは線表まで横 1 頁に縮めて印刷するため、試しの WBS で本文 10pt が印刷で 1.4〜5.8pt になる（縮み 0.14〜0.58。日付の 4 桁の年の直し（340）で測った）。左の表を各頁にくり返して線表を横の何頁かに分け、縮みの下限をテストで止める</div></td>
+<td data-label="状態"><div class="cw xl">未着手（340・341 の直しの後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">349</td>
+<td data-label="内容"><div class="cw xl">設計以降の文書の WBS の行にも、行ごとの担当の範囲が文書の連続した頁になっているかの検査が無い。試しの WBS では基本設計書（DOC-D03）の業務ごとの行（「受注の章」など）で W11 が 6 件出たまま。要件定義の文書（341）と同じ考えを当てる</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">270</td>
@@ -2692,7 +2707,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">331</td>
 <td data-label="確かめたこと"><div class="cw xl">見かけの検査（<code class="nw">visual_check.py</code>）が Excel の図形を見ていない。シートごとのブックに分ける所（<code class="nw">sheet_copies</code>）が openpyxl で保存し直すため、図形で描いた図が消える（試しの案件で 11 冊・1185 個。ブック全体を PDF にすると描ける）。同じ根の穴に 330（各シートの 1 頁目しか撮らない）</div></td>
-<td data-label="未確認・案"><div class="cw xl">未着手。直し方の案は 330 と共通の形にする: 「崩れ 0 件」と出す前に、見た数とある数（頁・図形）を報告に出し、見ていない物が 1 つでもあれば 0 件と言わない（致命にする）。図形は openpyxl を通さず、ブックの XML のシートの表示だけを書き換えて分けるか、ブック全体を PDF にして頁をシートに対応させる。分ける前と後の図形の数を突き合わせる</div></td>
+<td data-label="未確認・案"><div class="cw xl">一部対応（0.8.5。347 と一緒）: シートの分け方を、ブックの XML の表示だけを書き換える形にした。撮った画像に図形が写る。残り: 見た数とある数（頁・図形）の突き合わせと、330（各シートの 1 頁目しか撮らない）</div></td>
 </tr>
 <tr>
 <td data-label="番号">334</td>
@@ -2703,6 +2718,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">335</td>
 <td data-label="確かめたこと"><div class="cw xl">道具が客先向けの文書に内部の語を出す。データモデルの概念の文書（DOC-R04。HTML と Excel）の「5. 種類の分け方」の出典の欄が「汎用版が足した分け方（出典は無い）」（<code class="nw">tools/data_model.py</code>）。内部の語を止める検査が無い</div></td>
 <td data-label="未確認・案"><div class="cw xl">対応済み（未リリース）: 出典の欄は「独自に足した分け方（出典は無い）」にした。単体テスト仕様書と結合テスト仕様書の「AI 用」「AI が実装に使う」も中立の言い方にした（オーナー決定 2026-12-24）。道具の文と雛形の見本に社内の語（<code>tests/harness/test_client_words.py</code> の一覧）が出たら落ちる。道具が出す「PR」は「変更の確認依頼」にした（オーナー決定 2026-12-24。PJ 計画書の開発環境の節だけは「変更の確認依頼（GitHub のプルリクエスト）」と対応を書いてよい）。残り: 案件が原本に書いた社内の語を止める検査は無い</div></td>
+</tr>
+<tr>
+<td data-label="番号">347</td>
+<td data-label="確かめたこと"><div class="cw xl">設計書（Excel）に貼った図が、後の表や注記にかぶる（オーナー指摘 2026-12-24「キャプチャが表とかにかぶってしまっている」）。図の下の行の高さを指定せず、20 px の行を前提に次の表の位置を決めていた。行が低くなる描き手では、大きさが固定の図が表にかぶる（試しの案件で 13 冊・19 シート・77 セル。行の高さを 12pt と見込んだ数。本物の Excel でも標準の行は 12pt で、開いた 2 冊の数は一致した。LibreOffice は 15pt で刷るので 0）。同じ型は 2026-12-20 の関連図でも起き、シートを分けただけで検査が無かった</div></td>
+<td data-label="未確認・案"><div class="cw xl">対応済み（0.8.5）: 画像がかかる行の高さを指定する（<code class="nw">doc_layout.hold_rows</code>）。<code class="nw">tools/xlsx_figures.py</code> がかぶりを数え、<code class="nw">visual_check.py</code> の E7（致命）が止める。本物の Excel の PDF では図が行より約 8% 大きく刷られたので、行は図の高さに 1 割の余りを足して取る（本物の Excel で 2 冊を確かめた）。機能仕様の図と表は 1 つ 1 枚のシート（1-1 言葉・1-2 から図と表）に分け、印刷タイトルを各シートに付けた。1 枚に積むと、続きの頁の列の見出しが違う表のものになるか無くなり、表の見出しだけが頁の下に残った。基本設計書 13 冊を LibreOffice で刷り、見出しの無い続きの頁 0・見出しだけが頁の下 0（<code>tests/tools/test_xlsx_print.py</code>）。図のシートは 1 頁に収める（字は前より小さく刷られる）</div></td>
 </tr>
 </tbody>
 </table>

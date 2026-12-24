@@ -13,6 +13,9 @@
 #     どうしても全件が要るときだけ HEAVY_FULL=1 を付け、理由を報告に書く
 #   - 数秒で終わる処理（リポジトリの根の pytest・HEAVY_FAST=1）は速い列（2 本）に並べ、長い処理の後ろで待たせない
 #   - 待つ順は来た順（queue の札。先頭の札だけが枠を取りにいく）
+if [ -z "${HARNESS_LOCK_DIR:-}" ]; then
+  echo "heavy.sh: 並びの置き場（HARNESS_LOCK_DIR）の指定が無い。既定の置き場を使う。ほかの担当と並ぶときは統括が渡す置き場を使う（作業場所の中に作らない）" >&2
+fi
 L=${HARNESS_LOCK_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/harness-dev}
 Q=$L/queue
 mkdir -p "$Q"

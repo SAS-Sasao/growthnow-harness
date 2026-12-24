@@ -26,6 +26,7 @@ description: 汎用版（このリポジトリ）の Skill・担当の定義・�
 ## 3. 作業場所
 
 - 本体の checkout は触らない。最新の origin/main から worktree を作る: `git fetch origin && git worktree add -b <枝> <置き場>/<名前> origin/main`。枝の名前は `feat/`・`fix/`・`docs/` + 日付 + 内容。止める: なし
+- 統括が作業場所と枝を渡したときは、その枝のまま作業する。最新の origin/main から枝を切り直さない（渡された枝のコミットが消える）。main を取り込むときは `git merge origin/main`。止める: なし
 - 置き場は再起動で消えない所（`/tmp` は使わない）。試しの一時フォルダは消さずに残す。止める: なし
 - 読むだけなら作業場所を作らない（チームに読み取り用の写しがあればそれを使う）。根拠は行番号でなく、ファイルとキー（見出し・ID・関数名）で書く。止める: なし
 
@@ -42,7 +43,8 @@ description: 汎用版（このリポジトリ）の Skill・担当の定義・�
 ## 5. テスト
 
 - 回すテストは道具で選ぶ: `bash .claude/skills/harness-dev/scripts/changed-tests.sh`。変えたテスト・変えた道具を読むテスト・変えた yaml と json の名前を書いているテストを全部出す。「変えたテストファイルだけ」ではない。当たるのが全体の 3 割を超えると、変えたテストと test_<道具>.py だけに絞り、残りは CI に任せる。止める: なし（選んだテストを回さずに push しても止まらない）
-- 重い処理（pytest・render・visual_check・build_docs・docker compose）は `bash .claude/skills/harness-dev/scripts/heavy.sh <コマンド>` を前に付ける。同じ PC の担当は同じ `HARNESS_LOCK_DIR` を使う。止める: heavy.sh（payload の中で名指しの無い pytest は終了 3）
+- 重い処理（pytest・render・visual_check・build_docs・docker compose）は `bash .claude/skills/harness-dev/scripts/heavy.sh <コマンド>` を前に付ける。止める: heavy.sh（payload の中で名指しの無い pytest は終了 3）
+- 並び（`HARNESS_LOCK_DIR`）は統括が渡したものを使う。渡されていなければ統括に聞く。作業場所の中（`out/` など）に自分で作らない（同じ PC の担当と列が分かれ、PC 全体の絞りが効かない）。止める: heavy.sh（指定が無いと知らせる）
 - 手元で全件を回さない。全件は CI が回す（CI の合格がマージの条件なので、全件は必ずどこかで通る）。止める: heavy.sh
 - pytest は `-n 2` まで、`-m "not needs_office"` を付ける。例: `cd payload && bash ../.claude/skills/harness-dev/scripts/heavy.sh uv run --with pytest-xdist pytest -q -n 2 -m "not needs_office" tests/tools/test_<変えた所>.py`。止める: なし（heavy.sh は -n の数を見ない）
 - 根の `uv run pytest -q` と数秒の処理は速い列（heavy.sh が自動で、ほかは `HEAVY_FAST=1`）。止める: heavy.sh

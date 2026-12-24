@@ -209,3 +209,12 @@ def test_safe_push_は検査が通れば_push_し_引数が無ければ検査だ
     r = push(repo, "-q", "origin", "HEAD:refs/heads/feat/x")
     assert r.returncode == 0, r.stderr
     assert "feat/x" in sh("git", "ls-remote", "origin", cwd=repo).stdout
+
+
+def test_heavy_は並びの置き場の指定が無いと知らせる(repo, tmp_path):
+    env = {k: v for k, v in os.environ.items() if k != "HARNESS_LOCK_DIR"}
+    env["XDG_STATE_HOME"] = str(tmp_path / "state")
+    r = subprocess.run(["bash", str(SCRIPTS / "heavy.sh"), "true"], cwd=repo, env={**env, "HEAVY_FAST": "1"},
+                       capture_output=True, text=True)
+    assert r.returncode == 0 and "HARNESS_LOCK_DIR" in r.stderr
+    assert "HARNESS_LOCK_DIR" not in heavy(repo, "true").stderr

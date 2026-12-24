@@ -828,9 +828,10 @@ PR のレビューで、客先向けのファイルに内部の問いを混ぜ�
 
 考え方は Agent Skills の仕様（agentskills.io の specification）と anthropics/skills の skill-creator に合わせた: Skill は SKILL.md と scripts・references のフォルダ、description は「何をするか」と「いつ使うか」を具体の語で、本文は 500 行未満、決まった処理は台本にする、Skill あり・なしで同じ課題を走らせて比べてから直す。
 
-- 済（未リリースの変更）: 層 2 の `harness-dev`（汎用版を直す作業の進め方。台本 `changed-tests.sh`・`heavy.sh`・`safe-push.sh` と、よくある失敗と防ぎ方 28 件）、層 1 の `customer-docs`（客先が読む文書の語と出し方）。どちらも決めごとに止める検査の名前を添え、挙げたテストが実在することを `tests/harness/test_dev_skills.py` が確かめる
+- 済（未リリースの変更）: 層 2 の `harness-dev`（汎用版を直す作業の進め方。台本 `changed-tests.sh`・`heavy.sh`・`safe-push.sh` と、よくある失敗と防ぎ方 30 件）、層 1 の `customer-docs`（客先が読む文書の語と出し方）。どちらも決めごとに止める検査の名前を添え、挙げたテストが実在することを `tests/harness/test_dev_skills.py` が確かめる
 - 残り:
   1. 読ませ方の実測のうち、担当の定義の `skills` 欄で前もって読ませる形と、担当が自分で選ぶ形を回していない（手元の権限の都合。worktree に置いて指示で読ませる形・置くだけの形・今の長い指示は回した）
+     - 回した分の結果（小さな課題 2 つ × 3 形、各 1 回）: 決まりの違反は 3 形とも 0〜2 件で差が出なかった。置くだけの形でも、担当は作業場所の `.claude` を探して SKILL.md を読んだ（2 回とも。Skill の呼び出しではなくファイルとして読んだ）。違反は Skill の書き方のあいまいさから出た（並びの置き場・枝の切り直し。直した）。課題が易しく差が出にくいので、決まりを複数つなぐ課題と採点表で測り直す
   2. 案件の担当の定義（`payload/.claude/agents`）に `skills` 欄を足し、担当ごとに読む Skill を決める（Claude Code のサブエージェントの `skills` 欄は Skill の全文を起動時に入れる。`disable-model-invocation: true` の Skill は入れられない）。既存の Skill の拡張は 0.8.0 の後
   3. 層 2 の残りの Skill（指摘を受けてから仕組みにするまでの段取り・見た目の確かめ・試しの案件への同期・マージの前の確かめ）
   4. 決めの棚卸し（公開しない）で、止める検査が無い決めが多い。止める仕組みにできる候補: 版を変えた PR を CI で落とす・`heavy.sh` で pytest の並べる数を見る・汎用版の開発にも赤の確かめを当てる

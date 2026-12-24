@@ -8,6 +8,15 @@
   python tools/impact.py --json
   python tools/impact.py --from req/v1 --to req/v2 --ids FN-012,BR-003   # 指定した ID だけ下流をたどる
 
+確かめる段を選ぶ出し方（backlog 132。人が確かめる単位を「起点の ID × 下流の文書」の組にする）:
+  python tools/impact.py --stage 設計             # 起点は設計より前の段（決定・要件）のファイルの中で変わった ID。下流は設計とその後の段の文書
+  python tools/impact.py --stage 設計 --record    # 出した組を docs/00-project/impact-reviews.yaml に要確認として足す
+  python tools/impact.py confirm <組の ID> --by <呼び名> --result 直した|直さなくてよい --note "…"
+  python tools/impact.py --rows                   # 行の単位の出し方（--stage を付けないときと同じ。互換のため）
+  - 注記の欄（status・inquiry・source など）だけの変更と、名前の対応表（docs/00-project/renames.yaml）の言い換えだけの変更は要確認にしない
+  - 根拠の参照（basis・inquiry・blocks・source・decided_by・affects・supersedes・question）はたどらない。後の段へだけたどる
+  - 確認済の組は、起点の中身の指紋がまた変わるまで出さない
+
 - 比べるもの: docs/00-project/decisions.yaml・docs/01-requirements/・docs/02-design/・specs/design/・specs/unit/ の YAML
 - 下流: 外部キー（spec_check の REF_KEYS）・同じ ID を引き継いで広げる設計のファイル・Gherkin のタグ・単体テスト仕様の from
 - 段: 決定 → 要件 → 設計 → 受け入れ（Gherkin）→ 単体テスト仕様。下流は段をまたいでたどる（推移的）
@@ -18,6 +27,8 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
+import hashlib
 import json
 import pathlib
 import re
@@ -35,6 +46,15 @@ PREFIXES = ("docs/00-project/decisions.yaml", "docs/01-requirements/", "docs/02-
 STAGES = [("docs/00-project/", "決定"), ("docs/01-requirements/", "要件"), ("docs/02-design/", "設計"),
           ("specs/design/", "設計"), ("specs/features/", "受け入れ"), ("specs/unit/", "単体テスト仕様")]
 TAG_RE = re.compile(rf"@({id_shapes.TAG_ID})\b")
+ORDER = {"決定": 0, "要件": 1, "設計": 2, "受け入れ": 3, "単体テスト仕様": 4}
+REVIEWS = "docs/00-project/impact-reviews.yaml"   # 組ごとの確かめの記録（要確認 → 確認済）
+RENAMES = "docs/00-project/renames.yaml"           # 名前の対応表（旧 → 新）。案件にあれば言い換えの区別に使う
+# 注記の欄: ここだけが変わっても下流の作りは変わらない（問合せの状態・出典・反映先・札）
+NOTE_KEYS = {"status", "inquiry", "source", "decided_by", "open", "blocks", "answer", "answered_on", "note", "notes", "label", "reflected_to"}
+# 根拠の参照: 後の段が前の段を根拠に挙げるだけの参照。たどると要件の中・前の段へ広がる（試しの案件で 612 件）
+BASIS_KEYS = {"basis", "inquiry", "blocks", "source", "decided_by", "affects", "supersedes", "question", "decision", "decisions"}
+RESULTS = ("直した", "直さなくてよい")
+_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)   # libyaml があれば 10 倍ほど速い（結果は同じ）。時間の 9 割は YAML を読む所だった
 
 
 def stage_of(path: str) -> str:
@@ -70,22 +90,55 @@ def last_read(root: pathlib.Path) -> tuple[str, str] | None:
     return None
 
 
+def _wanted(rel: str) -> bool:
+    return rel.endswith(".yaml") and rel.startswith(PREFIXES) or rel.startswith("specs/features/") and rel.endswith(".feature")
+
+
 def snapshot(root: pathlib.Path, ref: str | None) -> dict[str, str]:
-    """{相対パス: 中身}。ref が None なら作業ツリー。"""
+    """{相対パス: 中身}。ref が None なら作業ツリー。版は git を 2 回（一覧と、中身をまとめて）だけ呼んで読む。"""
     out: dict[str, str] = {}
     if ref is None:
         for p in sorted(root.rglob("*")):
-            rel = str(p.relative_to(root))
-            if p.is_file() and (rel.endswith(".yaml") and rel.startswith(PREFIXES) or rel.startswith("specs/features/") and rel.endswith(".feature")):
+            rel = p.relative_to(root).as_posix()
+            if p.is_file() and _wanted(rel):
                 out[rel] = p.read_text(encoding="utf-8")
         return out
-    r = git(root, "ls-tree", "-r", "--name-only", ref, "--", "docs", "specs")
+    r = git(root, "ls-tree", "-r", "-z", ref, "--", "docs", "specs")
     if r.returncode != 0:
         raise SystemExit(f"impact: 版 {ref} を読めない: {r.stderr.strip()}")
-    for rel in r.stdout.split():
-        if rel.endswith(".yaml") and rel.startswith(PREFIXES) or rel.startswith("specs/features/") and rel.endswith(".feature"):
-            out[rel] = git(root, "show", f"{ref}:{rel}").stdout
+    blobs = []
+    for entry in r.stdout.split("\0"):
+        if not entry:
+            continue
+        meta, rel = entry.split("\t", 1)
+        kind, sha = meta.split()[1:3]
+        if kind == "blob" and _wanted(rel):
+            blobs.append((rel, sha))
+    if not blobs:
+        return out
+    data = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input="\n".join(sha for _, sha in blobs).encode() + b"\n",
+                          capture_output=True, check=True).stdout
+    pos = 0
+    for rel, _ in blobs:
+        head_end = data.index(b"\n", pos)
+        size = int(data[pos:head_end].split()[2])
+        out[rel] = data[head_end + 1:head_end + 1 + size].decode("utf-8")
+        pos = head_end + 1 + size + 1
     return out
+
+
+_PARSED: dict[str, object] = {}
+
+
+def _load(text: str):
+    """YAML を読む。同じ中身（2 つの版で変わっていないファイル）は 1 回だけ読む。"""
+    key = hashlib.sha1(text.encode()).hexdigest()
+    if key not in _PARSED:
+        try:
+            _PARSED[key] = yaml.load(text, Loader=_LOADER) or {}
+        except yaml.YAMLError:
+            _PARSED[key] = None
+    return _PARSED[key]
 
 
 def records(snap: dict[str, str]) -> dict[str, dict[str, object]]:
@@ -94,10 +147,7 @@ def records(snap: dict[str, str]) -> dict[str, dict[str, object]]:
     for rel, text in snap.items():
         if not rel.endswith(".yaml"):
             continue
-        try:
-            doc = yaml.safe_load(text) or {}
-        except yaml.YAMLError:
-            continue
+        doc = _load(text)
         if not isinstance(doc, dict):
             continue
         rows = items_of(doc) + [i for i in doc.get("processes") or [] if isinstance(i, dict)]
@@ -180,15 +230,7 @@ def downstream(changed: list[dict], snap: dict[str, str], recs: dict[str, dict[s
 
 
 def run(root: pathlib.Path, ref_from: str | None, ref_to: str | None, ids: list[str] | None = None) -> dict:
-    note = ""
-    if not ref_from:
-        lr = last_read(root)
-        if lr:
-            ref_from, note = lr[0], f"前回の設計チームが読んだ要件の版（{lr[1]}）"
-        else:
-            ref_from = latest_gate_tag(root)
-    if not ref_from:
-        raise LookupError("比べる版が無い（設計チームの実行の記録の read_versions.req も、フェーズゲートのタグ req/* か spec/* も無い。--from でコミットかタグを指定する）")
+    ref_from, note = run_base(root, ref_from)
     old_snap, new_snap = snapshot(root, ref_from), snapshot(root, ref_to)
     old, new = records(old_snap), records(new_snap)
     changed = diff(old, new)
@@ -199,6 +241,212 @@ def run(root: pathlib.Path, ref_from: str | None, ref_to: str | None, ids: list[
             for i in ids if i not in {c["id"] for c in changed}]
     return {"from": ref_from, "from_note": note, "to": ref_to or "作業ツリー", "ids": ids or [], "changed": changed,
             "downstream": downstream(changed, new_snap, new)}
+
+
+# ---------------------------------------------------------------- 確かめる段を選び、「起点 × 下流の文書」の組で出す（backlog 132）
+def _strip(v):
+    if isinstance(v, dict):
+        return {k: _strip(x) for k, x in v.items() if k not in NOTE_KEYS}
+    if isinstance(v, list):
+        return [_strip(x) for x in v]
+    return v
+
+
+def _canon(v, strip: bool = False) -> str:
+    return json.dumps(_strip(v) if strip else v, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def rename_pairs(root: pathlib.Path) -> list[tuple[str, str]]:
+    """名前の対応表の (旧, 新)。長い旧の名前から置き換える。"""
+    p = root / RENAMES
+    if not p.exists():
+        return []
+    try:
+        doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return []
+    pairs = [(r.get("old"), r.get("new")) for r in doc.get("state_values") or [] if isinstance(r, dict)]
+    for r in doc.get("tables") or []:
+        if isinstance(r, dict):
+            pairs += [(r.get("old_table"), r.get("new_table")), (r.get("old_name"), r.get("new_name"))]
+    return sorted({(str(o), str(n)) for o, n in pairs if o and n and o != n}, key=lambda x: -len(x[0]))
+
+
+def _renamed(text: str, pairs: list[tuple[str, str]]) -> str:
+    for o, n in pairs:
+        text = text.replace(o, n)
+    return text
+
+
+def _fields(old: dict, new: dict) -> list[str]:
+    keys = set()
+    for f in set(old) | set(new):
+        a, b = old.get(f), new.get(f)
+        if isinstance(a, dict) and isinstance(b, dict):
+            keys |= {k for k in set(a) | set(b) if _canon(a.get(k)) != _canon(b.get(k))}
+    return sorted(keys)
+
+
+def origins(old_snap: dict, new_snap: dict, stage: str, renames: list[tuple[str, str]]) -> list[dict]:
+    """確かめる段より前の段のファイルの中で変わった ID と、その変化の種類（中身・注記だけ・言い換えだけ）。"""
+    before = lambda rel: ORDER.get(stage_of(rel), 99) < ORDER[stage]   # noqa: E731
+    old = records({k: v for k, v in old_snap.items() if before(k)})
+    new = records({k: v for k, v in new_snap.items() if before(k)})
+    out = []
+    for c in diff(old, new):
+        o, n = old.get(c["id"], {}), new.get(c["id"], {})
+        if c["change"] != "変えた":
+            kind = "中身"
+        elif {f: _canon(v, True) for f, v in o.items()} == {f: _canon(v, True) for f, v in n.items()}:
+            kind = "注記だけ"
+        elif {f: _renamed(_canon(v, True), renames) for f, v in o.items()} == {f: _canon(v, True) for f, v in n.items()}:
+            kind = "言い換えだけ"
+        else:
+            kind = "中身"
+        out.append(c | {"kind": kind, "fields": _fields(o, n), "fingerprint": _fingerprint(n)})
+    return out
+
+
+def _fingerprint(rows: dict) -> str:
+    """起点の今の中身（注記の欄を除く）の指紋。確認済の組は、これが変わるまで出さない。"""
+    return hashlib.sha1(_canon({f: _strip(v) for f, v in sorted(rows.items())}).encode()).hexdigest()[:12]
+
+
+def forward(starts: list[str], snap: dict[str, str], recs: dict[str, dict[str, object]], stage: str) -> list[dict]:
+    """起点から後の段へだけたどる（一歩ごとに段が進む参照だけ。根拠の参照は除く）。確かめる段とその後の段の行を返す。
+    同じ段の中の派生（要件の BR → FN）は、その段のチームが直し、直した行が次の起点になる。"""
+    graph: dict[str, list[tuple[str, str, str]]] = {}
+    for i, files in recs.items():
+        for rel, row in files.items():
+            for key, ref in refs_of(row):
+                if ref != i and key not in BASIS_KEYS:
+                    graph.setdefault(ref, []).append((i, rel, key))
+    for rel, text in snap.items():
+        if rel.endswith(".feature"):
+            for ref in set(TAG_RE.findall(text)):
+                graph.setdefault(ref, []).append((pathlib.PurePosixPath(rel).name, rel, "タグ"))
+    level = lambda rel: ORDER.get(stage_of(rel), 99)   # noqa: E731
+    out, seen = [], set()
+    for origin in starts:
+        at = min((level(f) for f in recs.get(origin, {})), default=0)
+        queue = [(origin, at)]
+        # 同じ ID を後の段のファイルが引き継ぐ（要件の FN を設計の機能一覧が持つ等）
+        for rel in sorted(recs.get(origin, {})):
+            if level(rel) > at and (origin, origin, rel) not in seen:
+                seen.add((origin, origin, rel))
+                out.append({"origin": origin, "id": origin, "file": rel, "via": f"{origin} を引き継ぐ"})
+        visited = {origin}
+        while queue:
+            cur, cur_level = queue.pop(0)
+            for who, rel, key in graph.get(cur, []):
+                if level(rel) <= cur_level or (origin, who, rel) in seen:   # 一歩ごとに後の段へだけ進む（同じ段の横の参照で 1 つの起点が 156 文書に広がった。2026-12-25 実測）
+                    continue
+                seen.add((origin, who, rel))
+                out.append({"origin": origin, "id": who, "file": rel, "via": f"{cur} を {key} で参照"})
+                if ID_RE.fullmatch(who) and who not in visited:
+                    visited.add(who)
+                    queue.append((who, level(rel)))
+    return [r for r in out if level(r["file"]) >= ORDER[stage]]
+
+
+def _ledger(root: pathlib.Path) -> dict:
+    p = root / REVIEWS
+    doc = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
+    return doc if isinstance(doc, dict) else {}
+
+
+def _write_ledger(root: pathlib.Path, items: list[dict]) -> None:
+    p = root / REVIEWS
+    p.parent.mkdir(parents=True, exist_ok=True)
+    head = "# 影響の確かめの記録（tools/impact.py が足し、confirm で確認済にする）。組の ID は「起点の ID>下流のファイル」\n"
+    p.write_text(head + yaml.safe_dump({"items": items}, allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+
+
+def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str | None, record: bool = False) -> dict:
+    """確かめる段（設計・受け入れ・単体テスト仕様）を選び、要確認の組を出す。record なら記録に足す。"""
+    if stage not in ORDER or ORDER[stage] == 0:
+        raise ValueError(f"確かめる段は {'・'.join(k for k, v in ORDER.items() if v)} のどれか（受けた値: {stage}）")
+    base = run_base(root, ref_from)
+    ref_from, note = base
+    old_snap, new_snap = snapshot(root, ref_from), snapshot(root, ref_to)
+    orig = origins(old_snap, new_snap, stage, rename_pairs(root))
+    content = [o for o in orig if o["kind"] == "中身"]
+    recs = records(new_snap)
+    rows = forward([o["id"] for o in content], new_snap, recs, stage)
+    finger = {o["id"]: o["fingerprint"] for o in content}
+    grouped: dict[str, dict] = {}
+    for r in rows:
+        pid = f"{r['origin']}>{r['file']}"
+        g = grouped.setdefault(pid, {"id": pid, "origin": r["origin"], "file": r["file"], "stage": stage_of(r["file"]),
+                                     "fingerprint": finger[r["origin"]], "rows": []})
+        g["rows"].append({"id": r["id"], "via": r["via"]})
+    items = list(_ledger(root).get("items") or [])
+    by_id = {i.get("id"): i for i in items if isinstance(i, dict)}
+    pairs, confirmed = [], []
+    for g in sorted(grouped.values(), key=lambda g: (g["origin"], ORDER.get(g["stage"], 99), g["file"])):
+        done = by_id.get(g["id"])
+        if done and done.get("status") == "確認済" and done.get("fingerprint") == g["fingerprint"]:
+            confirmed.append(g | {"status": "確認済", "result": done.get("result")})
+            continue
+        pairs.append(g | {"status": "要確認"})
+        if record:
+            row = {"id": g["id"], "origin": g["origin"], "file": g["file"], "stage": g["stage"], "status": "要確認",
+                   "fingerprint": g["fingerprint"], "from": ref_from, "result": None, "by": None, "on": None, "note": None}
+            if g["id"] in by_id:
+                by_id[g["id"]].update(row)
+            else:
+                items.append(row)
+                by_id[g["id"]] = row
+    if record:
+        _write_ledger(root, items)
+    return {"from": ref_from, "from_note": note, "to": ref_to or "作業ツリー", "stage": stage, "origins": orig,
+            "pairs": pairs, "confirmed": confirmed}
+
+
+def run_base(root: pathlib.Path, ref_from: str | None) -> tuple[str, str]:
+    note = ""
+    if not ref_from:
+        lr = last_read(root)
+        if lr:
+            ref_from, note = lr[0], f"前回の設計チームが読んだ要件の版（{lr[1]}）"
+        else:
+            ref_from = latest_gate_tag(root)
+    if not ref_from:
+        raise LookupError("比べる版が無い（設計チームの実行の記録の read_versions.req も、フェーズゲートのタグ req/* か spec/* も無い。--from でコミットかタグを指定する）")
+    return ref_from, note
+
+
+def confirm(root: pathlib.Path, pair_id: str, by: str, result: str, note: str = "", today: str | None = None) -> dict:
+    """組を確認済にする。result は「直した」か「直さなくてよい」。"""
+    if result not in RESULTS:
+        raise ValueError(f"--result は {'・'.join(RESULTS)} のどちらか（受けた値: {result}）")
+    if not by.strip():
+        raise ValueError("--by に確かめた人の呼び名を書く")
+    items = list(_ledger(root).get("items") or [])
+    row = next((i for i in items if isinstance(i, dict) and i.get("id") == pair_id), None)
+    if row is None:
+        raise LookupError(f"記録に組 {pair_id} が無い（先に --stage … --record で足す）")
+    row.update({"status": "確認済", "result": result, "by": by, "on": today or dt.date.today().isoformat(), "note": note or None})
+    _write_ledger(root, items)
+    return row
+
+
+def stage_markdown(res: dict) -> str:
+    frm = res["from"] + (f"。{res['from_note']}" if res.get("from_note") else "")
+    kinds = {k: sum(1 for o in res["origins"] if o["kind"] == k) for k in ("中身", "注記だけ", "言い換えだけ")}
+    lines = [f"## 影響の確かめ（{res['stage']}。{frm} → {res['to']}）", "",
+             f"要確認の組: {len(res['pairs'])} 件（確認済 {len(res['confirmed'])} 件）・下流の文書: {len({p['file'] for p in res['pairs']})} 件",
+             f"起点（{res['stage']}より前の段で変わった ID）: 中身 {kinds['中身']} 件・注記だけ {kinds['注記だけ']} 件・言い換えだけ {kinds['言い換えだけ']} 件（注記だけ・言い換えだけは要確認にしない）", ""]
+    if res["pairs"]:
+        lines += ["### 要確認の組", "", "| 組の ID | 起点 | 下流の文書 | 段 | 内訳（行） |", "|---|---|---|---|---|"]
+        for p in res["pairs"]:
+            inner = "<br>".join(f"{r['id']}（{r['via']}）" for r in p["rows"][:5]) + (f"<br>ほか {len(p['rows']) - 5} 行" if len(p["rows"]) > 5 else "")
+            lines.append(f"| {p['id']} | {p['origin']} | {p['file']} | {p['stage']} | {inner} |")
+        lines += ["", "確かめたら: `python tools/impact.py confirm <組の ID> --by <呼び名> --result 直した|直さなくてよい --note \"…\"`"]
+    if res["origins"]:
+        lines += ["", "### 起点", "", "| 起点 | 変化 | 種類 | 変わった欄 |", "|---|---|---|---|"]
+        lines += [f"| {o['id']} | {o['change']} | {o['kind']} | {'・'.join(o['fields']) or '—'} |" for o in res["origins"]]
+    return "\n".join(lines)
 
 
 def to_markdown(res: dict) -> str:
@@ -215,17 +463,39 @@ def to_markdown(res: dict) -> str:
 
 
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "confirm":
+        cp = argparse.ArgumentParser(prog="impact.py confirm", description="組を確認済にする")
+        cp.add_argument("pair")
+        cp.add_argument("--root", default=str(ROOT))
+        cp.add_argument("--by", required=True)
+        cp.add_argument("--result", required=True, choices=RESULTS)
+        cp.add_argument("--note", default="")
+        c = cp.parse_args(sys.argv[2:])
+        try:
+            row = confirm(pathlib.Path(c.root), c.pair, c.by, c.result, c.note)
+        except (LookupError, ValueError) as e:
+            print(f"impact: {e}", file=sys.stderr)
+            return 2
+        print(f"impact: {row['id']} を確認済（{row['result']}）にした")
+        return 0
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--from", dest="ref_from")
     ap.add_argument("--to", dest="ref_to")
-    ap.add_argument("--ids", help="この ID だけ下流をたどる（カンマ区切り）")
+    ap.add_argument("--ids", help="この ID だけ下流をたどる（カンマ区切り。行の単位の出し方）")
+    ap.add_argument("--stage", help="確かめる段（設計・受け入れ・単体テスト仕様）。要確認の組を文書ごとに出す")
+    ap.add_argument("--record", action="store_true", help="--stage で出した組を docs/00-project/impact-reviews.yaml に要確認として足す")
+    ap.add_argument("--rows", action="store_true", help="行の単位で出す（--stage を付けないときと同じ）")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     ids = [i.strip() for i in (a.ids or "").split(",") if i.strip()] or None
     try:
+        if a.stage and not a.rows:
+            res = run_stage(pathlib.Path(a.root), a.stage, a.ref_from, a.ref_to, record=a.record)
+            print(json.dumps(res, ensure_ascii=False, indent=1) if a.json else stage_markdown(res))
+            return 0
         res = run(pathlib.Path(a.root), a.ref_from, a.ref_to, ids)
-    except LookupError as e:
+    except (LookupError, ValueError) as e:
         print(f"impact: {e}", file=sys.stderr)
         return 2
     print(json.dumps(res, ensure_ascii=False, indent=1) if a.json else to_markdown(res))

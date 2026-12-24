@@ -314,18 +314,31 @@ def test_基本設計書のExcelに図形と対の表のシートがある(tmp_p
         meta: {title: 機能一覧, renders_to: [{doc: DOC-D11, part: "1"}]}
         items:
           - {id: FN-001, name: Web の注文, business: 受注}
-          - {id: FN-002, name: 受注の登録, business: 受注}
+          - id: FN-002
+            name: 受注の登録
+            business: 受注
+            backend:
+              steps:
+                - {kind: 更新, what: 受注を作る, entity: 受注, op: C}
           - {id: FN-003, name: 与信の確認, business: 受注}
           - {id: FN-004, name: 与信の承認, business: 受注}
           - {id: FN-005, name: 受注の確定, business: 受注}
           - {id: FN-006, name: 出荷の指示の連携, business: 出荷指示}
+    """, "docs/02-design/01-functions/system-flows.yaml": """
+        meta: {title: システム化業務フローの操作, renders_to: [{doc: DOC-D03, part: "1"}]}
+        items:
+          - step: BP-01-S04
+            actions: [{screen: SC-02, operation: 登録, fn: FN-002}]
     """})
     render.render(root, root / "deliverables", today="2026-01-01", office_fit="off")
     book = next(p for p in (root / "deliverables/30-design/基本設計書").glob("*受注*.xlsx"))
     wb = load_workbook(book)
     name = next(n for n in wb.sheetnames if "システム化業務フロー" in n)
     ws = wb[name]
-    assert any(c.value == "使う画面・帳票" for row in ws.iter_rows() for c in row)
+    cells = [str(c.value) for row in ws.iter_rows() for c in row if c.value]
+    assert {"操作・起動", "書くテーブル（C・U・D）", "読むテーブル"} <= set(cells)
+    assert any("受注登録「登録」" in c for c in cells), cells
+    assert any(c.startswith("受注") and c.endswith(" C") for c in cells), cells
     z = zipfile.ZipFile(book)
     xml = "".join(z.read(n).decode("utf-8") for n in z.namelist() if n.startswith("xl/drawings/drawing"))
     assert 'name="線:' in xml and "受注登録" in xml

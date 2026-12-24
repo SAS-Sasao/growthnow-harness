@@ -2062,7 +2062,8 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
     import system_flow as SF
     data = {"business-requirements": m.y.get("req:business-requirements"), "stakeholders": m.y.get("req:stakeholders"),
             "functional-requirements": m.y.get("req:functional-requirements"), "data-model": m.y.get("req:data-model"),
-            "functions": m.y.get("functions"), "screens": m.y.get("screens"), "crud": m.y.get("crud")}
+            "functions": m.y.get("functions"), "screens": m.y.get("screens"), "crud": m.y.get("crud"),
+            **{k: m.y.get(k) for k in ("system-flows", "batches", "interfaces")}}
     found = sorted((m.root / "docs/01-requirements").rglob("architecture.yaml")) if m.root else []
     data["architecture"] = m._yaml(found[0]) if found else None   # 担当が AR（新しいシステム・外部の部品）の手順の列を決める
     diagrams.set_people(data)
@@ -2071,12 +2072,12 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
     if not mm:
         return
     keys = SF.cols_for(mm)
-    width = {"no": 6, "who": 18, "step": 40, "screen": 24, "func": 28, "data": 20, "ext": 16}
+    width = {"no": 6, "who": 16, "step": 34, "screen": 30, "func": 26, "data": 34, "read": 28, "ext": 14}
     table = SF.table_rows(data, mm)
     note = SF.missing_note(table)
     bk.system_flow("システム化業務フロー",
-                   f"業務「{g['name']}」の流れを、誰がどの画面・機能・データを使うかで示す。作業の流れは実線、情報の流れは点線である。"
-                   "下の表は図の手順と同じ番号で、画面・帳票・機能・データを省かずに並べた。" + (f"{note}。" if note else "")
+                   f"業務「{g['name']}」の流れを、誰がどの画面の操作で、どのテーブルに書くかで示す。作業の流れは実線、情報の流れは点線である。"
+                   "下の表は図の手順と同じ番号で、操作・機能・テーブルを省かずに並べた。C は作る、U は直す、D は消す。" + (f"{note}。" if note else "")
                    + "".join(f"{x}。" for x in mm["notes"]),
                    SF.layout(mm, max_h=600.0), [(t, width[k]) for k, t in keys],
                    [[r[k] for k, _ in keys] for r in table])

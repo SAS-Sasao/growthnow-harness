@@ -26,6 +26,7 @@ import figure_lint as FL
 PT = 10.0                      # 字の大きさ（pt。スライドの下限と同じ）
 LH = 13.0                      # 1 行の高さ
 HUMAN_W, MAIN_W, DATA_W, EXT_W = 104.0, 112.0, 80.0, 104.0   # 箱の幅
+TABLE_W = 128.0                # 書くテーブル（名前・テーブル名・C・U・D）を 1 行ずつ出すときのデータの箱の幅
 PAD = 6.0                      # 列の左右の余白
 DATA_GAP = 22.0                # 機能とデータの間
 STACK_GAP = 16.0               # 画面・機能を縦に並べる間
@@ -110,6 +111,74 @@ class Refs:
             if crud:
                 self.data = crud
             self.names.update(ents)
+        self.level = level
+        if level == "design":
+            self._operations(data, entities or [])
+
+    def _operations(self, data: dict, entities: list[dict]) -> None:
+        """基本設計の図の元: 手順ごとの操作（system-flows.yaml）と、機能が書く・読むエンティティ。
+        書くエンティティはバックエンドの処理の段（functions.yaml の backend.steps の entity と op）から取り、二重に書かせない。"""
+        self.actions = {_s(x.get("step")): [a for a in _list(x.get("actions")) if isinstance(a, dict)] for x in _items(data, "system-flows")}
+        self.ents = {}
+        for e in entities:
+            for k in (_s(e.get("name")), _s(e.get("id"))):
+                if k:
+                    self.ents[k] = e
+        self.writes: dict[str, dict[str, str]] = {}   # 機能 → {エンティティの名前: C・U・D}
+        for f in _items(data, "functions"):
+            for st in _list((f.get("backend") or {}).get("steps")):
+                if isinstance(st, dict) and st.get("entity"):
+                    name = self.entity_name(st.get("entity"))
+                    ops = self.writes.setdefault(_s(f.get("id")), {}).get(name, "")
+                    ops = "".join(c for c in "CUD" if c in ops + _s(st.get("op")).upper())
+                    if ops:
+                        self.writes[_s(f.get("id"))][name] = ops
+        self.reads: dict[str, list[str]] = {}
+        for c in _items(data, "crud"):
+            if "R" in _s(c.get("ops")).upper():
+                self.reads.setdefault(_s(c.get("fn")), []).append(self.entity_name(c.get("entity")))
+        self.triggers = {_s(x.get("id")): x for stem in ("batches", "interfaces") for x in _items(data, stem)}
+
+    def entity_name(self, key) -> str:
+        return _s((self.ents.get(_s(key)) or {}).get("name")) or _s(key)
+
+    def entity_label(self, name: str) -> str:
+        """図と表の名前: 論理の名前と物理のテーブル名（どの表に書くかを DB の名前で追える）。"""
+        table = _s((self.ents.get(name) or {}).get("table"))
+        return f"{name}（{table}）" if table else name
+
+    def operations(self, st: dict) -> dict | None:
+        """手順 st の操作。返す: screen（画面の操作）・start（バッチ・外部 IF の起動）・func（機能）・data（書くテーブルと C・U・D）・read（読むテーブル）。無ければ None。"""
+        actions = self.actions.get(_s(st.get("id")))
+        if not actions:
+            return None
+        screen, start, func, read = [], [], [], []
+        writes: dict[str, str] = {}
+        for a in actions:
+            fns = DG._ids_in(a.get("fn"))
+            src = _s(a.get("batch") or a.get("interface"))
+            if src:
+                row = self.triggers.get(src) or {}
+                fns = fns or DG._ids_in(row.get("fn"))
+                if a.get("batch"):
+                    when = _s(row.get("trigger")).split("（")[0]
+                    start.append(f"{_s(row.get('name'))}（バッチ{'・' + when if when else ''}）")
+                else:
+                    way, who = _s(row.get("direction")), _s(row.get("partner")).split("（")[0]
+                    start.append(f"{_s(row.get('name'))}（外部 IF{'・' + who + ('へ' if way == '送る' else 'から') + way if who and way else ''}）")
+            elif a.get("screen"):
+                sid, op = _s(a.get("screen")), _s(a.get("operation"))
+                screen.append((_s((self.screens.get(sid) or {}).get("name")) or sid) + (f"「{op}」" if op else ""))
+            only = {self.entity_name(x) for x in _list(a.get("writes"))} if "writes" in a else None   # 登録と取消が混ざる機能は、この操作で書く分に絞る（[] は書かない）
+            for f in fns:
+                func.append(self.funcs.get(f) or f)
+                for name, ops in self.writes.get(f, {}).items():
+                    if only is None or name in only:
+                        writes[name] = "".join(c for c in "CUD" if c in writes.get(name, "") + ops)
+                read += self.reads.get(f, [])
+        return {"screen": _uniq(screen), "start": _uniq(start), "func": _uniq(func), "data": [f"{self.entity_label(n)} {o}" for n, o in writes.items()],
+                "shown_data": [f"{n} {o}" + (f"\n{t}" if (t := _s((self.ents.get(n) or {}).get('table'))) else "") for n, o in writes.items()],
+                "read": [self.entity_label(n) for n in _uniq(read)]}
 
     def _externals(self, data: dict) -> None:
         """作るシステムの呼び名と外の相手。業務全体図（business_overview）と同じ鍵・同じ読み方にする。"""
@@ -268,6 +337,15 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
                 if f in refs.ifs and refs.party_lane(refs.ifs[f]["system"])[0] != lk:
                     _add_if(x, lanes, refs, refs.ifs[f])
             x["miss"] = _missing(st, human, x)
+            got = refs.operations(st) if refs.level == "design" else None
+            if got:   # 基本設計は、手順の操作・起動と、書くテーブルを原本のとおり全部出す
+                start = got.pop("start")
+                x.update(got, report=[], exact=True, op=got["screen"] + start)
+                if x["lane"] == SYS:   # システムの手順の画面は、人の操作の手順に描く。ここは何の操作で動くかを機能の箱に書く
+                    x.update(screen=[], shown=start + [f"起動: {v}" for v in got["screen"]] + got["func"])
+                else:
+                    x["shown"] = start + got["func"]
+                x["miss"] = ["func"] if not got["func"] and st.get("fn") else []
         nodes[n["key"]] = x
     edges = [(nodes[e["a"]]["key"], nodes[e["b"]]["key"], e["when"]) for e in model["edges"] if e["a"] in nodes and e["b"] in nodes]
     return list(nodes.values()), edges, lanes
@@ -329,7 +407,7 @@ def detail_model(data: dict, refs: Refs, bp_id: str, fns: set[str] | None = None
     scope = f"{model.get('trigger') or 'きっかけ不明'}〜{_short(ends, 2) or '結果不明'}"
     used = {f for st in _list(bp.get("flow")) if isinstance(st, dict) for f in DG._ids_in(st.get("fn"))}
     return {"title": [("業務", DG.label_of(bp, "name")), ("部署", dept), ("範囲", scope)],
-            "nodes": nodes, "edges": edges, "lanes": lanes, "bands": [], "system": refs.system,
+            "nodes": nodes, "edges": edges, "lanes": lanes, "bands": [], "system": refs.system, "design": refs.level == "design",
             "notes": _gap_notes(nodes, [(n, i) for n, i in refs.unknown_if if i in used])}
 
 
@@ -425,6 +503,11 @@ def _wrap(text: str, width: float, pt: float = PT) -> list[str]:
     return out
 
 
+def _names(n: dict, key: str, cap: int = 2) -> str:
+    """箱に並べる名前。操作を原本に書いた手順は 1 行に 1 つずつ全部（省くと、どのテーブルに書くかが分からない）。"""
+    return "\n".join(n[key]) if n.get("exact") else _short(n[key], cap)
+
+
 def _box(key, shape, x, w, text="", extra=0.0, text_w=None, min_h=28.0) -> dict:
     lines = _wrap(text, text_w or w - 6) if text else []
     h = max(min_h, len(lines) * LH + 9 + extra)
@@ -439,11 +522,11 @@ def _order(lanes: dict, keys: set) -> list[str]:
     return sorted(keys, key=rank)
 
 
-def _width(lanes: dict, keys: list[str], has_data: bool) -> float:
+def _width(lanes: dict, keys: list[str], data_w: float) -> float:
     w = 0.0
     for k in keys:
         if k == SYS:
-            w += MAIN_W + 2 * PAD + (DATA_GAP + DATA_W if has_data else 0)
+            w += MAIN_W + 2 * PAD + (DATA_GAP + data_w if data_w else 0)
         else:
             w += (EXT_W if lanes[k]["type"] == "external" else HUMAN_W) + 2 * PAD
     return w
@@ -517,7 +600,7 @@ def rows(m: dict) -> list[list[dict]]:
     return out
 
 
-def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], list[tuple]]:
+def _items_of(n: dict, lx: dict, lw: dict, data_w: float) -> tuple[list[dict], list[tuple]]:
     """1 節の図形（x と高さ。y は 0 からの相対）と、節の中の線 [(元, 先, 元の辺, 先の辺, 種類)]。"""
     key = n["key"]
     lane = n["lane"]
@@ -550,21 +633,21 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
     mx = lx.get(SYS, 0) + PAD
     used = []   # システムの列の縦の並び
     if lane == SYS or human:
-        lead = "" if human else no   # 番号は手順の先頭の箱に付ける（人の手順は人の箱）
+        lead = "" if human else no + (f"{text}\n" if n["kind"] != "decision" else "")   # 番号と手順の文は先頭の箱に（同じ機能の手順を見分ける）
         if n["screen"]:
-            b = _box(f"{key}-screen", "screen", mx, MAIN_W, lead + _short(n["screen"], 2), extra=9)
+            b = _box(f"{key}-screen", "screen", mx, MAIN_W, lead + _names(n, "screen"), extra=9)
             used.append(b)
             lead = ""
-        if n["func"]:
-            used.append(_box(f"{key}-func", "func", mx, MAIN_W, lead + _short(n["func"], 2), extra=3))
+        if n.get("shown", n["func"]):
+            used.append(_box(f"{key}-func", "func", mx, MAIN_W, lead + _names(n, "shown" if "shown" in n else "func"), extra=3))
             lead = ""
         if n["report"]:
-            used.append(_box(f"{key}-report", "report", mx, MAIN_W, lead + _short(n["report"], 2), extra=8))
-        if lane == SYS and n["kind"] != "decision" and not n["func"] and not n["report"]:   # 機能が原本に無い手順は、システム作業の形（機能を図が作らない）
-            used.append(_box(f"{key}-func", "syswork", mx, MAIN_W, lead + text))
+            used.append(_box(f"{key}-report", "report", mx, MAIN_W, lead + _names(n, "report"), extra=8))
+        if lane == SYS and n["kind"] != "decision" and not n.get("shown", n["func"]) and not n["report"]:   # 機能が原本に無い手順は、システム作業の形（機能を図が作らない）
+            used.append(_box(f"{key}-func", "syswork", mx, MAIN_W, lead or text))
     data = None
     if n["data"] and (lane == SYS or used):
-        data = _box(f"{key}-data", "data", mx + MAIN_W + DATA_GAP, DATA_W, _short(n["data"]), extra=12)
+        data = _box(f"{key}-data", "data", mx + MAIN_W + DATA_GAP, data_w, _names(n, "shown_data" if "shown_data" in n else "data", NAMES_MAX), extra=12)
     if human:
         text = no + text
         if n["kind"] == "decision":
@@ -972,9 +1055,9 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
     if m["bands"]:
         return _layout_overview(m, max_h, max_w)
     rowlist = rows(m)
-    has_data = any(n["data"] for n in m["nodes"])
+    data_w = (TABLE_W if any(n.get("exact") for n in m["nodes"]) else DATA_W) if any(n["data"] for n in m["nodes"]) else 0.0
     keys = _order(m["lanes"], {k for k in _used(m["nodes"]) if k in m["lanes"] or k == SYS})
-    lw = {k: _width(m["lanes"], [k], has_data) for k in keys}
+    lw = {k: _width(m["lanes"], [k], data_w) for k in keys}
     lw = _narrow(m["lanes"], keys, lw, max_w - LEG_W, PAD)
     natural = sum(lw.values())
     if natural < 420:   # 列が少ないときは広げる（見出しが入る幅）
@@ -986,7 +1069,7 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
     right = x
     built = []
     for r in rowlist:
-        parts = [_items_of(n, lx, lw, has_data) for n in r]
+        parts = [_items_of(n, lx, lw, data_w) for n in r]
         built.append((parts, max(s["y"] + s["h"] for sh, _ in parts for s in sh)))
     top = TITLE_H + HEAD_H + 30
     pages = [list(range(len(built)))] if max_h is None else paginate([h for _, h in built], max_h - top - 30)
@@ -1043,7 +1126,10 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
         for v in outs.values():
             for sa, _, _ in v:
                 count[sa] = count.get(sa, 0) + 1
-        trunk = {sa for sa, n in count.items() if n >= 2 and sa not in direct and shapes[sa]["shape"] == "decision"}
+        # 左端の菱形は左の頂点の外に丸を置けない。下の頂点が空いていれば、丸へ行く枝は幹にまとめる
+        at_edge = {sa for sa in count if shapes[sa]["x"] < 10
+                   and not any(x["from"] == sa and abs(mid(x["to"]) - mid(sa)) <= 4 for x in lines)}
+        trunk = {sa for sa, n in count.items() if n >= 2 and (sa not in direct or sa in at_edge) and shapes[sa]["shape"] == "decision"}
         if trunk:
             bottom += TRUNK_ROOM
         wide = max([_label_w(w) for v in outs.values() for _, w, _ in v if w], default=8.0)   # 丸の間に条件の札が入るだけ離す
@@ -1053,7 +1139,11 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
             sa = v[0][0]
             if shapes[sa]["shape"] == "decision":
                 i = turn[sa] = turn.get(sa, -1) + 1
-                want[k] += (0.0, 1.0, -1.0)[i % 3] * (wide + 16.0)
+                # 同じ頁の枝が右（左）の頂点を使うなら、丸はその向きに置かない（反対の頂点から出た線が菱形を横切る）
+                used = {1.0 if (d := mid(x["to"]) - mid(sa)) > 4 else -1.0 if d < -4 else 0.0 for x in lines if x["from"] == sa and x["to"] in shapes
+                        and shapes[x["to"]]["shape"] != "conn"}
+                free = [o for o in (0.0, 1.0, -1.0) if o not in used] or [0.0, 1.0, -1.0]
+                want[k] += free[i % len(free)] * (wide + 16.0)
         for letter, x_ in _spread(want, wide + 16.0, right).items():
             cid = f"to-{letter}"
             shapes[cid] = {"id": cid, "shape": "conn", "x": x_ - 8, "y": bottom - 20, "w": 16.0, "h": 16.0, "lines": [letter]}
@@ -1254,7 +1344,8 @@ def table_rows(data: dict, m: dict) -> list[dict]:
             who, step = "—", f"終了: {n['end']}" if n["end"] else "終了"
         ext = [(m["lanes"].get(e) or {}).get("role") or e for e in n["ext"]] + ([who] if ln.get("type") == "external" else [])
         cell = {k: "・".join(v) or ("未記載" if k in n["miss"] else "該当なし")   # 未記載＝原本に書いていない。該当なし＝もともと無い
-                for k, v in (("screen", n["screen"] + n["report"]), ("func", n["func"]), ("data", n["data"]))}
+                for k, v in (("screen", n.get("op", n["screen"] + n["report"])), ("func", n["func"]), ("data", n["data"]))}
+        cell["read"] = "・".join(n.get("read") or []) or "該当なし"
         out.append({"bp": names.get(n["bp"], n["bp"]), "no": n["no"] or "", "who": who, "step": step, **cell,
                     "ext": "・".join(_uniq(ext)) or "該当なし"})
     return out
@@ -1267,11 +1358,15 @@ def missing_note(rows_: list[dict]) -> str:
     return f"原本に書いていない欄は「未記載」（{got}）。もともと無い欄は「該当なし」" if got else ""
 
 
+DESIGN_COLS = [("no", "No"), ("who", "担当"), ("step", "作業"), ("screen", "操作・起動"), ("func", "機能"), ("data", "書くテーブル（C・U・D）"),
+               ("read", "読むテーブル"), ("ext", "外部")]
 OVERVIEW_COLS = [("bp", "業務"), ("who", "担当と作業"), ("func", "システムがすること"), ("ext", "外部の相手と受け渡し"), ("detail", "詳しい流れ")]
 
 
 def cols_for(m: dict) -> list[tuple[str, str]]:
-    return OVERVIEW_COLS if m["bands"] else [(k, t) for k, t in TABLE_COLS if k != "bp"]
+    if m["bands"]:
+        return OVERVIEW_COLS
+    return DESIGN_COLS if m.get("design") else [(k, t) for k, t in TABLE_COLS if k != "bp"]
 
 
 def _value(val: str, width: float) -> list[str]:

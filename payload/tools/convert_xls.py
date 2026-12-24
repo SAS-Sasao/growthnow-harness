@@ -36,6 +36,6 @@ for s in b.sheets():
                 cell.border = Border(left=thin, right=thin, top=thin, bottom=thin)
     for (r0, r1, c0, c1) in s.merged_cells:
         ws.merge_cells(start_row=r0 + 1, end_row=r1, start_column=c0 + 1, end_column=c1)
-wb.properties.creator = "GrowthNow ハーネス（IPA 非機能要求グレード 2018 活用シートを xlsx に変換）"
+wb.properties.creator = ""
 wb.save(dst)
 print("書いた", dst, [ws.title for ws in wb.worksheets])

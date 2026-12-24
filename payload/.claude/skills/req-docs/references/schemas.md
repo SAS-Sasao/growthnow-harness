@@ -20,7 +20,7 @@ ID は他の文書から外部キーとして引かれるので、**一度付け
 | `03-system/` | `architecture.yaml` | アーキテクチャ全体図・構成の案・サブシステムの定義（任意） | `AR-NN`・`SS-NN` | system-architect | DOC-R02 4（サブシステムは DOC-R02 0） |
 | `03-system/` | `tech-stack.yaml` | 技術スタックの**案** | `TS-NN` | system-architect | DOC-R02 5 |
 | `03-system/` | `data-model.yaml` | データモデル（概念）（主題領域・エンティティ・関連・業務 × エンティティ） | `DA-NN`・`CE-NNN` | data-architect | DOC-R04 1〜5 |
-| `04-plan/` | `plan.yaml` | PJ 計画書・WBS（大日程は `schedule`、詳細は `wbs`） | WBS 番号 | pm-planner（scope-analyst は読むだけ） | DOC-P01 1・DOC-P02 1（`wbs`） |
+| `04-plan/` | `plan.yaml` | PJ 計画書・WBS（大日程は `schedule`、詳細は `wbs`） | WBS 番号 | pm-planner（scope-analyst は読むだけ） | DOC-P01 1・4・5、DOC-P02 1（`wbs`） |
 | `04-plan/` | `risks.yaml` | 課題・リスク管理表 | `IS-NN`・`RK-NN` | risk-manager | DOC-P01 2 |
 | `04-plan/` | `estimate.yaml` | 見積もり | `ES-NN` | estimator | DOC-P01 3 |
 | `04-plan/` | `test-plan.yaml` | 全体テスト計画・総合テスト計画（要件ごとの観点） | 段の名前・観点は要件の ID でつなぐ | test-planner | DOC-T01 1〜5・DOC-T02 1 |
@@ -591,7 +591,7 @@ items:
 meta: {title: PJ 計画, renders_to: [{doc: DOC-P01, part: "1"}, {doc: DOC-P01, part: "4"}]}
 project_goals: {policy: "", items: []}   # 開発側の PJ の目標と達成基準（下の「PJ の目標と運営」の節。PJ 計画書の最初の頁）
 purpose: ""                          # 発注元の業務の目的（RFP の写し）。project_goals とは別
-management: {}                       # PJ の運営（品質管理〜文書管理の 8 節。PJ 計画書の第 4 部）
+management: {}                       # PJ の運営（品質管理〜レビュー管理の節。PJ 計画書の第 4 部）
 team: [{role: PM, who: SH-03}]
 schedule: [{wbs: "1.1", task: 要件定義, start: TBD, end: TBD, after: [], deliverable: "", owner: PM, status: 未着手}]   # status は任意（一覧 wbs_status）。after は先に終わる行の WBS 番号（前の書き方の depends_on も読む。「作業の前後関係」の節）
 wbs: {items: []}                     # 詳細な WBS（L2〜L6 と予実。WBS の Excel DOC-P02）。下の「詳細な WBS」の節
@@ -830,9 +830,14 @@ revisions:
     docs: [DOC-R01, DOC-R02] # 省くと同じ頭（req・spec）の全部の文書
     summary: 要件定義の初版。業務フロー 9 つと機能要件 47 件
     approved_by: SH-01       # 人の ID（呼び名で出る）か役割の名前
+  - version: req/v2          # 2 版目からは kind・reason・approved_by が要る
+    kind: 誤字・体裁         # 内容 / 誤字・体裁。開発側の PM が決める
+    summary: FR-012 の文の誤字を直した
+    approved_by: SH-18       # 誤字・体裁は開発側の PM、内容は発注元の承認者
 ```
 
-- 版の列は `v1`・`v2`（タグの番号）。タグを打つ前は `v(N+1)案` の行が足され、日付は作った日、変更の概要は次の版の `summary`（無ければ「作成中」）
+- **2 版目からの改訂の種別と承認者**: `kind`（`内容` か `誤字・体裁`）・`reason`（改訂の理由）・`approved_by` を書く。種別は開発側の PM が決める（道具は決めない）。内容の改訂は発注元が承認し、誤字・体裁だけの直しは開発側の PM が承認して、直した箇所と改版履歴を発注元に知らせる（発注元が「内容の改訂だ」と申し出たら `kind: 内容` に直して承認を取り直す）。どちらも承認してからタグ `req/v2` を打つ（版の番号は飛ばさない。小さい版は作らない）。誤字・体裁と書いた版に行の追加・削除や数字・ID の変更があるとエラー（作業中でも）。言葉の意味が変わっていないかは道具では分からないので、承認する人が差分を読む。欠けは spec_check の E4（作業中は警告・フェーズゲートはエラー）と render の警告に出る
+- 版の列は `v1`・`v2`（タグの番号）。タグを打つ前は `v(N+1)案` の行が足され、日付は作った日、変更の概要は次の版の `summary`（無ければ「作成中」）。2 版目からの行の概要の頭には改訂の種別、後ろには理由が出る
 - タグの行の変更の概要には、前のタグからその文書の原本が変わったコミットの数を「〔原本の変更 N 件〕」と添える（git log）
 - `render.py --check` は版・日付・「案」・原本の変更の数を比べない（タグを打っても作り直しを求めない）
 - YAML として読めない・`revisions` が並びでない・`version` の無い行があると、黙って空にせず render がエラーを出し（改版履歴は空で続ける）、spec_check が E4（エラー）にする
@@ -1316,8 +1321,8 @@ wbs:
 `plan.yaml` の 2 つの節。PJ 計画書（DOC-P01）の HTML と PowerPoint に出す（`tools/pj_manage.py`）。人が読む面に項目名は出さない。各節は「何を決めるか・どう読むか」の文＋方針の文＋表で組む。
 
 - **`project_goals`**: 開発側（受託側）の PJ の目標と達成基準。PJ 計画書の最初の頁（第 1 部の先頭・スライドの最初の章の 1 枚目）。発注元の業務の目的（`purpose`。RFP の写し）とは分けて持つ（業務の目的は発注元が稼働の後に測る。ここは開発側が契約の期間のうちに果たすこと）
-- **`management`**: PJ の運営。PJ 計画書の第 4 部「PJ の運営」とスライドの章「PJ の運営」。品質管理 → 障害管理 → エスカレーション → 運用保守 → 変更管理 → コミュニケーション → 構成管理 → 文書管理 の順で出す。課題管理（`issues`）とリスク管理（`risks`）は第 2 部「課題とリスク」とスライドの課題とリスクの枚に出す（オーナー指摘 98。2026-12-20）。個々の課題・リスクの一覧は PJ 計画書に載せず、課題管理簿・リスク管理簿（Excel。DOC-P12-DS・DOC-P13-DS。原本は `risks.yaml`）で管理する
-- 記載事項の一覧: `templates/checklists/pj-management.yaml`（PJ 運営の記載事項。M.1〜M.11。M.10・M.11 は課題管理・リスク管理）。スライドの網羅の検査（`PM:`）と spec_check の O2 が使う
+- **`management`**: PJ の運営。PJ 計画書の第 4 部「PJ の運営」とスライドの章「PJ の運営」。品質管理 → 障害管理 → エスカレーション → 運用保守 → 変更管理 → コミュニケーション → 構成管理 → 文書管理 → レビュー管理 の順で出す（レビュー管理は `documents` の `place`・`folders`・`flow`・`versioning` から作る）。課題管理（`issues`）とリスク管理（`risks`）は第 2 部「課題とリスク」とスライドの課題とリスクの枚に出す（オーナー指摘 98。2026-12-20）。個々の課題・リスクの一覧は PJ 計画書に載せず、課題管理簿・リスク管理簿（Excel。DOC-P12-DS・DOC-P13-DS。原本は `risks.yaml`）で管理する
+- 記載事項の一覧: `templates/checklists/pj-management.yaml`（PJ 運営の記載事項。M.1〜M.13。M.10・M.11 は課題管理・リスク管理、M.13 はレビュー管理）。スライドの網羅の検査（`PM:`）と spec_check の O2 が使う
 
 ```yaml
 # plan.yaml
@@ -1362,10 +1367,18 @@ management:
     channels: [{what: 週次の進み具合, means: メール, to: [SH-06], when: 毎週金曜}]
   configuration:                     # 構成管理
     policy: ""
-    versioning: フェーズゲートの版は req/vN のタグ   # 版の付け方（文）
+    versioning: 要件の承認と設計の承認で版を付ける   # 版の付け方（文。客先が読むので PR・main・CI・req/vN などの内部の語を書かない）
     items: [{target: 原本の YAML, where: リポジトリ, how: PR で変える, who: [SH-03]}]
-  documents:                         # 文書管理（図。レビューの流れ）
-    policy: ""
+  documents:                         # 文書管理（図: 版数の上げ方）とレビュー管理（図: レビューの流れ）。文書管理の表は任意（既定が出る。書いた表が勝つ）
+    # structure_policy: ""             # 文書管理: 置き方の考え方（文）
+    # history: ""                      # 文書管理: 改版履歴の書き方（文）
+    # layout: [{folder: deliverables/20-requirements/, docs: 要件定義書}]   # 既定は目録と tools/deliverable_paths.py から作る
+    # numbering: [{version: v1, when: 発注元が承認した, approve: 発注元, reason: 以後の変更の基準にする, optional: false}]
+    # naming: [{part: 全体の形, rule: "{成果物 ID}_{名前}.{拡張子}", example: DOC-P01_PJ計画書.pptx}]
+    # retention: [{target: 承認した版, where: リポジトリと共有の場, period: 保守の契約の終了まで, dispose: 同意を得て削除}]
+    # access: [{who: 発注元の担当, range: 客先向けの成果物, can: 閲覧と指摘}]
+    # boundary: [{target: プログラム, section: 構成管理, version: 構成管理の版}]
+    policy: ""                       # 以下はレビュー管理
     place: {name: SharePoint, where: PJ のサイトの「レビュー」ライブラリ, how: 文書ごとのフォルダに置く, notify: Teams で知らせる}   # 文字だけでもよい
     folders:                         # 任意。既定は下の 3 つ（キーは固定、名前を変えられる。並びで書いてもよい）
       requesting: 01.レビュー依頼中
@@ -1387,18 +1400,67 @@ management:
     wbs: ""                          # WBS とのつながり（既定: L6「客先レビュー」「客先指摘の修正」と、台帳の残り 0 件で完了）
 ```
 
-- 課題管理・リスク管理の既定の会議体の名前は `meetings` の名前（「定例」「ステアリング」を含むもの）、台帳の置き場所は文書管理の `place` から取る。台帳の状態は `docs/lists.yaml` の対応状況（未着手・対応中・完了・取り下げ）
-- 客先レビューの指摘の節（`findings`）の台帳は成果物ごとのレビュー指摘表（DOC-P15。`tools/review_sheet.py`）。台帳は共有の場（SharePoint 等。文書管理の `place` の名前を出す）で発注元と回し、リポジトリには雛形を置く。状態は台帳の対応ステータス（未着手・対応中・回答済・確認待ち・完了・対応しない）で、成果物の客先レビューは台帳の残り（完了・対応しない以外）が 0 件で完了（オーナー指摘 111）
+- 課題管理・リスク管理の既定の会議体の名前は `meetings` の名前（「定例」「ステアリング」を含むもの）、台帳の置き場所は `documents.place` から取る。台帳の状態は `docs/lists.yaml` の対応状況（未着手・対応中・完了・取り下げ）
+- 客先レビューの指摘の節（`findings`）の台帳は成果物ごとのレビュー指摘表（DOC-P15。`tools/review_sheet.py`）。台帳は共有の場（SharePoint 等。`documents.place` の名前を出す）で発注元と回し、リポジトリには雛形を置く。状態は台帳の対応ステータス（未着手・対応中・回答済・確認待ち・完了・対応しない）で、成果物の客先レビューは台帳の残り（完了・対応しない以外）が 0 件で完了（オーナー指摘 111）
 - PJ 計画書（客先向け）の課題・リスクの章には、社内の管理の道具（GitHub の Issues・Projects など）を書かない。発注元とのやり取り（起票の受け付け・状況の共有・完了の確認）は Excel の台帳で行う
 
 - 人の列（`who`・`from`・`to`）は SH の ID でも文字でもよい（ID は呼び名で出す）
-- 文書管理の節には、WBS の L6 のうちレビューの作業（`wbs.steps` の「〜レビュー」）がこの流れに当たる旨を出す
+- レビュー管理の節には、WBS の L6 のうちレビューの作業（`wbs.steps` の「〜レビュー」）がこの流れに当たる旨を出す
 - 品質管理の節（何か書いてあるとき）には「客先の指摘の扱いは節「客先レビューの指摘」による」とだけ注記する。台帳・流れ・完了の条件は節「客先レビューの指摘」が書く（下の「客先のレビュー指摘表」）
 - コミュニケーションの節には、決める場は会議体（`meetings`）だと出す。変更管理の節には `change_control` の文を出す
 - spec_check（O）:
   - O1（エラー）: `project_goals` が無い・行に目標・達成の基準・測り方が無い。（警告。`--release req` ではエラー）: 測る時が無い・必須の観点（納期・範囲・品質・費用）の欠け・TBD。なぜこの目標かの文が無い（警告）
-  - O2（警告。`--release req` ではエラー）: `management` が無い・PJ 運営の記載事項の空き。（エラー）: 知らない節の名前・エスカレーションの段の誰から・誰へが無い・文書管理の流れの置く先が `requesting`・`addressed`・`done` でない
+  - O2（警告。`--release req` ではエラー）: `management` が無い・PJ 運営の記載事項の空き。（エラー）: 知らない節の名前・エスカレーションの段の誰から・誰へが無い・レビュー管理の流れの置く先が `requesting`・`addressed`・`done` でない
 - 見本: 試しの案件に入れる案は持たない（汎用版の `templates/` には置かない）。`tests/tools/test_pj_manage.py` の `MANAGEMENT` が最小の例
+
+### 開発計画（`development`）
+
+`plan.yaml` の節。PJ 計画書（DOC-P01）の第 5 部「開発計画」とスライドの章「開発計画」に出す（`tools/pj_manage.py`）。**作る作業をどう進め、どう管理するか**を書く。PJ 全体の管理（品質・構成・変更など）は `management` にあり、同じことを 2 か所に書かない。
+
+- 節: 開発の方針（`approach`）・工程と入口・出口（`stages`）・開発の進め方の決まり（`team`）・開発の標準（`standards`）・開発環境とツール（`environments`）・ソースの構成管理と変更の流れ（`source`）・進捗管理（`progress`）・開発の品質管理（`quality`）・リリースと移行への引き渡し（`release`）
+- **`approach` は案件が書く**（方式・手法と、理由・適用範囲）。ほかの節は書かなくても、このハーネスが実際に行う進め方が出る。案件で変える項目だけを書く（書いた項目が勝つ。表は表ごとに丸ごと置き換わる）
+- 第 5 部に出す役割の名前は、体制の表（`plan.yaml` の `team`）にある名前か、発注元・開発側にする（体制の表に無い役割を出さない）
+- 章立てと粒度の参考: デジタル庁の「設計・開発実施計画書」「設計・開発実施要領」テンプレート例
+- 記載事項の一覧は `templates/checklists/dev-plan.yaml`。スライドの網羅の検査（`DEV:`）と spec_check の O3 が使う
+
+```yaml
+# plan.yaml
+development:
+  approach:                          # 開発の方針（案件が書く）
+    policy: ""                       # 全体の考え方（文）
+    items: [{item: 開発手法, choice: ウォーターフォール, reason: 業務の範囲が決まっている, scope: 全体}]
+  stages:                            # 工程と入口・出口（図: 工程の流れ）。任意。既定は 6 工程
+    policy: ""
+    items: [{stage: 要件定義, work: 要件を決める, entry: 要望がそろう, exit: 検査のエラーが 0 件, outputs: 要件定義書, approve: 発注元の確認}]
+  team:                              # 開発の進め方の決まり。任意。担当の人数と呼び名はここに書かず、体制の表（plan.yaml の team）に書く
+    policy: ""
+    escalate: ""                     # 何回で上に上げるか（文）
+    split: [{work: テストとコードを書く, maker: テストを先に作り実装する, checker: 差分を確認する, decide: 開発側}]   # decide は体制の表の役割か、発注元・開発側
+  standards:                         # 開発の標準。任意
+    policy: ""
+    items: [{target: コード, standard: 層と依存の向きに従う, where: .claude/rules/coding.md, check: レビュー}]
+  environments:                      # 開発環境とツール（図: 環境の分け方）。任意
+    policy: ""
+    items: [{env: 本番, use: 稼働, tools: AWS, data: 本番のデータ, deploy: 承認の後に自動で反映, optional: false}]   # optional: 必要なときだけ使う環境（図では破線）
+    tools: [{use: 自動テスト, tool: pytest, version: 8.3}]
+  source:                            # ソースの構成管理と変更の流れ（図: 変更の流れ）。任意
+    policy: ""
+    branch: ""                       # ブランチの決まり（文）
+    flow: [{step: テストと実装, who: 作る者, what: テストを先に作り実装する, condition: テストの失敗を確認してから}]
+    merge: [{condition: テストが全て成功, how: CI の結果}]
+  progress:                          # 進捗管理。任意
+    policy: ""
+    delay: ""                        # 遅れと行き詰まりの扱い（文）
+    items: [{what: 予定と実績, content: 作業ごとの遅れ, tool: WBS, who: 開発側の PM, when: 毎週}]
+  quality:                           # 開発の品質管理。任意
+    policy: ""
+    goals: [{stage: 単体テスト, metric: テストの成功率, target: 100%, measure: CI, judge: 失敗が 0 件}]
+  release:                           # リリースと移行への引き渡し。任意
+    policy: ""
+    handover: [{what: アプリ, when: 受入の後, condition: 受入のエビデンス, from: 開発側, to: 本番への反映の流れ}]
+```
+
+- spec_check（O3）: （警告。`--release req` ではエラー）`development` が無い・開発の方針の方式や理由の無い行。（エラー）知らない節の名前・節の形の違い
 
 #### 客先のレビュー指摘表（DOC-P15。2026-12-20 オーナー指摘 111）
 

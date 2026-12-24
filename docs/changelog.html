@@ -188,6 +188,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-28-の詳細">0.7.28 の詳細</a></li>
+<li><a href="#s-0-7-27-の詳細">0.7.27 の詳細</a></li>
 <li><a href="#s-0-7-26-の詳細">0.7.26 の詳細</a></li>
 <li><a href="#s-0-7-25-の詳細">0.7.25 の詳細</a></li>
 <li><a href="#s-0-7-24-の詳細">0.7.24 の詳細</a></li>
@@ -247,7 +249,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>システム化業務フローの対の表と業務全体図の表で、業務名の列が 2 文字幅に潰れるのを直した（列の幅の指定を、何列目かでなく列の中身で決める）。汎用版の PR の CI に、Chromium が要るテストを回す job <code class="nw">html</code> を足し、業務が多く名前が長い案件の表を毎回撮る</li>
+<li>なし</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
@@ -261,6 +263,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.28</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">#79</td>
+<td data-label="変更の概要"><div class="cw xl">システム化業務フローの対の表と業務全体図の表で、業務名の列が潰れるのを直した。汎用版の PR の CI でも、この種類の崩れが止まるようにした（下の「0.7.28 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.27</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">#65</td>
+<td data-label="変更の概要"><div class="cw xl">PJ 計画書（DOC-P01）に第 5 部「開発計画」を足し、第 4 部の文書管理を書き直してレビューの話を「レビュー管理」に分けた（下の「0.7.27 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.26</td>
 <td data-label="日付">2026-12-24</td>
@@ -594,6 +608,88 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-28-の詳細">0.7.28 の詳細</h2>
+<h3 id="s-対の表の業務名の列が潰れる-PR-79">対の表の業務名の列が潰れる（PR #79）</h3>
+<ul>
+<li>システム要件定義書の「図の対の表（業務 × 担当）」で、業務が多く名前が長い案件は、1 列目（業務名）が 2 文字幅に潰れていた。業務全体図の表も同じ指定を受けていた</li>
+<li>原因は、<code class="nw">render.py</code> の列の幅の指定が「何列目か」で書かれ、詳細の表向けの指定が別の表にも当たっていたこと。番号と作業の列は中身の class で、3・4・9・10 列目の幅は詳細の表だけに当てる</li>
+<li>汎用版の PR の CI に、Chromium が要るテストを回す job <code class="nw">html</code> を足した。業務 9 本の案件の出力を撮り、致命が 0 件であることを毎回確かめる</li>
+<li>見かけの残り（「誰が」の列の語の途中の折り返しなど）は後でやることの 334</li>
+</ul>
+<p><strong>同期した案件への影響</strong>: HTML の表の列の幅が変わる。成果物が作り直される。</p>
+<h2 id="s-0-7-27-の詳細">0.7.27 の詳細</h2>
+<h3 id="s-PJ-計画書の開発計画と文書管理-backlog-143-PR-65">PJ 計画書の開発計画と文書管理（backlog 143、PR #65）</h3>
+<p>PJ 計画書（DOC-P01）に第 5 部「開発計画」を足した。開発の方針・工程の入口と出口・進め方の決まり・標準・環境・変更の流れ・進捗・品質・引き渡しの 9 節と図 3 つ。第 4 部の「文書管理」を、フォルダ構成と版数の付け方を主にした節に書き直し、レビューの話は「レビュー管理」の節に分けた。</p>
+<p>PJ 計画書に、作る作業をどう進めて管理するかの章を足した（オーナー依頼 2026-12-23）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>章</td>
+<td><div class="cw xl">DOC-P01 の第 5 部「開発計画」。開発の方針・工程と入口と出口・開発の進め方の決まり（担当の人数と呼び名は体制の表に書き、第 5 部には体制の表に無い役割を出さない）・開発の標準・開発環境とツール・ソースの構成管理と変更の流れ・進捗管理・開発の品質管理・リリースと移行への引き渡し。第 1〜4 部の番号は変えていない</div></td>
+</tr>
+<tr>
+<td>原本</td>
+<td><div class="cw xl"><code class="nw">plan.yaml</code> の <code class="nw">development</code>。開発の方針（方式・手法と理由）は案件が書く。ほかの節は書かなければハーネスが実際に行う進め方が出る。工程は大日程（<code class="nw">master_schedule</code>）のフェーズ、環境はインフラ方針（<code class="nw">infra-policy.yaml</code>）の環境から引く</div></td>
+</tr>
+<tr>
+<td>図</td>
+<td><div class="cw xl">工程の流れ・環境の分け方・変更の流れ（HTML とスライド）。箱が 7 つ以上の図は 2 段に分ける</div></td>
+</tr>
+<tr>
+<td>スライド</td>
+<td><div class="cw xl"><code class="nw">templates/slides/p01.yaml</code> に章「開発計画」と記載事項の置き場所の表を足した</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">spec_check の O3（開発計画が無い・開発の方針の空き。中。要件の承認ではエラー）。記載事項は <code>templates/checklists/dev-plan.yaml</code>。書いた工程と環境が大日程・インフラ方針と食い違うときも O3（中）</div></td>
+</tr>
+<tr>
+<td>デジタル庁様式の Word</td>
+<td><div class="cw xl">DOC-P01-DS の 7.4.1 開発方針・7.4.2 工程定義・7.4.3 標準化に、第 5 部と同じ中身を入れる。Excel には第 5 部を出さない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>章立ては、デジタル庁の「設計・開発実施計画書」「設計・開発実施要領」テンプレート例を参考にした。PJ 全体の管理（第 4 部）と重なる所は、第 5 部から参照する。</p>
+<p>あわせて、第 4 部の「文書管理」を書き直した（backlog 143）。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>文書管理</td>
+<td><div class="cw xl">フォルダ構成と配置（どのフォルダにどの文書を置くか。置き場は <code class="nw">tools/deliverable_paths.py</code> と目録から作る。1 つのフォルダの文書は先の 3 つと件数）・版数の付け方・改版履歴・ファイル名・保管と廃棄・アクセス権・版を管理する対象の分担。版数の上げ方の図。表は <code class="nw">management.documents</code> の <code class="nw">layout</code>・<code class="nw">numbering</code>・<code class="nw">naming</code>・<code class="nw">retention</code>・<code class="nw">access</code>・<code class="nw">boundary</code> で差し替えられる。スライドは 6 枚</div></td>
+</tr>
+<tr>
+<td>レビュー管理（新しい節）</td>
+<td><div class="cw xl">前の文書管理の中身（レビューの依頼の場所・3 つのフォルダ・流れ・完了の後の改版）。原本の書き方（<code class="nw">management.documents</code> の <code class="nw">place</code>・<code class="nw">folders</code>・<code class="nw">flow</code>・<code class="nw">versioning</code>）は変えていない</div></td>
+</tr>
+<tr>
+<td>記載事項</td>
+<td><div class="cw xl"><code class="nw">pj-management.yaml</code> の M.9 を文書管理の 6 項目にし、レビューの 4 項目は M.13 に移した</div></td>
+</tr>
+<tr>
+<td>指摘の管理で定例が見るもの</td>
+<td><div class="cw xl">第 4 部の客先レビューの指摘の「定例で見る」文を、レビューの記録に発注元と開発側の工数を残し、回・人・所属ごとの集計と指摘の密度を見る形にした。台帳のヘッダの工数は定例で見る元にしない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>版の上げ方は道具の版の形（<code class="nw">vN</code> と <code class="nw">v(N+1)案</code>）に合わせ、違いは承認の経路で持つ。内容の改訂は発注元の承認、誤字・体裁だけの直しは開発側の PM の承認（発注元に知らせ、発注元は内容の改訂だと申し出られる）。2 版目からは改版の記録（<code>docs/00-project/revisions.yaml</code>）に改訂の種別 <code class="nw">kind</code>・理由 <code class="nw">reason</code>・承認者を書き、欠け・内容の改訂を発注元が承認していない版を spec_check の E4（作業中は警告・フェーズゲートはエラー）と render の警告で出す。誤字・体裁の版に行の増減や数字・ID の差があれば、作業中でもエラーにする。計画書の版の表と承認の経路の表は、道具と同じ定義（<code class="nw">tools/revisions.py</code>）から作る。保管と廃棄の表に、環境に置くデータ（移行データの写し・匿名にしたデータ）の行を足した。</p>
+<p>あわせて、客先が読む文から内部の語を外した（開発計画と文書管理の既定の文は PR・main・CI・タグ名を使わない言い方にした。生成するファイルの作成者と更新者の属性は空にし、様式の Word・Excel の末尾の道具の名前を消した）。</p>
+<p><strong>同期した案件への影響</strong>: PJ 計画書に章が 1 つ増え、第 4 部の節が 1 つ増える。<code class="nw">development</code> を書くまで spec_check に O3 の警告が 1 件出て、要件の承認（<code class="nw">--release req</code>）では通らない。開発の方針を書く。また、2 版目以降の承認（<code class="nw">req/v2</code>・<code class="nw">spec/v2</code> 以降）では、改版の記録に改訂の種別・理由・承認者が無いとフェーズゲートを通らない。</p>
 <h2 id="s-0-7-26-の詳細">0.7.26 の詳細</h2>
 <h3 id="s-取り込みで古い値に戻さない-backlog-185-PR-67">取り込みで古い値に戻さない（backlog 185、PR #67）</h3>
 <ul>

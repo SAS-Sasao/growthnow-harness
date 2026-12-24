@@ -71,3 +71,6 @@ jobs:
           set -euo pipefail
           git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
           uv run python tools/test_lock.py check --base FETCH_HEAD
+      - name: 二重の輪（シナリオの赤が先・確定が実装より先・赤の記録・テストと実装を混ぜない・シナリオの結び付け）
+        if: github.event_name == 'pull_request'
+        run: uv run python tools/loop_check.py --base FETCH_HEAD   # FETCH_HEAD は上の step で取った base の先端

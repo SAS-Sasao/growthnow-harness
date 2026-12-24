@@ -107,7 +107,7 @@ HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ
 
 - 統括の Skill の frontmatter に `model: opus` を書いてある。効くのは `/名前` を打ったターンだけで、次の返事からはセッションのモデルに戻る（auto モードなどでは効かないことがある）
 - 対話で回すときは、`claude --model opus` で始めるか、打つ前に `/model opus` にする
-- ヘッドレスは `claude -p --model opus`。Actions の build-loop は `claude_args` で指定してある
+- ヘッドレスは `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 claude -p --model opus`（裏の担当を待たずに 10 分で打ち切って途中の結果を捨てるのを防ぐ。全体の上限は外の `timeout`。`tools/lead_run.py` と Actions の build-loop は付けてある）。Actions の build-loop はモデルを `claude_args` で指定してある
 
 **段上げ**: 同じ検査に 3 回落ちたら、その作業を `sonnet` → `opus` → `fable` → 人への変更の提案、の順に上げる。
 

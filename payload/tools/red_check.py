@@ -5,6 +5,7 @@
   uv run python tools/red_check.py tests/unit/test_x.py -k "UT_001 or UT_007"   # 改訂: 変わったテストに絞る
   uv run python tools/red_check.py <対象> --allow docs/00-project/runs/<実行の記録>.yaml
   uv run python tools/red_check.py <対象> --json
+  uv run python tools/red_check.py <対象> --trailer     # 最後に赤の記録の行（Red-Check: …）。テストのコミットの本文に写す（loop_check の DL4）
 
 分け:
 - 未実装        足りないモジュール・関数・メソッドの名前が設計（modules.yaml の名前とクラス・単体テスト仕様の target.function）と合う
@@ -418,6 +419,13 @@ def to_markdown(res: dict) -> str:
     return "\n".join(lines)
 
 
+def trailer(res: dict) -> str:
+    """コミットの本文に写す赤の記録の行（tools/loop_check.py の DL4 が読む）。exit は red_check の終了コードと同じ。"""
+    c = res["counts"]
+    return (f"Red-Check: exit={0 if res['ok'] else 1} 対象={len(res['rows'])} 未実装={c[MISSING]} テストの誤り={c[BROKEN]} "
+            f"未確認={c[UNSURE]} 通る={c[GREEN]} 許した={c[ALLOWED]}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="*", metavar="対象")
@@ -426,6 +434,7 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=TIMEOUT, help="テスト全体の上限の秒（既定 %(default)s）")
     ap.add_argument("--root", type=pathlib.Path, default=ROOT)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--trailer", action="store_true", help="最後に赤の記録の行（Red-Check: …）を出す。テストのコミットの本文に写す")
     a = ap.parse_args()
     root = a.root.resolve()
     paths = a.paths or [d for d in DIRS if (root / d).is_dir()]
@@ -438,6 +447,8 @@ def main() -> int:
         print(f"red_check: {e}", file=sys.stderr)
         return 2
     print(json.dumps(res, ensure_ascii=False, indent=1) if a.json else to_markdown(res))
+    if a.trailer:
+        print("\n" + trailer(res))
     return 0 if res["ok"] else 1
 
 

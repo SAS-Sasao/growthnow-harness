@@ -598,6 +598,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ol>
 <li>先に一度、対話で開いてフォルダを信頼しておく。</li>
 <li>統括は opus で回すので、<code class="nw">claude -p</code> に <code class="nw">--model opus</code> を付ける。担当のモデルは担当の定義のとおりで、指定しない。</li>
+<li>環境変数 <code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1</code> と <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0</code> を付ける。付けないと、統括の手番が終わってから 10 分で裏の担当が打ち切られ、途中の変更が残る。全体の上限は <code class="nw">timeout</code> で持つ。</li>
 <li>信頼していないフォルダで回すときは、<code class="nw">--allowedTools</code> に <code class="nw">.claude/settings.json</code> の許可と同じもの（少なくとも <code class="nw">git add</code>・<code class="nw">git commit</code>・<code class="nw">git push</code>・<code class="nw">uv run python tools/*</code>。PR は <code class="nw">tools/gh_rest.py</code> で出す）を渡す。</li>
 </ol>
 </div>
@@ -611,7 +612,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <summary>補足: 許可を渡して回すコマンド</summary>
 <figure aria-label="ターミナル（案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき））で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="timeout 10800 claude -p &quot;{頼むこと}&quot; --model opus --permission-mode acceptEdits --max-turns 400 \">timeout 10800 claude -p &quot;<span class="ph">{頼むこと}</span>&quot; --model opus --permission-mode acceptEdits --max-turns 400 \</span><span class="ln cont" data-text="  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot;">  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot;</span></code></pre>
+<pre><code><span class="ln cmd" data-text="CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \">CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \</span><span class="ln cont" data-text="timeout 10800 claude -p &quot;{頼むこと}&quot; --model opus --permission-mode acceptEdits --max-turns 400 \">timeout 10800 claude -p &quot;<span class="ph">{頼むこと}</span>&quot; --model opus --permission-mode acceptEdits --max-turns 400 \</span><span class="ln cont" data-text="  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot;">  --allowedTools &quot;Bash(uv run python tools/*)&quot; &quot;Bash(git add *)&quot; &quot;Bash(git commit *)&quot; &quot;Bash(git push origin *)&quot;</span></code></pre>
 </figure>
 </details>
 <h3 id="s-Agent-Teams-使うときだけ">Agent Teams（使うときだけ）</h3>

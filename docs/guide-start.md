@@ -159,7 +159,8 @@ claude                                  # 起動したら「信頼する」を�
 
 1. 先に一度、対話で開いてフォルダを信頼しておく。
 2. 統括は opus で回すので、`claude -p` に `--model opus` を付ける。担当のモデルは担当の定義のとおりで、指定しない。
-3. 信頼していないフォルダで回すときは、`--allowedTools` に `.claude/settings.json` の許可と同じもの（少なくとも `git add`・`git commit`・`git push`・`uv run python tools/*`。PR は `tools/gh_rest.py` で出す）を渡す。
+3. 環境変数 `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` と `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` を付ける。付けないと、統括の手番が終わってから 10 分で裏の担当が打ち切られ、途中の変更が残る。全体の上限は `timeout` で持つ。
+4. 信頼していないフォルダで回すときは、`--allowedTools` に `.claude/settings.json` の許可と同じもの（少なくとも `git add`・`git commit`・`git push`・`uv run python tools/*`。PR は `tools/gh_rest.py` で出す）を渡す。
 
 </div>
 
@@ -173,6 +174,7 @@ claude                                  # 起動したら「信頼する」を�
 <summary>補足: 許可を渡して回すコマンド</summary>
 
 ```bash 案件のリポジトリ（信頼していないフォルダでヘッドレスで回すとき）
+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
 timeout 10800 claude -p "{頼むこと}" --model opus --permission-mode acceptEdits --max-turns 400 \
   --allowedTools "Bash(uv run python tools/*)" "Bash(git add *)" "Bash(git commit *)" "Bash(git push origin *)"
 ```

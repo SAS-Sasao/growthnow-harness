@@ -313,6 +313,7 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 </div>
 
 ```bash 案件のリポジトリ
+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
 timeout 10800 claude -p --model opus --resume {セッション ID} "前の実行は上限で止まった。続きから再開する" \
   --permission-mode acceptEdits --max-turns 400
 ```

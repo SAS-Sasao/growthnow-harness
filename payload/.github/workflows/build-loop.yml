@@ -18,6 +18,8 @@ jobs:
     env:
       # ヘッドレスで Subagent の完了を待たずに終わるのを防ぐ（cc-sier の決まり #618）
       CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+      # 最後の手番の後に裏の作業を待つ上限を無くす（既定 10 分で打ち切って途中の結果を捨てる。全体の上限は timeout-minutes）
+      CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: "0"
       # hooks がオーケストレーターの書き込みを止め、Stop で速い検査を回す
       GROWTHNOW_LOOP: "1"
       GH_TOKEN: ${{ github.token }}

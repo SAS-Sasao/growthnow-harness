@@ -1,0 +1,10 @@
+meta: {title: 機能仕様, renders_to: [{doc: DOC-D03, part: "1"}]}
+items:
+  - business: 受注
+    purpose: 医療機関からの注文を受注として登録する
+    users: 営業事務が注文を受けたときに登録する
+    flow: [注文を受ける, 受注日を入れる, 受注を作る]
+    data: 受注を作る
+    rules: [受注日は今日までにする]
+    relations: [出荷: 登録した受注を出荷の元にする]
+    exceptions: [受注日が今日より後 → 入れ直す]

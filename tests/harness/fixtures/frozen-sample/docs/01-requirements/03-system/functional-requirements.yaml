@@ -1,0 +1,11 @@
+meta: {title: 見本, renders_to: [{doc: DOC-R02, part: "1"}]}
+screens:
+  - {id: SC-01, name: 受注一覧, users: [SH-01], purpose: 受注を探して登録する, type: 検索と一覧, device: [PC], functions: [FN-001, FN-002], to: []}
+screens_excluded:
+  - {id: CS-07, reason: 見本は画面を 1 つにし、ログインは認証の方式で足りる}
+functions_excluded:
+  - {id: CF-12, reason: 見本は一覧の出力を作らない}
+items:
+  - {id: FN-001, name: 受注登録, kind: 機能, br: [BR-001], inputs: [受注日], outputs: [受注番号],
+     rules: [受注日は今日までにする], volume: 1 日 100 件, roles: [営業事務], exceptions: [受注日の誤り]}
+  - {id: FN-002, name: 受注照会, kind: 機能, br: [BR-001], inputs: [受注日], outputs: [受注番号], rules: [受注日で探す], volume: 1 日 100 件, roles: [営業事務], exceptions: [日付の形の誤り]}

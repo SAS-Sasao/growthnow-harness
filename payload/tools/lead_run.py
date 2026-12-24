@@ -205,7 +205,10 @@ def command(root: pathlib.Path, cfg: dict, a: argparse.Namespace, record: str) -
 
 def environment(root: pathlib.Path) -> dict:
     env = {k: v for k, v in os.environ.items() if k not in ("GROWTHNOW_LOOP",)}
-    env.update(GROWTHNOW_LEAD="1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", CLAUDE_PROJECT_DIR=str(root))
+    # 裏の担当を待たずに終わらせない（公式の headless「Background tasks at exit」: -p は最後の手番から 10 分で裏の作業を止めて捨てる。
+    # 上限を無くし、tick の全体の上限は外の timeout が持つ。backlog 362）
+    env.update(GROWTHNOW_LEAD="1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="0",
+               CLAUDE_PROJECT_DIR=str(root))
     head = LB.sh(["git", "rev-parse", "HEAD"], root)
     env[LA.BASE_ENV] = head[1].strip() if head and head[0] == 0 else ""
     if env.get("GROWTHNOW_LEAD_TOKEN"):   # 案件のリポジトリだけに絞った token（人の gh auth を使わない）

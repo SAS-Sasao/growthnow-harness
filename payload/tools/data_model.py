@@ -800,8 +800,8 @@ def build_xlsx(data: dict, d: dict, path: pathlib.Path, rel: str, today: str, ve
         DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True})
         # 図の下に注記を置き、印刷の範囲を図の右下まで広げる（画像だけではセルの範囲に入らず、図が頁で切れる）。
         # print_area は使わない（シートを隠して 1 枚ずつ PDF にすると、隠したシートの印刷範囲まで出るため）
-        ncol = max(8, math.ceil(iw / 117) + 1)   # 列の幅 16 字 ≒ 117 px・行の高さ 20 px（既定）
-        nrow = 4 + math.ceil(ih / 20) + 1
+        ncol = max(8, math.ceil(iw / 117) + 1)   # 列の幅 16 字 ≒ 117 px
+        nrow = DL.hold_rows(ws, 4, ih)   # 画像がかかる行の高さを指定する（指定しないと注記が画像の下に隠れる）
         nc = ws.cell(row=nrow, column=1, value=note)
         ST.excel_note(nc)
         ws.merge_cells(start_row=nrow, end_row=nrow, start_column=1, end_column=ncol)

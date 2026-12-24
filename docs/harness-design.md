@@ -360,12 +360,15 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 |---|---|---|
 | PR（コードを含む） | `ci.yml` | 根の tests・手順書の HTML の確かめ・`payload/tests`（3 組に分けて同時に）・Chromium が要るテスト（`html` の job）・`spec_check` |
 | PR（md と docs/ だけ） | `ci.yml` | 根の tests と手順書の HTML の確かめ。`payload/tests` は飛ばす。`payload`・`payload-infra`・`bin`・`tests`・`.github` の下を変えた PR は全部を回す |
+| main への push（PR のマージ） | `ci.yml` | PR と同じもの。取り込みなしで並べてマージした PR どうしの意味の衝突を拾う。落ちたら並べてのマージを止め、直す PR を先に入れる |
+| 版を出すだけの PR（版・改版履歴・断片の削除だけ） | `ci.yml` | 根の tests と手順書の HTML の確かめ。`payload/tests` は飛ばす（中身は前の main への push で回っている） |
 | 毎晩（JST 2:37）と手で起動 | `nightly.yml` | 全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント） |
 | 置き場所に関わる道具を触る PR と手で起動 | `relayout-e2e.yml` | 案件の写しに当てる E2E |
 
-- `ci.yml` のまとめの job `test` は、テストを飛ばしたときも結果を返す。枝の保護の必須の検査を指定する場合は `test` を指定する（汎用版の main には枝の保護を付けていない）
-- PR に積み直すと、同じ PR の古い実行は打ち切る。`nightly.yml` は打ち切らない
-- main への push では `ci.yml` を回さない。main で落ちるものは nightly で分かる
+- `ci.yml` のまとめの job `test` は、テストを飛ばしたときも結果を返す。汎用版の main の枝の保護は、必須の検査が `test` だけで、最新との取り込みは求めない（strict でない。2026-12-25 に確かめた）
+- PR に積み直すと、同じ PR の古い実行は打ち切る。main の実行と `nightly.yml` は打ち切らない（main は、走っている間に来た push が待ちに入り、待ちの古いものだけが新しいものに置き換わる）
+- `changes` の job は `bin/release.py check` で改版履歴の断片と版の決まりを見る。PR は版と改版履歴を触らず `docs/changes/` に断片を置き、区切りで版を出す PR が断片を集める（[docs/changes/README.md](./changes/README.md)）。版と改版履歴の行を取り合わないので、PR は取り込み直さずに並べてマージできる
+- 並べてマージする前提は、main の枝の保護が「最新との取り込み」を求めない（strict でない）ことである。GitHub の merge queue は個人の持つリポジトリでは使えないため（公式は組織の持つ公開リポジトリと書く）、main への push の CI で後から拾う
 
 ### 13.1 環境に依るテスト
 

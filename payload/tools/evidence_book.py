@@ -192,8 +192,9 @@ def first_at(r: dict) -> str:
 
 def capture_plan(root: pathlib.Path, spec: list[dict] | None = None) -> dict[tuple[str, str], dict[int, dict]]:
     """パターンの手順ごとに取る物 {(IT, P): {手順の番号: {db: [{table, where}], log}}}。
-    原本のパターンに evidence の欄（[{step, db: [{table, where}], log}]）があれば、書いた手順だけを取る。
-    無ければ、シナリオの機能（fn）が CRUD で作る・直す・消す（C・U・D）表を、全部の手順の前後で取り、ログも取る。"""
+    原本のパターンに evidence の欄（[{step, db: [{table, where}], log}]）があれば、書いた手順だけを取る（表ごとに条件 where が要る）。
+    無ければ、シナリオの機能（fn）が CRUD で作る・直す・消す（C・U・D）表を、全部の手順の前後で取り、ログも取る。
+    このときは条件が無いので、表全体でなく主キーの新しい順に NEWEST 行だけを取る（レビューの指摘 3）。"""
     spec = load_spec(root) if spec is None else spec
     ent = EC.entities(root)
     by_name = {v["name"]: t for t, v in ent.items()}
@@ -221,7 +222,8 @@ def capture_plan(root: pathlib.Path, spec: list[dict] | None = None) -> dict[tup
                                                        for d in _as_list(e.get("db")) if isinstance(d, dict)],
                                                 "log": bool(e.get("log"))}
             else:
-                plan = {i: {"db": [{"table": t, "where": ""} for t in tables], "log": True} for i in range(1, n + 1)}
+                # 条件が分からないので表全体は取らない。主キーの新しい順に NEWEST 行だけ（作った行は見える。古い行の変化は見えないと check が知らせる）
+                plan = {i: {"db": [{"table": t, "where": "", "newest": EC.NEWEST} for t in tables], "log": True} for i in range(1, n + 1)}
             out[(str(it["id"]), str(p["id"]))] = plan
     return out
 
@@ -248,6 +250,8 @@ def _plan_errors(root: pathlib.Path, spec: list[dict]) -> list[tuple[str, str, s
                         out.append(("error", w, f"手順 {e['step']} の表 {t} はエンティティ定義（specs/design/*/entities）に無い"))
                     elif isinstance(d, dict) and d.get("where") and EC.BAD_WHERE_RE.search(str(d["where"])):
                         out.append(("error", w, f"手順 {e['step']} の表 {t} の条件に SELECT 以外の字がある"))
+                    elif not (isinstance(d, dict) and str(d.get("where") or "").strip()):
+                        out.append(("error", w, f"手順 {e['step']} の表 {t} に条件（where）が無い（表全体を取ると上限で切れ、変わった行が見えない）"))
     return out
 
 
@@ -272,6 +276,12 @@ def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, n
                 out.append(("error", w, f"DB の記録 {f} を読めない（{e}）"))
                 continue
             for t in data.get("tables") or []:
+                if t.get("newest"):
+                    out.append(("warn", w, f"DB の記録 {f} の表 {t.get('table')} は条件が無いので新しい {t['newest']} 行だけを比べた"
+                                           f"（全体 {t.get('total_after')} 行。古い行の変化は見えない。原本の evidence の欄に条件を書く）"))
+                elif t.get("truncated"):
+                    out.append(("error", w, f"DB の記録 {f} の表 {t.get('table')} は上限 {EC.ROW_LIMIT} 行で切り捨てた（前 {t.get('total_before')} 行・"
+                                            f"後 {t.get('total_after')} 行）。変わった行が見えないおそれがあるので、条件を絞って取り直す"))
                 bad = sorted({c for row in (t.get("before") or []) + (t.get("after") or []) for c, v in row.items()
                               if EC.PII_RE.search(c) and v not in (None, "", EC.MASK)})
                 if bad:
@@ -742,6 +752,10 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
                 e = ent.get(str(t.get("table")), {})
                 t = {**t, "name": t.get("name") or e.get("name", ""), "labels": t.get("labels") or e.get("labels") or {}}
                 cond = f"、条件 {t['where']}" if t.get("where") else ""
+                if t.get("newest"):
+                    cond += f"、新しい {t['newest']} 行だけ（全体 {t.get('total_after')} 行）"
+                elif t.get("truncated"):
+                    cond += f"、上限で切った（全体 {t.get('total_after')} 行）"
                 tname = f"{t['name']}（{t.get('table')}）" if t.get("name") else str(t.get("table"))
                 shots.append(("db", f"【DB】手順 {i} の前後 表 {tname}{cond}（{rec['db']}）", t))
         stop = f"ここで止まった（{rec['error']}）" if rec.get("error") else "—"

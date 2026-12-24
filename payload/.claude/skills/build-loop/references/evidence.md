@@ -87,7 +87,7 @@ rec.expect("IT-01", "P1", 1, actual="…", result="OK", page=page)
 |---|---|---|
 | 画面 | 手順の後に `page.screenshot`（5 章の決まり） | `IT-01_P01_S02.png`（`image`） |
 | ログ | api は標準出力に 1 行 1 件（JSON。`request_id` を含める）で出す。手順の始まりから終わりまでを `docker compose logs --no-color --timestamps --since <始まり> --until <終わり> api` で取り、要求の ID（画面からの要求に付けた見出し `X-Request-ID: IT-01_P01_S02`）を含む行に絞る。要求の ID を持たない処理（バッチ）は `rid=None` で時刻だけで絞る。0 行でもファイルを置く（取っていないのと分ける） | `IT-01_P01_S02.log`（`log`） |
-| DB | 手順の前と後に、表ごとに `docker compose exec -T db psql … -c "set default_transaction_read_only = on" -c "select …"` で行を JSON にして取る（読むだけの取引。1 表 200 行まで。主キーの順）。表の名前は識別子だけ、条件に `;`・`--`・更新の語があれば取らない | `IT-01_P01_S02.db.json`（`db`）。`{tables: [{table, name, where, key, before, after}], masked: [列]}` |
+| DB | 手順の前と後に、表ごとに `docker compose exec -T db psql … -c "set default_transaction_read_only = on" -c "select …"` で行を JSON にして取る（読むだけの取引。主キーの降順で新しい行を必ず含める。条件のある表は 200 行まで取り、超えたら切り捨てを `truncated` に記録して `check` の誤りにする。条件の無い表は新しい 20 行だけ）。表の名前は識別子だけ、条件に `;`・`--`・更新の語があれば取らない | `IT-01_P01_S02.db.json`（`db`）。`{tables: [{table, name, where, key, total_before, total_after, truncated, newest, before, after}], masked: [列]}` |
 
 `IT-01_P01_S02.db.json` の `before` と `after` は主キー（エンティティ定義の `pk`）で結び、成績書には変わった行だけを「差・列・前・後」の表で出す（変わったセルに色と太字。差の列に追加・変更・削除）。表と列は発注元も読むので、エンティティ定義の論理名を主にし物理名を括弧で添える（受注ヘッダ（order_header）・受注番号（order_no））。
 
@@ -97,11 +97,11 @@ rec.expect("IT-01", "P1", 1, actual="…", result="OK", page=page)
 
 ```yaml
 evidence:
-  - {step: 2, db: [{table: order_header, where: "order_no = 'J00000001'"}, {table: order_detail}], log: true}
+  - {step: 2, db: [{table: order_header, where: "order_no = 'J00000001'"}, {table: order_detail, where: "order_no = 'J00000001'"}], log: true}
   - {step: 3, log: true}
 ```
 
-欄が無いパターンは、シナリオの機能（`fn`）が CRUD マトリックス（`docs/02-design/04-data/crud.yaml`）で作る・直す・消す（C・U・D）表を、全部の手順の前後で取り、ログも取る（`evidence_book.capture_plan`）。手順の番号が仕様に無い・表がエンティティ定義（`specs/design/*/entities`）に無いと、`check` が誤りにする。
+欄の表には条件（`where`）を必ず書く（表全体を取ると上限で切れ、変わった行が見えない）。欄が無いパターンは、シナリオの機能（`fn`）が CRUD マトリックス（`docs/02-design/04-data/crud.yaml`）で作る・直す・消す（C・U・D）表を、全部の手順の前後で取り、ログも取る（`evidence_book.capture_plan`）。このときは条件が無いので、表全体でなく主キーの新しい順に 20 行だけを取る。作った行は見えるが古い行の変化は見えないので、`check` が知らせる（変化を確かめたい手順は欄に条件を書く）。手順の番号が仕様に無い・表がエンティティ定義（`specs/design/*/entities`）に無い・欄の表に条件が無いと、`check` が誤りにする。
 
 ### 伏せる列
 

@@ -36,7 +36,8 @@ PII_RE = re.compile(r"(e?mail|tel|phone|fax|address|addr|birth|password|passwd|t
                     r"contact_name|user_name|login_name|my_number|postal|zip)", re.I)
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
 BAD_WHERE_RE = re.compile(r";|--|/\*|\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|call|do)\b", re.I)
-ROW_LIMIT = 200
+ROW_LIMIT = 200   # 条件（where）のある表で取る行の上限。超えたら切り捨てを記録し、check の誤りにする（条件を絞り直す）
+NEWEST = 20       # 条件の無い表（既定の取り方）で取る、主キーの新しい順の行の数。古い行の変化は見えないので check で知らせる
 SHOT = {"full_page": False, "animations": "disabled", "caret": "hide"}
 
 
@@ -90,21 +91,27 @@ class Recorder:
         (self.dir / "run.json").write_text(json.dumps(self.meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     # -- 取る
-    def select(self, table: str, where: str = "") -> list[dict]:
+    def select(self, table: str, where: str = "", newest: int | None = None) -> tuple[list[dict], int]:
+        """表の行（主キーの降順。新しい行を必ず含める）と、条件に合う行の全体の数。取る数は newest か ROW_LIMIT まで。"""
         if not IDENT_RE.match(table or ""):
             raise ValueError(f"表の名前が識別子でない: {table!r}")
         if where and BAD_WHERE_RE.search(where):
             raise ValueError(f"条件に SELECT 以外の字がある: {where!r}")
         key = self.ent.get(table, {}).get("key") or []
-        order = ", ".join(key) if key else "1"
-        sql = (f"select coalesce(json_agg(t), '[]') from (select * from {table}"
-               f"{f' where ({where})' if where else ''} order by {order} limit {ROW_LIMIT}) t")
+        order = ", ".join(f"{k} desc" for k in key) if key else "1"
+        cond = f" where ({where})" if where else ""
+        limit = int(newest) if newest else ROW_LIMIT
+        sql = (f"select json_build_object('rows', coalesce(json_agg(t), '[]'), 'total', (select count(*) from {table}{cond})) "
+               f"from (select * from {table}{cond} order by {order} limit {limit}) t")
         out = self.run(self.compose + ["exec", "-T", self.db, "sh", "-c",
                                        'psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" '
                                        '-c "set default_transaction_read_only = on" -c "$0"', sql])
         text = out.strip().splitlines()[-1] if out.strip() else "[]"
-        rows = json.loads(text)
-        return rows if isinstance(rows, list) else []
+        got = json.loads(text)
+        if isinstance(got, dict):
+            rows = got.get("rows") if isinstance(got.get("rows"), list) else []
+            return rows, int(got.get("total") or len(rows))
+        return (got, len(got)) if isinstance(got, list) else ([], 0)
 
     def logs(self, since: str, until: str, rid: str | None) -> list[str]:
         out = self.run(self.compose + ["logs", "--no-color", "--timestamps", "--since", since, "--until", until, self.api])
@@ -132,7 +139,7 @@ class Recorder:
         for d in db:   # 取る前に形を確かめる（途中で落ちて前だけの記録を残さない）
             if not IDENT_RE.match(str(d.get("table") or "")) or (d.get("where") and BAD_WHERE_RE.search(str(d["where"]))):
                 raise ValueError(f"取る表の指定が正しくない: {d!r}")
-        before = {i: self.select(str(d["table"]), str(d.get("where") or "")) for i, d in enumerate(db)}
+        before = {i: self.select(str(d["table"]), str(d.get("where") or ""), d.get("newest")) for i, d in enumerate(db)}
         start = self.clock()
         error = ""
         try:
@@ -174,12 +181,18 @@ class Recorder:
             for i, d in enumerate(db):
                 t = str(d["table"])
                 personal = self.ent.get(t, {}).get("personal") or []
-                b, mb = mask_rows(before[i], personal)
-                a, ma = mask_rows(self.select(t, str(d.get("where") or "")), personal)
+                rows_b, total_b = before[i]
+                rows_a, total_a = self.select(t, str(d.get("where") or ""), d.get("newest"))
+                b, mb = mask_rows(rows_b, personal)
+                a, ma = mask_rows(rows_a, personal)
                 masked |= set(mb) | set(ma)
-                tables.append({"table": t, "name": self.ent.get(t, {}).get("name", ""), "where": str(d.get("where") or ""),
-                               "key": self.ent.get(t, {}).get("key") or [], "labels": self.ent.get(t, {}).get("labels") or {},
-                               "before": b, "after": a})
+                entry = {"table": t, "name": self.ent.get(t, {}).get("name", ""), "where": str(d.get("where") or ""),
+                         "key": self.ent.get(t, {}).get("key") or [], "labels": self.ent.get(t, {}).get("labels") or {},
+                         "total_before": total_b, "total_after": total_a,
+                         "truncated": len(rows_b) < total_b or len(rows_a) < total_a, "before": b, "after": a}
+                if d.get("newest"):
+                    entry["newest"] = int(d["newest"])
+                tables.append(entry)
             (self.dir / f"{name}.db.json").write_text(
                 json.dumps({"tables": tables, "masked": sorted(masked)}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
             rec["db"] = f"{name}.db.json"

@@ -188,6 +188,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-24-の詳細">0.7.24 の詳細</a></li>
+<li><a href="#s-0-7-23-の詳細">0.7.23 の詳細</a></li>
 <li><a href="#s-0-7-22-の詳細">0.7.22 の詳細</a></li>
 <li><a href="#s-0-7-21-の詳細">0.7.21 の詳細</a></li>
 <li><a href="#s-0-7-20-の詳細">0.7.20 の詳細</a></li>
@@ -243,7 +245,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>案件の CI の visual-check を速くする: 当たる文書がある組だけを立てる（<code class="nw">visual_check.py --plan</code>）。HTML の組は LibreOffice を入れない。道具は <code class="nw">tools/ci_apt.sh</code> が取得に時間の上限と再試行を付けて入れ、取ったパッケージは actions/cache で次の回に使う（置き場の保存は main の push と週 1 回だけ）。Excel の組は 3 つから 2 つにし、1 つの job の中で並べて撮る（<code class="nw">--jobs</code>）。PDF への変換の失敗（D0）は致命にし、CI は撮る対象が 1 枚も撮れなければ落ちる（<code class="nw">--require-shots</code>）。週 1 回は全部を撮り、落ちたら Issue を立てる</li>
+<li>なし</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
@@ -257,6 +259,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.24</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">案件の CI の見かけの検査（visual-check）を速くし、変換の失敗を合格にしないようにした。雛形の見本が古いまま残らないように CI で照合する（下の「0.7.24 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.23</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">前に作った案件や、原本と設定を書き換えた案件で、配るテストが落ちるのを直した。道具の出力は変えない（下の「0.7.23 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.22</td>
 <td data-label="日付">2026-12-24</td>
@@ -566,6 +580,28 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-24-の詳細">0.7.24 の詳細</h2>
+<h3 id="s-案件の-CI-の見かけの検査を速くする">案件の CI の見かけの検査を速くする</h3>
+<ul>
+<li>当たる文書がある組だけを立てる（<code class="nw">visual_check.py --plan</code>）。HTML の組は LibreOffice を入れない</li>
+<li>道具は <code class="nw">tools/ci_apt.sh</code> が取得に時間の上限と再試行を付けて入れ、取ったパッケージは actions/cache で次の回に使う（置き場の保存は main の push と週 1 回だけ）</li>
+<li>Excel の組は 3 つから 2 つにし、1 つの job の中で並べて撮る（<code class="nw">--jobs</code>）</li>
+<li>PDF への変換の失敗（D0）は致命にし、CI は撮る対象が 1 枚も撮れなければ落ちる（<code class="nw">--require-shots</code>）</li>
+<li>週 1 回は全部を撮り、落ちたら Issue を立てる</li>
+</ul>
+<p><strong>同期した案件への影響</strong>: <code>.github/workflows/visual-check.yml</code> が変わる。まとめの job の名前 <code class="nw">visual-check</code> は変わらない。週 1 回の全部撮りが増える。</p>
+<h3 id="s-雛形の見本の照合">雛形の見本の照合</h3>
+<ul>
+<li>雛形の見本が道具の直しの後も古いまま残らないように、置いてある見本が今の道具で作り直したものと合っているかを CI で確かめる（WBS の見本の取込の基準の値が空のまま残っていた）</li>
+</ul>
+<h2 id="s-0-7-23-の詳細">0.7.23 の詳細</h2>
+<p>配るテスト（<code class="nw">tests/tools</code>）が、同期しない案件のファイル（<code class="nw">docs/lists.yaml</code>・<code class="nw">project.yaml</code>・<code>docs/00-project/lead/inbox.yaml</code>・<code class="nw">.gitignore</code>）の中身を確かめていて、前に作った案件や書き換えた案件で落ちていた（backlog 292）。</p>
+<ul>
+<li>案件の一覧を読んでいたテストは、配る既定の一覧の写し <code>tests/tools/fixtures/lists.yaml</code> を使う</li>
+<li>ひな形の中身の確かめは、汎用版のリポジトリでだけ行う</li>
+<li>汎用版の根のテストが回す案件の写しに、前に作った案件の状態（最初の版の一覧・後から足した原本が無い）を足した。回すテストのファイルは 3 から 11 になり、時間は約 75 秒から約 2 分 15 秒になる</li>
+</ul>
+<p><strong>同期した案件への影響</strong>: 道具の出力は変わらない。テストのファイルと <code>tests/tools/fixtures/lists.yaml</code> が入る。</p>
 <h2 id="s-0-7-22-の詳細">0.7.22 の詳細</h2>
 <p>業務要件定義書の 3 章「業務要件と業務フロー」の最初の図に、<strong>業務全体図</strong>を足した版である（オーナー指示 2026-12-24）。業務の順に並べる図（業務の全体の流れ）はそのまま残し、その前に置く。1 章には図を置かない（2026-12-19 の決定のまま）。</p>
 <div class="tbl stack">

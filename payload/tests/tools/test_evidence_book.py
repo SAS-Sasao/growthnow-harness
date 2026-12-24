@@ -114,6 +114,27 @@ def test_期待値の確かめが一部しか無いパターンは未実施に�
     assert "期待値 2" in res[("IT-01", "P1")]["note"]
 
 
+def test_手順の記録が無いのに期待値だけOKのパターンはOKにせず未実施にし_検査の誤りにする(tmp_path):
+    """レビューの指摘 1（2026-12-25）: 期待値の OK を 1 行書くだけで、手順の記録も画像も無いのに OK になっていた。"""
+    root = project(tmp_path)
+    recs = [r for r in good_records() if not (r["pattern"] == "P1" and r["kind"] == "step")]
+    run_dir(root, "order", recs)
+    res = EB.results(root, EB.load_spec(root), EB.load_runs(root / "out/evidence"))
+    assert res[("IT-01", "P1")]["verdict"] == "未実施"
+    assert "手順 1・2・3" in res[("IT-01", "P1")]["note"]
+    errs = [m for lv, _, m in EB.check(root) if lv == "error"]   # strict でなくても止める（証跡の無い合格を出さない）
+    assert any("IT-01 P1" in m and "手順 1・2・3" in m for m in errs), errs
+
+
+def test_手順の記録に画面もログも_DB_も無ければ_その手順は記録が無いのと同じに扱う(tmp_path):
+    root = project(tmp_path)
+    recs = [dict(r, image=None) if (r["pattern"] == "P1" and r["kind"] == "step" and r["no"] == 2) else r for r in good_records()]
+    run_dir(root, "order", recs)
+    res = EB.results(root, EB.load_spec(root), EB.load_runs(root / "out/evidence"))
+    assert res[("IT-01", "P1")]["verdict"] == "未実施" and "手順 2" in res[("IT-01", "P1")]["note"]
+    assert any("IT-01 P1" in m and "手順 2" in m for lv, _, m in EB.check(root) if lv == "error")
+
+
 def test_同じパターンを2回実施したら新しい回の判定を使い_回の数と前の回の判定を残す(tmp_path):
     root = project(tmp_path)
     first = [r for r in good_records() if r["pattern"] == "P3"]

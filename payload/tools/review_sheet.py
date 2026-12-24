@@ -528,7 +528,8 @@ def _band(ws, r: int, spans: list[tuple[str, int, int]], internal: bool = False)
     """書く側の帯（列のまとまりの上）。色だけに頼らず、文字でも書く側を示す。"""
     from openpyxl.styles import Alignment
     for side, c0, c1 in spans:
-        c = ws.cell(row=r, column=c0, value=(INNER_BAND if internal else SIDE_BAND)[side] if c1 > c0 else side)
+        c = ws.cell(row=r, column=c0, value=(INNER_BAND if internal else SIDE_BAND)[side] if c1 > c0
+                    else "レビュー者" if internal and side == CUSTOMER else side)
         for j in range(c0, c1 + 1):
             _side_cell(ws.cell(row=r, column=j), side)
         c.alignment = Alignment(horizontal="center", vertical="center")
@@ -1576,7 +1577,7 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
                     x["_row"], "レビューの種類")
         for r in live:
             if types.get(_round(r.get("round"))) is None:
-                add("error", "RV16", f"回が空きか「{LOG_SHEET}」に無いので、内部と客先のどちらの指摘か分からない", r["_row"], lab("round"))
+                add("error", "RV16", f"回が空きか「{LOG_SHEET}」に無いので、内部と客先のどちらの指摘か分からない（「{LOG_SHEET}」に回とレビューの種類を書き、指摘の回を選ぶ）", r["_row"], lab("round"))
     for r in RM.unconfirmed_high(info):
         add("warn", "RV14", "重要度「高」の指摘が、次の回の再レビューの記録が無いまま完了になっている", r["_row"], lab("status"))
     for no, ns in nos.items():

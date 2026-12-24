@@ -487,6 +487,48 @@ def test_表の名前と条件に危ない字があれば取らない(tmp_path):
             pass
 
 
+def test_取る行が上限を超えたら切り捨てを記録し_検査の誤りにする_新しい行は主キーの降順で必ず含める(tmp_path):
+    """レビューの指摘 3（2026-12-25）: 250 行の表に 1 行足しても、主キーの昇順で 200 行に切るため差が 0 件で、切り捨ての印も無かった。"""
+    root = data_project(tmp_path)
+    many = [{"order_no": f"J{i:07d}", "status": "確定"} for i in range(250, 50, -1)]   # 降順の 200 行
+    fake = FakeRunner([{"rows": many, "total": 250}, {"rows": [{"order_no": "J0000251", "status": "確定"}] + many[:199], "total": 251}], [])
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=fake)
+    with rec.step("IT-01", "P1", 2, page=FakePage(), db=[{"table": "order_header", "where": "status = '確定'"}], log=False):
+        pass
+    sql = [c[-1] for c in fake.calls if "psql" in " ".join(c)]
+    assert all("order by order_no desc" in q and f"limit {EC.ROW_LIMIT}" in q for q in sql), sql
+    t = json.loads((root / "out/evidence/order/IT-01_P01_S02.db.json").read_text(encoding="utf-8"))["tables"][0]
+    assert t["truncated"] is True and t["total_before"] == 250 and t["total_after"] == 251
+    assert any(r["order_no"] == "J0000251" for r in t["after"])   # 新しい行は切られない
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any("order_header" in m and "切り捨て" in m and "251" in m for m in msgs), msgs
+
+
+def test_既定の取り方は表全体でなく新しい行だけにし_原本の_evidence_の表には条件を求める(tmp_path):
+    root = data_project(tmp_path, evidence=[{"step": 2, "db": [{"table": "order_header"}]}])
+    plan = EB.capture_plan(root)
+    dflt = plan[("IT-01", "P3")][1]["db"]
+    assert dflt and all(d.get("newest") == EC.NEWEST and d["where"] == "" for d in dflt)
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any("order_header" in m and "条件" in m and "where" in m for m in msgs), msgs
+
+
+def test_条件の無い表は新しい行だけを比べたと記録し_検査で知らせる(tmp_path):
+    root = data_project(tmp_path)
+    rows = [{"order_no": "J0000001", "status": "確定"}]
+    fake = FakeRunner([{"rows": rows, "total": 900}, {"rows": rows, "total": 900}], [])
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=fake)
+    with rec.step("IT-01", "P1", 2, page=FakePage(), db=[{"table": "order_header", "where": "", "newest": EC.NEWEST}], log=False):
+        pass
+    t = json.loads((root / "out/evidence/order/IT-01_P01_S02.db.json").read_text(encoding="utf-8"))["tables"][0]
+    assert t["newest"] == EC.NEWEST and t["total_after"] == 900
+    sql = [c[-1] for c in fake.calls if "psql" in " ".join(c)]
+    assert all(f"limit {EC.NEWEST}" in q for q in sql), sql
+    out = EB.check(root)
+    assert any(lv == "warn" and "order_header" in m and f"新しい {EC.NEWEST} 行" in m for lv, _, m in out), out
+    assert not [m for lv, _, m in out if lv == "error" and "切り捨て" in m]
+
+
 def _db_run(root: pathlib.Path, after_tel: str = EC.MASK) -> pathlib.Path:
     recs = good_records()
     recs[1] = dict(recs[1], log="IT-01_P01_S02.log", db="IT-01_P01_S02.db.json")

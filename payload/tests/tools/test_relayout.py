@@ -135,4 +135,5 @@ def test_移し替えた後の置き場所は_生成の木と同じ():
     """relayout_case.MOVES に固定した移し先が、実際の生成と食い違わないこと（取り込んだ台帳・集計の Excel・_incoming は生成しない）。"""
     made = {p for p in [*C.MOVES.values(), *C.STAYS] if pathlib.PurePosixPath(p).parent.name != "_レビュー"
             and not (p.endswith(".xlsx") and "集計" in pathlib.PurePosixPath(p).name) and not p.startswith("_incoming/")}
-    assert made == set(EXPECTED)
+    assert made | set(C.NEW) == set(EXPECTED)   # 移し替えの後に初めて作る文書（C.NEW）は移す元が無い
+    assert not made & set(C.NEW)

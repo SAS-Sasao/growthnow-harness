@@ -200,7 +200,7 @@ def derive(repo) -> list[dict]:
             cov = [f"{_s(t.get('id'))} {_s(p.get('id'))}".strip() for t in sts for p in _st_patterns(t) if key in map(_s, _list(p.get("outcomes")))]
             rows.append({"level": "総合", "kind": "業務フローの終わり", "target": key,
                          "label": f"{_s(bp.get('name')) or pid}の「{_s(oc.get('result')) or _s(oc['id'])}」", "covered_by": cov})
-    for lb in [_s(v.get("label")) for v in _viewpoints(repo)]:
+    for lb in dict.fromkeys(_s(v.get("label")) for v in _viewpoints(repo)):   # 同じ名前の観点（要件ごとに分けた行）は 1 行
         cov = [_s(t.get("id")) for t in sts if lb in map(_s, _list(t.get("viewpoints")))]
         rows.append({"level": "総合", "kind": "総合テストの観点", "target": ST_ROW.format(lb), "label": lb, "covered_by": cov})
     # 外す行

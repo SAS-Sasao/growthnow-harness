@@ -26,8 +26,18 @@ ENV_MARKERS = {
 E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は手元だけで回す（案件の CI はアプリの起動とブラウザを用意しない）"
 
 
+EXTERNAL_SKIP_WHY = ("外部結合（@外部結合・tests/external/）は相手の検証環境が要る。相手とつなぐ日に EXTERNAL_IF_MODE=partner を付けて回す"
+                     "（外部結合テスト仕様書の相手と環境の章）")
+
+
 def pytest_collection_modifyitems(config, items):
-    """案件の CI（CI_SKIP_E2E がある）では、画面を通す結合を理由つきで飛ばす。手元では飛ばさない。"""
+    """外部結合（tests/external/）は、相手の検証環境があるとき（EXTERNAL_IF_MODE=partner）だけ回し、ほかは理由つきで飛ばす。
+    案件の CI（CI_SKIP_E2E がある）では、画面を通す結合も理由つきで飛ばす。手元では飛ばさない。"""
+    ext_dir = pathlib.Path(__file__).resolve().parent / "external"
+    if os.environ.get("EXTERNAL_IF_MODE") != "partner":
+        for item in items:
+            if ext_dir in item.path.parents:
+                item.add_marker(pytest.mark.skip(reason=EXTERNAL_SKIP_WHY))
     if not os.environ.get("CI_SKIP_E2E"):
         return
     e2e_dir = pathlib.Path(__file__).resolve().parent / "e2e"

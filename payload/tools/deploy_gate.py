@@ -17,6 +17,7 @@
 使い方:
   python tools/deploy_gate.py check --target aws            # 止まるなら終了コード 1 と、先にやること
   python tools/deploy_gate.py check --target aws --ci       # Actions: vars・secrets の有無も見る
+  python tools/deploy_gate.py check --target poc --ci --no-secrets   # environment を使わない job（secret は読めない）
   python tools/deploy_gate.py check --issue-body body.md     # Issue の本文の「デプロイ先: aws」を読む（無ければ local）
   python tools/deploy_gate.py smoke --target aws [--url URL] [--out evidence.json]   # 疎通を確かめ、エビデンス（URL・版・結果）を出す
 終了コード: check は通れば 0・止めれば 1。smoke は疎通が通れば 0・落ちれば 1。
@@ -155,7 +156,8 @@ def tool_missing(target: str, probe=probe_tool) -> list[str]:
     return out
 
 
-def check(root: pathlib.Path, target: str, ci: bool = False, environ: dict | None = None, probe=probe_tool) -> dict:
+def check(root: pathlib.Path, target: str, ci: bool = False, environ: dict | None = None, probe=probe_tool,
+          secrets: bool = True) -> dict:
     """{target, ok, missing, env, hint}。missing は足りないものの文（人が読む）。"""
     environ = os.environ if environ is None else environ
     if target not in MODES:
@@ -188,7 +190,7 @@ def check(root: pathlib.Path, target: str, ci: bool = False, environ: dict | Non
             missing.append(f"{LABEL[target]} の環境の URL が https:// で始まらない（{url}）")
     if ci:
         need = github_needs(target, env or {})
-        for kind in ("vars", "secrets"):
+        for kind in ("vars", "secrets") if secrets else ("vars",):
             for name in need[kind]:
                 if not _s(environ.get(name)):
                     missing.append(f"GitHub の {'変数' if kind == 'vars' else 'secret'} {name} が無い（environment「{need['environment']}」か"
@@ -280,6 +282,8 @@ def main(argv=None) -> int:
     c.add_argument("--target", choices=MODES)
     c.add_argument("--issue-body", help="Issue の本文のファイル（「デプロイ先: aws」を読む。--target が勝つ）")
     c.add_argument("--ci", action="store_true", help="GitHub の vars・secrets の有無も見る（workflow が環境変数で渡す）")
+    c.add_argument("--no-secrets", action="store_true",
+                   help="secret の有無は見ない（environment の secret は、その environment を使う job でしか読めない）")
     c.add_argument("--json", action="store_true")
     s = sub.add_parser("smoke", help="デプロイの後の疎通とエビデンス")
     s.add_argument("--target", choices=MODES, required=True)
@@ -292,7 +296,7 @@ def main(argv=None) -> int:
         target = a.target
         if not target and a.issue_body:
             target = mode_from_issue(pathlib.Path(a.issue_body).read_text(encoding="utf-8"), default_mode(root))
-        res = check(root, target or default_mode(root), ci=a.ci)
+        res = check(root, target or default_mode(root), ci=a.ci, secrets=not a.no_secrets)
         if a.json:
             print(json.dumps({k: v for k, v in res.items() if k != "env"} | {"message": message(res)}, ensure_ascii=False))
         else:

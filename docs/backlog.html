@@ -440,7 +440,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">153</td>
 <td data-label="内容"><div class="cw xl">部分の凍結（<code class="nw">spec-release</code> の features）でも、承認の検査が全体にかかる</div></td>
-<td data-label="状態"><div class="cw xl">未着手（下の 153 の節）</div></td>
+<td data-label="状態"><div class="cw xl">済み（0.7.16。下の 153 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">154</td>
@@ -465,7 +465,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">158</td>
 <td data-label="内容"><div class="cw xl">客先向けの成果物への内部の問合せの混入の検査（Q5）は、問いの文の先頭 16 字と ID で見る。言い換えた文・短い問い・画像の中の文は拾えない</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">一部済み（0.7.16。拾えない形は下の 158 の節）</div></td>
 </tr>
 <tr>
 <td data-label="番号">159</td>
@@ -598,9 +598,19 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">WBS は済（0.7.8）。ほかの取り込み（<code class="nw">doc_import.py</code>・<code class="nw">intake.py</code>・<code class="nw">review_sheet.py</code>）の同じ形は未対応（コードを読んだだけで、動かして確かめていない。直すかは決めていない）</div></td>
 </tr>
 <tr>
+<td data-label="番号">187</td>
+<td data-label="内容"><div class="cw xl">部分の凍結と内部の問合せの混入の検査の残り（153・158 のレビュー）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（下の 187 の節）</div></td>
+</tr>
+<tr>
 <td data-label="番号">188</td>
 <td data-label="内容"><div class="cw xl">検査 MG1（トレーサビリティマトリックス）が見ない形が 12 件ある（指す ID の種類違い・決定の無い区分・非互換による変更の要件の欠け・変更の理由の欠け・廃止なのに要件あり・<code class="nw">items</code> の区分の新規・<code class="nw">new</code> の要件の欠けと ID の重なり・同じ業務 × 機能の 2 行・現行仕様に無い機能の行・機能名の空き・移し方の一覧に無い値・<code class="nw">req</code> の形の誤り）</div></td>
 <td data-label="状態"><div class="cw xl">未着手（#58 のレビューで分かった分）</div></td>
+</tr>
+<tr>
+<td data-label="番号">189</td>
+<td data-label="内容"><div class="cw xl">公開・反映の守り（デプロイのモードが local の止め）に残るすり抜け: 道具の名前を変数にする形（<code class="nw">$x deploy</code>）・<code class="nw">node node_modules/…</code> の直呼び・<code class="nw">gh run rerun</code>・Vercel と Netlify の REST・<code class="nw">@aws-amplify/cli</code>・<code class="nw">npm run</code> の deploy で始まらない名前。読み方も、YAML の別の所が壊れた <code class="nw">project.yaml</code> は守りと <code class="nw">deploy_gate</code> でずれ得る。同じ型: <code class="nw">deploy_gate</code> が読む <code>docs/00-project/environments.yaml</code> の「反映済」も作業中のファイルで、AI が書ける。守りのスクリプトが例外で落ちると、Claude Code は操作を通す。人と話すセッションの AI は守りのファイル（<code class="nw">.claude/hooks/</code>・<code class="nw">.claude/settings*.json</code>）を Edit・<code class="nw">sed -i</code>・リダイレクトで書き換えられ、全部の守りが外れる。置いたスクリプトが <code class="nw">.git</code> の記録と reflog の両方を偽る形・子のプロセスで git の環境変数を差し込むか設定を一時だけ差し替えて fetch する形は見えない</div></td>
+<td data-label="状態"><div class="cw xl">未着手（<code class="nw">PUBLISH_URL</code>・<code class="nw">ALIASES</code> に足す、<code class="nw">npm run</code> は <code class="nw">package.json</code> の中身を見る案）。<code class="nw">environments.yaml</code> は main の版も読む。鍵と人の承認の壁は入れた（HARNESS.md「脅威の見方」）。残りは、守りのファイルの書き換えを managed settings（利用者が書き換えられない設定）で止める案と、AI の GitHub の認証を人の認証と分ける案（GitHub App）。人の決め待ち: 非公開の Free・Pro・Team は Required reviewers が使えない・AI が人の管理者の <code class="nw">gh</code> の認証を使える・AI 専用の GitHub App（HARNESS.md「脅威の見方」の「残る穴と、それを塞ぐ人の決め」）。誤って止める形: <code class="nw">local</code> の間の <code>GIT_SSH_COMMAND='ssh -i …' git fetch</code>（鍵を選ぶだけの指定は通す案）。<code class="nw">settings.json</code> の hooks に <code class="nw">"onFailure": "block"</code> を足す（Claude Code v2.1.295 以上。公式の文書 https://code.claude.com/docs/en/hooks.md で確かめた）</div></td>
 </tr>
 <tr>
 <td data-label="番号">190</td>
@@ -1204,6 +1214,63 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>部分の凍結（<code class="nw">spec-release</code> の features）でも、承認の検査は全体にかかる。0.4.8 で止まる番号が増えたので、凍結しない feature の抜けでも止まりやすい</li>
 <li>案: 凍結する feature の分だけを検査する</li>
+<li><strong>対応（0.7.16）</strong>: <code class="nw">tools/freeze_scope.py</code> が指摘を機能へたどり、凍結する feature に関わらないものを警告に下げる</li>
+<li>残り: GitHub の上で <code class="nw">spec-release</code> の部分の凍結を動かしていない。<code class="nw">@FN</code> からたどる範囲の取りこぼしは本物の案件で確かめていない</li>
+<li>残り: 止めすぎかどうかは測っていない。部分の凍結で止まった R6・V3・V4 のうち、凍結する feature の作業には要らず、残す理由か仮置きだけで通した件数を数えてから緩める</li>
+</ul>
+<h3 id="s-158-内部の問合せの混入の検査で拾えない形">158 内部の問合せの混入の検査で拾えない形</h3>
+<p>PR のレビューで、客先向けのファイルに内部の問いを混ぜて数えた（試しの写し。内部の問合せ 82 件のうち 4 件おきの 21 件。回答は文のある 2 件）。止まった件数は次のとおりで、下の形は拾えない。<code class="nw">Q5.語</code> は内部だけの語の警告である。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>混ぜた形</th>
+<th>止まった件数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">問いの後半だけ（21 字目からの 60 字）</div></td>
+<td>0 / 21</td>
+</tr>
+<tr>
+<td><div class="cw">案（proposal）の文だけ</div></td>
+<td>2 / 21（<code class="nw">Q5.語</code>）</td>
+</tr>
+<tr>
+<td><div class="cw">回答の文だけ</div></td>
+<td>0 / 2</td>
+</tr>
+<tr>
+<td><div class="cw">xlsx のコメントに全文</div></td>
+<td>0 / 21</td>
+</tr>
+<tr>
+<td><div class="cw">xlsx のシート名に 1 文</div></td>
+<td>0 / 21</td>
+</tr>
+<tr>
+<td><div class="cw">HTML の属性（title）だけに全文</div></td>
+<td>0 / 21</td>
+</tr>
+<tr>
+<td><div class="cw">「問合せ No.17」の形の番号だけ</div></td>
+<td>0 / 21</td>
+</tr>
+<tr>
+<td><div class="cw">括弧を消し、読点を抜き、語尾を変えた 1 文</div></td>
+<td>12 / 21</td>
+</tr>
+<tr>
+<td><div class="cw">40 字に足りない最初の 1 文で、書き出しが業務の言い方と同じ</div></td>
+<td>前は拾えた 1 件（INQ-121）が拾えない</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>ほかに、大きく言い換えた文・3 字以下の語・平仮名の語・画像の中の文は拾えない</li>
+<li>直し方の案: 部分の写しは文書の指紋（k 字ごとの指紋を取り、決めた長さ以上の一致を必ず拾う方式）、隠れた場所（コメント・シート名・属性）は読む対象に足す。業務の文との一致で誤検知が増えるので、混ぜた件数と誤検知の件数の両方を測ってから入れる</li>
 </ul>
 <h3 id="s-157-作業の始めに-main-の最新を取り込む-2026-12-22">157 作業の始めに main の最新を取り込む（2026-12-22）</h3>
 <ul>
@@ -1354,6 +1421,15 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>未確認: 実装チームを試しの案件で回した記録は無く、今の振る舞いは観測していない。pytest-bdd で対象のモジュールが無いときに失敗になるかエラーになるかは動かしていない。手間と費用は見積もっていない</li>
 </ul>
 <p><strong>期待値の守り（0.7.12）に残る穴</strong>: 上の表の 176〜182 に 1 行ずつ書いた。</p>
+<h3 id="s-187-部分の凍結と内部の問合せの混入の検査の残り">187 部分の凍結と内部の問合せの混入の検査の残り</h3>
+<ul>
+<li>画面の ID（<code class="nw">SC-NN</code>）が <code class="nw">spec_check</code> の ID の形に当たらず、全部の凍結の参照切れと <code class="nw">blocks</code> が画面を見ていない件は、画面の ID の形を直す別の PR（backlog 271〜273 の範囲）で直す</li>
+<li>部分の凍結の止めすぎは、全部の凍結を測る段で数える</li>
+<li>部分の凍結: <code class="nw">--features</code> の名前の誤りが、全部の検査を回した後に分かる。検査の前に確かめる</li>
+<li><code class="nw">Q5.語</code> は漢字の続きを 1 語にするので、語でない切れ目も拾う（試しの写しの 7 語を見て決める）</li>
+<li>テスト <code class="nw">test_語の警告は中_残す理由で通せる</code> は、番号の表に行が無くても通る。行があることも確かめる</li>
+<li>内部の問いを混ぜて拾い漏れを数える確認（158 の表）を、テストか道具にして繰り返せるようにする</li>
+</ul>
 <h3 id="s-190-227-SIer-の目での点検から-2026-12-24">190〜227 SIer の目での点検から（2026-12-24）</h3>
 <p>受託開発の PM 兼アーキテクトの目で、汎用版（0.7.6）の成果物・チーム・進め方の不足を点検した結果である。全文は <a href="./notes/2026-12-24/sier-gap-review.md">点検の本文</a>（「点検」の列の番号は本文の 3〜5 章の番号）。オーナーの決定（2026-12-24、<a href="./owner-decisions.html">判断の頁 7 章</a>）で、次の 4 段の順に進める。</p>
 <div class="tbl stack">
@@ -1778,6 +1854,60 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h3 id="s-330-337-システム化業務フローと図の検査で残した点-2026-12-24-PR-64-の独立レビュー">330〜337 システム化業務フローと図の検査で残した点（2026-12-24。PR #64 の独立レビュー）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>起きること</th>
+<th>直し方の案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">330</td>
+<td data-label="起きること"><div class="cw xl">全体の図で担当をまとめた箱は、代表の文（紙の「請求書を郵送する」など）を出したまま、同じ段の画面へ線を引く。紙の作業が画面を使うように読める</div></td>
+<td data-label="直し方の案"><div class="cw">まとめるときは画面を使う手順の文を代表にする。紙だけの手順からは線を引かない</div></td>
+</tr>
+<tr>
+<td data-label="番号">331</td>
+<td data-label="起きること"><div class="cw xl">業務ごとの図はシステムの手順を機能の名前で描くので、同じ機能を使う手順（販売の許可の確認と拒否など）が同じ名前で 2 回出て、違いが図から消える</div></td>
+<td data-label="直し方の案"><div class="cw">システムの手順の箱は、手順の文を主にし、機能の名前を添える</div></td>
+</tr>
+<tr>
+<td data-label="番号">332</td>
+<td data-label="起きること"><div class="cw xl">作業の流れ（実線）と情報の流れ（点線）が同じ出口から出て短い区間を重ねる。線が箱の縁の数 pt を走る所がある</div></td>
+<td data-label="直し方の案"><div class="cw">出口の辺を種類ごとに分ける。箱の縁からの最小の間隔を図の部品の検査に足す</div></td>
+</tr>
+<tr>
+<td data-label="番号">333</td>
+<td data-label="起きること"><div class="cw xl">要件定義書（全体の図）と基本設計書（業務ごとの図）で、同じ手順の機能の名前が違うことがある（要件の機能と設計の機能の粒度の違い）</div></td>
+<td data-label="直し方の案"><div class="cw">基本設計書の図の注に、設計の機能の名前で描くことを書く</div></td>
+</tr>
+<tr>
+<td data-label="番号">334</td>
+<td data-label="起きること"><div class="cw xl">全体の図の外部のシステムの箱が、問いの形の手順の文（「〜が無いか」）になることがある</div></td>
+<td data-label="直し方の案"><div class="cw">外部のシステムの箱は、受け渡すデータの名前を主にする</div></td>
+</tr>
+<tr>
+<td data-label="番号">335</td>
+<td data-label="起きること"><div class="cw xl">手順の担当と文の向きが食い違う原本（受け手が担当の「請求書を渡す」）を検査が知らせない</div></td>
+<td data-label="直し方の案"><div class="cw">手順の文の動詞と担当の向きを点検表に足す（機械では判定しない）</div></td>
+</tr>
+<tr>
+<td data-label="番号">336</td>
+<td data-label="起きること"><div class="cw xl">要件定義書の業務要件の全体の図と、システム化業務フローの全体の図の 2 枚があり、何を見る図かの違いが読み手に伝わらない</div></td>
+<td data-label="直し方の案"><div class="cw">目録か図の注に、2 枚の役割（やり取りを見る図・作業と情報の流れを見る図）を書く</div></td>
+</tr>
+<tr>
+<td data-label="番号">337</td>
+<td data-label="起きること"><div class="cw xl">業務フロー（スイムレーン）の図で、線が箱の左の縁の 2〜3pt 内側を走る所がある（<code class="nw">figure_lint.lint_svg</code> は縁の 3pt 以内を通り抜けと数えない）</div></td>
+<td data-label="直し方の案"><div class="cw">業務フローの線の引き直しで、箱の縁から離す。直したら許す幅を 2pt に戻す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
 <div class="tbl stack">
@@ -1920,6 +2050,41 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">282</td>
 <td data-label="確かめたこと"><div class="cw xl">「流れの書き方の値は引用符で包む」の 1 行が、担当の定義と決まりの 26 ファイルに重なって入っている。直すときは全部を直すことになる</div></td>
 <td data-label="未確認・案"><div class="cw xl">案: YAML の書き方の決まりを rules の 1 ファイル（<code class="nw">paths</code> に <code class="nw">project.yaml</code>・<code class="nw">docs/**</code>・<code class="nw">specs/**</code>）にまとめ、担当の定義からは参照する。同じ行の重なりを数える検査も候補</div></td>
+</tr>
+<tr>
+<td data-label="番号">303</td>
+<td data-label="確かめたこと"><div class="cw xl">部分の凍結で、凍結しない画面の原本の Y5（値がカンマで切れて読まれる）が対象外に下がった。原本の読み違いは、どの機能に響くかを読んだ結果からは言えない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.17）。Y の番号を足すときは、いつも止めるか指す先の検査かを決めないとテストが落ちる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-289-291-配るテストが案件の設定と原本に左右される-2026-12-24-72-と同じ型を-設定と原本を変えた写しで探した">289〜291 配るテストが案件の設定と原本に左右される（2026-12-24。#72 と同じ型を、設定と原本を変えた写しで探した）</h3>
+<p>写しの条件は、要件定義の原本が全部そろっている・案件の型がマイグレ・要件定義でない文書は全部「作成しない」・DB なし。案件の根を読むことがある 17 ファイルを回した。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">289</td>
+<td data-label="確かめたこと"><div class="cw"><code class="nw">test_lead_brief.py</code> の要件の確かめは、案件の原本を数えていて、原本がそろった案件で落ちた</div></td>
+<td data-label="未確認・案"><div class="cw">済み（未リリースの変更）。同梱の目録だけを置いた仮の根で数える</div></td>
+</tr>
+<tr>
+<td data-label="番号">290</td>
+<td data-label="確かめたこと"><div class="cw"><code class="nw">test_docstruct.py</code> の位置づけの図の 3 件は、案件のテーラリングを重ねた目録を見ていた（1 件は落ち、2 件は通るが箱の減った図を確かめていた）</div></td>
+<td data-label="未確認・案"><div class="cw">済み（未リリースの変更）。<code class="nw">_bundled_catalog</code> を使う</div></td>
+</tr>
+<tr>
+<td data-label="番号">291</td>
+<td data-label="確かめたこと"><div class="cw">写しで回したのは 17 ファイルで、ほかの配るテストは回していない。<code class="nw">test_wbs_sync.py</code> は案件の根の目録を読むが、結果は変わらなかった</div></td>
+<td data-label="未確認・案"><div class="cw">全部のファイルを毎晩、写しで回す案（未実装）</div></td>
 </tr>
 </tbody>
 </table>

@@ -32,11 +32,17 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import level_cover as LC  # noqa: E402
 
 OUT = "tests/external/mocks"
-# 版は固定する（同じ物で何度でも回せるように）。atmoz/sftp は版の名前を出さないので digest で固定する（2026-12-25 に Docker Hub で確かめた）
+# 像は版の名前と digest で固定する（同じ物で何度でも回せるように）。digest と更新の時期は 2026-12-25 に Docker Hub・ghcr.io・GitHub で確かめた
 IMAGES = {
-    "wiremock": "wiremock/wiremock:3.13.3",
+    "wiremock": "wiremock/wiremock:3.13.3@sha256:69813a9bda7dc3b9761d009a93bc7ea1cd716d148eb0616572faba9b6cc079a3",
     "sftp": "atmoz/sftp@sha256:cf3fbb95fb4577657af5962164a3dc020df68d56ad416014f5b9fafdec62dbb3",
-    "toxiproxy": "ghcr.io/shopify/toxiproxy:2.10.0",
+    "toxiproxy": "ghcr.io/shopify/toxiproxy:2.13.0@sha256:5d3dae09bc185dcc5ff6cf43abf6062a4a720aff0c4306a471e773acdcd107aa",
+}
+# 道具ごとのライセンスと最後の更新（更新が止まった物は既定にしない。1 年を超えて止まっていれば代わりを比べ直す）
+TOOLS = {
+    "wiremock": {"license": "Apache-2.0", "last_update": "2026-12-15（3.13.3 の公開）。リポジトリの最後の commit 2026-12-23", "checked": "2026-12-25"},
+    "sftp": {"license": "MIT", "last_update": "2026-12-09（Debian trixie に上げた）。その前は 2024-09-14 で、2 年あまり止まっていた", "checked": "2026-12-25"},
+    "toxiproxy": {"license": "MIT", "last_update": "2026-10-14（2.13.0 の公開）。リポジトリの最後の commit 2026-12-17", "checked": "2026-12-25"},
 }
 SFTP_USER = "partner"
 PORT_BASE = 20001

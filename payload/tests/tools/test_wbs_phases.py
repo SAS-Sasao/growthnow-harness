@@ -159,6 +159,20 @@ def test_詳細な_WBS_の行は_key_の工程か名前でフェーズを決め�
     assert next(x for x in res.items if x["task"] == "受入テストの支援")["after"] == ["7"]
 
 
+def test_工程も名前も引けない行は_始まりの日を含むフェーズに置く(tmp_path):
+    plan = yaml.safe_load(PLAN)
+    plan["wbs"]["items"] += [
+        {"phase": "4", "area": "インフラ", "scope": "基盤", "task": "非機能の確認と脆弱性の診断", "deliverable": "診断の報告",
+         "start": "2027-11-20", "end": "2027-11-30"},
+        {"phase": "4", "area": "アプリ", "scope": "共通", "task": "業務のまとまりの間の確認", "deliverable": "確認の結果",
+         "start": "2027-10-01", "end": "2027-11-12"}]
+    res = P.split(plan, PHASES)
+    ph = {x["task"]: x["phase"] for x in res.items}
+    assert ph["非機能の確認と脆弱性の診断"] == "7"    # 総合テスト（2027-11-15〜12-10）
+    assert ph["業務のまとまりの間の確認"] == "5"      # 内部結合テスト（2027-10-01〜11-12）
+    assert any("非機能の確認と脆弱性の診断" in n and "期間" in n for n in res.notes)
+
+
 def test_大日程のフェーズと全体テスト計画の段も同じ単位に分ける(tmp_path):
     res = P.split(yaml.safe_load(PLAN), PHASES, test_plan=yaml.safe_load(TEST_PLAN))
     ms = [(p["id"], p["name"], p["wbs"]) for p in res.master_schedule["phases"]]

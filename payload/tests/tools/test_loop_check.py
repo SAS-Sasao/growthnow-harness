@@ -1,0 +1,244 @@
+"""二重の輪（外: 受け入れのシナリオの赤 → 内: 単体の 赤・緑・リファクタ → 外: シナリオの緑）が、build の PR の
+コミットの履歴に残っているかを確かめる道具（tools/loop_check.py）のテスト（backlog 359。オーナー 2026-12-25
+「TDDの思想とBDDの思想は同居できると思っているし守ってほしい」）。
+
+見本の履歴は、試しの案件の build の枝で実際に起きた順（単体のテストを先に書いてからシナリオの手順を書いた・
+画面の実装が並んで入り、赤を見ていないテストが残った）を崩した形として持つ。"""
+import json
+import os
+import pathlib
+import subprocess
+import sys
+
+import pytest
+
+import loop_check as LC
+import red_check
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+FEATURE = """# language: ja
+機能: ログイン
+
+  シナリオ: 止めた利用者はログインできない
+    前提 利用者「社員 A1」を止めている
+    もし 「社員 A1」がログインする
+    ならば ログインできない
+
+  シナリオアウトライン: 操作が無いまま 30 分でログアウトさせる
+    前提 「社員 A1」がログインしている
+    もし <分> 分 操作しない
+    ならば <結果>
+
+    例:
+      | 分 | 結果 |
+      | 30 | ログアウトする |
+"""
+
+STEPS = '''from pytest_bdd import scenario
+
+FEATURE = "sales/access.feature"
+
+
+@scenario(FEATURE, "止めた利用者はログインできない")
+def test_止めた利用者はログインできない():
+    pass
+
+
+@scenario(FEATURE, "操作が無いまま 30 分でログアウトさせる")
+def test_30_分でログアウト():
+    pass
+'''
+
+UNIT = "def test_UT_702_止めた利用者は拒む():\n    from app.access import login\n    assert login('A1') is False\n"
+RED = "Red-Check: exit=0 対象=2 未実装=2 テストの誤り=0 未確認=0 通る=0 許した=0"
+
+
+def git(root, *args):
+    p = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
+                       env=dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
+                                GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid"))
+    assert p.returncode == 0, p.stderr
+    return p.stdout.strip()
+
+
+def commit(root, title, files, body=""):
+    for rel, text in files.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+        git(root, "add", rel)
+    git(root, "commit", "-q", "-m", title + (f"\n\n{body}" if body else ""))
+    return git(root, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repo(tmp_path):
+    git(tmp_path, "init", "-q", "-b", "main")
+    commit(tmp_path, "docs: 凍結した仕様", {"specs/features/sales/access.feature": FEATURE, "src/app/__init__.py": ""})
+    git(tmp_path, "switch", "-q", "-c", "build/2026-12-25-access")
+    return tmp_path
+
+
+def outer_red(root, body=RED):
+    return commit(root, "test: 赤 シナリオ access（2 本）", {"tests/steps/access/test_access_steps.py": STEPS}, body)
+
+
+def inner_red(root, body=RED):
+    return commit(root, "test: 赤 UT-702", {"tests/unit/access/test_access_login.py": UNIT}, body)
+
+
+def lock(root):
+    return commit(root, "test: 確定 access", {"docs/00-project/test-locks/access.json": json.dumps({"feature": "access"})})
+
+
+def green(root, title="feat: 緑 UT-702", text="def login(who):\n    return False\n"):
+    return commit(root, title, {"src/app/access.py": text})
+
+
+def codes(res, kind="error"):
+    return sorted(i["code"] for i in res["items"] if i["kind"] == kind)
+
+
+def test_外の輪の赤_内の輪の赤_確定_緑_リファクタ_外の輪の緑の順なら通る(repo):
+    outer_red(repo)
+    inner_red(repo)
+    lock(repo)
+    green(repo)
+    green(repo, "refactor: 拒む条件を名前にする", "def login(who):\n    stopped = True\n    return not stopped\n")
+    green(repo, "feat: 緑 シナリオ「止めた利用者はログインできない」", "def login(who, minutes=0):\n    return False\n")
+    res = LC.check(repo, "main")
+    assert res["ok"], res["items"]
+    assert codes(res) == [] and res["commits"] == 6
+
+
+def test_単体のテストをシナリオの手順より先に書くと_DL1(repo):
+    inner_red(repo)          # 試しの案件の build の枝で起きた順（単体 → シナリオの手順）
+    outer_red(repo)
+    lock(repo)
+    green(repo)
+    res = LC.check(repo, "main")
+    assert not res["ok"] and codes(res) == ["DL1"]
+    assert "access" in res["items"][0]["where"]
+
+
+def test_テストを確定する前に実装すると_DL2(repo):
+    outer_red(repo)
+    inner_red(repo)
+    green(repo)
+    lock(repo)
+    res = LC.check(repo, "main")
+    assert codes(res) == ["DL2"]
+
+
+def test_確定の一覧が無いまま実装すると_DL2(repo):
+    outer_red(repo)
+    inner_red(repo)
+    green(repo)
+    assert codes(LC.check(repo, "main")) == ["DL2"]
+
+
+def test_テストと実装を同じコミットに混ぜると_DL3(repo):
+    outer_red(repo)
+    lock(repo)
+    commit(repo, "feat: 緑 UT-702", {"tests/unit/access/test_access_login.py": UNIT,
+                                     "src/app/access.py": "def login(who):\n    return False\n"}, RED)
+    res = LC.check(repo, "main")
+    assert "DL3" in codes(res)
+
+
+def test_赤の記録の無いテストのコミットと_赤を確かめられなかった記録は_DL4(repo):
+    outer_red(repo, body="")                                   # 記録が無い
+    inner_red(repo, body=RED.replace("exit=0", "exit=1").replace("通る=0", "通る=2"))   # 並んで入った実装で通ってしまった
+    lock(repo)
+    green(repo)
+    res = LC.check(repo, "main")
+    assert codes(res) == ["DL4", "DL4"]
+    assert any("exit=1" in i["msg"] for i in res["items"])
+
+
+def test_実装のコミットの題が緑かリファクタでないと_緑の_UT_の赤が先に無いと_DL6(repo):
+    outer_red(repo)
+    inner_red(repo)
+    lock(repo)
+    green(repo, "feat: ログインを作る")
+    green(repo, "feat: 緑 UT-999", "def login(who):\n    return None\n")
+    res = LC.check(repo, "main")
+    assert codes(res) == ["DL6", "DL6"]
+    assert any("UT-999" in i["msg"] for i in res["items"])
+
+
+def test_結び付いていないシナリオは_DL5_実行の記録に理由があれば許す(repo):
+    one = STEPS.split("\n\n\n@scenario(FEATURE, \"操作が")[0] + "\n"
+    commit(repo, "test: 赤 シナリオ access（1 本）", {"tests/steps/access/test_access_steps.py": one}, RED)
+    inner_red(repo)
+    lock(repo)
+    green(repo)
+    res = LC.check(repo, "main")
+    assert codes(res) == ["DL5"] and "操作が無いまま 30 分でログアウトさせる" in res["items"][0]["msg"]
+    commit(repo, "chore: 実行の記録", {"docs/00-project/runs/20261225-0100-build.yaml": (
+        "loop_allow:\n"
+        "  - {rule: DL5, target: '操作が無いまま 30 分でログアウトさせる', reason: 画面の周で結び付ける（時計を進める部品が要る）}\n")})
+    res = LC.check(repo, "main")
+    assert res["ok"] and codes(res) == [] and codes(res, "allowed") == ["DL5"]
+
+
+def test_scenarios_で集めたシナリオは結び付いたとみなす(repo):
+    commit(repo, "test: 赤 シナリオ access（2 本）",
+           {"tests/steps/access/test_access_steps.py": "from pytest_bdd import scenarios\n\nscenarios('sales')\n"}, RED)
+    inner_red(repo)
+    lock(repo)
+    green(repo)
+    assert LC.check(repo, "main")["ok"]
+
+
+def test_許しは規則とコミットと理由が合うものだけに効く(repo):
+    outer_red(repo)
+    lock(repo)
+    sha = commit(repo, "feat: 緑 UT-702", {"tests/unit/access/test_access_login.py": UNIT,
+                                           "src/app/access.py": "def login(who):\n    return False\n"}, RED)
+    runs = "docs/00-project/runs/20261225-0100-build.yaml"
+    commit(repo, "chore: 実行の記録", {runs: f"loop_allow:\n  - {{rule: DL3, commit: {sha[:7]}, reason: ''}}\n"})
+    assert "DL3" in codes(LC.check(repo, "main"))                     # 理由が空
+    commit(repo, "chore: 実行の記録", {runs: f"loop_allow:\n  - {{rule: DL1, commit: {sha[:7]}, reason: 別の規則}}\n"})
+    assert "DL3" in codes(LC.check(repo, "main"))                     # 規則が違う
+    commit(repo, "chore: 実行の記録", {runs: f"loop_allow:\n  - {{rule: DL3, commit: {sha[:7]}, reason: 改訂で名前だけ直した}}\n"})
+    res = LC.check(repo, "main")
+    assert "DL3" not in codes(res) and "DL3" in codes(res, "allowed")
+
+
+def test_実装もテストも変えない範囲は何も言わない(repo):
+    commit(repo, "docs: 設計の直し", {"docs/02-design/x.yaml": "a: 1\n"})
+    res = LC.check(repo, "main")
+    assert res["ok"] and res["items"] == []
+
+
+def test_赤の確かめの記録の行を_red_check_が出し_loop_check_が読む():
+    res = {"ok": True, "rows": [{}, {}, {}], "counts": {red_check.MISSING: 2, red_check.BROKEN: 0, red_check.UNSURE: 0,
+                                                       red_check.GREEN: 0, red_check.ALLOWED: 1}}
+    line = red_check.trailer(res)
+    assert line == "Red-Check: exit=0 対象=3 未実装=2 テストの誤り=0 未確認=0 通る=0 許した=1"
+    assert LC.red_record(f"test: 赤 UT-702\n\n{line}\n") == {"exit": 0, "対象": 3, "未実装": 2, "テストの誤り": 0,
+                                                              "未確認": 0, "通る": 0, "許した": 1}
+    assert LC.red_record("test: 赤 UT-702\n") is None
+
+
+def test_CLI_は誤りで_1_を返し_比べる枝が無いと_2(repo):
+    inner_red(repo)
+    outer_red(repo)
+    tool = ROOT / "tools/loop_check.py"
+    p = subprocess.run([sys.executable, str(tool), "--root", str(repo), "--base", "main"], capture_output=True, text=True)
+    assert p.returncode == 1 and "DL1" in p.stdout
+    p = subprocess.run([sys.executable, str(tool), "--root", str(repo), "--base", "no-such-ref"], capture_output=True, text=True)
+    assert p.returncode == 2
+
+
+def test_案件の_CI_と_build_の手順が二重の輪の検査を回す():
+    ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "tools/loop_check.py --base" in ci
+    skill = (ROOT / ".claude/skills/build-loop/SKILL.md").read_text(encoding="utf-8")
+    for word in ("二重の輪", "loop_check.py", "test: 赤", "feat: 緑", "refactor:", "red_check.py", "--trailer"):
+        assert word in skill, word
+    assert skill.index("外の輪の赤") < skill.index("内の輪") < skill.index("外の輪の緑")
+    for agent, word in (("test-writer", "外の輪"), ("implementer", "1 件ずつ")):
+        assert word in (ROOT / f".claude/agents/{agent}.md").read_text(encoding="utf-8"), agent

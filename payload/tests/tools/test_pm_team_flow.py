@@ -27,6 +27,46 @@ def project(tmp_path: pathlib.Path) -> pathlib.Path:
     return tmp_path
 
 
+def write(root: pathlib.Path, rel: str, doc: dict) -> None:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+AGREED = {"status": "合意", "agreed_on": "2027-01-08", "agreed_with": "発注元の PM", "due": "2027-01-15", "inquiry": "", "reason": ""}
+
+
+def agreed_project(tmp_path: pathlib.Path) -> pathlib.Path:
+    """8 項目と開発方式を合意で埋めた案件（値の正はそれぞれの原本）。"""
+    root = project(tmp_path)
+    run(root, "init")
+    kp = root / "docs" / "00-project" / "kickoff.yaml"
+    doc = yaml.safe_load(kp.read_text(encoding="utf-8"))
+    doc["agreements"] = {g: dict(AGREED) for g in doc["agreements"]}
+    doc["method"] = {"choice": "ウォーターフォール", "reason": "要件を要件定義で固め、請負で費用を最初に決めるため",
+                     "scope": "", "agile_checks": []}
+    doc["tools"] = {"pm": {"name": "課題管理の共有の場", "use": ["課題", "宿題", "提出の連絡"], "owner": "開発側"},
+                    "meeting": {"name": "オンライン会議", "note": "定例は対面と併用"}}
+    doc["minutes"] = {"author": "開発側の PM", "within": "会議の翌営業日まで", "attach": "会議のチケットに添付する",
+                      "approver": "発注元の PM", "approve_within": "2 営業日以内", "revise_within": "指摘の翌営業日まで",
+                      "actions": "宿題は担当・期限・チケットの番号を書く"}
+    doc["review"] = {"notify": "課題管理の共有の場の提出のチケット", "within": 5, "overdue": "期限の翌日に定例で扱いを決める"}
+    kp.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    write(root, "docs/01-requirements/04-plan/plan.yaml", {
+        "meetings": [{"name": "定例", "frequency": "週 1 回", "phase": "全期間", "decides_here": "進み具合と課題"}],
+        "management": {"documents": {"place": [{"name": "文書の共有の場", "where": "共有のフォルダ", "how": "版ごとに置く",
+                                                "notify": "提出のチケット"}]}}})
+    write(root, "docs/01-requirements/02-business/stakeholders.yaml", {
+        "items": [{"id": "SH-01", "role": "発注元の PM", "dept": "情報システム部", "decides": ["要件の確定"]},
+                  {"id": "SH-02", "role": "開発側の PM", "name": "開発 太郎", "decides": ["進め方"]}],
+        "meetings": [{"name": "定例", "purpose": "進み具合の確認", "frequency": "週 1 回", "attendees": ["SH-01", "SH-02"],
+                      "minutes": "文書の共有の場"}]})
+    write(root, "docs/01-requirements/04-plan/estimate.yaml", {
+        "reserves": [{"name": "要件の膨らみ", "kind": "リスク", "ratio": 0.05, "basis": "過去の案件の実績"}],
+        "pricing": {"margin_rate": 0.2}})
+    return root
+
+
 def required_questions(choice: str = "") -> list[dict]:
     items = yaml.safe_load(CHECKLIST.read_text(encoding="utf-8"))["items"]
     return [i for i in items if i.get("required") and (not i.get("when") or choice in i["when"])]
@@ -55,3 +95,25 @@ def test_シナリオ1_空の見本から始めると決めていない取り決
     groups = yaml.safe_load(CHECKLIST.read_text(encoding="utf-8"))["groups"]
     assert set(doc["agreements"]) == set(groups)
     assert all(a["status"] == "未確認" for a in doc["agreements"].values())
+
+
+def test_シナリオ2_8項目を合意で埋めると検査が0件になりPJ計画書にツールと議事録の承認の表が出る(tmp_path):
+    # 前提: 8 項目と開発方式を、値の正の原本に書いて合意にした案件
+    root = agreed_project(tmp_path)
+    # 操作: 取り決めを検査し、PJ 計画書の元（原本の読み込み）を作る
+    c = run(root, "check", "--today", "2027-01-10")
+    sys.path.insert(0, str(ROOT / "tools"))
+    import pj_manage
+    import render
+    srcs = render.sources(root)
+    plan = srcs["docs/01-requirements/04-plan/plan.yaml"]
+    parts = pj_manage.section_parts("communication", plan)
+    # 結果: 検査は 0 件
+    assert c.returncode == 0, c.stdout
+    # 結果: PJ 計画書のコミュニケーションの節に、使うツールと議事録の承認の表が出る
+    heads = [p[1] for p in parts if p[0] == "h"]
+    assert "使うツール" in heads and "議事録の承認" in heads
+    tables = [p for p in parts if p[0] == "table"]
+    cells = " ".join(str(c) for t in tables for r in t[2] for c in r)
+    assert "課題管理の共有の場" in cells and "オンライン会議" in cells
+    assert "発注元の PM" in cells and "2 営業日以内" in cells

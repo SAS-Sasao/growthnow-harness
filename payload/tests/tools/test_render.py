@@ -78,7 +78,7 @@ def test_章立てで流し込み_全体図と_Word_と_Excel_と逆向きの目
     res = render.render(root, out, today="2026-12-19")
     sys_html = one(out, "DOC-R02", "html").read_text(encoding="utf-8")
     # 表紙・目次・章の順
-    assert "試しの案件" in sys_html and "作業中" in sys_html
+    assert "試しの案件" in sys_html and "v1案（承認前）" in sys_html
     heads = [f'<h2 id="p{i}">' for i in range(1, 8)]
     assert all(h in sys_html for h in heads)
     assert [sys_html.index(h) for h in heads] == sorted(sys_html.index(h) for h in heads)

@@ -385,7 +385,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">143</td>
 <td data-label="内容"><div class="cw xl">PJ 計画書の文書管理を、フォルダ構成・版数の付け方を主に書き直す（今の中身はレビュー管理へ）</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">済（レビューの記録の観点〔指摘の区分・原因・人ごとの工数・指摘密度〕は #71 の範囲）</div></td>
 </tr>
 <tr>
 <td data-label="番号">144</td>
@@ -913,6 +913,21 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
+<td data-label="番号">309</td>
+<td data-label="内容"><div class="cw xl">HTML の環境の図で、カタカナの語の途中で折れる（例「移行リハー」と「サル」）。スライドは折れない。<code class="nw">visual_check</code> は HTML の図の折れを見ない（#65 の望-5）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">310</td>
+<td data-label="内容"><div class="cw xl">案件の目録を <code class="nw">pj_manage.CATALOG</code>（モジュールの大域の変数）で渡している。引数で渡す形にすると、別の案件へ持ち越す漏れを生まない（#65 の望-6）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">311</td>
+<td data-label="内容"><div class="cw xl">保管と廃棄の既定に、環境に置くデータ（移行データの写し・匿名にしたデータ）の行が無かった（#65 の望-8）</div></td>
+<td data-label="状態"><div class="cw xl">済（未リリースの変更）</div></td>
+</tr>
+<tr>
 <td data-label="番号">323</td>
 <td data-label="内容"><div class="cw xl">業務全体図の札が 1〜3 字ずつ折れる</div></td>
 <td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
@@ -921,6 +936,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">324</td>
 <td data-label="内容"><div class="cw xl">レビュー指摘表の取込の置き換えが途中で落ちると、取り込んだ台帳だけが新しくなる</div></td>
 <td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">327</td>
+<td data-label="内容"><div class="cw xl">生成物（<code class="nw">docs/search-index.json</code>・空の雛形など）を PR に含めているため、main が進むたびに衝突し、取り込みと作り直しを繰り返す。生成物は PR に含めず、マージの後に CI で作る</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">330</td>

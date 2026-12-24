@@ -90,6 +90,7 @@
   O  PJ の目標と運営（plan の project_goals・management。tools/pj_manage.py）: O1 PJ の目標と達成基準が無い・目標・達成の基準・測り方の無い行（エラー）、
      測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告）/
      O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告）・知らない節の名前（エラー）
+     O3 開発計画（plan の development）が無い・開発の方針の空き（templates/checklists/dev-plan.yaml）・書いた工程と環境が大日程のフェーズ・インフラ方針の環境と食い違う（警告）・知らない節の名前（エラー）
   Z  要件定義チームが作るテストと移行の計画（test-plan・migration-plan。tools/plan_docs.py）。PJ 計画（plan.yaml）がある案件だけ見る:
      Z1 全体テスト計画が無い・記載事項（templates/checklists/test-plan.yaml）の空き・単体・結合・総合・受入の段の欠け（警告）・
      知らない項目・段の名前の無い行（エラー）・品質の目標の数値に根拠も「仮」も無い（警告）/
@@ -121,7 +122,9 @@
      UI9 は欠番（Y5 が受け持つ）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
-     E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）
+     E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）/
+        2 版目からの改訂の種別（内容・誤字・体裁）か承認者が無い・内容の改訂を発注元が承認していない・誤字・体裁だけの版に行や数字の差がある
+        （作業中は警告・フェーズゲートはエラー。--gate-name を渡すと、その版の記録が無いことも出す）
   Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
      Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
      Y6 参照の項目の値が ID の形でない（SC-01a・SC01・SC－01・sc-01。どの検査も読まないので警告）/
@@ -1228,7 +1231,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 
 
 FIG_KINDS = ("business_overview", "swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
-             "phases", "master_schedule", "gantt", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "change_flow", "issue_flow", "risk_flow", "review_flow", "subsystems",
+             "phases", "master_schedule", "gantt", "dev_stages", "dev_environments", "dev_change_flow", "doc_versions", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "change_flow", "issue_flow", "risk_flow", "review_flow", "subsystems",
              "v_model", "migration", "cutover", "design_screen_flow", "er", "er_physical", "data_flow",
              "environments", "data_areas", "data_area", "mig_tools", "cloud_overview", "system_flow")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 
@@ -1318,6 +1321,16 @@ def external_names(repo: "Repo") -> set[str]:
                 if ar.get("name"):
                     names.add(_s(ar["name"]))
     return names
+
+
+def check_revisions(repo: Repo, rep: Report, release: str | None, gate_name: str | None):
+    """E4 改版の記録: 2 版目からの改訂の種別・理由・承認者の欠け（作業中は警告・承認の直前はエラー）と、
+    誤字・体裁だけと書いた版の行や数字・ID の差（いつもエラー）。"""
+    if revisions.problems(repo.root):
+        return   # 形の問題は check_doc_structure が出す
+    people = {str(i.get("id")): i for i in items_of(repo.r("stakeholders.yaml"))}
+    for hard, msg in revisions.gate_problems(repo.root, revisions.load(repo.root), people, release, gate_name):
+        (rep.err if hard else rep.warn)("E4", revisions.FILE, msg)
 
 
 def check_doc_structure(repo: Repo, rep: Report):
@@ -1770,13 +1783,16 @@ def check_master_schedule(repo: "Repo", rep: Report):
 
 
 def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
-    """O1 PJ の目標と達成基準 / O2 PJ の運営（tools/pj_manage.py の check。記載事項の一覧の key で空きを見る）。plan.yaml が無ければ見ない。"""
+    """O1 PJ の目標と達成基準 / O2 PJ の運営 / O3 開発計画（tools/pj_manage.py の check・check_dev。記載事項の一覧の key で空きを見る）。
+    plan.yaml が無ければ見ない。"""
     import pj_manage
     doc = repo.r("plan.yaml")
     if not isinstance(doc, dict) or not doc:
         return
     where = repo.rp("plan.yaml")
-    for level, code, msg in pj_manage.check(doc, release, pj_manage.load_checklist(repo.root)):
+    res = pj_manage.check(doc, release, pj_manage.load_checklist(repo.root))
+    res += pj_manage.check_dev(doc, release, pj_manage.load_dev_checklist(repo.root), pj_manage.infra_environments(repo.root))
+    for level, code, msg in res:
         (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 
@@ -2099,6 +2115,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_doc_ids(repo, rep)
     check_figures(repo, rep)
     check_doc_structure(repo, rep)
+    check_revisions(repo, rep, release, gate_name)
     check_flows(repo, rep)
     check_overview(repo, rep)
     check_states(repo, rep)

@@ -1,0 +1,16 @@
+# 画面の型と部品のほかに、業務によらず共通にするかを必ず決める物の点検表（汎用版が持つ）。
+# tools/common_scan.py scan が、この項目を共通の候補（docs/02-design/common-candidates.yaml）に入れる。採る・採らない（理由）を担当が書く。
+# 画面の型と部品の点検表は templates/checklists/ui-parts.yaml。
+items:
+  - {key: list-api, layer: API, name: "一覧の API の形（ページ・件数・並び順・総件数・画面と CSV の上限・並べ替えてよい列）", to: "openapi の components と方式設計書の共通の方式", owner: interface-designer}
+  - {key: error-shape, layer: API, name: "エラーの形（業務のコードと、コードから画面の文言を引く表）", to: "openapi の components と共通メッセージ一覧", owner: interface-designer}
+  - {key: concurrency, layer: API, name: "同時の操作と二重の受付（版の比べ方・受付の番号・混み合いの扱い）", to: "方式設計書の共通の方式", owner: system-architect}
+  - {key: external-resend, layer: API, name: "外部との送受信の再送（回数・間隔・同じ番号で送る・人が送り直す単位）", to: "方式設計書の共通の方式", owner: interface-designer}
+  - {key: import-retry, layer: 画面, name: "取り込みとエラーの再処理（取り込みの単位・二重の取り込み・エラーの行の一覧・直すと取り消しと送り直し）", to: "画面の型と方式設計書", owner: ux-designer}
+  - {key: batch-frame, layer: バッチ, name: "バッチの枠（起動・二重起動の止め方・処理の単位・再開・失敗の知らせ）", to: "方式設計書の共通の方式", owner: system-architect}
+  - {key: report-frame, layer: 帳票, name: "帳票の枠（用紙・余白・帳票の名前・出力日時・出力した人・条件・ページ・合計・CSV の列と文字コード）", to: "帳票の設計の共通の項目", owner: ux-designer}
+  - {key: audit-log, layer: 文書, name: "操作の記録（記録する操作の種類・画面の側から送る値）", to: "方式設計書の共通の方式", owner: system-architect}
+  - {key: numbering, layer: 文書, name: "採番（接頭の文字が重ならない・桁・年で戻すか・欠番）", to: "方式設計書の共通の方式", owner: system-architect}
+  - {key: code-values, layer: 文書, name: "区分の値の持ち方（どこを正にするか・表示の順・状態の印）", to: "データ設計と方式設計書", owner: system-architect}
+  - {key: date-tax, layer: 文書, name: "日時と業務日付・端数の扱い・税の計算の単位と税率", to: "方式設計書の共通の方式", owner: system-architect}
+  - {key: test-data, layer: テスト, name: "見本のデータの組と、何度も使うテストの手順", to: "結合テストの設計の共通の章", owner: test-designer}

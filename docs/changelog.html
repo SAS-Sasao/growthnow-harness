@@ -188,6 +188,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-20-の詳細">0.7.20 の詳細</a></li>
+<li><a href="#s-0-7-19-の詳細">0.7.19 の詳細</a></li>
 <li><a href="#s-0-7-18-の詳細">0.7.18 の詳細</a></li>
 <li><a href="#s-0-7-17-の詳細">0.7.17 の詳細</a></li>
 <li><a href="#s-0-7-16-の詳細">0.7.16 の詳細</a></li>
@@ -318,6 +320,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.20</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">画面の共通部品を、設計の段で AI が自分で決める仕組みを足した。画面の型・共通部品・共通メッセージを原本に持ち、繰り返しを数える道具と検査 UI1〜UI8・UI10〜UI15 を足し、型ごとに 1 本を先に書いてから残りの画面を並べる回し方にした</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.19</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">生成物の小さな見た目の直し。ID を名前に置き換えた所の余分な空白を詰め、英字のまま出ていた項目名に日本語の見出しを持たせた（下の「0.7.19 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.18</td>
 <td data-label="日付">2026-12-24</td>
@@ -603,6 +617,38 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-20-の詳細">0.7.20 の詳細</h2>
+<ul>
+<li>画面の共通部品を、設計の段で AI が自分で決める仕組みを足した（オーナー指摘 2026-12-24）。案件の原本 <code>docs/02-design/02-screens/ui-parts.yaml</code>（雛形 <code>templates/standards/ui-parts.yaml</code>: 画面の型と共通部品、使いやすさの決まり〈WCAG 2.2 の番号〉・色と寸法のトークンと対比の組・書式・共通メッセージ）が画面一覧（DOC-D13）の 3 章「画面の型と共通部品」・4 章「共通メッセージ一覧」になる。画面の詳細に型（<code class="nw">pattern</code>）・操作（<code class="nw">actions</code>）・共通メッセージの参照（<code class="nw">ref</code>）を書き、画面詳細設計書は共通の文言を引く</li>
+<li>繰り返しを数える道具 <code class="nw">tools/common_scan.py</code> を足した。<code class="nw">scan</code> は画面と API の繰り返しと、点検表 <code>templates/standards/common-parts.yaml</code>（方式・帳票・バッチ・テストの共通）から共通の候補を出し、採否を <code>docs/02-design/common-candidates.yaml</code> に残す（閾値 3 か所は仮の値）。<code class="nw">uses</code> は型・部品・共通メッセージを直すときに使う画面と API を出す。検査 UI1〜UI8（画面の揃い）・UI10（候補の採否）・UI11（実装の画面が部品の元の道具を直接使う・社内向けと社外向けの読み込み）・UI12（部品の使いやすさの決まり）・UI13（色と寸法のトークンと文字の対比）・UI14（廃止にした型・部品・共通メッセージを使う）・UI15（機械で確認しない決め事の件数。情報）を足した。型・部品・共通メッセージはやめるとき行を消さず <code class="nw">status: 廃止</code> と <code class="nw">replaced_by</code> を書く。既存の案件は、原本が無いと UI1 の警告が 1 件、原本があると採否の無い候補の UI10 の警告が出る（設計の承認では残す理由が要る）</li>
+<li>画面の設計の回し方を直した: 型ごとに 1 本を先に書いて数え、型と共通の文言を決めてから残りの画面を並べる。実装のループは最初に共通部品と見本の画面を作り、社内向け・社外向けの画面は共有の部品だけで組む。レビューの観点に「画面の揃い」を足した。画面の組み立ての道具は雛形と測り方（<code class="nw">templates/ui/</code>）だけを置いた</li>
+</ul>
+<h2 id="s-0-7-19-の詳細">0.7.19 の詳細</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>直したこと</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">名前の差し込み（<code class="nw">people.py</code>・<code class="nw">render_slides.py</code>。backlog 165）</div></td>
+<td><div class="cw xl">ID を名前や呼び名に置き換えた所の半角の空白のうち、ID が英数字だから入れたものを詰める（「先に FN-007 を通し」→「先に契約の単価の当てはめを通し」）。詰めるのは、前が助詞か全角の記号・後ろが平仮名か全角の記号で、名前の端が日本語の字のときだけ。名詞の隣（「詳細 業務要件定義書 第 3 部」）と、名前の端が英数字の側（「版は PostgreSQL」）の空白は残す。置き換えていない所の空白は変えない</div></td>
+</tr>
+<tr>
+<td><div class="cw">項目名の見出し（<code class="nw">render.py</code>。backlog 166）</div></td>
+<td><div class="cw xl">原本の形（各 Skill の <code class="nw">references/schemas.md</code>）の項目名のうち、見出しの表に無かったものに業務の日本語の名前を足した。雛形の道具（<code class="nw">blank_templates.py</code>）が持っていた別の表は、<code class="nw">render.py</code> の表にまとめた</div></td>
+</tr>
+<tr>
+<td><div class="cw">テスト</div></td>
+<td><div class="cw xl">原本の形に項目を足して見出しを足し忘れると、<code>tests/tools/test_render_labels.py</code> が落ちる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>案件では、同期の後の作り直しで HTML・Excel・PowerPoint の文と見出しが変わる。原本の形に無い項目を案件が独自に足した場合は、項目名のまま出る。</p>
 <h2 id="s-0-7-18-の詳細">0.7.18 の詳細</h2>
 <ul>
 <li>案件の原本や設定で結果が変わるテストを直した（backlog 289・290）。要件の確かめのテストは要件の原本がそろった案件で落ちていた。位置づけの図の 3 件は案件のテーラリングを重ねていた（1 件は落ち、2 件は箱の減った図を確かめていた）。道具の出力は変えない。汎用版の CI に、設定と原本を変えた写しで回すテストを足した</li>

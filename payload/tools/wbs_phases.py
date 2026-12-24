@@ -1,0 +1,750 @@
+#!/usr/bin/env python3
+"""wbs_phases — 大日程の第 1 階層を、フェーズの原本の単位で切り直す（オーナー 2026-12-25「フェーズの単位の切り出しができていない個所ありそうだ」）。
+
+フェーズ（工程）の順・名前・別名・WBS で束ねる相手は、フェーズの原本の 1 か所で決める（load_phases が読む）。
+WBS（plan.yaml の schedule の一番上の段）の 1 行が原本の複数のフェーズを束ねていると（「設計」= 基本設計と詳細設計、
+「テスト」= 内部結合・外部結合・総合・受入、「結合テスト」= 内部結合と外部結合）、WBS のシート・大日程・全体テスト計画の段が
+フェーズの単位でそろわない。束ねた行を原本のフェーズごとの行に分け、原本の順に番号を振り直し、番号を指す所を一緒に直す。
+
+  uv run python tools/wbs_plan.py phases                     # 切り直しの案と、番号の対応を見せる（書かない）
+  uv run python tools/wbs_plan.py phases --write             # plan.yaml・test-plan.yaml・estimate.yaml に書く
+  uv run python tools/wbs_plan.py phases --assign 3.1=詳細設計   # 束ねた行の下の行の入り先を人が決める（何度でも付けられる）
+
+名前の引き方（match）: 原本の名前と別名が文に入っていればそのフェーズ（長い名前が先）。入っていなければ、原本の 2 つ以上の
+フェーズの名前の終わりに共通する言葉（設計・結合テスト・テスト）で束ねた名前とみなし、その言葉で終わるフェーズを全部引く
+（WBS で別のフェーズに束ねるもの、例 単体テスト → 実装、は除く）。束ねた行の下の行は、候補のフェーズの中で、名前から共通の言葉を
+除いた違いの言葉（内部・外部・基本・詳細・総合・受入）でも引く。
+
+切り直し（split）:
+- 束ねた行の下の行は、引いたフェーズの下に移す。フェーズの名前そのものの行（「総合テスト」）は第 1 階層に上がり、その下の行は 1 段上がる
+- 引けない行は候補の最初、フェーズゲートの行（gate）は候補の最後に置き、人が確かめるように知らせる（--assign で決め直す）
+- 分けた行の期間は、下の行の期間（里程標とゲートは数えない）。下の行の無いフェーズがあれば、束ねた行の期間を前から等分する
+- 番号を指す所: schedule の after・depends_on・not_after、wbs.items の phase と after（key の工程で入り先を決める。key の無い行は名前）、
+  master_schedule の phases（束ねたフェーズは分け、ゲートは最後に付ける）、全体テスト計画の levels（束ねた段は分け、V 字の相手は原本）、
+  見積の items の wbs と contracts の phases。束ねた行を指す先行は、分けた先の全部を指す
+- 分けたフェーズの段の目的と範囲は、元の段の写しなので人が書き分ける（知らせる）
+"""
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import datetime as dt
+import pathlib
+import re
+import sys
+
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PLAN = "docs/01-requirements/04-plan/plan.yaml"
+TEST_PLAN = "docs/01-requirements/04-plan/test-plan.yaml"
+ESTIMATE = "docs/01-requirements/04-plan/estimate.yaml"
+TOOL_FROM = ("設計", "要件の想定", "目録")   # wbs_plan・wbs_catalog が作った行
+CMD = "uv run python tools/wbs_plan.py phases"
+
+
+def s(v) -> str:
+    return "" if v is None else str(v).strip()
+
+
+def as_list(v) -> list:
+    if v is None or v == "":
+        return []
+    return list(v) if isinstance(v, (list, tuple)) else [v]
+
+
+# ---------------------------------------------------------------- 原本
+CATALOG = "docs/documents.yaml"
+_CACHE: dict[str, list[dict]] = {}
+
+
+def load_phases(root: pathlib.Path | None = None) -> list[dict]:
+    """フェーズの原本（目録の legend.phases）の並び。parts を持つフェーズ（テスト）は parts を並べる（WBS・テストの段の単位）。
+    案件に原本が無ければ汎用版の原本。[{name, aliases, wbs_group, pairs_with, actor, prefix, column}]"""
+    for base in ([pathlib.Path(root)] if root else []) + [ROOT]:
+        p = base / CATALOG
+        key = str(p)
+        if key in _CACHE:
+            return [dict(x) for x in _CACHE[key]]
+        try:
+            cat = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
+        except yaml.YAMLError:
+            cat = None
+        ph = ((cat or {}).get("legend") or {}).get("phases") if isinstance(cat, dict) else None
+        if not isinstance(ph, list) or not ph:
+            continue
+        out = []
+        for x in ph:
+            x = x if isinstance(x, dict) else {"name": s(x)}
+            parts = [y for y in x.get("parts") or [] if isinstance(y, dict) and s(y.get("name"))]
+            for y in parts or [x]:
+                q = {k: v for k, v in y.items() if k != "parts"}
+                q["name"] = s(q["name"])
+                q["column"] = s(x.get("name"))
+                q["test"] = bool(parts)
+                out.append(q)
+        _CACHE[key] = out
+        return [dict(x) for x in out]
+    raise FileNotFoundError(f"フェーズの原本（{CATALOG} の legend.phases）が無い")
+
+
+def targets(phases: list[dict]) -> list[str]:
+    """WBS の第 1 階層になるフェーズの名前（原本の順。WBS で別のフェーズに束ねるものを除く）。"""
+    return [p["name"] for p in phases if s(p.get("wbs_group")) in ("", p["name"])]
+
+
+def _to(p: dict) -> str:
+    return s(p.get("wbs_group")) or p["name"]
+
+
+def _order(names, phases) -> list[str]:
+    tg = targets(phases)
+    got = list(dict.fromkeys(names))
+    return sorted(got, key=lambda n: tg.index(n) if n in tg else len(tg))
+
+
+def _kana(c: str) -> bool:
+    return "\u30a0" <= c <= "\u30ff"
+
+
+def _generic(phases: list[dict]) -> dict[str, list[str]]:
+    """束ねた名前の言葉 → その言葉で終わるフェーズ（WBS の第 1 階層の名前。束ねる相手のあるものは除く）。
+    2 つ以上の名前の終わりに共通し、どの名前でも前に 2 字以上が残り、カタカナの語の途中で切れない言葉（設計・結合テスト・テスト）。"""
+    names = [p["name"] for p in phases if s(p.get("wbs_group")) in ("", p["name"])]
+    out: dict[str, list[str]] = {}
+    for n in names:
+        for k in range(2, len(n) - 1):
+            w = n[k:]
+            if w in out or w in names or (_kana(w[0]) and _kana(n[k - 1])):
+                continue
+            ends = [m for m in names if m.endswith(w)]
+            if len(ends) >= 2 and all(len(m) - len(w) >= 2 for m in ends):
+                out[w] = ends
+    return out
+
+
+def _weak(cands: list[str], phases: list[dict]) -> dict[str, str]:
+    """候補のフェーズの違いの言葉（名前から束ねの言葉を除いた頭。内部・外部・基本・詳細・総合・受入）→ フェーズ。"""
+    out = {}
+    gen = sorted(_generic(phases), key=len, reverse=True)
+    for c in cands:
+        w = next((w for w in gen if c.endswith(w) and len(c) > len(w)), None)
+        if w:
+            out.setdefault(c[: -len(w)], c)
+    return out
+
+
+def _words(phases: list[dict]) -> list[tuple[str, str]]:
+    return sorted(((s(n), _to(p)) for p in phases for n in [p["name"], *as_list(p.get("aliases"))] if s(n)),
+                  key=lambda x: len(x[0]), reverse=True)
+
+
+def match(name, phases: list[dict], within: list[str] | None = None) -> list[str]:
+    """名前 → 当たる WBS の第 1 階層のフェーズ（原本の順）。
+    原本の名前・別名が入っていればそのフェーズ。入っていなければ束ねの言葉（設計・テスト）で終わるフェーズを全部。
+    「移行の設計」のように「フェーズの名前 + の + 束ねの言葉」なら後ろの言葉が主（設計）。
+    within を渡すと、その候補の中だけで引き、候補の違いの言葉（外部・内部・受入 など）でも引く。"""
+    text = s(name)
+    if not text:
+        return []
+    gen = sorted(_generic(phases).items(), key=lambda x: len(x[0]), reverse=True)
+    hits, rest = [], text
+    for w, to in _words(phases):
+        if w in rest:
+            hits.append(to)
+            rest = rest.replace(w, "\u3000")
+    if hits:
+        for w, ends in gen:   # 「移行の設計」: 名前の後の「の + 束ねの言葉」が主
+            if rest.endswith("\u3000の" + w) or re.search("\u3000の" + re.escape(w) + r"(?![^\s（(])", rest):
+                hits = list(ends)
+                break
+    if within is not None:
+        hits = [h for h in hits if h in within]
+        if not hits:
+            hits = [to for w, to in sorted(_weak(within, phases).items(), key=lambda x: len(x[0]), reverse=True) if w in rest]
+    if not hits:
+        for w, ends in gen:
+            if w in rest:
+                hits = [e for e in ends if within is None or e in within]
+                break
+    return _order(hits, phases)
+
+
+# ---------------------------------------------------------------- 木
+@dataclasses.dataclass
+class Node:
+    row: dict
+    kids: list["Node"] = dataclasses.field(default_factory=list)
+
+    @property
+    def no(self) -> str:
+        return s(self.row.get("wbs"))
+
+    @property
+    def name(self) -> str:
+        return s(self.row.get("label") or self.row.get("task"))
+
+    def walk(self):
+        yield self
+        for k in self.kids:
+            yield from k.walk()
+
+
+def tree(schedule: list) -> list[Node]:
+    tops: list[Node] = []
+    by: dict[str, Node] = {}
+    for r in schedule or []:
+        if not isinstance(r, dict) or not s(r.get("wbs")):
+            continue
+        n = Node(dict(r))
+        no = n.no
+        parent = by.get(no.rsplit(".", 1)[0]) if "." in no else None
+        (parent.kids if parent else tops).append(n)
+        by[no] = n
+    return tops
+
+
+def _date(v) -> dt.date | None:
+    if isinstance(v, dt.datetime):
+        return v.date()
+    if isinstance(v, dt.date):
+        return v
+    try:
+        return dt.date.fromisoformat(s(v)[:10])
+    except ValueError:
+        return None
+
+
+def _iso(d: dt.date | None, like) -> object:
+    if d is None:
+        return None
+    return d.isoformat() if isinstance(like, str) or like is None else d
+
+
+def _is_mark(r: dict) -> bool:
+    """里程標・ゲート（期間を持たない行）。"""
+    a, b = _date(r.get("start")), _date(r.get("end"))
+    return bool(s(r.get("gate"))) or (a is not None and a == b) or "里程標" in s(r.get("task"))
+
+
+# ---------------------------------------------------------------- 切り直し
+@dataclasses.dataclass
+class Result:
+    schedule: list[dict]
+    items: list[dict]
+    master_schedule: dict | None
+    test_plan: dict | None
+    estimate: dict | None
+    renumber: dict[str, str]          # 前の番号 → 新しい番号（変わったものだけ）
+    expand: dict[str, list[str]]      # 束ねた行の前の番号 → 分けた先の番号の全部
+    keys: dict[str, str]              # 前の key → 新しい key（工程が変わった作った行）
+    notes: list[str]
+    changed: bool
+    split_of: dict[str, list[str]]    # 束ねた第 1 階層の名前 → 分けた先のフェーズ
+    level_src: list[int] = dataclasses.field(default_factory=list)   # 新しい段ごとの、元の段の位置
+
+    def as_plan(self, plan: dict) -> dict:
+        out = dict(plan)
+        out["schedule"] = self.schedule
+        if isinstance(plan.get("wbs"), dict):
+            out["wbs"] = {**plan["wbs"], "items": self.items}
+        if self.master_schedule is not None:
+            out["master_schedule"] = self.master_schedule
+        return out
+
+
+def _kind_of_key(key: str) -> str | None:
+    import wbs_plan as WP
+    rev = {v: k for k, v in WP.PREFIX.items()}
+    return rev.get(key.split(":")[0]) if ":" in key else None
+
+
+def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimate: dict | None = None,
+          assign: dict[str, str] | None = None, key_kind=None) -> Result:
+    """束ねた第 1 階層を原本のフェーズごとに分け、番号を振り直す。key_kind は WBS の行の key → 工程（無ければ wbs_plan の key の頭）。"""
+    assign = {s(k): s(v) for k, v in (assign or {}).items()}
+    key_kind = key_kind or _kind_of_key
+    notes: list[str] = []
+    # (フェーズの名前, 残す木 | None, 新しい第 1 階層の行, 上げた行の前の番号, 下の行)
+    out: list[tuple[str, Node | None, dict | None, str, list[Node]]] = []
+    dissolved: dict[str, list[str]] = {}   # 消える束ねの行の前の番号 → 分けた先のフェーズ
+    split_of: dict[str, list[str]] = {}
+    old_l1: dict[str, Node] = {}
+    for top in tree(plan.get("schedule") or []):
+        old_l1[top.no] = top
+        ts = match(top.name, phases)
+        if len(ts) <= 1:
+            out.append((top.name, top, None, "", []))
+            continue
+        split_of[top.name] = ts
+        dissolved[top.no] = ts
+        buckets: dict[str, dict] = {t: {"up": None, "kids": []} for t in ts}
+
+        def place(nodes: list[Node], cands: list[str]):
+            for c in nodes:
+                if c.no in assign and assign[c.no] in buckets:
+                    buckets[assign[c.no]]["kids"].append(c)
+                    continue
+                m = match(c.name, phases, within=cands)
+                if len(m) == 1 and match(c.name, phases) == m and not _is_mark(c.row) and buckets[m[0]]["up"] is None:
+                    buckets[m[0]]["up"] = c          # フェーズの名前そのものの行は第 1 階層に上がる
+                elif len(m) > 1 and c.kids:
+                    dissolved[c.no] = m              # 束ねの行（結合テスト）は消して、下の行を振り分ける
+                    place(c.kids, m)
+                else:
+                    cand = m or cands
+                    t = cand[-1] if s(c.row.get("gate")) else cand[0]
+                    buckets[t]["kids"].append(c)
+                    if len(cand) > 1:
+                        notes.append(f"「{c.name}」（{c.no}）は {t} に置いた。違えば --assign {c.no}=フェーズの名前 で決め直す")
+
+        place(top.kids, ts)
+        a, b = _date(top.row.get("start")), _date(top.row.get("end"))
+        dated = {t: [k for n in ([v["up"]] if v["up"] else []) + v["kids"] for k in n.walk()
+                     if not _is_mark(k.row) and _date(k.row.get("start")) and _date(k.row.get("end"))]
+                 for t, v in buckets.items()}
+        even = any(not dated[t] for t in ts)
+        for i, t in enumerate(ts):
+            v = buckets[t]
+            up = v["up"]
+            if up is not None:
+                row = {k: x for k, x in up.row.items() if k != "label"}
+                row["task"] = t
+                if up.name != t and not s(row.get("note")):
+                    row["note"] = up.name
+                kids = up.kids + v["kids"]
+            else:
+                row = {"wbs": "", "task": t}
+                kids = v["kids"]
+                if even and a and b:
+                    days = (b - a).days + 1
+                    st, en = a + dt.timedelta(days=days * i // len(ts)), a + dt.timedelta(days=days * (i + 1) // len(ts) - 1)
+                else:
+                    ds = dated[t]
+                    st = min(_date(k.row["start"]) for k in ds) if ds else a
+                    en = max(_date(k.row["end"]) for k in ds) if ds else b
+                row["start"], row["end"] = _iso(st, top.row.get("start")), _iso(en, top.row.get("end"))
+                if "status" in top.row:
+                    row["status"] = top.row["status"]
+            if i == 0:
+                for k in ("after", "depends_on", "not_after"):
+                    if k in top.row and k not in row:
+                        row[k] = top.row[k]
+            kids.sort(key=lambda n: _seq(n.no))
+            out.append((t, None, row, up.no if up else "", kids))
+    # 番号を振り直す
+    renumber: dict[str, str] = {}
+    new_rows: list[dict] = []
+    l1_of: dict[str, str] = {}   # 分けたフェーズの名前 → 新しい第 1 階層の番号
+
+    def number(node: Node, no: str):
+        renumber[node.no] = no
+        new_rows.append({**node.row, "wbs": no})
+        for j, k in enumerate(node.kids, 1):
+            number(k, f"{no}.{j}")
+
+    for i, (name, keep, row, up_no, kids) in enumerate(out, 1):
+        no = str(i)
+        if keep is not None:
+            number(keep, no)
+            continue
+        l1_of[name] = no
+        new_rows.append({**row, "wbs": no})
+        if up_no:
+            renumber[up_no] = no
+        for j, k in enumerate(kids, 1):
+            number(k, f"{no}.{j}")
+    expand = {old: [l1_of[t] for t in ts if t in l1_of] for old, ts in dissolved.items()}
+    for old, news in expand.items():
+        if news:
+            renumber.setdefault(old, news[0])
+    renumber = {k: v for k, v in renumber.items() if k != v}
+
+    def ref(x) -> list:
+        k = s(x)
+        if expand.get(k):
+            return list(expand[k])
+        return [renumber[k]] if k in renumber else [x]
+
+    def refs(v) -> list:
+        return list(dict.fromkeys(y for x in as_list(v) for y in ref(x)))
+
+    for r in new_rows:
+        for k in ("after", "depends_on", "not_after"):
+            if k in r:
+                r[k] = refs(r[k])
+    # 詳細な WBS の行
+    import wbs_plan as WP
+    names_l1 = {no: n.name for no, n in old_l1.items()}
+    items, keys = [], {}
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
+    for it in wbs.get("items") or []:
+        if not isinstance(it, dict):
+            items.append(it)
+            continue
+        x = dict(it)
+        ph = s(x.get("phase"))
+        no = ph if ph in old_l1 else next((n for n, nm in names_l1.items() if nm == ph), ph)
+        if no in dissolved:
+            ts = dissolved[no]
+            key = s(x.get("key"))
+            kind = key_kind(key) if key else None
+            if kind not in ts:
+                m = match(" ".join(s(x.get(k)) for k in ("task", "deliverable")), phases, within=ts)
+                kind = m[0] if len(m) == 1 else None
+            if kind is None:
+                kind = ts[0]
+                notes.append(f"WBS の行「{s(x.get('task'))} / {s(x.get('deliverable'))}」は {kind} に置いた（工程が引けない）")
+            x["phase"] = l1_of[kind]
+            pre = WP.PREFIX.get(kind)
+            if key and ":" in key and s(x.get("from")) in TOOL_FROM and pre and key.split(":")[0] != pre and key.split(":")[0] in WP.PREFIX.values():
+                nk = f"{pre}:{key.split(':', 1)[1]}"
+                keys[key] = nk
+                x["key"] = nk
+        elif no in renumber:
+            x["phase"] = renumber[no]
+        if "after" in x:
+            x["after"] = refs(x["after"])
+        items.append(x)
+    if keys:
+        for x in items:
+            if isinstance(x, dict) and "after" in x:
+                x["after"] = [keys.get(s(y), y) for y in x["after"]]
+    # 大日程（master_schedule）: 束ねたフェーズは分け、ゲートは分けた先の最後
+    ms = plan.get("master_schedule") if isinstance(plan.get("master_schedule"), dict) else None
+    new_ms = None
+    if ms is not None:
+        phs = [p for p in ms.get("phases") or [] if isinstance(p, dict)]
+        ids = [int(m[1]) for p in phs for m in [re.match(r"PH-(\d+)$", s(p.get("id")))] if m]
+        nxt = max(ids, default=0) + 1
+        rows_by_no = {s(r["wbs"]): r for r in new_rows}
+        lst = []
+        for p in phs:
+            parts = [t for t in match(s(p.get("name")), phases) if t in l1_of]
+            if len(parts) > 1:
+                for j, t in enumerate(parts):
+                    q = {k: v for k, v in p.items() if k != "gate"}
+                    if j:
+                        q["id"] = f"PH-{nxt}"
+                        nxt += 1
+                    q["name"], q["wbs"] = t, [l1_of[t]]
+                    r = rows_by_no.get(l1_of[t]) or {}
+                    for k in ("start", "end"):
+                        if _date(r.get(k)) and k in p:
+                            q[k] = _date(r[k]).strftime("%Y-%m")
+                    if j == len(parts) - 1 and "gate" in p:
+                        q["gate"] = p["gate"]
+                    lst.append(q)
+            else:
+                q = dict(p)
+                if "wbs" in q:
+                    q["wbs"] = refs(q["wbs"])
+                lst.append(q)
+        new_ms = {**ms, "phases": lst}
+    # 全体テスト計画の段: 束ねた段は分け、V 字の相手は原本
+    new_tp, level_src = None, []
+    pairs = {p["name"]: s(p.get("pairs_with")) for p in phases}
+    if isinstance(test_plan, dict):
+        lv = []
+        for i, x in enumerate(test_plan.get("levels") or []):
+            ts = match(s(x.get("name")), phases) if isinstance(x, dict) else []
+            if len(ts) > 1 and all(_is_test(t, phases) for t in ts):
+                for t in ts:
+                    q = {**x, "name": t}
+                    if pairs.get(t):
+                        q["pairs_with"] = pairs[t]
+                    if t in l1_of:
+                        q["wbs"] = [l1_of[t]]
+                    lv.append(q)
+                    level_src.append(i)
+                notes.append(f"全体テスト計画の段「{s(x.get('name'))}」を {'・'.join(ts)} に分けた。目的・範囲・入る条件は元の段の写しなので書き分ける")
+            else:
+                q = dict(x) if isinstance(x, dict) else x
+                if isinstance(q, dict) and "wbs" in q:
+                    q["wbs"] = refs(q["wbs"])
+                lv.append(q)
+                level_src.append(i)
+        new_tp = {**test_plan, "levels": lv}
+    # 見積
+    new_est = None
+    if isinstance(estimate, dict):
+        new_est = dict(estimate)
+        if isinstance(estimate.get("items"), list):
+            its = []
+            for x in estimate["items"]:
+                if isinstance(x, dict) and s(x.get("wbs")):
+                    got = ref(x["wbs"])
+                    if len(got) > 1:
+                        notes.append(f"見積の {s(x.get('id'))} は束ねた行（{s(x['wbs'])}）を指していたので最初の {got[0]} にした。分けるなら人が書く")
+                    x = {**x, "wbs": got[0]}
+                its.append(x)
+            new_est["items"] = its
+        if isinstance(estimate.get("contracts"), list):
+            new_est["contracts"] = [{**c, "phases": refs(c.get("phases"))} if isinstance(c, dict) and "phases" in c else c
+                                    for c in estimate["contracts"]]
+    changed = bool(renumber or keys)
+    return Result(new_rows, items, new_ms, new_tp, new_est, renumber, expand, keys, notes, changed, split_of, level_src)
+
+
+def _seq(no: str) -> tuple:
+    return tuple(int(x) if x.isdigit() else 0 for x in no.split("."))
+
+
+def _flat(plan: dict) -> list[Node]:
+    return [n for t in tree(plan.get("schedule") or []) for n in t.walk()]
+
+
+def _is_test(name: str, phases: list[dict]) -> bool:
+    p = next((x for x in phases if x["name"] == name), None)
+    return bool(p) and (bool(p.get("test")) or name.endswith("テスト"))
+
+
+# ---------------------------------------------------------------- 確かめ（spec_check の W12）
+def check(plan: dict, phases: list[dict]) -> list[tuple[str, str, str]]:
+    """W12（警告）: 大日程の第 1 階層の 1 行が原本の複数のフェーズを束ねている・原本の順でない。"""
+    out = []
+    last, last_name = -1, ""
+    tg = targets(phases)
+    for top in tree(plan.get("schedule") or []) if isinstance(plan, dict) else []:
+        ts = match(top.name, phases)
+        if len(ts) > 1:
+            out.append(("warn", "W12", f"大日程の第 1 階層の {top.no}「{top.name}」がフェーズの原本の {'・'.join(ts)} を束ねている。"
+                                       f"フェーズごとの行に分ける（{CMD} で案を見る。--write で番号を指す所も直す）"))
+            continue
+        if len(ts) == 1:
+            i = tg.index(ts[0])
+            if i < last:
+                out.append(("warn", "W12", f"大日程の第 1 階層の {top.no}「{top.name}」が「{last_name}」より後にあり、フェーズの原本の順でない"))
+            else:
+                last, last_name = i, top.name
+    return out
+
+
+def check_levels(test_plan, phases: list[dict]) -> list[tuple[str, str, str]]:
+    """W12（警告）: 全体テスト計画の段が原本の複数のテストの段を束ねている（「結合テスト」= 内部結合テストと外部結合テスト）。"""
+    out = []
+    for x in (test_plan or {}).get("levels") or [] if isinstance(test_plan, dict) else []:
+        if not isinstance(x, dict):
+            continue
+        ts = match(s(x.get("name")), phases)
+        if len(ts) > 1 and all(_is_test(t, phases) for t in ts):
+            out.append(("warn", "W12", f"全体テスト計画の段「{s(x.get('name'))}」がフェーズの原本の {'・'.join(ts)} を束ねている。段を分ける"
+                                       f"（内部結合: 作るシステムの中で完結する結合 / 外部結合: システムの外との連携。{CMD} --write で分けた写しを作る）"))
+    return out
+
+
+# ---------------------------------------------------------------- 書き込み（コメントと他の節を崩さない）
+TOP_RE = re.compile(r"^([A-Za-z_][\w-]*):")
+
+
+def _flow(r) -> str:
+    return yaml.safe_dump(r, allow_unicode=True, default_flow_style=True, sort_keys=False, width=10 ** 6).strip()
+
+
+def _flow_list(v) -> str:
+    return _flow({"x": list(v)})[4:-1]
+
+
+def _block(lines: list[str], key: str) -> tuple[int, int] | None:
+    tops = [i for i, ln in enumerate(lines) if TOP_RE.match(ln)]
+    at = next((i for i in tops if TOP_RE.match(lines[i]).group(1) == key), None)
+    if at is None:
+        return None
+    end = next((i for i in tops if i > at), len(lines))
+    while end - 1 > at and (not lines[end - 1].strip() or (lines[end - 1].startswith("#"))):
+        end -= 1
+    return at, end
+
+
+def _items(lines: list[str], a: int, b: int, indent: str) -> list[tuple[int, int]]:
+    """lines[a:b] の中の並びの項目（indent で始まる「- 」）ごとの (始め, 終わり)。"""
+    starts = [i for i in range(a, b) if lines[i].startswith(indent + "- ")]
+    out = []
+    for j, st in enumerate(starts):
+        en = starts[j + 1] if j + 1 < len(starts) else b
+        while en - 1 > st and (not lines[en - 1].strip() or lines[en - 1].lstrip().startswith("#")):
+            en -= 1
+        out.append((st, en))
+    return out
+
+
+def write_plan(path: pathlib.Path, res: Result, plan: dict) -> None:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    # schedule: 作り直す（区切りの注記「# ---- N 名前 ----」も新しい番号で）
+    blk = _block(lines, "schedule")
+    if blk:
+        a, b = blk
+        kept = [ln for ln in lines[a + 1:b] if ln.strip().startswith("#") and not re.match(r"^\s*# ----", ln)]
+        new = ["schedule:"] + [f"  {c.strip()}" for c in kept]
+        for r in res.schedule:
+            if "." not in s(r["wbs"]):
+                new.append(f"  # ---- {r['wbs']} {s(r.get('label') or r.get('task'))} ----")
+            new.append(f"  - {_flow(r)}")
+        lines[a:b] = new
+    # master_schedule の phases
+    if res.master_schedule is not None:
+        blk = _block(lines, "master_schedule")
+        if blk:
+            a, b = blk
+            ph = next((i for i in range(a + 1, b) if re.match(r"^  phases:\s*$", lines[i])), None)
+            if ph is not None:
+                stop = next((i for i in range(ph + 1, b) if re.match(r"^  [A-Za-z_]", lines[i])), b)
+                spans = _items(lines, ph + 1, stop, "    ")
+                if spans:
+                    lines[spans[0][0]:spans[-1][1]] = [f"    - {_flow(p)}" for p in res.master_schedule["phases"]]
+    # wbs.items: phase・key・after だけを直す
+    blk = _block(lines, "wbs")
+    old_items = ((plan.get("wbs") or {}).get("items") or []) if isinstance(plan.get("wbs"), dict) else []
+    if blk and old_items:
+        a, b = blk
+        it_at = next((i for i in range(a + 1, b) if re.match(r"^  items:\s*$", lines[i])), None)
+        if it_at is not None:
+            stop = next((i for i in range(it_at + 1, b) if re.match(r"^  [A-Za-z_]", lines[i])), b)
+            indent = next((re.match(r"^(\s*)- ", lines[i]).group(1) for i in range(it_at + 1, stop) if re.match(r"^\s*- ", lines[i])), "    ")
+            spans = _items(lines, it_at + 1, stop, indent)
+            if len(spans) == len(old_items):
+                for (st, en), old, new in zip(spans, old_items, res.items):
+                    if not isinstance(old, dict) or old == new:
+                        continue
+                    text = "\n".join(lines[st:en])
+                    for k in ("phase", "key"):
+                        if s(old.get(k)) != s(new.get(k)):
+                            text = re.sub(rf"(\b{k}:\s*)(['\"]?){re.escape(s(old.get(k)))}\2(?=[,}}\s]|$)",
+                                          lambda m, v=s(new.get(k)): f'{m.group(1)}"{v}"', text, count=1)
+                    if as_list(old.get("after")) != as_list(new.get("after")):
+                        text = re.sub(r"(\bafter:\s*)\[[^\]]*\]", lambda m: m.group(1) + _flow_list(new["after"]), text, count=1)
+                    lines[st:en] = text.split("\n")
+    path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+
+
+def write_levels(path: pathlib.Path, res: Result, old: dict) -> None:
+    """全体テスト計画の levels: 番号を直し、分けた段は元の段の行を写して名前・V 字の相手・番号を変える。"""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    blk = _block(lines, "levels")
+    olds = list(old.get("levels") or [])
+    if not blk or not res.test_plan:
+        return
+    a, b = blk
+    spans = _items(lines, a + 1, b, "  ")
+    if len(spans) != len(olds):
+        print(f"wbs_plan phases: {TEST_PLAN} の levels の行が読めないので書かない（人が直す）", file=sys.stderr)
+        return
+    news = res.test_plan["levels"]
+    out: list[str] = []
+    for i, ((st, en), x) in enumerate(zip(spans, olds)):
+        for q in [q for q, src in zip(news, res.level_src) if src == i]:
+            seg = lines[st:en]
+            if len(seg) == 1 and seg[0].rstrip().endswith("}"):
+                out.append(f"  - {_flow(q)}")
+                continue
+            body = "\n".join(seg)
+            for k in ("name", "pairs_with"):
+                if isinstance(q, dict) and isinstance(x, dict) and s(q.get(k)) and s(q.get(k)) != s(x.get(k)):
+                    body = re.sub(rf"^(\s*(?:- )?{k}:[ \t]*).*$", lambda m, v=s(q[k]): m.group(1) + v, body, count=1, flags=re.M)
+            if isinstance(q, dict) and isinstance(x, dict) and as_list(q.get("wbs")) != as_list(x.get("wbs")):
+                body = re.sub(r"^(\s*(?:- )?wbs:[ \t]*).*$", lambda m: m.group(1) + _flow_list(q["wbs"]), body, count=1, flags=re.M)
+            out += body.split("\n")
+    lines[spans[0][0]:spans[-1][1]] = out
+    path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+
+
+def write_estimate(path: pathlib.Path, res: Result, old: dict) -> None:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    for x, y in zip(old.get("items") or [], (res.estimate or {}).get("items") or []):
+        if isinstance(x, dict) and s(x.get("wbs")) != s(y.get("wbs")) and s(x.get("id")):
+            pat = re.compile(rf"^(\s*- \{{id: {re.escape(s(x['id']))},\s*wbs:\s*)(['\"]?){re.escape(s(x['wbs']))}\2")
+            for i, ln in enumerate(lines):
+                if pat.match(ln):
+                    lines[i] = pat.sub(lambda m: f'{m.group(1)}"{s(y["wbs"])}"', ln, count=1)
+                    break
+            else:
+                print(f"wbs_plan phases: 見積の {s(x['id'])} の wbs を書けなかった（{s(x['wbs'])} → {s(y['wbs'])} を人が直す）", file=sys.stderr)
+    for x, y in zip(old.get("contracts") or [], (res.estimate or {}).get("contracts") or []):
+        if not (isinstance(x, dict) and as_list(x.get("phases")) != as_list(y.get("phases"))):
+            continue
+        at = next((i for i, ln in enumerate(lines) if re.search(rf"\bname:\s*['\"]?{re.escape(s(x.get('name')))}", ln)), None)
+        done = False
+        for j in range(at, len(lines)) if at is not None else []:
+            if j > at and re.match(r"^\s*- ", lines[j]):
+                break
+            if re.search(r"\bphases:\s*\[", lines[j]):
+                lines[j] = re.sub(r"(\bphases:\s*)\[[^\]]*\]", lambda m: m.group(1) + _flow_list(y["phases"]), lines[j], count=1)
+                done = True
+                break
+        if not done:
+            print(f"wbs_plan phases: 見積の契約「{s(x.get('name'))}」の phases を書けなかった（{_flow_list(y['phases'])} を人が書く）", file=sys.stderr)
+    path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+
+
+def _load(p: pathlib.Path):
+    try:
+        return yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
+    except yaml.YAMLError:
+        return None
+
+
+def scenario_kind(root: pathlib.Path):
+    """WBS の行の key → 工程。結合テストの行（it: など）は、シナリオの段（wbs_plan と同じ引き方）で内部結合か外部結合か。"""
+    import wbs_plan as WP
+    levels = WP.scenario_levels(root)
+
+    def f(key: str):
+        k = _kind_of_key(key)
+        parts = key.split(":")
+        if k in (WP.INNER, WP.OUTER) and len(parts) > 1 and parts[1] in levels:
+            return levels[parts[1]]
+        return k
+    return f
+
+
+def run(root: pathlib.Path, write: bool, phases: list[dict] | None = None, assign: dict[str, str] | None = None) -> int:
+    phases = phases if phases is not None else load_phases(root)
+    plan = _load(root / PLAN)
+    if not isinstance(plan, dict):
+        print(f"wbs_plan phases: PJ 計画の原本が無い（{PLAN}）", file=sys.stderr)
+        return 1
+    tp, est = _load(root / TEST_PLAN), _load(root / ESTIMATE)
+    try:
+        kk = scenario_kind(root)
+    except Exception:   # noqa: BLE001  設計の原本が読めなければ key の頭で決める
+        kk = None
+    res = split(plan, phases, tp if isinstance(tp, dict) else None, est if isinstance(est, dict) else None, assign, kk)
+    print(f"wbs_plan phases: フェーズの原本 = {'・'.join(targets(phases))}")
+    if not res.changed:
+        print("  束ねた第 1 階層は無い（直すものは無い）")
+        return 0
+    for name, ts in res.split_of.items():
+        print(f"  分ける: 「{name}」→ {'・'.join(ts)}")
+    print("  第 1 階層: " + "・".join(f"{r['wbs']} {s(r.get('label') or r.get('task'))}" for r in res.schedule if "." not in s(r["wbs"])))
+    print("  番号の対応: " + "・".join(f"{k}→{v}" for k, v in list(res.renumber.items())[:40]) + (" …" if len(res.renumber) > 40 else ""))
+    if res.keys:
+        print(f"  key を直す行: {len(res.keys)}（例 " + "・".join(f"{k}→{v}" for k, v in list(res.keys.items())[:5]) + "）")
+    for n in res.notes:
+        print(f"  確かめる: {n}")
+    if not write:
+        print(f"  --write で {PLAN}・{TEST_PLAN}・{ESTIMATE} に書く")
+        return 0
+    write_plan(root / PLAN, res, plan)
+    if isinstance(tp, dict) and res.test_plan:
+        write_levels(root / TEST_PLAN, res, tp)
+    if isinstance(est, dict) and res.estimate:
+        write_estimate(root / ESTIMATE, res, est)
+    after = _load(root / PLAN)
+    assert isinstance(after, dict) and [s(r.get("wbs")) for r in after.get("schedule") or []] == [s(r["wbs"]) for r in res.schedule]
+    print(f"  書いた: {PLAN}" + (f"・{TEST_PLAN}" if res.test_plan else "") + (f"・{ESTIMATE}" if res.estimate else "")
+          + "。続けて wbs_plan.py from-design --write で工程の行を足し、deps --write で日付を置く")
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", default=str(ROOT))
+    ap.add_argument("--write", "--apply", action="store_true")
+    ap.add_argument("--assign", action="append", default=[], help="束ねた行の下の行の入り先（番号=フェーズの名前）")
+    a = ap.parse_args(argv)
+    assign = dict(x.split("=", 1) for x in a.assign if "=" in x)
+    return run(pathlib.Path(a.root), a.write, assign=assign)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

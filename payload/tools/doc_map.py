@@ -34,17 +34,14 @@ import tailor
 CROSS = "横断"
 INPUT = "提案"     # 案件の入力（RFP など）を置く列。提案のフェーズの成果物（見積・提案書）と同じ列
 SUB_MARK = "\x02"  # 分けた版の列（もとのフェーズ ＋ この印 ＋ split_label）。見出しはもとのフェーズとまとめる
-DEFAULT_PHASES = [
-    {"name": "提案", "letters": []},
-    {"name": "プロジェクト計画", "letters": ["P"]},
-    {"name": "要件定義", "letters": ["R"]},
-    {"name": "基本設計", "letters": ["D", "I"]},
-    {"name": "詳細設計", "letters": []},
-    {"name": "実装", "letters": ["B"]},
-    {"name": "テスト", "letters": ["T"]},
-    {"name": "移行", "letters": []},
-    {"name": "運用保守", "letters": []},
-]
+# 目録に legend.phases が無いときは、汎用版の目録の原本（フェーズの原本。tools/wbs_phases.py と同じ所）の列
+CATALOG_FILE = pathlib.Path(__file__).resolve().parent.parent / "docs/documents.yaml"
+
+
+def default_phases() -> list[dict]:
+    import yaml
+    cat = yaml.safe_load(CATALOG_FILE.read_text(encoding="utf-8")) or {}
+    return [p if isinstance(p, dict) else {"name": str(p), "letters": []} for p in ((cat.get("legend") or {}).get("phases") or [])]
 
 # 配置の寸法（pt）。PowerPoint の 10pt の字がそのまま入る大きさ
 COL_W = 168.0      # 箱の幅の上限（名前が 1 行に入れば列を狭める）
@@ -122,7 +119,7 @@ def phases(catalog: dict) -> list[dict]:
     ph = lg.get("phases")
     if isinstance(ph, list) and ph:
         return [p if isinstance(p, dict) else {"name": str(p), "letters": []} for p in ph]
-    return DEFAULT_PHASES
+    return default_phases()
 
 
 def phase_of(d: dict, phs: list[dict]) -> str:

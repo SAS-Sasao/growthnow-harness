@@ -17,7 +17,7 @@ items:
   - {id: T.1.1, number: "1.1", level: 2, chapter: 全体方針, name: 方針の文（何を確かめ、どの順で確かめるか）, key: policy.text}
   - {id: T.1.2, number: "1.2", level: 2, chapter: 全体方針, name: 守ること, key: policy.principles}
   - {id: T.2, number: "2", level: 1, chapter: テストの段, name: テストの段と V 字}
-  - {id: T.2.1, number: "2.1", level: 2, chapter: テストの段, name: 段の一覧（単体・結合・総合・受入。必要なら運用テスト・移行リハーサル）, key: levels}
+  - {id: T.2.1, number: "2.1", level: 2, chapter: テストの段, name: 段の一覧（フェーズの原本の段。単体・内部結合・外部結合・総合・受入。必要なら運用テスト・移行リハーサル）, key: levels}
   - {id: T.2.2, number: "2.2", level: 2, chapter: テストの段, name: 各段の目的, key: levels, field: purpose, field_label: 目的}
   - {id: T.2.3, number: "2.3", level: 2, chapter: テストの段, name: 各段の範囲, key: levels, field: scope, field_label: 範囲}
   - {id: T.2.4, number: "2.4", level: 2, chapter: テストの段, name: 対になる工程（V 字の左）, key: levels, field: pairs_with, field_label: 対になる工程}
@@ -38,7 +38,7 @@ items:
   - {id: T.6.3, number: "6.3", level: 2, chapter: 不具合の管理, name: 重要度と直す期限, key: defects.severity}
   - {id: T.7, number: "7", level: 1, chapter: 品質の目標, name: 品質の目標}
   - {id: T.7.1, number: "7.1", level: 2, chapter: 品質の目標, name: 段ごとのそのほかの指標と目標（網羅率・受入の重大な不具合など。出典か「仮」）, key: quality.targets}
-  - {id: T.7.2, number: "7.2", level: 2, chapter: 品質の目標, name: 障害の割合と密度（結合・総合の段ごとの上限。何を何で割るか）, key: quality.defect_rate}
+  - {id: T.7.2, number: "7.2", level: 2, chapter: 品質の目標, name: 障害の割合と密度（内部結合・外部結合・総合の段ごとの上限。何を何で割るか）, key: quality.defect_rate}
   - {id: T.7.3, number: "7.3", level: 2, chapter: 品質の目標, name: テストの合格率（目標と最低ライン・業務に影響の無い不合格の定義・フェーズゲートの判定）, key: quality.pass_rate}
   - {id: T.7.4, number: "7.4", level: 2, chapter: 品質の目標, name: 非機能の品質（画面の応答・バッチの処理の時間・稼働率・計画停止・RTO・RPO と非機能要件のつながり）, key: quality.nonfunctional}
   - {id: T.8, number: "8", level: 1, chapter: 日程, name: 日程}

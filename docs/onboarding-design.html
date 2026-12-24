@@ -583,7 +583,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </table>
 </div>
 <h2 id="s-5-止める検査">5. 止める検査</h2>
-<p>検査は <code class="nw">tools/onboarding.py --check</code> と <code class="nw">tools/spec_check.py</code> に置く。spec_check の番号は OB1（OB-C1 の章の欄）・OB2（OB-C1 の窓口と決定の根拠。止めない）・OB5（OB-C5）とした（<code class="nw">check-levels.yaml</code>）。OB-C2 は <code class="nw">render.py --check</code>、OB-C3 は目録の <code class="nw">audience: 社内</code> とファイル名の <code class="nw">_</code>、OB-C4 は <code class="nw">site_links.py</code> が見る（OB-C3・C4 はテストで固定）。</p>
+<p>検査は <code class="nw">tools/onboarding.py --check</code> と <code class="nw">tools/spec_check.py</code> に置く。spec_check の番号は OB1（OB-C1 の、書いた原本の章の欄）・OB2（OB-C1 の窓口と決定の根拠と、PJ 計画・範囲の原本そのものが無いこと。止めない）・OB5（OB-C5）とした（<code class="nw">check-levels.yaml</code>）。原本そのものが無いのを OB2 にしたのは、PJ 計画の検査（O1〜O3・Z1〜Z5）が PJ 計画の無い案件を見ない決まりに合わせるためである（凍結の直前の見本の試験とぶつかった 2026-12-25 の判断）。OB-C2 は <code class="nw">render.py --check</code>、OB-C3 は目録の <code class="nw">audience: 社内</code> とファイル名の <code class="nw">_</code>、OB-C4 は <code class="nw">site_links.py</code> が見る（OB-C3・C4 はテストで固定）。</p>
 <div class="tbl stack">
 <table>
 <thead>

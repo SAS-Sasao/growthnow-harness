@@ -620,7 +620,8 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
 # ---------------------------------------------------------------- 検査（OB-C1・OB-C5）
 def findings(srcs: dict) -> list[tuple[str, str, str]]:
     """(番号, 場所, 文)。番号は spec_check と check-levels.yaml の番号:
-    OB1 2・3・8・9 章の元の欄の欠け（高。フェーズゲートでエラー）/ OB2 質問の窓口・決定の根拠の欠け（低。止めない。設計 2 章 OB-8）/
+    OB1 書いた原本の 2・3・8・9 章の元の欄の欠け（高。フェーズゲートでエラー）/ OB2 質問の窓口・決定の根拠の欠けと、
+    PJ 計画・範囲の原本そのものが無いこと（低。止めない。設計 2 章 OB-8・5 章）/
     OB5 影響の要確認の組の残り（高）。OB-C2（作り直し忘れ）は render.py --check、OB-C3（社内向けの扱い）は目録と build_pages、
     OB-C4（リンク切れ）は site_links が見る。"""
     out: list[tuple[str, str, str]] = []
@@ -628,8 +629,8 @@ def findings(srcs: dict) -> list[tuple[str, str, str]]:
     scope_rel, _ = find(srcs, "scope.yaml")
     plan, scope = _doc(srcs, "04-plan/plan.yaml"), _doc(srcs, "scope.yaml")
     where_plan = plan_rel or "docs/01-requirements/04-plan/plan.yaml"
-    if not plan:
-        out.append(("OB1", where_plan, "plan.yaml がまだ無い（案件概要の 2・8・9 章）"))
+    if not plan:   # 原本そのものが無い: 止めない（PJ 計画の検査 O1〜O3・Z1〜Z5 も plan.yaml の無い案件を見ない）
+        out.append(("OB2", where_plan, "plan.yaml がまだ無い（案件概要の 2・8・9 章は「まだ無い」と出る）"))
         out.append(("OB2", where_plan, "質問の窓口（plan.yaml の onboarding.contact）が無い（案件概要の 8 章）"))
     else:
         for key, ch in (("purpose", 2), ("project_goals", 2), ("team", 8), ("meetings", 8), ("master_schedule", 9), ("milestones", 9)):
@@ -640,7 +641,7 @@ def findings(srcs: dict) -> list[tuple[str, str, str]]:
             out.append(("OB2", where_plan, "質問の窓口（plan.yaml の onboarding.contact）が無い（案件概要の 8 章）"))
     where_scope = scope_rel or "docs/01-requirements/01-requests/scope.yaml"
     if not scope:
-        out.append(("OB1", where_scope, "scope.yaml がまだ無い（案件概要の 3 章）"))
+        out.append(("OB2", where_scope, "scope.yaml がまだ無い（案件概要の 3 章は「まだ無い」と出る）"))
     else:
         for key in ("in_scope", "out_of_scope"):
             if not scope.get(key):

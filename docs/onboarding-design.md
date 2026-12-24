@@ -108,7 +108,7 @@
 
 ## 5. 止める検査
 
-検査は `tools/onboarding.py --check` と `tools/spec_check.py` に置く。spec_check の番号は OB1（OB-C1 の章の欄）・OB2（OB-C1 の窓口と決定の根拠。止めない）・OB5（OB-C5）とした（`check-levels.yaml`）。OB-C2 は `render.py --check`、OB-C3 は目録の `audience: 社内` とファイル名の `_`、OB-C4 は `site_links.py` が見る（OB-C3・C4 はテストで固定）。
+検査は `tools/onboarding.py --check` と `tools/spec_check.py` に置く。spec_check の番号は OB1（OB-C1 の、書いた原本の章の欄）・OB2（OB-C1 の窓口と決定の根拠と、PJ 計画・範囲の原本そのものが無いこと。止めない）・OB5（OB-C5）とした（`check-levels.yaml`）。原本そのものが無いのを OB2 にしたのは、PJ 計画の検査（O1〜O3・Z1〜Z5）が PJ 計画の無い案件を見ない決まりに合わせるためである（凍結の直前の見本の試験とぶつかった 2026-12-25 の判断）。OB-C2 は `render.py --check`、OB-C3 は目録の `audience: 社内` とファイル名の `_`、OB-C4 は `site_links.py` が見る（OB-C3・C4 はテストで固定）。
 
 | 仮の名前 | 誰の何を止めるか | 何を見るか | 強さ |
 |---|---|---|---|

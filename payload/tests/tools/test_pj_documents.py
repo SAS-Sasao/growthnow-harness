@@ -69,6 +69,20 @@ def test_フォルダ構成は設計とテストを段のフォルダごとに�
     assert all(DP.join(DP.OUT, DP.stage_dir(d), DP.level_dir(d)) + "/" in by for d in (d01, d21, t03))
 
 
+def test_スライドのフォルダ構成は段のフォルダを工程の1行にまとめ_段の名前を全部出す():
+    """スライドは要約なので、段のフォルダ（31-基本設計・41-単体テスト…）は工程ごとに 1 行にまとめる。段ごとの行は文書（HTML）の表に残す。
+    段ごとの行のままだと表が 3 枚に割れ、文書管理が 7 枚になった（2026-12-25）。"""
+    rows = _tables(PLAN, "documents")["フォルダ構成と配置"][2]
+    short = pm.slide_layout_rows(rows)
+    by = {r[0]: r[1] for r in short}
+    assert len(short) == len({r[0].split("/")[1] for r in rows if r[0].startswith(DP.OUT + "/")} | {"{工程}"})
+    for stage, levels in (("30-設計", ("31-基本設計", "32-詳細設計")),
+                          ("40-テスト", ("40-テスト計画", "41-単体テスト", "42-内部結合テスト", "43-外部結合テスト", "44-総合テスト", "45-受入テスト"))):
+        cell = by[f"{DP.OUT}/{stage}/"]
+        assert all(lv in cell for lv in levels), cell
+    assert by[f"{DP.OUT}/00-共通/"] == next(r[1] for r in rows if r[0] == f"{DP.OUT}/00-共通/")   # 段の無い工程の行はそのまま
+
+
 def test_文書管理の表は案件が書けば差し替わる():
     plan = {"management": {"documents": {"numbering": [{"version": "A 版", "when": "承認", "approve": "要る", "reason": "契約"}]}}}
     assert [r[0] for r in _tables(plan, "documents")["版数の付け方"][2]] == ["A 版"]

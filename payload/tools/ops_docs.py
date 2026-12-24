@@ -191,6 +191,8 @@ def build_procedures(root: pathlib.Path, d: dict, path: pathlib.Path, today: str
     if not items:
         return ["運用手順書: 原本に手順が無い（作らなかった）"]
     who = lambda v: "、".join(names(x) for x in _list(v))   # noqa: E731
+    title = {_s(i.get("id")): _s(i.get("name")) for i in items}
+    named = lambda t: re.sub(r"OP-\d+ ?", lambda m: f"{title[m[0].strip()]}（{m[0].strip()}）" if title.get(m[0].strip()) else m[0], t)   # noqa: E731
     _, bk = _start(d, today, ver, project_name)
     bk.table("作業の一覧", "手順のある作業の一覧。行うときと行う人は、運用・保守設計書の作業の一覧と同じである。",
              [("手順 ID", 9, "id"), ("手順", 36, "text"), ("運用・保守", 10, "short"), ("区分", 9, "short"), ("行うとき", 26, "text"), ("行う人", 20, "text"),
@@ -202,7 +204,7 @@ def build_procedures(root: pathlib.Path, d: dict, path: pathlib.Path, today: str
     fill = ["", "", ""]
     for i in items:
         rows = [["事前条件", str(n), _s(x), "", *fill, ""] for n, x in enumerate(_list(i.get("before")), 1)]
-        rows += [["手順", str(n), ("【注意】" if s.get("danger") else "") + _s(s.get("do")), _s(s.get("expect")), *fill, _s(s.get("on_fail"))]
+        rows += [["手順", str(n), ("【注意】" if s.get("danger") else "") + _s(s.get("do")), _s(s.get("expect")), *fill, named(_s(s.get("on_fail")))]
                  for n, s in enumerate(_rows(i.get("steps")), 1)]
         rows += [["完了条件", str(n), _s(x), "", *fill, ""] for n, x in enumerate(_list(i.get("done")), 1)]
         lead = "上から順に行い、期待値と見比べた値を実測値に書く。期待値と違えば先へ進まず、失敗のときの対応を行う。"

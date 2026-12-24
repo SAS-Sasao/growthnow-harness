@@ -258,8 +258,8 @@ def when(defs: dict, d: dict, catalog: dict, dates: dict[str, str]) -> str:
     if kind(defs, d) == ADMIN or crossing(d):
         return "案件の全期間"
     k = _s(d.get("wbs_phase")) or KIND_OF_STAGE.get(_s(d.get("stage")), "")
-    stage = stage_name(d, catalog)
-    return f"{stage}の工程（{dates[k]}）" if dates.get(k) else f"{stage}の工程"
+    phase = {"PJ管理": "PJ 管理"}.get(k, k) or stage_name(d, catalog)   # WBS・開発計画の工程の名前（基本設計・詳細設計を分ける）
+    return f"{phase}の工程（{dates[k]}）" if dates.get(k) else f"{phase}の工程"
 
 
 # ---------------------------------------------------------------- 一覧の表

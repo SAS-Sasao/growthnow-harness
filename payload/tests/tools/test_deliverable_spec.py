@@ -7,6 +7,7 @@ import check_levels
 import customer_words as CW
 import deliverable_spec as DS
 import openpyxl
+import pj_manage
 import pytest
 import render
 import render_forms
@@ -171,6 +172,15 @@ def test_管理文書は納入物と分け_検収の基準でなく会議と頻�
     d = docs["DOC-P15"]
     assert HOURS_TOTAL in str(DS.part_rows(defs, d))   # workload is kept in the ledger and shared with the customer
     assert all("発注元と共有する" in str(DS.part_rows(defs, docs[x])) for x in ("DOC-P12-DS", "DOC-P13-DS"))
+
+
+def test_作成の時期の工程の名前は開発計画と同じ(tmp_path):
+    cat = catalog(make(tmp_path))
+    defs = DS.definitions(ROOT)
+    docs = {d["id"]: d for d in DS.targets(cat)}
+    for did, phase in (("DOC-R01", "要件定義"), ("DOC-D03", "基本設計"), ("DOC-D23", "詳細設計"), ("DOC-T04", "詳細設計")):
+        assert phase in pj_manage.GENERIC_STAGES
+        assert DS.when(defs, docs[did], cat, {phase: "2027-06〜2027-08"}) == f"{phase}の工程（2027-06〜2027-08）", did
 
 
 def test_章の番号は_番号の無い章が混ざる成果物では付けない(tmp_path):

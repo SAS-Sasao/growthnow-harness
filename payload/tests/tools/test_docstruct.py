@@ -448,8 +448,8 @@ def test_位置づけの図は冒頭の文の下に収め_全部の文書で同�
         assert rs.line_crossings(s) == []
         hot = [x.name for x in boxes if x.line.width == rs.Pt(2.25)]
         assert hot == [f"文書:{focus}"]
-        key = next(x for x in s.shapes if x.name == "詳細と注記").text_frame.text.replace("\x0b", "")   # 文節の改行（指摘 115）は除いて比べる
-        assert key.startswith("太い枠はこの文書。太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。") and "図の" not in lead.text_frame.text
+        key = "".join(x.text_frame.text.replace("\x0b", "") for x in s.shapes if x.name == "詳細と注記")   # 左が箱、右が線の読み方。文節の改行（指摘 115）は除いて比べる
+        assert key.startswith("太い枠はこの文書。") and "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。" in key and "図の" not in lead.text_frame.text
         seen.append(_shapes(s))
     assert seen[0] == seen[1] == seen[2]
     assert {x.auto_shape_type for x in boxes} <= {rs.MSO_SHAPE.FLOWCHART_DOCUMENT, rs.MSO_SHAPE.RECTANGLE}

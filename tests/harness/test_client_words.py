@@ -35,11 +35,20 @@ INTERNAL_TOOLS = {
     "publish_keys.py",      # 鍵の確かめの表示
     "usage_report.py",      # 利用量の社内向けの頁
 }
-ALLOWED_LITERALS = {("diagrams.py", "AI")}   # 図で折らない英字の語の一覧
+ALLOWED_LITERALS = {("diagrams.py", "AI"),   # 図で折らない英字の語の一覧
+                    ("phase_close.py", "PR")}   # 条件の check の値（識別子。台帳の表には出さない）
+
+# 客先向けの文では「変更の確認依頼」と書く（番号は「変更の確認依頼 No.12」。オーナー決定 2026-12-24）
+REQUEST_WORDS = re.compile(r"プル・?リクエスト|(?<![A-Za-z0-9_])PR(?![A-Za-z0-9_])")
+REQUEST_MAPPING = "変更の確認依頼（GitHub のプルリクエスト）"   # PJ 計画書の開発環境の節に 1 回だけ書く対応
+# 文字列が開発する側だけに届く道具（端末・実行の記録・案件リードの受け箱・PR の本文の材料）
+REQUEST_INTERNAL_TOOLS = {"intake.py", "lead_authority.py", "lead_merge.py", "lead_run.py"}
 
 
-def found(text: str) -> list[str]:
-    return [re.sub(r"\s+", " ", text[max(0, m.start() - 30):m.end() + 30]) for m in INTERNAL_WORDS.finditer(text)]
+def found(text: str, request_words: bool = True) -> list[str]:
+    text = text.replace(REQUEST_MAPPING, "")
+    patterns = [INTERNAL_WORDS, *([REQUEST_WORDS] if request_words else [])]
+    return [re.sub(r"\s+", " ", text[max(0, m.start() - 30):m.end() + 30]) for p in patterns for m in p.finditer(text)]
 
 
 def output_text(path: pathlib.Path) -> str:
@@ -91,5 +100,5 @@ def test_客先向けの文書を作る道具の文字列に_社内の語が無�
         for n in ast.walk(tree):
             if (isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docstrings
                     and (p.name, n.value) not in ALLOWED_LITERALS):
-                bad += [f"{p.name}:{n.lineno}: {hit}" for hit in found(n.value)]
+                bad += [f"{p.name}:{n.lineno}: {hit}" for hit in found(n.value, p.name not in REQUEST_INTERNAL_TOOLS)]
     assert not bad, "\n".join(bad)

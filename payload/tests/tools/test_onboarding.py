@@ -357,3 +357,147 @@ def test_spec_check_は_PJ_計画の無い案件で_OB1_を出さない(tmp_path
     root = T.make(tmp_path, {})
     got = {(i["level"], i["code"]) for i in spec_check.run(root, "req", False).items if i["code"].startswith("OB")}
     assert ("error", "OB1") not in got and ("warn", "OB1") not in got
+
+
+# ---------------------------------------------------------------- 独立レビュー（rev83）の指摘 2・7: 確かめていないことを 0 件と見せない
+REV_FILE = "docs/00-project/impact-reviews.yaml"
+
+
+def _gate_codes(srcs):
+    return {(lv, c) for lv, c, _m in onboarding.check(srcs, gate=True)}
+
+
+def _unconfirmed_shown(files):
+    m, body = page(files)
+    band = text(re.search(r'<div class="fresh">(.*?)</div>', body, re.S).group(1))
+    week = [a for s, q, a, _ in m["questions"] if s == "1 週目"]
+    head = text(chapter(body, "前回からの変化"))
+    return band, week, head
+
+
+def test_影響の記録が無い_読めない_状態が決まった語でないときは_0_件でなく未確認と出し_関門で止める():
+    cases = {
+        "記録が無い": {k: v for k, v in FILES.items() if k != REV_FILE},
+        "読めない": {**FILES, REV_FILE: "items: [\n"},
+        "状態が決まった語でない": {**FILES, REV_FILE: "items:\n  - {id: 'FN-001>a.yaml', origin: FN-001, file: a.yaml, status: 未確認}\n"},
+        "人と結果の無い確認済": {**FILES, REV_FILE: "items:\n  - {id: 'FN-001>a.yaml', origin: FN-001, file: a.yaml, status: 確認済}\n"},
+    }
+    for why, files in cases.items():
+        if why == "読めない":
+            srcs, _ = sources({k: v for k, v in files.items() if k != REV_FILE})
+            srcs[REV_FILE] = {"_broken": True}
+            m = onboarding.model(srcs, CATALOG, {}, "2027-06-05")
+            body, _ = onboarding.body_html(m)
+            band = text(re.search(r'<div class="fresh">(.*?)</div>', body, re.S).group(1))
+            week = [a for s, q, a, _ in m["questions"] if s == "1 週目"]
+            head = text(chapter(body, "前回からの変化"))
+        else:
+            band, week, head = _unconfirmed_shown(files)
+            srcs, _ = sources(files)
+        assert "未確認" in band and "要確認の組 0 件" not in band, why
+        assert week and all("未確認" in a and "0 件" not in a for a in week), why
+        assert "未確認" in head, why
+        assert ("エラー", "OB-C5") in _gate_codes(srcs), why
+
+
+def test_前回の承認も設計の実行も無い案件は_影響の記録が無くても止めない():
+    files = {k: v for k, v in FILES.items() if k not in (REV_FILE, "docs/00-project/revisions.yaml")
+             and not k.startswith("docs/00-project/runs/")}
+    srcs, _ = sources(files)
+    assert ("エラー", "OB-C5") not in _gate_codes(srcs)
+    _m, body = page(files)
+    assert "要確認の組 0 件" not in text(re.search(r'<div class="fresh">(.*?)</div>', body, re.S).group(1))
+
+
+# ---------------------------------------------------------------- 指摘 4: 原本の書き方の揺れで落ちない
+def test_日付のキーや並びでない欄があっても落ちず_1_つの書き方の_ID_は_1_件として読む():
+    files = {**FILES,
+             "docs/01-requirements/shared/calendar.yaml": "cal: {2027-01-01: 元日}\n",
+             "docs/01-requirements/01-requests/scope.yaml": "in_scope: 3\nout_of_scope: 作らないもの\n",
+             "docs/00-project/decisions.yaml": textwrap.dedent("""
+                 items:
+                   - {id: DC-001, decision: 古い決定, decided_on: 2027-03-05, decided_by: PM, basis: RFP-002}
+                   - {id: DC-002, decision: 新しい決定, decided_on: 2027-04-20, decided_by: PM, basis: INQ-005, supersedes: DC-001, affects: FN-001}
+             """)}
+    m, body = page(files)
+    assert [d["id"] for d in m["decisions"]] == ["DC-002"]                    # 1 つの書き方の supersedes も効く
+    assert m["decisions"][0]["basis"] == ["INQ-005"] and m["decisions"][0]["affects"] == ["FN-001"]
+    assert "I N Q" not in text(body)
+    srcs, _ = sources(files)
+    onboarding.findings(srcs)                                                 # 検査も落ちない
+
+
+def test_render_は案件概要が作れなくても他の文書を作り_エラーとして残す(tmp_path, monkeypatch):
+    import render
+    import test_render as TR
+    root = TR.make(tmp_path, TR.LINKED)
+    def boom(*a, **k):
+        raise RuntimeError("試しの壊れ")
+    monkeypatch.setattr(onboarding, "body_html", boom)
+    out = root / "deliverables"
+    res = render.render(root, out, today="2027-06-05")
+    assert any("DOC-X05" in e and "試しの壊れ" in e for e in res["errors"])
+    assert list(out.rglob("DOC-R02_*.html"))
+
+
+# ---------------------------------------------------------------- 指摘 5: 日をまたいでも作り直しの検査で落ちない
+def test_日付で変わる所は比べる前に除き_ほかは同じ頁になる():
+    import render
+    a = onboarding.body_html(onboarding.model(*_src_proj(), "2027-05-20"))[0]
+    b = onboarding.body_html(onboarding.model(*_src_proj(), "2027-06-05"))[0]
+    assert a != b
+    assert render.norm(a) == render.norm(b)
+
+
+def _src_proj():
+    srcs, project = sources(FILES)
+    return srcs, CATALOG, project
+
+
+# ---------------------------------------------------------------- 指摘 6: 確かめの問いの答えを当てずっぽうにしない
+def test_問いの答えは名前が合うものだけで_合わなければ原本に書かれていないと出す():
+    files = dict(FILES)
+    files["docs/01-requirements/04-plan/plan.yaml"] = FILES["docs/01-requirements/04-plan/plan.yaml"].replace(
+        "          - {name: ステアリング会議, frequency: 月 1 回, decides_here: 要件の承認}",
+        "          - {name: 変更管理会議, frequency: 随時, decides_here: 変更の承認}\n"
+        "          - {name: ステアリング会議, frequency: 月 1 回, decides_here: 要件の承認}").replace(
+        "          - {name: 要件の承認, date: 2027-05-28, gate: req/v1}",
+        "          - {name: 稼働判定, date: 2027-12-20}\n          - {name: 要件の承認, date: 2027-05-28, gate: req/v1}").replace(
+        "            - {aspect: 納期, goal: 2028-01-11 に稼働する",
+        "            - {aspect: 納期, goal: 2027-09-30 に設計を凍結する, criteria: a, when: b}\n            - {aspect: 納期, goal: 2028-01-11 に稼働する")
+    m, _ = page(files)
+    ans = {q: a for _s, q, a, _ in m["questions"]}
+    assert ans["要件の承認はどの会議体でするか"] == "ステアリング会議"
+    assert ans["稼働はいつか"] == "2028-01-11"
+    plan = FILES["docs/01-requirements/04-plan/plan.yaml"].replace("          - {name: 稼働, date: 2028-01-11}\n", "").replace(
+        "decides_here: 要件の承認", "decides_here: 進み具合の確認")
+    m, _ = page({**FILES, "docs/01-requirements/04-plan/plan.yaml": plan})
+    ans = {q: a for _s, q, a, _ in m["questions"]}
+    assert ans["稼働はいつか"] == "原本に書かれていない" and ans["要件の承認はどの会議体でするか"] == "原本に書かれていない"
+
+
+# ---------------------------------------------------------------- 指摘 9: 決定の表を枠に収める
+def test_決定の表は決めたことを短く切り_全文は決定の記録へつなぎ_影響する_ID_は_5_件までと件数():
+    long = "与信を超えた受注は" + "経理が承認したら確定し、" * 12 + "それまでは保留にする"
+    affects = [f"FN-{i:03d}" for i in range(1, 9)]
+    dec = f"items:\n  - {{id: DC-010, decision: {long}, decided_on: 2027-05-01, decided_by: PM, basis: [INQ-005], affects: [{', '.join(affects)}]}}\n"
+    _m, body = page({**FILES, "docs/00-project/decisions.yaml": dec})
+    t = text(chapter(body, "決まったこと"))
+    assert long not in t and "…" in t and "DOC-P14" in t
+    assert "8 件" in t and "FN-005" in t and "FN-006" not in t
+
+
+# ---------------------------------------------------------------- 指摘 10: OB1 は頁と同じ値で判定する
+def test_OB1_は欄があるかでなく頁に出る値で判定する():
+    plan = textwrap.dedent("""
+        purpose: [{text: 受注をつなぐ}]
+        project_goals: {policy: 守る}
+        team: [{role: ''}]
+        meetings: [{name: 定例}]
+        master_schedule: {from: "2027-03"}
+        milestones: [{name: 稼働, date: 2028-01-11}]
+    """)
+    srcs, _ = sources({**FILES, "docs/01-requirements/04-plan/plan.yaml": plan})
+    msgs = [msg for code, _w, msg in onboarding.findings(srcs) if code == "OB1"]
+    assert any("project_goals" in x for x in msgs) and any("team" in x for x in msgs) and any("master_schedule" in x for x in msgs)
+    assert not any("purpose" in x or "meetings" in x or "milestones" in x for x in msgs)

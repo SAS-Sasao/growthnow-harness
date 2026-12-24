@@ -325,3 +325,31 @@ def test_段の名前は_1_か所の定数から引く():
     body = body[body.index("\n") + 1:]
     for n in impact.STAGE_NAMES:                                          # 定数の行の後に段の名前を文字で書かない（フェーズの原本に置き換えやすく）
         assert f'"{n}"' not in body, n
+
+
+def test_原本が変わらない限り_段を替えて回し直しても確認済と要確認は戻らない(tmp_path):
+    """独立レビュー rev83 の指摘 3。同じ ID を要件と設計の両方が持つと、段で指紋が変わり、確認済が後の段の組に戻っていた。"""
+    import yaml
+    root = make(tmp_path)
+    edit(root, FR, "name: 受注登録,", "name: 受注登録（電話）,")
+
+    def rows():
+        return {i["id"]: i for i in yaml.safe_load((root / impact.REVIEWS).read_text(encoding="utf-8"))["items"]}
+    a = impact.run_stage(root, "設計", "req/v1", None, record=True)         # 段 A で記録して確かめる
+    for p in a["pairs"]:
+        impact.confirm(root, p["id"], by="設計の担当", result="直した", today="2026-12-25")
+    unit = "FN-001>specs/unit/main/rl-01.yaml"
+    impact.run_stage(root, "単体テスト仕様", "req/v1", None, record=True)  # 段 B で記録（後の段の組が要確認になる）
+    assert rows()[unit]["status"] == "要確認"
+    impact.run_stage(root, "設計", "req/v1", None, record=True)            # 段 A に戻る: 要確認のまま（後の段の組に戻さない）
+    assert rows()[unit]["status"] == "要確認"
+    assert all(rows()[p["id"]]["status"] == "確認済" for p in a["pairs"])
+    impact.confirm(root, unit, by="テストの担当", result="直さなくてよい", today="2026-12-25")
+    for stage in ("設計", "単体テスト仕様", "設計"):                       # 確認済は、原本が変わらない限り、どの順に回しても残る
+        impact.run_stage(root, stage, "req/v1", None, record=True)
+        got = rows()
+        assert got[unit]["status"] == "確認済" and got[unit]["by"] == "テストの担当", stage
+        assert all(got[p["id"]]["status"] == "確認済" for p in a["pairs"]), stage
+    edit(root, FR, "受注登録（電話）", "受注登録（電話・FAX）")               # 起点の中身が変われば、また出す
+    impact.run_stage(root, "単体テスト仕様", "req/v1", None, record=True)
+    assert rows()[unit]["status"] == "要確認"

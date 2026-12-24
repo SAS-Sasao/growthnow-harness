@@ -27,7 +27,7 @@ import spec_check as SC
 
 FEATURES_DIR = "specs/features"
 OUT = "【部分の凍結の対象外】"
-ALWAYS = {"Y1", "Y2", "C3", "C4", "C5", "Q5", "K5", "V3", "V4"}
+ALWAYS = {"Y1", "Y2", "Y5", "C3", "C4", "C5", "Q5", "K5", "V3", "V4"}
 MANAGEMENT = re.compile(r"^(W\d+|J\d+|O\d+|K[1-4])$")
 DOC_CODES = re.compile(r"^(Z\d+|I\d+|E\d+|F\d+|X\d+|M\d+|L\d+|S\d+|H\d+)$")
 TAG_RE = re.compile(r"@([A-Z]{2,3}-\d{2,3})\b")

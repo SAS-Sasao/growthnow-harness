@@ -31,12 +31,11 @@
 
 1. 最新の origin/main から作業のブランチを切る（`feat/` `fix/` `docs/` + 日付 + 内容。上の「作業を始める前に」）
 2. 直す。`payload/` の Skill・担当・道具・様式を直したら、関係するテストも直す・足す
-3. 手元でテストを回し、**出力の最後の「N passed」の行を自分で読む**
-   - `cd payload && uv run pytest -q tests`（17 分前後。xdist は無い）
-   - ルート: `uv run pytest -q tests`
-   - `uv run python bin/build_docs.py --check`（docs/*.md と HTML の食い違い）
-   - PR の CI は md と docs/ だけの変更なら payload のテストを飛ばす（根の tests は回す）。全件は毎晩の nightly が回す（目標は普段の PR が 10 分以内。[設計の 13 章](docs/harness-design.md)）
-4. 版を上げる: `harness.yaml` の `version` と、`docs/changelog.md` の表の行と詳細の節。ハーネスの中身を変えない変更（`docs/backlog.md` だけ等）は版を上げない
+3. 手元でテストを回し、**出力の最後の「N passed」の行を自分で読む**。回すテストの選び方・重い処理の並び・push の前の検査は Skill [harness-dev](.claude/skills/harness-dev/SKILL.md) に従う（この節と食い違うときは Skill を正とする）
+   - 回すテストを選ぶ: `bash .claude/skills/harness-dev/scripts/changed-tests.sh`（何も出なければ手元で回すテストは無い）
+   - 全件（`cd payload && uv run pytest -q tests` は 17 分前後、根の `uv run pytest -q tests` は 4〜5 分）は CI が回す。PR の CI は md と docs/ だけの変更なら payload のテストを飛ばす（根の tests は回す）。全件は毎晩の nightly も回す（目標は普段の PR が 10 分以内。[設計の 13 章](docs/harness-design.md)）
+   - `uv run python bin/build_docs.py --check`（docs/*.md と HTML の食い違い。改版履歴を直した後も回す）
+4. 版: PR の中では `harness.yaml` の `version` を上げず、`docs/changelog.md` の「未リリースの変更」に 1 行書く。版の番号はマージの直前に付け、そのとき表の行と詳細の節へ移す（並んだ PR が同じ行で衝突しないため）。ハーネスの中身を変えない変更（`docs/backlog.md` だけ等）は版を付けない
 5. PR を出す。本文に「確かめていないこと」を書く。末尾に `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
 6. **CI の結果を読んでからマージする。** `gh pr checks` で状態を取り、SUCCESS のときだけ `gh pr merge --merge`。確かめとマージを 1 つのコマンドに並べない（0.4.1 で CI の失敗のままマージした）
    ```bash

@@ -42,12 +42,12 @@ description: 汎用版（このリポジトリ）の Skill・担当の定義・�
 
 ## 5. テスト
 
-- 回すテストは道具で選ぶ: `bash .claude/skills/harness-dev/scripts/changed-tests.sh`。変えたテスト・変えた道具を読むテスト・変えた yaml と json の名前を書いているテストを全部出す。「変えたテストファイルだけ」ではない。当たるのが全体の 3 割を超えると、変えたテストと test_<道具>.py だけに絞り、残りは CI に任せる。止める: なし（選んだテストを回さずに push しても止まらない）
+- 回すテストは道具で選ぶ: `bash .claude/skills/harness-dev/scripts/changed-tests.sh`。何も出なければ手元で回すテストは無い（全件は CI）。変えたテスト・変えた道具（payload/tools・bin）を読むテスト・変えた yaml と json の名前を書いているテストを全部出す。「変えたテストファイルだけ」ではない。当たるのが全体の 3 割を超えると、変えたテストと test_<道具>.py だけに絞り、残りは CI に任せる。止める: なし（選んだテストを回さずに push しても止まらない）
 - 重い処理（pytest・render・visual_check・build_docs・docker compose）は `bash .claude/skills/harness-dev/scripts/heavy.sh <コマンド>` を前に付ける。止める: heavy.sh（payload の中で名指しの無い pytest は終了 3）
 - 並び（`HARNESS_LOCK_DIR`）は統括が渡したものを使う。渡されていなければ統括に聞く。作業場所の中（`out/` など）に自分で作らない（同じ PC の担当と列が分かれ、PC 全体の絞りが効かない）。止める: heavy.sh（指定が無いと知らせる）
 - 手元で全件を回さない。全件は CI が回す（CI の合格がマージの条件なので、全件は必ずどこかで通る）。止める: heavy.sh
 - pytest は `-n 2` まで、`-m "not needs_office"` を付ける。例: `cd payload && bash ../.claude/skills/harness-dev/scripts/heavy.sh uv run --with pytest-xdist pytest -q -n 2 -m "not needs_office" tests/tools/test_<変えた所>.py`。止める: なし（heavy.sh は -n の数を見ない）
-- 根の `uv run pytest -q` と数秒の処理は速い列（heavy.sh が自動で、ほかは `HEAVY_FAST=1`）。止める: heavy.sh
+- 数秒の処理は速い列（根の pytest でファイルを名指ししたものは heavy.sh が自動で、ほかは `HEAVY_FAST=1`）。根の pytest の全件（4〜5 分）は速い列に入れない。止める: heavy.sh（根の全件は重い列に並べる）
 - 本物の Office を使わない（`visual_check --engine libreoffice`・`render.py --office-fit off`）。止める: なし
 - テストは裏で回し、前で待つ（`until ! pgrep -f pytest >/dev/null; do sleep 30; done`）。終わったら出力の最後の「N passed」の行を自分で読み、報告に写す。止める: なし
 
@@ -56,14 +56,15 @@ description: 汎用版（このリポジトリ）の Skill・担当の定義・�
 - PR の中で版（`harness.yaml` の version）を上げない。改版履歴（docs/changelog.md）は版の番号を付けずに「未リリースの変更」の節に 1 行で書く。マージの直前に統括が番号を言うので、そのときだけ版の節へ移す。止める: なし
 - main を取り込むときは、`harness.yaml` を main の版にし、自分の改版履歴は「未リリースの変更」に残す。止める: なし
 - docs/backlog.md の番号は自分で選ばない。統括（またはチームの番号の道具）から受けた番号だけを書く。止める: なし
-- docs の md を変えたら `uv run python bin/build_docs.py` で HTML を作り直し、`--check` を 0 件にする。止める: safe-push.sh
+- docs の md（改版履歴・後でやることを含む）を変えたら、コミットの前に `uv run python bin/build_docs.py` で HTML を作り直し、`--check` を 0 件にする。改版履歴を直した後の作り直しを忘れやすい（P31）。止める: check-before-push.sh
 
 ## 7. コミットと push
 
 - コミット: `{type}: {概要} by <操作した人>` + 空行 + `Co-Authored-By:` の行（指示に従う）。区切りごとにコミットする（回線が切れても手元に残る）。止める: なし
 - add は明示のパスだけ（`__pycache__`・`.pytest_cache`・`out/`・`.venv`・画像を入れない）。止める: なし
-- push は `bash .claude/skills/harness-dev/scripts/safe-push.sh [git push の引数]` で打つ。衝突の印・手元のパス・メール・公開しない語・build_docs --check・blank_templates --check・methods --check のどれかが落ちたら push しない。止める: safe-push.sh・tests/harness/test_conflict_markers.py::test_no_conflict_marker_is_left
-- 公開リポジトリなので、個人名・メール・実在の顧客名・社内の事情・手元のパスを、コード・文書・コミット・PR 本文に書かない。止める: safe-push.sh（パスとメールの形と、`HARNESS_PRIVATE_WORDS_FILE` に書いた語だけ。社内の事情は見ない）
+- push の前の検査だけを回すときは `bash .claude/skills/harness-dev/scripts/check-before-push.sh`（push しない。テストの後に続けて回してよい）。止める: check-before-push.sh
+- push は `bash .claude/skills/harness-dev/scripts/safe-push.sh <git push の引数>` で打つ。中で check-before-push.sh を回し、衝突の印・手元のパス・メール・公開しない語・build_docs --check・blank_templates --check・methods --check のどれかが落ちたら push しない。push はテストとは別の呼び出しで打つ。止める: safe-push.sh・tests/harness/test_conflict_markers.py::test_no_conflict_marker_is_left
+- 公開リポジトリなので、個人名・メール・実在の顧客名・社内の事情・手元のパスを、コード・文書・コミット・PR 本文に書かない。止める: check-before-push.sh（パスとメールの形と、`HARNESS_PRIVATE_WORDS_FILE` に書いた語だけ。社内の事情は見ない）
 - push が回線で失敗したら待つ。force push・`git reset --hard`・作業場所の作り直しはしない。止める: なし（auto モードの規則が force push を止める環境はある）
 - 動いている台本（見張り等）を直すときは、別のファイルに書いてから `mv` で置き換える（同じファイルを書き換えると、走っている側が途中から読んで壊れる）。止める: なし
 

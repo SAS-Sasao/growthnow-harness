@@ -5,7 +5,8 @@
 - Skill に書いた決めの「止める」に挙げたテストが、実在する（名前が変わって指す先が消えたら落ちる）
 - 台本に手元のパスを書かない（公開リポジトリ）
 - 台本の決め: changed-tests.sh は変えた道具を読むテストを選ぶ／heavy.sh は payload の全件の pytest を止める／
-  safe-push.sh は衝突の印・手元のパス・公開しない語があれば push しない
+  safe-push.sh は衝突の印・手元のパス・公開しない語があれば push しない／check-before-push.sh は検査だけで push しない
+- 汎用版の根の CLAUDE.md が harness-dev と食い違わない（版を PR で上げる・全件を手元で回す、と書かない）
 """
 from __future__ import annotations
 
@@ -155,7 +156,7 @@ def heavy(cwd, *cmd, env=None):
     locks = cwd.parent / "locks"
     locks.mkdir(exist_ok=True)
     (locks / "limits").write_text("1 0 100000\n", encoding="utf-8")   # 試しでは PC の混み具合で待たせない
-    return sh("bash", str(SCRIPTS / "heavy.sh"), *cmd, cwd=cwd, env={"HARNESS_LOCK_DIR": str(locks), **(env or {})})
+    return sh("bash", str(SCRIPTS / "heavy.sh"), *cmd, cwd=cwd, env={"HARNESS_LOCK_DIR": str(locks), "HEAVY_FAST": "", "HEAVY_FULL": "", **(env or {})})   # 外から受け継いだ値を消す
 
 
 def test_heavy_は_payload_の中の名指しの無い_pytest_を止める(repo):
@@ -202,13 +203,53 @@ def test_safe_push_は公開しない語の一覧の語があれば_push_しな�
     assert r.returncode == 1 and "公開しない語" in r.stderr
 
 
-def test_safe_push_は検査が通れば_push_し_引数が無ければ検査だけ(repo):
+def test_safe_push_は検査が通れば_push_し_引数が無ければ_push_しない(repo):
     commit(repo, "docs/a.md", "ふつうの文\n")
-    assert push(repo).returncode == 0
+    assert push(repo).returncode == 2
+    check = sh("bash", str(SCRIPTS / "check-before-push.sh"), cwd=repo)
+    assert check.returncode == 0 and "通った" in check.stderr
     assert "feat/x" not in sh("git", "ls-remote", "origin", cwd=repo).stdout
     r = push(repo, "-q", "origin", "HEAD:refs/heads/feat/x")
     assert r.returncode == 0, r.stderr
     assert "feat/x" in sh("git", "ls-remote", "origin", cwd=repo).stdout
+
+
+def test_check_before_push_は_push_を打たない():
+    code = [ln for ln in (SCRIPTS / "check-before-push.sh").read_text(encoding="utf-8").splitlines()
+            if not ln.lstrip().startswith("#")]
+    assert not any(re.search(r"\bgit\s+push\b", ln) for ln in code)
+
+
+def test_changed_tests_は当たるテストが無くても_0_で終わり_そう知らせる(repo):
+    write(repo, "docs/readme.md", "x\n")
+    r = sh("bash", str(SCRIPTS / "changed-tests.sh"), cwd=repo)
+    assert r.returncode == 0 and r.stdout.strip() == "" and "無い" in r.stderr
+
+
+def test_changed_tests_は変えた_bin_の道具を読むテストを出す(repo):
+    write(repo, "bin/gamma.py", "Z = 1\n")
+    write(repo, "tests/harness/test_gamma.py", "import gamma\n")
+    sh("git", "add", "-A", cwd=repo, check=True)
+    sh("git", "commit", "-q", "-m", "gamma", cwd=repo, check=True)
+    sh("git", "push", "-q", "origin", "HEAD:main", cwd=repo, check=True)
+    sh("git", "fetch", "-q", "origin", cwd=repo, check=True)
+    write(repo, "bin/gamma.py", "Z = 2\n")
+    assert changed_tests(repo) == ["tests/harness/test_gamma.py"]
+
+
+def test_heavy_は根の_pytest_の全件を速い列に入れない(repo):
+    write(repo, "harness.yaml", "version: 0.0.0\n")
+    heavy(repo, "pytest", "--version")
+    heavy(repo, "pytest", "--version", "tests/harness/test_root.py")
+    lines = (repo.parent / "locks/timing.tsv").read_text(encoding="utf-8").splitlines()
+    last = [ln.split("\t")[-1] for ln in lines[-2:]]   # 置き場のパスに試しの名前が入るので、最後の欄だけ見る
+    assert not last[0].startswith("速い列") and last[1].startswith("速い列")
+
+
+def test_根の_CLAUDE_md_は_harness_dev_と食い違わない():
+    text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    assert ".claude/skills/harness-dev" in text
+    assert "4. 版を上げる" not in text   # 版はマージの直前に付ける（harness-dev 6 章）
 
 
 def test_heavy_は並びの置き場の指定が無いと知らせる(repo, tmp_path):

@@ -24,21 +24,26 @@ is_pytest() { printf '%s\n' "$@" | grep -qx pytest; }
 log() { printf "%s\t%s\t%s\n" "$(date +%F_%T)" "$PWD" "$*" >> "$L/timing.tsv"; }
 host_free() { if [ -f "$L/winfree" ] && [ $(( $(date +%s) - $(stat -c %Y "$L/winfree") )) -lt 360 ]; then cut -d. -f1 "$L/winfree"; fi; }
 
-if [ -z "${HEAVY_FULL:-}" ] && is_pytest "$@" && ! at_root; then
-  narrow=0; seen=0
+# pytest がファイル・-k・ノードを名指ししているか
+narrowed() {
+  local seen=0 a
   for a in "$@"; do
     [ "$a" = pytest ] && { seen=1; continue; }
     [ $seen = 1 ] || continue
-    case "$a" in -k|--lf|--last-failed|*.py|*.py::*|*::*|tests/*|*/tests/*) narrow=1;; esac
+    case "$a" in -k|--lf|--last-failed|*.py|*.py::*|*::*|tests/?*|*/tests/?*) return 0;; esac
   done
-  if [ $narrow = 0 ]; then
-    echo "heavy.sh: 手元で pytest の全件は回さない（全件は CI が回す）。changed-tests.sh が出したファイルか -k を名指しする。どうしても全件が要るときは HEAVY_FULL=1 を付け、理由を報告に書く" >&2
-    log "止めた	-	rc=3	$(echo "$*" | cut -c1-160)"
-    exit 3
-  fi
+  return 1
+}
+
+if [ -z "${HEAVY_FULL:-}" ] && is_pytest "$@" && ! at_root && ! narrowed "$@"; then
+  echo "heavy.sh: 手元で pytest の全件は回さない（全件は CI が回す）。changed-tests.sh が出したファイルか -k を名指しする。どうしても全件が要るときは HEAVY_FULL=1 を付け、理由を報告に書く" >&2
+  log "止めた	-	rc=3	$(echo "$*" | cut -c1-160)"
+  exit 3
 fi
 
-if [ -n "${HEAVY_FAST:-}" ] || { at_root && is_pytest "$@"; }; then
+# 速い列は数秒で終わるものだけ（HEAVY_FAST=1 か、根の pytest でファイルを名指ししたもの）。
+# 根の pytest の全件は 4〜5 分かかるので重い列に並ぶ
+if [ -n "${HEAVY_FAST:-}" ] || { at_root && is_pytest "$@" && narrowed "$@"; }; then
   t0=$(date +%s)
   while :; do
     hf=$(host_free)

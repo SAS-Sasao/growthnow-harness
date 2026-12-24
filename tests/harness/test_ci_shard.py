@@ -38,6 +38,7 @@ def test_拾う名前は_pytest_の集め方と合っている():
 def test_CI_は組の数だけ並べて_1_つでも落ちれば_test_が落ちる():
     assert MATRIX == list(range(1, ci_shard.SHARDS + 1))
     assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)})" in runs(WORKFLOW["jobs"]["shard"])
+    assert "-n logical --dist worksteal" in runs(WORKFLOW["jobs"]["shard"])   # 案件へ配る CI と同じ並べ方（ここで先に測れる）
     total = WORKFLOW["jobs"]["test"]
     assert total["needs"] == ["changes", "shard", "html"] and total["if"] == "always()"   # 組を飛ばしても必ず結果を返す
     judge = total["steps"][0]["run"]

@@ -57,7 +57,8 @@ def test_CI_は範囲と組の数を道具に聞き_道具の試験を組に分�
     assert "${{" not in run
     assert 'tools/ci_shard.py "${SHARD:-1}" "${SHARDS:-1}" --under tests/tools --scope "${SCOPE:-full}"' in run
     assert "-rs" in run and "--durations=0" in run and "$files" in run
-    assert "-n logical" in run                                  # auto は物理コアの数（GitHub の 4 vCPU では 2）になる
+    # auto は物理コアの数（GitHub の 4 vCPU では 2）になり、loadfile は重いファイル 1 本が最後に残る
+    assert "-n logical --dist worksteal" in run
 
 
 def test_案件のテストは道具の試験を待たず_いつも全部を回す():

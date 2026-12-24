@@ -982,6 +982,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="内容"><div class="cw xl">設計の凍結の検査（<code class="nw">spec_check --release spec</code>。部分の凍結も）が、凍結の後にしか作らない共通の置き場（<code class="nw">src/web/shared</code>）と部品の見本の画面を UI11 で求め、凍結が打てなかった（実装は凍結の版が無いと始まらない）。この 2 つは実装の検査（<code class="nw">--build</code>）だけで言う。社内向けと社外向けの読み込みは、置き場が無くてもどの段でも止める</div></td>
 <td data-label="状態"><div class="cw xl">済（0.7.33）</div></td>
 </tr>
+<tr>
+<td data-label="番号">351</td>
+<td data-label="内容"><div class="cw xl">凍結の検査に、凍結の後にしか作れない物（実装のコード・テストのコード・ビルドの成果）を求める検査が入っても、汎用版の CI で気づけなかった（345）。凍結の直前の形の見本の案件で、<code class="nw">spec_check --release spec</code> がエラー 0 件になることを確かめる（<code>tests/harness/test_frozen_sample.py</code>。見本に無い原本〈バッチ・帳票・外部 IF・移行〉だけに掛かる検査は分からない）</div></td>
+<td data-label="状態"><div class="cw xl">済（未リリースの変更）</div></td>
+</tr>
 </tbody>
 </table>
 </div>

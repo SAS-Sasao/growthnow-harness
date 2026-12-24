@@ -34,6 +34,11 @@ MASK = "＊伏せ＊"
 # 個人の情報らしい列の名前（エンティティの属性に personal: true が無くても伏せる）。業務の名前（商品名・医療機関名）は伏せない
 PII_RE = re.compile(r"(e?mail|tel|phone|fax|address|addr|birth|password|passwd|token|secret|kana|person_name|employee_name|"
                     r"contact_name|user_name|login_name|my_number|postal|zip)", re.I)
+# 人名らしい _name の列（業務の名前 product_name・institution_name 等は伏せない。レビューの指摘 10）
+PERSON_NAME_RE = re.compile(r"(^|_)(last|first|full|family|given|middle|customer|patient|doctor|staff|contact|person|user|employee|member|"
+                            r"owner|recipient|sender|applicant|approver|requester|guardian|representative)_?name$", re.I)
+# ログの行の中のメールと電話の形（ログはファイルに書く前に伏せる。check は伏せていない行を誤りにする）
+LOG_PII_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|(?<![\d:.T-])0\d{1,4}-\d{1,4}-\d{3,4}(?!\d)|(?<!\d)0[5789]0\d{8}(?!\d)")
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
 BAD_WHERE_RE = re.compile(r";|--|/\*|\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|call|do)\b", re.I)
 ROW_LIMIT = 200   # 条件（where）のある表で取る行の上限。超えたら切り捨てを記録し、check の誤りにする（条件を絞り直す）
@@ -46,7 +51,23 @@ def _run(args: list[str]) -> str:
 
 
 def _now() -> str:
-    return dt.datetime.now().astimezone().isoformat(timespec="seconds")
+    return dt.datetime.now().astimezone().isoformat(timespec="milliseconds")   # 秒の下まで（ログの範囲を秒で切り捨てない。レビューの指摘 9）
+
+
+def _plus_second(t: str) -> str:
+    """docker compose logs --until は、その時刻の前までを返す。終わりの秒の中のログを落とさないよう 1 秒足す。"""
+    try:
+        return (dt.datetime.fromisoformat(t) + dt.timedelta(seconds=1)).isoformat(timespec="seconds" if "." not in t else "milliseconds")
+    except ValueError:
+        return t
+
+
+def is_personal(col: str, personal: list[str] | None = None) -> bool:
+    return col in (personal or []) or bool(PII_RE.search(col) or PERSON_NAME_RE.search(col))
+
+
+def mask_log(line: str) -> str:
+    return LOG_PII_RE.sub(MASK, line)
 
 
 def entities(root: pathlib.Path) -> dict[str, dict]:
@@ -68,7 +89,7 @@ def entities(root: pathlib.Path) -> dict[str, dict]:
 
 def mask_rows(rows: list[dict], personal: list[str]) -> tuple[list[dict], list[str]]:
     """個人の情報らしい列（personal: true か名前の規則）の値を伏せる。伏せた列の名前も返す。"""
-    cols = sorted({c for r in rows for c in r if c in personal or PII_RE.search(c)})
+    cols = sorted({c for r in rows for c in r if is_personal(c, personal)})
     return [{k: (MASK if k in cols and v not in (None, "") else v) for k, v in r.items()} for r in rows], cols
 
 
@@ -114,7 +135,7 @@ class Recorder:
         return (got, len(got)) if isinstance(got, list) else ([], 0)
 
     def logs(self, since: str, until: str, rid: str | None) -> list[str]:
-        out = self.run(self.compose + ["logs", "--no-color", "--timestamps", "--since", since, "--until", until, self.api])
+        out = self.run(self.compose + ["logs", "--no-color", "--timestamps", "--since", since, "--until", _plus_second(until), self.api])
         lines = [ln for ln in out.splitlines() if ln.strip()]
         return [ln for ln in lines if rid in ln] if rid else lines
 
@@ -174,7 +195,7 @@ class Recorder:
             rec["image"] = img
         if log:
             lines = self.logs(start, end, rid)
-            (self.dir / f"{name}.log").write_text("".join(ln + "\n" for ln in lines), encoding="utf-8")
+            (self.dir / f"{name}.log").write_text("".join(mask_log(ln) + "\n" for ln in lines), encoding="utf-8")
             rec["log"] = f"{name}.log"
         if db:
             tables, masked = [], set()

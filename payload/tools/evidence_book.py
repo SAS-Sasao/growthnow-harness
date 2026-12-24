@@ -270,6 +270,11 @@ def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, n
             continue
         if not m or (m.group(1), int(m.group(2)), m.group(3).upper(), int(m.group(4))) != want:
             out.append(("error", w, f"{label}の名前 {f} が {it}_P{want[1]:02d}_{want[2]}{no:02d}… の形でない"))
+        if key == "log":
+            hits = [i for i, ln in enumerate((run_dir / str(f)).read_text(encoding="utf-8", errors="replace").splitlines(), 1)
+                    if EC.LOG_PII_RE.search(ln)]
+            if hits:
+                out.append(("error", w, f"ログ {f} の {'・'.join(map(str, hits[:5]))} 行目にメールか電話の形がある（伏せていない。evidence_capture で取り直す）"))
         if key == "db":
             try:
                 data = json.loads((run_dir / str(f)).read_text(encoding="utf-8"))
@@ -284,7 +289,7 @@ def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, n
                     out.append(("error", w, f"DB の記録 {f} の表 {t.get('table')} は上限 {EC.ROW_LIMIT} 行で切り捨てた（前 {t.get('total_before')} 行・"
                                             f"後 {t.get('total_after')} 行）。変わった行が見えないおそれがあるので、条件を絞って取り直す"))
                 bad = sorted({c for row in (t.get("before") or []) + (t.get("after") or []) for c, v in row.items()
-                              if EC.PII_RE.search(c) and v not in (None, "", EC.MASK)})
+                              if EC.is_personal(c) and v not in (None, "", EC.MASK)})
                 if bad:
                     out.append(("error", w, f"DB の記録 {f} の表 {t.get('table')} の列 {'・'.join(bad)} を伏せていない（個人の情報らしい列。"
                                             "evidence_capture で取り直す）"))

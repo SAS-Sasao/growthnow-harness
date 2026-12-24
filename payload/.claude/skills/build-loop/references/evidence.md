@@ -110,9 +110,9 @@ evidence:
 DB の記録はファイルに書く前に、次の列の値を `＊伏せ＊` にする（生の値を残さない）。`check` は伏せていない列を誤りにする。
 
 - エンティティ定義の属性に `personal: true` のある列
-- 列の名前が個人の情報らしいもの（`mail`・`tel`・`phone`・`fax`・`address`・`birth`・`password`・`token`・`secret`・`kana`・`person_name`・`employee_name`・`contact_name`・`user_name`・`postal`・`zip` など。商品名・医療機関名のような業務の名前は伏せない）
+- 列の名前が個人の情報らしいもの（`mail`・`tel`・`phone`・`fax`・`address`・`birth`・`password`・`token`・`secret`・`kana`・`person_name`・`employee_name`・`contact_name`・`user_name`・`postal`・`zip` など）と、人名らしい `_name`（`customer_name`・`patient_name`・`staff_name`・`last_name` など）。商品名・医療機関名・倉庫名のような業務の名前（`product_name`・`institution_name`・`warehouse_name`）は伏せない
 
-ログは個人の情報を出さない作り（要求の本文を出さない）にする。テストのデータは架空のものだけを使う。
+ログは個人の情報を出さない作り（要求の本文を出さない）にする。それでも、ログの行のメールと電話の形（`taro@example.com`・`03-1234-5678`・`09012345678`）は、ファイルに書く前に道具が `＊伏せ＊` にし、`check` は伏せていない行を誤りにする。ログを取る範囲は手順の始まりから終わりの 1 秒後まで（`docker compose logs --until` はその時刻の前までを返すため）。テストのデータは架空のものだけを使う。画面の画像の中は道具では伏せない（架空のデータで撮る）。
 
 ## 6. 判定（道具が決める）
 

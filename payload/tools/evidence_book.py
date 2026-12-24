@@ -944,9 +944,25 @@ def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pa
 
 
 # ---------------------------------------------------------------- コマンド
+# ---------------------------------------------------------------- GitHub に置く前の確かめ（レビューの指摘 11）
+def attach_check(runner=None) -> tuple[bool, str]:
+    """証跡（画面・ログ・DB の記録・成績書）を、このリポジトリの Release や Actions の成果物に置いてよいか。
+    公開のリポジトリでは、Release の添付は誰でも、Actions の成果物はサインインした誰でも取れる（GitHub Docs「Downloading workflow
+    artifacts」: read access のある人）。非公開（PRIVATE・INTERNAL）と確かめられたときだけ置く。分からなければ止める。"""
+    run = runner or (lambda args: __import__("subprocess").run(args, check=True, capture_output=True, text=True).stdout)
+    try:
+        vis = str(run(["gh", "repo", "view", "--json", "visibility", "-q", ".visibility"]) or "").strip().upper()
+    except Exception as e:   # gh が無い・認証が無い: 確かめられないので止める
+        return False, f"リポジトリの公開の範囲を確かめられない（{e}）。証跡は GitHub に添えない"
+    if vis in ("PRIVATE", "INTERNAL"):
+        return True, f"リポジトリは {vis}。証跡を Release と Actions の成果物に置いてよい"
+    return False, (f"リポジトリの公開の範囲が {vis or '不明'}。証跡は Release にも Actions の成果物にも添えない"
+                   "（PJ 計画書の文書の置き場所 management.documents.place の、権限のある共有の場に置く）")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["check", "it", "unit"])
+    ap.add_argument("cmd", choices=["check", "it", "unit", "attach-check"])
     ap.add_argument("--root", default=".")
     ap.add_argument("--evidence", default=None, help="実行の記録の置き場所（既定 out/evidence）")
     ap.add_argument("--out", default=None, help="Excel の置き場所（既定 out/evidence/成績書）")
@@ -959,6 +975,10 @@ def main(argv: list[str] | None = None) -> int:
     ev = pathlib.Path(a.evidence).resolve() if a.evidence else None
     out = pathlib.Path(a.out).resolve() if a.out else root / OUT
     today = a.date or __import__("datetime").date.today().isoformat()
+    if a.cmd == "attach-check":
+        ok, msg = attach_check()
+        print(msg)
+        return 0 if ok else 1
     if a.cmd == "check":
         probs = check(root, a.strict, pathlib.Path(a.feature) if a.feature else None, ev)
         for lv, where, msg in probs:

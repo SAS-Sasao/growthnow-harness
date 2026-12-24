@@ -314,3 +314,24 @@ def test_全体テスト計画_外のシステムとつなぐ案件で結合テ�
     assert any(c == "Z1" and "外部結合テスト" in m for _, c, m in res)
     res = plan_docs.check("test", _levels("単体テスト", "結合テスト", "総合テスト", "受入テスト"))
     assert not any("外部結合テスト" in m for _, _, m in res)
+
+
+# ── build の二重の輪の検査（loop_check）: 外部結合のステップ定義（tests/external）も結び付けと混ぜないの対象 ──
+def test_外部結合の_tests_external_で結び付けたシナリオも数え_実装と混ぜると_DL3(tmp_path):
+    import loop_check as LC
+    from test_loop_check import FEATURE, RED, STEPS, commit, git, inner_red, lock, green
+    git(tmp_path, "init", "-q", "-b", "main")
+    commit(tmp_path, "docs: 凍結した仕様", {"specs/features/sales/access.feature": FEATURE, "src/app/__init__.py": ""})
+    git(tmp_path, "switch", "-q", "-c", "build/2026-12-25-access")
+    one = STEPS.split("\n\n\n@scenario(FEATURE, \"操作が")[0] + "\n"
+    commit(tmp_path, "test: 赤 シナリオ access（1 本）", {"tests/steps/access/test_access_steps.py": one}, RED)
+    inner_red(tmp_path)
+    lock(tmp_path)
+    green(tmp_path)
+    ext = ("from pytest_bdd import scenario\n\n\n@scenario('sales/access.feature', '操作が無いまま 30 分でログアウトさせる')\n"
+           "def test_30_分でログアウト():\n    pass\n")
+    commit(tmp_path, "test: 赤 外部結合のシナリオを結び付ける", {"tests/external/access/test_access_partner.py": ext}, RED)
+    assert LC.check(tmp_path, "main")["ok"]
+    commit(tmp_path, "feat: 緑 UT-702 相手の口", {"tests/external/access/test_access_partner.py": ext + "\n# 相手の口\n",
+                                              "src/app/access.py": "def login(who):\n    return None\n"}, RED)
+    assert "DL3" in [i["code"] for i in LC.check(tmp_path, "main")["items"] if i["kind"] == "error"]

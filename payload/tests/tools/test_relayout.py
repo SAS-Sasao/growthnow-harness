@@ -71,9 +71,9 @@ EXPECTED = """
 30-設計/32-詳細設計/DOC-D23_画面詳細設計書/SC-01_受注登録.xlsx
 30-設計/32-詳細設計/DOC-D26_テーブル定義書/EN-001_受注.xlsx
 40-テスト/41-単体テスト/DOC-T04_単体テスト仕様書/FN-001_受注登録.xlsx
-99-補足資料/DOC-P01-DS_PJ計画書/DOC-P01-DS_PJ計画書.docx
-99-補足資料/DOC-P02-DS_WBS/DOC-P02-DS_WBS.xlsx
-99-補足資料/DOC-R00-DS_要件定義書/DOC-R00-DS_要件定義書.docx
+00-共通/補足資料/DOC-P01-DS_PJ計画書/DOC-P01-DS_PJ計画書.docx
+00-共通/補足資料/DOC-P02-DS_WBS/DOC-P02-DS_WBS.xlsx
+00-共通/補足資料/DOC-R00-DS_要件定義書/DOC-R00-DS_要件定義書.docx
 DOC-X01_成果物一覧.xlsx
 _trace.html
 assets/doc.css

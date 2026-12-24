@@ -67,6 +67,12 @@ def test_フォルダ構成は設計とテストを段のフォルダごとに�
     assert "基本設計と対" in by[f"{DP.OUT}/40-テスト/43-外部結合テスト/"]
     assert "要件定義と対" in by[f"{DP.OUT}/40-テスト/44-総合テスト/"]
     assert all(DP.join(DP.OUT, DP.stage_dir(d), DP.level_dir(d)) + "/" in by for d in (d01, d21, t03))
+    # フェーズに沿う（オーナー 2026-12-25）: インフラは phase の工程、移行の計画と手順は 60-移行、補足資料は 00-共通 の下
+    assert "インフラ方針書" in by[f"{DP.OUT}/20-要件定義/"] and "インフラ設計書" in by[f"{DP.OUT}/30-設計/31-基本設計/"]
+    assert "移行計画書" in by[f"{DP.OUT}/60-移行/"] and "移行計画書" not in by[f"{DP.OUT}/10-PJ管理/"]
+    assert f"{DP.OUT}/00-共通/補足資料/" in by
+    assert any("{段}" in k and k.endswith(f"{DP.REVIEW}/") for k in by), list(by)   # 設計とテストは工程 → 段 → 文書（独立レビュー 8）
+    assert not any(k.startswith((f"{DP.OUT}/60-インフラ", f"{DP.OUT}/99-")) for k in by)
 
 
 def test_スライドのフォルダ構成は段のフォルダを工程の1行にまとめ_段の名前を全部出す():
@@ -75,7 +81,8 @@ def test_スライドのフォルダ構成は段のフォルダを工程の1行�
     rows = _tables(PLAN, "documents")["フォルダ構成と配置"][2]
     short = pm.slide_layout_rows(rows)
     by = {r[0]: r[1] for r in short}
-    assert len(short) == len({r[0].split("/")[1] for r in rows if r[0].startswith(DP.OUT + "/")} | {"{工程}"})
+    assert not any(r[0].startswith((f"{DP.OUT}/30-設計/", f"{DP.OUT}/40-テスト/")) and r[0].count("/") > 2 for r in short), short
+    assert f"{DP.OUT}/00-共通/補足資料/" in by   # 段でない下のフォルダはまとめない
     for stage, levels in (("30-設計", ("31-基本設計", "32-詳細設計")),
                           ("40-テスト", ("40-テスト計画", "41-単体テスト", "42-内部結合テスト", "43-外部結合テスト", "44-総合テスト", "45-受入テスト"))):
         cell = by[f"{DP.OUT}/{stage}/"]

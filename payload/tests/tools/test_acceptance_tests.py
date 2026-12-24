@@ -53,3 +53,25 @@ def test_原本の形は設計の_schemas_md_にあり_空の見本を作れる(
     assert "acceptance-tests.yaml" in text
     shape = BT.shapes(C.PAYLOAD)[("design", "acceptance-tests")]["data"]
     assert {"policy", "items"} <= set(shape) and {"br", "steps", "expected", "criteria"} <= set(shape["items"][0])
+
+
+# ---------------------------------------------------------------- 結合テストを 2 冊に分けた後の、客先が読む目録の文（独立レビュー 5〜7）
+def _doc(did: str) -> dict:
+    return next((d for d in CATALOG["documents"] if d["id"] == did), {})
+
+
+def test_外部_IF_一覧の引き継ぎ先は外部結合テスト仕様書():
+    to = [f["to"] if isinstance(f, dict) else f for f in _doc("DOC-D15").get("feeds") or []]
+    assert "DOC-T08" in to and "DOC-T03" not in to, to
+
+
+def test_全体テスト計画書の目的は今の仕様書の名前で書く():
+    purpose = str(_doc("DOC-T01").get("purpose"))
+    assert "内部結合" in purpose and "外部結合" in purpose
+    assert "、結合テスト仕様書" not in purpose and "は、結合テスト仕様書" not in purpose, purpose
+
+
+def test_結合テスト仕様書の様式の文に原本の項目名と振り分けの決まりを出さない():
+    for did in ("DOC-T03", "DOC-T08"):
+        text = str(_doc(did).get("template"))
+        assert "level" not in text and "原本" not in text, (did, text)

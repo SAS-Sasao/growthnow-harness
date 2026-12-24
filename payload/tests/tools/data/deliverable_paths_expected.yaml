@@ -14,8 +14,8 @@ documents:
 
   DOC-P01: {dir: 10-PJ管理/DOC-P01_PJ計画書, stem: DOC-P01_PJ計画書, formats: [html, pptx, xlsx], legacy: 10-pm/DOC-P01_PJ計画書}
   DOC-P02: {dir: 10-PJ管理/DOC-P02_WBS, stem: DOC-P02_WBS, formats: [xlsx], legacy: 10-pm/DOC-P02_WBS}
-  DOC-P03: {dir: 10-PJ管理/DOC-P03_移行計画書, stem: DOC-P03_移行計画書, formats: [html, pptx], legacy: 10-pm/DOC-P03_移行計画書}
-  DOC-P06: {dir: 10-PJ管理/DOC-P06_移行手順書, stem: DOC-P06_移行手順書, formats: [xlsx, html], legacy: 10-pm/DOC-P06_移行手順書}
+  DOC-P03: {dir: 60-移行/DOC-P03_移行計画書, stem: DOC-P03_移行計画書, formats: [html, pptx], legacy: 10-pm/DOC-P03_移行計画書}
+  DOC-P06: {dir: 60-移行/DOC-P06_移行手順書, stem: DOC-P06_移行手順書, formats: [xlsx, html], legacy: 10-pm/DOC-P06_移行手順書}
   DOC-P11: {dir: 10-PJ管理/DOC-P11_問合せ一覧, stem: DOC-P11_問合せ一覧, formats: [xlsx, html], legacy: 10-pm/DOC-P11_問合せ一覧}
   DOC-P12-DS: {dir: 10-PJ管理/DOC-P12-DS_課題管理簿, stem: DOC-P12-DS_課題管理簿, formats: [xlsx], legacy: 10-pm/DOC-P12-DS_課題管理簿_デジタル庁様式}
   DOC-P13-DS: {dir: 10-PJ管理/DOC-P13-DS_リスク管理簿, stem: DOC-P13-DS_リスク管理簿, formats: [xlsx], legacy: 10-pm/DOC-P13-DS_リスク管理簿_デジタル庁様式}
@@ -71,11 +71,11 @@ documents:
   DOC-T05: {dir: 40-テスト/46-移行テスト/DOC-T05_現新比較方針書, stem: DOC-T05_現新比較方針書, formats: [html], legacy: 40-test/DOC-T05_現新比較方針書}
   DOC-T11: {dir: 40-テスト/46-移行テスト/DOC-T11_移行と現新比較の結果台帳, stem: DOC-T11_移行と現新比較の結果台帳, formats: [html], legacy: 40-test/DOC-T11_移行と現新比較の結果台帳}
 
-  DOC-I01: {dir: 60-インフラ/DOC-I01_インフラ方針書, stem: DOC-I01_インフラ方針書, formats: [html, pptx], legacy: 60-infra/DOC-I01_インフラ方針書}
-  DOC-I02: {dir: 60-インフラ/DOC-I02_インフラ設計書, stem: DOC-I02_インフラ設計書, formats: [html, pptx], legacy: 60-infra/DOC-I02_インフラ設計書}
-  DOC-I11: {dir: 60-インフラ/DOC-I11_環境一覧, stem: DOC-I11_環境一覧, formats: [xlsx], legacy: 60-infra/DOC-I11_環境一覧}
-  DOC-I12: {dir: 60-インフラ/DOC-I12_パラメータシート, stem: DOC-I12_パラメータシート, formats: [xlsx], legacy: 60-infra/DOC-I12_パラメータシート}
+  DOC-I01: {dir: 20-要件定義/DOC-I01_インフラ方針書, stem: DOC-I01_インフラ方針書, formats: [html, pptx], legacy: 60-infra/DOC-I01_インフラ方針書}
+  DOC-I02: {dir: 30-設計/31-基本設計/DOC-I02_インフラ設計書, stem: DOC-I02_インフラ設計書, formats: [html, pptx], legacy: 60-infra/DOC-I02_インフラ設計書}
+  DOC-I11: {dir: 30-設計/31-基本設計/DOC-I11_環境一覧, stem: DOC-I11_環境一覧, formats: [xlsx], legacy: 60-infra/DOC-I11_環境一覧}
+  DOC-I12: {dir: 30-設計/31-基本設計/DOC-I12_パラメータシート, stem: DOC-I12_パラメータシート, formats: [xlsx], legacy: 60-infra/DOC-I12_パラメータシート}
 
-  DOC-R00-DS: {dir: 99-補足資料/DOC-R00-DS_要件定義書, stem: DOC-R00-DS_要件定義書, formats: [docx], legacy: 99-補足資料/DOC-R00-DS_要件定義書_デジタル庁様式}
-  DOC-P01-DS: {dir: 99-補足資料/DOC-P01-DS_PJ計画書, stem: DOC-P01-DS_PJ計画書, formats: [docx], legacy: 99-補足資料/DOC-P01-DS_PJ計画書_デジタル庁様式}
-  DOC-P02-DS: {dir: 99-補足資料/DOC-P02-DS_WBS, stem: DOC-P02-DS_WBS, formats: [xlsx], legacy: 99-補足資料/DOC-P02-DS_WBS_デジタル庁様式}
+  DOC-R00-DS: {dir: 00-共通/補足資料/DOC-R00-DS_要件定義書, stem: DOC-R00-DS_要件定義書, formats: [docx], legacy: 99-補足資料/DOC-R00-DS_要件定義書_デジタル庁様式}
+  DOC-P01-DS: {dir: 00-共通/補足資料/DOC-P01-DS_PJ計画書, stem: DOC-P01-DS_PJ計画書, formats: [docx], legacy: 99-補足資料/DOC-P01-DS_PJ計画書_デジタル庁様式}
+  DOC-P02-DS: {dir: 00-共通/補足資料/DOC-P02-DS_WBS, stem: DOC-P02-DS_WBS, formats: [xlsx], legacy: 99-補足資料/DOC-P02-DS_WBS_デジタル庁様式}

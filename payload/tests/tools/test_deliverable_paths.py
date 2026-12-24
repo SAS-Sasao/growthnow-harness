@@ -96,10 +96,14 @@ def test_成果物一覧は直下():
 def test_工程のフォルダは目録の_legend_folders_と同じ():
     m = dp()
     folders = CATALOG["legend"]["folders"]
+    # フェーズに沿って分け、専用のフォルダは PJ 管理・共通と、移行・運用保守だけ（オーナー 2026-12-25「フェーズ準拠で分ける。PJ 管理系と共通だけは専用のディレクトリ」）
     assert folders == {"X": "00-共通", "P": "10-PJ管理", "R": "20-要件定義", "D": "30-設計", "T": "40-テスト", "B": "50-実装",
-                       "I": "60-インフラ", "supplement": "99-補足資料", "other": "90-その他"}
+                       "migration": "60-移行", "operation": "70-運用保守", "supplement": "00-共通/補足資料", "other": "90-その他"}
     assert m.STAGES == {k: v for k, v in folders.items() if len(k) == 1}
+    assert m.AREAS == {"migration": "60-移行", "operation": "70-運用保守"}
     assert (m.SUPPLEMENT, m.OTHER) == (folders["supplement"], folders["other"])
+    assert CATALOG["legend"]["by_phase"] == {"要件定義": "R", "基本設計": "D", "詳細設計": "D", "実装": "B"}
+    assert m.BY_PHASE == CATALOG["legend"]["by_phase"]
     assert m.REVIEW_SUMMARY_DIR == f"{m.doc_dir(DOCS['DOC-P15'])}/_集計"
     assert m.doc_dir({"id": "DOC-Z01", "file_name": "知らない工程"}) == "90-その他/DOC-Z01_知らない工程"
 
@@ -215,10 +219,21 @@ def test_サブシステム別の版は元の文書のディレクトリに置�
                    "DOC-R02-SS02": f"{base}/DOC-R02-SS02_システム要件定義書_請求.html"}
 
 
-def test_補足資料は_99_の下_台帳の様式は_PJ_管理():
+def test_インフラの文書は目録の_phase_の工程に置き_移行の計画と手順は移行のフォルダ():
+    """工程の文字に専用のフォルダを持たない文書（I）は phase の工程（段も phase）。目録の folder で専用のフォルダを選ぶ（オーナー 2026-12-25）。"""
+    m = dp()
+    assert m.doc_dir(DOCS["DOC-I01"]) == "20-要件定義/DOC-I01_インフラ方針書"
+    assert [m.doc_dir(DOCS[x]).rsplit("/", 1)[0] for x in ("DOC-I02", "DOC-I11", "DOC-I12")] == ["30-設計/31-基本設計"] * 3
+    assert [DOCS[x].get("folder") for x in ("DOC-P03", "DOC-P06")] == ["migration", "migration"]
+    assert m.doc_dir(DOCS["DOC-P03"]) == "60-移行/DOC-P03_移行計画書"
+    assert not any(m.doc_dir(d).startswith(("60-インフラ", "99-補足資料", "70-運用保守")) for d in DOCS.values())
+    assert m.doc_dir({"id": "DOC-I50", "file_name": "段の無いインフラ"}) == "90-その他/DOC-I50_段の無いインフラ"
+
+
+def test_補足資料は共通の下_台帳の様式は_PJ_管理():
     m = dp()
     for did in ("DOC-R00-DS", "DOC-P01-DS", "DOC-P02-DS"):
-        assert m.doc_dir(DOCS[did]) == f"99-補足資料/{TABLE[did]['stem']}"
+        assert m.doc_dir(DOCS[did]) == f"00-共通/補足資料/{TABLE[did]['stem']}"
     for did in ("DOC-P12-DS", "DOC-P13-DS"):
         assert m.doc_dir(DOCS[did]).startswith("10-PJ管理/")
 
@@ -226,8 +241,8 @@ def test_補足資料は_99_の下_台帳の様式は_PJ_管理():
 def test_Pages_に出さない文書はファイル名にだけ下線を付ける():
     m = dp()
     hidden = {**DOCS["DOC-P03"], "pages": "出さない"}
-    assert m.doc_file(hidden, "html") == "10-PJ管理/DOC-P03_移行計画書/_DOC-P03_移行計画書.html"
-    assert m.doc_file(DOCS["DOC-P03"], "html") == "10-PJ管理/DOC-P03_移行計画書/DOC-P03_移行計画書.html"
+    assert m.doc_file(hidden, "html") == "60-移行/DOC-P03_移行計画書/_DOC-P03_移行計画書.html"
+    assert m.doc_file(DOCS["DOC-P03"], "html") == "60-移行/DOC-P03_移行計画書/DOC-P03_移行計画書.html"
     p90 = {**DOCS["DOC-P90"], "pages": "出す"}   # 社内向けは「出す」にしても出さない（2026-12-22 の決定）
     assert m.doc_file(p90, "pptx") == "10-PJ管理/DOC-P90_見積内訳_社内用/_DOC-P90_見積内訳_社内用.pptx"
 
@@ -274,7 +289,7 @@ def test_パスの長さは_120_字以内():
     m = dp()
     paths = all_paths(m) + [m.item_file(d, LONGEST_ITEM) for d in DOCS.values() if d.get("each")]
     longest = max(paths, key=len)
-    assert longest.startswith(("10-PJ管理/", "20-要件定義/", "30-設計/", "40-テスト/", "60-インフラ/", "99-補足資料/"))
+    assert longest.startswith(("00-共通/", "10-PJ管理/", "20-要件定義/", "30-設計/", "40-テスト/", "60-移行/"))
     assert len(longest) <= 120, (len(longest), longest)
 
 
@@ -333,3 +348,9 @@ def test_置き場所を差し替えると_設計の道具と_WBS_の道具が�
         (base / rel).parent.mkdir(parents=True, exist_ok=True)
         (base / rel).write_text("x", encoding="utf-8")
         assert W.has_file(base, ref), rel
+
+
+def test_案件の様式の手引きに_段を決める項目_phase_と_test_level_を書く():
+    """案件が足した設計とテストの文書に phase・test_level が無いと段が決まらず工程の直下に置く（独立レビュー 9）。"""
+    text = (pathlib.Path(__file__).resolve().parents[2] / "docs/templates/README.md").read_text(encoding="utf-8")
+    assert "phase" in text and "test_level" in text and "段が決まらない" in text

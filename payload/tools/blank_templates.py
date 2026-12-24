@@ -452,7 +452,8 @@ def project_dir(root: pathlib.Path, catalog: dict, tmp: pathlib.Path, sources: d
     (tmp / "docs").mkdir(parents=True, exist_ok=True)
     for f in ("documents.yaml", "lists.yaml"):
         shutil.copy(root / "docs" / f, tmp / "docs" / f)
-    skip = {"docs/00-project/environments.yaml", "docs/00-project/revisions.yaml"}
+    # 成果物定義書の案件の定義は、空の見本の値が汎用版の既定の定義を差し替えてしまうので流し込まない（空の原本としては配る）
+    skip = {"docs/00-project/environments.yaml", "docs/00-project/revisions.yaml", "docs/00-project/deliverable-definitions.yaml"}
     for rel, body in sources.items():
         if rel in skip:
             continue

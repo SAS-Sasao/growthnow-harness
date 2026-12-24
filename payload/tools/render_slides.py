@@ -6757,13 +6757,23 @@ def draw_dflow(slide, plan, kind, x, y, w, pt):
     return m["total"]
 
 
+def manage_source(root, sec) -> dict:
+    """運営の枚の原本。PJ 計画の原本には PJ 開始前の取り決めを添える（文書の HTML と同じ。tools/kickoff.py の attach）。"""
+    import kickoff
+    src = load_yaml(root, sec["source"]) or {}
+    if isinstance(src, dict) and pathlib.PurePosixPath(sec["source"]).name == "plan.yaml":
+        ko = kickoff.load(root)
+        src = kickoff.attach({sec["source"]: dict(src), kickoff.FILE: ko})[sec["source"]] if ko else src
+    return src
+
+
 def r_manage(deck, root, sec):
     """PJ の目標と達成基準・PJ の運営の 1 つの節・決定の記録の要約を、文＋表（＋図）の枚にする。
     各枚の上に「何を言いたいか・どう読むか」の文（節の lead）を置く。入らない表は次の枚へ（続き）。"""
     import pj_manage as PM
     part = sec["part"]
     PM.use_origins(root)   # 文書管理のフォルダ構成は案件の目録から、開発計画の環境はインフラ方針から
-    src = load_yaml(root, sec["source"]) or {}
+    src = manage_source(root, sec)
     PD = None
     if sec.get("module") == "plan_docs":   # 全体テスト計画・移行計画（tools/plan_docs.py。kind は test か migration）
         import plan_docs as PD

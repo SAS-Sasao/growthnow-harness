@@ -353,6 +353,19 @@ def test_KO_UT_30_取り決めの原本が無ければ条件は対象外(tmp_pat
     assert r == "対象外" and kickoff.FILE in why
 
 
+def test_KO_UT_31_スライドの運営の枚もPJ計画に取り決めを添えて読む(tmp_path, cl):
+    import render_slides
+    root = _project(tmp_path)
+    sec = {"source": "docs/01-requirements/04-plan/plan.yaml", "part": "communication"}
+    (root / "docs/01-requirements/04-plan").mkdir(parents=True, exist_ok=True)
+    (root / sec["source"]).write_text("meetings: []\n", encoding="utf-8")
+    assert kickoff.ATTACH not in render_slides.manage_source(root, sec)
+    (root / kickoff.FILE).parent.mkdir(parents=True, exist_ok=True)
+    (root / kickoff.FILE).write_text(yaml.safe_dump(_filled(cl), allow_unicode=True), encoding="utf-8")
+    src = render_slides.manage_source(root, sec)
+    assert src[kickoff.ATTACH]["tools"]["pm"]["name"] and "meetings" in src
+
+
 def test_仕様のidが全部試験にある():
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     names = " ".join(n for n in globals() if n.startswith("test_"))

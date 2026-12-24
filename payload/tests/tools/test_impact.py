@@ -353,3 +353,99 @@ def test_原本が変わらない限り_段を替えて回し直しても確認�
     edit(root, FR, "受注登録（電話）", "受注登録（電話・FAX）")               # 起点の中身が変われば、また出す
     impact.run_stage(root, "単体テスト仕様", "req/v1", None, record=True)
     assert rows()[unit]["status"] == "要確認"
+
+
+# ---------------------------------------------------------------- 見直し（4904f372）の A: 変えた所 × 回す段 の表
+# 組（起点 FN-001 × 下流のファイル）。段は下流のファイルの段
+PAIRS = {
+    "設計の機能一覧": ("FN-001>docs/02-design/01-functions/functions.yaml", "設計"),
+    "設計の決定表": ("FN-001>specs/design/main/rules/rl-01.yaml", "設計"),
+    "受け入れ": ("FN-001>specs/features/main/order.feature", "受け入れ"),
+    "単体テスト仕様": ("FN-001>specs/unit/main/rl-01.yaml", "単体テスト仕様"),
+}
+DEC = "docs/00-project/decisions.yaml"
+RL = "specs/design/main/rules/rl-01.yaml"
+UT = "specs/unit/main/rl-01.yaml"
+FEAT = "specs/features/main/order.feature"
+# 回す段で、各組が前の段の ID から直に届くか（届かない組は「後の段で確かめる」。既存の決まり）
+DIRECT = {"設計": {"設計の機能一覧", "設計の決定表", "受け入れ"}, "受け入れ": {"受け入れ", "単体テスト仕様"}, "単体テスト仕様": {"単体テスト仕様"}}
+# 変えた所 → (ファイル, 前, 後, 確認済から戻る組, 理由)。戻るのは、起点 FN-001 の行のうち、組の下流のファイルの段より
+# 前の段の行の中身（注記の欄を除く）が変わったときだけ。回す段の外の組（下流のファイルが回す段より前）は変えない
+CHANGES = [
+    ("変更なし", None, None, None, set(), "何も変えずに段を替えて回し直す（指摘 3）。指紋は回す段に依らない"),
+    ("決定", DEC, "decision: 締めは月末", "decision: 締めは月末と 20 日", set(),
+     "決定 DC-001 は FN-001 の行ではない。下流は決定を affects・decision（根拠の欄）でしか指さず、根拠はたどらない（設計 6.1）"),
+    ("要件", FR, "受注登録（電話）", "受注登録（電話・FAX）", {"設計の機能一覧", "設計の決定表", "受け入れ", "単体テスト仕様"},
+     "FN-001 の要件の行は、どの組の下流のファイルより前の段"),
+    ("要件の注記だけ", FR, "name: 受注登録（電話）,", "name: 受注登録（電話）, status: 確定,", set(),
+     "status は注記の欄。指紋から除く"),
+    ("設計（要件と同じ ID）", FNS, "rules: [RL-01]}", "rules: [RL-01], timeout: 30}", {"受け入れ", "単体テスト仕様"},
+     "FN-001 の設計の行は、受け入れ・単体テスト仕様の組より前の段で、設計の組と同じ段（設計の組は設計チームが直す側）"),
+    ("設計の注記だけ", FNS, "rules: [RL-01]}", "rules: [RL-01], note: 見直した}", set(), "note は注記の欄"),
+    ("設計（設計だけの ID）", RL, "{id: R1, when: a, then: b}", "{id: R1, when: a, then: c}", set(),
+     "RL-01 は FN-001 の行ではない（RL-01 を起点とする新しい組は別に出る）"),
+    ("受け入れ", FEAT, "機能: 受注", "機能: 受注の登録", set(), "受け入れのファイルは下流。起点の行ではない"),
+    ("単体テスト仕様", UT, "expected: b", "expected: c", set(), "単体テスト仕様は一番下流。起点の行ではない"),
+]
+
+
+def _all_confirmed(root):
+    """要件の FN-001 を変え、設計 → 受け入れ → 単体テスト仕様の順に記録して、出た組を全部確認済にする。確認した段を返す。"""
+    edit(root, FR, "name: 受注登録,", "name: 受注登録（電話）,")
+    at = {}
+    for stage in ("設計", "受け入れ", "単体テスト仕様"):
+        res = impact.run_stage(root, stage, "req/v1", None, record=True)
+        for p in res["pairs"]:
+            impact.confirm(root, p["id"], by="担当", result="直した", today="2026-12-25")
+            at.setdefault(p["id"], stage)
+    return at
+
+
+def _status(root):
+    import yaml
+    items = yaml.safe_load((root / impact.REVIEWS).read_text(encoding="utf-8"))["items"]
+    return {i["id"]: i["status"] for i in items}
+
+
+def _case_root(tmp_path, name):
+    d = tmp_path / name
+    d.mkdir()
+    p = d / DEC
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("items:\n  - {id: DC-001, decision: 締めは月末, decided_on: 2026-12-01, decided_by: PM, affects: [FN-001]}\n",
+                 encoding="utf-8")
+    return make(d)
+
+
+def test_変えた所と回す段の全部の組で_上流を変えたら戻り_下流や注記を変えても_段を替えても戻らない(tmp_path):
+    bad, n = [], 0
+    for change, rel, old, new, back, why in CHANGES:
+        for stage in ("設計", "受け入れ", "単体テスト仕様"):
+            root = _case_root(tmp_path, f"{len(bad)}-{n}")
+            at = _all_confirmed(root)
+            assert all(at.get(pid) for pid, _ in PAIRS.values()), at      # 4 組とも確認済にした（確認した段は組ごとに違う）
+            if rel:
+                edit(root, rel, old, new)
+            impact.run_stage(root, stage, "req/v1", None, record=True)
+            got = _status(root)
+            for key, (pid, pstage) in PAIRS.items():
+                n += 1
+                in_scope = impact.ORDER[pstage] >= impact.ORDER[stage]
+                want = "確認済"
+                if in_scope and key in back:
+                    want = impact.STALE if key in DIRECT[stage] else impact.DEFERRED
+                if got.get(pid) != want:
+                    bad.append((change, stage, key, f"確認した段 {at[pid]}", f"期待 {want}", f"実際 {got.get(pid)}", why))
+    assert n == len(CHANGES) * 3 * len(PAIRS) == 108
+    assert not bad, "\n".join(map(str, bad))
+
+
+def test_何も変えずに段をどの順に回し直しても確認済は戻らない(tmp_path):
+    import itertools
+    for i, order in enumerate(itertools.permutations(("設計", "受け入れ", "単体テスト仕様"))):
+        root = _case_root(tmp_path, f"p{i}")
+        _all_confirmed(root)
+        for stage in order + order:
+            impact.run_stage(root, stage, "req/v1", None, record=True)
+        got = _status(root)
+        assert all(got[pid] == "確認済" for pid, _ in PAIRS.values()), (order, got)

@@ -260,7 +260,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
 <li>build の周に TDD と BDD の二重の輪を入れた。手順（<code class="nw">build-loop</code> の 2.5 節）・担当の定義・案件の CI の検査（<code class="nw">tools/loop_check.py</code> の DL1〜DL6。PR で落ちる）・赤の記録の行（<code class="nw">red_check.py --trailer</code>）・方法の台帳（MT-TS-14・MT-IM-06）。案件は同期の後、build の枝のコミットを 2.5 節の形にする（後でやること 359）</li>
-<li>ヘッドレス（<code class="nw">claude -p</code>）で回すとき、裏の担当を 10 分で打ち切らせない環境変数 <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0</code> を <code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1</code> と一緒に付けるようにした（案件リードの起動の台本・Actions の build-loop・build-loop と design-team の手順・手順書。後でやること 362）</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">

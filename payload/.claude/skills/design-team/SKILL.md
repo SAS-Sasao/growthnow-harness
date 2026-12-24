@@ -20,8 +20,6 @@ model: opus
 
 引数: `$ARGUMENTS`
 
-**ヘッドレス（`claude -p`）で回すとき**: `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 timeout 10800 claude -p …` のように 2 つの環境変数を付ける。付けないと、統括の手番が終わってから 10 分で裏の担当が打ち切られ、途中の変更が残る（2026-12-25 試しの案件の実装の周で、担当 2 人が止まり 45 ファイルが残った。公式の資料の headless「終了時のバックグラウンドタスク」と環境変数の頁）。待ちの上限を無くすので、全体の上限は外の `timeout` で持つ。終わったら stderr に `Background tasks still running` の行が無いかを見る
-
 ## 始める前に（必ず）
 
 `.claude/rules/git-start.md` の手順で main の最新を取り込む。`git fetch origin` → 作業中の変更が無ければ main は `git pull --ff-only`。作業のブランチは最新の `origin/main` から切り、作業中のブランチで続けるなら `origin/main` を取り込んでから始める。

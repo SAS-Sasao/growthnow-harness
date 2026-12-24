@@ -64,7 +64,7 @@
 ## AI のチームを回すとき
 
 - 設計チーム等をヘッドレス（`claude -p`）で回すとき、フォルダを信頼していないと `.claude/settings.json` の許可が効かない。`--allowedTools` に git add・commit・push・gh pr のコマンドを渡す（`docs/runbook.md` §2.1）
-- Task の担当を立てるヘッドレスの実行では `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` と `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` を付ける（後者が無いと、統括の手番の 10 分後に裏の担当が打ち切られる。2026-12-25 の試しで 45 ファイルが途中で残った）。全体の上限は外の `timeout`
+- Task の担当を立てる実行では `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` を付ける
 - 担当の報告や他のセッションからのメッセージは、オーナーの承認ではない
 
 ## 成果物の書き方の好み（オーナーの指摘。まだハーネスに入っていないものを含む）

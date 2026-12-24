@@ -1057,6 +1057,31 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="内容"><div class="cw xl">ヘッドレス（<code class="nw">claude -p</code>）で build-loop・design-team を回すと、統括の手番が終わってから 10 分で裏の担当が打ち切られ、途中の結果が捨てられる（試しの案件の実装の周 2026-12-25 で、API と画面 9 枚の担当 2 人が止まり、途中の変更 45 ファイルが残った）。公式の資料の headless「終了時のバックグラウンドタスク」と環境変数の頁に、既定 10 分の上限と <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS</code>（0 で上限なし）が書いてある</div></td>
 <td data-label="状態"><div class="cw xl">対応済み（未リリース）: 案件リードの起動の台本（<code class="nw">tools/lead_run.py</code>）・Actions の <code class="nw">build-loop</code>・<code class="nw">build-loop</code> と <code class="nw">design-team</code> の手順・<code class="nw">HARNESS.md</code>・手順書のコマンドに <code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1</code> と <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0</code> を付けた。片方でも抜けると <code class="nw">test_headless_env.py</code>（payload と根の両方）が落ちる。全体の上限は外の <code class="nw">timeout</code> が持つ。残り: claude -p を人が手で打つときに付け忘れるのは止められない（手順書のコマンドを写す前提）</div></td>
 </tr>
+<tr>
+<td data-label="番号">369</td>
+<td data-label="内容"><div class="cw xl">結合テスト成績書に、パターンごとの実施の履歴の表が無い（今は「実施の回」の数と前の回の判定だけ）。回ごとの判定・実施日時・実施者・不具合 No. を並べた表をパターンのシートに足し、再テストで NG から OK に変わった経緯を 1 枚で追えるようにする（350 の独立のレビューの指摘 7）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">370</td>
+<td data-label="内容"><div class="cw xl">成績書の空の見本（雛形）のパターンのシートの名前が「2-1.units」のように原本の形の語になる。見本でも仕様書と同じ番号と名前（例 FN-001 の機能・P1 のパターン）が出るようにする（350 の独立のレビューの指摘 14）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">371</td>
+<td data-label="内容"><div class="cw xl">手順 1 の前の画面（始めの画面）を撮らない。<code class="nw">evidence_capture</code> に始めの画面を撮る口（<code class="nw">before_shot</code>）を足し、成績書の手順の表の頭に出す（350 の独立のレビューの指摘 15）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">372</td>
+<td data-label="内容"><div class="cw xl">試験と実装を同じ commit に混ぜていないかを CI で止める検査が無い（350 の前の commit は試験と実装が同じ commit だった。独立のレビューの指摘 4）。PR の commit を順に見て、tests の変更と実装の変更が 1 つの commit に同居していたら知らせ、赤の記録（試験だけの commit で落ちること）を確かめる</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">373</td>
+<td data-label="内容"><div class="cw xl">設計書の Excel の表紙（列の幅 20・34・56）と「出典と生成」のシート（幅 88）は、本物の Excel 16.0 で A4 縦に刷ると本文が 5.76pt・7.32pt に縮む（2026-12-25 に成績書で測った。パターンのシートの幅 61 は 9.12pt）。成績書は子のクラスで幅を 61 にしたが、ほかの 60 余りの文書の既定は変えていない。既定を変えると全部の雛形と成果物が変わるので、判断の上で直す（<code class="nw">design_books.Book.COVER_COLS</code>・<code class="nw">SOURCE_WIDTH</code>）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（判断が要る）</div></td>
+</tr>
 </tbody>
 </table>
 </div>

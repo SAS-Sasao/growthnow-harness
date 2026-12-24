@@ -392,7 +392,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>手元で <code class="nw">spec_check.py --release spec</code> を回し、エラーを 0 件にする。高は直す。中は直すか、<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">残す理由</a>を書いて人が承認する。</li>
 <li>通ったら <code class="nw">--record-gate spec/vN</code> でゲートの記録を足し、PR で <code class="nw">main</code> に入れる。</li>
 <li>Actions の <code class="nw">spec-release</code> を、版の番号を入れて実行する（タグ <code class="nw">spec/vN</code>）。</li>
-<li>一部だけ先に凍結するときは、入力 <code class="nw">features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。検査は、部分の凍結でも全体にかかる。</li>
+<li>一部だけ先に凍結するときは、入力 <code class="nw">features</code> に、レビューを済ませた feature を空白区切りで書く（空なら全部）。検査は、凍結する feature（前の版の分を含む）に関わる指摘だけで止める。ほかの feature の指摘と PJ の管理（WBS・見積もりなど）の指摘は警告に下げる。手元では <code>spec_check.py --release spec --features sales/order</code> で先に確かめられる。</li>
 </ol>
 </div>
 <div class="auto">
@@ -669,7 +669,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <p>上の表の ID のうち、<code class="nw">DOC-D21</code>・<code class="nw">DOC-D23</code>・<code class="nw">DOC-T04</code> は詳細設計書・単体テスト仕様書の 1 件の見本である。</p>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
 <ul>
-<li><code class="nw">spec-release</code> の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結のときに <code class="nw">--release spec</code> が凍結しない feature の分で落ちないか</li>
+<li><code class="nw">spec-release</code> の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結の範囲（<code class="nw">@FN</code> のタグからたどる）の取りこぼし</li>
 <li>設計チームの段と担当の表をこの頁に写していない（Skill の定義が正）</li>
 <li>見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る</li>
 </ul>

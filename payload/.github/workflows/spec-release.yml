@@ -25,25 +25,15 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen || uv sync
-      - name: 検査（--release spec）
-        env:
-          VERSION: ${{ inputs.version }}
-        # --gate-name: このゲートの記録（docs/00-project/gate-log.yaml）は、中の警告の格上げに数えない
-        run: |
-          set -euo pipefail
-          [[ "$VERSION" =~ ^[0-9]+$ ]] || { echo "版は数字で指定する"; exit 1; }
-          uv run python tools/spec_check.py --release spec --gate-name "spec/v$VERSION"
-      - name: タグを打つ
+      - name: 凍結する feature の一覧（前の版の分を含む）
+        id: list
         env:
           VERSION: ${{ inputs.version }}
           FEATURES: ${{ inputs.features }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+$ ]] || { echo "版は数字で指定する"; exit 1; }
-          tag="spec/v$VERSION"
-          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo "$tag は既にある"; exit 1; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git rev-parse -q --verify "refs/tags/spec/v$VERSION" >/dev/null; then echo "spec/v$VERSION は既にある"; exit 1; fi
           prev=$(git tag --list 'spec/v*' --sort=-v:refname | head -1 || true)
           prev_features=""
           if [ -n "$prev" ]; then prev_features=$(git tag -l --format='%(contents)' "$prev" | sed -n 's/^features: //p'); fi
@@ -55,6 +45,33 @@ jobs:
           else
             list=$(printf '%s\n' $prev_features $FEATURES | sort -u | tr '\n' ' ' | sed 's/ $//')
           fi
-          git tag -a "$tag" -m "設計の承認（仕様書の凍結） $tag" -m "features: $list"
-          echo "凍結した feature: $list"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+      - name: 検査（--release spec）
+        env:
+          VERSION: ${{ inputs.version }}
+          LIST: ${{ steps.list.outputs.list }}
+        # --gate-name: このゲートの記録（docs/00-project/gate-log.yaml）は、中の警告の格上げに数えない
+        # --features: 部分の凍結は、凍結する feature（前の版の分を含む）に関わる指摘だけで止める。消えた feature は外す
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$LIST" != "all" ]; then
+            keep=()
+            for f in $LIST; do
+              if [ -e "specs/features/$f" ] || [ -e "specs/features/$f.feature" ]; then keep+=("$f"); else echo "::warning::前の版の feature $f は無い（外して検査する）"; fi
+            done
+            if [ "${#keep[@]}" -gt 0 ]; then args=(--features "${keep[@]}"); fi
+          fi
+          uv run python tools/spec_check.py --release spec --gate-name "spec/v$VERSION" "${args[@]}"
+      - name: タグを打つ
+        env:
+          VERSION: ${{ inputs.version }}
+          LIST: ${{ steps.list.outputs.list }}
+        run: |
+          set -euo pipefail
+          tag="spec/v$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "設計の承認（仕様書の凍結） $tag" -m "features: $LIST"
+          echo "凍結した feature: $LIST"
           git push origin "$tag"

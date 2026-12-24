@@ -37,7 +37,7 @@ def test_文書管理は配置と版数とファイル名と保管と権限を�
     keys = pm.GROUPS[None]
     assert keys.index("review") == keys.index("documents") + 1 and "review" not in pm.SECTION_KEYS
     versions = " ".join(str(c) for r in _tables(PLAN, "documents")["版数の付け方"][2] for c in r)
-    for w in ("v2（誤字・体裁）", "v2（内容の改訂）", "再び承認する", "開発側の PM"):
+    for w in ("内容の改訂", "誤字・体裁の直し", "再び承認する", "開発側の PM"):
         assert w in versions, w
 
 
@@ -105,8 +105,8 @@ def _source(text, limit="30 分"):
 PEOPLE = {"SH-01": {"id": "SH-01", "side": "発注元"}, "SH-18": {"id": "SH-18", "side": "開発側"}}
 
 
-def _record(root, kind="誤字・体裁", by="SH-18", version="req/v2"):
-    row = f"version: {version}, docs: [DOC-R01], summary: 誤字の直し（FR-001）"
+def _record(root, kind="誤字・体裁", by="SH-18", version="req/v2", reason="読み違いを防ぐ"):
+    row = f"version: {version}, docs: [DOC-R01], summary: 誤字の直し（FR-001）" + (f", reason: {reason}" if reason else "")
     row += (f", kind: {kind}" if kind else "") + (f", approved_by: {by}" if by else "")
     _write(root, "docs/00-project/revisions.yaml", f"revisions:\n  - {{{row}}}\n")
 
@@ -153,6 +153,7 @@ def test_誤字の直しは開発側の_PM_が承認してタグを打つと_v2_
     rows = _history(approved)
     assert [r["version"] for r in rows] == ["v1", "v2"]
     assert rows[1]["summary"].startswith("（誤字・体裁の直し）") and rows[1]["approver"] == "SH-18"
+    assert "（理由: 読み違いを防ぐ）" in rows[1]["summary"]
     assert not _problems(approved)
 
 
@@ -162,14 +163,16 @@ def test_数字や行が変わる直しは誤字_体裁にできない(approved)
     for text in (_source("ログインできるようにする", "60 分"), _source("ログインできるようにする") + "  - {id: FR-002, text: 帳票を出す}\n"):
         _write(approved, SRC, text)
         assert any("行の追加・削除か数字・ID" in m for m in _problems(approved, approved=False, latest=1))
-        errs = REV.gate_problems(approved, REV.load(approved), PEOPLE, "req", "req/v2")
-        assert any("行の追加・削除か数字・ID" in m for m in errs), errs
+        for release, gate in (("req", "req/v2"), (None, None)):   # 承認の直前でも作業中でもエラー
+            errs = REV.gate_problems(approved, REV.load(approved), PEOPLE, release, gate)
+            assert any(hard and "行の追加・削除か数字・ID" in m for hard, m in errs), errs
 
 
-@pytest.mark.parametrize("kind,by,word", [(None, "SH-18", "改訂の種別"), ("内容", None, "承認者"), ("内容", "SH-18", "発注元にする")])
-def test_種別や承認者が欠けた版は道具が決めずに言う(approved, kind, by, word):
+@pytest.mark.parametrize("kind,by,reason,word", [(None, "SH-18", "直し", "改訂の種別"), ("内容", None, "直し", "承認者"),
+                                                  ("内容", "SH-18", "直し", "発注元にする"), ("内容", "SH-01", None, "理由")])
+def test_種別や理由や承認者が欠けた版は道具が決めずに言う(approved, kind, by, reason, word):
     _write(approved, SRC, _source("ログインできないようにする"))
-    _record(approved, kind, by)
+    _record(approved, kind, by, reason=reason)
     _commit(approved, "change")
     _git(approved, "tag", "req/v2")
     assert any(word in m for m in _problems(approved)), _problems(approved)
@@ -189,6 +192,9 @@ def test_承認の直前の検査は記録の無い版と欠けを_E4_のエラ�
     assert any(l == "error" and "改訂の種別" in m for l, m in e4("req", "req/v2"))
     _record(approved, kind="内容", by="SH-01")
     assert not e4("req", "req/v2")
+    _record(approved)   # 誤字・体裁なのに数字が変わる: 作業中でもエラー
+    _write(approved, SRC, _source("ログインできるようにする", "60 分"))
+    assert any(l == "error" and "行の追加・削除か数字・ID" in m for l, m in e4(None))
 
 
 def test_小数の版は記録の形の誤りにする(approved):
@@ -199,9 +205,11 @@ def test_小数の版は記録の形の誤りにする(approved):
 
 def test_版の表と図の版の名前は道具が出す版の名前と同じ定義から作る(approved):
     import revisions as REV
-    heads = [r[0] for r in _tables(PLAN, "documents")["版数の付け方"][2]]
-    assert heads == [REV.label(1, draft=True), REV.label(1), REV.label(2) + "（誤字・体裁）", REV.label(2) + "（内容の改訂）"]
-    assert [b["head"] for b in pm.dev_flow("doc_versions", PLAN)["boxes"]] == heads
+    cols, rows = _tables(PLAN, "documents")["版数の付け方"][1:]
+    assert cols == ["版", "種類", "承認する人の役割", "理由"]
+    assert [r[0] for r in rows] == [REV.label(1, draft=True), REV.label(1), REV.label(2), REV.label(2)]
+    assert [b["head"] for b in pm.dev_flow("doc_versions", PLAN)["boxes"]] == [
+        REV.label(1, draft=True), REV.label(1), REV.label(2) + "（誤字・体裁）", REV.label(2) + "（内容の改訂）"]
     made = [_version(approved)[0]]
     _write(approved, SRC, _source("ログインできるようにする"))
     made.append(_version(approved)[0])
@@ -226,7 +234,7 @@ def test_表紙と成果物一覧と改版履歴の版は同じで_タグ名を�
     _git(root, "tag", "req/v1")
     _write(root, SRC, plan + "\nnote_typo: ログインできるようにする\n")
     _write(root, "docs/00-project/revisions.yaml",
-           "revisions:\n  - {version: req/v2, kind: 誤字・体裁, approved_by: 開発側の PM, summary: 誤字の直し}\n")
+           "revisions:\n  - {version: req/v2, kind: 誤字・体裁, approved_by: 開発側の PM, summary: 誤字の直し, reason: 読み違いを防ぐ}\n")
     _commit(root, "typo")
     _git(root, "tag", "req/v2")
     res = render.render(root, root / "deliverables", today="2026-12-24", office_fit="off")

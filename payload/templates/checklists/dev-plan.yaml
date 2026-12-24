@@ -16,9 +16,9 @@ items:
   - {id: D.1.2, number: "1.2", level: 2, chapter: 開発の方針, name: 選んだ理由, key: development.approach.items, field: reason, field_label: 理由}
   - {id: D.2, number: "2", level: 1, chapter: 工程と入口・出口, name: 工程と入口・出口}
   - {id: D.2.1, number: "2.1", level: 2, chapter: 工程と入口・出口, name: 工程ごとの入口と出口・承認, key: development.stages.items, default: true}
-  - {id: D.3, number: "3", level: 1, chapter: 開発の体制と役割, name: 開発の体制と役割}
-  - {id: D.3.1, number: "3.1", level: 2, chapter: 開発の体制と役割, name: 開発の役割, key: development.team.roles, default: true}
-  - {id: D.3.2, number: "3.2", level: 2, chapter: 開発の体制と役割, name: 作業の分担と決める人, key: development.team.split, default: true}
+  - {id: D.3, number: "3", level: 1, chapter: 開発の進め方の決まり, name: 開発の進め方の決まり}
+  - {id: D.3.1, number: "3.1", level: 2, chapter: 開発の進め方の決まり, name: 上に上げる基準, key: development.team.escalate, default: true}
+  - {id: D.3.2, number: "3.2", level: 2, chapter: 開発の進め方の決まり, name: 作業の分担と決める人, key: development.team.split, default: true}
   - {id: D.4, number: "4", level: 1, chapter: 開発の標準, name: 開発の標準}
   - {id: D.4.1, number: "4.1", level: 2, chapter: 開発の標準, name: 守る決まりと守らせ方, key: development.standards.items, default: true}
   - {id: D.5, number: "5", level: 1, chapter: 開発環境とツール, name: 開発環境とツール}

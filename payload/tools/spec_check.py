@@ -1324,12 +1324,13 @@ def external_names(repo: "Repo") -> set[str]:
 
 
 def check_revisions(repo: Repo, rep: Report, release: str | None, gate_name: str | None):
-    """E4 改版の記録: 2 版目からの改訂の種別・承認者の欠けと、誤字・体裁だけと書いた版の行や数字・ID の差（作業中は警告・承認の直前はエラー）。"""
+    """E4 改版の記録: 2 版目からの改訂の種別・理由・承認者の欠け（作業中は警告・承認の直前はエラー）と、
+    誤字・体裁だけと書いた版の行や数字・ID の差（いつもエラー）。"""
     if revisions.problems(repo.root):
         return   # 形の問題は check_doc_structure が出す
     people = {str(i.get("id")): i for i in items_of(repo.r("stakeholders.yaml"))}
-    for msg in revisions.gate_problems(repo.root, revisions.load(repo.root), people, release, gate_name):
-        rep.warn("E4", revisions.FILE, msg)
+    for hard, msg in revisions.gate_problems(repo.root, revisions.load(repo.root), people, release, gate_name):
+        (rep.err if hard else rep.warn)("E4", revisions.FILE, msg)
 
 
 def check_doc_structure(repo: Repo, rep: Report):

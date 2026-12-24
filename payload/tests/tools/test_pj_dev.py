@@ -12,7 +12,7 @@ from conftest import graded
 
 ROOT = Path(__file__).resolve().parents[2]
 
-TITLES = ["開発の方針", "工程と入口・出口", "開発の体制と役割", "開発の標準", "開発環境とツール",
+TITLES = ["開発の方針", "工程と入口・出口", "開発の進め方の決まり", "開発の標準", "開発環境とツール",
           "ソースの構成管理と変更の流れ", "進捗管理", "開発の品質管理", "リリースと移行への引き渡し"]
 APPROACH = {"policy": "仕様を固めてから作る",
             "items": [{"item": "開発手法", "choice": "ウォーターフォール", "reason": "業務の範囲が決まっている", "scope": "全体"},
@@ -133,13 +133,38 @@ def test_スライドに開発計画の章が出て_記載事項の残りが無�
     assert res["coverage"]["dev-plan.yaml"]["missing"] == []
     prs = Presentation(res["path"])
     titles = [s.shapes.title.text for s in prs.slides if s.shapes.title is not None]
-    for head in ("開発の方針", "工程と入口・出口", "開発の体制と役割", "開発の標準", "開発環境とツール", "構成管理と変更の流れ",
+    for head in ("開発の方針", "工程と入口・出口", "開発の進め方の決まり", "開発の標準", "開発環境とツール", "構成管理と変更の流れ",
                  "進捗管理", "開発の品質管理", "リリースと移行への引き渡し"):
         assert any(t.startswith(head) for t in titles), head
     n = sum(t.startswith("文書管理") for t in titles)
     assert n <= 6, f"文書管理が {n} 枚（表を 1 つずつ 1 枚にすると余白ばかりになる）"
     assert sum(1 for s in prs.slides for sh in s.shapes if sh.name.startswith("開発の箱:")) == 6 + 4 + 6
     assert rs.toc_mismatches(prs) == []
+
+
+ROLE_WORD = re.compile(r"(?:開発側|発注元)の ?(?:PM|PMO)|[一-龠ァ-ヶー]*の?(?:担当|チーム|窓口|責任者)")
+
+
+def test_開発計画に出る役割の名前は体制の表にあるものだけ(tmp_path):
+    import render
+    plan = _plan()
+    plan["team"] = [{"role": "開発側の PM", "who": "SH-01", "duty": "管理"}]
+    plan["master_schedule"] = {"from": "2027-01", "to": "2027-09", "phases": [
+        {"id": f"PH-{i}", "name": n, "start": "2027-01", "end": "2027-02"}
+        for i, n in enumerate(["提案と契約", "要件定義", "基本設計", "詳細設計", "実装", "結合テスト", "総合テスト", "受入テスト", "移行のリハーサル",
+                               "切り替え", "運用保守"], 1)]}
+    root = _project(tmp_path, plan)
+    (root / "docs/documents.yaml").write_text((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    render.render(root, root / "deliverables", today="2026-12-24", slides="skip", office_fit="off")
+    html = next((root / "deliverables").rglob("DOC-P01_*.html")).read_text(encoding="utf-8")
+    start = re.search(r"<h\d[^>]*>(?:(?!</h\d>).)*?開発の方針", html).start()   # 目次でなく本文の見出しから
+    part = html[start:html.index('id="revisions"', start)]
+    text = re.sub(r"<[^>]+>", " ", re.sub(r"(?s)<(script|style)\b.*?</\1>", " ", part))
+    assert "工程と入口・出口" in text and "開発の進め方の決まり" in text and "引き渡し" in text
+    roles = [r["role"] for r in plan["team"]]
+    unknown = sorted({w for w in ROLE_WORD.findall(text) if not any(w in r for r in roles)})
+    assert unknown == [], f"体制の表に無い役割が開発計画に出ている: {unknown}"
+    assert "同じ検査に 3 回失敗" in text and "作った者と別の者" in text
 
 
 def test_工程が多いときは図を_2_段に分けて箱を細くしない():

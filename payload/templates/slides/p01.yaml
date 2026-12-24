@@ -383,7 +383,7 @@ slides:
 
   - type: manage
     part: dev_team
-    title: "開発の体制と役割: {n} の役割と、作業の分担"
+    title: "開発の進め方の決まり: 作業 {n} 件の分担と、上に上げる基準"
     source: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 5 部（開発計画）
     source_label: plan.yaml の development

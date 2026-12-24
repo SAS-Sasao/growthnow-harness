@@ -15,4 +15,5 @@ paths:
 - 契約のテスト（`tests/unit/` の internal 以外と `tests/steps/`）は、skip・xfail・選別での除外・収集の失敗を 0 件にする（`spec_check.py --build` の U4。案件の CI が飛ばす `tests/steps/` の `@e2e` だけは数えない。手元では数える）
 - 確定の時点で `tests/` の下にあったファイル（期待値のデータ・補助のモジュール・golden も）は、全部一覧に入り、後から変えられない（`tests/unit/internal/`・`tests/tools/` と Git が無視する出力は除く）。新しいファイルは足せる
 - 契約のテストに効く `conftest.py`・`__init__.py` も一覧に入る。確定したテストに効くもの（テストの名前でない `.py` も。import の先を横取りできる）は後から足せないので、新しい feature の分は下の階層（`tests/unit/<feature>/` など）に置く。`tests/conftest.py` は汎用版が持ち、担当は書けない
+- 二重の輪で書く（Skill `build-loop` の 2.5 節）: シナリオのステップ定義を先に書いて赤を見る → 単体テストを書いて赤を見る → 確定 → 1 件ずつ緑とリファクタ → シナリオの緑。赤は `tools/red_check.py … --trailer` の行をテストのコミットの本文に残し、テストと実装は別のコミットにする（PR の CI の `tools/loop_check.py` が DL1〜DL6 で見る）
 - テストを消す・飛ばす（`skip`）・期待値を緩めるのは人だけが決める

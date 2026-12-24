@@ -646,7 +646,14 @@ def mgmt_conf(skey: str, plan: dict) -> dict:
         d = plan.get(DEV_ROOT) if isinstance(plan, dict) else None
         sec = (d or {}).get(spec["conf"]) if isinstance(d, dict) else None
         sec = sec if isinstance(sec, dict) else {}
-        return {**dev_default(spec["conf"], plan), **{k: v for k, v in sec.items() if not empty(v)}}
+        out = {**dev_default(spec["conf"], plan), **{k: v for k, v in sec.items() if not empty(v)}}
+        ko = plan.get("_kickoff") if isinstance(plan, dict) else None   # PJ 開始前の取り決めの開発方式（tools/kickoff.py。書いた行が勝つ）
+        m = (ko or {}).get("method") if isinstance(ko, dict) else None
+        if spec["conf"] == "approach" and isinstance(m, dict) and _s(m.get("choice")) \
+                and not any(_s(r.get("item")) == "開発方式" for r in _rows(out.get("items"))):
+            out["items"] = [{"item": "開発方式", "choice": _s(m.get("choice")), "reason": _s(m.get("reason")),
+                             "scope": _s(m.get("scope")) or "全体"}] + _rows(out.get("items"))
+        return out
     m = plan.get("management") if isinstance(plan, dict) else None
     sec = (m or {}).get((spec or {}).get("data", skey)) if isinstance(m, dict) else None
     sec = sec if isinstance(sec, dict) else {}

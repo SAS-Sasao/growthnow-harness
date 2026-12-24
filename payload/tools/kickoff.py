@@ -29,6 +29,7 @@ FILE = "docs/00-project/kickoff.yaml"
 CHECKLIST = "templates/checklists/pj-kickoff.yaml"
 STATUSES = ("未確認", "確認中", "合意", "対象外")
 DONE = ("合意", "対象外")
+METHODS = ("ウォーターフォール", "アジャイル", "混在")
 AGILE = ("アジャイル", "混在")
 AGREEMENT_KEYS = ("status", "agreed_on", "agreed_with", "due", "inquiry", "reason")
 ATTACH = "_kickoff"   # 原本の読み込み（render.sources）が PJ 計画の原本に添えるキー（PJ 計画書のコミュニケーションの節が読む）
@@ -189,9 +190,20 @@ def check(doc: dict, cl: dict, root: pathlib.Path, *, today: str | None = None, 
         elif a.get("status") not in DONE and due < today_:
             inq = f"。問合せ {a['inquiry']}" if filled(a.get("inquiry")) else "。問合せの番号が無い（inquiries に起こして番号を書く）"
             out.append((level, "PK2", f"{group_name(cl, g)}: 合意の期限 {due.isoformat()} を過ぎたが {a.get('status') or '未確認'}{inq}"))
+    choice = _join(_dig(doc, "method.choice"))
+    if choice and choice not in METHODS:
+        out.append((level, "PK1", f"開発方式（method.choice）が {'・'.join(METHODS)} のどれでもない（{choice}）"))
+    if choice in AGILE and _agreement(doc, "method").get("status") != "対象外":
+        done = {str(x.get("no")) for x in _dig(doc, "method.agile_checks") or [] if isinstance(x, dict) and filled(x.get("result"))}
+        left = [a for a in cl.get("agile_checks") or [] if str(a.get("no")) not in done]
+        if left:
+            out.append((level, "PK5", f"開発方式が{choice}なのに、契約前の確認の 9 項目のうち {len(left)} 項目に結果が無い（"
+                                      + "・".join(f"{a['no']} {a['item']}" for a in left) + "。method.agile_checks の no と result）"))
     missing_src: set[str] = set()
     for it in questions(doc, cl, root):
         key = it.get("key", "")
+        if key == "method.agile_checks":   # 9 項目の空きは PK5 が数える
+            continue
         if ":" in key and src_path(root, key.partition(":")[0]) is None:
             missing_src.add(key.partition(":")[0])
             continue

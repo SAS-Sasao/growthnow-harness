@@ -56,12 +56,12 @@ items:
   - {id: KO.9.1, group: internal_estimate, required: true, internal: true, key: "estimate.yaml:pricing.margin_rate", question: "利益率の想定はいくつか（社内。利益 ÷ 提示額）"}
   - {id: KO.9.2, group: internal_estimate, required: false, internal: true, key: "estimate.yaml:pricing.cost_ratio", question: "開発の金額に対する原価の割合はいくつか（社内。無ければ開発の金額を原価として見る）"}
 agile_checks:   # IPA 情報システム・モデル取引・契約書〈アジャイル開発版〉の契約前チェックリスト（項目の名前だけ。チェックポイントの文は原本を見る）
-  - {no: 1, item: プロジェクトの目的・ゴール}
-  - {no: 2, item: プロダクトのビジョン}
-  - {no: 3, item: アジャイル開発に関する理解}
-  - {no: 4, item: 開発対象}
-  - {no: 5, item: 初期計画}
-  - {no: 6, item: 本契約（準委任）に関する理解}
-  - {no: 7, item: 体制（共通）}
-  - {no: 8, item: ユーザ（発注元）の体制}
-  - {no: 9, item: ベンダ（開発側）の体制}
+  - {"no": 1, item: プロジェクトの目的・ゴール}
+  - {"no": 2, item: プロダクトのビジョン}
+  - {"no": 3, item: アジャイル開発に関する理解}
+  - {"no": 4, item: 開発対象}
+  - {"no": 5, item: 初期計画}
+  - {"no": 6, item: 本契約（準委任）に関する理解}
+  - {"no": 7, item: 体制（共通）}
+  - {"no": 8, item: ユーザ（発注元）の体制}
+  - {"no": 9, item: ベンダ（開発側）の体制}

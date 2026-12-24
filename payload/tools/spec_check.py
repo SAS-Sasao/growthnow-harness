@@ -1989,6 +1989,10 @@ def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
     if not isinstance(doc, dict) or not doc:
         return
     where = repo.rp("plan.yaml")
+    import kickoff
+    ko = kickoff.load(repo.root)
+    if ko and not ko.get("_broken"):   # PJ 開始前の取り決めの開発方式を開発の方針の行として見る（PJ 計画書と同じ。tools/kickoff.py）
+        doc = {**doc, kickoff.ATTACH: ko}
     res = pj_manage.check(doc, release, pj_manage.load_checklist(repo.root))
     res += pj_manage.check_dev(doc, release, pj_manage.load_dev_checklist(repo.root), pj_manage.infra_environments(repo.root))
     for level, code, msg in res:

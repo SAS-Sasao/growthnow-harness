@@ -20,12 +20,14 @@ import sys
 
 import yaml
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from id_shapes import HF_RE  # noqa: E402
+
 LEDGER = "docs/00-project/lead/feedback.yaml"
 HF = "docs/00-project/harness-feedback.yaml"
 REQUIRED = ("said", "purpose", "sort", "dest", "stop", "cause")
 SORTS = {"a": "どの案件にも要る進め方・道具", "b": "人ごとの好み", "c": "汎用版を直す人だけ", "d": "その案件だけ"}
-HF_ID = re.compile(r"\bHF-\d+\b")
-HOME_DEST = re.compile(r"\bbacklog\s*\d+|PR\s*#\d+|#\d+\b|\bHF-\d+\b|\b(?:feat|fix|docs|chore)/\S+")   # 番号の前は作業の枝
+HOME_DEST = re.compile(r"\bbacklog\s*\d+|PR\s*#\d+|#\d+\b|\b(?:feat|fix|docs|chore)/\S+")   # 番号の前は作業の枝
 
 
 def _items(path: pathlib.Path) -> list[dict]:
@@ -57,10 +59,10 @@ def check_file(path: pathlib.Path, hf_ids: set[str] | None = None, home: bool = 
         dest = _text(r.get("dest"))
         if sort in ("a", "c") and dest:
             if home:
-                if not HOME_DEST.search(dest):
+                if not (HOME_DEST.search(dest) or HF_RE.search(dest)):
                     fails.append(f"{rid}: どの案件にも要る指摘の行き先が backlog の番号・PR・作業の枝でない（FL3）: {dest}")
             else:
-                ids = set(HF_ID.findall(dest))
+                ids = set(HF_RE.findall(dest))
                 if not ids:
                     fails.append(f"{rid}: どの案件にも要る指摘を汎用版への要望（{HF} の HF）に上げていない（FL3）。"
                                  "案件の中で直しただけでは、ほかの案件の統括に届かない")

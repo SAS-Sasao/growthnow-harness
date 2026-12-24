@@ -447,6 +447,35 @@ def test_手順ごとに画面とログと_DB_の前後を道具が取り_記録
     assert any("--since" in c and "api" in c for c in fake.calls)
 
 
+def test_手順の中で例外が出ても画面とログと_DB_の後を取り_記録に_error_を残して例外を投げ直す(tmp_path):
+    """レビューの指摘 2（2026-12-25）: 例外で with を抜けると、画面・ログ・DB の後と記録の行が残らず、NG でなく未実施に見えた。"""
+    root = data_project(tmp_path)
+    rows = [{"order_no": "J0000000", "status": "確定"}]
+    fake = FakeRunner([rows, rows], ['2028-02-15T10:02:00+09:00 {"request_id": "IT-01_P01_S02", "msg": "500 Internal Server Error"}'])
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=fake)
+    with pytest.raises(RuntimeError):
+        with rec.step("IT-01", "P1", 2, page=FakePage(), db=[{"table": "order_header", "where": "order_no like 'J%'"}]):
+            raise RuntimeError("登録のボタンが押せない（timeout 30000ms）")
+    d = root / "out/evidence/order"
+    line = json.loads((d / "results.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+    assert line["kind"] == "step" and line["no"] == 2 and "登録のボタンが押せない" in line["error"]
+    assert (d / line["image"]).is_file() and (d / line["log"]).is_file() and (d / line["db"]).is_file()
+    assert "500 Internal Server Error" in (d / line["log"]).read_text(encoding="utf-8")
+    assert len([c for c in fake.calls if "psql" in " ".join(c)]) == 2   # 前と後
+
+
+def test_手順で止まった記録のあるパターンは_NG_にし_備考に止まった手順を出す(tmp_path):
+    root = project(tmp_path)
+    recs = [dict(r, error="RuntimeError: 登録のボタンが押せない") if (r["pattern"] == "P1" and r["kind"] == "step" and r["no"] == 2) else r
+            for r in good_records() if not (r["pattern"] == "P1" and r["kind"] == "step" and r["no"] == 3)]
+    recs = [r for r in recs if not (r["pattern"] == "P1" and r["kind"] == "expect")]
+    run_dir(root, "order", recs)
+    res = EB.results(root, EB.load_spec(root), EB.load_runs(root / "out/evidence"))
+    assert res[("IT-01", "P1")]["verdict"] == "NG"
+    assert "手順 2 で止まった" in res[("IT-01", "P1")]["note"] and "登録のボタンが押せない" in res[("IT-01", "P1")]["note"]
+    assert not [m for lv, _, m in EB.check(root) if lv == "error" and "IT-01 P1" in m and "手順 3" in m]   # 止まった後の手順は欠けとしない
+
+
 def test_表の名前と条件に危ない字があれば取らない(tmp_path):
     root = data_project(tmp_path)
     rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=FakeRunner([], []))

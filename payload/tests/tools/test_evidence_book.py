@@ -616,3 +616,13 @@ def test_公開のリポジトリの_Release_には証跡を添えさせない(v
 def test_撮り方の約束の_Release_の手順は_添える前に非公開を確かめる():
     t = (ROOT / ".claude/skills/build-loop/references/evidence.md").read_text(encoding="utf-8")
     assert "evidence_book.py attach-check" in t and "visibility" in t and "公開" in t
+
+
+def test_テストの名前の_UT_番号は単語の頭からだけ読み_桁を切らない(tmp_path):
+    """レビューの指摘 13（2026-12-25）: test_timeout_001_retry を UT-001 に結んでいた。spec_check の U3 と同じ形（id_shapes.TEST_NAME_UT）で読む。"""
+    suite = ET.Element("testsuite")
+    for n in ("test_timeout_001_retry", "test_ut_002_数量0は拒否する", "test_UT_0012_桁の多い番号"):
+        ET.SubElement(suite, "testcase", classname="tests.unit.test_fn001", name=n, time="0.01")
+    p = tmp_path / "junit.xml"
+    ET.ElementTree(suite).write(p, encoding="utf-8")
+    assert sorted(EB.junit_results(p)) == ["UT-0012", "UT-002"]

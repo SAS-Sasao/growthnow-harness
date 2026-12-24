@@ -269,7 +269,7 @@ def _case(tmp_path):
     root = tmp_path / "case"
     (root / "docs").mkdir(parents=True)
     shutil.copy(ROOT / "docs/documents.yaml", root / "docs/documents.yaml")
-    shutil.copy(ROOT / "docs/lists.yaml", root / "docs/lists.yaml")
+    shutil.copy(ROOT / "tests/tools/fixtures/lists.yaml", root / "docs/lists.yaml")
     files = {
         "docs/01-requirements/04-plan/plan.yaml": PLAN_YAML,
         "docs/01-requirements/02-business/stakeholders.yaml": yaml.safe_dump(

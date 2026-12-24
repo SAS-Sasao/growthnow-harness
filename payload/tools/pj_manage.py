@@ -940,6 +940,15 @@ def section_parts(skey: str, plan: dict, *, with_read: bool = True, name=None) -
                              for x in plan["change_control"]]))
     elif skey == "issue_change" and _s(plan.get("change_control")):
         out.append(("p", "変更の決め事: " + _s(plan["change_control"])))
+    if skey == "communication" and isinstance(plan.get("_kickoff"), dict):   # PJ 開始前の取り決め（tools/kickoff.py が添える）
+        import kickoff
+        tr, mr = kickoff.tool_rows(plan["_kickoff"]), kickoff.minutes_rows(plan["_kickoff"])
+        if tr:
+            out.append(("h", "使うツール"))
+            out.append(("table", ["区分", "ツール", "使い方", "環境"], [[r["kind"], r["name"], r["use"], r["owner"]] for r in tr]))
+        if mr:
+            out.append(("h", "議事録の承認"))
+            out.append(("table", ["項目", "決め"], [[r["item"], r["rule"]] for r in mr]))
     if skey == "communication" and _rows(plan.get("meetings")):
         ms = _rows(plan["meetings"])
         out.append(("note", f"決める場は会議体の {len(ms)} つ（{'・'.join(_s(x.get('name')) for x in ms if _s(x.get('name')))}）。"

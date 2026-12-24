@@ -30,6 +30,9 @@ STATUSES = ("未確認", "確認中", "合意", "対象外")
 DONE = ("合意", "対象外")
 AGILE = ("アジャイル", "混在")
 AGREEMENT_KEYS = ("status", "agreed_on", "agreed_with", "due", "inquiry", "reason")
+ATTACH = "_kickoff"   # 原本の読み込み（render.sources）が PJ 計画の原本に添えるキー（PJ 計画書のコミュニケーションの節が読む）
+MINUTES = (("author", "書く人"), ("within", "出す期限"), ("attach", "置き場所と知らせ方"), ("approver", "承認者"),
+           ("approve_within", "承認の期限"), ("revise_within", "指摘があったときの再提出"), ("actions", "宿題の書き方"))
 
 
 def load_checklist(root: pathlib.Path | None = None) -> dict:
@@ -172,8 +175,56 @@ def check(doc: dict, cl: dict, root: pathlib.Path, *, today: str | None = None, 
             missing_src.add(key.partition(":")[0])
             continue
         out.append((level, "PK1", f"{it['id']} {group_name(cl, it.get('group', ''))}: 未記入（{key}）。問いは tools/kickoff.py questions"))
+    if _agreement(doc, "members").get("status") != "対象外":
+        for who in member_gaps(root):
+            out.append((level, "PK1", f"体制の参画者: 決めることのある {who} に名前も部署も無い（stakeholders.yaml の items の name か dept）"))
     for name in sorted(missing_src):
         out.append((level, "PK3", f"値を読む原本 {name} が無い（その原本を作ってから取り決めを書く）"))
+    return out
+
+
+def _join(v) -> str:
+    if isinstance(v, list):
+        return "・".join(str(x) for x in v if filled(x))
+    return "" if v is None else str(v).strip()
+
+
+def tool_rows(doc: dict) -> list[dict]:
+    """使うツールの行（PJ 計画書のコミュニケーション・PJ 運営ガイドライン）。[{kind, name, use, owner}]。"""
+    tl = doc.get("tools") if isinstance(doc.get("tools"), dict) else {}
+    out = []
+    for key, kind in (("pm", "PJ 管理ツール"), ("meeting", "会議ツール")):
+        x = tl.get(key) if isinstance(tl.get(key), dict) else {}
+        if filled(x.get("name")):
+            out.append({"kind": kind, "name": _join(x.get("name")), "use": _join(x.get("use") or x.get("note")),
+                        "owner": _join(x.get("owner"))})
+    return out
+
+
+def minutes_rows(doc: dict) -> list[dict]:
+    """議事録の承認の行。[{item, rule}]。"""
+    m = doc.get("minutes") if isinstance(doc.get("minutes"), dict) else {}
+    return [{"item": lab, "rule": _join(m.get(k))} for k, lab in MINUTES if filled(m.get(k))]
+
+
+def attach(srcs: dict) -> dict:
+    """原本の読み込み（{相対パス: 中身}）で、取り決めがあれば PJ 計画の原本に ATTACH で添える（PJ 計画書の節が読む。原本は 1 つのまま）。"""
+    k = srcs.get(FILE)
+    if not isinstance(k, dict) or not k or k.get("_broken"):
+        return srcs
+    for rel, doc in srcs.items():
+        if pathlib.PurePosixPath(rel).name == "plan.yaml" and isinstance(doc, dict) and not doc.get("_broken"):
+            srcs[rel] = {**doc, ATTACH: k}
+    return srcs
+
+
+def member_gaps(root: pathlib.Path) -> list[str]:
+    """決めることのある参画者で、名前（name）も部署（dept）も無い人の呼び名。"""
+    st = _read(root, "stakeholders.yaml") or {}
+    out = []
+    for it in st.get("items") or [] if isinstance(st, dict) else []:
+        if isinstance(it, dict) and filled(it.get("decides")) and not (filled(it.get("name")) or filled(it.get("dept"))):
+            out.append(str(it.get("label") or it.get("role") or it.get("id") or "?"))
     return out
 
 

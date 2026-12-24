@@ -62,7 +62,7 @@ management:   # PJ の運営（品質管理〜レビュー管理の節。PJ 計�
       within: ここに期限を書く
   operations:   # 運用保守
     policy: ''
-    team:   # 開発の体制と役割。任意
+    team:   # 開発の進め方の決まり。任意。担当の人数と呼び名はここに書かず、体制の表（plan.yaml の team）に書く
     - role: ここに役割を書く
       who:
       - SH-01
@@ -269,10 +269,7 @@ development:
       approve: ここに承認者を書く
   team:
     policy: ''
-    roles:
-    - role: ここに役割を書く
-      who: ここに誰を書く
-      duty: ここに役目を書く
+    escalate: ''   # 何回で上に上げるか（文）
     split:
     - work: ここに作業を書く
       maker: ここに作る担当がすることを書く

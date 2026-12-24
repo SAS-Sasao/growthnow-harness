@@ -483,7 +483,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>版と日付</td>
-<td><div class="cw xl">承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）から作り、変更の概要と承認者は <code>docs/00-project/revisions.yaml</code> に書く。タグを打つ前は「v(N+1)案」の行になる。2 版目からは改訂の種別（内容 / 誤字・体裁）と承認者を <code class="nw">revisions.yaml</code> に書く。内容の改訂は発注元、誤字・体裁だけの直しは開発側の PM が承認する（行の追加・削除と数字・ID の変更がある版は誤字・体裁にできない）</div></td>
+<td><div class="cw xl">承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）から作り、変更の概要と承認者は <code>docs/00-project/revisions.yaml</code> に書く。タグを打つ前は「v(N+1)案」の行になる。2 版目からは改訂の種別（内容 / 誤字・体裁）・理由・承認者を <code class="nw">revisions.yaml</code> に書く。小さい版（vN.M の形）は作らない。内容の改訂は発注元、誤字・体裁だけの直しは開発側の PM が承認する（行の追加・削除と数字・ID の変更がある版は誤字・体裁にできない）</div></td>
 </tr>
 <tr>
 <td>根拠の ID の出し方</td>
@@ -698,7 +698,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>第 5 部「開発計画」</td>
-<td><div class="cw xl">開発の方針・工程と入口・出口（図）・開発の体制と役割・開発の標準・開発環境とツール（図）・ソースの構成管理と変更の流れ（図）・進捗管理・開発の品質管理・リリースと移行への引き渡し の 9 節。原本は <code class="nw">plan.yaml</code> の <code class="nw">development</code>（形は <code class="nw">schemas.md</code> の「開発計画」）。方針は案件が書き、ほかは書かなければハーネスの進め方が出る。記載事項は <code>templates/checklists/dev-plan.yaml</code>（<code class="nw">DEV:</code>・spec_check の O3）</div></td>
+<td><div class="cw xl">開発の方針・工程と入口・出口（図）・開発の進め方の決まり・開発の標準・開発環境とツール（図）・ソースの構成管理と変更の流れ（図）・進捗管理・開発の品質管理・リリースと移行への引き渡し の 9 節。原本は <code class="nw">plan.yaml</code> の <code class="nw">development</code>（形は <code class="nw">schemas.md</code> の「開発計画」）。方針は案件が書き、ほかは書かなければハーネスの進め方が出る。記載事項は <code>templates/checklists/dev-plan.yaml</code>（<code class="nw">DEV:</code>・spec_check の O3）</div></td>
 </tr>
 <tr>
 <td>決定の記録の要約</td>

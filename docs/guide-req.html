@@ -503,7 +503,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>設計に入れるかを確かめる。目録の要件定義の文書の原本がそろい、中身が空でなく、検査のエラーが 0 件であること。通ったら PR をマージする。</li>
 <li>足りないまま設計に入りたいときは、オーナーが「足りないまま進めて」と言う。</li>
 <li>任意: 客先の承認を残すときは、<code>docs/00-project/revisions.yaml</code> に <code class="nw">summary</code>（その版で何を変えたか）と <code class="nw">approved_by</code>（承認者）を書く。手元で <code class="nw">spec_check.py --release req</code> のエラーを 0 件にし（高は直す。中は直すか<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">残す理由</a>を書く）、<code class="nw">--record-gate req/vN</code> でゲートの記録を足して <code class="nw">main</code> に入れてから、Actions の <code class="nw">req-release</code> を版の番号を入れて実行する。</li>
-<li>承認の後に直すときは、<code class="nw">revisions.yaml</code> に次の版（例 <code class="nw">req/v2</code>）の行を足し、改訂の種別 <code class="nw">kind</code>（<code class="nw">内容</code> / <code class="nw">誤字・体裁</code>。開発側の PM が決める）と承認者 <code class="nw">approved_by</code> を書く。内容の改訂は発注元の承認を取り直す。誤字・体裁だけの直しは開発側の PM が承認し、直した箇所を発注元に知らせる（発注元が内容の改訂だと申し出たら内容の改訂にする）。承認してから <code class="nw">req-release</code> で版の番号を打つ。</li>
+<li>承認の後に直すときは、<code class="nw">revisions.yaml</code> に次の版（例 <code class="nw">req/v2</code>）の行を足し、改訂の種別 <code class="nw">kind</code>（<code class="nw">内容</code> / <code class="nw">誤字・体裁</code>。開発側の PM が決める）・理由 <code class="nw">reason</code>・承認者 <code class="nw">approved_by</code> を書く。内容の改訂は発注元の承認を取り直す。誤字・体裁だけの直しは開発側の PM が承認し、直した箇所を発注元に知らせる（発注元が内容の改訂だと申し出たら内容の改訂にする）。承認してから <code class="nw">req-release</code> で版の番号を打つ。</li>
 </ol>
 </div>
 <div class="auto">

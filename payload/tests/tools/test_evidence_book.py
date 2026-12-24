@@ -767,3 +767,20 @@ def test_本物の_Excel_で刷ると成績書の本文は_9pt_以上で_画像�
     small, over = office_print_issues(out / "DOC-T06_結合テスト成績書_IT-01_電話の注文の受注登録から倉庫出荷指示まで.xlsx", tmp_path / "pdf")
     assert small >= 9.0, small
     assert over == [], over
+
+
+def test_案件に配る_workflow_は画面の画像と証跡を公開のリポジトリでは成果物に上げない():
+    """公開のリポジトリの Actions の成果物は、サインインした誰でも取れる（GitHub Docs「Downloading workflow artifacts」）。
+    画面の画像・成績書の記録を actions/upload-artifact で上げる段は、非公開のときだけ動く条件を持つ（統括の指示 2026-12-25。指摘 11 の続き）。"""
+    import re
+    bad = []
+    for wf in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        y = yaml.safe_load(wf.read_text(encoding="utf-8")) or {}
+        for jid, job in (y.get("jobs") or {}).items():
+            for st in job.get("steps") or []:
+                if not str(st.get("uses", "")).startswith("actions/upload-artifact"):
+                    continue
+                path = str((st.get("with") or {}).get("path", ""))
+                if re.search(r"visual/|out/evidence|\.png", path) and "github.event.repository.private" not in str(st.get("if", "")):
+                    bad.append(f"{wf.name} {jid} {st.get('name') or path}")
+    assert bad == [], bad

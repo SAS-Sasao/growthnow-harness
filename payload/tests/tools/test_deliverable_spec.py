@@ -310,14 +310,14 @@ def test_spec_check_の_N4_は案件の定義の誤りと抜けを知らせる(t
     assert got and any("DOC-R01" in i["msg"] for i in got)
 
 
-@pytest.mark.parametrize("where,text", [("purpose", "案件の目的を AI エージェントがそろえる。"),
+@pytest.mark.parametrize("where,text", [("purpose", "案件の目的を AI エージェントがそろえる。"),   # 定義で目的を差し替えると、要点でなくこの文が一覧に出る
                                         ("readers", "設計チームの Claude"), ("grain", "AI が 1 件ずつ")])
 def test_出来上がった定義書の全文で_目録と定義の_AI_の語を止める(tmp_path, where, text):
     cat = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
     r01 = next(d for d in cat["documents"] if d.get("id") == "DOC-R01")
     files = {"docs/00-project/tailoring.yaml": "items:\n  - {doc: DOC-R01, create: 作成する, decided_on: 2026-12-24}\n"}   # 読み手は一覧に出る成果物だけ
     if where == "purpose":
-        r01["purpose"] = text
+        files[DS.PROJECT_FILE] = yaml.safe_dump({"documents": [{"id": "DOC-R01", "purpose": text}]}, allow_unicode=True)
     elif where == "readers":
         r01["readers"] = [{"who": text, "why": "読む"}]
     else:
@@ -383,3 +383,50 @@ def test_定義書そのものの承認する人は目録に書いてある(tmp_
     cat = catalog(make(tmp_path))
     d = next(d for d in cat["documents"] if d["id"] == DS.DOC_ID)
     assert DS.approver(d, {}) == "発注元の PM"
+
+
+def test_一覧の要点は全成果物にあり_どの列も1行に収まる(tmp_path):
+    """行が折り返すと 1 枚に載る数が減り、読む人が頁をめくり続ける。要点を書き忘れた定義もここで止める。"""
+    cat = catalog(make(tmp_path))
+    defs = DS.definitions(ROOT)
+    for d in DS.documents(cat):
+        if DS.listed(d) and d.get("status") != "廃止":
+            assert 0 < len(DS.entry(defs, d).get("short_purpose") or "") <= 22, d["id"]
+    _, rows, widths = DS.overview(cat, {}, defs, {})
+    ws = render_slides.col_ws(int(render_slides.W - 2 * render_slides.MARGIN), widths, render_slides.MIN_PT)
+    for r in rows:
+        for cell, w in zip(r, ws):
+            assert render_slides.est_lines(cell, w - render_slides.Inches(0.14), render_slides.MIN_PT) == 1, (r[0], cell)
+
+
+def test_案件で目的だけを差し替えたら_要点でなく差し替えた全文を一覧に出す(tmp_path):
+    root = make(tmp_path, {DS.PROJECT_FILE: """
+        documents:
+          - {id: DOC-R01, purpose: この案件の業務要件を定める。}
+          - {id: DOC-R02, purpose: 長い全文を書く。, short_purpose: この案件の要点。}
+        """})
+    docs = {d["id"]: d for d in DS.targets(catalog(root))}
+    defs = DS.definitions(root)
+    assert DS.short_purpose(defs, docs["DOC-R01"]) == "この案件の業務要件を定める。"
+    assert DS.short_purpose(defs, docs["DOC-R02"]) == "この案件の要点。"
+
+
+def test_全成果物を作る案件でも一覧は少ない枚で読め_共通の注記は最後の表の下に置く(tmp_path):
+    cat = catalog(make(tmp_path))
+    items = "".join(f"  - {{doc: {d['id']}, create: 作成する, decided_on: 2026-12-24}}\n" for d in DS.targets(cat)
+                    if d["id"] not in (DS.DOC_ID, "DOC-X01"))
+    root = make(tmp_path, {"docs/00-project/tailoring.yaml": "items:\n" + items})
+    cat = catalog(root)
+    render_slides.FRONT[DS.DOC_ID] = {"revisions": render_forms.REVISIONS, "catalog": cat}
+    out = tmp_path / "x04.pptx"
+    render_slides.build(root, out, render_slides.mappings()[DS.DOC_ID], "off")
+    pages = [(sl, sh) for sl in Presentation(str(out)).slides for sh in sl.shapes if sh.name == DS.OVERVIEW_TABLE]
+    counts = [len(sh.table.rows) - 1 for _, sh in pages]
+    assert sum(counts) == len(DS.confirmed(cat))
+    assert len(pages) <= -(-sum(counts) // 12) and min(counts) >= render_slides.MIN_ROWS, counts
+    note = DS.COMMON_NOTES[0][:12]
+    has = [any(s.has_text_frame and note in s.text_frame.text.replace("\x0b", "") for s in sl.shapes) for sl, _ in pages]
+    assert has == [False] * (len(pages) - 1) + [True]
+    sl, table = pages[-1]
+    box = next(s for s in sl.shapes if s.name == "表の下の注記")
+    assert box.top >= table.top + table.height and box.top + box.height <= render_slides.TABLE_ROOM

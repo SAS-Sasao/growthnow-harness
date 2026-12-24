@@ -1,7 +1,12 @@
-# 汎用版のテスト（PR で回す。main への push では回さず、毎晩の nightly.yml が全件を回す）。
+# 汎用版のテスト（PR と main への push で回す。毎晩の nightly.yml が全件を回す）。
 # 目標: 普段の PR は 10 分以内に終わる。超えてきたら --durations の重いものを直すか、bin/ci_shard.py の目安の秒と組の数を見直す。
 #
-# - changes: 変わったのが md と docs/ だけなら、テストの組を飛ばして根の tests と手順書の HTML の確かめだけにする（決め方は bin/ci_changes.py）
+# PR は取り込み直さずに並べてマージする（main の守りは strict でない）。PR ごとの CI は他の PR と合わせた形を見ていないので、
+# main への push でも同じものを回して、合わせて初めて落ちるもの（意味の衝突）を拾う。main の実行は打ち切らない
+# （走っている間に来た push は待ちに入り、待ちの古いものは新しいものに置き換わる。最後の push の形は必ず回る）。
+#
+# - changes: 改版履歴の断片と版の決まりを見る（bin/release.py check。docs/changes/README.md）。
+#   変わったのが md と docs/ だけ、または版を出すだけの PR なら、テストの組を飛ばして根の tests と手順書の HTML の確かめだけにする（決め方は bin/ci_changes.py）
 # - shard: payload のテストはファイル単位で 3 組に分けて同時に回す（分け方は bin/ci_shard.py）。組の中でも pytest-xdist で
 #   ファイル単位に並べる（同じファイルのテストは同じプロセス）。1 組目は根の tests と手順書の HTML の確かめも回す
 # - html: Chromium が要るテスト（HTML の見た目の確かめ）。表の列が潰れる等は、撮らないと分からないので PR で止める
@@ -13,13 +18,15 @@ name: ci
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -32,11 +39,16 @@ jobs:
         with:
           fetch-depth: 2   # HEAD は PR を base に入れた形のコミット。1 つ目の親との差が PR の変更
       - id: judge
-        name: 文書だけの変更かを決める
+        name: 断片と版の決まりを見て、文書だけの変更かを決める
         run: |
           set -euo pipefail
           git -c core.quotepath=false diff --name-only --no-renames HEAD^1 HEAD | tee "$RUNNER_TEMP/changed.txt"
-          python3 bin/ci_changes.py < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
+          # HEAD^1 は、PR では base の先、main への push では 1 つ前の main（merge commit の 1 つ目の親）
+          python3 bin/release.py check --base HEAD^1 --head HEAD | tee "$RUNNER_TEMP/release.txt"
+          docs_only=$(python3 bin/ci_changes.py < "$RUNNER_TEMP/changed.txt" | cut -d= -f2)
+          # 版を出すだけの PR（harness.yaml の版・改版履歴・断片の削除だけ）は、payload のテストの組を飛ばす。中身は前の push で回っている
+          if grep -qx 'release_only=true' "$RUNNER_TEMP/release.txt"; then docs_only=true; fi
+          echo "docs_only=$docs_only" | tee -a "$GITHUB_OUTPUT"
 
   shard:
     needs: changes

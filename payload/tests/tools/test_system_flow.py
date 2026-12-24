@@ -26,6 +26,7 @@ items:
   - {id: SH-03, role: 経理の担当, dept: 経理部, side: 社内}
 """
 BUSINESS = """
+overview: {system: 販売管理システム}
 processes:
   - id: BP-01
     name: 受注
@@ -50,6 +51,8 @@ processes:
       - {id: BP-02-S01, actor: system, step: 出荷の指示を倉庫へ送る, means: auto, fn: [FN-006], next: OC-2}
   - id: BP-09
     name: 全体（受注から出荷までのつなぎ）
+    on_overview: false
+    on_overview_note: ほかの業務のつなぎ
     flow:
       - {id: BP-09-S01, actor: SH-02, step: 全体をつなぐ}
 """
@@ -124,9 +127,71 @@ def test_全体の図は業務ごとの段で_つなぎの業務は除く():
     assert [n for _, n in m["bands"]] == ["受注", "出荷指示"]
     assert ("BP-01", "BP-02", "") in m["edges"]
     rows = sf.table_rows(d, m)
-    assert {r["who"] for r in rows if r["bp"] == "受注"} == {"医療機関の担当者", "営業事務", "経理の担当", "新しいシステム"}
-    d["business-requirements"]["processes"][1]["in_overview"] = False
-    assert [n for _, n in sf.overview_model(d, sf.Refs(d))["bands"]] == ["受注"]
+    assert {r["who"] for r in rows if r["bp"] == "受注"} == {"医療機関の担当者", "営業事務", "経理の担当", "販売管理システム"}
+    d["business-requirements"]["processes"][1].update(on_overview=False, on_overview_note="移行のときだけ")
+    m = sf.overview_model(d, sf.Refs(d))
+    assert [n for _, n in m["bands"]] == ["受注"]
+    html = dg.render_figure("system_flow", d, doc_id="DOC-R02")
+    assert "全体図に描かない業務" in html and "出荷指示（移行のときだけ）" in html
+
+
+def test_作るシステムの呼び名は業務全体図と同じ所から取る():
+    d = data()
+    assert "販売管理システム" in [h[2] for h in sf.layout(sf.overview_model(d, sf.Refs(d)))[0]["heads"]]
+    del d["business-requirements"]["overview"]
+    for m in (sf.overview_model(d, sf.Refs(d)), sf.detail_model(d, sf.Refs(d), "BP-01")):
+        assert "この案件で作るシステム" in [h[2] for h in sf.layout(m)[0]["heads"]]
+        assert "この案件で作るシステム" in {r["who"] for r in sf.table_rows(d, m)}
+
+
+def _with_partners() -> dict:
+    d = data()
+    d["business-requirements"]["overview"]["parties"] = [{"name": "銀行", "kind": "org"}]
+    d["business-requirements"]["items"] = [{"id": "BR-001", "process": "BP-01"}, {"id": "BR-002", "process": "BP-02"}]
+    d["functional-requirements"]["items"] += [
+        {"id": "FN-011", "name": "会計システムへの仕訳の送信", "kind": "外部IF", "br": ["BR-001"]},
+        {"id": "FN-012", "name": "銀行からの入金の明細の取込", "kind": "外部IF", "br": ["BR-001"]},
+        {"id": "FN-013", "name": "出荷の実績の連携（倉庫管理システム）", "kind": "外部IF", "br": ["BR-002"]},
+        {"id": "FN-014", "name": "注文の取込", "kind": "外部IF", "br": ["BR-001"]}]
+    dg.set_people(d)
+    return d
+
+
+def test_外部IFの相手を列にして向きの分かるものだけ矢じりを付ける():
+    d = _with_partners()
+    pages = sf.layout(sf.overview_model(d, sf.Refs(d)))
+    heads = {h[2] for p in pages for h in p["heads"]}
+    assert {"会計システム", "銀行", "倉庫管理システム"} <= heads, heads
+    subs = {h[2]: h[3] for p in pages for h in p["heads"]}
+    assert (subs["会計システム"], subs["銀行"]) == ("外部のシステム", "外部の相手"), subs
+    got = {}
+    for p in pages:
+        for ln in p["lines"]:
+            for e, way in (("to", "out"), ("from", "in")):
+                if "-ext-if:" in ln[e]:
+                    got[ln[e].split("-ext-if:")[1]] = (way, ln["noarrow"], ln["kind"])
+        assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
+    assert got == {"会計システム": ("out", False, "info"), "銀行": ("in", False, "info"),
+                   "倉庫管理システム": ("out", True, "info")}, got
+    html = dg.render_figure("system_flow", d, doc_id="DOC-R02")
+    assert "相手の記載が無い外部 IF は描いていない" in html and "注文の取込" in html
+
+
+def test_手順が使う外部IFは業務の図にも相手を出す():
+    d = _with_partners()
+    d["business-requirements"]["processes"][0]["flow"][-1]["fn"] = ["FN-005", "FN-011"]
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    pages = sf.layout(m)
+    assert "会計システム" in {h[2] for p in pages for h in p["heads"]}
+    assert any("会計システム" in r["ext"] for r in sf.table_rows(d, m))
+    for p in pages:
+        assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
+
+
+def test_題の数え方は業務全体図と同じ():
+    d = _people(n_in=1, n_ext=0, main_steps=12)
+    dg.set_people(d)
+    assert "（12 の業務）" in dict(sf.overview_model(d, sf.Refs(d))["title"])["範囲"]
 
 
 def test_分けた業務は機能を使う手順に絞る():
@@ -179,7 +244,7 @@ def test_形と線の種類は凡例に出る():
     page = pages_of("BP-01")[0]
     kinds = {k for k, _ in page["legend"]}
     assert {"start", "end", "work", "syswork", "func", "screen", "data", "decision", "flow", "info"} <= kinds
-    assert [h[2] for h in page["heads"]][-1] == "新しいシステム"
+    assert [h[2] for h in page["heads"]][-1] == "販売管理システム"
     assert [v for _, v in page["title"]][0] == "受注"
 
 
@@ -202,7 +267,7 @@ def test_図の種類に登録されている():
     import spec_check
     assert "system_flow" in dg.KINDS and "system_flow" in spec_check.FIG_KINDS
     html = dg.render_figure("system_flow", data(), doc_id="DOC-R02")
-    assert "凡例" in html and "新しいシステム" in html and "Web 注文" in html
+    assert "凡例" in html and "販売管理システム" in html and "Web 注文" in html
 
 
 def test_要件定義書のHTMLは図と対の表だけを出す(tmp_path):
@@ -237,7 +302,7 @@ def test_スライドに図と対の表の枚が出る(tmp_path):
     mp.write_text(yaml.safe_dump(m, allow_unicode=True), encoding="utf-8")
     res = rs.render(root, root / "out", mapping_path=mp)
     titles = [s.shapes.title.text for s in Presentation(res["path"]).slides if s.shapes.title is not None]
-    assert any("システム化業務フロー" in t and "業務 2 つ" in t for t in titles)
+    assert any("システム化業務フロー" in t and "2 つの業務で" in t for t in titles)
     assert any("対の表" in t for t in titles)
 
 
@@ -591,3 +656,22 @@ def test_Excelの凡例の終了と画面は図と同じ作り():
     kinds = {k for k, _ in page["legend"]}
     want = ("start" in kinds) + 2 * ("end" in kinds) + ("conn" in kinds)   # 終了は二重の丸（外と中）
     assert legend.count('prst="ellipse"') == want, (legend.count('prst="ellipse"'), want, kinds)
+
+
+def test_分かれ目の下を共に使う線は_すぐ下で離す():
+    shapes = {"d": {"id": "d", "shape": "decision", "x": 6, "y": 189, "w": 104, "h": 58},
+              "a": {"id": "a", "shape": "work", "x": 6, "y": 278, "w": 104, "h": 35}}
+    lines = [{"from": "d", "to": "a", "pts": [(58, 247), (58, 278)], "kind": "work"},
+             {"from": "d", "to": "b", "pts": [(58, 247), (58, 267), (3, 267), (3, 318), (200, 318)], "kind": "work"}]
+    sf._split_early(shapes, lines)
+    assert lines[1]["pts"] == [(58, 247), (58, 252.0), (3, 252.0), (3, 318), (200, 318)], lines[1]["pts"]
+    assert lines[0]["pts"] == [(58, 247), (58, 278)]
+
+
+def test_条件の札は形に重ねず_入らなければ_2_行にする():
+    shapes = {"d": {"id": "d", "shape": "decision", "x": 0, "y": 0, "w": 100, "h": 80}}
+    lines = [{"from": "d", "to": "e", "pts": [(100, 40), (108, 40), (108, 300)], "kind": "work", "when": "了承が無い", "mail": False},
+             {"from": "d", "to": "b", "pts": [(50, 80), (50, 300)], "kind": "work", "when": "", "mail": False}]
+    (lb,) = sf._labels(shapes, lines, 320.0, 116.0)
+    assert lb["rows"] == ["了承が", "無い"]
+    assert FL.check_label_clear(list(shapes.values()), [lb]) == [] and FL.check_labels(lines, [lb]) == []

@@ -1,6 +1,6 @@
 """system_flow — システム化業務フロー（誰が・どのシステムを使って・何をするか）。
 
-列が「誰（社外の人・社内の人）」と「どのシステム（新しいシステム・外部のシステム）」で、上から下へ流れる図。
+列が「誰（社外の人・社内の人）」と「どのシステム（作るシステム・外部のシステムや相手）」で、上から下へ流れる図。
 人の列には作業（四角）・システム作業（角丸。画面や機能を使う作業）・分岐（ひし形）、システムの列には
 画面（モニタの形）→ システム機能（二重の角丸）→ データ（円柱）を置く。作業の流れは実線、情報の流れは点線。
 
@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 from xml.sax.saxutils import escape as xesc
 
+import business_overview as BO
 import diagrams as DG
 import figure_lint as FL
 
@@ -68,6 +69,7 @@ class Refs:
     """手順の使う画面・機能・データを原本から引く。level: req（要件の想定）/ design（設計の一覧と CRUD）。"""
 
     def __init__(self, data: dict, level: str = "req", entities: list[dict] | None = None):
+        self._externals(data)
         req_sc = _items(data, "functional-requirements", "screens")
         by_id = {_s(x.get("id")): x for x in req_sc}
         self.screens: dict[str, dict] = {}
@@ -109,6 +111,28 @@ class Refs:
                 self.data = crud
             self.names.update(ents)
 
+    def _externals(self, data: dict) -> None:
+        """作るシステムの呼び名と外の相手。業務全体図（business_overview）と同じ鍵・同じ読み方にする。"""
+        self.system = BO.system_name(data)
+        found, unknown = BO.fn_externals(data)
+        self.ifs: dict[str, dict] = {e["fn"]: e for e in found}       # 外部 IF の機能 → 相手・向き・渡すもの・業務
+        self.unknown_if: list[tuple[str, str]] = unknown              # 相手の分からない外部 IF（名前, ID）
+        self.orgs = {BO.party_key(_s(r.get("name"))) for r in _list(BO.config(data).get("parties"))
+                     if isinstance(r, dict) and _s(r.get("kind")) not in ("", "system", "システム")}
+        self.ext_lanes: dict[str, tuple[str, dict]] = {}              # 相手の鍵 → 業務の流れに出る外部のシステムの列
+        for b in _bps(data):
+            model = DG.flow_model(data, str(b["id"])) or {"nodes": []}
+            for n in model["nodes"]:
+                if n["lane"]["type"] == "external":
+                    self.ext_lanes.setdefault(BO.party_key(n["lane"]["role"]), (n["lane"]["key"], n["lane"]))
+                for e in n["ext"]:
+                    self.ext_lanes.setdefault(BO.party_key(e), (e, _ext_lane(e, e)))
+
+    def party_lane(self, party: str) -> tuple[str, dict]:
+        """外部 IF の相手の列。業務の流れに同じ相手がいればその列にする。"""
+        k = BO.party_key(party)
+        return self.ext_lanes.get(k) or (f"if:{k}", _ext_lane(f"if:{k}", party, "外部の相手" if k in self.orgs else "外部のシステム"))
+
     def screens_of(self, st: dict, human: bool, actor: str, bp: str) -> list[str]:
         if "screen" in st:
             return _uniq(self.screens.get(_s(x), {}).get("name") or _s(x) for x in _list(st.get("screen")))
@@ -134,6 +158,33 @@ class Refs:
         return _uniq([n for n, w in rows if w] + [n for n, _ in rows])
 
 
+def _ext_lane(key: str, role: str, org: str = "外部のシステム") -> dict:
+    return {"key": key, "type": "external", "org": org, "role": role, "ref": None}
+
+
+def _add_if(n: dict, lanes: dict, refs: "Refs", e: dict) -> None:
+    """節 n に、外部 IF e の相手の列と、渡すもの・向きを足す。"""
+    key, lane = refs.party_lane(e["system"])
+    lanes.setdefault(key, lane)
+    n["ext"] = _uniq(n["ext"] + [key])
+    n["if"][key] = _uniq(n["if"].get(key, []) + [(e["what"], e["dir"] or "")])
+
+
+def _merge_if(a: dict, b: dict) -> None:
+    for k, v in b["if"].items():
+        a["if"][k] = _uniq(a["if"].get(k, []) + v)
+
+
+def _way(ifs: list[tuple[str, str]]) -> str:
+    """相手の箱の線の向き: in（相手 → システム）・out・""（双方向や記載なし。矢じりを付けない）。"""
+    ways = {d for _, d in ifs}
+    return ways.pop() if len(ways) == 1 and ways <= {"in", "out"} else ""
+
+
+def _if_text(ifs: list[tuple[str, str]]) -> str:
+    return _short([w for w, _ in ifs], 2) + ("（双方向）" if {d for _, d in ifs} == {"both"} else "")
+
+
 # ---------------------------------------------------------------- 手順の並び（図と表の元）
 def _missing(st: dict, human: bool, n: dict) -> list[str]:
     """原本に書いていない（未記載）欄。手順の作りから、もともと無い（該当なし）と分かる欄は入れない。
@@ -157,15 +208,12 @@ def _bps(data: dict) -> list[dict]:
 
 
 def overview_bps(data: dict) -> list[str]:
-    """全体の図に並べる業務（業務の順）。名前に「全体・横断・共通」を含む業務（つなぎの要約）と in_overview: false は除く。"""
-    import design_books as DB
-    import flow_sheet
-    return [str(b["id"]) for b in flow_sheet.process_order(data)
-            if b.get("in_overview") is not False and not any(w in _s(b.get("name")) for w in DB.COMMON_WORDS)]
+    """全体の図に並べる業務。業務全体図と同じ（`on_overview: false` は描かない。順も同じ）。"""
+    return [str(b["id"]) for b in BO.processes(data)[0]]
 
 
 def _node(key, kind, lane, text="", bp="", no=None) -> dict:
-    return {"key": key, "kind": kind, "lane": lane, "text": text, "bp": bp, "no": no, "screen": [], "func": [], "report": [], "data": [], "ext": [], "miss": [],
+    return {"key": key, "kind": kind, "lane": lane, "text": text, "bp": bp, "no": no, "screen": [], "func": [], "report": [], "data": [], "ext": [], "if": {}, "miss": [],
             "mail": False, "start": False, "end": "", "full": [text] if text else []}
 
 
@@ -205,8 +253,11 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
             x["data"] = refs.data_of(st)
             x["mail"] = _s(st.get("means")).lower() == "email"
             for e in n["ext"]:
-                lanes.setdefault(e, {"key": e, "type": "external", "org": "外部のシステム", "role": e, "ref": None})
+                lanes.setdefault(e, _ext_lane(e, e))
                 x["ext"].append(e)
+            for f in DG._ids_in(st.get("fn")):
+                if f in refs.ifs and refs.party_lane(refs.ifs[f]["system"])[0] != lk:
+                    _add_if(x, lanes, refs, refs.ifs[f])
             x["miss"] = _missing(st, human, x)
         nodes[n["key"]] = x
     edges = [(nodes[e["a"]]["key"], nodes[e["b"]]["key"], e["when"]) for e in model["edges"] if e["a"] in nodes and e["b"] in nodes]
@@ -267,8 +318,10 @@ def detail_model(data: dict, refs: Refs, bp_id: str, fns: set[str] | None = None
     model = DG.flow_model(data, bp_id) or {}
     ends = [n["text"].removeprefix("終了: ") for n in model.get("nodes", []) if n["kind"] == "end" and not n.get("unknown")]
     scope = f"{model.get('trigger') or 'きっかけ不明'}〜{_short(ends, 2) or '結果不明'}"
+    used = {f for st in _list(bp.get("flow")) if isinstance(st, dict) for f in DG._ids_in(st.get("fn"))}
     return {"title": [("業務", DG.label_of(bp, "name")), ("部署", dept), ("範囲", scope)],
-            "nodes": nodes, "edges": edges, "lanes": lanes, "bands": []}
+            "nodes": nodes, "edges": edges, "lanes": lanes, "bands": [], "system": refs.system,
+            "notes": _gap_notes(nodes, [(n, i) for n, i in refs.unknown_if if i in used])}
 
 
 def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> dict | None:
@@ -295,7 +348,11 @@ def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> d
                 g["texts"].append(x["text"])
             for k in ("screen", "func", "report", "data", "ext", "miss"):
                 g[k] = _uniq(g[k] + x[k])
+            _merge_if(g, x)
             g["mail"] = g["mail"] or x["mail"]
+        for e in refs.ifs.values():   # 業務全体図と同じく、要件（BR）からたどる業務の外部 IF も出す
+            if bp_id in e["procs"] and group:
+                _add_if(group.get(SYS) or next(iter(group.values())), lanes, refs, e)
         if not group:
             continue
         owner = {x["key"]: x["lane"] for x in steps}
@@ -304,7 +361,8 @@ def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> d
                 group[owner[b]]["recv"] = True
         for g in group.values():
             for e in g["ext"]:
-                lanes.setdefault(e, ls[e])
+                if e not in lanes:
+                    lanes[e] = ls[e]
         nodes += list(group.values())
         bands.append((bp_id, DG.label_of(bps[bp_id], "name")))
     if not nodes:
@@ -313,8 +371,25 @@ def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> d
     edges = [(a, _s(n), "") for a in have for n in _list(bps[a].get("next_process")) if _s(n) in have and _s(n) != a]
     title = [("業務", "業務の全体"),
              ("部署", _short(_uniq(lanes[k].get("org") or lanes[k]["role"] for k in lanes if lanes[k]["type"] == "user"), 3) or "—"),
-             ("範囲", f"{bands[0][1]}〜{dict(bands)[_last(have, edges)]}（業務 {len(bands)} つ）")]
-    return {"title": title, "nodes": nodes, "edges": edges, "lanes": lanes, "bands": bands}
+             ("範囲", f"{bands[0][1]}〜{dict(bands)[_last(have, edges)]}（{_count(len(bands))}）")]
+    off = [(_s(b.get("name") or b.get("id")), _s(b.get("on_overview_note"))) for b in BO.processes(data)[1]]
+    notes = ([BO.excluded_note(off)] if off else []) + _gap_notes(nodes, refs.unknown_if)
+    return {"title": title, "nodes": nodes, "edges": edges, "lanes": lanes, "bands": bands, "system": refs.system, "notes": notes}
+
+
+def _count(n: int) -> str:
+    from render_slides import count_of   # 題の数え方は 1 か所（10 からは「14 の業務」）
+    return count_of(n, "業務")
+
+
+def _gap_notes(nodes: list[dict], unknown: list[tuple[str, str]]) -> list[str]:
+    """原本に記載が無くて描けない・向きを示せないもの。図の注に出す。"""
+    out = []
+    if unknown:
+        out.append("相手の記載が無い外部 IF は描いていない: " + "・".join(n for n, _ in unknown))
+    if any(d == "" for n in nodes for v in n["if"].values() for _, d in v):
+        out.append("矢じりの無い点線は、向きの記載が無いか双方向の外部 IF")
+    return out
 
 
 def _last(ids: list[str], edges: list) -> str:
@@ -377,7 +452,7 @@ def _used(nodes: list[dict]) -> set[str]:
 def merge_same_lanes(m: dict) -> dict:
     """担当は、関わる業務と使うシステムが同じものだけを 1 列にまとめる（社内と社外は分ける）。ほかは名前の列を残す。
     まとめた列は lanes の members に担当の名前を持ち、箱に自分の名前を添える。m の中身は書き換えず、新しい m を返す。"""
-    nodes = [dict(n) for n in m["nodes"]]
+    nodes = [{**n, "if": dict(n["if"])} for n in m["nodes"]]
     lanes = dict(m["lanes"])
     same: dict[tuple, list[str]] = {}
     for k, ln in lanes.items():
@@ -407,6 +482,7 @@ def merge_same_lanes(m: dict) -> dict:
             continue
         for k in ("texts", "screen", "func", "report", "data", "ext", "notes", "miss"):
             g[k] = _uniq(g.get(k, []) + n.get(k, []))
+        _merge_if(g, n)
         g["mail"] = g["mail"] or n["mail"]
         g["recv"] = g.get("recv") or n.get("recv")
     return {**m, "nodes": list(merged.values()), "lanes": lanes}
@@ -565,11 +641,17 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
     for e in n["ext"]:
         if e == lane or e not in lx:
             continue
-        b = _box(f"{key}-ext-{len(shapes)}", "ext", lx[e] + lw[e] / 2 - EXT_W / 2, EXT_W, _short(n["func"] or n["report"], 1) or "データの受け渡し")
+        ifs = n["if"].get(e, [])
+        text_ = _if_text(ifs) if ifs else _short(n["func"] or n["report"], 1) or "データの受け渡し"
+        b = _box(f"{key}-ext-{len(shapes)}", "ext", lx[e] + lw[e] / 2 - EXT_W / 2, EXT_W, text_)
         b.update(y=y, node=key)
         shapes.append(b)
         src = used[-1]["id"] if used else key
-        inner.append((src, b["id"], "right", "left", "info"))
+        way = _way(ifs) if ifs else "out"
+        if way == "in":
+            inner.append((b["id"], src, "left", "right", "info"))
+        else:
+            inner.append((src, b["id"], "right", "left", "info", way == ""))
     if n["end"] and n["kind"] != "end":
         yb = max(s["y"] + s["h"] for s in shapes if s.get("node") == key)
         ax = next((s for s in shapes if s["id"] == key), used[-1] if used else shapes[0])
@@ -618,10 +700,10 @@ def _heads(m: dict, keys: list[str], lx: dict, lw: dict) -> list[tuple]:
     for k in keys:
         ln = m["lanes"].get(k) or {}
         if k == SYS:
-            out.append((lx[k], lw[k], "新しいシステム", ""))
+            out.append((lx[k], lw[k], m["system"], ""))
             continue
         org, role = _s(ln.get("org")), _s(ln.get("role"))
-        sub = "外部のシステム" if ln.get("type") == "external" else (org if org != role else "")
+        sub = (org if org == "外部の相手" else "外部のシステム") if ln.get("type") == "external" else (org if org != role else "")
         out.append((lx[k], lw[k], role, sub))
     return out
 
@@ -661,6 +743,7 @@ def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, b
                     x[k] += dy
         bottom += dy
     _route(shapes, lines, 0.0, right, title_h + head_h + 2, bottom)
+    _split_early(shapes, lines)
     labels = _labels(shapes, lines, bottom, right)
     kinds = {s["shape"] for s in shapes.values()} | {("flow" if x["kind"] == "work" else x["kind"]) for x in lines}
     if any(x["mail"] for x in lines):
@@ -671,8 +754,39 @@ def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, b
             "shapes": list(shapes.values()), "lines": lines, "labels": labels, "legend": legend, "page": p + 1, "pages": n}
 
 
-def _line(a, b, fs, ts, kind, when="", mail=False) -> dict:
-    return {"from": a, "to": b, "from_side": fs, "to_side": ts, "kind": kind, "when": when, "mail": mail}
+SPLIT = 5.0   # 分かれ目の下の辺から、横へ折れる線が幹を離れるまで
+
+
+def _split_early(shapes: dict, lines: list[dict]) -> None:
+    """分かれ目の下の辺を 2 本以上が使うとき、横へ折れる線はすぐ下で離す。
+
+    共通の幹が長いと、真っすぐ下の線の条件の札がどちらの線のものか分からない。離した後の区間に札を置けるようにする。
+    """
+    downs: dict[str, list[dict]] = {}
+    for ln in lines:
+        a, pts = shapes[ln["from"]], ln["pts"]
+        if a["shape"] == "decision" and len(pts) >= 2 and abs(pts[0][1] - a["y"] - a["h"]) < 0.5:
+            downs.setdefault(ln["from"], []).append(ln)
+    for group in downs.values():
+        for ln in group:
+            pts = [tuple(p) for p in ln["pts"]]
+            if len(group) < 2 or len(pts) < 4 or abs(pts[1][1] - pts[2][1]) > 0.5 or pts[1][1] <= pts[0][1] + SPLIT:
+                continue
+            y = pts[0][1] + SPLIT
+            moved = [pts[0], (pts[1][0], y), (pts[2][0], y), *pts[3:]]
+            others = [x for x in lines if x is not ln]
+            if not FL.check_through(list(shapes.values()), [{**ln, "pts": moved}]) and \
+                    not any(_on_top(moved[1], moved[2], p, q) for x in others for p, q in zip(x["pts"], x["pts"][1:])):
+                ln["pts"] = moved
+
+
+def _on_top(a, b, p, q) -> bool:
+    """横の区間 a-b が、別の線の横の区間 p-q と重なって走るか。"""
+    return abs(p[1] - q[1]) < 0.5 and abs(a[1] - p[1]) < 2.0 and min(max(a[0], b[0]), max(p[0], q[0])) - max(min(a[0], b[0]), min(p[0], q[0])) > 2.0
+
+
+def _line(a, b, fs, ts, kind, when="", mail=False, noarrow=False) -> dict:
+    return {"from": a, "to": b, "from_side": fs, "to_side": ts, "kind": kind, "when": when, "mail": mail, "noarrow": noarrow}
 
 
 # 全体の図の幅（システムの列は画面 → 機能 → データを横に並べて 1 業務 1 段にする）
@@ -747,12 +861,18 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
     for e in _uniq(x for n in mine for x in n["ext"]):
         if e not in lx:
             continue
+        ifs = _uniq(i for n in mine for i in n["if"].get(e, []))
         key = next((n["key"] for n in mine if n["lane"] == e), None)
+        way = "out"
         if key is None:
             key = f"{bp}-ext-{e}"
-            shapes[key] = _box(key, "ext", lx[e] + lw[e] / 2 - O_EXT / 2, O_EXT, "データの受け渡し")
-        if f"{bp}-func" in shapes:
-            lines.append(_line(f"{bp}-func", key, "right", "left", "info"))
+            shapes[key] = _box(key, "ext", lx[e] + lw[e] / 2 - O_EXT / 2, O_EXT, _if_text(ifs) if ifs else "データの受け渡し")
+            way = _way(ifs) if ifs else "out"
+        target = next((k for k in (f"{bp}-func", f"{bp}-report", f"{bp}-data", f"{bp}-screen") if k in shapes), None)
+        if target and way == "in":
+            lines.append(_line(key, target, "left", "right", "info"))
+        elif target:
+            lines.append(_line(target, key, "right", "left", "info", noarrow=way == ""))
     for n in mine:   # 外部のシステムが受け持つ手順の箱は、新しいシステムと情報の流れでつなぐ
         k = n["key"]
         if m["lanes"][n["lane"]]["type"] == "external" and f"{bp}-func" in shapes and not any(k in (x["from"], x["to"]) for x in lines):
@@ -881,7 +1001,7 @@ def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
                            or any(s["id"] == n["key"] and n["lane"] != SYS
                                   and not (n.get("recv") and m["lanes"][n["lane"]]["type"] == "external") for n in m["nodes"])
                            or (str(s["id"]).startswith("biz-") and s["id"][4:] not in nexts)
-                           or str(s["id"]).endswith(("-screen", "-func", "-report", "-data"))}
+                           or str(s["id"]).endswith(("-screen", "-func", "-report", "-data")) or "-ext-" in str(s["id"])}
         out.append(page)
     return out
 
@@ -924,7 +1044,7 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
             for sh, inner in parts:
                 for s in sh:
                     shapes[s["id"]] = {**s, "y": s["y"] + y}
-                lines += [_line(a, b, fs, ts, k) for a, b, fs, ts, k in inner]
+                lines += [_line(a, b, fs, ts, k, noarrow=bool(rest and rest[0])) for a, b, fs, ts, k, *rest in inner]
             y += h + ROW_GAP
         bottom = max([s["y"] + s["h"] for s in shapes.values()] + [top]) + 12
         outgoing = [e for e in cross if page_of[e[0]] == p]
@@ -991,7 +1111,7 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
         _fan_out(shapes, lines)
         page = _page(m, shapes, lines, _heads(m, keys, lx, lw), right, bottom, p, len(pages))
         entered = {b for _, b, _ in m["edges"]}
-        page["entries"] = {s["id"] for s in page["shapes"] if str(s["id"]).startswith("from-")
+        page["entries"] = {s["id"] for s in page["shapes"] if str(s["id"]).startswith("from-") or "-ext-" in str(s["id"])
                            or (s.get("node") and s["node"] not in entered and s["id"] == _anchor(by[s["node"]], shapes, False))}
         out.append(page)
     return out
@@ -1075,6 +1195,16 @@ def _label_w(text: str) -> float:
     return sum(1.0 if ord(c) > 255 else 0.7 for c in text) * PT + 12
 
 
+def _halves(text: str) -> list[str]:
+    """札を 2 行に分ける。真ん中に近い区切り（「・」と助詞の後）で切り、無ければ真ん中で切る。"""
+    if len(text) < 4:
+        return [text]
+    mid = len(text) / 2
+    cuts = [i + 1 for i, c in enumerate(text[:-2]) if c in "・がをにはので、 " and i >= 1]
+    at = min(cuts, key=lambda i: abs(i - mid)) if cuts else round(mid)
+    return [text[:at].strip(), text[at:].strip()]
+
+
 def _labels(shapes: dict, lines: list[dict], bottom: float, right: float) -> list[dict]:
     """線の条件の札と、メール送信の印の置き場所。箱と線に重ねず、自分の線に一番近く、始点の側（figure_lint の決まり）。"""
     taken = [(s["x"], s["y"], s["x"] + s["w"], s["y"] + s["h"]) for s in shapes.values()]
@@ -1090,29 +1220,38 @@ def _labels(shapes: dict, lines: list[dict], bottom: float, right: float) -> lis
         text = ln["when"] or ("メール送信" if ln["mail"] else "")
         if not text:
             continue
-        w = _label_w(text)
-        h = 14.0
         pts = ln["pts"]
-        cands = []
-        if ln.get("trunk"):   # 幹から分けた線の札は、分かれた後の丸への縦の区間の脇に置く
-            x, y = pts[-1][0], pts[-1][1] - h - 2   # 丸のすぐ上（横の道から離す）
-            cands = [(x + 3, y), (x - w - 3, y)]
-        for (x1, y1), (x2, y2) in zip(pts, pts[1:]) if not cands else []:
-            for f in (0.15, 0.3, 0.5, 0.7, 0.85, 1.0):
-                x, y = x1 + (x2 - x1) * f, y1 + (y2 - y1) * f
-                if abs(x1 - x2) < 0.5:
-                    cands += [(x + 3, y - h / 2), (x - w - 3, y - h / 2)]
-                else:
-                    cands += [(x - w / 2, y - h - 2), (x - w / 2, y + 2), (x + 2, y - h - 2), (x - w - 2, y - h - 2)]
-        cands = [c for c in cands if c[0] >= 0 and c[0] + w <= right and c[1] + h <= bottom] or [(pts[0][0], pts[0][1])]   # 図の枠の中
 
-        def cost(c, ln=ln, w=w, h=h):
-            lb = {"x": c[0], "y": c[1], "w": w, "h": h, "text": "", "from": ln["from"], "to": ln["to"]}
-            return (len(FL.check_labels(lines, [lb])), round(hit(c[0], c[1], w, h)), FL.arc_position(lb, ln["pts"]))
+        def cost(c, ln=ln):
+            x, y, w, h, rows_ = c
+            lb = {"x": x, "y": y, "w": w, "h": h, "text": "", "from": ln["from"], "to": ln["to"]}
+            return (len(FL.check_label_clear(list(shapes.values()), [lb])), len(FL.check_labels(lines, [lb])),
+                    round(hit(x, y, w, h)), len(rows_), FL.arc_position(lb, ln["pts"]))
 
-        spot = min(cands, key=cost)
-        taken.append((spot[0], spot[1], spot[0] + w, spot[1] + h))
-        out.append({"x": spot[0], "y": spot[1], "w": w, "h": h, "text": text, "mail": ln["mail"], "from": ln["from"], "to": ln["to"]})
+        best = None
+        for rows_ in ([text], _halves(text)):   # 1 行で形や線を避けられないときだけ 2 行にする
+            w = max(_label_w(r) for r in rows_)
+            h = 14.0 + LH * (len(rows_) - 1)
+            cands = []
+            if ln.get("trunk"):   # 幹から分けた線の札は、分かれた後の丸への縦の区間の脇に置く
+                x, y = pts[-1][0], pts[-1][1] - h - 2   # 丸のすぐ上（横の道から離す）
+                cands = [(x + 3, y), (x - w - 3, y)]
+            for (x1, y1), (x2, y2) in zip(pts, pts[1:]) if not cands else []:
+                for f in (i / 20 for i in range(1, 21)):   # 形の間の狭い空きにも置けるように細かく試す
+                    x, y = x1 + (x2 - x1) * f, y1 + (y2 - y1) * f
+                    if abs(x1 - x2) < 0.5:
+                        cands += [(x + 3, y - h / 2), (x - w - 3, y - h / 2)]
+                    else:
+                        cands += [(x - w / 2, y - h - 2), (x - w / 2, y + 2), (x + 2, y - h - 2), (x - w - 2, y - h - 2)]
+            cands = [c for c in cands if c[0] >= 0 and c[0] + w <= right and c[1] + h <= bottom] or [(pts[0][0], pts[0][1])]   # 図の枠の中
+            got = min(((x, y, w, h, rows_) for x, y in cands), key=cost)
+            if best is None or cost(got) < cost(best):
+                best = got
+            if not any(cost(best)[:2]):
+                break
+        x, y, w, h, rows_ = best
+        taken.append((x, y, x + w, y + h))
+        out.append({"x": x, "y": y, "w": w, "h": h, "text": text, "rows": rows_, "mail": ln["mail"], "from": ln["from"], "to": ln["to"]})
     return out
 
 
@@ -1131,11 +1270,11 @@ def table_rows(data: dict, m: dict) -> list[dict]:
         if not n["text"] and not n.get("texts") and not end:
             continue
         ln = m["lanes"].get(n["lane"]) or {}
-        who = "新しいシステム" if n["lane"] == SYS else _s(ln.get("role"))
+        who = m["system"] if n["lane"] == SYS else _s(ln.get("role"))
         step = "／".join(_uniq(n["texts"])) if n.get("texts") else (n["full"][0] if n["full"] else n["text"])
         if end:
             who, step = "—", f"終了: {n['end']}" if n["end"] else "終了"
-        ext = [e for e in n["ext"]] + ([who] if ln.get("type") == "external" else [])
+        ext = [(m["lanes"].get(e) or {}).get("role") or e for e in n["ext"]] + ([who] if ln.get("type") == "external" else [])
         cell = {k: "・".join(v) or ("未記載" if k in n["miss"] else "該当なし")   # 未記載＝原本に書いていない。該当なし＝もともと無い
                 for k, v in (("screen", n["screen"] + n["report"]), ("func", n["func"]), ("data", n["data"]))}
         out.append({"bp": names.get(n["bp"], n["bp"]), "no": n["no"] or "", "who": who, "step": step, **cell,
@@ -1243,6 +1382,10 @@ def _svg_shape(f, s: dict) -> None:
 def _svg_line(f, ln: dict) -> None:
     pts = ln["pts"]
     info = ln["kind"] == "info"
+    if ln.get("noarrow"):   # 向きの記載が無い外部 IF（矢じりを付けない。向きを推して描かない）
+        d = "M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in pts)
+        f.add(f'<path d="{d}" fill="none" stroke="{DG.T}" stroke-width="1.3" stroke-dasharray="2 3"/>')
+        return
     f.arrow(pts, color=DG.T, marker="aT", dash="2 3" if info else False, sw=1.3)
 
 
@@ -1279,7 +1422,7 @@ def svg(page: dict, f) -> None:
         _svg_line(f, ln)
     for lb in page["labels"]:
         f.add(DG.rect(lb["x"], lb["y"], lb["w"], lb["h"], fill=DG.BG, stroke="none", sw=0, rx=2))
-        _svg_text(f, lb["x"] + lb["w"] / 2, lb["y"] + 10.5, [lb["text"]], weight=700)
+        _svg_text(f, lb["x"] + lb["w"] / 2, lb["y"] + 10.5, lb["rows"], weight=700)
         if lb["mail"]:
             _mail_svg(f, lb["x"] + lb["w"], lb["y"])
     # 凡例（右）
@@ -1322,7 +1465,7 @@ def figure(data: dict, *, doc_id: str, of: str | None = None, purpose=None, deta
         name = "業務の全体" if not of else page["title"][0][1]
         label = (f"システム化業務フロー（{name}）。列は " + "・".join(h[2] for h in page["heads"])
                  + "。上から下へ流れる。作業の流れは実線、情報の流れは点線。")
-        notes = ["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表"]
+        notes = ["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表", *m["notes"]]
         if not of:
             notes.append("業務ごとに同じ担当の手順を 1 つにまとめた（分岐は業務ごとの図）。業務の間の矢印は次の業務のつながり")
             if len(pages) > 1:
@@ -1435,11 +1578,11 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
     kinds = {s["id"]: s["shape"] for s in page["shapes"]}
     for ln in page["lines"]:
         pts = [(X(px), Y(py)) for px, py in ln["pts"]]
-        drawn = S.route(slide, shapes[ln["from"]], shapes[ln["to"]], ln["from_side"], ln["to_side"], dash=ln["kind"] == "info",
-                        name=f"線:{ln['from']}→{ln['to']}", pts=pts)
+        drawn = S.route(slide, shapes[ln["from"]], shapes[ln["to"]], ln["from_side"], ln["to_side"], arrow=not ln["noarrow"],
+                        dash=ln["kind"] == "info", name=f"線:{ln['from']}→{ln['to']}", pts=pts)
         _fix_sites(drawn, kinds[ln["from"]], ln["from_side"], kinds[ln["to"]], ln["to_side"])
     for lb in page["labels"]:
-        S.textbox(slide, X(lb["x"]), Y(lb["y"]), L(lb["w"]), L(lb["h"]), lb["text"], pt=PT, bold=True, align=S.PP_ALIGN.CENTER, name="条件")
+        S.textbox(slide, X(lb["x"]), Y(lb["y"]), L(lb["w"]), L(lb["h"]), "\n".join(lb["rows"]), pt=PT, bold=True, align=S.PP_ALIGN.CENTER, name="条件")
         if lb["mail"]:
             rect_(lb["x"] + lb["w"], lb["y"] + 2, 14, 10, name="アイコン:メール")
             S._seg(slide, (X(lb["x"] + lb["w"]), Y(lb["y"] + 2)), (X(lb["x"] + lb["w"] + 7), Y(lb["y"] + 8)), name="メールの封")
@@ -1560,9 +1703,9 @@ class Drawing:
         for ln in page["lines"]:
             pts = ln["pts"]
             for i, (a, b) in enumerate(zip(pts, pts[1:])):
-                Ln(a, b, dash=ln["kind"] == "info", arrow=i == len(pts) - 2, name=f"線:{ln['from']}→{ln['to']}")
+                Ln(a, b, dash=ln["kind"] == "info", arrow=i == len(pts) - 2 and not ln["noarrow"], name=f"線:{ln['from']}→{ln['to']}")
         for lb in page["labels"]:
-            R(lb["x"], lb["y"], lb["w"], lb["h"], text=[lb["text"]], fill="FFFFFF", bold=True, name="条件")
+            R(lb["x"], lb["y"], lb["w"], lb["h"], text=lb["rows"], fill="FFFFFF", bold=True, name="条件")
             if lb["mail"]:
                 mx, my = lb["x"] + lb["w"], lb["y"] + 2
                 R(mx, my, 14, 10, line=self.ink)

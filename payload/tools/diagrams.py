@@ -40,10 +40,12 @@ import re
 import sys
 import unicodedata
 from typing import Any, Callable
+import id_shapes
 
 import yaml
 
 import org_layout as _org
+from naming import external_if
 import people as _people
 
 import doc_style as ST
@@ -62,7 +64,7 @@ EXTF = f"color-mix(in srgb,{INFO} 13%,{BG2})"   # 外部のシステムの塗り
 
 FONT = "font-family:" + ST.font_css().replace('"', "'")   # 字体は templates/style.yaml（SVG の属性の中なので一重引用符）
 
-ID_RE = re.compile(r"\b(?:RFP|IN|RQ|TM|SH|BR|BP|FN|NF|AR|INQ|WBS|RK|IS|ES|DC|TS|Q|MT|CM)-\d+\b")
+ID_RE = id_shapes.FIGURE_RE
 TBD_RE = re.compile(r"TBD|未定|未決")
 LONG_LINES = 4          # 箱の幅でこの行数を超える文は「label が無い長い文」として図の下に出す
 LABEL_MAX = 20          # label の目安の字数（spec_check の警告の閾値）
@@ -125,7 +127,7 @@ FIELD_WORDS = {
     "reports_to": "上下の関係", "side": "立場", "meetings": "会議体", "attendees": "出席者", "communication": "やり取り",
     "influence": "影響力", "interest": "関心", "effort_days": "工数", "after": "前の作業", "start": "始まり", "end": "終わり",
     "assumed_total": "仮定の合計", "deliverables": "成果物", "out_of_scope": "対象外", "from": "元", "to": "行き先",
-    "plan": "計画", "estimate": "見積", "volume": "量", "where": "場所",
+    "plan": "計画", "estimate": "見積", "volume": "量", "where": "場所", "on_overview": "全体図に描くか", "places": "拠点",
 }
 
 
@@ -471,7 +473,7 @@ def defs(uid: str) -> str:
 def legend(x, y, items: list[tuple[str, str]], uid: str, *, size=10.5, width: float = 980) -> tuple[str, float]:
     """凡例。items は (見本の種類, 文字)。幅を超えたら次の行へ送る。返り値は (SVG, 高さ)。
 
-    見本の種類: box・sys・ext・tbd・out・hatch・line・dline・diamond・fill:色・shape:形の名前・glyph:印の名前・
+    見本の種類: box・sys・ext・tbd・out・hatch・line・dline・proc・scope・diamond・fill:色・shape:形の名前・glyph:印の名前・
     term（開始）・endterm（終了）・dec（判断）・dashline（破線の矢印）・bullet（●）・bullseye（◎）
     """
     o, cx, cy = [], x, y
@@ -498,6 +500,14 @@ def legend(x, y, items: list[tuple[str, str]], uid: str, *, size=10.5, width: fl
         elif kind == "dline":
             o.append(f'<line x1="{cx}" y1="{cy + 6.5}" x2="{cx + 22}" y2="{cy + 6.5}" stroke="{INFO}" '
                      f'stroke-width="1.4" stroke-dasharray="4 3"/>')
+        elif kind in ("line_na", "dash_na"):   # 矢じりの無い線（業務全体図: 向き未記載・渡すものの記載が無い）
+            dash = ' stroke-dasharray="5 4"' if kind == "dash_na" else ""
+            o.append(f'<line x1="{cx}" y1="{cy + 6.5}" x2="{cx + 22}" y2="{cy + 6.5}" stroke="{M}" stroke-width="1.4"{dash}/>')
+        elif kind == "proc":      # 業務（業務全体図の角の丸い箱）
+            o.append(rect(cx, cy - 1, 22, 15, fill=BG, stroke=AC, rx=7))
+        elif kind == "scope":     # 範囲の破線
+            o.append(f'<rect x="{cx}" y="{cy - 1}" width="22" height="15" rx="3" fill="none" stroke="{OK}" '
+                     f'stroke-width="1.8" stroke-dasharray="6 3"/>')
         elif kind == "diamond":
             o.append(f'<path d="M{cx + 11},{cy} L{cx + 18},{cy + 6.5} L{cx + 11},{cy + 13} L{cx + 4},{cy + 6.5} Z" '
                      f'fill="{AC}"/>')
@@ -689,27 +699,18 @@ def icon_svg(ic: dict, x: float, y: float, size: float, *, dim: bool = False) ->
 # ════════════════════════════════════════════════════════════
 # 外部のシステム（外部 IF の機能の名前から相手と向きを取る）
 # ════════════════════════════════════════════════════════════
-_DIR_WORD = {"からの": "in", "への": "out", "との": "both"}
-
-
 def externals(data: dict) -> dict[str, dict]:
     """外部のシステムの名前 → {fns: [{id, what, dir, tbd}], ars: [AR の行]}。
 
-    FN（kind: 外部IF）の `counterpart`（相手）・`direction`（in/out/both）があればそれを使う。
-    無ければ名前「{相手}からの{もの}」「{相手}への{もの}」から読む（試しの YAML はこの形）。
+    相手と向きの読み方は naming.external_if（counterpart・direction、名前の「からの／への」、末尾の括弧）。
     """
     ex: dict[str, dict] = {}
     for fn in _items(data.get("functional-requirements")):
         if str(fn.get("kind")) != "外部IF":
             continue
+        e = external_if(fn)
         nm = re.sub(r"\s+", " ", str(fn.get("name", ""))).strip()
-        cp, d, rest = fn.get("counterpart"), fn.get("direction"), nm
-        m = re.match(r"^(.+?)\s*(からの|への|との)\s*(.+)$", nm)
-        if m:
-            cp = cp or m.group(1).strip()
-            d = d or _DIR_WORD[m.group(2)]
-            rest = m.group(3)
-        cp = cp or nm
+        cp, d, rest = e["party"] or nm, e["dir"], e["rest"]
         rest = re.sub(r"の(連携|受け取り|送り|送信|受信)$", "", rest)
         ex.setdefault(cp, {"fns": [], "ars": []})["fns"].append(
             {"id": fn.get("id"), "what": rest, "dir": d or "both",
@@ -717,9 +718,9 @@ def externals(data: dict) -> dict[str, dict]:
     for ar in _items(data.get("architecture")):
         if "外部" not in str(ar.get("layer", "")):
             continue
-        txt = re.sub(r"\s+", " ", str(ar.get("choice", "")))
+        txt = re.sub(r"[\sの]", "", str(ar.get("choice", "")))
         for name in ex:
-            if name.replace(" ", "") in txt.replace(" ", ""):
+            if re.sub(r"[\sの]", "", name) in txt:
                 ex[name]["ars"].append(ar)
     return ex
 
@@ -881,6 +882,23 @@ def glyph(name: str, x: float, y: float, s: float = 12, col: str = M) -> str:
         return g + f'<path d="{P("M0.8 2.4 H11.2 V9.6 H0.8 Z M0.8 2.6 L6 6.8 L11.2 2.6")}" {st}/></g>'
     if name == "external":
         return g + f'<rect x="{0.6 * k:.2f}" y="{2 * k:.2f}" width="{10.8 * k:.2f}" height="{8 * k:.2f}" rx="1" {st}/><path d="{P("M2.8 2 V10 M9.2 2 V10")}" {st}/></g>'
+    # 拠点（shapes.yaml の places）と、渡すもの（データ・物）。業務全体図で使う。どれも自前の線の絵
+    if name == "office":
+        return g + f'<path d="{P("M2 11.2 V1.2 H8 V11.2 M8 5 H10.6 V11.2 M0.8 11.2 H11.4 M3.6 3.4 H4.4 M5.8 3.4 H6.6 M3.6 5.8 H4.4 M5.8 5.8 H6.6 M4.4 11.2 V8.4 H5.8 V11.2")}" {st}/></g>'
+    if name == "store":
+        return g + f'<path d="{P("M1 4.4 L2.2 1.2 H9.8 L11 4.4 Q10 5.8 8.8 4.4 Q7.6 5.8 6 4.4 Q4.4 5.8 3.2 4.4 Q2 5.8 1 4.4 M2 5.6 V11 H10 V5.6 M4.8 11 V7.6 H7.2 V11")}" {st}/></g>'
+    if name == "warehouse":
+        return g + f'<path d="{P("M0.8 4.6 L6 1 L11.2 4.6 M1.8 4 V11.2 H10.2 V4 M3.6 11.2 V6.4 H8.4 V11.2 M3.6 8 H8.4 M3.6 9.6 H8.4")}" {st}/></g>'
+    if name == "hospital":
+        return g + f'<path d="{P("M1.4 11.2 V1.2 H10.6 V11.2 M0.6 11.2 H11.4 M6 3 V9 M3 6 H9")}" {st}/></g>'
+    if name == "factory":
+        return g + f'<path d="{P("M0.8 11.2 V5.4 L4 7.4 V5.4 L7.2 7.4 V5.4 H8.4 L8.8 1 H10.6 L11.2 11.2 Z M3 9.4 H4 M6 9.4 H7 M8.6 9.4 H9.4")}" {st}/></g>'
+    if name == "place":
+        return g + f'<path d="{P("M6 11.4 Q2 7 2 4.8 Q2 0.8 6 0.8 Q10 0.8 10 4.8 Q10 7 6 11.4 Z")}" {st}/><circle cx="{6 * k:.2f}" cy="{4.8 * k:.2f}" r="{1.4 * k:.2f}" {st}/></g>'
+    if name == "data":
+        return g + f'<path d="{P("M1.5 2.6 C1.5 0.4 10.5 0.4 10.5 2.6 V9.4 C10.5 11.6 1.5 11.6 1.5 9.4 Z M1.5 2.6 C1.5 4.8 10.5 4.8 10.5 2.6 M1.5 6 C1.5 8.2 10.5 8.2 10.5 6")}" {st}/></g>'
+    if name == "goods":
+        return g + f'<path d="{P("M6 0.8 L11 3.4 V8.8 L6 11.4 L1 8.8 V3.4 Z M1 3.4 L6 6 L11 3.4 M6 6 V11.4")}" {st}/></g>'
     if name == "db":
         return g + f'<path d="{P("M1.5 2.6 A4.5 1.6 0 0 1 10.5 2.6 V9.4 A4.5 1.6 0 0 1 1.5 9.4 Z M1.5 2.6 A4.5 1.6 0 0 0 10.5 2.6")}" {st}/></g>'
     if name == "doc":
@@ -1951,6 +1969,142 @@ def fig_process_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=No
              + "。行は担当で、" + "・".join(f"{lanes[k]['org']} {lanes[k]['role']}" for k in order) + "。")
     return f.wrap(W, H, label, purpose=purpose, detail=detail or "各業務の業務フローと手順の表", notes=notes,
                   fig_id="fig-process-map")
+
+
+def fig_business_overview(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """業務全体図: 作るシステムの枠の中の業務（担当と拠点を添える）、社外の組織と外のシステム、渡すもの、範囲の破線、凡例。
+    組み立てと配置は tools/business_overview.py（スライドも同じ）。"""
+    import business_overview as BO
+    m = BO.model(data, flow_model)
+    if not m or not m["procs"]:
+        return missing("業務全体図", "business-requirements.yaml に processes（業務の一覧）が無い")
+    f = Fig("bizov", doc_id)
+    W, FS, TOP = 980, 11.5, 24
+    g = BO.best_layout(m, W=W, fs=FS, measure=text_w)
+    f.text(0, 2, "業務全体図", size=14, weight=700)
+    f.add(f'<g transform="translate(0,{TOP})">')
+    fx, fy, fw, fh = g["frame"]
+    sx, sy, sw_, sh_ = g["scope"]
+    f.add(rect(fx, fy, fw, fh, fill=f"color-mix(in srgb,{AC} 7%,{BG})", stroke=AC, sw=1.8, rx=10))
+    f.add(f'<rect x="{sx:.1f}" y="{sy:.1f}" width="{sw_:.1f}" height="{sh_:.1f}" rx="14" fill="none" stroke="{OK}" '
+          f'stroke-width="2.2" stroke-dasharray="9 5"/>')
+    lx, ly = g["scope_label"][:2]
+    f.text(lx + FS * 0.5, ly + 3, "この案件の範囲", size=FS, weight=700, fill=OK, link=False)
+    tx, ty = g["title"][:2]
+    f.add(glyph("app", tx + 2, ty + 3, FS + 4, AC))
+    f.text(tx + FS + 12, ty + 3, m["system"], size=FS + 2, weight=700, link=False)
+    nm = BO.names(m)
+    proc_ids = {p["id"] for p in m["procs"]}
+    for r in g["routes"]:   # 線は箱の下に敷く（箱の中は通らないが、端の印が箱の縁に乗る）
+        inner = r["a"] in proc_ids and r["b"] in proc_ids
+        col, mk = (T, "aT") if inner else (M, "a")
+        f.arrow(r["pts"], color=col, marker=mk if r["directed"] else "", dash=not r["stated"], sw=1.5 if inner else 1.3)
+    for b in g["boxes"]:
+        x, y, w, h, kind, node = b["x"], b["y"], b["w"], b["h"], b["kind"], b["node"]
+        if kind == "proc":
+            href = f"#id-{node['id']}"
+            f.add(f'<a href="{esc(href)}"><title>{esc(nid(node["name"], node["id"]))}</title>')
+            f.add(rect(x, y, w, h, fill=BG2 if node.get("ghost") else BG, stroke=BD2 if node.get("ghost") else AC, sw=1.6,
+                       rx=12, dash=bool(node.get("ghost")), extra=f' filter="url(#sh{f.uid})"'))
+        elif kind == "org":
+            f.add(rect(x, y, w, h, fill=BG2, stroke=T, sw=1.3, rx=4))
+        else:
+            f.add(shape_svg("external", x, y, w, h, stroke=INFO, fill=EXTF, sw=1.4))
+        _bo_rows(f, b, FS)
+        if kind == "proc":
+            f.add("</a>")
+    for lb in g["labels"]:
+        x, y, w, h = lb["x"], lb["y"], lb["w"], lb["h"]
+        f.add(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="2" fill="{BG}" opacity="0.94"/>')
+        ix = 0.0
+        icon = BO.BY_GLYPH.get(lb["by"])
+        if icon and not lb["mark"]:
+            f.add(glyph(icon, x + 1, y + 1.5, FS - 0.5, M))
+            ix = FS * 1.4
+        for k, line in enumerate(lb["lines"]):
+            f.add(f'<text x="{x + 2 + ix:.1f}" y="{y + 1 + g["label_size"] * (0.92 + 1.25 * k):.1f}" font-size="{g["label_size"]}" '
+                  f'fill="{T}">{esc(reader(line))}</text>')
+    f.add("</g>")
+    H = TOP + g["H"] + 8
+    lg = [("proc", "業務（押すとその業務の節へ）"), ("sys", "作るシステム"), ("shape:external", "外のシステム"),
+          ("glyph:user_ext", "社外の組織・人"), ("glyph:user", "担当"), ("glyph:office", "拠点（建物の形は場所の種類）"),
+          ("line", "やり取りと業務のつながり（札は渡すもの）")]
+    if any(r["stated"] and not r["directed"] for r in g["routes"]):
+        lg.append(("line_na", "向き未記載"))
+    if any(not r["stated"] for r in g["routes"]):
+        lg.append(("dash_na", "渡すもの未記載"))
+    lg.append(("scope", "この案件の範囲"))
+    used = [k for k in BO.BY_GLYPH if any(r["by"] == k and r["text"] for r in g["routes"])]
+    lg += [(f"glyph:{BO.BY_GLYPH[k]}", BO.BY_NAME[k]) for k in used]
+    H += f.legend(0, H, lg, width=W) + 6
+    label = (f"業務全体図。{m['system']}の中の業務は{'・'.join(p['name'] for p in m['procs'])}。"
+             + (f"社外の相手は{'・'.join(o['name'] for o in m['orgs'])}。" if m["orgs"] else "")
+             + (f"外のシステムは{'・'.join(s['name'] for s in m['systems'])}。" if m["systems"] else ""))
+    return f.wrap(W, H, label, purpose=purpose, detail=detail or "直後の表", notes=business_overview_notes(m, g),
+                  fig_id="fig-business-overview", min_w=760)
+
+
+def _bo_rows(f: "Fig", b: dict, FS: float) -> None:
+    """業務全体図の箱の中の行（中央寄せ。印のある行は印と文字の組で寄せる）。"""
+    import business_overview as BO
+    x, y, w, h = b["x"], b["y"], b["w"], b["h"]
+    rows = b["rows"]
+    yy = y + (h - BO._rows_height(rows, FS)) / 2 + FS * 0.6
+    for r in rows:
+        if r.get("big"):
+            s = r["size"]
+            f.add(glyph(r["big"], x + w / 2 - s / 2, yy - 1, s, T if r["big"] == "user_ext" else INFO))
+            yy += s + FS * 0.2
+            continue
+        size = r["size"]
+        iw = FS * 1.6 if r["icon"] else 0
+        bw = max(text_w(t, size) for t in r["lines"])
+        left = x + (w - bw - iw) / 2
+        if r["icon"]:
+            f.add(glyph(r["icon"], left, yy + size * 0.12, size * 1.08, T if r["icon"] in ("user", "app") else M))
+        for t in r["lines"]:
+            attr = (f'x="{left + iw:.1f}"' if r["icon"] else f'x="{x + w / 2:.1f}" text-anchor="middle"')
+            f.add(f'<text {attr} y="{yy + size * 0.95:.1f}" font-size="{size}" font-weight="{700 if r["bold"] else 400}" '
+                  f'fill="{T}">{esc(reader(t))}</text>')
+            yy += size * 1.3
+        yy += FS * 0.2
+
+
+def business_overview_notes(m: dict, g: dict | None = None) -> list[str]:
+    """図の下に出す注記（番号にした札・引けなかった線・描かない業務・記載が無いもの）。記載が無いものの判定はスライドと BO1 と同じ。"""
+    import business_overview as BO
+    nm = BO.names(m)
+    notes = []
+    if g and g["marks"]:
+        notes.append("図で番号にした渡すもの: " + "／".join(f"{k} {v}" for k, v in g["marks"]))
+    if g and g["missed"]:
+        notes.append("図に引けなかったつながり・札（表にはある）: "
+                     + "／".join(f"{nm.get(x['a'], x['a'])} → {nm.get(x['b'], x['b'])}" for x in g["missed"]))
+    if m["excluded"]:
+        notes.append(BO.excluded_note(m["excluded"]))
+    for _, head, items in BO.gaps(m):
+        notes.append(head + (": " + "・".join(nid(n, i) if i else n for n, i in items) if items else ""))
+    return notes
+
+
+def business_overview_table_html(data: dict) -> str:
+    """業務全体図と対になる表: 業務 → 担当・拠点・使うシステム・やり取りの相手（図と同じ原本から）。"""
+    import business_overview as BO
+    set_people(data)
+    m = BO.model(data, flow_model)
+    if not m or not m["procs"]:
+        return ""
+    head = "".join(f"<th>{esc(h)}</th>" for h in ("業務", "担当", "拠点", "使うシステム", "やり取りの相手と渡すもの"))
+    body = []
+    for r in BO.table_rows(m):
+        cells = ["・".join(r["actors"]) or ("システム処理" if r["systems"] else "—"), "・".join(r["places"]) or "—", "・".join(r["systems"]) or "—"]
+        ex = "<br>".join(_linkify_html(x) for x in r["exchanges"]) or "—"
+        body.append(f'<tr id="bo-{esc(r["id"])}"><td><a href="#id-{esc(r["id"])}">{_linkify_html(r["name"])}</a></td>'
+                    + "".join(f"<td>{_linkify_html(c)}</td>" for c in cells) + f"<td>{ex}</td></tr>")
+    return (f'<div class="ft-wrap"><table class="flow-table bo-table"><caption>業務ごとの担当・拠点・使うシステム・やり取り'
+            f'（← は受け取る、→ は渡す）</caption><colgroup><col style="width:18%"><col style="width:18%"><col style="width:14%">'
+            f'<col style="width:18%"><col style="width:32%"></colgroup><thead><tr>{head}</tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table></div>\n')
 
 
 def _pm_text(c: list) -> str:
@@ -3300,7 +3454,7 @@ def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
         sh_need = max(46, box_need(name, SW_, size=11.5, sub=sub, rpad=0) + 11)
         row_h = max(sh_need, col_h)
         h = f.box(SX, y + (row_h - sh_need) / 2, SW_, sh_need, name, sub=sub, size=11.5, fill=SYSF, stroke=AC,
-                  shape="screen", tbd=screen_open(sc), href=f"#id-{sid}", title=re.sub(r"\s*[（(]?SH-\d{2,3}[）)]?", "", norm(sc.get("purpose"))) or None, ref=sid)
+                  shape="screen", tbd=screen_open(sc), href=f"#id-{sid}", title=re.sub(rf"\s*[（(]?{id_shapes.of('SH')}[）)]?", "", norm(sc.get("purpose"))) or None, ref=sid)
         spos[sid] = (y + (row_h - sh_need) / 2, h)
         fy = y + (row_h - col_h) / 2
         for fid, hh in zip(mine, fh_):
@@ -4585,6 +4739,7 @@ def fig_subsystems(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
 
 
 KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
+    "business_overview": ("業務全体図", fig_business_overview, ("business-requirements",)),
     "swimlane": ("業務フロー（スイムレーン）", fig_swimlane, ("business-requirements",)),
     "process_map": ("業務の全体の流れ", fig_process_map, ("business-requirements",)),
     "states": ("状態の遷移", fig_states, ("business-requirements",)),

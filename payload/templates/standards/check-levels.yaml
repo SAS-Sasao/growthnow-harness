@@ -31,6 +31,7 @@ levels:
   T4.文: {level: 低, from: file, what: 文の中の処理・確認の呼び名が和語（確かめ・比べ・当てはめ・突き合わせ）, why: 呼び名の揃いの問題で、意味は読める（オーナー指摘 2026-12-21）}
   B1: {level: 低, from: file, what: 問合せの blocks と行の inquiry・question が片方だけ, why: tools/inquiries.py link でそろう記録の揃え}
   Y4: {level: 高, from: file, what: 生きている行が削除にした行を指す, why: 参照先が無い}
+  Y6: {level: 中, from: file, what: 参照の項目の値が ID の形でない, why: 参照として読まれず、実在が確かめられない}
   # ── 原本の置き場所・決定・様式・文書の目録 ──
   M1: {level: 中, from: file, what: 原本に meta（どの文書の元か）が無い, why: 人が読む文書に中身が出ず、読み手が見られない}
   M2: {level: 高, from: file, what: meta.renders_to が空・目録に無い文書や章を指す, why: 参照先が無い}
@@ -53,6 +54,7 @@ levels:
   VC.P12: {level: 中, from: file, what: スライドの字の行どうしが重なる（凡例や注記が図に重なる等）, why: 重なった所が読めないことがある}
   # ── 業務の流れ・図・費用・計画 ──
   P2: {level: 中, from: req, what: 業務の流れの誰が・きっかけ・終わり・区分、状態の判断の条件, why: 流れを読んでも誰がいつ動くかが分からない}
+  BO1: {level: 中, from: req, what: 業務全体図に要る呼び名・外部の連携の相手と向き・渡すものの欠け, why: 図が薄くなり、誰と何をやり取りするかを読み手が確かめられない}
   S1: {level: 低, from: req, what: 図の短い名前（label）が長い・無い, why: 図の見やすさの揃い}
   K1: {level: 中, from: req, what: 費用の根拠・為替の前提・仮のままの費用, why: 金額の根拠を読み手が確かめられない}
   K3: {level: 中, from: req, what: 作業日数の内訳と WBS の L1・L6 の突き合わせ, why: 見積と計画の関係を読み手が追えない}

@@ -80,3 +80,10 @@ def test_SVGの図_入れ子と枠の中の矢印と縁に届く矢印は良い(
     assert FL.lint_svg(ok) == []
     band = SVG.format(RECT.format(0, 0, 300, 40) + ARROW.format("M100,20 L130,20"))
     assert FL.lint_svg(band) == []
+
+
+def test_札がひし形や箱に重なると指摘する():
+    shapes = [{"id": "d", "shape": "decision", "x": 0, "y": 0, "w": 100, "h": 100}]
+    lb = {"x": 40, "y": 40, "w": 30, "h": 14, "text": "あり", "from": "d", "to": "b"}
+    assert FL.check_label_clear(shapes, [lb]) == ["札「あり」が形「d」に重なる"]
+    assert FL.check_label_clear(shapes, [{**lb, "x": 80, "y": 0}]) == []   # ひし形の外の角は空いている

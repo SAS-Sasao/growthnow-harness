@@ -526,7 +526,7 @@ items:
     target: {module: MD-01, function: check_credit}
     fn: [FN-001]
     technique: 境界値               # 同値分割 / 境界値 / デシジョンテーブル / 状態遷移 / エラー / 権限 / 組み合わせ
-    from: RL-01#R1                  # 出どころ: RL-NN#Rn / EN-NNN#遷移元->遷移先 / API-NNN#エラーのコード / SC-NNN#項目
+    from: RL-01#R1                  # 出どころ: RL-NN#Rn / EN-NNN#遷移元->遷移先 / API-NNN#エラーのコード / SC-NN#項目
     input: {与信の残り: 300000, 受注の金額: 300000}
     expected: 確定
     pending: INQ-143                # 任意。期待値が問合せの回答待ち（推す案で書いた）とき、その問合せ（並びも可。候補なら C-XX-NN）。

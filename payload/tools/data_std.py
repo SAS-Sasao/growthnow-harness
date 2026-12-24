@@ -43,6 +43,7 @@ import yaml
 HERE = pathlib.Path(__file__).resolve().parent.parent
 STANDARD = HERE / "templates/standards/data.yaml"
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import naming  # noqa: E402
 
 FK_SUFFIX_RE = re.compile(r"_(code|cd|id|no|key)$")
@@ -875,7 +876,7 @@ def _check_numbering(repo, out, ents: dict, ways: tuple = NUMBERING_WAYS) -> Non
 
 def _person(by) -> bool:
     b = _s(by)
-    return b not in SYSTEM_ACTORS and not re.match(r"^(BT|IF)-\d+", b)
+    return b not in SYSTEM_ACTORS and not re.match(id_shapes.of("BT", "IF"), b)
 
 
 def _transitions(e: dict) -> list[dict]:

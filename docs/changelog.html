@@ -188,6 +188,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-22-の詳細">0.7.22 の詳細</a></li>
+<li><a href="#s-0-7-21-の詳細">0.7.21 の詳細</a></li>
 <li><a href="#s-0-7-20-の詳細">0.7.20 の詳細</a></li>
 <li><a href="#s-0-7-19-の詳細">0.7.19 の詳細</a></li>
 <li><a href="#s-0-7-18-の詳細">0.7.18 の詳細</a></li>
@@ -255,12 +257,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="置き場所"><div class="cw">システム要件定義書（DOC-R02）の 1.1 章（HTML とスライド）</div></td>
 <td data-label="粒度">業務の全体。1 業務 1 段</td>
-<td data-label="中身"><div class="cw xl">列は「業務・担当・新しいシステム（画面・機能・データ）・外部のシステム」。業務の間の矢印は次の業務。対の表は業務 × 担当</div></td>
+<td data-label="中身"><div class="cw xl">列は「業務・担当・作るシステム（画面・機能・帳票・データ）・外部のシステムと相手」。業務の間の矢印は次の業務。対の表は業務 × 担当</div></td>
 </tr>
 <tr>
 <td data-label="置き場所"><div class="cw">業務ごとの基本設計書（DOC-D03。Excel）の「システム化業務フロー」のシート</div></td>
 <td data-label="粒度">業務の手順</td>
-<td data-label="中身"><div class="cw xl">列は「担当・新しいシステム・外部のシステム」。開始・作業・システム作業・分岐・画面・システム機能・データ・メール・終了。下に図と同じ番号の対の表</div></td>
+<td data-label="中身"><div class="cw xl">列は「担当・作るシステム・外部のシステムと相手」。開始・作業・システム作業・分岐・画面・システム機能・データ・メール・終了。下に図と同じ番号の対の表</div></td>
 </tr>
 </tbody>
 </table>
@@ -268,9 +270,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li>手順と画面・機能・データの対応は、手順の <code class="nw">fn</code> から画面の機能とデータの機能（基本設計は画面一覧と CRUD）をたどる。足りない・違うときは手順に <code class="nw">screen</code>・<code class="nw">data</code> を書く（任意。知らない ID は <code class="nw">spec_check.py</code> の P1）</li>
 <li>図の形は図形（HTML は SVG、PowerPoint と Excel は図形）で、画像を貼らない。作業の流れは実線、情報の流れは点線で、凡例を右に出す</li>
-<li>列が入らないときは、手順の少ない担当を「その他の社内・社外」の列にまとめ、箱に役割の名前を添える。同じ側の担当を全部まとめた列は「社内の担当」「社外の担当」と呼ぶ。縦に入らないときは頁を分け、同じ文字の丸でつなぐ</li>
+<li>作るシステムの呼び名（<code class="nw">overview.system</code>）、全体の図に出す業務（<code class="nw">on_overview</code>）、外部 IF の相手と向き、題の数え方は、業務全体図と同じ読み方にした。外部 IF の相手は列にして点線で結ぶ。向きの記載が無いものは矢じりを付けず、相手の分からないものは描かずに注に名前を出す。描かない業務と理由も注に出る</li>
+<li>名前に「全体・横断・共通」を含む業務を名前だけで除くのはやめた。業務をまとめただけの業務がある案件は <code class="nw">on_overview: false</code> を書く</li>
+<li>担当は名前の列を隠さない。全体の図は、関わる業務と使うシステムが同じ担当だけを 1 列にまとめ、図の下に「この列に含む担当」を出す。1 枚の幅に入らないときは、業務の順に図を分ける（試しの案件では 6 枚）。縦に入らないときは頁を分け、同じ文字の丸でつなぐ。業務の図は担当をまとめず、入らないときは列を狭め、それでも入らなければ図の全体を縮める</li>
 <li>全体の図で、右にほかの担当の箱がある担当の線は、段の下の道を通してシステムの列へ入れる（右の辺から出すと、担当の箱どうしがつながった順番の流れに見える）</li>
 <li>頁をまたぐ丸は、行き先が同じなら同じ字にし、重ならないように横に並べる。条件の札は丸の手前に置く</li>
+<li>条件の札は形に重ねない（1 行で置けないときは 2 行にする）。分かれ目の下を 2 本以上が使うときは、横へ折れる線をすぐ下で離し、札がどちらの線のものか分かるようにする</li>
 <li>サブシステムごとに分けた版では 1.1 章を出さない（全体の版を参照する）</li>
 <li>同期すると、案件の DOC-R02 の HTML・PowerPoint と、基本設計書の Excel が「古い」になり作り直される</li>
 <li>帳票の機能は帳票の形で描き、表の列は「使う画面・帳票」。表の空欄は「未記載」（原本に書いていない）と「該当なし」（もともと無い）に分け、件数を注に出す</li>
@@ -290,6 +295,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.22</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">業務要件定義書（DOC-R01）の 3 章の最初に業務全体図（誰が・どこで・何を・どのシステムで）を足した。HTML とスライドに出す（下の「0.7.22 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.21</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">参照の検査が画面の ID を読んでいなかった不具合を直し、ID の形の定義を <code class="nw">tools/id_shapes.py</code> の 1 か所にまとめた。形の違う参照は新しい検査 Y6 で出す（下の「0.7.21 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.20</td>
 <td data-label="日付">2026-12-24</td>
@@ -587,6 +604,60 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-22-の詳細">0.7.22 の詳細</h2>
+<p>業務要件定義書の 3 章「業務要件と業務フロー」の最初の図に、<strong>業務全体図</strong>を足した版である（オーナー指示 2026-12-24）。業務の順に並べる図（業務の全体の流れ）はそのまま残し、その前に置く。1 章には図を置かない（2026-12-19 の決定のまま）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>描くもの</td>
+<td><div class="cw xl">作るシステムの枠の中の業務の箱（担当と拠点を印つきで添える）、左に社外の組織、右に外のシステム、やり取りの線と渡すものの札、この案件の範囲の破線、凡例</div></td>
+</tr>
+<tr>
+<td>印</td>
+<td><div class="cw xl">人（社内・社外）、拠点（本社・営業所や店舗・倉庫・医療機関・工場・その他）、渡すもの（データ・紙・電話・FAX・メール・物）。どれも自前の線の絵で、外部のアイコンは使わない</div></td>
+</tr>
+<tr>
+<td>組み立て</td>
+<td><div class="cw xl"><code class="nw">tools/business_overview.py</code>。業務・担当・拠点は <code class="nw">business-requirements.yaml</code> の <code class="nw">processes</code> と <code class="nw">stakeholders.yaml</code> から、外のシステムは機能要件の外部IF から組み立てる</div></td>
+</tr>
+<tr>
+<td>原本に足した項目</td>
+<td><div class="cw xl"><code class="nw">business-requirements.yaml</code> の <code class="nw">overview</code>（<code class="nw">system</code>・<code class="nw">parties</code>・<code class="nw">links</code>）、業務の <code class="nw">places</code>・<code class="nw">on_overview</code>・<code class="nw">on_overview_note</code>（形は req-docs の <code class="nw">schemas.md</code>）。無くても描ける（足りない分は知らせる。下の「検査」）</div></td>
+</tr>
+<tr>
+<td>出す先</td>
+<td><div class="cw xl">DOC-R01 の HTML（図の直後に、業務 → 担当・拠点・使うシステム・相手の表）とスライド（図 1 枚。表は付録）。Excel には足していない</div></td>
+</tr>
+<tr>
+<td>多いとき</td>
+<td><div class="cw xl">スライドは 1 枚で書く。引けない線と札は図の下に並べる。字を 10pt まで下げても箱が高さに入らないときだけ、業務を並びの順に分け、別の枚の業務は名前だけの破線の箱で残す。枚ごとの業務の数はそろえる</div></td>
+</tr>
+<tr>
+<td>題</td>
+<td><div class="cw xl">10 以上の数は「14 の業務」と書く（業務の全体の流れの図の題も同じ。「つ」は 9 まで）</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl"><code class="nw">overview.links</code> の端の ID が無ければ Y3。渡すもの（<code class="nw">what</code>）には名前の決まり T4 が当たる。崩れの検査（P4）は、業務全体図の線が箱の文字を横切ると致命。呼び名・外部 IF の相手と向き・渡すもの・端の名前が原本に無いと BO1（中。図の下の注記、スライドは下の帯の「未確認」と同じ判定）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: <code class="nw">business-requirements.yaml</code> に <code class="nw">overview</code> が無くても図は描ける。ただし作るシステムの呼び名は「この案件で作るシステム」になり、社外の相手に何を渡すかは矢じりの無い破線（渡すもの未記載）になる。呼び名と渡すものは <code class="nw">overview.system</code>・<code class="nw">overview.links</code> に書き足す。機能要件の外部IF は、<code class="nw">counterpart</code> か名前の「〜からの」「〜への」「〜との」、末尾の括弧で相手が分かるものだけを描く。向きが <code class="nw">direction</code> にも名前にも無い連携は、矢じりの無い線（向き未記載）になる。<code class="nw">spec_check.py</code> の BO1 が足りない項目を FN の番号つきで知らせるので、<code class="nw">counterpart</code>・<code class="nw">direction</code> を書き足す。</p>
+<h2 id="s-0-7-21-の詳細">0.7.21 の詳細</h2>
+<ul>
+<li>参照の検査が画面の ID を読んでいなかった不具合を直した（backlog 271）。<code class="nw">spec_check</code> の ID の形が画面を 3 桁（<code class="nw">SC-NNN</code>）としていて、実際の ID（<code class="nw">SC-NN</code>）への参照は、無い画面を指してもエラーにならず、問合せの <code class="nw">blocks</code> と画面の <code class="nw">inquiry</code> の対応も見ていなかった。参照を読む形は桁を決めない（桁の違う書き間違いと桁あふれも Y3 で止まる）。追跡表の行（<code class="nw">TL-NN</code>。現行に無い新規の行を含む）への参照も実在を見る。要件の想定の画面は指してよい ID にした</li>
+<li>ID の形の定義を <code class="nw">tools/id_shapes.py</code> の 1 か所にまとめた。道具の正規表現の定数が ID を読むのに <code class="nw">id_shapes</code> から来ていないと <code class="nw">test_id_shapes.py</code> が落ちる（書き方ではなく、ID の見本に当てて見る）</li>
+<li>参照の項目の値が ID の形でないもの（<code class="nw">SC-01a</code>・<code class="nw">SC01</code>・<code class="nw">SC－01</code>・<code class="nw">sc-01</code>）は、新しい検査 Y6（警告・中）で出す。前はどの検査も読まずに通っていた。部分の凍結でも対象外には下げない（指す先が分からないため）</li>
+<li>案件で変わること: 画面を指す問合せの対応が片方向の所が、情報 B1 で新しく出る（公開の試しの案件の写しでは 34 件増え 1 件減った）。<code>uv run python tools/inquiries.py link --dry-run</code> で足す先を確かめてから <code class="nw">link</code> でそろえる。Y6 は試しの案件の写しでは 0 件だった。出た案件は、フェーズゲートまでに値を直すか残す理由を書く</li>
+</ul>
 <h2 id="s-0-7-20-の詳細">0.7.20 の詳細</h2>
 <ul>
 <li>画面の共通部品を、設計の段で AI が自分で決める仕組みを足した（オーナー指摘 2026-12-24）。案件の原本 <code>docs/02-design/02-screens/ui-parts.yaml</code>（雛形 <code>templates/standards/ui-parts.yaml</code>: 画面の型と共通部品、使いやすさの決まり〈WCAG 2.2 の番号〉・色と寸法のトークンと対比の組・書式・共通メッセージ）が画面一覧（DOC-D13）の 3 章「画面の型と共通部品」・4 章「共通メッセージ一覧」になる。画面の詳細に型（<code class="nw">pattern</code>）・操作（<code class="nw">actions</code>）・共通メッセージの参照（<code class="nw">ref</code>）を書き、画面詳細設計書は共通の文言を引く</li>

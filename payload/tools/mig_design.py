@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+import id_shapes
 
 import yaml
 
@@ -27,7 +28,7 @@ TOOL_KINDS = ("抽出", "変換", "投入", "照合")
 RULE_KINDS = ("変換", "クレンジング", "洗い替え")
 LOADS = ("洗い替え", "追加", "差分")
 CODE = "Z5"
-TEXT_ID = re.compile(r"(?<![A-Za-z0-9])(?:MS|MR|MC|MIG|MAP|MP|EN)-\d+")   # 人が読む文に混ざった移行と設計の ID
+TEXT_ID = re.compile(rf"(?<![A-Za-z0-9]){id_shapes.of('MS', 'MR', 'MC', 'MIG', 'MAP', 'MP', 'EN')}")   # 人が読む文に混ざった移行と設計の ID
 
 SECTIONS: list[dict] = [
     {"key": "policy", "title": "移行の方式",

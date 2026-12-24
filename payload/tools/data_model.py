@@ -31,6 +31,7 @@ import math
 import pathlib
 import re
 import sys
+import id_shapes
 
 TYPES = {
     "リソース": "事業で使う人・物・場所・組織（例 医療機関・商品・倉庫）。出来事が起きるときに使われる側",
@@ -48,8 +49,8 @@ TYPE_SOURCES = [
 AREA_KINDS = ("マスタ", "トランザクション")
 CARDS = {"1対1": ("1", "1"), "1対多": ("1", "多"), "多対1": ("多", "1"), "多対多": ("多", "多")}
 OPS = (("C", "作る"), ("R", "読む"), ("U", "更新"), ("D", "消す"))
-CE_RE = re.compile(r"^CE-\d{3}$")
-DA_RE = re.compile(r"^DA-\d{2}$")
+CE_RE = re.compile(rf"^{id_shapes.FORMAT['CE']}$")
+DA_RE = re.compile(rf"^{id_shapes.FORMAT['DA']}$")
 DOC_ID = "DOC-R04"
 
 
@@ -737,7 +738,7 @@ def view_html(m: dict, view: str, title: str = "") -> str:
         for j, ((h, _, k), v) in enumerate(zip(cols, r)):
             t = DG.reader(v) if k == "text" else str(v)
             inner = e(t).replace("\n", "<br>") if t else '<span class="nil">—</span>'
-            ida = f' id="id-{e(t)}"' if j == first_id and re.fullmatch(r"[A-Z]{1,4}-\d+", t) else ""
+            ida = f' id="id-{e(t)}"' if j == first_id and id_shapes.NUMBERED_RE.fullmatch(t) else ""
             tds.append(f'<td class="{kinds.get(k, "c-text")}"{ida} data-label="{e(h)}">{inner}</td>')
         body.append('<tbody class="rec"><tr>' + "".join(tds) + "</tr></tbody>")
     n = len(rows)

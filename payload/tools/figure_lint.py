@@ -144,6 +144,18 @@ def check_through(shapes: list[dict], lines: list[dict], shrink: float = 2.0) ->
     return out
 
 
+def check_label_clear(shapes: list[dict], labels: list[dict]) -> list[str]:
+    """札は形の上に置かない（形の中の文字と重なって読めなくなる）。ひし形・丸は形の輪郭で見る。"""
+    out = []
+    for lb in labels:
+        nx, ny = max(1, int(lb["w"] // 2)), max(1, int(lb["h"] // 2))
+        pts = [(lb["x"] + lb["w"] * i / nx, lb["y"] + lb["h"] * j / ny) for i in range(nx + 1) for j in range(ny + 1)]
+        for s in shapes:
+            if s["shape"] != "text" and any(_inside(p, s, 1.0) for p in pts):
+                out.append(f"札「{lb['text']}」が形「{s['id']}」に重なる")
+    return out
+
+
 def check_overlap(shapes: list[dict]) -> list[str]:
     """形どうしが重ならない（bpmnlint の no-overlapping-elements）。文字だけの部品は数えない。"""
     boxes = [s for s in shapes if s["shape"] != "text"]
@@ -161,6 +173,7 @@ def lint(shapes: list[dict], lines: list[dict], labels: list[dict] = (), legend:
          entries: set | None = None, right: float | None = None) -> list[str]:
     """決まりをまとめて見る。legend・entries を渡さない図は、その決まりを見ない。"""
     out = check_overlap(shapes) + check_through(shapes, lines) + check_labels(lines, list(labels), right)
+    out += check_label_clear(shapes, list(labels))
     if entries is not None:
         out += check_incoming(shapes, lines, entries)
     if legend is not None:

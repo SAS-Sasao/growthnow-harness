@@ -25,9 +25,10 @@
 from __future__ import annotations
 
 import re
+import id_shapes
 
 CODE_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
-DP_RE = re.compile(r"\bDP-\d{2,3}\b")
+DP_RE = re.compile(rf"\b{id_shapes.of('DP')}\b")
 # 排他のやり方（段の文・DP の決めの文から読む）
 MECH = {
     "行を取る（FOR UPDATE）": re.compile(r"FOR\s+UPDATE|悲観ロック", re.I),

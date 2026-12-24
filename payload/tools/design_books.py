@@ -1314,32 +1314,39 @@ class Book:
         DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True}, freeze="A4")
         _break_before(ws, spans)
 
-    def kv(self, name: str, lead: str, pairs: list[tuple[str, object]], base: str = "") -> None:
-        """項目と内容の 2 列のシート（概要など。文で読む項目）。"""
-        self.table(name, lead, [("項目", 20, "label"), ("内容", 84, "text")], [[k, v] for k, v in pairs], base=base, freeze=False)
+    def kv(self, name: str, lead: str, pairs: list[tuple[str, object]], base: str = "", sub: int = 0) -> None:
+        """項目と内容の 2 列のシート（概要など。文で読む項目）。後に図と表のシート（extras）を足すときは sub=1（章の 1 枚目）。"""
+        self.table(name, lead, [("項目", 20, "label"), ("内容", 84, "text")], [[k, v] for k, v in pairs], base=base, freeze=False, sub=sub)
         ws = self.wb[self.toc[-1][1]]
         for i in range(5, 5 + max(len(pairs), 1)):   # 項目の列は見出しの色（項目と内容の表）
             ST.excel_header(ws.cell(row=i, column=1))
 
     def extras(self, items: list[tuple]) -> None:
-        """直前の項目と内容のシートの下に、言葉の説明を補う図と表を足す（("figure", 見出し, PNG) / ("table", 見出し, [(項目, 内容)])）。"""
+        """直前の項目と内容のシート（kv の sub=1）の後に、言葉の説明を補う図と表を 1 つ 1 枚のシートで足す
+        （("figure", 見出し, PNG, (幅, 高さ), シートの名前) / ("table", 見出し, [(項目, 内容)], シートの名前)）。
+
+        印刷タイトルはシートに 1 つだけなので、1 枚に積むと続きの頁の列の見出しが違う表のものになるか、無くなる。"""
         if not items:
             return
         import io
 
         from openpyxl.drawing.image import Image as XLImage
-        from openpyxl.styles import Alignment, Font
-        ws = self.wb[self.toc[-1][1]]
-        r = ws.max_row + 2
-        from openpyxl.worksheet.pagebreak import Break
-        for it in items:
-            if it[0] == "figure":   # 図は頁の途中で切れないよう、新しい頁から
-                ws.row_breaks.append(Break(id=r - 1))
-            c = ws.cell(row=r, column=1, value=it[1])
-            c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
-            ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
-            r += 1
-            if it[0] == "figure":
+        from openpyxl.styles import Font
+        names = [it[4] if it[0] == "figure" else it[3] for it in items]
+        after = None   # 図のシートの下に書く「表は次のシート」の行（次のシートを作ってから書く）
+        for i, it in enumerate(items):
+            sub = i + 2
+            if it[0] == "table":
+                self.table(names[i], f"{it[1]}。", [("ID・名前", 20, "label"), ("内容", 84, "text")], [[k, v] for k, v in it[2]], sub=sub)
+            else:
+                ws, lead = self._new(names[i], "機能仕様の処理の流れを図で示す。", sub=sub)
+                ws.column_dimensions["A"].width = 20
+                ws.column_dimensions["B"].width = 84
+                ws.merge_cells("A1:B1")
+                self._lead(ws, lead, 2)
+                c = ws.cell(row=4, column=1, value=it[1])
+                c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
+                ws.merge_cells("A4:B4")
                 # 行の並びは画像の有無に依らず決める（大きさ it[3] は字体なしで計算した値。字体の無い CI でも中身を合わせる）
                 img = None
                 if it[2]:
@@ -1347,26 +1354,27 @@ class Book:
                         img = XLImage(io.BytesIO(it[2]))
                     except Exception:   # 画像を読めない（Pillow が無い等）ときは載せない（文と表は残る）
                         img = None
-                size = it[3] if len(it) > 3 and it[3] else None
-                if size is None and img is None:
-                    continue
-                w, h = size or (img.width, img.height)
-                k = min(1.0, 760 / w)
-                if img is not None:
-                    img.width, img.height = int(w * k), int(h * k)
-                    ws.add_image(img, f"A{r}")
-                r += int(h * k / 20) + 2
+                size = it[3] or (img and (img.width, img.height))
+                r = 5
+                if size:
+                    w, h = size
+                    k = min(1.0, 760 / w)
+                    if img is not None:
+                        img.width, img.height = int(w * k), int(h * k)
+                        ws.add_image(img, "A5")
+                    r = DL.hold_rows(ws, 5, h * k)
+                after = (ws, r)
+                DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True})
+                ws.page_setup.fitToHeight = 1   # 図は 1 頁に収める（頁をまたぐと図が切れる）
                 continue
-            head = r
-            ws.cell(row=r, column=1, value="ID・名前")
-            ws.cell(row=r, column=2, value="内容")
-            for k, v in it[2]:
-                r += 1
-                ws.cell(row=r, column=1, value=k)
-                ws.cell(row=r, column=2, value=v).alignment = Alignment(wrap_text=True, vertical="top")
-            ST.excel_table(ws, head, 1, r, 2, label_col=True)
-            DL.fit_rows(ws, head + 1, r)
-            r += 2
+            if after:
+                ws, r = after
+                label, sheet, _ = self.toc[-1]
+                c = ws.cell(row=r, column=1, value=f"表は次のシート「{label}」にある。")
+                ST.excel_note(c)
+                ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
+                _hyperlink(c, f"#'{sheet}'!A1", "")
+                after = None
 
     def sections(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, object]]]], base: str = "") -> None:
         """節を縦に並べるシート（業務の基本設計書の機能: 機能ごとの節）。1 節 = 見出しの行（節の名前）＋ 項目と内容の行。"""
@@ -1836,6 +1844,7 @@ def _add_image(ws, p: pathlib.Path, row: int) -> None:
         k = 900 / im.width
         im.width, im.height = int(im.width * k), int(im.height * k)
     ws.add_image(im, f"A{row}")
+    DL.hold_rows(ws, row, im.height)
 
 
 def report_book(m: Model, r: dict, path, rel, today, ver, d, map_model, project_name) -> None:
@@ -2099,9 +2108,10 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
     sp = FD.spec_of(m, g)
     extras = FD.spec_extras(m, g, sp) if sp else []
     bk.kv("機能仕様", f"業務「{g['name']}」の機能を、目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外の順に言葉で説明する。"
-          + ("言葉で伝わりにくい所は、下の図と表で補う（処理の流れの F1… は図と表と同じ ID）。" if extras else "")
+          + ("言葉で伝わりにくい所は、この後の図と表のシートで補う（処理の流れの F1… は図と表と同じ ID）。" if extras else "")
           + "1 つずつの機能・画面の中身は、この後のシートと詳細設計書にある。",
-          [(n, (FD.flow_lines(sp) if k == "flow" else FD.text_lines(sp.get(k))) or EMPTY) for k, n in FD.SPEC_ITEMS], base=rel)
+          [(n, (FD.flow_lines(sp) if k == "flow" else FD.text_lines(sp.get(k))) or EMPTY) for k, n in FD.SPEC_ITEMS], base=rel,
+          sub=1 if extras else 0)
     bk.extras(extras)
     # 2. 業務の概要: この業務に入るものの一覧と要件との対応
     rows = []

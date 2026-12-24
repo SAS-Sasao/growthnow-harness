@@ -31,18 +31,24 @@
 
 1. 最新の origin/main から作業のブランチを切る（`feat/` `fix/` `docs/` + 日付 + 内容。上の「作業を始める前に」）
 2. 直す。`payload/` の Skill・担当・道具・様式を直したら、関係するテストも直す・足す
-3. 手元でテストを回し、**出力の最後の「N passed」の行を自分で読む**。回すテストの選び方・重い処理の並び・push の前の検査は Skill [harness-dev](.claude/skills/harness-dev/SKILL.md) に従う（この節と食い違うときは Skill を正とする）
+3. 手元でテストを回し、**出力の最後の「N passed」の行を自分で読む**。回すテストの選び方・重い処理の並び・push の前の検査は Skill [harness-dev](.claude/skills/harness-dev/SKILL.md) に従う（この手順 3 と食い違うときは Skill を正とする。変更の記録と版は下の 4 に従う）
    - 回すテストを選ぶ: `bash .claude/skills/harness-dev/scripts/changed-tests.sh`（何も出なければ手元で回すテストは無い）
    - 全件（`cd payload && uv run pytest -q tests` は 17 分前後、根の `uv run pytest -q tests` は 4〜5 分）は CI が回す。PR の CI は md と docs/ だけの変更なら payload のテストを飛ばす（根の tests は回す）。全件は毎晩の nightly も回す（目標は普段の PR が 10 分以内。[設計の 13 章](docs/harness-design.md)）
-   - `uv run python bin/build_docs.py --check`（docs/*.md と HTML の食い違い。改版履歴を直した後も回す）
-4. 版: PR の中では `harness.yaml` の `version` を上げず、`docs/changelog.md` の「未リリースの変更」に 1 行書く。版の番号はマージの直前に付け、そのとき表の行と詳細の節へ移す（並んだ PR が同じ行で衝突しないため）。ハーネスの中身を変えない変更（`docs/backlog.md` だけ等）は版を付けない
+   - `uv run python bin/build_docs.py --check`（docs/*.md と HTML の食い違い）
+4. 変更の記録は `docs/changes/<ブランチの日付と内容>.md` に断片で置く（書き方は [docs/changes/README.md](docs/changes/README.md)）。**PR は `harness.yaml` の `version` と `docs/changelog.md` を触らない**（触ると CI の `release.py check` が落ちる）。ハーネスの中身を変えない変更（`docs/backlog.md`・`docs/notes/` だけ）は断片も要らない
 5. PR を出す。本文に「確かめていないこと」を書く。末尾に `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
 6. **CI の結果を読んでからマージする。** `gh pr checks` で状態を取り、SUCCESS のときだけ `gh pr merge --merge`。確かめとマージを 1 つのコマンドに並べない（0.4.1 で CI の失敗のままマージした）
    ```bash
    S=$(gh pr checks N --json state --jq 'map(.state)|unique|join(",")')
    if [ "$S" = "SUCCESS" ]; then gh pr merge N --merge; fi
    ```
-7. マージの後、GitHub Pages の公開（workflow pages）が通ったかを見る。失敗したら `gh workflow run pages --ref main`
+   CI が合格した PR は、main を取り込み直さずに続けてマージしてよい（並べて入れる。版と改版履歴を取り合わないので衝突しない）。衝突（文字の）が出た PR だけ、`git merge origin/main` で解いて CI を待つ
+7. マージの後、main への push の CI（workflow ci）と GitHub Pages の公開（workflow pages）が通ったかを見る。pages が失敗したら `gh workflow run pages --ref main`
+   - **main の CI が落ちたら、並べてのマージを止める。** PR ごとの CI は他の PR と合わせた形を見ていないので、合わせて初めて落ちるもの（意味の衝突）は main で出る。落ちたテストから原因の PR を決め、直す PR を先に出して入れる。直るまで他の PR も版を出す PR もマージしない
+   ```bash
+   gh run list --repo SAS-Sasao/growthnow-harness --workflow ci --branch main --event push --limit 1 --json conclusion,headSha,url
+   ```
+8. 区切り（並べたマージが一段落したとき）で、版を出す PR を 1 本出す。main の CI が最後の push まで緑のときだけ。最新の origin/main から枝を切り、`uv run python bin/release.py build` で断片を改版履歴の表の行と詳細の節へ移し、`harness.yaml` の版を上げ、断片を消す。版は断片の `版` から決まる（`minor` が 1 件でもあれば minor）。版は下げない。版を出すだけの PR は CI で payload のテストの組を飛ばすので数分で終わる。手順は [docs/changes/README.md](docs/changes/README.md) の「版を出す」
 
 テストが通れば、汎用版の PR はオーナーの確認なしにマージしてよい（オーナーの決定。改版履歴に残すこと）。
 
@@ -59,6 +65,14 @@
 - 汎用版を試すための架空の案件のリポジトリ（医療機器の卸の販売管理）を別に持つ。要件の PR #2・設計の PR #6
 - 2026-12-21 までは「試しの PR はマージしない」約束だった。オーナーの決定で #6 → #2 の順に一度マージする（`docs/backlog.md` の次の進め方）。マージの後の汎用版の適用は別のブランチ・別の PR で行う
 - 案件の中で直せない指摘（生成器・様式・担当の定義）は、案件の `docs/00-project/harness-feedback.yaml` に書き、汎用版で直して同期で戻す
+
+## 統括の進め方（担当を回して PR をまとめるとき）
+
+案件の統括と同じ核の考えと進め方を守り、根だけの決め（版・マージ・同期・worktree・担当の起こし方）を足す。写さず、次の 3 つを正とする。
+
+- @payload/.claude/skills/lead/references/principles.md
+- @payload/.claude/skills/lead/references/conduct.md
+- @.claude/rules/root-lead.md
 
 ## AI のチームを回すとき
 

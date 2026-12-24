@@ -40,6 +40,7 @@ def of(*kinds: str, capture: bool = False) -> str:
 
 # 新しく振る番号の書式（桁を含む。合わなければ道具がエラーを出すので、黙って通ることはない）
 FORMAT = {"CE": r"CE-\d{3}", "CR": r"CR-\d{3,}", "DA": r"DA-\d{2}", "IB": r"IB-\d{4,}", "SS": r"SS-\d{2}"}
+HF_RE = re.compile(r"\bHF-\d+\b")                                                     # 汎用版への要望（harness-feedback.yaml の HF-NNN）
 
 # 参照の項目で読む ID。問合せの候補の番号（C-SC-NN）は画面の ID と読まない
 REF_RE = re.compile(rf"\b(?<!\bC-){NOT_IN_METHOD}((?:{'|'.join(CHECKED_KINDS)})-\d+)\b")
@@ -72,6 +73,7 @@ ACRONYM_NUMBER = NOT_IN_METHOD + r"[A-Z]{2,}-\d"                                
 TAG_ID = NOT_IN_METHOD + r"[A-Z]{2,3}-\d{2,3}"                                                                     # シナリオのタグの ID
 CANDIDATE = r"C-[A-Z]{2,3}-\d{2,3}"                                                                # 採番前の問合せの候補
 CANDIDATE_LOOSE = r"C-[A-Z]{2,}-\d+"
+TEST_NAME_UT = r"(?<![A-Za-z])UT_?(\d+)"   # テストの関数の名前の中の UT 番号（test_UT_001_…。桁は決めない。input_1 は読まない）
 
 # ---------------------------------------------------------------- 形の違う参照（spec_check の Y6）
 # 参照の項目の値が ID のつもりなのに形が違うと、どの検査も読まずに通る（SC-01a・SC01・SC－01・sc-01）

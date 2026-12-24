@@ -211,7 +211,7 @@ items:
     fn: [FN-001, FN-010, FN-013]
     screens: [SC-01, SC-17]
     interfaces: [IF-01]
-    level: 外部結合                  # 任意。内部結合 / 外部結合（無ければ interfaces のあるものが外部結合）
+    level: 外部結合                  # 内部結合 / 外部結合（任意。無ければ interfaces のあるものが外部結合）
     precondition: 架空の医療機関に与信の残り 999,999 円
     scenarios: [営業事務が受注を登録すると確定する]
     patterns:

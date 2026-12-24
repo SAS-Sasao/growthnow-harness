@@ -260,6 +260,7 @@ def test_案件の_CI_と_build_の手順が二重の輪の検査を回す():
     skill = (ROOT / ".claude/skills/build-loop/SKILL.md").read_text(encoding="utf-8")
     for word in ("二重の輪", "loop_check.py", "test: 赤", "feat: 緑", "refactor:", "red_check.py", "--trailer"):
         assert word in skill, word
-    assert skill.index("外の輪の赤") < skill.index("内の輪") < skill.index("外の輪の緑")
+    steps = [skill.index(f"**{w}**") for w in ("外の輪の赤", "内の輪の赤", "内の輪（1 件ずつ）", "外の輪の緑")]
+    assert steps == sorted(steps)
     for agent, word in (("test-writer", "外の輪"), ("implementer", "1 件ずつ")):
         assert word in (ROOT / f".claude/agents/{agent}.md").read_text(encoding="utf-8"), agent

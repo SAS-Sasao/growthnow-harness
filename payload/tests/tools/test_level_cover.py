@@ -289,3 +289,22 @@ def test_段のタグを_pytest_の目印に登録する():
     import tomllib
     marks = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"]["ini_options"]["markers"]
     assert {"内部結合", "外部結合", "総合"} <= {m.split(":")[0].strip() for m in marks}
+
+
+# ── 全体テスト計画の段: 結合テストは内部結合テストと外部結合テストに分ける（Z1） ──
+def _levels(*names):
+    return {"levels": [{"name": n, "purpose": "p", "scope": "s", "pairs_with": "基本設計", "owner": "o", "entry": "e", "exit": "x"} for n in names]}
+
+
+def test_全体テスト計画_内部結合と外部結合に分けていれば段の欠けを言わない():
+    import plan_docs
+    res = plan_docs.check("test", _levels("単体テスト", "内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト"))
+    assert not any("テストの段に" in m for _, _, m in res)
+
+
+def test_全体テスト計画_結合テストの_1_段だけなら分けるよう言う():
+    import plan_docs
+    res = plan_docs.check("test", _levels("単体テスト", "結合テスト", "総合テスト", "受入テスト"))
+    assert any(c == "Z1" and "内部結合テスト" in m and "外部結合テスト" in m for _, c, m in res)
+    res = plan_docs.check("test", _levels("単体テスト", "内部結合テスト", "総合テスト", "受入テスト"))
+    assert any(c == "Z1" and "外部結合テスト" in m for _, c, m in res)

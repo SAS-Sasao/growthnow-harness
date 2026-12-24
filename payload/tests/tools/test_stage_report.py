@@ -115,7 +115,7 @@ def test_ツールの名前は原本に書かず_PJ_開始前の取り決めを�
     assert found(kickoff={"tools": {"pm": {"name": "ツール A"}}}) == []
 
 
-def test_不具合が0件か全部合格の段は_疑って確かめた記録が無いと警告する():
+def test_不具合が0件の段は_疑って確かめた記録が無いと警告する():
     ext = {**BASE["stages"][0]["external_defects"], "counts": [{"severity": "重大", "total": 0, "open": 0}]}
     got = found(external_defects=ext)
     assert [(lv, c) for lv, c, _ in got] == [("warn", "TR6")]

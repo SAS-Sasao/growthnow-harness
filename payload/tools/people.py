@@ -16,11 +16,12 @@ from __future__ import annotations
 
 import pathlib
 import re
+import id_shapes
 
 import yaml
 
 PEOPLE_FILE = "docs/01-requirements/02-business/stakeholders.yaml"
-SH_ID = re.compile(r"\bSH-\d{2,3}\b")
+SH_ID = re.compile(rf"\b{id_shapes.of('SH')}\b")
 # ID の後ろに付く読み手に不要な札（「SH-08・推定」の「推定」は呼び名の後ろの小さな札で出すので、ここでは消さない）
 
 # 名前を差し込んだ所の空白を詰める条件に使う字。詰めるのは、ID が英数字だから入れた空白だけ
@@ -115,7 +116,7 @@ class People:
         if not SH_ID.search(s):
             return s
         # 「呼び名（SH-02）」「呼び名(SH-02)」→「呼び名」
-        s = re.sub(r"\s*[（(]\s*SH-\d{2,3}(?:\s*[・、,]\s*SH-\d{2,3})*\s*[）)]", "", s)
+        s = re.sub(rf"\s*[（(]\s*{id_shapes.of('SH')}(?:\s*[・、,]\s*{id_shapes.of('SH')})*\s*[）)]", "", s)
         # 「開発側の PM SH-16」「経営層 SH-07」のように呼び名（の頭）の後ろに ID が並ぶ形は、呼び名を二重にしない
         out, last = [], 0
         for m in SH_ID.finditer(s):
@@ -168,7 +169,7 @@ def load(root: pathlib.Path | str | None) -> People:
 # （それぞれ表の「問合せ」「出典」の列や、文の後ろの小さなリンクで出す）。
 # 名前の後ろの括弧の ID（「受注の画面（FN-004）」）は括弧ごと消す。
 
-ANY_ID = re.compile(r"\b(?:[A-Z]{1,4}-[A-Z]{0,3}\d{1,3}(?:-[A-Z0-9]{1,4})*)\b")
+ANY_ID = id_shapes.PEOPLE_RE
 REF_ONLY = ("INQ", "Q", "RFP", "DC", "RQ", "RK", "IS", "ES", "IN", "C")   # 文から消す参照
 REF_WORD = {"INQ": "問合せ", "Q": "未決の論点", "RFP": "RFP", "DC": "決定", "RQ": "要望", "RK": "リスク", "IS": "課題"}
 PARTICLES = set("でにをのがはへとも")

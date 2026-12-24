@@ -44,7 +44,7 @@ def test_表は高中低と理由を持ち_道具が警告で出す番号が全�
         assert e["why"] and e["what"], code
     pat = re.compile(r'(?:\.warn\(|\(\s*"warn",|\(\s*"gate",|\(soft,|\(rel_err,)\s*"([A-Z]{1,3}\d{1,2}(?:\.[^"]+)?)"')
     mods = ("spec_check data_std data_model func_design design_trace design_conflicts test_trace plan_docs mig_design infra_docs "
-            "cloud_figure pj_manage subsystems wbs_sheet wbs_deps naming render_forms estimate mig_check").split()   # spec_check が呼ぶ道具
+            "cloud_figure pj_manage subsystems wbs_sheet wbs_deps naming render_forms estimate mig_check common_scan").split()   # spec_check が呼ぶ道具
     used = {m for n in mods for m in pat.findall((ROOT / f"tools/{n}.py").read_text(encoding="utf-8"))}
     assert len(used) > 50
     assert not sorted(used - set(table["levels"]))

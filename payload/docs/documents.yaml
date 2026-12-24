@@ -129,7 +129,7 @@ layout:
   docs/02-design:
     00-architecture: [architecture.yaml, tech-stack.yaml]
     01-functions: [functions.yaml, batches.yaml, function-specs.yaml]
-    02-screens: [screens.yaml, reports.yaml]
+    02-screens: [screens.yaml, reports.yaml, ui-parts.yaml]
     03-interfaces: [interfaces.yaml]
     04-data: [crud.yaml]
     05-modules: [modules.yaml]
@@ -699,8 +699,8 @@ documents:
   - id: DOC-D13
     map_group: 設計の一覧   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: 画面一覧
-    summary: "画面の一覧と画面遷移図。画面ごとの使う人・載る機能・次の画面と、画面詳細設計書へのリンク"
-    purpose: "作る画面をすべて並べ、画面どうしのつながり（遷移）を図で示し、画面ごとの設計書（画面詳細設計書）の入口にするための一覧である。"
+    summary: "画面の一覧と画面遷移図、画面の型と共通部品、共通メッセージ一覧。画面ごとの画面詳細設計書へのリンク"
+    purpose: "作る画面をすべて並べ、画面どうしのつながり（遷移）を図で示し、どの画面にも共通の作り（型・部品・知らせの文言）を決め、画面ごとの設計書（画面詳細設計書）の入口にするための一覧である。"
     readers:
       - {who: 発注元の業務の担当, why: 業務で使う画面がそろっているか、画面の行き来が業務の順と合っているかを確かめる}
       - {who: 開発の担当, why: 作る画面と、各画面の設計書の場所を知る}
@@ -721,6 +721,8 @@ documents:
         figures:
           - {kind: design_screen_flow, purpose: "画面がどの順につながるか（ログイン → メニュー → 各画面）", detail: "下の遷移の表"}
       - {part: "2", name: 画面一覧, lead: "画面を、使う人・載る機能・次の画面の組で示す。項目・ボタンの動き・メッセージは右の列の画面詳細設計書にある。", expects: [docs/02-design/02-screens/screens.yaml], view: screens, figures: [], no_figure: "画面の一覧。つながりは 1 章の図"}
+      - {part: "3", name: 画面の型と共通部品, lead: "画面をいくつかの型と共通の部品で組むための決めを示す。型と部品の決め事・既定の値・項目の表し方・見た目の方針を確かめ、合意する。", expects: [docs/02-design/02-screens/ui-parts.yaml], view: ui_design, figures: [], no_figure: "型・部品・書式の表"}
+      - {part: "4", name: 共通メッセージ一覧, lead: "どの画面でも同じ場面に出す知らせの文言を示す。文言と出る場面を確かめ、合意する。", expects: [docs/02-design/02-screens/ui-parts.yaml], view: ui_messages, figures: [], no_figure: "メッセージの表"}
 
   - id: DOC-D14
     name: 帳票一覧

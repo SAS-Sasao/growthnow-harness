@@ -15,6 +15,10 @@
 - 判定: 期待値が全部 OK なら OK、1 つでも NG なら NG、pending（問合せの回答待ち）のパターンは保留、記録が無いか期待値の確かめが足りなければ未実施
 - 同じパターンを何回か実施したら、新しい回（run.json の started）の判定を使い、回の数と前の回の判定を残す
 
+ログと DB（オーナー 2026-12-24「実装のログやDBをとる必要がある場合はそれも自動化目指して欲しい」）: E2E は tools/evidence_capture.py の
+Recorder で手順を包み、画面・api のログ（要求の ID で絞る）・DB の前後（SELECT。個人の情報らしい列は伏せる）を道具が取って記録の行に結ぶ。
+どの手順で何を取るかは原本のパターンの evidence の欄（無ければ機能の CRUD で作る・直す表）。成績書には変わった行だけを前後の表で出す。
+
 単体テスト（画面が無い）: pytest の --junitxml（out/evidence/unit/junit.xml）と specs/unit/ の UT を、テストの名前の UT 番号（test_ut_001_…）で結ぶ。
 
 使い方:
@@ -37,6 +41,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import design_books as DB  # noqa: E402
+import evidence_capture as EC  # noqa: E402
 import doc_layout as DL  # noqa: E402
 import doc_style as ST  # noqa: E402
 
@@ -47,6 +52,10 @@ OUT = "out/evidence/成績書"
 VERDICTS = ("OK", "NG", "保留", "未実施")
 RUN_KEYS = ("spec_tag", "commit", "executor", "started")
 IMG_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.(png|jpe?g)$", re.I)
+LOG_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.log$", re.I)
+DBJ_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.db\.json$", re.I)
+CRUD = "docs/02-design/04-data/crud.yaml"
+LOG_SHOW = 30     # 成績書に載せるログの行の上限（全文はファイル）
 UT_RE = re.compile(r"UT_?(\d{3})", re.I)
 IMG_KEEP_W = 1600   # 画像の画素はこの幅まで落とさずに持つ（Excel で拡大して読める）。超えるときだけ縮める
 ROW_PT = 15.0     # 画像を置く行の高さ（pt）。行の高さを固定して、画像の下端を行で数える
@@ -176,6 +185,96 @@ def first_at(r: dict) -> str:
     return when(ats[0]) if ats else ""
 
 
+def capture_plan(root: pathlib.Path, spec: list[dict] | None = None) -> dict[tuple[str, str], dict[int, dict]]:
+    """パターンの手順ごとに取る物 {(IT, P): {手順の番号: {db: [{table, where}], log}}}。
+    原本のパターンに evidence の欄（[{step, db: [{table, where}], log}]）があれば、書いた手順だけを取る。
+    無ければ、シナリオの機能（fn）が CRUD で作る・直す・消す（C・U・D）表を、全部の手順の前後で取り、ログも取る。"""
+    spec = load_spec(root) if spec is None else spec
+    ent = EC.entities(root)
+    by_name = {v["name"]: t for t, v in ent.items()}
+    crud = (_yaml(root / CRUD) or {}).get("items") if (root / CRUD).exists() else []
+    out: dict[tuple[str, str], dict[int, dict]] = {}
+    for it in spec:
+        fns = [str(f) for f in _as_list(it.get("fn"))]
+        tables: list[str] = []
+        for f in fns:
+            for c in crud or []:
+                if isinstance(c, dict) and str(c.get("fn")) == f and set(str(c.get("ops") or "")) & set("CUD"):
+                    t = by_name.get(str(c.get("entity")))
+                    if t and t not in tables:
+                        tables.append(t)
+        for p in it.get("patterns") or []:
+            if not isinstance(p, dict) or not p.get("id"):
+                continue
+            n = len(_as_list(p.get("steps")))
+            ev = p.get("evidence")
+            if isinstance(ev, list):
+                plan = {i: {"db": [], "log": False} for i in range(1, n + 1)}
+                for e in ev:
+                    if isinstance(e, dict) and _int(e.get("step")):
+                        plan[int(e["step"])] = {"db": [{"table": str(d.get("table") or ""), "where": str(d.get("where") or "")}
+                                                       for d in _as_list(e.get("db")) if isinstance(d, dict)],
+                                                "log": bool(e.get("log"))}
+            else:
+                plan = {i: {"db": [{"table": t, "where": ""} for t in tables], "log": True} for i in range(1, n + 1)}
+            out[(str(it["id"]), str(p["id"]))] = plan
+    return out
+
+
+def _plan_errors(root: pathlib.Path, spec: list[dict]) -> list[tuple[str, str, str]]:
+    """原本の evidence の欄の誤り（手順の番号が無い・表がエンティティ定義に無い）。"""
+    out = []
+    ent = EC.entities(root)
+    for it in spec:
+        for p in it.get("patterns") or []:
+            if not isinstance(p, dict) or not isinstance(p.get("evidence"), list):
+                continue
+            n = len(_as_list(p.get("steps")))
+            w = f"{SPEC} {it['id']} {p.get('id')} evidence"
+            for e in p["evidence"]:
+                if not isinstance(e, dict):
+                    out.append(("error", w, f"{e} は {{step, db, log}} の形でない"))
+                    continue
+                if not _int(e.get("step")) or not 1 <= int(e["step"]) <= n:
+                    out.append(("error", w, f"手順 {e.get('step')} は仕様に無い（手順は {n} 個）"))
+                for d in _as_list(e.get("db")):
+                    t = str(d.get("table") or "") if isinstance(d, dict) else str(d)
+                    if not EC.IDENT_RE.match(t) or (ent and t not in ent):
+                        out.append(("error", w, f"手順 {e['step']} の表 {t} はエンティティ定義（specs/design/*/entities）に無い"))
+                    elif isinstance(d, dict) and d.get("where") and EC.BAD_WHERE_RE.search(str(d["where"])):
+                        out.append(("error", w, f"手順 {e['step']} の表 {t} の条件に SELECT 以外の字がある"))
+    return out
+
+
+def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, no: int, w: str) -> list[tuple[str, str, str]]:
+    """記録の行が指すログと DB のファイル（有無・名前・伏せ方）。"""
+    out = []
+    want = (it, int(pat[1:]) if pat[1:].isdigit() else -1, "S" if kind == "step" else "E", no)
+    for key, rx, label in (("log", LOG_RE, "ログ"), ("db", DBJ_RE, "DB の記録")):
+        f = r.get(key)
+        if not f:
+            continue
+        m = rx.match(str(f))
+        if not (run_dir / str(f)).is_file():
+            out.append(("error", w, f"{label} {f} が無い"))
+            continue
+        if not m or (m.group(1), int(m.group(2)), m.group(3).upper(), int(m.group(4))) != want:
+            out.append(("error", w, f"{label}の名前 {f} が {it}_P{want[1]:02d}_{want[2]}{no:02d}… の形でない"))
+        if key == "db":
+            try:
+                data = json.loads((run_dir / str(f)).read_text(encoding="utf-8"))
+            except json.JSONDecodeError as e:
+                out.append(("error", w, f"DB の記録 {f} を読めない（{e}）"))
+                continue
+            for t in data.get("tables") or []:
+                bad = sorted({c for row in (t.get("before") or []) + (t.get("after") or []) for c, v in row.items()
+                              if EC.PII_RE.search(c) and v not in (None, "", EC.MASK)})
+                if bad:
+                    out.append(("error", w, f"DB の記録 {f} の表 {t.get('table')} の列 {'・'.join(bad)} を伏せていない（個人の情報らしい列。"
+                                            "evidence_capture で取り直す）"))
+    return out
+
+
 def _int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and v >= 1
 
@@ -221,6 +320,7 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
     if not spec:
         return [("error", SPEC, "結合テストのシナリオが無い（結ぶ先が無い）")]
     idx = _pat_index(spec)
+    out += _plan_errors(root, spec)
     runs = load_runs(evdir or root / EVIDENCE)
     for run in runs:
         where = str(run["dir"].relative_to(root)) if run["dir"].is_relative_to(root) else str(run["dir"])
@@ -254,6 +354,7 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
                 out.append(("error", w, f"{it} {pat} の期待値 {no} の result が OK か NG でない（{r.get('result')}）"))
             if not r.get("at"):
                 out.append(("error", w, f"{it} {pat} の{label} {no} に時刻（at）が無い"))
+            out += _file_errors(run["dir"], r, it, pat, kind, no, w)
             img = r.get("image")
             if img:
                 m = IMG_RE.match(str(img))
@@ -397,7 +498,119 @@ def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int) 
 
 
 # ---------------------------------------------------------------- 結合テスト成績書
-PAT_COLS = [("No.", 14), ("操作・期待値", 46), ("実際", 40), ("判定", 9), ("時刻・画面", 22)]
+PAT_COLS = [("No.", 14), ("操作・期待値", 46), ("実際", 40), ("判定", 9), ("時刻・記録", 22)]
+
+
+def _read_log(path: pathlib.Path) -> list[str]:
+    return [ln for ln in path.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()] if path.is_file() else []
+
+
+def _read_db(path: pathlib.Path) -> list[dict]:
+    try:
+        return [t for t in (json.loads(path.read_text(encoding="utf-8")).get("tables") or []) if isinstance(t, dict)]
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def _kinds(rec: dict, d: pathlib.Path | None) -> str:
+    """手順の行の「記録」の欄: 画面・ログ n 行・DB n 表。"""
+    k = []
+    if rec.get("image"):
+        k.append("画面")
+    if rec.get("log") and d is not None:
+        k.append(f"ログ {len(_read_log(d / str(rec['log'])))} 行")
+    if rec.get("db") and d is not None:
+        k.append(f"DB {len(_read_db(d / str(rec['db'])))} 表")
+    return "・".join(k) + "（下）" if k else ""
+
+
+def _head(ws, row: int, text: str, ncol: int) -> int:
+    from openpyxl.styles import Alignment, Font
+    c = ws.cell(row=row, column=1, value=text)
+    c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
+    c.alignment = Alignment(wrap_text=True, vertical="top")
+    ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
+    ws.row_dimensions[row].height = DL.row_height_pt(1, ST.pt("body", "excel")) + 6
+    return row + 1
+
+
+def _log_block(ws, row: int, label: str, lines: list[str], fname: str, ncol: int) -> int:
+    """ログの抜き（先頭 LOG_SHOW 行。全文はファイル）。"""
+    from openpyxl.styles import Alignment
+    row = _head(ws, row, label, ncol)
+    width = sum(ws.column_dimensions[chr(65 + j)].width or 9 for j in range(ncol))
+    show = lines[:LOG_SHOW] or ["（この手順の間のログは 0 行）"]
+    if len(lines) > LOG_SHOW:
+        show.append(f"…ほか {len(lines) - LOG_SHOW} 行（全文は {fname}）")
+    for ln in show:
+        c = ws.cell(row=row, column=1, value=DL.hard_wrap(ln, width * 0.95))
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
+        ws.row_dimensions[row].height = DL.row_height_pt(str(c.value).count("\n") + 1, ST.pt("body", "excel"))
+        row += 1
+    return row + 1
+
+
+def _db_rows(t: dict) -> tuple[list[tuple[str, str, dict, dict]], int]:
+    """変わった行だけ [(行の名前, 区分, 前, 後)] と、変わらない行の数。主キー（key）で前後を結ぶ。"""
+    key = [str(k) for k in t.get("key") or []]
+    ident = (lambda r: tuple(r.get(k) for k in key)) if key else (lambda r: json.dumps(r, ensure_ascii=False, sort_keys=True))
+    before = {ident(r): r for r in t.get("before") or []}
+    after = {ident(r): r for r in t.get("after") or []}
+    name = (lambda k: "・".join(f"{c}={v}" for c, v in zip(key, k))) if key else (lambda k: "")
+    out, same = [], 0
+    for k, a in after.items():
+        if k not in before:
+            out.append((name(k), "新しい行", {}, a))
+        elif before[k] != a:
+            out.append((name(k), "変わった行", before[k], a))
+        else:
+            same += 1
+    for k, b in before.items():
+        if k not in after:
+            out.append((name(k), "消えた行", b, {}))
+    return out, same
+
+
+def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
+    """DB の前後（行ごとに 列・前・後・差 の表。変わったセルに色）。"""
+    from openpyxl.styles import Alignment, Font, PatternFill
+    row = _head(ws, row, label, ncol)
+    changed, same = _db_rows(t)
+    if not changed:
+        ws.cell(row=row, column=1, value=f"前後で変わった行は無い（条件に当たる行 {same} 行）")
+        ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
+        return row + 2
+    fill = PatternFill(fill_type="solid", fgColor=ST.color("indigo_light"))
+    show = lambda v: "（空）" if v in (None, "") else str(v)   # noqa: E731
+    for nm, kind, b, a in changed:
+        row = _head(ws, row, f"行 {nm}（{kind}）" if nm else kind, ncol)
+        head = row
+        for j, h in enumerate(("列", "前", "後", "差"), 1):
+            ws.cell(row=row, column=j, value=h)
+        ws.merge_cells(start_row=row, end_row=row, start_column=4, end_column=ncol)
+        cols = list(dict.fromkeys(list(b) + list(a)))
+        for c in cols:
+            row += 1
+            vb, va = b.get(c), a.get(c)
+            diff = "" if kind == "変わった行" and vb == va else {"新しい行": "追加", "消えた行": "削除"}.get(kind, "変更")
+            for j, v in enumerate((c, show(vb) if b else "—", show(va) if a else "—", diff), 1):
+                cell = ws.cell(row=row, column=j, value=v)
+                cell.alignment = Alignment(wrap_text=True, vertical="top")
+            ws.merge_cells(start_row=row, end_row=row, start_column=4, end_column=ncol)
+        ST.excel_table(ws, head, 1, row, ncol, id_col=1)
+        for y in range(head + 1, row + 1):   # 変わったセル（後の値）に色と太字。色だけに頼らず「差」の列にも書く
+            if ws.cell(row=y, column=4).value:
+                for x in (3,) if kind != "消えた行" else (2,):
+                    ws.cell(row=y, column=x).fill = fill
+                    ws.cell(row=y, column=x).font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True)
+        DL.fit_rows(ws, head, row)
+        row += 2
+    if same:
+        ws.cell(row=row, column=1, value=f"変わらない行 {same} 行は省いた（全部は DB の記録のファイル）")
+        ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
+        row += 2
+    return row
 
 
 def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[str, str], sub: int) -> str:
@@ -422,24 +635,32 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
              ("判定", r["verdict"]), ("備考", r["note"]), ("実施日時", first_at(r) or "—"),
              ("実施者", m.get("executor", "")), ("版", _run_text([m]) if m else ""), ("実施の環境", m.get("env", "")), ("実施の回", prev)]
     row = _kv(ws, 4, pairs, ncol) + 1
-    shots: list[tuple[str, pathlib.Path]] = []
+    shots: list[tuple] = []   # 下に並べる記録 ("img", 見出し, path) / ("log", 見出し, 行, ファイル) / ("db", 見出し, 表)
     steps = []
+    d = r["dir"]
     for i, s in enumerate(_as_list(p.get("steps")), 1):
         rec = r["steps"].get(i) or {}
         img = rec.get("image")
-        lab = f"【画面】手順 {i} の後（{img}）" if img else ""
-        if img and r["dir"] is not None and (r["dir"] / img).is_file():
-            shots.append((lab, r["dir"] / img))
-        steps.append([i, s, "—", "—", "\n".join(x for x in (when(rec.get("at")), "画面あり（下）" if img else "") if x) or "—"])
+        if img and d is not None and (d / img).is_file():
+            shots.append(("img", f"【画面】手順 {i} の後（{img}）", d / img))
+        if rec.get("log") and d is not None:
+            lines = _read_log(d / str(rec["log"]))
+            shots.append(("log", f"【ログ】手順 {i} の間（{rec['log']}、{len(lines)} 行）", lines, str(rec["log"])))
+        if rec.get("db") and d is not None:
+            for t in _read_db(d / str(rec["db"])):
+                cond = f"、条件 {t['where']}" if t.get("where") else ""
+                nm = f"（{t['name']}）" if t.get("name") else ""
+                shots.append(("db", f"【DB】手順 {i} の前後 表 {t.get('table')}{nm}{cond}（{rec['db']}）", t))
+        steps.append([i, s, "—", "—", "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
     row = _grid(ws, row, "手順", [h for h, _ in PAT_COLS], steps, ncol)
     exps = []
     for i, e in enumerate(_as_list(p.get("expected")), 1):
         rec = r["expects"].get(i) or {}
         img = rec.get("image")
-        if img and r["dir"] is not None and (r["dir"] / img).is_file():
-            shots.append((f"【画面】期待値 {i} の確かめ（{img}）", r["dir"] / img))
+        if img and d is not None and (d / img).is_file():
+            shots.append(("img", f"【画面】期待値 {i} の確かめ（{img}）", d / img))
         exps.append([i, e, rec.get("actual", ""), rec.get("result", "未実施"),
-                     "\n".join(x for x in (when(rec.get("at")), "画面あり（下）" if img else "") if x) or "—"])
+                     "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
     row = _grid(ws, row, "期待値と結果", [h for h, _ in PAT_COLS], exps, ncol)
     DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A4")
     from openpyxl.styles import Alignment
@@ -450,9 +671,18 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     from openpyxl.styles import Font
     from openpyxl.worksheet.pagebreak import Break
     width_px = int(DL.used_width_pt(ws, ncol) / 0.75 * 0.98)   # 表の幅（pt → px）に合わせる
-    for i, (lab, path) in enumerate(shots):
-        if i % 2 == 0:   # 画像は A4 縦 1 頁に 2 枚。頁の途中で切れないよう、2 枚ごとに頁を改める
+    nimg = 0
+    for b in shots:
+        if b[0] == "log":
+            row, nimg = _log_block(ws, row, b[1], b[2], b[3], ncol), 0   # 文字の記録は頁をまたいでよい。次の画像は新しい頁から
+            continue
+        if b[0] == "db":
+            row, nimg = _db_block(ws, row, b[1], b[2], ncol), 0
+            continue
+        lab, path = b[1], b[2]
+        if nimg % 2 == 0:   # 画像は A4 縦 1 頁に 2 枚。頁の途中で切れないよう、2 枚ごとに頁を改める
             ws.row_breaks.append(Break(id=row - 1))
+        nimg += 1
         c = ws.cell(row=row, column=1, value=lab)
         c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
         ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)

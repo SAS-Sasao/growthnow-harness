@@ -1,0 +1,175 @@
+"""evidence_capture — E2E の手順ごとに、画面・アプリのログ・DB の前後を道具が取り、結果の記録（results.jsonl）に結ぶ（backlog 350）。
+
+オーナー 2026-12-24「実装のログやDBをとる必要がある場合はそれも自動化目指して欲しい」。人の手の貼り付けをなくす。
+撮り方の約束: .claude/skills/build-loop/references/evidence.md。成績書（Excel）にするのは tools/evidence_book.py。
+
+E2E（pytest + Playwright）からの使い方:
+
+    rec = Recorder(root, root / "out/evidence" / run_name, run_meta)
+    with rec.step("IT-01", "P1", 2, page=page, db=[{"table": "order_header", "where": "order_no = 'J00000001'"}]) as rid:
+        page.set_extra_http_headers({"X-Request-ID": rid})   # api のログをこの ID で絞る
+        page.get_by_role("button", name="受注を登録").click()
+    rec.expect("IT-01", "P1", 1, actual="…", result="OK", page=page)
+
+- 画面: 手順の後に page.screenshot（1280×800・全頁でなく画面の範囲・動きを止める・カーソルを隠す）
+- ログ: 手順の始まりから終わりまでの api のログ（docker compose logs --since --until）。要求の ID（X-Request-ID）を含む行に絞る。
+  要求の ID を持たない処理（バッチ）は request_id=None で時刻の範囲だけで絞る
+- DB: 手順の前と後に、表ごとに SELECT（docker compose exec の psql。読むだけの取引）。個人の情報らしい列は書く前に伏せる
+- 取る物（どの手順でどの表を取るか）は結合テスト仕様の原本の evidence の欄から決める（evidence_book.capture_plan）
+"""
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import json
+import pathlib
+import re
+import subprocess
+import sys
+from typing import Callable, Iterator
+
+import yaml
+
+MASK = "＊伏せ＊"
+# 個人の情報らしい列の名前（エンティティの属性に personal: true が無くても伏せる）。業務の名前（商品名・医療機関名）は伏せない
+PII_RE = re.compile(r"(e?mail|tel|phone|fax|address|addr|birth|password|passwd|token|secret|kana|person_name|employee_name|"
+                    r"contact_name|user_name|login_name|my_number|postal|zip)", re.I)
+IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
+BAD_WHERE_RE = re.compile(r";|--|/\*|\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|call|do)\b", re.I)
+ROW_LIMIT = 200
+SHOT = {"full_page": False, "animations": "disabled", "caret": "hide"}
+
+
+def _run(args: list[str]) -> str:
+    return subprocess.run(args, check=True, capture_output=True, text=True, encoding="utf-8").stdout
+
+
+def _now() -> str:
+    return dt.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def entities(root: pathlib.Path) -> dict[str, dict]:
+    """表の名前 → {name, key（主キーの列）, personal（personal: true の列）}。specs/design/*/entities/*.yaml から。"""
+    out = {}
+    for p in sorted(root.glob("specs/design/*/entities/*.yaml")):
+        try:
+            d = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        except yaml.YAMLError:
+            continue
+        if not isinstance(d, dict) or not d.get("table"):
+            continue
+        attrs = [a for a in d.get("attributes") or [] if isinstance(a, dict)]
+        out[str(d["table"])] = {"name": str(d.get("name") or ""), "key": [str(a["column"]) for a in attrs if a.get("pk") and a.get("column")],
+                                "personal": [str(a["column"]) for a in attrs if a.get("personal") and a.get("column")]}
+    return out
+
+
+def mask_rows(rows: list[dict], personal: list[str]) -> tuple[list[dict], list[str]]:
+    """個人の情報らしい列（personal: true か名前の規則）の値を伏せる。伏せた列の名前も返す。"""
+    cols = sorted({c for r in rows for c in r if c in personal or PII_RE.search(c)})
+    return [{k: (MASK if k in cols and v not in (None, "") else v) for k, v in r.items()} for r in rows], cols
+
+
+def request_id(it: str, pattern: str, no: int, kind: str = "S") -> str:
+    p = int(pattern[1:]) if pattern[1:].isdigit() else 0
+    return f"{it}_P{p:02d}_{kind}{no:02d}" if kind == "S" else f"{it}_P{p:02d}_{kind}{no}"
+
+
+class Recorder:
+    """1 回の実施（out/evidence/<回>/）の記録係。run.json を書き、手順ごとに results.jsonl に 1 行足す。"""
+
+    def __init__(self, root: pathlib.Path, evdir: pathlib.Path, meta: dict, runner: Callable[[list[str]], str] | None = None,
+                 compose: list[str] | None = None, api: str = "api", db: str = "db", clock: Callable[[], str] | None = None):
+        self.root, self.dir, self.meta = pathlib.Path(root), pathlib.Path(evdir), dict(meta)
+        self.run = runner or _run
+        self.compose = compose or ["docker", "compose"]
+        self.api, self.db, self.clock = api, db, clock or _now
+        self.ent = entities(self.root)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        (self.dir / "run.json").write_text(json.dumps(self.meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    # -- 取る
+    def select(self, table: str, where: str = "") -> list[dict]:
+        if not IDENT_RE.match(table or ""):
+            raise ValueError(f"表の名前が識別子でない: {table!r}")
+        if where and BAD_WHERE_RE.search(where):
+            raise ValueError(f"条件に SELECT 以外の字がある: {where!r}")
+        key = self.ent.get(table, {}).get("key") or []
+        order = ", ".join(key) if key else "1"
+        sql = (f"select coalesce(json_agg(t), '[]') from (select * from {table}"
+               f"{f' where ({where})' if where else ''} order by {order} limit {ROW_LIMIT}) t")
+        out = self.run(self.compose + ["exec", "-T", self.db, "sh", "-c",
+                                       'psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" '
+                                       '-c "set default_transaction_read_only = on" -c "$0"', sql])
+        text = out.strip().splitlines()[-1] if out.strip() else "[]"
+        rows = json.loads(text)
+        return rows if isinstance(rows, list) else []
+
+    def logs(self, since: str, until: str, rid: str | None) -> list[str]:
+        out = self.run(self.compose + ["logs", "--no-color", "--timestamps", "--since", since, "--until", until, self.api])
+        lines = [ln for ln in out.splitlines() if ln.strip()]
+        return [ln for ln in lines if rid in ln] if rid else lines
+
+    # -- 記録
+    def _append(self, rec: dict) -> None:
+        with (self.dir / "results.jsonl").open("a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+    def _shot(self, page, name: str) -> str | None:
+        if page is None:
+            return None
+        page.screenshot(path=str(self.dir / name), **SHOT)
+        return name
+
+    @contextlib.contextmanager
+    def step(self, it: str, pattern: str, no: int, page=None, db: list[dict] | None = None, log: bool = True,
+             rid: str | None = "auto", scenario: str = "") -> Iterator[str]:
+        """手順 no の前に DB を取り、手順（with の中）の後に画面・ログ・DB を取って記録に 1 行足す。yield は要求の ID。"""
+        name = request_id(it, pattern, no, "S")
+        rid = name if rid == "auto" else rid
+        db = list(db or [])
+        for d in db:   # 取る前に形を確かめる（途中で落ちて前だけの記録を残さない）
+            if not IDENT_RE.match(str(d.get("table") or "")) or (d.get("where") and BAD_WHERE_RE.search(str(d["where"]))):
+                raise ValueError(f"取る表の指定が正しくない: {d!r}")
+        before = {i: self.select(str(d["table"]), str(d.get("where") or "")) for i, d in enumerate(db)}
+        start = self.clock()
+        yield rid or ""
+        end = self.clock()
+        rec: dict = {"kind": "step", "it": it, "pattern": pattern, "no": no, "at": end}
+        if scenario:
+            rec["scenario"] = scenario
+        img = self._shot(page, f"{name}.png")
+        if img:
+            rec["image"] = img
+        if log:
+            lines = self.logs(start, end, rid)
+            (self.dir / f"{name}.log").write_text("".join(ln + "\n" for ln in lines), encoding="utf-8")
+            rec["log"] = f"{name}.log"
+        if db:
+            tables, masked = [], set()
+            for i, d in enumerate(db):
+                t = str(d["table"])
+                personal = self.ent.get(t, {}).get("personal") or []
+                b, mb = mask_rows(before[i], personal)
+                a, ma = mask_rows(self.select(t, str(d.get("where") or "")), personal)
+                masked |= set(mb) | set(ma)
+                tables.append({"table": t, "name": self.ent.get(t, {}).get("name", ""), "where": str(d.get("where") or ""),
+                               "key": self.ent.get(t, {}).get("key") or [], "before": b, "after": a})
+            (self.dir / f"{name}.db.json").write_text(
+                json.dumps({"tables": tables, "masked": sorted(masked)}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            rec["db"] = f"{name}.db.json"
+        self._append(rec)
+
+    def expect(self, it: str, pattern: str, no: int, actual: str, result: str, page=None) -> None:
+        """期待値 no の確かめ（actual と OK・NG）。page を渡すと確かめた画面も残す。"""
+        if result not in ("OK", "NG"):
+            raise ValueError("result は OK か NG")
+        rec = {"kind": "expect", "it": it, "pattern": pattern, "no": no, "actual": actual, "result": result, "at": self.clock()}
+        img = self._shot(page, f"{request_id(it, pattern, no, 'E')}.png")
+        if img:
+            rec["image"] = img
+        self._append(rec)
+
+
+if __name__ == "__main__":   # 道具として直接は呼ばない（E2E から import する）
+    sys.exit("evidence_capture は E2E のテストから import して使う（使い方は先頭の説明）")

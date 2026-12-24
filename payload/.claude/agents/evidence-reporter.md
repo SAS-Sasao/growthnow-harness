@@ -15,7 +15,7 @@ color: cyan
 
 ## 読むもの
 - テストの結果・`specs/features/`・要件
-- 実行の記録 `out/evidence/<回>/`（`run.json`・`results.jsonl`・画像）と `out/evidence/unit/junit.xml`
+- 実行の記録 `out/evidence/<回>/`（`run.json`・`results.jsonl`・画像・ログ `*.log`・DB の前後 `*.db.json`。E2E が `tools/evidence_capture.py` で取ったもの）と `out/evidence/unit/junit.xml`
 
 ## 書くもの
 - 成績書の Excel は道具が `out/evidence/成績書/` に作る（Git に入れない。自分では書かない）

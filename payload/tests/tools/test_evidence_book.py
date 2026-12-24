@@ -331,3 +331,160 @@ def test_目録にDOC_T06とDOC_T07がありテストの実行の記録から作
     for i, name in (("DOC-T06", "結合テスト成績書"), ("DOC-T07", "単体テスト成績書")):
         assert docs[i]["name"] == name and docs[i]["builtin"] == "evidence" and docs[i]["formats"] == ["xlsx"]
         assert docs[i]["purpose"] and docs[i]["readers"]
+
+
+# ---------------------------------------------------------------- ログと DB（オーナー 2026-12-24「実装のログやDBをとる必要がある場合はそれも自動化目指して欲しい」）
+import evidence_capture as EC  # noqa: E402
+
+CRUD = {"items": [{"fn": "FN-001", "entity": "受注ヘッダ", "ops": "CRU"}, {"fn": "FN-001", "entity": "医療機関", "ops": "R"},
+                  {"fn": "FN-012", "entity": "出荷指示", "ops": "C"}]}
+ENTITIES = [
+    {"id": "EN-010", "name": "受注ヘッダ", "table": "order_header",
+     "attributes": [{"name": "受注番号", "column": "order_no", "pk": True}, {"name": "状態", "column": "status"},
+                    {"name": "受付の担当の電話", "column": "contact_tel"}, {"name": "備考", "column": "memo", "personal": True}]},
+    {"id": "EN-011", "name": "医療機関", "table": "medical_institution", "attributes": [{"name": "医療機関コード", "column": "inst_code", "pk": True}]},
+    {"id": "EN-020", "name": "出荷指示", "table": "shipping_order", "attributes": [{"name": "出荷指示番号", "column": "ship_no", "pk": True}]},
+]
+
+
+def data_project(tmp: pathlib.Path, evidence: list | None = None) -> pathlib.Path:
+    root = project(tmp)
+    if evidence is not None:
+        spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+        spec["items"][0]["patterns"][0]["evidence"] = evidence
+        (root / EB.SPEC).write_text(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    d = root / "docs/02-design/04-data"
+    d.mkdir(parents=True)
+    (d / "crud.yaml").write_text(yaml.safe_dump(CRUD, allow_unicode=True), encoding="utf-8")
+    e = root / "specs/design/sales/entities"
+    e.mkdir(parents=True)
+    for en in ENTITIES:
+        (e / f"{en['id']}.yaml").write_text(yaml.safe_dump(en, allow_unicode=True), encoding="utf-8")
+    return root
+
+
+def test_取る物は原本の_evidence_の欄から決め_無ければ機能の_CRUD_で作る直す表とログを全部の手順で取る(tmp_path):
+    root = data_project(tmp_path, evidence=[{"step": 2, "db": [{"table": "order_header", "where": "order_no = 'J0000001'"}], "log": True}])
+    plan = EB.capture_plan(root)
+    assert plan[("IT-01", "P1")][2] == {"db": [{"table": "order_header", "where": "order_no = 'J0000001'"}], "log": True}
+    assert plan[("IT-01", "P1")][1] == {"db": [], "log": False}   # 欄があるパターンは書いた手順だけを取る
+    dflt = plan[("IT-01", "P3")][1]   # 欄の無いパターン: IT の fn（FN-001・FN-012）が C・U・D を持つ表（読むだけの医療機関は取らない）
+    assert dflt["log"] is True and [d["table"] for d in dflt["db"]] == ["order_header", "shipping_order"]
+    assert all(d["where"] == "" for d in dflt["db"])
+
+
+def test_取る物の欄の誤りは検査で落とす_表がエンティティに無い_手順の番号が無い(tmp_path):
+    root = data_project(tmp_path, evidence=[{"step": 9, "db": [{"table": "no_such_table"}]}])
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any("手順 9" in m for m in msgs), msgs
+    assert any("no_such_table" in m for m in msgs), msgs
+
+
+class FakeRunner:
+    """docker compose の代わり。psql には呼ばれた順に表の行を返し、logs には決まった行を返す。"""
+    def __init__(self, snaps: list[list[dict]], log_lines: list[str]):
+        self.snaps, self.log_lines, self.calls = list(snaps), log_lines, []
+
+    def __call__(self, args: list[str]) -> str:
+        self.calls.append(args)
+        if "psql" in " ".join(args):
+            return json.dumps(self.snaps.pop(0), ensure_ascii=False)
+        return "\n".join(self.log_lines)
+
+
+class FakePage:
+    def screenshot(self, path: str, **kw) -> None:
+        png(pathlib.Path(path))
+        self.kw = kw
+
+
+def test_手順ごとに画面とログと_DB_の前後を道具が取り_記録の行に名前で結ぶ_個人の情報らしい列は伏せる(tmp_path):
+    root = data_project(tmp_path)
+    before = [{"order_no": "J0000000", "status": "確定", "contact_tel": "03-0000-0000", "memo": "x"}]
+    after = before + [{"order_no": "J0000001", "status": "確定", "contact_tel": "03-1111-1111", "memo": "電話の相手の名前"}]
+    logs = ['2028-02-15T10:02:00.1+09:00 {"request_id": "IT-01_P01_S02", "msg": "POST /api/orders 201"}',
+            '2028-02-15T10:02:00.2+09:00 {"request_id": "other", "msg": "GET /api/health"}']
+    fake = FakeRunner([before, after], logs)
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=fake)
+    page = FakePage()
+    with rec.step("IT-01", "P1", 2, page=page, db=[{"table": "order_header", "where": "order_no like 'J%'"}], log=True) as rid:
+        assert rid == "IT-01_P01_S02"   # 画面からの要求に付ける ID（ログを絞る）
+    line = json.loads((root / "out/evidence/order/results.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+    assert line["image"] == "IT-01_P01_S02.png" and line["log"] == "IT-01_P01_S02.log" and line["db"] == "IT-01_P01_S02.db.json"
+    assert page.kw.get("animations") == "disabled" and page.kw.get("full_page") is False
+    log = (root / "out/evidence/order/IT-01_P01_S02.log").read_text(encoding="utf-8")
+    assert "POST /api/orders" in log and "health" not in log   # 要求の ID で絞る
+    data = json.loads((root / "out/evidence/order/IT-01_P01_S02.db.json").read_text(encoding="utf-8"))
+    t = data["tables"][0]
+    assert t["table"] == "order_header" and t["key"] == ["order_no"] and len(t["before"]) == 1 and len(t["after"]) == 2
+    assert {r["contact_tel"] for r in t["after"]} == {EC.MASK} and {r["memo"] for r in t["after"]} == {EC.MASK}
+    assert sorted(data["masked"]) == ["contact_tel", "memo"]
+    psql = [c for c in fake.calls if "psql" in " ".join(c)]
+    assert len(psql) == 2 and all("default_transaction_read_only" in " ".join(c) for c in psql)   # 読むだけ
+    assert all(c[:3] == ["docker", "compose", "exec"] for c in psql)
+    assert any("--since" in c and "api" in c for c in fake.calls)
+
+
+def test_表の名前と条件に危ない字があれば取らない(tmp_path):
+    root = data_project(tmp_path)
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=FakeRunner([], []))
+    with pytest.raises(ValueError):
+        with rec.step("IT-01", "P1", 2, db=[{"table": "order_header; drop table x", "where": ""}]):
+            pass
+    with pytest.raises(ValueError):
+        with rec.step("IT-01", "P1", 2, db=[{"table": "order_header", "where": "1=1; delete from order_header"}]):
+            pass
+
+
+def _db_run(root: pathlib.Path, after_tel: str = EC.MASK) -> pathlib.Path:
+    recs = good_records()
+    recs[1] = dict(recs[1], log="IT-01_P01_S02.log", db="IT-01_P01_S02.db.json")
+    d = run_dir(root, "order", recs)
+    (d / "IT-01_P01_S02.log").write_text('2028-02-15T10:02:00+09:00 {"request_id": "IT-01_P01_S02", "msg": "POST /api/orders 201"}\n', encoding="utf-8")
+    (d / "IT-01_P01_S02.db.json").write_text(json.dumps({"tables": [{
+        "table": "order_header", "where": "", "key": ["order_no"],
+        "before": [{"order_no": "J0000000", "status": "保留", "contact_tel": EC.MASK}],
+        "after": [{"order_no": "J0000000", "status": "確定", "contact_tel": EC.MASK},
+                  {"order_no": "J0000001", "status": "確定", "contact_tel": after_tel}]}], "masked": ["contact_tel"]},
+        ensure_ascii=False), encoding="utf-8")
+    return d
+
+
+def test_ログと_DB_の記録も名前とファイルと伏せ方を検査する(tmp_path):
+    root = data_project(tmp_path)
+    d = _db_run(root, after_tel="03-1111-1111")
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any("contact_tel" in m and "伏せ" in m for m in msgs), msgs
+    (d / "IT-01_P01_S02.log").unlink()
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any("IT-01_P01_S02.log" in m and "無い" in m for m in msgs), msgs
+
+
+def test_成績書の手順の行に画面とログと_DB_の別を出し_DB_は前後を並べて変わったセルに色を付ける(tmp_path):
+    root = data_project(tmp_path)
+    _db_run(root)
+    out = tmp_path / "book"
+    EB.build_it(root, out, today="2028-02-16")
+    wb = load_workbook(next(out.glob("DOC-T06_*_IT-01_*.xlsx")))
+    ws = wb["2-1.P1 通常の受注が確定する"]
+    cells = {c.coordinate: c for row in ws.iter_rows() for c in row if c.value is not None}
+    text = [str(c.value) for c in cells.values()]
+    assert any("画面・ログ 1 行・DB 1 表" in t for t in text), text
+    assert any("【ログ】手順 2 の間" in t for t in text) and any("POST /api/orders 201" in t for t in text)
+    assert any("【DB】手順 2 の前後" in t and "order_header" in t for t in text)
+    changed = [c for c in cells.values() if c.value == "確定" and c.fill is not None and c.fill.fgColor is not None
+               and str(c.fill.fgColor.rgb or "").upper().endswith(ST_COLOR_LIGHT())]
+    assert len(changed) >= 2, "変わったセル（保留→確定・新しい行）に色が付いていない"
+    assert any("新しい行" in t for t in text) and any("保留" in t for t in text)
+
+
+def ST_COLOR_LIGHT() -> str:
+    import doc_style as ST
+    return ST.color("indigo_light").upper().lstrip("#")[-6:]
+
+
+def test_撮り方の約束にログと_DB_の取り方と伏せる列の規則がある():
+    t = (ROOT / ".claude/skills/build-loop/references/evidence.md").read_text(encoding="utf-8")
+    for w in ("IT-01_P01_S02.log", "IT-01_P01_S02.db.json", "X-Request-ID", "docker compose exec", "default_transaction_read_only",
+              "evidence_capture", "伏せ", "evidence:"):
+        assert w in t, w

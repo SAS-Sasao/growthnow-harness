@@ -55,6 +55,48 @@ Gherkin のシナリオから回したときは `"scenario": "<feature のシナ
 - ライトの表示で撮る。ダーク・スマホ幅は見かけの検査（段 5、`visual-check`）用で、エビデンスには入れない
 - 個人の情報・本物の顧客の名前を写さない（テストの架空のデータだけ）
 
+## 5-2. ログと DB（道具が取る。手で貼らない）
+
+オーナー 2026-12-24「実装のログやDBをとる必要がある場合はそれも自動化目指して欲しい」。E2E は `tools/evidence_capture.py` の `Recorder` で手順を包み、画面・ログ・DB の前後を道具に取らせる。
+
+```python
+from evidence_capture import Recorder
+rec = Recorder(root, root / "out/evidence" / run_name, run_meta)        # run.json も書く
+with rec.step("IT-01", "P1", 2, page=page, db=[{"table": "order_header", "where": "order_no = 'J00000001'"}]) as rid:
+    page.set_extra_http_headers({"X-Request-ID": rid})                    # api のログをこの ID で絞る
+    page.get_by_role("button", name="受注を登録").click()
+rec.expect("IT-01", "P1", 1, actual="…", result="OK", page=page)
+```
+
+| 取る物 | 取り方 | ファイル（results.jsonl の step の行のキー） |
+|---|---|---|
+| 画面 | 手順の後に `page.screenshot`（5 章の決まり） | `IT-01_P01_S02.png`（`image`） |
+| ログ | api は標準出力に 1 行 1 件（JSON。`request_id` を含める）で出す。手順の始まりから終わりまでを `docker compose logs --no-color --timestamps --since <始まり> --until <終わり> api` で取り、要求の ID（画面からの要求に付けた見出し `X-Request-ID: IT-01_P01_S02`）を含む行に絞る。要求の ID を持たない処理（バッチ）は `rid=None` で時刻だけで絞る。0 行でもファイルを置く（取っていないのと分ける） | `IT-01_P01_S02.log`（`log`） |
+| DB | 手順の前と後に、表ごとに `docker compose exec -T db psql … -c "set default_transaction_read_only = on" -c "select …"` で行を JSON にして取る（読むだけの取引。1 表 200 行まで。主キーの順）。表の名前は識別子だけ、条件に `;`・`--`・更新の語があれば取らない | `IT-01_P01_S02.db.json`（`db`）。`{tables: [{table, name, where, key, before, after}], masked: [列]}` |
+
+`IT-01_P01_S02.db.json` の `before` と `after` は主キー（エンティティ定義の `pk`）で結び、成績書には変わった行だけを「列・前・後・差」の表で出す（変わったセルに色と太字。差の列に追加・変更・削除）。
+
+### どの手順で何を取るか
+
+結合テスト仕様の原本のパターンに `evidence:` の欄を書く（任意）。書いた手順だけを取る。
+
+```yaml
+evidence:
+  - {step: 2, db: [{table: order_header, where: "order_no = 'J00000001'"}, {table: order_detail}], log: true}
+  - {step: 3, log: true}
+```
+
+欄が無いパターンは、シナリオの機能（`fn`）が CRUD マトリックス（`docs/02-design/04-data/crud.yaml`）で作る・直す・消す（C・U・D）表を、全部の手順の前後で取り、ログも取る（`evidence_book.capture_plan`）。手順の番号が仕様に無い・表がエンティティ定義（`specs/design/*/entities`）に無いと、`check` が誤りにする。
+
+### 伏せる列
+
+DB の記録はファイルに書く前に、次の列の値を `＊伏せ＊` にする（生の値を残さない）。`check` は伏せていない列を誤りにする。
+
+- エンティティ定義の属性に `personal: true` のある列
+- 列の名前が個人の情報らしいもの（`mail`・`tel`・`phone`・`fax`・`address`・`birth`・`password`・`token`・`secret`・`kana`・`person_name`・`employee_name`・`contact_name`・`user_name`・`postal`・`zip` など。商品名・医療機関名のような業務の名前は伏せない）
+
+ログは個人の情報を出さない作り（要求の本文を出さない）にする。テストのデータは架空のものだけを使う。
+
 ## 6. 判定（道具が決める）
 
 | 判定 | 条件 |
@@ -89,3 +131,4 @@ uv run python tools/evidence_book.py unit   # out/evidence/成績書/DOC-T07_単
 | 画像が表にかぶる・頁の途中で切れる | 画像は表の下に 1 枚ずつ置き、画像の高さの分の行を確保して文字を置かない。画像の前で頁を改める |
 | 再テストで前の回の画像を上書きする | 回ごとにフォルダを分け、新しい回の判定を使い、前の回の判定を残す |
 | やっていないパターンが成績書から消える | 仕様の全パターンを並べ、記録の無いものは「未実施」と出す |
+| ログや DB の画面を手で撮って貼り、どの手順の前後か分からない・本物の個人の情報が写る | 道具が手順の前後で取り、手順の番号の名前で記録に結ぶ。個人の情報らしい列は書く前に伏せる |

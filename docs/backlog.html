@@ -2370,7 +2370,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="番号">346</td>
-<td data-label="内容"><div class="cw xl">統括が人から受けた指摘のうち、どの案件の統括にも要る進め方を <code class="nw">lead/references/conduct.md</code>（L1〜L11。決めごとに「止める」）に置き、HARNESS の案件リードの節と SKILL.md から指す。受け箱の行の主語（PR の番号・担当の名前）と、答えの出た行を聞き直す「聞きたいこと」（理由 <code class="nw">reask</code> が無いもの）は <code class="nw">lead_authority.py verify</code> が止める。人の新しい指摘は harness-feedback に足す道を L10 に書いた</div></td>
+<td data-label="内容"><div class="cw xl">統括が人から受けた指摘のうち、どの案件の統括にも要る進め方を <code class="nw">lead/references/conduct.md</code>（L1〜L11。決めごとに「止める」）に置き、HARNESS の案件リードの節と SKILL.md から指す。受け箱の行の主語（PR の番号・担当の名前）と、答えの出た行を聞き直す「聞きたいこと」（理由 <code class="nw">reask</code> が無いもの）は <code class="nw">lead_authority.py verify</code> が止める。人の新しい指摘は Skill <code class="nw">feedback-intake</code> で指摘の台帳（<code>docs/00-project/lead/feedback.yaml</code>）に原文・目的・仕分け・行き先・止める検査を 1 行で残し、どの案件にも要るものは汎用版への要望（HF）に上げる（案件から汎用版へ戻る道）。流れ漏れ（欄の空き・要望に上げていない a・c・2 回目の印と上げた対策の無い行）は <code>tools/feedback_ledger.py check</code> が止め、案件リードの Stop の hook の verify も同じ検査を回す</div></td>
 <td data-label="状態">対応済み（未リリース）</td>
 </tr>
 <tr>

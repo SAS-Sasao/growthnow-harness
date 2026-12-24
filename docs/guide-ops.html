@@ -577,6 +577,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="手順の頁"><a href="./guide-req.html">要件定義チーム</a></td>
 </tr>
 <tr>
+<td data-label="Skill"><code class="cc nw">/feedback-intake</code></td>
+<td data-label="人が起動">○（ふだんは案件リードが自分で使う）</td>
+<td data-label="何をするか"><div class="cw xl">人の指摘の取り込み。原文・目的・仕分け・行き先・止める検査を指摘の台帳（<code>docs/00-project/lead/feedback.yaml</code>）に 1 行足し、どの案件にも要るものは汎用版への要望に上げる。流れ漏れは <code>tools/feedback_ledger.py check</code> が止める</div></td>
+<td data-label="手順の頁"><a href="./guide-lead.html">案件リード</a></td>
+</tr>
+<tr>
 <td data-label="Skill"><code class="cc nw">/doc-import</code></td>
 <td data-label="人が起動">○</td>
 <td data-label="何をするか"><div class="cw xl">取込の入口。<code class="nw">deliverables/_incoming/</code> に置いた手で直した文書・議事録・回答の入った問合せ一覧の Excel を原本の YAML に取り込み、全文書を作り直して PR に積む（マージの後でも）</div></td>

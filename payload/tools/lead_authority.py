@@ -231,7 +231,7 @@ def unproven(root: pathlib.Path, trusted: dict, run=_gh) -> dict[str, str]:
 
 def verify(root: pathlib.Path, base: str | None = None, trusted: dict | None = None, run=_gh) -> list[str]:
     """記録が権限の表に合わないところ。(1) notify の判断に受け箱の行がある (2) 新しい DC は人の答えに基づく (3) 表の外の操作が無い。
-    (4) 人がいない間に増えた答えは、承認者の PR のコメントで確かめられる。(5)(6) 人が読む受け箱の書き方（inbox_wording）。"""
+    (4) 人がいない間に増えた答えは、承認者の PR のコメントで確かめられる。(5)(6) 人が読む受け箱の書き方（inbox_wording）。(7) 人の指摘の台帳の流れ漏れ（feedback_ledger.py）。"""
     cfg = load(root)
     try:
         judgments = _items(_read(root, JUDGMENTS, None))
@@ -261,6 +261,7 @@ def verify(root: pathlib.Path, base: str | None = None, trusted: dict | None = N
             fails.append(f"{ib}: 人の答えの出どころを確かめられない（{why}）。人がいない間に回答済にできるのは、"
                          "lead_brief.py collect が取り込む承認者の PR のコメントだけ。未読に戻す")
     fails += inbox_wording(root, inbox, base if committed else None)
+    fails += _feedback_ledger().check(root)   # 人の指摘の台帳の流れ漏れ（feedback_ledger.py。FL1〜FL6）
     if not committed:
         return fails   # コミットがまだ無い。どれが新しい決定かは分からない
     old = {str(d.get("id")) for ref in (base, default_ref(root)) if ref
@@ -273,6 +274,12 @@ def verify(root: pathlib.Path, base: str | None = None, trusted: dict | None = N
             fails.append(f"{d.get('id')}: 新しい決定の basis に、人が答えた受け箱の行（回答済の IB）が無い。"
                          "決定にせず、受け箱の「聞きたいこと」にする")
     return fails
+
+
+def _feedback_ledger():
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import feedback_ledger
+    return feedback_ledger
 
 
 def inbox_wording(root: pathlib.Path, inbox: list[dict], base: str | None) -> list[str]:

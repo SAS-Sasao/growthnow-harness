@@ -127,6 +127,10 @@ uv run python tools/lead_run.py --run-minutes 480 --cost-usd 30
 
 同じセッションで任せていたときの印（`.claude/state/lead/active`）と、止める合図（`stop`）は、案件リードには消せない。人が `! rm .claude/state/lead/active` のように打つ。
 
+### 指摘を受けたら
+
+人の指摘は、案件リードが `/feedback-intake` の手順で指摘の台帳に 1 行足す。どの案件にも要る指摘（進め方・生成器・様式・検査・担当の定義）は汎用版への要望に上げ、汎用版の担当が集めて直し、同期で全部の案件の案件リードに届く。進め方の決めは `.claude/skills/lead/references/conduct.md` に入る。台帳の欄の空き・要望に上げていない行・2 回目なのに対策を上げていない行は `tools/feedback_ledger.py check` が落とす（案件リードが終わるときの検査も同じものを回す）。
+
 ### 権限を決める
 
 | 段 | 意味 | 例 |
@@ -197,6 +201,7 @@ main へのマージには、さらに承認者の合格が要る。案件リー
 |---|---|
 | `docs/00-project/lead/judgments.yaml` | 判断の記録（JD） |
 | `docs/00-project/lead/inbox.yaml` | 受け箱（IB。決めたこと・聞きたいこと・止まったこと） |
+| `docs/00-project/lead/feedback.yaml` | 人の指摘の台帳（FB。原文・目的・仕分け・行き先・止める検査）。どの案件にも要る指摘は `docs/00-project/harness-feedback.yaml` の要望（HF）に上げ、その番号を行き先に書く |
 | `docs/00-project/runs/YYYYMMDD-HHMM-lead.yaml` | 起動の記録（tick ごとの結果・費用・止めた理由） |
 | 枝 `lead/records` のドラフトの PR | 上の 3 つを人が読む所 |
 

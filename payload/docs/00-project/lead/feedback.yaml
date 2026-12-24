@@ -1,0 +1,15 @@
+# 人の指摘の台帳（FB-NNNN）。人から指摘を受けたら Skill `feedback-intake` の手順で 1 行足す。書くのは案件リード。
+# 検査: uv run python tools/feedback_ledger.py check（案件リードの Stop の hook が回す lead_authority.py verify も見る）
+# 形:
+#   - id: FB-0001
+#     date: "YYYY-MM-DD"
+#     said: "指摘の原文（人の言葉のまま）"
+#     purpose: なぜ言ったか・何の例か・ほかにどこに当てはまるか（目的の読み）
+#     sort: a | b | c | d   # a どの案件にも要る進め方・道具 / b 人ごとの好み / c 汎用版を直す人だけ / d この案件だけ
+#     dest: 行き先        # a・c は汎用版への要望の番号（harness-feedback.yaml の HF-NNN）。b は人のメモへの案。d は案件の中の文書・ID
+#     stop: 止める検査の名前 | "なし: 理由"
+#     cause: 原因と対策を 1 行（「気をつける」は対策にしない）
+#     repeat_of: 同じ原因の前の行（2 回目のときだけ）
+#     stronger: 2 回目のとき、上げた対策（指示の文 → 道具 → 検査）
+#     status: 未対応 | 対応中 | 済
+items: []

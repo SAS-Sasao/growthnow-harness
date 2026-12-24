@@ -3465,10 +3465,14 @@ methods:
       sample: tests/tools/test_onboarding.py::test_spec_check_は案件概要の欠けを出し_章の欄と要確認の残りはフェーズゲートで止め_窓口と根拠は止めない
   - id: c
     text: 「Some developers mentioned the importance of in- dexing documents」。本文を写さず、索引から原本と詳しい文書へたどれるようにする
-    verified_by: []
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_onboarding.py::test_render_は案件概要を社内向けの名前で作り_成果物一覧とPJ計画書に窓口を出さない
   - id: d
     text: 最初の週は易しい作業で進め方に慣れる（V-B）。読む順を最初の 1 時間・1 日目・1 週目に区切る
-    verified_by: []
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_onboarding.py::test_読む順は_2_から_14_の章を_1_度ずつ_3_つの段に分けて引く
   practice:
     text: 入口を 1 か所にし、全体像（目的・範囲・構成）を先に、詳しくはリンクで引く。写すと必ずどちらかが古くなるので原本への道だけを持つ。鮮度を見せ、古さは仕組みで止める。質問の窓口を置く。効いたかは参画の前後の問いで測る。失敗「理解度チェックが、どの教材にも書かれていないことを問うている」
     source:
@@ -3512,10 +3516,9 @@ methods:
     ref: spec_check.py#check_onboarding
   - kind: schema
     ref: 04-plan/plan.yaml#onboarding.contact
-  gap: 案件概要（DOC-X05。`payload/tools/onboarding.py`）が 14 章で全体像・窓口・読む順を出し、OB1（章の欄の欠け）・OB2（窓口の欠け）が見る。索引（c）は 14 章と各章の元の原本の欄で持つが、リンク切れの検査（site_links）と章ごとの原本へのリンクの有無は見本のテストで確かめていない。読む順（d）が全部の章を含むかのテストが無い
-  plan: "未（132）。c は案件概要のリンクを site_links の見本に入れ、d は読む順が 2〜14 章を 1 度ずつ含むテストを足す（132 の残り）"
-  backlog:
-  - 132
+  gap: 案件概要（DOC-X05。`payload/tools/onboarding.py`）が 14 章で全体像・窓口・読む順を出し、OB1（章の欄の欠け）・OB2（窓口の欠け）が見る。索引（c）は各章の元の原本と成果物へのリンクで持ち、リンク切れは site_links が社内向けの頁も見る。読む順（d）は 2〜14 章を 1 度ずつ 3 つの段に分ける。読み手役の通しの試し（設計 5 章 OB-C6）は記録だけで、閾値は決めない
+  plan: 済
+  backlog: []
   reviewed_on: 2026-12-25
 - id: MT-PM-18
   domain: PM

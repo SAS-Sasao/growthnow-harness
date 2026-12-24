@@ -138,3 +138,11 @@ def test_文字コードが原本で決まっていないときは仮と出し_�
     assert len((tmp_path / "IF-06/many.csv").read_text(encoding="utf-8").splitlines()) - 1 == 501
     readme = (tmp_path / "README.md").read_text(encoding="utf-8")
     assert "IF-05" in readme and "文字コードが原本で決まっていない" in readme
+
+
+def test_模擬の像は全部_digest_で固定し_道具の表にライセンスと最後の更新を持つ():
+    """同じ物で何度でも回せるように、版の名前だけでなく digest で固定する。更新が止まった物を既定にしないよう、確かめた日を残す。"""
+    assert all("@sha256:" in i for i in PM.IMAGES.values())
+    assert set(PM.TOOLS) == set(PM.IMAGES)
+    for name, row in PM.TOOLS.items():
+        assert row["license"] and row["last_update"] and row["checked"], name

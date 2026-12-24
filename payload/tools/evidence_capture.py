@@ -134,11 +134,34 @@ class Recorder:
                 raise ValueError(f"取る表の指定が正しくない: {d!r}")
         before = {i: self.select(str(d["table"]), str(d.get("where") or "")) for i, d in enumerate(db)}
         start = self.clock()
-        yield rid or ""
+        error = ""
+        try:
+            yield rid or ""
+        except Exception as e:   # 手順で止まっても、画面・ログ・DB の後と記録の行は残す（レビューの指摘 2）。例外は投げ直す
+            first = str(e).strip().splitlines()[0] if str(e).strip() else ""
+            error = f"{type(e).__name__}: {first}"[:300]
+            raise
+        finally:
+            self._after(it, pattern, no, name, rid, start, page, db, log, before, scenario, error)
+
+    def _after(self, it: str, pattern: str, no: int, name: str, rid: str | None, start: str, page, db: list[dict], log: bool,
+               before: dict, scenario: str, error: str) -> None:
+        """手順の後に取る物。止まった手順（error あり）では、取るのに失敗しても元の例外を隠さず、失敗を記録に書く。"""
         end = self.clock()
         rec: dict = {"kind": "step", "it": it, "pattern": pattern, "no": no, "at": end}
         if scenario:
             rec["scenario"] = scenario
+        if error:
+            rec["error"] = error
+        try:
+            self._take(rec, name, rid, start, end, page, db, log, before)
+        except Exception as e:
+            if not error:
+                raise
+            rec["capture_error"] = f"{type(e).__name__}: {e}"[:300]
+        self._append(rec)
+
+    def _take(self, rec: dict, name: str, rid: str | None, start: str, end: str, page, db: list[dict], log: bool, before: dict) -> None:
         img = self._shot(page, f"{name}.png")
         if img:
             rec["image"] = img
@@ -160,7 +183,6 @@ class Recorder:
             (self.dir / f"{name}.db.json").write_text(
                 json.dumps({"tables": tables, "masked": sorted(masked)}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
             rec["db"] = f"{name}.db.json"
-        self._append(rec)
 
     def expect(self, it: str, pattern: str, no: int, actual: str, result: str, page=None) -> None:
         """期待値 no の確かめ（actual と OK・NG）。page を渡すと確かめた画面も残す。"""

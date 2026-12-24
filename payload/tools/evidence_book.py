@@ -289,10 +289,18 @@ def _has_evidence(r: dict) -> bool:
     return any(r.get(k) for k in ("image", "log", "db"))
 
 
+def stopped(recs: list[dict]) -> tuple[int, str] | None:
+    """手順で止まった（記録に error がある）いちばん早い手順の番号と、例外の文の先頭。"""
+    errs = sorted((int(r["no"]), str(r["error"])) for r in recs if r.get("kind") == "step" and _int(r.get("no")) and r.get("error"))
+    return errs[0] if errs else None
+
+
 def missing_steps(p: dict, recs: list[dict]) -> list[int]:
-    """仕様の手順のうち、記録（画面・ログ・DB のどれかつき）が無い番号。"""
+    """仕様の手順のうち、記録（画面・ログ・DB のどれかつき）が無い番号。止まった手順より後は、通せないので数えない。"""
     have = {int(r["no"]) for r in recs if r.get("kind") == "step" and _int(r.get("no")) and _has_evidence(r)}
-    return [i for i in range(1, len(_as_list(p.get("steps"))) + 1) if i not in have]
+    stop = stopped(recs)
+    last = stop[0] if stop else len(_as_list(p.get("steps")))
+    return [i for i in range(1, last + 1) if i not in have]
 
 
 def _verdict(p: dict, recs: list[dict]) -> tuple[str, str]:
@@ -302,7 +310,10 @@ def _verdict(p: dict, recs: list[dict]) -> tuple[str, str]:
     missing = [i for i in range(1, n_exp + 1) if i not in got]
     ng = [i for i in range(1, n_exp + 1) if got.get(i) == "NG"]
     no_step = missing_steps(p, recs)
+    stop = stopped(recs)
     notes = []
+    if stop:   # 手順で止まった: 期待値まで行けなかったので NG（未実施にしない。レビューの指摘 2）
+        notes.append(f"手順 {stop[0]} で止まった（{stop[1]}）")
     if p.get("pending"):
         notes.append(f"期待値は {'・'.join(map(str, _as_list(p['pending'])))} の回答待ち（合否から外す）")
     if ng:
@@ -311,7 +322,7 @@ def _verdict(p: dict, recs: list[dict]) -> tuple[str, str]:
         notes.append("確かめの記録が無い期待値 " + "・".join(map(str, missing)))
     if no_step:
         notes.append("記録（画面・ログ・DB）が無い手順 " + "・".join(map(str, no_step)))
-    if ng:
+    if ng or stop:
         return "NG", "。".join(notes)
     if p.get("pending"):
         return "保留", "。".join(notes)
@@ -733,7 +744,8 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
                 cond = f"、条件 {t['where']}" if t.get("where") else ""
                 tname = f"{t['name']}（{t.get('table')}）" if t.get("name") else str(t.get("table"))
                 shots.append(("db", f"【DB】手順 {i} の前後 表 {tname}{cond}（{rec['db']}）", t))
-        steps.append([i, s, "—", "—", "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
+        stop = f"ここで止まった（{rec['error']}）" if rec.get("error") else "—"
+        steps.append([i, s, stop, "NG" if rec.get("error") else "—", "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
     row = _grid(ws, row, "手順", [h for h, _ in PAT_COLS], steps, ncol)
     exps = []
     for i, e in enumerate(_as_list(p.get("expected")), 1):

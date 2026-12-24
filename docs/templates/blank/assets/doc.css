@@ -111,26 +111,6 @@ table.rt>tbody.rec>tr>td{overflow-wrap:anywhere}   /* カードの欄の、区�
 td.more{padding-top:.1rem}td.more>dl.kv{grid-template-columns:minmax(0,1fr)}
 tr.sub>td{padding-left:.8rem}
 }
-/* 図の拡大・縮小（cc-sier の ERP の頁と同じ操作: 右上のボタンか図を押すと全画面で開く）。
-   ボタンは図の上の行の右端に置く（図に重ねない。重ねると位置づけの図の右上の見出し「運用保守」を隠した。2026-12-21） */
-.fig{position:relative}
-.fig-zoom{display:block;width:max-content;margin:-.3rem 0 .35rem auto;cursor:pointer;font:inherit;font-size:12px;font-weight:700;
-background:var(--bg2);border:1px solid var(--border2);color:var(--muted);border-radius:4px;padding:.15rem .6rem}
-.fig-zoom:hover,.fig-zoom:focus-visible{border-color:var(--accent);color:var(--accent)}
-.fig svg.zoomable{cursor:zoom-in}
-#figOverlay{position:fixed;inset:46px 0 0 0;z-index:9999;display:none;background:var(--bg);overflow:auto;padding:16px 20px}
-#figOverlay.on{display:block}
-#figOverlay svg{display:block;margin:0 auto;height:auto;max-width:none !important}
-#figBar{position:fixed;top:0;left:0;right:0;height:46px;z-index:10000;display:none;align-items:center;gap:.5rem;
-padding:0 1rem;background:#234E70;color:#fff}
-#figBar.on{display:flex}
-#figBar button{white-space:nowrap;background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:4px;padding:.2rem .7rem;
-font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
-#figBar button:hover,#figBar button:focus-visible{background:rgba(255,255,255,.16)}
-#figBar .t{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
-#figBar .sp{flex:1}#figBar .hint{font-size:11.5px;opacity:.8}
-#figPct{font-size:12.5px;font-weight:700;min-width:3.2rem;text-align:center}
-@media (max-width:640px){#figBar .hint,#figBar .t,#figBar .l{display:none}#figBar{gap:.35rem;padding:0 .5rem}#figBar button{padding:.2rem .55rem;font-size:15px}}
 @media print{
 @page{size:A4 landscape;margin:12mm}
 body{font-size:10pt;background:#fff;color:#000}
@@ -153,3 +133,24 @@ nav.toc li.lv3 a{font-size:12px}nav.toc li span{margin-right:.35em}
 p.about b{display:inline-block;min-width:6.5em;color:var(--accent);margin-right:.5em}h3 .no,h4 .no{color:var(--accent);margin-right:.5em;font-variant-numeric:tabular-nums}
 .refgrp{white-space:normal}.refgrp a.ref{font-size:12.5px}table.rev td.c-text{min-width:18rem}
 @media (max-width:900px){nav.toc ol ol{display:none}}
+/* 図の拡大・縮小: 右上のボタンか図を押すと全画面で開く。
+   ボタンは図の上の行の右端に置く（図に重ねない。重ねると図の右上の見出しを隠した。2026-12-21） */
+.fig{position:relative}
+.fig-zoom{display:block;width:max-content;margin:-.3rem 0 .35rem auto;cursor:pointer;font:inherit;font-size:12px;font-weight:700;
+background:var(--bg2);border:1px solid var(--border2);color:var(--muted);border-radius:4px;padding:.15rem .6rem}
+.fig-zoom:hover,.fig-zoom:focus-visible{border-color:var(--accent);color:var(--accent)}
+.fig .zoomable{cursor:zoom-in}
+#figOverlay{position:fixed;inset:46px 0 0 0;z-index:9999;display:none;background:var(--bg);overflow:auto;padding:16px 20px}
+#figOverlay.on{display:block}
+#figOverlay svg,#figOverlay img{display:block;margin:0 auto;height:auto;max-width:none !important}
+#figBar{position:fixed;top:0;left:0;right:0;height:46px;z-index:10000;display:none;align-items:center;gap:.5rem;
+padding:0 1rem;background:#234E70;color:#fff}
+#figBar.on{display:flex}
+#figBar button{white-space:nowrap;background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:4px;padding:.2rem .7rem;
+font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+#figBar button:hover,#figBar button:focus-visible{background:rgba(255,255,255,.16)}
+#figBar .t{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
+#figBar .sp{flex:1}#figBar .hint{font-size:11.5px;opacity:.8}
+#figPct{font-size:12.5px;font-weight:700;min-width:3.2rem;text-align:center}
+@media (max-width:640px){#figBar .hint,#figBar .t,#figBar .l{display:none}#figBar{gap:.35rem;padding:0 .5rem}#figBar button{padding:.2rem .55rem;font-size:15px}}
+@media print{.fig-zoom,#figOverlay,#figBar{display:none !important}}

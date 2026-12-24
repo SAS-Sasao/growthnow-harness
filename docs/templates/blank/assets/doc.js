@@ -11,9 +11,9 @@ document.querySelectorAll('[data-filter]').forEach(function (inp) {
     out.textContent = q ? (total + ' 件中 ' + n + ' 件') : (total + ' 件');
   });
 });
-// 図の拡大・縮小（cc-sier の ERP の頁と同じ操作）。図の中の ID のリンクは押せるまま
+// 図の拡大・縮小（tools/fig_zoom.py）。図の中の ID のリンクは押せるまま
 (function () {
-  var figs = document.querySelectorAll('figure.fig');
+  var figs = document.querySelectorAll('.fig');
   if (!figs.length) return;
   var bar = document.createElement('div'), ov = document.createElement('div');
   bar.id = 'figBar'; ov.id = 'figOverlay';
@@ -28,9 +28,10 @@ document.querySelectorAll('[data-filter]').forEach(function (inp) {
     '<button type="button" id="figClose" aria-label="閉じる">×<span class="l"> 閉じる</span></button>';
   document.body.appendChild(bar); document.body.appendChild(ov);
   var pct = bar.querySelector('#figPct'), ttl = bar.querySelector('#figTitle'), z = 100, base = 1000, cur = null, back = null;
-  function natural(svg) {
-    var vb = svg.viewBox && svg.viewBox.baseVal;
-    return vb && vb.width ? vb.width : svg.getBoundingClientRect().width || 1000;
+  function natural(el) {
+    var vb = el.viewBox && el.viewBox.baseVal;
+    if (vb && vb.width) return vb.width;
+    return el.naturalWidth || el.getBoundingClientRect().width || 1000;
   }
   function apply() {
     if (!cur) return;
@@ -39,15 +40,15 @@ document.querySelectorAll('[data-filter]').forEach(function (inp) {
   }
   function fitz() { return Math.max(25, Math.min(400, Math.floor((ov.clientWidth - 40) / base * 100))); }
   function fit() { z = fitz(); apply(); }
-  function open(svg, fig, opener) {
+  function open(el, fig, opener) {
     ov.innerHTML = '';
-    cur = svg.cloneNode(true);
+    cur = el.cloneNode(true);
     cur.removeAttribute('style'); cur.removeAttribute('width'); cur.removeAttribute('height');
     cur.classList.remove('zoomable');
     ov.appendChild(cur);
-    base = natural(svg);
+    base = natural(el);
     var cap = fig.querySelector('figcaption, .fig-title');
-    ttl.textContent = cap ? cap.textContent.replace(/^この図で分かること: */, '') : '';
+    ttl.textContent = cap ? cap.textContent.replace(/^この図で分かること: */, '') : (el.getAttribute('alt') || el.getAttribute('aria-label') || '');
     ov.classList.add('on'); bar.classList.add('on');
     document.body.style.overflow = 'hidden';
     back = opener || null;
@@ -63,17 +64,19 @@ document.querySelectorAll('[data-filter]').forEach(function (inp) {
   }
   function step(d) { z = d > 0 ? Math.min(z + 15, 400) : Math.max(z - 15, 25); apply(); }
   figs.forEach(function (f) {
-    var svg = f.querySelector('svg');
-    if (!svg) return;
+    var el = f.querySelector('svg, img');
+    if (!el) return;
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'fig-zoom'; b.textContent = '⤢ 拡大';
     b.setAttribute('aria-label', '図を拡大して開く');
-    b.addEventListener('click', function (e) { e.stopPropagation(); open(svg, f, b); });
+    b.addEventListener('click', function (e) { e.stopPropagation(); open(el, f, b); });
     f.insertBefore(b, f.firstChild);   // 図の上の行（図の外）。図に重ねない
-    svg.classList.add('zoomable');
-    svg.addEventListener('click', function (e) {
-      if (e.target.closest('a')) return;   // ID のリンクはそのまま飛ぶ
-      open(svg, f, b);
+    el.classList.add('zoomable');
+    el.addEventListener('click', function (e) {
+      var a = e.target.closest('a');
+      if (a && el.contains(a)) return;   // 図の中の ID のリンクはそのまま飛ぶ
+      e.preventDefault();                // 図を包むリンク（手引きの画像）は飛ばずに拡大を開く
+      open(el, f, b);
     });
   });
   bar.addEventListener('click', function (e) {

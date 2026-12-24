@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 
 import pytest
@@ -155,3 +156,48 @@ def test_trial_usage_page_appears_only_with_records(docs):
     nav = nav[nav.index("<nav") : nav.index("</nav>")]
     assert nav.index("作る人・オーナー向け") < nav.index(f'href="./{link}"')
     assert [e.get("g") for e in entries(files) if e["p"] == "trial-usage/index"] == [1]
+
+
+FIG_MD = """# 図のある頁
+
+本文。
+
+<p class="fig"><a href="./img/x.svg"><img src="./img/x.svg" alt="見本の図" style="width:100%;height:auto"></a></p>
+"""
+
+
+def _fig_zoom():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("fig_zoom", build_docs.PAYLOAD / "tools" / "fig_zoom.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_図は案件の文書と同じ部品で拡大縮小でき_本文の幅の中で中央に置く(docs):
+    """オーナー 2026-12-25「図の拡大縮小の機能ほしい」「図が左寄せになっている」。
+    左寄せの原因: p の max-width:42em が図の段落にも効き、図が本文の幅（1200px の画面で 888px）の左の 672px に詰まっていた。"""
+    (docs / "fig.md").write_text(FIG_MD, encoding="utf-8")
+    page = build_docs.build()[docs / "fig.html"]
+    fz = _fig_zoom()
+    assert fz.JS in page                     # 案件の文書（tools/render.py）と同じ JS をそのまま使う（写さない）
+    assert "figOverlay" in page and "f.insertBefore(b, f.firstChild)" in page
+    css = page[page.index("<style>"):page.index("</style>")]
+    assert ".fig-zoom{" in css and "#figOverlay{" in css
+    printing = css[css.rindex("@media print"):]
+    assert ".fig-zoom" in printing and "#figBar" in printing   # 印刷では拡大の部品を隠す
+    # 図の段落は本文の文の幅（42em）に縛らず、図を本文の幅の中で中央に置く
+    fig = re.search(r"\.fig\{[^}]*\}", css).group(0)
+    assert "max-width:none" in fig
+    img = re.search(r"\.fig img\{[^}]*\}", css).group(0)
+    assert "margin:0 auto" in img and "display:block" in img and "max-width:100%" in img
+    assert "cdn" not in page.lower() and "<script src" not in page   # 外部から読まない
+
+
+def test_実際の手引きの図のある頁は全部_拡大の部品と中央寄せを持つ():
+    files = build_docs.build()
+    with_fig = [p for p, text in files.items() if p.suffix == ".html" and 'class="fig"' in text]
+    assert len(with_fig) >= 8, with_fig   # guide-start・lead・pj・req・design・build・infra・migration
+    fz = _fig_zoom()
+    for p in with_fig:
+        assert fz.JS in files[p], p.name

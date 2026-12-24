@@ -171,6 +171,29 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 .legend .k-shell::before{background:#8fb8de}
 .legend .k-claude::before{background:#e3b866}
 @media print{.term-copy,.search,.side,.skip{display:none}.wrap{display:block}}
+.fig{max-width:none;margin:1.25rem 0 1.75rem}
+.fig img{display:block;margin:0 auto;width:auto !important;max-width:100%;height:auto}
+/* 図の拡大・縮小: 右上のボタンか図を押すと全画面で開く。
+   ボタンは図の上の行の右端に置く（図に重ねない。重ねると図の右上の見出しを隠した。2026-12-21） */
+.fig{position:relative}
+.fig-zoom{display:block;width:max-content;margin:-.3rem 0 .35rem auto;cursor:pointer;font:inherit;font-size:12px;font-weight:700;
+background:var(--head);border:1px solid var(--rule);color:var(--muted);border-radius:4px;padding:.15rem .6rem}
+.fig-zoom:hover,.fig-zoom:focus-visible{border-color:var(--accent);color:var(--accent)}
+.fig .zoomable{cursor:zoom-in}
+#figOverlay{position:fixed;inset:46px 0 0 0;z-index:9999;display:none;background:var(--bg);overflow:auto;padding:16px 20px}
+#figOverlay.on{display:block}
+#figOverlay svg,#figOverlay img{display:block;margin:0 auto;height:auto;max-width:none !important}
+#figBar{position:fixed;top:0;left:0;right:0;height:46px;z-index:10000;display:none;align-items:center;gap:.5rem;
+padding:0 1rem;background:#1f5c7a;color:#fff}
+#figBar.on{display:flex}
+#figBar button{white-space:nowrap;background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:4px;padding:.2rem .7rem;
+font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+#figBar button:hover,#figBar button:focus-visible{background:rgba(255,255,255,.16)}
+#figBar .t{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
+#figBar .sp{flex:1}#figBar .hint{font-size:11.5px;opacity:.8}
+#figPct{font-size:12.5px;font-weight:700;min-width:3.2rem;text-align:center}
+@media (max-width:640px){#figBar .hint,#figBar .t,#figBar .l{display:none}#figBar{gap:.35rem;padding:0 .5rem}#figBar button{padding:.2rem .55rem;font-size:15px}}
+@media print{.fig-zoom,#figOverlay,#figBar{display:none !important}}
 </style>
 <script>document.documentElement.className='js'</script>
 </head>
@@ -255,7 +278,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>なし</li>
+<li>手引きの頁（Pages）の図を、案件の文書と同じ部品（<code class="nw">tools/fig_zoom.py</code>）で拡大・縮小・全画面にできるようにし、左に詰まっていた図を本文の幅の中で中央に置いた（図の段落に文の幅 42em が効いていたため）。案件の文書の拡大の CSS・JS も同じ部品を読む形にした</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
@@ -2643,6 +2666,97 @@ document.querySelectorAll('.tbl').forEach(function (t) {
   side.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !side.contains(ev.relatedTarget)) set(false); });
   document.addEventListener('click', function (ev) { if (!side.contains(ev.target)) set(false); });
   show();
+})();
+// 図の拡大・縮小（tools/fig_zoom.py）。図の中の ID のリンクは押せるまま
+(function () {
+  var figs = document.querySelectorAll('.fig');
+  if (!figs.length) return;
+  var bar = document.createElement('div'), ov = document.createElement('div');
+  bar.id = 'figBar'; ov.id = 'figOverlay';
+  bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '図の拡大・縮小');
+  bar.innerHTML = '<span class="t" id="figTitle"></span>' +
+    '<button type="button" data-z="-" aria-label="縮小">−<span class="l"> 縮小</span></button>' +
+    '<button type="button" data-z="+" aria-label="拡大">＋<span class="l"> 拡大</span></button>' +
+    '<button type="button" data-z="fit" aria-label="画面に合わせる">↔<span class="l"> 画面に合わせる</span></button>' +
+    '<button type="button" data-z="1" aria-label="等倍">1:1<span class="l"> 等倍</span></button>' +
+    '<span id="figPct">100%</span><span class="sp"></span>' +
+    '<span class="hint">Esc・背景で閉じる / ＋・−・0 キー / Ctrl＋ホイール</span>' +
+    '<button type="button" id="figClose" aria-label="閉じる">×<span class="l"> 閉じる</span></button>';
+  document.body.appendChild(bar); document.body.appendChild(ov);
+  var pct = bar.querySelector('#figPct'), ttl = bar.querySelector('#figTitle'), z = 100, base = 1000, cur = null, back = null;
+  function natural(el) {
+    var vb = el.viewBox && el.viewBox.baseVal;
+    if (vb && vb.width) return vb.width;
+    return el.naturalWidth || el.getBoundingClientRect().width || 1000;
+  }
+  function apply() {
+    if (!cur) return;
+    cur.style.width = Math.round(base * z / 100) + 'px';
+    pct.textContent = z + '%';
+  }
+  function fitz() { return Math.max(25, Math.min(400, Math.floor((ov.clientWidth - 40) / base * 100))); }
+  function fit() { z = fitz(); apply(); }
+  function open(el, fig, opener) {
+    ov.innerHTML = '';
+    cur = el.cloneNode(true);
+    cur.removeAttribute('style'); cur.removeAttribute('width'); cur.removeAttribute('height');
+    cur.classList.remove('zoomable');
+    ov.appendChild(cur);
+    base = natural(el);
+    var cap = fig.querySelector('figcaption, .fig-title');
+    ttl.textContent = cap ? cap.textContent.replace(/^この図で分かること: */, '') : (el.getAttribute('alt') || el.getAttribute('aria-label') || '');
+    ov.classList.add('on'); bar.classList.add('on');
+    document.body.style.overflow = 'hidden';
+    back = opener || null;
+    z = fitz(); if (z < 60) z = 100;   // 狭い画面で合わせると字が読めないので、等倍で開いて横に送る
+    apply();
+    bar.querySelector('#figClose').focus();
+  }
+  function close() {
+    if (!cur) return;
+    ov.classList.remove('on'); bar.classList.remove('on');
+    ov.innerHTML = ''; cur = null; document.body.style.overflow = '';
+    if (back) back.focus();
+  }
+  function step(d) { z = d > 0 ? Math.min(z + 15, 400) : Math.max(z - 15, 25); apply(); }
+  figs.forEach(function (f) {
+    var el = f.querySelector('svg, img');
+    if (!el) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'fig-zoom'; b.textContent = '⤢ 拡大';
+    b.setAttribute('aria-label', '図を拡大して開く');
+    b.addEventListener('click', function (e) { e.stopPropagation(); open(el, f, b); });
+    f.insertBefore(b, f.firstChild);   // 図の上の行（図の外）。図に重ねない
+    el.classList.add('zoomable');
+    el.addEventListener('click', function (e) {
+      var a = e.target.closest('a');
+      if (a && el.contains(a)) return;   // 図の中の ID のリンクはそのまま飛ぶ
+      e.preventDefault();                // 図を包むリンク（手引きの画像）は飛ばずに拡大を開く
+      open(el, f, b);
+    });
+  });
+  bar.addEventListener('click', function (e) {
+    var t = e.target.closest('button');
+    if (!t) return;
+    if (t.id === 'figClose') { close(); return; }
+    var d = t.getAttribute('data-z');
+    if (d === '+') step(1); else if (d === '-') step(-1); else if (d === 'fit') fit(); else { z = 100; apply(); }
+  });
+  ov.addEventListener('click', function (e) {
+    if (e.target === ov) { close(); return; }
+    if (e.target.closest('a')) close();   // 拡大の中のリンク: 閉じてから飛ぶ
+  });
+  ov.addEventListener('wheel', function (e) {
+    if (!e.ctrlKey) return;
+    e.preventDefault(); step(e.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+  document.addEventListener('keydown', function (e) {
+    if (!cur) return;
+    if (e.key === 'Escape') close();
+    else if (e.key === '+' || e.key === '=') step(1);
+    else if (e.key === '-') step(-1);
+    else if (e.key === '0') { z = 100; apply(); }
+  });
 })();
 </script>
 </body>

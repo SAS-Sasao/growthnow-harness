@@ -36,6 +36,7 @@ import sys
 import unicodedata
 
 import yaml
+
 from lxml import etree
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -1188,7 +1189,7 @@ def human(t: str) -> str:
     """人が読む面に出す文: 人の ID は呼び名、原本の YAML の名前は記録の名前（配置の前に通して、長さの変わる分も高さに入れる）。
     文の中の ID は people.Names.prose で日本語に（名前のある ID は名前に、問合せ・RFP・未決などの参照の ID は消す）。
     ID だけの値（ID の列・根拠の列）はそのまま（人は呼び名）。"""
-    t = str(t)
+    t = REV.gate_words(str(t))
     if ID_ONLY.match(t):
         return PEOPLE.humanize(t) if SH_RE.search(t) else t
     if hasattr(PEOPLE, "prose"):
@@ -1291,9 +1292,19 @@ def table(slide, x, y, w, cols, rows, widths=None, align=None, pt=SIZES["table"]
             p = tf.paragraphs[0]
             p.alignment = amap[align[j] if i else ("c" if align[j] == "c" else ("r" if align[j] == "r" else "l"))]
             strong = i == 0 or (i - 1) in strong_rows
-            for r in _put_runs(p, val, ws[j] - Inches(0.14), pt, bold=strong or (i - 1, j) in emph, color=MUTED if val == "—" else INK):
-                if (i - 1, j) in emph:
-                    r.font.underline = True
+            lines = val.split("\n") if isinstance(val, str) else [val]
+            if len(lines) > 1 and all(x.startswith("・") for x in lines):   # 箇条書きの升は項目ごとに段落を分ける（改行の検査が折り返しと取らない）
+                paras = [p]
+                for _ in lines[1:]:
+                    paras.append(tf.add_paragraph())
+                    paras[-1].alignment = p.alignment
+                shown = lines
+            else:   # 升の中の行の分けは段落の中の改行（字の大きさを保つ）
+                paras, shown = [p], [val.replace("\n", "\v") if isinstance(val, str) else val]
+            for q, text in zip(paras, shown):
+                for r in _put_runs(q, text, ws[j] - Inches(0.14), pt, bold=strong or (i - 1, j) in emph, color=MUTED if val == "—" else INK):
+                    if (i - 1, j) in emph:
+                        r.font.underline = True
             c.fill.solid()
             c.fill.fore_color.rgb = AI_TINT if i == 0 else PAPER
             _cell_borders(c, top=AI if i == 0 else (INK if (i - 1) in strong_rows and (i - 2) not in strong_rows else None),
@@ -1417,8 +1428,12 @@ def paged_table(deck, title, cols, rows, widths=None, align=None, covers_of=None
     ws = col_ws(width, widths, pt)
     nw = min(width, cap_w(SIZES["note"]))
     nh = text_h(top_note, nw, SIZES["note"], pad=Inches(0.04)) if top_note else 0
+    if top_note and "\n" in top_note:   # 行に分けて渡した文は、置くときの折り方（textbox）で高さを数える
+        inner = nw - 2 * Inches(0.04)
+        placed = [x for ln in top_note.split("\n") for x in _place_lines(ln, inner, SIZES["note"])]
+        nh = text_h("\n".join(placed), inner, SIZES["note"], pad=Inches(0.04))
     avail = (TABLE_ROOM - BODY_TOP - HEAD_H) / ROW_SCALE
-    cut = [x for r0 in rows for x in split_tall_row(r0, ws, pt, avail)]
+    cut = [x for r0 in rows for x in split_tall_row(r0, ws, pt, avail - nh / ROW_SCALE)]
     sizes = split_rows([row_height(r, ws, pt) for r in cut], avail, first=avail - nh)
     small = one_page_pt(rows, sizes, pt, avail - nh, width, lambda p_: widths)
     if small != pt:
@@ -3919,7 +3934,7 @@ def front_pages(deck, root, cat, doc_id, revs):
             draw_doc_map(s, cm, lay, focus, tag, MARGIN, BODY_TOP, W - 2 * MARGIN, scale=sc)
     with with_lead(deck, REV.lead(revs)):
         paged_table(deck, "改版履歴", [c[1] for c in REV.COLUMNS],
-                    revs or [["—", "—", "まだ版が無い", "—"]], [1.0, 1.3, 7.6, 2.4], ["c", "c", "l", "l"])
+                    revs or [["—", "—", REV.NONE_YET, "—"]], [1.0, 1.3, 7.6, 2.4], ["c", "c", "l", "l"])
 
 
 DOC_MAP_GAPS = (doc_map.V_GAP, 6.0)             # 関連の図の行の間（pt）。縦に入らなければ詰める（真下の矢印の長さが要るので 6pt まで）
@@ -7362,6 +7377,125 @@ def r_subsystem_refs(deck, root, sec):
 
 
 RENDERERS.update({"subsystems": r_subsystems, "subsystem_card": r_subsystem_card, "subsystem_refs": r_subsystem_refs})
+
+
+# ---------------------------------------------------------------- 成果物定義書（DOC-X04。中身は tools/deliverable_spec.py）
+def _definition_inputs(root):
+    """目録（render.py は分けた版を含むテーラリング済みの目録を渡す）・記載の定義・承認する人・作成の時期。読んだ原本は指紋に残る。"""
+    import deliverable_spec as DS_
+    import render_forms
+    import tailor
+    cat = (FRONT.get(DS_.DOC_ID) or {}).get("catalog") or render_forms.load_catalog(root)[0]
+    for rel in ("docs/documents.yaml", "docs/templates/templates.yaml", tailor.FILE, "project.yaml", DS_.DEFAULT_FILE, DS_.PROJECT_FILE):
+        if source_exists(root, rel):
+            load_yaml(root, rel)
+    phases = load_yaml(root, "docs/00-project/phases.yaml") or {}
+    approvers = DS_.phase_approvers(phases)
+    return (DS_, cat, {k: PEOPLE.humanize(v) if SH_RE.search(v) else v for k, v in approvers.items()},
+            DS_.definitions(root), DS_.phase_dates(phases))
+
+
+def _named_table(made, name):
+    for s in made:   # 成果物一覧との突き合わせ（spec_check の N3）が読む目印
+        for shp in s.shapes:
+            if shp.name == "表":
+                shp.name = name
+
+
+def r_deliverable_overview(deck, root, sec):
+    DS_, cat, approvers, defs, dates = _definition_inputs(root)
+    cols, rows, widths = DS_.overview(cat, approvers, defs, dates)
+    made = paged_table(deck, str(sec.get("title") or "作成する成果物の一覧"), cols, rows, widths, ["l"] * len(cols),
+                       detail=sec.get("detail"), pt=MIN_PT, top_note="\n".join(DS_.COMMON_NOTES))
+    _named_table(made, DS_.OVERVIEW_TABLE)
+
+
+def _block_table(slide, y, blocks, ws, pt):
+    """[(見出しの行, 章の行)] を 1 つの表にする。見出しの行は太字にして地の色を付ける。"""
+    rows, heads = [], []
+    for head, parts in blocks:
+        heads.append(len(rows))
+        rows.append(head)
+        rows += parts
+    gs = table(slide, MARGIN, y, sum(ws), PART_COLS_SHOWN, rows, ws, ["l"] * len(ws), pt, strong_rows=heads)
+    for i in heads:
+        for j in range(len(ws)):
+            c = gs.table.cell(i + 1, j)
+            c.fill.solid()
+            c.fill.fore_color.rgb = AI_TINT
+        c = gs.table.cell(i + 1, 0)   # 見出しの行は ID を残す（table は文の中の ID を名前に置き換える）
+        c.text = ""
+        did, _, name = rows[i][0].partition(" ")
+        _put_runs(c.text_frame.paragraphs[0], did, ws[0] - Inches(0.14), pt, bold=True, color=INK)
+        _put_runs(c.text_frame.add_paragraph(), name, ws[0] - Inches(0.14), pt, bold=True, color=INK)   # 段落を分ける（改行の検査が折り返しと取らない）
+    return gs
+
+
+def _packed_blocks(deck, title, blocks, sec, pt=MIN_PT):
+    """成果物ごとの塊（見出しの行 + 章の行）を、1 枚に入るだけ詰めて枚に分ける。塊が 1 枚に入らないときだけ章の行で分ける。"""
+    ws = col_ws(int(W - 2 * MARGIN), PART_WIDTHS_SHOWN, pt)
+    avail = (TABLE_ROOM - BODY_TOP - HEAD_H) / ROW_SCALE
+    clean = lambda r: [LB.maru_if_sentence(human(c)) for c in r]  # noqa: E731
+    head_of = lambda h: [h[0], *clean(h[1:])]   # noqa: E731
+    units = []   # 動かせる単位: (見出しの行, 章の行, 高さ)。1 枚に入らない塊だけ、見出しを繰り返して分ける
+    for head, parts in blocks:
+        head = head_of(head)
+        hh = row_height(head, ws, pt)
+        rows = [x for r0 in parts for x in split_tall_row(clean(r0), ws, pt, avail - hh)]
+        take, size = [], hh
+        for r in rows:
+            h = row_height(r, ws, pt)
+            if take and size + h > avail:
+                units.append((head, take, size))
+                if not head[0].endswith("（続き）"):
+                    head = [f"{head[0]}（続き）", *head[1:]]
+                take, size = [], row_height(head, ws, pt)
+            take.append(r)
+            size += h
+        units.append((head, take, size))
+    pages, at = [], 0
+    for k in split_rows([u[2] for u in units], avail, weights=[1 + len(u[1]) for u in units]):
+        pages.append([(h, t) for h, t, _ in units[at:at + k]])
+        at += k
+    for k, chunk in enumerate(pages):
+        t = title if len(pages) == 1 else f"{title}（{k + 1}/{len(pages)}）"
+        s = deck.add("図・表", t, detail=sec.get("detail"))
+        _block_table(s, BODY_TOP, chunk, ws, pt).name = PARTS_NAME
+
+
+def _definition_pages(deck, DS_, cat, defs, docs, suffix, sec):
+    by_stage: dict[str, list] = {}
+    for d in docs:
+        by_stage.setdefault(DS_.stage_name(d, cat), []).append(d)
+    for stage, ds in by_stage.items():
+        deck.section(f"{stage}の成果物{suffix}")
+        _packed_blocks(deck, f"{stage}の成果物の記載の定義{suffix}",
+                       [(DS_.block_head(defs, d), DS_.part_rows(defs, d)) for d in ds], sec)
+
+
+def r_deliverable_parts(deck, root, sec):
+    """作成することが決まった成果物の定義。続けて、確定待ちの節（案が作成するの成果物の一覧と定義）。"""
+    DS_, cat, approvers, defs, dates = _definition_inputs(root)
+    global PART_COLS_SHOWN, PART_WIDTHS_SHOWN, PARTS_NAME
+    PART_COLS_SHOWN, PART_WIDTHS_SHOWN, PARTS_NAME = DS_.PART_COLS, DS_.PART_WIDTHS, DS_.PARTS_TABLE
+    _definition_pages(deck, DS_, cat, defs, DS_.confirmed(cat), "", sec)
+    cols, rows, widths = DS_.pending_rows(cat, approvers, defs, dates)
+    if not rows:
+        return
+    deck.chapter_slide("作成の要否の確定待ち", "次の成果物は作成する案で、まだ決まっていない。記載の定義と合わせて発注元と確認して決める。")
+    deck.section("確定待ちの一覧")
+    made = paged_table(deck, "作成の要否の確定待ちの一覧", cols, rows, widths, ["l"] * len(cols), detail=sec.get("detail"), pt=MIN_PT)
+    _named_table(made, DS_.PENDING_TABLE)
+    _definition_pages(deck, DS_, cat, defs, DS_.waiting(cat), "（確定待ち・案は作成する）", sec)
+
+
+PART_COLS_SHOWN: list = []
+PART_WIDTHS_SHOWN: list = []
+PARTS_NAME = ""
+
+
+RENDERERS.update({"deliverable_overview": r_deliverable_overview, "deliverable_parts": r_deliverable_parts})
+TYPE_LABEL.update({"deliverable_overview": "成果物の一覧", "deliverable_parts": "成果物ごとの定義"})
 TYPE_LABEL.update({"subsystems": "サブシステムの構成", "subsystem_card": "サブシステムの範囲", "subsystem_refs": "共通の部分の参照"})
 
 # ---------------------------------------------------------------- 人が読む成果物の置き場（オーナーの指示 2026-12-19）
@@ -7426,6 +7560,9 @@ def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLA
         files.append(pathlib.Path(__file__).resolve().parent / "subsystems.py")
     if any(isinstance(sl, dict) and sl.get("type") == "manage" for sl in m.get("slides") or []):
         files.append(pathlib.Path(__file__).resolve().parent / "pj_manage.py")   # PJ の運営の枚（PJ 計画書だけ。運営の文が変われば作り直す）
+    if any(isinstance(sl, dict) and str(sl.get("type")).startswith("deliverable_") for sl in m.get("slides") or []):
+        here = pathlib.Path(__file__).resolve().parent   # 成果物定義書の中身（記載の定義の原本は指紋に残る）
+        files.append(here / "deliverable_spec.py")
     if any(isinstance(sl, dict) and sl.get("type") == "environments" for sl in m.get("slides") or []):
         files.append(pathlib.Path(__file__).resolve().parent / "infra_docs.py")   # 環境の全体像の枚（インフラ方針書・インフラ設計書だけ）
     if any(isinstance(sl, dict) and sl.get("type") == "system_flow" for sl in m.get("slides") or []):

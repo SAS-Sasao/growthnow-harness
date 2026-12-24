@@ -41,6 +41,7 @@ import id_shapes
 
 import yaml
 
+
 import design_books as DB
 import mig_design
 import diagrams
@@ -243,6 +244,7 @@ FILE_LABELS["screen-detail.yaml"] = {"areas": "区画", "lines": "明細の区�
 FILE_LABELS["data-model.yaml"] = {"areas": "主題領域"}
 FILE_LABELS["legacy-spec.yaml"] = {"review": "読み合わせ"}
 FILE_LABELS.setdefault("traceability.yaml", {}).update({"class": "現行の機能の区分", "spec": "根拠の現行仕様", "decided": "区分の決定の記録", "incompat": "非互換の元"})
+FILE_LABELS["deliverable-definitions.yaml"] = {"grain": "作成の単位"}
 TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
 render_forms.YAML_TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
 VALUE_TEXT = dict(infra_docs.VALUE_TEXT)   # 決まった値の欄 → 人が読む言葉（ref_cell）
@@ -647,7 +649,7 @@ def tag_prefix(d: dict) -> str:
 
 
 def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str, str]:
-    """(ファイル名の版数, 成果物一覧の状態, 承認した版)。
+    """(ファイル名の版数, 成果物一覧の状態, 承認済みの版)。
 
     元の YAML が最新の承認のタグ（req/vN・spec/vN）のときから変わっていなければ「vN」・承認済。
     変えた後か、まだ承認していなければ、次の版の案「v(N+1)案」・作成中。
@@ -2370,7 +2372,7 @@ def decisions_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
 # ---------------------------------------------------------------- 成果物一覧（DOC-X01）
 STAGE_ORDER = "XPRDTBI"
 LIST_COLS = [("id", "ID", 14), ("name", "名前", 30), ("summary", "記載概要", 56), ("stage", "工程", 9), ("formats", "形式", 10), ("template", "様式", 34),
-             ("sources", "元の YAML", 40), ("status", "状態", 10), ("approved", "承認した版", 11), ("date", "最終の生成日", 12),
+             ("sources", "元の YAML", 40), ("status", "状態", 10), ("approved", "承認済みの版", 13), ("date", "最終の生成日", 12),
              ("refs", "外部の番号", 12), ("files", "ファイル", 44)]
 # テーラリングの列（tools/tailor.py。作成の要否・顧客提示・Pages に出すか・理由・決めた日）は状態の後ろに置く
 LIST_COLS[8:8] = [("create", "作成の要否", 12), ("show", "顧客提示", 10), ("pages", "Pages", 8), ("reason", "理由", 30), ("decided_on", "決めた日", 12)]
@@ -2709,6 +2711,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         if d.get("builtin") == "review":
             review_doc = d
             continue
+        if d.get("builtin") == "definitions":   # 成果物定義書: 元は目録・テーラリング・記載の定義（中身は tools/deliverable_spec.py）
+            import deliverable_spec as DS_
+            rels = [r for r in ("docs/documents.yaml", "docs/templates/templates.yaml", tailor.FILE, DS_.DEFAULT_FILE, DS_.PROJECT_FILE)
+                    if (root / r).exists()]
+            rels_of[d["id"]] = rels
         if not rels or d.get("status") == "廃止" or tailor.excluded(d):   # テーラリングで作らない文書は作らない（一覧には行と理由が残る）
             continue
         if tailor.only(d):   # 作る節だけの章にする。スライドは同じ節の枚だけ（tools/tailor.py の slide_variant）
@@ -3012,8 +3019,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
            + ("<ul>" + "".join(f"<li>{esc(w)}</li>" for w in warnings) + "</ul>" if warnings else "<p>無い</p>"))
     pages[TRACE] = page("原本との対応（社内向け）", trace)
     links = resolve_links(pages, [n for n in pages if n not in ("index.html", TRACE)] + ["index.html", TRACE])
-    for name, text in pages.items():
-        (out / name).write_text(text, encoding="utf-8")
+    for name, text in pages.items():   # 客先向けの頁は版の略号（req/v1 等）をフェーズゲートの呼び名にする
+        (out / name).write_text(text if name == TRACE else REV.gate_words(text), encoding="utf-8")
     keep = {"index.html", TRACE, "assets/doc.css", "assets/doc.js", *internal_files, *(f for _, fs in written for f in fs)}
     for old in generated_files(out):   # 目録から消えた文書・置き場所の変わった古い生成物を消す（Git で管理するため）
         if old.relative_to(out).as_posix() not in keep:

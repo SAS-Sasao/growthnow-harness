@@ -385,7 +385,7 @@ def build_xlsx(kind: str, data: dict, path: pathlib.Path, today: str = "", lay: 
         ws.title = "環境一覧"
         warns += req_sheet._sheet(ws, ENV_COLS, rows, wb=wb,
                                   note=f"環境 {len(rows)} 個。アカウント・リージョン・URL はインフラ設計の環境一覧、用途と反映の流れ（前の環境）はインフラ方針の"
-                                       "環境の方針から。実際に反映した日と IaC の版は、アプリのリポジトリの環境の記録（インフラのチームが書く）にある。")
+                                       "環境の方針から。実際に反映した日と IaC の版は、アプリのリポジトリの環境の記録（インフラの担当が書く）にある。")
         src = "本表はインフラ設計書の環境一覧と、インフラ方針書の環境の方針から作った。"
     else:
         first = True

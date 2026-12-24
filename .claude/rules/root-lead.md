@@ -8,6 +8,7 @@
 
 - conduct.md の L の決めは根の統括も守る。案件の道具の所は、受け箱と判断の記録 → PR の本文と `docs/backlog.md`、指摘の台帳 → 統括の手元の台帳（`tools/feedback_ledger.py check --file 台帳 --home`）、lead_merge.py → 下の R3 の手順、権限の表 → CLAUDE.md の「してはいけないこと」に読み替える。止める: test_conduct_map.py::test_汎用版の根の統括は_配る進め方を写さずに読む
 - 人の手元の決まり・記憶・改善の台帳に足した振る舞いは、どの統括にも要るなら conduct.md の L か、ここの R に 1 行で入れ、手元の対応表で源の行ごとに行き先か当てない理由を書く。`bin/conduct_map.py check` が 0 件になるまで「入れた」と言わない。手元の源と対応表は公開しない。止める: conduct_map.py check（test_conduct_map.py::test_全部の行に行き先があれば通り_無い行と古い行と無い行き先を出す）
+- 区切りの見直し（朝の報告・まとまった PR のマージの後）ごとに `bin/conduct_map.py sync` と `check` を回し、源に増えた行に行き先か当てない理由を書いてから次の作業に入る（源は区切りの間にも増えるので、作業の終わりだけでは漏れる）。止める: なし
 
 ## R2 版と改版履歴
 

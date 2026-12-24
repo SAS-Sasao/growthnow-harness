@@ -206,3 +206,87 @@ def test_出すと決めた社内向けの文書の_HTML_の頁の上に社内�
     render.mark_internal_files(out, [(shown, ["90-社内/DOC-X05_案件概要.html"]), (plain, ["90-社内/DOC-R01_業務要件定義書.html"])])
     assert render.INTERNAL_NOTE in (out / "90-社内/DOC-X05_案件概要.html").read_text(encoding="utf-8")
     assert render.INTERNAL_NOTE not in (out / "90-社内/DOC-R01_業務要件定義書.html").read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- 公開の範囲で条件を分ける（統括 2026-12-25 の差し替え。backlog 121）
+def _catalog_edit(root: pathlib.Path, did: str, **kw) -> None:
+    p = root / "docs/documents.yaml"
+    cat = yaml.safe_load(p.read_text(encoding="utf-8"))
+    d = next(x for x in cat["documents"] if x["id"] == did)
+    for k, v in kw.items():
+        if v is None:
+            d.pop(k, None)
+        else:
+            d[k] = v
+    p.write_text(yaml.safe_dump(cat, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def test_単金や見積を持つ文書は_行があっても非公開のサイトでだけ載る道に入り_検査で知らせる(tmp_path):
+    import test_tailor as T
+    root = T.make(tmp_path)
+    assert p90(root).get("holds_private")                                                       # 同梱の目録の見積内訳は印を持つ
+    tailoring(root, OPEN_ROW)
+    d = p90(root)
+    assert not tailor.published(d) and tailor.private_only(d) == "行"
+    got = [(lv, m) for lv, c, m in tailor.check(root, render_forms.load_catalog(root)[0]) if c == "Q4" and "DOC-P90" in m]
+    assert [lv for lv, _m in got] == ["warn"] and "非公開" in got[0][1]
+
+
+def test_目録で既定で載せる社内向けの文書は_行が無くても非公開のサイトでだけ載り_出さないの行で止まる(tmp_path):
+    import test_tailor as T
+    root = T.make(tmp_path)
+    _catalog_edit(root, "DOC-P90", holds_private=None, pages="出す")
+    d = p90(root)
+    assert not tailor.published(d) and tailor.private_only(d) == "既定"
+    tailoring(root, "items:\n  - {doc: DOC-P90, pages: 出さない}\n")
+    assert tailor.private_only(p90(root)) == ""
+    tailoring(root, OPEN_ROW)                                                                   # 印が無く行がある: 公開でも載る
+    d = p90(root)
+    assert tailor.published(d) and tailor.private_only(d) == ""
+
+
+def test_非公開のサイトでだけ載る文書は_名前を_のままにし_一覧に書き_公開のサイトでは単金や見積があれば止める(tmp_path):
+    import build_pages
+    import render
+    root = _p90_case(tmp_path)
+    tailoring(root, OPEN_ROW)
+    out = root / "deliverables"
+    render.render(root, out, today="2026-12-25", office_fit="off")
+    names = _files(out)
+    hidden = f"{P90_DIR}/_DOC-P90_見積内訳_社内用.pptx"
+    assert hidden in names and f"{P90_DIR}/DOC-P90_見積内訳_社内用.pptx" not in names
+    lines = (out / build_pages.LIST).read_text(encoding="utf-8").splitlines()
+    assert lines == [f"{hidden}\t{build_pages.STOP}"]                                         # 公開のサイトでは止める印つき
+    assert "DOC-P90" not in (out / "index.html").read_text(encoding="utf-8")                  # 公開のサイトで切れるリンクを置かない
+    from pptx import Presentation
+    cover = " ".join(sh.text_frame.text for sh in Presentation(str(out / hidden)).slides[0].shapes if sh.has_text_frame)
+    assert "社内用（客先には出さない）" in cover and "Pages には出さない" not in cover
+    pub = tmp_path / "_site_pub"
+    assert build_pages.build(out, [], pub) == 1                                                 # 公開か分からない: 止める
+    assert not [p for p in pub.rglob("*DOC-P90*") if p.is_file()]
+    priv = tmp_path / "_site_priv"
+    assert build_pages.build(out, [], priv, private=True) == 0
+    assert (priv / hidden).exists()
+    idx = (priv / "index.html").read_text(encoding="utf-8")
+    assert build_pages.PRIVATE_HEAD in idx and f'href="{hidden}"' in idx                        # 非公開のサイトの入口から開ける
+    tailoring(root, "items: []\n")                                                               # 行を消すと一覧からも消える
+    render.render(root, out, today="2026-12-25", office_fit="off")
+    assert not (out / build_pages.LIST).exists() or not (out / build_pages.LIST).read_text(encoding="utf-8").strip()
+    assert build_pages.build(out, [], tmp_path / "_site_pub2") == 0
+
+
+def test_Pages_の組み立ては_repo_を受けて公開の範囲を確かめ_workflow_は_repo_を渡す(tmp_path, monkeypatch):
+    import build_pages
+    main = tmp_path / "main"
+    (main / "10").mkdir(parents=True)
+    (main / "index.html").write_text("<html><body>i</body></html>", encoding="utf-8")
+    (main / "10" / "_DOC-P19_g.html").write_text("<html><body>g</body></html>", encoding="utf-8")
+    (main / build_pages.LIST).write_text("10/_DOC-P19_g.html\n", encoding="utf-8")
+    asked = []
+    monkeypatch.setattr(build_pages, "site_private", lambda repo, run=None: asked.append(repo) or True)
+    assert build_pages.main_cli(["--main", str(main), "--out", str(tmp_path / "s"), "--repo", "o/r"]) == 0
+    assert asked == ["o/r"] and (tmp_path / "s/10/_DOC-P19_g.html").exists()
+    assert build_pages.main_cli(["--main", str(main), "--out", str(tmp_path / "s2")]) == 0          # repo が無い: 確かめられない
+    assert not (tmp_path / "s2/10/_DOC-P19_g.html").exists()
+    wf = (ROOT / ".github/workflows/docs-pages.yml").read_text(encoding="utf-8")
+    assert re.search(r'build_pages\.py .*--repo "\$GITHUB_REPOSITORY"', wf)

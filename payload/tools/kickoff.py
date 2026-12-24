@@ -156,6 +156,15 @@ def group_name(cl: dict, g: str) -> str:
     return str(((cl.get("groups") or {}).get(g) or {}).get("name") or g)
 
 
+def _date(v) -> datetime.date | None:
+    if isinstance(v, datetime.date):
+        return v
+    try:
+        return datetime.date.fromisoformat(str(v).strip())
+    except ValueError:
+        return None
+
+
 def check(doc: dict, cl: dict, root: pathlib.Path, *, today: str | None = None, release: str | None = None) -> list[tuple[str, str, str]]:
     """[(level, code, msg)]。level は warn か error（release を付けると PK1・PK2・PK3・PK5 もエラー）。"""
     level = "error" if release else "warn"
@@ -169,6 +178,17 @@ def check(doc: dict, cl: dict, root: pathlib.Path, *, today: str | None = None, 
             out.append((level, "PK1", f"{group_name(cl, g)}: 対象外にした理由（agreements.{g}.reason）が無い"))
         elif a.get("status") not in STATUSES:
             out.append((level, "PK1", f"{group_name(cl, g)}: 合意の状態（agreements.{g}.status）が {'・'.join(STATUSES)} のどれでもない"))
+    today_ = _date(today) or datetime.date.today()
+    for g in groups:
+        a = _agreement(doc, g)
+        if not filled(a.get("due")):
+            continue
+        due = _date(a.get("due"))
+        if due is None:
+            out.append((level, "PK1", f"{group_name(cl, g)}: 合意の期限（agreements.{g}.due）が日付（YYYY-MM-DD）でない（{a.get('due')}）"))
+        elif a.get("status") not in DONE and due < today_:
+            inq = f"。問合せ {a['inquiry']}" if filled(a.get("inquiry")) else "。問合せの番号が無い（inquiries に起こして番号を書く）"
+            out.append((level, "PK2", f"{group_name(cl, g)}: 合意の期限 {due.isoformat()} を過ぎたが {a.get('status') or '未確認'}{inq}"))
     missing_src: set[str] = set()
     for it in questions(doc, cl, root):
         key = it.get("key", "")

@@ -63,16 +63,22 @@ def test_道具が書く固定の文に道具の語が無い():
 @pytest.mark.parametrize("text", [
     "設計の前提を AI エージェントがそろえる", "設計チームの Claude", "AI が下書きし、人が直す",
     "LLM で分類する", "生成: GrowthNow ハーネス", "PR を main に取り込み CI を通す", "版は spec/v1 から", "承認の後は req/vN とそろえる",
-    "pm-planner が作る", "PJ 管理チームが書く"])
+    "pm-planner が作る"])
 def test_社内の語を見つける(text):
     assert CW.find(text), text
 
 
 @pytest.mark.parametrize("text", [
     "開発側の PM とチーム", "インフラの担当", "openapi.yaml に API を書く", "CI/CD の流れ", "テストハーネス",
-    "ユーザーエージェントごとの表示", "リリースのタグを打ち検証へ出す", "PRIMARY KEY", "AIM という略号"])
+    "開発側の設計チーム・実装チーム", "ユーザーエージェントごとの表示", "リリースのタグを打ち検証へ出す", "PRIMARY KEY", "AIM という略号"])
 def test_客先の言葉と設計の言葉は当てない(text):
     assert CW.find(text) == [], text
+
+
+@pytest.mark.parametrize("text", ["設計チームの台帳", "PJ 管理チームが書く", "実装チームに渡す"])
+def test_定義書では担当のチームの呼び名も当てる(text):
+    """定義書の文はハーネスの標準から来るので、担当のチームの呼び名は社内の語。案件のほかの文書では、体制の役割の名前（開発側の設計チーム）として使う。"""
+    assert CW.find(text, definition=True) and CW.find(text) == [], text
 
 
 def test_担当の呼び名は_全部の担当の定義の名前を表が受け持つ():

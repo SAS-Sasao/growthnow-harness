@@ -197,16 +197,16 @@ def purpose(defs: dict, d: dict) -> str:
     return _s(entry(defs, d).get("purpose")) or first_sentence(d.get("purpose")) or NONE
 
 
-def block_head(defs: dict, d: dict) -> str:
-    """章の定義の表で、成果物の行の前に置く見出しの行: ID・名前・形式・作成の単位と、検収の基準か確かめ方。"""
+def block_head(defs: dict, d: dict) -> list[str]:
+    """章の定義の表で、成果物の章の前に置く見出しの行（章・記載項目・範囲と粒度の列に、ID と名前・形式と作成の単位・検収の基準か確かめ方）。"""
     e = entry(defs, d)
-    first = f"{_s(d.get('id'))} {_s(d.get('name'))}　｜　形式: {formats(d)}" + (f"　｜　作成の単位: {e['grain']}" if e.get("grain") else "")
+    what = f"形式: {formats(d)}" + (f"／作成の単位: {e['grain']}" if e.get("grain") else "")
     if kind(defs, d) == ADMIN:
-        second = (f"{ADMIN}　｜　確かめる会議: {_s(e.get('meeting')) or UNKNOWN}　｜　頻度: {_s(e.get('frequency')) or UNKNOWN}"
-                  f"　｜　発注元の承認: {_s(e.get('approval')) or UNKNOWN}")
+        how = (f"{ADMIN}。確かめる会議: {_s(e.get('meeting')) or UNKNOWN}／頻度: {_s(e.get('frequency')) or UNKNOWN}"
+               f"／発注元の承認: {_s(e.get('approval')) or UNKNOWN}")
     else:
-        second = f"検収の基準: {_s(e.get('acceptance')) or '定義した章と記載項目がそろい、レビューの指摘が完了している'}"
-    return f"{first}\n{second}"
+        how = f"検収の基準: {_s(e.get('acceptance')) or '定義した章と記載項目がそろい、レビューの指摘が完了している'}"
+    return [f"{_s(d.get('id'))} {_s(d.get('name'))}", what, how]
 
 
 # ---------------------------------------------------------------- 承認する人
@@ -259,7 +259,7 @@ def when(defs: dict, d: dict, catalog: dict, dates: dict[str, str]) -> str:
         return "案件の全期間"
     k = _s(d.get("wbs_phase")) or KIND_OF_STAGE.get(_s(d.get("stage")), "")
     stage = stage_name(d, catalog)
-    return f"{stage}の工程\n（{dates[k]}）" if dates.get(k) else f"{stage}の工程"
+    return f"{stage}の工程（{dates[k]}）" if dates.get(k) else f"{stage}の工程"
 
 
 # ---------------------------------------------------------------- 一覧の表
@@ -274,11 +274,10 @@ def overview(catalog: dict, approvers: dict[str, str], defs: dict, dates: dict[s
 
 def pending_rows(catalog: dict, approvers: dict[str, str], defs: dict, dates: dict[str, str]) -> tuple[list[str], list[list[str]], list[float]]:
     """作成の要否が確定していない成果物の (見出し, 行, 列の幅の比)。案は今の初期値。"""
-    cols = ["ID", "名前", PLAN_COL, "区分と作成の時期", "目的", "承認する人"]
-    widths = [1.15, 1.7, 0.9, 1.45, 6.9, 1.1]
-    rows = [[_s(d.get("id")), _s(d.get("name")), tailor.info(d).get("create") or "作成する",
-             f"{kind(defs, d)}\n{when(defs, d, catalog, dates)}", purpose(defs, d), approver(d, approvers) or UNKNOWN]
-            for d in pending(catalog)]
+    cols = ["ID", "名前", PLAN_COL, "区分", "作成の時期", "目的", "承認する人"]
+    widths = [1.15, 2.2, 0.9, 0.85, 1.35, 5.6, 1.0]
+    rows = [[_s(d.get("id")), _s(d.get("name")), tailor.info(d).get("create") or "作成する", kind(defs, d),
+             when(defs, d, catalog, dates), purpose(defs, d), approver(d, approvers) or UNKNOWN] for d in pending(catalog)]
     return cols, rows, widths
 
 

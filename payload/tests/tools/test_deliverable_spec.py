@@ -91,7 +91,7 @@ def test_定義の表は章と記載項目と範囲と粒度を出す(tmp_path):
     assert rows["3"][0].endswith("業務要件と業務フロー") and "／業務ごとの手順と担当と分岐／" in rows["3"][1] and rows["3"][2]
     d21 = [r[0] for r in DS.part_rows(defs, docs["DOC-D21"])]
     assert d21[0] == "概要" and "処理の手順と業務ルール" in d21
-    assert "作成の単位: 機能ごとに 1 ファイル" in DS.block_head(defs, docs["DOC-D21"])
+    assert "作成の単位: 機能ごとに 1 ファイル" in DS.block_head(defs, docs["DOC-D21"])[1]
 
 
 def test_案件の定義は同じ章を差し替え_無い章を足す(tmp_path):
@@ -159,13 +159,13 @@ def test_管理文書は納入物と分け_検収の基準でなく会議と頻�
     docs = {d["id"]: d for d in DS.targets(cat)}
     for did in ("DOC-P11", "DOC-P12-DS", "DOC-P13-DS", "DOC-P14", "DOC-P15", "DOC-P16"):
         assert DS.kind(defs, docs[did]) == DS.ADMIN, did
-        head = DS.block_head(defs, docs[did])
+        head = "".join(DS.block_head(defs, docs[did]))
         assert all(w in head for w in ("確かめる会議", "頻度", "発注元の承認")) and "検収の基準" not in head, (did, head)
     for did, d in docs.items():
         if DS.kind(defs, d) == DS.DELIVERABLE:
-            assert "検収の基準: " in DS.block_head(defs, d), did
+            assert DS.block_head(defs, d)[2].startswith("検収の基準: "), did
     d = docs["DOC-P15"]
-    assert "工数" not in DS.block_head(defs, d) + DS.purpose(defs, d) + str(DS.part_rows(defs, d))
+    assert "工数" not in "".join(DS.block_head(defs, d)) + DS.purpose(defs, d) + str(DS.part_rows(defs, d))
     assert all("発注元と共有する" in str(DS.part_rows(defs, docs[x])) for x in ("DOC-P12-DS", "DOC-P13-DS"))
 
 
@@ -229,7 +229,7 @@ def test_表紙_一覧表_成果物ごとの定義の表を持ち_社内の事�
     _, out, _ = rendered
     all_ = deck_text(out)
     assert "成果物定義書" in all_ and "記載項目" in all_ and "範囲と粒度" in all_
-    assert "DOC-P01 PJ 計画書　｜　形式:" in all_ and "検収の基準: " in all_ and "ステアリングコミッティ" in all_
+    assert "DOC-P01\nPJ 計画書" in all_ and "形式: HTML" in all_ and "検収の基準: " in all_ and "ステアリングコミッティ" in all_
     assert "DOC-X02" not in all_   # 決めて作らない成果物は出さない（「作成しない」は確定待ちの案にだけ出る）
     for bad in ("人の確定", "初期値のまま", "未定の", "原本", "表の列", "図「", "tailoring"):
         assert bad not in all_, bad

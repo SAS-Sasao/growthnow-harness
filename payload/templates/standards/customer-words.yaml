@@ -9,8 +9,7 @@ all:
     - 'Claude'
     - '(?<!ユーザー)エージェント'
     - '(?<![A-Za-z])LLM(?![A-Za-z])'
-  担当の呼び名:   # 担当の定義（.claude/agents/）の名前とチームの呼び名。定義を足したらここにも足す（テストが抜けを落とす）
-    - '(?:要件定義|設計|PJ ?管理|技術選定|インフラの?|実装|マイグレーション)チーム'
+  担当の呼び名:   # 担当の定義（.claude/agents/）の名前。定義を足したらここにも足す（テストが抜けを落とす）
     - '(?<![\w-])(?:biz-analyst|data-architect|design-reviewer|doc-visualizer|env-engineer|estimator|evidence-reporter|fr-analyst|function-designer|implementer|infra-planner|interface-designer|legacy-analyst|migration-mapper|migration-planner|module-designer|nfr-analyst|pm-planner|poc-builder|release-engineer|req-elicitor|req-reviewer|review-quality|review-security|review-spec|risk-manager|scope-analyst|spec-challenger|spec-writer|stakeholder-analyst|system-architect|test-designer|test-planner|test-writer|ux-designer)(?![\w-])'
   道具の名前:
     - '(?<!テスト)ハーネス'
@@ -30,6 +29,8 @@ all:
     - '(?<![A-Za-z])CI(?![A-Za-z/])'
     - '(?:req|spec)/v(?:\d+|N)'
 definition:
+  担当のチームの呼び名:   # 案件のほかの文書では、体制の役割の名前（開発側の設計チーム等）として使うので、定義書だけに当てる
+    - '(?:要件定義|設計|PJ ?管理|技術選定|インフラの?|実装|マイグレーション)チーム'
   道具と原本の名前:
     - '原本'
     - 'tools/'

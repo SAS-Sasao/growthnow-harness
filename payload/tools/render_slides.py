@@ -6979,29 +6979,23 @@ def r_deliverable_overview(deck, root, sec):
 
 
 def _block_table(slide, y, blocks, ws, pt):
-    """[(見出し, 章の行)] を 1 つの表にする。見出しの行は列をつないで太字にする。"""
+    """[(見出しの行, 章の行)] を 1 つの表にする。見出しの行は太字にして地の色を付ける。"""
     rows, heads = [], []
     for head, parts in blocks:
         heads.append(len(rows))
-        rows.append([head] + [""] * (len(ws) - 1))
+        rows.append(head)
         rows += parts
     gs = table(slide, MARGIN, y, sum(ws), PART_COLS_SHOWN, rows, ws, ["l"] * len(ws), pt, strong_rows=heads)
-    t = gs.table
-    for i, (head, _) in zip(heads, blocks):
-        t.rows[i + 1].height = row_height([head], [sum(ws)], pt)
-        cell = t.cell(i + 1, 0)
-        cell.merge(t.cell(i + 1, len(ws) - 1))
-        cell.text = ""
-        tf = cell.text_frame
-        p = tf.paragraphs[0]
-        p.alignment = PP_ALIGN.LEFT
-        for k, line in enumerate(head.split("\n")):
-            if k:
-                p = tf.add_paragraph()
-                p.alignment = PP_ALIGN.LEFT
-            _put_runs(p, line, sum(ws) - Inches(0.14), pt, bold=k == 0, color=INK)
-        cell.fill.solid()
-        cell.fill.fore_color.rgb = AI_TINT
+    for i in heads:
+        for j in range(len(ws)):
+            c = gs.table.cell(i + 1, j)
+            c.fill.solid()
+            c.fill.fore_color.rgb = AI_TINT
+        c = gs.table.cell(i + 1, 0)   # 見出しの行は ID を残す（table は文の中の ID を名前に置き換える）
+        c.text = ""
+        did, _, name = rows[i][0].partition(" ")
+        _put_runs(c.text_frame.paragraphs[0], did, ws[0] - Inches(0.14), pt, bold=True, color=INK)
+        _put_runs(c.text_frame.add_paragraph(), name, ws[0] - Inches(0.14), pt, bold=True, color=INK)   # 段落を分ける（改行の検査が折り返しと取らない）
     return gs
 
 
@@ -7009,24 +7003,26 @@ def _packed_blocks(deck, title, blocks, sec, pt=MIN_PT):
     """成果物ごとの塊（見出しの行 + 章の行）を、1 枚に入るだけ詰めて枚に分ける。塊が 1 枚に入らないときだけ章の行で分ける。"""
     ws = col_ws(int(W - 2 * MARGIN), PART_WIDTHS_SHOWN, pt)
     avail = (TABLE_ROOM - BODY_TOP - HEAD_H) / ROW_SCALE
-    hh = lambda head: row_height([head], [sum(ws)], pt)  # noqa: E731
+    clean = lambda r: [LB.maru_if_sentence(human(c)) for c in r]  # noqa: E731
+    head_of = lambda h: [h[0], *clean(h[1:])]   # noqa: E731
     pages, cur, used = [], [], 0
     for head, parts in blocks:
-        rows = [[LB.maru_if_sentence(human(c)) for c in r] for r in parts]
-        rows = [x for r0 in rows for x in split_tall_row(r0, ws, pt, avail - hh(head))]
-        need = hh(head) + sum(row_height(r, ws, pt) for r in rows)
-        if cur and used + need > avail:
+        head = head_of(head)
+        hh = row_height(head, ws, pt)
+        rows = [x for r0 in parts for x in split_tall_row(clean(r0), ws, pt, avail - hh)]
+        if cur and used + hh + sum(row_height(r, ws, pt) for r in rows) > avail:
             pages.append(cur)
             cur, used = [], 0
-        take, size = [], hh(head)
+        take, size = [], hh
         for r in rows:
             h = row_height(r, ws, pt)
             if take and used + size + h > avail:   # 1 枚に入らない塊は、見出しを繰り返して次の枚へ
                 cur.append((head, take))
                 pages.append(cur)
                 cur, used = [], 0
-                head = head if head.startswith("（続き）") else f"（続き）{head}"
-                take, size = [], hh(head)
+                if not head[0].endswith("（続き）"):
+                    head = [f"{head[0]}（続き）", *head[1:]]
+                take, size = [], row_height(head, ws, pt)
             take.append(r)
             size += h
         cur.append((head, take))

@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=.claude/skills/harness-dev/scripts/guard.py; for d in \"$CLAUDE_PROJECT_DIR\" \"$(git rev-parse --show-toplevel 2>/dev/null)\"; do if [ -f \"$d/$f\" ]; then exec python3 \"$d/$f\"; fi; done; exit 0",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Write|Edit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=.claude/skills/harness-dev/scripts/guard.py; for d in \"$CLAUDE_PROJECT_DIR\" \"$(git rev-parse --show-toplevel 2>/dev/null)\"; do if [ -f \"$d/$f\" ]; then exec python3 \"$d/$f\"; fi; done; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

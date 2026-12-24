@@ -47,7 +47,7 @@ disable-model-invocation: true
 
 ## 3. 区切りでコミットする
 
-数件ごと、または人が「ここまでで」と言ったら: `git add docs deliverables` → `git commit`（`docs: 壁打ちで {要旨} を直す`）→ `git push origin <ブランチ>`。ドラフトの PR が無ければ作る（`gh pr create --draft`）。本文に、直した指摘の一覧・決定・問合せの候補・汎用版への要望・Pages のプレビューの URL（`pr/{番号}/`）を書く。
+数件ごと、または人が「ここまでで」と言ったら: `git add docs deliverables` → `git commit`（`docs: 壁打ちで {要旨} を直す`）→ `git push origin <ブランチ>`。ドラフトの PR が無ければ作る（`uv run python tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`）。本文に、直した指摘の一覧・決定・問合せの候補・汎用版への要望・Pages のプレビューの URL（`pr/{番号}/`）を書く。
 
 ## 4. 汎用版への要望
 

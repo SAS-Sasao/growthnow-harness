@@ -63,4 +63,4 @@ AskUserQuestion で 1 回に聞く。既定を先頭に置く。
 
 ## 3. 終わり方
 
-ブランチ `infra/{YYYY-MM-DD}-{要旨}` で commit → `git push origin <ブランチ>` → `gh pr create --draft`。本文: 読んだアプリの版・環境・plan の要約（作る・変える・消すの数）・レビューの点・反映の状態（PoC の URL・AWS は承認待ち）・費用の目安・**確かめていないこと**。マージと本番の承認は人。
+ブランチ `infra/{YYYY-MM-DD}-{要旨}` で commit → `git push origin <ブランチ>` → `python3 tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`。本文: 読んだアプリの版・環境・plan の要約（作る・変える・消すの数）・レビューの点・反映の状態（PoC の URL・AWS は承認待ち）・費用の目安・**確かめていないこと**。マージと本番の承認は人。

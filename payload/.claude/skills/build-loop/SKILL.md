@@ -105,7 +105,7 @@ BDD（受け入れのシナリオ）と TDD（単体の 赤・緑・リファク
 - 始める前に `uv run python tools/level_cover.py --check` を回す。LV1〜LV4 が残っていれば、設計の仕様の抜けとして止め（4 節の「仕様の誤りが疑われる」）、設計チームに返す。この周で仕様を書き足さない
 - PR の本文に `uv run python tools/level_cover.py --counts` の表（段ごとの 要る行・足りない・外した）と、外部結合を回したか（回した日・相手の環境・結果。回していなければ「外部結合は未実施（相手の環境の日程待ち）」）を書く
 
-## 4. 止めて人を呼ぶ（`gh issue edit <N> --add-label loop:blocked` と理由のコメント）
+## 4. 止めて人を呼ぶ（`uv run python tools/gh_rest.py issue-labels <N> --add loop:blocked` と、理由のコメント `uv run python tools/gh_rest.py issue-comment <N> --body-file <理由>`）
 
 - やり直しが 5 周に達した（5 は仮の値。試しで測って決める）
 - 仕様の誤りが疑われる（シナリオどうしが矛盾する・詳細の YAML と食い違う）
@@ -117,7 +117,7 @@ BDD（受け入れのシナリオ）と TDD（単体の 赤・緑・リファク
 ## 5. 終わり
 
 1. `uv run pytest -q`・`uv run python tools/spec_check.py --build`（U4: 契約のテストの飛ばし・除外・収集の失敗が 0 件。U5・U6: 確定の一覧と合っていて、漏れが無い）・`uv run python tools/loop_check.py --base origin/main`（DL1〜DL6: 二重の輪の順・赤の記録・シナリオの結び付け・題の形。PR の CI でも回る）
-2. ブランチ `build/{YYYY-MM-DD}-{feature}` で commit → `git push origin <ブランチ>` → `gh pr create --draft`（マージは人）
+2. ブランチ `build/{YYYY-MM-DD}-{feature}` で commit → `git push origin <ブランチ>` → `uv run python tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`（マージは人）
 3. 本文: 仕様のタグとコミット・入口・**デプロイのモード**・周の数・テストの結果・**二重の輪の検査の結果**（`loop_check.py` の表。許したものと理由も）・レビューの点・エビデンスの対応表・見かけの検査の結果（残った崩れ）・**デプロイのエビデンス**（`poc`・`aws`: URL・アプリの版・インフラの版・疎通の結果。`local`: 「ローカルで実施まで」と、手元のテストのエビデンスの置き場所）・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する
 

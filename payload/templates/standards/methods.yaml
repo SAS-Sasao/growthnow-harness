@@ -5436,7 +5436,7 @@ methods:
     ref: level_cover.py#check
   - kind: tool
     ref: plan_docs.py#check
-  gap: 段の定義と導き方（design-docs の schemas.md「テストの段」）・内部結合 DOC-T03・外部結合 DOC-T06・総合 DOC-T07 の原本と章の表・網羅の検査（LV1〜LV4）・段のタグ・外部結合のテストの飛ばし（EXTERNAL_IF_MODE）を入れた。外部結合の相手の確認者の記入と、IPA の密度の目安（段ごとのテストケースの数）は見ていない
+  gap: 段の定義と導き方（design-docs の schemas.md「テストの段」）・内部結合 DOC-T03・外部結合 DOC-T08・総合 DOC-T10 の原本と章の表・網羅の検査（LV1〜LV4）・段のタグ・外部結合のテストの飛ばし（EXTERNAL_IF_MODE）を入れた。外部結合の相手の確認者の記入と、IPA の密度の目安（段ごとのテストケースの数）は見ていない
   plan: 済（この版で入れた）。段ごとのテストケースの密度の目安は未（IPA の値の原文を読んでから）
   check_plan: LV1〜LV4 が段ごとに足りない行を ID で出し、設計の承認でエラー。全体テスト計画で外部 IF のある案件が結合テストを分けていなければ Z1
   backlog: []

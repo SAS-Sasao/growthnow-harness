@@ -826,7 +826,7 @@ def _fk(a: dict) -> tuple[str, str]:
     return en, col
 
 
-# ---------------------------------------------------------------- テストの段ごとの仕様書（内部結合 T03・外部結合 T06・総合 T07。オーナー 2026-12-25）
+# ---------------------------------------------------------------- テストの段ごとの仕様書（内部結合 T03・外部結合 T08・総合 T10。オーナー 2026-12-25）
 _RECORD = [("結果", 8, "short"), ("確認日", 11, "short"), ("確認者", 12, "text")]
 RECORD_COLS = {"it_patterns": _RECORD, "xt_patterns": _RECORD + [("相手の確認者", 12, "text")], "st_steps": _RECORD}
 LEVEL_VIEWS = ("it_links", "xt_partners", "xt_scenarios", "xt_patterns", "xt_cover", "st_scenarios", "st_steps", "st_cover")

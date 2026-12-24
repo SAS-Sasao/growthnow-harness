@@ -17,8 +17,8 @@ color: orange
 
 ## 書くもの
 - `docs/02-design/06-tests/integration-tests.yaml`（内部結合テスト。アプリの中で完結する、機能・画面をまたぐ業務の流れごとのシナリオと、パターンの手順・期待値。外部 IF は模擬で通す）→ 内部結合テスト仕様書（DOC-T03）
-- `docs/02-design/06-tests/external-tests.yaml`（外部結合テスト。外部 IF 1 本ごとの相手と環境・シナリオ・観点ごとのパターン）→ 外部結合テスト仕様書（DOC-T06）
-- `docs/02-design/06-tests/system-tests.yaml`（総合テスト。業務フロー 1 本ごとに、業務の担当の手順で通すシナリオ・終わりごとのパターン・総合テストの観点）→ 総合テスト仕様書（DOC-T07）
+- `docs/02-design/06-tests/external-tests.yaml`（外部結合テスト。外部 IF 1 本ごとの相手と環境・シナリオ・観点ごとのパターン）→ 外部結合テスト仕様書（DOC-T08）
+- `docs/02-design/06-tests/system-tests.yaml`（総合テスト。業務フロー 1 本ごとに、業務の担当の手順で通すシナリオ・終わりごとのパターン・総合テストの観点）→ 総合テスト仕様書（DOC-T10）
 - `specs/unit/{業務}/*.yaml` → 単体テスト仕様書（DOC-T04。1 機能 1 ファイルの Excel を生成器が作る。単体テストに `fn` を書くと、その機能のファイルに入る）
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。

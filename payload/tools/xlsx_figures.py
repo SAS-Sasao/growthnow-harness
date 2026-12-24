@@ -2,7 +2,7 @@
 """xlsx_figures — Excel の図（画像・グラフ・図形）が、値のあるセルや他の図にかぶる所を数える。
 
   uv run python tools/xlsx_figures.py                                  # deliverables/ の全部
-  uv run python tools/xlsx_figures.py deliverables/30-design/基本設計書   # ファイルかディレクトリ
+  uv run python tools/xlsx_figures.py <ファイルかディレクトリ> ...
 
 図の下の行は、高さを指定していないと表示する側が標準の字体から決める。見込みより低い行になると、
 セルに置いた図（大きさは固定）は次の表にかぶる。そのため、高さを指定していない行は小さい側（標準の字の大きさ × 1.2）で見積もる。

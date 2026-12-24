@@ -160,3 +160,36 @@ def test_N7_は_spec_check_のエラーで_検査の重さの表と方法の台�
     assert "N7" in levels["levels"]
     led = (ROOT / "templates/standards/methods.yaml").read_text(encoding="utf-8")
     assert re.search(r"target: N7\b", led)
+
+
+def test_K5_は社内向けの文書を_ID_で厳密に除き_同じフォルダの客先向けのファイルと似た_ID_は見る(tmp_path):
+    import spec_check
+    import test_estimate as E
+    root = E.make(tmp_path, {E.EST: E.EST_BODY, E.FR: E.FR_BODY})
+    E.write_est(root, rates=E.RATES)
+    tailoring(root, OPEN_ROW)
+    folder = root / "deliverables" / P90_DIR
+    folder.mkdir(parents=True)
+    (folder / "DOC-P90_見積内訳_社内用.html").write_text("<p>PM は 1,600,000 円</p>", encoding="utf-8")       # 社内向け（出すと決めた）
+    (folder / "DOC-P01_PJ計画書_写し.html").write_text("<p>PM は 1,600,000 円</p>", encoding="utf-8")       # 同じフォルダの客先向け
+    (folder / "DOC-P90-DS_見積内訳_様式.html").write_text("<p>PM は 1,600,000 円</p>", encoding="utf-8")    # 似た ID の別の文書
+    where = {i["where"].rsplit("/", 1)[-1] for i in spec_check.run(root, None, False).items if i["code"] == "K5"}
+    assert "DOC-P90_見積内訳_社内用.html" not in where
+    assert {"DOC-P01_PJ計画書_写し.html", "DOC-P90-DS_見積内訳_様式.html"} <= where
+
+
+def test_出すと決めた社内向けの文書の_HTML_の頁の上に社内向けと分かる_1_行を出す(tmp_path):
+    import render
+    page = "<!doctype html><html><head></head><body class=\"doc\"><h1>案件概要</h1></body></html>"
+    got = render.mark_internal_page(page)
+    assert got.count(render.INTERNAL_NOTE) == 1 and got.index(render.INTERNAL_NOTE) < got.index("<h1>")
+    assert render.mark_internal_page(got) == got                                        # 作り直しても 1 行のまま
+    out = tmp_path / "deliverables"
+    (out / "90-社内").mkdir(parents=True)
+    (out / "90-社内/DOC-X05_案件概要.html").write_text(page, encoding="utf-8")
+    (out / "90-社内/DOC-R01_業務要件定義書.html").write_text(page, encoding="utf-8")
+    shown = {"id": "DOC-X05", "audience": "社内", "tailoring": {"pages": "出す"}}
+    plain = {"id": "DOC-R01"}
+    render.mark_internal_files(out, [(shown, ["90-社内/DOC-X05_案件概要.html"]), (plain, ["90-社内/DOC-R01_業務要件定義書.html"])])
+    assert render.INTERNAL_NOTE in (out / "90-社内/DOC-X05_案件概要.html").read_text(encoding="utf-8")
+    assert render.INTERNAL_NOTE not in (out / "90-社内/DOC-R01_業務要件定義書.html").read_text(encoding="utf-8")

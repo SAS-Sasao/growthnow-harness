@@ -12,8 +12,8 @@
 
 ## R2 版と改版履歴
 
-- PR の中では版を上げず、改版履歴の「未リリースの変更」の節に書く。main を取り込むときは harness.yaml を main の版にそろえる。止める: なし
-- 版はマージの直前に、マージする順に 1 つずつ決めて付ける。版を下げない・飛ばさない。付けた版で改版履歴の表の行と詳細の節を足し、`docs/backlog.md` の状態を直す。止める: なし
+- PR の中では版と改版履歴を触らず、変更の記録は `docs/changes/` に断片で置く（書き方は `docs/changes/README.md` を正とする）。main を取り込むときは harness.yaml と docs/changelog.md を main の形にそろえる。止める: release.py check（CI の changes の job）
+- 版は区切り（並べたマージが一段落したとき）に、main の CI が最後の push まで緑のときだけ、版を出す PR を 1 本出して上げる（`bin/release.py build`。手順は `docs/changes/README.md` の「版を出す」）。版を下げない。`docs/backlog.md` の状態を直す。止める: release.py check（版を下げる・断片を改版履歴に移さずに消す版を出す PR を落とす）
 
 ## R3 マージの順と待ち
 

@@ -2,6 +2,7 @@
 documents:
 - id: DOC-R01   # 目録の成果物の ID
   grain: ここに作成の単位を書く   # 成果物の作成の単位（任意）
+  short_purpose: ここに目的の要点を書く   # 一覧の表に出す目的の要点（任意。22 字まで。purpose を差し替えるときは併せて書く）
   parts:
   - part: '1'   # 目録の章の番号。足す章は part を書かず name だけにする
     items:   # 記載項目

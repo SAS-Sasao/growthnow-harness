@@ -1,0 +1,20 @@
+meta: {title: インフラ方針, renders_to: [{doc: DOC-I01, part: "1"}]}
+principles: [{id: IP-01, name: 手元で動かす, text: 見本は手元だけで動かす, nf: [NF-01]}]
+environments: [{id: ENV-01, name: 手元, role: 開発, place: 手元のコンテナ, built_when: 実装の始め, data: 試しのデータ, deploy_mode: local, approval: 不要, status: 決定, nf: [NF-01]}]
+selection: [{id: IP-11, name: コンテナ, policy: コンテナで動かす, nf: [NF-01], status: 決定}]
+components: [{id: CP-01, name: API, tech: FastAPI, area: app, does: 受注の API}, {id: CP-02, name: ブラウザ, tech: ブラウザ, area: user, does: 画面を出す}]
+cloud: {provider: 手元, env: ENV-01, account: —, region: —}
+flows: [{id: FL-01, from: CP-02, to: CP-01, what: 画面から API を呼ぶ}]
+availability: [{id: IP-21, name: 冗長, policy: 持たない, reason: 手元だけ}]
+backup: [{id: IP-31, name: バックアップ, policy: 取らない, reason: 試しのデータ}, {id: IP-32, name: 災害対策, policy: しない, reason: 手元だけ}]
+security:
+  - {id: IP-41, name: 認証, policy: ログインした人だけ, nf: [NF-01]}
+  - {id: IP-42, name: 権限, policy: 役割で分ける, nf: [NF-01]}
+  - {id: IP-43, name: 暗号, policy: 手元の中だけ, nf: [NF-01]}
+  - {id: IP-44, name: ネットワークの分離, policy: 手元の中だけ, nf: [NF-01]}
+  - {id: IP-45, name: ログ, policy: 操作を残す, nf: [NF-01]}
+operations: [{id: IP-51, name: 監視, policy: 開発者が見る, reason: 手元だけ}]
+cost: [{id: IP-61, name: 費用, policy: かけない, reason: 手元だけ}]
+iac: [{id: IP-71, name: 構成の定義, policy: compose で持つ, reason: 手元だけ}]
+nonfunctional: [{nf: NF-01, meets: 監査ログを残す, in_policy: [IP-45]}]
+open_questions: []

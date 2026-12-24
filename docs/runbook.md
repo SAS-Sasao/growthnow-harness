@@ -121,7 +121,7 @@
 2. WBS の仮の行に、日付と担当を割り振る。
 3. 設計の PR を読み、マージする。
 4. 凍結の範囲を決める（全部か、feature ごと）。
-5. 作業のブランチで承認の検査（`spec_check.py --release spec`）を回し、エラーを 0 件にする。直し方は次の表。
+5. 作業のブランチで承認の検査（`spec_check.py --release spec`。部分の凍結は `--features` に凍結する feature を付ける）を回し、エラーを 0 件にする。直し方は次の表。
 6. 通ったら `--record-gate spec/vN` でゲートの記録（`docs/00-project/gate-log.yaml`）を足し、PR で `main` に入れる。
 7. Actions の `spec-release` を、版の番号を入れて実行する。部分の凍結は `features` に feature の名前を入れる。
 
@@ -170,6 +170,7 @@ waivers:
 ```bash 案件のリポジトリ
 uv run python tools/spec_check.py --release spec
 uv run python tools/spec_check.py --release spec --record-gate spec/v1
+uv run python tools/spec_check.py --release spec --features sales/order sales/shipment   # 部分の凍結を先に確かめる（specs/features からの名前）
 gh workflow run spec-release -f version=1
 gh workflow run spec-release -f version=1 -f features="order shipment"   # 部分の凍結
 ```

@@ -1047,6 +1047,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="内容"><div class="cw xl">ヘッドレス（<code class="nw">claude -p</code>）で build-loop・design-team を回すと、統括の手番が終わってから 10 分で裏の担当が打ち切られ、途中の結果が捨てられる（試しの案件の実装の周 2026-12-25 で、API と画面 9 枚の担当 2 人が止まり、途中の変更 45 ファイルが残った）。公式の資料の headless「終了時のバックグラウンドタスク」と環境変数の頁に、既定 10 分の上限と <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS</code>（0 で上限なし）が書いてある</div></td>
 <td data-label="状態"><div class="cw xl">対応済み（未リリース）: 案件リードの起動の台本（<code class="nw">tools/lead_run.py</code>）・Actions の <code class="nw">build-loop</code>・<code class="nw">build-loop</code> と <code class="nw">design-team</code> の手順・<code class="nw">HARNESS.md</code>・手順書のコマンドに <code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1</code> と <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0</code> を付けた。片方でも抜けると <code class="nw">test_headless_env.py</code>（payload と根の両方）が落ちる。全体の上限は外の <code class="nw">timeout</code> が持つ。残り: claude -p を人が手で打つときに付け忘れるのは止められない（手順書のコマンドを写す前提）</div></td>
 </tr>
+<tr>
+<td data-label="番号">355</td>
+<td data-label="内容"><div class="cw xl">成果物定義書の一覧の表を 1 行 1 件にして枚数を減らす（全 52 件で 1-1 が 13 枚。目的の全文と読み手が折り返して 1 枚 3〜6 行だった）</div></td>
+<td data-label="状態"><div class="cw xl">対応中（下書き PR）。要点の欄 <code class="nw">short_purpose</code> を定義に足し、列の幅を 1 行に収まる値にした。残り: 成果物ごとの定義の章は塊を分けないため枚の下が空く（分けると 1 成果物が 2 枚にまたがるので変えていない）</div></td>
+</tr>
 </tbody>
 </table>
 </div>

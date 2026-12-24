@@ -41,7 +41,7 @@ slides:
     covers: ["INFRA:IP.1.2", "INFRA:IP.1.3"]
 
   - type: table
-    lead: 環境ごとの役割・置き場所・作る時期と、実装チームのデプロイのモード（ローカルで実施まで・PoC の簡易デプロイ・AWS へのデプロイ）との対応を示す。
+    lead: 環境ごとの役割・置き場所・作る時期と、実装のデプロイのモード（ローカルで実施まで・PoC の簡易デプロイ・AWS へのデプロイ）との対応を示す。
     title: "環境の方針 {n} つ"
     label: 環境の方針
     source: docs/01-requirements/04-plan/infra-policy.yaml

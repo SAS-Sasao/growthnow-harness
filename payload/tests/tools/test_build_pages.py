@@ -22,7 +22,7 @@ def test_main_と_プレビューを並べる(tmp_path):
     top = (out / "index.html").read_text(encoding="utf-8")
     assert 'href="pr/2/"' in top and "承認済み" in top
     doc = (out / "pr/2/DOC-R01.html").read_text(encoding="utf-8")
-    assert "プレビュー: PR #2" in doc and 'href="../../"' in doc
+    assert "プレビュー: 変更の確認依頼 No.2" in doc and 'href="../../"' in doc
     assert doc.index("<body class='x'>") < doc.index("プレビュー")
 
 

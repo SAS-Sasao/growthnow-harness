@@ -255,7 +255,7 @@ def mgmt_default(skey: str, plan: dict) -> dict:
             "ledger": {**ledger, "states": "判断の欄で表す（空きは判断の前・承認・却下・保留）。承認した変更は、反映した版を書いて終える",
                        "columns": columns,
                        "customer": "依頼の受け付け・影響の説明・判断の記録は、この台帳で発注元と共有する",
-                       "intake": "レビュー指摘表の区分「要望」と、回答で範囲か費用が変わる問合せから、ハーネスが起票の案を出す"},
+                       "intake": "レビュー指摘表の区分「要望」と、回答で範囲か費用が変わる問合せから、道具が起票の案を出す"},
             "flow": [
                 {"step": "起票", "who": "依頼を受けた人（開発側）", "what": "依頼の中身と理由を台帳に起こす（指摘や問合せから来たときは元を書く）",
                  "place": "台帳", "within": "受けた日のうち"},
@@ -291,7 +291,7 @@ def mgmt_default(skey: str, plan: dict) -> dict:
             "ledger": {**ledger, "where": "成果物ごとに 1 ファイル。共有の場（"
                                           + ("。".join(x for x in (_s(place.get("name")), _s(place.get("where"))) if x) or "SharePoint 等")
                                           + "）で発注元と回す",
-                       "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、ハーネスが"
+                       "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、道具が"
                                  "台帳の確認（記入の欠け・回答の遅れ・起票の漏れ・雛形との列のずれなど）と、完了の条件と指標の判定、レビュー指摘の集計をする",
                        "customer": "指摘の受け付け・回答・直しの確認は、この台帳で発注元とやり取りする",
                        "states": "・".join(FINDING_STATES), "header": FINDING_HEADER, "columns": FINDING_COLUMNS,
@@ -589,7 +589,7 @@ def layout_rows(docs: list[dict]) -> list[dict]:
         return "・".join(names) if len(names) <= 4 else f"{'・'.join(names[:3])} ほか {len(names) - 3} 件"
     rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": some(groups[k])} for k in sorted(groups)]
     if review is not None:
-        place = DP.join(DP.OUT, "{工程}", "{文書のフォルダ}", DP.REVIEW) if hasattr(DP, "REVIEW") else DP.join(DP.OUT, DP.REVIEW_DIR)
+        place = DP.join(DP.OUT, "{工程}", "{文書のフォルダ}", DP.REVIEW)
         rows.append({"folder": f"{place}/", "docs": f"{_s(review.get('name'))}（成果物ごとに 1 ファイル）"})
     return rows
 

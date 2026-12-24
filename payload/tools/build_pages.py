@@ -32,14 +32,14 @@ def _inject(page: Path, bar: str) -> None:
 
 def preview_bar(number: str, title: str, root: str) -> str:
     t = html.escape(title)
-    return (f'<div role="note" style="{STYLE}">プレビュー: PR #{html.escape(number)}「{t}」の文書。'
+    return (f'<div role="note" style="{STYLE}">プレビュー: 変更の確認依頼 No.{html.escape(number)}「{t}」の文書。'
             f'まだ承認していない。<a style="{LINK}" href="{root}">承認済みの文書（main）へ</a></div>')
 
 
 def index_bar(previews: list[tuple[str, str]]) -> str:
     if not previews:
         return ""
-    items = "・".join(f'<a style="{LINK}" href="pr/{html.escape(n)}/">PR #{html.escape(n)} {html.escape(t)}</a>'
+    items = "・".join(f'<a style="{LINK}" href="pr/{html.escape(n)}/">変更の確認依頼 No.{html.escape(n)} {html.escape(t)}</a>'
                       for n, t in previews)
     return f'<div role="note" style="{STYLE}">レビュー中の文書（プレビュー）: {items}</div>'
 

@@ -5,7 +5,8 @@
 #   - expects: その章の元になると想定している YAML。meta が無い YAML を流し込むときと、目次の「元が無い章」を出すときに使う
 #   - 様式（template）に「仮」と書いたものは、出典の様式と照合していない。照合したら書き換える
 # - tools/render.py がこの目録の章の順に文書を作り、逆向きの目次（文書 → 章 → 元の YAML）を出す
-#   （出力は deliverables/{工程のフォルダ}/。工程のフォルダは成果物 ID の工程の文字で決まる。Git で管理し、Pages で公開する）
+#   （出力は deliverables/{工程のフォルダ}/{成果物 ID}_{短い名前}/。工程のフォルダは成果物 ID の工程の文字で決まる（legend.folders）。
+#   成果物一覧だけは直下。Git で管理し、Pages で公開する）
 # - figures: HTML の章に載せる図（図で全体を掴ませる層。詳細は同じ章の表で押さえる）。tools/diagrams.py の render_figure に渡す
 #   - {kind: 図の種類, of: 対象の ID（省略可）, purpose: この図で分かること, detail: 省いたものの行き先, table: flow}
 #   - kind: business_overview・swimlane・process_map・states・architecture・org・stakeholders・influence・scope・interfaces・phases・gantt・estimate・risks・rfp
@@ -77,15 +78,25 @@ legend:
   rules:
     - 同じ中身を別の様式で出すときは番号を共有し、様式だけ変える（DOC-P01 と DOC-P01-DS）。中身の組み立てが違えば番号を分ける
     - ID は使い回さない。やめた文書は目録に残し、status を「廃止」にする
-    - 版は ID に入れない。承認のタグ（req/vN・spec/vN）を成果物一覧の「承認した版」に出す
+    - 版は ID に入れない。承認済みの版は「承認済みの版」の列に出す
     - 文書の中の行の ID（FN-012 など）とは、先頭の DOC- で区別する
     - サブシステムごとに分けて作る文書（目録の split）は、全体の版がもとの ID、サブシステム別の版がもとの ID に -SS{番号} を付けた ID（例 DOC-R02-SS01）。目録には書かず、原本のサブシステムの定義から作る
   status:
     未着手: 目録にあるが、まだ生成していない（元の YAML が無い）
     作成中: 生成した。まだ承認していないか、承認の後に元の YAML を変えた
     レビュー中: 人の読み合わせ・発注元の確認に出している（目録か案件の対応表の status で手で決める）
-    承認済: 元の YAML が最新の承認のタグのままで変わっていない
+    承認済: 最後に承認してから中身を変えていない
     廃止: やめた文書（ID は使い回さない）
+  folders:   # deliverables/ の下の工程のフォルダ（tools/deliverable_paths.py の STAGES と同じ。テストで確かめる）
+    X: 00-共通
+    P: 10-PJ管理
+    R: 20-要件定義
+    D: 30-設計
+    T: 40-テスト
+    B: 50-実装
+    I: 60-インフラ
+    supplement: 99-補足資料
+    other: 90-その他
   columns:
     ID: 成果物 ID（上の付け方）
     名前: 文書の名前
@@ -95,10 +106,10 @@ legend:
     様式: どの様式に合わせたか
     元の YAML: 文書の元になる原本（docs/ の下）
     状態: 上の状態（プルダウン）
-    承認した版: その工程の最新の承認のタグ
+    承認済みの版: 承認済みの版は v1・v2 の形で示す（承認前の版は改版履歴に v2案 と書き、この列は空欄）
     最終の生成日: 元の YAML の最終の変更日（コミット前は今日）
     外部の番号: refs（発注元の成果物一覧の番号など）
-    ファイル: deliverables/ の下のファイル（工程のフォルダ 00-common・10-pm・20-requirements・30-design・40-test・50-build・60-infra）
+    ファイル: deliverables/ の下のファイル（工程のフォルダ 00-共通・10-PJ管理・20-要件定義・30-設計・40-テスト・50-実装・60-インフラ の下の、文書ごとのフォルダ）
     作成の要否: 作成する / 作成しない / ほかで代える（案件のテーラリングの値。作らない文書は行と理由を残し、ファイルは作らない）
     顧客提示: 顧客提示（発注元に見せて確認を受ける）/ 内部管理（開発側の中で使う）
     Pages: 出す / 出さない（公開する頁に載せるか。出さない文書はファイル名の先頭が _）
@@ -119,7 +130,7 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml]
+    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, deliverable-definitions.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml, legacy-coverage.yaml]
     01-requests: [requests.yaml, scope.yaml]
@@ -141,8 +152,8 @@ layout:
 documents:
   - id: DOC-X01
     name: 成果物一覧
-    summary: "案件の成果物の一覧。ID・形式・状態・承認した版と、成果物 ID の付け方（凡例）"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "案件で作る成果物を 1 つの表で見渡し、どの文書がどこまでできたか（状態と承認した版）を確かめるための一覧である。"
+    summary: "案件の成果物の一覧。ID・形式・状態・承認済みの版と、成果物 ID の付け方（凡例）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "案件で作る成果物を 1 つの表で見渡し、どの文書がどこまでできたか（状態と承認済みの版）を確かめるための一覧である。"
     readers:
       - {who: 発注元の PM・開発側の PM, why: 成果物がそろっているか、どれが承認済かを確かめる}
       - {who: レビューする人, why: 読む文書を探し、文書どうしのつながりを関連の図でつかむ}
@@ -235,7 +246,7 @@ documents:
     purpose: "関係者一人ひとりの部署・関心事・影響度・関わり方を 1 か所で管理するための一覧である。業務要件定義書の 2 章には体制図・関係図と要約だけを載せ、詳細はここで持つ（オーナー指摘 101。2026-12-20）。"
     readers:
       - {who: 発注元の PM・開発側の PM, why: 誰が何に関心を持ち、誰に何を確かめるかを知る}
-      - {who: 開発側の要件定義チーム, why: ヒアリングの相手と、その人が決めることを確かめる}
+      - {who: 開発側の要件定義の担当, why: ヒアリングの相手と、その人が決めることを確かめる}
     phase: 要件定義
     file_name: ステークホルダー一覧
     stage: 要件定義
@@ -420,6 +431,26 @@ documents:
         figures: []
         no_figure: "種類の定義の表。種類ごとの色と形は 1 章・2 章の図の凡例にある"
 
+  # 成果物定義書（オーナー指摘 2026-12-24）: 成果物一覧で「作成する」成果物ごとに、何をどのように書くかの表。成果物一覧と同じ流れで作る。
+  # 章ごとの記載項目と範囲・粒度は、記載の定義の原本（templates/standards/deliverable-definitions.yaml と
+  # docs/00-project/deliverable-definitions.yaml）で決める。任意のキー approver（承認する人）は、無ければフェーズ完了台帳の会議体
+  - id: DOC-X04
+    name: 成果物定義書
+    approver: 発注元の PM
+    summary: "成果物一覧で作成する成果物ごとに、章に何を書くか（記載項目）と、どこまでをどの単位で書くか（範囲と粒度）を示す定義"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "各成果物に何をどのように書くかを、作り始める前に発注元と開発側でそろえる定義書である。成果物の一覧は成果物一覧、中身の書き方はこの定義書で確かめる。"
+    readers:
+      - {who: 発注元の PM・レビューする人, why: 受け取る成果物の中身と形を確かめ、過不足を指摘する}
+      - {who: 開発側の PM と各文書の担当, why: 担当する文書の章ごとの記載項目と範囲・粒度を知る}
+    phase: 横断
+    map: false
+    builtin: definitions
+    review: false
+    file_name: 成果物定義書
+    stage: 共通
+    formats: [pptx]   # templates/slides/x04.yaml
+    template: 自前の様式（templates/slides/x04.yaml）
+
   - id: DOC-X03
     formerly: [DOC-TRACE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: RFP 対応表
@@ -590,17 +621,17 @@ documents:
     stage: 共通
     formats: [xlsx]
     # tools/review_sheet.py。台帳は共有の場（SharePoint 等）で客先と回す。render.py は台帳の空の雛形を、雛形が無い成果物にだけ
-    # deliverables/10-pm/_review/雛形/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物の名前}.xlsx に作る（上書きしない。_ のフォルダは比べず Pages に出さない）。
+    # deliverables/{工程}/{成果物のフォルダ}/_レビュー/雛形/DOC-P15_レビュー指摘表_{成果物 ID}_{成果物の名前}.xlsx に作る（上書きしない。_ のフォルダは比べず Pages に出さない）。
     # 落とした台帳は deliverables/_incoming/review/ に置いて review_sheet.py check・import で確認と取込をする。
     # 対象は要件定義・基本設計の成果物（review_sheet.is_target。文書に review: true / false を書けば個別に決められる）
     builtin: review
-    template: 自前の様式（レビューの記録・指摘・回の結論・集計・記入のしかた・関係者のシート）。台帳は共有の場で客先と回し、リポジトリには空の雛形だけを置く（PJ 管理のフォルダの下の _review。Pages には出さない）。取り込んだ台帳と全成果物を並べた「レビュー指摘の集計」も同じ所に置く。社内の指摘の台帳と社内の集計（名前が _ で始まるファイル）は客先に渡さない
+    template: 自前の様式（レビューの記録・指摘・回の結論・集計・記入のしかた・関係者のシート）。台帳は共有の場で客先と回し、リポジトリには空の雛形だけを置く（成果物のフォルダの下の _レビュー。Pages には出さない）。取り込んだ台帳も同じ所に置き、全成果物を並べた「レビュー指摘の集計」はレビュー指摘表（DOC-P15）のフォルダの _集計 に置く。社内の指摘の台帳と社内の集計（名前が _ で始まるファイル）は客先に渡さない
 
   # ---------------------------------------------------------------- 基本設計・詳細設計の成果物（オーナー指摘 2026-12-20「基本設計書 1 冊だけは誤り」
   # 「基本設計は 1 業務レベルでまとめて。受注／在庫／○○マスタみたいな。詳細設計書は記載の粒度でいい」）
   # 基本設計: 方式設計書（DOC-D01）・業務ごとの基本設計書（DOC-D03。1 業務 1 ファイルの Excel）・一覧（DOC-D11〜D18。HTML と Excel）・移行設計書（DOC-D04）とデータ移行の対応表（DOC-D10）・結合テスト仕様書（DOC-T03）。
   # 詳細設計: モジュール設計書（DOC-D02）・1 件 1 ファイルの詳細設計書（DOC-D21〜D27。D27 は移行ツール詳細設計書）・テーブル一覧（DOC-D19）・単体テスト仕様書（DOC-T04）（each。tools/design_books.py）。
-  # each: {of: 一覧の種類, list: 一覧の文書, folder: deliverables/{工程}/ の下のフォルダ}。ファイルは {行の ID}_{名前}.xlsx。
+  # each: {of: 一覧の種類, list: 一覧の文書, folder: 文書のフォルダの短い名前}。ファイルは文書のフォルダに {行の ID}_{名前}.xlsx。
   # 成果物一覧には個別のファイルを 1 行ずつ並べず「機能詳細設計書（26 件）」の 1 行にまとめ、一覧へリンクする。
   # 章の view: 生成器が組む表（tools/design_books.py の VIEWS）。原本の YAML をそのまま並べず、名前を主にし、個別の設計書へのリンクを付ける。
   - id: DOC-D01
@@ -667,7 +698,7 @@ documents:
     file_name: 基本設計書_業務の一覧
     map_name: 基本設計書（業務ごと）
     stage: 設計
-    formats: [html, xlsx]   # html は業務の一覧（各業務の基本設計書へのリンク）。xlsx は業務ごとに 1 ファイル（deliverables/30-design/基本設計書/{業務の ID}_{業務}.xlsx）
+    formats: [html, xlsx]   # html は業務の一覧（各業務の基本設計書へのリンク）。xlsx は業務ごとに 1 ファイル（deliverables/30-設計/DOC-D03_基本設計書/{業務の ID}_{業務}.xlsx）
     template: 自前の様式（Excel。1 業務 1 ファイル。業務は要件の業務の単位で、名前に「マスタ」を含む業務は画面ごと（医療機関マスタ・商品マスタなど）に分ける。ログイン・メニュー・業務をまたぐものは「共通」）
     parts:
       - {part: "1", name: 業務の一覧, lead: "業務ごとの基本設計書の一覧を示す。行の業務に入る機能・画面・帳票・バッチ・外部 IF と使うデータを確かめ、基本設計書の列から各業務の Excel を開く。", view: businesses, figures: [], no_figure: "業務と設計の単位の一覧。業務の流れの図は業務要件定義書"}
@@ -1132,7 +1163,7 @@ documents:
     stage: 要件定義
     formats: [xlsx, html]
     xlsx: design   # tools/mig_books.py の表（章の view）。業務ルールは業務ごとに 1 シート
-    # 業務ルールの行が多い案件（tailoring-defaults.yaml の legacy_spec_split）は、業務ごとに 1 ファイル（deliverables/10-requirements/現行仕様書/）
+    # 業務ルールの行が多い案件（tailoring-defaults.yaml の legacy_spec_split）は、業務ごとに 1 ファイル（deliverables/20-要件定義/DOC-R05_現行仕様書/）
     each: {of: legacy_businesses, folder: 現行仕様書, only_large: true}
     template: 自前の様式（ソースの本文は写さない）
     parts:
@@ -1493,13 +1524,13 @@ documents:
     parts:
       - {part: "1", name: シナリオ一覧, lead: "結合テストのシナリオを、またぐ機能・画面・外部 IF の組で示す。1 つのシナリオは 1 つの業務の流れで、パターンの数だけ確かめる。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: it_scenarios, figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
       - {part: "2", name: パターンと期待値, lead: "シナリオごとのパターンを、前提・手順・入力・期待値の組で示す。Excel の版では、右の結果・確認日・確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: it_patterns, figures: [], no_figure: "手順と期待値の表"}
-      - {part: "3", name: 受け入れのシナリオとの対応, lead: "AI 用の受け入れのシナリオ（画面をまたぐもの・API をまたぐもの）が、どの結合テストのシナリオで確かめられるかを示す。対応の無い行は、結合テストのシナリオに足す候補である。", view: it_gherkin, figures: [], no_figure: "対応の表"}
+      - {part: "3", name: 受け入れのシナリオとの対応, lead: "自動テストで使う受け入れのシナリオ（画面をまたぐもの・API をまたぐもの）が、どの結合テストのシナリオで確かめられるかを示す。対応の無い行は、結合テストのシナリオに足す候補である。", view: it_gherkin, figures: [], no_figure: "対応の表"}
 
   - id: DOC-T04
     wbs_phase: 詳細設計
     name: 単体テスト仕様書
     summary: "機能ごとの単体テスト仕様書（1 機能 1 ファイル）。テストケースの技法・出どころ・入力・期待値と、結果の記入欄"
-    purpose: "1 つの機能のプログラムを部品ごとに確かめる単体テストのケース（入力と期待値）を、詳細設計の段で決めるための仕様書である。AI が実装に使う単体テスト仕様と同じ中身を、人が読み、結果を記入できる形で出す。"
+    purpose: "1 つの機能のプログラムを部品ごとに確かめる単体テストのケース（入力と期待値）を、詳細設計の段で決めるための仕様書である。実装で使う単体テスト仕様と同じ中身を、人が読み、結果を記入できる形で出す。"
     readers:
       - {who: 開発の担当, why: 単体テストを書き、結果を記入する}
       - {who: 設計のレビューをする人, why: 業務ルール・状態の遷移・エラーがケースで網羅されているかを確かめる}
@@ -1722,7 +1753,7 @@ documents:
     map_group: インフラの設計   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: インフラ設計書
     summary: "インフラ方針をどう作るか。環境一覧（アカウント・リージョン・URL・用途）、ネットワークと通信の許可、サービスごとの構成、権限・秘密情報・暗号、監視、バックアップと復旧、デプロイの流れ、コストの見積"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "インフラ方針書の方針を、環境ごとの具体的な値（ネットワーク・構成・権限・監視・バックアップ・デプロイの流れ・費用）に落とし、インフラのチームが IaC に起こせるようにするための設計書である。なぜそうするかはインフラ方針書に書き、この文書はどう作るかを書く。インフラのリポジトリの環境の設計と IaC は、この文書の原本を写して作る。"
+    purpose: "インフラ方針書の方針を、環境ごとの具体的な値（ネットワーク・構成・権限・監視・バックアップ・デプロイの流れ・費用）に落とし、インフラの担当が IaC に起こせるようにするための設計書である。なぜそうするかはインフラ方針書に書き、この文書はどう作るかを書く。インフラのリポジトリの環境の設計と IaC は、この文書の原本を写して作る。"
     readers:
       - {who: 開発側のインフラの担当, why: 環境の設計と IaC を書く元の値を知る}
       - {who: 発注元の情報システムの担当, why: ネットワーク・権限・監視・バックアップが方針と社内の決まりに合っているかを確かめ、承認する}
@@ -1779,7 +1810,7 @@ documents:
         no_figure: "バックアップの対象と値の一覧"
       - part: "7"
         name: デプロイの流れ
-        lead: "コードの変更が環境に出るまでの段（CI/CD）と、各段の承認を示す。実装チームのデプロイのモード（ローカル・PoC・AWS）はこの流れの上で動く。"
+        lead: "コードの変更が環境に出るまでの段（CI/CD）と、各段の承認を示す。実装のデプロイのモード（ローカル・PoC・AWS）はこの流れの上で動く。"
         expects: [docs/02-design/07-infra/infra-design.yaml]
         keys: [deploy_flow]
         figures: []

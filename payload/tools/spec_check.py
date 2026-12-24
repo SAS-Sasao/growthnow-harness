@@ -58,7 +58,11 @@
   BO 業務全体図: BO1 呼び名・外部 IF の相手と向き・渡すものが原本に無い（図の下の注記と同じ判定）
   X  様式（templates/public/・docs/templates/）と対応表（documents.yaml・docs/templates/templates.yaml）の食い違い
   L  選択肢（docs/lists.yaml）: 原本の YAML の値が一覧に無い（Excel のプルダウンで選べない値になる）
-  N  成果物 ID（目録の id）: 形が DOC-{工程}{番号}[-{様式}] でない・重複する（目録の legend）
+  N  成果物 ID（目録の id）: 形が DOC-{工程}{番号}[-{様式}] でない・重複する（目録の legend）/
+     N3 生成した成果物一覧（DOC-X01）で作成する顧客提示の成果物と、成果物定義書（DOC-X04）の一覧表の成果物が食い違う（エラー。
+     render.py で作り直す） / N4 成果物定義書の記載の定義（docs/00-project/deliverable-definitions.yaml）が目録に無い成果物・章を指す、
+     形が違う（エラー）、定義書に載る成果物の章に定義が無い（警告）
+     N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml。内部管理と _ で始まるファイルは見ない）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
      （図で見せる層 ＋ 表で押さえる詳細の層。tools/diagrams.py の KINDS）
   P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
@@ -117,7 +121,8 @@
      UI1 型が無い・区画が型に無い / UI2 共通メッセージの場面に文言を書いている・無い ref（エラー）/ UI3 一覧の上限と API の件数・並べ替えの引数 /
      UI4 呼ぶ API の共通のエラーの扱い / UI5 操作の帯と取り返せない操作の確認 / UI6 差し込みの書き方 / UI7 区分の値の写し /
      UI8 戻ると語尾の言い方 / UI10 共通の候補（common-candidates.yaml）の採否と理由 /
-     UI11 実装（src/web）で部品の元の道具を直接使う・社内向けと社外向けの読み込み（エラー）/ UI12 部品ごとの使いやすさの決まり /
+     UI11 実装（src/web）で部品の元の道具を直接使う・社内向けと社外向けの読み込み（エラー）。共通の置き場（src/web/shared）と
+     部品の見本の画面が無いことは、--build（--release なし）だけで言う（凍結の後の実装で作るので、凍結の検査では求めない）/ UI12 部品ごとの使いやすさの決まり /
      UI13 色と寸法のトークンと文字の対比（切れた参照はエラー）/ UI14 廃止の型・部品・共通メッセージを使う / UI15 目視の決め事の件数。
      UI9 は欠番（Y5 が受け持つ）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
@@ -869,12 +874,12 @@ def check_screen_details(repo: Repo, rep: Report):
                 rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」のメッセージ {e['message']} が messages に無い")
 
 
-def check_common(repo: Repo, rep: Report):
-    """UI1〜UI15 画面の型と共通部品・共通の候補の採否（tools/common_scan.py）。"""
+def check_common(repo: Repo, rep: Report, build: bool = False):
+    """UI1〜UI15 画面の型と共通部品・共通の候補の採否（tools/common_scan.py）。build は実装の検査（UI11 の置き場の有無）。"""
     path = repo.root / common_scan.CANDIDATES
     recorded = load_yaml(path, rep) if path.is_file() else None
     found = common_scan.check(repo.screens, repo.d("ui-parts.yaml"), repo.openapi, list(repo.entities.values()), recorded)
-    found += common_scan.code_check(repo.root, repo.d("ui-parts.yaml"))
+    found += common_scan.code_check(repo.root, repo.d("ui-parts.yaml"), build)
     for level, code, where, msg in found:
         (rep.err if level == "error" else rep.warn)(code, where or repo.dp(common_scan.STEM + ".yaml"), msg)
 
@@ -1228,6 +1233,114 @@ def check_doc_ids(repo: Repo, rep: Report):
             if x in seen and seen[x] != did:
                 rep.err("N2", CATALOG, f"成果物 ID {x} が {seen[x]} と重複する")
             seen.setdefault(x, did)
+
+
+def check_definition_list(repo: Repo, rep: Report):
+    """N3 成果物一覧（DOC-X01 の Excel）で「作成する」顧客提示の成果物と、成果物定義書（DOC-X04 の pptx）の一覧表の ID が食い違う。
+    どちらか一方がまだ無い（作らないと決めた・まだ生成していない）ときは見ない。"""
+    out = repo.root / DP.OUT
+    def made(pattern):   # 工程のフォルダの下も見る。名前が _ で始まるフォルダ（取込・社内向け）は見ない
+        return sorted(p for p in out.rglob(pattern) if not any(x.startswith("_") for x in p.relative_to(out).parts))
+    books = made("DOC-X01_*.xlsx")
+    decks = made("DOC-X04_*.pptx")
+    if not (books and decks):
+        return
+    try:
+        import openpyxl
+        from pptx import Presentation
+        import deliverable_spec as DS_
+        import tailor
+        wb = openpyxl.load_workbook(books[0], read_only=True, data_only=True)
+        rows = [[str(c) if c is not None else "" for c in r] for r in wb["成果物一覧"].iter_rows(values_only=True)]
+        head = next(i for i, r in enumerate(rows) if "ID" in r and "作成の要否" in r)
+        at = {name: rows[head].index(name) for name in ("ID", "作成の要否", "顧客提示", "状態")}
+        listed = {r[at["ID"]] for r in rows[head + 1:]   # 要否の欄が空の行（成果物一覧そのもの）は、いつも作る
+                  if r[at["ID"]].startswith("DOC-") and r[at["作成の要否"]] not in tailor.CREATE[1:] and r[at["顧客提示"]] != "内部管理"
+                  and r[at["状態"]] != "廃止"}
+        sure, waiting = set(), set()   # 決まった成果物の一覧と、確定待ち（案が作成する）の一覧
+        for sl in Presentation(str(decks[0])).slides:
+            for sh in sl.shapes:
+                if sh.name in (DS_.OVERVIEW_TABLE, DS_.PENDING_TABLE):
+                    for i in range(1, len(sh.table.rows)):
+                        did = sh.table.cell(i, 0).text.strip()
+                        if sh.name == DS_.OVERVIEW_TABLE:
+                            sure.add(did)
+                        else:
+                            waiting.add(did)
+        defined = {x for x in sure | waiting if x.startswith("DOC-")}   # 行が次の枚へ続くときの空の ID の升を除く
+    except Exception as ex:   # 読めない生成物は黙って通さない
+        rep.err("N3", f"{DP.OUT}/{decks[0].name}", f"成果物一覧と成果物定義書を読めない（{type(ex).__name__}: {ex}）。render.py で作り直す")
+        return
+    for missing, extra in ((sorted(listed - defined), sorted(defined - listed)),):
+        if missing:
+            rep.err("N3", f"{DP.OUT}/{decks[0].name}", f"成果物一覧で作成する成果物が定義書に無い（{'・'.join(missing[:6])}）。render.py で作り直す")
+        if extra:
+            rep.err("N3", f"{DP.OUT}/{decks[0].name}", f"定義書にある成果物を成果物一覧は作成するとしていない（{'・'.join(extra[:6])}）。render.py で作り直す")
+
+
+def check_definition_decisions(repo: Repo, rep: Report):
+    """N6 作成の要否を人が決めていない顧客提示の成果物（成果物定義書の確定待ち）。承認のゲートではエラー。"""
+    import deliverable_spec as DS_
+    import render_forms
+    try:
+        cat = render_forms.load_catalog(repo.root)[0]
+    except Exception:   # 目録が読めないことは N1・N2 が知らせる
+        return
+    if not any(str(d.get("id")) == DS_.DOC_ID for d in DS_.documents(cat)):
+        return
+    ids = [str(d["id"]) for d in DS_.pending(cat)]
+    if ids:
+        rep.warn("N6", "docs/00-project/tailoring.yaml", f"作成の要否を人が決めていない成果物が {len(ids)} 件ある（{'・'.join(ids[:6])}）。"
+                 "発注元と決め、tools/tailor.py set で記録する")
+
+
+def check_definitions(repo: Repo, rep: Report):
+    """N4 成果物定義書の記載の定義: 案件の原本の形と指す先、定義書に載る成果物の章の定義の抜け。"""
+    import customer_words
+    import deliverable_spec as DS_
+    import render_forms
+    import tailor
+    rel = DS_.PROJECT_FILE
+    catalog = render_forms.load_catalog(repo.root)[0]
+    docs = {str(d.get("id")): d for d in DS_.documents(catalog)}
+    if DS_.DOC_ID not in docs:
+        return
+    path = repo.root / rel
+    if path.is_file():
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError) as ex:
+            rep.err("N4", rel, f"読めない（{type(ex).__name__}）")
+            return
+        rows = data.get("documents") if isinstance(data, dict) else None
+        if data is not None and not isinstance(rows, list):
+            rep.err("N4", rel, "documents の並びが無い")
+        for n, row in enumerate(rows if isinstance(rows, list) else [], 1):
+            did = str(row.get("id") or "") if isinstance(row, dict) else ""
+            if did not in docs:
+                rep.err("N4", rel, f"documents の {n} 件目の id が目録に無い（{did or '空'}）")
+                continue
+            words = customer_words.find(yaml.safe_dump(row, allow_unicode=True), repo.root, definition=True)
+            if words:
+                rep.warn("N4", rel, f"{did} に社内の語がある（{'・'.join(words[:8])}）。定義書は発注元と合意する文書なので中身の言葉で書く")
+            numbers = {str(p.get("part")) for p in docs[did].get("parts") or [] if isinstance(p, dict)}
+            for p in row.get("parts") or []:
+                if not isinstance(p, dict) or not (p.get("part") or p.get("name")):
+                    rep.err("N4", rel, f"{did} の章に part（章の番号）も name も無い")
+                elif p.get("part") and str(p["part"]) not in numbers:
+                    rep.err("N4", rel, f"{did} の章 {p['part']} は目録に無い（足す章は name だけを書く）")
+    if docs[DS_.DOC_ID] not in DS_.targets(catalog):
+        return
+    defs = DS_.definitions(repo.root)
+    for d in DS_.targets(catalog):
+        did = str(d.get("id"))
+        mine = (defs.get(did) or {}).get("parts") or {}
+        chapters = [str(p.get("part")) for p in tailor.narrow(d).get("parts") or [] if isinstance(p, dict)]
+        missing = [c for c in chapters if not (mine.get(c) or {}).get("items")]
+        if missing:
+            rep.warn("N4", rel, f"{did} の章 {'・'.join(missing[:6])} に記載の定義が無い（定義書は章の冒頭の文だけになる）")
+        elif not chapters and not mine:
+            rep.warn("N4", rel, f"{did} に記載の定義が無い（定義書は概要だけになる）")
 
 
 FIG_KINDS = ("business_overview", "swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
@@ -2097,6 +2210,18 @@ def check_subsystems(repo: "Repo", rep: Report):
             rep.warn("H3.短名" if level == "warn" and code == "H3" else code, where, msg)
 
 
+def check_customer_words(repo: Repo, rep: Report):
+    """N5 客先向けの生成物に社内の語がある（tools/customer_words.py）。"""
+    out = repo.root / DP.OUT
+    if not out.is_dir():
+        return
+    import customer_words
+    import tailor
+    internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or [] if tailor.info(d).get("show") == "内部管理"}
+    for rel, words in customer_words.scan(out, internal, repo.root).items():
+        rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に社内の語がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す")
+
+
 def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None,
         features: list[str] | None = None) -> Report:
     rep = Report()
@@ -2113,6 +2238,10 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_backrefs(repo, rep)
     check_forms(repo, rep)
     check_doc_ids(repo, rep)
+    check_definition_list(repo, rep)
+    check_definitions(repo, rep)
+    check_definition_decisions(repo, rep)
+    check_customer_words(repo, rep)
     check_figures(repo, rep)
     check_doc_structure(repo, rep)
     check_revisions(repo, rep, release, gate_name)
@@ -2139,7 +2268,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
         check_release_spec_inquiries(repo, rep)
     check_design(repo, rep)
     check_screen_details(repo, rep)
-    check_common(repo, rep)
+    check_common(repo, rep, build and not release)   # 凍結の検査は、凍結の後に作る物を求めない
     check_interface_details(repo, rep)
     check_integration_tests(repo, rep)
     check_function_details(repo, rep)

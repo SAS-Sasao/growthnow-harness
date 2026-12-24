@@ -7463,4 +7463,7 @@ customs:
     quote: "| 順序依存 | DBクエリ結果の順序が不定 |"
     kind: failure
     stance: related
-no_method: []
+no_method:
+- {target_kind: check, target: N4, category: 内部の整合, ref: 成果物定義書の定義の形・指す先・章の抜け（改版履歴 0.7.34）}
+- {target_kind: check, target: N5, category: オーナー指摘, ref: 客先向けの文書に社内の語を出さない（改版履歴 0.7.34）}
+- {target_kind: check, target: N6, category: オーナー指摘, ref: 作るかどうかは人が決めて客先と合意する（改版履歴 0.7.34）}

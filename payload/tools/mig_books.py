@@ -200,7 +200,7 @@ def _spec_rows(m, view: str, spec: dict) -> tuple[list[tuple[str, float, str]], 
                 reasons[x["asset"]] = f"移さない: {legacy.reason_label(x)}"
         for aid, reason in reasons.items():   # 率の表に無い資産
             out.append([names.get(aid, aid), "—", "—", reason or "理由が無い", aid])
-        notes = [] if m.y.get("req:legacy-coverage") else ["率はまだ数えていない（tools/legacy_scan.py --coverage --write）。"]
+        notes = [] if m.y.get("req:legacy-coverage") else ["率はまだ数えていない。"]
         if left:
             notes.append(f"率の分母から外した資産は {len(left)} 件（{legacy.by_reason(left)}）。")
         return cols, out, "".join(notes)

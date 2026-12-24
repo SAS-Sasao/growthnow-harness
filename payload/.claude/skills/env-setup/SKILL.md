@@ -41,4 +41,4 @@ model: opus
 
 ## 3. 終わり方
 
-ブランチ `env/{YYYY-MM-DD}-{要旨}` で commit → push → `gh pr create --draft`。本文: 技術スタックの版・作ったファイル・確かめた結果・**確かめていないこと**。
+ブランチ `env/{YYYY-MM-DD}-{要旨}` で commit → push → `uv run python tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`。本文: 技術スタックの版・作ったファイル・確かめた結果・**確かめていないこと**。

@@ -80,7 +80,7 @@ deliverables/_incoming/done/{日時}/   取り込んだ文書と取り込みの�
 
 ## 4. コミットと PR
 
-`git add docs deliverables` → `git commit`（`docs: 手で直した {文書の名前} を原本に取り込む`）→ `git push origin <ブランチ>` → ドラフトの PR が無ければ `gh pr create --draft`。
+`git add docs deliverables` → `git commit`（`docs: 手で直した {文書の名前} を原本に取り込む`）→ `git push origin <ブランチ>` → ドラフトの PR が無ければ `uv run python tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`。
 
 PR の本文: 取り込んだ文書・**直した人**（案の「直した人」）・取り込んだ差（文書の場所 → 原本の項目 → 前と後）・人が選んだ候補・取り込めなかった差とその扱い・Pages のプレビューの URL（`pr/{番号}/`）・確かめていないこと。`done/{日時}/plan.md` を指す。
 

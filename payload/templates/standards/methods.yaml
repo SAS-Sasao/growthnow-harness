@@ -12,6 +12,7 @@
 # plan は「済」「未（番号・番号）」「足さない（理由）」で始める。ME10 が計算した状態と backlog の番号に照らす（未・一部 で 済 は落ちる）。
 # 記事の quote は、台帳を作る側が本文を取り直して照らした一文（言っていること says の根拠）。quote の無い記事は、読んだ担当の要約のまま。
 # 検査: uv run python tools/methods.py --check（ME1〜ME10）。頁と担当の節: uv run python tools/methods.py sync
+# 実務の記事を探すときは、先に知見の索引を引く（uv run python tools/knowledge.py search 語。手順は .claude/HARNESS.md の「方法・実務の記事を調べるとき」）。
 meta:
   version: 1
   updated: 2026-12-24

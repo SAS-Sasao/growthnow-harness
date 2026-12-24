@@ -20,6 +20,9 @@ import sys
 
 import yaml
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import gh_rest as GR  # noqa: E402
+
 DEFAULT = "templates/standards/lead-authority.yaml"
 POLICY = "docs/00-project/lead-policy.yaml"
 JUDGMENTS = "docs/00-project/lead/judgments.yaml"
@@ -210,7 +213,11 @@ def unproven(root: pathlib.Path, trusted: dict, run=_gh) -> dict[str, str]:
             out[ib] = f"answered_by が PR のコメントでない（{by}）"
             continue
         people = approvers_of(root) if people is None else people
-        got = run(root, ["gh", "api", f"repos/{{owner}}/{{repo}}/issues/comments/{m[1]}"])
+        try:
+            where = GR.repo(root)
+        except GR.GhError:
+            where = None
+        got = run(root, ["gh", "api", f"repos/{where}/issues/comments/{m[1]}"]) if where else None
         try:
             comment = json.loads(got) if got else None
         except json.JSONDecodeError:

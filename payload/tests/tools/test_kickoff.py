@@ -305,7 +305,8 @@ def test_KO_UT_25_文書のHTMLで取り決めは汎用の表でなくガイド�
 def test_KO_UT_26_目録のPJ運営ガイドラインは社内向けで関連の図の線を持つ():
     cat = yaml.safe_load((ROOT / "docs" / "documents.yaml").read_text(encoding="utf-8"))
     d = next(x for x in cat["documents"] if x.get("name") == "PJ 運営ガイドライン")
-    assert d["audience"] == "社内" and "pages" not in d and d.get("map") is not False   # Pages に出す仕組みは案件の設定（統括の決め 12-25）
+    assert d["audience"] == "社内" and "pages" not in d   # Pages に出す仕組みは案件の設定（統括の決め 12-25）
+    assert d.get("map") is False   # 社内向けの文書は位置づけの図の箱にしない（test_docstruct）。引き継ぎの線は feeds に書いて残す
     assert {f["to"] for f in d["feeds"]} == {"DOC-P01", "DOC-R13"} and all(f.get("what") for f in d["feeds"])
     assert [p["keys"] for p in d["parts"]] == [[k] for k, _ in kickoff.CHAPTERS]
     assert all(p["expects"] == [kickoff.FILE] for p in d["parts"])

@@ -12,6 +12,7 @@ import site_links
 
 EXPECTED = """
 00-共通/DOC-X04_成果物定義書/DOC-X04_成果物定義書.pptx
+00-共通/DOC-X05_案件概要/_DOC-X05_案件概要.html
 10-PJ管理/DOC-P01_PJ計画書/DOC-P01_PJ計画書.html
 10-PJ管理/DOC-P01_PJ計画書/DOC-P01_PJ計画書.pptx
 10-PJ管理/DOC-P01_PJ計画書/DOC-P01_PJ計画書.xlsx

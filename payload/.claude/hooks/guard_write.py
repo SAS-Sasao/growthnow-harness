@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """H3・H12（PreToolUse: Edit|Write|MultiEdit|NotebookEdit）— 合格の条件を守り、担当ごとに書いてよい場所を絞る。"""
 import pathlib
+import re
 
-from _common import LEAD_MARK, deny, lead_config, lead_session, match, policy, read_input, rel, root, test_locks, who
+from _common import (LEAD_MARK, SWITCH, deny, deploy_mode, lead_config, lead_session, local_source, match, mode_in,
+                     policy, read_input, rel, root, test_locks, who)
+from _project_guards import is_user_config
 
 inp = read_input()
 base = root(inp)
@@ -13,6 +16,34 @@ if not path:
 r = rel(path, base)
 pol = policy()
 agent = who(inp)
+
+
+
+def after_edit(path) -> str | None:
+    """Edit・MultiEdit・Write の後の本文。再現できなければ None。"""
+    if "content" in ti:
+        return str(ti["content"])
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    for e in ti.get("edits") or [ti]:
+        old, new = str(e.get("old_string") or ""), str(e.get("new_string") or "")
+        if not old or old not in text:
+            return None
+        text = text.replace(old, new) if e.get("replace_all") else text.replace(old, new, 1)
+    return text
+
+
+# 反映の守りが読む値は、守られる側（AI。どのセッションも）が緩められないようにする
+if re.search(r"(^|/)\.git/(refs/|logs/|packed-refs$|config(\.worktree)?$)", str(path)):
+    deny("origin/main の記録（.git の参照と設定）は手で書かない（反映の守りが読む）")
+if is_user_config(str(path)) and (source := local_source(base)):
+    deny(f"デプロイのモードが local の間は、利用者の git の設定を書き換えない（origin の行き先を変えられる。{source}）")
+if r == "project.yaml" and deploy_mode(base) == "local":
+    after = after_edit(base / r)
+    if after is None or mode_in(after) != "local":
+        deny(f"run.deploy を local から緩めるのは人だけ（AI は書き換えない）。{SWITCH}")
 
 if r is not None and match(r, pol["generated"]):
     deny(f"{r} は生成物。手で書かない（tools/gen_ddl.py がエンティティ定義の YAML から作る）")
@@ -46,6 +77,9 @@ if r is None:
     deny(f"{agent} はプロジェクトの外（{path}）を書けない")
 if agent in pol["protected"]["agents"] and match(r, pol["protected"]["paths"]):
     deny(f"{agent} は仕様書・golden master（{r}）を書き換えられない。仕様が誤っていそうなら止めて人を呼ぶ（loop:blocked）")
+deps = pol["dependencies"]
+if agent in deps["agents"] and match(r, deps["paths"]):
+    deny(f"{agent} は依存の定義と lock（{r}）を書かない。{deps['hint']}")
 if pathlib.PurePosixPath(r).name in pol["test_config"].get(agent, []):
     deny(f"{agent} は pytest の集め方・飛ばし方を変えるファイル（{r}）を書けない")
 if agent in pol["agents"] and r in test_locks().OUTER:

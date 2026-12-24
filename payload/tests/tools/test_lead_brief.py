@@ -218,8 +218,10 @@ def test_時間で打ち切った案件は_次から待たせない(tmp_path, mo
     assert LB.checks(root, slow) == {"spec": {"errors": 0, "high": 0}, "ready": None, "stale": True}
 
 
-def test_要件の確かめは_足りない原本とエラーを数える():
-    got = LB._ready(ROOT, 2)
+def test_要件の確かめは_足りない原本とエラーを数える(tmp_path):
+    # 案件の原本のそろい具合で結果が変わらないように、同梱の目録だけを置いた根で数える
+    put(tmp_path, "docs/documents.yaml", (ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    got = LB._ready(tmp_path, 2)
     assert got and not got["ok"] and got["lacking"] > 2
 
 

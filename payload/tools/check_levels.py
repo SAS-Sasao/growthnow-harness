@@ -235,7 +235,7 @@ def record_gate(root: pathlib.Path, release: str, name: str, items: list[dict], 
     table = load_table(root)
     open_ = []
     for it in items:
-        if it["level"] == "warn" and it.get("priority") == MID:
+        if it["level"] == "warn" and it.get("priority") == MID and not it.get("out_of_scope"):   # 部分の凍結の対象外は通していない
             if applies(release, stage_of(entry(table, it.get("rule") or it["code"]), it["where"])):
                 row = {"code": it["code"], "where": _place(it["where"]), "msg": it["raw"]}
                 if row not in open_:

@@ -36,7 +36,7 @@ items:
       entity: ここにエンティティを書く
       op: C
       protection: DP-01
-      on_error: ここに失敗したときの処理を書く
+      on_error: ここに異常時の処理を書く
       interface: IF-01
     transaction: ここにトランザクションの範囲を書く
     protection:

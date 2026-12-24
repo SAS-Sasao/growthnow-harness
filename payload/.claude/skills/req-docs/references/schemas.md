@@ -922,7 +922,7 @@ processes:
         means: screen                # 何で: manual / screen / auto / external / paper / phone / fax / email
         fn: FN-001                   # screen・auto のときは必須（画面・処理の機能）
         screen: [SC-01]              # 任意。システム化業務フローで使う画面（SC の ID）。fn からたどれないときだけ。[] は画面を使わない
-        data: [CE-001]               # 任意。使うデータ（CE の ID か名前）。fn からたどれないときだけ。[] はデータを使わない
+        data: [CE-001]               # 任意。使うデータ（CE の ID か、データモデルの名前。無い名前はエラー）。fn からたどれないときだけ。[] はデータを使わない
         step: 注文を受注として画面から登録する
         next: S08                    # 次の手順（無ければ並びの次）。outcomes の ID も書ける
       - id: BP-01-S11

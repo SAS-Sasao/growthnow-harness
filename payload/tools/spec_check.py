@@ -1291,7 +1291,9 @@ def check_flows(repo: "Repo", rep: Report):
     exts = external_names(repo)
     fr_doc = repo.r("functional-requirements.yaml")
     screen_ids = {_s(x.get("id")) for x in (fr_doc.get("screens") or [] if isinstance(fr_doc, dict) else []) if isinstance(x, dict)}
-    data_ids = {_s(x.get("id")) for x in items_of(repo.r("data-model.yaml"))}
+    entities = items_of(repo.r("data-model.yaml"))
+    data_ids = {_s(x.get("id")) for x in entities}
+    data_names = {_s(x.get("name")) for x in entities} - {""}
     for bp in procs:
         flow = [s for s in (bp.get("flow") or []) if isinstance(s, dict)] if isinstance(bp.get("flow"), list) else []
         bid = _s(bp.get("id"))
@@ -1358,6 +1360,8 @@ def check_flows(repo: "Repo", rep: Report):
                         rep.err("P1", where, f"{key} の {field}「{v}」が{word}に無い")
                     elif field == "screen" and not re.fullmatch(r"SC-\d+", _s(v)):
                         rep.err("P1", where, f"{key} の screen は画面の ID（SC-NN）で書く（「{v}」）")
+                    elif field == "data" and data_names and not re.fullmatch(r"CE-\d+", _s(v)) and _s(v) not in data_names:
+                        rep.err("P1", where, f"{key} の data「{v}」が{word}の名前に無い（図にそのまま出る）")
             if means in ("screen", "auto") and empty(st.get("fn")):
                 rep.err("P1", where, f"{key} は means が {means} だが、どの機能か（fn）が無い")
             branches = [b for b in (st.get("branch") or []) if isinstance(b, dict)] if isinstance(st.get("branch"), list) else []

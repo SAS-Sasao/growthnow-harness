@@ -1766,11 +1766,13 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
         return
     keys = SF.cols_for(mm)
     width = {"no": 6, "who": 18, "step": 40, "screen": 24, "func": 28, "data": 20, "ext": 16}
+    table = SF.table_rows(data, mm)
+    note = SF.missing_note(table)
     bk.system_flow("システム化業務フロー",
                    f"業務「{g['name']}」の流れを、誰がどの画面・機能・データを使うかで示す。作業の流れは実線、情報の流れは点線である。"
-                   "下の表は図の手順と同じ番号で、画面・機能・データを省かずに並べた。",
+                   "下の表は図の手順と同じ番号で、画面・帳票・機能・データを省かずに並べた。" + (f"{note}。" if note else ""),
                    SF.layout(mm, max_h=600.0), [(t, width[k]) for k, t in keys],
-                   [[r[k] for k, _ in keys] for r in SF.table_rows(data, mm)])
+                   [[r[k] for k, _ in keys] for r in table])
 
 
 def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_name) -> None:

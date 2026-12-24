@@ -20,6 +20,7 @@ import re
 from xml.sax.saxutils import escape as xesc
 
 import diagrams as DG
+import figure_lint as FL
 
 PT = 10.0                      # 字の大きさ（pt。スライドの下限と同じ）
 LH = 13.0                      # 1 行の高さ
@@ -71,8 +72,11 @@ class Refs:
         by_id = {_s(x.get("id")): x for x in req_sc}
         self.screens: dict[str, dict] = {}
         self.funcs: dict[str, str] = {}
+        self.report_ids: set[str] = set()                 # 種類が帳票の機能（図では帳票の形にする）
         for f in _items(data, "functional-requirements"):
             self.funcs[_s(f.get("id"))] = DG.label_of(f, "name")
+            if _s(f.get("kind")) == "帳票":
+                self.report_ids.add(_s(f.get("id")))
         for sid, x in by_id.items():
             self.screens[sid] = {"name": DG.label_of(x, "name"), "fn": _list(x.get("functions")), "users": _list(x.get("users")),
                                  "bp": _list(x.get("bp"))}
@@ -118,7 +122,10 @@ class Refs:
         return _uniq(v["name"] for v in cand)
 
     def funcs_of(self, st: dict) -> list[str]:
-        return _uniq(self.funcs.get(f) or f for f in DG._ids_in(st.get("fn")))
+        return _uniq(self.funcs.get(f) or f for f in DG._ids_in(st.get("fn")) if f not in self.report_ids)
+
+    def reports_of(self, st: dict) -> list[str]:
+        return _uniq(self.funcs.get(f) or f for f in DG._ids_in(st.get("fn")) if f in self.report_ids)
 
     def data_of(self, st: dict) -> list[str]:
         if "data" in st:
@@ -128,6 +135,23 @@ class Refs:
 
 
 # ---------------------------------------------------------------- 手順の並び（図と表の元）
+def _missing(st: dict, human: bool, n: dict) -> list[str]:
+    """原本に書いていない（未記載）欄。手順の作りから、もともと無い（該当なし）と分かる欄は入れない。
+    手作業・紙・電話などの手順、人が操作しない手順の画面、data: [] や screen: [] と書いた欄は該当なし。"""
+    means = _s(st.get("means")).lower()
+    if not st or (n["start"] and not means):   # きっかけだけの開始は処理ではない
+        return []
+    by_machine = means in ("", "screen", "auto")
+    out = []
+    if not n["screen"] and not n["report"] and "screen" not in st and human and means in ("", "screen"):
+        out.append("screen")
+    if not n["func"] and not n["report"] and by_machine:
+        out.append("func")
+    if not n["data"] and "data" not in st and by_machine:
+        out.append("data")
+    return out
+
+
 def _bps(data: dict) -> list[dict]:
     return [b for b in DG._items((data or {}).get("business-requirements"), "processes") if b.get("id")]
 
@@ -141,7 +165,7 @@ def overview_bps(data: dict) -> list[str]:
 
 
 def _node(key, kind, lane, text="", bp="", no=None) -> dict:
-    return {"key": key, "kind": kind, "lane": lane, "text": text, "bp": bp, "no": no, "screen": [], "func": [], "data": [], "ext": [],
+    return {"key": key, "kind": kind, "lane": lane, "text": text, "bp": bp, "no": no, "screen": [], "func": [], "report": [], "data": [], "ext": [], "miss": [],
             "mail": False, "start": False, "end": "", "full": [text] if text else []}
 
 
@@ -165,10 +189,10 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
         human = lane["type"] in ("user", "user_ext", "tbd")
         key = f"{bp_id}-{n['key']}".replace(":", "-")
         if n["kind"] == "end" and not st.get("step"):
-            x = _node(key, "end", lk, "", bp_id)
+            x = _node(key, "end", lk, "", bp_id, n["no"])
             x["end"] = "" if n.get("unknown") else n["text"].removeprefix("終了: ")
         elif n["kind"] == "start" and not st.get("step"):
-            x = _node(key, "start", lk, "", bp_id)
+            x = _node(key, "start", lk, "", bp_id, n["no"])
         else:
             x = _node(key, "work" if human else "sys", lk, n["text"], bp_id, n["no"])
             x["start"] = n["kind"] == "start"
@@ -177,11 +201,13 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
             x["full"] = [n["full"] or n["text"]]
             x["screen"] = refs.screens_of(st, human, _s(st.get("actor")), bp_id)
             x["func"] = refs.funcs_of(st)
+            x["report"] = refs.reports_of(st)
             x["data"] = refs.data_of(st)
             x["mail"] = _s(st.get("means")).lower() == "email"
             for e in n["ext"]:
                 lanes.setdefault(e, {"key": e, "type": "external", "org": "外部のシステム", "role": e, "ref": None})
                 x["ext"].append(e)
+            x["miss"] = _missing(st, human, x)
         nodes[n["key"]] = x
     edges = [(nodes[e["a"]]["key"], nodes[e["b"]]["key"], e["when"]) for e in model["edges"] if e["a"] in nodes and e["b"] in nodes]
     return list(nodes.values()), edges, lanes
@@ -267,11 +293,15 @@ def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> d
                 g["texts"].insert(0, x["text"])
             else:
                 g["texts"].append(x["text"])
-            for k in ("screen", "func", "data", "ext"):
+            for k in ("screen", "func", "report", "data", "ext", "miss"):
                 g[k] = _uniq(g[k] + x[k])
             g["mail"] = g["mail"] or x["mail"]
         if not group:
             continue
+        owner = {x["key"]: x["lane"] for x in steps}
+        for a, b, _ in steps_of(data, refs, bp_id)[1]:   # 外部のシステムの手順へ渡すか、そこから受けるか
+            if owner[b] in group and owner[a] != owner[b]:
+                group[owner[b]]["recv"] = True
         for g in group.values():
             for e in g["ext"]:
                 lanes.setdefault(e, ls[e])
@@ -337,7 +367,7 @@ def _used(nodes: list[dict]) -> set[str]:
     keys = set()
     for n in nodes:
         keys.add(n["lane"])
-        if n["kind"] == "sys" or n["screen"] or n["func"] or n["data"]:
+        if n["kind"] == "sys" or n["screen"] or n["func"] or n["report"] or n["data"]:
             if n["kind"] != "sys" or n["lane"] == SYS:
                 keys.add(SYS)
         keys.update(n["ext"])
@@ -435,6 +465,7 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
     shapes: list[dict] = []
     inner: list[tuple] = []
     note = f"（{n['role_note']}）" if n.get("role_note") else ""
+    no = f"{n['no']}. " if n["no"] else ""   # 対の表の番号
     text = n["text"] + note
     y = 0.0
     if n["start"] or n["kind"] == "start":
@@ -450,8 +481,8 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
         ex = (lx[SYS] + PAD + MAIN_W / 2 if lane == SYS else cx)
         e = {"id": key, "shape": "end", "x": ex - 9, "y": y, "w": 18.0, "h": 18.0, "lines": [], "node": key, "anchor": "both"}
         shapes.append(e)
-        if n["end"]:
-            c = _box(f"{key}-result", "text", ex - HUMAN_W / 2, HUMAN_W, n["end"], min_h=14)
+        if n["end"] or no:
+            c = _box(f"{key}-result", "text", ex - HUMAN_W / 2, HUMAN_W, no + n["end"], min_h=14)
             c["y"] = y + 18
             shapes.append(c)
         return shapes, inner
@@ -459,16 +490,23 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
     mx = lx.get(SYS, 0) + PAD
     used = []   # システムの列の縦の並び
     if lane == SYS or human:
+        lead = "" if human else no   # 番号は手順の先頭の箱に付ける（人の手順は人の箱）
         if n["screen"]:
-            b = _box(f"{key}-screen", "screen", mx, MAIN_W, _short(n["screen"], 2), extra=9)
+            b = _box(f"{key}-screen", "screen", mx, MAIN_W, lead + _short(n["screen"], 2), extra=9)
             used.append(b)
-        if n["func"] or (lane == SYS and n["kind"] != "decision"):
-            b = _box(f"{key}-func", "func", mx, MAIN_W, _short(n["func"], 2) or text, extra=3)
-            used.append(b)
+            lead = ""
+        if n["func"]:
+            used.append(_box(f"{key}-func", "func", mx, MAIN_W, lead + _short(n["func"], 2), extra=3))
+            lead = ""
+        if n["report"]:
+            used.append(_box(f"{key}-report", "report", mx, MAIN_W, lead + _short(n["report"], 2), extra=8))
+        if lane == SYS and n["kind"] != "decision" and not n["func"] and not n["report"]:   # 機能が原本に無い手順は、システム作業の形（機能を図が作らない）
+            used.append(_box(f"{key}-func", "syswork", mx, MAIN_W, lead + text))
     data = None
     if n["data"] and (lane == SYS or used):
         data = _box(f"{key}-data", "data", mx + MAIN_W + DATA_GAP, DATA_W, _short(n["data"]), extra=12)
     if human:
+        text = no + text
         if n["kind"] == "decision":
             box = _box(key, "decision", cx - HUMAN_W / 2, HUMAN_W, text, text_w=HUMAN_W * 0.55, min_h=44)
             box["h"] = max(44.0, len(box["lines"]) * LH * 1.7 + 14)
@@ -482,7 +520,7 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
     else:
         top = y
     if lane != SYS and not human:   # 外部のシステムの列の処理
-        box = _box(key, "ext", cx - EXT_W / 2, EXT_W, text)
+        box = _box(key, "ext", cx - EXT_W / 2, EXT_W, no + text)
         box.update(node=key, y=y)
         shapes.append(box)
     yy = top
@@ -493,7 +531,7 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
         if i:
             inner.append((used[i - 1]["id"], b["id"], "bottom", "top", "info"))
     if lane == SYS and n["kind"] == "decision":
-        d = _box(key, "decision", mx, MAIN_W, text, text_w=MAIN_W * 0.55, min_h=44)
+        d = _box(key, "decision", mx, MAIN_W, ("" if used else no) + text, text_w=MAIN_W * 0.55, min_h=44)
         d["h"] = max(44.0, len(d["lines"]) * LH * 1.7 + 14)
         d.update(y=yy, node=key)
         shapes.append(d)
@@ -515,7 +553,7 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
     for e in n["ext"]:
         if e == lane or e not in lx:
             continue
-        b = _box(f"{key}-ext-{len(shapes)}", "ext", lx[e] + lw[e] / 2 - EXT_W / 2, EXT_W, _short(n["func"], 1) or "データの受け渡し")
+        b = _box(f"{key}-ext-{len(shapes)}", "ext", lx[e] + lw[e] / 2 - EXT_W / 2, EXT_W, _short(n["func"] or n["report"], 1) or "データの受け渡し")
         b.update(y=y, node=key)
         shapes.append(b)
         src = used[-1]["id"] if used else key
@@ -534,12 +572,16 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
 def _anchor(n: dict, shapes: dict, out: bool) -> str:
     """業務の流れの線がつながる図形。"""
     key = n["key"]
+    if not out and n["kind"] == "decision" and n["lane"] == SYS:
+        for k in (f"{key}-screen", f"{key}-func", f"{key}-report"):
+            if k in shapes:
+                return k
     if key in shapes:
         return key
     if n["kind"] == "start":
         return f"{key}-start"
     if n["kind"] == "sys" or n["lane"] == SYS:
-        order = [f"{key}-screen", f"{key}-func"]
+        order = [f"{key}-screen", f"{key}-func", f"{key}-report"]
         for k in (reversed(order) if out else order):
             if k in shapes:
                 return k
@@ -602,11 +644,12 @@ def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, b
         for s in shapes.values():
             s["y"] += dy
         for x in lines:
-            if "bus" in x:
-                x["bus"] += dy
+            for k in ("bus", "drop"):
+                if k in x:
+                    x[k] += dy
         bottom += dy
     _route(shapes, lines, 0.0, right, title_h + head_h + 2, bottom)
-    labels = _labels(shapes, lines, bottom)
+    labels = _labels(shapes, lines, bottom, right)
     kinds = {s["shape"] for s in shapes.values()} | {("flow" if x["kind"] == "work" else x["kind"]) for x in lines}
     if any(x["mail"] for x in lines):
         kinds.add("mail")
@@ -624,6 +667,8 @@ def _line(a, b, fs, ts, kind, when="", mail=False) -> dict:
 O_BAND, O_HUMAN, O_SCREEN, O_FUNC, O_DATA, O_EXT, O_GAP, O_PAD = 76.0, 94.0, 88.0, 116.0, 76.0, 80.0, 12.0, 4.0
 O_ROW_GAP = 14.0
 O_BUS = 14.0                   # 段の下の、担当の線をまとめて通す道の高さ
+CONN_ROOM = 22.0               # 段の上下の、続きの丸を置く高さ
+TRUNK_ROOM = 28.0              # 分岐の幹を丸の上で分ける高さ
 O_IN = 6.0                     # システムの列の左の、まとめた線が画面へ上る道の幅
 
 
@@ -660,7 +705,7 @@ def _o_group(m: dict, avail: float) -> dict:
         if g is None:
             merged[(n["bp"], n["lane"])] = n
             continue
-        for k in ("texts", "screen", "func", "data", "ext", "notes"):
+        for k in ("texts", "screen", "func", "report", "data", "ext", "notes", "miss"):
             g[k] = _uniq(g.get(k, []) + n.get(k, []))
         g["mail"] = g["mail"] or n["mail"]
     m["nodes"] = list(merged.values())
@@ -673,18 +718,21 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
     shapes: dict[str, dict] = {}
     lines: list[dict] = []
     mine = [n for n in m["nodes"] if n["bp"] == bp]
-    sysn = {k: _uniq(x for n in mine for x in n[k]) for k in ("screen", "func", "data")}
+    sysn = {k: _uniq(x for n in mine for x in n[k]) for k in ("screen", "func", "report", "data")}
     if SYS in lx:
         x0 = lx[SYS] + O_PAD + O_IN
         if sysn["screen"]:
             shapes[f"{bp}-screen"] = _box(f"{bp}-screen", "screen", x0, O_SCREEN, _short(sysn["screen"], 2), extra=9)
         if sysn["func"]:
             shapes[f"{bp}-func"] = _box(f"{bp}-func", "func", x0 + O_SCREEN + O_GAP, O_FUNC, _short(sysn["func"], 2), extra=3)
+        if sysn["report"]:   # 帳票は機能が出す物なので、機能の列（機能の下）に置く
+            shapes[f"{bp}-report"] = _box(f"{bp}-report", "report", x0 + O_SCREEN + O_GAP, O_FUNC, _short(sysn["report"], 2), extra=8)
         if sysn["data"]:
             shapes[f"{bp}-data"] = _box(f"{bp}-data", "data", x0 + O_SCREEN + O_FUNC + 2 * O_GAP, O_DATA, _short(sysn["data"], 2), extra=12)
-    for a, b in ((f"{bp}-screen", f"{bp}-func"), (f"{bp}-func", f"{bp}-data")):
+    for a, b, fs, ts in ((f"{bp}-screen", f"{bp}-func", "right", "left"), (f"{bp}-func", f"{bp}-data", "right", "left"),
+                         (f"{bp}-func", f"{bp}-report", "bottom", "top")):
         if a in shapes and b in shapes:
-            lines.append(_line(a, b, "right", "left", "info"))
+            lines.append(_line(a, b, fs, ts, "info"))
     for n in mine:
         if n["lane"] == SYS:
             continue
@@ -693,11 +741,12 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
         if n.get("notes"):
             text = f"{_short(n['notes'], 1)}: {text}"
         w = O_EXT if ln["type"] == "external" else O_HUMAN
-        uses = n["screen"] or n["func"]
+        uses = n["screen"] or n["func"] or n["report"]
         shape = "ext" if ln["type"] == "external" else ("syswork" if uses else "work")
         b = _box(n["key"], shape, lx[n["lane"]] + lw[n["lane"]] / 2 - w / 2, w, text)
         shapes[n["key"]] = b
-        target = f"{bp}-screen" if n["screen"] and f"{bp}-screen" in shapes else (f"{bp}-func" if uses else None)
+        target = f"{bp}-screen" if n["screen"] and f"{bp}-screen" in shapes else \
+            (f"{bp}-func" if f"{bp}-func" in shapes else f"{bp}-report") if uses else None
         if target in shapes:
             # 右にほかの担当の箱がある担当は下から出す。右の辺から出すと、箱と箱が線でつながった順番の流れに見える
             behind = any(o["lane"] != SYS and lx[o["lane"]] > lx[n["lane"]] for o in mine)
@@ -711,11 +760,20 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
             shapes[key] = _box(key, "ext", lx[e] + lw[e] / 2 - O_EXT / 2, O_EXT, "データの受け渡し")
         if f"{bp}-func" in shapes:
             lines.append(_line(f"{bp}-func", key, "right", "left", "info"))
+    for n in mine:   # 外部のシステムが受け持つ手順の箱は、新しいシステムと情報の流れでつなぐ
+        k = n["key"]
+        if m["lanes"][n["lane"]]["type"] == "external" and f"{bp}-func" in shapes and not any(k in (x["from"], x["to"]) for x in lines):
+            lines.append(_line(f"{bp}-func", k, "right", "left", "info") if n.get("recv") else _line(k, f"{bp}-func", "left", "right", "info"))
     shapes[f"biz-{bp}"] = _box(f"biz-{bp}", "biz", 9.0, O_BAND - 13, name)
-    h = max(s["h"] for s in shapes.values())
+    report, func = shapes.get(f"{bp}-report"), shapes.get(f"{bp}-func")
+    under = report if func else None   # 機能の下に置く帳票は、横一列の並びの外
+    h = max(s["h"] for s in shapes.values() if s is not under)
     for s in shapes.values():
         s["y"] = (h - s["h"]) / 2
-    bused = [x for x in lines if x["from_side"] == "bottom"]
+    if under:
+        report["y"] = func["y"] + func["h"] + O_GAP
+        h = max(h, report["y"] + report["h"])
+    bused = [x for x in lines if x["from_side"] == "bottom" and x["from"] != f"{bp}-func"]   # 担当の箱から下へ出る線
     for x in bused:   # 段の下の道を通して、行き先の左へ上る（行き先が違えば道の高さを変える）
         x["bus"] = h + (6.0 if x["to"].endswith("-screen") else 11.0)
     return shapes, lines, h + (O_BUS if bused else 0.0)
@@ -732,9 +790,14 @@ def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
         x += lw[k]
     right = x
     built = [_o_band(m, lx, lw, bp, name) for bp, name in m["bands"]]
-    top = TITLE_H + HEAD_H + 34   # 開始の印と、段をまたぐ記号を置く所
-    pages = [list(range(len(built)))] if max_h is None else paginate([h for _, _, h in built], max_h - top - 26, O_ROW_GAP)
     bps = [b for b, _ in m["bands"]]
+    at = {b: i for i, b in enumerate(bps)}
+    # 隣でない業務との線がある段は、上（入る）・下（出る）に続きの丸を置く所を空ける（頁をまたがないときは使わない余白）
+    above = [CONN_ROOM if any(at[b] == i and at[a] != i - 1 for a, b, _ in m["edges"]) and i else 0.0 for i in range(len(bps))]
+    below = [CONN_ROOM if any(at[a] == i and at[b] != i + 1 for a, b, _ in m["edges"]) else 0.0 for i in range(len(bps))]
+    top = TITLE_H + HEAD_H + 34   # 開始の印と、先頭の段に入る続きの丸を置く所
+    heights = [h + above[i] + below[i] for i, (_, _, h) in enumerate(built)]
+    pages = [list(range(len(built)))] if max_h is None else paginate(heights, max_h - top - 26, O_ROW_GAP)
     page_of = {bps[i]: p for p, pg in enumerate(pages) for i in pg}
     cross = [(a, b) for a, b, _ in m["edges"] if page_of[a] != page_of[b]]
     letters = {e: chr(ord("A") + i % 26) for i, e in enumerate(cross)}
@@ -744,31 +807,46 @@ def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
         shapes: dict[str, dict] = {}
         lines: list[dict] = []
         y = top
+        span: dict[str, tuple[float, float]] = {}   # 業務 → (段の上端, 下端)
         for i in pg:
             sh, ln, h = built[i]
+            up = above[i] if i != pg[0] else 0.0   # 頁の先頭の段に入る丸は、見出しの下に置く
+            y += up
             for k, s in sh.items():
                 shapes[k] = {**s, "y": s["y"] + y}
             lines += [{**x, "bus": x["bus"] + y} if "bus" in x else dict(x) for x in ln]
-            y += h + O_ROW_GAP
-        bottom = y - O_ROW_GAP + (28 if any(page_of[a] == p and page_of[b] != p for a, b, _ in m["edges"]) else 10)
+            span[bps[i]] = (y, y + h)
+            y += h + below[i] + O_ROW_GAP
+        bottom = y - O_ROW_GAP + 10
 
-        def conn(cid, bx, cy, letter):
-            shapes[cid] = {"id": cid, "shape": "conn", "x": bx["x"] + bx["w"] / 2 - 8, "y": cy, "w": 16.0, "h": 16.0, "lines": [letter]}
+        def circles(want: list[tuple[str, str]], cy: float, bp: str, through: bool) -> None:
+            """業務の箱の上か下に、字の丸を横に並べる。同じ箱にまっすぐの線があるときは右へ寄せる。"""
+            b = shapes[f"biz-{bp}"]
+            x = b["x"] + b["w"] / 2 + (22.0 if through else 0.0)
+            for cid, letter in want:
+                shapes[cid] = {"id": cid, "shape": "conn", "x": x - 8, "y": cy, "w": 16.0, "h": 16.0, "lines": [letter]}
+                x += 20.0
+
+        first = bps[0]
+        for i in pg:
+            bp = bps[i]
+            ins = [(f"from-{letters[(a, b)]}", letters[(a, b)]) for a, b in cross if b == bp and page_of[b] == p]
+            outs = [(f"to-{letters[(a, b)]}", letters[(a, b)]) for a, b in cross if a == bp and page_of[a] == p]
+            if ins:
+                direct = bp == first or any(b == bp and page_of[a] == p for a, b, _ in m["edges"])
+                cy = TITLE_H + HEAD_H + 8 if i == pg[0] else span[bp][0] - CONN_ROOM + 2
+                circles(ins, cy, bp, direct)
+                lines += [_line(cid, f"biz-{bp}", "bottom", "top", "work") for cid, _ in ins]
+            if outs:
+                direct = (bp == last and bp == bps[-1]) or any(a == bp and page_of[b] == p for a, b, _ in m["edges"])
+                circles(outs, span[bp][1] + 4, bp, direct)
+                lines += [_line(f"biz-{bp}", cid, "bottom", "top", "work") for cid, _ in outs]
+                bottom = max(bottom, span[bp][1] + 26)
         for a, b, _ in m["edges"]:
-            pa, pb = page_of[a], page_of[b]
-            if pa == p and pb == p:
+            if page_of[a] == p and page_of[b] == p:
                 sa, sb = shapes[f"biz-{a}"], shapes[f"biz-{b}"]
                 fs, ts = _sides(sa, sb, False)
                 lines.append(_line(f"biz-{a}", f"biz-{b}", fs, ts, "work"))
-            elif pa == p:
-                cid = f"to-{letters[(a, b)]}"
-                conn(cid, shapes[f"biz-{a}"], bottom - 22, letters[(a, b)])
-                lines.append(_line(f"biz-{a}", cid, "bottom", "top", "work"))
-            elif pb == p:
-                cid = f"from-{letters[(a, b)]}"
-                conn(cid, shapes[f"biz-{b}"], TITLE_H + HEAD_H + 8, letters[(a, b)])
-                lines.append(_line(cid, f"biz-{b}", "bottom", "top", "work"))
-        first = bps[0]
         if page_of[first] == p:
             b = shapes[f"biz-{first}"]
             shapes["start"] = {"id": "start", "shape": "start", "x": b["x"] + b["w"] / 2 - 8, "y": TITLE_H + HEAD_H + 8, "w": 16.0, "h": 16.0,
@@ -781,7 +859,15 @@ def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
             lines.append(_line(f"biz-{last}", "end", "bottom", "top", "work"))
             bottom = max(bottom, shapes["end"]["y"] + 24)
         heads = [(0.0, O_BAND, "業務", "")] + _heads(m, keys, lx, lw)
-        out.append(_page(m, shapes, lines, heads, right, bottom, p, len(pages)))
+        page = _page(m, shapes, lines, heads, right, bottom, p, len(pages))
+        # 始まりの箱（入る線が無くてよい）: 担当の箱と、前の業務が無い業務
+        nexts = {b for _, b, _ in m["edges"]}
+        page["entries"] = {s["id"] for s in page["shapes"] if s["shape"] == "start" or str(s["id"]).startswith("from-")
+                           or any(s["id"] == n["key"] and n["lane"] != SYS
+                                  and not (n.get("recv") and m["lanes"][n["lane"]]["type"] == "external") for n in m["nodes"])
+                           or (str(s["id"]).startswith("biz-") and s["id"][4:] not in nexts)
+                           or str(s["id"]).endswith(("-screen", "-func", "-report", "-data"))}
+        out.append(page)
     return out
 
 
@@ -830,49 +916,74 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
         if outgoing:
             bottom += 22
 
-        outs: dict[str, list] = {}   # 字 → [(元の図形, 条件)]
-        ins: dict[str, str] = {}     # 字 → 行き先の図形
+        outs: dict[str, list] = {}   # 字 → [(元の図形, 条件, 線の種類)]
+        ins: dict[str, tuple] = {}   # 字 → (行き先の図形, 線の種類)
         for a, b, w in m["edges"]:
             pa, pb = page_of.get(a), page_of.get(b)
             if pa != p and pb != p:
                 continue
             na, nb = by[a], by[b]
             sa = _anchor(na, shapes, True) if pa == p else None
-            if pa == p and nb["lane"] == SYS and na["lane"] != SYS and f"{a}-func" in shapes:
-                sa = f"{a}-func"   # 人が画面で行った後の続きは、システムの機能から
+            after = next((k for k in (f"{a}-func", f"{a}-report") if k in shapes), None)
+            if pa == p and nb["lane"] == SYS and na["lane"] != SYS and after:
+                sa = after   # 人が画面で行った後の続きは、システムの機能から
             sb = _anchor(nb, shapes, False) if pb == p else None
+            outside = [m["lanes"].get(x["lane"], {}).get("type") == "external" for x in (na, nb)]
+            kind = "info" if outside[0] != outside[1] else "work"   # 境目を越える線は情報の流れ（BPMN のメッセージの流れ）。頁をまたいでも同じ
             if sa is not None and sb is not None and sa in shapes and sb in shapes:
-                kind = "info" if na["kind"] == "sys" and nb["kind"] == "sys" and (na["lane"] == SYS) != (nb["lane"] == SYS) else "work"
                 taken = na["kind"] == "decision" and any(x_["from"] == sa for x_ in lines)
                 fs, ts = _sides(shapes[sa], shapes[sb], taken)
                 lines.append(_line(sa, sb, fs, ts, kind, w, nb["mail"]))
             elif pa == p and sa in shapes:
-                outs.setdefault(letters[b], []).append((sa, w))
+                outs.setdefault(letters[b], []).append((sa, w, kind))
             elif pb == p and sb in shapes:
-                ins[letters[b]] = sb
+                ins[letters[b]] = (sb, "info" if kind == "info" else ins.get(letters[b], (sb, "work"))[1])
 
         def mid(sid):
             return shapes[sid]["x"] + shapes[sid]["w"] / 2
 
-        wide = max([_label_w(w) for v in outs.values() for _, w in v if w], default=8.0)   # 丸の間に条件の札が入るだけ離す
-        for letter, x_ in _spread({k: mid(v[0][0]) for k, v in outs.items()}, wide + 16.0, right).items():
+        # 出口の全部が次の頁へ行く分岐は、真下の 1 本の幹から丸ごとに分ける（菱形の中を線が横切らず、札が丸の手前に並ぶ）
+        direct = {x["from"] for x in lines}
+        count: dict[str, int] = {}
+        for v in outs.values():
+            for sa, _, _ in v:
+                count[sa] = count.get(sa, 0) + 1
+        trunk = {sa for sa, n in count.items() if n >= 2 and sa not in direct and shapes[sa]["shape"] == "decision"}
+        if trunk:
+            bottom += TRUNK_ROOM
+        wide = max([_label_w(w) for v in outs.values() for _, w, _ in v if w], default=8.0)   # 丸の間に条件の札が入るだけ離す
+        want = {k: mid(v[0][0]) for k, v in outs.items()}
+        turn: dict[str, int] = {}   # 1 つの分岐から出る丸は、真下・右・左の順に置く（菱形の 3 つの頂点から出す）
+        for k, v in sorted(outs.items()):
+            sa = v[0][0]
+            if shapes[sa]["shape"] == "decision":
+                i = turn[sa] = turn.get(sa, -1) + 1
+                want[k] += (0.0, 1.0, -1.0)[i % 3] * (wide + 16.0)
+        for letter, x_ in _spread(want, wide + 16.0, right).items():
             cid = f"to-{letter}"
             shapes[cid] = {"id": cid, "shape": "conn", "x": x_ - 8, "y": bottom - 20, "w": 16.0, "h": 16.0, "lines": [letter]}
-            for sa, w in outs[letter]:
+            for sa, w, kind in outs[letter]:
                 side = "bottom"
                 if shapes[sa]["shape"] == "decision" and abs(x_ - mid(sa)) > 8:
                     side = "left" if x_ < mid(sa) else "right"
-                lines.append(_line(sa, cid, side, "top", "work", w))
-        for letter, x_ in _spread({k: mid(v) for k, v in ins.items()}, 24.0, right).items():
+                lines.append(_line(sa, cid, side, "top", kind, w))
+                if sa in trunk:
+                    lines[-1].update(from_side="bottom", drop=bottom - 46.0, trunk=True)
+        for letter, x_ in _spread({k: mid(v[0]) for k, v in ins.items()}, 24.0, right).items():
             cid = f"from-{letter}"
             shapes[cid] = {"id": cid, "shape": "conn", "x": x_ - 8, "y": TITLE_H + HEAD_H + 6, "w": 16.0, "h": 16.0, "lines": [letter]}
-            lines.append(_line(cid, ins[letter], "bottom", "top", "work"))
-        out.append(_page(m, shapes, lines, _heads(m, keys, lx, lw), right, bottom, p, len(pages)))
+            lines.append(_line(cid, ins[letter][0], "bottom", "top", ins[letter][1]))
+        _fan_out(shapes, lines)
+        page = _page(m, shapes, lines, _heads(m, keys, lx, lw), right, bottom, p, len(pages))
+        entered = {b for _, b, _ in m["edges"]}
+        page["entries"] = {s["id"] for s in page["shapes"] if str(s["id"]).startswith("from-")
+                           or (s.get("node") and s["node"] not in entered and s["id"] == _anchor(by[s["node"]], shapes, False))}
+        out.append(page)
     return out
 
 
 LEGEND = [("start", "開始"), ("end", "終了"), ("biz", "業務"), ("work", "作業"), ("syswork", "システム作業"), ("func", "システム機能"),
-          ("screen", "画面"), ("data", "データ"), ("ext", "外部システム"), ("decision", "分岐・合流"),
+          ("screen", "画面"), ("report", "帳票"), ("data", "データ"), ("ext", "外部システム"), ("decision", "分岐・合流"),
           ("flow", "作業の流れ"), ("info", "情報の流れ"), ("mail", "メール送信"), ("conn", "続きの記号")]
 
 
@@ -887,6 +998,34 @@ def _sides(a: dict, b: dict, taken: bool) -> tuple[str, str]:
     return ("right", "left") if bx > ax else ("left", "right")
 
 
+def _fan_out(shapes: dict, lines: list[dict]) -> None:
+    """分岐から出る線は、菱形の別の頂点から出す。同じ頂点と区間を共有すると、条件の札がどちらの線の物か読めない。"""
+    by: dict[str, list[dict]] = {}
+    for ln in lines:
+        if shapes[ln["from"]]["shape"] == "decision" and "drop" not in ln:
+            by.setdefault(ln["from"], []).append(ln)
+    for sid, out in by.items():
+        if len(out) < 2:
+            continue
+        d = shapes[sid]
+
+        def off(ln):
+            t = shapes[ln["to"]]
+            return t["x"] + t["w"] / 2 - d["x"] - d["w"] / 2
+
+        order = sorted(out, key=lambda ln: (shapes[ln["to"]]["y"] < d["y"], abs(off(ln)) > 4, shapes[ln["to"]]["y"]))
+        order[0]["from_side"], order[0]["to_side"] = _sides(d, shapes[order[0]["to"]], False)
+        free = [s for s in ("left", "right") if s != order[0]["from_side"]]
+        for ln in order[1:]:
+            want = "left" if off(ln) < -4 else "right" if off(ln) > 4 else None
+            side = want if want in free else (free[0] if free else "bottom")
+            if side in free:
+                free.remove(side)
+            below = shapes[ln["to"]]["y"] >= d["y"] + d["h"] - 1
+            ln["from_side"] = side
+            ln["to_side"] = side if abs(off(ln)) <= 4 or not below else "top"
+
+
 def _route(shapes: dict, lines: list[dict], left: float, right: float, top: float, bottom: float) -> None:
     """線の道（pt の点の列）を決める。業務フローの図と同じ引き直し（箱の文字を横切らない・重ねない）。"""
     import render_slides as S
@@ -894,7 +1033,14 @@ def _route(shapes: dict, lines: list[dict], left: float, right: float, top: floa
     boxes = {k: {"x": int(s["x"] * u), "y": int(s["y"] * u), "w": int(s["w"] * u), "h": int(s["h"] * u),
                  "shape": "diamond" if s["shape"] == "decision" else "rect"} for k, s in shapes.items() if s["shape"] != "text"}
     routes = []
-    bused, lines = [x for x in lines if "bus" in x], [x for x in lines if "bus" not in x]
+    fixed = [x for x in lines if "drop" in x]
+    for ln in fixed:   # 分岐の幹: 下りて、横へ、丸の上から入る
+        a, b = shapes[ln["from"]], shapes[ln["to"]]
+        xa, xb = a["x"] + a["w"] / 2, b["x"] + b["w"] / 2
+        ln["pts"] = [(xa, a["y"] + a["h"]), (xa, ln["drop"]), (xb, ln["drop"]), (xb, b["y"])] if abs(xa - xb) > 0.5 else \
+            [(xa, a["y"] + a["h"]), (xb, b["y"])]
+    bused = [x for x in lines if "bus" in x]
+    lines = [x for x in lines if "bus" not in x and "drop" not in x]
     for ln in bused:
         a, b = shapes[ln["from"]], shapes[ln["to"]]
         xa, xb, yb = a["x"] + a["w"] / 2, b["x"] - 6.0, b["y"] + b["h"] / 2
@@ -914,8 +1060,8 @@ def _label_w(text: str) -> float:
     return sum(1.0 if ord(c) > 255 else 0.7 for c in text) * PT + 12
 
 
-def _labels(shapes: dict, lines: list[dict], bottom: float) -> list[dict]:
-    """線の条件の札と、メール送信の印の置き場所（出る所の近くで、箱に重ならない所）。"""
+def _labels(shapes: dict, lines: list[dict], bottom: float, right: float) -> list[dict]:
+    """線の条件の札と、メール送信の印の置き場所。箱と線に重ねず、自分の線に一番近く、始点の側（figure_lint の決まり）。"""
     taken = [(s["x"], s["y"], s["x"] + s["w"], s["y"] + s["h"]) for s in shapes.values()]
     for ln in lines:   # 札は線にも重ねない
         for (x1, y1), (x2, y2) in zip(ln["pts"], ln["pts"][1:]):
@@ -933,43 +1079,60 @@ def _labels(shapes: dict, lines: list[dict], bottom: float) -> list[dict]:
         h = 14.0
         pts = ln["pts"]
         cands = []
-        segs = list(zip(pts, pts[1:]))
-        if str(ln["to"]).startswith("to-"):   # 続きの丸への線は、分かれ目で迷わないように丸の手前の縦の区間から置く
-            segs = [s for s in segs[::-1] if abs(s[0][0] - s[1][0]) < 0.5] + segs
-        for (x1, y1), (x2, y2) in segs:   # 出る所に近い順
-            for f in (0.15, 0.3, 0.5, 0.7, 0.85):
+        if ln.get("trunk"):   # 幹から分けた線の札は、分かれた後の丸への縦の区間の脇に置く
+            x, y = pts[-1][0], pts[-1][1] - h - 2   # 丸のすぐ上（横の道から離す）
+            cands = [(x + 3, y), (x - w - 3, y)]
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]) if not cands else []:
+            for f in (0.15, 0.3, 0.5, 0.7, 0.85, 1.0):
                 x, y = x1 + (x2 - x1) * f, y1 + (y2 - y1) * f
                 if abs(x1 - x2) < 0.5:
-                    cands += [(x + 4, y - h / 2), (x - w - 4, y - h / 2)]
+                    cands += [(x + 3, y - h / 2), (x - w - 3, y - h / 2)]
                 else:
-                    cands += [(x - w / 2, y - h - 2), (x - w / 2, y + 2)]
-        cands = [c for c in cands if c[0] >= 0 and c[1] + h <= bottom] or [(pts[0][0], pts[0][1])]   # 図の枠の下へ出さない
-        spot = min(cands, key=lambda c: round(hit(c[0], c[1], w, h)))
+                    cands += [(x - w / 2, y - h - 2), (x - w / 2, y + 2), (x + 2, y - h - 2), (x - w - 2, y - h - 2)]
+        cands = [c for c in cands if c[0] >= 0 and c[0] + w <= right and c[1] + h <= bottom] or [(pts[0][0], pts[0][1])]   # 図の枠の中
+
+        def cost(c, ln=ln, w=w, h=h):
+            lb = {"x": c[0], "y": c[1], "w": w, "h": h, "text": "", "from": ln["from"], "to": ln["to"]}
+            return (len(FL.check_labels(lines, [lb])), round(hit(c[0], c[1], w, h)), FL.arc_position(lb, ln["pts"]))
+
+        spot = min(cands, key=cost)
         taken.append((spot[0], spot[1], spot[0] + w, spot[1] + h))
-        out.append({"x": spot[0], "y": spot[1], "w": w, "h": h, "text": text, "mail": ln["mail"]})
+        out.append({"x": spot[0], "y": spot[1], "w": w, "h": h, "text": text, "mail": ln["mail"], "from": ln["from"], "to": ln["to"]})
     return out
 
 
 # ---------------------------------------------------------------- 表（図と対）
-TABLE_COLS = [("bp", "業務"), ("no", "No"), ("who", "誰が"), ("step", "作業"), ("screen", "使う画面"), ("func", "機能"), ("data", "データ"),
+TABLE_COLS = [("bp", "業務"), ("no", "No"), ("who", "誰が"), ("step", "作業"), ("screen", "使う画面・帳票"), ("func", "機能"), ("data", "データ"),
               ("ext", "外部のシステム")]
 
 
 def table_rows(data: dict, m: dict) -> list[dict]:
-    """図の節 1 つが 1 行（全体の図は業務 × 担当、業務の図は手順）。画面・機能・データは省かず全部。"""
+    """図の節 1 つが 1 行（全体の図は業務 × 担当、業務の図は手順と終了。番号の順）。画面・機能・データは省かず全部。"""
     names = {str(b["id"]): DG.label_of(b, "name") for b in _bps(data)}
     out = []
-    for n in m["nodes"]:
-        if not n["text"] and not n.get("texts"):
+    nodes = m["nodes"] if m["bands"] else sorted(m["nodes"], key=lambda n: int(n["no"] or 0))
+    for n in nodes:
+        end = n["kind"] == "end" and not m["bands"] and n["no"]   # 図で番号を付けた終了は、表にも行を持つ
+        if not n["text"] and not n.get("texts") and not end:
             continue
         ln = m["lanes"].get(n["lane"]) or {}
         who = "新しいシステム" if n["lane"] == SYS else _s(ln.get("role"))
         step = "／".join(_uniq(n["texts"])) if n.get("texts") else (n["full"][0] if n["full"] else n["text"])
+        if end:
+            who, step = "—", f"終了: {n['end']}" if n["end"] else "終了"
         ext = [e for e in n["ext"]] + ([who] if ln.get("type") == "external" else [])
-        out.append({"bp": names.get(n["bp"], n["bp"]), "no": n["no"] or "", "who": who, "step": step,
-                    "screen": "・".join(n["screen"]) or "—", "func": "・".join(n["func"]) or "—", "data": "・".join(n["data"]) or "—",
-                    "ext": "・".join(_uniq(ext)) or "—"})
+        cell = {k: "・".join(v) or ("未記載" if k in n["miss"] else "該当なし")   # 未記載＝原本に書いていない。該当なし＝もともと無い
+                for k, v in (("screen", n["screen"] + n["report"]), ("func", n["func"]), ("data", n["data"]))}
+        out.append({"bp": names.get(n["bp"], n["bp"]), "no": n["no"] or "", "who": who, "step": step, **cell,
+                    "ext": "・".join(_uniq(ext)) or "該当なし"})
     return out
+
+
+def missing_note(rows_: list[dict]) -> str:
+    """表の「未記載」の件数（0 なら空）。図と表の注に出す。"""
+    n = [(t, sum(r[k] == "未記載" for r in rows_)) for k, t in (("screen", "画面・帳票"), ("func", "機能"), ("data", "データ"))]
+    got = "・".join(f"{t} {c} 件" for t, c in n if c)
+    return f"原本に書いていない欄は「未記載」（{got}）。もともと無い欄は「該当なし」" if got else ""
 
 
 def cols_for(m: dict) -> list[tuple[str, str]]:
@@ -986,6 +1149,13 @@ def _value(val: str, width: float) -> list[str]:
         lines = lines[:2]
         lines[1] = lines[1][:-1] + "…"
     return lines
+
+
+def _screen_parts(x: float, y: float, w: float, h: float) -> tuple[tuple, list[tuple]]:
+    """画面の形: (画面の枠, [支え, 台])。図の箱と凡例の小さい形で同じ作りにする（HTML・スライド・Excel が使う）。"""
+    stand, neck, base = (9.0, 12.0, 36.0) if h > 20 else (4.0, 6.0, 14.0)
+    return (x, y, w, h - stand), [(x + w / 2 - neck / 2, y + h - stand, neck, stand * 5 / 9),
+                                  (x + w / 2 - base / 2, y + h - stand * 4 / 9, base, stand / 3)]
 
 
 # ---------------------------------------------------------------- HTML（SVG）
@@ -1024,10 +1194,16 @@ def _svg_shape(f, s: dict) -> None:
         rc(DG.EXTF, DG.INFO, 9)
         rc("none", DG.INFO, 7, 1, 3)
     elif k == "screen":
-        f.add(DG.rect(x, y, w, h - 9, fill=DG.SYSF, stroke=DG.AC, sw=2.2, rx=2))
-        f.add(DG.rect(cx - 6, y + h - 9, 12, 5, fill=DG.AC, stroke=DG.AC, sw=1, rx=0))
-        f.add(DG.rect(cx - 18, y + h - 4, 36, 3, fill=DG.AC, stroke=DG.AC, sw=1, rx=1))
-        ty = y + (h - 9) / 2 - n * LH / 2 + LH - 3.5
+        body, parts = _screen_parts(x, y, w, h)
+        f.add(DG.rect(*body, fill=DG.SYSF, stroke=DG.AC, sw=2.2, rx=2))
+        for part in parts:
+            f.add(DG.rect(*part, fill=DG.AC, stroke=DG.AC, sw=1, rx=0))
+        ty = y + body[3] / 2 - n * LH / 2 + LH - 3.5
+    elif k == "report":   # 帳票（下が波形の紙の形）
+        d = min(6.0, h * 0.25)
+        f.add(f'<path d="M{x},{y} H{x + w} V{y + h - d} C{x + w * 0.7},{y + h - 2 * d} {x + w * 0.3},{y + h + d * 0.8} {x},{y + h - d * 0.4} Z" '
+              f'fill="{DG.BG2}" stroke="{DG.AC}" stroke-width="1.6"/>')
+        ty = y + (h - d) / 2 - n * LH / 2 + LH - 3.5
     elif k == "data":
         e = 6.0
         f.add(f'<path d="M{x},{y + e} V{y + h - e} C{x},{y + h + e / 3} {x + w},{y + h + e / 3} {x + w},{y + h - e} V{y + e}" '
@@ -1111,9 +1287,6 @@ def _legend_svg(f, k: str, x: float, y: float) -> None:
         _svg_shape(f, {"x": x + 5, "y": y + 1, "w": 12, "h": 12, "shape": "start", "lines": []})
     elif k == "end":
         _svg_shape(f, {"x": x + 4, "y": y, "w": 14, "h": 14, "shape": "end", "lines": []})
-    elif k == "screen":
-        f.add(DG.rect(x + 2, y, 18, 10, fill=DG.SYSF, stroke=DG.AC, sw=1.8, rx=1))
-        f.add(DG.rect(x + 7, y + 11, 8, 3, fill=DG.AC, stroke=DG.AC, sw=1, rx=0))
     else:
         _svg_shape(f, {"x": x, "y": y, "w": 22, "h": 14, "shape": k, "lines": []})
 
@@ -1148,8 +1321,10 @@ def table_html(data: dict, of: str | None = None) -> str:
         return ""
     cols = cols_for(m)
     head = "".join(f"<th>{DG.esc(t)}</th>" for _, t in cols)
-    body = "".join("<tr>" + "".join(f"<td>{DG.esc(DG.reader(str(r[k])))}</td>" for k, _ in cols) + "</tr>" for r in table_rows(data, m))
-    cap = "図の対の表（業務 × 担当）" if not of else "図の対の表（番号は図の手順）"
+    rows_ = table_rows(data, m)
+    body = "".join("<tr>" + "".join(f"<td>{DG.esc(DG.reader(str(r[k])))}</td>" for k, _ in cols) + "</tr>" for r in rows_)
+    note = missing_note(rows_)
+    cap = ("図の対の表（業務 × 担当）" if not of else "図の対の表（番号は図の手順）") + (f"。{note}" if note else "")
     return (f'<div class="ft-wrap"><table class="flow-table"><caption>{cap}</caption><thead><tr>{head}</tr></thead>'
             f"<tbody>{body}</tbody></table></div>")
 
@@ -1200,35 +1375,44 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
         S._seg(slide, (X(hx), Y(th + page["head_h"])), (X(hx), Y(page["h"])), color=S.RULE, name="列の境")
     S._seg(slide, (X(right), Y(th + page["head_h"])), (X(right), Y(page["h"])), color=S.RULE, name="列の境")
     S._seg(slide, (X(0), Y(page["h"])), (X(right), Y(page["h"])), color=S.RULE, name="列の境")
+    def draw(k, x, y, w, h, text, name, part):
+        """1 つの形。図の箱と凡例の形の両方がこれで描く（凡例と図の形が食い違わないように）。part は飾りの図形の名前の頭。"""
+        if k in ("work", "syswork", "biz"):
+            return rect_(x, y, w, h, text, name=name, shape=S.MSO_SHAPE.ROUNDED_RECTANGLE if k == "syswork" else S.MSO_SHAPE.RECTANGLE,
+                         fill=S.AI_TINT if k == "biz" else S.PAPER, bold=k == "biz", line=S.INK if k == "biz" else S.AI)
+        if k in ("func", "ext"):
+            return rect_(x, y, w, h, text, name=name, shape=S.MSO_SHAPE.ROUNDED_RECTANGLE, line=S.AI if k == "func" else S.MUTED,
+                         fill=S.AI_TINT if k == "func" else S.PAPER, line_w=3.0 if h > 20 else 2.5, compound="dbl")
+        if k == "screen":
+            body, parts = _screen_parts(x, y, w, h)
+            sh = rect_(*body, text, name=name, fill=S.AI_TINT, line_w=2.0 if h > 20 else 1.5)
+            for label, p in zip(("画面の支え", "画面の台"), parts):
+                rect_(*p, name=f"{part}:{label}", fill=S.AI)
+            return sh
+        if k == "data":
+            return rect_(x, y, w, h, text, name=name, shape=S.MSO_SHAPE.CAN)
+        if k == "report":
+            return rect_(x, y, w, h, text, name=name, shape=S.MSO_SHAPE.FLOWCHART_DOCUMENT, line_w=1.5)
+        if k == "decision":
+            return rect_(x, y, w, h, text, name=name, shape=S.MSO_SHAPE.DIAMOND, bold=True)
+        if k == "start":
+            return rect_(x, y, w, h, name=name, shape=S.MSO_SHAPE.OVAL, fill=S.INK, line=S.INK)
+        if k == "end":
+            sh = rect_(x, y, w, h, name=name, shape=S.MSO_SHAPE.OVAL, line=S.INK, line_w=1.75)
+            in_ = max(w * 0.25, 3.0)
+            rect_(x + in_, y + in_, w - 2 * in_, h - 2 * in_, name=f"{part}:終了の中", shape=S.MSO_SHAPE.OVAL, fill=S.INK, line=S.INK)
+            return sh
+        return rect_(x, y, w, h, text, name=name, shape=S.MSO_SHAPE.OVAL, line=S.INK, bold=True)   # conn（続きの丸）
+
     shapes: dict[str, object] = {}
+    prefix = {"decision": "分岐", "start": "開始", "end": "終了", "conn": "開始"}
     for s in page["shapes"]:
         sid, k, x, y, w, h = s["id"], s["shape"], s["x"], s["y"], s["w"], s["h"]
         text = "\n".join(s["lines"])
-        if k in ("work", "syswork", "biz"):
-            sh = rect_(x, y, w, h, text, name=f"手順:{sid}", shape=S.MSO_SHAPE.ROUNDED_RECTANGLE if k == "syswork" else S.MSO_SHAPE.RECTANGLE,
-                       fill=S.AI_TINT if k == "biz" else S.PAPER, bold=k == "biz", line=S.INK if k == "biz" else S.AI)
-        elif k in ("func", "ext"):
-            sh = rect_(x, y, w, h, text, name=f"手順:{sid}", shape=S.MSO_SHAPE.ROUNDED_RECTANGLE, line=S.AI if k == "func" else S.MUTED,
-                       fill=S.AI_TINT if k == "func" else S.PAPER, line_w=3.0, compound="dbl")
-        elif k == "screen":
-            sh = rect_(x, y, w, h - 9, text, name=f"手順:{sid}", fill=S.AI_TINT, line_w=2.0)
-            rect_(x + w / 2 - 6, y + h - 9, 12, 5, name="アイコン:画面の支え", fill=S.AI)
-            rect_(x + w / 2 - 18, y + h - 4, 36, 3, name="アイコン:画面の台", fill=S.AI)
-        elif k == "data":
-            sh = rect_(x, y, w, h, text, name=f"手順:{sid}", shape=S.MSO_SHAPE.CAN)
-        elif k == "decision":
-            sh = rect_(x, y, w, h, text, name=f"分岐:{sid}", shape=S.MSO_SHAPE.DIAMOND, bold=True)
-        elif k == "start":
-            sh = rect_(x, y, w, h, name=f"開始:{sid}", shape=S.MSO_SHAPE.OVAL, fill=S.INK, line=S.INK)
-        elif k == "end":
-            sh = rect_(x, y, w, h, name=f"終了:{sid}", shape=S.MSO_SHAPE.OVAL, line=S.INK, line_w=1.75)
-            rect_(x + 4, y + 4, w - 8, h - 8, name="アイコン:終了の中", shape=S.MSO_SHAPE.OVAL, fill=S.INK, line=S.INK)
-        elif k == "conn":
-            sh = rect_(x, y, w, h, text, name=f"開始:{sid}", shape=S.MSO_SHAPE.OVAL, line=S.INK, bold=True)
-        else:   # text（終了の結果）
+        if k == "text":   # 終了の結果
             S.textbox(slide, X(x), Y(y), L(w), L(h), text, pt=PT, align=S.PP_ALIGN.CENTER, name="終了の結果")
             continue
-        shapes[sid] = sh
+        shapes[sid] = draw(k, x, y, w, h, text, f"{prefix.get(k, '手順')}:{sid}", "アイコン")
     kinds = {s["id"]: s["shape"] for s in page["shapes"]}
     for ln in page["lines"]:
         pts = [(X(px), Y(py)) for px, py in ln["pts"]]
@@ -1245,9 +1429,6 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
     lx, ly = right + 8, th + 4
     rect_(right + 4, ly - 4, LEG_W - 6, 18 * len(page["legend"]) + 26, name="凡例の枠", line=S.RULE, fill=None)
     S.textbox(slide, X(lx), Y(ly - 2), L(LEG_W - 14), L(16), "凡例", pt=PT, bold=True, name="凡例:見出し")
-    shape_of = {"work": S.MSO_SHAPE.RECTANGLE, "biz": S.MSO_SHAPE.RECTANGLE, "syswork": S.MSO_SHAPE.ROUNDED_RECTANGLE, "func": S.MSO_SHAPE.ROUNDED_RECTANGLE,
-                "ext": S.MSO_SHAPE.ROUNDED_RECTANGLE, "screen": S.MSO_SHAPE.RECTANGLE, "data": S.MSO_SHAPE.CAN,
-                "decision": S.MSO_SHAPE.DIAMOND, "start": S.MSO_SHAPE.OVAL, "end": S.MSO_SHAPE.OVAL, "conn": S.MSO_SHAPE.OVAL}
     for i, (k, t) in enumerate(page["legend"]):
         yy = ly + 18 + i * 18
         if k in ("flow", "info"):
@@ -1256,17 +1437,13 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
             rect_(lx + 4, yy + 2, 14, 10, name="凡例:メール")
         else:
             sm = k in ("start", "end", "conn")
-            rect_(lx + (5 if sm else 0), yy, 12 if sm else 22, 13, name=f"凡例:{t}の形", shape=shape_of[k],
-                  fill=S.INK if k == "start" else S.AI_TINT if k in ("func", "screen", "biz") else S.PAPER,
-                  line_w=2.5 if k in ("func", "ext") else 1.0, compound="dbl" if k in ("func", "ext") else None)
-            if k == "end":
-                rect_(lx + 8, yy + 3, 6, 7, name="凡例:終了の中", shape=S.MSO_SHAPE.OVAL, fill=S.INK, line=S.INK)
+            draw(k, lx + (5 if sm else 0), yy, 13 if sm else 22, 14 if k == "screen" else 13, "", f"凡例:{t}の形", "凡例")
         rect_(lx + 24, yy - 1, LEG_W - 26, 16, t, name=f"凡例:{t}", fill=None, line=None, align=S.PP_ALIGN.LEFT)
 
 
 # ---------------------------------------------------------------- Excel（DrawingML の図形）
 EMU = 12700
-_PRST = {"work": "rect", "biz": "rect", "syswork": "roundRect", "func": "roundRect", "ext": "roundRect", "screen": "rect", "data": "can",
+_PRST = {"work": "rect", "biz": "rect", "syswork": "roundRect", "func": "roundRect", "ext": "roundRect", "screen": "rect", "report": "flowChartDocument", "data": "can",
          "decision": "diamond", "start": "ellipse", "end": "ellipse", "conn": "ellipse", "text": "rect"}
 
 
@@ -1337,25 +1514,30 @@ class Drawing:
             Ln((hx, th + page["head_h"]), (hx, page["h"]), color=self.rule)
         Ln((right, th + page["head_h"]), (right, page["h"]), color=self.rule)
         Ln((0, page["h"]), (right, page["h"]), color=self.rule)
-        for s in page["shapes"]:
-            sid, k, sx, sy, w, h = s["id"], s["shape"], s["x"], s["y"], s["w"], s["h"]
-            text = s["lines"]
+        def draw(k, sx, sy, w, h, text, name):
+            """1 つの形。図の箱と凡例の形の両方がこれで描く。"""
             if k in ("func", "ext"):
-                R(sx, sy, w, h, _PRST[k], text, fill=self.tint if k == "func" else "FFFFFF", line=self.ai, lw=3, dbl=True, name=f"手順:{sid}")
+                R(sx, sy, w, h, _PRST[k], text, fill=self.tint if k == "func" else "FFFFFF", line=self.ai, lw=3 if h > 20 else 2.5,
+                  dbl=True, name=name)
             elif k == "screen":
-                R(sx, sy, w, h - 9, "rect", text, fill=self.tint, line=self.ai, lw=2, name=f"手順:{sid}")
-                R(sx + w / 2 - 6, sy + h - 9, 12, 5, fill=self.ai)
-                R(sx + w / 2 - 18, sy + h - 4, 36, 3, fill=self.ai)
+                body, parts = _screen_parts(sx, sy, w, h)
+                R(*body, "rect", text, fill=self.tint, line=self.ai, lw=2 if h > 20 else 1.5, name=name)
+                for part in parts:
+                    R(*part, fill=self.ai)
             elif k == "start":
-                R(sx, sy, w, h, "ellipse", fill=self.ink, line=self.ink, name=f"開始:{sid}")
+                R(sx, sy, w, h, "ellipse", fill=self.ink, line=self.ink, name=name)
             elif k == "end":
-                R(sx, sy, w, h, "ellipse", line=self.ink, lw=1.75, name=f"終了:{sid}")
-                R(sx + 4, sy + 4, w - 8, h - 8, "ellipse", fill=self.ink, line=self.ink)
+                R(sx, sy, w, h, "ellipse", line=self.ink, lw=1.75, name=name)
+                in_ = max(w * 0.25, 3.0)
+                R(sx + in_, sy + in_, w - 2 * in_, h - 2 * in_, "ellipse", fill=self.ink, line=self.ink)
             elif k == "text":
                 R(sx, sy, w, h, "rect", text, fill=None)
             else:
                 R(sx, sy, w, h, _PRST[k], text, line=self.ai, fill=self.tint if k == "biz" else "FFFFFF", bold=k in ("decision", "conn", "biz"),
-                  name=f"手順:{sid}")
+                  name=name)
+
+        for s in page["shapes"]:
+            draw(s["shape"], s["x"], s["y"], s["w"], s["h"], s["lines"], f"{'開始' if s['shape'] == 'start' else '終了' if s['shape'] == 'end' else '手順'}:{s['id']}")
         for ln in page["lines"]:
             pts = ln["pts"]
             for i, (a, b) in enumerate(zip(pts, pts[1:])):
@@ -1378,9 +1560,7 @@ class Drawing:
                 R(lx + 4, yy + 2, 14, 10, line=self.ink)
             else:
                 sm = k in ("start", "end", "conn")
-                R(lx + (5 if sm else 0), yy, 12 if sm else 22, 13, _PRST[k],
-                  fill=self.ink if k == "start" else self.tint if k in ("func", "screen") else "FFFFFF",
-                  line=self.ai, lw=2.5 if k in ("func", "ext") else 1, dbl=k in ("func", "ext"))
+                draw(k, lx + (5 if sm else 0), yy, 13 if sm else 22, 14 if k == "screen" else 13, (), f"凡例:{t}の形")
             R(lx + 26, yy - 1, LEG_W - 32, 16, text=[t], fill=None, align="l", size=9)
 
 

@@ -6673,8 +6673,11 @@ def r_system_flow(deck, root, sec):
         SF.draw_pptx(sys.modules[__name__], s, page, int(MARGIN + (width - Pt(page["w"]) * scale) / 2), BODY_TOP, scale)
     cols = SF.cols_for(m)
     wide = {"bp": 1.5, "who": 1.8, "step": 3.0, "screen": 1.9, "func": 2.4, "data": 1.6, "ext": 1.1}
-    rows = [[r[k] for k, _ in cols] for r in SF.table_rows(data, m)]
-    lead_table(deck, f"{lab}の対の表（業務 × 担当）", "図の箱を業務と担当ごとに 1 行にした。画面・機能・データは省かずに全部を並べた。",
+    table = SF.table_rows(data, m)
+    rows = [[r[k] for k, _ in cols] for r in table]
+    note = SF.missing_note(table)
+    lead_table(deck, f"{lab}の対の表（業務 × 担当）",
+               "図の箱を業務と担当ごとに 1 行にした。画面・帳票・機能・データは省かずに全部を並べた。" + (f"{note}。" if note else ""),
                [t for _, t in cols], rows, [wide[k] for k, _ in cols], detail=sec.get("detail"), covers=sec.get("covers"))
 
 

@@ -41,7 +41,7 @@ processes:   # 業務フロー
     means: screen   # 何で: manual / screen / auto / external / paper / phone / fax / email
     screen:   # 任意。システム化業務フローで使う画面（SC の ID）。fn からたどれないときだけ。[] は画面を使わない
     - SC-01
-    data:   # 任意。使うデータ（CE の ID か名前）。fn からたどれないときだけ。[] はデータを使わない
+    data:   # 任意。使うデータ（CE の ID か、データモデルの名前。無い名前はエラー）。fn からたどれないときだけ。[] はデータを使わない
     - CE-001
     next: ここに次を書く   # 次の手順（無ければ並びの次）。outcomes の ID も書ける
     outcome: OC-1

@@ -3144,7 +3144,8 @@ def fig_scope(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) ->
         oy += h + 8
     if qs:
         qy = top + frame_h - q_h / 2
-        f.add(rect(10, qy, W - 10, q_h, fill=f"color-mix(in srgb,{WARN} 8%,{BG})", stroke=WARN, sw=1.4, rx=10, dash=True))
+        f.add(rect(10, qy, W - 10, q_h, fill=f"color-mix(in srgb,{WARN} 8%,{BG})", stroke=WARN, sw=1.4, rx=10, dash=True,
+                   extra=' data-straddle="1"'))   # 枠の線の上にわざと置く（figure_lint は重なりと数えない）
         f.text(22, qy + 8, f"境目が決まっていないもの（未決 {len(qs)}）— 枠の線の上に置いている", size=11, weight=700, fill=WARN)
         yy = qy + 28
         for r, h in zip(qrows, qrh):
@@ -4665,8 +4666,8 @@ def fig_v_model(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) 
     lx_last, rx_last = X0 + (n - 1) * STEP, W - X0 - BW - (n - 1) * STEP
     bh = 46
     f.box(bx, y, bw, bh, m["bottom"], size=12, fill=BG2, stroke=T)
-    f.arrow([(lx_last + BW / 2, tops[-1] + hs[-1]), (bx + 10, y + bh / 2 - 2)], color=T, marker="aT", sw=1.4)
-    f.arrow([(bx + bw - 10, y + bh / 2 - 2), (rx_last + BW / 2, tops[-1] + hs[-1] + 2)], color=AC, marker="aA", sw=1.4)
+    f.arrow([(lx_last + BW / 2, tops[-1] + hs[-1]), (bx - 2, y + bh / 2)], color=T, marker="aT", sw=1.4)
+    f.arrow([(bx + bw + 2, y + bh / 2), (rx_last + BW / 2, tops[-1] + hs[-1] + 2)], color=AC, marker="aA", sw=1.4)
     H = y + bh + 20
     H += f.legend(0, H, [("box", "工程（文書を作る）"), ("sys", "テストの段（確かめる）"),
                          ("dashline", "左の工程で作った仕様で、右の段を確かめる")], width=W)

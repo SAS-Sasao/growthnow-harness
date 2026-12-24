@@ -23,6 +23,7 @@ import heapq
 import pathlib
 import re
 import tempfile
+import id_shapes
 
 AREAS = {   # 区画 → 人が読む名前（表の升・図の見出し）
     "user": "利用者", "edge": "入口（地域の外）", "public": "公開のサブネット", "app": "アプリのサブネット",
@@ -1412,7 +1413,7 @@ def _data(data: dict, of):
 
 
 def _is_id(t: str) -> bool:
-    return bool(re.fullmatch(r"[A-Z]{1,4}-\d+", t or ""))
+    return bool(id_shapes.NUMBERED_RE.fullmatch(t or ""))
 
 
 def _html_textw(t: str, size: float) -> float:

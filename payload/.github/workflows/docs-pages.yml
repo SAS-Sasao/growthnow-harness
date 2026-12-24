@@ -2,7 +2,6 @@
 # - main の文書をサイトの直下、開いている PR の文書を pr/{番号}/ にプレビューとして置く
 # - PR の更新では、main の上でこの workflow を呼び直す（github-pages の環境は main からしか出せないため）
 # - 非公開のリポジトリでも、Pages のサイトは公開になることがある（GitHub のプランによる）。顧客の情報を出してよいかを先に決める
-# - 社内向けで目録の pages が 出す の文書は、リポジトリもサイトも非公開（私的な公開）のときだけ載せる（tools/build_pages.py の site_private）
 # - AI の利用量と費用の頁（usage/）は、記録（docs/00-project/usage/*.jsonl。Skill usage-report が足す）が main にあるときに出す。
 #   毎日 6:30（日本時間）にも組み直す。出したくないときは、リポジトリの変数 USAGE_PAGES を off にする
 name: docs-pages
@@ -43,7 +42,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-      pages: read          # build_pages がサイトの公開の範囲を聞く（答えが無ければ社内向けの頁は載せない）
     outputs:
       publish: ${{ steps.usage.outputs.publish }}
     steps:
@@ -80,7 +78,7 @@ jobs:
               args+=(--preview "$num=$dir/deliverables:$title")
             fi
           done < prs.tsv
-          python3 main/tools/build_pages.py --main main/deliverables "${args[@]}" --out _site --repo "$GITHUB_REPOSITORY"
+          python3 main/tools/build_pages.py --main main/deliverables "${args[@]}" --out _site
       - uses: astral-sh/setup-uv@v6
         if: steps.usage.outputs.records == 'yes'
       - name: AI の利用量と費用の頁（build_pages の後。build_pages は出力先を作り直す）

@@ -4,13 +4,8 @@
 - 開いている PR の deliverables/ を pr/{番号}/ に置き、各ページの先頭に「プレビュー」の帯を入れる
 - サイトの直下の index.html の先頭に、プレビューの一覧の帯を入れる
 
-- 社内向けの頁（名前が _ で始まる）は出さない。ただし目録で pages: 出す の社内向けの文書（render が _pages-internal.txt に並べる）は、
-  リポジトリとサイトの両方が非公開のとき（--repo で GitHub の API に聞く）だけ載せる。非公開のリポジトリでも Pages のサイトは
-  公開になり得る（GitHub Docs「Creating a GitHub Pages site」の警告）ので、リポジトリの公開の範囲だけでは決めない。
-  サイトを非公開にできるのは Enterprise Cloud の私的な公開（同「Changing the visibility of your GitHub Pages site」）。答えが無ければ載せない
-
 使い方（workflow docs-pages の中で呼ぶ）:
-    python tools/build_pages.py --main main/deliverables --preview 12=pr12/deliverables:"要件定義 1 回目" --out _site --repo owner/name
+    python tools/build_pages.py --main main/deliverables --preview 12=pr12/deliverables:"要件定義 1 回目" --out _site
 """
 from __future__ import annotations
 
@@ -18,7 +13,6 @@ import argparse
 import html
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -52,69 +46,21 @@ def index_bar(previews: list[tuple[str, str]]) -> str:
 
 # 社内向けの頁（_trace.html など、名前が _ で始まるもの）は Pages に出さない。Pages は誰でも開けるため
 INTERNAL = shutil.ignore_patterns("_*")
-LIST = "_pages-internal.txt"   # render が書く、非公開のサイトにだけ載せる社内向けの頁の一覧（deliverables/ からの相対パス）
 
 
-def _gh(repo: str, path: str, jq: str, run) -> str:
-    try:
-        p = run(["gh", "api", f"repos/{repo}{path}", "--jq", jq], capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return p.stdout.strip() if p.returncode == 0 else ""
-
-
-def site_private(repo: str, run=subprocess.run) -> bool:
-    """リポジトリが非公開（private・internal）で、Pages のサイトも非公開（public が false）のときだけ True。分からなければ False。"""
-    if not repo:
-        return False
-    return (_gh(repo, "", ".visibility", run) in ("private", "internal")
-            and _gh(repo, "/pages", ".public", run) == "false")
-
-
-def _listed(src: Path) -> list[str]:
-    """一覧の行のうち、src の中を指す社内向けの頁（名前が _ で始まる）だけ。"""
-    f = src / LIST
-    if not f.is_file():
-        return []
-    base = src.resolve()
-    out = []
-    for line in f.read_text(encoding="utf-8").splitlines():
-        rel = line.strip()
-        if not rel or rel.startswith("/") or ".." in Path(rel).parts or not Path(rel).name.startswith("_"):
-            continue
-        p = (src / rel).resolve()
-        if p.is_file() and base in p.parents:
-            out.append(rel)
-    return out
-
-
-def _copy_listed(src: Path, dst: Path) -> list[Path]:
-    copied = []
-    for rel in _listed(src):
-        (dst / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src / rel, dst / rel)
-        copied.append(dst / rel)
-    return copied
-
-
-def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, private: bool = False) -> int:
-    """private: サイトが非公開（site_private）。True のときだけ一覧の社内向けの頁を載せる。"""
+def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path) -> int:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
     (out / ".nojekyll").write_text("", encoding="utf-8")
     if main and main.is_dir():
         shutil.copytree(main, out, dirs_exist_ok=True, ignore=INTERNAL)
-        if private:
-            _copy_listed(main, out)
     listed: list[tuple[str, str]] = []
     for number, src, title in previews:
         if not src.is_dir():
             continue
         dst = out / "pr" / number
         shutil.copytree(src, dst, ignore=INTERNAL)
-        if private:
-            _copy_listed(src, dst)
         for page in dst.rglob("*.html"):
             depth = len(page.relative_to(dst).parts) - 1
             _inject(page, preview_bar(number, title, "../" * (depth + 2)))
@@ -129,8 +75,7 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
     bar = index_bar(listed)
     if bar:
         _inject(index, bar)
-    print(f"build_pages: main={'あり' if main and main.is_dir() else 'なし'}・プレビュー {len(listed)} 件・"
-          f"社内向けの頁 {'載せる（サイトは非公開）' if private else '載せない'} → {out}")
+    print(f"build_pages: main={'あり' if main and main.is_dir() else 'なし'}・プレビュー {len(listed)} 件 → {out}")
     return 0
 
 
@@ -139,14 +84,13 @@ def main_cli(argv: list[str] | None = None) -> int:
     ap.add_argument("--main", type=Path, default=None)
     ap.add_argument("--preview", action="append", default=[], help="番号=ディレクトリ[:題名]")
     ap.add_argument("--out", type=Path, default=Path("_site"))
-    ap.add_argument("--repo", default="", help="owner/name。サイトの公開の範囲を GitHub の API に聞く（無ければ社内向けの頁は載せない）")
     a = ap.parse_args(argv)
     previews = []
     for p in a.preview:
         number, _, rest = p.partition("=")
         path, _, title = rest.partition(":")
         previews.append((number, Path(path), title or ""))
-    return build(a.main, previews, a.out, private=site_private(a.repo))
+    return build(a.main, previews, a.out)
 
 
 if __name__ == "__main__":

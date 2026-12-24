@@ -68,7 +68,6 @@ import render_forms
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE_DIRS = ("docs/00-project", "docs/01-requirements", "docs/02-design")
 CATALOG = "docs/documents.yaml"
-PAGES_LIST = "_pages-internal.txt"   # 社内向けで目録の pages が 出す の文書のファイル（tools/build_pages.py が非公開のサイトにだけ載せる）
 TRACE = "_trace.html"   # 社内向け: 文書 → 章 → 元の YAML（人が読む面には原本の YAML を出さない）
 OUT = DP.OUT
 ENV_RECORD = "docs/00-project/environments.yaml"   # 環境の記録（インフラのチームが書き、tools/deploy_gate.py が読む）
@@ -2545,12 +2544,6 @@ def slides_lib():
     return render_slides
 
 
-def pages_internal(written: list[tuple[dict, list[str]]]) -> list[str]:
-    """社内向けで、目録の pages が 出す の文書のファイル（Pages のサイトが非公開のときだけ載せる。backlog 121）。"""
-    s = lambda v: str(v or "").strip()
-    return [f for d, fs in written if s(d.get("audience")) == "社内" and s(d.get("pages")) == "出す" for f in fs]
-
-
 def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slides: str = "build", office_fit: str = "off",
            base_stamp: bool = True) -> dict:
     """slides: build（formats に pptx を持つ文書のスライドを作る。原本と生成器が作った時から変わっていなければ作り直さない）・
@@ -2939,12 +2932,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     links = resolve_links(pages, [n for n in pages if n not in ("index.html", TRACE)] + ["index.html", TRACE])
     for name, text in pages.items():   # 客先向けの頁は版の略号（req/v1 等）をフェーズゲートの呼び名にする
         (out / name).write_text(text if name == TRACE else REV.gate_words(text), encoding="utf-8")
-    listed = pages_internal(written)
-    if listed:
-        (out / PAGES_LIST).write_text("\n".join(listed) + "\n", encoding="utf-8")
-    elif (out / PAGES_LIST).exists():
-        (out / PAGES_LIST).unlink()
-    keep = {"index.html", TRACE, PAGES_LIST, "assets/doc.css", "assets/doc.js", *internal_files, *(f for _, fs in written for f in fs)}
+    keep = {"index.html", TRACE, "assets/doc.css", "assets/doc.js", *internal_files, *(f for _, fs in written for f in fs)}
     for old in generated_files(out):   # 目録から消えた文書・置き場所の変わった古い生成物を消す（Git で管理するため）
         if old.relative_to(out).as_posix() not in keep:
             old.unlink()

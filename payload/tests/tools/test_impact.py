@@ -119,3 +119,133 @@ def test_既定は前回の設計チームが読んだ要件の版_SHA_から比
     assert [c["id"] for c in res["changed"]] == ["BR-001"]
     assert impact.run(root, sha[:7], None)["changed"][0]["id"] == "BR-001"   # 短い SHA でも
     assert "前回の設計チームが読んだ" in impact.to_markdown(res)
+
+
+# ---------------------------------------------------------------- 確かめる段を選び、「起点 × 下流の文書」の組で出す（backlog 132。設計の文書 docs/onboarding-design.md の 6 章）
+def edit(root, rel, old, new):
+    p = root / rel
+    p.write_text(p.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+
+
+BR = "docs/01-requirements/02-business/business-requirements.yaml"
+FNS = "docs/02-design/01-functions/functions.yaml"
+
+
+def pair_files(res):
+    return {(p["origin"], p["file"]) for p in res["pairs"]}
+
+
+def test_設計の段を確かめるとき_起点は要件と決定の中で変わった_ID_下流は後の段の文書の組(tmp_path):
+    root = make(tmp_path)
+    edit(root, BR, "月末に締める", "20 日に締める")
+    res = impact.run_stage(root, "設計", "req/v1", None)
+    assert [o["id"] for o in res["origins"]] == ["BR-001"]
+    got = pair_files(res)
+    assert ("BR-001", FNS) in got                                        # 設計の機能一覧（FN-001 を引き継ぐ）
+    assert ("BR-001", "specs/design/main/rules/rl-01.yaml") in got
+    assert ("BR-001", "specs/unit/main/rl-01.yaml") in got
+    assert ("BR-001", "specs/features/main/order.feature") in got
+    assert not any(f.startswith("docs/01-requirements/") for _, f in got)   # 確かめる段より前の文書は出さない
+    pair = next(p for p in res["pairs"] if p["file"] == "specs/unit/main/rl-01.yaml")
+    assert pair["status"] == "要確認" and pair["rows"] and all("id" in r and "via" in r for r in pair["rows"])   # 行は組の内訳
+    assert pair["id"] == "BR-001>specs/unit/main/rl-01.yaml"
+
+
+def test_設計の側だけを直した_ID_は起点にしない(tmp_path):
+    root = make(tmp_path)
+    edit(root, FNS, "rules: [RL-01]", "rules: [RL-01], note2: 画面を足す")
+    res = impact.run_stage(root, "設計", "req/v1", None)
+    assert res["origins"] == [] and res["pairs"] == []
+    assert [c["id"] for c in impact.run(root, "req/v1", None)["changed"]] == ["FN-001"]   # 今の出し方（行の単位）は変えない
+
+
+def test_注記の欄だけ_言い換えだけの変更は要確認にしない(tmp_path):
+    root = make(tmp_path)
+    edit(root, BR, "change: 月末に締める}", "change: 月末に締める, status: 確定}")
+    res = impact.run_stage(root, "設計", "req/v1", None)
+    assert [(o["id"], o["kind"]) for o in res["origins"]] == [("BR-001", "注記だけ")]
+    assert res["pairs"] == []
+    (root / "docs/00-project").mkdir(parents=True, exist_ok=True)
+    (root / "docs/00-project/renames.yaml").write_text("state_values:\n  - {old: 受注を受ける, new: 受注受付}\n", encoding="utf-8")
+    edit(root, BR, "status: 確定", "status: 未確定")
+    edit(root, BR, "title: 受注を受ける", "title: 受注受付")
+    res = impact.run_stage(root, "設計", "req/v1", None)
+    assert [(o["id"], o["kind"]) for o in res["origins"]] == [("BR-001", "言い換えだけ")]
+    assert res["pairs"] == []
+    edit(root, BR, "月末に締める", "20 日に締める")                       # 中身が変われば要確認
+    res = impact.run_stage(root, "設計", "req/v1", None)
+    assert [(o["id"], o["kind"]) for o in res["origins"]] == [("BR-001", "中身")]
+    assert "change" in res["origins"][0]["fields"]
+    assert res["pairs"]
+
+
+def test_根拠の参照はたどらない(tmp_path):
+    root = make(tmp_path)
+    p = root / "specs/design/main/rules/rl-02.yaml"
+    p.write_text("id: RL-02\nbasis: [BR-001]\nrules:\n  - {id: R1, when: c, then: d}\n", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "2")
+    base = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    edit(root, BR, "月末に締める", "20 日に締める")
+    got = {f for _, f in pair_files(impact.run_stage(root, "設計", base, None))}
+    assert "specs/design/main/rules/rl-01.yaml" in got          # fn で FN-001 を指す（構造の参照）
+    assert "specs/design/main/rules/rl-02.yaml" not in got      # basis は根拠の参照（後の段が前の段を根拠に挙げるだけ）
+
+
+def test_組を記録し_確認済にすると_起点の中身がまた変わるまで出さない(tmp_path):
+    root = make(tmp_path)
+    edit(root, BR, "月末に締める", "20 日に締める")
+    res = impact.run_stage(root, "設計", "req/v1", None, record=True)
+    ledger = root / impact.REVIEWS
+    import yaml
+    items = yaml.safe_load(ledger.read_text(encoding="utf-8"))["items"]
+    assert {i["id"] for i in items} == {p["id"] for p in res["pairs"]} and all(i["status"] == "要確認" for i in items)
+    pid = "BR-001>specs/unit/main/rl-01.yaml"
+    impact.confirm(root, pid, by="設計の担当", result="直さなくてよい", note="締め日は単体テストの値に出ない", today="2026-12-25")
+    again = impact.run_stage(root, "設計", "req/v1", None)
+    assert pid not in {p["id"] for p in again["pairs"]}
+    assert pid in {p["id"] for p in again["confirmed"]}
+    row = next(i for i in yaml.safe_load(ledger.read_text(encoding="utf-8"))["items"] if i["id"] == pid)
+    assert (row["status"], row["result"], row["by"], row["on"]) == ("確認済", "直さなくてよい", "設計の担当", "2026-12-25")
+    edit(root, BR, "20 日に締める", "25 日に締める")                     # 起点の中身がまた変わった
+    res3 = impact.run_stage(root, "設計", "req/v1", None, record=True)
+    assert pid in {p["id"] for p in res3["pairs"]}
+    row = next(i for i in yaml.safe_load(ledger.read_text(encoding="utf-8"))["items"] if i["id"] == pid)
+    assert row["status"] == "要確認"
+    try:
+        impact.confirm(root, "BR-999>x.yaml", by="a", result="直した", note="", today="2026-12-25")
+        assert False
+    except LookupError:
+        pass
+    try:
+        impact.confirm(root, pid, by="a", result="見た", note="", today="2026-12-25")
+        assert False
+    except ValueError:
+        pass
+
+
+def test_入口は段と記録と確認を受け_組を文書ごとに出す(tmp_path, monkeypatch, capsys):
+    import sys
+    root = make(tmp_path)
+    edit(root, BR, "月末に締める", "20 日に締める")
+    monkeypatch.setattr(sys, "argv", ["impact.py", "--root", str(root), "--from", "req/v1", "--stage", "設計", "--record"])
+    assert impact.main() == 0
+    out = capsys.readouterr().out
+    assert "要確認の組: 4 件" in out and "BR-001>specs/unit/main/rl-01.yaml" in out
+    monkeypatch.setattr(sys, "argv", ["impact.py", "confirm", "BR-001>specs/unit/main/rl-01.yaml", "--root", str(root),
+                                      "--by", "設計の担当", "--result", "直した", "--note", "UT の期待値を直した"])
+    assert impact.main() == 0
+    monkeypatch.setattr(sys, "argv", ["impact.py", "--root", str(root), "--from", "req/v1", "--stage", "設計"])
+    assert impact.main() == 0
+    assert "要確認の組: 3 件" in capsys.readouterr().out
+
+
+def test_版は_git_を_1_回の呼び出しでまとめて読む(tmp_path, monkeypatch):
+    root = make(tmp_path)
+    calls = []
+    real = impact.subprocess.run
+    monkeypatch.setattr(impact.subprocess, "run", lambda cmd, *a, **k: (calls.append(cmd), real(cmd, *a, **k))[1])
+    snap = impact.snapshot(root, "req/v1")
+    assert BR in snap and "月末に締める" in snap[BR]
+    assert sum(1 for c in calls if "show" in c) == 0           # 1 ファイルずつ git show で読まない
+    assert len(calls) <= 3

@@ -18,7 +18,7 @@
 | 成果物ごとの表 | 章・記載項目・範囲と粒度。1 枚に複数の成果物を詰め、成果物の見出しの行に形式・作成の単位と、納入物は検収の基準、管理文書は確かめる会議・頻度・発注元の承認の要否を書く |
 | 原本 | 汎用版の既定 `templates/standards/deliverable-definitions.yaml` と、案件の差分 `docs/00-project/deliverable-definitions.yaml`（同じ章は差し替え、無い章は足す）。章の名前と並びは目録 |
 | 検査 | spec_check の N3（成果物一覧と定義書の ID の食い違い。エラー）・N4（案件の定義の形や指す先の誤りはエラー、定義の無い章と社内の語は警告。中）・N5（客先向けの生成物の社内の語。中）・N6（作成の要否を人が決めていない成果物。高。承認のゲートではエラー） |
-| 社内の語の原本 | `templates/standards/customer-words.yaml`（AI の語・担当の呼び名・道具の名前と操作・版の管理の語。定義書だけは道具と原本の名前も）。読むのは `tools/customer_words.py` の `find(text, root, definition)` |
+| 社内の語の原本 | `templates/standards/customer-words.yaml`（AI の語・担当の定義の名前・道具の名前と操作・版の管理の語。定義書だけは担当のチームの呼び名と、道具と原本の名前も。案件のほかの文書の「開発側の設計チーム」は体制の役割の名前なので当てない）。読むのは `tools/customer_words.py` の `find(text, root, definition)` |
 
 あわせて直したもの:
 

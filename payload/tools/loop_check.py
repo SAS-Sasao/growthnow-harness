@@ -46,6 +46,7 @@ BIND_DIRS = (STEPS, E2E, EXTERNAL)        # シナリオを結び付ける所（
 DEPENDENCY_FILES = ("pyproject.toml", "uv.lock", "package.json", "package-lock.json")   # 環境の担当が書く依存の定義（実装に数えない）
 TEST_DIRS = (STEPS, UNIT, E2E, EXTERNAL)  # 実装と混ぜない（DL3）
 RED_DIRS = (STEPS, UNIT)                  # 赤の記録が要る（DL4）。e2e は画面ができてから回すので外す
+# tests/external も外す: 相手（本物・模擬）の無い所では外部結合の赤を見られない。赤は周の報告に書く（build-loop 2.5 の 1）
 RED_KEYS = ("対象", "未実装", "テストの誤り", "未確認", "通る", "許した")
 RED_RE = re.compile(r"^Red-Check:\s*exit=(\d+)((?:\s+\S+=\d+)*)\s*$", re.M)
 GREEN_TITLE = re.compile(r"^(feat|fix): 緑[ 　]")

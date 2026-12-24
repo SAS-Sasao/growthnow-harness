@@ -26,6 +26,8 @@ REVIEW_DIR = f"{STAGES['P']}/{REVIEW_FOLDER}"
 REVIEW_TEMPLATE = "雛形"
 REVIEW_LEDGERS = "取り込んだ台帳"
 REVIEW_PREFIX = "DOC-P15_レビュー指摘表_"
+REVIEW_INNER_PREFIX = f"_{REVIEW_PREFIX}社内_"   # 社内（受託側の中）のレビューの台帳。客先に渡さない
+REVIEW_INNER_SUMMARY = "_DOC-P15_内部レビューの集計_社内.xlsx"   # 社内の集計
 
 # 人が置くものの受け口（名前が _ で始まるので、作り直し・--check・Pages の外）
 INCOMING = "_incoming"
@@ -86,6 +88,11 @@ def item_file(d: dict, name: str, base: str | None = None) -> str:
 def review_name(d: dict) -> str:
     """DOC-P15_レビュー指摘表_{成果物 ID}_{成果物のファイル名}.xlsx（Pages に出さない文書も、台帳の名前に _ は付けない）。"""
     return f"{REVIEW_PREFIX}{d['id']}_{file_part(d)}.xlsx"
+
+
+def review_inner_name(d: dict) -> str:
+    """_DOC-P15_レビュー指摘表_社内_{成果物 ID}_{成果物のファイル名}.xlsx。"""
+    return f"{REVIEW_INNER_PREFIX}{d['id']}_{file_part(d)}.xlsx"
 
 
 # ---------------------------------------------------------------- 探す・受け口

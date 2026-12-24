@@ -14,7 +14,7 @@ CHECKED_KINDS = ("RFP", "IN", "RQ", "TM", "SH", "Q", "INQ", "BR", "BP", "FN", "N
                  "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "CE", "DA", "TL")
 # 原本にあるが、実在を Y3 が見ない接頭（定義の場所が ID の登録簿に無い。汎用版の backlog 272）
 # 画面の型 PT と共通部品 PA は、画面の共通化の検査（tools/common_scan.py の UI）が見る
-UNCHECKED_KINDS = ("BK", "CF", "CM", "CP", "CS", "CT", "DF", "EC", "ENV", "FL", "IM", "IP", "LA", "LS", "MAP", "MC", "MIG", "MN",
+UNCHECKED_KINDS = ("BK", "CF", "CM", "CP", "CR", "CS", "CT", "DF", "EC", "ENV", "FL", "IM", "IP", "LA", "LS", "MAP", "MC", "MIG", "MN",
                    "MP", "MR", "MS", "MSG", "MT", "NW", "OC", "PA", "PH", "PT", "SK", "SS", "SV", "TR")
 KINDS = CHECKED_KINDS + UNCHECKED_KINDS
 
@@ -26,7 +26,7 @@ def of(*kinds: str, capture: bool = False) -> str:
 
 
 # 新しく振る番号の書式（桁を含む。合わなければ道具がエラーを出すので、黙って通ることはない）
-FORMAT = {"CE": r"CE-\d{3}", "DA": r"DA-\d{2}", "IB": r"IB-\d{4,}", "SS": r"SS-\d{2}"}
+FORMAT = {"CE": r"CE-\d{3}", "CR": r"CR-\d{3,}", "DA": r"DA-\d{2}", "IB": r"IB-\d{4,}", "SS": r"SS-\d{2}"}
 
 # 参照の項目で読む ID。問合せの候補の番号（C-SC-NN）は画面の ID と読まない
 REF_RE = re.compile(rf"\b(?<!\bC-)((?:{'|'.join(CHECKED_KINDS)})-\d+)\b")

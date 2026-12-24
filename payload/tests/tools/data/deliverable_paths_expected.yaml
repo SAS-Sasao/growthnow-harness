@@ -23,6 +23,7 @@ documents:
   DOC-P15: {dir: 10-PJ管理/DOC-P15_レビュー指摘表, stem: DOC-P15_レビュー指摘表, formats: [], legacy: 10-pm/DOC-P15_レビュー指摘表}
   DOC-P16: {dir: 10-PJ管理/DOC-P16_フェーズ完了台帳, stem: DOC-P16_フェーズ完了台帳, formats: [xlsx, html], legacy: 10-pm/DOC-P16_フェーズ完了台帳}
   DOC-P17: {dir: 10-PJ管理/DOC-P17_現行の変更の追随台帳, stem: DOC-P17_現行の変更の追随台帳, formats: [html], legacy: 10-pm/DOC-P17_現行の変更の追随台帳}
+  DOC-P18: {dir: 10-PJ管理/DOC-P18_変更管理台帳, stem: DOC-P18_変更管理台帳, formats: [xlsx], legacy: 10-pm/DOC-P18_変更管理台帳}
   DOC-P90: {dir: 10-PJ管理/DOC-P90_見積内訳_社内用, stem: _DOC-P90_見積内訳_社内用, formats: [pptx], legacy: 10-pm/_DOC-P90_見積内訳_社内用}
 
   DOC-R01: {dir: 20-要件定義/DOC-R01_業務要件定義書, stem: DOC-R01_業務要件定義書, formats: [html, pptx, xlsx], legacy: 20-requirements/DOC-R01_業務要件定義書}

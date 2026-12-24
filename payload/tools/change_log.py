@@ -122,7 +122,7 @@ def candidates(root: pathlib.Path, today: dt.date | None = None) -> list[dict]:
         import review_sheet as RS
         names = _doc_names(root)
         for p in sorted(folder.glob("*.xlsx")):
-            if p.name.startswith("~"):
+            if p.name.startswith("~") or RS.is_internal(p):   # 社内のレビューの指摘は、依頼の起票の元にしない
                 continue
             pr = RS.parse(p)
             if pr["error"]:

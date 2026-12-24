@@ -11,11 +11,12 @@ from __future__ import annotations
 import pathlib
 import re
 
+import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
 import review_sheet as RS
 
-FILE = "_DOC-P15_レビューの工数_社内.xlsx"
+FILE = DP.REVIEW_EFFORT
 MARK = "レビューの工数_社内"
 SHEET = "工数の記録"
 DOCS_SHEET = "成果物"
@@ -134,7 +135,8 @@ def _valid_hours(v) -> bool:
 
 
 def aggregate(rows: list[dict]) -> tuple[dict, dict]:
-    """(回ごと {(成果物 ID, 回): {rtype, people, review_h, fix_h}}, 人ごと {人: {role, review_h, fix_h}})。作業が一覧に無い行は数えない。"""
+    """(回ごと {(成果物 ID, 回, 種類): {rtype, people, review_h, fix_h}}, 人ごと {人: {role, review_h, fix_h}})。作業が一覧に無い行は数えない。
+    回は客先と回す台帳と社内の台帳でそれぞれ 1 から振るので、種類ごとに分ける。"""
     rounds: dict = {}
     persons: dict = {}
     for x in rows:
@@ -144,7 +146,8 @@ def aggregate(rows: list[dict]) -> tuple[dict, dict]:
             continue
         h = RS._num(x.get("hours"))
         if n is not None:
-            box = rounds.setdefault((RS._s(x.get("did")), n), {"rtype": RS._s(x.get("rtype")), "people": set(), "review_h": 0.0, "fix_h": 0.0})
+            box = rounds.setdefault((RS._s(x.get("did")), n, RS._s(x.get("rtype"))),
+                                    {"rtype": RS._s(x.get("rtype")), "people": set(), "review_h": 0.0, "fix_h": 0.0})
             box[key] += h
             if key == "review_h" and who:
                 box["people"].add(who)
@@ -213,10 +216,11 @@ def check(files: list[pathlib.Path], ctx, infos: list[dict]) -> list[dict]:
     for msg in mismatches(*aggregate(pr["rows"])):
         add("error", "RV3", msg, name)
     # 台帳の「レビューの記録」との突き合わせ（置いた台帳の分だけ）
-    have = {(RS._s(x.get("did")), RS._round(x.get("round")), RS._s(x.get("person")), RS._s(x.get("work"))) for x in pr["rows"]}
+    have = {(RS._s(x.get("did")), RS._round(x.get("round")), RS._s(x.get("person")), RS._s(x.get("work")), RS._s(x.get("rtype")))
+            for x in pr["rows"]}
     for i in infos:
         for x in i.get("log") or []:
-            key = (i.get("did"), RS._round(x.get("round")), RS._s(x.get("person")), RS._s(x.get("work")))
+            key = (i.get("did"), RS._round(x.get("round")), RS._s(x.get("person")), RS._s(x.get("work")), RS._s(x.get("rtype")))
             if all(key) and key not in have:
                 add("warn", "RV15", f"{key[1]} 回目の {key[2]}（{key[3]}）の時間が工数の記録に無い（{i['did']}）", name)
     return out

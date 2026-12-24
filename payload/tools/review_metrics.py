@@ -98,12 +98,13 @@ def load_analysis(root: pathlib.Path | None, text: str | None = None) -> dict:
     return data
 
 
-def item_key(doc: str, row: dict) -> tuple[str, str, str]:
-    return doc, RS._s(row.get("round")), RS._s(row.get("no"))
+def item_key(doc: str, row: dict, internal: bool = False) -> tuple[str, str, str, bool]:
+    return doc, RS._s(row.get("round")), RS._s(row.get("no")), internal
 
 
 def items_of(data: dict) -> dict[tuple[str, str, str], dict]:
-    return {(RS._s(x.get("doc")), RS._s(x.get("round")), RS._s(x.get("no"))): x for x in data.get("items") or [] if isinstance(x, dict)}
+    return {(RS._s(x.get("doc")), RS._s(x.get("round")), RS._s(x.get("no")), RS._s(x.get("rtype")) == RS.INTERNAL_TYPE): x
+            for x in data.get("items") or [] if isinstance(x, dict)}
 
 
 def needs_analysis(row: dict) -> bool:
@@ -119,7 +120,7 @@ def gaps(data: dict, infos: list[dict]) -> list[dict]:
         for r in i.get("rows") or []:
             if not needs_analysis(r) or "policy" not in r:
                 continue
-            x = have.get(item_key(i["did"], r)) or {}
+            x = have.get(item_key(i["did"], r, i.get("internal", False))) or {}
             miss = [lb for k, lb, _ in INTERNAL_FIELDS
                     if not RS._s(x.get(k)) and (k != "spread_done" or RS._s(r.get("spread")) == "有")]
             if miss:
@@ -136,9 +137,10 @@ def analysis_text(root: pathlib.Path, infos: list[dict], sizes: dict[str, tuple[
     new = []
     for i in infos:
         for r in i.get("rows") or []:
-            key = item_key(i["did"], r)
+            key = item_key(i["did"], r, i.get("internal", False))
             if needs_analysis(r) and key not in have:
-                row = {"doc": key[0], "round": _int(key[1]), "no": _int(key[2]), **{k: None for k, _, _ in INTERNAL_FIELDS}}
+                row = {"doc": key[0], **({"rtype": RS.INTERNAL_TYPE} if key[3] else {}), "round": _int(key[1]), "no": _int(key[2]),
+                       **{k: None for k, _, _ in INTERNAL_FIELDS}}
                 have[key] = row
                 new.append(row)
     grown = {did: {"size": n, "unit": u} for did, (n, u) in sizes.items() if did not in data["sizes"]}
@@ -304,14 +306,17 @@ def legacy_review_hours(pr: dict) -> float:
     return sum(RS._num(r.get("review_h")) for r in _live(pr))
 
 
-def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None, review_hours: float = 0.0) -> dict:
+def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None, review_hours: float = 0.0,
+            inner: dict | None = None) -> dict:
     """品質の指標（設計 1.3。社内の集計に出す）。出せない値は None。actions は打つ手。
     review_hours は社内の工数の記録のレビューの工数（無ければ前の形の台帳のヘッダと行の工数）。
-    指摘効率（件数 ÷ レビューの工数）と 2 つの密度の式は IPA「続 定量的品質予測のススメ」のレビューの指標。"""
+    指摘効率（件数 ÷ レビューの工数）と 2 つの密度の式は IPA「続 定量的品質予測のススメ」のレビューの指標。
+    inner は社内の台帳（内部レビューの指摘。pr は客先と回す台帳）。指標は両方の指摘を数え、inner の指摘は内部に数える。"""
     import datetime as dt
     today = RS._date(today) or dt.date.today()
-    live = _live(pr)
-    have = set(pr.get("keys") or [])
+    mine, theirs = _live(pr), _live(inner) if inner else []
+    live = mine + theirs
+    have = set(pr.get("keys") or []) | set((inner or {}).get("keys") or [])
     log = pr.get("log") or []
     n, unit = size if size else (None, "")
     fixed = [r for r in live if RS._s(r.get("policy")) == "修正する"]
@@ -330,11 +335,11 @@ def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None, re
         out["review_density"] = hours / n
     if "severity" in have:
         out["high"] = sum(1 for r in live if RS._s(r.get("severity")) == "高")
-    types = RS.rtype_of(log)
-    kinds = [types.get(RS._round(r.get("round"))) for r in live]
-    inner, outer = kinds.count(RS.INTERNAL_TYPE), kinds.count(RS.CUSTOMER_TYPE)
-    if inner + outer:
-        out["internal_ratio"] = inner / (inner + outer)
+    types = RS.rtype_of(log)   # 回は台帳ごとに 1 から振るので、社内の台帳の回と混ぜて引かない
+    kinds = [types.get(RS._round(r.get("round"))) for r in mine] + [RS.INTERNAL_TYPE] * len(theirs)
+    n_in, n_out = kinds.count(RS.INTERNAL_TYPE), kinds.count(RS.CUSTOMER_TYPE)
+    if n_in + n_out:
+        out["internal_ratio"] = n_in / (n_in + n_out)
     causes: dict[str, int] = {}
     for r in fixed:
         c = RS._s(r.get("cause"))

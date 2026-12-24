@@ -26,7 +26,7 @@
 その項目の id・章の番号が目録でその原本から作る章）だけ。
 
 台帳のシート（管理の台帳の設計 2026-12-24。前の形〔2026-12-21 の形・19 列の形〕の台帳も見出しの名前で読める）:
-- レビューの記録: 1 行 = 1 人 × 1 回（回・種類〈内部/客先〉・対象の版と範囲・規模・実施日・形式・人・役割・作業）
+- レビューの記録: 1 行 = 1 人 × 1 回（回・種類〈客先と回す台帳は客先・社内の台帳は内部〉・対象の版と範囲・規模・実施日・形式・人・役割・作業）
 - 指摘: 上にヘッダの欄（レビュー者・指摘対応者・起票日・レビュー日・完了日。完了日のほかは数式）、下に 1 行 1 指摘の表
   （回・区分・重要度・起票日・対応方針・原因・反映した版・横展開・対応期限・回答日・確認日・状態）。発注元が書く欄と開発側が書く欄で見出しの色を分ける
   （発注元は濃い藍に白の字・開発側は薄い藍に墨の字。印刷しても濃さで分かる）
@@ -35,6 +35,9 @@
 - 記入のしかた: 指摘の流れ・完了の条件・欄ごとの書き方・区分・重要度・対応方針・原因の定義
 - 関係者: 人の一覧と側（関係者の短い呼び名と PJ の体制の個人）。人が足せる（名前つき範囲は値の数で伸び縮みする）
 - 出典と生成・リスト（隠す。決まった一覧）
+内部レビュー（受託側の中）の指摘は客先と回す台帳に置かない（2026-12-24 の決め）。同じ形の社内の台帳（_DOC-P15_レビュー指摘表_社内_…）
+に分け、取込はファイル名で台帳の区分を見て、レビューの種類が違う行や回の分からない指摘があれば取り込まない（RV16）。
+客先と共有する集計・完了の判定は客先の台帳だけを数え、内部で取れた割合などの品質の指標は両方を数えて社内の集計に出す。
 工数は社内の管理なので客先の台帳に書かない（2026-12-24 の決め）。社内の工数の記録（tools/review_effort.py。
 雛形は _DOC-P15_レビューの工数_社内.xlsx）に書き、人ごとの工数・指摘の密度・指摘の効率は社内の集計にだけ出す。
 社内だけの欄（作り込み工程・仕組みで止められたか・再発防止の行き先・横展開の済み）は
@@ -69,16 +72,18 @@ README = f"""# 客先のレビュー指摘表（DOC-P15）
 | 置き場所 | 中身 |
 |---|---|
 | `{TEMPLATE_DIR}/` | **空の雛形**（成果物ごと）。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す |
+| `{TEMPLATE_DIR}/_DOC-P15_レビュー指摘表_社内_…` | **社内だけ。** 内部レビュー（受託側の中）の指摘の台帳の雛形。客先に渡さない。社内の置き場所で回し、取込は客先の台帳と分けて扱う |
 | `{RECEIVED_DIR}/` | 共有の場から落として取り込んだ、成果物ごとに最新の台帳（`review_sheet.py import --apply` が置く） |
-| `DOC-P15_レビュー指摘の集計.xlsx` | 全シート集計（成果物ごと・人ごと・全指摘・完了と結論・区分と原因）。取り込むたびに作り直す（`tools/review_summary.py`。古いかは `--check`）。客先と共有してよい |
-| `{TEMPLATE_DIR}/_DOC-P15_レビューの工数_社内.xlsx` | **社内だけ。** レビューと指摘の対応にかけた工数の記録。開発側の置き場所で書き、台帳と一緒に取り込む |
-| `_DOC-P15_レビューの工数と品質_社内.xlsx` | **社内だけ。** 回と人ごとの工数・指摘の密度・指摘の効率・打つ手。客先には渡さない |
+| `DOC-P15_レビュー指摘の集計.xlsx` | 全シート集計（成果物ごと・人ごと・全指摘・完了と結論・区分と原因）。客先と行うレビューだけを数える。取り込むたびに作り直す（`tools/review_summary.py`。古いかは `--check`）。客先と共有してよい |
+| `{TEMPLATE_DIR}/{DP.REVIEW_EFFORT}` | **社内だけ。** レビューと指摘の対応にかけた工数の記録。開発側の置き場所で書き、台帳と一緒に取り込む |
+| `{DP.REVIEW_INNER_SUMMARY}` | **社内だけ。** 回と人ごとの工数・指摘の密度・指摘の効率・打つ手・内部レビューの指摘。客先には渡さない |
 
 **実際の台帳は共有の場で回す。** ここの雛形に指摘を書いても、どこにも反映されない。
 
 取り込むとき:
 
-1. 共有の場から台帳（成果物ごとの xlsx）を落とし、`{INCOMING}/` に置く。工数の記録（`_DOC-P15_レビューの工数_社内.xlsx`）も同じ場所に置く
+1. 共有の場から台帳（成果物ごとの xlsx）を落とし、`{INCOMING}/` に置く。社内の台帳と工数の記録（`{DP.REVIEW_EFFORT}`）も同じ場所に置く。
+   内部レビューの指摘は社内の台帳に、客先と行うレビューの指摘は客先と回す台帳に書く。混ざっていれば取り込まない（RV16）
 2. `uv run python tools/review_sheet.py check` で確認する（欠け・閉じ方・回答の遅れ・列のずれ・起票の漏れ など）
 3. `uv run python tools/review_sheet.py import` で案を見る（集計・完了の判定と品質の指標・WBS の案・対応が要る指摘）
 4. `uv run python tools/review_sheet.py import --apply` で取り込む（置いた台帳は `{DONE}/{{日時}}/review/` に移る）
@@ -129,6 +134,10 @@ POLICIES = [p for p, _ in POLICY_DEFS]
 CAUSES = [c for c, _, _ in CAUSE_DEFS]
 ORIGIN = {c: o for c, _, o in CAUSE_DEFS}
 CUSTOMER_TYPE, INTERNAL_TYPE = "客先", "内部"
+# 内部レビュー（受託側の中だけ）の指摘は、客先と回す台帳に置かず社内の台帳に分ける（2026-12-24 の決め）。ファイル名で台帳の区分を見て、
+# レビューの記録の「レビューの種類」がそれと違えば取込を止める（RV16）
+INNER_MARK = "指摘表_社内"
+INNER_LABELS = {"reviewers": "レビュー者（社内）", "handlers": "指摘対応者（社内）"}
 REVIEW_TYPES = [INTERNAL_TYPE, CUSTOMER_TYPE]
 REVIEW_FORMS = ["会議", "持ち回り"]
 WORK_REVIEW, WORK_FIX = "レビュー", "指摘の対応"
@@ -142,7 +151,9 @@ SIDE_FILL = {CUSTOMER: "indigo", VENDOR: "indigo_light", BOTH: "rule"}   # style
 SIDE_INK = {CUSTOMER: "white", VENDOR: "ink", BOTH: "ink"}
 SIDE_BAND = {CUSTOMER: "発注元（レビュー者）が書く", VENDOR: "開発側（指摘対応者）が書く", BOTH: "レビュー・対応をした人が書く"}
 
+INNER_BAND = {CUSTOMER: "レビューした人が書く", VENDOR: "指摘に対応した人が書く", BOTH: SIDE_BAND[BOTH]}
 VERDICTS = ["合格", "条件つき合格", "再レビュー"]
+INNER_TITLE = "（社内のレビュー。客先に渡さない）"
 VERDICT_DEFS = [
     ("合格", "成果物をそのまま次へ進めてよい"),
     ("条件つき合格", "残りの指摘を対応期限までに直すことを条件に、次へ進めてよい。条件を書く"),
@@ -354,11 +365,12 @@ def file_name(d: dict) -> str:
     return DP.review_name(d)
 
 
-def existing(folder: pathlib.Path, did: str) -> pathlib.Path | None:
-    """同じ成果物 ID の台帳（名前が変わっていても ID で探す）。"""
+def existing(folder: pathlib.Path, did: str, internal: bool = False) -> pathlib.Path | None:
+    """同じ成果物 ID の台帳（名前が変わっていても ID で探す）。internal は社内のレビューの台帳。"""
     if not folder.is_dir():
         return None
-    return next((p for p in sorted(folder.glob(f"{PREFIX}{did}_*.xlsx")) if not p.name.startswith("~$")), None)
+    prefix = DP.REVIEW_INNER_PREFIX if internal else PREFIX
+    return next((p for p in sorted(folder.glob(f"{prefix}{did}_*.xlsx")) if not p.name.startswith("~$")), None)
 
 
 def ensure(folder: pathlib.Path, docs: list[dict], people: list[tuple[str, str]], lists: dict | None = None,
@@ -382,6 +394,8 @@ def ensure(folder: pathlib.Path, docs: list[dict], people: list[tuple[str, str]]
             build(p, d, who, lists, today, side_of_)
             new.append(p)
         allp.append(p)
+        if existing(folder, str(d["id"]), internal=True) is None:   # 社内のレビューの台帳（一覧には数えない）
+            build(folder / DP.review_inner_name(d), d, people, lists, today, sides, internal=True)
     import review_effort as RE
     if docs and not (folder / RE.FILE).exists():   # 社内の工数の記録（台帳の一覧には数えない）
         RE.build(folder / RE.FILE, docs, people, sides, lists, today)
@@ -395,8 +409,8 @@ def _blank_ledger(pr: dict) -> bool:
 def drop_blank(folder: pathlib.Path, ids: list[str]) -> list[pathlib.Path]:
     """作らないと決めた文書の台帳の雛形を消す。指摘の行もヘッダの値も無いものだけ（人が書いた台帳は残す）。消したファイル。"""
     gone = []
-    for did in ids:
-        p = existing(folder, did)
+    for did, internal in ((i, k) for i in ids for k in (False, True)):
+        p = existing(folder, did, internal)
         if p is None:
             continue
         if _blank_ledger(parse(p)):
@@ -472,24 +486,28 @@ def note(ws, r: int, text: str, span: int, width: float) -> None:
 
 
 def build(path: pathlib.Path, d: dict, people: list[tuple[str, str]], lists: dict | None = None, today: str = "",
-          sides: dict | None = None) -> None:
-    """空の台帳を 1 つ作る。sides は呼び名 → 側（無ければ呼び名に「開発側」を含むものだけ開発側、ほかは空きで人が選ぶ）。"""
+          sides: dict | None = None, internal: bool = False) -> None:
+    """空の台帳を 1 つ作る。sides は呼び名 → 側（無ければ呼び名に「開発側」を含むものだけ開発側、ほかは空きで人が選ぶ）。
+    internal は社内のレビューの台帳（客先に渡さない。レビューの種類は内部だけを選べる）。"""
     import render_forms
     from openpyxl import Workbook
     lists = {**(lists or {}), **FIXED_LISTS}
+    lists["review_type"] = {**lists["review_type"], "values": [INTERNAL_TYPE if internal else CUSTOMER_TYPE]}
     wb = Workbook()
     ST.excel_workbook(wb)
     ws = wb.active
     ws.title = LOG_SHEET
-    log_sheet(wb, ws, d, lists)
-    finding_sheet(wb, wb.create_sheet(SHEET), d, lists)
-    conclusion_sheet(wb, wb.create_sheet(CONCL_SHEET), d, lists)
-    summary_sheet(wb, d)
-    guide_sheet(wb)
+    log_sheet(wb, ws, d, lists, internal)
+    finding_sheet(wb, wb.create_sheet(SHEET), d, lists, internal)
+    conclusion_sheet(wb, wb.create_sheet(CONCL_SHEET), d, lists, internal)
+    summary_sheet(wb, d, internal)
+    guide_sheet(wb, internal)
     people_sheet(wb, people, {n: (sides or {}).get(n) or (VENDOR if VENDOR in n else "") for n, _ in people}, lists)
     wb.active = 0
-    render_forms.source_sheet(wb, f"本表は「{d.get('name')}」のレビュー指摘の台帳の雛形で、生成器が作った。共有の場（SharePoint 等）"
-                                  "に置いて発注元と回し、行は人が書く。ヘッダの欄と集計のシートは数式で、行を直すと変わる。",
+    where = ("社内の置き場所に置き、客先に渡さない。内部レビュー（受託側の中）の指摘だけを書く。" if internal
+             else "共有の場（SharePoint 等）に置いて発注元と回す。客先と行うレビューの指摘だけを書く。")
+    render_forms.source_sheet(wb, f"本表は「{d.get('name')}」のレビュー指摘の台帳の雛形で、生成器が作った。{where}"
+                                  "行は人が書く。ヘッダの欄と集計のシートは数式で、行を直すと変わる。",
                               {"date": today or "—", "revisions": None})
     render_forms.finish_book(wb, {})
     wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
@@ -506,11 +524,11 @@ def _side_cell(c, side: str, bold: bool = True) -> None:
     c.font = _font(bold=bold, color=ST.color(SIDE_INK[side]))
 
 
-def _band(ws, r: int, spans: list[tuple[str, int, int]]) -> None:
+def _band(ws, r: int, spans: list[tuple[str, int, int]], internal: bool = False) -> None:
     """書く側の帯（列のまとまりの上）。色だけに頼らず、文字でも書く側を示す。"""
     from openpyxl.styles import Alignment
     for side, c0, c1 in spans:
-        c = ws.cell(row=r, column=c0, value=SIDE_BAND[side] if c1 > c0 else side)
+        c = ws.cell(row=r, column=c0, value=(INNER_BAND if internal else SIDE_BAND)[side] if c1 > c0 else side)
         for j in range(c0, c1 + 1):
             _side_cell(ws.cell(row=r, column=j), side)
         c.alignment = Alignment(horizontal="center", vertical="center")
@@ -535,28 +553,28 @@ def _log_rng(key: str, fixed: bool = True) -> str:
     return f"{quote(LOG_SHEET)}!${col}${LOG_FIRST}:${col}${LOG_FIRST + LOG_ROWS - 1}"
 
 
-def head_formula(key: str, i: int = 0) -> str:
+def head_formula(key: str, i: int = 0, internal: bool = False) -> str:
     """ヘッダの欄の数式（完了日は人が書くので無い）。"""
     if key in ("reviewers", "handlers"):
         return f'=IFERROR(INDEX({_log_rng("person")},MATCH({i + 1},{_log_rng(key)},0)),"")'
     if key == "raised":
         r = f"${_L('raised')}${FIRST}:${_L('raised')}${FIRST + ROWS - 1}"
-        cond = f'{_log_rng("rtype")},"{CUSTOMER_TYPE}"'   # 内部レビューの指摘（客先のレビュー日より前）は除く（derived_head と同じ）
+        cond = f'{_log_rng("rtype")},"{INTERNAL_TYPE if internal else CUSTOMER_TYPE}"'   # derived_head と同じ
         first = f'_xlfn.MINIFS({_log_rng("date")},{cond})'
         return (f'=IF(COUNT({r})=0,"",IF(COUNTIFS({cond},{_log_rng("date")},"<>")=0,MIN({r}),'
                 f'IF(COUNTIF({r},">="&{first})=0,MIN({r}),_xlfn.MINIFS({r},{r},">="&{first}))))')
     if key == "reviewed":
-        cond = f'{_log_rng("rtype")},"{CUSTOMER_TYPE}"'
+        cond = f'{_log_rng("rtype")},"{INTERNAL_TYPE if internal else CUSTOMER_TYPE}"'
         return (f'=IF(COUNTIFS({cond},{_log_rng("date")},"<>")=0,"",'
                 f'_xlfn.MINIFS({_log_rng("date")},{cond}))')
     return ""
 
 
-def head_block(ws) -> None:
+def head_block(ws, internal: bool = False) -> None:
     """ヘッダの欄（表の上）: 発注元の欄は A:C に見出し・D からが値、開発側の欄は対応方針の列に見出し・右に値。人の欄は 5 行。"""
     from openpyxl.styles import Alignment, Border, Side
     from openpyxl.utils import coordinate_to_tuple
-    _band(ws, BAND, [(CUSTOMER, 1, SPLIT - 1), (VENDOR, SPLIT, len(COLS))])
+    _band(ws, BAND, [(CUSTOMER, 1, SPLIT - 1), (VENDOR, SPLIT, len(COLS))], internal)
     line = Side(style="thin", color=ST.color("rule"))
     lab_cols = {CUSTOMER: (1, C["where"]), VENDOR: (SPLIT, SPLIT)}
     val_end = {CUSTOMER: SPLIT - 1, VENDOR: len(COLS)}
@@ -565,7 +583,7 @@ def head_block(ws) -> None:
         r0, _ = coordinate_to_tuple(cells[k][0])
         l0, l1 = lab_cols[side]
         width = sum(COLS[j - 1][2] for j in range(l0, l1 + 1))
-        c = ws.cell(row=r0, column=l0, value=head(lb, width))
+        c = ws.cell(row=r0, column=l0, value=head(INNER_LABELS.get(k, lb) if internal else lb, width))
         for rr in range(r0, r0 + n):
             for j in range(l0, l1 + 1):
                 _side_cell(ws.cell(row=rr, column=j), side)
@@ -580,7 +598,7 @@ def head_block(ws) -> None:
                 v = ws.cell(row=r, column=j)
                 v.border = Border(top=line, bottom=line, left=line if j == cc else None, right=line if j == val_end[side] else None)
                 v.font = _font(color=ST.color("ink"))
-            v0 = ws.cell(row=r, column=cc, value=head_formula(k, i) or None)
+            v0 = ws.cell(row=r, column=cc, value=head_formula(k, i, internal) or None)
             v0.alignment = Alignment(horizontal="right" if kind == "hours" else "center" if kind == "date" else "left", vertical="center")
             if kind == "date":
                 v0.number_format = DATE_FMT
@@ -620,20 +638,20 @@ def _validations(wb, ws, cols: list[tuple[int, str]], first: int, last: int, lis
             ws.add_data_validation(dv)
 
 
-def log_sheet(wb, ws, d: dict, lists: dict) -> None:
+def log_sheet(wb, ws, d: dict, lists: dict, internal: bool = False) -> None:
     """レビューの記録: 1 行 = 1 人 × 1 回。工数とヘッダの人はここから数式で出る。"""
     from openpyxl.styles import Alignment
     from openpyxl.utils import get_column_letter
     last = LOG_FIRST + LOG_ROWS - 1
     width = sum(c[2] for c in LOG_COLS)
-    ST.excel_title(ws.cell(row=1, column=1, value=f"{d.get('name')} のレビューの記録"))
+    ST.excel_title(ws.cell(row=1, column=1, value=f"{d.get('name')} のレビューの記録{INNER_TITLE if internal else ''}"))
     ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(LOG_COLS))
     note(ws, 2, "レビューの回ごとに、レビューした人と指摘に対応した人を 1 人 1 行で書く。同じ人が両方したら 2 行に分ける。"
                 "指摘のシートのヘッダの欄（レビュー者・指摘対応者・レビュー日）は、この表から数式で出る。役割は関係者の一覧から出る。",
          len(LOG_COLS), width)
     for j, (_, _, w, _, _) in enumerate(LOG_COLS, 1):
         ws.column_dimensions[get_column_letter(j)].width = w
-    _band(ws, LOG_HEAD - 1, _runs([c[4] for c in LOG_COLS]))
+    _band(ws, LOG_HEAD - 1, _runs([c[4] for c in LOG_COLS]), internal)
     for j, (_, lb, w, _, _) in enumerate(LOG_COLS, 1):
         ws.cell(row=LOG_HEAD, column=j, value=head(lb, w))
     ST.excel_table(ws, LOG_HEAD, 1, last, len(LOG_COLS), id_col=None)
@@ -653,7 +671,7 @@ def log_sheet(wb, ws, d: dict, lists: dict) -> None:
                 c.number_format = DATE_FMT
         p = f"${person}{r}"
         ws.cell(row=r, column=LC["role"], value=f'=IF({p}="","",IFERROR(VLOOKUP({p},{sq}!$A$5:$C$1000,3,FALSE)&"",""))')
-        for key, side_, work_ in (("reviewers", CUSTOMER, WORK_REVIEW), ("handlers", VENDOR, WORK_FIX)):
+        for key, side_, work_ in (("reviewers", VENDOR if internal else CUSTOMER, WORK_REVIEW), ("handlers", VENDOR, WORK_FIX)):
             j = LOG_HELP[key]
             col = get_column_letter(j)
             ws.cell(row=r, column=j, value=(
@@ -674,27 +692,29 @@ def log_sheet(wb, ws, d: dict, lists: dict) -> None:
     DL.print_setup(ws, (LOG_HEAD - 1, LOG_HEAD), ST.excel_page({"orientation": "landscape"}), freeze=f"B{LOG_FIRST}")
 
 
-def finding_sheet(wb, ws, d: dict, lists: dict) -> None:
+def finding_sheet(wb, ws, d: dict, lists: dict, internal: bool = False) -> None:
     from openpyxl.formatting.rule import Rule
     from openpyxl.styles import Alignment
     from openpyxl.styles.differential import DifferentialStyle
     from openpyxl.utils import get_column_letter
     last = FIRST + ROWS - 1
     width = sum(w for _, _, w, _ in COLS)
-    ST.excel_title(ws.cell(row=1, column=1, value=f"{d.get('name')} のレビュー指摘表"))
+    ST.excel_title(ws.cell(row=1, column=1, value=f"{d.get('name')} のレビュー指摘表{INNER_TITLE if internal else ''}"))
     ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(COLS))
     ws.cell(row=2, column=1, value="対象の成果物").font = _font(bold=True, color=ST.color("ink"))
     ws.merge_cells(start_row=2, end_row=2, start_column=1, end_column=C["where"])
     t = ws.cell(row=2, column=C["where"] + 1, value=f"{d.get('name')}（{d['id']}）")
     t.font = _font(bold=True, color=ST.color("ink"))
     ws.merge_cells(start_row=2, end_row=2, start_column=C["where"] + 1, end_column=len(COLS))
-    note(ws, 3, "下の表に 1 行 1 指摘を書く。濃い藍の欄は発注元が、薄い藍の欄は開発側が書く。区分・重要度・対応方針・原因・状態は一覧から選ぶ"
-                "（定義は「記入のしかた」のシート）。指摘は状態を完了か対応しない（発注元が合意したもの）にして閉じる。"
+    who = ("濃い藍の欄はレビューした人が、薄い藍の欄は指摘に対応した人が書く。" if internal else "濃い藍の欄は発注元が、薄い藍の欄は開発側が書く。")
+    agreed = "レビューした人" if internal else "発注元"
+    note(ws, 3, f"下の表に 1 行 1 指摘を書く。{who}区分・重要度・対応方針・原因・状態は一覧から選ぶ"
+                f"（定義は「記入のしかた」のシート）。指摘は状態を完了か対応しない（{agreed}が合意したもの）にして閉じる。"
                 "全部を閉じたらヘッダの完了日を入れる。閉じた行は灰色になり、対応期限を過ぎた指摘は期限に色が付く。", len(COLS), width)
     for j, (_, _, w, _) in enumerate(COLS, 1):
         ws.column_dimensions[get_column_letter(j)].width = w
-    head_block(ws)
-    _band(ws, HEAD - 1, _runs([SIDE[k] for k, _, _, _ in COLS]))
+    head_block(ws, internal)
+    _band(ws, HEAD - 1, _runs([SIDE[k] for k, _, _, _ in COLS]), internal)
     for j, (_, label_, w, _) in enumerate(COLS, 1):
         ws.cell(row=HEAD, column=j, value=head(label_, w))
     ST.excel_table(ws, HEAD, 1, last, len(COLS), id_col=None)
@@ -740,14 +760,15 @@ def finding_sheet(wb, ws, d: dict, lists: dict) -> None:
     DL.print_setup(ws, (HEAD - 1, HEAD), ST.excel_page({"orientation": "landscape", "paper": "A3"}), freeze=f"C{FIRST}")
 
 
-def conclusion_sheet(wb, ws, d: dict, lists: dict) -> None:
+def conclusion_sheet(wb, ws, d: dict, lists: dict, internal: bool = False) -> None:
     """回の結論: 回ごとに 1 行。発注元が合格・条件つき合格・再レビューを書く。"""
     from openpyxl.styles import Alignment
     from openpyxl.utils import get_column_letter
     width = sum(c[2] for c in CONCL_COLS)
-    ST.excel_title(ws.cell(row=1, column=1, value=f"{d.get('name')} の回の結論"))
+    ST.excel_title(ws.cell(row=1, column=1, value=f"{d.get('name')} の回の結論{INNER_TITLE if internal else ''}"))
     ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(CONCL_COLS))
-    note(ws, 2, "レビューの回ごとに、発注元が結論を書く。条件つき合格は条件を、再レビューは理由を書く。", len(CONCL_COLS), width)
+    note(ws, 2, f"レビューの回ごとに、{'レビューした人' if internal else '発注元'}が結論を書く。条件つき合格は条件を、再レビューは理由を書く。",
+         len(CONCL_COLS), width)
     for j, (_, _, w, _) in enumerate(CONCL_COLS, 1):
         ws.column_dimensions[get_column_letter(j)].width = w
     last = CONCL_HEAD + CONCL_ROWS
@@ -798,7 +819,7 @@ def quote(name: str) -> str:
     return quote_sheetname(name)
 
 
-def summary_sheet(wb, d: dict) -> None:
+def summary_sheet(wb, d: dict, internal: bool = False) -> None:
     """集計（数式）: 状態・区分・重要度・原因ごとの件数と残り、指摘対応者ごと、回ごと（結論）、ヘッダの日付。
     数える行 = 指摘内容のある行。残り = 状態が完了・対応しない以外（品質の目標「文書の指摘の残り」の数え方）。"""
     from openpyxl.styles import Alignment
@@ -806,7 +827,7 @@ def summary_sheet(wb, d: dict) -> None:
     widths = [26, 14, 13, 14, 14, 12]
     for j, w in enumerate(widths, 1):
         ws.column_dimensions[chr(64 + j)].width = w
-    ST.excel_title(ws.cell(row=1, column=1, value=f"{d.get('name')} のレビュー指摘の集計"))
+    ST.excel_title(ws.cell(row=1, column=1, value=f"{d.get('name')} のレビュー指摘の集計{INNER_TITLE if internal else ''}"))
     ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(widths))
     note(ws, 2, "指摘のシートの表の行（指摘内容のある行）と、レビューの記録と回の結論を数えた。残りは状態が完了・対応しない以外の件数。"
                 "成果物の客先レビューの完了の条件は「記入のしかた」のシートにある。", len(widths), sum(widths))
@@ -879,6 +900,7 @@ def summary_sheet(wb, d: dict) -> None:
     dates = []
     for k in ("raised", "reviewed", "completed"):
         lb, _, _, side = HF[k]
+        side = VENDOR if internal else side
         dates.append([lb, f'=IF({sq}!{cells[k][0]}="","",{sq}!{cells[k][0]})', side])
     table(r, "日付（指摘のシートのヘッダ）", ["項目", "値", "書く側"], dates, ["text", "text", "text"])
     for x in range(2, 5):
@@ -891,7 +913,7 @@ def summary_sheet(wb, d: dict) -> None:
     DL.print_setup(ws, None, ST.excel_page({"orientation": "portrait", "paper": "A4"}), freeze="A5")
 
 
-def guide_sheet(wb) -> None:
+def guide_sheet(wb, internal: bool = False) -> None:
     """記入のしかた: 指摘の流れ・完了の条件・欄ごとの書き方・区分・重要度・対応方針・原因の定義。"""
     from openpyxl.styles import Alignment
     ws = wb.create_sheet("記入のしかた")
@@ -908,6 +930,12 @@ def guide_sheet(wb) -> None:
              "(5) 客先の最後の回の結論が合格か条件つき合格。5 つを満たしたらヘッダの完了日を入れる。"),
             "「客先レビュー」は発注元が指摘を起こす期間、「客先指摘の修正」は指摘を直して対応内容を書く期間。",
             "欄の色: 濃い藍は発注元が、薄い藍は開発側が、灰青はレビュー・対応をした人が書く。"]
+    if internal:
+        flow = ["指摘の流れ: レビューした人が指摘を書く（状態は未着手）→ 直す人が調べて対応方針を決める（対応中）→ 直して対応内容を書く"
+                "（回答済）→ レビューした人が確かめる（確認待ち）→ 完了にして閉じる。納得できなければ再指摘にする。",
+                "この台帳は社内（受託側の中）のレビューの指摘を置く。客先に渡さない。客先と行うレビューの指摘は、客先と回す台帳に書く。"
+                "重要度「高」の指摘は、次の回の再レビューで確認する。",
+                "欄の色: 濃い藍はレビューした人が、薄い藍は直す人が、灰青はレビュー・対応をした人が書く。"]
     for i, t in enumerate(flow, 2):   # 段落ごとに 1 行（1 つのセルに長く折り返すと、行の高さの見積もりと描き手の折り返しがずれる）
         note(ws, i, t, 4, sum(widths))
     r = len(flow) + 3
@@ -998,7 +1026,7 @@ def parse(path: pathlib.Path) -> dict:
     from openpyxl import load_workbook
     out = {"rows": [], "head": None, "missing": [], "extra": [], "keys": [], "labels": {}, "fields": {}, "field_rows": {}, "log": [],
            "verdicts": None,
-           "sides": {}, "people": [], "shape": NEW_SHAPE, "legacy": False, "target": "", "error": ""}
+           "sides": {}, "people": [], "shape": NEW_SHAPE, "legacy": False, "target": "", "error": "", "internal": is_internal(path)}
     try:
         wb = load_workbook(path, read_only=True, data_only=True)
     except Exception as e:   # noqa: BLE001  壊れた xlsx・別の形式
@@ -1043,7 +1071,7 @@ def parse(path: pathlib.Path) -> dict:
     out["people"], out["sides"] = _read_people(wb)
     out["log"] = _read_log(wb, out["sides"])
     out["verdicts"] = _read_verdicts(wb)
-    for k, v in derived_head(out["rows"], out["log"]).items():
+    for k, v in derived_head(out["rows"], out["log"], out["internal"]).items():
         out["fields"][k] = v
     return out
 
@@ -1122,19 +1150,20 @@ def _round(v) -> int | None:
     return int(f) if f.is_integer() and f > 0 else None
 
 
-def derived_head(rows: list[dict], log: list[dict]) -> dict:
+def derived_head(rows: list[dict], log: list[dict], internal: bool = False) -> dict:
     """レビューの記録と指摘の行から出るヘッダの欄の値（数式 head_formula と同じ決まり）。出せない欄は入れない（人が書いた値を残す）。"""
     out: dict = {}
-    for key, side, work in (("reviewers", CUSTOMER, WORK_REVIEW), ("handlers", VENDOR, WORK_FIX)):
+    kind = INTERNAL_TYPE if internal else CUSTOMER_TYPE
+    for key, side, work in (("reviewers", VENDOR if internal else CUSTOMER, WORK_REVIEW), ("handlers", VENDOR, WORK_FIX)):
         v = list(dict.fromkeys(_s(x.get("person")) for x in log
                                if _s(x.get("person")) and _s(x.get("work")) == work and x.get("role") == side))
         if v:
             out[key] = v[:PEOPLE_N]
-    first = min((d for d in (_date(x.get("date")) for x in log if _s(x.get("rtype")) == CUSTOMER_TYPE) if d), default=None)
+    first = min((d for d in (_date(x.get("date")) for x in log if _s(x.get("rtype")) == kind) if d), default=None)
     if first:
         out["reviewed"] = first
     days = [d for d in (_date(r.get("raised")) for r in rows) if d]
-    after = [d for d in days if first and d >= first]   # 内部レビューの指摘は客先のレビュー日より前なので除く
+    after = [d for d in days if first and d >= first]   # レビュー日より前の日付の指摘は起票日に入れない
     if days:
         out["raised"] = min(after or days)
     return out
@@ -1144,12 +1173,13 @@ def _head_fields(rows: list, seen: list[str]) -> tuple[dict, dict]:
     """ヘッダの欄（表の見出しより上）を読む。見出しの文字で欄を探し、同じ側（発注元の列・開発側の列）の右のセルを値とする。
     人の欄（5 行）は、見出しの無い次の行も同じ欄の値として続けて読む。側の境目は開発側の欄の始まりの列（無ければ分けない）。"""
     names = {_key(lb): k for k, lb, _, _, _ in [*HEAD_FIELDS, *LEGACY_HEAD]}
+    names.update({_key(lb): k for k, lb in INNER_LABELS.items()})
     starts = (_key(label("policy")), _key(label("answer")), _key("指摘内容に関する回答"))
     split = next((j for s_ in starts for j, v in enumerate(seen) if v == s_), None)
     fields: dict[str, object] = {}
     at: dict[str, int] = {}
     cur: dict[int, str | None] = {0: None, 1: None}
-    bands = {_key(t) for t in SIDE_BAND.values()}
+    bands = {_key(t) for t in [*SIDE_BAND.values(), *INNER_BAND.values()]}
     for n, r in enumerate(rows, 1):
         r = list(r or [])
         for side, (c0, c1) in enumerate(((0, split if split else len(r)), (split if split else len(r), len(r)))):
@@ -1233,6 +1263,11 @@ LOG_LIST_KEYS = {"rtype": "review_type", "form": "review_form", "work": "review_
 ANSWERED = ("回答済", "確認待ち", "完了")
 LEVEL = {"error": "エラー", "warn": "警告"}
 CHAPTER_RE = [re.compile(r"^\s*(\d{1,2}(?:-\d{1,2}){0,3})(?![\d.])"), re.compile(r"(\d{1,2}(?:-\d{1,2}){0,3})\s*(?:章|節)")]
+
+
+def is_internal(path) -> bool:
+    """社内のレビューの台帳か（ファイル名で見る）。"""
+    return INNER_MARK in pathlib.Path(str(path)).name
 
 
 def label(key: str) -> str:
@@ -1528,6 +1563,20 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
             add("warn", "RV10", f"{where}日付でない: {_s(v.get('judged'))}", n, lb["judged"])
         if _s(v.get("judge")) and _s(v.get("judge")) not in names:
             add("warn", "RV7", where + _person_msg(_s(v.get("judge"))), n, lb["judge"])
+    if shape == NEW_SHAPE:   # 社内と客先の指摘の振り分け
+        want = INTERNAL_TYPE if parsed["internal"] else CUSTOMER_TYPE
+        book = "社内の台帳" if parsed["internal"] else "客先と回す台帳"
+        move = (f"客先と行うレビューは客先と回す台帳（{DP.REVIEW_PREFIX}…）に書く" if parsed["internal"]
+                else f"内部レビューは社内の台帳（{DP.REVIEW_INNER_PREFIX}…）に移す")
+        types = rtype_of(log)
+        for x in log:
+            word = _s(x.get("rtype"))
+            if word != want:
+                add("error", "RV16", f"{book}の「{LOG_SHEET}」に、レビューの種類が{'「' + word + '」' if word else '空き'}の行がある（{move}）",
+                    x["_row"], "レビューの種類")
+        for r in live:
+            if types.get(_round(r.get("round"))) is None:
+                add("error", "RV16", f"回が空きか「{LOG_SHEET}」に無いので、内部と客先のどちらの指摘か分からない", r["_row"], lab("round"))
     for r in RM.unconfirmed_high(info):
         add("warn", "RV14", "重要度「高」の指摘が、次の回の再レビューの記録が無いまま完了になっている", r["_row"], lab("status"))
     for no, ns in nos.items():
@@ -1561,8 +1610,8 @@ def check_files(root: pathlib.Path, files: list[pathlib.Path], today=None, days:
     dup = {}
     for i in infos:
         if i["did"]:
-            dup.setdefault(i["did"], []).append(i["path"].name)
-    for did, names in dup.items():
+            dup.setdefault((i["did"], i["internal"]), []).append(i["path"].name)
+    for (did, _), names in dup.items():
         if len(names) > 1:
             finds.append({"level": "error", "code": "RV1", "file": names[0], "row": None, "col": None,
                           "msg": f"同じ成果物（{did}）の台帳が {len(names)} つ置かれている: {'・'.join(names)}（1 つにする）"})
@@ -1814,14 +1863,17 @@ def plan_import(root: pathlib.Path, files: list[pathlib.Path], today=None, days:
     effort = next((f for f in effort_files if f.name not in blocked), None)
     stored = root / DP.OUT / DP.REVIEW_DIR / RECEIVED_DIR / RE.FILE
     hours = RE.parse(effort or stored)["rows"] if (effort or stored.exists()) else []
-    summary = [{"doc": i["doc"].get("name"), "did": i["did"], "file": i["path"].name, **counts(i["rows"], i.get("fields"))} for i in ok]
+    client = [i for i in ok if not i["internal"]]
+    inner = {i["did"]: i for i in ok if i["internal"]}
+    summary = [{"doc": i["doc"].get("name"), "did": i["did"], "kind": INTERNAL_TYPE if i["internal"] else CUSTOMER_TYPE,
+                "file": i["path"].name, **counts(i["rows"], i.get("fields"))} for i in ok]
     wbs_items: dict[int, dict] = {}
     wbs_log: list[dict] = []
     if ctx.plan and isinstance(ctx.plan.get("wbs"), dict) and ctx.plan["wbs"].get("items"):
         plan_now = ctx.plan
-        targets_ = list(ok)
-        if effort is not None:   # 工数の記録だけが届いた成果物も、実績の工数は WBS に足す
-            have = {i["did"] for i in ok}
+        targets_ = list(client)
+        if effort is not None:   # 工数の記録か社内の台帳だけが届いた成果物も、実績の工数は WBS に足す
+            have = {i["did"] for i in client}
             targets_ += [{"did": d, "doc": ctx.docs[d], "rows": [], "fields": {}}
                          for d in dict.fromkeys(_s(x.get("did")) for x in hours) if d in ctx.docs and d not in have]
         for i in targets_:
@@ -1847,13 +1899,15 @@ def plan_import(root: pathlib.Path, files: list[pathlib.Path], today=None, days:
             wbs_items.update(items)
             wbs_log += log
     quality, sizes = [], {}
-    for i in ok:
-        size = RM.size_of(i, ctx.analysis, i["did"], root)
+    for i in client + [x for x in inner.values() if x["did"] not in {c["did"] for c in client}]:
+        other = None if i["internal"] else inner.get(i["did"])
+        both = {"log": [*i["log"], *(other["log"] if other else [])]}
+        size = RM.size_of(both, ctx.analysis, i["did"], root)
         if size:
             sizes[i["did"]] = size
-        verdict, conds = RM.completion(i, ctx.analysis, i["did"])
+        verdict, conds = ("客先の台帳が無い", []) if i["internal"] else RM.completion(i, ctx.analysis, i["did"])
         quality.append({"doc": i["doc"].get("name"), "did": i["did"], "verdict": verdict, "conditions": conds,
-                        **RM.metrics(i, size, ctx.criteria, ctx.today, RE.review_hours(hours, i["did"]))})
+                        **RM.metrics(i, size, ctx.criteria, ctx.today, RE.review_hours(hours, i["did"]), inner=other)})
     return {"files": [str(f) for f in files], "ok": [str(i["path"]) for i in ok], "blocked": sorted(blocked), "findings": finds,
             "effort": str(effort) if effort else "",
             "summary": summary, "wbs_items": wbs_items, "wbs_log": wbs_log, "plan_rel": ctx.plan_rel, "fixes": fix_list(ok, ctx),
@@ -1865,8 +1919,8 @@ def plan_md(p: dict) -> str:
     out = ["# レビュー指摘表の取込の案", "", f"置いた台帳 {len(p['files'])} 個（取り込める {len(p['ok'])} 個・エラーで取り込まない {len(p['blocked'])} 個）", "",
            "## 確認の指摘", "", findings_md(p["findings"]), "## 集計（取り込める台帳）", ""]
     if p["summary"]:
-        out += ["| 成果物 | 指摘の数 | 残り | 閉じた数 | 起票日 | レビュー日 | 完了日 |", "|---|---|---|---|---|---|---|"]
-        out += [f"| {s['doc']}（{s['did']}） | {s['total']} | {s['open']} | {s['closed']} | " + " | ".join(
+        out += ["| 成果物 | 区分 | 指摘の数 | 残り | 閉じた数 | 起票日 | レビュー日 | 完了日 |", "|---|---|---|---|---|---|---|---|"]
+        out += [f"| {s['doc']}（{s['did']}） | {s['kind']} | {s['total']} | {s['open']} | {s['closed']} | " + " | ".join(
                     f"{s[k]:%Y-%m-%d}" if s[k] else "—" for k in ("raised", "reviewed", "completed")) + " |" for s in p["summary"]]
     else:
         out.append("無い")
@@ -1925,8 +1979,10 @@ def pr_md(p: dict) -> str:
     for f in p["findings"]:
         by[f["code"]] = by.get(f["code"], 0) + 1
     w = sum(1 for x in p["wbs_log"] if x["act"] == "書く")
+    inner = sum(1 for s in p["summary"] if s["kind"] == INTERNAL_TYPE)
     lines = ["## 客先のレビュー指摘表の取込", "",
-             f"- 台帳 {len(p['ok'])} 個（{'・'.join(s['doc'] for s in p['summary']) or '—'}）: 指摘 {tot} 件・残り {rem} 件・対応が要る指摘 {len(p['fixes'])} 件",
+             f"- 台帳 {len(p['ok'])} 個（うち社内 {inner} 個。{'・'.join(dict.fromkeys(s['doc'] for s in p['summary'])) or '—'}）: "
+             f"指摘 {tot} 件・残り {rem} 件・対応が要る指摘 {len(p['fixes'])} 件",
              f"- 確認の指摘 {len(p['findings'])} 件" + (f"（{'・'.join(f'{k} {v}' for k, v in sorted(by.items()))}）" if by else ""),
              f"- WBS に書いた欄 {w} 個（その成果物のレビューの 4 作業の行だけ。人の値は残した）",
              f"- 完了の条件を満たした成果物 {sum(1 for q in p.get('quality', []) if q['verdict'] == '満たす')} 個・"
@@ -1963,12 +2019,13 @@ def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: boo
         gone: list[str] = []
         new: list[str] = []
         for i in p["_infos"]:
-            old = existing(stage, i["did"])
+            old = existing(stage, i["did"], i["internal"])
             if old is not None:
                 old.unlink()
                 gone.append(old.name)
-            shutil.copy2(i["path"], stage / file_name(i["doc"]))
-            new.append(file_name(i["doc"]))
+            name = DP.review_inner_name(i["doc"]) if i["internal"] else file_name(i["doc"])
+            shutil.copy2(i["path"], stage / name)
+            new.append(name)
         if p.get("_effort"):
             shutil.copy2(p["_effort"], stage / RE.FILE)
             new.append(RE.FILE)

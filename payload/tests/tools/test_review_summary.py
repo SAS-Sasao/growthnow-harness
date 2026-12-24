@@ -101,7 +101,7 @@ def test_社内の集計の回と工数は社内の記録を数え_区分と原�
     assert [(x["round"], x["review_h"], x["fix_h"], x["count"], x["fixed"]) for x in data["rounds"]] == [(1, 2.0, 3.0, 2, 1)]
     assert data["hours"]["佐藤"]["fix_h"] == 3.0
     inner = load_workbook(SM.build_internal(data, tmp_path / SM.INTERNAL_FILE))
-    assert inner.sheetnames[:3] == SM.INTERNAL_SHEETS
+    assert inner.sheetnames[:4] == SM.INTERNAL_SHEETS
     for n in SM.INTERNAL_SHEETS[:2]:   # 見出しは 2 行まで
         assert all(str(c.value).count("\n") <= 1 for c in inner[n][4] if c.value), n
     q = V.Rep(tmp_path / SM.INTERNAL_FILE, tmp_path)

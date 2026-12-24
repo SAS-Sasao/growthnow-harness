@@ -29,6 +29,17 @@ EXPECTED = """
 10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx
 10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-R02_システム要件定義書_全体.xlsx
 10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-R12_ステークホルダー一覧.xlsx
+10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D03_基本設計書_業務の一覧.xlsx
+10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D10_データ移行の対応表.xlsx
+10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D11_機能一覧.xlsx
+10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D13_画面一覧.xlsx
+10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D17_エンティティ一覧.xlsx
+10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D18_CRUDマトリックス.xlsx
+10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-P01_PJ計画書.xlsx
+10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R01_業務要件定義書.xlsx
+10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R02_システム要件定義書_全体.xlsx
+10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R12_ステークホルダー一覧.xlsx
+10-pm/_review/雛形/_DOC-P15_レビューの工数_社内.xlsx
 20-requirements/DOC-R01_業務要件定義書.html
 20-requirements/DOC-R01_業務要件定義書.pptx
 20-requirements/DOC-R01_業務要件定義書.xlsx

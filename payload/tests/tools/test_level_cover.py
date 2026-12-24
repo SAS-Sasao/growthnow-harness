@@ -249,3 +249,43 @@ def test_段ごとの足りない数を出す(tmp_path, capsys):
 def test_外部結合と総合の_ID_は参照を確かめる種類に入る():
     import id_shapes
     assert {"XT", "ST"} <= set(id_shapes.CHECKED_KINDS)
+
+
+def test_総合_同じ名前の観点は_1_行にまとめる(tmp_path):
+    tp = copy.deepcopy(TP)
+    tp["system_test"]["viewpoints"].append(dict(tp["system_test"]["viewpoints"][0], req=["FN-001"]))
+    rows = [r for r in LC.derive(repo(make(tmp_path, **{f"{R}/04-plan/test-plan.yaml": tp}))) if r["kind"] == "総合テストの観点"]
+    assert [r["target"] for r in rows] == ["観点「受け付け」"]
+
+
+# ── 外部結合のテスト（tests/external/）は、相手の検証環境があるとき（EXTERNAL_IF_MODE=partner）だけ回す ──
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+FAILING = "def test_相手へ送る():\n    assert False, '相手の検証環境が要る'\n"
+
+
+def run_external(tmp_path, env_mode):
+    import os
+    import subprocess
+    import sys
+    (tmp_path / "tests/external").mkdir(parents=True)
+    (tmp_path / "tests/conftest.py").write_text((ROOT / "tests/conftest.py").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "tests/external/test_if01.py").write_text(FAILING, encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\ntestpaths = ['tests']\n", encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k != "EXTERNAL_IF_MODE"} | ({"EXTERNAL_IF_MODE": env_mode} if env_mode else {})
+    return subprocess.run([sys.executable, "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider", "tests"], cwd=tmp_path, env=env,
+                          capture_output=True, text=True, timeout=120)
+
+
+def test_外部結合のテストは相手の環境が無いと理由つきで飛ぶ(tmp_path):
+    p = run_external(tmp_path, None)
+    assert p.returncode == 0 and "1 skipped" in p.stdout and "EXTERNAL_IF_MODE=partner" in p.stdout
+
+
+def test_外部結合のテストは相手の環境があると回る(tmp_path):
+    assert "1 failed" in run_external(tmp_path, "partner").stdout
+
+
+def test_段のタグを_pytest_の目印に登録する():
+    import tomllib
+    marks = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"]["ini_options"]["markers"]
+    assert {"内部結合", "外部結合", "総合"} <= {m.split(":")[0].strip() for m in marks}

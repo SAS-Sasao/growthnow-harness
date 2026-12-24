@@ -111,8 +111,46 @@ conditions:
     text: フェーズゲートを通した記録がある
     result: 未確認
     evidence: ""
-  # check は ゲートの記録 / PR / 問合せ / 課題 / WBS。書かない行は人が確かめて result を書く
+  # check は ゲートの記録 / PR / 問合せ / 課題 / WBS / 取り決め（要件定義のフェーズだけ）。書かない行は人が確かめて result を書く
   # result は 満たす / 満たさない / 未確認 / 対象外
+```
+
+## kickoff.yaml（PJ 開始前の取り決め。PJ 運営ガイドライン DOC-P19。`docs/00-project/`）
+
+PJ 管理チーム（`/pm-team`）が PM と壁打ちで書く。`tools/kickoff.py init` が空の見本を置き、`questions` が決めていない問い（点検表 `templates/checklists/pj-kickoff.yaml`）を出し、`check` が検査する（spec_check の PK1〜PK5）。
+**値の正は 1 か所**: 文書の置き場所は `plan.yaml` の `management.documents.place`、会議体と体制は `stakeholders.yaml`、社内の見積の前提は `estimate.yaml` の `reserves`・`pricing` に書き、ここには合意の状態（`agreements`）だけを持つ。
+PJ 計画書のコミュニケーションの節に「使うツール」「議事録の承認」の表、開発の方針の表の先頭に「開発方式」の行（開発計画に書いた行が勝つ）、会議体一覧に会議ツール・議事録の承認の列が出る。
+
+```yaml
+meta: {title: PJ 開始前の取り決め, renders_to: [{doc: DOC-P19, part: "1"}, {doc: DOC-P19, part: "2"}, {doc: DOC-P19, part: "3"}, {doc: DOC-P19, part: "4"}, {doc: DOC-P19, part: "5"}, {doc: DOC-P19, part: "6"}]}
+agreements:                  # 合意の単位ごと（点検表の groups。method・pm_tool・meeting_tool・documents・minutes・review・meetings・members・internal_estimate）
+  minutes:
+    status: 確認中           # 未確認 / 確認中 / 合意 / 対象外（対象外は reason が要る）
+    agreed_on: ""            # 合意した日
+    agreed_with: 発注元の PM # 合意した相手（役割）
+    due: "2027-01-15"        # 合意の期限（過ぎた未合意は PK2）
+    inquiry: INQ-012         # 問合せの番号（未合意を問合せに起こしたとき）
+    reason: ""               # 対象外の理由
+method:
+  choice: ウォーターフォール # ウォーターフォール / アジャイル / 混在
+  reason: 要件を要件定義で固め、請負で費用を最初に決めるため
+  scope: ""                  # 混在のとき、アジャイルで進める範囲
+  agile_checks: []           # アジャイル・混在のとき: [{no: 1〜9, result: 済, note: ""}]（IPA アジャイル開発版モデル契約の契約前チェックリスト）
+tools:
+  pm: {name: 課題管理の共有の場, use: [課題, 宿題, 提出の連絡], owner: 開発側}   # PJ 管理ツール
+  meeting: {name: オンライン会議, note: ""}                                      # 会議ツールの既定（会議ごとに違うものは stakeholders.yaml の meetings の tool）
+minutes:                     # 議事録の承認フロー
+  author: 開発側の PM
+  within: 会議の翌営業日まで
+  attach: 会議のチケットに添付する
+  approver: 発注元の PM
+  approve_within: 2 営業日以内
+  revise_within: 指摘の翌営業日まで
+  actions: 宿題は担当・期限・チケットの番号を書く
+review:                      # 成果物のレビュー期限
+  notify: 提出のチケット
+  within: 5                  # 指摘を返す期限（営業日）
+  overdue: 期限の翌日の定例で扱いを決める
 ```
 
 ## migration-runbook.yaml（移行手順書 DOC-P06。`docs/01-requirements/04-plan/`）
@@ -222,7 +260,10 @@ meetings:                            # 会議体
     attendees: [SH-01, SH-16]
     materials: 問合せ一覧・WBS        # 任意。資料（会議体一覧の Excel に出る）
     minutes: SharePoint の議事録のフォルダ   # 任意。議事録の置き場所（同上）
+    tool: 対面                       # 任意。会議ツール（無ければ PJ 開始前の取り決め kickoff.yaml の tools.meeting）
 ```
+
+- 体制の参画者は名前で書ける（`name`。分からなければ `dept`）。決めること（`decides`）のある人に名前も部署も無いと、取り決めの検査が PK1 を出す（`tools/kickoff.py`）
 
 - 業務要件定義書（DOC-R01）の 2 章には、体制図・関係図と要約の表（関係者は役割と決めること、会議体は名前・目的・頻度）だけを出す。部署・場所・人数・関心事・影響度・出る会議体・会議体の外の連絡・未決などの詳細はステークホルダー一覧（DOC-R12。Excel）、会議体の出る人・時期・ここで決めること・資料・議事録の置き場所は会議体一覧（DOC-R13。Excel）に出る（`tools/people_sheet.py`。オーナー指摘 101。2026-12-20）。原本はこのファイルのまま（Excel は生成物）。会議体の時期・ここで決めることは `plan.yaml` の `meetings` から名前で合わせる
 
@@ -717,6 +758,9 @@ gap_reasons:                          # 計画値（items × 1 人日の単価�
 reserves:                             # 予備費・リスクの積み。客先向けの金額に入れず、社内の見込みとして持つ
   - {name: 予備費, kind: 予備費, ratio: 0.05, basis: 自社の目安}                         # ratio は開発の金額（計画値）に掛ける
   - {name: 仮置きの要件の手戻り, kind: リスク, amount: 3000000, basis: "…", risks: [RK-01]}   # 金額で置いてもよい
+pricing:                              # 社内の値付けの前提（客先向けの文書に出さない。PK4。社内用の見積内訳に原価・提示額の目安・今の金額との差が出る）
+  margin_rate: 0.2                    # 利益率の想定（利益 ÷ 提示額）
+  cost_ratio: 0.7                     # 任意。開発の金額に対する原価の割合（無ければ開発の金額を原価として見る）
 ```
 
 #### 人ごとの工数と金額（指摘 141。`estimate.py calc` が内訳の後に出す）

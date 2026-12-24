@@ -130,7 +130,7 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, deliverable-definitions.yaml]
+    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, deliverable-definitions.yaml, kickoff.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml, legacy-coverage.yaml]
     01-requests: [requests.yaml, scope.yaml]

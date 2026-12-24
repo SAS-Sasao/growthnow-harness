@@ -1,0 +1,50 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: PJ 開始前の取り決め
+  renders_to:
+  - doc: DOC-P19
+    part: '1'
+  - doc: DOC-P19
+    part: '2'
+  - doc: DOC-P19
+    part: '3'
+  - doc: DOC-P19
+    part: '4'
+  - doc: DOC-P19
+    part: '5'
+  - doc: DOC-P19
+    part: '6'
+agreements:   # 合意の単位ごと（点検表の groups。method・pm_tool・meeting_tool・documents・minutes・review・meetings・members・internal_estimate）
+  minutes:   # 議事録の承認フロー
+    status: 確認中   # 未確認 / 確認中 / 合意 / 対象外（対象外は reason が要る）
+    agreed_on: ''   # 合意した日
+    agreed_with: ここにagreed_withを書く   # 合意した相手（役割）
+    due: '2027-01-15'   # 合意の期限（過ぎた未合意は PK2）
+    inquiry: INQ-001   # 問合せの番号（未合意を問合せに起こしたとき）
+    reason: ''   # 対象外の理由
+method:
+  choice: ウォーターフォール   # ウォーターフォール / アジャイル / 混在
+  reason: ここに理由を書く
+  scope: ''   # 混在のとき、アジャイルで進める範囲
+  agile_checks: []   # アジャイル・混在のとき: [{no: 1〜9, result: 済, note: ""}]（IPA アジャイル開発版モデル契約の契約前チェックリスト）
+tools:
+  pm:   # PJ 管理ツール
+    name: ここに名前を書く
+    use:
+    - ここに使う場面を書く
+    owner: ここに担当を書く
+  meeting:   # 会議ツールの既定（会議ごとに違うものは stakeholders.yaml の meetings の tool）
+    name: ここに名前を書く
+    note: ''
+minutes:
+  author: ここに作成者を書く
+  within: ここに期限を書く   # 指摘を返す期限（営業日）
+  attach: ここにattachを書く
+  approver: ここに承認者を書く
+  approve_within: ここにapprove_withinを書く
+  revise_within: ここにrevise_withinを書く
+  actions: ここに画面の操作を書く
+review:   # 成果物のレビュー期限
+  notify: ここに知らせる先を書く
+  within: 0
+  overdue: ここにoverdueを書く

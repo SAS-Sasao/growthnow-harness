@@ -23,6 +23,7 @@ meetings:
   - SH-01
   materials: ここに資料を書く   # 任意。資料（会議体一覧の Excel に出る）
   minutes: ここに議事録を書く   # 任意。議事録の置き場所（同上）
+  tool: ここにツールを書く   # 任意。会議ツール（無ければ PJ 開始前の取り決め kickoff.yaml の tools.meeting）
   id: MT-01
 communication:
 - id: CM-01

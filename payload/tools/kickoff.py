@@ -49,7 +49,7 @@ def load_checklist(root: pathlib.Path | None = None) -> dict:
 def blank(cl: dict) -> dict:
     """空の見本。合意の単位は点検表の groups の全部。"""
     return {
-        "meta": {"title": "PJ 開始前の取り決め"},
+        "meta": {"title": "PJ 開始前の取り決め", "renders_to": [{"doc": "DOC-P19", "part": str(i)} for i in range(1, len(CHAPTERS) + 1)]},
         "agreements": {g: {"status": "未確認", "agreed_on": "", "agreed_with": "", "due": "", "inquiry": "", "reason": ""}
                        for g in (cl.get("groups") or {})},
         "method": {"choice": "", "reason": "", "scope": "", "agile_checks": []},

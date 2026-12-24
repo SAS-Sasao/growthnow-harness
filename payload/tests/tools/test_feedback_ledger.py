@@ -82,6 +82,17 @@ def test_2_回目は前の行と上げた対策を書く(tmp_path):
     assert "FB-0099" in "\n".join(FL.check(case(tmp_path, [first, again])))
 
 
+def test_自分で気づいた行は実測と測り方が要る(tmp_path):
+    """人の指摘でなく統括が自分で気づいた問題（by: self）は、実測（measured）と効果の測り方（measure）を書く（L14）。"""
+    mine = row(by="self", said="全件のテストを 3 回回して待ちが実行の 4 倍")
+    fails = "\n".join(FL.check(case(tmp_path, [mine])))
+    assert "measured" in fails and "measure" in fails and "FL7" in fails
+    mine.update(measured="33 件で待ち 8,771 秒・実行 2,076 秒", measure="待ち ÷ 実行を区切りごとに比べる")
+    assert FL.check(case(tmp_path, [mine])) == []
+    assert "by" in "\n".join(FL.check(case(tmp_path, [row(by="someone")])))
+    assert FL.check(case(tmp_path, [row()])) == [], "人の指摘の行は今までどおり"
+
+
 def test_番号は重ならない(tmp_path):
     assert "FB-0001" in "\n".join(FL.check(case(tmp_path, [row(), row()])))
 

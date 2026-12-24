@@ -2395,7 +2395,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="番号">346</td>
-<td data-label="内容"><div class="cw xl">統括が人から受けた指摘のうち、どの案件の統括にも要る進め方を <code class="nw">lead/references/conduct.md</code>（L1〜L11。決めごとに「止める」）に置き、HARNESS の案件リードの節と SKILL.md から指す。受け箱の行の主語（PR の番号・担当の名前）と、答えの出た行を聞き直す「聞きたいこと」（理由 <code class="nw">reask</code> が無いもの）は <code class="nw">lead_authority.py verify</code> が止める。人の新しい指摘は Skill <code class="nw">feedback-intake</code> で指摘の台帳（<code>docs/00-project/lead/feedback.yaml</code>）に原文・目的・仕分け・行き先・止める検査を 1 行で残し、どの案件にも要るものは汎用版への要望（HF）に上げる（案件から汎用版へ戻る道）。流れ漏れ（欄の空き・要望に上げていない a・c・2 回目の印と上げた対策の無い行）は <code>tools/feedback_ledger.py check</code> が止め、案件リードの Stop の hook の verify も同じ検査を回す</div></td>
+<td data-label="内容"><div class="cw xl">統括が人から受けた指摘のうち、どの案件の統括にも要る進め方を <code class="nw">lead/references/conduct.md</code>（L1〜L18。決めごとに「止める」）に置き、HARNESS の案件リードの節と SKILL.md から指す。受け箱の行の主語（PR の番号・担当の名前）と、答えの出た行を聞き直す「聞きたいこと」（理由 <code class="nw">reask</code> が無いもの）は <code class="nw">lead_authority.py verify</code> が止める。人の新しい指摘は Skill <code class="nw">feedback-intake</code> で指摘の台帳（<code>docs/00-project/lead/feedback.yaml</code>）に原文・目的・仕分け・行き先・止める検査を 1 行で残し、どの案件にも要るものは汎用版への要望（HF）に上げる（案件から汎用版へ戻る道）。流れ漏れ（欄の空き・要望に上げていない a・c・2 回目の印と上げた対策の無い行）は <code>tools/feedback_ledger.py check</code> が止め、案件リードの Stop の hook の verify も同じ検査を回す</div></td>
+<td data-label="状態">対応済み（未リリース）</td>
+</tr>
+<tr>
+<td data-label="番号">346-4</td>
+<td data-label="内容"><div class="cw xl">汎用版を直す統括と、汎用版から作る案件の統括が、同じ振る舞いをリポジトリから読めるようにする（オーナーの依頼 2026-12-25「汎用版のリポジトリのオーケストレータとそこから作成されるオーケストレータへはあなたと同様の振る舞いができる仕組みを作っておいて」）。統括の手元にだけあった決まり・記憶・改善の台帳・指摘の台帳を 1 行 1 件に割り、conduct の L との対応表を作った。抜けていた進め方を L12〜L18（マージの前と後・担当の回し方・自分で気づいた問題の台帳・取り返せない操作と再開の控え・言葉と記録・段上げとレビュー・人を待たずに進める）として足し、根だけの決め（版と改版履歴・マージの順・push の前後・同期と試しの案件・worktree・担当の起こし方・守りの作り方）を <code class="nw">.claude/rules/root-lead.md</code> の R1〜R8 に置いて根の CLAUDE.md から読ませる（conduct は写さない）。自分で気づいた問題の行（<code class="nw">by: self</code>）に実測と測り方が無いと <code class="nw">feedback_ledger.py</code> が止める（FL7）。源は非公開なので対応表は統括の手元に置き、源の行が行き先（L・R）か当てない理由を持たないと <code class="nw">bin/conduct_map.py check</code> が落とす</div></td>
 <td data-label="状態">対応済み（未リリース）</td>
 </tr>
 <tr>

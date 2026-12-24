@@ -411,6 +411,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <p>同じセッションで任せていたときの印（<code class="nw">.claude/state/lead/active</code>）と、止める合図（<code class="nw">stop</code>）は、案件リードには消せない。人が <code>! rm .claude/state/lead/active</code> のように打つ。</p>
 <h3 id="s-指摘を受けたら">指摘を受けたら</h3>
 <p>人の指摘は、案件リードが <code class="cc nw">/feedback-intake</code> の手順で指摘の台帳に 1 行足す。どの案件にも要る指摘（進め方・生成器・様式・検査・担当の定義）は汎用版への要望に上げ、汎用版の担当が集めて直し、同期で全部の案件の案件リードに届く。進め方の決めは <code>.claude/skills/lead/references/conduct.md</code> に入る。台帳の欄の空き・要望に上げていない行・2 回目なのに対策を上げていない行は <code>tools/feedback_ledger.py check</code> が落とす（案件リードが終わるときの検査も同じものを回す）。</p>
+<p>案件リードが自分で気づいた作業のやり方の問題（時間・待ち・手戻り・費用）も、同じ台帳に <code class="nw">by: self</code> で実測と効果の測り方をつけて残す。汎用版を直す側の統括も同じ進め方を守り、根だけの決め（版・マージ・同期・作業の木・担当の起こし方）を足して使う。</p>
 <h3 id="s-権限を決める">権限を決める</h3>
 <div class="tbl stack">
 <table>

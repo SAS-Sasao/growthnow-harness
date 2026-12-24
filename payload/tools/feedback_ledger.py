@@ -7,8 +7,9 @@
   uv run python tools/feedback_ledger.py check                    # 案件の台帳（落ちれば終了コード 1）
   uv run python tools/feedback_ledger.py check --file F --home    # 汎用版を直す側の手元の台帳（行き先は backlog の番号・PR・作業の枝）
 
-見ること（FL1〜FL6）: FL1 欄の空き / FL2 仕分けは a〜d / FL3 a・c の行き先（案件は在る HF、手元は backlog か PR）/
-FL4 止めるが無いなら「なし: 理由」/ FL5 2 回目は在る前の行と上げた対策（stronger）/ FL6 番号の重なり。
+見ること（FL1〜FL7）: FL1 欄の空き / FL2 仕分けは a〜d / FL3 a・c の行き先（案件は在る HF、手元は backlog か PR）/
+FL4 止めるが無いなら「なし: 理由」/ FL5 2 回目は在る前の行と上げた対策（stronger）/ FL6 番号の重なり /
+FL7 統括が自分で気づいた問題の行（by: self）は実測（measured）と効果の測り方（measure）。
 案件リードの Stop の hook が回す lead_authority.py verify もこれを呼ぶ（Skill の hooks は担当の中では効かないので、設定の hook 側で止める）。
 """
 from __future__ import annotations
@@ -26,6 +27,8 @@ from id_shapes import HF_RE  # noqa: E402
 LEDGER = "docs/00-project/lead/feedback.yaml"
 HF = "docs/00-project/harness-feedback.yaml"
 REQUIRED = ("said", "purpose", "sort", "dest", "stop", "cause")
+BY = ("person", "self")    # 人の指摘（既定）か、統括が自分で気づいた問題か
+SELF_REQUIRED = ("measured", "measure")
 SORTS = {"a": "どの案件にも要る進め方・道具", "b": "人ごとの好み", "c": "汎用版を直す人だけ", "d": "その案件だけ"}
 HOME_DEST = re.compile(r"\bbacklog\s*\d+|PR\s*#\d+|#\d+\b|\b(?:feat|fix|docs|chore)/\S+")   # 番号の前は作業の枝
 
@@ -68,6 +71,11 @@ def check_file(path: pathlib.Path, hf_ids: set[str] | None = None, home: bool = 
                                  "案件の中で直しただけでは、ほかの案件の統括に届かない")
                 elif missing := sorted(ids - (hf_ids or set())):
                     fails.append(f"{rid}: 行き先の {', '.join(missing)} が {HF} に無い（FL3）")
+        by = _text(r.get("by")) or "person"
+        if by not in BY:
+            fails.append(f"{rid}: by は person か self（FL7）: {by}")
+        elif by == "self" and (lack := [k for k in SELF_REQUIRED if not _text(r.get(k))]):
+            fails.append(f"{rid}: 自分で気づいた問題は実測と効果の測り方を書く（FL7）: {', '.join(lack)}")
         stop = _text(r.get("stop"))
         if stop.startswith("なし") and not re.sub(r"^なし\s*[:：]?", "", stop).strip():
             fails.append(f"{rid}: 止める検査が無いなら「なし: 理由」と書く（FL4）")

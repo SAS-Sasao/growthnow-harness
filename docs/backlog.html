@@ -903,6 +903,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
 </tr>
 <tr>
+<td data-label="番号">330</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">visual_check.py</code> が Excel の各シートの 1 頁目しか撮らず、2 頁目より後の崩れが 0 件と出る</div></td>
+<td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
+</tr>
+<tr>
 <td data-label="番号">270</td>
 <td data-label="内容"><div class="cw xl">案件の CI の残り: ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
 <td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい。「当たる文書が 0 件の組でも道具を入れる」は未リリースの変更で対応）</div></td>
@@ -1951,6 +1956,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="見つけた所"><div class="cw">DOC-P15 の確かめ直し（2026-12-24）</div></td>
 <td data-label="起きること"><div class="cw xl">取込は一時のフォルダで作り終えてから置き換えるが、置き換えそのものは 1 ファイルずつである。3 ファイル目で落ちると、取り込んだ台帳だけが新しく、集計と原本が前のまま残る</div></td>
 <td data-label="直し方の案"><div class="cw">置き換える前に前の中身を控え、途中で失敗したら戻す。落ちた後は取込をやり直せば揃うことを、案内の文に書く</div></td>
+</tr>
+<tr>
+<td data-label="番号">330</td>
+<td data-label="見つけた所"><div class="cw">DOC-P15 の確かめ直し（2026-12-24）</div></td>
+<td data-label="起きること"><div class="cw xl"><code class="nw">visual_check.py</code> は Excel の各シートの 1 頁目だけを撮る。2 頁目より後の折れや切れは見ないまま「崩れ 0」と出る</div></td>
+<td data-label="直し方の案"><div class="cw">印刷の全部の頁を撮る。枚数が多いシートは、撮らなかった頁の数を結果に出す</div></td>
 </tr>
 </tbody>
 </table>

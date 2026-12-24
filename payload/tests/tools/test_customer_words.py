@@ -71,15 +71,32 @@ def test_社内の語を見つける(text):
 
 @pytest.mark.parametrize("text", [
     "開発側の PM とチーム", "インフラの担当", "openapi.yaml に API を書く", "CI/CD の流れ", "テストハーネス",
-    "開発側の設計チーム・実装チーム", "ユーザーエージェントごとの表示", "IC タグを読み取る", "値札タグの印字", "HTML のタグ", "リリースのタグを打ち検証へ出す", "PRIMARY KEY", "AIM という略号"])
+    "受入の関門で PR を承認する", "プルリクエストで 1 人以上のレビュー", "ユーザーエージェントごとの表示", "IC タグを読み取る", "値札タグの印字", "HTML のタグ", "リリースのタグを打ち検証へ出す", "PRIMARY KEY", "AIM という略号"])
 def test_客先の言葉と設計の言葉は当てない(text):
     assert CW.find(text) == [], text
 
 
 @pytest.mark.parametrize("text", ["設計チームの台帳", "PJ 管理チームが書く", "実装チームに渡す"])
-def test_定義書では担当のチームの呼び名も当てる(text):
-    """定義書の文はハーネスの標準から来るので、担当のチームの呼び名は社内の語。案件のほかの文書では、体制の役割の名前（開発側の設計チーム）として使う。"""
-    assert CW.find(text, definition=True) and CW.find(text) == [], text
+def test_体制に無いチームの呼び名は当てる(text):
+    assert CW.find(text), text
+
+
+def test_体制に定義した役割の名前のチームは当てない(tmp_path):
+    """体制（ステークホルダーの役割と呼び名、PJ 計画書の体制）にある名前は、案件の正しい名前。無いチームの呼び名は当てる。"""
+    p = tmp_path / "docs/01-requirements/02-business/stakeholders.yaml"
+    p.parent.mkdir(parents=True)
+    p.write_text("items:\n- {id: SH-18, role: 開発側の設計チーム・実装チーム, label: 開発側の設計・実装チーム}\n", encoding="utf-8")
+    q = tmp_path / "docs/01-requirements/04-plan/plan.yaml"
+    q.parent.mkdir(parents=True)
+    q.write_text("team:\n- {role: 開発側の要件定義チーム, who: SH-17}\n", encoding="utf-8")
+    for definition in (False, True):
+        assert CW.find("開発側の設計チームと実装チーム、開発側の要件定義チーム", tmp_path, definition) == []
+        assert CW.find("PJ 管理チームと開発側の設計チーム", tmp_path, definition) == ["PJ 管理チーム"]
+
+
+@pytest.mark.parametrize("text", ["PR を出して取り込む", "プルリクエストで直す"])
+def test_定義書では開発の手順の語も当てる(text):
+    assert CW.find(text, definition=True), text
 
 
 def test_担当の呼び名は_全部の担当の定義の名前を表が受け持つ():

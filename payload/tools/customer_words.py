@@ -21,17 +21,41 @@ PARTS = {".docx": ("word/document.xml",), ".pptx": ("ppt/slides/slide",),
 BLOCKS = ("p", "si", "is")   # 1 つながりの文字の単位（段落・共有の文字列・升の中の文字列）
 
 
+TEAMS = "担当のチームの呼び名"   # この組の語は、案件の体制にある役割の名前なら当てない
+TEAM_SOURCES = (("docs/01-requirements/02-business/stakeholders.yaml", "items", ("role", "label", "abbr", "name")),
+                ("docs/01-requirements/04-plan/plan.yaml", "team", ("role",)))
+
+
 @functools.lru_cache(maxsize=None)
 def _patterns(path: pathlib.Path) -> dict[str, re.Pattern]:
     groups = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return {k: re.compile("|".join(f"(?:{w})" for ws in groups[k].values() for w in ws)) for k in ("all", "definition")}
+    words = {k: [w for name, ws in groups[k].items() if name != TEAMS for w in ws] for k in ("all", "definition")}
+    words["team"] = list(groups["all"].get(TEAMS) or [])
+    return {k: re.compile("|".join(f"(?:{w})" for w in ws) or r"(?!)") for k, ws in words.items()}
+
+
+def role_names(root: pathlib.Path | None) -> list[str]:
+    """案件の体制にある役割の名前。原本が無いか読めなければ空（そのときチームの呼び名はすべて当たる）。"""
+    out: list[str] = []
+    for rel, key, fields in TEAM_SOURCES if root else ():
+        try:
+            doc = yaml.safe_load((pathlib.Path(root) / rel).read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            continue
+        rows = doc.get(key) if isinstance(doc, dict) else None
+        out += [str(r[f]) for r in (rows if isinstance(rows, list) else []) if isinstance(r, dict) for f in fields if r.get(f)]
+    return out
 
 
 def find(text: str, root: pathlib.Path | None = None, definition: bool = False) -> list[str]:
-    """text にある社内の語（重複なし・並び順）。definition: 成果物定義書の追加の語も当てる。"""
+    """text にある社内の語（重複なし・並び順）。definition: 成果物定義書の追加の語も当てる。root: 案件（語の表と体制を読む）。"""
     path = pathlib.Path(root) / FILE if root else HERE / FILE
     pats = _patterns(path if path.is_file() else HERE / FILE)
     hits = {m.group(0) for k in ("all",) + (("definition",) if definition else ()) for m in pats[k].finditer(str(text))}
+    teams = {m.group(0) for m in pats["team"].finditer(str(text))}
+    if teams:
+        roles = role_names(root)
+        hits |= {t for t in teams if not any(t in r for r in roles)}
     return sorted(hits)
 
 

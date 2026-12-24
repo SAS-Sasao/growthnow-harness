@@ -18,6 +18,8 @@ from pptx import Presentation
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "docs/documents.yaml"
 
+HOURS_LINE = "工数は社内用のシートで持ち、客先と共有するものには載せない"   # この断り書きだけは「工数」の語を含む
+
 
 def make(tmp: pathlib.Path, files: dict[str, str] | None = None) -> pathlib.Path:
     (tmp / "project.yaml").write_text("project: {name: 試しの案件, project_type: standard, business: main}\n", encoding="utf-8")
@@ -86,7 +88,7 @@ def test_定義の表は章と記載項目と範囲と粒度を出す(tmp_path):
     cat = catalog(make(tmp_path))
     defs = DS.definitions(ROOT)
     docs = {d["id"]: d for d in DS.targets(cat)}
-    assert DS.PART_COLS == ["章", "記載項目", "範囲と粒度"]
+    assert DS.PART_COLS == ["成果物／章", "形式と作成の単位／記載項目", "検収と確認の方法／範囲と粒度"]   # 見出しの行の中身も名前に含める
     rows = {r[0].split(" ", 1)[0]: r for r in DS.part_rows(defs, docs["DOC-R01"])}
     assert rows["3"][0].endswith("業務要件と業務フロー") and "／業務ごとの手順と担当と分岐／" in rows["3"][1] and rows["3"][2]
     d21 = [r[0] for r in DS.part_rows(defs, docs["DOC-D21"])]
@@ -129,7 +131,7 @@ def test_承認する人は常に列を出し_分からなければ未定(tmp_pa
     ap = DS.phase_approvers({"phases": [{"id": "PH-2", "name": "要件定義", "approver": "ステアリングコミッティ"},
                                         {"id": "PH-3", "name": "基本設計", "approver": ""}]})
     assert DS.approver(docs["DOC-R01"], ap) == "ステアリングコミッティ"
-    assert DS.approver(docs["DOC-D01"], ap) == "" and DS.approver(docs["DOC-X04"], ap) == ""
+    assert DS.approver(docs["DOC-D01"], ap) == "" and DS.approver(docs["DOC-X01"], ap) == ""
     defs = DS.definitions(ROOT)
     cols, rows, widths = DS.overview(cat, ap, defs, {})
     pcols, prow, _ = DS.pending_rows(cat, ap, defs, {})
@@ -137,7 +139,9 @@ def test_承認する人は常に列を出し_分からなければ未定(tmp_pa
     by = {r[0]: r[-1] for r in [*rows, *prow]}
     assert by["DOC-R01"] == "ステアリングコミッティ" and by["DOC-D01"] == DS.UNKNOWN
     cols2, rows2, _ = DS.overview(cat, {}, defs, {})
-    assert cols2[-1] == "承認する人" and {r[-1] for r in rows2} == {DS.UNKNOWN}
+    got = {r[0]: r[-1] for r in rows2}
+    assert cols2[-1] == "承認する人" and got.pop(DS.DOC_ID) == "発注元の PM"   # 定義書そのものは目録に書いてある
+    assert set(got.values()) == {DS.UNKNOWN}
 
 
 def test_要否を人が決めていない成果物は作成するに数えず_確定待ちにする(tmp_path):
@@ -165,7 +169,7 @@ def test_管理文書は納入物と分け_検収の基準でなく会議と頻�
         if DS.kind(defs, d) == DS.DELIVERABLE:
             assert DS.block_head(defs, d)[2].startswith("検収の基準: "), did
     d = docs["DOC-P15"]
-    assert "工数" not in "".join(DS.block_head(defs, d)) + DS.purpose(defs, d) + str(DS.part_rows(defs, d))
+    assert "工数" not in ("".join(DS.block_head(defs, d)) + DS.purpose(defs, d) + str(DS.part_rows(defs, d))).replace(HOURS_LINE, "")
     assert all("発注元と共有する" in str(DS.part_rows(defs, docs[x])) for x in ("DOC-P12-DS", "DOC-P13-DS"))
 
 
@@ -344,5 +348,22 @@ def test_確定待ちは別の節に載せ_spec_check_は承認の関門でエ�
 def test_指摘表と変更管理台帳は客先と共有する範囲を書き_工数を書かない(did):
     mine = DS.definitions(ROOT)[did]
     text = "".join(DS.items_text(r) + str(r.get("scope")) for r in mine["parts"].values())
-    assert "客先と共有するのは" in text and "工数" not in text + mine["grain"], did
+    assert "客先と共有するのは" in text and "工数" not in (text + mine["grain"]).replace(HOURS_LINE, ""), did
     assert mine["kind"] == DS.ADMIN and mine["meeting"] and mine["approval"]
+
+
+def test_レビュー指摘表は工数を社内用のシートで持つと1行書き_目録の概要も同じ形にする(tmp_path):
+    cat = catalog(make(tmp_path))
+    d = next(d for d in cat["documents"] if d["id"] == "DOC-P15")
+    line = HOURS_LINE
+    mine = DS.definitions(ROOT)["DOC-P15"]
+    text = "".join(DS.items_text(r) + str(r.get("scope")) for r in mine["parts"].values())
+    assert line in text and line in d["summary"]
+    for t in (text, d["summary"], d["purpose"], *(r["why"] for r in d["readers"])):
+        assert "工数" not in t.replace(line, ""), t
+
+
+def test_定義書そのものの承認する人は目録に書いてある(tmp_path):
+    cat = catalog(make(tmp_path))
+    d = next(d for d in cat["documents"] if d["id"] == DS.DOC_ID)
+    assert DS.approver(d, {}) == "発注元の PM"

@@ -40,6 +40,8 @@ import sys
 
 import yaml
 
+import customer_words
+
 import design_books as DB
 import mig_design
 import diagrams
@@ -2881,8 +2883,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
            + ("<ul>" + "".join(f"<li>{esc(w)}</li>" for w in warnings) + "</ul>" if warnings else "<p>無い</p>"))
     pages[TRACE] = page("原本との対応（社内向け）", trace)
     links = resolve_links(pages, [n for n in pages if n not in ("index.html", TRACE)] + ["index.html", TRACE])
-    for name, text in pages.items():
-        (out / name).write_text(text, encoding="utf-8")
+    for name, text in pages.items():   # 客先向けの頁は版の略号（req/v1 等）を工程の名前にする
+        (out / name).write_text(text if name == TRACE else customer_words.public_versions(text), encoding="utf-8")
     keep = {"index.html", TRACE, "assets/doc.css", "assets/doc.js", *internal_files, *(f for _, fs in written for f in fs)}
     for old in generated_files(out):   # 目録から消えた文書・置き場所の変わった古い生成物を消す（Git で管理するため）
         if old.relative_to(out).as_posix() not in keep:

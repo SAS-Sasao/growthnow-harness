@@ -281,5 +281,5 @@ def pending_rows(catalog: dict, approvers: dict[str, str], defs: dict, dates: di
     return cols, rows, widths
 
 
-PART_COLS = ["章", "記載項目", "範囲と粒度"]
+PART_COLS = ["成果物／章", "形式と作成の単位／記載項目", "検収と確認の方法／範囲と粒度"]   # 見出しの行の中身も名前に含める
 PART_WIDTHS = [1.9, 6.9, 3.6]

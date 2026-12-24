@@ -261,7 +261,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>成果物ごとの表</td>
-<td><div class="cw xl">章・記載項目・範囲と粒度。1 枚に複数の成果物を詰め、成果物の見出しの行に形式・作成の単位と、納入物は検収の基準、管理文書は確かめる会議・頻度・発注元の承認の要否を書く</div></td>
+<td><div class="cw xl">章・記載項目・範囲と粒度。1 枚に複数の成果物を詰め、成果物の見出しの行に形式・作成の単位と、納入物は検収の基準、管理文書は確かめる会議・頻度・発注元の承認の要否を書く（列の名前は見出しの行の中身も含める）。定義書そのものの承認する人は目録に書く（発注元の PM）</div></td>
 </tr>
 <tr>
 <td>原本</td>
@@ -273,7 +273,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>社内の語の原本</td>
-<td><div class="cw xl"><code>templates/standards/customer-words.yaml</code>（AI の語・担当の定義の名前・道具の名前と操作・版の管理の語。定義書だけは担当のチームの呼び名と、道具と原本の名前も。案件のほかの文書の「開発側の設計チーム」は体制の役割の名前なので当てない）。読むのは <code class="nw">tools/customer_words.py</code> の <code class="nw">find(text, root, definition)</code></div></td>
+<td><div class="cw xl"><code>templates/standards/customer-words.yaml</code>（AI の語・担当の定義の名前とチームの呼び名・道具の名前と操作・版の管理の語。チームの呼び名は、案件の体制（ステークホルダーの役割と呼び名、PJ 計画書の体制）にある名前なら当てない。定義書だけは開発の手順の語（PR・プルリクエスト）・社内の管理の数字・道具と原本の名前も）。読むのは <code class="nw">tools/customer_words.py</code> の <code class="nw">find(text, root, definition)</code></div></td>
 </tr>
 </tbody>
 </table>
@@ -328,12 +328,36 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>工数</td>
-<td><div class="cw xl">工数・指摘の密度・指摘効率は社内の管理とし、定義書に書かない（定義書の追加の語）。レビュー指摘表と変更管理台帳の定義に、客先と共有する範囲を書いた。決めは <code class="nw">docs/harness-design.md</code> の決めの表（レビュー指摘表と変更管理台帳の PR で足す）</div></td>
+<td><div class="cw xl">工数・指摘の密度・指摘効率は社内の管理とし、定義書に書かない（定義書の追加の語）。レビュー指摘表と変更管理台帳の定義に、客先と共有する範囲を書いた。レビュー指摘表の定義と目録の概要に「工数は社内用のシートで持ち、客先と共有するものには載せない」と書いた。決めは <code class="nw">docs/harness-design.md</code> の決めの表（レビュー指摘表と変更管理台帳の PR で足す）</div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>N5 は案件が原本に書いた文にも当たる（正しい言及は、フェーズゲートで残す理由を書く）。版の名前（<code class="nw">req/v1</code> など）をフェーズの台帳の gate に書いている案件は、日程の表に出て N5 が当たることがある。</p>
+<p><strong>同期した案件は、次のフェーズゲートで止まることがある。</strong></p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>番号</th>
+<th>ゲートでの扱い</th>
+<th>直し方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">N5（客先向けの生成物の社内の語）</td>
+<td data-label="ゲートでの扱い"><div class="cw">中。承認の検査（<code class="nw">--release req</code> と <code class="nw">--release spec</code>）ではエラー</div></td>
+<td data-label="直し方"><div class="cw xl">原本の文を客先の言葉（役割の名前・文書の状態・中身）に直して作り直す。残すなら <code>docs/00-project/check-waivers.yaml</code> に期限つきの理由を書く（2 回のゲートに残ると高になり、残せない）</div></td>
+</tr>
+<tr>
+<td data-label="番号">N6（作成の要否を人が決めていない成果物）</td>
+<td data-label="ゲートでの扱い"><div class="cw">高。決めるまで通らない</div></td>
+<td data-label="直し方"><div class="cw xl">発注元と決めて <code>uv run python tools/tailor.py set</code> で記録する</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>N5 は案件が原本に書いた文にも当たる。当たるのは主に、担当の定義の名前（<code class="nw">interface-designer</code> など）・道具の名前・版をタグで呼ぶ言い方である。</p>
 <p><strong>同期した案件への影響</strong>: 案件で <code class="nw">render.py --office-fit off</code> を回すと、<code>deliverables/00-common/DOC-X04_成果物定義書.pptx</code> が増える。作らないときは、テーラリングで <code class="nw">DOC-X04</code> を「作成しない」にする（理由を書く）。案件の定義の差分は任意（無ければ汎用版の既定で作る）。</p>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">

@@ -562,6 +562,31 @@ def test_見積の前提の_2_段は冒頭の文の下から始め_仮の札は�
     assert any(x.name == "印:仮（数字は案）" for d in deck.slides for x in d["slide"].shapes)
 
 
+
+def test_見積の金額の表はフェーズの原本の段の数と長い工程の名前でも下の帯にはみ出さない(deck, tmp_path):
+    """試しの案件でフェーズを原本の段に分けたら、工程ごとの金額の表（12 工程 + 合計・税の 3 行）が下へはみ出した（7.5pt）。
+    行を枚に分けると合計が別の枚になるので分けず、字を下限（MIN_PT）まで下げて 1 枚に収める。"""
+    import wbs_phases
+    names = [p["name"] for p in wbs_phases.load_phases() if p["name"] != "単体テスト"]
+    names[-1] = "プロジェクト管理（会議体の運営・問合せと未決の管理・変更の管理・品質と進捗の報告）"
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/plan.yaml").write_text(yaml.safe_dump({"schedule": [{"wbs": str(k), "task": n} for k, n in enumerate(names, 1)]},
+                                                            allow_unicode=True), encoding="utf-8")
+    (tmp_path / "docs/estimate.yaml").write_text(yaml.safe_dump(
+        {"method": {"day_rate": 50000, "status": "仮"}, "items": [{"wbs": f"{k}.1", "effort_days": 10 * k} for k in range(1, len(names) + 1)]},
+        allow_unicode=True), encoding="utf-8")
+    deck.front = False
+    deck.section("見積")
+    with rs.with_lead(deck, "開発の金額を工程ごとに示し、何画面・何機能分の見積かという前提と、含めないものを示す。"):
+        rs.r_money(deck, tmp_path, {"source": {"estimate": "docs/estimate.yaml", "plan": "docs/plan.yaml"}})
+    s = next(d["slide"] for d in deck.slides if d["title"].startswith("見積: 開発の金額"))
+    tb = next(x for x in s.shapes if x.has_table)
+    assert len(tb.table.rows) == len(names) + 4
+    assert _band_slack(s) >= SLACK
+    p = tmp_path / "s.pptx"
+    deck.prs.save(p)
+    assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []
+
 # ---------------------------------------------------------------- 試しの案件の指摘（2026-12-20 夜）
 def test_見積は客先向けなので金額のサマリだけ_人日と単価を出さず_合計の範囲は前提の側(deck, tmp_path):
     """オーナー指摘 2026-12-20: 単金は内部の管理。人日と金額が並ぶと単金が割り出せるので、PJ 計画書には金額だけを出す（決定 96）。"""

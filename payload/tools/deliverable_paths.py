@@ -27,8 +27,7 @@ REVIEW_TEMPLATE = "雛形"
 REVIEW_LEDGERS = "取り込んだ台帳"
 REVIEW_PREFIX = "DOC-P15_レビュー指摘表_"
 REVIEW_INNER_PREFIX = f"_{REVIEW_PREFIX}社内_"   # 社内（受託側の中）のレビューの台帳。客先に渡さない
-REVIEW_EFFORT = "_DOC-P15_レビューの工数_社内.xlsx"   # 社内の工数の記録
-REVIEW_INNER_SUMMARY = "_DOC-P15_レビューの工数と品質_社内.xlsx"   # 社内の集計
+REVIEW_INNER_SUMMARY = "_DOC-P15_内部レビューの集計_社内.xlsx"   # 社内の集計
 
 # 人が置くものの受け口（名前が _ で始まるので、作り直し・--check・Pages の外）
 INCOMING = "_incoming"

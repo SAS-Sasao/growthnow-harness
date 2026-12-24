@@ -11,7 +11,7 @@
   1 項の変更管理書の記載事項 = 名称・提案の責任者・年月日・理由・詳細・費用の額・作業の日程・契約条件（納期・委託料など）への影響
   2 項 = 双方の責任者の承認（受託側・発注元）   3 項 = 双方の承認で変更が確定し、契約条件に影響する場合は変更契約の締結で確定
   優先度と基準にした版（ベースライン）は、同じ手引き群の要件の管理（IPA ユーザのための要件定義ガイド）と実務の記事による。
-工数（人日）は社内の管理なので、客先と共有する台帳には出さない（社内の _DOC-P18_変更の工数_社内.xlsx。2026-12-24 の決め）。
+変更の影響の工数（人日）は台帳に持ち、費用・日程の影響と合わせて発注元が承認する（2026-12-24 オーナー承認）。
 起票の元は 2 つ:
   レビュー指摘表  取り込んだ台帳の、区分「要望」か対応方針「変更管理へ」の指摘で、対応内容に台帳にある CR の番号が無いもの
   問合せ          scope_change: true（回答で範囲か費用が変わる）で、cr が無いもの
@@ -41,7 +41,6 @@ PRIORITIES = ["高", "中", "低"]
 EFFECTS = ["有", "無"]
 CONTRACT_CHANGES = ["要", "不要"]
 APPROVALS = [("vendor", "受託側"), ("client", "発注元")]   # approved_{側}_by / approved_{側}_on
-INTERNAL_FILE = "_{did}_変更の工数_社内.xlsx"
 LISTS = {"change_kind": {"label": "変更の種類", "values": KINDS}, "change_decision": {"label": "変更の判断", "values": DECISIONS},
          "change_contract": {"label": "契約の扱い", "values": CONTRACTS}, "change_priority": {"label": "変更の優先度", "values": PRIORITIES},
          "change_effect": {"label": "影響の有無", "values": EFFECTS},
@@ -274,14 +273,14 @@ def draft(root: pathlib.Path, apply: bool, today: dt.date | None = None) -> list
 
 
 # ---------------------------------------------------------------- Excel（render.py から）
-# 客先と共有する台帳。印刷で読める大きさにするため、一覧と「影響と承認」の 2 枚に分ける（工数は社内の別のファイル）
+# 客先と共有する台帳。印刷で読める大きさにするため、一覧と「影響と承認」の 2 枚に分ける
 COLS = [("番号", 8, "id"), ("起票日", 11, "short"), ("依頼元", 12, "text"), ("優先度", 7, "short"), ("件名と内容", 40, "text"),
         ("理由", 26, "text"), ("種類", 7, "short"), ("基準にした版", 14, "text"), ("判断", 8, "short"), ("反映した版", 10, "short"),
         ("起票の元", 22, "text")]
-IMPACT_COLS = [("番号", 8, "id"), ("影響する要件と成果物", 24, "text"), ("日程の影響", 20, "text"), ("費用の影響", 20, "text"),
+IMPACT_COLS = [("番号", 8, "id"), ("影響する要件と成果物", 24, "text"), ("影響の工数（人日）", 10, "short"), ("日程の影響", 20, "text"), ("費用の影響", 20, "text"),
                ("品質の影響", 16, "text"), ("判断の記録", 16, "text"), ("受託側の承認", 13, "text"), ("発注元の承認", 13, "text"),
                ("契約の扱い", 9, "short"), ("契約の変更", 13, "text")]
-SUM_COLS = [("判断", 14, "text"), ("件数", 9, "short"), ("うち追加費用の件数", 14, "short"), ("費用の額の合計（円）", 18, "short")]
+SUM_COLS = [("判断", 14, "text"), ("件数", 9, "short"), ("うち追加費用の件数", 14, "short"), ("費用の額の合計（円）", 18, "short"), ("影響の工数の合計（人日）", 14, "short")]
 DROPDOWNS = {"優先度": PRIORITIES, "種類": KINDS, "判断": DECISIONS, "契約の扱い": CONTRACTS}
 
 
@@ -333,14 +332,15 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
         impacts.append(_impact_row(r, nm))
     bk.table(parts.get("1", {}).get("name") or "変更の一覧",
              (parts.get("1", {}).get("lead") or "") + "色の付いた行は、まだ判断していない依頼である。", COLS, body)
-    bk.table("影響と承認", "依頼ごとの影響（日程・費用・品質）と、判断の記録、双方の承認、契約の扱いを示す。双方が承認して変更が確定する。"
+    bk.table("影響と承認", "依頼ごとの影響（工数・日程・費用・品質）と、判断の記録、双方の承認、契約の扱いを示す。双方が承認して変更が確定する。"
              "契約の条件に影響する場合は、変更契約の締結で確定する。色の付いた行は、まだ判断していない依頼である。", IMPACT_COLS, impacts)
     summary = []
     for lab, key in [(x, x) for x in DECISIONS] + [("判断の前", "")]:
         hit = [r for r in rows if _s(r.get("decision")) == key]
         summary.append([lab, len(hit), sum(1 for r in hit if _s(r.get("contract")) == "追加費用"),
-                        sum(_n(_impact(r).get("cost_amount")) or 0 for r in hit)])
-    bk.table("判断ごとのまとめ", "判断ごとの件数と、追加費用になる件数と額を示す。判断の前の件数が残っていれば、次の会議体で決める。",
+                        sum(_n(_impact(r).get("cost_amount")) or 0 for r in hit),
+                        sum(_n(_impact(r).get("effort_days")) or 0 for r in hit)])
+    bk.table("判断ごとのまとめ", "判断ごとの件数と、追加費用になる件数と額、影響の工数の合計を示す。判断の前の件数が残っていれば、次の会議体で決める。",
              SUM_COLS, summary)
     ws = bk.wb[bk.toc[2][1]]
     for i, row in enumerate(summary, 5):   # 件数と額は数のまま（Excel で足せるように）
@@ -348,6 +348,9 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
             ws.cell(row=i, column=j).value = v
             if j == 4:
                 ws.cell(row=i, column=j).number_format = "#,##0"
+    ws = bk.wb[bk.toc[1][1]]
+    for i, r in enumerate(rows, 5):   # 影響の工数（人日）も数のまま
+        ws.cell(row=i, column=3).value = _n(_impact(r).get("effort_days"))
     _mark_undecided(bk.wb[bk.toc[0][1]], rows, len(COLS))
     _mark_undecided(bk.wb[bk.toc[1][1]], rows, len(IMPACT_COLS))
     ws = bk.wb[bk.toc[0][1]]
@@ -371,7 +374,8 @@ def _impact_row(r: dict, nm) -> list:
     approved = [lines(nm(r.get(f"approved_{side}_by")), _s(r.get(f"approved_{side}_on"))) for side, _ in APPROVALS]
     signed = _s(r.get("contract_signed_on"))
     change = lines(_s(r.get("contract_change")), f"締結 {signed}" if signed else "")
-    return [_s(r.get("id")), target, sched, cost, _s(im.get("quality")), decided, *approved, _s(r.get("contract")), change]
+    effort = _n(im.get("effort_days"))
+    return [_s(r.get("id")), target, "" if effort is None else effort, sched, cost, _s(im.get("quality")), decided, *approved, _s(r.get("contract")), change]
 
 
 def _mark_undecided(ws, rows: list[dict], ncols: int) -> None:
@@ -382,40 +386,6 @@ def _mark_undecided(ws, rows: list[dict], ncols: int) -> None:
         if not _s(r.get("decision")):
             for j in range(1, ncols + 1):
                 ws.cell(row=i, column=j).fill = fill
-
-
-def build_internal(data: dict, path: pathlib.Path, today: str = "") -> bool:
-    """社内の工数の表（番号・件名・判断・工数）。工数を 1 件も書いていなければ作らない。作ったら True。"""
-    import render_forms
-    from openpyxl import Workbook
-    doc = data.get("changes") if isinstance(data.get("changes"), dict) else None
-    rows = [r for r in _items(doc or {}) if _n(_impact(r).get("effort_days")) is not None]
-    if not rows:
-        return False
-    wb = Workbook()
-    ST.excel_workbook(wb)
-    ws = wb.active
-    ws.title = "変更の工数"
-    cols = [("番号", 9), ("件名", 40), ("判断", 10), ("工数（人日）", 14)]
-    ST.excel_title(ws.cell(row=1, column=1, value="変更の工数（社内だけ。客先に渡さない）"))
-    for j, (lb, w) in enumerate(cols, 1):
-        ws.column_dimensions["ABCD"[j - 1]].width = w
-        ws.cell(row=3, column=j, value=lb)
-    body = [[_s(r.get("id")), _s(r.get("title")), _s(r.get("decision")) or "判断の前", _n(_impact(r).get("effort_days"))] for r in rows]
-    body.append(["合計", "", "", sum(x[3] for x in body)])
-    for i, row in enumerate(body, 4):
-        for j, v in enumerate(row, 1):
-            ws.cell(row=i, column=j, value=v)
-    ST.excel_table(ws, 3, 1, 3 + len(body), len(cols), id_col=None)
-    render_forms.source_sheet(wb, "本表は社内の資料。変更管理台帳の原本の工数から作った。客先に渡さない。",
-                              {"date": today or "—", "revisions": None})
-    render_forms.finish_book(wb, {})
-    wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
-    wb.properties.created = wb.properties.modified = render_forms.stamp(today)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(path)
-    render_forms.fix_zip(path, render_forms.stamp(today))
-    return True
 
 
 def main() -> int:

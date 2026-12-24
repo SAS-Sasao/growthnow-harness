@@ -241,7 +241,7 @@ def unregistered(pr: dict) -> list[dict]:
     return out
 
 
-def completion(pr: dict, data: dict, did: str) -> tuple[str, list[tuple[str, bool | None, str]]]:
+def completion(pr: dict, data: dict, did: str, today=None) -> tuple[str, list[tuple[str, bool | None, str]]]:
     """成果物の客先レビューの完了の条件（設計 1.3）。返す: (判定, [(条件, 満たす・満たさない・分からない, 理由)])。"""
     live = _live(pr)
     if not live and not pr.get("log"):
@@ -270,7 +270,7 @@ def completion(pr: dict, data: dict, did: str) -> tuple[str, list[tuple[str, boo
         conds.append(("横展開先の直しが済", not miss, f"済でない指摘 {len(miss)} 件" if miss else "該当なし・済"))
     else:
         conds.append(("横展開先の直しが済", None, "前の形の台帳で分からない"))
-    conds.append(_verdict_condition(pr))
+    conds.append(_verdict_condition(pr, today))
     if any(ok is False for _, ok, _ in conds):
         return "満たさない", conds
     if any(ok is None for _, ok, _ in conds):
@@ -283,7 +283,17 @@ def last_customer_round(pr: dict) -> int | None:
     return max((n for n, t in types.items() if t == RS.CUSTOMER_TYPE), default=None)
 
 
-def _verdict_condition(pr: dict) -> tuple[str, bool | None, str]:
+def overdue_conditional(pr: dict, today=None) -> list[dict]:
+    """客先の最後の回が条件つき合格で、閉じていない指摘が対応期限を過ぎているもの（条件を守れていないので完了にしない）。"""
+    import datetime as dt
+    n = last_customer_round(pr)
+    if n is None or RS._s(((pr.get("verdicts") or {}).get(n) or {}).get("verdict")) != RS.VERDICTS[1]:
+        return []
+    today = RS._date(today) or dt.date.today()
+    return [r for r in _live(pr) if RS._s(r.get("status")) not in RS.CLOSED and (due := RS._date(r.get("due"))) and due < today]
+
+
+def _verdict_condition(pr: dict, today=None) -> tuple[str, bool | None, str]:
     name = "客先の最後の回の結論が合格"
     verdicts = pr.get("verdicts")
     if verdicts is None:
@@ -294,22 +304,29 @@ def _verdict_condition(pr: dict) -> tuple[str, bool | None, str]:
     word = RS._s((verdicts.get(n) or {}).get("verdict"))
     if not word:
         return name, False, f"{n} 回目の結論が未記入"
+    late = overdue_conditional(pr, today)
+    if late:
+        return name, False, f"{n} 回目は{word}（対応期限を過ぎた指摘 {len(late)} 件）"
     return name, word != RS.VERDICTS[2], f"{n} 回目は{word}"
 
 
 # ---------------------------------------------------------------- 品質の指標
+def logged_review_hours(*books: dict | None) -> float:
+    """台帳のレビューの記録の、作業が「レビュー」の行の工数の合計。"""
+    return sum(RS._num(x.get("hours")) for b in books if b for x in b.get("log") or [] if RS._s(x.get("work")) == RS.WORK_REVIEW)
+
+
 def legacy_review_hours(pr: dict) -> float:
-    """前の形の台帳に書いてあるレビューの工数（ヘッダの欄。無ければ行の合計）。今の台帳には工数の欄が無いので 0。"""
+    """前の形の台帳に書いてあるレビューの工数（ヘッダの欄。無ければ行の合計）。今の形はレビューの記録の行から出す。"""
     f = pr.get("fields") or {}
     if RS._s(f.get("review_h")):
         return RS._num(f.get("review_h"))
     return sum(RS._num(r.get("review_h")) for r in _live(pr))
 
 
-def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None, review_hours: float = 0.0,
-            inner: dict | None = None) -> dict:
-    """品質の指標（設計 1.3。社内の集計に出す）。出せない値は None。actions は打つ手。
-    review_hours は社内の工数の記録のレビューの工数（無ければ前の形の台帳のヘッダと行の工数）。
+def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None, inner: dict | None = None) -> dict:
+    """品質の指標（設計 1.3）。出せない値は None。actions は打つ手。
+    レビューの工数はレビューの記録の行から出す（無ければ前の形の台帳のヘッダと行の工数）。
     指摘効率（件数 ÷ レビューの工数）と 2 つの密度の式は IPA「続 定量的品質予測のススメ」のレビューの指標。
     inner は社内の台帳（内部レビューの指摘。pr は客先と回す台帳）。指標は両方の指摘を数え、inner の指摘は内部に数える。"""
     import datetime as dt
@@ -327,7 +344,7 @@ def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None, re
            "late": [], "actions": []}
     if n and out["fixed_dev"] is not None and live:
         out["finding_density"] = len(dev) / n
-    hours = review_hours or legacy_review_hours(pr)
+    hours = logged_review_hours(pr, inner) or legacy_review_hours(pr)
     if hours:
         out["review_h"] = hours
         out["efficiency"] = len(live) / hours

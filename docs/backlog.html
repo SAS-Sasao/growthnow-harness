@@ -898,6 +898,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
 </tr>
 <tr>
+<td data-label="番号">324</td>
+<td data-label="内容"><div class="cw xl">レビュー指摘表の取込の置き換えが途中で落ちると、取り込んだ台帳だけが新しくなる</div></td>
+<td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
+</tr>
+<tr>
 <td data-label="番号">270</td>
 <td data-label="内容"><div class="cw xl">案件の CI の残り: 当たる文書が 0 件の組でも LibreOffice 等を入れる・ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
 <td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい）</div></td>
@@ -1941,6 +1946,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="起きること"><div class="cw xl">業務の箱と外のシステムの間が狭い所で、札（例「回収対象ロット番号」）が 1〜3 字ずつ折れる</div></td>
 <td data-label="直し方の案"><div class="cw">折る幅に下限（全角 6 字ほど）を持たせ、入らなければ番号にして図の下に並べる。語の途中で折らない</div></td>
 </tr>
+<tr>
+<td data-label="番号">324</td>
+<td data-label="見つけた所"><div class="cw">DOC-P15 の確かめ直し（2026-12-24）</div></td>
+<td data-label="起きること"><div class="cw xl">取込は一時のフォルダで作り終えてから置き換えるが、置き換えそのものは 1 ファイルずつである。3 ファイル目で落ちると、取り込んだ台帳だけが新しく、集計と原本が前のまま残る</div></td>
+<td data-label="直し方の案"><div class="cw">置き換える前に前の中身を控え、途中で失敗したら戻す。落ちた後は取込をやり直せば揃うことを、案内の文に書く</div></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -2148,8 +2159,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="番号">239</td>
-<td data-label="確かめたこと・足りないこと"><div class="cw xl">社内の工数の記録は開発側が手で書き、台帳の「レビューの記録」と同じ人と回を二度書く</div></td>
-<td data-label="未確認・案"><div class="cw">案: 取込が台帳の記録から工数の行の枠を作る。取込の確認（RV15）は抜けを知らせるだけである</div></td>
+<td data-label="確かめたこと・足りないこと"><div class="cw xl">レビューの記録の工数は、発注元と開発側の人が 1 行ずつ手で書く。指摘の起票日や回答日があるのに工数の行が無くても、取込は知らせない</div></td>
+<td data-label="未確認・案"><div class="cw">案: 指摘の起票者・対応者がいるのに工数の行が無い回は、確認の指摘（警告）で知らせる</div></td>
 </tr>
 </tbody>
 </table>

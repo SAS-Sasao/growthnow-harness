@@ -39,7 +39,6 @@ EXPECTED = """
 10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R01_業務要件定義書.xlsx
 10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R02_システム要件定義書_全体.xlsx
 10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R12_ステークホルダー一覧.xlsx
-10-pm/_review/雛形/_DOC-P15_レビューの工数_社内.xlsx
 20-requirements/DOC-R01_業務要件定義書.html
 20-requirements/DOC-R01_業務要件定義書.pptx
 20-requirements/DOC-R01_業務要件定義書.xlsx

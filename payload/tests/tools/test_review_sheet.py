@@ -7,17 +7,16 @@ from openpyxl import load_workbook
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-import review_effort as RE
 import review_sheet as RS
 import visual_check as V
 
 CATALOG = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
-# ヘッダの欄（2026-12-21 のオーナーの項目のうち、工数は 2026-12-24 の決めで社内の記録へ移した）
+# ヘッダの欄（2026-12-21 のオーナーの項目のうち、工数は「レビューの記録」に 1 人 1 作業で書き、「集計」で足す。2026-12-24 オーナー訂正）
 OWNER_HEAD = ["レビュー者（発注元）", "指摘対応者（開発側）", "起票日", "レビュー日", "完了日"]
 # 管理の台帳の設計（2026-12-24 オーナー承認）: 指摘の表の列と、レビューの記録の列
 COLS = ["No", "回", "指摘箇所", "区分", "重要度", "指摘内容", "レビュー者", "起票日", "対応方針", "対応内容", "原因", "反映した版", "横展開",
         "横展開先", "対応者", "対応期限", "回答日", "状態", "確認日"]
-LOG_COLS = ["回", "レビューの種類", "対象の版", "対象の範囲", "規模", "規模の単位", "実施日", "形式", "人", "役割", "作業"]
+LOG_COLS = ["回", "レビューの種類", "対象の版", "対象の範囲", "規模", "規模の単位", "実施日", "形式", "氏名", "所属", "作業", "工数（時間）"]
 # 前の形（2026-12-21）の台帳の見出し
 HEADS_1221 = ["No", "指摘箇所", "指摘内容", "レビュー者", "対応内容", "指摘対応者", "対応ステータス"]
 # 前の形の台帳（2026-12-20 の雛形の 19 列）の見出し
@@ -68,9 +67,14 @@ def test_空の台帳はレビューの記録と指摘の列_書く側で色を�
     RS.build(p, d, _people(), None, "2026-12-20", _sides())
     wb = load_workbook(p)
     assert wb.sheetnames[:6] == ["レビューの記録", "指摘", "回の結論", "集計", "記入のしかた", "関係者"] and wb["リスト"].sheet_state == "hidden"
-    # 客先と共有する台帳に、工数の欄はどこにも無い（工数は社内の記録）
-    assert not [c.value for n in wb.sheetnames for row in wb[n].iter_rows() for c in row if isinstance(c.value, str) and "工数" in c.value
-                and "工数は" not in c.value]
+    # 客先と共有する台帳で、発注元の人も開発側の人も工数を書き、集計に所属ごと・回ごと・人ごとの合計と指摘の指標が出る
+    assert RS.WORKS == ["レビュー", "指摘の対応", "確認"]
+    sm0 = wb["集計"]
+    first = [sm0.cell(row=r, column=1).value for r in range(1, sm0.max_row + 1)]
+    for w in ("回ごとの工数", "所属ごとの工数", "人ごとの工数", "指摘の指標", "発注元", "開発側", "指摘の密度", "レビューの密度", "指摘効率"):
+        assert any(str(x or "").startswith(w) for x in first), w
+    side = first.index("発注元") + 1
+    assert f"SUMIFS('レビューの記録'!$" in sm0.cell(row=side, column=2).value and '"発注元"' in sm0.cell(row=side, column=2).value
     cl = wb["回の結論"]
     assert [cl.cell(row=RS.CONCL_HEAD, column=j).value for j in range(1, 6)] == ["回", "結論", "条件・再レビューの理由", "判断した人", "判断日"]
     assert "L_review_verdict" in {dv.formula1 for dv in cl.data_validations.dataValidation}
@@ -149,21 +153,6 @@ def _fill(path, fields: dict, rows: list[dict]):
     wb.save(path)
 
 
-def _effort(path, rows: list[dict], did: str = "DOC-R01"):
-    """社内の工数の記録を作って行を書く（{did, round, rtype, person, work, hours, date}）。"""
-    import datetime as dt
-    RE.build(path, [{"id": did, "name": "a"}], [("情シス", ""), ("開発側の PM", ""), ("要件定義チーム", "")],
-             {"情シス": "発注元", "開発側の PM": "開発側", "要件定義チーム": "開発側"}, None, "2026-12-24")
-    wb = load_workbook(path)
-    ws = wb[RE.SHEET]
-    for i, row in enumerate(rows):
-        for k, v in {"did": did, **row}.items():
-            if k in RE.C and v is not None:
-                ws.cell(row=RE.FIRST + i, column=RE.C[k], value=dt.date.fromisoformat(v) if k == "date" else v)
-    wb.save(path)
-    return path
-
-
 def _verdict(path, verdicts: dict):
     wb = load_workbook(path)
     ws = wb[RS.CONCL_SHEET]
@@ -174,14 +163,13 @@ def _verdict(path, verdicts: dict):
 
 
 def _log(path, rows: list[dict]):
-    """レビューの記録を書く（{round, rtype, person, work, date, size, unit}。hours は社内の記録の物なので書かない）。"""
+    """レビューの記録を書く（{round, rtype, person, work, hours, date, size, unit}）。"""
     import datetime as dt
     wb = load_workbook(path)
     ws = wb[RS.LOG_SHEET]
     for i, row in enumerate(rows):
         for k, v in row.items():
-            if k != "hours":
-                ws.cell(row=RS.LOG_FIRST + i, column=RS.LC[k], value=dt.date.fromisoformat(v) if k == "date" else v)
+            ws.cell(row=RS.LOG_FIRST + i, column=RS.LC[k], value=dt.date.fromisoformat(v) if k == "date" else v)
     wb.save(path)
 
 
@@ -191,7 +179,6 @@ def test_台帳は無いときだけ作り_ある台帳は名前が変わって�
     allp, new = RS.ensure(tmp_path, docs, _people(), None, "2026-12-20")
     assert [x.name for x in new] == ["DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx", "DOC-P15_レビュー指摘表_DOC-R02_システム要件定義書.xlsx"]
     # 人がヘッダと行を書く（指摘 3 件。1 件は閉じた）
-    assert (tmp_path / RE.FILE).exists()   # 社内の工数の記録の雛形も置く
     _fill(allp[0], {"reviewers": ["情シス"], "handlers": ["佐藤", "開発側の PM"], "raised": "2027-04-13", "reviewed": "2027-04-12"},
           [{"no": i + 1, "what": f"指摘 {i + 1}", "status": st} for i, st in enumerate(["対応中", "完了", "回答済"])])
     before = allp[0].read_bytes()
@@ -209,7 +196,7 @@ def test_台帳は無いときだけ作り_ある台帳は名前が変わって�
     assert row[:2] == ["業務要件定義書", "DOC-R01"] and str(row[2])[:10] == "2027-04-13" and row[5] == "情シス" and row[6] == "佐藤・開発側の PM"
     assert row[7] == 3 and row[15] == 2   # 件数・残り
     assert [sw.cell(row=6, column=j).value for j in (1, 8)] == ["システム要件定義書", 0]
-    assert (tmp_path / "_DOC-P15_レビューの工数と品質_社内.xlsx").exists()
+    assert (tmp_path / "_DOC-P15_内部レビューの集計_社内.xlsx").exists()
 
 
 def _old_ledger(path, did, name, rows):
@@ -350,7 +337,7 @@ def test_確認は台帳_行_欄を示して欠けと食い違いを知らせる
     hr = {k: ct(v[0])[0] for k, v in cells.items()}
     assert ("RV3", F, None) in got and ("RV5", F + 1, "対応内容") in got and ("RV5", F + 2, "対応内容") in got
     LF = RS.LOG_FIRST
-    assert ("RV7", F + 3, "レビュー者") in got and ("RV7", LF + 2, "人") in got
+    assert ("RV7", F + 3, "レビュー者") in got and ("RV7", LF + 2, "氏名") in got
     assert ("RV4", hr["completed"], "完了日") in got and ("RV10", LF + 2, "規模") in got
     assert sorted(f["msg"].split(":")[0] for f in finds if f["code"] == "RV8") == ["文書に無い ID を指している", "文書に無い章を指している"]
     assert ("RV9", F + 5, "No") in got and ("RV10", F + 5, "状態") in got
@@ -396,19 +383,14 @@ def test_取込は成果物に当たる行の客先レビューと修正だけ�
     _ledger(f_in, {"id": "DOC-R01", "name": "業務要件定義書"},
             [_r(1, what="社内だけの指摘", by="開発側の PM", severity="低", answer="直した", status="完了")],
             fields={"raised": "2027-04-08"},
-            log=[{"round": 1, "rtype": "内部", "person": "開発側の PM", "work": "レビュー", "date": "2027-04-08"}])
+            log=[{"round": 1, "rtype": "内部", "person": "開発側の PM", "work": "レビュー", "hours": 2, "date": "2027-04-08"}])
     f2 = inc / "DOC-P15_レビュー指摘表_DOC-R02_システム要件定義書.xlsx"
     _ledger(f2, {"id": "DOC-R02", "name": "システム要件定義書"}, [_r(1, where="1 範囲", answer="直した", status="完了")],
             fields={"raised": "2027-04-20", "completed": "2027-04-22"},
-            log=[{"round": 1, "rtype": "客先", "person": "情シス", "work": "レビュー", "date": "2027-04-19"}])
+            log=[{"round": 1, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 1, "date": "2027-04-19"}])
     f3 = inc / "DOC-P15_レビュー指摘表_DOC-D13_画面一覧.xlsx"
     _ledger(f3, {"id": "DOC-D13", "name": "画面一覧"}, [_r(1, where="2 一覧", answer="a", status="対応中")])
-    eff = _effort(inc / RE.FILE, [
-        {"round": 1, "rtype": "内部", "person": "開発側の PM", "work": "レビュー", "hours": 2, "date": "2027-04-08"},
-        {"round": 2, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 3, "date": "2027-04-12"},
-        {"round": 2, "rtype": "客先", "person": "要件定義チーム", "work": "指摘の対応", "hours": 5},
-        {"did": "DOC-R02", "round": 1, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 1, "date": "2027-04-19"}])
-    p = RS.plan_import(root, [f, f_in, f2, f3, eff], today=dt.date(2027, 4, 20))
+    p = RS.plan_import(root, [f, f_in, f2, f3], today=dt.date(2027, 4, 20))
     assert p["blocked"] == [] and p["summary"][0]["total"] == 3 and p["summary"][0]["open"] == 2
     assert [(x["did"], x["kind"], x["total"]) for x in p["summary"][:2]] == [("DOC-R01", "客先", 3), ("DOC-R01", "内部", 1)]
     acts = {(x["task"], x["step"], x["field"]): x["act"] for x in p["wbs_log"]}
@@ -457,18 +439,21 @@ def test_取込は成果物に当たる行の客先レビューと修正だけ�
     assert [sw.cell(row=row, column=c).value for c in (8, 16)] == [3, 2]   # 件数・残り（社内の指摘は数えない）
     inner_stored = recv.with_name("_DOC-P15_レビュー指摘表_社内_DOC-R01_業務要件定義書.xlsx")
     assert inner_stored.exists() and not f_in.exists()
-    # 工数は社内の集計にだけ出る。共有の集計にはどのシートにも「工数」の欄が無い
+    # 客先と行うレビューの工数は発注元・開発側の両方が共有の集計に出る。内部レビューの指摘と工数は社内の集計だけ
     shared = load_workbook(res["summary"])
-    assert not [c.value for n in shared.sheetnames for r in shared[n].iter_rows() for c in r if c.value and "工数" in str(c.value)
-                and n != "出典と生成"]
-    inner = load_workbook(res["summary"].with_name("_DOC-P15_レビューの工数と品質_社内.xlsx"))
+    inner = load_workbook(res["summary"].with_name("_DOC-P15_内部レビューの集計_社内.xlsx"))
     words = lambda wb_: [str(c.value) for n in wb_.sheetnames for r in wb_[n].iter_rows() for c in r if c.value]
     assert not [w for w in words(shared) if "社内だけの指摘" in w] and [w for w in words(inner) if "社内だけの指摘" in w]
     for x in recv.parent.glob("DOC-P15_*.xlsx"):   # 客先と回す台帳の控えに社内の指摘は無い
         assert not [w for w in words(load_workbook(x)) if "社内だけの指摘" in w], x.name
-    ph = {r[0]: r[2:4] for r in inner["人ごとの工数"].iter_rows(min_row=5, values_only=True) if r[0]}
-    assert ph["情シス"] == (4, 0) and ph["合計"] == (6, 5)
-    assert not eff.exists() and (recv.parent / RE.FILE).exists()
+    ph = {r[0]: r[2:6] for r in shared["人ごとの工数"].iter_rows(min_row=5, values_only=True) if r[0]}
+    assert ph["情シス"] == (5, 0, 0, 5) and ph["要件定義チーム"] == (0, 7, 0, 7) and "開発側の PM" not in ph
+    assert ph["発注元"] == (5, 0, 0, 5) and ph["開発側"] == (0, 7, 0, 7)   # 所属ごとの合計
+    head = [c.value.replace("\n", "") for c in shared["成果物ごと"][4] if c.value]
+    assert head[-2:] == ["発注元の工数（時間）", "開発側の工数（時間）"]
+    assert [sw.cell(row=row, column=c).value for c in (17, 18)] == [3, 5]
+    iph = {r[0]: r[2:6] for r in inner["人ごとの工数"].iter_rows(min_row=5, values_only=True) if r[0]}
+    assert iph["開発側の PM"] == (2, 0, 0, 2) and "情シス" not in iph
     import review_metrics as RM
     rec = yaml.safe_load((root / RM.ANALYSIS).read_text(encoding="utf-8"))
     assert rec["items"] == [] or all(x["injected_phase"] is None for x in rec["items"])
@@ -606,12 +591,8 @@ def test_ヘッダの人はレビューの記録から出し_内部の指摘は�
     assert f["reviewers"] == ["情シス"] and f["handlers"] == ["要件定義チーム"] and "review_h" not in f
     assert f["reviewed"] == dt.date(2027, 4, 12) and f["raised"] == dt.date(2027, 4, 13)
     assert [x["role"] for x in pr["log"]] == ["開発側", "発注元", "発注元", "開発側"]
-    eff = RE.parse(_effort(tmp_path / RE.FILE, [
-        {"round": 1, "rtype": "内部", "person": "開発側の PM", "work": "レビュー", "hours": 1},
-        {"round": 2, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 1.5},
-        {"round": 2, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 0.5}]))["rows"]
-    assert RS.wbs_hours(eff)[RS.WBS_REVIEW] == [{"round": 2, "who": "情シス", "hours": 2}]   # 同じ回・人は足す
-    assert RS.wbs_hours(eff)[RS.WBS_INNER] == [{"round": 1, "who": "開発側の PM", "hours": 1}]
+    assert RS.wbs_hours(pr["log"])[RS.WBS_REVIEW] == [{"round": 2, "who": "情シス", "hours": 2}]   # 同じ回・人は足す
+    assert RS.wbs_hours(pr["log"])[RS.WBS_INNER] == [{"round": 1, "who": "開発側の PM", "hours": 1}]
 
 
 def test_工数は無い回と人だけを足し_人が書いた時間は残す():
@@ -689,7 +670,7 @@ def test_品質の指標は基準値と比べ_打つ手を出し_決めていな
     assert set(prov) == set(RM.DEFAULTS)
     size = RM.size_of(pr, {}, "DOC-R01")
     assert size == (5.0, "枚")
-    m = RM.metrics(pr, size, crit, dt.date(2027, 4, 30), 0.4)
+    m = RM.metrics(pr, size, crit, dt.date(2027, 4, 30))
     assert m["efficiency"] == 7 / 0.4 and m["review_h"] == 0.4   # 指摘の件数 ÷ レビューの工数
     openp = tmp_path / "open.xlsx"   # 取込の --today は文字列で来る。未回答の行の日数もそのまま数える
     _ledger(openp, {"id": "DOC-R01", "name": "業務要件定義書"}, [_r(1, status="対応中", raised=dt.date(2027, 4, 13))])
@@ -703,7 +684,7 @@ def test_品質の指標は基準値と比べ_打つ手を出し_決めていな
     crit2, prov2 = RM.criteria({"management": {"quality": {"review_criteria": {"finding_density_max": {"枚": 3}, "answer_days": 20}}}})
     assert crit2["finding_density_max"]["枚"] == 3 and crit2["finding_density_max"]["行"] == 0.1 and crit2["answer_days"] == 20
     assert "answer_days" not in prov2 and "review_density_min" in prov2
-    m2 = RM.metrics(pr, size, crit2, dt.date(2027, 4, 30), 0.4)
+    m2 = RM.metrics(pr, size, crit2, dt.date(2027, 4, 30))
     assert "レビューの不足の疑い" in m2["actions"] and "成果物の作り直しと再レビュー" not in m2["actions"] and m2["late"] == []
 
 
@@ -734,30 +715,52 @@ def test_作業が空きの工数は対応に数えず_取込を止める(tmp_pa
     inc = root / RS.INCOMING
     inc.mkdir(parents=True)
     f = inc / "DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx"
-    _ledger(f, {"id": "DOC-R01", "name": "業務要件定義書"}, [_r(1)])
-    eff = _effort(inc / RE.FILE, [
+    _ledger(f, {"id": "DOC-R01", "name": "業務要件定義書"}, [_r(1)], log=[
         {"round": 1, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 2},
         {"round": 1, "rtype": "客先", "person": "情シス", "work": None, "hours": 0.75},   # 作業が空き
         {"round": 1, "rtype": "客先", "person": "要件定義チーム", "work": "指摘の対応", "hours": 3}])
     data = SM.collect(inc, [{"id": "DOC-R01", "name": "業務要件定義書"}], root)
     for key, want in (("review_h", 2), ("fix_h", 3)):   # 回ごとの表と人ごとの表が合う
         assert sum(v[key] for v in data["hours"].values()) == sum(x[key] for x in data["rounds"]) == want
-    p = RS.plan_import(root, [f, eff], today=dt.date(2027, 4, 20))
-    assert p["blocked"] == [RE.FILE] and ("error", "RV3", "作業") in {(x["level"], x["code"], x["col"]) for x in p["findings"]}
-    assert p["effort"] == ""   # 欠けのある記録は取り込まない
+    p = RS.plan_import(root, [f], today=dt.date(2027, 4, 20))
+    assert p["blocked"] == [f.name] and ("error", "RV3", "作業") in {(x["level"], x["code"], x["col"]) for x in p["findings"]}
 
 
 def test_回ごとと人ごとの合計が合わなければ_RV3_のエラー(tmp_path):
-    rounds = {("DOC-R01", 1): {"review_h": 4.0, "fix_h": 0.0}}
-    assert RE.mismatches(rounds, {"情シス": {"review_h": 4.75, "fix_h": 0.0}}) == ["レビューの工数の合計が合わない（回ごと 4 時間・人ごと 4.75 時間）"]
-    assert RE.mismatches(rounds, {"情シス": {"review_h": 4.0, "fix_h": 0.0}}) == []
+    rounds = {("DOC-R01", 1): {"review_h": 4.0, "fix_h": 0.0, "check_h": 0.0}}
+    off = {"情シス": {"review_h": 4.75, "fix_h": 0.0, "check_h": 0.0}}
+    assert RS.hour_mismatches(rounds, off) == ["レビューの工数の合計が合わない（回ごと 4 時間・人ごと 4.75 時間）"]
+    assert RS.hour_mismatches(rounds, {"情シス": {"review_h": 4.0, "fix_h": 0.0, "check_h": 0.0}}) == []
     import datetime as dt
     root = _case(tmp_path)
     inc = root / RS.INCOMING
     inc.mkdir(parents=True)
-    eff = _effort(inc / RE.FILE, [{"round": None, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 1}])   # 回が空き
-    _, finds, _ = RS.check_files(root, [eff], today=dt.date(2027, 4, 20))
+    f = inc / "DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx"
+    _ledger(f, {"id": "DOC-R01", "name": "業務要件定義書"}, [_r(1)],
+            log=[{"round": None, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 1}])   # 回が空き
+    _, finds, _ = RS.check_files(root, [f], today=dt.date(2027, 4, 20))
     assert [x for x in finds if x["level"] == "error" and x["code"] == "RV3" and "合計が合わない" in x["msg"]]
+
+
+def test_条件つき合格の対応期限を過ぎたら完了にせず_取込の報告に出す(tmp_path):
+    import datetime as dt
+    import review_metrics as RM
+    root = _case(tmp_path)
+    inc = root / RS.INCOMING
+    inc.mkdir(parents=True)
+    f = inc / "DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx"
+    _ledger(f, {"id": "DOC-R01", "name": "業務要件定義書"},
+            [_r(1, answer="直した", status="完了"), _r(2, status="対応中", answer="直す", due=dt.date(2027, 4, 15))])
+    _verdict(f, {1: {"verdict": "条件つき合格", "condition": "指摘 2 を 4/15 までに直す", "judge": "情シス"}})
+    name = "客先の最後の回の結論が合格"
+    before = {n: (ok, why) for n, ok, why in RM.completion(RS.parse(f), {"items": []}, "DOC-R01", dt.date(2027, 4, 15))[1]}
+    assert before[name][0] is True   # 期限の日まで
+    after = {n: (ok, why) for n, ok, why in RM.completion(RS.parse(f), {"items": []}, "DOC-R01", dt.date(2027, 4, 16))[1]}
+    assert after[name][0] is False and "対応期限を過ぎた指摘 1 件" in after[name][1]
+    p = RS.plan_import(root, [f], today=dt.date(2027, 4, 20))
+    assert p["blocked"] == []   # 台帳の記録は取り込む。完了にしない
+    assert "条件つき合格の対応期限を過ぎた成果物" in RS.pr_md(p) and "業務要件定義書（No 2）" in RS.pr_md(p)
+    assert "対応期限を過ぎた指摘 1 件" in RS.plan_md(p)
 
 
 def test_取込が途中で落ちても_台帳と原本は前のまま残る(tmp_path, monkeypatch):

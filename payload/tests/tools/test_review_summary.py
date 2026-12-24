@@ -7,11 +7,10 @@ from openpyxl import load_workbook
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import review_effort as RE
 import review_sheet as RS
 import review_summary as SM
 import visual_check as V
-from test_review_sheet import _effort, _fill, _log, _old_ledger
+from test_review_sheet import _fill, _log, _old_ledger
 
 PEOPLE = [("情シス", ""), ("物流部", ""), ("要件定義チーム", ""), ("佐藤", "")]
 DOCS = [{"id": "DOC-R01", "name": "業務要件定義書"}, {"id": "DOC-R02", "name": "システム要件定義書"}, {"id": "DOC-D11", "name": "機能一覧"}]
@@ -60,14 +59,14 @@ def test_成果物ごと_合計_人ごと_全指摘が台帳の値と合う(tmp_
     # Excel
     p = SM.build(data, tmp_path / RS.SUMMARY_FILE, "2026-12-21")
     wb = load_workbook(p)
-    assert wb.sheetnames[:6] == ["成果物ごと", "人ごと", "全指摘", "完了と結論", "区分と原因", "出典と生成"]
+    assert wb.sheetnames[:9] == ["成果物ごと", "人ごと", "全指摘", "完了と結論", "区分と原因", "回と工数", "人ごとの工数", "品質の指標", "出典と生成"]
     ws = wb["成果物ごと"]
     heads = [ws.cell(row=4, column=j).value.replace("\n", "") for j in range(1, 17)]
     assert heads[:8] == ["成果物", "成果物 ID", "起票日", "レビュー日", "完了日", "レビュー者", "指摘対応者", "指摘の件数"]
     assert heads[8:15] == RS.STATUSES and heads[15] == "残り"
     tot = [ws.cell(row=8, column=j).value for j in range(1, 17)]
     assert tot[0] == "合計" and tot[7] == 5 and tot[15] == 3 and sum(tot[8:15]) == 5
-    assert ws.auto_filter.ref == "A4:P7"
+    assert ws.auto_filter.ref == "A4:R7"
     wp = wb["人ごと"]
     assert [wp.cell(row=r, column=1).value for r in (5, 6, 7, 8)] == ["情シス", "物流部", SM.UNSET, "合計"] and wp["B8"].value == 5
     assert [wp.cell(row=r, column=5).value for r in (5, 6, 7, 8)] == ["佐藤", "要件定義チーム", SM.UNSET, "合計"]
@@ -87,33 +86,35 @@ def test_成果物ごと_合計_人ごと_全指摘が台帳の値と合う(tmp_
     assert not [i for i in r.issues if i["level"] == "fatal"]
 
 
-def test_社内の集計の回と工数は社内の記録を数え_区分と原因は指摘を数える(tmp_path):
+def test_集計の回と工数は台帳のレビューの記録を数え_所属ごとに足し_区分と原因は指摘を数える(tmp_path):
     f = tmp_path / "取り込んだ台帳"
     f.mkdir()
     p = _new(f, DOCS[0], {}, [{"no": 1, "round": 1, "category": "不足", "severity": "高", "what": "a", "policy": "修正する", "cause": "考慮の漏れ",
                                "status": "完了"},
                               {"no": 2, "round": 1, "category": "質問", "severity": "低", "what": "b", "status": "対応中"}])
-    _log(p, [{"round": 1, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 2, "date": "2027-04-12"},
-             {"round": 1, "rtype": "客先", "person": "佐藤", "work": "指摘の対応", "hours": 3}])
-    _effort(f / RE.FILE, [{"round": 1, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 2},
-                          {"round": 1, "rtype": "客先", "person": "佐藤", "work": "指摘の対応", "hours": 3}])
+    _log(p, [{"round": 1, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 2, "size": 4, "unit": "枚", "date": "2027-04-12"},
+             {"round": 1, "rtype": "客先", "person": "佐藤", "work": "指摘の対応", "hours": 3},
+             {"round": 1, "rtype": "客先", "person": "情シス", "work": "確認", "hours": 0.5}])
     data = SM.collect(f, DOCS[:1])
-    assert [(x["round"], x["review_h"], x["fix_h"], x["count"], x["fixed"]) for x in data["rounds"]] == [(1, 2.0, 3.0, 2, 1)]
+    assert [(x["round"], x["review_h"], x["fix_h"], x["check_h"], x["count"], x["fixed"]) for x in data["rounds"]] == [(1, 2.0, 3.0, 0.5, 2, 1)]
     assert data["hours"]["佐藤"]["fix_h"] == 3.0
-    inner = load_workbook(SM.build_internal(data, tmp_path / SM.INTERNAL_FILE))
-    assert inner.sheetnames[:4] == SM.INTERNAL_SHEETS
-    for n in SM.INTERNAL_SHEETS[:2]:   # 見出しは 2 行まで
-        assert all(str(c.value).count("\n") <= 1 for c in inner[n][4] if c.value), n
-    q = V.Rep(tmp_path / SM.INTERNAL_FILE, tmp_path)
-    V.check_xlsx(tmp_path / SM.INTERNAL_FILE, q)
-    assert not [i for i in q.issues if i["level"] == "fatal"]
     wb = load_workbook(SM.build(data, tmp_path / "s.xlsx"))
+    for n in ("回と工数", "人ごとの工数"):   # 見出しは 2 行まで
+        assert all(str(c.value).count("\n") <= 1 for c in wb[n][4] if c.value), n
+    q = wb["品質の指標"]
+    heads = [c.value.replace("\n", "") for c in q[4] if c.value]
+    got = dict(zip(heads, [c.value for c in q[5]], strict=False))
+    assert (got["指摘の密度"], got["レビューの密度"], got["指摘効率"]) == (1 / 4, 2 / 4, 2 / 2)
+    assert "内部で取れた割合" not in heads and "打つ手" not in heads
     ca = wb["区分と原因"]
     rows = {ca.cell(row=r, column=1).value: [ca.cell(row=r, column=j).value for j in range(2, 7)] for r in range(5, 40) if ca.cell(row=r, column=1).value}
     assert rows["不足"] == [1, 0, 0, 0, 1] and rows["質問"] == [0, 0, 1, 0, 1] and rows["考慮の漏れ"][:2] == ["開発側", 1]
-    r = V.Rep(tmp_path / "s.xlsx", tmp_path)
-    V.check_xlsx(tmp_path / "s.xlsx", r)
-    assert not [i for i in r.issues if i["level"] == "fatal"]
+    inner = load_workbook(SM.build_internal(data, tmp_path / SM.INTERNAL_FILE))
+    assert inner.sheetnames[:4] == SM.INTERNAL_SHEETS
+    for x in (tmp_path / "s.xlsx", tmp_path / SM.INTERNAL_FILE):
+        r = V.Rep(x, tmp_path)
+        V.check_xlsx(x, r)
+        assert not [i for i in r.issues if i["level"] == "fatal"]
 
 
 def test_台帳が空でも作れる(tmp_path):

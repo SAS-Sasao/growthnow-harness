@@ -172,8 +172,6 @@ for _stem in RECEIVED:
 _SUM = f"{_P}/DOC-P15_レビュー指摘表/_集計"
 MOVES["10-pm/_review/DOC-P15_レビュー指摘の集計.xlsx"] = f"{_SUM}/DOC-P15_レビュー指摘の集計.xlsx"
 MOVES["10-pm/_review/README.md"] = f"{_SUM}/README.md"
-EFFORT = "_DOC-P15_レビューの工数_社内.xlsx"
-MOVES[f"10-pm/_review/雛形/{EFFORT}"] = f"{_SUM}/{EFFORT}"
 STAYS = ["DOC-X01_成果物一覧.xlsx", "_trace.html", "assets/doc.css", "assets/doc.js", "index.html",
          "_incoming/minutes/2027-01-01_定例.md", "_incoming/done/20270101-000000/plan.md"]
 
@@ -186,10 +184,6 @@ def legacy_case(tmp: pathlib.Path) -> pathlib.Path:
         p = root / "deliverables" / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         if rel.startswith("10-pm/_review/") and rel.endswith(".xlsx") and "集計" not in rel:
-            if rel.endswith(EFFORT):
-                import review_effort
-                review_effort.build(p, [], [], None, None, TODAY)
-                continue
             did = re.search(r"DOC-[A-Z]\d+", rel.split(_RV)[1]).group(0)
             review_sheet.build(p, {"id": did, "name": did}, [], None, TODAY, internal=review_sheet.is_internal(p))
         else:

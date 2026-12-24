@@ -2827,11 +2827,6 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)
-            inner = (out / name).with_name(change_log.INTERNAL_FILE.format(did=d["id"]))   # 工数は社内だけ
-            if change_log.build_internal(cdata, inner, today):
-                internal_files.append(inner.relative_to(out).as_posix())
-            else:
-                inner.unlink(missing_ok=True)
         elif "xlsx" in fmts and not form and d.get("xlsx") == "test_viewpoints":   # 総合テストの観点表（tools/test_sheet.py）
             import test_sheet
             name = f"{stem}.xlsx"

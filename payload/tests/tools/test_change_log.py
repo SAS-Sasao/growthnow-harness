@@ -137,18 +137,20 @@ def test_Excel_は_ID_でなく名前で出し_選ぶ欄とまとめを持つ(tm
     assert len(ws.data_validations.dataValidation) == 3 or len(ws.data_validations.dataValidation) == 4
     im = wb["2.影響と承認"]
     r1 = next(r for r in im.iter_rows(values_only=True) if r[0] == "CR-001")
-    assert r1[1] == "業務要件定義書" and r1[2] == "無" and "300,000 円" in r1[3] and r1[4] == "試験の追加"
-    assert "開発側の PM" in r1[6] and "情シス" in r1[7] and r1[8] == "追加費用" and r1[9] == "要"
+    assert r1[1] == "業務要件定義書" and r1[3] == "無" and "300,000 円" in r1[4] and r1[5] == "試験の追加"
+    assert "開発側の PM" in r1[7] and "情シス" in r1[8] and r1[9] == "追加費用" and r1[10] == "要"
     blank = next(r for r in ws.iter_rows() if r[0].value == "CR-002")   # 判断の前の行は色を付ける
     assert blank[0].fill.fgColor.rgb != next(r for r in ws.iter_rows() if r[0].value == "CR-001")[0].fill.fgColor.rgb
     total = {r[0]: r for r in wb["3.判断ごとのまとめ"].iter_rows(values_only=True) if r[0] in ("承認", "判断の前")}
     assert total["承認"][1:4] == (1, 1, 300000) and total["判断の前"][1] == 1
-    # 工数は客先と共有する台帳に出さず、社内のファイルに出す
-    assert not [c.value for n in wb.sheetnames for r in wb[n].iter_rows() for c in r if c.value and "工数" in str(c.value)]
-    inner = tmp_path / CL.INTERNAL_FILE.format(did="DOC-P18")
-    assert CL.build_internal(data, inner, "2026-12-24")
-    got = [r for r in load_workbook(inner)["変更の工数"].iter_rows(values_only=True)]
-    assert ("CR-001", "返品の画面", "承認", 3) in got and got[-1][0] == "合計" and got[-1][3] == 3
+    # 変更の影響の工数（人日）は台帳に持ち、発注元が承認する（2026-12-24 オーナー承認）
+    heads = [str(c.value).replace("\n", "") for c in im[4] if c.value]
+    assert heads[2] == "影響の工数（人日）" and r1[2] == 3
+    sm = wb["3.判断ごとのまとめ"]
+    sh = [str(c.value).replace("\n", "") for c in sm[4] if c.value]
+    assert sh[-1] == "影響の工数の合計（人日）"
+    assert next(r for r in sm.iter_rows(values_only=True) if r[0] == "承認")[4] == 3
+    assert not [p for p in tmp_path.iterdir() if "社内" in p.name]
     assert CL.build({}, DOC, tmp_path / "x.xlsx") and not (tmp_path / "x.xlsx").exists()
 
 

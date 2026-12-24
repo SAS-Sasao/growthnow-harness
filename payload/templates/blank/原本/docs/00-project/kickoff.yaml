@@ -18,7 +18,7 @@ agreements:   # 合意の単位ごと（点検表の groups。method・pm_tool�
   minutes:   # 議事録の承認フロー
     status: 確認中   # 未確認 / 確認中 / 合意 / 対象外（対象外は reason が要る）
     agreed_on: ''   # 合意した日
-    agreed_with: ここにagreed_withを書く   # 合意した相手（役割）
+    agreed_with: ここに合意した相手を書く   # 合意した相手（役割）
     due: '2027-01-15'   # 合意の期限（過ぎた未合意は PK2）
     inquiry: INQ-001   # 問合せの番号（未合意を問合せに起こしたとき）
     reason: ''   # 対象外の理由
@@ -39,12 +39,12 @@ tools:
 minutes:
   author: ここに作成者を書く
   within: ここに期限を書く   # 指摘を返す期限（営業日）
-  attach: ここにattachを書く
+  attach: ここに置き場所と知らせ方を書く
   approver: ここに承認者を書く
-  approve_within: ここにapprove_withinを書く
-  revise_within: ここにrevise_withinを書く
+  approve_within: ここに承認の期限を書く
+  revise_within: ここに指摘があったときの再提出を書く
   actions: ここに画面の操作を書く
 review:   # 成果物のレビュー期限
   notify: ここに知らせる先を書く
   within: 0
-  overdue: ここにoverdueを書く
+  overdue: ここに期限を過ぎたときを書く

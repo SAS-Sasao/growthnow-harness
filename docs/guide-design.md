@@ -175,7 +175,13 @@ gh workflow run spec-release -f version=2                                  # 残
 uv run python tools/impact.py                         # 前回の設計チームが読んだ要件の版から何が変わり、どこに響くか
 uv run python tools/impact.py --from req/v1           # タグかコミットを指定して比べる
 uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から下流をたどる
+uv run python tools/impact.py --stage 設計 --record   # 確かめる段の要確認の組を出し、影響の記録（docs/00-project/impact-reviews.yaml）に足す
+uv run python tools/impact.py confirm "FN-012>specs/unit/main/rl-01.yaml" --by <呼び名> --result 直した   # 組を確認済にする
 ```
+
+確認済の組が要確認に戻るのは、組の下流の文書の段より前の段にある起点の行の中身（注記の欄を除く）が変わったときだけである。設計の組（機能一覧・決定表など）は決定・要件の行、受け入れの組は設計の行まで、単体テスト仕様の組は受け入れまでの行を見る。要件と同じ ID を設計の機能一覧が持つとき、設計の行だけを直すと、設計の組は戻らず、受け入れの組は要確認、単体テスト仕様の組は「後の段で確かめる」に戻る。何も変えずに段を替えて回し直しても戻らない。
+
+決定（`decisions.yaml` の DC）の行を変えても、下流の組は出ない（下流は決定を根拠の欄でしか指さず、根拠の参照はたどらない）。`--stage` の出力に affects の先の ID が出るので、その ID を `--ids` で起点に足して下流を確かめる。
 
 </details>
 

@@ -1,5 +1,5 @@
 # 目録の全部の文書の、新しい構成（backlog 123・113-2）での置き場所の期待。手で書く（道具の出力から作らない）。
-# パスは deliverables/ から。
+# パスは deliverables/ から。設計とテストは工程のフォルダの下に段のフォルダ（設計は目録の phase、テストは test_level。2026-12-25）。
 #   dir:    文書のディレクトリ（"" は直下）
 #   stem:   ファイル名（拡張子を除く）。先頭の _ は Pages に出さない文書
 #   formats: その文書が出すファイルの拡張子（each だけの文書は 1 件 1 ファイル。P15 は自分のファイルを持たない）
@@ -38,36 +38,38 @@ documents:
   DOC-R15: {dir: 20-要件定義/DOC-R15_トレーサビリティマトリックス, stem: DOC-R15_トレーサビリティマトリックス, formats: [xlsx, html], legacy: 20-requirements/DOC-R15_トレーサビリティマトリックス}
   DOC-R16: {dir: 20-要件定義/DOC-R16_FitGap表, stem: DOC-R16_FitGap表, formats: [html], legacy: 20-requirements/DOC-R16_FitGap表}
 
-  DOC-D01: {dir: 30-設計/DOC-D01_方式設計書, stem: DOC-D01_方式設計書, formats: [html, pptx], legacy: 30-design/DOC-D01_方式設計書}
-  DOC-D02: {dir: 30-設計/DOC-D02_モジュール設計書, stem: DOC-D02_モジュール設計書, formats: [html], legacy: 30-design/DOC-D02_モジュール設計書}
-  DOC-D03: {dir: 30-設計/DOC-D03_基本設計書, stem: DOC-D03_基本設計書_業務の一覧, formats: [html, xlsx], legacy: 30-design/DOC-D03_基本設計書_業務の一覧, items: 30-design/基本設計書}
-  DOC-D04: {dir: 30-設計/DOC-D04_移行設計書, stem: DOC-D04_移行設計書, formats: [html, pptx], legacy: 30-design/DOC-D04_移行設計書}
-  DOC-D05: {dir: 30-設計/DOC-D05_非互換の一覧, stem: DOC-D05_非互換の一覧, formats: [html], legacy: 30-design/DOC-D05_非互換の一覧}
-  DOC-D06: {dir: 30-設計/DOC-D06_変換仕様書, stem: DOC-D06_変換仕様書, formats: [html], legacy: 30-design/DOC-D06_変換仕様書}
-  DOC-D10: {dir: 30-設計/DOC-D10_データ移行の対応表, stem: DOC-D10_データ移行の対応表, formats: [html, xlsx], legacy: 30-design/DOC-D10_データ移行の対応表}
-  DOC-D11: {dir: 30-設計/DOC-D11_機能一覧, stem: DOC-D11_機能一覧, formats: [html, xlsx], legacy: 30-design/DOC-D11_機能一覧}
-  DOC-D12: {dir: 30-設計/DOC-D12_バッチ一覧, stem: DOC-D12_バッチ一覧, formats: [html, xlsx], legacy: 30-design/DOC-D12_バッチ一覧}
-  DOC-D13: {dir: 30-設計/DOC-D13_画面一覧, stem: DOC-D13_画面一覧, formats: [html, xlsx], legacy: 30-design/DOC-D13_画面一覧}
-  DOC-D14: {dir: 30-設計/DOC-D14_帳票一覧, stem: DOC-D14_帳票一覧, formats: [html, xlsx], legacy: 30-design/DOC-D14_帳票一覧}
-  DOC-D15: {dir: 30-設計/DOC-D15_外部IF一覧, stem: DOC-D15_外部IF一覧, formats: [html, xlsx], legacy: 30-design/DOC-D15_外部IF一覧}
-  DOC-D16: {dir: 30-設計/DOC-D16_API一覧, stem: DOC-D16_API一覧, formats: [html, xlsx], legacy: 30-design/DOC-D16_API一覧}
-  DOC-D17: {dir: 30-設計/DOC-D17_エンティティ一覧, stem: DOC-D17_エンティティ一覧, formats: [html, xlsx], legacy: 30-design/DOC-D17_エンティティ一覧}
-  DOC-D18: {dir: 30-設計/DOC-D18_CRUDマトリックス, stem: DOC-D18_CRUDマトリックス, formats: [html, xlsx], legacy: 30-design/DOC-D18_CRUDマトリックス}
-  DOC-D19: {dir: 30-設計/DOC-D19_テーブル一覧, stem: DOC-D19_テーブル一覧, formats: [html, xlsx], legacy: 30-design/DOC-D19_テーブル一覧}
-  DOC-D21: {dir: 30-設計/DOC-D21_機能詳細設計書, stem: DOC-D21_機能詳細設計書, formats: [], legacy: 30-design/DOC-D21_機能詳細設計書, items: 30-design/機能詳細設計書}
-  DOC-D22: {dir: 30-設計/DOC-D22_バッチ詳細設計書, stem: DOC-D22_バッチ詳細設計書, formats: [], legacy: 30-design/DOC-D22_バッチ詳細設計書, items: 30-design/バッチ詳細設計書}
-  DOC-D23: {dir: 30-設計/DOC-D23_画面詳細設計書, stem: DOC-D23_画面詳細設計書, formats: [], legacy: 30-design/DOC-D23_画面詳細設計書, items: 30-design/画面詳細設計書}
-  DOC-D24: {dir: 30-設計/DOC-D24_帳票詳細設計書, stem: DOC-D24_帳票詳細設計書, formats: [], legacy: 30-design/DOC-D24_帳票詳細設計書, items: 30-design/帳票詳細設計書}
-  DOC-D25: {dir: 30-設計/DOC-D25_IF詳細設計書, stem: DOC-D25_IF詳細設計書, formats: [], legacy: 30-design/DOC-D25_IF詳細設計書, items: 30-design/IF詳細設計書}
-  DOC-D26: {dir: 30-設計/DOC-D26_テーブル定義書, stem: DOC-D26_テーブル定義書, formats: [], legacy: 30-design/DOC-D26_テーブル定義書, items: 30-design/テーブル定義書}
-  DOC-D27: {dir: 30-設計/DOC-D27_移行ツール詳細設計書, stem: DOC-D27_移行ツール詳細設計書, formats: [], legacy: 30-design/DOC-D27_移行ツール詳細設計書, items: 30-design/移行ツール詳細設計書}
+  DOC-D01: {dir: 30-設計/31-基本設計/DOC-D01_方式設計書, stem: DOC-D01_方式設計書, formats: [html, pptx], legacy: 30-design/DOC-D01_方式設計書}
+  DOC-D02: {dir: 30-設計/32-詳細設計/DOC-D02_モジュール設計書, stem: DOC-D02_モジュール設計書, formats: [html], legacy: 30-design/DOC-D02_モジュール設計書}
+  DOC-D03: {dir: 30-設計/31-基本設計/DOC-D03_基本設計書, stem: DOC-D03_基本設計書_業務の一覧, formats: [html, xlsx], legacy: 30-design/DOC-D03_基本設計書_業務の一覧, items: 30-design/基本設計書}
+  DOC-D04: {dir: 30-設計/31-基本設計/DOC-D04_移行設計書, stem: DOC-D04_移行設計書, formats: [html, pptx], legacy: 30-design/DOC-D04_移行設計書}
+  DOC-D05: {dir: 30-設計/31-基本設計/DOC-D05_非互換の一覧, stem: DOC-D05_非互換の一覧, formats: [html], legacy: 30-design/DOC-D05_非互換の一覧}
+  DOC-D06: {dir: 30-設計/31-基本設計/DOC-D06_変換仕様書, stem: DOC-D06_変換仕様書, formats: [html], legacy: 30-design/DOC-D06_変換仕様書}
+  DOC-D10: {dir: 30-設計/31-基本設計/DOC-D10_データ移行の対応表, stem: DOC-D10_データ移行の対応表, formats: [html, xlsx], legacy: 30-design/DOC-D10_データ移行の対応表}
+  DOC-D11: {dir: 30-設計/31-基本設計/DOC-D11_機能一覧, stem: DOC-D11_機能一覧, formats: [html, xlsx], legacy: 30-design/DOC-D11_機能一覧}
+  DOC-D12: {dir: 30-設計/31-基本設計/DOC-D12_バッチ一覧, stem: DOC-D12_バッチ一覧, formats: [html, xlsx], legacy: 30-design/DOC-D12_バッチ一覧}
+  DOC-D13: {dir: 30-設計/31-基本設計/DOC-D13_画面一覧, stem: DOC-D13_画面一覧, formats: [html, xlsx], legacy: 30-design/DOC-D13_画面一覧}
+  DOC-D14: {dir: 30-設計/31-基本設計/DOC-D14_帳票一覧, stem: DOC-D14_帳票一覧, formats: [html, xlsx], legacy: 30-design/DOC-D14_帳票一覧}
+  DOC-D15: {dir: 30-設計/31-基本設計/DOC-D15_外部IF一覧, stem: DOC-D15_外部IF一覧, formats: [html, xlsx], legacy: 30-design/DOC-D15_外部IF一覧}
+  DOC-D16: {dir: 30-設計/31-基本設計/DOC-D16_API一覧, stem: DOC-D16_API一覧, formats: [html, xlsx], legacy: 30-design/DOC-D16_API一覧}
+  DOC-D17: {dir: 30-設計/31-基本設計/DOC-D17_エンティティ一覧, stem: DOC-D17_エンティティ一覧, formats: [html, xlsx], legacy: 30-design/DOC-D17_エンティティ一覧}
+  DOC-D18: {dir: 30-設計/31-基本設計/DOC-D18_CRUDマトリックス, stem: DOC-D18_CRUDマトリックス, formats: [html, xlsx], legacy: 30-design/DOC-D18_CRUDマトリックス}
+  DOC-D19: {dir: 30-設計/32-詳細設計/DOC-D19_テーブル一覧, stem: DOC-D19_テーブル一覧, formats: [html, xlsx], legacy: 30-design/DOC-D19_テーブル一覧}
+  DOC-D21: {dir: 30-設計/32-詳細設計/DOC-D21_機能詳細設計書, stem: DOC-D21_機能詳細設計書, formats: [], legacy: 30-design/DOC-D21_機能詳細設計書, items: 30-design/機能詳細設計書}
+  DOC-D22: {dir: 30-設計/32-詳細設計/DOC-D22_バッチ詳細設計書, stem: DOC-D22_バッチ詳細設計書, formats: [], legacy: 30-design/DOC-D22_バッチ詳細設計書, items: 30-design/バッチ詳細設計書}
+  DOC-D23: {dir: 30-設計/32-詳細設計/DOC-D23_画面詳細設計書, stem: DOC-D23_画面詳細設計書, formats: [], legacy: 30-design/DOC-D23_画面詳細設計書, items: 30-design/画面詳細設計書}
+  DOC-D24: {dir: 30-設計/32-詳細設計/DOC-D24_帳票詳細設計書, stem: DOC-D24_帳票詳細設計書, formats: [], legacy: 30-design/DOC-D24_帳票詳細設計書, items: 30-design/帳票詳細設計書}
+  DOC-D25: {dir: 30-設計/32-詳細設計/DOC-D25_IF詳細設計書, stem: DOC-D25_IF詳細設計書, formats: [], legacy: 30-design/DOC-D25_IF詳細設計書, items: 30-design/IF詳細設計書}
+  DOC-D26: {dir: 30-設計/32-詳細設計/DOC-D26_テーブル定義書, stem: DOC-D26_テーブル定義書, formats: [], legacy: 30-design/DOC-D26_テーブル定義書, items: 30-design/テーブル定義書}
+  DOC-D27: {dir: 30-設計/32-詳細設計/DOC-D27_移行ツール詳細設計書, stem: DOC-D27_移行ツール詳細設計書, formats: [], legacy: 30-design/DOC-D27_移行ツール詳細設計書, items: 30-design/移行ツール詳細設計書}
 
-  DOC-T01: {dir: 40-テスト/DOC-T01_全体テスト計画書, stem: DOC-T01_全体テスト計画書, formats: [html, pptx], legacy: 40-test/DOC-T01_全体テスト計画書}
-  DOC-T02: {dir: 40-テスト/DOC-T02_総合テスト観点表, stem: DOC-T02_総合テスト観点表, formats: [xlsx, html], legacy: 40-test/DOC-T02_総合テスト観点表}
-  DOC-T03: {dir: 40-テスト/DOC-T03_結合テスト仕様書, stem: DOC-T03_結合テスト仕様書, formats: [html, xlsx], legacy: 40-test/DOC-T03_結合テスト仕様書}
-  DOC-T04: {dir: 40-テスト/DOC-T04_単体テスト仕様書, stem: DOC-T04_単体テスト仕様書, formats: [], legacy: 40-test/DOC-T04_単体テスト仕様書, items: 40-test/単体テスト仕様書}
-  DOC-T05: {dir: 40-テスト/DOC-T05_現新比較方針書, stem: DOC-T05_現新比較方針書, formats: [html], legacy: 40-test/DOC-T05_現新比較方針書}
-  DOC-T11: {dir: 40-テスト/DOC-T11_移行と現新比較の結果台帳, stem: DOC-T11_移行と現新比較の結果台帳, formats: [html], legacy: 40-test/DOC-T11_移行と現新比較の結果台帳}
+  DOC-T01: {dir: 40-テスト/40-テスト計画/DOC-T01_全体テスト計画書, stem: DOC-T01_全体テスト計画書, formats: [html, pptx], legacy: 40-test/DOC-T01_全体テスト計画書}
+  DOC-T02: {dir: 40-テスト/44-総合テスト/DOC-T02_総合テスト観点表, stem: DOC-T02_総合テスト観点表, formats: [xlsx, html], legacy: 40-test/DOC-T02_総合テスト観点表}
+  DOC-T03: {dir: 40-テスト/42-内部結合テスト/DOC-T03_内部結合テスト仕様書, stem: DOC-T03_内部結合テスト仕様書, formats: [html, xlsx], legacy: 40-test/DOC-T03_結合テスト仕様書}
+  DOC-T04: {dir: 40-テスト/41-単体テスト/DOC-T04_単体テスト仕様書, stem: DOC-T04_単体テスト仕様書, formats: [], legacy: 40-test/DOC-T04_単体テスト仕様書, items: 40-test/単体テスト仕様書}
+  DOC-T08: {dir: 40-テスト/43-外部結合テスト/DOC-T08_外部結合テスト仕様書, stem: DOC-T08_外部結合テスト仕様書, formats: [html, xlsx], legacy: 40-test/DOC-T08_外部結合テスト仕様書}
+  DOC-T09: {dir: 40-テスト/45-受入テスト/DOC-T09_受入テスト仕様書, stem: DOC-T09_受入テスト仕様書, formats: [html], legacy: 40-test/DOC-T09_受入テスト仕様書}
+  DOC-T05: {dir: 40-テスト/46-移行テスト/DOC-T05_現新比較方針書, stem: DOC-T05_現新比較方針書, formats: [html], legacy: 40-test/DOC-T05_現新比較方針書}
+  DOC-T11: {dir: 40-テスト/46-移行テスト/DOC-T11_移行と現新比較の結果台帳, stem: DOC-T11_移行と現新比較の結果台帳, formats: [html], legacy: 40-test/DOC-T11_移行と現新比較の結果台帳}
 
   DOC-I01: {dir: 60-インフラ/DOC-I01_インフラ方針書, stem: DOC-I01_インフラ方針書, formats: [html, pptx], legacy: 60-infra/DOC-I01_インフラ方針書}
   DOC-I02: {dir: 60-インフラ/DOC-I02_インフラ設計書, stem: DOC-I02_インフラ設計書, formats: [html, pptx], legacy: 60-infra/DOC-I02_インフラ設計書}

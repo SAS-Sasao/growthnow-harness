@@ -123,6 +123,7 @@ def tree(base: pathlib.Path) -> list[str]:
 # 構成を切り替えた後は render が前の構成を作れないので、ここに固定して持つ。移し替えは中身を変えずに移すので、中身は仮でよい
 # （取り込んだ台帳と雛形は、集計が読むので本物の Excel にする）。
 _P, _R, _D = "10-PJ管理", "20-要件定義", "30-設計"
+_BD, _DD, _UT = f"{_D}/31-基本設計", f"{_D}/32-詳細設計", "40-テスト/41-単体テスト"   # 段のフォルダ（2026-12-25）
 _RV = "DOC-P15_レビュー指摘表_"
 _R02 = f"{_R}/DOC-R02_システム要件定義書"
 MOVES: dict[str, str] = {}
@@ -146,22 +147,23 @@ _files("20-requirements", _R02, "DOC-R02_システム要件定義書_全体", "h
 _files("20-requirements", f"{_R}/DOC-R11-IPA_非機能要求グレード活用シート", "DOC-R11-IPA_非機能要求グレード活用シート_IPA様式", "xlsx",
        "DOC-R11-IPA_非機能要求グレード活用シート")
 _files("20-requirements", f"{_R}/DOC-R12_ステークホルダー一覧", "DOC-R12_ステークホルダー一覧", "xlsx")
-for _id, _name, _ext in [("D02", "モジュール設計書", "html"), ("D11", "機能一覧", "html xlsx"), ("D13", "画面一覧", "html xlsx"),
-                         ("D17", "エンティティ一覧", "html xlsx"), ("D18", "CRUDマトリックス", "html"), ("D19", "テーブル一覧", "html xlsx"),
-                         ("D10", "データ移行の対応表", "html")]:
-    _files("30-design", f"{_D}/DOC-{_id}_{_name}", f"DOC-{_id}_{_name}", _ext)
-_files("30-design", f"{_D}/DOC-D03_基本設計書", "DOC-D03_基本設計書_業務の一覧", "html")
-_files("30-design/テーブル定義書", f"{_D}/DOC-D26_テーブル定義書", "EN-001_受注", "xlsx")
-_files("30-design/基本設計書", f"{_D}/DOC-D03_基本設計書", "BP-01_受注", "xlsx")
-_files("30-design/機能詳細設計書", f"{_D}/DOC-D21_機能詳細設計書", "FN-001_受注登録", "xlsx")
-_files("30-design/画面詳細設計書", f"{_D}/DOC-D23_画面詳細設計書", "SC-01_受注登録", "xlsx")
-_files("40-test/単体テスト仕様書", "40-テスト/DOC-T04_単体テスト仕様書", "FN-001_受注登録", "xlsx")
+for _id, _name, _ext, _lv in [("D02", "モジュール設計書", "html", _DD), ("D11", "機能一覧", "html xlsx", _BD),
+                              ("D13", "画面一覧", "html xlsx", _BD), ("D17", "エンティティ一覧", "html xlsx", _BD),
+                              ("D18", "CRUDマトリックス", "html", _BD), ("D19", "テーブル一覧", "html xlsx", _DD),
+                              ("D10", "データ移行の対応表", "html", _BD)]:
+    _files("30-design", f"{_lv}/DOC-{_id}_{_name}", f"DOC-{_id}_{_name}", _ext)
+_files("30-design", f"{_BD}/DOC-D03_基本設計書", "DOC-D03_基本設計書_業務の一覧", "html")
+_files("30-design/テーブル定義書", f"{_DD}/DOC-D26_テーブル定義書", "EN-001_受注", "xlsx")
+_files("30-design/基本設計書", f"{_BD}/DOC-D03_基本設計書", "BP-01_受注", "xlsx")
+_files("30-design/機能詳細設計書", f"{_DD}/DOC-D21_機能詳細設計書", "FN-001_受注登録", "xlsx")
+_files("30-design/画面詳細設計書", f"{_DD}/DOC-D23_画面詳細設計書", "SC-01_受注登録", "xlsx")
+_files("40-test/単体テスト仕様書", f"{_UT}/DOC-T04_単体テスト仕様書", "FN-001_受注登録", "xlsx")
 for _id, _name, _ext in [("P01-DS", "PJ計画書", "docx"), ("P02-DS", "WBS", "xlsx"), ("R00-DS", "要件定義書", "docx")]:
     _files("99-補足資料", f"99-補足資料/DOC-{_id}_{_name}", f"DOC-{_id}_{_name}_デジタル庁様式", _ext, f"DOC-{_id}_{_name}")
 TEMPLATES = {   # 雛形（文書のファイル名 → 文書のディレクトリ）
-    "DOC-D03_基本設計書_業務の一覧": f"{_D}/DOC-D03_基本設計書", "DOC-D10_データ移行の対応表": f"{_D}/DOC-D10_データ移行の対応表",
-    "DOC-D11_機能一覧": f"{_D}/DOC-D11_機能一覧", "DOC-D13_画面一覧": f"{_D}/DOC-D13_画面一覧",
-    "DOC-D17_エンティティ一覧": f"{_D}/DOC-D17_エンティティ一覧", "DOC-D18_CRUDマトリックス": f"{_D}/DOC-D18_CRUDマトリックス",
+    "DOC-D03_基本設計書_業務の一覧": f"{_BD}/DOC-D03_基本設計書", "DOC-D10_データ移行の対応表": f"{_BD}/DOC-D10_データ移行の対応表",
+    "DOC-D11_機能一覧": f"{_BD}/DOC-D11_機能一覧", "DOC-D13_画面一覧": f"{_BD}/DOC-D13_画面一覧",
+    "DOC-D17_エンティティ一覧": f"{_BD}/DOC-D17_エンティティ一覧", "DOC-D18_CRUDマトリックス": f"{_BD}/DOC-D18_CRUDマトリックス",
     "DOC-P01_PJ計画書": f"{_P}/DOC-P01_PJ計画書", "DOC-R01_業務要件定義書": f"{_R}/DOC-R01_業務要件定義書",
     "DOC-R02_システム要件定義書_全体": _R02, "DOC-R12_ステークホルダー一覧": f"{_R}/DOC-R12_ステークホルダー一覧"}
 for _stem, _dir in TEMPLATES.items():
@@ -183,14 +185,29 @@ STAYS = ["DOC-X01_成果物一覧.xlsx", "_trace.html", "assets/doc.css", "asset
 MOVES_074 = {re.sub(r"_(?:デジタル庁|IPA)様式(?=\.[a-z]+$)", "", k): v for k, v in MOVES.items()}
 
 
-def legacy_case(tmp: pathlib.Path, moves: dict[str, str] = MOVES) -> pathlib.Path:
-    """原本と、前の構成の deliverables/（MOVES の前のパスと STAYS）を持つ案件。"""
+# ---------------------------------------------------------------- 段のフォルダの前の構成（2026-12-25 まで。工程のフォルダの直下に文書のフォルダ）
+# 前のパス → 新しいパス。設計とテストの文書のフォルダが、段のフォルダ（31-基本設計・41-単体テスト …）の下に 1 段下がる。
+# 結合テスト仕様書（DOC-T03）は内部結合テスト仕様書に名前が変わるので、ファイルとレビュー指摘表の名前も変わる。
+_LEVEL = re.compile(r"^(30-設計|40-テスト)/[0-9]{2}-[^/]+/")
+MOVES_FLAT = {_LEVEL.sub(r"\1/", v): v for v in MOVES.values() if _LEVEL.match(v)}
+_T03, _T03_NEW = "40-テスト/DOC-T03_結合テスト仕様書", "40-テスト/42-内部結合テスト/DOC-T03_内部結合テスト仕様書"
+for _e in ("html", "xlsx"):
+    MOVES_FLAT[f"{_T03}/DOC-T03_結合テスト仕様書.{_e}"] = f"{_T03_NEW}/DOC-T03_内部結合テスト仕様書.{_e}"
+for _pre in (_RV, f"_{_RV}社内_"):
+    MOVES_FLAT[f"{_T03}/_レビュー/{_pre}DOC-T03_結合テスト仕様書.xlsx"] = f"{_T03_NEW}/_レビュー/{_pre}DOC-T03_内部結合テスト仕様書.xlsx"
+    MOVES_FLAT[f"{_T03}/_レビュー/雛形/{_pre}DOC-T03_結合テスト仕様書.xlsx"] = f"{_T03_NEW}/_レビュー/雛形/{_pre}DOC-T03_内部結合テスト仕様書.xlsx"
+# 段のフォルダを持たない文書は動かない
+STAYS_FLAT = [*STAYS, *(v for v in MOVES.values() if not _LEVEL.match(v))]
+
+
+def legacy_case(tmp: pathlib.Path, moves: dict[str, str] = MOVES, stays: list[str] | None = None) -> pathlib.Path:
+    """原本と、前の構成の deliverables/（MOVES の前のパスと STAYS）を持つ案件。段のフォルダの前の構成は moves=MOVES_FLAT, stays=STAYS_FLAT。"""
     import review_sheet
     root = make(tmp)
-    for rel in [*moves, *STAYS]:
+    for rel in [*moves, *(STAYS if stays is None else stays)]:
         p = root / "deliverables" / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        if rel.startswith("10-pm/_review/") and rel.endswith(".xlsx") and "集計" not in rel:
+        if ("_review/" in rel or "_レビュー/" in rel) and rel.endswith(".xlsx") and "集計" not in rel:
             did = re.search(r"DOC-[A-Z]\d+", rel.split(_RV)[1]).group(0)
             review_sheet.build(p, {"id": did, "name": did}, [], None, TODAY, internal=review_sheet.is_internal(p))
         else:

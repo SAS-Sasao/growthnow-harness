@@ -54,6 +54,21 @@ def test_フォルダ構成は置き場の関数から引き_社内の文書は�
     assert DP.file_stem(p01) in example
 
 
+def test_フォルダ構成は設計とテストを段のフォルダごとに出し_テストの段は対になる工程を添える():
+    """客先が工程ごとに文書を探せ、V 字の対が置き場で分かるようにする（オーナー 2026-12-25）。"""
+    docs = _catalog()
+    rows = _tables(PLAN, "documents")["フォルダ構成と配置"][2]
+    by = {r[0]: r[1] for r in rows}
+    d01, d21, t03 = (next(d for d in docs if d["id"] == x) for x in ("DOC-D01", "DOC-D21", "DOC-T03"))
+    assert "方式設計書" in by[f"{DP.OUT}/30-設計/31-基本設計/"] and "機能詳細設計書" in by[f"{DP.OUT}/30-設計/32-詳細設計/"]
+    assert f"{DP.OUT}/30-設計/" not in by and f"{DP.OUT}/40-テスト/" not in by
+    assert by[f"{DP.OUT}/40-テスト/42-内部結合テスト/"].startswith("内部結合テスト仕様書")
+    assert "詳細設計と対" in by[f"{DP.OUT}/40-テスト/42-内部結合テスト/"]
+    assert "基本設計と対" in by[f"{DP.OUT}/40-テスト/43-外部結合テスト/"]
+    assert "要件定義と対" in by[f"{DP.OUT}/40-テスト/44-総合テスト/"]
+    assert all(DP.join(DP.OUT, DP.stage_dir(d), DP.level_dir(d)) + "/" in by for d in (d01, d21, t03))
+
+
 def test_文書管理の表は案件が書けば差し替わる():
     plan = {"management": {"documents": {"numbering": [{"version": "A 版", "when": "承認", "approve": "要る", "reason": "契約"}]}}}
     assert [r[0] for r in _tables(plan, "documents")["版数の付け方"][2]] == ["A 版"]

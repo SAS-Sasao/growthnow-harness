@@ -21,7 +21,7 @@ import yaml
 CATALOG = yaml.safe_load(C.CATALOG.read_text(encoding="utf-8"))
 DOCS = {d["id"]: d for d in CATALOG["documents"] if d.get("status") != "廃止"}
 TABLE = yaml.safe_load((pathlib.Path(__file__).parent / "data/deliverable_paths_expected.yaml").read_text(encoding="utf-8"))["documents"]
-SUBDIR = re.compile(r"^[0-9]{2}-[^/]+/DOC-[^/]+$")
+SUBDIR = re.compile(r"^[0-9]{2}-[^/]+/(?:[0-9]{2}-[^/]+/)?DOC-[^/]+$")   # 設計とテストは工程の下に段のフォルダ
 ILLEGAL = re.compile(r'[\\:*?"<>|#%;&\s\x00-\x1f]')
 
 def dp():
@@ -46,7 +46,7 @@ def test_表の形式は目録の_formats_か様式の種類():
     for did, d in DOCS.items():
         form = d.get("form") if isinstance(d.get("form"), dict) else None
         want = [str(form.get("kind") or "docx")] if form else list(d.get("formats") or ["html"])
-        if d.get("builtin") == "review" or (d.get("each") and not d.get("parts")):   # P15 と、1 件 1 ファイルだけの文書
+        if d.get("builtin") in ("review", "evidence") or (d.get("each") and not d.get("parts")):   # P15・テストの成績書と、1 件 1 ファイルだけの文書
             want = []
         assert TABLE[did]["formats"] == want, (did, want)
 
@@ -104,6 +104,71 @@ def test_工程のフォルダは目録の_legend_folders_と同じ():
     assert m.doc_dir({"id": "DOC-Z01", "file_name": "知らない工程"}) == "90-その他/DOC-Z01_知らない工程"
 
 
+# ---------------------------------------------------------------- 段のフォルダ（設計は基本設計と詳細設計、テストはテストの段。オーナー 2026-12-25）
+LEVELS = {   # 目録の legend.subfolders（手で書いた期待）
+    "D": {"by": "phase", "folders": {"基本設計": "31-基本設計", "詳細設計": "32-詳細設計"}},
+    "T": {"by": "test_level", "folders": {"テスト計画": "40-テスト計画", "単体テスト": "41-単体テスト", "内部結合テスト": "42-内部結合テスト",
+                                         "外部結合テスト": "43-外部結合テスト", "総合テスト": "44-総合テスト", "受入テスト": "45-受入テスト",
+                                         "移行テスト": "46-移行テスト"}},
+}
+
+
+def test_段のフォルダは目録の_legend_subfolders_と同じ():
+    m = dp()
+    assert {k: {"by": v["by"], "folders": v["folders"]} for k, v in CATALOG["legend"]["subfolders"].items()} == LEVELS
+    assert m.LEVELS == {k: (v["by"], v["folders"]) for k, v in LEVELS.items()}
+
+
+def test_段のフォルダの番号は工程のフォルダの十の位に続く():
+    for letter, v in LEVELS.items():
+        head = dp().STAGES[letter][0]
+        assert all(re.fullmatch(rf"{head}[0-9]-[^/]+", x) for x in v["folders"].values()), v
+        assert len(set(v["folders"].values())) == len(v["folders"])
+
+
+def test_V_字の対は目録の_legend_subfolders_にある():
+    """テストの段と、それが確かめる左の工程（要件定義 ↔ 総合・受入、基本設計 ↔ 外部結合、詳細設計 ↔ 内部結合、実装 ↔ 単体）。"""
+    pairs = CATALOG["legend"]["subfolders"]["T"]["pairs"]
+    assert pairs == {"単体テスト": "実装", "内部結合テスト": "詳細設計", "外部結合テスト": "基本設計", "総合テスト": "要件定義", "受入テスト": "要件定義"}
+
+
+@pytest.mark.parametrize("did", sorted(k for k in DOCS if re.match(r"DOC-[DT]\d", k)))
+def test_設計とテストの文書は段のフォルダの下(did):
+    """入る段は目録の項目で決まる（設計は phase、テストは test_level）。道具は文書ごとの入り先を文字で持たない。"""
+    m, d = dp(), DOCS[did]
+    letter = did[4]
+    key, folders = m.LEVELS[letter]
+    assert d.get(key) in folders, (did, key, d.get(key))
+    assert m.level_dir(d) == folders[d[key]]
+    assert m.doc_dir(d) == f"{m.STAGES[letter]}/{folders[d[key]]}/{m.dir_name(d)}"
+
+
+def test_段の項目が無い文書と_ほかの工程の文書は段のフォルダを持たない():
+    m = dp()
+    assert m.level_dir({"id": "DOC-D99", "file_name": "知らない"}) == ""
+    assert m.doc_dir({"id": "DOC-D99", "file_name": "知らない"}) == "30-設計/DOC-D99_知らない"
+    assert m.level_dir(DOCS["DOC-R01"]) == "" and m.level_dir(DOCS["DOC-X01"]) == ""
+    assert m.level_dir({**DOCS["DOC-D01"], "supplement": True}) == ""
+
+
+def test_テストの段のフォルダと成績書の出し先は段の名前から引く():
+    m = dp()
+    assert m.test_level_dir("外部結合テスト") == "40-テスト/43-外部結合テスト"
+    assert m.evidence_dir("単体テスト") == "out/evidence/成績書/41-単体テスト"
+    assert m.evidence_dir("内部結合テスト") == "out/evidence/成績書/42-内部結合テスト"
+    with pytest.raises(KeyError):
+        m.test_level_dir("結合テスト")
+
+
+def test_前の構成_段のフォルダの前_の文書のディレクトリ():
+    """2026-12-25 までの構成（工程のフォルダの直下に文書のフォルダ）。名前を変えた文書（目録の former_file_name）は前の名前。"""
+    m = dp()
+    assert m.flat_dir(DOCS["DOC-D11"]) == "30-設計/DOC-D11_機能一覧"
+    assert m.flat_dir(DOCS["DOC-T03"]) == "40-テスト/DOC-T03_結合テスト仕様書"
+    assert m.flat_dir(DOCS["DOC-R01"]) == ""   # 段のフォルダを持たない文書は移さない
+    assert DOCS["DOC-T03"]["former_file_name"] == "結合テスト仕様書"
+
+
 # ---------------------------------------------------------------- 1 件 1 ファイル（each）
 ITEMS = [("DOC-D03", "BP-01_受注"), ("DOC-D03", "共通"), ("DOC-D03", "BP-07-1_返品の受付"), ("DOC-D21", "FN-001_受注登録"),
          ("DOC-D22", "BT-01_倉庫との連携"), ("DOC-D23", "SC-01_受注登録"), ("DOC-D24", "RP-01_納品書"), ("DOC-D25", "IF-01_出荷指示"),
@@ -120,7 +185,7 @@ def test_設計の道具の個別の設計書のパス(tmp_path):
     import design_books as DB
     root = C.make(tmp_path)
     m = DB.Model(root, CATALOG, {"business": "main"})
-    assert m.item_file("functions", "FN-001") == "30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx"
+    assert m.item_file("functions", "FN-001") == "30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx"
 
 
 def test_使えない字は名前から除く():
@@ -239,7 +304,7 @@ def test_受け口は文書のディレクトリの_取込_も読む(tmp_path):
     root = C.make(tmp_path)
     got = dp().inboxes(root, CATALOG, "")
     assert root / "deliverables/20-要件定義/DOC-R01_業務要件定義書/_取込" in got
-    assert root / "deliverables/30-設計/DOC-D11_機能一覧/_取込" in got
+    assert root / "deliverables/30-設計/31-基本設計/DOC-D11_機能一覧/_取込" in got
     assert root / "deliverables/_incoming" in got
 
 

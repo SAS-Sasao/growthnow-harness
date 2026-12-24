@@ -1,0 +1,55 @@
+"""受入テスト仕様書（DOC-T09。オーナー 2026-12-25「テストも単体テスト/内結テスト/外結/総合テスト/受入テストとかで分けてほしい」）。
+
+受入テストは発注元が業務の担当の目で行い、開発側は仕様書の案・環境・問合せの受付で支える。
+原本は docs/02-design/06-tests/acceptance-tests.yaml。置き場所は 40-テスト/45-受入テスト/（tools/deliverable_paths.py）。
+"""
+import relayout_case as C
+import render
+import yaml
+
+CATALOG = yaml.safe_load(C.CATALOG.read_text(encoding="utf-8"))
+DOC = next((d for d in CATALOG["documents"] if d["id"] == "DOC-T09"), {})   # 無ければ下の試験が落ちる（集めで止めない）
+SOURCE = "docs/02-design/06-tests/acceptance-tests.yaml"
+BODY = """
+    meta: {title: 受入テスト, renders_to: [{doc: DOC-T09, part: "1"}, {doc: DOC-T09, part: "2"}]}
+    policy:
+      who: 発注元の受注の担当と経理の担当
+      support: 開発側は受入テストの環境とデータを用意し、問合せを受ける
+      accept: 全シナリオが合格し、業務に影響のある不具合が 0 件
+    items:
+      - id: AT-01
+        name: 受注から請求まで 1 か月を回す
+        process: BP-01
+        br: [BR-001, BR-002]
+        actor: 営業事務
+        steps: [受注を登録する, 月末に請求書を発行する]
+        expected: [請求書の金額が受注の合計と合う]
+        criteria: 請求書の金額が 1 円も違わない
+"""
+
+
+def test_目録は受入テスト仕様書を受入テストの段に置き_発注元が行う段と書く():
+    assert DOC.get("test_level") == "受入テスト" and DOC.get("stage") == "テスト"
+    assert DOC.get("formats") == ["html"]
+    assert DOC.get("parts") and all(SOURCE in p.get("expects", []) for p in DOC["parts"])
+    assert "発注元" in DOC.get("purpose", "")
+    assert "acceptance-tests.yaml" in CATALOG["layout"]["docs/02-design"]["06-tests"]
+
+
+def test_受入テスト仕様書は原本から作り_受入テストの段のフォルダに出る(tmp_path):
+    sources = {**C.SOURCES, SOURCE: BODY}
+    root = C.make(tmp_path, sources)
+    out = root / "deliverables"
+    res = render.render(root, out, today="2026-12-25", office_fit="off")
+    assert res["errors"] == [], res["errors"]
+    page = (out / "40-テスト/45-受入テスト/DOC-T09_受入テスト仕様書/DOC-T09_受入テスト仕様書.html").read_text(encoding="utf-8")
+    for w in ("受注から請求まで 1 か月を回す", "請求書の金額が 1 円も違わない", "発注元の受注の担当と経理の担当", "合否の基準"):
+        assert w in page, w
+
+
+def test_原本の形は設計の_schemas_md_にあり_空の見本を作れる():
+    import blank_templates as BT
+    text = (C.PAYLOAD / ".claude/skills/design-docs/references/schemas.md").read_text(encoding="utf-8")
+    assert "acceptance-tests.yaml" in text
+    shape = BT.shapes(C.PAYLOAD)[("design", "acceptance-tests")]["data"]
+    assert {"policy", "items"} <= set(shape) and {"br", "steps", "expected", "criteria"} <= set(shape["items"][0])

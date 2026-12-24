@@ -22,9 +22,11 @@ ENFORCED: set[str] = {"tools", "texts", "workflows", "templates", "tests"}
 
 _W = r"(?<![A-Za-z0-9])"   # doc_review・review_flow のような識別子の一部は数えない
 LEGACY = [r"(?<![0-9])(?:00-common|10-pm|20-requirements|30-design|40-test|50-build|60-infra|90-other)(?![A-Za-z])",
-          _W + r"_review(?![A-Za-z0-9_])", r"取り込んだ台帳(?=[/`]|$)", "_IPA様式", "_デジタル庁様式"]   # 台帳は、フォルダの名前だけ
+          _W + r"_review(?![A-Za-z0-9_])", r"取り込んだ台帳(?=[/`]|$)", "_IPA様式", "_デジタル庁様式",   # 台帳は、フォルダの名前だけ
+          r"(?:30-設計|40-テスト)/DOC-"]   # 段のフォルダの前（2026-12-25 まで。設計とテストの文書のフォルダが工程のフォルダの直下）
 NEW = ["00-共通", "10-PJ管理", "20-要件定義", "30-設計", "40-テスト", "50-実装", "60-インフラ", "90-その他", "99-補足資料",
-       r"_レビュー(?!指摘)", "_取込", r"_集計(?!\.)", _W + r"_incoming(?![A-Za-z0-9_])"]   # レビュー指摘表というファイル名は数えない
+       r"_レビュー(?!指摘)", "_取込", r"_集計(?!\.)", _W + r"_incoming(?![A-Za-z0-9_])",   # レビュー指摘表というファイル名は数えない
+       r"3[12]-(?:基本|詳細)設計", r"4[0-6]-(?:テスト計画|単体テスト|内部結合テスト|外部結合テスト|総合テスト|受入テスト|移行テスト)"]   # 段のフォルダ
 # 道具で直書きしてよいファイル（置き場所を決める所）
 TOOL_ALLOW = {"deliverable_paths.py"}
 
@@ -100,6 +102,15 @@ def scan(scope: str, paths: list[pathlib.Path], patterns: list[str]) -> list[str
             lines = [(n, t, rx) for n, t in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1)]
         out += [f"{rel}:{n}: {m.group(0)}" for n, text, x in sorted(lines, key=lambda y: y[:2]) for m in [x.search(text)] if m]
     return out
+
+
+def test_段のフォルダの前の名前と段のフォルダの直書きを見つける(tmp_path):
+    p = tmp_path / "x.md"
+    p.write_text("deliverables/30-設計/DOC-D11_機能一覧/\n40-テスト/41-単体テスト/DOC-T04_単体テスト仕様書\n30-設計/ の下\n", encoding="utf-8")
+    assert scan("texts", [p], LEGACY) == ["x.md:1: 30-設計/DOC-"]
+    q = tmp_path / "y.py"
+    q.write_text('A = "40-テスト/43-外部結合テスト"\n', encoding="utf-8")
+    assert scan("tools", [q], LEGACY + NEW) == ["y.py:1: 40-テスト"]
 
 
 def test_探し方は識別子の一部を数えず_docstring_は前の名前だけを見る(tmp_path):

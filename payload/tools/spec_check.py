@@ -144,6 +144,9 @@
      が無い・提供元が無い（警告）、ID の重なり・知らない区画・無い要素を指す流れ（エラー。tools/cloud_figure.py。
      オーナー指示 2026-12-21）/ I5 構成図の要素の技術が根拠の方式（AR）の挙げる技術と違う・方式設計か技術スタックのクラウドが構成図の
      提供元と違う（警告）
+  TR テスト結果報告書（tools/stage_report.py。原本は docs/00-project/test-results.yaml）: 番号の意味は道具の説明にある
+  OM 運用保守の原本（tools/ops_docs.py。原本は docs/03-operations/）: 同上
+  DU 文書を書く時期（tools/doc_due.py）: DU1 目録に due のある文書が、作るフェーズの実施中に無い（警告）・終わるときに無い（エラー）
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
@@ -2354,6 +2357,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep)
     check_test_trace(repo, rep, release)
+    check_operation_docs(repo, rep)
     if build:
         check_unit_tests(repo, rep)
         check_contract_tests(repo, rep)
@@ -2489,6 +2493,19 @@ def check_project(repo: "Repo", rep: Report):
     if not any(NO_DATA_MIGRATION.search(str(d.get(k) or "")) for d in items_of(repo.decisions) if str(d.get("id")) not in gone
                for k in ("decision", "reason")):
         rep.warn("Q3.理由", where, "data_migration を無にした理由が決定の記録（DC）に無い（「データ移行は無し。…のため」の決定を足す）")
+
+
+def check_operation_docs(repo: "Repo", rep: Report):
+    """TR テスト結果報告書（tools/stage_report.py）・OM 運用保守の原本（tools/ops_docs.py）・DU 文書を書く時期（tools/doc_due.py）。"""
+    import doc_due
+    import ops_docs
+    import stage_report
+    try:
+        found = stage_report.check(repo.root) + ops_docs.check(repo.root, repo.catalog or {}) + doc_due.check(repo.root, repo.catalog or {})
+    except yaml.YAMLError:   # 読めない原本は Y1 が出す
+        return
+    for level, code, where, msg in found:
+        rep.add(level, code, where, msg)
 
 
 def check_tailoring(repo: "Repo", rep: Report):

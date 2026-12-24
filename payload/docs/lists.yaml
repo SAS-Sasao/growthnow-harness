@@ -44,6 +44,11 @@ lists:
   tm_class: {label: 現行の機能の区分, values: [踏襲, 変更, 非互換による変更, 廃止, 新規]}   # トレーサビリティマトリックス（DOC-R15。空は未決）
   tm_how: {label: 移し方, values: [流用, 自動変換, 手修正, 再作成]}
   decision_area: {label: 決定の分野, values: [日程, 範囲・要望, 業務, 機能, 非機能, 方式, 見積・費用, リスク・課題, 体制・会議体, 移行, その他]}
+  # 運用保守とテスト結果（tools/ops_docs.py・stage_report.py と同じ値）
+  ops_area: {label: 運用と保守の別, values: [運用, 保守]}
+  ops_kind: {label: 作業の区分, values: [定常, 非定常]}
+  ops_procedure: {label: 手順書の要否, values: [要, 不要]}
+  handover_result: {label: 受け取りの結果, values: [受け取った, 差し戻した]}
 
 checks:
   - {file: inquiries.yaml, key: items, field: status, list: inquiry_status}
@@ -71,3 +76,7 @@ checks:
   - {file: migration-runbook.yaml, key: steps, field: mark, list: runbook_mark}
   - {file: migration-runbook.yaml, key: rollback, field: result, list: runbook_result}
   - {file: phases.yaml, key: conditions, field: result, list: condition_result}
+  - {file: operations.yaml, key: tasks, field: area, list: ops_area}
+  - {file: operations.yaml, key: tasks, field: kind, list: ops_kind}
+  - {file: operations.yaml, key: tasks, field: procedure, list: ops_procedure}
+  - {file: handover.yaml, key: received, field: result, list: handover_result}

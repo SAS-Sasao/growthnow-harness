@@ -235,8 +235,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>AI のチームが成果物を作るときに照らす、分野の実務の方法の一覧である。原本は <code>payload/templates/standards/methods.yaml</code>、この頁は <code>payload/tools/methods.py sync</code> が台帳から作る（手で直さない）。</p>
 <p>状態は宣言しない。方法の「求めること」の項目ごとに、確かめる検査と、その検査の番号がわざと崩した見本で出ることを確かめる単体テストがあるかから、道具が計算する（全部の項目 → 当てた、1 つ以上 → 一部、0 → 未）。出典の本文を確かめていない方法と、出典が第三者の転載だけの方法は、当てた にしない。出典の題・版・URL は <a href="./sources.html">出典の一覧</a>。</p>
 <ul>
-<li>当て率: <strong>13 / 108</strong>（当てた か 一部 の方法 ÷ 当てない・置き換え を除いた方法）</li>
-<li>状態の内訳: 当てた 1・一部 12・未 95・当てない 3・置き換え 0</li>
+<li>当て率: <strong>14 / 108</strong>（当てた か 一部 の方法 ÷ 当てない・置き換え を除いた方法）</li>
+<li>状態の内訳: 当てた 1・一部 13・未 94・当てない 3・置き換え 0</li>
 <li>本文を確かめていない出典に依る方法: MT-RQ-02、MT-RQ-04、MT-RV-01、MT-MG-01、MT-UI-04</li>
 </ul>
 <h2 id="s-PM-PJ-管理">PM PJ 管理</h2>
@@ -736,8 +736,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">段ごとの開始・終了の基準と、徹底度での判定</div></td>
 <td><div class="cw xl">テスト技術者資格制度 Foundation Level シラバス（5.1.3 p.50（◎））</div></td>
 <td><div class="cw xl">a. 基準は段ごと / b. 結合・総合の段の終了を、欠陥の割合と密度の上限で決める / c. 満たさずに終えるときはリスクを受け入れた記録 / d. 終了の基準にカバレッジを入れ、単体と受入の段も数で決める</div></td>
-<td>一部（2/4）</td>
-<td><div class="cw xl">Z1・Z4</div></td>
+<td>一部（3/4）</td>
+<td><div class="cw xl">Z1・Z4・tests/tools/test_stage_report.py::test_満たさない基準を残して進めるには_理由と受け入れた人と日が要る</div></td>
 <td>—</td>
 <td>219</td>
 </tr>
@@ -846,8 +846,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">単体と結合の結果を画面・バッチの単位に束ね、「バグ 0」と「網羅 100%」を疑う</div></td>
 <td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 p.339・352-354（◎））</div></td>
 <td><div class="cw xl">a. 静的解析・規模・カバレッジの結果を次の結合の単位（画面・バッチ）に束ねて評価する。 / b. 「『バグゼロ』は高品質ではなく、テスト不十分と考えるべき」。 / c. 100% も一旦疑い、ツールの出力の証跡を求める。 / d. カバレッジは費用対効果で目標を決める</div></td>
-<td>未（0/4）</td>
-<td><div class="cw xl">—</div></td>
+<td>一部（1/4）</td>
+<td><div class="cw xl">TR6</div></td>
 <td><a href="#mt-ts-13">3 本・書き手 3</a></td>
 <td>215・219・221</td>
 </tr>
